@@ -1,31 +1,39 @@
-"""第三章的物种：一半原创（素材齐全、名字不撞）、一半借用已有图鉴；野外池、等级带、性格、进化门槛都登记了。"""
+"""Species of chapter three: half original (art complete, names unique), half borrowed from the
+existing Pokedex; pools, level bands, temperaments and evolution requirements are registered.
+"""
 import json
 import struct
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-# 部署机上没有 Pillow：尺寸和 RGBA 直接读 PNG 的 IHDR，只有逐行非空检查需要 Pillow。
+# No Pillow on the build machine: read size and RGBA from the IHDR of the PNG. Only the check for
+# empty rows needs Pillow.
 try:
     from PIL import Image
 except ImportError:
     Image = None
 
-from creatures.field_data import (CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_EVOLUTION, CHAPTER3_LEGEND, CHAPTER3_ORIGINAL, CHAPTER3_POOLS,
-                        CHAPTER3_SPECIES, CATALOG, FAMILY, FORMS, LINES, POOLS, WEIGHTS)
+from creatures.field_data import (CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_EVOLUTION,
+                                  CHAPTER3_LEGEND, CHAPTER3_ORIGINAL, CHAPTER3_POOLS,
+                                  CHAPTER3_SPECIES, CATALOG, FAMILY, FORMS, LINES, POOLS, WEIGHTS)
 from creatures.growth import FAMILY_REQUIREMENTS
 from world.regions import Z
 from transport.resources import FILES, sprites
 from creatures.temperament import temper
 from creatures.field_data import ROAMING_AGGRESSIVE as AGGRESSIVE
-from field.wild import WORLD, Field, calm_spot
+from field.catalog import WORLD
+from field.population import calm_spot
+from field.wild import Field
 
 ANIMS = ('Idle', 'Walk', 'Attack', 'Pain', 'HitGround')
 
 
 def one_off(a, b):
-    """两个名字相同或只差一个字（替换、增删一个字符）。和 test_chapter1_species 同一规则，这里复制一份，
-    免得导入那个模块（它在顶层导入 Pillow）。"""
+    """Whether two names are equal or differ by one character (replaced, added or removed). The
+    same rule as in test_chapter1_species, copied here because that module imports Pillow at
+    the top.
+    """
     a, b = a.lower(), b.lower()
     if a == b:
         return True
@@ -38,7 +46,7 @@ def one_off(a, b):
 
 
 def png_header(path):
-    """(宽, 高, 位深, 颜色类型)：RGBA 8 位是 (w, h, 8, 6)。"""
+    """(width, height, bit depth, colour type); RGBA with 8 bits is (w, h, 8, 6)."""
     head = path.read_bytes()[:26]
     assert head[:8] == b'\x89PNG\r\n\x1a\n' and head[12:16] == b'IHDR', path
     return struct.unpack('>IIBB', head[16:26])
@@ -52,7 +60,7 @@ HOME_ZONES = 12
 
 
 def other_forms():
-    """仓库里除第三章以外的全部形态。"""
+    """Every form in the repository outside chapter three."""
     forms = list(json.loads((ROOT / 'data/roster_001_151.json').read_text())['forms'])
     for path in json.loads((ROOT / 'data/roster_expansions.json').read_text())['packs']:
         if '/chapter3/' not in path:
@@ -66,10 +74,12 @@ class Mix(unittest.TestCase):
         reused = set(CHAPTER3_SPECIES) - original
         self.assertEqual((6, 7), (len(original), len(reused)))
         self.assertEqual(CHAPTER3_ORIGINAL, original | {CHAPTER3_LEGEND})
-        # 原创的：野外 6 族 + 传说千年心木，共 12 个形态都在第三章的包里。
+        # The original ones: 6 wild families and the legend Elderheart, 12 forms in all, are in
+        # the package of chapter three.
         self.assertEqual(set(NEW_FORMS), {f for k in CHAPTER3_ORIGINAL for f in LINES[k]})
         self.assertEqual(12, len(NEW_FORMS))
-        # 毽子草在审核后的风车草原和第三章都出现；其他借用物种此前不出现。
+        # Hoppip appears in the windmill meadow and in chapter three; the other borrowed species
+        # did not appear before.
         home = set().union(*POOLS[:HOME_ZONES])
         self.assertEqual({'hoppip'}, reused & home)
         for key in reused:
@@ -89,7 +99,8 @@ class AssetTest(unittest.TestCase):
     def test_every_sheet_and_xml(self):
         for key in NEW_FORMS:
             base = ROOT / 'assets/pokemon' / key
-            anims = {a.findtext('Name'): a for a in ET.parse(base / 'AnimData.xml').findall('./Anims/Anim')}
+            anims = {a.findtext('Name'): a
+                     for a in ET.parse(base / 'AnimData.xml').findall('./Anims/Anim')}
             self.assertTrue((base / 'credits.txt').read_text().startswith('本形态为项目原创'), key)
             for name in ANIMS:
                 with self.subTest(key=key, anim=name):
@@ -128,7 +139,8 @@ class NameTest(unittest.TestCase):
             for other_en, other_zh in names:
                 self.assertFalse(one_off(en, other_en), (en, other_en))
                 self.assertFalse(one_off(zh, other_zh), (zh, other_zh))
-            # 包内互相比：同一进化线（苔背龟 / 苔丘龟）可以只差一个字，不同家族不行。
+            # Within the package: forms of one evolution line may differ by one character,
+            # different families may not.
             for k2, en2, zh2, family2 in mine:
                 if k2 != key and family2 != family:
                     self.assertFalse(one_off(zh, zh2) or one_off(en, en2), (zh, zh2))
@@ -140,8 +152,9 @@ class Pools(unittest.TestCase):
             self.assertEqual(len(WEIGHTS), len(pool), zid)
             self.assertEqual(pool, POOLS[Z(zid)], zid)
             self.assertTrue(set(pool) <= set(CHAPTER3_SPECIES))
-            # 排在第 7 位的是本区的稀有物种（心木幼株 / 碑文蛇）。
-            self.assertEqual(max(CHAPTER3_SPECIES[k][1] for k in pool), CHAPTER3_SPECIES[pool[-1]][1])
+            # The seventh place holds the rare species of the zone.
+            self.assertEqual(max(CHAPTER3_SPECIES[k][1] for k in pool),
+                             CHAPTER3_SPECIES[pool[-1]][1])
         self.assertEqual(set().union(*CHAPTER3_POOLS.values()), set(CHAPTER3_SPECIES))
         self.assertNotIn(CHAPTER3_LEGEND, set().union(*POOLS))
 
@@ -157,7 +170,7 @@ class Pools(unittest.TestCase):
         for key, v in CHAPTER3_SPECIES.items():
             self.assertEqual(v[4], temper(key), key)
             self.assertEqual(v[4] == 'aggressive', key in AGGRESSIVE, key)
-        # 冲撞型（喇叭芽、阿柏蛇）不会刷在出入口和路牌旁边。
+        # Charging species (Bellsprout, Ekans) do not spawn beside exits and signposts.
         for zid in ZONE_IDS:
             z = Z(zid)
             for m in f.local[z].values():
@@ -167,11 +180,13 @@ class Pools(unittest.TestCase):
 
 class Lines(unittest.TestCase):
     def test_evolution_levels_match_the_band(self):
-        self.assertEqual(set(CHAPTER3_EVOLUTION), {k for k in CHAPTER3_SPECIES if len(LINES[k]) > 1})
+        self.assertEqual(set(CHAPTER3_EVOLUTION),
+                         {k for k in CHAPTER3_SPECIES if len(LINES[k]) > 1})
         for key, gates in CHAPTER3_EVOLUTION.items():
             self.assertEqual(len(gates), len(LINES[key]) - 1, key)
             low, high = CHAPTER3_SPECIES[key][2]
-            # 野外抓到的都还没进化：门槛不低于本物种的最低等级 + 1。
+            # Wild ones have not evolved yet: the requirement is at least the species' lowest
+            # level + 1.
             self.assertGreater(gates[0], low, key)
             self.assertEqual(tuple(FAMILY_REQUIREMENTS[FAMILY[key]]), tuple(gates))
         self.assertEqual(['heartsprout'], LINES['heartsprout'])

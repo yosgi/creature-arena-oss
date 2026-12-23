@@ -1,9 +1,9 @@
 """Transport only. Godot supplies the entire battle, snapshots, events and result."""
 import asyncio
 import json
+import os
 from pathlib import Path
 import secrets
-import os
 import sys
 
 PROJECT = Path(__file__).resolve().parents[3]

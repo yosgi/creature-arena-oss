@@ -1,0 +1,203 @@
+"""The journey of the two trainers: their inputs outside battles, what happens around them over
+time, and what the browser shows of it.
+"""
+from math import dist
+
+from battle.encounter import member
+from battle.trials import POWER, difficulty
+from creatures.field_data import FORMS, POOLS
+from field.challenges import DUEL_COOLDOWN, plain_duel
+from stories import people
+from stories.fog import FAR
+from stories.lake import DRAGON as LAKE_DRAGON
+from stories.registry import hooks
+from world.places import GYM_DIALOGUE, SPOTS, STEPS, TRACKS, heading
+from world.regions import OUTDOORS, cell, center, route
+
+
+class Trip:
+    """Mixed into Expedition."""
+
+    def tick_trip(self):
+        self.start_weather()
+        for step in hooks('tick_first'):
+            step(self)
+        if self.invite and self.invite['until'] <= self.now:
+            if plain_duel(self.invite):
+                self.duel_cool = self.now+DUEL_COOLDOWN
+            self.invite = None
+        self.tick_lurk()
+        for i, p in enumerate(self.players):
+            if self.offline[i] and self.results[i]:
+                self.close_result(i)
+            if p['region'] not in self.visited[i]:
+                self.visited[i].append(p['region'])
+            self.tick_title(i)
+            self.tick_gym_staff(i, p)
+        self.tick_companion()
+
+    def tick_companion(self):
+        """In solo play the companion catches and trains a little by herself."""
+        # While the rival is away in chapter three she does not catch or train beside you.
+        if (self.solo and self.now >= self.next_ai and not self.fights[1]
+            and not self.ch3_rival_away()):
+            self.next_ai = self.now+60
+            z = self.players[0]['region']
+            if z >= OUTDOORS:
+                return
+            book = self.books[1]
+            if len(book) < 6:
+                key = self.eco.choice(POOLS[z][:5])
+                self.add_mon(1, member(key, min(5, 1+len(book)), z))
+                self.notice(0, '同行的劲敌收服了'+FORMS[key]+'。')
+            self.grow(1, self.players[1]['slot'], dict(key=POOLS[z][0], rank=1, level=4))
+            self.mate_keeps_pace()
+
+    def trip_action(self, i, action, value):
+        if action in ('mark', 'meet', 'share') and self.fog_apart():
+            return self.notice(i, FAR)
+        if action == 'team':
+            self.manage(i, value)
+        elif (action == 'site' and isinstance(value, str)
+              and (value in SPOTS or value == LAKE_DRAGON)):
+            self.visit(i, value)
+        elif action == 'resolve':
+            self.resolve(i, value)
+        elif action == 'dismiss':
+            for dismiss in hooks('dismiss'):
+                dismiss(self, i)
+            self.panel[i] = None
+        elif action == 'shortcut':
+            self.travel_track(i, value)
+        elif action == 'duel':
+            # A casual rival duel waits 30 seconds after a refusal or a timeout; story duels do
+            # not.
+            if self.now < getattr(self, 'duel_cool', 0):
+                return self.notice(i, '刚约过劲敌战，过一会儿再邀请吧。')
+            self.request(i, 'duel')
+        elif action == 'reply':
+            self.reply(i, value)
+        elif action == 'mark':
+            p = self.players[i]
+            self.markers[i] = [p['region'], *cell(p['pos'])]
+            self.notice(1-i, '好友标记了一处位置。')
+            self.notice(i, '当前位置已标记。')
+        elif action == 'meet':
+            mark = self.markers[1-i]
+            p = self.players[i]
+            if mark and mark[0] == p['region']:
+                self.stop(i)
+                self.paths[i] = route(p['pos'], center(*mark[1:]), mark[0], travel=True,
+                                      blocked=self.walls(i, mark[0]))
+        elif action == 'share':
+            note = self.last_clue(i)
+            if note:
+                self.seen[1-i]['shared'] = note
+                self.notice(1-i, '好友传来线索 · '+note)
+                self.record(1-i, '好友传来 · '+note)
+                self.notice(i, '线索已分享。')
+        elif action == 'search':
+            self.look_around(i)
+
+    def look_around(self, i):
+        """Tell what is worth a look nearby."""
+        if self.now < self.next_search[i]:
+            return
+        self.next_search[i] = self.now+5
+        p = self.players[i]
+        if p['region'] >= OUTDOORS:
+            return
+        spots = self.spots_for(i, p['region'])
+        targets = [s for s in spots if not s.get('quiet')
+                   and (s['id'] not in self.seen[i] or s.get('stage') in (1, 2, 3))]
+        if targets:
+            s = min(targets, key=lambda s: dist(p['pos'], center(s['x'], s['y'])))
+            there = center(s['x'], s['y'])
+            if not s.get('hidden'):
+                self.notice(i, '附近有动静 · '+s['name'])
+                return self.visit(i, s['id'])
+            # Hidden trails and sightings only give a bearing. Finding them is the player's job.
+            far = dist(p['pos'], there)
+            where = ('就在附近' if far < 120
+                     else '在'+heading(cell(p['pos']),
+                                      (s['x'], s['y']))+'边'+('不远处' if far < 360 else ''))
+            self.notice(i, ('隐约有新的痕迹，' if s.get('stage') else '有什么东西留下了足迹，')+where+'。')
+        else:
+            self.notice(i, '这附近的足迹都看过了。')
+
+    def announce(self, note):
+        for i in range(2):
+            self.notice(i, note)
+
+    def open_track(self, key):
+        """Whether a shortcut can be used. Snorlax first has to finish walking aside."""
+        if key == 'road' and self.tide_story['active']:
+            return self.road_ready()
+        return key in self.flags
+
+    def travel_track(self, i, k):
+        if type(k) != int or not 0 <= k < len(TRACKS):
+            return
+        key, _, a, b = TRACKS[k]
+        z = self.players[i]['region']
+        if not self.open_track(key) or z not in (a, b):
+            return
+        self.cross(i, dict(to=b if z == a else a, landing=(32, 24)))
+
+    def last_clue(self, i):
+        # Only the evidence: entries in `seen` (chapter two). Chapter five keeps its two trails in
+        # its own state because they must not be shared through the journal before a later chapter
+        # joins them.
+        clues = [v for k, v in self.seen[i].items() if k.startswith('evidence:')]
+        return clues[-1] if clues else ''
+
+    def trip_view(self, i):
+        z = self.players[i]['region']
+        spots = [dict(s) for s in self.spots_for(i, z)]
+        for s in spots:
+            k = s['id']
+            s['done'] = k in self.flags or self.seen[i].get(k) in ('胜利', 'done')
+            if s['kind'] == 'elite':
+                self.decorate_trail(s)
+        for decorate in hooks('decorate'):
+            decorate(self, i, spots)
+        for s in spots:
+            if s['kind'] in POWER and s.get('form') and s.get('level') and not s.get('hidden'):
+                foe = self.eased(s)
+                s['difficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
+                                             coop=bool(s.get('duo') or s.get('coop_only')))
+                if s['kind'] != 'elite':
+                    s['coopDifficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
+                                                     coop=True)
+        invitation = self.invite
+        if invitation:
+            invitation = dict(invitation, left=max(0, round(invitation['until']-self.now)))
+        point = self.actions(i) if self.panel[i] else None
+        if (point and point['id'] in GYM_DIALOGUE
+            and any(cmd in ('fight', 'coop') for cmd, _ in point['buttons'])):
+            point['speech'] = GYM_DIALOGUE[point['id']]
+        return dict(dict(
+            party=self.party[i].copy(), sky=self.sky, low=self.tide, spots=spots, point=point,
+            roads=[n for n, (key, *_) in enumerate(TRACKS) if self.open_track(key)],
+            swarm=self.ambush.get(z, 0) > self.now, stats=self.stats[i].copy(),
+            log=self.log[i][-30:], marks=self.markers,
+            badges=[s['badge'] for k, s in SPOTS.items() if s.get('badge')
+                    and self.seen[i].get(k) == '胜利'],
+            people=people.met(self, i), invited=invitation,
+            duelWait=max(0, round(getattr(self, 'duel_cool', 0)-self.now)),
+            clue=self.last_clue(i), visited=self.visited[i], title=self.title_view(i),
+            story={k: self.flags[k] for k in STEPS if k in self.flags},
+            first=self.seen[i].get('firstDuel'), evolution=self.seen[i].get('evolution'),
+            observer=self.seen[i].get('shared'), bot=self.offline[1-i] or self.solo,
+            keepsakes=[dict(p) for p in self.keepsakes[i]], **self.mount_view(i),
+            **self.release_view(i)), **self.trip_story(i))
+
+    def trip_story(self, i):
+        """What the stories show, and who walks beside each trainer (at most one each)."""
+        z, out = self.players[i]['region'], {}
+        for view in hooks('view'):
+            out.update(view(self, i, z))
+        escorts = [e for e in (escort(self) for escort in hooks('escort')) if e]
+        out['escorts'] = [e for n, e in enumerate(escorts)
+                          if all(e[1] != x[1] for x in escorts[:n])]
+        return out

@@ -119,7 +119,7 @@ _cache = {}
 
 
 def carve(maps, index):
-    """Join neighbouring seas and place the islets. regions.py calls this after building the maps."""
+    """Join neighbouring seas and place the islets. regions.py calls this once the maps exist."""
     for rid in SEAS:
         z = index[rid]
         rows = _rows[z] = maps[z]['rows']

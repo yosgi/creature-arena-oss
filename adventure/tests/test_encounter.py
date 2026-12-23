@@ -3,13 +3,13 @@ import json
 import os
 import subprocess
 import unittest
-from creatures.growth import requirements
-from unittest.mock import patch
 
 from battle.bridge import PROJECT
 from battle.encounter import member, reward
+from creatures.field_data import FAMILY, FORMS, LINES, START_STAGE
+from creatures.growth import requirements
 from rooms.room import Room
-from field.wild import LINES, FAMILY, START_STAGE, FORMS, HOME
+from world.regions import HOME
 
 
 class Encounters(unittest.IsolatedAsyncioTestCase):
@@ -75,13 +75,13 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         xp=f.books[0][1]['xp']
         self.assertEqual(f.players[0]['lead'],'pikachu')
         self.assertGreater(xp,f.books[0][2]['xp'])
-        # 0 号在队伍里但没上场：拿跟队经验（全额的一半），不是 0。
+        # Number 0 is in the team but did not fight: it gets half the experience, not none.
         bench=f.books[0][0]['xp']
         self.assertGreater(bench,0)
         self.assertEqual([(r['slot'],r['fought']) for r in f.results[0]['growth']],[(1,True),(0,False)])
         f.finish(0,'victory')
         self.assertEqual(f.books[0][0]['xp'],bench)
-        # 赢了它趴在原地，不立刻刷新；第二次 finish 什么也不做。
+        # The loser stays lying there and is not replaced at once; a second finish does nothing.
         self.assertFalse(f.respawn)
         self.assertEqual(f.wild[self.ident]['down_by'],0)
         self.assertEqual(f.books[0][1]['xp'],xp)
@@ -96,7 +96,8 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
             for _ in range(40):
                 after=reward(mon,target,line)
                 self.assertTrue(mon['level']<=after['level']<=mon['level']+1)
-                # 按家族门槛算形态（已有家族 5/10，第一章新家族见 progression.json）。
+                # The form follows the family's requirements (5/10 for the first families; for
+                # newer ones see progression.json).
                 stage=sum(n<=after['level'] for n in requirements(key))
                 if key == 'eevee' and stage:
                     self.assertIn(after['form'], ('vaporeon','jolteon','flareon','espeon','umbreon'))
@@ -109,7 +110,8 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(mon,reward(mon,target,line))
 
     def test_no_capture_inside_battle(self):
-        # 战斗里不能投球：capture/continue 都被忽略，球不减少，界面也不再给成功率。
+        # No balls during a battle: capture and continue are ignored, no ball is spent, and no
+        # rate is shown.
         f=self.field
         self.play(1,'challenge',self.ident)
         fight=f.fights[1]
@@ -123,7 +125,8 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(fight.retreating)
 
     async def test_real_referee_accepts_high_level_partner(self):
-        # 15 级以上属性倍率超过席位加成上限 1.25：野外对战也必须能开（评审 R1）。
+        # From level 15 on the attribute factor exceeds the seat bonus cap of 1.25; a wild battle
+        # must still start.
         f=self.field
         mon=member('charmander',20,9)
         f.books[1].append(dict(mon,form='charizard'))
@@ -135,7 +138,8 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         await f.advance(1)
         frame=match.frame(seat)
         self.assertIsNotNone(frame)
-        # 一个人打也带手牌：牌和体力画在放大的战场旁边（web/shared-hand.js）。
+        # Someone fighting alone has a hand too: cards and energy are drawn beside the enlarged
+        # battlefield (web/shared-hand.js).
         self.assertEqual('player_0',frame['controls']['active'])
         self.assertTrue(frame['controls']['cards'])
         unit=frame['state']['units']['player_0']
@@ -246,7 +250,8 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         return cards,shields
 
     def test_wild_side_plays_no_trainer_cards(self):
-        # 野生伙伴没有训练家：不该打护盾 / 进化 / 伙伴 / 换人牌（玩家反馈：野外伙伴不该有盾牌这种技能）。
+        # Wild partners have no trainer, so they never play shield, evolution, partner or switch
+        # cards.
         self.play(1,'challenge',self.ident)
         match,_=self.room.match(1)
         spec=json.loads(json.dumps(match.spec))

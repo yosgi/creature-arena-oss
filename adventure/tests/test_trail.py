@@ -1,10 +1,12 @@
 """Hidden elites are tracked across three marks and a stake-out before they can be challenged."""
 import unittest
 from math import dist
-from field.wild import Field, SPOTS, center, route
-from field.journey import TRAILS, TRAIL_STAY
-from world.regions import Z
+
+from field.trails import TRAILS, TRAIL_STAY
+from field.wild import Field
 from rooms import saves
+from world.places import SPOTS
+from world.regions import Z, center, route
 
 
 def game(solo=False):
@@ -14,7 +16,7 @@ def game(solo=False):
 class Trail(unittest.TestCase):
     def setUp(self):
         self.f = game()
-        self.f.life.offset = 10*20-self.f.now   # 上午十点
+        self.f.life.offset = 10*20-self.f.now  # ten in the morning
 
     def stand(self, key, i=0):
         f = self.f
@@ -56,7 +58,8 @@ class Trail(unittest.TestCase):
         self.assertEqual(TRAILS['elite9'][1], (s['x'], s['y']))
         # The trail is part of the shared map: the friend sees the same, second mark (couch halves agree).
         f.players[1]['region'] = SPOTS['elite9']['z']
-        self.assertEqual(TRAILS['elite9'][1], (f.nearest(1, 'elite9')['x'], f.nearest(1, 'elite9')['y']))
+        self.assertEqual(TRAILS['elite9'][1],
+                         (f.nearest(1, 'elite9')['x'], f.nearest(1, 'elite9')['y']))
         self.assertEqual(1, f.trail_stage(1, 'elite9'))
 
     def test_either_trainer_moves_the_shared_trail_on(self):
@@ -101,7 +104,8 @@ class Trail(unittest.TestCase):
     def test_stake_out_reveals_then_challenge(self):
         f = self.f
         a = self.follow_to_den('elite9')
-        self.assertEqual(TRAILS['elite9'][2], (f.nearest(0, 'elite9')['x'], f.nearest(0, 'elite9')['y']))
+        self.assertEqual(TRAILS['elite9'][2],
+                         (f.nearest(0, 'elite9')['x'], f.nearest(0, 'elite9')['y']))
         self.assertEqual(['wait'], [c for c, _ in a['buttons']])
         f.act(0, 'resolve', [a['ticket'], 'wait'])
         f.tick(1)
@@ -119,49 +123,51 @@ class Trail(unittest.TestCase):
         from test_saves import room, restored
         key = 'elite9'
         with TemporaryDirectory() as folder:
-            r=room(folder)
-            f=self.f=r.game.field
-            for i in (0,1):f.act(i,'dismiss',None)
-            f.seen[0]['trail:'+key]=4
-            a=self.look(key)
-            f.act(0,'resolve',[a['ticket'],'fight'])
-            f.finish_trial(f.fights[0],'B')
+            r = room(folder)
+            f = self.f = r.game.field
+            for i in (0, 1):
+                f.act(i, 'dismiss', None)
+            f.seen[0]['trail:'+key] = 4
+            a = self.look(key)
+            f.act(0, 'resolve', [a['ticket'], 'fight'])
+            f.finish_trial(f.fights[0], 'B')
             self.assertFalse(f.elite_captured_this_week(key))
-            self.assertIsNotNone(f.nearest(0,key))
+            self.assertIsNotNone(f.nearest(0, key))
             f.close_result(0)
-            a=self.look(key)
-            f.act(0,'resolve',[a['ticket'],'fight'])
-            ally=self.look(key,1)
-            elite=f.fights[0]
-            f.finish_trial(elite,'A')
+            a = self.look(key)
+            f.act(0, 'resolve', [a['ticket'], 'fight'])
+            ally = self.look(key, 1)
+            elite = f.fights[0]
+            f.finish_trial(elite, 'A')
             self.assertTrue(f.elite_captured_this_week(key))
-            self.assertEqual(dict(level=elite.foe['level'],boxed=False),f.results[0]['eliteCapture'])
-            self.assertEqual('persian',f.books[0][-1]['form'])
-            self.assertEqual([10,10],[bag['balls'] for bag in f.life.bags])
+            self.assertEqual(dict(level=elite.foe['level'], boxed=False),
+                             f.results[0]['eliteCapture'])
+            self.assertEqual('persian', f.books[0][-1]['form'])
+            self.assertEqual([10, 10], [bag['balls'] for bag in f.life.bags])
             self.assertIsNone(f.panel[1])
-            f.act(1,'resolve',[ally['ticket'],'fight'])
-            f.begin_trial(1,key,False)
+            f.act(1, 'resolve', [ally['ticket'], 'fight'])
+            f.begin_trial(1, key, False)
             self.assertIsNone(f.fights[1])
-            self.assertEqual([2,1],list(map(len,f.books)))
+            self.assertEqual([2, 1], list(map(len, f.books)))
             r.save()
-            back=restored(r.path).game.field
-            for i in (0,1):
-                self.assertIsNone(back.nearest(i,key))
-            self.assertEqual(key,back.books[0][-1]['bond'])
+            back = restored(r.path).game.field
+            for i in (0, 1):
+                self.assertIsNone(back.nearest(i, key))
+            self.assertEqual(key, back.books[0][-1]['bond'])
             from activities.life import HOUR
             back.life.offset += 6*24*HOUR
             self.assertTrue(back.elite_captured_this_week(key))
             back.life.offset += 24*HOUR
             self.assertFalse(back.elite_captured_this_week(key))
-            for i in (0,1):
-                self.assertEqual(0,back.trail_stage(i,key))
-                self.assertIsNotNone(back.nearest(i,key))
-            back.seen[1]['trail:'+key]=4
-            self.f=back
-            a=self.look(key,1)
-            back.act(1,'resolve',[a['ticket'],'fight'])
-            back.finish_trial(back.fights[1],'A')
-            self.assertEqual([2,2],list(map(len,back.books)))
+            for i in (0, 1):
+                self.assertEqual(0, back.trail_stage(i, key))
+                self.assertIsNotNone(back.nearest(i, key))
+            back.seen[1]['trail:'+key] = 4
+            self.f = back
+            a = self.look(key, 1)
+            back.act(1, 'resolve', [a['ticket'], 'fight'])
+            back.finish_trial(back.fights[1], 'A')
+            self.assertEqual([2, 2], list(map(len, back.books)))
             self.assertTrue(back.elite_captured_this_week(key))
 
     def test_walking_away_spoils_the_wait(self):
@@ -207,8 +213,8 @@ class Trail(unittest.TestCase):
         self.assertEqual([2, 2], [f.trail_stage(i, 'elite9') for i in (0, 1)])
 
     def test_hidden_elite_sends_no_battle_data(self):
-        from field import wild
-        self.assertNotIn('form', wild.WORLD['spots']['elite9'])
+        from field.catalog import WORLD
+        self.assertNotIn('form', WORLD['spots']['elite9'])
         self.stand('elite9')
         s = self.spot('elite9')
         for k in ('form', 'power', 'ally', 'terrain'):
@@ -225,7 +231,8 @@ class Trail(unittest.TestCase):
     def test_progress_survives_checkpoint(self):
         f = self.f
         self.look('elite9')
-        snap = saves.snapshot(type('R', (), dict(game=type('G', (), dict(field=f))(), saved_keys=['k'], tokens=['k']))())
+        snap = saves.snapshot(type('R', (), dict(game=type('G', (), dict(field=f))(),
+                                                 saved_keys=['k'], tokens=['k']))())
         self.assertEqual(1, snap['data']['seen'][0]['trail:elite9'])
 
 
@@ -244,7 +251,7 @@ class Lamplight(unittest.TestCase):
         f = self.f
         f.life.offset = 10*20-f.now
         self.assertIsNone(f.nearest(0, 'lamplight'))
-        f.life.offset = 20*20-f.now   # 休息到晚上八点后仍能见到
+        f.life.offset = 20*20-f.now  # still there after resting until eight in the evening
         self.assertIsNotNone(f.nearest(0, 'lamplight'))
 
     def test_evidence_unlocks_the_signal(self):
@@ -257,7 +264,7 @@ class Lamplight(unittest.TestCase):
         self.assertEqual([], self.talk(18)['buttons'])
         f.panel[0] = None
         f.finds[0].add(Z('room.windmill'))
-        self.assertEqual([], self.talk(16)['buttons'])   # 太阳还没落
+        self.assertEqual([], self.talk(16)['buttons'])  # the sun is not down yet
         f.panel[0] = None
         a = self.talk(18)
         self.assertEqual(['stay'], [c for c, _ in a['buttons']])
@@ -265,7 +272,8 @@ class Lamplight(unittest.TestCase):
         f.act(0, 'resolve', [a['ticket'], 'stay'])
         self.assertEqual((balls+3, coins+20), (f.life.bags[0]['balls'], f.life.coins[0]))
         self.assertEqual([], f.view(0)['trip']['point']['buttons'])
-        self.assertTrue(next(s for s in f.view(0)['trip']['spots'] if s['id'] == 'lamplight')['done'])
+        self.assertTrue(next(s for s in f.view(0)['trip']['spots']
+                             if s['id'] == 'lamplight')['done'])
         # Personal: the friend has not read anything yet.
         self.assertNotEqual('done', f.seen[1].get('lamplight'))
 
@@ -294,7 +302,7 @@ class DuelDropout(unittest.TestCase):
         f.act(0, 'duel', None)
         f.act(1, 'reply', [f.invite['ticket'], True])
         self.assertIsInstance(f.fights[0], Trial)
-        r.clients = [open_, None]          # 好友断线，房间暂停
+        r.clients = [open_, None]  # the friend is disconnected, the room is paused
         self.assertFalse(r.running())
         r.act(0, dict(action='retreat'))
         self.assertIsNone(f.fights[0])
@@ -306,9 +314,10 @@ class Sprites(unittest.TestCase):
     def test_every_open_world_form_has_a_wild_sprite(self):
         from transport.resources import sprites
         from creatures.roster import PARTNERS
-        from field.wild import WORLD
+        from field.catalog import WORLD
         partners = {p['id'] for p in PARTNERS}
-        missing = [k for k in WORLD['forms'] if k not in partners and 'wild_'+k+'Idle' not in sprites]
+        missing = [k for k in WORLD['forms'] if k not in partners
+                   and 'wild_'+k+'Idle' not in sprites]
         self.assertEqual([], missing)
 
 

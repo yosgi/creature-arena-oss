@@ -1,7 +1,7 @@
 """Prologue invitations. Use the same starter form and evolution art as BattleSim."""
 import json
-from secrets import choice
 from pathlib import Path
+from secrets import choice
 
 PROJECT = Path(__file__).resolve().parents[3]
 # The eight trainer looks alternate male/female, including the four

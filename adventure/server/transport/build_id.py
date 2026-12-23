@@ -16,8 +16,8 @@ id on both sides, and it is computed once at start, so editing files does not ca
 """
 import hashlib
 import os
-import re
 from pathlib import Path
+import re
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT.parent

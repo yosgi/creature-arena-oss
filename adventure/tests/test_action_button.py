@@ -1,4 +1,6 @@
-"""野外的单一动作键：谁当主键、谁当副键、按钮不来回跳、描边颜色和形状（web/actions.js、web/field.js）。"""
+"""The single action key in the field: what gets the main key, what gets the second one, a button
+that does not jump, and the colour and shape of outlines (web/actions.js, web/field.js).
+"""
 import json
 import shutil
 import subprocess
@@ -17,7 +19,8 @@ class ActionButton(unittest.TestCase):
         self.assertEqual('', out.stderr)
         return json.loads(out.stdout)
 
-    # 候选：说话类 tier 0（按近 24 像素算），门和道具 tier 1（按近 12 像素算），野生伙伴 tier 2。
+    # Candidates: talks are tier 0 (count as 24 pixels nearer), doors and items tier 1 (12
+    # nearer), wild partners tier 2.
     PRELUDE = """
       const talk=d=>({act:'interact',d,tier:0}), door=d=>({act:'interact',d,tier:1})
       const wild=(d,o={})=>({act:'challenge',d,tier:2,...o})
@@ -42,25 +45,40 @@ class ActionButton(unittest.TestCase):
             P([talk(40),wild(20,{alt:'throw'})]), P([door(60),wild(15,{alt:'throw'})]),
             P([talk(10),wild(30,{alt:'throw'})]), P([{act:'interact',d:70,tier:0},wild(29)]), P([door(67),wild(48)])])
         """)
-        self.assertEqual({'primary': 'challenge', 'chip': 'interact'}, r[0])   # 档次只是有限加成：60 像素外的人比不过 30 像素的伙伴
-        self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[1])   # 人只远一点：人优先
-        self.assertEqual({'primary': 'challenge', 'chip': 'interact'}, r[2])   # 贴身的伙伴压过远处的门（A2）
-        self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[3])   # 门近一些（加 12）：门
-        self.assertEqual({'primary': 'throw', 'chip': 'interact'}, r[4])       # 打趴的伙伴最近：投球
-        self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[5])       # 不是最近的就不抢
+        # a tier is only a limited bonus: a person at 60 pixels loses to a partner at 30
+        self.assertEqual({'primary': 'challenge', 'chip': 'interact'}, r[0])
+        # only a little farther: the person wins
+        self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[1])
+        # a partner right beside wins over a distant door
+        self.assertEqual({'primary': 'challenge', 'chip': 'interact'}, r[2])
+        # the door is a little nearer (plus 12): the door
+        self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[3])
+        # the partner lying down is nearest: throw
+        self.assertEqual({'primary': 'throw', 'chip': 'interact'}, r[4])
+        # not the nearest, so it does not take over
+        self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[5])
         self.assertEqual('throw', r[6]['primary'])
         self.assertEqual({'primary': 'challenge', 'chip': None}, r[7])
         self.assertEqual({'primary': 'throw', 'chip': None}, r[8])
         self.assertEqual({'primary': None, 'chip': None}, r[9])
-        self.assertEqual({'primary': 'challenge', 'chip': 'throw'}, r[10])     # 能偷投：挑战 + 小副键投球
-        self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[11])      # 人 40（按 16 算）比 20 的伙伴近：人；偷投仍在副键
-        self.assertEqual({'primary': 'challenge', 'chip': 'throw'}, r[12])     # A1：门在旁边也照样能偷投
-        self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[13])      # A1：伙伴不是主键时副键是投球，不是挑战
-        self.assertEqual('challenge', r[14]['primary'])                        # A2：开场 29 像素的伙伴压过 70 像素外的地点
-        self.assertEqual('challenge', r[15]['primary'])                        # 实测开场：地点（一档）67 像素、伙伴 48 像素
+        # a sneak throw is possible: battle plus the small second key for the ball
+        self.assertEqual({'primary': 'challenge', 'chip': 'throw'}, r[10])
+        # a person at 40 (counts as 16) is nearer than a partner at 20; the sneak throw stays on
+        # the second key
+        self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[11])
+        # a sneak throw works beside a door too
+        self.assertEqual({'primary': 'challenge', 'chip': 'throw'}, r[12])
+        # when the partner is not on the main key, the second key throws instead of starting a
+        # battle
+        self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[13])
+        # a partner at 29 pixels wins over a place at 70
+        self.assertEqual('challenge', r[14]['primary'])
+        # measured at the start of a game: a place (tier 1) at 67 pixels, a partner at 48
+        self.assertEqual('challenge', r[15]['primary'])
 
     def test_spot_still_reachable(self):
-        # 往剧情地点走：伙伴站在原地 25 像素外，地点从 90 走到 10 像素，地点要在走近时变成主键。
+        # Walking to a story place: the partner stays 25 pixels away while the place comes from 90
+        # to 10, and the place has to become the main key on the way.
         r = self.run_node(self.PRELUDE + """
           let prev=null; const seq=[]
           for(const ds of [90,70,50,40,30,20,10]) { const x=P([door(ds),wild(25)],prev); prev=x.primary; seq.push(prev) }
@@ -81,17 +99,23 @@ class ActionButton(unittest.TestCase):
                A({...ok,peer:{region:3,offline:true}}), A({...ok,peer:{region:4}}), A({...ok,peer:{region:3,battling:true}}),
                A({...ok,d:60}), A({...ok,fishing:true}), a.PEER_REACH])
         """)
-        self.assertEqual({'primary': None, 'chip': 'duel'}, r[0])          # 好友只做副键，从不当主键
+        # a friend is only ever on the second key
+        self.assertEqual({'primary': None, 'chip': 'duel'}, r[0])
         self.assertEqual({'primary': 'interact', 'chip': 'duel'}, r[1])
-        self.assertEqual({'primary': 'challenge', 'chip': None}, r[2])     # 身边有伙伴就不给好友
+        # with a partner nearby the friend is not offered
+        self.assertEqual({'primary': 'challenge', 'chip': None}, r[2])
         self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[3])
-        self.assertEqual({'primary': 'challenge', 'chip': None}, r[4])     # 走远的伙伴也算有伙伴
+        # a distant partner counts as well
+        self.assertEqual({'primary': 'challenge', 'chip': None}, r[4])
         self.assertTrue(r[5])
-        self.assertEqual([False] * 10, r[6:16])                            # 同屏、单人、AI、已有邀请、冷却、离线、不同区、对战中、太远、钓鱼
+        # couch, solo, AI, an open invitation, cooldown, offline, another zone, in battle, too
+        # far, fishing
+        self.assertEqual([False] * 10, r[6:16])
         self.assertEqual(48, r[16])
 
     def test_no_flicker(self):
-        # 两件事轮流稍近一点：按钮锁在先选中的那件上，不来回跳；差得够多才换。
+        # Two things are nearest in turn by a little: the button stays on the first one and only
+        # changes when the difference is large enough.
         r = self.run_node(self.PRELUDE + """
           let prev=null; const seq=[]
           for(const [dd,dw] of [[30,20],[34,20],[30,22],[36,20],[40,20],[48,20]]) {
@@ -108,7 +132,9 @@ class ActionButton(unittest.TestCase):
         self.assertEqual(12, r[2])
 
     def test_decide(self):
-        # layoutActions 的完整决定（actions.decide）：邀请不改动作区、钓鱼时清空、柜台远近、好友规则。
+        # The complete decision of layoutActions (actions.decide): invitations leave the action
+        # area alone, it is empty while fishing, the distance to a counter, and the rules for a
+        # friend.
         r = self.run_node("""
           const peer={couch:false,solo:false,trip:{bot:false,invited:null,duelWait:0},me:{},peer:{region:3},region:3,busy:false,fishing:false,d:30}
           const invited={...peer,trip:{...peer.trip,invited:{host:1,ticket:3}}}
@@ -125,22 +151,28 @@ class ActionButton(unittest.TestCase):
             D({wild:{...wildT,rate:40,empty:true}}), D({wild:{...wildT,rate:0,reason:'先对战'}})]))
         """)
         self.assertEqual({'primary': 'challenge', 'chip': 'throw'}, r[0])   # A1 + A2
-        self.assertEqual(r[0], r[1])                                         # 邀请不占动作区（A3）
+        self.assertEqual(r[0], r[1])  # an invitation does not take the action area
         self.assertEqual({'primary': 'interact', 'chip': 'duel'}, r[2])
-        self.assertEqual({'primary': 'interact', 'chip': None}, r[3])        # 已有邀请：不再给邀请对战
-        self.assertEqual({'primary': 'interact', 'chip': None}, r[4])        # 同屏不给（A4）
-        self.assertEqual({'primary': 'interact', 'chip': None}, r[5])        # 冷却中不给（A4）
-        self.assertEqual({'primary': None, 'chip': None}, r[6])              # 钓鱼时动作区让给收线（A8）
+        # already invited: no second invitation is offered
+        self.assertEqual({'primary': 'interact', 'chip': None}, r[3])
+        self.assertEqual({'primary': 'interact', 'chip': None}, r[4])  # not on a shared screen
+        self.assertEqual({'primary': 'interact', 'chip': None}, r[5])  # not during the cooldown
+        # while fishing the action area belongs to the line
+        self.assertEqual({'primary': None, 'chip': None}, r[6])
         self.assertEqual({'primary': 'counter', 'chip': 'interact'}, r[7])
         self.assertEqual({'primary': 'interact', 'chip': None}, r[8])
         self.assertEqual({'primary': None, 'chip': None}, r[9])
         self.assertEqual({'primary': 'throw', 'chip': None}, r[10])
-        self.assertEqual({'primary': 'throw', 'chip': None}, r[11])          # 好友打趴的：灰的，只在没别的事时出现
-        self.assertEqual({'primary': 'challenge', 'chip': None}, r[12])      # 没球了：不给偷投
+        # one the friend knocked down is grey and only shown when nothing else is there
+        self.assertEqual({'primary': 'throw', 'chip': None}, r[11])
+        # no balls left: no sneak throw
+        self.assertEqual({'primary': 'challenge', 'chip': None}, r[12])
         self.assertEqual({'primary': 'challenge', 'chip': None}, r[13])
 
     def test_a_seat_you_stand_at_wins_over_a_passing_creature(self):
-        """站在秋千跟前，毽子草从身边飘过：主键还是荡秋千，挑战退成副键。离秋千远了照旧。"""
+        """In front of the swing with a Hoppip drifting by: the swing keeps the main key and the
+        battle goes to the second one. Away from the swing it is as usual.
+        """
         r = self.run_node("""
           const wild={d:16,front:true,reach:true,down:0,mine:false,rate:0,reason:'先对战',empty:false}
           const D=(d,id={play:'mead_swing'},kind='spot')=>a.decide({interact:a.interactCandidate({id,kind,d,front:false}),wild})
@@ -169,7 +201,8 @@ class ActionButton(unittest.TestCase):
             f.standOff(open,0,0),f.standOff(open,1,2),f.standOff(open,2,2),f.standOff(open,2,7)
           ]))
         """)
-        # 贴着单格的东西不用多让；占三格的从中心让一格；四周都站不了的不让（本来就走不到）。
+        # Things of one cell need no extra room, things of three cells give one cell from their
+        # centre, and those with no free cell around give none (nobody can get there).
         self.assertEqual([True,False,True,False,0,0,24,0],r)
 
     def test_facing_priority(self):
@@ -197,10 +230,10 @@ class ActionButton(unittest.TestCase):
             f.pickInteract([A,B]).id, f.pickInteract([A,B],JSON.stringify({talk:1})).id,
             f.pickInteract([A,C],JSON.stringify({talk:1})).id, f.pickInteract([B],JSON.stringify({talk:1})).id, f.KEEP_INTERACT]))
         """)
-        self.assertEqual({'talk': 2}, r[0])   # 没有上一个目标：最近的
-        self.assertEqual({'talk': 1}, r[1])   # 上一个目标只远一点：继续选它
-        self.assertEqual({'talk': 3}, r[2])   # 远出很多：换
-        self.assertEqual({'talk': 2}, r[3])   # 上一个目标不在了：换
+        self.assertEqual({'talk': 2}, r[0])  # no last target: the nearest
+        self.assertEqual({'talk': 1}, r[1])  # the last target is only a little farther: keep it
+        self.assertEqual({'talk': 3}, r[2])  # much farther: change
+        self.assertEqual({'talk': 2}, r[3])  # the last target is gone: change
         self.assertEqual(10, r[4])
 
     def test_alone_and_counter(self):
@@ -208,11 +241,16 @@ class ActionButton(unittest.TestCase):
           out([P([talk(40),wild(10,{alone:true})]), P([wild(10,{alone:true})]),
                P([talk(30)],null,'near'), P([talk(30)],null,'far'), P([],null,'far'), P([],null,'near')])
         """)
-        self.assertEqual({'primary': 'interact', 'chip': None}, r[0])      # 走远了的伙伴不占副键
-        self.assertEqual({'primary': 'challenge', 'chip': None}, r[1])     # 身边没别的事时才显示（灰的）
-        self.assertEqual({'primary': 'counter', 'chip': 'interact'}, r[2]) # 站在柜台前：买东西是主键
-        self.assertEqual({'primary': 'interact', 'chip': None}, r[3])      # 离开柜台后不再显示
-        self.assertEqual({'primary': None, 'chip': None}, r[4])             # 离得远清除柜台提示
+        # a distant partner does not take the second key
+        self.assertEqual({'primary': 'interact', 'chip': None}, r[0])
+        # only shown, in grey, when nothing else is nearby
+        self.assertEqual({'primary': 'challenge', 'chip': None}, r[1])
+        # in front of the counter, buying is the main key
+        self.assertEqual({'primary': 'counter', 'chip': 'interact'}, r[2])
+        # not shown any more after leaving the counter
+        self.assertEqual({'primary': 'interact', 'chip': None}, r[3])
+        # the hint of the counter is removed from afar
+        self.assertEqual({'primary': None, 'chip': None}, r[4])
         self.assertEqual({'primary': 'counter', 'chip': None}, r[5])
 
     def test_focus_mapping(self):
@@ -226,17 +264,20 @@ class ActionButton(unittest.TestCase):
         """)
         C = r[14]
         self.assertEqual({'shape': 'person', 'color': C['talk']}, r[0])
-        self.assertEqual({'shape': 'tile', 'color': C['talk']}, r[1])      # 路牌用脚下细圈
-        self.assertEqual({'shape': 'prop', 'color': C['item']}, r[2])      # 树、石头用脚下细圈
+        # signposts use a thin ring on the ground
+        self.assertEqual({'shape': 'tile', 'color': C['talk']}, r[1])
+        # trees and rocks use a thin ring on the ground
+        self.assertEqual({'shape': 'prop', 'color': C['item']}, r[2])
         self.assertEqual('prop', r[3]['shape'])
-        self.assertEqual('tile', r[4]['shape'])                            # 钓鱼点：水面那一格
+        self.assertEqual('tile', r[4]['shape'])  # fishing spot: the water cell
         self.assertEqual('tile', r[5]['shape'])
         self.assertEqual('ring', r[6]['shape'])
         self.assertEqual('obstacle', r[7]['shape'])
         self.assertEqual({'shape': 'wild', 'color': C['battle']}, r[8])
         self.assertEqual({'shape': 'wild', 'color': C['throw']}, r[9])
         self.assertEqual({'shape': 'partner', 'color': C['duel']}, r[10])
-        self.assertEqual({'shape': 'desk', 'color': C['item']}, r[11])  # 柜台前画细圈
+        # a thin ring in front of the counter
+        self.assertEqual({'shape': 'desk', 'color': C['item']}, r[11])
         self.assertIsNone(r[12])
         self.assertIsNone(r[13])
         self.assertNotEqual(C['battle'], C['throw'])
@@ -252,9 +293,9 @@ class ActionButton(unittest.TestCase):
         self.assertEqual('A 查看\n邀请暴鲤龙一起…', r[2])
         box, detail, main = r[3]
         self.assertEqual(('旧校舍', 'F 进门'), (detail[0], main[0]))
-        self.assertGreater(detail[1], main[1] + len(main[0])*8 + 4)      # 两段之间留空
+        self.assertGreater(detail[1], main[1] + len(main[0])*8 + 4)  # a gap between the two parts
         self.assertNotEqual(detail[2], main[2])
-        self.assertAlmostEqual(100, box[1] + box[2]/2)                   # 整条仍在头顶正中
+        self.assertAlmostEqual(100, box[1] + box[2]/2)  # the whole row stays centred above the head
 
     def test_wild_outline_matches_difficulty(self):
         r = self.run_node("""
@@ -285,12 +326,15 @@ class ActionButton(unittest.TestCase):
     """ % json.dumps((WEB / 'pad.js').as_uri())
 
     def test_a_page_with_only_the_way_out_focuses_its_open_tab(self):
-        """手记里能停的只剩「返回」时，光标停在开着的那一页：刚打开就按 A 不会把手记关掉。"""
+        """When "back" is the only thing to select in the journal, the cursor stays on the open
+        page, so pressing A right after opening does not close it.
+        """
         r = self.run_node(self.PAGE + """
           const back=el('closeSheet',200), open=el('nextPage',0,{tab:1,gold:1}), other=el('localPage',0,{tab:1})
           console.log(JSON.stringify([p.preferred([other,open,back]).id,p.preferred([open,el('row',50),back]).id,
             p.preferred([el('buy',50,{buy:1,gold:1}),back]).id]))""")
-        self.assertEqual(['nextPage', 'row', 'closeSheet'], r)   # 商店仍停在返回，不停在购买上
+        # the shop still starts on "back" and not on a purchase
+        self.assertEqual(['nextPage', 'row', 'closeSheet'], r)
 
     def test_down_from_the_way_out_wraps_to_the_first_item(self):
         r = self.run_node(self.PAGE + """
@@ -300,7 +344,9 @@ class ActionButton(unittest.TestCase):
 
 
 class Wiring(unittest.TestCase):
-    """旧的右上角互动键没了：所有动作按钮都在右下角动作区里，手柄 A/X 走主键、副键。"""
+    """The old key in the top right corner is gone: all action buttons are in the bottom right
+    area, with A and X of a pad on the main and second key.
+    """
 
     def test_buttons_live_in_the_dock(self):
         src = (WEB / 'field.js').read_text(encoding='utf-8')
@@ -315,7 +361,8 @@ class Wiring(unittest.TestCase):
     def test_pad_and_keys(self):
         game = (WEB / 'game.js').read_text(encoding='utf-8')
         pad = game[game.index('const PAD_KEYS'):game.index(']\n', game.index("['L3'"))]
-        self.assertIn("['A', ['reel', 'primary', 'go', 'ok']]", pad)   # A 永远不接邀请
+        # A never accepts an invitation
+        self.assertIn("['A', ['reel', 'primary', 'go', 'ok']]", pad)
         self.assertIn("['X', ['reel', 'chip']]", pad)
         self.assertIn("['Y', ['joinWild', 'acceptTrip', 'journalQuick']]", pad)
         self.assertIn("k === 'f' ? 'chip' : 'primary'", game)
@@ -323,7 +370,8 @@ class Wiring(unittest.TestCase):
         self.assertIn("if (k === 'y') " + y_actions, game)
         self.assertIn("if (e.y) " + y_actions, game)
         self.assertNotIn("tapIf('acceptTrip') || tapIf('primary')", game)
-        # 坐小火车、玩镇上的小活动时按键归它们管，但邀请还是能接。
+        # The little train and the activities in town take the keys, but an invitation can still
+        # be accepted.
         self.assertIn("if (k === 'y' && !e.repeat && tapIf('acceptTrip'))", game)
         self.assertIn("if (e.y && tapIf('acceptTrip')) return", game)
 

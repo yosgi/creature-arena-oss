@@ -1,4 +1,6 @@
-"""商店：货架、徽章解锁、每日特价、新道具的效果、服装（衣柜）和存档兼容。"""
+"""Shops: shelves, unlocking by badges, daily offers, effects of items, clothes (wardrobe) and old
+saves.
+"""
 import gzip
 import json
 import re
@@ -7,14 +9,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from rooms import saves
 from activities import shop
+from activities.life import GOODS, HOUR, ITEMS, PASSAGES
 from battle.encounter import member
 from creatures.field_data import unit
-from activities.life import GOODS, ITEMS, HOUR, PASSAGES
-from world.regions import OUTDOORS, ROOM_POS, REGION_IDS, ZONES, SITES, Z, center
+from field.catalog import WORLD
+from field.wild import Field
+from rooms import saves
 from rooms.room import Room
-from field.wild import Field, WORLD
+from world.regions import OUTDOORS, ROOM_POS, SITES, Z, ZONES, center
 
 
 def field(seed=7):
@@ -24,7 +27,7 @@ def field(seed=7):
 
 
 def wild_zone():
-    """一片不是小镇的野外。"""
+    """A wild zone that is not a town."""
     return next(z for z in range(OUTDOORS) if z != Z('tide_town') and not ZONES[z].get('town') and SITES[z])
 
 
@@ -43,13 +46,15 @@ def buy(f, item, i=0, tag=''):
 
 
 def win_badges(f, n, i=0):
-    from field.journey import SPOTS
+    from world.places import SPOTS
     for k in [k for k, s in SPOTS.items() if s.get('badge')][:n]:
         f.seen[i][k] = '胜利'
 
 
 def target(f, i=0, level=2, rank=0):
-    """在玩家身边放一只能直接投球的野生伙伴（带头伙伴高 8 级，等级碾压）。"""
+    """Put a wild partner beside the player that a ball can catch directly (the lead partner is 8
+    levels higher).
+    """
     z = wild_zone()
     p = f.players[i]
     p.update(region=z, pos=list(SITES[z][0]))
@@ -102,15 +107,18 @@ class GearEffects(unittest.TestCase):
 
 class Catalogue(unittest.TestCase):
     def test_badge_gates_match_on_every_shelf_and_special(self):
-        # 评审 E4：每日特价、雾港修船坊都不能比常规货架更早卖经验点心、强身剂、罗盘。
-        # 雾港不用徽章也走得到（test_chapter4_world.test_reachable_without_other_chapters），所以修船坊也要卡。
+        # Daily offers and the boatyard of the harbour may not sell experience snacks, tonics or
+        # compasses earlier than the normal shelves. The harbour can be reached without a badge
+        # (test_chapter4_world.test_reachable_without_other_chapters), so the boatyard has to
+        # check as well.
         floor = {'snack': 1, 'tonic': 2, 'compass': 1}
         rooms = set(shop.EXTRA) | set(shop.SPECIALS)
         for room in rooms:
             items = {r[0] for r in shop.EXTRA.get(room, ())} | {r[0] for r in shop.SPECIALS.get(room, ())}
             for item in items & set(floor):
                 self.assertGreaterEqual(shop.need_of(room, item), floor[item], (room, item))
-        # 一般规则：特价的要求不低于这一样在任何常规货架上的最低要求。
+        # The general rule: an offer requires no less than the lowest requirement of the item on
+        # any shelf.
         for room, rows in shop.SPECIALS.items():
             for item, *_ in rows:
                 regular = [r[3] for rr in shop.EXTRA.values() for r in rr if r[0] == item]
@@ -131,7 +139,8 @@ class Catalogue(unittest.TestCase):
     def test_every_item_does_something_and_is_sold(self):
         sold = {row[0] for rows in shop.EXTRA.values() for row in rows}
         sold |= {row[0] for rows in shop.SPECIALS.values() for row in rows}
-        # 只送不卖：晨芽生物体检送的伤药、枫桥镇集章卡的头饰。
+        # Only given, never sold: the potions of the Sprout Biotech check-up and the headwear of
+        # the stamp card.
         self.assertFalse({'salve', 'maple_crown'} & sold)
         sold |= {'salve', 'maple_crown'}
         for key in shop.SHOP_ITEMS:
@@ -142,7 +151,7 @@ class Catalogue(unittest.TestCase):
             self.assertIn(key, sold)
         self.assertEqual(shop.OUTFITS, WORLD['outfits'])
         self.assertGreaterEqual(len(ITEMS), 8)
-        # 每家店都有自己的货：追加的那几行互不相同。
+        # Every shop has its own goods: the added rows all differ.
         shelves = [tuple(sorted(r[0] for r in rows)) for rows in shop.EXTRA.values()]
         self.assertEqual(len(shelves), len(set(shelves)))
 
@@ -183,7 +192,9 @@ class Catalogue(unittest.TestCase):
 
 
 class Keepers(unittest.TestCase):
-    """店主白天在外面，柜台边有帮手；店主回来帮手就下班。"""
+    """The owner is outside by day and a helper stands at the counter; the helper leaves when the
+    owner returns.
+    """
     def test_someone_minds_the_shop_by_day(self):
         from activities.life import KEEPERS, KEEPER_SPOT
         from world.regions import clear
@@ -216,7 +227,7 @@ class Buying(unittest.TestCase):
         self.assertEqual(500-5*14, f.life.coins[0])
         self.assertIn('最多带 5 个', buy(f, 'charm'))
         self.assertEqual(500-5*14, f.life.coins[0])
-        # 月光香要 2 枚徽章。
+        # Moonlight incense needs 2 badges.
         self.assertIn('2 枚徽章', buy(f, 'lure'))
         self.assertNotIn('lure', f.life.bags[0])
         win_badges(f, 2)
@@ -224,7 +235,7 @@ class Buying(unittest.TestCase):
         f.life.coins[0] = 3
         self.assertEqual('零钱不够了。', buy(f, 'lure'))
         self.assertEqual(1, f.life.bags[0]['lure'])
-        # 另一位的钱和背包不受影响。
+        # The other trainer's money and bag are not touched.
         self.assertEqual(30, f.life.coins[1])
         self.assertNotIn('charm', f.life.bags[1])
 
@@ -281,7 +292,9 @@ class Buying(unittest.TestCase):
         self.assertGreater(len(seen), 1)
 
     def test_resting_never_refreshes_or_rebuys_the_special(self):
-        """评审 S1：反复「睡到早上 / 等到夜里」不推进游戏日，特价不换，也不能再买一次。"""
+        """"Sleep until morning" and "wait until night" do not advance the game day, so the offer
+        stays and cannot be bought twice.
+        """
         f = field()
         f.solo = True
         f.life.coins[0] = 5000
@@ -304,7 +317,9 @@ class Buying(unittest.TestCase):
         self.assertEqual(coins, f.life.coins[0])
 
     def test_day_never_goes_backwards(self):
-        """评审 S2：自然过了两天以后再睡到早上，天数不会退回去，昨天的特价也买不回来。"""
+        """Sleeping after two natural days does not turn the day back, so yesterday's offer cannot
+        be bought again.
+        """
         f = field()
         f.solo = True
         days = []
@@ -327,7 +342,7 @@ class Buying(unittest.TestCase):
         f.act(0, 'buy', [panel['id'], slot])
         self.assertIn('特价换了', f.life.talk[0]['message'])
         self.assertEqual(1000, f.life.coins[0])
-        # 面板已经换成新的特价，可以照常买。
+        # The panel already shows the new offer, which can be bought as usual.
         self.assertEqual(shop.special('room.lab', shop.day(f.life, f.now)), tuple(f.life.talk[0]['offers'][slot][:3]))
 
 
@@ -339,7 +354,7 @@ class Balls(unittest.TestCase):
         bag = f.life.bags[0]
         f.act(0, 'use', ['ball', 'ball_feather'])
         self.assertEqual('ball_feather', bag['ballPick'])
-        self.assertEqual(plain, f.capture(0, m).rate)  # 一个都没有：照旧用精灵球
+        self.assertEqual(plain, f.capture(0, m).rate)  # none left: use a normal ball as before
         bag['ball_feather'] = 2
         self.assertEqual(plain+12, f.capture(0, m).rate)
         self.assertEqual('ball_feather', f.view(0)['ball'])
@@ -376,7 +391,8 @@ class Balls(unittest.TestCase):
         self.assertLessEqual(f.capture(0, m).rate, 95)
         m.update(down=0)
         self.assertLessEqual(f.capture(0, m).rate, 85)
-        # 不能直接投的（警觉、稀有、没碾压）加了球也还是 0。
+        # When a direct throw is not possible (alert, rare, no advantage), a better ball still
+        # gives 0.
         m['wary'] = 1
         self.assertEqual(0, f.capture(0, m).rate)
 
@@ -417,7 +433,7 @@ class Effects(unittest.TestCase):
         f.engage(0, m)
         self.assertIsNone(f.fights[0])
         f.life.bags[0]['charm'] = 1
-        f.act(0, 'use', ['use', 'charm'])  # 还在起效：不重复消耗
+        f.act(0, 'use', ['use', 'charm'])  # still active: no second one is used up
         self.assertEqual(1, f.life.bags[0]['charm'])
         f.now += 181
         self.assertEqual([], f.view(0)['effects'])
@@ -442,8 +458,10 @@ class Effects(unittest.TestCase):
         self.assertAlmostEqual(unit(lead)['mult'], f.fights[0].game.spec['field'][0]['mult'], 5)
 
     def test_tonic_boosts_every_party_member(self):
-        """斗志饭团是全队 +10%：referee 现在每只队员按 parties 里自己的 mult 开局（不再借首发的 field[0]），
-        所以后备也要各自乘上 1.1，而且是在自己的倍率上乘（野生一方不变）。"""
+        """The fighting rice ball is +10% for the whole team. referee.gd starts each partner with
+        the mult of its own entry in parties, so reserves are multiplied by 1.1 as well, on top
+        of their own factor; the wild side is unchanged.
+        """
         f = field()
         m = target(f)
         f.add_mon(0, member('pichu', 4, wild_zone()))
@@ -489,13 +507,13 @@ class Effects(unittest.TestCase):
         self.assertIn('等级上限', f.view(0)['notice'][1])
 
     def test_lure_draws_a_less_common_creature_nearby(self):
-        from creatures.field_data import POOLS
         f = field()
         z = wild_zone()
         f.players[0].update(region=z, pos=list(SITES[z][len(SITES[z])//2]))
         f.life.bags[0]['lure'] = 2
         before = set(f.local[z])
-        # 香味不是每次都引得来（没来不扣），换到引得来的那一次再看。
+        # The scent does not always attract something (then nothing is used up): move on to a try
+        # that does.
         for _ in range(6):
             f.act(0, 'use', ['use', 'lure'])
             if set(f.local[z]) != before:
@@ -508,22 +526,25 @@ class Effects(unittest.TestCase):
         import math
         self.assertLessEqual(math.dist(new[0]['pos'], f.players[0]['pos']), 211)
         self.assertEqual(1, f.life.bags[0]['lure'])
-        f.act(0, 'use', ['use', 'lure'])  # 冷却中
+        f.act(0, 'use', ['use', 'lure'])  # cooling down
         self.assertEqual(1, f.life.bags[0]['lure'])
         f.now += 121
         f.players[0].update(region=Z('tide_town'))
-        f.act(0, 'use', ['use', 'lure'])  # 小镇里不能点
+        f.act(0, 'use', ['use', 'lure'])  # not in a town
         self.assertEqual(1, f.life.bags[0]['lure'])
 
     def test_lure_keeps_clear_of_battle_cells(self):
-        """月光香不把伙伴引到对战地点 spacing.CLEAR 格以内（和平时刷新一样，spacing.battle_cells）。"""
+        """Moonlight incense never brings a partner within spacing.CLEAR cells of a battle place,
+        as in normal spawning (spacing.battle_cells).
+        """
         from unittest.mock import patch
         from world.regions import cell
         from field import spacing
         f = field()
         z = wild_zone()
         f.players[0].update(region=z, pos=list(SITES[z][len(SITES[z])//2]))
-        # 假装玩家脚下就是对战地点：引来的伙伴都得在 CLEAR 格以外。
+        # Pretend the player stands on a battle place: whoever comes has to be more than CLEAR
+        # cells away.
         fight = cell(f.players[0]['pos'])
         got = 0
         with patch.object(spacing, 'battle_cells', lambda zone: frozenset({fight}) if zone == z else frozenset()):
@@ -540,7 +561,9 @@ class Effects(unittest.TestCase):
         self.assertGreater(got, 0)
 
     def test_lure_skips_ambushers_and_rain_pichu(self):
-        """评审 N1：月光香不引伏击种（常青林 60 次不出飞天螳螂），下雨时也不在避雨的区域引皮丘。"""
+        """Moonlight incense attracts no ambushing species (60 tries in the evergreen forest bring
+        no Scyther), and in the rain no Pichu in zones where they take shelter.
+        """
         f = field()
         z = Z('evergreen_wood')
         self.assertEqual('scyther', ZONES[z]['ambusher'])
@@ -574,7 +597,9 @@ class Effects(unittest.TestCase):
         self.assertNotIn('pichu', keys)
 
     def test_lure_gives_up_after_eight_draws(self):
-        """评审 N2：月光香最多抽 8 次；都不合适就不耗香，抽到的也全部收回，这片野外的数量不变。"""
+        """At most 8 draws. If none fits, no incense is used, every draw is taken back, and the
+        number in the zone stays the same.
+        """
         f = field()
         z = wild_zone()
         f.players[0].update(region=z, pos=list(SITES[z][len(SITES[z])//2]))
@@ -617,7 +642,7 @@ class Effects(unittest.TestCase):
 
 class Review(unittest.TestCase):
     def test_fuzzed_actions_never_raise(self):
-        """评审 S3：use / buy 收到列表、字典、None、大数都只是忽略。"""
+        """use and buy ignore lists, dictionaries, None and huge numbers."""
         f = field()
         f.life.bags[0].update(charm=1, snack=1, lure=1, ball_feather=1)
         junk = [[], {}, None, True, 1.5, 10**30, -1, 'x', ['x'], {'a': 1}, [[]]]
@@ -632,7 +657,9 @@ class Review(unittest.TestCase):
         self.assertEqual(1, f.life.bags[0]['charm'])
 
     def test_lured_creatures_leave_no_lasting_extra(self):
-        """评审 S4：引来的伙伴被收服、跑掉以后不进补位队列，这片野外的数量回到原样。"""
+        """An attracted partner that was caught or ran away does not enter the refill queue, so
+        the number in the zone returns to normal.
+        """
         f = field()
         z = wild_zone()
         base = len(f.local[z])
@@ -652,7 +679,7 @@ class Review(unittest.TestCase):
         self.assertFalse([e for e in f.respawn if e[1] == z])
 
     def test_lure_follows_time_of_day_rules(self):
-        """评审 S5：白天点月光香不会引来只在夜里 / 黄昏出没的物种。"""
+        """Used by day, moonlight incense brings no species that only appears at night or dusk."""
         zones = [z for z in range(OUTDOORS) if z != Z('tide_town') and not ZONES[z].get('town')
                  and (ZONES[z].get('night_key') or ZONES[z].get('dusk_key'))]
         self.assertTrue(zones)
@@ -671,7 +698,7 @@ class Review(unittest.TestCase):
                     f.take(f.local[z][k])
 
     def test_compass_hides_dark_passages_by_day(self):
-        """评审 S8：要天黑才看得见的入口，罗盘白天也不指。"""
+        """The compass does not point by day at entrances that are only visible in the dark."""
         n = next(k for k, p in enumerate(PASSAGES) if p[3])
         name, a, b, dark = PASSAGES[n]
         f = field()
@@ -702,7 +729,7 @@ class Outfits(unittest.TestCase):
         f.act(0, 'use', ['outfit', 'trainer'])
         self.assertEqual('trainer', f.players[0]['outfit'])
         self.assertEqual(140, f.life.coins[0])
-        # 另一位看得到（玩家状态整份下发），但不能穿别人的衣服。
+        # The other trainer can see it (the whole player state is sent) but cannot wear it.
         f.act(1, 'use', ['outfit', 'trainer'])
         self.assertNotIn('outfit', f.players[1])
         self.assertEqual(['trainer'], f.view(0)['wardrobe'])
@@ -739,13 +766,14 @@ class Outfits(unittest.TestCase):
         f.life.coins[:] = [10, 20]
         f.life.wardrobe = [['wood_sword', 'wood_sword', 'cat_ears', 'red_cape'], ['moon_wand']]
         f.players[0]['accessories'] = {'hand': 'wood_sword', 'head': 'cat_ears', 'back': 'red_cape'}
-        for _ in range(2):      # 再读一次档不会再退
+        for _ in range(2):  # loading once more gives nothing back
             shop.clean_save(f)
             self.assertEqual([60, 65], f.life.coins)
             self.assertEqual([['red_cape'], []], f.life.wardrobe)
             self.assertEqual({'back': 'red_cape'}, f.players[0]['accessories'])
         for coins, want in (('x', [25, 0]), (None, [25, 0]), ([7], [32, 0]), ({}, [25, 0]), ([float('nan'), 3.0], [25, 3])):
-            f.life.coins, f.life.wardrobe = coins, [['wood_sword'], []]      # 金币坏了的存档照样能读
+            # a save with broken coins still loads
+            f.life.coins, f.life.wardrobe = coins, [['wood_sword'], []]
             shop.clean_save(f)
             self.assertEqual(want, f.life.coins)
         for key in shop.RETIRED:
@@ -839,7 +867,9 @@ class Saves(unittest.TestCase):
 
 
 class GearArt(unittest.TestCase):
-    """装备的像素画（web/gear_art.js）：每件都画得出来，剑和盾跟着手。"""
+    """Pixel art of the gear (web/gear_art.js): every piece can be drawn, and sword and shield
+    follow the hands.
+    """
     WEB = Path(__file__).resolve().parents[1]/'web'
 
     def node(self, body):
@@ -867,11 +897,13 @@ console.log(JSON.stringify(out))""" % json.dumps(shop.ACCESSORY_SLOTS))
         self.assertEqual(set(shop.ACCESSORY_SLOTS), set(out))
         for key, got in out.items():
             self.assertGreater(got['icon'], 200, key)
-            # 眼镜从背后看不到，其余每个方向都看得到。
+            # Glasses are hidden from behind and visible in every other direction.
             self.assertEqual([1] if key == 'heart_glasses' else [], got['empty'], key)
 
     def test_sword_and_shield_follow_the_hands(self):
-        """手位表和画出来的人物对得上：看得见的手那一格真的是皮肤的颜色。"""
+        """The table of hand positions matches the drawn figure: the cell of a visible hand really
+        has the colour of skin.
+        """
         near = self.node("""
 const T=await import(%s),out=[]
 for(const look of [0,3]){
@@ -894,7 +926,9 @@ console.log(JSON.stringify(out))""" % json.dumps((self.WEB/'trainer_art.js').as_
         self.assertEqual([], [row for row in near if row[-1] < 3])
 
     def test_every_trainer_fits_its_cell(self):
-        """每个人、每套衣服、每个朝向每一帧都有画，脚踩在同一行；盔甲把头发和耳朵包住。"""
+        """Every person and outfit has a picture for every direction and frame, with the feet on
+        the same row; armour covers hair and ears.
+        """
         out = self.node("""
 const T=await import(%s),out=[]
 const suit={hat:null,top0:'6f7c93',top1:'a9b6c8',top2:'eef4fb',bottom0:'474e62',bottom1:'67708a',accent0:'c43f3a',accent1:'e8665a',armor:{trim:'#f2b63f',plume:'#e2423f'}}
@@ -914,7 +948,9 @@ console.log(JSON.stringify(out))""" % json.dumps((self.WEB/'trainer_art.js').as_
         self.assertEqual([[n, 0, 0] for n in range(16)], out)
 
     def test_every_hat_fits_above_the_head(self):
-        """帽子整顶都在格子里（抬头那一帧高一格也不缺尖），而且压在头发上，不悬空。"""
+        """The whole hat is inside the cell, also in the raised frame, and sits on the hair
+        instead of floating.
+        """
         source = (self.WEB/'art.js').read_text(encoding='utf-8')+(self.WEB/'trainer_art.js').read_text(encoding='utf-8')
         hats = sorted(set(re.findall(r"hat: ?'(\w+)'", source)+re.findall(r"someone\('\w+', '(\w+)'", source))-{'none'})
         self.assertIn('wizard', hats)
@@ -934,19 +970,23 @@ console.log(JSON.stringify(out))""" % json.dumps(hats))
                 self.assertLessEqual(wide, 12, (hat, direction))
 
     def test_the_map_gets_every_drawing_function_it_uses(self):
-        """地图只拿得到 initWorld 交过去的那些函数：少一个，骑上坐骑或坐下时画面就停住。"""
+        """The map only gets the functions passed to initWorld: with one missing, the picture
+        stops on riding or sitting down.
+        """
         source = (self.WEB/'art.js').read_text(encoding='utf-8')
         given = re.search(r'world\.initWorld\(data, \{(.*?)\}\)', source, re.S).group(1)
         given = {part.split(':')[0].strip() for part in given.split(',')}
         for name in ('world.js', 'mounts.js', 'steeds.js', 'map_detail.js', 'town.js', 'north.js'):
             used = set(re.findall(r'(?<![\w.$])art\??\.(\w+)', (self.WEB/name).read_text(encoding='utf-8')))
-            self.assertEqual(set(), used-given-{'talking'}, name)     # talking 只在对话特写时由 talk.js 给
+            # only talk.js sets `talking`, in the close-up of a talk
+            self.assertEqual(set(), used-given-{'talking'}, name)
 
     def test_the_page_can_load_it(self):
         from transport.resources import FILES
         for name in ('/gear_art.js', '/trainer_art.js'):
             self.assertTrue(FILES[name].exists())
-        for name in ('mounts.js', 'world.js'):       # 骑乘、坐下时剑和盾背到背上
+        # while riding or sitting, sword and shield are on the back
+        for name in ('mounts.js', 'world.js'):
             self.assertIn('art.stowed', (self.WEB/name).read_text(encoding='utf-8'))
 
 

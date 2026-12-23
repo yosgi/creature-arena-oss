@@ -41,7 +41,7 @@
 
 ## 骑着下水（已实装）
 
-代码：服务端 `mounts.py`（上下、手感、水里的伙伴、存档）和 `seas.py`（哪里是海、急流、小岛、东西、物种表），画面和声音 `web/mounts.js`，测试 `test_mounts.py`。陆地坐骑另有 `steeds.py` 和 `web/steeds.js`，见下一节。
+代码：服务端 `activities/mounts.py`（上下、手感、存档）、`activities/sea_life.py`（水里的伙伴）和 `world/seas.py`（哪里是海、急流、小岛、东西、物种表），画面和声音 `web/mounts.js`，测试 `test_mounts.py`。陆地坐骑另有 `activities/steeds.py` 和 `web/steeds.js`，见下一节。
 
 | | 拉普拉斯 | 暴鲤龙 |
 | --- | --- | --- |
@@ -81,7 +81,7 @@
 
 ## 骑上烈焰马（已实装）
 
-代码：服务端 `steeds.py`（上下、手感、跳、过门、什么时候自己下来）和 `reins_story.py`（铃野教的那一圈），画面和声音 `web/steeds.js`，测试 `test_steeds.py`。和水面坐骑共用 `p['ride']` / `p['moor']`、同一个动作键和 `mounts.py` 的入口，几处按 `kind` 分开走。再加一只陆地坐骑：`RIDES` 加一行 `kind='land'`，`web/steeds.js` 里对好它的姿势表。
+代码：服务端 `activities/steeds.py`（上下、手感、跳、过门、什么时候自己下来）和 `stories/reins.py`（铃野教的那一圈），画面和声音 `web/steeds.js`，测试 `test_steeds.py`。和水面坐骑共用 `p['ride']` / `p['moor']`、同一个动作键和 `activities/mounts.py` 的入口，几处按 `kind` 分开走。再加一只陆地坐骑：`RIDES` 加一行 `kind='land'`，`web/steeds.js` 里对好它的姿势表。
 
 **怎么得到**：小火马（风车草原）进化。自己养的，在队伍里一起走 150 格以后就肯让人骑，规则和水面的一样。
 

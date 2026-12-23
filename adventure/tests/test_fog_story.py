@@ -1,4 +1,6 @@
-"""城外雾林《雾是谁的家》：走散时互相看不见、两处会面、共用的选择、两种结局、托球日换不换主持、存档和旧存档。"""
+"""The misty woods, "Whose home is the mist": out of sight while separated, two meetings, the
+shared choice, both endings, who hosts held days, saves and old saves.
+"""
 import json
 import shutil
 import subprocess
@@ -7,16 +9,18 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from stories import chapter4
-from stories import fog
-from stories.fog import (ASIDE, BRIDGE, DETOUR, DITCH, END, ENDING, ENTER, COMBED, FADE, FOX, GRANNY, GROOM, HEARD, HOLLOW, LEAD,
-                       PRINTS, ROUTE, START, STRAIGHT, THIN, THIN_TALK, WON, WOODS)
-from field.journey import SPOTS
-from stories.lake import FIRST, LAKE, LAPRAS, NET
-from world.regions import GATES, OUTDOORS, Z, center
-from rooms.session import Adventure
-from test_saves import restored, room
 from field.wild import Field
+from rooms.session import Adventure
+from stories import chapter4, fog
+from stories.fog import (
+    ASIDE, BRIDGE, COMBED, DETOUR, DITCH, END, ENDING, ENTER, FADE, FOX, GRANNY, GROOM, HEARD,
+    HOLLOW, LEAD, PRINTS, ROUTE, START, STRAIGHT, THIN, THIN_TALK, WON, WOODS,
+)
+from stories.lake import FIRST, LAKE, LAPRAS, NET
+from world.places import SPOTS
+from world.regions import GATES, Z, center
+
+from test_saves import restored, room
 
 HALL = Z('room.homing_hall')
 ENTRY = (4, 24)
@@ -86,7 +90,7 @@ class Helpers(unittest.TestCase):
                 self.shut(i)
 
     def part(self):
-        """走完两处会面。单人时第二处由同伴去谈。"""
+        """Finish both meetings. In solo play the companion takes the second one."""
         solo = self.f.solo
         self.enter((0, 1))
         self.look(0, LEAD)
@@ -161,7 +165,7 @@ class Apart(Helpers):
         f.cross(0, gate)
         self.tick()
         self.assertEqual(ENTER, self.panel(0))
-        self.assertFalse(self.hidden(0))   # 同伴还在湖边，照常显示
+        self.assertFalse(self.hidden(0))  # the companion is still at the lake and shown as usual
         f.cross(1, gate)
         self.tick()
         self.assertEqual(ENTER, self.panel(1))
@@ -184,7 +188,7 @@ class Apart(Helpers):
         self.assertIsNone(v['scene']['lines'][1])
         self.assertIsNone(v['scene']['joinWild'])
         self.assertEqual(WOODS, v['players'][0]['region'])
-        # 服务端自己的位置没被改掉。
+        # The server's own position was not changed.
         self.assertEqual(WOODS, f.players[1]['region'])
 
     def test_no_joint_actions_while_apart(self):
@@ -195,7 +199,7 @@ class Apart(Helpers):
             self.assertEqual(fog.FAR, f.notices[0][1])
         self.assertIsNone(f.invite)
         self.assertIsNone(f.markers[0])
-        # 对方在打野生伙伴：看不见，也加入不了。
+        # The friend fights a wild partner: not visible and cannot be joined.
         m = f.spawn(WOODS, center(20, 23), 'krabby')
         self.put(0, (20, 23))
         self.put(1, (21, 23))
@@ -208,15 +212,17 @@ class Apart(Helpers):
         self.enter()
         self.assertEqual([LEAD, GRANNY], [f.goal(i)['id'] for i in (0, 1)])
         self.assertIn('小家伙们一出浓雾', self.look(1, LEAD)['text'])
-        self.assertIsNone(self.look(0, LEAD))      # 另一个人正谈着，这边走到同一格也碰不到
+        # while the other one is talking, walking to the same cell does not reach it
+        self.assertIsNone(self.look(0, LEAD))
         self.shut(1)
-        self.assertIsNone(self.look(1, GRANNY))    # 谈过一处，另一处留给同伴
+        # with one meeting done, the other is left to the friend
+        self.assertIsNone(self.look(1, GRANNY))
         self.assertEqual((BRIDGE, GRANNY), (f.goal(1)['id'], f.goal(0)['id']))
         self.assertNotIn(THIN, f.flags)
         self.assertTrue(self.hidden(0))
         self.assertIn('小青：「我去找它', self.look(0, GRANNY)['text'])
         self.tick()
-        self.assertNotIn(THIN, f.flags)            # 还在听，雾先不散
+        self.assertNotIn(THIN, f.flags)  # still listening, so the mist stays
         self.shut(0)
         self.assertIn(THIN, f.flags)
         self.assertFalse(self.hidden(0) or self.hidden(1))
@@ -237,7 +243,7 @@ class Apart(Helpers):
         self.shut(0)
         self.assertIn(THIN, f.flags)
         self.assertEqual((1, 0), f.fog_cast())
-        # 同伴晚到：直接看得见，也能一起谈。
+        # The friend comes later: visible at once, and able to talk as well.
         self.put(1, (10, 22))
         self.tick()
         self.assertFalse(self.hidden(0))
@@ -251,7 +257,7 @@ class Apart(Helpers):
                 self.look(1, GRANNY)
                 if how == 'leave':
                     self.put(1, (20, 20), LAKE)
-                    self.assertFalse(self.hidden(0))     # 不在一片区域，不用藏
+                    self.assertFalse(self.hidden(0))  # in different zones there is nothing to hide
                 else:
                     f.set_presence([False, True])
                 self.look(0, LEAD)
@@ -341,7 +347,7 @@ class Routes(Helpers):
         self.assertEqual(['fight', DETOUR], [c for c, _ in f.actions(0)['buttons']])
         self.pick(0, 'fight')
         self.assertIsNotNone(f.fights[0])
-        # 正打着的时候，同伴不能把路改掉。
+        # The friend cannot change the way during the battle.
         self.look(1, BRIDGE)
         self.assertEqual([], f.actions(1)['buttons'])
         f.finish_trial(f.fights[0], 'B')
@@ -390,13 +396,13 @@ class Routes(Helpers):
         self.assertEqual(('', '年幼的瓦斯弹'), (lead['form'], lead['name']))
         self.assertEqual('left', lead['mood'])
         self.assertIn('空着', self.look(0, LEAD)['text'])
-        # 两个人都走开以后，婆婆带着雾面狐回会馆了。
+        # After both have left, the old woman takes the mist fox back to the society.
         for i in (0, 1):
             self.put(i, (20, 20), LAKE)
         self.tick()
         self.put(0, ENTRY)
         self.assertIsNone(f.nearest(0, BRIDGE))
-        # 再来的时候，最小的那只挡到了前面。
+        # On the next visit the smallest one stands in front.
         self.assertEqual('brave', f.nearest(0, LEAD)['mood'])
         self.assertIn('最小的那只', self.look(0, LEAD)['text'])
 
@@ -450,7 +456,7 @@ class Routes(Helpers):
         self.pick(0, 'tap')
         self.shut(0)
         self.assertIn(['hazefox', 0], f.trip_story(1)['escorts'])
-        # 带路的人离得远：桥头的人先等着，不结算。
+        # The one leading is far away: whoever is at the bridge waits, and nothing is settled.
         self.assertIn('等小青', self.look(1, BRIDGE)['text'])
         self.assertNotIn(END, f.flags)
         self.put(0, (20, 20), LAKE)
@@ -472,7 +478,7 @@ class Routes(Helpers):
         for i in (0, 1):
             f.act(i, 'resolve', [tickets[i], 'tap'])
         self.assertEqual('0', f.flags[FOX])
-        # 两人一起蹲在旁边：谁梳都算，两边的面板一起往下走。
+        # Both kneel beside it: brushing counts from either, and both panels move on together.
         self.assertEqual([GROOM, GROOM], [self.panel(i) for i in (0, 1)])
         self.pick(1, 'comb')
         self.assertEqual('1', f.flags[COMBED])
@@ -488,7 +494,9 @@ class Routes(Helpers):
 
 
 class Telling(Helpers):
-    """不看字也走得下去：每段不超过三句，多的收在「再聊聊」；手记目标、头上的记号指着下一步。"""
+    """It can be followed without reading: at most three lines at a time, the rest behind "talk
+    more"; the goal and the mark above a head show the next step.
+    """
     def test_no_beat_runs_longer_than_three_lines(self):
         for name, rows in vars(fog).items():
             if name.endswith(('_LINES', '_END')) or name == 'MORE':
@@ -512,7 +520,7 @@ class Telling(Helpers):
         self.look(0, BRIDGE)
         self.pick(0, 'more')
         self.assertIn('先回桥上看看她', f.actions(0)['text'])
-        self.pick(0, DETOUR)          # 看完多的几句，照样能选
+        self.pick(0, DETOUR)  # after the extra lines the choice is still there
         self.assertEqual(DETOUR, f.flags[ROUTE])
 
     def test_marks_and_goals_say_what_to_do(self):
@@ -542,7 +550,7 @@ class Telling(Helpers):
             self.pick(0, 'follow')
         self.look(0, DITCH)
         self.pick(0, 'tap')
-        self.shut(0)                  # 一下也不梳
+        self.shut(0)  # not brushed even once
         self.assertNotIn(COMBED, f.flags)
         f.flags[COMBED] = 'many'
         self.assertEqual(fog.TANGLES, f.trip_view(0)['fox']['left'])
@@ -564,7 +572,7 @@ class Telling(Helpers):
 
 
 class Host(Helpers):
-    """托球日：只有栖婆婆去世的结局才换主持。"""
+    """Held days: only the ending in which the old woman has died changes the host."""
     def hall(self, i=0):
         self.at(i, 'hall_keeper')
         self.f.act(i, 'site', 'hall_keeper')
@@ -612,7 +620,7 @@ class Host(Helpers):
 
     def test_new_host_returns_balls_granny_was_holding(self):
         f = self.f
-        self.part()                       # 故事开始之后才去托球：故事不停
+        self.part()  # balls handed in after the story began: the story goes on
         self.give()
         self.choose(DETOUR)
         for k in PRINTS:
@@ -679,7 +687,7 @@ class Goals(Helpers):
         goal = f.view(0)['goal']
         self.assertEqual((ENTER, WOODS), (goal['id'], goal['z']))
         self.assertEqual(WOODS, GATES[LAKE][goal['via']]['to'])
-        # 别的章节区域里先指那一章的目标。
+        # In the zones of another chapter that chapter's goal comes first.
         self.put(0, (30, 20), Z('maple_wood'))
         self.assertNotEqual(WOODS, f.goal(0)['z'])
         self.enter((0,))
@@ -693,7 +701,9 @@ class Goals(Helpers):
         self.assertNotIn(f.goal(0)['id'], fog.STORY)
 
     def test_the_view_shows_the_other_side_while_it_is_told(self):
-        """单人看「另一边」时，镜头要放同伴那一处：给出地点，那里的人也看得见。"""
+        """In solo play "the other side" moves the camera to the companion: the place is given,
+        and the person there is visible.
+        """
         f = self.f
         for mine, other in ((LEAD, GRANNY), (GRANNY, LEAD)):
             f.fog_met = lambda i, k=mine: k
@@ -748,7 +758,9 @@ class Saves(Helpers):
         self.assertTrue(f.fog_apart())
 
     def test_old_save_gets_its_balls_back_while_the_road_is_shut(self):
-        """去归巢会的路还在修：寄存着的球读档就还，也不再算托球日。"""
+        """The road to the homing society is still closed: balls handed in come back on loading,
+        and it does not count as a held day.
+        """
         def chasing():
             self.f.life.bags[0]['balls'] = 2
             self.f.ch4['hold'][0].update(state='chasing', balls=9, until=self.f.now+900, marks=['chase_a0'])
@@ -797,7 +809,9 @@ class Saves(Helpers):
             self.enter()
             for i, k in enumerate(HEARD):
                 self.look(i, k)
-        f = self.reload(heard)       # 会面看到一半就退出：两处都算谈过，读档后雾散
+        # leaving in the middle of a meeting: both count as done, and the mist is gone after
+        # loading
+        f = self.reload(heard)
         self.assertNotIn(THIN, f.flags)
         self.tick()
         self.assertIn(THIN, f.flags)
@@ -866,7 +880,7 @@ class Client(unittest.TestCase):
         self.assertNotIn('@12', got)
 
     def test_every_look_of_the_places_draws(self):
-        """每种样子都用假画布真跑一遍绘制：漏写的变量、缺的精灵在这里就会报错。"""
+        """Draw every appearance on a fake canvas: a missing variable or sprite raises here."""
         got = self.js("""const life=await import(%s);
           const out={}, log=[]
           const c=new Proxy({},{get:(o,k)=>k in o?o[k]:k==='createRadialGradient'?()=>({addColorStop(){}}):()=>{},set:(o,k,v)=>(o[k]=v,true)})

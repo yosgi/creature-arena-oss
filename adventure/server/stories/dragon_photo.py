@@ -9,6 +9,7 @@ picture.
 """
 from math import dist
 
+from world.places import SPOTS
 from world.regions import OUTDOORS, TOWN, center
 
 PHOTO_FLAG = 'tide_photo'
@@ -90,7 +91,6 @@ class DragonPhoto:
             self.flags.pop(PHOTO_FLAG, None)
 
     def near_dragon(self, i, reach):
-        from field.journey import SPOTS
         p, s = self.players[i], SPOTS['lamplight']
         return p['region'] == TOWN and dist(p['pos'], center(s['x'], s['y'])) <= reach
 

@@ -7,12 +7,12 @@ moved to the herbalist to rest her leg.
 it to the lighthouse, and an answer comes the next day.
 They do not depend on each other or on the main story (stories/ranch.py). There are no villains
 and no battles. Progress is shared in flags as strings, each player gets the thanks, and the
-journal is per player. Panels of the places in journey.FARM_STORY are handled here.
+journal is per player.
 """
 from math import dist
 
-from field import journey
-from field.journey import SPOTS, spot
+from stories.episode import Episode
+from world.places import SPOTS
 from world.regions import Z, center
 
 RANCH = Z('ranch')
@@ -35,24 +35,7 @@ DOG_HOME = (45, 31)
 LOOKS = {WEAVER: (7, 'purple_dress'), SHEPHERD: (0, 'explorer'), DAIRYMAID: (3, 'baker'),
          KITE_KID: (5, 'fisher')}
 
-spot(WEAVER, SHED, 3, 5, '棉婆婆', 'story')
-spot(SHEPHERD, KENNEL, 3, 5, '老杜', 'story')
-spot(DAIRYMAID, DAIRY, 3, 5, '团嫂', 'story')
-spot(KITE_KID, RANCH, 39, 17, '小豆', 'story')
-spot(DOG, RANCH, 13, 25, '数羊的大麦', 'story', 'growlithe')
-spot(EWE, RANCH, 44, 29, '老羊白糖', 'story', 'mareep')
-spot(KITE, RANCH, 57, 32, '挂在树上的风筝', 'story')
-spot(BOARD, RANCH, 41, 21, '牧场告示板', 'story')
-spot(WOOL[0], RANCH, 7, 9, '树篱上的羊毛', 'story')
-spot(WOOL[1], RANCH, 24, 13, '木桩上的羊毛', 'story')
-spot(WOOL[2], RANCH, 22, 36, '草窝里的羊毛', 'story')
-spot('farm_well', RANCH, 20, 29, '牧场的水井', 'story')
-spot('farm_hay', RANCH, 41, 37, '干草垛', 'story')
-spot('farm_trough', RANCH, 10, 35, '饮水槽', 'story')
-spot('farm_scarecrow', RANCH, 56, 10, '稻草人', 'story')
-
-STORY = {k for k in SPOTS if k.startswith('farm_')}
-journey.FARM_STORY.update(STORY)
+STORY = {WEAVER, SHEPHERD, DAIRYMAID, KITE_KID, DOG, EWE, KITE, BOARD, *WOOL, *SCENERY}
 
 WOOL_LINES = {
     WOOL[0]: '一团白羊毛勾在树篱上，底下的草被踩出一条窄窄的小路。看来有只羊天天从这儿抄近道。',
@@ -65,6 +48,25 @@ SCENERY_LINES = {
     'farm_trough': '水槽边的泥地上全是小蹄印。有一排蹄印旁边，跟着一排大大的狗爪印，一步也没落下。',
     'farm_scarecrow': '稻草人披着一件旧雨衣，胸口的口袋里插着一朵刚摘的花。看样子天天有人来换。',
 }
+
+
+def register(places):
+    spot = places.spot
+    spot(WEAVER, SHED, 3, 5, '棉婆婆', 'story')
+    spot(SHEPHERD, KENNEL, 3, 5, '老杜', 'story')
+    spot(DAIRYMAID, DAIRY, 3, 5, '团嫂', 'story')
+    spot(KITE_KID, RANCH, 39, 17, '小豆', 'story')
+    spot(DOG, RANCH, 13, 25, '数羊的大麦', 'story', 'growlithe')
+    spot(EWE, RANCH, 44, 29, '老羊白糖', 'story', 'mareep')
+    spot(KITE, RANCH, 57, 32, '挂在树上的风筝', 'story')
+    spot(BOARD, RANCH, 41, 21, '牧场告示板', 'story')
+    spot(WOOL[0], RANCH, 7, 9, '树篱上的羊毛', 'story')
+    spot(WOOL[1], RANCH, 24, 13, '木桩上的羊毛', 'story')
+    spot(WOOL[2], RANCH, 22, 36, '草窝里的羊毛', 'story')
+    spot('farm_well', RANCH, 20, 29, '牧场的水井', 'story')
+    spot('farm_hay', RANCH, 41, 37, '干草垛', 'story')
+    spot('farm_trough', RANCH, 10, 35, '饮水槽', 'story')
+    spot('farm_scarecrow', RANCH, 56, 10, '稻草人', 'story')
 
 
 def said(*rows):
@@ -348,3 +350,16 @@ CARDS = {
         (LETTER, '谢谢我们帮小豆寄信，锅里总给我们留着热牛奶。'),
     ]),
 }
+
+
+EPISODE = Episode(
+    'ranch_life', RanchLife,
+    register=register,
+    places=frozenset(STORY),
+    talks=frozenset(STORY),
+    visible=lambda f, key: f.farm_visible(key),
+    point=lambda f, point: f.farm_point(point),
+    opened=lambda f, i, key: f.farm_met(i, key),
+    panel=lambda f, i, key, ticket: f.farm_panel(i, key, ticket),
+    resolve=lambda f, i, key, cmd: f.farm_resolve(i, key, cmd),
+    cards=CARDS)

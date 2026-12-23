@@ -14,12 +14,13 @@ goals for it here. Later chapters may use two things: whether the wristband was 
 """
 from math import dist, hypot
 
+from activities.town_games import GAMES, checkup
+from creatures.field_data import FORMS
+from stories.episode import Episode
 from world import town_map
 from world import town_train
-from creatures.field_data import FORMS
-from field.journey import SPOTS, TOWN_SPOTS, spot
+from world.places import SPOTS
 from world.regions import GATES, Z, center, clear, route
-from activities.town_games import GAMES, checkup
 from world.town_map import STATIONS
 
 TOWN, WOOD = Z('maple_bridge'), Z('maple_wood')
@@ -49,13 +50,17 @@ def band_flag(i):
     return 'maple_band:%d' % i
 
 
-# Places.
+# Places: (arguments, properties) for places.spot, in order.
+ROWS = []
+
+
 def place(key, z, x, y, name, label, form='', **extra):
+    """Note a place of the town; register() adds them all."""
     # A label that is already an action ("ride the train") is the button text itself; for "look at
     # ..." the page adds the verb.
     if not label.startswith(('看看', '查看')):
         extra.setdefault('verb', label)
-    spot(key, z, x, y, name, 'story', form, town=True, label=label, **extra)
+    ROWS.append(((key, z, x, y, name, 'story', form), dict(extra, town=True, label=label)))
 
 
 for n, s in enumerate(STATIONS):
@@ -117,7 +122,7 @@ for key, (z, x, y, look, lines) in STAFF.items():
 place('town_drawings', STATION, 5, 4, '墙上的画', '看看墙上的画')
 place('town_shelf', INN, 7, 5, '奖品架', '看看奖品')
 
-TOWN_SPOTS.update(k for k, s in SPOTS.items() if s.get('town'))
+TOWN_SPOTS = {row[0] for row, _ in ROWS}
 TALKERS = {**{k: v[4] for k, v in TALK.items()}, **{k: v[4] for k, v in STAFF.items()}}
 
 # Deliveries: receiver, cell at the door, line when receiving.
@@ -144,6 +149,11 @@ CARDS = {
     'riding_grandpa': dict(name='坐过站的爷爷', look=(0, 'grandpa'), zone=TOWN, line='我知道啊，我就是喜欢坐。',
                            moments=[(GRANDPA, '在小火车上叫醒了他。他没坐过站，他就是喜欢坐。')]),
 }
+
+
+def register(places):
+    for row, extra in ROWS:
+        places.spot(*row, **extra)
 
 
 def public():
@@ -793,3 +803,28 @@ class MapleTown:
         if z == INN:
             out['prizes'] = [k.split(':')[1:] for k in self.flags if k.startswith('maple_prize:')]
         return out
+
+
+def touch(field, i, key):
+    field.town_touch(i, key)
+    return True
+
+
+EPISODE = Episode(
+    'maple_town', MapleTown,
+    register=register,
+    places=frozenset(TOWN_SPOTS),
+    # The front desk offers the wristband in a panel without a place.
+    talks=frozenset({*TOWN_SPOTS, 'sprout_band'}),
+    visible=lambda f, key: f.town_visible(key),
+    touch=touch,
+    panel=lambda f, i, key, ticket: f.town_panel(i, key, ticket),
+    resolve=lambda f, i, key, cmd: f.town_resolve(i, key, cmd),
+    start=lambda f: f.init_town(),
+    tick=lambda f, dt: f.tick_town(dt),
+    act=lambda f, i, action, value: f.town_act(i, action, value),
+    seated=lambda f, i: f.town_hold(i),
+    busy=lambda f, i: f.town_busy(i),
+    bars=lambda f, i, gate: f.town_leaving(i, gate),
+    view=lambda f, i, z: dict(town=f.town_view(i)),
+    cards=CARDS)

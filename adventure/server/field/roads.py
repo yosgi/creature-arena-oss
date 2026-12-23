@@ -1,0 +1,105 @@
+"""Which zones and roads are open, and what happens when a trainer crosses to another zone."""
+from field.movement import INDOOR_COMPANION_GAP, OUTDOOR_COMPANION_GAP
+from stories.registry import hooks
+from world.regions import GATES, OUTDOORS, ROOMS, TILE, TOWN, Z, center, clear, visible
+
+
+class Roads:
+    """Mixed into Field before activities.skills.FieldSkills, whose walls it extends."""
+
+    def story_regions(self):
+        """The outdoor zones on the map. Zones appear as the stories reveal them."""
+        if not self.tide_story['active']:
+            shown = set(range(OUTDOORS))
+        else:
+            shown = {TOWN} | self.reached_zones()
+            for opens in hooks('opens'):
+                shown |= opens(self)
+        return shown-self.roadworks
+
+    def reached_zones(self):
+        """Zones visited before, which stay accessible in existing saves, and where people are."""
+        out = {z for row in self.visited for z in row if 0 <= z < OUTDOORS}
+        for p in self.players:
+            z = p['region']
+            out.add(z if z < OUTDOORS else ROOMS[z-OUTDOORS][0])
+        return out
+
+    def road_ahead(self, revealed):
+        """Roads for wayfinding: the open ones plus those that appear once you walk there (see the
+        lake_opens in stories/lake.py).
+        """
+        opening = {TOWN, *(Z(key) for key in ('windmill_meadow', 'ranch'))}
+        def passable(a, b):
+            if self.gate_open(a, b, revealed):
+                return True
+            return self.lake_roads_open() and a not in opening and not self.road_blocked(a, b)
+        return passable
+
+    def gate_open(self, source, dest, revealed=None):
+        if source >= OUTDOORS or dest >= OUTDOORS:
+            return True
+        if revealed is None:
+            revealed = self.story_regions()
+        return source in revealed and dest in revealed and not self.road_blocked(source, dest)
+
+    def under_works(self, source, dest):
+        return dest in self.roadworks and source not in self.roadworks
+
+    def walls(self, i, z):
+        """Cells this trainer cannot enter right now, on top of the map itself."""
+        walls = set(super().walls(i, z))
+        for closed in hooks('walls'):
+            walls.update(closed(self, z))
+        if z < OUTDOORS and (self.tide_story['active'] or self.roadworks):
+            revealed = self.story_regions()
+            gates = [g for g in GATES[z] if g['kind'] == 'gate']
+            walls.update((g['x'], g['y']) for g in gates
+                         if not self.gate_open(z, g['to'], revealed))
+            # The roadwork fence is three cells wide, so there is no way around it.
+            walls.update((g['x']+n, g['y']) for g in gates if self.under_works(z, g['to'])
+                         for n in (-1, 1))
+        return walls
+
+    def wild_walls(self, z):
+        """Cells wild partners cannot enter: cut trees and rocks count as free ground again."""
+        walls = set(super().wild_walls(z))
+        for closed in hooks('wild_walls'):
+            walls.update(closed(self, z))
+        return walls
+
+    def companion_landing(self, origin, z, seat):
+        """Find free ground beside the leader for the companion after a door or a warp."""
+        blocked = self.walls(seat, z)
+        gap = INDOOR_COMPANION_GAP if z >= OUTDOORS else OUTDOOR_COMPANION_GAP
+        x, y = origin
+        for step in range(gap, 0, -TILE):
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                point = [x+dx*step, y+dy*step]
+                if clear(point, z, blocked) and visible(origin, point, z, blocked):
+                    return point
+        return origin.copy()
+
+    def cross(self, i, obj):
+        z = obj['to']
+        if self.road_blocked(self.players[i]['region'], z):
+            self.stop(i)
+            return self.notice(i, '卡比兽堵住了麦田小径，先想办法让它挪开吧。')
+        if not self.gate_open(self.players[i]['region'], z):
+            self.stop(i)
+            return
+        if any(bars(self, i, obj) for bars in hooks('bars')):
+            return
+        origin = self.players[i]['region']
+        for seat in ([0, 1] if self.solo else [i]):
+            self.stop(seat)
+            a = self.players[seat]
+            a.update(region=z, pos=center(*obj['landing']), face=4 if z >= OUTDOORS else 0)
+            if seat != i:
+                a['pos'] = self.companion_landing(a['pos'], z, seat)
+            self.events[seat] = self.notices[seat] = None
+            self.changes[seat] += 1
+            if z not in self.visited[seat]:
+                self.visited[seat].append(z)
+        for crossed in hooks('crossed'):
+            crossed(self, i, origin, z)

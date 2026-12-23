@@ -1,0 +1,185 @@
+"""What a panel says and what its buttons do.
+
+A story writes the panels of its own talks. The common panels here belong to challenges, clues,
+elites and legends, and stories add to them through hooks (stories/episode.py).
+"""
+from battle.encounter import member
+from battle.formation import advice, verdict
+from creatures.field_data import FORMS, ROOT, ability
+from stories.chapter4 import HOLDING, NO_CATCH
+from stories.episode import COMMON
+from stories.registry import COMMANDS, TALK_OWNERS, hooks, place_hook
+from world.places import CLUES, DETAIL, LEGENDS, SETTLED, SKILLS, SPOTS, STEPS, VERBS
+
+
+class Panels:
+    """Mixed into Expedition. A panel is (key, ticket); the ticket makes each button work once."""
+
+    def actions(self, i):
+        """The panel in front of this trainer: text and buttons."""
+        key, ticket = self.panel[i]
+        owner = TALK_OWNERS.get(key)
+        point = owner.panel(self, i, key, ticket) if owner else None
+        return self.common_panel(i, key, ticket) if point is None else point
+
+    def common_panel(self, i, key, ticket):
+        s = SPOTS[key]
+        kind = s['kind']
+        stage = self.trail_stage(i, key) if kind == 'elite' else 4
+        if s.get('after') and self.seen[i].get(s['after']) != '胜利':
+            # A rematch needs an earlier win at the original gym.
+            return dict(ticket=ticket, id=key, title=s['name'],
+                        text='先赢下'+SPOTS[s['after']]['name']+'，再来复赛吧。', buttons=[], form=s['form'],
+                        level=s['level'])
+        for gate in hooks('gate'):
+            closed = gate(self, i, key, ticket)
+            if closed:
+                return closed
+        if self.gym_staff_remaining(i, key):
+            return dict(ticket=ticket, id=key, title=s['name'], text=self.gym_staff_notice(i, key),
+                        buttons=[], form=s['form'], level=s['level'])
+        if not self.nearest(i, key):
+            text, buttons = '动静消失了。', []
+        elif stage < 4:
+            return self.trail_panel(i, key, ticket, stage)
+        elif kind == 'clue':
+            text, buttons = self.clue_panel(i, key)
+        else:
+            text, buttons = self.challenge_panel(i, key)
+        point = dict(ticket=ticket, id=key, title=s['name'], text=text, buttons=buttons,
+                     form=s['form'], level=self.spot_level(i, s))
+        dress = place_hook(key, 'dress')
+        return dress(self, i, point) if dress else point
+
+    def clue_panel(self, i, key):
+        if key in SKILLS:
+            if key in self.flags:
+                return '路已经通了。' if key != 'reed' else '只剩几根芦苇。', []
+            tag, own = SKILLS[key], ability(self.players[i]['lead'])
+            return ('这里能用上「'+tag+'」。随行伙伴擅长'+own+'。',
+                    [['help', tag]] if tag == own else [])
+        if key in self.flags and key in SETTLED:
+            # Used up but still in sight, such as the nest while its swarm is out.
+            return SETTLED[key], []
+        text = DETAIL.get(key, SPOTS[key].get('hint', CLUES.get(key, '')))
+        return text, [['help', VERBS.get(key, '仔细查看')]]
+
+    def challenge_panel(self, i, key):
+        """Text and buttons of a boss, gym or legend, and of travellers who only talk."""
+        s = SPOTS[key]
+        kind = s['kind']
+        text = (LEGENDS[key][1] if kind == 'legend'
+                else DETAIL.get(key, s.get('hint', CLUES.get(key, ''))))
+        buttons = []
+        if key in STEPS:
+            found = sum(n in self.flags for n in STEPS[key])
+            clues = place_hook(key, 'clues')
+            if key in self.flags:
+                text = self.flags[key]
+            elif clues:
+                text = clues(self, i, key, text, buttons, found)
+            elif found:
+                text += '　已找到 '+str(found)+' / '+str(len(STEPS[key]))
+        if s['form']:
+            lead = self.players[i]['lead']
+            text += '\n首发'+FORMS[lead]+'对它'+verdict(lead, s['form'])+'：'+advice(
+                lead, s['form'])+'。'
+            if key in self.busy_sites:
+                text = '这里已经有人在挑战了。'
+            else:
+                buttons += self.battle_buttons(i, s)
+        won, claimed = self.seen[i].get(key) == '胜利', self.shared_story_claimed(key)
+        if won:
+            text += '　已战胜'
+        if kind in ('legend', 'boss') and claimed:
+            text += '　已经加入了队伍。'
+        if (kind in ('legend', 'boss') and won and not claimed and key not in self.busy_sites
+            and not s.get('no_catch') and not self.ch4_holding(i)):
+            buttons.append(['befriend', '邀请同行 · 1 球'])
+        return text, buttons
+
+    def battle_buttons(self, i, s):
+        key, buttons = s['id'], []
+        if len(self.kept(i)) > 1 and self.party[i] != self.suggested(i, key):
+            buttons.append(['recommend', '推荐编队'])
+        alone = self.solo or self.offline[1-i]
+        if s.get('duo'):
+            # The twin gym has no solo option: the AI companion fills the second seat when the
+            # friend is away.
+            buttons.append(['coop', '和 AI 同伴一起挑战' if alone else '邀请好友一起挑战'])
+        else:
+            # A cooperative-only battle can only invite; in solo play the AI companion fills the
+            # second seat.
+            if not s.get('coop_only'):
+                buttons.append(['fight', '独自挑战'])
+            # No invitation while the friend has not finished trail A for Thundrel, nor for
+            # elites, whose balance was never tuned for two.
+            if s['kind'] != 'elite' and not self.ch5_partner_blocked(i, key):
+                buttons.append(['coop', '邀请同伴' if alone else '邀请好友'])
+        if s.get('feed') and key not in self.flags and self.life.bags[i]['bread'] >= 1:
+            buttons.append(['feed', s['feed']])
+        return buttons
+
+    def resolve(self, i, value):
+        """A button was pressed: value is [ticket, command]."""
+        if not self.panel[i] or not isinstance(value, list) or len(value) != 2:
+            return
+        key, ticket = self.panel[i]
+        if value[0] != ticket or not any(a == value[1] for a, b in self.actions(i)['buttons']):
+            return
+        cmd = value[1]
+        self.panel[i] = None
+        owner = TALK_OWNERS.get(key)
+        if owner and not owner.beside and owner.resolve(self, i, key, cmd) is not COMMON:
+            return
+        s = self.beside(i, key)
+        if not s:
+            return
+        if owner and owner.beside:
+            return owner.resolve(self, i, key, cmd)
+        if cmd in COMMANDS:
+            return COMMANDS[cmd](self, i, key)
+        if cmd == 'wait':
+            return self.trail_wait(i, key)
+        if cmd in ('fight', 'coop'):
+            return self.request(i, key, cmd == 'coop')
+        if cmd == 'recommend':
+            team = self.suggested(i, key)
+            self.party[i][:] = team
+            self.manage(i, ['lead', team[0]])
+            self.notice(i, '已调整编队，首发'+FORMS[self.players[i]['lead']]+'。')
+            return self.inspect(i, key)
+        if cmd == 'befriend':
+            return self.befriend(i, key, s)
+        if key in self.flags or key in self.busy_sites:
+            return
+        solve = place_hook(key, 'solve')
+        if not solve or not solve(self, i, key, cmd):
+            self.settle_clue(i, key, SETTLED.get(key, s['name']+' · 已调查'))
+
+    def settle_clue(self, i, key, note):
+        self.flags[key] = note
+        self.record(i, note)
+        self.announce(note)
+
+    def befriend(self, i, key, s):
+        """A beaten boss or legend is asked to come along."""
+        if self.shared_story_claimed(key):
+            return
+        # The ball-free gym and the starter's own battle cannot be answered with a befriend
+        # offer; on a held day the balls are not at hand.
+        if s.get('no_catch'):
+            return self.notice(i, NO_CATCH)
+        if self.ch4_holding(i):
+            return self.notice(i, HOLDING)
+        bag = self.life.bags[i]
+        if not bag['balls']:
+            return self.notice(i, '还差一个精灵球。')
+        bag['balls'] -= 1
+        self.seen[i]['caught:'+key] = True
+        self.want_save = True
+        # Join at the level that was fought. bond: a boss or legend that chose to come along
+        # cannot be released.
+        self.add_mon(i, dict(member(ROOT[s['form']], self.spot_level(i, s), s['z']),
+                             form=s['form'], bond=key), source='befriend', rare=True)
+        return self.notice(i, FORMS[s['form']]+'愿意同行了。')

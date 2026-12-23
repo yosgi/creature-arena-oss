@@ -1,4 +1,6 @@
-"""重做过的道馆：房间走得通、机关一个人和两个人都解得开、提示、学员放行、馆主登场、存档。"""
+"""The rebuilt gyms: rooms can be walked, puzzles can be solved alone and together, hints,
+students letting you pass, the leader's entrance, and saves.
+"""
 import gzip
 import json
 import subprocess
@@ -7,12 +9,14 @@ import unittest
 from collections import deque
 from pathlib import Path
 
-from activities import gyms
+from activities import gym_puzzles
+from field.wild import Field
 from rooms import saves
 from world.gym_plans import PLANS, cells
-from field.journey import GYM_STAFF, SPOTS
-from world.regions import FURNITURE, GATES, MAPS, OUTDOORS, TOWN, Z, cell, center, clear, neighbours, route
-from field.wild import Field
+from world.places import GYM_STAFF, SPOTS
+from world.regions import (
+    FURNITURE, GATES, MAPS, OUTDOORS, TOWN, Z, cell, center, clear, neighbours, route,
+)
 
 ROOMS = {'tide':'room.tide_gym','wind':'room.wind_gym','maple':'room.maple_gym'}
 DT = .05
@@ -37,7 +41,7 @@ def run(f, seconds, until=None):
 
 
 def use(test, f, i, n):
-    """走过去、动手。"""
+    """Walk there and use it."""
     f.act(i,'gym',dict(use=n))
     run(f,20,lambda: not f.walk_to[i] and not f.paths[i])
 
@@ -104,16 +108,18 @@ class TideGym(unittest.TestCase):
         self.assertTrue(go(f,0,13,6))
         run(f,.2)
         self.assertTrue(room.open)
-        # 先看清「路开了」，馆主再登场。
+        # First show that the way is open, then the leader appears.
         self.assertEqual('away',room.stage['state'])
         run(f,2)
         self.assertEqual('enter',room.stage['state'])
         self.assertEqual(0,room.fails)
-        # 同伴自己跟得上来。
+        # The companion follows by herself.
         self.assertTrue(run(f,20,lambda: f.players[1]['pos'][1] < center(0,8)[1]))
 
     def test_nobody_waits_on_the_island_for_the_water(self):
-        """都到了小岛，岸边的水车立刻松手；还有人没过来就继续扶着。"""
+        """Once everyone is on the island the water wheel on the shore is released at once; it is
+        held while someone is still missing.
+        """
         f, room = field('tide')
         use(self,f,0,0)
         self.assertTrue(run(f,3,lambda: room.low))
@@ -136,7 +142,8 @@ class TideGym(unittest.TestCase):
         use(self,f,0,0)
         self.assertTrue(run(f,3,lambda: room.low))
         room.wheels[1] = ('mate',f.now,0)
-        f.players[0]['pos'] = center(12,11)     # 木筏在 13、14 列，旁边一格不算
+        # the raft is at columns 13 and 14; the cell beside it does not count
+        f.players[0]['pos'] = center(12,11)
         run(f,1.6)
         self.assertNotIn('木筏还搁在沙地上',str(f.notices[0]))
         f.players[0]['pos'] = center(14,11)
@@ -151,7 +158,8 @@ class TideGym(unittest.TestCase):
         self.assertTrue(go(f,1,8,12))
         use(self,f,1,1)
         self.assertEqual(('seat',1),room.wheels[1])
-        self.assertTrue(go(f,0,8,12))       # 甲松手走开，乙扶着小岛上的水车
+        # one lets go and leaves, the other holds the wheel on the island
+        self.assertTrue(go(f,0,8,12))
         self.assertEqual(0,room.fails)
         self.assertTrue(go(f,1,13,11))
         self.assertTrue(run(f,5,lambda: not room.low))
@@ -294,7 +302,7 @@ class MapleGym(unittest.TestCase):
 
     def test_idle_players_get_a_hint(self):
         f, room = field('maple')
-        room.progress = f.now-gyms.IDLE_HINT
+        room.progress = f.now-gym_puzzles.IDLE_HINT
         run(f,.2)
         self.assertEqual(1,room.hints)
 
@@ -349,8 +357,9 @@ class Saving(unittest.TestCase):
                     r.path.write_bytes(gzip.compress(json.dumps(v,ensure_ascii=False).encode()))
                     g = restored(r.path).game.field
                     self.assertEqual(door,list(g.players[0]['pos']))
-                    # 打通过的馆记得住，站在台前存的档还在台前。
-                    g.flags[gyms.OPEN+leader] = '开着'
+                    # A solved gym is remembered, and a save made in front of the stage loads in
+                    # front of the stage.
+                    g.flags[gym_puzzles.OPEN+leader] = '开着'
                     g.players[0]['pos'] = center(12,4)
                     r.game.field = g
                     r.path.write_bytes(gzip.compress(json.dumps(saves.snapshot(r),ensure_ascii=False).encode()))
@@ -360,7 +369,9 @@ class Saving(unittest.TestCase):
 
 
 class Drawing(unittest.TestCase):
-    """web/gyms.js 用假画布把每座馆的外观、房间、机关和馆主的各种状态都画一遍：不报错，不画出 NaN。"""
+    """Draw every state of outside, room, puzzle and leader of each gym with web/gyms.js on a fake
+    canvas: no errors and no NaN.
+    """
 
     def test_every_state_draws(self):
         scenes = []

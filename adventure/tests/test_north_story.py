@@ -1,15 +1,21 @@
-"""北风山《断桥》：三种玩法、搭桥、盔甲鸟、过桥、去留、旧存档，单人和双人都能走完，不会卡住。"""
+""""The broken bridge" on the north mountain: three games, building the bridge, Skarmory,
+crossing, the final choice and old saves. Can be finished alone and together without getting
+stuck.
+"""
 import unittest
 from math import dist
 
-from world import north_map as nm
-from stories import north as ns
-from stories.north import (ACT, ARON, BIRD, CHOICE, DEN, ENDING, GATE, GO, HOME, MACHAMP, MATERIALS, MEET, MUBO, NUAN, PETS,
-                         QIU, SHEEP, SNATCH, SOUP, STAY, STEP, TANG, TIE, TRAIL, TUFTS, WIND, wind_at)
-from field.journey import SPOTS
-from world.regions import GATES, MAPS, center, cell, clear, route
-from rooms.session import Adventure
 from field.spacing import battle_cells
+from rooms.session import Adventure
+from stories import north_data, north_games
+from stories.north_data import (
+    ACT, ARON, BIRD, CHOICE, DEN, ENDING, GATE, GO, HOME, MACHAMP, MATERIALS, MEET, MUBO, NUAN,
+    PETS, QIU, SHEEP, SNATCH, SOUP, STAY, STEP, TANG, TIE, TRAIL, TUFTS, WIND,
+)
+from stories.north_games import wind_at
+from world import north_map as nm
+from world.places import SPOTS
+from world.regions import GATES, MAPS, cell, center, clear, route
 
 DT = 1/20
 
@@ -75,7 +81,8 @@ class Map(unittest.TestCase):
         walls = f.walls(0, WIND)
         self.assertTrue(nm.BRIDGE <= walls)
         for g in GATES[WIND]:
-            self.assertTrue(route(center(32, 24), center(g['x'], g['y']), WIND, True, walls), g['name'])
+            self.assertTrue(route(center(32, 24), center(g['x'], g['y']), WIND, True, walls),
+                            g['name'])
         for k, s in SPOTS.items():
             if s['z'] == WIND and k != ACT:
                 self.assertTrue(route(center(32, 24), center(s['x'], s['y']), WIND, True, walls), k)
@@ -101,21 +108,23 @@ class Map(unittest.TestCase):
 
 class Sheep(unittest.TestCase):
     def herd(self, f, seats):
-        """像人一样赶：绕到最远那只羊的外侧，把它往圈门推；羊到门口就喊开门，进去了就关。"""
+        """Herd like a person: go around the farthest sheep and push it towards the gate, call for
+        the gate when the sheep is there, and have it closed once the sheep is in.
+        """
         player = f.players[seats[0]]
         for n in range(int(240/DT)):
             if QIU in f.flags:
                 return n*DT
             out = [s for s in f.n_sheep if not f.north_penned(s['pos'])]
             if out:
-                s = min(out, key=lambda s: dist(s['pos'], ns.HATCH))
-                a = ns.toward(ns.HATCH, s['pos'])
-                goal = ns.step(s['pos'], a, 52)
+                s = min(out, key=lambda s: dist(s['pos'], north_data.HATCH))
+                a = north_games.toward(north_data.HATCH, s['pos'])
+                goal = north_games.step(s['pos'], a, 52)
                 p = player['pos']
                 if dist(p, goal) > 6:
-                    ahead = ns.step(p, ns.toward(p, goal), 90*DT)
+                    ahead = north_games.step(p, north_games.toward(p, goal), 90*DT)
                     player['pos'] = ahead if clear(ahead, WIND, f.walls(0, WIND)) else p
-            want = any(dist(s['pos'], ns.HATCH) < 90 for s in out)
+            want = any(dist(s['pos'], north_data.HATCH) < 90 for s in out)
             if want != f.n_gate and f.now-f.n_gate_at > .8:
                 if len(seats) > 1:
                     tap(f, seats[1], GATE)
@@ -163,7 +172,7 @@ class Sheep(unittest.TestCase):
             p['region'] = 9
             p['pos'] = center(32, 24)
         run(f, 11)
-        self.assertEqual(center(*ns.SHEEP_START[0]), f.n_sheep[0]['pos'])
+        self.assertEqual(center(*north_data.SHEEP_START[0]), f.n_sheep[0]['pos'])
 
 
 class Trail(unittest.TestCase):
@@ -179,8 +188,8 @@ class Trail(unittest.TestCase):
             tap(f, 0, key)
             self.assertEqual(5 if n == 3 else n+2, f.north_trail())
         self.assertEqual('放下铁锅', verb(f, 0))
-        # 硬抓：它跑到下一处石缝。
-        put(f, 0, *ns.NOOKS[0])
+        # Grabbing it: it runs to the next crack in the rock.
+        put(f, 0, *north_data.NOOKS[0])
         tap(f, 0, DEN)
         self.assertEqual('dash', f.n_aron['mode'])
         run(f, 4)
@@ -188,11 +197,11 @@ class Trail(unittest.TestCase):
         tap(f, 0)
         self.assertEqual('拿起铁锅', verb(f, 0))
         run(f, 3)
-        self.assertEqual('hide', f.n_aron['mode'])     # 站得太近，它不出来
+        self.assertEqual('hide', f.n_aron['mode'])  # too close, so it does not come out
         put(f, 0, 49, 25)
         run(f, 14)
         self.assertEqual('full', f.n_aron['mode'])
-        self.assertEqual(ns.NAILS, len(f.n_loot))
+        self.assertEqual(north_data.NAILS, len(f.n_loot))
         for nail in list(f.n_loot):
             self.assertTrue(clear(nail[:2], WIND, f.walls(0, WIND)))
             f.players[0]['pos'] = nail[:2]
@@ -208,7 +217,9 @@ class Trail(unittest.TestCase):
 
 class Tufts(unittest.TestCase):
     def escort(self, f, shield):
-        """领着三只走回茶棚。shield：起风前绕到上风处站住。"""
+        """Lead the three back to the tea stall. shield: stand on the windward side before each
+        gust.
+        """
         blown = 0
         for n, key in enumerate(TUFTS):
             for _ in range(int(150/DT)):
@@ -224,9 +235,11 @@ class Tufts(unittest.TestCase):
                     if shield and t['mode'] != 'blown':
                         p['pos'] = [t['pos'][0]-dx*26, t['pos'][1]-dy*26]
                 else:
-                    way = f.north_route = route(p['pos'], center(*nm.TEA), WIND, True, f.walls(0, WIND))
+                    way = f.north_route = route(p['pos'], center(*nm.TEA), WIND, True,
+                                                f.walls(0, WIND))
                     if way:
-                        p['pos'] = ns.step(p['pos'], ns.toward(p['pos'], way[-1]), min(dist(p['pos'], way[-1]), 80*DT))
+                        p['pos'] = north_games.step(p['pos'], north_games.toward(p['pos'], way[-1]),
+                                                    min(dist(p['pos'], way[-1]), 80*DT))
                 before = t['mode']
                 f.tick(DT)
                 blown += before != 'blown' and t['mode'] == 'blown'
@@ -273,13 +286,13 @@ class Bridge(unittest.TestCase):
         self.assertIn('fight', [b[0] for b in f.actions(0)['buttons']])
         win(f, 0, outcome='B')
         self.assertEqual('bird', f.north_step())
-        self.assertLess(f.north_site(dict(SPOTS[BIRD]))['power'], ns.POWER)
+        self.assertLess(f.north_site(dict(SPOTS[BIRD]))['power'], north_data.POWER)
         win(f, 0)
         self.assertEqual('beam', f.north_step())
-        self.assertEqual(ns.GIFT, f.panel[0][0])
+        self.assertEqual(north_data.GIFT, f.panel[0][0])
         f.panel[0] = None
         put(f, 0, 32, 15)
-        run(f, 40)          # 什么都不按也会慢慢搭完
+        run(f, 40)  # it gets finished slowly even without pressing anything
         self.assertIn(f.north_step(), ('nail', 'walk', 'soup'))
         for _ in range(80):
             if f.north_step() != 'nail':
@@ -326,7 +339,7 @@ class Bridge(unittest.TestCase):
         f.north_reset()
         run(f, .4)
         tap(f, 1)
-        self.assertEqual(0, f.n_nail['done'])           # 抢锤只会敲到手指
+        self.assertEqual(0, f.n_nail['done'])  # hammering too early only hits a finger
         tap(f, 0)
         run(f, .4)
         tap(f, 1)
@@ -413,12 +426,13 @@ class OldSaves(unittest.TestCase):
                 from rooms.saves import town_walkable
                 f.players[0]['pos'] = town_walkable(f.players[0]['pos'], WIND)
             f.north_load()
-            self.assertTrue(route(f.players[0]['pos'], center(32, 24), WIND, True, f.walls(0, WIND)))
+            self.assertTrue(route(f.players[0]['pos'], center(32, 24), WIND, True,
+                                  f.walls(0, WIND)))
 
 
 class Views(unittest.TestCase):
     def test_every_stage_has_panels_and_goals(self):
-        for step in ns.ORDER:
+        for step in north_data.ORDER:
             f = make()
             if step != 'gather':
                 finish_gather(f)
@@ -426,9 +440,9 @@ class Views(unittest.TestCase):
             if step in ('soup', 'done'):
                 f.flags['bridge'] = '通了'
             if step == 'done':
-                f.flags.update({CHOICE: STAY, ns.DAY: 0})
+                f.flags.update({CHOICE: STAY, north_data.DAY: 0})
             f.view(0)
-            for key in ns.SPOT_KEYS-{ACT, GATE, DEN, *TUFTS, *TRAIL}:
+            for key in north_data.SPOT_KEYS-{ACT, GATE, DEN, *TUFTS, *TRAIL}:
                 if not f.visible_spot(SPOTS[key]):
                     continue
                 f.tide_open(0, key)
@@ -440,7 +454,7 @@ class Views(unittest.TestCase):
             self.assertTrue(step == 'done' or goal['z'] == WIND, (step, goal))
 
     def test_cards_use_real_flags(self):
-        for card in ns.CARDS.values():
+        for card in north_data.CARDS.values():
             for moment in card['moments']:
                 self.assertIn(moment[0], {'north_met', 'north_nest', 'bridge', CHOICE, *MATERIALS})
 

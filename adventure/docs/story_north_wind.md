@@ -157,11 +157,14 @@
 | 文件 | 管什么 |
 | --- | --- |
 | `north_map.py` | 地形：深谷、桥、西边小路、五座房子、羊圈和雪坡的位置 |
-| `north_story.py` | 剧情、三个小游戏、搭桥、风、存档、人物卡片 `CARDS`、下发给画面的 `trip.north` |
+| `stories/north.py` | 剧情阶段、地点、存档、下发给画面的 `trip.north` |
+| `stories/north_games.py` | 三个小游戏、搭桥、风 |
+| `stories/north_talks.py` | 对话和按钮 |
+| `stories/north_data.py` | 台词、数值、人物卡片 `CARDS` |
 | `web/north.js` | 全部画面和短音；坐标和 `north_map.py` 一致 |
 | `test_north_story.py` | 规则测试 |
 
-共享文件里只有几行接入：`journey.py`、`wild.py`、`regions.py`、`signs.py`、`saves.py`，以及 `web/` 的 `world.js`、`life.js`、`field.js`、`core.js`、`game.js`、`places.js`、`talk.js`、`story_music.js`。
+服务端通过 `stories/north.py` 末尾的 `EPISODE` 接入（见 [episodes.md](episodes.md)），画面在 `web/` 的 `world.js`、`life.js`、`field.js`、`core.js`、`game.js`、`places.js`、`talk.js`、`story_music.js`。
 
 ### 进度
 

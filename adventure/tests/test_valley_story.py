@@ -4,13 +4,13 @@ from collections import deque
 from math import dist
 from pathlib import Path
 
-from rooms import saves
-from stories import valley as V
 from battle.encounter import member
-from field.journey import SPOTS, STEPS, TRACKS
-from world.regions import GATES, MAPS, SITES, SIGNS, Z, cell, center, clear, neighbours, sign_landing
+from rooms import saves
 from rooms.room import Room
 from rooms.session import Adventure
+from stories import valley as V
+from world.places import SPOTS, STEPS, TRACKS
+from world.regions import GATES, MAPS, SITES, Z, cell, center, clear, neighbours, sign_landing
 
 VALLEY = V.VALLEY
 
@@ -30,13 +30,13 @@ class Village(unittest.TestCase):
         for i in (0, 1):
             self.f.act(i, 'dismiss', None)
 
-    # ---- 帮手 ----
+    # ---- helpers ----
     def put(self, i, x, y):
         self.f.stop(i)
         self.f.players[i].update(region=VALLEY, pos=center(x, y))
 
     def open(self, i, key):
-        """走到地点旁边打开它。"""
+        """Walk to a place and open it."""
         f = self.f
         s = f.nearest(i, key) if f.players[i]['region'] == VALLEY else None
         s = s or next(dict(q) for q in f.spots_for(i, VALLEY) if q['id'] == key)
@@ -99,7 +99,7 @@ class Village(unittest.TestCase):
         self.assertTrue(self.f.valley_visible(V.FOX))
 
     def look(self, i):
-        """看过那一天的回忆，停在选择上。"""
+        """Watch the memory of that day and stop at the choice."""
         self.open(i, V.FOX)
         if self.f.panel[i][0] == V.MEMORY:
             self.pick(i, 'truth')
@@ -169,7 +169,8 @@ class Story(Village):
         f, seen = self.f, False
         for _ in range(900):
             f.tick(.1)
-            seen = seen or f.valley_granny.there() and f.valley_granny.goal == V.GRAVE_STAND and f.valley_fox.there()
+            seen = (seen or f.valley_granny.there() and f.valley_granny.goal == V.GRAVE_STAND
+                    and f.valley_fox.there())
         self.assertTrue(seen)
 
     def test_both_must_agree_and_can_change_their_minds(self):
@@ -217,7 +218,7 @@ class Story(Village):
         f.act(0, 'move', center(20, 33))
         self.run_for(5)
         self.assertEqual(before, f.players[0]['pos'])
-        # 村尾的房子已经散了，村口的还在。
+        # The houses at the far end have faded, those at the entrance still stand.
         far, near = V.VILLAGE['houses'][0], V.VILLAGE['houses'][-1]
         self.assertNotIn(tuple(far), f.valley_walls())
         self.assertIn(tuple(near), f.valley_walls())
@@ -228,14 +229,16 @@ class Story(Village):
         for i in (0, 1):
             self.assertEqual(V.DAWN, f.panel[i][0])
         self.run_for(9)
-        self.assertLess(min(dist(f.valley_fox.pos, p['pos']) for p in f.players), 36)   # 走过来，坐在身边
+        # it comes over and sits beside you
+        self.assertLess(min(dist(f.valley_fox.pos, p['pos']) for p in f.players), 36)
         balls = f.life.bags[1]['balls']
         self.pick(0, 'pet')
         self.assertEqual(0, f.trip_view(1)['valley']['pet'][0])
         self.run_for(3)
-        self.assertLess(dist(f.valley_fox.pos, f.players[0]['pos']), 60)   # 摸着头的时候不会走开
+        # it does not walk off while being petted
+        self.assertLess(dist(f.valley_fox.pos, f.players[0]['pos']), 60)
         self.run_for(1)
-        self.assertEqual(V.DAWN, f.panel[0][0])                           # 摸完还能再邀请它
+        self.assertEqual(V.DAWN, f.panel[0][0])  # it can still be invited after petting
         self.assertIn('没有走开', self.text(0))
         self.pick(1, 'join')
         self.assertEqual(balls, f.life.bags[1]['balls'])
@@ -266,7 +269,7 @@ class Story(Village):
         self.run_for(30)
         self.assertEqual(V.SEND, f.panel[0][0])
         self.close()
-        # 天过去了，但还有人在山谷里：不会在眼前忽然换样子。
+        # Days pass while someone is in the valley: nothing changes before their eyes.
         f.life.offset += 24*20
         self.run_for(1)
         self.assertEqual('kept', f.valley_phase())
@@ -301,7 +304,7 @@ class Story(Village):
         f, names = self.f, {p['name'] for p in self.f.players}
         people = names | {'主角 A', '主角 B', '旁白', '阿禄', '绯婆婆', '孩子', '阿谷', '旅人', '屋里的人'}
         for phase in ('live', 'odd', 'choice', 'kept', 'ruin', 'rest'):
-            f.valley_phase = lambda phase=phase: phase
+            f.valley_phase = lambda phase = phase: phase
             for key in V.STORY:
                 f.panel[0] = (key, 999)
                 point = f.valley_point(0, key, 999)
@@ -320,7 +323,8 @@ class Together(Village):
             self.f.stop(1)
             self.pick(0, cmd)
             self.assertNotEqual('choice' if cmd == 'stay' else None, self.f.valley_phase())
-            self.assertTrue(self.f.valley_can_fight() if cmd == 'stop' else self.f.flags[V.FOX] == V.LEAVE)
+            self.assertTrue(self.f.valley_can_fight() if cmd == 'stop'
+                            else self.f.flags[V.FOX] == V.LEAVE)
 
     def test_an_online_friend_still_has_a_say(self):
         self.to_choice()
@@ -382,9 +386,10 @@ class Ground(Village):
         whole = self.reach(start)
         f.flags['village'] = V.STOP
         ruined = self.reach(start)
-        # 房子没了只会多出路来；墙基不会把谁关住。
+        # Without houses there are only more ways to walk; the foundations never lock anyone in.
         self.assertLessEqual(whole, ruined)
-        self.assertLessEqual({q for n in range(len(V.DOORS)) for q in V.house_cells(n)-V.ruin_cells(n)}, ruined)
+        self.assertLessEqual({q for n in range(len(V.DOORS))
+                              for q in V.house_cells(n)-V.ruin_cells(n)}, ruined)
         for seen in (whole, ruined):
             for g in GATES[VALLEY]:
                 self.assertIn((g['x'], g['y']), seen)
@@ -398,7 +403,8 @@ class Ground(Village):
     def test_spots_stay_where_they_were_drawn(self):
         for n, (x, y) in enumerate(V.VILLAGE['houses']):
             self.assertEqual((x, y+1), (SPOTS[V.DOORS[n]]['x'], SPOTS[V.DOORS[n]]['y']))
-        for key, at in ((V.WELL, 'well'), (V.GRAVE, 'grave'), (V.GUEST, 'bench'), (V.TRACK, 'track'), (V.KIDS, 'stone')):
+        for key, at in ((V.WELL, 'well'), (V.GRAVE, 'grave'), (V.GUEST, 'bench'),
+                        (V.TRACK, 'track'), (V.KIDS, 'stone')):
             self.assertEqual(V.VILLAGE[at], (SPOTS[key]['x'], SPOTS[key]['y']))
         self.assertEqual(V.FOX_MOUTH, (SPOTS['village']['x'], SPOTS['village']['y']))
 
@@ -416,14 +422,16 @@ class Saves(Village):
 
     def test_old_choices_load_into_the_matching_stage(self):
         f = self.f
-        for flags, bond, phase in (({'village': '散去幻境', 'well': 'x', 'flowers': 'x'}, False, 'ruin'),
-                                   ({'village': '保留幻境'}, False, 'ruin'),
-                                   ({'village': '保留幻境', V.REST: '1'}, False, 'ruin'), ({'village': '保留幻境', V.DAY: '-9'}, False, 'rest'),
+        for flags, bond, phase in (({'village': '散去幻境', 'well': 'x', 'flowers': 'x'}, False,
+                                    'ruin'), ({'village': '保留幻境'}, False, 'ruin'),
+                                   ({'village': '保留幻境', V.REST: '1'}, False, 'ruin'),
+                                   ({'village': '保留幻境', V.DAY: '-9'}, False, 'rest'),
                                    ({}, True, 'ruin'), ({'well': 'x'}, False, 'live')):
             self.setUp()
             self.f.flags.update(flags)
             if bond:
-                self.f.add_mon(1, dict(member('vulpix', 9, VALLEY), form='ninetales', bond='village'))
+                self.f.add_mon(1, dict(member('vulpix', 9, VALLEY), form='ninetales',
+                                       bond='village'))
             self.reload()
             self.assertEqual(phase, self.f.valley_phase(), flags)
             self.assertEqual('village' in flags or bond, self.f.open_track('village'))
@@ -432,7 +440,9 @@ class Saves(Village):
         self.assertIsNotNone(f)
 
     def test_an_old_kept_village_can_still_invite_the_fox(self):
-        """旧版选「保留幻境」、打赢了还没邀请的存档：九尾还在，能带走，只有一只。"""
+        """An old save that kept the village and won without inviting: Ninetales is still there,
+        can come along, and there is only one.
+        """
         self.f.flags['village'] = '保留幻境'
         self.f.seen[0][V.FOX] = '胜利'
         self.reload()

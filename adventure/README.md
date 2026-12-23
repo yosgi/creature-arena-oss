@@ -65,7 +65,7 @@
 
 ## 线上房间服务
 
-房间服务端（`server/server_main.gd`）收到 `prologue` 握手时用系统 Python 3 启动 `worker.py`，通过管道传递房间消息，只用 Python 标准库和 Godot，无需开新端口。静态网页包由 `package_web.py` 生成，房间地址用环境变量 `PROLOGUE_WS_URL` 指定，默认 `ws://localhost:8081/ws`。开发机的 aiohttp 服务和局域网功能可选。
+房间服务端（`server/server_main.gd`）收到 `prologue` 握手时用系统 Python 3 启动 `adventure/server/worker.py`，通过管道传递房间消息，只用 Python 标准库和 Godot，无需开新端口。静态网页包由 `package_web.py` 生成，房间地址用环境变量 `PROLOGUE_WS_URL` 指定，默认 `ws://localhost:8081/ws`。开发机的 aiohttp 服务和局域网功能可选。
 
 本部分依赖可选美术包，先在仓库根目录运行 `python3 tools/install_art.py <路径或地址>`。
 
@@ -108,17 +108,19 @@ python3 server/server.py --lan
 
 局域网进程只监听回环地址和一个本机私有 IPv4 地址，默认端口 8870。若有多个可用网卡，在 `--lan` 后写明当前电脑的 Wi-Fi 地址。切换路由器或地址变化后需重新启动。若手机连不上，检查访客网络的设备隔离和主机防火墙。局域网采用 HTTP 和 WebSocket，邀请二维码在主机上生成。请勿向公网转发此端口。公网试玩和局域网的房间码、席位及进度各自独立。
 
-局域网地图每 25 毫秒同步一次，战斗仍按 75 毫秒推进。构建脚本中的 `web_audio.py` 为 Godot 4.7.2 的浏览器导出补上可选音频接口检查，兼容普通 HTTP 下的战斗。使用旧战斗包时请先运行一次 `python3 web_audio.py`。
+局域网地图每 25 毫秒同步一次，战斗仍按 75 毫秒推进。构建脚本中的 `server/transport/web_audio.py` 为 Godot 4.7.2 的浏览器导出补上可选音频接口检查，兼容普通 HTTP 下的战斗。使用旧战斗包时请先运行一次 `python3 server/transport/web_audio.py`。
 
 ## 实现与验收
 
-- `rooms.py` 负责开房与席位重连。新建房间统一从潮汐镇开始。`session.py` 处理准备、伙伴选择和房间状态，`server.py` 提供本地网页和 WebSocket 入口。
-- `regions.py` 定义地形、通路和室内物件。`server.py` 与 `package_web.py` 分别在本机和静态包中提供按区域加载的地图。
-- `wild.py` 保存房间地图和个人伙伴。每次野外对战分配一个独立的 `encounter.py` 实例，调用原有裁判。修改可收服路线或形态素材后运行 `build_battle.sh` 重建战场。
-- `journey.py` 管理个人记录、共享地点和邀请，`trials.py` 串接挑战战斗，`saves.py` 写入房间存档。主项目招式或数值变化后，从仓库根目录运行 `godot --headless --path . -s adventure/tools/field_catalog.gd` 更新伙伴资料，再导出战斗客户端。
-- `bridge.py` 将已授权的席位输入送入 `referee.gd`，按玩家隔离手牌和事件。复用 BattleSimFactory、BattleRunner、WsSchema、Serde，服务端判定胜负。
-- `build_battle.sh` 在 build 目录暂存独立的主场景，`battle_client.gd` 将服务端快照送入 BattleScreen、BattleHud、ArenaView 和 SfxPlayer。修改战斗代码、音效或角色后需重建。编辑 `roster.py` 的 `FAMILIES` 后重新构建，脚本会从主项目数据收集这些路线的进化形态。
-- 用两份独立浏览器资料测试。确认旧章节链接也能开探索房，好友能从邀请码进入。双方选完伙伴直接进入潮汐镇。尝试分头进屋、收服和重连，核对位置与各自的队伍。地图库与居民互动见 `regions.py` 和 `life.py`。
+- 服务端在 `server/` 下按职责分包：`rooms/` 管开房、席位、重连和存档，`transport/` 提供网页资源和局域网直连，`world/` 是地图与地点数据，`field/` 是共享野外的规则，`activities/` 是居民、商店、钓鱼、道馆、骑乘等玩法，`battle/` 接战斗裁判，`creatures/` 是伙伴数据，`stories/` 每个模块是一段剧情。
+- 新增剧情只写一个 `stories/` 模块，并在 `stories/registry.py` 登记。接口和示例见 [docs/episodes.md](docs/episodes.md)。
+- `server/server.py` 提供本地网页和 WebSocket 入口，`server/worker.py` 由正式房间服务端启动，两者共用 `rooms/room.py`。`package_web.py` 生成静态包。
+- `world/regions.py` 是地图的统一入口：表格在 `world/zones.py`，地形在 `world/terrain.py`，室内在 `world/furniture.py`，外观在 `world/looks.py`。区域表只追加，不删改 ID，存档靠它识别位置。
+- `field/wild.py` 保存房间地图和个人伙伴，并规定每一步的先后顺序。每次野外对战分配一个独立的 `battle/encounter.py` 实例，挑战战斗在 `battle/trials.py`，都调用原有裁判。修改可收服路线或形态素材后运行 `build_battle.sh` 重建战场。
+- 主项目招式或数值变化后，从仓库根目录运行 `godot --headless --path . -s adventure/tools/field_catalog.gd` 更新伙伴资料，再导出战斗客户端。
+- `battle/bridge.py` 将已授权的席位输入送入 `referee.gd`，按玩家隔离手牌和事件。复用 BattleSimFactory、BattleRunner、WsSchema、Serde，服务端判定胜负。
+- `build_battle.sh` 在 build 目录暂存独立的主场景，`battle_client.gd` 将服务端快照送入 BattleScreen、BattleHud、ArenaView 和 SfxPlayer。修改战斗代码、音效或角色后需重建。编辑 `creatures/roster.py` 的 `FAMILIES` 后重新构建，脚本会从主项目数据收集这些路线的进化形态。
+- 用两份独立浏览器资料测试。确认旧章节链接也能开探索房，好友能从邀请码进入。双方选完伙伴直接进入潮汐镇。尝试分头进屋、收服和重连，核对位置与各自的队伍。地图库与居民互动见 `world/regions.py` 和 `activities/life.py`。
 - 音乐、美术和精灵图来自本项目素材库。来源与使用范围参见 [素材清单](../../assets/ASSETS.md) 和 [音乐来源](../../assets/audio/music/SOURCES.md)。仅用于个人试玩。
 
 可选的单人和双端自动验收需要本机 Chrome 和 Node.js。从本目录启动，对本地试玩服务器执行以下命令。截图放在 build/prologue-check 中。

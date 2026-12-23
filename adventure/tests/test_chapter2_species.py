@@ -1,24 +1,32 @@
-"""第二章物种：原创的素材齐全、名字不撞；原创和沿用的都能刷出、能收服，进化线、门槛和性格都登记了。"""
+"""Species of chapter two: art of the original ones is complete and names are unique; original and
+reused ones can spawn and be caught, and evolutions, requirements and temperaments are
+registered.
+"""
 import json
+import struct
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
-
-import struct
 try:
     from PIL import Image
-except ImportError:  # 部署机器没装 Pillow：尺寸和色彩模式从 PNG 文件头读，逐行内容检查跳过。
+# without Pillow on the build machine: read size and colour mode from the PNG header and skip the
+# check of the rows
+except ImportError:
     Image = None
 
 from creatures import field_data
 from battle.encounter import member, reward
-from creatures.field_data import (CHAPTER1_POOLS, CHAPTER2_SPECIES, CHAPTER2_POOLS, CHAPTER2_EVOLUTION, CHAPTER2_EVOLVED,
-                        CHAPTER2_TEMPER, CHAPTER2_ORIGINAL, CHAPTER2_REUSED, FAMILY, FORMS, LINES, CATALOG, POOLS, WEIGHTS)
+from creatures.field_data import (CHAPTER1_POOLS, CHAPTER2_SPECIES, CHAPTER2_POOLS,
+                                  CHAPTER2_EVOLUTION, CHAPTER2_EVOLVED, CHAPTER2_TEMPER,
+                                  CHAPTER2_ORIGINAL, CHAPTER2_REUSED, FAMILY, FORMS, LINES, CATALOG,
+                                  POOLS, WEIGHTS)
 from transport.resources import FILES, sprites
 from activities.skills import able
 from creatures.temperament import temper, TEMPERAMENTS
-from field.wild import Field, HOME, TOWN, WORLD
+from field.catalog import WORLD
+from field.wild import Field
+from world.regions import HOME, TOWN
 from test_chapter1_species import ANIMS, one_off
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,13 +34,16 @@ PACK = json.loads((ROOT / 'data/chapter2/creatures.json').read_text())
 I18N = json.loads((ROOT / 'data/i18n/chapter2.json').read_text())
 NEW_FORMS = [f['id'] for f in PACK['forms']]
 EVOLVED = CHAPTER2_EVOLVED
-# 沿用形态的进化门槛（progression.json 的 evolution.families）；黑暗鸦没有进化，不登记。
+# Requirements of reused forms (evolution.families in progression.json). Murkrow does not evolve
+# and has no entry.
 GATES = {'alleyhound': (13,), 'steamsnail': (13,), 'pidgey': (12, 18), 'oddish': (12, 18),
          'diglett': (14,), 'magnemite': (14,), 'venonat': (13,)}
 
 
 def other_forms():
-    """仓库里除第二章以外的全部形态（键、中英文名），包括第一章。"""
+    """Every form in the repository outside chapter two (keys, Chinese and English names),
+    including chapter one.
+    """
     forms = list(json.loads((ROOT / 'data/roster_001_151.json').read_text())['forms'])
     for path in json.loads((ROOT / 'data/roster_expansions.json').read_text())['packs']:
         if '/chapter2/' not in path:
@@ -51,7 +62,8 @@ class AssetTest(unittest.TestCase):
     def test_every_sheet_and_xml(self):
         for key in NEW_FORMS:
             base = ROOT / 'assets/pokemon' / key
-            anims = {a.findtext('Name'): a for a in ET.parse(base / 'AnimData.xml').findall('./Anims/Anim')}
+            anims = {a.findtext('Name'): a
+                     for a in ET.parse(base / 'AnimData.xml').findall('./Anims/Anim')}
             self.assertTrue((base / 'credits.txt').read_text().startswith('本形态为项目原创'), key)
             for name in ANIMS:
                 with self.subTest(key=key, anim=name):
@@ -63,7 +75,7 @@ class AssetTest(unittest.TestCase):
                     self.assertEqual(head[:8], b'\x89PNG\r\n\x1a\n')
                     w, h, depth, color = struct.unpack('>IIBB', head[16:26])
                     self.assertEqual((w, h), (fw * frames, fh * 8))
-                    self.assertEqual((depth, color), (8, 6))  # 8 位 RGBA
+                    self.assertEqual((depth, color), (8, 6))  # RGBA with 8 bits
                     if Image is None:
                         continue
                     img = Image.open(path)
@@ -123,15 +135,18 @@ class FieldTest(unittest.TestCase):
         self.field = Field([dict(partner=0), dict(partner=1)], False, seed=11)
 
     def force(self, key, level=None):
-        """刷一只第二章物种：稀有档和等级带取 field_data.CHAPTER2_SPECIES（同 spawn_chapter1）。"""
+        """Spawn one species of chapter two with the rank and level band from
+        field_data.CHAPTER2_SPECIES (as spawn_chapter1 does).
+        """
         _, rank, (low, high), *_ = CHAPTER2_SPECIES[key]
         m = self.field.spawn(TOWN, [HOME[0] + 20, HOME[1] + 24], key)
         m.update(rank=rank, level=level if level is not None else self.field.rng.randint(low, high))
         return m
 
     def test_spawn_rank_and_level_band(self):
-        # 这个测试观察镇中心附近强制刷出的伙伴，需要从镇中心读取视图。
-        self.field.players[0]['pos']=HOME.copy()
+        # This test looks at partners spawned by force near the town centre, so take the view from
+        # there.
+        self.field.players[0]['pos'] = HOME.copy()
         for key, (_, rank, (low, high), *_rest) in CHAPTER2_SPECIES.items():
             m = self.force(key)
             self.assertEqual((m['key'], m['rank']), (key, rank))
@@ -146,7 +161,7 @@ class FieldTest(unittest.TestCase):
             self.assertEqual(7, len(pool), zone)
         self.assertEqual(list(CHAPTER2_POOLS.values()), POOLS[15:17])
         self.assertEqual(set().union(*CHAPTER2_POOLS.values()), set(CHAPTER2_SPECIES))
-        # 沿用的形态家乡 12 片和第一章三片野外都没出现过。
+        # The reused forms never appeared in the 12 home zones or the three of chapter one.
         self.assertFalse(set().union(*POOLS[:12]) & set(CHAPTER2_REUSED))
         self.assertFalse(set().union(*CHAPTER1_POOLS.values()) & set(CHAPTER2_REUSED))
 
@@ -201,7 +216,8 @@ class LineTest(unittest.TestCase):
             self.assertGreater(gates[0], high - 1, key)
 
     def test_evolves_through_field_growth(self):
-        # 巷尾犬 13 级进化：10 级封顶时不进化，上限放开到 13（2 枚徽章）后到 13 级才进化。
+        # Alleyhound evolves at 13: not at the cap of 10, but once the cap is raised to 13 (2
+        # badges).
         mon = member('alleyhound', 10, TOWN)
         held = reward(mon, dict(key='platcat', level=10, rank=0), LINES['alleyhound'])
         self.assertEqual(held['form'], 'alleyhound')
@@ -218,7 +234,7 @@ class LineTest(unittest.TestCase):
         for form in NEW_FORMS:
             kind, moves, ult, hp, atk, df, second = CATALOG[form]
             self.assertEqual(len(moves), 2, form)
-            # 绝招只在最终形态可用（同 field_catalog.gd）。
+            # The ultimate is only available in the final form (as in field_catalog.gd).
             self.assertEqual(bool(ult), form not in EVOLVED, form)
             self.assertTrue(150 <= hp <= 300 and 10 <= atk <= 20, form)
 

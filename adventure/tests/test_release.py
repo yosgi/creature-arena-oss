@@ -1,4 +1,7 @@
-"""放生：保护规则、批量放生、经验公式和上限、放生后进化、防重放、放生的伙伴到处都不出现、存档新旧兼容、联机各管各的。"""
+"""Releasing partners: protected ones, releasing many at once, the experience formula and its cap,
+evolving afterwards, replay protection, released partners that show up nowhere, old and new
+saves, and two players who do not affect each other.
+"""
 import json
 import shutil
 import subprocess
@@ -6,17 +9,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from field import release
-from rooms import saves
-from battle.encounter import member, curve, reward
-from creatures.growth import SPECIES, scaled_xp, BENCH_SHARE
-from field.journey import SPOTS
+from battle.encounter import curve, member, reward
 from battle.formation import suggest
-from world.regions import Z
-from rooms.room import Room
-from battle.trials import active_slots, Trial
-from field.wild import Field, LINES, center, HOME
-from test_saves import room, restored, read, write
+from battle.trials import Trial, active_slots
+from creatures.field_data import LINES
+from creatures.growth import BENCH_SHARE, SPECIES, scaled_xp
+from field import release
+from field.wild import Field
+from world.places import SPOTS
+from world.regions import HOME, Z, center
+
+from test_saves import read, restored, room, write
 
 
 def field(extra=0, seat=0, level=3):
@@ -37,7 +40,7 @@ class Protection(unittest.TestCase):
         f.act(0, 'team', ['release', [0]])
         self.assertEqual([], released(f))
         self.assertIn('初始伙伴', f.notices[0][1])
-        # 混在一批里也不行：整条不生效。
+        # Hidden in a batch it is refused as well: the whole request does nothing.
         f.act(0, 'team', ['release', [3, 0]])
         self.assertEqual([], released(f))
 
@@ -49,7 +52,7 @@ class Protection(unittest.TestCase):
         f.act(0, 'team', ['release', [2]])
         self.assertEqual([], released(f))
         self.assertIn('至少要留一只', f.notices[0][1])
-        # 队伍里还有别的伙伴时，队伍成员可以放生。
+        # A team member can be released while others are in the team.
         f.act(0, 'team', ['in', 1])
         f.act(0, 'team', ['release', [2]])
         self.assertEqual([2], released(f))
@@ -62,17 +65,19 @@ class Protection(unittest.TestCase):
         f.players[0]['pos'] = HOME.copy()
         f.act(0, 'challenge', ident)
         self.assertTrue(f.fights[0])
-        # 对战中 act 直接交给对战；直接调 manage 也会被拦。
+        # During a battle act goes to the battle, and calling manage directly is refused too.
         f.manage(0, ['release', [3]])
         self.assertEqual([], released(f))
         self.assertIn('对战中', f.notices[0][1])
 
     def test_legends_and_bonded_bosses_are_protected(self):
         f = field(1)
-        # 结缘来的传说和首领都带 bond（邀请同行时写上，旧存档读档时补上）。
+        # Legends and bosses that joined carry `bond`, written when they come along and added to
+        # old saves on loading.
         f.add_mon(0, dict(member('raikou', 10, Z('windmill_meadow')), bond='raikou'))
         f.add_mon(0, dict(member('magikarp', 7, Z('shipwreck_bay')), form='gyarados', bond='bay'))
-        # 没有 bond 的就是野外抓的，哪怕形态和首领一样，也可以放生（评审 L2）。
+        # Without bond it was caught in the wild and can be released, even if it has the form of a
+        # boss.
         f.add_mon(0, dict(member('gastly', 6, Z('mist_pines')), form='gengar'))
         f.seen[0]['caught:school'] = True
         for n in (2, 3):
@@ -87,12 +92,12 @@ class Protection(unittest.TestCase):
 
     def test_wild_catch_after_a_boss_can_be_released(self):
         f = field(1)
-        # 和瓦斯弹群结缘（带 bond），之后又在野外抓了瓦斯弹、双弹瓦斯。
+        # Joined by the Koffing swarm (with bond), and later caught a wild Koffing and a Weezing.
         f.add_mon(0, dict(member('koffing', 17, Z('fog_woods')), bond='fog_swarm'))
         f.seen[0]['caught:fog_swarm'] = True
         f.add_mon(0, member('koffing', 15, Z('fog_woods')))
         f.add_mon(0, dict(member('koffing', 18, Z('fog_woods')), form='weezing'))
-        # 读档也不会把野外抓的误标成结缘。
+        # Loading does not mark the wild ones as bonded.
         f.clean_party()
         self.assertEqual(['fog_swarm', None, None], [f.books[0][n].get('bond') for n in (2, 3, 4)])
         f.act(0, 'team', ['release', [2]])
@@ -102,17 +107,22 @@ class Protection(unittest.TestCase):
 
     def test_old_save_bonds_are_stamped_once_per_spot(self):
         f = field(1)
-        # 旧存档：没有 bond。收服过沉船湾和旧校舍的首领，另外还有野外抓的鲤鱼王、暴鲤龙。
-        f.add_mon(0, member('magikarp', 5, Z('starfall_lake')))                       # 2 野外鲤鱼王（形态早于首领）
-        f.add_mon(0, dict(member('magikarp', 7, Z('shipwreck_bay')), form='gyarados'))  # 3 最早的暴鲤龙 = 结缘的
-        f.add_mon(0, dict(member('magikarp', 9, Z('starfall_lake')), form='gyarados'))  # 4 之后野外抓的
-        f.add_mon(0, dict(member('gastly', 6, Z('mist_pines')), form='gengar'))       # 5 结缘的耿鬼
+        # An old save without bond: the bosses of shipwreck bay and the old school joined, and a
+        # Magikarp and a Gyarados were caught in the wild.
+        # 2 a wild Magikarp (its form comes before the boss)
+        f.add_mon(0, member('magikarp', 5, Z('starfall_lake')))
+        # 3 the earliest Gyarados = the bonded one
+        f.add_mon(0, dict(member('magikarp', 7, Z('shipwreck_bay')), form='gyarados'))
+        # 4 caught in the wild later
+        f.add_mon(0, dict(member('magikarp', 9, Z('starfall_lake')), form='gyarados'))
+        # 5 the bonded Gengar
+        f.add_mon(0, dict(member('gastly', 6, Z('mist_pines')), form='gengar'))
         for m in f.books[0]:
             m.pop('bond', None)
         f.seen[0].update({'caught:bay': True, 'caught:school': True})
         f.clean_party()
         self.assertEqual([None, None, 'bay', None, 'school'], [f.books[0][n].get('bond') for n in range(1, 6)])
-        # 再读一次不会多标。
+        # Loading again marks no further ones.
         f.clean_party()
         self.assertEqual(['bay', 'school'], [m['bond'] for m in f.books[0] if m.get('bond')])
         f.act(0, 'team', ['release', [3]])
@@ -122,10 +132,12 @@ class Protection(unittest.TestCase):
         self.assertEqual([2, 4], released(f))
 
     def test_old_save_bond_skips_an_earlier_wild_catch(self):
-        """评审 N1：结缘瓦斯弹群之前在雾林野外抓过一只瓦斯弹，读旧存档时 bond 要给首领那只（17 级），不给先抓的。"""
+        """A Koffing was caught in the misty woods before the swarm joined: in an old save bond
+        goes to the boss (level 17), not to the one caught first.
+        """
         f = field(1)
-        f.add_mon(0, member('koffing', 15, Z('fog_woods')))     # 2 结缘前野外抓的
-        f.add_mon(0, member('koffing', 17, Z('fog_woods')))     # 3 结缘的首领
+        f.add_mon(0, member('koffing', 15, Z('fog_woods')))  # 2 caught in the wild before
+        f.add_mon(0, member('koffing', 17, Z('fog_woods')))  # 3 the bonded boss
         for m in f.books[0]:
             m.pop('bond', None)
         f.seen[0]['caught:fog_swarm'] = True
@@ -138,16 +150,17 @@ class Protection(unittest.TestCase):
 
     def test_old_save_bond_prefers_form_then_area_then_level(self):
         f = field(1)
-        f.add_mon(0, dict(member('koffing', 17, Z('fog_woods')), form='weezing'))  # 2 形态不一致（进化过）
-        f.add_mon(0, member('koffing', 17, Z('mist_pines')))                       # 3 区域不对
-        f.add_mon(0, member('koffing', 12, Z('fog_woods')))                        # 4 区域对、等级差 5
-        f.add_mon(0, member('koffing', 16, Z('fog_woods')))                        # 5 区域对、等级差 1
+        # 2 another form (evolved)
+        f.add_mon(0, dict(member('koffing', 17, Z('fog_woods')), form='weezing'))
+        f.add_mon(0, member('koffing', 17, Z('mist_pines')))  # 3 another zone
+        f.add_mon(0, member('koffing', 12, Z('fog_woods')))  # 4 right zone, 5 levels apart
+        f.add_mon(0, member('koffing', 16, Z('fog_woods')))  # 5 right zone, 1 level apart
         for m in f.books[0]:
             m.pop('bond', None)
         f.seen[0]['caught:fog_swarm'] = True
         f.stamp_bonds(0)
         self.assertEqual([5], [n for n, m in enumerate(f.books[0]) if m.get('bond') == 'fog_swarm'])
-        # 没有形态一致的，才轮到进化过的那只。
+        # The evolved one is only chosen when no form matches.
         for n in (3, 4, 5):
             f.books[0][n]['released'] = True
         f.books[0][5].pop('bond')
@@ -165,7 +178,7 @@ class Protection(unittest.TestCase):
         self.assertEqual('bay', f.books[0][3]['bond'])
         view = f.trip_view(0)
         self.assertEqual({'0', '3'}, set(view['locked']))
-        # 不读档时坏值也不会让广播出错。
+        # Without loading, a bad value does not break sending either.
         f.books[0][1]['bond'] = {'x': 1}
         self.assertEqual({'0', '3'}, set(f.trip_view(0)['locked']))
 
@@ -174,10 +187,12 @@ class Protection(unittest.TestCase):
         key = 'raikou'
         s = SPOTS[key]
         f.seen[0][key] = '胜利'
-        # 雷公只在雷雨天出现：这里只测「邀请同行」写不写 bond，直接让它在身边。
+        # Raikou only appears in a thunderstorm. This test is about whether "come along" writes
+        # bond, so it is simply put nearby.
         f.nearest = lambda i, k: dict(SPOTS[k])
         f.players[0]['pos'] = list(center(s['x'], s['y']))
-        f.add_mon(0, dict(member('pichu', 3, 9)))  # 占位，保证队伍不止一只
+        # fills a place, so that the team has more than one
+        f.add_mon(0, dict(member('pichu', 3, 9)))
         before = len(f.books[0])
         f.panel[0] = (key, 1)
         f.ticket = 1
@@ -205,12 +220,13 @@ class Batch(unittest.TestCase):
         coins = f.life.coins[0]
         stage = f.changes[0]
         f.act(0, 'team', ['release', [6, 7, 9], f.party[0].copy()])
-        self.assertEqual(stage, f.changes[0])           # 场景不重建，开着的面板不会被关掉
+        # the scene is not rebuilt, so an open panel stays open
+        self.assertEqual(stage, f.changes[0])
         self.assertEqual([6, 7, 9], released(f))
-        self.assertEqual(10, len(f.books[0]))           # 伙伴册不缩短，编号不动
+        self.assertEqual(10, len(f.books[0]))  # the book does not get shorter, and numbers stay
         self.assertEqual([0, 1, 2, 3, 4, 5], f.party[0])
         self.assertEqual(coins+3*release.COINS, f.life.coins[0])
-        # 就地显示，不切到结算画面：电脑箱还开着，马上能放下一批。
+        # Shown in place instead of on the result screen: the box stays open for the next batch.
         self.assertIsNone(f.results[0])
         self.assertEqual('field', f.view(0)['kind'])
         res = f.trip_view(0)['released']
@@ -255,7 +271,8 @@ class Formula(unittest.TestCase):
         expected = int(scaled_xp(SPECIES['pichu'][1], target['level'], cap)*release.SHARE)
         self.assertEqual(expected, got)
         self.assertLess(got, beat*BENCH_SHARE)
-        # 参考等级是上限：每个队友拿的点数一样，和自己的等级无关。
+        # The reference level is the cap: every team member gets the same points, whatever their
+        # own level.
         self.assertEqual({got}, {r['gained'] for r in f.releases[0]['growth'] if not r['capped']})
         self.assertEqual(0, f.releases[0]['coins'])
 
@@ -268,14 +285,15 @@ class Formula(unittest.TestCase):
         batch = many.releases[0]['growth'][0]['gained']
         self.assertGreater(batch, single)
         self.assertLess(batch, 7*single*.75)
-        # 紧接着再放一只：疲劳还在，比第一次放一只拿得少。
+        # One more right afterwards: the fatigue is still there, so it gives less than the first
+        # time.
         many.act(0, 'ok', None)
         many.add_mon(0, member('pichu', 3, 9))
         many.act(0, 'team', ['release', [14]])
         later = many.releases[0]['growth'][0]['gained']
         self.assertLess(later, single)
         self.assertGreaterEqual(later, max(1, int(single*release.FLOOR)-1))
-        # 歇够了，疲劳清零，和第一次一样多。
+        # After enough rest the fatigue is gone, and it gives as much as the first time.
         many.act(0, 'ok', None)
         many.now += release.RECOVER*20
         many.add_mon(0, member('pichu', 3, 9))
@@ -283,7 +301,9 @@ class Formula(unittest.TestCase):
         self.assertEqual(single, many.releases[0]['growth'][0]['gained'])
 
     def test_bulk_is_never_worse_than_singles_at_the_same_moment(self):
-        """评审 L1 / N2：一次放 12 只不少于同一时刻一只一只放 12 次（批量按经验从大到小吃衰减）。"""
+        """Releasing 12 at once gives no less than 12 single releases at the same moment (a batch
+        takes the fatigue from large to small experience).
+        """
         def build():
             f = field(5, level=2)
             for n in range(12):
@@ -302,18 +322,19 @@ class Formula(unittest.TestCase):
             self.assertGreaterEqual(a['xp'], b['xp'], n)
             self.assertGreaterEqual(a['level'], b['level'], n)
         self.assertEqual(bulk.release_fatigue, singles.release_fatigue)
-        # 一只一只放时先放经验大的，就和批量一样多。
+        # Single releases from large to small give the same as a batch.
         best = build()
         for n in sorted(ids, key=lambda n: -release.worth(best.books[0][n], best.level_cap(0))):
             best.act(0, 'team', ['release', [n], best.party[0].copy()])
             best.act(0, 'ok', None)
         for n in bulk.party[0]:
             self.assertEqual(bulk.books[0][n]['xp'], best.books[0][n]['xp'], n)
-        # 而且真的升了不止一级（以前一次操作最多一级，批量吃亏）。
+        # And it really gained more than one level. One request used to give one level at most,
+        # which made batches worse.
         self.assertGreaterEqual(bulk.books[0][1]['level'], 5)
 
     def test_bulk_xp_ignores_id_order(self):
-        """评审 N2：同一批编号不管客户端按什么顺序发，经验都一样。"""
+        """The same numbers give the same experience in whatever order the client sends them."""
         import itertools
         def build():
             f = field(5, level=2)
@@ -343,11 +364,12 @@ class Formula(unittest.TestCase):
         f.books[0][1] = dict(member('squirtle', 8, 9), xp=curve('squirtle')[8]-1)
         f.act(0, 'team', ['release', list(range(7, 14))])
         rows = {r['slot']: r for r in f.releases[0]['growth']}
-        # 0 枚徽章上限 Lv.10：满级的不涨。
+        # With 0 badges the cap is Lv.10: a partner at the cap gains nothing.
         self.assertEqual(0, rows[0]['gained'])
         self.assertTrue(rows[0]['capped'])
         self.assertIn('Lv.10', f.releases[0]['capHint'])
-        # 没有「一次最多一级」：8 → 10 一次升两级到上限，多出来的经验被上限截掉。
+        # There is no "one level at a time": 8 to 10 is two levels up to the cap, and the
+        # experience beyond it is lost.
         self.assertEqual(10, rows[1]['level'])
         self.assertEqual(curve('squirtle')[9], f.books[0][1]['xp'])
 
@@ -377,7 +399,7 @@ class Formula(unittest.TestCase):
         self.assertEqual([r['gained'] for r in q['growth']], [r['gained'] for r in f.releases[0]['growth']])
         self.assertEqual(q['coins'], f.releases[0]['coins'])
         self.assertIsNone(f.quotes[0])
-        # 不能放生的报价写明原因。
+        # A quote for something that cannot be released gives the reason.
         f.act(0, 'ok', None)
         f.act(0, 'team', ['quote', [0]])
         self.assertIn('初始伙伴', f.quotes[0]['error'])
@@ -395,7 +417,7 @@ class Replay(unittest.TestCase):
         self.assertEqual(books, f.books[0])
         self.assertEqual(coins, f.life.coins[0])
         self.assertIsNone(f.results[0])
-        # 一半放过、一半没放过：也整条不生效。
+        # Half of them already released and half not: the whole request does nothing.
         f.act(0, 'team', ['release', [7, 9]])
         self.assertEqual([7, 8], released(f))
 
@@ -444,14 +466,14 @@ class Excluded(unittest.TestCase):
 
     def test_battle_slots_skip_released(self):
         f = self.f
-        f.party[0][:] = [0, 2, 7, 1]       # 坏数据
+        f.party[0][:] = [0, 2, 7, 1]  # broken data
         f.clean_party()
         self.assertEqual([0, 1], f.party[0])
         spot = dict(SPOTS['bay'])
         trial = Trial(f, 0, spot, False)
         self.assertFalse({2, 7} & set(trial.slots[0]))
         trial.game.close()
-        # 合作挑战（2v1，wild-picker）：两席的出战名单都不带放生了的。
+        # A shared challenge (2v1, wild-picker): the released ones are in neither team.
         coop = Trial(f, 0, spot, True)
         self.assertTrue(coop.coop)
         self.assertFalse({2, 7} & set(coop.slots[0]))
@@ -463,7 +485,8 @@ class Excluded(unittest.TestCase):
         f = self.f
         box = [n for n in f.kept(0) if n not in f.party[0]]
         self.assertNotIn(7, box)
-        # 「收服过」仍按整本伙伴册：路牌的物种进度、新物种判断都还认得皮丘。
+        # "Caught before" still follows the whole book: the species progress of signposts and the
+        # check for new species both know Pichu.
         owned = {b.get('key') for b in f.books[0]}
         self.assertIn('pichu', owned)
 
@@ -513,8 +536,8 @@ class Saves(unittest.TestCase):
             r.save()
             v = read(r.path)
             v['data']['release_fatigue'] = ['x', [-1, 2]]
-            v['data']['books'][0][0]['released'] = True     # 初始伙伴不可能放生
-            v['data']['books'][0][1]['released'] = 'yes'    # 只认 True
+            v['data']['books'][0][0]['released'] = True  # a first partner can never be released
+            v['data']['books'][0][1]['released'] = 'yes'  # only True counts
             v['data']['books'][0][2]['released'] = True
             v['data']['party'][0] = [2, 1]
             write(r.path, v)
@@ -527,7 +550,9 @@ class Saves(unittest.TestCase):
 
 class LoadRepair(unittest.TestCase):
     def test_fatigue_is_clamped_on_load(self):
-        """评审 L4：非有限值、未来的时刻、超大层数都在读档时修掉。"""
+        """Values that are not finite, times in the future and huge fatigue are repaired on
+        loading.
+        """
         f = field(3)
         f.now = 500
         for raw, want in (([[float('nan'), 1], [3, float('inf')]], [[0, 0], [0, 0]]),
@@ -537,7 +562,7 @@ class LoadRepair(unittest.TestCase):
             f.release_fatigue = raw
             f.clean_party()
             self.assertEqual(want, f.release_fatigue, raw)
-        # 时刻夹到现在以后照常恢复。
+        # With the time cut to now it recovers as usual.
         f.release_fatigue = [[2, 10**6], [0, 0]]
         f.clean_party()
         f.now += release.RECOVER*2
@@ -589,20 +614,21 @@ class QuoteNonce(unittest.TestCase):
             self.assertEqual(v[3], f.quotes[0]['nonce'], v)
             self.assertTrue(f.quotes[0]['error'], v)
             self.assertNotIn('growth', f.quotes[0])
-        # 评审 E2：没通过校验的编号不回显（NaN、超大整数、字符串、越界），视图能按严格 JSON 序列化。
+        # Numbers that failed the check (NaN, huge integers, strings, out of range) are not sent
+        # back, and the view can be written as strict JSON.
         for n, ids in enumerate(([float('nan')], [float('inf')], [2 ** 80], ['7'], [99], [7, None], list(range(1, release.MAX_IDS+3)))):
             f.act(0, 'team', ['quote', ids, f.party[0].copy(), 20 + n])
             self.assertEqual(dict(ids=None, nonce=20 + n), {k: f.quotes[0][k] for k in ('ids', 'nonce')}, ids)
             json.dumps(f.view(0), allow_nan=False)
-        # 校验过的编号照常回显，确认框能对上这一次的报价。
+        # Checked numbers are sent back, so the dialog can match the quote.
         f.act(0, 'team', ['quote', [7, 7], f.party[0].copy(), 30])
         self.assertEqual([7, 7], f.quotes[0]['ids'])
-        # nonce 本身不对的整条丢掉。
+        # With a bad nonce the whole request is dropped.
         before = f.quotes[0]
         for bad in ('1', -1, 2**31, 1.5, True):
             f.act(0, 'team', ['quote', [7], f.party[0].copy(), bad])
             self.assertIs(before, f.quotes[0])
-        # release 不接受第四项。
+        # release takes no fourth item.
         f.act(0, 'team', ['release', [7], f.party[0].copy(), 3])
         self.assertEqual([], released(f))
 
@@ -631,7 +657,9 @@ if __name__ == '__main__':
 
 @unittest.skipUnless(shutil.which('node'), 'node not installed')
 class Client(unittest.TestCase):
-    """评审 N3：确认框的报价编号每次加载随机起步，报价要编号和伙伴编号都对上才用。"""
+    """Quote numbers of the dialog start at random on every load, and a quote is only used when
+    its number and the partner numbers both match.
+    """
     def run_node(self, body):
         web = Path(__file__).parents[1] / 'web' / 'field.js'
         script = "const f=await import(%s);%s" % (json.dumps(web.as_uri()), body)
@@ -654,18 +682,23 @@ class Client(unittest.TestCase):
         self.assertEqual([True, False, False, False, False, False], r)
 
     def test_pick_duplicates_keeps_the_best_and_spares_the_precious(self):
-        """多选的「选重复的」：每种留最强的一只；队伍里的、锁着的、异色、高等级的都不勾；数量不超过上限。"""
+        """"Select duplicates" keeps the strongest of each species, never selects those in the
+        team, locked, shiny or of high level, and stays within the limit.
+        """
         r = self.run_node("""
           const m=(form,level,o={})=>({form,level,xp:0,...o})
           const book=[m('a',5),m('a',9),m('a',3),m('b',4),m('b',8),m('b',2,{shiny:true}),m('c',7),m('d',20),m('d',16),m('d',6)]
           const box=[1,2,3,4,5,6,7,8,9], rules={max:12,confirmLevel:15}
           console.log(JSON.stringify([f.duplicates(book,box,[0],{},rules),f.duplicates(book,box,[0],{4:'x'},rules),
             f.duplicates(book,box,[0],{},{max:2,confirmLevel:15}),f.duplicates(book,[6],[0],{},rules)]))""")
-        # 队伍里的 a 是 Lv.5、留下的异色 b 是 Lv.2：箱里比它们等级高的不勾（放生收不回来）。
+        # a in the team is Lv.5 and the shiny b that stays is Lv.2: partners in the box with a
+        # higher level are not selected, because releasing cannot be undone.
         self.assertEqual([[2, 9], [2, 3, 9], [2, 9], []], r)
 
     def test_page_turn_in_bulk_mode_focuses_a_partner_not_the_release_button(self):
-        """批量放生时翻页：手柄默认焦点给这一页第一只能选的，不给金色的「放生所选」。"""
+        """Changing pages in batch release: the pad starts on the first one that can be selected,
+        not on the golden "release selected".
+        """
         pad = Path(__file__).parents[1] / 'web' / 'pad.js'
         script = "const p=await import(%s);" % json.dumps(pad.resolve().as_uri()) + """
             const el=(id,gold,row,mon)=>({id,textContent:id,classList:{contains:c=>c==='gold'&&gold},

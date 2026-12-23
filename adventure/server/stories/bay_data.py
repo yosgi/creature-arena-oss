@@ -1,0 +1,222 @@
+"""Names, numbers, dialogue and memory cards of shipwreck bay (stories/bay.py)."""
+from world.regions import Z
+
+BAY = Z('shipwreck_bay')
+HOLD = Z('room.wreck_hold')
+GYARADOS = 'bay'
+WEST, MAST, EAST = SITES = ('bay_west', 'bay_mast', 'bay_east')
+AUNT, MAN, ELDER = VILLAGERS = ('bay_aunt', 'bay_man', 'bay_elder')
+FIRE, CARP = 'bay_fire', 'bay_carp'
+HOUSES = tuple('bay_house%d' % n for n in range(5))
+BOX, BELL = 'hold_box', 'hold_bell'
+# Panels without a place on the map, which can open anywhere.
+PANELS = INTRO, ASK, DOWN, RAINED, PARTING, FAREWELL, LAMP, LIZI, HOMECOMING = (
+    'bay_intro', 'bay_ask', 'bay_down', 'bay_rained', 'bay_parting', 'bay_farewell', 'bay_lamp',
+    'bay_lizi', 'bay_homecoming')
+STORY = {GYARADOS, *SITES, *VILLAGERS, FIRE, CARP, *HOUSES, BOX, BELL, *PANELS}
+# Things only looked at: no journal line, and no "something is nearby".
+QUIET = {FIRE, *HOUSES}
+# Saved progress (flags).
+MET = 'bay_met'  # saw the arrival scene
+TALK = 'bay_talk'  # heard the aunt
+DAY = 'bay_day'  # the day it calmed down; saves solved under the older story do not have it
+RAIN = 'bay_rain'  # the rain came and the fire is out
+BYE = 'bay_bye'  # said goodbye
+SENT = 'bay_sent'  # Gyarados watched them leave
+# left for another map and came back: the roofs are mended and Gyarados waits by the pier
+HOME = 'bay_home'
+# Gyarados joined (one for the whole team); not set for one caught in an old save
+JOINED = 'bay_gyarados'
+DOUSED = 'bay_doused'  # the small fire at the crossroads is out
+FED = 'bay_fed'  # fed the little Magikarp
+PHOTO = 'bay_photo'  # the old photo from the wreck, shared by both
+GIVEN = 'bay_photo_given'
+WON = '_won'  # suffix: the man there is beaten but the Magikarp is still tied
+BACK = 'bay_back'  # in seen: came back after the farewell
+CARP_LEVEL = 8
+# Afterwards the little Magikarp waits in the water west of the pier (WAIT in web/bay.js). It and
+# Gyarados are in the water while people stand on the shore or the pier, so they can be reached
+# from more than two cells. The Magikarp's range is a little larger and includes the first plank
+# of the pier.
+WAIT_AT, WATER_REACH, CARP_REACH = (45, 38), 66, 74
+# Days until each house is repaired.
+REPAIR = (2, 3, 4, 3, 2)
+# Each rescue leaves the houses a little worse; the look changes the moment the beam passes.
+BEFORE = ('whole', 'burning', 'charred', 'burning', 'whole')
+DAMAGE = (('collapsed', 'burning', 'charred', 'burning', 'whole'),
+          ('collapsed', 'burning', 'charred', 'collapsed', 'burning'),
+          ('collapsed', 'collapsed', 'charred', 'collapsed', 'burning'),
+          ('collapsed', 'collapsed', 'charred', 'collapsed', 'burning'))
+# The beam.
+# Each lane: from where to where it sweeps (cells), which house it hits, and the column of
+# Gyarados while firing (sideways, mouth towards the target). Lanes stay more than one and a half
+# cells away from villagers and things to inspect (test_bay_story checks this).
+LANES = {
+    'house0': dict(a=(48.6, 30.6), b=(45.4, 27.4), house=0, gx=52.6),
+    'house1': dict(a=(47.8, 30.4), b=(51.2, 27.2), house=1, gx=50.8),
+    'house2': dict(a=(56.4, 30.4), b=(57.2, 27.2), house=2, gx=50.8),
+    'house3': dict(a=(47.8, 34.4), b=(43.4, 33.4), house=3, gx=52.6),
+    'house4': dict(a=(56.6, 30.2), b=(59.2, 32.4), house=4, gx=50.8),
+    'pier': dict(a=(48.8, 37.7), b=(45.2, 37.7), house=None, gx=52.6),
+}
+CHARGE, SWEEP, COOL, REST = 2.2, 1.3, 1.0, 4.5
+GUARD_CHARGE, GUARD_SWEEP = 1.2, .8
+# This close to the point (pixels) counts as hit; a push ends at least this far from the lane.
+HIT, SAFE = 22, 50
+PUSH_TIME, PUSH_REST = .38, 1.2
+PIER_HEAD = (47, 36)
+# Scenes.
+# Length in seconds. In intro the beam charges from INTRO_BEAM; in rain it starts raining at
+# RAIN_FALL.
+SCENES = {'intro': 7.6, 'rain': 12.0, 'plank': 5.6, 'part': 3.0, 'sendoff': 4.4, 'home': 5.0}
+INTRO_BEAM = 1.3
+LEAVE = 1.6  # how long it takes to swim over as a ball of light after agreeing to come along
+RAIN_FALL = 3.2
+# Once someone has read a talk, wait at most this long for the other one.
+WAIT = 25
+# Work by hand.
+# Cutting ropes, opening the cage, moving stones and spraying water take this many presses; two
+# players can press together.
+TUGS = 3
+TUG_REST = .3
+INTRO_LINES = (
+    ('旁白', '一道光从海面扫过来，屋顶塌了半边，火一下子蹿了起来。'),
+    ('B', '村子里还有人！'),
+    ('A', '是暴鲤龙。我去拦住它！'),
+)
+ASK_LINES = (
+    ('旁白', '又一道光打在栈桥前面，海水溅起来，谁也过不去。'),
+    ('B', '先找人问问，它为什么要这样。'),
+)
+AUNT_LINES = (
+    ('海生婶', '别过去！它从早上闹到现在，谁靠近海边它就打谁。'),
+    ('海生婶', '昨天来了一伙穿黑衣服的人，在滩上撒网。我听见小鱼扑腾了一晚上。'),
+    ('B', '是它的孩子。它在找它的孩子。'),
+)
+AUNT_MORE = (
+    ('A', '它以前也这样吗？'),
+    ('海生婶', '从来没有。它在这湾里住了好多年，还会帮我们把漂走的船推回来。'),
+    ('A', '又是那伙黑衣人。'),
+)
+PLACE = {WEST: '西滩', MAST: '断桅下', EAST: '东岸'}
+SITE_LINES = {
+    WEST: (
+        ('黑衣人', '看什么看？这是我们的宝可梦。'),
+        ('B', '你们把它们绑成这样，还说是你们的？'),
+        ('黑衣人', '上面交代的，抓到就算我们的。想要？自己来拿。'),
+    ),
+    MAST: (
+        ('黑衣人', '你们就是在星落湖捣乱的那两个？'),
+        ('A', '拉普拉斯我们救了，这几只也一样。'),
+    ),
+    EAST: (
+        ('黑衣人头目', '前两处都丢了？没用的东西。'),
+        ('黑衣人头目', '这只最小，它一叫，外面那只就听话。你们不能带走。'),
+        ('A', '它没有听话，它把整个村子都烧了。'),
+    ),
+}
+EAST_MORE = (('黑衣人头目', '那是村子的事，跟我有什么关系？'),)
+# The man at the broken mast speaks differently when Lapras was not rescued yet (old saves, or
+# another route).
+MAST_STRANGER = (
+    ('黑衣人', '哪来的小鬼？走走走，我们还没下班呢。'),
+    ('A', '把笼子打开，放它们回去。'),
+)
+# The boss's first line only makes sense once the other two places are really lost.
+EAST_FIRST = ('黑衣人头目', '又是来找鱼的？西滩和断桅那边的人是干什么吃的。')
+WON_LINES = {
+    WEST: (('黑衣人', '行，行，这几只你拿走。反正大的那只我们也管不住了。'),),
+    MAST: (
+        ('黑衣人', '沉船里的东西太重，上面又催得紧……就想让那只大的帮忙拖一下。'),
+        ('B', '所以你们抓了它的孩子？'),
+        ('黑衣人', '上面可没说它会疯成这样……'),
+    ),
+    EAST: (('黑衣人头目', '东西不要了，走。'),),
+}
+# Action name, record after freeing, how many, and the reaction to each press.
+FREE = {
+    WEST: ('剪断绳子', '剪断了西滩的绳子，三只小鲤鱼王跳回了水里。', 3),
+    MAST: ('撬开笼子', '撬开了断桅下的铁笼，两只小鲤鱼王游了出来。', 2),
+    EAST: ('搬开石头', '搬开了桶口的石头。最小的那只游到一半，又回头看了看。', 1),
+}
+READY_LINES = (
+    ('旁白', '小鲤鱼王一只一只游回来了。暴鲤龙低头看了看它们，又抬起头，眼睛还是红的。'),
+    ('B', '它停不下来了。它闹得太久了。'),
+    ('A', '那就陪它打一场，打到它冷静为止。'),
+)
+AGAIN_LINES = (('A', '再来一次。这次一定让它冷静下来。'),)
+DOWN_LINES = (
+    ('旁白', '暴鲤龙趴在浅滩上喘气。最小的那只鲤鱼王游过去，贴着它的下巴。'),
+    ('旁白', '它慢慢抬起头，看见了身后烧着的村子。'),
+)
+RAINED_LINES = (
+    ('海生婶', '下雨了……火灭了！'),
+    ('老船工', '我就说，它心里清楚。'),
+    ('海生婶', '房子还能再盖，人都在就好。它要是愿意，就还住在这湾里吧。'),
+)
+PARTING_LINES = (
+    ('旁白', '暴鲤龙游到栈桥边，用头把漂走的木板推了回来。'),
+    ('旁白', '最小的那只鲤鱼王没有回去。它在你脚边的水里打转。'),
+    ('B', '你想跟我们走？'),
+)
+FAREWELL_LINES = (
+    ('旁白', '暴鲤龙看了它很久，往后退了半步，让出了一条水路。'),
+    ('A', '放心，饿不着它！'),
+)
+HOME_LINES = (
+    ('海生婶', '你们可算来了！它天天往你们走的那边望，鱼都不好好吃。'),
+    ('老船工', '村子我们自己守得住。当爹的，也该出去看看孩子长多大了。'),
+    ('旁白', '暴鲤龙把头低下来，一直低到栈桥边，背正好和木板一样高。'),
+)
+BOX_LINES = (('旁白', '箱子后面铺着一条毯子，有人在这里躲了好几天。'),)
+PHOTO_LINES = (
+    ('旁白', '一个人抱着一只咩利羊，站在灯塔下面。脸被海水泡花了。'),
+    ('A', '电龙的主人来过这里。他一直在盯着那伙黑衣人。'),
+    ('旁白', '照片背面有一行字，墨水晕开了：「他们往北去了，我跟过去看看。」'),
+)
+PHOTO_MORE = (('B', '这张照片，灯塔里也有一张一样的。'),)
+LAMP_LINES = (
+    ('旁白', '电龙闻了闻照片，把它压在爪子下面，很久没有动。'),
+    ('旁白', '天黑以后，灯塔台阶上亮起一道光，一直照着北边。'),
+)
+HOUSE_NAME = ('村口的木屋', '街边的木屋', '东头的木屋', '湾边的木屋', '岸上的木屋')
+HOUSE_LINES = {
+    'whole': '门从里面顶住了。屋里的人喊：别管我们，快离海边远一点！',
+    'burning': '火已经烧到屋顶了，门口烫得站不住人，进不去。',
+    'collapsed': '屋顶塌了半边，梁木还在烧。屋里的人早就跑出来了。',
+    'charred': '只剩几根烧黑的柱子，灰还是烫的。',
+    'out': '火灭了，木头上冒着白烟。雨水顺着焦黑的木板往下滴。',
+    'mend': '新木板的味道很好闻。梯子靠在墙边，今天还要接着修。',
+    'fixed': '门上换了新木板，窗台上晾着一排小鱼干。',
+}
+# Villagers: look, outfit and where they stand in each stage (cells). Without an entry they stay
+# at the registered place.
+LOOKS = {AUNT: (3, 'baker'), MAN: (0, 'explorer'), ELDER: (4, 'fisher')}
+HIDE = {MAN: (38, 31), ELDER: (42, 27)}  # hiding outside the entrance, watching from afar
+AFTER = {ELDER: (51, 34)}  # after the rain the old boatman watches it from the inlet
+# Where Aman stands while repairing: day -> cell.
+MEND_AT = {0: (48, 30), 1: (48, 30), 2: (54, 30), 3: (54, 30)}
+# Character cards (format in people.py).
+CARDS = {
+    GYARADOS: dict(name='暴鲤龙', look='gyarados', zone=BAY, line='在这湾里住了好多年，会把漂走的船推回来。', moments=[
+        (MET, '它在烧渔村，谁靠近海边就打谁。'),
+        (GYARADOS, '陪它打了一场，它终于安静下来。'),
+        (RAIN, '它仰头长啸，叫来一场大雨，把火都浇灭了。'),
+        (SENT, '你们离开的时候，它在栈桥外抬头看了很久。'),
+        (JOINED, '它把背低到和栈桥一样高，跟你们出海去了。')]),
+    CARP: dict(name='小鲤鱼王', look='magikarp', zone=BAY, line='六只里最小的一只，走到哪都要回头看看。', moments=[
+        (EAST, '它被关在木桶里，你们搬开了桶口的石头。'),
+        (FED, '在栈桥边喂它吃东西，它高兴得跳出水面。'),
+        (CARP, '它跟着你们一起旅行了。')]),
+    AUNT: dict(name='海生婶', look=list(LOOKS[AUNT]), zone=BAY, line='总举着一条白布巾，站在村口朝人挥。', moments=[
+        (TALK, '她听见小鱼在滩上扑腾了一晚上。'),
+        (RAIN, '雨落下来的时候，她说人都在就好。')]),
+    MAN: dict(name='阿满', look=list(LOOKS[MAN]), zone=BAY, line='拎着水桶来回跑，一刻也停不下来。', moments=[
+        (MET, '井水快打光了，他还在提。'),
+        (DOUSED, '你们帮他浇灭了路口的火。')]),
+    ELDER: dict(name='老船工', look=list(LOOKS[ELDER]), zone=BAY, line='叼着烟斗，掰着手指头数小鱼回来了几只。', moments=[
+        (MET, '他说暴鲤龙从没往人身上打。'),
+        (GYARADOS, '六只都回来了，一只不少。')]),
+    EAST: dict(name='黑衣人头目', look=15, zone=BAY, line='一枚硬币抛起来又接住，从不看别人。', moments=[
+        (EAST+WON, '输了以后坐小船走了，东西都没要。')]),
+}

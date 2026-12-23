@@ -1,7 +1,7 @@
 """Temperament of wild partners: how they move when they see a trainer.
-Pure functions without global state, network or disk. wander() in wild.py calls decide(m, player,
-ctx) whenever m['next'] is due and applies the returned Action (speed, emote, time of the next
-decision).
+Pure functions without global state, network or disk. wander() in field/wild_moves.py calls
+decide(m, player, ctx) whenever m['next'] is due and applies the returned Action (speed, emote,
+time of the next decision).
 Each species has one temperament (TEMPER). An individual's nature only adjusts it slightly. The
 state of an aggressive one (warning, charge, cooldown) is in m['temper_state'], as strings and
 numbers so that it can be saved as JSON.
@@ -98,7 +98,7 @@ class Action(NamedTuple):
 
 
 class Ctx(NamedTuple):
-    """Environment of decide(). A caller may also pass a dict or any object with these attributes."""
+    """Environment of decide(). A dict or any object with these attributes works as well."""
     now: float
     rng: object
     sky: str = ''

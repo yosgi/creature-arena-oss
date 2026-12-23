@@ -1,18 +1,20 @@
-"""钓鱼：假咬钩、咬钩窗口、拉线小游戏的服务端重放、收获表、钓上岸的伙伴（只能先对战再投球）。"""
+"""Fishing: false bites, the bite window, the server's replay of the reeling game, the catch
+table, and partners pulled ashore, which have to be fought before a ball works.
+"""
 import json
 import math
 import shutil
 import subprocess
-from pathlib import Path
 import unittest
+from pathlib import Path
 from random import Random
 from unittest.mock import patch
 
 from activities import fishing
-from activities.fishing import Reel, outcome, schedule, tap_ok, KEYS
+from activities.fishing import HOOK_STAY, KEYS, Reel, outcome, schedule, tap_ok
 from activities.life import PIERS
-from world.regions import center, cell
-from field.wild import Field, HOOK_STAY
+from field.wild import Field
+from world.regions import cell, center
 
 
 
@@ -153,7 +155,7 @@ class FishingField(unittest.TestCase):
             self.f.now = line['bite'] + window + fishing.TABLE['grace']
             self.f.act(0, 'reel', None)
             self.assertIsNone(self.life.lines[0])
-        # 不提竿：窗口过了浮漂浮上来。
+        # Not reeling in: the float rises again when the window has passed.
         line = self.cast()
         self.f.now = line['end']
         self.f.tick(.075)
@@ -174,7 +176,7 @@ class FishingField(unittest.TestCase):
         self.assertEqual(v['game']['turn'], 0)
         self.assertEqual(v['game']['done'], 0)
         self.assertNotIn('keys', v['game'])
-        # 好友看得到浮漂在拉线，拿不到当前提示；收获由服务端保管。
+        # The friend sees the float moving but not the current prompt; the server keeps the catch.
         other = self.f.view(1)['lines'][0]
         self.assertEqual(other['phase'], 'fight')
         self.assertNotIn('game', other)
@@ -187,7 +189,7 @@ class FishingField(unittest.TestCase):
         self.assertEqual(self.life.bags[0]['bait'], 1)
         haul = self.f.view(0)['haul']
         self.assertEqual(haul[2:5], ['loot', 'bait', 1])
-        # 重发、再提竿都不会再给一次。
+        # Sending it again or reeling again gives nothing more.
         for _ in range(3):
             self.f.act(0, 'fish', [line['id'], 0, 'a'])
             self.f.act(0, 'reel', None)
@@ -196,7 +198,7 @@ class FishingField(unittest.TestCase):
         line, inputs = self.hook(catch=('loot', 'coins', 4))
         self.play(0, line, inputs)
         self.assertEqual(self.life.coins[0], coins + 4)
-        # 背包满了折成金币。
+        # A full bag turns it into coins.
         self.life.bags[0]['bread'] = 3
         line, inputs = self.hook(catch=('loot', 'bread', 1))
         self.play(0, line, inputs)
@@ -229,7 +231,7 @@ class FishingField(unittest.TestCase):
         self.assertEqual(sim.done, 1)
         self.f.act(0, 'fish', [line['id'], 0, sim.key])
         self.assertEqual(sim.done, 1)
-        # 拉线时走路、对战、交谈都不打断，也不生效。
+        # Walking, fighting and talking neither interrupt reeling nor take effect.
         pos = list(self.f.players[0]['pos'])
         for action, value in (('axis', [1, 0]), ('move', [100, 100]), ('interact', 'pier'), ('challenge', max(self.f.wild))):
             self.f.act(0, action, value)
@@ -239,7 +241,8 @@ class FishingField(unittest.TestCase):
         self.assertEqual(self.f.players[0]['pos'], pos)
 
     def test_forced_battle_drops_the_line(self):
-        # 剧情把人拉进对战（比如被扑）：钓线作废，结束后也不会补发收获。
+        # The story pulls someone into a battle (an ambush, for example): the line is gone, and no
+        # catch follows afterwards.
         line, inputs = self.hook(catch=('loot', 'coins', 6))
         coins = self.life.coins[0]
         m = self.f.wild[max(self.f.wild)]
@@ -270,25 +273,26 @@ class FishingField(unittest.TestCase):
         respawn = list(self.f.respawn)
         m = self.land_creature()
         p = self.f.players[0]
-        # 落在身边、等级不超过随行伙伴（新训练家 1 级）。
+        # It lands nearby with a level no higher than the partner's (a new trainer has level 1).
         self.assertLess(math.dist(m['pos'], p['pos']), 40)
         self.assertEqual(m['level'], 1)
         self.assertEqual(len(self.f.books[0]), 1)
         self.assertEqual(self.f.view(0)['haul'][2:4], ['mon', 'wooper'])
         entry = next(w for w in self.f.view(0)['wild'] if w[0] == m['id'])
         self.assertEqual(entry[17], 1)
-        # 等级碾压也不能直投，只能先对战。
+        # Even a level advantage allows no direct throw; it has to be fought first.
         self.f.books[0][0]['level'] = 10
         self.assertEqual(self.f.capture(0, m).reason, '先对战')
         with patch.object(self.f.rng, 'randrange', return_value=0) as roll:
             self.f.act(0, 'throw', m['id'])
             roll.assert_not_called()
         self.assertEqual(self.life.bags[0]['balls'], 10)
-        # 好友不能抢。
+        # The friend cannot take it.
         self.assertEqual(self.f.capture(1, m).reason, '好友钓上来的')
         self.f.act(1, 'challenge', m['id'])
         self.assertIsNone(self.f.fights[1])
-        # 输了回到岸边；赢了趴下，投球收服，弹大号奖励（events 第 10～14 项）。
+        # After a loss it returns to the shore; after a win it lies down, a ball catches it, and
+        # the large reward is shown (events 10 to 14).
         self.f.act(0, 'challenge', m['id'])
         self.assertIsNotNone(self.f.fights[0])
         self.f.tick(HOOK_STAY + 5)
@@ -309,12 +313,13 @@ class FishingField(unittest.TestCase):
         self.assertTrue(event[10])
         self.assertFalse(event[14])
         self.assertNotIn(m['id'], self.f.wild)
-        # 不占野外名额，也不补位。
+        # It takes no place among the wild partners and causes no refill.
         self.assertEqual(sum(map(len, self.f.local)), population)
         self.assertEqual(self.f.respawn, respawn)
         self.f.tick(.2)
         self.assertFalse(self.f.hooked)
-        # 投球收服不重复记 gains（投球动画自己弹奖励）。
+        # Catching with a ball does not record the gain twice, because the throw shows its own
+        # reward.
         self.assertIsNone(self.f.gains[0])
 
     def test_very_rare_catch_flags_big_reward(self):
@@ -354,17 +359,19 @@ class FishingField(unittest.TestCase):
         self.assertEqual(self.f.results[0]['refill'], 1)
 
     def test_hooked_lands_away_from_battle_cells(self):
-        # 钓上岸的伙伴不落在对战地点旁边一格以内（spacing.battle_cells）：假装玩家左边那格是对战地点。
+        # A partner pulled ashore never lands within one cell of a battle place
+        # (spacing.battle_cells). The cell left of the player is taken for one here.
         from unittest.mock import patch
-        from field import wild
+        from field import population
         cx, cy = cell(self.f.players[0]['pos'])
-        with patch.object(wild, 'battle_cells', lambda z: frozenset({(cx-1, cy)})):
+        with patch.object(population, 'battle_cells', lambda z: frozenset({(cx-1, cy)})):
             m = self.land_creature()
         q = cell(m['pos'])
         self.assertGreater(max(abs(q[0]-(cx-1)), abs(q[1]-cy)), 1)
 
     def test_shop_ball_counts_as_having_a_ball(self):
-        # 精灵球用完、但背包里选着青羽球（shop.py）：提示照常是「打倒它再投球」。
+        # Without normal balls but with a feather ball selected (shop.py) the hint is still to
+        # beat it and then throw.
         self.life.bags[0].update(balls=0, ball_feather=3, ballPick='ball_feather')
         self.land_creature()
         self.assertEqual(self.f.view(0)['haul'][5], '打倒它再投球')
@@ -407,12 +414,12 @@ class FishingField(unittest.TestCase):
     def test_coop_seats_fish_independently(self):
         a, _ = self.hook(0, catch=('loot', 'coins', 3))
         b = self.cast(1)
-        # 0 号在拉线，1 号的浮漂照常走、照样能走路。
+        # While number 0 is reeling, the float of number 1 goes on and they can walk.
         self.f.now = b['bite']
         self.f.act(1, 'reel', None)
         self.assertEqual(b['phase'], 'fight')
         self.assertEqual(a['phase'], 'fight')
-        # 1 号拿 0 号的钓线 id 发输入没用。
+        # Number 1 cannot send input with the line id of number 0.
         self.f.act(1, 'fish', [a['id'], 0, a['sim'].key])
         self.assertEqual(a['sim'].done, 0)
         self.f.act(1, 'reel', 'cut')
@@ -421,7 +428,7 @@ class FishingField(unittest.TestCase):
         self.f.tick(.3)
         self.assertLess(self.f.players[1]['pos'][1], y)
         self.assertIs(self.life.lines[0], a)
-        # 断线只丢自己这条线，不发奖励。
+        # Disconnecting only loses one's own line and gives nothing.
         self.f.stop(0)
         self.assertIsNone(self.life.lines[0])
         self.assertIsNone(self.f.view(0)['haul'])
@@ -443,7 +450,8 @@ class FishingField(unittest.TestCase):
 
 
     def test_release_waits_for_the_line(self):
-        # 评审 E6：钓线还在（等咬钩、拉线中）时放生被拒绝，提示「先收线」，线和香饵都还在；收了线才能放。
+        # Releasing is refused while a line is out (waiting or reeling) with the hint to reel in
+        # first; line and bait stay. After reeling in it works.
         from battle.encounter import member
         for n in range(3):
             self.f.add_mon(0, member('pichu', 3, 9))
@@ -457,7 +465,7 @@ class FishingField(unittest.TestCase):
             self.assertEqual('先收线。', self.f.notices[0][1], phase)
             self.f.tick(.075)
             self.assertIs(line, self.life.lines[0], phase)
-            # 报价也说明原因，确认框不会停在「正在估算」。
+            # The quote gives the reason as well, so the dialog does not stay at "estimating".
             self.f.act(0, 'team', ['quote', [extra], self.f.party[0].copy(), 3])
             self.assertEqual('先收线。', self.f.quotes[0]['error'])
             self.f.stop(0)
@@ -465,7 +473,8 @@ class FishingField(unittest.TestCase):
         self.assertTrue(self.f.books[0][extra].get('released'))
 
     def test_restart_refunds_the_bait_of_a_dropped_line(self):
-        # 评审 E5：线不存档。重启 / 读档时还在水里的线（等咬钩、拉线中）用掉的香饵要退回来；没带香饵的线不退。
+        # Lines are not saved. Bait used by a line that is still in the water comes back on
+        # loading; a line without bait returns nothing.
         import tempfile, pathlib
         from rooms import saves
         from rooms.room import Room
@@ -473,7 +482,7 @@ class FishingField(unittest.TestCase):
         self.life.cast(self.f, 0, self.z, self.x, self.y)
         self.assertTrue(self.life.lines[0]['bait'])
         self.assertEqual(2, self.life.bags[0]['bait'])
-        line, _ = self.hook(1, bait=True)          # 2 号位：带香饵、正在拉线
+        line, _ = self.hook(1, bait=True)  # seat 2: with bait, reeling
         self.assertEqual(0, self.life.bags[1]['bait'])
         with tempfile.TemporaryDirectory() as d:
             r = Room()
@@ -482,7 +491,8 @@ class FishingField(unittest.TestCase):
             r.tokens = ['a', 'b']
             r.path = pathlib.Path(d) / 'X.gz'
             r.save()
-            # 活着的房间不受影响：线还在，背包还是扣过的数。
+            # The live room is not affected: the line is there, and the bag keeps the reduced
+            # number.
             self.assertEqual([2, 0], [b['bait'] for b in self.life.bags])
             back = Room()
             back.path = r.path
@@ -490,7 +500,7 @@ class FishingField(unittest.TestCase):
             life = back.game.field.life
             self.assertEqual([None, None], life.lines)
             self.assertEqual([3, 1], [b['bait'] for b in life.bags])
-            # 上限：背包已满时不超过上限；不带香饵的线不退。
+            # A full bag stays at its limit, and a line without bait returns nothing.
             from activities.life import ITEMS
             self.f.stop(0)
             self.f.stop(1)
@@ -502,7 +512,8 @@ class FishingField(unittest.TestCase):
             self.assertEqual([ITEMS['bait'][1], 0], [b['bait'] for b in self.life.saved_bags()])
 
     def test_restore_drops_hooked_with_a_bad_owner(self):
-        # 评审 E1：存档里钓上岸的伙伴 owner 缺失或不是 0 / 1，读档时整只丢掉；视图和 tick 都不抛错。
+        # A partner pulled ashore whose owner is missing or not 0 or 1 in the save is dropped on
+        # loading, and view and tick do not raise.
         import gzip, json, tempfile, pathlib
         from rooms import saves
         from rooms.room import Room
@@ -526,7 +537,7 @@ class FishingField(unittest.TestCase):
                 self.assertTrue(saves.restore(back, 'a'))
                 f = back.game.field
                 kept = m['id'] in f.wild
-                # 只有真正的整数 1 能留下（True 也等于 1，但它不是座位号）。
+                # Only the integer 1 stays (True equals 1, but is not a seat number).
                 self.assertEqual(kept, type(bad) is int and bad == 1, repr(bad))
                 self.assertEqual(kept, m['id'] in f.hooked, repr(bad))
                 f.view(0)
@@ -537,7 +548,8 @@ class FishingField(unittest.TestCase):
 
 class RoomFaultIsolation(unittest.IsolatedAsyncioTestCase):
     async def test_one_room_tick_error_closes_only_that_room(self):
-        # 评审 E1：rooms.loop 里一个房间 tick 抛错：记日志、关掉这个房间（断开连接、不存档），别的房间照常跑。
+        # A room whose tick raises in rooms.loop is logged and closed (disconnected, not saved),
+        # and the other rooms go on.
         import asyncio, tempfile
         from collections import Counter
         from rooms.room import join, loop
@@ -602,7 +614,8 @@ class GainTest(unittest.TestCase):
 @unittest.skipUnless(shutil.which('node'), 'node not installed')
 class HaulCardPerRoom(unittest.TestCase):
     def test_room_switch_resets_the_haul_baseline(self):
-        # 评审 C7：收获序号按房间记。换房间后第一次视图重新当基准：不弹旧房间那张，也不吞新房间的第一张。
+        # Catches are numbered per room. After changing rooms the first view sets the baseline
+        # again: the old room's catch is not shown, and the first one of the new room is not lost.
         web = Path(__file__).parents[1] / 'web'
         script = """
           let shown=0
@@ -634,7 +647,9 @@ if __name__ == '__main__':
 
 
 class JournalWhileReeling(unittest.TestCase):
-    """拉线时日志按钮和 J 键都不开日志：否则 Esc 会剪线却关不掉日志（评审 C10）。"""
+    """While reeling neither the button nor the J key opens the journal: Esc would cut the line
+    without closing the journal.
+    """
 
     def test_journal_is_locked_while_fishing(self):
         web = Path(__file__).resolve().parents[1] / 'web'

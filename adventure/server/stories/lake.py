@@ -1,11 +1,16 @@
 """Shared Starfall Lake encounter and a two-way Lapras crossing."""
 from math import dist
 
-from world import swimmers
 from battle.encounter import member
-from world.regions import TILE, Z, LAKE_SHORE, LAKE_ISLAND, cell, center
+from stories.episode import COMMON, Episode
+from stories.ranch import FRAUD, RANCH
+from world import swimmers
+from world.places import SPOTS
+from world.regions import GATES, LAKE_ISLAND, LAKE_SHORE, TILE, TOWN, Z, cell, center
+from world.sky import RAIN
 
 LAKE = Z('starfall_lake')
+OPENING = {TOWN, *(Z(key) for key in ('windmill_meadow', 'ranch', 'starfall_lake'))}
 FIRST = 'lake_first'
 NET = 'lake_net'
 SHORE = 'lake_shore'
@@ -18,7 +23,6 @@ DRAGON = 'lake_dragon'  # after the battle, Ampharos before it leaves
 DRAGON_SPOT = (9, 22)
 STORY = {FIRST, NET, SHORE, ISLAND, LEGEND, AFTERMATH, RESCUE, DRAGON, 'spring', 'lake_welcome'}
 SITES = {FIRST, NET, SHORE, ISLAND}
-RAIN = {'小雨', '阵雨', '雷雨'}
 # reached the island on Lapras: the way is known, so no more rainbow at the dock
 CROSSED = 'lake_crossed'
 RIDE_TIME = 2.4
@@ -147,7 +151,6 @@ class LakeStory:
         points to the next part of the main story; Suicune is optional and only a goal for
         someone already on the island.
         """
-        from stories.ranch import FRAUD, RANCH
         if (home not in (LAKE, RANCH) or not self.tide_story['active'] or FRAUD not in self.flags
             or self.lake_cleared()):
             return None
@@ -182,7 +185,6 @@ class LakeStory:
             self.seen[owners[0]]['caught:'+LAPRAS] = True
 
     def lake_point(self, i, key, ticket):
-        from field.journey import SPOTS
         buttons = []
         rainbow = self.sky in RAIN
         if key == FIRST:
@@ -257,7 +259,6 @@ class LakeStory:
         self.want_save = True
 
     def lake_resolve(self, i, key, cmd):
-        from field.journey import SPOTS
         if key == DRAGON:
             return
         p = self.players[i]
@@ -287,6 +288,53 @@ class LakeStory:
             self.tide_open(i, 'lake_welcome')
         elif cmd == 'ride' and (key == ISLAND or self.sky in RAIN):
             self.start_lake_ride(i, key == ISLAND)
+
+    def lake_opens(self):
+        """The lake, and beyond the opening maps the neighbours of every zone the two have
+        reached.
+        """
+        if not self.lake_roads_open():
+            return set()
+        zones = {LAKE}
+        for z in (self.reached_zones()-OPENING) | {LAKE}:
+            zones.update(g['to'] for g in GATES[z] if g['kind'] == 'gate')
+        return zones
+
+    def lake_enter(self, i, origin, z):
+        """Suicune blocks the way as soon as someone comes from the ranch."""
+        if (origin == RANCH and z == LAKE and self.tide_story['active']
+            and self.lake_visible(FIRST)):
+            self.tide_open(i, FIRST)
+
+    def lake_place_visible(self, key):
+        """None leaves the spring and Suicune to the common rules in rooms without the story."""
+        if key == 'spring' or key == LEGEND and not self.tide_story['active']:
+            return None
+        return self.tide_story['active'] and self.lake_visible(key)
+
+    def lake_place(self, point):
+        key = point['id']
+        if key == NET:
+            point.update(kind='story', form='lapras', label='废网')
+        elif key == FIRST:
+            point.update(kind='story')
+        elif key == SHORE:
+            point['rainbow'] = self.lake_bow()
+        elif key == 'spring':
+            if not self.tide_story['active']:
+                return None if self.settled(point) else point
+            point['lakeSpring'] = 'clear' if NET in self.flags else 'dark'
+        return point
+
+    def lake_guests(self, z):
+        if z != LAKE or not self.lake_dragon_here():
+            return []
+        return [dict(id=DRAGON, name='电龙', label='电龙', kind='story', form='ampharos', z=z, level=0,
+                     x=DRAGON_SPOT[0], y=DRAGON_SPOT[1])]
+
+    def lake_refuses(self, key):
+        return (key == LEGEND and self.tide_story['active']
+                and (not self.lake_visible(LEGEND) or self.shared_story_claimed(key)))
 
     def lake_trial_result(self, i, key, outcome):
         if key == FIRST and outcome == 'A' and FIRST not in self.flags:
@@ -356,3 +404,48 @@ CARDS = {
         (LAPRAS, '把背贴到水边，载我们横渡星落湖。'),
     ]),
 }
+
+
+def register(places):
+    places.spot(FIRST, LAKE, 7, 23, '水君', 'boss', 'suicune', 10, terrain='water',
+                stand=('ampharos', 14), prize=0)
+    places.spot(NET, LAKE, 31, 32, '被网缠住的拉普拉斯', 'gym_staff', 'murkrow', 7, prize=0)
+    places.spot(SHORE, LAKE, *LAKE_SHORE, '拉普拉斯渡口', 'story', 'lapras')
+    places.spot(ISLAND, LAKE, *LAKE_ISLAND, '返回湖岸', 'story', 'lapras')
+
+
+def panel(field, i, key, ticket):
+    return field.lake_point(i, key, ticket) if field.tide_story['active'] else None
+
+
+def resolve(field, i, key, cmd):
+    if cmd == 'befriend' or not field.tide_story['active']:
+        return COMMON
+    field.lake_resolve(i, key, cmd)
+
+
+EPISODE = Episode(
+    'lake', LakeStory,
+    register=register,
+    places=frozenset(SITES | {LEGEND, 'spring'}),
+    talks=frozenset(STORY),
+    visible=lambda f, key: f.lake_place_visible(key),
+    point=lambda f, point: f.lake_place(point),
+    extra_points=lambda f, z: f.lake_guests(z),
+    panel=panel,
+    resolve=resolve,
+    start=lambda f: f.init_lake(),
+    tick=lambda f, dt: f.tick_lake(),
+    shares={LAPRAS: LAPRAS},
+    refuses=lambda f, i, key: f.lake_refuses(key),
+    after_battle=lambda f, trial, outcome: f.lake_trial_result(trial.host, trial.site['id'],
+                                                               outcome),
+    results={'lakeStory': lambda f, i, key: f.tide_open(i, key)},
+    opens=lambda f: f.lake_opens(),
+    crossed=lambda f, i, origin, z: f.lake_enter(i, origin, z),
+    holds=lambda f, i: bool(f.lake_rides[i]),
+    calls_rain=lambda f: f.lake_waiting(),
+    view=lambda f, i, z: dict(f.lake_view(z), lakeRain=f.lake_wet),
+    goal=lambda f, i, home: f.lake_goal(i, home),
+    migrate=lambda f: f.migrate_lake_claims(),
+    cards=CARDS)

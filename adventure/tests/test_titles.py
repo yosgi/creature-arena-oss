@@ -1,15 +1,19 @@
-"""进地图的小标题：表、第几话的数法、每人只放一次、开场对话留到卡收起、旧存档不补放、坏数据，还有两边合用一张。"""
+"""Title cards when entering a map: the table, how episodes are counted, each card once per
+player, the opening talk waits for the card, old saves do not catch up, broken data, and one
+card shared by a merged screen.
+"""
 import json
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from world import titles
-from field import wild
-from world.regions import OUTDOORS, REGION_IDS, TOWN, Z
-from transport.resources import FILES
+from field.catalog import WORLD
 from rooms.session import Adventure
+from transport.resources import FILES
+from world import titles
+from world.regions import OUTDOORS, REGION_IDS, TOWN, Z
+
 from test_fog_story import Helpers
 from test_saves import restored, room
 
@@ -31,11 +35,12 @@ class Table(unittest.TestCase):
                 self.assertEqual({'title', 'hint', 'art', 'done'}, set(row))
                 self.assertTrue(2 <= len(row['title']) <= 9 and 0 < len(row['hint']) <= 20)
                 self.assertIn(row['art'], scenes)
-                self.assertIsInstance(row['done'], tuple)  # 写成字符串会按单个字去查
+                # a plain string would be searched character by character
+                self.assertIsInstance(row['done'], tuple)
 
     def test_served(self):
         self.assertEqual(WEB/'titles.js', FILES['/titles.js'])
-        sent = json.loads(json.dumps(wild.WORLD))['titles']
+        sent = json.loads(json.dumps(WORLD))['titles']
         self.assertEqual(len(titles.TITLES), len(sent))
         self.assertEqual('等待归来的电龙', sent[str(TOWN)]['title'])
         self.assertNotIn('done', sent[str(TOWN)])
@@ -48,11 +53,12 @@ class Table(unittest.TestCase):
         waiting = '{zone:3,seat:2,start:0,end:0}'
         showing = '{'+base % (1, 900, 4000, 'true')+'}'
         self.assertEqual('share', way(waiting, showing))
-        self.assertEqual('', way(waiting, showing, merged=False))      # 分屏时各放各的
+        # on a split screen each side shows its own
+        self.assertEqual('', way(waiting, showing, merged=False))
         self.assertEqual('', way(waiting.replace('zone:3', 'zone:4'), showing))
         self.assertEqual('skip', way(waiting, '{'+base % (1, 100, 900, 'false')+'}'))
         self.assertEqual('', way(waiting, '{'+base % (1, 100, 900, 'false')+'}', now=100000))
-        # 同一刻开始：只留 1P 的。
+        # Starting at the same moment: only the card of 1P stays.
         one, two = ('{'+base % (s, 900, 4000, 'true')+'}' for s in (1, 2))
         self.assertEqual(['', 'share'], [way(one, two), way(two, one)])
 
@@ -69,10 +75,11 @@ class Cards(Helpers):
         self.put(1, (32, 30), Z('windmill_meadow'))
         self.tick()
         self.assertEqual([3, True], f.title_view(1))
-        self.put(1, (30, 30), Z('ranch'))          # 后到的人看到的话数一样
+        self.put(1, (30, 30), Z('ranch'))  # whoever comes later sees the same episode number
         self.tick()
         self.assertEqual(f.title_view(0)[0], f.title_view(1)[0])
-        self.put(0, (30, 24), Z('rocky_shore'))    # 没有故事的地图不占话数
+        # maps without a story do not take an episode number
+        self.put(0, (30, 24), Z('rocky_shore'))
         self.tick()
         self.assertIsNone(f.title_view(0))
         self.assertEqual(['tide_town', 'ranch', 'windmill_meadow'], f.title_order)
@@ -105,14 +112,15 @@ class Cards(Helpers):
         self.assertEqual('tide_opening', f.panel[0])
         f.act(0, 'axis', [0, 0])
         f.act(0, 'title', ['seen', 'tide_town'])
-        f.act(0, 'axis', [1, 0])                   # 卡收起后照旧：走开就收起对话
+        # after the card things are as before: walking away closes the talk
+        f.act(0, 'axis', [1, 0])
         self.assertIsNone(f.panel[0])
 
     def test_hold_expires(self):
         f = self.f
         self.tick()
         f.act(0, 'title', ['hold', 'tide_town'])
-        f.act(0, 'title', ['hold', 'ranch'])       # 不在那张地图上：不算
+        f.act(0, 'title', ['hold', 'ranch'])  # not on that map, so it does not count
         self.assertLessEqual(f.title_until[0], f.now+titles.CARD_HOLD)
         f.now = f.title_until[0]
         f.panel[0] = 'tide_opening'
@@ -143,7 +151,9 @@ class Saves(unittest.TestCase):
             self.assertEqual([[1, False], [1, True]], [f.title_view(0), f.title_view(1)])
 
     def test_old_save(self):
-        """没有 titles 的旧存档：老家、现在站着的地方、做完的地图都不补放；没做完的别处下次到了还放。"""
+        """An old save without titles: home, the current place and finished maps do not show a
+        card any more; unfinished ones still do on the next visit.
+        """
         g = Adventure()
         g.start_solo(g.revision, dict(name='小林', look=0))
         g.choose(0, [0])

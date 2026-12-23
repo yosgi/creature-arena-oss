@@ -1,6 +1,6 @@
 """Terrain of the north mountain: cuts a gorge into the generated snow map and lays out paths, the
 sheep pen and the slope for the broken-bridge story (stories/north.py).
-Only coordinates and functions that edit cells, without imports. regions.py calls shape();
+Only coordinates and functions that edit cells, without imports. terrain.py calls shape();
 web/north.js holds the same coordinates.
 - 'V' is the gorge: impassable but not water, so no fishing. Its north side is a visible rock
 face, its floor is in mist.

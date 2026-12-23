@@ -1,32 +1,41 @@
-"""第五章的物种：6 族原创加传说鸣霆（素材齐全、名字不撞）、6 种借用已有图鉴（电、钢、飞行、山地）；
-野外池、等级带、性格、进化门槛、蛋池都登记了。"""
+"""Species of chapter five: 6 original families and the legend Thundrel (art complete, names
+unique), and 6 borrowed ones (electric, steel, flying, mountain). Pools, level bands,
+temperaments, evolution requirements and egg pools are registered.
+"""
 import json
 import struct
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-# 部署机上没有 Pillow：尺寸和 RGBA 直接读 PNG 的 IHDR，只有逐行非空检查需要 Pillow。
+# No Pillow on the build machine: read size and RGBA from the IHDR of the PNG. Only the check for
+# empty rows needs Pillow.
 try:
     from PIL import Image
 except ImportError:
     Image = None
 
-from creatures.field_data import (CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_SPECIES, CHAPTER5_EVOLUTION, CHAPTER5_LEGEND,
-                        CHAPTER5_ORIGINAL, CHAPTER5_POOLS, CHAPTER5_SPECIES, CATALOG, FORMS, LINES, POOLS, WEIGHTS)
+from creatures.field_data import (CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_SPECIES,
+                                  CHAPTER5_EVOLUTION, CHAPTER5_LEGEND, CHAPTER5_ORIGINAL,
+                                  CHAPTER5_POOLS, CHAPTER5_SPECIES, CATALOG, FORMS, LINES, POOLS,
+                                  WEIGHTS)
 from creatures.growth import FAMILY_REQUIREMENTS
 from world.regions import Z
 from transport.resources import FILES, sprites
 from creatures.temperament import temper
 from creatures.field_data import ROAMING_AGGRESSIVE as AGGRESSIVE
-from field.wild import WORLD, Field, calm_spot
+from field.catalog import WORLD
+from field.population import calm_spot
+from field.wild import Field
 
 ANIMS = ('Idle', 'Walk', 'Attack', 'Pain', 'HitGround')
 
 
 def one_off(a, b):
-    """两个名字相同或只差一个字（替换、增删一个字符）。和 test_chapter1_species 同一规则，这里复制一份，
-    免得导入那个模块（它在顶层导入 Pillow）。"""
+    """Whether two names are equal or differ by one character (replaced, added or removed). The
+    same rule as in test_chapter1_species, copied here because that module imports Pillow at
+    the top.
+    """
     a, b = a.lower(), b.lower()
     if a == b:
         return True
@@ -39,7 +48,7 @@ def one_off(a, b):
 
 
 def png_header(path):
-    """(宽, 高, 位深, 颜色类型)：RGBA 8 位是 (w, h, 8, 6)。"""
+    """(width, height, bit depth, colour type); RGBA with 8 bits is (w, h, 8, 6)."""
     head = path.read_bytes()[:26]
     assert head[:8] == b'\x89PNG\r\n\x1a\n' and head[12:16] == b'IHDR', path
     return struct.unpack('>IIBB', head[16:26])
@@ -50,12 +59,13 @@ PACK = json.loads((ROOT / 'data/chapter5/creatures.json').read_text())
 NEW_FORMS = [f['id'] for f in PACK['forms']]
 ZONE_IDS = ('thunder_gorge', 'cliff_wind', 'lab_yard')
 HOME_ZONES = 12
-# 第五章的主题：电、钢、飞行和山地（地面、岩石）；第四章借用的是幽灵、水、岩石、超能力。
+# The theme of chapter five: electric, steel, flying and mountain (ground, rock). Chapter four
+# borrowed ghost, water, rock and psychic.
 THEME = {'electric', 'steel', 'flying', 'ground', 'rock'}
 
 
 def other_forms():
-    """仓库里除第五章以外的全部形态。"""
+    """Every form in the repository outside chapter five."""
     forms = list(json.loads((ROOT / 'data/roster_001_151.json').read_text())['forms'])
     for path in json.loads((ROOT / 'data/roster_expansions.json').read_text())['packs']:
         if '/chapter5/' not in path:
@@ -69,10 +79,12 @@ class Mix(unittest.TestCase):
         reused = set(CHAPTER5_SPECIES) - original
         self.assertEqual((6, 6), (len(original), len(reused)))
         self.assertEqual(CHAPTER5_ORIGINAL, original | {CHAPTER5_LEGEND})
-        # 原创的：野外 6 族（4 族有进化）+ 传说鸣霆，共 11 个形态都在第五章的包里。
+        # The original ones: 6 wild families (4 evolve) and the legend Thundrel, 11 forms in all,
+        # are in the package of chapter five.
         self.assertEqual(set(NEW_FORMS), {f for k in CHAPTER5_ORIGINAL for f in LINES[k]})
         self.assertEqual(11, len(NEW_FORMS))
-        # 借用的：不在家乡 12 片、第一、二、三章里，属性贴主题。
+        # The borrowed ones: not in the 12 home zones or chapters one to three, and their types
+        # fit the theme.
         home = set().union(*POOLS[:HOME_ZONES])
         for key in reused:
             self.assertNotIn(key, home, key)
@@ -90,7 +102,9 @@ class Mix(unittest.TestCase):
         self.assertEqual({f['dex'] for f in PACK['forms']}, set(range(9501, 9512)))
 
     def test_eggs_and_stances(self):
-        """原创的 6 族和鸣霆都进了蛋池；远程、辅助站位的招式里有能打伤人的弹道或齐射。"""
+        """The 6 original families and Thundrel are in the egg pools, and those with a ranged or
+        support stance have a damaging projectile or volley.
+        """
         tiers = PACK['egg_tiers']
         self.assertEqual(CHAPTER5_ORIGINAL, {k for v in tiers.values() for k in v})
         self.assertEqual(['thundrel'], tiers['legendary'])
@@ -105,14 +119,16 @@ class Mix(unittest.TestCase):
                     continue
                 load = PACK['loadouts'][form]
                 moves = [PACK['moves'][m] for m in load['moves'] + [load['signature']]]
-                self.assertTrue(any(m['kind'] in ('projectile', 'volley') and m.get('power', 0) > 0 for m in moves), form)
+                self.assertTrue(any(m['kind'] in ('projectile', 'volley') and m.get('power', 0) > 0
+                                    for m in moves), form)
 
 
 class AssetTest(unittest.TestCase):
     def test_every_sheet_and_xml(self):
         for key in NEW_FORMS:
             base = ROOT / 'assets/pokemon' / key
-            anims = {a.findtext('Name'): a for a in ET.parse(base / 'AnimData.xml').findall('./Anims/Anim')}
+            anims = {a.findtext('Name'): a
+                     for a in ET.parse(base / 'AnimData.xml').findall('./Anims/Anim')}
             self.assertTrue((base / 'credits.txt').read_text().startswith('本形态为项目原创'), key)
             for name in ANIMS:
                 with self.subTest(key=key, anim=name):
@@ -162,7 +178,8 @@ class Pools(unittest.TestCase):
             self.assertEqual(len(WEIGHTS), len(pool), zid)
             self.assertEqual(pool, POOLS[Z(zid)], zid)
             self.assertTrue(set(pool) <= set(CHAPTER5_SPECIES))
-            self.assertEqual(max(CHAPTER5_SPECIES[k][1] for k in pool), CHAPTER5_SPECIES[pool[-1]][1])
+            self.assertEqual(max(CHAPTER5_SPECIES[k][1] for k in pool),
+                             CHAPTER5_SPECIES[pool[-1]][1])
         self.assertEqual(set().union(*CHAPTER5_POOLS.values()), set(CHAPTER5_SPECIES))
         self.assertNotIn(CHAPTER5_LEGEND, set().union(*POOLS))
 
@@ -188,12 +205,14 @@ class Pools(unittest.TestCase):
 
 class Lines(unittest.TestCase):
     def test_evolution_levels_match_the_band(self):
-        self.assertEqual(set(CHAPTER5_EVOLUTION), {k for k in CHAPTER5_SPECIES if len(LINES[k]) > 1})
+        self.assertEqual(set(CHAPTER5_EVOLUTION),
+                         {k for k in CHAPTER5_SPECIES if len(LINES[k]) > 1})
         for key, gates in CHAPTER5_EVOLUTION.items():
             self.assertEqual(len(gates), len(LINES[key]) - 1, key)
             low, high = CHAPTER5_SPECIES[key][2]
             self.assertGreater(gates[0], low, key)
-            # 按物种键登记（电击怪属于电击兽家族，按家族查会落到别的门槛）。
+            # Registered by species key: Electabuzz belongs to the Elekid family, whose
+            # requirement is different.
             self.assertEqual(tuple(FAMILY_REQUIREMENTS[key]), tuple(gates))
         self.assertEqual(['thundrel'], LINES['thundrel'])
         self.assertEqual(['glitchling'], LINES['glitchling'])

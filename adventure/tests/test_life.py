@@ -1,220 +1,231 @@
 import unittest
-from world.gym_plans import PLANS
-from activities.gyms import OPEN
-from activities.fishing import TABLE as FISHING
 
-from activities.life import PEOPLE, GOODS, PASSAGES, PIERS, HOUR
-from world.regions import FURNITURE, OUTDOORS, HOME, MAPS, REGION_IDS, REGION_INDEX, ROOM_POS, UPSTAIRS, center, clear, route
+from activities.fishing import TABLE as FISHING
+from activities.gym_puzzles import OPEN
+from activities.life import HOUR, PASSAGES, PEOPLE, PIERS
 from field.wild import Field
-from field.journey import GYM_STAFF
+from world.gym_plans import PLANS
+from world.places import GYM_STAFF
+from world.regions import (
+    FURNITURE, HOME, MAPS, OUTDOORS, REGION_IDS, REGION_INDEX, ROOM_POS, UPSTAIRS, center,
+    clear, route,
+)
 
 
 class TownTest(unittest.TestCase):
     def setUp(self):
-        self.f = Field([dict(partner=0),dict(partner=1)],False,seed=42)
-        self.a,self.b = self.f.players
+        self.f = Field([dict(partner=0), dict(partner=1)], False, seed=42)
+        self.a, self.b = self.f.players
         self.a['pos'] = HOME.copy()
         self.life = self.f.life
 
-    def use(self,value,i=0):
-        self.f.act(i,'interact',value)
+    def use(self, value, i=0):
+        self.f.act(i, 'interact', value)
         for _ in range(300):
             if not self.f.walk_to[i]:
                 break
             self.f.tick(.075)
-        self.assertIsNone(self.f.walk_to[i],value)
+        self.assertIsNone(self.f.walk_to[i], value)
 
     def test_homes(self):
         # Exercise furniture after clearing the mandatory matches on the route.
-        self.f.seen[0].update({key:'胜利' for key in GYM_STAFF})
-        self.f.flags.update({OPEN+plan['leader']:'x' for plan in PLANS.values()})  # 机关打通以后，每件家具都走得到。
-        self.f.flags.update(school='1',school_end='stay')   # 旧校舍最后一间教室的门开着
-        layouts=set()
-        for i,props in enumerate(FURNITURE):
-            z=i+OUTDOORS
+        self.f.seen[0].update({key: '胜利' for key in GYM_STAFF})
+        # With the puzzles solved every piece of furniture can be reached.
+        self.f.flags.update({OPEN+plan['leader']: 'x' for plan in PLANS.values()})
+        # the door of the last classroom in the old school is open
+        self.f.flags.update(school='1', school_end='stay')
+        layouts = set()
+        for i, props in enumerate(FURNITURE):
+            z = i+OUTDOORS
             layouts.add(tuple(MAPS[z]['rows']))
-            door=MAPS[z]['gates'][0]
-            self.a.update(region=z,pos=center(door['x'],door['y']-1))
-            for j,(name,x,y,w,h,note) in enumerate(props):
-                self.assertFalse(clear(center(x,y),z))
+            door = MAPS[z]['gates'][0]
+            self.a.update(region=z, pos=center(door['x'], door['y']-1))
+            for j, (name, x, y, w, h, note) in enumerate(props):
+                self.assertFalse(clear(center(x, y), z))
                 self.use(dict(prop=j))
-                self.assertIn(note,self.f.view(0)['notice'][1])
+                self.assertIn(note, self.f.view(0)['notice'][1])
             self.use('inspect')
-            x,y=MAPS[z]['inspect']
-            self.assertEqual(self.a['pos'],center(x,y+1))
+            x, y = MAPS[z]['inspect']
+            self.assertEqual(self.a['pos'], center(x, y+1))
             self.use(0)
-            if REGION_IDS[z] in UPSTAIRS:       # 晨芽生物楼上：楼梯下到大厅
-                self.assertEqual(REGION_INDEX[UPSTAIRS[REGION_IDS[z]][0]],self.a['region'])
+            # upstairs at Sprout Biotech: the stairs lead to the lobby
+            if REGION_IDS[z] in UPSTAIRS:
+                self.assertEqual(REGION_INDEX[UPSTAIRS[REGION_IDS[z]][0]], self.a['region'])
                 continue
-            self.assertLess(self.a['region'],OUTDOORS)
-        self.assertEqual(len(layouts),len(FURNITURE))
+            self.assertLess(self.a['region'], OUTDOORS)
+        self.assertEqual(len(layouts), len(FURNITURE))
 
     def test_residents(self):
-        for night in (False,True):
-            self.f.solo=True
-            self.f.act(0,"rest",20 if night else 8)
-            for n,(name,_,inside,outside,day,late) in enumerate(PEOPLE):
-                z,x,y=inside if night else outside
-                self.assertTrue(clear(center(x,y),z))
-                self.a.update(pos=center(5,7) if night else HOME.copy(),region=z)
+        for night in (False, True):
+            self.f.solo = True
+            self.f.act(0, "rest", 20 if night else 8)
+            for n, (name, _, inside, outside, day, late) in enumerate(PEOPLE):
+                z, x, y = inside if night else outside
+                self.assertTrue(clear(center(x, y), z))
+                self.a.update(pos=center(5, 7) if night else HOME.copy(), region=z)
                 self.use(dict(talk=n))
-                self.assertEqual(self.life.talk[0]['text'],late if night else day)
+                self.assertEqual(self.life.talk[0]['text'], late if night else day)
                 self.assertIsNone(self.life.talk[1])
-                self.f.act(0,'bye',None)
+                self.f.act(0, 'bye', None)
 
     def test_walk_home_and_talk(self):
-        self.life.offset=18*HOUR-1
+        self.life.offset = 18*HOUR-1
         self.use(dict(talk=0))
-        resident=self.life.residents[0]
-        pos=resident.pos
-        for _ in range(300): self.f.tick(.075)
-        self.assertEqual(resident.z,9)
-        self.assertEqual(pos,resident.pos)
-        self.f.act(0,'bye',None)
-        for night in (True,False):
-            self.life.offset=(19 if night else 8)*HOUR-self.f.now
+        resident = self.life.residents[0]
+        pos = resident.pos
+        for _ in range(300):
+            self.f.tick(.075)
+        self.assertEqual(resident.z, 9)
+        self.assertEqual(pos, resident.pos)
+        self.f.act(0, 'bye', None)
+        for night in (True, False):
+            self.life.offset = (19 if night else 8)*HOUR-self.f.now
             for _ in range(300):
                 self.f.tick(.075)
                 for r in self.life.residents:
-                    self.assertTrue(clear(r.pos,r.z),(r.n,r.z,r.pos))
+                    self.assertTrue(clear(r.pos, r.z), (r.n, r.z, r.pos))
             for r in self.life.residents:
-                self.assertEqual(r.z,(r.inside if night else r.outside)[0])
-                if night: self.assertEqual(r.pos,center(*r.inside[1:]))
+                self.assertEqual(r.z, (r.inside if night else r.outside)[0])
+                if night:
+                    self.assertEqual(r.pos, center(*r.inside[1:]))
 
     def test_shop_and_replay(self):
-        for key in ('lab','tackle_shop','bakery'):
-            n=ROOM_POS['room.'+key]
-            self.a.update(region=n+OUTDOORS,pos=center(5,7))
+        for key in ('lab', 'tackle_shop', 'bakery'):
+            n = ROOM_POS['room.'+key]
+            self.a.update(region=n+OUTDOORS, pos=center(5, 7))
             self.use('counter')
-            ticket=self.life.talk[0]['id']
-            for i in [1,0,0]:
-                self.f.act(i,'buy',[ticket,0])
-            self.assertEqual(self.life.coins[1],30)
-        self.assertEqual(self.life.coins[0],10)
-        self.assertEqual(self.life.bags[0],dict(balls=11,bait=1,bread=1,autoBait=True))
-        self.assertEqual(self.life.sprint[0],0)
-        self.life.coins[0]=0
-        self.f.act(0,'buy',[self.life.talk[0]['id'],0])
-        self.assertEqual(self.life.bags[0]['bread'],1)
+            ticket = self.life.talk[0]['id']
+            for i in [1, 0, 0]:
+                self.f.act(i, 'buy', [ticket, 0])
+            self.assertEqual(self.life.coins[1], 30)
+        self.assertEqual(self.life.coins[0], 10)
+        self.assertEqual(self.life.bags[0], dict(balls=11, bait=1, bread=1, autoBait=True))
+        self.assertEqual(self.life.sprint[0], 0)
+        self.life.coins[0] = 0
+        self.f.act(0, 'buy', [self.life.talk[0]['id'], 0])
+        self.assertEqual(self.life.bags[0]['bread'], 1)
 
     def test_supplies_and_limits(self):
         self.use(dict(talk=0))
-        panel=self.life.talk[0]
-        bag=self.life.bags[0]
-        ticket=panel['id']
-        for v in (ticket,[ticket,True],[ticket,-1],[ticket,99],[ticket,0,0],['bad',0]):
-            self.f.act(0,'buy',v)
-        self.assertEqual(self.life.coins[0],30)
-        self.f.act(0,'buy',[ticket,1])
-        self.assertEqual(bag['balls'],15)
-        self.assertEqual(self.life.coins[0],8)
-        self.f.act(0,'buy',[panel['id'],1])
-        self.assertEqual(bag['balls'],15)
-        self.life.coins[0]=30
-        bag['balls']=26
-        self.f.act(0,'buy',[panel['id'],1])
-        self.assertEqual(bag['balls'],26)
-        self.assertEqual(self.life.coins[0],30)
-        self.a['pos']=center(5,7)
-        self.f.act(0,'buy',[panel['id'],0])
-        self.assertEqual(bag['balls'],26)
+        panel = self.life.talk[0]
+        bag = self.life.bags[0]
+        ticket = panel['id']
+        for v in (ticket, [ticket, True], [ticket, -1], [ticket, 99], [ticket, 0, 0], ['bad', 0]):
+            self.f.act(0, 'buy', v)
+        self.assertEqual(self.life.coins[0], 30)
+        self.f.act(0, 'buy', [ticket, 1])
+        self.assertEqual(bag['balls'], 15)
+        self.assertEqual(self.life.coins[0], 8)
+        self.f.act(0, 'buy', [panel['id'], 1])
+        self.assertEqual(bag['balls'], 15)
+        self.life.coins[0] = 30
+        bag['balls'] = 26
+        self.f.act(0, 'buy', [panel['id'], 1])
+        self.assertEqual(bag['balls'], 26)
+        self.assertEqual(self.life.coins[0], 30)
+        self.a['pos'] = center(5, 7)
+        self.f.act(0, 'buy', [panel['id'], 0])
+        self.assertEqual(bag['balls'], 26)
         self.assertIsNone(self.life.talk[0])
-        self.assertEqual(self.f.view(1)['bag']['balls'],10)
+        self.assertEqual(self.f.view(1)['bag']['balls'], 10)
 
     def test_save_items_and_eat_later(self):
-        bag=self.life.bags[0]
-        bag.update(bread=2,bait=1)
-        for v in (['autoSweet',False],['autoBait',False],['balls',True],['bread',False],['autoBait',1]):
-            self.f.act(0,'use',v)
-        self.assertEqual(bag['balls'],10)
-        self.assertNotIn('autoSweet',bag)
-        # 树果机制已经删除：feed 不再是合法动作。
-        self.f.act(0,'feed',max(self.f.wild)-1)
-        self.assertNotIn('bonus',self.f.wild[max(self.f.wild)-1])
+        bag = self.life.bags[0]
+        bag.update(bread=2, bait=1)
+        for v in (['autoSweet', False], ['autoBait', False], ['balls', True], ['bread', False],
+                  ['autoBait', 1]):
+            self.f.act(0, 'use', v)
+        self.assertEqual(bag['balls'], 10)
+        self.assertNotIn('autoSweet', bag)
+        # Feeding berries was removed: feed is no longer a valid action.
+        self.f.act(0, 'feed', max(self.f.wild)-1)
+        self.assertNotIn('bonus', self.f.wild[max(self.f.wild)-1])
         self.use('pier')
         self.assertFalse(self.life.lines[0]['bait'])
-        self.assertEqual(bag['bait'],1)
+        self.assertEqual(bag['bait'], 1)
         for _ in range(2):
-            self.f.act(0,'use','bread')
-        self.assertEqual(bag['bread'],1)
-        self.assertEqual(self.f.view(0)['sprint'],90)
-        self.assertEqual(self.f.view(1)['sprint'],0)
-        self.f.now+=90
-        self.f.act(0,'use','bread')
-        self.assertEqual(bag['bread'],0)
+            self.f.act(0, 'use', 'bread')
+        self.assertEqual(bag['bread'], 1)
+        self.assertEqual(self.f.view(0)['sprint'], 90)
+        self.assertEqual(self.f.view(1)['sprint'], 0)
+        self.f.now += 90
+        self.f.act(0, 'use', 'bread')
+        self.assertEqual(bag['bread'], 0)
 
     def test_piers_and_catches(self):
-        # 每片水边都走得到、能抛竿；咬钩之前浮漂只轻点，提竿后进入拉线（钓上的不再直接入册，见 test_fishing）。
-        for z,(x,y) in PIERS.items():
-            self.assertEqual(MAPS[z]['rows'][y][x],'~')
-            self.assertTrue(route(HOME,center(x,y-1),z,True))
-            self.a.update(region=z,pos=HOME.copy())
+        # Every shore can be reached and fished from. Before the bite the float only bobs; reeling
+        # in starts a fight for the catch (see test_fishing).
+        for z, (x, y) in PIERS.items():
+            self.assertEqual(MAPS[z]['rows'][y][x], '~')
+            self.assertTrue(route(HOME, center(x, y-1), z, True))
+            self.a.update(region=z, pos=HOME.copy())
             self.use('pier')
-            self.assertEqual(self.a['pos'],center(x,y-1))
-            line=self.f.view(0)['lines'][0]
-            self.assertEqual((line['x'],line['y'],line['phase']),(x,y,'wait'))
-            self.f.now=self.life.lines[0]['bite']
-            self.f.act(0,'reel',None)
-            self.assertEqual(self.life.lines[0]['phase'],'fight')
-            self.f.act(0,'reel','cut')
+            self.assertEqual(self.a['pos'], center(x, y-1))
+            line = self.f.view(0)['lines'][0]
+            self.assertEqual((line['x'], line['y'], line['phase']), (x, y, 'wait'))
+            self.f.now = self.life.lines[0]['bite']
+            self.f.act(0, 'reel', None)
+            self.assertEqual(self.life.lines[0]['phase'], 'fight')
+            self.f.act(0, 'reel', 'cut')
             self.assertIsNone(self.life.lines[0])
-        self.assertEqual(self.life.bags[0]['balls'],10)
-        self.assertEqual(len(self.f.books[0]),1)
-        self.assertEqual(len(self.f.books[1]),1)
+        self.assertEqual(self.life.bags[0]['balls'], 10)
+        self.assertEqual(len(self.f.books[0]), 1)
+        self.assertEqual(len(self.f.books[1]), 1)
 
     def test_misses_and_cancel(self):
-        self.a.update(pos=center(35,40))
-        self.life.bags[0]['bait']=1
-        self.use([35,41])
-        line=self.life.lines[0]
-        self.assertAlmostEqual(line['end']-line['bite'],FISHING['window_bait']+FISHING['grace'])
-        self.assertEqual(self.life.bags[0]['bait'],0)
-        self.f.act(0,'reel',None)
+        self.a.update(pos=center(35, 40))
+        self.life.bags[0]['bait'] = 1
+        self.use([35, 41])
+        line = self.life.lines[0]
+        self.assertAlmostEqual(line['end']-line['bite'], FISHING['window_bait']+FISHING['grace'])
+        self.assertEqual(self.life.bags[0]['bait'], 0)
+        self.f.act(0, 'reel', None)
         self.use('pier')
         self.f.tick(8)
         self.assertIsNone(self.life.lines[0])
         self.use('pier')
-        self.f.act(0,'axis',[1,0])
+        self.f.act(0, 'axis', [1, 0])
         self.assertIsNone(self.life.lines[0])
-        self.assertEqual(len(self.f.books[0]),1)
-        self.assertEqual(self.life.bags[0]['balls'],10)
+        self.assertEqual(len(self.f.books[0]), 1)
+        self.assertEqual(self.life.bags[0]['balls'], 10)
 
     def test_secret_round_trips(self):
-        for n,(name,a,b,dark) in enumerate(PASSAGES):
-            z,x,y=a
-            self.a.update(region=z,pos=HOME.copy())
-            self.use([x,y])
+        for n, (name, a, b, dark) in enumerate(PASSAGES):
+            z, x, y = a
+            self.a.update(region=z, pos=HOME.copy())
+            self.use([x, y])
             if dark:
-                self.assertNotIn(n,self.life.found)
-                self.life.offset=20*HOUR
-                self.use([x,y])
-            self.assertIn(n,self.life.found)
-            self.assertIn(name,[r[0] for r in self.f.view(1)['routes']])
-            for target in (b,a):
+                self.assertNotIn(n, self.life.found)
+                self.life.offset = 20*HOUR
+                self.use([x, y])
+            self.assertIn(n, self.life.found)
+            self.assertIn(name, [r[0] for r in self.f.view(1)['routes']])
+            for target in (b, a):
                 self.use(dict(route=n))
-                self.assertEqual(self.a['region'],target[0])
-                self.assertTrue(clear(self.a['pos'],target[0]))
-        self.assertEqual(self.b['region'],9)
+                self.assertEqual(self.a['region'], target[0])
+                self.assertTrue(clear(self.a['pos'], target[0]))
+        self.assertEqual(self.b['region'], 9)
 
     def test_rest(self):
-        self.f.act(0,'rest',20)
+        self.f.act(0, 'rest', 20)
         self.assertFalse(self.life.night(0))
-        self.assertEqual(self.f.view(1)['invitation'],20)
-        self.f.now=22
-        self.f.act(1,'rest',20)
+        self.assertEqual(self.f.view(1)['invitation'], 20)
+        self.f.now = 22
+        self.f.act(1, 'rest', 20)
         self.assertFalse(self.life.night(self.f.now))
-        self.f.act(0,'rest',20)
-        self.assertEqual(self.f.now,22)
-        self.assertEqual(self.f.view(1)['minutes'],1200)
-        self.f.solo=True
-        self.f.act(0,'rest',8)
-        self.assertEqual(self.f.view(0)['minutes'],480)
+        self.f.act(0, 'rest', 20)
+        self.assertEqual(self.f.now, 22)
+        self.assertEqual(self.f.view(1)['minutes'], 1200)
+        self.f.solo = True
+        self.f.act(0, 'rest', 8)
+        self.assertEqual(self.f.view(0)['minutes'], 480)
 
     def test_forged_requests(self):
-        for v in [{'route':0},{'talk':-1},{'talk':8},{'prop':False},'counter',{'talk':{}},[35,41,4]]:
-            self.f.act(0,'interact',v)
+        for v in [{'route': 0}, {'talk': -1}, {'talk': 8}, {'prop': False}, 'counter', {'talk': {}},
+                  [35, 41, 4]]:
+            self.f.act(0, 'interact', v)
             self.assertIsNone(self.f.walk_to[0])
-        for action in ['buy','rest','reel']:
-            self.f.act(0,action,[])
-        self.assertEqual(self.life.coins,[30,30])
-        self.assertEqual(self.life.talk,[None,None])
+        for action in ['buy', 'rest', 'reel']:
+            self.f.act(0, action, [])
+        self.assertEqual(self.life.coins, [30, 30])
+        self.assertEqual(self.life.talk, [None, None])

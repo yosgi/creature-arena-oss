@@ -1,0 +1,104 @@
+"""The record through which a story joins the game.
+
+Each story module ends with `EPISODE = Episode(...)`, and stories/registry.py lists the records.
+Shared code (places, panels, signposts, saves, the main loop) only knows this record, never a
+particular story. docs/episodes.md explains every field with an example.
+
+A hook is a plain function whose first argument is the running field.wild.Field. `i` is always the
+seat of a trainer, 0 or 1. Hooks that are not given are skipped.
+"""
+from dataclasses import dataclass, field as default
+from typing import Callable, Optional
+
+Hook = Optional[Callable]
+
+# A resolve hook returns this to leave the pressed button to the common rules.
+COMMON = object()
+
+
+@dataclass(frozen=True, eq=False)
+class Episode:
+    name: str
+    # Class with the methods and state of the story; Field inherits from it.
+    rules: Optional[type] = None
+
+    # --- Places and talks ---
+    register: Hook = None  # (places): add places and texts to world.places
+    places: frozenset = frozenset()  # keys of SPOTS whose hooks below belong to this story
+    talks: frozenset = frozenset()  # keys whose panel this story writes, with or without a place
+    panels: Optional[dict] = None  # {talk without a place: zone} known to the browser
+
+    visible: Hook = None  # (field, key) -> bool, or None for the common rules
+    visible_to: Hook = None  # (field, i, key) -> bool: hide a visible place from one trainer
+    point: Hook = None  # (field, point) -> the place as the browser gets it, or None to hide it
+    extra_points: Hook = None  # (field, z) -> places outside SPOTS
+    actions_here: Hook = None  # (field, i, z) -> places only for this trainer, such as "push"
+    legends: dict = default(default_factory=dict)  # {key: (field) -> is it there now}
+
+    visit: Hook = None  # (field, i, key, spot) -> True when choosing the place was handled here
+    touch: Hook = None  # (field, i, key) -> True when arriving was handled without a panel
+    open: Hook = None  # (field, i, key): open the panel in the story's own way
+    opened: Hook = None  # (field, i, key): after the common code opened the panel
+    dismiss: Hook = None  # (field, i): before a panel is closed without a choice
+
+    # --- Panels ---
+    panel: Hook = None  # (field, i, key, ticket) -> panel, or None for the common panel
+    resolve: Hook = None  # (field, i, key, command) -> anything, or COMMON
+    beside: bool = False  # resolve only runs while the trainer still stands beside the place
+    gate: Hook = None  # (field, i, key, ticket) -> panel shown instead of a common one, or None
+    clues: Hook = None  # (field, i, key, text, buttons, found) -> text of a fight with open clues
+    dress: Hook = None  # (field, i, point) -> the finished common panel
+    solve: Hook = None  # (field, i, key, command) -> True when the clue was dealt with here
+    commands: dict = default(default_factory=dict)  # {button: (field, i, key)} on common panels
+    shares: dict = default(default_factory=dict)  # {place: flag} of a partner who joins only once
+    search: Hook = None  # (field, i, room) -> True when searching this room was handled here
+    talk: Hook = None  # (field, i, resident) -> True when the story speaks for this resident
+
+    # --- Time ---
+    start: Hook = None  # (field): state of a new game
+    tick: Hook = None  # (field, dt): every step; true keeps the browser updated at full rate
+    tick_first: Hook = None  # (field): before invitations and gym staff
+    refuses: Hook = None  # (field, i, key) -> True when this battle must not begin now
+    foes: dict = default(default_factory=dict)  # {key: (field, site) -> site}: own strength rule
+    after_battle: Hook = None  # (field, trial, outcome)
+    results: dict = default(default_factory=dict)  # {mark on a result: (field, i, its value)}
+
+    # --- Moving around ---
+    walls: Hook = None  # (field, z) -> cells closed to trainers
+    wild_walls: Hook = None  # (field, z) -> cells closed to wild partners
+    opens: Hook = None  # (field) -> outdoor zones this story has revealed
+    bars: Hook = None  # (field, i, gate) -> True to keep the trainer on this side
+    crossed: Hook = None  # (field, i, origin, z): after a trainer changed zone
+    act: Hook = None  # (field, i, action, value) -> True when the story used up this input
+    holds: Hook = None  # (field, i) -> True while the trainer can neither act nor walk
+    seated: Hook = None  # (field, i) -> True while the trainer can act but not walk
+    busy: Hook = None  # (field, i) -> True while nothing else may start with this trainer
+    posts: Hook = None  # (field, resident) -> True when the story places this resident
+
+    calls_rain: Hook = None  # (field) -> True while the story wants rain where its trainers are
+
+    # --- What the browser sees ---
+    view: Hook = None  # (field, i, z) -> entries for the trip part of the view
+    decorate: Hook = None  # (field, i, spots): labels and marks of the places in sight
+    escort: Hook = None  # (field) -> [look, seat] of someone walking along, or None
+
+    # --- Memory cards ---
+    cards: dict = default(default_factory=dict)  # see stories/people.py
+
+    # --- Goals of the signposts ---
+    # {goal of field/signs.GOALS: (field, i) -> is it reached}, when a win is not the end
+    goals_over: dict = default(default_factory=dict)
+    goal: Hook = None  # (field, i, home) -> next place, asked first; home is the outdoor zone
+    later_goal: Hook = None  # (field, i) -> next place when nothing nearer is open
+    # (field, i, key) -> dict(id, name, z, x, y), or None. Add exact=True to point there even
+    # while clues in STEPS are open.
+    goal_location: Hook = None
+    chapter: int = 0  # number of the chapter; its goals come first inside its zones
+    chapter_goals: Hook = None  # (field, i) -> places of the chapter's open goals, in order
+
+    # --- Saves ---
+    save_key: str = ''  # entry in the save file; never rename it. Flags need no entry.
+    save: Hook = None  # (field) -> JSON value
+    load: Hook = None  # (field, value): value is None in saves older than the story
+    migrate: Hook = None  # (field): correct old flags before the teams are checked
+    settle: Hook = None  # (field, save): once everything is loaded, move old saves on

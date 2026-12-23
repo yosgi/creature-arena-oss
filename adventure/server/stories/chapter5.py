@@ -10,7 +10,7 @@ existed. Evidence is per trainer and kept in this chapter's own state, not as ev
 when trail A is done.
 - The third rival duel on the iron bridge goes on whether won, lost or drawn; a retreat or
 disconnect does not count. Only a duel started there counts: Trial.rival3 travels with the
-invitation (journey.request). In solo play the rival uses three fixed partners (RIVAL_TEAM), so
+invitation (Challenges.request). In solo play the rival uses three fixed partners (RIVAL_TEAM), so
 balance_report can check the win rate.
 - The base incident happens once, when both trails are done and Xiaoman hears about it at the
 camp. The friend (or the rival) takes the documents, and Xiaoman's egg is taken: eggs.xiaoman of
@@ -25,13 +25,14 @@ during a battle; this window comes from the weather cycle alone, so nobody has t
 Challenging, inviting and accepting need trail A per trainer.
 - Story state is shared by the world, evidence is per trainer. Entry points catch their own
 exceptions: tick, act and restore must not raise from here.
-journey calls register() while building its tables, so journey is not imported at the top of this
-module.
 """
 import copy
 import logging
 
+from stories.episode import Episode
+from world.places import SPOTS
 from world.regions import GYM_ROOMS, Z
+from world.sky import SKY, SKY_SPAN, SKY_START
 
 GYM = 'canyon_gym'
 BOSS = 'no07'
@@ -141,20 +142,20 @@ LEGEND_WAIT = ('雨帘里有一道影子站在峡谷最高的石头上，角上�
                '它好像在等一个把走失的伙伴都找过一遍的人。')
 
 
-def register(j):
-    """Register places and texts of chapter five in the tables of `j`."""
-    spot = j.spot
+def register(places):
+    """Register places and texts of chapter five in the shared tables."""
+    spot = places.spot
     # The gorge gym. rec is the recommended level used by balance_report.py.
     spot(GYM, Z('room.gorge_gym'), *GYM_ROOMS['room.gorge_gym']['stage'], '峡谷道馆', 'gym',
          'stormfang', 22, terrain='electric', ally='stormcrest', bench=['dodrio', 'electrode'],
          bench_level=20, power=0.85, badge='峡谷徽章', rec=22)
-    j.AFTER.update({
+    places.AFTER.update({
         GYM: ('岚把峡谷徽章放进你手心。「雷声停了，可雷还会再来。'
               '峡谷顶上那只伙伴，下次打雷的时候去看看吧。」'),
         BOSS: '涌雷鼠身上的电光暗了下去。它缩在档案柜旁边喘气，颈上那圈旧金属环磕在地上叮的一响。',
         LEGEND: '鸣霆仰头一声长鸣，雷光从角上散开。等你睁开眼，它已经站在了远处的山脊上。',
     })
-    j.DETAIL.update({
+    places.DETAIL.update({
         GYM: '馆主岚放下望远镜。「雷雨天的峡谷，什么都听不清。三只轮流上，让我看看你们在雷声里能不能站稳。」',
         BOSS: ('档案室深处，一只浑身电光的涌雷鼠缩在柜子中间，颈上套着一圈写着「07」的旧金属环。\n'
                '它一见人就炸起电来。墙上的电线一直通到主楼的总闸。'),
@@ -165,8 +166,8 @@ def register(j):
          ally='labmouse', power=2.3, rec=22)
     # Thundrel appears on top of the gorge in a thunderstorm (Field.ch5_legend_ready) once someone
     # finished trail A.
-    j.LEGENDS[LEGEND] = ('雷雨中的峡谷顶', '雨帘里站着一只高原羚似的伙伴，角上挂着一圈雷环，翅膀像两片雷云。')
-    spot(LEGEND, Z('thunder_gorge'), 56, 11, j.LEGENDS[LEGEND][0], 'legend', LEGEND, 24,
+    places.LEGENDS[LEGEND] = ('雷雨中的峡谷顶', '雨帘里站着一只高原羚似的伙伴，角上挂着一圈雷环，翅膀像两片雷云。')
+    spot(LEGEND, Z('thunder_gorge'), 56, 11, places.LEGENDS[LEGEND][0], 'legend', LEGEND, 24,
          terrain='electric', ally='stormcrest', power=2.0, rec=24)
     # Story places.
     spot('xm_camp', Z('thunder_gorge'), 22, 20, '归巢会的峡谷营地', 'story')
@@ -180,6 +181,15 @@ def register(j):
     spot('rival3', Z('cliff_wind'), 10, 20, '断崖铁索桥', 'story')
     x, y = GYM_ROOMS['room.gorge_gym']['stage']
     spot('lan', Z('room.gorge_gym'), x+3, y, '馆主岚', 'story', trainer=9)
+    places.GYM_DIALOGUE.update({
+        'canyon_gym': [('岚', '我曾经为了追一道闪电，把观测本落在崖顶。回来一看，搭档还在原地替我压着纸。'),
+                   ('岚', '我要把峡谷里每条安全的路都记下来。今天先看看雷声响起来时，你会不会留心身边的伙伴。')],
+    })
+    places.gym_staff('canyon_gym', 'room.gorge_gym', 'electric', [
+         ('岳听', 'electrode', 19,
+          '雷到之前会先起风。对战也一样，总有人先露出一点破绽。'),
+         ('飞砾', 'dodrio', 21,
+          '我的嘟嘟利有三个主意。要不你来看看，今天是谁说了算？')])
 
 
 def valid_evidence(raw):
@@ -192,7 +202,7 @@ def valid_evidence(raw):
 
 
 class ChapterFive:
-    """Mixed into wild.Field after ChapterThree. Public entry points never raise."""
+    """Mixed into Field. Public entry points never raise."""
 
     def init_ch5(self):
         self.ch5 = fresh_state()
@@ -266,7 +276,6 @@ class ChapterFive:
             missing = [c for c in CLUES if c not in ev]
             if k in CLUES:
                 missing = [c for c in missing if not self.ch5_goal_done(i, c)] or missing
-            from field.journey import SPOTS
             room = [c for c in missing if SPOTS[c]['z'] == self.players[i]['region']]
             here = [c for c in missing if self.ch5_home(c) == self.ch5_home_of(i)]
             return (room or here or missing or [k])[0]
@@ -274,7 +283,6 @@ class ChapterFive:
 
     def ch5_home(self, key):
         """Outdoor zone of a place; for a room, the zone in front of its door."""
-        from field.journey import SPOTS
         from world.regions import OUTDOORS, ROOMS
         z = SPOTS[key]['z']
         return z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
@@ -286,12 +294,11 @@ class ChapterFive:
 
     def ch5_legend_end(self, t=None):
         """When the appearance of Thundrel at time t (now by default) ends, or 0 outside one.
-        Computed from the weather cycle (journey.SKY and SKY_SPAN, as in sky_at): for a storm from
+        Computed from the weather cycle (world/sky.py, as in sky_at): for a storm from
         s to e it stays from s to max(e + LEGEND_MARGIN, s + LEGEND_STAY). No recorded time is
         involved, so the window is the same when nobody watches, after reopening the room or after
         loading.
         """
-        from field.journey import SKY, SKY_SPAN, SKY_START
         t = self.now if t is None else t
         cycle = sum(SKY_SPAN)
         pos = (self.life.offset+t-SKY_START) % cycle
@@ -310,7 +317,7 @@ class ChapterFive:
     def ch5_legend_ready(self):
         """Whether Thundrel is on top of the gorge, once for the whole world: someone finished
         trail A and a storm window is open (ch5_legend_end). Who may challenge it is checked
-        per trainer (journey.actions and reply).
+        per trainer (ch5_gate and Challenges.reply).
         """
         try:
             if not any(self.ch5_a_done(i) for i in self.ch5_seats()):
@@ -324,7 +331,6 @@ class ChapterFive:
         """Places blocked per trainer: Thundrel needs one's own trail A for a challenge or an
         invitation. None when nothing is blocked.
         """
-        from field.journey import SPOTS
         try:
             if key == LEGEND and not self.ch5_a_done(i):
                 s = SPOTS[key]
@@ -345,7 +351,6 @@ class ChapterFive:
             return key == LEGEND
 
     def ch5_panel(self, i, key, ticket):
-        from field.journey import SPOTS
         try:
             text, buttons, form = self._ch5_panel(i, key)
         except Exception:
@@ -627,3 +632,26 @@ class ChapterFive:
             self.ch5_sync_egg()
         except Exception:
             logging.exception('Chapter five egg sync failed')
+
+
+EPISODE = Episode(
+    'chapter5', ChapterFive,
+    register=register,
+    places=frozenset(STORY | VISIBLE),
+    talks=frozenset(STORY),
+    visible=lambda f, key: f.ch5_visible(key),
+    gate=lambda f, i, key, ticket: f.ch5_gate(i, key, ticket),
+    legends={LEGEND: lambda f: f.ch5_legend_ready()},
+    after_battle=lambda f, trial, outcome: f.ch5_after_trial(trial, outcome),
+    beside=True,
+    panel=lambda f, i, key, ticket: f.ch5_panel(i, key, ticket),
+    resolve=lambda f, i, key, cmd: f.ch5_resolve(i, key, cmd),
+    start=lambda f: f.init_ch5(),
+    tick=lambda f, dt: f.tick_ch5(),
+    view=lambda f, i, z: f.ch5_view(i),
+    decorate=lambda f, i, spots: f.ch5_decorate(i, spots),
+    chapter=5,
+    chapter_goals=lambda f, i: [f.ch5_goal_spot(i, k) for k in f.ch5_goals(i)],
+    save_key='chapter5',
+    save=lambda f: f.ch5_state(),
+    load=lambda f, value: f.load_ch5(value))

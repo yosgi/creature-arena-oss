@@ -1,28 +1,28 @@
-"""骑乘：水域、手感、上下、跨海、水里的伙伴、找到的东西、存档和各种「忽然不在了」。"""
-import copy
+"""Riding: water areas, handling, getting on and off, crossing seas, partners in the water, finds,
+saves, and everything that can suddenly be gone.
+"""
 import gzip
 import json
 import math
 import tempfile
 import unittest
-from pathlib import Path
 from unittest import mock
 
-from activities import mounts
-from field import journey
-from rooms import saves
-from world import seas
-from stories.bay import GYARADOS
-from battle.encounter import Encounter, member
-from stories.lake import LAPRAS, LEGEND
+from activities import mount_rules, mounts
 from activities.life import ITEMS
-from activities.mounts import NEED, RIDES, SHORE, facing, ready
-from world.regions import GATES, HEIGHT, MAPS, OUTDOORS, TILE, WIDTH, Z, cell, center, clear, sign_landing
-from rooms.session import Adventure
+from activities.mount_rules import NEED, RIDES, SHORE, facing, ready
+from battle.encounter import Encounter, member
 from field.wild import Field
+from rooms import saves
+from rooms.session import Adventure
+from stories.bay_data import GYARADOS
+from stories.lake import LAPRAS, LEGEND
+from world import places, seas
+from world.regions import GATES, HEIGHT, MAPS, TILE, WIDTH, Z, cell, center, clear, sign_landing
 
 WATER = [k for k, v in RIDES.items() if v['kind'] == 'water']
-TOWN, BAY, LAKE, SAND, ROCK = map(Z, ('tide_town', 'shipwreck_bay', 'starfall_lake', 'white_sand', 'rocky_shore'))
+TOWN, BAY, LAKE, SAND, ROCK = map(Z, ('tide_town', 'shipwreck_bay', 'starfall_lake', 'white_sand',
+                                      'rocky_shore'))
 
 
 def saved_room(folder):
@@ -92,7 +92,7 @@ def ride(f, i=0):
 
 
 def afloat(f, z, x, y, i=0, a=0):
-    """直接把人放到水面上骑着。"""
+    """Put someone straight onto the water, riding."""
     p = f.players[i]
     f.stop(i)
     n, mon = f.mount_ready(i)
@@ -116,14 +116,15 @@ class Water(unittest.TestCase):
         self.assertEqual([TOWN, BAY], [seas.beside(SAND, -1), seas.beside(SAND, 1)])
         self.assertEqual([SAND, None], [seas.beside(BAY, -1), seas.beside(BAY, 1)])
         self.assertEqual([None, None], [seas.beside(LAKE, -1), seas.beside(LAKE, 1)])
-        # 打通的地方两边都是水；没有邻居的那一侧到不了地图边。
+        # Both sides of an opening are water; a side without a neighbour never reaches the edge of
+        # the map.
         for a, b in ((ROCK, TOWN), (TOWN, SAND), (SAND, BAY)):
             for y in seas.MOUTH:
                 self.assertTrue(seas.open_water(a, [WIDTH*TILE-17, y*TILE+12]))
                 self.assertTrue(seas.open_water(b, [17, y*TILE+12]))
         self.assertFalse(any(seas.node_pos(n)[0] < 2*TILE for n in seas.nodes(ROCK)))
         self.assertFalse(any(seas.node_pos(n)[0] > 62*TILE for n in seas.nodes(BAY)))
-        # 路上本来就走得通的邻居，水上的邻居一定也是路上的邻居。
+        # Neighbours by water are always neighbours by road as well.
         for rid in seas.COAST[:-1]:
             z = Z(rid)
             self.assertIn(seas.beside(z, 1), [g['to'] for g in GATES[z]])
@@ -145,7 +146,8 @@ class Water(unittest.TestCase):
                                 todo.append(n)
                                 size += 1
                     groups.append(size)
-                # 平静的水最多多出急流围住的那一角（岩岸西角、漩涡眼）。
+                # Calm water only adds the corner inside a rapid (west corner of the rocky shore,
+                # eye of the whirlpool).
                 self.assertLessEqual(len(groups), 1 if wild else 2, (rid, wild, groups))
         for z in map(Z, seas.COAST):
             west = [17, 43*TILE] if seas.beside(z, -1) else [22*TILE, 43*TILE]
@@ -153,13 +155,17 @@ class Water(unittest.TestCase):
             self.assertTrue(seas.sea_route(z, west, east))
 
     def test_a_pond_is_not_the_sea(self):
-        """白沙滩椰林里的泻湖不通大海：召不出坐骑。"""
+        """The lagoon in the palm wood of the white sand is not connected to the sea: no mount
+        comes.
+        """
         z = Z('white_sand')
         self.assertTrue(seas.floats(z, [17*TILE, 9*TILE]))
         self.assertFalse(seas.open_water(z, [17*TILE, 9*TILE]))
 
     def test_no_place_on_the_water_is_a_dead_end(self):
-        """每一格能骑到的水，都能游到一处能下脚、走得回路上的岸。"""
+        """From every water cell that can be ridden one can swim to a shore to stand on that leads
+        back to the road.
+        """
         f = field()
         for rid in seas.SEAS:
             z = Z(rid)
@@ -171,7 +177,8 @@ class Water(unittest.TestCase):
                 if spot and spot in SHORE[z]['main']:
                     land.add(n)
             self.assertGreater(len(land), 60, rid)
-            near = lambda n: [m for m in ((n[0]+1, n[1]), (n[0]-1, n[1]), (n[0], n[1]+1), (n[0], n[1]-1)) if m in seas.nodes(z)]
+            near = lambda n: [m for m in ((n[0]+1, n[1]), (n[0]-1, n[1]), (n[0], n[1]+1),
+                                          (n[0], n[1]-1)) if m in seas.nodes(z)]
             rough = lambda n: seas.rough(z, seas.node_pos(n))
             for wild in (False, True):
                 go = lambda a, b: wild or not rough(b) or rough(a)
@@ -211,7 +218,8 @@ class Water(unittest.TestCase):
             z = Z(q['zone'])
             self.assertIn(q['item'], ITEMS)
             kind = MAPS[z]['rows'][q['y']][q['x']]
-            self.assertTrue(seas.open_water(z, center(q['x'], q['y'])) if kind == '~' else seas.islet(z, q['x'], q['y']), q['id'])
+            self.assertTrue(seas.open_water(z, center(q['x'], q['y'])) if kind == '~'
+                            else seas.islet(z, q['x'], q['y']), q['id'])
 
     def test_life_can_be_drawn_and_caught(self):
         from creatures.field_data import FORMS, LINES
@@ -222,7 +230,8 @@ class Water(unittest.TestCase):
             for form, *_ in rows:
                 self.assertIn(form, FORMS)
                 for step in LINES[form] if form != 'dratini' else ():
-                    self.assertTrue(any(f'/{p}{step}Walk.png' in FILES for p in ('wild_', '')), step)
+                    self.assertTrue(any(f'/{p}{step}Walk.png' in FILES for p in ('wild_', '')),
+                                    step)
 
 
 class Riding(unittest.TestCase):
@@ -238,11 +247,11 @@ class Riding(unittest.TestCase):
             f.act(0, 'axis', [1, 0])
             f.tick(.05)
             speeds.append(f.players[0]['ride']['v'])
-        # 起步有个过程，最后稳在它的速度上。
+        # It takes a moment to start, and then stays at its speed.
         self.assertLess(speeds[2], 30)
         self.assertGreater(max(speeds), RIDES['lapras']['speed']*.95)
         self.assertLessEqual(max(speeds), RIDES['lapras']['speed'])
-        # 松手还滑出去一段，最后停住。
+        # After letting go it glides on for a while and stops.
         r = afloat(f, TOWN, 20, 43)
         r['v'] = 122
         f.axis[0] = None
@@ -268,14 +277,16 @@ class Riding(unittest.TestCase):
                     faces.append(f.players[0]['face'])
                 if f.players[0]['face'] == 4:
                     break
-            # 从朝东拐到朝北，中间经过东北，不会一下跳过去。
+            # Turning from east to north passes north-east instead of jumping.
             self.assertEqual([6, 5, 4], faces[-3:], form)
             width[form] = r['at'][0]-20*TILE
             self.assertLess(r['at'][1], top)
         self.assertGreater(width['gyarados'], width['lapras']*1.5)
 
     def test_getting_off_at_every_shore(self):
-        """五片水每一处能靠岸的地方真的下一次船：落脚的格能站人、走得出去，坐骑停在旁边，再按一次能上去。"""
+        """Really get off at every landing of the five waters: the cell is free and leads away,
+        the mount waits beside it, and pressing again gets back on.
+        """
         f = field()
         from world.regions import route
         for rid in seas.SEAS:
@@ -287,7 +298,7 @@ class Riding(unittest.TestCase):
                 afloat(f, z, 0, 0)
                 f.players[0]['pos'] = list(pos)
                 f.players[0]['ride']['at'] = list(pos)
-                f.grace[0] = f.now+99      # 岸上的野生伙伴先别扑过来
+                f.grace[0] = f.now+99  # keep wild partners on land from attacking for now
                 f.act(0, 'interact', {'ride': 'off'})
                 for _ in range(20):
                     f.tick(.05)
@@ -296,7 +307,9 @@ class Riding(unittest.TestCase):
                 self.assertNotIn('ride', p, (rid, pos, f.notices[0]))
                 self.assertTrue(clear(p['pos'], z, f.walls(0, z)), (rid, pos))
                 spot = cell(p['pos'])
-                self.assertTrue(spot in SHORE[z]['isle'] or route(p['pos'], center(*sign_landing(z)), z, travel=True, blocked=f.walls(0, z)), (rid, spot))
+                self.assertTrue(spot in SHORE[z]['isle']
+                                or route(p['pos'], center(*sign_landing(z)), z, travel=True,
+                                         blocked=f.walls(0, z)), (rid, spot))
                 f.panel[0] = None
                 self.assertIsNotNone(f.mount_offer(0), (rid, pos))
 
@@ -416,7 +429,7 @@ class Together(unittest.TestCase):
         self.assertTrue(run(f, 30, axis=(1, 0), until=lambda: f.players[0]['region'] == SAND))
         self.assertEqual(SAND, f.players[1]['region'])
         self.assertEqual(f.players[0]['pos'], f.players[1]['pos'])
-        # 后面的人推摇杆不会把坐骑拽走，但能挥手。
+        # The stick of the back seat does not pull the mount away, but waving works.
         run(f, 5)
         x = f.players[0]['pos'][0]
         run(f, 1, i=1, axis=(-1, 0))
@@ -507,7 +520,8 @@ class NeverStuck(unittest.TestCase):
         r = afloat(f, LAKE, 20, 16)
         run(f, .2)
         m = f.spawn(LAKE, center(22, 16), 'goldeen')
-        m.update(key='goldeen', level=2, rank=1, water=True, manner='drift', hour='any', wind=0, next=f.now+99)
+        m.update(key='goldeen', level=2, rank=1, water=True, manner='drift', hour='any', wind=0,
+                 next=f.now+99)
         r['v'] = 100
         self.assertIsNotNone(f.capture(0, m))
         with mock.patch('battle.encounter.Match'):
@@ -528,15 +542,17 @@ class NeverStuck(unittest.TestCase):
     def test_walking_actions_are_ignored_on_the_water(self):
         f = field()
         afloat(f, LAKE, 33, 28)
-        for action, value in (('sneak', None), ('site', 'lake_shore'), ('interact', 0), ('interact', [20, 16]), ('sign', 0)):
+        for action, value in (('sneak', None), ('site', 'lake_shore'), ('interact', 0),
+                              ('interact', [20, 16]), ('sign', 0)):
             f.act(0, action, value)
         self.assertIsNone(f.walk_to[0])
         self.assertFalse(f.players[0]['sneak'])
 
     def test_garbage_from_a_client_is_harmless(self):
         f = field()
-        for value in ({'ride': None}, {'ride': 5}, {'ride': 'off'}, {'ride': 'find', 'id': 7}, {'ride': 'find', 'id': []}, {'ride': 'fish'},
-                      {'ride': 'join'}, {'ride': 'pet'}, {'ride': {}}):
+        for value in ({'ride': None}, {'ride': 5}, {'ride': 'off'}, {'ride': 'find', 'id': 7},
+                      {'ride': 'find', 'id': []}, {'ride': 'fish'}, {'ride': 'join'},
+                      {'ride': 'pet'}, {'ride': {}}):
             f.act(0, 'interact', value)
         afloat(f, LAKE, 20, 16)
         for value in ({'ride': []}, {'ride': 'on'}, {'ride': 'find', 'id': {}}, {'ride': 'join'}):
@@ -555,10 +571,10 @@ class Encounters(unittest.TestCase):
         run(f, 25)
         swim = [m for m in f.local[LAKE].values() if m.get('water')]
         self.assertGreaterEqual(len(swim), 5)
-        self.assertLessEqual(len(swim), mounts.LIFE_COUNT)
+        self.assertLessEqual(len(swim), mount_rules.LIFE_COUNT)
         for m in swim:
             self.assertTrue(seas.floats(LAKE, m['pos']))
-        # 岸上的人够不着水里的；只有骑在水上的人能对战、投球。
+        # Nobody on land reaches one in the water; only a rider can fight it or throw a ball.
         put(f, 1, LAKE, 12, 28)
         for m in swim:
             self.assertIsNone(f.capture(1, dict(m, pos=list(f.players[1]['pos']))))
@@ -613,7 +629,8 @@ class Encounters(unittest.TestCase):
         self.assertEqual(min(ITEMS['bait'][1], before+3), f.life.bags[0]['bait'])
         self.assertIsNotNone(f.keepsake(0, 'sea_tide_bottle'))
         self.assertNotIn('tide_bottle', f.mount_view(0)['mount']['finds'])
-        self.assertIn('tide_bottle', [q['id'] for q in f.sea_finds(1)] if f.players[1]['region'] == TOWN else ['tide_bottle'])
+        self.assertIn('tide_bottle', [q['id'] for q in f.sea_finds(1)]
+                      if f.players[1]['region'] == TOWN else ['tide_bottle'])
 
     def test_fishing_from_its_back(self):
         f = field()
@@ -627,14 +644,18 @@ class Encounters(unittest.TestCase):
 
 
 class Town(unittest.TestCase):
-    """枫桥镇：小火车、小活动和骑乘互不打架；镇里的河不能骑。"""
+    """Maple Bridge: the little train, the activities and riding do not get in each other's way,
+    and the river in town cannot be ridden.
+    """
+
     def test_the_town_river_is_not_rideable(self):
         z = Z('maple_bridge')
         self.assertNotIn(z, SHORE)
         f = field()
         rows = MAPS[z]['rows']
-        banks = [(x, y) for y in range(1, HEIGHT-1) for x in range(1, WIDTH-1) if rows[y][x] in '.=+,' and
-                 any(rows[y+b][x+a] == '~' for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        banks = [(x, y) for y in range(1, HEIGHT-1) for x in range(1, WIDTH-1)
+                 if rows[y][x] in '.=+,'
+                 and any(rows[y+b][x+a] == '~' for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
         self.assertGreater(len(banks), 40)
         for x, y in banks[::7]:
             put(f, 0, z, x, y)
@@ -647,14 +668,15 @@ class Town(unittest.TestCase):
         self.assertFalse(set(PLACES) & set(SHORE))
         f = field()
         r = afloat(f, SAND, 20, 43)
-        for site in [k for k in journey.SPOTS if 'train' in k or 'town' in k or 'maple' in k]:
+        for site in [k for k in places.SPOTS if 'train' in k or 'town' in k or 'maple' in k]:
             f.act(0, 'site', site)
             f.act(0, 'interact', {'site': site})
         for key in ('a', 'b', 'x', ['hit', 'left']):
             f.act(0, 'town', key)
         self.assertEqual(([None, None], [None, None]), (list(f.town_ride), list(f.town_play)))
         self.assertIs(r, f.players[0]['ride'])
-        # 真有哪条路把骑着的人送进了镇子，坐骑也会收起来，不会骑着上街。
+        # If some road ever brings a rider into town, the mount is put away instead of walking the
+        # streets.
         f.players[0]['region'] = Z('maple_bridge')
         run(f, .3)
         self.assertNotIn('ride', f.players[0])
@@ -667,7 +689,8 @@ class Town(unittest.TestCase):
         self.assertIsNone(f.mount_offer(0))
 
     def test_no_other_story_replaces_a_riding_method(self):
-        # 几条故事线都混进同一个 Field：名字撞了，后面的会悄悄被盖掉。
+        # All stories are mixed into one Field: with the same method name the later one would be
+        # hidden silently.
         for name in vars(mounts.Mounts):
             if not name.startswith('__'):
                 self.assertIs(getattr(Field, name), getattr(mounts.Mounts, name), name)
@@ -675,7 +698,9 @@ class Town(unittest.TestCase):
 
 class Saving(unittest.TestCase):
     def reload(self, change=None, prepare=None, z=None, x=20, y=43, solo=False):
-        """真的写一份存档文件再读回来。change(快照) 可以先改一改，装成旧存档或坏存档。"""
+        """Write a real save file and load it. change(snapshot) may edit it first, to act as an
+        old or broken save.
+        """
         with tempfile.TemporaryDirectory() as folder:
             r = saved_room(folder)
             r.game.solo = solo
@@ -702,8 +727,10 @@ class Saving(unittest.TestCase):
         for z, x, y in ((SAND, 20, 43), (TOWN, 30, 43), (LAKE, 24, 24)):
             old, new = self.reload(prepare=prepare, z=z, x=x, y=y)
             p = new.players[0]
-            self.assertEqual(('ride', 'lapras', 0), (p['ride']['ph'], p['ride']['form'], p['ride']['v']))
-            self.assertEqual((z, center(x, y), center(x, y)), (p['region'], p['pos'], p['ride']['at']))
+            self.assertEqual(('ride', 'lapras', 0),
+                             (p['ride']['ph'], p['ride']['form'], p['ride']['v']))
+            self.assertEqual((z, center(x, y), center(x, y)),
+                             (p['region'], p['pos'], p['ride']['at']))
             self.assertEqual(87, new.books[0][0]['walked'])
             self.assertNotIn('sand_drift', [d['id'] for d in new.sea_finds(0)] if z == SAND else [])
             self.assertTrue(new.seen[0].get('sea:sand_drift'))
@@ -755,7 +782,8 @@ class Saving(unittest.TestCase):
 
     def test_bad_or_stale_rides_go_ashore(self):
         good = {}
-        for change in (dict(form='pidgey'), dict(n=99), dict(at=[1, 2]), dict(at='x'), dict(seat=1), dict(a=None), dict(a=float('nan')), dict(form=None)):
+        for change in (dict(form='pidgey'), dict(n=99), dict(at=[1, 2]), dict(at='x'), dict(seat=1),
+                       dict(a=None), dict(a=float('nan')), dict(form=None)):
             f = field()
             afloat(f, SAND, 20, 43)
             f.players[0]['ride'].update(change)

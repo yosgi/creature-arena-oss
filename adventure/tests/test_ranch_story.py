@@ -3,11 +3,13 @@ import unittest
 from pathlib import Path
 
 from rooms import saves
-from field.journey import SPOTS
-from stories.ranch import (CALL, CHOICE, EVIDENCE, FRAUD, HERDER, HERDER_BESIDE, HERDER_LOOK, HERDER_OUTSIDE, HUT, PAID, RANCH,
-                         RETURN, RUN_PATH, RUN_TIME, SHEEP, SHEEP_HOME)
-from world.regions import MAPS, Z, center
 from rooms.room import Room
+from stories.ranch import (
+    CALL, CHOICE, EVIDENCE, FRAUD, HERDER, HERDER_BESIDE, HERDER_LOOK, HERDER_OUTSIDE, HUT,
+    PAID, RANCH, RETURN, RUN_PATH, RUN_TIME, SHEEP, SHEEP_HOME,
+)
+from world.places import SPOTS
+from world.regions import MAPS, Z, center
 
 
 class RanchStoryTest(unittest.TestCase):
@@ -113,7 +115,9 @@ class RanchStoryTest(unittest.TestCase):
         self.field.finish_trial(self.field.fights[seat], 'A')
 
     def test_short_purse_loses_everything_and_gets_it_all_back(self):
-        """不到 80 金币时阿响全部要走；拆穿后照实际付的数退回，读档以后也一样。"""
+        """With fewer than 80 coins Axiang takes everything. After he is exposed exactly the
+        amount paid comes back, also after loading.
+        """
         field = self.start(solo=True)
         field.life.coins[0] = 51
         point = self.talk(0)
@@ -132,7 +136,7 @@ class RanchStoryTest(unittest.TestCase):
         field.life.coins[0] = 0
         self.assertEqual(['refuse'], [cmd for cmd, _ in self.talk(0)['buttons']])
         field.act(0, 'dismiss', None)
-        # 旧存档只记了谁付的，没有数目：付的都是整 80。
+        # An old save only knows who paid, not how much: it was always 80.
         field.flags.update({CHOICE: '0', EVIDENCE: '羊铃的纸条和阿牧的证词'})
         self.win(0)
         self.assertEqual(80, field.life.coins[0])
@@ -146,8 +150,10 @@ class RanchStoryTest(unittest.TestCase):
         self.inspect_bell(0)
         self.win(0)
         self.assertEqual((2, 1), tuple(field.life.bags[0][k] for k in ('bread', 'charm')))
-        # 2P 的面包已经满了：换成 10 金币，香囊照拿。
-        self.assertEqual((3, 1, coins+10), (field.life.bags[1]['bread'], field.life.bags[1]['charm'], field.life.coins[1]))
+        # 2P has no room for more bread: 10 coins instead, and the sachet as usual.
+        self.assertEqual((3, 1, coins+10),
+                         (field.life.bags[1]['bread'], field.life.bags[1]['charm'],
+                          field.life.coins[1]))
         field.act(0, 'ok', None)
         self.assertIn('小穗的面粉', field.actions(0)['text'])
         field.ranch_won(0)
@@ -176,7 +182,8 @@ class RanchStoryTest(unittest.TestCase):
         self.inspect_bell(1)
         field.tick(.05)
         self.assertEqual(HUT, herder.z)
-        # 1P 在牧场、带路的 2P 还在屋里：先跟 1P；2P 一出门就改跟 2P。
+        # 1P is on the ranch while 2P, who leads the way, is still indoors: follow 1P first, and
+        # 2P as soon as they come out.
         field.players[0].update(region=RANCH, pos=center(33, 30))
         field.tick(.05)
         self.assertEqual([['@'+str(HERDER_LOOK), 0]], field.trip_story(1)['escorts'])
@@ -188,7 +195,8 @@ class RanchStoryTest(unittest.TestCase):
         field.tick(.05)
         self.assertEqual([], field.trip_story(0)['escorts'])
         self.assertEqual((RANCH, *HERDER_BESIDE), field.life.post(HERDER))
-        # 结算页没关：两人还站在原地，点不动也打不了。
+        # The result is still open: both stand where they were, and nothing can be pressed or
+        # fought.
         self.assertNotIn('flee', field.nearest(0, FRAUD))
         field.players[0].update(region=RANCH, pos=center(33, 30))
         field.act(0, 'site', FRAUD)
@@ -198,7 +206,8 @@ class RanchStoryTest(unittest.TestCase):
         for _ in range(int(RUN_TIME/.05)+3):
             field.tick(.05)
         self.assertIsNone(field.nearest(0, FRAUD))
-        # 人还在牧场时小卷和阿牧留在原地，都离开以后才回小屋门口。
+        # While anyone is on the ranch Xiaojuan and Amu stay; they return to the hut door after
+        # both have left.
         self.assertNotEqual(SHEEP_HOME, tuple(field.nearest(0, SHEEP)[k] for k in ('x', 'y')))
         for p in field.players:
             p.update(region=Z('windmill_meadow'), pos=center(58, 24))

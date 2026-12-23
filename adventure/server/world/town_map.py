@@ -1,5 +1,5 @@
 """Terrain of Maple town: four blocks, the loop line, the river and the old bridge. Only cells,
-without imports, because regions.py imports it.
+without imports, because zones.py and terrain.py import it.
 Coordinates are cells; the centre line of the track is in pixels (24 per cell). The train runs
 clockwise: Central (north), Sprout (east), Park (south), Market (west), Central.
 """

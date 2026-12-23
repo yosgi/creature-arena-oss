@@ -8,16 +8,18 @@ a resident or stray beyond ROAM from home.
 Residents stop only REST cells or more from battle places and doors, and walk around battle places
 when they can.
 """
-import math
 from collections import deque
 from functools import lru_cache
+import math
 
-from field import journey
-from field.journey import SPOTS, TRAILS
-from activities.life import PEOPLE, STROLLS, PIERS, PASSAGES
+from activities.life import PASSAGES, PEOPLE, PIERS, STROLLS
+from activities.skills import BY_ZONE
+from field.trails import TRAILS
+from stories.homeland import STORM_SPOT
+from stories.meadow import ROAD_AWAKE
+from world.places import SPOTS
 from world.regions import (SITES, GATES, SIGNS, OUTDOORS, STORM_ZONES, TILE, cell, center, clear,
                            neighbours, route)
-from activities.skills import BY_ZONE
 
 # Cells (Chebyshev, as in regions.near_gate) kept free of spawns around these places.
 CLEAR = 3
@@ -169,14 +171,14 @@ def roomy(z, pos, dest, home, others, people=(), roam=ROAM):
 def battle_cells(z):
     """Every cell where a battle can start in zone z: the place itself, Snorlax awake, bosses that
     stepped aside, Raikou's landing in a storm and elite dens. Must agree with
-    journey.locations and spots_for.
+    Points.locations and spots_for.
     """
     out = set()
     for k, s in SPOTS.items():
         if s['kind'] not in BATTLE_KINDS and k not in DUEL_SPOTS:
             continue
         if k == 'raikou' and z in STORM_ZONES and z != s['z']:
-            out.add(journey.STORM_SPOT)
+            out.add(STORM_SPOT)
         if s['z'] != z:
             continue
         if s['kind'] == 'elite':
@@ -184,7 +186,7 @@ def battle_cells(z):
             continue
         out.add((s['x'], s['y']))
         if k == 'road':
-            out.add(journey.ROAD_AWAKE)
+            out.add(ROAD_AWAKE)
     return frozenset(out)
 
 

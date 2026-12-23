@@ -1,7 +1,7 @@
 import unittest
 
-from world.regions import TOWN
 from rooms.session import Adventure
+from world.regions import TOWN
 
 
 class AdventureOpening(unittest.TestCase):

@@ -5,6 +5,8 @@ from pathlib import Path
 TABLE = json.loads(
     (Path(__file__).resolve().parents[2]/'data/progression.json').read_text(encoding='utf-8'))[
         'fishing']
+# Seconds a hooked partner waits on the shore.
+HOOK_STAY = TABLE['stay']
 
 TIERS = ('loot', 'common', 'rare', 'very-rare')
 RANKS = {'common': 2, 'rare': 3, 'very-rare': 5}

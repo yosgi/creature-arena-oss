@@ -10,8 +10,8 @@ on.
 """
 import math
 
-from field import journey
-from field.journey import SPOTS, spot
+from stories.episode import Episode
+from world.places import SPOTS
 from world.regions import Z, center
 
 RANCH = Z('ranch')
@@ -21,10 +21,12 @@ FLAGS = [(12, 34), (23, 41)]  # first and second flag
 HOME = (23, 32)  # where the horse stands
 FLAG_NEAR, BACK_NEAR = 46, 74
 
-spot(TEACHER, RANCH, 26, 32, '铃野', 'story')
-spot(STEED, RANCH, *HOME, '铃野的烈焰马', 'story', FORM)
 STORY = {TEACHER, STEED}
-journey.FARM_STORY.update(STORY)
+
+
+def register(places):
+    places.spot(TEACHER, RANCH, 26, 32, '铃野', 'story')
+    places.spot(STEED, RANCH, *HOME, '铃野的烈焰马', 'story', FORM)
 
 
 def public():
@@ -50,40 +52,27 @@ class Reins:
         return [i for i in ([0] if self.solo else [0, 1]) if self.players[i]['region'] == z
                 and not self.offline[i]]
 
-    def farm_visible(self, key):
-        if key not in STORY:
-            return super().farm_visible(key)
+    def reins_visible(self, key):
         # While someone rides it, or it walks back by itself, do not draw a second one at its
         # place.
         out = any((p.get('ride') or {}).get('lent') or (p.get('moor') or {}).get('lent')
                   for p in self.players)
         return key == TEACHER or not out
 
-    def spots_for(self, i, z):
-        rows = super().spots_for(i, z)
-        if z != RANCH:
-            return rows
+    def reins_seat_visible(self, i, key):
+        """Suzuno only waits for those who beat her, until she has handed over the reins."""
         i = 0 if self.solo else i
-        won, got = self.reins_won(i), 'reins' in self.seen[i]
-        hide = set() if won else set(STORY)
-        if got and not self.reins_stay[i]:
-            hide.add(TEACHER)
-        return [s for s in rows if s['id'] not in hide]
+        gone = 'reins' in self.seen[i] and not self.reins_stay[i]
+        return self.reins_won(i) and not (key == TEACHER and gone)
 
-    def farm_calling(self, key):
-        return (key == TEACHER
-                and any(self.reins_won(i) and 'reins' not in self.seen[i]
-                        for i in self.reins_seats()) or super().farm_calling(key))
-
-    def farm_point(self, point):
-        point = super().farm_point(point)
+    def reins_point(self, point):
         if point['id'] == TEACHER:
             point.update(trainer=9, outfit=None)
+            if any(self.reins_won(i) and 'reins' not in self.seen[i] for i in self.reins_seats()):
+                point['call'] = True
         return point
 
-    def farm_panel(self, i, key, ticket):
-        if key not in STORY:
-            return super().farm_panel(i, key, ticket)
+    def reins_panel(self, i, key, ticket):
         got = 'reins' in self.seen[i]
         busy = any((p.get('ride') or {}).get('lent') for p in self.players)
         ride = [['ride', '骑上去']]
@@ -112,9 +101,7 @@ class Reins:
                                      text=self.tide_lines(rows), buttons=buttons,
                                      form=SPOTS[key]['form'], level=0))
 
-    def farm_resolve(self, i, key, cmd):
-        if key not in STORY:
-            return super().farm_resolve(i, key, cmd)
+    def reins_resolve(self, i, key, cmd):
         if (cmd != 'ride' or not self.reins_won(i) or self.mount_busy(i)
             or self.players[i].get('ride') or self.players[i]['region'] != RANCH
             or any((p.get('ride') or {}).get('lent') for p in self.players)):
@@ -126,10 +113,6 @@ class Reins:
         self.steed_mount(i, FORM, None, None, self.reins_home(), 4 if free else 1)
         if not free:
             self.notice(i, '朝西边的旗子跑！' if self.solo else '朝西边的旗子跑！好友也可以坐到后面来。')
-
-    def farm_met(self, i, key):
-        if key not in STORY:
-            super().farm_met(i, key)
 
     def reins_tick(self, i, r):
         """On the borrowed horse: each flag leads to the next one, and stopping in front of Suzuno
@@ -178,3 +161,17 @@ class Reins:
         i = 0 if self.solo else i
         return dict(reins='reins' in self.seen[i], reinsCall=self.reins_won(i)
                     and 'reins' not in self.seen[i])
+
+
+EPISODE = Episode(
+    'reins', Reins,
+    register=register,
+    places=frozenset(STORY),
+    talks=frozenset(STORY),
+    visible=lambda f, key: f.reins_visible(key),
+    visible_to=lambda f, i, key: f.reins_seat_visible(i, key),
+    point=lambda f, point: f.reins_point(point),
+    panel=lambda f, i, key, ticket: f.reins_panel(i, key, ticket),
+    resolve=lambda f, i, key, cmd: f.reins_resolve(i, key, cmd),
+    # activities/mounts.py calls tick_reins, between the riders and the mounts.
+    start=lambda f: f.init_reins())

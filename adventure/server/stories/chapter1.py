@@ -6,6 +6,8 @@ redesigned. There are no panels or dialogues here, and nothing is blocked.
 """
 import copy
 
+from stories.episode import Episode
+
 # Signposts and the red mark (signs.goal): inside chapter one point at the Maple gym first.
 GOALS = ['maple']
 PUP_STATES = ('lost', 'escort', 'home')
@@ -61,3 +63,13 @@ class ChapterOne:
             self.ch1['eggs']['xiaoman']['state'] = own['state']
             if own['state'] == 'taken':
                 self.ch1['eggs']['xiaoman']['holder'] = None
+
+
+EPISODE = Episode(
+    'chapter1', ChapterOne,
+    start=lambda f: f.init_ch1(),
+    chapter=1,
+    chapter_goals=lambda f, i: f.ch1_goals(i),
+    save_key='chapter1',
+    save=lambda f: f.ch1_state(),
+    load=lambda f, value: f.load_ch1(value))

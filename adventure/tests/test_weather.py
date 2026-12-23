@@ -1,4 +1,6 @@
-"""天气画面（web/weather.js）：雨慢慢来慢慢停、闪电和雷声对得上、彩虹有时才有、幻境和洞里不加戏。"""
+"""Weather in the picture (web/weather.js): rain comes and goes slowly, thunder matches the
+lightning, rainbows are rare, and nothing is added in the illusion or underground.
+"""
 import json
 import shutil
 import subprocess
@@ -8,7 +10,8 @@ from pathlib import Path
 from world.regions import Z, zone_look
 
 WEB = Path(__file__).parents[1]/'web'
-# 假画布：数一数画了多少笔，save / restore 要配平，坐标不能是 NaN。
+# Fake canvas that counts the strokes. save and restore must balance, and no coordinate may be
+# NaN.
 FAKE = '''
 let ops=0,depth=0,bad=0
 const check=a=>{for(const v of a)if(typeof v==='number'&&!Number.isFinite(v))bad++}
@@ -40,12 +43,13 @@ const span=all.filter(s=>s.at<600).length
 console.log(JSON.stringify({n:all.length,gap:Math.min(...gaps),late:Math.min(...all.map(s=>s.heard-s.at)),far:Math.max(...all.map(s=>s.heard-s.at)),
  near:Math.max(...Array.from({length:500},(_,k)=>W.strikeIn(k,true)?.dist||0)),dist:Math.min(...all.map(s=>s.dist)),top,peaks,span,bolts:all.filter(s=>s.bolt).length}))''')
         self.assertGreater(r['n'], 1300)
-        self.assertGreaterEqual(r['gap'], 6)          # 不会连着闪
-        self.assertGreater(r['late'], 1)              # 远处的雷先看见光
+        self.assertGreaterEqual(r['gap'], 6)  # no flashes in a row
+        self.assertGreater(r['late'], 1)  # distant thunder: the light comes first
         self.assertLess(r['far'], 4.5)
-        self.assertLess(r['near'], r['dist'])         # 雷公来了更近
+        self.assertLess(r['near'], r['dist'])  # closer when Raikou is there
         self.assertLessEqual(r['top'], 1)
-        self.assertLessEqual(abs(r['peaks']-r['span']), 1)  # 每道只亮一次，不抖
+        # each bolt lights up once, without flicker
+        self.assertLessEqual(abs(r['peaks']-r['span']), 1)
         self.assertTrue(r['n']*.1 < r['bolts'] < r['n']*.6)
 
     def test_every_thunder_is_heard_exactly_once(self):
@@ -74,7 +78,7 @@ console.log(JSON.stringify(out))''')
         self.assertGreater(r['soak'], .9)
         self.assertGreater(r['stillWet'], .5)
         self.assertEqual(0, r['gone'])
-        self.assertGreater(r['join'], .3)             # 中途进来：外面本来就在下
+        self.assertGreater(r['join'], .3)  # joined halfway: it was already raining outside
         self.assertEqual([0, 0, 0, 0], [r[k] for k in ('cave', 'room', 'quiet', 'faded')])
 
     def test_rainbow_comes_sometimes_by_day_after_real_rain(self):
@@ -86,10 +90,11 @@ console.log(JSON.stringify({days,yes:Array.from({length:60},(_,k)=>W.bowComes(k*
  night:Array.from({length:12},(_,k)=>after(1380,k*60+5)[1]),brief:Array.from({length:12},(_,k)=>after(720,k*60+5,8)[1]),lake:Array.from({length:60},(_,k)=>after(720,k*60+5,60,{},true)[1]),snow:Array.from({length:12},(_,k)=>after(720,k*60+5,60,{particles:'snow'})[1])}))''')
         seen = [d[1] > .9 for d in r['days']]
         self.assertEqual(r['yes'], seen)
-        self.assertTrue(8 < sum(seen) < 28, sum(seen))      # 少见一点才是惊喜
-        self.assertEqual({0}, {d[0] for d in r['days']})   # 下着雨没有
-        self.assertEqual({0}, {d[2] for d in r['days']})   # 过一会儿就淡了
-        self.assertEqual({0}, set(r['night']+r['brief']+r['lake']+r['snow']))     # 水君带来的雨停了也没有
+        self.assertTrue(8 < sum(seen) < 28, sum(seen))  # a surprise has to be rare
+        self.assertEqual({0}, {d[0] for d in r['days']})  # none while it rains
+        self.assertEqual({0}, {d[2] for d in r['days']})  # faded after a while
+        # none after the rain that Suicune brought either
+        self.assertEqual({0}, set(r['night']+r['brief']+r['lake']+r['snow']))
 
     def test_every_sky_draws_cleanly_on_every_kind_of_land(self):
         looks = {k: zone_look(Z(k)) for k in ('tide_town', 'starfall_lake', 'evergreen_wood', 'north_wind', 'white_sand',
@@ -105,7 +110,9 @@ for(const [k,look] of Object.entries(looks))for(const sky of ['晴','薄雾','�
 }
 console.log(JSON.stringify({bad,depth,cost,storm:W.drops({w:452,h:282},{wet:1}),drizzle:W.drops({w:452,h:282},{wet:W.RAIN['小雨']}),wide:W.drops({w:900,h:560},{wet:1})}))''')
         self.assertEqual((0, 0), (r['bad'], r['depth']))
-        # 以前雷雨 240 滴、小雨 132 滴，不管画面多大。单人的画面里现在不到一半，合屏最宽时也不多于以前加上近处那几滴。
+        # A thunderstorm used to have 240 drops and light rain 132, whatever the size of the
+        # picture. A single view now has less than half of that, and the widest merged one no more
+        # than before plus the few near drops.
         self.assertLess(sum(r['storm']), 121)
         self.assertLess(sum(r['wide']), 270)
         self.assertLess(sum(r['drizzle']), 66)

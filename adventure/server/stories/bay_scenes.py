@@ -1,0 +1,308 @@
+"""What happens in shipwreck bay over time: the arrival, Gyarados and its beam, pushing the boat, the
+rain and the farewell.
+
+Every scene carries a server time, and the browser draws by the same clock, so both trainers and
+anyone who reconnects see the same moment.
+"""
+from collections import deque
+from math import dist
+
+from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DAMAGE, DOWN, FAREWELL,
+                              GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
+                              INTRO, INTRO_BEAM, LANES, LEAVE, MET, PARTING, PIER_HEAD, PUSH_REST,
+                              PUSH_TIME, RAIN, RAINED, RAIN_FALL, REST, SAFE, SCENES, SENT, SWEEP,
+                              WAIT)
+from world.regions import TILE, cell, center, clear, near_gate, neighbours, visible
+
+def off_lane(p, a, b):
+    """Distance in pixels from a point to the lane."""
+    dx, dy = b[0]-a[0], b[1]-a[1]
+    t = max(0, min(1, ((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy)))
+    return dist(p, (a[0]+dx*t, a[1]+dy*t))
+
+
+class BayScenes:
+    """Mixed into BayStory."""
+
+    def bay_start(self, kind, seats):
+        if self.solo:
+            seats = [0, 1]
+        for i in seats:
+            self.stop(i)
+            self.bay_push[i] = None
+            self.players[i]['moving'] = False
+            self.grace[i] = max(self.grace[i], self.now+SCENES[kind]+4)
+            self.changes[i] += 1
+        self.bay_scene = dict(kind=kind, at=self.now, seats=seats)
+        if kind == 'intro':
+            self.bay_beam_start('house0', self.now+INTRO_BEAM)
+        elif kind == 'rain':
+            self.bay_beam = None
+            self.bay_shower = self.now+1e9
+
+    def bay_tell(self, key):
+        """Open this page for everyone here with free hands who has not read it."""
+        for i in self.bay_here():
+            if not self.bay_occupied(i) and key not in self.seen[i]:
+                self.seen[i][key] = 1
+                self.tide_open(i, key)
+
+    def tick_bay(self):
+        self.tick_bay_push()
+        if self.bay_gain and self.now >= self.bay_left+LEAVE:
+            i, gain = self.bay_gain
+            gain[1] = self.now
+            self.gains[i], self.bay_gain = gain, None
+            self.changes[i] += 1
+        for key, at in self.bay_leave.items():
+            # He only walks off once he has finished and the player closed the dialogue.
+            if (at is None
+                and not any((self.panel[i] and self.panel[i][0] == key) or self.fights[i]
+                            or (self.results[i] or {}).get('bayStory') == key
+                            for i in self.bay_seats())):
+                self.bay_leave[key] = self.now
+        for i in self.bay_seats():
+            if BYE in self.flags or self.bay_legacy():
+                # going down into the wreck does not count as leaving
+                if self.players[i]['region'] not in (BAY, HOLD):
+                    self.bay_away[i] = True
+                elif self.bay_away[i] and BACK not in self.seen[i]:
+                    self.seen[i][BACK] = 1
+        self.tick_bay_home()
+        if self.bay_scene:
+            return self.tick_bay_scene()
+        here = self.bay_here()
+        if not here:
+            # Nobody is in the bay: the beam stops and the houses follow the progress, so the next
+            # visit shows the right state.
+            self.bay_beam = self.bay_houses = None
+            return
+        phase = self.bay_phase()
+        if phase == 'before':
+            seats = [i for i in here if not self.bay_occupied(i)]
+            if any(self.bay_in_village(i) for i in seats):
+                self.bay_start('intro', seats)
+            return
+        if phase == 'burn':
+            if 0 < self.bay_ask <= self.now:
+                self.bay_ask = 0
+                self.bay_tell(ASK)
+            return self.tick_bay_beam(here)
+        self.bay_beam = None
+        for n, state in enumerate(self.bay_target()):
+            self.bay_set_house(n, state)
+        if phase == 'rain':
+            self.tick_bay_after(here)
+        elif phase == 'calm':
+            if self.bay_offer():
+                self.tick_bay_wait(here)
+            elif not self.bay_legacy() and SENT not in self.flags and HOME not in self.flags:
+                self.tick_bay_sendoff(here)
+
+    def tick_bay_home(self):
+        """After the farewell, once every connected player was on another map and someone returns:
+        the roofs are mended and Gyarados waits by the pier.
+        While someone stays in the bay nothing changes, so that no house is repaired before their
+        eyes. A save solved under the older story without catching it counts on entering.
+        """
+        if HOME in self.flags or self.bay_phase() != 'calm' or self.shared_story_claimed(GYARADOS):
+            return
+        online = [i for i in self.bay_seats() if not self.offline[i]]
+        if online and all(self.players[i]['region'] not in (BAY, HOLD) for i in online):
+            self.bay_empty = True
+        elif self.bay_here() and (self.bay_empty or self.bay_legacy()):
+            self.flags[HOME] = '沉船湾的屋顶补好了。暴鲤龙早早等在栈桥边。'
+            self.bay_note(self.flags[HOME])
+            self.bay_houses = None
+
+    def tick_bay_wait(self, here):
+        """The first time a returning player comes near the village, look at Gyarados by the pier.
+        Two players who come separately each see it.
+        """
+        seats = [i for i in here if not self.bay_occupied(i) and HOMECOMING not in self.seen[i]]
+        if any(self.bay_in_village(i) for i in seats):
+            self.bay_start('home', seats)
+
+    def bay_in_village(self, i):
+        x, y = cell(self.players[i]['pos'])
+        return x > 40 and 25 <= y <= 40
+
+    def tick_bay_scene(self):
+        scene = self.bay_scene
+        kind, age = scene['kind'], self.now-scene['at']
+        if kind == 'intro' and MET not in self.flags and age >= INTRO_BEAM+CHARGE+SWEEP*.85:
+            self.bay_state(0)
+            self.flags[MET] = '暴鲤龙在烧沉船湾的渔村。'
+            self.bay_note(self.flags[MET])
+            for n, state in enumerate(DAMAGE[self.bay_rescued()]):
+                self.bay_set_house(n, state)
+        if age < SCENES[kind]:
+            return
+        self.bay_scene = None
+        self.bay_since = self.now
+        for i in scene['seats']:
+            self.changes[i] += 1
+        if kind == 'intro':
+            self.bay_tell(INTRO)
+            # After the first talk is closed, the second beam hits in front of the pier, and then
+            # the next talk follows.
+            self.bay_ask = -1
+        elif kind == 'rain':
+            self.flags[RAIN] = '暴鲤龙叫来了一场大雨，屋子上的火都灭了。'
+            self.bay_note(self.flags[RAIN])
+            self.bay_step = 1
+        elif kind == 'plank':
+            self.bay_step = 2
+        elif kind == 'part':
+            self.bay_step = 3
+        elif kind == 'home':
+            self.bay_tell(HOMECOMING)
+
+    def tick_bay_after(self, here):
+        """The steps after the win: it lies exhausted, heavy rain, the villagers come out, the
+        plank, it wants to come along, it clears the water, farewell.
+        Each step waits until those present have read the talk before the next scene. After a
+        disconnect, a load or an absence it continues at the unfinished step.
+        """
+        if self.bay_since is None:
+            self.bay_since = self.now
+        if self.bay_step is None:
+            self.bay_step = 1 if RAIN in self.flags else 0
+        idle = [i for i in here if not self.bay_occupied(i)]
+        if not idle:
+            return
+        if self.bay_step == 3:
+            if not any(self.panel[i] and self.panel[i][0] == FAREWELL for i in here):
+                for i in idle:
+                    self.tide_open(i, FAREWELL)
+            return
+        page, scene = ((DOWN, 'rain'), (RAINED, 'plank'), (PARTING, 'part'))[self.bay_step]
+        if any(page not in self.seen[i] for i in idle):
+            return self.bay_tell(page)
+        if len(idle) == len(here) or self.now-self.bay_since > WAIT:
+            self.bay_start(scene, idle)
+
+    def tick_bay_sendoff(self, here):
+        """Leaving the village for the first time: Gyarados watches from beyond the pier."""
+        if self.shared_story_claimed(GYARADOS):
+            return
+        for i in here:
+            x, y = cell(self.players[i]['pos'])
+            if 30 < x < 39 and 24 < y < 41 and not self.bay_occupied(i):
+                self.flags[SENT] = '离开海湾时，暴鲤龙在栈桥外抬起头，一直看着你们。'
+                self.bay_note(self.flags[SENT])
+                return self.bay_start('sendoff', [i])
+
+    def bay_beam_start(self, name, at=None, guard=False):
+        last = self.bay_beam
+        self.bay_beams += 1
+        self.bay_beam = dict(n=self.bay_beams, at=self.now if at is None else at, lane=name,
+                             charge=GUARD_CHARGE if guard else CHARGE,
+                             sweep=GUARD_SWEEP if guard else SWEEP,
+                             px=LANES[last['lane']]['gx'] if last else 51.4)
+
+    def bay_beam_point(self, now):
+        """Where the beam hits now (pixels), or None before the sweep or after the end."""
+        beam = self.bay_beam
+        t = (now-beam['at']-beam['charge'])/beam['sweep']
+        if not 0 <= t <= 1:
+            return None
+        lane = LANES[beam['lane']]
+        return [(a+(b-a)*t)*TILE+TILE/2 for a, b in zip(lane['a'], lane['b'])]
+
+    def tick_bay_beam(self, here):
+        beam = self.bay_beam
+        if self.bay_ask == -1:
+            # The first talk is still open: wait for it.
+            if any(self.panel[i] and self.panel[i][0] == INTRO for i in here):
+                return
+            self.bay_beam_start('pier', guard=True)
+            self.bay_ask = self.now+GUARD_CHARGE+GUARD_SWEEP+.3
+            return
+        near = [i for i in here if not self.bay_occupied(i) and
+                dist(self.players[i]['pos'], center(*PIER_HEAD)) < 40]
+        if beam:
+            end = beam['at']+beam['charge']+beam['sweep']
+            house = LANES[beam['lane']]['house']
+            if house is not None and self.now >= end-beam['sweep']*.2:
+                self.bay_set_house(house, DAMAGE[self.bay_rescued()][house])
+            if self.now < end+COOL:
+                return self.bay_strike(here)
+            # Near the pier another beam follows; further away it rests as usual.
+            if not near and self.now < end+COOL+REST:
+                return
+        if near:
+            self.bay_beam_start('pier', guard=True)
+            for i in near:
+                if self.now >= self.bay_guarded[i]:
+                    self.bay_guarded[i] = self.now+12
+                    self.notice(i, '死光打在栈桥前面，过不去。先把小鲤鱼王救出来吧。')
+            return
+        target = DAMAGE[self.bay_rescued()]
+        todo = [n for n in range(5) if self.bay_state(n) != target[n]]
+        choices = ['house%d' % n for n in todo] or [
+            k for k in LANES if k != 'pier' and not (beam and k == beam['lane'])]
+        self.bay_beam_start(choices[self.bay_beams % len(choices)])
+
+    def bay_strike(self, here):
+        spot = self.bay_beam_point(self.now)
+        if not spot:
+            return
+        for i in [0, 1] if self.solo else here:
+            p = self.players[i]
+            if (self.now < self.bay_safe[i] or self.bay_push[i] or p['region'] != BAY
+                or self.bay_occupied(i) or dist(p['pos'], spot) > HIT):
+                continue
+            self.bay_safe[i] = self.now+PUSH_TIME+PUSH_REST
+            dest = self.bay_escape(i)
+            if dest:
+                self.stop(i)
+                self.bay_push[i] = (self.now, list(p['pos']), dest)
+                self.bay_hit[i] = self.now
+                self.changes[i] += 1
+
+    def bay_escape(self, i):
+        """Push to the nearest safe cell: reachable, in a straight line without walls or water,
+        and off the lane. No push when there is none.
+        """
+        pos = self.players[i]['pos']
+        walls = self.walls(i, BAY)
+        lane = LANES[self.bay_beam['lane']]
+        a, b = center(*lane['a']), center(*lane['b'])
+        start = cell(pos)
+        todo, seen = deque([(start, 0)]), {start}
+        while todo:
+            q, n = todo.popleft()
+            at = center(*q)
+            if (n and off_lane(at, a, b) >= SAFE and visible(pos, at, BAY, walls)
+                and not near_gate(BAY, *q, 1)):
+                return list(at)
+            if n < 6:
+                for m in neighbours(*q):
+                    if m not in seen and clear(center(*m), BAY, walls):
+                        seen.add(m)
+                        todo.append((m, n+1))
+        return None
+
+    def tick_bay_push(self):
+        for i, push in enumerate(self.bay_push):
+            if not push:
+                continue
+            at, a, b = push
+            if self.fights[i] or self.players[i]['region'] != BAY:
+                self.bay_push[i] = None
+                continue
+            t = min(1, (self.now-at)/PUSH_TIME)
+            ease = 1-(1-t)**2
+            self.players[i].update(pos=[u+(v-u)*ease for u, v in zip(a, b)], moving=False)
+            if t >= 1:
+                self.bay_push[i] = None
+                self.changes[i] += 1
+
+    def bay_sky(self, z):
+        """The rain Gyarados calls only falls in the bay."""
+        if z != BAY or self.now >= self.bay_shower:
+            return None
+        scene = self.bay_scene
+        return (None if scene and scene['kind'] == 'rain' and self.now < scene['at']+RAIN_FALL
+                else '阵雨')

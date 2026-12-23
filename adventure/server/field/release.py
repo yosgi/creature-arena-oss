@@ -26,9 +26,11 @@ was befriended (stamp_bonds).
 """
 import math
 
-from creatures.growth import PROGRESSION, SPECIES, scaled_xp
 from battle.encounter import gain
 from creatures.field_data import LINES, FORMS
+from creatures.growth import PROGRESSION, SPECIES, scaled_xp
+from field.rewards import cap_hint, growth_row
+from world.places import SPOTS
 from world.regions import NAMES, OUTDOORS, Z
 
 RULES = PROGRESSION['release']
@@ -88,7 +90,6 @@ def bond_spots():
     """
     global _HEADS
     if _HEADS is None:
-        from field.journey import SPOTS
         from stories.lake import LAPRAS
         _HEADS = {k: (s['kind'], s['form']) for k, s in SPOTS.items()
                   if s.get('kind') in ('legend', 'boss', 'elite') and s.get('form')}
@@ -100,7 +101,7 @@ def bond_spots():
 
 
 class Release:
-    """Server rules for releasing partners, mixed into journey.Expedition."""
+    """Server rules for releasing partners, mixed into Field."""
 
     def init_release(self):
         # Fatigue per trainer: [steps, self.now when recorded].
@@ -146,7 +147,6 @@ class Release:
         level, and the earliest position in the book. Book order alone would mark one caught in
         the wild before the bond.
         """
-        from field.journey import SPOTS
         from stories.lake import LAPRAS, SHORE
         book = self.books[i]
         seen = self.seen[i] if isinstance(self.seen[i], dict) else {}
@@ -234,7 +234,6 @@ class Release:
         return team, changes, COINS*len(ids), fatigue+len(ids)
 
     def release_rows(self, team, changes):
-        from field.journey import growth_row
         return [growth_row(n, b, a, False, n == team[0]) for n, b, a in changes]
 
     def release(self, i, v):
@@ -294,7 +293,6 @@ class Release:
         rows = self.release_rows(team, changes)
         if quote:
             cap = self.level_cap(i)
-            from field.journey import cap_hint
             self.quotes[i] = dict(ids=ids, nonce=nonce, growth=rows, coins=coins,
                                   capHint=cap_hint(rows, cap), fatigue=round(self.fatigue(i), 2))
             return

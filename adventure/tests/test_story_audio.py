@@ -1,8 +1,9 @@
-"""剧情配乐与新音效（web/story_music.js、web/audio.js）：触发表里的 ID 都真实存在、情绪曲确定性、滞回不闪烁、
-新音效都有配方且限频 / 优先级 / 闪避合理、提示文字映射到正确的音效。
-
-模块顶层只用标准库；需要 node（没装就跳过）。服务端数据（journey / regions / 章节模块）在 setUpClass 里才导入。
-声音本身的离线渲染（非静音、无 NaN、峰值 ≤ 1）在 audio_render_check.cjs 里用 Chromium 跑。
+"""Story music and sound effects (web/story_music.js, web/audio.js): every id in the trigger table
+exists, mood pieces always come out the same, switching does not flicker, every new sound has a
+recipe with sensible limits, priorities and ducking, and hint texts map to the right sound.
+Only the standard library is imported at the top; node is needed (skipped without it). Server
+data is imported in setUpClass. The sound itself (not silent, no NaN, peak at most 1) is
+rendered offline in Chromium by audio_render_check.cjs.
 """
 import json
 import re
@@ -14,7 +15,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[1] / 'server'
 WEB = HERE.parent / 'web'
 
-# node 里没有 Web Audio：一个只记账的假 AudioContext，足够让 createAudio 建图、排音符、放音效。
+# node has no Web Audio: a fake AudioContext that only keeps records, enough for createAudio to
+# build its graph, schedule notes and play sounds.
 FAKE_CONTEXT = r"""
 class Param { constructor(v){this.value=v} setValueAtTime(v){this.value=v;return this} linearRampToValueAtTime(v){return this}
   exponentialRampToValueAtTime(v){if(!(v>0))throw new Error('exp ramp to '+v);return this} setTargetAtTime(){return this} cancelScheduledValues(){return this} }
@@ -35,20 +37,11 @@ class Ctx { constructor(){this.currentTime=0;this.sampleRate=8000;this.state='ru
 class StoryAudio(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from field import journey
-        from world import regions
-        from stories import tide as tide_story
-        from stories import lake as lake_story
-        from stories import bay as bay_story
-        from stories import north as north_story
-        from stories import ranch as ranch_story
-        from stories import valley as valley_story
-        from stories import fog as fog_story
-        from stories import school as school_story
-        cls.SPOTS = journey.SPOTS
-        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | bay_story.STORY | set(north_story.STORY) | ranch_story.STORY | valley_story.STORY | fog_story.STORY \
-            | {school_story.STOLEN_TALK, school_story.EARS_TALK, school_story.HOME_TALK} | {'lamplight'}
-        cls.kinds = {s['kind'] for s in journey.SPOTS.values()}
+        from stories import registry
+        from world import places, regions
+        cls.SPOTS = places.SPOTS
+        cls.points = {*places.SPOTS, *registry.TALK_OWNERS}
+        cls.kinds = {s['kind'] for s in places.SPOTS.values()}
         cls.region_ids = set(regions.REGION_IDS)
         cls.coast = sorted(z['id'] for z in regions.ZONES if z.get('coast'))
         cls.data = cls.node("""
@@ -66,7 +59,7 @@ class StoryAudio(unittest.TestCase):
             raise AssertionError(res.stderr or res.stdout)
         return json.loads(res.stdout)
 
-    # ---- 触发表 ----
+    # ---- trigger table ----
     def test_trigger_ids_exist(self):
         seen = set()
         for row in self.data['triggers']:
@@ -75,7 +68,8 @@ class StoryAudio(unittest.TestCase):
             seen.add(row['id'])
             self.assertTrue(('mood' in row) != ('music' in row), row['id'])
             if 'mood' in row:
-                self.assertIn(row['mood'], self.data['moods'] + [''], row['id'])   # 空串：明确保持区域音乐
+                # empty string: keep the music of the zone on purpose
+                self.assertIn(row['mood'], self.data['moods'] + [''], row['id'])
             else:
                 self.assertIn(row['music']['family'], self.data['families'], row['id'])
                 self.assertIn(row['music']['variant'], self.data['variants'], row['id'])
@@ -89,7 +83,7 @@ class StoryAudio(unittest.TestCase):
             if 'sky' in when:
                 self.assertIn(when['sky'], ''.join(p.read_text() for p in (HERE / 'field').glob('*.py')))
             self.assertIn(row['chapter'], range(6), row['id'])
-            # 剧情梗概只写在注释里，不随客户端下发（评审 A4）
+            # Story summaries are only in comments and never reach the client.
             self.assertNotIn('note', row, row['id'])
             self.assertTrue(set(row) <= {'id', 'chapter', 'when', 'mood', 'music', 'zone'}, row['id'])
             self.assertTrue(set(when) <= {'scene', 'point', 'kind', 'region', 'sky', 'night', 'flag', 'badge', 'button', 'mine'}, row['id'])
@@ -104,7 +98,7 @@ class StoryAudio(unittest.TestCase):
                           ('north.step', 'walk'), ('north.play', True), ('valley.mirror', True)}, flags)
         north = (HERE / 'stories/north.py').read_text()
         self.assertIn("out = dict(step=at", north)       # trip.north.step
-        self.assertIn("self.north_go('walk')", north)
+        self.assertIn("self.north_go('walk')", (HERE / 'stories/north_games.py').read_text())
         self.assertIn("out['mirror'] = 1", (HERE / 'stories/valley.py').read_text())
         ch4, ch5 = (HERE / 'stories/chapter4.py').read_text(), (HERE / 'stories/chapter5.py').read_text()
         self.assertIn("state='chasing'", ch4)
@@ -112,17 +106,18 @@ class StoryAudio(unittest.TestCase):
         self.assertIn('incident=ch', ch5)
         fog = (HERE / 'stories/fog.py').read_text()
         self.assertIn('fog=self.fog_level(z)', fog)
-        self.assertIn('return 1 if THIN in self.flags else 2', fog)   # 2 = 走散
+        self.assertIn('return 1 if THIN in self.flags else 2', fog)  # 2 = separated
         self.assertIn("mood='eerie' if", (HERE / 'stories/school.py').read_text())
 
     def test_coverage_per_chapter(self):
         moods = [r for r in self.data['triggers'] if 'mood' in r]
-        for ch in (0, 2, 3, 4, 5):      # 旧第一章撤掉了；枫桥镇用区域音乐，没有剧情情绪曲
+        # the old chapter one is gone; Maple Bridge uses the zone music without a mood piece
+        for ch in (0, 2, 3, 4, 5):
             self.assertGreaterEqual(len([r for r in moods if r['chapter'] == ch]), 2, ch)
         ids = {r['id'] for r in moods}
         for need in ('starter', 'opening', 'kind_legend', 'kind_gym', 'kind_boss', 'badge'):
             self.assertIn(need, ids)
-        # 每种情绪至少被一个真实时刻用到
+        # every mood is used by at least one real moment
         self.assertEqual(set(self.data['moods']), {r['mood'] for r in moods} - {''})
 
     def test_red_rock_village_goes_quiet_layer_by_layer(self):
@@ -135,7 +130,8 @@ class StoryAudio(unittest.TestCase):
                          tuple(v['key'] for v in (warm, odd, slow, fade, dawn, ruin)))
         self.assertEqual(['hearth', 'hearth', 'hearthSlow', 'hush'], [v['music']['variant'] for v in (warm, odd, slow, fade)])
         self.assertEqual([None, None], [away, off])
-        # 放慢的那首和原来的是同一条旋律；散去时一个音都没有。
+        # The slow piece has the same melody as the original, and after the fading there is no
+        # note at all.
         same, silent = self.node("""
           const a=await import(AU)
           const song=v=>a.makeSong(a.normalize({mode:'field',region:3,music:{family:'town',variant:v}}))
@@ -201,8 +197,10 @@ class StoryAudio(unittest.TestCase):
         self.assertIsNone(r[8])
 
     def test_zone_moods_are_time_limited(self):
-        """评审 A3：任务状态（托球日追逐）每次只放 ZONE_MS，之后回到区域音乐；换区域或下一个剧情点后重新计时。
-        第一次见阿响不换音乐，对质时才紧张（A4）。"""
+        """A task state (the chase on held days) only plays for ZONE_MS and then returns to the
+        zone music; changing zones or the next story place starts the time again. Meeting
+        Axiang for the first time does not change the music, only the confrontation does.
+        """
         r = self.node("""
           const s=await import(SM)
           const ids=['maple_wood','orchard_slope']
@@ -235,7 +233,7 @@ class StoryAudio(unittest.TestCase):
         self.assertEqual(['sand', 'sand', 'grass', 'bridge', 'stone', 'wood', 'grass'], r)
         self.assertIn('fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))', (WEB / 'field.js').read_text())
 
-    # ---- 滞回 ----
+    # ---- switching without flicker ----
     def test_hysteresis(self):
         r = self.node("""
           const a=await import(AU)
@@ -275,7 +273,7 @@ class StoryAudio(unittest.TestCase):
         self.assertEqual([region, region, 'story|mystery', 'story|mystery', 'story|mystery', region,
                           region, region, 'story|legend'], r)
 
-    # ---- 作曲 ----
+    # ---- composition ----
     def test_moods_render_bars_deterministically(self):
         r = self.node("""
           const a=await import(AU)
@@ -313,7 +311,7 @@ class StoryAudio(unittest.TestCase):
         self.assertEqual([['waves'], ['birds'], ['crickets'], [], ['wind'], ['drips'], ['waves', 'birds'], [], [], ['birds'],
                           ['wind'], ['wind'], ['waves', 'fire'], ['breeze']], r)
 
-    # ---- 暖的游戏：曲子 ----
+    # ---- pieces for a warm game ----
     def test_every_home_region_has_its_own_tune(self):
         r = self.node("""
           const a=await import(AU)
@@ -334,7 +332,10 @@ class StoryAudio(unittest.TestCase):
             self.assertTrue(z['same'] and z['slower'] and z['quieter'] and z['fewer'], z['want'] + '：夜里是同一首的轻声版')
 
     def test_moods_are_far_apart_by_the_score(self):
-        """听感用谱面上的数字守住：暖的曲子协和、有旋律；诡异的稀疏、不协和、没有低音和鼓；俏皮的短促、有半音。"""
+        """The feeling is checked with numbers from the score: warm pieces are consonant and have
+        a melody; uncanny ones are sparse, dissonant and without bass and drums; playful ones
+        are short with semitones.
+        """
         r = self.node("""
           const a=await import(AU)
           const W=[0,1,.55,.1,.05,.02,.8], drums=['kick','snare','hat','shaker','rim','wood','brush','thump','handDrum','tom','drip']
@@ -362,12 +363,14 @@ class StoryAudio(unittest.TestCase):
             self.assertLess(r[k]['on'], 1, k)
             self.assertEqual(0, r[k]['drums'], k)
         self.assertGreater(r['m_playful']['on'], 3)
-        self.assertLess(r['m_playful']['long'], .1)      # 没有长音
+        self.assertLess(r['m_playful']['long'], .1)  # no long notes
         self.assertGreater(r['m_warm']['long'], .6)
         self.assertGreater(r['m_tense']['drums'], 3)
 
     def test_the_town_changes_instruments_without_restarting(self):
-        """枫桥镇：四个街区是同一首曲子、同一个场景键，只换乐器，而且等到下一个乐句才换；晨芽生物楼里是另一首。"""
+        """Maple Bridge: four districts share one piece and one scene key. Only the instruments
+        change, and only at the next phrase; Sprout Biotech has another piece.
+        """
         r = self.node("""
           const a=await import(AU), s=await import(SM)
           const at=(x,y,id='maple_bridge')=>s.townSound(id,[x*24,y*24])
@@ -390,8 +393,10 @@ class StoryAudio(unittest.TestCase):
         self.assertIsNone(r['else'])
 
     def test_only_one_tune_sounds_at_a_time(self):
-        """换曲：旧的几乎听不见了，新的才出第一个音；连着换几次也只有最后要的那一首；停音乐（进战斗）很快就没声；
-        打完回来是同一片区域的曲子，从上次那一句接着放。"""
+        """Changing pieces: the new one starts when the old one is almost silent, and after
+        several quick changes only the last one plays. Stopping for a battle is fast;
+        afterwards the zone's piece goes on from its last phrase.
+        """
         r = self.node("""
           const a=await import(AU)
           let clock=0, timer=null; const starts=[]
@@ -433,7 +438,7 @@ class StoryAudio(unittest.TestCase):
         self.assertEqual({'valley_mirror', 'ch4_faceless', 'fog_enter', 'pines_night', 'school_eerie', 'fog_apart'}, set(r['rows']))
         self.assertGreater(r['warm'], len(r['rows']))
 
-    # ---- 音效 ----
+    # ---- sound effects ----
     def test_new_cues_tables(self):
         t, fresh = self.data['tables'], self.data['fresh']
         need = {'itemGet', 'keyItem', 'questAccept', 'questComplete', 'badge', 'heal', 'shopBell', 'purchase', 'save',
@@ -448,8 +453,9 @@ class StoryAudio(unittest.TestCase):
         for cue in ('badge', 'questComplete', 'keyItem', 'heal', 'bossIntro', 'legendIntro', 'questAccept', 'itemGet'):
             amount, secs = t['AUTO_DUCK'][cue]
             self.assertTrue(0 < amount <= 1 and 0 < secs <= 4, cue)
-        # 小音效不压音乐、优先级最低
-        self.assertGreaterEqual(t['RATE']['save'], 60000)   # 存档提示：进出门也会存档，最多一分钟响一次（评审 A9）
+        # Small sounds do not duck the music and have the lowest priority.
+        # the save sound: doors save too, so at most once a minute
+        self.assertGreaterEqual(t['RATE']['save'], 60000)
         for cue in ('bump', 'pageTurn', 'save'):
             self.assertNotIn(cue, t['AUTO_DUCK'])
             self.assertLessEqual(t['PRIORITY'][cue], 1)
@@ -488,9 +494,11 @@ class StoryAudio(unittest.TestCase):
                  '树叶沙沙响，什么也没掉下来。', '石头下有一道浅浅的爪印。', '水下闪过一道银光。', '退回 80 金币', '来到了潮汐镇', '小拉达跑进了草丛']
         for t in texts[:5] + texts[7:9]:
             self.assertTrue(any(t.split('。')[0][:6] in src for src in self.server_sources()), t)
-        self.assertIn("'天亮了。' if hour == 8 else '镇上的灯亮了。'", (HERE / 'activities/life.py').read_text())   # 只在 rest() 里发
+        # only sent by rest()
+        self.assertIn("'天亮了。' if hour == 8 else '镇上的灯亮了。'", (HERE / 'activities/life.py').read_text())
         self.assertIn('扑通一声跳回了水里', ''.join(p.read_text() for p in (HERE / 'field').glob('*.py')))
-        self.assertIn("'在'+where+'找到了精灵球 ×'", (HERE / 'activities/skills.py').read_text())   # 地点（角落、大石头底下）是拼进去的
+        # places in corners and below boulders are added when the table is built
+        self.assertIn("'在'+where+'找到了精灵球 ×'", (HERE / 'activities/skills.py').read_text())
         r = self.node('const s=await import(SM); out(%s.map(s.noticeCue))' % json.dumps(texts))
         self.assertEqual(['questAccept', 'questComplete', 'heal', 'heal', 'notice', 'splash', 'splash', 'keyItem', 'keyItem', 'itemGet', 'encounter',
                           'treeShake', 'rockSearch', 'splash', 'questComplete', 'notice', 'getUp'], r)
@@ -529,7 +537,9 @@ class StoryAudio(unittest.TestCase):
         self.assertEqual(['step:bridge', 'step:stone', 'bump', 'bump', 'step:wood', 'questComplete', 'questComplete'], r['log'])
 
     def test_battle_page_goes_quiet_without_waiting_for_godot(self):
-        # 收起的战场停在屏幕外，WebKit 约 10 秒才跑一帧：战斗曲不能等 Godot 读到 stop 才停，否则和野外配乐叠着放。
+        # A battlefield that is put away sits outside the screen, where WebKit runs about one
+        # frame in 10 seconds. Battle music must not wait for Godot to read "stop", or it plays
+        # over the field music.
         page = (WEB / 'battle.html').read_text()
         inline = '\n'.join(re.findall(r'<script>(.*?)</script>', page, re.S))
         got = self.node("""
@@ -570,7 +580,8 @@ class StoryAudio(unittest.TestCase):
         self.assertIn('fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))', field)
         self.assertIn('beep(noticeCue(a.notice[1]))', field)
         self.assertEqual(1, len(re.findall(r"'story_music\.js'", (HERE / 'transport/resources.py').read_text())))
-        # musicPlayer（菜单、战斗曲）本来就放 mp3，只查合成引擎和剧情表。
+        # musicPlayer (menu, battle music) plays mp3 on purpose; only the generator and the story
+        # table are checked.
         engine = (WEB / 'audio.js').read_text().split('// 配乐：music 是「现在该放什么」')
         self.assertEqual(len(engine), 2)
         self.assertNotIn('.mp3', engine[0] + (WEB / 'story_music.js').read_text())

@@ -1,4 +1,4 @@
-"""Floor plans and furniture of the rebuilt gyms. Data only: regions.py builds the rooms from it,
+"""Floor plans and furniture of the rebuilt gyms. Data only: furniture.py builds the rooms from it,
 gyms.py runs the puzzles and web/gyms.js draws it.
 
 Plan characters:

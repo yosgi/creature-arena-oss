@@ -1,6 +1,7 @@
-"""野外地形像素管线（web/palette.js、web/terrain.js、web/flora.js）：确定性、47 块自动拼接的位掩码映射、色阶、每片野外都能渲染。
-
-只用标准库；需要 node（没装就跳过）。地图和外观直接从 regions.py 取，写到临时文件里给 node 读。
+"""The pixel art of the terrain (web/palette.js, web/terrain.js, web/flora.js): always the same
+result, the masks of the 47 autotile shapes, colour steps, and every zone can be drawn. Only
+uses the standard library and needs node (skipped without it). Maps and looks come straight
+from world/regions.py and reach node through a temporary file.
 """
 import json
 import shutil
@@ -15,7 +16,9 @@ WEB = Path(__file__).resolve().parents[1] / 'web'
 
 
 def reference_blob():
-    """独立的参考实现：角位只有两条相邻边都在时才保留；返回 (47 种掩码, 256 → 下标)。"""
+    """An independent reference: a corner bit only counts when both neighbouring sides are set.
+    Returns (47 masks, 256 -> index).
+    """
     def reduce(m):
         r = m & (1 | 4 | 16 | 64)
         for corner, a, b in ((2, 1, 4), (8, 4, 16), (32, 16, 64), (128, 64, 1)):
@@ -62,11 +65,11 @@ class TerrainArt(unittest.TestCase):
         self.assertEqual(masks, r['masks'])
         self.assertEqual(index, r['index'])
         self.assertEqual(index, r['viaFn'])
-        # neighbourMask 的位序（N NE E SE S SW W NW）和掩码位一致。
+        # The bit order of neighbourMask (N NE E SE S SW W NW) matches the mask.
         self.assertEqual(index, r['viaNeighbours'])
         self.assertEqual(index[255], r['full'])
         self.assertEqual(0, index[0])
-        # 只多一个孤立的角（相邻两边不全在）不改变形状。
+        # A single corner without both of its sides does not change the shape.
         for m in range(256):
             for corner, a, b in ((2, 1, 4), (8, 4, 16), (32, 16, 64), (128, 64, 1)):
                 if not (m & a and m & b):
@@ -139,7 +142,7 @@ class TerrainArt(unittest.TestCase):
           out(res)""")
         self.assertEqual('#9cc76e', r['hex'])
         self.assertEqual([True, True], r['hue'][:2])
-        # 基色就放在第 3 级。
+        # The base colour is step 3.
         self.assertEqual('#5a9a4a', r['hue'][2])
         kinds = {z['id']: z for z in r['zones']}
         for z in r['zones']:
@@ -150,7 +153,9 @@ class TerrainArt(unittest.TestCase):
         self.assertEqual('cobble', kinds['tide_town']['path'])
         self.assertEqual(2, kinds['tide_town']['beach'])
         self.assertFalse(kinds['red_rock_valley']['beach'])
-        # 路和地面要分得清：中间级 RGB 距离至少 36，且不低于旧版（统一 #e6be79 路面）反差的 80%（上限按 80 算）。
+        # Road and ground must be easy to tell apart: the middle steps are at least 36 apart in
+        # RGB, and keep at least 80% of the contrast of the older single road colour #e6be79
+        # (counted up to 80).
         rgb = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]
         dist = lambda a, b: sum((p - q) ** 2 for p, q in zip(rgb(a), rgb(b))) ** .5
         for z in r['zones']:
@@ -198,17 +203,21 @@ class TerrainArt(unittest.TestCase):
             rocks = {(x, y) for y, row in enumerate(rows) for x, k in enumerate(row) if k == 'R'}
             boulder = {tuple(p) for p in z['boulder']}
             cliffy = {tuple(p) for p in z['cliffy']}
-            # 每个岩块格都看得出是岩石：要么有立石，要么画成了岩崖地形（不会是一格空地）。
+            # Every rock cell looks like rock: either a standing stone or cliff terrain, never
+            # empty ground.
             self.assertEqual(set(), rocks - boulder - cliffy, z['id'])
-            # 服务器允许翻找的石块（wild.py：四邻有一格 clear，即 PASSABLE）一定有立石，玩家能看见点哪儿。
+            # Stones the server lets players search (one free neighbour, see field/interact.py)
+            # always have a standing stone, so players see where to press.
             searchable = {(x, y) for x, y in rocks
                           if any(0 <= b < len(rows) and 0 <= a < len(rows[0]) and rows[b][a] in regions.PASSABLE
                                  for a, b in regions.neighbours(x, y))}
             self.assertEqual(set(), searchable - boulder, z['id'])
 
     def test_chunks_join_without_seams(self):
-        # 一次画 16×16 格和分成 8×8 块、4×4 小片画，像素必须完全一样（块边上的投影、桥影、软边草丛都不能断）。
-        # 每片野外取地图中间一处；有桥的野外再取一处桥正好在块最后一行的位置。
+        # Drawing 16x16 cells at once, as 8x8 blocks or as 4x4 pieces gives exactly the same
+        # pixels: shadows, bridge shadows and soft grass edges must not break at a block edge.
+        # Uses the middle of every zone, and one more place in zones with a bridge that lies on
+        # the last row of a block.
         spots = []
         for z in range(regions.OUTDOORS):
             rows = regions.MAPS[z]['rows']
@@ -238,7 +247,8 @@ class TerrainArt(unittest.TestCase):
             self.assertEqual(0, diff, (zid, cx, cy))
 
     def test_served_to_pages(self):
-        # 新的前端文件要在 resources.FILES 里，Pages 打包才会带上（resources 只用标准库读文件表）。
+        # New browser files have to be in resources.FILES, or the packaged pages miss them
+        # (resources only needs the standard library to read the list).
         text = (Path(__file__).resolve().parents[1] / 'server/transport/resources.py').read_text()
         for name in ('palette.js', 'terrain.js', 'terrain_worker.js', 'flora.js', 'world.js'):
             self.assertIn("'%s'" % name, text)

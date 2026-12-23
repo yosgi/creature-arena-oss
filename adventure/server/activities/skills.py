@@ -11,10 +11,11 @@ import logging
 import math
 from pathlib import Path
 
-from world.regions import OUTDOORS, REGION_INDEX, SITES, center, cell
-from creatures.field_data import CATALOG, FORMS, POOLS
 from activities.life import HOUR, ITEMS
 from activities.shop import equipped, OUTFITS
+from creatures.field_data import CATALOG, FORMS, POOLS
+from field.movement import direction
+from world.regions import OUTDOORS, REGION_INDEX, SITES, center, cell
 
 DATA = json.loads(
     (Path(__file__).resolve().parents[2]/'data/field_skills.json').read_text(encoding='utf-8'))
@@ -90,7 +91,9 @@ def qualified(book, party, kind):
 
 
 class FieldSkills:
-    """Mixed into wild.Field. Every public entry point swallows its own errors: tick/act must not raise."""
+    """Mixed into Field. Every public entry point swallows its own errors: tick and act must not
+    raise.
+    """
 
     def init_skills(self):
         self.cleared = [{}, {}]  # per player: obstacle id -> time it was cleared (self.now)
@@ -208,7 +211,6 @@ class FieldSkills:
                    for m in self.wild.values()):
                 return self.notice(i, '石头那边有野生伙伴，等它走开。')
         self.stop(i)
-        from field.wild import direction
         p['face'] = direction(u-p['pos'][0], v-p['pos'][1])
         name = OUTFITS[form][0] if form in OUTFITS else FORMS.get(form, form)
         if kind == 'strength':
@@ -276,7 +278,7 @@ class FieldSkills:
         x, y = o['inside']
         home = center(x, y)
         # Only the one this habitat called counts (marked with habitat). It is not replaced when
-        # it leaves (wild.requeue).
+        # it leaves.
         if any(m.get('habitat') == oid for m in self.wild.values()):
             return
         self.habitats[oid] = self.now

@@ -1,17 +1,18 @@
-"""枫桥镇：小火车、八样活动、集章卡、傍晚的小节目、小故事和晨芽生物。"""
+"""Maple Bridge town: the little train, eight activities, the stamp card, the evening show, small
+stories and Sprout Biotech.
+"""
 import json
-from math import dist
 import unittest
+from math import dist
 
-from stories import maple_town as mt
 from activities import town_games as tg
-from world import town_map
-from world import town_train as tt
-from creatures.field_data import FORMS
-from field.journey import SPOTS
-from world.regions import GATES, MAPS, Z, cell, center, clear, route
-from rooms.session import Adventure
 from activities.life import HOUR
+from creatures.field_data import FORMS
+from rooms.session import Adventure
+from stories import maple_town as mt
+from world import town_map, town_train as tt
+from world.places import SPOTS
+from world.regions import GATES, MAPS, cell, center, clear, route
 
 STEP = 1/30
 
@@ -451,7 +452,9 @@ class Alone(Town):
 
 class Client(unittest.TestCase):
     def test_the_page_and_the_server_agree_where_the_train_is(self):
-        """画面自己按时刻表算车的位置：和服务端差不到半个像素，坐在车上的人才不会飘出去。"""
+        """The page computes the train position from the same timetable. It is less than half a
+        pixel off, or passengers would drift out of the train.
+        """
         import subprocess
         from pathlib import Path
         times = [n*3.37+.11 for n in range(60)]
@@ -467,7 +470,9 @@ class Client(unittest.TestCase):
                 self.assertLess(dist(a[:2], b[:2]), .5, t)
 
     def test_the_town_panel_leaves_with_the_field(self):
-        """小活动里接受邀请进对战：面板收起，也不再占着确认键；对战画面一出来就要收。"""
+        """Accepting a battle invitation during an activity closes the panel and frees the confirm
+        key as soon as the battle appears.
+        """
         import subprocess
         from pathlib import Path
         web = Path(__file__).parents[1]/'web'
@@ -510,7 +515,9 @@ T.update(scene,1,{forms:{}});const on=now();T.hide();console.log(JSON.stringify(
         return g.view(1)
 
     def test_old_first_chapter_is_gone(self):
-        """旧第一章的人和地点不再登记，枫桥镇和车站里也没有旧第二章的人。"""
+        """People and places of the old chapter one are gone, and nobody of the old chapter two is
+        in the town or the station.
+        """
         gone = {'lost_pup', 'lost_prints0', 'lost_prints1', 'xiaoman', 'xiaoman_tent', 'tent_keeper', 'hollow', 'hatch_nest', 'honey',
                 'fruit', 'ticket_booth', 'station_bench', 'chestnut', 'old_mailbox', 'ticket_window', 'platform_bench', 'afeng'}
         self.assertFalse(gone & set(SPOTS))

@@ -1,25 +1,32 @@
-"""自动走一遍每张地图，找会卡人的地方。用法：python3 walk_audit.py [区域 ID ...]
+"""Walk every map automatically and look for places where people get stuck.
 
-1. 死角：能站人、却走不到任何出入口的格子（掉进去就出不来）。
-2. 卡墙：像人一样推着摇杆（只有十六个方向，看着前方几格走），从每个出入口走到其他出入口和剧情点，
-   一秒多没有前进就记下来。用的是游戏真正的走路代码（wild.round_corner / step_player）。
-3. 水上（骑乘）：每一处骑得到的水面都要游得到能下来的岸，拉普拉斯和暴鲤龙各查一遍；
-   再从一处岸边像人一样推着摇杆骑到别处的岸，用的是游戏真正的骑乘代码（mounts.tick_mount）。
-4. 骑马：每张室外地图上，推摇杆、点地面各骑一遍，从每个出入口到最远的几处（steeds.tick_steed）；
-   每一道矮栅栏、倒木从四面跳一次，落脚的地方必须走得到路牌，两边走着也本来就通。
-只读地图，不碰存档。看不见的墙（画面上是空地、实际走不过去）查不出来，要靠截图。"""
-import math
-import sys
+Usage: python3 walk_audit.py [region id ...]
+
+1. Dead ends: cells one can stand on that lead to no exit.
+2. Walls: push the stick like a person (sixteen directions, aiming a few cells ahead) from every
+exit to the other exits and story places, and note where nothing moves for more than a second.
+Uses the real walking code of the game (field.movement).
+3. On water: every cell that can be ridden has to lead to a landing, checked for Lapras and
+Gyarados; then ride between landings with the real riding code (mounts.tick_mount).
+4. On horseback: on every outdoor map ride from each exit to the farthest places, by stick and by
+pressing the ground (steeds.tick_steed). Jump every low fence and log from four sides: the landing
+cell has to lead to the signpost, and walking has to connect both sides anyway.
+
+Only reads maps and never touches saves. Invisible walls (drawn as open ground but closed) cannot
+be found this way and need screenshots.
+"""
 from collections import Counter, deque
+import math
 from pathlib import Path
+import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'server'))
 
-from field.journey import SPOTS
+from world.places import SPOTS
 from world.regions import MAPS, PASSABLE, REGION_IDS, cell, center
-from field.wild import WALK, round_corner, step_player
+from field.movement import WALK, round_corner, step_player
 
-DT, AHEAD, STALL, LOST = 1/30, 4, 1, 4  # LOST：这么多秒没有离终点更近
+DT, AHEAD, STALL, LOST = 1/30, 4, 1, 4  # LOST: seconds without getting closer to the goal
 
 
 def flood(rows, start):
@@ -46,12 +53,14 @@ def pockets(rows, doors):
 
 
 def walk(z, rows, start, goal):
-    """从 start 推着摇杆走到 goal。返回 (怎么了, 位置)；顺利到达是 None，本来就走不到是 False。"""
+    """Push the stick from start to goal. Returns (what happened, position), None on arrival, and
+    False if there is no way at all.
+    """
     back = flood(rows, goal)
     if start not in back:
         return False
     depth = {}
-    for c in back:  # flood 按远近排好了，父格一定先算过
+    for c in back:  # flood is sorted by distance, so the parent cell always comes first
         depth[c] = depth[back[c]]+1 if back[c] else 0
     x, y = center(*start)
     best, better, mark, moved, t = depth[start], 0, (x, y), 0, 0
@@ -65,7 +74,8 @@ def walk(z, rows, start, goal):
             return '推不动', here
         if t-better > LOST:
             return '绕圈', here
-        # 人不会贴着格子走：看前面几格里最远的、直线走得到的一格。
+        # People do not follow the cells: aim at the farthest of the next few that can be reached
+        # in a straight line.
         aim, c = here, here
         for _ in range(AHEAD):
             c = back[c]
@@ -101,14 +111,14 @@ def audit(z):
                     cut.append((a, b))
                 elif r:
                     stuck[r] += 1
-    # 水里的小岛本来就只有骑着才到得了，不算死角。
+    # Islets in the water can only be reached by riding and are not dead ends.
     from world import seas
     return [h for h in pockets(rows, doors)
             if not all(seas.islet(z, x, y) for x, y in h)], stuck, cut
 
 
 def sea_field():
-    """一位训练家，带着两只坐骑。"""
+    """One trainer with both water mounts."""
     from battle.encounter import member
     from creatures.field_data import ROOT
     from rooms.session import Adventure
@@ -126,9 +136,11 @@ def sea_field():
 
 
 def steer(f, z, form, start, goal):
-    """从水面 start 推着摇杆骑到 goal。返回 (怎么了, 位置)；顺利到达是 None，没有路是 False。"""
+    """Ride from the water cell start to goal with the stick. Returns (what happened, position),
+    None on arrival, and False if there is no way.
+    """
     from world import seas
-    from activities.mounts import RIDES
+    from activities.mount_rules import RIDES
     wild = RIDES[form]['wild']
     way = seas.sea_route(z, start, goal, wild)
     if not way:
@@ -164,10 +176,11 @@ def steer(f, z, form, start, goal):
 
 
 def audit_water(z, f):
-    """返回 [(坐骑, 下不来的水面数, 卡住的地方, 没有路的两处)]。
-    被急流隔开、只有暴鲤龙进得去的水面，拉普拉斯到不了，不算它的。"""
+    """Returns [(mount, number of water cells without a landing, stuck places, pairs without a
+    way)]. Water behind a rapid that only Gyarados can enter does not count for Lapras.
+    """
     from world import seas
-    from activities.mounts import RIDES
+    from activities.mount_rules import RIDES
     out = []
     f.players[0]['region'] = z
     for form, ride in RIDES.items():
@@ -175,7 +188,7 @@ def audit_water(z, f):
             continue
         nodes = {n for n in seas.nodes(z) if ride['wild'] or not seas.rough(z, seas.node_pos(n))}
         docks = {n for n in nodes if f.land_spot(0, seas.node_pos(n))}
-        # 从隔壁的海游进来的地方也要查。
+        # Places where one swims in from the neighbouring sea are checked as well.
         doors = {n for n in nodes if n[0] == 0 and seas.side_of(z, -1) or n[0] == 2*seas.WIDTH-1
                  and seas.side_of(z, 1)}
         seen, todo = set(docks), deque(docks)
@@ -185,7 +198,7 @@ def audit_water(z, f):
                 if n in nodes and n not in seen:
                     seen.add(n)
                     todo.append(n)
-        # 互相离得最远的几处停靠点，两两骑一趟。
+        # Ride between every two of the landings that are farthest apart.
         far = [min(docks)] if docks else []
         while docks and len(far) < 7:
             far.append(max(docks, key=lambda n: min(math.dist(n, m) for m in far)))
@@ -205,10 +218,10 @@ def audit_water(z, f):
 
 
 def land_field():
-    """剧情走完的一位训练家，带着烈焰马。"""
+    """A trainer who finished the story, with Rapidash."""
     from battle.encounter import member
     from creatures.field_data import ROOT
-    from activities.mounts import NEED
+    from activities.mount_rules import NEED
     from rooms.session import Adventure
     game = Adventure()
     game.solo = True
@@ -220,12 +233,15 @@ def land_field():
     f.add_mon(0, dict(member(ROOT['rapidash'], 20, 0), form='rapidash', walked=NEED))
     f.gains[0] = None
     f.grace[:] = [1e9, 1e9]
-    f.steed_country = lambda i, z: True  # 剧情没到的地方也查：以后都会骑过去
+    # places the story has not opened yet are checked too: people will ride there later
+    f.steed_country = lambda i, z: True
     return f
 
 
 def gallop(f, z, start, goal, push):
-    """从 start 骑到 goal（像素）。push：推摇杆；否则是点了一下终点让它自己跑。返回同 steer。"""
+    """Ride from start to goal (pixels). push: with the stick; otherwise press the goal once and
+    let it run. Returns the same as steer.
+    """
     from world.regions import route
     from activities.steeds import wide
     p, walls = f.players[0], f.walls(0, z)
@@ -265,7 +281,7 @@ def gallop(f, z, start, goal, push):
 
 
 def audit_land(z, f):
-    """返回 (卡住的地方, 没有路的, 跳得过去的次数, 有问题的跳)。"""
+    """Returns (stuck places, no way, number of possible jumps, jumps with a problem)."""
     from world.regions import clear, sign_landing
     from activities.steeds import JUMPS
     f.players[0]['region'] = z

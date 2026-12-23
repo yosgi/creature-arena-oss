@@ -2,7 +2,7 @@
 
 状态：已实装，等合并后统一测试。调子是有点吓人，又有点好笑，最后是暖的。
 
-代码在 `school_story.py`（进度、规则、对话）、`web/school.js`（全部画面和音效）、`regions.py`（校舍和操场的位置、校舍里的平面图）、`test_school_story.py`（测试）。
+代码在 `stories/school.py`（进度、规则、对话）、`web/school.js`（全部画面和音效）、`world/zones.py`（校舍和操场的位置、校舍里的平面图）、`test_school_story.py`（测试）。
 
 ## 一句话
 

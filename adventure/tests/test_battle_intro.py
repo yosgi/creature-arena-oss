@@ -1,4 +1,6 @@
-"""战斗过场（web/battle_intro.js）：纯函数、文件登记，以及「不拖慢开战」的约定。"""
+"""The transition into a battle (web/battle_intro.js): pure functions, the file list, and the
+promise not to delay the start.
+"""
 import json
 import re
 import shutil
@@ -41,7 +43,7 @@ class Pure(unittest.TestCase):
         self.assertEqual(got, [3000, 3000, 2000, 12000, 600])
 
     def test_scenery_follows_every_region(self):
-        from field.wild import WORLD
+        from field.catalog import WORLD
         looks = WORLD['looks']
         kinds = node('return [m.sceneryFor(),m.sceneryFor({},true),m.sceneryFor({frost:1}),m.sceneryFor({crystal:1}),m.sceneryFor({detail:"shells"}),'
                      f'...Object.values({json.dumps(looks)}).map(x=>m.sceneryFor(x))]')
@@ -57,7 +59,8 @@ class Pure(unittest.TestCase):
         self.assertNotIn('undefined', ''.join(lines))
 
 
-# 假页面 + 假时钟：只记账，足够让 createIntro 的状态机真正跑起来。
+# Fake page and fake clock that only keep records, enough to really run the state machine of
+# createIntro.
 FAKE_PAGE = r'''
 let now=0,queue=[],reveals=0,since=0
 Object.defineProperty(globalThis,'performance',{value:{now:()=>now},configurable:true})
@@ -78,12 +81,15 @@ const begin=(it,o={})=>it.start({id:'f1',width:400,height:600,look:{},team:[{she
 @unittest.skipUnless(shutil.which('node'), 'node is required')
 class Lifecycle(unittest.TestCase):
     def countdown(self, seconds, before=2000):
-        """战场好了以后按服务端的节奏每 75 ms 问一次，返回 (露出时刻 ms, 剩余秒数)。"""
+        """Once the battlefield is ready, ask every 75 ms at the pace of the server. Returns (time
+        of the reveal in ms, seconds left).
+        """
         return node(FAKE_PAGE + f"const it=make();begin(it);run({before});let left={seconds};const t0=now;"
                     "for(let k=0;k<80;k++){if(it.ready(left))return [now-t0,left];run(75);left=Math.max(0,left-.075)}return null")
 
     def test_ending_plays_in_full_for_every_countdown(self):
-        # 野外 1.5 秒、共同挑战 2 秒、默认 3 秒：收尾都要放完（不会中途一帧跳到合死），揭幕也赶在开战前放完。
+        # 1.5 seconds in the wild, 2 for a shared challenge, 3 by default: the ending is played
+        # completely without jumping to closed, and the reveal is over before the fight starts.
         encounter = (WEB.parent / 'server/battle/encounter.py').read_text()
         wild = float(re.search(r"count'?\]?\s*=\s*([\d.]+)", encounter)[1])
         self.assertEqual(wild, 1.5)
@@ -123,7 +129,7 @@ class Lifecycle(unittest.TestCase):
 
 class DuelOpponent(unittest.TestCase):
     def test_each_side_faces_the_other_lead(self):
-        from field.journey import DUELS
+        from field.challenges import DUELS
         from battle.trials import Trial
         from field.wild import Field
         for host in (0, 1):
@@ -148,7 +154,8 @@ class Wiring(unittest.TestCase):
         self.assertLess(times['close'], 500)
 
     def test_arena_visibility_is_always_a_boolean(self):
-        # classList.toggle(name, undefined) 会翻转：共同挑战的 scene 没有 joining，战场曾因此闪现。
+        # classList.toggle(name, undefined) inverts the class. A shared challenge has no `joining`
+        # in its scene, which once made the battlefield flash.
         self.assertIn("classList.toggle('active', !!on)", self.game)
         self.assertIn('const up = !!(f.id === this.showing', self.game)
 
@@ -157,7 +164,8 @@ class Wiring(unittest.TestCase):
         self.assertNotIn('requestAnimationFrame', self.intro)
 
     def test_loading_arena_stays_on_screen(self):
-        # 停在屏幕外时 WebKit 会把它降到最慢约 10 秒刷新一次，载好的战场要白等几秒（在 Mac 应用里实测过）。
+        # WebKit refreshes a frame outside the screen as rarely as every 10 seconds, so a loaded
+        # battlefield would wait for seconds (measured in the Mac app).
         css = (WEB / 'style.css').read_text()
         rule = re.search(r'#game:has\(#loading:not\(\[hidden\]\)\) \.engine \{(.*?)\}', css, re.S)[1]
         self.assertIn('visibility: visible', rule)

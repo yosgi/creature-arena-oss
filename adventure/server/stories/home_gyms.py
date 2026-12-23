@@ -1,0 +1,74 @@
+"""The first three gyms: Tide, Wind and the twin gym of Maple Bridge."""
+from stories.episode import Episode
+from world.regions import GYM_ROOMS, REGION_INDEX, Z
+
+# The twin gym that closes chapter one. Suihe leads with Emberstag (Lv 12), Amai takes the second
+# seat with a Maplebell. It is always a two-seat battle: in solo play the AI companion fills the
+# second seat, as in any cooperative Trial.
+# The boost comes from tools/balance_report.py --battles --only=maple: at 3.5 the win rate is
+# about 88% solo and 92% together. The two rates move together, so the value protects the
+# cooperative floor.
+MAPLE_GYM = dict(name='枫桥双人道馆', kind='gym', form='emberstag', level=12, terrain='grass',
+                 bench=['nestkeeper', 'tapwren'], bench_level=10, ally='mapleling', ally_level=10,
+                 ally_power=1.0, power=3.5, badge='枫叶徽章', duo=True, trainers=(7, 11))
+MAPLE_PLACES = {'maple': ('room.maple_gym', *GYM_ROOMS['room.maple_gym']['stage'])}
+
+
+def install_maple(places, rooms=None):
+    """Register the twin gym in SPOTS, skipping regions that do not exist. Return the keys added."""
+    done = []
+    for key, (rid, x, y) in (rooms or MAPLE_PLACES).items():
+        if rid not in REGION_INDEX:
+            continue
+        content = dict(MAPLE_GYM)
+        name, kind, form = content.pop('name'), content.pop('kind'), content.pop('form')
+        level = content.pop('level', 0)
+        places.spot(key, Z(rid), x, y, name, kind, form, level, **content)
+        done.append(key)
+    return done
+
+
+def register(places):
+    places.spot('tide', Z('room.tide_gym'), *GYM_ROOMS['room.tide_gym']['stage'], '潮汐道馆', 'gym',
+                'wartortle', 5, terrain='water', ally='marill', bench=['psyduck'], bench_level=3,
+                power=1.1, badge='浪花徽章')
+    places.spot('wind', Z('room.wind_gym'), *GYM_ROOMS['room.wind_gym']['stage'], '牧风道馆', 'gym',
+                'ampharos', 9, terrain='electric', ally='raichu', bench=['flaaffy', 'jolteon'],
+                power=1.0, badge='风铃徽章')
+    install_maple(places)
+    places.DETAIL.update({
+        'tide': '馆主海音合上潮汐表。「先别急着出招。听，潮水在往回涨。」',
+        'wind': '风铃一下子全响了。馆主铃野从草垛上跳下来。「牧场的风不会停。三只轮流上，你接得住吗？」',
+        'maple': '便当的香味一直飘到道馆门口。双胞胎馆主一人捧着一只饭盒走出来。'
+            '「两个人吃饭才香。」姐姐阿穗说。「所以我们只收两个人一起来的挑战者。」弟弟阿麦接上。',
+    })
+    places.GYM_DIALOGUE.update({
+        'tide': [('海音', '我小时候在码头替船家看潮。有人听见浪大就慌，我反倒怕它突然安静。'),
+             ('海音', '我想让镇上的孩子都学会看水，也学会等伙伴准备好。来，听听这场对战的潮声。')],
+        'wind': [('铃野', '我拿过一回牧场接力第一。奖杯呢？拿去垫歪草垛了，正合适。'),
+             ('铃野', '我更想看看，风都变了，你们还能不能接住彼此的步子。')],
+        'maple': [('阿穗', '小时候店里再忙，阿麦也会把最好吃的那口留给我。我就想，打双打也该这样。'),
+              ('阿麦', '她是说，我以前总抢先上场。今天我们带了两份便当，也留了两个挑战席。')],
+    })
+    places.AFTER.update({
+        'tide': '海音把浪花徽章放进你手心。「下回涨潮的时候，再来听听。」',
+        'wind': '铃野摘下一枚风铃徽章。「风会记住你的。下次换我去找你。」',
+        'maple': '阿穗和阿麦一人一边，把枫叶徽章放进你们手心。「第一枚双人徽章，要两个人一起收好。」'
+            '「饭凉了就不香了，记得常回来。」',
+    })
+    places.gym_staff('tide', 'room.tide_gym', 'water', [
+         ('汐汐', 'krabby', 4,
+          '别急着往水里冲。先看钟，再听铃，水会告诉你走哪边。')])
+    places.gym_staff('wind', 'room.wind_gym', 'electric', [
+         ('禾声', 'mareep', 7,
+          '我的羊听得出哪只风铃松了。你可别让它听出你在紧张。'),
+         ('小蓬', 'flaaffy', 8,
+          '我今天练的是先笑再出招。好了，现在少出一招也值了！')])
+    places.gym_staff('maple', 'room.maple_gym', 'grass', [
+         ('米栗', 'tapwren', 9,
+          '便当剩最后一盒，别争。赢了我，你们一人一半。'),
+         ('栖舟', 'nestkeeper', 11,
+          '我有个坏习惯，搭档说等一等，我就想抢先。今天改给你看。')])
+
+
+EPISODE = Episode('home_gyms', register=register)

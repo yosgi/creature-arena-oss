@@ -10,6 +10,7 @@ next day it is gone.
 """
 from math import dist, hypot
 
+from stories.episode import Episode
 from world import map_detail
 from world.regions import OUTDOORS, Z, center, clear
 
@@ -247,3 +248,6 @@ class MapPlay:
         drag = max(0, 1 - 1.5 * dt)
         b.update(pos=[nx, ny], v=[vx * drag, vy * drag], roll=b['roll'] + vx * dt / 7)
         return True
+
+
+EPISODE = Episode('map_play', tick=lambda f, dt: f.tick_play(dt))

@@ -1,22 +1,29 @@
-"""场景技能：资格、碰撞、重新长出、共享的大石头、校验、存档，以及障碍绝不挡住主线。"""
+"""Field skills: who can use them, collisions, regrowing, shared boulders, checks, saves, and
+obstacles that never block the main story.
+"""
 import tempfile
 import unittest
 from collections import deque
 from pathlib import Path
 
-from rooms import saves
-from battle.encounter import member
-from field.journey import SPOTS, TRAILS
-from activities.life import PEOPLE, PIERS, PASSAGES
-from world.regions import Z, GATES, MAPS, OUTDOORS, SITES, HOME, center, cell, clear, neighbours, route
-from rooms.room import Room
+from activities.life import PASSAGES, PEOPLE, PIERS
 from activities.skills import BY_ZONE, DAY, OBSTACLES, REACH, SKILLS, able, qualified
+from battle.encounter import member
+from field.trails import TRAILS
 from field.wild import Field
+from rooms import saves
+from rooms.room import Room
 from stories.valley import VALLEY
+from world.places import SPOTS
+from world.regions import (
+    GATES, HOME, MAPS, OUTDOORS, SITES, Z, cell, center, clear, neighbours, route,
+)
 
 
 def everything(z):
-    """最坏情况：所有障碍都在，大石头原位和推过去的位置同时挡着。"""
+    """The worst case: every obstacle is there, and boulders block both their first place and the
+    one they are pushed to.
+    """
     out = set()
     for o in BY_ZONE[z]:
         out.add((o['x'], o['y']))
@@ -84,7 +91,7 @@ def needed(z):
 class Layout(unittest.TestCase):
     def test_count_and_spread(self):
         self.assertGreaterEqual(len(OBSTACLES), 18)
-        # 家乡 12 片约 20 处；第一、二章每片各 1–2 处。
+        # About 20 places in the 12 home zones, and 1 or 2 in each zone of chapters one and two.
         self.assertLessEqual(len(OBSTACLES), 2*OUTDOORS)
         for z in range(OUTDOORS):
             self.assertTrue(1 <= len(BY_ZONE[z]) <= 3, z)
@@ -99,30 +106,36 @@ class Layout(unittest.TestCase):
             self.assertFalse(any(cell(s) == (o['x'], o['y']) for s in SITES[o['z']]), o)
 
     def test_nothing_needed_is_blocked(self):
-        """从镇上出发，所有障碍都在，也能走到每片野外的每个出口、门、地点和足迹。"""
+        """From town every exit, door, place and trail of every zone can be reached with all
+        obstacles in place.
+        """
         for z in range(OUTDOORS):
             walls = everything(z)
             base = reach(z, ())
             now = reach(z, walls)
             for name, q in needed(z).items():
-                if z == Z('starfall_lake') and name in ('spot lake_island','spot suicune'):
+                if z == Z('starfall_lake') and name in ('spot lake_island', 'spot suicune'):
                     from world.regions import LAKE_ISLAND
-                    self.assertNotIn(q,base)
-                    self.assertIn(q,reach(z,walls,LAKE_ISLAND))
+                    self.assertNotIn(q, base)
+                    self.assertIn(q, reach(z, walls, LAKE_ISLAND))
                     continue
                 self.assertIn(q, base, (z, name))
                 self.assertIn(q, now, (z, name, 'blocked by an obstacle'))
-                # 用现成的寻路代码再确认一次。
+                # Check it once more with the real path finding.
                 if q != cell(HOME):
-                    self.assertTrue(route(HOME, center(*q), z, travel=True, blocked=walls), (z, name))
-            # 障碍只挡住它身后的小角落，挡掉的格子里没有路面。
+                    self.assertTrue(route(HOME, center(*q), z, travel=True, blocked=walls),
+                                    (z, name))
+            # Obstacles only close the small corner behind them, and no road is among the closed
+            # cells.
             rows = MAPS[z]['rows']
             lost = base - now - walls
             self.assertFalse({q for q in lost if rows[q[1]][q[0]] in '=+'}, z)
             self.assertLess(len(lost), 40, z)
 
     def test_town_reaches_every_zone(self):
-        """跨区：每个出口和落脚点都连着，镇上能走到全部 12 片野外。"""
+        """Across zones: every exit and landing place is connected, and all 12 home zones can be
+        walked to from town.
+        """
         connected, todo = {9}, deque([9])
         while todo:
             z = todo.popleft()
@@ -141,11 +154,12 @@ class Layout(unittest.TestCase):
             z = o['z']
             walls = everything(z) | {(o['x'], o['y'])}
             if o['purpose'] in ('cache', 'habitat'):
-                # 角落和栖息地只能从障碍那一格进去。
+                # Corners and habitats can only be entered through the cell of the obstacle.
                 self.assertNotIn(tuple(o['inside']), reach(z, walls), o)
                 self.assertIn(tuple(o['inside']), reach(z, walls - {(o['x'], o['y'])}), o)
             else:
-                # 近路：拿掉障碍，两侧之间少绕至少十几步。
+                # Shortcuts: without the obstacle the way between its two sides is at least ten
+                # steps shorter.
                 around = [q for q in neighbours(o['x'], o['y']) if clear(center(*q), z)]
                 far = max(steps(z, a, b, walls) for a in around for b in around if a != b)
                 self.assertGreaterEqual(far, 14, o)
@@ -153,7 +167,7 @@ class Layout(unittest.TestCase):
 
 class Rules(unittest.TestCase):
     def setUp(self):
-        self.f = Field([dict(partner=0), dict(partner=1)], False, seed=3)   # 小火龙、杰尼龟
+        self.f = Field([dict(partner=0), dict(partner=1)], False, seed=3)  # Charmander, Squirtle
         self.f.grace = [1e9, 1e9]
 
     def stand(self, i, o):
@@ -168,23 +182,25 @@ class Rules(unittest.TestCase):
         return q
 
     def first(self, kind, purpose=None):
-        return next(o for o in OBSTACLES if o['kind'] == kind and (purpose is None or o['purpose'] == purpose))
+        return next(o for o in OBSTACLES if o['kind'] == kind
+                    and (purpose is None or o['purpose'] == purpose))
 
     def test_eligibility(self):
-        self.assertTrue(able('charmander', 'cut'))      # 爪子
-        self.assertTrue(able('bulbasaur', 'cut'))       # 草
-        self.assertTrue(able('caterpie', 'cut'))        # 虫
+        self.assertTrue(able('charmander', 'cut'))  # claws
+        self.assertTrue(able('bulbasaur', 'cut'))  # grass
+        self.assertTrue(able('caterpie', 'cut'))  # bug
         self.assertFalse(able('squirtle', 'cut'))
         for form in ('machop', 'geodude', 'larvitar', 'marshtomp'):
             self.assertTrue(able(form, 'smash'), form)
         self.assertFalse(able('pichu', 'smash'))
-        self.assertTrue(able('machop', 'strength'))     # 格斗
-        self.assertTrue(able('snorlax', 'strength'))    # 很重
+        self.assertTrue(able('machop', 'strength'))  # fighting
+        self.assertTrue(able('snorlax', 'strength'))  # heavy
         self.assertFalse(able('geodude', 'strength'))
         self.assertFalse(able('pichu', 'strength'))
         for rule in SKILLS.values():
             self.assertTrue(rule['move'] and rule['hint'] and rule['tip'])
-        book = [member('squirtle', 3, 9), member('pichu', 3, 9), member('machop', 3, 9), member('geodude', 3, 9)]
+        book = [member('squirtle', 3, 9), member('pichu', 3, 9), member('machop', 3, 9),
+                member('geodude', 3, 9)]
         self.assertEqual('machop', qualified(book, [0, 1, 2, 3], 'smash'))
         self.assertEqual('geodude', qualified(book, [0, 3, 2], 'smash'))
         self.assertIsNone(qualified(book, [0, 1], 'smash'))
@@ -198,12 +214,12 @@ class Rules(unittest.TestCase):
         self.assertIn(spot, f.walls(0, z))
         self.assertFalse(clear(center(*spot), z, f.walls(0, z)))
         self.assertNotIn(tuple(o['inside']), reach(z, f.walls(0, z), cell(f.players[0]['pos'])))
-        # 点角落里面：走不进去。
+        # Choosing a spot inside the corner does not lead there.
         f.act(0, 'move', center(*o['inside']))
         for _ in range(60):
             f.tick(.075)
             self.assertNotIn(cell(f.players[0]['pos']), (spot, tuple(o['inside'])))
-        # 用摇杆硬往里走也进不去。
+        # Pushing with the stick does not get in either.
         for _ in range(30):
             dx, dy = spot[0]*24+12-f.players[0]['pos'][0], spot[1]*24+12-f.players[0]['pos'][1]
             n = max(1, abs(dx)+abs(dy))
@@ -217,10 +233,10 @@ class Rules(unittest.TestCase):
         self.assertIn(o['id'], f.cleared[0])
         self.assertIn('居合斩', f.notices[0][1])
         self.assertNotIn(spot, f.walls(0, z))
-        # 只对自己打开：好友那边树还在。
+        # Open only for oneself: for the friend the tree is still there.
         self.assertIn(spot, f.walls(1, z))
         self.assertTrue(f.skill_events[0])
-        # 走进去，捡到角落的道具。
+        # Walk in and pick up the item of the corner.
         before = (f.life.coins[0], dict(f.life.bags[0]))
         f.act(0, 'move', center(*o['inside']))
         self.assertTrue(f.paths[0])
@@ -236,7 +252,7 @@ class Rules(unittest.TestCase):
         f = self.f
         o = self.first('cut')
         q = self.stand(0, o)
-        # 从几格外点障碍：先走过去，到了再砍。
+        # Choosing an obstacle from a few cells away walks there first and cuts it on arrival.
         outside = reach(o['z'], f.walls(0, o['z']))
         far = next(c for c in sorted(outside, key=lambda c: abs(c[0]-q[0])+abs(c[1]-q[1]))
                    if abs(c[0]-q[0])+abs(c[1]-q[1]) >= 4)
@@ -257,7 +273,7 @@ class Rules(unittest.TestCase):
         self.assertIn(o['id'], f.cleared[0])
         f.now += DAY+1
         f.tick_skills()
-        # 人还在这片野外：先不长，免得把人关在角落里。
+        # While someone is in the zone it does not grow back, so nobody is locked into the corner.
         self.assertIn(o['id'], f.cleared[0])
         f.players[0]['region'] = (o['z']+1) % OUTDOORS
         f.tick_skills()
@@ -265,7 +281,9 @@ class Rules(unittest.TestCase):
         self.assertIn((o['x'], o['y']), f.walls(0, o['z']))
 
     def test_reward_under_the_meadow_boulder(self):
-        """风车草原的大石头：推开前看不见道具；推开后两人各能拿一次，不会重复拿。"""
+        """The boulder in the windmill meadow: the item is not visible before pushing. Afterwards
+        each of the two can take it once.
+        """
         f = self.f
         o = next(o for o in OBSTACLES if o['z'] == Z('windmill_meadow') and o['kind'] == 'strength')
         item, qty = o['reward']
@@ -273,7 +291,7 @@ class Rules(unittest.TestCase):
         shown = lambda i: next(v for v in f.view(i)['obstacles'] if v['id'] == o['id'])['cache']
         f.add_mon(0, member('machop', 4, o['z']))
         self.stand(0, o)
-        f.players[0]['pos'] = center(o['x']-1, o['y'])      # 往东推，站在西边
+        f.players[0]['pos'] = center(o['x']-1, o['y'])  # push east while standing in the west
         self.assertIsNone(shown(0))
         f.act(0, 'skill', o['id'])
         self.assertIn('下面好像压着什么东西', f.notices[0][1])
@@ -292,21 +310,25 @@ class Rules(unittest.TestCase):
     def test_overflow_becomes_coins_instead_of_vanishing(self):
         f = self.f
         bag, coins = f.life.bags[0], f.life.coins
-        for have, qty, left, paid in ((8, 10, 15, 15), (15, 10, 15, 50), (15, 1, 15, 10), (5, 10, 15, 0)):
+        for have, qty, left, paid in ((8, 10, 15, 15), (15, 10, 15, 50), (15, 1, 15, 10),
+                                      (5, 10, 15, 0)):
             bag['ball_crown'], coins[0] = have, 0
             text = f.stow(0, 'ball_crown', qty)
             self.assertEqual((left, paid), (bag['ball_crown'], coins[0]), (have, qty))
             self.assertEqual(paid > 0, '金币' in text)
 
     def test_town_corner_holds_ten_crown_balls(self):
-        """潮汐镇右上角那圈树：砍开之前就看得见球，每人进去捡 10 个金冠球，只有一次。"""
+        """The ring of trees in the top right corner of Tide town: the balls are visible before
+        cutting. Everyone can pick up 10 gold balls inside, once.
+        """
         f = self.f
         o = next(o for o in OBSTACLES if o['z'] == Z('tide_town'))
         self.assertEqual(['ball_crown', 10], o['reward'])
         for i in (0, 1):
             f.players[i]['region'] = o['z']
             view = next(v for v in f.view(i)['obstacles'] if v['id'] == o['id'])
-            self.assertEqual(('ball_crown', o['inside'], False), (view['ball'], view['cache'], view['open']))
+            self.assertEqual(('ball_crown', o['inside'], False),
+                             (view['ball'], view['cache'], view['open']))
             f.players[i]['pos'] = center(*o['inside'])
             f.tick_skills()
             f.tick_skills()
@@ -327,12 +349,12 @@ class Rules(unittest.TestCase):
             self.assertIn(tuple(o['to']), walls)
         self.assertIn('好友推开了', f.notices[1][1])
         self.assertIn('怪力', f.notices[0][1])
-        # 永久：过多久都不回去。
+        # Permanent: it never goes back.
         f.players[0]['region'] = 9
         f.now += 10*DAY
         f.tick_skills()
         self.assertIn(o['id'], f.pushed)
-        # 点「推」时自动走到石头的另一侧，不会站到石头要去的格子上。
+        # "Push" walks to the other side of the boulder and never stands on the cell it moves to.
         g = Field([dict(partner=0), dict(partner=1)], False, seed=3)
         g.grace = [1e9, 1e9]
         g.add_mon(0, member('machop', 4, o['z']))
@@ -345,7 +367,7 @@ class Rules(unittest.TestCase):
                 break
         self.assertIn(o['id'], g.pushed)
         self.f = f = keep
-        # 推开以后不再有提示。
+        # After pushing there is no prompt any more.
         f.players[1]['region'] = o['z']
         self.assertTrue(next(v for v in f.view(1)['obstacles'] if v['id'] == o['id'])['open'])
 
@@ -353,7 +375,8 @@ class Rules(unittest.TestCase):
         for o in OBSTACLES:
             f = self.f = Field([dict(partner=0), dict(partner=1)], False, seed=3)
             f.grace = [1e9, 1e9]
-            f.seen[0]['valley_enter'] = 1  # 走进赤岩谷的村子会先弹一段对话
+            # entering the village in the red rock valley opens a talk first
+            f.seen[0]['valley_enter'] = 1
             f.add_mon(0, member('machop', 4, o['z']))
             f.party[0] = [1, 0] if o['kind'] != 'cut' else [0, 1]
             self.stand(0, o)
@@ -368,7 +391,7 @@ class Rules(unittest.TestCase):
     def test_rejections(self):
         f = self.f
         o = self.first('cut')
-        # 杰尼龟不能砍树：只给提示，手记里留一次。
+        # Squirtle cannot cut trees: only a hint, noted once in the journal.
         self.stand(1, o)
         f.act(1, 'skill', o['id'])
         self.assertNotIn(o['id'], f.cleared[1])
@@ -376,21 +399,24 @@ class Rules(unittest.TestCase):
         self.assertEqual('', next(v for v in f.view(1)['obstacles'] if v['id'] == o['id'])['who'])
         f.act(1, 'skill', o['id'])
         self.assertEqual(1, sum(SKILLS['cut']['tip'] in line for line in f.log[1]))
-        # 太远：小火龙够格也不行。
+        # Too far away, even for a Charmander that could do it.
         q = self.stand(0, o)
-        f.players[0]['pos'] = [f.players[0]['pos'][0]+(q[0]-o['x'])*REACH, f.players[0]['pos'][1]+(q[1]-o['y'])*REACH]
+        f.players[0]['pos'] = [f.players[0]['pos'][0]+(q[0]-o['x'])*REACH,
+                               f.players[0]['pos'][1]+(q[1]-o['y'])*REACH]
         f.act(0, 'skill', o['id'])
         self.assertNotIn(o['id'], f.cleared[0])
-        # 不在这片野外、编号不对、类型不对，都不理。
+        # Another zone, an unknown number or the wrong type: ignored.
         self.stand(0, o)
         f.players[0]['region'] = (o['z']+1) % OUTDOORS
         f.act(0, 'skill', o['id'])
-        # 障碍 id 允许空号（按章节分段），所以「编号不对」取比最大 id 还大的那个，而不是 len(OBSTACLES)。
-        for bad in (-1, max(o['id'] for o in OBSTACLES) + 1, 10**6, True, '0', 1.0, None, [0], {'x': 1}):
+        # Obstacle ids may have gaps (ranges per chapter), so an unknown number is one above the
+        # largest id and not len(OBSTACLES).
+        for bad in (-1, max(o['id'] for o in OBSTACLES) + 1, 10**6, True, '0', 1.0, None, [0],
+                    {'x': 1}):
             f.act(0, 'skill', bad)
             f.act(0, 'interact', {'skill': bad})
         self.assertFalse(f.cleared[0])
-        # 碎岩、怪力：小火龙都不行。
+        # Charmander can do neither rock smash nor strength.
         for kind in ('smash', 'strength'):
             r = self.first(kind)
             self.stand(0, r)
@@ -423,7 +449,8 @@ class Rules(unittest.TestCase):
         self.assertEqual(count+1, len(f.local[o['z']]))
 
     def test_habitat_works_again_after_the_rare_one_leaves(self):
-        # 评审发现：稀有伙伴被抓走后原地补了普通伙伴，栖息地从此不再叫稀有的。
+        # Once the rare partner was caught and an ordinary one took its place, the habitat never
+        # called a rare one again.
         f = self.f
         o = self.first('smash', 'habitat')
         f.add_mon(0, member('machop', 4, o['z']))
@@ -478,7 +505,7 @@ class Rules(unittest.TestCase):
 
     def test_errors_never_escape(self):
         f = self.f
-        f.cleared = None     # 状态坏了也不能把房间打崩
+        f.cleared = None  # a broken state must not bring the room down either
         with self.assertLogs(level='ERROR'):
             f.tick_skills()
             f.use_skill(0, 0)
@@ -529,7 +556,8 @@ class Saves(unittest.TestCase):
             def old(room):
                 v = snapshot(room)
                 del v['skills']
-                v.pop('tideStory', None)  # 此夹具模拟新剧情开放前的存档。
+                # this fixture is a save from before the new stories opened
+                v.pop('tideStory', None)
                 return v
             saves.snapshot = old
             try:
@@ -543,17 +571,21 @@ class Saves(unittest.TestCase):
             self.assertEqual([{}, {}], ff.cleared)
             self.assertEqual({}, ff.pushed)
             for z in sorted(set(range(OUTDOORS))-ff.roadworks):
-                works = {(g['x']+n, g['y']) for g in GATES[z] if g['kind'] == 'gate' and ff.under_works(z, g['to']) for n in (-1, 0, 1)}
+                works = {(g['x']+n, g['y']) for g in GATES[z] if g['kind'] == 'gate'
+                         and ff.under_works(z, g['to']) for n in (-1, 0, 1)}
                 village = ff.valley_walls() if z == VALLEY else set()
-                # 北风山的断桥和羊圈的矮门也挡路（north_story），和障碍分开算。
-                self.assertEqual(len(BY_ZONE[z]), len(ff.walls(0, z)-works-village-ff.bay_walls(z)-set(ff.north_walls(z))))
+                # The broken bridge and the low gate of the sheep pen on the north mountain also
+                # block the way (stories/north.py), separately from obstacles.
+                self.assertEqual(len(BY_ZONE[z]),
+                                 len(ff.walls(0, z)-works-village-ff.bay_walls(z)-set(ff.north_walls(z))))
             ff.tick(.075)
 
     def test_bad_skill_data_is_ignored(self):
         f = Field([dict(partner=0), dict(partner=1)], False, seed=3)
-        f.load_skills(dict(cleared=[[[999, 1], [0, 2]]], pushed=[[0, [1, 1]], [999, [1, 1]]], habitats=[[-5, 1]]))
+        f.load_skills(dict(cleared=[[[999, 1], [0, 2]]], pushed=[[0, [1, 1]], [999, [1, 1]]],
+                           habitats=[[-5, 1]]))
         self.assertEqual([{0: 2}, {}], f.cleared)
-        self.assertEqual({}, f.pushed)       # 0 号不是大石头
+        self.assertEqual({}, f.pushed)  # number 0 is not a boulder
         self.assertEqual({}, f.habitats)
 
 
@@ -563,11 +595,12 @@ if __name__ == '__main__':
 
 class SignsAndObstacles(unittest.TestCase):
     def test_no_obstacle_near_a_signpost(self):
-        # 路牌和场景技能分两条分支做：障碍（含石头推开后的位置）不能压在路牌周围 2 格内。
+        # Obstacles, including the place a boulder is pushed to, may not be within 2 cells of a
+        # signpost.
         from world.regions import SIGNS
         from activities.skills import BY_ZONE
-        for z,x,y,_ in SIGNS:
+        for z, x, y, _ in SIGNS:
             for o in BY_ZONE[z]:
-                cells=[(o['x'],o['y'])]+([tuple(o['to'])] if o.get('to') else [])
-                for cx,cy in cells:
-                    self.assertGreater(max(abs(cx-x),abs(cy-y)),2,(z,o))
+                cells = [(o['x'], o['y'])]+([tuple(o['to'])] if o.get('to') else [])
+                for cx, cy in cells:
+                    self.assertGreater(max(abs(cx-x), abs(cy-y)), 2, (z, o))

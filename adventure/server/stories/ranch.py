@@ -1,10 +1,14 @@
 """The fraud on the ranch: shared progress, and coins settled per seat."""
 from math import dist
 
+from stories.episode import Episode
+from world.places import SPOTS
 from world.regions import MAPS, ROOMS, OUTDOORS, Z, TILE, center, cell, route
 
 RANCH = Z('ranch')
 HUT = Z('room.herder_hut')
+# Zones on the map once the fraud is exposed.
+OPENED = {Z('windmill_meadow'), RANCH, Z('starfall_lake')}
 FRAUD = 'ranch_fraud'
 SHEEP = 'ranch_sheep'
 EVIDENCE = 'ranch_evidence'
@@ -274,6 +278,36 @@ class RanchStory:
         self.ranch_record(self.flags[FRAUD])
         self.results[i]['ranchStory'] = True
 
+    def ranch_place(self, point):
+        key = point['id']
+        if not self.ranch_visible(key) and not (key == FRAUD and self.ranch_run):
+            return None
+        if key == SHEEP:
+            if FRAUD in self.flags and not self.ranch_stay:
+                point.update(x=SHEEP_HOME[0], y=SHEEP_HOME[1])
+            return None if self.settled(point) else point
+        # call: an exclamation mark over his head while he has something to say.
+        point.update(kind='story', form='', trainer=8,
+                     call=FRAUD not in self.flags and
+                     (CHOICE not in self.flags or EVIDENCE in self.flags))
+        flee = self.ranch_running()
+        if flee:
+            point['flee'] = flee
+        return point
+
+    def ranch_talk(self, i, resident):
+        """Amu talks about Xiaojuan once it is home."""
+        if resident != HERDER or FRAUD not in self.flags:
+            return False
+        self.tide_open(i, SHEEP)
+        return True
+
+    def ranch_visit(self, i, key, s):
+        if not s or key != FRAUD or FRAUD not in self.flags:
+            return False
+        self.notice(i, '阿响和小芒头也不回地跑了。')
+        return True
+
     def ranch_goal(self, home):
         if home != RANCH or not self.ranch_visible(FRAUD):
             return None
@@ -284,7 +318,6 @@ class RanchStory:
             x, y = MAPS[HUT]['inspect']
             return dict(id=EVIDENCE, name='牧人小屋里的羊铃', z=HUT, x=x, y=y)
         if key == FRAUD:
-            from field.journey import SPOTS
             spot = SPOTS[FRAUD]
             return dict(id=FRAUD, name='守着小羊的阿响' if EVIDENCE in self.flags else '叫不醒的小羊',
                         z=RANCH, x=spot['x'], y=spot['y'])
@@ -311,3 +344,48 @@ CARDS = {
         (FRAUD, '人家主人来了，是小芒先开口，让阿响把小羊还回去。'),
     ]),
 }
+
+
+def register(places):
+    places.spot(FRAUD, RANCH, 33, 29, '阿响', 'gym_staff', 'zubat', 6, prize=0)
+    places.spot(SHEEP, RANCH, 33, 32, '小卷', 'clue', 'mareep')
+
+
+def after_battle(field, trial, outcome):
+    if trial.site['id'] == FRAUD and outcome == 'A':
+        field.ranch_won(trial.host)
+
+
+def result_closed(field, i, value):
+    field.ranch_flee()
+    field.tide_open(i, RETURN)
+
+
+def escort(field):
+    """Amu walks along; a person is written as '@look'."""
+    seat = field.ranch_follow()
+    return None if seat is None else ['@'+str(HERDER_LOOK), seat]
+
+
+EPISODE = Episode(
+    'ranch', RanchStory,
+    register=register,
+    places=frozenset({FRAUD, SHEEP}),
+    talks=frozenset(STORY),
+    point=lambda f, point: f.ranch_place(point),
+    visit=lambda f, i, key, s: f.ranch_visit(i, key, s),
+    panel=lambda f, i, key, ticket: f.ranch_point(i, key, ticket),
+    resolve=lambda f, i, key, cmd: f.ranch_resolve(i, key, cmd),
+    search=lambda f, i, room: room == HUT and f.ranch_evidence(i),
+    talk=lambda f, i, resident: f.ranch_talk(i, resident),
+    start=lambda f: f.init_ranch(),
+    tick_first=lambda f: f.tick_ranch(),
+    after_battle=after_battle,
+    results={'ranchStory': result_closed},
+    opens=lambda f: OPENED if FRAUD in f.flags else set(),
+    crossed=lambda f, i, origin, z: f.ranch_enter(i) if z == RANCH else None,
+    posts=lambda f, resident: f.ranch_herder_post(resident),
+    escort=escort,
+    goal=lambda f, i, home: f.ranch_goal(home),
+    goal_location=lambda f, i, key: f.ranch_goal_location(key),
+    cards=CARDS)

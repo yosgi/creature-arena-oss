@@ -2,9 +2,10 @@
 Caps, evolution levels, attribute growth and legend tiers are in progression.json; this module
 reads and applies them.
 """
-import json
 from bisect import bisect_right
+import json
 from pathlib import Path
+
 from creatures.roster import PARTNERS
 
 PROGRESSION = json.loads(

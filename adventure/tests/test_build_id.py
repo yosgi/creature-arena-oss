@@ -1,4 +1,6 @@
-"""构建号握手（评审 C1）：服务端 / 客户端构建号的来源、本地开发的兜底，以及客户端的刷新判定和防循环（web/build.js）。"""
+"""The build id handshake: where the server and the client get their ids, the fallback for local
+work, and when the client reloads without ending in a loop (web/build.js).
+"""
 import importlib.util
 import json
 import shutil
@@ -9,10 +11,11 @@ from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
 
-from transport import build_id
-from transport.build_id import server_build, client_build, files_hash
-from transport.resources import FILES
 from rooms.room import join
+from transport import build_id
+from transport.build_id import client_build, files_hash, server_build
+from transport.resources import FILES
+
 from test_growth import Peer
 
 WEB = Path(__file__).parents[1] / 'web'
@@ -21,7 +24,8 @@ WEB = Path(__file__).parents[1] / 'web'
 class Sources(unittest.TestCase):
     def test_dev_fallback_is_the_same_on_both_sides(self):
         with tempfile.TemporaryDirectory() as folder:
-            # 本地开发：没有环境变量、没有 .deploy_commit，两边都是网页文件的哈希，而且稳定。
+            # Local work: without an environment variable and .deploy_commit both sides hash the
+            # web files, and the result is stable.
             a = server_build(FILES, env={}, project=Path(folder))
             self.assertEqual(a, client_build(FILES, env={}))
             self.assertEqual(a, server_build(FILES, env={}, project=Path(folder)))
@@ -33,7 +37,7 @@ class Sources(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             fake = Path(folder) / 'x.js'
             fake.write_text('1')
-            # web/ 以外的文件不算。
+            # Files outside web/ do not count.
             self.assertEqual(h, files_hash(dict(FILES, **{'/x.js': fake})))
 
     def test_deploy_commit_matches_the_pages_build(self):
@@ -42,7 +46,7 @@ class Sources(unittest.TestCase):
             (Path(folder) / '.deploy_commit').write_text(sha + '\n')
             self.assertEqual(sha, server_build(FILES, env={}, project=Path(folder)))
             self.assertEqual(sha, client_build(FILES, env={'ARENA_SOURCE_COMMIT': sha}))
-            # 环境变量优先；坏值（含空格、unknown）当没有。
+            # The environment variable wins; bad values (with spaces, or "unknown") count as none.
             self.assertEqual('b1', server_build(FILES, env={'PROLOGUE_BUILD_ID': 'b1'}, project=Path(folder)))
             self.assertEqual(sha, server_build(FILES, env={'PROLOGUE_BUILD_ID': 'x y'}, project=Path(folder)))
         self.assertEqual(files_hash(FILES), client_build(FILES, env={'ARENA_SOURCE_COMMIT': 'unknown'}))
@@ -61,11 +65,13 @@ class JoinPacket(unittest.IsolatedAsyncioTestCase):
             self.assertEqual('abc123', host.data['build'])
 
     def test_production_worker_sends_the_build(self):
-        # 线上房间走 Godot → worker.py，不经过 server.py：worker 也得带上构建号。
+        # Online rooms run Godot and worker.py without server.py, so the worker has to send the
+        # build id as well.
         src = (Path(__file__).parents[1] / 'server/worker.py').read_text(encoding='utf-8')
         self.assertIn('build=server_build(FILES)', src)
 
-    # 部署机的构建步骤只装了标准库，没有 aiohttp；server.py 要 aiohttp，没装就跳过。
+    # The build step of the deployment only has the standard library. server.py needs aiohttp, so
+    # skip without it.
     @unittest.skipUnless(importlib.util.find_spec('aiohttp'), 'aiohttp not installed')
     async def test_dev_info_and_join_agree(self):
         import server
@@ -105,7 +111,8 @@ class ClientHandshake(unittest.TestCase):
         r = self.run_node("""
           const bad={getItem(){throw 1},setItem(){throw 1},removeItem(){throw 1}}
           console.log(JSON.stringify([b.decide('a','b',bad).action, b.decide('a','b',null).action]))""")
-        # 存储用不了时记不住刷过没有：一律等 15 秒再刷，不会连环秒刷，也不抛错。
+        # Without storage it cannot remember whether it reloaded: always wait 15 seconds, never
+        # reload in a row, and never raise.
         self.assertEqual(['wait', 'wait'], r)
 
     def test_couch_frames_reload_the_whole_page(self):

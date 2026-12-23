@@ -5,8 +5,8 @@ from ipaddress import IPv4Interface
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
-from transport.direct import DirectHost, Seat, data_offer
 from rooms.room import Room
+from transport.direct import DirectHost, Seat, data_offer
 
 
 class Signaling(unittest.TestCase):
@@ -20,7 +20,8 @@ class Signaling(unittest.TestCase):
             'a=candidate:b 1 udp 3 192.168.1.7 1300 typ host\r\n'
             'a=candidate:c 1 udp 2 192.168.1.7 1400 typ srflx\r\n'
         )
-        self.assertEqual(answer, 'c=IN IP4 0.0.0.0\r\na=candidate:1 1 udp 3 random.local 1300 typ host\r\n')
+        self.assertEqual(
+            answer, 'c=IN IP4 0.0.0.0\r\na=candidate:1 1 udp 3 random.local 1300 typ host\r\n')
         with self.assertRaises(ValueError):
             host.answer('c=IN IP4 10.0.0.2')
 
@@ -54,7 +55,8 @@ class Handover(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.room = Room()
         self.ws = SimpleNamespace(closed=False, send_json=AsyncMock())
-        self.link = self.room.clients[0] = Seat(self.ws, SimpleNamespace(enabled=True), self.room, 0)
+        self.link = self.room.clients[0] = Seat(self.ws, SimpleNamespace(enabled=True), self.room,
+                                                0)
         self.pipe = Mock(readyState='open', bufferedAmount=0)
 
     async def test_route_change_replays_once_and_sends_full_snapshot(self):
@@ -82,7 +84,8 @@ class Handover(unittest.IsolatedAsyncioTestCase):
         await self.link.send_json({'frame': 1})
         self.assertTrue(self.link.current())
         self.assertIsNone(self.link.channel)
-        self.ws.send_json.assert_awaited_once_with(dict(frame=1, serial=1, ack=0, localSeats=[False, False]))
+        self.ws.send_json.assert_awaited_once_with(dict(frame=1, serial=1, ack=0,
+                                                        localSeats=[False, False]))
 
     async def test_old_seat_cannot_act_after_reconnect(self):
         self.room.clients[0] = None

@@ -1,0 +1,136 @@
+"""The places a trainer can see, walk to and inspect."""
+from math import dist
+
+from stories.registry import LEGENDS, hooks, place_hook
+from world.places import SKILLS, SPOTS, heading, place_name
+from world.regions import center, clear, neighbours, route
+
+
+class Points:
+    """Mixed into Expedition."""
+
+    def visible_spot(self, s):
+        k = s['id']
+        visible = place_hook(k, 'visible')
+        shown = visible(self, k) if visible else None
+        if shown is not None:
+            return shown
+        if s['kind'] == 'legend':
+            # Ask about every legend: Elderheart's check also starts its stay at the old tree,
+            # whichever legend this trainer is near.
+            return {key: ready(self) for key, ready in LEGENDS.items()}[k]
+        return True
+
+    def settled(self, s):
+        """Whether this place is a clue that is done and gone. Shortcuts stay."""
+        return s['id'] in self.flags and s['kind'] == 'clue' and s['id'] not in SKILLS
+
+    def locations(self, z):
+        """The places of a zone as the browser gets them, for both trainers."""
+        out = []
+        for s in SPOTS.values():
+            k = s['id']
+            if (self.storm_zone if k == 'raikou' else s['z']) != z or not self.visible_spot(s):
+                continue
+            change = place_hook(k, 'point')
+            point = change(self, dict(s)) if change else None if self.settled(s) else dict(s)
+            if point:
+                out.append(point)
+        for extra in hooks('extra_points'):
+            out.extend(extra(self, z))
+        return out
+
+    def spots_for(self, i, z):
+        """The places of a zone for one trainer."""
+        out = []
+        for s in self.locations(z):
+            # A gym and its rematch share one arena; each trainer sees the one their own results
+            # call for.
+            gym = s['id'].removesuffix('_rematch')
+            if gym in ('tide', 'wind') and (s['id'] == gym) == (self.seen[i].get(gym) == '胜利'):
+                continue
+            visible_to = place_hook(s['id'], 'visible_to')
+            if visible_to and not visible_to(self, i, s['id']):
+                continue
+            if s['kind'] == 'elite':
+                s = self.trail_place(i, s)
+                if not s:
+                    continue
+            elif s['kind'] == 'legend':
+                s = dict(s, hidden=s['id'] not in self.seen[i], level=self.spot_level(i, s))
+            out.append(s)
+        for extra in hooks('actions_here'):
+            out.extend(extra(self, i, z))
+        return out
+
+    def nearest(self, i, key):
+        p = self.players[i]
+        return next((s for s in self.spots_for(i, p['region']) if s['id'] == key), None)
+
+    def beside(self, i, key):
+        """The place when this trainer stands next to it and it stands still, or None."""
+        s = self.nearest(i, key)
+        if (not s or s.get('roadMoving')
+            or dist(center(s['x'], s['y']), self.players[i]['pos']) > 46):
+            return None
+        return s
+
+    def visit(self, i, key):
+        s = self.nearest(i, key)
+        visit = place_hook(key, 'visit')
+        if visit and visit(self, i, key, s):
+            return
+        if not s:
+            return self.notice(i, '刚才的动静消失了。')
+        p = self.players[i]
+        dest = center(s['x'], s['y'])
+        if s['kind'] == 'elite' and s['stage'] < 4 and dist(p['pos'], dest) > 120:
+            bearing = heading(p['pos'], dest)
+            return self.notice(i, '痕迹在你的'+bearing+'边，走到附近后自己找。')
+        self.stop(i)
+        # reach: a partner in the water can be reached from more than two cells away (see
+        # bay_point).
+        if dist(p['pos'], dest) <= s.get('reach', 46)-4:
+            return self.inspect(i, key)
+        # Stand beside the discovery, leaving its sprite and the trainer visible.
+        choices = [center(x, y) for x, y in neighbours(s['x'], s['y'])
+                   if clear(center(x, y), p['region'], self.walls(i, p['region']))
+                   and (x == s['x'] or y == s['y'])]
+        if not choices and s.get('reach'):
+            choices = [q for q in (center(x, y) for x in range(s['x']-2, s['x']+3)
+                                   for y in range(s['y']-2, s['y']+3))
+                       if dist(q, dest) <= s['reach']-6
+                       and clear(q, p['region'], self.walls(i, p['region']))]
+        if choices:
+            dest = min(choices, key=lambda q: dist(q, p['pos'])-15*(q[1] > dest[1]))
+        self.paths[i] = route(p['pos'], dest, p['region'], travel=True,
+                              blocked=self.walls(i, p['region']))
+        if self.paths[i]:
+            self.walk_to[i] = (dest, ('spot', key))
+
+    def inspect(self, i, key):
+        s = self.nearest(i, key)
+        if not s or dist(self.players[i]['pos'], center(s['x'], s['y'])) > s.get('reach', 46):
+            return self.notice(i, '这里已经没有动静了。')
+        touch = place_hook(key, 'touch')
+        if touch and touch(self, i, key):
+            return
+        if key not in self.seen[i]:
+            self.seen[i][key] = s['name']
+            self.record(
+                i, '在'+place_name(self.players[i]['region'])+'发现了'+(
+                    s['hint'] if s['kind'] == 'elite' else s['name']))
+        if s['kind'] == 'elite' and s['stage'] < 4:
+            # Each mark points to the next one. The trainer still has to walk there and look.
+            # The den (3) writes progress too. Progress is shared, so the friend may walk straight
+            # to the den; with seen[key] but no trail key, trail_stage would read it as an old
+            # save and skip the wait.
+            self.seen[i]['trail:'+key] = s['stage']+(s['stage'] < 3)
+        open_panel = place_hook(key, 'open')
+        if open_panel:
+            return open_panel(self, i, key)
+        self.ticket += 1
+        self.panel[i] = (key, self.ticket)
+        opened = place_hook(key, 'opened')
+        if opened:
+            opened(self, i, key)

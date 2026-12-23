@@ -1,14 +1,16 @@
-"""手记里的人物卡片：只从已有进度推出来，见过的才出现，各模块的 CARDS 都写对了。"""
-import types
+"""Cards of people in the journal: derived from existing progress only, shown once met, and valid
+in every story.
+"""
 import unittest
 
+from creatures.field_data import FORMS
 from stories import people
-import test_tide_story
 from stories.lake import NET
 from stories.ranch import CHOICE, FRAUD
 from transport.resources import WORLD
 from world.regions import OUTDOORS, Z
-from field.wild import FORMS
+
+import test_tide_story
 
 
 class PeopleTests(unittest.TestCase):
@@ -57,17 +59,17 @@ class PeopleTests(unittest.TestCase):
         self.assertEqual(['帮我们把小豆的信捎上了晚班船。'], self.texts(f, 'qiao'))
         f.tide_story['choice'] = ['keep', 'give']
         self.assertEqual(2, len(self.texts(f, 'ampharos', 1)))
-        f.seen[1]['tide'] = '胜利'                      # 好友打赢的道馆，两人都认识海音
+        f.seen[1]['tide'] = '胜利'  # a gym the friend won: both know Haiyin
         self.assertIn('浪花徽章', self.texts(f, 'haiyin', 0)[0])
         f.keepsakes[0].append(dict(id='page'))
         self.assertIn('keepsake:page', people.facts(f, 0))
         self.assertNotIn('keepsake:page', people.facts(f, 1))
 
     def test_modules_can_add_to_the_same_card(self):
-        one = types.SimpleNamespace(CARDS={'a': dict(name='甲', look=1, zone=3, line='嗯', moments=[('x', '一')])})
-        two = types.SimpleNamespace(CARDS={'a': dict(name='甲', look=1, zone=3, line='嗯', moments=[('y', '二')])})
-        self.assertEqual([('x', '一'), ('y', '二')], people.collect([one, two, types.SimpleNamespace()])['a']['moments'])
-        self.assertEqual([('x', '一')], one.CARDS['a']['moments'])
+        one = {'a': dict(name='甲', look=1, zone=3, line='嗯', moments=[('x', '一')])}
+        two = {'a': dict(name='甲', look=1, zone=3, line='嗯', moments=[('y', '二')])}
+        self.assertEqual([('x', '一'), ('y', '二')], people.collect([one, two, {}])['a']['moments'])
+        self.assertEqual([('x', '一')], one['a']['moments'])
 
 
 if __name__ == '__main__':

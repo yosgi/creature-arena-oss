@@ -13,8 +13,8 @@ The texts are here, the drawing is in web/town_games.js and web/town.js.
 from math import atan2, cos, dist, hypot, pi, sin
 from random import Random
 
-from world import town_map
 from creatures.field_data import FORMS
+from world import town_map
 
 GATHER = 6  # seconds to wait for the friend
 READY = 2.2  # time to read the rules before a solo round

@@ -1,4 +1,6 @@
-"""谁在说话（web/speakers.js）：每个人的颜色看得清、同一场里分得开，名字认得准，头像不留空。"""
+"""Who is speaking (web/speakers.js): every colour is readable, people of one scene can be told
+apart, names are recognised, and no portrait is missing.
+"""
 import itertools
 import json
 import re
@@ -10,13 +12,13 @@ from pathlib import Path
 from transport.resources import FILES
 
 WEB = Path(__file__).parents[1] / 'web'
-BOX = '#20383f'      # 对话框的底色（style.css 的 #storyDialogue）
-# 会在同一段故事里说话的人；加新剧情时把名单写进来，就会一起核对。
+BOX = '#20383f'  # background of the dialogue box (#storyDialogue in style.css)
+# People who talk in the same scene. Add the cast of a new story here to have it checked as well.
 SCENES = ('乔叔 海音 电龙 小穗', '阿牧 阿响 小芒 海音', '棉婆婆 老杜 团嫂 小豆', '铃野 小穗', '阿穗 阿麦 阿枫',
           '水君 拉普拉斯 黑衣人', '栖婆婆 双弹瓦斯 槐叔 雾见 海音', '海生婶 老船工 阿满 黑衣人头目 黑衣人',
           '小穗 豆包 阿影', '木伯 铁叔 小棠 秋嫂 暖婆婆 岚', '绯婆婆 阿禄 阿谷 孩子 旅人 九尾',
           '林知夏 糖饼婆婆 小画家 坐过站的爷爷')
-# 三种色弱看到的颜色（Machado 2009，完全缺失）。
+# What the three kinds of colour blindness see (Machado 2009, complete loss).
 SIGHT = {
     'normal': ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
     'deutan': ((.367322, .860646, -.227968), (.280085, .672501, .047413), (-.011820, .042940, .968881)),
@@ -122,7 +124,8 @@ class Wiring(unittest.TestCase):
             self.assertIn('./speakers.css', (WEB/page).read_text())
 
     def test_only_one_table(self):
-        # 名字对外观的表只在 speakers.js 里，别处再写一份就会对不上。
+        # The table from names to looks exists only in speakers.js; a second copy would get out of
+        # step.
         self.assertIsNone(re.search(r'residentLook', (WEB/'field.js').read_text()))
 
 

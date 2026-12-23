@@ -1,10 +1,14 @@
-"""战后结算的逐只成长清单：谁拿了经验、谁升级、谁进化、谁卡在等级上限。"""
+"""The growth list after a battle: who got experience, who levelled up, who evolved and who is at
+the cap.
+"""
 import unittest
 
-from battle.encounter import member, reward, curve
-from creatures.growth import BENCH_SHARE, scaled_xp, SPECIES
-from field.journey import NO_XP, share_rule
-from field.wild import Field, LINES, HOME
+from battle.encounter import curve, member, reward
+from creatures.field_data import LINES
+from creatures.growth import BENCH_SHARE, SPECIES, scaled_xp
+from field.rewards import NO_XP, share_rule
+from field.wild import Field
+from world.regions import HOME
 
 
 def party(f, i, mons):
@@ -31,7 +35,8 @@ class ResultGrowth(unittest.TestCase):
 
     def test_wild_rows_bench_cap_and_evolution(self):
         f = self.f
-        # 0 号离进化（Lv.5）只差 1 点经验；1 号在队里没上场；2 号已到 0 枚徽章的上限 Lv.10。
+        # Number 0 needs one more point to evolve at Lv.5, number 1 is in the team but did not
+        # fight, and number 2 is at the cap of Lv.10 without badges.
         lead = member('charmander', 4, 9)
         lead['xp'] = curve('charmander')[4] - 1
         party(f, 0, [lead, member('squirtle', 3, 9), member('bulbasaur', 10, 9, cap=10)])
@@ -40,13 +45,14 @@ class ResultGrowth(unittest.TestCase):
         rows = res['growth']
         self.assertEqual([r['slot'] for r in rows], [0, 1, 2])
         top, bench, full = rows
-        # 领队：上场、升到 Lv.5、进化。
+        # The lead fought, reached Lv.5 and evolved.
         self.assertTrue(top['lead'] and top['fought'])
-        self.assertEqual((top['old'], top['form'], top['prior'], top['level']), ('charmander', 'charmeleon', 4, 5))
+        self.assertEqual((top['old'], top['form'], top['prior'], top['level']),
+                         ('charmander', 'charmeleon', 4, 5))
         self.assertTrue(top['levelled'] and top['evolved'])
         self.assertEqual(f.books[0][0]['form'], 'charmeleon')
         self.assertEqual(f.players[0]['lead'], 'charmeleon')
-        # 没上场：拿跟队经验，正好是 reward(share=BENCH_SHARE) 的结果，且少于全额。
+        # Did not fight: gets exactly reward(share=BENCH_SHARE), less than the full amount.
         self.assertFalse(bench['fought'])
         expect = reward(bench_before, foe, LINES['squirtle'], 10, BENCH_SHARE)
         self.assertEqual(f.books[0][1], expect)
@@ -54,20 +60,21 @@ class ResultGrowth(unittest.TestCase):
         base = SPECIES.get(foe['key'], (None, 50 + 5 * foe['rank']))[1]
         self.assertGreater(bench['gained'], 0)
         self.assertLessEqual(bench['gained'], scaled_xp(base, foe['level'], 3))
-        # 上限：不加经验，标出 capped，并提示要徽章。
+        # At the cap: no experience, marked capped, with a hint about badges.
         self.assertEqual(full['gained'], 0)
         self.assertTrue(full['capped'])
         self.assertFalse(full['levelled'])
         self.assertIn('徽章', res['capHint'])
         self.assertEqual(res['cap'], 10)
-        # 经验条数据：之前/之后的经验、本级起点、升级所需。
+        # Data of the bar: experience before and after, start of the level, and what the next one
+        # needs.
         self.assertEqual(top['bar'][0], lead['xp'])
         self.assertEqual(top['bar'][3], f.books[0][0]['xp'])
         self.assertEqual(top['bar'][4], curve('charmander')[4])
         self.assertIsNone(full['bar'][5])
         self.assertEqual(res['rule'], share_rule())
         self.assertIn('跟队经验', res['rule'])
-        # 旧字段保持原样。
+        # Older fields stay as they were.
         self.assertEqual(res['after']['form'], 'charmeleon')
         self.assertEqual(res['teammates'], [])
 
@@ -83,7 +90,8 @@ class ResultGrowth(unittest.TestCase):
         _, res = self.wild_win()
         books = [dict(m) for m in f.books[0]]
         first = f.view(0)
-        # 再看一次（重连、重绘）是同一份结算；重复结束对战不会再发经验。
+        # Looking again after a reconnect or redraw gives the same result; ending the battle twice
+        # pays nothing more.
         self.assertEqual(f.view(0), first)
         self.assertEqual(first['id'], res['id'])
         f.finish(0, 'victory')
@@ -92,7 +100,7 @@ class ResultGrowth(unittest.TestCase):
         f.act(0, 'ok', None)
         self.assertIsNone(f.results[0])
         self.assertEqual(f.books[0], books)
-        # 下一场是新的编号。
+        # The next battle has a new number.
         self.ident -= 1
         _, again = self.wild_win()
         self.assertNotEqual(again['id'], res['id'])
@@ -119,14 +127,15 @@ class ResultGrowth(unittest.TestCase):
         f.finish(0, 'A')
         a, b = f.results
         self.assertNotEqual(a['id'], b['id'])
-        self.assertEqual([(r['key'], r['fought']) for r in a['growth']], [('charmander', True), ('squirtle', False)])
+        self.assertEqual([(r['key'], r['fought']) for r in a['growth']],
+                         [('charmander', True), ('squirtle', False)])
         self.assertEqual([(r['key'], r['fought']) for r in b['growth']],
                          [('pichu', True), ('eevee', True), ('mareep', False)])
         for i, res in enumerate(f.results):
             for r in res['growth']:
                 self.assertEqual(f.books[i][r['slot']]['xp'] - r['bar'][0], r['gained'])
                 self.assertGreater(r['gained'], 0)
-        # 一边关掉结算不影响另一边。
+        # Closing the result on one side does not affect the other.
         f.act(0, 'ok', None)
         self.assertIsNone(f.results[0])
         self.assertIs(f.results[1], b)

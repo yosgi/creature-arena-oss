@@ -1,4 +1,6 @@
-"""标题页先选模式（单人 / 同屏双人 / 好友联机）。Run with python3 -m unittest -v test_modes.py."""
+"""The title page asks for the mode first: solo, two on one screen, or online with a friend. Run
+with python3 -m unittest -v test_modes.py.
+"""
 import json
 import re
 import shutil
@@ -28,7 +30,8 @@ class ModeFunctions(unittest.TestCase):
 
     def test_save_modes_including_old_saves(self):
         got = self.run_js(self.STORE + "return ['SSSSSSSS','CCCCCCCC','FFFFFFFF','LLLLLLLL','QQQQQQQQ'].map(c=>m.saveMode(c,read))")
-        # 2P 留过钥匙的就是同屏，后来从单人页打开过也不变；其余没有记录的不猜，记录坏了当作没有。
+        # A world where 2P left a key is a couch world, even if it was opened from the solo page
+        # later. Others without a record are not guessed, and a broken record counts as none.
         self.assertEqual(got, ['solo', 'couch', 'friends', 'couch', ''])
 
     def test_couch_title_never_offers_saves_player_two_cannot_enter(self):
@@ -60,7 +63,7 @@ class ModeFunctions(unittest.TestCase):
         self.assertIn("'Key" + keys['2'] + "'", second)
 
     def test_couch_key_names_match_the_real_bindings(self):
-        # 界面上写的键（pad.js）要和 couch.js 真正听的键一致：每个座位逐个对。
+        # The keys shown by pad.js must be the ones couch.js listens to, for every seat.
         script = "import {COUCH_KEYS} from %s;console.log(JSON.stringify(COUCH_KEYS))" % json.dumps((WEB/'pad.js').as_uri())
         names = json.loads(subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, check=True).stdout)
         couch = (WEB/'couch.js').read_text()
@@ -68,7 +71,8 @@ class ModeFunctions(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         for seat, row in zip('12', rows):
             for name, shown in names[seat].items():
-                bind = {'L3': 'start'}.get(name, name.lower())  # 键盘没有 L3，菜单走 start
+                # a keyboard has no L3, the menu is on start
+                bind = {'L3': 'start'}.get(name, name.lower())
                 codes = re.search(r"\b%s: (\[[^\]]+\]|'\w+')" % bind, row).group(1)
                 self.assertIn({'Tab': "'Tab'", '回车': "'Enter'"}.get(shown, "'Key%s'" % shown), codes, (seat, name))
 
@@ -84,7 +88,7 @@ class SoloBattleKeys(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         solo, onpad, one, two, keys = json.loads(done.stdout)
         self.assertEqual([onpad, one, two], ['ABXY', 'FGRT', 'KLIO'])
-        # 牌面上写的键，按下去就是那张牌：A 换人、B 护盾不变。
+        # The key written on a card plays that card; A for switching and B for the shield stay.
         self.assertEqual([keys[k.lower()] for k in solo], ['a', 'b', 'x', 'y'])
 
 
@@ -98,9 +102,10 @@ class ModeWiring(unittest.TestCase):
     def test_solo_save_opened_in_couch_moves_to_the_single_page(self):
         game = (WEB/'game.js').read_text()
         self.assertIn('if (couchSeat && data.solo) return leaveCouch()', game)
-        # replace：留在历史里的话，按「返回」会回到同屏页又被送走，出不来。
+        # replace: if it stayed in the history, "back" would return to the couch page and be sent
+        # on again, with no way out.
         self.assertTrue("parent.location.replace(pageUrl('./', parent.location.search) + '#' + id)" in game)
-        # 同屏与否只看 2P 的钥匙，不能凭打开它的页面来记。
+        # Only the key of 2P tells whether it is a couch world, not the page that opened it.
         self.assertNotRegex(game, r"remember\('wild\.mode\.[^\n]*'couch'")
 
 

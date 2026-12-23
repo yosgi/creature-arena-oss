@@ -4,7 +4,9 @@ from ipaddress import IPv4Interface
 from unittest.mock import patch
 
 from aiohttp.test_utils import TestClient, TestServer
+
 from transport.lan import LocalNetwork
+
 from server import make_app
 
 
@@ -54,7 +56,8 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             generate.assert_called_once_with(NETWORK.origin + '/#' + code)
         self.assertEqual((await self.regular.get(path)).status, 404)
         self.assertEqual((await self.local.get('/invite/test.png')).status, 404)
-        other = await self.regular.ws_connect('/room', origin=str(self.regular.make_url('/')).rstrip('/'))
+        other = await self.regular.ws_connect(
+            '/room', origin=str(self.regular.make_url('/')).rstrip('/'))
         await other.send_json({'code': code})
         self.assertIn('error', await other.receive_json(timeout=2))
         guest = await self.local.ws_connect('/room', origin='http://' + HOST)

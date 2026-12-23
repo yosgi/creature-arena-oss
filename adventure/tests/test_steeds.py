@@ -1,4 +1,6 @@
-"""陆地坐骑（烈焰马）：上下、手感、跳栅栏、过门、自己下来、两个人同坐、铃野教的那一圈、存档。"""
+"""The land mount (Rapidash): getting on and off, handling, jumping fences, doors, when it lets
+riders down, two riders, Suzuno's lesson, and saves.
+"""
 import json
 import math
 import subprocess
@@ -7,16 +9,18 @@ import unittest
 from collections import deque
 from pathlib import Path
 
-from stories import reins as reins_story
-from activities import steeds
-from field.journey import TRACKS
-from activities.mounts import NEED, RIDES, facing, public
-from world.regions import FENCES, GATES, MAPS, OUTDOORS, PASSABLE, REGION_IDS, TOWN, Z, cell, center, clear, sign_landing
-from stories.reins import FLAGS, RANCH, STEED, TEACHER
-from field.signs import sign_center
+from activities.mount_rules import NEED, RIDES, public
 from activities.steeds import JUMPS
-from test_mounts import field, put, restored, run, saved_room, write_save
-from test_mounts import give as add
+from field.signs import sign_center
+from stories import reins as reins_story
+from stories.reins import FLAGS, RANCH, STEED, TEACHER
+from world.places import TRACKS
+from world.regions import (
+    FENCES, GATES, MAPS, OUTDOORS, PASSABLE, REGION_IDS, TOWN, Z, cell, center, clear,
+    sign_landing,
+)
+
+from test_mounts import field, give as add, put, restored, run, saved_room
 
 MEADOW, WIND, WOODS, BAY = Z('windmill_meadow'), Z('north_wind'), Z('fog_woods'), Z('shipwreck_bay')
 GYM = Z('room.wind_gym')
@@ -66,10 +70,12 @@ class Riding(unittest.TestCase):
         f.act(0, 'interact', {'ride': 'on', 'id': 'land'})
         r = f.players[0]['ride']
         self.assertEqual('on', r['ph'])
-        self.assertGreater(math.dist(r['glide'], r['at']), 60)       # 从远处跑过来，不是凭空冒出来
+        # it runs up from afar instead of appearing
+        self.assertGreater(math.dist(r['glide'], r['at']), 60)
         run(f, 1.6)
         self.assertEqual('ride', r['ph'])
-        self.assertEqual('ride', f.players[1]['ride']['ph'])          # 单人的同伴坐在后面
+        # in solo play the companion sits behind
+        self.assertEqual('ride', f.players[1]['ride']['ph'])
         self.assertIn(['off', ''], does(f))
         x = r['at'][0]
         run(f, .3, axis=(-1, 0))
@@ -94,7 +100,7 @@ class Riding(unittest.TestCase):
         run(f, 1.4, axis=(-1, 0))
         x = r['at'][0]
         run(f, .2)
-        self.assertGreater(r['v'], 60)                                # 滑一段，不是立刻钉住
+        self.assertGreater(r['v'], 60)  # it slides a little instead of stopping dead
         run(f, 1)
         self.assertEqual((1, 0), (r['rear'], r['v']))
         self.assertTrue(20 < x-r['at'][0] < 110, x-r['at'][0])
@@ -115,7 +121,7 @@ class Riding(unittest.TestCase):
         r = up(f)
         run(f, 1.2, axis=(-1, 0))
         run(f, .05, axis=(1, 0))
-        self.assertGreater(abs(r['a']), 2)                            # 没有一下子掉头
+        self.assertGreater(abs(r['a']), 2)  # no sudden turn
         run(f, 1.4, axis=(1, 0))
         self.assertLess(abs(r['a']), .2)
         self.assertGreater(r['v'], 60)
@@ -142,7 +148,7 @@ class Riding(unittest.TestCase):
 
     def test_water_and_land_do_not_mix(self):
         f = horse(z=TOWN, at=(20, 34))
-        self.assertIsNone(f.mount_ready(0))                           # 烈焰马不下水
+        self.assertIsNone(f.mount_ready(0))  # Rapidash does not enter water
         r = up(f)
         for _ in range(4):
             run(f, 1, axis=(0, 1))
@@ -183,7 +189,9 @@ class Refused(unittest.TestCase):
         self.assertTrue(f.notices[0])
 
     def test_an_allowed_warp_always_goes(self):
-        """石碑边上每个能骑到的位置：查过能去，就一定过去，不会下了马又说离得太远。"""
+        """Every place beside a signpost that can be reached on horseback: when the check says yes
+        the warp works, instead of getting off and then being too far away.
+        """
         f = horse()
         f.story_regions = lambda: set(range(OUTDOORS))
         r = up(f)
@@ -215,7 +223,9 @@ class Refused(unittest.TestCase):
 
 class Jumping(unittest.TestCase):
     def test_every_low_thing_lands_on_ground_you_can_walk_to(self):
-        """每一处能跳的，两边落脚的格子都走得到路牌；跳不跳都不会被关住，也抄不了剧情的近路。"""
+        """At every jump both landing cells lead to the signpost: jumping never locks anyone in
+        and is no shortcut past the story.
+        """
         f = horse()
         for z, cells in JUMPS.items():
             main = f.dry_land(0, z)
@@ -234,7 +244,7 @@ class Jumping(unittest.TestCase):
             self.assertGreater(tried, 0, REGION_IDS[z])
 
     def test_props_leave_a_way_round(self):
-        """走路的人从每一处矮栅栏旁边都绕得过去，不用走太远。"""
+        """Walkers get around every low fence without a long detour."""
         for z, cells in JUMPS.items():
             for x, y in cells:
                 for a, b in (((x-1, y), (x+1, y)), ((x, y-1), (x, y+1))):
@@ -286,7 +296,9 @@ class Jumping(unittest.TestCase):
         self.assertGreaterEqual(cell(r['at'])[0], 25)
 
     def test_the_audit_finds_nothing_on_two_maps(self):
-        """全部地图用 walk_audit.py 查；这里只跑两张小的，免得它坏了没人知道。"""
+        """walk_audit.py checks all maps; two small ones run here, so that nobody misses it
+        breaking.
+        """
         import walk_audit
         for rid in ('orchard_slope', 'mist_pines'):
             stuck, cut, jumps, bad = walk_audit.audit_land(Z(rid), walk_audit.land_field())
@@ -323,7 +335,7 @@ def steps(z, a, b):
 
 
 class ByItself(unittest.TestCase):
-    """该下来的时候自己下来，出来以后它还在。"""
+    """It lets its rider down when it should, and is still there on coming out."""
     def test_a_door_near_and_far(self):
         for at in ((29, 30), (25, 40)):
             f = horse(at=at)
@@ -335,7 +347,7 @@ class ByItself(unittest.TestCase):
             self.assertIsNone(p.get('ride'))
             self.assertIsNone(f.players[1].get('ride'))
             run(f, 40)
-            self.assertEqual(RANCH, p['moor']['z'])                  # 在屋里待再久也等着
+            self.assertEqual(RANCH, p['moor']['z'])  # it waits however long one stays indoors
             f.cross(0, GATES[GYM][0])
             run(f, 1)
             self.assertIn('moor', p)
@@ -403,7 +415,8 @@ class ByItself(unittest.TestCase):
         self.assertEqual('farm_dog', f.panel[0][0])
         run(f, 1)
         self.assertIsNone(f.players[0].get('ride'))
-        self.assertEqual('farm_dog', f.panel[0][0])                  # 下来没把刚打开的话关掉
+        # getting off did not close the talk that just opened
+        self.assertEqual('farm_dog', f.panel[0][0])
 
     def test_a_panel_a_fight_and_a_teleport(self):
         f = horse()
@@ -459,7 +472,8 @@ class ByItself(unittest.TestCase):
         f.offline[0] = True
         f.act(0, 'move', center(10, 23))
         run(f, 1.5)
-        self.assertEqual(('ride', 0), (r['ph'], r['v']))             # 停在原地等，回来接着骑
+        # it waits on the spot, and riding goes on afterwards
+        self.assertEqual(('ride', 0), (r['ph'], r['v']))
         self.assertTrue(clear(f.players[0]['pos'], RANCH, f.walls(0, RANCH)), r)
         x = r['at'][0]
         f.offline[0] = False
@@ -479,7 +493,9 @@ class Together(unittest.TestCase):
         return f, r
 
     def test_the_back_rider_warps_or_stays_on(self):
-        """后座的人传送：能去就只有自己过去，前座照样骑；去不了就还坐在后面。"""
+        """The back seat warps: if possible only they leave and the front seat rides on; otherwise
+        they stay seated.
+        """
         sx, sy = sign_center(RANCH)
         gone = 0
         for dx in range(-40, 41, 16):
@@ -632,7 +648,8 @@ class Lesson(unittest.TestCase):
             run(f, 1.6)
             r = f.players[0]['ride']
             self.assertEqual(1, r['lent'])
-            self.assertNotIn(STEED, self.ids(f))                      # 骑走了，原地不再画一匹
+            # ridden away, so no second one is drawn at its place
+            self.assertNotIn(STEED, self.ids(f))
             if not solo:
                 f.act(1, 'interact', {'ride': 'join'})
                 run(f, 1.5)
@@ -649,11 +666,12 @@ class Lesson(unittest.TestCase):
             f.panel[:] = [None, None]
             run(f, 24)
             self.assertIn(STEED, self.ids(f))
-            self.assertIn(TEACHER, self.ids(f))                       # 她还在旁边看着
+            self.assertIn(TEACHER, self.ids(f))  # she is still watching nearby
             f.players[0]['region'] = TOWN
             f.tick(.05)
             put(f, 0, RANCH, 27, 32)
-            self.assertEqual({STEED}, self.ids(f))                    # 再来时她回道馆了，马还在
+            # on the next visit she is back at the gym and the horse is still there
+            self.assertEqual({STEED}, self.ids(f))
             put(f, 0, RANCH, 24, 33)
             self.talk(f, STEED)
             run(f, 1.6)
@@ -688,7 +706,7 @@ class Lesson(unittest.TestCase):
         self.talk(f)
         put(f, 1, RANCH, 27, 32)
         self.assertEqual([], self.talk(f, cmd=None, i=1)['buttons'])
-        f.farm_resolve(1, TEACHER, 'ride')
+        f.reins_resolve(1, TEACHER, 'ride')
         self.assertIsNone(f.players[1].get('ride'))
 
     def test_the_friend_without_the_badge_sees_nobody(self):
@@ -696,7 +714,7 @@ class Lesson(unittest.TestCase):
         self.assertEqual((reins_story.STORY, set()), (self.ids(f, 0), self.ids(f, 1)))
 
     def test_saves_from_before_still_meet_her(self):
-        """以前赢过道馆的存档里没有这些记录，读进来她照样在。"""
+        """A save with an earlier gym win has none of these records; she is there after loading."""
         with tempfile.TemporaryDirectory() as folder:
             r = saved_room(Path(folder))
             f = r.game.field
@@ -712,7 +730,7 @@ class Lesson(unittest.TestCase):
 
 
 class Client(unittest.TestCase):
-    """客户端的字和按键：不用浏览器，直接跑 mounts.js / steeds.js。"""
+    """Texts and keys of the client: run mounts.js and steeds.js directly, without a browser."""
     @classmethod
     def setUpClass(cls):
         cls.index = dict(mounts=public(), forms=dict(rapidash='烈焰马', ponyta='小火马', lapras='拉普拉斯', gyarados='暴鲤龙', magikarp='鲤鱼王', pidgey='波波'))
@@ -748,12 +766,12 @@ class Client(unittest.TestCase):
           const page=(book,trip={})=>{ M.ridesPage(body,index,book,trip,pic); return body.innerHTML }
           out([page([]),page([{form:'rapidash',walked:999,ridden:320,level:30},{form:'lapras',level:20,walked:20}],{reins:true}),page([{form:'rapidash',ridden:50,released:1,level:9}]),
             M.ridesKey(index,[{form:'rapidash',walked:3}],{}),M.ridesKey(index,[{form:'rapidash',walked:4}],{})])""")
-        self.assertNotIn('烈焰马', r[0])                                # 没骑过的不剧透
+        self.assertNotIn('烈焰马', r[0])  # never ridden, so nothing is given away
         self.assertEqual(3, r[0].count('？？？'))
         self.assertIn('一起跑过 320 步', r[1])
         self.assertIn('铃野的缰绳', r[1])
         self.assertIn('再一起走 %d 步' % (NEED-20), r[1])
-        self.assertIn('一起跑过 50 步', r[2])                          # 放生了，走过的路还记着
+        self.assertIn('一起跑过 50 步', r[2])  # released, but the distance walked is remembered
         self.assertNotEqual(r[3], r[4])
 
     def test_the_button_does_not_jump_out_or_push_others_away(self):
@@ -762,14 +780,19 @@ class Client(unittest.TestCase):
           out([on[0].value,go(null,null,on,null,true,1000),go(null,null,on,null,false,1200),go(null,null,on,null,false,1500),go('interact',null,on,'fish',true,2000),go('interact','duel',on,'talk',true,2100),
             go(null,null,off,null,false,3000),go('interact',null,off,'door',true,3100),go('interact','challenge',off,null,true,3200),go('challenge','throw',off,null,true,3300)])""")
         self.assertEqual({'ride': 'on', 'id': 'land'}, r[0])
-        self.assertEqual([None, None, []], r[2])                      # 刚说完话，连按不会一脚踩上马
+        # right after a talk, pressing again does not get on the horse at once
+        self.assertEqual([None, None, []], r[2])
         self.assertEqual(['ride', None, [['rideMain', '骑上烈焰马']]], r[3])
-        self.assertEqual(['interact', 'rideSide', [['rideSide', '骑上烈焰马']]], r[4])      # 不抢钓鱼
-        self.assertEqual(['interact', 'duel', []], r[5])               # 不抢邀请对战
+        # does not take the key from fishing
+        self.assertEqual(['interact', 'rideSide', [['rideSide', '骑上烈焰马']]], r[4])
+        # does not take the key from a battle invitation
+        self.assertEqual(['interact', 'duel', []], r[5])
         self.assertEqual(['ride', 'rideSide', [['rideMain', '下马'], ['rideSide', '摸摸烈焰马']]], r[6])
         self.assertEqual(['interact', 'rideSide', [['rideSide', '下马']]], r[7])
-        self.assertEqual(['interact', 'rideSide', [['rideSide', '下马']]], r[8])   # 身边有两件事也下得来
-        self.assertEqual(['challenge', 'throw', []], r[9])             # 骑着也能投球，不顶掉
+        # with two other things nearby one can still get off
+        self.assertEqual(['interact', 'rideSide', [['rideSide', '下马']]], r[8])
+        # balls can be thrown while riding, and this key stays free for it
+        self.assertEqual(['challenge', 'throw', []], r[9])
 
     def test_the_horse_has_its_own_icons(self):
         r = self.node("""const pick=d=>M.pickRide({primary:null,chip:null},M.offers(index,{trip:{mount:{do:d}}}),null,false,1e9).map(([k,o])=>[o.label,o.icon,o.quiet])

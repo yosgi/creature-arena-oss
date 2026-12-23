@@ -1,19 +1,20 @@
-"""野外的细节：摆的东西放得下、不挡原来的地点，身边的小事够得着、离得开，两个人都能用，存档不会卡在里面。"""
+"""Small details of the wild: props fit and do not block places, small things are in reach and can
+be left again, both trainers can use them, and loading never leaves anyone stuck in one.
+"""
 import json
 import subprocess
 import tempfile
 import unittest
-from collections import Counter
 from pathlib import Path
 
-from world import map_detail as D
 from activities import map_play as P
-from rooms import saves
-from field.journey import SPOTS
 from activities.life import HOUR, PEOPLE, PIERS
-from world.regions import GATES, MAPS, OUTDOORS, SIGNS, Z, center, clear, neighbours
-from rooms.room import Room
 from activities.skills import BY_ZONE
+from rooms import saves
+from rooms.room import Room
+from world import map_detail as D
+from world.places import SPOTS
+from world.regions import GATES, MAPS, SIGNS, Z, center, clear, neighbours
 
 WEB = Path(__file__).parents[1] / 'web'
 
@@ -62,7 +63,9 @@ class Tables(unittest.TestCase):
 
 
     def test_every_map_draws_by_day_and_night_with_people_walking_about(self):
-        """把每片地图从头到尾画一遍（画布是假的）：不报错，同一时刻两个镜头画出来的一样，坐标都是数。"""
+        """Draw every map from end to end on a fake canvas: no errors, two cameras at the same
+        time draw the same, and every coordinate is a number.
+        """
         maps = [[n, D.look(n), MAPS[Z(n)]['rows']] for n in D.PROPS]
         plays = {n: [dict(id=k, x=s['at'][0], y=s['at'][1], n=1, ago=1) for k, s in P.SPOTS.items() if s['z'] == Z(n)] for n in D.PROPS}
         js = f'''import * as M from {json.dumps((WEB / 'map_detail.js').as_uri())}
@@ -131,7 +134,7 @@ class Playing(unittest.TestCase):
         self.f.interact(i, {'play': key})
 
     def test_both_seats_offer_the_prompt(self):
-        """秋千有两块板，站到哪一块底下都该有按钮。"""
+        """The swing has two boards, and there is a button below either of them."""
         self.f.players[0].update(region=Z('windmill_meadow'))
         row = next(r for r in self.f.play_view(0)['play'] if r['id'] == 'mead_swing')
         self.assertEqual([-2, 1], row['wide'])
@@ -248,7 +251,7 @@ class PlayingAlone(Playing):
     solo = True
 
     def test_two_players_take_two_seats_and_a_full_seat_says_so(self):
-        """单人：同伴坐到旁边，你起身它也起身。"""
+        """Solo: the companion sits down beside you and gets up when you do."""
         f = self.f
         self.go('mead_picnic', 1, 30)
         self.use('mead_picnic', 0)

@@ -1,15 +1,17 @@
-"""M1a 成长地基：按徽章的等级上限、按家族的进化门槛、10 级以后的属性成长、传说档位、显示名层。"""
+"""Growth rules: level cap by badges, evolution requirements by family, growth of attributes past
+level 10, tiers of legends, and display names.
+"""
 import unittest
 from unittest.mock import patch
 
-from creatures import growth
-from creatures import display_names
-from creatures import field_data
-from creatures.growth import level_cap, requirements, stat_multiplier, legend_level, CAP_BY_BADGES, MAX_LEVEL
-from battle.encounter import member, reward, curve, capped
-from creatures.field_data import LINES, FORMS, unit
-from field.journey import SPOTS
+from battle.encounter import capped, curve, member, reward
+from creatures import display_names, field_data, growth
+from creatures.field_data import FORMS, LINES, unit
+from creatures.growth import (
+    CAP_BY_BADGES, MAX_LEVEL, legend_level, level_cap, requirements, stat_multiplier,
+)
 from field.wild import Field
+from world.places import SPOTS
 
 WILD = dict(key='mareep', rank=1, level=10)
 
@@ -31,7 +33,7 @@ def grind(mon, cap, foe=WILD, times=60):
 
 class Cap(unittest.TestCase):
     def test_cap_per_badge_band(self):
-        # 第 4.1 节：0–1 枚 10（现状），之后 13/16/18/20/23/26/29，四天王通关 30。
+        # 10 with 0 or 1 badges, then 13/16/18/20/23/26/29, and 30 after the final four.
         self.assertEqual([10, 10, 13, 16, 18, 20, 23, 26, 29], [level_cap(n) for n in range(9)])
         self.assertEqual(29, level_cap(12))
         self.assertEqual(30, level_cap(8, champion=True))
@@ -51,7 +53,7 @@ class Cap(unittest.TestCase):
         self.assertEqual((1, 10), (f.badge_count(0), f.level_cap(0)))
         win_badges(f, 0, 'wind')
         self.assertEqual((2, 13), (f.badge_count(0), f.level_cap(0)))
-        # 精英、霸主不算徽章；徽章按人算。
+        # Elites and bosses are not badges, and badges count per trainer.
         win_badges(f, 0, 'bay', 'elite9')
         self.assertEqual(2, f.badge_count(0))
         self.assertEqual(10, f.level_cap(1))
@@ -76,14 +78,16 @@ class Cap(unittest.TestCase):
         self.assertEqual([10, 11, 12, 13], sorted(set(levels)))
 
     def test_over_cap_partner_keeps_its_xp(self):
-        # 招来的 14 级传说在 13 级上限下不涨经验，也不掉级。
+        # A legend that joined at level 14 gains nothing under a cap of 13, and loses no level
+        # either.
         legend = dict(member('mew', 14, 0), form='mew')
         after = reward(legend, WILD, LINES['mew'], 13)
         self.assertEqual((14, legend['xp']), (after['level'], after['xp']))
 
     def test_field_growth_uses_cap(self):
         f = field()
-        f.books[0][0] = dict(member(f.books[0][0]['key'], 10, 9), form=LINES[f.books[0][0]['key']][-1])
+        f.books[0][0] = dict(member(f.books[0][0]['key'], 10, 9),
+                             form=LINES[f.books[0][0]['key']][-1])
         f.grow(0, 0, dict(WILD, level=12))
         self.assertEqual(10, f.books[0][0]['level'])
         win_badges(f, 0, 'tide', 'wind')
@@ -103,18 +107,24 @@ class Cap(unittest.TestCase):
 
 class Thresholds(unittest.TestCase):
     def test_existing_families_keep_5_10(self):
-        # 第一、二章的家族（含第二章沿用的波波、走路草等）在 progression.json 里单独配置，其余（已有家族）一律 5/10。
-        # 第三、四章借用的物种（毽子草、喇叭芽、呆呆兽……）同样按本章的等级带单独配置；第五章（穿山鼠、电击怪……）也是。
-        from creatures.field_data import CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_EVOLUTION, CHAPTER4_EVOLUTION, CHAPTER5_EVOLUTION
+        # Families of chapters one and two (including the reused Pidgey and Oddish) have their own
+        # requirements in progression.json, and so do the species borrowed by chapters three to
+        # five (Hoppip, Bellsprout, Slowpoke, Sandshrew, Electabuzz...). Every other family uses
+        # 5/10.
+        from creatures.field_data import (CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_EVOLUTION,
+                                          CHAPTER4_EVOLUTION, CHAPTER5_EVOLUTION)
         for key in LINES:
             if (key in CHAPTER1_SPECIES or key in CHAPTER2_SPECIES or key in CHAPTER3_EVOLUTION
-                    or key in CHAPTER4_EVOLUTION or key in CHAPTER5_EVOLUTION):continue
+                    or key in CHAPTER4_EVOLUTION or key in CHAPTER5_EVOLUTION):
+                continue
             self.assertEqual((5, 10), requirements(key), key)
         self.assertEqual((11,), requirements('hollowbadger'))
         self.assertEqual((12,), requirements('crimsonhart'))
-        self.assertEqual({'alleyhound': (13,), 'steamsnail': (13,), 'pidgey': (12, 18), 'oddish': (12, 18),
-                          'diglett': (14,), 'magnemite': (14,), 'venonat': (13,)},
-                         {k: requirements(k) for k in CHAPTER2_SPECIES if k in growth.FAMILY_REQUIREMENTS})
+        self.assertEqual({'alleyhound': (13,), 'steamsnail': (13,), 'pidgey': (12, 18),
+                          'oddish': (12, 18), 'diglett': (14,), 'magnemite': (14,),
+                          'venonat': (13,)},
+                         {k: requirements(k) for k in CHAPTER2_SPECIES
+                          if k in growth.FAMILY_REQUIREMENTS})
         mon = member('charmander', 4, 9)
         mon = reward(mon, dict(WILD, level=6), LINES['charmander'], 10)
         self.assertEqual((5, 'charmeleon'), (mon['level'], mon['form']))
@@ -128,7 +138,7 @@ class Thresholds(unittest.TestCase):
             self.assertEqual((16, 'charmeleon'), (mon['level'], mon['form']))
             mon = grind(mon, 30, dict(WILD, level=30), times=200)
             self.assertEqual((30, 'charizard'), (mon['level'], mon['form']))
-        # 其他家族不受影响。
+        # Other families are not affected.
         self.assertEqual((5, 10), requirements('squirtle'))
         self.assertEqual((5, 10), requirements('charmander'))
 
@@ -158,7 +168,7 @@ class Legends(unittest.TestCase):
             for badges in (0, 1):
                 self.assertEqual(10, legend_level(key, 10, badges), key)
         self.assertEqual(14, legend_level('mew', 10, 2))
-        # 凤王 2 枚徽章档是 13 级（探针：14 级时单人胜率只有 33%）。
+        # Ho-Oh is level 13 with two badges (measured: at 14 a solo player only wins 33%).
         self.assertEqual(13, legend_level('ho-oh', 10, 5))
         self.assertEqual(10, legend_level('raikou', 10, 8))
         self.assertEqual(10, legend_level('mew', 10, None))
@@ -174,7 +184,7 @@ class Legends(unittest.TestCase):
         self.assertEqual(10, f.spot_level(1, mew))
         self.assertEqual(10, f.spot_level(0, SPOTS['suicune']))
         self.assertEqual(9, f.spot_level(0, SPOTS['wind']))
-        # 对战里的传说用发起人的档位。
+        # A legend in battle uses the tier of whoever started it.
         f.begin_trial(0, 'mew', False)
         self.assertEqual(14, f.fights[0].foe['level'])
         self.assertEqual(10, SPOTS['mew']['level'])
@@ -185,11 +195,12 @@ class Legends(unittest.TestCase):
         win_badges(f, 0, 'tide', 'wind')
         f.flags['school'] = 'x'
         f.now = 0
-        f.life.offset = 22*20      # 夜里梦幻才出来
+        f.life.offset = 22*20  # Mew only appears at night
         f.players[0].update(region=SPOTS['mew']['z'])
         spots = {s['id']: s for s in f.spots_for(0, SPOTS['mew']['z'])}
         self.assertEqual(14, spots['mew']['level'])
-        self.assertEqual(10, {s['id']: s for s in f.spots_for(1, SPOTS['mew']['z'])}['mew']['level'])
+        self.assertEqual(10, {s['id']: s
+                              for s in f.spots_for(1, SPOTS['mew']['z'])}['mew']['level'])
 
 
 class DisplayNames(unittest.TestCase):

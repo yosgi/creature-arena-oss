@@ -1,16 +1,20 @@
-"""牧场的日常小故事：三段都能走完、谢礼各发一次、存档能续上、不碰阿响的主线。"""
+"""Everyday stories on the ranch: all three can be finished, each gift is given once, saves
+continue, and the main story about Axiang is untouched.
+"""
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from rooms import saves
 from activities.life import HOUR
-from field.journey import SPOTS
-from stories.ranch_life import (BLANKET, BOARD, COUNTED, DAIRYMAID, DOG, DOG_HOME, EWE, HEARD, KITE, KITE_KID, LETTER, LOOKS, RANCH,
-                        REPLY, ROPE, SCENERY, SHEPHERD, STORY, WEAVER, WOOL)
-from world.regions import MAPS, center, clear
+from rooms import saves
 from rooms.room import Room
+from stories.ranch_life import (
+    BLANKET, BOARD, COUNTED, DAIRYMAID, DOG, DOG_HOME, EWE, HEARD, KITE, KITE_KID, LETTER,
+    LOOKS, RANCH, REPLY, ROPE, SCENERY, SHEPHERD, STORY, WEAVER, WOOL,
+)
+from world.places import SPOTS
+from world.regions import MAPS, center, clear
 
 
 class RanchLifeTests(unittest.TestCase):
@@ -66,7 +70,7 @@ class RanchLifeTests(unittest.TestCase):
 
     def test_dog_counts_the_twelfth_sheep(self):
         self.assertEqual([], self.talk(DOG)['buttons'])
-        self.assertEqual([], self.talk(EWE)['buttons'])          # 还没听老杜讲过
+        self.assertEqual([], self.talk(EWE)['buttons'])  # has not heard it from Old Du yet
         self.talk(SHEPHERD)
         self.assertIn(HEARD, self.f.flags)
         self.talk(EWE, 'take')
@@ -79,7 +83,7 @@ class RanchLifeTests(unittest.TestCase):
         dog = self.spot(DOG)
         self.assertEqual(DOG_HOME, (dog['x'], dog['y']))
         self.assertTrue(clear(center(*DOG_HOME), RANCH))
-        self.assertEqual([], self.talk(DOG)['buttons'])          # 搬过去以后还能走近看看
+        self.assertEqual([], self.talk(DOG)['buttons'])  # can still be visited after it moved
 
     def test_kite_letter_is_answered_the_next_day(self):
         for how in ('fly', 'mail'):
@@ -109,7 +113,7 @@ class RanchLifeTests(unittest.TestCase):
         self.f.resolve(0, [point['ticket'], 'mail'])
         flags = dict(self.f.flags)
         coins, bags = list(self.f.life.coins), json.dumps(self.f.life.bags)
-        self.f.resolve(0, [point['ticket'], 'mail'])             # 同一张面板再发一次
+        self.f.resolve(0, [point['ticket'], 'mail'])  # send the same panel again
         self.f.farm_resolve(0, KITE_KID, 'fly')
         self.assertEqual((flags, coins, bags), (self.f.flags, self.f.life.coins, json.dumps(self.f.life.bags)))
         self.f.players[0]['pos'] = center(5, 40)

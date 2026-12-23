@@ -1,22 +1,28 @@
-"""雾松林《数到十》：手记被叼走、三次捉迷藏、闹着玩的对战、一起数到十、两种结局、再玩一局、存档和旧存档。"""
+""""Count to ten" in the misty pines: the stolen journal, three rounds of hide and seek, the
+playful battle, counting together, both endings, another round, and new and old saves.
+"""
 import json
 import tempfile
 import unittest
 
-from stories import school
-from field.journey import SPOTS, TRACKS
-from world.regions import GATES, OUTDOORS, Z, center, route
-from stories.school import (AREA, BELL, BLUE_DOOR, BOARD, CARDS, COUNTED, DESKS, DONE, EARS_TALK, END, END_DAY, FOREST, FOUND, FRAMES,
-                          FRAME_X, GHOST, HAUNT, HOME_TALK, KEEPER, LAST_DOOR, LIGHT, PHOTO, PLAYED, SCHOOL, SHUT, SPOT_KEYS, START, STAY,
-                          STOLEN_TALK, SWING, TOGETHER, TREE, WHERE, WINDOWS)
 from rooms.session import Adventure
+from stories import school
+from stories.school import (
+    BELL, BLUE_DOOR, BOARD, CARDS, COUNTED, DESKS, DONE, EARS_TALK, END, END_DAY, FOREST, FOUND,
+    FRAME_X, GHOST, HAUNT, HOME_TALK, KEEPER, LIGHT, PHOTO, PLAYED, SCHOOL, SHUT, SPOT_KEYS,
+    START, STAY, STOLEN_TALK, SWING, TOGETHER, TREE,
+)
+from world.places import SPOTS, TRACKS
+from world.regions import GATES, Z, center, route
+
 from test_saves import restored, room
 
 ELSEWHERE = Z('windmill_meadow')
 
 
 def ready(f):
-    f.tide_story.update(active=True, accepted=True, met=True, heard=True, choice=['keep', 'keep'], opening=[True, True])
+    f.tide_story.update(active=True, accepted=True, met=True, heard=True, choice=['keep', 'keep'],
+                        opening=[True, True])
     for i in (0, 1):
         f.panel[i] = None
 
@@ -156,7 +162,8 @@ class Opening(Helpers):
     def test_theft_holds_both_then_talks_and_never_removes_data(self):
         f = self.f
         f.keep(0, 'x', '旧的一页', '还在')
-        before = json.dumps([f.keepsakes, f.log[0][:1], [sorted(s) for s in f.signs]], ensure_ascii=False)
+        before = json.dumps([f.keepsakes, f.log[0][:1], [sorted(s) for s in f.signs]],
+                            ensure_ascii=False)
         for i in (0, 1):
             self.put(i, (BLUE_DOOR[0]+i, BLUE_DOOR[1]+2), FOREST)
         self.tick()
@@ -169,7 +176,8 @@ class Opening(Helpers):
         self.assertEqual([self.panel(0), self.panel(1)], [STOLEN_TALK]*2)
         self.assertIn('小青：「我的手记！」', f.actions(0)['text'])
         self.assertTrue(self.view()['stolen'])
-        self.assertEqual(json.dumps([f.keepsakes, f.log[0][:1], [sorted(s) for s in f.signs]], ensure_ascii=False), before)
+        self.assertEqual(json.dumps([f.keepsakes, f.log[0][:1], [sorted(s) for s in f.signs]],
+                                    ensure_ascii=False), before)
 
     def test_leaving_gives_the_notebook_back_per_player(self):
         self.steal()
@@ -471,7 +479,8 @@ class Saves(Helpers):
             return restored(r.path).game.field
 
     def test_every_stage_survives_a_reload(self):
-        for step in (self.steal, self.find_desk, self.find_frame, self.find_shadow, self.duel, self.count):
+        for step in (self.steal, self.find_desk, self.find_frame, self.find_shadow, self.duel,
+                     self.count):
             step()
             f = self.reload(fresh=False)
             self.assertEqual(f.school_stage(), self.f.school_stage())
@@ -485,7 +494,9 @@ class Saves(Helpers):
         self.assertTrue(f.open_track(DONE))
 
     def test_old_win_can_still_take_the_ghost_along_or_leave_it(self):
-        """旧版打赢了、还没邀请的存档（试玩版曾把它读成「留下来看门」）：两种结局都还能选。"""
+        """An old save with a win but no invitation (a preview version read it as "stays to guard
+        the door") can still choose either ending.
+        """
         for flags in ({DONE: school.NOTE}, {DONE: school.NOTE, END: STAY, END_DAY: 1}):
             for cmd in (TOGETHER, STAY):
                 f = self.reload(lambda f: f.flags.update(flags))
@@ -494,10 +505,12 @@ class Saves(Helpers):
                     f.school_choose(i, cmd)
                 self.assertEqual(cmd, f.school_stage())
                 self.assertEqual(cmd == TOGETHER, f.shared_story_claimed(GHOST))
-                self.assertEqual(int(cmd == TOGETHER), sum(m.get('bond') == GHOST for b in f.books for m in b))
+                self.assertEqual(int(cmd == TOGETHER),
+                                 sum(m.get('bond') == GHOST for b in f.books for m in b))
 
     def test_a_ghost_left_as_keeper_stays_the_keeper(self):
-        f = self.reload(lambda f: f.flags.update({DONE: school.NOTE, COUNTED: '1', END: STAY, END_DAY: 1}))
+        f = self.reload(lambda f: f.flags.update({DONE: school.NOTE, COUNTED: '1', END: STAY,
+                                                  END_DAY: 1}))
         self.assertEqual(STAY, f.school_stage())
         self.assertTrue(f.school_visible(KEEPER))
 

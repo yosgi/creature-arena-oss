@@ -7,8 +7,8 @@ or investigate: each player chooses for themselves.
 - After their battles the two leaders judge it differently; with both badges there is a talk
 between all three at the old tree.
 - The second rival duel appears at the root bridge once both gyms are won, and its real result is
-recorded. Only a duel started there counts (Trial.rival2, see journey.request). Afterwards the two
-part for a while: each gets a different hint, and in solo play the rival cannot be asked for a
+recorded. Only a duel started there counts (Trial.rival2, see Challenges.request). Afterwards the
+two part for a while: each gets a different hint, and in solo play the rival cannot be asked for a
 duel. The AI companion still joins cooperative battles, so solo play is never stuck.
 - The stele king: collecting and reading the three rubbings ends the sandstorm and weakens it, but
 it can be fought at once.
@@ -19,14 +19,16 @@ gyms per player.
 not explained.
 - Story state is shared by the world, the journal is per player. Entry points catch their own
 exceptions: tick, act and restore must not raise from here.
-journey calls register() while building its tables, so journey is not imported at the top of this
-module.
 """
 import copy
 import logging
 import math
 
+from stories.episode import Episode
+from world.places import SPOTS
 from world.regions import GYM_ROOMS, Z
+from world.sky import SKY_START, weather_at
+from world.sky import RAIN as RAIN
 
 GYMS = ('sandstone', 'deepwood')
 GLYPHS = ('glyph0', 'glyph1', 'glyph2')
@@ -47,7 +49,6 @@ LEGEND_STAY = 300
 # After rain: it rained within this many seconds and has stopped. Morning: 5 to 10 o'clock game
 # time.
 AFTER_RAIN = 900
-RAINY = ('小雨', '阵雨', '雷雨')
 
 
 def fresh_state():
@@ -110,9 +111,9 @@ LEGEND_WAIT = ('雨水还挂在叶尖上。古树下那棵会走路的树看了�
 SOLO_BACK = '劲敌从峡谷回来了，背包上多了几道划痕。「我回来了。下一站，一起走？」'
 
 
-def register(j):
-    """Register places, inscription clues and texts of chapter three in the tables of `j`."""
-    spot = j.spot
+def register(places):
+    """Register places, inscription clues and texts of chapter three in the shared tables."""
+    spot = places.spot
     # The two gyms. rec is the recommended level used by balance_report.py.
     spot('sandstone', Z('room.sandstone_gym'), *GYM_ROOMS['room.sandstone_gym']['stage'], '沙岩道馆',
          'gym', 'terrarch', 15, terrain='sand', ally='dunedelver', bench=['dunedelver', 'ekans'],
@@ -120,7 +121,7 @@ def register(j):
     spot('deepwood', Z('room.deepwood_gym'), *GYM_ROOMS['room.deepwood_gym']['stage'], '深林道馆',
          'gym', 'mossmound', 15, terrain='grass', ally='skiploom', bench=['skiploom', 'barkling'],
          bench_level=14, power=1.6, badge='深林徽章', rec=15)
-    j.AFTER.update({
+    places.AFTER.update({
         'sandstone': ('宿岩把沙岩徽章放进你手心。「回廊口那只不肯比赛的陶俑兵？它天生就不是那块料。'
                       '别勉强它，也别在它身上浪费时间。」'),
         'deepwood': ('苔衣摘下一枚深林徽章。「回廊口那只不肯上场的陶俑兵，不是不行，是还没想好。'
@@ -128,7 +129,7 @@ def register(j):
         'stele': '碑王蛇缓缓盘回石台，鳞片上的文字换成了一行新的图案，像是记下了你的名字。',
         'elderheart': '千年心木的根轻轻动了动，一片带金属光泽的叶子落进你手心。它又慢慢地往林子深处挪了一步。',
     })
-    j.DETAIL.update({
+    places.DETAIL.update({
         'sandstone': '馆主宿岩放下手里的毛刷。「石头生来就是石头，我只看它本来是什么。三只轮流上，让我看看你们的底子。」',
         'deepwood': '馆主苔衣把一盆刚浇过水的树苗挪到窗台上。「你的伙伴想上场吗？想的话，我们就开始。」',
         'stele': '回廊最深处的石台上，盘着一条巨大的石蛇。它每呼吸一次，回廊里就卷起一阵沙暴，鳞片上的文字跟着变换。',
@@ -141,17 +142,17 @@ def register(j):
     for n, (x, y, name) in enumerate([(18, 12, '北边石环的碑文'), (46, 30, '东南石环的碑文'),
                                       (14, 31, '西南石环的碑文')]):
         spot(GLYPHS[n], Z('wind_stones'), x, y, name)
-    j.CLUES.update({
+    places.CLUES.update({
         'glyph0': '「沙从北边来，」第一段碑文这样写，「它睡着的时候，回廊里起风。」',
         'glyph1': '「念出它的名字，」第二段碑文这样写，「它就记得自己是谁。」',
         'glyph2': '「风停的时候，太阳会照进回廊。」第三段碑文的最后一个字被沙磨平了。',
     })
-    j.STEPS['stele'] = list(GLYPHS)
+    places.STEPS['stele'] = list(GLYPHS)
     # The legend Elderheart appears on a morning after rain once both gyms are won
     # (Field.ch3_legend_ready).
-    j.LEGENDS['elderheart'] = ('雨后的古树', '雨水还挂在叶尖上。古树下站着一棵会走路的树，根是金属色的，树干中间有一圈发光的木纹。')
-    spot('elderheart', Z('elder_heart'), 38, 21, j.LEGENDS['elderheart'][0], 'legend', 'elderheart',
-         18, terrain='grass', ally='heartsprout', power=1.5, rec=18)
+    places.LEGENDS['elderheart'] = ('雨后的古树', '雨水还挂在叶尖上。古树下站着一棵会走路的树，根是金属色的，树干中间有一圈发光的木纹。')
+    spot('elderheart', Z('elder_heart'), 38, 21, places.LEGENDS['elderheart'][0], 'legend',
+         'elderheart', 18, terrain='grass', ally='heartsprout', power=1.5, rec=18)
     # Story places.
     spot('reluctant', Z('sand_halls'), 40, 37, '不肯比赛的陶俑兵', 'story', 'terracot')
     spot('buoy', Z('sand_halls'), 22, 32, '半埋的旧浮标', 'story')
@@ -161,10 +162,35 @@ def register(j):
     spot('taiyi', Z('room.deepwood_gym'), x+3, y, '馆主苔衣', 'story', trainer=8)
     spot('heart_talk', Z('elder_heart'), 27, 24, '古树下的两张折凳', 'story')
     spot('rival2', Z('elder_heart'), 50, 24, '根桥', 'story')
+    places.GYM_DIALOGUE.update({
+        'sandstone': [('宿岩', '年轻时我打碎过馆里最大的一块试石，得意了整整一年。后来才看懂，裂纹早就在那儿。'),
+                  ('宿岩', '我现在教的是先看清，再出手。别急着证明你有多大力气。')],
+    })
+    places.gym_staff('sandstone', 'room.sandstone_gym', 'sand', [
+         ('砾青', 'dunemole', 12,
+          '踩过石板的声音很诚实。你重心在哪儿，我一听就知道。'),
+         ('岑石', 'dunedelver', 14,
+          '馆主说我太急。你数到三我再出手……一、二，三！')])
+    places.GYM_DIALOGUE.update({
+        'deepwood': [('苔衣', '我把第一枚徽章挂在苗圃里了。刚来的伙伴听见金属响会害怕，后来倒常趴在它下面睡觉。'),
+                 ('苔衣', '我希望来到这儿的伙伴，连说“今天不想打”也可以。你和伙伴都准备好了，再来吧。')],
+    })
+    places.gym_staff('deepwood', 'room.deepwood_gym', 'grass', [
+         ('苔米', 'skiploom', 12,
+          '别踩我刚补好的小苗。对战输了可以再来，小苗可没有第二条命。'),
+         ('柚枝', 'barkling', 14,
+          '我每天记下伙伴肯不肯上场。今天它在本子上盖了三个爪印。')])
+    places.SETTLED.update({
+        'glyph0': '拓下了北边石环的碑文。',
+        'glyph1': '拓下了东南石环的碑文。',
+        'glyph2': '拓下了西南石环的碑文。',
+        'stele': '三段碑文念完，回廊里的沙暴停了。阳光从顶上的裂缝照了进来，碑王蛇慢慢睁开了眼睛。',
+    })
+    places.VERBS.update(dict.fromkeys(GLYPHS, '拓下碑文'))
 
 
 class ChapterThree:
-    """Mixed into wild.Field after Expedition. Public entry points never raise."""
+    """Mixed into Field. Public entry points never raise."""
 
     def init_ch3(self):
         self.ch3 = fresh_state()
@@ -224,15 +250,15 @@ class ChapterThree:
 
     def ch3_legend_window(self):
         """Morning (5 to 10) and the rain has just stopped (within AFTER_RAIN seconds)."""
-        if not 5 <= self.life.hour(self.now) < 10 or self.sky in RAINY:
+        if not 5 <= self.life.hour(self.now) < 10 or self.sky in RAIN:
             return False
-        return any(self.sky_at(self.now-t) in RAINY for t in range(30, AFTER_RAIN+1, 30))
+        return any(self.sky_at(self.now-t) in RAIN for t in range(30, AFTER_RAIN+1, 30))
 
     def ch3_legend_ready(self):
         """Whether Elderheart is at the old tree, once for the whole world: someone has both gyms
         and the time is right, or this appearance is not over yet.
         It stays until the end of the day, at least LEGEND_STAY seconds, so that it does not
-        vanish during a battle. Who may challenge it is checked per player (journey.actions).
+        vanish during a battle. Who may challenge it is checked per player (legend_gate).
         """
         try:
             if not any(self.ch3_both(i) for i in self.ch3_seats()):
@@ -248,12 +274,10 @@ class ChapterThree:
             return False
 
     def sky_at(self, t):
-        """Weather at time t, from the same cycle as journey.start_weather."""
-        from field.journey import SKY_START, weather_at
+        """Weather at time t, from the same cycle as field/weather.py."""
         return weather_at(self.life.offset+t-SKY_START)[2]
 
     def ch3_panel(self, i, key, ticket):
-        from field.journey import SPOTS
         try:
             text, buttons, form = self._ch3_panel(i, key)
         except Exception:
@@ -447,3 +471,53 @@ class ChapterThree:
         except Exception:
             logging.exception('Bad chapter three save data; story reset')
             self.init_ch3()
+
+
+def legend_gate(field, i, key, ticket):
+    """Elderheart is checked per trainer: it needs both gyms of this chapter, even if the friend
+    already has them.
+    """
+    if key != 'elderheart' or field.ch3_both(i):
+        return None
+    s = SPOTS[key]
+    return dict(ticket=ticket, id=key, title=s['name'], text=LEGEND_WAIT, buttons=[],
+                form=s['form'], level=field.spot_level(i, s))
+
+
+def clues(field, i, key, text, buttons, found):
+    # The inscription needs all three rubbings, but the battle is always available (harder in the
+    # sandstorm).
+    if found == len(GLYPHS):
+        buttons.append(['help', '念出三段碑文'])
+        return text
+    if found:
+        return text+'　碑文 '+str(found)+' / '+str(len(GLYPHS))
+    return text+'\n石台边缘刻着一行小字：「碑文在风里。」也许和地面上的石阵有关。'
+
+
+def visible(field, key):
+    return None if key == 'stele' else field.ch3_visible(key)
+
+
+EPISODE = Episode(
+    'chapter3', ChapterThree,
+    register=register,
+    places=frozenset(STORY | {'stele'}),
+    talks=frozenset(STORY),
+    visible=visible,
+    gate=legend_gate,
+    clues=clues,
+    legends={'elderheart': lambda f: f.ch3_legend_ready()},
+    after_battle=lambda f, trial, outcome: f.ch3_after_trial(trial, outcome),
+    beside=True,
+    panel=lambda f, i, key, ticket: f.ch3_panel(i, key, ticket),
+    resolve=lambda f, i, key, cmd: f.ch3_resolve(i, key, cmd),
+    start=lambda f: f.init_ch3(),
+    tick=lambda f, dt: f.tick_ch3(),
+    view=lambda f, i, z: f.ch3_view(i),
+    decorate=lambda f, i, spots: f.ch3_decorate(i, spots),
+    chapter=3,
+    chapter_goals=lambda f, i: [f.ch3_goal_spot(i, k) for k in f.ch3_goals(i)],
+    save_key='chapter3',
+    save=lambda f: f.ch3_state(),
+    load=lambda f, value: f.load_ch3(value))

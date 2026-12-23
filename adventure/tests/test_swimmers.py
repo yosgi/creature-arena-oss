@@ -1,14 +1,16 @@
-import json, math, unittest
+import json
+import math
+import unittest
 from collections import Counter
 from random import Random
 
 from activities import fishing
-from world import swimmers
-from creatures.field_data import FORMS, FAMILY, LINES, partner_rarity
 from activities.fishing import outcome
-from world.regions import MAPS, Z
+from creatures.field_data import FAMILY, FORMS, LINES
+from field.catalog import WORLD
 from transport.resources import FILES
-from field.wild import WORLD
+from world import swimmers
+from world.regions import MAPS, Z
 
 LAKE = Z('starfall_lake')
 
@@ -21,7 +23,8 @@ class Swimmers(unittest.TestCase):
                 for wide in (1, .84):
                     x = s['x']+.5+math.cos(math.radians(n))*s['rx']*wide
                     y = s['y']+.5+math.sin(math.radians(n))*s['ry']*wide
-                    self.assertEqual('~', rows[int(y)][int(x)], (s['form'], round(x, 1), round(y, 1)))
+                    self.assertEqual('~', rows[int(y)][int(x)],
+                                     (s['form'], round(x, 1), round(y, 1)))
 
     def test_every_fish_can_be_drawn_caught_and_raised(self):
         for s in swimmers.SCHOOLS:
@@ -30,7 +33,8 @@ class Swimmers(unittest.TestCase):
             self.assertIn(key, FAMILY)
             self.assertIn(s['tier'], fishing.RANKS)
             for form in LINES[key]:
-                self.assertTrue(any(f'/{p}{form}Walk.png' in FILES for p in ('wild_', '')) or key == 'dratini', form)
+                self.assertTrue(any(f'/{p}{form}Walk.png' in FILES for p in ('wild_', ''))
+                                or key == 'dratini', form)
         self.assertEqual(WORLD['swimmers'], json.loads(json.dumps(swimmers.SCHOOLS)))
 
     def test_day_and_night_schools(self):

@@ -14,11 +14,9 @@ CARDS = {
 such as 'ampharos'.
 - zone: a zone id ('ranch') or the index from regions.Z(...); decides the order of the cards.
 - flag: a key in flags, or one of the extra ones from facts() below.
-CARDS of every module that provides a parent class of wild.Field is collected automatically. When
-several modules use the same id, the first card counts and the moments are joined. A card appears
-after its first moment.
+A story passes its table as `cards` of its Episode. When several stories use the same id, the first
+card counts and the moments are joined. A card appears after its first moment.
 """
-import sys
 from functools import lru_cache
 
 from world.regions import Z
@@ -29,10 +27,11 @@ ROUTE = [Z(k) for k in ('tide_town', 'windmill_meadow', 'ranch', 'starfall_lake'
                         'maple_bridge')]
 
 
-def collect(modules):
+def collect(tables):
+    """Join the CARDS tables of the stories, ordered by zone."""
     cards = {}
-    for module in modules:
-        for key, card in getattr(module, 'CARDS', {}).items():
+    for table in tables:
+        for key, card in table.items():
             if key in cards:
                 cards[key]['moments'] += list(card['moments'])
             else:
@@ -47,9 +46,8 @@ def collect(modules):
 
 @lru_cache(maxsize=1)
 def cards():
-    from field.wild import Field
-    return collect(dict.fromkeys(sys.modules[c.__module__] for c in Field.__mro__
-                                 if c is not object))
+    from stories.registry import EPISODES
+    return collect(episode.cards for episode in EPISODES)
 
 
 def catalog():

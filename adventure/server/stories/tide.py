@@ -5,7 +5,9 @@ own errand and choice.
 from copy import deepcopy
 from math import dist
 
-from stories.dragon_photo import DRAGON_SPOTS, OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
+from stories.dragon_photo import OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
+from stories.episode import COMMON, Episode
+from stories.lamplight import LAMP_KEY, LAMP_ROOMS
 from world.regions import OUTDOORS, ROOMS, TOWN, Z, center
 
 
@@ -243,7 +245,6 @@ class TideStory(DragonPhoto):
         return dict(point, dialogue=dialogue)
 
     def tide_badge_ready(self, i):
-        from field.journey import LAMP_KEY, LAMP_ROOMS
         return (self.seen[i].get('lamplight') != 'done' and LAMP_KEY <= self.finds[i]
                 and len(self.finds[i] & LAMP_ROOMS) >= 4 and 18 <= self.life.hour(self.now) < 21)
 
@@ -379,3 +380,77 @@ CARDS = {
         ('road_method', 'flute', '听见竹笛，伸了个懒腰，自己让开了。'),
     ]),
 }
+
+
+def panel(field, i, key, ticket):
+    return field.tide_point(i, key, ticket) if field.tide_story['active'] else None
+
+
+def resolve(field, i, key, cmd):
+    if not field.tide_story['active']:
+        return COMMON
+    field.tide_resolve(i, key, cmd)
+
+
+def ask_gate(field, i, key, ticket):
+    """Haiyin knows whom Ampharos waits for: ask her before anything else at the gym."""
+    story = field.tide_story
+    if (not story['active'] or key not in ('tide', 'tide_rematch') or not story['met']
+        or story['heard'] or not field.tide_seen_gym()):
+        return None
+    return dict(ticket=ticket, id=key, title='馆主海音', text='「你们想问灯塔下的电龙吧？」',
+                buttons=[['ask_dragon', '打听电龙的事情']], form='', level=0)
+
+
+def after_battle(field, trial, outcome):
+    story = field.tide_story
+    if (not story['active'] or trial.site['id'] != 'tide' or outcome != 'A' or not story['met']
+        or story['heard']):
+        return
+    story['heard'] = True
+    for seat in ([0] if field.solo else [0, 1]):
+        field.record(seat, '海音说：电龙的训练家一周前出海，至今没有回来。')
+    for seat in trial.seats:
+        if field.results[seat]:
+            field.results[seat]['tideStory'] = True
+    field.want_save = True
+
+
+def crossed(field, i, origin, z):
+    """Leaving for the meadow for the first time, the two talk about where to go next."""
+    if (origin == TOWN and z == MEADOW and field.tide_story['active'] and field.tide_seen_gym()
+        and not field.tide_story['departure'][i]):
+        field.tide_open(i, 'tide_departure')
+
+
+def load(field, value):
+    field.load_tide_story(value)
+    if not field.tide_story['active']:
+        return
+    for i in ([0] if field.solo else [0, 1]):
+        if not field.tide_story['opening'][i] and field.players[i]['region'] == TOWN:
+            field.tide_open(i, 'tide_opening')
+
+
+EPISODE = Episode(
+    'tide', TideStory,
+    talks=frozenset(STORY_SPOTS),
+    panels={key: TOWN for key in STORY_SPOTS},
+    dismiss=lambda f, i: f.tide_dismiss(i),
+    panel=panel,
+    resolve=resolve,
+    gate=ask_gate,
+    commands={'ask_dragon': lambda f, i, key: f.tide_reveal(i)},
+    talk=lambda f, i, resident: f.tide_talk(i, resident),
+    start=lambda f: f.init_tide_story(),
+    after_battle=after_battle,
+    results={'tideStory': lambda f, i, value: f.tide_reveal(i)},
+    opens=lambda f: ({MEADOW} if f.tide_seen_gym() and any(f.tide_story['choice']) else set()),
+    crossed=crossed,
+    view=lambda f, i, z: dict(dragonPhoto=f.dragon_photo()),
+    later_goal=lambda f, i: f.tide_goal(i),
+    goal_location=lambda f, i, key: f.tide_goal_location(key),
+    save_key='tideStory',
+    save=lambda f: f.tide_state(),
+    load=load,
+    cards=CARDS)

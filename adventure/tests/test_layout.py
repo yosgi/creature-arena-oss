@@ -1,38 +1,54 @@
-"""地图上的互动点要分开：对战地点、住户、路牌、门不能挤在一起（玩家反馈「NPC 和霸主站在一块，按钮抢来抢去」）。
+"""Things to interact with must keep apart, so that battle places, residents, signposts and doors
+do not fight for the action key. All distances are Chebyshev distances in cells, as in
+regions.near_gate and spacing.CLEAR.
 
-距离一律用切比雪夫距离（格），和 regions.near_gate、spacing.CLEAR 一致：
-- 对战地点（霸主、道馆、精英藏身处、传说、约劲敌战的地方）和住户的站岗点、散步点、路牌至少 4 格；
-- 对战地点和其他地点、门、钓鱼栈桥、捷径口至少 3 格；
-- 其余互动点之间（地点、住户、路牌、门、栈桥、捷径口）至少 3 格，两个住户之间至少 2 格；
-- 住户在站岗点和散步点之间走的路离对战地点至少 3 格，停脚的地方离对战地点和门 spacing.REST 格以外。
-- 场景技能的障碍（小树、裂岩、大石头，连同大石头推开后的位置）离对战地点至少 3 格，离其他地点、住户、路牌至少 2 格；
-- 屋里的「查看物件」点（5, 2）离对战地点至少 3 格，离其他地点、住户至少 2 格（自助柜台就是那件物件，不比）。
-枫桥站里五处剧情点挤在 9×5 的屋子里，放不下 3 格的间距：只有 CRAMPED 里逐对列出的可以近一些，也不能少于 2 格。
+- Battle places (bosses, gyms, hiding places of elites, legends, rival duels) are at least 4 cells
+  from signposts and from where residents stand and stroll, and 3 cells from other places, doors,
+  fishing piers and shortcuts.
+- All other pairs are at least 3 cells apart, two residents at least 2.
+- The way of a resident between their two spots stays 3 cells from battle places, and where they
+  stop is outside spacing.REST of battle places and doors.
+- Obstacles of field skills (trees, cracked rocks, boulders and where they are pushed to) are at
+  least 3 cells from battle places and 2 from other places, residents and signposts.
+- The object to look at in a room (5, 2) is at least 3 cells from battle places and 2 from other
+  places and residents. The self-service counter is that object and is not compared.
+
+Maple Bridge station has five story places in a room of 9x5, too small for 3 cells. Only the pairs
+listed in CRAMPED may be closer, and never closer than 2.
 """
 import itertools
-import math
 import unittest
 from collections import deque
 from pathlib import Path
 
-from field import journey
-from field.journey import SPOTS, TRAILS, ROAD_AWAKE, STORM_SPOT
-from activities.life import PEOPLE, STROLLS, PIERS, PASSAGES, GOODS, Resident
-from world.regions import ROOMS, GATES, SIGNS, MAPS, OUTDOORS, REGION_IDS, STORM_ZONES, Z, center, cell, clear, neighbours
+from activities.life import GOODS, PASSAGES, PEOPLE, PIERS, STROLLS, Resident
 from activities.skills import BY_ZONE
 from field import spacing
-from field.spacing import battle_cells, no_rest, rest_spot, stroll_route, REST
+from field.spacing import REST, battle_cells, no_rest, rest_spot, stroll_route
+from field.trails import TRAILS
+from stories.homeland import STORM_SPOT
+from stories.meadow import ROAD_AWAKE
+from world import regions
+from world.places import SPOTS
+from world.regions import (
+    GATES, MAPS, OUTDOORS, REGION_IDS, ROOMS, SIGNS, STORM_ZONES, Z, cell, center, clear,
+    neighbours,
+)
 
-# 只有这间屋子允许非对战的剧情点彼此靠近（屋子太小）。对战地点在这里照样要守规矩。
+# Only this small room may have story places without a battle close together. Battle places keep
+# the rules here too.
 CRAMPED = set()
-# 废网与泉眼相邻，渡口仍留在可以骑乘的栈道上。
+# The old net is beside the spring, and the ferry stays on the boardwalk where one can ride.
 CRAMPED.update((Z('starfall_lake'),frozenset(pair)) for pair in
                [('lake_net','pier'),('lake_shore','spring'),('lake_shore','ford')])
-# 赤岩谷里不会同时出现的点：绯婆婆在的时候九尾只跟着她，旅人走了才留下纸条（valley_story.valley_visible）。
+# Places in the red rock valley that are never there at the same time: Ninetales only follows the
+# old woman while she is there, and the traveller's note is left after they went
+# (stories/valley.py valley_visible).
 NEVER_TOGETHER = {frozenset(pair) for pair in [('village', 'valley_granny'), ('valley_guest', 'valley_note')]}
-# CRAMPED 里的点对至少也要隔这么远。
+# Even the pairs in CRAMPED keep this distance.
 CRAMPED_FLOOR = 2
-# 这次挪过的点（地图分开那一轮）：除了间距，还要逐个确认落在能走、走得到的格子上。
+# Places that were moved to make room: besides the distance, check that each is on a free cell
+# that can be reached.
 MOVED_SPOTS = ['ho-oh', 'tide_rematch', 'lamplight', 'mew', 'nest', 'flute',
                'wind_rematch', 'spring', 'ford', 'letter_pile', 'suyan', 'taiyi', 'wujian', 'lan']
 MOVED_SIGNS = ['mist_pines', 'north_wind', 'ranch', 'starfall_lake', 'fog_woods']
@@ -43,7 +59,9 @@ def cheb(a, b):
 
 
 def reachable(z):
-    """从本区所有出入口出发、不砍树不推石头能走到的格子。"""
+    """Cells that can be reached from all exits of the zone without cutting trees or pushing
+    boulders.
+    """
     walls = {(o['x'], o['y']) for o in BY_ZONE[z]} if z < OUTDOORS else set()
     seen = {(g['x'], g['y']) for g in GATES[z] if clear(center(g['x'], g['y']), z, walls)}
     todo = deque(seen)
@@ -57,7 +75,9 @@ def reachable(z):
 
 
 def points():
-    """区域 → [(类别, 名字, 格子, 是不是对战点, 归属)]。归属相同的点（同一个地点的几处位置、同一个住户）之间不比。"""
+    """Zone -> [(kind, name, cell, is a battle place, owner)]. Places with the same owner, such as
+    several spots of one place or one resident, are not compared.
+    """
     out = {z: [] for z in range(len(REGION_IDS))}
     for k, s in SPOTS.items():
         z = s['z']
@@ -100,7 +120,7 @@ def points():
 
 
 def need(a, b):
-    """两点之间至少隔几格（0 = 不要求）。"""
+    """The least distance between two places in cells (0 = no rule)."""
     if {a[4],b[4]} == {'lake_net','spring'}:
         return 1
     if a[4] == b[4] or {a[4], b[4]} == {'tide', 'tide_rematch'} or {a[4], b[4]} == {'wind', 'wind_rematch'}:
@@ -111,13 +131,13 @@ def need(a, b):
             return 3
         return 2 if kinds & {'spot', 'npc', 'sign'} else 0
     if 'inspect' in kinds:
-        # 自助柜台就是屋里那件物件本身。
+        # The self-service counter is the object in the room.
         if 'counter' in (a[4], b[4]):
             return 0
         if a[3] or b[3]:
             return 3
         return 2 if kinds & {'spot', 'npc'} else 0
-    # 卡比兽本来就堵在麦田小径出口，解决后挪到路边。
+    # Snorlax blocks the exit of the wheat path on purpose and moves aside once it is solved.
     if {a[1], b[1]} == {'road','麦田小径'}:return 0
     if a[3] or b[3]:
         other = b[0] if a[3] else a[0]
@@ -125,14 +145,17 @@ def need(a, b):
     kinds = {a[0], b[0]}
     if kinds == {'npc'}:
         return 2
-    # 门、栈桥、捷径口本身都是地形，彼此靠近不算（路牌除外：不能立在门口）。
+    # Doors, piers and shortcuts are terrain and may be close to each other, except for signposts,
+    # which must not stand in a doorway.
     if kinds <= {'door', 'pier', 'passage', 'sign'} and kinds != {'sign', 'door'}:
         return 0
     return 3
 
 
 def walk_cells(pos, x, y, z):
-    """住户从 pos 走到 (x, y) 经过的所有格子（route 给的是拐点，中间按直线补齐）。"""
+    """Every cell a resident passes from pos to (x, y); route returns the corners, and straight
+    lines fill the rest.
+    """
     corners = [cell(pos)]+[cell(q) for q in stroll_route(pos, x, y, z)[::-1]]
     out = set(corners)
     for a, b in zip(corners, corners[1:]):
@@ -156,7 +179,8 @@ class Separation(unittest.TestCase):
         self.assertEqual([], bad)
 
     def test_battle_spots_are_clear_of_residents_and_signs(self):
-        # 对战地点 4 格以内没有住户的站岗点、散步点和路牌（上面的总表也管，这里单独写清楚）。
+        # No resident spot and no signpost within 4 cells of a battle place (also covered by the
+        # table above, but stated separately).
         for z, items in points().items():
             fights = [p for p in items if p[3]]
             others = [p for p in items if p[0] in ('npc', 'sign')]
@@ -174,8 +198,9 @@ class Separation(unittest.TestCase):
                     self.assertGreater(min(cheb(q, c) for c in path), REST, (person[0], q))
 
     def test_resident_door_legs_keep_off_battle_spots(self):
-        # 进出门（早上出门去站岗点、傍晚从站岗点或散步点回屋）也绕开对战地点：
-        # 门两格以内允许离对战地点 2 格（门边常常就挨着），其余地方要隔 REST 格以上，任何时候都不踩上去。
+        # Going out in the morning and home in the evening also keeps away from battle places: 2
+        # cells are fine within two cells of a door, which is often right beside one, elsewhere it
+        # has to be more than REST, and nobody ever steps on one.
         for n, person in enumerate(PEOPLE):
             z, x, y = person[3]
             door = (ROOMS[n][1], ROOMS[n][2]+1)
@@ -231,14 +256,16 @@ class Walkable(unittest.TestCase):
             z = person[3][0]
             for q in (person[3][1:], STROLLS[n]):
                 self.assertIn(tuple(q), reachable(z), person[0])
-        # 栈桥是水面格，站人的是它正上方那格。
+        # A pier is a water cell; people stand on the cell above it.
         for z, (x, y) in PIERS.items():
             self.assertEqual('~', MAPS[z]['rows'][y][x])
             self.assertIn((x, y-1), reachable(z), REGION_IDS[z])
 
 
 class RestingResidents(unittest.TestCase):
-    """软约束：就算以后有人把站岗点放到对战地点旁边，住户也会就近换一格停。"""
+    """A soft rule: even if someone puts a spot beside a battle place later, the resident stops at
+    a cell nearby instead.
+    """
 
     def test_rest_spot_moves_off_a_battle_ring(self):
         z = Z('ranch')
@@ -249,22 +276,23 @@ class RestingResidents(unittest.TestCase):
         self.assertLessEqual(cheb(q, (x, y)), REST+2)
 
     def test_resident_walk_ends_outside_the_ring(self):
-        r = Resident(6, 0, False)  # 阿牧在牧场
+        r = Resident(6, 0, False)  # Amu is on the ranch
         r.walk(*STORM_SPOT)
         self.assertTrue(r.waypoints)
         self.assertNotIn(cell(r.waypoints[0]), no_rest(r.z))
-        # 走去门口（入夜回屋）不改终点。
-        x, y = journey.ROOMS[6][1:3]
+        # Going to the door at nightfall keeps its destination.
+        x, y = regions.ROOMS[6][1:3]
         r.walk(x, y+1, stop=False)
         self.assertEqual(r.waypoints[0], center(x, y+1))
 
     def test_stroll_route_falls_back_when_boxed_in(self):
-        # 起点、终点都在雷公落点旁边：整圈绕不开就把圈缩小，不会卡住不动。
+        # Start and end are beside the landing place of Raikou: when the full circle cannot be
+        # avoided it shrinks, so nobody gets stuck.
         z = Z('ranch')
         x, y = STORM_SPOT
         path = stroll_route(center(x-1, y), x+1, y, z)
         self.assertTrue(path)
-        # 圈缩到只剩雷公落点本身：绕过去，但不踩上去。
+        # The circle is only the landing place itself: go around it without stepping on it.
         self.assertNotIn((x, y), walk_cells(center(x-1, y), x+1, y, z))
 
     def test_residents_spawn_at_their_posts(self):
@@ -278,7 +306,8 @@ class RestingResidents(unittest.TestCase):
 
 class OldSafari(unittest.TestCase):
     def test_no_lookbehind(self):
-        # 旧 Safari（16.4 以前）解析到后行断言就报错，引用它的整个客户端都打不开。
+        # Safari before 16.4 fails to parse a lookbehind, and then no part of the client that uses
+        # the file opens.
         web = Path(__file__).resolve().parents[1] / 'web'
         for f in sorted(web.glob('*.js')):
             code = [l for l in f.read_text(encoding='utf-8').splitlines() if not l.lstrip().startswith('//')]
@@ -292,7 +321,8 @@ class PartyPage(unittest.TestCase):
         return (self.WEB / name).read_text(encoding='utf-8')
 
     def test_no_pages_and_no_key_line(self):
-        # 队伍一屏放全，不翻页；面板底下不再写一行操作说明。
+        # The team fits on one screen without pages, and there is no line of instructions below
+        # it.
         self.assertIn('if (!flow) paginate(body, fieldUnits(body))', self.read('popup.js'))
         for f in ('game.js', 'style.css', 'tv.css'):
             text = self.read(f)
@@ -300,7 +330,8 @@ class PartyPage(unittest.TestCase):
             self.assertNotIn('L3 关闭', text, f)
 
     def test_the_cursor_walks_the_whole_list_first(self):
-        # 电脑箱在列表里滚动：滚出去的卡片和下面的「返回」位置重叠，往下要先走完卡片。
+        # The box scrolls inside its list. Cards that scrolled out overlap the "back" button
+        # below, so moving down has to go through the cards first.
         import json
         import subprocess
         script = '''

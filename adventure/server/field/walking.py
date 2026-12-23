@@ -1,0 +1,88 @@
+"""How the two trainers walk: by stick or path, following each other, and stopping."""
+import math
+
+from activities import shop
+from field.movement import (INDOOR_COMPANION_GAP, OUTDOOR_COMPANION_GAP, direction, round_corner,
+                            step_player, walk_speed)
+from stories.registry import hooks
+from world.regions import OUTDOORS, TILE, route, visible
+
+
+class Walking:
+    """Mixed into Field."""
+
+    def held(self, i):
+        """Whether a story keeps this trainer from acting and walking."""
+        return any(holds(self, i) for holds in hooks('holds'))
+
+    def stop(self, i):
+        line = self.life.lines[i]
+        if line and line['phase'] == 'fight':
+            # Story transfers and duel starts interrupt a fishing line: say so and give no catch.
+            self.notice(i, '钓线断了，它游走了。')
+        self.panel[i] = None
+        self.life.talk[i] = self.life.lines[i] = None
+        self.walk_to[i] = None
+        self.tracking[i] = None
+        self.axis[i] = None
+        self.dash[i] = False
+        self.paths[i].clear()
+        self.players[i]['moving'] = False
+
+    def tick_players(self, dt):
+        for i, p in enumerate(self.players):
+            if self.held(i) or any(sits(self, i) for sits in hooks('seated')) or p.get('ride'):
+                continue
+            x, y = p['pos']
+            z = p['region']
+            walls = self.walls(i, z)
+            if self.walk_to[i] and not self.paths[i]:
+                self.arrive(i)
+                continue
+            # The solo companion follows the player's run setting, so that she is not left behind.
+            run = (p.get('run', False) or self.dash[i]
+                   or bool(self.solo and i and self.players[0].get('run', False)))
+            speed = walk_speed(p['sneak'], run, self.life.sprint[i] > self.now)
+            if not p['sneak']:
+                speed *= shop.equipped(self, 0 if self.solo and i else i, 'speed', 1)
+            if self.tracking[i] is not None:
+                m = self.wild.get(self.tracking[i])
+                if not m or (math.dist(m['pos'], p['pos']) < 62 and visible(m['pos'], p['pos'], z)):
+                    self.stop(i)
+                elif not self.paths[i]:
+                    self.tracking[i] = None
+            path = self.paths[i]
+            if self.solo and i:
+                leader = self.players[0]
+                gap = INDOOR_COMPANION_GAP if z >= OUTDOORS else OUTDOOR_COMPANION_GAP
+                target = leader['pos']
+                same_region = z == leader['region']
+                distance = math.dist(p['pos'], target) if same_region else 0
+                if not same_region or (distance <= gap and visible(p['pos'], target, z, walls)):
+                    path.clear()
+                elif self.now >= self.brain:
+                    self.brain = self.now+.4
+                    if path or distance > gap+TILE or not visible(p['pos'], target, z, walls):
+                        self.paths[i] = path = route(p['pos'], target, z, True, walls)
+            elif (self.offline[i] and not self.fights[i] and not self.results[i]
+                  and self.now >= self.brain):
+                self.brain = self.now+.5
+                partner = self.players[1-i]
+                if z == partner['region'] and math.dist(p['pos'], partner['pos']) > 56:
+                    self.paths[i] = path = route(p['pos'], partner['pos'].copy(), z, True, walls)
+            steering = bool(self.axis[i] and self.axis[i][2] > self.now)
+            if steering:
+                dx, dy, _ = self.axis[i]
+                dx, dy = dx*speed*dt, dy*speed*dt
+            elif path:
+                u, v = path[-1]
+                scale = min(1, speed*dt/max(.01, math.hypot(u-x, v-y)))
+                dx, dy = (u-x)*scale, (v-y)*scale
+                if scale == 1:
+                    path.pop()
+            else:
+                p['moving'] = False
+                continue
+            slip = round_corner(x, y, dx, dy, z, walls) if steering else 0
+            x, y = step_player(x, y, dx, dy, z, walls, slip, steering)
+            p.update(pos=[x, y], face=direction(dx, dy), moving=True)

@@ -1,24 +1,29 @@
-"""第一章原创物种：素材齐全、名字不撞、能刷出能收服、进化线和性格都登记了。"""
+"""Original species of chapter one: art is complete, names are unique, they can spawn and be
+caught, and evolutions and temperaments are registered.
+"""
 import json
+import struct
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
-
-import struct
 try:
     from PIL import Image
-except ImportError:  # 部署机器没装 Pillow：尺寸和色彩模式从 PNG 文件头读，逐行内容检查跳过。
+# without Pillow on the build machine: read size and colour mode from the PNG header and skip the
+# check of the rows
+except ImportError:
     Image = None
 
 from creatures import field_data
 from battle.encounter import member, reward
-from creatures.field_data import (CHAPTER1_SPECIES, CHAPTER1_POOLS, CHAPTER1_EVOLUTION, CHAPTER1_TEMPER,
-                        FAMILY, FORMS, LINES, CATALOG, POOLS, WEIGHTS)
+from creatures.field_data import (CHAPTER1_SPECIES, CHAPTER1_POOLS, CHAPTER1_EVOLUTION,
+                                  CHAPTER1_TEMPER, FAMILY, FORMS, LINES, CATALOG, POOLS, WEIGHTS)
 from transport.resources import FILES, sprites
 from activities.skills import able
 from creatures.temperament import temper, TEMPERAMENTS
-from field.wild import Field, HOME, TOWN, WORLD
+from field.catalog import WORLD
+from field.wild import Field
+from world.regions import HOME, TOWN
 
 ROOT = Path(__file__).resolve().parents[2]
 PACK = json.loads((ROOT / 'data/chapter1/creatures.json').read_text())
@@ -28,7 +33,7 @@ EVOLVED = {'hollowbadger': 'cragbadger', 'crimsonhart': 'emberstag'}
 
 
 def other_forms():
-    """仓库里除第一章以外的全部形态（键、中英文名）。"""
+    """Every form in the repository outside chapter one (keys, Chinese and English names)."""
     forms = list(json.loads((ROOT / 'data/roster_001_151.json').read_text())['forms'])
     for path in json.loads((ROOT / 'data/roster_expansions.json').read_text())['packs']:
         if '/chapter1/' not in path:
@@ -37,7 +42,7 @@ def other_forms():
 
 
 def one_off(a, b):
-    """两个名字相同或只差一个字（替换、增删一个字符）。"""
+    """Whether two names are equal or differ by one character (replaced, added or removed)."""
     a, b = a.lower(), b.lower()
     if a == b:
         return True
@@ -58,7 +63,8 @@ class AssetTest(unittest.TestCase):
     def test_every_sheet_and_xml(self):
         for key in NEW_FORMS:
             base = ROOT / 'assets/pokemon' / key
-            anims = {a.findtext('Name'): a for a in ET.parse(base / 'AnimData.xml').findall('./Anims/Anim')}
+            anims = {a.findtext('Name'): a
+                     for a in ET.parse(base / 'AnimData.xml').findall('./Anims/Anim')}
             self.assertTrue((base / 'credits.txt').read_text().startswith('本形态为项目原创'), key)
             for name in ANIMS:
                 with self.subTest(key=key, anim=name):
@@ -70,11 +76,12 @@ class AssetTest(unittest.TestCase):
                     self.assertEqual(head[:8], b'\x89PNG\r\n\x1a\n')
                     w, h, depth, color = struct.unpack('>IIBB', head[16:26])
                     self.assertEqual((w, h), (fw * frames, fh * 8))
-                    self.assertEqual((depth, color), (8, 6))  # 8 位 RGBA
+                    self.assertEqual((depth, color), (8, 6))  # RGBA with 8 bits
                     if Image is None:
                         continue
                     img = Image.open(path)
-                    # 每个朝向的第一帧都画了东西，脚底附近不越出 24–48 像素的身高。
+                    # The first frame of every direction is drawn, and the feet stay within the
+                    # body height of 24 to 48 pixels.
                     for row in range(8):
                         box = img.crop((0, row * fh, fw, (row + 1) * fh)).getbbox()
                         self.assertIsNotNone(box)
@@ -124,8 +131,9 @@ class FieldTest(unittest.TestCase):
         return self.field.spawn_chapter1(TOWN, [HOME[0] + 20, HOME[1] + 24], key, level)
 
     def test_spawn_rank_and_level_band(self):
-        # 这个测试观察镇中心附近强制刷出的伙伴，需要从镇中心读取视图。
-        self.field.players[0]['pos']=HOME.copy()
+        # This test looks at partners spawned by force near the town centre, so take the view from
+        # there.
+        self.field.players[0]['pos'] = HOME.copy()
         for key, (_, rank, (low, high), _, _) in CHAPTER1_SPECIES.items():
             m = self.force(key)
             self.assertEqual((m['key'], m['rank']), (key, rank))
@@ -138,7 +146,8 @@ class FieldTest(unittest.TestCase):
         for zone, pool in CHAPTER1_POOLS.items():
             self.assertEqual(len(pool), len(WEIGHTS), zone)
             self.assertTrue(set(pool) <= set(CHAPTER1_SPECIES))
-        # 家乡 12 片的 POOLS 里没有第一章物种；第一章的三片野外按 CHAPTER1_POOLS 接在后面。
+        # The POOLS of the 12 home zones contain no species of chapter one; its three zones follow
+        # with CHAPTER1_POOLS.
         self.assertFalse(set().union(*POOLS[:12]) & set(CHAPTER1_SPECIES))
         self.assertEqual(list(CHAPTER1_POOLS.values()), POOLS[12:15])
         self.assertTrue(set().union(*CHAPTER1_POOLS.values()) == set(CHAPTER1_SPECIES))
@@ -191,14 +200,16 @@ class LineTest(unittest.TestCase):
             self.assertGreater(gates[0], high - 1)
 
     def test_evolves_through_field_growth(self):
-        # 按家族门槛：10 级封顶时不进化，上限放开（2 枚徽章=13）后 11 级才进化。
+        # By the family's requirement: no evolution at the cap of 10, and at level 11 once the cap
+        # is raised (2 badges give 13).
         mon = member('hollowbadger', 10, TOWN)
         held = reward(mon, dict(key='mapleling', level=10, rank=0), LINES['hollowbadger'])
         self.assertEqual(held['form'], 'hollowbadger')
         mon = member('hollowbadger', 10, TOWN)
         after = reward(mon, dict(key='mapleling', level=12, rank=6), LINES['hollowbadger'], 13)
         while after['level'] < 11:
-            after = reward(after, dict(key='mapleling', level=12, rank=6), LINES['hollowbadger'], 13)
+            after = reward(after, dict(key='mapleling', level=12, rank=6), LINES['hollowbadger'],
+                           13)
         self.assertEqual(after['form'], 'cragbadger')
         self.assertEqual(field_data.unit(after)['stage'], 2)
         self.assertEqual(CATALOG['cragbadger'][6], 'rock')
@@ -207,7 +218,7 @@ class LineTest(unittest.TestCase):
         for form in NEW_FORMS:
             kind, moves, ult, hp, atk, df, second = CATALOG[form]
             self.assertEqual(len(moves), 2, form)
-            # 绝招只在最终形态可用（同 field_catalog.gd）。
+            # The ultimate is only available in the final form (as in field_catalog.gd).
             self.assertEqual(bool(ult), form not in EVOLVED, form)
             self.assertTrue(150 <= hp <= 300 and 10 <= atk <= 20, form)
 

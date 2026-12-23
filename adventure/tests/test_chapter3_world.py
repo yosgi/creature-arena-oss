@@ -1,25 +1,33 @@
-"""第三章的世界：四片区域挂在家乡西边、两座道馆任意顺序、不肯比赛的伙伴三种选择、第二次劲敌战、
-碑文切换天气、千年心木的出现条件、存档往返和坏数据、所有入口不抛异常、文案不碰十年前的谜底。"""
+"""The world of chapter three: four zones west of home, two gyms in any order, three choices for
+the partner that refuses to fight, the second rival battle, the stele that changes the weather,
+when Elderheart appears, saves and broken data, entry points that never raise, and texts that
+do not give away what happened ten years ago.
+"""
 import gzip
 import json
+import math
 import tempfile
 import unittest
 from collections import deque
-import math
 from pathlib import Path
 from unittest.mock import patch
 
-from stories import chapter3
-from field import journey
-from rooms import saves
-from stories.chapter3 import CHOICES, GOALS, GYMS, STORY, fresh_state
-from world.regions import (FURNITURE, GATES, MAPS, NAMES, OUTDOORS, ROOM_TABLE, ROOMS, SITES, ZONES, Z, center, clear,
-                     route, zone_grid)
-from rooms.room import Room
 from activities.skills import BY_ZONE
-from test_chapter1_world import setUpModule, tearDownModule, Helpers, cleared_gym_staff, field, gate, worst
 from battle.trials import Trial
-from field.wild import WORLD
+from field.catalog import WORLD
+from rooms import saves
+from rooms.room import Room
+from stories import chapter3, elites
+from stories.chapter3 import CHOICES, GOALS, GYMS, STORY, fresh_state
+from world import places
+from world.regions import (
+    FURNITURE, GATES, MAPS, NAMES, OUTDOORS, ROOMS, ROOM_TABLE, SITES, Z, ZONES, center, clear,
+    route, zone_grid,
+)
+
+from test_chapter1_world import (
+    Helpers, cleared_gym_staff, field, setUpModule, tearDownModule, worst,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 ZONE_IDS = ('deepwood', 'elder_heart', 'wind_stones', 'sand_halls')
@@ -27,7 +35,7 @@ DEEP, ELDER, STONES, HALLS = (Z(z) for z in ZONE_IDS)
 NEW = (DEEP, ELDER, STONES, HALLS)
 ROOM_IDS = ('room.sandstone_gym', 'room.deepwood_gym')
 CH1 = {Z(z) for z in ('maple_wood', 'orchard_slope', 'maple_bridge')}
-CH3_KEYS = {k for k, s in journey.SPOTS.items()
+CH3_KEYS = {k for k, s in places.SPOTS.items()
             if (s['z'] if s['z'] < OUTDOORS else ROOMS[s['z'] - OUTDOORS][0]) in NEW}
 FORBIDDEN = ('白川', '实验', '十年')
 
@@ -49,7 +57,7 @@ class Layout(unittest.TestCase):
         for rid, home in zip(ROOM_IDS, (STONES, DEEP)):
             self.assertIn(rid, WORLD['regionIds'])
             self.assertEqual(home, ROOMS[Z(rid) - OUTDOORS][0])
-        # 大地图：四片各占一格，不和别的区域重叠。
+        # World map: each of the four has its own cell and overlaps nothing.
         grids = [zone_grid(z) for z in range(OUTDOORS)]
         self.assertEqual(len(grids), len(set(grids)))
 
@@ -60,7 +68,9 @@ class Layout(unittest.TestCase):
                     ('风蚀石阵', '沙下回廊', '流沙阶梯'), ('常青深林', '沙下回廊', '沙根隧道')]:
             self.assertIn(row, links)
             self.assertIn((row[1], row[0], row[2]), links)
-        # 方位：常青深林在常青林西边，古树之心在常青深林北边、雾松林西边，风蚀石阵在岩岸西边，沙下回廊在石阵北边。
+        # Directions: the deep forest is west of the evergreen forest, the heart of the old tree
+        # north of the deep forest and west of the misty pines, the wind-carved stones west of the
+        # rocky shore, and the sand corridor north of the stones.
         west = lambda a, b: zone_grid(a)[0] < zone_grid(b)[0]
         north = lambda a, b: zone_grid(a)[1] < zone_grid(b)[1]
         self.assertTrue(west(DEEP, Z('evergreen_wood')))
@@ -82,7 +92,9 @@ class Layout(unittest.TestCase):
 
 
 class Routes(unittest.TestCase):
-    """开放世界：不经过第一、二章的区域，从潮汐镇也能走到四片新区域，障碍全在也走得通。"""
+    """The four zones can be reached from Tide town without the zones of chapters one and two,
+    even with every obstacle in place.
+    """
 
     def test_reachable_without_other_chapters(self):
         start = Z('tide_town')
@@ -105,13 +117,13 @@ class Routes(unittest.TestCase):
                 if g['to'] >= OUTDOORS:
                     continue
                 self.assertTrue(clear(center(*g['landing']), g['to']))
-            # 所有出入口两两连通（障碍都在也一样）。
+            # All exits are connected with each other, also with every obstacle in place.
             first = GATES[z][0]
             for g in GATES[z][1:]:
                 self.assertTrue(route(center(first['x'], first['y']), center(g['x'], g['y']), z, travel=True,
                                       blocked=worst(z)), (NAMES[z], first['name'], g['name']))
         for k in CH3_KEYS:
-            s = journey.SPOTS[k]
+            s = places.SPOTS[k]
             if s['z'] < OUTDOORS:
                 g = GATES[s['z']][0]
                 self.assertTrue(route(center(g['x'], g['y']), center(s['x'], s['y']), s['z'], True,
@@ -130,12 +142,12 @@ class Routes(unittest.TestCase):
 class Gyms(Helpers, unittest.TestCase):
     def test_both_orders_count_as_badges_four_and_five(self):
         self.assertEqual({'sandstone': '沙岩徽章', 'deepwood': '深林徽章'},
-                         {k: journey.SPOTS[k]['badge'] for k in GYMS})
+                         {k: places.SPOTS[k]['badge'] for k in GYMS})
         for order in (GYMS, GYMS[::-1]):
             f = field()
             win(f, 0, 'tide', 'wind', 'maple')
             for n, k in enumerate(order):
-                s = journey.SPOTS[k]
+                s = places.SPOTS[k]
                 cleared_gym_staff(f,k)
                 self.do(f, k, 'fight')
                 self.assertIsInstance(f.fights[0], Trial)
@@ -174,12 +186,13 @@ class Reluctant(Helpers, unittest.TestCase):
             self.assertIn(chapter3.RELUCTANT_LOG[cmd], json.dumps(f.log, ensure_ascii=False))
             self.assertEqual([], self.look(f, 'reluctant')['buttons'])
             self.assertNotIn('reluctant', f.ch3_goals(0))
-            # 好友另选一种：各记各的，看到的文字会提到对方的做法。
+            # The friend chooses differently: each choice is recorded separately, and the texts
+            # mention what the other one did.
             other = CHOICES[(CHOICES.index(cmd) + 1) % 3]
             self.do(f, 'reluctant', other, 1)
             self.assertEqual([cmd, other], f.ch3['reluctant'])
             self.assertIn(chapter3.RELUCTANT_LABEL[other], self.look(f, 'reluctant')['text'])
-            # 一旦选了就不能改。
+            # A choice cannot be changed.
             f.act(0, 'resolve', [1, 'encourage'])
             self.assertEqual(cmd, f.ch3['reluctant'][0])
 
@@ -226,7 +239,8 @@ class HeartAndRival(Helpers, unittest.TestCase):
             self.assertEqual(('done', result, 'city'), (r['state'], r['result'][0], r['hints'][0]))
             self.assertTrue(f.ch3_rival_away())
             self.assertIn(chapter3.RIVAL_RESULT[result], json.dumps(f.log, ensure_ascii=False))
-            # 劲敌不在：约战被挡，也不跟着收服、升级。
+            # The rival is away: duels are refused, and she neither follows, catches nor levels
+            # up.
             f.act(0, 'duel', None)
             self.assertIsNone(f.fights[0])
             f.players[0].update(region=DEEP, pos=center(32, 24))
@@ -246,7 +260,7 @@ class HeartAndRival(Helpers, unittest.TestCase):
         win(f, 1, *GYMS)
         self.duel(f, 'B', host=1)
         r = f.ch3['rival']
-        # 发起的是 1 号：outcome B 是对方（0 号）赢。
+        # Number 1 started it, so outcome B means that the other one (number 0) won.
         self.assertEqual(['victory', 'loss'], r['result'])
         self.assertEqual(['canyon', 'city'], r['hints'])
         self.assertNotEqual(*[f.ch3_view(i)['chapter3']['hint'] for i in (0, 1)])
@@ -267,7 +281,9 @@ class HeartAndRival(Helpers, unittest.TestCase):
         self.assertEqual('waiting', f.ch3['rival']['state'])
 
     def test_declined_invite_then_plain_duel_does_not_count(self):
-        """评审 D1：拒绝根桥的邀请后，900 秒内没通关的好友发起普通约战，不能被记成第二次劲敌战。"""
+        """After the invitation at the root bridge was declined, an ordinary duel started within
+        900 seconds by a friend who has not finished must not count as the second rival battle.
+        """
         f = field(solo=False)
         win(f, 0, *GYMS)
         self.do(f, 'rival2', 'duel', 0)
@@ -288,7 +304,8 @@ class HeartAndRival(Helpers, unittest.TestCase):
         self.assertEqual([None, None], f.ch3['rival']['result'])
         self.assertFalse(f.ch3_goal_done(0, 'rival2'))
         self.assertFalse(f.ch3_goal_done(1, 'rival2'))
-        # 过期的邀请也一样：再按根桥，等邀请过期，之后的普通约战不算。
+        # The same after an invitation expired: ask again at the root bridge, let it expire, and a
+        # later ordinary duel does not count.
         for i in (0, 1):
             f.close_result(i)
         self.do(f, 'rival2', 'duel', 0)
@@ -301,7 +318,7 @@ class HeartAndRival(Helpers, unittest.TestCase):
         self.assertEqual('waiting', f.ch3['rival']['state'])
 
     def test_a_long_rival_duel_still_counts(self):
-        """评审 D2：根桥的对战打了 901 秒以上才结束，结果照样记下。"""
+        """A battle at the root bridge that ends after more than 901 seconds is still recorded."""
         f = field()
         win(f, 0, *GYMS)
         self.do(f, 'rival2', 'duel')
@@ -310,7 +327,9 @@ class HeartAndRival(Helpers, unittest.TestCase):
         self.assertEqual(('done', 'victory'), (f.ch3['rival']['state'], f.ch3['rival']['result'][0]))
 
     def test_while_away_the_ai_still_helps_in_coop(self):
-        """评审 D4：劲敌离队只挡对战；道馆的共同挑战仍由 AI 同伴接第二席，单人不会卡住。"""
+        """The rival's absence only blocks duels. The AI companion still takes the second seat in
+        shared gym battles, so solo play does not get stuck.
+        """
         f = field()
         win(f, 0, *GYMS)
         self.duel(f, 'A')
@@ -363,20 +382,23 @@ class Legend(unittest.TestCase):
         for t in range(0, 20000, 10):
             f.now, f.sky = t, f.sky_at(t)
             self.assertFalse(f.ch3_legend_ready())
-            self.assertFalse(f.visible_spot(journey.SPOTS['elderheart']))
+            self.assertFalse(f.visible_spot(places.SPOTS['elderheart']))
         win(f, 0, *GYMS)
         t = self.find(f, True)
-        self.assertNotIn(f.sky, chapter3.RAINY)
-        self.assertTrue(any(f.sky_at(t - d) in chapter3.RAINY for d in range(30, 901, 30)))
-        self.assertTrue(f.visible_spot(journey.SPOTS['elderheart']))
-        # 窗口外不会自己出现：换一个从没出现过的世界，同一时刻下着雨就不出现。
+        self.assertNotIn(f.sky, chapter3.RAIN)
+        self.assertTrue(any(f.sky_at(t - d) in chapter3.RAIN for d in range(30, 901, 30)))
+        self.assertTrue(f.visible_spot(places.SPOTS['elderheart']))
+        # It does not appear by itself outside the window: in a world where it never appeared,
+        # rain at the same time does not bring it.
         g = field()
         win(g, 0, *GYMS)
         g.now, g.sky = t, '小雨'
         self.assertFalse(g.ch3_legend_ready())
 
     def test_it_stays_once_it_has_appeared(self):
-        """评审 D6：出现后留到当天结束（至少 LEGEND_STAY 秒），一场打得久的对战不会因为窗口过了而白打。"""
+        """Once it has appeared it stays until the end of the day (at least LEGEND_STAY seconds),
+        so a long battle is not wasted when the window passes.
+        """
         f = field()
         win(f, 0, *GYMS)
         t = self.find(f, True)
@@ -389,11 +411,13 @@ class Legend(unittest.TestCase):
             self.assertFalse(f.ch3_legend_ready())
 
     def test_challenge_is_per_seat(self):
-        """评审 D5：好友两座道馆都通关时千年心木会出现，但没通关的人不能挑战，也不能邀请同行。"""
+        """Elderheart appears once the friend has finished both gyms, but someone who has not can
+        neither fight it nor ask it along.
+        """
         f = field(solo=False)
         win(f, 0, *GYMS)
         self.find(f, True)
-        s = journey.SPOTS['elderheart']
+        s = places.SPOTS['elderheart']
         for i in (0, 1):
             f.players[i].update(region=s['z'], pos=center(s['x'], s['y']))
             f.panel[i] = None
@@ -447,17 +471,19 @@ class Saves(Helpers, unittest.TestCase):
             self.assertEqual(2, raw['version'])
             back = self.restored(r)
             self.assertEqual(f.ch3, back.ch3)
-            # 离队计时跟着存档走（Field.now 也存档），到点后回来。
+            # The time away is saved with everything else (Field.now is saved too), and she
+            # returns when it is over.
             self.assertEqual(1600.0, back.ch3['rival']['away_until'])
             back.now = 1601.0
             back.tick(.1)
             self.assertEqual(0, back.ch3['rival']['away_until'])
-            # 评审 D3：太大、无穷大、负数、不是数字都不行；太大的截到「现在 + AWAY」。
+            # Too large, infinite, negative or not a number are all rejected; too large is cut to
+            # now + AWAY.
             for bad, want in ((1e15, 1000.0 + chapter3.AWAY), (math.inf, 0), (-5, 0), ('soon', 0), (True, 0)):
                 raw['chapter3']['rival']['away_until'] = bad
                 r.path.write_bytes(gzip.compress(json.dumps(raw).encode()))
                 self.assertEqual(want, self.restored(r).ch3['rival']['away_until'], bad)
-            # 坏数据逐项丢回默认值；正在等待的约战不进存档。
+            # Broken data falls back to defaults item by item, and a pending duel is not saved.
             raw['chapter3'] = {'reluctant': ['shout', 'respect', 'x'], 'heart': 'yes',
                                'rival': {'state': 'done', 'result': ['victory', 5], 'hints': ['moon'],
                                          'away_until': 'soon', 'pending': 3}}
@@ -467,7 +493,7 @@ class Saves(Helpers, unittest.TestCase):
             self.assertEqual([False, False], back['heart'])
             self.assertEqual(dict(state='done', pending=None, result=['victory', None], hints=[None, None],
                                   away_until=0), back['rival'])
-            # 旧存档（第三章之前写的）没有 chapter3：读成初始状态。
+            # A save from before chapter three has no chapter3 and loads as the initial state.
             raw.pop('chapter3')
             r.path.write_bytes(gzip.compress(json.dumps(raw).encode()))
             self.assertEqual(fresh_state(), self.restored(r).ch3)
@@ -487,7 +513,8 @@ class NothingEscapes(Helpers, unittest.TestCase):
             calls.append((key, cmd))
             return real(i, key, cmd)
         with patch.object(f, '_ch3_resolve', side_effect=spy):
-            # 站到每个剧情地点上，按面板里真有的按钮（真的走进 _ch3_resolve）。
+            # Stand at every story place and press the buttons that are really in the panel, which
+            # runs _ch3_resolve.
             for k in sorted(STORY):
                 a = self.look(f, k)
                 for cmd, _ in a['buttons']:
@@ -496,12 +523,13 @@ class NothingEscapes(Helpers, unittest.TestCase):
                     f.act(0, 'resolve', [f.panel[0][1], cmd])
                     f.invite = None
             acted = {k for k, _ in calls}
-            # 面板外的坏命令直接喂给 ch3_resolve，也不能抛出。
+            # Bad commands from outside a panel go straight to ch3_resolve and must not raise
+            # either.
             for k in sorted(STORY):
                 for cmd in ('listen', 'duel', 'encourage', 'bogus', None, 3, [1], {'x': 1}):
                     f.ch3_resolve(0, k, cmd)
                     f.ch3_resolve(1, k, cmd)
-        # 面板按钮那一轮就进了 _ch3_resolve（评审 D7：原来的写法一次也没调到）。
+        # The round with panel buttons really entered _ch3_resolve.
         self.assertEqual({'reluctant', 'heart_talk', 'rival2'}, acted)
         self.assertTrue(any(cmd in (None, 3, 'bogus') for _, cmd in calls))
         for k in sorted(set(GYMS) | {'stele', 'elderheart', *chapter3.GLYPHS}):
@@ -519,7 +547,9 @@ class NothingEscapes(Helpers, unittest.TestCase):
 
 
 class Text(unittest.TestCase):
-    """验收：第三章的任何文案都不出现「白川」和「实验」（十年前的事这一章不揭晓）。"""
+    """No text of chapter three contains the name Shirakawa or the word experiment: this chapter does
+    not reveal what happened ten years ago.
+    """
 
     def texts(self):
         out = []
@@ -528,8 +558,8 @@ class Text(unittest.TestCase):
             if isinstance(v, (str, dict, tuple)) and name.isupper():
                 out.append(json.dumps(v, ensure_ascii=False))
         for k in CH3_KEYS:
-            out.append(json.dumps(journey.SPOTS[k], ensure_ascii=False))
-            for table in (journey.CLUES, journey.AFTER, journey.DETAIL, journey.TRAIL_TEXT, journey.LEGENDS):
+            out.append(json.dumps(places.SPOTS[k], ensure_ascii=False))
+            for table in (places.CLUES, places.AFTER, places.DETAIL, elites.TRAIL_TEXT, places.LEGENDS):
                 if k in table:
                     out.append(json.dumps(table[k], ensure_ascii=False))
         for z in NEW:
@@ -553,7 +583,7 @@ class Text(unittest.TestCase):
 
     def test_goals_cover_the_chapter(self):
         self.assertEqual(['sandstone', 'deepwood', 'reluctant', 'stele', 'heart_talk', 'rival2'], GOALS)
-        self.assertTrue(set(GOALS) <= set(journey.SPOTS))
+        self.assertTrue(set(GOALS) <= set(places.SPOTS))
 
 
 if __name__ == '__main__':

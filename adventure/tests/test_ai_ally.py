@@ -1,11 +1,14 @@
-"""单人模式：AI 同伴加入野外对战。Run with python3 -m unittest -v test_ai_ally.py."""
+"""Solo play: the AI companion joins wild battles. Run with python3 -m unittest -v
+test_ai_ally.py.
+"""
 import asyncio
 import unittest
 
 from battle.encounter import Encounter, member
-from rooms.room import Room
 from battle.trials import active_slots
-from field.wild import HOME, WILD_ALLY_HEALTH, WILD_ALLY_STRENGTH, wild_health
+from field.encounters import WILD_ALLY_HEALTH, WILD_ALLY_STRENGTH, wild_health
+from rooms.room import Room
+from world.regions import HOME
 
 
 class Peer:
@@ -23,13 +26,15 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         else:
             self.room.clients[1] = Peer()
             for i in range(2):
-                game.act(i, dict(rev=game.revision, action='ok', value=dict(name='小'+str(i), look=i)))
+                game.act(i, dict(rev=game.revision, action='ok',
+                                 value=dict(name='小'+str(i), look=i)))
             for i in range(2):
                 game.choose(i, [i])
         f = self.field = game.field
         self.ident = max(f.wild)-1
         for ident in (self.ident, self.ident-1):
-            # 固定对手：随机抽到会催眠、下毒的高级伙伴时，对战的长短和胜负都不稳定。
+            # Fixed opponents: a random high-level one with sleep or poison makes length and
+            # result of the battle unpredictable.
             f.wild[ident].update(key='sentret', level=2, rank=2)
         for p in f.players:
             p['pos'] = HOME.copy()
@@ -44,7 +49,9 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         g.act(0, dict(rev=g.revision_for(0), action=action, value=value))
 
     def test_the_companion_grows_with_you(self):
-        """你的队伍长大了，她出战的几只跟到平均等级减一，也会进化；她更强时不动。"""
+        """As your team grows, the partners she uses follow to the average level minus one and
+        evolve too; when she is stronger nothing changes.
+        """
         f = self.open()
         for key in ('pichu', 'marill'):
             f.add_mon(0, member(key, 9, 9))
@@ -66,16 +73,19 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         self.assertIs(f.fights[1], fight)
         self.assertEqual(fight.seats, [0, 1])
         self.assertEqual(self.room.count_matches(), 1)
-        # 同伴没有页面：不用等它载入，出牌交给裁判里的 AI。
+        # The companion has no page: do not wait for her to load, and let the AI of the referee
+        # play her cards.
         self.assertEqual(fight.game.meta['loaded'], [False, True])
         self.assertEqual(fight.game.meta['mounted'], [False, True])
         self.assertEqual(fight.game.assist, [False, True])
         foe = fight.game.spec['parties'][1][0]
-        self.assertAlmostEqual(foe['health'], wild_health(len(active_slots(f, 0)), f.books[0][0]['level'])*WILD_ALLY_HEALTH)
+        self.assertAlmostEqual(foe['health'],
+                               wild_health(len(active_slots(f, 0)),
+                                           f.books[0][0]['level'])*WILD_ALLY_HEALTH)
         self.assertEqual(foe['strength'], WILD_ALLY_STRENGTH)
         self.room.presence()
         self.assertEqual(fight.game.assist, [False, True])
-        # 画面从一开始就按双人显示，不会提示「等好友载入」。
+        # The picture shows two trainers from the start, without "waiting for your friend".
         scene = f.view(0)
         self.assertTrue(scene['coop'])
         self.assertFalse(scene['joining'])
@@ -85,7 +95,8 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         self.play('challenge', self.ident)
         self.assertIsNone(f.fights[1])
         self.assertNotIn('strength', f.fights[0].game.spec['parties'][1][0])
-        # 单人模式：同伴在别的区域，或者第三章离队练习时，还是自己打，野生伙伴也不加强。
+        # Solo play with the companion in another zone, or away training in chapter three: you
+        # fight alone and the wild partner is not stronger.
         for away in ('region', 'rival'):
             f = self.open()
             if away == 'region':
@@ -112,13 +123,14 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(grew, [outcome == 'victory']*2, outcome)
             if outcome == 'victory':
                 self.assertEqual(f.wild[self.ident]['down_team'], [0])
-            # 结束后能马上和同伴一起再打一场。
+            # Right after a battle another one together is possible.
             self.play('ok')
             self.play('challenge', self.ident-1)
             self.assertEqual(f.fights[0].seats, [0, 1], outcome)
 
     async def running(self, f, match):
-        # 战斗名额可能还被上一条测试正在收尾的对战占着，那一拍不会开新进程：等名额空出来。
+        # The battle slot may still be used by a battle of the previous test that is closing, and
+        # then no process starts in that step: wait until it is free.
         for _ in range(200):
             if match.process:
                 return match.process
@@ -130,7 +142,8 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         f = self.open()
         self.play('challenge', self.ident)
         match = f.fights[0].game
-        match.spec['parties'][1][0].update(health=3, strength=.2)  # 不痛，一定打得赢
+        # does not hurt, so the battle is won for certain
+        match.spec['parties'][1][0].update(health=3, strength=.2)
         self.play('load')
         await f.advance(0)
         proc = await self.running(f, match)
@@ -158,8 +171,9 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(f.fights, [None, None])
 
     async def test_companion_plays_its_own_cards(self):
-        # 同伴的 AI 在体力低于一半又被盯上时开护盾（tactics.shield_hp_threshold）：
-        # 对手打不倒、玩家先倒下，它就一定会被压到半血以下，中间有好几下的余地出牌。
+        # The companion's AI raises the shield when below half health and targeted
+        # (tactics.shield_hp_threshold). With an opponent who cannot be beaten and a player who
+        # falls first, she always gets below half, with several hits of room to play the card.
         f = self.open()
         self.play('challenge', self.ident)
         match = f.fights[0].game
@@ -189,7 +203,7 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         match = f.fights[0].game
         match.spec['parties'][1][0].update(strength=strength, health=50)
         for mon in match.spec['parties'][0]+match.join_party:
-            mon['health'] = 100  # 伤害不会被剩余体力封顶
+            mon['health'] = 100  # damage is not capped by the remaining health
         self.play('load')
         await f.advance(0)
         self.play('mount', match.id)
@@ -210,7 +224,8 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         return hit
 
     async def test_wild_strength_reaches_the_referee(self):
-        # 攻击倍率以前在野外对战里会被忽略：加强一百倍后，野生伙伴的第一下要明显更痛。
+        # Wild battles used to ignore the attack factor: made a hundred times stronger, the first
+        # hit has to hurt clearly more.
         weak, strong = await self.first_hit(1), await self.first_hit(100)
         self.assertGreater(weak, 0)
         self.assertGreater(strong, weak*10)

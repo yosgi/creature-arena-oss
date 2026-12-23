@@ -1,11 +1,15 @@
 import unittest
 
-from field.journey import SPOTS
-from stories.lake import AFTERMATH, DRAGON, DRAGON_SPOT, FAREWELL, FIRST, ISLAND, LAKE, LAPRAS, LEGEND, NET, RESCUE, RIDE_TIME, SHORE
-from world.regions import GATES, LAKE_ISLAND, LAKE_SHORE, Z, center, clear, route
-from rooms.session import Adventure
-from test_coop_boss import referee
 from battle.encounter import member
+from rooms.session import Adventure
+from stories.lake import (
+    AFTERMATH, DRAGON, DRAGON_SPOT, FAREWELL, FIRST, ISLAND, LAKE, LAPRAS, LEGEND, NET, RESCUE,
+    RIDE_TIME, SHORE,
+)
+from world.places import SPOTS
+from world.regions import GATES, LAKE_ISLAND, LAKE_SHORE, Z, center, clear, route
+
+from test_coop_boss import referee
 
 
 class Starfall(unittest.TestCase):
@@ -50,7 +54,8 @@ class Starfall(unittest.TestCase):
             f.add_mon(0,member('lapras',7,LAKE))
         self.select(0,'accept')
         trial=f.fights[0]
-        # 同伴还在别处：先一个人撑着。不出牌，也一定走到「一起把它逼退」。
+        # The friend is elsewhere: hold out alone at first. Even without playing cards it always
+        # reaches "drive it back together".
         self.assertEqual([0],trial.seats)
         self.assertNotIn('phase',trial.game.spec)
         frames=referee(trial.game.spec,1200,assist=(False,False))
@@ -66,7 +71,7 @@ class Starfall(unittest.TestCase):
             units={u['id']:u for u in (s['units'].values() if isinstance(s['units'],dict) else s['units'])}
             return sum(units[k]['hp']>0 for k in s['teams']['player'])
         self.assertTrue(all(standing(s)>=1 for s in states))
-        # 电龙只是来帮忙：不进这一席的名单，也不进伙伴册。
+        # Ampharos only helps: it is in neither the team of this seat nor the book.
         self.assertNotIn('player_story',states[-1]['teams']['player'])
         kinds=[e.get('phase') for r in frames for e in r['packets'][0]['events'] if e['type']=='story_beat']
         self.assertGreaterEqual(kinds.count('mend'),1)
@@ -103,7 +108,7 @@ class Starfall(unittest.TestCase):
             self.assertEqual(photo,'合照' in text)
             self.assertIn(FAREWELL[0][1],text)
             self.assertEqual((False,True),(at_home(),at_lake()))
-            # 另一位这时去点电龙，也有得看，不会出错。
+            # The other player looks at Ampharos now: there is something to see and no error.
             f.players[1].update(region=LAKE,pos=center(*DRAGON_SPOT))
             f.act(1,'site',DRAGON)
             self.assertEqual('电龙',f.actions(1)['title'])
@@ -241,7 +246,9 @@ class Starfall(unittest.TestCase):
         self.assertIsNotNone(f.nearest(0,ISLAND))
 
     def test_rain_waits_for_the_players_until_suicune_joins(self):
-        """救下拉普拉斯后路就开、湖区就下雨；水君可打可不打，雨等它加入才停。"""
+        """Once Lapras is saved the road is open and it rains at the lake. Fighting Suicune is
+        optional, and the rain lasts until it joins.
+        """
         f=self.f
         north=Z('red_rock_valley')
         for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
@@ -255,7 +262,7 @@ class Starfall(unittest.TestCase):
         self.assertNotIn(f.goal(0)['id'],(SHORE,LEGEND))
         self.assertIn('ride',dict(self.open(0,SHORE)['buttons']))
         self.assertIn(north,f.story_regions())
-        # 都离开湖区就恢复平常的天气，回来又下。
+        # With nobody at the lake the normal weather returns, and it rains again on coming back.
         for p in f.players:p.update(region=Z('ranch'),pos=center(32,24))
         f.tick(.05)
         self.assertEqual('晴',f.sky)
@@ -277,7 +284,9 @@ class Starfall(unittest.TestCase):
         self.assertEqual('晴',f.sky)
 
     def test_rainbow_only_points_the_way_once(self):
-        """栈道边的彩虹是头一回登岛的指路：不下雨没有，登过岛就不再出现；开着对话时先等着。"""
+        """The rainbow at the boardwalk shows the way to the island the first time: none without
+        rain, none after the first visit, and it waits while a talk is open.
+        """
         f=self.f
         shore=lambda:next(s for s in f.spots_for(0,LAKE) if s['id']==SHORE)
         f.flags.update({'ranch_fraud':'done',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
@@ -286,7 +295,7 @@ class Starfall(unittest.TestCase):
         f.tick(.05)
         self.assertEqual('小雨',f.sky)
         self.assertTrue(shore()['rainbow'])
-        self.assertNotIn('彩虹',str(self.open(0,SHORE)))      # 它会淡掉，对话里就不说
+        self.assertNotIn('彩虹',str(self.open(0,SHORE)))  # it fades, so the talk does not mention it
         self.assertEqual('wait',shore()['rainbow'])
         self.select(0,'ride')
         self.assertFalse(shore()['rainbow'])
@@ -295,7 +304,9 @@ class Starfall(unittest.TestCase):
         self.assertIn('ride',dict(panel['buttons']))
 
     def test_the_story_rain_falls_only_near_the_island(self):
-        """水君带来的雨只下在渡口和小岛一带：走开就停，在边上来回走不会忽下忽停。"""
+        """The rain of Suicune only falls near the ferry and the island: it stops on leaving, and
+        walking along the edge does not switch it on and off.
+        """
         f=self.f
         f.flags.update({'ranch_fraud':'done',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
         def sky(x):
@@ -314,16 +325,16 @@ class Starfall(unittest.TestCase):
           console.log(JSON.stringify({r,again}))'''],capture_output=True,text=True,timeout=30)
         self.assertEqual('',out.stderr)
         r=json.loads(out.stdout)
-        self.assertEqual(0,r['r'][0])                                  # 没走近不出来
+        self.assertEqual(0,r['r'][0])  # not before coming close
         self.assertEqual(1,max(r['r']))
-        self.assertLess(sum(v>0 for v in r['r'])*.5,13)                # 一共十来秒
-        self.assertEqual({0},set(r['r'][30:]))                         # 站着不走也不再出
-        self.assertEqual(1,max(r['again']))                            # 隔很久再来，再指一次
+        self.assertLess(sum(v>0 for v in r['r'])*.5,13)  # about ten seconds in all
+        self.assertEqual({0},set(r['r'][30:]))  # standing still does not bring it back
+        self.assertEqual(1,max(r['again']))  # coming back much later shows the way once more
 
     def test_suicune_waits_while_the_players_fetch_a_ball(self):
         f=self.f
         f.flags.update({'ranch_fraud':'done',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
-        f.seen[0][LEGEND]='胜利'                      # 已经打赢，没球，还没加入
+        f.seen[0][LEGEND]='胜利'  # won, without a ball, not joined yet
         for p in f.players:p.update(region=Z('ranch'),pos=center(32,24))
         f.tick(.05)
         self.assertEqual('晴',f.sky)
@@ -336,8 +347,10 @@ class Starfall(unittest.TestCase):
         self.assertEqual('晴',f.sky)
 
     def test_signposts_lead_from_the_lake_to_chapter_one(self):
-        """救下拉普拉斯以后手记一直有下一步，先是城外雾林，指的每个出入口都开着，一路能走到第一章。"""
-        from field.journey import STEPS
+        """After Lapras is saved the journal always has a next step, first the misty woods. Every
+        exit it points to is open, all the way to chapter one.
+        """
+        from world.places import STEPS
         from stories.valley import STORY as VALLEY_STORY
         f=self.f
         f.tide_story.update(active=True,accepted=True,met=True,heard=True,choice=['keep','keep'])
@@ -351,7 +364,8 @@ class Starfall(unittest.TestCase):
             z=f.players[0]['region']
             if goal['id']=='maple' and goal['z']==z:break
             if goal['id']=='fog_enter' and goal['z']==z:
-                # 城外雾林的故事（test_fog_story）有了结局，回到星落湖接着往下走。
+                # Once the story of the misty woods (test_fog_story) has ended, go back to the
+                # lake and on from there.
                 order.append('fog')
                 f.flags.update(fog_started='1',fog_thinned='1',fog_end='straight')
                 for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
@@ -380,7 +394,9 @@ class Starfall(unittest.TestCase):
         self.assertNotIn(f.goal(1)['id'],(SHORE,LEGEND))
 
     def test_rescuing_lapras_opens_the_roads_without_suicune(self):
-        """水君是神兽，不挡主线：打退黑衣人就能走，邀不邀请拉普拉斯、见不见水君都行。"""
+        """Suicune is a legend and never blocks the main story: driving the men in black away is
+        enough, whether or not Lapras is invited or Suicune was seen.
+        """
         f=self.f
         f.tide_story['active']=True
         f.flags.update({'ranch_fraud':'done',FIRST:'met'})
@@ -395,14 +411,15 @@ class Starfall(unittest.TestCase):
         self.assertIn('都开放了',f.notices[1][1])
         self.assertTrue(all(f.gate_open(LAKE,z) for z in ways))
         self.assertFalse(f.lake_cleared())
-        # 还没邀请拉普拉斯时，路牌先指它；之后就指下一段主线。
+        # Before Lapras is invited the signpost points at it, afterwards at the next part of the
+        # main story.
         self.assertEqual(SHORE,f.goal(0)['id'])
         f.close_result(0)
         self.select(0,'join')
         self.assertNotIn(f.goal(0)['id'],(FIRST,NET,SHORE,LEGEND))
         f.cross(0,next(g for g in GATES[LAKE] if g['to']==ways[0]))
         self.assertEqual(ways[0],f.players[0]['region'])
-        # 走远以后，更外面的路也照样露出来。
+        # Far away, the roads farther out are revealed as well.
         self.assertTrue(f.gate_open(ways[0],Z('moonview_cave')))
 
     def test_suicune_visibility_after_reload(self):
@@ -434,7 +451,7 @@ class Starfall(unittest.TestCase):
             f=r.game.field
             f.tide_story['active']=True
             f.flags.update({FIRST:'met',NET:'free',LAPRAS:'joined'})
-            f.seen[0][LEGEND]='胜利'                  # 打赢后没来得及邀请就退出
+            f.seen[0][LEGEND]='胜利'  # won, but left before inviting
             f.players[0].update(region=LAKE,pos=center(*LAKE_ISLAND))
             f.tick(.05)
             r.save()

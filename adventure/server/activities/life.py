@@ -3,12 +3,12 @@ from math import dist, atan2, pi
 from random import Random, SystemRandom
 
 from activities import fishing
-from world import swimmers
+from activities import shop
 from creatures.field_data import FORMS, partner_rarity
+from stories import registry
+from world import swimmers
 from world.regions import (OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, REGION_IDS, cell, center,
                            clear, neighbours)
-from activities import shop
-from stories.ranch import HERDER, FRAUD, SHEEP
 
 # Name, portrait, indoor post, daytime post, two lines of dialogue.
 PEOPLE = [
@@ -218,10 +218,7 @@ class Life:
         return [*k[:3], *KEEPER_SPOT, k[3]] if k else None
 
     def speak(self, f, i, n, counter):
-        if not counter and (f.tide_talk(i, n) or f.bay_talk_to(i, n)):
-            return
-        if not counter and n == HERDER and FRAUD in f.flags:
-            f.tide_open(i, SHEEP)
+        if not counter and any(talk(f, i, n) for talk in registry.hooks('talk')):
             return
         self.ticket += 1
         keeper = self.keeper(n) if counter else None
@@ -414,7 +411,7 @@ class Life:
         held = {panel['n'] for panel in self.talk if panel and not panel['counter']}
         held.update(w[1][1] for w in f.walk_to if w and w[1][0] == 'talk')
         for person in self.residents:
-            if f.ranch_herder_post(person):
+            if any(post(f, person) for post in registry.hooks('posts')):
                 continue
             person.step(f.now, dt, self.night(f.now), person.n in held)
         for i, line in enumerate(self.lines):

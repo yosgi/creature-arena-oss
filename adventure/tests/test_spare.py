@@ -8,8 +8,8 @@ from unittest import mock
 from battle import bridge
 
 FAKE = ('import sys\n'
-        'sys.stdin.readline()\n'               # spec
-        'sys.stdin.readline()\n'               # first command
+        'sys.stdin.readline()\n'  # spec
+        'sys.stdin.readline()\n'  # first command
         'print(\'@battle{"packets":[{"state":1},{"state":2}],"winner":""}\', flush=True)\n'
         'sys.stdin.read()\n')
 
@@ -19,8 +19,10 @@ def fake_spawn(calls):
         calls.append(log)
         log.parent.mkdir(parents=True, exist_ok=True)
         log.write_text('')
-        return await asyncio.create_subprocess_exec(sys.executable, '-c', FAKE, stdin=asyncio.subprocess.PIPE,
-                                                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        return await asyncio.create_subprocess_exec(sys.executable, '-c', FAKE,
+                                                    stdin=asyncio.subprocess.PIPE,
+                                                    stdout=asyncio.subprocess.PIPE,
+                                                    stderr=asyncio.subprocess.DEVNULL)
     return spawn
 
 
@@ -41,7 +43,8 @@ class SpareTest(unittest.TestCase):
 
     async def ready(self, spare):
         for _ in range(200):
-            if spare.proc: return
+            if spare.proc:
+                return
             await asyncio.sleep(.01)
         self.fail('spare never started')
 
@@ -58,8 +61,9 @@ class SpareTest(unittest.TestCase):
                 self.assertIs(first, m.process)
                 self.assertNotEqual(bridge.log_path(m.id), m.log)  # no cold start for the match
                 self.assertEqual([{'state': 1, 'id': m.id}, {'state': 2, 'id': m.id}], m.frames)
-                self.assertEqual(self.calls[0], m.log)     # the match owns (and later removes) the spare's log
-                await self.ready(spare)                    # a replacement is lined up
+                # the match owns (and later removes) the spare's log
+                self.assertEqual(self.calls[0], m.log)
+                await self.ready(spare)  # a replacement is lined up
                 self.assertIsNot(first, spare.proc)
                 m.close()
                 await spare.close()
@@ -79,9 +83,9 @@ class SpareTest(unittest.TestCase):
                 await spare.proc.wait()
                 m = bridge.Match([], True, opponents=[], gates=[])
                 await m.advance()
-                self.assertEqual(2, len(self.calls))       # spare + cold start
+                self.assertEqual(2, len(self.calls))  # spare + cold start
                 self.assertEqual(self.calls[1], m.log)
-                self.assertFalse(self.calls[0].exists())   # the dead spare's log is gone
+                self.assertFalse(self.calls[0].exists())  # the dead spare's log is gone
                 m.close()
                 await spare.close()
         self.run_async(body)

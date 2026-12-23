@@ -22,13 +22,13 @@ badge, but he explains nothing, and no real name appears.
 leaves after one look. It cannot be fought or invited.
 - Held days, rules and sightings are per trainer; the gears and the clock are shared flags. Entry
 points catch their own exceptions.
-journey calls register() while building its tables, so journey is not imported at the top of this
-module.
 """
 import copy
 import logging
 import math
 
+from stories.episode import Episode
+from world.places import SPOTS
 from world.regions import GYM_ROOMS, Z
 
 GYM = 'fog_gym'
@@ -42,8 +42,11 @@ FACELESS = ('faceless0', 'faceless1', 'faceless2')
 # Story panels handled here. The gym, the boss and the gears use the common flow.
 STORY = {'hall_keeper', 'roster', 'ashore', 'wujian', SWARM, *ALL_MARKS, *FACELESS}
 # Places only one trainer sees: their own marks and a faceless figure they have not looked at; see
-# journey.spots_for.
+# ch4_seat_visible.
 SEAT_SPOTS = {*ALL_MARKS, *FACELESS}
+# Leftovers of an earlier version of this chapter in the misty woods. They stay hidden while the
+# chapter is closed for roadworks.
+LEFTOVERS = {'gear1', SWARM, *ALL_MARKS, *FACELESS}
 # Story goals of chapter four: inside its zones, signposts and the red mark point here first
 # (signs.goal).
 GOALS = [GYM, 'hall_keeper', 'clocktower', 'roster', 'ashore']
@@ -160,20 +163,20 @@ GEAR_NOTE = {'gear0': '从运河边捞起一枚生锈的旧齿轮。', 'gear1': 
 CLOCK_NOTE = '指针往回拨了一格，停了很久的钟楼「当」地响了一声。雾散开一些，钟里的灯火晃得没那么急了。'
 
 
-def register(j):
-    """Register places, gear clues and texts of chapter four in the tables of `j`."""
-    spot = j.spot
+def register(places):
+    """Register places, gear clues and texts of chapter four in the shared tables."""
+    spot = places.spot
     # The harbour gym. rec is the recommended level used by balance_report.py.
     # code: each trainer accepts the rules first; no_catch: no invitation after a win.
     spot(GYM, Z('room.fog_gym'), *GYM_ROOMS['room.fog_gym']['stage'], '雾港道馆', 'gym', 'horolynx', 19,
          ally='lanternshade', bench=['lanternshade', 'xatu'], bench_level=17, power=2.1,
          badge='雾港徽章', rec=19, code=True, no_catch=True)
-    j.AFTER.update({
+    places.AFTER.update({
         GYM: '雾见把雾港徽章放进你手心。「它们是自己来的，也会自己回去。谢谢你好好跟它们道别。」',
         'clocktower': '宫灯魂的火慢慢暗下来，飘回钟楼顶上，天然鸟跟在后面。过了一会儿，整座城的钟都「当」地响了一声。',
         SWARM: '瓦斯弹们散开了，雾林的小路又能走了。会馆的伙伴们围着你的初始伙伴转圈。',
     })
-    j.DETAIL.update({
+    places.DETAIL.update({
         GYM: '馆主雾见站在一排钟下面。「这里的伙伴都是自愿来的。三只轮流上，赢了也不带走谁。」',
         'clocktower': ('钟楼的大钟停在一个奇怪的时刻。钟面后面亮着一盏宫灯似的火，一闪一闪，像在等指针再走起来；'
                        '旁边蹲着一只天然鸟，一只眼睛看着过去，一只看着以后。'),
@@ -185,11 +188,11 @@ def register(j):
          calm='neutral', rec=19)
     spot('gear0', Z('fog_harbor'), 20, 30, '运河边的旧齿轮')
     spot('gear1', Z('fog_woods'), 24, 38, '树根下的旧齿轮')
-    j.CLUES.update({
+    places.CLUES.update({
         'gear0': '运河边的石缝里卡着一样东西，锈得发红，边上一圈细细的齿。',
         'gear1': '一棵老树的树根缠着一样圆圆的铁东西，青苔下面露出几个齿。',
     })
-    j.STEPS['clocktower'] = [*GEARS, FIXED]
+    places.STEPS['clocktower'] = [*GEARS, FIXED]
     # The volunteer battle: starters only, invitation only (in solo play the AI rival takes the
     # second seat), no throwing and no inviting.
     spot(SWARM, Z('fog_woods'), 30, 40, '雾林深处的瓦斯弹群', 'boss', 'koffing', 17, terrain='neutral',
@@ -209,10 +212,21 @@ def register(j):
                                 [('fog_harbor', 40, 8), ('clock_district', 20, 12),
                                  ('fog_woods', 34, 16)]):
         spot(key, Z(zid), x, y, '雾里的小小身影', 'story', 'faceless')
+    places.GYM_DIALOGUE.update({
+        'fog_gym': [('雾见', '小时候我以为钟走得准，就能让该回来的人都赶上最后一班船。后来修了半辈子钟，才知道有些等待没法催。'),
+                ('雾见', '这里的伙伴都是自己走进来的。我想让它们随时也能自己走出去。对战时，你会替谁做决定？')],
+    })
+    places.gym_staff('fog_gym', 'room.fog_gym', '', [
+         ('乌白', 'xatu', 16,
+          '我守门也修钟。今天钟慢两分，但我出手可没跟着慢。'),
+         ('阿檐', 'lanternshade', 18,
+          '钟台陪练阿檐。要是听见铃响了，就当是我给你加油。')])
+    places.SETTLED.update(GEAR_NOTE, clocktower=CLOCK_NOTE)
+    places.VERBS.update(dict.fromkeys(GEARS, '捡起齿轮'))
 
 
 class ChapterFour:
-    """Mixed into wild.Field after ChapterThree. Public entry points never raise."""
+    """Mixed into Field. Public entry points never raise."""
 
     def init_ch4(self):
         self.ch4 = fresh_state()
@@ -386,7 +400,6 @@ class ChapterFour:
         return SWARM_AFTER.get(self.flags.get(END), '')
 
     def ch4_panel(self, i, key, ticket):
-        from field.journey import SPOTS
         try:
             text, buttons, form = self._ch4_panel(i, key)
         except Exception:
@@ -467,7 +480,6 @@ class ChapterFour:
 
     def ch4_code_panel(self, i, key, ticket):
         """The harbour gym: until the rules are accepted, that button replaces the challenge."""
-        from field.journey import SPOTS
         s = SPOTS[key]
         return dict(ticket=ticket, id=key, title=s['name'], text=CODE, buttons=[['code', '答应雾港规矩']],
                     form=s['form'], level=s['level'])
@@ -532,7 +544,6 @@ class ChapterFour:
         battle a trainer on a held day who found every mark.
         """
         try:
-            from field.journey import SPOTS
             s = SPOTS.get(key, {})
             if s.get('code') and not self.ch4_code_ok(i):
                 self.notice(i, '先答应雾港的规矩吧。')
@@ -550,7 +561,6 @@ class ChapterFour:
         exempt).
         """
         try:
-            from field.journey import SPOTS
             if not self.ch4_request_ok(host, key):
                 return False
             if (partner is not None and not self.solo and SPOTS.get(key, {}).get('code')
@@ -715,3 +725,65 @@ class ChapterFour:
             result = raw.get('result')
             h['result'] = result if result in RESULTS[1:] else 'draw'
         return h
+
+
+def visible(field, key):
+    if field.roadworks and key in LEFTOVERS:
+        return False
+    return field.ch4_visible(key) if key in STORY else None
+
+
+def point(field, point):
+    if point['id'] == 'hall_keeper':
+        point.update(field.ch4_host())
+    return None if field.settled(point) else point
+
+
+def code_gate(field, i, key, ticket):
+    if not SPOTS[key].get('code') or field.ch4_code_ok(i):
+        return None
+    return field.ch4_code_panel(i, key, ticket)
+
+
+def clues(field, i, key, text, buttons, found):
+    # The clock hand needs both gears and the repaired keeper, but the battle is always available.
+    if found == len(GEARS)+1:
+        buttons.append(['help', '把指针往回拨一格'])
+        return text
+    if all(gear in field.flags for gear in GEARS):
+        return text+'\n两枚旧齿轮都找到了。修船坊的阿岸也许修得好。'
+    if found:
+        return text+'　齿轮 '+str(found)+' / 2'
+    return text+'\n钟面后面少了两枚齿轮。听说一枚掉进了运河，一枚被雾林里的伙伴叼走了。'
+
+
+def goal_location(field, i, key):
+    return dict(SPOTS[key], **field.ch4_host()) if key == 'hall_keeper' else None
+
+
+EPISODE = Episode(
+    'chapter4', ChapterFour,
+    register=register,
+    places=frozenset(STORY | {'clocktower', *GEARS}),
+    talks=frozenset(STORY),
+    visible=visible,
+    visible_to=lambda f, i, key: key not in SEAT_SPOTS or f.ch4_seat_visible(i, key),
+    point=point,
+    gate=code_gate,
+    clues=clues,
+    commands={'code': lambda f, i, key: f.ch4_resolve(i, key, 'code')},
+    after_battle=lambda f, trial, outcome: f.ch4_after_trial(trial, outcome),
+    goal_location=goal_location,
+    settle=lambda f, save: f.ch4_release(),
+    beside=True,
+    panel=lambda f, i, key, ticket: f.ch4_panel(i, key, ticket),
+    resolve=lambda f, i, key, cmd: f.ch4_resolve(i, key, cmd),
+    start=lambda f: f.init_ch4(),
+    tick=lambda f, dt: f.tick_ch4(),
+    view=lambda f, i, z: f.ch4_view(i),
+    decorate=lambda f, i, spots: f.ch4_decorate(i, spots),
+    chapter=4,
+    chapter_goals=lambda f, i: [f.ch4_goal_spot(i, k) for k in f.ch4_goals(i)],
+    save_key='chapter4',
+    save=lambda f: f.ch4_state(),
+    load=lambda f, value: f.load_ch4(value))

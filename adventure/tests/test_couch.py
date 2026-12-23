@@ -1,4 +1,4 @@
-"""同屏双人（couch.html）的静态检查和分屏镜头的数学检查。"""
+"""Two on one screen (couch.html): checks of the source files, and the maths of the split camera."""
 import json
 import shutil
 import subprocess
@@ -26,24 +26,28 @@ class CouchFiles(unittest.TestCase):
         self.assertIn("couchSeat === 2 ? 'couch2.' : ''", game)
 
     def test_host_core_is_default_with_old_path_behind_switch(self):
-        # 主机画面（core.js）默认开；?core=0 走原来两层 iframe 各画各的，挖洞和上层裁切都还在。
+        # The host draws the picture (core.js) by default. With ?core=0 the two frames still draw
+        # their own, with the holes and the clipping of the upper one.
         couch = (WEB / 'couch.js').read_text()
         self.assertIn("get('core') !== '0'", couch)
         self.assertIn("import('./core.js')", couch)
         self.assertIn('holes: (a && guard(() => a.hud()))', couch)
         self.assertIn('top: true', couch)
-        # 主机不引入界面（field.js），只用画面模块。
+        # The host only uses drawing modules, not the interface (field.js).
         core = (WEB / 'core.js').read_text()
         self.assertNotIn("from './field.js'", core)
         self.assertNotIn("import('./field.js')", core)
         self.assertIn("from './world.js'", core)
-        # 座位页由主机画野外时不画世界（不建地形块），页面透明。
+        # While the host draws the field, a seat page draws no world (and builds no terrain) and
+        # is transparent.
         game = (WEB / 'game.js').read_text()
         self.assertIn('if (!hosted && (!state?.fight', game)
         self.assertIn('html[data-hosted] body { background:transparent !important }', (WEB / 'style.css').read_text())
 
     def test_host_owns_sound_and_arenas_in_core_mode(self):
-        # 主机模式：声音一份在主机（座位页带座位转交），战场开在主机的座位外壳里；?core=0 时两样都没有，座位页照旧自己来。
+        # With the host there is one sound output in the host (seat pages pass theirs on with
+        # their seat), and battles open in the host's seat frame. With ?core=0 neither exists and
+        # seat pages do it themselves.
         couch = (WEB / 'couch.js').read_text()
         self.assertIn('const sound = coreMode ?', couch)
         self.assertIn('const arenaShells = coreMode ?', couch)
@@ -52,7 +56,9 @@ class CouchFiles(unittest.TestCase):
         self.assertIn('sound,\n  arenas,', couch)
         self.assertIn('/arena-seat.html', FILES)
         self.assertTrue(FILES['/arena-seat.html'].exists())
-        # 外壳页靠战场页现有的约定：按 parent 的网址认座位、从 parent.prologueEngine 找主人、键盘交 parent.parent.couchHost。
+        # The frame relies on what the battle page already does: find the seat from the address of
+        # its parent, the owner through parent.prologueEngine, and send keys to
+        # parent.parent.couchHost.
         battle = (WEB / 'battle.html').read_text()
         for v in ("new URL(parent.location.href).searchParams.get('couch')", 'const owner=parent.prologueEngine',
                   'parent.parent.couchHost?.key'):
@@ -60,12 +66,14 @@ class CouchFiles(unittest.TestCase):
         game = (WEB / 'game.js').read_text()
         self.assertIn("const hostSound = () => couchHost()?.sound || null", game)
         self.assertIn("const arenaHost = () => couchHost()?.arenas || null", game)
-        # 座位页只在没有主机声音时才自己解锁（建 AudioContext）。
+        # A seat page only unlocks sound itself (creates an AudioContext) when there is no host
+        # sound.
         self.assertEqual(1, game.count('audio.unlock()'))
         self.assertIn('(h ? h.unlock() : audio.unlock())', game)
 
     def test_split_screen_keys_reach_the_host_before_the_evolution_screen(self):
-        # 进化画面排在前面时，1P 的伙伴一进化，两个人的键盘就都没反应了。
+        # With the evolution picture first, an evolution of 1P's partner would block the keyboard
+        # of both.
         game = (WEB / 'game.js').read_text()
         keys = game[game.index('window.onkeydown = (e) => {'):]
         self.assertLess(keys.index('couchHost().key(e, true)'), keys.index('ceremony.active()'))
@@ -93,16 +101,20 @@ class SplitCamera(unittest.TestCase):
           console.log(JSON.stringify({near:[near.cx,near.cy,near.apart<0], p1:a[0]-c1.cx, p2:b[0]-c2.cx,
             apart:c1.apart>0, jump:Math.abs(x1-x2), vertical:f.splitCamera([0,0],[0,1000],W,H).cy}))
         """)
-        self.assertEqual([130, 100, True], r['near'])      # 离得近：两边镜头都在中点，画面重合
-        self.assertAlmostEqual(-100, r['p1'])               # 离远了：各自站在自己那半屏的中间
+        # close together: both cameras are at the middle, and the pictures match
+        self.assertEqual([130, 100, True], r['near'])
+        # far apart: each stands in the middle of their own half
+        self.assertAlmostEqual(-100, r['p1'])
         self.assertAlmostEqual(100, r['p2'])
         self.assertTrue(r['apart'])
-        self.assertLess(r['jump'], 1e-5)                    # 合并与分开之间镜头连续，不会跳
+        self.assertLess(r['jump'], 1e-5)  # between merged and split the camera moves without a jump
         self.assertAlmostEqual(225 / 4, r['vertical'])
 
 
     def test_a_rebuilt_page_reads_on_from_the_same_line(self):
-        """服务器一刷新，页面整个重搭：读到第三句的对话接着第三句，换了一段才从头。"""
+        """A refresh from the server rebuilds the page: a talk read up to its third line stays
+        there, and only a new talk starts at the beginning.
+        """
         r = self.run_node("""
           const was={point:{ticket:7},line:2}
           console.log(JSON.stringify([f.readOn(was,{ticket:7})?.line,f.readOn(was,{ticket:8}),f.readOn(null,{ticket:7})]))
@@ -184,7 +196,8 @@ class SplitCamera(unittest.TestCase):
         self.assertTrue(r['stopped'])
 
     def test_merged_layers_draw_both_outlines(self):
-        # 评审 C5：合屏时两层都要画两个座位的动作目标轮廓；分屏、不同区域时只画自己的。
+        # On a merged screen both layers draw the action outlines of both seats; on a split screen
+        # or in different zones only their own.
         r = self.run_node("""
           const s={players:[{region:3},{region:3}]}, own={primary:'duel'}, other={primary:'throw',wild:7}
           const merged=f.focusPlan(s,1,own,{0:other,1:own}).map(([k,v])=>[k,v.primary])
@@ -199,7 +212,8 @@ class SplitCamera(unittest.TestCase):
         self.assertEqual([0], r['empty'])
 
     def test_shell_forwards_world_events_and_takes_host_camera(self):
-        # 座位页的落点圈、传送淡入、投球特效照常记在本页，同时转交主机；主机交回的镜头只在区域对得上时用。
+        # Target circle, warp fade and throw effects of a seat page are kept there and passed to
+        # the host; the camera sent back by the host is only used when the zone matches.
         r = self.run_node("""
           const w=await import(%s)
           const got=[]
@@ -212,7 +226,8 @@ class SplitCamera(unittest.TestCase):
           w.hostView({x:1,y:2,w:3,h:4},[[5,6]],w.region)
           console.log(JSON.stringify({kinds:got.map(g=>g[0]),effect:got[2].slice(1),local,wrong,view:w.view,pos:w.couchPos}))
         """ % json.dumps((WEB / 'world.js').as_uri()))
-        self.assertEqual(['marker', 'arrival', 'effect'], r['kinds'])   # 给座位（主机自己记）的不再转交
+        # what goes to the seat (kept by the host itself) is not passed on again
+        self.assertEqual(['marker', 'arrival', 'effect'], r['kinds'])
         self.assertEqual([1, [7, 'caught', 'pidgey', 0, 0, 5, 5]], r['effect'])
         self.assertEqual([True, 1], r['local'])
         self.assertIsNone(r['wrong'])
@@ -220,7 +235,9 @@ class SplitCamera(unittest.TestCase):
         self.assertEqual([[5, 6]], r['pos'])
 
     def test_music_player_follows_the_same_rules(self):
-        # 配乐的「放什么」：合成配乐、mp3（换曲才重载、cut 立刻停合成）、停（reset 时下次 mp3 从头载）。主机和座位页共用这一份。
+        # What the music player does: generated music, mp3 (loaded again only for another piece;
+        # cut stops the generated one at once), and stop (after a reset the next mp3 loads from
+        # the start). Host and seat pages share this code.
         r = self.run_node("""
           const {musicPlayer}=await import(%s)
           const log=[], audio={music:(s,i)=>log.push(['music',s&&s.mode,!!i]), duck:(a,b)=>log.push(['duck',a,b])}
@@ -250,7 +267,8 @@ class SplitCamera(unittest.TestCase):
         self.assertIn('focus: ownFocus()', (WEB / 'field.js').read_text())
 
     def test_partner_outline_traces_the_dressed_sprite(self):
-        # 评审 C4：同伴的轮廓和场景里一样画换装后的样子（帽子、头盔不被描边盖住）。描边在 world.js 里画。
+        # The outline of the companion is drawn in her current clothes, so hats and helmets are
+        # not covered. world.js draws it.
         src = (WEB / 'world.js').read_text()
         body = src[src.index("if(spec.shape==='partner')"):src.index("if(spec.shape==='desk')")]
         self.assertIn('art.hero(art.dressed(p.look,p.outfit,p.accessories)', body)

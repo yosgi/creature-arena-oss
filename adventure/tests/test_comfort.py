@@ -1,4 +1,4 @@
-"""便利性：一直跑、关键时刻立即存档、跑步设置的存读档。"""
+"""Convenience: always run, saving at once at key moments, and the run setting in saves."""
 import gzip
 import json
 import math
@@ -6,10 +6,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from rooms import room as rooms
+from field.movement import OUTDOOR_COMPANION_GAP, SNEAK_SPEED, WALK, walk_speed
+from field.wild import Field
 from rooms import saves
 from rooms.room import Room
-from field.wild import Field, walk_speed, WALK, SNEAK_SPEED, HOME, TOWN, GATES, OUTDOOR_COMPANION_GAP, center
+from world.regions import GATES, HOME, TOWN, center
 
 
 def field_room(folder):
@@ -29,9 +30,9 @@ class RunSpeed(unittest.TestCase):
         self.assertEqual(walk_speed(False), WALK)
         self.assertEqual(walk_speed(False, run=True), WALK*1.25)
         self.assertEqual(walk_speed(False, bread=True), WALK*1.5)
-        # 跑步和面包不叠加，取大的。
+        # Running and bread do not add up; the larger one counts.
         self.assertEqual(walk_speed(False, run=True, bread=True), WALK*1.5)
-        # 潜行优先。
+        # Sneaking wins.
         for run in (False, True):
             for bread in (False, True):
                 self.assertEqual(walk_speed(True, run, bread), SNEAK_SPEED)
@@ -60,7 +61,7 @@ class RunSpeed(unittest.TestCase):
         self.assertTrue(p['run'])
         f.act(0, 'run', False)
         self.assertFalse(p['run'])
-        # 只改自己的。
+        # Only one's own setting changes.
         f.act(1, 'run', True)
         self.assertFalse(p['run'])
         self.assertTrue(f.players[1]['run'])
@@ -80,13 +81,13 @@ class RunSpeed(unittest.TestCase):
         f = self.f
         self.assertAlmostEqual(self.walked((1, 0, 1)), WALK*1.25*.1, places=3)
         self.assertTrue(f.dash[0])
-        # 摇杆松开或退回，自动跑也随之结束。
+        # Letting go of the stick ends the run.
         self.assertAlmostEqual(self.walked((1, 0)), WALK*.1, places=3)
         self.assertFalse(f.dash[0])
         f.act(0, 'axis', [1, 0, 1])
         f.stop(0)
         self.assertFalse(f.dash[0])
-        # 非法输入不动。
+        # Invalid input does nothing.
         f.act(0, 'axis', [1, 0, 2])
         f.act(0, 'axis', [1, 0, 1, 1])
         f.act(0, 'axis', [1, 0, 'x'])
@@ -127,7 +128,6 @@ class RunSpeed(unittest.TestCase):
         self.assertFalse(follower['moving'])
 
 
-
 class ImmediateSave(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -135,7 +135,7 @@ class ImmediateSave(unittest.TestCase):
         self.t = 100.0
         self.r.clock = lambda: self.t
         self.f = self.r.game.field
-        # 第一拍只记下当前状态，并做一次常规存档。
+        # The first check only notes the state and makes a regular save.
         self.assertTrue(self.r.autosave())
         self.ticks = self.r.save_tick
 
@@ -147,7 +147,7 @@ class ImmediateSave(unittest.TestCase):
         self.assertFalse(self.r.autosave())
         self.t += 5
         self.assertTrue(self.r.autosave())
-        # 常规存档不闪图标。
+        # A regular save does not flash the icon.
         self.assertEqual(self.r.save_tick, self.ticks)
 
     def test_hook_saves_soon_and_throttles(self):
@@ -162,7 +162,7 @@ class ImmediateSave(unittest.TestCase):
         self.assertTrue(r.autosave())
         self.assertFalse(f.want_save)
         self.assertEqual(r.save_tick, self.ticks+1)
-        # 连续两个关键时刻：第二个要等满 1 秒。
+        # Two key moments in a row: the second waits until a full second has passed.
         f.want_save = True
         self.t += .3
         self.assertFalse(r.autosave())
@@ -186,7 +186,7 @@ class ImmediateSave(unittest.TestCase):
         f.cross(0, gate)
         self.assertTrue(self.r.autosave())
         self.assertEqual(self.r.save_tick, self.ticks+1)
-        # 回到原地也算一次。
+        # Returning to the same place counts as well.
         self.t += 2
         back = next(g for g in GATES[gate['to']] if g['to'] == TOWN)
         f.cross(0, back)
@@ -228,7 +228,7 @@ class ImmediateSave(unittest.TestCase):
 
 class RunSetting(unittest.TestCase):
     def test_save_and_restore(self):
-        # 「一直跑」已经去掉：存档时开着，读档后也一律关掉。
+        # "Always run" was removed: it is off after loading even if it was on in the save.
         with tempfile.TemporaryDirectory() as folder:
             r = field_room(folder)
             r.game.field.act(0, 'run', True)

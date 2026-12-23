@@ -1,0 +1,315 @@
+"""Battles against places, students and each other: invitations, the battle itself, its result."""
+from math import dist
+
+from battle.encounter import member
+from battle.trials import POWER, Trial
+from creatures.field_data import FORMS, ROOT
+from field.rewards import NO_XP, STARTER_ONLY_RULE, share_rule
+from stories.chapter5 import PARTNER_WAIT
+from stories.fog import FAR
+from stories.registry import FOES, hooks
+from world.places import AFTER, GYM_STAFF, HELP, SPOTS
+from world.regions import center
+
+# Each loss against a story boss or gym leader lowers its own health a little, so repeated
+# attempts get through. A win resets the count, which is not saved. A story can set its own rule
+# (Episode.foes).
+EASE, EASE_FLOOR = .88, .55
+EASE_LINE = '对方也累了，再来一次会容易一点。'
+
+DUEL = dict(id='duel', kind='duel', name='劲敌对战')
+DUELS = {'duel': DUEL}
+DUEL_COOLDOWN = 30
+
+
+def plain_duel(invite):
+    # A casual rival duel in the field, not one of the story duels at the root bridge or the iron
+    # bridge.
+    return invite['id'] == 'duel' and not invite.get('rival2') and not invite.get('rival3')
+
+
+class Challenges:
+    """Mixed into Expedition."""
+
+    def eases(self, site):
+        return (site.get('kind') in ('boss', 'gym', 'gym_staff') and not site.get('stand')
+                and site.get('id') not in FOES)
+
+    def eased(self, site):
+        n = self.tries.get(site.get('id'), 0)
+        if not n or not self.eases(site):
+            return site
+        return dict(
+            site, power=round(site.get('power', POWER[site['kind']])*max(EASE_FLOOR, EASE**n), 3))
+
+    def helped(self, key):
+        """Whether the clues of this challenge were settled, which makes its arena calmer."""
+        return key in self.flags or any(n in self.flags for n in HELP.get(key, ()))
+
+    def request(self, i, key, team=True, rival2=False, rival3=False):
+        # rival2 and rival3 mark the story duels started at the root bridge and the iron bridge.
+        # The mark travels with the invitation into the Trial; only a marked duel counts as a
+        # story duel.
+        duel = key in DUELS
+        rival2 = rival2 and key == 'duel'
+        rival3 = rival3 and key == 'duel'
+        if SPOTS.get(key, {}).get('duo'):
+            team = True
+        if self.fights[i] or self.results[i] or key in self.busy_sites:
+            return
+        # Nobody can invite a partner while the pair is separated in the misty woods.
+        if (team or duel) and self.fog_apart():
+            return self.notice(i, FAR)
+        if self.gym_staff_remaining(i, key):
+            return self.notice(i, self.gym_staff_notice(i, key))
+        # Elites are solo only. A forged request is refused rather than turned into a solo battle.
+        if team and SPOTS.get(key, {}).get('kind') == 'elite':
+            return self.notice(i, '这只精英只能独自挑战。')
+        j = 1-i
+        if duel and self.ch3_rival_away():
+            return self.notice(i, '劲敌去峡谷练习了，过一阵才回来。')
+        # Mist Harbour's gym asks for its rules first, and the starter's battle needs the trainer
+        # who handed over the balls and found every mark.
+        if not duel and not self.ch4_request_ok(i, key):
+            return
+        # For a shared challenge the friend must have accepted the harbour rules too; the AI
+        # companion is exempt.
+        if not duel and team and not self.ch4_team_ok(i, key, j):
+            return
+        if team and (self.fights[j] or self.results[j] and not self.offline[j]):
+            return self.notice(i, '同伴还没结束对战。')
+        if self.results[j] and team:
+            return self.notice(i, '等同伴看完上场战果吧。')
+        # Thundrel is checked per trainer: a friend who has not finished trail A cannot be
+        # invited. When offline, begin_trial makes it a solo battle.
+        if team and not self.offline[j] and self.ch5_partner_blocked(i, key):
+            return self.notice(i, PARTNER_WAIT)
+        if not team or self.solo or self.offline[j]:
+            if duel and self.offline[j] and not self.solo:
+                return self.notice(i, '等好友回来再约战吧。')
+            return self.begin_trial(i, key, team, rival2, rival3)
+        v = self.invite
+        if v and v['until'] > self.now:
+            # Both want the same battle, so nobody has to wait for an answer.
+            if v['host'] != i and v['id'] == key:
+                return self.reply(i, [v['ticket'], True])
+            return self.notice(i, '还有邀请在等待回应。')
+        self.ticket += 1
+        self.invite = dict(host=i, id=key, ticket=self.ticket, until=self.now+35, rival2=rival2,
+                           rival3=rival3, name=DUELS[key]['name'] if duel
+                           else '共同挑战 · '+SPOTS[key]['name'])
+        self.notice(i, '邀请已送到。')
+        # An open dialogue hides the invitation bar. Close it when the friend is talking to the
+        # same person; otherwise send a notice.
+        if self.panel[j]:
+            if self.panel[j][0] == key:
+                self.panel[j] = None
+                self.changes[j] += 1
+            else:
+                self.notice(j, '同伴邀请你：'+self.invite['name']+'。说完话就能回应。')
+        elif self.town_play[j]:
+            # A town game covers the invitation bar, so say it in a notice. The client swaps in
+            # the button name of that player's device.
+            self.notice(j, '同伴邀请你：'+self.invite['name']+'。按 Y 接受。')
+
+    def reply(self, i, value):
+        v = self.invite
+        if (not v or not isinstance(value, list) or len(value) != 2 or v['ticket'] != value[0]
+                or type(value[1]) != bool or v['until'] <= self.now):
+            return
+        if value[1] and v['host'] == i:
+            return
+        self.invite = None
+        if not value[1]:
+            if plain_duel(v):
+                self.duel_cool = self.now+DUEL_COOLDOWN
+            return self.announce('邀请已取消。')
+        if any(self.fights) or any(self.results) or v['id'] in self.busy_sites:
+            return
+        if self.gym_staff_remaining(v['host'], v['id']):
+            return self.notice(v['host'], self.gym_staff_notice(v['host'], v['id']))
+        # Check again on acceptance: the host's held day may be over, or the friend may not have
+        # accepted the harbour rules.
+        if v['id'] not in DUELS and not self.ch4_team_ok(v['host'], v['id'], i):
+            return self.announce('这次共同挑战已经开不了了。')
+        # Check per trainer again: conditions may have changed since the invitation, or it came
+        # from an older version.
+        if self.ch5_partner_blocked(v['host'], v['id']):
+            return self.announce(PARTNER_WAIT)
+        if v['id'] not in DUELS:
+            s = self.nearest(v['host'], v['id'])
+            if not s or dist(center(s['x'], s['y']), self.players[v['host']]['pos']) > 46:
+                return self.announce('发起人离开了挑战地点。')
+        self.begin_trial(v['host'], v['id'], True, v.get('rival2', False), v.get('rival3', False))
+
+    def begin_trial(self, i, key, team, rival2=False, rival3=False):
+        if SPOTS.get(key, {}).get('kind') == 'elite' and self.elite_captured_this_week(key):
+            return
+        if any(refuse(self, i, key) for refuse in hooks('refuses')):
+            return
+        site = DUELS.get(key) or GYM_STAFF.get(key) or SPOTS[key]
+        # Last safeguard: if the second seat has not finished trail A, only the host counts, so
+        # the other gets no win, coins, experience or bond.
+        if team and self.ch5_partner_blocked(i, key):
+            team = False
+        if site.get('kind') == 'legend':
+            # A legend's level follows the host's badges.
+            site = dict(site, level=self.spot_level(i, site))
+        site = self.eased(site)
+        if key in FOES:
+            site = FOES[key](self, site)
+        # The starter-only battle has its own rules (Trial.member) and leaves the friend's book
+        # alone.
+        if team and not site.get('starter_only'):
+            self.mate_keeps_pace()
+        trial = Trial(self, i, site, team)
+        trial.rival2 = bool(rival2)
+        trial.rival3 = bool(rival3)
+        # In the third solo rival duel she brings the team she trained in the canyon
+        # (chapter5.RIVAL_TEAM).
+        if trial.rival3 and self.solo:
+            self.ch5_rival_team(trial)
+        self.invite = None
+        self.busy_sites.add(key)
+        for n in trial.seats:
+            self.notices[n] = None
+        for n in trial.seats:
+            self.stop(n)
+            self.fights[n] = trial
+            self.players[n]['battling'] = True
+            self.changes[n] += 1
+        self.set_presence(self.offline)
+
+    def set_presence(self, offline):
+        self.offline = offline[:]
+        for i, f in enumerate(self.fights):
+            if (not f or getattr(f, 'duel', False)
+                or (not isinstance(f, Trial) and len(f.seats) < 2)):
+                continue
+            side = f.seats.index(i)
+            was = f.game.assist[side]
+            ai = offline[i] or self.solo and i == 1
+            if ai or was:
+                for k in ('mounted', 'loaded'):
+                    f.game.meta[k][side] = ai
+            f.game.assist[side] = ai
+
+    def finish_trial(self, trial, outcome):
+        trial.game.close()
+        site = trial.site
+        k = site['id']
+        elite = site['kind'] == 'elite'
+        self.busy_sites.discard(k)
+        if self.eases(site):
+            if outcome == 'A':
+                self.tries.pop(k, None)
+            elif outcome not in ('retreat', 'error'):
+                self.tries[k] = self.tries.get(k, 0)+1
+        for i in trial.seats:
+            self.players[i]['battling'] = False
+            self.changes[i] += 1
+            self.fights[i] = None
+            if site['kind'] == 'gym_staff' and outcome != 'A':
+                self.staff_retry[i][k] = self.now+10
+            if outcome == 'retreat':
+                self.notice(i, '对战已结束，双方回到原处。')
+                continue
+            won = outcome == ('B' if trial.duel and i != trial.host else 'A')
+            result = outcome if outcome in ('draw', 'error') else 'victory' if won else 'loss'
+            if won and site.get('stand'):
+                # The opponent was driven off: no win, coins or experience.
+                won, result = False, 'repelled'
+            badge = None
+            captured = None
+            book = self.books[i]
+            # The first partner sent out. In the starter-only battle that is index 0 of the book.
+            n = trial.slots[i][0]
+            before = book[n]
+            prize = lost = 0
+            if result == 'loss' and trial.locked_gym and not (self.solo and i == 1):
+                lost = self.life.coins[i]//2
+                self.life.coins[i] -= lost
+                self.want_save = True
+            teammates = []
+            growth = []
+            rule = NO_XP['duel'] if trial.duel else NO_XP.get(result, '')
+            if result == 'loss' and not trial.duel and self.eases(site):
+                rule += EASE_LINE
+            title = FORMS[site['form']] if site.get('kind') in ('elite', 'legend') else site['name']
+            line = title+' · '+{'draw': '平手', 'error': '连接中断', 'victory': '胜利', 'loss': '落败',
+                                'repelled': '击退'}[result]
+            if result != 'error':
+                self.stats[i]['battles'] += 1
+                if trial.duel:
+                    self.stats[i]['duels'] += 1
+                    if result != 'draw':
+                        self.stats[i]['wins' if won else 'losses'] += 1
+                    if 'firstDuel' not in self.seen[i]:
+                        self.seen[i]['firstDuel'] = line
+                if trial.coop:
+                    self.stats[i]['coops'] += 1
+            need = site.get('after')
+            if (won and not trial.duel and need and self.seen[i].get(need) != '胜利'
+                and not (self.solo and i == 1)):
+                # A rematch only counts for trainers who beat the original gym. An invited friend
+                # still plays it, without a win or coins.
+                line += ' · 先赢下'+SPOTS[need]['name']+'，复赛才算数'
+                rule = NO_XP['rematch']
+            elif won and not trial.duel:
+                fresh = self.seen[i].get(k) != '胜利'
+                self.seen[i][k] = '胜利'
+                if site['kind'] == 'gym_staff':
+                    self.want_save = True
+                # In solo play the second seat is the AI rival. Its wins count for badges and
+                # caps, but it writes no keepsakes and refreshes no level display.
+                bot = self.solo and i == 1
+                if site.get('badge') and fresh and not bot:
+                    badge = site['badge']
+                    line += ' · 获得'+badge
+                    self.refresh_caps(i)
+                    # A seat played by the AI for an absent friend writes no keepsake; that waits
+                    # until they win together.
+                    if site.get('duo') and not self.offline[i]:
+                        # In solo play this is the rival, by name. When the AI stands in for an
+                        # absent friend, do not use the friend's name.
+                        mate = ('AI 同伴' if not self.solo and self.offline[1-i]
+                                else self.partner_name(i))
+                        self.keep(i, 'maple_badge', '第一枚双人徽章',
+                                  site['badge']+' · 和'+mate+'一起在'+site['name']+'拿到。')
+                    self.want_save = True
+                if fresh and k in AFTER:
+                    self.record(i, AFTER[k])
+                prize = site.get('prize', 18) if fresh else 4
+                self.life.coins[i] += prize
+                # Only the starter fought, so partners at home get no share of the experience.
+                alone = bool(trial.site.get('starter_only'))
+                teammates, growth = self.grow_team(i, trial.used[i], trial.foe, n, bench=not alone)
+                rule = STARTER_ONLY_RULE if alone else share_rule()
+                if elite and i == trial.host and not self.elite_captured_this_week(k):
+                    form = site['form']
+                    self.flags['elite-week:'+k] = self.elite_week()
+                    self.add_mon(i, dict(member(ROOT[form], trial.foe['level'], site['z']),
+                                         form=form, bond=k), source='throw')
+                    captured = dict(level=trial.foe['level'],
+                                    boxed=len(book)-1 not in self.party[i])
+                    self.want_save = True
+                    for seat in range(len(self.players)):
+                        self.seen[seat]['trail:'+k] = 0
+                        if self.panel[seat] and self.panel[seat][0] == k:
+                            self.panel[seat] = None
+                        if self.lurk[seat] and self.lurk[seat][0] == k:
+                            self.lurk[seat] = None
+            self.record(i, line)
+            after = book[n]
+            if self.solo and i == 1:
+                continue
+            self.results[i] = dict(kind='wildResult', result=result, trial=line,
+                                   key=trial.foe['form'], before=before, after=after,
+                                   gained=after['xp']-before['xp'], coins=prize,
+                                   coinsLost=lost if result == 'loss' and trial.locked_gym
+                                   else None, teammates=teammates, badge=badge,
+                                   **self.growth_result(i, growth, rule))
+            if captured:
+                self.results[i]['eliteCapture'] = captured
+        for after in hooks('after_battle'):
+            after(self, trial, outcome)

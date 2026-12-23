@@ -1,6 +1,6 @@
 """The field uses real combat forms and their actual move sets."""
-from creatures.roster import PARTNERS, read
 from creatures.growth import stat_multiplier, FAMILY_REQUIREMENTS
+from creatures.roster import PARTNERS, read
 
 HABITATS = [
     ('雾松林', 'shroomish teddiursa treecko shuppet misdreavus umbreon absol'),
@@ -63,7 +63,7 @@ CHAPTER1_POOLS = {
 # index in POOLS is the rank.
 HABITATS += [(zone, ' '.join(keys)) for zone, keys in CHAPTER1_POOLS.items()]
 POOLS[:] = [row.split() for _, row in HABITATS]
-# These species spawn by their own level band, not the zone's (wild.Field.spawn).
+# These species spawn by their own level band, not the zone's (field/population.py).
 CHAPTER1_LEVELS = {k: v[2] for k, v in CHAPTER1_SPECIES.items()}
 # Aggressive species of chapter one neither spawn nor roam in town or within 3 cells of a road.
 CHAPTER1_AGGRESSIVE = {k for k, v in CHAPTER1_SPECIES.items()
@@ -165,7 +165,7 @@ CHAPTER3_TEMPER[CHAPTER3_LEGEND] = 'shy'
 SKITTISH.update(k for k, t in CHAPTER3_TEMPER.items() if t == 'shy')
 CURIOUS.update(k for k, t in CHAPTER3_TEMPER.items() if t == 'curious')
 # Chapter three also uses its own level bands and keeps aggressive species away from towns and
-# roads (wild.Field.spawn).
+# roads (field/population.py).
 SPECIES_LEVELS.update(CHAPTER3_LEVELS)
 ROAMING_AGGRESSIVE |= CHAPTER3_AGGRESSIVE
 

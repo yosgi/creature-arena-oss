@@ -1,4 +1,6 @@
-"""野生伙伴的分布：出生均匀、给人和地点留白、补位补到空处、走动不扎堆；互动键优先找人（spacing.py、field.js）。"""
+"""Where wild partners are: even spawning, room for people and places, refills in empty spots, no
+crowding while walking, and the action key preferring people (spacing.py, field.js).
+"""
 import json
 import math
 import shutil
@@ -8,9 +10,10 @@ from pathlib import Path
 from random import Random
 
 from field import spacing
-from world.regions import ZONES
+from field.population import POPULATION
 from field.spacing import CLEAR, GAP, KEEP_OUT, ROAM, anchors, guard, open_sites, roomy, spread
-from field.wild import Field, OUTDOORS, POPULATION, SITES, TILE, TOWN, HOME, center, cell
+from field.wild import Field
+from world.regions import HOME, OUTDOORS, SITES, TILE, TOWN, ZONES, cell, center
 
 WEB = Path(__file__).parents[1] / 'web'
 
@@ -25,7 +28,9 @@ def nearest(points):
 
 
 def biggest_gap(z, points):
-    """本区可刷出生点里离最近一只伙伴最远的距离（像素），每隔三格抽一格。"""
+    """Distance in pixels from the emptiest spawn cell of the zone to the nearest partner, looking
+    at every third cell.
+    """
     return max(min(math.dist(s, p) for p in points) for s in open_sites(z)[::3])
 
 
@@ -33,13 +38,14 @@ class Layout(unittest.TestCase):
     def test_clear_sites_leave_room(self):
         for z in range(OUTDOORS):
             self.assertTrue(anchors(z), z)
-            # 留白之后每片野外仍有足够的出生点。
+            # Even with the free space every zone keeps enough spawn cells.
             self.assertGreater(len(open_sites(z)), 10*POPULATION, z)
             for q in open_sites(z):
                 self.assertGreater(min(chebyshev(q, a) for a in anchors(z)), CLEAR)
 
     def test_spread_on_many_seeds(self):
-        # 原来从 24 个随机候选里挑，30 个种子里约 13 个会有两只挤在 40 像素内；现在每个种子都隔得开、不留大片空白。
+        # Choosing among 24 random candidates left two within 40 pixels in about 13 of 30 seeds.
+        # Now every seed keeps them apart and leaves no large gap.
         for seed in range(40):
             rng = Random(seed)
             for z in range(OUTDOORS):
@@ -53,15 +59,16 @@ class Layout(unittest.TestCase):
         rng = Random(3)
         z = 4
         pts = spread(z, POPULATION, rng)
-        # 拿掉一只：补位应该补回它留下的那片空地附近，而不是挤到别的伙伴身边。
+        # Take one away: the refill should come near the gap it left, not next to another partner.
         hole = pts.pop(14)
         spot = spacing.open_spot(z, pts, rng)
         room = lambda q: min(math.dist(q, p) for p in pts)
-        # 和逐格找出的最空的地方相比差不了多少（只抽 160 个候选）。
+        # Not much worse than the emptiest cell found by checking all of them, with only 160
+        # candidates.
         best = max(room(q) for q in open_sites(z))
         self.assertGreater(room(spot), .8*best)
         self.assertGreater(room(hole), .8*best)
-        # 避开玩家和住户眼前。
+        # Stay out of sight of players and residents.
         spot = spacing.open_spot(z, pts, Random(5), people=[hole])
         self.assertGreater(math.dist(spot, hole), (CLEAR+.5)*TILE)
 
@@ -74,17 +81,18 @@ class Layout(unittest.TestCase):
         step_in = [(p+q)/2 for p, q in zip(outside, inside)]
         step_in = inside if guard(z).get(cell(step_in), 9) > KEEP_OUT else step_in
         home = outside
-        # 不从外面钻进互动点跟前；往外走、在外面走都可以。
+        # Do not enter the space before a place from outside; leaving it, or walking outside, is
+        # fine.
         self.assertFalse(roomy(z, outside, step_in, home, []))
         self.assertTrue(roomy(z, step_in, outside, home, []))
-        # 不往别的伙伴身边凑，但挨得近的两只可以各自走开。
+        # Do not walk towards another partner, but two that are close may part.
         p = [1000.0, 600.0]
         other = [p[0]+GAP-4, p[1]]
         self.assertFalse(roomy(z, p, [p[0]+3, p[1]], p, [other]))
         self.assertTrue(roomy(z, p, [p[0]-3, p[1]], p, [other]))
-        # 不往住户身边凑。
+        # Do not walk towards a resident.
         self.assertFalse(roomy(z, p, [p[0]+3, p[1]], p, [], people=[other]))
-        # 离家不超过 ROAM，回家的方向总是可以走。
+        # Not farther from home than ROAM, and the way home is always allowed.
         far = [p[0]+ROAM, p[1]]
         self.assertFalse(roomy(z, far, [far[0]+3, far[1]], p, []))
         self.assertTrue(roomy(z, far, [far[0]-3, far[1]], p, []))
@@ -95,14 +103,16 @@ class FieldSpread(unittest.TestCase):
         return [m['home'] for m in f.local[z].values()]
 
     def test_fields_on_many_seeds(self):
-        # 整局开出来（夜行栖木、好斗物种换位、小镇里的三只新手伙伴都算上）：每个种子都不挤、不贴着人和地点。
+        # A complete new game, with night perches, moved aggressive species and the three beginner
+        # partners in town: no seed is crowded or too close to people and places.
         for seed in range(30):
             f = Field([dict(partner=0), dict(partner=1)], False, seed=seed)
             for z in range(OUTDOORS):
                 homes = self.homes(f, z)
                 self.assertGreaterEqual(len(homes), ZONES[z].get('population', POPULATION))
                 self.assertGreater(nearest(homes), 40, (seed, z))
-                # 小镇出生点旁边的三只新手伙伴单独测（离人和地点至少两格）。
+                # The three beginner partners near the start are checked separately: at least two
+                # cells from people and places.
                 near = [q for q in homes if min(chebyshev(q, a) for a in anchors(z)) <= KEEP_OUT
                         and not (z == TOWN and math.dist(q, HOME) < 80)]
                 self.assertEqual([], near, (seed, z))
@@ -137,7 +147,8 @@ class FieldSpread(unittest.TestCase):
             t += .1
 
     def test_no_clumps_after_wandering(self):
-        # 玩家在本区到处走（每只伙伴都会被带动）三分钟后：没有两只贴在一起，也没有一只钻到人和地点跟前。
+        # After a player walked through the zone for three minutes, setting every partner in
+        # motion: no two touch, and none stands right at a person or place.
         for seed, zones in ((2, (TOWN, 4, 13)), (8, (0, 9, 16))):
             f = Field([dict(partner=0), dict(partner=1)], False, seed=seed)
             for z in zones:
@@ -159,7 +170,8 @@ class FieldSpread(unittest.TestCase):
         for p in f.players:
             p['region'] = z
             p['pos'] = center(32, 24)
-        # 收走本区左半边的六只：补回来的伙伴应该落在空出来的地方，而不是挤到别的伙伴旁边或原地冒出来。
+        # Take the six in the left half of the zone: the refills should land in the empty part,
+        # not beside others or at the old spot.
         left = sorted(f.local[z].values(), key=lambda m: m['home'][0])[:6]
         for m in left:
             f.take(m)
@@ -200,11 +212,13 @@ class Targeting(unittest.TestCase):
             f.pickInteract([{d:10,id:3},talk]).id, f.pickInteract([sign,talk]).id,
             f.pickInteract([door,glint]).id, f.pickInteract([]), f.TALK_BONUS]))
         """)
-        self.assertEqual({'talk': 2}, r[0])   # 人比门、亮光远一点也是人
-        self.assertEqual({'sign': 9}, r[1])   # 路牌比身边的树优先
-        self.assertEqual(3, r[2])             # 正站在门口时门优先，门不会被路过的人堵住
-        self.assertEqual({'talk': 2}, r[3])   # 都是能说话的就按远近
-        self.assertEqual([1, 2], r[4])        # 没有人时照旧按远近
+        # a person wins even if a door or a light is a little closer
+        self.assertEqual({'talk': 2}, r[0])
+        self.assertEqual({'sign': 9}, r[1])  # a signpost wins over a nearby tree
+        # standing right at a door the door wins, so nobody passing by blocks it
+        self.assertEqual(3, r[2])
+        self.assertEqual({'talk': 2}, r[3])  # among those who can talk the nearest wins
+        self.assertEqual([1, 2], r[4])  # without people the nearest wins as before
         self.assertIsNone(r[5])
         self.assertEqual(24, r[6])
 
@@ -217,12 +231,16 @@ class Targeting(unittest.TestCase):
             f.pickWild([a,b],2,dist)[0], f.pickWild([a,b],null,dist)[0], f.pickWild([a,c],3,dist)[0],
             f.pickWild([a,b],9,dist)[0], f.pickWild([],1,dist), f.pickWild([a,[3,'zubat',105,0]],3,dist,m=>m[0]===3)[0]]))
         """)
-        self.assertEqual(2, r[0])   # 上一个目标只比最近的远一点：继续锁着，不来回跳
-        self.assertEqual(1, r[1])   # 没有上一个目标：最近的
-        self.assertEqual(1, r[2])   # 上一个目标远出很多：换成最近的
-        self.assertEqual(1, r[3])   # 上一个目标走出范围：换成最近的
+        # the last target is only a little farther than the nearest: stay on it instead of
+        # switching back and forth
+        self.assertEqual(2, r[0])
+        self.assertEqual(1, r[1])  # no last target: the nearest
+        self.assertEqual(1, r[2])  # the last target is much farther: switch to the nearest
+        self.assertEqual(1, r[3])  # the last target is out of range: switch to the nearest
         self.assertIsNone(r[4])
-        self.assertEqual(1, r[5])   # 好友打趴的排在后面，不因为锁定而挡住能对战的伙伴
+        # one the friend knocked down comes later, and is not kept in front of one that can be
+        # fought
+        self.assertEqual(1, r[5])
 
 
 if __name__ == '__main__':

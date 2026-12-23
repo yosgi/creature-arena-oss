@@ -1,9 +1,9 @@
 """One referee and one authoritative outcome, even when two browsers are playing."""
 from battle.bridge import Match
-from creatures.growth import REQUIREMENTS
-from creatures.field_data import unit, ROOT
-from battle.formation import rating
 from battle.encounter import member
+from battle.formation import rating
+from creatures.field_data import unit, ROOT
+from creatures.growth import REQUIREMENTS
 
 
 # Health multiplier for the featured opponent of each challenge kind.

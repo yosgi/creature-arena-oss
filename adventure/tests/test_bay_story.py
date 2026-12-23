@@ -1,16 +1,21 @@
-"""沉船湾《烧起来的渔村》：剧情每一步、死光、两人分头、读档和旧存档。"""
+"""Shipwreck bay, "The burning village": every step of the story, the beam, two trainers apart,
+loading and old saves.
+"""
 import tempfile
 import unittest
 from math import dist
 from pathlib import Path
 
-from stories import bay
 from rooms import saves
-from stories.bay import (AUNT, BAY, BELL, BOX, CARP, EAST, FIRE, GYARADOS, HOLD, HOUSES, LANES, MAST, SITES, TUGS, WEST, WON,
-                       FAREWELL, HOME, HOMECOMING, JOINED, INTRO, ASK, DOWN, RAINED, PARTING, off_lane)
-from field.journey import SPOTS
-from world.regions import MAPS, PASSABLE, TILE, TOWN, VILLAGE_PIER, GATES, cell, center, clear, route
 from rooms.room import Room
+from stories import bay, bay_data
+from stories.bay_data import (
+    ASK, AUNT, BAY, BELL, BOX, CARP, DOWN, EAST, FAREWELL, FIRE, GYARADOS, HOLD, HOME,
+    HOMECOMING, HOUSES, INTRO, JOINED, LANES, MAST, PARTING, RAINED, SITES, TUGS, WEST, WON,
+)
+from stories.bay_scenes import off_lane
+from world.places import SPOTS
+from world.regions import GATES, MAPS, PASSABLE, TILE, TOWN, VILLAGE_PIER, center, clear, route
 
 
 class BayStoryTest(unittest.TestCase):
@@ -35,7 +40,7 @@ class BayStoryTest(unittest.TestCase):
             self.f.panel[i] = None
         return self.f
 
-    # ---- 小工具 ----
+    # ---- helpers ----
     def put(self, i, *at, z=BAY):
         self.f.players[i].update(region=z, pos=center(*at))
         self.f.stop(i)
@@ -62,10 +67,10 @@ class BayStoryTest(unittest.TestCase):
         return [row['text'] for row in self.f.actions(i)['dialogue']]
 
     def enter(self, *seats):
-        """走进村口，看完进湾那一幕，收起两段话。"""
+        """Walk to the village entrance, watch the arrival scene, and close both talks."""
         for i in seats or (0,):
             self.put(i, 41, 31)
-        self.run_for(bay.SCENES['intro']+.2)
+        self.run_for(bay_data.SCENES['intro']+.2)
         for i in seats or (0,):
             self.assertEqual(INTRO, self.f.panel[i][0])
             self.f.act(i, 'dismiss', None)
@@ -102,7 +107,7 @@ class BayStoryTest(unittest.TestCase):
         self.f.close_result(i)
 
     def finish(self, i=0, answer='later'):
-        """从打赢一直走到告别。"""
+        """Go on from the win to the farewell."""
         seats = self.f.bay_here()
         for page, scene in ((DOWN, 'rain'), (RAINED, 'plank'), (PARTING, 'part')):
             self.run_for(.2)
@@ -111,7 +116,7 @@ class BayStoryTest(unittest.TestCase):
                 self.f.act(n, 'dismiss', None)
             self.run_for(.1)
             self.assertEqual(scene, self.f.bay_scene['kind'])
-            self.run_for(bay.SCENES[scene])
+            self.run_for(bay_data.SCENES[scene])
         self.run_for(.2)
         self.assertEqual(FAREWELL, self.f.panel[i][0])
         self.choose(i, answer)
@@ -139,7 +144,7 @@ class StoryTest(BayStoryTest):
         before = list(f.players[0]['pos'])
         self.run_for(1)
         self.assertEqual(before, f.players[0]['pos'])
-        self.run_for(bay.SCENES['intro']-.8)
+        self.run_for(bay_data.SCENES['intro']-.8)
         self.assertEqual('collapsed', f.bay_state(0))
         self.assertEqual(INTRO, f.panel[0][0])
         f.act(0, 'dismiss', None)
@@ -240,7 +245,7 @@ class StoryTest(BayStoryTest):
         f.act(0, 'dismiss', None)
         self.run_for(.1)
         self.assertIsNone(f.bay_sky(BAY))
-        self.run_for(bay.RAIN_FALL+.2)
+        self.run_for(bay_data.RAIN_FALL+.2)
         self.assertEqual('阵雨', f.trip_view(0)['sky'])
         self.assertIsNone(f.bay_sky(TOWN))
 
@@ -253,10 +258,10 @@ class StoryTest(BayStoryTest):
         f.panel[1] = None
         self.run_for(.2)
         f.panel[1] = None
-        self.assertIsNone(self.open(1, CARP))      # 已经有人邀请了：直接喂鱼
+        self.assertIsNone(self.open(1, CARP))  # already invited by someone: feed the fish directly
         self.assertEqual(1, sum(m.get('bond') == CARP for b in f.books for m in b))
         self.assertIsNotNone(f.bay_view(1, BAY)['bay']['feed'])
-        self.assertIn(bay.FED, f.flags)
+        self.assertIn(bay_data.FED, f.flags)
 
     def test_carp_waits_after_later(self):
         f = self.f
@@ -270,10 +275,12 @@ class StoryTest(BayStoryTest):
         self.assertTrue(f.bonded(0, len(f.books[0])-1))
 
     def test_carp_can_be_reached_from_the_shore_and_the_pier(self):
-        """它画在哪儿就在哪儿能互动：岸边和栈桥上都够得着，点它也会自己走过去。"""
+        """It can be used wherever it is drawn: in reach from the shore and the pier, and choosing
+        it walks there.
+        """
         import re
         x, y = map(float, re.search(r'const WAIT = \[([\d.]+), ([\d.]+)\]', (Path(bay.__file__).parents[2]/'web/bay.js').read_text(encoding='utf-8')).groups())
-        self.assertLess(dist((x*TILE, y*TILE), center(*bay.WAIT_AT)), 6)
+        self.assertLess(dist((x*TILE, y*TILE), center(*bay_data.WAIT_AT)), 6)
         f = self.f
         self.enter()
         self.calm()
@@ -290,7 +297,7 @@ class StoryTest(BayStoryTest):
         self.assertIsNone(f.panel[0])
         self.run_for(4)
         self.assertEqual(CARP, (f.panel[0] or [None])[0])
-        self.choose(0, 'join')      # 隔着这么远，选项也要按得动
+        self.choose(0, 'join')  # the choices have to work from this distance too
         self.assertTrue(f.shared_story_claimed(CARP))
 
     def test_dismissing_the_farewell_counts_as_later(self):
@@ -299,9 +306,9 @@ class StoryTest(BayStoryTest):
         for scene in ('rain', 'plank', 'part'):
             self.run_for(.2)
             self.f.act(0, 'dismiss', None)
-            self.run_for(bay.SCENES[scene]+.2)
+            self.run_for(bay_data.SCENES[scene]+.2)
         self.f.act(0, 'dismiss', None)
-        self.assertIn(bay.BYE, self.f.flags)
+        self.assertIn(bay_data.BYE, self.f.flags)
         self.assertFalse(self.f.shared_story_claimed(CARP))
 
     def test_houses_are_repaired_over_days(self):
@@ -309,10 +316,10 @@ class StoryTest(BayStoryTest):
         self.enter()
         self.calm()
         self.finish()
-        day = int(f.flags[bay.DAY])
+        day = int(f.flags[bay_data.DAY])
         for passed, want in ((1, ['mend', 'out', 'out', 'out', 'mend']), (2, ['fixed', 'mend', 'out', 'mend', 'fixed']),
                              (4, ['fixed']*5)):
-            f.flags[bay.DAY] = str(day-passed)
+            f.flags[bay_data.DAY] = str(day-passed)
             self.assertEqual(want, f.bay_target())
             self.assertEqual({'state': 'gone'}, f.bay_site(WEST))
 
@@ -322,7 +329,8 @@ class StoryTest(BayStoryTest):
         self.calm()
         self.finish()
         self.assertFalse(f.bay_back(0))
-        self.put(1, 30, 30)                     # 同伴留在湾里：屋子和暴鲤龙还是老样子，只是认得你
+        # the friend stays in the bay: houses and Gyarados look as before, but it knows you
+        self.put(1, 30, 30)
         self.put(0, 32, 30, z=TOWN)
         self.run_for(.1)
         self.put(0, 41, 31)
@@ -348,7 +356,7 @@ class StoryTest(BayStoryTest):
         self.put(0, 37, 30)
         f.tick(.05)
         self.assertEqual('sendoff', f.bay_scene['kind'])
-        self.run_for(bay.SCENES['sendoff']+.1)
+        self.run_for(bay_data.SCENES['sendoff']+.1)
         self.assertIsNone(f.bay_scene)
         self.run_for(.2)
         self.assertIsNone(f.bay_scene)
@@ -364,11 +372,11 @@ class StoryTest(BayStoryTest):
             self.at(0, FIRE)
             f.act(0, 'site', FIRE)
             self.run_for(.4)
-        self.assertIn(bay.DOUSED, f.flags)
+        self.assertIn(bay_data.DOUSED, f.flags)
         self.assertIsNone(f.nearest(0, FIRE))
 
     def test_cards_come_from_flags(self):
-        for key, card in bay.CARDS.items():
+        for key, card in bay_data.CARDS.items():
             self.assertLessEqual({'name', 'look', 'zone', 'line', 'moments'}, set(card), key)
             for row in card['moments']:
                 self.assertIn(len(row), (2, 3))
@@ -401,7 +409,7 @@ class CoopTest(BayStoryTest):
         self.put(1, 32, 30, z=TOWN)
         self.calm()
         self.finish()
-        self.assertIn(bay.BYE, self.f.flags)
+        self.assertIn(bay_data.BYE, self.f.flags)
 
     def test_an_idle_partner_only_holds_the_rain_for_a_while(self):
         f = self.f
@@ -411,7 +419,7 @@ class CoopTest(BayStoryTest):
         f.act(0, 'dismiss', None)
         self.run_for(1)
         self.assertIsNone(f.bay_scene)
-        self.run_for(bay.WAIT)
+        self.run_for(bay_data.WAIT)
         self.assertEqual('rain', f.bay_scene['kind'])
 
 
@@ -422,7 +430,7 @@ class BeamTest(BayStoryTest):
             if lane['house'] is not None:
                 x, y = houses[lane['house']]
                 self.assertTrue(abs(lane['b'][0]-x) <= 2.5 and y-2.5 <= lane['b'][1] <= y+.5, name)
-            for key in (*bay.VILLAGERS, FIRE, *SITES):
+            for key in (*bay_data.VILLAGERS, FIRE, *SITES):
                 s = SPOTS[key]
                 gap = off_lane(center(s['x'], s['y']), center(*lane['a']), center(*lane['b']))
                 self.assertGreaterEqual(gap, 1.5*TILE, (name, key))
@@ -449,7 +457,7 @@ class BeamTest(BayStoryTest):
         x, y = LANES['house1']['a']
         f.players[0]['pos'] = [x*TILE+12, y*TILE+12]
         book = [dict(m) for m in f.books[0]]
-        self.run_for(bay.CHARGE+.1)
+        self.run_for(bay_data.CHARGE+.1)
         self.assertIsNotNone(f.bay_hit[0])
         f.act(0, 'axis', [1, 0])
         self.run_for(1)
@@ -479,7 +487,9 @@ class BeamTest(BayStoryTest):
 
 
 class PartnerTest(BayStoryTest):
-    """《它也想出去看看》：回来以后，暴鲤龙等在栈桥边，愿意同行。"""
+    """"It wants to see the world too": on returning, Gyarados waits by the pier and is ready to
+    come along.
+    """
     def settle(self, answer='later'):
         self.enter(0, 1)
         self.calm()
@@ -501,7 +511,7 @@ class PartnerTest(BayStoryTest):
     def back(self):
         self.settle()
         self.travel(0, 1)
-        self.run_for(bay.SCENES['home']+.2)
+        self.run_for(bay_data.SCENES['home']+.2)
 
     def mine(self, i):
         return [m for m in self.f.books[i] if m.get('bond') == GYARADOS]
@@ -511,7 +521,7 @@ class PartnerTest(BayStoryTest):
         self.settle()
         self.assertEqual([], self.open(0, GYARADOS)['buttons'])
         f.act(0, 'dismiss', None)
-        for i in range(2):                      # 下到底舱不算出门
+        for i in range(2):  # going down to the hold does not count as leaving
             self.put(i, 5, 5, z=HOLD)
         self.run_for(.1)
         self.put(0, 44, 31)
@@ -522,7 +532,7 @@ class PartnerTest(BayStoryTest):
         self.assertIn(HOME, f.flags)
         self.assertEqual({'fixed'}, {f.bay_state(n) for n in range(5)})
         self.assertEqual(('home', [0, 1]), (f.bay_scene['kind'], f.bay_scene['seats']))
-        self.run_for(bay.SCENES['home']+.2)
+        self.run_for(bay_data.SCENES['home']+.2)
         for i in range(2):
             self.assertEqual(HOMECOMING, f.panel[i][0])
             self.assertEqual(['join', 'later'], [b[0] for b in f.actions(i)['buttons']])
@@ -537,7 +547,8 @@ class PartnerTest(BayStoryTest):
         self.back()
         fights = f.fights[:]
         self.choose(1, 'join')
-        self.assertEqual([], f.actions(0)['buttons'])      # 另一位还开着这一页：不能再答应一次
+        # the other player still has this page open and cannot accept again
+        self.assertEqual([], f.actions(0)['buttons'])
         self.choose(0, 'join')
         self.assertEqual((0, 1), (len(self.mine(0)), len(self.mine(1))))
         self.assertEqual(fights, f.fights)
@@ -545,12 +556,12 @@ class PartnerTest(BayStoryTest):
         self.assertEqual(('gyarados', 'magikarp'), (mon['form'], mon['key']))
         self.assertEqual(min(SPOTS[GYARADOS]['level'], f.level_cap(1)), mon['level'])
         self.assertIn(JOINED, f.flags)
-        self.assertIsNone(f.gains[1])                  # 先看它游过来，再弹「得到了」
-        self.run_for(bay.LEAVE+.1)
+        self.assertIsNone(f.gains[1])  # first watch it swim over, then show "received"
+        self.run_for(bay_data.LEAVE+.1)
         self.assertEqual('gyarados', f.gains[1][2])
         self.assertTrue(f.bay_view(0, BAY)['bay']['gone'])
         self.assertIsNone(f.nearest(0, GYARADOS))
-        self.assertIsNotNone(f.nearest(0, CARP))        # 最小的那只还等着
+        self.assertIsNotNone(f.nearest(0, CARP))  # the smallest one is still waiting
         self.assertEqual('bond', f.bonded(1, f.books[1].index(mon)))
 
     def test_later_keeps_the_offer_open(self):
@@ -568,7 +579,7 @@ class PartnerTest(BayStoryTest):
     def test_joins_whether_or_not_the_carp_did(self):
         self.settle('join')
         self.travel(0, 1)
-        self.run_for(bay.SCENES['home']+.2)
+        self.run_for(bay_data.SCENES['home']+.2)
         self.choose(0, 'join')
         self.assertEqual({GYARADOS, CARP}, {m['bond'] for m in self.f.books[0] if m.get('bond')})
 
@@ -587,7 +598,7 @@ class PartnerTest(BayStoryTest):
         f = self.f
         f.flags[GYARADOS] = '旧剧情'
         self.put(0, 44, 31)
-        self.run_for(bay.SCENES['home']+.4)
+        self.run_for(bay_data.SCENES['home']+.4)
         self.assertEqual(HOMECOMING, f.panel[0][0])
         self.choose(0, 'join')
         self.assertEqual(1, len(self.mine(0)))
@@ -630,13 +641,14 @@ class HoldTest(BayStoryTest):
         for active in (True, False):
             f.tide_story['active'] = active
             self.put(0, 30, 34, z=TOWN)
-            if f.nearest(0, 'lamplight'):      # 旧旅程里它只在下午到傍晚出现
+            # in the old journey it only appears from afternoon to dusk
+            if f.nearest(0, 'lamplight'):
                 self.assertIn('give_photo', [c for c, _ in self.open(0, 'lamplight')['buttons']])
                 f.panel[0] = None
         f.tide_story['active'] = True
         self.open(0, 'lamplight')
         self.choose(0, 'give_photo')
-        self.assertEqual(bay.LAMP, f.panel[0][0])
+        self.assertEqual(bay_data.LAMP, f.panel[0][0])
         self.assertTrue(f.bay_view(0, TOWN)['lampNorth'])
 
     def test_shared_photo_flag_is_mentioned(self):
@@ -666,7 +678,7 @@ class SaveTest(BayStoryTest):
         self.assertEqual('held', f.bay_site(MAST)['state'])
         self.assertNotIn('leave', f.bay_site(MAST))
         self.untie(0, MAST)
-        self.assertEqual(list(bay.DAMAGE[2]), f.bay_target())
+        self.assertEqual(list(bay_data.DAMAGE[2]), f.bay_target())
 
     def test_reload_in_the_middle_of_the_ending_carries_on(self):
         self.enter()
@@ -674,14 +686,14 @@ class SaveTest(BayStoryTest):
         f = self.restore()
         self.put(0, 46, 36)
         self.finish()
-        self.assertIn(bay.BYE, f.flags)
+        self.assertIn(bay_data.BYE, f.flags)
 
     def test_reload_after_the_rain_carries_on(self):
         self.enter()
         self.calm()
         self.run_for(.2)
         self.f.act(0, 'dismiss', None)
-        self.run_for(bay.SCENES['rain']+.3)
+        self.run_for(bay_data.SCENES['rain']+.3)
         f = self.restore()
         self.put(0, 46, 36)
         self.run_for(.2)
@@ -696,7 +708,8 @@ class SaveTest(BayStoryTest):
         self.assertEqual('calm', f.bay_phase())
         self.put(0, 41, 31)
         self.run_for(1)
-        self.assertEqual('home', f.bay_scene['kind'])       # 没补放旧镜头，直接是它等在栈桥边
+        # the earlier scene is not repeated; it simply waits by the pier
+        self.assertEqual('home', f.bay_scene['kind'])
         self.assertIsNotNone(f.nearest(0, GYARADOS))
 
     def test_old_bonded_gyarados_stays_with_its_owner(self):
@@ -747,18 +760,18 @@ class MapTest(unittest.TestCase):
     def test_village_is_reachable_from_every_gate(self):
         for g in GATES[BAY]:
             if g['kind'] == 'gate':
-                for key in (*SITES, *bay.VILLAGERS, *HOUSES, GYARADOS, CARP):
+                for key in (*SITES, *bay_data.VILLAGERS, *HOUSES, GYARADOS, CARP):
                     s = SPOTS[key]
                     self.assertTrue(route(center(g['x'], g['y']), center(s['x'], s['y']), BAY, travel=True), (g['name'], key))
 
     def test_villagers_always_stand_on_free_ground(self):
         rows = MAPS[BAY]['rows']
-        for x, y in [*bay.HIDE.values(), *bay.AFTER.values(), *bay.MEND_AT.values()]:
+        for x, y in [*bay_data.HIDE.values(), *bay_data.AFTER.values(), *bay_data.MEND_AT.values()]:
             self.assertIn(rows[y][x], PASSABLE)
 
 
 class ServedFilesTest(unittest.TestCase):
-    """画面要用的模块和动作图都发得出去。"""
+    """All modules and animations used by the picture are served."""
     def test_modules_and_animations_are_served(self):
         from transport import resources
         for path in ('/bay.js', '/bay_art.js'):

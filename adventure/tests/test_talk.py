@@ -1,4 +1,6 @@
-"""同屏双人合并对话（web/talk.js）的规则，以及战场页的显存设置。"""
+"""Rules for merging the talks of two players on one screen (web/talk.js), and the graphics memory
+setting of the battle page.
+"""
 import json
 import shutil
 import subprocess
@@ -36,7 +38,7 @@ class SharedStage(unittest.TestCase):
         self.check("[t.sharedStage(null,T('x',0)),t.sharedStage(T('x',0),null),t.sharedStage(T('x',0),T('x',0,'','b'))]", [-1, -1, -1])
 
     def test_gym_challenge_is_never_shared(self):
-        # 看完就开打：合了的话一个人按确认会替两个人应战。
+        # Leads straight into a battle: merged, one player's confirmation would accept for both.
         self.check("t.sharedStage(T('xy',0,'','gymGreeting'),T('xy',0,'','gymGreeting'))", -1)
 
     def test_splits_where_the_lines_differ(self):
@@ -54,7 +56,8 @@ class PartnerMove(unittest.TestCase):
         self.assertEqual(got, ['same', 'same', 'close', 'same', 'close', 'close'])
 
     def test_personal_choices_are_never_made_for_the_other(self):
-        # 花自己的东西、开自己的对战、伙伴归自己的：对方要自己选。
+        # Spending one's own things, starting one's own battle or getting a partner: the other
+        # player chooses for themselves.
         got = js("return [['lamplight','give_bread'],['lamplight','keep_bread'],['x','fight'],['x','befriend'],['x','join'],['x','pay'],['x','stay'],['lake','accept'],['x','']].map(a=>t.partnerMove(...a))")
         self.assertEqual(set(got), {''})
 
@@ -68,7 +71,9 @@ const at=(who,scene,o={})=>t.speakerAt({who,spot:''},{scene,seen:w.seen,forms:{a
 
 @unittest.skipUnless(shutil.which('node'), 'needs node')
 class Speaker(unittest.TestCase):
-    """头上的感叹号要标在真正说话的人头上，找不到就不标。"""
+    """The exclamation mark goes above the head of whoever speaks, and nowhere if they are not
+    found.
+    """
 
     def test_people_named_like_their_spot(self):
         self.assertEqual([[60, 30], [252, 30], None, None], js(CAST + """
@@ -89,7 +94,8 @@ class Speaker(unittest.TestCase):
           return ['海音','阿枫'].map(n=>at(n,s))"""))
 
     def test_moving_people(self):
-        # 居民、跟在身后的阿牧、走过来约战的学徒、正在逃跑的小芒。
+        # A resident, Amu walking behind, a student coming over for a battle, and the fleeing
+        # Xiaomang.
         self.assertEqual([[60, 19], [100, 170], None, [50, 4], [900, 870]], js(CAST + """
           w.art.hero(9,900,900)
           const trip={escorts:[['@12',1]],spots:[S('ranch_fraud','阿响',2,2,{flee:{}})]}, escort=i=>i===1&&[100,200]
@@ -102,19 +108,22 @@ class Wiring(unittest.TestCase):
         self.assertTrue(FILES['/talk.js'].exists())
 
     def test_hidden_boxes_stay_reachable_for_the_pad(self):
-        # pad.js 会跳过 visibility:hidden / pointer-events:none 的按钮，藏框只能用透明。
+        # pad.js skips buttons with visibility:hidden or pointer-events:none, so the box can only
+        # be hidden by transparency.
         rule = next(l for l in (WEB/'style.css').read_text().splitlines() if l.startswith('body[data-talk=shared]'))
         self.assertIn('opacity:0', rule)
         self.assertNotIn('visibility', rule)
         self.assertNotIn('pointer-events', rule)
 
     def test_story_confirm_ignores_the_closed_card(self):
-        # 关掉的居民对话卡里还留着同名的 #storyNext：按 document 找会按到它，剧情选项就再也确认不了。
+        # A closed resident card still holds an element with the id storyNext. Searching the
+        # document would find that one, and story choices could no longer be confirmed.
         for name in ('game.js', 'field.js'):
             self.assertNotIn("$('storyNext')", (WEB/name).read_text())
 
     def test_arena_avoids_the_index_rewrite(self):
-        # 少了这一行，Safari 内核对战时每画一次就多占 64 KB，几场后网页被系统结束。
+        # Without this line Safari's engine takes 64 KB more with every frame of a battle, and the
+        # system ends the page after a few battles.
         page = (WEB/'battle.html').read_text()
         self.assertIn("getExtension('WEBGL_provoking_vertex')", page)
         self.assertLess(page.index('FIRST_VERTEX_CONVENTION_WEBGL'), page.index('new Engine('))

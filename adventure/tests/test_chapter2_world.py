@@ -1,27 +1,38 @@
-"""第二章的世界：两片新野外与三间屋、通路、野生伙伴、精英与霸主、两场合作战、友谊赛与复赛、
-分头取证、最后一封信、末班车与栗子的去留、存档、文案检查。验收条目见 docs/content_expansion_plan.md「M2」。"""
+"""The world of chapter two: two new zones and three rooms, exits, wild partners, elites and the
+boss, two shared battles, the friendly match and its rematch, collecting evidence apart, the
+last letter, the last train and what happens to Chestnut, saves, and a check of the texts.
+"""
 import gzip
 import json
 import re
 import tempfile
 import unittest
-from unittest import mock
 from collections import deque
 from pathlib import Path
+from unittest import mock
 
-from stories import chapter2
-from field import journey
-from rooms import saves
-from stories.chapter2 import STORY, fresh_state
-from creatures.field_data import CHAPTER2_EVOLVED, CHAPTER2_ORIGINAL, CHAPTER2_POOLS, CHAPTER2_SPECIES, FORMS, POOLS, GATE_CLEARANCE
-from field.journey import SPOTS
 from activities.life import HOUR
-from world.regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, ROOM_TABLE, FURNITURE, SITES, ZONES, Z, cell, center,
-                     clear, near_gate, route, zone_look)
-from rooms.room import Room
-from test_chapter1_world import setUpModule, tearDownModule, Helpers, cleared_gym_staff, field, gate, walk, worst
 from battle.trials import Trial
-from field.wild import WORLD, calm_spot, PERCH_CAP
+from creatures.field_data import (
+    CHAPTER2_EVOLVED, CHAPTER2_ORIGINAL, CHAPTER2_POOLS, CHAPTER2_SPECIES, FORMS,
+    GATE_CLEARANCE, POOLS,
+)
+from field.catalog import WORLD
+from field.population import calm_spot
+from rooms import saves
+from rooms.room import Room
+from stories import chapter2, elites, lamplight
+from stories.chapter2 import STORY, fresh_state
+from world import places
+from world.places import SPOTS
+from world.regions import (
+    FURNITURE, GATES, MAPS, NAMES, OUTDOORS, ROOMS, ROOM_TABLE, SITES, Z, ZONES, cell, center,
+    near_gate, route, zone_look,
+)
+
+from test_chapter1_world import (
+    Helpers, cleared_gym_staff, field, gate, setUpModule, tearDownModule, walk, worst,
+)
 
 LANE, WASTE, TOWNLET = Z('persimmon_lane'), Z('railside_waste'), Z('maple_bridge')
 STATION, TOWER, HOME7 = Z('room.maple_station'), Z('room.signal_tower'), Z('room.lane_seven')
@@ -41,7 +52,8 @@ class Layout(unittest.TestCase):
         self.assertEqual(['room.maple_station', 'room.signal_tower', 'room.lane_seven'],
                          [r[0] for r in ROOM_TABLE[12:15]])
         self.assertEqual([TOWNLET, WASTE, LANE], [ROOMS[z-OUTDOORS][0] for z in (STATION, TOWER, HOME7)])
-        # 车站原来的地标变成了枫桥站的门面：占格不变，地图上只有一座站房。
+        # The old landmark of the station is now the front of Maple Bridge station: the same
+        # cells, and only one station on the map.
         self.assertEqual(1, sum(b == (32, 13, 'station') for b in MAPS[TOWNLET]['buildings']))
         for z in NEW:
             self.assertEqual((64, 48), (len(MAPS[z]['rows'][0]), len(MAPS[z]['rows'])))
@@ -63,7 +75,9 @@ class Layout(unittest.TestCase):
 
 
 class Routes(unittest.TestCase):
-    """开放世界：从潮汐镇两条方向都能走到第二章，障碍都在也走得通，没有单行道。"""
+    """Chapter two can be reached from Tide town in both directions with every obstacle in place,
+    and no road is one-way.
+    """
 
     def test_reachable_both_ways(self):
         seen, todo = {Z('tide_town')}, deque([Z('tide_town')])
@@ -119,7 +133,7 @@ class Pools(unittest.TestCase):
         self.assertFalse(home & set(CHAPTER2_SPECIES))
 
     def test_aggressive_never_in_station_or_lane(self):
-        """验收 5：凶猛种不刷在车站内和柿子巷主街。"""
+        """Aggressive species do not spawn in the station or on the main street of Persimmon lane."""
         self.assertFalse(calm_spot(LANE, center(20, 24)))
         self.assertFalse(calm_spot(STATION, center(5, 5)))
         f = field(seed=9)
@@ -128,7 +142,8 @@ class Pools(unittest.TestCase):
             m = f.spawn(WASTE, list(SITES[WASTE][0]), 'alleyhound')
             x, y = cell(m['pos'])
             self.assertFalse(near_gate(WASTE, x, y, GATE_CLEARANCE))
-        # 点名要凶猛种也一样：柿子巷是小镇，没有能出生的地方，换成本区最温和的那只（评审 C5）。
+        # The same when one is asked for by name: Persimmon lane is a town without spawn cells for
+        # them, so the mildest species of the zone comes instead.
         for key in ('alleyhound', 'tinbeetle', 'lanewarden'):
             self.assertEqual(POOLS[LANE][0], f.spawn(LANE, list(SITES[LANE][0]), key)['key'], key)
         lane = [m['key'] for m in f.wild.values() if m['region'] == LANE]
@@ -149,7 +164,7 @@ class Pools(unittest.TestCase):
         self.assertIn('clockowl', [m['key'] for m in night])
 
     def test_clockowl_only_on_the_tower_at_night(self):
-        """评审 C8：钟表鸮只在夜里的旧信号塔一带，柿子巷白天不出。"""
+        """The clock owl is only at the old signal tower at night, never in Persimmon lane by day."""
         self.assertNotIn('clockowl', CHAPTER2_POOLS['柿子巷'])
         f = field(seed=5)
         for hour in (9, 12, 15):
@@ -162,12 +177,13 @@ class Pools(unittest.TestCase):
         tx, ty = ZONES[WASTE]['night_perch']
         for m in owls:
             x, y = cell(m['home'])
-            # 塔下 6 格以内，但不堵在塔门口（评审 C10）。
+            # Within 6 cells of the tower, but not in front of its door.
             self.assertLessEqual(max(abs(x-tx), abs(y-ty)), 6, (x, y))
             self.assertFalse(near_gate(WASTE, x, y, 3), (x, y))
 
     def test_lane_pool_has_seven_species(self):
-        # 评审 C11：柿子巷七个保底位各不相同，稀有位是蒸汽蜗（不是好斗物种，可以进小镇）。
+        # The seven guaranteed places of Persimmon lane all differ, and the rare one is the steam
+        # snail (not aggressive, so allowed in a town).
         lane = POOLS[LANE]
         self.assertEqual(7, len(set(lane)))
         self.assertEqual('steamsnail', lane[5])
@@ -202,7 +218,7 @@ class Encounters(Helpers, unittest.TestCase):
             cmds = [c for c, _ in a['buttons']]
             self.assertIn('coop', cmds)
             self.assertNotIn('fight', cmds)
-            # 单人：AI 同伴接第二席。
+            # Solo play: the AI companion takes the second seat.
             f.act(0, 'resolve', [a['ticket'], 'coop'])
             trial = f.fights[0]
             self.assertIsInstance(trial, Trial)
@@ -242,7 +258,8 @@ class Encounters(Helpers, unittest.TestCase):
             self.assertEqual(coins+40, f.life.coins[0])
             self.assertIsNone(f.results[0]['badge'])
             f.close_result(0)
-            # 首战和复赛用同一场地，每个玩家只看到自己的阶段。
+            # The first battle and the rematch share one arena, and every player only sees their
+            # own stage.
             g = field(solo=False)
             g.seen[0][orig] = '胜利'
             g.players[1]['region'] = SPOTS[orig]['z']
@@ -255,7 +272,9 @@ class Encounters(Helpers, unittest.TestCase):
             self.assertNotIn(orig, own)
 
     def test_friend_without_the_gym_gets_no_rematch_reward(self):
-        """评审 C3：好友被邀进复赛，自己没赢过原道馆，就不记胜利、不发金币。"""
+        """A friend invited into the rematch who never won the first battle gets neither the win
+        nor the coins.
+        """
         g = field(solo=False)
         g.seen[0]['tide'] = '胜利'
         a = self.look(g, 'tide_rematch', 0)
@@ -299,7 +318,7 @@ class Letter(Helpers, unittest.TestCase):
             self.assertEqual(['platcat', 1], trip['follower'])
             self.assertIn('纪念册', f.log[i][-1])
             self.assertIn('chestnut', f.seen[i])
-        # 不占队伍：伙伴册里没有多一只站台猫。
+        # It takes no place in the team: the book has no extra station cat.
         self.assertFalse([b for b in f.books[1] if b['key'] == 'platcat'])
 
 
@@ -323,7 +342,7 @@ class Saves(Helpers, unittest.TestCase):
         return back.game.field
 
     def test_choice_and_evidence_survive_a_reload(self):
-        """验收 3：栗子的去留重连后不变；证据按人保存。"""
+        """What happened to Chestnut survives a reconnect, and evidence is kept per trainer."""
         with tempfile.TemporaryDirectory() as folder:
             r = self.room(folder)
             f = r.game.field
@@ -338,7 +357,7 @@ class Saves(Helpers, unittest.TestCase):
             back = self.restored(r)
             self.assertEqual(f.ch2, back.ch2)
             self.assertEqual(['platcat', 1], back.view(0)['trip']['escort'])
-            # 掉线再回来：随行的还是原来那位的栗子。
+            # After disconnecting and returning, Chestnut still follows the same trainer.
             back.set_presence([False, True])
             back.tick(.1)
             back.set_presence([False, False])
@@ -352,7 +371,8 @@ class Saves(Helpers, unittest.TestCase):
             raw.pop('chapter2')
             r.path.write_bytes(gzip.compress(json.dumps(raw).encode()))
             self.assertEqual(fresh_state(), self.restored(r).ch2)
-            # 坏数据：选了同行却没读完信、证据里混进怪东西。
+            # Broken data: chose to travel together without having read the letter, and strange
+            # things among the evidence.
             raw['chapter2'] = {'chestnut': {'train': 'chosen', 'choice': 'follow', 'seat': 'x'},
                                'evidence': [['mailbox', 'bogus'], 7], 'pages': [], 'done': True}
             r.path.write_bytes(gzip.compress(json.dumps(raw).encode()))
@@ -362,8 +382,10 @@ class Saves(Helpers, unittest.TestCase):
             self.assertFalse(back.ch2['done'])
 
     def test_nothing_escapes(self):
-        """站到每个地点跟前，用真的面板票据把出现过的按钮都按一遍，剧情处理确实跑到了；
-        再直接拿乱填的命令和坏状态去敲公开入口，都不往外抛（评审 C4）。"""
+        """Stand at every place and press every button that appears with a real panel ticket, so
+        the story handlers really run. Then hit the public entry points with random commands
+        and broken states: nothing may raise.
+        """
         calls = []
         real = chapter2.ChapterTwo._ch2_resolve
 
@@ -421,14 +443,14 @@ class Goals(Helpers, unittest.TestCase):
         f = field()
         f.players[0].update(region=LANE, pos=center(32, 24))
         self.assertIn(f.view(0)['goal']['id'], ('switchyard', 'tower_owl', 'letter_pile', 'ahe_mother'))
-        # 枫桥镇和车站里不再有第二章的目标。
+        # Maple Bridge and its station hold no goals of chapter two any more.
         self.assertFalse({'chestnut', 'evidence'} & set(f.ch2_goals(0)))
         f.players[0].update(region=Z('tide_town'), pos=center(32, 24))
         self.assertEqual('tide', f.view(0)['goal']['id'])
 
 
 class Text(unittest.TestCase):
-    """验收 4：第二章的所有文本不含「实验」「联盟」「失踪」。"""
+    """No text of chapter two contains the words for experiment, league or missing."""
 
     def texts(self):
         out = [(ROOT/'adventure/server/stories/chapter2.py').read_text()]
@@ -440,17 +462,18 @@ class Text(unittest.TestCase):
         keys = [k for k, s in SPOTS.items() if s['z'] in NEW + (STATION, TOWER, HOME7)] + ['tide_rematch', 'wind_rematch']
         for k in keys:
             out.append(json.dumps(SPOTS[k], ensure_ascii=False))
-            for table in (journey.TRAIL_TEXT, journey.DETAIL, journey.AFTER, journey.CLUES):
+            for table in (elites.TRAIL_TEXT, places.DETAIL, places.AFTER, places.CLUES):
                 out.append(json.dumps(table.get(k, ''), ensure_ascii=False))
         f = field()
         for k in sorted(STORY):
             f.panel[0] = (k, 1)
             out.append(json.dumps(f.ch2_panel(0, k, 1), ensure_ascii=False))
-        # 评审 C9：图鉴档案、物种名、客户端里画出来的字也要查。
+        # Pokedex entries, species names and words drawn by the client are checked as well.
         out += [(ROOT/'data/identity'/(k+'.json')).read_text() for k in CHAPTER2_ORIGINAL]
         forms = set(CHAPTER2_SPECIES) | set(CHAPTER2_EVOLVED.values())
         out += [v[0] + v[3] for v in CHAPTER2_SPECIES.values()] + [FORMS[k] for k in sorted(forms)]
-        # 客户端整份扫：唯一的例外是家乡研究所里早就有的家具「实验台」，它不是第二章的字。
+        # Scan the whole client. The only exception is the lab bench, old furniture of the
+        # home laboratory that has nothing to do with chapter two.
         for js in sorted((ROOT/'adventure/web').glob('*.js')):
             out.append(js.read_text().replace("'实验台'", ''))
         return out
@@ -463,18 +486,20 @@ class Text(unittest.TestCase):
                 self.assertNotIn(word, text)
 
     def test_scan_covers_identity_search_names_and_client(self):
-        """扫描面要真的盖到这几处：随便往一处塞个禁词，扫描就能抓到。"""
+        """The scan really covers these places: a banned word put into any of them is found."""
         joined = '\n'.join(self.texts())
         for probe in (chapter2.PAGE_TOWER.split('\n')[0], FORMS['lanewarden'], 'trip?.escorts',
                       '"family_id": "clockowl"', "case 'rails'"):
             self.assertIn(probe, joined)
 
     def test_chestnut_and_lamplight_lines_do_not_echo(self):
-        """栗子等了三年，小灯等了十年：两条线不用同一句台词互相呼应。"""
+        """Chestnut waited three years and the lamp ten: the two stories do not echo each other
+        with the same line.
+        """
         mine = (ROOT/'adventure/server/stories/chapter2.py').read_text()
         self.assertNotIn('小灯', mine)
         self.assertNotIn('十年', mine)
-        lamp = set(re.findall(r'[一-鿿]{6,}', ''.join(journey.LAMP) + journey.LAMP_END))
+        lamp = set(re.findall(r'[一-鿿]{6,}', ''.join(lamplight.LAMP) + lamplight.LAMP_END))
         self.assertFalse([s for s in lamp if s in mine])
 
 

@@ -16,14 +16,15 @@ dies, the old woman gets her mist fox back and goes on hosting held days. The lo
 lives, the old woman has died, the fox stays at the bridge and Uncle Huai takes over (chapter four
 asks fog_keeper_gone).
 - All progress is in the shared flags. Old saves without them have not started.
-journey calls register() while building its tables, so journey is not imported at the top of this
-module.
 """
 from math import dist
 
+from stories.episode import Episode
+from world.places import SPOTS
 from world.regions import Z, center
 
 WOODS = Z('fog_woods')
+LAKE = Z('starfall_lake')
 HARBOR = Z('fog_harbor')
 HALL = Z('room.homing_hall')
 
@@ -195,9 +196,9 @@ CARDS = {
 }
 
 
-def register(j):
+def register(places):
     """Register the places. All are transient, so they do not count as exploration on signposts."""
-    spot = j.spot
+    spot = places.spot
     spot(LEAD, WOODS, 30, 18, '双弹瓦斯', 'boss', 'weezing', LEVEL, terrain='neutral', power=POWER,
          no_catch=True, rec=LEVEL, transient=True)
     for key, x, y, name in ((GRANNY, 8, 11, '林边的老婆婆'), (BRIDGE, 7, 22, '湖东雾桥的桥头'),
@@ -398,7 +399,6 @@ class FogStory:
         out = dict(apart=self.fog_apart(), fog=self.fog_level(z))
         aside = self.fog_aside(i)
         if aside and z == WOODS:
-            from field.journey import SPOTS
             out['aside'] = [SPOTS[aside]['x'], SPOTS[aside]['y']]
         if self.fog_follow() is not None:
             out['fox'] = dict(left=TANGLES-self.fog_combs(), stroke=self.now-self.fog_stroke < 1.2)
@@ -452,7 +452,6 @@ class FogStory:
             return dict(id=ENTER, name='湖东雾桥那头的雾林', z=WOODS, x=5, y=24)
         if key not in SPOT_KEYS:
             return None
-        from field.journey import SPOTS
         s = self.fog_spot(dict(SPOTS[key]))
         # This one line in the journal is enough to know what to do.
         name = {LEAD: '守在林子中央的双弹瓦斯', GRANNY: '在林边喊伙伴的老婆婆', HOLLOW: '树根下的雾面狐，敲两下梳背',
@@ -577,7 +576,6 @@ class FogStory:
                                      level=0))
 
     def fog_resolve(self, i, key, cmd):
-        from field.journey import SPOTS
         p = self.players[i]
         if p['region'] != WOODS:
             return
@@ -668,7 +666,6 @@ class FogStory:
                 self.notice(i, END_LOGS[end])
 
     def fog_near_bridge(self, i):
-        from field.journey import SPOTS
         s, p = SPOTS[BRIDGE], self.players[i]
         return p['region'] == WOODS and dist(p['pos'], center(s['x'], s['y'])) <= TOGETHER
 
@@ -740,3 +737,35 @@ class FogStory:
                 self.flags[HEARD[left]] = str(1-i)
                 self.want_save = True
                 return
+
+
+def visible_to(field, i, key):
+    # While the pair is separated in the misty woods, each trainer can reach only one meeting.
+    return field.fog_seat_visible(i, key)
+
+
+EPISODE = Episode(
+    'fog', FogStory,
+    register=register,
+    places=frozenset(SPOT_KEYS),
+    talks=frozenset(STORY),
+    visible=lambda f, key: f.fog_visible(key),
+    visible_to=visible_to,
+    point=lambda f, point: f.fog_spot(point),
+    opened=lambda f, i, key: f.fog_inspected(i, key),
+    panel=lambda f, i, key, ticket: f.fog_point(i, key, ticket),
+    resolve=lambda f, i, key, cmd: f.fog_resolve(i, key, cmd),
+    start=lambda f: f.init_fog(),
+    tick=lambda f, dt: f.tick_fog(),
+    after_battle=lambda f, trial, outcome: f.fog_after_trial(trial, outcome),
+    results={'fogStory': lambda f, i, key: f.tide_open(i, key)},
+    view=lambda f, i, z: f.fog_view(i),
+    decorate=lambda f, i, spots: f.fog_decorate(i, spots),
+    escort=lambda f: None if f.fog_follow() is None else ['hazefox', f.fog_follow()],
+    # After Lapras is safe the main story continues in the misty woods. There it comes before
+    # chapter four, and at the lake before the lighthouse errand; other chapter zones still show
+    # their own goal first.
+    goal=lambda f, i, home: f.fog_goal(i) if home in (LAKE, WOODS) else None,
+    later_goal=lambda f, i: f.fog_goal(i),
+    goal_location=lambda f, i, key: f.fog_goal_location(key),
+    cards=CARDS)

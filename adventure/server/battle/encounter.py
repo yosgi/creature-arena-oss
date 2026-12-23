@@ -89,7 +89,7 @@ def gain(partner, amount, line, cap=MAX_LEVEL, one_level=True):
 
 class Encounter:
     """A wild battle only decides who wins. Nothing is thrown during it: the beaten partner lies
-    in the field, and the throw happens there (wild.Field.knock_down).
+    in the field, and the throw happens there (field/encounters.py, knock_down).
     """
 
     def __init__(self, partner, target, lineup):

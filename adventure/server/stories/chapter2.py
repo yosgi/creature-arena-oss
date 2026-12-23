@@ -13,8 +13,8 @@ and works in any order.
 import copy
 import logging
 
-from field import journey
-from field.journey import SPOTS, spot
+from stories.episode import Episode
+from world.places import AFTER, SPOTS
 from world.regions import Z
 
 TOWER = Z('room.signal_tower')
@@ -24,52 +24,10 @@ HALVES = ('mailbox', 'window')
 CHOICES = (None, 'follow', 'afeng')
 TRAIN = ('waiting', 'watched', 'morning', 'chosen')
 
-# Places.
-spot('ahe_mother', HOME7, 4, 4, '阿禾的妈妈', 'story')
-spot('tower_owl', TOWER, 5, 5, '护着信件堆的钟表鸮', 'boss', 'clockowl', 13, terrain='electric',
-     ally='murkrow', power=1.5, coop_only=True)
-spot('letter_pile', TOWER, 8, 7, '塔顶的信件堆', 'story')
-spot('switchyard', Z('railside_waste'), 44, 27, '道岔台的铁皮甲虫群', 'boss', 'tinbeetle', 12,
-     terrain='sand', ally='tinbeetle', bench=['tinbeetle'], power=1.3, coop_only=True)
-# The boss is an Alleyhound that evolved while protecting its pups. It can be fed or fought; both
-# end gently.
-spot('hound', Z('railside_waste'), 12, 25, '末班车前的巷尾犬', 'boss', 'lanewarden', 13, terrain='sand',
-     ally='alleyhound', power=1.6, feed='喂它 · 蜂蜜面包 ×1')
-spot('chestnut_morning', Z('persimmon_lane'), 7, 23, '早晨跟上来的栗子', 'story', CAT, transient=True)
-# Rematches of the Tide and Wind gyms at level 12: coins only, no second badge, and only after the
-# original win (after).
-spot('tide_rematch', SPOTS['tide']['z'], SPOTS['tide']['x'], SPOTS['tide']['y'], '潮汐道馆 · 复赛', 'gym',
-     'blastoise', 12, terrain='water', ally='azumarill', bench=['golduck', 'marill'],
-     bench_level=11, power=1.25, after='tide', prize=40)
-spot('wind_rematch', SPOTS['wind']['z'], SPOTS['wind']['x'], SPOTS['wind']['y'], '牧风道馆 · 复赛', 'gym',
-     'ampharos', 12, terrain='electric', ally='raichu', bench=['jolteon', 'flaaffy'],
-     bench_level=11, power=1.3, after='wind', prize=40)
-# A rematch uses the same arena. spot() avoids occupied cells, so put it back on the leader's
-# cell.
-for k in ('tide', 'wind'):
-    SPOTS[k+'_rematch'].update(x=SPOTS[k]['x'], y=SPOTS[k]['y'])
-
-journey.DETAIL.update({
-    'switchyard': '一群铁皮甲虫挤在道岔上，背壳撞得铁轨叮当响。这条线早停了，可它们还是不肯让开。一个人挡不住，叫上同伴吧。',
-    'tower_owl': '钟表鸮蹲在一堆旧信上，脸盘上的指针眉毛竖了起来。它不是坏脾气，它是在替谁看着这些信。',
-    'hound': '一只护巷犬横在铁轨边，身后的纸箱里挤着三只小巷尾犬。它的毛竖着，可眼睛一直往你的背包上瞟。',
-    'tide_rematch': '馆主海音翻开新一页潮汐表。「这次不发徽章啦。就当我们俩比比，谁的潮水更高。」',
-    'wind_rematch': '馆主铃野把风铃挂高了一格。「复赛不发徽章，只发零花钱。风大，站稳了！」',
-})
-journey.AFTER.update({
-    'switchyard': '铁皮甲虫们叮叮当当地爬下道岔，排成一队钻回了草丛。铁轨安静下来了。',
-    'tower_owl': '钟表鸮扑扑翅膀，从信件堆上挪开了。它脸盘上的指针轻轻转了一格，像是点了点头。',
-    'hound': '护巷犬喘着气退了一步，用鼻子把小家伙们拱回纸箱里。它没有再凶你。',
-    'tide_rematch': '海音合上潮汐表：「潮水高了一点点，是你的。」',
-    'wind_rematch': '铃野拍拍草垛：「风铃都替你响了。」',
-})
-
 # Places whose panel is handled here.
 STORY = {'ahe_mother', 'letter_pile', 'chestnut_morning'}
 # Places whose visibility is decided here.
 VISIBLE = STORY | {'tide_rematch', 'wind_rematch'}
-journey.CH2_STORY.update(STORY)
-journey.CH2_VISIBLE.update(VISIBLE)
 # Story goals of chapter two for signposts and the red mark (signs.goal).
 GOALS = ['switchyard', 'tower_owl', 'ahe_mother']
 
@@ -104,8 +62,55 @@ PILE_OPEN = '旧信一封封码得整整齐齐，钟表鸮守着它们，好像�
 PILE_READ = '钟表鸮把下巴埋进羽毛里。剩下的信，它还会替收信人好好看着。'
 
 
+def register(places):
+    spot = places.spot
+    spot('ahe_mother', HOME7, 4, 4, '阿禾的妈妈', 'story')
+    spot('tower_owl', TOWER, 5, 5, '护着信件堆的钟表鸮', 'boss', 'clockowl', 13, terrain='electric',
+         ally='murkrow', power=1.5, coop_only=True)
+    spot('letter_pile', TOWER, 8, 7, '塔顶的信件堆', 'story')
+    spot('switchyard', Z('railside_waste'), 44, 27, '道岔台的铁皮甲虫群', 'boss', 'tinbeetle', 12,
+         terrain='sand', ally='tinbeetle', bench=['tinbeetle'], power=1.3, coop_only=True)
+    # The boss is an Alleyhound that evolved while protecting its pups. It can be fed or fought;
+    # both end gently.
+    spot('hound', Z('railside_waste'), 12, 25, '末班车前的巷尾犬', 'boss', 'lanewarden', 13, terrain='sand',
+         ally='alleyhound', power=1.6, feed='喂它 · 蜂蜜面包 ×1')
+    spot('chestnut_morning', Z('persimmon_lane'), 7, 23, '早晨跟上来的栗子', 'story', CAT, transient=True)
+    # Rematches of the Tide and Wind gyms at level 12: coins only, no second badge, and only after
+    # the original win (after).
+    spot('tide_rematch', SPOTS['tide']['z'], SPOTS['tide']['x'], SPOTS['tide']['y'], '潮汐道馆 · 复赛', 'gym',
+         'blastoise', 12, terrain='water', ally='azumarill', bench=['golduck', 'marill'],
+         bench_level=11, power=1.25, after='tide', prize=40)
+    spot('wind_rematch', SPOTS['wind']['z'], SPOTS['wind']['x'], SPOTS['wind']['y'], '牧风道馆 · 复赛', 'gym',
+         'ampharos', 12, terrain='electric', ally='raichu', bench=['jolteon', 'flaaffy'],
+         bench_level=11, power=1.3, after='wind', prize=40)
+    # A rematch uses the same arena. spot() avoids occupied cells, so put it back on the leader's
+    # cell.
+    for k in ('tide', 'wind'):
+        SPOTS[k+'_rematch'].update(x=SPOTS[k]['x'], y=SPOTS[k]['y'])
+    places.DETAIL.update({
+        'switchyard': '一群铁皮甲虫挤在道岔上，背壳撞得铁轨叮当响。这条线早停了，可它们还是不肯让开。一个人挡不住，叫上同伴吧。',
+        'tower_owl': '钟表鸮蹲在一堆旧信上，脸盘上的指针眉毛竖了起来。它不是坏脾气，它是在替谁看着这些信。',
+        'hound': '一只护巷犬横在铁轨边，身后的纸箱里挤着三只小巷尾犬。它的毛竖着，可眼睛一直往你的背包上瞟。',
+        'tide_rematch': '馆主海音翻开新一页潮汐表。「这次不发徽章啦。就当我们俩比比，谁的潮水更高。」',
+        'wind_rematch': '馆主铃野把风铃挂高了一格。「复赛不发徽章，只发零花钱。风大，站稳了！」',
+    })
+    places.AFTER.update({
+        'switchyard': '铁皮甲虫们叮叮当当地爬下道岔，排成一队钻回了草丛。铁轨安静下来了。',
+        'tower_owl': '钟表鸮扑扑翅膀，从信件堆上挪开了。它脸盘上的指针轻轻转了一格，像是点了点头。',
+        'hound': '护巷犬喘着气退了一步，用鼻子把小家伙们拱回纸箱里。它没有再凶你。',
+        'tide_rematch': '海音合上潮汐表：「潮水高了一点点，是你的。」',
+        'wind_rematch': '铃野拍拍草垛：「风铃都替你响了。」',
+    })
+    places.GYM_DIALOGUE.update({
+        'tide_rematch': [('海音', '你上回赢了以后，我把那天的潮位圈了起来。'),
+                     ('海音', '今天是另一种潮。这回不发徽章，试试看你能听出多少不同。')],
+        'wind_rematch': [('铃野', '我把风铃挂高了一格，旧节拍已经不管用了。'),
+                     ('铃野', '上次是你跟着风跑。这回来试试让风跟着你。')],
+    })
+
+
 class ChapterTwo:
-    """Mixed into wild.Field after ChapterOne. Public entry points never raise."""
+    """Mixed into Field. Public entry points never raise."""
 
     def init_ch2(self):
         self.ch2 = fresh_state()
@@ -239,10 +244,10 @@ class ChapterTwo:
         self.notice(i, '最后一封信读完了。阿姨塞给你一袋柿饼 · 金币 +20')
 
     def ch2_won(self, i, k):
-        """Called by journey.finish_trial after a normal challenge was won."""
+        """After a normal challenge was won."""
         try:
             if k in ('switchyard', 'tower_owl', 'hound') and k not in self.flags:
-                self.flags[k] = journey.AFTER[k]
+                self.flags[k] = AFTER[k]
         except Exception:
             logging.exception('Chapter two win hook failed')
 
@@ -347,3 +352,37 @@ class ChapterTwo:
         except Exception:
             logging.exception('Bad chapter two save data; story reset')
             self.init_ch2()
+
+
+def after_battle(field, trial, outcome):
+    if outcome == 'A' and not trial.duel:
+        field.ch2_won(trial.host, trial.site['id'])
+
+
+def view(field, i):
+    # escort is the older single slot, kept for the platform cat of old saves.
+    out = field.ch2_view(i)
+    return dict(out, escort=out['follower'])
+
+
+EPISODE = Episode(
+    'chapter2', ChapterTwo,
+    register=register,
+    places=frozenset(VISIBLE),
+    talks=frozenset(STORY),
+    visible=lambda f, key: f.ch2_visible(key),
+    commands={'feed': lambda f, i, key: f.ch2_feed(i, key)},
+    after_battle=after_battle,
+    escort=lambda f: f.ch2_view(0)['follower'],
+    beside=True,
+    panel=lambda f, i, key, ticket: f.ch2_panel(i, key, ticket),
+    resolve=lambda f, i, key, cmd: f.ch2_resolve(i, key, cmd),
+    start=lambda f: f.init_ch2(),
+    tick=lambda f, dt: f.tick_ch2(),
+    view=lambda f, i, z: view(f, i),
+    decorate=lambda f, i, spots: f.ch2_decorate(i, spots),
+    chapter=2,
+    chapter_goals=lambda f, i: [f.ch2_goal_spot(i, k) for k in f.ch2_goals(i)],
+    save_key='chapter2',
+    save=lambda f: f.ch2_state(),
+    load=lambda f, value: f.load_ch2(value))

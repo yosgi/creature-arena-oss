@@ -1,5 +1,5 @@
 """Shop goods, daily offers, item effects and outfits.
-life.py calls offers (open a shop), purchase, use and view_extra; wild.py calls ball_kind /
+life.py calls offers (open a shop), purchase, use and view_extra; field/ calls ball_kind /
 ball_bonus for a throw, repelled before an attack and boost_battle when a wild battle starts.
 Every field here was added later, so saves without it load with defaults.
 Effects end at a time of Field.now, which only moves forward and is saved; sleeping changes the
@@ -10,6 +10,7 @@ import math
 from random import Random
 
 from world.regions import ROOM_POS, OUTDOORS, ZONES, SITES, REGION_IDS, TOWN, visible, cell
+from world.sky import RAIN
 
 # Same shape as life.ITEMS: (name, bag limit, text). life.py merges it with
 # ITEMS.update(SHOP_ITEMS).
@@ -41,8 +42,6 @@ LURE_CROWD = 42
 # Tries for moonlight incense. One spawn has a 35% chance of rarity 2-4, eight about 97%; if none
 # comes, the incense is not used up.
 LURE_TRIES = 8
-# Rainy weather, as wild.py tests it.
-RAIN = ('小雨', '阵雨', '雷雨')
 
 # Outfits are bought once and can be changed freely. The client's art.js draws the look by its
 # key.
@@ -362,7 +361,7 @@ def lure(f, i):
         f.take(m)
     else:
         return False, '等了一会儿，什么也没来。月光香还留着。'
-    # A lured partner is not replaced after it is caught or runs away (wild.requeue).
+    # A lured partner is not replaced after it is caught or runs away.
     m['lured'] = True
     dx, dy = p['pos'][0]-m['pos'][0], p['pos'][1]-m['pos'][1]
     m.update(face=round(math.atan2(-dx, dy)*4/math.pi) % 8, next=f.now+4, until=0)

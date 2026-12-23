@@ -3,19 +3,12 @@ only shows it.
 """
 from math import dist
 
-from world.regions import (SIGNS, ROOMS, NAMES, OUTDOORS, TOWN, GATES, center, sign_landing,
-                     next_gate, route)
-from creatures.field_data import POOLS, CRUSH_GAP
-from field.journey import SPOTS, STEPS, heading
-from world.regions import ZONES
-from stories.lake import LAKE
-from stories.fog import WOODS
-from stories import chapter2
-from stories import chapter3
-from stories import chapter4
-from stories import chapter5
-from stories.north import SPOT_KEYS as NORTH_SPOTS
 from activities.shop import equipped
+from creatures.field_data import POOLS, CRUSH_GAP
+from stories.registry import CHAPTERS, GOALS_OVER, hooks
+from world.places import SPOTS, STEPS, heading
+from world.regions import (GATES, NAMES, OUTDOORS, ROOMS, SIGNS, TOWN, ZONES, center, next_gate,
+                           route, sign_landing)
 
 # Within this many pixels a signpost can be read directly; otherwise the trainer walks there
 # first.
@@ -184,15 +177,8 @@ class Signposts:
             return self.warp(i, value, flying=action == 'fly')
 
     def goal_done(self, i, k):
-        if self.tide_story['active'] and k == 'lamplight':
-            return True  # New journeys handle the Ampharos goal in tide_goal
-        if k == 'lamplight':
-            return self.seen[i].get(k) == 'done'
-        if k == 'school':
-            return self.school_over()
-        if k == 'village':
-            # Winning is not the end: both outcomes depend on the final decision
-            return k in self.flags
+        if k in GOALS_OVER:
+            return GOALS_OVER[k](self, i)
         if SPOTS[k]['kind'] == 'gym':
             return self.seen[i].get(k) == '胜利'
         return k in self.flags or self.seen[i].get(k) == '胜利'
@@ -205,65 +191,46 @@ class Signposts:
         """
         z = self.players[i]['region']
         home = z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
-        ch1, ch2, ch3 = self.ch1_goals(i), self.ch2_goals(i), self.ch3_goals(i)
-        ch4, ch5 = self.ch4_goals(i), self.ch5_goals(i)
-        # Chapters two to five are closed until they are rebuilt, so do not point there
-        if self.roadworks:
-            ch2, ch3, ch4, ch5 = [], [], [], []
-        chapter = ZONES[home].get('chapter')
-        # The chapter of the current zone comes first, then home and chapters one to five.
-        k = (ch5[0] if ch5 and chapter == 5 else ch4[0] if ch4 and chapter == 4 else ch3[0] if ch3
-             and chapter == 3 else ch2[0] if ch2 and chapter == 2 else ch1[0] if ch1
-             and (chapter == 1 if self.roadworks else chapter) else None)
-        # After Lapras is safe the main story continues in the misty woods. There it comes before
-        # chapter four, and at the lake before the lighthouse errand; other chapter zones still
-        # show their own goal first.
-        fog = self.fog_goal(i)
-        k = (self.ranch_goal(home) or self.lake_goal(i, home)
-             or (fog if home in (LAKE, WOODS) else None) or self.school_goal(home)
-             or self.bay_goal_here(home) or self.valley_goal(home) or self.north_goal(i, home) or k
-             or self.tide_goal(i) or fog)
+        # Chapters two to five are closed until they are rebuilt, so do not point there.
+        chapters = {n: [] if self.roadworks and n > 1 else episode.chapter_goals(self, i)
+                    for n, episode in CHAPTERS.items()}
+        k = (next((k for k in (goal(self, i, home) for goal in hooks('goal')) if k), None)
+             or self.chapter_goal(chapters, ZONES[home].get('chapter'))
+             or next((k for k in (goal(self, i) for goal in hooks('later_goal')) if k), None))
         revealed = self.story_regions()
         left = [k for k in GOALS if not self.goal_done(i, k)]
         # Prefer places already revealed on the map: pointing at a hidden one only shows "no new
         # clue".
         k = (k or next((k for k in left if self.goal_home(k) in revealed), None)
-             or (left[0] if left else None) or (ch1[0] if ch1 else None)
-             or (ch2[0] if ch2 else None) or (ch3[0] if ch3 else None) or (ch4[0] if ch4 else None)
-             or (ch5[0] if ch5 else None))
+             or (left[0] if left else None)
+             or next((goals[0] for goals in chapters.values() if goals), None))
         if not k:
             return None
-        if k in chapter2.GOALS:
-            k = self.ch2_goal_spot(i, k)
-        elif k in chapter3.GOALS:
-            k = self.ch3_goal_spot(i, k)
-        elif k in chapter4.GOALS:
-            k = self.ch4_goal_spot(i, k)
-        elif k in chapter5.GOALS:
-            k = self.ch5_goal_spot(i, k)
-        s = (self.fog_goal_location(k) or self.valley_goal_location(k)
-             or self.school_goal_location(i, k) or self.ranch_goal_location(k)
-             or self.tide_goal_location(k) or SPOTS[k])
-        if s.get('id') in NORTH_SPOTS:
-            s = self.north_point(dict(s))
+        s = (next((s for s in (at(self, i, k) for at in hooks('goal_location')) if s), None)
+             or SPOTS[k])
         # While a boss still needs earlier clues, point at the first open one. Only keys in SPOTS
         # count: a step can be a plain flag, which must not raise KeyError in the view.
         step = next((n for n in STEPS.get(k, []) if n not in self.flags and n in SPOTS), None)
         if (step and k not in self.flags and self.seen[i].get(k) != '胜利'
-            and not (k == 'road' and self.tide_story['active'] and 'meadow_met' not in self.flags)):
+            and not s.get('exact')):
             s = SPOTS[step]
-        if k == 'hall_keeper' and s['id'] == k:
-            s = dict(s, **self.ch4_host())
-        if k == 'bay':
-            # Shipwreck bay: the aunt at the entrance first, then the place still to be rescued
-            # (bay_goal).
-            step = self.bay_goal()
-            s = dict(SPOTS[step['id']], **step)
         out = dict(id=s['id'], name=s['name'], z=s['z'], x=s['x'], y=s['y'])
         z = self.players[i]['region']
         if z != s['z']:
             out['via'] = next_gate(z, s['z'], self.road_ahead(revealed))
         return out
+
+    def chapter_goal(self, chapters, chapter):
+        """The first open goal of the chapter the trainer is in. Its zones also lead back to
+        chapter one, except while the later chapters are closed.
+        """
+        if not chapter:
+            return None
+        if chapters.get(chapter):
+            return chapters[chapter][0]
+        if chapters[1] and (chapter == 1 or not self.roadworks):
+            return chapters[1][0]
+        return None
 
     def goal_home(self, k):
         """Outdoor zone of a goal; for a room, the zone it stands in."""

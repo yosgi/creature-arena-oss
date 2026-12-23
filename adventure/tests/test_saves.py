@@ -1,4 +1,6 @@
-"""存档 v2 与迁移链：v1 读成 v2 后队伍、背包、金币、旗标、路牌、场景技能、位置都不变。"""
+"""Saves v2 and the migration: after reading v1 the team, bag, coins, flags, signposts, field
+skills and position are unchanged.
+"""
 import gzip
 import json
 import tempfile
@@ -6,11 +8,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from rooms import saves
-from world.regions import REGION_IDS, TOWN, HOME, OUTDOORS, ROOMS, ROOM_POS, Z, center, clear
-from rooms.room import Room
-from field.wild import center
 from battle.encounter import member
+from rooms import saves
+from rooms.room import Room
+from world.regions import HOME, OUTDOORS, REGION_IDS, ROOMS, ROOM_POS, TOWN, Z, center, clear
 
 FIXTURE = Path(__file__).resolve().parent/'fixtures'/'save_v1_sample.json'
 
@@ -24,7 +25,9 @@ def read(path):
 
 
 def to_v1(v2):
-    """把新代码写出的 v2 存档按 v1 的格式写回去（整数下标、evidence:16），模拟旧代码写的档。"""
+    """Write a v2 save of the current code in the v1 format (integer indexes, evidence:16), as the
+    old code would have.
+    """
     index = {rid: n for n, rid in enumerate(saves.V1_REGIONS)}
     v = saves.remap(v2, lambda rid: index.get(rid))
     v['data']['seen'] = [{('evidence:%d' % index[k[9:]] if k.startswith('evidence:') else k): x
@@ -54,28 +57,31 @@ def restored(path, key='Alice'):
 
 class Migration(unittest.TestCase):
     def test_old_gym_save_resumes_in_lobby_and_keeps_staff_wins(self):
-        gym=Z('room.maple_gym')
-        guard='gym_staff:maple:0'
+        gym = Z('room.maple_gym')
+        guard = 'gym_staff:maple:0'
         with tempfile.TemporaryDirectory() as folder:
-            r=room(folder)
-            f=r.game.field
-            f.players[0].update(region=gym,pos=center(5,5))
-            f.seen[0][guard]='胜利'
-            legacy=saves.snapshot(r)
+            r = room(folder)
+            f = r.game.field
+            f.players[0].update(region=gym, pos=center(5, 5))
+            f.seen[0][guard] = '胜利'
+            legacy = saves.snapshot(r)
             legacy.pop('gymLayout')
-            write(r.path,legacy)
-            migrated=restored(r.path)
-            self.assertEqual(center(12,18),migrated.game.field.players[0]['pos'])
-            self.assertEqual('胜利',migrated.game.field.seen[0][guard])
-            # 房间没打通时停在半路也会回门口；打通以后，站在馆主跟前也原样留着。
-            migrated.game.field.flags['gym_open:maple']='x'
-            stage=center(12,7)
-            migrated.game.field.players[0]['pos']=stage
+            write(r.path, legacy)
+            migrated = restored(r.path)
+            self.assertEqual(center(12, 18), migrated.game.field.players[0]['pos'])
+            self.assertEqual('胜利', migrated.game.field.seen[0][guard])
+            # Loading halfway through an unsolved room puts one back at the door; once solved, a
+            # save in front of the leader stays there.
+            migrated.game.field.flags['gym_open:maple'] = 'x'
+            stage = center(12, 7)
+            migrated.game.field.players[0]['pos'] = stage
             saves.checkpoint(migrated)
-            self.assertEqual(stage,restored(r.path).game.field.players[0]['pos'])
+            self.assertEqual(stage, restored(r.path).game.field.players[0]['pos'])
 
     def test_real_v1_sample_loads(self):
-        """fixtures/save_v1_sample.json 是迁移前的代码（M1a 之前）真实写出的 v1 存档。"""
+        """fixtures/save_v1_sample.json is a real v1 save written by the code from before the
+        migration.
+        """
         v1 = json.loads(FIXTURE.read_text(encoding='utf-8'))
         self.assertEqual(1, v1['version'])
         with tempfile.TemporaryDirectory() as folder:
@@ -84,7 +90,7 @@ class Migration(unittest.TestCase):
             back = restored(path)
             f = back.game.field
             d = v1['data']
-            # 队伍、伙伴册、旗标、记录、统计原样读回。
+            # Team, book, flags, records and statistics come back unchanged.
             for k in ('books', 'party', 'flags', 'log', 'stats', 'now'):
                 self.assertEqual(d[k], getattr(f, k), k)
             # Older populations get their first daily draw when visited.
@@ -94,38 +100,42 @@ class Migration(unittest.TestCase):
             self.assertEqual(v1['life']['coins'], f.life.coins)
             self.assertEqual(v1['life']['bags'], f.life.bags)
             self.assertEqual(set(v1['found']), f.life.found)
-            # 位置：v1 的 16 号是旧灯塔，11 号是沉船湾。
+            # Positions: number 16 in v1 is the old lighthouse, number 11 shipwreck bay.
             self.assertEqual('room.lighthouse', REGION_IDS[f.players[0]['region']])
             self.assertEqual('shipwreck_bay', REGION_IDS[f.players[1]['region']])
             for p, q in zip(v1['players'], f.players):
                 self.assertEqual(p['pos'], q['pos'])
-            # 屋子、路牌、去过的地方按 ID 读回。
+            # Rooms, signposts and visited places come back by id.
             self.assertEqual([{'room.photo_studio', 'room.lighthouse'}, {'room.wreck_hold'}],
                              [{REGION_IDS[z] for z in s} for s in f.finds])
             self.assertEqual([{'red_rock_valley', 'starfall_lake', 'tide_town'}, {'tide_town'}],
                              [{REGION_IDS[z] for z in s} for s in f.signs])
-            self.assertEqual(['tide_town', 'windmill_meadow', 'room.lighthouse', 'room.photo_studio'],
-                             [REGION_IDS[z] for z in f.visited[0]])
-            self.assertEqual(['shipwreck_bay', 30, 30], [REGION_IDS[f.markers[0][0]], *f.markers[0][1:]])
-            # 证据的键换成房间 ID，内容不变。
+            self.assertEqual(['tide_town', 'windmill_meadow', 'room.lighthouse',
+                              'room.photo_studio'], [REGION_IDS[z] for z in f.visited[0]])
+            self.assertEqual(['shipwreck_bay', 30, 30],
+                             [REGION_IDS[f.markers[0][0]], *f.markers[0][1:]])
+            # Evidence keys become room ids with the same content.
             self.assertEqual(d['seen'][0]['evidence:16'], f.seen[0]['evidence:room.lighthouse'])
             self.assertEqual(d['seen'][0]['evidence:13'], f.seen[0]['evidence:room.photo_studio'])
             self.assertNotIn('evidence:16', f.seen[0])
-            # 场景技能（存的是障碍 id，不含区域下标）原样读回。
+            # Field skills are saved by obstacle id, without a region index, and come back
+            # unchanged.
             self.assertEqual({0: d['now']}, f.cleared[0])
             self.assertEqual({6: d['now']}, f.caches[1])
-            # 野生个体保留，区域换算正确。
-            # 存档里有野生个体的区域原样（不补）；一只都没有的区域才补满。
+            # Wild partners stay, with the right region. A region that has any in the save is left
+            # as it is; only one without any is filled.
             saved = {m['region'] for m in v1['monsters']}
             for z in saved:
-                self.assertEqual(sorted(m['id'] for m in v1['monsters'] if m['region'] == z), sorted(f.local[z]))
+                self.assertEqual(sorted(m['id'] for m in v1['monsters'] if m['region'] == z),
+                                 sorted(f.local[z]))
             for m in v1['monsters']:
                 self.assertEqual(m['region'], f.wild[m['id']]['region'])
             self.assertEqual({(4, 10, 11)}, set(f.harvest))
-            # 只有 1 枚徽章，上限仍是 10：满级伙伴没有下一级。
+            # With a single badge the cap is still 10, so a partner at the cap has no next level.
             self.assertEqual(1, f.badge_count(0))
             self.assertIsNone(f.books[0][-1]['next'])
-            # 读档后照常跑，第一次存档写成 v2，原文件留了备份。
+            # The loaded game runs as usual. The first save is v2, and the original file is kept
+            # as a backup.
             f.tick(.075)
             back.game.view(0)
             back.save()
@@ -135,14 +145,16 @@ class Migration(unittest.TestCase):
             self.assertIn('room.lighthouse', v2['finds'][0])
             self.assertTrue((Path(folder)/'ABCDEFGH.gz.v1.bak').exists())
             self.assertEqual(1, read(Path(folder)/'ABCDEFGH.gz.v1.bak')['version'])
-            # 再读一次 v2，结果一致。
+            # Reading v2 again gives the same result.
             again = restored(path, 'Bob').game.field
             self.assertEqual(f.books, again.books)
             self.assertEqual(f.finds, again.finds)
             self.assertEqual(f.signs, again.signs)
 
     def test_v1_snapshot_round_trip(self):
-        """当前代码玩出一局，按 v1 格式写档，读回后的存档快照和原来完全一致。"""
+        """A game played with the current code, written as v1 and read back, has exactly the same
+        snapshot.
+        """
         with tempfile.TemporaryDirectory() as folder:
             r = room(folder)
             f = r.game.field
@@ -158,10 +170,12 @@ class Migration(unittest.TestCase):
             f.cleared[1][1] = f.now
             f.players[1].update(region=Z('ranch'), pos=center(30, 30))
             before = saves.snapshot(r)
-            # v1 存档里只可能有家乡 12 片的野生个体：第一章区域的个体不进这份对照。
+            # A v1 save can only hold wild partners of the 12 home zones, so those of chapter one
+            # are not compared.
             before['monsters'] = [m for m in before['monsters'] if m['region'] in saves.V1_REGIONS]
-            # 同一份存档，按 v2 写和按 v1 写，读回来完全一样。
-            # 家乡 12 片以外的野外存档里是空的，读档时会随机补满：只对照家乡 12 片，补出来的编号也不比。
+            # The same game written as v2 and as v1 reads back the same. Zones outside the 12 home
+            # zones are empty in v1 and filled at random on loading, so only the home zones are
+            # compared, without the ids of refills.
             def home_only(v):
                 v['monsters'] = [m for m in v['monsters'] if m['region'] in saves.V1_REGIONS]
                 v['data'].pop('serial', None)
@@ -172,7 +186,8 @@ class Migration(unittest.TestCase):
             from_v1 = home_only(saves.snapshot(restored(r.path)))
             before = home_only(json.loads(json.dumps(before)))
             self.assertEqual(from_v2, from_v1)
-            # 和存档前比，只差读档本来就会补的默认值（battling、emote）和 JSON 把元组变成列表。
+            # Compared with the state before saving, the only differences are defaults added on
+            # loading (battling, emote) and tuples that JSON turned into lists.
             plain = lambda v: json.loads(json.dumps(v))
             for v in (before, from_v1):
                 for p in v['players']:
@@ -195,7 +210,9 @@ class Migration(unittest.TestCase):
                     saves.restore(back, 'Alice')
 
     def test_unknown_region_ids_degrade(self):
-        """存档里出现区域表里没有的 ID：玩家回潮汐镇，相关条目丢掉，不抛异常。"""
+        """An id that is not in the region tables: the player returns to Tide town, its entries
+        are dropped, and nothing raises.
+        """
         with tempfile.TemporaryDirectory() as folder:
             r = room(folder)
             r.save()
@@ -220,10 +237,10 @@ class Migration(unittest.TestCase):
             r.save()
             data = read(r.path)
             _, x, y, *_ = ROOMS[ROOM_POS['room.lab']]
-            blocked = center(x,y)
+            blocked = center(x, y)
             player = data['players'][0]
             player.update(region='tide_town', pos=blocked)
-            mon = next(m for m in data['monsters'] if m['region']=='tide_town')
+            mon = next(m for m in data['monsters'] if m['region'] == 'tide_town')
             mon.update(pos=blocked, home=blocked)
             write(r.path, data)
             f = restored(r.path).game.field
@@ -233,7 +250,9 @@ class Migration(unittest.TestCase):
                 self.assertTrue(clear(pos, TOWN))
 
     def test_two_badges_raise_the_cap_after_load(self):
-        """读档时按徽章数重算上限：两枚徽章后，10 级的伙伴又有下一级了。"""
+        """Loading works out the cap from the badges: with two badges a partner at level 10 has a
+        next level again.
+        """
         v1 = json.loads(FIXTURE.read_text(encoding='utf-8'))
         v1['data']['seen'][0]['wind'] = '胜利'
         with tempfile.TemporaryDirectory() as folder:
@@ -245,14 +264,15 @@ class Migration(unittest.TestCase):
             top = f.books[0][-1]
             self.assertEqual((10, top['xp']), (top['level'], v1['data']['books'][0][-1]['xp']))
             self.assertIsNotNone(top['next'])
-            # 好友只有 0 枚徽章，仍是 10 级上限。
+            # The friend has no badge and stays at the cap of 10.
             self.assertEqual(10, f.level_cap(1))
 
 
 class NewZonesGetWild(unittest.TestCase):
     def test_zone_missing_from_the_save_is_filled_on_visit(self):
         """A newly added zone is populated on its first visit; other populations are unchanged."""
-        from field import wild
+        from creatures.field_data import POOLS
+        from field.population import POPULATION
         z = Z('fog_harbor')
         with tempfile.TemporaryDirectory() as folder:
             r = room(folder)
@@ -267,19 +287,23 @@ class NewZonesGetWild(unittest.TestCase):
             back = restored(r.path)
             f = back.game.field
             f.ensure_wild_day(z)
-            self.assertEqual(wild.POPULATION, len(f.local[z]))
-            self.assertTrue({m['key'] for m in f.local[z].values()} <= set(wild.POOLS[z]))
-            # 存档里有的个体一只不少，id 不和新补的撞。
+            self.assertEqual(POPULATION, len(f.local[z]))
+            self.assertTrue({m['key'] for m in f.local[z].values()} <= set(POOLS[z]))
+            # Every partner in the save is still there, and no refill takes its id.
             self.assertEqual(kept, sorted(i for i, m in f.wild.items() if m['region'] != z))
-            # 把补过的这份存下来再读：已经补过的区域照存档来，不会再补一遍。
+            # Save the filled world and read it again: filled zones come from the save and are not
+            # filled twice.
             spots = sorted((m['key'], tuple(m['home'])) for m in back.game.field.local[z].values())
             back.save()
             again = restored(r.path).game.field
-            self.assertEqual(spots, sorted((m['key'], tuple(m['home'])) for m in again.local[z].values()))
+            self.assertEqual(spots, sorted((m['key'], tuple(m['home']))
+                                           for m in again.local[z].values()))
 
     def test_refill_drops_stale_respawns_and_never_reuses_ids(self):
-        """补满的区域丢掉存档里指向它的待补位（不然会超员）；存档的 serial 偏小也不会覆盖旧个体。"""
-        from field import wild
+        """Filling a zone drops refills the save still planned for it, or there would be too many;
+        a serial that is too low in the save does not overwrite older partners.
+        """
+        from field.population import POPULATION
         z = Z('fog_harbor')
         with tempfile.TemporaryDirectory() as folder:
             r = room(folder)
@@ -295,17 +319,16 @@ class NewZonesGetWild(unittest.TestCase):
             g = restored(r.path).game.field
             self.assertFalse([e for e in g.respawn if e[1] == z])
             g.ensure_wild_day(z)
-            self.assertEqual(wild.POPULATION,len(g.local[z]))
+            self.assertEqual(POPULATION, len(g.local[z]))
             g.now += 60
             for _ in range(600):
                 g.tick(.1)
-            self.assertLessEqual(len(g.local[z]), wild.POPULATION)
+            self.assertLessEqual(len(g.local[z]), POPULATION)
             self.assertEqual(len(g.wild), sum(len(group) for group in g.local))
-
 
     def test_empty_map_stays_empty_until_next_day_after_reload(self):
         from activities.life import HOUR
-        from field.wild import POPULATION
+        from field.population import POPULATION
         z = Z('ranch')
         with tempfile.TemporaryDirectory() as folder:
             r = room(folder)
@@ -318,7 +341,7 @@ class NewZonesGetWild(unittest.TestCase):
             self.assertFalse(g.local[z])
             g.life.offset += 24*HOUR
             g.ensure_wild_day(z)
-            self.assertEqual(POPULATION,len(g.local[z]))
+            self.assertEqual(POPULATION, len(g.local[z]))
 
 
 class Tries(unittest.TestCase):
@@ -404,7 +427,9 @@ class BeforeTheNewStory(unittest.TestCase):
 
 class RunRemoved(unittest.TestCase):
     def test_old_save_with_run_on_loads_walking(self):
-        """「一直跑」去掉以后，旧存档里 run=True 的读档后一律关掉，服务端按正常步速走。"""
+        """"Always run" was removed: run=True in an old save is off after loading, and the server
+        walks at the normal pace.
+        """
         with tempfile.TemporaryDirectory() as folder:
             r = room(folder)
             for p in r.game.field.players:
@@ -424,11 +449,13 @@ class Codec(unittest.TestCase):
             self.assertEqual(saves.VERSION, v['version'])
             self.assertEqual('room.lab', v['players'][0]['region'])
             self.assertTrue(all(isinstance(m['region'], str) for m in v['monsters']))
-            self.assertTrue(all(isinstance(b['area'], str) for book in v['data']['books'] for b in book))
+            self.assertTrue(all(isinstance(b['area'], str) for book in v['data']['books']
+                                for b in book))
             self.assertEqual([['tide_town'], ['tide_town']], v['signs'])
 
     def test_v1_table_is_frozen(self):
-        # v1 的下标含义写死在 saves.py；当前区域表的前缀必须和它一致（只追加）。
+        # The meaning of v1 indexes is fixed in rooms/saves.py. The current region table has to
+        # start the same way (append only).
         self.assertEqual(22, len(saves.V1_REGIONS))
         self.assertEqual(list(saves.V1_REGIONS[:12]), REGION_IDS[:12])
         self.assertEqual(list(saves.V1_REGIONS[12:]), REGION_IDS[OUTDOORS:OUTDOORS+10])
@@ -448,7 +475,7 @@ class Codec(unittest.TestCase):
             f = r.game.field
             ranch = Z('ranch')
             m = next(m for m in f.wild.values() if m['region'] == ranch)
-            m.update(pos=center(10, 19), home=center(10, 19))   # 羊毛棚盖在这里
+            m.update(pos=center(10, 19), home=center(10, 19))  # the wool shed stands here
             self.assertFalse(clear(m['pos'], ranch))
             saves.checkpoint(r)
             back = restored(r.path).game.field.wild[m['id']]

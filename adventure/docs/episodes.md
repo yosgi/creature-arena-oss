@@ -1,0 +1,222 @@
+# Writing an episode
+
+An episode is one story of the adventure: some places on the map, what people say there, what
+changes afterwards, and what is saved. Each story is a Python module in `server/stories/` that ends
+with one record:
+
+```python
+EPISODE = Episode('name', ...)
+```
+
+`server/stories/registry.py` lists the records. The shared code (places, panels, battles, signposts,
+saves, the main loop) asks the registry and never names a story, so a new story needs its own module
+and one line in the registry.
+
+## A small complete example
+
+`server/stories/kite_seller.py`:
+
+```python
+"""A kite seller on the windmill meadow gives each trainer one ball."""
+from stories.episode import Episode
+from world.regions import Z
+
+MEADOW = Z('windmill_meadow')
+SELLER = 'kite_seller'
+GIFT = 'kite_gift'  # noted per trainer once the ball was taken
+CARDS = {
+    SELLER: dict(name='风筝摊主', look=5, zone=MEADOW, line='风大的时候，线要松一点。',
+                 moments=[('kite_met', '在草原上看他放了一次风筝。')]),
+}
+
+
+def register(places):
+    # key, zone, column, row, name, kind; more arguments: form, level and battle settings
+    places.spot(SELLER, MEADOW, 30, 30, '风筝摊', 'story', trainer=5)
+
+
+def visible(field, key):
+    return not field.life.night(field.now)
+
+
+def panel(field, i, key, ticket):
+    if GIFT in field.seen[i]:
+        text, buttons = '「拿好线，别回头看我。」', []
+    else:
+        text, buttons = '「第一次来？这个送你。」', [['take', '收下精灵球']]
+    return dict(ticket=ticket, id=key, title='风筝摊主', text=text, buttons=buttons, form='', level=0)
+
+
+def resolve(field, i, key, command):
+    # A button can arrive twice (a double press, a resend), so check before giving anything.
+    if command != 'take' or GIFT in field.seen[i]:
+        return
+    field.seen[i][GIFT] = '1'
+    field.flags['kite_met'] = '1'
+    bag = field.life.bags[i]
+    bag['balls'] = min(30, bag['balls']+1)
+    field.record(i, '风筝摊主送了一个精灵球。')
+    field.want_save = True
+    field.inspect(i, key)  # show the panel again with its new text
+
+
+EPISODE = Episode(
+    'kite_seller',
+    register=register,
+    places=frozenset({SELLER}),
+    talks=frozenset({SELLER}),
+    visible=visible,
+    panel=panel,
+    resolve=resolve,
+    cards=CARDS)
+```
+
+In `server/stories/registry.py`, import the module and append it to the end of `EPISODES`.
+
+Then write `tests/test_kite_seller.py` and run:
+
+```
+tools/ci/test_adventure.sh test_kite_seller test_layout test_story_audio test_people
+```
+
+`test_layout` checks that every place can be reached and does not cover something else.
+
+## The state a story works with
+
+| Name | Meaning |
+| --- | --- |
+| `field.flags` | dict shared by both trainers, saved. Use it for everything that happened in the world. |
+| `field.seen[i]` | dict of one trainer, saved. Use it for what this trainer did or read. Opening a panel already notes the key of the place here. |
+| `field.players[i]` | zone (`region`), position and look of a trainer, saved. |
+| `field.books[i]`, `field.party[i]` | all partners of a trainer, and the indexes of the team. |
+| `field.life` | clock, money, bags and residents: `life.night(now)`, `life.hour(now)`, `life.coins[i]`, `life.bags[i]`. |
+| `field.now` | seconds of game time. Never use the wall clock. |
+| `field.solo` | one human player; seat 1 is then the AI companion. |
+
+Useful methods: `notice(i, text)` shows a short line, `record(i, text)` writes to the journal,
+`inspect(i, key)` opens the panel of a nearby place, `tide_open(i, key)` opens a talk that has no
+place, `request(i, key, together)` starts the battle of a place, `add_mon(i, member)` gives a
+partner. Set `field.want_save = True` after something the player must not lose.
+
+A flag needs no save code. Flags and keys end up in save files, so never rename one that was
+released.
+
+A story with much state or many methods can put them into a class and pass it as `rules`; `Field`
+then inherits from it. Give all its methods and attributes one prefix (`fog_`, `north_`), because all
+stories share one object. Hooks should then call the method, as in
+`tick=lambda f, dt: f.tick_fog()`.
+
+## Every field of the record
+
+Everything except `name` is optional. `i` is a seat (0 or 1), `z` a region index, `key` a place or a
+talk. Two stories may not claim the same key in `places` or `talks`: the server refuses to start.
+
+**Places and talks**
+
+| Field | Purpose |
+| --- | --- |
+| `register(places)` | Add places with `places.spot(...)` and texts to the tables of `world/places.py`: `DETAIL` (text of a battle), `CLUES`, `SETTLED` and `VERBS` (clues), `AFTER` (line after a win), `STEPS` (clues that help with a boss), `GYM_DIALOGUE`, `gym_staff(...)`. |
+| `places` | Keys of `SPOTS` whose place hooks below belong to this story. |
+| `talks` | Keys whose whole panel this story writes. A talk may have no place on the map. |
+| `panels` | `{talk without a place: zone}`, sent to the browser with the static data. |
+| `visible(f, key)` | Whether the place exists now; `None` leaves it to the common rules. |
+| `visible_to(f, i, key)` | Hide a visible place from one trainer. |
+| `point(f, point)` | Change the copy of the place sent to the browser, or return `None` to hide it. With this hook, a finished clue only disappears if the hook returns `None` (see `f.settled`). |
+| `extra_points(f, z)`, `actions_here(f, i, z)` | More places, for both trainers or for one. |
+| `legends` | `{key: f -> bool}`: when a legend of this story is there. |
+| `visit(f, i, key, spot)` | The trainer chose the place. `True`: handled, do not walk there. |
+| `touch(f, i, key)` | The trainer stands there. `True`: handled, open no panel. |
+| `open(f, i, key)`, `opened(f, i, key)` | Open the panel in the story's own way; run after the common code opened it. |
+| `dismiss(f, i)` | A panel is about to close without a choice. |
+
+**Panels**
+
+| Field | Purpose |
+| --- | --- |
+| `panel(f, i, key, ticket)` | The panel of a talk: `ticket, id, title, text, buttons, form, level`. `None` means the common panel. |
+| `resolve(f, i, key, command)` | A button of a talk was pressed. Return `COMMON` to leave it to the common rules. |
+| `beside` | Set to `True` when a button must only work while the trainer still stands there. |
+| `gate(f, i, key, ticket)` | A panel shown instead of a battle panel, for example "not yet". |
+| `clues(f, i, key, text, buttons, found)` | Text of a battle whose `STEPS` are still open. May append buttons. |
+| `dress(f, i, panel)` | Last change to a common panel. |
+| `solve(f, i, key, command)` | A clue was used. `True`: done here, otherwise the common note is written. |
+| `commands` | `{button: (f, i, key)}` for extra buttons on common panels. |
+| `shares` | `{place: flag}` for a partner who joins only once in this world. |
+| `search(f, i, room)`, `talk(f, i, resident)` | `True` when the story answered for this room or resident. |
+
+**Time and battles**
+
+| Field | Purpose |
+| --- | --- |
+| `start(f)` | State of a new game. Also runs before a save is loaded. |
+| `tick(f, dt)` | Every step, about ten times a second. Return true only while something moves that the browser must see at full rate. |
+| `tick_first(f)` | Runs earlier in the step, before invitations and gym staff. |
+| `refuses(f, i, key)` | `True` when this battle must not begin now. |
+| `foes` | `{key: (f, site) -> site}` to change the opponents at the start of a battle. |
+| `after_battle(f, trial, outcome)` | Runs after every battle at a place. Check `trial.site['id']` and that `outcome` is `'A'` (won). |
+| `results` | `{mark: (f, i, value)}`: set `f.results[i][mark]` in `after_battle` to go on when the trainer closes the result. |
+
+**Moving around**
+
+| Field | Purpose |
+| --- | --- |
+| `walls(f, z)`, `wild_walls(f, z)` | Cells closed to trainers or to wild partners. |
+| `opens(f)` | Outdoor zones that this story has revealed. |
+| `bars(f, i, gate)` | `True` keeps the trainer on this side. |
+| `crossed(f, i, origin, z)` | The trainer entered another zone. |
+| `act(f, i, action, value)` | `True` when the story used up an input. |
+| `holds`, `seated`, `busy` (`f, i`) | The trainer can do nothing; can act but not walk; must not be interrupted. |
+| `posts(f, resident)` | `True` when the story places this resident itself. |
+| `calls_rain(f)` | The story wants rain where its trainers are. |
+
+**What the browser sees**
+
+| Field | Purpose |
+| --- | --- |
+| `view(f, i, z)` | Entries for `trip` in the view. Use a name of your own; the page has to know it. |
+| `decorate(f, i, spots)` | Labels and marks of the places in sight. |
+| `escort(f)` | `[look, seat]` of someone who walks along. |
+| `cards` | Memory cards of people, see `stories/people.py`. |
+
+**Goals and saves**
+
+| Field | Purpose |
+| --- | --- |
+| `goal(f, i, home)` | The next place, for trainers in this outdoor zone. The first story that answers wins. |
+| `later_goal(f, i)` | The next place when nothing nearer is open. |
+| `goal_location(f, i, key)` | Where that goal is, if it is not simply the place. |
+| `goals_over` | `{goal: (f, i) -> bool}` when a win is not the end of a goal in `field/signs.py`. |
+| `chapter`, `chapter_goals(f, i)` | A chapter's number and its open goals. |
+| `save_key`, `save(f)`, `load(f, value)` | An entry of its own in the save file. `value` is `None` in older saves and may be damaged. |
+| `migrate(f)`, `settle(f, save)` | Correct old flags; move old saves on after everything is loaded. |
+
+## Rules
+
+- Keep the order of `EPISODES`. A place moves aside for one registered earlier in the same zone, and
+  the first goal wins. The old stories also share random numbers, so `TICK_ORDER` is fixed. A new
+  story goes last.
+- Draw random numbers from `field.rng` or `field.eco`, never from the module `random`.
+- The browser sends requests, not facts. Check in `resolve` and `act` that the step is allowed, that
+  it was not done before, and that the bag holds what is spent.
+- With two trainers, think of one who is offline or in another zone. In solo play seat 1 cannot
+  press anything.
+- An exception in `tick` or `view` stops the whole room. Do not index with keys from a save.
+
+## What the interface does not cover
+
+All stories and three activities (`gyms`, `map_play` and `mounts`) are registered this way. Some
+rules reach so deep into shared code that a hook would have only one user, so shared modules still
+call them directly:
+
+| Rule | Where it is called | Why |
+| --- | --- | --- |
+| Held days without balls (chapter 4: `ch4_holding`, `ch4_gain_balls`, `ch4_shop_ok`, `ch4_team_ok`, `ch4_request_ok`) | throwing, shop, team, rewards | They change what a ball is, in every place that gives or takes one. |
+| The pair is separated in the woods (`fog_apart`, `fog_mask`) | invitations, items, view, `rooms/session.py` | Hides the whole view of the friend, not one entry of it. |
+| Rival duels (`ch3_rival_away`, `ch5_partner_blocked`, `ch5_rival_team`) | `field/challenges.py` | They belong to the shared duel, which has no place on the map. |
+| Roads at the lake (`lake_roads_open`) and past Snorlax (`road_ready`, `road_blocked`) | `field/roads.py`, `field/signs.py`, `field/trip.py` | The road rules depend on both at once. |
+| Riding order (`tick_steeds`, `tick_reins`) | `activities/mounts.py` | They have to run inside the step of the mounts. |
+| Opening of a new journey (`start_tide_story`) | `rooms/session.py` | Runs when the partner is chosen, not when the field is created. |
+| Fixed goals of the main road (`GOALS`) | `field/signs.py` | One list keeps the order of the story readable. |
+
+The browser side of a story (drawings, sounds, small scenes) lives in `web/` and is not part of this
+record. A place of kind `story` with a person, a partner form or a clue needs no code there.

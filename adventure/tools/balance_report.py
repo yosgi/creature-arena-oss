@@ -1,26 +1,27 @@
-"""冒险数值核对：经验节奏、捕获率、经济，以及用真实战斗核心模拟的遭遇胜率。
+"""Check the numbers of the adventure: pace of experience, catch rates, economy, and win rates
+simulated with the real battle core.
 
-python3 balance_report.py            只算公式部分（秒出）
-python3 balance_report.py --battles  另外调用 Godot 跑 balance_probe.gd（数分钟）
-python3 balance_report.py --battles --only=maple --seeds=24  只跑枫桥双人道馆（单人 + AI 第二席、合作）
-python3 balance_report.py --battles --only=fog_swarm         只跑第四章的伙伴自愿战（只有初始伙伴）
+    python3 balance_report.py            formulas only (seconds)
+    python3 balance_report.py --battles  also run balance_probe.gd in Godot (minutes)
+    python3 balance_report.py --battles --only=maple --seeds=24  only the twin gym
+    python3 balance_report.py --battles --only=fog_swarm         only the volunteer battle
 """
 import json
+from pathlib import Path
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'server'))
 
 from creatures.growth import REQUIREMENTS, MAX_LEVEL, SPECIES, LEGEND_TIERS, level_cap, scaled_xp
 from battle.encounter import curve, member
-from creatures.field_data import (POOLS, CATCH_BASE, CRUSH_GAP, DOWN_BONUS, FAMILY, LINES,
-                                  START_STAGE, unit)
-from field.journey import SPOTS, MAPLE_GYM
+from creatures.field_data import POOLS, CATCH_BASE, CRUSH_GAP, DOWN_BONUS, LINES, unit
+from stories.home_gyms import MAPLE_GYM
+from world.places import SPOTS
 from battle.trials import GYM_RULES, POWER, opposing_side, opposing_teams
-from field.wild import wild_health, ally_foe
-from creatures.roster import PARTNERS, PROJECT
+from field.encounters import ally_foe, wild_health
+from creatures.roster import PROJECT
 
 STARTERS = ['charmander', 'squirtle', 'bulbasaur', 'pichu', 'gastly', 'larvitar']
 
@@ -46,7 +47,7 @@ def xp_table():
         levels = curve(key)
         level, xp, wins, trail = 1, 0, 0, []
         while level < MAX_LEVEL and wins < 200:
-            # 南部野生 2–5 级，北部 5–8 级。跟着自身等级去对应区域。
+            # The south has wild levels 2 to 5, the north 5 to 8. Go where the own level fits.
             band = 3.5 if level < 5 else 6.5
             gain = wild_yield('x', round(band), 1, level)
             cap = levels[level+1]-1 if level+1 < MAX_LEVEL else levels[-1]
@@ -60,7 +61,9 @@ def xp_table():
 
 
 def catch_table():
-    """每个稀有度：等级碾压直投（低 3 级 / 低 5 级，无准备 / 潜行+绕背）和打趴后投球（同级 / 野生高 1 级）。"""
+    """For every rank: direct throws with a level advantage (3 or 5 levels lower, without
+    preparation or sneaking from behind) and throws after a win (same level, or one above).
+    """
     out = []
     for rank in range(7):
         row = []
@@ -80,18 +83,20 @@ def team(lead, level, mates, mate_level):
 
 
 def opponents(s, coop=False):
-    """和 trials.Trial 同一套：单人是首领 + 后备；合作只有一只加强过的首领（2v1）。"""
+    """Same rules as trials.Trial: alone against the boss and its reserves, together against a
+    single stronger boss (2v1).
+    """
     return opposing_side(s, s.get('power', POWER[s['kind']]), coop)
 
 
 def teams(s, coop=False):
-    """对手方的所有席位（枫桥双胞胎是两席），和 trials.Trial 一样。"""
+    """Every opposing seat, as in trials.Trial (the twins of Maple Bridge use two)."""
     return opposing_teams(s, s.get('power', POWER[s['kind']]), coop)
 
 
 def battle_cases(seeds):
     cases = []
-    # 野外：随行伙伴 + 1~2 只本地伙伴，对当地常见种。
+    # In the wild: the follower and one or two local partners against common species of the zone.
     for lead in STARTERS[:3]:
         for lv, wild, wl in [(1, 'sentret', 2), (2, 'mareep', 3), (3, 'pichu', 4),
                              (4, 'machop', 6), (5, 'geodude', 7), (7, 'houndour', 8)]:
@@ -99,18 +104,21 @@ def battle_cases(seeds):
             p = team(lead, lv, mates, max(1, lv-1))
             cases.append(dict(name=f'wild {lead}{lv} vs {wild}{wl}', seeds=seeds, wild=True,
                               parties=[p, [unit(mon(wild, wl), wild_health(len(p)))]]))
-            # 单人模式的 AI 同伴一起打：同伴低一级，队伍数量相同；野生伙伴按 wild.ally_foe 加强。
+            # Together with the AI companion of solo play: her partners are one level lower and
+            # equally many, and the wild partner is made stronger as in wild.ally_foe.
             pal = STARTERS[(STARTERS.index(lead)+1) % len(STARTERS)]
             cases.append(dict(name=f'wild+ally {lead}{lv} vs {wild}{wl}', seeds=seeds, wild=True,
                               partner_cards=False,
                               parties=[p, team(pal, max(1, lv-1), mates, max(1, lv-2)),
                                        [ally_foe(mon(wild, wl), len(p))]]))
-    # 传说的徽章档位（progression.json legend_tiers）：按升档后的等级再跑一遍，随行等级取该档的上限。
+    # Badge tiers of legends (legend_tiers in progression.json): run once more with the raised
+    # level, and partners at the cap of that tier.
     sites = list(SPOTS.items())
     for k, s in SPOTS.items():
         for need, level in LEGEND_TIERS.get(k, ()):
             sites.append((f'{k}@{need}b', dict(s, level=level, cap=level_cap(need))))
-        # 第三章碑王：念过碑文以后（helped）倍率 ×0.75、没有开场沙暴、半血阶段换成 calm 的场地。
+        # The stele king of chapter three: after reading the steles (helped) the factor is x0.75,
+        # there is no sandstorm at the start, and the half-health phase uses the calm arena.
         if s.get('calm'):
             sites.append((f'{k}+glyph',
                           dict(s, power=s.get('power', POWER[s['kind']])*.75, terrain='',
@@ -118,13 +126,14 @@ def battle_cases(seeds):
     for k, s in sites:
         if s['kind'] not in ('elite', 'boss', 'gym', 'legend'):
             continue
-        # rec：地点自己写的推荐等级（第三章的道馆、精英、霸主、传说都在 10 级以上）。
+        # rec: the level recommended by the place itself (gyms, elites, bosses and legends of
+        # chapter three are all above 10).
         lv = s.get('rec') or min(s.get('cap', MAX_LEVEL), s['level'])
         if s.get('starter_only'):
             cases += starter_cases(k, s, lv, seeds)
             continue
         pool = POOLS[s['z']] if s['z'] < len(POOLS) else POOLS[9]
-        mates = ['sentret', pool[0], pool[1]][:1 if lv < 4 else 2]  # 对战只出前三只
+        mates = ['sentret', pool[0], pool[1]][:1 if lv < 4 else 2]  # only the first three fight
         for lead in STARTERS[:4]:
             p = team(lead, lv, mates, max(1, lv-1))
             cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} solo {lead}', seeds=seeds,
@@ -145,8 +154,10 @@ def battle_cases(seeds):
     return cases
 
 
-# 第五章第三次劲敌战（单人）：玩家按峡谷推荐等级（首发 Lv21、队友 Lv20，队友是哨兵鼠 + 峡谷第一只常见种），
-# 对劲敌在峡谷练出来的固定三只（chapter5.RIVAL_TEAM，倍率 1，和 Field.ch5_rival_team 一样）。没有场地效果。
+# The third rival battle of chapter five (solo): the player has the level recommended for the
+# gorge (lead Lv21, others Lv20: Sentret and the first common species of the gorge) against the
+# fixed three the rival trained there (chapter5.RIVAL_TEAM, factor 1, as in Field.ch5_rival_team).
+# No arena effects.
 def rival3_cases(seeds):
     from stories.chapter5 import RIVAL_TEAM
     from world.regions import Z
@@ -157,15 +168,19 @@ def rival3_cases(seeds):
                  parties=[team(lead, 21, ['sentret', pool[0]], 20), foes]) for lead in STARTERS[:4]]
 
 
-# 枫桥双人道馆：只能两人一起打，所以「单人」也是 2v2，第二席是 AI 劲敌。
-# 口径（推算，写明假设）：
-# - 玩家带着潮汐、牧风两枚徽章来，上限 13；首发 Lv12，队友 Lv11（推荐等级 = 道馆首发等级）。
-#   队友沿用其他遭遇的写法：哨兵鼠 + 本区第一只常见种（枫桥镇是孵巢鸟）。
-# - 单人时第二席是 AI 劲敌。按 journey.tick_trip 推算：劲敌每分钟随机一只拿 Lv4 野生的经验，
-#   上限 10 时一两个小时后停在 Lv9～10。这里取首发 Lv10、队友 Lv9。
-# - 合作时第二席换成好友的队伍（Lv12 + Lv11）。两种情况的物种完全一样，只差第二席的等级：
-#   成分对胜率的影响比两三级大得多（试过换劲敌的队友，单人反而比合作高），固定成分才比得出差别。
-# - 4 组首发轮流坐第一席，搭档是下一位初始伙伴；看合计，单看一组没有意义（火系打炽枫鹿天然占优）。
+# The twin gym of Maple Bridge can only be fought together, so "alone" is 2v2 too, with the AI
+# rival in the second seat. The assumptions are estimates:
+# - The player arrives with the Tide and Wind badges, so the cap is 13; the lead is Lv12 and the
+# others Lv11 (the recommended level is that of the leader's first partner). The others are
+# Sentret and the first common species of the zone, as in other encounters.
+# - In solo play the rival gets the experience of a wild Lv4 for one random partner each minute
+# (Expedition.tick_trip), and with a cap of 10 stops at Lv9 to 10 after an hour or two. This uses
+# Lv10 for her lead and Lv9 for the others.
+# - Together the second seat is the friend's team (Lv12 and Lv11). The species are the same in
+# both cases and only the level of the second seat differs, because the choice of species changes
+# the win rate far more than two or three levels.
+# - The four first partners take the first seat in turn, with the next one as partner. Look at the
+# total: a single group says little, since fire has a natural advantage here.
 MAPLE_MATES = ['sentret', 'nestkeeper']
 RIVAL_LEVELS = (10, 9)
 
@@ -173,7 +188,7 @@ RIVAL_LEVELS = (10, 9)
 def maple_cases(seeds, site=None):
     s = dict(MAPLE_GYM, id='maple', **(site or {}))
     lv = min(level_cap(2), s['level'])
-    # 双人道馆永远是合作（对面双胞胎各一只，2v2，不发伙伴牌）。
+    # The twin gym is always shared: one partner for each twin, 2v2, without partner cards.
     foes = teams(s, True)
     common = dict(seeds=seeds, gym=GYM_RULES['maple'], terrain=s.get('terrain', ''), phase='',
                   partner_cards=False)
@@ -189,9 +204,10 @@ def maple_cases(seeds, site=None):
     return cases
 
 
-# 第四章的伙伴自愿战（starter_only，只能合作）：两边都只有初始伙伴。
-# 口径：玩家的初始伙伴取推荐等级；单人时第二席是 AI 劲敌的初始伙伴，trials.Trial.member
-# 会把它这一场抬到和玩家的初始伙伴同级，所以单人和双人的阵容一样，只是第二席换成 AI 操作。
+# The volunteer battle of chapter four (starter_only, only together): both sides have just their
+# first partner. The player's has the recommended level. In solo play the second seat is the first
+# partner of the AI rival, raised to the same level by trials.Trial.member, so the teams are the
+# same alone and together and only the AI differs.
 
 
 def starter_cases(k, s, lv, seeds):

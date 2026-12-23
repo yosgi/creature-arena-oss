@@ -1,4 +1,6 @@
-"""双人同场时网页手牌的键位：和战场里的手柄界面同一条规则（A 换人、B 护盾，其他牌用 X / Y）。"""
+"""Keys of the cards in the page when two play on one screen. Same rule as the pad layout in
+battle: A switches, B is the shield, other cards use X / Y.
+"""
 import json
 import subprocess
 import unittest
@@ -61,7 +63,9 @@ class SharedHandKeys(unittest.TestCase):
 
 
 class BigBattlefield(unittest.TestCase):
-    """放大的战场：什么形状的屏幕用哪种摆法、左边一栏写谁、裁剪的位置三处一致。"""
+    """The enlarged battlefield: which layout each screen shape gets, whose hand is in the left
+    column, and cropping that agrees in all three places.
+    """
     def run_node(self, body):
         script = 'const m=await import(%s);console.log(JSON.stringify(%s))' % (json.dumps(MODULE.resolve().as_uri()), body)
         out = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)

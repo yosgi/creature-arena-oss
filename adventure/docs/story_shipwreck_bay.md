@@ -1,7 +1,7 @@
 # 沉船湾《烧起来的渔村》
 
 状态：已实装（2026-12-23）。剧本连同标「补」的地方都照审核通过的样子做了；和剧本不一样的地方记在最后的「实装记录」里。
-代码：剧情 `bay_story.py`，画面 `web/bay.js`（画法 `web/bay_art.js`），测试 `test_bay_story.py`。
+代码：剧情 `stories/bay.py`（台词和数据 `bay_data.py`，过场和吐息 `bay_scenes.py`，对话 `bay_talks.py`），画面 `web/bay.js`（画法 `web/bay_art.js`），测试 `test_bay_story.py`。
 
 ## 一句话
 
@@ -218,7 +218,7 @@
 
 ### 和别的部分怎么接
 
-- 旧照和合照放在一起：合照那边用 `tide_photo` 这个标记，见 `bay_story.py` 的 `bay_keep_photo`。没有合照时单独写进手记。
+- 旧照和合照放在一起：合照那边用 `tide_photo` 这个标记，见 `stories/bay_talks.py` 的 `bay_keep_photo`。没有合照时单独写进手记。
 - 手记的人物页用 `bay_story.CARDS`，全部从 `flags` 推出来，没有新的存档内容。
 
 ## 完成的标准

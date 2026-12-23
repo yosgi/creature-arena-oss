@@ -1,4 +1,6 @@
-"""推着摇杆直走撞上边角时自动滑过去（wild.round_corner）：木栈道一阶一阶的，不该老被拐角挡住。"""
+"""Pushing straight into a corner slides around it (field.movement.round_corner), so the stepped
+boardwalk does not keep stopping the walker.
+"""
 import json
 import math
 import random
@@ -7,15 +9,18 @@ import subprocess
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from world.regions import MAPS, PASSABLE, Z, clear
+
+from field.movement import round_corner, step_player
 from rooms.session import Adventure
-from field.wild import round_corner, step_player
+from world.regions import MAPS, PASSABLE, Z, clear
 
 LAKE = Z('starfall_lake')
 
 
 def steps(rows):
-    """栈道的阶：脚下能走、右边是水、斜下方（隔一格）能接着往右走。返回 (列, 行)。"""
+    """The steps of the boardwalk: free underfoot, water to the right, and free again diagonally
+    below. Returns (column, row).
+    """
     for y in range(1, len(rows)-2):
         for x in range(1, len(rows[0])-2):
             ok = lambda i, j: rows[j][i] in PASSABLE
@@ -31,7 +36,8 @@ class RoundCorner(unittest.TestCase):
     def test_slides_towards_the_open_side(self):
         x, y = self.spot
         self.assertGreater(round_corner(x, y, 5, 0, LAKE, ()), 0)
-        # 一步最多挪一步的距离；前面通着、或者斜着推，都不插手。
+        # One step never moves farther than its own length, and nothing is changed when the way
+        # ahead is free or the push is diagonal.
         self.assertLessEqual(round_corner(x, y, 5, 0, LAKE, ()), 5)
         self.assertEqual(0, round_corner(x-10, y, 5, 0, LAKE, ()))
         self.assertEqual(0, round_corner(x, y, 4, 4, LAKE, ()))
@@ -67,7 +73,8 @@ class RoundCorner(unittest.TestCase):
 
 
     def test_tilted_stick_is_never_pinned_beside_a_gap(self):
-        # 触屏摇杆很少推得笔直：歪着推（哪怕歪向缺口的反面）也要走得过去，不能停在原地。
+        # A touch stick is rarely pushed quite straight. Even a push tilted away from the gap has
+        # to get through instead of stopping.
         rng = random.Random(3)
         for z in (LAKE, Z('ranch'), Z('tide_town'), Z('fog_harbor')):
             rows = MAPS[z]['rows']
@@ -84,12 +91,13 @@ class RoundCorner(unittest.TestCase):
                         self.assertTrue(clear([x, y], z))
                         trail.append((x, y))
                         slid.append(bool(slip))
-                    # 停下来可以（前面真没路），但不能一边滑一边停在原地。
+                    # Stopping is fine when there is no way on, but not sliding on the spot.
                     if math.dist(trail[-1], trail[-20]) < 3:
                         self.assertFalse(any(slid[-20:]), (z, i, j, tilt, trail[-1]))
 
     def test_pad_direction_step_is_covered(self):
-        # 手柄把方向收到 22.5 度一档，稍微推歪就是这一档，也要能滑。
+        # A pad snaps to steps of 22.5 degrees. A slightly tilted push is one step off and has to
+        # slide too.
         x, y = self.spot
         self.assertGreater(round_corner(x, y, 5*.92, 5*.38, LAKE, ()), 0)
 
@@ -102,7 +110,7 @@ class RoundCorner(unittest.TestCase):
         for i in (0, 1):
             f.act(i, 'dismiss', None)
         f.players[0].update(region=LAKE, pos=self.spot.copy())
-        with patch('field.wild.step_player', wraps=step_player) as step:
+        with patch('field.walking.step_player', wraps=step_player) as step:
             f.act(0, 'axis', [1, 0])
             f.tick(.075)
             self.assertTrue(step.call_args.args[6])   # slip
@@ -121,7 +129,9 @@ class RoundCorner(unittest.TestCase):
 
 
 class TerrainWatchdog(unittest.TestCase):
-    """后台画地形的线程：真没回应才放弃，睡醒之后不误判。跑 world.js 里的原函数。"""
+    """The thread that draws terrain in the background is only given up when it really does not
+    answer, not after the computer was asleep. Runs the original function from world.js.
+    """
     def run_js(self, body):
         text = (Path(__file__).parents[1]/'web/world.js').read_text()
         parts = [re.search(p, text, re.S).group(0) for p in (r"function quitBakery.*?\n}\n", r"function askChunk.*?\n}\n", r"let frameAt=0\nfunction wakeBakery.*?\n}\n")]

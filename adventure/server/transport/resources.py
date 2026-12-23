@@ -1,9 +1,10 @@
 """Files shared by the local web server and the Pages build."""
 from pathlib import Path
+import xml.etree.ElementTree as ET
+
 from creatures.roster import PARTNERS
 from field.wild import WORLD
 from stories import people
-import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT.parent/'assets'

@@ -1,10 +1,9 @@
 """Private IPv4 listeners for local play. No discovery broadcasts or external QR service."""
+from aiohttp import web
 from dataclasses import dataclass
 from io import BytesIO
 from ipaddress import IPv4Address, IPv4Interface, IPv4Network
 import socket
-
-from aiohttp import web
 
 PRIVATE = tuple(IPv4Network(s) for s in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'))
 DEFAULT_PORT = 8870

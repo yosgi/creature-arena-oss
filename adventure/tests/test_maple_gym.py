@@ -1,6 +1,6 @@
-"""枫桥双人道馆：单人由 AI 接第二席、双人两人都出牌；徽章和存档。
-
-地图分支还没把 room.maple_gym / maple_bridge 画出来时，用补丁把道馆临时放进潮汐镇。
+"""The twin gym of Maple Bridge: in solo play the AI takes the second seat, with two players both
+play cards; badges and saves. Where the map has no room.maple_gym or maple_bridge, a patch puts
+the gym into Tide town for the test.
 """
 import gzip
 import json
@@ -8,17 +8,18 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from rooms import saves
 from battle.encounter import member
+from battle.trials import TWINS, Trial, coop_budget
 from creatures.field_data import FAMILY
-from field.journey import SPOTS, MAPLE_GYM, install_maple
-from world.regions import REGION_INDEX
-from battle.trials import Trial, TWINS, coop_budget
-from field.wild import Field, center
-from test_saves import room, restored
-from test_chapter1_world import cleared_gym_staff
+from field.wild import Field
+from stories.home_gyms import MAPLE_GYM, install_maple
+from world.places import SPOTS
+from world.regions import REGION_INDEX, center
 
-# 临时地点：都放在潮汐镇出生点附近（测试夹具，不是正式布局）。
+from test_chapter1_world import cleared_gym_staff
+from test_saves import restored, room
+
+# Temporary places near the start in Tide town; a fixture, not the real layout.
 FIXTURE_PLACES = {'maple': ('tide_town', 30, 26)}
 
 
@@ -33,11 +34,12 @@ class MapleFixture(unittest.TestCase):
 
     def field(self, solo=False):
         f = Field([dict(partner=0, name='小林'), dict(partner=1, name='小岚')], solo, seed=1)
-        for i in (0,1):cleared_gym_staff(f,'maple',i)
+        for i in (0, 1):
+            cleared_gym_staff(f, 'maple', i)
         return f
 
     def panel(self, f, key, i=0):
-        # 先看完上一场的战果。
+        # Look at the last result first.
         for n in (0, 1):
             if f.results[n]:
                 f.close_result(n)
@@ -72,7 +74,8 @@ class MapleFixture(unittest.TestCase):
 class Challenge(MapleFixture):
     def test_content(self):
         s = SPOTS['maple']
-        self.assertEqual(('gym', 'emberstag', 12, '枫叶徽章'), (s['kind'], s['form'], s['level'], s['badge']))
+        self.assertEqual(('gym', 'emberstag', 12, '枫叶徽章'),
+                         (s['kind'], s['form'], s['level'], s['badge']))
         self.assertEqual(['nestkeeper', 'tapwren'], s['bench'])
         self.assertEqual(10, s['bench_level'])
         self.assertTrue(s['duo'])
@@ -85,7 +88,7 @@ class Challenge(MapleFixture):
         self.assertIn('coop', cmds)
         self.assertNotIn('fight', cmds)
         self.assertIn('两个人吃饭才香', a['text'])
-        # 绕过面板直接要求独自挑战，也会被改成两人一起。
+        # Asking for a battle alone without the panel is turned into one together.
         f.panel[0] = None
         f.request(0, 'maple', False)
         trial = f.fights[0]
@@ -96,20 +99,23 @@ class Challenge(MapleFixture):
         spec = trial.game.spec
         self.assertTrue(spec['solo'])
         self.assertTrue(spec['coop'])
-        # 两名训练家对双胞胎：阿穗、阿麦各出一只，场上抢便当（gym_rules.gd 的 bento）。
+        # Two trainers against the twins: each twin sends one partner, and they fight over the
+        # lunch box (bento in gym_rules.gd).
         self.assertEqual(2, len(spec['opponents']))
         self.assertEqual(4, len(spec['parties']))
         self.assertEqual('bento', spec['gym'])
         lead, partner = (spec['parties'][n][0] for n in (2, 3))
         self.assertEqual(('crimsonhart', 12), (lead['family'], lead['level']))
         self.assertEqual(FAMILY['mapleling'], partner['family'])
-        self.assertAlmostEqual(coop_budget(MAPLE_GYM, MAPLE_GYM['power']) * TWINS['maple']['health'][0], lead['health'])
+        self.assertAlmostEqual(coop_budget(MAPLE_GYM,
+                                           MAPLE_GYM['power']) * TWINS['maple']['health'][0],
+                               lead['health'])
         self.assertIs(False, spec['partner_cards'])
         self.assertEqual('grass', spec['terrain'])
-        # 第二席由 AI 托管：已加载、已挂载、assist 打开。
+        # The AI runs the second seat: loaded, mounted and with assist on.
         self.assertEqual([False, True], trial.game.assist)
         self.assertEqual([False, True], trial.game.meta['mounted'])
-        # 第二席的出牌不会被当成玩家的输入。
+        # Cards of the second seat are not taken for the player's input.
         f.finish(0, 'retreat')
         self.assertIsNone(f.fights[0])
         self.assertNotIn('maple', f.busy_sites)
@@ -126,7 +132,7 @@ class Challenge(MapleFixture):
         self.assertIs(trial, f.fights[1])
         self.assertFalse(trial.game.spec['solo'])
         self.assertEqual([False, False], trial.game.assist)
-        # 两位玩家的出牌都进到裁判的收件箱。
+        # The cards of both players reach the referee's inbox.
         trial.game.meta['count'] = 0
         card = dict(card_id='tackle', target={'side': 'b1'})
         f.act(0, 'card', card)
@@ -160,14 +166,14 @@ class Badge(MapleFixture):
         self.assertIn('小岚', page['text'])
         self.assertTrue(any('获得枫叶徽章' in line for line in f.log[0]))
         self.assertTrue(any('第一枚双人徽章' in line for line in f.log[0]))
-        # AI 同伴也是操作方，同样记下这一场。
+        # The AI companion took part as well, so the battle is recorded for her.
         self.assertEqual('胜利', f.seen[1]['maple'])
         self.assertEqual(1, f.stats[0]['coops'])
-        # 复赛不再发徽章，也不重复写纪念册。
+        # A rematch gives no second badge and no second page in the keepsake book.
         self.win_gym(f, solo=True)
         self.assertEqual(3, f.badge_count(0))
         self.assertEqual(1, sum(p['id'] == 'maple_badge' for p in f.keepsakes[0]))
-        # 单人时 AI 劲敌不拿纪念页（评审 R7）。
+        # In solo play the AI rival gets no keepsake page.
         self.assertFalse(any(p['id'] == 'maple_badge' for p in f.keepsakes[1]))
 
     def test_both_players_get_the_badge(self):
@@ -186,16 +192,15 @@ class Badge(MapleFixture):
         self.assertIsNone(f.keepsake(0, 'maple_badge'))
 
 
-
 class Saves(MapleFixture):
     def test_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:
             r = room(folder)
             f = r.game.field
-            cleared_gym_staff(f,'maple')
+            cleared_gym_staff(f, 'maple')
             self.two_badges(f)
             self.win_gym(f, solo=False)
-            # 旧存档里站台长椅的纪念页原样留着。
+            # The keepsake page of the station bench from old saves stays as it was.
             f.keep(0, 'bench_duel', '站台长椅的劲敌战', '第一场：胜利。', first='胜利', last='胜利', tally=[1, 0, 0])
             r.save()
             back = restored(r.path).game.field
@@ -215,8 +220,9 @@ class Saves(MapleFixture):
             r.path.write_bytes(gzip.compress(json.dumps(v).encode()))
             back = restored(r.path).game.field
             self.assertEqual([[], []], back.keepsakes)
-            # 坏数据不会让读档崩掉：只留格式正确的页。
-            v['data']['keepsakes'] = [[{'id': 'x', 'title': 't', 'text': 'ok'}, 'junk', {'id': 3}], 'junk', []]
+            # Broken data does not stop loading: only pages in the right format are kept.
+            v['data']['keepsakes'] = [[{'id': 'x', 'title': 't', 'text': 'ok'}, 'junk', {'id': 3}],
+                                      'junk', []]
             r.path.write_bytes(gzip.compress(json.dumps(v).encode()))
             back = restored(r.path).game.field
             self.assertEqual([[{'id': 'x', 'title': 't', 'text': 'ok'}], []], back.keepsakes)

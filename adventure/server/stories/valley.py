@@ -14,11 +14,12 @@ loses nothing. If the fading was not finished, loading continues at the farewell
 alone. Both endings open the old road.
 - Old saves with only one of the two old values, or with Ninetales caught, are mapped to the
 matching stage, and there is never a second Ninetales.
-journey calls register() while building its tables, so journey is not imported at the top of this
-module.
 """
 from math import dist
 
+from field.movement import direction
+from stories.episode import Episode
+from world.places import SPOTS, TRACKS
 from world.regions import RED_ROCK, VILLAGE, cell, center, clear, route
 
 VALLEY = RED_ROCK
@@ -37,7 +38,8 @@ STORY = SPOT_KEYS | TALKS
 
 # Shared progress (keys of flags; all values are strings)
 MET, ODD, SEEN_WELL, SEEN_GRAVE = 'valley_met', 'valley_odd', 'valley_well', 'valley_seen_grave'
-CHOICE, FADE, DAY, REST, LAID = 'valley_choice', 'valley_fade', 'valley_day', 'valley_rest', 'valley_laid'
+CHOICE, FADE, DAY = 'valley_choice', 'valley_fade', 'valley_day'
+REST, LAID = 'valley_rest', 'valley_laid'
 GUEST_TALK, SENT, VISITED = 'valley_guest_talk', 'valley_sent', 'valley_visited'
 FLOWER = 'valley_flower'  # key in seen[i]: this trainer received the flower
 STOP, LEAVE = '散去幻境', '保留幻境'  # the two values of flags['village'], unchanged since old saves
@@ -54,7 +56,8 @@ STROLL = ((28, 32), (22, 33), (16, 33), (10, 33), (16, 33), (22, 33))
 # Timetable of the fading in seconds, also used by web/valley.js. People can walk on once the
 # houses are gone.
 HOUSE_GAP, HOUSE_TIME = .95, 1.5
-LAMPS, PEOPLE, GRANNY_GOES, PETAL, CARRY, LAY, RETURN, FADE_END = 5.6, 7.6, 11, 14.5, 16.5, 21, 22, 26
+LAMPS, PEOPLE, GRANNY_GOES, PETAL = 5.6, 7.6, 11, 14.5
+CARRY, LAY, RETURN, FADE_END = 16.5, 21, 22, 26
 DAWN_HOUR = 6.6
 
 ALU_LINE = '哎，有客人！正好赶上晚饭，快进来坐！'
@@ -127,11 +130,11 @@ CARDS = {
 }
 
 
-def register(j):
+def register(places):
     """Register the places. All but the older 'village' and 'well' are transient, so they do not
     count as exploration on signposts.
     """
-    spot = j.spot
+    spot = places.spot
     spot(FOX, VALLEY, *FOX_MOUTH, '没有影子的村庄', 'boss', 'ninetales', LEVEL, terrain='lava',
          ally='vulpix', power=POWER, no_catch=True)
     spot(WELL, VALLEY, *VILLAGE['well'], '村里的水井', 'story')
@@ -142,9 +145,10 @@ def register(j):
         spot(key, VALLEY, *at, name, 'story', transient=True)
     # The note lies under the bench where the traveller sat. It shares his cell and is only
     # visible once he has left.
-    j.SPOTS[NOTE] = dict(j.SPOTS[GUEST], id=NOTE, name='长凳底下的纸条')
+    places.SPOTS[NOTE] = dict(places.SPOTS[GUEST], id=NOTE, name='长凳底下的纸条')
     for n, (x, y) in enumerate(VILLAGE['houses']):
         spot(DOORS[n], VALLEY, x, y+1, DOOR_NAMES[n], 'story', transient=True, hidden=True)
+    places.STEPS[FOX] = []
 
 
 def inside(pos, margin=0):
@@ -194,7 +198,6 @@ class Walker:
         return dist(self.pos, center(*self.goal)) < 1.5
 
     def turn(self, x, y):
-        from field.wild import direction
         if dist(self.pos, (x, y)) > 1:
             self.face = direction(x-self.pos[0], y-self.pos[1])
 
@@ -412,7 +415,6 @@ class ValleyStory:
     def valley_goal_location(self, key):
         if key != FOX:
             return None
-        from field.journey import SPOTS
         target = self.valley_target() or FOX
         s = SPOTS[target]
         x, y = s['x'], s['y']
@@ -623,7 +625,6 @@ class ValleyStory:
         if cmd == 'truth':
             return self.valley_tell(i, FOX) if phase == 'choice' else None
         if cmd == 'go' and self.open_track(FOX):
-            from field.journey import TRACKS
             return self.travel_track(i, next(n for n, row in enumerate(TRACKS) if row[0] == FOX))
         if cmd in ('stop', 'stay') and phase == 'choice' and not self.valley_can_fight():
             return self.valley_vote(i, cmd)
@@ -680,7 +681,6 @@ class ValleyStory:
     def valley_join(self, i):
         from battle.encounter import member
         from creatures.field_data import ROOT
-        from field.journey import SPOTS
         s = SPOTS[FOX]
         self.seen[i]['caught:'+FOX] = True
         self.add_mon(i, dict(member(ROOT[s['form']], s['level'], VALLEY), form=s['form'], bond=FOX),
@@ -896,3 +896,37 @@ class ValleyStory:
             fox.step(min(gap-25, (80 if gap > 60 else 40)*dt))
         else:
             fox.path, fox.goal = [], cell(fox.pos)
+
+
+def farewell(field, i, value):
+    field.valley_told.add(i)
+    field.tide_open(i, FAREWELL)
+
+
+EPISODE = Episode(
+    'valley', ValleyStory,
+    register=register,
+    places=frozenset(SPOT_KEYS),
+    talks=frozenset(STORY),
+    visible=lambda f, key: f.valley_visible(key),
+    point=lambda f, point: f.valley_spot(point),
+    opened=lambda f, i, key: f.valley_inspected(i, key),
+    panel=lambda f, i, key, ticket: f.valley_point(i, key, ticket),
+    resolve=lambda f, i, key, cmd: f.valley_resolve(i, key, cmd),
+    start=lambda f: f.init_valley(),
+    tick=lambda f, dt: f.tick_valley(),
+    after_battle=lambda f, trial, outcome: f.valley_after_trial(trial, outcome),
+    results={'valleyStory': farewell},
+    walls=lambda f, z: f.valley_walls() if z == VALLEY else (),
+    wild_walls=lambda f, z: VILLAGE_CELLS if z == VALLEY else (),
+    holds=lambda f, i: f.valley_watching(i),
+    busy=lambda f, i: f.valley_watching(i),
+    view=lambda f, i, z: f.valley_view(i),
+    decorate=lambda f, i, spots: f.valley_decorate(i, spots),
+    # Winning is not the end: both outcomes depend on the final decision.
+    goals_over={FOX: lambda f, i: FOX in f.flags},
+    goal=lambda f, i, home: f.valley_goal(home),
+    goal_location=lambda f, i, key: f.valley_goal_location(key),
+    # Turn the two old choices, or a Ninetales already caught, into the matching stage.
+    settle=lambda f, save: f.load_valley(),
+    cards=CARDS)

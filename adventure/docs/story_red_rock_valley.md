@@ -209,14 +209,14 @@
 
 | 内容 | 位置 |
 | --- | --- |
-| 进度、对话、村民走动、碰撞、旧存档 | `valley_story.py`（`ValleyStory`） |
-| 六间房、墓、井、灯的位置 | `regions.py` 的 `VILLAGE` |
+| 进度、对话、村民走动、碰撞、旧存档 | `stories/valley.py`（`ValleyStory`） |
+| 六间房、墓、井、灯的位置 | `world/regions.py` 的 `VILLAGE` |
 | 房子、人物、倒影、回忆、散去的画面 | `web/valley.js` |
 | 村里的音乐和环境声 | `web/story_music.js` 的 `villageSound`、`web/audio.js` 的 `hearth` / `hearthSlow` / `hush` |
 | 手记人物页的内容 | `valley_story.CARDS`（只读，由已有进度推出来） |
 | 测试 | `test_valley_story.py`、`test_story_audio.py` |
 
-散去的时间表在 `valley_story.py` 和 `web/valley.js` 里各有一份，改一处要一起改。
+散去的时间表在 `stories/valley.py` 和 `web/valley.js` 里各有一份，改一处要一起改。
 
 ## 完成的标准
 

@@ -1,28 +1,31 @@
 """Versioned room checkpoints. No peer messages, pipes or in-progress simulations on disk."""
+import gzip
 import hashlib
-import logging
 import json
+import logging
 import os
 from pathlib import Path
 import secrets
-import gzip
-from battle.bridge import PROJECT
-from field.wild import Field, HOOK_STAY
-from creatures.field_data import DOWN_SECONDS
-from battle.trials import Trial
-from rooms.session import Adventure
+
+from activities import shop
+from activities.fishing import HOOK_STAY
 from activities.life import Resident, PEOPLE
+from battle.bridge import PROJECT
+from battle.trials import Trial
+from creatures.field_data import DOWN_SECONDS
+from field.signs import migrate_signs
+from field.wild import Field
+from rooms.session import Adventure
+from stories import registry
+from stories.valley import VALLEY, inside as in_village
 from world.regions import (outside, REGION_IDS, Z, OUTDOORS, TOWN, HOME, GATES, ZONES, GYM_ROOMS,
                            MAPS, PASSABLE, center, clear, region_id, region_index)
-from field.signs import migrate_signs
-from activities import shop
-from stories.valley import VALLEY, inside as in_village
 
 # Save format version. Older saves go up step by step through MIGRATIONS; saves are always written
 # in the newest version.
 VERSION = 2
 # What the region indexes in v1 saves mean: 0..11 outdoors (old NAMES order), 12..21 rooms (old
-# ROOMS order). Frozen: v1 indexes are always read this way, whatever regions.py adds later.
+# ROOMS order). Frozen: v1 indexes are always read this way, whatever zones.py adds later.
 V1_REGIONS = ('mist_pines', 'north_wind', 'moonview_cave', 'red_rock_valley', 'evergreen_wood',
               'windmill_meadow', 'ranch', 'starfall_lake', 'rocky_shore', 'tide_town', 'white_sand',
               'shipwreck_bay', 'room.lab', 'room.photo_studio', 'room.tackle_shop', 'room.bakery',
@@ -143,8 +146,8 @@ def snapshot(r):
              # Fatigue from releases in a row (release.py). Old saves without it read as 0; the
              # release mark itself is in the book.
              'release_fatigue', 'wild_days',
-             # Consecutive losses against bosses and leaders (journey.eased). Old saves without it
-             # start at zero.
+             # Consecutive losses against bosses and leaders (Challenges.eased). Old saves without
+             # it start at zero.
              'tries')},
         # effects, wardrobe and deals belong to the shop (shop.py); old saves without them get
         # defaults.
@@ -158,16 +161,9 @@ def snapshot(r):
         # Field skills: trees and rocks cleared per player and boulders moved for both
         # (skills.py).
         skills=f.skill_state(),
-        # State of the removed chapter one (chapter1.py), kept as it is because chapter five still
-        # uses one entry.
-        chapter1=f.ch1_state(),
-        # The story fields below were added within v2: old saves without them start from the
-        # initial state.
-        chapter2=f.ch2_state(),
-        chapter3=f.ch3_state(),
-        chapter4=f.ch4_state(),
-        # incident.egg == 'taken' is a mark that a later chapter checks when the egg is recovered.
-        chapter5=f.ch5_state(), tideStory=f.tide_state(),
+        # One entry per story with a save_key. Saves from before an entry existed start that story
+        # from its initial state.
+        **registry.saved(f),
         # Title cards seen and the order of story maps (titles.py). Old saves derive it from the
         # visited regions.
         titles=f.title_state()))
@@ -305,34 +301,10 @@ def restore(r, key):
     else:
         f.signs = migrate_signs(f.visited, f.finds, f.seen)
     f.load_skills(v.get('skills'))
-    f.load_tide_story(v.get('tideStory'))
-    if f.tide_story['active']:
-        for i in ([0] if f.solo else [0, 1]):
-            if not f.tide_story['opening'][i] and f.players[i]['region'] == TOWN:
-                f.tide_open(i, 'tide_opening')
-    f.load_ch1(v.get('chapter1'))
-    f.load_ch2(v.get('chapter2'))
-    f.load_ch3(v.get('chapter3'))
-    f.load_ch4(v.get('chapter4'))
-    # Chapter five has to come after load_ch1: it aligns the egg with the incident.
-    f.load_ch5(v.get('chapter5'))
+    registry.load(f, v)
     f.load_titles(v.get('titles'))
-    # The old school: saves that already opened the path home, or have Gengar along, continue
-    # after its ending.
-    f.load_school()
-    # The north mountain: map old saves to the matching stage of the broken bridge, and move
-    # anyone standing in the new gorge.
-    f.north_load()
-    # The red rock valley: turn the two old choices, or a Ninetales already caught, into the
-    # matching stage.
-    f.load_valley()
-    # The gyms were rebuilt (gymLayout 1 to 2): players inside in old saves start at the door, and
-    # unfinished puzzles do too.
-    f.gym_restore(v.get('gymLayout', 0) < 2)
-    # Riding: whoever can still ride stays on the water; the others are brought ashore by unstick
-    # below.
-    f.load_mounts()
-    f.ch4_release()
+    for settle in registry.hooks('settle'):
+        settle(f, v)
     try:
         f.unstick()
     except Exception:

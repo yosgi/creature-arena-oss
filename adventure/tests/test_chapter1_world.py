@@ -1,6 +1,7 @@
-"""枫树林、果园坡、枫桥镇：地图与两间屋、通路、野生伙伴、碾压直投、旧存档里的第一章状态、路牌。
-
-镇子本身（小火车、小活动、晨芽生物）见 test_maple_town。"""
+"""Maple wood, orchard slope and Maple Bridge: maps, rooms, exits, wild partners, direct throws
+with a level advantage, the state of chapter one in old saves, and signposts. For the town
+itself (train, activities, Sprout Biotech) see test_maple_town.
+"""
 import gzip
 import json
 import tempfile
@@ -9,16 +10,22 @@ from collections import deque
 from pathlib import Path
 from unittest.mock import patch
 
-from rooms import saves
-from stories.chapter1 import fresh_state
-from battle.encounter import member, reward
-from creatures.field_data import (CHAPTER1_POOLS, CHAPTER1_SPECIES, CRUSH_GAP, GATE_CLEARANCE, LINES, POOLS)
-from field.journey import GYM_STAFF, SPOTS
-from world.regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, SIGNS, SITES, ZONES, Z, cell, center, clear,
-                     near_gate, neighbours, route, sign_landing, zone_grid)
-from rooms.room import Room
 from activities.skills import BY_ZONE
-from field.wild import WORLD, Field, calm_spot
+from battle.encounter import member, reward
+from creatures.field_data import (
+    CHAPTER1_POOLS, CHAPTER1_SPECIES, CRUSH_GAP, GATE_CLEARANCE, LINES, POOLS,
+)
+from field.catalog import WORLD
+from field.population import calm_spot
+from field.wild import Field
+from rooms import saves
+from rooms.room import Room
+from stories.chapter1 import fresh_state
+from world.places import GYM_STAFF, SPOTS
+from world.regions import (
+    GATES, MAPS, NAMES, OUTDOORS, ROOMS, SIGNS, SITES, Z, ZONES, cell, center, clear, near_gate,
+    route, sign_landing, zone_grid,
+)
 
 WOOD, ORCHARD, TOWNLET = Z('maple_wood'), Z('orchard_slope'), Z('maple_bridge')
 TENT, GYM = Z('room.homing_tent'), Z('room.maple_gym')
@@ -26,7 +33,7 @@ NEW = (WOOD, ORCHARD, TOWNLET)
 
 
 def setUpModule():
-    """这些地方现在拦着「前面还在修路」；测试里先把路打开。"""
+    """These places are closed by roadworks now; the tests open the road first."""
     from field.wild import Field
     Field.roadworks = frozenset()
 
@@ -44,11 +51,14 @@ def field(solo=True, seed=5):
 
 
 def gate(src, dest, name=None):
-    return next(n for n, g in enumerate(GATES[src]) if g['to'] == dest and (name is None or g['name'] == name))
+    return next(n for n, g in enumerate(GATES[src]) if g['to'] == dest
+                and (name is None or g['name'] == name))
 
 
 def worst(z):
-    """最坏情况：本区所有场景技能的障碍都在（大石头原位和推过去的位置都挡着）。"""
+    """The worst case: every obstacle of the zone is there, and boulders block both of their
+    places.
+    """
     out = set()
     for o in BY_ZONE[z] if z < OUTDOORS else ():
         out.add((o['x'], o['y']))
@@ -58,7 +68,9 @@ def worst(z):
 
 
 def walk(test, f, i, z, n):
-    """让玩家 i 从当前位置真的走到 z 的第 n 个出入口并穿过去（服务端寻路，按帧推进）。"""
+    """Really walk player i from the current position to exit n of z and through it, with the
+    server's path finding, step by step.
+    """
     g = GATES[z][n]
     f.act(i, 'interact', n)
     test.assertTrue(f.paths[i], (NAMES[z], g['name'], 'no route'))
@@ -70,11 +82,12 @@ def walk(test, f, i, z, n):
 
 
 def cleared_gym_staff(f, leader, i=0):
-    f.seen[i].update({k:'胜利' for k,s in GYM_STAFF.items() if s['leader']==leader})
+    f.seen[i].update({k: '胜利' for k, s in GYM_STAFF.items() if s['leader'] == leader})
 
 
 class Helpers:
-    """走到地点旁边、打开调查面板、按按钮。"""
+    """Walk to a place, open its panel and press a button."""
+
     def look(self, f, k, i=0):
         s = SPOTS[k]
         p = f.players[i]
@@ -100,7 +113,8 @@ class Helpers:
 
 class Layout(unittest.TestCase):
     def test_ids_and_shape(self):
-        self.assertEqual(['maple_wood', 'orchard_slope', 'maple_bridge'], [a['id'] for a in ZONES[12:15]])
+        self.assertEqual(['maple_wood', 'orchard_slope', 'maple_bridge'],
+                         [a['id'] for a in ZONES[12:15]])
         self.assertEqual(['枫树林', '果园坡', '枫桥镇'], NAMES[12:15])
         self.assertEqual(['room.homing_tent', 'room.maple_gym'], WORLD['regionIds'][TENT:GYM+1])
         self.assertEqual([TOWNLET, TOWNLET], [ROOMS[TENT-OUTDOORS][0], ROOMS[GYM-OUTDOORS][0]])
@@ -109,17 +123,20 @@ class Layout(unittest.TestCase):
             self.assertEqual((64, 48), (len(rows[0]), len(rows)))
             self.assertGreaterEqual(sum(g['kind'] == 'gate' for g in GATES[z]), 2, NAMES[z])
             self.assertTrue(SITES[z])
-        # 计划里的连接：北山垭口、松枫小径、果园石阶、枫果小道、车站坡道、枫桥。
-        links = {(NAMES[a], NAMES[g['to']], g['name']) for a in range(OUTDOORS) for g in GATES[a] if g['kind'] == 'gate'}
+        # The planned connections: north pass, pine path, orchard steps, maple path, station slope
+        # and maple bridge.
+        links = {(NAMES[a], NAMES[g['to']], g['name']) for a in range(OUTDOORS) for g in GATES[a]
+                 if g['kind'] == 'gate'}
         for row in [('北风山', '枫树林', '北山垭口'), ('雾松林', '枫树林', '松枫小径'), ('月见洞', '果园坡', '果园石阶'),
                     ('枫树林', '果园坡', '枫果小道'), ('果园坡', '枫桥镇', '车站坡道'), ('枫树林', '枫桥镇', '枫林小路')]:
             self.assertIn(row, links)
             self.assertIn((row[1], row[0], row[2]), links)
-        # 北山垭口在北风山的北边，果园石阶在月见洞的北边，枫桥镇在果园坡的北边。
+        # The north pass is north of the north mountain, the orchard steps north of the moonview
+        # cave, and Maple Bridge north of the orchard slope.
         self.assertLess(GATES[Z('north_wind')][gate(Z('north_wind'), WOOD)]['y'], 10)
         self.assertLess(GATES[Z('moonview_cave')][gate(Z('moonview_cave'), ORCHARD)]['y'], 10)
         self.assertLess(GATES[ORCHARD][gate(ORCHARD, TOWNLET)]['y'], 10)
-        # 大地图：三片新区域各占一格，不和家乡重叠。
+        # World map: each of the three new zones has its own cell and overlaps nothing at home.
         grids = [zone_grid(z) for z in range(OUTDOORS)]
         self.assertEqual(len(grids), len(set(grids)))
         self.assertEqual([(1, -1), (2, -1), (2, -2)], grids[12:15])
@@ -135,14 +152,18 @@ class Layout(unittest.TestCase):
         self.assertEqual(dict(family='forest', variant='bright'), WORLD['looks'][ORCHARD]['music'])
         self.assertEqual(dict(family='town', variant='station'), WORLD['looks'][TOWNLET]['music'])
         self.assertEqual('station', WORLD['looks'][TOWNLET]['decor'])
-        # 家乡的海边效果按属性（coast）而不是下标 >= 8。
-        self.assertEqual([z >= 8 for z in range(12)], [WORLD['looks'][z]['coast'] for z in range(12)])
+        # The seaside effects of the home zones follow the attribute `coast` and not an index >=
+        # 8.
+        self.assertEqual([z >= 8 for z in range(12)],
+                         [WORLD['looks'][z]['coast'] for z in range(12)])
         self.assertFalse(any(WORLD['looks'][z]['coast'] for z in NEW))
         self.assertIn((32, 13, 'station'), MAPS[TOWNLET]['buildings'])
 
 
 class Routes(unittest.TestCase):
-    """验收 1：北风山 → 枫树林 → 枫桥镇；月见洞 → 果园坡 → 绕回月见洞。所有障碍都在也走得通。"""
+    """North mountain -> maple wood -> Maple Bridge, and moonview cave -> orchard slope -> back to
+    the cave, with every obstacle in place.
+    """
 
     def path_through(self, legs):
         z = legs[0][0]
@@ -150,8 +171,8 @@ class Routes(unittest.TestCase):
         for src, dest, name in legs:
             self.assertEqual(z, src)
             g = GATES[src][gate(src, dest, name)]
-            self.assertTrue(route(start, center(g['x'], g['y']), src, travel=True, blocked=worst(src)),
-                            (NAMES[src], name))
+            self.assertTrue(route(start, center(g['x'], g['y']), src, travel=True,
+                                  blocked=worst(src)), (NAMES[src], name))
             start, z = center(*g['landing']), dest
             self.assertTrue(clear(start, dest, worst(dest)), (NAMES[dest], 'landing'))
         return z
@@ -162,10 +183,12 @@ class Routes(unittest.TestCase):
 
     def test_moonview_loop_through_the_orchard(self):
         end = self.path_through([(Z('moonview_cave'), ORCHARD, '果园石阶'), (ORCHARD, WOOD, '枫果小道'),
-                                 (WOOD, Z('north_wind'), '北山垭口'), (Z('north_wind'), Z('moonview_cave'), '矿车道')])
+                                 (WOOD, Z('north_wind'), '北山垭口'),
+                                 (Z('north_wind'), Z('moonview_cave'), '矿车道')])
         self.assertEqual(Z('moonview_cave'), end)
-        # 也能原路回去，或者从果园坡上枫桥镇。
-        self.assertEqual(Z('moonview_cave'), self.path_through([(ORCHARD, Z('moonview_cave'), '果园石阶')]))
+        # The same way back works too, and so does the orchard slope to Maple Bridge.
+        self.assertEqual(Z('moonview_cave'),
+                         self.path_through([(ORCHARD, Z('moonview_cave'), '果园石阶')]))
         self.assertEqual(TOWNLET, self.path_through([(ORCHARD, TOWNLET, '车站坡道')]))
 
     def test_a_trainer_really_walks_both_routes(self):
@@ -182,7 +205,9 @@ class Routes(unittest.TestCase):
         self.assertEqual(Z('moonview_cave'), p['region'])
 
     def test_every_chapter_zone_reachable_from_tide_town(self):
-        """开放世界：从潮汐镇出发，三片新区域都能到，任何顺序、没有强制的一条路。"""
+        """The three new zones can be reached from Tide town in any order, without one forced
+        road.
+        """
         seen, todo = {Z('tide_town')}, deque([Z('tide_town')])
         while todo:
             z = todo.popleft()
@@ -191,7 +216,8 @@ class Routes(unittest.TestCase):
                     seen.add(g['to'])
                     todo.append(g['to'])
         self.assertTrue(set(NEW) <= seen)
-        # 每片新区域至少有两条路进来：去掉任意一条，仍然连得上家乡。
+        # Each new zone has at least two ways in: without any single one it is still connected to
+        # home.
         for z in NEW:
             ins = [a for a in range(OUTDOORS) for g in GATES[a] if g['to'] == z]
             self.assertGreaterEqual(len(ins), 2, NAMES[z])
@@ -208,31 +234,39 @@ class Pools(unittest.TestCase):
                 self.assertTrue(low <= m['level'] <= high, m)
                 self.assertEqual(POOLS[m['region']].index(m['key']), m['rank'])
                 found[m['region']].add(m['key'])
-        # 开局只随机抽取本区域的物种。
+        # A new game only draws species of the zone.
         for z in NEW:
             self.assertTrue(found[z] <= set(POOLS[z]), NAMES[z])
-        # 0～1 枚徽章时进入枫树林：一部分是 6～7 级（能碾压），一部分更高（要先对战）。
+        # Entering the maple wood with 0 or 1 badges: some are level 6 or 7 (within the
+        # advantage), some higher (to be fought first).
         levels = [m['level'] for m in f.wild.values() if m['region'] == WOOD]
         self.assertTrue(any(v <= 7 for v in levels) and any(v >= 8 for v in levels))
 
     def test_mistmoth_comes_out_at_night(self):
         f = field()
         spot = SITES[WOOD][0]
-        with patch.object(f.life, 'night', return_value=True), patch.object(f.eco, 'random', return_value=.1):
+        with patch.object(f.life, 'night',
+                          return_value=True), patch.object(f.eco, 'random', return_value=.1):
             self.assertEqual('mistmoth', f.spawn(WOOD, list(spot))['key'])
-        # 白天抽到雾翅蛾会再抽一次。
-        with patch.object(f.life, 'night', return_value=False), \
-                patch.object(f.rng, 'choices', side_effect=[['mistmoth'], ['mapleling']]):
+        # Drawing the mist moth by day draws once more.
+        with patch.object(f.life, 'night',
+                          return_value=False), patch.object(f.rng, 'choices',
+                                                            side_effect=[
+                                                                ['mistmoth'], ['mapleling']]):
             self.assertEqual('mapleling', f.spawn(WOOD, list(spot))['key'])
-        # 别的区域不受影响。
-        with patch.object(f.life, 'night', return_value=True), patch.object(f.eco, 'random', return_value=.1):
+        # Other zones are not affected.
+        with patch.object(f.life, 'night',
+                          return_value=True), patch.object(f.eco, 'random', return_value=.1):
             self.assertNotEqual('mistmoth', f.spawn(Z('ranch'), list(SITES[Z('ranch')][0]))['key'])
-        # 果园坡也一样只在夜里出（评审 R4）。
+        # In the orchard it only comes at night as well.
         orchard = Z('orchard_slope')
-        with patch.object(f.life, 'night', return_value=False), \
-                patch.object(f.rng, 'choices', side_effect=[['mistmoth'], ['orchardgrub']]):
+        with patch.object(f.life, 'night',
+                          return_value=False), patch.object(f.rng, 'choices',
+                                                            side_effect=[
+                                                                ['mistmoth'], ['orchardgrub']]):
             self.assertEqual('orchardgrub', f.spawn(orchard, list(SITES[orchard][0]))['key'])
-        # 点名要的物种（栖息地召唤、调试）白天也不换掉，稀有档跟着最终物种。
+        # A species asked for by name (habitat, debugging) is not replaced by day, and the rank
+        # follows the final species.
         with patch.object(f.life, 'night', return_value=False):
             self.assertEqual('mistmoth', f.spawn(WOOD, list(spot), 'mistmoth')['key'])
             m = f.spawn_chapter1(WOOD, list(spot), 'mistmoth')
@@ -240,7 +274,7 @@ class Pools(unittest.TestCase):
 
 
 class Badger(unittest.TestCase):
-    """验收 5：凶猛的树洞獾不会刷在枫桥镇和通路 3 格以内。"""
+    """The aggressive hollow badger never spawns in Maple Bridge or within 3 cells of an exit."""
 
     def assert_calm(self, m):
         x, y = cell(m['home'])
@@ -253,18 +287,19 @@ class Badger(unittest.TestCase):
             for m in f.wild.values():
                 if m['key'] == 'hollowbadger':
                     self.assert_calm(m)
-            self.assertFalse([m for m in f.wild.values() if m['region'] == TOWNLET and m['key'] == 'hollowbadger'])
+            self.assertFalse([m for m in f.wild.values() if m['region'] == TOWNLET
+                              and m['key'] == 'hollowbadger'])
         f = field()
-        # 故意在出入口旁边刷：会被挪到离出入口够远的地方。
+        # Spawned beside an exit on purpose, it is moved far enough away.
         for g in GATES[WOOD]:
             for dx, dy in ((0, 0), (1, 0), (0, 1), (-2, 1), (3, -3)):
                 m = f.spawn(WOOD, center(g['x']+dx, g['y']+dy), 'hollowbadger')
                 self.assertEqual('hollowbadger', m['key'])
                 self.assert_calm(m)
-        # 枫桥镇整片都不行：换成本区的常见种。
+        # All of Maple Bridge is out of bounds: a common species of the zone comes instead.
         for spot in SITES[TOWNLET][:30]:
             self.assertNotEqual('hollowbadger', f.spawn(TOWNLET, list(spot), 'hollowbadger')['key'])
-        # 随机补位、栖息地叫来的也一样。
+        # The same for refills and for those called by a habitat.
         for _ in range(300):
             spot = list(f.rng.choice(SITES[WOOD]))
             m = f.spawn(WOOD, spot)
@@ -275,7 +310,8 @@ class Badger(unittest.TestCase):
         f = field()
         g = next(g for g in GATES[WOOD] if g['kind'] == 'gate')
         m = f.spawn(WOOD, center(16, 24), 'hollowbadger')
-        m['pos'] = center(g['x'], g['y']-GATE_CLEARANCE-1) if g['y'] > 24 else center(g['x'], g['y']+GATE_CLEARANCE+1)
+        m['pos'] = (center(g['x'], g['y']-GATE_CLEARANCE-1) if g['y'] > 24
+                    else center(g['x'], g['y']+GATE_CLEARANCE+1))
         before = list(m['pos'])
         target = center(g['x'], g['y'])
         f.run(m, target[0]-before[0], target[1]-before[1], 90)
@@ -286,7 +322,9 @@ class Badger(unittest.TestCase):
 
 
 class Crush(unittest.TestCase):
-    """验收 2：0～1 枚徽章在枫树林，碾压直投只对 6～7 级个体可用，面板如实显示。"""
+    """With 0 or 1 badges in the maple wood the direct throw only works on levels 6 and 7, and the
+    panel says so.
+    """
 
     def setUp(self):
         self.f = field()
@@ -306,10 +344,11 @@ class Crush(unittest.TestCase):
         self.assertEqual(10, f.level_cap(0))
         f.seen[0]['tide'] = '胜利'
         self.assertEqual(10, f.level_cap(0))
-        # 封顶 10 级：怎么打都超不过，所以 8 级以上永远要先对战。
+        # The cap of 10 cannot be beaten, so level 8 and up always has to be fought first.
         top = f.books[0][0]
         for _ in range(30):
-            top = reward(top, dict(key='crimsonhart', rank=5, level=10), LINES[top['key']], f.level_cap(0))
+            top = reward(top, dict(key='crimsonhart', rank=5, level=10), LINES[top['key']],
+                         f.level_cap(0))
         self.assertEqual(10, top['level'])
 
     def test_only_six_and_seven_can_be_thrown_at(self):
@@ -323,11 +362,12 @@ class Crush(unittest.TestCase):
             else:
                 self.assertEqual('先对战', info.reason, level)
                 self.assertEqual(0, info.rate, level)
-            # 面板（野外画面）给的数据和规则一致：下标 7 是投球成功率，9 是不能直投的原因。
+            # The data for the panel matches the rules: index 7 is the success rate, 9 the reason
+            # why a direct throw is not possible.
             row = next(r for r in f.view(0)['wild'] if r[0] == m['id'])
             self.assertEqual((info.rate, info.reason), (row[7], row[9]))
             f.take(m)
-        # 稀有的红枫鹿即使只有 7 级也要先对战。
+        # The rare maple deer has to be fought first even at level 7.
         m = self.mon(7, 'crimsonhart')
         self.assertEqual('稀有', f.capture(0, m).reason)
 
@@ -350,10 +390,11 @@ class Encounters(Helpers, unittest.TestCase):
         self.assertEqual((GYM, 'gym', '枫叶徽章'), (s['z'], s['kind'], s['badge']))
         p = f.players[0]
         p.update(region=GYM, pos=center(s['x'], s['y']))
-        cleared_gym_staff(f,'maple')
+        cleared_gym_staff(f, 'maple')
         f.act(0, 'site', 'maple')
         a = f.view(0)['trip']['point']
-        # 双人道馆只能两人一起打（挑战流程、AI 第二席见 test_maple_gym）。
+        # The twin gym can only be fought together (for the challenge and the AI in the second
+        # seat see test_maple_gym).
         self.assertEqual(['coop'], [c for c, _ in a['buttons']])
         f.seen[0]['maple'] = '胜利'
         self.assertEqual(1, f.badge_count(0))
@@ -361,9 +402,10 @@ class Encounters(Helpers, unittest.TestCase):
         self.assertIn('枫叶徽章', f.view(0)['trip']['badges'])
 
 
-
 class Eggs(Helpers, unittest.TestCase):
-    """验收 3：旧存档里的两颗蛋分开存，读档后不混淆（第五章还在用）。"""
+    """The two eggs of old saves are kept apart and not mixed up on loading (chapter five still
+    uses them).
+    """
 
     def room(self, folder):
         r = Room()
@@ -395,10 +437,11 @@ class Eggs(Helpers, unittest.TestCase):
             self.assertEqual('hatched', eggs['shelter']['state'])
             self.assertEqual(dict(state='carried', holder='小满'), eggs['xiaoman'])
             back = self.restored(r)
-            # 跟随已经撤掉：正带着的读回来就当送到家了。
+            # Carrying it along was removed: one that was being carried counts as delivered.
             self.assertEqual('home', back.ch1['lost']['pup'])
             self.assertEqual(f.ch1['eggs'], back.ch1['eggs'])
-            # 反过来：救助站的蛋还在树洞里，小满的蛋照样是她带着。
+            # The other way round: the shelter's egg is still in the hollow, and Xiaoman carries
+            # hers.
             f.ch1['eggs']['shelter'].update(state='lost', how=None, at=None)
             saves.checkpoint(r)
             back = self.restored(r)
@@ -410,17 +453,17 @@ class Eggs(Helpers, unittest.TestCase):
             r = self.room(folder)
             saves.checkpoint(r)
             raw = json.loads(gzip.decompress(r.path.read_bytes()))
-            # 坏数据：小满的蛋被写成「孵化了」、救助站的蛋缺失。读回来各归各位。
+            # Broken data: Xiaoman's egg is marked hatched and the shelter's egg is missing. After
+            # loading both are where they belong.
             raw['chapter1']['eggs'] = {'xiaoman': {'state': 'hatched'}, 'shelter': 'oops'}
             r.path.write_bytes(gzip.compress(json.dumps(raw).encode()))
             back = self.restored(r)
             self.assertEqual('carried', back.ch1['eggs']['xiaoman']['state'])
             self.assertEqual('lost', back.ch1['eggs']['shelter']['state'])
-            # 旧存档（第一章之前写的）没有 chapter1：读成初始状态。
+            # A save from before chapter one has no chapter1 and loads as the initial state.
             raw.pop('chapter1')
             r.path.write_bytes(gzip.compress(json.dumps(raw).encode()))
             self.assertEqual(fresh_state(), self.restored(r).ch1)
-
 
 
 class Signposts(unittest.TestCase):
@@ -428,8 +471,10 @@ class Signposts(unittest.TestCase):
         for z in NEW:
             _, x, y, name = SIGNS[z]
             self.assertEqual(NAMES[z]+'路牌', name)
-            self.assertIn(MAPS[z]['rows'][y][x], '.,=' if ZONES[z].get('town') else '.,')   # 大城镇的路牌立在广场的石板上
-            self.assertTrue(route(center(32, 24), center(*sign_landing(z)), z, travel=True, blocked=worst(z)))
+            # in large towns the signpost stands on the paved square
+            self.assertIn(MAPS[z]['rows'][y][x], '.,=' if ZONES[z].get('town') else '.,')
+            self.assertTrue(route(center(32, 24), center(*sign_landing(z)), z, travel=True,
+                                  blocked=worst(z)))
         f = field()
         for z in NEW:
             x, y = SIGNS[z][1:3]
@@ -440,7 +485,8 @@ class Signposts(unittest.TestCase):
         f.players[0].update(region=Z('tide_town'), pos=center(*sign_landing(Z('tide_town'))))
         f.act(0, 'warp', WOOD)
         self.assertEqual(WOOD, f.players[0]['region'])
-        # 路牌说明：本区调查进度，加上第一章的碾压直投说明。
+        # The signpost: progress of the zone, plus the explanation of direct throws in chapter
+        # one.
         self.assertIn('碾压直投', f.sign_report(0, TOWNLET))
 
     def test_field_skill_corners_stay_optional(self):

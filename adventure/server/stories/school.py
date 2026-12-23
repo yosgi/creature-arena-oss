@@ -13,14 +13,14 @@ Mew. After that they choose to go home together or to let Gengar stay as the car
 any second.
 - Progress is in the shared flags. Old saves with the 'school' flag or with Gengar caught load as
 finished (load_school).
-journey calls register() while building its tables, so journey is not imported at the top of this
-module.
 """
 from math import dist
 from random import Random
 
 from battle.encounter import member
 from creatures.field_data import FORMS, ROOT
+from stories.episode import Episode
+from world.places import SPOTS
 from world.regions import OUTDOORS, ROOMS, TILE, Z, cell, center
 
 FOREST = Z('mist_pines')
@@ -33,7 +33,8 @@ BLUE_DOOR = (ROOMS[SCHOOL-OUTDOORS][1], ROOMS[SCHOOL-OUTDOORS][2]+1)
 GHOST = 'school'
 KEEPER, BELL, SWING, TREE = 'school_keeper', 'school_bell', 'school_swing', 'school_tree'
 DESKS = tuple('school_desk%d' % n for n in range(6))
-FRAMES, LIGHT, SHUT, BOARD, PHOTO = 'school_frames', 'school_light', 'school_shut', 'school_board', 'school_photo'
+FRAMES, LIGHT, SHUT = 'school_frames', 'school_light', 'school_shut'
+BOARD, PHOTO = 'school_board', 'school_photo'
 SPOT_KEYS = {GHOST, KEEPER, BELL, SWING, TREE, *DESKS, FRAMES, LIGHT, SHUT, BOARD, PHOTO}
 # Dialogue steps without a place on the map.
 STOLEN_TALK, EARS_TALK, HOME_TALK = 'school_stolen', 'school_ears', 'school_home'
@@ -132,11 +133,11 @@ CARDS = {
 }
 
 
-def register(j):
+def register(places):
     """Register the places. All but 'school' are transient, so they do not count as exploration on
     signposts.
     """
-    spot = j.spot
+    spot = places.spot
     # wild: a Gengar caught in this zone in an old save gets its bond by this region
     # (release.stamp_bonds).
     spot(GHOST, SCHOOL, 40, 11, '阿影', 'boss', 'gengar', LEVEL, terrain='ice', power=POWER,
@@ -149,6 +150,7 @@ def register(j):
     for z, rows in ((FOREST, outdoors), (SCHOOL, indoors)):
         for key, x, y, name in rows:
             spot(key, z, x, y, name, 'story', transient=True)
+    places.STEPS[GHOST] = []
 
 
 class SchoolStory:
@@ -549,7 +551,6 @@ class SchoolStory:
             self.tide_open(i, GHOST)
 
     def school_place(self, key):
-        from field.journey import SPOTS
         return SPOTS[key]
 
     def school_visible(self, k):
@@ -867,3 +868,37 @@ class SchoolStory:
                     self.school_rung = True
                     self.notice(i, '阿影先跑了过去，跳起来敲了一下铃。')
                     return self.school_play('ring', i)
+
+
+def bars(field, i, gate):
+    shut = field.school_shut(i, gate['to'])
+    if shut:
+        field.stop(i)
+    return shut
+
+
+EPISODE = Episode(
+    'school', SchoolStory,
+    register=register,
+    places=frozenset(SPOT_KEYS),
+    talks=frozenset(STORY),
+    visible=lambda f, key: f.school_visible(key),
+    point=lambda f, point: f.school_spot(point),
+    # Desks, the swing and the bell react on the spot, without a dialogue.
+    touch=lambda f, i, key: f.school_touch(i, key),
+    panel=lambda f, i, key, ticket: f.school_point(i, key, ticket),
+    resolve=lambda f, i, key, cmd: f.school_resolve(i, key, cmd),
+    start=lambda f: f.init_school(),
+    tick=lambda f, dt: f.tick_school(),
+    after_battle=lambda f, trial, outcome: f.school_after_trial(trial, outcome),
+    results={'schoolStory': lambda f, i, value: f.school_result_closed(i)},
+    walls=lambda f, z: f.school_walls(z),
+    bars=bars,
+    view=lambda f, i, z: f.school_view(i),
+    decorate=lambda f, i, spots: f.school_decorate(i, spots),
+    goals_over={GHOST: lambda f, i: f.school_over()},
+    goal=lambda f, i, home: f.school_goal(home),
+    goal_location=lambda f, i, key: f.school_goal_location(i, key),
+    # Saves that already opened the path home, or have Gengar along, continue after the ending.
+    settle=lambda f, save: f.load_school(),
+    cards=CARDS)

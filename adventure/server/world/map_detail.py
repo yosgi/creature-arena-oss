@@ -1,5 +1,5 @@
 """Outdoor details: where each map keeps its landmarks, ground patches and small things to do.
-Pure data without imports, because regions.py needs it.
+Pure data without imports, because terrain.py and looks.py need it.
 - GROUND changes the ground: (character, row, first column, last column). It only replaces open
 ground and grass, never roads, water, trees or rocks.
 - PROPS are standing things: (kind, column, row[, variant]) with the cell they stand on. SOLID
