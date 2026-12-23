@@ -13,6 +13,7 @@ const SignatureScenes := preload("res://scripts/view/signature_scenes.gd")
 const MoveEffects := preload("res://scripts/view/move_effects.gd")
 
 const PARTICLE_CACHE_SIZE := 128
+const BALL_RED := GlyphShapes.BALL_RED
 const MAX_EFFECTS := 64
 const FRAME_CELL_MAX := 64        # strips up to this height are cut into square cells of their own height, taller sheets into a grid of this size
 const HOLD_AT := 0.035            # hit-stop freezes an effect here, once the impact has taken shape
