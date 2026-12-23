@@ -241,6 +241,9 @@ class Challenges:
         self.set_presence(self.offline)
 
     def set_presence(self, offline):
+        for i, (was, gone) in enumerate(zip(self.offline, offline)):
+            if was and not gone:
+                self.pressed_at[i] = self.now  # just back
         self.offline = offline[:]
         for i, f in enumerate(self.fights):
             if (not f or getattr(f, 'duel', False)

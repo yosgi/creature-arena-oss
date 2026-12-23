@@ -693,6 +693,13 @@ class Mounts(SeaLife):
             o = self.players[friend].get('ride')
             if not (o and o['ph'] == 'ride' and not self.steed_kind(o)
                     and math.dist(o['at'], r['at']) < 10*TILE and not self.mount_busy(friend)):
+                if self.wake(friend) and r['seat'] == 0:
+                    # Nobody holds that controller: the friend is picked up and rides behind.
+                    q = self.players[friend]
+                    self.stop(friend)
+                    self.get_off(friend)
+                    q['ride'] = dict(self.seat(q, r['form'], None, 1, r['at'], r['a']), ph='ride')
+                    return self.sea_cross(i, r, side)
                 self.sea_say(i, 'wait', say('{name}还在那边等我，回去叫上再一起走。',
                                             name=self.partner_name(i)), 5)
                 return False

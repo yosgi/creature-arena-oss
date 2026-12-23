@@ -371,6 +371,18 @@ class Crossing(unittest.TestCase):
         self.assertGreater(r['v'], 60)
         self.assertTrue(run(f, 60, axis=(-1, 0), until=lambda: f.players[0]['region'] == ROCK))
 
+    def test_a_friend_ashore_is_waited_for_unless_nobody_is_there(self):
+        f = field()
+        afloat(f, TOWN, 58, 43)
+        put(f, 1, TOWN, 34, 36)
+        f.pressed_at[1] = f.now
+        run(f, 6, axis=(1, 0))
+        self.assertEqual([TOWN, TOWN], [p['region'] for p in f.players])
+        f.pressed_at[1] = f.now-61
+        self.assertTrue(run(f, 6, axis=(1, 0), until=lambda: f.players[0]['region'] == SAND))
+        self.assertEqual(SAND, f.players[1]['region'])
+        self.assertEqual(1, f.players[1]['ride']['seat'])
+
     def test_a_closed_story_stays_closed(self):
         f = field()
         f.tide_story['active'] = True

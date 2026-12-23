@@ -391,6 +391,7 @@ def restore(r, key):
     shop.clean_save(f)
     f.respawn = []
     f.last_refresh = f.now
+    f.pressed_at = [f.now, f.now]
     f.sky_step = -1
     f.start_weather()
     f.life.residents = [Resident(n, f.now, f.life.night(f.now)) for n in range(len(PEOPLE))]
