@@ -551,4 +551,4 @@ export function reelTap(key) { fishing.tap(key) }
 // the next field snapshot reopens it.
 export const leaveTown=()=>townUi.hide()
 export const townShared=()=>townUi.sharedInfo(), townShare=(on,steer)=>townUi.share(on,steer)
-export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=x=>townUi.steer(x), townPress=k=>townUi.press(k)
+export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=(x,y)=>townUi.steer(x,y), townPress=k=>townUi.press(k)

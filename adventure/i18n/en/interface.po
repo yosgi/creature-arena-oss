@@ -2292,6 +2292,10 @@ msgid "同伴邀请你：{name}。离开小活动就能接受。"
 msgstr "Your friend invites you: {name}. Finish the game to accept."
 
 #: web/town_games.js
+msgid "离开？"
+msgstr "Leave?"
+
+#: web/town_games.js
 msgid "枫桥镇的小活动"
 msgstr "Games of Maple Bridge"
 
@@ -2300,12 +2304,16 @@ msgid "哎呀，动了动了！再来——"
 msgstr "Oops, someone moved! Once more..."
 
 #: web/town_games.js
-msgid "两个人都到啦"
-msgstr "You're both here"
-
-#: web/town_games.js
 msgid "{left} 秒后开始"
 msgstr "Starts in {left}s"
+
+#: web/town_games.js
+msgid "等好友摆好"
+msgstr "Waiting for your friend"
+
+#: web/town_games.js
+msgid "等好友打扮好"
+msgstr "Waiting for your friend to dress up"
 
 #: web/town_games.js
 msgid "跑完啦！"
@@ -2330,6 +2338,14 @@ msgstr "{name} started dancing. Call it!"
 #: web/town_games.js
 msgid "第 {lap} / {laps} 圈"
 msgstr "Lap {lap} / {laps}"
+
+#: web/town_games.js
+msgid "{name}在玩「{title}」"
+msgstr "{name} is playing {title}"
+
+#: web/town_games.js
+msgid "一起玩"
+msgstr "Join in"
 
 #: web/town_games.js
 msgid "停站中"
@@ -2388,8 +2404,12 @@ msgid "小火车还有 {n} 秒"
 msgstr "Train in {n}s"
 
 #: web/town_games.js
-msgid "好友也走过来，就能一起玩"
-msgstr "If your friend comes over, you can play together"
+msgid "准备好了"
+msgstr "Ready"
+
+#: web/town_games.js
+msgid "已经喊{name}了，开始以后也能加入"
+msgstr "{name} has been called and can also join later"
 
 #: web/town_games.js
 msgid "套中了！"
@@ -2404,6 +2424,14 @@ msgid "哒"
 msgstr "Tap"
 
 #: web/town_games.js
+msgid "早了一点"
+msgstr "A bit early"
+
+#: web/town_games.js
+msgid "晚了一点"
+msgstr "A bit late"
+
+#: web/town_games.js
 msgid "先听"
 msgstr "Listen"
 
@@ -2416,6 +2444,10 @@ msgid "一"
 msgstr "1"
 
 #: web/town_games.js
+msgid "踩中 {n} 下"
+msgstr "{n} {n|hit|hits}"
+
+#: web/town_games.js
 msgid "最高处！"
 msgstr "The very top!"
 
@@ -2424,8 +2456,12 @@ msgid "准备好了！"
 msgstr "Ready!"
 
 #: web/town_games.js
-msgid "准备好了"
-msgstr "Ready"
+msgid "红"
+msgstr "Red"
+
+#: web/town_games.js
+msgid "蓝"
+msgstr "Blue"
 
 #: web/town_games.js
 msgid "吃掉了"
@@ -2434,6 +2470,10 @@ msgstr "Eaten"
 #: web/town_games.js
 msgid "分好 {good} / {total}"
 msgstr "Sorted {good} / {total}"
+
+#: web/town_games.js
+msgid "击掌！"
+msgstr "High five!"
 
 #: web/town_games.js
 msgid "伙伴体检卡"

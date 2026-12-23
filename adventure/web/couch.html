@@ -66,14 +66,19 @@
       #sharedTown p:empty { display:none }
       #sharedTown .how { margin-top:8px; text-align:center }
       #sharedTown footer { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:9px }
-      #sharedTown footer > div { --seat:#ffe58a; display:flex; flex-wrap:wrap; align-items:center; gap:6px 9px; padding:7px 10px; border:1.5px solid var(--seat); border-radius:12px; background:#2c1a26 }
+      #sharedTown footer > div { --seat:#ffe58a; display:flex; flex-wrap:wrap; align-items:center; gap:6px 7px; padding:7px 8px; border:1.5px solid var(--seat); border-radius:12px; background:#2c1a26 }
       #sharedTown footer > .seat2 { --seat:#9beaff }
-      #sharedTown footer b { flex:none; padding:1px 8px; border-radius:7px; font-size:14px; color:#10242b; background:var(--seat) }
+      #sharedTown footer b { flex:none; padding:1px 6px; border-radius:7px; font-size:14px; color:#10242b; background:var(--seat) }
       #sharedTown footer p { flex:1 1 60%; font-size:15px }
-      #sharedTown footer span { display:flex; flex-wrap:wrap; gap:6px }
-      #sharedTown button { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:3px 11px; font:inherit; font-size:14px; color:#fff6dc; background:#5a3542; border:1px solid #ffd99a88; border-radius:11px; cursor:pointer }
+      #sharedTown footer span { display:flex; flex-wrap:wrap; gap:5px }
+      #sharedTown button { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:3px 7px; font:inherit; font-size:14px; color:#fff6dc; background:#5a3542; border:1px solid #ffd99a88; border-radius:11px; cursor:pointer }
       #sharedTown .tp-a { font-weight:700; color:#43251f; background:var(--seat); border-color:#fff }
-      #sharedTown kbd { min-width:19px; padding:1px 5px; border-radius:6px; font:700 12px/1.5 system-ui,sans-serif; text-align:center; color:#fff6dc; background:#2c1a26 }
+      #sharedTown:is([data-kind=drums],[data-kind=sort]) :is(.tp-left,.tp-right) { min-width:96px; justify-content:center; font-weight:700; border-color:#fff0c4 }
+      #sharedTown[data-kind=drums] .tp-left { background:#ffb347; color:#43251f }
+      #sharedTown[data-kind=drums] .tp-right { background:#4fc0b4; color:#10302c }
+      #sharedTown[data-kind=sort] .tp-left { background:#d44a35 }
+      #sharedTown[data-kind=sort] .tp-right { background:#3b74bd }
+      #sharedTown kbd { min-width:18px; padding:1px 4px; border-radius:6px; font:700 12px/1.5 system-ui,sans-serif; text-align:center; color:#fff6dc; background:#2c1a26 }
       /* Activities with their picture on the map (race, show) shrink to a strip; the race's goes to
          the top, clear of the creatures on the near side of the track. */
       #sharedTown[data-shape=small] { top:auto; bottom:max(12px,env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; align-items:center; gap:12px; width:max-content; max-width:calc(100vw - 390px); padding:5px 10px; border-radius:14px }

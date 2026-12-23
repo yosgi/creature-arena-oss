@@ -87,7 +87,7 @@ const PAD_KEYS = [
   ['A', ['reel', 'primary', 'go', 'ok']],
   ['B', ['declineTrip']],
   ['X', ['reel', 'chip']],
-  ['Y', ['joinWild', 'acceptTrip', 'journalQuick']],
+  ['Y', ['joinWild', 'acceptTrip', 'joinTown', 'journalQuick']],
   ['LB', ['sneak']],
   ['RB', ['quickBall']],
   ['L3', ['fieldMenu']],
@@ -133,8 +133,7 @@ function padField(p) {
   if (field.townActive()) {
     if (e.start && !field.townPlaying()) return void tapIf('fieldMenu')
     if (e.y && tapIf('acceptTrip')) return
-    const key = ['a','b','x','y'].find(key => e[key]) || (['left','right'].includes(p.nav) ? p.nav : '')
-    if (key) field.townTap(key)
+    for (const key of ['a','b','x','y','left','right']) if (e[key]) field.townTap(key)
     return
   }
   if (field.reelActive()) {
@@ -149,7 +148,7 @@ function padField(p) {
   if (e.b) tapIf('declineTrip')
   if (e.x) tapIf('reel') || tapIf('chip')
   if (e.rb) tapIf('quickBall')
-  if (e.y) tapIf('joinWild') || tapIf('acceptTrip') || tapIf('journalQuick')
+  if (e.y) tapIf('joinWild') || tapIf('acceptTrip') || tapIf('joinTown') || tapIf('journalQuick')
   // Holding LB sneaks. Sneaking is a toggle on the server, so press and release each click once,
   // and only if the player was not sneaking already.
   const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'

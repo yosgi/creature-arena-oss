@@ -323,7 +323,7 @@ const down1 = k => held.has(k) || taps.has(k)
 const keyDown = v => (Array.isArray(v) ? v.some(down1) : down1(v))
 function readKeys(map) {
   const out = { x: keyDown(map.right) - keyDown(map.left), y: keyDown(map.down) - keyDown(map.up), held: {} }
-  for (const k of Object.keys(BUTTONS)) out.held[k] = keyDown(map[k])
+  for (const k of [...Object.keys(BUTTONS), 'left', 'right']) out.held[k] = keyDown(map[k])
   return out
 }
 const controls = [inputState(), inputState()]

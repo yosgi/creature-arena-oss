@@ -8,11 +8,11 @@ msgstr ""
 msgid "、"
 msgstr ", "
 
-#: server/activities/gym_puzzles.py server/activities/town_games.py web/town_games.js
+#: server/activities/gym_puzzles.py web/town_games.js
 msgid "左"
 msgstr "Left"
 
-#: server/activities/gym_puzzles.py server/activities/town_games.py web/town_games.js
+#: server/activities/gym_puzzles.py web/town_games.js
 msgid "右"
 msgstr "Right"
 
@@ -119,14 +119,6 @@ msgstr "Cutest Partner Contest"
 #: server/activities/town_games.py server/stories/maple_town.py
 msgid "红叶桥合影"
 msgstr "Photo on Red Leaf Bridge"
-
-#: server/activities/town_games.py web/town_games.js
-msgid "红"
-msgstr "Red"
-
-#: server/activities/town_games.py web/town_games.js
-msgid "蓝"
-msgstr "Blue"
 
 #: server/creatures/field_data.py server/world/zones.py
 msgid "雾松林"
@@ -300,7 +292,7 @@ msgstr "Team changed. {mon} goes first."
 msgid "同伴"
 msgstr "your friend"
 
-#: server/field/party.py server/stories/maple_town.py
+#: server/field/party.py server/stories/maple_town.py web/town_games.js
 msgid "好友"
 msgstr "Friend"
 

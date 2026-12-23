@@ -16,7 +16,7 @@ WEB = Path(__file__).parents[1]/'web'
 
 def js(body):
     code = ''.join("import {%s} from '%s'\n" % (names, (WEB/f).as_uri()) for names, f in
-                   (('samePlay', 'town_shared.js'), ('actionKey,sayKeys', 'pad.js')))
+                   (('samePlay', 'town_shared.js'), ('actionKey,buttonFace,sayKeys,inputState,sample,readPad', 'pad.js')))
     run = subprocess.run(['node', '--input-type=module', '-e', code+'console.log(JSON.stringify('+body+'))'],
                          capture_output=True, text=True, timeout=30)
     if run.returncode:
@@ -33,8 +33,39 @@ class SharedPanel(unittest.TestCase):
 
     def test_each_seat_sees_the_keys_it_really_presses(self):
         self.assertEqual(js("[['a','b','x','y'].map(k=>actionKey(k,1,false)),['a','b','x','y'].map(k=>actionKey(k,2,false)),"
-                            "['a','b','x','y'].map(k=>actionKey(k,2,true)),['a','b','x','y'].map(k=>actionKey(k,0,false)),actionKey('left',1,true)]"),
-                         [list('FGRT'), list('KLIO'), list('ABXY'), ['E', 'Esc', 'F', 'Y'], ''])
+                            "['a','b','x','y'].map(k=>actionKey(k,2,true)),['a','b','x','y'].map(k=>actionKey(k,0,false)),]"),
+                         [list('FGRT'), list('KLIO'), list('ABXY'), ['E', 'Esc', 'F', 'Y']])
+
+    def test_left_and_right_name_the_keys_of_each_device(self):
+        self.assertEqual(js("[[0,false],[1,false],[2,false],[1,true],[2,true]].map(([s,p])=>['left','right'].map(k=>actionKey(k,s,p)))"),
+                         [['A', 'D'], ['A', 'D'], ['←', '→'], ['◀', '▶'], ['◀', '▶']])
+        self.assertEqual(js("[buttonFace('left','◀',2,false),buttonFace('left','◀',1,false),buttonFace('left','左鼓',2,true)]"),
+                         [['←', ''], ['A', '◀'], ['◀', '左鼓']])
+
+    def test_the_named_side_keys_are_the_ones_the_seats_walk_with(self):
+        couch = (WEB/'couch.js').read_text()
+        pairs = re.findall(r"left: '(\w+)', right: '(\w+)'", couch)
+        self.assertEqual([('KeyA', 'KeyD'), ('ArrowLeft', 'ArrowRight')], pairs)
+
+    def test_left_is_always_the_left_button(self):
+        class Field:
+            now, solo, players = 0, False, [{'lead': 'charmander'}]
+            def town_friend(self, i): return None
+        for kind in ('drums', 'sort', 'contest', 'photo', 'ferris'):
+            play = town_games.GAMES[kind](Field(), 0, 1)
+            keys = [k for k, _ in play.bar(0)]
+            self.assertEqual(('left', 'right'), (keys[0], keys[-1]), kind)
+
+    def test_every_push_counts_once_on_keys_and_stick(self):
+        run = "(()=>{const s=inputState();return %s.map((r,n)=>{const p=sample(s,r,n*200);return [p.press.left,p.press.right].map(Number).join('')})})()"
+        key = "((l,r)=>({x:r-l,y:0,held:{left:!!l,right:!!r}}))"
+        # The right key goes down before the left one is up; holding never repeats.
+        self.assertEqual(js(run % ("[[0,0],[1,0],[1,1],[0,1],[0,1],[0,0],[0,1]].map(a=>%s(...a))" % key)),
+                         ['00', '10', '01', '00', '00', '00', '01'])
+        stick = "(x=>readPad({axes:[x,0],buttons:[]}))"
+        # A stick trembling around the threshold is one push.
+        self.assertEqual(js(run % ("[0,-.6,-.5,-.6,-.1,-.9,.9].map(%s)" % stick)),
+                         ['00', '10', '00', '00', '00', '10', '01'])
 
     def test_the_how_to_line_names_real_keys_in_every_game(self):
         lines = [g.how for g in town_games.GAMES.values() if g.how]

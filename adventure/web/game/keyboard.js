@@ -125,7 +125,7 @@ window.onkeydown = (e) => {
   if ((k === 'e' || k === ' ' || k === 'f' || k === 'y') && $('actionDock') && !ui.querySelector('dialog[open]')) {
     e.preventDefault()
     if (e.repeat) return
-    if (k === 'y') tapIf('joinWild') || tapIf('acceptTrip') || tapIf('journalQuick')
+    if (k === 'y') tapIf('joinWild') || tapIf('acceptTrip') || tapIf('joinTown') || tapIf('journalQuick')
     else if (k !== 'f' && !$('reel').hidden) $('reel').click()
     else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
     return
