@@ -11,7 +11,9 @@ from world.regions import GATES, OUTDOORS, TILE, center, route, visible
 # Pixels from the middle of an exit: the road there is about two cells wide.
 EXIT_REACH = 27
 EXIT_CLEAR = 46
-EXIT_REST = 1.2  # seconds after arriving in which no exit counts
+EXIT_REST = 1.2  # seconds in which no exit counts for a friend who was brought along
+# Exits whose road runs along the edge of the map; elsewhere only a step outwards leaves.
+ALONGSIDE = {'雾林小火车', '旧电缆沟'}
 
 
 class Walking:
@@ -115,8 +117,11 @@ class Walking:
         if self.exit_used[i] != z:
             # Newly on this map (door, exit, fast travel, loading): only armed when standing clear.
             # A friend is set down beside the exit, so a first sidestep must not lead back either.
-            if gap > EXIT_CLEAR and self.now-self.arrived[i] > EXIT_REST:
+            if gap > EXIT_CLEAR:
+                self.stood_clear[i] = True
+            if self.stood_clear[i] and self.now-self.arrived[i] > EXIT_REST:
                 self.exit_used[i] = z
+                return self.stepped_out(i, z, pos)
             return None
         if gap > EXIT_REACH:
             if gap > EXIT_CLEAR:
@@ -125,7 +130,7 @@ class Walking:
         path, steering = self.paths[i], self.axis[i] and self.axis[i][2] > self.now
         if not steering and path and math.dist(path[0], spot) > EXIT_REACH:
             return None  # a clicked route that only passes by
-        out = inward(z, (near['x'], near['y']))
+        out = (0, 0) if near['name'] in ALONGSIDE else inward(z, (near['x'], near['y']))
         if steering and out != (0, 0) and self.axis[i][0]*out[0]+self.axis[i][1]*out[1] > -.3:
             return None  # walking along the edge or back into the map
         if not (self.gate_open(z, near['to']) or self.road_blocked(z, near['to'])):

@@ -53,7 +53,7 @@ class CoveredDialogue(unittest.TestCase):
     def test_a_card_that_appears_ends_a_choice_being_held(self):
         self.assertEqual([None, None, False], self.part('field/dialogue.js', 'export const choosing', '\n}\n', '''
           let shown=true, armed=true, holding={at:0}, picks={box:{isConnected:true,hidden:false}}
-          const $=()=>({classList:{contains:()=>shown}})
+          const $=()=>({open:true,classList:{contains:()=>shown}})
           console.log(JSON.stringify([choosing(),holding,armed]))'''))
 
     def test_keys_stay_on_the_card(self):

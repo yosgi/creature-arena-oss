@@ -125,7 +125,8 @@ class Roads:
             a.update(region=z, pos=center(*obj['landing']), face=4 if z >= OUTDOORS else 0)
             if follows:
                 a['pos'] = self.companion_landing(a['pos'], z, seat, inward(z, obj['landing']))
-            self.arrived[seat] = self.now
+            self.arrived[seat] = self.now if follows else -9
+            self.stood_clear[seat] = False
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1
             self.reach(seat, z)

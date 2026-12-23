@@ -60,6 +60,25 @@ class Exits(unittest.TestCase):
                 run(f, .8, 1, axis=side)
                 self.assertEqual([to, to], [p['region'] for p in f.players], g)
 
+    def test_turning_back_at_once_works(self):
+        f = game()
+        door = gate(RANCH, LAKE)
+        for i in (0, 1):
+            put(f, i, RANCH, door['x']-4, door['y'])
+        run(f, .1)
+        self.assertTrue(run(f, 4, axis=(1, 0), until=lambda: f.players[0]['region'] == LAKE))
+        run(f, .6, axis=(1, 0))
+        self.assertTrue(run(f, 3, axis=(-1, 0), until=lambda: f.players[0]['region'] == RANCH))
+
+    def test_a_stop_beside_its_road_is_boarded_in_passing(self):
+        f = game()
+        woods = Z('fog_woods')
+        stop = next(g for g in GATES[woods] if g['name'] == '雾林小火车')
+        f.exit_used[0] = woods
+        f.gate_open = lambda *a: True
+        f.axis[0] = [-1, 0, f.now+1]
+        self.assertIs(stop, f.stepped_out(0, woods, center(stop['x'], stop['y'])))
+
     def test_solo_takes_the_companion_along(self):
         f = game(solo=True)
         door = gate(RANCH, LAKE)

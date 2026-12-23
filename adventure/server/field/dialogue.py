@@ -19,8 +19,8 @@ PLAY = 'play_together'  # one wants to play a small game: together, or alone?
 JOINT = {REST: ('sleep', 'awake'), PLAY: ('join', 'alone')}
 # Those that one trainer settles alone while the friend is on another map; the others wait. On the
 # same map a plain press by one trainer does not decide them (Panels.resolve).
-SPENDING = {'pay'}  # answers that cost both trainers coins
 ALONE = set()
+SPENDING = {'pay'}  # answers that cost both trainers coins
 
 
 class Dialogue:
