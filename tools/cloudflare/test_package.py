@@ -58,7 +58,8 @@ class PackageTests(unittest.TestCase):
             effects = json.loads((gallery / "effects.json").read_text())
             for form in forms:
                 for move in form["moves"]:
-                    description = effects[form["id"]][move["id"]]
+                    # A second clip of a move, such as its counter, shares the move's description.
+                    description = effects[form["id"]][move.get("effect_id", move["id"])]
                     self.assertTrue(description["name"] and description["english"])
                     for language in ("name", "english"):
                         details = description["details"][language]
@@ -69,8 +70,12 @@ class PackageTests(unittest.TestCase):
             self.assertTrue((gallery / "index.html").is_file())
             for form in forms:
                 expected_kinds = ["ultimate", "basic", "skill", "skill" if form["id"] == "ditto" else "adventure"]
-                self.assertEqual([move["kind"] for move in form["moves"]], expected_kinds)
-                self.assertEqual([move.get("slot", -1) for move in form["moves"]], [-1, 0, 1, 2])
+                primary = {move["id"]: move for move in form["moves"] if not move.get("scenario")}
+                self.assertEqual([move["kind"] for move in primary.values()], expected_kinds)
+                self.assertEqual([move.get("slot", -1) for move in primary.values()], [-1, 0, 1, 2])
+                for move in form["moves"]:
+                    original = primary[move.get("effect_id", move["id"])]
+                    self.assertEqual((move["kind"], move.get("slot")), (original["kind"], original.get("slot")))
                 for move in form["moves"]:
                     # Recorded clips show restricted sprites, so they are generated locally and never committed.
                     if (gallery / "clips").is_dir():
