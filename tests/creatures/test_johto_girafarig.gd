@@ -1,14 +1,4 @@
-extends SceneTree
-
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
+extends "res://tests/support/creature_suite.gd"
 
 
 func _initialize() -> void:
@@ -59,6 +49,4 @@ func _initialize() -> void:
 	var ultimate: float = ally.signature_cooldown
 	sim.summon_partner("player", giraffe.id, 5.0)
 	check(float(ally.move_cooldowns[ally.move_ids[0]]) == 0.0 and is_equal_approx(float(ally.move_cooldowns[ally.move_ids[1]]), .38) and ally.signature_cooldown == ultimate, "Baton Pass only advances one active ordinary cooldown and stops at zero")
-	if failures == 0:
-		print("PASS test_johto_girafarig")
-	quit(failures)
+	finish("test_johto_girafarig")

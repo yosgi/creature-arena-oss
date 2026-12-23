@@ -1,16 +1,7 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
-
-var failures := 0
-
-func check(ok: bool, message: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", message)
 
 func _initialize() -> void:
 	var cfg = BattleConfig.load_default()
@@ -69,6 +60,4 @@ func _initialize() -> void:
 			if event.type == "ultimate_pulse" and event.get("move_id") == unit.signature_move_id:
 				burst = event.center == center
 	check(burst and rival.hp < 10000 and sim.field_zones[0].kind == "rock", "Ancient Power erupts at the marked point and leaves rock terrain")
-	if failures == 0:
-		print("PASS test_johto_togepi")
-	quit(failures)
+	finish("test_johto_togepi")

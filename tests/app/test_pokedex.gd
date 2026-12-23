@@ -1,14 +1,9 @@
 extends SceneTree
 
-# 图鉴（scripts/app/pokedex_screen.gd + scripts/ui_kit/dex_model.gd）的 headless 测试，中英文各跑一遍：
-# - 筛选：状态 / 属性（含第二属性）/ 职业 / 阶段可组合；结果数文字；一键清除；只切换变化条目的可见性，不重建
-# - 搜索：编号（含全角数字）/ 中文名 / 英文名；未遇见条目的真实名字不参与匹配、列表与详情都不泄露
-# - 详情：战斗数值、配招、绝招冷却、进化变化与冒险战斗配置和 BattleUnit 一致；
-#   已遇见只给基础资料 + 蛋的稀有度（不附非官方稀有度说明），未遇见剪影；不显示原作参考与数值来源说明；详情可滚动，关闭按钮始终在屏幕内
-# - 切换语言：保留筛选、列表滚动位置、打开的条目与详情滚动位置
-# - 手势：从条目中心起滑能滚到第 100 条且不打开详情；短点只打开一次
-# - 布局：720×1280 逻辑像素（360×640 CSS px）内无横向溢出，字号 >= 20 逻辑像素
-# 运行：godot --headless --path . -s res://tests/app/test_pokedex.gd
+# The dex in both languages: combined filters, search by number (also full-width digits) and name,
+# details, language switching, touch gestures and layout. Unseen entries never reveal their name in
+# search, list or details; seen ones show only basic facts. Battle numbers must equal BattleUnit's.
+# At 720x1280 nothing overflows sideways and text is at least 20.
 
 const PokedexScreen := preload("res://scripts/app/pokedex_screen.gd")
 const DexModel := preload("res://scripts/ui_kit/dex_model.gd")
@@ -18,28 +13,13 @@ const FormIcons := preload("res://scripts/progress/form_icons.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
 const VIEW := Vector2(720, 1280)
 const MIN_FONT := 20
 
 
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
-
-
-# 进度服务替身：只提供图鉴需要的三态查询（真实服务的集成由 test_progress_ui 覆盖）
+# Progress stand-in with only the three-state queries; test_progress_ui covers the real service
 class FakeProgress extends RefCounted:
 	var content = null
 	var unlocked: Dictionary = {}
@@ -128,7 +108,7 @@ func _frames(n: int = 2) -> void:
 		await process_frame
 
 
-# 独立于实现的期望结果：逐条按规则判断
+# The expected result, computed entry by entry without the implementation.
 func _expected(p: FakeProgress, f: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	for raw in content.forms:
@@ -180,7 +160,7 @@ func _test_model_filters() -> void:
 	_check(m.filter_ids(_filter({"state": "unlocked"})).size() == 12, "4 unlocked lines = 12 forms")
 	_check(m.filter_ids(_filter({"type": "poison"})).has("ivysaur"), "secondary type matches (Ivysaur grass/poison)")
 	_check(m.filter_ids(_filter({"state": "unseen", "type": "fire"})).is_empty(), "unseen entries never match attribute filters")
-	# 搜索
+	# Search
 	_check(m.filter_ids(_filter({"query": "025"})) == ["pikachu"], "number search 025 finds unseen #25 (number is public)")
 	_check(m.filter_ids(_filter({"query": "#25"})) == ["pikachu"], "number search #25")
 	_check(m.filter_ids(_filter({"query": "#251"})) == ["celebi"], "explicit Johto number finds only Celebi")
@@ -205,7 +185,7 @@ func _test_model_filters() -> void:
 					leaks.append("%s->%s" % [q, hit])
 	_check(leaks.is_empty(), "searching any unseen name returns no unseen entry (%s)" % [leaks.slice(0, 5)])
 	_check(DexModel.is_filter_active(_filter({"query": " "})) == false, "blank query is not an active filter")
-	# 稀有度（孵蛋分级）
+	# Rarity of the egg
 	var r: Dictionary = m.rarity("rattata")
 	_check(not r.is_empty() and int(r["stars"]) == 1, "rattata is a 1-star egg tier (%s)" % [r])
 	_check(int(m.rarity("abra").get("stars", 0)) == 3, "abra is a 3-star egg tier")
@@ -215,7 +195,7 @@ func _test_model_filters() -> void:
 	_check(no_pools.rarity("rattata").is_empty(), "no egg_pools data -> no rarity shown")
 
 
-# 战斗配置的独立期望：直接用战斗核心的单位计算
+# Independent expectation of battle numbers, from the battle core's unit.
 func _unit(fid: String, battle_config):
 	var fam: String = content.family_of(fid)
 	var creature: Dictionary = battle_config.creature(fam)
@@ -235,7 +215,7 @@ func _test_screen(locale: String) -> void:
 	_check(dex.cells.size() == content.forms.size(), "[%s] all catalog cells" % locale)
 	_check_layout(dex, "[%s] pokedex" % locale, false)
 	_check(icons.pending() <= content.forms.size(), "[%s] icons requested lazily" % locale)
-	# 记录每格可见性变化次数，验证筛选只刷新必要条目
+	# Count visibility changes, to show that a filter touches only the entries it must
 	var toggles := {"n": 0}
 	var ids_before := {}
 	for fid in dex.cells:
@@ -254,7 +234,7 @@ func _test_screen(locale: String) -> void:
 	_check(dex.type_option.get_item_text(dex.type_option.selected) == Loc.t("type.fire"), "[%s] type dropdown shows selection" % locale)
 	_check(not dex.clear_button.disabled and dex.hint_label.visible, "[%s] clear enabled; unseen-attribute hint shown" % locale)
 	_check_layout(dex, "[%s] pokedex filtered" % locale, false)
-	# 下拉框选择（用户操作路径：item_selected）
+	# Choose in the drop-down as a user does (item_selected)
 	dex.role_option.select(dex._role_ids.find("attacker") + 1)
 	dex.role_option.item_selected.emit(dex.role_option.selected)
 	_check(dex.visible_ids == _expected(p, _filter({"type": "fire", "stage": 1, "role": "attacker"})), "[%s] role dropdown combines" % locale)
@@ -264,7 +244,7 @@ func _test_screen(locale: String) -> void:
 	dex.clear_button.pressed.emit()
 	_check(dex.visible_ids.size() == content.forms.size() and _visible_cells(dex) == content.forms.size() and dex.clear_button.disabled and dex.filter == DexModel.default_filter(), "[%s] clear resets all filters" % locale)
 	_check(dex.type_option.selected == 0 and dex.role_option.selected == 0 and dex.stage_option.selected == 0 and (dex.state_buttons["all"] as Button).button_pressed, "[%s] controls reset" % locale)
-	# 搜索框（输入法提交后 text_changed）
+	# Search box, as after an input method commits (text_changed)
 	dex.search_edit.text = "025"
 	dex.search_edit.text_changed.emit("025")
 	_check(dex.visible_ids == ["pikachu"], "[%s] search box filters by number" % locale)
@@ -281,7 +261,7 @@ func _test_screen(locale: String) -> void:
 			same = false
 	_check(same, "[%s] cells never rebuilt by filtering" % locale)
 
-	# 详情：已解锁进化中间形态
+	# Details of an unlocked middle form
 	(dex.cells["charmeleon"]["button"] as Button).pressed.emit()
 	await _frames(3)
 	_check(dex.detail != null and dex.detail_form == "charmeleon" and dex.detail.find_child("Close", true, false) != null, "[%s] detail opens" % locale)
@@ -324,7 +304,7 @@ func _test_screen(locale: String) -> void:
 	var text := _texts(dex.detail)
 	_check(text.contains(Loc.pokemon_name("charmander", 3)) and text.contains(Loc.t("type.fire")) and text.contains(Loc.t("pokedex.detail.source.starter")), "[%s] chain, type and starter source" % locale)
 	_check(text.contains(Loc.t("pokedex.detail.team.evolved", {"name": Loc.pokemon_name("charmander", 1)})), "[%s] team hint for evolved form" % locale)
-	# 详情可滚动，关闭按钮始终在屏幕内
+	# Details scroll while the close button stays on screen
 	var ds: ScrollContainer = dex.detail_scroll
 	_check(ds.get_v_scroll_bar().max_value > ds.size.y, "[%s] long detail scrolls (%d > %d)" % [locale, int(ds.get_v_scroll_bar().max_value), int(ds.size.y)])
 	_check(TouchList.of(ds) != null, "[%s] detail page uses touch list dragging" % locale)
@@ -335,7 +315,7 @@ func _test_screen(locale: String) -> void:
 	close.pressed.emit()
 	await _frames()
 	_check(dex.detail == null, "[%s] detail closes" % locale)
-	# 已遇见：基础资料 + 稀有度，没有战斗数值
+	# Seen: basic facts and rarity, no battle numbers
 	dex.open_detail("rattata", false)
 	await _frames()
 	text = _texts(dex.detail)
@@ -343,7 +323,7 @@ func _test_screen(locale: String) -> void:
 	_check(not text.contains(Loc.t("pokedex.detail.source.egg")), "[%s] catalog-only: no playable acquisition path shown" % locale)
 	_check(not text.contains("官方") and not text.to_lower().contains("official"), "[%s] seen: rarity has no official-rarity note" % locale)
 	_check_layout(dex.detail, "[%s] detail (seen)" % locale, true)
-	# 未遇见：剪影、无名字、无属性、无稀有度
+	# Unseen: a silhouette without name, type or rarity
 	dex.open_detail("pikachu", false)
 	await _frames()
 	text = _texts(dex.detail)
@@ -373,7 +353,7 @@ func _test_locale_switch() -> void:
 	_check(shown == ["bulbasaur", "ivysaur", "venusaur"], "combined state + type + query (%s)" % [shown])
 	dex.clear_filters()
 	await _frames()
-	# 筛选 + 打开详情时切换语言
+	# Switch the language with a filter and open details
 	dex.set_filter("role", "speedster")
 	var before_ids: Array[String] = dex.visible_ids.duplicate()
 	dex.open_detail("venusaur", false)
@@ -390,7 +370,7 @@ func _test_locale_switch() -> void:
 	dex.close_detail()
 	dex.clear_filters()
 	await _frames()
-	# 列表滚动位置：切换语言、打开 / 关闭详情后保持
+	# The list keeps its position across languages and details
 	dex.scroll.scroll_vertical = 900
 	await _frames()
 	var y: int = dex.scroll.scroll_vertical
@@ -441,7 +421,7 @@ func _test_gestures() -> void:
 	_touch(c, false)
 	await _frames()
 	_check(dex.detail != null and int(opened["n"]) == 1, "short tap opens the detail exactly once")
-	# 详情页拖动滚动
+	# Dragging scrolls the details
 	var ds: ScrollContainer = dex.detail_scroll
 	var dtouch = TouchList.of(ds)
 	dtouch.clock_msec = touch.clock_msec
@@ -456,7 +436,8 @@ func _test_gestures() -> void:
 	await _frames()
 
 
-# 原作参考（moves_canon 的 canon 字段）不在详情展示，数值也不附来源说明；没有翻译 key 的新招式仍用 canon 名字
+# Details show neither the canon reference nor where numbers come from; a move without a text key
+# uses its canon name.
 func _test_canon_reference(locale: String) -> void:
 	var data: Dictionary = cfg.data.duplicate(true)
 	var moves: Dictionary = data["moves"]
@@ -481,7 +462,7 @@ func _test_canon_reference(locale: String) -> void:
 	dex.open_detail("charmander", false)
 	await _frames()
 	var text := _texts(dex.detail)
-	# 原作参考行、"原作参考只用于说明"与"数值来自本游戏战斗配置"等解释都不显示
+	# None of these explanations may appear
 	var banned: Array[String] = ["原作", "原作参考", "种族值", "本游戏", "官方", "Original game", "original base stats", "this game", "official", "Special", "特殊"]
 	var leaked: Array[String] = []
 	for b in banned:
@@ -569,7 +550,8 @@ func _texts(node: Node) -> String:
 	return "|".join(out)
 
 
-# 布局：可见文字字号 >= 20 逻辑像素（360 CSS px 下 >= 10 px）；控件不横向溢出 720 宽（check_vertical 时滚动区外也不纵向溢出）
+# Visible text is at least 20 logical pixels (10 at 360 CSS px) and nothing overflows 720 sideways;
+# check_vertical also checks outside scroll areas.
 func _check_layout(node: Node, where: String, check_vertical: bool) -> void:
 	var bad_font: Array = []
 	var overflow: Array = []

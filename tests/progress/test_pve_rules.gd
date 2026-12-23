@@ -1,7 +1,8 @@
 extends SceneTree
 
-# 随机 AI 挑战规则（契约 v6 第 2 节）：pve_encounters.json 内容校验、run_seed、pick 确定性 / 避重 / 权重、
-# quality_sum_weights、席位加成字段，以及抽到的遭遇能直接构造战斗（无 match_issues）。
+# Rules of the random challenges (docs/v6_contract.md, section 2): content of pve_encounters.json,
+# run_seed, pick (deterministic, avoids repeats, weighted), quality sums and seat bonuses. Every
+# encounter must build a battle without match_issues.
 #   godot --headless --path . -s res://tests/progress/test_pve_rules.gd
 const PveRules := preload("res://scripts/progress/pve_rules.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
@@ -78,7 +79,7 @@ func _has_issue(issues: Array, needle: String) -> bool:
 	return false
 
 
-# 最小合法数据：每难度 4 个单人 + 3 个合作模板（合作 3 个与单人共用）。
+# Smallest valid data: per difficulty 4 solo templates, 3 of them shared with co-op.
 func _synthetic(weights: Array = [1, 1, 1, 1]) -> Dictionary:
 	var templates: Array = []
 	for d in PveRules.DIFFICULTIES:
@@ -105,7 +106,7 @@ func _template(data: Dictionary, tid: String) -> Dictionary:
 	return {}
 
 
-# ---------------------------------------------------------------- 用例
+# --- Cases
 
 func _test_constants() -> void:
 	_check(PveRules.DIFFICULTIES == ["easy", "normal", "hard"], "difficulty order")
@@ -126,11 +127,12 @@ func _test_load() -> void:
 func _test_validate_real() -> void:
 	var issues := PveRules.validate(_data, _known)
 	_check(issues.is_empty(), "real data validates: %s" % str(issues))
-	# 下限：每难度 ≥ 4 单人、≥ 3 合作
+	# Per difficulty at least 4 solo and 3 co-op templates
 	for d in PveRules.DIFFICULTIES:
 		_check(PveRules.candidates(_data, d, "solo").size() >= 4, "%s has >= 4 solo templates" % d)
 		_check(PveRules.candidates(_data, d, "coop").size() >= 3, "%s has >= 3 coop templates" % d)
-	# 每支队伍 ≥ 2 种属性、不对初始三家全员克制；席位加成在范围内；画像存在于战斗配置
+	# Each team has at least 2 types and does not beat all starters; bonuses are in range and
+	# profiles exist
 	var types := {}
 	for cid in (_cfg.data["creatures"] as Dictionary):
 		types[String(cid)] = String(_cfg.data["creatures"][cid].get("type", "normal"))
@@ -158,7 +160,7 @@ func _test_validate_real() -> void:
 			for k in ["hp", "attack", "defense"]:
 				var v := float(b["stat_mult"][k])
 				_check(v >= 1.0 and v <= 1.25, "%s stat_mult.%s in [1, 1.25]" % [t["id"], k])
-	# 合成数据也合法（用作后续用例的基线）
+	# The synthetic data is valid, as the base of the later cases
 	_check(PveRules.validate(_synthetic(), _known).is_empty(), "synthetic baseline validates: %s" % str(PveRules.validate(_synthetic(), _known)))
 
 
@@ -188,7 +190,7 @@ func _test_validate_bad() -> void:
 		(c[1] as Callable).call(d)
 		var issues := PveRules.validate(d, _known)
 		_check(_has_issue(issues, String(c[2])), "%s detected (%s)" % [c[0], str(issues)])
-	# 类型来自 known_families 的 Dictionary 值（不依赖战斗配置）
+	# Types come from the values of known_families, not from the battle config
 	var typed := {}
 	for f in _known:
 		typed[f] = {"type": String(_cfg.data["creatures"][f].get("type", "normal"))}
@@ -354,14 +356,14 @@ func _test_procedural_catalog() -> void:
 	_check(PveRules.pick(_data, "insane", "solo", 1).is_empty(), "bad difficulty -> {}")
 	_check(PveRules.pick(_data, "easy", "ranked", 1).is_empty(), "bad mode -> {}")
 	_check(PveRules.pick({}, "easy", "solo", 1).is_empty(), "no data -> {}")
-	# 不同种子能抽到多个模板
+	# Different seeds reach several templates
 	var seen := {}
 	for s in 200:
 		seen[String(PveRules.pick(_data, "normal", "solo", s)["template_id"])] = true
 	_check(seen.size() == PveRules.candidates(_data, "normal", "solo").size(), "all normal solo templates reachable (%d)" % seen.size())
 
 
-# 两种模式各自的覆盖仅影响自身生成；验证画像/稀有度来源、双向隔离和坏覆盖拒绝。
+# Overrides of one mode affect only that mode; bad overrides are refused.
 func _test_mode_overrides() -> void:
 	var proc: Dictionary = _data["procedural"]
 	var pools: Dictionary = proc["pools"]
@@ -432,10 +434,10 @@ func _test_pick_avoid() -> void:
 					if String(PveRules.pick(_data, d, mode, s, avoid)["template_id"]) == avoid:
 						hit = true
 				_check(not hit, "%s %s never repeats %s when avoided" % [d, mode, avoid])
-	# 只有一个可抽模板时仍返回它
+	# A single possible template is still returned
 	var single := _synthetic([1, 0, 0, 0])
 	_check(String(PveRules.pick(single, "easy", "solo", 5, "easy_0")["template_id"]) == "easy_0", "single candidate returned even if avoided")
-	# 未知的 avoid 不影响结果
+	# An unknown avoid changes nothing
 	_check(PveRules.pick(_data, "easy", "solo", 77, "nope") == PveRules.pick(_data, "easy", "solo", 77), "unknown avoid id is a no-op")
 
 
@@ -449,12 +451,12 @@ func _test_pick_weights() -> void:
 	_check(not counts.has("easy_2") and not counts.has("easy_3"), "weight 0 never picked")
 	var share := float(counts.get("easy_0", 0)) / float(n)
 	_check(absf(share - 0.75) < 0.03, "3:1 weights -> ~75%% (got %.3f)" % share)
-	# 合作池只含 weight_coop > 0 且带 2 个合作阵容的模板
+	# The co-op pool has only templates with weight_coop > 0 and two co-op teams
 	var coop_seen := {}
 	for s in 500:
 		coop_seen[String(PveRules.pick(_synthetic(), "hard", "coop", s)["template_id"])] = true
 	_check(not coop_seen.has("hard_3") and coop_seen.size() == 3, "coop pool excludes templates without coop")
-	# 合作席位加成：coop_seat_bonus
+	# Co-op seats use coop_seat_bonus
 	var enc := PveRules.pick(_synthetic(), "hard", "coop", 3)
 	_check(int(enc["coop"][0]["seat_bonus"]["start_stage"]) == 2 and is_equal_approx(float(enc["coop"][1]["seat_bonus"]["stat_mult"]["hp"]), 1.1), "coop_seat_bonus applied to both coop seats")
 	_check(int(enc["solo"]["seat_bonus"]["start_stage"]) == 1, "solo uses seat_bonus")
@@ -484,7 +486,7 @@ func _test_quality_rows() -> void:
 	var w0 := PveRules.quality_sum_weights(CONTRACT_ROWS, 0)
 	w0["rare"] = 1.0
 	_check(is_equal_approx(float(CONTRACT_ROWS[0]["weights"]["rare"]), 0.05), "returns a copy")
-	# 若存档方已在 egg_pools.json 写入 quality_weights，则其每个品质分 0..6 都能取到行且和为 1
+	# quality_weights in egg_pools.json has a row for each sum 0 to 6, adding up to 1
 	var pools: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/egg_pools.json"))
 	if pools is Dictionary and (pools as Dictionary).get("quality_weights", null) is Array:
 		for q in 7:
@@ -504,7 +506,7 @@ func _test_seat_fields() -> void:
 	_check(int(n["start_stage"]) == 1 and is_equal_approx(float(n["stat_mult"]["hp"]), 1.0), "normalize clamps low values")
 
 
-# 每个模板（单人 + 合作）都能直接构造 BattleSim：无 match_issues，加成按约定生效。
+# Every solo and co-op template builds a BattleSim without match_issues, with its bonuses applied.
 func _test_build_battles() -> void:
 	var starters := ["bulbasaur", "charmander", "squirtle"]
 	for t in _data["templates"]:
@@ -528,7 +530,7 @@ func _test_build_battles() -> void:
 			_check(duo.match_issues.is_empty(), "%s coop battle builds (%s)" % [t["id"], str(duo.match_issues)])
 
 
-# 每个 npc_name_key 在 data/i18n/*.json 的 en 与 zh_CN 中都有文案。
+# Every npc_name_key has a text in both languages.
 func _test_npc_names() -> void:
 	var tables := {"en": {}, "zh_CN": {}}
 	var dir := DirAccess.open("res://data/i18n")

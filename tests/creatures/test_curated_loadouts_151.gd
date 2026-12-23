@@ -65,7 +65,7 @@ func _initialize() -> void:
 	if card.is_empty() or String(card["move_id"]) != restored.signature_move_id or restored.signature_charge != 1.0:
 		_fail("charged ultimate not unlocked on final evolution")
 		return
-	# 同一场地风暴表现可用于冲浪；水属性绝不能触发冰冻。
+	# Surf may use the same storm visuals, but a Water move must never freeze.
 	var storm = BattleSim.new(cfg, 91)
 	var caster = storm.get_active_unit("player")
 	var target = storm.get_active_unit("opponent")

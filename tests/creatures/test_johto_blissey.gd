@@ -1,20 +1,11 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const CoopCatalog := preload("res://server/coop_catalog.gd")
 const SaveStore := preload("res://scripts/progress/save_store.gd")
 const VOICE := "johto_blissey_disarming_voice"
 const HEAL := "johto_blissey_soft_boiled"
 const BOMB := "johto_blissey_egg_bomb"
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -92,6 +83,4 @@ func _initialize() -> void:
 	active.move_cooldowns[active.move_ids[0]] = 2.0
 	sim.summon_partner("a1", medic.id, 5.0)
 	check(active.has_status("partner_haste") and is_equal_approx(active.move_cooldowns[active.move_ids[0]], 1.2), "Helping Hand accelerates the active ally")
-	if failures == 0:
-		print("PASS test_johto_blissey")
-	quit(failures)
+	finish("test_johto_blissey")

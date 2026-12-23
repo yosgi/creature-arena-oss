@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 const BC := preload("res://scripts/battle/battle_config.gd")
 const BS := preload("res://scripts/battle/battle_sim.gd")
 const UA := preload("res://scripts/battle/unit_ai.gd")
@@ -7,8 +7,6 @@ const SL := preload("res://scripts/view/sprite_library.gd")
 const VL := preload("res://scripts/view/vfx_library.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 var cfg
-var checks := 0
-var failures: Array[String] = []
 func _initialize() -> void:
 	cfg = BC.load_default()
 	check(cfg.merge_issues.is_empty(), "all content merges cleanly")
@@ -16,15 +14,7 @@ func _initialize() -> void:
 	_test_heat_and_blaze()
 	_test_flame_wheel()
 	_test_eruption()
-	if failures.is_empty():
-		print("PASS test_johto_cyndaquil: %d checks" % checks)
-		quit(0)
-	else:
-		for why in failures: printerr("FAIL: ", why)
-		quit(1)
-func check(ok: bool, why: String) -> void:
-	checks += 1
-	if not ok: failures.append(why)
+	finish("test_johto_cyndaquil")
 func duel():
 	var sim = BS.new(cfg, 15501, {}, {"mode":"1v1", "seats":[
 		{"side":"player", "roster":["cyndaquil", "chikorita", "squirtle"]},

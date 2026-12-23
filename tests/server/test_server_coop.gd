@@ -1,21 +1,12 @@
 extends "res://tests/server/test_server_v3.gd"
 
-# 房间协议 v5：双人合作随机挑战 coop_pve（docs/v6_contract.md 第 7 节）。
-# 战斗核心用 tests/support/server_stub_sim.gd 桩（真实核心的 coop 流程见 test_server_real_core.gd）；
-# 对手素材用本测试写出的夹具文件（user://，经配置键 pve_encounters_path 指给服务端），抽取逻辑是共用的
-# scripts/progress/pve_rules.gd（PveRules）。覆盖：
-# - 单元：内容目录（夹具加载、难度 / 阶段 1 队伍校验、按难度抽取只出合作池模板、避开上一场模板、AI 阵容与席位加成、
-#   席位加成夹取、已知 creature 校验）、fail closed（文件缺失 / 非 JSON / 非对象 / 规则脚本缺失）、配置默认值、
-#   结算凭据存储（原子写、重载、过期、上限、损坏文件）。
-# - 素材不可用的服务端：coop_pve 建房 mode_unavailable、1v1 / 2v2 照常、结构化日志。
-# - 建房校验（非法难度 / 队伍、v4 客户端、已删除的 coop_story）→ 加入（s0→a1/A、s1→a2/A，b1/b2 为 bot 伪席位，开战前阵容为空）
-#   → 准备（无资格门槛，v4 eligible 被忽略）→ 开战（对手开战时才公开：RoomState.encounter / AI 阵容 / start.encounter；
-#   match 参数含 AI 席位加成；只开 AI 席位战术；模板地形由 b1 展开）→ 胜利 / 失败 / 断线判负 / 结束时离线 / 房主离开
-#   → coop_result 字段（difficulty / template_id，无 stage_id / eligible）与隐私 → /api/coop/result 取回 → 重赛重新生成对手且不重复模板。
-# - set_difficulty（仅房主、开战前与结束后、清准备 / 重赛票、取消倒计时、清空上一场对手）、set_team、抽不出对手时不开局。
-# - 排空、容量权重、claim 接口限频与错误码；进程重启后仍可取回（含进行中被关闭的 aborted 记录）→ ack 删除 → 保留期过期清理。
-# - 与 1v1、四人 2v2 房间并存回归；日志不含任何令牌。
-# 端口：18100–18105。运行：godot --headless --path . -s res://tests/server/test_server_coop.gd
+# Co-op adventure rooms (docs/v6_contract.md, section 7) on the stub battle core; the real core runs
+# in test_server_real_core.gd. The test writes its own opponents to user:// and passes them through
+# pve_encounters_path, while PveRules draws them. Covers the opponent catalogue and its failures,
+# the claim store, creating and joining, set_difficulty and set_team, start, disconnects, results
+# and their privacy, /api/coop/result, rematches with new opponents, draining, restarts and
+# retention, and rooms of other modes side by side. Logs never contain a token. Ports: 18100 to
+# 18105.
 
 const CoopCatalog := preload("res://server/coop_catalog.gd")
 const CoopResults := preload("res://server/coop_results.gd")
@@ -44,7 +35,7 @@ var wall_offset: float = 0.0
 var claim_tokens: Array[String] = []
 var catalog = null
 var fixture: Dictionary = {}
-var keeper: Dictionary = {}       # 留到重启后取回的记录 {token, battle_id, seat}
+var keeper: Dictionary = {}  # record fetched after the restart {token, battle_id, seat}
 
 
 func _run() -> void:
@@ -98,10 +89,11 @@ func _run() -> void:
 	_finish()
 
 
-# ---------------------------------------------------------------- 夹具
+# --- Fixtures
 
-# 合约第 2 节格式的小型对手素材：每难度 4 个模板（3 个进合作池 + 1 个仅单人），阵容覆盖 ≥ 2 种属性、
-# 不含草 / 电属性（不会对初始三只全员克制）；困难模板带席位加成与地形，便于断言透传。
+# Small opponent file: per difficulty 4 templates, one of them solo only, without Grass or Electric
+# types so no team beats all starters. Hard ones have bonuses and terrain, to check that they
+# arrive.
 static func _fixture_data() -> Dictionary:
 	var templates: Array = []
 	var specs := {
@@ -173,8 +165,6 @@ func _write_text(path: String, text: String) -> void:
 	f.close()
 
 
-# ---------------------------------------------------------------- 工具
-
 func _remove_file(p: String) -> void:
 	var abs_path := ProjectSettings.globalize_path(p)
 	for f in [abs_path, abs_path + ".tmp"]:
@@ -205,7 +195,8 @@ func _claim(port: int, path: String, token: Variant, extra: Dictionary = {}, pro
 	return await _api(port, "POST", path, body, "", extra)
 
 
-# 建一个合作房间并让两个真人席位连上（可选准备开战）。返回 {room_id, invite, seats: {s0: {w, token, ticket, start}, s1: {...}}}
+# Creates a co-op room with both players connected, and optionally starts it. Returns {room_id,
+# invite, seats: {s0: {w, token, ticket, start}, s1: {...}}}.
 func _setup_coop(http_port: int, ws_port: int, play: bool, difficulty: String = "hard") -> Dictionary:
 	var created := await _create_coop(http_port, difficulty, TEAM_HOST)
 	var cj: Dictionary = created.get("json", {})
@@ -268,7 +259,7 @@ static func _sorted_keys(d: Dictionary) -> Array:
 	return keys
 
 
-# 战术准备开始时两名训练家的阵容都已公开。
+# When the preparation starts, both trainers' teams are public.
 static func _countdown_hides_encounter(w: WsClient) -> bool:
 	var seen := false
 	for m in w.received:
@@ -285,7 +276,7 @@ static func _countdown_hides_encounter(w: WsClient) -> bool:
 	return seen
 
 
-# RoomState / start / match 参数与夹具中的模板一致：AI 阵容、画像、席位加成、地形
+# Checks RoomState, start and match parameters against the fixture's template.
 func _encounter_matches(room: Dictionary, sim, start: Dictionary) -> String:
 	var enc: Variant = room.get("encounter", null)
 	if not enc is Dictionary:
@@ -329,7 +320,7 @@ func _encounter_matches(room: Dictionary, sim, start: Dictionary) -> String:
 	return ""
 
 
-# ---------------------------------------------------------------- 单元
+# --- Unit checks
 
 func _unit_catalog() -> void:
 	_check(catalog.families.size() == preload("res://scripts/progress/content_index.gd").load_default().families.size() and catalog.families.has("bulbasaur") and catalog.families.has("mew") and not catalog.families.has("ivysaur"), "catalog: 81 stage-1 families, evolved forms excluded")
@@ -353,7 +344,7 @@ func _unit_catalog() -> void:
 			ok = false
 			printerr("team case failed: ", c)
 	_check(ok, "catalog: team must be 3 different legal stage-1 family ids")
-	# 抽取：只出该难度合作池的模板；AI 阵容 / 画像 / 加成来自模板；同种子确定；避开上一场模板
+	# Only templates of the difficulty's co-op pool, deterministic per seed, avoiding the last one
 	var pool_ok := true
 	var seen := {}
 	var avoid_ok := true
@@ -394,7 +385,8 @@ func _unit_catalog() -> void:
 	_check(CoopCatalog.sanitize_seat_bonus("x") == {} and CoopCatalog.sanitize_seat_bonus({"start_stage": INF}) == {} and CoopCatalog.sanitize_seat_bonus({"start_stage": 1, "stat_mult": {"hp": 1.0, "attack": 1, "defense": 1.0}}) == {}, "catalog: malformed or default seat bonus -> {} (match seat unchanged)")
 	var easy: Dictionary = catalog.pick_encounter("easy", 4242)
 	_check(((easy["bots"] as Array)[0] as Dictionary)["seat_bonus"] == {}, "catalog: default coop bonus adds nothing to the match seat")
-	# 服务端二次校验：AI 阵容里有未知 creature / 空阵容 / 未知地形 → 不出对手（房间据此拒绝开战）
+	# An unknown creature, empty team or unknown terrain yields no opponent, so the room refuses to
+	# start
 	var c2 = CoopCatalog.new()
 	c2.load_from(FIXTURE)
 	var bad: Dictionary = fixture.duplicate(true)
@@ -419,7 +411,7 @@ func _unit_catalog() -> void:
 	_check(is_equal_approx(float(cfg["coop_result_ttl"]), 7.0 * DAY) and str(cfg["coop_results_path"]) == "user://coop_results.json", "server_config: coop_result_ttl 7 days, user://coop_results.json")
 
 
-# 素材缺失 / 损坏 / 规则脚本缺失：目录不可用（coop_pve 停用），不打印引擎错误
+# Missing or broken content or rules disable the catalogue, and so coop_pve, without engine errors.
 func _unit_fail_closed() -> void:
 	var c = CoopCatalog.new()
 	_check(not c.load_from("user://no_such_pve_encounters.json") and not c.is_ready() and c.error.contains("cannot read"), "fail closed: missing encounters file (%s)" % c.error)
@@ -464,7 +456,7 @@ func _unit_store() -> void:
 	var st4 = CoopResults.new(STORE_UNIT, 100.0, 3, wc, null)
 	st4.load_file()
 	_check(st4.count() == 0, "store: expired records purged on load")
-	# 上限：最多 3 条，超出时先清不可领奖的，再清最早过期的
+	# At most 3 records: entries without a reward go first, then the earliest to expire
 	var many: Array[String] = []
 	for i in 5:
 		clock["t"] = 2000000.0 + float(i)
@@ -472,7 +464,7 @@ func _unit_store() -> void:
 		many.append(t)
 		st4.put_many([{"digest": Secure.sha256(t), "result": {"seat": "s0", "i": i, "rewardable": i == 0}}])
 	_check(st4.count() == 3 and not st4.find(many[0]).is_empty() and st4.find(many[1]).is_empty() and st4.find(many[2]).is_empty() and not st4.find(many[4]).is_empty(), "store: capped at max_records, non-rewardable evicted first, then oldest")
-	# 损坏文件：改名保留，从空开始
+	# A broken file is kept under another name and the store starts empty
 	var f := FileAccess.open(STORE_UNIT, FileAccess.WRITE)
 	f.store_string("{not json")
 	f.close()
@@ -490,7 +482,8 @@ func _unit_store() -> void:
 	var st6 = CoopResults.new(STORE_UNIT, 100.0, 3, wc, null)
 	st6.load_file()
 	_check(aside and st6.count() == 1 and not st6.find(keep).is_empty(), "store: corrupt file moved aside before the first write, new file valid")
-	# 加载只读：文件中有过期记录时加载不写盘（部署试启动的候选进程不与在线进程争写）
+	# Loading only reads: expired records are not written back, so a candidate process of a
+	# deployment does not compete with the live one
 	var before := FileAccess.get_modified_time(abs_path)
 	var saves: int = st6.save_count
 	clock["t"] = float(clock["t"]) + 1000.0
@@ -500,7 +493,7 @@ func _unit_store() -> void:
 	_check(CoopResults.utc_iso(0.0) == "1970-01-01T00:00:00Z", "store: UTC timestamps end with Z")
 
 
-# ---------------------------------------------------------------- 素材不可用的服务端
+# --- Server without encounter content
 
 func _test_unavailable_server() -> void:
 	var lines_before := log_lines.size()
@@ -525,7 +518,7 @@ func _test_unavailable_server() -> void:
 	await _sleep(0.1)
 
 
-# ---------------------------------------------------------------- 建房与加入校验
+# --- Create and join validation
 
 func _test_create_validation() -> void:
 	var v4 := await _create_coop(HTTP_X, "hard", TEAM_HOST, {}, 4)
@@ -577,14 +570,14 @@ func _test_create_validation() -> void:
 	var cv4 := await _claim(HTTP_X, "/api/coop/result", "ab".repeat(32), {}, 4)
 	var av4 := await _claim(HTTP_X, "/api/coop/ack", "ab".repeat(32), {}, 4)
 	_check(int(cv4["status"]) == 400 and _err_of(cv4) == "version_mismatch" and int(av4["status"]) == 400 and _err_of(av4) == "version_mismatch", "protocol v4 claim / ack -> version_mismatch")
-	# 开战前房主离开 → 房间关闭
+	# The host leaves before the start: the room closes
 	var lv := await _api(HTTP_X, "POST", "/api/rooms/%s/leave" % str(cj.get("room_id", "")), null, str(cj.get("session_token", "")))
 	_check(str(lv.get("json", {}).get("room", {}).get("close_reason", "")) == "host_left", "host leaves before battle -> room closed host_left")
 	var closed := await _join_coop(HTTP_X, invite, TEAM_GUEST)
 	_check(int(closed["status"]) == 410, "invite after host left -> 410")
 
 
-# ---------------------------------------------------------------- 胜利、凭据、重赛、房主离开
+# --- Win, claims, rematch and host leaving
 
 func _test_coop_win_rematch_leave(x) -> void:
 	stub_time_limit = 1.0
@@ -592,7 +585,8 @@ func _test_coop_win_rematch_leave(x) -> void:
 	var r := await _setup_coop(HTTP_X, WS_X, false, "hard")
 	var s0 := _client(r, "s0")
 	var s1 := _client(r, "s1")
-	# 无资格门槛：两人 ready（不带 eligible；带 v4 的 eligible:false 也被忽略）→ 倒计时 → 开战
+	# No entry requirement: two ready messages, even with an old eligible: false, start the
+	# countdown and the battle
 	_intent(s0, {"t": "ready", "ready": true})
 	_intent(s1, {"t": "ready", "ready": true, "eligible": false})
 	var started := await _wait(func() -> bool: return s0.has("start") and s1.has("start"), 3.0)
@@ -632,7 +626,7 @@ func _test_coop_win_rematch_leave(x) -> void:
 	_check(_is_utc_z(str(c0["finished_at_utc"])), "finished_at_utc is UTC with Z (%s)" % str(c0["finished_at_utc"]))
 	_check(str(res0.get("claim_token", "")) == t0 and str(res1.get("claim_token", "")) == t1, "WS coop_result carries only the seat's own claim_token")
 	_check(not _received_text(s0).contains(t1) and not _received_text(s1).contains(t0), "privacy: a seat never receives the other seat's claim_token")
-	# 持久化文件：两条记录，只有摘要
+	# The stored file has two records and only digests
 	var text := FileAccess.get_file_as_string(STORE_X)
 	_check(x.results.count() >= 2 and not text.contains(t0) and not text.contains(t1) and text.contains(Secure.sha256(t0).hex_encode()), "results persisted atomically with SHA-256 keys only")
 	var g0 := await _claim(HTTP_X, "/api/coop/result", t0)
@@ -645,14 +639,16 @@ func _test_coop_win_rematch_leave(x) -> void:
 	var none := await _claim(HTTP_X, "/api/coop/result", null)
 	_check(int(unk["status"]) == 404 and _err_of(unk) == "claim_not_found" and int(mal["status"]) == 404 and int(none["status"]) == 404, "unknown / malformed / missing claim_token -> 404 claim_not_found")
 	keeper = {"token": t1, "battle_id": str(c1["battle_id"]), "seat": "s1"}
-	# 重连到 finished：补发本席位 coop_result；RoomState 仍显示本场对手
+	# Reconnecting to a finished room delivers the seat's coop_result again, and RoomState still
+	# shows the opponent
 	var s1_token := str((r["seats"]["s1"] as Dictionary)["token"])
 	await _drop(s1)
 	s1 = await _ws_hello(WS_X, str(r["room_id"]), s1_token)
 	(r["seats"]["s1"] as Dictionary)["w"] = s1
 	await _wait(func() -> bool: return s1.has("coop_result"), 2.0)
 	_check(str(_last_coop_result(s1).get("claim_token", "")) == t1 and str(s1.last_room().get("encounter", {}).get("template_id", "")) == tid1, "reconnect in finished -> own coop_result re-sent, encounter still shown")
-	# 下一场：候选固定且重连后保持；房主选择，队友确认，不重新建房。
+	# Next match: fixed candidates that survive a reconnect; the host chooses, the teammate
+	# confirms, the room stays
 	stub_time_limit = 600.0
 	var choices: Array = s0.last_room().get("next_opponents", [])
 	_check(choices.size() >= 1 and str((choices[0] as Dictionary).get("template_id", "")) != tid1,
@@ -667,7 +663,8 @@ func _test_coop_win_rematch_leave(x) -> void:
 		"host choice is shared and counts as host vote")
 	await _sleep(0.2)
 	_check(_state_of(s0) == "finished", "host choice waits for guest confirmation")
-	# 赛后（finished）还不能改队伍；进入下一场的准备阶段后可以重新编队，服务端照常校验
+	# A finished room refuses team changes; the preparation of the next match allows and validates
+	# them
 	var early_team := _intent(s1, {"t": "set_team", "team": NEXT_TEAM})
 	await _wait(func() -> bool: return s1.has_ack(early_team), 2.0)
 	_check(str(s1.take_ack(early_team).get("reason", "")) == "invalid_state", "set_team while finished -> invalid_state")
@@ -717,7 +714,7 @@ func _test_coop_win_rematch_leave(x) -> void:
 	var spam_seq := _intent(s0, {"t": "team_ping", "kind": "focus"})
 	await _wait(func() -> bool: return s0.has_ack(spam_seq), 2.0)
 	_check(str(s0.take_ack(spam_seq).get("reason", "")) == "cooldown", "team signals are rate limited")
-	# 对战中断线重连：start 补发同一个 claim_token 与本场 encounter
+	# Reconnecting during the battle: start repeats the claim_token and the encounter
 	await _drop(s1)
 	await _wait(func() -> bool: return s0.has("paused"), 2.0)
 	s1 = await _ws_hello(WS_X, str(r["room_id"]), s1_token)
@@ -725,11 +722,11 @@ func _test_coop_win_rematch_leave(x) -> void:
 	await _wait(func() -> bool: return s1.has("start"), 2.0)
 	_check(str(_last_start(s1).get("claim_token", "")) == n1 and int(_last_start(s1).get("match_seq", 0)) == 2 and str(_last_start(s1).get("encounter", {}).get("template_id", "")) == tid2, "reconnect mid-battle -> start re-sends the same claim_token and encounter")
 	await _wait(func() -> bool: return s0.has("resumed"), 2.0)
-	# 对战中不能改难度
+	# The difficulty cannot change during a battle
 	var sd := _intent(s0, {"t": "set_difficulty", "difficulty": "easy"})
 	await _wait(func() -> bool: return s0.has_ack(sd), 2.0)
 	_check(str(s0.take_ack(sd).get("reason", "")) == "invalid_state", "set_difficulty while playing -> invalid_state")
-	# 房主离开只输掉自己的 lane；另一名玩家继续完成其 1v1。
+	# A leaving host loses only the own lane; the other player finishes theirs
 	var guest_lane = sims[sims.size() - 1]
 	guest_lane.drain_a = 0.4
 	guest_lane.drain_b = 0.01
@@ -749,7 +746,7 @@ func _test_coop_win_rematch_leave(x) -> void:
 	await _leave_all(r)
 
 
-# 连续重赛：每场都重新抽取，相邻两场模板不同；结束后房主换难度再来一场，结果按新难度
+# Each rematch draws again with another template, and a new difficulty applies to the next result.
 func _test_rematch_rotation() -> void:
 	stub_time_limit = 0.4
 	var r := await _setup_coop(HTTP_X, WS_X, true, "easy")
@@ -778,7 +775,7 @@ func _test_rematch_rotation() -> void:
 		if ids[i] == ids[i - 1] or not _coop_pool("easy").has(ids[i]):
 			adjacent_ok = false
 	_check(ok and ids.size() == 4 and adjacent_ok and _coop_pool("easy").has(ids[0]), "4 rematches: every match regenerated, no template twice in a row (%s)" % [ids])
-	# finished 中房主换难度：重赛投票清零、对手信息清空；再来一场按新难度
+	# A new difficulty in a finished room clears votes and opponent and applies to the next match
 	_intent(s0, {"t": "rematch"})
 	await _wait(func() -> bool: return bool(s1.last_room().get("rematch", {}).get("s0", false)), 2.0)
 	var guest_try := _intent(s1, {"t": "set_difficulty", "difficulty": "hard"})
@@ -817,7 +814,8 @@ func _test_coop_loss() -> void:
 	await _leave_all(r)
 
 
-# 对战中真人断线：全场暂停，宽限到期 A 队判负（不让 AI 替掉线玩家赢）
+# A disconnect pauses the whole match, and after the grace period team A loses; no AI wins in the
+# player's place.
 func _test_coop_disconnect_forfeit() -> void:
 	stub_time_limit = 600.0
 	var r := await _setup_coop(HTTP_X, WS_X, true)
@@ -841,7 +839,8 @@ func _test_coop_disconnect_forfeit() -> void:
 	await _wait(func() -> bool: return s0.closed, 2.0)
 
 
-# 暂停次数用尽后断线：战斗继续；在宽限内打赢时离线席位 reason disconnected、不发奖，在线队友照常
+# With no pauses left the battle goes on: a seat offline at the win gets reason disconnected and no
+# reward, the teammate gets theirs.
 func _test_coop_offline_at_finish() -> void:
 	stub_time_limit = 600.0
 	var r := await _setup_coop(HTTP_X, WS_X, true)
@@ -868,7 +867,7 @@ func _test_coop_offline_at_finish() -> void:
 	await _wait(func() -> bool: return s0.closed, 2.0)
 
 
-# ---------------------------------------------------------------- 改难度 / 改队伍
+# --- Changing difficulty and team
 
 func _test_set_difficulty_team() -> void:
 	var r := await _setup_coop(HTTP_X, WS_X, false, "easy")
@@ -894,7 +893,7 @@ func _test_set_difficulty_team() -> void:
 	var room: Dictionary = s1.last_room()
 	var changed: Dictionary = s0.take_ack(c)
 	_check(bool(changed.get("ok", false)) and not bool(room.get("seats", {}).get("s0", {}).get("ready", true)) and room.get("encounter", null) is Dictionary and _state_of(s1) == "planning", "host changes difficulty -> new opponent preview and readiness reset (%s / %s)" % [changed, room])
-	# 倒计时中改难度：倒计时取消，重新进入 60 秒战术准备。
+	# A new difficulty during the countdown cancels it and restarts the 60 s preparation
 	_intent(s0, {"t": "ready", "ready": true})
 	_intent(s1, {"t": "ready", "ready": true})
 	await _wait(func() -> bool: return _state_of(s1) == "countdown", 2.0)
@@ -908,16 +907,16 @@ func _test_set_difficulty_team() -> void:
 	var f := _intent(s1, {"t": "set_team", "team": ["abra", "machop", "onix"]})
 	await _wait(func() -> bool: return s1.has_ack(f) and s0.last_room().get("seats", {}).get("s1", {}).get("roster", []) == ["abra", "machop", "onix"], 2.0)
 	_check(bool(s1.take_ack(f).get("ok", false)), "set_team updates the seat roster")
-	# v4 的 eligible 字段被忽略（任何类型都不影响 ready）
+	# The old eligible field is ignored, whatever its type
 	var el := _intent(s1, {"t": "ready", "ready": true, "eligible": "yes"})
 	await _wait(func() -> bool: return s1.has_ack(el), 2.0)
 	_check(bool(s1.take_ack(el).get("ok", false)), "v4 eligible field is ignored on ready")
-	# 已删除的 set_stage：未知消息类型
+	# The removed set_stage is an unknown message type
 	var ss := _intent(s0, {"t": "set_stage", "stage_id": "stage_01"})
 	await _wait(func() -> bool: return s0.has("error"), 2.0)
 	_check(str(s0.take("error").get("code", "")) == "bad_message" and not s0.has_ack(ss), "removed set_stage -> error bad_message")
 	await _leave_all(r)
-	# 非合作房间不接受 set_difficulty
+	# Other rooms refuse set_difficulty
 	var one := await _setup_1v1(HTTP_X, WS_X, false)
 	var h: WsClient = one["host"]
 	var g := _intent(h, {"t": "set_difficulty", "difficulty": "easy"})
@@ -932,7 +931,8 @@ func _test_set_difficulty_team() -> void:
 	await _wait(func() -> bool: return h.closed, 2.0)
 
 
-# 准备阶段队友主动离开：席位立即让出（不等掉线超时），房间回到等待；同一邀请可再加入并重新进入准备
+# A teammate leaving the preparation frees the seat at once; the room waits, and the same invite
+# works again.
 func _test_guest_leaves_planning() -> void:
 	var r := await _setup_coop(HTTP_X, WS_X, false, "hard")
 	var s0 := _client(r, "s0")
@@ -955,7 +955,8 @@ func _test_guest_leaves_planning() -> void:
 	await _leave_all(r)
 
 
-# 抽不出合格对手（素材被改坏 / AI 阵容含未知 creature）：不开局、取消准备、通知 encounter_unavailable；恢复后可正常开战
+# No valid opponent: no start, preparation cancelled, encounter_unavailable sent; it works again
+# after a repair.
 func _test_encounter_unavailable(x) -> void:
 	var saved: Dictionary = x.catalog.data
 	var bad: Dictionary = fixture.duplicate(true)
@@ -983,7 +984,7 @@ func _test_encounter_unavailable(x) -> void:
 	await _leave_all(r)
 
 
-# ---------------------------------------------------------------- 并存回归
+# --- Coexistence with other modes
 
 func _test_coexist() -> void:
 	stub_time_limit = 600.0
@@ -1018,7 +1019,7 @@ func _test_coexist() -> void:
 	await _leave_all(co)
 
 
-# ---------------------------------------------------------------- 排空
+# --- Drain
 
 func _test_drain_coop(x) -> void:
 	stub_time_limit = 600.0
@@ -1044,7 +1045,7 @@ func _test_drain_coop(x) -> void:
 	await _leave_all(playing)
 
 
-# ---------------------------------------------------------------- 容量与 claim 接口
+# --- Capacity and the claim endpoint
 
 func _test_capacity_and_claim_api() -> void:
 	var a := await _create_coop(HTTP_Z, "hard", TEAM_HOST)
@@ -1072,10 +1073,10 @@ func _test_capacity_and_claim_api() -> void:
 	_check(int(opt["status"]) == 204 and str(opt.get("headers", {}).get("access-control-allow-origin", "")) == "*", "claim endpoints answer CORS preflight")
 
 
-# ---------------------------------------------------------------- 重启、确认与过期
+# --- Restart, acknowledgement and expiry
 
 func _test_restart_and_ttl(x) -> void:
-	# 对局进行中进程退出 → aborted 记录（带本场难度与模板）
+	# A process exit during a match leaves an aborted record with difficulty and template
 	stub_time_limit = 600.0
 	var live := await _setup_coop(HTTP_X, WS_X, true, "normal")
 	var aborted_token := str(((live["seats"]["s0"] as Dictionary)["start"] as Dictionary).get("claim_token", ""))
@@ -1102,7 +1103,8 @@ func _test_restart_and_ttl(x) -> void:
 	var ack2 := await _claim(HTTP_Y, "/api/coop/ack", str(keeper.get("token", "")))
 	_check(int(ack2["status"]) == 200 and not bool(ack2.get("json", {}).get("removed", true)), "second ack -> 200 removed false")
 	_check(not FileAccess.get_file_as_string(STORE_X).contains(Secure.sha256(str(keeper.get("token", ""))).hex_encode()), "acked record removed from disk")
-	# 保留期：默认 7 天；墙钟前移 7 天 + 5 秒 → 取回 404，重启加载即清除
+	# Default retention is 7 days: 5 s later fetching gives 404, and loading after a restart removes
+	# it
 	wall_offset = 7.0 * DAY + 5.0
 	var expired := await _claim(HTTP_Y, "/api/coop/result", aborted_token)
 	_check(int(expired["status"]) == 404, "older than coop_result_ttl (7 days) -> 404")

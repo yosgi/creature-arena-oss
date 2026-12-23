@@ -1,10 +1,10 @@
 extends SceneTree
 
-# 合作本地对局的确定性契约（docs/coop_local_lanes.md）：
-# 1. 服务端路径（BattleRunner + battle_sim_factory）与客户端路径（CoopLane.build(from_wire(JSON 往返后的 to_wire))）
-#    在同一输入序列下逐秒状态指纹相同，直到对局结束；
-# 2. 输入在"推进到 tick T 之后、推进到 T+1 之前"生效：客户端按帧不规则推进、服务端逐 tick 推进，结果一致；
-# 3. 线格式拒绝畸形 spec。
+# Determinism contract of locally simulated co-op lanes (docs/coop_local_lanes.md):
+# - the server path (BattleRunner and battle_sim_factory) and the client path (CoopLane built from
+#   the spec after a JSON round trip) have the same state fingerprint every second until the end;
+# - an input takes effect after tick T and before T+1, whether steps come one by one or per frame;
+# - malformed specs are rejected.
 
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleRunner := preload("res://server/battle_runner.gd")
@@ -18,7 +18,7 @@ class Conn:
 	extends RefCounted
 	var sent: Array = []
 	func send(message: Dictionary) -> void:
-		# 与真实连接一致：经 JSON 往返（整数变 float、键排序）
+		# A JSON round trip as on a real connection: integers become floats and keys are sorted
 		sent.append(Serde.decode(JSON.parse_string(Serde.to_json(message))))
 	func close_with(_code: int, _reason: String) -> void:
 		pass
@@ -34,7 +34,8 @@ class Catalog:
 			{"side": "b2", "roster": ["meowth", "jigglypuff", "diglett"], "profile": "default", "seat_bonus": {}}]}
 
 
-# 一个跑本地对局的模拟客户端：按真实时间推进本机 sim，按间隔上报进度与指纹，出牌时带生效 tick
+# A client running its lane locally: steps in real time, reports progress and fingerprints, and
+# stamps plays with their tick.
 class FakeClient:
 	extends RefCounted
 	var room
@@ -125,12 +126,12 @@ func _spec(case: Dictionary) -> Dictionary:
 
 func _test_lockstep(cfg, case: Dictionary) -> void:
 	var spec := _spec(case)
-	# 服务端：与 room._prepare_coop_runner 相同（_replay 中按同样步骤重建）
+	# Server: built like room._prepare_coop_runner; _replay repeats these steps
 	var lane = BattleRunner.new(BattleSimFactory.create)
 	lane.prepare(int(spec["seed"]), spec["draw_seeds"], spec["match"])
 	lane.enable_tactics("opponent", str(spec["profile"]))
 	lane.apply_opening_terrain(str(spec["terrain"]), "opponent")
-	# 客户端：线格式经 JSON 往返
+	# Client: the spec goes through JSON
 	var wire: Variant = Serde.decode(JSON.parse_string(Serde.to_json(CoopLane.to_wire(spec))))
 	var parsed := CoopLane.from_wire(wire)
 	_check(not parsed.is_empty(), "wire spec parses")
@@ -139,7 +140,8 @@ func _test_lockstep(cfg, case: Dictionary) -> void:
 	_check(int(parsed["seed"]) == int(spec["seed"]), "63-bit seed survives JSON")
 	var client = CoopLane.build(cfg, parsed)
 	_check(lane.sim.state_hash() == client.state_hash(), "tick 0 hash matches (%s)" % case["profile"])
-	# 客户端按不规则帧推进并在帧间出牌；服务端逐 tick 推进，在同一 tick 应用同一输入
+	# The client steps in uneven frames and plays between them; the server applies each input on the
+	# same tick
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var inputs: Dictionary = {}   # tick -> [card_id, target]
@@ -164,12 +166,13 @@ func _test_lockstep(cfg, case: Dictionary) -> void:
 	_check(int(r["mismatch"]) < 0, "server replay diverged at tick %d (%s)" % [r["mismatch"], case["profile"]])
 	_check(bool(r["over"]) and int(r["tick"]) == client.tick and str(r["winner"]) == str(client.winner), "same end tick and winner (%s)" % case["profile"])
 	_check(int(r["compared"]) >= 30, "compared %d hashes" % r["compared"])
-	# 指纹灵敏度：第一张牌晚 1 tick 生效必须被检出
+	# The fingerprint must notice a first card that lands one tick late
 	var shifted := _replay(spec, inputs, client_hashes, client.tick, 1)
 	_check(int(shifted["mismatch"]) >= 0, "one-tick input shift is detected (%s)" % case["profile"])
 
 
-# 服务端重放：逐 tick 推进，输入在推进到该 tick 后生效；shift_first > 0 时第一张牌推迟生效
+# Replays on the server tick by tick, applying each input after its tick. shift_first delays the
+# first card.
 func _replay(spec: Dictionary, inputs: Dictionary, client_hashes: Dictionary, end_tick: int, shift_first: int) -> Dictionary:
 	var lane = BattleRunner.new(BattleSimFactory.create)
 	lane.prepare(int(spec["seed"]), spec["draw_seeds"], spec["match"])
@@ -200,7 +203,7 @@ func _replay(spec: Dictionary, inputs: Dictionary, client_hashes: Dictionary, en
 	return {"mismatch": mismatch, "compared": compared, "over": server.is_over, "tick": server.tick, "winner": server.winner}
 
 
-# 第一张能对默认目标或敌方位置打出的牌
+# The first card playable on its default target or on the enemy position.
 func _pick_play(sim) -> Array:
 	var foe = sim.get_active_unit("opponent")
 	for card in sim.get_hand("player"):
@@ -245,7 +248,8 @@ func _make_room(caps0: Array, caps1: Array) -> Dictionary:
 	return {"room": room, "c0": c0, "c1": c1, "now": at}
 
 
-# 本地对局：只有带能力的席位拿到 lane；本线按客户端进度推进、不发快照与事件给它；多次出牌后仍一致；打到结束结果与客户端一致
+# Only the capable seat gets a lane. The room follows its progress, sends it no snapshots or events,
+# stays in sync through many plays and ends with the same result.
 func _test_room_local(cfg) -> void:
 	var p := _make_room([Room.LANE_CAP], [])
 	var room = p.room
@@ -314,7 +318,8 @@ func _fallback_reason(c: Conn) -> String:
 
 
 func _test_room_fallbacks(cfg) -> void:
-	# 指纹不一致 → 改回服务端，补快照，之后按真实时间推进并恢复快照 / 事件
+	# A fingerprint mismatch returns the lane to the server, which sends a snapshot and resumes real
+	# time
 	var p := _make_room([Room.LANE_CAP], [Room.LANE_CAP])
 	var client := FakeClient.new(p.room, "s0", cfg, p.c0.of_type("start")[0]["lane"])
 	var other := FakeClient.new(p.room, "s1", cfg, p.c1.of_type("start")[0]["lane"])
@@ -328,12 +333,12 @@ func _test_room_fallbacks(cfg) -> void:
 	_run_frames(p, null, 1.0, [other])
 	_check(p.c0.of_type("snapshot").size() > snaps_before + 3 and p.room.coop_runners["s0"].tick() >= tick_before + 25, "fallback lane runs on server time with snapshots")
 	_check(p.room.lanes["s1"].local, "teammate's lane unaffected")
-	# 客户端不再上报 → 落后超过上限 → lag
+	# A silent client falls too far behind and is dropped for lag
 	other.silent = true
 	_run_frames(p, null, Room.LANE_MAX_LAG + 1.0)
 	_check(not p.room.lanes["s1"].local and _fallback_reason(p.c1) == "lag", "stalled client -> lag fallback (%s)" % _fallback_reason(p.c1))
 
-	# 重连：新连接上的 start 不再带 lane
+	# A reconnected client's start carries no lane
 	p = _make_room([Room.LANE_CAP], [])
 	client = FakeClient.new(p.room, "s0", cfg, p.c0.of_type("start")[0]["lane"])
 	_run_frames(p, client, 1.0)
@@ -342,7 +347,7 @@ func _test_room_fallbacks(cfg) -> void:
 	var restart: Array = c2.of_type("start")
 	_check(not p.room.lanes["s0"].local and restart.size() == 1 and not (restart[0] as Dictionary).has("lane") and not c2.of_type("snapshot").is_empty(), "reconnect -> server lane, start without lane + snapshot")
 
-	# 迟到的输入（tick 早于本线）→ 拒绝并改回服务端
+	# An input for a tick already passed is rejected and returns the lane to the server
 	p = _make_room([Room.LANE_CAP], [])
 	client = FakeClient.new(p.room, "s0", cfg, p.c0.of_type("start")[0]["lane"])
 	_run_frames(p, client, 1.0)
@@ -351,12 +356,12 @@ func _test_room_fallbacks(cfg) -> void:
 	var late_ack: Array = p.c0.of_type("ack").filter(func(a): return int(a["seq"]) == 50)
 	_check(late_ack.size() == 1 and not bool(late_ack[0]["ok"]), "late input acked once, not ok")
 
-	# 客户端拒绝本地运行（配置不同 / spec 不合法）→ 立即改回服务端
+	# A client that refuses to run locally (other config, invalid spec) returns the lane at once
 	p = _make_room([Room.LANE_CAP], [])
 	p.room.handle_message("s0", {"t": "lane", "tick": 0, "decline": true, "match_seq": p.room.match_seq}, p["now"])
 	_check(not p.room.lanes["s0"].local and _fallback_reason(p.c0) == "declined", "decline -> fallback")
 
-	# 开场 VS 期间本线不推进，客户端进度也不能让它提前跑
+	# During the intro the lane waits, whatever progress the client reports
 	var room = Room.new("lane", {"countdown_seconds": 0.1, "coop_intro_seconds": 1.0}, null, BattleSimFactory.create, 0.0, "coop_pve")
 	room.catalog = Catalog.new()
 	room.setup_coop("normal", ["charmander", "squirtle", "pikachu"])
@@ -377,7 +382,8 @@ func _test_room_fallbacks(cfg) -> void:
 	_check(t0 > 0 and t0 <= Room.LANE_SLACK_TICKS + 6, "after intro the lane is capped by server time (%d)" % t0)
 
 
-# 评审补充：上一场的进度不影响本场；排队中的同一 seq 重发只得到一个 ack；暂停期间的本地出牌照常排队；单帧重放有上限
+# Progress of an earlier match is ignored, a repeated seq gets one ack, plays queue while paused,
+# and the replay work per frame is bounded.
 func _test_room_review_cases(cfg) -> void:
 	var p := _make_room([Room.LANE_CAP], [])
 	var room = p.room
@@ -388,7 +394,7 @@ func _test_room_review_cases(cfg) -> void:
 	room.handle_message("s0", {"t": "lane", "tick": 3054, "over": true, "match_seq": room.match_seq - 1}, p["now"])
 	room.handle_message("s0", {"t": "lane", "tick": 3054, "over": true}, p["now"])
 	_check(ls.confirmed == before and ls.client_over_tick < 0, "stale or unlabelled progress is ignored")
-	# 排队中的 seq 重发：静默，生效时恰好一个 ack
+	# A repeated queued seq stays silent and gets exactly one ack when it takes effect
 	var future: int = client.sim.tick + 20
 	var hand: Array = client.sim.get_hand("player")
 	room.handle_message("s0", {"t": "play_card", "seq": 90, "card_id": str(hand[0]["card_id"]), "target": {}, "tick": future, "match_seq": room.match_seq}, p["now"])
@@ -396,24 +402,24 @@ func _test_room_review_cases(cfg) -> void:
 	_check(p.c0.of_type("ack").filter(func(a): return int(a["seq"]) == 90).is_empty(), "queued seq: no premature stale_seq")
 	_run_frames(p, client, 1.5)
 	_check(p.c0.of_type("ack").filter(func(a): return int(a["seq"]) == 90).size() == 1, "queued seq acked exactly once")
-	# 上一场的出牌晚到：不进入本线
+	# A late play from the previous match does not enter this lane
 	var p2 := _make_room([Room.LANE_CAP], [])
 	p2.room.handle_message("s0", {"t": "play_card", "seq": 91, "card_id": "x", "target": {}, "tick": 5, "match_seq": p2.room.match_seq - 1}, p2["now"])
 	var a91: Array = p2.c0.of_type("ack").filter(func(a): return int(a["seq"]) == 91)
 	_check(a91.size() == 1 and str(a91[0]["reason"]) == "not_playing" and p2.room.lanes["s0"].local, "previous-match card is refused without fallback")
-	# 暂停期间：本地出牌排队而不是回 paused
+	# While paused, a local play queues instead of being refused
 	p2.room.paused = true
 	p2.room.handle_message("s0", {"t": "play_card", "seq": 92, "card_id": "y", "target": {}, "tick": 10, "match_seq": p2.room.match_seq}, p2["now"])
 	_check(p2.c0.of_type("ack").filter(func(a): return int(a["seq"]) == 92).is_empty() and p2.room.lanes["s0"].input_count == 1, "local card during pause is queued")
 	p2.room.paused = false
-	# 单帧重放上限
+	# Replay limit per frame
 	var p3 := _make_room([Room.LANE_CAP], [])
 	var ls3 = p3.room.lanes["s0"]
 	ls3.clock = 10.0
 	p3.room.handle_message("s0", {"t": "lane", "tick": 300, "match_seq": p3.room.match_seq}, p3["now"])
 	p3.room.tick(0.01, float(p3["now"]) + 0.01)
 	_check(p3.room.coop_runners["s0"].tick() <= Room.LANE_MAX_STEPS, "replay per frame is capped (%d)" % p3.room.coop_runners["s0"].tick())
-	# 退回服务端模式时：排队中的出牌各回一个 ack
+	# Falling back to the server acknowledges every queued play once
 	var p4 := _make_room([Room.LANE_CAP], [])
 	p4.room.handle_message("s0", {"t": "play_card", "seq": 93, "card_id": "z", "target": {}, "tick": 40, "match_seq": p4.room.match_seq}, p4["now"])
 	p4.room.handle_message("s0", {"t": "lane", "tick": 0, "decline": true, "match_seq": p4.room.match_seq}, p4["now"])
@@ -421,12 +427,14 @@ func _test_room_review_cases(cfg) -> void:
 	_check(a93.size() == 1 and not bool(a93[0]["ok"]), "queued input acked on fallback")
 
 
-# 复核补充：服务端自身卡顿后分帧追赶不触发 lag；带 tick 的出牌缺 match_seq 被拒
+# A stalled server that catches up over several frames is not client lag; a tick-stamped play needs
+# match_seq.
 func _test_room_review2(cfg) -> void:
 	var p := _make_room([Room.LANE_CAP], [])
 	var client := FakeClient.new(p.room, "s0", cfg, p.c0.of_type("start")[0]["lane"])
 	_run_frames(p, client, 1.0)
-	# 服务端卡 6 秒：客户端照常推进并上报，服务端只在一帧里拿到 6 秒时间
+	# The server stalls for 6 s: the client keeps reporting while the server gets the whole time in
+	# one frame
 	for i in 120:
 		client.frame(0.05, float(p["now"]) + 0.05 * float(i + 1))
 	p["now"] = float(p["now"]) + 6.0

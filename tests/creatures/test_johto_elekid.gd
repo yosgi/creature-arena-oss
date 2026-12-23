@@ -1,19 +1,10 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const CoopCatalog := preload("res://server/coop_catalog.gd")
 const SaveStore := preload("res://scripts/progress/save_store.gd")
 const WAVE := "johto_elekid_shock_wave"
 const DASH := "johto_elekid_quick_attack"
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -90,6 +81,4 @@ func _initialize() -> void:
 	check(kid.form_id == "electabuzz" and kid.identity_key == "static_overload" and kid.max_hp - kid.hp == 36, "evolution preserves damage and restores Static Overload")
 	check(kid.move_ids.map(func(mid): return cfg.base_move_id(mid)) == ["canon_thunderbolt", "canon_bulk_up"] and kid.partner_skill_id == "canon_light_screen", "Electabuzz keeps its original loadout")
 	check(sim.rules.find_signature_card("player", kid.id).get("move_id") == "canon_thunder", "Electabuzz can spend the banked charge")
-	if failures == 0:
-		print("PASS test_johto_elekid")
-	quit(failures)
+	finish("test_johto_elekid")

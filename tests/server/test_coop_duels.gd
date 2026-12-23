@@ -100,7 +100,8 @@ func _run() -> void:
 	_test_intro()
 
 
-# 每场开局（第一轮与补赛）先展示 VS：期间两条线都不推进、不收出牌；start 带剩余秒数。
+# Every round starts with the versus intro: neither lane steps nor accepts plays, and start carries
+# the seconds left.
 func _test_intro() -> void:
 	var p := _make_room(["win", "lose", "win"], {"coop_intro_seconds": 1.0})
 	var room = p.room

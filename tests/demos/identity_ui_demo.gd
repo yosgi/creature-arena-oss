@@ -1,10 +1,9 @@
 extends SceneTree
 
-# v7 定位 / 个性表现的截图检查（非 headless，需要渲染）：
-#   godot --path . -s res://tests/demos/identity_ui_demo.gd -- --out=<目录> [--locale=zh_CN|en]
-# 依次截取：图鉴列表、图鉴详情（妙蛙草、雷丘：只显示定位徽章与定位名，不显示来源、姿态与设计卡）、
-# 队伍选择、战场（五定位血条徽章、计数标记、敌我区域）。窗口按项目设置 360×640 录制（720×1280 逻辑画布）。
-# 设计卡文案由内容批次提供；这里在缺词条时注入示例文字，只用于看排版，不写入词表。
+# Takes screenshots of roles and identities; needs a display:
+#   godot --path . -s res://tests/demos/identity_ui_demo.gd -- --out=<dir> [--locale=zh_CN|en]
+# Dex list and details, team page, and an arena with role badges, counters and zones, at the 360x640
+# window of the project. Missing design texts get samples in memory, only to check the layout.
 
 const PokedexScreen := preload("res://scripts/app/pokedex_screen.gd")
 const TeamPicker := preload("res://scripts/app/team_picker_screen.gd")
@@ -124,7 +123,7 @@ func _run() -> void:
 	await _shot("team_picker")
 	picker.queue_free()
 	await _frames(2)
-	# 战场：五定位徽章、计数标记、敌我区域
+	# Arena: five role badges, counters, friendly and hostile zones
 	var sim = UiMock.new()
 	sim.drain_events()
 	var roles := ["attacker", "defender", "supporter"]

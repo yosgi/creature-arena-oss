@@ -1,17 +1,9 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 
 var cfg
-var failures := 0
-
-func check(ok: bool, message: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", message)
 
 func _initialize() -> void:
 	cfg = BattleConfig.load_default()
@@ -23,9 +15,7 @@ func _initialize() -> void:
 		check(not sprite.is_placeholder and sprite.get_anim("walk").frame_count > 0, "%s uses its own sprite" % form)
 	_test_current()
 	_test_discharge_and_support()
-	if failures == 0:
-		print("PASS test_johto_chinchou")
-	quit(failures)
+	finish("test_johto_chinchou")
 
 func battle(lead: String = "chinchou", opposing: String = "squirtle"):
 	var reserve := "chinchou" if lead != "chinchou" else "pikachu"

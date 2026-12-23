@@ -1,17 +1,16 @@
 extends SceneTree
 
-# 战斗平衡与性能统计（交接文档第 3、9 节）：20 个固定种子的单人（玩家 bot vs 战术 AI）与 2v2（四席位战术 AI）。
-# 旧的合作剧情关卡统计依赖已删除的 data/npc_stages.json，已移除；双人冒险（双线 1v1）见 tests/battle/test_coop_balance.gd。
-# 只用事件与公开接口统计，旧版核心也能跑，
-# 用于与上一版对比：时长、换人次数（手动 / 被迫）、来回换人、进化频率、伙伴出牌与在场时长、伙伴伤害 / 回血 / 护盾 /
-# 抽牌进度贡献占比、绝招（自动 / 手动）、暴击率。另测 1v1 / 2v2 每 step 与快照编码（scripts/net/serde.gd）耗时。
+# Balance and performance statistics over fixed seeds: solo (player bot against tactics AI) and 2v2
+# (tactics AI on every seat). Reports match length, swaps, evolutions, partners, signatures and
+# criticals from events, plus the cost of a step and of snapshot encoding.
+# test_coop_balance.gd covers the co-op adventure.
 #   godot --headless --path . -s res://tests/battle/test_battle_balance.gd
-#   可选参数：-- --seeds=N  --no-perf
-# ROOM1V1：房间 1v1 默认阵容（room_rosters），两个席位都由 default 战术 AI 代打（2V2 同理，四个席位）。
-# 调参时用 tools/balance/probe.gd 多进程并行扫种子（只统计胜负，可交换阵容）。随机 PvE 的平衡见 tests/battle/test_pve_balance.gd。
-# 注意：AI 对 AI 时同一 tick 内按席位顺序决策，后决策的 B 席位能对 A 刚换上的单位立刻反制（真人对局不存在），
-# 两边首发相同且触发克制换人时会明显偏向 B；判断阵容强弱请同时看交换阵容后的结果。
-# 断言只做健全性检查（全部对局结束、bot / AI 无 card_rejected、v5 下无来回换人）；数值供人工对比。
+#   Options: -- --seeds=N  --no-perf
+# ROOM1V1 and 2V2 rows play the default room_rosters with the default tactics AI on every seat.
+# Seats decide in order within a tick, so B can answer A's swap at once, which never happens between
+# people. Judge a line-up only together with its swapped-seat result; tools/balance/probe.gd scans
+# seeds in parallel. Assertions are sanity checks only: every match ends, nobody gets card_rejected
+# and nobody swaps back and forth. The numbers are for human comparison.
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const TacticsAI := preload("res://scripts/battle/tactics_ai.gd")
@@ -77,14 +76,14 @@ func _cfg():
 	return BattleConfig.from_dict(_base.duplicate(true))
 
 
-# ---------------------------------------------------------------- 对局
+# --- Matches
 
 func _series(mode: String, n: int) -> Array:
 	var rows: Array = []
 	for s in range(1, n + 1):
 		var sim
 		if mode == "2v2" or mode == "room1v1":
-			# 房间默认阵容（room_rosters），所有席位 default 战术 AI
+			# Default room teams with the default tactics AI on every seat
 			sim = BattleSim.new(_cfg(), s, {}, BattleSim.default_match(_cfg(), "2v2" if mode == "2v2" else "1v1"))
 			for side in sim.sides:
 				sim.set_tactics(side, true, "default")
@@ -98,7 +97,7 @@ func _play(sim, mode: String, rng_seed: int, with_bot: bool) -> Dictionary:
 	_bot_mem = {}
 	var bot_every := maxi(1, int(round(BOT_INTERVAL * float(sim.tick_rate))))
 	var limit: float = float(_base["sim"]["match_time_limit"]) + LIMIT_PAD
-	# 8567ac4（v8 常驻行动）删除了 resources.draw：没有抽牌后抽牌进度统计恒为 0，旧配置仍能读出
+	# resources.draw exists only in old configs; without it the draw statistics are 0
 	var dr: Dictionary = (_base["resources"] as Dictionary).get("draw", {})
 	var draw_ratio: float = float(dr.get("on_damage_dealt_per_hp_ratio", 0.0))
 	var draw_cap: float = float(dr.get("per_hit_cap", 0.0))
@@ -112,8 +111,8 @@ func _play(sim, mode: String, rng_seed: int, with_bot: bool) -> Dictionary:
 		"draw_hit": 0.0, "draw_partner": 0.0,
 		"sig_auto": 0, "sig_manual": 0, "faints": 0, "faints_team": {},
 	}
-	var partners := {}       # unit id -> 召唤时间
-	var card_shields := {}   # "tick:unit_id"：护盾牌带来的 shield_applied（其余视为伙伴 / 招式护盾）
+	var partners := {}  # unit id -> summon time
+	var card_shields := {}  # "tick:unit_id" of shield_applied events from shield cards; the rest come from partners or moves
 	var last_swap := {}      # side -> {time, out}
 	while not sim.is_over and sim.elapsed < limit:
 		if with_bot and sim.tick % bot_every == 0:
@@ -174,7 +173,7 @@ func _play(sim, mode: String, rng_seed: int, with_bot: bool) -> Dictionary:
 					if partners.has(String(ev["source_id"])):
 						st["heal_partner"] = float(st["heal_partner"]) + float(ev["amount"])
 				"shield_applied":
-					# 有效量 = 减伤比例 × 秒数
+					# Effective amount: damage reduction times seconds
 					var amt := float(ev["reduction"]) * float(ev["duration"])
 					st["shield_total"] = float(st["shield_total"]) + amt
 					if not card_shields.has("%d:%s" % [int(ev["tick"]), String(ev["unit_id"])]):
@@ -199,7 +198,7 @@ func _play(sim, mode: String, rng_seed: int, with_bot: bool) -> Dictionary:
 	return st
 
 
-# ---------------------------------------------------------------- 玩家 bot（与 test_battle_v3 同一策略；v5 下遵守与默认战术 AI 相同的换人门槛与间隔）
+# --- Player bot: the test_battle_v3 strategy with the default tactics AI's swap limits
 
 func _player_bot(sim) -> void:
 	var side := "player"
@@ -247,7 +246,7 @@ func _player_bot(sim) -> void:
 		_bot_play(sim, hand, "shield", {})
 
 
-# v5：与默认战术画像相同的收益门槛（低血换人时）、最短间隔与回换锁。旧版核心不限制。
+# The default tactics profile's limits: gain needed at low HP, minimum interval, no quick return.
 func _bot_swap_ok(sim, target_id: String, u, enemy) -> bool:
 	if not _v5:
 		return true
@@ -282,7 +281,7 @@ func _bot_play_card(sim, card: Dictionary, target: Dictionary) -> bool:
 	return sim.play_card("player", String(card["card_id"]), target)
 
 
-# ---------------------------------------------------------------- 报告
+# --- Report
 
 func _median(values: Array) -> float:
 	if values.is_empty():
@@ -326,7 +325,7 @@ func _report(label: String, rows: Array) -> void:
 		int(tot["sig_auto"]), int(tot["sig_manual"]), 100.0 * float(tot["crits"]) / maxf(1.0, float(tot["hits"])), int(tot["crits"]), int(tot["hits"])])
 
 
-# ---------------------------------------------------------------- 性能
+# --- Performance
 
 func _perf() -> void:
 	print("")

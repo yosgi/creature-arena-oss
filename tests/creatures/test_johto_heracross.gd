@@ -1,16 +1,7 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 const UnitAI := preload("res://scripts/battle/unit_ai.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _duel(cfg):
@@ -63,9 +54,7 @@ func _initialize() -> void:
 	check(is_equal_approx(rival.shield_time_left, 1.1) and is_equal_approx(rival.shield_reduction, 0.4) and is_equal_approx(ally.shield_time_left, 2.0), "Feint cuts only the enemy shield duration")
 	check(sim.shorten_shield(rival, 1.2) and not rival.has_shield() and not sim.shorten_shield(rival, 1.2), "a shield can expire early exactly once")
 	_check_megahorn(cfg)
-	if failures == 0:
-		print("PASS test_johto_heracross")
-	quit(failures)
+	finish("test_johto_heracross")
 
 
 func _check_megahorn(cfg) -> void:

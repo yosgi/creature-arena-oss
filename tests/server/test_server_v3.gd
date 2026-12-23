@@ -1,19 +1,10 @@
 extends "res://tests/server/test_server_rooms.gd"
 
-# 房间协议 v3 端到端测试（docs/progression_2v2_contract.md 第 3、4 节）：
-# - 2v2 四客户端（同进程 4 个 WebSocketPeer）：建房 → 入房（s0..s3 与 side / team 映射）→ 准备（全部准备才倒计时）
-#   → 开战 → 出牌 → 结算 → 四人重赛；每席位手牌与私有事件隔离（含队友）；每席位独立抽牌种子与 match 参数。
-# - 断线：对战中任一席位断线全场暂停、回来恢复、宽限到期该队判负；暂停次数用尽仍按宽限判负；
-#   等待室断线取消准备、超时释放席位；同凭证双连接旧连接 4000；房主离开 / 席位已满的错误码。
-# - 恢复票据：成功轮换、旧票据二次使用失败、过期、在线不过期、leave 后撤销、旧 session 失效（旧连接 4000）、
-#   票据不能当会话凭证、日志不含票据。
-# - 服务器重启 / 未知房间：hello → room_not_found；/resume → ticket_invalid / room_not_found。
-# - 排空：/api/admin/drain 验签（临时 ed25519 密钥 + 临时 allowed_signers）：合法、错误签名、篡改、过期 / 未来 ts、
-#   重放 nonce、signers 缺失、格式错误、限频；排空后新建房 503、未开战房间关闭、playing 继续到结束且不能重赛、
-#   结果展示后关闭、/healthz 字段、undrain。
-# - tools/ci/drain_server.sh：对本地实例（19080/19081）跑通签名 → 排空 → 等待空闲；超时 undrain 失败；
-#   deploy_signers 缺失 / 公钥不在其中立即失败。
-# 端口：18092–18095、19080/19081。运行：godot --headless --path . -s res://tests/server/test_server_v3.gd
+# Room protocol end to end (docs/progression_2v2_contract.md, sections 3 and 4): 2v2 with four
+# clients, private hands and events, disconnects and forfeits, resume tickets (rotation, expiry,
+# revocation), unknown rooms after a restart, and draining before a deployment. Drain requests are
+# signed with a temporary ed25519 key; tools/ci/drain_server.sh runs against a local instance on
+# 19080/19081. Other ports: 18092 to 18095.
 
 const Room := preload("res://server/room.gd")
 const DrainAuth := preload("res://server/drain_auth.gd")
@@ -96,9 +87,7 @@ func _run() -> void:
 	_finish()
 
 
-# ---------------------------------------------------------------- 工具
-
-# seq 按席位在服务端单调：新连接（重连 / 恢复）从 welcome.last_seq 之后继续
+# The server requires increasing seq per seat, so a new connection continues after welcome.last_seq.
 func _seq(w: WsClient) -> int:
 	var id := w.get_instance_id()
 	if not _seqs.has(id):
@@ -142,7 +131,8 @@ func _health(port: int) -> Dictionary:
 	return j
 
 
-# 建一个 2v2 房间并让四个席位都连上。返回 {room_id, invite, seats: {s0: {w, token, ticket, side, team}}}
+# Creates a 2v2 room with four connected seats. Returns {room_id, invite, seats: {s0: {w, token,
+# ticket, side, team}}}.
 func _setup_2v2(http_port: int, ws_port: int, ready: bool) -> Dictionary:
 	var created := await _create(http_port, "2v2")
 	var cj: Dictionary = created.get("json", {})
@@ -195,7 +185,8 @@ func _close_code(w: WsClient) -> int:
 	return w.peer.get_close_code()
 
 
-# 1v1 房间：建房 + 加入 + 双方连上（可选开战）。返回 {room_id, invite, host, guest, host_token, guest_token, host_ticket, guest_ticket}
+# 1v1 room with both sides connected, optionally started. Returns {room_id, invite, host, guest,
+# host_token, guest_token, host_ticket, guest_ticket}.
 func _setup_1v1(http_port: int, ws_port: int, play: bool) -> Dictionary:
 	var created := await _create(http_port, "1v1")
 	var cj: Dictionary = created.get("json", {})
@@ -216,7 +207,7 @@ func _setup_1v1(http_port: int, ws_port: int, play: bool) -> Dictionary:
 	}
 
 
-# ---------------------------------------------------------------- 单元
+# --- Unit checks
 
 func _unit_rooms_v3() -> void:
 	var cfg: Dictionary = ServerConfig.DEFAULTS.duplicate(true)
@@ -230,7 +221,7 @@ func _unit_rooms_v3() -> void:
 		var st := StubSim.new(sd, ds, m)
 		made.append(st)
 		return st
-	# 2v2 席位映射与 match 参数
+	# 2v2 seat mapping and match parameters
 	var r2 = Room.new("cd".repeat(16), cfg, null, factory, 0.0, "2v2")
 	r2.open_for_host(0.0)
 	var order: Array = []
@@ -267,7 +258,7 @@ func _unit_rooms_v3() -> void:
 	_check(ds.size() == 4 and distinct.size() == 4 and ds.has("a1") and ds.has("b2"), "unit: independent draw seed per seat")
 	_check(st.tactics_enabled.values().all(func(x): return not bool(x)), "unit: tactics AI disabled for all four seats")
 
-	# 暂停次数用尽：断线不暂停，但宽限到期仍判该队负
+	# With no pauses left a disconnect does not pause, but the grace period still ends in a forfeit
 	var r1 = Room.new("ef".repeat(16), cfg, null, factory, 0.0, "1v1")
 	r1.open_for_host(0.0)
 	r1.join_next(0.0)
@@ -294,7 +285,8 @@ func _unit_rooms_v3() -> void:
 	var res: Dictionary = r1.result
 	_check(r1.state == "finished" and str(res.get("winner_team", "")) == "A" and str(res.get("winner_side", "")) == "player" and str(res.get("forfeit_seat", "")) == "s1", "unit: exhausted seat's grace expires -> its team forfeits: %s" % [res])
 
-	# /resume 不算活跃：从不连 WS 的席位照常按 seat_connect_timeout 释放，房间空闲计时不被刷新
+	# /resume is not activity: a seat that never connects is freed as usual and the room's idle time
+	# goes on
 	var cfg2: Dictionary = ServerConfig.DEFAULTS.duplicate(true)
 	var r3 = Room.new("ab".repeat(16), cfg2, null, factory, 0.0, "1v1")
 	r3.open_for_host(0.0)
@@ -307,7 +299,7 @@ func _unit_rooms_v3() -> void:
 	_check(is_equal_approx(r3.last_activity, act0), "unit: /resume does not refresh room idle timer")
 	r3.tick(0.1, 61.0)
 	_check(not bool(r3.seats["s1"].joined), "unit: repeated /resume without WS hello does not keep a seat alive")
-	# 在线席位被 /resume 顶替：不暂停、不计 pauses_used，宽限照常
+	# An online seat replaced by /resume: no pause, pauses_used unchanged, usual grace period
 	var r4 = Room.new("ac".repeat(16), cfg, null, factory, 0.0, "1v1")
 	r4.open_for_host(0.0)
 	r4.join_next(0.0)
@@ -325,7 +317,7 @@ func _unit_rooms_v3() -> void:
 	_check(r4.state == "playing" and int(r4.seats["s1"].pauses_used) == 0, "unit: seat back, still no pause counted")
 
 
-# ---------------------------------------------------------------- 模式校验
+# --- Mode validation
 
 func _test_modes(v) -> void:
 	var bad := await _create(HTTP_V, "3v3")
@@ -346,7 +338,7 @@ func _test_modes(v) -> void:
 	_check(int(old_v["status"]) == 400 and _err_of(old_v) == "version_mismatch", "protocol v2 client -> version_mismatch")
 
 
-# ---------------------------------------------------------------- 2v2 主流程
+# --- Main 2v2 flow
 
 func _test_2v2_flow() -> void:
 	stub_time_limit = 1.5
@@ -380,7 +372,7 @@ func _test_2v2_flow() -> void:
 	var s0 := _client(r, "s0")
 	var rs := s0.last_room()
 	_check(str(rs.get("state", "")) == "both_joined" and (rs.get("seats", {}) as Dictionary).size() == 4 and (rs.get("rematch", {}) as Dictionary).size() == 4 and rs.has("draining"), "2v2 RoomState has four seats, rematch map and draining")
-	# 三人准备不倒计时；第四人准备才倒计时
+	# Three ready seats start nothing; the fourth starts the countdown
 	for n in ["s0", "s1", "s2"]:
 		_intent(_client(r, n), {"t": "ready", "ready": true})
 	await _wait(func() -> bool: return bool(s0.last_room().get("seats", {}).get("s2", {}).get("ready", false)), 2.0)
@@ -394,7 +386,7 @@ func _test_2v2_flow() -> void:
 	_check(str(sim.mode) == "2v2" and sim.sides.size() == 4, "server built the sim with match mode 2v2")
 	await _wait(func() -> bool: return _all_seats(seats, func(c: WsClient) -> bool: return not c.last_snapshot().is_empty()), 2.0)
 	_check_hands_2v2(r)
-	# 出牌：每席位打自己的 shield；a2 不能打 a1 的牌（队友也不行）
+	# Each seat plays its own shield; a2 cannot play a1's card
 	var acks := {}
 	for n in ["s0", "s1", "s2", "s3"]:
 		var side := str(SIDES_2V2[n])
@@ -414,15 +406,15 @@ func _test_2v2_flow() -> void:
 	var sides_played: Array = sim.plays.map(func(p): return str(p["side"]))
 	sides_played.sort()
 	_check(sim.play_count == 4 and sides_played == ["a1", "a2", "b1", "b2"], "exactly one play per seat executed: %s" % [sides_played])
-	# 出牌后补牌：队友只看到公开部分
+	# After the play the teammate sees only the public part of the refill
 	await _wait(func() -> bool: return _drawn_after_play(_client(r, "s2"), "a1"), 2.0)
 	_check(_drawn_after_play(_client(r, "s2"), "a1") and not _private_leak(_client(r, "s2"), "a2"), "teammate sees a1's draw without card face")
-	# 结算
+	# Result
 	var fin := await _wait(func() -> bool: return _all_seats(seats, func(c: WsClient) -> bool: return str(c.last_room().get("state", "")) == "finished"), 4.0)
 	var res: Dictionary = s0.last_room().get("result", {})
 	_check(fin and str(res.get("winner_team", "")) == "A" and str(res.get("winner_side", "")) == "A" and str(res.get("reason", "")) == "time_limit", "2v2 finished: winner_team A by time_limit (%s)" % [res])
 	_check(bool(_client(r, "s3").last_snapshot().get("state", {}).get("is_over", false)), "final snapshot sent to every seat")
-	# 四人重赛：三票不开，第四票开
+	# Rematch: three votes are not enough, the fourth starts it
 	stub_time_limit = 600.0
 	for n in seats:
 		_client(r, n).take("start")
@@ -437,7 +429,7 @@ func _test_2v2_flow() -> void:
 	_check(again and sims.size() == sims_before + 2, "4th rematch vote -> new battle for all four")
 	var s2 = sims[sims.size() - 1]
 	_check(int(s2.draw_seeds.get("a1", 0)) != int(sim.draw_seeds.get("a1", 0)), "rematch uses new draw seeds")
-	# 对战中一人离开 → 该队立即判负
+	# One player leaving during the battle makes the team lose at once
 	_intent(_client(r, "s1"), {"t": "leave"})
 	var ff := await _wait(func() -> bool: return str(s0.last_room().get("state", "")) == "finished", 2.0)
 	var fres: Dictionary = s0.last_room().get("result", {})
@@ -473,7 +465,7 @@ func _check_hands_2v2(r: Dictionary) -> void:
 		_check(own_drawn, "%s receives own card_drawn with card" % n)
 
 
-# viewer 收到的其他席位私有事件是否带了卡面
+# True when another seat's private event reached this viewer with its card.
 static func _private_leak(c: WsClient, viewer_side: String) -> bool:
 	for ev in c.events:
 		var e: Dictionary = ev
@@ -498,7 +490,7 @@ static func _drawn_after_play(c: WsClient, side: String) -> bool:
 	return false
 
 
-# ---------------------------------------------------------------- 2v2 断线
+# --- 2v2 disconnects
 
 func _test_2v2_disconnect_forfeit() -> void:
 	stub_time_limit = 600.0
@@ -529,7 +521,7 @@ func _test_2v2_disconnect_forfeit() -> void:
 		return back.has("snapshot"), 2.0)
 	_check(resumed, "2v2: reconnect -> everyone resumed, returning seat gets snapshot")
 	_check(not (back.last_snapshot().get("state", {}).get("hand", []) as Array).is_empty(), "returning seat gets own hand")
-	# s2（A 队）断线不回来 → A 队判负
+	# s2 (team A) disconnects for good: team A loses
 	await _drop(_client(r, "s2"))
 	var fin := await _wait(func() -> bool: return str(_client(r, "s1").last_room().get("state", "")) == "finished", GRACE + 2.0)
 	var res: Dictionary = _client(r, "s1").last_room().get("result", {})
@@ -538,7 +530,7 @@ func _test_2v2_disconnect_forfeit() -> void:
 	await _leave_all(r)
 
 
-# ---------------------------------------------------------------- 同凭证双连接
+# --- Two connections with one credential
 
 func _test_double_connection() -> void:
 	var r := await _setup_1v1(HTTP_V, WS_V, false)
@@ -554,7 +546,7 @@ func _test_double_connection() -> void:
 	await _wait(func() -> bool: return guest.closed, 2.0)
 
 
-# ---------------------------------------------------------------- 恢复票据
+# --- Resume tickets
 
 func _test_resume_tickets() -> void:
 	var r := await _setup_1v1(HTTP_V, WS_V, true)
@@ -563,10 +555,11 @@ func _test_resume_tickets() -> void:
 	var room_id := str(r["room_id"])
 	var t1 := str(r["guest_ticket"])
 	_check(t1 != str(r["guest_token"]), "resume ticket differs from session token")
-	# 票据不能当会话凭证
+	# A ticket is not a session credential
 	var as_bearer := await _api(HTTP_V, "GET", "/api/rooms/" + room_id, null, t1)
 	_check(int(as_bearer["status"]) == 401, "resume ticket is not a session token")
-	# 成功：轮换会话凭证与票据，旧连接 4000，旧凭证作废
+	# Success rotates session and ticket, closes the old connection with 4000 and voids the old
+	# credentials
 	var res := await _resume(HTTP_V, t1, room_id)
 	var rj: Dictionary = res.get("json", {})
 	var s2 := str(rj.get("session_token", ""))
@@ -591,7 +584,7 @@ func _test_resume_tickets() -> void:
 	_check(str(wel.get("seat", "")) == "s1" and not bool(wel.get("room", {}).get("paused", true)), "new session reconnects to the same seat, battle resumes")
 	await _wait(func() -> bool: return g2.has("snapshot") and bool(host.last_room().get("seats", {}).get("s1", {}).get("connected", false)), 2.0)
 	_check(g2.has("start") and g2.has("snapshot") and float(host.last_room()["seats"]["s1"]["grace_left"]) == 0.0, "resume: start + snapshot to returning seat, seat online again")
-	# 在线席位的票据不过期（已超过 TTL）：房主票据仍可用，房主旧连接 4000
+	# The ticket of an online seat outlives its TTL; using it replaces the host's connection (4000)
 	await _sleep(TICKET_TTL + 0.2)
 	var hres := await _resume(HTTP_V, str(r["host_ticket"]), room_id)
 	var hj: Dictionary = hres.get("json", {})
@@ -599,19 +592,19 @@ func _test_resume_tickets() -> void:
 	await _wait(func() -> bool: return host.closed, 2.0)
 	_check(_close_code(host) == 4000, "host's old connection closed 4000")
 	var h2 := await _ws_hello(WS_V, room_id, str(hj.get("session_token", "")))
-	# leave 撤销票据
+	# Leaving revokes the ticket
 	_intent(g2, {"t": "leave"})
 	await _wait(func() -> bool: return g2.closed and str(h2.last_room().get("state", "")) == "finished", 2.0)
 	var after_leave := await _resume(HTTP_V, t2, room_id)
 	_check(int(after_leave["status"]) == 401 and _err_of(after_leave) == "ticket_invalid", "leave revokes the seat's ticket")
-	# 房间关闭后票据 → room_not_found
+	# A ticket of a closed room gives room_not_found
 	var host_t2 := str(hj.get("resume_ticket", ""))
 	_intent(h2, {"t": "leave"})
 	await _wait(func() -> bool: return h2.closed, 2.0)
 	var closed := await _resume(HTTP_V, host_t2, room_id)
 	_check(int(closed["status"]) == 404 and _err_of(closed) == "room_not_found", "ticket of a closed room -> 404 room_not_found")
 
-	# 过期：两席位都从未连上，超过 TTL
+	# Expiry: neither seat ever connected and the TTL has passed
 	var created := await _create(HTTP_V, "1v1")
 	var cj: Dictionary = created.get("json", {})
 	var jr := await _join_room(str(cj.get("invite_token", "")), HTTP_V)
@@ -626,7 +619,7 @@ func _test_resume_tickets() -> void:
 	_check(int(expired_host["status"]) == 401, "host ticket expired too")
 	_check(log_lines.any(func(l: String) -> bool: return l.contains("\"resume_ticket_expired\"")), "expiry logged (without the ticket)")
 	await _api(HTTP_V, "POST", "/api/rooms/%s/leave" % str(cj.get("room_id", "")), null, str(cj.get("session_token", "")))
-	# 格式 / 未知
+	# Malformed and unknown tickets
 	var garbage := await _resume(HTTP_V, "../../etc")
 	_check(int(garbage["status"]) == 401 and _err_of(garbage) == "ticket_invalid", "malformed ticket -> ticket_invalid")
 	var unknown := await _resume(HTTP_V, "ab".repeat(32), "0".repeat(32))
@@ -637,7 +630,7 @@ func _test_resume_tickets() -> void:
 	_check(int(wrong["status"]) == 405, "GET /api/rooms/resume -> 405")
 
 
-# ---------------------------------------------------------------- 等待室断线、错误码
+# --- Waiting room disconnects and error codes
 
 func _test_waiting_room_and_errors() -> void:
 	var created := await _create(HTTP_W, "2v2")
@@ -663,13 +656,13 @@ func _test_waiting_room_and_errors() -> void:
 	_check(int(tok["status"]) == 401, "released seat's session token revoked")
 	var again := await _join_room(invite, HTTP_W)
 	_check(int(again["status"]) == 200 and str(again["json"].get("seat", "")) == "s1", "freed seat can be taken again with the invite")
-	# 房主离开 → 邀请 410 room_closed，reason host_left
+	# The host leaves: the invite gives 410 room_closed with reason host_left
 	await _api(HTTP_W, "POST", "/api/rooms/%s/leave" % room_id, null, str(cj.get("session_token", "")))
 	await _wait(func() -> bool: return host.closed, 2.0)
 	var gone := await _join_room(invite, HTTP_W)
 	var gj: Dictionary = gone.get("json", {})
 	_check(int(gone["status"]) == 410 and str(gj.get("error", "")) == "room_closed" and str(gj.get("reason", "")) == "host_left", "join after host left -> 410 room_closed reason host_left")
-	# 1v1 已满
+	# 1v1 full
 	var c2 := await _create(HTTP_W, "1v1")
 	var c2j: Dictionary = c2.get("json", {})
 	await _join_room(str(c2j.get("invite_token", "")), HTTP_W)
@@ -678,14 +671,14 @@ func _test_waiting_room_and_errors() -> void:
 	await _api(HTTP_W, "POST", "/api/rooms/%s/leave" % str(c2j.get("room_id", "")), null, str(c2j.get("session_token", "")))
 	var unknown := await _join_room("ee".repeat(32), HTTP_W)
 	_check(int(unknown["status"]) == 404 and _err_of(unknown) == "invite_not_found", "unknown / expired invite -> 404 invite_not_found")
-	# 未知房间 hello → room_not_found（终止，不是 unauthorized）
+	# hello for an unknown room gives room_not_found, which is final, not unauthorized
 	var ws := await _ws_open(WS_W)
 	ws.send({"t": "hello", "v": PROTO, "room_id": "0f".repeat(16), "session_token": "ab".repeat(32)})
 	await _wait(func() -> bool: return ws.closed, 2.0)
 	_check(str(ws.take("error").get("code", "")) == "room_not_found" and ws.closed, "hello for an unknown room -> error room_not_found, closed")
 
 
-# ---------------------------------------------------------------- 容量权重
+# --- Capacity weights
 
 func _test_capacity_weight() -> void:
 	var made: Array = []
@@ -706,7 +699,7 @@ func _test_capacity_weight() -> void:
 	_check(int(h.get("rooms", -1)) == 0, "capacity rooms closed")
 
 
-# ---------------------------------------------------------------- 排空端点
+# --- Drain endpoint
 
 func _make_keys() -> bool:
 	var dir := ProjectSettings.globalize_path(KEY_DIR)
@@ -734,7 +727,8 @@ func _remove_keys() -> void:
 			DirAccess.remove_absolute(str(p))
 
 
-# 用 ssh-keygen -Y sign 签名（与 drain_server.sh 相同的命名空间）；消息经临时文件走 stdin
+# Signs with ssh-keygen -Y sign in the namespace of drain_server.sh, feeding the message through
+# stdin.
 func _sign(message: String, key: String) -> String:
 	var msg := ProjectSettings.globalize_path(KEY_DIR).path_join("sign_msg")
 	var f := FileAccess.open(msg, FileAccess.WRITE)
@@ -756,7 +750,8 @@ static func _now_unix() -> int:
 	return int(Time.get_unix_time_from_system())
 
 
-# 构造并发送 drain 请求。signed_action 为签名所用 action（篡改测试时与 action 不同）
+# Builds and sends a drain request. signed_action is the action in the signature; tampering tests
+# make it differ.
 func _drain_req(port: int, action: String, ip: String, opts: Dictionary = {}) -> Dictionary:
 	var ts: int = int(opts.get("ts", _now_unix()))
 	var nonce := str(opts.get("nonce", _nonce()))
@@ -796,7 +791,7 @@ func _test_drain_endpoint(w) -> void:
 	_check(not w.manager.draining, "rejected requests never drain")
 	_check(not str(wrong.get("body", "")).contains("signers") and not str(missing.get("body", "")).contains("signers"), "401 body does not reveal the reason")
 
-	# 排空前：一个等待中的 2v2 房间、一个对战中的 1v1 房间
+	# Before draining: a waiting 2v2 room and a 1v1 in battle
 	var created := await _create(HTTP_W, "2v2")
 	var cj: Dictionary = created.get("json", {})
 	var waiting := await _ws_hello(WS_W, str(cj.get("room_id", "")), str(cj.get("session_token", "")))
@@ -829,7 +824,7 @@ func _test_drain_endpoint(w) -> void:
 	var t0: int = sim.tick
 	await _sleep(0.2)
 	_check(sim.tick > t0, "battle keeps running while draining")
-	# 对战中可以恢复（刷新 / 重开标签）
+	# Resuming works during the battle
 	var rs := await _resume(HTTP_W, str(p["guest_ticket"]))
 	var rsj: Dictionary = rs.get("json", {})
 	_check(int(rs["status"]) == 200, "resume into a playing room is allowed while draining")
@@ -850,21 +845,22 @@ func _test_drain_endpoint(w) -> void:
 	var c3 := await _create(HTTP_W, "1v1")
 	_check(int(c3["status"]) == 201, "create works again after undrain")
 	await _api(HTTP_W, "POST", "/api/rooms/%s/leave" % str(c3["json"].get("room_id", "")), null, str(c3["json"].get("session_token", "")))
-	# 限频：同一 IP 每分钟 10 次
+	# Limit: 10 requests per minute and IP
 	var statuses: Array = []
 	for i in 11:
 		var x := await _http(HTTP_W, "POST", "/api/admin/drain", {"Content-Type": "application/json", "X-Forwarded-For": "10.20.9.9"}, "{\"action\":\"drain\"}")
 		statuses.append(int(x["status"]))
 	_check(statuses.slice(0, 10).all(func(s): return s == 400) and int(statuses[10]) == 429, "drain endpoint rate limited per IP: %s" % [statuses])
 	_check(not w.manager.draining, "server not draining at the end")
-	# B-4：格式合法、签名无效的未鉴权洪泛（多 IP）不能挡住合法签名请求；验签异步，不阻塞主循环
+	# A flood of well-formed requests with invalid signatures from many IPs must not block a valid
+	# one; checks run asynchronously
 	var bogus: Array = []
 	for i in 24:
 		var ts := _now_unix()
 		var nonce := _nonce()
 		var sig := _sign("creature-arena-drain\ndrain\n%d\n%s\n" % [ts, nonce], wrong_key_path)
 		bogus.append({"ip": "10.30.%d.%d" % [i / 200, i % 200 + 1], "text": JSON.stringify({"action": "drain", "ts": ts, "nonce": nonce, "signature": sig})})
-	# 让每次验签慢 0.3 秒（包一层再调用真实 ssh-keygen），使队列确实会满
+	# Slow each check by 0.3 s with a wrapper around ssh-keygen, so that the queue really fills
 	var slow := ProjectSettings.globalize_path(KEY_DIR).path_join("slow_keygen.sh")
 	var sf := FileAccess.open(slow, FileAccess.WRITE)
 	sf.store_string("#!/bin/sh\nsleep 0.3\nexec ssh-keygen \"$@\"\n")
@@ -898,7 +894,7 @@ func _test_drain_endpoint(w) -> void:
 		if w.router.drain_auth._active.any(func(job): return not running.has(job)):
 			start_poll_ms.append(poll_ms)
 		_raw_progress(socks)
-		# 合法客户端按退避重试（drain_server.sh 用 5 / 10 / 20 秒，这里缩短为 0.4 秒）
+		# The valid client retries with back-off (5, 10, 20 s in drain_server.sh, 0.4 s here)
 		if legit_sock.is_empty() and legit_status != 200 and Time.get_ticks_msec() >= next_try:
 			legit_tries += 1
 			next_try = Time.get_ticks_msec() + 400
@@ -935,7 +931,7 @@ func _test_drain_endpoint(w) -> void:
 		(x["tcp"] as StreamPeerTCP).disconnect_from_host()
 	socks.clear()
 
-	# 自动失效：drain 超过 drain_max_seconds 未解除 → 自动恢复开房
+	# A drain that is not undone within drain_max_seconds ends by itself
 	w.manager.config["drain_max_seconds"] = 0.5
 	var dm := await _drain_req(HTTP_W, "drain", "10.20.0.10")
 	_check(int(dm["status"]) == 200 and w.manager.draining, "drain accepted (dead-man test)")
@@ -944,9 +940,9 @@ func _test_drain_endpoint(w) -> void:
 	w.manager.config["drain_max_seconds"] = 2700.0
 
 
-# ---------------------------------------------------------------- drain_server.sh
+# --- drain_server.sh
 
-# 以子进程运行 tools/ci/drain_server.sh，期间继续轮询服务端。返回 {code, output}
+# Runs tools/ci/drain_server.sh as a child process while polling the server. Returns {code, output}.
 func _run_drain_script(action: String, key_file: String, signers: String, timeout_s: int, limit: float, on_tick: Callable = Callable(), base_url: String = "", attempts: int = 6) -> Dictionary:
 	var dir := ProjectSettings.globalize_path(KEY_DIR)
 	var log_file := dir.path_join("drain_%d.log" % Time.get_ticks_usec())
@@ -973,7 +969,7 @@ func _run_drain_script(action: String, key_file: String, signers: String, timeou
 
 
 func _test_drain_script(s) -> void:
-	# 1) 有一场对战：脚本签名 → 排空 → 等对战自然结束 → 0
+	# 1) One battle: sign, drain, wait for its natural end, exit 0
 	stub_time_limit = 3.0
 	var p := await _setup_1v1(HTTP_S, WS_S, true)
 	stub_time_limit = 600.0
@@ -992,19 +988,19 @@ func _test_drain_script(s) -> void:
 	if ph.is_open():
 		_intent(ph, {"t": "leave"})
 		_intent(p["guest"], {"t": "leave"})
-	# 2) 超时：对战不结束 → undrain 并失败退出，比赛不中断
+	# 2) Timeout: the battle goes on, so undrain and exit with a failure
 	var q := await _setup_1v1(HTTP_S, WS_S, true)
 	var qh: WsClient = q["host"]
 	var r3 := await _run_drain_script("drain", key_path, signers_path, 2, 20.0)
 	_check(int(r3["code"]) != 0 and str(r3["output"]).contains("did not finish"), "drain_server.sh timeout -> exit non-zero (code %d)" % int(r3["code"]))
 	_check(not s.manager.draining and str(qh.last_room().get("state", "")) == "playing", "timeout undrains and leaves the match running")
-	# 3) deploy_signers 缺失 / 公钥不在其中：立即失败，不碰服务端
+	# 3) deploy_signers missing or without the key: fail at once without contacting the server
 	var r4 := await _run_drain_script("drain", key_path, signers_path + ".missing", 30, 10.0)
 	_check(int(r4["code"]) != 0 and str(r4["output"]).contains("deploy_signers") and str(r4["output"]).contains("missing"), "missing deploy_signers -> immediate failure with explanation")
 	var r5 := await _run_drain_script("drain", wrong_key_path, signers_path, 30, 10.0)
 	_check(int(r5["code"]) != 0 and str(r5["output"]).contains("not listed"), "CI key not in deploy_signers -> immediate failure")
 	_check(not s.manager.draining, "failed pre-checks never drained the server")
-	# 4) 服务端回 401：不退避重试，立即失败并说明
+	# 4) A 401 fails at once with an explanation, without retries
 	var saved: String = s.router.drain_auth.signers_path
 	s.router.drain_auth.signers_path = saved + ".gone"
 	var t401 := Time.get_ticks_msec()
@@ -1014,7 +1010,7 @@ func _test_drain_script(s) -> void:
 	var out6 := str(r6["output"])
 	_check(int(r6["code"]) != 0 and out6.contains("HTTP 401") and out6.count("HTTP 401") == 1 and not out6.contains("will retry") and ms401 < 4000, "server 401 -> no retry, explicit error (%d ms)" % ms401)
 	_check(not s.manager.draining, "401 never drained")
-	# 5) 429：按退避重试（这里每 IP 配额耗尽，2 次尝试后放弃）
+	# 5) A 429 is retried with back-off; the quota is used up here, so it gives up after 2 attempts
 	var saved_limit: int = s.router.drain_auth.per_ip_limit
 	s.router.drain_auth._hist["127.0.0.1"] = [Time.get_ticks_usec() / 1000000.0]
 	s.router.drain_auth.per_ip_limit = 1
@@ -1023,7 +1019,7 @@ func _test_drain_script(s) -> void:
 	s.router.drain_auth._hist.clear()
 	var out7 := str(r7["output"])
 	_check(int(r7["code"]) != 0 and out7.count("HTTP 429") == 2 and out7.contains("will retry") and out7.contains("failed after 2 attempts"), "server 429 -> bounded backoff retry, then fail")
-	# 6) 旧版服务端（无 draining 字段、protocol_version 2）：等 rooms == 0 再放行，超时失败
+	# 6) An old server without the draining field: wait for rooms == 0, fail on timeout
 	var legacy_dir := ProjectSettings.globalize_path(KEY_DIR).path_join("legacy")
 	DirAccess.make_dir_recursive_absolute(legacy_dir)
 	var hf := FileAccess.open(legacy_dir.path_join("healthz"), FileAccess.WRITE)
@@ -1048,7 +1044,7 @@ func _test_drain_script(s) -> void:
 	await _wait(func() -> bool: return qh.closed, 2.0)
 
 
-# ---------------------------------------------------------------- 服务器重启
+# --- Server restart
 
 func _test_restart(v) -> void:
 	var r := await _setup_1v1(HTTP_V, WS_V, false)
@@ -1074,7 +1070,7 @@ func _test_restart(v) -> void:
 	_check(not bool(h.get("draining", true)), "new process starts non-draining")
 
 
-# ---------------------------------------------------------------- 日志
+# --- Logs
 
 func _test_logs_v3() -> void:
 	var tickets := 0
@@ -1096,7 +1092,7 @@ func _test_logs_v3() -> void:
 	_check(drain_logged, "drain rejection reason logged server-side only")
 
 
-# 非阻塞的原始 HTTP POST（洪泛测试用）：返回 {tcp, sent, buf, done, status}
+# Non-blocking raw HTTP POST for the flood test. Returns {tcp, sent, buf, done, status}.
 func _raw_post(port: int, path: String, body: String, ip: String) -> Dictionary:
 	var tcp := StreamPeerTCP.new()
 	tcp.connect_to_host("127.0.0.1", port)

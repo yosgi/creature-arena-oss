@@ -1,19 +1,10 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const CoopCatalog := preload("res://server/coop_catalog.gd")
 const SaveStore := preload("res://scripts/progress/save_store.gd")
 const SMOG := "johto_magby_clear_smog"
 const WHEEL := "johto_magby_flame_wheel"
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -86,6 +77,4 @@ func _initialize() -> void:
 	check(kid.form_id == "magmar" and kid.identity_key == "magma_heat" and kid.max_hp - kid.hp == 36, "evolution preserves damage and restores Magmar's identity")
 	check(kid.move_ids.map(func(mid): return cfg.base_move_id(mid)) == ["canon_ember", "canon_will_o_wisp"] and kid.partner_skill_id == "canon_helping_hand", "Magmar keeps its original loadout")
 	check(sim.rules.find_signature_card("player", kid.id).get("move_id") == "canon_fire_blast", "Magmar unlocks the banked Fire Blast")
-	if failures == 0:
-		print("PASS test_johto_magby")
-	quit(failures)
+	finish("test_johto_magby")

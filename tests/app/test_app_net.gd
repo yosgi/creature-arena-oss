@@ -1,12 +1,9 @@
 extends SceneTree
 
-# 应用层联网部分的 headless 测试（不依赖真实服务器）：
-# /join/<token> 路径解析、命令行与凭证、room_api 响应解析与错误码 → 错误页文案、
-# battle_socket 的 hello / seq 单调 / ack / 重发 / 心跳 / 断线退避重连 / 按 welcome.last_seq 续号 / 等待快照、
-# play_card 时效作废（超时 / rate_limited）与 seq 不复用、关闭码 4000（席位被另一标签页顶替）终止不重连。
-# 协议 v3：席位 → side / team 映射、恢复票据存取（到期、按房间 / 票据删除）、新错误码
-#（room_not_found / ticket_invalid / server_draining / server_update）与 hello room_not_found 终止不重连。
-# 运行：godot --headless --path . -s res://tests/app/test_app_net.gd
+# Network parts of the app, without a real server: join links and credentials, room API responses
+# and error texts, seat mapping and resume tickets, and battle_socket (hello, increasing seq, ack
+# and resend, heartbeat, reconnect with back-off, expiry of plays). Close code 4000 (seat taken by
+# another tab) and room_not_found end the session without a reconnect.
 
 const Serde := preload("res://scripts/net/serde.gd")
 const WebBridge := preload("res://scripts/app/web_bridge.gd")
@@ -15,28 +12,13 @@ const Loc := preload("res://scripts/i18n/loc.gd")
 const AppErrors := preload("res://scripts/app/app_errors.gd")
 const RoomApi := preload("res://scripts/app/room_api.gd")
 const BattleSocket := preload("res://scripts/app/battle_socket.gd")
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
 const TOKEN := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 const TICKET := "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
 
 
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
-
-
-# 假传输层：脚本化就绪状态、记录发出的文本、注入入站消息
+# Fake transport with a scripted ready state that records sent texts and injects incoming messages
 class FakeTransport extends RefCounted:
 	var url := ""
 	var ready_state := 0
@@ -148,7 +130,7 @@ func _finish() -> void:
 		quit(1)
 
 
-# ---------------------------------------------------------------- 路径与设置
+# --- Paths and settings
 
 func _test_join_path() -> void:
 	_check(WebBridge.parse_join_token("/join/" + TOKEN) == TOKEN, "join path parsed")
@@ -162,7 +144,7 @@ func _test_join_path() -> void:
 	_check(WebBridge.parse_join_token("/join/" + TOKEN.substr(0, 60) + "zzzz") == "", "non-hex rejected")
 	_check(WebBridge.parse_join_token("/xjoin/" + TOKEN) == "", "prefix must match exactly")
 	_check(WebBridge.parse_join_token("/join/" + TOKEN + "?a=1") == "", "query is not part of pathname")
-	# 非 Web 平台：桥降级为内存存储，不访问 JavaScript
+	# Outside the web the bridge falls back to memory storage and never touches JavaScript
 	var bridge := WebBridge.new()
 	_check(not bridge.is_web(), "headless is not web")
 	_check(bridge.get_pathname() == "" and bridge.get_origin() == "", "desktop has no location")
@@ -183,16 +165,16 @@ func _test_settings() -> void:
 	_check(AppSettings.cmdline_value(args, "missing") == "", "missing cmdline value")
 	var bridge := WebBridge.new()
 	_check(AppSettings.resolve_server_url(bridge, args) == "https://example.test", "server override, trailing slash removed")
-	# data/client_config.json 配置了 api_base_url 时优先于桌面默认地址
+	# api_base_url from data/client_config.json wins over the desktop default
 	var configured := AppSettings.configured_api_base_url()
 	while configured.ends_with("/"):
 		configured = configured.substr(0, configured.length() - 1)
 	var expected_default := configured if configured != "" else "http://localhost:8080"
 	_check(AppSettings.resolve_server_url(bridge, PackedStringArray()) == expected_default, "desktop default server (%s)" % expected_default)
-	# 房间协议 v5（双人合作随机挑战）起协议版本为 5（data/server_config.json）
+	# The version comes from data/server_config.json
 	_check(AppSettings.protocol_version() == 6, "protocol version from server_config.json (%d)" % AppSettings.protocol_version())
 	_check(AppSettings.protocol_version() >= AppSettings.COOP_MIN_PROTOCOL, "server protocol supports co-op challenge (v5)")
-	# 席位 → side / team（契约第 3 节）
+	# Seat -> side and team (contract section 3)
 	_check(AppSettings.side_for_seat("s0", "1v1") == "player" and AppSettings.side_for_seat("s1", "1v1") == "opponent", "1v1 seat -> side")
 	_check(AppSettings.team_for_seat("s0", "1v1") == "A" and AppSettings.team_for_seat("s1", "1v1") == "B", "1v1 seat -> team")
 	var sides2: Array = []
@@ -216,13 +198,14 @@ func _test_settings() -> void:
 	_check(AppSettings.load_credentials(bridge).is_empty(), "credentials cleared")
 
 
-# ---------------------------------------------------------------- HTTP 响应
+# --- HTTP responses
 
 func _body(d: Dictionary) -> PackedByteArray:
 	return JSON.stringify(d).to_utf8_buffer()
 
 
-# 恢复票据：localStorage 键 creature_arena.resume；未过期才返回；过期顺带删除；删除可按房间 / 票据限定
+# Resume tickets in localStorage: only unexpired ones are returned, expired ones are deleted, and
+# deletion can be limited to a room or ticket.
 func _test_resume_ticket_storage() -> void:
 	var bridge := WebBridge.new()
 	var now := 1_800_000_000.0
@@ -241,7 +224,7 @@ func _test_resume_ticket_storage() -> void:
 	_check(AppSettings.load_resume_ticket(bridge, now).is_empty() and bridge.local_get(AppSettings.RESUME_KEY) == "", "corrupt ticket record dropped")
 	bridge.local_set(AppSettings.RESUME_KEY, JSON.stringify({"room_id": "r1", "resume_ticket": TICKET, "ws_url": "w", "expires_at": "soon"}))
 	_check(AppSettings.load_resume_ticket(bridge, now).is_empty(), "non-numeric expiry rejected")
-	# 按房间 / 票据限定删除：不误删另一房间或另一标签页换到的新票据
+	# Limited deletion leaves another room's ticket, or a newer one from another tab, alone
 	AppSettings.save_resume_ticket(bridge, {"room_id": "r2", "resume_ticket": "new-ticket", "ws_url": "w", "expires_at": now + 60.0})
 	AppSettings.clear_resume_ticket(bridge, "r1")
 	_check(not AppSettings.peek_resume_ticket(bridge).is_empty(), "clearing another room keeps this ticket")
@@ -252,7 +235,8 @@ func _test_resume_ticket_storage() -> void:
 	AppSettings.save_resume_ticket(bridge, {"room_id": "r3", "resume_ticket": TICKET, "ws_url": "w", "expires_at": now + 60.0})
 	AppSettings.clear_resume_ticket(bridge)
 	_check(bridge.local_get(AppSettings.RESUME_KEY) == "", "unconditional clear")
-	# 多席位：按 room_id + seat 区分；旧版单条记录可读；非法席位拒绝；最多 RESUME_MAX_RECORDS 条
+	# Tickets are kept per room_id and seat; an old single record is readable, invalid seats are
+	# refused and at most RESUME_MAX_RECORDS remain
 	AppSettings.save_resume_ticket(bridge, {"room_id": "r5", "seat": "s0", "resume_ticket": "t0", "ws_url": "w", "expires_at": now + 100.0})
 	AppSettings.save_resume_ticket(bridge, {"room_id": "r5", "seat": "s1", "resume_ticket": "t1", "ws_url": "w", "expires_at": now + 50.0})
 	AppSettings.save_resume_ticket(bridge, {"room_id": "r5", "seat": "s0", "resume_ticket": "t0b", "ws_url": "w", "expires_at": now + 120.0})
@@ -310,11 +294,11 @@ func _test_error_texts() -> void:
 	_check(AppErrors.describe("session_replaced")["title"] == "Opened in Another Tab", "replaced seat error page title")
 	_check(str(AppErrors.describe("some_new_code")["title"]) == Loc.t("error.unknown.title"), "unknown code falls back")
 	_check(not AppErrors.is_known("some_new_code"), "unknown code is not known")
-	# 切到中文：同一错误码给出中文文案，错误码本身不变
+	# In Chinese the same code has a Chinese text and stays unchanged itself
 	Loc.set_locale("zh_CN")
 	var zh := AppErrors.describe("session_replaced")
 	_check(str(zh["code"]) == "session_replaced" and str(zh["title"]) == "已在其他标签页打开", "error page title in Chinese")
-	# 服务器重启 / 排空的提示（交接文档要求的原文）
+	# Notice for a restarting or draining server
 	_check(str(AppErrors.describe("room_not_found")["title"]) == "房间已结束" and str(AppErrors.describe("room_not_found")["message"]).contains("房间已结束（服务器已更新或重启）"), "room_not_found -> room ended (server updated or restarted)")
 	_check(str(AppErrors.describe("ticket_invalid")["message"]).contains("房间已结束（服务器已更新或重启）"), "ticket_invalid mentions room ended")
 	_check(str(AppErrors.describe("server_draining")["message"]) == "服务器即将更新，请稍后再开房。", "server_draining prompt")
@@ -322,7 +306,7 @@ func _test_error_texts() -> void:
 	Loc.set_locale("en")
 
 
-# ---------------------------------------------------------------- BattleSocket
+# --- BattleSocket
 
 func _new_socket() -> RefCounted:
 	transports.clear()
@@ -355,7 +339,7 @@ func _cur() -> FakeTransport:
 	return transports[-1]
 
 
-# 打开传输层并完成 hello / welcome
+# Opens the transport and completes hello and welcome.
 func _go_online(s: RefCounted, last_seq: int, room_state: String = "both_joined") -> void:
 	var t := _cur()
 	t.ready_state = 1
@@ -403,7 +387,7 @@ func _test_socket_basic_flow() -> void:
 	_cur().push({"t": "ack", "seq": 2, "ok": false, "reason": "insufficient_pokeballs"})
 	s.update(0.016)
 	_check(acks.size() == 2, "duplicate ack ignored")
-	# ack 超时：按原 seq 重发
+	# Ack timeout: resend with the same seq
 	var before := _cur().sent.size()
 	s.update(s.ack_timeout + 0.1)
 	var resent := _cur().sent_messages().slice(before)
@@ -412,7 +396,7 @@ func _test_socket_basic_flow() -> void:
 		if str((m as Dictionary).get("t", "")) == "rematch":
 			rematch_resent = int((m as Dictionary)["seq"]) == 3
 	_check(rematch_resent, "unacked intent retransmitted with the same seq")
-	# 心跳
+	# Heartbeat
 	var pings := 0
 	for m in _cur().sent_messages():
 		if str((m as Dictionary).get("t", "")) == "ping":
@@ -428,7 +412,7 @@ func _test_socket_basic_flow() -> void:
 		if str((m as Dictionary).get("t", "")) == "ping":
 			pings += 1
 	_check(pings >= 1, "ping sent every interval")
-	# 快照 / 事件
+	# Snapshot and events
 	_cur().push({"t": "start", "seed_hidden": true, "config_version": 1, "tick_rate": 30})
 	_cur().push({"t": "events", "tick": 1, "events": [{"type": "early"}]})
 	_cur().push({"t": "snapshot", "tick": 2, "state": {"tick": 2, "units": {}}})
@@ -436,7 +420,7 @@ func _test_socket_basic_flow() -> void:
 	s.update(0.016)
 	_check(snapshots.size() == 1 and int(snapshots[0][0]) == 2, "snapshot delivered with tick")
 	_check(event_batches.size() == 1 and str((event_batches[0][1] as Array)[0]["type"]) == "hit", "events before start snapshot dropped, after delivered")
-	# 空闲超时：长时间无入站消息视为断线
+	# Idle timeout: a long silence counts as a disconnect
 	s.update(s.idle_timeout + 1.0)
 	_check(s.state == BattleSocket.State.WAITING_RETRY, "idle timeout -> reconnect wait")
 	s.close()
@@ -447,7 +431,8 @@ func _test_socket_basic_flow() -> void:
 
 func _test_socket_reconnect_resume() -> void:
 	var s := _new_socket()
-	# 本用例验证"已处理未确认"的重发路径：放宽出牌时效，使断线退避期间出牌不被作废（作废见专门用例）
+	# This case is about resending handled but unacknowledged plays, so keep them from expiring
+	# during the back-off
 	s.play_card_timeout = 60.0
 	s.open("ws://h:8081", "room1", "tok", 1)
 	_go_online(s, 0, "playing")
@@ -456,7 +441,7 @@ func _test_socket_reconnect_resume() -> void:
 	var a: int = s.send_play_card("opponent_c1", {})
 	var b: int = s.send_play_card("opponent_c2", {})
 	_check(a == 1 and b == 2, "seq 1, 2 sent")
-	# 断线：传输层关闭 → 指数退避
+	# Disconnect: exponential back-off
 	_cur().ready_state = 3
 	s.update(0.016)
 	_check(s.state == BattleSocket.State.WAITING_RETRY and reconnects.size() == 1, "closed transport -> waiting retry")
@@ -467,7 +452,7 @@ func _test_socket_reconnect_resume() -> void:
 	_check(transports.size() == 1, "no reconnect before backoff elapses")
 	s.update(s.backoff_base)
 	_check(transports.size() == 2, "reconnect after backoff")
-	# 第二次也失败 → 退避翻倍
+	# A second failure doubles the delay
 	_cur().ready_state = 3
 	s.update(0.016)
 	_check(reconnects.size() == 2 and is_equal_approx(float(reconnects[1][1]), s.backoff_base * 2.0), "second backoff doubles")
@@ -476,7 +461,7 @@ func _test_socket_reconnect_resume() -> void:
 	_cur().ready_state = 1
 	s.update(0.016)
 	_check(str(_cur().sent_messages()[0]["t"]) == "hello", "hello sent again on reconnect")
-	# 服务端已处理到 seq 2：两条都按原 seq 重发以取回缓存 ack，不判失败
+	# The server handled up to seq 2: both are resent with their seq to fetch the cached ack
 	var before := _cur().sent.size()
 	_cur().push({"t": "welcome", "seat": "guest", "side": "opponent", "last_seq": 2, "room": {"state": "playing"}})
 	_cur().push({"t": "events", "tick": 11, "events": [{"type": "stale"}]})
@@ -518,7 +503,7 @@ func _test_socket_reconnect_drops_unsent() -> void:
 	_cur().ready_state = 1
 	s.update(0.016)
 	var before := _cur().sent.size()
-	# 服务端只处理到 seq 2：seq 3 从未到达 → 本地判失败，不在重连后补发过期操作
+	# The server handled only seq 2: seq 3 never arrived, fails locally and is not sent late
 	_cur().push({"t": "welcome", "seat": "guest", "side": "opponent", "last_seq": 2, "room": {"state": "both_joined"}})
 	s.update(0.016)
 	var resent: Array = []
@@ -532,7 +517,7 @@ func _test_socket_reconnect_drops_unsent() -> void:
 
 
 func _test_socket_refresh_continues_seq() -> void:
-	# 页面刷新：新客户端从 seq 1 起步，但服务端已处理到 7 → 从 8 续号
+	# After a page reload a new client starts at 1, but the server handled 7, so it continues at 8
 	var s := _new_socket()
 	s.open("ws://h:8081", "room1", "tok", 1)
 	_go_online(s, 7)
@@ -558,7 +543,7 @@ func _test_socket_fatal_and_give_up() -> void:
 	s2.update(0.016)
 	_check(s2.is_online() and fatal.is_empty(), "rate_limited is not fatal")
 
-	# 服务器一直不可达：连续失败超过上限 → connection_lost
+	# Unreachable for too many attempts: connection_lost
 	var s3 := _new_socket()
 	s3.max_reconnect_attempts = 3
 	s3.open("ws://h:8081", "room1", "tok", 1)
@@ -572,14 +557,15 @@ func _test_socket_fatal_and_give_up() -> void:
 	for r in reconnects:
 		delays.append(float(r[1]))
 	_check(delays == [0.5, 1.0, 2.0], "exponential backoff 0.5 / 1 / 2")
-	# 连接超时（一直停在 CONNECTING）
+	# Connection timeout while CONNECTING
 	var s4 := _new_socket()
 	s4.open("ws://h:8081", "room1", "tok", 1)
 	s4.update(s4.connect_timeout + 0.5)
 	_check(s4.state == BattleSocket.State.WAITING_RETRY, "connect timeout -> retry")
 
 
-# N7：play_card 待确认超过 play_card_timeout 即作废，不重发；迟到的 ack 不再上报；seq 不复用。幂等意图照常重发。
+# An unacknowledged play_card expires after play_card_timeout: no resend, a late ack is ignored, its
+# seq is never reused. Idempotent intents are resent as usual.
 func _test_socket_play_card_timeout() -> void:
 	var s := _new_socket()
 	s.open("ws://h:8081", "room1", "tok", 1)
@@ -597,7 +583,8 @@ func _test_socket_play_card_timeout() -> void:
 	_check(_cur().sent_of_type("play_card").size() == 1, "voided play_card never retransmitted")
 	var readies := _cur().sent_of_type("ready")
 	_check(readies.size() == 2 and int(readies[1]["seq"]) == 2, "idempotent ready still retransmitted with the same seq")
-	# 服务端其实执行了 seq 1：迟到的 ok:true 不再上报（本地已提示过一次），以后续快照为准
+	# The server did execute seq 1: the late ok is not reported again and the next snapshot is the
+	# truth
 	_cur().push({"t": "ack", "seq": 1, "ok": true, "reason": ""})
 	_cur().push({"t": "ack", "seq": 2, "ok": true, "reason": ""})
 	s.update(0.016)
@@ -607,14 +594,15 @@ func _test_socket_play_card_timeout() -> void:
 	s.update(0.016)
 	_check(acks.size() == 2, "repeated late ack still swallowed")
 	_check(s.send_play_card("opponent_c2", {}) == 3, "next play_card takes a fresh seq")
-	# 及时确认的出牌不受时效影响
+	# A play acknowledged in time is unaffected
 	_cur().push({"t": "ack", "seq": 3, "ok": true, "reason": ""})
 	s.update(0.016)
 	s.update(2.0)
 	_check(acks.size() == 3 and acks[2] == [3, true, "", "play_card"], "timely play_card ack delivered normally, no later timeout")
 
 
-# N7：收到 error rate_limited（被丢弃的消息不回 ack）→ 立即作废全部待确认出牌；幂等意图保留重发。
+# After rate_limited the dropped message gets no ack, so all pending plays expire at once;
+# idempotent intents stay.
 func _test_socket_rate_limited_voids_play_cards() -> void:
 	var s := _new_socket()
 	s.open("ws://h:8081", "room1", "tok", 1)
@@ -636,7 +624,7 @@ func _test_socket_rate_limited_voids_play_cards() -> void:
 	_check(s.send_play_card("opponent_c3", {}) == 4, "voided seqs not reused")
 
 
-# N7：断线等待期间出牌同样到期作废；重连后不补发；续号不回退到已发出的 seq。
+# Plays also expire while offline, are not sent after the reconnect, and numbering never goes back.
 func _test_socket_play_card_expires_while_offline() -> void:
 	var s := _new_socket()
 	s.open("ws://h:8081", "room1", "tok", 1)
@@ -650,14 +638,15 @@ func _test_socket_play_card_expires_while_offline() -> void:
 	_check(transports.size() == 2, "reconnect attempt started")
 	s.update(1.0)
 	_check(acks.size() == 2 and str(acks[0][2]) == "timeout" and str(acks[1][2]) == "timeout", "pending play_cards expire while offline")
-	# 服务端处理过 seq 1（未处理 2）：作废的出牌不按原 seq 重发；下一个 seq 为 3 而不是 2
+	# The server handled seq 1 but not 2: the expired play is not resent and the next seq is 3
 	_go_online(s, 1, "playing")
 	_check(_cur().sent_of_type("play_card").is_empty(), "voided play_cards not resent after reconnect")
 	_check(acks.size() == 2, "no extra disconnected failure for already-voided play_cards")
 	_check(s.next_seq == 3, "next seq never rewinds below already-sent numbers (%d)" % s.next_seq)
 
 
-# N5：服务端以 4000 / "replaced" 关闭（同一凭证在另一标签页上线）→ 终止，不重连；其他关闭码照常重连。
+# Close code 4000 "replaced" (the credentials came online in another tab) ends the session; other
+# codes reconnect.
 func _test_socket_session_replaced() -> void:
 	var s := _new_socket()
 	s.open("ws://h:8081", "room1", "tok", 1)
@@ -672,7 +661,7 @@ func _test_socket_session_replaced() -> void:
 	s.update(60.0)
 	_check(transports.size() == 1 and not s.is_reconnecting(), "no reconnect after being replaced")
 	_check(s.send_ready(false) == -1, "no intents after being replaced")
-	# 4000 发生在鉴权阶段也终止
+	# 4000 during authentication ends it too
 	var s2 := _new_socket()
 	s2.open("ws://h:8081", "room1", "tok", 1)
 	_cur().ready_state = 1
@@ -681,7 +670,7 @@ func _test_socket_session_replaced() -> void:
 	_cur().ready_state = 3
 	s2.update(0.016)
 	_check(fatal == ["session_replaced"] and s2.state == BattleSocket.State.CLOSED, "4000 before welcome is also terminal")
-	# 其他关闭码（如服务器重启 1001、异常断开 -1）仍然重连
+	# Other codes (restart 1001, abnormal -1) still reconnect
 	var s3 := _new_socket()
 	s3.open("ws://h:8081", "room1", "tok", 1)
 	_go_online(s3, 0)
@@ -691,8 +680,8 @@ func _test_socket_session_replaced() -> void:
 	_check(fatal.is_empty() and s3.state == BattleSocket.State.WAITING_RETRY, "non-4000 close still reconnects")
 
 
-# 协议 v3：hello 收到 room_not_found（服务器重启后房间不存在）→ 终止不重连；room_closed 的 reason 记录下来；
-# welcome 带出 team / mode。
+# room_not_found after hello, as after a server restart, ends the session. The reason of room_closed
+# is kept, and welcome provides team and mode.
 func _test_socket_v3_room_end() -> void:
 	var s := _new_socket()
 	s.open("ws://h:8081", "room1", "tok", 3)
@@ -703,7 +692,7 @@ func _test_socket_v3_room_end() -> void:
 	_check(fatal == ["room_not_found"] and s.state == BattleSocket.State.CLOSED, "hello room_not_found is terminal")
 	s.update(120.0)
 	_check(transports.size() == 1 and reconnects.is_empty() and lost == 0, "no reconnect loop after room_not_found")
-	# 对战中服务器重启：断线 → 重连 → hello room_not_found → 终止
+	# Server restart during a battle: disconnect, reconnect, room_not_found, end
 	var s2 := _new_socket()
 	s2.open("ws://h:8081", "room1", "tok", 3)
 	_go_online(s2, 0, "playing")
@@ -718,14 +707,14 @@ func _test_socket_v3_room_end() -> void:
 	s2.update(0.016)
 	s2.update(120.0)
 	_check(fatal == ["room_not_found"] and transports.size() == 2 and s2.state == BattleSocket.State.CLOSED, "restart mid-match ends without endless reconnecting")
-	# room_closed 带 reason（部署排空）
+	# room_closed with a reason (deployment draining)
 	var s3 := _new_socket()
 	s3.open("ws://h:8081", "room1", "tok", 3)
 	_go_online(s3, 0)
 	_cur().push({"t": "error", "code": "room_closed", "reason": "server_update", "message": "Room is closed."})
 	s3.update(0.016)
 	_check(fatal == ["room_closed"] and s3.fatal_reason == "server_update", "room_closed reason kept (%s)" % s3.fatal_reason)
-	# welcome 的 team / mode
+	# team and mode from welcome
 	var s4 := _new_socket()
 	s4.open("ws://h:8081", "room1", "tok", 3)
 	_cur().ready_state = 1

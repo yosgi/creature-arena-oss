@@ -1,17 +1,8 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const SaveStore := preload("res://scripts/progress/save_store.gd")
 const CoopCatalog := preload("res://server/coop_catalog.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -91,6 +82,4 @@ func _initialize() -> void:
 	sim.apply_status(ally, "stun", 1.3, rival.id)
 	sim.summon_partner("player", model.id, 5.0)
 	check(not ally.has_status("stun") and ally.has_status("defense_up_1"), "Conversion 2 clears control and raises allied Defense")
-	if failures == 0:
-		print("PASS test_johto_porygon2")
-	quit(failures)
+	finish("test_johto_porygon2")

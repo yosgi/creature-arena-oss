@@ -1,15 +1,10 @@
 extends SceneTree
 
-# 单人进度服务（随机 AI 挑战，docs/v6_contract.md 第 5 节）的 headless 测试：
-# - 新档三档难度都能开战；begin_pve 先写盘再返回（seq / run_id / 种子 / 敌队 / 避开上一场模板）；写盘失败不开战（save_failed）。
-# - 恢复：同难度原样返回同一场（刷新后同种子 / 同敌队）；换难度 = 放弃旧场（abandons +1，旧场不能再结算）；abandon_pve。
-# - 结算：只认本服务签发的 run_id 与绑定的本地战斗核心实例；未结束 / 伪造 / 未绑定被拒；失败局清空 active_run（losses +1）
-#   不给印记；同一 run_id 只结算一次（重复调用、刷新后、存档已结算的序号）；写入失败可重试且只发一次；
-#   本标签上一次写入已落盘但未确认 → 重试时补报一次。
-# - 概率接口（egg_odds / next_egg_odds）、统计、待展示奖励、图鉴三态、编队、设置同步。
-# - 单写者：Web Locks（非写者不能开战）；存储租约兜底（P-5 远期租约无效、P-7 重新成为写者后保留并补结算待重试的对局）。
-# 对手生成用测试替身 StubRules（与 PveRules 静态接口相同）与内嵌的遭遇数据，不依赖 data/pve_encounters.json。
-# 运行：godot --headless --path . -s res://tests/progress/test_progress_service.gd
+# The solo progress service (docs/v6_contract.md, section 5): starting, resuming, abandoning and
+# settling random challenges, odds, statistics, rewards waiting to be shown, dex states, teams and
+# settings. A match is saved before it starts, only a run issued here and bound to its battle can be
+# settled, and only once. Also covers the single writer by Web Locks or storage lease. StubRules and
+# built-in encounters replace PveRules and pve_encounters.json.
 
 const ProgressService := preload("res://scripts/progress/progress_service.gd")
 const Backends := preload("res://scripts/progress/storage_backends.gd")
@@ -18,25 +13,11 @@ const EggRules := preload("res://scripts/progress/egg_rules.gd")
 const WriterLock := preload("res://scripts/progress/writer_lock.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
 
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
-
-
-# PveRules 的测试替身（静态接口相同）：run_seed 按契约公式；pick 在该难度 weight_solo > 0 的模板里按 seed 取模，可避开上一场模板
+# Stand-in for PveRules: run_seed follows the contract, pick takes the seed modulo the solo
+# templates and can avoid the last one
 class StubRules extends RefCounted:
 	const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 	const QUALITY := {"easy": 0, "normal": 1, "hard": 2}
@@ -178,7 +159,7 @@ func _next_id() -> String:
 	return "%032x" % id_counter
 
 
-# 进行中的一场在内容更新（权重变化）后恢复：仍是签发时的模板，不靠重抽换对手（评审 R1-2）
+# A match resumed after a content update keeps its template instead of drawing a new opponent.
 func _test_resume_after_content_update() -> void:
 	var real_rules: Script = load("res://scripts/progress/pve_rules.gd")
 	var loaded: Dictionary = real_rules.load_data()
@@ -195,7 +176,7 @@ func _test_resume_after_content_update() -> void:
 	var b: Dictionary = svc.begin_pve("hard")
 	var tid: String = str((b["encounter"] as Dictionary).get("template_id", ""))
 	_check(bool(b["ok"]) and tid != "", "real rules: hard run issued (%s)" % tid)
-	# 内容更新：把原模板权重调到极小，其余调大（重抽几乎一定换模板）
+	# Give the old template a tiny weight, so that a redraw would almost certainly change it
 	var changed: Dictionary = (loaded["data"] as Dictionary).duplicate(true)
 	for t in changed["templates"]:
 		var td: Dictionary = t
@@ -252,7 +233,7 @@ func _sim(svc, run_id: String, team: String = "A") -> OutcomeSim:
 	return s
 
 
-# 开一场并以 team 结束结算；返回 settle_pve 的结果（附 run_id）
+# Plays one match that ends in favour of team. Returns settle_pve's result with run_id.
 func _play(svc, difficulty: String, team: String = "A") -> Dictionary:
 	var b: Dictionary = svc.begin_pve(difficulty)
 	if not bool(b.get("ok", false)):
@@ -262,7 +243,7 @@ func _play(svc, difficulty: String, team: String = "A") -> Dictionary:
 	return r
 
 
-# 所有已发奖胜场 = 3 × 胜场换来的蛋 + 当前印记；待计品质分长度 = 印记
+# Rewarded wins = 3 x eggs from wins + marks, and one pending quality per mark.
 func _invariant(doc: Dictionary) -> bool:
 	var wins := 0
 	for d in doc["pve_stats"]:
@@ -270,7 +251,7 @@ func _invariant(doc: Dictionary) -> bool:
 	return wins == 3 * (doc["eggs"] as Array).size() + int(doc["egg_marks"]) and (doc["pending_win_quality"] as Array).size() == int(doc["egg_marks"])
 
 
-# ---------------------------------------------------------------- 签发
+# --- Issuing encounters
 
 func _test_begin_new_save() -> void:
 	var mem = Backends.MemoryBackend.new()
@@ -287,15 +268,15 @@ func _test_begin_new_save() -> void:
 		var enc: Dictionary = b["encounter"]
 		_check(enc == StubRules.pick(ENCOUNTERS, d, "solo", int(b["seed"]), "") and str(enc["difficulty"]) == d and (enc["solo"]["team"] as Array).size() == 3, "%s: encounter = PveRules.pick(seed) (%s)" % [d, enc.get("template_id", "")])
 		_check(b["player_team"] == svc.get_team(), "%s: returns the saved team" % d)
-		# 先写盘：存储里已有这一场
+		# Saved first: the storage already has this match
 		var disk: Dictionary = JSON.parse_string(str(mem.data[SaveStore.MAIN_KEY]))
 		_check(str(disk["active_run"]["run_id"]) == str(b["run_id"]) and int(disk["active_run"]["seq"]) == seq and str(disk["active_run"]["seed"]) == str(b["seed"]) and int(disk["pve_run_seq"]) == seq, "%s: active run persisted before returning (seed stored as exact text)" % d)
 		_check(str(svc.data()["last_template"][d]) == str(enc["template_id"]), "%s: last template remembered" % d)
-	# 换难度时上一场记为放弃
+	# A new difficulty counts the previous match as abandoned
 	var stats: Dictionary = svc.pve_stats()
 	_check(int(stats["easy"]["abandons"]) == 1 and int(stats["normal"]["abandons"]) == 1 and int(stats["hard"]["abandons"]) == 0 and int(svc.data()["pve_settled_seq"]) == 2, "switching difficulty abandons the previous run (%s)" % [stats])
 	_check(str(svc.begin_pve("insane")["error"]) == "bad_difficulty" and str(svc.begin_pve("")["error"]) == "bad_difficulty", "unknown difficulty rejected")
-	# 没有可用遭遇
+	# No usable encounter
 	var empty = ProgressService.new(Backends.MemoryBackend.new(), null, Callable(), _next_id)
 	empty.pve_rules = StubRules
 	empty.pve_data = {"templates": []}
@@ -307,7 +288,7 @@ func _test_begin_new_save() -> void:
 	no_rules._pve_rules_tried = true
 	no_rules.load_progress()
 	_check(str(no_rules.begin_pve("easy")["error"]) == "no_encounter", "rules unavailable -> no_encounter")
-	# 写盘失败不开战
+	# A failed write starts no battle
 	var mem2 = Backends.MemoryBackend.new()
 	var s2 = _service(mem2)
 	mem2.fail_writes = "quota_exceeded"
@@ -315,7 +296,7 @@ func _test_begin_new_save() -> void:
 	_check(not bool(f["ok"]) and str(f["error"]) == "save_failed" and str(f["save_error"]) == "quota_exceeded" and str(f["run_id"]) == "" and s2.data()["active_run"] == null, "write failure -> save_failed, no run (%s)" % [f])
 	mem2.fail_writes = ""
 	_check(bool(s2.begin_pve("easy")["ok"]), "begin works again after storage recovers")
-	# 同难度连续两场不重复模板
+	# Two matches in a row at one difficulty use different templates
 	var s3 = _service()
 	var prev := ""
 	var all_diff := true
@@ -329,7 +310,7 @@ func _test_begin_new_save() -> void:
 	_check(all_diff, "same difficulty never repeats the previous template")
 
 
-# ---------------------------------------------------------------- 恢复与放弃
+# --- Resume and abandon
 
 func _test_resume_and_abandon() -> void:
 	var mem = Backends.MemoryBackend.new()
@@ -341,7 +322,7 @@ func _test_resume_and_abandon() -> void:
 	_check(int(svc.data()["revision"]) == rev, "resume writes nothing")
 	var run: Dictionary = svc.active_run()
 	_check(str(run["run_id"]) == str(b["run_id"]) and str(run["difficulty"]) == "normal" and run["encounter"] == b["encounter"] and str(run["started_at_utc"]).ends_with("Z"), "active_run() describes the run with its encounter")
-	# 刷新：同一场、同种子、同敌队；旧的绑定失效，可重新绑定新的核心实例
+	# Reload: same match, seed and team; the old binding is void and a new battle can be bound
 	var fresh = _service(mem)
 	var r2: Dictionary = fresh.begin_pve("normal")
 	_check(bool(r2["resumed"]) and str(r2["run_id"]) == str(b["run_id"]) and int(r2["seed"]) == int(b["seed"]) and r2["encounter"] == b["encounter"], "after reload the same run (seed + enemy) resumes")
@@ -352,7 +333,7 @@ func _test_resume_and_abandon() -> void:
 	_sims.append(sim2)
 	_check(fresh.bind_battle(str(r2["run_id"]), sim2), "resuming again (left mid-battle) allows a new core instance")
 	_check(str(fresh.settle_pve(str(r2["run_id"]), sim1)["error"]) == "not_verified", "the old instance can no longer settle")
-	# 结算前另一档：旧场放弃，不能再结算
+	# Another difficulty before settling abandons the match, which can no longer be settled
 	var other: Dictionary = fresh.begin_pve("easy")
 	_check(bool(other["ok"]) and not bool(other["resumed"]) and int(fresh.pve_stats()["normal"]["abandons"]) == 1, "other difficulty: old run abandoned")
 	var late: Dictionary = fresh.settle_pve(str(r2["run_id"]), sim2)
@@ -365,7 +346,7 @@ func _test_resume_and_abandon() -> void:
 	_check(not fresh.bind_battle(str(other["run_id"]), sim3) and str(fresh.settle_pve(str(other["run_id"]), sim3)["error"]) == "unknown_battle", "abandoned run id is dead")
 	var rev2: int = int(fresh.data()["revision"])
 	_check(bool(fresh.abandon_pve()["ok"]) and int(fresh.data()["revision"]) == rev2, "abandon without a run writes nothing")
-	# 进行中的放弃序号永不重开：伪造回旧的 active_run 也会被清理
+	# A number once abandoned never reopens, even when an old active_run is forged
 	var settled: int = int(fresh.data()["pve_settled_seq"])
 	fresh.store.transact(func(doc: Dictionary) -> Dictionary:
 		doc["active_run"] = {"run_id": str(other["run_id"]), "seq": settled, "difficulty": "easy", "seed": "1", "template_id": "e_bugs", "started_at_utc": "2026-10-20T00:00:00Z"}
@@ -373,7 +354,7 @@ func _test_resume_and_abandon() -> void:
 	_check(fresh.data()["active_run"] == null, "a settled seq is never reopened")
 
 
-# ---------------------------------------------------------------- 结算
+# --- Settlement
 
 func _test_settle_rules() -> void:
 	var mem = Backends.MemoryBackend.new()
@@ -404,7 +385,7 @@ func _test_settle_rules() -> void:
 	_check(shown.size() == 1 and shown[0]["source_id"] == "pve:" + rid and shown[0]["kind"] == "pve"
 		and shown[0]["quality"] == 2 and shown[0]["dex_form"] == discovery and shown[0]["mark_gained"], "both rewards are queued after one write")
 	_check(svc.take_unshown_rewards().is_empty(), "rewards displayed once")
-	# 刷新后：旧 run_id 报告已结算，不再发奖
+	# After a reload the old run id is reported as settled without another reward
 	var fresh = _service(mem)
 	var after: Dictionary = fresh.settle_pve(rid, OutcomeSim.new())
 	_check(bool(after["ok"]) and bool(after["already"]) and bool(after["won"]) and fresh.egg_marks() == 1, "after refresh the old run reports already settled (%s)" % [after])
@@ -455,7 +436,7 @@ func _test_settle_failure_retry() -> void:
 	var dup: Dictionary = svc.settle_pve(rid, sim)
 	_check(bool(dup["already"]) and not bool(dup["mark_gained"]) and svc.egg_marks() == 1, "retry cannot double-grant")
 	_check(svc.retry_unsettled().is_empty(), "nothing left to retry")
-	# 备份失败（主键回滚）→ 重试只发一次
+	# The backup fails and the main key is rolled back: a retry rewards once
 	var b2: Dictionary = svc.begin_pve("hard")
 	var sim2 := _sim(svc, str(b2["run_id"]))
 	mem.fail_keys[SaveStore.BACKUP_KEY] = "write_failed"
@@ -466,7 +447,7 @@ func _test_settle_failure_retry() -> void:
 	var again: Dictionary = svc.settle_pve(str(b2["run_id"]), sim2)
 	_check(bool(again["ok"]) and bool(again["mark_gained"]) and svc.egg_marks() == 2 and not svc.notices.has("merged"), "retry after backup failure grants once (%s)" % [again])
 	_check((svc.data()["rewarded_run_ids"] as Array).count("pve:" + str(b2["run_id"])) == 1 and str(mem.data[SaveStore.MAIN_KEY]) == str(mem.data[SaveStore.BACKUP_KEY]), "no duplicate record, main and backup consistent")
-	# 失败局写入失败也可重试（只记一次 losses）
+	# A defeat can be retried too and counts one loss
 	var b3: Dictionary = svc.begin_pve("normal")
 	var sim3 := _sim(svc, str(b3["run_id"]), "B")
 	mem.fail_writes = "write_failed"
@@ -478,8 +459,8 @@ func _test_settle_failure_retry() -> void:
 		and retry.size() == 1 and retry[0]["mark_gained"] and not retry[0]["egg"].is_empty(), "loss retry awards the third mark and egg exactly once")
 
 
-# 读回校验失败（读回内容被篡改，回滚判定"主键不是本次写入"而不动它）：主存档已是本次写入 →
-# 重试时以它为准补报一次（mark_gained），之后才是 already
+# The read-back differs, so the rollback leaves the main key alone although it holds this write: a
+# retry reports the reward once (mark_gained), and only then "already".
 func _test_unconfirmed_write_replay() -> void:
 	var mem = Backends.MemoryBackend.new()
 	var svc = _service(mem)
@@ -498,7 +479,7 @@ func _test_unconfirmed_write_replay() -> void:
 	_check(svc.take_unshown_rewards().size() == 1, "the replayed win is announced once")
 
 
-# ---------------------------------------------------------------- 概率与统计
+# --- Odds and statistics
 
 func _test_odds_and_stats() -> void:
 	var svc = _service()
@@ -515,7 +496,7 @@ func _test_odds_and_stats() -> void:
 	_check(st == {"easy": {"wins": 1, "losses": 0, "abandons": 0}, "normal": {"wins": 0, "losses": 1, "abandons": 0}, "hard": {"wins": 1, "losses": 0, "abandons": 0}}, "pve_stats counts wins / losses (%s)" % [st])
 
 
-# ---------------------------------------------------------------- 图鉴 / 编队 / 设置
+# --- Pokédex, team and settings
 
 func _test_dex_states() -> void:
 	var svc = _service()
@@ -572,10 +553,10 @@ func _test_settings_sync() -> void:
 	_check(bool(svc.update_settings({"language": "zh_CN", "sfx_volume": 0.4, "muted": false})["ok"]) and int(svc.data()["revision"]) == rev + 1, "unchanged settings cause no write")
 
 
-# ---------------------------------------------------------------- 对抗 review 回归（服务层）
+# --- Service regressions
 
 func _test_review_regressions() -> void:
-	# 待展示奖励持久化，刷新后仍会展示；展示后确认清除
+	# Rewards waiting to be shown survive a reload and are cleared once shown
 	var mem = Backends.MemoryBackend.new()
 	var svc = _service(mem)
 	var w: Dictionary = _play(svc, "normal")
@@ -583,7 +564,8 @@ func _test_review_regressions() -> void:
 	var shown: Array = reload.take_unshown_rewards()
 	_check(shown.size() == 1 and str((shown[0] as Dictionary)["source_id"]) == "pve:" + str(w["run_id"]) and str((shown[0] as Dictionary)["difficulty"]) == "normal", "unannounced reward survives refresh (%s)" % [shown])
 	_check(_service(mem).take_unshown_rewards().is_empty(), "acknowledged reward not shown again")
-	# 存档被其他标签替换（导入了别的谱系）→ 放弃本局结果，不可重试
+	# Another tab replaced the save with another lineage: the result is dropped and cannot be
+	# retried
 	var mem2 = Backends.MemoryBackend.new()
 	var p1 = _service(mem2)
 	var other = _service()
@@ -596,7 +578,7 @@ func _test_review_regressions() -> void:
 	var rf: Dictionary = p1.settle_pve(str(b["run_id"]), sim)
 	_check(not bool(rf["ok"]) and str(rf["error"]) == "save_replaced" and not bool(rf["retryable"]) and not p1.has_unsettled() and p1.notices.has("replaced"), "settle in a replaced save aborted (%s)" % [rf])
 	_check(_service(mem2).egg_marks() == 0, "no mark written into the replaced save")
-	# 另一页放弃 / 结束了这一场：胜利不能再记（run_closed，不可重试）
+	# Another page ended this match: the win no longer counts (run_closed, no retry)
 	var mem3 = Backends.MemoryBackend.new()
 	var a = _service(mem3)
 	var ba: Dictionary = a.begin_pve("hard")
@@ -607,7 +589,7 @@ func _test_review_regressions() -> void:
 		return {})
 	var closed: Dictionary = a.settle_pve(str(ba["run_id"]), sa)
 	_check(not bool(closed["ok"]) and str(closed["error"]) == "run_closed" and not bool(closed["retryable"]) and a.egg_marks() == 0, "win for a run closed elsewhere -> run_closed, nothing granted")
-	# 默认只接受本地战斗核心 battle_sim.gd 的实例
+	# By default only instances of battle_sim.gd are accepted
 	var strict = ProgressService.new(Backends.MemoryBackend.new(), null, Callable(), _next_id)
 	strict.pve_rules = StubRules
 	strict.pve_data = ENCOUNTERS.duplicate(true)
@@ -618,14 +600,14 @@ func _test_review_regressions() -> void:
 	var BattleSim := load("res://scripts/battle/battle_sim.gd")
 	var core = BattleSim.new(BattleConfig.load_default(), 5)
 	_check(strict.bind_battle(str(bs["run_id"]), core), "real BattleSim instance accepted")
-	# 已在别的标签展示（确认）过的奖励，合并时不会被加回；别的标签新得的未展示奖励保留
+	# A reward shown in another tab is not added back by a merge, and that tab's new rewards stay
 	var mem4 = Backends.MemoryBackend.new()
 	var t1 = _service(mem4)
 	_play(t1, "easy")
 	var stale = _service(mem4)
 	_check(t1.take_unshown_rewards().size() == 1, "tab A shows and acknowledges the reward")
 	_check(bool(stale.set_team(["squirtle", "charmander", "bulbasaur"])["ok"]) and (stale.data()["unannounced_rewards"] as Array).is_empty(), "acknowledged reward not re-added by the merge")
-	# 错误码 / 提示类型的双语文案（界面文案由界面实现方维护：缺失只提示，不判失败）
+	# Texts for error codes and notices; missing ones are only reported here
 	var missing: Array = []
 	var groups := {
 		"progress.save.error.": SaveStore.WRITE_ERRORS + ProgressService.SETTLE_ERRORS + ["no_pending_import"],
@@ -642,7 +624,7 @@ func _test_review_regressions() -> void:
 		print("NOTE: i18n keys still missing in data/i18n/progress.json (owned by the UI agent): %s" % [missing])
 
 
-# ---------------------------------------------------------------- 单写者（Web Locks / 存储租约）
+# --- Single writer (Web Locks or storage lease)
 
 func _test_single_writer_lock() -> void:
 	var mem = Backends.MemoryBackend.new()
@@ -695,14 +677,15 @@ func _test_lease_fallback() -> void:
 	b.poll(0.2)
 	_check(not b.is_writer() and b.is_waiting_for_other_tab() and not a.store.exclusive_writer, "lease: second tab waits; soft lease never exclusive")
 	_play(a, "easy")
-	# 写者停止续期 → 租约过期后另一标签接手，原标签写入被门挡下
+	# The writer stops renewing: after the lease expires another tab takes over and this one's
+	# writes are blocked
 	now[0] += 20
 	b.poll(0.1)
 	ms[0] += 200
 	b.poll(0.2)
 	_check(b.is_writer() and b.egg_marks() == 1, "lease: takeover after expiry, reloads the save")
 	_check(str(a.set_team(["squirtle", "charmander", "bulbasaur"])["error"]) == "other_tab_active" and not a.is_writer(), "lease: old writer detects the lost lease before writing")
-	# P-5：远期租约（到期时间远超 LEASE_SECONDS）视为无效，可被接手
+	# A lease far beyond LEASE_SECONDS is invalid and can be taken over
 	var mem5 = Backends.MemoryBackend.new()
 	mem5.write(WriterLock.LeaseLock.LEASE_KEY, JSON.stringify({"tab": "ghost", "until": now[0] + 365 * 86400}))
 	var c = mk.call("c", mem5)
@@ -712,7 +695,8 @@ func _test_lease_fallback() -> void:
 	var lease := WriterLock.LeaseLock.new(mem5, "probe", func() -> int: return now[0], func() -> int: return ms[0])
 	mem5.write(WriterLock.LeaseLock.LEASE_KEY, JSON.stringify({"tab": "ghost", "until": now[0] + WriterLock.LeaseLock.LEASE_SECONDS}))
 	_check(lease.state() == "waiting", "P-5: a normal live lease still blocks")
-	# P-7：对战中租约短暂丢失（另一页接手又关闭）→ 结算返回可重试，重新成为写者后自动补结算，且只发一次
+	# The lease is lost for a while during a battle: settling is retryable, and becoming the writer
+	# again settles it once
 	var mem7 = Backends.MemoryBackend.new()
 	var d = mk.call("d", mem7)
 	ms[0] += 200
@@ -720,7 +704,7 @@ func _test_lease_fallback() -> void:
 	_activate_existing(d)
 	var run: Dictionary = d.begin_pve("hard")
 	var sim := _sim(d, str(run["run_id"]))
-	# 另一标签抢到租约（d 后台未续期）
+	# Another tab takes the lease while d is in the background
 	now[0] += 20
 	var e = mk.call("e", mem7)
 	ms[0] += 200
@@ -728,7 +712,7 @@ func _test_lease_fallback() -> void:
 	_check(e.is_writer(), "P-7: other tab took the lease")
 	var lost: Dictionary = d.settle_pve(str(run["run_id"]), sim)
 	_check(not bool(lost["ok"]) and str(lost["error"]) == "other_tab_active" and bool(lost["retryable"]) and d.has_unsettled(), "P-7: settle while not writer -> retryable, kept (%s)" % [lost])
-	# e 关闭（不再续期）→ d 重新成为写者：保留待结算对局并自动补结算
+	# e closes and d becomes the writer again: the waiting match is settled automatically
 	now[0] += 20
 	d.poll(0.1)
 	ms[0] += 200
@@ -737,7 +721,7 @@ func _test_lease_fallback() -> void:
 	var dup: Dictionary = d.settle_pve(str(run["run_id"]), sim)
 	_check(bool(dup["ok"]) and bool(dup["already"]) and d.egg_marks() == 1, "P-7: no double grant afterwards")
 	_check(d.take_unshown_rewards().size() == 1, "P-7: the auto-settled win is announced in the hub")
-	# 未结束的对局在重新成为写者后仍可结算（_pending 保留）
+	# An unfinished match can still be settled after becoming the writer again
 	var run2: Dictionary = d.begin_pve("easy")
 	var sim2 := OutcomeSim.new()
 	_sims.append(sim2)
@@ -756,7 +740,8 @@ func _test_lease_fallback() -> void:
 	sim2.is_over = true
 	var late: Dictionary = d.settle_pve(str(run2["run_id"]), sim2)
 	_check(d.is_writer() and bool(late["ok"]) and bool(late["mark_gained"]) and d.egg_marks() == 2, "P-7: battle bound before the lease loss still settles after regaining (%s)" % [late])
-	# 单标签长时间未轮询（如对战中）：租约过期但无人接手 → 写入时直接续上
+	# A single tab that did not poll for long: the lease expired, but nobody took it, so a write
+	# renews it
 	var mem2 = Backends.MemoryBackend.new()
 	var solo_svc = mk.call("solo", mem2)
 	ms[0] += 200
@@ -768,7 +753,7 @@ func _test_lease_fallback() -> void:
 	_check(bool(solo_svc.settle_pve(str(r["run_id"]), s)["ok"]), "lease: lone tab keeps writing after a long un-polled battle")
 
 
-# 真实 PveRules（其他实现方的脚本，存在时）：同一套签发 / 恢复流程
+# The same flow with the real PveRules.
 func _test_real_rules() -> void:
 	if not ResourceLoader.exists(ProgressService.PVE_RULES_PATH):
 		print("NOTE: pve_rules.gd not present; real-rules check skipped")

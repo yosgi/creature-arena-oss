@@ -32,7 +32,7 @@ func _run() -> void:
 	arena.set_viewer_side("player")
 	hud.setup(sim, "player")
 	hud.set_arena_view(arena)
-	# 共用键盘时牌面写真正的键，换回手柄又写 A / B / X / Y。
+	# With a shared keyboard the cards show the real keys; back on a pad they show A, B, X, Y.
 	hud.pad_input({"hint": "", "names": {"a": "K", "lb": "U"}})
 	_check(hud._pad_name("a") == "K" and hud._pad_name("lb") == "U" and hud._pad_name("x") == "X", "keyboard key names")
 	hud.pad_input({"hint": "", "names": {}})
@@ -79,7 +79,8 @@ func _run() -> void:
 	_check(requests.size() == 2 and requests[1][1] == {"unit_id":"player_2"}, "X explicitly selects teammate three")
 	_check(str(sim.active["player"]) == "player_2", "teammate three enters instead of one")
 	_check(not hud._pad_swap_open(), "selection menu closes after success")
-	# 键位跟着牌的种类走：只剩护盾时护盾仍在 B、A 空着；护盾排在哪一格都一样，其他牌用 X、Y。
+	# Buttons follow the kind of card, whatever its slot: a lone shield stays on B and leaves A
+	# empty.
 	var cards := func(kinds: Array) -> Dictionary:
 		hud.fake_hand = []
 		for i in kinds.size():

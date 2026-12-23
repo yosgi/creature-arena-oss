@@ -1,29 +1,24 @@
 extends RefCounted
 
-# 画面 / HUD 开发用的 v3 mock sim：鸭子类型模拟 docs/battle_contract.md（v3 节 + 仍有效的 v2 约定）中 BattleSim 的公开字段与方法。
-# 不是战斗规则实现：单位按路点走位、用小技能互相攻击（非追踪投射物，碰撞边界 / 敌方在场单位 / 木桶），
-# 伙伴助战（计时、伙伴技能 volley / dash / guard / heal、退场与冷却）、进化（阶段倍率、保持 HP 比例）、
-# 状态（atk_up / def_up / slow / regen / burn / mark / taunt）、木桶（预警 → 落地 → 受击 → 破坏奖励）、
-# 自动绝招（满级 + 手动优先窗口后用同一张牌）、废牌回收，按配置粗略推进；出牌走契约中的校验顺序、拒绝原因与事件。
-# 开关：
-#   auto_battle       单位自动走位与攻击（false 时只推进时间、资源、计时与预警）
-#   scripted          演示脚本：双方每 demo_cycle 秒按时间点演示伙伴 / 进化 / 木桶 / 绝招 / 换人 / 场地技能
-#   natural_resources 精灵球与抽牌自然增长、绝招自然蓄力
-#   barrels_enabled   按配置间隔空投木桶
-#   auto_signature    满级主战在手动优先窗口后自动释放绝招
-#   partner_ai        伙伴在助战约 1.8 秒后自动使用伙伴技能
-#   opponent_script   [{time, def_id, target, side?}]：相对开局秒数，对手（缺省 opponent / 2v2 为 b1）按时打出（缺卡缺球时自动补齐）
-# 席位与队伍（docs/progression_2v2_contract.md 第 1 节）：构造第 4 个参数 match 为空 = 1v1（player / opponent）；
-#   default_match_2v2() = 2v2（a1、a2 为 A 队在下方，b1、b2 为 B 队在上方）。提供 mode、sides、team_of、teammates、enemy_sides、
-#   team_sides、partner_of_team（每队同时最多 1 只伙伴）、card_targets、winner_team；同队技能 / 投射物 / 绝招不伤队友。
-# 测试辅助：give_card / grant_signature / set_pokeballs / clear_hand / force_end / settle / summon_partner /
-#           evolve_unit / spawn_barrel / damage_barrel / apply_status / use_partner_skill / use_skill。
-# v5（docs/v5_contract.md 第 1 节，仅表现层需要的部分）：每席位常驻换人牌 "<side>_swap"（手牌第一张、打出不移除、不进抽牌池、
-#   不回收，同席位手动换人最短间隔 cards.swap.min_interval → swap_cooldown）；随机手牌上限 3（get_side_state 增加
-#   random_hand_count / swap_cooldown）；状态为 {id: {time_left, stacks}}，按 statuses 定义叠层（status_applied 带 stacks，
-#   新增 status_stacks_changed），控制（paralysis / sleep / stun）与守住（protect：免伤害与新状态，伤害事件 amount 0 + protected）；
-#   damage.critical（独立 RNG，crit_up 层数提高几率；force_crit_next 测试用）；进化保留已损 HP、单位 visual_scale / radius；
-#   伙伴 5 秒 / 召回 18 秒 / 伤害 ×0.8 / 抽牌进度 ×0.5。配置缺 v5 字段时由 _apply_v5_defaults 补上样例招式与状态。
+# Mock of the public BattleSim interface (docs/battle_contract.md) for view and HUD work.
+# It is not a rule implementation: units follow waypoints and trade untracked projectiles, while
+# partners, evolution, statuses, barrels and signatures advance roughly by the config. Plays use the
+# contract's validation order, rejection reasons and events. Switches:
+#   auto_battle       units move and attack; when false only time, resources and telegraphs advance
+#   scripted          demo script: each demo_cycle shows partners, evolution, barrels, signatures and swaps
+#   natural_resources poké balls and signature charge grow on their own
+#   barrels_enabled   drops barrels at the configured interval
+#   auto_signature    a final-stage fighter fires its signature after the manual window
+#   partner_ai        partners use their skill about 1.8 s after arriving
+#   opponent_script   [{time, def_id, target, side?}]: plays by the opponent (b1 in 2v2)
+# An empty match is a 1v1. default_match_2v2() puts a1 and a2 (team A) at the bottom, b1 and b2
+# (team B) at the top; a team has at most one partner and never hurts its own units.
+# Test hooks: give_card / grant_signature / set_pokeballs / clear_hand / force_end / settle /
+#   summon_partner / evolve_unit / spawn_barrel / damage_barrel / apply_status /
+#   use_partner_skill / use_skill.
+# Each seat keeps a persistent swap card "<side>_swap" as its first card, limited by swap_cooldown.
+# Statuses are {id: {time_left, stacks}}. Criticals use their own RNG. When the config lacks the
+# newer sections, _apply_v5_defaults fills in sample moves and statuses.
 
 const TICK_RATE := 30
 const ROAM_SPEED := 95.0
@@ -37,7 +32,7 @@ var elapsed: float = 0.0
 var units: Dictionary = {}
 var teams: Dictionary = {}
 var active: Dictionary = {}
-var partner: Dictionary = {}         # side -> 伙伴 unit id（2v2 每队同时最多 1 只，见 partner_of_team）
+var partner: Dictionary = {}  # side -> partner unit id; a 2v2 team shares one, see partner_of_team
 var barrels: Array = []
 var terrain: String = "neutral"
 var terrain_time_left: float = 0.0
@@ -46,12 +41,12 @@ var telegraphs: Array = []
 var is_over: bool = false
 var winner: String = ""
 var end_reason: String = ""
-# 契约 v4（docs/progression_2v2_contract.md 第 1 节）
+# Seats and teams
 var mode: String = "1v1"
 var sides: Array[String] = []
 var winner_team: String = ""
-# v7：快照顶层 zones（[{id, owner_id, side, position, radius, time_left, duration, affects, vfx, type}]）；mock 不生成，测试 / 演示直接写入。
-# 设为 null 可模拟没有该字段的旧核心快照。
+# Snapshot zones: [{id, owner_id, side, position, radius, time_left, duration, affects, vfx, type}].
+# The mock never creates any; tests write them. Null imitates a snapshot without the field.
 var zones = []
 
 var auto_battle: bool = true
@@ -60,13 +55,13 @@ var natural_resources: bool = true
 var barrels_enabled: bool = true
 var auto_signature: bool = true
 var partner_ai: bool = true
-var damage_scale: float = 0.1       # 小技能每击约扣目标最大 HP 的比例
+var damage_scale: float = 0.1  # Share of the target's max HP removed by one skill hit
 var signature_damage_scale: float = 0.3
 var demo_cycle: float = 20.0
 var barrel_first_delay: float = 2.0
 var opponent_script: Array = []
-var crit_enabled: bool = true        # 自然暴击（独立 RNG，不影响抽牌 / 木桶随机流）
-var force_crit_next: bool = false    # 下一次伤害必定暴击（测试 / 演示）
+var crit_enabled: bool = true  # Natural criticals, on their own RNG so they do not shift draws or barrels
+var force_crit_next: bool = false  # The next hit is critical
 
 var _events: Array = []
 var _acc: float = 0.0
@@ -85,7 +80,7 @@ var _sides: Dictionary = {}          # side -> {pokeballs, pokeball_progress, dr
 var _rng := RandomNumberGenerator.new()
 var _team: Dictionary = {}           # side -> "A" | "B"
 var _crit_rng := RandomNumberGenerator.new()
-var _last_swap: Dictionary = {}      # side -> 上次手动换人的 elapsed
+var _last_swap: Dictionary = {}  # side -> elapsed time of the last manual swap
 
 
 class MockConfig extends RefCounted:
@@ -153,7 +148,6 @@ class MockUnit extends RefCounted:
 	var signature_charge: float = 0.0
 	var signature_cooldown: float = 0.0
 	var shield_time_left: float = 0.0
-	# v3
 	var evolution_stage: int = 1
 	var max_evolution_stage: int = 1
 	var is_partner: bool = false
@@ -161,11 +155,11 @@ class MockUnit extends RefCounted:
 	var partner_skill_used: bool = false
 	var partner_cooldown: float = 0.0
 	var partner_skill_id: String = ""
-	var statuses: Dictionary = {}        # v5：status id -> {time_left, stacks}
+	var statuses: Dictionary = {}        # status id -> {time_left, stacks}
 	var signature_ready_time: float = 0.0
 	var visual_scale: float = 1.0
 	var base_radius: float = 18.0
-	# v7（docs/v7_unite_contract.md 第 2 节，仅表现层需要的字段）：姿态、移动画像、个性状态（计数 {id: {n, t}}）
+	# Identity fields the view reads: stance, movement profile and state (counters {id: {n, t}})
 	var stance: String = ""
 	var move_style: String = ""
 	var identity_state: Dictionary = {}
@@ -183,8 +177,8 @@ class MockUnit extends RefCounted:
 		return float(hp) / float(maxi(1, max_hp))
 
 
-# battle_config.json 只定义皮卡丘与御三家；默认阵容若含只在 roster / 个性层定义的宝可梦，
-# 从合并后的配置补进 creatures，连同其招式（含进化形态的换招），否则 mock 单位没有招式。
+# battle_config.json defines only Pikachu and the starters. Team members defined in the roster or
+# identity layers are copied from the merged config with their moves, or the mock would have none.
 static func _fill_layered_team_creatures(d: Dictionary) -> void:
 	var creatures: Dictionary = d.get("creatures", {})
 	var moves: Dictionary = d.get("moves", {})
@@ -211,8 +205,8 @@ static func _fill_layered_team_creatures(d: Dictionary) -> void:
 					moves[str(mid)] = (merged["moves"][str(mid)] as Dictionary).duplicate(true)
 
 
-# match 为空 = 旧版 1v1（player / opponent，队伍取 config.teams）；否则按契约 {mode, seats: [{side, team, roster}]}，
-# 2v2 缺省席位见 default_match_2v2()。
+# An empty match is a 1v1 with teams from config.teams; otherwise {mode, seats: [{side, team,
+# roster}]}.
 func _init(rng_seed: int = 1, start_elapsed: float = 0.0, config_data: Dictionary = {}, p_match: Dictionary = {}) -> void:
 	_rng.seed = rng_seed
 	_crit_rng.seed = rng_seed * 7919 + 13
@@ -294,7 +288,7 @@ func _init(rng_seed: int = 1, start_elapsed: float = 0.0, config_data: Dictionar
 		_send_in(side, str((teams[side] as Array)[0]))
 	var draw_cfg: Dictionary = config.section("resources").get("draw", {})
 	for side: String in sides:
-		# v5：常驻换人牌固定为手牌第一张（不占随机手牌上限）
+		# The persistent swap card is always first and does not count towards the random hand limit
 		var sw := _make_swap_card(side)
 		((_sides[side] as Dictionary)["hand"] as Array).insert(0, sw)
 		_emit({"type": "card_drawn", "side": side, "card": sw.duplicate(), "reason": "start"})
@@ -302,7 +296,7 @@ func _init(rng_seed: int = 1, start_elapsed: float = 0.0, config_data: Dictionar
 			_draw_card(side, "start")
 
 
-# ---------------------------------------------------------------- 契约接口
+# --- BattleSim interface
 
 func advance(delta: float) -> void:
 	_acc += delta
@@ -343,7 +337,7 @@ func get_on_field_units(side: String) -> Array:
 	return out
 
 
-# 存活、benched、非伙伴的队员
+# Living bench members that are not partners.
 func get_bench_units(side: String) -> Array:
 	var out: Array = []
 	for uid in teams.get(side, []):
@@ -353,7 +347,8 @@ func get_bench_units(side: String) -> Array:
 	return out
 
 
-# 可被伙伴牌指定的队员 id（存活、benched、不在召回冷却）；本队已有伙伴时为空
+# Members a partner card may summon: alive, benched, not on recall cooldown. Empty while the team
+# has one.
 func get_partner_targets(side: String) -> Array:
 	var out: Array = []
 	if _team_partner_id(side) != "":
@@ -364,13 +359,13 @@ func get_partner_targets(side: String) -> Array:
 	return out
 
 
-# 1v1 为对方席位；2v2 为第一个敌方席位（旧接口兼容）
+# The opposing seat, or the first enemy seat in 2v2.
 func other_side(side: String) -> String:
 	var e := enemy_sides(side)
 	return str(e[0]) if not e.is_empty() else ""
 
 
-# ---------------------------------------------------------------- 契约 v4：席位与队伍
+# --- Seats and teams
 
 static func default_match_2v2() -> Dictionary:
 	return {"mode": "2v2", "seats": [
@@ -420,7 +415,7 @@ func _team_partner_id(side: String) -> String:
 	return partner_of_team(team_of(side))
 
 
-# 出生点：1v1 用 arena.spawns，2v2 用 arena.spawns_2v2（核心尚未提供时用 mock 缺省点：A 队在下方左右、B 队在上方）
+# Uses arena.spawns or arena.spawns_2v2, with mock positions when the config has none.
 func _spawn_of(side: String) -> Array:
 	var arena_cfg: Dictionary = config.section("arena")
 	if mode == "2v2":
@@ -432,9 +427,9 @@ func _spawn_of(side: String) -> Array:
 	return (arena_cfg.get("spawns", {}) as Dictionary).get(side, [240, 300])
 
 
-# 卡牌目标查询（契约 v4，与核心 card_rules.card_targets 一致）：[{unit_id, creature_id, stage, ok, reason}]。
-# swap / partner = 本席位全部非主战队员（倒地 reason = "fainted"，其余 ok / reason 与 can_play_card 一致，助战中的伙伴不可换上）；
-# shield = 主战；evolve = 主战并附 next_stage / max_stage；signature = 所属单位并附 move_id。
+# Target rows [{unit_id, creature_id, stage, ok, reason}], matching card_rules.card_targets: swap
+# and partner list every bench member of the seat, shield the active unit, evolve the active unit
+# with next_stage and max_stage, signature the owner with move_id.
 func card_targets(side: String, card_id: String) -> Array:
 	var c := _find_card(side, card_id)
 	var out: Array = []
@@ -498,7 +493,7 @@ func get_side_state(side: String) -> Dictionary:
 	}
 
 
-# 同席位两次手动换人的剩余间隔（秒）
+# Seconds until this seat may swap by hand again.
 func swap_cooldown_left(side: String) -> float:
 	if not _last_swap.has(side):
 		return 0.0
@@ -519,7 +514,8 @@ func get_card_cost(card_id: String, side: String) -> int:
 	return int(config.card(str(c["def_id"])).get("cost", 0))
 
 
-# 校验顺序（契约）：battle_over → card_not_in_hand → unknown_card → 场上状态 → insufficient_pokeballs → invalid_target
+# Contract order: battle_over, card_not_in_hand, unknown_card, field state, insufficient_pokeballs,
+# invalid_target.
 func can_play_card(side: String, card_id: String, target: Dictionary = {}) -> Dictionary:
 	var cost := get_card_cost(card_id, side)
 	var res := {"ok": false, "reason": "", "cost": cost}
@@ -618,7 +614,7 @@ func _play(side: String, card_id: String, target: Dictionary, auto: bool) -> boo
 	var s: Dictionary = _sides[side]
 	var cost: int = 0 if free_auto else int(check["cost"])
 	if str(c["kind"]) == "swap":
-		_last_swap[side] = elapsed       # 常驻换人牌：不移除，记录间隔
+		_last_swap[side] = elapsed  # The persistent swap card stays in hand; only the interval starts
 	else:
 		(s["hand"] as Array).erase(c)
 	if cost > 0:
@@ -651,11 +647,11 @@ func _play(side: String, card_id: String, target: Dictionary, auto: bool) -> boo
 	return true
 
 
-# ---------------------------------------------------------------- 测试辅助
+# --- Test hooks
 
 func give_card(side: String, def_id: String) -> Dictionary:
 	if def_id == "swap":
-		# 常驻换人牌每席位只有一张：已在手中则直接返回（不产生抽牌事件）
+		# A seat has only one swap card: return the existing one without a draw event
 		for existing in (_sides[side] as Dictionary)["hand"]:
 			if str((existing as Dictionary)["kind"]) == "swap":
 				return existing
@@ -690,7 +686,7 @@ func set_pokeballs(side: String, n: int) -> void:
 		_emit({"type": "pokeballs_changed", "side": side, "pokeballs": n, "delta": n - before, "reason": "natural"})
 
 
-# 清空手牌；v5 常驻换人牌保留（keep_swap = false 时也清掉，模拟旧核心）
+# Clears the hand. keep_swap = false also removes the swap card, like a sim that has none.
 func clear_hand(side: String, keep_swap: bool = true) -> void:
 	var hand: Array = (_sides[side] as Dictionary)["hand"]
 	var i := 0
@@ -705,7 +701,7 @@ func force_end(win: String, reason: String = "knockout") -> void:
 	_end(win, reason)
 
 
-# 跳过入场：在场单位（含伙伴）立即可行动（测试用）
+# Skips the entrance so every unit on the field, partners included, can act.
 func settle() -> void:
 	for side: String in sides:
 		for u in [get_active_unit(side), get_partner_unit(side)]:
@@ -746,7 +742,7 @@ func evolve_unit(uid: String) -> void:
 	var stages: Array = (c.get("evolution", {}) as Dictionary).get("stages", [])
 	var next := u.evolution_stage + 1
 	var st: Dictionary = stages[next - 1] if stages.size() >= next else {}
-	# v5：保留已损失的 HP 点数；体型与半径按阶段
+	# Evolution keeps the HP already lost
 	var lost: int = u.max_hp - u.hp
 	u.max_hp = roundi(float(u.base_max_hp) * float(st.get("hp_mult", 1.0)))
 	u.hp = clampi(u.max_hp - lost, 1, u.max_hp)
@@ -774,7 +770,7 @@ func evolve_unit(uid: String) -> void:
 		"auto_signature_unlocked": next >= u.max_evolution_stage, "max_hp": u.max_hp, "hp": u.hp})
 
 
-# 立即生成一个木桶；land_now 时跳过预警
+# Drops a barrel now; land_now skips the telegraph.
 func spawn_barrel(pos: Vector2, land_now: bool = false) -> Dictionary:
 	var cfg: Dictionary = config.section("barrels")
 	var warn: float = float(cfg.get("warning", 1.0))
@@ -801,7 +797,7 @@ func apply_status(uid: String, status: String, duration: float, source_id: Strin
 		_apply_status(u, status, duration, source_id, move_id)
 
 
-# ---------------------------------------------------------------- 每 tick
+# --- Per tick
 
 func step() -> void:
 	if is_over:
@@ -856,7 +852,7 @@ func _emit(ev: Dictionary) -> void:
 	_events.append(ev)
 
 
-# ---------------------------------------------------------------- 卡牌与资源
+# --- Cards and resources
 
 func _make_card(side: String, def_id: String, owner: MockUnit = null) -> Dictionary:
 	var s: Dictionary = _sides[side]
@@ -890,7 +886,7 @@ func _signature_card(u: MockUnit) -> Dictionary:
 	return {}
 
 
-# 随机手牌数（不含常驻换人牌与专属绝招牌）
+# Cards that count towards the hand limit: neither the swap card nor a signature.
 func _normal_count(side: String) -> int:
 	var n := 0
 	for c in (_sides[side] as Dictionary)["hand"]:
@@ -950,7 +946,8 @@ func _draw_card(side: String, reason: String) -> void:
 	_emit({"type": "card_drawn", "side": side, "card": c.duplicate(), "reason": reason})
 
 
-# 永久失效牌回收：swap / partner（再无存活后备）、evolve（存活队员都已最终阶段）
+# Recycles dead cards: swap and partner without a living bench, evolve once all are at their final
+# stage.
 func _recycle_dead_cards() -> void:
 	var refund: float = float(config.card("draw_rules").get("recycle_draw_progress", 0.5))
 	for side: String in sides:
@@ -989,7 +986,7 @@ func _step_resources(dt: float) -> void:
 			unit.signature_cooldown = maxf(0.0, unit.signature_cooldown - dt)
 		elif natural_resources and unit.is_on_field() and unit.state != "entering" and unit.signature_charge < 1.0:
 			_add_signature_charge(unit, dt / maxf(0.1, float(scfg.get("charge_seconds", 30.0))))
-	# 专属牌生成以来的秒数（手动优先窗口）
+	# Seconds since the signature card appeared, for the manual window
 	for uid in units:
 		var uu: MockUnit = units[uid]
 		if not _signature_card(uu).is_empty():
@@ -1035,7 +1032,8 @@ func _swap_in_progress(side: String) -> bool:
 	return a == null or a.state == "entering"
 
 
-# 满级主战：专属牌在手且超过手动优先窗口仍未打出 → 有目标时自动打出同一张牌
+# A final-stage fighter plays its own signature card once the manual window ends and a target
+# exists.
 func _step_auto_signature(_dt: float) -> void:
 	if not auto_signature:
 		return
@@ -1056,7 +1054,7 @@ func _step_auto_signature(_dt: float) -> void:
 		_play(side, str(card["card_id"]), {"point": foe.position}, true)
 
 
-# ---------------------------------------------------------------- 演示脚本
+# --- Demo script
 
 func _run_demo_script() -> void:
 	if mode == "2v2":
@@ -1072,12 +1070,13 @@ func _run_demo_script() -> void:
 	_once("o_shield_%d" % r, cycle >= 4.2, func() -> void: _force_play("opponent", "shield", {}))
 	_once("p_sig_%d" % r, cycle >= 5.0, func() -> void: _force_signature("player"))
 	_once("p_evolve_%d" % r, cycle >= 6.4, func() -> void: _force_evolve("player"))
-	# 满级后给出专属牌但不手动打出：展示"即将自动释放"倒计时，窗口结束后自动释放
+	# Hold the card back to show the countdown until it fires by itself
 	_once("p_grant_%d" % r, cycle >= 7.0, func() -> void: _grant_active_signature("player"))
 	_once("barrel_hit_%d" % r, cycle >= 8.0, func() -> void: _hit_any_barrel("player", 18))
 	_once("o_field_%d" % r, cycle >= 9.0, func() -> void: _force_field("opponent"))
 	_once("barrel_break_%d" % r, cycle >= 9.8, func() -> void: _hit_any_barrel("player", 999))
-	# 对手起手绝招后 0.6 秒换人 → 绝招取消（施放者不可行动时顺延重试到 14 秒）
+	# The opponent swaps 0.6 s into its signature, which cancels it; retried until 14 s if the
+	# caster is busy
 	if cycle >= 12.0 and cycle < 14.0 and not _script_done.has("o_sig2_%d" % r):
 		if _force_signature("opponent"):
 			_script_done["o_sig2_%d" % r] = true
@@ -1092,8 +1091,8 @@ func _run_demo_script() -> void:
 	_once("barrel2_%d" % r, cycle >= 17.5, func() -> void: spawn_barrel(Vector2(320, 260)))
 
 
-# 2v2 演示（a1 视角为"本人"）：两队各一只伙伴、双方进化、敌我同时有绝招预警（敌 b2、队友 a2、敌 b1 + 换人取消）、
-# 本人满级后的自动绝招倒计时、木桶、场地技能、换人与护盾。
+# 2v2 demo seen from a1: a partner per team, evolutions, telegraphs from both sides, one cancelled
+# by a swap, the automatic signature countdown, a barrel, field skills, swaps and shields.
 func _run_demo_script_2v2() -> void:
 	var rel := elapsed - _start_elapsed
 	var cycle := fmod(rel, demo_cycle)
@@ -1125,7 +1124,7 @@ func _run_demo_script_2v2() -> void:
 	_once("a2_shield_%d" % r, cycle >= 17.0, func() -> void: _force_play("a2", "shield", {}))
 
 
-# 演示：每轮换一个伙伴目标（让 volley / dash / guard / heal 轮流出现）
+# Picks another partner each round so that every skill kind appears.
 func _partner_pick(side: String, r: int) -> Dictionary:
 	var cands := get_partner_targets(side)
 	if cands.is_empty():
@@ -1155,7 +1154,7 @@ func _once(key: String, cond: bool, fn: Callable) -> void:
 		fn.call()
 
 
-# 补齐卡与球后打出（演示用）；当前状态不可打出时跳过（不制造拒绝事件）
+# Supplies the card and balls, then plays. Skips impossible plays to avoid rejection events.
 func _force_play(side: String, def_id: String, target: Dictionary) -> void:
 	var card: Dictionary = {}
 	for c in (_sides[side] as Dictionary)["hand"]:
@@ -1176,7 +1175,7 @@ func _force_evolve(side: String) -> void:
 	if u == null:
 		return
 	if u.evolution_stage >= u.max_evolution_stage:
-		# 演示循环：满级后重置阶段，让每一轮都能看到进化
+		# Start over so that every round shows an evolution
 		u.evolution_stage = 1
 		u.max_hp = u.base_max_hp
 		u.hp = mini(u.hp, u.max_hp)
@@ -1224,9 +1223,9 @@ func _force_signature(side: String) -> bool:
 	return play_card(side, str(card["card_id"]), {"point": foe.position})
 
 
-# ---------------------------------------------------------------- 绝招
+# --- Signature moves
 
-# 契约：circle 中心 = 目标点（超出 range 截到 range）；line 起点 = 施放者位置，方向指向目标点，长度 = range。
+# Contract: a circle is centred on the target point, clamped to range; a line starts at the caster.
 func _start_signature(u: MockUnit, move_id: String, point: Vector2) -> void:
 	var m: Dictionary = config.move(move_id)
 	var shape: String = str(m.get("shape", "circle"))
@@ -1324,7 +1323,7 @@ func _enemy_telegraph_at(u: MockUnit) -> Dictionary:
 	return {}
 
 
-# ---------------------------------------------------------------- 木桶
+# --- Barrels
 
 func _step_barrels(dt: float) -> void:
 	var cfg: Dictionary = config.section("barrels")
@@ -1383,12 +1382,12 @@ func _damage_barrel(bd: Dictionary, amount: int, source_id: String, side: String
 			_add_draw_progress(side, amt, "barrel")
 
 
-# ---------------------------------------------------------------- 状态
+# --- Statuses
 
 func _apply_status(u: MockUnit, status: String, duration: float, source_id: String, move_id: String = "") -> void:
 	if status == "" or not u.is_alive():
 		return
-	# 守住：免疫他人施加的新状态
+	# Protect blocks new statuses from others
 	if u.statuses.has("protect") and source_id != u.id and source_id != "":
 		return
 	var def: Dictionary = config.status(status)
@@ -1440,7 +1439,7 @@ func _step_statuses(dt: float) -> void:
 				"max_hp": u.max_hp, "effectiveness": 1.0, "terrain_multiplier": 1.0, "shielded": false, "status": "burn"})
 
 
-# ---------------------------------------------------------------- 场地与单位
+# --- Field and units
 
 func _set_terrain(t: String, by_side: String, duration: float, by_unit: String = "") -> void:
 	terrain = t
@@ -1520,14 +1519,14 @@ func _forced_swap(side: String) -> void:
 	var cur: String = str(active[side])
 	var next := get_swap_target(side)
 	if next == "" and str(partner.get(side, "")) != "":
-		# 只剩伙伴：伙伴结束助战并成为主战（不重置位置）
+		# The partner becomes the active unit where it stands
 		var pid: String = str(partner[side])
 		_return_partner(side, "promoted")
 		active[side] = pid
 		_emit({"type": "unit_swapped", "side": side, "out_id": cur, "in_id": pid, "forced": true})
 		return
 	if next == "":
-		# 演示循环：全队倒下后复活全部
+		# Revive everybody to keep the demo running
 		for uid in teams[side]:
 			var u: MockUnit = units[uid]
 			u.hp = u.max_hp
@@ -1544,7 +1543,7 @@ func _waypoints(u: MockUnit) -> Array:
 	else:
 		wps = [Vector2(320, 150), Vector2(150, 190), Vector2(240, 220), Vector2(100, 120), Vector2(370, 200)]
 	if mode == "2v2":
-		# 2v2：同队两名玩家各占左右半区，减少重叠
+		# Teammates take the left and right halves to reduce overlap
 		var x0 := 60.0 if u.side.ends_with("1") else 270.0
 		var shifted2: Array = []
 		for p in wps:
@@ -1559,7 +1558,7 @@ func _waypoints(u: MockUnit) -> Array:
 	return wps
 
 
-# 敌方在场单位中选目标：taunt 优先，否则主战，没有主战时取伙伴
+# Picks a taunting foe first, then an active unit, then a partner.
 func _pick_foe(u: MockUnit):
 	var foes: Array = []
 	for es in enemy_sides(u.side):
@@ -1572,7 +1571,7 @@ func _pick_foe(u: MockUnit):
 			continue
 		if fu.statuses.has("taunt"):
 			return fu
-		# 主战优先，其次距离近
+		# Prefer the active unit, then the closest
 		var d: float = u.position.distance_to(fu.position) + (400.0 if fu.is_partner else 0.0)
 		if d < best_d:
 			best_d = d
@@ -1598,7 +1597,8 @@ func _step_partners(dt: float) -> void:
 			_return_partner(side, "timeout")
 
 
-# 伙伴技能：volley 扇形多发投射物 / dash 突进近战 / guard 给主战护盾 + 自身嘲讽 / heal 治疗主战
+# Partner skills: volley fires a fan, dash strikes, guard shields the ally and taunts, heal restores
+# HP.
 func use_partner_skill(uid: String) -> void:
 	var u: MockUnit = units.get(uid)
 	if u == null or u.partner_skill_used:
@@ -1636,7 +1636,7 @@ func use_partner_skill(uid: String) -> void:
 				_apply_status(target, str(m["status"]), float(m.get("duration", 4.0)), u.id)
 
 
-# 辅助类小技能（heal / status / field）
+# Support skills: heal, status and field.
 func use_skill(uid: String, move_id: String) -> void:
 	var u: MockUnit = units.get(uid)
 	if u == null:
@@ -1702,7 +1702,7 @@ func _step_unit(u: MockUnit, dt: float) -> void:
 		return
 	if mode == "channeling" or u.state == "channeling":
 		return
-	# v5 控制：睡眠 / 眩晕无法行动；麻痹在下方移动时减速
+	# Sleep and stun stop the unit; paralysis slows it further below
 	if u.statuses.has("sleep") or u.statuses.has("stun"):
 		if u.state == "attacking":
 			u.state = "idle"
@@ -1729,7 +1729,7 @@ func _step_unit(u: MockUnit, dt: float) -> void:
 		return
 	if not auto_battle:
 		return
-	# 位于敌方绝招预警内：优先移出
+	# Leave an enemy telegraph first
 	var tg := _enemy_telegraph_at(u)
 	if not tg.is_empty() and mode != "attacking":
 		var away: Vector2
@@ -1862,7 +1862,7 @@ func _resolve_attack(u: MockUnit, foe, mid: String) -> void:
 	if foe == null or not foe.is_targetable():
 		return
 	if str(m.get("kind", "")) == "projectile":
-		# 非追踪：发射瞬间按目标位置定方向，此后不转向
+		# Untracked: the direction is fixed at launch
 		_launch(u, (foe.position - u.position).normalized(), mid, m, foe.id)
 	elif u.position.distance_to(foe.position) <= float(m.get("range", 44)) + foe.radius + 8.0:
 		_apply_damage(u, foe, mid, damage_scale)
@@ -1932,7 +1932,7 @@ func _apply_damage(src: MockUnit, dst: MockUnit, mid: String, scale: float) -> v
 	if not dst.is_targetable():
 		return
 	if dst.statuses.has("protect"):
-		# 守住：攻击被屏障挡下（与核心一致发 protect_blocked），不扣血、不推进资源
+		# Protect stops the hit: no HP loss and no resources, only protect_blocked
 		_emit({"type": "protect_blocked", "unit_id": dst.id, "side": dst.side, "source_id": src.id, "move_id": mid})
 		return
 	var m: Dictionary = config.move(mid)
@@ -1966,7 +1966,7 @@ func _apply_damage(src: MockUnit, dst: MockUnit, mid: String, scale: float) -> v
 		if dst.is_partner:
 			_return_partner(dst.side, "fainted")
 		else:
-			# 主战倒地时的签名卡移除（契约）
+			# A fainted fighter loses its signature card
 			var card := _signature_card(dst)
 			if not card.is_empty():
 				((_sides[dst.side] as Dictionary)["hand"] as Array).erase(card)
@@ -1977,7 +1977,7 @@ func _apply_damage(src: MockUnit, dst: MockUnit, mid: String, scale: float) -> v
 		(_brains[dst.id] as Dictionary)["timer"] = 0.3
 
 
-# 暴击判定（独立 RNG，不打乱抽牌 / 木桶随机流）：crit_up 层数对应 combat.crit.stage_rates
+# Rolls on a separate RNG. crit_up stacks index combat.crit.stage_rates.
 func _roll_crit(src: MockUnit) -> bool:
 	if force_crit_next:
 		force_crit_next = false
@@ -1994,7 +1994,7 @@ func _roll_crit(src: MockUnit) -> bool:
 	return _crit_rng.randf() < float(rates[stage]) if not rates.is_empty() else false
 
 
-# 配置缺 v5 字段时补上（只用于画面 / HUD mock，不代表核心数值）
+# Fills in config sections the mock needs. These are not the values of the real core.
 static func _apply_v5_defaults(d: Dictionary) -> void:
 	var cards: Dictionary = d.get("cards", {})
 	var swap: Dictionary = cards.get("swap", {})
@@ -2041,7 +2041,7 @@ static func _apply_v5_defaults(d: Dictionary) -> void:
 	d["moves"] = moves
 
 
-# win：1v1 为获胜席位 / "draw"；2v2 为获胜队伍 "A" | "B" | "draw"（契约：2v2 的 winner 等于 winner_team）
+# win: the winning side in 1v1, the team "A" or "B" in 2v2, or "draw".
 func _end(win: String, reason: String) -> void:
 	if is_over:
 		return

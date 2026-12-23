@@ -1,7 +1,5 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const CoopCatalog := preload("res://server/coop_catalog.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -12,13 +10,6 @@ const StorageBackends := preload("res://scripts/progress/storage_backends.gd")
 const ROUTES := ["hitmonlee", "hitmonchan", "hitmontop"]
 const SIGNATURES := ["canon_close_combat", "canon_dynamic_punch", "johto_hitmontop_triple_kick"]
 
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
-
 
 func _initialize() -> void:
 	var cfg = BattleConfig.load_default()
@@ -27,9 +18,7 @@ func _initialize() -> void:
 	_check_collection(content)
 	_check_routes(cfg)
 	_check_hitmontop(cfg)
-	if failures == 0:
-		print("PASS test_johto_hitmontop")
-	quit(failures)
+	finish("test_johto_hitmontop")
 
 
 func _check_collection(content) -> void:

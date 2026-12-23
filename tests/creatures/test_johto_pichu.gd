@@ -1,7 +1,5 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const SaveStore := preload("res://scripts/progress/save_store.gd")
@@ -10,13 +8,6 @@ const Loc := preload("res://scripts/i18n/loc.gd")
 const CoopCatalog := preload("res://server/coop_catalog.gd")
 const BattleHud := preload("res://scripts/ui/battle_hud.gd")
 const BattleText := preload("res://scripts/ui/battle_text.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 func _initialize() -> void:
 	var cfg = BattleConfig.load_default()
@@ -34,9 +25,7 @@ func _initialize() -> void:
 	var coop := CoopCatalog.new()
 	check(coop.load_default() and coop.families.has("pikachu") and not coop.families.has("pichu"), "online roster accepts the existing family ID")
 	_test_battle(cfg)
-	if failures == 0:
-		print("PASS test_johto_pichu")
-	quit(failures)
+	finish("test_johto_pichu")
 
 func _test_battle(cfg) -> void:
 	var sim = BattleSim.new(cfg, 17207, {}, {"mode":"1v1","seats":[

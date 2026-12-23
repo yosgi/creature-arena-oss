@@ -1,17 +1,8 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const SaveStore := preload("res://scripts/progress/save_store.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 func _initialize() -> void:
 	var cfg = BattleConfig.load_default()
@@ -24,9 +15,7 @@ func _initialize() -> void:
 	var sprite = SpriteLibrary.new().get_sprite_set(String(idx.form("igglybuff").sprite_dir), Color.WHITE)
 	check(not sprite.is_placeholder and sprite.get_anim("walk").frame_count > 0, "Igglybuff uses its own sprites")
 	_test_battle(cfg)
-	if failures == 0:
-		print("PASS test_johto_igglybuff")
-	quit(failures)
+	finish("test_johto_igglybuff")
 
 func _test_battle(cfg) -> void:
 	var sim = BattleSim.new(cfg, 17403, {}, {"mode":"2v2","seats":[

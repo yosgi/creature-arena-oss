@@ -1,15 +1,14 @@
 extends "res://tests/server/test_server_rooms.gd"
 
-# 服务端对抗性测试（评审 B1 / B2 / N1 / N2 / N3 / N8）：复现原攻击并断言防护生效。
-# - B1：未鉴权与已鉴权连接上的 {"__v2":5} 洪泛、非对象 JSON、错误类型字段、非法 UTF-8、\u0000、超大指数、二进制帧；
-#       断言连接被关闭或限流、零引擎 error、日志行数有界、/healthz 仍快速响应、单次 poll 耗时有界。
-# - B2：攻击者开 520 条裸 TCP（不握手）后，合法 host 在宽限内重连成功；同一 XFF IP 的连接数受限；hello 超时 3 秒。
-# - 自实现 WS 分帧：分片 hello、126 长度帧、控制帧洪泛、未掩码帧、坏握手。
-# - N1：每 IP 存活房间上限、从未连上 WS 的 host 房间关闭、幽灵 guest 席位释放。
-# - N3：离线席位的重赛投票被清除、倒计时结束时一方离线 → 回到 both_joined。
-# - N2：64 位种子与每方独立抽牌种子，种子不出现在任何 WS 消息与日志中。
-# - N8：trusted_client_ip_header（CF-Connecting-IP）仅在可信对端时生效。
-# 运行：godot --headless --path . -s res://tests/server/test_server_abuse.gd
+# Attacks on the server; each repeats an attack and checks its defence:
+# - floods of odd JSON, wrong types, invalid UTF-8 and binary frames, before and after
+#   authentication:
+# closed or limited, without engine errors, unbounded logs or slow polls;
+# - hundreds of idle TCP connections: the real host still reconnects; limits per client IP;
+# - hand-made WebSocket frames: fragments, control floods, unmasked frames, bad handshakes;
+# - room limits per IP, unused rooms and seats, votes and countdowns of offline seats;
+# - 64-bit seeds that never appear in messages or logs;
+# - trusted_client_ip_header counts only from a trusted peer.
 
 const Room := preload("res://server/room.gd")
 const Wire := preload("res://server/wire.gd")
@@ -95,18 +94,18 @@ func _shutdown() -> void:
 	super._shutdown()
 
 
-# ---------------------------------------------------------------- 单元
+# --- Unit checks
 
 func _unit_abuse() -> void:
-	# Wire：会让引擎打印错误的输入全部被拒绝（返回 null），且本身不打印
+	# Wire rejects every input that would make the engine print an error, and prints nothing itself
 	var bad_inputs: Array = [
-		PackedByteArray([0x7b, 0xff, 0xfe, 0x7d]),                      # 非法 UTF-8
-		"{\"t\":\"\\u0000\"}".to_utf8_buffer(),                          # \u0000 转义
-		"{\"t\":\"ping\",\"ts\":1e999}".to_utf8_buffer(),               # 指数过大
+		PackedByteArray([0x7b, 0xff, 0xfe, 0x7d]),  # invalid UTF-8
+		"{\"t\":\"\\u0000\"}".to_utf8_buffer(),  # escaped \u0000
+		"{\"t\":\"ping\",\"ts\":1e999}".to_utf8_buffer(),  # exponent too large
 		"{\"t\":\"ping\",\"ts\":-1E-0512}".to_utf8_buffer(),
 		PackedByteArray([0x7b, 0x7d, 0x00]),                            # NUL
 		"[1,2]".to_utf8_buffer(), "\"s\"".to_utf8_buffer(), "5".to_utf8_buffer(), "{".to_utf8_buffer(),
-		"{\"t\":\"\u00e9\"}".to_utf8_buffer(),                            # 合法 UTF-8 但非 ASCII
+		"{\"t\":\"\u00e9\"}".to_utf8_buffer(),  # valid UTF-8 beyond ASCII
 	]
 	var all_null := true
 	for b in bad_inputs:
@@ -142,7 +141,7 @@ func _unit_abuse() -> void:
 	]:
 		_check(WsSchema.validate(good) == "", "schema accepts %s" % [good])
 
-	# N2：64 位种子
+	# 64-bit seeds
 	var big := false
 	var positive := true
 	for i in 16:
@@ -151,7 +150,7 @@ func _unit_abuse() -> void:
 		big = big or s > 0xffffffff
 	_check(positive and big, "random_seed is a positive 63-bit value (not truncated to 31 bits)")
 
-	# N8：客户端 IP
+	# Client IP
 	var none: Array[String] = []
 	var proxies: Array[String] = ["10.0.0.5"]
 	var h := {"x-forwarded-for": "1.1.1.1, 2.2.2.2", "x-real-ip": "3.3.3.3", "cf-connecting-ip": "4.4.4.4"}
@@ -162,12 +161,12 @@ func _unit_abuse() -> void:
 	_check(ClientIp.effective("127.0.0.1", {"cf-connecting-ip": "<script>", "x-forwarded-for": "evil\nx"}, "CF-Connecting-IP", none) == "127.0.0.1", "malformed header values ignored")
 	_check(ClientIp.effective("127.0.0.1", {"x-real-ip": "::1"}, "", none) == "::1", "X-Real-IP fallback")
 
-	# N1：默认配置
+	# Default configuration
 	var cfg := ServerConfig.load_file(ServerConfig.DEFAULT_PATH)
 	_check(int(cfg["max_rooms"]) == 30 and int(cfg["max_live_rooms_per_ip"]) == 3 and is_equal_approx(float(cfg["seat_connect_timeout"]), 60.0), "capacity defaults: max_rooms 30, 3 live rooms per IP, 60 s seat timeout")
 	_check(int(cfg["max_pending_ws"]) == 64 and int(cfg["max_ws_per_ip"]) == 8 and is_equal_approx(float(cfg["ws_hello_timeout"]), 3.0), "ws defaults: 64 pending, 8 per IP, 3 s hello")
 
-	# N3：倒计时结束时一方不在线（断线未被及时察觉）→ 取消开局回到 both_joined
+	# A seat that is offline when the countdown ends cancels the start and returns to both_joined
 	var rcfg: Dictionary = ServerConfig.DEFAULTS.duplicate(true)
 	rcfg["countdown_seconds"] = 0.3
 	var room = Room.new("ab".repeat(16), rcfg, null, func(s: int, ds: Dictionary, m: Dictionary): return StubSim.new(s, ds, m), 0.0)
@@ -183,14 +182,15 @@ func _unit_abuse() -> void:
 	room.seats["s1"].connected = false
 	room.tick(0.5, 0.6)
 	_check(room.state == "both_joined" and not room.seats["s1"].is_ready and not hc.has("start"), "unit: countdown end with offline seat -> both_joined, no start")
-	# 坏消息：带合法 seq 消耗 seq 回 bad_message ack；重复 seq 回缓存 ack
+	# A bad message with a valid seq uses it up with a bad_message ack; a repeated seq gets the
+	# cached ack
 	room.handle_bad_message("s0", {"t": "ready", "seq": 2, "ready": "x"}, "bad", 1.0)
 	room.handle_bad_message("s0", {"t": "ready", "seq": 2, "ready": "x"}, "bad", 1.0)
 	var acks := hc.sent.filter(func(m): return str(m.get("t", "")) == "ack" and int(m.get("seq", 0)) == 2)
 	_check(acks.size() == 2 and acks[0] == acks[1] and str(acks[0]["reason"]) == "bad_message" and room.seats["s0"].last_seq == 2, "unit: bad intent consumes seq once, replay returns cached ack")
 
 
-# ---------------------------------------------------------------- 原始 WS 帧工具
+# --- Raw WebSocket frames
 
 func _raw_connect(port: int) -> StreamPeerTCP:
 	var tcp := StreamPeerTCP.new()
@@ -203,7 +203,7 @@ func _raw_wait_connected(tcp: StreamPeerTCP) -> bool:
 	return await _wait(func() -> bool: return tcp.get_status() == StreamPeerTCP.STATUS_CONNECTED, 2.0)
 
 
-# 完成握手；返回 {ok, status, rest}
+# Completes the handshake. Returns {ok, status, rest}.
 func _raw_handshake(tcp: StreamPeerTCP, extra: String = "", key: String = SAMPLE_KEY, version: String = "13", upgrade: bool = true) -> Dictionary:
 	if not await _raw_wait_connected(tcp):
 		return {"ok": false, "status": 0}
@@ -263,7 +263,7 @@ static func _client_frame(opcode: int, payload: PackedByteArray, fin: bool = tru
 	return out
 
 
-# 读服务端发来的帧（未掩码）：返回 [{opcode, text}]
+# Reads the server's unmasked frames as [{opcode, text}].
 func _raw_read(tcp: StreamPeerTCP, buf: PackedByteArray, until: Callable, timeout: float = 2.0) -> Array:
 	var frames: Array = []
 	var t0 := Time.get_ticks_msec()
@@ -300,9 +300,10 @@ func _raw_closed(tcp: StreamPeerTCP, timeout: float = 2.0) -> bool:
 		return false, timeout)
 
 
-# ---------------------------------------------------------------- 自实现分帧
+# --- Fragmented frames
 
-# NB1：握手后 hello 迟到（浏览器主循环停顿）只回非致命 hello_timeout，凭证仍可用
+# A late hello, as from a stalled browser, gets a non-fatal hello_timeout and the credentials stay
+# valid.
 func _test_late_hello_not_fatal(srv) -> void:
 	var created := await _create_room(HTTP_D)
 	var room_id := str(created.get("room_id", ""))
@@ -312,24 +313,25 @@ func _test_late_hello_not_fatal(srv) -> void:
 	var t := _raw_connect(WS_D)
 	var hs := await _raw_handshake(t)
 	_check(bool(hs["ok"]), "late-hello: handshake ok")
-	# 握手完成后 3 秒的 ws_hello_timeout 不再适用；等待超过 auth_timeout
+	# After the handshake the 3 s ws_hello_timeout no longer applies, so wait beyond auth_timeout
 	var frames := await _raw_read(t, hs.get("rest", PackedByteArray()), func(f: Array) -> bool:
 		return f.any(func(x): return x["opcode"] == 1), 3.0)
 	var texts: Array = frames.filter(func(x): return x["opcode"] == 1).map(func(x): return str(x["text"]))
 	_check(texts.any(func(s: String): return s.contains("\"hello_timeout\"")), "late hello -> error hello_timeout (%s)" % [texts])
 	_check(not texts.any(func(s: String): return s.contains("unauthorized")), "late hello is not reported as unauthorized")
-	# 服务端发出关闭帧后等待对端回关闭帧（CLOSE_LINGER），原始 TCP 客户端不回应，这里只断言收到关闭帧
+	# After its close frame the server waits for the peer's (CLOSE_LINGER); this raw client never
+	# answers, so check only the frame
 	var close_frames := await _raw_read(t, PackedByteArray(), func(f: Array) -> bool:
 		return f.any(func(x): return x["opcode"] == 8), 2.0)
 	_check(frames.any(func(x): return x["opcode"] == 8) or close_frames.any(func(x): return x["opcode"] == 8), "late hello connection gets a close frame")
 	t.disconnect_from_host()
 	srv.ws.auth_timeout = saved
-	# 同一凭证立即重连成功
+	# The same credentials reconnect at once
 	var w := await _ws_hello(WS_D, room_id, token)
 	_check(w.has("welcome"), "same credentials still valid after hello_timeout")
 	w.send({"t": "leave", "seq": 1})
 	await _wait(func() -> bool: return w.closed, 2.0)
-	# 已握手等待 hello 的连接在待鉴权队列中最后被淘汰
+	# A connection past its handshake is evicted last from the queue waiting for authentication
 	var a := _raw_connect(WS_D)
 	var b := _raw_connect(WS_D)
 	var hsb := await _raw_handshake(b)
@@ -346,14 +348,14 @@ func _test_raw_framing(srv) -> void:
 	var created := await _create_room(HTTP_D)
 	var room_id := str(created.get("room_id", ""))
 	var token := str(created.get("session_token", ""))
-	# 分片 + 126 长度帧的 hello
+	# A hello in fragments with a 126-length frame
 	var t1 := _raw_connect(WS_D)
 	var hs := await _raw_handshake(t1)
 	_check(bool(hs["ok"]), "raw handshake 101 with correct Sec-WebSocket-Accept")
 	var hello := JSON.stringify({"t": "hello", "v": PROTO, "room_id": room_id, "session_token": token, "pad": "p".repeat(300)}).to_utf8_buffer()
 	var cut := 50
 	var data := _client_frame(0x1, hello.slice(0, cut), false)
-	data.append_array(_client_frame(0x9, "hb".to_utf8_buffer()))   # 分片中间夹控制帧（RFC 允许）
+	data.append_array(_client_frame(0x9, "hb".to_utf8_buffer()))  # control frame between fragments, as the RFC allows
 	data.append_array(_client_frame(0x0, hello.slice(cut), true))
 	t1.put_data(data)
 	var frames := await _raw_read(t1, hs.get("rest", PackedByteArray()), func(f: Array) -> bool:
@@ -363,7 +365,7 @@ func _test_raw_framing(srv) -> void:
 	t1.put_data(_client_frame(0x8, PackedByteArray([0x03, 0xe8])))
 	_check(await _raw_closed(t1), "client close -> server closes TCP")
 
-	# 鉴权前控制帧洪泛：超过 ws_preauth_max_frames 直接断开
+	# A flood of control frames before authentication is cut at ws_preauth_max_frames
 	var before := int(srv.ws.stats["preauth_flood"])
 	var t2 := _raw_connect(WS_D)
 	var hs2 := await _raw_handshake(t2)
@@ -374,7 +376,7 @@ func _test_raw_framing(srv) -> void:
 	_check(bool(hs2["ok"]) and await _raw_closed(t2), "pre-auth frame flood -> closed")
 	_check(int(srv.ws.stats["preauth_flood"]) == before + 1, "pre-auth limit counted")
 
-	# 协议错误：未掩码帧、保留位、超长帧 -> 断开
+	# Protocol errors (unmasked, reserved bits, oversized) disconnect
 	var proto_before := int(srv.ws.stats["protocol_error"])
 	var t3 := _raw_connect(WS_D)
 	await _raw_handshake(t3)
@@ -382,11 +384,11 @@ func _test_raw_framing(srv) -> void:
 	_check(await _raw_closed(t3), "unmasked frame -> closed")
 	var t4 := _raw_connect(WS_D)
 	await _raw_handshake(t4)
-	t4.put_data(PackedByteArray([0x81, 0xff, 0, 0, 0, 0, 0, 1, 0, 0, 1, 2, 3, 4]))   # 声明 65536 字节
+	t4.put_data(PackedByteArray([0x81, 0xff, 0, 0, 0, 0, 0, 1, 0, 0, 1, 2, 3, 4]))  # announces 65536 bytes
 	_check(await _raw_closed(t4), "oversized frame header -> closed")
 	_check(int(srv.ws.stats["protocol_error"]) == proto_before + 2, "protocol errors counted")
 
-	# 坏握手
+	# Bad handshakes
 	var t5 := _raw_connect(WS_D)
 	var h5 := await _raw_handshake(t5, "", SAMPLE_KEY, "13", false)
 	_check(int(h5["status"]) == 400, "non-upgrade request -> 400")
@@ -403,7 +405,7 @@ func _test_raw_framing(srv) -> void:
 	await _api(HTTP_D, "POST", "/api/rooms/%s/leave" % room_id, null, token)
 
 
-# ---------------------------------------------------------------- B1：鉴权前
+# --- Before authentication
 
 func _send_bytes(w: WsClient, bytes: PackedByteArray, text: bool = true) -> void:
 	if not w.is_open():
@@ -411,7 +413,7 @@ func _send_bytes(w: WsClient, bytes: PackedByteArray, text: bool = true) -> void
 	w.peer.send(bytes, WebSocketPeer.WRITE_MODE_TEXT if text else WebSocketPeer.WRITE_MODE_BINARY)
 
 
-# 分批建立 WS 连接（每帧最多 6 条：TCPServer listen backlog 为 8，一帧内更多会被内核拒绝）
+# Opens connections in groups of 6 per frame: the listen backlog is 8, and the kernel refuses more.
 func _open_many(n: int, headers: PackedStringArray = PackedStringArray()) -> Array:
 	var out: Array = []
 	for i in n:
@@ -440,8 +442,8 @@ func _test_preauth_abuse(srv) -> void:
 	var firsts: Array = []
 	for p in payloads:
 		firsts.append({"first": str(p).to_utf8_buffer(), "text": true})
-	firsts.append({"first": PackedByteArray([0x7b, 0xff, 0xfe, 0x7d]), "text": true})   # 非法 UTF-8
-	firsts.append({"first": PackedByteArray([1, 2, 3]), "text": false})                # 二进制帧
+	firsts.append({"first": PackedByteArray([0x7b, 0xff, 0xfe, 0x7d]), "text": true})  # invalid UTF-8
+	firsts.append({"first": PackedByteArray([1, 2, 3]), "text": false})  # binary frame
 	var opened := await _open_many(firsts.size())
 	_check(opened.all(func(w): return w.is_open()), "pre-auth attack connections opened")
 	var conns: Array = []
@@ -468,7 +470,7 @@ func _test_preauth_abuse(srv) -> void:
 	_check(all_bad, "pre-auth: non-object / wrong types / bad UTF-8 / \\u0000 / 1e999 / binary -> bad_message")
 	_check(processed_one, "pre-auth: only the first of 201 frames processed (rest never decoded)")
 
-	# 大规模：40 条未鉴权连接各发 300 帧 {"__v2":5}
+	# At scale: 40 unauthenticated connections send 300 frames of {"__v2":5} each
 	var mass: Array = await _open_many(40)
 	_check(mass.all(func(w): return w.is_open()), "40 pre-auth flood connections opened")
 	for w in mass:
@@ -498,7 +500,7 @@ static func _first_error(w: WsClient) -> String:
 	return ""
 
 
-# ---------------------------------------------------------------- B1：鉴权后
+# --- After authentication
 
 func _test_authed_abuse(_srv) -> void:
 	var r := await _setup_playing(HTTP_D, WS_D)
@@ -533,7 +535,7 @@ func _test_authed_abuse(_srv) -> void:
 	await _wait(func() -> bool: return host.has("pong"), 2.0)
 	_check(int(host.take("pong").get("ts", 0)) == 77, "ping still served")
 
-	# 洪泛：一次性 400 帧 {"__v2":5} -> 限流后断开（超过 5 倍上限）
+	# 400 frames at once: limited, then disconnected beyond 5 times the limit
 	await _sleep(1.05)
 	track_poll = true
 	max_poll_ms = 0.0
@@ -576,7 +578,7 @@ static func _all_errors_since(w: WsClient, skip: int, code: String) -> bool:
 	return true
 
 
-# ---------------------------------------------------------------- B2：连接耗尽
+# --- Connection exhaustion
 
 func _test_conn_exhaustion(srv) -> void:
 	var r := await _setup_playing(HTTP_D, WS_D)
@@ -587,8 +589,8 @@ func _test_conn_exhaustion(srv) -> void:
 	_check(guest.has("paused"), "host offline -> paused (grace %.0fs)" % GRACE_D)
 	var evicted_before := int(srv.ws.stats["evicted"])
 	var lines_before := log_lines.size()
-	# 攻击者：520 条裸 TCP，不握手
-	# 每帧 8 条（TCPServer 的 listen backlog 只有 8，一帧内的突发会被内核直接拒绝，占不到服务端槽位）
+	# The attacker opens 520 TCP connections without a handshake, 8 per frame because of the listen
+	# backlog; more would be refused by the kernel and never take a server slot
 	var attackers: Array = []
 	for batch in 65:
 		for i in 8:
@@ -601,7 +603,7 @@ func _test_conn_exhaustion(srv) -> void:
 	_check(srv.ws.pending_count() <= 64, "pending (unauthenticated) WS connections capped at 64 (now %d)" % srv.ws.pending_count())
 	_check(evicted >= 400, "oldest unauthenticated connections evicted (%d)" % evicted)
 	_check(srv.ws.authed_count() == 1, "authenticated guest connection untouched")
-	# 合法 host 在宽限内重连
+	# The real host reconnects within the grace period
 	var t0 := Time.get_ticks_msec()
 	var host2 := await _ws_hello(WS_D, str(r["room_id"]), str(r["host_token"]))
 	var resumed := await _wait(func() -> bool: return guest.has("resumed") and host2.has("snapshot"), 2.0)
@@ -609,7 +611,7 @@ func _test_conn_exhaustion(srv) -> void:
 	_check(resumed and Time.get_ticks_msec() - t0 < int(GRACE_D * 1000.0), "legit host reconnects within grace despite 520 idle sockets (%d ms)" % (Time.get_ticks_msec() - t0))
 	_check(str(guest.last_room().get("state", "")) == "playing", "battle continues, no forfeit")
 	_check(log_lines.size() - lines_before <= 30, "connection flood log lines bounded (%d)" % (log_lines.size() - lines_before))
-	# hello 超时 3 秒：裸连接全部被清理
+	# The 3 s hello timeout clears all idle connections
 	await _sleep(3.3)
 	_check(srv.ws.pending_count() == 0, "idle sockets dropped after ws_hello_timeout")
 	_check(srv.ws.authed_count() == 2, "both players still connected")
@@ -621,13 +623,14 @@ func _test_conn_exhaustion(srv) -> void:
 	await _wait(func() -> bool: return host2.closed and guest.closed, 2.0)
 
 
-# B2 + N8：按握手头中的客户端 IP 限连接（对端是回环 = 同机代理）
+# Connections are limited by the client IP in the handshake headers; the loopback peer acts as the
+# proxy.
 func _test_ip_caps(srv) -> void:
 	var attackers: Array = []
 	var stop_at := Time.get_ticks_msec() + 1000
 	var created := await _create_room(HTTP_D, {"X-Forwarded-For": "7.7.7.7"})
 	var room_id := str(created.get("room_id", ""))
-	# 攻击者 6.6.6.6 持续开握手完成但不发 hello 的连接，同时合法客户端 7.7.7.7 进房
+	# 6.6.6.6 keeps opening connections without a hello while 7.7.7.7 enters a room
 	attackers.append_array(await _open_many(12, PackedStringArray(["X-Forwarded-For: 9.9.9.9, 6.6.6.6"])))
 	_check(srv.ws._count_ip("6.6.6.6", null) <= 8, "12 handshakes from one client IP -> at most 8 kept")
 	var legit := WsClient.new()
@@ -664,7 +667,7 @@ func _test_ip_caps(srv) -> void:
 	await _sleep(0.3)
 
 
-# ---------------------------------------------------------------- N1 / N6 / N8：房间上限与席位释放
+# --- Room limits and seat release
 
 func _test_room_caps_and_seat_release() -> void:
 	var ip := {"X-Forwarded-For": "10.1.1.1"}
@@ -677,12 +680,13 @@ func _test_room_caps_and_seat_release() -> void:
 	_check(int(fourth["status"]) == 429 and str(fourth["json"].get("error", "")) == "rate_limited", "4th live room from same IP -> 429")
 	var other := await _api(HTTP_E, "POST", "/api/rooms", {"protocol_version": PROTO}, "", {"X-Forwarded-For": "10.1.1.2"})
 	_check(int(other["status"]) == 201, "other IP unaffected")
-	# N8：可信对端带 CF-Connecting-IP 时按它计数（XFF 每次不同也算同一客户端）
+	# With CF-Connecting-IP from a trusted peer that value counts, whatever X-Forwarded-For says
 	var cf: Array = []
 	for i in 4:
 		cf.append(await _api(HTTP_E, "POST", "/api/rooms", {"protocol_version": PROTO}, "", {"CF-Connecting-IP": "10.9.9.9", "X-Forwarded-For": "172.16.0.%d" % (i + 1)}))
 	_check(int(cf[2]["status"]) == 201 and int(cf[3]["status"]) == 429, "trusted_client_ip_header (CF-Connecting-IP) keys per-IP limits")
-	# host 从未连上 WS：seat_connect_timeout 后房间关闭，IP 配额释放
+	# A host that never connects: the room closes after seat_connect_timeout and frees the IP's
+	# quota
 	await _sleep(SEAT_TIMEOUT + 0.4)
 	var first: Dictionary = made[0]["json"]
 	var st := await _api(HTTP_E, "GET", "/api/rooms/" + str(first.get("room_id", "")), null, str(first.get("session_token", "")))
@@ -690,7 +694,7 @@ func _test_room_caps_and_seat_release() -> void:
 	var again := await _api(HTTP_E, "POST", "/api/rooms", {"protocol_version": PROTO}, "", ip)
 	_check(int(again["status"]) == 201, "IP quota freed after rooms closed")
 
-	# 幽灵 guest：加入响应丢失（从未连 WS）-> 席位释放，同一邀请可再加入
+	# A guest that never connects frees its seat, and the same invite works again
 	var created := await _create_room(HTTP_E, {"X-Forwarded-For": "10.3.3.3"})
 	var room_id := str(created.get("room_id", ""))
 	var host := await _ws_hello(WS_E, room_id, str(created.get("session_token", "")))
@@ -710,7 +714,7 @@ func _test_room_caps_and_seat_release() -> void:
 	await _wait(func() -> bool: return host.closed and g.closed, 2.0)
 
 
-# ---------------------------------------------------------------- N3 / N2：重赛与种子
+# --- Rematch and seeds
 
 func _test_rematch_offline_and_seeds() -> void:
 	stub_time_limit = 0.6
@@ -738,7 +742,7 @@ func _test_rematch_offline_and_seeds() -> void:
 	var started := await _wait(func() -> bool: return host.has("start") and guest2.has("start"), 3.0)
 	_check(started, "rematch starts once both online and voted")
 
-	# N2：主种子与每方抽牌种子
+	# Main seed and the seed per side
 	var distinct := true
 	var big := false
 	for s in sims:

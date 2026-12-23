@@ -1,14 +1,4 @@
-extends SceneTree
-
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
+extends "res://tests/support/creature_suite.gd"
 
 
 func _initialize() -> void:
@@ -76,6 +66,4 @@ func _initialize() -> void:
 	sim.swap_in("player", "player_1", false)
 	sim.summon_partner("player", deer.id, 5.0)
 	check(is_zero_approx(rival.move_cooldowns[rival.move_ids[0]]) and is_equal_approx(rival.move_cooldowns[rival.move_ids[1]], 2.65), "Imprison prolongs only the rival's longest already running ordinary cooldown")
-	if failures == 0:
-		print("PASS test_johto_stantler")
-	quit(failures)
+	finish("test_johto_stantler")

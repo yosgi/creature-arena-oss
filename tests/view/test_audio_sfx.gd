@@ -1,15 +1,13 @@
 extends SceneTree
 
-# 音效播放层的 headless 测试（音频驱动为 Dummy，只验证调度逻辑）：
-# - data/sfx_config.json：事件 / UI 映射中的每个 sfx id 都在 sounds 中，且音频文件存在、可加载；必需事件全部映射。
-# - 映射：仅本方事件、得球只在增加时、伤害轻 / 重、绝招命中 / 落空、胜负、对方事件降低音量。
-# - 节流：同类最小间隔、同类并发上限、全局声部上限；高优先级短时压低普通命中。
-# - 静音 / 音量 0 不发声并停止正在播放的声音；音量与静音经 settings_store 持久化后重新应用。
-# - Web 首个手势前丢弃（不排队补播），手势后正常；切后台（失去焦点）停止全部声音。
-# - 声音修正：控制 / 暴击 / 倒下 / 护盾 / 守住 / 伙伴各用专属文件；胜负不配短音（结果音乐同帧开始），平局钟声；
-#   普通招式起手轻挥（节流）；灼伤 / 中毒 / 能力下降落地音，刷新静音；type_sounds 查找顺序；
-#   画面时序提示（ArenaView.sfx_cue）：进化先蓄力后揭晓、低特效只揭晓、开球对准落地、回收；音频文件体积与格式。
-# 运行：godot --headless --path . -s res://tests/view/test_audio_sfx.gd
+# Sound effect scheduling, with the Dummy audio driver:
+# - every sfx id used by data/sfx_config.json exists and loads, and every required event is mapped;
+# - mapping rules: own events only, ball gains, light and heavy hits, results, quieter opponent
+#   events;
+# - throttling per sound, per category and in total, with priorities;
+# - mute and volume persist through settings_store, and losing focus stops everything;
+# - on the web, sounds before the first gesture are dropped, not queued;
+# - view cues (ArenaView.sfx_cue) are timed to the evolution, ball and recall animations.
 
 const SfxPlayer := preload("res://scripts/audio/sfx_player.gd")
 const SettingsStore := preload("res://scripts/app/settings_store.gd")
@@ -17,6 +15,7 @@ const ArenaView := preload("res://scripts/view/arena_view.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const UnitView := preload("res://scripts/view/unit_view.gd")
 const UiMock := preload("res://tests/support/ui_mock_sim.gd")
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
 const REQUIRED_EVENTS: Array[String] = [
 	"card_drawn", "card_played", "pokeballs_changed", "signature_ready", "signature_telegraph",
@@ -25,25 +24,9 @@ const REQUIRED_EVENTS: Array[String] = [
 	"status_applied", "status_stacks_changed", "protect_blocked", "status_no_effect", "attack_started",
 	"view_evolution_burst", "view_ball_open", "view_ball_recall",
 ]
-# 移动端：战斗音效单个文件上限（字节）；WAV 不进包
+# Largest combat sound for mobile, in bytes; WAV files are not shipped
 const MAX_SFX_BYTES := 40000
 const REQUIRED_UI: Array[String] = ["ui_click", "card_pick", "card_drop", "card_reject", "card_return"]
-
-
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
 
 
 class FakeWebBridge extends RefCounted:
@@ -96,7 +79,8 @@ func _run() -> void:
 	await _test_ducking_and_opponent_volume()
 	await _test_mute_volume_persistence()
 	await _test_unlock_and_background()
-	# 音频服务器在混音线程里回收已停止的播放实例：留一点时间，避免退出时报资源仍在使用
+	# The audio server frees stopped playbacks on its mixing thread; wait so that exit reports no
+	# leaks
 	await create_timer(0.2).timeout
 	_finish()
 
@@ -125,7 +109,7 @@ func _ids(p) -> Array:
 	return out
 
 
-# ---------------------------------------------------------------- 配置
+# --- Config
 
 func _test_config_integrity() -> void:
 	var cfg := SfxPlayer.read_config_file()
@@ -148,7 +132,7 @@ func _test_config_integrity() -> void:
 		_check(events.has(ev), "event %s mapped" % ev)
 	for u in REQUIRED_UI:
 		_check(ui.has(u), "ui %s mapped" % u)
-	# 映射中引用的每个 sfx id 都存在
+	# Every sfx id used in a mapping exists
 	var referenced: Array = []
 	for ev in events:
 		var entry: Variant = events[ev]
@@ -186,7 +170,7 @@ func _test_config_integrity() -> void:
 				referenced.append(sound_id)
 	for sfx_id in referenced:
 		_check(sounds.has(sfx_id), "referenced sfx id %s defined in sounds" % sfx_id)
-	# 不再误用的占位：错误提示音 / 卡牌落下 / 进化音只用于各自场景
+	# The error, card drop and evolution sounds are only for their own situations
 	var path_of := func(id: String) -> String: return str((sounds.get(id, {}) as Dictionary).get("path", ""))
 	_check(path_of.call("status_control") != path_of.call("card_reject"), "control landing no longer uses the error beep")
 	for id in ["shield", "protect"]:
@@ -196,7 +180,7 @@ func _test_config_integrity() -> void:
 	_check(path_of.call("partner_summon") != path_of.call("evolution"), "evolution file only used for the reveal")
 	for gone in ["battle_win", "battle_end", "swap", "evolution_charge"]:
 		_check(not sounds.has(gone), "retired sfx id %s removed" % gone)
-	# 路径只出现在 sfx_config.json：音频路径不写在 app / ui / view 脚本里
+	# Audio paths live only in sfx_config.json, not in app, ui or view scripts
 	for dir in ["res://scripts/app", "res://scripts/ui", "res://scripts/view", "res://scripts/audio"]:
 		var d := DirAccess.open(dir)
 		if d == null:
@@ -211,7 +195,7 @@ func _test_mapping() -> void:
 	var p = SfxPlayer.new()
 	_check(p.resolve_event({"type": "card_drawn", "side": "player"}, "player") == "card_draw", "own card_drawn -> card_draw")
 	_check(p.resolve_event({"type": "card_drawn", "side": "opponent"}, "player") == "", "rival card_drawn silent")
-	# 被拒音由 HUD 的 ui_sound(card_reject) 发出，事件层不再配音，避免重复
+	# The HUD plays the refusal through ui_sound(card_reject), so the event itself stays silent
 	_check(p.resolve_event({"type": "card_rejected", "side": "opponent"}, "opponent") == "", "card_rejected event silent (HUD plays card_reject)")
 	_check(p.resolve_event({"type": "signature_ready", "side": "opponent"}, "player") == "", "rival signature_ready silent")
 	_check(p.resolve_event({"type": "pokeballs_changed", "side": "player", "delta": 1}, "player") == "resource_gain", "pokeball gain")
@@ -237,12 +221,13 @@ func _test_mapping() -> void:
 	_check(p.resolve_event({"type": "status_applied", "unit_id": "opponent_0", "status": "seeded", "move_id": "curated_leech_seed", "refreshed": true}, "player") == "", "Leech Seed refresh stays silent")
 	_check(p.resolve_event({"type": "card_played", "side": "player", "kind": "signature"}, "player") == "signature_cast", "signature card cast")
 	_check(p.resolve_event({"type": "card_played", "side": "player", "kind": "evolve"}, "player") == "card_play", "normal card play")
-	# 胜负：结果音乐同帧开始，不叠短音；平局（无结果音乐）放钟声
+	# The result music starts on the same frame, so no extra sound; a draw has no music and gets a
+	# bell
 	_check(p.resolve_event({"type": "battle_ended", "winner": "opponent"}, "opponent") == "", "guest wins -> victory music only")
 	_check(p.resolve_event({"type": "battle_ended", "winner": "player"}, "opponent") == "", "guest loses -> defeat music only")
 	_check(p.resolve_event({"type": "battle_ended", "winner": "draw"}, "player") == "battle_draw", "draw -> draw bell")
 	_check(p.resolve_event({"type": "battle_ended"}, "player") == "battle_draw", "no winner -> draw bell")
-	# 进化声由画面提示发出：sim 事件本身静音
+	# View cues play the evolution sound; the sim event is silent
 	_check(p.resolve_event({"type": "evolved", "side": "player", "unit_id": "player_0"}, "player") == "", "evolved sim event silent (view cues carry the sound)")
 	_check(p.resolve_event({"type": "partner_summoned", "side": "player"}, "player") == "partner_summon", "partner summoned")
 	_check(p.resolve_event({"type": "ai_state_changed"}, "player") == "", "unmapped event silent")
@@ -250,7 +235,7 @@ func _test_mapping() -> void:
 	p.free()
 
 
-# v5：暴击、守住挡下、控制状态、守住、增益；2v2 单位 id 的席位推断
+# Criticals, Protect, control statuses, buffs, and the seat derived from a 2v2 unit id.
 func _test_v5_mapping() -> void:
 	var p = SfxPlayer.new()
 	_check(p.resolve_event({"type": "damage", "target_id": "opponent_0", "amount": 6, "effectiveness": 1.0, "critical": true}, "player") == "critical", "critical hit -> critical")
@@ -263,7 +248,8 @@ func _test_v5_mapping() -> void:
 	_check(p.resolve_event(kick, "player") == "protect_block", "A blocked follow-up keeps the guard cue")
 	_check(p.resolve_event({"type": "damage", "target_id": "opponent_0", "amount": 0, "protected": true}, "player") == "protect_block", "protected hit -> protect_block")
 	_check(p.resolve_event({"type": "protect_blocked", "unit_id": "opponent_0", "source_id": "player_0"}, "player") == "protect_block", "protect_blocked event -> protect_block")
-	# 属性免疫（寄生种子对草属性）：低沉的轻音，不走 status 阶段的招式覆盖（move_drain 只给真正种下的种子）
+	# Type immunity has a soft low sound and skips the move override; move_drain is only for a seed
+	# that lands
 	var immune_ev := {"type": "status_no_effect", "unit_id": "opponent_0", "side": "opponent", "status": "seeded", "source_id": "player_0", "move_id": "curated_leech_seed"}
 	_check(p.resolve_event(immune_ev, "player") == "no_effect", "status_no_effect -> no_effect (%s)" % p.resolve_event(immune_ev, "player"))
 	_check(p.event_side({"type": "status_no_effect", "unit_id": "b1_0"}) == "b1", "status_no_effect side from target unit")
@@ -284,7 +270,7 @@ func _test_v5_mapping() -> void:
 	p.free()
 
 
-# 新音效同样受节流：连续暴击只发一次，间隔超过 min_interval 后再发
+# The same throttling applies: repeated criticals sound again only after min_interval.
 func _test_v5_throttle() -> void:
 	var p = _player()
 	await process_frame
@@ -304,7 +290,7 @@ func _test_v5_throttle() -> void:
 	await process_frame
 
 
-# 声音修正：新 / 改映射；状态落地音与刷新静音；普通招式起手
+# Status sounds, silent refreshes and the generic cast sound.
 func _test_sound_design_mapping() -> void:
 	var p = SfxPlayer.new()
 	var st := func(sid: String, extra: Dictionary = {}) -> String:
@@ -322,16 +308,16 @@ func _test_sound_design_mapping() -> void:
 		_check(st.call(sid) == "status_debuff", "%s -> debuff down-tone" % sid)
 	for sid in ["attack_up_1", "defense_up_2", "speed_up_2", "crit_up_2"]:
 		_check(st.call(sid) == "buff", "tiered buff %s -> buff" % sid)
-	# 刷新（同一状态再次命中）一律静音
+	# A refresh of the same status is always silent
 	for sid in ["burn", "poisoned", "toxic", "seeded", "slow", "attack_down_1", "paralysis", "protect"]:
 		_check(st.call(sid, {"refreshed": true}) == "", "%s refresh silent" % sid)
 	_check(st.call("seeded", {"move_id": "curated_leech_seed"}) == "move_drain", "Leech Seed keeps its own move sound over the poison cue")
 	_check(st.call("mark") == "" and st.call("exposed") == "", "neutral statuses stay silent")
-	# 普通招式起手：没有 move_sounds 的招式放轻挥；有专属 cast 的仍用专属
+	# Moves without a move_sounds entry use a light swing; the others keep their own cast sound
 	_check(p.resolve_event({"type": "attack_started", "unit_id": "player_0", "move_id": "tackle"}, "player") == "cast_light", "basic move cast -> light swish")
 	_check(p.resolve_event({"type": "attack_started", "unit_id": "player_0", "move_id": "canon_surf@blastoise"}, "player") == "move_water_cast", "move with own cast keeps it")
 	_check(p.event_side({"type": "attack_started", "unit_id": "b1_0"}) == "b1", "cast side from unit id (opponent cast quieter)")
-	# 画面提示与对应 sim 事件
+	# View cues and their sim events
 	_check(p.resolve_event({"type": "view_evolution_burst", "unit_id": "player_0"}, "player") == "evolution", "reveal burst -> evolution reveal")
 	_check(p.resolve_event({"type": "view_ball_open", "unit_id": "player_0"}, "player") == "ball_open", "ball opening -> pop")
 	_check(p.resolve_event({"type": "view_ball_recall", "unit_id": "player_0"}, "player") == "ball_recall", "recall -> zap")
@@ -395,8 +381,8 @@ func _test_projectile_rhythm() -> void:
 	await process_frame
 
 
-# type_sounds：move_sounds → type_sounds → 通用映射；暴击 / 守住不被属性覆盖；属性优先取事件字段，否则问 provider
-# leohpaz 的音效为 CC-BY 4.0：只要配置还引用这些文件，游戏内致谢（设置面板）两种语言都必须署名
+# The leohpaz sounds are CC-BY 4.0: while the config uses them, the in-game credits must name the
+# author in both languages.
 func _test_attribution() -> void:
 	var cfg: Dictionary = SfxPlayer.read_config_file()
 	var cc_by := ["types/hit_poison.ogg", "types/hit_ground.ogg", "types/hit_flying.ogg", "evolution_charge.ogg",
@@ -413,7 +399,8 @@ func _test_attribution() -> void:
 
 func _test_type_sounds() -> void:
 	var shipped = SfxPlayer.new()
-	# 发布配置：有素材的属性各自一个命中音，岩石与地面共用；没有素材的属性不在表里
+	# Each type with a sound has its own, ground and rock share one, and types without a sound are
+	# not listed
 	for t in ["electric", "fire", "ice", "water", "poison", "ground", "rock", "flying"]:
 		var sid := str((shipped.type_sounds.get(t, {}) as Dictionary).get("impact", ""))
 		_check(sid != "" and shipped.sounds.has(sid), "shipped type_sounds %s impact -> %s" % [t, sid])
@@ -464,7 +451,7 @@ func _test_type_sounds() -> void:
 	p.free()
 
 
-# 普通招式起手声：2v2 四个单位连发也只留稀疏的一条轻声
+# Four units casting at once in 2v2 still leave only sparse, quiet sounds.
 func _test_cast_throttle() -> void:
 	var p = _player()
 	var def: Dictionary = p.sounds["cast_light"]
@@ -480,7 +467,7 @@ func _test_cast_throttle() -> void:
 		p.advance(0.025)
 	_check(n >= 2 and n <= ceili(1.0 / float(def["min_interval"])) + 1, "40 casts in 1 s thinned to %d" % n)
 	_check(peak <= 1, "cast cue never overlaps itself (peak %d)" % peak)
-	# 对方起手更轻
+	# Opponent casts are quieter
 	p.stop_all()
 	p.reset_throttle()
 	p.play_event({"type": "attack_started", "unit_id": "a1_0", "move_id": "tackle"}, "a1")
@@ -508,7 +495,7 @@ func _test_interrupted_cast() -> void:
 	await process_frame
 
 
-# 画面时序提示：真实 ArenaView 发出 sfx_cue，经播放层映射
+# A real ArenaView emits sfx_cue, mapped by the player.
 func _test_view_cues() -> void:
 	var sim = UiMock.new()
 	sim.drain_events()
@@ -528,7 +515,7 @@ func _test_view_cues() -> void:
 	view._process(1.0 / 30.0)
 	_check(view.get_unit_view("player_0") != null and view.get_unit_view("opponent_0") != null, "view cues: units present")
 	var dt := 1.0 / 30.0
-	# 进化仅提示一次，正常与低特效都在换形态时发声。
+	# Evolution cues once, when the form changes, with full and reduced effects
 	cues.clear()
 	view.handle_event({"type": "evolved", "unit_id": "player_0", "side": "player", "stage": 2, "time": 5.0})
 	_check(ids.call() == ["evolution"], "evolution has one quiet cue at the event")
@@ -543,7 +530,8 @@ func _test_view_cues() -> void:
 	_check(ids.call() == ["evolution"], "low effects: one immediate cue")
 	_check(cues.size() == 1 and not cues[0].has("time"), "cue without source time stays untimed")
 	view.set_effect_density(1.0)
-	# 换下回收：当帧回收声；入场开球声对准落地开球（ENTER_BALL_TIME 之后），伙伴入场不放开球声
+	# Recall sounds on the same frame; the entrance ball sounds when it opens (ENTER_BALL_TIME), a
+	# partner's does not
 	var bench: Array = sim.get_bench_units("player")
 	_check(not bench.is_empty(), "view cues: player has a bench unit")
 	var in_id: String = str(bench[0].id) if not bench.is_empty() else "player_1"
@@ -564,12 +552,12 @@ func _test_view_cues() -> void:
 	for i in 15:
 		view._process(dt)
 	_check(ids.call().is_empty(), "partner entry has no ball pop (%s)" % [ids.call()])
-	# 低特效入场：不抛球，开球声立即
+	# With reduced effects no ball is thrown, so it sounds at once
 	view.set_effect_density(0.3)
 	cues.clear()
 	view.handle_event({"type": "unit_spawned", "side": "opponent", "unit_id": "opponent_0", "is_partner": false, "position": Vector2(240, 120)})
 	_check(ids.call() == ["ball_open"], "low effects: pop at once (%s)" % [ids.call()])
-	# 已倒下的单位被换下：没有回收画面，也没有回收声
+	# Replacing a fainted unit shows and plays no recall
 	view.set_effect_density(1.0)
 	var fv = view.get_unit_view(in_id)
 	_check(fv != null, "view cues: swapped-in unit has a view")
@@ -583,18 +571,18 @@ func _test_view_cues() -> void:
 	await process_frame
 
 
-# ---------------------------------------------------------------- 节流
+# --- Throttling
 
 func _test_throttle_and_concurrency() -> void:
 	var p = _player()
-	# 最小间隔：hit_light min_interval 0.06
+	# Minimum interval: 0.06 for hit_light
 	_check(p.play_sfx("hit_light"), "first hit plays")
 	_check(not p.play_sfx("hit_light"), "same-frame repeat throttled")
 	p.advance(0.03)
 	_check(not p.play_sfx("hit_light"), "within min_interval throttled")
 	p.advance(0.04)
 	_check(p.play_sfx("hit_light"), "after min_interval plays")
-	# 并发上限：两段短重击可重叠，第三段仍受声部上限约束。
+	# Concurrency limit: two short heavy hits may overlap, a third is limited
 	p.advance(0.11)
 	_check(p.play_sfx("hit_heavy"), "heavy hit 1")
 	p.advance(0.11)
@@ -603,7 +591,7 @@ func _test_throttle_and_concurrency() -> void:
 	var max_c: int = int((p.sounds["hit_heavy"] as Dictionary)["max_concurrent"])
 	_check(p.count_active("hit_heavy") == max_c, "reached concurrency cap %d" % max_c)
 	_check(not p.play_sfx("hit_heavy"), "concurrency cap drops extra heavy hits")
-	# 连续投射物 / 伙伴同时攻击：40 次轻命中在 0.5 秒内，被最小间隔与并发上限共同限制
+	# 40 light hits in 0.5 s are limited by interval and concurrency together
 	p.stop_all()
 	p.reset_throttle()
 	var n := 0
@@ -617,10 +605,10 @@ func _test_throttle_and_concurrency() -> void:
 		p.advance(0.0125)
 	_check(n <= ceili(0.5 / light_gap) + 1 and n >= 2, "burst of 40 hits thinned to %d plays" % n)
 	_check(peak <= light_cap, "burst never exceeds %d simultaneous hits (peak %d)" % [light_cap, peak])
-	# 声音结束后可再次播放
+	# Playable again after the sound ends
 	p.advance(5.0)
 	_check(p.count_active() == 0 and p.play_sfx("hit_light"), "voices recycled after they end")
-	# 全局声部上限
+	# Total voice limit
 	p.stop_all()
 	p.reset_throttle()
 	p._max_voices = 2
@@ -642,7 +630,7 @@ func _test_ducking_and_opponent_volume() -> void:
 	var ducked_db: float = float(p.history[-1][1])
 	p.advance(1.0)
 	_check(not p.is_ducking() and is_equal_approx(p.effective_db("hit_light"), normal_db), "duck releases after duration")
-	# 对方事件更轻
+	# Opponent events are quieter
 	p.stop_all()
 	p.reset_throttle()
 	p.play_event({"type": "shield_applied", "side": "player", "unit_id": "player_0"}, "player")
@@ -679,7 +667,7 @@ func _test_mute_volume_persistence() -> void:
 	_check(p.play_ui("ui_click"), "volume restored: plays")
 	_check(is_equal_approx(float(p.history[-1][1]), float((p.sounds["ui_click"] as Dictionary)["volume_db"]) + linear_to_db(0.5)), "volume applied in dB")
 	_check(not p.play_ui("no_such_ui"), "unknown ui id silent")
-	# "刷新"：新 store 读回音量与静音，新播放层按其设置
+	# Like a page reload: a new store reads volume and mute, and a new player applies them
 	store.set_muted(true)
 	var reloaded = SettingsStore.new(bridge)
 	reloaded.load_settings()
@@ -706,7 +694,7 @@ func _test_unlock_and_background() -> void:
 	_check(p.play_event({"type": "barrel_broken", "side": "player"}, "player"), "plays after unlock")
 	p._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 	_check(p.count_active() == 0, "focus out (background) stops all sounds")
-	# 无音频文件 / 未知 id 不报错
+	# A missing file or unknown id causes no error
 	_check(not p.play_sfx("does_not_exist"), "unknown sfx id ignored")
 	p.queue_free()
 	await process_frame

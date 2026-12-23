@@ -1,13 +1,11 @@
 extends SceneTree
 
-# 服务端端到端测试：同一进程内启动服务端对象（不同端口），用原始 TCP 发 HTTP、
-# 用 WebSocketPeer 作两个客户端，覆盖房间 API、鉴权、状态机、战斗消息、幂等、限流、
-# 暂停与重连、弃权、重赛、静态文件与日志脱敏。战斗核心用 tests/support/server_stub_sim.gd 桩。
-# 运行：godot --headless --path . -s res://tests/server/test_server_rooms.gd
-# 整体超时自检：超过 TEST_TIMEOUT 秒直接判失败、关闭端口并退出，避免挂住。
+# The server end to end in one process, with raw TCP for HTTP and WebSocketPeer clients: room API,
+# authentication, room states, battle messages, idempotence, rate limits, pause, reconnect, forfeit,
+# rematch, static files and redacted logs, on the stub battle core. Ends as a failure after
+# TEST_TIMEOUT seconds instead of hanging.
 
-# 协议版本跟随 data/server_config.json（房间协议 v5 起为 5）
-# v7 战斗个性：快照新增 role / stance / move_style / identity_state 与顶层 zones，房间协议 5 → 6
+# Room protocol version, as in data/server_config.json
 const PROTO := 6
 const GameServer := preload("res://server/game_server.gd")
 const RoomManager := preload("res://server/room_manager.gd")
@@ -17,6 +15,7 @@ const BattleRunner := preload("res://server/battle_runner.gd")
 const HttpRouter := preload("res://server/http_router.gd")
 const StubSim := preload("res://tests/support/server_stub_sim.gd")
 const Serde := preload("res://scripts/net/serde.gd")
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
 const TEST_TIMEOUT := 150.0
 const HTTP_A := 18080
@@ -32,23 +31,7 @@ const SECRET_MARKER := "TOP-SECRET-OUTSIDE-WEBROOT"
 const INDEX_MARKER := "CREATURE-ARENA-INDEX"
 
 
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
-
-
-# 测试用 WebSocket 客户端：收到的消息解码后进 inbox；所有 events 另存一份便于断言
+# WebSocket test client: decoded messages go to inbox, and all events are also kept separately
 class WsClient:
 	extends RefCounted
 	const SerdeRef := preload("res://scripts/net/serde.gd")
@@ -89,7 +72,7 @@ class WsClient:
 				return true
 		return false
 
-	# 取出 inbox 中第一条类型为 t 的消息（之前的消息保留）；没有返回 {}
+	# Takes the first message of type t out of the inbox, or returns {}.
 	func take(t: String) -> Dictionary:
 		for i in inbox.size():
 			var m: Dictionary = inbox[i]
@@ -105,7 +88,7 @@ class WsClient:
 				n += 1
 		return n
 
-	# 找 seq 对应的 ack（在 inbox 中）
+	# Finds the ack of seq in the inbox.
 	func has_ack(seq: int) -> bool:
 		for m in inbox:
 			if str(m.get("t", "")) == "ack" and int(m.get("seq", -1)) == seq:
@@ -120,7 +103,7 @@ class WsClient:
 				return m
 		return {}
 
-	# 等待满足条件的 room 消息
+	# Waits for a matching room message.
 	func last_room() -> Dictionary:
 		for i in range(received.size() - 1, -1, -1):
 			var m: Dictionary = received[i]
@@ -150,9 +133,9 @@ var issued_tokens: Array[String] = []
 var sims: Array = []
 var stub_time_limit: float = 600.0
 var use_real_core: bool = false
-var stub_hook: Callable = Callable()      # 可选：func(stub_sim)，新建桩 sim 后调用（调胜负等）
-var fake_wall_clock: Callable = Callable()   # 可选：注入服务端墙钟（coop_result 保留期测试）
-var temp_store_paths: Array[String] = []     # 测试服务端的合作结算文件，结束时删除
+var stub_hook: Callable = Callable()  # optional func(stub_sim), called for each new stub, for example to set the winner
+var fake_wall_clock: Callable = Callable()  # optional server wall clock, for the retention tests
+var temp_store_paths: Array[String] = []  # co-op result files, deleted at the end
 var suite_name: String = "test_server_rooms"
 var _start_ms: int = 0
 var _done: bool = false
@@ -167,7 +150,8 @@ func _check(cond: bool, label: String) -> void:
 
 func _initialize() -> void:
 	OS.add_logger(logger)
-	# 限制帧率：测试按真实时间等待，限帧后总帧数可控（tests/run_all.gd 用 --quit-after 帧数兜底）
+	# The test waits in real time; a frame limit keeps the count below --quit-after in
+	# tests/run_all.gd
 	Engine.max_fps = 100
 	_start_ms = Time.get_ticks_msec()
 	_run.call_deferred()
@@ -182,7 +166,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 
-# v3：协议版本与 card_recycled 隐私过滤
+# Protocol version and the privacy filter of card_recycled.
 func _unit_v3_filters() -> void:
 	var cfg_text := FileAccess.get_file_as_string("res://data/server_config.json")
 	var cfg: Dictionary = JSON.parse_string(cfg_text)
@@ -254,7 +238,7 @@ func _shutdown() -> void:
 	servers.clear()
 
 
-# ---------------------------------------------------------------- 基础设施
+# --- Infrastructure
 
 func _start_server(http_port: int, ws_port: int, overrides: Dictionary):
 	var base := ServerConfig.load_file(ServerConfig.DEFAULT_PATH)
@@ -263,7 +247,7 @@ func _start_server(http_port: int, ws_port: int, overrides: Dictionary):
 		o["pvp_2v2_enabled"] = true # Legacy 2v2 protocol tests opt in explicitly.
 	o["http_port"] = http_port
 	o["ws_port"] = ws_port
-	# 合作结算凭据文件按端口隔离，不碰本机运行服务的 user://coop_results.json
+	# A result file per port, so a running service's user://coop_results.json is untouched
 	if not o.has("coop_results_path"):
 		o["coop_results_path"] = "user://test_coop_results_%d.json" % http_port
 		if not temp_store_paths.has(str(o["coop_results_path"])):
@@ -318,7 +302,7 @@ func _sleep(seconds: float) -> void:
 		await process_frame
 
 
-# 原始 HTTP 请求：返回 {status, headers, body(String), raw_body(PackedByteArray), json}
+# Raw HTTP request. Returns {status, headers, body (String), raw_body (PackedByteArray), json}.
 func _raw_http(port: int, raw: PackedByteArray, timeout: float = 5.0) -> Dictionary:
 	var tcp := StreamPeerTCP.new()
 	if tcp.connect_to_host("127.0.0.1", port) != OK:
@@ -339,7 +323,8 @@ func _raw_http(port: int, raw: PackedByteArray, timeout: float = 5.0) -> Diction
 	while true:
 		_pump()
 		tcp.poll()
-		# 对端关闭时 poll 只在没有剩余数据后才把状态置为非 CONNECTED，所以先判状态再读
+		# After the peer closes, poll leaves CONNECTED only once no data remains, so check the
+		# status first
 		if tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 			break
 		var n := tcp.get_available_bytes()
@@ -443,7 +428,8 @@ func _drop(w: WsClient) -> void:
 		return w.peer.get_ready_state() == WebSocketPeer.STATE_CLOSED, 2.0)
 
 
-# 建房、加入、双方连上并准备，等到双方都收到 start。返回 {room_id, host, guest, host_token, guest_token, invite}
+# Creates, joins, connects and readies both seats until both get start. Returns {room_id, host,
+# guest, host_token, guest_token, invite}.
 func _setup_playing(http_port: int = HTTP_A, ws_port: int = WS_A) -> Dictionary:
 	var created := await _create_room(http_port)
 	var joined := await _join_room(str(created.get("invite_token", "")), http_port)
@@ -471,10 +457,11 @@ static func _is_hex(s: String, n: int) -> bool:
 	return true
 
 
-# ---------------------------------------------------------------- 单元测试
+# --- Unit checks
 
 func _unit_tests() -> void:
-	# 事件过滤：对方的 card_drawn / signature_ready 删 card；card_rejected 只给出牌方；原事件不变
+	# Event filter: the opponent's card_drawn and signature_ready lose the card, card_rejected
+	# reaches only its player, the original is unchanged
 	var card := {"card_id": "player_c1", "def_id": "shield"}
 	var evs: Array = [
 		{"type": "card_drawn", "side": "player", "card": card, "reason": "start", "tick": 0, "time": 0.0},
@@ -493,7 +480,7 @@ func _unit_tests() -> void:
 	var groups := BattleRunner.group_by_tick(for_me, 0)
 	_check(groups.size() == 2 and int(groups[0]["tick"]) == 0 and int(groups[1]["tick"]) == 1, "events grouped per tick")
 
-	# 配置：命令行覆盖
+	# Configuration: command line overrides
 	var parsed := ServerConfig.parse_args(PackedStringArray([
 		"--http-port=9000", "--ws-port=9001", "--web-root=/srv/web", "--public-ws-url=wss://x.example/ws",
 		"--config=res://data/server_config.json", "--reconnect-grace=12.5", "--bogus=1", "--http-port=abc",
@@ -513,7 +500,7 @@ func _unit_tests() -> void:
 	var paused: Dictionary = paused_manager.create_room("127.0.0.1", 1.0, "2v2")
 	_check(int(paused.get("status", 0)) == 400 and str((paused.get("body", {}) as Dictionary).get("error", "")) == "mode_unavailable", "new 2v2 PvP rooms are refused")
 
-	# 日志兜底脱敏
+	# Last-resort redaction in logs
 	var lines: Array[String] = []
 	var l := ServerLog.new()
 	l.echo = false
@@ -524,14 +511,14 @@ func _unit_tests() -> void:
 	var rec: Variant = JSON.parse_string(lines[0])
 	_check(rec is Dictionary and str(rec.get("ts", "")).ends_with("Z") and rec.has("level") and rec.has("event") and rec.has("room_id"), "log line is JSON with ts/level/event/room_id")
 
-	# 静态路径规范化
+	# Static path normalisation
 	_check(HttpRouter.normalize_static_path("/") == "", "root path")
 	_check(HttpRouter.normalize_static_path("/a/./b.js") == "a/b.js", "dot segments dropped")
 	for bad in ["/../x", "/%2e%2e/x", "/a/../../x", "/..%2fx", "/.godot/x", "/a\\b", "/%00x", "/c:/x"]:
 		_check(HttpRouter.normalize_static_path(bad) == HttpRouter.null_path(), "traversal rejected: %s" % bad)
 
 
-# ---------------------------------------------------------------- HTTP API
+# --- HTTP API
 
 func _test_http_api() -> void:
 	var health := await _http(HTTP_A, "GET", "/healthz")
@@ -593,11 +580,11 @@ func _test_http_api() -> void:
 	var unknown_room := await _api(HTTP_A, "GET", "/api/rooms/" + "0".repeat(32), null, host_token)
 	_check(int(unknown_room["status"]) == 404 and str(unknown_room["json"].get("error", "")) == "room_not_found", "unknown room 404")
 
-	# 其他房间的凭证不能访问本房间
+	# Credentials of another room give no access
 	var other := await _create_room()
 	var cross := await _api(HTTP_A, "GET", path, null, str(other.get("session_token", "")))
 	_check(int(cross["status"]) == 401, "token of another room rejected")
-	# 房主在等待页离开 -> closed；之后邀请 410，房主凭证作废
+	# The host leaving the lobby closes the room: the invite gives 410 and the credentials are void
 	var left := await _api(HTTP_A, "POST", "/api/rooms/%s/leave" % str(other.get("room_id", "")), null, str(other.get("session_token", "")))
 	_check(int(left["status"]) == 200 and str(left["json"].get("room", {}).get("state", "")) == "closed", "host leave closes waiting room")
 	var gone := await _join_room(str(other.get("invite_token", "")))
@@ -629,7 +616,7 @@ func _room_shape_ok(room: Dictionary) -> bool:
 	return rm.has("s0") and rm.has("s1") and str(seats["s0"]["side"]) == "player" and str(seats["s1"]["side"]) == "opponent" and bool(seats["s0"]["is_host"]) and not bool(seats["s1"]["is_host"]) and str(seats["s0"]["team"]) == "A" and str(seats["s1"]["team"]) == "B"
 
 
-# ---------------------------------------------------------------- WS 鉴权
+# --- WebSocket authentication
 
 func _test_ws_auth() -> void:
 	var created := await _create_room()
@@ -657,7 +644,7 @@ func _test_ws_auth() -> void:
 	await _wait(func() -> bool: return w4.closed, 3.0)
 	_check(str(w4.take("error").get("code", "")) == "bad_message" and w4.closed, "ws garbage -> bad_message")
 
-	# 已关闭房间：凭证有效但房间关闭 -> room_closed
+	# Valid credentials for a closed room give room_closed
 	var r2 := await _create_room()
 	var j2 := await _join_room(str(r2.get("invite_token", "")))
 	await _api(HTTP_A, "POST", "/api/rooms/%s/leave" % str(r2.get("room_id", "")), null, str(r2.get("session_token", "")))
@@ -666,7 +653,7 @@ func _test_ws_auth() -> void:
 	await _wait(func() -> bool: return w5.closed, 3.0)
 	_check(str(w5.take("error").get("code", "")) == "room_closed", "ws hello to closed room -> room_closed")
 
-	# 正常 hello
+	# Normal hello
 	var ok := await _ws_hello(WS_A, room_id, host_token)
 	var welcome := ok.take("welcome")
 	_check(str(welcome.get("seat", "")) == "s0" and str(welcome.get("side", "")) == "player" and str(welcome.get("team", "")) == "A" and int(welcome.get("last_seq", -1)) == 0, "welcome fields")
@@ -679,7 +666,7 @@ func _test_ws_auth() -> void:
 	await _drop(ok)
 
 
-# ---------------------------------------------------------------- 战斗主流程
+# --- Main battle flow
 
 func _test_battle_flow(_srv) -> void:
 	var created := await _create_room()
@@ -691,7 +678,7 @@ func _test_battle_flow(_srv) -> void:
 	var guest := await _ws_hello(WS_A, room_id, guest_token)
 	_check(str(guest.take("welcome").get("side", "")) == "opponent", "guest welcome side opponent")
 
-	# 准备 → 倒计时 → 取消 → 再准备 → 开战
+	# Ready, countdown, cancel, ready again, start
 	host.send({"t": "ready", "seq": 1, "ready": true})
 	await _wait(func() -> bool: return host.has_ack(1) and bool(guest.last_room().get("seats", {}).get("s0", {}).get("ready", false)), 2.0)
 	_check(bool(host.take_ack(1).get("ok", false)), "host ready ack ok")
@@ -712,7 +699,8 @@ func _test_battle_flow(_srv) -> void:
 	var sim = null if use_real_core else sims[sims.size() - 1]
 	await _check_privacy(host, guest)
 
-	# 出牌：成功、重复 seq 不重复执行、同一卡第二次被拒、非法目标被拒
+	# Plays: accepted; a repeated seq is not executed again; the same card is refused; an illegal
+	# target is refused
 	var hs: Dictionary = host.last_snapshot()["state"]
 	var hand: Array = hs.get("hand", [])
 	var card := _pick_card(hand, ["shield", "swap", "evolve", "partner"])
@@ -750,7 +738,7 @@ func _test_battle_flow(_srv) -> void:
 		await _wait(func() -> bool: return guest.has_ack(2), 2.0)
 		_check(str(guest.take_ack(2).get("reason", "")) == "card_not_in_hand", "cannot play opponent's card")
 		_check(sim.play_count == 1, "rejected plays change nothing")
-		# signature 卡（tick 20 后在手）：缺瞄准点 invalid_target，带点成功
+		# Signature card (in hand after tick 20): invalid_target without a point, accepted with one
 		await _wait(func() -> bool: return _find_kind(sim.get_hand("player"), "signature") != "", 3.0)
 		var sig := _find_kind(sim.get_hand("player"), "signature")
 		host.send({"t": "play_card", "seq": 9, "card_id": sig, "target": {}})
@@ -761,7 +749,7 @@ func _test_battle_flow(_srv) -> void:
 	else:
 		await _real_core_play(host, guest, card)
 
-	# 状态不符的意图
+	# Intents that do not fit the state
 	host.send({"t": "ready", "seq": 11, "ready": true})
 	host.send({"t": "rematch", "seq": 12})
 	host.send({"t": "ready", "seq": 13, "ready": "yes"})
@@ -777,7 +765,7 @@ func _test_battle_flow(_srv) -> void:
 	await _wait(func() -> bool: return host.has("pong"), 2.0)
 	_check(int(host.take("pong").get("ts", 0)) == 12345, "ping -> pong echoes ts")
 
-	# 缓存外的旧 seq -> stale_seq；缓存内 -> 原 ack
+	# An old seq outside the cache gives stale_seq, inside it the original ack
 	await _sleep(1.05)
 	for i in 66:
 		host.send({"t": "rematch", "seq": 100 + i})
@@ -792,7 +780,7 @@ func _test_battle_flow(_srv) -> void:
 	_check(str(host.take_ack(165).get("reason", "")) == "invalid_state", "cached seq -> original ack")
 	_check(str(host.take_ack(50).get("reason", "")) == "stale_seq", "old seq -> stale_seq")
 
-	# 消息限流：每秒超过上限的丢弃并回 rate_limited（每窗口提示一次）
+	# Messages above the limit per second are dropped with one rate_limited per window
 	await _sleep(1.05)
 	var pongs_before := host.count("pong")
 	var errors_before := host.count("error")
@@ -813,7 +801,7 @@ func _test_battle_flow(_srv) -> void:
 	else:
 		host = await _test_pause_and_reconnect_generic(room_id, host, guest, host_token)
 
-	# 对战中主动离开 = 立即弃权
+	# Leaving during a battle forfeits at once
 	guest.send({"t": "leave", "seq": 20})
 	var fin := await _wait(func() -> bool: return str(host.last_room().get("state", "")) == "finished", 2.0)
 	var result: Dictionary = host.last_room().get("result", {})
@@ -852,7 +840,7 @@ func _check_privacy(host: WsClient, guest: WsClient) -> void:
 	var sides: Dictionary = gs.get("sides", {})
 	_check(int(sides.get("player", {}).get("hand_count", -1)) == host_hand.size(), "guest sees host hand_count only")
 	_check(gs.has("units") and gs.has("sides") and gs.has("tick"), "snapshot shape")
-	# 事件：对方抽牌没有 card 字段
+	# The opponent's draw has no card field
 	var saw_public := false
 	var leaked_ev := false
 	for ev in guest.events:
@@ -874,7 +862,7 @@ func _check_privacy(host: WsClient, guest: WsClient) -> void:
 
 
 func _test_pause_and_reconnect(room_id: String, host: WsClient, guest: WsClient, host_token: String, sim) -> WsClient:
-	var last_seq_expected := 165  # 前面 host 已处理的最大 seq
+	var last_seq_expected := 165  # highest seq the server has handled from the host
 	await _drop(host)
 	var paused := await _wait(func() -> bool: return guest.has("paused"), 2.0)
 	var pm := guest.take("paused")
@@ -900,7 +888,7 @@ func _test_pause_and_reconnect(room_id: String, host: WsClient, guest: WsClient,
 	_check(st.has("units") and st.has("hand") and not (st["hand"] as Array).is_empty(), "reconnect gets full snapshot with own hand")
 	await _sleep(0.2)
 	_check(sim.tick > t0, "sim advances after resume")
-	# 暂停次数用尽（max_pauses_per_seat = 1）后再断线不暂停
+	# With all pauses used (max_pauses_per_seat = 1) another disconnect does not pause
 	var paused_before := guest.count("paused")
 	await _drop(host2)
 	await _wait(func() -> bool: return not bool(guest.last_room().get("seats", {}).get("s0", {}).get("connected", true)), 2.0)
@@ -913,7 +901,7 @@ func _test_pause_and_reconnect(room_id: String, host: WsClient, guest: WsClient,
 	return host3
 
 
-# 真实核心：断线 / 重连只验证通用部分（不读取 sim 内部）
+# Disconnect and reconnect on the real core, without reading the sim's internals.
 func _test_pause_and_reconnect_generic(room_id: String, host: WsClient, guest: WsClient, host_token: String) -> WsClient:
 	await _drop(host)
 	var paused := await _wait(func() -> bool: return guest.has("paused"), 2.0)
@@ -996,7 +984,7 @@ static func _last_error(w: WsClient) -> String:
 	return ""
 
 
-# ---------------------------------------------------------------- 宽限超时弃权
+# --- Forfeit after the grace period
 
 func _test_grace_forfeit() -> void:
 	var r := await _setup_playing()
@@ -1009,7 +997,7 @@ func _test_grace_forfeit() -> void:
 	var result: Dictionary = host.last_room().get("result", {})
 	_check(fin and str(result.get("reason", "")) == "forfeit" and str(result.get("winner_team", "")) == "A" and str(result.get("forfeit_seat", "")) == "s1", "grace expired -> forfeit: %s" % [result])
 	_check(not bool(host.last_room().get("paused", true)), "not paused after forfeit")
-	# 弃权方回来能看到结果
+	# The side that forfeited sees the result when it returns
 	var g2 := await _ws_hello(WS_A, str(r["room_id"]), str(r["guest_token"]))
 	var w := g2.take("welcome")
 	_check(str(w.get("room", {}).get("state", "")) == "finished", "forfeited seat can reconnect and see result")
@@ -1018,7 +1006,7 @@ func _test_grace_forfeit() -> void:
 	await _wait(func() -> bool: return g2.closed and host.closed, 2.0)
 
 
-# ---------------------------------------------------------------- 自然结束 + 重赛
+# --- Natural end and rematch
 
 func _test_rematch() -> void:
 	stub_time_limit = 0.6
@@ -1050,7 +1038,7 @@ func _test_rematch() -> void:
 	await _wait(func() -> bool: return host.closed and guest.closed, 2.0)
 
 
-# ---------------------------------------------------------------- 倒计时断线、guest 离开后重新加入
+# --- Countdown disconnects and a guest rejoining
 
 func _test_countdown_disconnect_and_guest_rejoin() -> void:
 	var created := await _create_room()
@@ -1068,7 +1056,8 @@ func _test_countdown_disconnect_and_guest_rejoin() -> void:
 	_check(back and not bool(host.last_room()["seats"]["s1"]["ready"]) and not bool(host.last_room()["seats"]["s1"]["connected"]), "disconnect during countdown -> both_joined, unready")
 	await _sleep(0.6)
 	_check(str(host.last_room().get("state", "")) == "both_joined" and not host.has("start"), "battle did not start without guest")
-	# guest 通过 HTTP 离开 -> waiting_for_guest；同一邀请可再次加入，旧凭证作废
+	# The guest leaves over HTTP: waiting_for_guest, the invite works again, the old credentials are
+	# void
 	var lv := await _api(HTTP_A, "POST", "/api/rooms/%s/leave" % room_id, null, guest_token)
 	_check(int(lv["status"]) == 200 and str(lv["json"]["room"]["state"]) == "waiting_for_guest", "guest leave -> waiting_for_guest")
 	var again := await _join_room(invite)
@@ -1079,7 +1068,7 @@ func _test_countdown_disconnect_and_guest_rejoin() -> void:
 	await _wait(func() -> bool: return host.closed, 2.0)
 
 
-# ---------------------------------------------------------------- 静态文件
+# --- Static files
 
 func _prepare_web_root() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(WEB_ROOT + "/sub"))
@@ -1135,7 +1124,7 @@ func _test_static(_srv) -> void:
 		_check(int(res["status"]) != 200 and not str(res["body"]).contains(SECRET_MARKER) and not str(res["body"]).contains("hidden"), "traversal blocked: %s -> %d" % [bad, int(res["status"])])
 	var post := await _http(HTTP_A, "POST", "/index.html")
 	_check(int(post["status"]) == 405, "POST static 405")
-	# 没有 web_root：/ 与 /join/* 给说明页，其它 404
+	# Without web_root, / and /join/* show an information page and everything else is 404
 	var nb := await _http(HTTP_B, "GET", "/")
 	_check(int(nb["status"]) == 200 and str(nb["body"]).contains("web build was not found"), "missing web_root -> info page")
 	var nbj := await _http(HTTP_B, "GET", "/join/abc")
@@ -1144,7 +1133,7 @@ func _test_static(_srv) -> void:
 	_check(int(nbf["status"]) == 404, "missing web_root other files 404")
 
 
-# ---------------------------------------------------------------- HTTP 防护
+# --- HTTP protection
 
 func _test_http_limits(srv) -> void:
 	srv.http.request_timeout = 0.5
@@ -1167,7 +1156,7 @@ func _test_http_limits(srv) -> void:
 	_check(srv.http.connection_count() == 0, "no lingering HTTP connections")
 
 
-# ---------------------------------------------------------------- 创建 / 加入限流与房间上限
+# --- Create and join rate limits, room cap
 
 func _test_rate_limits() -> void:
 	var ip1 := {"X-Forwarded-For": "10.0.0.1"}
@@ -1187,7 +1176,7 @@ func _test_rate_limits() -> void:
 	_check(int(j1["status"]) == 404 and int(j2["status"]) == 404 and int(j3["status"]) == 429, "join attempts rate limited per IP")
 
 
-# ---------------------------------------------------------------- 过期
+# --- Expiry
 
 func _test_expiry() -> void:
 	var created := await _create_room(HTTP_C)
@@ -1206,7 +1195,7 @@ func _test_expiry() -> void:
 	_check(int(nr["status"]) == 404, "purged room -> 404")
 
 
-# ---------------------------------------------------------------- 日志
+# --- Logs
 
 func _test_logs() -> void:
 	_check(log_lines.size() > 20, "server produced logs (%d lines)" % log_lines.size())

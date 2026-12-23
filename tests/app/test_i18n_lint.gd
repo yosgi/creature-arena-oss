@@ -1,13 +1,9 @@
 extends SceneTree
 
-# 简单 lint：scripts/app 与 scripts/ui 中不再有直接写死的玩家可见文字。
-# 检查以下写法里的字符串字面量（先去掉注释与 Loc.*("key") 调用）：
-#   - `.text = "…"` / `text = "…"`（Label / Button 等）
-#   - `draw_string(…, "…")`、HUD 绘制包装 `_text("…", …)`
-#   - `make_label("…")` / `make_button("…")`（ui_style 构造）
-#   - 仅 scripts/app：任何形如 "WORD WORD" 的全大写多词字面量（旧版大写提示）
-# 允许：空串、纯符号 / 数字 / 格式符、形如 "room.seat." 的词条 key。
-# 运行：godot --headless --path . -s res://tests/app/test_i18n_lint.gd
+# Finds hard-coded player text in scripts/app and scripts/ui. After removing comments and Loc calls
+# it checks string literals assigned to text, drawn with draw_string or _text, or passed to
+# make_label and make_button. In scripts/app it also flags literals of several upper-case words.
+# Empty strings, symbols, numbers, format strings and text keys are allowed.
 
 const DIRS: Array[String] = ["res://scripts/app", "res://scripts/ui", "res://scripts/view"]
 
@@ -77,7 +73,7 @@ func _lint_file(path: String, app_rules: bool) -> void:
 	_check(bad.is_empty(), "%s has no hard-coded player-visible text: %s" % [path, bad])
 
 
-# 返回违规的字面量（"" 表示通过）
+# Returns the offending literal, or "" when the line is fine.
 func lint_line(raw: String, app_rules: bool) -> String:
 	var line := _strip_comment(raw)
 	if line.strip_edges() == "":
@@ -106,7 +102,7 @@ func _visible_text(lit: String) -> bool:
 	return _re_letter.search(stripped) != null
 
 
-# 去掉行尾注释（忽略字符串里的 #）
+# Removes a trailing comment, ignoring # inside strings.
 static func _strip_comment(line: String) -> String:
 	var in_str := false
 	var quote := ""
@@ -128,7 +124,7 @@ static func _strip_comment(line: String) -> String:
 	return line
 
 
-# lint 规则自检：确保真的能抓到违规
+# Proves that the lint really catches violations.
 func _self_test() -> void:
 	_check(lint_line("\tlabel.text = \"READY\"", false) != "", "lint catches .text literal")
 	_check(lint_line("\tb.text = \"CANCEL READY\" if a else \"READY\"", false) != "", "lint catches ternary literal")

@@ -1,16 +1,7 @@
-extends SceneTree
-
-# v7 批次 a 内容线（内容 Agent）：小火龙、妙蛙种子、绿毛虫、独角虫、波波、小拉达、烈雀、阿柏蛇、穿山鼠。
-# 皮卡丘 / 杰尼龟线由 tests/creatures/test_identity_a_ref.gd 覆盖。用真实数据（data/identity/<family>.json）逐条证明：
-#   1. 招牌规则在脚本化场景中触发（identity_proc、效果事件、数值）；
-#   2. 反制条件生效（离开区域、拉开距离、等待冷却 / 衰减、骗出、保护被标记者等）；
-#   3. 进化带来可感知的玩法变化（新规则 / 更强的规则）；
-#   4. 种子 1v1 对战中出现该线的定位决策事件与 identity_proc。
-# 另检查数据、文案、特效 profile、音效文件与审计字段。
-#   godot --headless --path . -s res://tests/creatures/test_identity_a.gd
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-const IdentityData := preload("res://scripts/battle/identity_data.gd")
+extends "res://tests/support/identity_suite.gd"
+# Identities of the Charmander to Sandshrew families (Pikachu and Squirtle are in test_identity_a_ref).
+# Scripted duels show that each rule triggers, that its counterplay prevents it and that evolution
+# changes play. Seeded matches show the role's decisions; sounds, effects and texts are checked too.
 
 const FAMILIES := ["charmander", "bulbasaur", "caterpie", "weedle", "pidgey", "rattata", "spearow", "ekans", "sandshrew"]
 const FORM_KEYS := ["playstyle", "strength", "weakness", "counter", "ai_loop", "moves", "ultimate", "partner"]
@@ -22,10 +13,6 @@ const ROLE_DECISIONS := {
 	"supporter": ["support_assist", "self_sustain"],
 }
 const BIG_HP := 100000
-
-var _passes := 0
-var _failures: Array[String] = []
-var _current := ""
 
 
 func _initialize() -> void:
@@ -53,68 +40,7 @@ func _initialize() -> void:
 	_run("sandshrew_curl_and_roll", _t_sandshrew)
 	_run("sandslash_spikes_and_guard_roll", _t_sandslash)
 	_run("seeded_battles_show_identity", _t_seeded)
-	if _failures.is_empty():
-		print("PASS test_identity_a: %d checks, 0 failures" % _passes)
-		quit(0)
-	else:
-		for f in _failures:
-			printerr("FAIL ", f)
-		print("test_identity_a: %d checks passed, %d FAILED" % [_passes, _failures.size()])
-		quit(1)
-
-
-func _run(name: String, fn: Callable) -> void:
-	_current = name
-	var before := _failures.size()
-	fn.call()
-	print(("ok   " if _failures.size() == before else "FAIL ") + name)
-
-
-func _check(ok: bool, label: String) -> bool:
-	if ok:
-		_passes += 1
-	else:
-		_failures.append("[%s] %s" % [_current, label])
-	return ok
-
-
-# ---------------------------------------------------------------- 工具
-
-func _cfg(mutate: Callable = Callable()):
-	var cfg = BattleConfig.load_default()
-	var d: Dictionary = cfg.data
-	var res: Dictionary = d["resources"]
-	(res["pokeballs"] as Dictionary)["natural_interval"] = 0.0
-	# 行动改为常驻后已没有 resources.draw；直接写会报错，整个 _cfg 失效（伤害浮动与暴击都回到默认值）
-	if res.has("draw"):
-		(res["draw"] as Dictionary)["natural_interval"] = 0.0
-	(d["cards"]["signature"] as Dictionary)["charge_seconds"] = 0.0
-	(d["cards"]["signature"] as Dictionary)["stage_cooldowns"] = [100000.0, 100000.0, 100000.0]
-	(d["barrels"] as Dictionary)["interval"] = 0.0
-	(d["tactics"] as Dictionary)["opponent_enabled"] = false
-	(d["damage"] as Dictionary)["variance"] = 0.0
-	((d["combat"] as Dictionary)["crit"] as Dictionary)["stage_rates"] = [0.0, 0.0, 0.0, 0.0]
-	if mutate.is_valid():
-		mutate.call(d)
-	return cfg
-
-
-func _sim(cfg, rng_seed: int, p_match: Dictionary):
-	var sim = BattleSim.new(cfg, rng_seed, {}, p_match)
-	for i in 600:
-		var busy := false
-		for u in sim.all_on_field_units():
-			if u.state == "entering":
-				busy = true
-		if not busy:
-			break
-		sim.step()
-	sim.drain_events()
-	return sim
-
-
-func _match(a_roster: Array, b_roster: Array, a_stage: int = 1, b_stage: int = 1) -> Dictionary:
-	return {"mode": "1v1", "seats": [{"side": "player", "roster": a_roster, "start_stage": a_stage}, {"side": "opponent", "roster": b_roster, "start_stage": b_stage}]}
+	_finish("test_identity_a")
 
 
 func _match2(a1: String, a1_stage: int) -> Dictionary:
@@ -123,15 +49,7 @@ func _match2(a1: String, a1_stage: int) -> Dictionary:
 		{"side": "b1", "roster": ["pikachu"]}, {"side": "b2", "roster": ["squirtle"]}]}
 
 
-func _freeze(sim) -> void:
-	for uid in sim.units:
-		var u = sim.units[uid]
-		u.base_speed = 0.0
-		u.speed = 0.0
-		u.action_cooldown = 1.0e6
-
-
-# 1v1 脚本场景：本线 form（stage）对一个冻结的大血量皮卡丘（没有受击类规则，不干扰）；双方都冻结。
+# Scripted 1v1 against a durable frozen Pikachu, which has no on-hit rules that could interfere.
 func _duel(family: String, stage: int, rng_seed: int = 11, enemy_roster: Array = ["pikachu"]):
 	var sim = _sim(_cfg(), rng_seed, _match([family], enemy_roster, stage, 1))
 	_freeze(sim)
@@ -146,27 +64,6 @@ func _duel(family: String, stage: int, rng_seed: int = 11, enemy_roster: Array =
 	me.target_id = en.id
 	sim.identity.reset_positions(sim)
 	return sim
-
-
-func _steps(sim, secs: float, sink: Array = []) -> void:
-	for i in int(round(secs * float(sim.tick_rate))):
-		sim.step()
-		sink.append_array(sim.drain_events())
-
-
-func _find(evs: Array, type: String, filter: Dictionary = {}) -> Array:
-	var out: Array = []
-	for ev in evs:
-		if String(ev.get("type", "")) != type:
-			continue
-		var ok := true
-		for k in filter:
-			if not ev.has(k) or ev[k] != filter[k]:
-				ok = false
-				break
-		if ok:
-			out.append(ev)
-	return out
 
 
 func _procs(evs: Array, rule_id: String) -> Array:
@@ -199,7 +96,7 @@ func _hit(sim, a, t, move_id: String) -> Array:
 	return sim.drain_events()
 
 
-# 手动推着单位走（模拟 AI 移动；每 tick 位移 < 60 像素才计入 moved 触发）。
+# Moves a unit as the AI would. Only steps below 60 px per tick count for the moved trigger.
 func _walk(sim, u, dir: Vector2, px_per_tick: float, ticks: int, sink: Array = []) -> void:
 	for i in ticks:
 		u.position = sim.arena.clamp_to_bounds(u.position + dir * px_per_tick, u.radius)
@@ -207,13 +104,13 @@ func _walk(sim, u, dir: Vector2, px_per_tick: float, ticks: int, sink: Array = [
 		sink.append_array(sim.drain_events())
 
 
-# 只推进强制位移（击退 / 自身突进），不跑 AI 移动。
+# Advances only knockback and dashes, without AI movement.
 func _motion(sim, u, ticks: int) -> void:
 	for i in ticks:
 		sim.identity._tick_motion(sim, u, sim.tick_delta)
 
 
-# ---------------------------------------------------------------- 数据 / 资源 / 文案
+# --- Data, assets and text
 
 func _t_data() -> void:
 	var cfg = BattleConfig.load_default()
@@ -269,7 +166,8 @@ func _t_data() -> void:
 				for pf in prev_forms:
 					ok = ok or learners.has(pf)
 				_check(ok, "%s can learn %s" % [form_id, mid])
-			# 小火龙 / 火恐龙可按形态微调；下方行为检查通过 canonical base id 保留原配招约束。
+			# Charmander and Charmeleon may be tuned per form; the behaviour checks below use the
+			# base move ids
 			_check(form_id == "charmander" or form_id == "charmeleon" or not (e.get("move_tuning", {}) as Dictionary).is_empty(), "%s has move_tuning" % form_id)
 			for mid in (e.get("move_tuning", {}) as Dictionary):
 				_check(String((e["move_tuning"][mid] as Dictionary).get("notes", "")) != "", "%s tuning notes for %s" % [form_id, mid])
@@ -281,7 +179,7 @@ func _t_data() -> void:
 			var snd: Dictionary = (fam.get("sfx_sounds", {}) as Dictionary).get(sfx, {})
 			_check(not snd.is_empty() and FileAccess.file_exists(String(snd.get("path", ""))), "%s sfx %s file exists" % [form_id, sfx])
 			sounds[String(snd.get("path", ""))] = fam_id
-			# 合并后的战斗单位字段
+			# Merged battle unit fields
 			var st: Dictionary = {}
 			for s in (cfg.creature(fam_id)["evolution"]["stages"] as Array):
 				if int(s.get("stage", 0)) == int(e["stage"]):
@@ -294,7 +192,7 @@ func _t_data() -> void:
 		_check(not sounds.has("res://assets/audio/identity/%s.ogg" % p), "does not reuse the %s sound" % p)
 
 
-# ---------------------------------------------------------------- 小火龙线（All-Rounder）
+# --- Charmander line (All-Rounder)
 
 func _t_charmander() -> void:
 	var sim = _duel("charmander", 1)
@@ -319,7 +217,7 @@ func _t_charmander() -> void:
 	var claw := _dmg(evs, en.id, "identity:charmander:flare_claw")
 	_check(_procs(evs, "flare_claw").size() == 1 and claw > 0, "full heat: flare claw bonus damage (%d)" % claw)
 	_check(me.counter("heat") <= 1, "heat consumed by the claw (left %d)" % me.counter("heat"))
-	# 压进：远处火花命中 → 冲上去、加速、攒一层热量
+	# Pressing in: a ranged ember hit dashes forward, speeds up and gains a heat stack
 	var s2 = _duel("charmander", 1)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -333,19 +231,19 @@ func _t_charmander() -> void:
 	_check(not e2.has_status("burn"), "no burn from charmander's Ember")
 	_motion(s2, m2, 10)
 	_check(m2.position.distance_to(e2.position) < d0 - 60.0, "charmander pressed in (%.1f)" % (d0 - m2.position.distance_to(e2.position)))
-	# 反制 1：压进有 4 秒冷却
+	# Counterplay 1: pressing in has a 4 s cooldown
 	_steps(s2, 1.0)
 	s2.drain_events()
 	e2.position = m2.position + Vector2(0, -200)
 	ev2 = _hit(s2, m2, e2, ember)
 	_check(_procs(ev2, "ember_press").is_empty(), "press on cooldown")
-	# 反制 2：贴身时火花不触发压进
+	# Counterplay 2: an ember at contact does not press in
 	var s3 = _duel("charmander", 1)
 	var m3 = s3.get_active_unit("player")
 	var e3 = s3.get_active_unit("opponent")
 	var ev3 := _hit(s3, m3, e3, ember)
 	_check(_procs(ev3, "ember_press").is_empty(), "point-blank Ember: no press")
-	# 反制 3：5 秒不命中热量散掉
+	# Counterplay 3: heat fades after 5 s without a hit
 	var s4 = _duel("charmander", 1)
 	var m4 = s4.get_active_unit("player")
 	s4.identity.counter_change(s4, m4, "heat", 2, true)
@@ -360,19 +258,19 @@ func _t_charmeleon() -> void:
 	_check(me.form_id == "charmeleon" and me.identity_key == "blazing_press" and sim.config.base_move_id(_move_base(sim, me, "slash")) == "slash" and me.signature_move_id == "flamethrower", "charmeleon identity fields and canonical Slash retained")
 	var ember := _move_base(sim, me, "ember")
 	var slash := _move_base(sim, me, "slash")
-	# 点燃：40 像素外的火花命中
+	# Ignite with an ember from 40 px away
 	en.position = me.position + Vector2(0, -180)
 	var evs := _hit(sim, me, en, ember)
 	var p := _procs(evs, "kindle")
 	_check(p.size() == 1 and String(p[0].get("decision", "")) == "kindle" and en.has_status("burn") and me.counter("heat") == 1, "ranged Ember ignites (burn + heat)")
 	_check(_procs(evs, "ember_lunge").is_empty(), "the igniting Ember does not also lunge")
-	# 劈开灼烧中的目标：热量 +2
+	# Slashing a burning target adds 2 heat
 	en.position = me.position + Vector2(0, -(me.radius + en.radius + 20.0))
 	_steps(sim, 1.3)
 	sim.drain_events()
 	evs = _hit(sim, me, en, slash)
 	_check(_procs(evs, "stoke").size() == 1 and _procs(evs, "fan_flames").size() == 1 and me.counter("heat") == 3, "slashing a burning foe builds heat twice (3)")
-	# 扑进：远处火花命中灼烧中的目标
+	# Pounce: a ranged ember on a burning target
 	var s2 = _duel("charmander", 2)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -382,13 +280,13 @@ func _t_charmeleon() -> void:
 	s2.drain_events()
 	var ev2 := _hit(s2, m2, e2, ember)
 	_check(_procs(ev2, "ember_lunge").size() == 1 and m2.has_status("haste") and _find(ev2, "knockback", {"unit_id": m2.id, "kind": "self_dash"}).size() == 1, "Ember on a burning foe: lunge in + haste")
-	# 反制：躲开火花——没被点燃时火花只点燃不扑进，劈开也只 +1
+	# Counterplay: on an unburnt target an ember only ignites and a slash adds only 1
 	var s3 = _duel("charmander", 2)
 	var m3 = s3.get_active_unit("player")
 	var e3 = s3.get_active_unit("opponent")
 	var ev3 := _hit(s3, m3, e3, slash)
 	_check(_procs(ev3, "fan_flames").is_empty() and m3.counter("heat") == 1, "no burn: slash builds only 1 heat")
-	# 猛火
+	# Blaze
 	me.max_hp = 1000
 	me.hp = 700
 	me.identity_state["counters"] = {}
@@ -397,13 +295,13 @@ func _t_charmeleon() -> void:
 	me.hp = 450
 	evs = _hit(sim, en, me, "canon_quick_attack")
 	_check(_procs(evs, "blaze").size() == 1 and me.counter("heat") == 3 and me.has_status("haste"), "blaze below half: full heat + haste")
-	# 反制：猛火冷却长，再次受击不会重复
+	# Counterplay: Blaze has a long cooldown, so another hit does not repeat it
 	me.identity_state["counters"] = {}
 	_steps(sim, 1.0)
 	sim.drain_events()
 	evs = _hit(sim, en, me, "canon_quick_attack")
 	_check(_procs(evs, "blaze").is_empty() and me.counter("heat") == 0, "blaze on cooldown")
-	# 进化差异：小火龙在同样条件下没有猛火，火花也点不着
+	# Evolution: under the same conditions Charmander has no Blaze and its ember does not ignite
 	var s0 = _duel("charmander", 1)
 	var c0 = s0.get_active_unit("player")
 	var e0 = s0.get_active_unit("opponent")
@@ -414,7 +312,7 @@ func _t_charmeleon() -> void:
 	e0.position = c0.position + Vector2(0, -180)
 	_hit(s0, c0, e0, _move_base(s0, c0, "ember"))
 	_check(not e0.has_status("burn"), "charmander's Ember never ignites (evolution adds burning)")
-	# 进化保留热量（keep_on_evolve）
+	# Heat survives evolution (keep_on_evolve)
 	s0.identity.counter_change(s0, c0, "heat", 2, true)
 	s0.evolve_unit(c0)
 	s0.drain_events()
@@ -442,12 +340,12 @@ func _t_charizard() -> void:
 	var tick: Array = []
 	_steps(sim, 1.0, tick)
 	_check(_dmg(tick, en.id, "identity:charmander:inferno_burst") > 0, "aura burns enemies that stay close")
-	# 反制 1：爆发后拉开——离开火焰区不再受伤
+	# Counterplay 1: outside the fire zone the damage stops
 	en.position = me.position + Vector2(0, -260)
 	var far: Array = []
 	_steps(sim, 1.2, far)
 	_check(_dmg(far, en.id, "identity:charmander:inferno_burst") == 0, "after the burst, distance avoids the aura")
-	# 反制 2：爆发前阻断——热量未满时劈开不爆；拉开距离让热量散掉
+	# Counterplay 2: a slash without full heat does not burst, and distance lets heat fade
 	var s2 = _duel("charmander", 3)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -457,14 +355,14 @@ func _t_charizard() -> void:
 	_steps(s2, 5.2)
 	s2.drain_events()
 	_check(m2.counter("heat") == 0, "breaking contact lets the heat fade before the burst")
-	# 进化差异：火恐龙满热量只是爪击追加，没有范围爆燃
+	# Evolution: Charmeleon's full heat adds damage to a claw but has no area burst
 	var s0 = _duel("charmander", 2)
 	var c0 = s0.get_active_unit("player")
 	var e0 = s0.get_active_unit("opponent")
 	s0.identity.counter_change(s0, c0, "heat", 3, true)
 	var ev0 := _hit(s0, c0, e0, _move_base(s0, c0, "slash"))
 	_check(_procs(ev0, "flare_claw").size() == 1 and _find(ev0, "zone_spawned").is_empty() and c0.temp_stance() == "", "charmeleon's full heat is a single claw (evolution adds the area eruption)")
-	# 绝招命中：重新点燃并补满热量
+	# A signature hit reignites the target and fills the heat
 	var s3 = _duel("charmander", 3)
 	var m3 = s3.get_active_unit("player")
 	var e3 = s3.get_active_unit("opponent")
@@ -473,7 +371,7 @@ func _t_charizard() -> void:
 	_check(_procs(ev3, "blast_ignite").size() == 1 and e3.has_status("burn") and m3.counter("heat") == 3, "Blast Burn re-ignites and refills heat")
 
 
-# ---------------------------------------------------------------- 妙蛙种子线（Attacker）
+# --- Bulbasaur line (Attacker)
 
 func _t_bulbasaur() -> void:
 	var sim = _duel("bulbasaur", 1)
@@ -493,7 +391,7 @@ func _t_bulbasaur() -> void:
 	sim.drain_events()
 	evs = _hit(sim, me, en, leaf)
 	_check(_procs(evs, "leech_drain").size() == 1 and _dmg(evs, en.id, "identity:bulbasaur:leech_drain") > 0 and _find(evs, "heal", {"unit_id": me.id}).size() == 1, "hit on a seeded target drains (bonus + self heal)")
-	# 反制：躲开叶子让种子过期——之后命中只会重新种下，不吸取
+	# Counterplay: once the seed expires, a hit only seeds again without draining
 	_steps(sim, 6.0)
 	sim.drain_events()
 	_check(not en.has_status("exposed"), "seed expires")
@@ -519,14 +417,14 @@ func _t_ivysaur() -> void:
 	var tick: Array = []
 	_steps(sim, 0.6, tick)
 	_check(_dmg(tick, en.id, "identity:bulbasaur:bramble_patch") > 0 and en.has_status("slow"), "thorns hurt and slow inside")
-	# 反制：走出荆棘区
+	# Counterplay: leave the thorns
 	en.position = en.position + Vector2(160, 0)
 	_steps(sim, 0.8)
 	sim.drain_events()
 	var out: Array = []
 	_steps(sim, 1.0, out)
 	_check(_dmg(out, en.id, "identity:bulbasaur:bramble_patch") == 0 and not en.has_status("slow"), "stepping out of the thorns avoids them")
-	# 进化差异：妙蛙种子同样的两次命中不长荆棘
+	# Evolution: the same two hits from Bulbasaur grow no thorns
 	var s0 = _duel("bulbasaur", 1)
 	var b0 = s0.get_active_unit("player")
 	var e0 = s0.get_active_unit("opponent")
@@ -551,7 +449,7 @@ func _t_venusaur() -> void:
 	var g := _procs(all, "sun_gather")
 	_check(_procs(all, "sun_gain").size() == 3 and g.size() == 1 and String(g[0].get("decision", "")) == "charge_start", "three seeded hits gather sunlight, then charge")
 	_check(_find(all, "zone_spawned", {"unit_id": me.id, "def_id": "solar_ring"}).size() == 1, "sunlight ring telegraphed at the target")
-	# 再造一次，蓄力中的状态：不能动、不能打、受伤更多
+	# Another one, while charging: it cannot move or attack and takes more damage
 	var s2 = _duel("bulbasaur", 3)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -571,7 +469,7 @@ func _t_venusaur() -> void:
 	var ev3: Array = s2.drain_events()
 	var bloom := _procs(ev3, "solar_bloom")
 	_check(bloom.size() == 1 and String(bloom[0].get("decision", "")) == "charge_release" and _dmg(ev3, e2.id, "identity:bulbasaur:solar_bloom") > 0, "next shot releases the bloom on a target inside the ring")
-	# 反制：在绽放前离开日光圈
+	# Counterplay: leave the sunlight before it blooms
 	var s3 = _duel("bulbasaur", 3)
 	var m3 = s3.get_active_unit("player")
 	var e3 = s3.get_active_unit("opponent")
@@ -587,7 +485,7 @@ func _t_venusaur() -> void:
 	_check(_procs(ev4, "solar_bloom").is_empty() and _dmg(ev4, e3.id, "identity:bulbasaur:solar_bloom") == 0, "leaving the ring before the release avoids the bloom")
 	_steps(s3, 5.2)
 	_check(m3.counter("bloom") == 0, "the stored bloom fades if not released")
-	# 进化差异：妙蛙草没有蓄力
+	# Evolution: Ivysaur has no charge
 	var s0 = _duel("bulbasaur", 2)
 	var i0 = s0.get_active_unit("player")
 	var e0 = s0.get_active_unit("opponent")
@@ -599,7 +497,7 @@ func _t_venusaur() -> void:
 	_check(_procs(ev0, "sun_gather").is_empty() and i0.temp_stance() == "", "ivysaur never charges a bloom (evolution adds it)")
 
 
-# ---------------------------------------------------------------- 绿毛虫线（Supporter）
+# --- Caterpie line (Supporter)
 
 func _t_caterpie() -> void:
 	var sim = _duel("caterpie", 1)
@@ -618,7 +516,7 @@ func _t_caterpie() -> void:
 	me.hp = me.max_hp - 20
 	evs = _hit(sim, me, en, tackle)
 	_check(_procs(evs, "silk_tackle").size() == 1 and _find(evs, "heal", {"unit_id": me.id}).size() == 1, "tackling a silked target heals a little")
-	# 反制：躲开吐丝——没有丝的目标不会被减速，撞击也不回血
+	# Counterplay: without silk on the target there is no slow and Tackle heals nothing
 	var s2 = _duel("caterpie", 1)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -626,7 +524,7 @@ func _t_caterpie() -> void:
 	var ev2 := _hit(s2, m2, e2, tackle)
 	_check(_procs(ev2, "silk_tackle").is_empty() and not e2.has_status("slow"), "no silk: no slow, no heal")
 	_check(float(s2.config.move(tackle).get("range", 0.0)) <= 60.0, "only short-range damage: fight it from range")
-	# 支援：队友危险时给威胁吐丝
+	# Support: spin silk at the threat when an ally is in danger
 	var s3 = _sim(_cfg(), 13, _match2("caterpie", 1))
 	_freeze(s3)
 	var c3 = s3.get_active_unit("a1")
@@ -661,7 +559,7 @@ func _t_metapod() -> void:
 	_check(me.has_status("protect"), "cocoon briefly protects metapod after the fifth hit")
 	var shut: int = int(sim.compute_damage(en, me, "canon_quick_attack")["amount"])
 	_check(shut * 2 <= open_dmg + 1, "cocoon halves damage (%d vs %d)" % [shut, open_dmg])
-	# 反制：停手让硬化层散掉
+	# Counterplay: stop hitting and the hardened layers fade
 	var s2 = _duel("caterpie", 2)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -677,7 +575,7 @@ func _t_metapod() -> void:
 	_check(m2.counter("hard") == 0, "pausing the attack lets the layers fade")
 	var ev2 := _hit(s2, e2, m2, "canon_quick_attack")
 	_check(_procs(ev2, "iron_cocoon").is_empty() and m2.temp_stance() == "", "no cocoon after the layers faded")
-	# 进化差异：绿毛虫被打不硬化
+	# Evolution: Caterpie does not harden when hit
 	var s0 = _duel("caterpie", 1)
 	var c0 = s0.get_active_unit("player")
 	var e0 = s0.get_active_unit("opponent")
@@ -705,7 +603,7 @@ func _t_butterfree() -> void:
 	_check(en.has_status("slow") and en.has_status("sleep"), "target inside the cloud is slowed (and still asleep: the cloud deals no damage)")
 	evs = _hit(sim, me, en, conf)
 	_check(_procs(evs, "psy_flutter").size() == 1 and en.has_status("attack_down_1"), "Confusion on a slowed target lowers its attack")
-	# 反制 1：在粉云外——不减速，念力也不降攻
+	# Counterplay 1: outside the powder there is no slow and Confusion does not lower attack
 	var s2 = _duel("caterpie", 3)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -718,7 +616,7 @@ func _t_butterfree() -> void:
 	_check(not e2.has_status("slow"), "outside the cloud: no slow")
 	var ev2 := _hit(s2, m2, e2, conf)
 	_check(_procs(ev2, "psy_flutter").is_empty(), "no attack drop outside the cloud")
-	# 反制 2：打断催眠粉前摇——没有睡眠就没有粉云
+	# Counterplay 2: interrupting Sleep Powder leaves neither sleep nor a cloud
 	var s3 = _duel("caterpie", 3)
 	var m3 = s3.get_active_unit("player")
 	var e3 = s3.get_active_unit("opponent")
@@ -730,7 +628,7 @@ func _t_butterfree() -> void:
 	var ev3: Array = []
 	_steps(s3, 1.0, ev3)
 	_check(not e3.has_status("sleep") and _procs(ev3, "powder_cloud").is_empty(), "interrupting the wind-up stops the powder cloud")
-	# 不被打断时前摇结束即睡眠 + 粉云
+	# Uninterrupted, the windup ends in sleep and a cloud
 	var s4 = _duel("caterpie", 3)
 	var m4 = s4.get_active_unit("player")
 	var e4 = s4.get_active_unit("opponent")
@@ -742,7 +640,7 @@ func _t_butterfree() -> void:
 	_check(e4.has_status("sleep") and _procs(ev4, "powder_cloud").size() == 1, "uninterrupted wind-up: sleep + powder cloud")
 
 
-# ---------------------------------------------------------------- 独角虫线（Speedster）
+# --- Weedle line (Speedster)
 
 func _t_weedle() -> void:
 	var sim = _duel("weedle", 1)
@@ -766,7 +664,7 @@ func _t_weedle() -> void:
 	_check(_procs(evs, "needle_hop").size() == 1 and _find(evs, "knockback", {"unit_id": me.id, "kind": "self_dash"}).size() == 1, "two Toxic layers: weedle hops away")
 	_motion(sim, me, 10)
 	_check(me.position.distance_to(en.position) > d0 + 40.0, "weedle backed off (%.1f)" % (me.position.distance_to(en.position) - d0))
-	# 反制：避开一阵子，剧毒消退，之后命中不再跳开
+	# Counterplay: after a break the poison fades and a hit no longer hops away
 	var s2 = _duel("weedle", 1)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -791,7 +689,7 @@ func _t_kakuna() -> void:
 	var hp0: int = en.hp
 	var evs := _hit(sim, en, me, "canon_quick_attack")
 	_check(_procs(evs, "barb_shell").size() == 1 and en.has_status("poisoned") and en.hp < hp0, "melee attacker gets poisoned and pricked back")
-	# 反制：远程施压不会被倒刺
+	# Counterplay: ranged pressure triggers no barbs
 	var s2 = _duel("weedle", 2)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -800,13 +698,13 @@ func _t_kakuna() -> void:
 	e2.position = m2.position + Vector2(0, -200)
 	var ev2 := _hit(s2, e2, m2, "canon_thunder_shock@pikachu")
 	_check(_procs(ev2, "barb_shell").is_empty() and not e2.has_status("poisoned"), "ranged pressure ignores the barbs")
-	# 保命：低血硬化
+	# Survival: hardens at low HP
 	m2.hp = 2000
 	_steps(s2, 1.1)
 	s2.drain_events()
 	ev2 = _hit(s2, e2, m2, "canon_thunder_shock@pikachu")
 	_check(_procs(ev2, "harden_hold").size() == 1 and m2.has_shield() and m2.has_status("fortify"), "low health: harden (shield + fortify)")
-	# 进化差异：独角虫没有倒刺
+	# Evolution: Weedle has no barbs
 	var s0 = _duel("weedle", 1)
 	var w0 = s0.get_active_unit("player")
 	var e0 = s0.get_active_unit("opponent")
@@ -838,7 +736,7 @@ func _t_beedrill() -> void:
 	_check(bonus > 0 and me.has_status("haste") and _find(evs, "knockback", {"unit_id": me.id, "kind": "self_dash"}).size() == 1, "bonus damage (%d), haste and a dash away" % bonus)
 	_motion(sim, me, 10)
 	_check(me.position.distance_to(en.position) > d0 + 80.0, "beedrill retreated (%.1f)" % (me.position.distance_to(en.position) - d0))
-	# 反制：保护被标记的目标（护盾）——突刺伤害明显降低
+	# Counterplay: shielding the marked target clearly reduces the stab
 	var s2 = _duel("weedle", 3)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -851,7 +749,7 @@ func _t_beedrill() -> void:
 	var ev2 := _hit(s2, m2, e2, jab)
 	var shielded := _dmg(ev2, e2.id, "identity:weedle:fell_strike")
 	_check(shielded > 0 and shielded < bonus, "shielding the marked target blunts the strike (%d < %d)" % [shielded, bonus])
-	# 进化差异：独角虫叠满剧毒只会跳开，没有追加伤害
+	# Evolution: at full poison Weedle only hops away, without extra damage
 	var s0 = _duel("weedle", 1)
 	var w0 = s0.get_active_unit("player")
 	var e0 = s0.get_active_unit("opponent")
@@ -863,7 +761,7 @@ func _t_beedrill() -> void:
 	_check(_procs(ev0, "needle_hop").size() == 1 and _find(ev0, "damage", {"identity": true}).is_empty(), "weedle only hops (evolution adds the burst)")
 
 
-# ---------------------------------------------------------------- 波波线（Speedster）
+# --- Pidgey line (Speedster)
 
 func _t_pidgey() -> void:
 	var sim = _duel("pidgey", 1)
@@ -873,7 +771,7 @@ func _t_pidgey() -> void:
 	_check(me.form_id == "pidgey" and me.role == "speedster" and me.identity_key == "circling_swoop", "pidgey identity fields")
 	var qa := _move_base(sim, me, "canon_quick_attack")
 	_check(qa == "canon_quick_attack@pidgey", "tuned Quick Attack")
-	# 盘旋：累计移动 220 像素
+	# Circling builds up over 220 px of movement
 	var evs: Array = []
 	_walk(sim, me, Vector2.RIGHT, 4.0, 30, evs)
 	_check(_procs(evs, "circle_up").is_empty() and me.counter("dive") == 0, "not enough circling yet")
@@ -887,7 +785,7 @@ func _t_pidgey() -> void:
 	_check(me.counter("dive") == 0 and _find(evs, "knockback", {"unit_id": me.id, "kind": "self_dash"}).size() == 1, "dive spent, pidgey flies off")
 	_motion(sim, me, 12)
 	_check(me.position.y > y0 + 60.0, "pidgey left after the swoop (%.1f)" % (me.position.y - y0))
-	# 反制 1：不让它盘旋（定住 / 区域控制）——直接出手没有俯冲
+	# Counterplay 1: pinned in place, it attacks without a dive
 	var s2 = _duel("pidgey", 1)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -895,14 +793,15 @@ func _t_pidgey() -> void:
 	s2.drain_events()
 	var ev2 := _hit(s2, m2, e2, qa)
 	_check(_procs(ev2, "swoop").is_empty(), "no circling: plain Quick Attack")
-	# 反制 2：蓄势会散（3.5 秒内不俯冲）
+	# Counterplay 2: the build-up fades after 3.5 s without a dive
 	s2.identity.counter_change(s2, m2, "dive", 1, true)
 	_steps(s2, 3.7)
 	_check(m2.counter("dive") == 0, "primed dive fades if it cannot find an opening")
 
 
 func _t_pidgeot() -> void:
-	# 比比鸟：俯冲变成范围 + 减速；第二个敌人在 70 半径外不受影响，大比鸟的 110 半径能覆盖
+	# Pidgeotto's dive hits an area and slows. A second enemy beyond its 70 px is safe, but within
+	# Pidgeot's 110 px
 	for stage in [2, 3]:
 		var sim = _sim(_cfg(), 21, _match2("pidgey", stage))
 		_freeze(sim)
@@ -929,7 +828,7 @@ func _t_pidgeot() -> void:
 		var splash := _dmg(evs, b2.id, "identity:pidgey:swoop")
 		if stage == 2:
 			_check(splash == 0, "pidgeotto's swoop (70 px) misses an enemy 100 px away")
-			# 范围内的第二个敌人会被扫到
+			# A second enemy inside the area is hit
 			var s2 = _sim(_cfg(), 22, _match2("pidgey", 2))
 			_freeze(s2)
 			var m2 = s2.get_active_unit("a1")
@@ -943,7 +842,7 @@ func _t_pidgeot() -> void:
 			_check(_dmg(ev2, c2.id, "identity:pidgey:swoop") > 0, "pidgeotto's wider swoop hits a nearby second enemy")
 		else:
 			_check(splash > 0 and b2.has_status("slow"), "pidgeot's widest swoop reaches 100 px and slows")
-	# 大比鸟：暴风命中后立刻准备下一次俯冲
+	# Pidgeot: a Hurricane hit readies the next dive at once
 	var s3 = _duel("pidgey", 3)
 	var m3 = s3.get_active_unit("player")
 	var e3 = s3.get_active_unit("opponent")
@@ -951,7 +850,7 @@ func _t_pidgeot() -> void:
 	s3.identity.on_signature_hit(s3, m3, e3, "canon_hurricane")
 	var ev3: Array = s3.drain_events()
 	_check(_procs(ev3, "updraft").size() == 1 and m3.counter("dive") == 1, "Hurricane hit primes the next dive")
-	# 进化差异：波波的俯冲只打单体
+	# Evolution: Pidgey's dive hits one target
 	var s0 = _sim(_cfg(), 23, _match2("pidgey", 1))
 	_freeze(s0)
 	var p0 = s0.get_active_unit("a1")
@@ -965,7 +864,7 @@ func _t_pidgeot() -> void:
 	_check(_dmg(ev0, d1.id, "identity:pidgey:swoop") > 0 and _dmg(ev0, d2.id, "identity:pidgey:swoop") == 0, "pidgey's swoop is single-target (evolution widens it)")
 
 
-# ---------------------------------------------------------------- 小拉达线（Speedster）
+# --- Rattata line (Speedster)
 
 func _t_rattata() -> void:
 	var sim = _duel("rattata", 1)
@@ -987,7 +886,7 @@ func _t_rattata() -> void:
 	evs = _hit(sim, me, en, qa)
 	_check(_procs(evs, "gnaw_break").size() == 1 and en.has_status("defense_down_1"), "gnawing wears the target's defense down")
 	_check(_procs(evs, "blood_scent").is_empty() and not me.has_status("haste"), "healthy target: no chase frenzy")
-	# 残血：加速追击但变得鲁莽
+	# A low target is chased faster but more recklessly
 	var s2 = _duel("rattata", 1)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -1014,21 +913,21 @@ func _t_raticate() -> void:
 	_check(crunch == "canon_crunch@raticate", "tuned Crunch")
 	var evs := _hit(sim, me, en, crunch)
 	_check(_procs(evs, "hyper_hunt").size() == 1 and _dmg(evs, en.id, "identity:rattata:hyper_hunt") > 0 and me.temp_stance() == "reckless", "below half health: hunt bonus + reckless")
-	# 击倒：回血并加速
+	# A knockout heals and speeds up
 	me.hp = me.max_hp / 2
 	en.hp = 5
 	var hp0: int = me.hp
 	me.identity_state["icd"] = {}
 	evs = _hit(sim, me, en, crunch)
 	_check(_procs(evs, "scavenge").size() == 1 and me.hp > hp0 and me.has_status("haste"), "knockout: scavenge heal + haste")
-	# 进化差异：小拉达在 45% 时不会猎杀
+	# Evolution: Rattata does not hunt at 45% HP
 	var s0 = _duel("rattata", 1)
 	var r0 = s0.get_active_unit("player")
 	var e0 = s0.get_active_unit("opponent")
 	e0.hp = int(BIG_HP * 0.45)
 	var ev0 := _hit(s0, r0, e0, _move_base(s0, r0, "canon_quick_attack"))
 	_check(_procs(ev0, "blood_scent").is_empty() and _find(ev0, "damage", {"identity": true}).is_empty(), "rattata ignores a 45% target (raticate hunts from 50% with bonus damage)")
-	# 反制：保持高血量
+	# Counterplay: stay at high HP
 	var s2 = _duel("rattata", 2)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -1036,7 +935,7 @@ func _t_raticate() -> void:
 	_check(_procs(ev2, "hyper_hunt").is_empty(), "healthy targets do not trigger the hunt")
 
 
-# ---------------------------------------------------------------- 烈雀线（Speedster）
+# --- Spearow line (Speedster)
 
 func _t_spearow() -> void:
 	var sim = _duel("spearow", 1)
@@ -1045,10 +944,10 @@ func _t_spearow() -> void:
 	_check(me.form_id == "spearow" and me.role == "speedster" and me.stance == "charger" and me.identity_key == "runup_peck", "spearow identity fields")
 	var peck := _move_base(sim, me, "canon_peck")
 	_check(peck == "canon_peck@spearow", "tuned Peck")
-	# 原地啄：没有动量
+	# Pecking in place builds no momentum
 	var evs := _hit(sim, me, en, peck)
 	_check(_procs(evs, "peck_strike").is_empty() and _procs(evs, "skewer").is_empty() and _find(evs, "damage", {"identity": true}).is_empty(), "standing peck: no momentum bonus")
-	# 短助跑：1 层
+	# A short run-up: 1 stack
 	var s1 = _duel("spearow", 1)
 	var m1 = s1.get_active_unit("player")
 	var e1 = s1.get_active_unit("opponent")
@@ -1058,7 +957,7 @@ func _t_spearow() -> void:
 	ev1 = _hit(s1, m1, e1, peck)
 	var short := _dmg(ev1, e1.id, "identity:spearow:peck_strike")
 	_check(_procs(ev1, "peck_strike").size() == 1 and short > 0, "peck_strike after a short run (%d)" % short)
-	# 长助跑：3 层 → 贯穿啄击 + 减速
+	# A long run-up: 3 stacks make a piercing, slowing peck
 	var s2 = _duel("spearow", 1)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -1072,7 +971,7 @@ func _t_spearow() -> void:
 	_check(_procs(ev2, "skewer").size() == 1 and e2.has_status("slow") and _find(ev2, "knockback", {"unit_id": e2.id, "kind": "knockback"}).is_empty(), "full momentum: skewer slows without pushing away")
 	_check(long > short * 2, "the farther the run, the harder the peck (%d vs %d)" % [long, short])
 	_check(m2.counter("momentum") == 0, "momentum spent")
-	# 反制：横向躲开、逼它停下——动量一层层衰减
+	# Counterplay: dodge sideways and make it stop, so momentum fades stack by stack
 	var s3 = _duel("spearow", 1)
 	var m3 = s3.get_active_unit("player")
 	s3.identity.counter_change(s3, m3, "momentum", 3, true)
@@ -1089,7 +988,7 @@ func _t_fearow() -> void:
 	_check(me.form_id == "fearow" and me.identity_key == "drill_lance", "fearow identity fields")
 	var drill := _move_base(sim, me, "canon_drill_run")
 	_check(drill == "canon_drill_run@fearow", "tuned Drill Run")
-	# 3 层：大嘴雀只算普通追加（烈雀 3 层就是贯穿）
+	# At 3 stacks Fearow gets only the normal bonus, where Spearow already pierces
 	sim.identity.counter_change(sim, me, "momentum", 3, true)
 	var evs := _hit(sim, me, en, drill)
 	_check(_procs(evs, "skewer").is_empty() and _procs(evs, "peck_strike").size() == 1, "3 momentum: only peck_strike for fearow")
@@ -1106,7 +1005,7 @@ func _t_fearow() -> void:
 	_check(m2.counter("momentum") == 4, "fearow stores up to 4 momentum")
 
 
-# ---------------------------------------------------------------- 阿柏蛇线（All-Rounder）
+# --- Ekans line (All-Rounder)
 
 func _t_ekans() -> void:
 	var sim = _duel("ekans", 1)
@@ -1123,19 +1022,19 @@ func _t_ekans() -> void:
 	sim.drain_events()
 	evs = _hit(sim, me, en, bite)
 	_check(_procs(evs, "squeeze").size() == 1 and _dmg(evs, en.id, "identity:ekans:squeeze") > 0 and me.has_status("haste"), "bite on a wrapped target squeezes (bonus + faster bites)")
-	# 反制：在两次缠绕之间挣脱——减速结束后的空档里咬不出绞紧，也还不能再缠
+	# Counterplay: once the slow ends, a bite cannot constrict and the wrap is still on cooldown
 	_steps(sim, 1.7)
 	sim.drain_events()
 	_check(not en.has_status("slow"), "the wrap wears off")
 	evs = _hit(sim, me, en, bite)
 	_check(_procs(evs, "squeeze").is_empty() and _procs(evs, "coil_wrap").is_empty(), "escape window: no squeeze, wrap still on cooldown")
-	# 反制：没有远程伤害
+	# Counterplay: it deals no ranged damage
 	var ranged := false
 	for m in me.move_ids:
 		var mv: Dictionary = sim.config.move(m)
 		ranged = ranged or (String(mv.get("kind", "")) in ["projectile", "volley"] and float(mv.get("power", 0.0)) > 0.0)
 	_check(not ranged, "no ranged damage: poke it from range")
-	# 不贴身的命中不会缠绕
+	# A hit from a distance does not wrap
 	var s2 = _duel("ekans", 1)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -1162,7 +1061,7 @@ func _t_arbok() -> void:
 	var crunch := _move_base(sim, me, "canon_crunch")
 	var evs := _hit(sim, me, b1, crunch)
 	_check(_procs(evs, "coil_wrap").size() == 1 and b1.has_status("slow") and b2.has_status("slow"), "arbok's wrap slows everyone nearby")
-	# 互瞪命中：展开跟随自身的压迫区 + 坚守
+	# Glare: opens a pressure zone that follows the unit, and holds the line
 	var s2 = _duel("ekans", 2)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -1174,11 +1073,11 @@ func _t_arbok() -> void:
 	s2.remove_status(e2, "paralysis", "woke")
 	_steps(s2, 0.6)
 	_check(e2.has_status("slow"), "enemies inside the menace zone are slowed")
-	# 反制：在压迫区外风筝
+	# Counterplay: kite outside the zone
 	e2.position = m2.position + Vector2(0, -260)
 	_steps(s2, 1.0)
 	_check(not e2.has_status("slow"), "outside the menace zone: no slow")
-	# 进化差异：阿柏蛇的缠绕只减速单体
+	# Evolution: Ekans' wrap slows a single target
 	var s0 = _sim(_cfg(), 42, _match2("ekans", 1))
 	_freeze(s0)
 	var k0 = s0.get_active_unit("a1")
@@ -1191,7 +1090,7 @@ func _t_arbok() -> void:
 	_check(c1.has_status("slow") and not c2.has_status("slow"), "ekans wraps a single target (evolution widens it)")
 
 
-# ---------------------------------------------------------------- 穿山鼠线（Defender）
+# --- Sandshrew line (Defender)
 
 func _t_sandshrew() -> void:
 	var sim = _duel("sandshrew", 1)
@@ -1202,7 +1101,7 @@ func _t_sandshrew() -> void:
 	me.hp = 5000
 	en.position = me.position + Vector2(0, -(me.radius + en.radius + 20.0))
 	_check(me.form_id == "sandshrew" and me.role == "defender" and me.stance == "bulwark" and me.move_style == "tank" and me.identity_key == "curl_roll", "sandshrew identity fields")
-	# 先滚不起来：没有蜷缩
+	# It cannot roll before curling up
 	sim.identity.on_windup(sim, en, "canon_quick_attack")
 	var evs: Array = sim.drain_events()
 	_check(_procs(evs, "roll_out").is_empty(), "no roll before it has curled")
@@ -1218,7 +1117,7 @@ func _t_sandshrew() -> void:
 	_check(_find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).size() == 1 and me.counter("curl") == 0, "attacker knocked away, curl spent")
 	_steps(sim, 0.4)
 	_check(en.position.y < y0 - 50.0, "attacker pushed back (%.1f)" % (y0 - en.position.y))
-	# 反制 1：远程拉扯——远处的攻击不会让它蜷缩，远处的前摇也不会被滚
+	# Counterplay 1: distant attacks do not make it curl, and it cannot roll into a distant windup
 	var s2 = _duel("sandshrew", 1)
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -1230,7 +1129,7 @@ func _t_sandshrew() -> void:
 	s2.identity.counter_change(s2, m2, "curl", 1, true)
 	s2.identity.on_windup(s2, e2, "canon_thunder_shock@pikachu")
 	_check(_procs(s2.drain_events(), "roll_out").is_empty(), "wind-ups outside 60 px are not rolled")
-	# 反制 2：滚撞有冷却
+	# Counterplay 2: the roll has a cooldown
 	var s3 = _duel("sandshrew", 1)
 	var m3 = s3.get_active_unit("player")
 	var e3 = s3.get_active_unit("opponent")
@@ -1262,7 +1161,7 @@ func _t_sandslash() -> void:
 	sim.identity.on_windup(sim, en, "canon_quick_attack")
 	evs = sim.drain_events()
 	_check(_procs(evs, "roll_out").size() == 1 and en.has_status("slow"), "spike roll knocks away and slows")
-	# 护卫滚撞：队友危险时滚向攻击它的敌人
+	# Protective roll: it rolls at the enemy attacking an ally in danger
 	var s2 = _sim(_cfg(), 51, _match2("sandshrew", 2))
 	_freeze(s2)
 	var g = s2.get_active_unit("a1")
@@ -1282,11 +1181,11 @@ func _t_sandslash() -> void:
 	_check(_find(ev2, "knockback", {"unit_id": foe.id, "kind": "knockback"}).size() == 1 and _find(ev2, "knockback", {"unit_id": g.id, "kind": "self_dash"}).size() == 1 and foe.has_status("slow"), "sandslash rolls in, attacker knocked back and slowed")
 	_steps(s2, 0.4)
 	_check(foe.position.distance_to(x0) > 50.0, "attacker pushed off the ally")
-	# 反制：把队友引离（离开 ally_low 条件）/ 冷却期——再次危险不会立刻护卫
+	# Counterplay: draw the ally away (ally_low no longer holds) or use the cooldown
 	var ev3: Array = []
 	_steps(s2, 2.0, ev3)
 	_check(_procs(ev3, "rolling_guard").is_empty(), "guard roll on cooldown")
-	# 进化差异：穿山鼠没有反刺与护卫滚撞
+	# Evolution: Sandshrew has neither spikes nor the protective roll
 	var s0 = _duel("sandshrew", 1)
 	var m0 = s0.get_active_unit("player")
 	var e0 = s0.get_active_unit("opponent")
@@ -1301,15 +1200,17 @@ func _t_sandslash() -> void:
 	_check(_procs(ev0, "spiked_curl").is_empty() and e0.hp == h0, "sandshrew has no reflecting spikes (evolution adds them)")
 
 
-# ---------------------------------------------------------------- 种子对战
+# --- Seeded battles
 
-# 每条线：第一阶段与最终阶段各打种子 1v1（双方战术 AI），统计本线的定位决策事件与 identity_proc。
-# 对手皮卡丘 / 杰尼龟轮换，共 SEEDED_RUNS 场；只打两场时，一次闪避就可能让条件触发的规则整轮不出现。
+# Each family plays seeded 1v1 matches at its first and final stage with tactics AI on both sides,
+# and must show its role decisions and identity_proc events. The foes alternate over SEEDED_RUNS
+# matches, because with only two a single dodge could hide a conditional rule.
 const SEEDED_RUNS := 6
 const SEEDED := {
 	"charmander": {"final": 3, "first": ["stoke"], "last": ["inferno_burst"]},
 	"bulbasaur": {"final": 3, "first": ["leech_mark"], "last": ["sun_gather"]},
-	# 从一阶段开局会很快进化；脚本化场景单独覆盖绿毛虫吐丝连动，这里确认实战进入铁甲蛹后会触发缩壳。
+	# A match from stage 1 evolves quickly: the silk combo has its own scene, so expect Metapod's
+	# shell here.
 	"caterpie": {"final": 3, "first": ["iron_cocoon"], "last": ["powder_cloud"]},
 	"weedle": {"final": 3, "first": ["venom_layer"], "last": ["fell_strike"]},
 	"pidgey": {"final": 3, "first": ["circle_up", "swoop"], "last": ["swoop"]},

@@ -1,29 +1,9 @@
-extends SceneTree
-
-# v7 批次 e3 内容测试：凯罗斯、肯泰罗、鲤鱼王、拉普拉斯、百变怪、伊布、雷伊布、火伊布、多边菌 9 条进化线。
-# 用真实数据（data/identity/<family>.json）证明：每个形态的招牌规则在脚本化场景中触发（identity_proc、效果与数值），
-# 反制条件让规则失效（钳制后离开、等怒气 / 计数衰减、躲开标记招式、离开冰面 / 热浪、用轻招不给百变怪复制），
-# 进化带来可感知的玩法变化，种子 1v1 对战中出现定位决策事件与个性 identity_proc；同时检查音效、特效 profile、文案与审计字段。
-#   godot --headless --path . -s res://tests/creatures/test_identity_e3.gd
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
-const IdentityData := preload("res://scripts/battle/identity_data.gd")
-const Loc := preload("res://scripts/i18n/loc.gd")
+extends "res://tests/support/identity_duel_suite.gd"
+# Identities of the Pinsir to Porygon families.
+# Scripted duels show that each rule triggers, that its counterplay prevents it and that evolution
+# changes play. Seeded matches show the role's decisions; sounds, effects and texts are checked too.
 
 const FAMILIES := ["pinsir", "tauros", "magikarp", "lapras", "ditto", "eevee", "jolteon", "flareon", "porygon"]
-const FORM_KEYS := ["playstyle", "strength", "weakness", "counter", "ai_loop", "moves", "ultimate", "partner"]
-const ROLE_DECISIONS := {
-	"attacker": ["line_of_fire", "kite_step"],
-	"speedster": ["wait_window", "flank_commit", "disengage"],
-	"all_rounder": ["trade_commit", "tactical_retreat"],
-	"defender": ["guard_intercept", "hold_line"],
-	"supporter": ["support_assist", "self_sustain"],
-}
-
-var _passes := 0
-var _failures: Array[String] = []
-var _current := ""
 
 
 func _initialize() -> void:
@@ -41,177 +21,10 @@ func _initialize() -> void:
 	_run("flareon_flame_sac", _t_flareon)
 	_run("porygon_cyber_code", _t_porygon)
 	_run("seeded_1v1_battles_show_identity", _t_seeded)
-	if _failures.is_empty():
-		print("PASS test_identity_e3: %d checks, 0 failures" % _passes)
-		quit(0)
-	else:
-		for f in _failures:
-			printerr("FAIL ", f)
-		print("test_identity_e3: %d checks passed, %d FAILED" % [_passes, _failures.size()])
-		quit(1)
+	_finish("test_identity_e3")
 
 
-func _run(name: String, fn: Callable) -> void:
-	_current = name
-	var before := _failures.size()
-	fn.call()
-	print(("ok   " if _failures.size() == before else "FAIL ") + name)
-
-
-func _check(ok: bool, label: String) -> bool:
-	if ok:
-		_passes += 1
-	else:
-		_failures.append("[%s] %s" % [_current, label])
-	return ok
-
-
-# ---------------------------------------------------------------- 工具
-
-func _cfg(mutate: Callable = Callable()):
-	var cfg = BattleConfig.load_default()
-	var d: Dictionary = cfg.data
-	var res: Dictionary = d["resources"]
-	(res["pokeballs"] as Dictionary)["natural_interval"] = 0.0
-	# 行动改为常驻后已没有 resources.draw；直接写会报错，整个 _cfg 失效（伤害浮动与暴击都回到默认值）
-	if res.has("draw"):
-		(res["draw"] as Dictionary)["natural_interval"] = 0.0
-	(d["cards"]["signature"] as Dictionary)["charge_seconds"] = 0.0
-	(d["cards"]["signature"] as Dictionary)["stage_cooldowns"] = [100000.0, 100000.0, 100000.0]
-	(d["barrels"] as Dictionary)["interval"] = 0.0
-	(d["tactics"] as Dictionary)["opponent_enabled"] = false
-	(d["damage"] as Dictionary)["variance"] = 0.0
-	((d["combat"] as Dictionary)["crit"] as Dictionary)["stage_rates"] = [0.0, 0.0, 0.0, 0.0]
-	d["moves"]["t_big"] = {"kind": "melee", "type": "normal", "power": 20, "range": 999, "windup": 0.6, "cooldown": 1.0}
-	d["moves"]["t_weak"] = {"kind": "melee", "type": "normal", "power": 5, "range": 999, "windup": 0.3, "cooldown": 1.0}
-	if mutate.is_valid():
-		mutate.call(d)
-	return cfg
-
-
-func _sim(cfg, rng_seed: int = 1, p_match: Dictionary = {}):
-	var sim = BattleSim.new(cfg, rng_seed, {}, p_match)
-	for i in 600:
-		var busy := false
-		for u in sim.all_on_field_units():
-			if u.state == "entering":
-				busy = true
-		if not busy:
-			break
-		sim.step()
-	sim.drain_events()
-	return sim
-
-
-func _match(a_roster: Array, b_roster: Array, a_stage: int = 1, b_stage: int = 1) -> Dictionary:
-	return {"mode": "1v1", "seats": [{"side": "player", "roster": a_roster, "start_stage": a_stage}, {"side": "opponent", "roster": b_roster, "start_stage": b_stage}]}
-
-
-func _duo(a1: String, a1_stage: int, a2: String, b1: String, b2: String) -> Dictionary:
-	return {"mode": "2v2", "seats": [
-		{"side": "a1", "roster": [a1], "start_stage": a1_stage}, {"side": "a2", "roster": [a2]},
-		{"side": "b1", "roster": [b1]}, {"side": "b2", "roster": [b2]}]}
-
-
-func _freeze(sim) -> void:
-	for uid in sim.units:
-		var u = sim.units[uid]
-		u.base_speed = 0.0
-		u.speed = 0.0
-		u.action_cooldown = 1.0e6
-
-
-# 1v1 脚本场景：我方 family（stage）对 foe，冻结 AI，指定站位；敌方血量放大，便于观察数值。
-func _duel(family: String, stage: int, foe: String, me_pos: Vector2, foe_pos: Vector2, foe_tank: bool = true):
-	var sim = _sim(_cfg(), 11, _match([family], [foe], stage, 1))
-	var me = sim.get_active_unit("player")
-	var en = sim.get_active_unit("opponent")
-	_freeze(sim)
-	me.position = me_pos
-	en.position = foe_pos
-	me.facing = (foe_pos - me_pos).normalized()
-	en.facing = (me_pos - foe_pos).normalized()
-	me.target_id = en.id
-	en.target_id = me.id
-	if foe_tank:
-		en.max_hp = 100000
-		en.hp = 100000
-	_mute(sim, me)
-	sim.identity.reset_positions(sim)
-	return sim
-
-
-# 只保留被测单位的个性规则：对手 / 队友（其他批次的进化线，内容会变）不触发规则，避免干扰站位与数值。
-func _mute(sim, keep) -> void:
-	for uid in sim.units:
-		var u = sim.units[uid]
-		if u != keep:
-			u.identity_key = ""
-
-
-func _steps(sim, secs: float, sink: Array = []) -> void:
-	for i in int(round(secs * float(sim.tick_rate))):
-		sim.step()
-		sink.append_array(sim.drain_events())
-
-
-# 手动推着单位走 dist 像素（每 tick 12 像素，低于 moved 的瞬移阈值），返回期间事件。
-func _walk(sim, u, dir: Vector2, dist: float) -> Array:
-	var evs: Array = []
-	var moved := 0.0
-	while moved < dist - 0.01:
-		var s := minf(12.0, dist - moved)
-		u.position += dir.normalized() * s
-		moved += s
-		sim.step()
-		evs.append_array(sim.drain_events())
-	return evs
-
-
-func _find(evs: Array, type: String, filter: Dictionary = {}) -> Array:
-	var out: Array = []
-	for ev in evs:
-		if String(ev.get("type", "")) != type:
-			continue
-		var ok := true
-		for k in filter:
-			if not ev.has(k) or ev[k] != filter[k]:
-				ok = false
-				break
-		if ok:
-			out.append(ev)
-	return out
-
-
-func _sum_damage(evs: Array, filter: Dictionary) -> int:
-	var n := 0
-	for ev in _find(evs, "damage", filter):
-		n += int(ev["amount"])
-	return n
-
-
-func _move(sim, u, base: String) -> String:
-	for m in u.move_ids:
-		if String(m) == base or sim.config.base_move_id(String(m)) == base:
-			return String(m)
-	return ""
-
-
-func _clear_icd(u) -> void:
-	u.identity_state["icd"] = {}
-
-
-# 让单位结算一次招式（前摇结束时的 resolve_attack）。
-func _resolve(sim, u, move_id: String, target) -> void:
-	u.current_move_id = move_id
-	u.target_id = target.id
-	sim.set_unit_state(u, "attacking", target.id)
-	sim.resolve_attack(u)
-	u.current_move_id = ""
-	sim.set_unit_state(u, "idle", target.id)
-
-
-# ---------------------------------------------------------------- 数据 / 资源 / 文案
+# --- Data, assets and text
 
 func _t_data() -> void:
 	var cfg = BattleConfig.load_default()
@@ -287,7 +100,7 @@ func _t_data() -> void:
 			var sfx := String(e.get("sfx", ""))
 			var snd: Dictionary = (fam.get("sfx_sounds", {}) as Dictionary).get(sfx, {})
 			_check(not snd.is_empty() and FileAccess.file_exists(String(snd.get("path", ""))), "%s sfx %s file exists" % [form_id, sfx])
-			# 合并后的战斗单位：定位固定、形态字段、移动画像
+			# Merged unit: fixed role, per-form fields, movement profile
 			var c: Dictionary = cfg.creature(fam_id)
 			var u := BattleUnit.new()
 			u.setup("v", "player", 0, fam_id, c)
@@ -304,7 +117,7 @@ func _t_data() -> void:
 	_check(Loc.AREAS.has("identity_e3"), "Loc area identity_e3")
 
 
-# ---------------------------------------------------------------- 凯罗斯
+# --- Pinsir
 
 func _t_pinsir() -> void:
 	var sim = _duel("pinsir", 1, "charmander", Vector2(240, 380), Vector2(240, 330))
@@ -328,7 +141,7 @@ func _t_pinsir() -> void:
 	_check(_find(evs, "identity_proc", {"rule_id": "seismic_toss", "decision": "seismic_toss"}).size() == 1 and toss > 0 and me.counter("held") == 0, "the next hit tosses the held target (+%d)" % toss)
 	_check(_find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).size() == 1 and hp0 - en.hp > toss, "the toss throws it clear")
 	_check(_find(evs, "identity_proc", {"rule_id": "pincer_grab"}).is_empty(), "the grab has a per-target cooldown")
-	# 反制：钳制结束后离开近身范围，等 Held 消散
+	# Counterplay: leave close range after the clamp and Held fades
 	var s2 = _duel("pinsir", 1, "charmander", Vector2(240, 380), Vector2(240, 330))
 	var p2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -344,7 +157,7 @@ func _t_pinsir() -> void:
 	_check(_find(e2v, "identity_proc", {"rule_id": "seismic_toss"}).is_empty() and _find(e2v, "identity_proc", {"rule_id": "pincer_grab"}).is_empty(), "no toss and no new grab while the grab is on cooldown")
 
 
-# ---------------------------------------------------------------- 肯泰罗
+# --- Tauros
 
 func _t_tauros() -> void:
 	var sim = _duel("tauros", 1, "charmander", Vector2(240, 380), Vector2(240, 330))
@@ -375,7 +188,7 @@ func _t_tauros() -> void:
 	var ram := _sum_damage(evs, {"target_id": en.id, "move_id": "identity:tauros:bull_rush"})
 	_check(_find(evs, "identity_proc", {"rule_id": "bull_rush", "decision": "bull_rush"}).size() == 1 and ram > 0 and me.counter("rage") == 0, "Horn Attack spends the rage on a ram (+%d)" % ram)
 	_check(_find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).size() == 1, "the ram knocks the target back")
-	# 反制：停止交战，怒气一层层消退
+	# Counterplay: stop fighting and the rage fades stack by stack
 	var s2 = _duel("tauros", 1, "charmander", Vector2(240, 380), Vector2(240, 330))
 	var t2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -387,7 +200,7 @@ func _t_tauros() -> void:
 	_check(_find(s2.drain_events(), "identity_proc", {"rule_id": "bull_rush"}).is_empty(), "cooled down: no ram")
 
 
-# ---------------------------------------------------------------- 鲤鱼王 → 暴鲤龙
+# --- Magikarp and Gyarados
 
 func _t_magikarp() -> void:
 	var sim = _duel("magikarp", 1, "charmander", Vector2(240, 380), Vector2(240, 330))
@@ -415,7 +228,7 @@ func _t_magikarp() -> void:
 	var flail := _sum_damage(evs, {"target_id": en.id, "move_id": "identity:magikarp:flail"})
 	_check(_find(evs, "identity_proc", {"rule_id": "flail", "decision": "flail"}).size() == 1 and flail > 0, "low HP: Tackle flails harder (+%d)" % flail)
 	_check(flail < int(sim.compute_damage(me, en, tackle)["amount"]), "the flail stays small (still weak at stage 1)")
-	# 苦难积累：挨打记入 Grit，进化后化为怒火
+	# Hardship: hits taken are stored as Grit and turn into rage on evolution
 	me.max_hp = 100000
 	me.hp = 100000
 	for i in 3:
@@ -427,7 +240,7 @@ func _t_magikarp() -> void:
 	evs = sim.drain_events()
 	_check(me.form_id == "gyarados" and me.identity_key == "wrathful_tide", "evolves into Gyarados")
 	_check(_find(evs, "identity_proc", {"rule_id": "wrath_awaken", "decision": "wrath_awaken"}).size() == 1 and me.has_status("attack_up_1") and en.has_status("attack_down_1") and me.counter("grit") == 0, "Grit becomes wrath: Gyarados roars out with raised Attack")
-	# 反制：没怎么挨打的鲤鱼王进化后没有怒觉醒
+	# Counterplay: a Magikarp that was barely hit evolves without the rage
 	var s2 = _duel("magikarp", 1, "charmander", Vector2(240, 380), Vector2(240, 330))
 	var m2 = s2.get_active_unit("player")
 	s2.evolve_unit(m2)
@@ -457,12 +270,12 @@ func _t_gyarados() -> void:
 	var lash := _sum_damage(evs, {"target_id": en.id, "move_id": "identity:magikarp:tail_lash"})
 	_check(_find(evs, "identity_proc", {"rule_id": "tail_lash", "decision": "tail_lash"}).size() == 1 and lash > 0 and me.counter("lash") == 0, "Aqua Tail lashes after the breath (+%d)" % lash)
 	_check(_find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).size() == 1, "the lash knocks the target away")
-	# 反制：龙息之后拉开 3 秒，甩尾失效
+	# Counterplay: stay away for 3 s after Dragon Breath and the tail swipe is lost
 	sim.apply_hit(me, en, breath)
 	sim.drain_events()
 	_steps(sim, 3.2)
 	_check(me.counter("lash") == 0, "the breath mark fades after 3 s")
-	# 狂暴：半血以下挨打 → 加速与攻击提升，12 秒一次
+	# Rampage: hit below half HP it gains speed and attack, once per 12 s
 	me.hp = int(me.max_hp * 0.45)
 	sim.drain_events()
 	sim.apply_hit(en, me, "scratch")
@@ -474,7 +287,7 @@ func _t_gyarados() -> void:
 	_check(_find(sim.drain_events(), "identity_proc", {"rule_id": "berserk"}).is_empty(), "berserk has a long cooldown")
 
 
-# ---------------------------------------------------------------- 拉普拉斯
+# --- Lapras
 
 func _t_lapras() -> void:
 	var sim = _duel("lapras", 1, "charmander", Vector2(240, 380), Vector2(240, 320))
@@ -501,7 +314,8 @@ func _t_lapras() -> void:
 	evs = sim.drain_events()
 	_check(_sum_damage(evs, {"target_id": en.id, "move_id": "identity:lapras:ice_lance"}) > 0, "Ice Beam lances a slowed target")
 	_check(_find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).size() == 1 and _find(evs, "identity_proc", {"rule_id": "wave_push"}).size() == 1, "Ice Beam pushes back a diver in close")
-	# 反制：离开冰面，减速消失后没有冰枪；远处的敌人不会被推
+	# Counterplay: off the ice, once the slow ends, there is no ice lance; distant enemies are not
+	# pushed
 	en.position = Vector2(240, 80)
 	_steps(sim, 1.6)
 	_check(not en.has_status("slow"), "walking off the ice clears the slow")
@@ -536,7 +350,7 @@ func _t_lapras_guard() -> void:
 	_check(lp.hp < hp0, "redirected damage lands on Lapras")
 
 
-# ---------------------------------------------------------------- 百变怪
+# --- Ditto
 
 func _t_ditto() -> void:
 	var sim = _duel("ditto", 1, "charmander", Vector2(240, 380), Vector2(240, 320))
@@ -554,7 +368,7 @@ func _t_ditto() -> void:
 	evs = sim.drain_events()
 	var one := _sum_damage(evs, {"target_id": en.id, "move_id": "identity:ditto:mimic_strike"})
 	_check(_find(evs, "identity_proc", {"rule_id": "mimic_strike", "decision": "mimic_strike"}).size() == 1 and one > 0 and me.counter("copy") == 0, "Copy Strike releases the copy (+%d)" % one)
-	# 变身：一次装满两层并提高攻击
+	# Transform fills both stacks at once and raises attack
 	var tf := _move(sim, me, "curated_transform")
 	sim.identity.on_cast(sim, me, tf)
 	sim.apply_status(me, "attack_up_2", 5.0, me.id, tf)
@@ -567,14 +381,14 @@ func _t_ditto() -> void:
 	var two := _sum_damage(evs, {"target_id": en.id, "move_id": "identity:ditto:mimic_strike"})
 	_check(two > one, "two copies (and the Transform Attack boost) hit harder (%d > %d)" % [two, one])
 	_check(plain > 0, "Copy Strike itself still lands")
-	# 变身期间镜面身体反弹伤害
+	# While transformed its mirror body reflects damage
 	me.max_hp = 100000
 	me.hp = 100000
 	var foe_hp: int = en.hp
 	sim.apply_hit(en, me, "scratch")
 	evs = sim.drain_events()
 	_check(_find(evs, "identity_proc", {"rule_id": "mirror_body", "decision": "mirror_body"}).size() == 1 and _sum_damage(evs, {"target_id": en.id, "move_id": "identity:ditto:mirror_body"}) > 0 and en.hp < foe_hp, "transformed body mirrors damage back")
-	# 反制：远处出手 / 不在变身期间换血
+	# Counterplay: attack from afar, or trade hits when it is not transformed
 	var s2 = _duel("ditto", 1, "charmander", Vector2(240, 560), Vector2(240, 120))
 	var d2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -590,7 +404,7 @@ func _t_ditto() -> void:
 	_check(d2.counter("copy") == 2, "unused copies fade one at a time (%d)" % d2.counter("copy"))
 
 
-# ---------------------------------------------------------------- 伊布 → 水伊布
+# --- Eevee and Vaporeon
 
 func _t_eevee() -> void:
 	var sim = _duel("eevee", 1, "charmander", Vector2(240, 380), Vector2(240, 330))
@@ -613,7 +427,7 @@ func _t_eevee() -> void:
 	sim.apply_hit(me, en, bite)
 	evs = sim.drain_events()
 	_check(_find(evs, "identity_proc", {"rule_id": "flinch_bite", "decision": "flinch_bite"}).size() == 1 and en.has_status("stun") and _sum_damage(evs, {"target_id": en.id, "move_id": "identity:eevee:flinch_bite"}) > 0, "feint then Bite: the target flinches")
-	# 反制：拖过 3 秒连段就断
+	# Counterplay: a gap of 3 s breaks the combo
 	var s2 = _duel("eevee", 1, "charmander", Vector2(240, 380), Vector2(240, 330))
 	var v2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -641,7 +455,7 @@ func _t_vaporeon() -> void:
 			_check(_find(e, "identity_proc", {"rule_id": "tidal_burst"}).is_empty(), "no burst before three soaks")
 			_steps(sim, 0.6)
 	_check(_find(evs, "identity_proc", {"rule_id": "tidal_burst", "decision": "tidal_burst"}).size() == 1 and _sum_damage(evs, {"target_id": en.id, "move_id": "identity:eevee:tidal_burst"}) > 0 and me.counter("soak") == 0 and en.has_status("slow"), "the third soak bursts and slows")
-	# 溶化：半血以下受击 → 短暂不可选中 + 回血
+	# Melting: hit below half HP it is briefly untargetable and heals
 	me.hp = int(me.max_hp * 0.4)
 	var hp0: int = me.hp
 	sim.drain_events()
@@ -654,7 +468,7 @@ func _t_vaporeon() -> void:
 	sim.drain_events()
 	sim.apply_hit(en, me, "scratch")
 	_check(_find(sim.drain_events(), "identity_proc", {"rule_id": "acid_armor"}).is_empty(), "the melt has a long cooldown — burst it after")
-	# 反制：躲开波动，浸湿 5 秒后消散
+	# Counterplay: dodge the wave, and the soak ends after 5 s
 	var s2 = _duel("eevee", 2, "charmander", Vector2(240, 420), Vector2(240, 260))
 	var v2 = s2.get_active_unit("player")
 	s2.apply_hit(v2, s2.get_active_unit("opponent"), pulse)
@@ -663,7 +477,7 @@ func _t_vaporeon() -> void:
 	_check(v2.counter("soak") == 0, "dodging the pulses lets the soak dry up")
 
 
-# ---------------------------------------------------------------- 雷伊布
+# --- Jolteon
 
 func _t_jolteon() -> void:
 	var sim = _duel("jolteon", 1, "squirtle", Vector2(240, 380), Vector2(240, 330))
@@ -692,7 +506,7 @@ func _t_jolteon() -> void:
 	evs = sim.drain_events()
 	var zap := _sum_damage(evs, {"target_id": en.id, "move_id": "identity:jolteon:discharge"})
 	_check(_find(evs, "identity_proc", {"rule_id": "discharge", "decision": "discharge"}).size() == 1 and zap > 0 and me.counter("static") == 0 and en.has_status("paralysis"), "Thunderbolt discharges the static and paralyzes (+%d)" % zap)
-	# 反制：不让它近身命中，静电 5 秒后散掉
+	# Counterplay: deny hits at contact and the static fades after 5 s
 	var s2 = _duel("jolteon", 1, "squirtle", Vector2(240, 380), Vector2(240, 330))
 	var j2 = s2.get_active_unit("player")
 	s2.identity.counter_change(s2, j2, "static", 2, true)
@@ -700,7 +514,7 @@ func _t_jolteon() -> void:
 	_check(j2.counter("static") == 0, "static fades without Quick Attack hits")
 
 
-# ---------------------------------------------------------------- 火伊布
+# --- Flareon
 
 func _t_flareon() -> void:
 	var sim = _duel("flareon", 1, "bulbasaur", Vector2(240, 420), Vector2(240, 260))
@@ -720,7 +534,7 @@ func _t_flareon() -> void:
 	evs = sim.drain_events()
 	var burst := _sum_damage(evs, {"target_id": en.id, "move_id": "identity:flareon:flash_fire"})
 	_check(_find(evs, "identity_proc", {"rule_id": "flash_fire", "decision": "flash_fire"}).size() == 1 and burst >= 10 and en.has_status("burn") and me.counter("heat") == 0, "the full sac erupts on the next hit and burns (+%d)" % burst)
-	# 热浪：被贴身攻击时脚下散出热浪
+	# Heat wave: attacked at contact it releases heat around itself
 	sim.drain_events()
 	en.position = Vector2(240, 420 - me.radius - en.radius - 10.0)
 	sim.apply_hit(en, me, "scratch")
@@ -733,7 +547,7 @@ func _t_flareon() -> void:
 	tick = []
 	_steps(sim, 1.0, tick)
 	_check(_find(tick, "damage", {"target_id": en.id, "move_id": "identity:flareon:heat_vent"}).is_empty(), "stepping out of the haze avoids it")
-	# 反制：远程攻击不触发热浪；躲开火花让火囊冷却
+	# Counterplay: ranged attacks release no heat; dodging embers lets the flame sac cool
 	var s2 = _duel("flareon", 1, "bulbasaur", Vector2(240, 420), Vector2(240, 200))
 	var f2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -744,7 +558,7 @@ func _t_flareon() -> void:
 	_check(f2.counter("heat") == 0, "the sac cools if Embers stop landing")
 
 
-# ---------------------------------------------------------------- 多边菌
+# --- Porygon
 
 func _t_porygon() -> void:
 	var sim = _duel("porygon", 1, "charmander", Vector2(240, 460), Vector2(240, 240))
@@ -762,7 +576,7 @@ func _t_porygon() -> void:
 			_steps(sim, 0.6)
 	var dl := _sum_damage(evs, {"target_id": en.id, "move_id": "identity:porygon:download"})
 	_check(_find(evs, "identity_proc", {"rule_id": "download", "decision": "download"}).size() == 1 and dl > 0 and en.has_status("exposed") and me.counter("code") == 0, "the third Psybeam downloads the target's weakness (+%d, exposed)" % dl)
-	# 网络瞬移：被贴身打中时瞬移离开
+	# Network blink: hit at contact it teleports away
 	en.position = Vector2(240, 460 - me.radius - en.radius - 10.0)
 	me.speed = 60.0
 	sim.drain_events()
@@ -772,7 +586,7 @@ func _t_porygon() -> void:
 	var bl := _find(evs, "blink", {"unit_id": me.id})
 	_check(_find(evs, "identity_proc", {"rule_id": "cyber_warp", "decision": "cyber_warp"}).size() == 1 and bl.size() == 1, "a diver makes it warp away")
 	_check(me.position.distance_to(en.position) > 120.0, "the warp opens distance (%.0f)" % me.position.distance_to(en.position))
-	# 反制：远程攻击不触发瞬移；躲开光线打断编译
+	# Counterplay: ranged attacks do not make it blink; dodging the beam breaks the compile
 	var s2 = _duel("porygon", 1, "charmander", Vector2(240, 460), Vector2(240, 240))
 	var p2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -784,7 +598,7 @@ func _t_porygon() -> void:
 	_check(p2.counter("code") == 0, "missed beams let the compile time out")
 
 
-# ---------------------------------------------------------------- 种子 1v1 对战
+# --- Seeded 1v1 battles
 
 func _t_seeded() -> void:
 	var cfg = BattleConfig.load_default()

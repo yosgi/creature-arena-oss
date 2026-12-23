@@ -1,14 +1,9 @@
 extends SceneTree
 
-# 孵蛋界面的 headless 测试（docs/egg_hatching_progression.md 第 6 节验收 6；中英文各跑一遍）：
-# - 竖屏 720×1280 逻辑像素（= 360 CSS px 宽）内：单人中心孵蛋入口（印记 x/3、孵化剩余时间、可孵化数、没有蛋时提示选难度）、
-#   孵蛋页（印记、已计场次的难度、稀有保底"最多还差 N 颗"、孵化器蛋色 + 稀有度文字 + 星数 + 剩余时间、孵化按钮、背包）、
-#   揭晓界面（无需滚动即可领取）、奖励对话框、规则变化提示 —— 不横向溢出（主页 / 揭晓 / 对话框也不纵向溢出），文字 >= 20。
-# - 背包超过 9 颗只显示 9 颗并提示其余在队列；从蛋上滑动列表不会选中蛋，轻点才选中；两步"选中 → 放入孵化器"。
-# - 孵化到时间后轻点孵化 → 揭晓动画可跳过 → 显示名字；揭晓前不出现宝可梦名字；重复点击不重复解锁。
-# - 空背包时"去 AI 挑战"回到难度选择；老档升级提示"AI 挑战现已改为难度随机匹配"（pve_intro）只出现一次。
-# - 全程零引擎 error / warning（含缺失的 Loc key）。
-# 运行：godot --headless --path . -s res://tests/app/test_eggs_ui.gd
+# The egg screens in both languages (docs/egg_hatching_progression.md, section 6): hub entry, egg
+# page, reveal, reward dialog and one-time notices. At 720x1280 nothing overflows and text is at
+# least 20. Swiping over an egg does not select it, hatching never shows the creature's name before
+# the reveal, and repeated taps never unlock twice. No engine error or warning may appear.
 
 const ProgressService := preload("res://scripts/progress/progress_service.gd")
 const Backends := preload("res://scripts/progress/storage_backends.gd")
@@ -19,25 +14,10 @@ const SoloHub := preload("res://scripts/app/solo_hub_screen.gd")
 const EggScreens := preload("res://scripts/app/egg_screens.gd")
 const EggUi := preload("res://scripts/app/egg_ui.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
 const VIEW := Vector2(720, 1280)
 const MIN_FONT := 20
-
-
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
 
 
 class OutcomeSim extends RefCounted:
@@ -102,7 +82,7 @@ func _frames(n: int = 2) -> void:
 		await process_frame
 
 
-# 进度服务（v6：begin_pve / settle_pve …）
+# Progress service on the given storage.
 func _service(mem):
 	var svc = ProgressService.new(mem, null, _clock, _next_id)
 	svc.ticks = _ticks
@@ -114,35 +94,10 @@ func _service(mem):
 			doc["team"] = Array(svc.content.starter_families)
 			doc["online_team"] = Array(svc.content.starter_families)
 			return {})
-	_inject_pve(svc)
 	return svc
 
 
-# 内容方 data/pve_encounters.json 尚未就绪时的测试兜底（契约 v6 第 2 节格式）；文件存在时用真实数据
-const PVE_DATA_PATH := "res://data/pve_encounters.json"
-
-
-static func _fallback_pve() -> Dictionary:
-	var mk := func(id: String, d: String, npc: String, team: Array, terrain: String, stage: int, hp: float) -> Dictionary:
-		return {"id": id, "difficulty": d, "npc_name_key": npc, "team": team, "tactics_profile": "default", "tactics_enabled": true, "terrain": terrain,
-			"seat_bonus": {"start_stage": stage, "stat_mult": {"hp": hp, "attack": 1.0, "defense": 1.0}}, "weight_solo": 1, "weight_coop": 0}
-	return {"schema_version": 1, "content_version": "test", "difficulties": {"easy": {"quality": 0, "power": 1}, "normal": {"quality": 1, "power": 3}, "hard": {"quality": 2, "power": 5}},
-		"templates": [
-			mk.call("t_forest", "easy", "progress.npc.bug_catcher", ["caterpie", "weedle", "pidgey"], "grass", 1, 1.0),
-			mk.call("t_lane", "easy", "progress.npc.youngster", ["rattata", "spearow", "ekans"], "", 1, 1.0),
-			mk.call("t_plant", "normal", "progress.npc.engineer", ["pikachu", "geodude", "zubat"], "", 1, 1.1),
-			mk.call("t_harbor", "normal", "progress.npc.sailor", ["psyduck", "mankey", "growlithe"], "water", 1, 1.0),
-			mk.call("t_tower", "hard", "progress.npc.psychic", ["onix", "abra", "gastly"], "water", 2, 1.2),
-			mk.call("t_dojo", "hard", "progress.npc.black_belt", ["machop", "ponyta", "magnemite"], "grass", 2, 1.1),
-		]}
-
-
-static func _inject_pve(svc) -> void:
-	if "pve_data" in svc and not FileAccess.file_exists(PVE_DATA_PATH):
-		svc.pve_data = _fallback_pve()
-
-
-# 赢一场随机挑战（begin_pve → bind_battle → settle_pve）
+# Wins one random challenge.
 func _win(svc, difficulty: String) -> Dictionary:
 	var b: Dictionary = svc.begin_pve(difficulty)
 	var sim := OutcomeSim.new()
@@ -168,7 +123,7 @@ func _give_eggs(svc, tiers: Array) -> void:
 		return {})
 
 
-# ---------------------------------------------------------------- 布局检查（同 test_progress_ui.gd）
+# --- Layout checks
 
 func _check_layout(node: Node, where: String, check_vertical: bool) -> void:
 	var bad_font: Array = []
@@ -217,7 +172,7 @@ func _texts(node: Node) -> String:
 	return "|".join(out)
 
 
-# ---------------------------------------------------------------- 输入（经视口，走 touch_list 手势判定）
+# --- Input through the viewport, so touch_list gestures apply
 
 func _mouse(pos: Vector2, pressed: bool) -> void:
 	var ev := InputEventMouseButton.new()
@@ -257,7 +212,7 @@ func _tap(pos: Vector2) -> void:
 	now_ms += 1000
 
 
-# ---------------------------------------------------------------- 用例
+# --- Cases
 
 func _test_hub_and_eggs(locale: String) -> void:
 	now = EggRules.unix_of("2026-10-20T10:00:00Z")
@@ -270,12 +225,12 @@ func _test_hub_and_eggs(locale: String) -> void:
 	_check(hub.egg_progress_label.text == Loc.t("progress.hub.egg_progress", {"marks": 0}), "[%s] hub: 0/3 marks when there are no eggs" % locale)
 	_check(hub.find_child("Daily", true, false) == null, "[%s] hub: no daily entry" % locale)
 	_check_layout(hub, "[%s] hub home" % locale, true)
-	# 任意难度、重复同难度都计数：三场胜利恰得 1 蛋，第四场 +1 印记
+	# Any difficulty counts, repeated or not: three wins give 1 egg and the fourth a mark
 	for d in ["easy", "hard", "easy", "easy"]:
 		_win(svc, d)
 	_give_eggs(svc, ["common", "uncommon", "rare", "common", "common", "uncommon", "common", "common", "common", "uncommon"])
 	hub.refresh()
-	# 奖励对话框：印记 +1 与蛋（蛋色 + 稀有度文字 + 星数 + 孵化时长；不泄露宝可梦）
+	# Reward dialog: a mark and the egg with rarity and hatching time, but not the creature
 	hub._show_pending_rewards()
 	await _frames()
 	var dlg: Control = hub.dialog
@@ -286,14 +241,14 @@ func _test_hub_and_eggs(locale: String) -> void:
 	_check_layout(dlg, "[%s] rewards dialog" % locale, true)
 	(dlg.find_child("Close", true, false) as Button).pressed.emit()
 	await _frames()
-	# 孵化器提示（第一次获得蛋）
+	# Incubator tip with the first egg
 	_check(hub.dialog != null and hub.dialog.kind == "tip" and _texts(hub.dialog).contains(Loc.t("progress.tip.incubator.title")), "[%s] incubator tip after the first egg" % locale)
 	_check_layout(hub.dialog, "[%s] incubator tip" % locale, true)
 	(hub.dialog.find_child("Close", true, false) as Button).pressed.emit()
 	await _frames(3)
 	_check(hub.dialog == null and svc.pending_tips().is_empty(), "[%s] tip acknowledged once" % locale)
 	_check(hub.egg_progress_label.text == Loc.t("progress.hub.egg_progress", {"marks": 1}) and int(svc.egg_summary()["queued"]) == 11, "[%s] hub: marks 1/3 and 11 eggs in bag" % locale)
-	# 孵蛋页
+	# Egg page
 	hub.show_eggs()
 	await _frames(3)
 	var page: Control = hub.page
@@ -309,7 +264,7 @@ func _test_hub_and_eggs(locale: String) -> void:
 		_check((c["tier"] as Label).text == Loc.t("progress.egg.name", {"tier": EggUi.tier_name(str(egg["tier"]))}) and (c["stars"] as Label).text == EggUi.tier_stars(str(egg["tier"])) and (c["time"] as Label).text == Loc.t("progress.egg.ready"), "[%s] egg cell: tier text + stars + ready state" % locale)
 	_check(not _texts(page).contains(Loc.pokemon_name(str(first_egg["family_id"]))), "[%s] egg page never names unhatched Pokémon" % locale)
 	_check_layout(page, "[%s] egg page" % locale, true)
-	# 列表手势：从蛋中间起滑不选中；轻点才选中
+	# A swipe starting on an egg does not select it, a tap does
 	page.touch.clock_msec = _ticks
 	var cell0: Control = page.cells.values()[4]["panel"]
 	var center: Vector2 = cell0.get_global_rect().get_center()
@@ -347,7 +302,7 @@ func _test_hub_and_eggs(locale: String) -> void:
 	await _frames()
 	page.place_selected()
 	_check(page.reveal == null and (svc.data()["unlocked"] as Array).size() == unlocked_n, "[%s] repeated hatch tap: no second reveal / unlock" % locale)
-	# 揭晓动画 2–3 秒自然结束
+	# The reveal ends by itself after 2 to 3 seconds
 	var res := {"ok": true, "family_id": "", "already": false}
 	page._open_reveal("commemorative", res)
 	await _frames()
@@ -364,7 +319,7 @@ func _test_hub_and_eggs(locale: String) -> void:
 	await _frames()
 
 
-# 空背包：孵蛋页"去 AI 挑战"回到单人中心的难度选择
+# With an empty bag, "go to AI challenges" returns to the hub's difficulty choice.
 func _test_empty_bag(locale: String) -> void:
 	now = EggRules.unix_of("2026-10-20T10:00:00Z")
 	var svc = _service(Backends.MemoryBackend.new())
@@ -398,7 +353,7 @@ func _test_legacy_tip(locale: String) -> void:
 	hub.setup(svc, null, FormIcons.new())
 	root.add_child(hub)
 	await _frames()
-	# 老档升级：逐个展示一次性提示，其中必须有"AI 挑战现已改为难度随机匹配"
+	# An upgraded old save shows its one-time notices, including the change to random matching
 	var shown: Array = []
 	var guard := 0
 	while hub.dialog != null and hub.dialog.kind == "tip" and guard < 5:

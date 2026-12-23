@@ -1,18 +1,9 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const SKETCH := "johto_smeargle_sketch"
 const SHADE := "johto_smeargle_night_shade"
 const CONFUSION := "johto_stantler_confusion"
 const TRI_ATTACK := "johto_porygon2_tri_attack"
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func cast(sim, caster, target, move_id: String) -> void:
@@ -103,6 +94,4 @@ func _initialize() -> void:
 				check(event.center == aim, "each wave stays at the marked point")
 	check(pulses == 5 and opponent.hp < 5000, "Muddy Water resolves all five waves and hits an enemy entering the puddle")
 	check(arena.field_zones.any(func(z: Dictionary) -> bool: return z.kind == "water" and z.center == aim), "Muddy Water leaves a temporary water field")
-	if failures == 0:
-		print("PASS test_johto_smeargle")
-	quit(failures)
+	finish("test_johto_smeargle")

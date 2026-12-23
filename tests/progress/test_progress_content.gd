@@ -1,10 +1,9 @@
 extends SceneTree
 
-# 单人内容校验（data/roster_001_100.json + data/egg_pools.json；docs/v6_contract.md 第 1 节）：
-# 100 个形态 / 44 条进化线、初始三家、44 = 3 初始 + 41 条恰在一个蛋池、传说池权重 0、
-# 品质分概率表 quality_weights 覆盖 0..6 且每行和为 1、按品质分之和取行、概率展示归一化。
-# 另有校验器自检：故意构造的坏内容必须被发现。随机对手素材（data/pve_encounters.json）存在时一并用 PveRules.validate 校验。
-# 运行：godot --headless --path . -s res://tests/progress/test_progress_content.gd
+# Validates the solo content (roster_001_100.json and egg_pools.json): 100 forms in 44 families,
+# three starters, every other family in exactly one egg pool, a legendary pool of weight 0, and a
+# quality table for sums 0 to 6. The validator itself must find deliberately broken content.
+# PveRules.validate checks pve_encounters.json.
 
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const EggRules := preload("res://scripts/progress/egg_rules.gd")
@@ -41,7 +40,7 @@ func _initialize() -> void:
 	_check(idx.egg_tier_weight("legendary") == 0.01, "legendary eggs keep their original weight")
 	for family in ["articuno", "zapdos", "moltres", "mewtwo", "mew", "raikou", "entei", "suicune", "lugia", "ho-oh", "celebi"]:
 		_check(legendary.has(family), "%s is in the legendary egg tier" % family)
-	# 旧关卡兼容桩：没有关卡
+	# The old stage interface is an empty stub
 	_check(idx.stage_ids().is_empty() and not idx.has_stage("stage_01") and idx.stage_name("stage_01") == "" and idx.npc_name("stage_01") == "", "no stages any more (compat stubs return empty)")
 	_test_quality_table(idx)
 	_test_validator_catches_problems()
@@ -69,7 +68,7 @@ func _test_quality_table(idx) -> void:
 		var odds: Dictionary = EggRules.odds_for(idx, int(q))
 		_check(is_equal_approx(float(odds["common"]) + float(odds["uncommon"]) + float(odds["rare"]) + float(odds["legendary"]), 1.0) and is_equal_approx(float(odds["rare"]), want[2]), "odds for %d normalized" % q)
 	_check(idx.quality_tier_weights(-3) == idx.quality_tier_weights(0) and idx.quality_tier_weights(99) == idx.quality_tier_weights(6), "quality sum clamped to 0..6")
-	# 难度越高，稀有越多（单调）
+	# Higher difficulty never lowers the chance of rare eggs
 	var prev := -1.0
 	for q in 7:
 		var r: float = float(idx.quality_tier_weights(q)["rare"])
@@ -104,7 +103,7 @@ func _test_validator_catches_problems() -> void:
 		_check(not idx.validate().is_empty(), "validator catches: %s" % name)
 
 
-# 随机对手素材（其他实现方的内容）：文件就绪时用 PveRules.validate 按本索引的进化线校验
+# Random opponents are valid for the families of this index.
 func _test_pve_encounters(idx) -> void:
 	if not ResourceLoader.exists(PVE_RULES_PATH) or not FileAccess.file_exists(PVE_DATA_PATH):
 		print("NOTE: pve_rules.gd / pve_encounters.json not present yet; encounter validation skipped")

@@ -1,19 +1,10 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const CoopCatalog := preload("res://server/coop_catalog.gd")
 const SaveStore := preload("res://scripts/progress/save_store.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 const UnitAI := preload("res://scripts/battle/unit_ai.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -92,6 +83,4 @@ func _initialize() -> void:
 	ally.move_cooldowns[ally.move_ids[0]] = 2.0
 	sim.summon_partner("player", mantis.id, 5.0)
 	check(ally.has_status("partner_crit") and not rival.has_status("partner_crit") and is_equal_approx(ally.move_cooldowns[ally.move_ids[0]], 1.5), "Focus Energy buffs the active ally and refunds one move")
-	if failures == 0:
-		print("PASS test_johto_scizor")
-	quit(failures)
+	finish("test_johto_scizor")

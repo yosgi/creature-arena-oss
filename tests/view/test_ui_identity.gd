@@ -1,14 +1,10 @@
 extends SceneTree
 
-# v7 战斗个性表现层测试（docs/v7_unite_contract.md 第 5、6 节）：godot --headless --path . -s res://tests/view/test_ui_identity.gd
-# - 定位徽章：五定位外形 / 颜色两两不同、真正画出（SubViewport）、旧职业 id 与未知 id 仍能画；HUD 状态卡 / 换人牌与队伍选择显示徽章。
-# - 内容索引与图鉴：每个形态的定位 = 进化线定位且属于五定位，姿态属于 roles.json；定位筛选固定五项、按顺序；进化变化数据含姿态变化（图鉴不展示）。
-# - 图鉴详情：只显示定位徽章 + 定位名；即使词表有设计文案（临时注入 Loc 词条）也不显示设计卡、定位职责、姿态与定位来源，从不显示原始 key。
-# - 派生招式 id "<move>@<form>"：Loc.move_name / BattleText / VfxLibrary / DexModel 都按基础招式。
-# - identity_proc：每种效果类型的回退特效（全 / 低特效）都能生成且不报错；进化线 vfx_profiles 与全局 profile 的解析顺序。
-# - 区域：按快照 zones 绘制（危险区标记、绘制顺序、低特效省略装饰、消失后淡出），只有事件时本地倒计时；计数标记最多 5 个。
-# - knockback / blink 表现；音效：identity_proc.sfx 先查进化线 sfx_sounds 再查全局，缺失静音，节流与 own_only。
-# 全程零 error / warning（含缺 Loc key 告警）。
+# How identities look and sound (docs/v7_unite_contract.md, sections 5 and 6): role badges in HUD,
+# team picker and dex; the dex shows the role name but no design text or raw key; derived moves
+# (<move>@<form>) use their base move's name and effects; every effect type of identity_proc has a
+# fallback visual with full and reduced effects; zones, counters, knockback and blink; sounds from
+# the family first, then the global table. No error or warning may appear.
 
 const RoleBadge := preload("res://scripts/view/role_badge.gd")
 const RoleBadgeControl := preload("res://scripts/ui_kit/role_badge_control.gd")
@@ -27,31 +23,16 @@ const TeamPicker := preload("res://scripts/app/team_picker_screen.gd")
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const SfxPlayer := preload("res://scripts/audio/sfx_player.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
 const DT := 1.0 / 30.0
 const EFFECT_TYPES: Array[String] = ["chain", "knockback", "zone", "shield", "counter_add", "counter_set", "counter_consume",
 	"self_dash", "blink", "bonus_damage", "apply_status", "grab", "heal", "buff", "cooldown", "temp_stance", "redirect", "reflect", "mystery"]
-# 契约 5.3 指定的回退基元
+# Fallback primitives required by section 5.3 of the contract
 const EXPECTED_PRIM := {
 	"chain": "bolt", "knockback": "streak", "zone": "ring", "shield": "dome", "counter_add": "pip", "self_dash": "speedlines",
 	"blink": "speedlines", "bonus_damage": "elemental", "apply_status": "ring", "grab": "converge", "heal": "plus",
 }
-
-
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
 
 
 class FakeProgress extends RefCounted:
@@ -133,7 +114,7 @@ func _frames(n: int = 2) -> void:
 		await process_frame
 
 
-# 临时词条（中英文都写，测试结束清掉）
+# Temporary text in both languages, removed at the end.
 func _inject(key: String, en: String, zh: String) -> void:
 	(Loc.table("en") as Dictionary)[key] = en
 	(Loc.table("zh_CN") as Dictionary)[key] = zh
@@ -162,7 +143,7 @@ func _collect_texts(node: Node, out: Array[String]) -> void:
 		_collect_texts(c, out)
 
 
-# ---------------------------------------------------------------- 徽章
+# --- Badges
 
 func _test_badges() -> void:
 	_check(RoleBadge.ROLES == IdentityData.ROLES, "badge roles == IdentityData.ROLES")
@@ -183,7 +164,7 @@ func _test_badges() -> void:
 			var b := colors[j]
 			min_d = minf(min_d, Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length())
 	_check(min_d > 0.25, "5 badge colors clearly distinct (min RGB distance %.2f)" % min_d)
-	# 外形面积相近（不能有一种明显更小，手机上看不清）
+	# The badge shapes have similar areas, so none is hard to see on a phone
 	var areas: Array[float] = []
 	for r in RoleBadge.ROLES:
 		areas.append(_area(RoleBadge.silhouette(r, Vector2.ZERO, 10.0)))
@@ -192,7 +173,7 @@ func _test_badges() -> void:
 		_check(RoleBadge.is_legacy(r) and RoleBadge.shape(r) == "legacy_" + r, "old role %s keeps legacy badge" % r)
 		_check(UnitView.ROLE_COLORS.has(r), "UnitView.ROLE_COLORS still lists %s" % r)
 	_check(RoleBadge.shape("whatever") == "dot", "unknown role -> neutral dot")
-	# 真正画出来：五定位 + 旧职业 + 未知
+	# Really draw the five roles, an old role id and an unknown one
 	var canvas := Control.new()
 	canvas.size = Vector2(720, 120)
 	vp.add_child(canvas)
@@ -231,7 +212,7 @@ static func _area(p: PackedVector2Array) -> float:
 	return absf(s) * 0.5
 
 
-# ---------------------------------------------------------------- 内容索引 / 筛选
+# --- Content index and filters
 
 func _test_content_and_filter() -> void:
 	var content = ContentIndex.load_default()
@@ -267,7 +248,7 @@ func _test_content_and_filter() -> void:
 		zh.append(Loc.role_name(r))
 	_check(zh == ["攻击型", "敏捷型", "平衡型", "防御型", "辅助型"], "zh role names (%s)" % [zh])
 	Loc.set_locale("en")
-	# 筛选：固定五定位、固定顺序
+	# Filter: the five roles in a fixed order
 	var p := FakeProgress.new()
 	p.content = content
 	p.unlocked["weedle"] = true
@@ -278,7 +259,7 @@ func _test_content_and_filter() -> void:
 	f["role"] = "speedster"
 	var ids: Array[String] = m.filter_ids(f)
 	_check(ids.has("weedle") and ids.has("kakuna") and ids.has("beedrill"), "speedster filter keeps the whole Weedle line (%s)" % [ids])
-	# 进化变化：定位不变，姿态变化
+	# Evolution keeps the role and changes the stance
 	var delta: Dictionary = m.evolution_delta("weedle")
 	_check(not delta.is_empty() and delta.has("stance"), "evolution delta has stance")
 	if delta.has("stance"):
@@ -286,7 +267,7 @@ func _test_content_and_filter() -> void:
 		_check((delta["role"] as Array)[0] == (delta["role"] as Array)[1], "role stays the same within the line")
 
 
-# ---------------------------------------------------------------- 图鉴详情
+# --- Pokédex details
 
 func _dex(p) -> Control:
 	var dex: Control = PokedexScreen.new()
@@ -302,7 +283,7 @@ func _test_pokedex_detail() -> void:
 	for fam in ["bulbasaur", "pikachu", "weedle"]:
 		p.unlocked[fam] = true
 	p.seen["vulpix"] = true
-	# 词表里有设计文案也不显示：额外注入几条，确认详情页一律不渲染（测试结束移除）
+	# Design texts present in the catalogue are still never shown; add a few to prove it
 	_inject("identity.ivysaur.playstyle", "Plants seeds, then cashes them in.", "先种下标记，再兑现。")
 	_inject("identity.ivysaur.counter", "Leave the warning area.", "离开预警区。")
 	_inject("identity.bulbasaur.playstyle", "Seed marks.", "种子标记。")
@@ -310,7 +291,7 @@ func _test_pokedex_detail() -> void:
 		Loc.set_locale(locale)
 		var dex := _dex(p)
 		await _frames(3)
-		# 列表徽章：已遇见 / 已解锁显示，未遇见隐藏
+		# Badges appear for seen and unlocked entries, not for unknown ones
 		var cells: Dictionary = dex.cells
 		_check(((cells["pikachu"] as Dictionary)["badge"] as Control).visible, "[%s] unlocked cell shows role badge" % locale)
 		_check(((cells["vulpix"] as Dictionary)["badge"] as Control).visible, "[%s] seen cell shows role badge" % locale)
@@ -325,7 +306,7 @@ func _test_pokedex_detail() -> void:
 			_check(not all.contains("identity."), "[%s] %s: no raw identity keys shown" % [locale, fid])
 			_check(_no_identity_text(d, fid), "[%s] %s: no design card / role duty / stance / role source shown" % [locale, fid])
 			_check(_no_overflow(d), "[%s] %s: detail fits 720 wide" % [locale, fid])
-		# 未遇见：不显示定位
+		# Unknown: no role shown
 		dex.open_detail("geodude", false)
 		await _frames(2)
 		_check(dex.detail.find_child("RoleTag", true, false) == null, "[%s] unseen detail hides role" % locale)
@@ -335,7 +316,7 @@ func _test_pokedex_detail() -> void:
 	_clear_injected()
 
 
-# 详情里不能出现定位职责、姿态、定位来源（官方 / 项目）、来源说明与设计卡（招牌特性 / 打法 / 强项 / 弱点 / 反制 / 进化质变）
+# The detail page shows no role duty, stance, role source or design card.
 func _no_identity_text(d: Control, fid: String) -> bool:
 	for n in ["DesignCard", "RoleDesc", "RoleSource", "RoleSourceNote", "Stance", "Evolve_stance", "Design_name", "Design_playstyle"]:
 		if d.find_child(n, true, false) != null:
@@ -347,14 +328,15 @@ func _no_identity_text(d: Control, fid: String) -> bool:
 	var role: String = content.form_role(fid)
 	if Loc.has_key("role.%s.desc" % role):
 		banned.append(Loc.t("role.%s.desc" % role))
-	# 英文 "Project" 是 "Projectile" 的子串，单独按带前缀的写法判断
+	# "Project" is part of "Projectile", so look for the prefixed form
 	for src in ["unite", "unite_extended"]:
 		banned.append(Loc.t("role_source." + src))
 	if Loc.has_key("role_source.note." + fid):
 		banned.append(Loc.t("role_source.note." + fid))
 	if content.form_source_note(fid) != "":
 		banned.append(content.form_source_note(fid))
-	# 姿态名（如"治疗"）可能与招式效果文字重合，只按"姿态：" / "Stance:" 标签判断（见下方通用词）
+	# A stance name such as "heal" may appear in a move's text, so look for the "Stance:" label
+	# instead
 	for field in ["playstyle", "strength", "weakness", "counter", "evolve"]:
 		if Loc.has_key("identity.%s.%s" % [fid, field]):
 			banned.append(Loc.t("identity.%s.%s" % [fid, field]))
@@ -382,7 +364,7 @@ func _no_overflow(node: Node) -> bool:
 	return true
 
 
-# ---------------------------------------------------------------- 派生招式 id
+# --- Derived move ids
 
 func _test_move_suffix() -> void:
 	_check(Loc.base_move_id("canon_thunderbolt@raichu") == "canon_thunderbolt" and Loc.base_move_id("tackle") == "tackle", "Loc.base_move_id strips @form")
@@ -405,7 +387,7 @@ func _test_move_suffix() -> void:
 	_check(not m.move_def("thunderbolt@raichu").is_empty(), "DexModel.move_def falls back to the base move")
 
 
-# ---------------------------------------------------------------- identity_proc
+# --- identity_proc
 
 func _make_view(sim) -> Node2D:
 	var view: Node2D = ArenaView.new()
@@ -454,24 +436,24 @@ func _test_identity_proc() -> void:
 				_check(prims.has(EXPECTED_PRIM[what]), "[low=%s] %s fallback uses %s (%s)" % [low, what, EXPECTED_PRIM[what], prims])
 			_tick(view)
 			await process_frame
-		# 只给效果名（字符串数组）也能处理
+		# Effects given as plain names also work
 		var e2 := _proc(view, ["heal", "chain"])
 		_check((e2.get("effects", []) as Array) == ["heal", "chain"], "[low=%s] string effects accepted" % low)
 	view.set_effect_density(0.0)
-	# 链：多跳依次连线
+	# Chain: connects each jump in turn
 	view.get_effect_layer().clear()
 	var chain := _proc(view, [{"do": "chain", "count": 2}], {"to": [Vector2(300, 160), Vector2(340, 120), Vector2(380, 160)]})
 	_check((chain["prims"] as Array).count("bolt") == 3, "chain: one bolt per hop (%s)" % [chain["prims"]])
 	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.BOLT), "chain: bolt on the effect layer")
-	# self_dash：速度线由事件驱动，精灵残影由实际高速位移驱动。
+	# self_dash: the event draws speed lines, the real fast movement draws the ghosts
 	var ghosts_before: int = (view.get("_ghosts") as Array).size()
 	var dash := _proc(view, [{"do": "self_dash", "dir": "away", "distance": 80}], {"to": Vector2(120, 420)})
 	_check((dash["prims"] as Array).has("speedlines") and (view.get("_ghosts") as Array).size() == ghosts_before,
 		"self_dash event alone leaves speed lines")
-	# 全局 profile：vfx 指向全局同名 profile
+	# vfx names a global profile
 	var glob := _proc(view, [{"do": "chain"}], {"vfx": "thunderbolt"})
 	_check(str(glob["profile"]) == "thunderbolt" and str((glob["prims"] as Array)[0]).begins_with("profile:"), "global profile resolved (%s)" % [glob])
-	# 进化线 vfx_profiles 优先于全局
+	# The family's vfx_profiles win over the global ones
 	var lib = view.get_vfx_library()
 	var fam_profile: Dictionary = (lib.profile("thunderbolt") as Dictionary).duplicate(true)
 	lib.set_family_profiles("pikachu", {"identity_pikachu": fam_profile, "thunderbolt": lib.profile("flamethrower")})
@@ -486,7 +468,7 @@ func _test_identity_proc() -> void:
 	_check(not VfxLibrary.new().has_profile("identity/pikachu/identity_pikachu"), "family profiles don't leak into the global cache")
 	var missing := _proc(view, [{"do": "heal"}], {"vfx": "identity_nobody"})
 	_check(str(missing["profile"]) == "" and (missing["prims"] as Array).has("plus"), "unknown vfx id -> effect-type fallback")
-	# 缺字段的事件也不报错
+	# Missing fields cause no error
 	view.handle_event({"type": "identity_proc"})
 	view.handle_event({"type": "identity_proc", "unit_id": "nobody", "effects": "zone"})
 	view.handle_event({"type": "ai_decision", "unit_id": "player_0", "decision": "kite_step"})
@@ -497,7 +479,7 @@ func _test_identity_proc() -> void:
 	await process_frame
 
 
-# ---------------------------------------------------------------- 区域
+# --- Zones
 
 func _test_zones() -> void:
 	var sim = UiMock.new()
@@ -520,7 +502,7 @@ func _test_zones() -> void:
 		_check(not bool(mine["hostile"]) and bool(mine["decor"]), "own support zone is not hostile; decor in full effects")
 		_check((last["color"] as Color).is_equal_approx(ArenaView.TYPE_COLORS["poison"]), "zone tinted by its type color")
 		_check((mine["center"] as Vector2).is_equal_approx(view.to_display(Vector2(120, 420))), "array position accepted")
-	# 对手视角：同一区域变成对我有利 / 敌方的
+	# From the opponent's side the same zone changes between friendly and hostile
 	view.set_viewer_side("opponent")
 	_tick(view)
 	await _frames(2)
@@ -529,7 +511,7 @@ func _test_zones() -> void:
 		flipped[str((dd as Dictionary)["id"])] = bool((dd as Dictionary)["hostile"])
 	_check(flipped.get("z_enemy", true) == false and flipped.get("z_mine", true) == false, "opponent viewer: its own zone is not hostile (%s)" % [flipped])
 	view.set_viewer_side("player")
-	# 低特效：区域本体保留，装饰省略
+	# Reduced effects keep the zone and drop its decoration
 	view.set_effect_density(0.4)
 	_tick(view)
 	await _frames(2)
@@ -540,20 +522,20 @@ func _test_zones() -> void:
 		any_decor = any_decor or bool((dd as Dictionary)["decor"])
 	_check(not any_decor, "low effects drops zone decorations")
 	view.set_effect_density(0.0)
-	# 快照之间剩余时间本地递减
+	# The remaining time counts down between snapshots
 	var before: float = float((view.get_identity_fx().zones["z_enemy"] as Dictionary)["time_left"])
 	for i in 6:
 		_tick(view)
 	var after: float = float((view.get_identity_fx().zones["z_enemy"] as Dictionary)["time_left"])
 	_check(after < before - 0.1, "zone timer counts down between snapshots (%.2f -> %.2f)" % [before, after])
-	# 从快照消失：淡出后移除
+	# Gone from the snapshot: fades out, then disappears
 	sim.zones = [sim.zones[1]]
 	_tick(view)
 	_check(not view.get_zone_ids().has("z_enemy"), "zone missing from snapshot starts fading")
 	for i in 15:
 		_tick(view)
 	_check(not view.get_identity_fx().zones.has("z_enemy"), "faded zone removed")
-	# zone_spawned / zone_expired 事件（快照尚未带上时也能画）
+	# zone_spawned and zone_expired are enough to draw it before a snapshot has it
 	view.handle_event({"type": "zone_spawned", "zone": {"id": "z_ev", "owner_id": "opponent_0", "side": "opponent", "position": Vector2(300, 200),
 		"radius": 60.0, "time_left": 1.0, "duration": 1.0, "affects": "enemy", "type": "fire"}})
 	_tick(view)
@@ -565,7 +547,7 @@ func _test_zones() -> void:
 	_check(not view.get_identity_fx().zones.has("z_ev"), "zone_expired fades the zone out")
 	view.queue_free()
 	await process_frame
-	# sim 没有 zones 字段（旧核心）：只靠事件，本地倒计时
+	# A sim without zones: events alone, with a local countdown
 	var plain = UiMock.new()
 	plain.drain_events()
 	plain.zones = null
@@ -581,7 +563,7 @@ func _test_zones() -> void:
 	await process_frame
 
 
-# ---------------------------------------------------------------- 计数 / 击退 / 瞬移
+# --- Counters, knockback and blink
 
 func _test_counters_knockback_blink() -> void:
 	var sim = UiMock.new()
@@ -618,19 +600,19 @@ func _test_counters_knockback_blink() -> void:
 		if str((row as Dictionary)["unit_id"]) == "player_0":
 			none = false
 	_check(none, "no pips when counters are empty")
-	# 击退：目标压扁 + 拖尾
+	# Knockback: the target squashes and leaves a trail
 	var tv = view.get_unit_view("opponent_0")
 	view.get_effect_layer().clear()
 	view.handle_event({"type": "knockback", "unit_id": "player_0", "target_id": "opponent_0", "from": Vector2(240, 160), "to": Vector2(240, 110), "distance": 50.0, "duration": 0.2})
 	_check(tv.squash_t > 0.0, "knockback squashes the target")
 	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.STREAK), "knockback streak")
-	# 同一击退的 identity_proc 回退不再重复画拖尾
+	# The identity_proc fallback does not draw the same knockback twice
 	view.get_effect_layer().clear()
 	var e := _proc(view, [{"do": "knockback", "distance": 50}])
 	_check(not (e["prims"] as Array).has("streak"), "knockback streak deduplicated with the knockback event (%s)" % [e["prims"]])
 	_tick(view)
 	await _frames(2)
-	# 瞬移：起点残影、落点环、画面直接跳到落点
+	# Blink: ghost at the start, ring at the end, and the view jumps there
 	var pv = view.get_unit_view("player_0")
 	var ghosts_before: int = (view.get("_ghosts") as Array).size()
 	view.get_effect_layer().clear()
@@ -647,7 +629,7 @@ func _test_counters_knockback_blink() -> void:
 	await process_frame
 
 
-# ---------------------------------------------------------------- HUD
+# --- HUD
 
 func _test_hud_badges() -> void:
 	var hvp := SubViewport.new()
@@ -655,7 +637,8 @@ func _test_hud_badges() -> void:
 	root.add_child(hvp)
 	var sim = UiMock.new()
 	sim.drain_events()
-	# 主战用新定位，后备一只新定位、一只保留旧职业 id（旧快照）
+	# New role ids on the active unit and one bench unit, an old one on the other, as in an old
+	# snapshot
 	sim.units["player_0"].role = "attacker"
 	sim.units["player_1"].role = "defender"
 	sim.units["player_2"].role = "ranged"
@@ -673,7 +656,7 @@ func _test_hud_badges() -> void:
 	var by_where := {}
 	for b in badges:
 		by_where[str((b as Dictionary)["where"]) + ":" + str((b as Dictionary)["unit_id"])] = str((b as Dictionary)["role"])
-	# 8567ac4（v8 开阔战场）：1v1 顶部不再有状态卡，主战定位徽章只画在战场血条左侧（unit_view）
+	# In 1v1 the active unit's badge appears only left of its health bar (unit_view)
 	var status_badges := by_where.keys().filter(func(k: String) -> bool: return k.begins_with("status_"))
 	_check(status_badges.is_empty(), "1v1 header draws no status-card role badges (%s)" % [by_where])
 	_check(view.get_unit_view("player_0").role == "attacker" and view.get_unit_view("opponent_0").role == "supporter", "1v1 arena HP bars carry own / rival roles")
@@ -682,7 +665,7 @@ func _test_hud_badges() -> void:
 		if str(k).begins_with("card_swap:"):
 			swap_roles.append(by_where[k])
 	_check(swap_roles.has("defender") and swap_roles.has("ranged"), "swap card target avatars carry role badges incl. old ids (%s)" % [swap_roles])
-	# 画面：血条徽章（新旧 id 都能画）
+	# Health bar badges draw with old and new ids
 	view.get_unit_view("player_0").role = "attacker"
 	_check(view.get_unit_view("player_0").role == "attacker", "arena unit view reads role")
 	hud.queue_free()
@@ -697,7 +680,7 @@ func _test_team_picker() -> void:
 	vp.add_child(picker)
 	await _frames(3)
 	var badges: Dictionary = picker.entry_badges
-	# 0508999 起编队覆盖完整第一世代：每条进化线一个徽章
+	# One badge per family of the first generation
 	_check(badges.size() == picker.entry_buttons.size() and badges.size() == picker.content.families.size(), "every team picker entry has a role badge (%d)" % badges.size())
 	var bad: Array = []
 	for fam in badges:
@@ -710,7 +693,7 @@ func _test_team_picker() -> void:
 	await _frames(1)
 
 
-# ---------------------------------------------------------------- 音效
+# --- Sound
 
 func _test_sfx() -> void:
 	var cfg := SfxPlayer.read_config_file()
@@ -736,7 +719,7 @@ func _test_sfx() -> void:
 	_check(p.play_event(ev, "player"), "family identity sound plays")
 	_check(not p.play_event(ev, "player"), "family sound honours min_interval")
 	p.advance(0.6)
-	# 6470faa 把 buff 换成更长的 status_buff.ogg：等上一条（max_concurrent 1）放完再测对方事件
+	# Only one instance may play, so let the previous sound end before testing the opponent's
 	for i in 50:
 		if p.count_active() == 0:
 			break
@@ -747,7 +730,8 @@ func _test_sfx() -> void:
 	var calls_before: int = calls[0]
 	p.resolve_event(ev, "player")
 	_check(calls[0] == calls_before, "family sounds cached after first lookup")
-	# 进化线没有 / 文件不存在 → 全局同名 → 否则静音（不告警）
+	# No family sound or a missing file: the global sound of that name, else silence without a
+	# warning
 	var global_ev := ev.duplicate()
 	global_ev["sfx"] = "buff"
 	_check(p.resolve_event(global_ev, "player") == "buff", "falls back to the global sound of the same id")
@@ -761,13 +745,13 @@ func _test_sfx() -> void:
 	var empty := ev.duplicate()
 	empty["sfx"] = ""
 	_check(p.resolve_event(empty, "player") == "", "empty sfx -> silent")
-	# own_only 语义与普通事件一致（配置可开启）
+	# own_only works as for normal events
 	var cfg2 := cfg.duplicate(true)
 	((cfg2["events"] as Dictionary)["identity_proc"] as Dictionary)["own_only"] = true
 	var p2 = SfxPlayer.new(cfg2)
 	p2.family_sounds_provider = p.family_sounds_provider
 	_check(p2.resolve_event(ev, "player") != "" and p2.resolve_event(ev, "opponent") == "", "own_only identity_proc only for the viewer's side")
-	# 默认 provider（IdentityData）：骨架数据没有 sfx_sounds 时静音
+	# Default provider (IdentityData): silent when the data has no sfx_sounds
 	var p3 = SfxPlayer.new()
 	var unknown_fam := ev.duplicate()
 	unknown_fam["family"] = "no_such_family"

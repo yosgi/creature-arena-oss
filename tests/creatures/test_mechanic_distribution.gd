@@ -1,18 +1,11 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
 # Keep authored combat effects available across several roster lines. Active
 # partner skills and identity effects count alongside ordinary moves.
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
+
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
-
-var failures := 0
-
-func check(ok: bool, message: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", message)
 
 func has_pair(value: Variant, key: String, wanted: String) -> bool:
 	if value is Dictionary:
@@ -89,6 +82,5 @@ func _initialize() -> void:
 	check(counts["slow"] >= 85 and counts["stun"] >= 20 and counts["blink"] >= 15 and counts["rage"] >= 5, "core effects remain available")
 	for fid in ["caterpie", "parasect", "victreebel", "spinarak", "ariados", "sudowoodo", "shuckle"]:
 		check(root_forms.has(fid), "%s can root" % fid)
-	if failures == 0:
-		print("PASS test_mechanic_distribution: ", counts)
-	quit(failures)
+	print("Effect counts: ", counts)
+	finish("test_mechanic_distribution")

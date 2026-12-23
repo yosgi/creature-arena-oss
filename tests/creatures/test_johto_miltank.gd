@@ -1,16 +1,7 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ROLL := "johto_miltank_rollout"
 const MILK := "johto_miltank_milk_drink"
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func duel(cfg):
@@ -92,6 +83,4 @@ func _initialize() -> void:
 	sim.summon_partner("player", tank.id, 5.0)
 	check(not ally.has_status("burn") and not ally.has_status("poisoned") and ally.has_status("crit_guard"), "Heal Bell removes both damage-over-time ailments and grants critical protection")
 	check(ally.has_status("slow") and rival.has_status("poisoned"), "Heal Bell leaves the ally's slow and opposing statuses in place")
-	if failures == 0:
-		print("PASS test_johto_miltank")
-	quit(failures)
+	finish("test_johto_miltank")

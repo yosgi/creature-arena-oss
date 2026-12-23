@@ -1,15 +1,6 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-
-var failures := 0
 var config
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -18,9 +9,7 @@ func _initialize() -> void:
 	_test_recoil(false, false)
 	_test_recoil(false, true)
 	_test_recoil(true, false)
-	if failures == 0:
-		print("PASS test_johto_pineco")
-	quit(failures)
+	finish("test_johto_pineco")
 
 
 func _battle():

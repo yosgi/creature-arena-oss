@@ -1,15 +1,6 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -65,6 +56,4 @@ func _initialize() -> void:
 	sim.swap_in("player", "player_1", false)
 	sim.summon_partner("player", bird.id, 5.0)
 	check(rival.has_status("quashed") and is_equal_approx(sim.action_interval_multiplier(rival), interval * 1.32) and not sim.is_incapacitated(rival), "Quash delays new actions without interrupting")
-	if failures == 0:
-		print("PASS test_johto_murkrow")
-	quit(failures)
+	finish("test_johto_murkrow")

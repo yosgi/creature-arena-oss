@@ -1,29 +1,26 @@
 extends SceneTree
 
-# 本地化词表与字体的 headless 测试：
-# - 四个词表（common / content / app / battle）en 与 zh_CN 的 key 完全一致、无空值、占位符一致、跨表无重复 key。
-# - battle_config 中每个宝可梦阶段（evolution.stages[].name_key）、move、card、role、status、terrain 都有 content 词条。
-# - 所有错误码（AppErrors.CODES）有 error.<code> 与标题；所有拒绝原因（战斗契约 v2+v3 与客户端合成原因）有 reject.<reason>。
-# - Loc：占位符替换、缺 key 回退英文、语言规范化、切换通知。
-# - 字体：所有词表 zh_CN 文本（及英文文本）的每个字符都在 Noto Sans SC 子集里（源文件与 Loc.font() 都检查）。
-# 运行：godot --headless --path . -s res://tests/app/test_i18n_tables.gd
+# Text tables and font: equal keys, non-empty values and equal placeholders in both languages, no
+# key in two tables; texts for every creature stage, move, card, role, status, terrain, error code
+# and refusal reason; Loc fallbacks; and a glyph for every character in the Noto Sans SC subset.
 
 const Loc := preload("res://scripts/i18n/loc.gd")
 const AppErrors := preload("res://scripts/app/app_errors.gd")
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
 const CONFIG_PATH := "res://data/battle_config.json"
-# 战斗契约 v2 + v3 的出牌拒绝原因
+# Refusal reasons of the battle rules
 const CORE_REJECT_REASONS: Array[String] = [
 	"battle_over", "card_not_in_hand", "unknown_card", "insufficient_pokeballs", "invalid_target",
 	"swap_in_progress", "no_bench", "same_terrain", "owner_not_active", "unit_busy", "signature_cooldown",
 	"max_stage", "partner_active", "partner_cooldown",
 ]
-# 客户端合成 / 协议层的拒绝原因（ack reason 与本地作废）
+# Refusal reasons created by the client or the protocol
 const CLIENT_REJECT_REASONS: Array[String] = [
 	"timeout", "disconnected", "rate_limited", "not_playing", "paused", "stale_seq", "bad_message",
 	"invalid_state", "opponent_left",
 ]
-# net_protocol.md 中出现的全部错误码（HTTP / WS error / ack）与客户端本地码
+# Every error code of net_protocol.md (HTTP, WebSocket, ack) plus the client's own
 const PROTOCOL_ERROR_CODES: Array[String] = [
 	"version_mismatch", "rate_limited", "server_full", "invite_not_found", "room_full", "room_closed",
 	"unauthorized", "room_not_found", "bad_message", "hello_timeout", "invalid_state", "opponent_left",
@@ -31,22 +28,6 @@ const PROTOCOL_ERROR_CODES: Array[String] = [
 	"network_error", "connection_lost", "bad_response", "http_error", "session_replaced", "service_unavailable",
 	"ticket_invalid", "server_draining", "server_update", "mode_unavailable",
 ]
-
-
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
 
 
 var logger := CaptureLogger.new()
@@ -107,10 +88,10 @@ static func _placeholders(text: String) -> Array:
 	return out
 
 
-# ---------------------------------------------------------------- 词表结构
+# --- Table structure
 
 func _test_tables_aligned() -> void:
-	var owner: Dictionary = {}    # key -> area（检测跨表重复）
+	var owner: Dictionary = {}  # key -> area, to find keys in two tables
 	for area in Loc.AREAS:
 		var data := _area(area)
 		_check(data.has("en") and data.has("zh_CN") and data.size() == 2, "%s.json has exactly en and zh_CN" % area)
@@ -147,7 +128,7 @@ func _has_both(key: String) -> bool:
 	return Loc.table("en").has(key) and Loc.table("zh_CN").has(key)
 
 
-# ---------------------------------------------------------------- 配置覆盖
+# --- Config coverage
 
 func _test_config_coverage() -> void:
 	var cfg_v: Variant = _read_json(CONFIG_PATH)
@@ -177,7 +158,7 @@ func _test_config_coverage() -> void:
 	var card_count := 0
 	for def_id in cards:
 		var def: Variant = cards[def_id]
-		# 非卡牌段（如 draw_rules）没有 cost
+		# Sections that are not cards, such as draw_rules, have no cost
 		if not (def is Dictionary and (def as Dictionary).has("cost")):
 			continue
 		card_count += 1
@@ -190,7 +171,7 @@ func _test_config_coverage() -> void:
 		_check(_has_both("status." + str(st)), "content key status.%s" % st)
 	for tr in (cfg.get("terrains", {}) as Dictionary):
 		_check(_has_both("terrain." + str(tr)), "content key terrain.%s" % tr)
-	# 中文名用官方常见译名
+	# Chinese names use the common official translation
 	Loc.set_locale("zh_CN")
 	_check(Loc.pokemon_name("pikachu", 1) == "皮丘" and Loc.pokemon_name("pikachu", 2) == "皮卡丘" and Loc.pokemon_name("pikachu", 3) == "雷丘" and Loc.pokemon_name("charmander", 3) == "喷火龙", "official Chinese names")
 	_check(Loc.move_name("thunderbolt") == "十万伏特" and Loc.card_name("partner") == "伙伴助战" and Loc.card_name("evolve") == "进化", "move / card Chinese names")
@@ -207,7 +188,7 @@ func _test_error_and_reject_coverage() -> void:
 	_check(_has_both("error.unknown") and _has_both("error.unknown.title"), "generic error text")
 	for reason in CORE_REJECT_REASONS + CLIENT_REJECT_REASONS:
 		_check(_has_both("reject." + reason), "common key reject.%s" % reason)
-	# 战斗核心 card_rules 中实际返回的拒绝原因也都要有词条
+	# Reasons really returned by card_rules need a text too
 	var src := FileAccess.get_file_as_string("res://scripts/battle/card_rules.gd")
 	var re := RegEx.new()
 	re.compile("return \"([a-z_]+)\"")
@@ -217,7 +198,7 @@ func _test_error_and_reject_coverage() -> void:
 	_check(Loc.reject_text("no_such_reason") == Loc.t("reject.unknown"), "unknown reject reason falls back")
 
 
-# ---------------------------------------------------------------- Loc API
+# --- Loc API
 
 func _test_loc_api() -> void:
 	Loc.set_locale("en")
@@ -239,7 +220,7 @@ func _test_loc_api() -> void:
 	_check(Loc.language_name("zh_CN") == "中文" and Loc.language_name("en") == "English", "language names in their own script")
 
 
-# ---------------------------------------------------------------- 字体覆盖
+# --- Font coverage
 
 func _all_chars() -> Dictionary:
 	var chars := {}
@@ -259,7 +240,7 @@ func _all_chars() -> Dictionary:
 func _test_font_coverage() -> void:
 	var chars := _all_chars()
 	_check(chars.size() > 100, "collected characters from tables (%d)" % chars.size())
-	# 1) 源子集文件（tools/subset_cjk_font.py 的输出），不经导入缓存
+	# 1) The subset file from tools/subset_cjk_font.py, without the import cache
 	var raw := FontFile.new()
 	var err := raw.load_dynamic_font(ProjectSettings.globalize_path(Loc.FONT_PATH))
 	_check(err == OK, "subset font file loads")
@@ -270,12 +251,13 @@ func _test_font_coverage() -> void:
 	for code in chars:
 		if err == OK and not raw.has_char(int(code)):
 			missing_raw.append(String.chr(int(code)))
-		# 2) 运行时实际使用的字体（导入后的资源；导出包里也是它）
+		# 2) The imported font used at runtime and in exports
 		if font != null and not font.has_char(int(code)):
 			missing_loaded.append(String.chr(int(code)))
 	_check(missing_raw.is_empty(), "subset font file covers every table character (missing: %s) — run python3 tools/subset_cjk_font.py" % ["".join(missing_raw)])
 	_check(missing_loaded.is_empty(), "Loc.font() covers every table character (missing: %s) — reimport assets/fonts after rebuilding the subset" % ["".join(missing_loaded)])
-	# 项目级 custom_font 会让不做资源导入的 headless 服务端启动时报错（评审 B3）：改由客户端 app_main 运行时设置
+	# A project-level custom_font breaks the headless server, which imports no resources, so
+	# app_main sets it at runtime
 	_check(str(ProjectSettings.get_setting("gui/theme/custom_font", "")) == "", "no project-level custom_font (server starts without import)")
 	var main_src := FileAccess.get_file_as_string("res://scripts/app/app_main.gd")
 	_check(main_src.contains("ThemeDB.fallback_font = cjk") and main_src.contains("app_theme.default_font = cjk"), "client sets CJK font at runtime (fallback + root theme)")

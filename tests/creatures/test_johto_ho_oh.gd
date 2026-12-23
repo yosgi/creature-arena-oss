@@ -1,19 +1,9 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const AIR := "johto_ho_oh_air_cutter"
 const FLAME := "johto_ho_oh_flamethrower"
 const SACRED := "johto_ho_oh_sacred_fire"
-
-var failures := 0
-
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -104,6 +94,4 @@ func _initialize() -> void:
 	ally_hp = ally.hp
 	resumed.summon_partner("a1", bird.id, 5.0)
 	check(not ally.has_status("heal_block") and ally.hp == ally_hp + roundi(float(ally.max_hp) * .07), "Life Dew clears the weakest ally's Heal Block before healing")
-	if failures == 0:
-		print("PASS test_johto_ho_oh")
-	quit(failures)
+	finish("test_johto_ho_oh")

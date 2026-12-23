@@ -1,18 +1,19 @@
 extends SceneTree
 
-# 双人冒险平衡回归（双线 1v1，docs/coop_duel_adventure.md）：每个难度用固定种子按服务端方式抽取随机合作对手
-#（server/coop_catalog.gd pick_encounter），两名代理玩家各带初始队伍（妙蛙种子 / 小火龙 / 杰尼龟，战术 AI default 画像），
-# 由 tests/support/coop_duel_proxy.gd 按 room.gd 的规则跑完第一轮两条线与可能的补赛，统计冒险胜率。
-# 取代旧的同屏 2v2 合作统计（npc_stages.json 删除后 test_battle_balance 的合作段一直被跳过）。
+# Balance regression of the co-op adventure (docs/coop_duel_adventure.md). For each difficulty it
+# draws opponents from fixed seeds as the server does and plays both lanes and any deciding duel
+# through tests/support/coop_duel_proxy.gd, with starter teams and the default tactics AI as
+# players.
 #   godot --headless --path . -s res://tests/battle/test_coop_balance.gd
-#   可选参数：-- --seeds=N  --seed-base=N（默认 7000）  --file=<json 路径>  --difficulty=<id>
-# CI 默认 4 个种子（tools/ci/run_tests.sh 的 test_args），FULL_BALANCE=1 跑完整 12 个（7000–7011，与随机冒险代理同一组种子）。
-# 断言只做健全性检查：素材通过服务端校验、每个合作模板都能组成合法遭遇（不跑对局）、每局抽得出对手、
-# 每条线在时限内结束、补赛只在一胜一败时出现、冒险胜负与结果 reason 与 room.gd 一致、AI 无 card_rejected、
-# 同一种子重跑结果相同。另有两条“明显坏掉”的下限（阈值依据 12 种子实测，见下方常量）：
-#   - 全部 1v1 中以击倒结束的比例 ≥ MIN_KNOCKOUT_SHARE（12 种子实测 100%，没有一条线打到时限）；
-#   - FLOOR_DIFFICULTIES 中的难度，冒险胜场与第一轮单线胜场不能同时为 0（样本 ≥ FLOOR_MIN_LANES 条线时才判）。
-# 胜率目标见 docs/pve_encounters.md，不达标只打印 WARN，不判失败（样本小且随战斗调参变化，供人工复核）。
+#   Options: -- --seeds=N  --seed-base=N (default 7000)  --file=<json path>  --difficulty=<id>
+# CI uses 4 seeds; FULL_BALANCE=1 runs all 12 (7000 to 7011). Assertions are sanity checks: the
+# content passes server validation, every template forms a legal encounter, every lane ends in time,
+# the outcome follows room.gd, the AI gets no card_rejected and a rerun matches. Two floors catch a
+# broken game:
+# - the knockout share of all duels is at least MIN_KNOCKOUT_SHARE;
+# - a difficulty in FLOOR_DIFFICULTIES must not win zero adventures and zero lanes, given at least
+#   FLOOR_MIN_LANES lanes.
+# Missing a win-rate target only prints WARN: samples are small and shift with tuning.
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const PveRules := preload("res://scripts/progress/pve_rules.gd")
 const CoopDuelProxy := preload("res://tests/support/coop_duel_proxy.gd")
@@ -21,21 +22,21 @@ const DEFAULT_SEEDS := 12
 const SEED_BASE := 7000
 const PLAYER_TEAM := ["bulbasaur", "charmander", "squirtle"]
 const LIMIT_PAD := 5.0
-# 合作胜率目标 [下限, 上限]（docs/pve_encounters.md 第 3 节）
+# Win-rate targets [low, high] from docs/pve_encounters.md
 const COOP_TARGETS := {"easy": [0.80, 1.0], "normal": [0.50, 0.70], "hard": [0.20, 0.45]}
-# 以击倒结束的 1v1 比例下限（全部难度合计）。12 种子实测 0 条超时；低于 75% 说明对局普遍拖到时限（AI 卡住或伤害失效）。
+# Lowest share of duels ending by knockout. 12 seeds had no timeout at all, so less than 75% means a
+# stuck AI or broken damage.
 const MIN_KNOCKOUT_SHARE := 0.75
-# “冒险 0 胜且第一轮单线 0 胜”判失败的难度。2026-10-29 合作难度调整后，
-# 160 种子（7000–7159）实测第一轮单线胜率：简单约 87%、普通约 68%、困难约 45%（12 种子：21/24、15/24、8/24）。
-# 按此估算 CI 4 个种子（8 条线）全败的概率：简单、普通 < 0.01%，困难约 1%（种子固定，只有战斗数值变化才会改变结果；
-# 种子 7000–7003 实测困难 4/8）。调整前困难单线约 8–19%，全败概率约 50%，所以当时困难不设此下限。
+# Difficulties that fail on zero adventure and zero lane wins. Over 160 seeds players win about 87%,
+# 68% and 45% of the lanes, so losing all 8 lanes of a 4-seed run has a chance of about 1% on hard
+# and below 0.01% on the others. Seeds are fixed, so only a balance change can cause it.
 const FLOOR_DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 const FLOOR_MIN_LANES := 8
 
-var _seed_base := SEED_BASE   # --seed-base=N 覆盖（分段并行统计用）
+var _seed_base := SEED_BASE  # Override with --seed-base=N to split a run
 var _passes := 0
-var _duels := 0       # 本次运行全部 1v1（含补赛）
-var _knockouts := 0   # 其中以击倒结束的
+var _duels := 0  # All duels of this run, deciding ones included
+var _knockouts := 0  # Duels ending by knockout
 var _failures: Array[String] = []
 
 
@@ -51,7 +52,7 @@ func _initialize() -> void:
 		elif s.begins_with("--seed-base="):
 			var seed_arg := s.trim_prefix("--seed-base=")
 			if not seed_arg.is_valid_int():
-				# 分段并行统计时写错会静默变成 0、与其他段重叠重复计数：直接失败
+				# A typo would silently become 0 and count another part's seeds twice, so fail
 				printerr("bad --seed-base=%s (expected an integer)" % seed_arg)
 				quit(2)
 				return
@@ -96,7 +97,7 @@ func _check(cond: bool, msg: String) -> bool:
 	return cond
 
 
-# 一个难度：逐种子抽对手并跑完冒险，打印每局与汇总。返回第一局 {diff, seed, encounter, result}（供重跑比对）。
+# Plays every seed of one difficulty and prints each result. Returns the first for the rerun check.
 func _difficulty(proxy, diff: String, seeds: int) -> Dictionary:
 	print("")
 	print("COOP %s seed  template            profiles               terrain  round1(s0/s1)  final  rounds  time   b1 / b2" % diff)
@@ -157,7 +158,8 @@ func _difficulty(proxy, diff: String, seeds: int) -> Dictionary:
 	return first
 
 
-# 每个难度的每个合作模板（CI 不再逐模板跑对局）都能经服务端校验组成合法遭遇：两个 AI 席位 b1 / b2、各 3 只、画像非空
+# Every template of a difficulty must form a legal encounter: seats b1 and b2 with 3 members and a
+# profile.
 func _check_templates(proxy) -> void:
 	var data: Dictionary = proxy.catalog.data
 	for diff in PveRules.DIFFICULTIES:
@@ -178,7 +180,7 @@ func _check_templates(proxy) -> void:
 					"template %s (%s): bot %d well formed %s" % [tid, diff, i, str(b)])
 
 
-# 服务端抽出的对手：两个 AI 席位 b1 / b2，各 3 只，全场 6 条不同进化线（docs/procedural_pve.md）
+# Drawn opponents: seats b1 and b2 with 3 members each, from 6 different families.
 func _check_encounter(enc: Dictionary, diff: String, seed: int) -> void:
 	var where := "%s seed %d (%s)" % [diff, seed, enc.get("template_id", "?")]
 	_check(String(enc.get("difficulty", "")) == diff, "%s: difficulty echoed" % where)
@@ -196,8 +198,8 @@ func _check_encounter(enc: Dictionary, diff: String, seed: int) -> void:
 	_check(seen.size() == 6, "%s: six distinct families across both rosters (%d)" % [where, seen.size()])
 
 
-# 冒险结果与 room.gd 的推进规则一致（规则写在 tests/support/coop_duel_proxy.gd 的 play()，room.gd 的 _check_coop_round
-# 不是纯函数、无法直接调用，两处互相注明需同步）；各线在时限内结束、AI 无 card_rejected
+# The outcome must follow the round rules, which play() in tests/support/coop_duel_proxy.gd copies
+# from _check_coop_round in room.gd. Lanes end in time without card_rejected.
 func _check_result(r: Dictionary, diff: String, seed: int) -> void:
 	var where := "%s seed %d" % [diff, seed]
 	_check((r["issues"] as Array).is_empty(), "%s: %s" % [where, str(r["issues"])])
@@ -214,7 +216,7 @@ func _check_result(r: Dictionary, diff: String, seed: int) -> void:
 		_check(["knockout", "time_limit"].has(String(lane["reason"])), "%s: end reason '%s'" % [lw, lane["reason"]])
 		_check(int(lane["rejected"]) == 0, "%s: no card_rejected (%d)" % [lw, int(lane["rejected"])])
 	if lanes.size() >= 2:
-		# 第一轮：s0 对 b1、s1 对 b2
+		# Round 1: s0 meets b1, s1 meets b2
 		_check(String(lanes[0]["seat"]) == "s0" and String(lanes[0]["bot"]) == "b1" and String(lanes[1]["seat"]) == "s1" and String(lanes[1]["bot"]) == "b2",
 			"%s: round-1 pairing s0-b1 / s1-b2" % where)
 	if split and lanes.size() == 3:
@@ -226,12 +228,13 @@ func _check_result(r: Dictionary, diff: String, seed: int) -> void:
 		_check(String(r["reason"]) == String(lanes[2]["reason"]), "%s: adventure reason is the rematch's (%s)" % [where, r["reason"]])
 	elif r1.size() == 2 and lanes.size() == 2:
 		_check(String(r["winner_team"]) == ("A" if String(r1["s0"]) == "win" else "B"), "%s: unanimous round decides the adventure" % where)
-		# room.gd：第一轮定胜负时，两条线都超时才算 time_limit
+		# When round 1 decides, the reason is time_limit only if both lanes timed out
 		var both_timed := String(lanes[0]["reason"]) == "time_limit" and String(lanes[1]["reason"]) == "time_limit"
 		_check(String(r["reason"]) == ("time_limit" if both_timed else "knockout"), "%s: adventure reason (%s)" % [where, r["reason"]])
 
 
-# 同一对手与种子重跑一次，每条线的结果须完全相同（统计可复现）
+# Replaying the same opponents and seed must give identical lanes, so the statistics are
+# reproducible.
 func _determinism(proxy, first: Dictionary) -> void:
 	var again: Dictionary = proxy.generated(String(first["diff"]), int(first["seed"]))
 	_check(again == first["encounter"], "%s seed %d: encounter generation is deterministic" % [first["diff"], int(first["seed"])])

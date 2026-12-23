@@ -1,19 +1,9 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const SENSE := "johto_lugia_extrasensory"
 const TAIL := "johto_lugia_dragon_tail"
 const AERO := "johto_lugia_aeroblast"
-
-var failures := 0
-
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -84,9 +74,7 @@ func _initialize() -> void:
 	sim.summon_partner("player", bird.id, 5.0)
 	check(ally.hp == hp + roundi(float(ally.max_hp) * .065) and is_equal_approx(ally.shield_reduction, .18) and not rival.has_shield(), "Recover heals and shields the weakest active ally only")
 
-	if failures == 0:
-		print("PASS test_johto_lugia")
-	quit(failures)
+	finish("test_johto_lugia")
 
 
 func freeze_position(unit, point: Vector2) -> void:

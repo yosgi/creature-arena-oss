@@ -1,29 +1,17 @@
-extends SceneTree
+extends "res://tests/support/identity_suite.gd"
+# Identity engine primitives (triggers, conditions, counters, effects, zones, stances) on fixture data
+# from IdentityData.override_for_tests, plus invariants, snapshot round trips and the five roles' AI.
 
 const EvolutionFixture := preload("res://tests/support/evolution_fixture.gd")
 
-# v7 战斗个性引擎核心测试（docs/v7_unite_contract.md 第 2、3、4 节与“引擎实现说明”）：
-# - 每种触发 / 条件 / 效果原语单独验证（夹具数据经 IdentityData.override_for_tests 注入，再 BattleConfig.load_default 合并）；
-# - 不变量：确定性、无递归、hit 类规则最小 ICD、抽牌只按实际伤害、伙伴收益上限、不改地形；
-# - 快照往返（区域与计数在战斗中途）后继续推进与原局一致；进化保留已损绝对 HP；
-# - 种子对战中五种定位都出现各自的 ai_decision。
-#   godot --headless --path . -s res://tests/creatures/test_identity_core.gd
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
-const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const IdentityRules := preload("res://scripts/battle/identity_rules.gd")
 const RoleTactics := preload("res://scripts/battle/role_tactics.gd")
 const Serde := preload("res://scripts/net/serde.gd")
 
 const AUDIT_OFF := {"design": false, "implemented": false, "auto_verified": "", "phone_verified": false}
 const PROC_FIELDS := ["unit_id", "side", "family", "form", "identity_key", "rule_id", "effects", "target_id", "position", "vfx", "sfx"]
-# 夹具里用来直接执行效果的规则（trigger evolve 在夹具的第一形态永远不会触发）
+# Rule for running effects directly; its evolve trigger never fires on the fixture's first form
 const FX_RULE := {"id": "fx_test", "trigger": {"on": "evolve"}, "effects": [{"do": "bonus_damage", "power": 1}]}
-
-var _passes := 0
-var _failures: Array[String] = []
-var _current := ""
 
 
 func _initialize() -> void:
@@ -49,14 +37,7 @@ func _initialize() -> void:
 	_run("determinism", _t_determinism)
 	_run("role_decisions_all_roles", _t_role_decisions)
 	IdentityData.reload()
-	if _failures.is_empty():
-		print("PASS test_identity_core: %d checks, 0 failures" % _passes)
-		quit(0)
-	else:
-		for f in _failures:
-			printerr("FAIL ", f)
-		print("test_identity_core: %d checks passed, %d FAILED" % [_passes, _failures.size()])
-		quit(1)
+	_finish("test_identity_core")
 
 
 func _run(name: String, fn: Callable) -> void:
@@ -67,17 +48,9 @@ func _run(name: String, fn: Callable) -> void:
 	print(("ok   " if _failures.size() == before else "FAIL ") + name)
 
 
-func _check(ok: bool, label: String) -> bool:
-	if ok:
-		_passes += 1
-	else:
-		_failures.append("[%s] %s" % [_current, label])
-	return ok
+# --- Fixtures
 
-
-# ---------------------------------------------------------------- 夹具
-
-# 皮卡丘线夹具：两个形态都用旧配招（不覆盖），各自的个性为 fx / fx2。
+# Pikachu fixture: both forms keep their roster moves and have the identities fx and fx2.
 func _fam(rules: Array, counters: Dictionary = {}, rules2: Array = [], counters2: Dictionary = {}) -> Dictionary:
 	var r1: Array = rules.duplicate(true)
 	r1.append(FX_RULE.duplicate(true))
@@ -92,7 +65,7 @@ func _fam(rules: Array, counters: Dictionary = {}, rules2: Array = [], counters2
 	}
 
 
-func _cfg(fams: Dictionary, mutate: Callable = Callable(), roles_override: Dictionary = {}):
+func _fixture_cfg(fams: Dictionary, mutate: Callable = Callable(), roles_override: Dictionary = {}):
 	IdentityData.override_for_tests(fams, roles_override)
 	var cfg = BattleConfig.load_default()
 	IdentityData.reload()
@@ -107,7 +80,7 @@ func _quiet(d: Dictionary) -> void:
 	var res: Dictionary = d["resources"]
 	(res["pokeballs"] as Dictionary)["natural_interval"] = 0.0
 	(res["pokeballs"] as Dictionary)["on_damage_taken_per_hp_ratio"] = 0.0
-	# 行动改为常驻后已没有 resources.draw；直接写会报错，整个 _cfg 失效（伤害浮动与暴击都回到默认值）
+	# Fixed actions removed resources.draw; writing to a missing key would abort this override.
 	if res.has("draw"):
 		(res["draw"] as Dictionary)["natural_interval"] = 0.0
 		(res["draw"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 0.0
@@ -118,13 +91,6 @@ func _quiet(d: Dictionary) -> void:
 	(d["tactics"] as Dictionary)["opponent_enabled"] = false
 	(d["damage"] as Dictionary)["variance"] = 0.0
 	((d["combat"] as Dictionary)["crit"] as Dictionary)["stage_rates"] = [0.0, 0.0, 0.0, 0.0]
-
-
-func _sim(cfg, rng_seed: int = 1, p_match: Dictionary = {}):
-	var sim = BattleSim.new(cfg, rng_seed, {}, p_match)
-	_settle(sim)
-	sim.drain_events()
-	return sim
 
 
 func _settle(sim) -> void:
@@ -138,16 +104,7 @@ func _settle(sim) -> void:
 		sim.step()
 
 
-# 冻结单位 AI：不移动、不出手（只观察规则本身）。
-func _freeze(sim) -> void:
-	for uid in sim.units:
-		var u = sim.units[uid]
-		u.base_speed = 0.0
-		u.speed = 0.0
-		u.action_cooldown = 1.0e6
-
-
-# 1v1 主战摆位：me（皮卡丘，下方）面朝上，en（上方）面朝下，相距 130。
+# Places the 1v1 active units 130 apart, facing each other, with me at the bottom.
 func _pin(sim) -> Array:
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
@@ -160,28 +117,7 @@ func _pin(sim) -> Array:
 	return [me, en]
 
 
-func _steps(sim, secs: float, sink: Array = []) -> void:
-	for i in int(round(secs * float(sim.tick_rate))):
-		sim.step()
-		sink.append_array(sim.drain_events())
-
-
-func _find(evs: Array, type: String, filter: Dictionary = {}) -> Array:
-	var out: Array = []
-	for ev in evs:
-		if String(ev.get("type", "")) != type:
-			continue
-		var ok := true
-		for k in filter:
-			if not ev.has(k) or ev[k] != filter[k]:
-				ok = false
-				break
-		if ok:
-			out.append(ev)
-	return out
-
-
-# 直接执行一组效果（规则 fx_test 的伪招式已注册）；返回新事件。
+# Runs effects directly under the registered fx_test pseudo move. Returns the new events.
 func _fire(sim, u, effects: Array, ctx: Dictionary = {}) -> Array:
 	sim.drain_events()
 	var rule := {"id": "fx_test", "trigger": {"on": "periodic"}, "effects": effects}
@@ -189,7 +125,7 @@ func _fire(sim, u, effects: Array, ctx: Dictionary = {}) -> Array:
 	return sim.drain_events()
 
 
-# 结构相同、数值在 1e-9 内相等（JSON 往返的末位误差）。
+# Same structure with numbers within 1e-9, to allow for the last digit of a JSON round trip.
 func _close(a: Variant, b: Variant) -> bool:
 	if (typeof(a) == TYPE_FLOAT or typeof(a) == TYPE_INT) and (typeof(b) == TYPE_FLOAT or typeof(b) == TYPE_INT):
 		return absf(float(a) - float(b)) < 1e-9
@@ -233,7 +169,7 @@ func _cdefs(ids: Array) -> Dictionary:
 	return out
 
 
-# ---------------------------------------------------------------- 合并与回退
+# --- Merge and fallback
 
 func _t_merge() -> void:
 	var cfg = BattleConfig.load_default()
@@ -246,7 +182,8 @@ func _t_merge() -> void:
 	_check(String(s1.get("form_id", "")) == "pikachu" and String(s1.get("stance", "")) == "mobile_poke" and String(s1.get("move_style", "")) == "ranged", "stage 1 form / stance / move_style")
 	_check(String(s1.get("identity_key", "")) == "electric_strafe_pressure" and String(s2.get("identity_key", "")) == "arc_storm_coverage", "identity keys per form")
 	var derived: Dictionary = cfg.move("canon_thunder_shock@pikachu")
-	# 调优数值以 identity 数据为准（#62 cd6a69a 把电击威力 8 → 10）：断言合并结果等于数据里的 move_tuning，而不是写死数值
+	# Compare with move_tuning in the data instead of a hard-coded value, since balance work changes
+	# it
 	var pk_id: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/identity/pikachu.json"))
 	var tuned_power := float(pk_id["forms"]["pikachu"]["move_tuning"]["canon_thunder_shock"]["power"]) if pk_id is Dictionary else -1.0
 	_check(not derived.is_empty() and String(derived.get("base_id", "")) == "canon_thunder_shock" and is_equal_approx(float(derived["power"]), tuned_power) and String(derived.get("tuning_notes", "")) != "", "derived move with base_id, tuned power (%.1f) and notes" % tuned_power)
@@ -265,7 +202,7 @@ func _t_merge() -> void:
 	_check(String(cfg.move(pid).get("kind", "")) == "identity" and pid == "identity:pikachu:strafe_shot", "pseudo move registered")
 	_check(is_equal_approx(cfg.identity_limit("min_hit_icd", 0.0), 0.5) and is_equal_approx(cfg.identity_limit("untargetable_max", 0.0), 1.2), "limits merged from roles.json")
 	_check(cfg.move_style("tank").has("guard_ally_weight") and cfg.section("roles").is_empty(), "roles section renamed to move_styles")
-	# 回退：非法条目只记 issue，战斗照常
+	# Fallback: an invalid entry only records an issue and the battle goes on
 	var bad := _fam([])
 	var f1: Dictionary = bad["forms"]["pikachu"]
 	f1["stance"] = "no_such_stance"
@@ -289,7 +226,7 @@ func _t_merge() -> void:
 	_check(BattleConfig.apply_identity(BattleConfig.load_default().data, {}).size() == 1, "missing identity bundle -> one issue, legacy roles")
 
 
-# ---------------------------------------------------------------- 触发
+# --- Triggers
 
 func _t_hit() -> void:
 	var rules := [
@@ -297,7 +234,7 @@ func _t_hit() -> void:
 		_ru("b", "hit", [_counter("q")], {"trigger": {"moves": ["quick_attack"]}}),
 		_ru("s", "hit", [_counter("s")], {"trigger": {"moves": "signature"}}),
 	]
-	var sim = _sim(_cfg({"pikachu": _fam(rules, _cdefs(["c", "q", "s"]))}, func(d: Dictionary) -> void:
+	var sim = _sim(_fixture_cfg({"pikachu": _fam(rules, _cdefs(["c", "q", "s"]))}, func(d: Dictionary) -> void:
 		d["moves"]["t_zero"] = {"kind": "projectile", "type": "normal", "power": 0, "range": 200, "windup": 0.1, "cooldown": 1.0, "status": "slow", "duration": 1.0, "projectile_speed": 300}))
 	var p := _pin(sim)
 	var me = p[0]
@@ -335,7 +272,7 @@ func _t_cast_kill_enter() -> void:
 		_ru("e", "enter", [_counter("enter")]),
 		_ru("k", "kill", [{"do": "buff", "status": "haste", "duration": 3.0}]),
 	]
-	var sim = _sim(_cfg({"pikachu": _fam(rules, _cdefs(["cast", "enter"]))}))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam(rules, _cdefs(["cast", "enter"]))}))
 	var p := _pin(sim)
 	var me = p[0]
 	var en = p[1]
@@ -355,7 +292,7 @@ func _t_cast_kill_enter() -> void:
 func _t_evolve() -> void:
 	var counters := {"k": {"max": 9, "keep_on_evolve": true}, "d": {"max": 9}}
 	var counters2 := {"k": {"max": 9}, "ev": {"max": 9}}
-	var sim = _sim(_cfg({"pikachu": _fam([], counters, [_ru("ev", "evolve", [_counter("ev")])], counters2)}))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam([], counters, [_ru("ev", "evolve", [_counter("ev")])], counters2)}))
 	var p := _pin(sim)
 	var me = p[0]
 	sim.identity.counter_change(sim, me, "k", 2, true)
@@ -366,7 +303,7 @@ func _t_evolve() -> void:
 	_check(me.counter("k") == 2 and me.counter("d") == 0, "counters follow keep_on_evolve")
 	_check(me.counter("ev") == 1, "evolve trigger fires after the stage change")
 	_check(me.max_hp - me.hp == 37, "absolute lost HP kept (%d/%d)" % [me.hp, me.max_hp])
-	# 真实数据：皮卡丘 stat_mult hp 0.95、杰尼龟三阶段
+	# Real data: Pikachu's HP stat_mult and Squirtle's three stages
 	var real = BattleConfig.load_default()
 	_quiet(real.data)
 	var rs = _sim(real, 4)
@@ -395,7 +332,7 @@ func _t_sig_windup_dash() -> void:
 		_ru("dh", "dash_end", [_counter("dh")], {"trigger": {"require": {"dash_hit": true}}}),
 		_ru("dm", "dash_end", [_counter("dm")], {"trigger": {"require": {"dash_hit": false}}}),
 	]
-	var sim = _sim(_cfg({"pikachu": _fam(rules, _cdefs(["sh", "hi", "dh", "dm"]))}))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam(rules, _cdefs(["sh", "hi", "dh", "dm"]))}))
 	var p := _pin(sim)
 	var me = p[0]
 	var en = p[1]
@@ -424,7 +361,7 @@ func _t_status_applied() -> void:
 		_ru("sa", "status_applied", [{"do": "apply_status", "status": "burn", "duration": 2.0, "to": "target"}], {"trigger": {"statuses": ["mark"]}}),
 		_ru("sb", "status_applied", [_counter("b")], {"trigger": {"statuses": ["burn"]}}),
 	]
-	var sim = _sim(_cfg({"pikachu": _fam(rules, _cdefs(["b"]))}))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam(rules, _cdefs(["b"]))}))
 	var p := _pin(sim)
 	var me = p[0]
 	var en = p[1]
@@ -443,7 +380,7 @@ func _t_damaged_reflect() -> void:
 		_ru("r", "damaged", [{"do": "reflect", "fraction": 0.3}]),
 		_ru("h", "hit", [_counter("h")], {"trigger": {"moves": "any"}}),
 	]
-	var sim = _sim(_cfg({"pikachu": _fam(rules, _cdefs(["h"]))}))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam(rules, _cdefs(["h"]))}))
 	var p := _pin(sim)
 	var me = p[0]
 	var en = p[1]
@@ -461,7 +398,7 @@ func _t_damaged_reflect() -> void:
 
 func _t_ally_low() -> void:
 	var rules := [_ru("al", "ally_low", [{"do": "shield", "to": "ally", "duration": 2.0, "reduction": 0.3}, {"do": "heal", "to": "ally", "pct": 0.05}], {"trigger": {"require": {"ally_hp_below": 0.5}}, "icd": 5.0})]
-	var sim = _sim(_cfg({"pikachu": _fam(rules)}))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam(rules)}))
 	var p := _pin(sim)
 	var me = p[0]
 	sim.rules.sides["player"]["pokeballs"] = 5
@@ -482,7 +419,7 @@ func _t_periodic_moved() -> void:
 		_ru("pe", "periodic", [_counter("p")], {"trigger": {"interval": 1.0}}),
 		_ru("mv", "moved", [_counter("m")], {"trigger": {"distance": 100}}),
 	]
-	var sim = _sim(_cfg({"pikachu": _fam(rules, _cdefs(["p", "m"]))}))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam(rules, _cdefs(["p", "m"]))}))
 	var p := _pin(sim)
 	var me = p[0]
 	_steps(sim, 3.0)
@@ -502,7 +439,7 @@ func _t_periodic_moved() -> void:
 
 
 func _t_requires() -> void:
-	var sim = _sim(_cfg({"pikachu": _fam([], _cdefs(["c"]))}))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam([], _cdefs(["c"]))}))
 	var p := _pin(sim)
 	var me = p[0]
 	var en = p[1]
@@ -534,10 +471,10 @@ func _t_requires() -> void:
 	_check(not idr.requires_ok(sim, me, {"target_status": "slow"}, {}), "target requirements fail without a target")
 
 
-# ---------------------------------------------------------------- 效果
+# --- Effects
 
 func _t_eff_damage() -> void:
-	var sim = _sim(_cfg({"pikachu": _fam([])}))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam([])}))
 	var p := _pin(sim)
 	var me = p[0]
 	var en = p[1]
@@ -553,15 +490,15 @@ func _t_eff_damage() -> void:
 	_check(area.size() == 1, "area bonus damage around self")
 	var typed := _find(_fire(sim, me, [{"do": "bonus_damage", "power": 10, "type": "water"}], {"target": en}), "damage", {"target_id": en.id})
 	_check(typed.size() == 1 and is_equal_approx(float(typed[0]["effectiveness"]), sim.config.type_damage_multiplier("water", en.type, en.secondary_type)), "effect type overrides the pseudo move type")
-	# apply_status：target / self / area_enemy
+	# apply_status: target / self / area_enemy
 	_fire(sim, me, [{"do": "apply_status", "status": "slow", "duration": 2.0, "to": "target"}, {"do": "apply_status", "status": "atk_up", "duration": 2.0, "to": "self"}], {"target": en})
 	_check(en.has_status("slow") and me.has_status("atk_up"), "apply_status to target / self")
 	_fire(sim, me, [{"do": "apply_status", "status": "mark", "duration": 2.0, "to": "area_enemy", "radius": 200}])
 	_check(en.has_status("mark"), "apply_status area_enemy")
 	_fire(sim, me, [{"do": "apply_status", "status": "no_such_status"}], {"target": en})
 	_check(not en.has_status("no_such_status"), "unknown status ignored")
-	# chain：2v2，从 b1 跳到 b2 和木桶，不回到 b1
-	var cfg2 = _cfg({"pikachu": _fam([])})
+	# Chain in 2v2: jumps from b1 to b2 and the barrel, never back to b1
+	var cfg2 = _fixture_cfg({"pikachu": _fam([])})
 	var s2 = _sim(cfg2, 3, BattleSim.default_match(cfg2, "2v2"))
 	_freeze(s2)
 	var a1 = s2.get_active_unit("a1")
@@ -582,7 +519,7 @@ func _t_eff_damage() -> void:
 
 
 func _t_eff_motion() -> void:
-	var sim = _sim(_cfg({"pikachu": _fam([])}))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam([])}))
 	var p := _pin(sim)
 	var me = p[0]
 	var en = p[1]
@@ -600,7 +537,7 @@ func _t_eff_motion() -> void:
 	evs = _fire(sim, me, [{"do": "knockback", "distance": 100, "duration": 0.0}], {"target": en})
 	_check(_find(evs, "knockback").is_empty() and en.position == Vector2(240, 250), "channeling units are not knocked back")
 	sim.set_unit_state(en, "idle", "")
-	# self_dash：被定身（速度 0）时不动；恢复速度后侧移
+	# self_dash: rooted (speed 0) it stays; with speed it strafes
 	evs = _fire(sim, me, [{"do": "self_dash", "dir": "strafe", "distance": 60, "duration": 0.2}], {"target": en})
 	_check(_find(evs, "knockback").is_empty(), "rooted unit cannot self_dash")
 	me.speed = 80.0
@@ -618,7 +555,7 @@ func _t_eff_motion() -> void:
 	evs = _fire(sim, me, [{"do": "self_dash", "dir": "away", "distance": 50, "duration": 0.0}, {"do": "blink", "to": "away", "distance": 50}], {"target": en})
 	_check(me.position == Vector2(240, 380) and _find(evs, "blink").is_empty(), "stunned units cannot dash or blink")
 	sim.remove_status(me, "stun", "test")
-	# blink：away / behind_target / flank / line_of_fire
+	# blink: away / behind_target / flank / line_of_fire
 	evs = _fire(sim, me, [{"do": "blink", "to": "away", "distance": 100}], {"target": en})
 	var bl := _find(evs, "blink", {"unit_id": me.id, "mode": "away"})
 	_check(bl.size() == 1 and Vector2(bl[0]["from"]) == Vector2(240, 380) and absf(me.position.y - 480.0) < 0.5, "blink away (%s)" % [me.position])
@@ -631,7 +568,7 @@ func _t_eff_motion() -> void:
 	me.position = Vector2(240, 380)
 	_fire(sim, me, [{"do": "blink", "to": "line_of_fire", "distance": 999}], {"target": en})
 	_check(me.position.distance_to(Vector2(240, 380)) <= sim.identity.lim(sim, "blink_max") + 0.5, "blink distance capped")
-	# grab：短眩晕并拉到身前
+	# grab: a short stun that pulls the target in front
 	me.position = Vector2(240, 380)
 	en.position = Vector2(240, 250)
 	en.status_immune.clear()
@@ -644,7 +581,7 @@ func _t_eff_motion() -> void:
 
 
 func _t_eff_zones() -> void:
-	var sim = _sim(_cfg({"pikachu": _fam([])}))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam([])}))
 	var p := _pin(sim)
 	var me = p[0]
 	var en = p[1]
@@ -682,7 +619,7 @@ func _t_eff_zones() -> void:
 
 func _t_eff_support() -> void:
 	var counters := {"c": {"max": 9}, "dc": {"max": 5, "decay_seconds": 1.0}, "ds": {"max": 5, "decay_seconds": 1.0, "decay_step": true}}
-	var sim = _sim(_cfg({"pikachu": _fam([], counters)}))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam([], counters)}))
 	var p := _pin(sim)
 	var me = p[0]
 	var en = p[1]
@@ -725,7 +662,7 @@ func _t_eff_support() -> void:
 
 
 func _t_eff_temp() -> void:
-	var sim = _sim(_cfg({"pikachu": _fam([])}))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam([])}))
 	var p := _pin(sim)
 	var me = p[0]
 	var en = p[1]
@@ -752,14 +689,14 @@ func _t_eff_temp() -> void:
 	_check(me.is_targetable(), "targetable again after the cap")
 	_fire(sim, me, [{"do": "temp_stance", "id": "burrow", "duration": 1.0}])
 	_check(me.temp_stance() != "burrow" and me.is_targetable(), "untargetable immunity window blocks an immediate re-burrow")
-	# 直接施加 untargetable 状态也受上限约束
+	# An untargetable status applied directly is capped too
 	en.status_immune.clear()
 	sim.apply_status(en, "untargetable", 10.0, en.id)
 	_check(float(en.statuses.get("untargetable", 0.0)) <= 1.2001, "apply_status clamps untargetable duration")
 
 
 func _t_redirect_caps() -> void:
-	var sim = _sim(_cfg({"pikachu": _fam([])}))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam([])}))
 	var p := _pin(sim)
 	var me = p[0]
 	var en = p[1]
@@ -782,8 +719,8 @@ func _t_redirect_caps() -> void:
 	_check(to_me.size() == 1 and to_mate.size() == 1 and int(to_me[0]["amount"]) == int(round(float(full) * 0.4)) and int(to_me[0]["amount"]) + int(to_mate[0]["amount"]) == full, "redirect splits the hit (%d = %s + %s)" % [full, str(to_me), str(to_mate)])
 	_fire(sim, me, [{"do": "redirect", "fraction": 0.9, "duration": 9.0, "radius": 300}])
 	_check(is_equal_approx(float(me.identity_state["redirect"]["fraction"]), 0.5) and float(me.identity_state["redirect"]["t"]) <= 4.0, "redirect fraction / duration capped")
-	# 伙伴：治疗 / 护盾 / 转伤 × support_mult 且不超过上限
-	var cfg2 = _cfg({"pikachu": _fam([])}, func(d: Dictionary) -> void:
+	# Partner heals, shields and redirection are scaled by support_mult and stay within the limits
+	var cfg2 = _fixture_cfg({"pikachu": _fam([])}, func(d: Dictionary) -> void:
 		d["teams"]["player"] = ["squirtle", "pikachu", "bulbasaur"]
 		d["moves"]["t_big"] = {"kind": "melee", "type": "normal", "power": 400, "range": 999, "windup": 0.1, "cooldown": 1.0})
 	var s2 = _sim(cfg2, 6)
@@ -813,7 +750,7 @@ func _t_redirect_caps() -> void:
 	var rev: Array = s2.drain_events()
 	var moved := _find(rev, "damage", {"target_id": pk.id, "redirected_from": main.id})
 	_check(moved.size() == 1 and int(moved[0]["amount"]) <= cap_amt + 1, "partner redirect capped at partner_support_cap x protected max HP (%s, cap %d)" % [str(moved), cap_amt])
-	# 伙伴的个性伤害 × 伙伴倍率，标记 by_partner
+	# A partner's identity damage uses the partner multiplier and sets by_partner
 	foe.max_hp = 100000
 	foe.hp = 100000
 	var pdm := _find(_fire(s2, pk, [{"do": "bonus_damage", "power": 20}], {"target": foe}), "damage", {"target_id": foe.id})
@@ -822,7 +759,7 @@ func _t_redirect_caps() -> void:
 
 func _t_spam() -> void:
 	var rules := [_ru("h", "hit", [{"do": "bonus_damage", "power": 3}], {"trigger": {"moves": "any"}, "icd": 0.0})]
-	var sim = _sim(_cfg({"pikachu": _fam(rules)}))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam(rules)}))
 	var p := _pin(sim)
 	var me = p[0]
 	var en = p[1]
@@ -837,10 +774,10 @@ func _t_spam() -> void:
 	var pseudo := _find(evs, "damage", {"move_id": "identity:pikachu:h"})
 	_check(procs.size() <= 5 and procs.size() >= 4, "60 hits in 2 s -> at most 1 proc / 0.5 s (%d)" % procs.size())
 	_check(pseudo.size() == procs.size(), "each proc deals exactly one pseudo hit (no recursion)")
-	# limits.min_hit_icd 由 roles.json 控制
+	# limits.min_hit_icd comes from roles.json
 	var lim := (IdentityData.roles().get("limits", {}) as Dictionary).duplicate()
 	lim["min_hit_icd"] = 1.0
-	var s2 = _sim(_cfg({"pikachu": _fam(rules)}, Callable(), {"limits": lim}))
+	var s2 = _sim(_fixture_cfg({"pikachu": _fam(rules)}, Callable(), {"limits": lim}))
 	var p2 := _pin(s2)
 	(p2[1]).max_hp = 1000000
 	(p2[1]).hp = 1000000
@@ -860,7 +797,7 @@ func _t_draw() -> void:
 		(d["cards"]["signature"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 2.0
 		(d["cards"]["signature"] as Dictionary)["per_hit_cap"] = 0.5
 		(d["cards"]["signature"] as Dictionary)["stage_cooldowns"] = [30.0, 30.0, 30.0]
-	var sim = _sim(_cfg({"pikachu": _fam([])}, mutate))
+	var sim = _sim(_fixture_cfg({"pikachu": _fam([])}, mutate))
 	var p := _pin(sim)
 	var me = p[0]
 	var en = p[1]
@@ -873,7 +810,7 @@ func _t_draw() -> void:
 	_check(float(st["draw_progress"]) == 0.0, "no-damage effects give no draw progress")
 	var evs := _fire(sim, me, [{"do": "bonus_damage", "power": 20}], {"target": en})
 	var dmg := _find(evs, "damage", {"target_id": en.id})
-	# 行动改为常驻后没有 resources.draw，造成伤害不再推进抽牌进度
+	# Without resources.draw, dealing damage does not advance a draw
 	var draws_on_damage: bool = (sim.config.section("resources") as Dictionary).has("draw")
 	var expect := -1.0
 	if not dmg.is_empty():
@@ -897,7 +834,7 @@ func _t_snapshot() -> void:
 	var mutate := func(d: Dictionary) -> void:
 		d["teams"]["player"] = ["pikachu"]
 		d["teams"]["opponent"] = ["squirtle"]
-	var cfg = _cfg({"pikachu": _fam(rules, {"c": {"max": 9, "decay_seconds": 3.0}})}, mutate)
+	var cfg = _fixture_cfg({"pikachu": _fam(rules, {"c": {"max": 9, "decay_seconds": 3.0}})}, mutate)
 	var a = BattleSim.new(cfg, 5)
 	var b = BattleSim.new(cfg, 5)
 	for i in 120:
@@ -911,7 +848,7 @@ func _t_snapshot() -> void:
 		and String(snap["units"]["player_0"]["role"]) == "attacker", "snapshot fields")
 	var wire := JSON.stringify(Serde.encode(snap), "", false, true)
 	var back: Dictionary = Serde.decode(JSON.parse_string(wire))
-	# 抹掉 b 的个性状态，证明 load_snapshot 完整恢复
+	# Clear b's identity state to prove that load_snapshot restores all of it
 	b.zones = []
 	for uid in b.units:
 		b.units[uid].identity_state = BattleUnit.empty_identity_state()
@@ -921,7 +858,7 @@ func _t_snapshot() -> void:
 	for uid in a.units:
 		var sa: Dictionary = IdentityRules.normalize_state(a.units[uid].identity_state)
 		var sb: Dictionary = IdentityRules.normalize_state(b.units[uid].identity_state)
-		# JSON 的 17 位有效数字往返可能差最后一位（1e-16 量级），按容差比较
+		# 17-digit JSON numbers may differ in the last digit, so compare with a tolerance
 		_check(_close(sa, sb), "%s identity_state restored (%s vs %s)" % [uid, var_to_str(sa), var_to_str(sb)])
 		_check(b.units[uid].role == a.units[uid].role and b.units[uid].stance == a.units[uid].stance and b.units[uid].move_style == a.units[uid].move_style, "%s role / stance / move_style restored" % uid)
 	var la: Array = []

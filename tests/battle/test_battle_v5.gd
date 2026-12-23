@@ -1,27 +1,19 @@
-extends SceneTree
+extends "res://tests/support/battle_suite.gd"
+# Swap card rules, HP across evolution, partner limits, criticals, projectile collision, the status
+# framework and effect moves, the canon move merge, body sizes, and co-op matches with seat bonuses.
 
-# 战斗核心 v5 headless 测试（契约 docs/v5_contract.md 第 1 节，交接文档第 1、2、3、4.1、5、8 节）：
-# 常驻换人牌（固定 ID / 首位 / 不消耗 / 不入池 / 不回收 / swap_cooldown / 快照去重 / 2v2 各自一张）、战术 AI 换人门槛与防来回换、
-# 进化保留已损 HP（满血 / 损 20 / 1 HP / 三阶连续 / 治疗后 / DOT 附近 / 快照重建 / 确定性）、低血进化评估、
-# 伙伴削弱（时长 / 冷却 / 伤害 / 治疗护盾 / 抽牌进度 / 地形上限 / 受伤正常 / 不加速自身绝招）、暴击（公开流、阶段、免暴击、重放）、
-# 无隐藏命中骰、状态框架（阶段 / 层数 / 刷新 / clear_on / 控制与免疫 / 保护）、效果类招式与单位 AI、招式库合并、体型半径、合作剧情 match。
-#   godot --headless --path . -s res://tests/battle/test_battle_v5.gd
-# 失败时 printerr 并以 1 退出；全部通过打印 PASS 汇总并以 0 退出。
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const TacticsAI := preload("res://scripts/battle/tactics_ai.gd")
-const Serde := preload("res://scripts/net/serde.gd")
 
-# v5 新增 / 变化的事件字段（其余事件的字段由旧套件覆盖）
-const EVENT_FIELDS := {
+# Extra required fields and stricter field sets for status, damage and evolution events
+const STATUS_EVENT_FIELDS := {
 	"damage": ["source_id", "target_id", "move_id", "amount", "hp", "max_hp", "effectiveness", "terrain_multiplier", "shielded", "critical", "by_partner"],
 	"status_applied": ["unit_id", "side", "status", "duration", "source_id", "stacks", "move_id"],
 	"status_stacks_changed": ["unit_id", "side", "status", "stacks", "duration", "source_id", "move_id"],
 	"status_expired": ["unit_id", "side", "status", "reason"],
 	"protect_blocked": ["unit_id", "side", "source_id", "move_id"],
-	"status_no_effect": ["unit_id", "side", "status", "source_id", "move_id"],  # 招式状态被属性免疫拒绝（寄生种子对草属性）
-	# v7 个性与定位 AI
+	"status_no_effect": ["unit_id", "side", "status", "source_id", "move_id"],  # Status refused by type immunity, such as Leech Seed on a Grass type
+	# Identity and role AI
 	"identity_proc": ["unit_id", "side", "family", "form", "identity_key", "rule_id", "effects", "target_id", "position", "vfx", "sfx"],
 	"zone_spawned": ["zone_id", "def_id", "unit_id", "side", "position", "radius", "duration", "affects", "vfx"],
 	"zone_expired": ["zone_id", "def_id", "unit_id", "side", "position", "reason"],
@@ -35,11 +27,6 @@ const COOP_A1 := ["pikachu", "squirtle", "bulbasaur"]
 const COOP_A2 := ["charmander", "geodude", "abra"]
 
 const EvolutionFixture := preload("res://tests/support/evolution_fixture.gd")
-
-var _base: Dictionary = {}
-var _passes: int = 0
-var _failures: Array[String] = []
-var _current_test: String = ""
 
 
 func _initialize() -> void:
@@ -78,58 +65,20 @@ func _initialize() -> void:
 	_run("body_scale_radius", _test_body_scale)
 	_run("coop_match", _test_coop)
 	_run("snapshot_v5_roundtrip", _test_snapshot_v5)
-	# v6 席位加成（契约 v6 第 3 节）
 	_run("seat_bonus_default_unchanged", _test_seat_bonus_default)
 	_run("seat_bonus_start_stage", _test_seat_bonus_stage)
 	_run("seat_bonus_stat_mult", _test_seat_bonus_mult)
 	_run("seat_bonus_invalid_input", _test_seat_bonus_invalid)
 	_run("seat_bonus_snapshot_and_replay", _test_seat_bonus_snapshot)
-	if _failures.is_empty():
-		print("PASS test_battle_v5: %d checks, 0 failures" % _passes)
-		quit(0)
-	else:
-		for f in _failures:
-			printerr("FAIL ", f)
-		printerr("test_battle_v5: %d checks passed, %d FAILED" % [_passes, _failures.size()])
-		quit(1)
+	_finish("test_battle_v5")
 
 
-# ---------------------------------------------------------------- 工具
-
-func _run(name: String, fn: Callable) -> void:
-	_current_test = name
-	var before := _failures.size()
-	fn.call()
-	print("%s %s" % ["ok  " if _failures.size() == before else "FAIL", name])
-
-
-func _check(cond: bool, msg: String) -> bool:
-	if cond:
-		_passes += 1
-	else:
-		_failures.append("[%s] %s" % [_current_test, msg])
-	return cond
-
-
-func _cfg(mutate: Callable = Callable()):
-	var d: Dictionary = _base.duplicate(true)
-	if mutate.is_valid():
-		mutate.call(d)
-	return BattleConfig.from_dict(d)
-
-
-func _new_sim(rng_seed: int = 1, mutate: Callable = Callable(), tactics: bool = false):
-	var sim = BattleSim.new(_cfg(mutate), rng_seed)
-	sim.set_tactics_enabled("opponent", tactics)
-	return sim
-
-
-# 资源、蓄力、木桶都不自然发生，测试精确控制。
+# Stops natural resources, charge and barrels so a test controls every change.
 func _quiet(d: Dictionary) -> void:
 	var res: Dictionary = d["resources"]
 	(res["pokeballs"] as Dictionary)["natural_interval"] = 0.0
 	(res["pokeballs"] as Dictionary)["on_damage_taken_per_hp_ratio"] = 0.0
-	# 行动改为常驻后已没有 resources.draw；直接写会报错，整个 _cfg 失效（伤害浮动与暴击都回到默认值）
+	# Fixed actions removed resources.draw; writing to a missing key would abort this override.
 	if res.has("draw"):
 		(res["draw"] as Dictionary)["natural_interval"] = 0.0
 		(res["draw"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 0.0
@@ -145,20 +94,12 @@ func _exact(d: Dictionary) -> void:
 	((d["combat"] as Dictionary)["crit"] as Dictionary)["stage_rates"] = [0.0, 0.0, 0.0, 0.0]
 
 
-func _drain(sim) -> Array:
-	var evs: Array = sim.drain_events()
-	for ev in evs:
-		_validate_event(sim, ev)
-	return evs
-
-
 func _validate_event(sim, ev: Dictionary) -> void:
+	super(sim, ev)
 	var type := String(ev.get("type", ""))
-	if typeof(ev.get("time")) != TYPE_FLOAT or typeof(ev.get("tick")) != TYPE_INT or int(ev["tick"]) > sim.tick:
-		_check(false, "%s bad time/tick" % type)
-	if not EVENT_FIELDS.has(type):
+	if not STATUS_EVENT_FIELDS.has(type):
 		return
-	for field in EVENT_FIELDS[type]:
+	for field in STATUS_EVENT_FIELDS[type]:
 		if not ev.has(field):
 			_check(false, "%s missing field %s" % [type, field])
 	match type:
@@ -168,58 +109,6 @@ func _validate_event(sim, ev: Dictionary) -> void:
 		"status_expired":
 			if not EXPIRE_REASONS.has(String(ev.get("reason"))):
 				_check(false, "status_expired bad reason %s" % ev.get("reason"))
-
-
-func _step_seconds(sim, seconds: float, sink: Array = []) -> void:
-	var n := int(round(seconds * float(sim.tick_rate)))
-	for i in n:
-		sim.step()
-		sink.append_array(_drain(sim))
-
-
-func _settle(sim, sink: Array = []) -> void:
-	for i in 600:
-		var busy := false
-		for u in sim.all_on_field_units():
-			if u.state == "entering":
-				busy = true
-		if not busy:
-			return
-		sim.step()
-		sink.append_array(_drain(sim))
-
-
-func _find(evs: Array, type: String, filter: Dictionary = {}) -> Array:
-	var out: Array = []
-	for ev in evs:
-		if String(ev["type"]) != type:
-			continue
-		var ok := true
-		for k in filter:
-			if ev.get(k) != filter[k]:
-				ok = false
-				break
-		if ok:
-			out.append(ev)
-	return out
-
-
-func _give(sim, side: String, def_id: String) -> String:
-	return String(sim.rules.add_card(sim, side, def_id, "start")["card_id"])
-
-
-func _set_balls(sim, side: String, n: int) -> void:
-	sim.rules.sides[side]["pokeballs"] = n
-
-
-func _balls(sim, side: String) -> int:
-	return int(sim.get_side_state(side)["pokeballs"])
-
-
-func _immortal(sim) -> void:
-	for uid in sim.units:
-		sim.units[uid].max_hp = 100000
-		sim.units[uid].hp = 100000
 
 
 func _play(sim, side: String, def_id: String, target: Dictionary = {}) -> bool:
@@ -239,7 +128,7 @@ func _settle_partner(sim, side: String, sink: Array = []) -> void:
 		sink.append_array(_drain(sim))
 
 
-# 主战互相在射程内、不倒地、对手不移动。
+# Keeps the active units in range and alive, and the opponent still.
 func _pin(sim) -> void:
 	_immortal(sim)
 	var me = sim.get_active_unit("player")
@@ -265,7 +154,7 @@ func _swap_slots(sim, side: String) -> int:
 	return n
 
 
-# ---------------------------------------------------------------- 1.1 常驻换人牌
+# --- Persistent swap card
 
 func _test_swap_persistent() -> void:
 	var sim = _new_sim(1, _quiet)
@@ -283,7 +172,7 @@ func _test_swap_persistent() -> void:
 	_check(_find(evs, "card_drawn").is_empty() and _find(evs, "card_recycled").is_empty(), "no draw / recycle on swap")
 	_check(_balls(sim, "player") == 5 - cost and sim.get_hand("player").size() == size0 and String(sim.get_hand("player")[0]["card_id"]) == "player_swap", "swap stays in slot 1, ball paid")
 	_settle(sim)
-	# 最短间隔
+	# Minimum interval
 	var check: Dictionary = sim.can_play_card("player", "player_swap", {})
 	_check(not bool(check["ok"]) and String(check["reason"]) == "swap_cooldown", "swap_cooldown within min_interval (%s)" % check["reason"])
 	_check(float(sim.get_side_state("player")["swap_cooldown"]) > 0.0, "side state exposes swap_cooldown")
@@ -298,13 +187,13 @@ func _test_swap_persistent() -> void:
 	_drain(sim)
 	_check(_balls(sim, "player") == 5 - 2 * cost and String(sim.get_hand("player")[0]["card_id"]) == "player_swap" and _swap_slots(sim, "player") == 1, "two swaps -> two balls, same card")
 	_settle(sim)
-	# 主战倒地自动换人：不扣球、不动卡牌
+	# A forced swap after a faint costs no balls and leaves the cards alone
 	var balls := _balls(sim, "player")
 	sim._on_fainted(sim.get_active_unit("player"))
 	var fe := _drain(sim)
 	_check(_find(fe, "unit_swapped", {"side": "player", "forced": true}).size() == 1, "forced swap on faint")
 	_check(_balls(sim, "player") == balls and _find(fe, "card_played").is_empty() and String(sim.get_hand("player")[0]["card_id"]) == "player_swap", "forced swap: no ball, card untouched")
-	# 后备全倒：置灰而非消失
+	# With the whole bench fainted the card is unavailable, not gone
 	_settle(sim)
 	for u in sim.get_bench_units("player"):
 		u.hp = 0
@@ -313,22 +202,23 @@ func _test_swap_persistent() -> void:
 	_drain(sim)
 	_check(String(sim.get_hand("player")[0]["card_id"]) == "player_swap", "swap stays when bench is gone")
 	_check(String(sim.can_play_card("player", "player_swap", {})["reason"]) == "no_bench", "greyed with no_bench")
-	# add_card 不建第二张
+	# add_card never creates a second one
 	var again: Dictionary = sim.rules.add_card(sim, "player", "swap", "natural")
 	_check(String(again["card_id"]) == "player_swap" and _swap_slots(sim, "player") == 1, "add_card(swap) returns the persistent instance")
-	# 任意抽牌序列都抽不到 swap
+	# No draw sequence yields a swap card
 	var sim2 = _new_sim(9, _quiet)
 	var drew_swap := false
 	for i in 4000:
 		if sim2.rules._pick_draw(sim2, "player") == "swap":
 			drew_swap = true
 	_check(not drew_swap, "swap never drawn (4000 picks)")
-	# 8567ac4（docs/v8_fixed_actions.md）：没有 resources.draw、不再抽随机牌；手牌只有常驻操作
+	# There is no resources.draw; the hand holds only the fixed actions
 	var sim3 = _new_sim(10)
 	var evs3: Array = []
 	_step_seconds(sim3, 6.0, evs3)
 	_check(not _base["resources"].has("draw") and _find(evs3, "card_drawn").is_empty(), "no natural draws over time")
-	# random_hand_count 是旧字段名：现在数的是常驻的护盾 / 伙伴 / 进化三个操作（不含换人与绝招）
+	# random_hand_count is an old field name: it counts shield, partner and evolve, not swap or
+	# signatures
 	var kinds3: Array = []
 	for c in sim3.get_hand("player"):
 		if String(c["kind"]) != "signature":
@@ -354,10 +244,10 @@ func _test_swap_snapshot() -> void:
 		_check(String(a["reason"]) == String(b["reason"]), "mirror can_play %s: %s == %s" % [c["card_id"], a["reason"], b["reason"]])
 	_check(int(mirror.get_side_state("opponent")["random_hand_count"]) == int(sim.get_side_state("opponent")["random_hand_count"]), "hidden random_hand_count mirrored")
 	_check(int(mirror.get_side_state("opponent")["hand_count"]) == int(sim.get_side_state("opponent")["hand_count"]), "hidden hand_count mirrored")
-	# 重连多次：ID 与槽位不变
+	# The id and slot survive repeated reconnects
 	mirror.load_snapshot(Serde.from_json(Serde.to_json(sim.snapshot("player"))) as Dictionary)
 	_check(String(mirror.get_hand("player")[0]["card_id"]) == "player_swap" and _swap_slots(mirror, "player") == 1, "reload keeps one swap")
-	# 去重：快照里重复 / 异 ID 的 swap 合并成唯一的 player_swap 且在首位
+	# Duplicate swap cards or other ids in a snapshot collapse into one player_swap in first place
 	var dup: Dictionary = snap.duplicate(true)
 	var h: Array = dup["hand"]
 	var first_swap: Dictionary = (h[0] as Dictionary).duplicate()
@@ -368,7 +258,7 @@ func _test_swap_snapshot() -> void:
 	h.append(fake)
 	mirror.load_snapshot(dup)
 	_check(_swap_slots(mirror, "player") == 1 and String(mirror.get_hand("player")[0]["card_id"]) == "player_swap", "duplicate swaps deduped, first slot")
-	# 旧快照没有 swap：补建
+	# A snapshot without a swap card gets one
 	var old: Dictionary = snap.duplicate(true)
 	var oh: Array = []
 	for c in old["hand"]:
@@ -392,7 +282,8 @@ func _test_swap_2v2() -> void:
 
 
 func _test_tactics_swap_gating() -> void:
-	# 同物种两只：排除属性克制带来的收益，只看 HP 收益；唯一后备就是刚换下的单位
+	# Two of the same species: only HP can make a swap worthwhile, and the only bench unit has just
+	# left
 	var sim = _new_sim(4, func(d: Dictionary) -> void:
 		_quiet(d)
 		d["teams"]["player"] = ["pikachu", "pikachu"])
@@ -407,8 +298,7 @@ func _test_tactics_swap_gating() -> void:
 	_check(float(cfg["swap_gain_threshold"]) > 0.0 and interval > 0.0, "profile has swap_gain_threshold / swap_min_interval")
 	var me = sim.get_active_unit("player")
 	var other = sim.units["player_1"]
-	# 8567ac4：固定操作常驻，手里还有伙伴 / 进化 / 护盾；AI 会先把唯一后备召成伙伴（之后 no_bench）。
-	# 本测试只看换人门槛，所以和原先只有常驻换人牌时一样，只留换人操作
+	# Keep only the swap action: the AI would otherwise summon its only bench unit as a partner
 	var only_swap: Array = []
 	for c in sim.get_hand("player"):
 		if String(c["kind"]) == "swap":
@@ -429,7 +319,8 @@ func _test_tactics_swap_gating() -> void:
 	_check(played.size() == 1, "healthy bench (gain 0.6): swap")
 	if played.is_empty():
 		return
-	# 新上场的单位立刻低血、刚换下的单位很健康：min_interval 内不换，2 × 间隔内也不换回
+	# The new unit is low and the previous one healthy: no swap within min_interval, no return
+	# within twice that
 	other.hp = 100
 	me.hp = 999
 	var evs: Array = []
@@ -445,7 +336,8 @@ func _test_tactics_swap_gating() -> void:
 	_check(sb.size() == 1 and float(sb[0]["time"]) >= float(played[0]["time"]) + 2.0 * interval - 0.05, "swap back allowed only after the lock (%s)" % str(sb))
 
 
-# 战术 AI 对战：同席位手动换人间隔 ≥ swap_min_interval，2 × 间隔内不换回刚换下的单位。
+# In AI matches, one seat's manual swaps are at least swap_min_interval apart, and a unit that has
+# just left does not return within twice that interval.
 func _test_tactics_no_ping_pong() -> void:
 	var interval: float = float(_base["tactics_profiles"]["default"]["swap_min_interval"])
 	var swaps := 0
@@ -477,7 +369,7 @@ func _test_tactics_no_ping_pong() -> void:
 	_check(ping_pong == 0, "no back-and-forth swapping")
 
 
-# ---------------------------------------------------------------- 1.2 进化 HP
+# --- HP across evolution
 
 func _evolve_case(cid: String, hp_lost: int, label: String) -> void:
 	var sim = _new_sim(5, func(d: Dictionary) -> void:
@@ -503,7 +395,7 @@ func _test_evolve_hp() -> void:
 	_evolve_case("pikachu", 0, "full HP")
 	_evolve_case("pikachu", 20, "lost 20")
 	_evolve_case("pikachu", 100000, "1 HP")
-	# 三阶连续两次：每次都按进化前 max_hp − hp
+	# Two evolutions in a row each use max_hp - hp from before the evolution
 	var sim = _new_sim(6, func(d: Dictionary) -> void:
 		_quiet(d)
 		d["teams"]["player"] = ["charmander", "squirtle", "bulbasaur"])
@@ -515,11 +407,11 @@ func _test_evolve_hp() -> void:
 	_check(_play(sim, "player", "evolve") and ch.evolution_stage == 3 and ch.max_hp - ch.hp == 40, "3-stage second evolve keeps 40 lost (%d/%d)" % [ch.hp, ch.max_hp])
 	var base_max: int = int(_base["creatures"]["charmander"]["max_hp"])
 	_check(ch.max_hp == int(round(float(base_max) * float(_stage_entry("charmander", 3)["hp_mult"]))), "stage 3 max_hp from base (no compounding)")
-	# 例子：100/100 -> 130/130；100/80 -> 130/110；100/10 -> 130/40（用自定义倍率复现交接文档的数字）
+	# Reference figures: 100/100 -> 130/130, 100/80 -> 130/110, 100/10 -> 130/40
 	var sim2 = _new_sim(7, func(d: Dictionary) -> void:
 		_quiet(d)
 		d["creatures"]["pikachu"]["max_hp"] = 100
-		# v7 个性层的 stat_mult 已乘进阶段倍率（皮卡丘 hp 0.95）：这里固定两阶段倍率以复现交接文档的数字
+		# Fix both stage multipliers, since the identity stat_mult is already part of them
 		(d["creatures"]["pikachu"]["evolution"]["stages"][0] as Dictionary)["hp_mult"] = 1.0
 		(d["creatures"]["pikachu"]["evolution"]["stages"][1] as Dictionary)["hp_mult"] = 1.3)
 	_settle(sim2)
@@ -529,7 +421,7 @@ func _test_evolve_hp() -> void:
 		pk.hp = int(pair[0])
 		sim2.evolve_unit(pk)
 		_check(pk.max_hp == 130 and pk.hp == int(pair[1]), "100/%d -> 130/%d (got %d)" % [int(pair[0]), int(pair[1]), pk.hp])
-	# 已倒地不可借进化复活
+	# Evolution cannot revive a fainted unit
 	var dead = sim2.units["player_1"]
 	dead.hp = 0
 	dead.state = "fainted"
@@ -538,14 +430,14 @@ func _test_evolve_hp() -> void:
 
 
 func _test_evolve_heal_dot_snapshot() -> void:
-	# 治疗后进化：以治疗后的 HP 计算
+	# After healing, the healed HP counts
 	var sim = _new_sim(8, _quiet)
 	_settle(sim)
 	var u = sim.get_active_unit("player")
 	u.hp = u.max_hp - 50
 	sim.heal_unit(u, 20, u.id, "")
 	_check(_play(sim, "player", "evolve") and u.max_hp - u.hp == 30, "heal then evolve keeps the remaining 30 lost")
-	# DOT tick 附近进化：burn 继续、已损按进化瞬间计算
+	# Evolving around a DOT tick: burn continues and lost HP counts at that moment
 	var sim2 = _new_sim(9, func(d: Dictionary) -> void:
 		_quiet(d)
 		d["teams"]["player"] = ["charmander", "squirtle", "bulbasaur"])
@@ -573,7 +465,7 @@ func _test_evolve_heal_dot_snapshot() -> void:
 	evs.clear()
 	_step_seconds(sim2, 1.5, evs)
 	_check(not _find(evs, "damage", {"target_id": c.id, "status": "burn"}).is_empty(), "burn keeps ticking after evolve (not reset)")
-	# 快照重建
+	# Rebuilt from a snapshot
 	var mirror = BattleSim.new(_cfg(_quiet), 1)
 	mirror.load_snapshot(Serde.from_json(Serde.to_json(sim2.snapshot("player"))) as Dictionary)
 	var mc = mirror.units[c.id]
@@ -615,19 +507,19 @@ func _test_evolve_ai() -> void:
 	var gain: int = TacticsAI.evolve_hp_gain(sim, me)
 	var threat: float = TacticsAI.incoming_threat(sim, me)
 	_check(gain > 0 and threat > 0.0, "gain %d, threat %.1f" % [gain, threat])
-	# 现在扛不住、进化后扛得住 → 进化改变结局
+	# Dies now but survives after evolving, so evolution changes the outcome
 	me.hp = maxi(1, int(floor(threat)) - 1)
 	var changes: bool = float(me.hp) <= threat and float(me.hp + gain) > threat
 	_check(TacticsAI.evolve_changes_outcome(sim, me) == changes and changes, "low HP, gain covers the threat -> evolve")
-	# 进化后仍扛不住 → 不进化
+	# Dies either way, so it does not
 	en.attack = 5000
 	_check(not TacticsAI.evolve_changes_outcome(sim, me), "gain cannot cover the threat -> no evolve")
 	en.attack = int(_base["creatures"][en.creature_id]["attack"])
-	# 没有威胁 → 不改变结局
+	# No threat, so it does not
 	en.position = Vector2(60, 40)
 	me.position = Vector2(420, 540)
 	_check(is_equal_approx(TacticsAI.incoming_threat(sim, me), 0.0) and not TacticsAI.evolve_changes_outcome(sim, me), "no threat -> low-HP evolve not needed")
-	# 决策：无更健康后备时，低血且改变结局 → 战术 AI 打出进化
+	# With no healthier bench unit, a low unit that would be saved makes the tactics AI evolve
 	en.position = Vector2(240, 300 - me.radius - en.radius - 10.0)
 	me.position = Vector2(240, 300)
 	for b in sim.get_bench_units("player"):
@@ -643,7 +535,7 @@ func _test_evolve_ai() -> void:
 	_drain(sim)
 	sim._tactics["player"].decide(sim)
 	_check(_find(_drain(sim), "evolved", {"unit_id": me.id}).size() == 1, "tactics evolves at low HP when it changes the outcome")
-	# 关掉 evolve_rescue：低血不进化
+	# With evolve_rescue off, low HP does not trigger it
 	var sim2 = _new_sim(11, func(d: Dictionary) -> void:
 		_quiet(d)
 		(d["tactics_profiles"]["default"] as Dictionary)["evolve_rescue"] = false)
@@ -663,12 +555,12 @@ func _test_evolve_ai() -> void:
 	_check(_find(_drain(sim2), "evolved").is_empty(), "evolve_rescue=false keeps the old HP gate")
 
 
-# ---------------------------------------------------------------- 1.3 伙伴削弱
+# --- Partner limits
 
 func _test_partner_config() -> void:
 	var p: Dictionary = _base["cards"]["partner"]
 	_check(is_equal_approx(float(p["duration"]), 5.0) and is_equal_approx(float(p["recall_cooldown"]), 18.0), "duration 5 / recall 18")
-	# 8567ac4：不再抽牌，draw_progress_mult 随 resources.draw 一起移除
+	# Nothing is drawn, so draw_progress_mult is gone too
 	_check(is_equal_approx(float(p["attack_mult"]), 0.8) and is_equal_approx(float(p["support_mult"]), 0.8) and not p.has("draw_progress_mult"), "attack 0.8 / support 0.8 / no draw mult")
 	_check(float(p["field_max_duration"]) > 0.0 and float(p["field_max_duration"]) <= float(p["duration"]) + 0.001, "field_max_duration <= duration")
 	_check(int(p["cost"]) == 2, "cost still 2")
@@ -682,7 +574,7 @@ func _test_partner_config() -> void:
 	var ret := _find(evs, "partner_returned", {"unit_id": "player_1", "reason": "timeout"})
 	_check(ret.size() == 1 and absf(float(ret[0]["time"]) - t0 - float(p["duration"])) < 0.1, "returns after 5 s")
 	_check(absf(sim.units["player_1"].partner_cooldown - float(p["recall_cooldown"])) < 0.5, "18 s recall cooldown")
-	# 每队一只：第二张伙伴牌不能打
+	# One partner per team: the second card is refused
 	var sim2 = BattleSim.new(_cfg(_quiet), 3, {}, BattleSim.default_match(_cfg(), "2v2"))
 	_settle(sim2)
 	_check(_play(sim2, "a1", "partner", {}), "a1 partner")
@@ -718,14 +610,14 @@ func _test_partner_damage() -> void:
 		var ratio: float = float(dp[0]["amount"]) / float(dm[0]["amount"])
 		_check(absf(ratio - 0.8) < 0.02, "partner attack x0.8 (%d vs %d)" % [int(dp[0]["amount"]), int(dm[0]["amount"])])
 		_check(bool(dp[0]["by_partner"]) and not bool(dm[0]["by_partner"]), "damage.by_partner")
-		# 8567ac4：命中不再推进抽牌（draw_progress 兼容字段恒为 0）
+		# Hits do not advance draw_progress, which stays 0
 		_check(is_zero_approx(d_main) and is_zero_approx(d_part), "hits give no draw progress (%.5f / %.5f)" % [d_main, d_part])
-	# 伙伴受到的伤害正常（同物种同防御，与主战受伤相同）
+	# A partner takes normal damage
 	sim.apply_hit(en, main, "tackle")
 	sim.apply_hit(en, p, "tackle")
 	var taken := _find(_drain(sim), "damage", {"source_id": en.id})
 	_check(taken.size() == 2 and int(taken[0]["amount"]) == int(taken[1]["amount"]), "partner takes normal damage")
-	# 投射物：发射时是伙伴，伙伴退场后命中仍按伙伴倍率
+	# A projectile fired by a partner keeps the partner multiplier after it leaves
 	en.position = p.position + Vector2(0, -120)
 	en.base_speed = 0.0
 	en.speed = 0.0
@@ -738,7 +630,7 @@ func _test_partner_damage() -> void:
 	_step_seconds(sim, 1.0, evs)
 	var ph := _find(evs, "damage", {"source_id": p.id, "move_id": "thunder_shock"})
 	_check(ph.size() == 1 and bool(ph[0]["by_partner"]), "projectile launched by partner keeps the partner multiplier")
-	# 木桶伤害同样 ×0.8
+	# Barrel damage is scaled by 0.8 too
 	_check(sim.barrel_damage(p, "quick_attack", 1) == int(round(float(sim.barrel_damage(p, "quick_attack", 0)) * 0.8)) or absf(float(sim.barrel_damage(p, "quick_attack", 1)) / float(sim.barrel_damage(p, "quick_attack", 0)) - 0.8) < 0.05, "barrel damage x0.8 for partners")
 
 
@@ -760,19 +652,19 @@ func _test_partner_support() -> void:
 	var heal := _find(_drain(sim), "heal", {"unit_id": main.id, "source_id": p.id})
 	var expect := int(round(float(main.max_hp) * float(_base["moves"]["heal_pulse"]["heal_pct"]) * 0.8))
 	_check(heal.size() == 1 and int(heal[0]["amount"]) == expect, "partner heal x0.8 (%s vs %d)" % [heal, expect])
-	# 伙伴触发的地形 ≤ field_max_duration
+	# A field set by a partner lasts at most field_max_duration
 	p.current_move_id = "t_field"
 	sim.resolve_attack(p)
 	_check(sim.terrain == "grass" and sim.terrain_time_left <= float(_base["cards"]["partner"]["field_max_duration"]) + 0.001, "partner field capped at %.1f s (got %.1f)" % [float(_base["cards"]["partner"]["field_max_duration"]), sim.terrain_time_left])
-	# 主战触发同一地形：不受限制
+	# The active unit's field has no such limit
 	sim.terrain = "neutral"
 	main.current_move_id = "t_field"
 	sim.resolve_attack(main)
 	_check(is_equal_approx(sim.terrain_time_left, float(_base["terrains"]["grass"]["duration"])), "main field keeps full duration")
 
 
-# C-2：伙伴施加的持续伤害 / 持续治疗吃伙伴倍率（by_partner 在施加时定格：伙伴退场后继续结算仍 × 倍率），
-# 持续伤害的 damage.by_partner 为 true（v8 起不再推进抽牌）；快照往返保留 by_partner。
+# DOTs and heals applied by a partner use the partner multiplier for their whole life, even after it
+# leaves. Their damage events set by_partner, and snapshots keep it.
 func _test_partner_status_effects() -> void:
 	var mutate := func(d: Dictionary) -> void:
 		_exact(d)
@@ -787,7 +679,7 @@ func _test_partner_status_effects() -> void:
 	var main = sim.units["player_0"]
 	var p = sim.units["player_1"]
 	var en = sim.get_active_unit("opponent")
-	# 拉开距离并冻结移动：期间只有持续效果造成伤害 / 治疗
+	# Separate and freeze the units so only lasting effects change HP
 	for u in sim.all_on_field_units():
 		u.base_speed = 0.0
 		u.speed = 0.0
@@ -795,7 +687,7 @@ func _test_partner_status_effects() -> void:
 	p.position = Vector2(110, 560)
 	en.position = Vector2(420, 60)
 	_drain(sim)
-	# 主战施加
+	# Applied by the active unit
 	sim.rules.sides["player"]["draw_progress"] = 0.0
 	sim.apply_status(en, "t_dot", 3.0, main.id, "")
 	var evs: Array = []
@@ -803,7 +695,7 @@ func _test_partner_status_effects() -> void:
 	var d_main := _find(evs, "damage", {"target_id": en.id, "status": "t_dot"})
 	var draw_main: float = float(sim.get_side_state("player")["draw_progress"])
 	sim.remove_status(en, "t_dot", "expired")
-	# 伙伴施加后立刻退场：剩余结算仍按伙伴倍率
+	# The partner leaves right after applying it; the remaining ticks keep its multiplier
 	sim.rules.sides["player"]["draw_progress"] = 0.0
 	sim.apply_status(en, "t_dot", 3.0, p.id, "")
 	sim.return_partner("player", "timeout")
@@ -825,10 +717,10 @@ func _test_partner_status_effects() -> void:
 		for ev in d_main:
 			flags_ok = flags_ok and not bool(ev["by_partner"])
 		_check(flags_ok, "DOT damage.by_partner follows the applier")
-		# 8567ac4：持续伤害也不推进抽牌
+		# DOTs do not advance draw_progress either
 		_check(is_zero_approx(draw_main) and is_zero_approx(draw_part), "DOTs give no draw progress (%.5f / %.5f)" % [draw_main, draw_part])
 	sim.remove_status(en, "t_dot", "expired")
-	# 持续治疗：伙伴施加 × support_mult（伙伴退场后仍然）
+	# A partner's heal over time uses support_mult, also after it leaves
 	_check(_play(sim, "player", "partner", {"unit_id": "player_2"}), "summon second partner")
 	_settle_partner(sim, "player")
 	var p2 = sim.units["player_2"]
@@ -842,7 +734,8 @@ func _test_partner_status_effects() -> void:
 	sim.remove_status(main, "t_hot", "expired")
 	main.hp = 1000
 	sim.apply_status(main, "t_hot", 3.0, p2.id, "")
-	# 刷新：最后施加者决定整组倍率（主战先施加、在场伙伴刷新 → 整组按伙伴倍率）
+	# The last source sets the multiplier of the whole stack: here a partner refreshes the active
+	# unit's status
 	sim.apply_status(en, "t_dot", 3.0, main.id, "")
 	sim.apply_status(en, "t_dot", 3.0, p2.id, "")
 	_check(bool((en.status_sources["t_dot"] as Dictionary).get("by_partner", false)), "refresh by a partner: whole status uses the partner multiplier")
@@ -860,7 +753,7 @@ func _test_partner_status_effects() -> void:
 		h_part += int(ev["amount"])
 	if _check(h_main > 0 and h_part > 0, "both HOTs tick (%d / %d)" % [h_main, h_part]):
 		_check(absf(float(h_part) / float(h_main) - 0.8) < 0.03, "partner HOT x0.8 (%d vs %d)" % [h_part, h_main])
-	# 刷新 / 叠层：最后施加者决定整组倍率（与 source_id / move_id 同一语义）
+	# The same rule as for source_id and move_id
 	sim.apply_status(main, "t_hot", 3.0, main.id, "")
 	_check(not bool((main.status_sources["t_hot"] as Dictionary).get("by_partner", true)), "refresh by the main unit: whole status back to x1.0")
 
@@ -884,14 +777,14 @@ func _test_partner_signature() -> void:
 	sim.apply_hit(main, en, main.move_ids[0])
 	_drain(sim)
 	_check(main.signature_charge > mc, "main hits still accelerate (config)")
-	# 退场保留实际 HP
+	# The partner leaves with its actual HP
 	p.hp = p.max_hp / 2
 	var hp: int = p.hp
 	sim.return_partner("player", "timeout")
 	_check(p.hp == hp and p.state == "benched", "partner returns with its actual HP")
 
 
-# ---------------------------------------------------------------- 1.4 暴击
+# --- Critical hits
 
 func _crit_sim(rng_seed: int, rates: Array):
 	return _new_sim(rng_seed, func(d: Dictionary) -> void:
@@ -928,33 +821,33 @@ func _test_crit() -> void:
 	var amounts: Dictionary = r[1]
 	if _check(amounts.has(true) and amounts.has(false), "both crit and normal hits"):
 		_check(absf(float(amounts[true]) - float(amounts[false]) * 1.5) <= 1.0, "crit x1.5 (%d vs %d)" % [int(amounts[true]), int(amounts[false])])
-	# 气合聚焦（crit_up_2）的阶段数按配置：7567bb2 起 +3 → stage_rates[3]（夹到 max_stage）
+	# Read the stage count of crit_up_2 from the config and clamp it to max_stage
 	var fe_stage: int = mini(int(_base["statuses"]["crit_up_2"]["stage_delta"]), int(cr["max_stage"]))
 	_check(fe_stage >= 2, "focus energy raises crit by at least 2 stages (%d)" % fe_stage)
 	sim.apply_status(a, "crit_up_2", 30.0, a.id)
 	_check(sim.crit_stage(a) == fe_stage and is_equal_approx(sim.crit_rate(a, t, "tackle"), float(cr["stage_rates"][fe_stage])), "focus energy: stage %d rate" % fe_stage)
 	var r2: Array = _crit_count(sim, a, t, 1000)
 	_check(absf(float(r2[0]) / 1000.0 - float(cr["stage_rates"][fe_stage])) < 0.06, "stage-%d crit rate %.3f" % [fe_stage, float(r2[0]) / 1000.0])
-	# 招式 crit_stage 叠加并夹到 max_stage
+	# A move's crit_stage adds up and is clamped to max_stage
 	sim.config.data["moves"]["tackle"]["crit_stage"] = 5
 	_check(is_equal_approx(sim.crit_rate(a, t, "tackle"), float(cr["stage_rates"][3])), "stage clamped to max_stage")
 	sim.config.data["moves"]["tackle"].erase("crit_stage")
-	# 免暴击
+	# Critical immunity
 	sim.apply_status(t, "crit_guard", 30.0, t.id)
 	_check(int(_crit_count(sim, a, t, 300)[0]) == 0, "crit_guard -> no crits")
-	# 无伤害招式：不判暴击、不消耗随机数、不发 damage
+	# A move without damage rolls no critical, uses no random number and emits no damage event
 	sim.config.data["moves"]["t_status"] = {"kind": "projectile", "type": "normal", "power": 0, "range": 200, "windup": 0.1, "cooldown": 1.0, "status": "slow", "duration": 2.0}
 	var st_before: int = sim.rng.state
 	sim.apply_hit(a, t, "t_status")
 	var evs := _drain(sim)
 	_check(sim.rng.state == st_before and _find(evs, "damage").is_empty() and _find(evs, "status_applied", {"status": "slow"}).size() == 1, "status-only hit: no damage, no crit roll, status applied")
-	# 持续伤害 critical=false
+	# DOT damage is never critical
 	sim.apply_status(t, "burn", 2.0, a.id, "flame_dash")
 	var dot: Array = []
 	_step_seconds(sim, 1.0, dot)
 	var burns := _find(dot, "damage", {"status": "burn"})
 	_check(not burns.is_empty() and not bool(burns[0]["critical"]), "DOT never crits")
-	# 木桶：不判暴击（公式无随机）
+	# Barrels never take criticals and use no random number
 	var rs: int = sim.rng.state
 	sim.barrel_damage(a, "tackle")
 	_check(sim.rng.state == rs, "barrel damage uses no rng")
@@ -990,7 +883,8 @@ func _test_crit_replay() -> void:
 		_check(c["log"] != a["log"], "%s different seed differs" % mode)
 
 
-# 非指向投射物只按碰撞判定：每次 projectile_ended(hit) 同 tick 必有对该单位的 damage（power>0）或 protect_blocked。
+# Untargeted projectiles hit by collision only: every projectile_ended(hit) comes with a damage or
+# protect_blocked event for that unit on the same tick.
 func _test_no_hidden_hit_roll() -> void:
 	var sim = BattleSim.new(_cfg(), 23)
 	sim.set_tactics("player", true, "default")
@@ -1013,7 +907,7 @@ func _test_no_hidden_hit_roll() -> void:
 	_check(unmatched == 0, "every colliding projectile deals damage (no hidden accuracy roll; %d unmatched)" % unmatched)
 
 
-# ---------------------------------------------------------------- 1.5 状态框架
+# --- Status framework
 
 func _test_status_stages() -> void:
 	var sim = _new_sim(17, _quiet)
@@ -1035,7 +929,7 @@ func _test_status_stages() -> void:
 	var evs := _drain(sim)
 	_check(u.stacks_of("attack_up_2") == 3 and is_equal_approx(sim.stat_mult(u, "attack"), 4.0), "max_stacks 3 -> +6 stages x4.0")
 	_check(_find(evs, "status_stacks_changed").size() == 1 and _find(evs, "status_applied", {"stacks": 3}).size() == 1, "at max stacks only refreshes")
-	# 降低 + 提高相互抵消；阶段合计夹在 ±6
+	# Raises and drops cancel out; the total is clamped to +-6
 	sim.apply_status(u, "attack_down_1", 0.0, "x")
 	_check(is_equal_approx(sim.stat_mult(u, "attack"), 1.0 + 0.5 * 5.0), "+6 -1 = +5")
 	sim.apply_status(u, "speed_up_2", 0.0, u.id)
@@ -1044,13 +938,13 @@ func _test_status_stages() -> void:
 	_check(absf(sim.effective_speed(u) - base_sp * 1.4) < 0.01, "effective_speed uses stages")
 	sim.apply_status(u, "defense_down_1", 0.0, "x")
 	_check(absf(sim.stat_mult(u, "defense") - 1.0 / 1.5) < 0.0001, "-1 defense stage = x0.667")
-	# 旧键状态仍有效
+	# Statuses with the old keys still work
 	sim.apply_status(u, "def_up", 5.0, "x")
 	_check(absf(sim.stat_mult(u, "defense") - 1.3 / 1.5) < 0.0001, "legacy defense_mult combines with stages")
 	# refresh = ignore
 	sim.config.data["statuses"]["t_ignore"] = {"stat": "attack", "mult": 1.1, "duration": 3.0, "refresh": "ignore"}
 	_check(sim.apply_status(u, "t_ignore", 0.0, "x") and not sim.apply_status(u, "t_ignore", 0.0, "x"), "refresh=ignore rejects re-apply")
-	# 叠层的持续伤害
+	# Stacking DOT
 	var en = sim.get_active_unit("opponent")
 	sim.apply_status(en, "toxic", 0.0, u.id)
 	sim.apply_status(en, "toxic", 0.0, u.id)
@@ -1074,7 +968,7 @@ func _test_status_clear_snapshot() -> void:
 	var sev := _drain(sim)
 	_check(_find(sev, "status_applied", {"status": "attack_up_1", "move_id": "t_howl"}).size() == 1 and _find(sev, "status_stacks_changed", {"status": "attack_up_1", "move_id": "t_howl"}).size() == 1, "status events carry move_id")
 	_check(_find(sev, "status_applied", {"status": "t_sticky", "move_id": ""}).size() == 1, "status not from a move: move_id empty")
-	# 快照 {time_left, stacks}
+	# Snapshot form {time_left, stacks}
 	var snap: Dictionary = sim.snapshot("player")
 	var st: Dictionary = snap["units"][u.id]["statuses"]
 	_check(st.has("attack_up_1") and int((st["attack_up_1"] as Dictionary)["stacks"]) == 2 and float((st["attack_up_1"] as Dictionary)["time_left"]) > 0.0, "snapshot statuses {time_left, stacks}")
@@ -1084,12 +978,12 @@ func _test_status_clear_snapshot() -> void:
 	_check(mu.stacks_of("attack_up_1") == 2 and absf(float(mu.statuses["attack_up_1"]) - float(u.statuses["attack_up_1"])) < 0.001, "mirror restores stacks / time_left")
 	_check(String((st["attack_up_1"] as Dictionary)["source"]) == "t_howl" and String((st["t_sticky"] as Dictionary)["source"]) == "", "snapshot statuses carry source move id")
 	_check(String(mu.status_view()["attack_up_1"]["source"]) == "t_howl" and String(mirror.snapshot("player")["units"][u.id]["statuses"]["attack_up_1"]["source"]) == "t_howl", "mirror restores source")
-	# 旧格式（剩余秒数）也能载入
+	# The old form, seconds only, still loads
 	var old: Dictionary = snap.duplicate(true)
 	old["units"][u.id]["statuses"] = {"attack_up_1": 3.0}
 	mirror.load_snapshot(old)
 	_check(mirror.units[u.id].stacks_of("attack_up_1") == 1 and is_equal_approx(float(mirror.units[u.id].statuses["attack_up_1"]), 3.0), "legacy float statuses load as 1 stack")
-	# clear_on：换下只清 swap 类，t_sticky 保留；倒地全清
+	# clear_on: swapping clears only "swap" statuses and keeps t_sticky; fainting clears all
 	_set_balls(sim, "player", 5)
 	_check(sim.play_card("player", "player_swap", {}), "swap out")
 	var evs := _drain(sim)
@@ -1101,7 +995,8 @@ func _test_status_clear_snapshot() -> void:
 	_check(u.statuses.is_empty(), "faint clears everything")
 
 
-# 交替重复施加同一控制不能续时（control_max_duration / 免疫窗口不被绕过）；刷新不缩短剩余时长
+# Reapplying a control cannot extend it past control_max_duration or the immunity window, and a
+# refresh never shortens the remaining time.
 func _test_control_no_chain() -> void:
 	var sim = _new_sim(23, func(d: Dictionary) -> void: _quiet(d))
 	_settle(sim)
@@ -1110,7 +1005,7 @@ func _test_control_no_chain() -> void:
 	var me = sim.get_active_unit("player")
 	_check(sim.apply_status(en, "paralysis", 0.8, me.id), "first paralysis applied")
 	var controlled := 0.0
-	for i in 300:   # 10 秒，每 0.67 秒再施加一次
+	for i in 300:  # 10 s, reapplied every 0.67 s
 		if i % 20 == 0 and i > 0:
 			sim.apply_status(en, "paralysis", 0.8, me.id)
 		if sim.control_status(en) != "":
@@ -1156,7 +1051,7 @@ func _test_control() -> void:
 	en.base_speed = 90.0
 	en.speed = 90.0
 	var me = sim.get_active_unit("player")
-	# 麻痹：速度 ×0.5，必定短停（stop_chance=1），有限时长，结束后免疫窗口
+	# Paralysis: half speed, a certain short stop (stop_chance = 1), a limited time, then immunity
 	var sp0: float = sim.effective_speed(en)
 	_check(sim.apply_status(en, "paralysis", 0.0, me.id), "paralysis applied")
 	_check(absf(sim.effective_speed(en) / sp0 - 0.5) < 0.001, "paralysis halves speed")
@@ -1179,7 +1074,7 @@ func _test_control() -> void:
 	_check(sim.apply_status(en, "paralysis", 0.0, me.id), "after immunity: can be paralyzed again")
 	sim.remove_status(en, "paralysis", "expired")
 	en.status_immune.clear()
-	# 睡眠：不行动，直到受击或到时；唤醒后免疫
+	# Sleep: no actions until hit or timed out, then immunity
 	_drain(sim)
 	_check(sim.apply_status(en, "sleep", 0.0, me.id), "sleep applied")
 	var pos0: Vector2 = en.position
@@ -1196,20 +1091,20 @@ func _test_control() -> void:
 	_check(_find(evs, "status_expired", {"unit_id": en.id, "status": "sleep", "reason": "woke"}).size() == 1 and not en.has_status("sleep"), "hit wakes the sleeper")
 	_check(not sim.apply_status(en, "sleep", 0.0, me.id), "sleep immunity after waking")
 	en.status_immune.clear()
-	# 睡眠到时
+	# Sleep runs out
 	sim.apply_status(en, "sleep", 0.0, me.id)
 	evs.clear()
 	_step_seconds(sim, float(_base["statuses"]["sleep"]["duration"]) + 0.1, evs)
 	_check(_find(evs, "status_expired", {"unit_id": en.id, "status": "sleep", "reason": "expired"}).size() == 1, "sleep ends on its own")
 	en.status_immune.clear()
-	# 控制时长上限
+	# Control time limit
 	sim.apply_status(en, "sleep", 100.0, me.id)
 	_check(float(en.statuses["sleep"]) <= float(_base["combat"]["control_max_duration"]) + 0.001, "control duration clamped (no infinite control)")
-	# 优先级：眩晕不能覆盖睡眠；睡眠可以覆盖眩晕
+	# Priority: stun cannot replace sleep, but sleep can replace stun
 	_check(not sim.apply_status(en, "stun", 0.0, me.id), "stun cannot replace sleep")
 	sim.remove_status(en, "sleep", "expired")
 	en.status_immune.clear()
-	# 眩晕：打断前摇
+	# Stun interrupts a windup
 	en.move_cooldowns.clear()
 	en.current_move_id = en.move_ids[0]
 	en.action_time_left = 0.5
@@ -1237,7 +1132,7 @@ func _test_protect() -> void:
 	_check(me.hp == hp and _find(evs, "damage", {"target_id": me.id}).is_empty() and _find(evs, "protect_blocked", {"unit_id": me.id, "source_id": en.id}).size() == 1, "protect blocks the hit")
 	_check(not sim.apply_status(me, "slow", 3.0, en.id), "protect blocks enemy statuses")
 	_check(sim.apply_status(me, "atk_up", 3.0, me.id), "own buffs still apply")
-	# 持续伤害不被挡
+	# DOTs pass through Protect
 	me.statuses["burn"] = 2.0
 	me.status_stacks["burn"] = 1
 	me.status_sources["burn"] = {"source_id": en.id, "move_id": ""}
@@ -1246,14 +1141,14 @@ func _test_protect() -> void:
 	_check(not _find(dot, "damage", {"target_id": me.id, "status": "burn"}).is_empty(), "DOT still ticks through protect")
 	_step_seconds(sim, 0.5)
 	_check(not me.has_status("protect") and not sim.apply_status(me, "protect", 0.0, me.id), "protect immunity window after it ends")
-	# 投射物撞上保护：被挡（结束于该单位）
+	# A projectile meets Protect: it ends blocked on that unit
 	en.status_immune.clear()
 	sim.apply_status(en, "protect", 0.0, en.id)
 	var mv: Dictionary = sim.config.move("thunder_shock")
 	sim._launch_projectile(me, en.position, Vector2.ZERO, en.id, "thunder_shock", mv)
 	var pe: Array = []
 	_step_seconds(sim, 1.0, pe)
-	# 只看手动发射的这一发（v7 皮卡丘的电击 CD 更短，AI 自己的弹道也可能在这 1 秒内撞上屏障）
+	# Count only this shot; the AI's own projectiles may reach the barrier within the same second
 	_check(_find(pe, "projectile_ended", {"unit_id": en.id, "hit": true, "move_id": "thunder_shock"}).size() == 1 and _find(pe, "protect_blocked", {"unit_id": en.id, "move_id": "thunder_shock"}).size() == 1, "projectile stopped by the barrier")
 
 
@@ -1280,7 +1175,7 @@ func _effect_sim(moves_player: Array, rng_seed: int = 21):
 
 
 func _test_effect_moves_ai() -> void:
-	# 保护：敌方绝招预警即将结算时开保护
+	# Protect just before an enemy signature lands
 	var sim = _effect_sim(["quick_attack", "t_protect"])
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
@@ -1293,41 +1188,43 @@ func _test_effect_moves_ai() -> void:
 	var used := _find(evs, "skill_used", {"unit_id": me.id, "move_id": "t_protect", "kind": "protect"})
 	_check(used.size() == 1, "AI protects against an imminent telegraph")
 	_check(_find(evs, "protect_blocked", {"unit_id": me.id, "move_id": en.signature_move_id}).size() == 1 and _find(evs, "damage", {"target_id": me.id, "move_id": en.signature_move_id}).is_empty(), "signature blocked by protect")
-	# 自增益：交战时使用（剑舞叠层）
+	# Self buff in combat (Swords Dance stacks)
 	var sim2 = _effect_sim(["quick_attack", "t_swords"])
 	var evs2: Array = []
 	_step_seconds(sim2, 4.0, evs2)
 	_check(not _find(evs2, "skill_used", {"move_id": "t_swords", "kind": "status"}).is_empty() and sim2.get_active_unit("player").has_status("attack_up_2"), "self buff used while engaged")
-	# 对敌减益
+	# Enemy debuff
 	var sim3 = _effect_sim(["quick_attack", "t_growl"])
 	var evs3: Array = []
 	_step_seconds(sim3, 2.0, evs3)
 	_check(sim3.get_active_unit("opponent").has_status("attack_down_1"), "enemy debuff applied")
-	# 控制：目标已被麻痹 / 免疫时不重复施放
+	# Control is not recast on a paralysed or immune target
 	var sim4 = _effect_sim(["quick_attack", "t_twave"])
 	var evs4: Array = []
 	_step_seconds(sim4, 8.0, evs4)
 	var para := _find(evs4, "status_applied", {"status": "paralysis"})
 	var casts := _find(evs4, "skill_used", {"move_id": "t_twave"})
 	_check(para.size() >= 1 and casts.size() == para.size(), "paralysis only cast when it can land (casts %d, applied %d)" % [casts.size(), para.size()])
-	# 范围减益：敌方主战与伙伴
+	# Area debuff: the enemy active unit and partner
 	var sim5 = _effect_sim(["quick_attack", "t_string"])
 	_check(_play(sim5, "opponent", "partner", {"unit_id": "opponent_1"}), "enemy partner")
 	_settle_partner(sim5, "opponent")
 	sim5.units["opponent_1"].position = sim5.get_active_unit("player").position + Vector2(60, -100)
 	_step_seconds(sim5, 3.0)
 	_check(sim5.get_active_unit("opponent").has_status("speed_down_1") or sim5.units["opponent_1"].has_status("speed_down_1"), "area debuff lands")
-	# 范围增益：自己与伙伴
+	# Area buff: self and partner
 	var sim6 = _effect_sim(["quick_attack", "t_cheer"])
 	_check(_play(sim6, "player", "partner", {"unit_id": "player_1"}), "own partner")
 	_settle_partner(sim6, "player")
 	sim6.units["player_1"].position = sim6.get_active_unit("player").position + Vector2(50, 0)
-	# 主战可能在伙伴入场动画期间先施放一次；让本断言明确验证伙伴已在场后的范围施放。
+	# The unit may cast once while the partner is still entering; reset so this checks a cast with
+	# it present.
 	sim6.get_active_unit("player").move_cooldowns["t_cheer"] = 0.0
 	sim6.get_active_unit("player").action_cooldown = 0.0
 	_step_seconds(sim6, 3.0)
 	_check(sim6.get_active_unit("player").has_status("attack_up_1") and sim6.units["player_1"].has_status("attack_up_1"), "area buff on self and partner")
-	# 无伤害弹道 + 状态：只在目标可被施加时使用；命中不发 damage
+	# Status projectile without damage: used only when the status can land, and emits no damage
+	# event
 	var sim7 = _effect_sim(["quick_attack", "t_wave_proj"])
 	var evs7: Array = []
 	_step_seconds(sim7, 6.0, evs7)
@@ -1335,9 +1232,8 @@ func _test_effect_moves_ai() -> void:
 
 
 func _test_effect_no_draw() -> void:
-	# 8567ac4：resources.draw 已移除；draw_progress 恒为 0（这里确认效果招式也不改它）
-	# 攻击增益现在按伤害招式的接敌窗口释放。保留一招伤害招式提供有效窗口，
-	# 但让它在本段全程冷却，只观察效果招式，避免把不必要的增益施放当作前提。
+	# Buffs are cast in the opening of a damage move. Keep one damage move to provide that opening,
+	# but on cooldown throughout so only the effect moves run. None of them changes draw_progress.
 	var sim = _new_sim(22, _effect_cfg(["quick_attack", "t_growl", "t_swords"]))
 	_settle(sim)
 	_pin(sim)
@@ -1351,7 +1247,7 @@ func _test_effect_no_draw() -> void:
 	_check(is_equal_approx(float(sim.get_side_state("player")["draw_progress"]), 0.0), "effect-only moves give no hit draw progress")
 
 
-# ---------------------------------------------------------------- 1.6 招式库合并
+# --- Canon move merge
 
 func _test_canon_merge() -> void:
 	var base := {
@@ -1406,16 +1302,16 @@ func _test_canon_merge() -> void:
 	_check(base["creatures"]["pikachu"]["moves"] == ["tackle", "tackle"], "handcrafted creature not overridden by learnsets")
 	var joined := " | ".join(issues)
 	_check(joined.contains("bad") and joined.contains("missing") and joined.contains("mewtwo") and joined.contains("signature"), "issues recorded (%s)" % joined)
-	# canon_merge.override_handcrafted = true：第一批手工配置也被 learnset 覆盖
+	# canon_merge.override_handcrafted = true: learnsets also replace the handcrafted starters
 	var b1 := {"canon_merge": {"override_handcrafted": true}, "moves": {}, "creatures": {"pikachu": {"moves": ["tackle", "tackle"], "evolution": {"max_stage": 1, "stages": [{"stage": 1}]}}}}
 	BattleConfig.merge_sources(b1, {"moves": {}, "creatures": {}}, canon)
 	_check(b1["creatures"]["pikachu"]["moves"] == ["bug_bite", "protect"], "override_handcrafted switch applies learnsets to handcrafted creatures")
-	# 缺失 / 损坏的 moves_canon：安全回退
+	# A missing or broken moves_canon falls back safely
 	var b2 := {"moves": {"tackle": {"kind": "melee", "power": 11}}, "creatures": {}}
 	_check(BattleConfig.merge_sources(b2, roster, null).is_empty() and int(b2["moves"]["tackle"]["power"]) == 11, "no canon file -> no issues")
 	var b3 := {"moves": {}, "creatures": {}}
 	_check(BattleConfig.merge_sources(b3, roster, "oops").size() == 1 and b3["moves"].has("r_bolt"), "malformed canon root -> fallback with one issue")
-	# 真实数据：所有宝可梦的配招 / 绝招 / 伙伴技都存在
+	# Every move, signature and partner skill in the real data exists
 	var cfg = BattleConfig.load_default()
 	var missing: Array = []
 	for cid in cfg.section("creatures"):
@@ -1436,9 +1332,10 @@ func _test_canon_merge() -> void:
 	print("  moves_canon.json present: %s, merged moves %d, merge issues %d" % [FileAccess.file_exists(BattleConfig.CANON_PATH), cfg.section("moves").size(), cfg.merge_issues.size()])
 
 
-# ---------------------------------------------------------------- 1.7 体型
+# --- Body size
 
-# 配置指纹（服务端 start.config_hash）：同内容稳定；招式库缺失回退、canon 招式数值变化都会改变指纹。
+# The config fingerprint (start.config_hash on the server) is stable for equal content and changes
+# when the canon moves are missing or a value differs.
 func _test_config_fingerprint() -> void:
 	var a = BattleConfig.load_default()
 	var b = BattleConfig.load_default()
@@ -1449,12 +1346,12 @@ func _test_config_fingerprint() -> void:
 	var canon: Variant = JSON.parse_string(FileAccess.get_file_as_string(BattleConfig.CANON_PATH))
 	if not _check(base is Dictionary and roster is Dictionary and canon is Dictionary, "source files parse"):
 		return
-	# load_default 在 merge_sources 之后还叠加个性层（v7）、审核配招与招式（#25）、伙伴支援（883d78b）和大招模式，
-	# 所以这里只比较 merge_sources 这一层：同输入可复现，缺 / 改 canon 都会改变指纹
+	# load_default adds more layers after merge_sources, so compare only the merge_sources layer
+	# here
 	var with_canon: Dictionary = (base as Dictionary).duplicate(true)
 	BattleConfig.merge_sources(with_canon, roster, canon)
 	var merged_fp: String = BattleConfig.from_dict(with_canon).fingerprint()
-	# 叠加层也必须进入指纹：改一招只由审核层提供的招式（不在 canon 里），load_default 的指纹必须变
+	# Those layers count too: changing a curated move that canon lacks must change the fingerprint
 	var layered: Dictionary = a.data.duplicate(true)
 	var layered_moves: Dictionary = layered.get("moves", {})
 	if _check(layered_moves.has("curated_hyper_beam") and not ((canon as Dictionary).get("moves", {}) as Dictionary).has("curated_hyper_beam"), "curated layer move present only after load_default"):
@@ -1508,31 +1405,31 @@ func _test_body_scale() -> void:
 	var pk_cfg: Dictionary = _base["creatures"]["pikachu"]
 	var pk_scale: float = float(pk_cfg["evolution"]["stages"][1]["visual_scale"])
 	_check(is_equal_approx(pk.visual_scale, pk_scale) and is_equal_approx(pk.radius, float(pk_cfg["radius"]) * pk_scale / float(pk_cfg["visual_scale"])), "2-stage final species scale")
-	# 逐只覆盖
+	# Per-creature override
 	var sim2 = _new_sim(24, func(d: Dictionary) -> void:
 		_quiet(d)
 		(d["creatures"]["pikachu"]["evolution"]["stages"][1] as Dictionary)["visual_scale"] = 1.5
 		(d["creatures"]["pikachu"]["evolution"]["stages"][1] as Dictionary)["radius_mult"] = 1.3)
 	_settle(sim2)
 	var p2 = sim2.get_active_unit("player")
-	# 靠墙进化：半径变大后夹回边界
+	# Evolving at a wall: the larger radius is pushed back inside
 	p2.position = Vector2(p2.radius, 300)
 	sim2.evolve_unit(p2)
 	_check(is_equal_approx(p2.visual_scale, 1.5) and is_equal_approx(p2.radius, float(_base["creatures"]["pikachu"]["radius"]) * 1.3), "per-creature override")
 	_check(p2.position.x >= p2.radius - 0.001, "evolving at the wall clamps to the new radius")
-	# 快照
+	# Snapshot
 	var snap: Dictionary = sim.snapshot("player")
 	_check(is_equal_approx(float(snap["units"][ch.id]["visual_scale"]), ch.visual_scale) and is_equal_approx(float(snap["units"][ch.id]["radius"]), ch.radius), "snapshot visual_scale / radius")
 	var mirror = BattleSim.new(_cfg(), 1)
 	mirror.load_snapshot(Serde.from_json(Serde.to_json(snap)) as Dictionary)
 	_check(is_equal_approx(mirror.units[ch.id].radius, ch.radius) and is_equal_approx(mirror.units[ch.id].visual_scale, ch.visual_scale), "mirror radius / scale")
-	# 软分离用新半径
+	# Separation uses the new radius
 	var en = sim.get_active_unit("opponent")
 	ch.position = Vector2(240, 300)
 	en.position = Vector2(245, 300)
 	sim._separate_units()
 	_check(ch.position.distance_to(en.position) >= ch.radius + en.radius - 0.01, "separation uses the evolved radius")
-	# 近战接触距离用新半径
+	# Melee contact uses the new radius
 	var sim3 = _new_sim(25, _exact)
 	_settle(sim3)
 	_immortal(sim3)
@@ -1551,7 +1448,7 @@ func _test_body_scale() -> void:
 		_check(hit == bool(case[1]), "melee edge %.1f with evolved radius -> hit %s" % [float(case[0]), str(case[1])])
 
 
-# ---------------------------------------------------------------- 1.8 合作剧情
+# --- Co-op match
 
 func _coop_stage() -> Dictionary:
 	return {"id": "stage_test", "tactics_profile": "defensive",
@@ -1596,12 +1493,13 @@ func _test_coop() -> void:
 	_check(int(played.get("b1", 0)) > 0 and int(played.get("b2", 0)) > 0, "both AI seats play cards (%s)" % str(played))
 	var att: Dictionary = r["attackers"]
 	_check(int(att.get("a1", 0)) > 0 and int(att.get("a2", 0)) > 0 and int(att.get("b1", 0)) > 0 and int(att.get("b2", 0)) > 0, "all four seats' units fight (%s)" % str(att))
-	# 重放一致
+	# Replays match
 	_check(r["log"] == _coop_run(31, 60.0)["log"], "coop replay identical")
-	# 打到结束：按队伍判定
+	# Play to the end; the team decides the result
 	var full := _coop_run(32, 400.0)
 	_check(full["sim"].is_over and ["A", "B", "draw"].has(String(full["sim"].winner_team)), "coop match ends with a team result (%s)" % full["sim"].winner_team)
-	# 缺少 coop_enemy_teams / coop_profiles：回落关卡画像与缺省阵容，并说明
+	# Without coop_enemy_teams and coop_profiles it uses the stage profile and default team, and
+	# says so
 	var bare: Dictionary = BattleSim.coop_match({"id": "s0", "tactics_profile": "defensive"}, COOP_A1, COOP_A2)
 	_check(not (bare["issues"] as Array).is_empty() and bare["profiles"] == {"b1": "defensive", "b2": "defensive"}, "fallback profiles + issue")
 	var sim2 = BattleSim.new(_cfg(), 3, {}, bare["match"])
@@ -1609,7 +1507,7 @@ func _test_coop() -> void:
 	_check(sim2.teams["b1"].size() == 3 and sim2.is_tactics_enabled("b1") and not sim2.is_tactics_enabled("a1"), "fallback rosters from default_roster")
 
 
-# ---------------------------------------------------------------- 快照往返
+# --- Snapshot round trip
 
 func _test_snapshot_v5() -> void:
 	var sim = _new_sim(26, _quiet)
@@ -1653,7 +1551,7 @@ func _status_close(a: Dictionary, b: Dictionary) -> bool:
 	return true
 
 
-# ---------------------------------------------------------------- v6 席位加成（契约 v6 第 3 节）
+# --- Seat bonuses
 
 const BONUS_P := ["bulbasaur", "charmander", "squirtle"]
 const BONUS_O := ["charmander", "pikachu", "farfetchd"]
@@ -1686,7 +1584,7 @@ func _bonus_log(rng_seed: int, m: Dictionary, seconds: float = 60.0) -> Dictiona
 	return {"log": log, "snap": var_to_str(sim.snapshot("")), "issues": sim.match_issues.duplicate()}
 
 
-# 显式写出缺省加成（start_stage 1、倍率全 1.0）与不写完全一致；快照不出现 stat_mult。
+# Explicit default bonuses equal no bonuses, and the snapshot omits stat_mult.
 func _test_seat_bonus_default() -> void:
 	for p_mode in ["1v1", "2v2"]:
 		var plain := _bonus_log(61, _bonus_match({}, p_mode))
@@ -1720,17 +1618,17 @@ func _test_seat_bonus_stage() -> void:
 		_check(u.signature_move_id == ref.signature_move_id and absf(u.radius - ref.radius) < 0.0001 and absf(u.visual_scale - ref.visual_scale) < 0.0001, "%s signature / body scale" % u.creature_id)
 	for uid in sim.teams["player"]:
 		_check(sim.units[uid].evolution_stage == 1, "player seat unaffected")
-	# 仍可继续进化（阶段 2 → 3），已损 HP 规则照旧
+	# It can still evolve from stage 2 to 3 under the same lost-HP rule
 	ch.hp = ch.max_hp - 20
 	sim.evolve_unit(ch)
 	_check(ch.evolution_stage == 3 and ch.hp == ch.max_hp - 20, "start-stage unit can still evolve with lost HP kept")
-	# 超出上限夹到最大阶段
+	# Values above the limit clamp to the final stage
 	var hi = BattleSim.new(_cfg(), 5, {}, _bonus_match({"start_stage": 9}))
 	_check(hi.match_issues.is_empty(), "start_stage above max is clamped silently")
 	for uid in hi.teams["opponent"]:
 		var u = hi.units[uid]
 		_check(u.evolution_stage == u.max_evolution_stage and u.hp == u.max_hp, "%s clamped to max stage %d" % [u.creature_id, u.max_evolution_stage])
-	# 2v2：只影响带加成的席位
+	# In 2v2 only the seat with the bonus changes
 	var duo = BattleSim.new(_cfg(), 5, {}, _bonus_match({"start_stage": 2}, "2v2"))
 	_check(duo.match_issues.is_empty(), "2v2 seat bonus accepted")
 	_check(duo.units[duo.teams["b1"][0]].evolution_stage == 2 and duo.units[duo.teams["b2"][0]].evolution_stage == 1, "2v2 bonus only on b1")
@@ -1752,7 +1650,7 @@ func _test_seat_bonus_mult() -> void:
 		_check(absf(sim.effective_attack(u) - float(u.attack)) < 0.0001, "%s effective attack uses boosted stat" % u.creature_id)
 	var p = sim.units[sim.teams["player"][0]]
 	_check(not p.has_stat_bonus(), "player seat has no mult")
-	# 进化后倍率继续生效
+	# The multiplier still applies after evolving
 	var ch = sim.units[sim.teams["opponent"][0]]
 	sim.evolve_unit(ch)
 	var e3 := BattleUnit.stage_entry(sim.config.creature(ch.creature_id), 3)
@@ -1796,7 +1694,8 @@ func _test_seat_bonus_snapshot() -> void:
 	for uid in snap["units"]:
 		var d: Dictionary = snap["units"][uid]
 		_check(d.has("stat_mult") == (String(d["side"]) == "opponent"), "%s stat_mult only on bonus seat" % uid)
-	# 镜像：默认构造（无加成）后载入，数值与原局一致；再载入无加成快照时恢复为无加成
+	# A mirror without bonuses matches after loading, and loses them again when it loads a plain
+	# snapshot
 	var mirror = BattleSim.new(_cfg(), 1)
 	mirror.load_snapshot(Serde.from_json(Serde.to_json(snap)) as Dictionary)
 	for uid in sim.units:
@@ -1811,7 +1710,7 @@ func _test_seat_bonus_snapshot() -> void:
 	mirror.load_snapshot(Serde.from_json(Serde.to_json(plain.snapshot("player"))) as Dictionary)
 	for uid in plain.units:
 		_check(not mirror.units[uid].has_stat_bonus() and mirror.units[uid].attack == plain.units[uid].attack, "%s bonus cleared by plain snapshot" % uid)
-	# 确定性：同种子同加成 → 事件与快照逐条一致；1v1 与 2v2
+	# The same seed and bonus give identical events and snapshots in 1v1 and 2v2
 	for p_mode in ["1v1", "2v2"]:
 		var mm := _bonus_match({"start_stage": 2, "stat_mult": {"hp": 1.1, "attack": 1.1, "defense": 1.1}}, p_mode)
 		var a := _bonus_log(77, mm, 90.0)

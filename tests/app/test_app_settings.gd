@@ -1,11 +1,8 @@
 extends SceneTree
 
-# 设置存储、语言自动检测与持久化、设置覆盖层与即时刷新的 headless 测试。
-# - Web：经 web_bridge 的 localStorage（假桥）；首次按 navigator.language 选择，刷新（新建 store）后保留。
-# - 桌面：user:// 下临时 cfg 文件；首次按 OS 语言（可注入）选择。
-# - 设置覆盖层：切换语言 / 音量 / 静音 → 写入存储、Loc 与播放层；菜单 / 设置层文案即时刷新。
-# - app_main：主菜单设置入口与战斗设置请求打开同一个覆盖层，会话继续推进（不暂停）。
-# 运行：godot --headless --path . -s res://tests/app/test_app_settings.gd
+# Settings storage (localStorage through a fake bridge, or a cfg file under user://), language
+# detection on first start, and the settings overlay, which applies language, volume and mute at
+# once. Menu and battle open the same overlay, and the session goes on behind it.
 
 const Loc := preload("res://scripts/i18n/loc.gd")
 const SettingsStore := preload("res://scripts/app/settings_store.gd")
@@ -15,28 +12,13 @@ const SfxPlayer := preload("res://scripts/audio/sfx_player.gd")
 const MusicPlayer := preload("res://scripts/audio/music_player.gd")
 const AppMain := preload("res://scripts/app/app_main.gd")
 const SoloSession := preload("res://scripts/app/solo_session.gd")
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
 const TEMP_CFG := "user://test_settings_tmp.cfg"
 const TEMP_CFG_APP := "user://test_settings_app_tmp.cfg"
 
 
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
-
-
-# Web 桥替身：假装运行在浏览器里，localStorage 存在字典中（多个实例共享同一字典 = 同一浏览器刷新）
+# Web bridge stand-in; instances sharing a dictionary act like reloads of one browser
 class FakeWebBridge extends RefCounted:
 	signal copy_finished(ok: bool)
 	signal share_finished(ok: bool)
@@ -155,7 +137,7 @@ func _cleanup_files() -> void:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
 
-# ---------------------------------------------------------------- 存储
+# --- Storage
 
 func _test_web_detection_and_persistence() -> void:
 	var bridge := FakeWebBridge.new()
@@ -169,7 +151,7 @@ func _test_web_detection_and_persistence() -> void:
 	var store_fr = SettingsStore.new(fr)
 	store_fr.load_settings()
 	_check(store_fr.language == "en", "web: other browser language -> en")
-	# 保存后"刷新"（新 store、同一 localStorage）保留
+	# Kept by a new store on the same localStorage, as after a reload
 	store.set_language("en")
 	store.set_sfx_volume(0.35)
 	store.set_music_volume(0.25)
@@ -185,12 +167,12 @@ func _test_web_detection_and_persistence() -> void:
 	_check(reloaded.preferred_difficulty == "hard", "web: chosen solo difficulty survives refresh")
 	reloaded.set_preferred_difficulty("invalid")
 	_check(reloaded.preferred_difficulty == "hard", "web: invalid solo difficulty is ignored")
-	# 损坏的存储 → 默认值 + 自动检测
+	# Broken storage falls back to defaults and language detection
 	bridge.local[SettingsStore.STORAGE_KEY] = "{not json"
 	var broken = SettingsStore.new(bridge)
 	broken.load_settings()
 	_check(broken.language == "zh_CN" and is_equal_approx(broken.sfx_volume, SettingsStore.DEFAULT_VOLUME), "web: corrupt storage falls back to detection/defaults")
-	# 评审 B2：字段类型错误（null / 数组 / 字符串 / 对象）→ 该字段用默认值、其余字段照常读取，且不产生脚本错误
+	# A field of the wrong type gets its default, the others are read, and no script error occurs
 	var bad_values := [
 		{"sfx_volume": null, "muted": true},
 		{"sfx_volume": [1], "muted": true},
@@ -231,7 +213,7 @@ func _test_desktop_detection_and_persistence() -> void:
 	_check(SettingsStore.DEFAULT_PATH == "user://settings.cfg", "desktop default path user://settings.cfg")
 
 
-# 设置只写 localStorage，不碰 sessionStorage 里的席位凭证
+# Settings write only to localStorage and leave the credentials in sessionStorage alone.
 func _test_store_does_not_touch_session_storage() -> void:
 	var bridge := FakeWebBridge.new()
 	bridge.session["creature_arena.session"] = "{\"room_id\":\"r\"}"
@@ -245,7 +227,7 @@ func _test_store_does_not_touch_session_storage() -> void:
 	Loc.set_locale("en")
 
 
-# ---------------------------------------------------------------- 覆盖层与刷新
+# --- Overlay and refresh
 
 func _test_settings_panel() -> void:
 	var bridge := FakeWebBridge.new()
@@ -355,7 +337,7 @@ func _test_app_main_settings() -> void:
 	store.load_settings()
 	var app = AppMain.new()
 	app.settings = store
-	# 不加载真实进度服务（避免启动补领读写 user://progress）
+	# Skip the real progress service, whose startup would use user://progress
 	app.progress = RefCounted.new()
 	root.add_child(app)
 	await process_frame
@@ -375,7 +357,7 @@ func _test_app_main_settings() -> void:
 	app.settings_panel.close_button.pressed.emit()
 	await process_frame
 	_check(app.settings_panel == null, "overlay closed")
-	# 战斗中打开设置不暂停会话：会话照常推进
+	# Opening the settings in a battle does not pause the session
 	var solo = SoloSession.new({}, func(_cfg, _seed: int) -> RefCounted: return MockSim.new())
 	solo.start()
 	app.session = solo

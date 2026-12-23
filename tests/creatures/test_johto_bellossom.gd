@@ -1,7 +1,5 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleText := preload("res://scripts/ui/battle_text.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const CoopCatalog := preload("res://server/coop_catalog.gd")
@@ -10,22 +8,13 @@ const ProgressService := preload("res://scripts/progress/progress_service.gd")
 const SaveStore := preload("res://scripts/progress/save_store.gd")
 const StorageBackends := preload("res://scripts/progress/storage_backends.gd")
 
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
-
 func _initialize() -> void:
 	var cfg = BattleConfig.load_default()
 	var content = ContentIndex.load_default()
 	check(cfg.merge_issues.is_empty() and content.validate().is_empty(), "route validates")
 	_check_collection(content)
 	_check_battle(cfg)
-	if failures == 0:
-		print("PASS test_johto_bellossom")
-	quit(failures)
+	finish("test_johto_bellossom")
 
 
 func _check_collection(content) -> void:

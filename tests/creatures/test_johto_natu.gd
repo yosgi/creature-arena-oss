@@ -1,14 +1,4 @@
-extends SceneTree
-
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-
-var failures := 0
-
-func check(ok: bool, reason: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", reason)
+extends "res://tests/support/creature_suite.gd"
 
 func _initialize() -> void:
 	var cfg = BattleConfig.load_default()
@@ -51,6 +41,4 @@ func _initialize() -> void:
 			if event.type == "ultimate_pulse" and event.get("move_id") == unit.signature_move_id:
 				pulse = event.center == point and not event.hit_ids.has(target.id)
 	check(marked and pulse, "Future Sight marks its first hit, then stays at the original point after the target escapes")
-	if failures == 0:
-		print("PASS test_johto_natu")
-	quit(failures)
+	finish("test_johto_natu")

@@ -13,8 +13,8 @@ func _initialize() -> void:
 	(cfg.data["move_styles"]["ranged"] as Dictionary)["pressure_chance_with_melee"] = 1.0
 	var sim = BattleSim.new(cfg, 19)
 	var ai = UnitAI.new()
-	var ranged = sim.get_active_unit("player") # Pikachu：近战 + 投射物
-	var melee = sim.get_active_unit("opponent") # Charmander：近战 + 投射物
+	var ranged = sim.get_active_unit("player")  # Pikachu: melee and projectile
+	var melee = sim.get_active_unit("opponent")  # Charmander: melee and projectile
 	ranged.position = Vector2(240, 380)
 	melee.position = Vector2(240, 200)
 	var far_edge: float = ranged.position.distance_to(melee.position) - ranged.radius - melee.radius

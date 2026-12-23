@@ -1,6 +1,7 @@
 extends SceneTree
 
-# 第一批实战 AI 回归：连发伤害、短近战停步、配招/走位兼容、直接受击后的护盾反应。
+# Unit AI basics: combo damage, stopping for melee, moves that suit the movement style, shielding
+# after hits.
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const UnitAI := preload("res://scripts/battle/unit_ai.gd")

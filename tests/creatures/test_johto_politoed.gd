@@ -1,17 +1,8 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const CoopCatalog := preload("res://server/coop_catalog.gd")
 const SaveStore := preload("res://scripts/progress/save_store.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -25,9 +16,7 @@ func _initialize() -> void:
 	var coop := CoopCatalog.new()
 	check(coop.load_default() and not coop.validate_team(["politoed","totodile","sentret"]).ok, "online rooms reject teams containing a catalog-only route")
 	_test_battle(config)
-	if failures == 0:
-		print("PASS test_johto_politoed")
-	quit(failures)
+	finish("test_johto_politoed")
 
 
 func _test_battle(config) -> void:

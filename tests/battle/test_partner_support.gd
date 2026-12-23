@@ -129,9 +129,9 @@ func _initialize() -> void:
 		quit(1)
 
 
-# 主战满血、没有压力时，杰尼龟伙伴的护卫（shell_guard）也必须在伙伴退场前结算：
-# 以前满血只在最后 2 秒才放，伙伴先打一发水枪（行动间隔 ≈2.35 秒）就把护卫拖到退场前，前摇结算不了。
-# 30 Hz 与 10 Hz 各跑一遍：结算余量按 tick_delta 推导，换 tick_rate 也要成立。
+# With the active unit at full HP and no pressure, Squirtle's guard must still resolve before it
+# leaves. A water gun fired first would push the guard's windup past the exit. Runs at 30 and 10 Hz,
+# because the safety margin depends on tick_delta.
 func _test_guard_lands_at_full_hp(cfg, hz: int) -> void:
 	var guard_red: float = float(cfg.move("shell_guard").get("shield_reduction", 0.0)) * float(cfg.section("cards")["partner"]["support_mult"])
 	var duration: float = float(cfg.section("cards")["partner"]["duration"])
@@ -151,7 +151,8 @@ func _test_guard_lands_at_full_hp(cfg, hz: int) -> void:
 	_check(landed == seeds.size(), "%d Hz: guard lands in every full-HP case (%d/%d)" % [hz, landed, seeds.size()])
 
 
-# 最后机会的余量随 tick 变化：剩余 = 行动间隔 + 前摇 + 0.15 秒时，10 Hz（余量 2 拍 = 0.2 秒）已是最后机会，30 Hz 还不是。
+# With action interval + windup + 0.15 s left, 10 Hz (a margin of two ticks, 0.2 s) is at its last
+# chance and 30 Hz is not yet.
 func _test_last_call_margin_scales_with_tick(cfg30, cfg10) -> void:
 	for pair in [[cfg30, false], [cfg10, true]]:
 		var sim = _partner_sim(pair[0], 3, ["pikachu", "squirtle", "bulbasaur"])
@@ -165,17 +166,18 @@ func _test_last_call_margin_scales_with_tick(cfg30, cfg10) -> void:
 		_check(bool(sim._unit_ai._partner_last_call(sim, p, mv)) == bool(pair[1]), "%d Hz: last call at windup + 0.15 s spare is %s" % [sim.tick_rate, str(pair[1])])
 
 
-# 护卫到了最后机会、主战却刚换上（entering）：伙伴不能先打普攻（行动间隔会拖过退场），等主战入场后放护卫。
+# When the guard's last chance comes while the active unit is still entering, the partner must not
+# attack first; it waits and guards after the entrance.
 func _test_guard_waits_for_entering_main(cfg) -> void:
 	var sim = _partner_sim(cfg, 3, ["pikachu", "squirtle", "bulbasaur"])
 	sim.summon_partner("player", "player_1", 5.0)
 	_step_collect(sim, 0.0, func() -> bool: return sim.units["player_1"].state != "entering")
 	var p = sim.units["player_1"]
 	var enemy = sim.get_active_unit("opponent")
-	enemy.position = p.position + Vector2(0, -120)   # 水枪射程内
+	enemy.position = p.position + Vector2(0, -120)  # Within water gun range
 	sim.swap_in("player", "player_2", false)
 	var mv: Dictionary = sim.config.move("shell_guard")
-	p.partner_time_left = 2.6   # > 2 秒，但再打一发水枪（≈2.35 秒）护卫就来不及
+	p.partner_time_left = 2.6  # More than 2 s, but one more water gun (about 2.35 s) would leave no time for the guard
 	p.action_cooldown = 0.0
 	_check(bool(sim._unit_ai._partner_last_call(sim, p, mv)), "setup: guard is at its last chance")
 	var evs := _step_collect(sim, 3.5)
@@ -189,9 +191,10 @@ func _test_guard_waits_for_entering_main(cfg) -> void:
 	_check(shield_tick >= 0 and return_tick > shield_tick, "guard shields the swapped-in main before the partner leaves (shield %d, returned %d)" % [shield_tick, return_tick])
 
 
-# heal / dash 伙伴：技能在剩约 2.05 秒时就绪，以前不算 last call → 先打普攻 → 技能拖到退场后；现在按最后机会先放技能。
+# Heal and dash become ready with about 2.05 s left; the partner uses them instead of a basic attack
+# that would delay them past its exit.
 func _test_last_chance_heal_and_dash(cfg) -> void:
-	# 妙蛙种子 heal_pulse：主战 90% HP（高于 ALLY_HEAL_HP，只有 last call 才会治疗）
+	# Bulbasaur's heal_pulse: at 90% HP, above ALLY_HEAL_HP, only a last chance heals
 	var sim = _partner_sim(cfg, 5, ["pikachu", "bulbasaur", "squirtle"])
 	sim.summon_partner("player", "player_1", 5.0)
 	_step_collect(sim, 0.0, func() -> bool: return sim.units["player_1"].state != "entering")
@@ -207,7 +210,7 @@ func _test_last_chance_heal_and_dash(cfg) -> void:
 	var return_tick := _first_tick(evs, "partner_returned", {"unit_id": "player_1"})
 	_check(String(cfg.move(heal_id).get("kind", "")) == "heal", "setup: bulbasaur partner skill is a heal (%s)" % heal_id)
 	_check(heal_tick >= 0 and return_tick > heal_tick, "heal partner heals before leaving when ready at 2.05 s (heal %d, returned %d)" % [heal_tick, return_tick])
-	# 小火龙 flame_dash：敌人贴身（edge < DASH_MIN_EDGE，只有 last call 才突进）
+	# Charmander's flame_dash: at contact, below DASH_MIN_EDGE, only a last chance dashes
 	sim = _partner_sim(cfg, 5, ["pikachu", "charmander", "squirtle"])
 	sim.summon_partner("player", "player_1", 5.0)
 	_step_collect(sim, 0.0, func() -> bool: return sim.units["player_1"].state != "entering")
@@ -225,7 +228,8 @@ func _test_last_chance_heal_and_dash(cfg) -> void:
 	_check(used_tick >= 0 and hit_tick >= used_tick and return_tick > hit_tick, "dash partner dashes before leaving when ready at 2.05 s (used %d, hit %d, returned %d)" % [used_tick, hit_tick, return_tick])
 
 
-# 1v1：player 用给定阵容，opponent 固定阵容；关战术 AI、等双方入场、双方不死，主战血量比例保持 ≈1。
+# 1v1 against a fixed team, without tactics AI, after the entrance, with units that cannot faint and
+# an active unit at about full HP.
 func _partner_sim(cfg, rng_seed: int, roster: Array):
 	var sim = BattleSim.new(cfg, rng_seed, {}, {"mode": "1v1", "seats": [
 		{"side": "player", "team": "A", "roster": roster},
@@ -246,7 +250,7 @@ func _partner_sim(cfg, rng_seed: int, roster: Array):
 	return sim
 
 
-# 推进 seconds 秒（或直到 until 返回 true，最多 10 秒），返回期间的事件。
+# Steps for some seconds, or up to 10 s until the callable returns true. Returns the events.
 func _step_collect(sim, seconds: float, until: Callable = Callable()) -> Array:
 	var evs: Array = []
 	var n := int(round((seconds if not until.is_valid() else 10.0) * float(sim.tick_rate)))

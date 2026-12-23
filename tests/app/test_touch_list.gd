@@ -1,36 +1,18 @@
 extends SceneTree
 
-# 触摸列表手势（scripts/ui_kit/touch_list.gd）的事件级测试：全部经 SubViewport.push_input 走真实 GUI 路由。
-# - 从条目中心 / 条目间空隙起滑都能滚到第 100 条；滑动中、滑动后都不触发条目
-# - 短点只触发一次（触摸 + 引擎的触摸→鼠标模拟、浏览器补发的鼠标事件都去重）
-# - 惯性滚动中按下只接住列表，惯性结束不触发条目
-# - 横向手势不误触起点或终点的卡片；超过阈值再拖回原处松手也不算点击
-# - 鼠标点击、滚轮、键盘焦点 + ui_accept 仍然可用；禁用条目发 item_rejected
-# 运行：godot --headless --path . -s res://tests/app/test_touch_list.gd
+# Touch list gestures (scripts/ui_kit/touch_list.gd) through the real GUI routing. A swipe from an
+# entry or a gap scrolls without selecting; a tap selects once despite emulated or late mouse
+# events; a press only catches a gliding list; sideways and returned drags are not taps; mouse,
+# wheel and keyboard still work; disabled entries emit item_rejected.
 
 const TouchList := preload("res://scripts/ui_kit/touch_list.gd")
 const UiStyle := preload("res://scripts/app/ui_style.gd")
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
 const VIEW := Vector2(720, 1280)
 const ROWS := 100
 const ROW_H := 120.0
 const GAP := 24.0
-
-
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
 
 
 var logger := CaptureLogger.new()
@@ -40,7 +22,7 @@ var vp: SubViewport
 var scroll: ScrollContainer
 var touch: Node
 var buttons: Array[Button] = []
-var presses: Dictionary = {}       # index -> 次数
+var presses: Dictionary = {}  # index -> number of presses
 var rejected: Array = []
 var now_ms := 100000
 
@@ -81,7 +63,7 @@ func _run() -> void:
 		quit(1)
 
 
-# 两列网格：每行两个按钮，行间 GAP 空隙；100 个条目
+# A grid of 100 buttons in two columns with gaps between the rows.
 func _build() -> void:
 	vp = SubViewport.new()
 	vp.size = Vector2i(VIEW)
@@ -138,10 +120,11 @@ func _center(b: Control) -> Vector2:
 	return b.get_global_rect().get_center()
 
 
-# ---------------------------------------------------------------- 输入辅助
+# --- Input helpers
 
 func _touch(pos: Vector2, pressed: bool, emulate_mouse: bool = true) -> void:
-	# 引擎的 emulate_mouse_from_touch 先发模拟鼠标（device = -1），再发触摸本身
+	# With emulate_mouse_from_touch the engine sends the emulated mouse event (device -1) before the
+	# touch
 	if emulate_mouse:
 		_mouse(pos, pressed, InputEvent.DEVICE_ID_EMULATION)
 	var ev := InputEventScreenTouch.new()
@@ -183,7 +166,7 @@ func _mouse_move(pos: Vector2, rel: Vector2, device: int = 0) -> void:
 	vp.push_input(ev, true)
 
 
-# 拖动：按下 → steps 步移动（每步 step_ms 毫秒）→ 松开；mode = "touch" | "mouse"
+# Drag: press, move in steps of step_ms, release. mode is "touch" or "mouse".
 func _drag(from: Vector2, to: Vector2, mode: String, steps: int = 8, step_ms: int = 40) -> void:
 	if mode == "touch":
 		_touch(from, true)
@@ -216,7 +199,7 @@ func _tap(pos: Vector2, mode: String = "touch") -> void:
 		_mouse(pos, false)
 
 
-# ---------------------------------------------------------------- 用例
+# --- Cases
 
 func _test_basics() -> void:
 	_check(TouchList.attach(scroll) == touch and TouchList.of(scroll) == touch, "attach is idempotent")
@@ -233,7 +216,7 @@ func _test_scroll_from_center_and_gap() -> void:
 	await _settle()
 	scroll.scroll_vertical = 0
 	await process_frame
-	# 从条目中心起滑：每次上推 700 像素，直到底部
+	# Swipe from the middle of an entry, 700 pixels at a time, to the bottom
 	var guard := 0
 	while scroll.scroll_vertical < int(touch._scroll_limit(1)) and guard < 40:
 		var start := _center(_visible_button_near(Vector2(180, 900)))
@@ -243,7 +226,7 @@ func _test_scroll_from_center_and_gap() -> void:
 	_check(scroll.scroll_vertical >= int(touch._scroll_limit(1)) - 1, "dragging from item centers reaches the end (%d / %d)" % [scroll.scroll_vertical, int(touch._scroll_limit(1))])
 	_check(_visible(buttons[ROWS - 1]), "item #100 is visible after scrolling")
 	_check(_total_presses() == 0, "no item fired while scrolling from centers (%s)" % [presses])
-	# 从空隙起滑（两列之间的竖缝）回到顶部
+	# Swipe from the gap between the columns back to the top
 	await _settle()
 	guard = 0
 	while scroll.scroll_vertical > 0 and guard < 40:
@@ -264,7 +247,7 @@ func _test_tap_once() -> void:
 	_tap(_center(b))
 	await process_frame
 	_check(int(presses.get(4, 0)) == 1 and _total_presses() == 1, "short touch tap fires exactly once (touch + emulated mouse) %s" % [presses])
-	# 小于阈值的抖动仍算点击
+	# A wobble below the threshold is still a tap
 	await _settle()
 	var c := _center(b)
 	var jitter: float = touch.tap_slop() * 0.5
@@ -275,13 +258,13 @@ func _test_tap_once() -> void:
 	_touch(c + Vector2(jitter, -jitter * 0.5), false)
 	await process_frame
 	_check(int(presses.get(4, 0)) == 1, "tap with jitter below slop still fires once")
-	# 只有触摸、没有模拟鼠标（部分浏览器 / 设置）也能点
+	# Touch without an emulated mouse, as in some browsers, also taps
 	await _settle()
 	_touch(c, true, false)
 	now_ms += 50
 	_touch(c, false, false)
 	_check(int(presses.get(4, 0)) == 1, "touch without mouse emulation fires once")
-	# 浏览器在触摸结束后补发的兼容鼠标事件（device 0）不再触发
+	# The compatibility mouse event a browser sends after the touch (device 0) triggers nothing
 	_mouse(c, true)
 	_mouse(c, false)
 	_check(int(presses.get(4, 0)) == 1, "browser compatibility mouse click after a touch is deduped")
@@ -295,7 +278,7 @@ func _test_scroll_cancels_tap() -> void:
 	var b := buttons[6]
 	var c := _center(b)
 	var slop: float = touch.tap_slop()
-	# 纵向超过阈值后拖回原处松手：已归滚动，不算点击
+	# Past the vertical threshold it is a scroll, even when dragged back before the release
 	_touch(c, true)
 	now_ms += 40
 	_touch_move(c + Vector2(0, -slop * 3.0), Vector2(0, -slop * 3.0))
@@ -306,7 +289,7 @@ func _test_scroll_cancels_tap() -> void:
 	_touch(c, false)
 	await process_frame
 	_check(_total_presses() == 0, "drag beyond slop then back does not fire")
-	# 滚动过程中松开在另一个条目上也不触发
+	# Releasing over another entry while scrolling triggers nothing
 	await _settle()
 	_drag(_center(buttons[8]), _center(buttons[8]) + Vector2(0, -260), "touch", 6, 150)
 	await process_frame
@@ -335,13 +318,13 @@ func _test_fling() -> void:
 	scroll.scroll_vertical = 0
 	await process_frame
 	var start := _center(buttons[12])
-	# 快速上划（8 步 × 10ms 共 400 像素）后松手 → 惯性
+	# A fast swipe (400 pixels in 80 ms) glides on
 	_drag(start, start - Vector2(0, 400), "touch", 8, 10)
 	_check(touch.is_flinging(), "fast swipe starts inertia")
 	var after_release := scroll.scroll_vertical
 	touch.step_inertia(0.05)
 	_check(scroll.scroll_vertical > after_release, "inertia keeps scrolling (%d -> %d)" % [after_release, scroll.scroll_vertical])
-	# 惯性中按下：只接住列表，不触发
+	# A press during the glide only catches the list
 	var under := _visible_button_near(Vector2(180, 600))
 	var idx := buttons.find(under)
 	now_ms += 200
@@ -349,7 +332,7 @@ func _test_fling() -> void:
 	await process_frame
 	_check(not touch.is_flinging(), "touch during inertia stops the list")
 	_check(_total_presses() == 0, "touch that catches inertia does not fire item %d" % idx)
-	# 再次快速上划，让惯性自然结束：结束时不触发任何条目
+	# Swipe again and let the glide end by itself: no entry triggers
 	await _settle()
 	start = _center(_visible_button_near(Vector2(180, 900)))
 	_drag(start, start - Vector2(0, 300), "touch", 6, 10)
@@ -364,12 +347,12 @@ func _test_fling() -> void:
 	_check(not touch.is_flinging() and bool(ended[0]), "inertia ends by itself and emits scroll_ended (%d steps)" % steps)
 	await _frames(2)
 	_check(_total_presses() == 0, "inertia ending does not fire the item under the finger's last position")
-	# 惯性停止后正常轻点可以打开
+	# After the glide a tap works
 	await _settle()
 	var b := _visible_button_near(Vector2(540, 600))
 	_tap(_center(b))
 	_check(int(presses.get(buttons.find(b), 0)) == 1, "tap after inertia stopped works")
-	# 惯性也会被真实帧推进（_process）
+	# Real frames (_process) also advance the glide
 	await _settle()
 	start = _center(_visible_button_near(Vector2(180, 900)))
 	_drag(start, start - Vector2(0, 300), "touch", 6, 10)
@@ -387,11 +370,11 @@ func _test_mouse_and_wheel() -> void:
 	_tap(_center(b), "mouse")
 	_check(int(presses.get(2, 0)) == 1 and _total_presses() == 1, "mouse click fires once")
 	await _settle()
-	# 鼠标拖动也能滚动（桌面 / 只发鼠标的浏览器）
+	# A mouse drag scrolls too, for desktops and browsers that send only mouse events
 	_drag(_center(buttons[6]), _center(buttons[6]) - Vector2(0, 400), "mouse", 8, 200)
 	await process_frame
 	_check(scroll.scroll_vertical > 300 and _total_presses() == 0, "mouse drag scrolls without firing (%d)" % scroll.scroll_vertical)
-	# 滚轮仍由 ScrollContainer 处理
+	# The ScrollContainer still handles the wheel
 	await _settle()
 	var y0 := scroll.scroll_vertical
 	var p := _center(_visible_button_near(Vector2(180, 600)))
@@ -435,7 +418,7 @@ func _test_disabled_and_dedupe() -> void:
 	_tap(_center(b))
 	_check(_total_presses() == 0 and rejected.size() == 1 and rejected[0] == b, "disabled item: no press, item_rejected once")
 	b.disabled = false
-	# 第二根手指在第一根按住时按下：忽略
+	# A second finger is ignored while the first is down
 	await _settle()
 	var c0 := _center(buttons[0])
 	var c1 := _center(buttons[1])
@@ -451,7 +434,7 @@ func _test_disabled_and_dedupe() -> void:
 	now_ms += 50
 	_touch(c0, false)
 	_check(int(presses.get(0, 0)) == 1 and int(presses.get(1, 0)) == 0, "second finger ignored, first tap fires once (%s)" % [presses])
-	# 触摸被系统取消（来电、手势）：不触发
+	# A touch cancelled by the system triggers nothing
 	await _settle()
 	_touch(c0, true, false)
 	var cancel := InputEventScreenTouch.new()
@@ -461,14 +444,14 @@ func _test_disabled_and_dedupe() -> void:
 	cancel.position = c0
 	vp.push_input(cancel, true)
 	_check(_total_presses() == 0 and touch.phase == TouchList.Phase.IDLE, "canceled touch does not fire")
-	# 列表隐藏时手势复位
+	# Hiding the list resets the gesture
 	await _settle()
 	_touch(c0, true, false)
 	scroll.visible = false
 	scroll.visible = true
 	_touch(c0, false, false)
 	_check(_total_presses() == 0, "hiding the list mid-press cancels the tap")
-	# 已释放的条目被跳过
+	# Freed entries are skipped
 	await _settle()
 	var tmp := UiStyle.make_button("x", UiStyle.DIM, 24, 60)
 	scroll.get_child(0).add_child(tmp)
@@ -498,8 +481,6 @@ func _test_slop_scaling() -> void:
 	_check(is_equal_approx(touch.tap_slop(), 33.0), "slop override for tests")
 	touch.slop_override = -1.0
 
-
-# ---------------------------------------------------------------- 辅助
 
 func _visible(c: Control) -> bool:
 	var r := c.get_global_rect()

@@ -1,9 +1,10 @@
 extends SceneTree
 
-# 道馆场地规则（scripts/battle/gym_rules.gd、scripts/view/gym_view.gd）：
+# Gym field rules (scripts/battle/gym_rules.gd, scripts/view/gym_view.gd):
 #   godot --headless --path . -s res://tests/battle/test_gym_rules.gd
-# 覆盖：普通对战没有 gym 字段；同一种子两次逐位相同；每种规则都会预告再发生；
-# 对两边公平（位置、方向左右对称）；涨潮时没有伙伴泡在水里；画面能跟着快照画完整场，没有报错。
+# normal matches have no gym field, equal seeds match exactly, every rule is announced before it
+# acts, both sides are treated alike, high tide never leaves a creature in the water, and the view
+# can draw a whole match from snapshots without errors.
 
 const BC := preload("res://scripts/battle/battle_config.gd")
 const BS := preload("res://scripts/battle/battle_sim.gd")
@@ -97,7 +98,7 @@ func _test_rule(kind: String) -> void:
 		at = next
 
 
-# 镜像端只靠快照和事件把整场画完，两边视角都画。
+# A mirror draws the whole match from snapshots and events alone, from both perspectives.
 func _test_screen(kind: String) -> void:
 	var host = _sim(kind, 2)
 	var mirror = BS.new(host.config)

@@ -1,12 +1,12 @@
 extends SceneTree
 
-# 双人冒险决胜战支援（docs/coop_duel_adventure.md）：
-# 1. 核心：客串单位不算本席位队员；支援护盾 / 宝可梦助战花支援方自己的球；伙伴在场、冷却、倒下、球不够被拒；
-#    客串伙伴不会被提升为主战；快照往返保留客串单位与支援球；
-# 2. 确定性：带客串单位的本地对局，支援在同一 tick 生效时客户端与服务端逐秒指纹一致；
-# 3. 房间：决胜战把失败方阵容作为客串单位；失败方的支援排期并转发给本地运行的幸存者，双方在同一 tick 生效；
-#    幸存者在服务端模式时立即生效；转发错过生效 tick 时幸存者拒绝本地运行，服务端改回权威模式并让支援生效；
-#    幸存者本人与第一轮不能发支援。
+# Support in the deciding co-op duel (docs/coop_duel_adventure.md):
+# - core: guests are not members of the seat, support costs the supporter's own balls, is refused
+#   when a partner is out, cooling down, fainted or too expensive, and a guest is never promoted;
+# - determinism: client and server fingerprints agree when support lands on the same tick;
+# - room: the loser's team joins as guests, and support is scheduled and relayed to the survivor. It
+#   applies at once in server mode; a relay that comes too late returns the lane to the server.
+# Neither the survivor nor a round 1 player can send support.
 
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
@@ -82,7 +82,7 @@ func _test_core() -> void:
 	_check(guests.size() == 3 and not (sim.teams["player"] as Array).has(guests[0]), "guests are built but not team members")
 	_check(sim.support.has("player") and not sim.support.has("opponent"), "only the supported side has a support meter")
 	_check(sim.get_bench_units("player").all(func(u): return not guests.has(u.id)), "guests are not swappable bench units")
-	# 评审 B1：换人牌不能把客串单位换上场
+	# A swap card must not bring a guest onto the field
 	var swap_seen := false
 	for card in sim.get_hand("player"):
 		if str((card as Dictionary).get("kind", "")) == "swap":
@@ -110,11 +110,11 @@ func _test_core() -> void:
 	sim.drain_events()
 	_until(sim, func(): return str(sim.partner["player"]) == "", 400)
 	_check(sim.units[guests[0]].partner_cooldown > 0.0 and str(sim.can_support("player", "partner", guests[0])["reason"]) in ["cooldown", "insufficient_pokeballs"], "guest goes on recall cooldown")
-	# 快照往返
+	# Snapshot round trip
 	var mirror = BattleSim.new(cfg, 1)
 	mirror.load_snapshot(Serde.decode(JSON.parse_string(Serde.to_json(sim.snapshot("")))))
 	_check((mirror.guests.get("player", []) as Array) == guests and int(mirror.support["player"]["pokeballs"]) == int(sim.support["player"]["pokeballs"]) and mirror.units.has(guests[2]), "snapshot keeps guests and the support meter")
-	# 幸存者全队倒下：客串伙伴不顶上，对局结束
+	# When the survivor's team falls, a guest partner does not take over and the match ends
 	var end_sim = BattleSim.new(cfg, 6, {"player": 1, "opponent": 2}, _match())
 	_until(end_sim, func(): return end_sim.get_active_unit("player") != null and end_sim.get_active_unit("player").state != "entering")
 	end_sim.support["player"]["pokeballs"] = 5
@@ -126,7 +126,8 @@ func _test_core() -> void:
 	_check(end_sim.is_over and end_sim.winner_team == "B", "a guest partner does not keep a wiped team alive")
 
 
-# 客户端路径（JSON 往返的 spec）与服务端路径在同一 tick 生效支援，逐秒指纹一致
+# Client path (spec through JSON) and server path apply support on the same tick and agree every
+# second.
 func _test_lockstep() -> void:
 	var spec := CoopLane.make_spec(424242, {"player": 11, "opponent": 12}, _match(), "default", "")
 	var lane = BattleRunner.new(BattleSimFactory.create)
@@ -144,7 +145,7 @@ func _test_lockstep() -> void:
 			hashes[client.tick] = client.state_hash()
 		if plan.has(client.tick):
 			client.play_support("player", plan[client.tick][0], plan[client.tick][1])
-		# 支援方策略：能召就召，否则队友残血时上护盾；排在 30 tick 之后生效
+		# Supporter: summon when possible, else shield a low ally; takes effect 30 ticks later
 		if client.tick % 20 == 0:
 			var want: Array = []
 			for g in guests:
@@ -169,7 +170,7 @@ func _test_lockstep() -> void:
 	_check(server.is_over == client.is_over and server.winner == client.winner, "same result with supports")
 
 
-# ---------------------------------------------------------------- 房间
+# --- Room
 
 func _make_decider(caps0: Array) -> Dictionary:
 	var room = Room.new("sup", {"countdown_seconds": 0.1, "coop_intro_seconds": 0.0}, null, BattleSimFactory.create, 0.0, "coop_pve")
@@ -187,7 +188,7 @@ func _make_decider(caps0: Array) -> Dictionary:
 	while room.state != "playing" and at < 2.0:
 		at += 0.05
 		room.tick(0.05, at)
-	# 第一轮一胜一败：s0 胜、s1 败 → 决胜战
+	# A split first round (s0 wins, s1 loses) leads to the deciding duel
 	room.coop_outcomes = {"s0": "win", "s1": "lose"}
 	room.coop_active.clear()
 	room._check_coop_round(at)
@@ -213,7 +214,7 @@ func _test_room() -> void:
 	_check(start0.has("lane") and not start1.has("lane") and bool(start1.get("spectating", false)), "survivor runs locally, loser watches")
 	var wire: Dictionary = start0["lane"]
 	_check(((wire["match"]["seats"][0] as Dictionary).get("guests", []) as Array) == LOSER, "lane spec carries the guests")
-	# 幸存者客户端
+	# The survivor's client
 	var client = CoopLane.build(cfg, CoopLane.from_wire(wire))
 	var pending := {}
 	var now: float = p.now
@@ -232,7 +233,7 @@ func _test_room() -> void:
 		now += 0.05
 		var h_tick := -1
 		var h := ""
-		for k in 2:   # 0.05 s ≈ 1.5 tick；每帧推 1–2 tick
+		for k in 2:  # 0.05 s is about 1.5 ticks, so a frame steps 1 or 2
 			if k == 1 and frame % 2 == 0:
 				break
 			client.step()
@@ -267,12 +268,13 @@ func _test_room() -> void:
 			if str(e.get("type", "")) == "support_used":
 				used_events.append(e)
 	_check(used_events.size() == 1, "loser sees the support take effect")
-	# 幸存者与非决胜战不能发支援
+	# The survivor cannot send support
 	room.handle_message("s0", {"t": "support", "seq": 6, "kind": "shield"}, now)
 	_check(str(p.c0.of_type("ack").filter(func(a): return int(a["seq"]) == 6)[0]["reason"]) == "not_supporting", "survivor cannot support itself")
 	room.handle_message("s1", {"t": "support", "seq": 7, "kind": "partner", "unit_id": "player_0"}, now)
 	_check(str(p.c1.of_type("ack").filter(func(a): return int(a["seq"]) == 7)[0]["reason"]) == "not_guest", "support can only send the loser's own Pokémon")
-	# 转发错过生效 tick → 幸存者拒绝 → 服务端改回权威模式并让支援生效
+	# A relay past its tick is refused by the survivor; the server takes over and applies the
+	# support
 	var balls_before: int = int(lane_sim.support["player"]["pokeballs"])
 	lane_sim.support["player"]["pokeballs"] = maxi(balls_before, 2)
 	room.handle_message("s1", {"t": "support", "seq": 8, "kind": "shield"}, now)
@@ -289,7 +291,7 @@ func _test_room() -> void:
 					dup += 1
 	_check(dup == 0, "support applied on fallback is not re-sent after the snapshot (%d)" % dup)
 
-	# 幸存者没有本地能力：支援立即在服务端生效
+	# Without a local lane, support applies on the server at once
 	var q := _make_decider([])
 	var qroom = q.room
 	var qnow: float = q.now
@@ -304,7 +306,7 @@ func _test_room() -> void:
 	var qsim = qroom.coop_runners["s0"].sim
 	_check(qsim.get_active_unit("player") != null and qsim.get_active_unit("player").has_shield(), "server-mode lane applies support at once")
 
-	# 第一轮不能支援
+	# No support in round 1
 	var r_room = Room.new("sup2", {"countdown_seconds": 0.1, "coop_intro_seconds": 0.0}, null, BattleSimFactory.create, 0.0, "coop_pve")
 	r_room.catalog = Catalog.new()
 	r_room.setup_coop("normal", SURVIVOR.duplicate())

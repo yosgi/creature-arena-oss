@@ -1,7 +1,5 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const SaveStore := preload("res://scripts/progress/save_store.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
@@ -10,12 +8,6 @@ const Loc := preload("res://scripts/i18n/loc.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 
 var cfg
-var failures := 0
-
-func check(ok: bool, message: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", message)
 
 func _initialize() -> void:
 	cfg = BattleConfig.load_default()
@@ -39,9 +31,7 @@ func _initialize() -> void:
 	check(restored.unlocked.has("zubat") and restored.team == old.team and restored.online_team == old.online_team, "older Zubat unlock and both team orders survive")
 	_test_battle()
 	_test_dodge_and_counter()
-	if failures == 0:
-		print("PASS test_johto_crobat")
-	quit(failures)
+	finish("test_johto_crobat")
 
 func _test_battle() -> void:
 	var sim = BattleSim.new(cfg, 16911, {}, {"mode":"1v1","seats":[

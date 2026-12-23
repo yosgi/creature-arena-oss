@@ -1,9 +1,8 @@
 extends SceneTree
 
-# v7 个性数据校验器（docs/v7_unite_contract.md 第 8 节）。
-# STRICT = false（分批进行中）：只对 audit.implemented = true 的形态做完整性检查，骨架形态（implemented = false）
-# 只计数报告；STRICT = true（全部批次完成后由主 Agent 打开）：前 44 条进化线的 101 个形态都必须实现。
-# 结构性检查（定位、来源、姿态、数值限幅、引用存在、合并无问题）对所有形态始终生效。
+# Validates data/identity (docs/v7_unite_contract.md, section 8). Structural checks (role, sources,
+# stance, limits, references, merge issues) cover every form. With STRICT every expected form must
+# also have audit.implemented; without it unfinished forms are only counted.
 #   godot --headless --path . -s res://tests/creatures/test_identity_data.gd
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
@@ -15,10 +14,10 @@ const ContentIndex := preload("res://scripts/progress/content_index.gd")
 
 const STRICT := true
 const EXPECTED_FAMILIES := 44
-# 前 100 号形态 + 顽皮雷弹（#101）：它是霹雳电球线（前 44 条之一）的第二形态，按同一份严格合同审核
+# The first 100 forms plus Electrode, the second form of a family that starts among them
 const EXPECTED_FORMS := 101
 const BATCHES: Array[String] = ["a", "b", "c", "d"]
-# 定位由主 Agent 按提案固定（内容 Agent 不得改动）。
+# The agreed role of each family; changing a role is a design decision, not a content fix.
 const ROLE_TABLE := {
 	"bulbasaur": "attacker", "charmander": "all_rounder", "squirtle": "defender", "caterpie": "supporter", "weedle": "speedster",
 	"pidgey": "speedster", "rattata": "speedster", "spearow": "speedster", "ekans": "all_rounder", "pikachu": "attacker",
@@ -32,15 +31,15 @@ const ROLE_TABLE := {
 }
 const AI_KEYS: Array[String] = ["aggression", "flank_bias", "strafe_bias", "retreat_hp_ratio", "chase_seconds", "guard_bias", "kite_bias",
 	"commit_seconds", "react_min", "react_max", "misread_chance",
-	# 引擎战术包的细项（roles.json role_profiles 有缺省值，形态可覆盖）
+	# Engine tactics keys: role_profiles in roles.json has the defaults and a form may override them
 	"kite_step_px", "kite_cooldown", "kite_budget", "kite_window", "wait_patience", "disengage_seconds", "threat_margin",
 	"retreat_seconds", "trade_margin", "intercept_radius", "escort_px"]
 const FORM_FIELDS: Array[String] = ["stage", "role_source", "source_url", "source_note", "stance", "identity_key", "preferred_range",
 	"action_interval_multiplier", "move_speed_multiplier", "stat_mult", "ai_profile", "moves", "signature", "partner_skill",
 	"move_tuning", "vfx", "sfx", "audit", "weakness_key"]
-# 预警无基础伤害（base_damage_scale = 0，如地震）的绝招由每次造成伤害的脉冲触发 signature_hit（UltimatePatterns.pulse），
-# 一次施放可能触发多次。只允许下列规则搭配这类绝招，且 ICD 必须盖过整段脉冲窗口（每次施放只触发一次）；
-# 新增组合需评审后加入此表。地震：三次冲击间隔 0.9 秒，首末冲击相距 1.8 秒。
+# A signature whose telegraph deals no damage (base_damage_scale = 0) triggers signature_hit on
+# every damaging pulse, so possibly several times per cast. Only the rules below may be combined
+# with one, and their cooldown must outlast all pulses. Earthquake's three shocks span 1.8 s.
 const ZERO_BASE_SIGNATURE_HIT_ALLOWED := {
 	"nidoran-m:quake_follow": 1.8,
 	"bulbasaur:frenzy_mark": 1.2, # Three root strikes with a 0.6 s interval.
@@ -104,7 +103,7 @@ func _read(path: String) -> Dictionary:
 	return v if v is Dictionary else {}
 
 
-# ---------------------------------------------------------------- roles.json
+# --- roles.json
 
 func _test_roles(roles: Dictionary) -> void:
 	var rp: Dictionary = roles.get("role_profiles", {})
@@ -135,9 +134,10 @@ func _test_roles(roles: Dictionary) -> void:
 			_check(IdentityRules.TEMP_FLAGS.has(String(k)), "temp_stance %s flag %s known" % [t, k])
 
 
-# ---------------------------------------------------------------- signature_hit × 绝招机制
+# --- signature_hit against signature mechanics
 
-# 全部进化线（含 101–151 扩展）：带 signature_hit 规则的形态，其实际绝招若预警无基础伤害，必须在白名单内且 ICD 足够长。
+# Every family: a form with a signature_hit rule and a damageless telegraph must be allowed above
+# and have a long enough cooldown.
 func _test_signature_hit_patterns() -> void:
 	var seen := 0
 	var allowed_seen := {}
@@ -169,7 +169,7 @@ func _test_signature_hit_patterns() -> void:
 		_check(allowed_seen.has(key), "allowlisted %s still pairs signature_hit with a zero-base-damage ultimate (stale entry otherwise)" % key)
 
 
-# ---------------------------------------------------------------- 进化线 / 形态
+# --- Families and forms
 
 func _test_families() -> Dictionary:
 	var stats := {"forms": 0, "implemented": 0, "skeleton": 0}
@@ -179,7 +179,7 @@ func _test_families() -> Dictionary:
 	# additional Gen 1 role/stance baselines have their own roster test.
 	var ids := IdentityData.family_ids().slice(0, EXPECTED_FAMILIES)
 	_check(ids.size() == EXPECTED_FAMILIES, "%d families listed and loaded (%d)" % [EXPECTED_FAMILIES, ids.size()])
-	# 规则签名：family -> [签名]（只统计有规则的进化线）
+	# Rule signatures: family -> [signature], only for families with rules
 	var sigs := {}
 	var sig_owner := {}
 	for fid in ids:
@@ -214,7 +214,7 @@ func _test_families() -> Dictionary:
 			else:
 				stats["skeleton"] = int(stats["skeleton"]) + 1
 			_test_form(fid, form_id, e, fam, creature, prev_forms.duplicate(), implemented)
-		# 规则检查（任何写出的规则都校验）
+		# Every written rule is checked
 		for key in identities:
 			_test_identity(fid, String(key), identities[key], fam)
 		var mine: Array = []
@@ -253,7 +253,7 @@ func _test_form(fid: String, form_id: String, e: Dictionary, fam: Dictionary, cr
 	for k in ["design", "implemented", "auto_verified", "phone_verified"]:
 		_check(audit.has(k), "%s audit.%s" % [where, k])
 	_check(typeof(audit.get("phone_verified")) == TYPE_BOOL, "%s phone_verified is a bool (manual only)" % where)
-	# 数值限幅
+	# Numeric limits
 	for k in (e.get("stat_mult", {}) as Dictionary):
 		var v := float(e["stat_mult"][k])
 		_check(["hp", "attack", "defense", "speed"].has(String(k)) and v >= STAT_RANGE.x and v <= STAT_RANGE.y, "%s stat_mult.%s in range" % [where, k])
@@ -263,7 +263,7 @@ func _test_form(fid: String, form_id: String, e: Dictionary, fam: Dictionary, cr
 		_check(float(e["move_speed_multiplier"]) >= SPEED_RANGE.x and float(e["move_speed_multiplier"]) <= SPEED_RANGE.y, "%s move_speed_multiplier in range" % where)
 	for k in (e.get("ai_profile", {}) as Dictionary):
 		_check(AI_KEYS.has(String(k)), "%s ai_profile key %s known" % [where, k])
-	# 招式：存在、可学（canon learners 含本形态或前一阶段）
+	# Moves exist and are learnable by this form or an earlier stage
 	var picks: Array = []
 	if e.get("moves") is Array:
 		_check((e["moves"] as Array).size() == 2, "%s overrides exactly two basic moves" % where)
@@ -287,7 +287,7 @@ func _test_form(fid: String, form_id: String, e: Dictionary, fam: Dictionary, cr
 			_check(ok, "%s can learn %s (or via pre-evolution)" % [where, mid])
 	if e.has("signature"):
 		_check(String(_cfg.move(String(e["signature"])).get("kind", "")) == "signature", "%s signature is a signature move" % where)
-	# vfx / sfx 引用
+	# vfx and sfx references
 	var vfx := String(e.get("vfx", ""))
 	if vfx != "":
 		_check((fam.get("vfx_profiles", {}) as Dictionary).has(vfx) or _vfx_global.has(vfx), "%s vfx %s exists" % [where, vfx])
@@ -299,7 +299,7 @@ func _test_form(fid: String, form_id: String, e: Dictionary, fam: Dictionary, cr
 		_check((fam.get("identities", {}) as Dictionary).has(key), "%s identity_key %s defined" % [where, key])
 	if not implemented and not STRICT:
 		return
-	# ---- 已实现（或 STRICT）：不能是占位
+	# --- Implemented forms must not be placeholders
 	var ident: Dictionary = (fam.get("identities", {}) as Dictionary).get(key, {})
 	_check(key != "", "%s has identity_key" % where)
 	_check(not (ident.get("rules", []) as Array).is_empty(), "%s identity has at least one rule" % where)
@@ -307,7 +307,7 @@ func _test_form(fid: String, form_id: String, e: Dictionary, fam: Dictionary, cr
 	var av := String(audit.get("auto_verified", ""))
 	_check(av != "" and FileAccess.file_exists("res://" + av), "%s auto_verified points to an existing test (%s)" % [where, av])
 	_check(vfx != "" and sfx != "", "%s has vfx and sfx" % where)
-	# 两小技能规则（合并后的实际配招）
+	# The two-small-moves rule on the merged move set
 	var u := BattleUnit.new()
 	u.setup("v", "player", 0, fid, creature)
 	u.apply_stage(creature, int(e.get("stage", 1)))
@@ -320,7 +320,7 @@ func _test_form(fid: String, form_id: String, e: Dictionary, fam: Dictionary, cr
 	_check(u.move_ids.size() == 2 and damaging, "%s has a damaging basic move" % where)
 	_check(not (kinds.count("melee") == 2 or kinds.count("projectile") == 2), "%s basic moves are not both melee / both projectile (%s)" % [where, kinds])
 	_check(u.form_id == form_id and u.identity_key == key and u.role == String(fam.get("role", "")), "%s merged into the battle unit" % where)
-	# 文案
+	# Texts
 	var tb: Dictionary = _texts.get(String(fam.get("batch", "")), {})
 	var en: Dictionary = tb.get("en", {})
 	var zh: Dictionary = tb.get("zh_CN", {})

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 const BC := preload("res://scripts/battle/battle_config.gd")
 const BS := preload("res://scripts/battle/battle_sim.gd")
 const UA := preload("res://scripts/battle/unit_ai.gd")
@@ -8,8 +8,6 @@ const SL := preload("res://scripts/view/sprite_library.gd")
 const VL := preload("res://scripts/view/vfx_library.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 var cfg
-var checks := 0
-var failures: Array[String] = []
 func _initialize() -> void:
 	cfg = BC.load_default()
 	check(cfg.merge_issues.is_empty(), "all Johto content merges without fallback")
@@ -17,15 +15,7 @@ func _initialize() -> void:
 	_test_pursuit_combo()
 	_test_bounded_dash()
 	_test_rage_and_partner()
-	if failures.is_empty():
-		print("PASS test_johto_totodile: %d checks" % checks)
-		quit(0)
-	else:
-		for why in failures: printerr("FAIL: ", why)
-		quit(1)
-func check(ok: bool, why: String) -> void:
-	checks += 1
-	if not ok: failures.append(why)
+	finish("test_johto_totodile")
 func duel():
 	var sim = BS.new(cfg,15801,{}, {"mode":"1v1", "seats":[
 		{"side":"player", "roster":["totodile", "cyndaquil", "chikorita"]},

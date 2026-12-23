@@ -1,11 +1,11 @@
 extends SceneTree
 
-# 冒险合作挑战的 2v1（两名训练家 a1 / a2 对一只首领 b1）与伙伴牌开关（match.partner_cards）：
-# 1. 席位：mode 2v1 只有 a1 / a2 / b1 三席，按队伍结算，other_side 都指向 b1；
-# 2. 伙伴牌：关掉时三席手里都没有伙伴牌，打不出、抽不到；快照下发开关，客户端镜像补常驻牌时也不补；
-#    缺省（旧房间）照常有伙伴牌；
-# 3. 场上上限：三席都交给战术 AI 打满一段，每席同时在场最多一只（没有助战伙伴）；
-# 4. HUD：每位观察者的换人候选只来自自己的队伍；状态卡三张（我方、队友、首领）；卡牌里没有伙伴牌。
+# A 2v1 boss fight (trainers a1 and a2 against boss b1) and the match.partner_cards switch:
+# - mode 2v1 has exactly three seats, settles by team, and other_side always points at b1;
+# - with partner cards off no seat holds, draws or plays one, and a snapshot mirror adds none back;
+# by default they exist;
+# - under tactics AI each seat has at most one unit on the field;
+# - each viewer's HUD offers only the own team for swaps, three status cards and no partner card.
 #   godot --headless --path . -s res://tests/battle/test_coop_boss_2v1.gd
 
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
@@ -67,7 +67,7 @@ func _test_seats() -> void:
 	_check(sim.other_side("a1") == "b1" and sim.other_side("a2") == "b1" and sim.other_side("b1") == "a1", "other_side points at the boss")
 	_check(sim.enemy_sides("b1") == ["a1", "a2"], "boss fights both trainers")
 	_check(TeamView.is_team_mode(sim), "TeamView treats 2v1 as team mode")
-	# 1v1 / 2v2 不受影响
+	# 1v1 and 2v2 are unaffected
 	var old = BattleSim.new(cfg, 1)
 	_check(not old.is_team_mode() and old.partner_cards_enabled, "1v1 default unchanged")
 
@@ -80,7 +80,7 @@ func _test_partner_switch() -> void:
 	var target: String = off.sim.get_bench_units("a1")[0].id
 	var check: Dictionary = off.sim.can_play_card("a1", "a1_partner", {"unit_id": target})
 	_check(not bool(check.ok), "partner card rejected when disabled")
-	# 快照往返：开关跟着下发，客户端镜像补常驻牌时不补伙伴牌
+	# The switch travels with the snapshot, so the mirror adds no partner card
 	for side in ["a1", "a2"]:
 		var snap = Serde.from_json(Serde.to_json(off.snapshot_for(side)))
 		_check(snap.get("partner_cards", true) == false, "snapshot carries partner_cards=false")
@@ -89,7 +89,7 @@ func _test_partner_switch() -> void:
 		_check(not mirror.partner_cards_enabled, "mirror keeps the switch")
 		_check(not _kinds(mirror, side).has("partner"), "mirror hand for %s has no partner card" % side)
 		_check(_kinds(mirror, side).has("swap"), "mirror hand for %s keeps swap" % side)
-	# 缺省：照常有伙伴牌
+	# By default partner cards exist
 	var on = _runner()
 	_check(_kinds(on.sim, "a1").has("partner"), "partner card present by default")
 

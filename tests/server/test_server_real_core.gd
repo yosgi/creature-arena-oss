@@ -1,9 +1,8 @@
 extends "res://tests/server/test_server_rooms.gd"
 
-# 用真实 BattleSim 跑服务端端到端主流程（1v1 旧流程 + 2v2 四席位 + coop_pve 双人合作随机挑战）：建房 / 加入 / 准备 / 倒计时 / 开战、
-# 快照与事件的席位隐私、出牌 ack 与重复 seq 幂等、非法出牌、限流、断线暂停与重连、弃权。
-# 战斗核心缺少 v2 接口时服务端拒绝启动，本测试判失败（而不是静默跳过）。
-# 运行：godot --headless --path . -s res://tests/server/test_server_real_core.gd
+# The server's main flow with the real BattleSim, for 1v1, 2v2 and coop_pve: rooms, start, private
+# snapshots and events, plays and their idempotence, limits, pause, reconnect and forfeit. The
+# server refuses to start when the core lacks its interface, which fails this suite.
 
 const RealFactory := preload("res://server/battle_sim_factory.gd")
 const CoopLaneRef := preload("res://scripts/battle/coop_lane.gd")
@@ -32,8 +31,8 @@ func _run() -> void:
 	_finish()
 
 
-# 真实核心 2v2（契约 1 节 match 参数）：四席位建房 → 入房 → 准备 → 开战 → 出牌 → 手牌隔离 → 离开判负。
-# 核心未实现 match 时判失败（2v2 房间会被拒绝为 mode_unavailable）。
+# 2v2 on the real core. Fails when the core has no match support, since the room would be refused as
+# mode_unavailable.
 func _test_real_2v2() -> void:
 	_check(RealFactory.supports_match(), "real core supports match / team API (2v2)")
 	if not RealFactory.supports_match():
@@ -62,7 +61,7 @@ func _test_real_2v2() -> void:
 	_check(started, "real core: all four seats start and get snapshots")
 	if not started:
 		return
-	# 战斗内容指纹：start.config_hash 与 /healthz 的 config_hash 都等于服务端 BattleConfig 指纹（含招式库）
+	# start.config_hash and /healthz both equal the BattleConfig fingerprint, moves included
 	var local_hash: String = RealFactory._get_config().fingerprint()
 	var start_msg: Dictionary = {}
 	for m in (ws["s0"] as WsClient).inbox:
@@ -72,7 +71,7 @@ func _test_real_2v2() -> void:
 	_check(local_hash.length() == 16 and str(start_msg.get("config_hash", "")) == local_hash, "real core: start carries config_hash %s (got %s)" % [local_hash, start_msg.get("config_hash", "")])
 	var health := await _http(HTTP_A, "GET", "/healthz")
 	_check(str((health["json"] as Dictionary).get("config_hash", "")) == local_hash, "real core: /healthz reports config_hash")
-	# 手牌隔离：每席位有自己的手牌，与其他席位不相交，其他席位的卡 id 不出现在自己的快照里
+	# Every seat has its own hand, and no other seat's card id appears in its snapshot
 	var hands := {}
 	for n in ws:
 		var st: Dictionary = (ws[n] as WsClient).last_snapshot().get("state", {})
@@ -95,7 +94,7 @@ func _test_real_2v2() -> void:
 			if str(e.get("type", "")) in ["card_drawn", "signature_ready"] and str(e.get("side", "")) != str(side_of[n]) and e.has("card"):
 				ev_leak = true
 	_check(not ev_leak, "real core 2v2: no other seat's private card fields in events")
-	# 每席位出一张牌：都得到 ack（是否成功取决于核心规则）
+	# One play per seat: each is acknowledged, accepted or not
 	for n in ws:
 		var w: WsClient = ws[n]
 		var card := _pick_card(w.last_snapshot()["state"].get("hand", []), ["shield", "terrain", "swap", "evolve", "partner", "signature"])
@@ -107,7 +106,7 @@ func _test_real_2v2() -> void:
 			oks += 1
 	print("real core 2v2 play acks ok: %d/4" % oks)
 	_check(acked, "real core 2v2: every seat's play_card acked")
-	# 抢队友的牌被拒
+	# A teammate's card is refused
 	var mate: Array = hands["s0"]
 	(ws["s2"] as WsClient).send({"t": "play_card", "seq": 3, "card_id": str(mate[mate.size() - 1]), "target": {}})
 	await _wait(func() -> bool: return (ws["s2"] as WsClient).has_ack(3), 2.0)
@@ -124,10 +123,9 @@ func _test_real_2v2() -> void:
 	await _wait(func() -> bool: return ["s0", "s1", "s2"].all(func(n): return (ws[n] as WsClient).closed), 2.0)
 
 
-# 真实核心 coop_pve（困难，生产素材 data/pve_encounters.json + PveRules）：两真人（a1 / a2）对两个服务端 AI（b1 / b2）。
-# 开战时服务端随机生成对手：AI 席位开启战术 AI 与本场画像，真人席位关闭；AI 阵容 = 本场模板的 coop 阵容；
-# 席位加成（start_stage / stat_mult）真实作用在 AI 单位上、真人单位不受影响；模板地形由 b1 开局展开；
-# 两个 AI 都在行动；真人出牌；一人离开 → A 队判负并产生 coop_result（带 difficulty / template_id）。
+# Co-op on hard with the shipped content: players a1 and a2 against the server's AI on b1 and b2.
+# Only the AI seats use tactics, with the template's team, profile, bonuses and terrain, and both
+# act. When one player leaves, team A loses and coop_result names difficulty and template.
 func _test_real_coop(srv) -> void:
 	_check(srv.manager.modes.has("coop_pve"), "real core + production encounters: coop_pve available")
 	if not srv.manager.modes.has("coop_pve"):
@@ -189,8 +187,9 @@ func _test_real_coop(srv) -> void:
 	await _wait(func() -> bool: return h.closed, 2.0)
 
 
-# 合作本地对局端到端（docs/coop_local_lanes.md）：带能力的客户端经真实 WS 拿到 lane，开场 VS 后在本机推进、上报进度与指纹、
-# 带 tick 出牌；服务端逐 tick 重放，不改回权威模式，出牌 ack ok，本线进度跟上客户端。不带能力的队友照旧收快照。
+# A locally run lane end to end (docs/coop_local_lanes.md): the capable client steps it, reports
+# progress and plays with ticks; the server replays every tick, stays in sync and acknowledges the
+# plays. The teammate without the capability receives snapshots as usual.
 func _test_real_coop_local(srv) -> void:
 	var created := await _api(HTTP_A, "POST", "/api/rooms", {"protocol_version": PROTO, "mode": "coop_pve", "difficulty": "easy", "team": ["bulbasaur", "charmander", "squirtle"]})
 	var cj: Dictionary = created.get("json", {})

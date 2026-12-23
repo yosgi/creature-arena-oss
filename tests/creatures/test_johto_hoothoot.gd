@@ -1,13 +1,10 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
 var config
-var failures := 0
 
 func _initialize() -> void:
 	config = BattleConfig.load_default()
@@ -17,14 +14,7 @@ func _initialize() -> void:
 	_test_close_wind()
 	_test_hurricane()
 	_test_feather_dance()
-	if failures == 0:
-		print("PASS test_johto_hoothoot")
-	quit(failures)
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
+	finish("test_johto_hoothoot")
 
 func battle(lead: String = "hoothoot"):
 	var partner := "bulbasaur" if lead == "hoothoot" else "hoothoot"

@@ -1,50 +1,34 @@
 extends SceneTree
 
-# 多写者兜底模式（浏览器不支持 Web Locks 时两个标签都自认为写者）的交错写入测试：
-# 两个标签各自的存档对象跑在独立线程里，每一次存储读 / 写 / 删都在"闸门"处停下，由调度器（随机种子，可复现）
-# 决定下一步放行哪个标签，从而枚举大量交错顺序；另有故障注入（某次写备份失败、某次写主键失败）。
-# 断言（对每一种交错；标 measure_only 的场景——三个写者、两个标签都有写入故障——只统计不判失败，
-# 因为 localStorage 没有原子比较写入，多写者在这些情况下无法根除丢写；正常运行由 Web Locks 或存储租约保证单写者）：
-#   - 任何返回 ok 的修改，在全部结束后重新加载的存档里都还在（不允许"报成功后静默丢失"）；
-#   - 无法保证时只能返回失败（可重试错误），不能返回 ok；
-#   - （统计）重新加载后的 revision 低于某次成功写入的 revision 的次数——兜底模式下允许，冲突检测不依赖 revision 顺序；
-#   - 孵蛋场景（v3 胜场）：报 ok 的胜场都在；印记不相加、蛋不重复（已发奖胜场 = 3 × 蛋数 + 印记，待计品质分长度 = 印记，蛋 id 唯一）；
-#   - 单人对局场景：一个标签结算进行中的一场、另一个标签换难度签发新的一场：这一场最多发一次奖，报"已发奖"的一定在，
-#     已结算 / 已放弃的序号永不重开（进行中对局的序号 > pve_settled_seq），对局序号单调；
-#   - 全程零引擎 error / warning，线程不死锁。
-# 运行：godot --headless --path . -s res://tests/progress/test_progress_interleave.gd
+# Interleaved writes of two tabs that both believe to be the writer, as in browsers without Web
+# Locks. Each tab's store runs in its own thread and stops at a gate before every storage operation;
+# a seeded scheduler picks who continues, and some runs inject write faults. After a reload:
+# - every change reported as ok is still there; otherwise it must have returned a retryable error;
+# - egg wins keep the invariant: rewarded wins = 3 x eggs + marks, with unique egg ids;
+# - a match settled in one tab and replaced in the other is rewarded at most once and never
+#   reopened;
+# - no engine error, warning or deadlock.
+# Scenarios with measure_only (three writers, or faults in both tabs) are only counted: localStorage
+# has no atomic compare and write, so losses cannot be ruled out there. Web Locks or a storage lease
+# ensure a single writer in normal use. Revisions may go back, since conflicts are found by
+# write_id.
 
 const SaveStore := preload("res://scripts/progress/save_store.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const Backends := preload("res://scripts/progress/storage_backends.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const EggRules := preload("res://scripts/progress/egg_rules.gd")
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
 const RUNS_PER_SCENARIO := 300
 const GATE_TIMEOUT_MS := 3000
 
 
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
-
-
-# 调度器：同一时刻只有一个标签线程在运行（其余停在闸门或尚未开始）
+# Scheduler: only one tab thread runs at a time, the others wait at a gate
 class Harness extends RefCounted:
 	var enabled := false
-	var go: Dictionary = {}          # tab -> Semaphore（放行）
-	var arrived := Semaphore.new()   # 某个标签到达下一个闸门或结束
+	var go: Dictionary = {}  # tab -> Semaphore that releases it
+	var arrived := Semaphore.new()  # a tab has reached its next gate or finished
 	var done: Dictionary = {}        # tab -> bool
 	var trace: Array = []
 
@@ -56,7 +40,8 @@ class Harness extends RefCounted:
 		(go[tab] as Semaphore).wait()
 
 
-# 每个标签一个后端视图，共享同一份存储字典；faults: "<op>#<n>" -> 错误码（该标签第 n 次此类操作失败）
+# One view per tab on the same storage. faults: "<op>#<n>" -> error code for that tab's n-th
+# operation
 class SteppedBackend extends RefCounted:
 	var shared: Dictionary
 	var tab := ""
@@ -158,7 +143,7 @@ func _clock() -> int:
 	return clock_now
 
 
-# 跑一种交错；返回 false 表示出现死锁（之后不再继续该场景）
+# Runs one interleaving. Returns false on a deadlock, which ends the scenario.
 func _run_once(sc: Dictionary, seed_value: int) -> bool:
 	counters["runs"] = int(counters["runs"]) + 1
 	var shared := {}
@@ -166,12 +151,12 @@ func _run_once(sc: Dictionary, seed_value: int) -> bool:
 	var stores := {}
 	var jobs: Dictionary = sc["jobs"]
 	var faults: Dictionary = sc["faults"]
-	# 准备：存档已存在（第一个标签创建），两个标签都已加载
+	# Prepare: the first tab creates the save and both load it
 	for tab in jobs:
 		var be := SteppedBackend.new(shared, str(tab), harness)
 		be.faults = (faults.get(tab, {}) as Dictionary).duplicate()
 		var st = SaveStore.new(be, content, _clock, _next_id)
-		st.exclusive_writer = false   # 兜底模式：没有锁保护
+		st.exclusive_writer = false  # no lock protects the store
 		st.load_save()
 		stores[tab] = st
 		harness.go[tab] = Semaphore.new()
@@ -210,7 +195,7 @@ func _run_once(sc: Dictionary, seed_value: int) -> bool:
 			active.erase(tab)
 			(threads[tab] as Thread).wait_to_finish()
 	harness.enabled = false
-	# 重新加载：每个报 ok 的修改都必须还在
+	# Reload: every change reported as ok must be there
 	var check_store = SaveStore.new(Backends.MemoryBackend.new(), content, _clock, _next_id)
 	(check_store.backend as RefCounted).set("data", shared.duplicate())
 	check_store.load_save()
@@ -231,7 +216,7 @@ func _run_once(sc: Dictionary, seed_value: int) -> bool:
 		_check(false, "%s seed %d: active run seq %d not above settled seq %d" % [sc["name"], seed_value, int((ar as Dictionary)["seq"]), settled_seq])
 		return true
 	var final_rev: int = int(check_store.data["revision"])
-	# 同一场在两个标签都报"已发奖"（兜底模式下可能：存储里仍只记一次，不重复发放；只统计重复展示）
+	# Both tabs may report the reward; storage records it once, so only count the duplicate display
 	var granted_by := {}
 	for tab in results:
 		for r in results[tab]:
@@ -253,19 +238,21 @@ func _run_once(sc: Dictionary, seed_value: int) -> bool:
 				if job.begins_with("win:") or (job.begins_with("settle:") and bool(rd["granted"])):
 					present = final_sources.has(_source_of(job))
 					if job.begins_with("settle:") and ar is Dictionary and str((ar as Dictionary)["run_id"]) == "%032x" % int(job.split(":")[1]):
-						present = false   # 已结算的一场又成了进行中的对局（重开）
+						present = false  # a settled match became the current one again
 				elif not (job.begins_with("begin:") or job.begins_with("settle:")):
 					present = final_unlocked.has(job)
 				if not present:
 					if bool(sc.get("measure_only", false)):
-						# 三个以上写者 / 两个标签都有故障：没有 CAS 时无法根除，只统计（正常运行由 Web Locks / 存储租约保证单写者）
+						# Losses cannot be ruled out here without compare-and-swap, so only count
+						# them
 						var key := "lost_" + str(sc["name"])
 						counters[key] = int(counters.get(key, 0)) + 1
 						return true
 					_check(false, "%s seed %d: %s.%s reported ok but was lost (trace %s)" % [sc["name"], seed_value, tab, rd["family"], " ".join(harness.trace)])
 					return true
 				if final_rev < int(rd["rev"]):
-					# 多写者兜底模式下回滚 / 慢写者可能让 revision 回退；冲突检测按 write_id 判断，不依赖 revision，只统计
+					# Rollbacks and slow writers may lower the revision; conflicts use write_id, so
+					# only count this
 					counters["rev_regressions"] = int(counters.get("rev_regressions", 0)) + 1
 			else:
 				counters["failed_writes"] = int(counters["failed_writes"]) + 1
@@ -278,8 +265,9 @@ static func _source_of(job: String) -> String:
 	return "pve:%032x" % int(job.split(":")[1])
 
 
-# 任务：家族名 → 解锁；win:<n>:<难度> → 记一场胜利；begin:<n>:<难度> → 放弃进行中的一场并签发新的一场；
-# settle:<n> → 只有进行中的那一场是 n 才结算（胜利），否则不记（granted = false）
+# Jobs: a family name unlocks it; win:<n>:<difficulty> records a win; begin:<n>:<difficulty>
+# abandons the current match and starts a new one; settle:<n> settles only if n is the current
+# match.
 func _worker(tab: String, store, families: Array, out: Array, harness: Harness) -> void:
 	(harness.go[tab] as Semaphore).wait()
 	for fam in families:

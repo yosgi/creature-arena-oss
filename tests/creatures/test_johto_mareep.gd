@@ -1,23 +1,12 @@
-extends SceneTree
-
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
+extends "res://tests/support/creature_suite.gd"
 
 var config
-var failures := 0
-
-func check(ok: bool, message: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", message)
 
 func _initialize() -> void:
 	config = BattleConfig.load_default()
 	_test_charge()
 	_test_cannon()
-	if failures == 0:
-		print("PASS test_johto_mareep")
-	quit(failures)
+	finish("test_johto_mareep")
 
 func battle(lead: String = "mareep"):
 	var reserve := "mareep" if lead != "mareep" else "totodile"

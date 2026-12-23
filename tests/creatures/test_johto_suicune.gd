@@ -1,19 +1,9 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const BEAM := "johto_suicune_aurora_beam"
 const WATER := "johto_suicune_water_pulse"
 const BLIZZARD := "johto_suicune_blizzard"
-
-var failures := 0
-
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -90,6 +80,4 @@ func _initialize() -> void:
 		sim.step()
 	check(not ally.has_status("mist_ward") and sim.apply_status(ally, "defense_down_1", 3.0, rival.id), "new negative stages apply after the brief ward expires")
 
-	if failures == 0:
-		print("PASS test_johto_suicune")
-	quit(failures)
+	finish("test_johto_suicune")

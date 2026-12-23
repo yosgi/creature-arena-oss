@@ -1,19 +1,9 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const LEAF := "johto_celebi_magical_leaf"
 const STONE := "johto_celebi_ancient_power"
 const ROOM := "johto_celebi_trick_room"
-
-var failures := 0
-
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -106,6 +96,4 @@ func _initialize() -> void:
 	resumed.summon_partner("a1", caster.id, 5.0)
 	check(not ally.has_status("stun") and not ally.has_status("poisoned") and ally.has_status("haste"), "Heal Bell clears control and poison and grants brief haste to the weakest active ally")
 
-	if failures == 0:
-		print("PASS test_johto_celebi")
-	quit(failures)
+	finish("test_johto_celebi")

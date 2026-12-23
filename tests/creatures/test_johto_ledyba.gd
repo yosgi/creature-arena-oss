@@ -1,16 +1,7 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
-
-var failures := 0
-
-func check(ok: bool, message: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", message)
 
 func _initialize() -> void:
 	var config = BattleConfig.load_default()
@@ -78,6 +69,4 @@ func _initialize() -> void:
 	switch_sim.apply_shield(ally, 2.0, 0.4)
 	switch_sim.summon_partner("player", "player_1", 5.0)
 	check(ally.has_status("crit_guard") and is_equal_approx(ally.shield_reduction, 0.4), "Safeguard adds crit protection without weakening a stronger shield")
-	if failures == 0:
-		print("PASS test_johto_ledyba")
-	quit(failures)
+	finish("test_johto_ledyba")

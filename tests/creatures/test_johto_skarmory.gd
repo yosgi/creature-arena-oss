@@ -1,14 +1,4 @@
-extends SceneTree
-
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
+extends "res://tests/support/creature_suite.gd"
 
 
 func _initialize() -> void:
@@ -66,6 +56,4 @@ func _initialize() -> void:
 	var ally = sim.get_active_unit("player")
 	sim.summon_partner("player", bird.id, 5.0)
 	check(ally.has_status("partner_speed") and ally.has_status("partner_haste") and not rival.has_status("partner_speed"), "Tailwind helps the active ally move and attack sooner")
-	if failures == 0:
-		print("PASS test_johto_skarmory")
-	quit(failures)
+	finish("test_johto_skarmory")

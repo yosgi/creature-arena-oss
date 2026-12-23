@@ -1,24 +1,12 @@
-extends SceneTree
+extends "res://tests/support/identity_suite.gd"
+# Identities of the Pikachu (Attacker) and Squirtle (Defender) families.
+# Scripted duels show that each rule triggers, that its counterplay prevents it and that evolution
+# changes play. Seeded matches show the role's decisions; sounds, effects and texts are checked too.
 
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 
-# v7 批次 a 参考实现（引擎 Agent）：皮卡丘 → 雷丘（Attacker）、杰尼龟 → 卡咪龟 → 水箭龟（Defender）。
-# 用真实数据（data/identity/pikachu.json、squirtle.json）证明：每个形态的招牌规则在脚本化场景中触发、
-# 反制条件生效（侧移后的停顿、贴身压力、分散站位 / 离开区域、绕侧翼、骗出架势后转火、在击退距离外作战），
-# 种子对战中出现对应的个性 / 定位决策事件；同时检查音效、特效 profile、文案与审计字段。
-#   godot --headless --path . -s res://tests/creatures/test_identity_a_ref.gd
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
-const IdentityData := preload("res://scripts/battle/identity_data.gd")
-const Loc := preload("res://scripts/i18n/loc.gd")
-
 const FAMILIES := ["pikachu", "squirtle"]
 const FORM_KEYS := ["playstyle", "strength", "weakness", "counter", "ai_loop", "moves", "ultimate", "partner"]
-
-var _passes := 0
-var _failures: Array[String] = []
-var _current := ""
 
 
 func _initialize() -> void:
@@ -30,97 +18,7 @@ func _initialize() -> void:
 	_run("wartortle_escort_and_brace", _t_wartortle)
 	_run("blastoise_cannon_push", _t_blastoise)
 	_run("seeded_battles_show_identity", _t_seeded)
-	if _failures.is_empty():
-		print("PASS test_identity_a_ref: %d checks, 0 failures" % _passes)
-		quit(0)
-	else:
-		for f in _failures:
-			printerr("FAIL ", f)
-		print("test_identity_a_ref: %d checks passed, %d FAILED" % [_passes, _failures.size()])
-		quit(1)
-
-
-func _run(name: String, fn: Callable) -> void:
-	_current = name
-	var before := _failures.size()
-	fn.call()
-	print(("ok   " if _failures.size() == before else "FAIL ") + name)
-
-
-func _check(ok: bool, label: String) -> bool:
-	if ok:
-		_passes += 1
-	else:
-		_failures.append("[%s] %s" % [_current, label])
-	return ok
-
-
-# ---------------------------------------------------------------- 工具
-
-func _cfg(mutate: Callable = Callable()):
-	var cfg = BattleConfig.load_default()
-	var d: Dictionary = cfg.data
-	var res: Dictionary = d["resources"]
-	(res["pokeballs"] as Dictionary)["natural_interval"] = 0.0
-	# 行动改为常驻后已没有 resources.draw；直接写会报错，整个 _cfg 失效（伤害浮动与暴击都回到默认值）
-	if res.has("draw"):
-		(res["draw"] as Dictionary)["natural_interval"] = 0.0
-	(d["cards"]["signature"] as Dictionary)["charge_seconds"] = 0.0
-	(d["cards"]["signature"] as Dictionary)["stage_cooldowns"] = [100000.0, 100000.0, 100000.0]
-	(d["barrels"] as Dictionary)["interval"] = 0.0
-	(d["tactics"] as Dictionary)["opponent_enabled"] = false
-	(d["damage"] as Dictionary)["variance"] = 0.0
-	((d["combat"] as Dictionary)["crit"] as Dictionary)["stage_rates"] = [0.0, 0.0, 0.0, 0.0]
-	if mutate.is_valid():
-		mutate.call(d)
-	return cfg
-
-
-func _sim(cfg, rng_seed: int = 1, p_match: Dictionary = {}):
-	var sim = BattleSim.new(cfg, rng_seed, {}, p_match)
-	for i in 600:
-		var busy := false
-		for u in sim.all_on_field_units():
-			if u.state == "entering":
-				busy = true
-		if not busy:
-			break
-		sim.step()
-	sim.drain_events()
-	return sim
-
-
-func _match(a_roster: Array, b_roster: Array, a_stage: int = 1, b_stage: int = 1) -> Dictionary:
-	return {"mode": "1v1", "seats": [{"side": "player", "roster": a_roster, "start_stage": a_stage}, {"side": "opponent", "roster": b_roster, "start_stage": b_stage}]}
-
-
-func _freeze(sim) -> void:
-	for uid in sim.units:
-		var u = sim.units[uid]
-		u.base_speed = 0.0
-		u.speed = 0.0
-		u.action_cooldown = 1.0e6
-
-
-func _steps(sim, secs: float, sink: Array = []) -> void:
-	for i in int(round(secs * float(sim.tick_rate))):
-		sim.step()
-		sink.append_array(sim.drain_events())
-
-
-func _find(evs: Array, type: String, filter: Dictionary = {}) -> Array:
-	var out: Array = []
-	for ev in evs:
-		if String(ev.get("type", "")) != type:
-			continue
-		var ok := true
-		for k in filter:
-			if not ev.has(k) or ev[k] != filter[k]:
-				ok = false
-				break
-		if ok:
-			out.append(ev)
-	return out
+	_finish("test_identity_a_ref")
 
 
 func _move_of_kind(sim, u, kind: String) -> String:
@@ -130,7 +28,7 @@ func _move_of_kind(sim, u, kind: String) -> String:
 	return ""
 
 
-# ---------------------------------------------------------------- 数据 / 资源 / 文案
+# --- Data, assets and text
 
 func _t_data() -> void:
 	var cfg = BattleConfig.load_default()
@@ -163,7 +61,7 @@ func _t_data() -> void:
 			if int(e["stage"]) > 1:
 				_check(en_t.has("identity.%s.evolve" % form_id) and zh_t.has("identity.%s.evolve" % form_id), "text identity.%s.evolve" % form_id)
 			_check(en_t.has("identity.%s.%s.name" % [fam_id, key]) and zh_t.has("identity.%s.%s.name" % [fam_id, key]), "identity name text for %s" % key)
-			# 可学招式（learners 中有本形态，或由前一阶段沿用）
+			# Learnable moves: this form is in learners, or an earlier stage passes the move on
 			var prev_forms: Array = []
 			for q in order:
 				if int(q[0]) <= int(e["stage"]):
@@ -195,7 +93,7 @@ func _t_data() -> void:
 	_check(Loc.AREAS.has("identity_a") and Loc.AREAS.has("identity_d"), "Loc areas identity_a..d")
 
 
-# ---------------------------------------------------------------- 皮卡丘
+# --- Pikachu
 
 func _pikachu_sim():
 	var sim = _sim(_cfg(), 3, _match(["pikachu", "squirtle"], ["charmander", "squirtle"], 2))
@@ -229,7 +127,7 @@ func _t_pikachu() -> void:
 	for i in 8:
 		sim.identity._tick_motion(sim, me, sim.tick_delta)
 	_check(absf(me.position.x - x0) > 50.0, "pikachu moved sideways (%.1f)" % absf(me.position.x - x0))
-	# 静电释放：第三层静电时麻痹目标
+	# Static release: the third stack paralyses the target
 	me.position = Vector2(240, 380)
 	sim.identity.counter_change(sim, me, "static", 2, true)
 	me.identity_state["icd"] = {}
@@ -237,7 +135,7 @@ func _t_pikachu() -> void:
 	sim.apply_hit(me, en, shock)
 	evs = sim.drain_events()
 	_check(_find(evs, "identity_proc", {"rule_id": "static_release"}).size() == 1 and en.has_status("paralysis") and me.counter("static") == 0, "third static stack paralyzes and is consumed")
-	# 单发伤害有限：静电释放本身不加伤害
+	# The release itself adds no damage
 	_check(_find(evs, "damage", {"move_id": "identity:pikachu:static_release"}).is_empty(), "static release adds control, not damage")
 
 
@@ -258,7 +156,7 @@ func _t_pikachu_counter() -> void:
 	var evs: Array = []
 	_steps(sim, 0.5, evs)
 	_check(_find(evs, "attack_started", {"unit_id": me.id}).is_empty(), "no attack starts inside the pause window")
-	# 贴身压力：撤步次数受预算限制，被持续贴身时只能有限次后撤
+	# Constant contact: the step-back budget allows only a limited number of retreats
 	var s2 = _sim(_cfg(), 8, _match(["pikachu"], ["charmander"]))
 	var p = s2.get_active_unit("player")
 	var o = s2.get_active_unit("opponent")
@@ -270,7 +168,7 @@ func _t_pikachu_counter() -> void:
 	var kites := 0
 	var budget: int = int(p.ai_profile.get("kite_budget", 3))
 	for i in int(10.0 * float(s2.tick_rate)):
-		# 对手始终贴在皮卡丘身前
+		# The foe stays right in front of Pikachu
 		var dir: Vector2 = (o.position - p.position).normalized() if o.position.distance_squared_to(p.position) > 1.0 else Vector2.UP
 		o.position = s2.arena.clamp_to_bounds(p.position + dir * (p.radius + o.radius + 10.0), o.radius)
 		s2.step()
@@ -278,7 +176,7 @@ func _t_pikachu_counter() -> void:
 			if String(ev["type"]) == "ai_decision" and String(ev["unit_id"]) == p.id and String(ev["decision"]) == "kite_step":
 				kites += 1
 	_check(kites >= 1 and kites <= budget, "kite_step limited by budget under constant pressure (%d, budget %d)" % [kites, budget])
-	# 范围封路：站在敌方绝招预警里会先离开，不再原地输出
+	# Area denial: inside an enemy telegraph it leaves first instead of attacking on the spot
 	var s3 = _pikachu_sim()
 	var me3 = s3.get_active_unit("player")
 	var en3 = s3.get_active_unit("opponent")
@@ -290,7 +188,7 @@ func _t_pikachu_counter() -> void:
 	_check(_find(e3, "ai_state_changed", {"unit_id": me3.id, "state": "retreating"}).size() >= 1, "area denial: pikachu leaves the telegraphed area")
 
 
-# ---------------------------------------------------------------- 雷丘
+# --- Raichu
 
 func _raichu_sim(spread: bool):
 	var cfg = _cfg()
@@ -325,7 +223,7 @@ func _t_raichu() -> void:
 	_check(_find(evs, "identity_proc", {"rule_id": "arc_chain", "decision": "chain_arc"}).size() == 1, "arc_chain proc")
 	_check(_find(evs, "damage", {"target_id": b2.id, "move_id": "identity:pikachu:arc_chain"}).size() == 1, "arc jumps to the nearby enemy")
 	_check(_find(evs, "zone_spawned").is_empty(), "no storm field without paralysis")
-	# 麻痹目标 → 静电场 + 更长的连锁
+	# A paralysed target creates a static field and a longer chain
 	b1.status_immune.clear()
 	sim.apply_status(b1, "paralysis", 2.0, rc.id)
 	_steps(sim, 1.3)
@@ -337,7 +235,7 @@ func _t_raichu() -> void:
 	var tick_evs: Array = []
 	_steps(sim, 1.0, tick_evs)
 	_check(_find(tick_evs, "damage", {"target_id": b1.id, "move_id": "identity:pikachu:storm_field"}).size() >= 1, "static field damages enemies inside")
-	# 反制：分散站位让电弧跳不过去；离开静电场不受伤
+	# Counterplay: arcs cannot reach spread-out enemies, and outside the field there is no damage
 	var s2 = _raichu_sim(true)
 	var rc2 = s2.get_active_unit("a1")
 	var c1 = s2.get_active_unit("b1")
@@ -356,7 +254,7 @@ func _t_raichu() -> void:
 	_check(_find(e3, "damage", {"target_id": c1.id, "move_id": "identity:pikachu:storm_field"}).is_empty(), "leaving the static field avoids its damage")
 
 
-# ---------------------------------------------------------------- 杰尼龟线
+# --- Squirtle line
 
 func _defender_sim(stage: int, two_v_two: bool = false):
 	var cfg = _cfg(func(d: Dictionary) -> void:
@@ -393,7 +291,8 @@ func _t_squirtle() -> void:
 	_check(_find(evs, "identity_proc", {"rule_id": "withdraw"}).size() == 1 and sq.temp_stance() == "shell" and _find(evs, "heal", {"unit_id": sq.id}).size() == 1, "withdraws into the shell and heals a little")
 	var front: int = int(sim.compute_damage(en, sq, "scratch")["amount"])
 	_check(front < open_dmg, "shell reduces frontal damage (%d < %d)" % [front, open_dmg])
-	# 缩壳时被打：反弹一部分（同一击可能已触发过一次反弹，等过最小 ICD）
+	# Hits during the shell are partly reflected; wait out the internal cooldown of an earlier
+	# reflection
 	_steps(sim, 0.7)
 	sim.drain_events()
 	_check(sq.temp_stance() == "shell", "shell still up")
@@ -401,11 +300,11 @@ func _t_squirtle() -> void:
 	sim.apply_hit(en, sq, "scratch")
 	evs = sim.drain_events()
 	_check(_find(evs, "identity_proc", {"rule_id": "shell_rebound"}).size() == 1 and en.hp < en_hp, "shell_rebound reflects damage")
-	# 反制 1：绕到侧后攻击不受减伤
+	# Counterplay 1: attacks from the side or behind ignore the reduction
 	en.position = Vector2(240, 430)
 	var rear: int = int(sim.compute_damage(en, sq, "scratch")["amount"])
 	_check(rear == open_dmg, "flanking ignores the shell (%d == %d)" % [rear, open_dmg])
-	# 反制 2：骗出缩壳后，冷却期内再打就是全额
+	# Counterplay 2: once the shell is baited out, hits during its cooldown deal full damage
 	_steps(sim, 2.0)
 	en.position = Vector2(240, 330)
 	sq.facing = Vector2.UP
@@ -436,11 +335,12 @@ func _t_wartortle() -> void:
 	sim.apply_hit(foe, ally, "scratch")
 	evs = sim.drain_events()
 	_check(_find(evs, "damage", {"target_id": wt.id, "redirected_from": ally.id}).size() == 1, "wartortle takes part of the ally's damage")
-	# 架势：附近的大前摇
+	# Stance: triggered by a heavy windup nearby
 	wt.identity_state["temp"] = {}
 	sim.identity.on_windup(sim, foe, "t_big")
 	_check(wt.temp_stance() == "brace", "brace against a big wind-up nearby")
-	# 反制：骗出架势后转火——架势只保护自己，冷却中再前摇不会再架势
+	# Counterplay: bait the stance, then switch targets; it protects only itself and does not repeat
+	# on cooldown
 	wt.identity_state["temp"] = {}
 	sim.identity.on_windup(sim, foe, "t_big")
 	_check(wt.temp_stance() == "", "brace on cooldown after being baited")
@@ -469,7 +369,7 @@ func _t_blastoise() -> void:
 	_check(_find(evs, "identity_proc", {"rule_id": "cannon_push", "decision": "cannon_push"}).size() == 1 and _find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).size() == 1 and en.has_status("slow"), "point-blank Water Pulse knocks back and slows")
 	_steps(sim, 0.4)
 	_check(en.position.y < 300.0 - 80.0, "enemy pushed away (%s)" % [en.position])
-	# 反制：在击退距离外作战
+	# Counterplay: fight from beyond the knockback range
 	var s2 = _defender_sim(3)
 	var b2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -480,7 +380,7 @@ func _t_blastoise() -> void:
 	s2.apply_hit(b2, e2, pulse)
 	var ev2: Array = s2.drain_events()
 	_check(_find(ev2, "knockback").is_empty(), "no knockback outside 110 px")
-	# 绝招命中击退
+	# A signature hit knocks back
 	var s3 = _defender_sim(3)
 	var b3 = s3.get_active_unit("player")
 	var e3 = s3.get_active_unit("opponent")
@@ -492,7 +392,7 @@ func _t_blastoise() -> void:
 	var ev3: Array = []
 	_steps(s3, 1.6, ev3)
 	_check(_find(ev3, "identity_proc", {"rule_id": "hydro_push"}).size() == 1 and _find(ev3, "knockback", {"unit_id": e3.id}).size() == 1, "Hydro Cannon hit knocks back")
-	# 护卫：队友低血时潮汐墙回复
+	# Guard: the tidal wall heals a low ally
 	var s4 = _defender_sim(3, true)
 	var b4 = s4.get_active_unit("a1")
 	var mate = s4.get_active_unit("a2")
@@ -504,7 +404,7 @@ func _t_blastoise() -> void:
 	_check(_find(ev4, "zone_spawned", {"unit_id": b4.id, "def_id": "tide_wall", "affects": "ally"}).size() == 1 and _find(ev4, "heal", {"unit_id": mate.id}).size() >= 1, "bastion_escort tide wall heals the ally")
 
 
-# ---------------------------------------------------------------- 种子对战
+# --- Seeded battles
 
 func _t_seeded() -> void:
 	var cfg = BattleConfig.load_default()

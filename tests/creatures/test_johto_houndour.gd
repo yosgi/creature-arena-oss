@@ -1,15 +1,6 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const UnitAI := preload("res://scripts/battle/unit_ai.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -96,6 +87,4 @@ func _initialize() -> void:
 	sim.swap_in("a1", main.id, false)
 	sim.summon_partner("a1", dog.id, 5.0)
 	check(rival.has_status("heal_block") and is_equal_approx(rival.shield_time_left, 1.3) and not main.has_status("heal_block"), "Embargo blocks healing and shortens only the enemy shield")
-	if failures == 0:
-		print("PASS test_johto_houndour")
-	quit(failures)
+	finish("test_johto_houndour")

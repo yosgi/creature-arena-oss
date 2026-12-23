@@ -1,15 +1,6 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const UnitAI := preload("res://scripts/battle/unit_ai.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 func _initialize() -> void:
 	var cfg = BattleConfig.load_default()
@@ -81,6 +72,4 @@ func _initialize() -> void:
 				fixed = fixed and event.center == point and not event.hit_ids.has(far.id)
 				caught = caught or event.hit_ids.has(near.id)
 	check(pulses == 5 and fixed and caught, "Whirlpool stays at the previewed spot and reaches neither the far enemy nor the whole arena")
-	if failures == 0:
-		print("PASS test_johto_marill")
-	quit(failures)
+	finish("test_johto_marill")

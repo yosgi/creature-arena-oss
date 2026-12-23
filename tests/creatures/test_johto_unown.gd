@@ -1,14 +1,4 @@
-extends SceneTree
-
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
+extends "res://tests/support/creature_suite.gd"
 
 
 func _initialize() -> void:
@@ -72,6 +62,4 @@ func _initialize() -> void:
 	sim.apply_shield(ally, 2.0, .4)
 	sim.summon_partner("player", glyph.id, 5.0)
 	check(ally.has_status("crit_guard") and is_equal_approx(ally.shield_reduction, .4), "Ward grants critical protection without replacing a stronger shield")
-	if failures == 0:
-		print("PASS test_johto_unown")
-	quit(failures)
+	finish("test_johto_unown")

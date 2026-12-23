@@ -1,11 +1,12 @@
 extends SceneTree
 
-# 精灵库测试：godot --headless --path . -s res://tests/view/test_view_sprites.gd
-# 覆盖：PMD 素材解析（本地存在 assets/pokemon/ 时）、CopyOf 展开、占位退回且无 error/warning、dir_index 八方向。
+# Sprite library: parsing PMD sprites when assets/pokemon exists, CopyOf entries, placeholders
+# without errors or warnings, and the eight directions of dir_index.
 
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
-# 期望值来自 SpriteCollab d7bec27 的 AnimData.xml：[帧宽, 帧高, 帧数, 方向数]
+# From AnimData.xml of SpriteCollab d7bec27: [frame width, frame height, frames, directions]
 const EXPECTED := {
 	"pikachu": {
 		"walk": [32, 40, 4, 8], "idle": [40, 56, 6, 8], "attack": [80, 80, 10, 8],
@@ -24,23 +25,6 @@ const EXPECTED := {
 		"hurt": [24, 40, 12, 8], "faint": [32, 32, 8, 1],
 	},
 }
-
-
-# 捕获引擎 error / warning 输出，用于断言“占位退回不产生任何报错”
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
 
 
 var failures: Array[String] = []
@@ -87,7 +71,7 @@ func _test_dir_index() -> void:
 		var want: int = c[1]
 		var got: int = SpriteLibrary.dir_index(v)
 		_check(got == want, "dir_index(%s) = %d, want %d" % [v, got, want])
-	# dir_vector 与 dir_index 互逆
+	# dir_vector and dir_index are inverse
 	for i in 8:
 		_check(SpriteLibrary.dir_index(SpriteLibrary.dir_vector(i)) == i, "dir_vector/dir_index roundtrip %d" % i)
 
@@ -180,18 +164,19 @@ func _test_real_assets() -> void:
 			for dir in 8:
 				var tex: Texture2D = anim.get_frame(dir, 0.0, true)
 				_check(tex != null and Vector2i(tex.get_size()) == anim.frame_size, "%s dir %d frame texture" % [tag, dir])
-			# 第 dir 行的区域
+			# Region of row dir
 			if anim.dir_count == 8:
 				var at := anim.frames[5][1] as AtlasTexture
 				_check(at != null and at.region.position == Vector2(anim.frame_size.x, anim.frame_size.y * 5), "%s atlas region row 5" % tag)
-	# 进化形态必须用自己的图；Hurt/Faint/Sleep 别名不得导致整只退回占位图。
+	# Evolved forms use their own sheet, and Hurt, Faint or Sleep aliases must not force the
+	# placeholder.
 	for evolved: String in ["raichu", "wartortle", "blastoise", "charmeleon", "charizard", "ivysaur", "venusaur"]:
 		var stage_set = lib.get_sprite_set("res://assets/pokemon/" + evolved, Color.RED)
 		_check(not stage_set.is_placeholder, "%s should load evolved sprites" % evolved)
 		for action: String in SpriteLibrary.ANIM_NAMES:
 			var stage_anim = stage_set.get_anim(action)
 			_check(stage_anim != null and stage_anim.get_frame(0, 0.0, stage_anim.loop) != null, "%s/%s should have a frame" % [evolved, action])
-	# 时长：pikachu walk 8,10,8,10 tick
+	# Durations of Pikachu's walk: 8, 10, 8, 10 ticks
 	var walk = lib.get_sprite_set("res://assets/pokemon/pikachu", Color.RED).get_anim("walk")
 	_check(absf(walk.total_time - 36.0 / 60.0) < 0.0001, "pikachu walk total 36 ticks")
 	_check(walk.frame_at(0.0, true) == 0 and walk.frame_at(9.0 / 60.0, true) == 1 and walk.frame_at(0.6 + 1.0 / 60.0, true) == 0, "frame_at loop")
@@ -225,7 +210,7 @@ func _test_placeholders() -> void:
 		var sset = lib.get_for_creature(c)
 		_check_placeholder_set(sset, "forced " + cid)
 		_check(sset.color.is_equal_approx(Color(str(c["placeholder_color"]))), "%s placeholder color" % cid)
-	# 占位图各方向的像素确实不同（能分辨朝向）
+	# Placeholder pixels differ per direction, so the facing can be told
 	var sset = lib.get_sprite_set("res://assets/pokemon/pikachu", Color("f3d15c"))
 	var walk = sset.get_anim("walk")
 	var atlas_tex: Texture2D = (walk.frames[0][0] as AtlasTexture).atlas
@@ -247,7 +232,7 @@ func _test_missing_paths() -> void:
 	_check_placeholder_set(lib.get_sprite_set("", Color.ORANGE), "empty dir")
 	_check_placeholder_set(lib.get_for_creature({}), "empty creature dict")
 	_check_placeholder_set(lib.get_for_creature({"sprite_dir": "res://nowhere", "placeholder_color": "zz-not-a-color"}), "bad color")
-	# XML 存在但 PNG 缺失
+	# The XML exists but the PNG is missing
 	var dir := "user://test_view_sprite_dir"
 	DirAccess.make_dir_recursive_absolute(dir)
 	var f := FileAccess.open(dir + "/AnimData.xml", FileAccess.WRITE)

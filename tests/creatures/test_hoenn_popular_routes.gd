@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
 const Config := preload("res://scripts/battle/battle_config.gd")
 const Training := preload("res://scripts/app/training_session.gd")
@@ -11,8 +11,6 @@ const Finals := [
 	"rayquaza", "flygon", "metagross", "jirachi", "milotic", "aggron", "latias", "altaria",
 	"kyogre", "mawile", "breloom", "latios", "groudon", "deoxys", "banette", "sableye",
 ]
-
-var failures := 0
 
 
 func _initialize() -> void:
@@ -50,15 +48,7 @@ func _initialize() -> void:
 	_marked_fork(training)
 	training.dispose()
 	_check_developer_adventure(base)
-	if failures == 0:
-		print("PASS test_hoenn_popular_routes: 16 kits and 26 forms")
-	quit(1 if failures > 0 else 0)
-
-
-func check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", label)
+	finish("test_hoenn_popular_routes")
 
 
 func _ready_duel(training: Training, actor_form: String, gap: float) -> Array:

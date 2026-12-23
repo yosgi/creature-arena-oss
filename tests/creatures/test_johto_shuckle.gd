@@ -1,14 +1,4 @@
-extends SceneTree
-
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
+extends "res://tests/support/creature_suite.gd"
 
 
 func _initialize() -> void:
@@ -58,6 +48,4 @@ func _initialize() -> void:
 	ally.move_cooldowns[ally.move_ids[0]] = 2.0
 	sim.summon_partner("player", shell.id, 5.0)
 	check(rival.has_status("slow") and rival.has_status("rooted") and not ally.has_status("slow") and is_equal_approx(ally.move_cooldowns[ally.move_ids[0]], 1.45), "Sticky Web slows and roots the opponent and advances the ally")
-	if failures == 0:
-		print("PASS test_johto_shuckle")
-	quit(failures)
+	finish("test_johto_shuckle")

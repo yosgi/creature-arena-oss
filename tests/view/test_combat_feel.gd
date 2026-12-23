@@ -23,7 +23,8 @@ func _initialize() -> void:
 		printerr("FAIL heavy hit classification")
 		quit(1)
 		return
-	# 顿帧：只有重击 / 暴击 / 绝招命中才有，按伤害占比在下限与上限之间缩放
+	# Only heavy, critical and signature hits stop the frame, scaled by damage share between two
+	# limits
 	var light := ArenaView.hit_stop_time({"amount": 10, "max_hp": 100, "move_id": "tackle"}, "melee")
 	var heavy := ArenaView.hit_stop_time({"amount": 20, "max_hp": 100, "move_id": "tackle"}, "melee")
 	var huge := ArenaView.hit_stop_time({"amount": 90, "max_hp": 100, "move_id": "tackle"}, "melee")
@@ -35,13 +36,14 @@ func _initialize() -> void:
 		printerr("FAIL hit-stop durations light=%s heavy=%s huge=%s crit=%s sig=%s tick=%s" % [light, heavy, huge, crit, sig, tick])
 		quit(1)
 		return
-	# 单次请求封顶
+	# Limit per request
 	var once := UnitView.new()
 	if absf(once.hit_stop(5.0) - UnitView.HIT_STOP_MAX) > 0.0001:
 		printerr("FAIL single hit-stop is not capped")
 		quit(1)
 		return
-	# 每帧都来一次最重的命中（远超实战密度）：连续定格不超过整串上限，且大部分时间画面在走
+	# The heaviest hit on every frame: the stop stays within the chain limit and the picture mostly
+	# moves
 	var dt := 1.0 / 60.0
 	var spam := UnitView.new()
 	var run := 0.0
@@ -62,7 +64,7 @@ func _initialize() -> void:
 		printerr("FAIL repeated hits stack hit-stop: longest=%.3f frozen=%.3f bound=%.3f" % [longest, frozen, bound])
 		quit(1)
 		return
-	# 两次相隔较远的重击各自完整顿帧
+	# Two heavy hits far apart each stop in full
 	var spaced := UnitView.new()
 	var granted: Array[float] = []
 	for hit in 3:

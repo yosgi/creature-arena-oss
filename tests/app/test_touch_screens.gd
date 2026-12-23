@@ -1,8 +1,8 @@
 extends SceneTree
 
-# 单人中心触摸测试：编队 / 图鉴位于 touch_list，拖动不误触；难度与挑战控件一屏可见。
-# - 中英文 720 宽布局与字号下限；房间大厅（room_screen）从"离开"按钮起滑只滚动
-# 运行：godot --headless --path . -s res://tests/app/test_touch_screens.gd
+# Touch on the solo hub and in the room lobby: swiping never presses a button, the difficulty and
+# challenge controls stay visible, and layout and text size hold at a width of 720 in both
+# languages.
 
 const SoloHub := preload("res://scripts/app/solo_hub_screen.gd")
 const ProgressService := preload("res://scripts/progress/progress_service.gd")
@@ -11,25 +11,10 @@ const FormIcons := preload("res://scripts/progress/form_icons.gd")
 const TouchList := preload("res://scripts/ui_kit/touch_list.gd")
 const RoomScreen := preload("res://scripts/app/room_screen.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
 const VIEW := Vector2(720, 1280)
 const MIN_FONT := 20
-
-
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
 
 
 var logger := CaptureLogger.new()
@@ -73,7 +58,7 @@ func _run() -> void:
 		quit(1)
 
 
-# 进度服务（v6：begin_pve / settle_pve …）
+# Progress service on memory storage.
 func _service():
 	var svc = ProgressService.new(Backends.MemoryBackend.new())
 	svc.load_progress()
@@ -82,37 +67,13 @@ func _service():
 		doc["team"] = Array(svc.content.starter_families)
 		doc["online_team"] = Array(svc.content.starter_families)
 		return {})
-	_inject_pve(svc)
 	return svc
-
-
-# 内容方 data/pve_encounters.json 尚未就绪时的测试兜底（契约 v6 第 2 节格式）；文件存在时用真实数据
-const PVE_DATA_PATH := "res://data/pve_encounters.json"
-
-
-static func _fallback_pve() -> Dictionary:
-	var mk := func(id: String, d: String, npc: String, team: Array, terrain: String, stage: int, hp: float) -> Dictionary:
-		return {"id": id, "difficulty": d, "npc_name_key": npc, "team": team, "tactics_profile": "default", "tactics_enabled": true, "terrain": terrain,
-			"seat_bonus": {"start_stage": stage, "stat_mult": {"hp": hp, "attack": 1.0, "defense": 1.0}}, "weight_solo": 1, "weight_coop": 0}
-	return {"schema_version": 1, "content_version": "test", "difficulties": {"easy": {"quality": 0, "power": 1}, "normal": {"quality": 1, "power": 3}, "hard": {"quality": 2, "power": 5}},
-		"templates": [
-			mk.call("t_forest", "easy", "progress.npc.bug_catcher", ["caterpie", "weedle", "pidgey"], "grass", 1, 1.0),
-			mk.call("t_lane", "easy", "progress.npc.youngster", ["rattata", "spearow", "ekans"], "", 1, 1.0),
-			mk.call("t_plant", "normal", "progress.npc.engineer", ["pikachu", "geodude", "zubat"], "", 1, 1.1),
-			mk.call("t_harbor", "normal", "progress.npc.sailor", ["psyduck", "mankey", "growlithe"], "water", 1, 1.0),
-			mk.call("t_tower", "hard", "progress.npc.psychic", ["onix", "abra", "gastly"], "water", 2, 1.2),
-			mk.call("t_dojo", "hard", "progress.npc.black_belt", ["machop", "ponyta", "magnemite"], "grass", 2, 1.1),
-		]}
-
-
-static func _inject_pve(svc) -> void:
-	if "pve_data" in svc and not FileAccess.file_exists(PVE_DATA_PATH):
-		svc.pve_data = _fallback_pve()
 
 
 func _test_hub_list(locale: String) -> void:
 	var svc = _service()
-	# 有进行中的一场 + 展开概率：主操作仍在屏幕上，次要入口可触摸
+	# With a run in progress and the odds expanded, the main action is on screen and the other
+	# entries are touchable
 	svc.begin_pve("easy")
 	var hub = SoloHub.new()
 	hub.setup(svc, null, FormIcons.new())
@@ -131,7 +92,7 @@ func _test_hub_list(locale: String) -> void:
 	_check_layout(hub, "[%s] hub" % locale)
 	for b in [hub.diff_selector, hub.challenge_button]:
 		_check(not hub.scroll.is_ancestor_of(b) and b.get_global_rect().end.y <= VIEW.y and b.get_global_rect().position.y >= 0.0, "[%s] challenge control outside scroll, on screen" % locale)
-	# 从条目中部起滑不触发入口
+	# A swipe from the middle of an entry does not press it
 	hub.scroll.scroll_vertical = 0
 	await _frames()
 	var team_btn: Button = hub.entries["Team"]["button"]
@@ -139,14 +100,14 @@ func _test_hub_list(locale: String) -> void:
 	_drag(p, p - Vector2(0, 200), "touch")
 	await _frames()
 	_check(hub.page == null and not sounds.has("ui_click"), "[%s] swipe from an entry does not activate it" % locale)
-	# 轻点编队仍可进入
+	# A tap still opens the team page
 	await _settle(touch, ready, sounds)
 	_tap(team_btn.get_global_rect().get_center(), "touch")
 	await _frames()
 	_check(hub.page != null and hub.page.name == "TeamPicker", "[%s] tap on Team opens team picker" % locale)
 	hub._close_page()
 	await _frames()
-	# 当前未完对局默认为简单，轻点挑战继续预览
+	# The unfinished run is easy, so a tap on the challenge continues to its preview
 	await _settle(touch, ready, sounds)
 	_tap(hub.challenge_button.get_global_rect().get_center(), "touch")
 	await _frames()
@@ -162,7 +123,8 @@ func _ensure_visible(scroll: ScrollContainer, item: Control) -> void:
 		scroll.scroll_vertical = maxi(0, int(scroll.scroll_vertical + ir.position.y - sr.position.y - 4.0))
 
 
-# 房间大厅：超出一屏时，从"房间设置"按钮上起滑只滚动列表；离开操作在设置弹窗内。
+# When the room lobby exceeds the screen, a swipe from the settings button only scrolls; leaving is
+# inside that dialog.
 func _test_room_lobby() -> void:
 	var screen = RoomScreen.new()
 	screen.setup(null, null)

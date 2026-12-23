@@ -1,15 +1,6 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const UnitAI := preload("res://scripts/battle/unit_ai.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -79,6 +70,4 @@ func _initialize() -> void:
 	sim.summon_partner("player", bull.id, 5.0)
 	check(rival.has_status("slow") and not sim.get_active_unit("player").has_status("slow"), "Scary Face slows the nearest enemy")
 	check(is_equal_approx(rival.move_cooldowns[rival.move_ids[0]], 2.6) and is_equal_approx(rival.move_cooldowns[rival.move_ids[1]], 1.0), "Scary Face delays only the longest running ordinary cooldown")
-	if failures == 0:
-		print("PASS test_johto_snubbull")
-	quit(failures)
+	finish("test_johto_snubbull")

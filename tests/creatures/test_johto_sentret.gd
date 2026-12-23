@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
 const BC := preload("res://scripts/battle/battle_config.gd")
 const BS := preload("res://scripts/battle/battle_sim.gd")
@@ -10,7 +10,6 @@ const Vfx := preload("res://scripts/view/vfx_library.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 
 var cfg
-var failed := 0
 
 func _initialize() -> void:
 	cfg = BC.load_default()
@@ -19,14 +18,7 @@ func _initialize() -> void:
 	_test_scout()
 	_test_flank()
 	_test_voice_and_support()
-	if failed == 0:
-		print("PASS test_johto_sentret")
-	quit(failed)
-
-func check(ok: bool, reason: String) -> void:
-	if not ok:
-		failed += 1
-		printerr("FAIL: ", reason)
+	finish("test_johto_sentret")
 
 func duel(lead: String = "sentret", rival: String = "squirtle"):
 	var ally := "pikachu" if lead == "sentret" else "sentret"

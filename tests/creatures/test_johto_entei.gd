@@ -1,18 +1,9 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const FANG := "johto_entei_fire_fang"
 const STOMP := "johto_entei_stomping_tantrum"
 const FIRE := "johto_entei_sacred_fire"
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -86,9 +77,7 @@ func _initialize() -> void:
 	sim.apply_shield(rival, 2.0, .4)
 	sim.summon_partner("player", beast.id, 5.0)
 	check(rival.has_status("gaze_lock") and is_equal_approx(rival.shield_time_left, 1.2), "Scary Face slows the enemy and shortens an existing shield")
-	if failures == 0:
-		print("PASS test_johto_entei")
-	quit(failures)
+	finish("test_johto_entei")
 
 
 func direct_hits(sim) -> int:

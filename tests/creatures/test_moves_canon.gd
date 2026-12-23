@@ -1,9 +1,9 @@
 extends SceneTree
 
-# 原作招式库内容校验（data/moves_canon.json + data/i18n/moves.json）。
-# 运行：godot --headless --path . -s res://tests/creatures/test_moves_canon.gd
-# 检查：招式存在、learnset 有来源（版本组 + 学习方式）、学习合法性可追溯、双语 key 对齐、
-# vfx_profile / sfx / 状态存在、每形态每阶段配招完整、进化确实改变配招、合并后的战斗配置与 learnset 一致。
+# Validates the canon move library (data/moves_canon.json and data/i18n/moves.json): moves exist and
+# are legally learnable from a named source, both languages have the same keys, effects, sounds and
+# statuses exist, every form has a full move set that evolution changes, and the merged config
+# matches it.
 
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
@@ -22,7 +22,7 @@ const CATEGORIES: Array[String] = ["physical", "special", "status"]
 const SMALL_KINDS: Array[String] = ["melee", "projectile", "status", "heal", "protect", "field"]
 const PARTNER_KINDS: Array[String] = ["dash", "volley", "guard", "heal", "status", "field"]
 const DAMAGE_KINDS: Array[String] = ["melee", "projectile", "signature", "dash", "volley"]
-# 交接文档要求的六个样例机制（必须至少在一条可编队的 roster 进化线上出现）
+# Six sample mechanics that must each appear in at least one playable roster family
 const SAMPLE_MECHANICS: Array[String] = ["canon_agility", "canon_swords_dance", "canon_focus_energy", "canon_thunder_wave", "canon_protect", "canon_recover"]
 
 var failures: Array[String] = []
@@ -58,7 +58,7 @@ func _initialize() -> void:
 	_finish()
 
 
-# ---------------------------------------------------------------- 招式条目
+# --- Move entries
 
 func _test_moves(moves: Dictionary, sounds: Dictionary, config, roster: Dictionary, base: Dictionary) -> void:
 	var legacy: Dictionary = {}
@@ -69,7 +69,7 @@ func _test_moves(moves: Dictionary, sounds: Dictionary, config, roster: Dictiona
 	for id in moves:
 		var mid: String = str(id)
 		var m: Dictionary = moves[id]
-		# 不与旧手工 / 模板招式重名，否则会被 battle_config / roster 同名招式静默覆盖
+		# A shared id with a hand-written or roster move would silently override one of them
 		_check(not legacy.has(mid), "%s does not collide with legacy move ids" % mid)
 		_check(mid.begins_with("canon_"), "%s uses canon_ prefix" % mid)
 		var kind: String = str(m.get("kind", ""))
@@ -112,7 +112,7 @@ func _test_moves(moves: Dictionary, sounds: Dictionary, config, roster: Dictiona
 		_check(not learners.is_empty(), "%s has legal learners" % mid)
 
 
-# ---------------------------------------------------------------- 双语词条
+# --- Bilingual text
 
 func _test_i18n(moves: Dictionary, tables: Dictionary) -> void:
 	var en: Dictionary = tables.get("en", {})
@@ -150,10 +150,10 @@ func _test_i18n(moves: Dictionary, tables: Dictionary) -> void:
 		_check(expected.has(str(key)), "moves.json key %s belongs to a canon move" % key)
 
 
-# ---------------------------------------------------------------- 特效 profile
+# --- Effect profiles
 
 func _test_vfx(moves: Dictionary) -> void:
-	# 同属性不同招式不能共用同一 profile
+	# Different moves of one type must not share a profile
 	var owner: Dictionary = {}
 	for id in moves:
 		var m: Dictionary = moves[id]
@@ -177,7 +177,7 @@ func _test_vfx(moves: Dictionary) -> void:
 	_check(missing.is_empty(), "vfx_profiles.json defines every canon vfx_profile (missing %d: %s)" % [missing.size(), ", ".join(missing)])
 
 
-# ---------------------------------------------------------------- learnset：完整、合法、可追溯
+# --- Learnsets: complete, legal and traceable
 
 func _test_learnsets(moves: Dictionary, learnsets: Dictionary, form_games: Dictionary, roster: Dictionary, config) -> void:
 	var forms_by_family: Dictionary = {}
@@ -230,7 +230,7 @@ func _test_learnsets(moves: Dictionary, learnsets: Dictionary, form_games: Dicti
 			_check(not attack_kinds.is_empty(), "%s has at least one damaging small move" % label)
 			_check(str((moves.get(sig, {}) as Dictionary).get("kind", "")) == "signature", "%s signature %s is a signature move" % [label, sig])
 			_check(PARTNER_KINDS.has(str((moves.get(partner, {}) as Dictionary).get("kind", ""))), "%s partner skill %s kind usable by partner AI" % [label, partner])
-			# 来源：版本组 + 学习方式；合法性与 moves.*.learners 交叉核对
+			# Source: version group and learning method, cross-checked with moves.*.learners
 			var src: Dictionary = e.get("source", {})
 			var game: String = str(src.get("game", ""))
 			_check(GAMES.has(game) and game == str(form_games.get(form, "")), "%s source game %s matches form_games" % [label, game])
@@ -256,7 +256,7 @@ func _test_learnsets(moves: Dictionary, learnsets: Dictionary, form_games: Dicti
 				else:
 					_check(METHODS.has(method), "%s %s method '%s' valid" % [label, mid2, method])
 					_check(str(learners.get(form, "")) == method, "%s legally learns %s by %s" % [label, mid2, method])
-			# 进化必须改变指定技能、绝招或伙伴技之一
+			# Evolution must change a skill, the signature or the partner skill
 			if not prev.is_empty():
 				var a: Array = (prev.get("moves", []) as Array).duplicate()
 				var b: Array = small.duplicate()
@@ -269,7 +269,7 @@ func _test_learnsets(moves: Dictionary, learnsets: Dictionary, form_games: Dicti
 		_check(used.has(str(id)), "%s is used by at least one learnset" % id)
 
 
-# ---------------------------------------------------------------- 批次与样例机制
+# --- Batches and sample mechanics
 
 func _test_batches(moves: Dictionary, learnsets: Dictionary, roster: Dictionary) -> void:
 	var batch1_moves := 0
@@ -284,7 +284,8 @@ func _test_batches(moves: Dictionary, learnsets: Dictionary, roster: Dictionary)
 	for fam in learnsets:
 		if int(((learnsets[fam] as Dictionary).get("1", {}) as Dictionary).get("batch", 0)) == 1:
 			batch1_families += 1
-			# 第一批必须是运行时会被 learnset 覆盖的 roster 进化线（四只手工配置不被覆盖，无法试玩）
+			# Batch 1 must be roster families whose moves the learnset overrides at runtime, or they
+			# could not be played
 			_check(roster_families.has(fam), "batch 1 family %s is a roster family (playable with canon moves)" % fam)
 	_check(batch1_families >= 12 and batch1_families <= 15, "batch 1 wires 12–15 families (%d)" % batch1_families)
 	for mech: String in SAMPLE_MECHANICS:
@@ -300,7 +301,7 @@ func _test_batches(moves: Dictionary, learnsets: Dictionary, roster: Dictionary)
 		_check(playable, "%s playable on at least one roster family" % mech)
 
 
-# ---------------------------------------------------------------- 合并后的战斗配置与 learnset 一致
+# --- The merged battle config matches the learnsets
 
 func _test_runtime_merge(learnsets: Dictionary, roster: Dictionary, config) -> void:
 	if config.move("canon_tackle").is_empty():
@@ -319,7 +320,8 @@ func _test_runtime_merge(learnsets: Dictionary, roster: Dictionary, config) -> v
 		for st in learnsets[fam]:
 			var stage: int = int(str(st))
 			var e: Dictionary = (learnsets[fam] as Dictionary)[st]
-			# v7：个性层（data/identity）显式覆盖配招 / 绝招 / 伙伴技或派生变体的形态不再等于 learnset（合并顺序 canon → roster → battle_config → identity）
+			# Forms whose identity layer replaces moves or derives variants no longer equal the
+			# learnset. The merge order is canon, roster, battle_config, identity.
 			var form_e: Dictionary = IdentityData.form_entry(str(fam), stage)
 			if form_e.has("moves") or form_e.has("signature") or form_e.has("partner_skill") or form_e.has("move_tuning"):
 				continue
@@ -332,8 +334,6 @@ func _test_runtime_merge(learnsets: Dictionary, roster: Dictionary, config) -> v
 			_check(unit.signature_move_id == str(e.get("signature", "")), "%s stage %d runtime signature" % [fam, stage])
 			_check(unit.partner_skill_id == str(e.get("partner_skill", "")), "%s stage %d runtime partner skill" % [fam, stage])
 
-
-# ---------------------------------------------------------------- 工具
 
 func _read_json(path: String) -> Variant:
 	if not FileAccess.file_exists(path):

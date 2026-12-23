@@ -1,15 +1,14 @@
 extends SceneTree
 
-# 随机 AI 挑战平衡统计工具（不进 run_all）：对 data/pve_encounters.json 的每个模板，
-# 用初始队伍（妙蛙种子 / 小火龙 / 杰尼龟）在玩家席位、战术 AI default 画像作代理玩家，
-# 对手按模板的阵容 / 画像 / 是否开战术 / 席位加成 / 开局地形，跑固定种子统计胜率。
-# 合作：双人冒险的双线 1v1（docs/coop_duel_adventure.md，tests/support/coop_duel_proxy.gd）：两名代理玩家各带一支初始队伍
-#（default 画像），第一轮分别对 b1 / b2，一胜一败时胜者补赛另一名 AI；对手经服务端 coop_catalog 同一套校验。
-#   CI 只跑单人（--mode=solo）；合作的门禁统计在 tests/battle/test_coop_balance.gd（随机生成对手，与服务端一致）。
+# Win-rate statistics of the random AI challenges: a starter team under the default tactics AI plays
+# every template of data/pve_encounters.json with its team, profile, bonuses and terrain.
+# Co-op mode plays the adventure through tests/support/coop_duel_proxy.gd. CI runs solo only, since
+# test_coop_balance.gd covers co-op with drawn opponents.
 #   godot --headless --path . -s res://tests/battle/test_pve_balance.gd
-#   可选参数：-- --seeds=N  --seed-base=N（默认 7000）  --file=<json 路径>  --mode=solo|coop|both  --only=<id,id,…>  --difficulty=<id>  --generated（按难度随机生成对手，代替逐模板）
-# 断言只做健全性检查（数据通过 PveRules.validate、全部对局结束）；胜率目标见 docs/pve_encounters.md，
-# 不达标时只打印 WARN，不判失败（数值随战斗调参变化，供人工复核）。
+#   Options: -- --seeds=N  --seed-base=N (default 7000)  --file=<json path>  --mode=solo|coop|both
+#   --only=<id,id,...>  --difficulty=<id>  --generated (random opponents instead of each template)
+# Assertions are sanity checks: PveRules.validate accepts the data and every match ends. Missing a
+# target from docs/pve_encounters.md only prints WARN, because tuning moves the numbers.
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const PveRules := preload("res://scripts/progress/pve_rules.gd")
@@ -20,14 +19,14 @@ const SEED_BASE := 7000
 const PLAYER_TEAM := ["bulbasaur", "charmander", "squirtle"]
 const PLAYER_PROFILE := "default"
 const LIMIT_PAD := 5.0
-# 胜率目标（单人 / 合作，[下限, 上限]）与简单档单模板下限。
+# Win-rate targets [low, high], and the lowest rate for a single easy template
 const SOLO_TARGETS := {"easy": [0.85, 1.0], "normal": [0.55, 0.70], "hard": [0.25, 0.45]}
 const COOP_TARGETS := {"easy": [0.80, 1.0], "normal": [0.50, 0.70], "hard": [0.20, 0.45]}
 const EASY_TEMPLATE_MIN := 0.70
 
 var _base: Dictionary = {}
-var _coop = null   # CoopDuelProxy（只在跑合作时创建）
-var _seed_base := SEED_BASE   # --seed-base=N 覆盖（分段并行统计用）
+var _coop = null  # CoopDuelProxy, created only for co-op runs
+var _seed_base := SEED_BASE  # Override with --seed-base=N to split a run
 var _passes := 0
 var _failures: Array[String] = []
 
@@ -47,7 +46,7 @@ func _initialize() -> void:
 		elif s.begins_with("--seed-base="):
 			var seed_arg := s.trim_prefix("--seed-base=")
 			if not seed_arg.is_valid_int():
-				# 分段并行统计时写错会静默变成 0、与其他段重叠重复计数：直接失败
+				# A typo would silently become 0 and count another part's seeds twice, so fail
 				printerr("bad --seed-base=%s (expected an integer)" % seed_arg)
 				quit(2)
 				return
@@ -118,7 +117,7 @@ func _generated_series(data: Dictionary, mode: String, seeds: int, only_diff: St
 		var timeouts := 0
 		for i in seeds:
 			var seed := _seed_base + i
-			# 合作与服务端开战时相同：coop_catalog.pick_encounter（PveRules.pick + 服务端校验）
+			# Co-op draws opponents as the server does, through coop_catalog.pick_encounter
 			var enc: Dictionary = PveRules.pick(data, diff, mode, seed) if mode == "solo" else _coop.generated(diff, seed)
 			_check(not enc.is_empty(), "generated %s %s seed %d" % [mode, diff, seed])
 			if enc.is_empty():
@@ -186,9 +185,9 @@ func _series(data: Dictionary, mode: String, seeds: int, only: String, only_diff
 			float(tg[0]) * 100.0, float(tg[1]) * 100.0, "OK" if ok else "WARN"])
 
 
-# 一场对局。solo：player = 初始队伍（战术 default），opponent = 模板；
-# coop：enc 为服务端格式的遭遇（bots），两名代理玩家各带初始队伍跑完双线 1v1（见 tests/support/coop_duel_proxy.gd），
-#   time = 第一轮较长一条 + 补赛，hp_left_a = 决胜轮玩家剩余 HP 比之和，reason 与 room.gd 的冒险结果一致。
+# Plays one match. Solo puts the starter team against the template. Co-op takes a server-format
+# encounter and follows the proxy: time is the longer first lane plus any deciding duel, hp_left_a
+# the summed player HP share in the deciding round, and reason matches room.gd.
 func _play(enc: Dictionary, mode: String, rng_seed: int) -> Dictionary:
 	if mode == "coop":
 		var r: Dictionary = _coop.play(enc, [PLAYER_TEAM.duplicate(), PLAYER_TEAM.duplicate()], rng_seed)

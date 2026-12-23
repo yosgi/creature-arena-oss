@@ -1,7 +1,5 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const BITE := "johto_larvitar_bite"
 const THROW := "johto_larvitar_rock_throw"
@@ -10,14 +8,6 @@ const THRASH := "johto_pupitar_thrash"
 const PULSE := "johto_tyranitar_dark_pulse"
 const TOMB := "johto_tyranitar_sand_tomb"
 const EDGE := "johto_tyranitar_stone_edge"
-
-var failures := 0
-
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -139,9 +129,7 @@ func _initialize() -> void:
 	resumed.summon_partner("player", unit.id, 5.0)
 	check(resumed.terrain == "sand" and is_equal_approx(resumed.terrain_time_left, 3.6) and resumed.get_active_unit("player").has_status("partner_guard"), "Sandstorm changes the terrain and protects the active ally")
 
-	if failures == 0:
-		print("PASS test_johto_larvitar")
-	quit(failures)
+	finish("test_johto_larvitar")
 
 
 func freeze_position(unit, point: Vector2) -> void:

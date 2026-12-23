@@ -1,20 +1,11 @@
 extends SceneTree
 
-# 战场画面测试（v3）：godot --headless --path . -s res://tests/view/test_view_arena.gd
-# 覆盖：布局与坐标换算（含 opponent 视角翻转、互逆）；两种视角下木桶与伙伴的屏幕坐标；
-# mock 驱动整场（伙伴入场 / 技能 / 退场、进化、木桶预警 → 落地 → 受击 → 破坏、状态、场地技能、自动绝招、
-# 非追踪投射物、绝招预警 / 结算 / 取消、护盾、换人；两种视角 × 素材/占位 × 本地/远程）；
-# v3 事件的画面状态（进化阶段与光环、木桶生命周期与奖励飘字、伙伴徽章、状态图标、自动绝招倒计时与同一套预警）；
-# 瞄准预览（绝招形状与契约结算一致、伙伴 / 进化预览）；远程插值与外推；切换语言后飘字变化、画面状态不变；
-# 2v2（契约 v4）：A / B 队观察者的视角翻转（本队在下方）、自己 / 队友 / 敌队配色分组、伙伴入场点按队伍方向、特效密度降级、
-# 4 主战 + 2 伙伴挤在一起时头顶 / 脚下标签互不重叠（他人倒计时简化为秒数）、2v2 mock 自动对战；全程零 error/warning。
-# v5：每个 vfx_profile 全阶段 × 全 / 低特效都能实例化、基元都已实现、同属性具名招式轮廓互不相同（电磁波 ≠ 十万伏特）、
-# 解析顺序与安全回退、moves_canon 引用齐全；事件驱动的高速移动 / 剑舞 / 聚气 / 电磁波 / 十万伏特 / 守住表现、状态层数与剩余秒数
-# （主战与伙伴分行）、控制与守住视觉、快照恢复持续特效、低特效模式、暴击飘字与冲击、体型缩放的脚底锚点与过渡。
-# 入场精灵球（飞行期间精灵 / 血条隐藏，可被攻击前已显示）、换下红色回收剪影、倒地扬尘与压暗；低特效模式各自精简。
-# 场景时刻：场地切换（法阵 + 程序细节 + 动态点缀）、木桶落地 / 受击 / 碎裂、伙伴色精灵球入场与回收、胜负收尾
-# （慢动作、K.O. 横幅、胜利彩纸与跳跃、失败压暗、平局不演出）；全特效生成的特效多于低特效。
-# 每帧先手动推进 sim 与画面（固定 dt，可复现），再 await 一帧让 _draw 真正执行。
+# The arena view, driven by mocks. Covers layout and the mapping between world and screen for both
+# perspectives; whole battles with sprites or placeholders, locally or remotely; evolution,
+# partners, barrels, statuses, signatures and aim previews; interpolation; language switching; 2v2
+# colours, labels and effect density; every vfx profile with full and reduced effects; body sizes;
+# entrance, recall and faint; and the end beats. No error or warning may appear. Sim and view are
+# stepped by hand with a fixed dt, then one frame is awaited so that _draw runs.
 
 const ArenaView := preload("res://scripts/view/arena_view.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
@@ -29,24 +20,9 @@ const TeamView := preload("res://scripts/ui/team_view.gd")
 const BattleText := preload("res://scripts/ui/battle_text.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 const AssetVfx := preload("res://scripts/view/asset_vfx.gd")
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
 const DT := 1.0 / 30.0
-
-
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
 
 
 var failures: Array[String] = []
@@ -57,7 +33,7 @@ var draw_count := 0
 
 func _initialize() -> void:
 	OS.add_logger(logger)
-	# 应用 agent 维护的 content key 可能尚未齐全：关闭缺 key 告警（battle.* 的完整性由 test_ui_hud 单独校验）
+	# Content keys may be incomplete, so silence that warning; test_ui_hud checks battle.*
 	Loc.warn_missing = false
 	Loc.set_locale("en")
 	_run.call_deferred()
@@ -187,7 +163,7 @@ func _make_view(sim, lib = null) -> Node2D:
 	var view: Node2D = ArenaView.new()
 	root.add_child(view)
 	view.setup(sim, lib if lib != null else SpriteLibrary.new())
-	# 固定 dt 手动推进，关闭节点自带的 _process（headless 下真实帧间隔不可控）
+	# Step by hand with a fixed dt and disable _process, because headless frame times vary
 	for n: Node in [view, view.get_terrain_renderer(), view.get_effect_layer(), view.get_pixel_effect_layer()]:
 		n.set_process(false)
 	view.get_node("World/Units").draw.connect(func() -> void: draw_count += 1)
@@ -247,8 +223,9 @@ func _test_ultimate_pattern_visuals() -> void:
 	view.queue_free()
 
 
-# 绝招分层演出：每个 pattern 的结算 / 后续段在全特效下叠 ≥2 块素材、命中单位顿帧、有震屏或闪光；
-# 低特效模式每次只 1 块素材，不震、不闪、不顿帧。治疗 / 守护只闪金 / 蓝光不震。
+# Every signature pattern: with full effects at least 2 sprite layers, frame stops and a shake or
+# flash; with reduced effects one sprite and none of those. Healing and guarding flash but never
+# shake.
 const ULT_TYPES := {"slam": "ground", "quake": "ground", "spikes": "rock", "laser": "water", "channel": "fire",
 	"storm": "ice", "aura": "grass", "healing": "normal", "counter": "ghost", "rage": "normal", "dash": "fighting",
 	"ricochet": "flying", "clones": "bug", "ring": "poison", "orb": "fire", "delayed": "psychic", "status": "dark", "orbit": "electric"}
@@ -278,7 +255,7 @@ func _ult_round(view: Node2D, pattern: String) -> Dictionary:
 		"stop": float(view.get_unit_view("opponent_0").hit_stop_left)}
 	view.handle_event({"type": "ultimate_pattern_started", "unit_id": "player_0", "side": "player", "move_id": mid,
 		"pattern": pattern, "center": Vector2(240, 240), "duration": 2.0})
-	# 后续段：先让结算的震屏 / 闪光走完，再看这一段自己的分层
+	# Later pulses: let the first shake and flash end, then look at this pulse alone
 	for i in 30:
 		_tick_view(view, DT)
 	view.get_ultimate_log().clear()
@@ -336,7 +313,7 @@ func _test_ultimate_layers() -> void:
 		_tick_view(view, DT)
 		var tag := "low" if low else "full"
 		for pattern in ULT_TYPES:
-			# 每个 pattern 一个新的顿帧串，避免上一轮的整串上限影响判断
+			# Reset the frame stop chain, so the previous pattern's limit does not interfere
 			var target = view.get_unit_view("opponent_0")
 			target.hit_stop_left = 0.0
 			target.set("_hit_stop_chain", 0.0)
@@ -364,14 +341,15 @@ func _test_ultimate_layers() -> void:
 				_check(fc == ArenaView.ULT_HEAL_FLASH or fc == ArenaView.ULT_GUARD_FLASH, "%s %s: gold / blue flash" % [tag, pattern])
 			elif pattern != "quake":
 				_check(float(r["shake"]) > 0.0, "%s %s: resolve shakes" % [tag, pattern])
-			if pattern != "healing" and pattern != "quake":   # 地震结算本身不伤害（sim 不列命中），只有落地段顿帧
+			if pattern != "healing" and pattern != "quake":  # the quake's resolve hits nobody; only its shocks stop the frame
 				_check(float(r["stop"]) > 0.0, "%s %s: hit unit freezes" % [tag, pattern])
 		_check(view.get_pixel_effect_layer().effect_count() <= EffectLayer.MAX_EFFECTS, "%s: pixel pool stays capped" % tag)
 		view.queue_free()
 		await process_frame
 
 
-# 多段（地震 3 段、乱射每 0.36 秒一段）不会把震屏 / 闪白叠成一片：强度有上限，连续震 / 闪的时长不超过单次，中间有静止帧
+# Repeated pulses (three shocks, Outrage every 0.36 s) must not pile up shakes and flashes: strength
+# is capped, one run lasts no longer than a single one, and still frames remain between them.
 func _test_ultimate_kick_cap() -> void:
 	var view := _make_view(MockSim.new())
 	view.set_effect_density(1.0)
@@ -580,18 +558,18 @@ func _test_projectile_paths() -> void:
 
 func _test_layout() -> void:
 	var view := _make_view(MockSim.new())
-	# 宽受限：720×1000 → 缩放 1.5，纵向居中
+	# Limited by width: 720x1000 gives scale 1.5, centred vertically
 	view.set_field_rect(Rect2(0, 100, 720, 1000))
 	_check(is_equal_approx(view.view_scale, 1.5), "scale 1.5 got %f" % view.view_scale)
 	var p0: Vector2 = view.world_to_screen(Vector2.ZERO)
 	var p1: Vector2 = view.world_to_screen(Vector2(480, 576))
 	_check(p0.is_equal_approx(Vector2(0, 100 + (1000 - 864) * 0.5)), "top-left maps %s" % p0)
 	_check(p1.is_equal_approx(Vector2(720, 100 + (1000 - 864) * 0.5 + 864)), "bottom-right maps %s" % p1)
-	# 高受限：720×576 → 缩放 1.0，横向居中
+	# Limited by height: 720x576 gives scale 1.0, centred horizontally
 	view.set_field_rect(Rect2(0, 0, 720, 576))
 	_check(view.world_to_screen(Vector2(240, 288)).is_equal_approx(Vector2(360, 288)), "center maps when height-limited")
 	_check(view.screen_to_world(view.world_to_screen(Vector2(33, 77))).is_equal_approx(Vector2(33, 77)), "screen_to_world inverse")
-	# v3：地形不再有障碍物
+	# Terrain has no obstacles
 	_check(not "obstacles" in view.get_terrain_renderer(), "terrain renderer has no obstacles")
 	view.free()
 
@@ -603,7 +581,7 @@ func _test_flip_mapping() -> void:
 	var ar: Rect2 = view.get_arena_screen_rect()
 	view.set_viewer_side("opponent")
 	_check(view.is_flipped(), "flipped after set_viewer_side(opponent)")
-	# 旋转 180°：世界左上 → 屏幕右下；中心不动；player 出生点（下方）显示在上方
+	# Turned by 180 degrees: the world's top left is the screen's bottom right, the centre stays
 	_check(view.world_to_screen(Vector2.ZERO).is_equal_approx(ar.end), "flip: world origin -> arena bottom-right (%s vs %s)" % [view.world_to_screen(Vector2.ZERO), ar.end])
 	_check(view.world_to_screen(Vector2(480, 576)).is_equal_approx(ar.position), "flip: world far corner -> arena top-left")
 	_check(view.world_to_screen(Vector2(240, 288)).is_equal_approx(ar.get_center()), "flip: center fixed")
@@ -628,7 +606,7 @@ func _test_flip_mapping() -> void:
 	view.free()
 
 
-# 两种视角下木桶与伙伴的屏幕坐标：与 world_to_screen 一致，并符合显式翻转公式
+# Barrels and partners follow world_to_screen and the explicit flip formula in both perspectives.
 func _test_barrel_partner_coords() -> void:
 	for viewer: String in ["player", "opponent"]:
 		var sim = UiMock.new()
@@ -660,10 +638,10 @@ func _test_barrel_partner_coords() -> void:
 			var ps: Vector2 = view.get_unit_screen_position(pu.id)
 			var expect_p: Vector2 = ar.position + ((Vector2(480, 576) - pu.position) if viewer == "opponent" else pu.position) * k
 			_check(ps.distance_to(expect_p) < 0.01, tag + ": %s partner screen %s expect %s" % [side, ps, expect_p])
-			# 本方伙伴永远在屏幕下半部，对方伙伴在上半部
+			# The own partner is always in the lower half, the opponent's in the upper
 			var own := side == viewer
 			_check((ps.y > ar.get_center().y) == own, tag + ": %s partner on %s half" % [side, "lower" if own else "upper"])
-		# 屏幕 → 世界换算回到木桶位置（HUD 落点判定依赖）
+		# The inverse mapping returns to the barrel; the HUD's drop test needs it
 		_check(view.screen_to_world(view.world_to_screen(bpos)).distance_to(bpos) < 0.001, tag + ": barrel inverse mapping")
 		await process_frame
 		view.free()
@@ -748,19 +726,19 @@ func _run_battle(placeholders: bool, use_atlas: bool, viewer: String, remote: bo
 				saw["status_icons"] = true
 			if u.is_on_field() and u.facing.length() > 0.1 and not remote and v.dir != SpriteLibrary.dir_index(-u.facing if viewer == "opponent" else u.facing):
 				flip_dir_ok = false
-			# 伙伴与主战显示位置跟随 sim（远程模式下允许插值滞后）
+			# Displayed positions follow the sim; remote mode may lag through interpolation
 			if u.is_on_field() and v.visible and not remote:
 				if view.get_unit_display_position(uid).distance_to(u.position) > 0.01:
 					flip_dir_ok = false
 		if frame >= 400 and not forced_faint:
-			# 确定性地制造一次倒地；单位入场中不可被攻击则顺延
+			# Force a faint at a fixed time, or later while the unit is still entering
 			var victim = sim.get_active_unit("player")
 			var killer = sim.get_active_unit("opponent")
 			if victim != null and killer != null and victim.is_targetable():
 				sim._apply_damage(killer, victim, "tackle", 10.0)
 				forced_faint = true
 		if frame == 620:
-			# 中途重开：setup 必须能重置所有状态（视角保留）
+			# Restart midway: setup must reset everything except the perspective
 			sim = MockSim.new()
 			view.setup(sim, lib)
 			_check(view.is_flipped() == (viewer == "opponent"), "%s: setup keeps viewer side" % tag)
@@ -789,18 +767,18 @@ func _run_battle(placeholders: bool, use_atlas: bool, viewer: String, remote: bo
 	await process_frame
 
 
-# v3 事件逐项：进化、伙伴入场 / 技能 / 退场、木桶生命周期与奖励、状态、场地技能、木桶作为攻击目标
+# Evolution, partners, barrels, statuses, field moves and barrels as attack targets, event by event.
 func _test_v3_events() -> void:
 	var sim = UiMock.new()
 	# The visual mock keeps Pikachu → Raichu as a two-form sequence.
 	sim.config.creature("pikachu")["evolution"]["stages"][1]["name_key"] = "pokemon.pikachu.stage3"
-	sim.drain_events()   # 开局的 unit_spawned 等不参与本测试（入场缩放会干扰体型断言）
+	sim.drain_events()  # drop the opening events; the entrance scaling would disturb the size checks
 	var view := _make_view(sim)
 	view.set_field_rect(Rect2(0, 206, 720, 758))
 	_tick_view(view, DT)
 	var starting_view = view.get_unit_view("player_0")
 	_check(starting_view != null and starting_view.stage_sprite_dirs.has(2) and not starting_view.stage_sprites.has(2), "future evolution atlas stays unloaded before evolution")
-	# 进化时继续显示当前动作，短提示与星级分别验证。
+	# Evolving keeps showing the current action; the notice and the stars are checked separately
 	starting_view.on_attack_started("tackle", "opponent_0", 0.4)
 	sim.evolve_unit("player_0")
 	var texts_before: int = view.floating_text_count()
@@ -817,7 +795,7 @@ func _test_v3_events() -> void:
 	_check(v0.stage_sprites.has(2), "evolved: Raichu atlas loads when evolution happens")
 	_tick_view(view, 0.30)
 	_check(v0.evolution_cue == 0.0 and v0.evolution_stage == 2, "evolved: cue fades and stage marker persists")
-	# 伙伴：入场特效 + 徽章；技能演出；退场
+	# Partner: entrance effect and badge, skill, exit
 	sim.summon_partner("player", "player_2")
 	_drain(sim, view)
 	var pv = view.get_unit_view("player_2")
@@ -825,14 +803,14 @@ func _test_v3_events() -> void:
 	_tick_view(view, DT)
 	_check(pv.is_partner and pv.partner_left > 0.0, "partner: badge timer %.2f" % pv.partner_left)
 	sim.settle()
-	sim.use_partner_skill("player_2")   # bulbasaur：heal_pulse → 治疗主战
+	sim.use_partner_skill("player_2")  # Bulbasaur's heal_pulse heals the active unit
 	var eff_before: int = view.get_effect_layer().effect_count()
 	_drain(sim, view)
 	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.PLUS), "partner heal: green plus particles")
 	_check(view.get_effect_layer().effect_count() > eff_before, "partner skill: effects spawned")
-	# 伙伴技能 guard / volley / dash 都有演出
+	# The guard, volley and dash skills all have visuals
 	var s2 = UiMock.new()
-	s2.summon_partner("opponent", "opponent_1")   # squirtle：shell_guard
+	s2.summon_partner("opponent", "opponent_1")   # Squirtle: shell_guard
 	s2.settle()
 	var view2 := _make_view(s2)
 	view2.set_field_rect(Rect2(0, 206, 720, 758))
@@ -845,7 +823,7 @@ func _test_v3_events() -> void:
 	_tick_view(view2, DT)
 	_check(view2.get_unit_view("opponent_1").statuses.has("taunt"), "partner guard: taunt icon data on view")
 	view2.free()
-	# volley（皮卡丘作伙伴）与 dash（小火龙作伙伴）：自定义队伍
+	# Volley with a Pikachu partner, dash with a Charmander one
 	var cfg: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/battle_config.json")) as Dictionary)
 	cfg["teams"] = {"player": ["squirtle", "pikachu", "charmander"], "opponent": ["bulbasaur", "squirtle", "charmander"]}
 	var s3 = UiMock.new(1, 0.0, cfg)
@@ -870,14 +848,14 @@ func _test_v3_events() -> void:
 	_drain(s3, view3)
 	_check(view3.get_effect_layer().has_kind(EffectLayer.Kind.STREAK), "partner dash: streak")
 	view3.free()
-	# 退场（timeout）：残影 + 隐藏
+	# Timeout: ghost, then hidden
 	sim._return_partner("player", "timeout")
 	var ghosts_before: int = (view.get("_ghosts") as Array).size()
 	_drain(sim, view)
 	_tick_view(view, DT)
 	_check(not pv.visible, "partner returned: view hidden")
 	_check((view.get("_ghosts") as Array).size() > ghosts_before, "partner returned: ghost")
-	# 木桶：预警 → 落地动画 → 受击闪烁 → 破坏碎片 + 奖励飘字（带图标）
+	# Barrel: warning, landing, hit flash, shards and a reward text with an icon
 	var b: Dictionary = sim.spawn_barrel(Vector2(240, 300))
 	var bid: String = str(b["id"])
 	_drain(sim, view)
@@ -892,13 +870,13 @@ func _test_v3_events() -> void:
 	_drain(sim, view)
 	_check(int(view.get_barrel_state(bid)["hp"]) == 28, "barrel: hp after hit (%s)" % str(view.get_barrel_state(bid)))
 	_check(float((view.get("_barrels") as Dictionary)[bid]["flash"]) > 0.0, "barrel: hit flash")
-	# 像素图条：4 格（完好 / 裂纹 / 重裂 / 白剪影），按剩余 HP 换裂纹帧
+	# Four cells: intact, cracked, badly cracked, white; the crack follows the HP left
 	var btex: Texture2D = ArenaView.BARREL_SPRITE
 	_check(btex != null and is_equal_approx(btex.get_width(), ArenaView.BARREL_SPRITE_CELL * 4.0)
 		and btex.get_height() == int(ArenaView.BARREL_SPRITE_SIZE.y) + 2, "barrel: sprite strip size")
 	_check(ArenaView.barrel_frame(1.0) == 0 and ArenaView.barrel_frame(0.7) == 0 and ArenaView.barrel_frame(0.5) == 1
 		and ArenaView.barrel_frame(0.2) == 2 and ArenaView.barrel_frame(0.0) == 2, "barrel: crack frame by hp ratio")
-	# 单位以木桶为攻击目标：前摇指向木桶不报错
+	# A windup aimed at a barrel causes no error
 	sim.auto_battle = true
 	var u0 = sim.get_active_unit("player")
 	sim._start_attack_at(u0, bid, Vector2(240, 300), "thunder_shock")
@@ -916,7 +894,7 @@ func _test_v3_events() -> void:
 		if str((tx as Dictionary).get("icon", "")) != "":
 			has_icon = true
 	_check(view.floating_text_count() > tb and has_icon, "barrel: reward text with icon")
-	# 状态：图标数据 + 飘字
+	# Statuses: icon data and floating text
 	sim.apply_status("opponent_0", "burn", 3.0, "player_0")
 	sim.apply_status("opponent_0", "mark", 3.0, "player_0")
 	_drain(sim, view)
@@ -924,7 +902,7 @@ func _test_v3_events() -> void:
 	var ov = view.get_unit_view("opponent_0")
 	_check(ov.statuses.has("burn") and ov.statuses.has("mark"), "status: icons data on view")
 	await process_frame
-	# 场地技能：地形切换 + 从施放者扩散
+	# Field move: the terrain changes, spreading from the caster
 	sim.use_skill("player_0", "grassy_terrain")
 	_drain(sim, view)
 	_tick_view(view, DT)
@@ -934,7 +912,8 @@ func _test_v3_events() -> void:
 	view.free()
 
 
-# 自动绝招：满级 + 专属牌在手 → 头顶倒计时；窗口结束 → 同一张牌自动打出（card_played auto）→ 同一套预警演出
+# A fully evolved unit with its card in hand shows a countdown; at its end the card plays by itself
+# with the usual telegraph.
 func _test_auto_signature() -> void:
 	for viewer: String in ["player", "opponent"]:
 		var sim = UiMock.new()
@@ -949,7 +928,7 @@ func _test_auto_signature() -> void:
 		_tick_view(view, DT)
 		_check(view.get_auto_countdown("player_0") < 0.0, tag + ": no countdown at stage 1 with card")
 		sim.evolve_unit("player_0")
-		sim.set_pokeballs("player", 0)    # 自动释放不扣球
+		sim.set_pokeballs("player", 0)  # an automatic release costs no balls
 		_drain(sim, view)
 		_pump(sim, view, 1)
 		var window: float = float(sim.config.card("signature").get("manual_priority_window", 4.0))
@@ -978,7 +957,8 @@ func _test_auto_signature() -> void:
 		view.free()
 
 
-# 拖拽瞄准预览的绝招区域必须与 sim 打出后生成的预警区域一致（两种形状、两种视角、射程内外）；伙伴 / 进化预览可绘制
+# The aim preview must match the telegraph the sim creates: two shapes, both perspectives, in and
+# out of range. Partner and evolve previews must draw.
 func _test_aim_preview_shapes() -> void:
 	for viewer: String in ["player", "opponent"]:
 		var cases: Array = [
@@ -1019,7 +999,7 @@ func _test_aim_preview_shapes() -> void:
 				_check((shape["direction"] as Vector2).distance_to(tg["direction"]) < 0.001, tag + ": line direction")
 				_check(is_equal_approx(float(shape["length"]), float(tg["length"])), tag + ": line length = range")
 				_check(is_equal_approx(float(shape["width"]), float(tg["width"])), tag + ": line width")
-			# 其它预览类型与清除：只要求绘制无报错
+			# Other previews and clearing only have to draw without errors
 			for pv: Dictionary in [
 				{"kind": "signature", "point": point, "unit_id": caster.id, "valid": false, "reason_text": "LOW BALLS"},
 				{"kind": "swap", "unit_id": str(sim.get_swap_target(viewer)), "valid": true},
@@ -1034,7 +1014,7 @@ func _test_aim_preview_shapes() -> void:
 				await process_frame
 			_check(view.get_aim_preview().is_empty() and view.get_aim_shape().is_empty(), tag + ": preview cleared")
 			view.free()
-	# 伙伴入场点：本方主战出生点 + 偏移，opponent 方偏移取反（与 mock 的入场位置一致）
+	# Partner entry point: the own spawn plus an offset, mirrored for the opponent, as in the mock
 	var sim2 = UiMock.new()
 	var view2 := _make_view(sim2)
 	for side: String in ["player", "opponent"]:
@@ -1069,7 +1049,7 @@ func _test_remote_interpolation() -> void:
 	u.position = start + Vector2(0, -300)
 	_tick_view(view, 1.0 / 60.0)
 	_check(view.get_unit_display_position(u.id).distance_to(u.position) < 0.01, "remote: large jump snaps")
-	# 伙伴同样插值
+	# Partners are interpolated too
 	sim.summon_partner("player", "player_1")
 	sim.settle()
 	_drain(sim, view)
@@ -1087,7 +1067,7 @@ func _test_remote_interpolation() -> void:
 	u.position = start
 	_tick_view(view, 1.0 / 60.0)
 	_check(view.get_unit_display_position(u.id).is_equal_approx(start), "local: display = sim position")
-	# 投射物外推
+	# Projectiles are extrapolated
 	view.set_remote_mode(true)
 	sim.projectiles.append({"id": "px", "move_id": "ember", "owner_id": "opponent_0", "side": "opponent",
 		"position": Vector2(100, 200), "velocity": Vector2(300, 0), "travel_left": 1000.0})
@@ -1105,10 +1085,11 @@ func _test_remote_interpolation() -> void:
 	pp = view.get_projectile_display_position("px")
 	_check(pp.x <= 133.0 + 300.0 * ArenaView.EXTRAPOLATE_MAX + 0.01, "remote: extrapolation capped (%s)" % pp)
 	sim.projectiles.clear()
-	# 远程木桶：快照之间预警倒计时本地连续递减；新快照到达时以快照为准；快照移除后不再绘制
+	# Remote barrels count down between snapshots, follow a new snapshot and vanish when it drops
+	# them
 	var b: Dictionary = sim.spawn_barrel(Vector2(200, 250))
 	var bid: String = str(b["id"])
-	sim.drain_events()   # 模拟远程：事件丢失 / 晚到，只靠快照
+	sim.drain_events()  # remote: events are lost or late, only snapshots count
 	_tick_view(view, 0.0)
 	var t0: float = float(view.get_barrel_state(bid)["time_left"])
 	_tick_view(view, 0.1)
@@ -1123,10 +1104,11 @@ func _test_remote_interpolation() -> void:
 	sim.barrels.clear()
 	_tick_view(view, 0.05)
 	_check(view.get_barrel_ids().is_empty(), "remote: barrel dropped once snapshot removes it")
-	# 晚到的 barrel_broken 仍能播放碎片
+	# A late barrel_broken still shows the shards
 	view.handle_event({"type": "barrel_broken", "barrel_id": bid, "position": Vector2(200, 250), "side": "opponent", "reward_kind": "draw", "amount": 0.5})
 	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.DEBRIS), "remote: late barrel_broken still plays debris")
-	# 远程：快照先移除预警，signature_resolved 事件后到 → 仍按区域形状播放结算
+	# When a snapshot removes the telegraph before signature_resolved arrives, the resolve still
+	# uses its shape
 	var caster = sim.get_active_unit("player")
 	var card: Dictionary = sim.grant_signature(caster.id)
 	sim.set_pokeballs("player", 5)
@@ -1189,7 +1171,8 @@ func _test_effect_prewarm() -> void:
 	view.free()
 
 
-# 低特效模式的进化：不做剪影交替，事件当帧直接揭晓（闪光 + 光柱 + 爆光 + 飘字）；变形中倒下则不再揭晓
+# Reduced effects skip the silhouette and reveal the new form on the event's frame. A faint during
+# the change cancels the reveal.
 func _test_evolution_low_effects() -> void:
 	var sim = UiMock.new()
 	sim.drain_events()
@@ -1210,7 +1193,7 @@ func _test_evolution_low_effects() -> void:
 	await process_frame
 
 
-# 切换语言：在飞的飘字按新语言渲染；单位、木桶等画面状态不变
+# Floating texts in flight switch language; units and barrels are untouched.
 func _test_locale_switch() -> void:
 	Loc.set_locale("en")
 	var sim = UiMock.new()
@@ -1241,7 +1224,7 @@ func _test_locale_switch() -> void:
 	view.free()
 
 
-# ---------------------------------------------------------------- 2v2
+# --- 2v2
 
 func _make_2v2(viewer: String, ui_mock: bool = true):
 	var sim = UiMock.new(3, 0.0, {}, MockSim.default_match_2v2()) if ui_mock else MockSim.new(3, 0.0, {}, MockSim.default_match_2v2())
@@ -1275,7 +1258,7 @@ func _test_2v2_flip_and_colors() -> void:
 			var want_t: Color = ArenaView.ALLY_TELEGRAPH if rel == "self" else (TeamView.MATE if rel == "mate" else ArenaView.ENEMY_TELEGRAPH)
 			_check(tcols[0] == want_t, tag + ": %s telegraph colour = %s" % [side, rel])
 			_check(view.call("_partner_color", side) == (TeamView.PARTNER_ENEMY if rel == "enemy" else TeamView.PARTNER_TEAM), tag + ": %s partner colour" % side)
-		# 伙伴入场点：本席位出生点 + 偏移（B 队取反），与 mock 一致
+		# Partner entry point: the seat's spawn plus an offset, mirrored for team B, as in the mock
 		for side: String in sim.sides:
 			sim.summon_partner(side, str(sim.teams[side][1])) if sim.partner_of_team(sim.team_of(side)) == "" else null
 		_pump(sim, view, 1)
@@ -1286,7 +1269,7 @@ func _test_2v2_flip_and_colors() -> void:
 		_check(sim.partner_of_team("A") != "" and sim.partner_of_team("B") != "", tag + ": one partner per team")
 		var own_pid: String = sim.partner_of_team(sim.team_of(viewer))
 		_check(view.get_unit_screen_position(own_pid).y > ar.get_center().y, tag + ": own team partner in lower half")
-		# 2v2 特效密度降级；1v1 少量单位不降级；可手动覆盖
+		# 2v2 lowers the effect density, a 1v1 does not, and it can be set by hand
 		_check(is_equal_approx(view.get_effect_density(), ArenaView.CROWDED_DENSITY), tag + ": 2v2 effect density lowered (%.2f)" % view.get_effect_density())
 		_check(view.is_low_effects(), tag + ": 2v2 uses lightweight move profiles")
 		view.set_effect_density(0.4)
@@ -1305,7 +1288,7 @@ func _test_2v2_flip_and_colors() -> void:
 	v1.set_viewer_side("opponent")
 	_check(v1.is_flipped(), "1v1 opponent flipped")
 	v1.free()
-	# 密度降低时同一调用生成的粒子更少
+	# The same call creates fewer particles at a lower density
 	var fx: Node2D = EffectLayer.new()
 	fx.spawn_sparks(Vector2.ZERO, Color.WHITE, 10, 20.0)
 	fx.density = 0.6
@@ -1315,12 +1298,13 @@ func _test_2v2_flip_and_colors() -> void:
 	fx.free()
 
 
-# 6 只单位挤在一起：2 个绝招预警（队友 + 敌人）、2 个自动绝招倒计时（本人 + 敌人）、木桶预警、脚下标签 → 互不重叠
+# Six crowded units with two telegraphs, two countdowns, a barrel warning and foot labels: no
+# overlap.
 func _test_2v2_label_avoidance() -> void:
 	for loc: String in ["en", "zh_CN"]:
 		Loc.set_locale(loc)
 		var sim = _make_2v2("a1")
-		# 放进 360×640 的 SubViewport：文字下限按真实物理像素计算
+		# In a 360x640 SubViewport, where the text minimum counts physical pixels
 		var vp := SubViewport.new()
 		vp.size = Vector2i(360, 640)
 		root.add_child(vp)
@@ -1330,7 +1314,7 @@ func _test_2v2_label_avoidance() -> void:
 		for n: Node in [view, view.get_terrain_renderer(), view.get_effect_layer(), view.get_pixel_effect_layer()]:
 			n.set_process(false)
 		view.set_viewer_side("a1")
-		view.set_field_rect(Rect2(0, 103, 360, 379))   # 360×640 手机的战场矩形
+		view.set_field_rect(Rect2(0, 103, 360, 379))  # the arena rectangle on a 360x640 phone
 		sim.summon_partner("a1", "a1_1")
 		sim.summon_partner("b2", "b2_1")
 		sim.settle()
@@ -1370,14 +1354,15 @@ func _test_2v2_label_avoidance() -> void:
 		for lab in labels:
 			var r: Rect2 = lab["rect"]
 			_check(r.position.x >= field.position.x - 0.5 and r.end.x <= field.end.x + 0.5 and r.position.y >= field.position.y - 0.5 and r.end.y <= field.end.y + 0.5, "%s: label %s inside field (%s)" % [loc, lab["kind"], r])
-		# 他人的自动倒计时只显示秒数；本人显示完整文案
+		# Other players' countdowns show only seconds, the own one the full text
 		for lab in labels:
 			if str(lab["kind"]) == "auto":
 				var txt: String = str(lab["text"])
 				_check(txt.length() <= 12, "%s: auto countdown label compact (%s)" % [loc, txt])
 		var min_px: int = view.take_min_text_px()
 		_check(min_px >= 10 and min_px < 40, "%s: crowded overlay text >= 10px (%d)" % [loc, min_px])
-		# 散开后：4 名玩家主战脚下都有标签（我方 / 队友 / 对手 1、2），互不重叠
+		# Spread out, the four active units have foot labels (you, ally, foe 1, foe 2) without
+		# overlap
 		sim.telegraphs.clear()
 		for side: String in sim.sides:
 			sim.get_active_unit(side).position = Vector2(sim.call("_spawn_of", side)[0], sim.call("_spawn_of", side)[1])
@@ -1396,7 +1381,7 @@ func _test_2v2_label_avoidance() -> void:
 	Loc.set_locale("en")
 
 
-# 2v2 mock 自动对战 6 秒：两种视角都无报错，单位都被画出
+# Six seconds of an automatic 2v2 without errors in both perspectives, drawing every unit.
 func _test_2v2_battle() -> void:
 	for viewer: String in ["a2", "b1"]:
 		var sim = MockSim.new(5, 0.0, {}, MockSim.default_match_2v2())
@@ -1417,8 +1402,7 @@ func _test_2v2_battle() -> void:
 		view.free()
 
 
-
-# ---------------------------------------------------------------- v5：招式特效 profile
+# --- Move effect profiles
 
 const SAMPLE_PROFILES := {"agility": "afterimage", "swords_dance": "blades", "focus_energy": "focus", "thunder_wave": "static",
 	"thunderbolt": "", "protect": "barrier", "recover": "regen"}
@@ -1477,25 +1461,25 @@ func _test_vfx_profiles() -> void:
 			empty.append(pid)
 		if low_n > full_n or (full_n > 0 and low_n == 0):
 			bad_low.append("%s(%d/%d)" % [pid, low_n, full_n])
-		# 投射物外观与拖尾都是已实现的样式
+		# Projectile looks and trails must be implemented styles
 		var tr: Dictionary = lib.travel(str(pid))
 		_check((data as Dictionary)["travel_shapes"].has(str(tr.get("shape", "orb"))) and (data as Dictionary)["trails"].has(str(tr.get("trail", "line"))), "profile %s travel shape/trail known" % pid)
 	view.set_effect_density(-1.0)
 	_check(unknown_prims.is_empty(), "every profile primitive is implemented (unknown: %s)" % str(unknown_prims))
 	_check(empty.is_empty(), "every profile spawns something (empty: %s)" % str(empty))
 	_check(bad_low.is_empty(), "low mode keeps key outline and never adds primitives (%s)" % str(bad_low))
-	# 全部基元绘制若干帧：零 error / warning（由 logger 统一断言）
+	# Draw all primitives for some frames; the logger checks for errors and warnings
 	for i in 20:
 		_tick_view(view, DT)
 		if i % 5 == 0:
 			await process_frame
-	# 契约样例：存在、持续特效符合要求
+	# The contract's sample profiles exist and have the required lasting effects
 	for pid in SAMPLE_PROFILES:
 		_check(lib.has_profile(pid), "sample profile %s exists" % pid)
 		var aura: String = SAMPLE_PROFILES[pid]
 		if aura != "":
 			_check(lib.profile_aura(pid) == aura, "sample %s aura = %s (got %s)" % [pid, aura, lib.profile_aura(pid)])
-	# 电磁波与十万伏特：同为电属性，轮廓不同（不只换颜色）
+	# Thunder Wave and Thunderbolt are both electric and must differ in outline, not just colour
 	_check(lib.profile_type("thunder_wave") == "electric" and lib.profile_type("thunderbolt") == "electric", "thunder wave / thunderbolt both electric")
 	_check(lib.outline_signature("thunder_wave") != lib.outline_signature("thunderbolt"), "thunder wave vs thunderbolt outlines differ (%s | %s)" % [lib.outline_signature("thunder_wave"), lib.outline_signature("thunderbolt")])
 	var tw_prims: Array = []
@@ -1506,7 +1490,7 @@ func _test_vfx_profiles() -> void:
 		tb_prims.append(str((spec as Dictionary)["p"]))
 	_check(tw_prims.has("arcs") and tw_prims.has("lattice") and not tw_prims.has("bolt"), "thunder wave = arcs + lattice (%s)" % str(tw_prims))
 	_check(tb_prims.has("bolt") and not tb_prims.has("lattice"), "thunderbolt = jagged bolts (%s)" % str(tb_prims))
-	# 同属性不同招式：轮廓签名互不相同
+	# Different moves of one type have different outline signatures
 	var by_type: Dictionary = {}
 	for pid in ids:
 		var p2: Dictionary = lib.profile(str(pid))
@@ -1515,7 +1499,7 @@ func _test_vfx_profiles() -> void:
 		var key := "%s|%s" % [p2.get("type", ""), lib.outline_signature(str(pid))]
 		_check(not by_type.has(key), "same-type profiles distinct: %s vs %s" % [pid, by_type.get(key, "")])
 		by_type[key] = pid
-	# 按属性的默认 profile 兜底 + 解析顺序
+	# Default profile per type, and the lookup order
 	for t in ALL_TYPES:
 		for cat in ["projectile", "melee", "signature"]:
 			_check(lib.has_profile("%s_%s" % [t, cat]), "type default %s_%s" % [t, cat])
@@ -1528,12 +1512,12 @@ func _test_vfx_profiles() -> void:
 	_check(lib.resolve_id("missing_ref", {"vfx_profile": "no_such_profile", "type": "water", "kind": "projectile"}) == "water_projectile", "missing vfx_profile falls back safely")
 	_check(lib.resolve_id("", {}) == "normal_projectile", "empty move -> normal default")
 	_check(view.play_vfx("no_such_profile", "cast", from, to) >= 0, "unknown profile id does not crash")
-	# 现有招式都有专属 profile
+	# The basic moves have their own profiles
 	for mid in ["tackle", "scratch", "quick_attack", "thunder_shock", "water_gun", "ember", "razor_leaf", "thunderbolt", "hydro_pump",
 			"flamethrower", "solar_beam", "slash", "aqua_tail", "synthesis", "grassy_terrain", "blast_burn", "hydro_cannon", "frenzy_plant",
 			"spark_volley", "thunder_volley", "flame_dash", "blaze_dash", "shell_guard", "fortress_guard", "heal_pulse", "heal_pulse_plus", "aromatherapy"]:
 		_check(view.get_vfx_profile_id(mid) == mid, "existing move %s has its own profile" % mid)
-	# 内容方的招式库（若已存在）：引用的 vfx_profile 全部存在
+	# Every vfx_profile used by the move library exists
 	if FileAccess.file_exists("res://data/moves_canon.json"):
 		var canon: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/moves_canon.json"))
 		var missing: Array = []
@@ -1547,8 +1531,8 @@ func _test_vfx_profiles() -> void:
 	view.free()
 
 
-# 事件驱动：攻击起手 / 变化招式 / 命中走 profile；状态层数与剩余秒数；控制与守住的视觉；快照恢复持续特效；低特效模式
-# 控制与持续伤害状态在施加时播放一次图集动画，通用能力变化用独立的场上提示。
+# Control and damage statuses play a sprite animation once when applied; general stat changes use
+# their own cue.
 func _test_status_sprites() -> void:
 	var sim = UiMock.new()
 	sim.drain_events()
@@ -1572,7 +1556,7 @@ func _test_status_sprites() -> void:
 			_check(assets == 0, "%s keeps its vector apply burst (assets %d)" % [sid, assets])
 		else:
 			_check(hit and assets == 1, "%s apply plays one %s sprite (assets %d)" % [sid, cases[sid], assets])
-	# 常驻：多种状态叠在同一单位上逐帧绘制，不报错（引擎错误由 logger 汇总）
+	# Many statuses on one unit draw together without errors
 	for sid in ["burn", "poisoned", "sleep", "paralysis", "stun", "freeze", "rooted", "atk_up", "def_up", "slow", "protect", "mark", "partner_guard", "untargetable", "heal_block"]:
 		sim.units["opponent_0"].statuses[sid] = {"time_left": 5.0, "stacks": 1}
 	for i in 4:
@@ -1617,7 +1601,7 @@ func _test_v5_status_and_effects() -> void:
 	_check(view.call("_show_tick_feedback", {"unit_id": "player_0", "time": 1.9}, "heal"), "direct heal always displays")
 	view.set_field_rect(Rect2(0, 206, 720, 758))
 	_tick_view(view, DT)
-	# 变化招式：高速移动（cast = 速度线 + 残影）
+	# Agility: speed lines and ghosts
 	sim.use_skill("player_0", "agility")
 	_drain(sim, view)
 	var log1: Array = view.get_vfx_log()
@@ -1630,13 +1614,13 @@ func _test_v5_status_and_effects() -> void:
 	var pv = view.get_unit_view("player_0")
 	_tick_view(view, DT)
 	_check(pv.statuses.has("speed_up") and pv.status_stacks("speed_up") == 1, "speed_up status on view (stacks 1)")
-	# 移动中采样残影
+	# Ghosts are sampled while moving
 	var u0 = sim.units["player_0"]
 	for i in 10:
 		u0.position += Vector2(6, 0)
 		_tick_view(view, DT)
 	_check(view._speed_trails.is_empty(), "speed buff does not add copies to walking")
-	# 剑舞两次：环绕剑影 + 叠层
+	# Swords Dance twice: circling blades and a stack
 	sim.use_skill("player_0", "swords_dance")
 	_drain(sim, view)
 	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.ORBIT) and view.get_effect_layer().has_kind(EffectLayer.Kind.GLYPH), "swords dance: orbiting blades + attack glyph")
@@ -1650,13 +1634,13 @@ func _test_v5_status_and_effects() -> void:
 	_check(stack_ev, "swords dance again -> status_stacks_changed stacks 2")
 	_check(" ".join(view.get_floating_texts()).contains("×2"), "stack text shown (%s)" % " ".join(view.get_floating_texts()))
 	_check(view.call("_aura_of", "player_0", "attack_up") == "blades", "attack_up aura recorded = blades")
-	# 聚气：聚焦光效
+	# Focus Energy: a focusing glow
 	sim.use_skill("player_0", "focus_energy")
 	_drain(sim, view)
 	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.CONVERGE), "focus energy: converging focus lines")
 	_tick_view(view, DT)
 	await process_frame
-	# 状态行：主战一行，层数与剩余秒数
+	# Status row: one for the active unit, with stacks and seconds
 	var rows: Array = view.get_status_rows()
 	var row: Dictionary = {}
 	for r in rows:
@@ -1671,7 +1655,7 @@ func _test_v5_status_and_effects() -> void:
 	var left: float = float((sim.units["player_0"].statuses["attack_up"] as Dictionary)["time_left"])
 	_check(int(atk.get("seconds", -1)) == ceili(left), "row shows remaining whole seconds (%s vs %.2f)" % [str(atk), left])
 	_check(int(row.get("items", []).size()) == 3, "three statuses on the row (speed / attack / crit)")
-	# 伙伴单独一行
+	# The partner has its own row
 	sim.summon_partner("player", "player_2")
 	sim.settle()
 	_drain(sim, view)
@@ -1689,7 +1673,7 @@ func _test_v5_status_and_effects() -> void:
 		if str(rd["unit_id"]) == "player_0" and not bool(rd["partner"]):
 			main_row = true
 	_check(partner_row and main_row, "main and partner have separate status rows")
-	# 电磁波：对手 → 本方主战麻痹（弧形波 + 电网 + 控制着色）
+	# Thunder Wave paralyses the own unit: arc wave, electric net and control tint
 	sim.use_skill("opponent_0", "thunder_wave")
 	_drain(sim, view)
 	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.ARCS) and view.get_effect_layer().has_kind(EffectLayer.Kind.LATTICE), "thunder wave: arcs + lattice")
@@ -1703,7 +1687,7 @@ func _test_v5_status_and_effects() -> void:
 			paralyzed_mod = true
 	_check(paralyzed_mod, "paralysis: intermittent twitch")
 	await process_frame
-	# 十万伏特（大招）：预警 → 结算时折线雷击
+	# Thunderbolt: telegraph, then a zigzag strike
 	sim.grant_signature("player_0")
 	var sig_card: Dictionary = {}
 	for c in sim.get_hand("player"):
@@ -1723,7 +1707,7 @@ func _test_v5_status_and_effects() -> void:
 		if str(e["profile"]) == "thunderbolt" and str(e["phase"]) == "impact":
 			bolt_seen = true
 	_check(bolt_seen, "thunderbolt resolve -> impact phase (bolts)")
-	# 守住：屏障 + 挡下伤害显示"守住"
+	# Protect: a barrier, and "protected" when it blocks
 	sim.use_skill("opponent_0", "protect")
 	_drain(sim, view)
 	_check(view.get_effect_layer().has_kind(EffectLayer.Kind.BARRIER), "protect: barrier shown")
@@ -1735,7 +1719,7 @@ func _test_v5_status_and_effects() -> void:
 	_check(" ".join(view.get_floating_texts()).contains(Loc.t("battle.fx.protected")), "blocked hit -> PROTECTED text")
 	_check(int(sim.units["opponent_0"].hp) == int(sim.units["opponent_0"].max_hp), "protect blocked damage in mock")
 	await process_frame
-	# 睡眠 / 眩晕：控制类别
+	# Sleep and stun belong to the control category
 	sim.apply_status("opponent_1", "sleep", 2.0)
 	sim.apply_status("player_1", "stun", 1.0)
 	_check(VfxLibrary.status_category("sleep") == "sleep" and VfxLibrary.status_category("stun") == "stun", "sleep / stun categories")
@@ -1745,12 +1729,12 @@ func _test_v5_status_and_effects() -> void:
 	_check(VfxLibrary.normalize_statuses({"attack_up_1": 4.0}, {"attack_up_1": 3}) == {"attack_up_1": {"time_left": 4.0, "stacks": 3}}, "local BattleUnit statuses + status_stacks merged")
 	_check(VfxLibrary.status_category("speed_up_2") == "speed_up" and VfxLibrary.status_category("attack_down_1") == "attack_down" and VfxLibrary.status_category("toxic") == "poison", "suffixed canon status ids categorized")
 	_check(not BattleText.resolve(BattleText.status_ref("attack_up_1")).contains("_") and not BattleText.resolve(BattleText.status_ref("attack_up_1")).contains("1"), "suffixed status id gets a readable name (%s)" % BattleText.resolve(BattleText.status_ref("attack_up_1")))
-	# 本地核心的 status_sources：没有记录时按来源招式还原持续特效
+	# Without a record in status_sources the lasting effect comes from the source move
 	var pv1 = view.get_unit_view("player_0")
 	pv1.status_sources = {"crit_up": {"source_id": "player_0", "move_id": "focus_energy"}}
 	(view.get("_aura_rec") as Dictionary).erase("player_0")
 	_check(view.call("_aura_of", "player_0", "crit_up") == "focus", "status_sources move -> profile aura")
-	# 低特效模式：同一 profile 生成更少基元，但保留关键轮廓
+	# Reduced effects create fewer primitives of a profile but keep its main outline
 	view.set_effect_density(1.0)
 	var full_n: int = view.play_vfx("swords_dance", "cast", Vector2(200, 300), Vector2(200, 200))
 	view.set_effect_density(0.3)
@@ -1763,7 +1747,7 @@ func _test_v5_status_and_effects() -> void:
 	view.set_effect_density(-1.0)
 	_check(not view.is_low_effects(), "auto density is not low mode")
 	view.free()
-	# 重连：新画面直接读快照中的状态（没有 status_applied 事件）也画出持续特效
+	# Reconnect: a new view draws lasting effects from the snapshot alone
 	var view2 := _make_view(sim)
 	view2.set_field_rect(Rect2(0, 206, 720, 758))
 	sim.drain_events()
@@ -1886,7 +1870,7 @@ func _test_combat_circle_cues() -> void:
 	await process_frame
 
 
-# 暴击飘字：更大、带"暴击 / CRIT"，并有暴击冲击特效
+# Critical text is larger, says so, and comes with an impact effect.
 func _test_crit_feedback() -> void:
 	for locale: String in ["en", "zh_CN"]:
 		Loc.set_locale(locale)
@@ -1927,7 +1911,7 @@ func _test_crit_feedback() -> void:
 		_check(crit_size > normal_size, "%s: crit number bigger (%.0f > %.0f)" % [locale, crit_size, normal_size])
 		_check(view.get_effect_layer().has_kind(EffectLayer.Kind.CRIT), "%s: crit burst effect" % locale)
 		_check(view.get_shake_strength() == 0.0 and view._camera_target_zoom == 1.0, "%s: crit leaves the camera stable" % locale)
-		# 顿帧：暴击让攻守双方的画面时钟短暂停住（sim 位置不变），之后恢复
+		# A critical briefly stops both units' view clocks; sim positions are unchanged
 		var hit_v = view.get_unit_view("opponent_0")
 		var src_v = view.get_unit_view("player_0")
 		_check(hit_v.hit_stop_left > 0.0 and src_v.hit_stop_left > 0.0, "%s: crit hit-stop on attacker and target" % locale)
@@ -1939,7 +1923,7 @@ func _test_crit_feedback() -> void:
 		for f in 6:
 			_tick_view(view, DT)
 		_check(hit_v.hit_stop_left == 0.0 and hit_v.anim_time > frozen_anim, "%s: sprite clock resumes after hit-stop" % locale)
-		# 低特效模式不顿帧
+		# No frame stop with reduced effects
 		view.set_effect_density(0.3)
 		for f in 12:
 			_tick_view(view, DT)
@@ -1956,7 +1940,8 @@ func _test_crit_feedback() -> void:
 	Loc.set_locale("en")
 
 
-# 体型：visual_scale 以脚底为锚点缩放、形态切换短暂过渡；HP 条与头顶标签随体型抬高；半径跟快照
+# visual_scale scales around the feet with a short transition; health bar and labels rise with the
+# body and the radius follows the snapshot.
 func _test_visual_scale() -> void:
 	var sim = UiMock.new()
 	sim.drain_events()
@@ -1976,7 +1961,7 @@ func _test_visual_scale() -> void:
 	_check(foot1.is_equal_approx(foot2), "foot anchor fixed under scaling (%s vs %s)" % [foot1, foot2])
 	_check(r2.size.y > r1.size.y and absf(r2.end.y - r1.end.y) < r2.size.y * 0.2, "larger body grows upward from the feet")
 	var r_before: float = float(sim.units["player_0"].radius)
-	sim.evolve_unit("player_0")   # 皮卡丘两阶：最终形态体型取配置（阶段条目 visual_scale，缺省 1.12）
+	sim.evolve_unit("player_0")  # a two-stage family: the final size comes from the stage's visual_scale, 1.12 by default
 	_drain(sim, view)
 	var u = sim.units["player_0"]
 	var want: float = float(u.visual_scale)
@@ -1994,7 +1979,7 @@ func _test_visual_scale() -> void:
 	_check(is_equal_approx(v.radius, float(u.radius)), "view radius follows snapshot radius")
 	_check(v.head_height() > head0, "HP bar rises with body (%.1f > %.1f)" % [v.head_height(), head0])
 	_check((view.call("_head_pos", v) as Vector2).y < label0.y, "head labels rise with body")
-	# 快照直接给出 visual_scale（无 evolved 事件）也跟随
+	# A visual_scale from a snapshot, without an evolved event, also applies
 	u.visual_scale = 1.3
 	for i in 30:
 		_tick_view(view, DT)
@@ -2022,7 +2007,7 @@ func _test_visual_scale() -> void:
 	view.free()
 
 
-# 入场精灵球 / 换下回收 / 倒地扬尘：全特效与低特效各走一遍，低特效生成的特效更少
+# Entrance ball, recall and faint dust with full and reduced effects; reduced creates fewer.
 func _test_enter_recall_faint_fx() -> void:
 	var spawned := {}
 	for low: bool in [false, true]:
@@ -2049,7 +2034,7 @@ func _test_enter_recall_faint_fx() -> void:
 			_check(vin.enter_hold <= 0.0 and is_equal_approx(vin.enter_timer, UnitView.ENTER_TIME), "low swap in: bounce starts at once (no ball hold)")
 		else:
 			_check(vin.enter_hold > 0.0 and vin.current_alpha() <= 0.0, "full swap in: unit hidden while the ball flies")
-		# 0.6 秒后 entering 结束（可被攻击）：精灵与血条必须已显示
+		# After 0.6 s it can be attacked, so sprite and health bar must be visible
 		for i in 18:
 			_tick_view(view, DT)
 		_check(vin.enter_hold <= 0.0 and vin.current_alpha() > 0.0, tag + " swap in: sprite visible once targetable")
@@ -2058,12 +2043,13 @@ func _test_enter_recall_faint_fx() -> void:
 			_tick_view(view, DT)
 		_check((view.get("_ghosts") as Array).size() == ghosts_before, tag + " recall ghost expires")
 		if not low:
-			# 远程延迟：事件到达时快照已离开 entering，精灵不再等精灵球
+			# Remote lag: the snapshot has already left entering, so the sprite no longer waits for
+			# the ball
 			vin.start_enter(UnitView.ENTER_BALL_TIME)
 			sim.units["player_1"].state = "idle"
 			_tick_view(view, DT)
 			_check(vin.enter_hold <= 0.0, "late ball enter never hides a targetable unit")
-		# 倒地：灰环；全特效再加脚下扬尘，精灵随倒下压暗
+		# Faint: a grey ring, plus dust and darkening with full effects
 		fx.clear()
 		var fid: String = str(sim.active["opponent"])
 		sim.units[fid].hp = 0
@@ -2098,7 +2084,8 @@ func _clear_layers(view: Node2D) -> void:
 	(view.get("_ground_assets")).clear()
 
 
-# 场景时刻：场地切换 / 木桶 / 伙伴 / 胜负收尾；全特效加图集与彩纸，低特效只留关键轮廓
+# Terrain, barrel, partner and result beats: full effects add sprites and confetti, reduced ones
+# keep the main outline.
 func _test_scene_moments() -> void:
 	var spawned := {}
 	for low: bool in [false, true]:
@@ -2113,7 +2100,8 @@ func _test_scene_moments() -> void:
 		var pfx = view.get_pixel_effect_layer()
 		var ga = view.get("_ground_assets")
 		var total := 0
-		# 场地切换：施放点法阵（地面层图集）+ 冲击环；地形层波前与逐格揭开同步，动态点缀只在全特效
+		# Terrain: a magic circle and ring at the caster, a wave in step with the revealed tiles;
+		# moving decoration only with full effects
 		_clear_layers(view)
 		sim._set_terrain("lava", "player", 8.0, "player_0")
 		_drain(sim, view)
@@ -2125,7 +2113,7 @@ func _test_scene_moments() -> void:
 		_tick_view(view, DT)
 		_check(bool(view.get_terrain_renderer().ambient) != low, tag + " terrain: ambient sparks follow effect density")
 		await process_frame
-		# 木桶：落地扬尘、受击命中星与木屑、碎裂冲击波 + 铁箍碎块
+		# Barrel: landing dust, hit stars and splinters, a shock wave with iron pieces
 		_clear_layers(view)
 		var b: Dictionary = sim.spawn_barrel(Vector2(240, 330))
 		var bid: String = str(b["id"])
@@ -2145,7 +2133,7 @@ func _test_scene_moments() -> void:
 		_check(fx.has_kind(EffectLayer.Kind.DEBRIS), tag + " barrel break: planks")
 		_check_atlas(ga.has_kind(EffectLayer.Kind.ASSET) != low, tag + " barrel break: flattened shockwave only in full effects")
 		total += _effect_total(view)
-		# 伙伴：伙伴色精灵球 + 召唤法阵（全特效，精灵等开球）；回收走伙伴色回收剪影
+		# Partner: a ball in partner colour and a summoning circle; the recall uses the same colour
 		_clear_layers(view)
 		sim.summon_partner("player", "player_2")
 		_drain(sim, view)
@@ -2168,7 +2156,9 @@ func _test_scene_moments() -> void:
 		var ghosts: Array = view.get("_ghosts")
 		_check(ghosts.size() == ghosts_before + 1 and (ghosts[-1] as Dictionary).has("to") and (ghosts[-1] as Dictionary).has("recall"), tag + " partner return: pulled back into a partner-coloured ball")
 		await process_frame
-		# 胜利：击倒慢动作 + K.O. 横幅 + 金闪；全特效胜者脚下法阵、暴击星、彩纸；胜者跳两下；不拖慢结算（1 秒内结束）
+		# Victory: slow motion, K.O. banner and gold flash; full effects add a circle, stars and
+		# confetti. The winner jumps twice, and all of it ends within 1 s so the result is not
+		# delayed
 		_clear_layers(view)
 		var foe: String = str(sim.active["opponent"])
 		sim.units[foe].hp = 0
@@ -2193,7 +2183,7 @@ func _test_scene_moments() -> void:
 		await process_frame
 		spawned[tag] = total
 		view.free()
-	# 失败：灰色 K.O.、无闪光 / 彩纸、战场压暗；平局 / 中止：不演出
+	# Defeat: grey K.O., no flash or confetti, a darker arena. A draw or abort shows nothing
 	var sim2 = UiMock.new()
 	sim2.drain_events()
 	var view2 := _make_view(sim2)
@@ -2211,7 +2201,7 @@ func _test_scene_moments() -> void:
 	view2.handle_event({"type": "battle_ended", "winner": "draw", "winner_team": "draw", "reason": "time_limit"})
 	_check(view2.get_end_outcome() == "draw" and is_equal_approx(view2.get_time_scale(), 1.0), "draw: no end beat")
 	view2.free()
-	# 2v2 观察者为 B 队：B 队获胜 = 胜利
+	# A 2v2 viewer on team B: team B winning is a victory
 	var sim3 = UiMock.new(1, 0.0, {}, UiMock.default_match_2v2())
 	sim3.drain_events()
 	var view3 := _make_view(sim3)

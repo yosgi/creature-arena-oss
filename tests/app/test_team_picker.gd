@@ -1,11 +1,9 @@
 extends SceneTree
 
-# 编队界面：44 条进化线的阶段 1 形态；接入进度服务时只允许已解锁进化线（未解锁按钮禁用，写明"孵蛋获得"，未遇见不剧透名字），
-# 解锁后可选；所选队伍能直接开战（1v1 match）。无进度服务时为旧版预览（全部可选，兼容旧调用方）。
-# 手势（经 SubViewport.push_input，触摸 + 引擎模拟鼠标）：从列表中部起滑能滑到底且不选中；短点只选一次；
-# 点未解锁条目只播放拒绝音效；横向划过两张卡不选中；鼠标点击仍可用。中英文 720×1280 布局与字号下限。
-# 队伍提示只给构成提示（不含定位职责）；详情不显示设计卡、姿态、定位来源与原作参考。
-# 运行：godot --headless --path . -s res://tests/app/test_team_picker.gd
+# The team page: with a progress service only unlocked families can be chosen, and unseen ones do
+# not reveal their name; without one everything can. The chosen team can fight. Swipes from the list
+# or across cards select nothing, a tap selects once, a locked entry only plays the refusal sound,
+# and the mouse works. Layout and text size are checked at 720x1280 in both languages.
 
 const TeamPicker := preload("res://scripts/app/team_picker_screen.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
@@ -42,7 +40,7 @@ func _run() -> void:
 	vp.size = Vector2i(VIEW)
 	vp.gui_disable_input = false
 	root.add_child(vp)
-	# 旧版预览（app_main 旧入口仍可调用 setup(sprites, team)）
+	# Preview without progress, through setup(sprites, team)
 	var preview := TeamPicker.new()
 	preview.setup(SpriteLibrary.new(), ["pikachu", "squirtle", "bulbasaur"])
 	vp.add_child(preview)
@@ -67,7 +65,7 @@ func _run() -> void:
 
 
 func _test_progress_mode(locale: String) -> void:
-	# 接入进度：只有默认解锁的御三家可选
+	# With progress only the three starters can be chosen
 	var svc = ProgressService.new(Backends.MemoryBackend.new())
 	svc.load_progress()
 	svc._commit(func(doc: Dictionary) -> Dictionary:
@@ -80,7 +78,7 @@ func _test_progress_mode(locale: String) -> void:
 	vp.add_child(picker)
 	await _frames(3)
 	_check(picker.selected == svc.get_team(), "[%s] progress mode starts from the saved team" % locale)
-	# 队伍下方只给队伍构成提示，不显示所选宝可梦的定位职责说明
+	# The line below the team is about its composition, not about roles
 	var advice: String = picker.team_advice_label.text
 	var duty_shown := false
 	for fam in picker.selected:
@@ -91,7 +89,8 @@ func _test_progress_mode(locale: String) -> void:
 	for gap in ["defender", "supporter", "balanced"]:
 		gap_ok = gap_ok or advice == Loc.t("progress.team.gap." + gap)
 	_check(not duty_shown and gap_ok, "[%s] team advice is only the composition tip (%s)" % [locale, advice])
-	# 长按详情复用图鉴详情：不显示设计卡、定位职责、姿态、定位来源与原作参考
+	# A long press opens the dex details, without design text, stance, role source or canon
+	# reference
 	picker._open_detail(picker.selected[0], false)
 	await _frames(2)
 	var dtext := _detail_texts(picker.detail)
@@ -122,7 +121,7 @@ func _test_progress_mode(locale: String) -> void:
 	touch.clock_msec = func() -> int: return now_ms
 	var sounds: Array = []
 	picker.ui_sound.connect(func(id: String) -> void: sounds.append(id))
-	# 从列表中部起滑到底：不选中任何条目
+	# Swiping from the middle to the bottom selects nothing
 	var before: Array = picker.selected.duplicate()
 	var last: Button = picker.entry_buttons[str((picker.entries[picker.entries.size() - 1] as Dictionary)["family_id"])]
 	var guard := 0
@@ -133,12 +132,12 @@ func _test_progress_mode(locale: String) -> void:
 		guard += 1
 	_check(picker.scroll.get_global_rect().encloses(last.get_global_rect()), "[%s] dragging from the middle reaches the last line (%d drags)" % [locale, guard])
 	_check(picker.selected == before and sounds.is_empty(), "[%s] scrolling selects nothing (%s)" % [locale, sounds])
-	# 点未解锁条目：拒绝音效，不变
+	# Tapping a locked entry plays the refusal and changes nothing
 	await _settle(touch, sounds)
 	var locked: Button = _visible_entry(picker, true)
 	_tap(locked.get_global_rect().get_center(), "touch")
 	_check(sounds == ["card_reject"] and picker.selected == before, "[%s] tapping a locked line only plays the reject sound (%s)" % [locale, sounds])
-	# 解锁 Vulpix（孵蛋结果由进度服务写入；这里直接改内存数据模拟）后可点选
+	# Unlock Vulpix directly in memory, as hatching would, and choose it
 	(svc.store.data["unlocked"] as Array).append("vulpix")
 	picker.refresh_texts()
 	picker.scroll.scroll_vertical = 0
@@ -219,14 +218,14 @@ func _test_progress_mode(locale: String) -> void:
 	_press(slot_from, false, "touch")
 	_check(picker.detail != null and picker.selected[0] == first, "[%s] holding a team slot opens details without swapping" % locale)
 	picker._close_detail()
-	# 横向划过两张卡：不选中
+	# Swiping across two cards selects neither
 	await _settle(touch, sounds)
 	var row := _row_pair(picker)
 	if row.size() == 2:
 		var sel_before: Array = picker.selected.duplicate()
 		_drag((row[0] as Button).get_global_rect().get_center(), (row[1] as Button).get_global_rect().get_center(), "touch")
 		_check(picker.selected == sel_before and sounds.is_empty(), "[%s] horizontal swipe across two cards selects nothing" % locale)
-	# 鼠标点击仍可用
+	# The mouse still works
 	await _settle(touch, sounds)
 	picker._choose_slot(2)
 	var starter: Button = picker.entry_buttons["charmander"]
@@ -243,7 +242,7 @@ func _test_progress_mode(locale: String) -> void:
 	_check(confirmed.size() == 1 and (confirmed[0] as Array)[0] == "vulpix", "[%s] team_confirmed emits the chosen team" % locale)
 	_check(bool(svc.set_team(confirmed[0])["ok"]), "[%s] chosen team accepted by progress" % locale)
 	if locale == "en":
-		# 所选队伍能开战（match 构造 1v1）
+		# The chosen team can fight a 1v1
 		var solo = SoloSession.new(BattleConfig.load_default())
 		solo.setup_practice(confirmed[0])
 		solo.fixed_seed = 3
@@ -286,7 +285,7 @@ func _visible_entry(picker, want_disabled: bool) -> Button:
 	return null
 
 
-# 同一行两张可见卡片（横向手势用）
+# Two visible cards of one row, for sideways swipes.
 func _row_pair(picker) -> Array:
 	var s: Rect2 = picker.scroll.get_global_rect()
 	var vis: Array = []
@@ -358,7 +357,7 @@ func _drag(from: Vector2, to: Vector2, mode: String) -> void:
 	_press(to, false, mode)
 
 
-# 条目文字只在词与词之间换行：每个词（含最长的已解锁名字）都放得进文字区，不会被拆字
+# Entry text wraps only between words: every word, including the longest unlocked name, must fit.
 func _check_entry_text_fits(picker, locale: String) -> void:
 	var any: Button = picker.entry_buttons[picker.entry_buttons.keys()[0]]
 	var font: Font = any.get_theme_font("font")
@@ -369,7 +368,7 @@ func _check_entry_text_fits(picker, locale: String) -> void:
 		var sb: StyleBox = b.get_theme_stylebox("disabled" if b.disabled else "normal")
 		var avail: float = b.size.x - sb.get_margin(SIDE_LEFT) - sb.get_margin(SIDE_RIGHT) \
 			- float(b.get_theme_constant("icon_max_width")) - float(b.get_theme_constant("h_separation"))
-		# 已解锁时显示的真名也要量：未解锁条目当前只显示 ???
+		# Also measure the real name of locked entries, which show only ??? now
 		var texts: Array = [b.text, Loc.t("progress.team.entry", {"dex": "000", "name": picker._name(fam)})]
 		for t in texts:
 			for word in String(t).split(" ", false):

@@ -1,17 +1,10 @@
 extends SceneTree
 
-# 应用层会话与屏幕的 headless 测试（不依赖真实服务器）：
-# - solo_session：真实战斗核心跑若干秒；mock sim 验证出牌 / 重赛 / 离开。
-# - remote_session：创建 / 加入 / 恢复流程、凭证与地址改写、快照 → load_snapshot、事件转发（丢弃镜像自身事件）、
-#   card_play_requested → play_card 消息、出牌拒绝反馈（规则层 / 协议层 / 超时作废，与服务端 card_rejected 去重）、
-#   断线横幅、离开、席位被另一标签页顶替（4000）。
-# - battle_screen：guest 视角翻转、远程模式、HUD 信号接线（mock 画面 / HUD）。
-# - room_screen / menu_screen：错误码 → 错误页文案、大厅席位与准备、菜单两个入口。
-# - 协议 v3：模式选择 → 建房带 mode；四席位大厅（队伍、你 / 队友 / 对手、房主、在线 / 准备 / 断线、全员重赛投票）；
-#   启动路由优先级（/join → sessionStorage → 未过期恢复票据 → 菜单）；恢复票据成功轮换、失败清除、过期不用、离开清除；
-#   room_not_found 不无限重连；排空提示；票据不出现在 URL / 日志 / 存档 / 网络消息；单人中心接线与回退；
-#   单人随机挑战接线（start_pve → begin_pve → 对手预览 → setup_pve 会话；预览返回不放弃；失败不开战；battle_ready 内置预览）。
-# 运行：godot --headless --path . -s res://tests/app/test_app_sessions.gd
+# App sessions and screens without a real server: solo_session with a real battle, remote_session
+# (create, join, resume, snapshots, plays and their refusals, disconnects, replaced seats), battle,
+# room and menu screens, mode choice, four-seat lobbies, start-up routing (join link, then
+# sessionStorage, then resume ticket, then menu), ticket rotation and removal, server draining, and
+# the solo hub with its random challenges. Tickets never reach a URL, log, save or network message.
 
 const Serde := preload("res://scripts/net/serde.gd")
 const AppSettings := preload("res://scripts/app/app_settings.gd")
@@ -100,7 +93,7 @@ class FakeTransport extends RefCounted:
 		return out
 
 
-# 另一标签页在本页恢复请求返回前已用同一票据换到新票据，本页随后收到 ticket_invalid
+# Another tab has already exchanged the same ticket when this tab receives ticket_invalid
 class RaceApi extends RefCounted:
 	var calls: Array = []
 	var bridge = null
@@ -114,7 +107,7 @@ class RaceApi extends RefCounted:
 		pass
 
 
-# 房间 API 替身：同步回调预设结果，记录调用
+# Room API stand-in: calls back at once with preset results and records the calls
 class FakeApi extends RefCounted:
 	var calls: Array = []
 	var result: Dictionary = {}
@@ -140,7 +133,7 @@ class FakeApi extends RefCounted:
 		calls.append(["leave", room_id])
 
 
-# Web 桥替身：假装运行在浏览器里
+# Web bridge stand-in that pretends to run in a browser
 class FakeBridge extends RefCounted:
 	signal copy_finished(ok: bool)
 	signal share_finished(ok: bool)
@@ -195,7 +188,7 @@ class FakeBridge extends RefCounted:
 		share_finished.emit(false)
 
 
-# 远程镜像 / 单人用的 sim 替身
+# Sim stand-in for remote mirrors and solo
 class MockSim extends RefCounted:
 	var loaded: Array = []
 	var played: Array = []
@@ -306,7 +299,7 @@ func _check(cond: bool, label: String) -> void:
 
 func _initialize() -> void:
 	OS.add_logger(logger)
-	# 断言按英文词表比较；语言切换另有 test_app_settings.gd 覆盖
+	# Assertions use the English texts; test_app_settings covers language switching
 	Loc.set_locale("en")
 	_run.call_deferred()
 
@@ -328,7 +321,7 @@ func _run() -> void:
 	await _test_remote_resync_no_sfx_replay()
 	await _test_language_switch_keeps_session()
 	_test_remote_mirror_v3_snapshot()
-	# 协议 v3：模式 / 四席位 / 恢复票据 / 重启与排空 / 单人入口
+	# Modes, four seats, resume tickets, restarts and draining, solo entry
 	await _test_mode_select()
 	await _test_lobby_2v2_host()
 	await _test_2v2_guest_team_b()
@@ -338,7 +331,7 @@ func _run() -> void:
 	_test_ticket_privacy()
 	await _test_startup_routing()
 	await _test_solo_hub_entry()
-	# 最终对抗评审修复
+	# Results that arrive late, or without battle_ended
 	await _test_forfeit_result_overlay()
 	await _test_resync_after_match_ended()
 	_test_host_refresh_keeps_invite()
@@ -346,12 +339,13 @@ func _run() -> void:
 	_test_malformed_server_messages()
 	await _test_rematch_rejected_resets_hud()
 	_test_draining_and_host_left_texts()
-	# 复审 non-blocking X-1 ~ X-5
+	# Tickets per seat, new match detection and malformed results
 	await _test_tickets_per_seat()
 	_test_new_match_detection()
 	await _test_malformed_result_texts()
 	await _test_team_victory_sfx()
-	# 音频服务器在混音线程里回收已停止的播放实例：留一点时间，避免退出时报资源仍在使用
+	# The audio server frees stopped playbacks on its mixing thread; wait so that exit reports no
+	# leaks
 	await create_timer(0.2).timeout
 	_finish()
 
@@ -366,7 +360,7 @@ func _finish() -> void:
 		quit(1)
 
 
-# ---------------------------------------------------------------- 单人
+# --- Solo
 
 func _test_solo_real_core() -> void:
 	var solo = SoloSession.new()
@@ -410,7 +404,7 @@ func _test_solo_mock() -> void:
 	_check(ended[0] == 1, "solo leave -> ended")
 
 
-# ---------------------------------------------------------------- 远程
+# --- Remote
 
 func _new_fake_socket() -> RefCounted:
 	var socket = BattleSocket.new()
@@ -439,7 +433,7 @@ func _cur() -> FakeTransport:
 	return transports[-1]
 
 
-# 1v1 RoomState（协议 v3：席位 s0 / s1）
+# 1v1 RoomState with seats s0 and s1.
 func _room(state: String, extra: Dictionary = {}) -> Dictionary:
 	var waiting := state == "waiting_for_guest" or state == "waiting_for_players"
 	var r := {"room_id": "r1", "mode": "1v1", "state": state, "protocol_version": 3,
@@ -450,7 +444,7 @@ func _room(state: String, extra: Dictionary = {}) -> Dictionary:
 	return r
 
 
-# 2v2 RoomState：joined 为已加入席位列表（其余为空位）
+# 2v2 RoomState; seats not in joined are empty.
 func _room4(state: String, joined: Array = ["s0", "s1", "s2", "s3"], extra: Dictionary = {}) -> Dictionary:
 	var seats := {}
 	for sid in ["s0", "s1", "s2", "s3"]:
@@ -513,7 +507,7 @@ func _test_remote_create_flow() -> void:
 	remote.update(0.016)
 	remote.update(1.0)
 	_check(remote.get_countdown_left() > 1.5 and remote.get_countdown_left() < 2.1, "countdown ticks down locally")
-	# 开战：start + snapshot → battle
+	# start plus snapshot begin the battle
 	_cur().push({"t": "start", "seed_hidden": true, "config_version": 1, "tick_rate": 30})
 	_cur().push({"t": "events", "tick": 0, "events": [{"type": "before_snapshot"}]})
 	_cur().push({"t": "snapshot", "tick": 5, "state": {"tick": 5, "elapsed": 0.2, "units": {"player_1": {"position": {"__v2": [10.0, 20.0]}}}}})
@@ -524,7 +518,8 @@ func _test_remote_create_flow() -> void:
 	var pos: Variant = (mirror.loaded[0]["units"] as Dictionary)["player_1"]["position"]
 	_check(pos is Vector2 and (pos as Vector2).is_equal_approx(Vector2(10, 20)), "snapshot Vector2 decoded before load_snapshot")
 	_check(remote.drain_events().is_empty(), "mirror's own events discarded, pre-snapshot events dropped")
-	# start 的 config_hash：旧服务端不带 → 不判定；与本地战斗配置指纹不同 → config_mismatch；相同 → 清除
+	# config_hash: missing means no verdict, a different one sets config_mismatch, an equal one
+	# clears it
 	_check(not remote.config_mismatch, "start without config_hash -> no mismatch claimed")
 	remote._check_config_hash("0000000000000000")
 	_check(remote.config_mismatch, "server config_hash differs from local -> config_mismatch")
@@ -542,7 +537,7 @@ func _test_remote_create_flow() -> void:
 	var evs: Array = remote.drain_events()
 	_check(evs.size() == 2 and str(evs[0]["type"]) == "projectile_launched", "server events forwarded in order")
 	_check(mirror.loaded.size() == 2 and mirrors.size() == 1, "later snapshots reuse the same mirror")
-	# 结束 → 重赛投票
+	# Finished: rematch vote
 	_cur().push({"t": "room", "room": _room("finished", {"result": {"winner_team": "A", "reason": "knockout"}})})
 	remote.update(0.016)
 	_check(remote.get_outcome() == "win", "winner_team A -> host wins")
@@ -557,7 +552,7 @@ func _test_remote_create_flow() -> void:
 	_cur().push({"t": "snapshot", "tick": 1, "state": {"tick": 1}})
 	remote.update(0.016)
 	_check(mirrors.size() == 2 and remote.sim == mirrors[1] and replaced[0] == 1, "rematch start -> new mirror + sim_changed")
-	# 离开
+	# Leave
 	var ended := [0]
 	remote.ended.connect(func() -> void: ended[0] += 1)
 	remote.leave()
@@ -584,25 +579,25 @@ func _test_remote_guest_battle() -> void:
 	_cur().push({"t": "snapshot", "tick": 30, "state": {"tick": 30, "elapsed": 1.0}})
 	remote.update(0.016)
 	_check(remote.phase == "battle", "snapshot -> battle")
-	# 出牌 → play_card 消息
+	# A play sends a play_card message
 	remote.play_card("opponent_c4", {"point": Vector2(240.0, 100.0)})
 	var plays := _cur().sent_of_type("play_card")
 	_check(plays.size() == 1, "play_card message sent")
 	var msg: Dictionary = plays[0]
 	_check(int(msg["seq"]) == 1 and str(msg["card_id"]) == "opponent_c4", "play_card seq/card_id")
 	_check((msg["target"] as Dictionary)["point"] is Vector2 and ((msg["target"] as Dictionary)["point"] as Vector2).is_equal_approx(Vector2(240, 100)), "play_card target point in world coordinates")
-	# 规则层拒绝：服务端只回 ack ok:false（不发 card_rejected 事件）→ 本地合成 card_rejected
+	# A rule refusal arrives only as ack ok:false, so the client creates card_rejected itself
 	_cur().push({"t": "ack", "seq": 1, "ok": false, "reason": "insufficient_pokeballs"})
 	remote.update(0.016)
 	var rule_evs: Array = remote.drain_events()
 	_check(rule_evs.size() == 1 and str(rule_evs[0]["type"]) == "card_rejected" and str(rule_evs[0]["reason"]) == "insufficient_pokeballs" and str(rule_evs[0]["card_id"]) == "opponent_c4" and str(rule_evs[0]["side"]) == "opponent", "rule-level ack rejection -> local card_rejected event")
-	# 协议层拒绝（暂停中）→ 合成 card_rejected 事件
+	# A protocol refusal (paused) does the same
 	remote.play_card("opponent_c5", {})
 	_cur().push({"t": "ack", "seq": 2, "ok": false, "reason": "paused"})
 	remote.update(0.016)
 	var evs: Array = remote.drain_events()
 	_check(evs.size() == 1 and str(evs[0]["type"]) == "card_rejected" and str(evs[0]["reason"]) == "paused" and str(evs[0]["card_id"]) == "opponent_c5" and str(evs[0]["side"]) == "opponent", "protocol rejection -> local card_rejected event")
-	# 对方断线：横幅带宽限倒计时
+	# The opponent disconnects: a banner with the grace countdown
 	_cur().push({"t": "paused", "seat": "s0", "grace_left": 30.0})
 	remote.update(0.016)
 	_check(remote.get_banner() == Loc.t("banner.opponent_disconnected_grace", {"seconds": 30}) and remote.get_banner().contains("30"), "opponent disconnect banner with grace (%s)" % remote.get_banner())
@@ -611,7 +606,7 @@ func _test_remote_guest_battle() -> void:
 	_cur().push({"t": "resumed"})
 	remote.update(0.016)
 	_check(remote.get_banner() == "", "resumed clears banner")
-	# 自己断线：RECONNECTING
+	# The own connection drops: RECONNECTING
 	_cur().ready_state = 3
 	remote.update(0.016)
 	_check(remote.get_banner_key() == "banner.reconnecting" and remote.get_banner() == Loc.t("banner.reconnecting"), "own disconnect -> RECONNECTING banner")
@@ -621,14 +616,14 @@ func _test_remote_guest_battle() -> void:
 	remote.update(1.0)
 	_welcome(remote, "s1", _room("playing"), 2)
 	_check(remote.get_banner_key() == "banner.syncing", "waiting for resync snapshot")
-	# 服务端在重连时补发 start + snapshot：同一局，不重建镜像
+	# start and snapshot after a reconnect belong to the same match, so the mirror is kept
 	_cur().push({"t": "start", "seed_hidden": true, "config_version": 1, "tick_rate": 30})
 	_cur().push({"t": "snapshot", "tick": 90, "state": {"tick": 90}})
 	remote.update(0.016)
 	_check(remote.get_banner() == "" and mirrors.size() == 1 and (mirrors[0] as MockSim).loaded.size() == 2, "resync snapshot loaded into the same mirror")
 	remote.play_card("opponent_c7", {})
 	_check(int(_cur().sent_of_type("play_card")[-1]["seq"]) == 3, "seq continues after reconnect")
-	# 致命错误 → 错误页、凭证清除
+	# A fatal error shows the error page and clears the credentials
 	var failed: Array = []
 	remote.failed.connect(func(code: String, _m: String) -> void: failed.append(code))
 	_cur().push({"t": "error", "code": "room_closed", "message": "closed"})
@@ -671,7 +666,7 @@ func _test_remote_resume() -> void:
 	_check(AppSettings.load_credentials(bridge).is_empty(), "expired credentials cleared")
 
 
-# ---------------------------------------------------------------- 屏幕
+# --- Screens
 
 func _test_battle_screen() -> void:
 	var api := FakeApi.new()
@@ -714,7 +709,7 @@ func _test_battle_screen() -> void:
 	await process_frame
 	_check(not remote.is_connected("sim_changed", remote_binding), "finished battle releases its long-lived session callbacks")
 
-	# 单人：player 视角、非远程模式
+	# Solo: player perspective, not remote
 	var solo = SoloSession.new({}, func(_cfg, _seed: int) -> RefCounted: return MockSim.new())
 	solo.start()
 	var screen2 = BattleScreen.new()
@@ -735,7 +730,7 @@ func _test_battle_screen() -> void:
 
 
 func _test_room_screen() -> void:
-	# 错误码 → 错误页
+	# Error code -> error page
 	for code in ["invite_not_found", "room_full", "room_closed", "version_mismatch", "network_error"]:
 		var api := FakeApi.new()
 		var bridge := FakeBridge.new()
@@ -755,7 +750,7 @@ func _test_room_screen() -> void:
 		screen.queue_free()
 	await process_frame
 
-	# 大厅：席位、准备、复制链接
+	# Lobby: seats, ready, copy link
 	var api2 := FakeApi.new()
 	var bridge2 := FakeBridge.new()
 	api2.result = _ok({"room_id": "r5", "mode": "1v1", "seat": "s0", "side": "player", "team": "A",
@@ -825,7 +820,7 @@ func _test_menu_screen() -> void:
 	await process_frame
 
 
-# 进入对战（guest 视角）并返回会话
+# Enters a battle as the guest and returns the session.
 func _remote_in_battle(api: FakeApi, bridge: FakeBridge) -> RefCounted:
 	bridge.path = "/"
 	var creds := {"room_id": "r6", "seat": "s1", "session_token": "tok6", "ws_url": "ws://localhost:8081"}
@@ -847,11 +842,12 @@ func _rejects(evs: Array) -> Array:
 	return out
 
 
-# N4：任何 play_card 的 ack ok:false 都合成 card_rejected；同一 seq 只合成一次；与服务端同 card_id 的 card_rejected 去重。
+# Every refused play_card creates one card_rejected per seq, merged with a server event for the same
+# card.
 func _test_remote_reject_feedback() -> void:
 	var remote := _remote_in_battle(FakeApi.new(), FakeBridge.new())
 	_check(remote.phase == "battle", "in battle for reject tests")
-	# 规则层拒绝 + 重复 ack（服务端缓存 ack 重发）→ 只提示一次
+	# A refusal with a repeated cached ack is reported once
 	remote.play_card("opponent_c1", {})
 	_cur().push({"t": "ack", "seq": 1, "ok": false, "reason": "signature_cooldown"})
 	_cur().push({"t": "ack", "seq": 1, "ok": false, "reason": "signature_cooldown"})
@@ -859,18 +855,18 @@ func _test_remote_reject_feedback() -> void:
 	remote._on_ack(1, false, "signature_cooldown", "play_card")
 	_check(_rejects(remote.drain_events()) == [["opponent_c1", "signature_cooldown"]], "one card_rejected per seq")
 	_check(remote.last_reject_reason == "signature_cooldown", "last reject reason recorded")
-	# ack ok:true → 无提示
+	# ok:true reports nothing
 	remote.play_card("opponent_c2", {})
 	_cur().push({"t": "ack", "seq": 2, "ok": true, "reason": ""})
 	remote.update(0.016)
 	_check(_rejects(remote.drain_events()).is_empty(), "accepted play -> no rejection")
-	# 服务端先发 card_rejected 事件、ack 后到 → 只转发服务端事件
+	# Server event first, ack later: only the server's event is forwarded
 	remote.play_card("opponent_c3", {})
 	_cur().push({"t": "events", "tick": 31, "events": [{"type": "card_rejected", "side": "opponent", "card_id": "opponent_c3", "reason": "unit_busy"}]})
 	_cur().push({"t": "ack", "seq": 3, "ok": false, "reason": "unit_busy"})
 	remote.update(0.016)
 	_check(_rejects(remote.drain_events()) == [["opponent_c3", "unit_busy"]], "server card_rejected first -> ack does not duplicate it")
-	# ack 先到、服务端 card_rejected 后到（同一帧或下一帧）→ 只保留本地合成的一条
+	# Ack first, server event later: only the local one remains
 	remote.play_card("opponent_c4", {})
 	_cur().push({"t": "ack", "seq": 4, "ok": false, "reason": "invalid_target"})
 	remote.update(0.016)
@@ -878,19 +874,20 @@ func _test_remote_reject_feedback() -> void:
 	remote.update(0.016)
 	var evs: Array = remote.drain_events()
 	_check(_rejects(evs) == [["opponent_c4", "invalid_target"]] and evs.size() == 2, "ack first -> later server card_rejected suppressed, other events kept")
-	# 去重有时间窗口：很久以后同一张卡再被服务端拒绝，照常提示
+	# Merging has a time window: a much later refusal of the same card is reported
 	remote.update(remote.REJECT_DEDUPE_SECONDS + 1.0)
 	_cur().push({"t": "events", "tick": 90, "events": [{"type": "card_rejected", "side": "opponent", "card_id": "opponent_c4", "reason": "card_not_in_hand"}]})
 	remote.update(0.016)
 	_check(_rejects(remote.drain_events()) == [["opponent_c4", "card_not_in_hand"]], "dedupe window expires")
-	# 协议层原因同样合成
+	# Protocol reasons also create the event
 	remote.play_card("opponent_c5", {})
 	_cur().push({"t": "ack", "seq": 5, "ok": false, "reason": "stale_seq"})
 	remote.update(0.016)
 	_check(_rejects(remote.drain_events()) == [["opponent_c5", "stale_seq"]], "protocol-level rejection still synthesized")
 
 
-# N7：出牌超时 / 被限流 → 作废并合成 card_rejected(timeout)；迟到的 ack 不二次提示；不重发。
+# A play that times out or is rate limited expires with card_rejected(timeout). A late ack is not
+# reported and nothing is resent.
 func _test_remote_play_card_timeout() -> void:
 	var remote := _remote_in_battle(FakeApi.new(), FakeBridge.new())
 	remote.play_card("opponent_c1", {})
@@ -900,13 +897,13 @@ func _test_remote_play_card_timeout() -> void:
 	_check(_rejects(remote.drain_events()) == [["opponent_c1", "timeout"]], "unacked play_card -> card_rejected(timeout) after 1.5s")
 	remote.update(3.5)
 	_check(_cur().sent_of_type("play_card").size() == 1, "voided play_card never resent")
-	# 服务端其实执行了：ack ok:true 迟到 → 以服务端为准，不再提示；快照修正手牌
+	# The server did execute it: the late ok reports nothing and the snapshot corrects the hand
 	_cur().push({"t": "ack", "seq": 1, "ok": true, "reason": ""})
 	_cur().push({"t": "snapshot", "tick": 40, "state": {"tick": 40, "elapsed": 2.0}})
 	remote.update(0.016)
 	_check(_rejects(remote.drain_events()).is_empty(), "late ok ack after timeout -> no second feedback")
 	_check((remote.sim as MockSim).loaded.size() == 2, "following snapshot loaded to correct the UI")
-	# 被限流：立即作废
+	# Rate limited: expires at once
 	remote.play_card("opponent_c2", {})
 	remote.play_card("opponent_c3", {})
 	_cur().push({"t": "error", "code": "rate_limited", "message": "Too many messages."})
@@ -921,15 +918,16 @@ func _test_remote_play_card_timeout() -> void:
 	_check(int(_cur().sent_of_type("play_card")[-1]["seq"]) == 4, "new play uses a fresh seq")
 
 
-# N5：同一凭证被复制的标签页使用 → 服务端 4000 关闭旧连接 → 错误页 OPENED IN ANOTHER TAB，不重连；
-# 回菜单只清本标签页 sessionStorage，不发 WS / HTTP leave（不得让另一标签页弃权）。
+# A duplicated tab uses the same credentials and the server closes this one with 4000: an error page
+# and no reconnect. Returning to the menu clears only this tab's storage and sends no leave, which
+# would make the other tab forfeit.
 func _test_remote_session_replaced() -> void:
 	var api := FakeApi.new()
 	var bridge := FakeBridge.new()
 	var remote := _remote_in_battle(api, bridge)
-	# 另一标签页可能已用恢复票据换走席位：本页被顶替时不得删除 localStorage 中的票据
+	# The other tab may have exchanged the ticket, so this tab must not delete it from localStorage
 	AppSettings.save_resume_ticket(bridge, {"room_id": "r6", "resume_ticket": TICKET2, "ws_url": "ws://localhost:8081", "expires_at": NOW + 600.0})
-	# "复制标签页"：另一个标签页的 sessionStorage 是同一凭证的副本
+	# A duplicated tab copies sessionStorage with the same credentials
 	var other_tab := FakeBridge.new()
 	other_tab.storage = bridge.storage.duplicate(true)
 	var failed: Array = []
@@ -953,7 +951,7 @@ func _test_remote_session_replaced() -> void:
 	screen.menu_button.pressed.emit()
 	_check(menu[0] == 1, "BACK TO MENU requested")
 	remote.dispose()
-	# 即使走 leave()（如 HUD 退出），也不得以该席位发 leave
+	# Even leave(), for example from the HUD, must not send a leave for that seat
 	var remote2 := _remote_in_battle(api, FakeBridge.new())
 	var ended := [0]
 	remote2.ended.connect(func() -> void: ended[0] += 1)
@@ -969,7 +967,7 @@ func _test_remote_session_replaced() -> void:
 	await process_frame
 
 
-# ---------------------------------------------------------------- v3：HUD 新信号、音效、语言切换
+# --- HUD signals, sound and language switching
 
 func _new_sfx() -> Node:
 	var sfx = SfxPlayer.new()
@@ -978,7 +976,8 @@ func _new_sfx() -> Node:
 	return sfx
 
 
-# HUD ui_sound → 播放层；settings_requested → 战斗屏转发（由 app_main 弹设置层）；战斗事件 → play_event
+# HUD ui_sound reaches the player, settings_requested is forwarded to app_main, battle events go to
+# play_event.
 func _test_battle_screen_v3_signals() -> void:
 	var solo = SoloSession.new({}, func(_cfg, _seed: int) -> RefCounted: return MockSim.new())
 	solo.start()
@@ -997,7 +996,7 @@ func _test_battle_screen_v3_signals() -> void:
 	_check(asked[0] == 1, "HUD settings_requested -> battle screen settings_requested")
 	hud.ui_sound.emit("card_pick")
 	_check(sfx.history.size() == 1 and str(sfx.history[0][0]) == "card_pick", "HUD ui_sound -> sfx.play_ui (%s)" % [sfx.history])
-	# 单人出牌产生 card_played（MockSim）→ 同帧分发并播放出牌音
+	# A solo play creates card_played, which plays its sound on the same frame
 	hud.card_play_requested.emit("player_c1", {})
 	_check(str(sfx.history[-1][0]) == "card_play", "dispatched card_played plays card_play (%s)" % [sfx.history])
 	_check(hud.events.size() >= 1 and str(hud.events[-1].get("type", "")) == "card_played", "event still dispatched to HUD")
@@ -1006,7 +1005,8 @@ func _test_battle_screen_v3_signals() -> void:
 	await process_frame
 
 
-# 断线重连：同步快照前的 events 被丢弃（不转发、不发声）；快照后迟到的旧事件只更新画面不补播声音
+# After a reconnect, events before the snapshot are dropped, and older ones after it update the view
+# without sound.
 func _test_remote_resync_no_sfx_replay() -> void:
 	var remote := _remote_in_battle(FakeApi.new(), FakeBridge.new())
 	var sfx = _new_sfx()
@@ -1018,12 +1018,12 @@ func _test_remote_resync_no_sfx_replay() -> void:
 	screen.sfx = sfx
 	root.add_child(screen)
 	screen.setup(remote, null)
-	# 正常：当前时间的事件发声
+	# Current events are heard
 	_cur().push({"t": "events", "tick": 31, "events": [{"type": "barrel_landed", "barrel_id": "b1", "time": 1.0, "tick": 31}]})
 	remote.update(0.016)
 	screen._dispatch_events()
 	_check(sfx.history.size() == 1 and str(sfx.history[0][0]) == "barrel_land", "live event plays its sound")
-	# 断线 → 重连，快照前收到的事件（服务端补发 / 旧连接残留）不转发
+	# Events between reconnect and snapshot are not forwarded
 	_cur().ready_state = 3
 	remote.update(0.016)
 	remote.update(1.0)
@@ -1035,13 +1035,13 @@ func _test_remote_resync_no_sfx_replay() -> void:
 	_check(hud.events.size() == 1 and sfx.history.size() == 1, "events before resync snapshot are dropped (no replay)")
 	_cur().push({"t": "start", "seed_hidden": true, "config_version": 1, "tick_rate": 30})
 	_cur().push({"t": "snapshot", "tick": 270, "state": {"tick": 270, "elapsed": 9.0}})
-	# 快照之后：一条迟到的旧事件（时间远早于快照）与一条当前事件
+	# After the snapshot: one event much older than it, and a current one
 	_cur().push({"t": "events", "tick": 41, "events": [{"type": "barrel_broken", "barrel_id": "b1", "side": "player", "time": 1.4, "tick": 41}]})
 	_cur().push({"t": "events", "tick": 271, "events": [{"type": "partner_summoned", "side": "player", "unit_id": "player_1", "time": 9.0, "tick": 271}]})
 	remote.update(0.016)
 	screen._dispatch_events()
 	_check(hud.events.size() == 3, "post-snapshot events still reach the HUD (%d)" % hud.events.size())
-	# 画面时序提示（进化揭晓等）走同一过时规则：旧时间戳不补播，当前的发声
+	# View cues follow the same rule
 	view.sfx_cue.emit({"type": "view_evolution_burst", "unit_id": "player_0", "side": "player", "time": 1.4})
 	view.sfx_cue.emit({"type": "view_evolution_burst", "unit_id": "player_0", "side": "player", "time": 9.0})
 	var ids: Array = []
@@ -1053,7 +1053,8 @@ func _test_remote_resync_no_sfx_replay() -> void:
 	await process_frame
 
 
-# 切换语言：只改本地文案；会话阶段、镜像 sim、席位凭证、待确认出牌与网络消息都不受影响
+# Switching the language changes only local texts, not the session, mirror, credentials, pending
+# plays or messages.
 func _test_language_switch_keeps_session() -> void:
 	var bridge := FakeBridge.new()
 	var remote := _remote_in_battle(FakeApi.new(), bridge)
@@ -1083,7 +1084,7 @@ func _test_language_switch_keeps_session() -> void:
 	_check(screen.title_label.text == "好友房间 · 1v1", "room screen refreshed in Chinese (%s)" % screen.title_label.text)
 	for text in _cur().sent:
 		_check(not text.contains("zh_CN") and not text.contains("locale") and not text.contains("language"), "no locale in network messages")
-	# 待确认的出牌不受影响：ack 仍按 seq 匹配
+	# A pending play is unaffected: its ack still matches by seq
 	_cur().push({"t": "ack", "seq": 1, "ok": false, "reason": "insufficient_pokeballs"})
 	remote.update(0.016)
 	var evs := _rejects(remote.drain_events())
@@ -1095,8 +1096,8 @@ func _test_language_switch_keeps_session() -> void:
 	await process_frame
 
 
-# v3 快照经网络编码后由远程镜像（真实 BattleSim，不推进）还原：镜像再导出的快照与服务端快照一致，
-# 且包含 v3 字段（伙伴、木桶、进化阶段、职业、状态）。
+# A mirror (a real BattleSim that is never stepped) restores an encoded snapshot. Its own snapshot
+# equals the server's, including partners, barrels, evolution stages, roles and statuses.
 func _test_remote_mirror_v3_snapshot() -> void:
 	var config = BattleConfig.load_default().for_adventure()
 	var server_sim = BattleSim.new(config, 4242)
@@ -1138,7 +1139,7 @@ func _test_remote_mirror_v3_snapshot() -> void:
 				fields_ok = false
 	_check(fields_ok, "v3 unit fields present in snapshot")
 	_check(remote.drain_events().is_empty(), "mirror's own events discarded")
-	# 镜像的出牌预判与服务端一致
+	# The mirror predicts playable cards as the server does
 	for card in server_sim.get_hand("opponent"):
 		var cid: String = str((card as Dictionary).get("card_id", ""))
 		var a: Dictionary = server_sim.can_play_card("opponent", cid, {})
@@ -1147,8 +1148,7 @@ func _test_remote_mirror_v3_snapshot() -> void:
 	remote.dispose()
 
 
-
-# ---------------------------------------------------------------- 协议 v3：模式选择
+# --- Mode selection
 
 func _test_mode_select() -> void:
 	var bridge := FakeBridge.new()
@@ -1177,7 +1177,7 @@ func _test_mode_select() -> void:
 	_check((screen._mode_labels["1v1"][0] as Label).text == "1v1 好友对战" and (screen._mode_labels["coop_pve"][0] as Label).text == "双人合作挑战", "two explicit entries in Chinese")
 	Loc.set_locale("en")
 	screen.queue_free()
-	# 建房请求带 mode
+	# The create request carries the mode
 	for m in ["2v2", "1v1", "bogus"]:
 		var api := FakeApi.new()
 		api.result = _err("network_error")
@@ -1188,7 +1188,7 @@ func _test_mode_select() -> void:
 	await process_frame
 
 
-# ---------------------------------------------------------------- 协议 v3：四席位大厅（房主 s0，A 队）
+# --- Four-seat lobby (host s0, team A)
 
 func _status_of(screen, seat_id: String) -> String:
 	return (screen.seat_rows[seat_id]["status"] as Label).text
@@ -1232,7 +1232,7 @@ func _test_lobby_2v2_host() -> void:
 	await process_frame
 	var col: Control = screen.status_label.get_parent()
 	_check(col.size.y <= 1280.0 and col.size.x <= 720.0, "2v2 waiting lobby fits 720x1280 (%s)" % col.size)
-	# 全部加入
+	# Everybody has joined
 	var full := _room4("both_joined")
 	_cur().push({"t": "room", "room": full})
 	remote.update(0.016)
@@ -1254,7 +1254,7 @@ func _test_lobby_2v2_host() -> void:
 	_check(_status_of(screen, "s1") == Loc.t("room.seat.ready") and _status_of(screen, "s3") == Loc.t("room.seat.ready"), "every seat shows ready during countdown")
 	await process_frame
 	_check(col.size.y <= 1280.0, "2v2 countdown lobby fits 720x1280 (%s)" % col.size)
-	# 开战：断线横幅按席位称呼
+	# In battle the disconnect banner names the seat
 	_cur().push({"t": "room", "room": _room4("playing")})
 	_cur().push({"t": "start", "seed_hidden": true, "config_version": 1, "tick_rate": 30, "mode": "2v2"})
 	_cur().push({"t": "snapshot", "tick": 1, "state": {"tick": 1}})
@@ -1275,7 +1275,7 @@ func _test_lobby_2v2_host() -> void:
 	_cur().push({"t": "room", "room": off})
 	remote.update(0.016)
 	_check(remote.get_banner() == "Rival (Player 4) disconnected", "offline seat without pause (%s)" % remote.get_banner())
-	# 结束：按队伍判胜负、全员重赛投票
+	# Finished: result by team, rematch vote by everybody
 	_cur().push({"t": "room", "room": _room4("finished", ["s0", "s1", "s2", "s3"], {"result": {"winner_team": "B", "reason": "knockout"}, "rematch": {"s0": true, "s1": false, "s2": true, "s3": false}})})
 	remote.update(0.016)
 	_check(remote.get_outcome() == "lose", "team B won -> host loses")
@@ -1295,7 +1295,8 @@ func _test_lobby_2v2_host() -> void:
 	await process_frame
 
 
-# 2v2 客席（B 队 s3）：观察者 side 来自服务端，B 队在前，按队伍判胜负，镜像 match 信息
+# A 2v2 guest on team B (s3): the server provides the side, team B is listed first, and the mirror
+# knows the match.
 func _test_2v2_guest_team_b() -> void:
 	var api := FakeApi.new()
 	var bridge := FakeBridge.new()
@@ -1331,14 +1332,14 @@ func _test_2v2_guest_team_b() -> void:
 	_cur().push({"t": "room", "room": _room4("finished", ["s0", "s1", "s2", "s3"], {"result": {"winner_team": "B", "reason": "forfeit"}})})
 	remote.update(0.016)
 	_check(remote.get_outcome() == "win", "team B win -> guest wins")
-	# 1v1 的镜像不带 match（默认构造与 v3 兼容）
+	# A 1v1 mirror needs no match
 	var r1 := _make_remote(FakeApi.new(), FakeBridge.new())
 	_check(r1.build_match_info().is_empty(), "1v1 mirror uses the default constructor")
 	screen.queue_free()
 	await process_frame
 
 
-# ---------------------------------------------------------------- 协议 v3：恢复票据失败
+# --- Resume ticket failures
 
 func _ticket_record(ticket: String = TICKET, room_id: String = "r7", expires: float = NOW + 600.0) -> Dictionary:
 	return {"room_id": room_id, "resume_ticket": ticket, "ws_url": "ws://localhost:8081", "expires_at": expires}
@@ -1359,7 +1360,7 @@ func _test_resume_ticket_failures() -> void:
 		_check(remote.phase == "error" and remote.error_code == code and transports.is_empty(), "resume failure %s -> error page, no socket" % code)
 		_check(AppSettings.peek_resume_ticket(bridge).is_empty() == bool(spec[1]), "ticket %s after %s" % ["cleared" if bool(spec[1]) else "kept", code])
 		_check(remote.can_recreate() == bool(spec[2]), "recreate offered for %s: %s" % [code, spec[2]])
-	# 错误页：房间已结束 + 重新开房 + 返回菜单
+	# Error page: room ended, new room, back to the menu
 	var api2 := FakeApi.new()
 	var bridge2 := FakeBridge.new()
 	AppSettings.save_resume_ticket(bridge2, _ticket_record())
@@ -1377,7 +1378,7 @@ func _test_resume_ticket_failures() -> void:
 	screen.recreate_button.pressed.emit()
 	_check(recreated.size() == 1, "NEW ROOM requested")
 	screen.queue_free()
-	# 并发：另一标签页已用同一票据换到新票据，本页的 ticket_invalid 不得删除新票据
+	# Another tab already exchanged the ticket: ticket_invalid must not delete the new one
 	var race := RaceApi.new()
 	var bridge3 := FakeBridge.new()
 	race.bridge = bridge3
@@ -1390,10 +1391,10 @@ func _test_resume_ticket_failures() -> void:
 	await process_frame
 
 
-# ---------------------------------------------------------------- 协议 v3：服务器重启（room_not_found）
+# --- Server restart (room_not_found)
 
 func _test_room_not_found_ends() -> void:
-	# 刷新重连（sessionStorage）→ hello → room_not_found：终止，不重连
+	# Resuming from sessionStorage and getting room_not_found ends without a reconnect
 	var api := FakeApi.new()
 	var bridge := FakeBridge.new()
 	bridge.path = "/"
@@ -1414,7 +1415,7 @@ func _test_room_not_found_ends() -> void:
 	_check(AppSettings.load_credentials(bridge).is_empty() and AppSettings.peek_resume_ticket(bridge).is_empty(), "session and ticket cleared")
 	_check(screen.error_title_label.text == Loc.t("error.room_not_found.title") and screen.recreate_button.visible, "room ended page with NEW ROOM")
 	screen.queue_free()
-	# 对战中服务器重启：断线 → 自动重连 → room_not_found → 终止
+	# Server restart during a battle: reconnect, room_not_found, end
 	var bridge2 := FakeBridge.new()
 	var remote2 := _remote_in_battle(FakeApi.new(), bridge2)
 	AppSettings.save_resume_ticket(bridge2, _ticket_record(TICKET, "r6"))
@@ -1432,7 +1433,7 @@ func _test_room_not_found_ends() -> void:
 		remote2.update(60.0)
 	_check(remote2.phase == "error" and remote2.error_code == "room_not_found" and transports.size() == 2, "restart mid-match ends without endless reconnecting")
 	_check(AppSettings.peek_resume_ticket(bridge2).is_empty(), "ticket of the vanished room cleared")
-	# 断线期间未确认的出牌不当作成功
+	# An unacknowledged play while offline does not count as a success
 	var remote3 := _remote_in_battle(FakeApi.new(), FakeBridge.new())
 	remote3.play_card("opponent_c1", {})
 	_cur().ready_state = 3
@@ -1442,7 +1443,7 @@ func _test_room_not_found_ends() -> void:
 	await process_frame
 
 
-# ---------------------------------------------------------------- 协议 v3：部署排空
+# --- Deployment drain
 
 func _test_draining() -> void:
 	var api := FakeApi.new()
@@ -1457,7 +1458,7 @@ func _test_draining() -> void:
 	_check(remote.error_code == "server_draining" and screen.error_title_label.text == "Server Updating Soon", "draining create -> update notice")
 	_check(screen.error_message_label.text == Loc.t("error.server_draining") and not screen.recreate_button.visible, "draining page asks to try later, no NEW ROOM")
 	screen.queue_free()
-	# 大厅中排空：WS error room_closed + reason server_update
+	# Draining in the lobby: room_closed with reason server_update
 	api.result = _ok({"room_id": "r8", "mode": "1v1", "seat": "s0", "side": "player", "team": "A", "session_token": "t8",
 		"resume_ticket": TICKET, "invite_token": TOKEN, "invite_path": "/join/" + TOKEN, "ws_url": "ws://localhost:8081"}, 201)
 	var remote2 := _make_remote(api, bridge)
@@ -1479,7 +1480,7 @@ func _test_draining() -> void:
 	_cur().push({"t": "room", "room": _room("closed", {"room_id": "r8", "close_reason": "server_update"})})
 	remote3.update(0.016)
 	_check(remote3.error_code == "server_update", "closed room state with reason server_update")
-	# 加入已因更新关闭的房间
+	# Joining a room closed for an update
 	var api4 := FakeApi.new()
 	api4.result = {"ok": false, "status": 410, "error": "room_closed", "message": "", "data": {"error": "room_closed", "reason": "server_update"}}
 	var remote4 := _make_remote(api4, FakeBridge.new())
@@ -1488,7 +1489,7 @@ func _test_draining() -> void:
 	await process_frame
 
 
-# ---------------------------------------------------------------- 协议 v3：票据不外泄
+# --- Tickets never leak
 
 func _test_ticket_privacy() -> void:
 	var api := FakeApi.new()
@@ -1504,7 +1505,7 @@ func _test_ticket_privacy() -> void:
 	_welcome(remote, "s0", _room4("waiting_for_guest", ["s0"]))
 	var sent_all: Array = []
 	sent_all.append_array(_cur().sent)
-	# 关闭标签后重开：票据换新会话（轮换）
+	# A reopened tab exchanges the ticket for a new session and ticket
 	var bridge_b := FakeBridge.new()
 	bridge_b.path = "/"
 	bridge_b.local = bridge.local
@@ -1539,7 +1540,7 @@ func _test_ticket_privacy() -> void:
 		_check(leaks.is_empty(), "resume ticket only in creature_arena.resume (%s)" % [leaks])
 	_check(str(bridge.local[SOLO_SAVE_KEY]) == save_text, "solo save untouched by room flows")
 	_check(str(AppSettings.load_credentials(bridge_b).get("session_token", "")) == "t9-new", "resume stores the new session token")
-	# 在线期间本地到期时间顺延（服务端：在线时票据一直有效）
+	# While online the local expiry moves on, as the server keeps the ticket valid
 	var clock := [NOW]
 	remote_b.clock_unix = func() -> float: return float(clock[0])
 	clock[0] = NOW + 1200.0
@@ -1547,12 +1548,12 @@ func _test_ticket_privacy() -> void:
 		_cur().push({"t": "pong", "ts": 0})
 		remote_b.update(20.0)
 	_check(not AppSettings.load_resume_ticket(bridge_b, NOW + 1500.0).is_empty(), "ticket expiry slides while online")
-	# 离开 → 票据立即删除
+	# Leaving deletes the ticket at once
 	remote_b.leave()
 	_check(AppSettings.peek_resume_ticket(bridge_b).is_empty() and str(bridge.local[SOLO_SAVE_KEY]) == save_text, "leave deletes the ticket only")
 
 
-# ---------------------------------------------------------------- 协议 v3：启动路由
+# --- Startup routing
 
 func _make_app(bridge: FakeBridge, api) -> Control:
 	transports.clear()
@@ -1561,7 +1562,7 @@ func _make_app(bridge: FakeBridge, api) -> Control:
 	app.api = api
 	app.clock_unix = func() -> float: return NOW
 	app.socket_factory = _new_fake_socket
-	# 不加载真实进度服务（启动补领 / 加入时取本机队伍都走注入的替身）
+	# Use a stand-in for the progress service, which startup claims and joining would otherwise load
 	app.progress = StubProgress.new()
 	root.add_child(app)
 	return app
@@ -1570,7 +1571,7 @@ func _make_app(bridge: FakeBridge, api) -> Control:
 func _test_startup_routing() -> void:
 	var resume_ok := _ok({"room_id": "r7", "mode": "2v2", "seat": "s2", "side": "a2", "team": "A", "session_token": "fresh-session",
 		"resume_ticket": TICKET2, "ws_url": "wss://arena.test/ws"})
-	# 1. /join/<token> 优先于 sessionStorage 与恢复票据
+	# 1. /join/<token> beats sessionStorage and the resume ticket
 	var b1 := FakeBridge.new()
 	AppSettings.save_credentials(b1, {"room_id": "r6", "seat": "s1", "session_token": "old", "ws_url": "ws://h"})
 	AppSettings.save_resume_ticket(b1, _ticket_record())
@@ -1582,7 +1583,7 @@ func _test_startup_routing() -> void:
 	_check(str(AppSettings.peek_resume_ticket(b1).get("room_id", "")) == "r10", "joining replaces the ticket with the new room's")
 	app1.queue_free()
 	await process_frame
-	# 2. sessionStorage 会话优先于恢复票据
+	# 2. A sessionStorage session beats the resume ticket
 	var b2 := FakeBridge.new()
 	b2.path = "/"
 	AppSettings.save_credentials(b2, {"room_id": "r6", "seat": "s1", "session_token": "tab-session", "ws_url": "ws://h"})
@@ -1597,7 +1598,7 @@ func _test_startup_routing() -> void:
 	_check(str(AppSettings.peek_resume_ticket(b2).get("resume_ticket", "")) == TICKET, "reconnect leaves the ticket alone")
 	app2.queue_free()
 	await process_frame
-	# 3. 未过期票据 → /api/rooms/resume → 新会话 + 新票据（旧票据失效）
+	# 3. An unexpired ticket gives a new session and ticket, and the old ticket becomes invalid
 	var b3 := FakeBridge.new()
 	b3.path = "/"
 	AppSettings.save_resume_ticket(b3, _ticket_record())
@@ -1605,7 +1606,8 @@ func _test_startup_routing() -> void:
 	api3.result = resume_ok
 	var app3 := _make_app(b3, api3)
 	await process_frame
-	# 不自动恢复：菜单显示"回到房间"，玩家点击后才调用 /resume（避免新标签页顶掉正在对战的旧标签页）
+	# Not automatically: only "back to room" calls /resume, so a new tab cannot push out one that is
+	# playing
 	_check(api3.calls.is_empty() and app3.get_node_or_null("MenuScreen") != null, "route 3: unexpired ticket shows menu without auto resume")
 	var menu3 = app3.get_node_or_null("MenuScreen")
 	_check(menu3 != null and menu3.resume_button.visible, "route 3: menu offers Back to Your Room")
@@ -1622,7 +1624,7 @@ func _test_startup_routing() -> void:
 	_check(_cur().url == "wss://arena.test/ws" and str(hello3.get("session_token", "")) == "fresh-session" and str(hello3.get("room_id", "")) == "r7", "socket uses the new session")
 	app3.queue_free()
 	await process_frame
-	# 4. 过期票据：不使用、删除，进入主菜单
+	# 4. An expired ticket is deleted and the menu opens
 	var b4 := FakeBridge.new()
 	b4.path = "/"
 	AppSettings.save_resume_ticket(b4, _ticket_record(TICKET, "r7", NOW - 1.0))
@@ -1631,7 +1633,7 @@ func _test_startup_routing() -> void:
 	await process_frame
 	_check(api4.calls.is_empty() and app4.session == null and app4.screen != null and app4.screen.get_script() == MenuScreen, "route 4: expired ticket ignored -> menu")
 	_check(b4.local_get(AppSettings.RESUME_KEY) == "", "expired ticket deleted")
-	# 菜单 → 好友对战 → 模式选择 → 1v1 建房
+	# Menu, friend battle, mode choice, 1v1 room
 	api4.result = _err("network_error")
 	app4.screen.friend_button.pressed.emit()
 	await process_frame
@@ -1641,7 +1643,7 @@ func _test_startup_routing() -> void:
 	_check(api4.calls == [["create", "1v1"]], "mode select -> create 1v1")
 	app4.queue_free()
 	await process_frame
-	# 5. 恢复失败（服务器重启）→ 房间已结束页 → 重新开房 → 模式选择
+	# 5. A failed resume (server restart) shows the room ended page, then new room, then mode choice
 	var b5 := FakeBridge.new()
 	b5.path = "/"
 	AppSettings.save_resume_ticket(b5, _ticket_record())
@@ -1649,7 +1651,7 @@ func _test_startup_routing() -> void:
 	api5.result = _err("room_not_found", 404)
 	var app5 := _make_app(b5, api5)
 	await process_frame
-	app5.resume_room_from_ticket()   # 玩家在菜单点"回到房间"
+	app5.resume_room_from_ticket()  # the player presses "back to room"
 	await process_frame
 	var room_screen = app5.screen
 	_check(room_screen.get_script() == RoomScreen and room_screen.error_box.visible and room_screen.recreate_button.visible, "resume room_not_found -> room ended page")
@@ -1662,7 +1664,7 @@ func _test_startup_routing() -> void:
 	_check(app5.screen.get_script() == MenuScreen, "mode select back -> menu")
 	app5.queue_free()
 	await process_frame
-	# 6. 什么都没有 → 主菜单
+	# 6. Nothing stored: the menu
 	var b6 := FakeBridge.new()
 	b6.path = "/"
 	var api6 := FakeApi.new()
@@ -1673,7 +1675,7 @@ func _test_startup_routing() -> void:
 	await process_frame
 
 
-# ---------------------------------------------------------------- 单人入口
+# --- Solo entry
 
 class StubProgress extends RefCounted:
 	var loaded := 0
@@ -1689,7 +1691,7 @@ class StubProgress extends RefCounted:
 		loaded += 1
 		return {"ok": true, "notices": []}
 
-	# 形状同 progress_service.begin_pve（docs/v6_contract.md 第 5 节）
+	# Same shape as progress_service.begin_pve (docs/v6_contract.md, section 5).
 	func begin_pve(d: String) -> Dictionary:
 		begin_calls.append(d)
 		if fail_code != "":
@@ -1705,11 +1707,12 @@ class StubProgress extends RefCounted:
 
 
 const FAKE_PREVIEW_PATH := "user://test_fake_pve_preview.gd"
-# 另一路径（同一路径的脚本会被资源缓存，改写后不会重新加载）
+# A second path, because a cached script is not reloaded after rewriting it
 const FAKE_READY_HUB_PATH := "user://test_fake_solo_hub_ready.gd"
 
 
-# with_signals：契约信号 start_pve / start_practice / back_requested；with_ready：另有内置预览的 battle_ready(begin_result)
+# with_signals adds start_pve, start_practice and back_requested; with_ready adds
+# battle_ready(begin_result) of a hub with its own preview.
 func _write_fake_hub(with_signals: bool, path: String = FAKE_HUB_PATH, with_ready: bool = false) -> void:
 	var src := "extends Control\n"
 	if with_signals:
@@ -1723,7 +1726,7 @@ func _write_fake_hub(with_signals: bool, path: String = FAKE_HUB_PATH, with_read
 	f.close()
 
 
-# 对手预览页替身：setup(p_progress, p_icons, p_begin)、fight_requested(begin_result)、back_requested（同 pve_preview_screen.gd）
+# Preview page stand-in with the interface of pve_preview_screen.gd.
 func _write_fake_preview() -> void:
 	var src := "extends Control\nsignal fight_requested(begin_result: Dictionary)\nsignal back_requested()\nsignal ui_sound(ui_id: String)\n"
 	src += "var setup_args: Array = []\nfunc setup(p_progress, p_icons, p_begin: Dictionary) -> void:\n\tsetup_args = [p_progress, p_icons, p_begin]\n"
@@ -1754,7 +1757,8 @@ func _test_solo_hub_entry() -> void:
 	await process_frame
 	_check(app.screen != null and str(app.screen.name) == "SoloHubScreen" and app.session == null, "solo entry opens the solo hub")
 	_check(app.screen.setup_args.size() == 2 and app.screen.setup_args[0] == stub and app.screen.setup_args[1] == bridge, "hub.setup(progress, bridge)")
-	# S-c：导入的存档带另一台设备的设置 → 本机设置不变，存档里的 settings 改写为本机当前值
+	# An imported save has another device's settings: the local ones stay and replace those in the
+	# save
 	var before: Dictionary = app.settings.to_dict()
 	var lang_before := Loc.get_locale()
 	var written_before: int = stub.settings_written.size()
@@ -1765,7 +1769,7 @@ func _test_solo_hub_entry() -> void:
 	await process_frame
 	_check(app.screen.get_script() == MenuScreen, "hub back -> menu")
 	_check(app.screen.find_child("RandomBattle", true, false) == null, "retired random battle has no menu entry")
-	# 自由练习：所选队伍上场，结束回单人中心
+	# Free practice uses the chosen team and returns to the hub
 	app.show_solo_hub()
 	app.screen.emit_signal("start_practice", ["bulbasaur", "pikachu", "squirtle"])
 	await process_frame
@@ -1776,7 +1780,7 @@ func _test_solo_hub_entry() -> void:
 		app.session.leave()
 		await process_frame
 		_check(str(app.screen.name) == "SoloHubScreen", "practice end -> back to the hub")
-	# 随机挑战：start_pve(difficulty) → begin_pve → 对手预览（setup 按参数名：progress / icons=null / begin_result）
+	# Random challenge: start_pve, begin_pve, then a preview whose setup is called by parameter name
 	app.show_solo_hub()
 	app.screen.emit_signal("start_pve", "normal")
 	await process_frame
@@ -1784,11 +1788,11 @@ func _test_solo_hub_entry() -> void:
 	_check(str(app.screen.name) == "PvePreviewScreen" and app.session == null and factory_calls.is_empty(), "begin_pve ok -> opponent preview, no battle yet")
 	var args: Array = app.screen.setup_args
 	_check(args.size() == 3 and args[0] == stub and args[1] == null and str((args[2] as Dictionary).get("run_id", "")) == "run-1", "preview.setup(progress, null icons, begin_result) (%s)" % [args])
-	# 返回：回到单人中心，不放弃（active_run 保留）
+	# Back returns to the hub and keeps active_run
 	app.screen.emit_signal("back_requested")
 	await process_frame
 	_check(str(app.screen.name) == "SoloHubScreen" and stub.abandons == 0 and app.session == null, "preview back -> hub, run not abandoned")
-	# 开战：SoloSession 由 begin_result 构造（工厂注入），结束回单人中心
+	# Fight: SoloSession is built from begin_result, then returns to the hub
 	app.screen.emit_signal("start_pve", "hard")
 	await process_frame
 	var begin2: Dictionary = (app.screen.setup_args[2] as Dictionary).duplicate(true)
@@ -1800,20 +1804,20 @@ func _test_solo_hub_entry() -> void:
 		app.session.leave()
 		await process_frame
 	_check(str(app.screen.name) == "SoloHubScreen", "pve battle end -> back to the hub")
-	# begin_pve 失败：不开战，留在单人中心并交给它说明原因
+	# When begin_pve fails there is no battle; the hub stays and explains why
 	stub.fail_code = "other_tab_active"
 	app.screen.emit_signal("start_pve", "easy")
 	await process_frame
 	_check(str(app.screen.name) == "SoloHubScreen" and app.session == null and app.screen.errors == ["other_tab_active"], "begin_pve failure -> stay on hub with the reason (%s)" % [app.screen.errors])
 	stub.fail_code = ""
-	# 会话构造失败（工厂返回 null）：不改用练习，回单人中心说明
+	# When the session cannot be built, the hub explains it instead of starting a practice
 	app.pve_session_factory = func(_b: Dictionary): return null
 	app.screen.emit_signal("start_pve", "easy")
 	await process_frame
 	app.screen.emit_signal("fight_requested", (app.screen.setup_args[2] as Dictionary).duplicate(true))
 	await process_frame
 	_check(str(app.screen.name) == "SoloHubScreen" and app.session == null and app.screen.errors.has("session_unavailable"), "no pve session -> hub, not a silent practice")
-	# 预览页缺失：直接开战
+	# Without a preview page the battle starts directly
 	app.pve_preview_path = "res://scripts/app/__missing_preview__.gd"
 	var direct: Array = []
 	app.pve_session_factory = func(begin: Dictionary):
@@ -1826,7 +1830,7 @@ func _test_solo_hub_entry() -> void:
 	_check(direct == ["easy"] and app.screen.get_script() == BattleScreen, "missing preview script -> battle starts directly")
 	app.show_menu()
 	await process_frame
-	# 单人中心内置预览（battle_ready）：直接开战，不再由 app_main 预览
+	# A hub with its own preview (battle_ready) starts directly, without one from app_main
 	_write_fake_hub(true, FAKE_READY_HUB_PATH, true)
 	app.solo_hub_path = FAKE_READY_HUB_PATH
 	app.pve_preview_path = FAKE_PREVIEW_PATH
@@ -1837,7 +1841,7 @@ func _test_solo_hub_entry() -> void:
 	app.screen.emit_signal("battle_ready", stub.begin_pve("normal"))
 	await process_frame
 	_check(direct == ["normal"] and app.screen.get_script() == BattleScreen, "hub battle_ready(begin_result) -> battle")
-	# 单人中心缺失 / 不合约定 → 立即练习
+	# A missing or unsuitable hub starts a practice
 	app.solo_hub_path = "res://scripts/app/__missing_hub__.gd"
 	app.show_solo_hub()
 	await process_frame
@@ -1855,8 +1859,7 @@ func _test_solo_hub_entry() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-
-# ---------------------------------------------------------------- 最终对抗评审修复
+# --- Lifecycle and recovery regressions
 
 func _types(evs: Array) -> Array:
 	var out: Array = []
@@ -1869,7 +1872,7 @@ func _ended_events(evs: Array) -> Array:
 	return evs.filter(func(e) -> bool: return str((e as Dictionary).get("type", "")) == "battle_ended")
 
 
-# 2v2 房主进入对战（mock 镜像）
+# Puts a 2v2 host into a battle on a mock mirror.
 func _remote_2v2_in_battle(bridge: FakeBridge) -> RefCounted:
 	bridge.path = "/"
 	AppSettings.save_credentials(bridge, {"room_id": "r4v", "seat": "s0", "session_token": "t4v", "ws_url": "ws://localhost:8081"})
@@ -1882,7 +1885,8 @@ func _remote_2v2_in_battle(bridge: FakeBridge) -> RefCounted:
 	return remote
 
 
-# B-1：弃权结束（服务端不发 battle_ended、快照 is_over 仍 false）→ 按 room.result 合成 battle_ended，HUD 出结算层
+# A forfeit has no battle_ended and its snapshot is not over, so room.result creates the event and
+# the HUD shows the result.
 func _test_forfeit_result_overlay() -> void:
 	var remote := _remote_2v2_in_battle(FakeBridge.new())
 	var screen = BattleScreen.new()
@@ -1900,13 +1904,13 @@ func _test_forfeit_result_overlay() -> void:
 	_check(ended.size() == 1 and str(ended[0]["winner_team"]) == "B" and str(ended[0]["winner"]) == "B" and str(ended[0]["reason"]) == "forfeit", "forfeit (player left) -> synthesized battle_ended reaches the HUD (%s)" % [ended])
 	var mirror: MockSim = remote.sim
 	_check(mirror.is_over and mirror.winner_team == "B" and mirror.end_reason == "forfeit", "mirror marked over so a re-bind still shows the result")
-	# 服务端随后又发 battle_ended / 房间再次更新：不重复
+	# A later battle_ended or room update does not repeat it
 	_cur().push({"t": "events", "tick": 32, "events": [{"type": "battle_ended", "winner": "B", "winner_team": "B", "reason": "forfeit"}]})
 	_cur().push({"t": "room", "room": left})
 	remote.update(0.016)
 	await process_frame
 	_check(_ended_events(hud.events).size() == 1, "result shown once")
-	# 重赛开新局后再次弃权：重新合成
+	# A forfeit in the rematch creates it again
 	_cur().push({"t": "start", "seed_hidden": true, "config_version": 1, "tick_rate": 30})
 	_cur().push({"t": "snapshot", "tick": 1, "state": {"tick": 1}})
 	_cur().push({"t": "room", "room": _room4("playing")})
@@ -1918,13 +1922,13 @@ func _test_forfeit_result_overlay() -> void:
 	_check(_ended_events(hud.events).size() == 2 and str(_ended_events(hud.events)[-1]["winner_team"]) == "A", "next match's forfeit shown again")
 	screen.queue_free()
 	await process_frame
-	# 1v1：winner 为获胜席位的 side
+	# In 1v1 the winner is the winning seat's side
 	var r1 := _remote_in_battle(FakeApi.new(), FakeBridge.new())
 	_cur().push({"t": "room", "room": _room("finished", {"result": {"winner_team": "A", "reason": "forfeit"}})})
 	remote_update_all(r1)
 	var e1 := _ended_events(r1.drain_events())
 	_check(e1.size() == 1 and str(e1[0]["winner"]) == "player" and str(e1[0]["winner_team"]) == "A", "1v1 forfeit -> winner player (%s)" % [e1])
-	# 正常击倒：服务端 battle_ended 原样转发，房间 finished 后不再合成第二条
+	# A normal knockout forwards the server's event and creates no second one
 	var r2 := _remote_in_battle(FakeApi.new(), FakeBridge.new())
 	_cur().push({"t": "events", "tick": 40, "events": [{"type": "battle_ended", "winner": "opponent", "winner_team": "B", "reason": "knockout"}]})
 	_cur().push({"t": "snapshot", "tick": 41, "state": {"tick": 41, "is_over": true, "winner": "opponent", "end_reason": "knockout"}})
@@ -1932,7 +1936,7 @@ func _test_forfeit_result_overlay() -> void:
 	remote_update_all(r2)
 	var e2 := _ended_events(r2.drain_events())
 	_check(e2.size() == 1 and not e2[0].has("synthetic"), "knockout: only the server's battle_ended")
-	# 刷新进入已 finished 的房间：大厅显示结果、再来一局与离开
+	# Reloading into a finished room shows the result, rematch and leave in the lobby
 	var bridge3 := FakeBridge.new()
 	bridge3.path = "/"
 	var r3 := _make_remote(FakeApi.new(), bridge3)
@@ -1942,7 +1946,7 @@ func _test_forfeit_result_overlay() -> void:
 	r3.start_reconnect({"room_id": "r1", "seat": "s1", "session_token": "tk", "ws_url": "ws://h"})
 	_welcome(r3, "s1", _room("finished", {"result": {"winner_team": "A", "reason": "forfeit"}}))
 	_check(rs.lobby_box.visible and rs.status_label.text == Loc.t("room.state.finished") and rs.sub_label.text.contains(Loc.t("result.lose")) and rs.rematch_button.visible and rs.leave_button.visible, "refresh into a finished room shows the result with rematch / leave")
-	# 若服务端对 finished 房间补发快照（is_over 仍 false）：进入对战屏并合成结算
+	# A snapshot of a finished room that is not over opens the battle with a created result
 	_cur().push({"t": "snapshot", "tick": 50, "state": {"tick": 50, "is_over": false}})
 	r3.update(0.016)
 	var e3 := _ended_events(r3.drain_events())
@@ -1955,7 +1959,8 @@ func remote_update_all(r: RefCounted) -> void:
 	r.update(0.016)
 
 
-# B-2：对战中断线，重连时对局已结束（结束事件在快照前被丢弃）→ 按快照补 battle_ended
+# The match ended while offline and its event was dropped before the snapshot, so the snapshot
+# creates battle_ended.
 func _test_resync_after_match_ended() -> void:
 	var remote := _remote_in_battle(FakeApi.new(), FakeBridge.new())
 	_cur().ready_state = 3
@@ -1971,7 +1976,7 @@ func _test_resync_after_match_ended() -> void:
 	_cur().push({"t": "room", "room": _room("finished", {"result": {"winner_team": "B", "reason": "knockout"}})})
 	remote.update(0.016)
 	_check(_ended_events(remote.drain_events()).is_empty(), "no duplicate after the room update")
-	# 重连时房间已 finished（弃权）且快照未结束 → 按房间结果合成
+	# Room finished by forfeit and the snapshot not over: use the room's result
 	var r2 := _remote_in_battle(FakeApi.new(), FakeBridge.new())
 	_cur().ready_state = 3
 	r2.update(0.016)
@@ -1979,7 +1984,8 @@ func _test_resync_after_match_ended() -> void:
 	_welcome(r2, "s1", _room("finished", {"result": {"winner_team": "B", "reason": "forfeit"}}))
 	var e2 := _ended_events(r2.drain_events())
 	_check(e2.size() == 1 and str(e2[0]["winner"]) == "opponent" and str(e2[0]["reason"]) == "forfeit", "reconnect into a finished room -> result shown (%s)" % [e2])
-	# 非重连的快照 is_over 变化不合成（服务端自己的 battle_ended 会到）
+	# Without a reconnect a change of is_over creates nothing, because the server's event will
+	# arrive
 	var r3 := _remote_in_battle(FakeApi.new(), FakeBridge.new())
 	_cur().push({"t": "snapshot", "tick": 60, "state": {"tick": 60, "is_over": true, "winner": "player"}})
 	r3.update(0.016)
@@ -1987,7 +1993,7 @@ func _test_resync_after_match_ended() -> void:
 	await process_frame
 
 
-# B-3：房主同标签刷新（sessionStorage 重连）从票据记录取回邀请路径
+# After a reload in the same tab the host gets the invite path back from the ticket record.
 func _test_host_refresh_keeps_invite() -> void:
 	var bridge := FakeBridge.new()
 	bridge.path = "/"
@@ -1996,7 +2002,7 @@ func _test_host_refresh_keeps_invite() -> void:
 	var remote := _make_remote(FakeApi.new(), bridge)
 	remote.start_reconnect(AppSettings.load_credentials(bridge))
 	_check(remote.get_invite_url() == "https://arena.test/join/" + TOKEN, "host refresh restores the invite link (%s)" % remote.get_invite_url())
-	# 另一房间的记录不取用
+	# Another room's record is not used
 	var bridge2 := FakeBridge.new()
 	AppSettings.save_credentials(bridge2, {"room_id": "r4v", "seat": "s0", "session_token": "t4v", "ws_url": "ws://h"})
 	AppSettings.save_resume_ticket(bridge2, {"room_id": "other", "resume_ticket": TICKET, "ws_url": "ws://h", "expires_at": NOW + 600.0, "invite_path": "/join/" + TOKEN})
@@ -2005,7 +2011,7 @@ func _test_host_refresh_keeps_invite() -> void:
 	_check(remote2.get_invite_url() == "", "invite path of another room not used")
 
 
-# C-a：同一浏览器另一席位的票据（同房间、不同票据）在本席位离开时保留
+# Leaving keeps the ticket of another seat of the room in the same browser.
 func _test_leave_keeps_other_seat_ticket() -> void:
 	var api := FakeApi.new()
 	var bridge := FakeBridge.new()
@@ -2013,13 +2019,13 @@ func _test_leave_keeps_other_seat_ticket() -> void:
 	api.result = _ok({"room_id": "r4v", "mode": "2v2", "seat": "s1", "side": "b1", "team": "B", "session_token": "ts1", "resume_ticket": TICKET, "ws_url": "ws://h"})
 	var remote := _make_remote(api, bridge)
 	remote.start_join(TOKEN)
-	# 同浏览器另一标签页以 s2 加入同一房间，覆盖了票据键
+	# Another tab of this browser joined as s2 and stored its own ticket
 	AppSettings.save_resume_ticket(bridge, {"room_id": "r4v", "resume_ticket": TICKET2, "ws_url": "ws://h", "expires_at": NOW + 600.0})
 	remote.leave()
 	_check(str(AppSettings.peek_resume_ticket(bridge).get("resume_ticket", "")) == TICKET2, "leaving keeps another seat's ticket")
 
 
-# C-b：畸形服务端消息不产生脚本错误（logger 在 _finish 统一检查）
+# Malformed server messages cause no script error; _finish checks the logger.
 func _test_malformed_server_messages() -> void:
 	var remote := _remote_2v2_in_battle(FakeBridge.new())
 	var bad_room := _room4("countdown", ["s0", "s1", "s2", "s3"], {"countdown_left": "soon", "paused": "yes", "grace_left": [1], "draining": {}})
@@ -2048,14 +2054,14 @@ func _test_malformed_server_messages() -> void:
 	_cur().push({"t": "welcome", "seat": "s0", "side": "a1", "last_seq": {"n": 3}, "room": {"state": "playing", "mode": "2v2", "seats": "x"}})
 	remote.update(0.016)
 	_check(remote.phase == "battle" and remote.is_online(), "session survives malformed messages")
-	# 2v2 暂停但 pause_seat 为空：不用 1v1 的"对手已断线"文案
+	# A 2v2 pause without pause_seat does not use the 1v1 text about the opponent
 	var r2 := _remote_2v2_in_battle(FakeBridge.new())
 	_cur().push({"t": "room", "room": _room4("playing", ["s0", "s1", "s2", "s3"], {"paused": true, "pause_seat": "", "grace_left": 12.0})})
 	r2.update(0.016)
 	_check(r2.get_banner_key() == "banner.someone_disconnected_grace" and r2.get_banner() == "A player disconnected · 12s", "2v2 pause without seat -> generic banner (%s)" % r2.get_banner())
 
 
-# C-c：重赛被拒 / 未连接 → 通知战斗屏，HUD 的"再来一局"恢复可按
+# A rematch that is refused or cannot be sent makes the HUD button usable again.
 func _test_rematch_rejected_resets_hud() -> void:
 	var remote := _remote_in_battle(FakeApi.new(), FakeBridge.new())
 	var screen = BattleScreen.new()
@@ -2082,7 +2088,7 @@ func _test_rematch_rejected_resets_hud() -> void:
 	await process_frame
 
 
-# C-d / C-e / C-g：排空横幅、房主离开文案、version_mismatch 不删票据
+# Draining banner, texts when the host leaves, and version_mismatch keeps the ticket.
 func _test_draining_and_host_left_texts() -> void:
 	var remote := _remote_2v2_in_battle(FakeBridge.new())
 	_cur().push({"t": "room", "room": _room4("playing", ["s0", "s1", "s2", "s3"], {"draining": true})})
@@ -2094,7 +2100,7 @@ func _test_draining_and_host_left_texts() -> void:
 	Loc.set_locale("zh_CN")
 	_check(remote.get_banner() == "服务器即将更新，本局结束后不能再来一局", "draining banner in Chinese")
 	Loc.set_locale("en")
-	# 房主离开：大厅 / WS / 加入 三条路径都给专门文案
+	# The host leaving has its own text in the lobby, over WebSocket and when joining
 	var api := FakeApi.new()
 	var bridge := FakeBridge.new()
 	bridge.path = "/"
@@ -2117,14 +2123,14 @@ func _test_draining_and_host_left_texts() -> void:
 	var r3 := _make_remote(api3, FakeBridge.new())
 	r3.start_join(TOKEN)
 	_check(r3.error_code == "host_left", "join a room the host left -> host_left")
-	# C-g：WS version_mismatch 也不删票据（刷新到新版后可回席）
+	# version_mismatch over WebSocket keeps the ticket too, so a reload can return to the seat
 	var b4 := FakeBridge.new()
 	var r4 := _remote_in_battle(FakeApi.new(), b4)
 	AppSettings.save_resume_ticket(b4, _ticket_record(TICKET, "r6"))
 	_cur().push({"t": "error", "code": "version_mismatch", "message": ""})
 	r4.update(0.016)
 	_check(r4.error_code == "version_mismatch" and not AppSettings.peek_resume_ticket(b4).is_empty(), "version_mismatch keeps the ticket")
-	# C-h：服务端给出 resume_ticket_ttl 时按它计算本地到期
+	# The server's resume_ticket_ttl sets the local expiry
 	var api5 := FakeApi.new()
 	var b5 := FakeBridge.new()
 	api5.result = _ok({"room_id": "r5", "mode": "1v1", "seat": "s1", "side": "opponent", "team": "B", "session_token": "g5", "resume_ticket": TICKET, "resume_ticket_ttl": 60, "ws_url": "ws://h"})
@@ -2133,14 +2139,13 @@ func _test_draining_and_host_left_texts() -> void:
 	_check(int(AppSettings.peek_resume_ticket(b5).get("expires_at", 0)) == int(NOW + 60.0), "server resume_ticket_ttl honoured")
 
 
+# --- Input and session edge cases
 
-# ---------------------------------------------------------------- 复审 X-1 ~ X-5
-
-# X-1：同一浏览器多个席位的票据按 room_id + seat 区分；邀请面板只对房主显示
+# Tickets of several seats in one browser are kept apart; only the host sees the invite panel.
 func _test_tickets_per_seat() -> void:
 	var bridge := FakeBridge.new()
 	bridge.path = "/"
-	# 房主（s0）建 2v2 房；同浏览器另一标签页以 s1 加入
+	# The host creates a 2v2 room and another tab joins as s1
 	var api0 := FakeApi.new()
 	api0.result = _ok({"room_id": "r4v", "mode": "2v2", "seat": "s0", "side": "a1", "team": "A", "session_token": "h", "resume_ticket": TICKET,
 		"invite_token": TOKEN, "invite_path": "/join/" + TOKEN, "ws_url": "ws://h"}, 201)
@@ -2155,7 +2160,7 @@ func _test_tickets_per_seat() -> void:
 	var recs := AppSettings.list_resume_records(bridge)
 	_check(recs.size() == 2 and str(AppSettings.peek_resume_ticket(bridge, "r4v", "s0").get("resume_ticket", "")) == TICKET and str(AppSettings.peek_resume_ticket(bridge, "r4v", "s1").get("resume_ticket", "")) == TICKET2, "one ticket record per seat")
 	_check(AppSettings.peek_resume_ticket(bridge, "r4v", "s0").has("invite_path") and not AppSettings.peek_resume_ticket(bridge, "r4v", "s1").has("invite_path"), "invite path stored only with the host seat")
-	# 房主刷新：取回自己的票据与邀请路径；客人刷新：不取房主的
+	# On reload the host gets its own ticket and invite path; the guest does not get the host's
 	var hb := FakeBridge.new()
 	hb.local = bridge.local
 	var host_r := _make_remote(FakeApi.new(), hb)
@@ -2169,23 +2174,24 @@ func _test_tickets_per_seat() -> void:
 	root.add_child(screen)
 	guest_r.start_reconnect({"room_id": "r4v", "seat": "s1", "session_token": "g", "ws_url": "ws://h"})
 	_check(guest_r._ticket == TICKET2 and guest_r.get_invite_url() == "", "guest refresh picks its own ticket, no invite")
-	# 即便客人会话拿到了邀请路径，邀请面板也只对房主显示
+	# Even with an invite path a guest sees no invite panel
 	guest_r.invite_path = "/join/" + TOKEN
 	_welcome(guest_r, "s1", _room4("waiting_for_guest", ["s0", "s1"]))
 	_check(not screen.invite_panel.visible, "invite panel hidden for non-host seats")
 	screen.queue_free()
-	# 房主离开只删房主的票据
+	# The host leaving deletes only its ticket
 	host_r.leave()
 	_check(AppSettings.peek_resume_ticket(bridge, "r4v", "s0").is_empty() and str(AppSettings.peek_resume_ticket(bridge, "r4v", "s1").get("resume_ticket", "")) == TICKET2, "host leave keeps the guest's ticket")
-	# 菜单"回到房间"取最近一条
+	# "Back to room" uses the latest record
 	AppSettings.save_resume_ticket(bridge, {"room_id": "r9", "seat": "s1", "resume_ticket": "cd".repeat(32), "ws_url": "ws://h", "expires_at": NOW + 5000.0})
 	_check(str(AppSettings.load_resume_ticket(bridge, NOW).get("room_id", "")) == "r9", "most recent ticket offered first")
 	await process_frame
 
 
-# X-2 / X-3：用对局序号或快照 tick 回退识别新一局
+# A new match is recognised by match_seq or by a snapshot tick that went back.
 func _test_new_match_detection() -> void:
-	# 弃权局合成结算后，断线跨局：重连补发的 start 被当成同一局，但快照 tick 回退 → 新一局，不沿用结束标记
+	# Offline across two matches: the start looks like the same match, but the tick went back, so
+	# the end marker is dropped
 	var remote := _remote_in_battle(FakeApi.new(), FakeBridge.new())
 	_cur().push({"t": "room", "room": _room("finished", {"result": {"winner_team": "A", "reason": "forfeit"}})})
 	remote.update(0.016)
@@ -2201,7 +2207,7 @@ func _test_new_match_detection() -> void:
 	remote.update(0.016)
 	_check(remote.sim != old_sim and not (remote.sim as MockSim).is_over, "tick rewind -> new mirror, not marked over (X-2/X-3)")
 	_check(_ended_events(remote.drain_events()).is_empty(), "no stale result for the new match")
-	# 同一局重连（tick 前进）仍沿用镜像
+	# In the same match the tick advances and the mirror is kept
 	var r2 := _remote_in_battle(FakeApi.new(), FakeBridge.new())
 	var keep = r2.sim
 	_cur().ready_state = 3
@@ -2212,7 +2218,7 @@ func _test_new_match_detection() -> void:
 	_cur().push({"t": "snapshot", "tick": 90, "state": {"tick": 90}})
 	r2.update(0.016)
 	_check(r2.sim == keep, "same match resync keeps the mirror")
-	# 服务端带 match_seq 时以它为准（即使 tick 没回退）
+	# match_seq decides when present, even if the tick did not go back
 	var r3 := _remote_in_battle(FakeApi.new(), FakeBridge.new())
 	_cur().push({"t": "room", "room": _room("playing", {"match_seq": 1})})
 	r3.update(0.016)
@@ -2227,7 +2233,7 @@ func _test_new_match_detection() -> void:
 	_check(r3.sim != first, "match_seq change -> new mirror even without tick rewind")
 
 
-# X-4：畸形 result 字段不显示 "<null>" / "5.0"
+# Malformed result fields never show "<null>" or "5.0".
 func _test_malformed_result_texts() -> void:
 	var bridge := FakeBridge.new()
 	bridge.path = "/"
@@ -2250,7 +2256,8 @@ func _test_malformed_result_texts() -> void:
 	await process_frame
 
 
-# X-5：2v2 结束音效按观察者队伍判断（winner 为队伍 id）：胜 / 负交给结果音乐，不叠短音；平局放钟声
+# The 2v2 end sound depends on the viewer's team: win and loss are left to the music, a draw plays a
+# bell.
 func _test_team_victory_sfx() -> void:
 	for spec in [["s0", "A", ""], ["s1", "A", ""], ["s0", "draw", "battle_draw"]]:
 		var bridge := FakeBridge.new()

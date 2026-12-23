@@ -1,14 +1,4 @@
-extends SceneTree
-
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
+extends "res://tests/support/creature_suite.gd"
 
 
 func _initialize() -> void:
@@ -75,6 +65,4 @@ func _initialize() -> void:
 	sim.summon_partner("player", marsh.id, 5.0)
 	check(not rival.has_status("attack_up_1") and not rival.has_status("crit_up_2"), "Haze clears positive stat stages")
 	check(rival.has_status("attack_down_1") and rival.has_status("partner_speed") and rival.has_shield() and ally.has_status("attack_up_1"), "Haze leaves debuffs, flat speed, shields, and allied buffs intact")
-	if failures == 0:
-		print("PASS test_johto_wooper")
-	quit(failures)
+	finish("test_johto_wooper")

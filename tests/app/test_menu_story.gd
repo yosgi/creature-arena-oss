@@ -1,7 +1,7 @@
 extends SceneTree
 
-# 主菜单「故事冒险」按钮的跳转脚本：Pages 同源直接跳，itch（origin 被改成 Pages）新开标签页，取不到 origin 退回相对地址。
-# 运行：godot --headless --path . -s res://tests/app/test_menu_story.gd
+# Script behind the story button: same-origin Pages navigates directly, itch opens a new tab because
+# its origin is replaced by Pages, and without an origin it uses a relative address.
 
 const MenuScreen := preload("res://scripts/app/menu_screen.gd")
 

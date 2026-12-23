@@ -35,7 +35,7 @@ func _check_layout(dimensions: Vector2, mode: String) -> void:
 			"%s %s: %s card fits width" % [mode, dimensions, side])
 		_assert(not card.intersects(timer), "%s %s: %s stays clear of timer" % [mode, dimensions, side])
 		if mode == "2v2":
-			# b176534（2v2 HUD 改版）：四席位状态卡移到场地左侧的可展开面板，位于顶栏之下、场地之内
+			# The four status cards open from the left edge, below the header and inside the arena
 			_assert(card.position.y >= field.position.y and card.end.y <= field.end.y,
 				"%s %s: %s card sits inside the field below the header" % [mode, dimensions, side])
 		else:

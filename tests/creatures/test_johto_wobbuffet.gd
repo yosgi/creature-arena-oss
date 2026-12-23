@@ -1,14 +1,4 @@
-extends SceneTree
-
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
+extends "res://tests/support/creature_suite.gd"
 
 
 func _initialize() -> void:
@@ -62,6 +52,4 @@ func _initialize() -> void:
 	check(ally.has_status("sleep"), "the ally is controlled before Safeguard")
 	sim.summon_partner("player", wall.id, 5.0)
 	check(not ally.has_status("sleep") and not ally.has_status("rooted") and ally.has_status("burn") and ally.has_status("partner_guard"), "Safeguard clears control and root while leaving burn alone")
-	if failures == 0:
-		print("PASS test_johto_wobbuffet")
-	quit(failures)
+	finish("test_johto_wobbuffet")

@@ -1,14 +1,4 @@
-extends SceneTree
-
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
+extends "res://tests/support/creature_suite.gd"
 
 
 func _initialize() -> void:
@@ -85,6 +75,4 @@ func _initialize() -> void:
 	sim.swap_in("player", ally.id, false)
 	sim.summon_partner("player", pig.id, 5.0)
 	check(sim.terrain == "ice" and is_equal_approx(sim.terrain_time_left, 3.4) and ally.has_status("partner_speed") and not rival.has_status("partner_speed"), "Snowscape changes the shared field and helps the active ally reposition")
-	if failures == 0:
-		print("PASS test_johto_swinub")
-	quit(failures)
+	finish("test_johto_swinub")

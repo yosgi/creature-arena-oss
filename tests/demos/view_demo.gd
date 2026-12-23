@@ -1,24 +1,15 @@
 extends Control
 
-# 战场画面演示（v3）：mock sim 驱动 ArenaView，模拟 HUD 占位的上下面板，并按时间轴演示拖拽预览。
-# 运行：godot --path . res://tests/demos/view_demo.tscn
-# 截图：godot --path . --write-movie <dir>/f.png --fixed-fps 10 --quit-after 150 res://tests/demos/view_demo.tscn [-- 参数]
-# 用户参数（放在 -- 之后）：
-#   --viewer=opponent   以 opponent 视角显示（整体旋转 180°，本方在下方）
-#   --remote            远程镜像模式：每 0.1 秒才把 mock 状态"快照"给画面，验证插值 / 外推
-#   --placeholders      强制占位角色；--no-terrain-atlas 强制纯色地形
-#   --locale=zh_CN|en   界面语言（默认 en）
-#   --mode=2v2          四人两队（缺省观察者 a1；--viewer=b1 等看 B 队翻转）：本人 / 队友 / 敌队配色、脚下玩家标签、
-#                       两队伙伴、敌我同时预警时的标签避让与特效降级；10.0–10.8 演示拖牌悬停在队友单位上（红框 + 原因）
-# mock 演示脚本每 20 秒一轮：1.0 本方召唤伙伴、1.6 木桶预警（1 秒后落地）、2.6 对手进化、3.4 对手伙伴、4.2 对手护盾、
-# 5.0 本方绝招、6.4 本方进化到最终阶段、7.0 生成专属牌（头顶"即将自动释放"倒计时 4 秒后自动释放）、8.0 木桶受击、
-# 9.0 对手场地技能（草地）、9.8 木桶破坏（奖励飘字）、12.0 对手绝招 + 0.6 秒后换人（取消）、15.0 本方换人、17.0 本方护盾。
-# 瞄准预览（观察者本方）：0.3–0.9 伙伴入场点、5.6–6.3 进化、13.0–14.4 绝招（先射程外红色，再拖到对手）。
-#   --scenario=v5       v5 招式特效与状态（关闭 mock 演示脚本与自动战斗，按下列时间轴逐个演示，帧号 = 秒 × 10）：
-#                       0.5 高速移动（速度线 + 残影，随后来回移动显示持续残影）→ 1.5 / 2.2 剑舞两次（环绕剑影、×2 层）→ 3.0 聚气（聚焦光）
-#                       → 4.0 电击暴击（暴击飘字）→ 5.5 对手电磁波（弧形波 → 电网麻痹）→ 7.0 十万伏特绝招（预警 → 折线雷击）
-#                       → 9.0 对手守住（屏障）+ 9.3 攻击被挡 → 10.5 自我再生 → 11.5 对手进化（体型过渡）→ 12.2 对手伙伴入场，
-#                       12.6 睡眠 / 眩晕（主战与伙伴各自的状态行）→ 13.5 低特效模式下再放剑舞（只留关键轮廓）。
+# Arena view demo: a mock sim drives ArenaView between placeholder panels, with drag previews:
+#   godot --path . res://tests/demos/view_demo.tscn
+#   godot --path . --write-movie <dir>/f.png --fixed-fps 10 --quit-after 150 res://tests/demos/view_demo.tscn [-- options]
+# Options: --viewer=opponent turns the view; --remote feeds a snapshot only every 0.1 s, to check
+# interpolation; --placeholders; --no-terrain-atlas; --locale=zh_CN|en; --mode=2v2 (viewer a1, or
+# b1) shows team colours, labels and a card held over the teammate at 10.0. The mock repeats every
+# 20 s: partners, barrel, evolution, shield, signatures, automatic signature, terrain and swaps. Aim
+# previews: partner at 0.3, evolve at 5.6, signature at 13.0.
+#   --scenario=v5 plays one effect at a time: Agility, Swords Dance twice, Focus Energy, a critical,
+#   Thunder Wave, Thunderbolt, Protect, Recover, evolution, sleep and stun, then reduced effects.
 
 const ArenaView := preload("res://scripts/view/arena_view.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
@@ -43,10 +34,10 @@ var _field := Rect2()
 var _scale := 1.0
 var _t := 0.0
 var _snap_acc := 0.0
-var _mirror = null       # 远程模式：画面读取的"快照镜像"
+var _mirror = null  # remote mode: the snapshot mirror that the view reads
 
 
-# 远程模式下的极简镜像：只拷贝画面需要的只读字段（真实客户端用 BattleSim.load_snapshot）
+# Minimal mirror that copies only what the view reads; a real client uses BattleSim.load_snapshot
 class Mirror extends RefCounted:
 	var config = null
 	var units: Dictionary = {}
@@ -66,7 +57,7 @@ class Mirror extends RefCounted:
 		config = src.config
 		mode = src.mode
 		sides = src.sides
-		units = src.units      # 单位对象共享；位置由画面插值，直接共享即可模拟"快照到达"
+		units = src.units  # unit objects are shared, and the view's interpolation makes that look like arriving snapshots
 		teams = src.teams
 		active = src.active.duplicate()
 		partner = src.partner.duplicate()
@@ -110,7 +101,7 @@ func _ready() -> void:
 		sim.partner_ai = false
 		sim.crit_enabled = false
 		sim.settle()
-		# 拉近双方，截图里两边的状态行都不贴战场上沿
+		# Move both closer, so that status rows stay clear of the arena's edge
 		sim.get_active_unit(sim.other_side(viewer)).position = Vector2(240, 230)
 		sim.get_active_unit(viewer).position = Vector2(240, 430)
 	view = ArenaView.new()
@@ -177,7 +168,7 @@ func _v5_once(key: String, at: float, fn: Callable) -> void:
 		fn.call()
 
 
-# v5 时间轴：直接调用 mock 的招式 / 状态接口，画面只消费事件
+# Calls the mock's moves and statuses directly; the view only consumes events.
 func _run_v5(_delta: float) -> void:
 	var me: String = str(sim.active[viewer])
 	var foe_side: String = sim.other_side(viewer)
@@ -210,7 +201,7 @@ func _run_v5(_delta: float) -> void:
 			sim.apply_status(pid, "stun", 1.6, me))
 	_v5_once("low", 13.4, func() -> void: view.set_effect_density(0.3))
 	_v5_once("sd_low", 13.5, func() -> void: sim.use_skill(foe, "swords_dance"))
-	# 速度增益期间来回移动，显示持续残影
+	# Move back and forth during the speed boost, to show lasting ghosts
 	var u = sim.units[me]
 	if _t >= 0.6 and _t < 3.6:
 		u.position = Vector2(240.0 + 110.0 * sin((_t - 0.6) * 2.6), 440.0)
@@ -220,7 +211,7 @@ func _run_v5(_delta: float) -> void:
 		u.state = "idle"
 
 
-# 发射一枚非追踪投射物（演示用：自动战斗关闭时直接走 mock 的弹道与命中流程）
+# Fires an untracked projectile through the mock's own flight and hit code.
 func _v5_shoot(src_id: String, dst_id: String, move_id: String, crit: bool) -> void:
 	var src = sim.units[src_id]
 	var dst = sim.units[dst_id]
@@ -230,7 +221,7 @@ func _v5_shoot(src_id: String, dst_id: String, move_id: String, crit: bool) -> v
 	sim._launch(src, (dst.position - src.position).normalized(), move_id, m, dst_id)
 
 
-# 时间轴上的拖拽预览演示（只调用 set_aim_preview，不出牌；真正出牌由 mock 脚本完成）。瞄准者为观察者本方在场单位。
+# Shows drag previews with set_aim_preview for the viewer's active unit; the mock plays the cards.
 func _update_aim() -> void:
 	if scenario == "v5":
 		return
@@ -246,7 +237,7 @@ func _update_aim() -> void:
 	elif cyc >= 5.6 and cyc < 6.3:
 		view.set_aim_preview({"kind": "evolve", "unit_id": me.id, "valid": true})
 	elif mode == "2v2" and cyc >= 10.0 and cyc < 10.8:
-		# 拖牌悬停在队友单位上：不可作为目标（红框 + 原因）
+		# A card held over the teammate: not a target (red frame and reason)
 		var mate_u = sim.get_active_unit(str(sim.teammates(viewer)[0]))
 		if mate_u != null:
 			view.set_aim_preview({"kind": "blocked", "unit_id": mate_u.id, "valid": false, "reason_text": Loc.t("battle.hint.not_yours")})

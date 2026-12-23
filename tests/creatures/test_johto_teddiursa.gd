@@ -1,15 +1,6 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const UnitAI := preload("res://scripts/battle/unit_ai.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -100,6 +91,4 @@ func _initialize() -> void:
 	sim.swap_in("player", ally.id, false)
 	sim.summon_partner("player", bear.id, 5.0)
 	check(rival.has_status("heal_block") and sim.heal_unit(rival, 30, rival.id, "") == 0 and not ally.has_status("heal_block"), "Scary Face blocks enemy healing on entry")
-	if failures == 0:
-		print("PASS test_johto_teddiursa")
-	quit(failures)
+	finish("test_johto_teddiursa")

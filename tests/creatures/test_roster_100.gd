@@ -57,12 +57,14 @@ func _initialize() -> void:
 		_check(unit.move_ids.size() == 2, "%s two normal moves" % family)
 		for stage in range(1, unit.max_evolution_stage + 1):
 			unit.apply_stage(creature, stage)
-			# v7：个性层的 move_speed_mult 乘进速度（stat_mult.speed 已乘进阶段 speed_mult）
+			# The identity's move_speed_mult multiplies speed; stat_mult.speed is already in the
+			# stage's speed_mult
 			var se: Dictionary = BattleUnit.stage_entry(creature, stage)
 			_check(is_equal_approx(unit.speed, float(creature["speed"]) * float(se.get("speed_mult", 1.0)) * float(se.get("move_speed_mult", 1.0))), "%s stage %d speed" % [family, stage])
 			var radius_mult := float(se.get("radius_mult", unit.visual_scale / float(creature["visual_scale"])))
 			_check(is_equal_approx(unit.radius, float(creature["radius"]) * radius_mult), "%s stage %d collision size" % [family, stage])
-			# v7：共享移动画像 = 阶段 move_style（个性层按姿态写入，配招不匹配时回退旧职业），缺省旧职业；u.role 是五定位
+			# The movement profile is the stage's move_style, else the older role field; u.role is
+			# one of the five roles
 			var stage_role: String = str(se.get("move_style", se.get("role", creature.get("role", ""))))
 			_check(unit.move_style == stage_role, "%s stage %d role" % [family, stage])
 			var route: Dictionary = idx.evolution_routes.get(family, {})
@@ -75,7 +77,8 @@ func _initialize() -> void:
 			_check(not config.move(unit.signature_move_id).is_empty(), "%s stage %d signature" % [family, stage])
 			_check(not config.move(unit.partner_skill_id).is_empty(), "%s stage %d partner skill" % [family, stage])
 	_check(initial_sizes.size() >= 20 and initial_speeds.size() >= 25, "species have varied initial sizes and movement speeds")
-	# 原作招式库合并后，蛹类的「变硬」为 canon_harden（未合并时回退到模板 roster_harden）
+	# With canon moves merged a cocoon's Harden is canon_harden, otherwise the template
+	# roster_harden
 	var canon_merged: bool = not config.move("canon_tackle").is_empty()
 	var harden_id: String = "canon_harden" if canon_merged else "roster_harden"
 	var weedle := BattleUnit.new()
@@ -85,7 +88,8 @@ func _initialize() -> void:
 	_check(weedle.move_style == "tank" and weedle.move_ids.has(harden_id), "Kakuna becomes defensive tank")
 	weedle.apply_stage(config.creature("weedle"), 3)
 	_check(weedle.move_style == "melee" and not weedle.move_ids.has(harden_id), "Beedrill becomes melee attacker")
-	# 合法招式只有近战 / 变化的形态改为近战职业（绿毛虫、烈雀线），保证 AI 能贴身出手
+	# Forms with only melee or status moves (Caterpie, the Spearow line) use a melee profile so the
+	# AI closes in
 	var caterpie := BattleUnit.new()
 	caterpie.setup("caterpie_test", "player", 0, "caterpie", config.creature("caterpie"))
 	_check(caterpie.move_style == "melee", "Caterpie enters as melee (only contact moves are legal)")
@@ -94,7 +98,8 @@ func _initialize() -> void:
 	_check(spearow.move_style == "melee", "Spearow is melee")
 	spearow.apply_stage(config.creature("spearow"), 2)
 	_check(spearow.move_style == "melee", "Fearow is melee")
-	# 每条 roster 进化线：合并后各阶段配招等于 moves_canon.json 的 learnset，且每次进化都有变化
+	# Every roster family: merged stage moves equal the learnset, and each evolution changes
+	# something
 	if canon_merged:
 		var canon_v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/moves_canon.json"))
 		var learnsets: Dictionary = (canon_v as Dictionary).get("learnsets", {}) if canon_v is Dictionary else {}
@@ -119,24 +124,25 @@ func _initialize() -> void:
 				var got: Array = []
 				for mid: String in cu.move_ids:
 					got.append(config.base_move_id(mid))
-				# v7：战斗个性可按形态换成该形态可学的其他招式（可学性由 test_identity_data 校验），
-				# 也可派生 <move>@<form> 调参变体；按基础招式比较，期望值优先取个性数据的覆盖。
+				# The identity layer may pick another learnable move or a tuned <move>@<form>
+				# variant, so compare base moves and prefer the identity's choice;
+				# test_identity_data checks learnability.
 				var ident: Dictionary = IdentityData.form_entry(family, stage)
 				var want_moves: Array = ident.get("moves", entry.get("moves", []))
 				var want_sig := str(ident.get("signature", entry.get("signature", "")))
 				var want_partner := str(ident.get("partner_skill", entry.get("partner_skill", "")))
 				_check(got == want_moves, "%s stage %d uses canon learnset / identity moves (%s vs %s)" % [family, stage, got, want_moves])
 				_check(config.base_move_id(cu.signature_move_id) == want_sig and config.base_move_id(cu.partner_skill_id) == want_partner, "%s stage %d canon signature / partner" % [family, stage])
-				# v7：进化的玩法变化可以来自配招，也可以来自战斗个性（identity_key / 姿态）
+				# Evolution may change play through the moves or through identity_key and stance
 				var sig_now := "%s|%s|%s|%s|%s" % [",".join(got), cu.signature_move_id, cu.partner_skill_id, cu.identity_key, cu.stance]
 				if not prev_sig.is_empty():
 					_check(sig_now != prev_sig, "%s stage %d evolution changes loadout or identity" % [family, stage])
 				prev_sig = sig_now
 	else:
 		print("test_roster_100: moves_canon.json 未合并，跳过原作配招检查")
-	# 单人进度：每条进化线都有解锁来源（起始或某关首通），每条进化线均有可用的第一阶段
+	# Solo progress: every family has an unlock source and a usable first stage
 	_check(idx.validate().is_empty(), "npc stages validate: %s" % [idx.validate()])
-	# v7：图鉴定位按进化线固定（UNITE 五定位），姿态随形态变化
+	# The dex role is fixed per family; the stance changes with the form
 	_check(idx.form_role("weedle") == "speedster" and idx.form_role("kakuna") == "speedster" and idx.form_role("beedrill") == "speedster", "dex shows the Weedle line role on every stage")
 	_check(idx.form_stance("kakuna") != "" and idx.form_stance("kakuna") != idx.form_stance("beedrill"), "Kakuna stance differs from Beedrill (%s / %s)" % [idx.form_stance("kakuna"), idx.form_stance("beedrill")])
 	_check(idx.forms.size() == preload("res://scripts/battle/roster_catalog.gd").load_default().forms.size() and idx.families.size() == config.data.creatures.size(), "content index matches roster (%d forms, %d families)" % [idx.forms.size(), idx.families.size()])
@@ -144,7 +150,7 @@ func _initialize() -> void:
 		_check(idx.starter_families.has(family) or idx.reward_source.has(family), "%s unlockable through NPC stages" % family)
 		var route: Dictionary = idx.evolution_routes.get(family, {})
 		_check(idx.family_of(idx.stage1_form(family)) == str(route.get("source", family)), "%s opening form belongs to its source family" % family)
-	# 通用属性招式不能再是同一组数值和一张贴图的换色版。
+	# Generic type moves must differ in more than colour.
 	var signatures := {}
 	for element: String in ["normal", "fire", "water", "grass", "electric", "bug", "poison", "ground", "rock", "psychic", "ghost", "fairy", "fighting"]:
 		var bolt: Dictionary = config.move("roster_%s_bolt" % element)

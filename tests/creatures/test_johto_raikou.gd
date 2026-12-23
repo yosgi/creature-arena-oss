@@ -1,18 +1,9 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const VOLT := "johto_raikou_volt_switch"
 const RUSH := "johto_raikou_extreme_speed"
 const THUNDER := "johto_raikou_thunder"
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -88,9 +79,7 @@ func _initialize() -> void:
 	sim.summon_partner("player", cat.id, 5.0)
 	check(sim.terrain == "water" and is_equal_approx(sim.terrain_time_left, 3.8)
 		and sim.get_active_unit("player").has_status("partner_haste"), "Rain Dance grants bounded water terrain and allied action speed")
-	if failures == 0:
-		print("PASS test_johto_raikou")
-	quit(failures)
+	finish("test_johto_raikou")
 
 
 func collect_strikes(sim, centers: Array[Vector2]) -> void:

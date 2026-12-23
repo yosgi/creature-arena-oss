@@ -1,41 +1,25 @@
 extends SceneTree
 
-# 单人存档（scripts/progress/save_store.gd）全部分支的 headless 测试：
-# 新档（schema v3）、写入顺序、v0→v1→v2→v3 / v2→v3 迁移、v3 字段清理（待计品质分 / 进行中对局 / 已发奖源）、
-# 多标签合并中单人序号单调（永不重开已结算序号）、主存档损坏回退备份、双坏、写失败 / 配额 / 静默丢写、读回校验失败、备份失败、
-# 存储不可用、更新版本只读、多标签冲突合并 / 替换、导出导入（成功 / 篡改 checksum / 版本不符 / 格式错误）、
-# 令牌与恢复票据不入档、未知 id 清理、已结算列表截断。全程零 error / warning。
-# 运行：godot --headless --path . -s res://tests/progress/test_progress_save.gd
+# Every branch of the solo save (scripts/progress/save_store.gd): new saves, write order,
+# migrations, field cleaning, broken saves and backups, failed or silently lost writes, unavailable
+# storage, saves from newer versions, conflicts between tabs, export and import. Tokens and tickets
+# are never saved. No error or warning may appear.
 
 const SaveStore := preload("res://scripts/progress/save_store.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const Backends := preload("res://scripts/progress/storage_backends.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const EggRules := preload("res://scripts/progress/egg_rules.gd")
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 
 
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
-
-
-# 可编程故障的后端：before_write 在下一次写入前执行一次（模拟另一标签插入写入）；
-# main_write_budget >= 0 时主键只允许再成功写入这么多次（模拟回滚也失败）；read_fail_keys 让某键读失败
+# Backend with programmable faults: before_write runs once before the next write, like another tab
+# writing in between; main_write_budget >= 0 limits successful writes of the main key, so a rollback
+# can fail too; read_fail_keys makes reads fail
 class HookBackend extends "res://scripts/progress/storage_backends.gd".MemoryBackend:
 	var before_write: Callable
-	var every_write: Callable            # 每次写入前都调用 (key)（持续生效）
-	var hook_key := ""                   # 非空：只在写这个键时触发 before_write
+	var every_write: Callable  # called with (key) before every write
+	var hook_key := ""  # when set, before_write runs only for this key
 	var main_write_budget := -1
 	var read_fail_keys: Dictionary = {}
 
@@ -129,7 +113,7 @@ func _store(backend):
 	return SaveStore.new(backend, content, _clock, _next_id)
 
 
-# 隔离记录 {entries: [{slot, text, at}]} → {slot: text}（同一槽位取最近一条），另附 at 时间
+# Turns the quarantine record {entries: [{slot, text, at}]} into {slot: latest text}, plus the time.
 func _quarantined(mem) -> Dictionary:
 	var v: Variant = _parse(str(mem.data.get(SaveStore.CORRUPT_KEY, "")))
 	var out := {}
@@ -151,7 +135,7 @@ func _unlock(store, family: String) -> Dictionary:
 		return {})
 
 
-# ---------------------------------------------------------------- 新档与写入顺序
+# --- New saves and write order
 
 func _test_new_save_and_write_order() -> void:
 	var mem = Backends.MemoryBackend.new()
@@ -177,7 +161,8 @@ func _test_new_save_and_write_order() -> void:
 	_check(SaveStore.is_hex(str((parsed as Dictionary)["write_id"]), 32) and SaveStore.is_hex(str((parsed as Dictionary)["lineage"]), 32), "write_id and lineage are 128-bit hex")
 	_check(str((parsed as Dictionary)["format"]) == "creature-arena-save" and main_text.contains("\"schema_version\":3") and main_text.contains("\"active_run\":null") and main_text.contains("\"pending_win_quality\":[]"), "format / schema_version written as integers")
 	_check(not mem.data.has(SaveStore.PROBE_KEY), "storage probe key cleaned up")
-	# 写入顺序：读主（revision / write_id）→ 写主 → 读回主 → 读备份（并发检测）→ 写备份 → 读回备份
+	# Write order: read main, write main, read it back, read backup to find conflicts, write backup,
+	# read it back
 	mem.ops.clear()
 	var r2: Dictionary = _unlock(store, "caterpie")
 	_check(bool(r2["ok"]), "transact ok")
@@ -186,13 +171,13 @@ func _test_new_save_and_write_order() -> void:
 		seq.append("%s:%s" % [op[0], str(op[1]).trim_prefix("creature_arena.save.v1")])
 	_check(seq == ["read:", "write:", "read:", "read:.backup", "write:.backup", "read:.backup", "read:"], "write order: read-main, write-main, read-back, check-backup, write-backup, read-back, re-check main (%s)" % [seq])
 	_check(int(store.data["revision"]) == 2 and (store.data["unlocked"] as Array).has("caterpie"), "memory updated after verified write")
-	# 重新加载得到同样的内容
+	# Reloading gives the same content
 	var again = _store(mem)
 	again.load_save()
 	_check(again.data == store.data, "reload returns identical save")
 
 
-# ---------------------------------------------------------------- v0 → v1
+# --- Migration from v0 to v1
 
 func _test_v0_migration() -> void:
 	var mem = Backends.MemoryBackend.new()
@@ -206,22 +191,22 @@ func _test_v0_migration() -> void:
 	var s: Dictionary = store.data["settings"]
 	_check(str(s["language"]) == "zh_CN" and is_equal_approx(float(s["sfx_volume"]), 0.3) and bool(s["muted"]), "legacy settings merged into save (%s)" % [s])
 	_check(int(store.data["schema_version"]) == 3 and mem.data.has(SaveStore.MAIN_KEY), "migrated save persisted as v3")
-	# 第二次加载：已有 v1 主存档，不再迁移
+	# The second load finds a v1 save and migrates nothing
 	var again = _store(mem)
 	var r2: Dictionary = again.load_save()
 	_check(not (r2["notices"] as Array).has("migrated_legacy") and again.data["team"] == store.data["team"], "v1 save takes precedence over legacy keys")
-	# 迁移链直接调用
+	# Call the migration chain directly
 	var mig: Dictionary = SaveStore.migrate({"schema_version": 0, "team": ["charmander"]}, {"content": content, "player_id": "%032x" % 7, "now": "2026-10-20T00:00:00Z"})
 	_check(bool(mig["ok"]) and int(mig["from_version"]) == 0 and SaveStore.validate(mig["doc"]) == "" and not bool((mig["doc"] as Dictionary)["legacy_v1"]) and not bool((mig["doc"] as Dictionary)["legacy_v2"]), "migrate v0 -> v1 -> v2 -> valid v3 doc (no v1 rule-change tip)")
 	var bad: Dictionary = SaveStore.migrate({"schema_version": "x"}, {"content": content})
 	_check(not bool(bad["ok"]), "migrate rejects bad schema_version")
-	# 存储里的 v0 文档（无 format）也走迁移
+	# A stored v0 document without format is migrated too
 	var mem2 = Backends.MemoryBackend.new()
 	mem2.data[SaveStore.MAIN_KEY] = JSON.stringify({"schema_version": 0, "team": ["bulbasaur", "charmander", "squirtle"]})
 	var st2 = _store(mem2)
 	st2.load_save()
 	_check(st2.data["team"] == ["bulbasaur", "charmander", "squirtle"] and str(_parse(str(mem2.data[SaveStore.MAIN_KEY])).get("format", "")) == "creature-arena-save", "stored v0 doc migrated and rewritten as v1")
-	# 旧格式垃圾队伍：忽略并用起始队伍
+	# A garbage team in the old format falls back to the starters
 	var mem3 = Backends.MemoryBackend.new()
 	mem3.data[SaveStore.LEGACY_TEAM_KEY] = "{not json"
 	var st3 = _store(mem3)
@@ -229,7 +214,7 @@ func _test_v0_migration() -> void:
 	_check((r3["notices"] as Array).is_empty() and (st3.data["team"] as Array).is_empty(), "unreadable legacy team ignored")
 
 
-# ---------------------------------------------------------------- 损坏回退
+# --- Fallback from corruption
 
 func _progressed_backend():
 	var mem = Backends.MemoryBackend.new()
@@ -254,7 +239,7 @@ func _test_corrupt_main_uses_backup() -> void:
 		var repaired: Variant = _parse(str(mem.data[SaveStore.MAIN_KEY]))
 		_check(repaired is Dictionary and int((repaired as Dictionary)["revision"]) == int(before["revision"]) + 1, "main repaired from backup with a higher revision")
 		_check(bool(res["ok"]), "load ok after repair")
-	# 主存档缺失、备份仍在（例如写主之前被清掉）：同样回退
+	# Main save missing, backup present: fall back as well
 	var pair2: Array = _progressed_backend()
 	var mem2 = pair2[0]
 	mem2.data.erase(SaveStore.MAIN_KEY)
@@ -275,7 +260,7 @@ func _test_both_corrupt() -> void:
 	var q := _quarantined(mem)
 	_check(str(q.get("main", "")) == "broken-main" and str(q.get("backup", "")) == "broken-backup" and str(q.get("quarantined_at", "")).ends_with("Z"), "damaged main and backup both kept aside (%s)" % [q])
 	_check(_parse(str(mem.data[SaveStore.MAIN_KEY])) is Dictionary, "fresh save written")
-	# 主存档损坏、没有备份
+	# Main save broken and no backup
 	var mem2 = Backends.MemoryBackend.new()
 	mem2.data[SaveStore.MAIN_KEY] = "{}"
 	var st2 = _store(mem2)
@@ -283,7 +268,7 @@ func _test_both_corrupt() -> void:
 	_check((r2["notices"] as Array).has("reset_corrupt"), "corrupt main without backup -> reset_corrupt")
 
 
-# ---------------------------------------------------------------- 写入失败
+# --- Write failures
 
 func _test_write_failures() -> void:
 	var cases := [
@@ -307,7 +292,7 @@ func _test_write_failures() -> void:
 		_check(store.last_error == str(c[2]), "%s -> last_error recorded" % c[0])
 		if str(c[0]) != "backup fails" and str(c[0]) != "backup silently dropped" and str(c[0]) != "readback mismatch" and str(c[0]) != "silent drop":
 			_check(str(mem.data[SaveStore.MAIN_KEY]) == main_before, "%s -> main untouched" % c[0])
-		# 恢复后重试成功
+		# A retry works after recovery
 		mem.fail_writes = ""
 		mem.quota_bytes = -1
 		mem.silent_drop_keys.clear()
@@ -326,19 +311,19 @@ func _test_storage_unavailable() -> void:
 	_check(store.data["team"].size() == 0, "unavailable storage keeps the new-player state")
 	var w: Dictionary = _unlock(store, "caterpie")
 	_check(not bool(w["ok"]) and str(w["error"]) == "unavailable", "writes fail honestly when storage unavailable")
-	# Web：local_set 吞掉异常（隐私模式）→ 探测写入读不回来
+	# Web: local_set swallows the exception in private mode, so the probe cannot be read back
 	var mem2 = Backends.MemoryBackend.new()
 	mem2.silent_drop_keys[SaveStore.PROBE_KEY] = true
 	var st2 = _store(mem2)
 	var r2: Dictionary = st2.load_save()
 	_check((r2["notices"] as Array).has("storage_unavailable"), "silently failing storage detected by probe")
-	# 写满：探测都写不进
+	# Storage full: even the probe fails
 	var mem3 = Backends.MemoryBackend.new()
 	mem3.quota_bytes = 0
 	var st3 = _store(mem3)
 	var r3: Dictionary = st3.load_save()
 	_check(not bool(r3["ok"]) and (r3["notices"] as Array).has("storage_unavailable"), "quota 0 -> cannot save notice")
-	# BridgeBackend（非 Web 桥：内存 localStorage）基本读写
+	# BridgeBackend outside the web (memory localStorage): basic reads and writes
 	var WebBridge := load("res://scripts/app/web_bridge.gd")
 	var bb = Backends.BridgeBackend.new(WebBridge.new())
 	var st4 = _store(bb)
@@ -358,7 +343,7 @@ func _test_newer_version_read_only() -> void:
 	var w: Dictionary = _unlock(store, "caterpie")
 	_check(not bool(w["ok"]) and str(w["error"]) == "newer_version", "read-only store refuses writes")
 	_check(str(mem.data[SaveStore.MAIN_KEY]) == future, "newer save never overwritten")
-	# 另一标签升级到新版本后，本标签写入时发现并停止
+	# Another tab upgraded the save: this tab notices when writing and stops
 	var mem2 = Backends.MemoryBackend.new()
 	var st2 = _store(mem2)
 	st2.load_save()
@@ -367,7 +352,7 @@ func _test_newer_version_read_only() -> void:
 	_check(not bool(w2["ok"]) and str(w2["error"]) == "newer_version" and str(mem2.data[SaveStore.MAIN_KEY]) == future, "stale tab does not overwrite newer-version save")
 
 
-# ---------------------------------------------------------------- 多标签
+# --- Multiple tabs
 
 func _test_multi_tab_merge() -> void:
 	var mem = Backends.MemoryBackend.new()
@@ -386,7 +371,7 @@ func _test_multi_tab_merge() -> void:
 	var u: Array = b.data["unlocked"]
 	_check(u.has("caterpie") and u.has("weedle"), "merge keeps both tabs' unlocks (%s)" % [u])
 	_check(int(b.data["revision"]) == a_rev + 1, "merged revision = max + 1")
-	# A 改队伍（较新），B 的过时队伍不得覆盖
+	# A changes the team later; B's outdated team must not overwrite it
 	var ra: Dictionary = a.transact(func(doc: Dictionary) -> Dictionary:
 		(doc["unlocked"] as Array).append("weedle")
 		doc["team"] = ["weedle", "charmander", "squirtle"]
@@ -397,7 +382,7 @@ func _test_multi_tab_merge() -> void:
 		return {})
 	_check(bool(rb2["ok"]) and b.data["team"] == ["weedle", "caterpie"], "team taken from the newer save on merge (%s)" % [b.data["team"]])
 	_check((b.data["stage_clears"] as Dictionary).has("stage_01") and (b.data["seen"] as Array).has("kakuna"), "stage clears and local change kept")
-	# 合并不会降低已结算集合
+	# Merging never lowers the settled set
 	var rset: Dictionary = a.transact(func(doc: Dictionary) -> Dictionary:
 		(doc["settled_battles"] as Array).append("battle_a")
 		return {})
@@ -405,7 +390,7 @@ func _test_multi_tab_merge() -> void:
 		(doc["settled_battles"] as Array).append("battle_b")
 		return {})
 	_check(bool(rset["ok"]) and bool(rset2["ok"]) and (b.data["settled_battles"] as Array).has("battle_a") and (b.data["settled_battles"] as Array).has("battle_b"), "settled battle ids unioned across tabs")
-	# skip_write 但需要合并时仍写入合并结果
+	# skip_write still writes when a merge is needed
 	var rc: Dictionary = a.transact(func(_doc: Dictionary) -> Dictionary: return {"skip_write": true})
 	_check(bool(rc["ok"]) and bool(rc["merged"]) and (a.data["settled_battles"] as Array).has("battle_b"), "no-op write still adopts merged progress")
 
@@ -416,7 +401,7 @@ func _test_multi_tab_replaced() -> void:
 	a.load_save()
 	var b = _store(mem)
 	b.load_save()
-	# A 导入另一位玩家的存档
+	# A imports another player's save
 	var other_mem = Backends.MemoryBackend.new()
 	var other = _store(other_mem)
 	other.load_save()
@@ -428,7 +413,7 @@ func _test_multi_tab_replaced() -> void:
 	_check(str(b.data["player_id"]) == str(other.data["player_id"]) and (b.data["unlocked"] as Array).has("onix"), "tab B adopts imported save")
 
 
-# ---------------------------------------------------------------- 导出 / 导入
+# --- Export and import
 
 func _test_export_import() -> void:
 	var pair: Array = _progressed_backend()
@@ -445,7 +430,7 @@ func _test_export_import() -> void:
 	var e: Dictionary = env if env is Dictionary else {}
 	_check(str(e.get("format", "")) == "creature-arena-save-export" and int(e.get("schema_version", 0)) == 3 and str(e.get("exported_at", "")).ends_with("Z"), "export envelope fields")
 	_check(str(e.get("checksum", "")) == SaveStore.sha256_hex(str(e.get("payload", ""))) and str(e["checksum"]).length() == 64, "checksum = SHA-256(payload)")
-	# 导入到另一台"设备"
+	# Import on another device
 	var mem = Backends.MemoryBackend.new()
 	var dst = _store(mem)
 	dst.load_save()
@@ -461,7 +446,7 @@ func _test_export_import() -> void:
 	var reload = _store(mem)
 	reload.load_save()
 	_check(reload.data["unlocked"] == src.data["unlocked"], "imported save persisted")
-	# 篡改与不符
+	# Tampered and mismatching files
 	var text: String = str(ex["text"])
 	var payload: String = str(e["payload"])
 	var tampered: Dictionary = e.duplicate()
@@ -511,7 +496,7 @@ func _test_tokens_never_saved() -> void:
 		_check(not t.contains("SECRET") and not t.contains("session_token") and not t.contains("resume_ticket"), "%s contains no session token / resume ticket" % key)
 	var ex: String = str(store.export_text()["text"])
 	_check(not ex.contains("SECRET") and not ex.contains("token") and not ex.contains("ticket"), "export contains no token / ticket")
-	# 导入文件里夹带的令牌字段被丢弃
+	# Token fields smuggled into an import file are dropped
 	var payload := SaveStore.serialize(store.data).replace("\"format\":", "\"resume_ticket\":\"RESUMESECRET0123456789abcdef\",\"format\":")
 	var env := {"format": SaveStore.EXPORT_FORMAT, "schema_version": SaveStore.SCHEMA_VERSION, "exported_at": "2026-10-20T00:00:00Z", "checksum": SaveStore.sha256_hex(payload), "payload": payload}
 	var pv: Dictionary = store.preview_import(JSON.stringify(env))
@@ -570,9 +555,10 @@ func _test_file_backend() -> void:
 	DirAccess.remove_absolute(dir)
 
 
-# ---------------------------------------------------------------- 对抗 review 回归
+# --- Concurrency and recovery regressions
 
-# B1：备份失败 → 回滚主存档；回滚也失败 → 视为已提交并警告；加载时补写落后的备份；本标签未确认写入不算合并
+# A failed backup rolls the main save back. If that fails too, the write counts as committed with a
+# warning, and loading repairs the backup.
 func _test_review_b1_backup_failure() -> void:
 	var mem = HookBackend.new()
 	var store = _store(mem)
@@ -589,7 +575,7 @@ func _test_review_b1_backup_failure() -> void:
 	var fresh = _store(mem)
 	fresh.load_save()
 	_check(not (fresh.data["unlocked"] as Array).has("caterpie"), "B1: refresh after rollback shows no phantom progress")
-	# 回滚也失败：主存档已是新内容 → 已提交 + backup_failed 警告
+	# The rollback fails too: the main save is new, so it is committed with backup_failed
 	var mem2 = HookBackend.new()
 	var st2 = _store(mem2)
 	st2.load_save()
@@ -598,13 +584,13 @@ func _test_review_b1_backup_failure() -> void:
 	var r2: Dictionary = _unlock(st2, "caterpie")
 	_check(bool(r2["ok"]) and str(r2["warning"]) == "backup_failed" and st2.notices.has("backup_failed"), "B1: rollback failure -> committed with backup_failed warning (%s)" % [r2])
 	_check((st2.data["unlocked"] as Array).has("caterpie") and str(mem2.data[SaveStore.MAIN_KEY]).contains("caterpie"), "B1: memory matches what is on disk")
-	# 下次加载：主存档比备份新 → 补写备份
+	# The next load finds a newer main save and rewrites the backup
 	mem2.fail_keys.clear()
 	mem2.main_write_budget = -1
 	var st3 = _store(mem2)
 	var r3: Dictionary = st3.load_save()
 	_check(bool(r3["ok"]) and str(mem2.data[SaveStore.BACKUP_KEY]) == str(mem2.data[SaveStore.MAIN_KEY]), "B1: stale backup repaired on load")
-	# 本标签未确认的写入（读回失败且回滚失败）再次写入时不算"合并"
+	# An unconfirmed write of this tab is not a merge at the next write
 	var mem4 = HookBackend.new()
 	var st4 = _store(mem4)
 	st4.load_save()
@@ -618,13 +604,15 @@ func _test_review_b1_backup_failure() -> void:
 	_check(bool(r5["ok"]) and not bool(r5["merged"]) and (st4.data["unlocked"] as Array).has("caterpie") and (st4.data["unlocked"] as Array).has("weedle"), "B1: own unconfirmed write adopted without a 'merged' notice (%s)" % [r5])
 
 
-# B2：存储不可用 / 备份状态未知时绝不覆盖有效备份；隔离失败不覆盖
+# A valid backup is never overwritten while storage is unavailable, its state unknown or the
+# quarantine failed.
 func _test_review_b2_never_destroy_backup() -> void:
 	var good: Array = _progressed_backend()
 	var mem = HookBackend.new()
 	mem.data = (good[0]).data.duplicate()
 	var backup_text: String = str(mem.data[SaveStore.BACKUP_KEY])
-	# 主存档损坏 + 加载时写不进（探测失败）→ 用备份；之后存储恢复，重试不会用新档覆盖备份
+	# Broken main save and unwritable storage: use the backup, and do not replace it with a new save
+	# after recovery
 	mem.data[SaveStore.MAIN_KEY] = "{garbage"
 	mem.fail_writes = "quota_exceeded"
 	var st = _store(mem)
@@ -634,7 +622,7 @@ func _test_review_b2_never_destroy_backup() -> void:
 	var w: Dictionary = st.transact()
 	_check(bool(w["ok"]) and str(mem.data[SaveStore.BACKUP_KEY]).contains("weedle"), "B2: later write keeps backup progress")
 	_check(str(_quarantined(mem).get("main", "")) == "{garbage", "B2: corrupt main quarantined before being overwritten")
-	# 主存档损坏 + 备份读失败（状态未知）→ 只读，不重置
+	# Broken main save and unreadable backup: read-only, no reset
 	var mem2 = HookBackend.new()
 	mem2.data = (good[0]).data.duplicate()
 	mem2.data[SaveStore.MAIN_KEY] = "{garbage"
@@ -644,7 +632,7 @@ func _test_review_b2_never_destroy_backup() -> void:
 	_check(not bool(r2["ok"]) and not st2.writable and (r2["notices"] as Array).has("storage_unavailable") and not (r2["notices"] as Array).has("reset_corrupt"), "B2: unreadable backup -> read-only, not reset (%s)" % [r2])
 	mem2.read_fail_keys.clear()
 	_check(str(mem2.data[SaveStore.BACKUP_KEY]) == backup_text, "B2: backup untouched")
-	# 隔离失败 → 不覆盖损坏的主存档
+	# Failed quarantine: the broken main save stays
 	var mem3 = HookBackend.new()
 	mem3.data = (good[0]).data.duplicate()
 	mem3.data[SaveStore.MAIN_KEY] = "{garbage"
@@ -659,7 +647,8 @@ func _test_review_b2_never_destroy_backup() -> void:
 	var st4 = _store(mem4)
 	var r4: Dictionary = st4.load_save()
 	_check(not (r4["notices"] as Array).has("reset_corrupt") and str(mem4.data[SaveStore.MAIN_KEY]) == "broken-main" and str(mem4.data[SaveStore.BACKUP_KEY]) == "broken-backup", "B2: both corrupt + quarantine failure -> nothing overwritten")
-	# 内存是从未落盘的新档、主存档缺失而备份有效 → 写入前采用备份
+	# A new save that was never stored, no main save and a valid backup: adopt the backup before
+	# writing
 	var mem5 = HookBackend.new()
 	mem5.data = (good[0]).data.duplicate()
 	mem5.data.erase(SaveStore.MAIN_KEY)
@@ -671,7 +660,8 @@ func _test_review_b2_never_destroy_backup() -> void:
 	_check(bool(w5["ok"]) and bool(w5["restored"]) and (st5.data["unlocked"] as Array).has("weedle") and str(mem5.data[SaveStore.BACKUP_KEY]).contains("weedle"), "B2: fresh in-memory save never overwrites a valid backup (%s)" % [w5])
 
 
-# N1：两个标签同 revision 竞态：A 读主存档后、写入前 B 完整提交 → A 写备份前发现并合并重做
+# Two tabs at the same revision: B commits between A's read and write; A notices before the backup,
+# merges and retries.
 func _test_review_n1_equal_revision_race() -> void:
 	var mem = HookBackend.new()
 	var a = _store(mem)
@@ -685,7 +675,8 @@ func _test_review_n1_equal_revision_race() -> void:
 	for key in [SaveStore.MAIN_KEY, SaveStore.BACKUP_KEY]:
 		var t: String = str(mem.data[key])
 		_check(t.contains("onix") and t.contains("caterpie"), "N1: %s keeps both tabs' unlocks" % key)
-	# 同 revision、write_id 不同（被他人覆盖）→ 本标签下次写入时并回自己的进度
+	# Same revision but another write_id (overwritten): the next write merges this tab's progress
+	# back
 	var mem2 = HookBackend.new()
 	var c = _store(mem2)
 	c.load_save()
@@ -694,7 +685,7 @@ func _test_review_n1_equal_revision_race() -> void:
 	_unlock(c, "caterpie")
 	var overwrite: Dictionary = c.data.duplicate(true)
 	_unlock(d, "onix")
-	# 模拟 c 在不知情时覆盖了 d 的同 revision 写入：主存档与备份回到 c 的版本但 revision 与 d 相同
+	# c unknowingly overwrote d: main and backup are c's version with d's revision
 	overwrite["revision"] = int(d.data["revision"])
 	overwrite["write_id"] = "%032x" % 9999
 	var txt := SaveStore.serialize(overwrite)
@@ -706,7 +697,8 @@ func _test_review_n1_equal_revision_race() -> void:
 	_check(bool(rd["ok"]) and str(mem2.data[SaveStore.MAIN_KEY]).contains("onix") and str(mem2.data[SaveStore.MAIN_KEY]).contains("caterpie") and str(mem2.data[SaveStore.MAIN_KEY]).contains("geodude"), "N1: same revision but foreign write_id -> merge restores lost progress")
 
 
-# N2：导入轮换 lineage；旧谱系的标签不再与之合并（不会撤销导入）
+# An import starts a new lineage, and tabs of the old one no longer merge into it, which would undo
+# the import.
 func _test_review_n2_lineage() -> void:
 	var mem = HookBackend.new()
 	var x = _store(mem)
@@ -727,17 +719,17 @@ func _test_review_n2_lineage() -> void:
 
 
 func _test_review_n4_n11_n5_n6() -> void:
-	# N4：更新版本只读时不导出
+	# A read-only save of a newer version is not exported
 	var mem = HookBackend.new()
 	mem.data[SaveStore.MAIN_KEY] = JSON.stringify({"format": "creature-arena-save", "schema_version": 4, "player_id": "ab".repeat(16), "revision": 9})
 	var n = _store(mem)
 	n.load_save()
 	var ex: Dictionary = n.export_text()
 	_check(not bool(ex["ok"]) and str(ex["error"]) == "newer_version", "N4: export refused while read-only for a newer save")
-	# N11：导入大小上限
+	# Import size limit
 	var big := "{\"x\": \"" + "a".repeat(SaveStore.MAX_IMPORT_BYTES) + "\"}"
 	_check(str(_store(Backends.MemoryBackend.new()).preview_import(big)["error"]) == "too_large", "N11: oversized import rejected")
-	# N5：个别元素类型错误逐项丢弃，不判整档损坏
+	# Single elements of a wrong type are dropped without rejecting the save
 	var good: Array = _progressed_backend()
 	var mem2 = HookBackend.new()
 	mem2.data = (good[0]).data.duplicate()
@@ -750,7 +742,7 @@ func _test_review_n4_n11_n5_n6() -> void:
 	var g = _store(mem2)
 	var rg: Dictionary = g.load_save()
 	_check(bool(rg["ok"]) and (rg["notices"] as Array).is_empty() and (g.data["unlocked"] as Array).has("weedle"), "N5: bad elements dropped, save kept (%s)" % [rg])
-	# N6：时间字段必须是 UTC Z 格式，非法值替换
+	# Times must be UTC with Z; invalid ones are replaced
 	var mem3 = HookBackend.new()
 	var t = _store(mem3)
 	t.load_save()
@@ -766,7 +758,7 @@ func _test_review_n4_n11_n5_n6() -> void:
 	_check(SaveStore.is_utc_iso("2026-10-20T01:02:03Z") and not SaveStore.is_utc_iso("2026-10-20T01:02:03") and not SaveStore.is_utc_iso("2026-13-20T01:02:03Z") and not SaveStore.is_utc_iso("2026-10-20 01:02:03Z"), "N6: UTC format checker")
 
 
-# ---------------------------------------------------------------- 最终评审回归
+# --- Import and lock regressions
 
 func _doc_text(base: Dictionary, rev: int, family: String) -> String:
 	var d: Dictionary = base.duplicate(true)
@@ -776,9 +768,10 @@ func _doc_text(base: Dictionary, rev: int, family: String) -> String:
 	return SaveStore.serialize(SaveStore.sanitize(d, content))
 
 
-# B-5：两个标签交错写入时，已报成功的进度不得被静默丢弃
+# With interleaved writes, progress reported as saved must not be lost silently.
 func _test_final_b5_interleaved_tabs() -> void:
-	# 探针 A：A 写主键并校验、读备份无冲突之后，B 完整提交（主键 = B 的版本），A 再写备份
+	# After A wrote and checked the main key and saw no conflict, B commits fully, then A writes the
+	# backup
 	var mem = HookBackend.new()
 	var a = _store(mem)
 	a.load_save()
@@ -791,7 +784,8 @@ func _test_final_b5_interleaved_tabs() -> void:
 	_check(bool(ra["ok"]) and bool(ra["merged"]), "B-5 probe A: main re-checked after backup write, conflict merged (%s)" % [ra])
 	for key in [SaveStore.MAIN_KEY, SaveStore.BACKUP_KEY]:
 		_check(str(mem.data[key]).contains("caterpie") and str(mem.data[key]).contains("onix"), "B-5 probe A: %s keeps both tabs' progress" % key)
-	# 若 A 在重做前就关了：加载时同谱系的备份更新 → 合并后重写，而不是用主存档覆盖备份
+	# If A closed before retrying, loading finds a newer backup of the same lineage and merges it
+	# instead of overwriting it
 	var mem2 = HookBackend.new()
 	var c = _store(mem2)
 	c.load_save()
@@ -812,7 +806,8 @@ func _test_final_b5_interleaved_tabs() -> void:
 	var reload3 = _store(mem3)
 	reload3.load_save()
 	_check((reload3.data["unlocked"] as Array).has("caterpie") and str(mem3.data[SaveStore.MAIN_KEY]).contains("caterpie"), "B-5: newer same-lineage backup merged on load, not overwritten")
-	# 探针 E：A 写主键 → B 合并提交 → A 写备份失败：A 不得把主键回滚成旧原文
+	# A writes the main key, B merges and commits, A's backup fails: A must not roll the main key
+	# back
 	var mem4 = HookBackend.new()
 	var e = _store(mem4)
 	e.load_save()
@@ -830,7 +825,7 @@ func _test_final_b5_interleaved_tabs() -> void:
 	_check(bool(re2["ok"]) and str(mem4.data[SaveStore.BACKUP_KEY]).contains("onix") and str(mem4.data[SaveStore.BACKUP_KEY]).contains("caterpie"), "B-5 probe E: A's retry merges and completes")
 
 
-# B-6：超深嵌套的未知 / 已知字段不得触发引擎错误
+# Very deep nesting in known or unknown fields must not cause engine errors.
 func _test_final_b6_deep_nesting() -> void:
 	for depth in [150, 3000]:
 		var deep := "[".repeat(depth) + "]".repeat(depth)
@@ -850,9 +845,10 @@ func _test_final_b6_deep_nesting() -> void:
 		_check((st2.data["unlocked"] as Array).has("weedle"), "B-6: depth %d inside a known field -> falls back to backup" % depth)
 		var payload := text2
 		var env := {"format": SaveStore.EXPORT_FORMAT, "schema_version": SaveStore.SCHEMA_VERSION, "exported_at": "2026-10-20T00:00:00Z", "checksum": SaveStore.sha256_hex(payload), "payload": payload}
-		# X-8：已知数组字段里的超深元素只是被丢弃，导入照常（不会判整档损坏，也不会触发引擎错误）
+		# Deep elements of a known array are dropped and the import continues
 		var pv: Dictionary = st2.preview_import(JSON.stringify(env))
-		# 超过 JSON 解析器自身的嵌套上限（约 1024 层）时整段文本无法解析 → bad_payload；两种结果都不产生引擎错误
+		# Beyond the JSON parser's own limit (about 1024 levels) the whole text is unreadable:
+		# bad_payload
 		if depth < 1000:
 			_check(bool(pv["ok"]) and int((pv["summary"] as Dictionary)["unlocked"]) == 2, "B-6 / X-8: depth %d element inside a known array dropped, import ok (%s)" % [depth, pv])
 		else:
@@ -865,7 +861,8 @@ func _test_final_b6_deep_nesting() -> void:
 
 
 func _test_final_s_items() -> void:
-	# S-a 变体 1：探测失败 + 主存档缺失 + 备份损坏 → 存储恢复后首次写入前先隔离损坏备份
+	# Failed probe, no main save and a broken backup: quarantine the backup before the first write
+	# after recovery
 	var mem = HookBackend.new()
 	mem.data[SaveStore.BACKUP_KEY] = "broken-backup"
 	mem.silent_drop_keys[SaveStore.PROBE_KEY] = true
@@ -874,7 +871,7 @@ func _test_final_s_items() -> void:
 	mem.silent_drop_keys.clear()
 	var w: Dictionary = st.transact()
 	_check(bool(w["ok"]) and str(_quarantined(mem).get("backup", "")) == "broken-backup", "S-a: corrupt backup quarantined before the first write (%s)" % [_quarantined(mem)])
-	# S-a 变体 2：主损坏 + 备份有效 + 探测失败 → 同时提示 restored_from_backup
+	# Broken main, valid backup and failed probe: also report restored_from_backup
 	var good: Array = _progressed_backend()
 	var mem2 = HookBackend.new()
 	mem2.data = (good[0]).data.duplicate()
@@ -884,14 +881,14 @@ func _test_final_s_items() -> void:
 	var n2: Array = st2.load_save()["notices"]
 	_check(n2.has("storage_unavailable") and n2.has("restored_from_backup") and (st2.data["unlocked"] as Array).has("weedle"), "S-a: backup used while unavailable is announced (%s)" % [n2])
 	_check(bool(st2.export_text()["ok"]), "S-b: real progress (from backup) can still be exported while storage is unavailable")
-	# S-b：存储不可用且只有占位新档 → 不导出
+	# Unavailable storage with only a placeholder save: no export
 	var mem3 = HookBackend.new()
 	mem3.fail_reads = true
 	var st3 = _store(mem3)
 	st3.load_save()
 	var ex3: Dictionary = st3.export_text()
 	_check(not bool(ex3["ok"]) and str(ex3["error"]) == "no_data" and not st3.can_export(), "S-b: placeholder save is not exportable")
-	# S-f：备份读回失败后（备份里留下本标签失败的写入），下一次无关写入不误报 merged
+	# After a failed backup read-back the next unrelated write does not report merged
 	var mem4 = HookBackend.new()
 	var st4 = _store(mem4)
 	st4.load_save()
@@ -901,7 +898,7 @@ func _test_final_s_items() -> void:
 	_check(not bool(r4["ok"]) and str(mem4.data[SaveStore.BACKUP_KEY]).contains("caterpie"), "S-f: backup holds this tab's failed write")
 	var r5: Dictionary = _unlock(st4, "weedle")
 	_check(bool(r5["ok"]) and not bool(r5["merged"]), "S-f: next unrelated write not reported as merged (%s)" % [r5])
-	# S-g：合并首通时间忽略 1970 占位；日期合法性
+	# Merging first-clear times ignores the 1970 placeholder and checks dates
 	var stored := {"stage_clears": {"stage_01": {"first_clear_at": SaveStore.UNKNOWN_TIME}}}
 	var mine := {"stage_clears": {"stage_01": {"first_clear_at": "2026-10-20T01:02:03Z"}}}
 	_check(str(((SaveStore.merge(stored, mine)["stage_clears"] as Dictionary)["stage_01"] as Dictionary)["first_clear_at"]) == "2026-10-20T01:02:03Z", "S-g: placeholder time never wins a merge")
@@ -909,13 +906,13 @@ func _test_final_s_items() -> void:
 	_check(not SaveStore.is_utc_iso("2026-02-30T00:00:00Z") and SaveStore.is_utc_iso("2024-02-29T23:59:59Z") and not SaveStore.is_utc_iso("2025-02-29T00:00:00Z") and not SaveStore.is_utc_iso("2026-04-31T00:00:00Z") and not SaveStore.is_utc_iso("2026-10-20T24:00:00Z"), "S-g: calendar-valid dates only")
 
 
-# ---------------------------------------------------------------- 第三轮评审回归
+# --- Lease and migration regressions
 
 func _deep(n: int) -> String:
 	return "[".repeat(n) + "]".repeat(n)
 
 
-# B-6 变体：每个顶层字段放 150 层嵌套数组，加载与导入均零引擎错误（logger 全局断言）
+# A 150-level array in every top-level field loads and imports without engine errors.
 func _test_round3_b6_every_field() -> void:
 	var good: Array = _progressed_backend()
 	var base_text: String = str((good[0]).data[SaveStore.MAIN_KEY])
@@ -929,7 +926,8 @@ func _test_round3_b6_every_field() -> void:
 		mem.data[SaveStore.MAIN_KEY] = text
 		var st = _store(mem)
 		st.load_save()
-		# 字段整体被替换成深嵌套：标量 / 结构字段 → 判损坏回退备份；数组字段 → 元素被丢弃（该字段内容本身已不可用）
+		# Scalar or structured fields replaced by deep nesting mean a broken save; array fields lose
+		# the element
 		if field == "unlocked":
 			_check(st.data["team"].is_empty(), "B-6: deep '%s' in main -> loads without engine errors" % field)
 		else:
@@ -937,7 +935,7 @@ func _test_round3_b6_every_field() -> void:
 		var env := {"format": SaveStore.EXPORT_FORMAT, "schema_version": 1, "exported_at": "2026-10-20T00:00:00Z", "checksum": SaveStore.sha256_hex(text), "payload": text}
 		var pv: Dictionary = st.preview_import(JSON.stringify(env))
 		_check(bool(pv["ok"]) or str(pv["error"]) in ["bad_payload", "bad_version"], "B-6: deep '%s' in import payload handled (%s)" % [field, pv["error"]])
-		# 导出信封本身的字段也深嵌套
+		# Deep nesting in the fields of the export envelope too
 		for env_field in ["format", "schema_version", "checksum", "payload"]:
 			var env2 := env.duplicate()
 			env2.erase(env_field)
@@ -946,7 +944,7 @@ func _test_round3_b6_every_field() -> void:
 			_check(not bool(pv2["ok"]), "B-6: deep envelope '%s' rejected" % env_field)
 
 
-# X-8：已知字段里的无害未知子键先丢弃再判断，不判整档损坏；旧版设置过深只忽略设置
+# Unknown harmless subkeys are dropped before judging a field; settings nested too deep are ignored.
 func _test_round3_x8() -> void:
 	var good: Array = _progressed_backend()
 	var mem = HookBackend.new()
@@ -975,10 +973,11 @@ func _test_round3_x8() -> void:
 	_check(st3.data["team"] == ["squirtle", "bulbasaur", "charmander"], "X-8: unusable legacy settings do not drop the legacy team")
 
 
-# 写者内防御：最后一次重做仍冲突 → 回滚并返回可重试错误；跨谱系 → save_replaced；
-# 复读到非 ok → 失败；备份 + 回滚都失败只有独占写者才算提交
+# A conflict that remains after the last retry rolls back with a retryable error; another lineage
+# gives save_replaced; a bad read-back fails; and a failed backup plus rollback commits only for a
+# sole writer.
 func _test_round3_writer_defense() -> void:
-	# 每次写主键前都有"另一个标签"往备份写入一次新的提交 → 每次重做都检测到冲突
+	# Another tab commits before every write of the main key, so each retry finds a conflict
 	var mem = HookBackend.new()
 	var a = _store(mem)
 	a.load_save()
@@ -998,7 +997,8 @@ func _test_round3_writer_defense() -> void:
 	var main_doc: Variant = _parse(str(mem.data[SaveStore.MAIN_KEY]))
 	_check(main_doc is Dictionary and not (main_doc["unlocked"] as Array).has("caterpie"), "defense: own conflicting write rolled back")
 	_check(main_doc is Dictionary and int(main_doc["revision"]) > 50, "defense: rollback snapshot revision does not go backwards")
-	# 跨谱系：写入后发现备份是另一谱系（别的标签导入）→ save_replaced，主存档恢复为导入的存档
+	# The backup belongs to another lineage (an import elsewhere): save_replaced, and the main save
+	# becomes the imported one
 	var mem2 = HookBackend.new()
 	var b = _store(mem2)
 	b.load_save()
@@ -1014,7 +1014,7 @@ func _test_round3_writer_defense() -> void:
 	var r2: Dictionary = _unlock(b, "caterpie")
 	_check(not bool(r2["ok"]) and str(r2["error"]) == "save_replaced" and str(b.data["lineage"]) == "%032x" % 777, "defense: cross-lineage conflict -> save_replaced, adopt the import (%s)" % [r2])
 	_check(str(mem2.data[SaveStore.MAIN_KEY]).contains("onix") and not str(mem2.data[SaveStore.MAIN_KEY]).contains("caterpie"), "defense: main restored to the imported save")
-	# 写完备份后复读主键得到损坏内容 → 失败（不当作成功）
+	# A broken main key after writing the backup is a failure
 	var mem3 = HookBackend.new()
 	var c = _store(mem3)
 	c.load_save()
@@ -1023,7 +1023,8 @@ func _test_round3_writer_defense() -> void:
 		mem3.data[SaveStore.MAIN_KEY] = "{garbage"
 	var r3: Dictionary = _unlock(c, "caterpie")
 	_check(not bool(r3["ok"]) and str(r3["error"]) == "write_conflict" and not (c.data["unlocked"] as Array).has("caterpie"), "defense: unreadable main after backup write -> failure (%s)" % [r3])
-	# 备份 + 回滚都失败：多写者兜底模式下返回可重试错误；独占写者才视为已提交
+	# Backup and rollback both fail: retryable error with several writers, committed for a sole
+	# writer
 	for exclusive in [false, true]:
 		var mem4 = HookBackend.new()
 		var d4 = _store(mem4)
@@ -1038,7 +1039,7 @@ func _test_round3_writer_defense() -> void:
 			_check(not bool(r4["ok"]) and str(r4["error"]) == "write_failed", "defense: non-exclusive writer, backup + rollback failed -> retryable failure (%s)" % [r4])
 
 
-# 单写者门：非写者的 transact 不读写任何键
+# A transact by a page that is not the writer touches no key.
 func _test_round3_gate() -> void:
 	var mem = HookBackend.new()
 	var st = _store(mem)
@@ -1062,7 +1063,7 @@ func _test_round3_gate() -> void:
 	_check(not wrote and (ro.data["unlocked"] as Array).has("caterpie") and not bool(lr["ok"]), "gate: read-only load reads but never writes")
 
 
-# ---------------------------------------------------------------- 存档 v3（随机 AI 挑战）
+# --- Save v3 (random AI challenges)
 
 func _v2_doc() -> Dictionary:
 	return {
@@ -1107,11 +1108,11 @@ func _test_v3_migration() -> void:
 	_check(bool(mig["ok"]) and int(mig["from_version"]) == 1 and SaveStore.validate(mig["doc"]) == "", "v3: v1 doc migrates through v2 to a valid v3 doc")
 	var m: Dictionary = SaveStore.sanitize(mig["doc"], content)
 	_check(bool(m["legacy_v1"]) and bool(m["legacy_v2"]) and int(m["egg_marks"]) == 0 and m["pending_win_quality"] == [] and (m["unlocked"] as Array).has("pikachu") and (m["stage_clears"] as Dictionary).has("stage_01"), "v3: v1 doc keeps unlocks and clears, no marks, both rule tips flagged")
-	# 迁移不重复执行：已是 v3 的存档再次加载不改变内容
+	# No repeated migration: loading a v3 save changes nothing
 	var again = _store(mem)
 	again.load_save()
 	_check(again.data == store.data, "v3: reloading a migrated save is stable")
-	# 不认识的更新版本（v4）只读
+	# An unknown newer version (v4) is read-only
 	var mem4 = Backends.MemoryBackend.new()
 	var v4 := _v2_doc()
 	v4["schema_version"] = 4
@@ -1140,7 +1141,7 @@ func _test_v3_sanitize() -> void:
 	d["egg_marks"] = 0
 	d["pending_win_quality"] = [1, 1]
 	_check((SaveStore.sanitize(d, content)["pending_win_quality"] as Array).is_empty(), "sanitize: no pending quality without marks")
-	# 进行中对局
+	# Current match
 	var run := {"run_id": "b".repeat(32), "seq": 5, "difficulty": "hard", "seed": "9223372036854775807", "template_id": "cave_trio", "started_at_utc": "2026-10-20T00:00:00Z"}
 	var r := base.duplicate(true)
 	r["active_run"] = run.duplicate()
@@ -1164,7 +1165,7 @@ func _test_v3_sanitize() -> void:
 	r["active_run"] = odd
 	var oa: Variant = SaveStore.sanitize(r, content)["active_run"]
 	_check(oa is Dictionary and str((oa as Dictionary)["seed"]) == "" and str((oa as Dictionary)["template_id"]) == "" and str((oa as Dictionary)["started_at_utc"]) == SaveStore.UNKNOWN_TIME, "sanitize: bad seed / template / time fields blanked, run kept (%s)" % [oa])
-	# 已发奖源：只保留 pve / coop 源、去重、最近 256 个；难度只为列表内的源保留
+	# Rewarded sources: only pve and coop, unique, the latest 256, with difficulties only for those
 	var w := base.duplicate(true)
 	var ids: Array = []
 	var diffs := {}
@@ -1180,14 +1181,14 @@ func _test_v3_sanitize() -> void:
 	var kept: Array = s["rewarded_run_ids"]
 	_check(kept.size() == 256 and str(kept[kept.size() - 1]) == "coop:room-1-b1" and not kept.has("pve:%032x" % 1) and not kept.has("stage:stage_01:first_clear"), "sanitize: rewarded sources capped to the latest 256 valid pve / coop ids")
 	_check((s["rewarded_difficulty"] as Dictionary).size() == 256 and str((s["rewarded_difficulty"] as Dictionary)["coop:room-1-b1"]) == "" and str((s["rewarded_difficulty"] as Dictionary)[str(kept[0])]) == "normal", "sanitize: difficulties only for listed sources, invalid -> ''")
-	# 统计与模板
+	# Statistics and templates
 	var t := base.duplicate(true)
 	t["pve_stats"] = {"easy": {"wins": 3, "losses": -1, "abandons": "x"}, "weird": {"wins": 9}}
 	t["last_template"] = {"easy": "forest_swarm", "hard": "bad id!", "nightmare": "x"}
 	s = SaveStore.sanitize(t, content)
 	_check((s["pve_stats"] as Dictionary).keys() == ["easy", "normal", "hard"] and s["pve_stats"]["easy"] == {"wins": 3, "losses": 0, "abandons": 0}, "sanitize: stats per difficulty, bad numbers -> 0 (%s)" % [s["pve_stats"]])
 	_check(s["last_template"] == {"easy": "forest_swarm"}, "sanitize: last template only for known difficulties and safe ids")
-	# 结构类型错误 → 判损坏（回退备份）
+	# A wrong structure means a broken save, so use the backup
 	for key in ["pending_win_quality", "rewarded_run_ids", "pve_run_seq", "last_template", "pve_stats", "active_run"]:
 		var bad_doc := base.duplicate(true)
 		bad_doc[key] = "oops"
@@ -1198,7 +1199,7 @@ func _test_v3_merge() -> void:
 	var base := _v3_base()
 	var run5 := {"run_id": "c".repeat(32), "seq": 5, "difficulty": "easy", "seed": "1", "template_id": "t5", "started_at_utc": "2026-10-20T00:00:00Z"}
 	var run6 := {"run_id": "d".repeat(32), "seq": 6, "difficulty": "hard", "seed": "2", "template_id": "t6", "started_at_utc": "2026-10-20T00:00:00Z"}
-	# stored 已结算 5，mine 还停在进行中的 5：合并不能重开
+	# stored has settled 5 and mine still has 5 as current: merging must not reopen it
 	var stored := base.duplicate(true)
 	stored["pve_run_seq"] = 5
 	stored["pve_settled_seq"] = 5
@@ -1211,7 +1212,7 @@ func _test_v3_merge() -> void:
 	_check(m["active_run"] == null and int(m["pve_settled_seq"]) == 5, "merge: a settled seq is never reopened by a stale tab")
 	m = SaveStore.sanitize(SaveStore.merge(mine, stored, content), content)
 	_check(m["active_run"] == null and int(m["pve_settled_seq"]) == 5, "merge: same result when the stale side is the newer revision")
-	# 两边各有进行中的对局：取序号较大者；序号取较大值
+	# Both have a current match: the higher number wins
 	var other := base.duplicate(true)
 	other["pve_run_seq"] = 6
 	other["pve_settled_seq"] = 4
@@ -1220,7 +1221,7 @@ func _test_v3_merge() -> void:
 	_check(m["active_run"] is Dictionary and str((m["active_run"] as Dictionary)["run_id"]) == "d".repeat(32) and int(m["pve_run_seq"]) == 6 and int(m["pve_settled_seq"]) == 4, "merge: newest active run wins, seq counters monotonic")
 	m = SaveStore.sanitize(SaveStore.merge(other, mine, content), content)
 	_check(str((m["active_run"] as Dictionary)["run_id"]) == "d".repeat(32), "merge: order-independent choice of active run")
-	# 胜场重放：mine 的胜场按 stored 当前品质分 / 印记重放，不相加
+	# Wins of mine are replayed on stored's quality and marks, not added
 	var s2 := base.duplicate(true)
 	var m2 := base.duplicate(true)
 	EggRules.award_win(s2, "pve:%032x" % 101, "hard", content, "2026-10-20T00:00:00Z")
@@ -1233,16 +1234,16 @@ func _test_v3_merge() -> void:
 	EggRules.award_win(expect, "pve:%032x" % 102, "normal", content, "2026-10-20T00:00:00Z")
 	EggRules.award_win(expect, "pve:%032x" % 103, "easy", content, "2026-10-20T00:00:00Z")
 	_check(EggRules.same_egg((m["eggs"] as Array)[0], (expect["eggs"] as Array)[0]), "merge: replayed egg drawn with the merged quality sum (2 + 1 + 0)")
-	# 重复的胜场（两边都记过）不重放
+	# A win both sides recorded is not replayed
 	m = SaveStore.sanitize(SaveStore.merge(s2, s2.duplicate(true), content), content)
 	_check(int(m["egg_marks"]) == 1 and (m["rewarded_run_ids"] as Array).size() == 1, "merge: a win both sides recorded counts once")
-	# stored 的列表已满（可能截断过）：只重放 mine 中排在 stored 最早记录之后的胜场
+	# stored's list is full and may be cut: replay only wins later than its oldest entry
 	var full := base.duplicate(true)
 	for i in 256:
 		EggRules.award_win(full, "pve:%032x" % (1000 + i), "easy", content, "2026-10-20T00:00:00Z")
 	var stale := full.duplicate(true)
 	stale["rewarded_run_ids"] = ((full["rewarded_run_ids"] as Array).slice(0, 10)).duplicate()
-	(stale["rewarded_run_ids"] as Array).push_front("pve:%032x" % 999)    # 早已滚出 stored 列表的旧胜场
+	(stale["rewarded_run_ids"] as Array).push_front("pve:%032x" % 999)  # an old win that has left stored's list
 	(stale["rewarded_difficulty"] as Dictionary)["pve:%032x" % 999] = "easy"
 	EggRules.award_win(stale, "pve:%032x" % 5000, "hard", content, "2026-10-20T00:00:00Z")
 	var full_marks: int = int(full["egg_marks"])
@@ -1270,7 +1271,7 @@ func _test_v3_export_import() -> void:
 	dst.load_save()
 	_check(bool(dst.preview_import(text)["ok"]) and bool(dst.confirm_import()["ok"]), "v3 export imports")
 	_check(dst.data["pending_win_quality"] == [2] and str((dst.data["active_run"] as Dictionary)["run_id"]) == "e".repeat(32) and int(dst.data["pve_settled_seq"]) == 2 and (dst.data["rewarded_run_ids"] as Array).has("pve:%032x" % 77), "v3 import keeps pending quality, active run and settled seq")
-	# v2 导出文件仍可导入（迁移为 v3）
+	# A v2 export can still be imported and becomes v3
 	var payload := JSON.stringify(_v2_doc())
 	var env := {"format": SaveStore.EXPORT_FORMAT, "schema_version": 2, "exported_at": "2026-10-19T08:00:00Z", "checksum": SaveStore.sha256_hex(payload), "payload": payload}
 	_check(bool(dst.preview_import(JSON.stringify(env))["ok"]) and bool(dst.confirm_import()["ok"]) and dst.data["pending_win_quality"] == [0, 0] and int(dst.data["egg_marks"]) == 2, "v2 export imports as v3 (marks + 0 quality placeholders)")

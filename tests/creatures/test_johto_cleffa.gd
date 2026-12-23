@@ -1,19 +1,10 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const SaveStore := preload("res://scripts/progress/save_store.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const UnitAI := preload("res://scripts/battle/unit_ai.gd")
 const CoopCatalog := preload("res://server/coop_catalog.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 func _initialize() -> void:
 	var cfg = BattleConfig.load_default()
@@ -29,9 +20,7 @@ func _initialize() -> void:
 	var coop := CoopCatalog.new()
 	check(coop.load_default() and coop.families.has("clefairy") and not coop.families.has("cleffa"), "room accepts the existing family ID")
 	_test_kit(cfg)
-	if failures == 0:
-		print("PASS test_johto_cleffa")
-	quit(failures)
+	finish("test_johto_cleffa")
 
 func _test_kit(cfg) -> void:
 	var sim = BattleSim.new(cfg, 17310, {}, {"mode":"2v2","seats":[

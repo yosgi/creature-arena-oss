@@ -1,17 +1,9 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleHUD := preload("res://scripts/ui/battle_hud.gd")
 const SfxPlayer := preload("res://scripts/audio/sfx_player.gd")
 
-var failures := 0
 var config
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 
 func _initialize() -> void:
@@ -19,9 +11,7 @@ func _initialize() -> void:
 	_test_small_moves()
 	_test_bounce(false)
 	_test_bounce(true)
-	if failures == 0:
-		print("PASS test_johto_hoppip")
-	quit(failures)
+	finish("test_johto_hoppip")
 
 
 func _battle():

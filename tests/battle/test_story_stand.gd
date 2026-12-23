@@ -1,8 +1,9 @@
 extends SceneTree
 
-# 剧情战「撑住，等援军」（scripts/battle/story_stand.gd）：godot --headless --path . -s res://tests/battle/test_story_stand.gd
-# 覆盖：普通对战不受影响（没有 story 字段、伤害照常）；不管我方被打多重、对手被打多重，都走到同一个结局；
-# 每席最后一只不倒；援军不进名单；镜像快照能还原画面要用的字段；画面与 HUD 能画完整场，结算标题是「击退」。
+# The story battle "hold on until help arrives" (scripts/battle/story_stand.gd). Normal matches have
+# no story field and normal damage. However hard either side is hit, it reaches the same ending: the
+# last unit of each seat never falls, and the helpers stay out of the rosters. A mirror restores
+# what the view needs, view and HUD can draw it all, and the result reads "driven off".
 
 const BC := preload("res://scripts/battle/battle_config.gd")
 const BS := preload("res://scripts/battle/battle_sim.gd")
@@ -66,7 +67,7 @@ func _test_plain_battle() -> void:
 	_check(u.hp == 0, "ordinary battles still knock out")
 
 
-# 每 0.5 秒给双方各来一下固定伤害（0 = 只有正常交手），看结局。
+# Adds fixed damage to both sides every 0.5 s (0 is normal combat) and checks the ending.
 func _test_extremes(seed_no: int, to_party: int, to_foe: int) -> void:
 	var sim = _sim(seed_no)
 	var label := "seed %d party-%d foe-%d" % [seed_no, to_party, to_foe]
@@ -104,7 +105,7 @@ func _test_extremes(seed_no: int, to_party: int, to_foe: int) -> void:
 		_check(mends >= 2, label + ": wounds close again (%d)" % mends)
 
 
-# 退场时飞来的伤害不能再改变结果。
+# Damage arriving during the retreat no longer changes the result.
 func _test_late_damage() -> void:
 	var sim = _sim(9)
 	while sim.story.phase != "leave" and sim.elapsed < 90.0:
@@ -117,7 +118,7 @@ func _test_late_damage() -> void:
 		_check(sim.units[uid].hp == before[uid], "nobody is hurt while Suicune leaves")
 
 
-# 镜像端（浏览器里的那份）只靠快照和事件，把整场画完。
+# A mirror, like the browser's, draws the whole battle from snapshots and events.
 func _test_screen() -> void:
 	var sim = _sim(4)
 	var mirror = BS.new(sim.config)

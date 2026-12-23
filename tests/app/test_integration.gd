@@ -1,27 +1,12 @@
 extends SceneTree
 
-# 端到端（v2 单人）：实例化应用主场景，从菜单进入单人练习，手动推进时间，
-# 经 HUD 的出牌信号走完 护盾 / 换人 / 地形 / 绝招 / 拒绝 / 结算 / 重赛 / 回菜单。
-# 分别在"有本地角色素材"与"强制占位角色"两种情况下各跑一整场。
+# End to end solo play from the main scene: menu, practice, every kind of card through the HUD, a
+# refusal, the result, a rematch and back to the menu. Runs once with local sprites and once with
+# forced placeholders.
 const MAIN_SCENE := "res://scenes/main.tscn"
+const CaptureLogger := preload("res://tests/support/capture_logger.gd")
 const DT := 1.0 / 30.0
 const MAX_SECONDS := 300.0
-
-
-class CaptureLogger extends Logger:
-	var lines: Array[String] = []
-	var mutex := Mutex.new()
-
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
-		mutex.lock()
-		lines.append("[%d] %s %s (%s:%d %s)" % [error_type, code, rationale, file, line, function])
-		mutex.unlock()
-
-	func _log_message(message: String, error: bool) -> void:
-		if error:
-			mutex.lock()
-			lines.append(message)
-			mutex.unlock()
 
 
 var logger := CaptureLogger.new()
@@ -45,7 +30,8 @@ func _initialize() -> void:
 func _run_all() -> void:
 	await _run_match(false)
 	await _run_match(true)
-	# 音效播放实例由音频线程异步释放：退出前多等几帧，避免 "resources still in use at exit"
+	# The audio thread frees playbacks later; wait some frames so that exit reports no resources in
+	# use
 	for i in 10:
 		await process_frame
 	_finish()
@@ -65,7 +51,7 @@ func _battle(main: Node) -> Node:
 	return main.get_node_or_null("BattleScreen")
 
 
-# 手动推进：会话（sim）→ 战斗屏分发事件 → 画面 / HUD 动画。事件经 HUD 时顺便记录类型。
+# Steps session, battle screen and animations by hand, and records the event types.
 func _tick(main: Node, seconds: float) -> void:
 	var steps := int(round(seconds / DT))
 	for i in steps:
@@ -74,7 +60,7 @@ func _tick(main: Node, seconds: float) -> void:
 			return
 		main._process(DT)
 		var sim = main.session.sim
-		# battle_screen 的 _process 会 drain；这里先窥视事件类型再放回不可行，改为直接分发
+		# battle_screen would drain the events in _process, so drain and dispatch them here
 		var events: Array = main.session.drain_events()
 		for ev in events:
 			seen_events[str(ev.get("type", ""))] = true
@@ -106,7 +92,7 @@ func _balls(sim) -> int:
 	return int(sim.get_side_state("player")["pokeballs"])
 
 
-# 让本方有足够精灵球且手里有指定种类的牌（必要时等待自然抽牌）；返回卡牌或 {}。
+# Makes a card of this kind playable, waiting if needed. Returns the card or {}.
 func _ready_card(main: Node, kind: String, max_seconds: float) -> Dictionary:
 	var sim = main.session.sim
 	var ok := _wait_for(main, func(): return sim.is_over or (not _find_card(sim, kind).is_empty()), max_seconds)
@@ -114,7 +100,7 @@ func _ready_card(main: Node, kind: String, max_seconds: float) -> Dictionary:
 		return {}
 	var card := _find_card(sim, kind)
 	var cost: int = sim.get_card_cost(str(card["card_id"]), "player")
-	# 资源靠战斗事件积累，测试不等满：直接补足精灵球（只影响本测试的进度，不影响规则路径）
+	# Top up the balls instead of waiting for them; this only speeds up the test
 	var st: Dictionary = sim.rules.sides["player"]
 	if int(st["pokeballs"]) < cost:
 		st["pokeballs"] = cost
@@ -142,17 +128,17 @@ func _run_match(placeholders: bool) -> void:
 	var sim = main.session.sim
 	_check(sim != null and not main.session.is_remote(), tag + ": local sim")
 	var field: Rect2 = hud.get_field_rect()
-	# 8567ac4（v8 开阔战场）：顶部只剩计时与队伍圆点（TOP_H 206 → 62），场地从顶栏下方开始
+	# The arena starts below the slim header (timer and team dots)
 	_check(field.size.y > hud.size.y * 0.5 and field.position.y > 0.0 and field.end.y < hud.size.y, tag + ": field rect sane %s" % field)
 
-	# 无输入也推进：伤害、资源与手牌由战斗与时间产生
+	# Without input the battle still causes damage and resources
 	_tick(main, 12.0)
 	_check(sim.elapsed > 11.0, tag + ": battle advances without input")
 	var dmg := 0
 	for id in sim.units:
 		dmg += sim.units[id].max_hp - sim.units[id].hp
 	_check(dmg > 0, tag + ": units deal damage automatically")
-	# 8567ac4（v8 固定操作）：不再自然抽牌；手牌常驻换人 / 护盾 / 助战 / 进化四个操作
+	# Nothing is drawn: the hand holds swap, shield, partner and evolve
 	_check(not seen_events.has("card_drawn"), tag + ": no natural card draws")
 	var kinds: Array = []
 	for c in sim.get_hand("player"):
@@ -161,18 +147,18 @@ func _run_match(placeholders: bool) -> void:
 		_check(kinds.has(kind), tag + ": persistent %s action in hand" % kind)
 	_check(seen_events.has("projectile_launched"), tag + ": projectiles fired")
 
-	# 拒绝：不在手里的卡 → card_rejected，状态不变
+	# A card not in hand is rejected and changes nothing
 	var balls_before := _balls(sim)
 	var hand_before: int = sim.get_hand("player").size()
 	var feedback_before: String = hud.get_feedback_text()
 	hud.card_play_requested.emit("player_c99999", {})
-	# 拒绝是同步的：不推进时间就检查，避免自然回球 / 抽牌造成的抖动（评审 T1）
+	# Refusals are immediate; check before time passes, so balls regained meanwhile do not interfere
 	_check(_balls(sim) == balls_before and sim.get_hand("player").size() == hand_before, tag + ": bogus card rejected without side effects")
 	_tick(main, DT)
-	# 战斗屏在出牌后同帧分发事件，拒绝反馈直接体现在 HUD 文案上
+	# The screen dispatches events on the frame of the play, so the HUD already shows the refusal
 	_check(hud.get_feedback_text() != feedback_before, tag + ": rejection shown in HUD (%s)" % hud.get_feedback_text())
 
-	# 精灵球不足 → 拒绝且卡留在手里
+	# Too few balls: refused, and the card stays
 	var any_card: Dictionary = {}
 	for c in sim.get_hand("player"):
 		if str((c as Dictionary).get("kind", "")) != "signature":
@@ -186,7 +172,7 @@ func _run_match(placeholders: bool) -> void:
 		_check(not _find_card_id(sim, str(any_card["card_id"])).is_empty(), tag + ": card stays in hand with no pokeballs")
 		st["pokeballs"] = saved
 
-	# 护盾
+	# Shield
 	var shield := _ready_card(main, "shield", 60.0)
 	if not shield.is_empty():
 		var active = sim.get_active_unit("player")
@@ -195,9 +181,9 @@ func _run_match(placeholders: bool) -> void:
 		_check(active.shield_time_left > 0.0, tag + ": shield applied")
 		_check(_balls(sim) == b - sim.config.card("shield").get("cost", 1), tag + ": shield spends pokeballs")
 
-	# 换人
+	# Swap
 	var swap := _ready_card(main, "swap", 90.0)
-	# v3 击倒更快：等在场单位入场完成（不处于 entering / channeling）再换人，避免 swap_in_progress
+	# Wait until the active unit is neither entering nor channeling, to avoid swap_in_progress
 	_wait_for(main, func():
 		var a = sim.get_active_unit("player")
 		return sim.is_over or (a != null and a.state != "entering" and a.state != "channeling"), 10.0)
@@ -206,7 +192,7 @@ func _run_match(placeholders: bool) -> void:
 		hud.card_play_requested.emit(str(swap["card_id"]), {"unit_id": sim.get_swap_target("player")})
 		_check(sim.active["player"] != before, tag + ": swap card changes active unit")
 
-	# 地形
+	# Terrain
 	var terrain := _ready_card(main, "terrain", 90.0)
 	if not terrain.is_empty():
 		var arg: String = str(terrain["arg"])
@@ -216,7 +202,7 @@ func _run_match(placeholders: bool) -> void:
 			_tick(main, 1.0)
 			_check(battle.arena_view.get_terrain_renderer() != null, tag + ": terrain renderer exists")
 
-	# 绝招：等在场宝可梦蓄满，瞄准敌方在场单位
+	# Signature: wait for a full charge and aim at the enemy
 	var sig_ok := _wait_for(main, func():
 		if sim.is_over:
 			return true
@@ -244,14 +230,14 @@ func _run_match(placeholders: bool) -> void:
 	else:
 		_check(sim.is_over, tag + ": signature became ready before battle end")
 
-	# 跑到结束：结算覆盖层
+	# Play to the end and the result overlay
 	_wait_for(main, func(): return sim.is_over, MAX_SECONDS)
 	_check(sim.is_over, tag + ": battle ends")
 	_check(sim.winner in ["player", "opponent", "draw"], tag + ": winner decided (%s)" % sim.winner)
 	_tick(main, 1.0)
 	_check(hud.is_overlay_visible(), tag + ": result overlay shown")
 
-	# 重赛 → 新 sim；回菜单
+	# Rematch creates a new sim; then back to the menu
 	var old_sim = sim
 	hud.restart_requested.emit()
 	await process_frame

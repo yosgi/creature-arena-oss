@@ -1,12 +1,12 @@
 extends SceneTree
 
-# 属性免疫反馈（status_no_effect）：godot --headless --path . -s res://tests/battle/test_status_no_effect.gd
-# 寄生种子对草属性（妙蛙草 → 走路草 / 派拉斯）：
-# - 核心：状态招式被属性免疫拒绝时恰好发一次 status_no_effect（字段齐全、不发 status_applied），非草属性目标照常种下且不发；
-#   无 move_id / 个性伪招式 / 伤害招式附带状态 / 大招式施加不发；保护中的免疫目标照样发；同种子事件序列一致（确定性）。
-#   防御性路径：AI 本身不会对免疫目标放这类招式，这里直接调结算入口。
-# - 网络：Serde JSON 往返与服务端按席位过滤后字段不变，双方观察者都收到。
-# - 画面：目标头顶出现"没有效果"飘字（中英文）；HUD 反馈行说明招式没有效果；音效映射到 status_no_effect。
+# Feedback for type immunity, using Leech Seed from Ivysaur on Grass types:
+# - core: a status move refused by immunity emits exactly one complete status_no_effect and no
+# status_applied; other targets are seeded as usual. Sources other than a status move (no move_id,
+# identity rules, damage moves, signatures) emit nothing; a protected immune target still does.
+# The AI never picks such a move, so the test calls the resolver directly;
+# - network: the event survives JSON and the per-seat filter, and both viewers get it;
+# - view: floating text, a HUD line and a sound, in Chinese and English.
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const Serde := preload("res://scripts/net/serde.gd")
@@ -57,7 +57,7 @@ func _check(ok: bool, msg: String) -> void:
 		failures.append(msg)
 
 
-# 妙蛙草（第 2 阶段，带寄生种子）对指定家族；双方站定、种子方锁定目标，事件清空
+# Ivysaur (stage 2, with Leech Seed) against a family, both standing still, events cleared
 func _duel(target_family: String, seed: int = 935):
 	var sim = BattleSim.new(cfg, seed, {}, {"mode": "1v1", "seats": [
 		{"side": "player", "roster": ["bulbasaur"], "start_stage": 2},
@@ -72,7 +72,7 @@ func _duel(target_family: String, seed: int = 935):
 	return sim
 
 
-# 走招式结算入口（resolve_attack，含 cast 个性规则），与前摇结束时同一路径
+# Uses resolve_attack, the path taken when a windup ends, including cast rules
 func _cast_seed(sim) -> Array:
 	var seeder = sim.get_active_unit("player")
 	seeder.current_move_id = MOVE
@@ -106,9 +106,9 @@ func _test_sim() -> void:
 			_check(String(e["unit_id"]) == victim.id and String(e["side"]) == victim.side and String(e["status"]) == "seeded"
 				and String(e["source_id"]) == seeder.id and String(e["move_id"]) == MOVE, "%s: status_no_effect fields (%s)" % [fam, str(e)])
 			_check(typeof(e.get("time")) == TYPE_FLOAT and typeof(e.get("tick")) == TYPE_INT, "%s: time / tick stamped" % fam)
-		# AI 仍不会把种子浪费在草属性上（PR #69 行为不变）
+		# The AI still does not waste the seed on Grass types
 		_check(not sim._unit_ai._status_useful(sim, victim, "seeded", true), "%s: AI still skips grass targets" % fam)
-	# 非草属性：照常种下，不发 status_no_effect
+	# Other types are seeded without status_no_effect
 	var tested := 0
 	for fam in ["charmander", "squirtle", "pidgey"]:
 		var sim = _duel(fam)
@@ -119,11 +119,11 @@ func _test_sim() -> void:
 		var evs := _cast_seed(sim)
 		_check(_of(evs, "status_no_effect").is_empty(), "%s: no status_no_effect on non-immune target" % fam)
 		_check(_of(evs, "status_applied").size() == 1 and victim.has_status("seeded"), "%s: seeded normally" % fam)
-		# 再次施加是刷新（status_applied refreshed），仍不发
+		# Reapplying refreshes (status_applied with refreshed) and still emits nothing
 		evs = _cast_seed(sim)
 		_check(_of(evs, "status_no_effect").is_empty(), "%s: refresh does not emit status_no_effect" % fam)
 	_check(tested == 3, "non-grass controls all ran (%d)" % tested)
-	# 其他拒绝原因（未定义状态、倒地）不发 status_no_effect
+	# Other refusals (unknown status, fainted target) emit no status_no_effect
 	var sim2 = _duel("oddish")
 	var v2 = sim2.get_active_unit("opponent")
 	sim2.apply_status(v2, "no_such_status", 1.0, sim2.get_active_unit("player").id, MOVE)
@@ -132,7 +132,7 @@ func _test_sim() -> void:
 	_check(_of(sim2.drain_events(), "status_no_effect").is_empty(), "other rejections stay silent")
 
 
-# 不是来自真实招式的施加（区域脉冲 move_id 为空、个性伪招式）不发，避免周期性刷屏
+# Sources that are not real moves, such as zone pulses, would repeat the message every pulse.
 func _test_non_move_sources() -> void:
 	var sim = _duel("oddish")
 	var seeder = sim.get_active_unit("player")
@@ -142,7 +142,7 @@ func _test_non_move_sources() -> void:
 	_check(_of(sim.drain_events(), "status_no_effect").is_empty(), "non-move sources emit no status_no_effect")
 
 
-# 附带状态（伤害招式命中 / 大招脉冲）被免疫不发：以后给烧伤、冰冻等加 immune_types 时不会每次命中都飘"没有效果"
+# A secondary status must not show "no effect" on every hit once burn or freeze get immune_types.
 func _test_secondary_status() -> void:
 	var cfg2 = BattleConfig.load_default()
 	var moves: Dictionary = cfg2.data["moves"]
@@ -164,13 +164,13 @@ func _test_secondary_status() -> void:
 	_check(dealt > 0 and not _of(evs, "damage").is_empty(), "secondary: damaging hit landed")
 	_check(not victim.has_status("seeded"), "secondary: still immune")
 	_check(_of(evs, "status_no_effect").is_empty(), "secondary: damaging move's status roll emits no status_no_effect")
-	# 大招脉冲 / 伤害招式 id 直接施加（ultimate_patterns 的 storm 脉冲同此路径）
+	# Applied with a damaging signature's id, as an ultimate_patterns storm pulse does
 	_check(float(cfg2.move(seeder.signature_move_id).get("power", 0.0)) > 0.0, "secondary: signature is damaging")
 	sim.apply_status(victim, "seeded", 1.0, seeder.id, seeder.signature_move_id)
 	_check(_of(sim.drain_events(), "status_no_effect").is_empty(), "secondary: ultimate-style application emits nothing")
 
 
-# 属性免疫先于保护判断：保护中的草属性目标照样提示"没有效果"（保护语义不变，状态仍不生效）
+# Type immunity is checked before Protect, so a protected Grass type still reports no effect.
 func _test_protected_target() -> void:
 	var sim = _duel("paras")
 	var victim = sim.get_active_unit("opponent")
@@ -200,7 +200,7 @@ func _test_wire() -> void:
 		for f in FIELDS + ["type"]:
 			_check(str((back as Dictionary).get(f, "")) == str(ev[f]), "wire: %s survives round trip" % f)
 		_check(int((back as Dictionary)["tick"]) == int(ev["tick"]), "wire: tick survives round trip")
-	# 公开事件：双方观察者都收到，字段不被删
+	# A public event: both viewers get it unchanged
 	for viewer in ["player", "opponent"]:
 		var out: Array = BattleRunner.filter_events([ev], viewer)
 		_check(out.size() == 1 and (out[0] as Dictionary) == ev, "wire: %s receives status_no_effect unchanged" % viewer)
@@ -225,7 +225,7 @@ func _test_view_hud_sound() -> void:
 		_check(false, "view: no event")
 		return
 	var ev: Dictionary = Serde.from_json(Serde.to_json(imm[0]))
-	# 画面：目标头顶"没有效果"
+	# "No effect" floats above the target
 	view._process(1.0 / 30.0)
 	var before: int = view.floating_text_count()
 	view.handle_event(ev)
@@ -236,18 +236,18 @@ func _test_view_hud_sound() -> void:
 	view._process(1.0 / 30.0)
 	_check(view.get_floating_texts().has("没有效果"), "view: zh_CN text (%s)" % str(view.get_floating_texts()))
 	Loc.set_locale("en")
-	# 未知单位：不报错、不飘字
+	# An unknown unit causes no error and no text
 	var n: int = view.floating_text_count()
 	view.handle_event({"type": "status_no_effect", "unit_id": "ghost_9", "side": "opponent", "status": "seeded", "source_id": "", "move_id": MOVE})
 	_check(view.floating_text_count() == n, "view: unknown unit ignored")
-	# HUD：本方施放 → 反馈行说明招式对对手没有效果
+	# The caster's HUD says the move does nothing to the opponent
 	hud.handle_event(ev)
 	var victim = sim.get_active_unit("opponent")
 	var expect := BattleText.t("battle.feed.rival_status_no_effect", {
 		"move": BattleText.move_ref(MOVE, sim.config.data), "name": BattleText.unit_ref(victim, sim.config.data)})
 	_check(hud.get_feedback_text() == expect, "hud: rival target line (got %s, expect %s)" % [hud.get_feedback_text(), expect])
 	_check(hud.get_feedback_text().contains("doesn't affect"), "hud: readable text (%s)" % hud.get_feedback_text())
-	# 对手视角：自己的草属性单位免疫 → 本方文案
+	# From the other side, the own Grass type is immune
 	var hud2 = BattleHud.new()
 	hud2.size = Vector2(720, 1280)
 	root.add_child(hud2)
@@ -258,7 +258,7 @@ func _test_view_hud_sound() -> void:
 	var expect2 := BattleText.t("battle.feed.status_no_effect", {
 		"move": BattleText.move_ref(MOVE, sim.config.data), "name": BattleText.unit_ref(victim, sim.config.data)})
 	_check(hud2.get_feedback_text() == expect2, "hud: own target line (got %s)" % hud2.get_feedback_text())
-	# 音效
+	# Sound
 	var p = SfxPlayer.new()
 	_check(p.resolve_event(ev, "player") == "no_effect", "sound: status_no_effect -> no_effect")
 	_check(p.resolve_event(ev, "opponent") == "no_effect", "sound: heard by the immune side too")

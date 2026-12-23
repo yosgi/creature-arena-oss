@@ -1,7 +1,6 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
 const Catalog := preload("res://scripts/battle/roster_catalog.gd")
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
@@ -9,13 +8,6 @@ const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
 
 func _initialize() -> void:
 	var cfg = BattleConfig.load_default()
@@ -84,6 +76,4 @@ func _initialize() -> void:
 				if mid.begins_with("johto_"):
 					check(Loc.has_key("move." + mid + ".desc"), "%s has %s text" % [mid, locale])
 	check(next == 252, "every Johto form through #251 is present")
-	if failures == 0:
-		print("PASS Johto roster audit: %d forms, through #%d" % [next - 152, next - 1])
-	quit(0 if failures == 0 else 1)
+	finish("test_johto_roster_audit")

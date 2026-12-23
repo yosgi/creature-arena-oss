@@ -1,101 +1,14 @@
-extends SceneTree
+extends "res://tests/support/battle_suite.gd"
+# Battle engine basics: time stepping, arena geometry, damage, fainting and victory for teams of three,
+# terrain, untracked projectiles including barrels, AI dodging, smooth movement and determinism.
 
-# 战斗核心 headless 测试（v3）：时间推进、无障碍几何、伤害/倒地/胜负（三人队伍）、地形、非追踪投射物（含木桶碰撞）、
-# 单位 AI 闪避与绝招预警规避、连续平滑走位（无卡顿 / 抖动）、确定性。卡牌与快照见 test_battle_cards.gd，
-# v3 新玩法（伙伴、进化、自动绝招、状态、技能、木桶、平衡）见 test_battle_v3.gd。
-#   godot --headless --path . -s res://tests/battle/test_battle_core.gd
-# 失败时 printerr 并以 1 退出；全部通过打印 PASS 汇总并以 0 退出。
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleArena := preload("res://scripts/battle/battle_arena.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 
-# 契约事件表：type -> 必填字段（type、time、tick 另行检查）
-const EVENT_FIELDS := {
-	"battle_started": [],
-	"unit_spawned": ["unit_id", "side", "creature_id", "position"],
-	"ai_state_changed": ["unit_id", "state", "target_id"],
-	"attack_started": ["unit_id", "target_id", "move_id", "windup"],
-	"melee_missed": ["unit_id", "side", "target_id", "move_id", "position"],
-	"melee_clash": ["unit_id", "side", "target_id", "move_id", "reply_move_id", "position", "direction", "hold"],
-	"dash_started": ["unit_id", "side", "move_id", "position", "direction"],
-	"projectile_dodged": ["unit_id", "side", "move_id", "position", "direction"],
-	"dash_missed": ["unit_id", "side", "target_id", "move_id", "position", "direction"],
-	"projectile_launched": ["projectile_id", "unit_id", "target_id", "move_id", "from", "to", "velocity", "side"],
-	"projectile_ended": ["projectile_id", "move_id", "position", "hit", "reason"],
-	"projectile_clash": ["move_id", "reply_move_id", "position", "heavy"],
-	"projectile_ricochet": ["move_id", "side", "position"],
-	"projectile_split": ["move_id", "side", "position", "direction"],
-	"projectile_deflected": ["projectile_id", "move_id", "reply_move_id", "unit_id", "side", "position", "direction"],
-	"beam_clash": ["move_id", "reply_move_id", "position", "direction", "hold"],
-	"melee_clash_beat": ["clash_id", "unit_id", "target_id", "beat", "hold"],
-	"beam_clash_surge": ["clash_id", "unit_id", "target_id", "beat", "hold"],
-	"battle_clash_resolved": ["clash_id", "winner_id", "loser_id", "winner_move_id", "amount", "damage_multiplier"],
-	"battle_clash_cancelled": ["clash_id", "unit_id", "target_id", "kind"],
-	"pressure_shot_bent": ["move_id", "side", "position", "previous_direction", "direction"],
-	"skill_dodge_confirmed": ["move_id", "unit_id", "side", "position", "landing", "direction", "reply_move_id"],
-	"projectile_returning": ["move_id", "unit_id", "side", "position", "direction"],
-	"defense_transferred": ["move_id", "unit_id", "target_id", "side"],
-	"defense_gain": ["move_id", "unit_id", "side", "stages"],
-	"flame_pounce_landed": ["move_id", "unit_id", "side", "position", "direction", "hit"],
-	"projectile_cut": ["unit_id", "side", "move_id", "position", "direction", "count"],
-	"attack_pattern_warning": ["id", "unit_id", "side", "move_id", "pattern", "shape", "windup"],
-	"attack_pattern_resolved": ["unit_id", "side", "move_id", "pattern", "shape"],
-	"attack_pattern_cancelled": ["id", "unit_id", "side"],
-	"regular_effect_started": ["unit_id", "side", "move_id", "pattern"],
-	"damage": ["source_id", "target_id", "move_id", "amount", "hp", "max_hp", "effectiveness", "terrain_multiplier"],
-	"heal": ["unit_id", "amount", "hp", "max_hp", "source_id", "move_id"],
-	"unit_fainted": ["unit_id", "side"],
-	"unit_swapped": ["side", "out_id", "in_id", "forced"],
-	"terrain_changed": ["terrain", "duration", "by_side", "by_unit"],
-	"terrain_expired": ["terrain"],
-	"battle_ended": ["winner", "reason"],
-	"pokeballs_changed": ["side", "pokeballs", "delta", "reason"],
-	"card_drawn": ["side", "card", "reason"],
-	"signature_ready": ["side", "unit_id", "card"],
-	"card_played": ["side", "card_id", "def_id", "kind", "arg", "unit_id", "target", "cost", "auto"],
-	"card_rejected": ["side", "card_id", "reason"],
-	"shield_applied": ["unit_id", "side", "duration", "reduction"],
-	"shield_expired": ["unit_id", "side"],
-	"signature_telegraph": ["telegraph_id", "unit_id", "side", "move_id", "shape", "center", "origin", "direction", "radius", "length", "width", "windup"],
-	"signature_resolved": ["telegraph_id", "unit_id", "side", "move_id", "hit_ids"],
-	"signature_cancelled": ["telegraph_id", "unit_id", "side", "reason"],
-	# v3
-	"partner_summoned": ["side", "unit_id", "duration"],
-	"partner_skill_used": ["side", "unit_id", "move_id", "target_id", "position"],
-	"partner_support_triggered": ["side", "unit_id", "profile_id", "target_id", "position"],  # 883d78b 伙伴支援效果
-	"partner_returned": ["side", "unit_id", "reason"],
-	"evolved": ["side", "unit_id", "stage", "max_stage", "name_key", "auto_signature_unlocked", "max_hp", "hp"],
-	"status_applied": ["unit_id", "side", "status", "duration", "source_id"],
-	"status_expired": ["unit_id", "side", "status"],
-	"skill_used": ["unit_id", "side", "move_id", "kind", "target_id"],
-	"barrel_warning": ["barrel_id", "position", "land_in"],
-	"barrel_landed": ["barrel_id", "position", "hp"],
-	"barrel_damaged": ["barrel_id", "hp", "max_hp", "amount", "source_id", "side"],
-	"barrel_broken": ["barrel_id", "position", "side", "reward_kind", "amount"],
-	"card_recycled": ["side", "card_id", "def_id", "reason", "refund"],
-	# v5
-	"status_stacks_changed": ["unit_id", "side", "status", "stacks", "duration", "source_id", "move_id"],
-	"protect_blocked": ["unit_id", "side", "source_id", "move_id"],
-	"status_no_effect": ["unit_id", "side", "status", "source_id", "move_id"],  # 招式状态被属性免疫拒绝（寄生种子对草属性）
-	# v7 个性与定位 AI
-	"identity_proc": ["unit_id", "side", "family", "form", "identity_key", "rule_id", "effects", "target_id", "position", "vfx", "sfx"],
-	"zone_spawned": ["zone_id", "def_id", "unit_id", "side", "position", "radius", "duration", "affects", "vfx"],
-	"zone_expired": ["zone_id", "def_id", "unit_id", "side", "position", "reason"],
-	"knockback": ["unit_id", "side", "source_id", "from", "to", "distance", "duration", "kind"],
-	"blink": ["unit_id", "side", "from", "to", "mode"],
-	"ai_decision": ["unit_id", "side", "decision", "target_id"],
-	# 终极招式模式与场地（覆盖在 test_ultimate_patterns.gd）
-	"ultimate_pattern_started": ["pattern", "unit_id", "side", "move_id", "center", "duration"],
-	"ultimate_pulse": ["pattern", "unit_id", "side", "move_id", "center", "origin", "radius", "direction", "length", "width", "line", "pulse", "hit_ids"],
-	"ultimate_pattern_interrupted": ["unit_id", "move_id", "pattern"],
-	"field_zone_started": ["kind", "owner_id", "side", "center", "radius", "time_left", "duration"],
-	"field_chain": ["from", "to", "move_id"],
-	"clone_intercept": ["unit_id", "side", "move_id", "charges"],
-}
 const UNIT_STATES := ["benched", "entering", "idle", "seeking", "approaching", "retreating", "attacking", "recovering", "hurt", "fainted", "channeling"]
 const PROJECTILE_END_REASONS := ["unit", "barrel", "bounds", "range", "cut", "clash", "returned", "split"]
-# 平滑走位：移动态之间单 tick 方向变化超过此角度视为突变；突变比例与原地抖动窗口比例上限。
+# A single-tick turn above this angle while moving counts as sharp. The two shares cap how often
+# sharp turns and jitter may occur.
 const MOVE_STATES := ["approaching", "retreating", "seeking"]
 const SHARP_TURN_DEG := 25.0
 const SHARP_TURN_MAX_SHARE := 0.005
@@ -105,11 +18,7 @@ const MIN_MOVE_SPEED := 15.0
 
 const MATCH_SECONDS_CAP := 500.0
 
-var _base: Dictionary = {}
-var _passes: int = 0
-var _failures: Array[String] = []
 var _last_state: Dictionary = {}     # "<sim id>/<unit id>" -> "state|target"
-var _current_test: String = ""
 
 
 func _initialize() -> void:
@@ -143,69 +52,12 @@ func _initialize() -> void:
 	_run("snapshot_has_no_rng_state", _test_snapshot_no_rng)
 	_run("match_always_ends", _test_match_always_ends)
 	_run("swap_in_avoids_occupied_spawn", _test_swap_in_avoids_occupied_spawn)
-	if _failures.is_empty():
-		print("PASS test_battle_core: %d checks, 0 failures" % _passes)
-		quit(0)
-	else:
-		for f in _failures:
-			printerr("FAIL ", f)
-		printerr("test_battle_core: %d checks passed, %d FAILED" % [_passes, _failures.size()])
-		quit(1)
-
-
-# ---------------------------------------------------------------- 工具
-
-func _run(name: String, fn: Callable) -> void:
-	_current_test = name
-	var before := _failures.size()
-	fn.call()
-	print("%s %s" % ["ok  " if _failures.size() == before else "FAIL", name])
-
-
-func _check(cond: bool, msg: String) -> bool:
-	if cond:
-		_passes += 1
-	else:
-		_failures.append("[%s] %s" % [_current_test, msg])
-	return cond
-
-
-func _cfg(mutate: Callable = Callable()):
-	var d: Dictionary = _base.duplicate(true)
-	if mutate.is_valid():
-		mutate.call(d)
-	return BattleConfig.from_dict(d)
-
-
-# 默认关闭对手战术，测试自己控制出牌。
-func _new_sim(rng_seed: int = 1, mutate: Callable = Callable(), tactics: bool = false):
-	var sim = BattleSim.new(_cfg(mutate), rng_seed)
-	sim.set_tactics_enabled("opponent", tactics)
-	return sim
-
-
-# 取出事件并逐条校验字段。
-func _drain(sim) -> Array:
-	var evs: Array = sim.drain_events()
-	for ev in evs:
-		_validate_event(sim, ev)
-	return evs
+	_finish("test_battle_core")
 
 
 func _validate_event(sim, ev: Dictionary) -> void:
+	super(sim, ev)
 	var type := String(ev.get("type", ""))
-	if not EVENT_FIELDS.has(type):
-		_check(false, "unknown event type %s" % type)
-		return
-	if typeof(ev.get("time")) != TYPE_FLOAT:
-		_check(false, "%s missing float time" % type)
-	if typeof(ev.get("tick")) != TYPE_INT or int(ev["tick"]) < 0 or int(ev["tick"]) > sim.tick:
-		_check(false, "%s bad tick field %s (sim.tick %d)" % [type, str(ev.get("tick")), sim.tick])
-	elif absf(float(ev["time"]) - float(ev["tick"]) / float(sim.tick_rate)) > 0.0001:
-		_check(false, "%s time/tick mismatch" % type)
-	for field in EVENT_FIELDS[type]:
-		if not ev.has(field):
-			_check(false, "%s missing field %s" % [type, field])
 	match type:
 		"projectile_ended":
 			if typeof(ev.get("hit")) != TYPE_BOOL:
@@ -239,14 +91,7 @@ func _validate_event(sim, ev: Dictionary) -> void:
 				_check(false, "%s.%s not Vector2" % [type, pos_field])
 
 
-func _step_seconds(sim, seconds: float, sink: Array = []) -> void:
-	var n := int(round(seconds * float(sim.tick_rate)))
-	for i in n:
-		sim.step()
-		sink.append_array(_drain(sim))
-
-
-# 推进直到双方在场单位都结束入场。
+# Steps until the active unit of both sides has finished entering.
 func _settle(sim, sink: Array = []) -> void:
 	for i in 600:
 		var p = sim.get_active_unit("player")
@@ -257,26 +102,11 @@ func _settle(sim, sink: Array = []) -> void:
 		sink.append_array(_drain(sim))
 
 
-func _find(evs: Array, type: String, filter: Dictionary = {}) -> Array:
-	var out: Array = []
-	for ev in evs:
-		if String(ev["type"]) != type:
-			continue
-		var ok := true
-		for k in filter:
-			if ev.get(k) != filter[k]:
-				ok = false
-				break
-		if ok:
-			out.append(ev)
-	return out
-
-
-# 资源与蓄力都不自然增长，测试只观察战斗本身。
+# Stops resources and charge so a test observes only the fight.
 func _quiet(d: Dictionary) -> void:
 	var res: Dictionary = d["resources"]
 	(res["pokeballs"] as Dictionary)["natural_interval"] = 0.0
-	# 行动改为常驻后已没有 resources.draw；直接写会报错，整个 _cfg 失效（伤害浮动与暴击都回到默认值）
+	# Fixed actions removed resources.draw; writing to a missing key would abort this override.
 	if res.has("draw"):
 		(res["draw"] as Dictionary)["natural_interval"] = 0.0
 	(d["cards"]["signature"] as Dictionary)["charge_seconds"] = 0.0
@@ -305,7 +135,7 @@ func _test_shared_action_pacing() -> void:
 				_check(time - float(previous["time"]) >= float(previous["interval"]) - 1.0 / float(sim.tick_rate) - 0.001,
 					"%s cannot alternate moves faster than shared interval" % uid)
 			var mv: Dictionary = sim.config.move(String(ev["move_id"]))
-			# v7：形态 action_interval_multiplier 与 haste 等状态缩放共用节拍（sim.action_interval_multiplier）
+			# A form's action_interval_multiplier shares the beat with statuses such as haste
 			starts[uid] = {"time": time, "interval": float(mv.get("action_start_interval", interval)) * sim.action_interval_multiplier(sim.units[uid])}
 			if not checked_snapshot:
 				var snap: Dictionary = sim.snapshot("player")
@@ -455,7 +285,7 @@ func _test_melee_clash_reach() -> void:
 		_check(first_hit.is_empty() == can_reach, "the longer attack lands when the shorter one cannot clash")
 
 
-# 把一个单位的远程招式摆到发射前：设好前摇结束状态后调 resolve_attack 发射。
+# Puts a ranged unit at the end of its windup and fires through resolve_attack.
 func _fire(sim, u, target) -> Dictionary:
 	var proj_id := ""
 	for m in u.move_ids:
@@ -467,8 +297,6 @@ func _fire(sim, u, target) -> Dictionary:
 	u.current_move_id = ""
 	return sim.projectiles[sim.projectiles.size() - 1] if not sim.projectiles.is_empty() else {}
 
-
-# ---------------------------------------------------------------- 测试
 
 func _test_fixed_step() -> void:
 	var sim = _new_sim(1)
@@ -518,7 +346,7 @@ func _test_config_accessors() -> void:
 	for uid in sim.units:
 		var u = sim.units[uid]
 		_check(u.signature_move_id == String(_base["creatures"][u.creature_id]["signature"]), "%s signature move" % uid)
-		# v7：u.role = 五定位（creature.unite_role），共享移动画像 = u.move_style（阶段 move_style，缺省旧职业）
+		# u.role is one of the five roles; the shared movement profile is u.move_style
 		var st1: Dictionary = BattleUnit.stage_entry(_base["creatures"][u.creature_id], 1)
 		_check(u.role == String(_base["creatures"][u.creature_id].get("unite_role", "")) and u.evolution_stage == 1, "%s role / stage 1" % uid)
 		_check(u.move_style == String(st1.get("move_style", _base["creatures"][u.creature_id]["role"])), "%s move_style" % uid)
@@ -573,7 +401,7 @@ func _test_faint_flow() -> void:
 	_check(_find(evs, "pokeballs_changed", {"side": "opponent", "reason": "card"}).is_empty(), "forced swap costs no pokeballs")
 	_check(int(sim.get_side_state("opponent")["pokeballs"]) >= balls_before, "pokeballs not spent on forced swap")
 	_check(not sim.is_over, "battle continues with bench")
-	# 三人队伍：剩下两只依次倒地才判负
+	# The remaining two members must also faint before the battle is lost
 	for k in 2:
 		_settle(sim, evs)
 		_check(not sim.is_over, "battle continues while a creature remains (%d)" % k)
@@ -616,10 +444,10 @@ func _test_time_limit() -> void:
 
 
 func _test_terrain_damage() -> void:
-	# 同种子同状态的两个 sim，只差地形；同一招对同一目标伤害不同
+	# Two sims with the same seed and state differ only in terrain, so the same move must differ in
+	# damage
 	var cases := [
-		# v7：杰尼龟线的配招由个性层换成可学的 canon 招式（data/identity/squirtle.json）；
-		# #62（cd6a69a）给杰尼龟的水枪加了 move_tuning，单位实际带的是派生招式 <id>@squirtle
+		# Units carry derived moves named <id>@<form> when move_tuning applies to them
 		["water", "player", "canon_water_gun@squirtle", 1.5],
 		["water", "opponent", "ember", 1.0],
 		["grass", "opponent", "razor_leaf", 1.5],
@@ -635,7 +463,7 @@ func _test_terrain_damage() -> void:
 				var move: Dictionary = d["moves"][id]
 				if String(move.get("base_id", String(id).split("@")[0])) == base_id:
 					move["power"] = 60
-			# 用例按御三家对阵写（opponent 带小火龙的火花），不随默认阵容变化
+			# The cases assume the starters, whatever the default line-up is
 			d["teams"]["opponent"] = ["charmander", "squirtle", "bulbasaur"]
 		var a = _new_sim(11, mutate)
 		var b = _new_sim(11, mutate)
@@ -711,7 +539,7 @@ func _test_grass_heal() -> void:
 			u.hp = u.max_hp / 2
 			if side == "player":
 				u.secondary_type = "grass"
-			u.speed = 0.0     # 远离且不动：不会互相打到
+			u.speed = 0.0  # Far apart and still, so they cannot hit each other
 
 	b.set_terrain("grass", "player")
 	_drain(a)
@@ -769,7 +597,7 @@ func _test_velocity() -> void:
 	_check(bench.velocity == Vector2.ZERO, "benched unit has zero velocity")
 
 
-# 发射后目标移动，投射物方向与速度不变（非追踪）。
+# A projectile keeps its direction and speed when the target moves after launch.
 func _test_projectile_straight() -> void:
 	var sim = _new_sim(4, _quiet)
 	_settle(sim)
@@ -786,7 +614,7 @@ func _test_projectile_straight() -> void:
 		_check(proj.has(k), "projectile field %s" % k)
 	var v0: Vector2 = proj["velocity"]
 	_check(absf(v0.x) < 0.001 and v0.y < 0.0, "aimed straight up at target")
-	# 目标瞬移到侧面，投射物不转向
+	# Move the target sideways; the projectile must not turn
 	o.position = Vector2(400, 250)
 	for i in 5:
 		sim.step()
@@ -798,7 +626,7 @@ func _test_projectile_straight() -> void:
 		_check(absf(Vector2(cur["position"]).x - 240.0) < 0.001, "flies on a straight line")
 
 
-# 构造场景：同一发投射物，目标不动则命中；发射后目标横移 40px 则擦身而过。
+# The same projectile hits a still target and misses one that steps 40 px aside after launch.
 func _test_projectile_lateral_dodge() -> void:
 	for dodge in [false, true]:
 		var sim = _new_sim(4, _quiet)
@@ -811,7 +639,7 @@ func _test_projectile_lateral_dodge() -> void:
 		_drain(sim)
 		var evs: Array = []
 		for i in 60:
-			# 只推进投射物，单位位置由测试控制
+			# Step only the projectile; the test owns the unit positions
 			o.position = Vector2(240.0 + (40.0 if dodge else 0.0), 270.0)
 			sim._update_projectiles()
 			evs.append_array(_drain(sim))
@@ -829,7 +657,7 @@ func _test_projectile_lateral_dodge() -> void:
 
 
 func _test_projectile_collisions() -> void:
-	# 木桶：目标在落地木桶正后方，投射物撞木桶结束并对木桶造成伤害（不伤目标）
+	# A landed barrel in front of the target stops the projectile and takes the damage
 	var sim = _new_sim(6, _quiet)
 	_settle(sim)
 	var p = sim.get_active_unit("player")
@@ -854,7 +682,7 @@ func _test_projectile_collisions() -> void:
 	_check(_find(evs, "damage").is_empty(), "no unit damage through barrel")
 	_check(_find(evs, "barrel_damaged", {"barrel_id": "barrel_99", "side": "player", "source_id": p.id}).size() == 1, "barrel damaged by projectile")
 	_check(is_equal_approx(float(sim.get_side_state("player")["draw_progress"]), draw_before), "barrel damage gives no draw progress")
-	# 预警中的木桶不挡投射物
+	# A telegraphed barrel does not block projectiles
 	var simw = _new_sim(6, _quiet)
 	_settle(simw)
 	p = simw.get_active_unit("player")
@@ -872,7 +700,7 @@ func _test_projectile_collisions() -> void:
 			break
 	ended = _find(evs, "projectile_ended")
 	_check(ended.size() == 1 and String(ended[0]["reason"]) == "unit", "warning barrel does not block projectiles")
-	# 射程：目标被拉远后飞到 range × max_travel_factor 消失
+	# Once the target is pulled away, the projectile vanishes at range * max_travel_factor
 	var sim2 = _new_sim(6, _quiet)
 	_settle(sim2)
 	p = sim2.get_active_unit("player")
@@ -894,7 +722,7 @@ func _test_projectile_collisions() -> void:
 	if _check(ended.size() == 1 and String(ended[0]["reason"]) == "range", "projectile expires by range"):
 		var dist: float = Vector2(ended[0]["position"]).distance_to(from)
 		_check(absf(dist - max_travel) < 1.0, "travel distance %.1f ~ %.1f" % [dist, max_travel])
-	# 边界：贴边斜射出界
+	# A diagonal shot near the edge leaves the arena
 	var sim3 = _new_sim(6, _quiet)
 	_settle(sim3)
 	p = sim3.get_active_unit("player")
@@ -915,7 +743,7 @@ func _test_projectile_collisions() -> void:
 		_check(bp.x <= 0.5 or bp.y <= 0.5, "ends on the boundary (%s)" % bp)
 
 
-# 目标下场不再取消投射物；入场中的替补不可被打，投射物继续飞。
+# A target that leaves does not cancel the projectile, and an entering replacement cannot be hit.
 func _test_projectile_target_swap() -> void:
 	var sim = _new_sim(4, _quiet)
 	_settle(sim)
@@ -954,7 +782,7 @@ func _test_projectile_aim_lead() -> void:
 	_check(Vector2(proj["velocity"]).x > 0.0, "direction leads to the right")
 
 
-# 整场下来：投射物有中有空，闪避可被观察到（统计口径与平衡统计一致）。
+# Over whole matches some projectiles hit and some miss, so dodging is observable.
 func _test_ai_dodge_rate() -> void:
 	var launched := 0
 	var hits := 0
@@ -970,7 +798,7 @@ func _test_ai_dodge_rate() -> void:
 					"projectile_ended":
 						if bool(ev["hit"]):
 							hits += 1
-			# 有敌方投射物飞来时单位在横向移动
+			# Units move sideways while an enemy projectile approaches
 			for side in ["player", "opponent"]:
 				var u = sim.get_active_unit(side)
 				if u == null or u.velocity.length() < 1.0:
@@ -1022,7 +850,8 @@ func _test_ai_flees_telegraph() -> void:
 	var o = sim.get_active_unit("opponent")    # charmander
 	p.position = Vector2(240, 380)
 	o.position = Vector2(240, 180)
-	# 对手朝玩家施放直线绝招：区域固定、施放者不动、玩家移出区域
+	# The opponent aims a line signature at the player: the area is fixed, the caster stays and the
+	# player leaves
 	var tele: Dictionary = sim.start_signature(o, o.signature_move_id, p.position)
 	var caster_pos: Vector2 = o.position
 	var center: Vector2 = tele["center"]
@@ -1043,7 +872,8 @@ func _test_ai_flees_telegraph() -> void:
 	if _check(resolved.size() == 1, "signature resolved"):
 		_check((resolved[0]["hit_ids"] as Array).is_empty(), "player escaped the telegraph")
 	_check(_find(evs, "ai_state_changed", {"unit_id": p.id, "state": "retreating"}).size() >= 1, "player retreats out of zone")
-	# ab3a2e8（大招模式）起 channel / laser / quake 模式在结算后继续引导（追加脉冲），模式结束后才离开 channeling
+	# Channel, laser and quake patterns keep pulsing after the first resolve, so channeling ends
+	# later
 	var pattern := String(sim.config.move(o.signature_move_id).get("ultimate_pattern", ""))
 	if ["channel", "laser", "quake"].has(pattern):
 		_check(o.state == "channeling", "caster keeps channeling during the %s pattern" % pattern)
@@ -1055,11 +885,11 @@ func _test_ai_flees_telegraph() -> void:
 	_check(o.state != "channeling", "caster leaves channeling after the ultimate ends")
 
 
-# 无障碍后的连续走位：统计每个在场单位相邻两 tick 的位移方向变化。
-# - 移动态（approaching / retreating / seeking）之间、两 tick 速度都不低时，方向突变（> SHARP_TURN_DEG）比例极低；
-#   出手、施法、闪避起步等决策时刻会先停下（速度≈0），不计入。
-# - 原地抖动：1 秒窗口内路程不小但净位移极小（来回抖）的窗口比例极低。
-# - 单位只受地图边界约束，不会长期贴边原地不动地"推墙"。
+# Tracks how each active unit's step direction changes from tick to tick:
+# - between movement states at real speed, sharp turns (above SHARP_TURN_DEG) must stay very rare;
+# stops for attacking, casting or starting a dodge are excluded;
+# - 1 s windows with a long path but almost no net movement (jitter) must stay very rare;
+# - only the arena edge limits a unit, and it must not push against that edge for long.
 func _test_smooth_movement() -> void:
 	var pairs := 0
 	var sharp := 0
@@ -1080,7 +910,7 @@ func _test_smooth_movement() -> void:
 			_drain(sim)
 			for u in sim.all_on_field_units():
 				var pv = prev.get(u.id)
-				# v7：个性强制位移（击退 / 侧移突进）是刻意的爆发，不是转向，排除在突变统计之外
+				# Knockback and identity dashes are deliberate bursts, not turns
 				var forced: bool = bool(forced_pre.get(u.id, false)) or sim.identity.is_displaced(u)
 				var moving_now: bool = MOVE_STATES.has(u.state) and u.velocity.length() > MIN_MOVE_SPEED and not forced
 				if moving_now:
@@ -1156,12 +986,12 @@ func _test_determinism() -> void:
 	_check(a["final"] == b["final"] and a["hands"] == b["hands"] and is_equal_approx(float(a["time"]), float(b["time"])), "same seed -> identical final state")
 	var c := _play(8, true)
 	_check(c["log"] != a["log"], "different seed -> different sequence")
-	# 服务端形态：主种子 + 每方独立 draw seed，同输入同样逐事件一致
+	# As on the server: a main seed plus a draw seed per side must replay event by event
 	var seeds := {"player": 0x5eed_0001_dead_beef, "opponent": -0x0123_4567_89ab_cdef}
 	var d1 := _play(7, true, seeds)
 	var d2 := _play(7, true, seeds.duplicate())
 	_check(d1["log"] == d2["log"] and d1["final"] == d2["final"] and d1["hands"] == d2["hands"], "same seed + same draw_seeds -> identical event sequence and hands")
-	# 8567ac4 起四个行动常驻、不再抽牌：抽牌流不再被消耗，显式 draw_seeds 不改变对局
+	# Hands are fixed, so draw seeds no longer change a match
 	_check(d1["log"] == a["log"] and d1["hands"] == a["hands"], "explicit draw_seeds leave the match unchanged (no draws since fixed actions)")
 	var s1 = BattleSim.new(_cfg(), 9)
 	var s2 = BattleSim.new(_cfg(), 9)
@@ -1180,7 +1010,7 @@ func _test_determinism() -> void:
 	_check(l1 == l2, "advance() and step() give identical events for same tick count")
 
 
-# 无输入、双方战术 AI 都开：对战一定在时限内结束。
+# With no input and tactics AI on both sides, a match always ends within the time limit.
 func _test_match_always_ends() -> void:
 	var limit: float = float(_base["sim"]["match_time_limit"])
 	for s in range(1, 6):
@@ -1191,8 +1021,7 @@ func _test_match_always_ends() -> void:
 		_check(["player", "opponent", "draw"].has(sim.winner) and ["knockout", "time_limit"].has(sim.end_reason), "seed %d result fields" % (100 + s))
 
 
-
-# 换人时敌方单位站在出生点上：新单位就近避开，入场当 tick 不重叠。
+# A unit swapped in while an enemy stands on its spawn point enters nearby without overlapping.
 func _test_swap_in_avoids_occupied_spawn() -> void:
 	var sim = _new_sim(7)
 	var enemy = sim.units[String(sim.active["opponent"])]
@@ -1209,7 +1038,7 @@ func _test_swap_in_avoids_occupied_spawn() -> void:
 	_check(d >= u.radius + enemy.radius - 0.01, "swapped-in unit clears occupied spawn (dist %.2f, min %.2f)" % [d, u.radius + enemy.radius])
 	_check(u.position.distance_to(spawn) <= u.radius * 2.0 + 0.01, "nudged spawn stays near the spawn point")
 	_check(enemy.position == spawn, "enemy on the spawn point is not moved")
-	# 出生点空着时位置不变
+	# A free spawn point is used as is
 	var sim2 = _new_sim(7)
 	var in2 := ""
 	for uid in sim2.teams["player"]:
@@ -1220,8 +1049,8 @@ func _test_swap_in_avoids_occupied_spawn() -> void:
 	_check(sim2.units[in2].position == sim2.arena.clamp_to_bounds(sim2.arena.spawn_point("player"), sim2.units[in2].radius), "free spawn point unchanged")
 
 
-# N2：抽牌流与公开流隔离。双方都不出牌时，改变一方 draw seed 只改变该方手牌；
-# 公开流（单位位置 / 速度、伤害序列、对另一方可见的快照与事件）逐 tick 完全一致。
+# The draw stream is separate from the public stream: changing one side's draw seed leaves
+# positions, speeds, damage and everything the other side can see identical on every tick.
 func _test_draw_stream_isolation() -> void:
 	var seeds_a := {"player": 1001, "opponent": 2002}
 	var seeds_b := {"player": 1001, "opponent": 3003}
@@ -1234,24 +1063,24 @@ func _test_draw_stream_isolation() -> void:
 	_check(a["player_view"] == b["player_view"], "player-view snapshot identical every tick (incl. player hand and opponent hand_count)")
 	_check(a["public_events"] == b["public_events"], "public events identical (opponent card contents stripped)")
 	_check(a["player_draws"] == b["player_draws"], "player draws unchanged")
-	# 8567ac4 起不再抽牌：draw seed 对手牌没有可观察的影响（隔离仍由下方 derive_seed / draw_rng 检查覆盖）
+	# With fixed hands a draw seed has no visible effect; derive_seed and draw_rng are checked below
 	_check(a["opponent_draws"] == b["opponent_draws"], "opponent draw seed has no observable effect on cards (no draws)")
 	_check((a["opponent_draws"] as Array).size() == (b["opponent_draws"] as Array).size(), "opponent draw count unchanged (only contents differ)")
-	# 改 player 的 draw seed：对称
+	# The same for the player's draw seed
 	var c := _run_public_trace(11, {"player": 4004, "opponent": 2002})
 	_check(c["damage"] == a["damage"] and c["motion"] == a["motion"], "player draw seed does not touch public stream")
 	_check(c["opponent_view"] == a["opponent_view"], "opponent-view snapshot identical every tick")
 	_check(c["player_draws"] == a["player_draws"] and c["opponent_draws"] == a["opponent_draws"], "player draw seed has no observable effect on cards (no draws)")
-	# 缺省 draw_seeds（从主种子派生）与显式传入共用同一公开流
+	# Seeds derived from the main seed use the same public stream as explicit ones
 	var d := _run_public_trace(11, {})
 	_check(d["damage"] == a["damage"] and d["motion"] == a["motion"], "public stream depends only on master seed")
 	var derived = BattleSim.new(_cfg(), 11)
 	var explicit = BattleSim.new(_cfg(), 11, seeds_a)
 	_check(derived.draw_rng["player"].seed != explicit.draw_rng["player"].seed and derived.draw_rng["opponent"].seed != explicit.draw_rng["opponent"].seed, "derived draw seeds differ from explicit ones")
-	# 只传一方：另一方从主种子派生
+	# With one explicit seed, the other side derives its own
 	var e := _run_public_trace(11, {"opponent": 2002})
 	_check(e["player_draws"] == d["player_draws"] and e["opponent_draws"] == a["opponent_draws"], "partial draw_seeds: missing side falls back to master derivation")
-	# 派生函数：确定性、域分隔
+	# Derivation is deterministic and separates domains
 	var pub: int = BattleSim.derive_seed(11, "public")
 	_check(pub == BattleSim.derive_seed(11, "public"), "derive_seed deterministic")
 	_check(pub != 11 and pub != BattleSim.derive_seed(11, "draw:player") and BattleSim.derive_seed(11, "draw:player") != BattleSim.derive_seed(11, "draw:opponent"), "derive_seed separates domains")
@@ -1261,9 +1090,8 @@ func _test_draw_stream_isolation() -> void:
 	_check(sim.draw_rng["opponent"].seed == BattleSim.derive_seed(2002, "draw:opponent") and sim.draw_rng["opponent"].seed != sim.rng.seed, "draw rng seeded from injected seed, independent of public seed")
 
 
-# 双方战术关闭（不出牌），跑 90 秒，记录公开量与双方抽牌。
-# HP 放大到不会倒地：v3 的废牌回收（队员全倒 → 换人 / 伙伴牌回收并返还抽牌进度）会让"手牌张数"这一公开量
-# 依赖手牌内容，属于设计上公开的后果；这里排除它，只验证随机流本身的隔离。
+# Runs 90 s without tactics and records public values and draws. HP is raised so nobody faints:
+# recycling cards after a faint changes the public hand count by design and would hide the result.
 func _run_public_trace(rng_seed: int, draw_seeds: Dictionary) -> Dictionary:
 	var sim = BattleSim.new(_cfg(func(d: Dictionary) -> void:
 		for cid in d["creatures"]:
@@ -1300,7 +1128,7 @@ func _run_public_trace(rng_seed: int, draw_seeds: Dictionary) -> Dictionary:
 	return out
 
 
-# 快照与 load_snapshot 不含任何 RNG 状态或种子；镜像加载快照后自身 RNG 不被改写。
+# Snapshots carry no RNG state or seed, and loading one leaves the mirror's own RNG alone.
 func _test_snapshot_no_rng() -> void:
 	var sim = BattleSim.new(_cfg(), 31337, {"player": 77, "opponent": 88})
 	for i in 600:
@@ -1321,7 +1149,7 @@ func _test_snapshot_no_rng() -> void:
 	_check(mirror.rng.state != sim.rng.state, "mirror does not inherit server rng state")
 
 
-# 契约字段名白名单：v5 的 random_hand_count（随机普通牌张数，不是随机数状态）。
+# Allowed field name: a count of cards, not RNG state.
 const RNG_SCAN_ALLOWED := ["random_hand_count"]
 
 
@@ -1334,7 +1162,8 @@ func _scan_for_rng(v: Variant, path: String, bad: Array, cfg = null) -> void:
 				var key := str(k).to_lower()
 				if RNG_SCAN_ALLOWED.has(key):
 					continue
-				# 招式 / 状态 id 作键（如 move_cooldowns 里的 canon_bullet_seed、statuses 里的 seeded）不是随机状态字段名
+				# Move and status ids used as keys, such as canon_bullet_seed or seeded, are not RNG
+				# fields
 				var is_config_id: bool = cfg != null and (not cfg.move(str(k)).is_empty() or not cfg.status_def(str(k)).is_empty())
 				if not is_config_id and (key.contains("rng") or key.contains("seed") or key.contains("random")):
 					bad.append("%s.%s" % [path, k])

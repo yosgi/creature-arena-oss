@@ -1,6 +1,7 @@
 extends SceneTree
 
-# 第二批：接敌时间不吃掉速攻输出窗口，自我增益的准备时间应与实际接敌相符。
+# Closing in must not use up a speedster's damage window, and a self buff must be timed for real
+# contact.
 const BC := preload("res://scripts/battle/battle_config.gd")
 const BS := preload("res://scripts/battle/battle_sim.gd")
 const UA := preload("res://scripts/battle/unit_ai.gd")
@@ -51,7 +52,7 @@ func _test_approach_and_attack_window() -> void:
 	var ai := UA.new()
 	var prof := RT.profile(sim, me)
 	ai.roles._begin_speedster_commit(sim, me, enemy, prof)
-	# 仍在接敌，已超过原有两秒窗口，但还在有界的追击预算内。
+	# Still closing in past two seconds, but within the bounded chase budget.
 	sim.tick += 90
 	var intent: Dictionary = ai.roles._speedster(sim, me, ai, enemy, prof)
 	check(intent.get("mode") == "flank_commit", "distant speedster continues approaching beyond the old two-second window")
@@ -60,7 +61,7 @@ func _test_approach_and_attack_window() -> void:
 	check(ai._try_attack(sim, me, ai._target_info(sim, enemy.id)), "speedster starts its actual melee attack")
 	check(bool(ai.roles._m(me)["commit_attacked"]), "real attack starts the commitment window")
 	check(float(ai.roles._m(me)["commit_until"] - sim.tick) / sim.tick_rate > me.action_cooldown, "window leaves room for the next normal attack opportunity")
-	# 无法接敌时仍会结束追击，不追着不可命中的目标永久锁在切入。
+	# When contact is impossible the chase still ends instead of locking on forever.
 	var blocked = duel("weedle")
 	var b = blocked.get_active_unit("player")
 	var e = blocked.get_active_unit("opponent")
@@ -96,7 +97,7 @@ func _test_natural_speedster_cycle() -> void:
 	var sim = duel("weedle")
 	var me = sim.get_active_unit("player")
 	var enemy = sim.get_active_unit("opponent")
-	# 固定耐久靶只验证接敌循环，胜率由真实编队/冒险样本另测。
+	# A durable dummy checks only the engagement loop; other suites measure win rates.
 	me.hp = 10000
 	me.max_hp = 10000
 	enemy.hp = 10000

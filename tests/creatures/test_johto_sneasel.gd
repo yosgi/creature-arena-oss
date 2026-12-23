@@ -1,14 +1,4 @@
-extends SceneTree
-
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-
-var failures := 0
-
-func check(ok: bool, why: String) -> void:
-	if not ok:
-		failures += 1
-		printerr("FAIL: ", why)
+extends "res://tests/support/creature_suite.gd"
 
 
 func _duel(cfg):
@@ -58,9 +48,7 @@ func _initialize() -> void:
 	check(not rival.has_status("attack_up_2") and not rival.has_status("speed_up_2") and rival.has_shield(), "Snatch removes positive stat stages and preserves the shield")
 	check(flanker.has_status("partner_speed") and not sim.get_active_unit("player").has_status("partner_speed"), "Snatch speeds the partner only")
 	_check_axel(cfg)
-	if failures == 0:
-		print("PASS test_johto_sneasel")
-	quit(failures)
+	finish("test_johto_sneasel")
 
 
 func _check_axel(cfg) -> void:

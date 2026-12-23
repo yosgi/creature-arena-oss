@@ -1,18 +1,10 @@
 extends SceneTree
 
-# 协议 v5 双人合作随机挑战（房间客户端，docs/v6_contract.md 第 7 节）的 headless 测试（假传输 / 假 API / 假进度服务，不依赖真实服务器）：
-# - 模式入口三项（1v1 好友对战 / 2v2 四人对战 / 双人合作挑战）；服务器协议 < 5 时合作入口禁用并说明，app 不进入难度页。
-# - 难度页：简单 / 普通 / 困难三个大按钮（品质 +0/+1/+2、"难度越高稀有蛋机会越高"），touch_list 登记；没有资格检查 / 前置文案；
-#   选难度建房带 {difficulty, team}；加入带本机队伍。
-# - 大厅：难度、"随机对手"（开战前 AI 席位无阵容）→ 开战后本场 NPC / 地形 / AI 阵容；ready 只带 ready；
-#   房主大厅内改难度（set_difficulty；被拒提示），队友看不到改难度按钮；大厅按钮全部登记 touch_list（U-1）。
-# - 结算：start 的 claim_token 以 {room_id, battle_id, seat, difficulty, claim_token} 交给进度服务暂存；
-#   coop_result → settle_coop(result + claim_token)（是否发奖只由进度服务决定）→ 写入成功后展示"孵蛋进度 x/3"/ 蛋 → ack → 删除暂存；
-#   写入失败可重试（不 ack）；败北 / 断线判负 / 中止也交给进度服务记录并 ack；1v1 / 2v2 不调用 settle_coop；
-#   启动补领 + 成为存档写者时补领；404 太旧放弃 / 新的保留；claim_token 不出现在 URL / 日志 / sessionStorage / 恢复票据 / WS 消息。
-# - 战斗：合作条（难度 + 遭遇 + AI 名称）、奖励面板；本席位全灭 → "队友仍在作战"横幅；match_seq 换局清除上一局凭据、换新遭遇。
-# - 错误码 invalid_difficulty / not_host / mode_unavailable 等都有中英文案（不显示原始码）。
-# 运行：godot --headless --path . -s res://tests/app/test_app_coop.gd
+# The co-op adventure in the client (docs/v6_contract.md, section 7), with fake transport, API and
+# progress service. Covers the mode entry and its protocol requirement, difficulty page, lobby,
+# local lane, battle, results and repeated adventures. Rewards go through the progress service: the
+# claim token is stored, settled, acknowledged and only then removed. It never appears in a URL,
+# log, sessionStorage, resume ticket or WebSocket message.
 
 const Serde := preload("res://scripts/net/serde.gd")
 const AppSettings := preload("res://scripts/app/app_settings.gd")
@@ -33,7 +25,7 @@ const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const TeamPickerScreen := preload("res://scripts/app/team_picker_screen.gd")
 
 const NOW := 1_800_000_000.0
-# v7：房间协议 6（合作入口门槛 COOP_MIN_PROTOCOL 仍为 5）
+# Room protocol; co-op itself needs at least COOP_MIN_PROTOCOL
 const PROTO := 6
 const INVITE := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 const TICKET := "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
@@ -115,7 +107,7 @@ class FakeApi extends RefCounted:
 	var result: Dictionary = {}
 	var create_extra: Array = []
 	var join_teams: Array = []
-	var coop_results: Dictionary = {}   # claim_token -> 响应
+	var coop_results: Dictionary = {}  # claim_token -> response
 	var ack_result: Dictionary = {"ok": true, "status": 200, "error": "", "message": "", "data": {"acked": true}}
 	var acks: Array = []
 	var fetches: Array = []
@@ -198,7 +190,8 @@ class FakeBridge extends RefCounted:
 		share_finished.emit(false)
 
 
-# 进度服务替身（形状同 docs/v6_contract.md 第 5 节）：暂存凭据、settle_coop（只在 A 胜 + knockout / time_limit + rewardable + 合法难度时发奖）
+# Progress service stand-in (docs/v6_contract.md, section 5): stores claims, and settle_coop rewards
+# only a rewardable win of team A by knockout or time_limit at a valid difficulty.
 class FakeProgress extends RefCounted:
 	var team: Array = ["bulbasaur", "charmander", "squirtle"]
 	var settle_calls: Array = []
@@ -212,7 +205,7 @@ class FakeProgress extends RefCounted:
 	var writer := true
 	var polls := 0
 	var online_team: Array = []
-	var content = null   # 在线编队页（team_picker_screen）需要内容目录；按需加载
+	var content = null  # the online team page needs a content index; loaded on demand
 
 	func get_team() -> Array:
 		return team.duplicate()
@@ -420,8 +413,6 @@ func _finish() -> void:
 		quit(1)
 
 
-# ---------------------------------------------------------------- 辅助
-
 func _new_fake_socket() -> RefCounted:
 	var socket = BattleSocket.new()
 	socket.backoff_jitter = 0.0
@@ -459,8 +450,8 @@ func _err(code: String, status: int = 0) -> Dictionary:
 	return {"ok": false, "status": status, "error": code, "message": "", "data": {}}
 
 
-# 合作 RoomState（协议 v5）：真人 s0 / s1（A 队）+ AI 伪席位 b1 / b2（bot: true）。
-# 开战前 encounter 为 null、AI roster 为 [] / profile ""；started 时为本场遭遇与阵容
+# Co-op RoomState: players s0 and s1 on team A, AI seats b1 and b2 with bot: true. Before the start
+# the encounter is null and the AI rosters are empty; started fills them in.
 func _coop_room(state: String, extra_seats: Dictionary = {}, extra: Dictionary = {}, started: bool = false) -> Dictionary:
 	var waiting := state == "waiting_for_guest"
 	var seats := {
@@ -499,7 +490,7 @@ func _start_msg(seq: int = 1, battle_id: String = "bat1", token: String = CLAIM,
 		"battle_id": battle_id, "claim_token": token, "difficulty": "normal", "encounter": encounter.duplicate()}
 
 
-# 合作房主进入对战（mock 镜像），返回会话
+# Puts the co-op host into a battle on a mock mirror and returns the session.
 func _coop_host_in_battle(api: FakeApi, bridge: FakeBridge, progress) -> RefCounted:
 	api.result = _create_ok()
 	var remote := _make_remote(api, bridge, progress)
@@ -534,7 +525,7 @@ func _row_text(screen, seat: String, part: String) -> String:
 	return (screen.seat_rows[seat][part] as Label).text
 
 
-# ---------------------------------------------------------------- 请求体 / 设置
+# --- Request bodies and settings
 
 func _test_api_bodies() -> void:
 	var body := RoomApi.build_create_body(PROTO, "coop_pve", {"difficulty": "hard", "team": TEAM.duplicate()})
@@ -548,10 +539,10 @@ func _test_api_bodies() -> void:
 	_check(AppSettings.normalize_coop_team(["a", "b", "a"]).is_empty() and AppSettings.normalize_coop_team(["a", "b"]).is_empty() and AppSettings.normalize_coop_team(TEAM) == TEAM, "coop team: 3 distinct ids")
 	_check(AppSettings.side_for_seat("s1", "coop_pve") == "a2" and AppSettings.team_for_seat("s1", "coop_pve") == "A", "coop s1 -> a2 / A (not b1)")
 	_check(AppSettings.claim_token_of(CLAIM) == CLAIM and AppSettings.claim_token_of("bad token!") == "" and AppSettings.claim_token_of(5) == "", "claim token shape check")
-	# v4 服务端（protocol_version 4）的响应 → version_mismatch
+	# An answer from protocol 4 gives version_mismatch
 	var v4 := RoomApi.parse_response(HTTPRequest.RESULT_SUCCESS, 201, JSON.stringify({"room_id": "r", "protocol_version": 4}).to_utf8_buffer(), PROTO)
 	_check(not bool(v4["ok"]) and str(v4["error"]) == "version_mismatch", "v4 server response -> version_mismatch")
-	# set_difficulty 意图的线上格式
+	# Wire format of the set_difficulty intent
 	transports.clear()
 	var sock = _new_fake_socket()
 	sock.open("wss://arena.test/ws", "rc", "sess", PROTO)
@@ -567,7 +558,7 @@ func _test_api_bodies() -> void:
 	sock.close()
 
 
-# ---------------------------------------------------------------- 模式入口 / 版本门槛
+# --- Mode entry and version gate
 
 func _test_mode_entries() -> void:
 	var screen = RoomScreen.new()
@@ -622,7 +613,7 @@ func _test_version_gating() -> void:
 	await process_frame
 
 
-# ---------------------------------------------------------------- 难度页
+# --- Difficulty page
 
 func _test_difficulty_page() -> void:
 	var p := FakeProgress.new()
@@ -659,12 +650,12 @@ func _test_difficulty_page() -> void:
 	screen.coop_create_button.pressed.emit()
 	screen.coop_back_button.pressed.emit()
 	_check(picked == ["hard"] and back[0] == 1, "difficulty pick / back signals")
-	# 队伍不完整 → 全部禁用并说明
+	# An incomplete team disables everything and says why
 	p.team = ["bulbasaur"]
 	screen.refresh()
 	_check(screen.coop_create_button.disabled and screen.coop_team_label.text == Loc.t("room.coop.reason.team_invalid"), "invalid local team blocks creation")
 	screen.queue_free()
-	# 无进度服务
+	# Without a progress service
 	var s3 = RoomScreen.new()
 	s3.setup(null, FakeBridge.new())
 	s3.setup_coop_select(null)
@@ -695,13 +686,13 @@ func _test_create_coop_from_app() -> void:
 	_check(api.calls == [["create", "coop_pve"]], "create request mode coop_pve")
 	_check(api.create_extra.size() == 1 and api.create_extra[0] == {"difficulty": "hard", "team": TEAM}, "create carries difficulty + local team (%s)" % [api.create_extra])
 	_check(app.session != null and app.session.is_coop() and app.session.get_difficulty() == "hard" and app.session.viewer_side == "a1", "coop session as a1, hard")
-	# 返回难度页 → 模式选择
+	# Back from the difficulty page to the mode choice
 	app.show_coop_select()
 	await process_frame
 	app.screen.coop_back_button.pressed.emit()
 	await process_frame
 	_check(app.screen.get_script() == RoomScreen and app.screen.mode_box.visible, "difficulty page back -> mode select")
-	# 建房错误：错误页"重新开房" → 合作难度页
+	# "New room" on the error page returns to the co-op difficulty page
 	api.result = _err("invalid_difficulty", 400)
 	app.start_create_coop("normal")
 	await process_frame
@@ -711,7 +702,7 @@ func _test_create_coop_from_app() -> void:
 	_check(app.session == null and app.screen.coop_box.visible, "recreate -> difficulty page")
 	app.queue_free()
 	await process_frame
-	# 邀请链接加入：带本机队伍
+	# Joining by link sends the local team
 	var b2 := FakeBridge.new()
 	b2.path = "/join/" + INVITE
 	var api2 := FakeApi.new()
@@ -723,7 +714,7 @@ func _test_create_coop_from_app() -> void:
 	await process_frame
 
 
-# ---------------------------------------------------------------- 大厅
+# --- Lobby
 
 func _test_lobby_host_view() -> void:
 	var api := FakeApi.new()
@@ -777,7 +768,8 @@ func _test_lobby_host_view() -> void:
 	await process_frame
 	_check(screen.coop_enc_label.text == Loc.t("room.coop.encounter_random") and col.size.y <= 1280.0, "coop lobby in Chinese (%s / %s)" % [screen.coop_enc_label.text, col.size])
 	Loc.set_locale("en")
-	# 开战：RoomState 带本场遭遇与 AI 阵容 → 大厅（重连时可见）显示 NPC / 地形 / 阵容
+	# At the start RoomState carries the encounter and AI teams, which the lobby shows after a
+	# reconnect
 	_push({"t": "room", "room": _coop_room("playing", {}, {}, true)}, remote)
 	await process_frame
 	_check(remote.has_encounter() and remote.get_encounter() == ENCOUNTER, "encounter from RoomState (%s)" % [remote.get_encounter()])
@@ -790,10 +782,10 @@ func _test_lobby_host_view() -> void:
 	for s in info.get("seats", []):
 		sides.append(str((s as Dictionary)["side"]))
 	_check(str(info.get("mode", "")) == "2v2" and sides == ["a1", "a2", "b1", "b2"], "mirror match: a1 a2 b1 b2 (%s)" % [sides])
-	# 重赛前 RoomState.encounter 回到 null → 再次显示随机对手
+	# Before a rematch the encounter is null again, so it says random opponents
 	_push({"t": "room", "room": _coop_room("finished")}, remote)
 	_check(not remote.has_encounter(), "encounter cleared when the server says null")
-	# 畸形遭遇不显示原样字符串
+	# A malformed encounter never shows raw strings
 	_push({"t": "room", "room": _coop_room("both_joined", {}, {"encounter": {"template_id": 5, "npc_name_key": "evil.key", "terrain": "lava"}})}, remote)
 	_check(not remote.has_encounter(), "malformed encounter ignored")
 	screen.queue_free()
@@ -822,16 +814,16 @@ func _test_lobby_change_difficulty() -> void:
 	await process_frame
 	_check(remote.get_difficulty() == "hard" and remote.difficulty_pending == "" and screen.coop_diff_label.text.contains(Loc.t("room.coop.difficulty.hard")), "new difficulty from RoomState")
 	_check(not remote.is_my_ready() and screen.ready_button.text == Loc.t("room.ready"), "ready cleared after the change")
-	# 被拒（倒计时已结束等）→ 提示
+	# A refusal, for example after the countdown, shows a hint
 	(screen.lobby_diff_buttons["easy"] as Button).pressed.emit()
 	var sd2 := _cur().sent_of_type("set_difficulty")
 	_push({"t": "ack", "seq": int(sd2[-1]["seq"]), "ok": false, "reason": "invalid_state"}, remote)
 	await process_frame
 	_check(remote.get_difficulty() == "hard" and screen.coop_change_label.text == Loc.t("room.coop.difficulty_failed.invalid_state"), "rejected change explained (%s)" % screen.coop_change_label.text)
-	# 倒计时中仍可改（服务端取消倒计时）
+	# It can still change during the countdown, which the server then cancels
 	_push({"t": "room", "room": _coop_room("countdown", {}, {"difficulty": "hard", "countdown_left": 2.0})}, remote)
 	_check(remote.can_change_difficulty(), "can change during countdown")
-	# 断线：未送达 → 立即提示
+	# Offline: not delivered, so the hint comes at once
 	var rejected: Array = []
 	remote.difficulty_change_rejected.connect(func(r: String) -> void: rejected.append(r))
 	_cur().ready_state = 3
@@ -875,7 +867,7 @@ func _test_ready_plain() -> void:
 	_check(remote.set_ready(true), "coop ready without progress service")
 	var rd := _cur().sent_of_type("ready")
 	_check(rd.size() == 1 and (rd[0] as Dictionary).keys().size() == 3 and bool(rd[0]["ready"]), "ready message is just {t, seq, ready} (%s)" % [rd])
-	# 1v1 的 ready 不变
+	# The 1v1 ready message is unchanged
 	var api1 := FakeApi.new()
 	api1.result = _ok({"room_id": "r1", "mode": "1v1", "seat": "s0", "side": "player", "team": "A", "session_token": "t", "resume_ticket": TICKET, "ws_url": "ws://h"})
 	var r1 := _make_remote(api1, FakeBridge.new(), FakeProgress.new())
@@ -886,7 +878,7 @@ func _test_ready_plain() -> void:
 	_check(_cur().sent_of_type("ready").size() == 1 and not r1.change_difficulty("hard"), "1v1 ready unchanged, no difficulty change")
 
 
-# ---------------------------------------------------------------- 结算
+# --- Settlement
 
 func _test_coop_result_settles_once() -> void:
 	var api := FakeApi.new()
@@ -901,10 +893,10 @@ func _test_coop_result_settles_once() -> void:
 	_check(str(remote.coop_claims.state) == "settled" and changes[0] >= 1, "state settled after save")
 	_check(remote.get_coop_reward_text() == Loc.t("room.coop.reward.settled", {"items": Loc.t("room.coop.reward.progress", {"marks": 1, "total": 3, "left": 2})}), "egg progress 1/3 shown (%s)" % remote.get_coop_reward_text())
 	_check(api.acks == [CLAIM] and p.dropped == [CLAIM], "ack after settle, stash removed")
-	# 重复收到（重连补发）：不再结算、不再 ack
+	# A repeat after a reconnect is neither settled nor acknowledged again
 	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, remote)
 	_check(p.settle_calls.size() == 1 and api.acks.size() == 1, "duplicate coop_result settles only once")
-	# 别的席位 / 别的房间的结果不处理
+	# Results of another seat or room are ignored
 	_push({"t": "coop_result", "result": _result("A", "knockout", "bat9", "s1"), "claim_token": CLAIM2}, remote)
 	_push({"t": "coop_result", "result": _result("A", "knockout", "bat8", "s0", {"room_id": "other"}), "claim_token": CLAIM2}, remote)
 	_check(p.settle_calls.size() == 1, "other seat / room results ignored")
@@ -923,7 +915,7 @@ func _test_settle_retry() -> void:
 	_check(remote.get_coop_reward_text() == Loc.t("room.coop.reward.retry"), "retry text")
 	remote.retry_coop_reward()
 	_check(p.settle_calls.size() == 2 and str(remote.coop_claims.state) == "settled" and api.acks == [CLAIM], "retry settles and acks")
-	# ack 失败：暂存保留（下次启动补领）
+	# A failed ack keeps the stored claim for the next start
 	var api2 := FakeApi.new()
 	api2.ack_result = _err("network_error")
 	var p2 := FakeProgress.new()
@@ -940,26 +932,28 @@ func _test_no_reward_results() -> void:
 		_push({"t": "coop_result", "result": _result(str(c[0]), str(c[1])), "claim_token": CLAIM}, remote)
 		_check(p.settle_calls.size() == 1 and p.marks == 0 and str(remote.coop_claims.state) == str(c[2]), "%s/%s -> progress records it, no mark, state %s (%s)" % [c[0], c[1], c[2], remote.coop_claims.state])
 		_check(api.acks == [CLAIM] and p.dropped == [CLAIM], "%s still acked" % c[1])
-	# rewardable false（A 胜但本席位没正常打完）→ 不计
+	# rewardable false (team A won but this seat did not finish properly) does not count
 	var api3 := FakeApi.new()
 	var p3 := FakeProgress.new()
 	var r3 := _coop_host_in_battle(api3, FakeBridge.new(), p3)
 	_push({"t": "coop_result", "result": _result("A", "knockout", "bat1", "s0", {"rewardable": false}), "claim_token": CLAIM}, r3)
 	_check(p3.marks == 0 and str(r3.coop_claims.state) == "ineligible" and r3.get_coop_reward_text() == Loc.t("room.coop.reward.ineligible"), "rewardable:false -> no mark")
-	# 非法难度：进度服务决定不发奖（客户端不替它判断）
+	# An invalid difficulty is refused by the progress service, not judged by the client
 	var api4 := FakeApi.new()
 	var p4 := FakeProgress.new()
 	var r4 := _coop_host_in_battle(api4, FakeBridge.new(), p4)
 	_push({"t": "coop_result", "result": _result("A", "knockout", "bat1", "s0", {"difficulty": "nightmare"}), "claim_token": CLAIM}, r4)
 	_check(p4.settle_calls.size() == 1 and p4.marks == 0 and str(r4.coop_claims.state) == "ineligible", "bad difficulty -> progress refuses, shown as not counted")
-	# 败北但写入失败（如另一标签页持有存档）：说明败北，不 ack（之后补领再写）
+	# Defeat with a failed write, as when another tab owns the save: show the defeat and do not ack
+	# yet
 	var api5 := FakeApi.new()
 	var p5 := FakeProgress.new()
 	p5.settle_fail = 1
 	var r5 := _coop_host_in_battle(api5, FakeBridge.new(), p5)
 	_push({"t": "coop_result", "result": _result("B", "knockout"), "claim_token": CLAIM}, r5)
 	_check(str(r5.coop_claims.state) == "lost" and api5.acks.is_empty() and p5.pending.size() == 1, "lost + write failure -> no ack, claim kept")
-	# 没有进度服务：胜利 → 不可用（不 ack）；败北 → 说明并 ack
+	# Without a progress service a win is unavailable and not acknowledged; a defeat is shown and
+	# acknowledged
 	var api6 := FakeApi.new()
 	var r6 := _coop_host_in_battle(api6, FakeBridge.new(), null)
 	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, r6)
@@ -1014,7 +1008,8 @@ func _test_startup_reclaim() -> void:
 	_check(menu.get_script() == MenuScreen and menu.coop_notice_label.visible and menu.coop_notice_label.text == Loc.t("menu.coop_reclaimed", {"count": 1}), "menu shows reclaim notice")
 	app.queue_free()
 	await process_frame
-	# 404 但凭据很新（对战中刷新，结果尚未产生）→ 保留；已结算（上次 ack 失败）→ 只 ack，不再取回 / 结算
+	# A 404 for a fresh claim keeps it, since the result may not exist yet. A settled claim is only
+	# acknowledged again
 	var p3 := FakeProgress.new()
 	p3.pending = [{"claim_token": CLAIM, "created_at_utc": AppSettings.utc_iso(NOW - 60.0), "settled": false},
 		{"claim_token": CLAIM2, "created_at_utc": AppSettings.utc_iso(NOW - 60.0), "settled": true}]
@@ -1028,7 +1023,7 @@ func _test_startup_reclaim() -> void:
 	_check(p3.pending.size() == 1 and str(p3.pending[0]["claim_token"]) == CLAIM, "fresh 404 claim kept for a later retry")
 	app3.queue_free()
 	await process_frame
-	# 网络不可达：保留，提示稍后再试
+	# Network unreachable: keep it and suggest trying later
 	var p2 := FakeProgress.new()
 	p2.pending = [{"claim_token": CLAIM, "room_id": "rc", "battle_id": "bat1", "seat": "s0", "difficulty": "normal"}]
 	var api2 := FakeApi.new()
@@ -1039,7 +1034,8 @@ func _test_startup_reclaim() -> void:
 	await process_frame
 
 
-# 启动时本标签不是存档写者（另一标签持有）：结算写入失败 → 保留；成为写者后自动再补领
+# Another tab owns the save at startup: settling fails and the claim stays, then is retried on
+# becoming the writer.
 func _test_writer_reclaim() -> void:
 	RemoteSession.CoopClaims.clear_unsaved()
 	var api := FakeApi.new()
@@ -1061,8 +1057,8 @@ func _test_writer_reclaim() -> void:
 	await process_frame
 
 
-# 只读标签页（另一页持有存档写锁）里打赢合作：凭据没能落盘也不能丢（评审 R3-1）。
-# 再来一局清空会话视图后，本页成为写者时先把内存里的凭据补写进存档，再经 /api/coop/result 补领并 ack。
+# A win in a read-only tab must not be lost although its claim could not be stored. After a rematch
+# cleared the session view, becoming the writer first saves the claim from memory, then settles it.
 func _test_readonly_tab_claim_survives() -> void:
 	RemoteSession.CoopClaims.clear_unsaved()
 	var api := FakeApi.new()
@@ -1074,7 +1070,7 @@ func _test_readonly_tab_claim_survives() -> void:
 	_check(p.pending.is_empty() and RemoteSession.CoopClaims.unsaved_count() == 1, "read-only tab: claim kept in memory when it cannot be saved")
 	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, remote)
 	_check(api.acks.is_empty(), "read-only tab: win not acked while unsaved")
-	remote.coop_claims.reset_view()   # 再来一局 / 离开：会话内的重试信息被清空
+	remote.coop_claims.reset_view()  # rematch or leave clears the session's retry state
 	api.coop_results[CLAIM] = _ok({"result": _result("A", "knockout")})
 	var app := _make_app(FakeBridge.new(), api, p)
 	await process_frame
@@ -1091,7 +1087,7 @@ func _test_readonly_tab_claim_survives() -> void:
 	await process_frame
 
 
-# 服务端抽不到合格对手（encounter_unavailable）：大厅显示本地化提示，进入倒计时后清除（评审 R3-2）
+# No valid opponent (encounter_unavailable): the lobby shows a localised notice until the countdown.
 func _test_encounter_unavailable_notice() -> void:
 	var api := FakeApi.new()
 	var bridge := FakeBridge.new()
@@ -1126,7 +1122,7 @@ func _test_claim_token_privacy() -> void:
 		if text.contains(CLAIM):
 			leaks.append("ws")
 	for line in logger.all:
-		# 测试自己的 FAIL 行除外（只看被测代码的输出）
+		# Skip this test's own FAIL lines, so only the tested code's output counts
 		if line.contains(CLAIM) and not line.begins_with("FAIL"):
 			leaks.append("log")
 	var rec := AppSettings.peek_resume_ticket(bridge)
@@ -1134,11 +1130,11 @@ func _test_claim_token_privacy() -> void:
 		leaks.append("resume record")
 	_check(leaks.is_empty(), "claim_token only in memory / progress stash (%s)" % [leaks])
 	_check(not rec.is_empty(), "resume ticket record exists (checked)")
-	# 只走 POST 请求体：API 方法签名里没有拼 URL 的地方
+	# The token travels only in POST bodies; no API method builds it into a URL
 	_check(not RoomApi.build_create_body(PROTO, "coop_pve", {"claim_token": CLAIM}).has("claim_token"), "create body never carries a claim token")
 
 
-# ---------------------------------------------------------------- 战斗
+# --- Battle
 
 func _test_battle_ui_and_spectate() -> void:
 	var api := FakeApi.new()
@@ -1154,7 +1150,7 @@ func _test_battle_ui_and_spectate() -> void:
 	await process_frame
 	_check(screen.coop_strip == null, "battle has no encounter strip over the field")
 	_check(not screen.reward_panel.visible, "no reward panel before the result")
-	# 本席位全灭、队友仍在作战 → 横幅，画面照常
+	# The own seat is eliminated and the teammate fights on: a banner, and the view goes on
 	_push({"t": "snapshot", "tick": 40, "state": {"tick": 40, "elapsed": 1.3, "alive": {"a1": false, "a2": true, "b1": true, "b2": true}}}, remote)
 	_check(remote.get_banner_key() == "banner.coop_spectating" and (screen.hud as MockHud).banner == Loc.t("banner.coop_spectating"), "teammate-still-fighting banner")
 	_check(remote.phase == "battle", "spectating keeps the battle screen")
@@ -1166,7 +1162,7 @@ func _test_battle_ui_and_spectate() -> void:
 	var before_cards: int = _cur().sent_of_type("play_card").size()
 	remote.play_card("player_shield", {})
 	_check(remote.is_spectating() and remote.viewer_side == "player" and _cur().sent_of_type("play_card").size() == before_cards, "losing player watches survivor's second 1v1 without card control")
-	# 结算失败 → 重试按钮；重试成功 → 奖励
+	# A failed settlement shows a retry button, and a successful retry the reward
 	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, remote)
 	_check(screen.reward_panel.visible and screen.reward_retry_button.visible and screen.reward_label.text == Loc.t("room.coop.reward.retry"), "write failure shows retry")
 	screen.reward_retry_button.pressed.emit()
@@ -1178,7 +1174,8 @@ func _test_battle_ui_and_spectate() -> void:
 	await process_frame
 
 
-# 开场 VS：start.intro_left 驱动剩余时间（断线时不走）；文案为 AI 训练家 vs 你；补赛观战写"队友"。
+# The versus intro follows start.intro_left and stops while disconnected. It names the AI trainer
+# and you, or the teammate when watching a deciding duel.
 func _test_vs_intro() -> void:
 	var api := FakeApi.new()
 	api.result = _create_ok()
@@ -1207,7 +1204,7 @@ func _test_vs_intro() -> void:
 	bad["intro_left"] = "soon"
 	_push(bad, remote)
 	_check(remote.get_intro_left() == 0.0, "malformed intro_left is ignored")
-	# HUD：显示期间吞掉指针输入，结束后恢复
+	# The HUD swallows pointer input during the intro
 	var hud = BattleHud.new()
 	hud.set_vs_intro(info, 1.0)
 	_check(hud.get_vs_intro_left() == 1.0, "HUD shows VS")
@@ -1216,8 +1213,9 @@ func _test_vs_intro() -> void:
 	hud.free()
 
 
-# 合作本地对局（docs/coop_local_lanes.md）：hello 带能力；start.lane → 本机建同一局、开场 VS 后按帧推进、
-# 定期上报进度与指纹；出牌立即在本机生效并带 tick 发出；本地期间忽略服务端快照；lane_mode server 后回到快照镜像。
+# A locally run lane (docs/coop_local_lanes.md): start.lane builds the same match here and steps it
+# after the intro, with regular progress and fingerprint reports. Plays apply at once and carry
+# their tick. Server snapshots are ignored until lane_mode returns the lane to the server.
 func _test_local_lane() -> void:
 	var api := FakeApi.new()
 	api.result = _create_ok()
@@ -1243,7 +1241,7 @@ func _test_local_lane() -> void:
 	_check(int(remote.sim.tick) >= 40 and int(remote.sim.tick) <= 46, "local lane advances on frame time after the intro (%d)" % int(remote.sim.tick))
 	var progress: Array = _cur().sent_of_type("lane")
 	_check(progress.size() >= 5 and progress.any(func(m): return int(m.get("hash_tick", -1)) == 30), "progress reports tick and the tick-30 hash")
-	# 本机出牌：立即生效，带生效 tick 发出
+	# A local play applies at once and is sent with its tick
 	var hand: Array = remote.sim.get_hand("player")
 	var played := ""
 	var at := int(remote.sim.tick)
@@ -1260,7 +1258,7 @@ func _test_local_lane() -> void:
 	else:
 		_check(false, "a playable card exists")
 	_check(progress.all(func(m): return int(m.get("match_seq", -1)) == 1), "progress is labelled with match_seq")
-	# 队友断线暂停：本机不推进、不出牌
+	# Paused for a disconnected teammate: no steps and no plays
 	remote._peer_grace = 10.0
 	var paused_tick := int(remote.sim.tick)
 	var sent_before: int = _cur().sent_of_type("play_card").size()
@@ -1268,23 +1266,23 @@ func _test_local_lane() -> void:
 	remote.play_card(played, {})
 	_check(int(remote.sim.tick) == paused_tick and _cur().sent_of_type("play_card").size() == sent_before and remote.last_reject_reason == "paused", "paused lane neither steps nor plays")
 	remote._peer_grace = -1.0
-		# 本地期间的服务端快照不覆盖本机
+		# A server snapshot does not overwrite the local lane
 	var tick_now := int(remote.sim.tick)
 	_push({"t": "snapshot", "tick": 3, "state": {"tick": 3, "elapsed": 0.1}}, remote)
 	_check(remote.is_lane_local() and int(remote.sim.tick) >= tick_now, "snapshots ignored while local")
-	# 服务端改回权威：停止本机推进，之后快照覆盖
+	# Once the server takes over, stepping stops and snapshots apply
 	_push({"t": "lane_mode", "mode": "server", "reason": "desync", "match_seq": 1}, remote)
 	_check(not remote.is_lane_local() and remote.lane_fallback_reason == "desync", "lane_mode server stops local play")
 	var frozen := int(remote.sim.tick)
 	remote.update(0.5)
 	_check(int(remote.sim.tick) == frozen, "fallback lane no longer advances locally")
-	# 重连补发的同一局 start 不再本地运行
+	# The same match's start after a reconnect no longer runs locally
 	var resync := _start_msg()
 	resync.merge({"battle_mode": "1v1", "battle_side": "player", "coop_round": 1, "lane": CoopLane.to_wire(spec)}, true)
 	remote._resync_same_match = true
 	_push(resync, remote)
 	_check(not remote.is_lane_local(), "a resync start does not restart a local lane")
-	# 配置与服务端不同：拒绝本地运行
+	# With a config other than the server's it refuses to run locally
 	var api2 := FakeApi.new()
 	api2.result = _create_ok()
 	var r2 := _make_remote(api2, FakeBridge.new(), FakeProgress.new())
@@ -1293,13 +1291,14 @@ func _test_local_lane() -> void:
 	_push({"t": "room", "room": _coop_room("playing", {}, {"match_seq": 1, "coop_round": 1}, true)}, r2)
 	var bad := _start_msg()
 	bad.merge({"battle_mode": "1v1", "battle_side": "player", "lane": CoopLane.to_wire(spec)}, true)
-	r2.config_mismatch = true   # 等同 start.config_hash 与本地不同（真实路径会 push_warning，测试框架把警告当失败）
+	r2.config_mismatch = true  # as if start.config_hash differed; the real path calls push_warning, which this suite counts as a failure
 	_push(bad, r2)
 	var declines: Array = _cur().sent_of_type("lane").filter(func(m): return bool(m.get("decline", false)))
 	_check(not r2.is_lane_local() and declines.size() == 1, "config mismatch declines the local lane")
 
 
-# 决胜战支援在幸存者的本地对局里按转发的 tick 生效；错过 tick 时拒绝本地运行
+# Support in the deciding duel applies in the survivor's lane on the relayed tick; when too late,
+# the lane is refused.
 func _test_support_relay() -> void:
 	var api := FakeApi.new()
 	api.result = _create_ok()
@@ -1337,7 +1336,8 @@ func _test_match_seq_new_match() -> void:
 	var remote := _coop_host_in_battle(api, FakeBridge.new(), p)
 	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, remote)
 	_check(str(remote.coop_claims.state) == "settled", "first match settled")
-	# 重赛：match_seq +1（tick 未回退）→ 新的一局，上一局展示清除，新凭据暂存，新遭遇
+	# A higher match_seq means a new match even if ticks did not go back: old result cleared, new
+	# claim stored, new encounter
 	var enc2 := {"template_id": "cave_rocks", "npc_name_key": "progress.npc.hiker", "terrain": ""}
 	_push(_start_msg(2, "bat2", CLAIM2, enc2), remote)
 	_push({"t": "snapshot", "tick": 50, "state": {"tick": 50, "elapsed": 0.1}}, remote)
@@ -1348,8 +1348,8 @@ func _test_match_seq_new_match() -> void:
 	_check(p.settle_calls.size() == 2 and api.acks == [CLAIM, CLAIM2] and p.marks == 2, "second match settled with its own claim")
 
 
-# 第二次冒险（赛后选下一名对手 → 准备阶段）：会话已经过一场对战，仍须能重新编队、房主仍能改难度，
-# 新一局开战时 app 回到战斗屏。用真实战斗屏与真实镜像快照，走 app_main 的完整屏幕切换。
+# A second adventure in the same session: teams and difficulty can change again, and the next start
+# returns to the battle screen. Uses the real screen, real mirror snapshots and app_main.
 func _real_snapshot(roster: Array, foe: Array) -> Dictionary:
 	var sim := BattleSim.new(BattleConfig.load_default(), 7, {}, {"mode": "1v1", "seats": [
 		{"side": "player", "team": "A", "roster": roster.duplicate()}, {"side": "opponent", "team": "B", "roster": foe.duplicate()}]})
@@ -1375,7 +1375,7 @@ func _test_next_adventure_reteam() -> void:
 	var remote = app.session
 	_welcome(remote, "s0", _coop_room("planning", {}, {"planning_left": 60, "coop_round": 0}, true))
 	await process_frame
-	# 第一场
+	# First match
 	_push({"t": "room", "room": _coop_room("playing", {}, {"coop_round": 1}, true)}, remote)
 	_push(_coop_start(1, "bat1", CLAIM, ENCOUNTER), remote)
 	var snap := _real_snapshot(TEAM, BOT1)
@@ -1387,7 +1387,8 @@ func _test_next_adventure_reteam() -> void:
 	_push({"t": "room", "room": _coop_room("finished", {}, {"coop_round": 1, "coop_outcomes": outcomes, "next_opponents": cands,
 		"result": {"winner_team": "A", "reason": "knockout"}}, true)}, remote)
 	_push({"t": "coop_result", "result": _result("A", "knockout"), "claim_token": CLAIM}, remote)
-	# 结算层"继续" → 房间：只有一个"继续"按钮，不列候选
+	# "Continue" on the result leads to the room, which has one Continue button and no candidate
+	# list
 	_check((app.screen as BattleScreen).hud._result_button_label("rematch") == Loc.t("battle.result.next_opponent") and Loc.t("battle.result.next_opponent") == "CONTINUE", "co-op result card says Continue")
 	(app.screen as BattleScreen).next_opponent_requested.emit()
 	await process_frame
@@ -1396,7 +1397,8 @@ func _test_next_adventure_reteam() -> void:
 	app.screen.continue_button.pressed.emit()
 	var picks := _cur().sent_of_type("select_opponent")
 	_check(picks.size() == 1 and str(picks[0].get("template_id", "")) == "cave_rocks", "host Continue sends the first candidate (%s)" % [picks])
-	# 房主已继续、队友还在结算层：横幅说"等待队友继续"，不说再来一局
+	# The host has continued while this player is still at the result: the banner says so, not
+	# "rematch"
 	_push({"t": "room", "room": _coop_room("finished", {}, {"coop_round": 1, "coop_outcomes": outcomes, "next_opponents": cands, "selected_next_opponent": "cave_rocks",
 		"rematch": {"s0": true, "s1": false}, "result": {"winner_team": "A", "reason": "knockout"}}, true)}, remote)
 	_check(remote.phase == "battle" and remote.get_banner_key() == "banner.coop_waiting_continue", "host waiting banner speaks of continuing (%s)" % remote.get_banner_key())
@@ -1417,7 +1419,7 @@ func _test_next_adventure_reteam() -> void:
 	if app.screen.get_script() == TeamPickerScreen:
 		var st: Label = app.screen.status_label
 		_check(st.text == Loc.t("room.coop.picker_timer", {"seconds": 60}), "team picker shows the planning time left (%s)" % st.text)
-		# 保存失败：先显示错误，几秒后恢复计时（不会一直卡在错误上）
+		# A failed save shows an error for a few seconds, then the timer again
 		p.fail_online_team = true
 		app.screen.team_confirmed.emit(["pikachu", "squirtle", "bulbasaur"])
 		_check(st.text == Loc.t("progress.save.failed"), "failed save shows the error (%s)" % st.text)
@@ -1440,14 +1442,15 @@ func _test_next_adventure_reteam() -> void:
 	if sets.size() == 1:
 		_push({"t": "ack", "seq": int(sets[0]["seq"]), "ok": true}, remote)
 	_check(remote.local_team == new_team, "acked team becomes the local team")
-	# 第二场开战 → 回到战斗屏
+	# The second start returns to the battle screen
 	_push({"t": "room", "room": _coop_room("playing", {"s0": {"roster": new_team}}, {"coop_round": 1, "match_seq": 2, "encounter": enc2}, true)}, remote)
 	_push(_coop_start(2, "bat2", CLAIM2, enc2), remote)
 	var snap2 := _real_snapshot(new_team, BOT1)
 	_push({"t": "snapshot", "tick": int(snap2.get("tick", 0)), "state": snap2}, remote)
 	await process_frame
 	_check(app.screen.get_script() == BattleScreen and remote.phase == "battle", "second adventure starts -> battle screen (%s / %s)" % [app.screen.name, remote.phase])
-	# 断线错过准备 / 倒计时广播：在房间页时直接收到下一局的 playing + start + 快照 → 仍切回战斗屏
+	# A client that missed the preparation broadcasts gets playing, start and snapshot at once and
+	# still switches
 	_push({"t": "room", "room": _coop_room("finished", {}, {"coop_round": 1, "match_seq": 2, "encounter": enc2, "next_opponents": cands, "result": {"winner_team": "A", "reason": "knockout"}}, true)}, remote)
 	(app.screen as BattleScreen).next_opponent_requested.emit()
 	await process_frame
@@ -1459,7 +1462,7 @@ func _test_next_adventure_reteam() -> void:
 	await process_frame
 	await process_frame
 	_check(app.screen.get_script() == BattleScreen, "new match after missed planning -> battle screen (%s)" % app.screen.name)
-	# 错过 planning、重连时已在倒计时：会话回到大厅阶段（之后的新局照常切屏）
+	# Reconnecting during the countdown returns the session to the lobby stage
 	_push({"t": "room", "room": _coop_room("finished", {}, {"coop_round": 1, "match_seq": 3, "encounter": enc2, "next_opponents": cands, "result": {"winner_team": "A", "reason": "knockout"}}, true)}, remote)
 	_push({"t": "room", "room": _coop_room("countdown", {"s0": {"ready": true}, "s1": {"ready": true}}, {"countdown_left": 2.0, "match_seq": 3, "encounter": enc2}, true)}, remote)
 	await process_frame
@@ -1468,7 +1471,8 @@ func _test_next_adventure_reteam() -> void:
 	await process_frame
 
 
-# 断线 → 退避后重连 → welcome（last_seq 覆盖已发出的意图，socket 随后重发它）
+# Disconnect, back off and reconnect; last_seq covers the sent intent, which the socket then sends
+# again.
 func _drop_and_rewelcome(remote: RefCounted, seat: String, room: Dictionary, last_seq: int) -> void:
 	var before := transports.size()
 	_cur().ready_state = 3
@@ -1485,7 +1489,7 @@ func _drop_and_rewelcome(remote: RefCounted, seat: String, room: Dictionary, las
 	await process_frame
 
 
-# 屏上是否出现候选对手的名字（合作不再列候选）
+# True when a candidate's name is on screen; co-op lists no candidates.
 func _has_candidate_text(screen: Node, cands: Array) -> bool:
 	var names: Array[String] = []
 	for c in cands:
@@ -1507,8 +1511,8 @@ func _has_candidate_text(screen: Node, cands: Array) -> bool:
 	return false
 
 
-# 合作大厅各状态的界面：准备阶段两条对战线（玩家队伍 + 准备状态）、倒计时不被裁、结束后操作在上方、
-# 已选对手醒目、队友离开后不再提供下一位对手、结果文案按整场合作、不出现 PvP 的 A / B 队与"想再来一局"。
+# The co-op room in every state: both lanes with teams and readiness, countdown, result with actions
+# first, and a departed teammate. Texts describe the whole adventure and never use PvP wording.
 func _test_coop_room_states_ui() -> void:
 	for loc in ["en", "zh_CN"]:
 		Loc.set_locale(loc)
@@ -1538,20 +1542,20 @@ func _test_coop_room_states_ui() -> void:
 			for k in screen.seat_rows:
 				all_rows += _row_text(screen, k, "detail") + "|"
 			_check(not all_rows.contains(Loc.t("room.team.A")) and not all_rows.contains(Loc.t("room.team.B")), "%s: no PvP team letters in co-op rows (%s)" % [tag, all_rows])
-			# 倒计时：席位行增减后滚动区跟着内容高度，倒计时数字不被裁掉
+			# The scroll area follows the seat rows, so the countdown number is not cut off
 			_push({"t": "room", "room": _coop_room("countdown", {"s0": {"ready": true}, "s1": {"ready": true}}, {"countdown_left": 2.5}, true)}, remote)
 			for i in 3:
 				await process_frame
 			var need: float = screen.lobby_box.get_combined_minimum_size().y
 			_check(screen.lobby_scroll.size.y + 1.0 >= minf(need, screen.lobby_scroll.custom_minimum_size.y) and screen.lobby_scroll.custom_minimum_size.y + 1.0 >= minf(need, 900.0), "%s: countdown lobby is not clipped (%s of %s)" % [tag, screen.lobby_scroll.custom_minimum_size.y, need])
-			# 结束：操作在席位列表之前；AI 行隐藏
+			# Finished: actions come before the seat list and the AI rows are hidden
 			var cands := [{"template_id": "cave_rocks", "npc_name_key": "progress.npc.hiker", "terrain": ""}, {"template_id": "sea_side", "npc_name_key": "progress.npc.swimmer", "terrain": "water"}]
 			var fin := {"match_seq": 1, "coop_round": 1, "coop_outcomes": {"s0": "win", "s1": "win"}, "next_opponents": cands, "result": {"winner_team": "A", "reason": "knockout"}}
 			_push({"t": "room", "room": _coop_room("finished", {}, fin, true)}, remote)
 			await process_frame
 			_check(screen.next_opponents_box.get_index() < screen.seats_panel.get_index() and screen.rematch_button.get_index() < screen.seats_panel.get_index(), "%s: continue actions come before the seat list" % tag)
 			var host: bool = my_seat == "s0"
-			# 不列候选：房主只有"继续"，队友等待房主继续
+			# No candidates: the host has only Continue and the teammate waits for the host
 			_check(not _has_candidate_text(screen, cands), "%s: no candidate list in co-op" % tag)
 			_check(screen.continue_button.visible == host and not screen.rematch_button.visible, "%s: only the host has Continue before continuing" % tag)
 			_check(screen.continue_button.text == Loc.t("room.coop.continue"), "%s: Continue label (%s)" % [tag, screen.continue_button.text])
@@ -1561,11 +1565,12 @@ func _test_coop_room_states_ui() -> void:
 				screen.continue_button.pressed.emit()
 				var picks: Array = _cur().sent_of_type("select_opponent")
 				_check(picks.size() == 1 and str(picks[0].get("template_id", "")) == "cave_rocks", "%s: Continue picks the first candidate (%s)" % [tag, picks])
-				# 连点：确认前按钮禁用，不重复发送
+				# The button stays disabled until the server answers, so repeated taps send one
+				# message
 				_check(screen.continue_button.disabled, "%s: Continue disabled until the server answers" % tag)
 				screen.continue_button.pressed.emit()
 				_check(_cur().sent_of_type("select_opponent").size() == 1, "%s: double tap sends one select_opponent" % tag)
-				# 被拒：恢复可按并提示
+				# A refusal enables it again with a hint
 				_push({"t": "ack", "seq": int(picks[0]["seq"]), "ok": false, "reason": "invalid_state"}, remote)
 				_check(not screen.continue_button.disabled and screen.sub_label.text.contains(Loc.t("room.coop.continue_failed")), "%s: rejected Continue is surfaced and can be retried (%s)" % [tag, screen.sub_label.text])
 				screen.continue_button.pressed.emit()
@@ -1574,7 +1579,8 @@ func _test_coop_room_states_ui() -> void:
 				_push({"t": "ack", "seq": int(picks2[1]["seq"]), "ok": true}, remote)
 			_check(not (screen.seat_rows["b1"]["row"] as Control).visible and (screen.seat_rows["s0"]["row"] as Control).visible, "%s: finished shows players, not the past AI lanes" % tag)
 			_check(screen.sub_label.text == Loc.t("room.coop.result.win"), "%s: co-op result text (%s)" % [tag, screen.sub_label.text])
-			# 结束后换了难度（上一场对手清空）：对手行写"继续后揭晓"
+			# A new difficulty clears the previous opponent, so the row says it is revealed on
+			# continue
 			var redrawn := fin.duplicate(true)
 			redrawn["encounter"] = null
 			redrawn["next_opponents"] = [{"template_id": "odd", "npc_name_key": "progress.npc.not_a_key", "terrain": ""}, cands[1]]
@@ -1600,7 +1606,8 @@ func _test_coop_room_states_ui() -> void:
 				screen.rematch_button.pressed.emit()
 				_check(_cur().sent_of_type("rematch").size() == 1, "%s: guest double tap sends one vote" % tag)
 				_push({"t": "ack", "seq": int(votes_sent[0]["seq"]), "ok": true}, remote)
-			# 房主选定后断线重连：服务端清了投票、保留选定 → 房主仍有可按的"继续"（发 rematch 重新投票），队友仍等着准备
+			# After the host reconnects, the server keeps the choice but clears the votes: the host
+			# can press Continue again
 			var revote := fin.duplicate(true)
 			revote["selected_next_opponent"] = "cave_rocks"
 			revote["rematch"] = {"s0": false, "s1": false}
@@ -1619,8 +1626,9 @@ func _test_coop_room_states_ui() -> void:
 			else:
 				_check(not screen.continue_button.visible and screen.rematch_button.visible and not screen.rematch_button.disabled and screen.rematch_button.text == Loc.t("room.coop.next.accept"), "%s: guest still gets Ready to continue" % tag)
 				_check(screen.next_opponents_title.text == Loc.t("room.coop.next.guest_chosen"), "%s: guest title while the host re-votes (%s)" % [tag, screen.next_opponents_title.text])
-			# 已发出"继续"、服务端处理了但 ack 未到就断线：重连后 socket 重发，服务端只回缓存 ack、不广播房间。
-			# 界面必须随 ack 刷新，不能一直禁用。
+			# The server handled Continue but the connection dropped before the ack. The socket
+			# resends and gets a cached ack without a room broadcast, so the ack itself must refresh
+			# the screen.
 			if host:
 				var start_room := fin.duplicate(true)
 				_push({"t": "room", "room": _coop_room("finished", {}, start_room, true)}, remote)
@@ -1629,7 +1637,7 @@ func _test_coop_room_states_ui() -> void:
 				var sel_sent: Array = _cur().sent_of_type("select_opponent")
 				var pending_seq: int = int(sel_sent[-1]["seq"]) if not sel_sent.is_empty() else -1
 				_check(pending_seq > 0 and screen.continue_button.disabled, "%s: replay: Continue sent and pending" % tag)
-				# 服务端已选定，房主断线时清掉了房主的票
+				# The server had chosen, then cleared the host's vote on disconnect
 				await _drop_and_rewelcome(remote, my_seat, _coop_room("finished", {}, revote, true), pending_seq)
 				_check(_cur().sent_of_type("select_opponent").size() == 1 and screen.continue_button.disabled, "%s: replay: intent resent after welcome, still pending" % tag)
 				_push({"t": "ack", "seq": pending_seq, "ok": true}, remote)
@@ -1644,18 +1652,18 @@ func _test_coop_room_states_ui() -> void:
 				var vote_sent: Array = _cur().sent_of_type("rematch")
 				var pending_seq: int = int(vote_sent[-1]["seq"]) if not vote_sent.is_empty() else -1
 				_check(pending_seq > 0 and screen.rematch_button.disabled, "%s: replay: Ready sent and pending" % tag)
-				# 服务端记了票，队友断线时又清掉（finished 断线清投票）
+				# The server had counted the vote, then cleared it when the teammate disconnected
 				await _drop_and_rewelcome(remote, my_seat, _coop_room("finished", {}, guest_room, true), pending_seq)
 				_check(_cur().sent_of_type("rematch").size() == 1 and screen.rematch_button.disabled, "%s: replay: vote resent after welcome, still pending" % tag)
 				_push({"t": "ack", "seq": pending_seq, "ok": true}, remote)
 				_check(not remote.is_continue_pending() and screen.rematch_button.visible and not screen.rematch_button.disabled and screen.rematch_button.text == Loc.t("room.coop.next.accept"), "%s: replayed ack re-enables Ready to continue without a room message" % tag)
-			# 没有候选（抽取失败）：两人各自点"继续"
+			# Without candidates (the draw failed) both press Continue
 			var none := fin.duplicate(true)
 			none["next_opponents"] = []
 			_push({"t": "room", "room": _coop_room("finished", {}, none, true)}, remote)
 			await process_frame
 			_check(not screen.continue_button.visible and screen.rematch_button.visible and screen.rematch_button.text == Loc.t("room.coop.continue"), "%s: no candidates -> shared Continue vote (%s)" % [tag, screen.rematch_button.text])
-			# 失败（有人离开）与队友离开
+			# A defeat by leaving, and a departed teammate
 			var lost := fin.duplicate(true)
 			lost["result"] = {"winner_team": "B", "reason": "forfeit", "forfeit_seat": mate}
 			lost["seats_extra"] = null
@@ -1672,7 +1680,7 @@ func _test_coop_room_states_ui() -> void:
 	Loc.set_locale("en")
 
 
-# 与真实进度服务（内存存储）对接：凭据暂存 → 结算 → ack 删除。进度服务尚未提供 v6 接口（begin_pve）时跳过。
+# With the real progress service on memory storage: store the claim, settle, acknowledge, remove.
 func _test_real_progress_service() -> void:
 	var script: Script = load("res://scripts/progress/progress_service.gd")
 	var backends: Script = load("res://scripts/progress/storage_backends.gd")
@@ -1702,11 +1710,11 @@ func _test_real_progress_service() -> void:
 	claims.handle_result(res, CLAIM)
 	_check(str(claims.state) == "settled" and int(C.reward_summary(claims.rewards)["marks"]) == 1, "real: settle gives a mark (%s / %s)" % [claims.state, claims.error])
 	_check(C.pending_claims(svc).is_empty(), "real: claim removed after ack")
-	# 同一 battle_id 再来一次（新实例，模拟刷新后补领）→ 不重复发奖
+	# The same battle_id in a new instance, as after a reload, gives no second reward
 	var claims2 = C.new(FakeApi.new(), svc)
 	claims2.handle_result(res, CLAIM)
 	_check(str(claims2.state) == "already", "real: same battle never rewarded twice (%s)" % claims2.state)
-	# 败北：进度服务记录、不发奖
+	# A defeat is recorded without a reward
 	var claims3 = C.new(FakeApi.new(), svc)
 	var lost := res.duplicate()
 	lost["battle_id"] = "b1123456789abcdef"
@@ -1714,7 +1722,7 @@ func _test_real_progress_service() -> void:
 	lost["rewardable"] = false
 	claims3.handle_result(lost, "")
 	_check(str(claims3.state) == "lost", "real: loss recorded without reward (%s / %s)" % [claims3.state, claims3.error])
-	# 再赢两场（每场新的 battle_id）→ 第 3 胜得到蛋，文案含稀有度与孵化时长
+	# The third win gives an egg, and the text names its rarity and hatching time
 	var last = null
 	for i in 2:
 		var c = C.new(FakeApi.new(), svc)
@@ -1751,7 +1759,7 @@ func _test_texts_and_errors() -> void:
 			if (ks.begins_with("room.coop") or ks.begins_with("room.mode.coop")) and not ks.begins_with("room.coop.reward."):
 				_check(not ks.contains("stage") and not ks.contains("elig") and not ks.contains("requires"), "%s: no stage / eligibility key left (%s)" % [lang, ks])
 	Loc.set_locale("en")
-	# 建房错误（服务端校验）→ 错误页说明，不显示原始错误码
+	# A server-side error at creation is explained without its raw code
 	for code in ["invalid_difficulty", "mode_unavailable", "invalid_team"]:
 		var api := FakeApi.new()
 		api.result = _err(code, 400)

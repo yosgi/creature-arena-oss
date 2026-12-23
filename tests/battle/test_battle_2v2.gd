@@ -1,99 +1,10 @@
-extends SceneTree
+extends "res://tests/support/battle_suite.gd"
+# 2v2 matches: seats and teams, no friendly fire, targeting, one partner per team, plays limited to own
+# units, elimination, timeout, private snapshots and mirrors, tactics profiles, determinism and every
+# family in play. `-- --balance-seeds=50` raises the number of balance matches.
 
-# 战斗核心 v4（席位 / 队伍、2v2）headless 测试：席位与队伍查询、出生点与伙伴偏移、同队不互伤（投射物 / 近战 /
-# 绝招区域 / status）、AI 只打敌队与 taunt 优先、每队伙伴上限、只能对自己的宝可梦出牌、队伍全灭判负（含一名队员
-# 先全灭）、超时按队伍 HP、同 tick 多席位倒地顺序、木桶奖励归最后一击席位、card_targets、快照隐私与镜像、
-# 战术画像、确定性（1v1 / 2v2）、44 条进化线（100 个形态）作为 2v2 阵容开局，以及 2v2 平衡统计与性能数字。
-#   godot --headless --path . -s res://tests/battle/test_battle_2v2.gd
-#   只改平衡种子数：godot --headless --path . -s res://tests/battle/test_battle_2v2.gd -- --balance-seeds=50
-# 失败时 printerr 并以 1 退出；全部通过打印 PASS 汇总并以 0 退出。
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const TacticsAI := preload("res://scripts/battle/tactics_ai.gd")
-const Serde := preload("res://scripts/net/serde.gd")
 
-# 契约事件表：type -> 必填字段（type、time、tick 另行检查）
-const EVENT_FIELDS := {
-	"battle_started": [],
-	"unit_spawned": ["unit_id", "side", "creature_id", "position"],
-	"ai_state_changed": ["unit_id", "state", "target_id"],
-	"attack_started": ["unit_id", "target_id", "move_id", "windup"],
-	"dash_started": ["unit_id", "side", "move_id", "position", "direction"],
-	"projectile_dodged": ["unit_id", "side", "move_id", "position", "direction"],
-	"dash_missed": ["unit_id", "side", "target_id", "move_id", "position", "direction"],
-	"melee_missed": ["unit_id", "side", "target_id", "move_id", "position"],
-	"melee_clash": ["unit_id", "side", "target_id", "move_id", "reply_move_id", "position", "direction", "hold"],
-	"projectile_launched": ["projectile_id", "unit_id", "target_id", "move_id", "from", "to", "velocity", "side"],
-	"projectile_ended": ["projectile_id", "move_id", "position", "hit", "reason"],
-	"projectile_clash": ["move_id", "reply_move_id", "position", "heavy"],
-	"projectile_ricochet": ["move_id", "side", "position"],
-	"projectile_split": ["move_id", "side", "position", "direction"],
-	"projectile_deflected": ["projectile_id", "move_id", "reply_move_id", "unit_id", "side", "position", "direction"],
-	"beam_clash": ["move_id", "reply_move_id", "position", "direction", "hold"],
-	"melee_clash_beat": ["clash_id", "unit_id", "target_id", "beat", "hold"],
-	"beam_clash_surge": ["clash_id", "unit_id", "target_id", "beat", "hold"],
-	"battle_clash_resolved": ["clash_id", "winner_id", "loser_id", "winner_move_id", "amount", "damage_multiplier"],
-	"battle_clash_cancelled": ["clash_id", "unit_id", "target_id", "kind"],
-	"pressure_shot_bent": ["move_id", "side", "position", "previous_direction", "direction"],
-	"skill_dodge_confirmed": ["move_id", "unit_id", "side", "position", "landing", "direction", "reply_move_id"],
-	"projectile_returning": ["move_id", "unit_id", "side", "position", "direction"],
-	"defense_transferred": ["move_id", "unit_id", "target_id", "side"],
-	"defense_gain": ["move_id", "unit_id", "side", "stages"],
-	"flame_pounce_landed": ["move_id", "unit_id", "side", "position", "direction", "hit"],
-	"projectile_cut": ["unit_id", "side", "move_id", "position", "direction", "count"],
-	"attack_pattern_warning": ["id", "unit_id", "side", "move_id", "pattern", "shape", "windup"],
-	"attack_pattern_resolved": ["unit_id", "side", "move_id", "pattern", "shape"],
-	"regular_effect_started": ["unit_id", "side", "move_id", "pattern"],
-	"attack_pattern_cancelled": ["id", "unit_id", "side"],
-	"damage": ["source_id", "target_id", "move_id", "amount", "hp", "max_hp", "effectiveness", "terrain_multiplier"],
-	"heal": ["unit_id", "amount", "hp", "max_hp", "source_id", "move_id"],
-	"unit_fainted": ["unit_id", "side"],
-	"unit_swapped": ["side", "out_id", "in_id", "forced"],
-	"terrain_changed": ["terrain", "duration", "by_side", "by_unit"],
-	"terrain_expired": ["terrain"],
-	"battle_ended": ["winner", "reason", "winner_team"],
-	"pokeballs_changed": ["side", "pokeballs", "delta", "reason"],
-	"card_drawn": ["side", "card", "reason"],
-	"signature_ready": ["side", "unit_id", "card"],
-	"card_played": ["side", "card_id", "def_id", "kind", "arg", "unit_id", "target", "cost", "auto"],
-	"card_rejected": ["side", "card_id", "reason"],
-	"shield_applied": ["unit_id", "side", "duration", "reduction"],
-	"shield_expired": ["unit_id", "side"],
-	"signature_telegraph": ["telegraph_id", "unit_id", "side", "move_id", "shape", "center", "origin", "direction", "radius", "length", "width", "windup"],
-	"signature_resolved": ["telegraph_id", "unit_id", "side", "move_id", "hit_ids"],
-	"signature_cancelled": ["telegraph_id", "unit_id", "side", "reason"],
-	"partner_summoned": ["side", "unit_id", "duration"],
-	"partner_skill_used": ["side", "unit_id", "move_id", "target_id", "position"],
-	"partner_support_triggered": ["side", "unit_id", "profile_id", "target_id", "position"],  # 883d78b 伙伴支援效果
-	"partner_returned": ["side", "unit_id", "reason"],
-	"evolved": ["side", "unit_id", "stage", "max_stage", "name_key", "auto_signature_unlocked", "max_hp", "hp"],
-	"status_applied": ["unit_id", "side", "status", "duration", "source_id"],
-	"status_expired": ["unit_id", "side", "status"],
-	"skill_used": ["unit_id", "side", "move_id", "kind", "target_id"],
-	"barrel_warning": ["barrel_id", "position", "land_in"],
-	"barrel_landed": ["barrel_id", "position", "hp"],
-	"barrel_damaged": ["barrel_id", "hp", "max_hp", "amount", "source_id", "side"],
-	"barrel_broken": ["barrel_id", "position", "side", "reward_kind", "amount"],
-	"card_recycled": ["side", "card_id", "def_id", "reason", "refund"],
-	# v5
-	"status_stacks_changed": ["unit_id", "side", "status", "stacks", "duration", "source_id", "move_id"],
-	"protect_blocked": ["unit_id", "side", "source_id", "move_id"],
-	"status_no_effect": ["unit_id", "side", "status", "source_id", "move_id"],  # 招式状态被属性免疫拒绝（寄生种子对草属性）
-	# v7 个性与定位 AI
-	"identity_proc": ["unit_id", "side", "family", "form", "identity_key", "rule_id", "effects", "target_id", "position", "vfx", "sfx"],
-	"zone_spawned": ["zone_id", "def_id", "unit_id", "side", "position", "radius", "duration", "affects", "vfx"],
-	"zone_expired": ["zone_id", "def_id", "unit_id", "side", "position", "reason"],
-	"knockback": ["unit_id", "side", "source_id", "from", "to", "distance", "duration", "kind"],
-	"blink": ["unit_id", "side", "from", "to", "mode"],
-	"ai_decision": ["unit_id", "side", "decision", "target_id"],
-	# 终极招式模式与场地（覆盖在 test_ultimate_patterns.gd）
-	"ultimate_pattern_started": ["pattern", "unit_id", "side", "move_id", "center", "duration"],
-	"ultimate_pulse": ["pattern", "unit_id", "side", "move_id", "center", "origin", "radius", "direction", "length", "width", "line", "pulse", "hit_ids"],
-	"ultimate_pattern_interrupted": ["unit_id", "move_id", "pattern"],
-	"field_zone_started": ["kind", "owner_id", "side", "center", "radius", "time_left", "duration"],
-	"field_chain": ["from", "to", "move_id"],
-	"clone_intercept": ["unit_id", "side", "move_id", "charges"],
-}
 const SIDES_2V2 := ["a1", "a2", "b1", "b2"]
 const SNAPSHOT_UNIT_FIELDS := ["id", "side", "team", "slot", "creature_id", "hp", "max_hp", "position", "facing", "velocity", "state",
 	"target_id", "current_move_id", "action_time_left", "shield_time_left", "signature_charge", "signature_cooldown", "role",
@@ -103,10 +14,6 @@ const PROFILES := ["default", "aggressive", "defensive", "evolver"]
 const BALANCE_SEEDS := 20
 const PERF_SNAPSHOT_EVERY := 15
 
-var _base: Dictionary = {}
-var _passes: int = 0
-var _failures: Array[String] = []
-var _current_test: String = ""
 var _balance_seeds: int = BALANCE_SEEDS
 
 
@@ -140,38 +47,7 @@ func _initialize() -> void:
 	_run("match_roster_fallback", _test_roster_fallback)
 	_run("all_families_as_2v2_rosters", _test_all_families)
 	_run("balance_and_perf_2v2", _test_balance)
-	if _failures.is_empty():
-		print("PASS test_battle_2v2: %d checks, 0 failures" % _passes)
-		quit(0)
-	else:
-		for f in _failures:
-			printerr("FAIL " + f)
-		printerr("test_battle_2v2: %d checks passed, %d failures" % [_passes, _failures.size()])
-		quit(1)
-
-
-# ---------------------------------------------------------------- 工具
-
-func _run(name: String, fn: Callable) -> void:
-	_current_test = name
-	var before := _failures.size()
-	fn.call()
-	print("%s %s" % ["ok  " if _failures.size() == before else "FAIL", name])
-
-
-func _check(cond: bool, msg: String) -> bool:
-	if cond:
-		_passes += 1
-	else:
-		_failures.append("[%s] %s" % [_current_test, msg])
-	return cond
-
-
-func _cfg(mutate: Callable = Callable()):
-	var d: Dictionary = _base.duplicate(true)
-	if mutate.is_valid():
-		mutate.call(d)
-	return BattleConfig.from_dict(d)
+	_finish("test_battle_2v2")
 
 
 func _match(rosters: Dictionary = {}) -> Dictionary:
@@ -187,37 +63,11 @@ func _new_2v2(rng_seed: int = 1, mutate: Callable = Callable(), draw_seeds: Dict
 	return BattleSim.new(_cfg(mutate), rng_seed, draw_seeds, _match(rosters))
 
 
-# 资源、蓄力、木桶都不自然发生，测试精确控制。
-func _quiet(d: Dictionary) -> void:
-	var res: Dictionary = d["resources"]
-	(res["pokeballs"] as Dictionary)["natural_interval"] = 0.0
-	(res["pokeballs"] as Dictionary)["on_damage_taken_per_hp_ratio"] = 0.0
-	# 行动改为常驻后已没有 resources.draw；直接写会报错，整个 _cfg 失效（伤害浮动与暴击都回到默认值）
-	if res.has("draw"):
-		(res["draw"] as Dictionary)["natural_interval"] = 0.0
-		(res["draw"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 0.0
-	(d["cards"]["signature"] as Dictionary)["charge_seconds"] = 0.0
-	(d["cards"]["signature"] as Dictionary)["on_damage_dealt_per_hp_ratio"] = 0.0
-	(d["barrels"] as Dictionary)["interval"] = 0.0
-
-
-func _drain(sim) -> Array:
-	var evs: Array = sim.drain_events()
-	for ev in evs:
-		_validate_event(sim, ev)
-	return evs
-
-
 func _validate_event(sim, ev: Dictionary) -> void:
+	super(sim, ev)
 	var type := String(ev.get("type", ""))
-	if not EVENT_FIELDS.has(type):
-		_check(false, "unknown event type %s" % type)
-		return
-	if typeof(ev.get("time")) != TYPE_FLOAT or typeof(ev.get("tick")) != TYPE_INT or int(ev["tick"]) > sim.tick:
-		_check(false, "%s bad time/tick" % type)
-	for field in EVENT_FIELDS[type]:
-		if not ev.has(field):
-			_check(false, "%s missing field %s" % [type, field])
+	if type == "battle_ended" and not ev.has("winner_team"):
+		_check(false, "battle_ended missing field winner_team")
 	if sim.mode == "2v2" and ev.has("side"):
 		if String(ev.get("team", "")) != sim.team_of(String(ev["side"])):
 			_check(false, "%s team field %s != team_of(%s)" % [type, ev.get("team"), ev["side"]])
@@ -225,71 +75,8 @@ func _validate_event(sim, ev: Dictionary) -> void:
 		_check(false, "1v1 event %s carries team (must stay v3-compatible)" % type)
 
 
-func _step_seconds(sim, seconds: float, sink: Array = []) -> void:
-	var n := int(round(seconds * float(sim.tick_rate)))
-	for i in n:
-		sim.step()
-		sink.append_array(_drain(sim))
-
-
-func _settle(sim, sink: Array = []) -> void:
-	for i in 600:
-		var busy := false
-		for u in sim.all_on_field_units():
-			if u.state == "entering":
-				busy = true
-		if not busy:
-			return
-		sim.step()
-		sink.append_array(_drain(sim))
-
-
-func _find(evs: Array, type: String, filter: Dictionary = {}) -> Array:
-	var out: Array = []
-	for ev in evs:
-		if String(ev["type"]) != type:
-			continue
-		var ok := true
-		for k in filter:
-			if ev.get(k) != filter[k]:
-				ok = false
-				break
-		if ok:
-			out.append(ev)
-	return out
-
-
-func _index(evs: Array, type: String, filter: Dictionary = {}) -> int:
-	for i in evs.size():
-		var ev: Dictionary = evs[i]
-		if String(ev["type"]) != type:
-			continue
-		var ok := true
-		for k in filter:
-			if ev.get(k) != filter[k]:
-				ok = false
-				break
-		if ok:
-			return i
-	return -1
-
-
-func _give(sim, side: String, def_id: String) -> String:
-	return String(sim.rules.add_card(sim, side, def_id, "start")["card_id"])
-
-
-func _set_balls(sim, side: String, n: int) -> void:
-	sim.rules.sides[side]["pokeballs"] = n
-
-
 func _clear_hand(sim, side: String) -> void:
 	(sim.rules.sides[side]["hand"] as Array).clear()
-
-
-func _immortal(sim) -> void:
-	for uid in sim.units:
-		sim.units[uid].max_hp = 100000
-		sim.units[uid].hp = 100000
 
 
 func _freeze(u) -> void:
@@ -304,7 +91,7 @@ func _first_move(sim, u, kind: String) -> String:
 	return ""
 
 
-# 让一个席位的宝可梦全部倒地（依次处理强制换人）。
+# Faints a seat's whole team, going through each forced swap.
 func _wipe_seat(sim, side: String) -> void:
 	for i in 10:
 		var a = sim.get_active_unit(side)
@@ -322,7 +109,7 @@ func _hand_ids(sim, side: String) -> Array:
 	return out
 
 
-# ---------------------------------------------------------------- 配置与席位
+# --- Config and seats
 
 func _test_config() -> void:
 	var arena: Dictionary = _base["arena"]
@@ -339,7 +126,7 @@ func _test_config() -> void:
 	var tp: Dictionary = _base.get("tactics_profiles", {})
 	for pid in PROFILES:
 		_check(tp.has(pid), "tactics_profiles.%s" % pid)
-	# 画像只能用已知参数键（description 除外），防止拼写错误静默失效
+	# Profiles may only use known keys besides description, so a typo cannot be ignored silently
 	for pid in tp:
 		for k in tp[pid]:
 			if String(k) != "description" and not TacticsAI.DEFAULT_PARAMS.has(String(k)):
@@ -361,27 +148,28 @@ func _test_seats() -> void:
 		var roster: Array = sim.teams[side]
 		_check(roster.size() == 3 and String(roster[0]) == "%s_0" % side, "%s roster ids" % side)
 		_check(String(sim.active[side]) == "%s_0" % side, "%s first active" % side)
-		# v8：每席位四个固定操作（换人在首位），幼体没有绝招牌
+		# Four fixed actions per seat with swap first; a first-stage unit has no signature card
 		var ids: Array = sim.get_hand(side).map(func(c: Dictionary) -> String: return String(c["card_id"]))
 		_check(ids == ["%s_swap" % side, "%s_shield" % side, "%s_partner" % side, "%s_evolve" % side], "%s start hand %s" % [side, str(ids)])
 		for uid in roster:
 			_check(sim.units[uid].team == sim.team_of(side), "unit %s team" % uid)
 		for c in sim.get_hand(side):
 			_check(String(c["card_id"]).begins_with(side + "_"), "%s card id prefix" % side)
-	# 1v1 默认构造
+	# Default construction is 1v1
 	var legacy = BattleSim.new(_cfg(), 3)
 	_check(legacy.mode == "1v1" and legacy.sides == ["player", "opponent"], "legacy sides")
 	_check(legacy.team_of("player") == "A" and legacy.team_of("opponent") == "B", "legacy teams")
 	_check(legacy.teammates("player").is_empty() and legacy.enemy_sides("player") == ["opponent"], "legacy teammates / enemies")
 	_check(legacy.other_side("player") == "opponent" and sim.other_side("a2") == "b2" and sim.other_side("b1") == "a1", "other_side")
-	# 2v2 默认全关战术 AI，set_tactics 开启并设置画像；旧别名不改画像
+	# In 2v2 every tactics AI starts off; set_tactics turns it on with a profile, the old alias
+	# keeps the profile
 	for side in SIDES_2V2:
 		_check(not sim.is_tactics_enabled(side), "%s tactics off by default" % side)
 	sim.set_tactics("b2", true, "aggressive")
 	_check(sim.is_tactics_enabled("b2") and sim.tactics_profile("b2") == "aggressive", "set_tactics enables with profile")
 	sim.set_tactics_enabled("b2", false)
 	_check(not sim.is_tactics_enabled("b2") and sim.tactics_profile("b2") == "aggressive", "set_tactics_enabled alias keeps profile")
-	# match 只给 mode：缺少的席位用 room_rosters 补齐
+	# A match with only a mode fills missing seats from room_rosters
 	var short = BattleSim.new(_cfg(), 3, {}, {"mode": "2v2"})
 	for side in SIDES_2V2:
 		var expect: Array = _base["room_rosters"]["2v2"][side]
@@ -389,7 +177,7 @@ func _test_seats() -> void:
 		for uid in short.teams[side]:
 			got.append(short.units[uid].creature_id)
 		_check(got == expect, "default roster %s" % side)
-	# 自定义阵容
+	# Custom team
 	var custom = _new_2v2(3, Callable(), {}, {"a1": ["onix", "voltorb", "farfetchd"]})
 	_check(custom.units["a1_0"].creature_id == "onix" and custom.units["a1_2"].creature_id == "farfetchd", "custom seat roster")
 
@@ -415,7 +203,7 @@ func _test_spawns() -> void:
 	var p = sim.get_partner_unit("b1")
 	var want_p: Vector2 = sim.arena.clamp_to_bounds(Vector2(float(sp["b1"][0]), float(sp["b1"][1])) - off, p.radius)
 	_check(p.position.distance_to(want_p) < 0.01 and p.facing.distance_to(Vector2.DOWN) < 0.01, "B partner spawns at offset rotated 180°, facing down")
-	# 1v1 伙伴偏移保持 v3（opponent 旋转 180°）
+	# The 1v1 partner offset is mirrored for the opponent
 	var legacy = BattleSim.new(_cfg(), 4)
 	_check(legacy.arena.partner_spawn_point("opponent").distance_to(legacy.arena.spawn_point("opponent") - off) < 0.01, "1v1 opponent partner offset unchanged")
 	_check(legacy.arena.partner_spawn_point("player").distance_to(legacy.arena.spawn_point("player") + off) < 0.01, "1v1 player partner offset unchanged")
@@ -446,7 +234,7 @@ func _test_1v1_compat() -> void:
 	var b = BattleSim.new(cfg, 5, ds.duplicate(), m)
 	a.set_tactics_enabled("player", true)
 	b.set_tactics_enabled("player", true)
-	# 跑过整场时限（match_time_limit 480 s），保证按规则结束（击倒或超时判定），不因测试截断而未分胜负
+	# Run past match_time_limit so the rules end the match, not the test
 	var limit: float = float((_base.get("sim", {}) as Dictionary).get("match_time_limit", 480.0)) + 20.0
 	var la := _run_log(a, limit)
 	var lb := _run_log(b, limit)
@@ -456,7 +244,7 @@ func _test_1v1_compat() -> void:
 	_check(a.winner_team == ("draw" if a.winner == "draw" else a.team_of(a.winner)), "1v1 winner_team matches winner")
 	var ended := _find(_drain_log(la), "battle_ended")
 	_check(ended.size() == 1 and String(ended[0]["winner_team"]) == a.winner_team, "battle_ended carries winner_team in 1v1")
-	# 1v1 事件不带 team 字段
+	# 1v1 events carry no team field
 	var with_team := 0
 	for e in _drain_log(la):
 		if (e as Dictionary).has("team"):
@@ -471,13 +259,13 @@ func _drain_log(log: Array) -> Array:
 	return out
 
 
-# ---------------------------------------------------------------- 同队不互伤
+# --- No friendly fire
 
 func _test_ff_projectile() -> void:
 	var sim = _new_2v2(6, _quiet)
 	_settle(sim)
 	_drain(sim)
-	var shooter = sim.get_active_unit("a1")   # pikachu：远程
+	var shooter = sim.get_active_unit("a1")  # Pikachu, ranged
 	var mate = sim.get_active_unit("a2")
 	var foe = sim.get_active_unit("b1")
 	var proj_id := _first_move(sim, shooter, "projectile")
@@ -505,7 +293,7 @@ func _test_ff_projectile() -> void:
 	_check(ended.size() == 1 and String(ended[0]["reason"]) == "unit" and String(ended[0]["unit_id"]) == foe.id, "projectile passes teammate and hits enemy (%s)" % str(ended))
 	_check(mate.hp == mate_hp and _find(evs, "damage", {"target_id": mate.id}).is_empty(), "teammate not damaged by projectile")
 	_check(_find(evs, "damage", {"target_id": foe.id}).size() == 1, "enemy damaged")
-	# 队友投射物也不会被本队单位拦下：b1 朝 a1 方向发射时，b2 挡路被穿过
+	# Allies do not block projectiles either: b1 shoots at a1 straight through b2
 	var s2 = _new_2v2(6, _quiet)
 	_settle(s2)
 	_drain(s2)
@@ -543,7 +331,7 @@ func _test_ff_other() -> void:
 	var a2 = sim.get_active_unit("a2")
 	var b1 = sim.get_active_unit("b1")
 	var b2 = sim.get_active_unit("b2")
-	# 近战 / 直接命中：同队 apply_hit 无效
+	# Direct hits: apply_hit on an ally does nothing
 	var hp0: int = a2.hp
 	_check(sim.apply_hit(a1, a2, a1.move_ids[0]) == 0 and a2.hp == hp0, "apply_hit on teammate does nothing")
 	_check(_drain(sim).is_empty(), "no events for teammate hit")
@@ -556,7 +344,7 @@ func _test_ff_other() -> void:
 		sim.resolve_attack(a2)
 		a2.current_move_id = ""
 		_check(_find(_drain(sim), "damage").is_empty() and a1.hp == a1.max_hp, "melee aimed at teammate deals no damage")
-	# 状态技能：enemy 类不能施加到队友；ally 类 / 治疗可作用于队友
+	# Enemy statuses cannot land on allies; ally statuses and heals can
 	a1.current_move_id = "test_mark"
 	a1.target_id = a2.id
 	sim.resolve_attack(a1)
@@ -585,7 +373,7 @@ func _test_ff_other() -> void:
 	sim.resolve_attack(a1)
 	a1.current_move_id = ""
 	_check(b1.hp == bhp, "heal never targets enemies")
-	# 绝招区域：覆盖队友与敌人时只命中敌人
+	# A signature area over both an ally and enemies hits only enemies
 	var s2 = _new_2v2(8, _quiet)
 	_settle(s2)
 	_drain(s2)
@@ -612,12 +400,13 @@ func _test_ff_other() -> void:
 		var hits: Array = res[0]["hit_ids"]
 		_check(hits.has(foe.id) and not hits.has(mate.id), "signature hits enemy, not teammate (%s)" % str(hits))
 	_check(_find(evs, "damage", {"target_id": mate.id}).is_empty(), "no signature damage to teammate")
-	# best_signature_aim 只数敌人
+	# best_signature_aim counts only enemies
 	var aim: Dictionary = s2.best_signature_aim(caster, caster.signature_move_id)
 	_check(not aim.is_empty() and int(aim["hits"]) >= 1, "signature aim finds enemy")
 
 
-# 2v2 四席位战术 AI 全开：所有伤害、攻击目标都在敌队之间；每队同一时刻最多 1 只伙伴。
+# With tactics AI on all four seats, damage and targets always cross teams and a team never has two
+# partners.
 func _test_ai_enemy_only() -> void:
 	var friendly := 0
 	var attacks := 0
@@ -685,7 +474,7 @@ func _test_taunt() -> void:
 	_check(switched, "a1 switches to the taunting enemy on the other seat")
 
 
-# ---------------------------------------------------------------- 卡牌
+# --- Cards
 
 func _test_partner_cap() -> void:
 	var sim = _new_2v2(10, _quiet)
@@ -711,10 +500,10 @@ func _test_partner_cap() -> void:
 		_check(not bool(t["ok"]) and String(t["reason"]) == "partner_active", "card_targets a2 partner -> partner_active")
 	_check(sim.play_card("b1", c3, {"unit_id": "b1_1"}), "other team can still summon")
 	_drain(sim)
-	# 抽牌权重：队友伙伴在场时 a2 的伙伴牌权重同样按 partner_weight_when_active
+	# A teammate's partner also applies partner_weight_when_active to a2's partner card
 	var w_mult: float = float(_base["cards"]["draw_rules"]["partner_weight_when_active"])
 	_check(is_equal_approx(sim.rules.draw_weight(sim, "a2", "partner"), float(_base["cards"]["partner"]["weight"]) * w_mult), "team partner scales a2 partner draw weight")
-	# 伙伴退场后队友可召
+	# Once the partner leaves, the teammate may summon
 	var dur: float = float(_base["cards"]["partner"]["duration"])
 	_step_seconds(sim, dur + 0.5)
 	_check(sim.partner_of_team("A") == "", "a1 partner returned after duration")
@@ -736,12 +525,12 @@ func _test_own_only() -> void:
 			[sh, {"unit_id": "b1_0"}], [pa, {"unit_id": "a2_2"}], [pa, {"unit_id": "b2_1"}]]:
 		var r: Dictionary = sim.can_play_card("a1", String(pair[0]), pair[1])
 		_check(not bool(r["ok"]) and String(r["reason"]) == "invalid_target", "a1 cannot target %s (%s)" % [str(pair[1]), r["reason"]])
-	# 手里没有的（别的席位的）卡
+	# A card held by another seat
 	var foreign := _give(sim, "a2", "shield")
 	var r2: Dictionary = sim.can_play_card("a1", foreign, {})
 	_check(String(r2["reason"]) == "card_not_in_hand", "teammate's card is not in a1's hand")
 	_check(sim.can_play_card("z9", sw, {})["reason"] == "card_not_in_hand", "unknown side rejected")
-	# 自己的目标可以
+	# Own targets are fine
 	_check(bool(sim.can_play_card("a1", sw, {"unit_id": "a1_1"})["ok"]) and bool(sim.can_play_card("a1", sh, {})["ok"]), "own targets ok")
 	_check(bool(sim.can_play_card("a1", sh, {"unit_id": "a2_0"})["ok"]), "shield may target teammate active")
 	_check(sim.play_card("a1", sh, {"unit_id": "a2_0"}), "shield teammate active")
@@ -751,12 +540,12 @@ func _test_own_only() -> void:
 	_check(not bool(sim.can_play_card("a1", sh, {"unit_id": "a2_1"})["ok"]), "shield rejects teammate reserve")
 	_check(sim.play_card("a1", ev, {}), "evolve own active")
 	_check(sim.units["a1_0"].evolution_stage == 2 and sim.units["a2_0"].evolution_stage == 1, "only own active evolved")
-	# 资源独立：a1 出牌只扣 a1 的球
+	# Resources are separate: a1 pays with its own balls
 	_check(int(sim.get_side_state("a1")["pokeballs"]) == 5 - int(_base["cards"]["evolve"]["cost"]) and int(sim.get_side_state("a2")["pokeballs"]) == int(_base["resources"]["pokeballs"]["start"]), "per-seat pokeballs")
 
 
 func _test_elimination() -> void:
-	# 资源正常增长，用于验证全灭席位冻结
+	# Let resources grow, to show that an eliminated seat is frozen
 	var sim = _new_2v2(15, func(d: Dictionary) -> void:
 		(d["barrels"] as Dictionary)["interval"] = 0.0)
 	_settle(sim)
@@ -774,7 +563,7 @@ func _test_elimination() -> void:
 	for c in hand_before:
 		var r: Dictionary = sim.can_play_card("a1", String(c["card_id"]), {})
 		_check(not bool(r["ok"]) and String(r["reason"]) == "owner_not_active", "eliminated seat cannot play %s (%s)" % [c["def_id"], r["reason"]])
-	# 8567ac4 起护盾是常驻行动：_give 返回已有的那张，不新增手牌（旧版在这里 pop_back 会误删进化牌）
+	# Shield is a fixed action: _give returns the existing card instead of adding one
 	var extra := _give(sim, "a1", "shield")
 	_check(String(sim.can_play_card("a1", extra, {})["reason"]) == "owner_not_active", "eliminated seat shield -> owner_not_active")
 	_check(var_to_str(sim.get_hand("a1")) == var_to_str(hand_before), "giving a persistent action adds no card")
@@ -788,10 +577,10 @@ func _test_elimination() -> void:
 	_check(var_to_str(sim.get_hand("a1")) == var_to_str(hand_before) and var_to_str(st_after) == var_to_str(st_before), "eliminated seat resources and hand frozen")
 	_check(var_to_str(sim.get_side_state("a2")) != var_to_str(a2_before), "teammate resources keep moving")
 	_check(_find(evs, "card_drawn", {"side": "a1"}).is_empty() and _find(evs, "pokeballs_changed", {"side": "a1"}).is_empty(), "no a1 draws / balls after elimination")
-	# 敌方 AI 不再把 a1 当目标（没有 a1 单位在场）
+	# The enemy AI no longer targets a1, which has no unit left
 	for u in sim.enemy_on_field_units("b1"):
 		_check(u.side == "a2", "only a2 units remain as targets for team B")
-	# 队友也全灭 → B 胜
+	# The teammate falls too, so B wins
 	for uid in sim.teams["a2"]:
 		sim.units[uid].max_hp = 100
 		sim.units[uid].hp = mini(sim.units[uid].hp, 100)
@@ -825,7 +614,7 @@ func _test_double_wipe() -> void:
 	var evs := _drain(sim)
 	_check(sim.is_over and sim.winner == "draw" and sim.winner_team == "draw", "both teams wiped same tick -> draw")
 	_check(_find(evs, "battle_ended", {"winner": "draw", "winner_team": "draw"}).size() == 1, "battle_ended draw")
-	# 只有一队最后一人在同 tick 倒下：另一队胜
+	# Only one team loses its last unit on this tick: the other wins
 	var s2 = _new_2v2(16, _quiet)
 	_settle(s2)
 	_drain(s2)
@@ -843,7 +632,7 @@ func _test_timeout() -> void:
 		_quiet(d)
 		(d["sim"] as Dictionary)["match_time_limit"] = 3.0)
 	_immortal(sim)
-	# A 队：a1_0 半血；B 队满血 → B 胜
+	# Team A has one unit at half HP and team B is full: B wins
 	sim.units["a1_0"].hp = 50000
 	var evs: Array = []
 	_step_seconds(sim, 3.5, evs)
@@ -854,7 +643,7 @@ func _test_timeout() -> void:
 		_quiet(d)
 		(d["sim"] as Dictionary)["match_time_limit"] = 3.0)
 	_immortal(s2)
-	# A：a2 只剩 1 只（总和 4.0）；B：6 只都活着但 b1 三只都只剩 30%（总和 3.9）→ 按队伍 HP 比例总和 A 胜
+	# A's summed HP shares are 4.0 with one a2 unit left; B's are 3.9 with six alive: A wins
 	s2.units["a2_1"].hp = 0
 	s2.units["a2_2"].hp = 0
 	for uid in ["b1_0", "b1_1", "b1_2"]:
@@ -874,7 +663,7 @@ func _test_faint_order() -> void:
 	_check(sim.play_card("b1", _give(sim, "b1", "partner"), {"unit_id": "b1_1"}), "b1 partner")
 	_settle(sim)
 	_drain(sim)
-	# 同 tick：a1 主战、a2 主战、b1 伙伴、b2 主战倒地
+	# The active units of a1, a2 and b2 and the partner of b1 faint on the same tick
 	for uid in ["a1_0", "a2_0", "b1_1", "b2_0"]:
 		sim.units[uid].hp = 0
 	sim._process_faints()
@@ -891,7 +680,7 @@ func _test_faint_order() -> void:
 	var want := ["F:a1_0", "F:a2_0", "F:b1_1", "F:b2_0", "R:b1_1:fainted", "S:a1:a1_2", "S:a2:a2_1", "S:b2:b2_1"]
 	_check(order == want, "deterministic multi-seat order %s" % str(order))
 	_check(String(sim.partner["a1"]) == "a1_1" and sim.partner_of_team("B") == "", "a1 partner stays, b1 partner gone")
-	# 主战倒地且只剩伙伴：伙伴提升（promoted）；同 tick 另一席位倒地换人在其后
+	# With only a partner left it is promoted; another seat's forced swap follows on the same tick
 	var s2 = _new_2v2(19, _quiet)
 	_settle(s2)
 	_drain(s2)
@@ -916,7 +705,7 @@ func _test_barrel_reward() -> void:
 	var sim = _new_2v2(20, _quiet)
 	_settle(sim)
 	_drain(sim)
-	var me = sim.get_active_unit("a2")   # charmander：近战
+	var me = sim.get_active_unit("a2")  # Charmander, melee
 	var melee := _first_move(sim, me, "melee")
 	var b := {"id": "barrel_77", "position": Vector2(240, 300), "hp": 1, "max_hp": 1, "state": "landed", "time_left": 0.0}
 	sim.barrels.append(b)
@@ -951,7 +740,7 @@ func _test_card_targets() -> void:
 			_check(bool(e["ok"]) and String(e["reason"]) == "", "reserve %s ok" % e["unit_id"])
 			var u = sim.units[String(e["unit_id"])]
 			_check(String(e["creature_id"]) == u.creature_id and int(e["stage"]) == 1 and String(e["name_key"]) == "pokemon.%s.stage1" % u.creature_id, "entry fields %s" % e["unit_id"])
-	# 与 can_play_card 一致
+	# Agrees with can_play_card
 	for e in t:
 		var r: Dictionary = sim.can_play_card("a1", sw, {"unit_id": String(e["unit_id"])})
 		_check(bool(r["ok"]) == bool(e["ok"]) and String(r["reason"]) == String(e["reason"]), "card_targets matches can_play_card")
@@ -963,7 +752,7 @@ func _test_card_targets() -> void:
 	var t2: Array = sim.card_targets("a1", sw)
 	_check(t2.size() == 2 and String(t2[0]["reason"]) == "fainted" and not bool(t2[0]["ok"]) and bool(t2[1]["ok"]), "fainted reserve listed with reason fainted")
 	sim.units["a1_1"].hp = sim.units["a1_1"].max_hp
-	# 伙伴在场：swap 把伙伴列为 invalid_target，另一后备可换
+	# With a partner out, swap lists it as invalid_target and still allows the other bench unit
 	var pa := _give(sim, "a1", "partner")
 	var tp: Array = sim.card_targets("a1", pa)
 	_check(tp.size() == 2 and bool(tp[0]["ok"]) and bool(tp[1]["ok"]), "partner card lists both reserves ok")
@@ -974,7 +763,8 @@ func _test_card_targets() -> void:
 	for e in t3:
 		by[String(e["unit_id"])] = e
 	_check(bool(by["a1_1"]["ok"]) and String(by["a1_2"]["reason"]) == "invalid_target", "partner on field -> swap invalid_target (%s)" % by["a1_2"]["reason"])
-	# 卡牌定义 id（手里没有该牌）：缺省与 can_play_card 一致（card_not_in_hand），preview=true 按假设持有计算
+	# An unheld card id gives card_not_in_hand, as can_play_card does; preview = true assumes it is
+	# held
 	var pa_held: Array = sim.card_targets("a1", "partner")
 	_check(pa_held.size() == 2, "def id query lists targets")
 	for e in pa_held:
@@ -985,13 +775,13 @@ func _test_card_targets() -> void:
 	_check(pa2.size() == 2, "def id preview query works")
 	for e in pa2:
 		_check(String(e["reason"]) == "partner_active", "preview partner -> partner_active (%s)" % e["reason"])
-	# 召回冷却
+	# Recall cooldown
 	_step_seconds(sim, float(_base["cards"]["partner"]["duration"]) + 0.2)
 	var cd := {}
 	for e in sim.card_targets("a1", "partner", true):
 		cd[String(e["unit_id"])] = String(e["reason"])
 	_check(String(cd.get("a1_2", "")) == "partner_cooldown" and String(cd.get("a1_1", "x")) == "", "recall cooldown reason (%s)" % str(cd))
-	# 进化：主战 + 下一阶段
+	# Evolve: the active unit and its next stage
 	var evo := _give(sim, "a1", "evolve")
 	var te: Array = sim.card_targets("a1", evo)
 	var a = sim.get_active_unit("a1")
@@ -1002,11 +792,11 @@ func _test_card_targets() -> void:
 		sim.evolve_unit(a)
 	var te2: Array = sim.card_targets("a1", evo)
 	_check(te2.size() == 1 and String(te2[0]["reason"]) == "max_stage" and int(te2[0]["next_stage"]) == a.max_evolution_stage, "final stage -> max_stage")
-	# 护盾：自己的主战在前；b176534 起 2v2 护盾也可作用于队友当前主战
+	# Shield: the own active unit first, then the teammate's
 	var ts: Array = sim.card_targets("a1", "shield", true)
 	var mate = sim.get_active_unit("a2")
 	_check(ts.size() == 2 and String(ts[0]["unit_id"]) == a.id and bool(ts[0]["ok"]) and String(ts[1]["unit_id"]) == mate.id and bool(ts[1]["ok"]), "shield lists own active, then teammate's active")
-	# 绝招：所属单位与招式
+	# Signature: owner and move
 	a.signature_charge = 1.0
 	sim.step()
 	_drain(sim)
@@ -1017,14 +807,14 @@ func _test_card_targets() -> void:
 		_check(bool(tg[0]["ok"]) == bool(sim.can_play_card("a1", String(sig["card_id"]), {"point": a.position})["ok"]), "signature ok parity")
 	_check(sim.card_targets("a1", "signature").is_empty(), "signature def id alone has no targets")
 	_check(sim.card_targets("a1", "b1_c1").is_empty() and sim.card_targets("zz", sw).is_empty(), "foreign / unknown -> []")
-	# 1v1 同样可用
+	# It also works in 1v1
 	var legacy = BattleSim.new(_cfg(_quiet), 21)
 	_settle(legacy)
 	_drain(legacy)
 	_check(legacy.card_targets("player", "swap", true).size() == 2, "1v1 card_targets swap")
 	for e in legacy.card_targets("player", "swap", true):
 		_check(bool(e["ok"]) or String(e["reason"]) == "insufficient_pokeballs", "1v1 preview swap reason (%s)" % e["reason"])
-	# 对战结束后不在手中的 id：与 can_play_card 一样是 battle_over
+	# After the match an unheld id gives battle_over, as can_play_card does
 	for side in ["b1", "b2"]:
 		_wipe_seat(sim, side)
 	sim.step()
@@ -1043,7 +833,7 @@ func _settle_partner(sim, side: String) -> void:
 		_drain(sim)
 
 
-# ---------------------------------------------------------------- 快照
+# --- Snapshots
 
 func _approx(a: Variant, b: Variant) -> bool:
 	if a is Dictionary and b is Dictionary:
@@ -1080,7 +870,7 @@ func _snapshot_check(sim, label: String) -> void:
 		var back: Variant = Serde.from_json(text)
 		if not _check(back is Dictionary, "%s serde roundtrip" % lab):
 			continue
-		# 镜像用 1v1 默认构造，载入 2v2 快照后重建席位
+		# The mirror starts as a default 1v1 and rebuilds its seats from the 2v2 snapshot
 		var mirror = BattleSim.new(_cfg(), 4242)
 		mirror.load_snapshot(back as Dictionary)
 		_check(mirror.drain_events().is_empty(), "%s mirror has no stale events" % lab)
@@ -1167,7 +957,7 @@ func _test_snapshot() -> void:
 		sim.step()
 		_drain(sim)
 	_snapshot_check(sim, "over")
-	# 反向：2v2 构造的镜像载入 1v1 快照
+	# The reverse: a 2v2 mirror loads a 1v1 snapshot
 	var legacy = BattleSim.new(_cfg(), 23)
 	legacy.set_tactics_enabled("player", true)
 	_step_seconds(legacy, 5.0)
@@ -1178,7 +968,7 @@ func _test_snapshot() -> void:
 	_check(not m2.rules.sides.has("a1"), "stale 2v2 seats dropped from card state")
 
 
-# ---------------------------------------------------------------- 战术画像
+# --- Tactics profiles
 
 func _profile_sim(rng_seed: int, profile: String, hp_ratio: float = 1.0, opp_lead: String = ""):
 	var sim = BattleSim.new(_cfg(func(d: Dictionary) -> void:
@@ -1212,7 +1002,8 @@ func _test_profiles() -> void:
 		_check((p["priority"] as Array).size() == 3, "%s priority complete" % pid)
 		seen[var_to_str(p)] = true
 	_check(seen.size() == PROFILES.size(), "four distinct profiles")
-	# defensive：留 1 球给护盾，2 球时不打 2 费伙伴；default 会打
+	# Defensive keeps one ball for a shield, so with 2 balls it skips the 2-cost partner that
+	# default plays
 	for pid in ["default", "defensive"]:
 		var sim = _profile_sim(30, pid)
 		_set_balls(sim, "opponent", 2)
@@ -1221,24 +1012,23 @@ func _test_profiles() -> void:
 		_check(played == (pid == "default"), "%s plays partner with 2 balls: %s" % [pid, played])
 		if pid == "defensive":
 			_set_balls(sim, "opponent", 3)
-			# 8567ac4 起伙伴牌常驻（打出后仍在手中）：以召唤结果判断
+			# The partner card stays in hand, so judge by the summon itself
 			_check(sim._tactics["opponent"].decide(sim) and String(sim.partner["opponent"]) != "" and _hand_ids(sim, "opponent").has(c), "defensive plays partner when a ball stays in reserve")
-	# evolver：HP 20% 仍进化；default 不进化
+	# Evolver evolves even at 20% HP, default does not
 	for pid in ["default", "evolver"]:
 		var sim = _profile_sim(31, pid, 0.2)
 		_set_balls(sim, "opponent", 5)
 		var me = sim.get_active_unit("opponent")
-		# 8567ac4 起四个行动常驻，补进化牌会把换人 / 护盾 / 伙伴一并补回，低血时换人等规则会先触发：
-		# 手里只留进化牌，隔离"低血是否进化"这一判断
+		# Leave only the evolve card in hand; swapping at low HP would otherwise come first
 		var evo := _give(sim, "opponent", "evolve")
 		sim.rules.sides["opponent"]["hand"] = [sim.rules.find_card("opponent", evo)]
 		_drain(sim)
 		sim._tactics["opponent"].decide(sim)
 		var evolved: bool = not _find(_drain(sim), "card_played", {"side": "opponent", "kind": "evolve"}).is_empty()
 		_check(evolved == (pid == "evolver") and (me.evolution_stage > 1) == evolved, "%s evolves at 20%% HP: %s" % [pid, evolved])
-	# aggressive：绝招优先于伙伴；default 先打伙伴（单目标绝招留给自动释放）。
-	# #25（ffe0639）起绝招只在最终形态可用，此时已不能进化，"绝招 vs 进化"的取舍不再存在：
-	# 改用单阶段的卡比兽（最终形态、属性对皮卡丘中性，不触发克制换人）比较绝招与伙伴的优先级
+	# Aggressive prefers the signature, default the partner (it leaves single-target signatures to
+	# the automatic release). Single-stage Snorlax has a signature from the start and is neutral to
+	# Pikachu, so no type swap interferes
 	for pid in ["default", "aggressive"]:
 		var sim = _profile_sim(32, pid, 1.0, "snorlax")
 		_set_balls(sim, "opponent", 5)
@@ -1254,14 +1044,14 @@ func _test_profiles() -> void:
 		var played := _find(evs, "card_played", {"side": "opponent"})
 		var kind := String(played[0]["kind"]) if not played.is_empty() else ""
 		_check(kind == ("signature" if pid == "aggressive" else "partner"), "%s first card: %s" % [pid, kind])
-	# 2v2：画像对每个席位独立
+	# In 2v2 every seat has its own profile
 	var s2 = _new_2v2(33)
 	s2.set_tactics("a1", true, "evolver")
 	s2.set_tactics("b1", true, "defensive")
 	_check(s2._tactics["a1"].profile_id == "evolver" and s2._tactics["b1"].profile_id == "defensive" and s2._tactics["a2"].profile_id == "default", "per-seat profiles")
 
 
-# ---------------------------------------------------------------- 确定性
+# --- Determinism
 
 func _play_2v2(rng_seed: int, draw_seeds: Dictionary, tactics: bool, seconds: float = 200.0) -> Dictionary:
 	var sim = _new_2v2(rng_seed, Callable(), draw_seeds)
@@ -1281,7 +1071,8 @@ func _play_2v2(rng_seed: int, draw_seeds: Dictionary, tactics: bool, seconds: fl
 			var s := var_to_str(ev)
 			log.append(s)
 			if not ["card_drawn", "card_recycled"].has(String(ev["type"])):
-				# 签名卡的私有 card_id 在服务端按观察席位过滤；公开流只比较公开字段。
+				# The server filters a private signature card_id per seat; compare only the public
+				# fields
 				var public_ev: Dictionary = (ev as Dictionary).duplicate(true)
 				if String(ev["type"]) == "signature_ready":
 					public_ev.erase("card")
@@ -1306,17 +1097,18 @@ func _test_determinism() -> void:
 	for side in SIDES_2V2 + [""]:
 		_check(var_to_str(a["sim"].snapshot(side)) == var_to_str(b["sim"].snapshot(side)), "identical final snapshot (%s)" % side)
 	var c := _play_2v2(7, {"a1": 5, "a2": -77, "b1": 0x4444, "b2": 987654321}, true)
-	# 8567ac4 起四个行动常驻、不再抽牌：抽牌流不再被消耗，改 draw seed 不改变对局
+	# Nothing is drawn, so another draw seed does not change the match
 	_check(c["log"] == a["log"], "different a1 draw seed leaves the match unchanged (no draws since fixed actions)")
 	var d := _play_2v2(8, seeds, true)
 	_check(d["log"] != a["log"], "different master seed -> different sequence")
-	# 战术 AI 全关：只改 a2 的抽牌种子，公开事件逐条一致；不再抽牌后四个席位手牌也都不变
+	# Without tactics AI, changing a2's draw seed leaves every public event and all four hands the
+	# same
 	var e := _play_2v2(9, seeds, false, 60.0)
 	var f := _play_2v2(9, {"a1": 0x1111_2222_3333, "a2": 31337, "b1": 0x4444, "b2": 987654321}, false, 60.0)
 	_check(e["pub"] == f["pub"], "public stream unaffected by a2 draw seed")
 	for side in ["a1", "a2", "b1", "b2"]:
 		_check(var_to_str(e["sim"].get_hand(side)) == var_to_str(f["sim"].get_hand(side)), "%s hand unchanged" % side)
-	# 抽牌流按席位独立派生
+	# Draw streams are derived per seat
 	var s1 = _new_2v2(1)
 	var seeds_seen := {}
 	for side in SIDES_2V2:
@@ -1324,7 +1116,7 @@ func _test_determinism() -> void:
 	_check(seeds_seen.size() == 4, "four distinct draw streams")
 
 
-# ---------------------------------------------------------------- 全部进化线
+# --- All families
 
 func _test_all_families() -> void:
 	var roster_text := FileAccess.get_file_as_string("res://data/roster_001_100.json")
@@ -1359,7 +1151,7 @@ func _test_all_families() -> void:
 		_drain(sim)
 		var dmg := 0
 		_step_seconds_count(sim, 15.0, reached)
-		# 每只都进化到最终阶段（含后备），覆盖全部形态，然后继续打完短局
+		# Evolve everybody fully, bench included, to cover all forms, then play a short match
 		for uid in sim.units:
 			var u = sim.units[uid]
 			reached["%s:%d" % [u.creature_id, u.evolution_stage]] = true
@@ -1367,7 +1159,7 @@ func _test_all_families() -> void:
 				sim.evolve_unit(u)
 				reached["%s:%d" % [u.creature_id, u.evolution_stage]] = true
 			if not u.is_alive():
-				# 已倒地的单位用离线单位验证各阶段配置可用
+				# Check the stages of a fainted unit on a detached one
 				var probe = sim.units[uid]
 				for st in range(probe.evolution_stage, probe.max_evolution_stage + 1):
 					probe.apply_stage(sim.config.creature(probe.creature_id), st)
@@ -1407,14 +1199,7 @@ func _step_seconds_count(sim, seconds: float, reached: Dictionary) -> void:
 				reached["%s:%d" % [u.creature_id, int(ev["stage"])]] = true
 
 
-# ---------------------------------------------------------------- 平衡与性能
-
-func _median(values: Array) -> float:
-	if values.is_empty():
-		return -1.0
-	var v := values.duplicate()
-	v.sort()
-	return float(v[v.size() / 2])
+# --- Balance and performance
 
 
 func _test_balance() -> void:
@@ -1454,7 +1239,7 @@ func _test_balance() -> void:
 			step_max = maxi(step_max, dt_us)
 			steps += 1
 			if sim.tick % PERF_SNAPSHOT_EVERY == 0:
-				# 服务端每次广播：为每个席位各编码一份裁剪快照
+				# As in a server broadcast: one trimmed snapshot per seat
 				for viewer in SIDES_2V2:
 					var t1 := Time.get_ticks_usec()
 					var text: String = Serde.to_json(sim.snapshot(viewer))
@@ -1524,7 +1309,7 @@ func _test_balance() -> void:
 	print("PERF2 step: %d steps, avg %.1f us, max %d us (tick %d Hz -> %.2f%% of one core per match)" % [steps, avg_step, step_max, int(_base["sim"]["tick_rate"]),
 		avg_step * float(_base["sim"]["tick_rate"]) / 10000.0])
 	print("PERF2 snapshot(viewer)+Serde.to_json: avg %.1f us, avg %.0f bytes (%d samples)" % [avg_snap, float(snap_bytes) / float(maxi(1, snap_n)), snap_n])
-	# 1v1 对照
+	# 1v1 for comparison
 	var s1_usec := 0
 	var s1_steps := 0
 	var s1_snap := 0
@@ -1548,13 +1333,14 @@ func _test_balance() -> void:
 	_check(int(wins["A"]) + int(wins["B"]) + int(wins["draw"]) == _balance_seeds, "every match has a result")
 	_check(float(durations[0]) >= 20.0 and float(durations[durations.size() - 1]) <= float(_base["sim"]["match_time_limit"]) + 0.1, "durations within [20, limit]")
 	_check(tot["partner_played"] > 0 and tot["evolutions"] > 0, "partners and evolutions used")
-	# 镜像对称阵容：任何一队都不应压倒性获胜
+	# With mirrored teams neither side may dominate
 	_check(absi(int(wins["A"]) - int(wins["B"])) <= maxi(4, _balance_seeds / 2), "no lopsided team advantage (A %d / B %d)" % [int(wins["A"]), int(wins["B"])])
 
 
-# ---------------------------------------------------------------- 评审修复（K-1 / K-3 / K-4 / K-5）
+# --- Seat edge cases
 
-# K-1：镜像载入快照后所有席位的战术 AI 都关闭（席位不变时也关）；K-5：2v2 → 1v1 时不留旧席位残留键。
+# Loading a snapshot turns off a mirror's tactics AI for every seat, even when the seats stay the
+# same. Going from 2v2 to 1v1 leaves no keys of the old seats.
 func _test_mirror_seats() -> void:
 	var src = _new_2v2(41)
 	_step_seconds(src, 3.0)
@@ -1572,7 +1358,7 @@ func _test_mirror_seats() -> void:
 	_check(m1.is_tactics_enabled("opponent"), "fresh 1v1 sim has opponent tactics on (v3 default)")
 	m1.load_snapshot(snap1)
 	_check(not m1.is_tactics_enabled("opponent") and not m1.is_tactics_enabled("player"), "1v1 mirror: tactics off after load")
-	# 2v2 镜像切回 1v1：按席位字典只剩 player / opponent
+	# Back to 1v1: dictionaries keyed by seat hold only player and opponent
 	mirror.load_snapshot(snap1)
 	_check(mirror.mode == "1v1" and mirror.sides == ["player", "opponent"], "mirror switched to 1v1")
 	var dicts := {
@@ -1591,14 +1377,15 @@ func _test_mirror_seats() -> void:
 	_check(mirror.units.size() == legacy_src.units.size(), "only 1v1 units remain")
 	for side in ["player", "opponent"]:
 		_check(not mirror.is_tactics_enabled(side), "%s tactics off after switch" % side)
-	# 再切回 2v2 也完整
+	# And back to a complete 2v2
 	mirror.load_snapshot(snap2)
 	var k2: Array = mirror._tactics.keys()
 	k2.sort()
 	_check(mirror.sides == ["a1", "a2", "b1", "b2"] and k2 == ["a1", "a2", "b1", "b2"], "switch back to 2v2 seats")
 
 
-# K-3：ally 类状态技能只在射程内给队友席位的单位；本席位的同伴行为不变。
+# Ally status skills reach a teammate's unit only within range; the seat's own partner is
+# unaffected.
 func _test_ally_status_range() -> void:
 	var sim = _new_2v2(43, func(d: Dictionary) -> void:
 		_quiet(d)
@@ -1616,7 +1403,7 @@ func _test_ally_status_range() -> void:
 	_check(sim._unit_ai._status_target(sim, me, mv) == null, "teammate out of range -> no ally status target")
 	mate.position = me.position + Vector2(80, 0)
 	_check(sim._unit_ai._status_target(sim, me, mv) == mate, "teammate in range -> ally status target")
-	# 本席位有伙伴时优先本席位（与 v3 一致）
+	# The seat's own partner comes first
 	_set_balls(sim, "a1", 5)
 	_check(sim.play_card("a1", _give(sim, "a1", "partner"), {"unit_id": "a1_1"}), "a1 partner")
 	_settle_partner(sim, "a1")
@@ -1624,7 +1411,8 @@ func _test_ally_status_range() -> void:
 	_check(sim._unit_ai._status_target(sim, me, mv) == p, "own partner preferred over teammate")
 
 
-# K-4：空阵容 / 全部未知 id → 回落默认阵容，不产生空席位；部分未知只跳过未知项。
+# An empty or fully unknown roster falls back to the default team; unknown ids in a mixed one are
+# skipped.
 func _test_roster_fallback() -> void:
 	BattleSim.report_match_issues = false
 	var m := {"mode": "2v2", "seats": [

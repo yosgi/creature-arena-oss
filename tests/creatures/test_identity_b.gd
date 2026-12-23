@@ -1,31 +1,18 @@
-extends SceneTree
+extends "res://tests/support/identity_suite.gd"
+# Identities of the Nidoran to Meowth families.
+# Scripted duels show that each rule triggers, that its counterplay prevents it and that evolution
+# changes play. Seeded matches show the role's decisions; sounds, effects and texts are checked too.
 
-# v7 批次 b 内容测试：尼多兰线（Defender）、尼多朗线（All-Rounder）、皮皮线（Supporter）、六尾线（Attacker）、
-# 胖丁线（Supporter）、超音蝠线（Speedster）、走路草线（Supporter）、派拉斯线（Supporter）、毛球线（Supporter）、
-# 地鼠线（Speedster）、喵喵线（Speedster）。
-# 用真实数据（data/identity/<family>.json）证明：每个形态的招牌规则在脚本化场景中触发（identity_proc、效果与数值）、
-# 反制条件生效（离开区域、保持距离、等 CD、打断前摇、控制、护盾）、进化带来可感知的变化，
-# 种子对战里出现定位决策事件与个性事件；同时检查音效、特效 profile、文案与审计字段。
-#   godot --headless --path . -s res://tests/creatures/test_identity_b.gd
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
-const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
-const Loc := preload("res://scripts/i18n/loc.gd")
 
 const FAMILIES := ["nidoran-f", "nidoran-m", "clefairy", "vulpix", "jigglypuff", "zubat", "oddish", "paras", "venonat", "diglett", "meowth"]
 const FORM_KEYS := ["playstyle", "strength", "weakness", "counter", "ai_loop", "moves", "ultimate", "partner"]
 const TEST_PATH := "tests/creatures/test_identity_b.gd"
-# 定位 → 种子对战里必须出现的决策事件（任一）
+# Role -> decision events of which at least one must appear in seeded battles
 const ROLE_DECISIONS := {
 	"attacker": ["line_of_fire", "kite_step"], "speedster": ["flank_commit"], "all_rounder": ["trade_commit"],
 	"defender": ["hold_line"], "supporter": ["self_sustain"],
 }
-
-var _passes := 0
-var _failures: Array[String] = []
-var _current := ""
 
 
 func _initialize() -> void:
@@ -56,99 +43,15 @@ func _initialize() -> void:
 	_run("meowth_fury_combo", _t_meowth)
 	_run("persian_feint_combo", _t_persian)
 	_run("seeded_battles_show_identity", _t_seeded)
-	if _failures.is_empty():
-		print("PASS test_identity_b: %d checks, 0 failures" % _passes)
-		quit(0)
-	else:
-		for f in _failures:
-			printerr("FAIL ", f)
-		print("test_identity_b: %d checks passed, %d FAILED" % [_passes, _failures.size()])
-		quit(1)
+	_finish("test_identity_b")
 
-
-func _run(name: String, fn: Callable) -> void:
-	_current = name
-	var before := _failures.size()
-	fn.call()
-	print(("ok   " if _failures.size() == before else "FAIL ") + name)
-
-
-func _check(ok: bool, label: String) -> bool:
-	if ok:
-		_passes += 1
-	else:
-		_failures.append("[%s] %s" % [_current, label])
-	return ok
-
-
-# ---------------------------------------------------------------- 工具
 
 func _cfg(mutate: Callable = Callable()):
-	var cfg = BattleConfig.load_default()
-	var d: Dictionary = cfg.data
-	var res: Dictionary = d["resources"]
-	(res["pokeballs"] as Dictionary)["natural_interval"] = 0.0
-	# 行动改为常驻后已没有 resources.draw；直接写会报错，整个 _cfg 失效（伤害浮动与暴击都回到默认值）
-	if res.has("draw"):
-		(res["draw"] as Dictionary)["natural_interval"] = 0.0
-	(d["cards"]["signature"] as Dictionary)["charge_seconds"] = 0.0
-	(d["cards"]["signature"] as Dictionary)["stage_cooldowns"] = [100000.0, 100000.0, 100000.0]
-	(d["barrels"] as Dictionary)["interval"] = 0.0
-	(d["tactics"] as Dictionary)["opponent_enabled"] = false
-	(d["damage"] as Dictionary)["variance"] = 0.0
-	((d["combat"] as Dictionary)["crit"] as Dictionary)["stage_rates"] = [0.0, 0.0, 0.0, 0.0]
-	d["moves"]["t_big"] = {"kind": "melee", "type": "normal", "power": 20, "range": 999, "windup": 0.6, "cooldown": 1.0}
-	d["moves"]["t_weak"] = {"kind": "melee", "type": "normal", "power": 5, "range": 999, "windup": 0.6, "cooldown": 1.0}
-	if mutate.is_valid():
-		mutate.call(d)
-	return cfg
-
-
-func _sim(cfg, rng_seed: int = 1, p_match: Dictionary = {}):
-	var sim = BattleSim.new(cfg, rng_seed, {}, p_match)
-	for i in 600:
-		var busy := false
-		for u in sim.all_on_field_units():
-			if u.state == "entering":
-				busy = true
-		if not busy:
-			break
-		sim.step()
-	sim.drain_events()
-	return sim
-
-
-func _match(a_roster: Array, b_roster: Array, a_stage: int = 1, b_stage: int = 1) -> Dictionary:
-	return {"mode": "1v1", "seats": [{"side": "player", "roster": a_roster, "start_stage": a_stage}, {"side": "opponent", "roster": b_roster, "start_stage": b_stage}]}
-
-
-func _freeze(sim) -> void:
-	for uid in sim.units:
-		var u = sim.units[uid]
-		u.base_speed = 0.0
-		u.speed = 0.0
-		u.action_cooldown = 1.0e6
-
-
-func _steps(sim, secs: float, sink: Array = []) -> void:
-	for i in int(round(secs * float(sim.tick_rate))):
-		sim.step()
-		sink.append_array(sim.drain_events())
-
-
-func _find(evs: Array, type: String, filter: Dictionary = {}) -> Array:
-	var out: Array = []
-	for ev in evs:
-		if String(ev.get("type", "")) != type:
-			continue
-		var ok := true
-		for k in filter:
-			if not ev.has(k) or ev[k] != filter[k]:
-				ok = false
-				break
-		if ok:
-			out.append(ev)
-	return out
+	return super(func(d: Dictionary) -> void:
+		d["moves"]["t_big"] = {"kind": "melee", "type": "normal", "power": 20, "range": 999, "windup": 0.6, "cooldown": 1.0}
+		d["moves"]["t_weak"] = {"kind": "melee", "type": "normal", "power": 5, "range": 999, "windup": 0.6, "cooldown": 1.0}
+		if mutate.is_valid():
+			mutate.call(d))
 
 
 func _proc(evs: Array, rule_id: String, unit_id: String = "") -> Array:
@@ -158,7 +61,7 @@ func _proc(evs: Array, rule_id: String, unit_id: String = "") -> Array:
 	return _find(evs, "identity_proc", f)
 
 
-# identity 数据里某条规则的字段（缺失返回 -1）
+# Reads a field of an identity rule, or -1 when it is missing.
 func _rule_value(fam: String, rule_id: String, key: String) -> float:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/identity/%s.json" % fam))
 	if not d is Dictionary:
@@ -170,7 +73,8 @@ func _rule_value(fam: String, rule_id: String, key: String) -> float:
 	return -1.0
 
 
-# identity 数据里某形态的 move_tuning 数值（缺失返回 -1）；平衡调参会改这些数，测试读数据而不是写死
+# Reads a form's move_tuning value, or -1. Balance work changes these, so the tests do not hard-code
+# them.
 func _tuning(fam: String, form: String, move: String, key: String) -> float:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/identity/%s.json" % fam))
 	if not d is Dictionary:
@@ -186,7 +90,7 @@ func _mid(sim, u, base: String) -> String:
 	return ""
 
 
-# 1v1 对练：我方 fam（stage）对 foe，全部冻结；我方在下、对手在上，对手 HP 很高。
+# Frozen 1v1 with fam at the bottom and a durable foe above it.
 func _duel(fam: String, stage: int, foe: String = "charmander", gap: float = 50.0, seed_v: int = 11):
 	var sim = _sim(_cfg(), seed_v, _match([fam], [foe], stage, 1))
 	var me = sim.get_active_unit("player")
@@ -202,7 +106,7 @@ func _duel(fam: String, stage: int, foe: String = "charmander", gap: float = 50.
 	return sim
 
 
-# 2v2：我方 a1 = fam（stage），队友 a2，对手 b1 / b2。
+# 2v2: a1 is fam at the given stage, a2 its ally, b1 and b2 the foes.
 func _duo(fam: String, stage: int, mate: String = "squirtle", foes: Array = ["charmander", "bulbasaur"], seed_v: int = 13):
 	var m := {"mode": "2v2", "seats": [
 		{"side": "a1", "roster": [fam], "start_stage": stage}, {"side": "a2", "roster": [mate]},
@@ -229,7 +133,7 @@ func _fresh_status(sim, u, sid: String, dur: float, src_id: String, move_id: Str
 	return sim.apply_status(u, sid, dur, src_id, move_id)
 
 
-# 让 u 以 move_id 进入前摇（与 unit_ai._start_attack 相同的状态），之后由 sim.step 推进结算。
+# Puts u into a windup as unit_ai._start_attack does; sim.step then resolves it.
 func _begin_attack(sim, u, target, move_id: String) -> void:
 	u.current_move_id = move_id
 	u.action_time_left = float(sim.config.move(move_id).get("windup", 0.0))
@@ -237,7 +141,7 @@ func _begin_attack(sim, u, target, move_id: String) -> void:
 	sim.set_unit_state(u, "attacking", target.id)
 
 
-# ---------------------------------------------------------------- 数据 / 资源 / 文案
+# --- Data, assets and text
 
 func _t_data() -> void:
 	var cfg = BattleConfig.load_default()
@@ -307,7 +211,7 @@ func _t_data() -> void:
 			var snd: Dictionary = (fam.get("sfx_sounds", {}) as Dictionary).get(sfx, {})
 			_check(not snd.is_empty() and FileAccess.file_exists(String(snd.get("path", ""))), "%s sfx %s file exists" % [form_id, sfx])
 			sounds[String(snd.get("path", ""))] = fam_id
-			# 合并后的单位：定位固定、姿态 / 个性按形态
+			# The merged unit has a fixed role, and a stance and identity per form
 			var u := BattleUnit.new()
 			u.setup("v", "player", 0, fam_id, cfg.creature(fam_id))
 			u.apply_stage(cfg.creature(fam_id), int(e["stage"]))
@@ -319,7 +223,7 @@ func _t_data() -> void:
 	_check(Loc.AREAS.has("identity_b"), "Loc area identity_b")
 
 
-# ---------------------------------------------------------------- 尼多兰线（Defender）
+# --- Nidoran♀ line (Defender)
 
 func _t_nidoran_f() -> void:
 	var sim = _duel("nidoran-f", 1, "charmander", 50.0)
@@ -332,7 +236,7 @@ func _t_nidoran_f() -> void:
 	var p := _proc(evs, "poison_point", me.id)
 	_check(p.size() == 1 and String(p[0].get("decision", "")) == "poison_point" and String(p[0]["target_id"]) == en.id and String(p[0]["sfx"]) == "identity_nidoran_f", "poison_point proc on the attacker")
 	_check(en.has_status("poisoned") and _find(evs, "status_applied", {"unit_id": en.id, "status": "poisoned", "move_id": "identity:nidoran-f:poison_point"}).size() == 1, "contact attacker is poisoned")
-	# 护身推开：低血时毒针命中带毒目标 → 推开 + 少量回复
+	# Self-protection: at low HP a sting on a poisoned target pushes it away and heals a little
 	var sting := _mid(sim, me, "canon_poison_sting")
 	_check(sting == "canon_poison_sting@nidoran-f" and float(sim.config.move(sting)["duration"]) == 4.0, "tuned Poison Sting (4 s poison)")
 	me.hp = int(me.max_hp * 0.5)
@@ -343,7 +247,7 @@ func _t_nidoran_f() -> void:
 	_check(_proc(evs, "barb_shove", me.id).size() == 1 and _find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).size() == 1 and me.hp > hp0, "barb_shove pushes the poisoned target away and heals")
 	_steps(sim, 0.3)
 	_check(en.position.distance_to(pos0) > 40.0, "attacker pushed back (%.0f px)" % en.position.distance_to(pos0))
-	# 反制：远程攻击不会中毒；HP 高时不推开
+	# Counterplay: ranged attackers are not poisoned, and at high HP nothing is pushed
 	var s2 = _duel("nidoran-f", 1, "charmander", 200.0)
 	var me2 = s2.get_active_unit("player")
 	var en2 = s2.get_active_unit("opponent")
@@ -355,7 +259,7 @@ func _t_nidoran_f() -> void:
 	s2.drain_events()
 	s2.apply_hit(me2, en2, sting)
 	_check(_proc(s2.drain_events(), "barb_shove").is_empty(), "no shove above 60% HP")
-	# 一阶段没有前摇拦截（进化后才有）
+	# The first stage cannot intercept a windup
 	sim.identity.on_windup(sim, en, "t_big")
 	_check(_proc(sim.drain_events(), "barb_intercept").is_empty(), "nidoran-f does not intercept wind-ups yet")
 
@@ -378,7 +282,7 @@ func _t_nidorina() -> void:
 	_check(_proc(evs, "barb_intercept", me.id).size() == 1 and _find(evs, "knockback", {"unit_id": foe.id}).size() == 1 and foe.has_status("poisoned"), "barb_intercept: poison + knockback on a nearby wind-up")
 	_steps(sim, 0.35)
 	_check(foe.position.distance_to(p0) > 60.0, "intruder pushed out (%.0f px)" % foe.position.distance_to(p0))
-	# 反制：等护卫技 CD；远处 / 弱招式不触发
+	# Counterplay: use the cooldown; distant or weak moves do not trigger it
 	foe.position = p0
 	sim.identity.on_windup(sim, foe, "t_big")
 	_check(_proc(sim.drain_events(), "barb_intercept").is_empty(), "barb_intercept on cooldown")
@@ -386,7 +290,7 @@ func _t_nidorina() -> void:
 	sim.identity.on_windup(sim, far, "t_big")
 	sim.identity.on_windup(sim, foe, "t_weak")
 	_check(_proc(sim.drain_events(), "barb_intercept").is_empty(), "far wind-ups and weak moves are ignored")
-	# 护卫：队友低血 → 护盾 + 身边敌人中毒；被引远的敌人不受影响
+	# Guard: a low ally gets a shield and nearby enemies are poisoned, but not one drawn away
 	_clear_icd(me)
 	sim.remove_status(foe, "poisoned", "expired")
 	ally.max_hp = 1000
@@ -410,7 +314,7 @@ func _t_nidoqueen() -> void:
 	_check(_find(evs, "damage", {"target_id": en.id, "move_id": "identity:nidoran-f:rampart_slam"}).size() == 1, "rampart_slam deals damage")
 	_steps(sim, 0.4)
 	_check(en.position.distance_to(p0) > 60.0, "front line held (%.0f px)" % en.position.distance_to(p0))
-	# 反制：在 70 像素外前摇不会被推开；CD 内再前摇也不会
+	# Counterplay: a windup beyond 70 px, or during the cooldown, is not pushed
 	var s2 = _duel("nidoran-f", 3, "charmander", 140.0)
 	var en2 = s2.get_active_unit("opponent")
 	s2.identity.on_windup(s2, en2, "t_big")
@@ -418,7 +322,7 @@ func _t_nidoqueen() -> void:
 	en.position = p0
 	sim.identity.on_windup(sim, en, "t_big")
 	_check(_proc(sim.drain_events(), "rampart_slam").is_empty(), "rampart_slam on cooldown")
-	# 护卫：队友低血 → 转伤 + 推开最近的威胁
+	# Guard: redirects a low ally's damage and pushes the closest threat
 	var s3 = _duo("nidoran-f", 3)
 	var q = s3.get_active_unit("a1")
 	var mate = s3.get_active_unit("a2")
@@ -435,7 +339,7 @@ func _t_nidoqueen() -> void:
 	_check(_find(s3.drain_events(), "damage", {"target_id": q.id, "redirected_from": mate.id}).size() == 1, "nidoqueen takes part of the ally's damage")
 
 
-# ---------------------------------------------------------------- 尼多朗线（All-Rounder）
+# --- Nidoran♂ line (All-Rounder)
 
 func _t_nidoran_m() -> void:
 	var sim = _duel("nidoran-m", 1, "charmander", 40.0)
@@ -458,7 +362,7 @@ func _t_nidoran_m() -> void:
 	evs = sim.drain_events()
 	_check(_proc(evs, "horn_drive", me.id).size() == 1 and me.counter("press") == 0, "third hit: horn_drive consumes the stacks")
 	_check(_find(evs, "damage", {"target_id": en.id, "move_id": "identity:nidoran-m:horn_drive"}).size() == 1 and en.has_status("slow") and _find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).is_empty(), "horn_drive deals bonus damage and holds target close")
-	# 反制：脱离接触让压制层数衰减
+	# Counterplay: break contact so the pressure stacks fade
 	_steps(sim, 0.9)
 	sim.drain_events()
 	sim.apply_hit(me, en, horn)
@@ -479,11 +383,11 @@ func _t_nidorino() -> void:
 	en.status_immune.clear()
 	sim.apply_hit(me, en, jab)
 	var evs: Array = sim.drain_events()
-	# 毒击自带中毒（先于规则结算），满层后即刻毒顶
+	# Poison Jab poisons before the rule runs, so full stacks trigger the venom drive at once
 	_check(_proc(evs, "venom_drive", me.id).size() == 1 and en.has_status("slow") and en.has_status("stun"), "venom_drive on a poisoned target: slow + brief stun")
 	var d := _find(evs, "damage", {"target_id": en.id, "move_id": "identity:nidoran-m:venom_drive"})
 	_check(d.size() == 1, "venom_drive pays out per press stack")
-	# 反制：目标没中毒时不会毒顶（只叠层）
+	# Counterplay: without poison the target only collects stacks
 	var s2 = _duel("nidoran-m", 2, "charmander", 40.0)
 	var me2 = s2.get_active_unit("player")
 	var en2 = s2.get_active_unit("opponent")
@@ -501,14 +405,14 @@ func _t_nidoking() -> void:
 	var horn := _mid(sim, me, "canon_megahorn")
 	var mv: Dictionary = sim.config.move(horn)
 	_check(horn == "canon_megahorn@nidoking" and float(mv["windup"]) >= 0.65 and float(mv["power"]) > 21.0, "Megahorn is a slow, heavy blow (windup %.2f)" % float(mv["windup"]))
-	# 反制：重击前摇时脱离 → 落空，不叠层也不进入爆发
+	# Counterplay: leaving during the heavy windup makes it miss, without stacks or a burst
 	_begin_attack(sim, me, en, horn)
 	var evs: Array = []
 	_steps(sim, 0.2, evs)
 	en.position = Vector2(240, 230)
 	_steps(sim, 0.7, evs)
 	_check(_find(evs, "damage", {"source_id": me.id}).is_empty() and _proc(evs, "horn_press").is_empty(), "stepping out during the wind-up dodges Megahorn")
-	# 命中：两层压制 → 爆发窗口（加速 + 额外伤害）
+	# A hit at two stacks opens the burst window: speed and extra damage
 	en.position = Vector2(240, 400 - 30.0)
 	sim.identity.counter_change(sim, me, "press", 1, true)
 	_clear_icd(me)
@@ -516,15 +420,15 @@ func _t_nidoking() -> void:
 	evs = sim.drain_events()
 	_check(_proc(evs, "rampage_window", me.id).size() == 1 and me.has_status("haste") and me.counter("press") == 0, "rampage_window: haste burst after the second press stack")
 	_check(_find(evs, "damage", {"move_id": "identity:nidoran-m:rampage_window"}).size() == 1 and sim.action_interval_multiplier(me) < me.action_interval_mult * 0.8, "visible burst: bonus damage and faster actions (%.2f vs %.2f)" % [sim.action_interval_multiplier(me), me.action_interval_mult])
-	# 进化前的尼多朗没有爆发窗口
+	# Nidoran has no burst window
 	var s0 = _duel("nidoran-m", 1, "charmander", 40.0)
 	var m0 = s0.get_active_unit("player")
 	s0.identity.counter_change(s0, m0, "press", 3, true)
 	s0.apply_hit(m0, s0.get_active_unit("opponent"), _mid(s0, m0, "canon_horn_attack"))
 	s0.drain_events()
 	_check(not m0.has_status("haste"), "nidoran-m has no rampage window")
-	# 绝招命中后预备下一次爆发。ba28be9（#55）起地震的预警不结算伤害（base_damage_scale = 0），
-	# 伤害由三次落地冲击脉冲造成：signature_hit 改由造成伤害的落地脉冲触发（UltimatePatterns.pulse）。
+	# A signature hit primes the next burst. Earthquake's telegraph deals no damage, so
+	# signature_hit comes from its three damaging shocks (UltimatePatterns.pulse).
 	var s3 = _duel("nidoran-m", 3, "charmander", 120.0)
 	var k = s3.get_active_unit("player")
 	var t = s3.get_active_unit("opponent")
@@ -538,7 +442,7 @@ func _t_nidoking() -> void:
 		e3.append_array(batch)
 		if first_tick < 0 and not _proc(batch, "quake_follow", k.id).is_empty():
 			first_tick = s3.tick
-			# 断言放在触发当拍：之后的冲击 / 衰减不会掩盖结果
+			# Check on the tick it triggers, before later shocks or decay hide it
 			_check(k.counter("press") == 2 and t.has_status("slow"), "Earthquake shock slows and primes the burst (press %d)" % k.counter("press"))
 			var shock := _find(batch, "ultimate_pulse", {"unit_id": k.id, "pattern": "quake"})
 			_check(shock.size() == 1 and (shock[0]["hit_ids"] as Array).has(t.id) and _find(batch, "damage", {"target_id": t.id, "source_id": k.id}).size() >= 1, "quake_follow fires on the landing shock that dealt damage")
@@ -546,7 +450,7 @@ func _t_nidoking() -> void:
 	_check(resolved.size() == 1 and (resolved[0]["hit_ids"] as Array).is_empty(), "the Earthquake telegraph itself deals no upfront damage")
 	_check(first_tick > 0 and _proc(e3, "quake_follow", k.id).size() == 1, "quake_follow fires once per Earthquake (%d procs over %d shocks)" % [_proc(e3, "quake_follow", k.id).size(), _find(e3, "ultimate_pulse", {"unit_id": k.id}).size()])
 	_check(_find(e3, "ultimate_pulse", {"unit_id": k.id, "pattern": "quake"}).size() == 3, "Earthquake still lands three shocks")
-	# 反制：冲击落空（目标离开冲击范围）不触发
+	# Counterplay: a shock that misses triggers nothing
 	var s4 = _duel("nidoran-m", 3, "charmander", 120.0)
 	var k4 = s4.get_active_unit("player")
 	var t4 = s4.get_active_unit("opponent")
@@ -557,7 +461,7 @@ func _t_nidoking() -> void:
 	_check(_proc(e4, "quake_follow", k4.id).is_empty() and k4.counter("press") == 0, "no quake_follow when every shock misses")
 
 
-# ---------------------------------------------------------------- 皮皮线（Supporter）
+# --- Clefairy line (Supporter)
 
 func _cast_heal(sim, u, move_id: String) -> Array:
 	u.current_move_id = move_id
@@ -572,7 +476,7 @@ func _t_clefairy() -> void:
 	var en = sim.get_active_unit("opponent")
 	_check(me.form_id == "clefairy" and me.role == "supporter" and me.stance == "healer" and me.identity_key == "moon_circle", "clefairy identity fields")
 	var ml := _mid(sim, me, "canon_moonlight")
-	# 8c1fd46 把月光 CD 13 → 16（削弱回复频率），不再“低于原作 13 秒”：断言 identity 的 move_tuning 已应用到派生招式
+	# The tuned Moonlight cooldown must reach the derived move
 	var ml_cd := _tuning("clefairy", "clefairy", "canon_moonlight", "cooldown")
 	_check(ml == "canon_moonlight@clefairy" and ml_cd > 0.0 and is_equal_approx(float(sim.config.move(ml)["cooldown"]), ml_cd), "tuned Moonlight (cooldown %.1f)" % ml_cd)
 	me.hp = int(me.max_hp * 0.4)
@@ -583,13 +487,13 @@ func _t_clefairy() -> void:
 	var tick: Array = []
 	_steps(sim, 2.2, tick)
 	_check(_find(tick, "heal", {"unit_id": me.id, "move_id": "identity:clefairy:moon_circle"}).size() >= 2, "the circle keeps healing inside")
-	# 反制：把它逼出月环（或集火其站位）后不再回复
+	# Counterplay: forced out of the moon ring, it stops healing
 	me.position = Vector2(60, 120)
 	tick = []
 	_steps(sim, 1.5, tick)
 	_check(_find(tick, "heal", {"unit_id": me.id, "move_id": "identity:clefairy:moon_circle"}).is_empty(), "no healing once pushed out of the circle")
 	_check(not en.has_status("fortify"), "the circle only helps its own team")
-	# 队友低血：治疗 + 护盾
+	# A low ally gets healing and a shield
 	var s2 = _duo("clefairy", 2)
 	var c = s2.get_active_unit("a1")
 	var mate = s2.get_active_unit("a2")
@@ -616,18 +520,18 @@ func _t_clefable() -> void:
 	var zs := _find(evs, "zone_spawned", {"unit_id": me.id, "def_id": "moon_circle"})
 	_check(zs.size() == 1 and float(zs[0]["radius"]) > 80.0, "evolved: the moon circle is larger (%s)" % [zs])
 	_check(me.has_status("fortify") and mate.has_status("fortify"), "evolved: allies in the circle are fortified too")
-	# 有队友时周期圣域
+	# With an ally, a sanctuary appears periodically
 	evs = []
 	_steps(sim, 9.3, evs)
 	_check(_proc(evs, "sanctuary_pulse", me.id).size() >= 1 and _find(evs, "zone_spawned", {"unit_id": me.id, "def_id": "sanctuary", "follow": true}).size() >= 1, "sanctuary pulses with an ally present")
-	# 反制 / 1v1：独自在场时没有圣域
+	# Counterplay in 1v1: alone it has no sanctuary
 	var s2 = _duel("clefairy", 3, "charmander", 200.0)
 	var e2: Array = []
 	_steps(s2, 9.5, e2)
 	_check(_proc(e2, "sanctuary_pulse").is_empty(), "no sanctuary when alone")
 
 
-# ---------------------------------------------------------------- 六尾线（Attacker）
+# --- Vulpix line (Attacker)
 
 func _t_vulpix() -> void:
 	var sim = _duel("vulpix", 1, "bulbasaur", 170.0)
@@ -643,7 +547,8 @@ func _t_vulpix() -> void:
 	evs = []
 	_steps(sim, 0.2, evs)
 	_check(en.has_status("burn") and _find(evs, "status_applied", {"unit_id": en.id, "status": "burn", "move_id": "identity:vulpix:ember_patch"}).size() == 1, "standing in the patch burns")
-	# 反制：移出燃烧区（灼烧结束后不会再被点燃）；已在燃烧的目标不再铺新火堆
+	# Counterplay: outside the fire the target is not ignited again; an already burning one gets no
+	# new fire
 	_clear_icd(me)
 	sim.apply_hit(me, en, ember)
 	_check(_find(sim.drain_events(), "zone_spawned", {"def_id": "ember_patch"}).is_empty(), "no new patch on a target that is already burning")
@@ -652,7 +557,7 @@ func _t_vulpix() -> void:
 	evs = []
 	_steps(sim, 1.5, evs)
 	_check(_find(evs, "status_applied", {"unit_id": en.id, "status": "burn"}).is_empty() and not en.has_status("burn"), "leaving the patch avoids the burn")
-	# 鬼火：施加灼烧时追加火焰绽开
+	# Will-O-Wisp: applying burn adds a flame bloom
 	var s2 = _duel("vulpix", 1, "bulbasaur", 170.0)
 	var me2 = s2.get_active_unit("player")
 	var en2 = s2.get_active_unit("opponent")
@@ -679,8 +584,8 @@ func _t_ninetales() -> void:
 		if String(z["owner"]) == me.id:
 			live += 1
 	_check(live >= 2, "several fire zones at once (%d)" % live)
-	# 0055837 把火环按目标的 ICD 2.5 → 4 秒、cd6a69a 把持续 3.5 → 3 秒：同一目标身上不再叠放火环。
-	# 断言当前设计：ICD 内换落点再命中不生成新火环；ICD 过后再命中在新落点生成。
+	# The fire ring has a cooldown per target: a hit elsewhere within it leaves no second ring, a
+	# hit after it does
 	var ring_icd := _rule_value("vulpix", "fire_ring", "icd")
 	_steps(sim, 2.6)
 	sim.drain_events()
@@ -694,14 +599,14 @@ func _t_ninetales() -> void:
 	evs = sim.drain_events()
 	var rings := _find(evs, "zone_spawned", {"def_id": "fire_ring"})
 	_check(rings.size() == 1 and Vector2(rings[0]["position"]).distance_to(en.position) < 1.0, "fire ring returns at the new spot after the ICD")
-	# 反制：快速切入（100 像素内）不会被封锁
+	# Counterplay: a quick approach within 100 px is not sealed off
 	var s2 = _duel("vulpix", 2, "bulbasaur", 60.0)
 	var me2 = s2.get_active_unit("player")
 	var en2 = s2.get_active_unit("opponent")
 	s2.apply_hit(me2, en2, spin)
 	var e2: Array = s2.drain_events()
 	_check(_proc(e2, "lattice_seal").is_empty() and _proc(e2, "fire_ring").size() == 1, "rushing in denies the lattice seal")
-	# 一阶段没有封锁
+	# The first stage has no fire ring
 	var s1 = _duel("vulpix", 1, "bulbasaur", 190.0)
 	var v = s1.get_active_unit("player")
 	var t = s1.get_active_unit("opponent")
@@ -709,7 +614,7 @@ func _t_ninetales() -> void:
 	s1.drain_events()
 	s1.apply_hit(v, t, _mid(s1, v, "canon_ember"))
 	_check(_find(s1.drain_events(), "zone_spawned", {"def_id": "lattice"}).is_empty(), "vulpix has no lattice seal")
-	# 绝招：过热命中后留下火环
+	# An Overheat hit leaves a fire ring
 	var s3 = _duel("vulpix", 2, "bulbasaur", 150.0)
 	var n3 = s3.get_active_unit("player")
 	var t3 = s3.get_active_unit("opponent")
@@ -717,12 +622,12 @@ func _t_ninetales() -> void:
 	var e3: Array = []
 	_steps(s3, 3.6, e3)
 	_check(_proc(e3, "overheat_field", n3.id).size() == 1 and _find(e3, "zone_spawned", {"unit_id": n3.id, "def_id": "fire_ring"}).size() >= 1, "Overheat leaves a fire ring")
-	# 预警已结算伤害的大招（orb）：后续爆炸脉冲命中不再重复触发 signature_hit（只有地震这类预警无伤害的才由脉冲触发）
+	# When the telegraph itself deals damage (orb), later pulses do not trigger signature_hit again
 	var orb := _find(e3, "ultimate_pulse", {"unit_id": n3.id, "pattern": "orb"})
 	_check(orb.size() == 1 and (orb[0]["hit_ids"] as Array).has(t3.id), "Overheat's follow-up orb pulse hits without a second signature_hit proc")
 
 
-# ---------------------------------------------------------------- 胖丁线（Supporter）
+# --- Jigglypuff line (Supporter)
 
 func _t_jigglypuff() -> void:
 	var sim = _duel("jigglypuff", 2, "charmander", 100.0)
@@ -739,7 +644,7 @@ func _t_jigglypuff() -> void:
 	var evs: Array = sim.drain_events()
 	var d := _find(evs, "damage", {"target_id": en.id, "move_id": "identity:jigglypuff:echo_burst"})
 	_check(_proc(evs, "echo_burst", me.id).size() == 1 and d.size() == 1 and me.counter("echo") == 0, "third echo bursts")
-	# 唱歌：近距离长前摇
+	# Sing: short range and a long windup
 	var sing := _mid(sim, me, "canon_sing")
 	var smv: Dictionary = sim.config.move(sing)
 	_check(sing == "canon_sing@jigglypuff" and float(smv["range"]) <= 130.0 and float(smv["windup"]) >= 0.9, "Sing is close range with a long wind-up")
@@ -752,7 +657,7 @@ func _t_jigglypuff() -> void:
 	_steps(sim, 1.0, evs)
 	_check(en.has_status("sleep") and _proc(evs, "lullaby", me.id).is_empty() and _proc(evs, "lullaby_rest", me.id).size() == 1, "Sing lands up close: lullaby_rest")
 	_check(en.has_status("exposed") and me.hp > hp0 and _find(evs, "knockback", {"unit_id": me.id, "kind": "self_dash"}).size() == 1, "sleep exposes the target, heals and draws jigglypuff in")
-	# 反制：前摇时退出射程 → 唱歌落空
+	# Counterplay: leave its range during the windup and Sing misses
 	var s2 = _duel("jigglypuff", 2, "charmander", 100.0)
 	var me2 = s2.get_active_unit("player")
 	var en2 = s2.get_active_unit("opponent")
@@ -776,7 +681,7 @@ func _t_wigglytuff() -> void:
 	var zs := _find(evs, "zone_spawned", {"unit_id": me.id, "def_id": "lullaby_cover"})
 	_check(_proc(evs, "lullaby_cover", me.id).size() == 1 and zs.size() == 1 and float(zs[0]["radius"]) >= 100.0, "evolved: sleep spawns a wide cover zone")
 	_check(_find(evs, "shield_applied", {"unit_id": me.id}).size() == 1 and en.has_status("exposed"), "cover: shield on the lowest ally + exposed target")
-	# 鼓气：低血被打 → 架势 + 推开；CD 内不会再次鼓气
+	# Inflate: hit at low HP it braces and pushes, but not during the cooldown
 	me.hp = int(me.max_hp * 0.4)
 	sim.apply_hit(en, me, "scratch")
 	evs = sim.drain_events()
@@ -787,7 +692,7 @@ func _t_wigglytuff() -> void:
 	_check(_proc(sim.drain_events(), "puff_up").is_empty(), "puff_up on cooldown")
 
 
-# ---------------------------------------------------------------- 超音蝠线（Speedster）
+# --- Zubat line (Speedster)
 
 func _t_zubat() -> void:
 	var sim = _duel("zubat", 1, "charmander", 30.0)
@@ -806,7 +711,7 @@ func _t_zubat() -> void:
 	for i in 12:
 		sim.identity._tick_motion(sim, me, sim.tick_delta)
 	_check(me.position.distance_to(p0) > 70.0, "zubat pulled back out (%.0f px)" % me.position.distance_to(p0))
-	# 反制：控制住它的折返点（眩晕中不能折返）
+	# Counterplay: a stun at its turning point stops the return flight
 	var s2 = _duel("zubat", 1, "charmander", 30.0)
 	var z2 = s2.get_active_unit("player")
 	var e2u = s2.get_active_unit("opponent")
@@ -833,7 +738,7 @@ func _t_golbat() -> void:
 	_check(_proc(evs, "leech_turn", me.id).size() == 1 and b.size() == 1, "evolved: after the bite golbat blinks to a new angle")
 	_check(me.position.distance_to(p0) > 60.0 and absf(me.position.x - en.position.x) > 60.0, "re-entry angle is to the side of the target (%s)" % [me.position])
 	_check(_proc(evs, "venom_leech").is_empty(), "no venom leech at one toxic stack")
-	# 深毒（≥ 2 层剧毒）时额外吸取
+	# Deep poison (two or more toxic stacks) adds a drain
 	_fresh_status(sim, en, "toxic", 4.0, me.id)
 	_check(en.stacks_of("toxic") >= 2, "two toxic stacks")
 	_clear_icd(me)
@@ -843,7 +748,7 @@ func _t_golbat() -> void:
 	_check(_proc(evs, "venom_leech", me.id).size() == 1 and _find(evs, "damage", {"move_id": "identity:zubat:venom_leech"}).size() == 1, "venom_leech on a deeply poisoned target")
 
 
-# ---------------------------------------------------------------- 走路草线（Supporter）
+# --- Oddish line (Supporter)
 
 func _t_oddish() -> void:
 	var sim = _duel("oddish", 1, "charmander", 170.0)
@@ -854,7 +759,7 @@ func _t_oddish() -> void:
 	sim.apply_hit(me, en, acid)
 	var evs: Array = sim.drain_events()
 	_check(_proc(evs, "powder_puff", me.id).size() == 1 and en.has_status("poisoned") and _find(evs, "zone_spawned", {"def_id": "powder_cloud"}).size() == 1, "powder_puff: poison + powder cloud")
-	# 反制：避开粉末区；已中毒时不会再铺
+	# Counterplay: avoid the powder; an already poisoned target gets no new cloud
 	_clear_icd(me)
 	sim.apply_hit(me, en, acid)
 	_check(_find(sim.drain_events(), "zone_spawned", {"def_id": "powder_cloud"}).is_empty(), "no new cloud on a poisoned target")
@@ -863,7 +768,7 @@ func _t_oddish() -> void:
 	evs = []
 	_steps(sim, 1.5, evs)
 	_check(not en.has_status("poisoned"), "out of the cloud: no poison")
-	# 月光：脚下小恢复区
+	# Moonlight: a small healing area under itself
 	me.hp = int(me.max_hp * 0.4)
 	evs = _cast_heal(sim, me, _mid(sim, me, "canon_moonlight"))
 	_check(_proc(evs, "sprout_patch", me.id).size() == 1 and _find(evs, "zone_spawned", {"def_id": "sprout_patch", "affects": "ally"}).size() == 1, "Moonlight plants a small recovery patch")
@@ -881,7 +786,7 @@ func _t_gloom() -> void:
 	evs = []
 	_steps(sim, 0.4, evs)
 	_check(en.has_status("slow"), "the cloud slows")
-	# 臭臭花的粉末团更大
+	# Gloom's powder cloud is larger than Oddish's
 	var s1 = _duel("oddish", 1, "charmander", 150.0)
 	var o = s1.get_active_unit("player")
 	s1.apply_hit(o, s1.get_active_unit("opponent"), _mid(s1, o, "canon_acid"))
@@ -903,7 +808,7 @@ func _t_vileplume() -> void:
 	_check(_proc(evs, "pollen_field", me.id).size() >= 1 and zs.size() >= 1 and float(zs[0]["radius"]) >= 100.0, "periodic pollen field around vileplume")
 	_check(_find(evs, "status_applied", {"unit_id": en.id, "status": "poisoned", "move_id": "identity:oddish:pollen_field"}).size() >= 1, "enemy fighting inside the field is poisoned")
 	_check(_proc(evs, "garden_bloom").is_empty(), "no ally garden when alone")
-	# 反制：快速转移战线（离开花粉场的敌人不中毒）
+	# Counterplay: enemies that leave the pollen are not poisoned
 	var s2 = _duel("oddish", 3, "charmander", 60.0)
 	var v2 = s2.get_active_unit("player")
 	var e2u = s2.get_active_unit("opponent")
@@ -916,7 +821,7 @@ func _t_vileplume() -> void:
 	_steps(s2, 2.0, e3)
 	_check(_find(e3, "status_applied", {"unit_id": e2u.id, "move_id": "identity:oddish:pollen_field"}).is_empty(), "moving the fight away escapes the pollen")
 	_check(v2.position.distance_to(e2u.position) > 200.0, "field stays where it was planted")
-	# 有队友时花园恢复
+	# With an ally the garden heals
 	var s3 = _duo("oddish", 3)
 	var vp = s3.get_active_unit("a1")
 	var mate = s3.get_active_unit("a2")
@@ -927,7 +832,7 @@ func _t_vileplume() -> void:
 	_check(_proc(e4, "garden_bloom", vp.id).size() >= 1 and _find(e4, "zone_spawned", {"def_id": "garden", "affects": "ally"}).size() >= 1, "garden for allies in 2v2")
 
 
-# ---------------------------------------------------------------- 派拉斯线（Supporter）
+# --- Paras line (Supporter)
 
 func _t_paras() -> void:
 	var sim = _duel("paras", 1, "charmander", 30.0)
@@ -943,7 +848,7 @@ func _t_paras() -> void:
 	sim.remove_status(en, "slow", "expired")
 	sim.apply_hit(me, en, knot)
 	_check(_proc(sim.drain_events(), "close_spores", me.id).size() == 1 and en.has_status("slow"), "close_spores on a close Grass Knot hit")
-	# 反制：拉开距离
+	# Counterplay: keep a distance
 	var s2 = _duel("paras", 1, "charmander", 180.0)
 	var p2 = s2.get_active_unit("player")
 	var e2u = s2.get_active_unit("opponent")
@@ -967,14 +872,14 @@ func _t_parasect() -> void:
 	sim.apply_hit(me, en, ball)
 	evs = sim.drain_events()
 	_check(_proc(evs, "mushroom_cloud", me.id).size() == 1 and _find(evs, "zone_spawned", {"def_id": "mushroom_cloud"}).size() == 1, "evolved: a mushroom cloud at close range")
-	# 反制：拉开距离
+	# Counterplay: keep a distance
 	var s2 = _duel("paras", 2, "charmander", 180.0)
 	var p2 = s2.get_active_unit("player")
 	s2.apply_hit(p2, s2.get_active_unit("opponent"), ball)
 	_check(_proc(s2.drain_events(), "mushroom_cloud").is_empty(), "no cloud at range")
 
 
-# ---------------------------------------------------------------- 毛球线（Supporter）
+# --- Venonat line (Supporter)
 
 func _t_venonat() -> void:
 	var sim = _duel("venonat", 1, "charmander", 170.0)
@@ -993,7 +898,7 @@ func _t_venonat() -> void:
 	_check(_proc(evs, "powder_harass", me.id).size() == 1 and _find(evs, "damage", {"move_id": "identity:venonat:powder_harass"}).size() == 1, "powder_harass on a poisoned far target")
 	var pp := _mid(sim, me, "canon_poison_powder")
 	_check(float(sim.config.move(pp)["windup"]) >= 0.8, "Poison Powder has a long wind-up (interruptible)")
-	# 反制：直接贴身
+	# Counterplay: move into contact
 	var s2 = _duel("venonat", 1, "charmander", 40.0)
 	var v2 = s2.get_active_unit("player")
 	var e2u = s2.get_active_unit("opponent")
@@ -1002,7 +907,7 @@ func _t_venonat() -> void:
 	s2.apply_hit(v2, e2u, conf)
 	var e2: Array = s2.drain_events()
 	_check(_proc(e2, "compound_eye").is_empty() and _proc(e2, "powder_harass").is_empty() and not e2u.has_status("exposed"), "point-blank: no eye mark, no harass")
-	# 反制：打断粉末施放（眩晕打断前摇）
+	# Counterplay: a stun interrupts the powder's windup
 	var s3 = _duel("venonat", 1, "charmander", 150.0)
 	var v3 = s3.get_active_unit("player")
 	var e3u = s3.get_active_unit("opponent")
@@ -1034,16 +939,16 @@ func _t_venomoth() -> void:
 	_fresh_status(sim, b2, "poisoned", 4.0, me.id, "canon_poison_powder")
 	evs = sim.drain_events()
 	_check(_proc(evs, "toxic_scales", me.id).size() == 1 and b2.has_status("attack_down_1"), "toxic_scales weakens poisoned enemies")
-	# 一阶段没有鳞粉区
+	# The first stage has no scale zone
 	var s1 = _duel("venonat", 1, "charmander", 170.0)
 	var v1 = s1.get_active_unit("player")
 	s1.apply_hit(v1, s1.get_active_unit("opponent"), _mid(s1, v1, "canon_confusion"))
 	_check(_find(s1.drain_events(), "zone_spawned").is_empty(), "venonat spreads no dust zone")
 
 
-# ---------------------------------------------------------------- 地鼠线（Speedster）
+# --- Diglett line (Speedster)
 
-# 手动移动 u（每 tick dx 像素），直到 moved 规则 rid 触发或步数用尽；返回期间事件。
+# Moves u by dx pixels per tick until rule rid triggers or the steps run out. Returns the events.
 func _walk_until(sim, u, rid: String, dx: float, max_ticks: int) -> Array:
 	var evs: Array = []
 	for i in max_ticks:
@@ -1078,7 +983,7 @@ func _t_diglett() -> void:
 	sim.apply_hit(me, en, scratch)
 	evs = sim.drain_events()
 	_check(_proc(evs, "erupt", me.id).size() == 1 and _find(evs, "damage", {"move_id": "identity:diglett:erupt"}).size() == 1 and en.has_status("slow"), "erupt: the first strike after surfacing hits harder and slows")
-	# 反制：离开突起点 —— 突起窗口一过，普通攻击没有加成
+	# Counterplay: leave the spot; once the window passes, a normal attack has no bonus
 	var s2 = _duel("diglett", 1, "charmander", 30.0)
 	var d2 = s2.get_active_unit("player")
 	var e2u = s2.get_active_unit("opponent")
@@ -1107,7 +1012,7 @@ func _t_dugtrio() -> void:
 	var evs: Array = sim.drain_events()
 	_check(_proc(evs, "tri_erupt", me.id).size() == 1 and _find(evs, "damage", {"target_id": b2.id, "move_id": "identity:diglett:tri_erupt"}).size() == 1, "evolved: the eruption jumps to a second enemy")
 	_check(float(me.move_cooldowns.get(slash, 0.0)) <= 0.5 + 0.01, "eruption refunds the basic cooldown (%.2f)" % float(me.move_cooldowns.get(slash, 0.0)))
-	# 击倒后立刻再选目标：钻地 + 在下一个敌人侧面出现
+	# After a knockout it burrows and emerges beside the next enemy
 	b1.hp = 1
 	_clear_icd(me)
 	sim.apply_hit(me, b1, slash)
@@ -1117,7 +1022,7 @@ func _t_dugtrio() -> void:
 	_check(me.counter("surfaced") == 1, "the next strike is primed again")
 
 
-# ---------------------------------------------------------------- 喵喵线（Speedster）
+# --- Meowth line (Speedster)
 
 func _t_meowth() -> void:
 	var sim = _duel("meowth", 1, "charmander", 30.0)
@@ -1138,18 +1043,18 @@ func _t_meowth() -> void:
 	var cash := _find(evs, "damage", {"target_id": en.id, "move_id": "identity:meowth:payday_cashout"})
 	_check(_proc(evs, "payday_cashout", me.id).size() == 1 and cash.size() == 1 and int(cash[0]["amount"]) >= plain * 0.75 and me.counter("combo") == 0, "third hit cashes out the combo (%s vs a plain hit %d)" % [cash, plain])
 	_check(_find(evs, "knockback", {"unit_id": me.id, "kind": "self_dash"}).size() == 1, "then hops out to look for a new opening")
-	# 反制 1：连段会衰减（被控制拖住就断）
+	# Counterplay 1: the combo fades while it is controlled
 	sim.identity.counter_change(sim, me, "combo", 2, true)
 	_steps(sim, 3.2)
 	_check(me.counter("combo") == 1, "combo decays one step at a time (%d)" % me.counter("combo"))
 	_steps(sim, 3.2)
 	_check(me.counter("combo") == 0, "combo gone after a long pause")
-	# 反制 2：大招打断连段
+	# Counterplay 2: a heavy move breaks the combo
 	sim.identity.counter_change(sim, me, "combo", 2, true)
 	sim.apply_hit(en, me, en.signature_move_id)
 	evs = sim.drain_events()
 	_check(_proc(evs, "combo_break", me.id).size() == 1 and me.counter("combo") == 0, "a heavy hit breaks the combo")
-	# 反制 3：护盾吃掉兑现伤害
+	# Counterplay 3: a shield absorbs the payoff damage
 	var s2 = _duel("meowth", 1, "charmander", 30.0)
 	var m2 = s2.get_active_unit("player")
 	var e2u = s2.get_active_unit("opponent")
@@ -1180,7 +1085,7 @@ func _t_persian() -> void:
 	_check(_find(evs, "knockback", {"unit_id": me.id, "kind": "self_dash"}).is_empty(), "no hop-out any more: it stays behind")
 
 
-# ---------------------------------------------------------------- 种子对战
+# --- Seeded battles
 
 func _t_seeded() -> void:
 	var cfg = BattleConfig.load_default()
@@ -1196,7 +1101,8 @@ func _t_seeded() -> void:
 				n += 1
 				var opp: String = opps[(n + s) % opps.size()]
 				var sim = BattleSim.new(cfg, 900 + n * 7, {}, _match([fam], [opp], st, mini(st, BattleUnit.max_stage_of(cfg.creature(opp)))))
-				# 非最终阶段不开我方出牌 AI（否则开局就进化，看不到该阶段的个性）
+				# Below the final stage keep the player's tactics AI off, or it would evolve at once
+				# and hide this stage
 				sim.set_tactics("player", st == max_stage)
 				sim.set_tactics("opponent", true)
 				while not sim.is_over and sim.elapsed < 485.0:
@@ -1229,7 +1135,7 @@ func _t_seeded() -> void:
 			seen = seen or (ai.get(fam, {}) as Dictionary).has(d)
 		_check(seen, "seeded battles show %s role decision (%s)" % [fam, ROLE_DECISIONS[role]])
 	_check(timeouts == 0, "no 8-minute timeouts in %d seeded 1v1 battles (%d)" % [n, timeouts])
-	# 2v2：护卫 / 辅助的决策事件
+	# 2v2: decision events of guards and supporters
 	var duo_ai := {}
 	var m := {"mode": "2v2", "seats": [
 		{"side": "a1", "roster": ["nidoran-f", "clefairy", "oddish"], "start_stage": 2}, {"side": "a2", "roster": ["vulpix", "jigglypuff", "zubat"]},

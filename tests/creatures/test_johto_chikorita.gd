@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/support/creature_suite.gd"
 
 const BC := preload("res://scripts/battle/battle_config.gd")
 const BS := preload("res://scripts/battle/battle_sim.gd")
@@ -14,8 +14,6 @@ const CoopCatalog := preload("res://server/coop_catalog.gd")
 const HUD := preload("res://scripts/ui/battle_hud.gd")
 const Text := preload("res://scripts/ui/battle_text.gd")
 var cfg
-var checks := 0
-var failures: Array[String] = []
 
 func _initialize() -> void:
 	cfg = BC.load_default()
@@ -25,16 +23,7 @@ func _initialize() -> void:
 	_test_leaf_care()
 	_test_evolution_and_ultimate()
 	_test_natural_combat()
-	if failures.is_empty():
-		print("PASS test_johto_chikorita: %d checks" % checks)
-		quit(0)
-	else:
-		for why in failures: printerr("FAIL: ", why)
-		quit(1)
-
-func check(ok: bool, why: String) -> void:
-	checks += 1
-	if not ok: failures.append(why)
+	finish("test_johto_chikorita")
 
 func _duel():
 	var sim = BS.new(cfg, 15201, {}, {"mode": "1v1", "seats": [

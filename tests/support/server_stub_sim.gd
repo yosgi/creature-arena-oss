@@ -1,16 +1,15 @@
 extends RefCounted
 
-# 服务端测试用战斗核心桩：鸭子类型实现服务端用到的 BattleSim 接口
-# （advance / step / drain_events / set_tactics_enabled / set_tactics / get_hand / get_side_state /
-#   can_play_card / play_card / snapshot，以及契约 1 节的 sides / mode / team_of / teammates /
-#   enemy_sides / team_sides / winner_team），规则极简但确定：
-# - match 为空 = 旧版 1v1（player / opponent）；match.mode = "2v2" 时席位 a1 / a2（A）与 b1 / b2（B）；
-# - 每席位 2 只单位，开局 3 张手牌（shield 1 球、swap 2 球、terrain 1 球），3 个精灵球；
-# - 每秒每席位 +1 球（上限 5）；在场单位每 tick 掉一点 HP（默认 A 队掉得慢：drain_a / drain_b 可调，用来决定胜负）；
-# - set_tactics 记录各席位的开关与画像（tactics_enabled / tactics_profiles，coop_pve 测试断言只开 AI 席位）；
-# - set_terrain 记录开局地形与铺设方（terrain / terrain_by，coop_pve 测试断言模板地形由 b1 展开）；
-# - signature_tick 时给第一个席位发一张 signature 卡（私有事件 signature_ready）；
-# - elapsed 达到 time_limit 时按队伍剩余 HP 总和结束（time_limit），相同为 draw。
+# Battle stub for the server suites. It implements by duck typing what the server calls on BattleSim
+# with simple, fixed rules:
+# - an empty match is a 1v1 (player, opponent); mode "2v2" has a1 and a2 (team A), b1 and b2 (team
+#   B);
+# - each seat has 2 units, 3 poké balls and 3 cards: shield (1), swap (2), terrain (1);
+# - each seat gains 1 ball per second up to 5, and active units lose HP every tick; drain_a and
+#   drain_b set the pace and so decide the winner (team A loses HP more slowly by default);
+# - set_tactics and set_terrain record their arguments for assertions;
+# - at signature_tick the first seat gets a signature card (private event signature_ready);
+# - at time_limit the team with more total HP wins, equal totals are a draw.
 
 const WORLD := Vector2(480, 576)
 const TIME_EPSILON := 0.000001
@@ -24,8 +23,8 @@ class StubConfig:
 
 var config = StubConfig.new()
 var rng_seed: int = 0
-var draw_seeds: Dictionary = {}   # 服务端传入的每席位抽牌种子（测试断言各席位不同且不外泄）
-var match_param: Dictionary = {}  # 服务端传入的 match（测试断言 2v2 席位 / 队伍映射）
+var draw_seeds: Dictionary = {}  # Per-seat draw seeds from the server; tests assert that they differ and never leak
+var match_param: Dictionary = {}  # The match passed by the server; tests assert its seats and teams
 var mode: String = "1v1"
 var sides: Array[String] = []
 var side_team: Dictionary = {}
@@ -49,7 +48,7 @@ var terrain: String = "neutral"
 var terrain_by: String = ""
 var drain_a: float = 0.05
 var drain_b: float = 0.1
-var play_count: int = 0          # 实际生效的出牌次数（测试据此断言没有重复执行）
+var play_count: int = 0  # Plays that took effect; tests use it to prove a replayed request ran only once
 var plays: Array = []            # [{side, card_id}]
 var _events: Array = []
 var _acc: float = 0.0
@@ -281,7 +280,8 @@ func play_card(side: String, card_id: String, target: Dictionary = {}) -> bool:
 		"side": side, "team": team_of(side), "card_id": card_id, "def_id": card["def_id"], "kind": card["kind"], "arg": card["arg"],
 		"unit_id": card["unit_id"], "target": target.duplicate(true), "cost": cost,
 	})
-	# 打出后立即补一张（私有事件 card_drawn，测试据此检查 2v2 抽牌隔离）
+	# Draw a replacement at once; the private card_drawn event proves draws stay hidden from other
+	# seats
 	var drawn := _new_card(side, "terrain")
 	hand.append(drawn)
 	_emit("card_drawn", {"side": side, "card": drawn.duplicate(true), "reason": "draw"})

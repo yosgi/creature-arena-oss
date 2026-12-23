@@ -1,30 +1,9 @@
-extends SceneTree
-
-# v7 批次 e1 内容测试：蛋蛋、卡拉卡拉、沙瓦郎、快拳郎、大舌头、瓦斯弹、独角犀牛、吉利蛋、蔓藤怪 9 条进化线。
-# 用真实数据（data/identity/<family>.json）证明：每个形态的招牌规则在脚本化场景中触发（identity_proc、效果与数值），
-# 反制条件让规则失效（拉开 / 贴近距离、等待衰减 / CD、走出区域、躲开前摇），进化带来可感知的玩法变化，
-# 种子 1v1 对战中出现定位决策事件与个性 identity_proc；同时检查音效、特效 profile、文案与审计字段。
-# 101–151 号形态不在 moves_canon 的 learners 里，所以本批不覆盖配招、不派生招式变体：打法全部由规则、姿态与 stat_mult 塑造。
-#   godot --headless --path . -s res://tests/creatures/test_identity_e1.gd
-const BattleConfig := preload("res://scripts/battle/battle_config.gd")
-const BattleSim := preload("res://scripts/battle/battle_sim.gd")
-const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
-const IdentityData := preload("res://scripts/battle/identity_data.gd")
-const Loc := preload("res://scripts/i18n/loc.gd")
+extends "res://tests/support/identity_duel_suite.gd"
+# Identities of the Exeggcute to Tangela families.
+# Scripted duels show that each rule triggers, that its counterplay prevents it and that evolution
+# changes play. Seeded matches show the role's decisions; sounds, effects and texts are checked too.
 
 const FAMILIES := ["exeggcute", "cubone", "hitmonlee", "hitmonchan", "lickitung", "koffing", "rhyhorn", "chansey", "tangela"]
-const FORM_KEYS := ["playstyle", "strength", "weakness", "counter", "ai_loop", "moves", "ultimate", "partner"]
-const ROLE_DECISIONS := {
-	"attacker": ["line_of_fire", "kite_step"],
-	"speedster": ["wait_window", "flank_commit", "disengage"],
-	"all_rounder": ["trade_commit", "tactical_retreat"],
-	"defender": ["guard_intercept", "hold_line"],
-	"supporter": ["support_assist", "self_sustain"],
-}
-
-var _passes := 0
-var _failures: Array[String] = []
-var _current := ""
 
 
 func _initialize() -> void:
@@ -43,182 +22,15 @@ func _initialize() -> void:
 	_run("chansey_lucky_egg", _t_chansey)
 	_run("tangela_bind_and_ingrain", _t_tangela)
 	_run("seeded_1v1_battles_show_identity", _t_seeded)
-	if _failures.is_empty():
-		print("PASS test_identity_e1: %d checks, 0 failures" % _passes)
-		quit(0)
-	else:
-		for f in _failures:
-			printerr("FAIL ", f)
-		print("test_identity_e1: %d checks passed, %d FAILED" % [_passes, _failures.size()])
-		quit(1)
-
-
-func _run(name: String, fn: Callable) -> void:
-	_current = name
-	var before := _failures.size()
-	fn.call()
-	print(("ok   " if _failures.size() == before else "FAIL ") + name)
-
-
-func _check(ok: bool, label: String) -> bool:
-	if ok:
-		_passes += 1
-	else:
-		_failures.append("[%s] %s" % [_current, label])
-	return ok
-
-
-
-# ---------------------------------------------------------------- 工具
-
-func _cfg(mutate: Callable = Callable()):
-	var cfg = BattleConfig.load_default()
-	var d: Dictionary = cfg.data
-	var res: Dictionary = d["resources"]
-	(res["pokeballs"] as Dictionary)["natural_interval"] = 0.0
-	# 行动改为常驻后已没有 resources.draw；直接写会报错，整个 _cfg 失效（伤害浮动与暴击都回到默认值）
-	if res.has("draw"):
-		(res["draw"] as Dictionary)["natural_interval"] = 0.0
-	(d["cards"]["signature"] as Dictionary)["charge_seconds"] = 0.0
-	(d["cards"]["signature"] as Dictionary)["stage_cooldowns"] = [100000.0, 100000.0, 100000.0]
-	(d["barrels"] as Dictionary)["interval"] = 0.0
-	(d["tactics"] as Dictionary)["opponent_enabled"] = false
-	(d["damage"] as Dictionary)["variance"] = 0.0
-	((d["combat"] as Dictionary)["crit"] as Dictionary)["stage_rates"] = [0.0, 0.0, 0.0, 0.0]
-	d["moves"]["t_big"] = {"kind": "melee", "type": "normal", "power": 20, "range": 999, "windup": 0.6, "cooldown": 1.0}
-	d["moves"]["t_weak"] = {"kind": "melee", "type": "normal", "power": 5, "range": 999, "windup": 0.3, "cooldown": 1.0}
-	if mutate.is_valid():
-		mutate.call(d)
-	return cfg
-
-
-func _sim(cfg, rng_seed: int = 1, p_match: Dictionary = {}):
-	var sim = BattleSim.new(cfg, rng_seed, {}, p_match)
-	for i in 600:
-		var busy := false
-		for u in sim.all_on_field_units():
-			if u.state == "entering":
-				busy = true
-		if not busy:
-			break
-		sim.step()
-	sim.drain_events()
-	return sim
-
-
-func _match(a_roster: Array, b_roster: Array, a_stage: int = 1, b_stage: int = 1) -> Dictionary:
-	return {"mode": "1v1", "seats": [{"side": "player", "roster": a_roster, "start_stage": a_stage}, {"side": "opponent", "roster": b_roster, "start_stage": b_stage}]}
-
-
-func _duo(a1: String, a1_stage: int, a2: String, b1: String, b2: String) -> Dictionary:
-	return {"mode": "2v2", "seats": [
-		{"side": "a1", "roster": [a1], "start_stage": a1_stage}, {"side": "a2", "roster": [a2]},
-		{"side": "b1", "roster": [b1]}, {"side": "b2", "roster": [b2]}]}
-
-
-func _freeze(sim) -> void:
-	for uid in sim.units:
-		var u = sim.units[uid]
-		u.base_speed = 0.0
-		u.speed = 0.0
-		u.action_cooldown = 1.0e6
-
-
-# 1v1 脚本场景：我方 family（stage）对 foe，冻结 AI，指定站位；敌方血量放大，便于观察数值。
-func _duel(family: String, stage: int, foe: String, me_pos: Vector2, foe_pos: Vector2, foe_tank: bool = true):
-	var sim = _sim(_cfg(), 11, _match([family], [foe], stage, 1))
-	var me = sim.get_active_unit("player")
-	var en = sim.get_active_unit("opponent")
-	_freeze(sim)
-	me.position = me_pos
-	en.position = foe_pos
-	me.facing = (foe_pos - me_pos).normalized()
-	en.facing = (me_pos - foe_pos).normalized()
-	me.target_id = en.id
-	en.target_id = me.id
-	if foe_tank:
-		en.max_hp = 100000
-		en.hp = 100000
-	_mute(sim, me)
-	sim.identity.reset_positions(sim)
-	return sim
-
-
-# 只保留被测单位的个性规则：对手 / 队友（其他批次的进化线，内容会变）不触发规则，避免干扰站位与数值。
-func _mute(sim, keep) -> void:
-	for uid in sim.units:
-		var u = sim.units[uid]
-		if u != keep:
-			u.identity_key = ""
-
-
-func _steps(sim, secs: float, sink: Array = []) -> void:
-	for i in int(round(secs * float(sim.tick_rate))):
-		sim.step()
-		sink.append_array(sim.drain_events())
-
-
-# 手动推着单位走 dist 像素（每 tick 12 像素，低于 moved 的瞬移阈值），返回期间事件。
-func _walk(sim, u, dir: Vector2, dist: float) -> Array:
-	var evs: Array = []
-	var moved := 0.0
-	while moved < dist - 0.01:
-		var s := minf(12.0, dist - moved)
-		u.position += dir.normalized() * s
-		moved += s
-		sim.step()
-		evs.append_array(sim.drain_events())
-	return evs
-
-
-func _find(evs: Array, type: String, filter: Dictionary = {}) -> Array:
-	var out: Array = []
-	for ev in evs:
-		if String(ev.get("type", "")) != type:
-			continue
-		var ok := true
-		for k in filter:
-			if not ev.has(k) or ev[k] != filter[k]:
-				ok = false
-				break
-		if ok:
-			out.append(ev)
-	return out
-
-
-func _sum_damage(evs: Array, filter: Dictionary) -> int:
-	var n := 0
-	for ev in _find(evs, "damage", filter):
-		n += int(ev["amount"])
-	return n
-
-
-func _move(sim, u, base: String) -> String:
-	for m in u.move_ids:
-		if String(m) == base or sim.config.base_move_id(String(m)) == base:
-			return String(m)
-	return ""
-
-
-
-# 让单位结算一次招式（前摇结束时的 resolve_attack）。
-func _resolve(sim, u, move_id: String, target) -> void:
-	u.current_move_id = move_id
-	u.target_id = target.id
-	sim.set_unit_state(u, "attacking", target.id)
-	sim.resolve_attack(u)
-	u.current_move_id = ""
-	sim.set_unit_state(u, "idle", target.id)
-
-
+	_finish("test_identity_e1")
 
 
 func _near(a, b, gap: float = 6.0) -> Vector2:
-	# b 正上方、边缘距离 gap 的位置（a 站在那里）
+	# The point straight below b that leaves an edge gap between a and b; a stands there
 	return Vector2(b.position.x, b.position.y + a.radius + b.radius + gap)
 
 
-# ---------------------------------------------------------------- 数据 / 资源 / 文案
+# --- Data, assets and text
 
 func _t_data() -> void:
 	var cfg = BattleConfig.load_default()
@@ -284,7 +96,8 @@ func _t_data() -> void:
 			u.setup("v", "player", 0, fam_id, c)
 			u.apply_stage(c, int(e["stage"]))
 			_check(u.role == String(fam["role"]) and u.form_id == form_id and u.stance == String(e["stance"]) and u.identity_key == key, "%s merged (role %s, stance %s)" % [form_id, u.role, u.stance])
-			# 姿态的移动画像与实际配招一致（ranged / support 需要伤害弹道，否则就该是近战姿态）
+			# The stance's movement profile must fit the moves: ranged and support need a damaging
+			# projectile
 			var shot := false
 			for mid in u.move_ids:
 				var mv: Dictionary = cfg.move(mid)
@@ -301,7 +114,7 @@ func _t_data() -> void:
 	_check(Loc.AREAS.has("identity_e1"), "Loc area identity_e1")
 
 
-# ---------------------------------------------------------------- 蛋蛋 → 椰蛋树
+# --- Exeggcute and Exeggutor
 
 func _t_exeggcute() -> void:
 	var sim = _duel("exeggcute", 1, "machop", Vector2(240, 400), Vector2(240, 340))
@@ -309,7 +122,7 @@ func _t_exeggcute() -> void:
 	var en = sim.get_active_unit("opponent")
 	_check(me.form_id == "exeggcute" and me.role == "supporter" and me.stance == "controller" and me.move_style == "support" and me.identity_key == "egg_scatter", "exeggcute identity fields")
 	me.position = _near(me, en)
-	# 高血量被打：不散开
+	# Hit at high HP it does not scatter
 	sim.apply_hit(en, me, "t_weak")
 	_check(_find(sim.drain_events(), "identity_proc", {"rule_id": "egg_scatter"}).is_empty(), "healthy: no scatter")
 	me.hp = int(me.max_hp * 0.4)
@@ -323,7 +136,7 @@ func _t_exeggcute() -> void:
 	_check(_find(evs, "knockback", {"unit_id": me.id, "kind": "self_dash"}).size() == 1 and _find(evs, "zone_spawned", {"unit_id": me.id, "def_id": "egg_nest", "affects": "ally"}).size() == 1, "dashes away and drops a healing nest")
 	_steps(sim, 0.4, evs)
 	_check(me.position.y > y0 + 60.0, "the eggs scattered away (%.0f → %.0f)" % [y0, me.position.y])
-	# 留在蛋巢里回血；离开蛋巢就没有
+	# It heals in the nest, and not outside
 	var nest: Vector2 = Vector2(_find(evs, "zone_spawned", {"def_id": "egg_nest"})[0]["position"])
 	me.position = nest
 	var heal_evs: Array = []
@@ -336,14 +149,14 @@ func _t_exeggcute() -> void:
 	heal_evs.clear()
 	_steps(sim, 1.1, heal_evs)
 	_check(_find(heal_evs, "heal", {"unit_id": me.id}).is_empty(), "counter: chased out of the nest, no healing")
-	# 反制：从远处打它不会触发散开
+	# Counterplay: hits from afar do not make it scatter
 	var s2 = _duel("exeggcute", 1, "machop", Vector2(240, 460), Vector2(240, 260))
 	var m2 = s2.get_active_unit("player")
 	m2.hp = int(m2.max_hp * 0.4)
 	m2.speed = 70.0
 	s2.apply_hit(s2.get_active_unit("opponent"), m2, "t_weak")
 	_check(_find(s2.drain_events(), "identity_proc", {"rule_id": "egg_scatter"}).is_empty(), "counter: hit from range, the eggs do not scatter")
-	# 催眠后读梦：目标醒来时暴露
+	# Dream reading after hypnosis: the target is exposed when it wakes
 	sim.drain_events()
 	en.status_immune.clear()
 	sim.apply_status(en, "sleep", 1.8, me.id)
@@ -363,7 +176,7 @@ func _t_exeggutor() -> void:
 	_check(_find(evs, "identity_proc", {"rule_id": "coconut_drop", "decision": "coconut_drop"}).size() == 1, "long-range Seed Bomb drops a coconut")
 	_check(_sum_damage(evs, {"target_id": en.id, "move_id": "identity:exeggcute:coconut_drop"}) > 0 and en.has_status("slow"), "the coconut hits and slows")
 	_check(_find(evs, "identity_proc", {"rule_id": "egg_scatter"}).is_empty(), "evolution replaced the scatter escape")
-	# 反制：贴近到射程内，椰子不落
+	# Counterplay: at close range no coconut falls
 	var s2 = _duel("exeggcute", 2, "machop", Vector2(240, 400), Vector2(240, 340))
 	var m2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -371,7 +184,7 @@ func _t_exeggutor() -> void:
 	s2.apply_hit(m2, e2, bomb)
 	var e2v: Array = s2.drain_events()
 	_check(_find(e2v, "identity_proc", {"rule_id": "coconut_drop"}).is_empty() and not e2.has_status("slow"), "counter: up close the coconut never falls")
-	# 2v2：队友残血 → 树荫（回复区 + 护盾）
+	# 2v2: a low ally gets shade, a healing area plus a shield
 	var s3 = _sim(_cfg(), 17, _duo("exeggcute", 2, "pikachu", "charmander", "bulbasaur"))
 	_freeze(s3); _mute(s3, s3.get_active_unit("a1"))
 	var ex = s3.get_active_unit("a1")
@@ -388,14 +201,14 @@ func _t_exeggutor() -> void:
 	_check(_find(evs, "shield_applied", {"unit_id": ally.id}).size() == 1 and ally.hp > hp0, "the ally is shielded and healed under the canopy (%d → %d)" % [hp0, ally.hp])
 
 
-# ---------------------------------------------------------------- 卡拉卡拉 → 嘎啦嘎啦
+# --- Cubone and Marowak
 
 func _t_cubone() -> void:
 	var sim = _duel("cubone", 1, "charmander", Vector2(240, 590), Vector2(240, 120))
 	var me = sim.get_active_unit("player")
 	var en = sim.get_active_unit("opponent")
 	_check(me.form_id == "cubone" and me.role == "attacker" and me.stance == "bruiser" and me.move_style == "melee" and me.identity_key == "bone_toss", "cubone identity fields (melee attacker)")
-	# 远处走动：骨头扫不到目标
+	# Moving at a distance, the bone does not reach the target
 	var evs := _walk(sim, me, Vector2.UP, 205.0)
 	_check(_find(evs, "identity_proc", {"rule_id": "bone_toss"}).size() == 1 and _find(evs, "damage", {"target_id": en.id}).is_empty(), "too far away: the bone misses")
 	_steps(sim, 0.6)
@@ -410,7 +223,7 @@ func _t_cubone() -> void:
 	evs = sim.drain_events()
 	_check(_find(evs, "identity_proc", {"rule_id": "bone_return", "decision": "bone_return"}).size() == 1 and me.counter("bone") == 0, "the bone returns on the next Headbutt")
 	_check(_sum_damage(evs, {"target_id": en.id, "move_id": "identity:cubone:bone_return"}) > 0, "return hit lands")
-	# 反制：掷骨后离开近身，骨头 3 秒后落空
+	# Counterplay: leave close range after the throw; the bone misses after 3 s
 	var s2 = _duel("cubone", 1, "charmander", Vector2(240, 400), Vector2(240, 300))
 	var c2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -440,7 +253,7 @@ func _t_marowak() -> void:
 	_check(_find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).size() == 1, "the returning club knocks the target back")
 	_steps(sim, 0.3)
 	_check(en.position.y < y0 - 30.0, "target pushed away (%.0f → %.0f)" % [y0, en.position.y])
-	# 濒危奋起：低血受击时攻击上升（一次，长 ICD）
+	# Last stand: hit at low HP its attack rises once, with a long cooldown
 	me.hp = int(me.max_hp * 0.3)
 	sim.drain_events()
 	sim.apply_hit(en, me, "t_weak")
@@ -453,7 +266,7 @@ func _t_marowak() -> void:
 	_check(_find(sim.drain_events(), "identity_proc", {"rule_id": "bone_keeper"}).is_empty() and not me.has_status("attack_up_1"), "counter: the rally has a long cooldown, keep trading after it fades")
 
 
-# ---------------------------------------------------------------- 沙瓦郎
+# --- Hitmonlee
 
 func _t_hitmonlee() -> void:
 	var sim = _duel("hitmonlee", 2, "charmander", Vector2(240, 560), Vector2(240, 300))
@@ -474,11 +287,11 @@ func _t_hitmonlee() -> void:
 	_check(bonus >= plain / 4, "the flying knee adds a heavy hit (+%d on a %d kick)" % [bonus, plain])
 	_steps(sim, 0.3)
 	_check(en.position.y < y0 - 30.0, "and kicks the target away")
-	# 没有助跑：普通踢击
+	# Without a run-up: a normal kick
 	sim.drain_events()
 	sim.apply_hit(me, en, kick)
 	_check(_find(sim.drain_events(), "identity_proc", {"rule_id": "high_jump_kick"}).is_empty(), "no run-up, no jump kick")
-	# 反制：起跳时横向闪开 → 落空摔倒，站定且受伤更多
+	# Counterplay: sidestep the jump; it crashes, stands still and takes more damage
 	var s2 = _duel("hitmonlee", 2, "charmander", Vector2(240, 420), Vector2(240, 250))
 	var h2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -495,7 +308,7 @@ func _t_hitmonlee() -> void:
 	_check(punished > normal, "punish the crash (%d > %d)" % [punished, normal])
 
 
-# ---------------------------------------------------------------- 快拳郎
+# --- Hitmonchan
 
 func _t_hitmonchan() -> void:
 	var sim = _duel("hitmonchan", 2, "machop", Vector2(240, 400), Vector2(240, 340))
@@ -504,7 +317,7 @@ func _t_hitmonchan() -> void:
 	_check(me.form_id == "hitmonchan" and me.role == "all_rounder" and me.stance == "bruiser" and me.identity_key == "cross_counter", "hitmonchan identity fields")
 	me.position = _near(me, en, 20.0)
 	sim.identity.reset_positions(sim)
-	# 小招前摇不值得闪
+	# A weak windup is not worth dodging
 	sim.identity.on_windup(sim, en, "t_weak")
 	_check(sim.drain_events().is_empty() and me.counter("cross") == 0, "a weak wind-up is not worth a slip")
 	var x0: float = me.position.x
@@ -523,19 +336,19 @@ func _t_hitmonchan() -> void:
 	evs = sim.drain_events()
 	_check(_find(evs, "identity_proc", {"rule_id": "cross_counter", "decision": "cross_counter"}).size() == 1 and me.counter("cross") == 0, "cross_counter answers the slip")
 	_check(_sum_damage(evs, {"target_id": en.id, "move_id": "identity:hitmonchan:cross_counter"}) > 0 and en.has_status("stun"), "counter punch hits and stuns")
-	# 反制：从远处出招（或用小招），它无从闪避反击
+	# Counterplay: attack from afar or with weak moves, so it cannot dodge and counter
 	var s2 = _duel("hitmonchan", 2, "machop", Vector2(240, 460), Vector2(240, 300))
 	var h2 = s2.get_active_unit("player")
 	h2.speed = 90.0
 	s2.identity.on_windup(s2, s2.get_active_unit("opponent"), "t_big")
 	_check(_find(s2.drain_events(), "identity_proc", {"rule_id": "slip"}).is_empty() and h2.counter("cross") == 0, "counter: wind up from range, nothing to counter")
-	# 反制：闪身后 2 秒不接拳，反击机会消失
+	# Counterplay: without a punch within 2 s of the dodge, the counter is lost
 	s2.identity.counter_change(s2, h2, "cross", 1, true)
 	_steps(s2, 2.2)
 	_check(h2.counter("cross") == 0, "the counter window fades")
 
 
-# ---------------------------------------------------------------- 大舌头
+# --- Lickitung
 
 func _t_lickitung() -> void:
 	var sim = _duel("lickitung", 1, "pikachu", Vector2(240, 460), Vector2(240, 330))
@@ -550,7 +363,7 @@ func _t_lickitung() -> void:
 	_check(_find(evs, "knockback", {"unit_id": en.id, "kind": "grab"}).size() == 1 and en.has_status("stun"), "the tongue grabs the target")
 	var d1: float = me.position.distance_to(en.position)
 	_check(d1 < d0 - 60.0, "reeled into melee (%.0f → %.0f)" % [d0, d1])
-	# 舌钩 CD：再命中也不拉
+	# During the tongue hook's cooldown another hit does not pull
 	en.position = Vector2(240, 330)
 	en.status_immune.clear()
 	sim.remove_status(en, "stun", "expired")
@@ -558,13 +371,13 @@ func _t_lickitung() -> void:
 	sim.drain_events()
 	sim.apply_hit(me, en, wind)
 	_check(_find(sim.drain_events(), "identity_proc", {"rule_id": "tongue_hook"}).is_empty(), "counter: bait the hook, then poke during its cooldown")
-	# 反制：站在舌钩距离外
+	# Counterplay: stay outside the hook's range
 	var s2 = _duel("lickitung", 1, "pikachu", Vector2(240, 500), Vector2(240, 260))
 	var l2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
 	s2.apply_hit(l2, e2, wind)
 	_check(_find(s2.drain_events(), "identity_proc", {"rule_id": "tongue_hook"}).is_empty() and not e2.has_status("stun"), "counter: beyond hook range, no pull")
-	# 舔击：麻痹的目标被泰山压顶时额外受伤
+	# A target paralysed by Lick takes extra damage from Body Slam
 	var s3 = _duel("lickitung", 1, "pikachu", Vector2(240, 400), Vector2(240, 340))
 	var l3 = s3.get_active_unit("player")
 	var e3 = s3.get_active_unit("opponent")
@@ -574,7 +387,7 @@ func _t_lickitung() -> void:
 	s3.apply_hit(l3, e3, _move(s3, l3, "canon_body_slam"))
 	var e3v: Array = s3.drain_events()
 	_check(_find(e3v, "identity_proc", {"rule_id": "lick_numb"}).size() == 1 and _sum_damage(e3v, {"move_id": "identity:lickitung:lick_numb"}) > 0, "lick_numb on a paralyzed target")
-	# 2v2：队友残血 → 伸舌把威胁拉离队友
+	# 2v2: with a low ally the tongue pulls the threat away
 	var s4 = _sim(_cfg(), 23, _duo("lickitung", 1, "pikachu", "machop", "bulbasaur"))
 	_freeze(s4); _mute(s4, s4.get_active_unit("a1"))
 	var lk = s4.get_active_unit("a1")
@@ -592,7 +405,7 @@ func _t_lickitung() -> void:
 	_check(foe.position.distance_to(ally.position) > fd0 + 60.0 and foe.position.distance_to(lk.position) < 80.0, "the threat is pulled away to Lickitung")
 
 
-# ---------------------------------------------------------------- 瓦斯弹 → 双弹瓦斯
+# --- Koffing and Weezing
 
 func _t_koffing() -> void:
 	var sim = _duel("koffing", 1, "machop", Vector2(240, 460), Vector2(240, 300))
@@ -611,7 +424,7 @@ func _t_koffing() -> void:
 	var out_cloud: Array = []
 	_steps(sim, 1.0, out_cloud)
 	_check(_sum_damage(out_cloud, {"target_id": en.id, "move_id": "identity:koffing:smog_cloud"}) == 0, "counter: walk out of the smog")
-	# 自爆：低血被贴身
+	# Self-Destruct: at low HP with an enemy in contact
 	var s2 = _duel("koffing", 1, "machop", Vector2(240, 400), Vector2(240, 340))
 	var k2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -624,7 +437,7 @@ func _t_koffing() -> void:
 	_check(_sum_damage(e2v, {"target_id": e2.id, "move_id": "identity:koffing:self_destruct"}) > 0 and k2.is_alive(), "the blast hurts the diver, Koffing survives it")
 	_steps(s2, 0.3)
 	_check(e2.position.y < y0 - 30.0, "and blows the diver back")
-	# 反制：从远处收掉它
+	# Counterplay: finish it from afar
 	var s3 = _duel("koffing", 1, "machop", Vector2(240, 460), Vector2(240, 300))
 	var k3 = s3.get_active_unit("player")
 	k3.hp = int(k3.max_hp * 0.25)
@@ -648,14 +461,14 @@ func _t_weezing() -> void:
 	_check(_find(evs, "identity_proc", {"rule_id": "gas_shroud", "decision": "gas_shroud"}).size() == 1 and _find(evs, "zone_spawned", {"unit_id": me.id, "def_id": "shroud", "follow": true}).size() == 1, "a diver triggers the gas shroud around Weezing")
 	_steps(sim, 0.6)
 	_check(en.has_status("slow"), "the shroud slows the diver")
-	# 反制：护罩有 CD
+	# Counterplay: the screen has a cooldown
 	_steps(sim, 0.6)
 	sim.drain_events()
 	sim.apply_hit(en, me, "t_weak")
 	_check(_find(sim.drain_events(), "identity_proc", {"rule_id": "gas_shroud"}).is_empty(), "counter: wait out the shroud, it has a cooldown")
 
 
-# ---------------------------------------------------------------- 独角犀牛 → 钻角犀兽
+# --- Rhyhorn and Rhydon
 
 func _t_rhyhorn() -> void:
 	var sim = _duel("rhyhorn", 1, "pikachu", Vector2(240, 480), Vector2(240, 300))
@@ -682,7 +495,7 @@ func _t_rhyhorn() -> void:
 	_check(en.has_status("stun") and _find(evs, "knockback", {"unit_id": en.id, "kind": "knockback"}).size() == 1, "the ram stuns and knocks back")
 	_steps(sim, 0.3)
 	_check(en.position.y < ey - 30.0, "target rammed away")
-	# 反制：贴身时扔石头不冲锋；冲锋后 2 秒内避开角撞
+	# Counterplay: at contact a rock throw starts no charge; after a charge avoid the horn for 2 s
 	var s2 = _duel("rhyhorn", 1, "pikachu", Vector2(240, 400), Vector2(240, 340))
 	var r2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -720,7 +533,7 @@ func _t_rhydon() -> void:
 	_check(_find(evs, "identity_proc", {"rule_id": "horn_ram"}).is_empty(), "the stun ram became the drill")
 
 
-# ---------------------------------------------------------------- 吉利蛋
+# --- Chansey
 
 func _t_chansey() -> void:
 	var sim = _duel("chansey", 1, "machop", Vector2(240, 460), Vector2(240, 300))
@@ -740,7 +553,7 @@ func _t_chansey() -> void:
 	evs = sim.drain_events()
 	_check(_find(evs, "identity_proc", {"rule_id": "egg_bomb", "decision": "egg_bomb", "sfx": "identity_chansey"}).size() == 1 and me.counter("egg") == 0, "the third gleam throws an Egg Bomb")
 	_check(_sum_damage(evs, {"target_id": en.id, "move_id": "identity:chansey:egg_bomb"}) > 0 and me.hp > hp0, "the bomb splashes and Chansey heals (%d → %d)" % [hp0, me.hp])
-	# 反制：躲开闪耀弹，蛋会坏掉
+	# Counterplay: dodge Dazzling Gleam and the egg spoils
 	var s2 = _duel("chansey", 1, "machop", Vector2(240, 460), Vector2(240, 300))
 	var c2 = s2.get_active_unit("player")
 	var e2 = s2.get_active_unit("opponent")
@@ -752,7 +565,7 @@ func _t_chansey() -> void:
 	s2.drain_events()
 	s2.apply_hit(c2, e2, gleam)
 	_check(_find(s2.drain_events(), "identity_proc", {"rule_id": "egg_bomb"}).is_empty(), "counter: dodge the gleams and no bomb comes")
-	# 2v2：队友残血 → 软垫（护盾 + 回复）
+	# 2v2: a low ally gets a cushion, a shield plus healing
 	var s3 = _sim(_cfg(), 29, _duo("chansey", 1, "pikachu", "charmander", "bulbasaur"))
 	_freeze(s3); _mute(s3, s3.get_active_unit("a1"))
 	var ch = s3.get_active_unit("a1")
@@ -768,7 +581,7 @@ func _t_chansey() -> void:
 	_check(_find(evs, "identity_proc", {"rule_id": "soft_cushion", "decision": "soft_cushion"}).size() == 1 and _find(evs, "shield_applied", {"unit_id": ally.id}).size() == 1 and ally.hp > ahp, "soft_cushion shields and heals a low ally")
 
 
-# ---------------------------------------------------------------- 蔓藤怪
+# --- Tangela
 
 func _t_tangela() -> void:
 	var sim = _duel("tangela", 1, "pikachu", Vector2(240, 400), Vector2(240, 330))
@@ -790,13 +603,13 @@ func _t_tangela() -> void:
 	_check(_find(evs, "identity_proc", {"rule_id": "bind", "decision": "bind", "sfx": "identity_tangela"}).size() == 1 and me.counter("vines") == 0, "the third whip binds")
 	_check(_find(evs, "knockback", {"unit_id": en.id, "kind": "grab"}).size() == 1 and en.has_status("slow") and en.has_status("rooted") and me.position.distance_to(en.position) < d0, "reeled in, rooted and slowed")
 	_check(sim.effective_speed(en) <= 0.01, "root prevents movement")
-	# 反制：两次之后拉开 4 秒，藤蔓松开
+	# Counterplay: after two hits stay away for 4 s and the vines loosen
 	var s2 = _duel("tangela", 1, "pikachu", Vector2(240, 400), Vector2(240, 330))
 	var t2 = s2.get_active_unit("player")
 	s2.identity.counter_change(s2, t2, "vines", 2, true)
 	_steps(s2, 4.2)
 	_check(t2.counter("vines") == 0, "counter: stay out of reach and the vines loosen")
-	# 扎根：低血受击时原地扎根回复
+	# Roots: hit at low HP it roots in place and heals
 	me.hp = int(me.max_hp * 0.35)
 	var hp0: int = me.hp
 	sim.drain_events()
@@ -811,7 +624,7 @@ func _t_tangela() -> void:
 	_check(me.temp_stance() == "", "the roots release")
 
 
-# ---------------------------------------------------------------- 种子 1v1 对战
+# --- Seeded 1v1 battles
 
 func _t_seeded() -> void:
 	var cfg = BattleConfig.load_default()
@@ -859,8 +672,9 @@ func _t_seeded() -> void:
 			seen = seen or ai.has(d)
 		if seen:
 			role_seen[role] = true
-		# 只有近战招式的输出手（卡拉卡拉线）不走 attacker 战术包（引擎：没有伤害弹道时不撤步、不选射线）；
-		# 它的可见决策是掷骨 / 回旋骨头（identity_proc.decision）。
+		# Cubone's line has only melee moves, so it does not use the attacker tactics, which need a
+		# damaging projectile. Its visible decisions are the bone throw and return
+		# (identity_proc.decision).
 		if not (role == "attacker" and fid == "cubone"):
 			_check(seen, "%s: %s role decision events in seeded battles (%s)" % [fid, role, str(ai.keys())])
 		var any := false
