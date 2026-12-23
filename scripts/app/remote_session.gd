@@ -215,7 +215,7 @@ func _init(p_api, p_socket, p_bridge, p_server_url: String = "", p_protocol_vers
 	socket.peer_paused.connect(_on_peer_paused)
 	socket.peer_resumed.connect(_on_peer_resumed)
 	if socket.has_signal("team_ping_received"):
-		socket.team_ping_received.connect(func(sender: String, kind: String) -> void: team_ping_received.emit(sender, kind))
+		socket.team_ping_received.connect(_on_team_ping)
 	socket.fatal_error.connect(_on_fatal_error)
 	socket.connection_lost.connect(_on_connection_lost)
 	socket.state_changed.connect(_on_socket_state)
@@ -1457,6 +1457,10 @@ func _on_fatal_error(code: String, message: String) -> void:
 func _on_connection_lost() -> void:
 	_continue_seq = -1
 	_fail("connection_lost", "could not reconnect")
+
+
+func _on_team_ping(sender: String, kind: String) -> void:
+	team_ping_received.emit(sender, kind)
 
 
 func _on_socket_state(_state: int) -> void:
