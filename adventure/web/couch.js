@@ -522,7 +522,7 @@ const fresh = (raw, old) => (pushed(raw) && !pushed(old)) || Object.keys(raw.hel
 // release the first at once or the other waits forever. Looked up every time, since a page may have
 // reloaded.
 const engines = () => [0, 1].map(i => api(i)?.warmEngine)
-const warm = createWarmup(pairWarmup(engines), { longest: 20000 })
+const warm = createWarmup(pairWarmup(engines), { longest: 45000 })
 let heldUnder = []
 function step(now) {
   const pads = bindPads(now)

@@ -10,7 +10,9 @@
 // thread is blocked (as in battle_intro.js).
 import { tr } from './i18n.js'
 
-export const TIMING = { paint: 350, giveUp: 4000, longest: 10000, idle: 1500, patience: 20000 }
+// giveUp and longest are generous on purpose. A busy computer needs 4 s for the files and 7 s for each
+// start, and without the cover the same start would freeze the game in the player's hands.
+export const TIMING = { paint: 350, giveUp: 12000, longest: 25000, idle: 1500, patience: 20000 }
 
 /* What to do now (pure, tested by test_warmup.py with node). s: { phase:'files' 'boot', covered,
    held, loaded, failed, fighting, since, heldFor, idleFor }, times in ms. Returns { boot, uncover,

@@ -25,11 +25,11 @@ class WarmupTest(unittest.TestCase):
         self.assertEqual([WAIT,WAIT],steps(dict(phase='boot',covered=True,held=True,since=900),dict(phase='boot',held=True,idleFor=9999)))
 
     def test_slow_files_let_the_player_in(self):
-        self.assertEqual([(False,True,False)],steps(dict(covered=True,since=4000)))
+        self.assertEqual([(False,True,False)],steps(dict(covered=True,since=12000)))
 
     def test_curtain_never_stays_when_boot_hangs_or_fails(self):
         self.assertEqual([WAIT,(False,True,False),(False,True,True),(False,True,True)],steps(
-            dict(phase='boot',covered=True,since=9000),dict(phase='boot',covered=True,since=10000),
+            dict(phase='boot',covered=True,since=24000),dict(phase='boot',covered=True,since=25000),
             dict(phase='boot',covered=True,failed=True),dict(phase='boot',covered=True,loaded=True)))
 
     def test_without_curtain_waits_for_a_still_player(self):
