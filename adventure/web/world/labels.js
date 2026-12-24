@@ -6,7 +6,8 @@
 import * as actions from '../actions.js'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
-const EDGE = 4, FACE = 3 // px to the edge of the view; how much covering a face counts
+const EDGE = 4 // px to the edge of the view
+export const FACE = 3 // how much covering a face counts
 export const LIGHT = .4 // a partner or a townsperson
 export const HIGH = 14 // height of a key hint
 

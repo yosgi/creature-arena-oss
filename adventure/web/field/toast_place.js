@@ -5,9 +5,9 @@ import { takenNow } from '../world.js'
 import { covers, LIGHT } from '../world/labels.js'
 
 const USUAL = .16, EDGE = 10, EVERY = 250
-// The best upper edge for a box [left, top, width, height]; free: rectangles to leave visible.
-export function bestTop([left, , width, height], screen, rects) {
-  const usual = Math.round(screen * USUAL), tops = [usual]
+// The best upper edge for a box [left, top, width, height]; rects: what to leave visible.
+export function bestTop([left, , width, height], screen, rects, usual = Math.round(screen * USUAL)) {
+  const tops = [usual]
   for (let top = EDGE; top <= screen - height - EDGE; top += 8) tops.push(top)
   tops.sort((a, b) => Math.abs(a - usual) - Math.abs(b - usual))
   let best = usual, least = Infinity

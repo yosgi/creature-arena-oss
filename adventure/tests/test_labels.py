@@ -162,6 +162,33 @@ class Camera(unittest.TestCase):
         self.assertLess(max(steps), 6)
 
 
+class ChapterCard(unittest.TestCase):
+    """web/field/card_place.js: a portrait phone, 390 x 844, showing 260 x 563 of the world."""
+    RUN = """
+      globalThis.document??={documentElement:{lang:'zh',classList:{contains:()=>false}}}
+      const {cardTop}=await import(url+'field/card_place.js'), S=[390,844], map=[1536,1152], box=[40,203,310,250]
+      const run=(x,y,seen,late,more=[])=>cardTop(box,S,{w:260,h:563,...seen},map,[...L.person(x,y,0,14),...L.person(x+24,y,0,14),...more],late)
+      const clear=(top,seen,at)=>at.every(([x,y])=>{const k=1.5, a=(y-40-seen.y)*k, b=(y-seen.y)*k; return top+250<=a || top>=b})
+    """
+
+    def test_it_makes_way_where_the_camera_cannot(self):
+        got = node(self.RUN+"""
+          const seen={x:600,y:0}, top=run(700,220,seen,false)
+          out([top!==null&&clear(top,seen,[[700,220],[724,220]]),top>=10&&top+250<=834])""")
+        self.assertEqual([True, True], got)
+
+    def test_it_stays_where_nobody_is_or_the_camera_moves(self):
+        got = node(self.RUN+"""
+          out([run(700,110,{x:600,y:0},true),run(700,520,{x:600,y:300},false),run(700,520,{x:600,y:300},true)!==null])""")
+        self.assertEqual([None, None, True], got)
+
+    def test_it_does_not_hide_behind_the_buttons(self):
+        got = node(self.RUN+"""
+          const seen={x:600,y:0}, card=[600+40/1.5,203/1.5,600+350/1.5,453/1.5], stick=[600,400,860,563]
+          const top=run(700,220,seen,true,[card,stick]);out([top+250<=600||top,clear(top,seen,[[700,220]])])""")
+        self.assertEqual([True, True], got)
+
+
 class Behind(unittest.TestCase):
     def test_only_painted_pixels_in_front_count(self):
         got = node("""
