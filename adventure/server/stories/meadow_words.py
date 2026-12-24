@@ -11,7 +11,7 @@ from i18n import say
 from stories.meadow_data import (AGAIN, AGAIN_ALONE, FLUTE, FLUTE_EASY, FLUTE_PUSHED, HINTS, HINTS_ALONE, LULLABY_ONE,
                                  MEADOW, NAPPING, NOTE, RESULT, RESULT_ALONE, SLEEPING, THINK, THINK_ALONE, THINK_FAR,
                                  UP_LINES, WAITS_AT, XIAOSUI)
-from stories.meadow_flour import TOLD
+from stories.meadow_flour import SLEEPS, SLEEPS_HER
 
 CART_SPOT = 'mead_cart'  # the flour cart at the ranch, on the day it arrived
 FED = 'mead_fed'
@@ -21,9 +21,8 @@ class MeadowWords:
     """Mixed into Field."""
 
     def init_words(self):
-        self.mead_intro = None  # ticket of the talk that tells everything
         self.mead_again = 0
-        self.mead_pages = {}  # ticket -> the words of this talk
+        self.mead_pages = {}  # (ticket, part) -> the words of this talk
 
     # ---- Who is there to say it ----
     def mead_pair(self, i):
@@ -42,13 +41,26 @@ class MeadowWords:
         return tuple((names.get(who, who), say(line, mate=self.partner_name(i)) if '{mate}' in line else line)
                      for who, line in alone or rows)
 
-    def page(self, ticket, choose):
+    def untold(self, i, ticket, name, *same):
+        """Whether this talk tells `name` in full (told_long in field/dialogue.py): somebody who reads it
+        has not heard it to the last page. same: other talks in which one hears the same."""
+        told = self.tellings.get(ticket)
+        if told is None:
+            readers = [i]+[j for j in (1-i,) if self.listen[j] == i]
+            if all(any('told:'+n in self.seen[r] for n in (name, *same)) for r in readers):
+                return False
+        elif told != name:
+            return False  # one long talk at a time
+        return self.told_long(i, name, ticket)
+
+    def page(self, ticket, choose, part=''):
         """The words of this talk, chosen when it is read for the first time."""
+        ticket = ticket, part
         if ticket not in self.mead_pages:
             rows = choose()
             # A few more than the open ones, since a friend may still turn to a page just closed.
             reading = {p[1] for p in self.panel if p}
-            old = [t for t in self.mead_pages if t not in reading][:-7]
+            old = [t for t in self.mead_pages if t[0] not in reading][:-28]
             self.mead_pages = {t: page for t, page in self.mead_pages.items() if t not in old}
             self.mead_pages[ticket] = rows
         return self.mead_pages[ticket]
@@ -63,15 +75,14 @@ class MeadowWords:
             buttons.append(['help', '吹响竹笛'])
         return text
 
-    def road_rows(self, i, ticket):
-        if self.mead_intro == ticket:
-            who = ()
-            if TOLD not in self.flags:
-                who = NOTE
-                if self.road_xiaosui_here():
-                    who = tuple(('小穗', line) for line in XIAOSUI)
-                    self.flags[TOLD] = '1'
-                    self.want_save = True
+    def road_intro(self, i, ticket):
+        """The long talk of this page, or '': with Xiaosui, who tells her trouble, or with her note."""
+        name = self.page(ticket, lambda: SLEEPS_HER if self.road_xiaosui_here() else SLEEPS, 'who')
+        return name if self.untold(i, ticket, name, SLEEPS, SLEEPS_HER) else ''
+
+    def road_rows(self, i, intro):
+        if intro:
+            who = tuple(('小穗', line) for line in XIAOSUI) if intro == SLEEPS_HER else NOTE
             far = THINK_FAR if self.company(i) is not None and not self.fights[1-i] else ()
             return SLEEPING+who+self.mead_cast(i, THINK, far+THINK_ALONE)
         n = self.mead_again % len(AGAIN)
@@ -94,8 +105,9 @@ class MeadowWords:
         if key == 'flute':
             point['text'] = self.tide_lines(FLUTE)
         elif key == 'road' and 'road' not in self.flags:
-            rows = self.page(point['ticket'], lambda: self.road_rows(i, point['ticket']))
-            if self.mead_intro != point['ticket']:
+            intro = self.road_intro(i, point['ticket'])
+            rows = self.page(point['ticket'], lambda: self.road_rows(i, intro), intro)
+            if not intro:
                 hint = self.road_hint(i, 'flute') if 'help' in cmds else self.road_hint(i, 'bread') if 'snack' in cmds else None
                 rows += (hint,) if hint else ()
             point['text'] = self.tide_lines(rows)

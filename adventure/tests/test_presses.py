@@ -10,7 +10,7 @@ from stories.meadow_data import MEADOW
 from test_meadow_story import game
 
 FOUR = (9, 12, 15, 19)  # one round for each way to play, and for each sky
-AWAKE = dict(road='1', road_method='flute', mead_flour='-5', mead_told='1')
+AWAKE = dict(road='1', road_method='flute', mead_flour='-5')
 
 
 def boom(*args, **kwargs):

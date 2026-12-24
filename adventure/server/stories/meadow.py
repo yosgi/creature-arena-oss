@@ -14,7 +14,7 @@ from stories.meadow_data import (ASIDE, BACK, BODY, CART_CELLS, CART_SPEED, CART
                                  FLUTE_HEARD, FLUTE_TRY, FRONT, HANDS, HAND_AT, HAND_GAP, HAND_VERBS,
                                  HAND_WAIT, LOST, LOST_ALONE, MEADOW, MIDDLE, MILL, NAPS, PAW_AT, RANCH, REACT, ROAD, SETTLED, SHUT, SHUT_CELLS,
                                  SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, STEP_ASIDE, TOOTS, WALK_SPEED)
-from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, MeadowFlour, READING, TOLD, beside_gate
+from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, MeadowFlour, SLEEPS, SLEEPS_HER, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
 from stories.meadow_folk import FOLK, PU, MeadowFolk
 from stories.meadow_folk import register as register_folk
@@ -282,7 +282,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
 
     def tick_result(self):
         for i in self.mead_result[:]:
-            if self.now-self.mead_open > READING or not self.road_watching(i):
+            if not self.road_watching(i):
                 self.mead_result.remove(i)
             elif self.snorlax_passes(i):
                 self.mead_seen = self.now  # a page would cover it: first everybody looks
@@ -435,15 +435,11 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
     def road_touch(self, key):
         if key == 'road' and self.road_asleep() and 'meadow_met' not in self.flags:
             self.flags['meadow_met'] = '发现卡比兽挡住去牧场的路。'
-            self.mead_intro = 'next'
             self.want_save = True
 
     def road_opened_panel(self, i, key):
         if key == 'road':
-            if self.mead_intro == 'next':
-                self.mead_intro = self.ticket
-            else:
-                self.mead_again += 1
+            self.mead_again += any('told:'+name in self.seen[i] for name in (SLEEPS, SLEEPS_HER))
 
     # ---- Answers ----
     def road_solve(self, i, key, cmd):
@@ -650,8 +646,6 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         """Nobody wakes up inside Snorlax, whose picture has grown, or behind it."""
         if 'road' in self.flags and DUE not in self.flags:
             self.flags.setdefault(FLOUR, '-1')  # older than the cart: the flour got there long ago
-        if 'meadow_mill' in self.flags:
-            self.flags[TOLD] = '1'
         for p in self.players:
             x, y = cell(p['pos'])
             if p['region'] == MEADOW and not self.road_ready() and x > ENTRANCE and 22 < y < 26:

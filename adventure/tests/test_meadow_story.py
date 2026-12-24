@@ -514,6 +514,7 @@ class FriendFarAway(unittest.TestCase):
             self.assertTrue(rows[shout]['text'].startswith('喂——'))
             self.assertEqual(1, self.speakers(seat).count(other))
             self.assertIn(name, self.speakers(seat))
+            f.act(seat, 'heard', f.panel[seat][1])
             for _ in range(3):
                 f.panel = [None, None]
                 f.listen = [None, None]
@@ -528,7 +529,7 @@ class FriendFarAway(unittest.TestCase):
         for key, seat, name in ((PU, 1, '乙'), (DUO, 0, '甲'), (MAILI, 0, '甲')):
             self.setUp()
             self.away(1-seat, (32, 41))
-            said = {who for who, _ in self.f.folk_rows(seat, key)}
+            said = {who for who, _ in self.f.folk_rows(seat, key, 'meet')}
             self.assertNotIn('AB'[1-seat], said)
             self.assertIn('AB'[seat], said, (key, name))
 

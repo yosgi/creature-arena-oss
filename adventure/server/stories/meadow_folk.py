@@ -269,28 +269,45 @@ class MeadowFolk:
         wet = self.sky in RAIN and (not self.life.night(self.now) or key == MAILI and doing == 'rest')
         return 'wet' if wet and doing in ('cut', 'nap', 'scare', 'feed', 'rest', 'spin', 'old') else doing
 
-    def folk_rows(self, i, key):
-        """What this person says now. The words are chosen once for each time someone comes."""
-        dozes = key == MAILI_BED or key == SHU_MILL and self.life.night(self.now)
-        if dozes:
-            return ((NAMES[key], BED[key][self.folk_next(i, key) % len(BED[key])]),)
-        inside, key = key == SHU_MILL, SHU if key == SHU_MILL else key
-        met = 'mead_met:'+key
-        if met not in self.flags:
-            self.flags[met] = '1'
-            self.want_save = True
-            return self.mead_cast(i, MEET[key]['mill' if inside else self.folk_moment(key, MEET[key])])
+    def folk_part(self, i, key, ticket):
+        """Which part of what this person has to say this talk is: ('meet', ''), ('news', what about)
+        or ('', '') for the small talk. Each trainer is told the first two once, to the last page."""
+        if self.page(ticket, lambda: key == MAILI_BED or key == SHU_MILL and self.life.night(self.now), 'dozes'):
+            return '', ''
+        key = SHU if key == SHU_MILL else key
+        if self.untold(i, ticket, 'mead_meet:'+key):
+            return 'meet', ''
+        now = self.page(ticket, lambda: self.folk_news(i, key), 'news')
+        return ('news', now) if now and self.untold(i, ticket, f'mead_news:{key}:{now}') else ('', '')
+
+    def folk_news(self, i, key):
+        """What there is to say about Snorlax now, or ''."""
         now = 'asleep' if 'road' not in self.flags else self.road_way()
         if self.shared_story_claimed('road'):
             now = 'gone'  # it travels with the team
         if key == PU and now == 'asleep' and 'flute' in self.flags:
             now = 'found'
-        told = f'mead_news:{key}:{now}'
         # About the drawn faces only while they can still be seen.
         fits = now != 'lullaby' or self.hair(i) and self.players[i].get('outfit') not in CLOSED
-        if self.tide_story['active'] and fits and told not in self.flags and 'meadow_met' in self.flags:
-            self.flags[told] = '1'
+        return now if self.tide_story['active'] and fits and 'meadow_met' in self.flags else ''
+
+    def folk_flag(self, flag):
+        """For the cards and the journal of the two."""
+        if flag not in self.flags:
+            self.flags[flag] = '1'
             self.want_save = True
+
+    def folk_rows(self, i, key, part='', now=''):
+        """What this person says now. The words are chosen once for each time someone comes."""
+        dozes = key == MAILI_BED or key == SHU_MILL and self.life.night(self.now)
+        if dozes:
+            return ((NAMES[key], BED[key][self.folk_next(i, key) % len(BED[key])]),)
+        inside, key = key == SHU_MILL, SHU if key == SHU_MILL else key
+        if part == 'meet':
+            self.folk_flag('mead_met:'+key)
+            return self.mead_cast(i, MEET[key]['mill' if inside else self.folk_moment(key, MEET[key])])
+        if part == 'news':
+            self.folk_flag(f'mead_news:{key}:{now}')
             return ((NAMES[key], NEWS[key][now]),)
         words, doing = LINES[key], 'mill' if inside else self.folk_moment(key, LINES[key])
         lines = words[doing]
@@ -327,7 +344,9 @@ class MeadowFolk:
         return self.folk_doing(key) in GIFT_WHILE[key] and not (key == MAILI and self.sky in RAIN)
 
     def folk_panel(self, i, key, ticket):
-        rows, gift = self.page(ticket, lambda: (self.folk_rows(i, key), self.folk_gift(key)))
+        part = self.folk_part(i, key, ticket)
+        rows = self.page(ticket, lambda: self.folk_rows(i, key, *part), part)
+        gift = self.page(ticket, lambda: self.folk_gift(key), 'gift')
         buttons = [['together', GIFTS[key][1]], ['bye', '不打扰了']] if gift else []
         return self.story_panel(dict(ticket=ticket, id=key, title=NAMES[key], buttons=buttons, form='', level=0,
                                      text=self.tide_lines(rows)))

@@ -18,7 +18,9 @@ from world.sky import RAIN
 NAP = (48, 22)  # where she sleeps during the lullaby
 FLOUR = 'mead_flour'  # day on which the flour reached the ranch
 DUE = 'mead_due'  # Snorlax woke in this version of the story, so the cart still has to go
-TOLD = 'mead_told'  # she has told her trouble, beside Snorlax or by herself
+# Long talks (untold in meadow_words.py): Snorlax in the lane, with her note or with herself, who then
+# tells her trouble; the same trouble told by herself; and the way to the pine wood.
+SLEEPS, SLEEPS_HER, TROUBLE, PINES_TOLD = 'mead_sleeps', 'mead_sleeps_her', 'mead_trouble', 'mead_pines'
 CART_PAUSE = 1.2  # seconds between her words and the first turn of the wheels
 READING = 25  # seconds she waits while somebody reads what was said about the open lane
 LEAVES = (6, 16.5)  # hours between which she sets out; she unloads until the evening
@@ -206,10 +208,6 @@ class MeadowFlour:
         if not self.road_ready():
             if self.road_move:
                 return (('小穗', WAKING[turn % len(WAKING)]),)
-            if TOLD not in self.flags:
-                self.flags[TOLD] = '1'
-                self.want_save = True
-                return tuple(('小穗', line) for line in XIAOSUI)
             if night:
                 return (('小穗', WAITING_NIGHT),)
             if rain and turn % 2:
@@ -222,20 +220,29 @@ class MeadowFlour:
         if self.cart_today():
             return tuple(('小穗', line) for line in ARRIVED[self.folk_next(i, 'flour') % len(ARRIVED)])
         lines = AFTER_GONE if self.shared_story_claimed('road') else AFTER[self.road_way()]
-        rows = (('小穗', AFTER_NIGHT if night else AFTER_RAIN if rain and turn % 2 else lines[turn % len(lines)]),)
-        if 'mead_pines' in self.flags or Z('mist_pines') not in self.story_regions():
-            return rows
-        self.flags['mead_pines'] = '1'  # said once
-        self.want_save = True
-        return rows+(('小穗', PINES),)
+        return (('小穗', AFTER_NIGHT if night else AFTER_RAIN if rain and turn % 2 else lines[turn % len(lines)]),)
+
+    def mill_news(self):
+        """The long talk that belongs to this moment, or ''."""
+        if not self.road_ready():
+            return '' if self.road_move else TROUBLE
+        if self.cart_waits() or self.mead_cart is not None or self.cart_today():
+            return ''
+        return PINES_TOLD if Z('mist_pines') in self.story_regions() else ''
 
     def mill_talk(self, i):
         """The words are chosen when the talk opens and stay the same while it is read."""
-        self.mead_talk['mill', i] = (None, self.mill_rows(i))
+        self.mead_talk['mill', i] = (self.mill_news(), self.mill_rows(i))
         self.folk_next(i, 'mill')
 
     def mill_words(self, i):
         """The words chosen by mill_talk, or new ones after a reload."""
         if ('mill', i) not in self.mead_talk:
             self.mill_talk(i)
-        return self.mead_talk['mill', i][1]
+        news, rows = self.mead_talk['mill', i]
+        ticket = self.panel[i][1]
+        if news == TROUBLE and self.untold(i, ticket, TROUBLE, SLEEPS_HER):
+            return tuple(('小穗', line) for line in XIAOSUI)
+        if news == PINES_TOLD and self.untold(i, ticket, PINES_TOLD):
+            return rows+(('小穗', PINES),)
+        return rows
