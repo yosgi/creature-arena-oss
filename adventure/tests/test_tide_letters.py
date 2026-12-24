@@ -153,8 +153,23 @@ class TideLettersTest(unittest.TestCase):
                 self.assertEqual('tide_letter', again['id'])
                 self.assertIn('信纸我还留着', again['text'])
                 self.resolve(0, 'later')  # an answer: not again today
+                self.assertNotIn('先揣着', str(f.notices[0]))
                 f.words, f.panel = [[], []], [None, None]
                 self.assertEqual('tide_quest', self.qiao()['id'])
+
+    def test_nobody_keeps_the_paper_in_his_pocket_while_they_write(self):
+        for solo in (True, False):
+            with self.subTest(solo=solo):
+                f = self.ready(solo)
+                self.qiao()
+                for i in (0, 1):
+                    if f.panel[i]:
+                        f.act(i, 'dismiss', f.panel[i][1])
+                self.assertIn('先揣着', str(f.notices))
+                self.qiao()
+                answer(f, 0, 'write')
+                self.assertIsNotNone(f.tide_scene)
+                self.assertNotIn('先揣着', str(f.notices))
 
     def test_a_restart_in_the_middle_loses_nothing(self):
         for solo in (True, False):

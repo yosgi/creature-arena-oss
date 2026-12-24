@@ -494,6 +494,10 @@ class TideStory(TideScenes, DragonPhoto):
         story = self.tide_story
         if story['letters']:
             return
+        if cmd in ('later', 'write'):  # an answer: what he said about a closed panel is over
+            for seat, note in enumerate(self.notices):
+                if note and note[1] == LETTER_CLOSED:
+                    self.notices[seat] = None
         if cmd == 'later':
             story['asked'] = self.life.day(self.now)
             self.tell(i, LETTER_LATER, '乔叔')
