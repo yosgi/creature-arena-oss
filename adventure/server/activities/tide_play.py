@@ -274,6 +274,7 @@ def knock(f, i, s):
 
 def view_door(f, row, s):
     row['n'] = f.toys.get(s['id'], 0) % 3
+    row['door'] = 1  # somebody comes to the window: no hint over them meanwhile (web/world.js)
 
 
 HANDLERS.update(float=launch, paint=paint, pot=haul, skip=skip, weigh=weigh, bell=bell, kite=kite, knock=knock)

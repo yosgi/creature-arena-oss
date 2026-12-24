@@ -176,6 +176,18 @@ msgid "围栏上挂着一盏灯。今天挖到这里，沙堆又高了一点。"
 msgstr "A lantern hangs on the fence. They’ve dug this far today, and the sand heap is a little higher."
 
 #: server/world/maps/tide_town.py
+msgid "木牌上写着「大风刮倒了一棵树，锯开了再走」。锯子还卡在树干里，旁边一堆新锯末。"
+msgstr "The sign says: “The wind blew a tree down. Please wait until it’s sawn up.” The saw is still stuck in the trunk, next to a heap of fresh sawdust."
+
+#: server/world/maps/tide_town.py
+msgid "围栏上挂着一盏灯。树锯了一半，留了张纸条：「明天接着锯」。"
+msgstr "A lantern hangs on the fence. The tree is sawn halfway through, with a note: “More sawing tomorrow.”"
+
+#: server/world/maps/tide_town.py
+msgid "木牌上写着「大风刮倒了一棵树，锯开了再走」。锯末泡了雨，软乎乎的，像一碗燕麦粥。"
+msgstr "The sign says: “The wind blew a tree down. Please wait until it’s sawn up.” The rain has turned the sawdust into something like porridge."
+
+#: server/world/maps/tide_town.py
 msgid "渡船"
 msgstr "Ferry"
 

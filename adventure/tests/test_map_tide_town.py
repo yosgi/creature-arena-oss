@@ -35,6 +35,9 @@ class Ground(unittest.TestCase):
         for u, v, w, h in seas.MOORED['tide_town']:
             self.assertFalse(seas.floats(TOWN, (u, v)))
             self.assertTrue(seas.floats(TOWN, (u, v+h+2)), (u, v))
+        # Nobody can get on in the basin behind the ferry, which has no way out.
+        self.assertFalse([(x, y) for x in range(860, 1000, 6) for y in range(864, 970, 6)
+                          if seas.floats(TOWN, (x, y))])
 
     def test_every_door_and_exit_can_be_walked_to_from_the_square(self):
         for g in GATES[TOWN]:
@@ -270,13 +273,14 @@ class Together(Base):
                     self.use(key, 0)
                     heard.add(f.notices[0][1])
                     self.assertIn('ago', self.row(key))
+                    self.assertTrue(self.row(key)['door'])  # no hint over whoever answers
         self.assertEqual(4*len(tide_play.DOORS), len(heard))
         homes = [(x, y+1) for kind, x, y, *_ in town.PROPS if kind == 'tide_home']
         self.assertEqual(sorted(homes), sorted(PLAY[k]['at'] for k in tide_play.DOORS))
 
     def test_a_closed_road_ends_at_a_fence_until_it_opens(self):
         f = self.f
-        for key in ('tide_west_shut', 'tide_east_shut'):
+        for key in ('tide_west_shut', 'tide_east_shut', 'tide_trail_shut'):
             s, cells = PLAY[key], PLAY[key]['walls']
             opened = f.gate_open
             f.gate_open = lambda a, b, revealed=None, s=s: b != map_play.Z(s['shut'])

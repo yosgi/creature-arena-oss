@@ -3,10 +3,10 @@
 import { tideGround } from './tide_town_ground.js'
 import { PROPS, FREE } from './tide_town_props.js'
 import { eggs } from './tide_town_grill.js'
-import { houses, live, poses, scene, tools } from './tide_town_life.js'
+import { houses, live, poses, scene, spots, tools } from './tide_town_life.js'
 
 export default {
-  houses, props: PROPS, free: FREE, live, poses, scene, tools, ferry: true, eggs,
+  houses, props: PROPS, free: FREE, spots, live, poses, scene, tools, ferry: true, eggs,
   lamps: {
     tt_lamp: [10, -37, 52, '#ffd58a'], tt_grill: [12, -34, 40, '#ffc27a'], tt_market: [23, -36, 40, '#ffdf9a'],
     tide_home: [[-32, -24, 32, '#ffc870'], [32, -24, 32, '#ffc870']],

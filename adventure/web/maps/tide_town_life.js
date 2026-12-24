@@ -217,8 +217,13 @@ export const tools = {
   ...Object.fromEntries(HOMES.map(id => [id, knocking])),
 }
 // ---- Roads that are not open yet: a fence of odd posts, a lantern, and what lies about ----
+const TRAIL = [492, 330] // the trestles across the forest path
 function shut(E) {
   for (const g of E.shut || []) {
+    if (g.x === 19 && g.y === 13 && seen(E, TRAIL[0], TRAIL[1])) {
+      E.objects.push([TRAIL[1], () => E.sprite('tt_shut', 2, ...TRAIL)])
+      E.objects.push([TRAIL[1] + 1, () => { if (E.dark > .1) E.art.glow(TRAIL[0] + 1, TRAIL[1] - 36, 20 + Math.sin(E.t * 3) * 2, '#ffcf7a99') }])
+    }
     const west = g.x === 4 && g.y === 24, side = west ? 5 : 58, low = west ? 0 : -30
     if (!west && !(g.x === 59 && g.y === 24) || !seen(E, U(side), V(24))) continue
     const { art, objects, t, dark } = E
@@ -279,5 +284,10 @@ function beam({ c, art, objects, t, dark }) {
     }
     c.restore(); art.glow(x, y, 30 + Math.max(0, Math.sin(t * .45)) * 14, '#fff0b0aa')
   }])
+}
+// What this file draws itself: the ferry (a ring at its hull would lie under it) and the fallen tree.
+export const spots = {
+  tide_ferry_shut: { free: [FERRY[0] - 60, FERRY[1] - 84, FERRY[0] + 64, FERRY[1] + 6] },
+  tide_trail_shut: { x: TRAIL[0], y: TRAIL[1] + 4, half: 42, free: [TRAIL[0] - 46, TRAIL[1] - 50, TRAIL[0] + 46, TRAIL[1]] },
 }
 export function scene(E) { sea(E); channel(E); arrived(E); shut(E); kites(E); if (seen(E, 948, 880)) pot(E); stones(E); if (seen(E, 756, 470, 130)) bunting(E); beam(E) }

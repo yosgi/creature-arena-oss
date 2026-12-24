@@ -204,6 +204,11 @@ PLAY = [
     dict(id='tide_east_shut', at=(56, 24), do='look', verb='看看', name='拦路的围栏', shut='white_sand',
          aim=(1, 0), walls=((58, 22), (58, 23), (58, 24)),
          lines=dict(day='木牌上写着「沙子把路埋了，正在挖」。桶里还插着一把铲子。', night='围栏上挂着一盏灯。今天挖到这里，沙堆又高了一点。')),
+    dict(id='tide_trail_shut', at=(20, 14), do='look', verb='看看', name='拦路的围栏', shut='evergreen_wood',
+         walls=((18, 13), (19, 13), (20, 13), (21, 13)),
+         lines=dict(day='木牌上写着「大风刮倒了一棵树，锯开了再走」。锯子还卡在树干里，旁边一堆新锯末。',
+                    night='围栏上挂着一盏灯。树锯了一半，留了张纸条：「明天接着锯」。',
+                    rain='木牌上写着「大风刮倒了一棵树，锯开了再走」。锯末泡了雨，软乎乎的，像一碗燕麦粥。')),
     # The ferry: before the bay is part of the story it waits here. The same waves took the boards of the boardwalk.
     dict(id='tide_ferry_shut', at=(36, 39), do='look', verb='看看', name='渡船', shut='shipwreck_bay',
          aim=(1, 0), walls=(),
