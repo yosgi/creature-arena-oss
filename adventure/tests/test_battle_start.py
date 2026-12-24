@@ -204,7 +204,7 @@ class Start(unittest.IsolatedAsyncioTestCase):
         await self.over()
 
     async def test_silent_starts_let_others_begin(self):
-        with self.engine(*[SILENT]*4, ANSWER % 0), mock.patch.object(bridge, 'SILENT', .3):
+        with self.engine(*[SILENT]*4, ANSWER % 0):
             hung = [self.match() for _ in range(4)]
             ticks = [asyncio.create_task(game.tick()) for game in hung]
             for game, tick in zip(hung, ticks):
@@ -212,7 +212,8 @@ class Start(unittest.IsolatedAsyncioTestCase):
             late = [self.match() for _ in range(3)]
             await late[0].tick()
             self.assertFalse(late[0].frames)
-            await asyncio.sleep(.6)
+            for game in hung:  # as if they had been silent for long enough
+                bridge.STARTING[game] -= bridge.SILENT+1
             for game in late:
                 await game.tick()
             # Two may take the place of a silent one; the third waits.
