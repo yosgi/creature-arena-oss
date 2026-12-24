@@ -5,7 +5,7 @@
 // screen and both computers see the same. Timetable and loop geometry come from index.town.train
 // (public in town_train.py); trainAt / carAt are its translation.
 import { tr } from './i18n.js'
-import { above } from './world/labels.js'
+import { above as aboveTail } from './world/labels.js'
 import {TOWN_KINDS,drawBuilding,buildingGlow,wheelAt,carouselAt} from './town_art.js'
 
 
@@ -214,7 +214,7 @@ function bubble(g,text,x,y,color='#5a2c26',size=9,key='') {
   g.font='bold '+size+'px system-ui'; g.textAlign='center'
   const rows=text.split('\n'), w=Math.max(...rows.map(r=>g.measureText(r).width))+12, h=rows.length*(size+3)+7
   let mid=x
-  if(key) { const at=above(key,x,y,w,h); mid=at[0]+w/2; y=at[1]+h; x=Math.max(at[0]+9,Math.min(at[0]+w-9,x)) }
+  if(key) { const at=aboveTail(key,x,y,w,h); mid=at[0]+w/2; y=at[1]+h; x=Math.max(at[0]+9,Math.min(at[0]+w-9,x)) }
   g.fillStyle='#2c2233'; g.beginPath(); g.roundRect(mid-w/2-1,y-h-1,w+2,h+2,7); g.fill()
   g.beginPath(); g.moveTo(x-5,y); g.lineTo(x,y+6); g.lineTo(x+5,y); g.fill()
   g.fillStyle='#fffaf0'; g.beginPath(); g.roundRect(mid-w/2,y-h,w,h,6); g.fill()
