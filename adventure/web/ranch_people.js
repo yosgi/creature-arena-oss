@@ -424,7 +424,7 @@ function atWork(art, c, s, u, v, near, t) {
 }
 // Two of the flock stop on the road to the lake and will go no further (scene 8).
 function uneasy(art, c, objects, near, t, now, ids) {
-  for (const [n, x, y] of [[0, 49, 24], [1, 48, 25]]) {
+  for (const [n, x, y] of [[0, 54, 24], [1, 53, 25]]) {
     const [u, v] = at(x, y), k = (now + n * 1.7) % 7, step = k < 1.6 ? k / 1.6 : k < 2.2 ? 1 : k < 3 ? 1 - (k - 2.2) / .8 : 0
     objects.push([v, () => {
       art.sprite(ids.mareep, u + step * 15 + (k > 1.6 && k < 2.2 ? sin(t * 40) : 0), v, k < 3 ? 6 : 2, k < 1.6 || k > 2.2 && k < 3 ? 'Walk' : 'Idle', 1, t + n, false, true)
