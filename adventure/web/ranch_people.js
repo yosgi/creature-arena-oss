@@ -3,6 +3,7 @@
 // The server says what happens and since when (stories/ranch_stage.py, trip.ranch); a line of a
 // dialogue may name gestures ("axiang:wave lamb:ear", art.acts). life.js calls draw, world.js camera.
 import { drawEmote, EMOTES } from './emotes.js'
+import { page } from './maps/ranch_eggs.js'
 import { passing } from './maps/ranch_flock.js'
 import { LAY, SETTLED, carrying, kneeling, laying, layingHands, lowering, snuggle } from './ranch_blanket.js'
 import * as labels from './world/labels.js'
@@ -347,6 +348,7 @@ export function thought(art, c, u, v, n, missing, k = 1) {
     c.fillText(String(n), x + 9, y + 1.5); c.restore()
   })
 }
+page.thought = thought
 function counting(art, c, s, u, v, near, t, now, key, scale, minutes) {
   const d = hypot(near[0] - u, near[1] - v), shown = clamp((200 - d) / 50), talks = art.talking && d < 60
   if (s.state === 'strap' && d < 90) {

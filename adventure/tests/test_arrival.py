@@ -2,6 +2,7 @@
 not on opening the page, by a door, by a flight, nor while two trainers are on two maps, and on a
 slow computer they wait in the dark only for a limited time."""
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -308,6 +309,36 @@ class Attacks(unittest.TestCase):
         f.arrival(0)
         f.engage(0, m)
         self.assertEqual([], started)
+
+
+class Painters(unittest.TestCase):
+    """What paints beside the page (new Worker(..., { type: 'module' }))."""
+    IMPORT = re.compile(r"""^(?:import|export)\b[^'"();=]*['"](\.[^'"]+)['"]""", re.M)
+    WAITS = re.compile(r"^(?!.*\basync\b)\S.*\bawait\b|^await\b", re.M)
+
+    def test_no_painter_waits_while_it_loads(self):
+        """Requests sent to a module worker while it waits at its top level are lost: the ground was
+        not painted and every arrival after loading a game stayed dark for seconds."""
+        found = [(path.parent/name).resolve() for path in WEB.rglob('*.js') if 'arena' not in path.parts
+                 for name in re.findall(r"new Worker\(new URL\('([^']+)', ?import\.meta\.url\), ?\{ ?type", path.read_text(encoding='utf-8'))]
+        self.assertIn((WEB/'terrain_worker.js').resolve(), found)
+        self.assertTrue(self.WAITS.search((WEB/'i18n.js').read_text(encoding='utf-8')))
+        for worker in found:
+            by, todo = {worker: None}, [worker]
+            while todo:
+                path = todo.pop()
+                code = path.read_text(encoding='utf-8')
+                way = []
+                at = path
+                while at:
+                    way.append(at.name)
+                    at = by[at]
+                self.assertIsNone(self.WAITS.search(code), ' < '.join(way))
+                for name in self.IMPORT.findall(code):
+                    file = (path.parent/name).resolve()
+                    if file not in by:
+                        by[file] = path
+                        todo.append(file)
 
 
 if __name__ == '__main__':

@@ -1,6 +1,7 @@
 // One file per outdoor map with everything only this map draws. Where things stand is in
 // server/world/maps/<zone>.py. The files run in the page and in terrain_worker.js: no document or
-// window while loading. Every part is optional:
+// window while loading, and nothing imported that waits (i18n.js, and with it actions.js and
+// world/labels.js). Every part is optional:
 //   props     { kind: [width, height, origin x, origin y, (p, v) => paint] }, p is a Pix (pix.js)
 //   houses    { kind: { paint: as in props, lamps, plate: [height of
 //               the name over the doorstep, 'red' | 'blue' | 'green' | 'slate'] or null when the
