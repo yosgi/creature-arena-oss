@@ -38,9 +38,10 @@ function* roomSteps(id, rows) {
   const spec = ROOMS[id], plan = yield* shellSteps(rows, spec), { p } = plan
   for (const w of spec.windows || []) paintFrame(p, w)
   spec.decor?.(p, plan)
-  // A lamp on a cable hangs from the ceiling above it, wherever that is.
+  // A lamp on a cable hangs from the ceiling above it, wherever that is; in a plan without a wall there it
+  // still gets a short one.
   const ceiling = x => { let y = 0; while (y < plan.H && !plan.top[y * plan.W + x]) y++; return y }
-  const cable = q => { const long = q.y - q.up - 12 - ceiling(q.x) + 3; return { cable: long, size: [40, long + 26, 20, long + 16] } }
+  const cable = q => { const long = Math.max(3, q.y - q.up - 12 - ceiling(q.x) + 3); return { cable: long, size: [40, long + 26, 20, long + 16] } }
   const things = []
   for (const q of spec.things || []) { yield; things.push({ ...q, picture: piece(q.kind, q.kind === 'hanging' ? { ...q.o, ...cable(q) } : q.o) }) }
   for (const q of things) if (q.flat) lay(p, q.picture, q.x, q.y)
