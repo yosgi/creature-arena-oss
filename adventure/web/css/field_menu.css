@@ -238,6 +238,9 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46*var(--vw),1000px) }
    "continue". */
 #ui:has(dialog[open] .storyDialogue) :is(#stick,#actionDock,#requestBar) { visibility:hidden; pointer-events:none }
 #ui.story-talking #fieldNav {pointer-events:none}
+/* A box that reaches the buttons (dialogue.js): they give way instead of showing through. */
+#fieldNav { transition:opacity .15s }
+.talk-over #fieldNav { opacity:0 }
 @media (max-width:520px){
   #storyDialogue{padding:10px 12px}
   .storyChoices button{flex:1}

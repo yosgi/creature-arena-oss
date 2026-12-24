@@ -70,7 +70,7 @@ function offerChoices(box,buttons,{joint=null,leave,inSheet=false}) {
     // An answer such as "later" already leaves; a second way out would only be one more key to read.
     way:joint?joint.host!=null?tr('先不玩了'):tr('先商量一下'):buttons.some(b=>later.test(b.dataset.resolve))?'':tr('返回')}
   box.classList.add('picking')
-  drawChoices(box,picks.rows,slot=>[pad.choiceKey(slot===out?'leave':slot)],holdChoice,picks.way?[picks.way,()=>{if(!lineHeld())leave()},out]:null)
+  drawChoices(box,picks.rows,slot=>[pad.choiceKey(slot===out&&out!=='start'?'leave':slot)],holdChoice,picks.way?[picks.way,()=>{if(!lineHeld())leave()},out]:null)
 }
 function holdRow(n) {
   const now=performance.now()
@@ -119,7 +119,27 @@ export function updatePledges(next) {
   pledges=next||[null,null]
   pledgesAt=performance.now()
 }
+// The box being read: the upper edge as a share of the window (the highest so far, so that the
+// picture does not bob with every line), and whether it reaches the buttons of the field, which then
+// give way (body.talk-over): nothing there can be pressed during a talk anyway.
+const room={key:'',top:null,at:0}
+function measureRoom() {
+  const now=performance.now()
+  if(now-room.at<90)return
+  room.at=now
+  let box=storyActive()&&storyPoint?$('storyDialogue'):sheetTalk?.box.isConnected&&$('fieldSheet')?.open?$('fieldSheet'):null
+  // The host's box for both is on the same screen as this page.
+  if(box&&document.body.dataset.talk==='shared')try{box=parent.document.getElementById('sharedTalk')||box}catch{}
+  const r=box?.getBoundingClientRect()
+  const reaches=id=>{const b=$(id)?.getBoundingClientRect();return !!b?.width&&r.left<b.right+6&&r.top<b.bottom+6}
+  document.body.classList.toggle('talk-over',!!r?.height&&(innerHeight<=500||reaches('fieldNav')||reaches('photoButton')))
+  if(!r?.height)return room.key='',room.top=null
+  const key=[storyPoint?.ticket??sheetTalk?.id,innerWidth,innerHeight].join()
+  room.top=Math.min(room.key===key?room.top:1,r.top/innerHeight)
+  room.key=key
+}
 globalThis.requestAnimationFrame?.(function draw(){
+  measureRoom()
   if(choosing()){
     if(pointed&&holding)holdRow(holding.at) // a resting finger sends no events of its own
     const {box,buttons}=picks, holds=holdView()
@@ -273,7 +293,7 @@ function talkButtons(root) {
   const buttons=root?[...root.querySelectorAll('button:not(.answers button)')]:[]
   const at=pad.marked(), now=root&&choosing()
   // pad: a controller is in use here; back: index of the button for B; onBack: the cursor is on it.
-  return {picks:now&&{rows:now.rows,joint:now.joint,way:now.way,out:now.out,keys:Object.fromEntries([...SLOTS,'leave'].map(k=>[k,pad.choiceKey(k)]))},choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(at),
+  return {picks:now&&{rows:now.rows,joint:now.joint,way:now.way,out:now.out,keys:Object.fromEntries([...SLOTS,'leave'].map(k=>[k,pad.choiceKey(k==='leave'&&now.out==='start'?'start':k)]))},choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(at),
     pad:document.documentElement.hasAttribute('data-gamepad'),back:buttons.findIndex(b=>b.matches('.talkBack')),onBack:!!at?.matches('.talkBack')}
 }
 // The host says whether the dialogues are merged; while they are, hide this page's box. It
@@ -471,5 +491,5 @@ function speakingNow() {
   // comparable across pages.
   if(spokenBy.who!==who)spokenBy={who,since:performance.timeOrigin+performance.now()}
   // line: number of the line on screen, for gestures that belong to it (tide.js).
-  return {spot,line,who:now.kind==='person'?who:'',seat:now.seat,color:talking?now.color:'',since:spokenBy.since}
+  return {spot,line,top:room.top,who:now.kind==='person'?who:'',seat:now.seat,color:talking?now.color:'',since:spokenBy.since}
 }

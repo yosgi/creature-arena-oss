@@ -51,6 +51,16 @@
 :is(#ui,#sharedTalk) .pick { position:relative; display:flex; align-items:center; gap:14px; width:100%; max-width:none; min-height:54px; margin:0; padding:7px 14px 7px 10px; box-sizing:border-box; text-align:left; border-radius:12px; border:2px solid #55777b; background:#1b3740; color:#fff6dc; touch-action:none; -webkit-user-select:none; user-select:none }
 :is(#ui,#sharedTalk) .pick.held { border-color:#ffe08c; background:#28505a }
 .pick b { flex:1; min-width:0; font-size:20px; line-height:1.3; overflow-wrap:anywhere }
+.answers.beside { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.answers.beside .pickFoot { grid-column:1/-1 }
+/* Room for the rings that fill, so the text never runs under them. */
+.answers.beside .pick > b { padding-right:38px }
+#sharedTalk .answers.beside .pick > b { padding-right:84px }
+/* Side by side the names sit on the edge of the answer, so its text never moves. */
+.answers.beside .pickWho { position:absolute; right:8px; top:50%; translate:0 -50%; gap:6px }
+.answers.beside .holder { position:relative }
+.answers.beside .holder em { position:absolute; right:0; bottom:calc(100% + 2px); max-width:5em; padding:0 6px; border-radius:7px; background:#10242b; font-size:12px; line-height:16px }
+.answers.beside .holder.seat2 em { bottom:auto; top:calc(100% + 2px) }
 .pickKeys { display:inline-flex; gap:5px; flex:none }
 .pickKeys kbd { min-width:36px; padding:0 7px; box-sizing:border-box; font:800 19px/36px system-ui,sans-serif; text-align:center; border-radius:18px; color:#0f2227; background:#dfe9e4; box-shadow:0 3px 0 #0006 }
 .pickKeys .key-a { background:#8fcf7a } .pickKeys .key-b { background:#f2897f } .pickKeys .key-y { background:#ffd76b } .pickKeys .key-x { background:#83bdf5 }
@@ -72,6 +82,8 @@
 .unread .answers { animation:lightUp .2s ease-out var(--hold) both }
 #storyDialogue:is(.picking,.many) { max-height:min(66*var(--vh),460px) }
 #fieldSheet[open]:has(.picking) { max-height:calc(72*var(--vh)) }
+/* With answers below it, a short line needs no spare room. */
+.picking :is(.storyText,.storyLine), #sharedTalk.picking p { min-height:0!important; margin:6px 0 8px!important }
 /* A larger interface leaves fewer pixels: with choices to read, a talk may take the whole height. */
 html.sized #storyDialogue:is(.picking,.many) { max-height:min(100*var(--vh) - 36px,460px) }
 html.sized #fieldSheet[open]:has(.picking), html.sized #sharedTalk { max-height:calc(100*var(--vh) - 36px) }
@@ -85,4 +97,9 @@ html.sized #sharedTalk.picking p { min-height:0; margin:6px 0 10px }
   .pickKeys kbd { min-width:30px; font-size:15px; line-height:30px }
   :is(#ui,#sharedTalk) .holder i { width:28px; height:28px }
   .holder { font-size:13px }
+  .answers { gap:6px; margin-top:2px }
+  .pickFoot { min-height:26px }
+  :is(#ui,#sharedTalk) .pickFoot small { font-size:13px }
+  :is(#ui,#sharedTalk) .pickLeave { min-height:26px; font-size:13px; padding:1px 10px 1px 3px }
+  .pickLeave kbd { line-height:22px }
 }

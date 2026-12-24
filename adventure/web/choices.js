@@ -72,10 +72,26 @@ export function drawChoices(root, rows, keys, press, leave) {
   }
   box.append(foot)
   root.append(box)
+  fitted.delete(root)
+}
+
+// Answers stand side by side, more than two of them two and two, so that the box stays low.
+// When a pair would need a second line, or more answers a fourth, each gets a row of its own.
+const fitted = new WeakMap()
+function fit(root) {
+  const box = root.querySelector('.answers'), width = box?.clientWidth
+  if (!width || fitted.get(root) === width) return
+  fitted.set(root, width)
+  box.classList.add('beside')
+  const answers = [...box.querySelectorAll('.pick > b')]
+  const most = answers.length < 3 ? 1.6 : 4.2
+  const wraps = answers.some(b => b.offsetHeight > most * parseFloat(getComputedStyle(b).fontSize))
+  box.classList.toggle('beside', !wraps)
 }
 
 // holds: [{seat, at, full}] for the trainers holding a row; names: null when playing alone.
 export function paintChoices(root, holds, names, hint) {
+  fit(root)
   for (const row of root.querySelectorAll('.pick')) {
     let any = false
     row.querySelectorAll('.holder').forEach((one, seat) => {

@@ -20,7 +20,8 @@ import * as bay from './bay.js'
 import * as tide from './tide.js'
 import * as mounts from './mounts.js'
 import * as valley from './valley.js'
-import { watchCast, speakerMarks } from './talk.js'
+import { watchCast, speakerMarks, spokenAt } from './talk.js'
+import { lift } from './world/talk_room.js'
 import * as gyms from './gyms.js'
 import * as bond from './world/bond.js'
 import * as egg from './world/eggs.js'
@@ -58,6 +59,22 @@ export { splitCamera, clipTo } from './world/camera.js'
 export { companionStep } from './world/motion.js'
 export { focusPlan } from './world/overlays.js'
 
+// The box of an open talk leaves the people in it in sight (world/talk_room.js). middle: the y of the
+// middle of the view without it; both: one picture made of two halves.
+function talkLift(R,s,me,pos,looks,co,cam,both,middle,w,h,t) {
+  const open=(co?.talks||[hooks.talk?.()]).filter(k=>k?.top!=null), feet=[], eyesAt=cam?.pts||couch?.pts||looks
+  if(open.length)for(const i of both?[0,1]:[me]){
+    if(!pos[i] || s.players[i].region!==R.z)continue
+    // The friend's half has its own camera.
+    const off=i===me?0:splitCamera(eyesAt[i],eyesAt[me],w,h).cy-splitCamera(eyesAt[me],eyesAt[i],w,h).cy
+    feet.push(pos[i][1]-middle-off)
+    for(const {who} of open){
+      const head=who&&spokenAt(who)
+      if(head && Math.hypot(head[0]-pos[i][0],head[1]+30-pos[i][1])<130)feet.push(head[1]+30-middle-off)
+    }
+  }
+  return lift(both?'both':me,t,h,feet.length?Math.min(...open.map(k=>k.top)):null,feet)
+}
 let stepAt=[0,0]
 // State that field.js reads too (change it only through initWorld, requestRegion, enterRegion,
 // resetWorld, setMarker, addEffect). region / map / indoor / width / height / model mirror the
@@ -377,7 +394,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   // scrolling.
   const snap=v=>Math.round(v*2)/2
   const x=indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(cx-w/2,0,width-w))
-  const y=indoor && (height<=240 || height<=h)?snap((height-h)/2):snap(clamp(cy-h/2,0,height-h))
+  const level=indoor && (height<=240 || height<=h)?(height-h)/2:clamp(cy-h/2,0,height-h)
+  const raised=level+talkLift(R,s,me,pos,looks,co,cam,!!(cut||clip),level+h/2,w,h,t)
+  const y=snap(indoor?raised:Math.min(raised,Math.max(level,height-h)))
   view=R.view=views[me]={x,y,w,h}
   const pixels=side*tile
   if(cut){

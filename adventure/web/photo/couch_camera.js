@@ -44,7 +44,7 @@ export function createCouchCamera({ pads = () => false, frames, api, shells, sou
   // Only the page on the left can cover the button.
   const covered = () => frames.some((frame, i) => {
     const doc = frame.contentDocument, half = doc?.body?.dataset.half
-    return (half ? half === 'left' : i === 0) && !!doc?.querySelector('dialog[open]')
+    return (half ? half === 'left' : i === 0) && !!doc?.querySelector('dialog[open], .talk-over')
   })
   return createCamera({ covered, parent: document.body, ready: () => pages().some(Boolean), look, sound, keys: () => pads() ? PAD_KEY : '1 · 0' })
 }

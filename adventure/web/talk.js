@@ -101,8 +101,8 @@ export function createTalk(press, seats = () => []) {
     show(a, b) {
       // With two controllers both seats read A / B, also before the second one was first pressed.
       if (gamepads().filter(pad => pad?.connected).length > 1) {
-        const own = { a: 'A', b: 'B', y: 'Y', x: 'X', leave: 'X', start: 'Start' }
-        ;[a, b] = [a, b].map(one => ({ ...one, pad: true, picks: one.picks && { ...one.picks, keys: own } }))
+        const own = { a: 'A', b: 'B', y: 'Y', x: 'X', start: 'Start' }
+        ;[a, b] = [a, b].map(one => ({ ...one, pad: true, picks: one.picks && { ...one.picks, keys: { ...own, leave: one.picks.out === 'start' ? 'Start' : 'X' } } }))
       }
       const at = Math.min(a.stage, a.rows.length - 1), [who, ...text] = a.rows[at].split('\n')
       const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.pad, b.pad, a.mirror, b.mirror, a.picks, b.picks, a.focus, b.focus, !!a.face, a.speaker])
@@ -177,6 +177,8 @@ const HERDER = ['阿牧', '@12'] // i18n: skip, the herder following a player (t
 // here. Whoever starts speaking hops twice: last frame's position (lastAt) tells who it is, and the
 // noted height excludes the hop.
 const lastAt = new Map()
+// Where the head of somebody who has just spoken was, or null.
+export const spokenAt = who => { const at = lastAt.get(who); return at && !Number.isNaN(at[0]) ? at : null }
 const lift = (talks, x, top) => {
   for (const talk of talks) {
     const at = talk.who && lastAt.get(talk.who)
