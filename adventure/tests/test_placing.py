@@ -4,15 +4,21 @@ import itertools
 import json
 import math
 import subprocess
+import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 from activities.life import PEOPLE, PIERS
 from activities.map_play import SPOTS as PLAY
-from field.placing import APART
+from field.placing import APART, HALLS
 from field.wild import Field
+from rooms.saves import checkpoint
+from stories.registry import ONCE
+from test_saves import restored, room
 from world.places import SPOTS
-from world.regions import FURNITURE, MAPS, OUTDOORS, SIGNS, TILE, center, clear, counter_cell, route, visible
+from world.regions import FURNITURE, GATES, MAPS, OUTDOORS, SIGNS, TILE, Z, cell, center, clear, counter_cell, neighbours, route, visible
 
 WEB = Path(__file__).parents[1]/'web'
 
@@ -216,6 +222,39 @@ class RealTalkTest(unittest.TestCase):
                 a, b = (p['pos'] for p in f.players)
                 self.assertTrue(abs(a[0]-b[0]) >= APART-.6 or abs(a[1]-b[1]) >= 2*TILE-1, (a, b))
 
+    def test_a_talk_that_comes_back(self):
+        """Both lost the connection in a talk said only once, and come back in one place: beside its
+        person, or anywhere when it has no place of its own."""
+        guest, (_, z, x, y) = SPOTS['valley_guest'], self.person()
+        for key, z, spot, at in (('valley_guest', guest['z'], (guest['x'], guest['y']), (guest['x'], guest['y']+1)),
+                                 ('tide_departure', z, None, (x, y+3))):
+            with self.subTest(key=key), mock.patch.dict(ONCE, {key: replace(ONCE[key], still=None, first=None)}):
+                f = self.f = field()
+                self.put(z, center(*at), center(*at))
+                for i in (0, 1):
+                    f.owe_talk(i, key)
+                    f.talk_back(i)
+                self.assertEqual([key, key], [panel and panel[0] for panel in f.panel])
+                self.run_for(3, STEP)
+                a, b = (p['pos'] for p in f.players)
+                self.assertGreaterEqual(abs(a[0]-b[0]), APART-.6, (a, b))
+                self.assertTrue(f.panel[0] and f.panel[1], 'stepping aside closes no page')
+                if spot:
+                    self.assertEqual([center(*spot)]*2, [f.attention(i) for i in (0, 1)])
+
+    def test_hands_on_a_thing_keep_their_place(self):
+        """Things with `work` let go of whoever moves: a place of their own comes first there, and
+        elsewhere the press counts at once."""
+        key = next(k for k, s in PLAY.items() if s['do'] == 'look')
+        for work in (False, True):
+            f = self.f = field()
+            s = dict(PLAY[key], **(dict(work=[(-20, 0, 2), (20, 0, 6)]) if work else {}))
+            at = center(*s['at'])
+            self.put(s['z'], at, at)
+            with mock.patch.dict(PLAY, {key: s}):
+                dest, _ = f.play_target(1, key)
+            self.assertEqual(work, dest != at)
+
     def test_the_stick_wins_over_stepping_aside(self):
         n, z, x, y = self.person()
         f = self.f
@@ -235,6 +274,284 @@ class RealTalkTest(unittest.TestCase):
         self.run_for(3, STEP)
         self.assertEqual(f.players[1]['pos'], center(x, y+1))
         self.assertGreaterEqual(abs(f.players[0]['pos'][0]-center(x, y+1)[0]), APART-.6)
+
+
+class StandingTest(unittest.TestCase):
+    """Two who end up in one place without using anything."""
+
+    def setUp(self):
+        self.f = field()
+        self.z = Z('windmill_meadow')
+
+    def put(self, a, b, z=None):
+        for i, q in enumerate((a, b)):
+            self.f.stop(i)
+            self.f.players[i].update(region=self.z if z is None else z, pos=list(q))
+
+    def run_for(self, seconds, step=STEP):
+        f, before = self.f, [p['pos'][:] for p in self.f.players]
+        for _ in range(round(seconds/step)):
+            f.now += step
+            f.tick_players(step)
+            f.tick_placing()
+            for i, p in enumerate(f.players):
+                self.assertTrue(clear(p['pos'], p['region'], f.walls(i, p['region'])), p['pos'])
+                self.assertLess(math.dist(before[i], p['pos']), 24, 'walked, not set there')
+                before[i] = p['pos'][:]
+
+    def gap(self):
+        a, b = (p['pos'] for p in self.f.players)
+        return abs(a[0]-b[0])
+
+    def test_at_every_road_of_every_map(self):
+        """At the edge of the map too, and nobody leaves by it."""
+        f, used = self.f, 0
+        f.cross = lambda i, gate: self.fail(('left the map', gate))
+        f.gate_open = lambda *a: True
+        for z in range(OUTDOORS):
+            for g in GATES[z]:
+                near = [center(g['x']+dx, g['y']+dy) for dx in range(-2, 3) for dy in range(-2, 3)]
+                near = [q for q in near if clear(q, z, f.walls(0, z))]
+                for q in near[::6]:
+                    for i in (0, 1):
+                        f.exit_used[i], f.exit_from[i] = z, list(q)
+                    # Along an edge there may be no room; then they stay and nothing else happens.
+                    self.put(q, q, z)
+                    room = f.side_step(1)
+                    self.run_for(2.4, .15)
+                    used += bool(room)
+                    if room:
+                        self.assertGreaterEqual(self.gap(), APART-.6, (z, g['name'], q))
+        self.assertGreater(used, 60)
+
+    def test_gently_and_only_when_nobody_does_anything(self):
+        at = center(32, 18)
+        for step in (.025, 1/30, .075):
+            self.f = field()
+            self.put(at, at)
+            self.run_for(.6, step)
+            self.assertEqual(0, self.gap(), 'not at once')
+            self.run_for(2, step)
+            self.assertGreaterEqual(self.gap(), APART-.6)
+            still = [p['pos'][:] for p in self.f.players]
+            self.run_for(4, step)
+            self.assertEqual(still, [p['pos'] for p in self.f.players], 'only once')
+        f = self.f = field()
+        self.put(at, at)
+        for _ in range(40):
+            f.axis[0] = (1, 0, f.now+1)  # one of them presses a key
+            f.now += STEP
+            f.tick_placing()
+        self.assertFalse(any(f.paths))
+
+    def test_not_in_a_gym_and_not_while_seated(self):
+        hall = next(iter(HALLS))
+        spot = next(center(x, y) for y in range(4, 30) for x in range(4, 30) if clear(center(x, y), hall, self.f.walls(0, hall)))
+        self.put(spot, spot, hall)
+        self.run_for(3)
+        self.assertEqual(0, self.gap())
+        self.put(center(32, 18), center(32, 18))
+        self.f.rest[0] = dict(id='mead_hay', seat=0, at=self.f.now)
+        self.assertFalse(self.f.idle(0))
+
+    def test_the_absent_friend_stays_behind_and_the_companion_steps_aside(self):
+        f = self.f
+        f.offline[1] = True
+        self.put(center(32, 18), center(32, 22))
+        self.run_for(4)
+        self.assertGreater(math.dist(*(p['pos'] for p in f.players)), 30, 'never into the friend')
+        self.put(center(32, 18), center(32, 18))
+        self.run_for(3)
+        self.assertGreaterEqual(self.gap(), APART-.6)
+        self.assertEqual(center(32, 18), f.players[0]['pos'])
+        self.f = field(solo=True)
+        self.put(center(32, 18), center(32, 18))
+        self.run_for(3)
+        self.assertGreaterEqual(self.gap(), APART-.6)
+        self.assertEqual(center(32, 18), self.f.players[0]['pos'])
+
+    def test_arrivals_and_saves_begin_side_by_side(self):
+        f = self.f
+        f.gate_open = lambda *a: True
+        gate = next(g for g in GATES[self.z] if g['kind'] == 'gate')
+        there = center(*gate['landing'])
+        self.put(center(32, 18), there)
+        f.players[1]['region'] = gate['to']
+        f.leaving = lambda i, far=False: [i]
+        f.cross(0, gate)
+        self.assertEqual(gate['to'], f.players[0]['region'])
+        self.assertGreaterEqual(self.gap(), APART-.6)
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            for p in r.game.field.players:
+                p.update(region=self.z, pos=center(32, 18))
+            checkpoint(r)
+            a, b = (p['pos'] for p in restored(r.path).game.field.players)
+        self.assertGreaterEqual(abs(a[0]-b[0]), APART-.6)
+
+
+class SomebodyTest(unittest.TestCase):
+    """Nobody walks through people or stops inside them, and nobody is ever locked in by them."""
+
+    def setUp(self):
+        self.f = field()
+        self.f.gate_open = lambda *a: True
+
+    def put(self, i, z, q):
+        self.f.stop(i)
+        self.f.panel[i] = None
+        self.f.players[i].update(region=z, pos=list(q))
+
+    def far(self, z):
+        self.put(1, 0 if z else 1, center(5, 5))
+
+    def folk(self):
+        for z in range(len(MAPS)):
+            for q in self.f.people(z):
+                yield z, q
+
+    @staticmethod
+    def reach_from(start, z, walls):
+        seen, todo = {start}, [start]
+        while todo:
+            for q in neighbours(*todo.pop()):
+                if q not in seen and clear(center(*q), z, walls):
+                    seen.add(q)
+                    todo.append(q)
+        return seen
+
+    def test_no_way_is_closed_on_any_map(self):
+        f, closed = self.f, 0
+        for hour in (12, 23):
+            f.life.offset = hour*3600
+            f.now += 5
+            for _ in range(400):
+                f.life.tick(f, .25)
+            for z in range(len(MAPS)):
+                people = f.people_cells(z)
+                closed += len(people)
+                f.standing[z] = (f.standing.get(z, (None,))[0], frozenset())
+                open_ = set(f.walls(0, z))
+                for g in GATES[z]:
+                    start = next((c for c in ((g['x'], g['y']), *neighbours(g['x'], g['y'])) if clear(center(*c), z, open_)), None)
+                    if start and start not in people:
+                        was, now = self.reach_from(start, z, open_), self.reach_from(start, z, open_ | people)
+                        self.assertEqual(set(), was-people-now, (z, g['name']))
+        self.assertGreater(closed, 60)
+
+    def test_the_stick_never_leads_into_somebody(self):
+        f, used = self.f, 0
+        for z, q in list(self.folk()):
+            self.far(z)
+            if cell(q) not in f.people_cells(z):
+                continue
+            for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, 1)):
+                start = [q[0]+dx*40, q[1]+dy*40]
+                if not clear(start, z, f.walls(0, z)):
+                    continue
+                for step in (.025, .075):
+                    self.put(0, z, start)
+                    f.cross = lambda *a: None
+                    for _ in range(round(.8/step)):
+                        f.axis[0] = (-dx, -dy, f.now+9)
+                        f.now += step
+                        f.tick_players(step)
+                        self.assertNotEqual(cell(q), cell(f.players[0]['pos']), (z, q, dx, dy))
+                    used += 1
+        self.assertGreater(used, 300)
+
+    def test_whoever_talks_from_inside_steps_out(self):
+        """Also alone, and with the page open."""
+        for solo in (False, True):
+            for n in (0, 6):
+                self.f = f = field(solo)
+                z, x, y = f.life.post(n)
+                who = f.life.residents[n].pos
+                for off in ((0, 0), (3, 8), (0, 12), (-9, -4)):
+                    self.put(0, z, [who[0]+off[0], who[1]+off[1]])
+                    self.put(1, z, [who[0]+90, who[1]])
+                    f.interact(0, {'talk': n})
+                    last = f.players[0]['pos'][:]
+                    for _ in range(40):
+                        f.now += STEP
+                        f.tick_players(STEP)
+                        f.tick_placing()
+                        self.assertLess(math.dist(last, f.players[0]['pos']), 13, 'steps, no jump')
+                        last = f.players[0]['pos'][:]
+                    self.assertTrue(f.life.talk[0] or f.panel[0])
+                    self.assertFalse(f.inside(0), (n, off, last, who))
+                    self.assertLess(math.dist(last, who), 46)
+
+    def test_somebody_who_comes_to_a_trainer_locks_nobody_in(self):
+        f = self.f
+        z, x, y = f.life.post(6)
+        who = f.life.residents[6].pos
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            self.put(0, z, who)
+            self.far(z)
+            f.standing.clear()
+            self.assertIn(cell(who), f.people_cells(z))
+            for _ in range(12):
+                f.axis[0] = (dx, dy, f.now+9)
+                f.now += STEP
+                f.tick_players(STEP)
+            self.assertGreater(math.dist(f.players[0]['pos'], who), 40, 'walks out in every direction')
+        self.put(0, z, who)
+        for _ in range(40):
+            f.now += STEP
+            f.tick_players(STEP)
+            f.tick_placing()
+        self.assertFalse(f.inside(0), 'and steps out without a key')
+
+    def test_a_tap_on_somebody_leads_beside_them(self):
+        f = self.f
+        z, x, y = f.life.post(6)
+        who = f.life.residents[6].pos
+        self.put(0, z, [who[0]+72, who[1]])
+        self.far(z)
+        f.act(0, 'move', [round(v) for v in who])
+        for _ in range(60):
+            f.now += STEP
+            f.tick_players(STEP)
+        self.assertFalse(f.inside(0))
+        self.assertLess(math.dist(f.players[0]['pos'], who), 40)
+
+    def test_nobody_arrives_in_somebody(self):
+        """Through every door and road, with a resident standing or walking right where the first or
+        the second one comes out."""
+        f, seen = self.f, 0
+        f.road_blocked = lambda *a: False
+        who = f.life.residents[2]
+        for source, row in enumerate(GATES):
+            for g in row:
+                z = g['to']
+                if z in HALLS or source in HALLS or not clear(center(*g['landing']), z, f.walls(0, z)):
+                    continue  # gyms place people themselves; a road under repair brings nobody
+                for moving in (False, True):
+                    who.z = -1
+                    ends = []
+                    for turn in range(3):  # nobody there; on the first one's place; on the second's
+                        if turn:
+                            who.z, who.pos, who.moving = z, list(ends[turn-1]), moving
+                        for i in (0, 1):
+                            self.put(i, source, center(g['x'], g['y']))
+                        f.standing.clear()
+                        if f.cross(0, g) is False or f.players[0]['region'] != z:
+                            break
+                        if not turn:
+                            ends = [p['pos'][:] for p in f.players]
+                            continue
+                        for i, p in enumerate(f.players):
+                            if p['region'] == z and f.inside(i, True) and self.roomy(p['pos'], z):
+                                self.fail((source, g['name'], turn, i, moving, p['pos'], who.pos))
+                        seen += 1
+        self.assertGreater(seen, 300)
+
+    def roomy(self, q, z):
+        """A narrow road or a tiny room may leave no other place; anywhere else there is one."""
+        walls = self.f.walls(0, z)
+        return sum(clear([q[0]+dx*TILE, q[1]+dy*TILE], z, walls)
+                   for dx in (-1, 0, 1) for dy in (-1, 0, 1)) > 6
 
 
 ASIDE = '''
@@ -271,6 +588,24 @@ class PartnerAsideTest(unittest.TestCase):
         out = subprocess.run(['node', '--input-type=module', '-e', code], input=data, capture_output=True, text=True)
         self.assertEqual(0, out.returncode, out.stderr[-1500:])
         return json.loads(out.stdout)
+
+    def test_hay_and_the_place_where_a_trainer_is_seen(self):
+        code = '''
+const A = await import('%s'), hay = (x, y) => !(y > 60 && y < 84 && x > 76 && x < 124)
+const all = () => true, own = [100, 100], at = [100, 76]
+const f = {pos: [100, 50], role: 'eevee', anchor: own, trail: [own], length: 0, face: 0, moving: false, motionTime: 0, headingAt: own, walkPhase: 0, idlePhase: 0}
+// Behind the hay it is hidden, on open ground north of nobody it is not.
+const behind = A.cost([140, 60], [300, 300], [300, 300], [], [], (x, y) => y < 70), open = A.cost([140, 60], [300, 300], [300, 300], [], [], all)
+// Drawn 26 px to the right of the ground place: the partner there has to leave.
+A.bodyAt(0, own, [126, 100])
+let g = {...f, pos: [130, 104]}
+for (let k = 0; k < 120; k++) g = A.step(0, at, own, false, g, [], [], hay, .033) || g
+console.log(JSON.stringify([behind, open, A.body(0, own), A.body(0, [400, 100]), Math.abs(g.pos[0] - 126) >= 24 || g.pos[1] - 100 >= 34, g.role,
+  A.step(0, [100, 400], own, false, g, [], [], all, .03)]))
+''' % (WEB/'world/aside.js').as_uri()
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr[-1500:])
+        self.assertEqual([45, 0, [126, 100], [400, 100], True, 'eevee', None], json.loads(out.stdout))
 
     def test_it_stands_clear_at_every_place(self):
         g, cases = Ground(), []

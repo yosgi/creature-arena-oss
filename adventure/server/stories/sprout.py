@@ -250,6 +250,10 @@ EPISODE = Episode(
     register=register,
     places=frozenset(ROWS),
     talks=frozenset({BOX, LETTER}),
+    again={
+        BOX: 'the cabinet stays there',
+        LETTER: 'the letters lie in the cabinet',
+    },
     touch=touch,
     panel=lambda f, i, key, ticket: f.sprout_panel(i, key, ticket),
     resolve=lambda f, i, key, cmd: f.sprout_resolve(i, key, cmd),

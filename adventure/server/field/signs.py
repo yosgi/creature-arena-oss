@@ -175,6 +175,8 @@ class Signposts:
             if seat != i:
                 spot = self.companion_landing(spot, z, seat)
             q.update(region=z, pos=spot, face=4, moving=False)
+            if seat == i:
+                self.set_apart(seat)  # the friend may stand there already
             self.arrival(seat)
             self.warped[seat] += 1
             self.events[seat] = None

@@ -63,7 +63,7 @@ class BayScenes:
         for key, at in self.bay_leave.items():
             # He only walks off once he has finished and the player closed the dialogue.
             if (at is None
-                and not any((self.panel[i] and self.panel[i][0] == key) or self.fights[i]
+                and not any(self.reads(i, key) or self.fights[i]
                             or (self.results[i] or {}).get('bayStory') == key
                             for i in self.bay_seats())):
                 self.bay_leave[key] = self.now

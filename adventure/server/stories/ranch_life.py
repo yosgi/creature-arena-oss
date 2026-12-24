@@ -366,6 +366,10 @@ EPISODE = Episode(
     register=register,
     places=frozenset(STORY),
     talks=frozenset(STORY),
+    again={
+        WEAVER: 'she says it again beside the finished blanket',
+        KITE_KID: 'he says it again until the answer comes',
+    },
     visible=lambda f, key: f.farm_visible(key),
     point=lambda f, point: f.farm_point(point),
     opened=lambda f, i, key: f.farm_met(i, key),

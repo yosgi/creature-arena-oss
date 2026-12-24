@@ -1,8 +1,8 @@
 """Which zones and roads are open, and what happens when a trainer crosses to another zone."""
 from field.movement import INDOOR_COMPANION_GAP, OUTDOOR_COMPANION_GAP
 from stories.registry import hooks
-from world.regions import (GATES, HEIGHT, OUTDOORS, ROOMS, TILE, TOWN, WIDTH, Z, center, clear,
-                           visible)
+from world.regions import (GATES, HEIGHT, OUTDOORS, ROOMS, TILE, TOWN, WIDTH, Z, cell, center,
+                           clear, visible)
 
 
 def inward(z, at):
@@ -59,6 +59,10 @@ class Roads:
             # The roadwork fence is three cells wide, so there is no way around it.
             walls.update((g['x']+n, g['y']) for g in gates if self.under_works(z, g['to'])
                          for n in (-1, 1))
+        people, p = self.people_cells(z), self.players[i]
+        if people:
+            # Whoever is in the cell of somebody who came to them can still leave it.
+            walls |= people - {cell(p['pos'])} if p['region'] == z else people
         return walls
 
     def wild_walls(self, z):
@@ -74,17 +78,21 @@ class Roads:
         """
         blocked = self.walls(seat, z)
         dx, dy = inward
+
+        def free(point):
+            return (clear(point, z, blocked) and visible(origin, point, z, blocked)
+                    and not self.hides(point, z, walking=True))
         for ahead in (2, 1) if dx or dy else ():
             for side in (2, -2, 1, -1, 0):
                 point = [origin[0]+(dx*ahead+dy*side)*TILE, origin[1]+(dy*ahead+dx*side)*TILE]
-                if clear(point, z, blocked) and visible(origin, point, z, blocked):
+                if free(point):
                     return point
         gap = INDOOR_COMPANION_GAP if z >= OUTDOORS else OUTDOOR_COMPANION_GAP
         x, y = origin
         for step in range(gap, 0, -TILE):
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 point = [x+dx*step, y+dy*step]
-                if clear(point, z, blocked) and visible(origin, point, z, blocked):
+                if free(point):
                     return point
         return origin.copy()
 
@@ -114,6 +122,8 @@ class Roads:
             a.update(region=z, pos=center(*obj['landing']), face=4 if z >= OUTDOORS else 0)
             if follows:
                 a['pos'] = self.companion_landing(a['pos'], z, seat, inward(z, obj['landing']))
+            else:
+                self.set_apart(seat)  # the friend may stand there already
             self.arrived[seat] = self.now if follows else -9
             self.stood_clear[seat] = False
             self.events[seat] = self.notices[seat] = None

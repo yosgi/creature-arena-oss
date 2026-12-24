@@ -12,7 +12,8 @@ from battle.encounter import member
 from battle.trials import Trial
 from field.wild import Field
 from rooms import rewind
-from rooms.room import CLOSING, Room, join, leave, loop
+from rooms.room import Room, join, leave, loop
+from rooms.sending import APART
 from sample_egg import SAMPLE
 from stories import eggs
 from stories.lake import NET
@@ -320,8 +321,8 @@ class Steps(Rooms):
         self.assertIs(back, back.room.clients[0])
         self.assertEqual(coins+1000, room.game.field.life.coins[0])
         may_close.set()
-        while CLOSING:
-            await asyncio.gather(*CLOSING)
+        while APART:
+            await asyncio.gather(*APART)
         self.assertTrue(peers[0].closed)
 
     async def test_a_passed_failure_is_forgotten(self):

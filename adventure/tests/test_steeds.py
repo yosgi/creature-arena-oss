@@ -798,7 +798,7 @@ class Lesson(unittest.TestCase):
         self.talk(f)
         run(f, 1.6)
         self.assertIsNone(f.players[1].get('ride'))
-        put(f, 1, RANCH, 24, 33)
+        put(f, 1, RANCH, 27, 33)  # between the teacher and the horse, which comes out beside her
         self.assertEqual([], f.reins_panel(1, STEED, 1)['buttons'])
         f.reins_resolve(1, TEACHER, 'ride')
         self.assertIsNone(f.players[1].get('ride'))

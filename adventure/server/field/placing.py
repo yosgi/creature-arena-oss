@@ -8,7 +8,8 @@ which this keeps apart as well.
 """
 from math import dist
 
-from field.movement import direction
+from field.movement import direction, step_player
+from field.somebody import HALLS, RING
 from stories.registry import hooks
 from world.regions import (GATES, OUTDOORS, TILE, center, clear, keeper_cell, neighbours, route,
                            visible)
@@ -18,8 +19,9 @@ COVERS = 30  # pixels further south, somebody in front of another hides their fa
 REACH = 42  # pixels from the thing; places accept 46
 BODY = 18  # pixels around somebody who stands there
 EXIT = 46  # pixels around a road that leads away
+PATIENCE = .8  # seconds two stand still in one place before one steps to the side
 SHOWS = 4  # seconds in which somebody looks at what they have just done
-RING = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
+
 
 
 def clash(a, b, same):
@@ -27,11 +29,39 @@ def clash(a, b, same):
     return abs(a[0]-b[0]) < APART-.5 and (same or abs(a[1]-b[1]) < COVERS)
 
 
+def walks(a, b, z, walls):
+    """Whether steps of every usual length get from a to b. A step goes along x and then along y, so a
+    slanted one can hang at the corner of a wall that the line itself passes."""
+    for stride in (3, 8, 14):
+        x, y = a
+        while dist((x, y), b) > .5:
+            k = min(1, stride/dist((x, y), b))
+            u, v = step_player(x, y, (b[0]-x)*k, (b[1]-y)*k, z, walls)
+            if dist((u, v), b) > dist((x, y), b)-stride*k*.2:
+                return False
+            x, y = u, v
+    return True
+
+
+def way_to(pos, spot, z, walls):
+    """The route there, with a bend where a slanted leg would hang at a wall; [] when none can be walked."""
+    way, a = [], list(pos)
+    for b in reversed(route(pos, spot, z, True, walls)):
+        bends = [[], [[b[0], a[1]]], [[a[0], b[1]]]]
+        bend = next((c for c in bends if all(walks(u, v, z, walls) for u, v in zip([a, *c], [*c, b]))), None)
+        if bend is None:
+            return []
+        way += [*bend, b]
+        a = b
+    return way[::-1]
+
+
 class Placing:
     """Mixed into Field."""
 
     def init_placing(self):
-        self.turn = [None, None]  # (where, what to look at) of a trainer who steps aside
+        self.turn = [None, None]  # (where, what to look at or None) of a trainer who steps aside
+        self.stood = [([0, 0], 0), ([0, 0], 0)]  # where each trainer is, and since when
 
     def taken(self, i):
         """Where the friend of trainer i stands or is about to stand, or None."""
@@ -51,19 +81,18 @@ class Placing:
         rows += [center(s['x'], s['y']) for s in self.spots_for(i, z) ]
         return [q for q in rows if all(dist(q, t) > 6 for t in things)]
 
-    def own_place(self, i, things, choices, key=None, reach=REACH, never=()):
+    def own_place(self, i, things, choices, key=None, reach=REACH, never=(),
+                  walking=False):
         """The place from which trainer i uses something. things: its points; choices: the places
-        beside it; key: which of them is preferred, the nearest without one; never: closed cells.
+        beside it; key: which of them is preferred, the nearest without one; never: closed cells;
+        walking: keep off people who only pass by, too.
         """
         p = self.players[i]
         key = key or (lambda q: dist(q, p['pos']))
-        best, friend = min(choices, key=key), self.taken(i)
-        if not friend:
+        best, friend, z = min(choices, key=key), self.taken(i), p['region']
+        same = bool(friend) and min(dist(friend, t) for t in things) <= reach+4
+        if not (friend and clash(best, friend, same)) and not self.hides(best, z, walking):
             return best
-        same = min(dist(friend, t) for t in things) <= reach+4
-        if not clash(best, friend, same):
-            return best
-        z = p['region']
         walls = {*self.walls(i, z), *never}
         exits = [center(g['x'], g['y']) for g in GATES[z] if g['kind'] == 'gate']
         doors = [center(g['x'], g['y']) for g in GATES[z] if g['kind'] != 'gate']
@@ -75,18 +104,21 @@ class Placing:
                     and (min(dist(q, t) for t in things) <= reach or min(dist(q, c) for c in choices) <= TILE+2)
                     and all(dist(q, e) > EXIT for e in exits) and all(dist(q, d) > 14 for d in doors)
                     and any(q == c or visible(q, c, z, walls) for c in choices)
-                    and (not room or all(dist(q, b) >= BODY for b in folk)))
+                    and not self.hides(q, z, walking) and (not room or all(dist(q, b) >= BODY for b in folk)))
 
         # Rather beside the friend than on the other side, and rather before the thing than behind it.
         def rank(q):
-            return key(q)+14*(abs(q[1]-friend[1]) > 14)+10*(q[1] < min(t[1] for t in things)-6)
+            return key(q)+14*bool(friend and abs(q[1]-friend[1]) > 14)+10*(q[1] < min(t[1] for t in things)-6)
         spots = [[t[0]+dx*TILE, t[1]+dy*TILE] for t in things for dx, dy in RING]
-        spots += [[q[0]+dx, q[1]] for q in (*choices, friend) for dx in (-TILE, TILE)]
+        spots += [[q[0]+dx, q[1]] for q in (*choices, friend or best) for dx in (-TILE, TILE)]
         for room in (True, False):
-            free = [q for q in [*choices, *spots] if stands(q, room) and not clash(q, friend, same)]
+            free = [q for q in [*choices, *spots]
+                    if stands(q, room) and not (friend and clash(q, friend, same))]
             for q in sorted(free, key=rank):
-                if q == p['pos'] or route(p['pos'], q, z, True, walls):
+                if q == p['pos'] or way_to(p['pos'], q, z, walls):
                     return list(q)
+        if not friend:
+            return best
         # No place at the side, as on a jetty: as far apart as it goes.
         rest = [[c[0]+u, c[1]+v] for c in choices for u in range(-24, 25, 6) for v in range(-24, 25, 6)]
         rest = [q for q in rest if stands(q, False)]
@@ -100,10 +132,12 @@ class Placing:
 
     def make_room(self, i, at=None):
         """Somebody who uses something (at, or what they attend to) in the very place of the friend
-        steps to their side. A friend nobody plays keeps their distance already (walking.py)."""
+        steps to their side, and nobody stays standing in the one they talk to. A friend nobody plays
+        keeps their distance already (walking.py)."""
         p, z = self.players[i], self.players[i]['region']
-        if (self.paths[i] or not self.crowded(i) or p.get('ride')
-            or self.solo or self.offline[1-i] or self.rest[i] or self.fights[i] or self.results[i] or p.get('battling') or self.held(i) or self.town_busy(i)):
+        near = not self.solo and not self.offline[1-i] and self.crowded(i)
+        if (self.paths[i] or not (near or self.inside(i)) or p.get('ride') or self.rest[i]
+            or self.fights[i] or self.results[i] or p.get('battling') or self.held(i) or self.town_busy(i)):
             return
         at = at or self.attention(i)
         if not at or dist(at, p['pos']) > REACH+4:
@@ -112,9 +146,13 @@ class Placing:
         x, y = (int(v//TILE) for v in at)
         around = [center(*q) for q in neighbours(x, y) if clear(center(*q), z, walls)]
         spot = self.own_place(i, [at], around or [p['pos']])
-        way = route(p['pos'], spot, z, True, walls) if dist(spot, p['pos']) > 2 else []
+        way = way_to(p['pos'], spot, z, walls) if dist(spot, p['pos']) > 2 else []
         if way:
-            self.paths[i], self.turn[i] = way, (spot, at)
+            self.turn_aside(i, way, at)
+
+    def turn_aside(self, i, way, at):
+        self.paths[i], self.turn[i] = way, (way[0], at)
+        self.stood[i] = (list(self.players[i]['pos']), self.now)  # a step that gets nowhere ends (tick_placing)
 
     def halt(self, i):
         """Stop to listen. Returns the way this trainer was on to use something, for finish_step."""
@@ -127,20 +165,83 @@ class Placing:
         nobody stays standing in the friend."""
         at = self.attention(i)
         if at and way and dist(way[0], at) <= REACH+4:
-            self.paths[i], self.turn[i] = way, (way[0], at)
+            self.turn_aside(i, way, at)
         else:
             self.make_room(i)
 
+    # ---- Two who only stand there ----
+    def side_step(self, i, walking=False):
+        """A free place beside the friend or the person for a trainer who does nothing, or None. Never
+        closer to a road that leads away than now."""
+        p, z = self.players[i], self.players[i]['region']
+        if not (self.crowded(i) or self.inside(i, walking)):
+            return None
+        spot = self.own_place(i, [p['pos']], [p['pos']], walking=walking)
+        roads = [center(g['x'], g['y']) for g in GATES[z] if g['kind'] == 'gate']
+        friend = self.taken(i)
+        if (friend and clash(spot, friend, False) or self.hides(spot, z, walking)
+            or any(dist(spot, r) < min(EXIT, dist(p['pos'], r)) for r in roads)):
+            return None
+        return spot if way_to(p['pos'], spot, z, self.walls(i, z)) else None
+
+    def set_apart(self, i):
+        """The same at once, for the moment before the picture: arrivals and opened saves. Also away
+        from residents who pass by, for they may stop right there."""
+        spot = self.side_step(i, walking=True)
+        if spot:
+            self.players[i]['pos'] = spot
+
+    def idle(self, i):
+        """Whether this trainer only stands there: no key, no page, nothing that needs their place."""
+        p = self.players[i]
+        return not (self.paths[i] or self.walk_to[i] or self.panel[i] or self.life.talk[i] or self.life.lines[i]
+                    or self.axis[i] and self.axis[i][2] > self.now or self.rest[i] or self.lurk[i] or self.invite
+                    or p.get('ride') or p.get('battling') or self.fights[i] or self.results[i]
+                    or self.held(i) or self.town_busy(i) or self.egg_scene or self.attention(i)
+                    or any(sits(self, i) for sits in hooks('seated')))
+
+    def tick_idle(self):
+        """Whoever stops in one place with the friend, or in somebody, and presses nothing, steps
+        gently to the side; of two friends the one who came last."""
+        for i, p in enumerate(self.players):
+            if p['pos'] != self.stood[i][0]:
+                self.stood[i] = (list(p['pos']), self.now)
+        still = [self.now-since >= PATIENCE for _, since in self.stood]
+        for i in (0, 1):
+            if still[i] and self.inside(i) and self.may_step(i):
+                self.step_out(i)
+        if not all(still) or not self.crowded(0) or not (self.may_step(0) and self.may_step(1)):
+            return
+        later = self.stood[1][1] >= self.stood[0][1] and not self.offline[0]
+        self.step_out(1 if self.solo or self.offline[1] or later else 0)
+
+    def may_step(self, i):
+        """In a gym it matters where each one stands, and in a scene the story says it."""
+        z = self.players[i]['region']
+        return (z not in HALLS and self.idle(i)
+                and not any(z in (playing(self) or ()) for playing in hooks('playing')))
+
+    def step_out(self, i):
+        p, z, spot = self.players[i], self.players[i]['region'], self.side_step(i)
+        way = way_to(p['pos'], spot, z, self.walls(i, z)) if spot else []
+        if way:
+            self.turn_aside(i, way, None)
+        else:
+            self.stood[i] = (list(p['pos']), self.now+5)  # no room here: do not ask in every step
+
     def tick_placing(self):
+        self.tick_idle()
         for i, turn in enumerate(self.turn):
             if not turn:
                 continue
             spot, at = turn
             p = self.players[i]
             if self.paths[i] and self.paths[i][0] == spot:
+                if self.now-self.stood[i][1] > PATIENCE+.5:
+                    self.paths[i].clear()  # something came in between
                 continue
             self.turn[i] = None
-            if not self.paths[i] and dist(p['pos'], spot) < 2:
+            if at and not self.paths[i] and dist(p['pos'], spot) < 2:
                 p['face'] = direction(at[0]-spot[0], at[1]-spot[1])
 
     # ---- What somebody is busy with ----

@@ -44,5 +44,24 @@ class Clock(unittest.TestCase):
         self.assertLessEqual(asyncio.run(stall()), 6)
 
 
+    def test_what_the_players_send_is_not_put_off_when_the_loop_is_behind(self):
+        async def late():
+            rooms, seen = Rooms(), []
+            rooms.cost = .08  # more than a whole step
+            task = asyncio.create_task(loop(dict(rooms=rooms, lan=None, direct=None, creates={})))
+            while rooms.steps < 3:
+                await asyncio.sleep(0)
+            for _ in range(5):
+                before = rooms.steps
+                for _ in range(4):  # from the socket over its reader to the game
+                    await asyncio.sleep(0)
+                seen.append(rooms.steps-before)
+                while rooms.steps == before:
+                    await asyncio.sleep(0)
+            task.cancel()
+            return seen
+        self.assertEqual([0]*5, asyncio.run(late()))
+
+
 if __name__ == '__main__':
     unittest.main()

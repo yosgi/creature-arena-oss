@@ -142,12 +142,19 @@ class MapPlay:
         dx, dy, pose, face, sort = s['pair' if both and 'pair' in s else 'seats'][r['seat']]
         return [x + dx, y + dy, pose, face, y + sort, r['id']]
 
+    def play_part(self, i, key):
+        """The place before the nearest part of a thing: some are several cells `wide`."""
+        s = SPOTS[key]
+        x, y = center(*s['at'])
+        ends = [x+TILE*n for n in (0, *s.get('wide', ()))]
+        return min(max(self.players[i]['pos'][0], min(ends)), max(ends)), y
+
     def play_target(self, i, key):
         """Where to stop to use it, or the current position when it is already in reach."""
         s = SPOTS.get(key) if isinstance(key, str) else None
         if not s or self.players[i]['region'] != s['z']:
             return None
-        x, y = center(*s['at'])
+        x, y = self.play_part(i, key)
         # Whoever keeps their hands on a thing (`work`) goes to a place of their own first: stepping
         # aside afterwards would take the hands off again.
         if self.play_near(i, key) and not ('work' in s and not self.solo and self.crowded(i)):

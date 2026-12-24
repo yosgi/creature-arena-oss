@@ -2,7 +2,6 @@
 import math
 
 from activities.life import GOODS, PASSAGES, PEOPLE, PIERS
-from activities.map_play import SPOTS as PLAY
 from creatures.field_data import FORMS
 from field.movement import direction
 from field.together import WAITING_KINDS
@@ -43,7 +42,7 @@ class Interactions:
             dest, target = found
             if dest == p['pos']:
                 self.play_use(i, target[1])
-                x, y = center(*PLAY[target[1]]['at'])
+                x, y = self.play_part(i, target[1])
                 return self.make_room(i, [x, y-TILE])
         elif type(value) is int and 0 <= value < len(GATES[z]):
             gate = GATES[z][value]
