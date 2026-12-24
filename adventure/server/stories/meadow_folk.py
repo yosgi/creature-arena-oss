@@ -7,7 +7,8 @@ Nothing here is needed for the main story.
 from math import atan2, dist, pi
 
 from stories.meadow_data import BIRD_TIME, MEADOW, MILL, STRAW_TIME
-from world.regions import cell, center
+from stories.meadow_play import rest_cell
+from world.regions import cell, center, route
 from world.sky import RAIN
 
 PU, DUO, MAILI, MAILI_BED = 'mead_pu', 'mead_duo', 'mead_maili', 'mead_maili_bed'
@@ -99,6 +100,7 @@ NEWS = {
                 bread='它跟着面包味就走了！鸟也是这样！那它算不算一只很大的鸟？', lullaby='哈哈哈哈你的胡子！别擦！队长想看！',
                 gone='它跟你们走了？那鸟以后睡哪儿呀？……我的帽子够不够大？'),
 }
+BED_CELL = (9, 6)
 BED = ('嘘——队长在我帽子里。它也睡了。', '小穗姐说，睡在面粉袋上，会梦见下雪。')
 # What the two can do with them: effect, button.
 GIFTS = {PU: ('wind', '跟他一起试风向'), DUO: ('straw', '帮她接一捆麦子'), MAILI: ('bird', '跟他学吹口哨')}
@@ -109,7 +111,7 @@ GIFT_WHILE = {PU: ('wind', 'pipe'), DUO: ('cut',), MAILI: ('scare', 'feed', 'res
 def register(places):
     for key, day in DAYS.items():
         places.spot(key, MEADOW, *day[0][1], NAMES[key], 'story', verb='对话')
-    places.spot(MAILI_BED, MILL, 9, 6, NAMES[MAILI], 'story', verb='对话')
+    places.spot(MAILI_BED, MILL, *BED_CELL, NAMES[MAILI], 'story', verb='对话')
 
 
 def plan(key, hour):
@@ -127,6 +129,7 @@ class MeadowFolk:
         self.mead_talk = {}  # ('mill', seat) -> (None, rows): what Xiaosui says
         self.mead_head = [None, None]  # [what sits on the head, until when]
         self.mead_gust = -99
+        self.mead_bed = False  # whether Maili lay in it a tick ago
 
     def folk_of(self, key):
         hour = self.life.hour(self.now)
@@ -181,6 +184,28 @@ class MeadowFolk:
                 else:
                     who['pos'] = [x+(u-x)*left/far, y+(v-y)*left/far]
                     left = 0
+
+    def folk_walls(self, z):
+        """The bed in the mill, while Maili lies in it."""
+        # Only looked up: his day begins with the first tick, not while a save is still loading.
+        who = self.mead_folk.get(MAILI)
+        return (BED_CELL,) if z == MILL and who and who['doing'] == 'home' else ()
+
+    def clear_bed(self):
+        """Whoever stands on the bed when he lies down, or wakes up there, steps beside it."""
+        closed = self.folk_walls(MILL)
+        lies_down, self.mead_bed = bool(closed) and not self.mead_bed, bool(closed)
+        for i, p in enumerate(self.players):
+            if not closed or p['region'] != MILL:
+                continue
+            walls = self.walls(i, MILL)
+            if cell(p['pos']) in closed:
+                p['pos'] = center(*rest_cell(BED_CELL[0], BED_CELL[1]+1, MILL, walls))
+            if lies_down and self.paths[i]:
+                # The errand stays, only the way leads around him. path[0] is where it ends.
+                self.paths[i] = route(p['pos'], self.paths[i][0], MILL, travel=True, blocked=walls)
+                if not self.paths[i]:
+                    self.stop(i)
 
     def folk_visible(self, key):
         away = self.folk_of(MAILI)['doing'] == 'home'

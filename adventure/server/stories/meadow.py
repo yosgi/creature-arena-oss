@@ -10,10 +10,10 @@ from math import atan2, dist, pi
 
 from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
-from stories.meadow_data import (BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANCE, FLUTE, FLUTE_HEARD, FLUTE_TRY,
-                                 HANDS, HAND_AT, HAND_GAP, HAND_VERBS, HAND_WAIT, LOST, MEADOW,
-                                 MIDDLE, NAPS, RANCH, REACT, ROAD, SHOW, SIDE, SNACK, SNACK_ENDS,
-                                 TOOTS, WALK_SPEED)
+from stories.meadow_data import (ASIDE, BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANCE, FLUTE,
+                                 FLUTE_HEARD, FLUTE_TRY, FRONT, HANDS, HAND_AT, HAND_GAP, HAND_VERBS,
+                                 HAND_WAIT, LOST, MEADOW, MIDDLE, NAPS, RANCH, REACT, ROAD, SETTLED,
+                                 SHOW, SIDE, SNACK, SNACK_ENDS, STEP_ASIDE, TOOTS, WALK_SPEED)
 from stories.meadow_flour import DUE, FLOUR, MeadowFlour, READING, TOLD, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
 from stories.meadow_folk import FOLK, MeadowFolk
@@ -63,6 +63,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.mead_cart = None  # when the cart started
         self.mead_open = -99  # when the lane opened
         self.mead_result = []  # who still has to hear what the three say about it
+        self.mead_seen = -99  # when Snorlax was last on its way close by
         self.mead_notices = [None, None]  # text and sound, kept back by hold_notice
         self.mead_late = False  # the cart could not leave on the evening the lane opened
         self.mead_linger = False  # somebody still looks at the cart at the ranch
@@ -151,8 +152,19 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
                     move['seats'].append(i)
                 self.stop(i)
                 # Two places in the front row, south of Snorlax's way out.
-                self.scene_walk(i, center(50+2*i, 25), 6)
+                self.scene_walk(i, center(*FRONT[i]), 6)
                 self.changes[i] += 1
+
+    def step_aside(self):
+        """Whoever stands where it wants to lie down makes room before it comes."""
+        move = self.road_move
+        places = ASIDE.get(move['method'])
+        if not places or move.get('aside') or self.now-move['at'] < SHOW[move['method']]-STEP_ASIDE:
+            return
+        move['aside'] = True
+        for i in [0, 1] if self.solo else self.mead_here():
+            if self.road_watching(i):
+                self.scene_walk(i, center(*places[i]), 6)
 
     def road_watching(self, i):
         """In front of the lane, with free hands."""
@@ -244,7 +256,9 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         for i in self.mead_result[:]:
             if self.now-self.mead_open > READING or not self.road_watching(i):
                 self.mead_result.remove(i)
-            elif not self.panel[i]:  # nobody loses a page they are reading
+            elif self.snorlax_passes(i):
+                self.mead_seen = self.now  # a page would cover it: first everybody looks
+            elif not self.panel[i] and self.now >= self.mead_seen+SETTLED:  # nobody loses a page they are reading
                 self.mead_result.remove(i)
                 self.tide_open(i, 'meadow_result')
                 # Everybody it concerns gets a page of their own; the others do not listen in.
@@ -281,6 +295,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             elif move['phase'] == 'hands':
                 self.tick_hands()
             elif move['phase'] == 'show':
+                self.step_aside()
                 if self.now-move['at'] >= SHOW[move['method']]:
                     self.road_leave()
             elif not self.mead_walk or not (at := self.mead_walk_point()) or self.out_of_lane(*at[0]):
@@ -474,6 +489,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.tick_hops()
         self.tick_lullaby()
         self.tick_folk(dt)
+        self.clear_bed()
         for i, worn in enumerate(self.mead_head):
             if worn and self.now >= worn[1]:
                 self.mead_head[i] = None
@@ -580,7 +596,7 @@ EPISODE = Episode(
     after_battle=lambda f, trial, outcome: f.road_after_trial(trial, outcome),
     results={'meadowStory': lambda f, i, value: f.close_road_result(i),
              'meadowLost': lambda f, i, n: f.road_lost(i, n)},
-    walls=lambda f, z: f.road_walls(z),
+    walls=lambda f, z: f.road_walls(z) or f.folk_walls(z),
     wild_walls=lambda f, z: f.road_walls(z),
     decorate=lambda f, i, spots: f.road_decorate(i, spots),
     opens=lambda f: {MEADOW, RANCH} if f.road_ready() else set(),
