@@ -1,4 +1,7 @@
-// The ranch: what only this map has. index.js explains the parts.
-export default {
-  critters: ({ still }) => [still('farfetchd', 11, 14.4, { bob: 1, scale: .7 }), still('farfetchd', 12.1, 14.9, { bob: 1.2, scale: .46 }), still('farfetchd', 9.8, 15, { bob: 1.2, scale: .46 })],
-}
+// The ranch: what only this map has. index.js explains the parts. Pictures are in ranch_houses.js,
+// ranch_things.js and ranch_ground.js, motion in ranch_motion.js, the sheep in ranch_flock.js.
+import ground, { overRoad } from './ranch_ground.js'
+import houses from './ranch_houses.js'
+import { live, front, lamps, scene, critters } from './ranch_motion.js'
+import props, { tall } from './ranch_things.js'
+export default { props, houses, tall, ground, overRoad, live, front, lamps, scene, critters }
