@@ -2,9 +2,10 @@
 // nobody, no hint, no bubble and not the thing being used (world/labels.js). When both halves of a
 // couch picture say the same, one box in the middle says it once.
 import { takenNow } from '../world.js'
-import { covers, LIGHT } from '../world/labels.js'
+import { covers, FACE, LIGHT } from '../world/labels.js'
 
 const USUAL = .16, EDGE = 10, EVERY = 250
+const HOME = 'toast-moved' // sent to the box when it has gone to the middle
 // The best upper edge for a box [left, top, width, height]; rects: what to leave visible.
 export function bestTop([left, , width, height], screen, rects, usual = Math.round(screen * USUAL)) {
   const tops = [usual]
@@ -18,18 +19,53 @@ export function bestTop([left, , width, height], screen, rects, usual = Math.rou
   }
   return best
 }
-let timer = 0, page = null
-export function placeToast(el) {
+// While somebody is busy with a thing their key hint is away. It comes back above the head, or above
+// the partner standing there, so a new box leaves that place free too. Pixels of the world.
+const HINT = { side: 64, high: 24 }
+export function hintsToCome(rects) {
+  const who = rects.filter(r => r[4] === FACE || r[4] === LIGHT).sort((p, q) => q[3] - p[3])
+  return who.filter(r => r[4] === FACE).map(([a, b, c]) => {
+    const x = (a + c) / 2
+    let y = b
+    for (const r of who) if (r[0] < x + 12 && r[2] > x - 12 && r[1] < y && r[3] > y - HINT.high) y = r[1]
+    return [x - HINT.side, y - HINT.high, x + HINT.side, y, LIGHT]
+  })
+}
+// Where a box lies once it has slid in: getBoundingClientRect follows the entrance, which starts a
+// whole width further out, and a place chosen for that is wrong for the first quarter second.
+export function resting(el) {
+  const from = el.offsetParent?.getBoundingClientRect(), { a: size, e: aside } = new DOMMatrix(getComputedStyle(el).transform)
+  const [ox] = getComputedStyle(el).transformOrigin.split(' ').map(parseFloat)
+  const left = (from?.left || 0) + el.offsetLeft + aside + ox * (1 - size), top = (from?.top || 0) + el.offsetTop
+  return { left, top, width: el.offsetWidth * size, height: el.offsetHeight * size, bottom: top + el.offsetHeight * size }
+}
+let timer = 0, soon = 0, page = null
+export function placeToast(el, first = false) {
   clearTimeout(timer)
+  cancelAnimationFrame(soon)
   if (el.hidden) return
   timer = setTimeout(() => placeToast(el), EVERY)
   if (el.hasAttribute('popover') || document.querySelector('#townPlay.show')) return el.style.removeProperty('top')
-  const r = el.getBoundingClientRect(), { rects, seen } = takenNow()
+  const r = resting(el), { rects, seen } = takenNow()
   if (!r.width || !seen) return el.style.removeProperty('top')
-  const k = innerWidth / seen.w, list = rects.map(([a, b, c, d, weight]) => [(a - seen.x) * k, (b - seen.y) * k, (c - seen.x) * k, (d - seen.y) * k, weight])
+  const k = innerWidth / seen.w, list = [...rects, ...(first ? hintsToCome(rects) : [])].map(([a, b, c, d, weight]) => [(a - seen.x) * k, (b - seen.y) * k, (c - seen.x) * k, (d - seen.y) * k, weight])
   if (el.style.top && r.top >= 0 && r.bottom <= innerHeight && !covers(r.left, r.top, r.width, r.height, list.filter(q => q[4] !== LIGHT))) return
   el.style.top = bestTop([r.left, 0, r.width, r.height], innerHeight, list) + 'px'
 }
+// A box that has just come: whoever uses the thing steps to it as the text appears, so look again in
+// the next frames, while the box is still nearly invisible.
+export function firstPlace(el) {
+  el.addEventListener(HOME, moved)
+  el.style.removeProperty('top') // where the text before was good
+  placeToast(el, true)
+  let left = 3
+  const again = () => {
+    placeToast(el, true)
+    if (--left && !el.hidden) soon = requestAnimationFrame(again)
+  }
+  soon = requestAnimationFrame(again)
+}
+const moved = e => firstPlace(e.currentTarget)
 // The page of the other seat while both lie over one picture.
 function other() {
   if (!document.body.dataset.half) return null
@@ -43,5 +79,6 @@ export function saidThere(text) {
   const el = other()
   if (!el || el.hidden || el.hasAttribute('popover') || el.textContent !== text) return false
   el.dataset.both = '1'
+  el.dispatchEvent(new Event(HOME))
   return true
 }
