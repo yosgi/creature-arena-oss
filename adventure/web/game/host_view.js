@@ -36,7 +36,7 @@ export function updateHosted(wantWorld) {
     g.restore()
   }
 }
-// The host passes {view, pos, z} every frame: this seat's camera (z is its region; view is null
+// The host passes {view, pos, z, taken} every frame: this seat's camera (z is its region; view is null
 // until the region is ready) and interpolated positions. null means the host no longer draws this
 // seat and this page does; wantWorld is whether this page shows the field at that moment.
 export function acceptCamera(cam, wantWorld) {
@@ -47,5 +47,5 @@ export function acceptCamera(cam, wantWorld) {
   }
   excluded = false
   hostedAt = performance.now()
-  world.hostView(cam.view, cam.pos, cam.z)
+  world.hostView(cam.view, cam.pos, cam.z, cam.taken)
 }

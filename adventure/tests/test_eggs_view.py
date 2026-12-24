@@ -182,16 +182,15 @@ class View(unittest.TestCase):
           const free=E.placeCaption(97,340,130,40,view,[stick,keys]), usual=E.placeCaption(97,340,130,40,view,[])
           const boxes=[], g=c(); g.roundRect=(x,y,w,h)=>boxes.push([x,y,x+w,y+h])
           const cast={a:{at:[97,300]}}, s={scene:{trip:{eggs:{scene:{id:1,cast,says:[[1,'','它把尾巴尖凑过去，火就着了。',0]]}}}}}
-          let asked=0; const o={me:0,ids:{},view,t:9,big:true,leads:[],pos:[],followers:[],heads:[],buttons:()=>{asked++;return[stick,keys]}}
-          E.draw(art,g,s,o); s.scene.trip.eggs.scene.says=[]; E.draw(art,g,s,o)
-          console.log(JSON.stringify([free,usual,boxes,asked]))''')
-        free, usual, boxes, asked = got
+          L.begin(0,0,view,9,[stick,keys])
+          E.draw(art,g,s,{me:0,ids:{},view,t:9,big:true,leads:[],pos:[],followers:[],heads:[]})
+          console.log(JSON.stringify([free,usual,boxes]))''', 'L=world/labels.js')
+        free, usual, boxes = got
         self.assertEqual([32, 340], usual)
         self.assertLessEqual(free[1]+40, 320)
         (l, t, r, b), = boxes
         for x0, y0, x1, y1 in ([8, 330, 80, 402], [110, 320, 190, 410], [85, 276, 109, 302]):
             self.assertFalse(l < x1 and r > x0 and t < y1 and b > y0)
-        self.assertEqual(1, asked, 'the page is only measured while somebody speaks')
 
     def test_the_couch_page_says_where_the_buttons_of_both_seats_are(self):
         couch = (WEB / 'couch.js').read_text(encoding='utf-8')

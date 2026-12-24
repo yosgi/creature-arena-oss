@@ -143,19 +143,21 @@ export function spotPrompt(label) {
 const clip = (text, n) => { const s = [...text.replace(/\s+/g, ' ').trim()]; return s.length > n ? s.slice(0, n - 1).join('') + '…' : s.join('') }
 const wide = text => (HAN.test(text) ? 1 : 2.4) // Latin letters are narrower than Chinese characters
 export const overhead = (key, verb, detail = '') => key + ' ' + clip(verb, Math.round(10 * wide(verb))) + (detail.trim() ? '\n' + clip(detail, Math.round(8 * wide(detail))) : '')
-// Width of that hint with its background.
-export function overheadWidth(c, text, size) {
+// Width of that hint with its background. second: the other trainer's key on the same hint.
+export function overheadWidth(c, text, size, second = '') {
   const [main, detail = ''] = text.split('\n')
   c.font = 'bold ' + size + 'px system-ui'
-  const w = c.measureText(main).width
+  const w = c.measureText(main).width + (second ? c.measureText(second).width + 5 : 0)
   if (!detail) return w + 12
   c.font = Math.round(size * .86) + 'px system-ui'
   return w + 18 + c.measureText(detail).width
 }
-export function drawOverhead(c, text, x, y, color, size) {
+// second: { key, color } of the other trainer, right after the first key.
+export function drawOverhead(c, text, x, y, color, size, second) {
   const [main, detail = ''] = text.split('\n'), big = 'bold ' + size + 'px system-ui', small = Math.round(size * .86) + 'px system-ui'
   c.font = big
-  const w = c.measureText(main).width
+  const key = second ? main.slice(0, main.indexOf(' ')) : '', one = key && c.measureText(key).width, two = second ? c.measureText(second.key).width + 5 : 0
+  const w = c.measureText(main).width + two
   c.font = small
   const d = detail ? c.measureText(detail).width : 0, gap = detail ? 6 : 0, left = x - (w + gap + d) / 2
   c.fillStyle = '#122b41e8'
@@ -169,7 +171,12 @@ export function drawOverhead(c, text, x, y, color, size) {
   }
   c.font = big
   c.fillStyle = color
-  c.fillText(main, left, y + 1.5)
+  if (!second) return c.fillText(main, left, y + 1.5)
+  c.fillText(key, left, y + 1.5)
+  c.fillStyle = second.color
+  c.fillText(second.key, left + one + 5, y + 1.5)
+  c.fillStyle = '#fff6dc'
+  c.fillText(main.slice(key.length), left + one + two, y + 1.5)
 }
 // Outline colours of wild creatures match their difficulty button.
 export const DIFFICULTY_COLORS = { weak: '#91d397', medium: '#f8ce76', strong: '#f39b8c' }
