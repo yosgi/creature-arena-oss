@@ -24,7 +24,7 @@ def nods(first, last):
 def beside(x, y, big):
     """The partner takes its place next to him. A grown one lies down, so as not to tower over him."""
     low = (eggs.face('dog', 'partner'), eggs.pose('partner', 'sleep', 4),
-           eggs.line('', '它比大麦高出一大截，就趴了下来，把头放得跟他一样低。')) if big else (
+           eggs.line('', '它比大麦高出一大截，就趴了下来，把头放得跟它一样低。')) if big else (
         eggs.pose('partner', 'sit', 1),)
     return (eggs.go('partner', x, y), eggs.face('partner', 'east'), *low,
             eggs.face('dog', 'east'), eggs.wait(.4))
@@ -60,22 +60,14 @@ def together(big):
                                 partner=(110, 74, 'west')))
 
 
-def fly_off(field, scene):
-    """It is on its way for the day: the next partner in the party walks in front meanwhile."""
-    seat, slot = scene['seat'], scene['slot']
-    others = [n for n in field.party[seat] if n != slot]
-    if others:
-        field.manage(seat, ['lead', others[0]])
-
-
 def letter(sent):
     return Take(
         steps=(eggs.go('partner', 41, 16), eggs.face('partner', 'kid'), eggs.pose('partner', 'lean', 1),
                eggs.line('', '它叼起那封信，看看小豆，又看看海的方向。'),
                eggs.together(eggs.pose('kid', 'hop', 1.4),
                              eggs.line('kid', '你认识我爸爸吗？！他很高！！声音很大！！')),
-               eggs.pose('partner', 'nod', .8), eggs.mark(), eggs.sound('confirm'), eggs.hide('partner'),
-               eggs.line('', '它越飞越高，越飞越小，看不见了。'), eggs.run(fly_off)),
+               eggs.pose('partner', 'nod', .8), eggs.sound('confirm'), eggs.hide('partner'), eggs.mark(),
+               eggs.pose('kid', 'hop', 1.2), eggs.line('', '它越飞越高，越飞越小，看不见了。')),
         note='它叼着小豆的信，往海上飞去了。', gift=(('bait', 3),), done=sent,
         picture=Picture(ground='grass', cast=(('kid', 56, 80, 'east'),), partner=(104, 44, 'east')))
 
@@ -93,5 +85,5 @@ def ranch_eggs(dog, ewe, kid, dog_home, open_, sent):
             cast={'dog': Cast(spot=dog, face='west'), 'ewe': Cast(spot=ewe, face='west')},
             props={'count': dog_home}, takes={'any': together(False)}),
         Egg(BIRD, '送信的鸟', 'ranch', at=(39, 17), who=BIRDS, place=kid, verb='让它去送',
-            when=open_(BIRD), grows=False, cast={'kid': Cast(spot=kid, face='east')},
+            start='told', when=open_(BIRD), grows=False, cast={'kid': Cast(spot=kid, face='east')},
             takes={'any': letter(sent)}))

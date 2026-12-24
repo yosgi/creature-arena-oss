@@ -44,6 +44,10 @@ class RanchLifeTests(unittest.TestCase):
             answer(self.f, i, cmd)
         return point
 
+    def pass_time(self, seconds):
+        self.f.now += seconds
+        self.f.tick(.05)
+
     def spot(self, key):
         return next((p for p in self.f.locations(SPOTS[key]['z']) if p['id'] == key), None)
 
@@ -79,6 +83,7 @@ class RanchLifeTests(unittest.TestCase):
         self.assertTrue(self.spot(DOG)['call'])
         charm = [b.get('charm', 0) for b in self.f.life.bags]
         self.talk(DOG, 'give')
+        self.pass_time(DOG_TIME+2)
         self.assertIn(COUNTED, self.f.flags)
         self.assertEqual([n+1 for n in charm], [b.get('charm', 0) for b in self.f.life.bags])
         dog = self.spot(DOG)
@@ -97,10 +102,90 @@ class RanchLifeTests(unittest.TestCase):
         for a, b in zip(run['path'], run['path'][1:]):
             self.assertLessEqual(max(abs(a[0]-b[0]), abs(a[1]-b[1])), 40)
         self.assertFalse(self.f.notices[0] and '老杜' in self.f.notices[0][1])
-        self.f.now += DOG_TIME+4
-        self.f.tick(.05)
+        self.pass_time(DOG_TIME+2)
         self.assertIn('老杜的谢礼', self.f.notices[0][1])
         self.assertIn('老杜的谢礼', self.f.notices[1][1])
+
+    def hour(self, hour):
+        life = self.f.life
+        life.offset += (hour-life.hour(self.f.now)) % 24*HOUR
+
+    def close(self):
+        for i in (0, 1):
+            self.f.panel[i] = self.f.listen[i] = self.f.mirror[i] = self.f.leftover[i] = None
+            self.f.words[i] = []
+            self.f.life.talk[i] = None
+
+    def reload(self):
+        saves.checkpoint(self.room)
+        room = Room()
+        room.path = self.room.path
+        self.assertTrue(saves.restore(room, 'b'))
+        self.room, self.f = room, room.game.field
+        self.close()
+
+    def test_it_counts_when_he_is_there_and_not_before(self):
+        from activities.life import PEOPLE
+        qinghe = next(n for n, p in enumerate(PEOPLE) if p[0] == '青禾')
+        self.hour(10)
+        self.f.flags.update({HEARD: '1', ROPE: '1'})
+        self.talk(DOG, 'give')
+        self.f.tick(.05)
+        self.assertNotIn(COUNTED, self.f.flags)
+        self.assertNotIn('蹭一蹭', self.talk(EWE, i=1)['text'])  # he is still on his way
+        self.close()
+        self.f.players[0].update(region=RANCH, pos=center(DOG_HOME[0], DOG_HOME[1]+1))
+        self.f.act(0, 'site', DOG)
+        self.assertIsNone(self.f.panel[0])
+        self.assertEqual(0, sum('跑到白糖' in str(row) for row in self.f.log[0]))
+        self.pass_time(DOG_TIME+2)
+        self.assertIn(COUNTED, self.f.flags)
+        # The neighbours know on the next morning.
+        self.assertIn('窗口', self.talk(SHEPHERD)['text'])
+        self.close()
+        self.f.life.speak(self.f, 0, qinghe, False)
+        self.assertNotIn('七步', str(self.f.words[0]))
+        self.close()
+        self.f.life.offset += 24*HOUR
+        self.assertIn('两只碗', self.talk(SHEPHERD)['text'])
+        self.close()
+        self.f.life.speak(self.f, 0, qinghe, False)
+        self.assertIn('七步', str(self.f.words[0]))
+
+    def test_a_restart_while_he_runs_loses_nothing(self):
+        self.f.flags.update({HEARD: '1', ROPE: '1'})
+        charm = [b.get('charm', 0) for b in self.f.life.bags]
+        self.talk(DOG, 'give')
+        self.f.tick(.05)
+        self.reload()
+        self.f.tick(.05)
+        self.assertIn(COUNTED, self.f.flags)
+        self.assertEqual([n+1 for n in charm], [b.get('charm', 0) for b in self.f.life.bags])
+        self.assertIn('老杜的谢礼', self.f.notices[0][1])
+        self.f.tick(.05)
+        self.assertEqual([n+1 for n in charm], [b.get('charm', 0) for b in self.f.life.bags])
+
+    def test_old_du_tells_it_once(self):
+        self.hour(10)
+        first = self.talk(SHEPHERD)['text']
+        self.assertNotIn('数到一半就停了', first)  # they have not met the dog
+        self.close()
+        again = self.talk(SHEPHERD)
+        self.assertNotEqual(first, again['text'])
+        self.assertLess(len(again['dialogue']), 4)
+        self.assertIn('草药房', again['text'])
+        self.close()
+        self.setUp()
+        self.hour(10)
+        self.talk(DOG)
+        self.close()
+        self.assertIn('数到一半就停了', self.talk(SHEPHERD)['text'])
+
+    def test_the_board_knows_that_the_kite_is_found(self):
+        self.assertIn('找风筝！！', self.talk(BOARD)['text'])
+        self.close()
+        self.f.flags[KITE] = '1'
+        self.assertNotIn('找风筝！！', self.talk(BOARD)['text'])
 
     def test_the_dog_and_the_child_know_the_time_of_day(self):
         said = {}

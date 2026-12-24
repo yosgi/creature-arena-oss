@@ -3,11 +3,10 @@ import unittest
 
 from activities.life import HOUR
 from stories import eggs
-from stories.ranch_life import (COUNTED, DOG, DOG_HOME, EGGS, EWE, FLOWN, KITE, KITE_KID, LETTER,
-                                RANCH, REPLY, ROPE)
+from stories.ranch_life import COUNTED, DOG, DOG_HOME, EGGS, EWE, RANCH, ROPE
 from test_eggs import EggCase
 from world.places import SPOTS
-from world.regions import center
+from world.regions import Z, center
 
 
 class RanchEggs(EggCase):
@@ -48,7 +47,7 @@ class RanchEggs(EggCase):
         self.stand(13, 25)
         self.scene(DOG)
         egg = eggs.TABLE['count_sheep']
-        for hour, on in ((12, False), (17.2, True)):
+        for hour, on in ((12, False), (2, False), (17.2, True)):
             now = (self.f.life.offset+self.f.now)/HOUR
             self.f.life.offset += ((hour-now) % 24+24)*HOUR
             self.assertEqual(on, self.f.egg_open(egg), hour)
@@ -61,6 +60,26 @@ class RanchEggs(EggCase):
         self.assertIsNone(self.f.egg_scene)
         self.assertEqual(DOG, self.f.panel[0][0])
 
+    def test_nobody_counts_when_no_sheep_goes_by(self):
+        self.give('growlithe')
+        self.stand(13, 25)
+        for flags in ({}, {ROPE: '1', COUNTED: '1'}):
+            self.f.flags.update(flags)
+            egg = eggs.TABLE['count_sheep_home' if flags else 'count_sheep']
+            for hour, on in ((2, False), (12, True)):
+                self.f.life.offset += (hour-self.f.life.hour(self.f.now)) % 24*HOUR
+                self.assertEqual(on, self.f.egg_open(egg), (hour, flags))
+
+    def test_a_friend_elsewhere_does_not_bring_the_counting_back(self):
+        self.give('growlithe')
+        self.stand(13, 25)
+        self.scene(DOG)
+        self.clear(self.f)
+        self.give('arcanine', seat=1)
+        self.assertTrue(self.f.egg_open(eggs.TABLE['count_sheep']))  # the big one has not counted yet
+        self.f.players[1]['region'] = Z('tide_town')
+        self.assertFalse(self.f.egg_open(eggs.TABLE['count_sheep']))
+
     def test_beside_baitang_there_are_twelve(self):
         self.give('growlithe')
         self.f.flags.update({ROPE: '1', COUNTED: '1'})
@@ -68,31 +87,6 @@ class RanchEggs(EggCase):
         self.assertIn('十二只，一只不少。', self.scene(DOG))
         self.assertTrue(self.f.egg_seen('count_sheep_home'))
         self.assertIsNotNone(self.f.nearest(0, EWE))
-
-    def test_a_flying_partner_takes_the_letter(self):
-        self.give('pidgeot')
-        self.stand(39, 17)
-        self.f.act(0, 'site', KITE_KID)  # without the letter there is nothing to carry
-        self.assertIsNone(self.f.egg_scene)
-        self.clear(self.f)
-        self.f.flags[KITE] = '1'
-        self.calm(self.f)
-        self.scene(KITE_KID)
-        self.assertTrue(self.f.flags[LETTER].startswith('bird:'))
-        self.assertEqual('pidgeot', self.f.flags[FLOWN])
-        # It is away: somebody else walks in front.
-        self.assertNotEqual('pidgeot', self.f.players[0]['lead'])
-
-    def test_a_later_letter_can_still_fly(self):
-        self.give('pidgeot')
-        self.f.flags.update({KITE: '1', LETTER: 'mail:%d' % self.f.life.day(self.f.now)})
-        self.stand(39, 17)
-        self.assertFalse(self.f.egg_open(eggs.TABLE['letter_bird']))  # the first is still on its way
-        self.f.flags[REPLY] = '1'
-        self.scene(KITE_KID)
-        self.assertTrue(self.f.flags[LETTER].startswith('bird:'))
-        self.assertNotIn(REPLY, self.f.flags)
-        self.assertFalse(self.f.egg_open(eggs.TABLE['letter_bird']))
 
     def test_who_only_swims_or_runs_cannot_carry_it(self):
         who = eggs.TABLE['letter_bird'].who

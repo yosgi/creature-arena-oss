@@ -15,7 +15,7 @@ def amu(f, when, usual):
         return ['下雨天它们挤成一团，谁是谁都分不清。反正都湿。',
                 '铃铛一沾水就哑了。我听脚步，也认得出是哪一只。']
     if when == 'home':
-        if 'farm_counted' in f.flags:
+        if f.farm_settled():
             return ['大麦搬去草药房后头了。傍晚我替它数，数到十一，总想再找一只。']
         return ['羊不用我数。大麦在路口点着头呢，它比我准。']
     if when == 'night':
@@ -28,7 +28,7 @@ def amu(f, when, usual):
 
 def qinghe(f, when, usual):
     """Brisk and dry; she sees through everybody, above all Old Du."""
-    home = 'farm_counted' in f.flags
+    home = f.farm_settled()
     if rains(f):
         return ['下雨天，腿疼的都来了。羊一只，老杜一个。他还不承认。']
     if when == 'home':
@@ -51,7 +51,7 @@ def bohe(f, when, usual):
     if when != 'day':
         return ['青禾姐快回来了。快帮我闻闻，哪一瓶放错了？']
     out = [usual, '我闻得出你们从哪儿来。草，奶酪……咦，你踩到什么了？']
-    if 'farm_counted' in f.flags:
+    if f.farm_settled():
         out.append('大麦搬来以后，屋里全是狗味。……我喜欢。')
     if any(row.get('wind') == '胜利' for row in f.seen) and LAKE_NET not in f.flags:
         out.append('东边吹来的风里，有个我不认识的味道。不好闻。')
