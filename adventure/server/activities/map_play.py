@@ -107,9 +107,9 @@ class MapPlay:
         day, _, n = str(self.flags.get(key, '')).partition(':')
         return int(n) if day == str(self.life.day(self.now)) and n.isdigit() else 0
 
-    def play_there(self, s):
+    def play_there(self, s, revealed=None):
         """A fence across a road or a waiting boat: only until the road opens (`shut`: the zone behind)."""
-        return 'shut' not in s or not self.gate_open(s['z'], Z(s['shut']))
+        return 'shut' not in s or not self.gate_open(s['z'], Z(s['shut']), revealed)
 
     def play_near(self, i, key):
         p, s = self.players[i], SPOTS.get(key)
@@ -310,7 +310,11 @@ class MapPlay:
 
 
 def fences(f, z):
-    return [cell for s in HERE.get(z, ()) if 'shut' in s and f.play_there(s) for cell in s['walls']]
+    shut = [s for s in HERE.get(z, ()) if 'shut' in s]
+    if not shut:
+        return []
+    revealed = f.story_regions()  # once for all: every step of every wild partner asks
+    return [cell for s in shut if f.play_there(s, revealed) for cell in s['walls']]
 
 
 def let_out(f):
