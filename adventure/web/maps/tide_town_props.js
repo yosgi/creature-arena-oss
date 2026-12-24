@@ -1,7 +1,7 @@
 // What stands about in Tide Town: harbour gear, gardens, washing. The origin is the ground in the
 // middle of the first cell. Colours of the two players' things come in as the variant.
 import { K, WOOD, DARK, GREY, STONE, CREAM, RED, BLUE, GOLD, STRAW, LEAF, IRON, BLEACH, TAN, clamp, hash3, rock } from './pix.js'
-import { barrel, bush, crate, float, awning, home } from './tide_town_houses.js'
+import { barrel, boards, bush, crate, float, awning, home, longRoof } from './tide_town_houses.js'
 
 const range = (n, f) => { for (let i = 0; i < n; i++) f(i) }
 const TEAL = '#3f8f92', ROSE = '#e58fa8', LILAC = '#b79cf0', NET = '#c9b48a', STEM = '#4f8a45'
@@ -52,9 +52,19 @@ const CROP = [
 ]
 export const PROPS = {
   tide_home: home,
-  tt_lamp: [34, 62, 14, 56, p => { // a street lamp whose bracket is a leaping fish
-    p.post(-2, -44, 4, 44, '#4f6470', .05); p.fill(-4, -4, 8, 4, '#4f6470', 3); p.fill(-4, -4, 8, 1, '#4f6470', 5); p.fill(-3, -24, 6, 2, GOLD, 3)
-    p.line(0, -46, 10, -46, '#4f6470', 4, 2); fish(p, 1, -48, 4, '#4f6470'); p.fill(6, -44, 9, 2, '#4f6470', 2); p.fill(7, -42, 7, 9, '#ffe9a8', 4); p.fill(7, -42, 1, 9, '#4f6470', 3); p.fill(13, -42, 1, 9, '#4f6470', 1); p.fill(6, -33, 9, 2, '#4f6470', 3)
+  tt_lamp: [38, 66, 18, 60, (p, v) => {
+    const I = '#4f6470'
+    if (v === 0) {   // a street lamp whose bracket is a leaping fish
+      p.post(-2, -44, 4, 44, I, .05); p.fill(-4, -4, 8, 4, I, 3); p.fill(-4, -4, 8, 1, I, 5); p.fill(-3, -24, 6, 2, GOLD, 3)
+      p.line(0, -46, 10, -46, I, 4, 2); fish(p, 1, -48, 4, I); p.fill(6, -44, 9, 2, I, 2)
+    } else if (v === 1) {   // on the quay: a ship's lantern on a tarred post, with a coil and a net float
+      p.post(-3, -50, 6, 50, DARK); p.fill(-4, -52, 8, 3, DARK, 4); p.line(0, -47, 11, -47, DARK, 3, 3); p.line(1, -38, 8, -46, DARK, 2, 2)
+      for (const y of [-20, -18, -16]) p.fill(-4, y, 8, 1, TAN, y === -18 ? 3 : 4); float(p, -8, -24, 4, RED); p.fill(5, -45, 11, 2, IRON, 2)
+    } else {   // in the gardens: a turned wooden post with a rose climbing it
+      p.post(-2, -42, 4, 42, CREAM, .05); p.fill(-4, -5, 8, 5, STONE, 4); p.ball(0, -44, 3, 3, CREAM); p.line(0, -45, 10, -45, CREAM, 4, 2); p.line(1, -38, 6, -44, CREAM, 2)
+      range(11, k => { const x = Math.sin(k * 1.1) * 4; p.ball(x, -3 - k * 3, 2.4, 2, LEAF, { noise: .7 }); if (k % 3 === 1) blossom(p, Math.round(x + 1), -4 - k * 3, ROSE, 1) }); p.fill(6, -44, 9, 2, CREAM, 2)
+    }
+    p.fill(7, -42, 7, 9, '#ffe9a8', 4); p.fill(7, -42, 1, 9, I, 3); p.fill(13, -42, 1, 9, I, 1); p.fill(6, -33, 9, 2, I, 3)
     p.edge().shadow(3, 0, 8, 3)
   }],
   tt_stack: [60, 52, 14, 44, (p, v) => {
@@ -64,10 +74,17 @@ export const PROPS = {
     if (v === 3) { rope(p, 0, -3, 9); float(p, 16, -6, 6, RED); float(p, 26, -5, 5, GOLD); p.line(8, -1, 34, -1, TAN, 2) }
     p.edge().shadow(9, 0, 24, 5)
   }],
-  tt_nets: [92, 66, 18, 58, p => { // a rack of drying nets
-    for (const x of [-8, 28, 62]) p.post(x, -46, 3, 46, WOOD); p.plank(-12, -47, 80, 3, WOOD, 4)
-    mesh(p, -10, 28, () => -44, x => -10 - 12 * Math.sin((x + 10) / 38 * 3.1)); mesh(p, 31, 64, () => -44, x => -20 + 13 * Math.sin((x - 31) / 33 * 3.1), '#7fa39a')
-    range(6, k => float(p, -6 + k * 14, -14 - (k % 2) * 5, 3.4, [RED, GOLD, TEAL][k % 3])); p.edge(.5).shadow(26, 0, 42, 5)
+  tt_nets: [92, 66, 18, 58, (p, v) => {
+    if (!v) { // a rack of drying nets
+      for (const x of [-8, 28, 62]) p.post(x, -46, 3, 46, WOOD); p.plank(-12, -47, 80, 3, WOOD, 4)
+      mesh(p, -10, 28, () => -44, x => -10 - 12 * Math.sin((x + 10) / 38 * 3.1)); mesh(p, 31, 64, () => -44, x => -20 + 13 * Math.sin((x - 31) / 33 * 3.1), '#7fa39a')
+      range(6, k => float(p, -6 + k * 14, -14 - (k % 2) * 5, 3.4, [RED, GOLD, TEAL][k % 3])); p.edge(.5).shadow(26, 0, 42, 5)
+    } else { // nets being mended: a low trestle, a heap of net with corks, a stool and a basket of twine
+      for (const x of [-8, 34]) { p.line(x, 0, x + 6, -26, DARK, 3, 3); p.line(x + 12, 0, x + 6, -26, DARK, 2, 3) } p.plank(-9, -29, 58, 4, WOOD, 4)
+      mesh(p, -4, 42, () => -27, x => -9 + 7 * Math.sin((x + 4) / 46 * 6), '#d9a77a'); p.poly([[8, -27], [21, -27], [25, -9], [6, -11]], TEAL, (x, y) => (x + y) % 5 === 0 || (x - y + 90) % 5 === 0 ? 5 : 1)
+      range(5, k => p.ball(-2 + k * 11, -8 + (k % 2) * 3, 2.6, 2, TAN)); p.ball(58, -4, 8, 5, STRAW, { noise: .5 }); p.ball(55, -8, 3.4, 3, RED); p.ball(61, -8, 3.4, 3, CREAM); p.line(61, -10, 49, -19, CREAM, 4)
+      p.edge(.5).shadow(26, 0, 42, 5)
+    }
   }],
   tt_line: [70, 54, 10, 48, p => { for (const x of [0, 48]) { p.post(x - 1, -40, 3, 40, WOOD); p.line(x - 5, -39, x + 5, -39, WOOD, 3, 2) } p.poly([[17, 0], [31, 0], [34, -9], [14, -9]], STRAW, x => x < 22 ? 4 : 3); p.ball(24, -10, 8, 3, CREAM); p.edge().shadow(24, 0, 28, 4) }],
   tt_crane: [96, 118, 56, 110, p => { // the old wooden harbour crane; its hook is drawn live
@@ -102,7 +119,13 @@ export const PROPS = {
   }],
   tt_painted: [72, 40, 36, 32, (p, v) => { painted(p, v); p.edge() }],
   tt_boat: [124, 104, 60, 94, (p, v) => { boats[v % 3](p); p.edge() }],
-  tt_upturned: [72, 36, 14, 28, p => { for (let x = -10; x <= 48; x++) { const u = (x - 19) / 30, top = -20 * Math.sqrt(Math.max(0, 1 - u * u * .92)); for (let y = Math.round(top); y <= 0; y++) { const k = (y - top) / (1 - top), row = Math.floor(k * 4); p.set(x, y, K(row === 3 ? CREAM : '#6f9fb0')[clamp(Math.round(4.4 - k * 2 - u * .8 - (k * 4 % 1 < .2 ? 1 : 0)), 0, 5)]) } } p.line(-8, -7, 46, -7, DARK, 2); p.plank(2, -12, 9, 4, BLEACH, 4); p.edge().shadow(20, 0, 34, 5) }],
+  tt_upturned: [72, 46, 14, 38, (p, v) => {
+    if (v) { // an old boat that became a flower bed
+      hull(p, -10, 0, 58, 11, (k, q) => q > .7 ? '#8c5a4a' : '#d9b45e', { rail: BLEACH, inside: '#8a6242' }); p.fill(8, -5, 7, 2, DARK, 1); p.fill(9, -4, 3, 3, DARK, 0)
+      p.leaves([[4, -16, 7], [17, -17, 8], [31, -16, 7], [41, -15, 5]], LEAF, 5); range(9, k => blossom(p, -1 + k * 5, -18 - (k % 3) * 4, [ROSE, CREAM, LILAC, GOLD][k % 4], 1)); range(3, k => p.line(-6 + k * 3, -9, -9 + k, -1, LEAF, 3))
+    } else { for (let x = -10; x <= 48; x++) { const u = (x - 19) / 30, top = -20 * Math.sqrt(Math.max(0, 1 - u * u * .92)); for (let y = Math.round(top); y <= 0; y++) { const k = (y - top) / (1 - top), row = Math.floor(k * 4); p.set(x, y, K(row === 3 ? CREAM : '#6f9fb0')[clamp(Math.round(4.4 - k * 2 - u * .8 - (k * 4 % 1 < .2 ? 1 : 0)), 0, 5)]) } } p.line(-8, -7, 46, -7, DARK, 2); p.plank(2, -12, 9, 4, BLEACH, 4) }
+    p.edge().shadow(20, 0, 34, 5)
+  }],
   tt_anchor: [64, 62, 20, 54, p => { // the old anchor in the square, on a stone with a wreath of flowers
     p.fill(-12, -10, 48, 10, STONE, 3); p.fill(-12, -10, 48, 2, STONE, 5); p.fill(-9, -14, 42, 5, STONE, 4); p.fill(-9, -10, 42, 1, STONE, 1)
     const A = '#4f6470'; p.ball(12, -46, 5, 5, A); p.ball(12, -46, 2.4, 2.4, '#9cc76e', { flat: 1 }); range(5, j => range(5, i => Math.hypot(i - 2, j - 2) < 2.4 && p.cut(10 + i, -48 + j))); p.post(10, -42, 5, 28, A, .1); p.fill(1, -39, 23, 4, WOOD, 4); p.fill(1, -36, 23, 1, WOOD, 1)
@@ -118,11 +141,18 @@ export const PROPS = {
     for (const x of [2, 24]) for (let j = -9; j <= 9; j++) for (let i = -8; i <= 8; i++) if ((i / 8) ** 2 + (j / 9) ** 2 < 1) p.cut(x + i, -42 + j)
     p.fill(-14, -6, 52, 3, WOOD, 1); for (const x of [-11, 31]) p.fill(x, -4, 5, 4, WOOD, 3); p.edge(.5).shadow(12, 0, 28, 4)
   }],
-  tt_table: [76, 78, 24, 68, (p, v) => { // a round table under a parasol, two stools in front
-    p.post(11, -58, 3, 44, WOOD, .05); for (let x = -20; x <= 44; x++) { const u = (x - 12) / 32, top = -66 + 15 * u * u, low = -50 + Math.abs(Math.sin((x + 20) / 64 * Math.PI * 5)) * 3; for (let y = Math.round(top); y < low; y++) p.set(x, y, K(Math.floor((x + 20) / 13) % 2 ? CREAM : v ? '#7fa86a' : RED)[clamp(Math.round(4.6 - u * 1.2 - (y - top) * .07), 1, 5)]) }
-    for (const x of [-14, 38]) { p.post(x - 2, -7, 4, 9, WOOD); p.ball(x, -7, 7, 3, WOOD, { flat: .7 }) }
-    p.ball(12, -18, 19, 6, CREAM, { flat: .6 }); p.fill(-6, -17, 37, 3, CREAM, 2); p.post(10, -14, 5, 14, WOOD); p.fill(4, -2, 17, 2, WOOD, 2); p.ball(3, -22, 4, 2.4, '#dda253'); p.fill(18, -25, 5, 5, '#8fb8c8', 4); p.set(23, -23, K('#8fb8c8')[2]); blossom(p, 12, -25, ROSE, 1)
-    p.edge().shadow(12, 0, 24, 5)
+  tt_table: [80, 78, 26, 68, (p, v) => {
+    if (!v) { // a round table under a parasol, two stools in front
+      p.post(11, -58, 3, 44, WOOD, .05); for (let x = -20; x <= 44; x++) { const u = (x - 12) / 32, top = -66 + 15 * u * u, low = -50 + Math.abs(Math.sin((x + 20) / 64 * Math.PI * 5)) * 3; for (let y = Math.round(top); y < low; y++) p.set(x, y, K(Math.floor((x + 20) / 13) % 2 ? CREAM : RED)[clamp(Math.round(4.6 - u * 1.2 - (y - top) * .07), 1, 5)]) }
+      for (const x of [-14, 38]) { p.post(x - 2, -7, 4, 9, WOOD); p.ball(x, -7, 7, 3, WOOD, { flat: .7 }) }
+      p.ball(12, -18, 19, 6, CREAM, { flat: .6 }); p.fill(-6, -17, 37, 3, CREAM, 2); p.post(10, -14, 5, 14, WOOD); p.fill(4, -2, 17, 2, WOOD, 2); p.ball(3, -22, 4, 2.4, '#dda253'); p.fill(18, -25, 5, 5, '#8fb8c8', 4); p.set(23, -23, K('#8fb8c8')[2]); blossom(p, 12, -25, ROSE, 1)
+      return p.edge().shadow(12, 0, 24, 5)
+    }
+    // a long table with a checked cloth, two benches and a vine over it
+    for (const x of [-22, 45]) p.post(x, -48, 3, 48, WOOD); p.plank(-24, -50, 75, 3, WOOD, 4); p.leaves([[-16, -50, 7], [-3, -52, 6], [11, -51, 7], [27, -52, 6], [42, -50, 7]], '#6aa84c', 9); range(6, k => { const x = -14 + k * 11; range(5, q => p.ball(x + (q % 2) * 3 - 1, -43 + q * 2, 1.7, 1.7, '#7a5aa0')) })
+    p.plank(-17, -26, 58, 4, WOOD, 3); for (let y = -23; y < -11; y++) for (let x = -14; x < 39; x++) p.set(x, y, K((x + 200 >> 2) + (y + 200 >> 2) & 1 ? CREAM : '#6fa07c')[y < -21 ? 5 : y > -14 ? 2 : 4]); for (const x of [-12, 34]) p.post(x, -11, 3, 11, WOOD)
+    p.ball(-4, -25, 5, 2.4, '#dda253'); p.ball(7, -26, 4, 3, RED); p.fill(17, -31, 5, 8, '#8fc7d8', 4); p.ball(29, -25, 5, 2, CREAM); p.plank(-16, -7, 57, 3, WOOD, 4); for (const x of [-12, 34]) p.fill(x, -4, 3, 5, DARK, 3)
+    p.edge().shadow(12, 1, 34, 5)
   }],
   tt_chess: [36, 34, 17, 28, p => { p.ball(0, -14, 13, 5, WOOD, { flat: .6 }); p.post(-2, -11, 5, 11, WOOD); p.fill(-6, -1, 12, 2, WOOD, 2); for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) p.fill(-6 + i * 2, -17 + j * 1.5, 2, 2, (i + j) % 2 ? CREAM : DARK, 4); for (const [x, c] of [[-5, RED], [0, CREAM], [4, RED], [2, CREAM]]) p.fill(x, -19, 2, 3, c, 4); p.edge().shadow(1, 0, 12, 3) }],
   tt_weather: [40, 58, 18, 52, p => { // Acheng's little white hut for the thermometer
@@ -140,7 +170,59 @@ export const PROPS = {
   tt_fence: [34, 26, 15, 20, (p, v) => { for (const y of [-12, -6]) p.plank(-12, y, 24, 2, CREAM, 4); for (const x of [-11, -3, 5]) { p.fill(x, -16, 4, 16, CREAM, 4); p.fill(x + 3, -15, 1, 15, CREAM, 2); p.fill(x + 1, -17, 2, 1, CREAM, 5) } range(3, k => blossom(p, -8 + k * 8, -2 - (k + v) % 2 * 4, [ROSE, GOLD, LILAC][(k + v) % 3], 1)); p.edge().shadow(1, 0, 13, 2) }],
   tt_apple: [76, 80, 37, 72, (p, v) => { p.post(-4, -26, 8, 26, '#8a6242', .3); p.line(-1, -20, -13, -34, '#8a6242', 2, 3); p.line(2, -22, 14, -36, '#8a6242', 2, 3); p.leaves([[0, -48, 19], [-15, -38, 13], [16, -39, 13], [1, -33, 14]], '#6aa84c', v + 11); range(8, k => p.ball(-24 + hash3(k, v, 6) * 48, -34 - hash3(k, v, 9) * 24 + (k % 2) * 6, 3, 3, v % 2 ? '#e8b33c' : RED)); p.edge().shadow(2, 0, 24, 6) }],
   tt_ribbon: [26, 22, 12, 60, p => { p.fill(-7, -52, 14, 3, '#e4574a', 4); p.poly([[-1, -51], [-9, -56], [-9, -46]], '#e4574a', 3); p.poly([[1, -51], [9, -56], [9, -46]], '#e4574a', 5); p.line(-1, -49, -5, -41, '#e4574a', 3, 2); p.line(1, -49, 5, -42, '#e4574a', 4, 2); p.edge(.5) }],
-  tt_reeds: [40, 46, 19, 40, (p, v) => { range(13, k => { const x = -13 + k * 2.1, h = 15 + hash3(k, v, 2) * 17, lean = (hash3(k, v, 5) - .4) * 8; p.line(x, 0, x + lean, -h, k % 3 ? '#8fa85a' : '#b9b870', 3); if (k % 3 === 0) { p.ball(x + lean, -h - 2, 1.6, 4, '#8a5a3a') } }); p.edge(.55).shadow(0, 0, 14, 3) }],
+  tt_grass: [48, 40, 23, 32, (p, v) => { // beach grass on a little dune: arching blades with straw-coloured ears
+    for (let x = -18; x <= 18; x++) { const h = 6 * Math.sqrt(1 - (x / 18.5) ** 2); for (let y = Math.round(-h); y <= 1; y++) p.set(x, y, K('#e6cf98')[y < -h + 1 ? 5 : x > 9 ? 2 : 3]) }
+    range(26, k => { const x = -13 + k * 1.05, h = 11 + hash3(k, v, 2) * 14, lean = (hash3(k, v, 5) - .38) * 17; let a = x, b = -3; range(8, q => { const u = (q + 1) / 8, m = x + lean * u * u, n = -3 - h * (u - u * u * .22); p.line(a, b, m, n, k % 4 === 0 ? '#d9cf8a' : k % 3 ? '#9dae68' : '#7f9a58', q > 4 ? 4 : 3); a = m; b = n }); if (k % 5 === 1) p.line(a, b, a + Math.sign(lean) * 2, b - 5, '#d9bd7a', 4, 2) })
+    if (v === 1) range(4, k => { p.ball(-10 + k * 7, -4 - (k % 2) * 3, 2.6, 2.4, '#8fa6d0'); p.fill(-11 + k * 7, -7 - (k % 2) * 3, 1, 2, '#c9d6ee', 5) })
+    if (v === 2) { p.ball(9, -1, 3.4, 2.4, '#f3dcc8'); p.line(9, -3, 9, 0, '#c98a7a', 3) }
+    p.edge(.5).shadow(0, 1, 18, 3)
+  }],
+  tt_shut: [92, 92, 46, 70, (p, v) => { // a closed road: three trestles across it, a board with a picture, tools
+    for (const [x, y] of [[-14, -22], [-4, 2], [6, 20]]) { for (const s of [-15, 13]) { p.line(x + s, y, x + s + 2, y - 17, WOOD, 3, 3); p.line(x + s + 5, y, x + s + 3, y - 17, DARK, 3, 3) } for (let i = -19; i < 22; i++) for (let j = 0; j < 6; j++) p.set(x + i, y - 18 + j, K(Math.floor((i + 40 + j) / 7) % 2 ? CREAM : RED)[j === 0 ? 5 : j === 5 ? 1 : 3]) }
+    const s = v ? -11 : 11; p.post(s - 1, -44, 3, 40, DARK); p.fill(s - 4, -42, 8, 9, IRON, 2); p.fill(s - 3, -41, 6, 7, '#ffe9a8', 5); p.fill(s - 5, -44, 10, 2, IRON, 4)
+    if (v) { p.ball(-24, 9, 14, 7, '#e3c98f', { noise: .2 }); p.line(-26, 6, -30, -14, WOOD, 4, 2); p.fill(-34, -20, 8, 7, IRON, 4); p.post(-13, 3, 9, 9, BLUE, 0); p.fill(-14, 3, 11, 1, BLUE, 5); p.ball(-9, 3, 4, 2, '#e3c98f') }
+    else { range(4, k => p.plank(16 - k * 2, 14 - k * 4, 26, 4, k % 2 ? TAN : BLEACH, 4 - k % 2)); p.line(26, 0, 37, -6, IRON, 4, 2); p.line(22, 2, 27, -1, WOOD, 4, 3) }
+    const x = v ? -30 : 16; p.post(x + 9, -36, 3, 26, WOOD); p.plank(x, -46, 22, 15, TAN, 4); p.fill(x, -46, 22, 1, TAN, 5); p.fill(x, -32, 22, 1, TAN, 1)
+    if (v) p.poly([[x + 4, -34], [x + 11, -43], [x + 18, -34]], '#d9a54c', 2); else { p.line(x + 3, -36, x + 7, -39, BLUE, 2, 2); p.line(x + 7, -39, x + 11, -36, BLUE, 2, 2); p.line(x + 11, -36, x + 15, -39, BLUE, 2, 2); p.line(x + 15, -39, x + 19, -36, BLUE, 2, 2) }
+    p.edge()
+  }],
+  tt_kites: [70, 60, 16, 52, p => { // the rack from which kites are borrowed, with reels in a box
+    for (const x of [-8, 40]) p.post(x, -34, 3, 34, WOOD); p.plank(-12, -36, 58, 3, WOOD, 4); p.plank(-10, -18, 54, 3, WOOD, 3)
+    const kite = (x, y, a, b) => { p.poly([[x, y - 11], [x, y], [x - 8, y]], a, 4); p.poly([[x, y - 11], [x + 8, y], [x, y]], b, 4); p.poly([[x - 8, y], [x, y], [x, y + 12]], b, 3); p.poly([[x, y], [x + 8, y], [x, y + 12]], a, 2); range(3, k => p.fill(x - 2 + k % 2 * 2, y + 13 + k * 3, 3, 2, k % 2 ? a : b, 4)) }
+    kite(2, -33, PAINT[0], CREAM); kite(20, -35, PAINT[1], CREAM); kite(36, -32, RED, GOLD); crate(p, 5, 0, 26, 11); range(3, k => { p.ball(11 + k * 7, -12, 3, 2.4, [RED, CREAM, TEAL][k]); p.fill(10 + k * 7, -16, 2, 3, WOOD, 4) })
+    p.edge().shadow(17, 0, 30, 4)
+  }],
+  tt_well: [70, 66, 17, 58, p => { // the old well of the square: a little shingled roof, bucket and crank
+    for (let y = -17; y <= 0; y++) { const q = 21 - (y > -3 ? 0 : 1); for (let x = -q; x <= q; x++) { const u = x / q, row = Math.floor((y + 40) / 6), f = (y + 40) % 6, e = (x + 60 + row % 2 * 5) % 10; p.set(12 + x, y - Math.round((1 - u * u) * -3), K('#b5aa9a')[f === 5 || e === 0 ? 1 : clamp(Math.round(4 - (u + .3) * 1.6), 1, 5)]) } }
+    p.ball(12, -17, 22, 7, '#c9bfae', { flat: .7 }); p.ball(12, -17, 16, 4.6, '#2c4a56', { flat: 1, lo: 1 }); p.fill(2, -17, 9, 1, '#8fd0dc', 4); p.fill(12, -15, 7, 1, '#8fd0dc', 3)
+    for (const x of [-9, 30]) p.post(x, -44, 4, 28, WOOD); p.plank(-6, -37, 38, 3, DARK, 4); p.line(35, -36, 41, -36, IRON, 4, 2); p.line(41, -36, 41, -29, IRON, 3, 2); range(4, k => p.line(8 + k * 2, -39, 9 + k * 2, -34, TAN, 4)); p.line(12, -34, 12, -27, TAN, 4); p.post(7, -28, 10, 8, WOOD); p.fill(6, -28, 12, 2, IRON, 4)
+    p.poly([[-15, -41], [40, -41], [32, -54], [-7, -54]], RED, (x, y) => (y + 60) % 5 === 0 ? 1 : (x + (y >> 2) * 3 + 60) % 8 === 0 ? 2 : x < 6 ? 4 : 3); p.fill(-8, -55, 41, 2, RED, 5); blossom(p, -7, -4, GOLD, 1); p.leaves([[-10, -3, 4], [35, -3, 4]], LEAF, 3)
+    p.edge().shadow(13, 2, 28, 6)
+  }],
+  tt_cart: [72, 60, 18, 52, p => { // a flower seller's hand cart
+    for (const x of [-6, 34]) p.post(x, -44, 2, 30, WOOD); awning(p, -13, -50, 54, 10, '#7fae8a', CREAM, 6); p.plank(-10, -16, 48, 9, '#6f9a86', 3); p.fill(-10, -16, 48, 1, CREAM, 4)
+    range(5, k => { const x = -5 + k * 9.5 | 0, c = [ROSE, GOLD, LILAC, RED, CREAM][k]; p.post(x - 3, -21, 7, 6, IRON, 0); p.leaves([[x, -23, 4.5]], LEAF, k + 2); range(4, q => blossom(p, x - 3 + q * 2, -26 - (q % 2) * 4, c, q % 2)) })
+    for (const x of [0, 27]) { p.ball(x, -5, 7, 7, DARK, { flat: .4 }); p.ball(x, -5, 4.6, 4.6, '#9cc76e', { flat: 1 }); range(4, k => p.line(x - Math.cos(k * .785) * 5, -5 - Math.sin(k * .785) * 5, x + Math.cos(k * .785) * 5, -5 + Math.sin(k * .785) * 5, WOOD, 4)); p.ball(x, -5, 1.6, 1.6, GOLD) } p.line(38, -12, 50, -17, WOOD, 4, 2)
+    p.edge().shadow(14, 1, 30, 5)
+  }],
+  tt_shelter: [70, 70, 18, 62, p => { // where one waits for the ferry: bench, timetable, a clock like a lifebuoy
+    boards(p, -12, -38, 48, 34, '#e6e4d6', { seed: 5, step: 6 }); for (const x of [-14, 34]) p.post(x, -44, 4, 44, '#4f7f98', .05); p.fill(-10, -32, 17, 17, DARK, 3); p.fill(-9, -31, 15, 15, CREAM, 5); range(5, k => { p.fill(-7, -29 + k * 2.6, 4, 1, BLUE, 3); p.fill(-1, -29 + k * 2.6, 5, 1, DARK, 3) })
+    p.ball(22, -27, 8, 8, RED, { flat: .5 }); range(4, k => p.line(22 + Math.cos(k * 1.57 + .8) * 5, -27 + Math.sin(k * 1.57 + .8) * 5, 22 + Math.cos(k * 1.57 + .8) * 8, -27 + Math.sin(k * 1.57 + .8) * 8, CREAM, 5, 2)); p.ball(22, -27, 5, 5, CREAM, { flat: 1, lo: 5 }); p.line(22, -27, 22, -30, DARK, 1); p.line(22, -27, 24, -26, DARK, 1)
+    p.plank(-9, -11, 42, 4, WOOD, 4); for (const x of [-6, 26]) p.fill(x, -7, 3, 7, WOOD, 2); longRoof(p, -14, 38, -58, -20, 44, -41, '#4f8fa8', { tile: 'slate', seed: 6, curl: 2 })
+    p.edge().shadow(12, 0, 27, 4)
+  }],
+  tt_mast: [44, 92, 20, 84, p => { // the ferry's mast: a red and a green lamp, a ladder, two lifebuoys
+    p.post(-2, -78, 5, 78, CREAM, .05); p.fill(-2, -30, 5, 6, RED, 3); p.fill(-2, -18, 5, 6, RED, 3); p.ball(0, -79, 3, 3, GOLD); p.line(-14, -62, 15, -62, CREAM, 4, 2); p.line(-13, -62, 0, -74, DARK, 3); p.line(14, -62, 1, -74, DARK, 3)
+    for (const [x, c] of [[-13, RED], [13, '#4faf6f']]) { p.fill(x - 2, -60, 5, 7, c, 4); p.fill(x - 3, -61, 7, 1, IRON, 2); p.fill(x - 3, -53, 7, 1, IRON, 2) } p.fill(-6, -5, 13, 5, STONE, 3); p.fill(-6, -5, 13, 1, STONE, 5)
+    for (let a = 0; a < 6.28; a += .1) p.ball(0 + Math.cos(a) * 5, -38 + Math.sin(a) * 5, 1.7, 1.7, Math.floor(a / .785) % 2 ? CREAM : RED)
+    p.edge().shadow(2, 0, 9, 3)
+  }],
+  tt_ferry: [124, 96, 58, 84, p => { // the ferry: a small steam launch with a roof on posts, benches and a striped funnel
+    hull(p, -52, 0, 106, 17, (k, q) => q > .76 ? RED : q > .62 ? CREAM : '#2f6f86'); p.fill(-30, -20, 70, 4, WOOD, 4); range(5, k => p.fill(-24 + k * 12, -26, 8, 7, WOOD, k % 2 ? 3 : 4))
+    for (const x of [-28, -8, 14, 38]) p.post(x, -44, 2, 26, CREAM, 0); p.fill(20, -42, 20, 23, CREAM, 4); p.fill(23, -39, 7, 8, '#8fc7d8', 3); p.fill(32, -39, 6, 8, '#8fc7d8', 3); p.fill(-33, -49, 78, 5, '#4f9fb0', 4); p.fill(-33, -45, 78, 2, '#4f9fb0', 1); for (let x = -33; x < 45; x++) if ((x + 33) % 8 < 4) p.fill(x, -44, 1, 4, CREAM, 5); else p.fill(x, -44, 1, 4, RED, 3)
+    p.post(4, -72, 11, 24, CREAM, 0); p.fill(4, -66, 11, 6, RED, 3); p.fill(3, -73, 13, 3, DARK, 2); p.post(-40, -46, 2, 28, WOOD, 0); p.poly([[-39, -46], [-24, -42], [-39, -37]], GOLD, 4)
+    range(3, k => { p.ball(-14 + k * 21, -9, 4, 4, CREAM, { flat: .6 }); p.ball(-14 + k * 21, -9, 2, 2, '#2f6f86', { flat: 1, lo: 1 }) }); p.edge()
+  }],
   tt_rock: [44, 34, 20, 26, (p, v) => { rock(p, 0, -6, 13 + v % 2 * 3, 10, '#9a8f84', v + 3); rock(p, 10, -2, 7, 6, '#9a8f84', v + 7); range(5, k => p.fill(-9 + k * 4, -2 - (k % 2), 3, 2, '#7f9a58', 3)); p.edge().shadow(2, 1, 17, 5) }],
 }
-export const TALL = { tide_home: [54, 102], tt_nets: [44, 46], tt_market: [44, 62], tt_grill: [32, 58], tt_crane: [40, 108], tt_apple: [34, 72], tt_table: [34, 66], tt_board: [30, 60], tt_bell: [20, 66] }
+export const TALL = { tide_home: [54, 102], tt_nets: [44, 46], tt_market: [44, 62], tt_grill: [32, 58], tt_crane: [40, 108], tt_apple: [34, 72], tt_table: [34, 66], tt_well: [30, 56], tt_cart: [30, 48], tt_shelter: [30, 58], tt_board: [30, 60], tt_bell: [20, 66] }

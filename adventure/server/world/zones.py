@@ -369,7 +369,7 @@ LINKS = [(Z(a), Z(b), name, *ends) for a, b, name, *ends in [
     ('evergreen_wood', 'rocky_shore', '树根阶梯', SOUTH),
     ('windmill_meadow', 'tide_town', '风车路', SOUTH),
     ('ranch', 'white_sand', '牧羊道', SOUTH), ('starfall_lake', 'shipwreck_bay', '泄洪渠', SOUTH),
-    ('tide_town', 'shipwreck_bay', '潮汐渡口', (35, 37), (25, 37)),
+    ('tide_town', 'shipwreck_bay', '潮汐渡口', (37, 39), (25, 37)),
     ('tide_town', 'evergreen_wood', '护林小径', (19, 13), (48, 35)),
     ('mist_pines', 'moonview_cave', '旧矿道', (45, 12), (17, 12)),
     ('windmill_meadow', 'starfall_lake', '湖上渡船', (47, 33), (16, 34)),

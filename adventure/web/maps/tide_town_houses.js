@@ -154,6 +154,13 @@ export const barrel = (p, x, y, hex = WOOD) => { for (let j = 0; j < 17; j++) { 
 export const crate = (p, x, y, w = 15, h = 12, hex = TAN) => { p.fill(x, y - h, w, h, hex, 2); p.fill(x + 1, y - h + 1, w - 2, 3, hex, 4); p.fill(x + 1, y - h + 5, w - 2, 3, hex, 3); p.fill(x + 1, y - 3, w - 2, 2, hex, 3); p.fill(x, y - h, 2, h, hex, 4); p.fill(x + w - 2, y - h, 2, h, hex, 1) }
 export const float = (p, x, y, r, hex) => { p.ball(x, y, r, r, hex); p.line(x - r, y, x + r, y, CREAM, 3); p.line(x, y - r - 4, x, y - r, BLEACH, 2) }
 
+function mirror(p) {
+  const q = new Uint32Array(p.data.buffer), last = p.ax * 2
+  for (let y = 0; y < p.h; y++) {
+    const row = q.slice(y * p.w, (y + 1) * p.w), body = p.body.slice(y * p.w, (y + 1) * p.w)
+    for (let x = 0; x < p.w; x++) { q[y * p.w + x] = row[last - x] || 0; p.body[y * p.w + x] = body[last - x] || 0 }
+  }
+}
 // ---- The houses ----
 const HOUSES = {}
 
@@ -228,7 +235,7 @@ HOUSES.tide_tackle = { size: [156, 136, 78, 126], panes: [[-48, -33, 18, 14], [2
   p.edge().shadow(3, 1, 66, 9)
 } }
 // The bakery: golden tiles baked like a crust, a brick oven growing out of the side.
-HOUSES.tide_bakery = { size: [156, 146, 76, 136], panes: [[-50, -33, 30, 18], [22, -34, 12, 14], [-9, -73, 16, 13]], paint: p => {
+HOUSES.tide_bakery = { size: [156, 146, 76, 136], panes: [[20, -33, 30, 18], [-34, -34, 12, 14], [-7, -73, 16, 13]], paint: p => {
   plaster(p, -54, -46, 100, 46, '#f0dcb4', 5); footing(p, -54, 46, 7, '#b09880')
   for (const x of [-55, -17, 14, 42]) beam(p, x, -46, 4, 40, '#9a6240'); beam(p, -54, -46, 98, 4, '#9a6240')
   // Oven: a round brick belly with its mouth glowing, and a tall chimney.
@@ -246,7 +253,8 @@ HOUSES.tide_bakery = { size: [156, 146, 76, 136], panes: [[-50, -33, 30, 18], [2
   // A golden pretzel on an iron arm and a rack with trays.
   p.line(13, -41, 25, -41, IRON, 2, 2); for (let a = 0; a < 6.28; a += .14) { p.ball(17 + Math.cos(a) * 3.4, -34 + Math.sin(a) * 3.4, 1.4, 1.4, GOLD); p.ball(23 + Math.cos(a) * 3.4, -34 + Math.sin(a) * 3.4, 1.4, 1.4, GOLD) }
   barrel(p, -48, 2, TAN); p.ball(-48, -17, 6, 3, '#f7efdf'); p.poly([[-37, 1], [-23, 1], [-25, -12], [-35, -12]], '#eadfc8', x => x < -31 ? 5 : 3); p.fill(-33, -8, 6, 1, RED, 3); p.fill(-34, -14, 8, 3, '#eadfc8', 4)
-  p.edge().shadow(5, 1, 68, 9)
+  mirror(p)   // the oven is on the left when you come in, so it is on the left outside too
+  p.edge().shadow(-5, 1, 68, 9)
 } }
 // The lighthouse: tapering, whitewashed, two red bands, a gallery and a lantern with a copper cap.
 HOUSES.tide_light = { size: [120, 214, 58, 200], panes: [[-4, -66, 8, 11], [-4, -108, 7, 10], [28, -22, 9, 10]], paint: p => {

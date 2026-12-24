@@ -118,3 +118,55 @@ msgstr "Skip a stone"
 #: server/world/maps/tide_town.py
 msgid "扁石头"
 msgstr "Flat stones"
+
+#: server/world/maps/tide_town.py
+msgid "放风筝"
+msgstr "Fly a kite"
+
+#: server/world/maps/tide_town.py
+msgid "风筝架"
+msgstr "Kite rack"
+
+#: server/world/maps/tide_town.py
+msgid "拦路的围栏"
+msgstr "Fence across the road"
+
+#: server/world/maps/tide_town.py
+msgid "木牌上写着「浪把栈道的板子卷走了，修好再走」。旁边堆着新锯的木板。"
+msgstr "The sign says, “Waves took the boards of the walkway. Closed until mended.” Fresh planks are piled beside it."
+
+#: server/world/maps/tide_town.py
+msgid "围栏上挂着一盏灯。那头黑乎乎的，浪声很近。"
+msgstr "A lantern hangs on the fence. Beyond it is dark, and the waves sound close."
+
+#: server/world/maps/tide_town.py
+msgid "木牌上写着「沙子把路埋了，正在挖」。桶里还插着一把铲子。"
+msgstr "The sign says, “Path buried in sand. Digging it out.” There’s still a shovel standing there."
+
+#: server/world/maps/tide_town.py
+msgid "围栏上挂着一盏灯。今天挖到这里，沙堆又高了一点。"
+msgstr "A lantern hangs on the fence. They’ve dug this far today, and the sand heap is a little higher."
+
+#: server/world/maps/tide_town.py
+msgid "果园人家"
+msgstr "House by the orchard"
+
+#: server/world/maps/tide_town.py
+msgid "蓝墙人家"
+msgstr "Blue house"
+
+#: server/world/maps/tide_town.py
+msgid "阳台人家"
+msgstr "House with the balcony"
+
+#: server/world/maps/tide_town.py
+msgid "船底屋"
+msgstr "Upturned-boat house"
+
+#: server/world/maps/tide_town.py
+msgid "阁楼人家"
+msgstr "House with the attic"
+
+#: server/world/maps/tide_town.py
+msgid "粉墙人家"
+msgstr "Pink house"

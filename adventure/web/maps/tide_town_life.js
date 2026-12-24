@@ -34,10 +34,10 @@ const HOUSE_LIVE = {
   },
   tide_photo(E, u, v) { smoke(E, u + 43, v - 110, 2, .7); const k = (E.t + 3) % 17; if (k < .22) { E.art.glow(u + 18, v - 53, 34, '#ffffffcc'); E.art.rect(u + 15, v - 56, 7, 6, '#ffffff') } },
   tide_tackle(E, u, v) { smoke(E, u - 37, v - 108, 5, .8); const s = Math.sin(E.t * 1.7) * 1.5; E.art.rect(u - 65 + s, v - 29, 1, 3, '#6d7480') },
-  tide_bakery(E, u, v) { smoke(E, u + 55, v - 123, 1, 1.5); smoke(E, u + 55, v - 123, 1.5, 1.2); E.art.glow(u + 56, v - 10, 13 + Math.sin(E.t * 7) * 2, '#ff9a4a66') },
+  tide_bakery(E, u, v) { smoke(E, u - 55, v - 123, 1, 1.5); smoke(E, u - 55, v - 123, 1.5, 1.2); E.art.glow(u - 56, v - 10, 13 + Math.sin(E.t * 7) * 2, '#ff9a4a66') },
 }
 export const houses = Object.fromEntries(Object.entries(HOUSES).map(([kind, h], n) => [kind, {
-  paint: [...h.size, h.paint], plate: h.plate || null, tall: h.tall || (kind === 'tide_light' ? [44, 190] : [66, 128]),
+  paint: [...h.size, h.paint], plate: h.plate || null, tall: h.tall || (kind === 'tide_light' ? [22, 190, true] : [66, 128]),
   lamps: h.lamps || (kind === 'tide_light' ? [[0, -166, 60, '#fff0b0'], [-20, -26, 40, '#ffd98a']] : h.panes.slice(0, 3).map(([x, y, w, q]) => [x + w / 2, y + q / 2, 34, '#ffc870'])),
   live(E, u, v) { lit(E, u, v, h.panes, n * 7); HOUSE_LIVE[kind]?.(E, u, v) },
 }]))
@@ -45,27 +45,35 @@ const CHIMNEY = [[29, -128], [46, -114], [-29, -132], [32, -116], [-31, -108], [
 
 // ---- The see-saw: with one rider it lies on their side, with two it goes up and down ----
 const tilt = (t, rest) => {
-  const on = (rest || []).filter(r => r && r[5] === 'tide_saw'), mid = 37 * T + 12
+  const on = (rest || []).filter(r => r && r[5] === 'tide_saw'), mid = 36 * T + 12
   return on.length > 1 ? Math.sin(t * 2.6) * .24 : on.length ? (on[0][0] < mid ? -.24 : .24) : .24
 }
-export const poses = { seesaw: (p, t) => { const a = tilt(t, p.rest); return [0, (p.x < 37 * T + 12 ? -1 : 1) * Math.sin(a) * 32] }, peek: () => [0, 0] }
+export const poses = { seesaw: (p, t) => { const a = tilt(t, p.rest); return [0, (p.x < 36 * T + 12 ? -1 : 1) * Math.sin(a) * 32] }, peek: () => [0, 0] }
 
 const CLOTH = [['#f4ead6', '#e8a35c', '#7fb0c8'], ['#e58fa8', '#f4ead6', '#8fbf9a'], ['#b79cf0', '#f2d06a', '#f4ead6']]
 export const live = {
-  tide_home(E, u, v, o, k) { lit(E, u, v, homePanes[k], k * 11 + 40); const [x, y] = CHIMNEY[k]; if (k !== 0) smoke(E, u + x, v + y, k + 7, .8) },
+  tide_home(E, u, v, o, k) { lit(E, u, v, homePanes[k], k * 11 + 40); glance(E, u, v, k); const [x, y] = CHIMNEY[k]; if (k !== 0) smoke(E, u + x, v + y, k + 7, .8) },
   tt_lamp({ art, t, dark }, u, v) { if (dark > .1) { art.rect(u + 8, v - 41, 5, 7, '#fff2b8'); art.glow(u + 10, v - 37, 17 + Math.sin(t * 3 + u) * 1.5, '#ffd58a77') } },
-  tt_line({ art, t, dark }, u, v, o, k) {
+  tt_line({ art, t, dark, wet }, u, v, o, k) {
     art.line(u, v - 38, u + 24, v - 35, '#e9e0cc', 1); art.line(u + 24, v - 35, u + 48, v - 38, '#e9e0cc', 1)
-    if (dark > .6) return
+    // At night and in the rain the washing is in the basket, under a cloth; the pegs stay on the line.
+    if (dark > .6 || wet > .15) {
+      for (let n = 0; n < 6; n++) art.rect(u + 6 + n * 7, v - 38 + (n % 5 ? 2 : 1), 2, 4, '#b07a48')
+      art.oval(u + 22, v - 7, 9, 4, '#6f9fb0'); art.oval(u + 20, v - 9, 6, 2.6, '#a9d0dc'); art.line(u + 13, v - 5, u + 31, v - 5, '#4a7484', 1)
+      return
+    }
     CLOTH[k % 3].forEach((color, n) => { const x = u + 5 + n * 14, w = 11, h = 13 + n * 3 % 5; for (let i = 0; i < w; i++) { const s = Math.sin(t * 2.4 - i * .5 + n) * 1.6; art.rect(x + i, v - 36, 1, h + s, color); if (Math.sin(t * 2.4 - i * .5 + n) < -.3) art.rect(x + i, v - 34, 1, h + s - 2, '#5a4a6022') } art.rect(x + 1, v - 38, 2, 4, '#b07a48'); art.rect(x + w - 3, v - 38, 2, 4, '#b07a48') })
   },
   tt_crane({ art, t }, u, v) {
     const a = Math.sin(t * .8) * .07, low = 52 + Math.sin(t * .21) * 10, x = u - 45 + Math.sin(a) * low, y = v - 95 + low
     art.line(u - 45, v - 94, x, y, '#4a4450', 1); art.rect(x - 9, y, 18, 12, '#8a5a34'); art.rect(x - 8, y + 1, 16, 4, '#c99a62'); art.rect(x - 8, y + 6, 16, 4, '#b98852'); art.line(x - 8, y, x, y - 6, '#d9c49a', 1); art.line(x + 8, y, x, y - 6, '#d9c49a', 1)
   },
-  tt_scale({ art, row }, u, v) {
-    const q = row('tide_scale'), ago = q?.ago ?? 99, to = ago < 6 ? [.05, 2.2, TAU * 1.02][q.n || 0] : 0, k = Math.min(1, ago * 1.4), a = -2.4 + to * k + (ago < 3 ? Math.sin(ago * 14) * .3 * Math.max(0, 1 - ago / 2.4) : 0)
+  // Its partner hops onto the plate, small enough to leave the dial free.
+  tt_scale(E, u, v) {
+    const { art, row, t } = E
+    const q = row('tide_scale'), wild = E.wild, ago = q?.ago ?? 99, to = ago < 6 ? [.05, 2.2, TAU * 1.02][q.n || 0] : 0, k = Math.min(1, ago * 1.4), a = -2.4 + to * k + (ago < 3 ? Math.sin(ago * 14) * .3 * Math.max(0, 1 - ago / 2.4) : 0)
     art.line(u, v - 49, u + Math.sin(a) * 8, v - 49 - Math.cos(a) * 8, '#c9402f', 2); art.oval(u, v - 49, 2, 2, '#4a3444')
+    if (q?.on) { const hop = ago < .5 ? Math.sin(ago / .5 * Math.PI) * 16 : ago > 4.6 ? (ago - 4.6) * 8 : 0, sink = [0, 1, 2][q.n || 0]; wild(q.on[1], u, v - 5 - hop + sink, 0, 'Idle', [.6, .55, .5][q.n || 0], t) }
   },
   tt_bell({ art, c, t, row, dark }, u, v) {
     const ago = row('tide_bell')?.ago ?? 99, a = ago < 5 ? Math.sin(ago * 7) * .5 * Math.exp(-ago * .7) : Math.sin(t * .9) * .02
@@ -80,13 +88,19 @@ export const live = {
     for (const s of [-1, 1]) art.rect(u + 23 + s * 24, v - 22 + s * y * .6, 2, 7, '#7d5238')
   },
   tt_grill({ art, dark }, u, v) { if (dark > .1) art.glow(u + 12, v - 36, 22, '#ffcf8a55') },
-  tt_winch({ art, row }, u, v) { const n = row('tide_pot')?.n || 0, a = n * 1.1; art.line(u + 13, v - 17, u + 13 + Math.cos(a) * 8, v - 17 + Math.sin(a) * 8, '#8f97a4', 2) },
+  // The fresh boards of the boat on the trestles, wet and shining where the brush just was.
+  tt_slip(E, u, v) {
+    const q = E.row('tide_paint'), n = q?.n ?? 6560
+    if (n !== 6560) E.sprite('tt_slip', n, u, v)
+    if (q?.ago < 2.4) { const done = [...Array(8)].filter((_, k) => Math.floor(n / 3 ** k) % 3 < 2).length, x = u - 29 + (done - 1) * 7.2; E.art.glow(x + 4, v - 27, 12 * (1 - q.ago / 2.4) + 4, '#ffffff66'); for (let i = 0; i < 3; i++) E.art.rect(x + i * 3, v - 24 + Math.min(20, q.ago * 24 + i * 3), 2, 3, PLAYER[Math.floor(n / 3 ** (done - 1)) % 3] || '#fff') }
+  },
+  tt_winch({ art, row, t }, u, v) { const q = row('tide_pot'), a = crank(q, t); art.line(u + 13, v - 17, u + 13 + Math.cos(a) * 8, v - 17 + Math.sin(a) * 8, '#8f97a4', 2) },
 }
 
 // ---- On the water ----
 // [variant, x, y of the water line, phase]
-export const BOATS = [[0, 1064, 990, 0], [1, 754, 916, 2]]
-const FLEET = [1262, 924]
+export const BOATS = [[0, 1286, 972, 0], [1, 704, 948, 2]]
+const FLEET = [318, 948], FERRY = [970, 962]   // the boat painted yesterday lies off the beach it was painted on
 function ripple(art, u, v, w, t) { for (let i = 0; i < 2; i++) { const k = (t * .35 + i / 2) % 1; art.oval(u, v + 2, w * (.8 + k * .3), 3 + k * 4, `rgba(226,248,250,${.34 * (1 - k)})`) } }
 function boat(E, kind, v, x, y, phase, w) {
   if (!seen(E, x, y, 130)) return
@@ -100,6 +114,8 @@ function boat(E, kind, v, x, y, phase, w) {
 function sea(E) {
   const { art, c, t, dark, objects, row } = E
   for (const [v, x, y, p] of BOATS) boat(E, 'tt_boat', v, x, y, p, v ? 28 : 52)
+  boat(E, 'tt_ferry', 0, ...FERRY, 3, 54)
+  if (seen(E, ...FERRY)) objects.push([FERRY[1] + .1, () => smoke(E, FERRY[0] + 9, FERRY[1] - 74, 9, .8)])
   const fleet = row('tide_paint')?.fleet
   if (fleet !== undefined) boat(E, 'tt_painted', fleet, ...FLEET, 1, 29)
   // A sail goes to and fro far out.
@@ -131,11 +147,85 @@ function channel(E) {
     objects.push([y, () => { art.oval(x, y + 1, 6, 2, '#0f4a5c44'); for (let i = 0; i < 4; i++) art.rect(x - 6 + i, y - 4 + i + lift, 12 - i * 2, 1, i ? '#fffaf0' : '#d9d2c4'); for (let i = 0; i < 6; i++) art.rect(x - i * .6, y - 10 + i + lift, 1 + i * 1.2, 1, i < 3 ? PLAYER[who] : '#ffffff'); if (fall > 0 && fall < 30) art.oval(x, y + 2, 6, 3, '#f2fdff99') }])
   }
 }
+// Boats that have arrived bob below the fall, the winner's with a flag; whoever sent one sees the result
+// over the head too, wherever the camera is.
+function paper(art, x, y, who, s = 1) { for (let i = 0; i < 4; i++) art.rect(x - (6 - i) * s, y - (4 - i) * s, (12 - i * 2) * s, s, i ? '#fffaf0' : '#d9d2c4'); for (let i = 0; i < 6; i++) art.rect(x - i * .6 * s, y - (10 - i) * s, (1 + i * 1.2) * s, s, i < 3 ? PLAYER[who] : '#ffffff') }
+function arrived(E) {
+  const { art, objects, t, row, trainers } = E
+  for (const [who, ago, place] of row('tide_float')?.home || []) {
+    const x = LEFT + 6 + (who ? 16 : -14) * Math.min(1, ago), y = 806 + Math.min(1, ago) * 14 + Math.sin(t * 2 + who) * 1.2, old = Math.max(0, 1 - Math.max(0, ago - 6)), me = trainers?.[who], won = place === 1 || place === 'tie'
+    objects.push([y, () => { ripple(art, x, y, 7, t + who); paper(art, x, y, who); if (won) { art.rect(x + 1, y - 22, 1, 12, '#7d5238'); art.rect(x + 2, y - 22, 8, 5, '#f2c33c') } if (won && ago < 1.5) for (let i = 0; i < 8; i++) art.rect(x + Math.cos(i) * ago * 22, y - 14 - Math.sin(ago * 2) * 16 + i % 3 * 5, 2, 2, ['#f2c33c', '#e58fa8', '#8fc7d8'][i % 3]) }])
+    if (me && ago < 5) objects.push([8e5 + who, () => {
+      const u = me[0], v = me[1] - 62 - Math.min(1, ago * 4) * 6
+      art.oval(u, v, 17, 13, '#2a2030'); art.oval(u, v, 16, 12, '#fffdf4'); paper(art, u, v + 6, who, 1)
+      if (won) for (const s of [-1, 1]) for (let i = 0; i < 4; i++) art.oval(u + s * (12 - i * 1.4), v + 6 - i * 4, 2, 1.5, '#e0a92e')
+      else if (place === 2) for (let i = 0; i < 2; i++) art.oval(u + 10, v - 2 - i * 5, 1.5, 2, '#8fc7d8')
+    }])
+  }
+}
+// ---- Kites ----
+function kites({ art, c, objects, t, row, trainers, o }) {
+  for (const [who, ago] of row('tide_kite')?.kites || []) {
+    const me = trainers?.[who]
+    if (!me) continue
+    const q = o['kite' + who] ||= { x: me[0], y: me[1], h: 0, t, run: 0 }, dt = clamp(t - q.t, 0, .1), going = Math.hypot(me[0] - q.x, me[1] - q.y) / Math.max(.01, dt)
+    if (dt) { q.run += (clamp(going / 90, 0, 1) - q.run) * Math.min(1, dt * 2); q.h += (58 + q.run * 44 - q.h) * Math.min(1, dt * 1.6); q.x = me[0]; q.y = me[1]; q.t = t }
+    if (ago < .3) q.h = Math.min(q.h, 20)
+    const hx = me[0] + (who ? 7 : -7), hy = me[1] - 13, x = me[0] + (who ? 34 : -34) + Math.sin(t * .9 + who * 2) * 14, y = me[1] - 26 - q.h + Math.sin(t * 1.7 + who) * 6, a = Math.sin(t * 1.3 + who) * .22 + (who ? .2 : -.2), col = [['#e8b33c', '#fff3d0'], ['#4f9fd0', '#eaf6ff']][who]
+    objects.push([7e5 + who, () => {
+      art.oval(me[0] + (who ? 34 : -34), me[1] + 5, 7, 2.4, '#1b2a2c33')
+      for (let i = 0; i < 8; i++) { const k = i / 8, m = (i + 1) / 8, sag = s => Math.sin(s * Math.PI) * 7; art.line(hx + (x - hx) * k, hy + (y - hy) * k + sag(k), hx + (x - hx) * m, hy + (y - hy) * m + sag(m), '#ffffffcc', .8) }
+      c.save(); c.translate(x, y); c.rotate(a)
+      for (const [pts, f] of [[[[0, -13], [9, -2], [0, -2]], 1], [[[0, -13], [0, -2], [-9, -2]], 0], [[[-9, -2], [0, -2], [0, 13]], 1], [[[9, -2], [0, 13], [0, -2]], 0]]) { c.fillStyle = col[f]; c.beginPath(); pts.forEach(([m, n]) => c.lineTo(m, n)); c.fill() }
+      c.strokeStyle = '#4a3444'; c.lineWidth = 1; c.beginPath(); [[0, -13], [9, -2], [0, 13], [-9, -2], [0, -13]].forEach(([m, n]) => c.lineTo(m, n)); c.stroke(); c.restore()
+      for (let i = 0; i < 6; i++) { const s = Math.sin(t * 5 - i * .9 + who) * (1.5 + i * .7); art.rect(x + s - 2, y + 14 + i * 5, 4, 2, col[i % 2]); art.rect(x + s, y + 11 + i * 5, 1, 4, '#ffffffaa') }
+      art.rect(hx - 2, hy - 2, 5, 5, '#8a5a34')
+    }])
+  }
+}
+// After a knock somebody comes to a window: light, a head, a look down, and the curtain falls again.
+const HOMES = ['tide_home_stairs', 'tide_home_boat', 'tide_home_balcony', 'tide_home_attic', 'tide_home_pink', 'tide_home_farm']
+const HAIR = ['#5b4334', '#8a4a34', '#d9d2c8', '#3f4a66', '#c9843c', '#6b6a70']
+function glance({ art, c, t, row }, u, v, k) {
+  const q = row(HOMES[k]), ago = (q?.ago ?? 99) - .5, panes = homePanes[k]
+  if (ago < 0 || ago > 4.4) return
+  const [x, y, w, h] = panes[(q.n || 0) % panes.length], up = clamp(Math.min(ago * 3, (4.2 - ago) * 3), 0, 1), a = u + x + w / 2, b = v + y + h, look = Math.sin(t * 2.2) * 1.4
+  c.save(); c.beginPath(); c.rect(u + x, v + y, w, h); c.clip()
+  art.rect(u + x, v + y, w, h, '#ffe2a0'); const n = b + 9 - up * 11
+  art.oval(a, n - 3, 5.5, 6, HAIR[(k + (q.n || 0)) % 6]); art.oval(a, n - 2, 4, 4.4, '#f1c9a2'); art.rect(a - 4, n - 7, 8, 3, HAIR[(k + (q.n || 0)) % 6]); if (t % 2.1 > .12) { art.rect(a - 3 + look, n - 2, 1.4, 2, '#2a2030'); art.rect(a + 1.4 + look, n - 2, 1.4, 2, '#2a2030') } art.oval(a, n + 7, 6, 5, PLAYER[k % 2])
+  for (const s of [0, 1]) art.rect(s ? u + x + w - 3 : u + x, v + y, 3, h, '#d98a7a')
+  c.restore(); art.glow(a, v + y + h / 2, 15, '#ffd98a55')
+}
+// ---- What people hold while they work, see `tools` in index.js ----
+const SKIN = '#f1c9a2'
+const pull = Object.assign((art, c, p, t) => { const b = Math.abs(Math.sin(t * 5)) * 4; art.line(58 * T + 13, V(9) - 30, p.x, p.y - 36 + b, '#d9c49a', 1.5); for (const s of [-3, 3]) { art.rect(p.x + s - 1, p.y - 38 + b, 3, 14, '#2a2030'); art.rect(p.x + s - .5, p.y - 37 + b, 2, 13, SKIN) } }, { lift: (p, t) => Math.abs(Math.cos(t * 5)) * 3 })
+const knocking = (art, c, p, t) => { const k = t * 5 % 1; for (const [a, b] of [[-15, -30], [-18, -24], [15, -30], [18, -24]]) if (k < .5) art.line(p.x + a * .8, p.y + b, p.x + a * (1 + k * .4), p.y + b - 2, '#fff7d8', 1.5) }
+export const tools = {
+  tide_bell: pull,
+  tide_paint(art, c, p, t) { const s = Math.sin(t * 9), x = p.x + (p.n ? -11 : 11), y = p.y - 17 + s * 6; art.line(p.x + (p.n ? -5 : 5), p.y - 12, x, y, '#2a2030', 4); art.line(p.x + (p.n ? -5 : 5), p.y - 12, x, y, SKIN, 2.4); art.rect(x - 1.5, y - 8, 3, 9, '#7d5238'); art.rect(x - 3, y - 13, 7, 6, '#2a2030'); art.rect(x - 2, y - 12, 5, 5, PLAYER[p.n]) },
+  tide_pot(art, c, p, t) { const a = t * 7, x = 39 * T + 25 + Math.cos(a) * 8, y = V(35) - 17 + Math.sin(a) * 8; for (const s of [-2, 2]) { art.line(p.x + (p.n ? s * 2 : -4), p.y - 12 + (p.n ? 0 : s), x, y, '#2a2030', 4); art.line(p.x + (p.n ? s * 2 : -4), p.y - 12 + (p.n ? 0 : s), x, y, SKIN, 2.4) } },
+  tide_skip(art, c, p) { const k = clamp(p.age * 3, 0, 1), a = -2.4 + k * 2.6, s = p.n ? 1 : -1, x = p.x + s * (6 + Math.cos(a) * 8), y = p.y - 13 + Math.sin(a) * 9; art.line(p.x + s * 6, p.y - 13, x, y, '#2a2030', 4); art.line(p.x + s * 6, p.y - 13, x, y, SKIN, 2.4) },
+  tide_float(art, c, p, t) { if (p.age < .5) paper(art, p.x + 11, p.y - 9 + p.age * 8, p.n) },
+  ...Object.fromEntries(HOMES.map(id => [id, knocking])),
+}
+// ---- Roads that are not open yet: a fence of odd posts, a lantern, and what lies about ----
+function shut(E) {
+  for (const g of E.shut || []) {
+    const west = g.x === 4 && g.y === 24, side = west ? 5 : 58
+    if (!west && !(g.x === 59 && g.y === 24) || !seen(E, U(side), V(24))) continue
+    const { art, objects, t, dark } = E
+    E.objects.push([V(25) - 14, () => E.sprite('tt_shut', west ? 0 : 1, U(side), V(24))])
+    objects.push([V(25) - 13, () => { if (dark > .1) art.glow(U(side) + (west ? 11 : -11), V(24) - 42, 20 + Math.sin(t * 3) * 2, '#ffcf7a99') }])
+  }
+}
 // ---- The crab pot on its rope ----
+// It comes up over the edge to the left of the winch and is set down on the stones beside whoever turns.
+const crank = (q, t) => (q?.ago < 1.4 && q.got === undefined ? t * 7 : (q?.n || 0) * 1.1)
 function pot({ art, objects, t, row, wild }) {
-  const q = row('tide_pot'), n = q?.n || 0, got = q?.got, x = 39 * T + 12, edge = 36 * T - 6, y = edge + 36 - n * 8 + Math.sin(t * 1.2)
+  const q = row('tide_pot'), n = q?.n || 0, got = q?.got, x = 38 * T + 10, edge = 36 * T - 6, land = got === undefined ? 0 : clamp(Math.min(q.ago * 3, (5 - q.ago) * 3), 0, 1)
+  const y = (edge + 36 - n * 6.5 + Math.sin(t * 1.2)) * (1 - land) + (edge - 3) * land - Math.sin(land * Math.PI) * 12
   objects.push([edge + 30, () => {
-    art.line(x + 14, edge - 11, x, edge - 14, '#d9c49a', 1.5); art.line(x, edge - 14, x, y - 10, '#d9c49a', 1.5)
+    art.rect(x - 2, edge - 30, 3, 26, '#7d5238'); art.line(x - 1, edge - 29, x + 8, edge - 27, '#7d5238', 3); art.line(x + 21, edge - 12, x + 7, edge - 26, '#d9c49a', 1.5); art.line(x + 7, edge - 26, x, y - 10, '#d9c49a', 1.5)
     if (n < 3) { const k = (t * .4) % 1; art.oval(x, edge + 24, 4 + k * 9, 1.5 + k * 3, `rgba(235,252,255,${.5 * (1 - k)})`) }
     if (n < 2) return art.oval(x, y - 6, 8, 5, '#2f6f8055')
     art.rect(x - 9, y - 11, 18, 12, '#7a5a3a'); for (let i = 0; i < 4; i++) { art.rect(x - 8 + i * 4.4, y - 10, 1, 10, '#d9c49a'); art.rect(x - 8, y - 9 + i * 3, 16, 1, '#d9c49a') }
@@ -150,7 +240,7 @@ function pot({ art, objects, t, row, wild }) {
 // ---- Stones skipping over the bay, their rings spreading ----
 function stones({ art, objects, row }) {
   for (const [who, ago, n] of row('tide_skip')?.stones || []) {
-    const x0 = 56 * T + (who ? 18 : 6), y0 = 39 * T + 4, at = i => [x0 - 16 - i * 27, y0 + 8 + i * 7], step = 1.9 / 9
+    const x0 = 56 * T + 12 + (who ? 13 : -10), y0 = 39 * T + 4, at = i => [x0 + (who ? 1 : -1) * (4 + i * 5) + i * 3, y0 + 10 + i * 15], step = 1.9 / 9
     objects.push([y0 + 90, () => {
       const i = Math.floor(ago / step), f = ago / step - i
       for (let k = 0; k <= Math.min(i, n) - 1; k++) { const [u, v] = at(k), q = clamp((ago - (k + 1) * step) / .9, 0, 1); if (q < 1) { art.oval(u, v, 3 + q * 13, 1.4 + q * 5, `rgba(240,253,255,${.75 * (1 - q)})`) } }
@@ -182,4 +272,4 @@ function beam({ c, art, objects, t, dark }) {
     c.restore(); art.glow(x, y, 30 + Math.max(0, Math.sin(t * .45)) * 14, '#fff0b0aa')
   }])
 }
-export function scene(E) { sea(E); channel(E); if (seen(E, 948, 880)) pot(E); stones(E); if (seen(E, 756, 470, 130)) bunting(E); beam(E) }
+export function scene(E) { sea(E); channel(E); arrived(E); shut(E); kites(E); if (seen(E, 948, 880)) pot(E); stones(E); if (seen(E, 756, 470, 130)) bunting(E); beam(E) }

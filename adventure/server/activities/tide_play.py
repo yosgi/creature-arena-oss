@@ -1,5 +1,6 @@
 """Small things to do in Tide Town that need more than one press or two people: paper boats in the
-channel, painting a boat, hauling the crab pot, skipping stones, the market scale and the fog bell.
+channel, painting a boat, hauling the crab pot, skipping stones, the market scale, the fog bell,
+kites on the meadow and the doors of the homes.
 Where they stand is in world/maps/tide_town.py, their drawing in web/maps/tide_town.js. As
 everywhere in map_play they give nothing but the fun.
 """
@@ -13,6 +14,7 @@ from i18n import say
 FLOAT_TIME, FLOAT_LUCK = 9, 3
 TOGETHER = 4  # launched within so many seconds it is a race
 TIE = .25
+HOME_TIME = 7
 # ---- The boat being painted ----
 BOARDS = 8
 PAINT_LINES = ('第一块板子。刷子一抹，木头就醒了。', '第二块。颜料滴到鞋上了，没关系。', '第三块，越刷越直。',
@@ -23,9 +25,28 @@ SLIP = 1.6  # seconds the rope holds before it runs back by one pull
 SHOW = 5
 CATCH = ('三只大钳蟹，还有一只在跟你招手。', '一只旧靴子，里面住着一只小螃蟹。它不肯搬家。', '一颗海星，粘在笼子上当装饰。', '满满一笼海带。大钳蟹藏在最底下，以为你看不见。',
          '一只玻璃瓶，里面装着半瓶海。')
+# ---- Kites ----
+KITE_TIME = 45  # seconds in the air
+MEADOW = (31, 0, 63, 16)  # cells; beyond them the kite comes down
+# ---- Doors of the homes: by day in turn, and at night ----
+DOORS = {
+    'tide_home_farm': (('「来啦来啦——哎，锅要糊了，你等等！」', '「苹果还没熟透呢，过两天再来。」', '门后面一阵小跑。有人小声说：「是客人，快藏好！」'),
+                       '「睡啦。明早鸡一叫就开门。」'),
+    'tide_home_stairs': (('楼上有人喊：「谁呀——」等走到楼下，已经忘了要干什么。', '「楼梯刚拖过，别进来，滑！」', '窗户开了一条缝，飘出来一段走调的歌。'),
+                         '「嘘。小的刚睡着。」'),
+    'tide_home_balcony': (('「衣服晾在阳台上，要是掉你头上了，帮我扔回来！」', '「门没锁，门卡住了。往外拉，不对，往里……算了。」', '里面咚的一声，又一声。「没事！在挪柜子！」'),
+                          '灯晃了一下。「风真大。……原来是敲门啊。」'),
+    'tide_home_boat': (('「当心低头！我家的门，是按船舱的高度做的。」', '「下雨不漏，刮风会响。住惯了就当有人吹口哨。」', '「出海去了——」明明有人在里面说话。'),
+                       '「涨潮了没有？没有？那我再睡会儿。」'),
+    'tide_home_attic': (('「别动！我在数船。……你不是船。那你可以动了。」', '「今天看见三条船！你是第四个。」', '「等我数完这一片海鸥，十一，十二……哎呀，又飞了。」'),
+                        '阁楼上还亮着。「有一颗星星动了。……哦，是渔船。」'),
+    'tide_home_pink': (('「门口的花随便闻，别摘，它们认得我。」', '「汪！」……「不是狗，是我学的。像不像？」', '「正好！汤咸不咸？」……「算了，我自己尝。……咸。」'),
+                       '「晚安——」屋里一共有三个声音。'),
+}
 # ---- Skipping stones ----
 SKIP_TIME = 2.4
 # ---- The scale ----
+ON_PLATE = 5
 WEIGHTS = ('{name}站上去，指针动都没动。旁边添上一条小鱼，平了。',
            '{name}加上你，正好等于一筐鱼、半筐虾，再搭一只靴子。',
            '{name}踩上去，指针转了一整圈，又回到零。秤吱了一声，像在叹气。')
@@ -38,9 +59,12 @@ LIGHT = {'pichu', 'igglybuff', 'togepi', 'hoppip', 'skiploom', 'jumpluff', 'gast
 
 
 def mate_near(f, i, s, reach=140):
-    """In solo play the companion joins in when she is close by."""
+    """In solo play the companion joins in when she is close by, and is seen at work too."""
     a, b = f.players
-    return f.solo and i == 0 and b['region'] == s['z'] and dist(a['pos'], b['pos']) < reach
+    near = f.solo and i == 0 and b['region'] == s['z'] and dist(a['pos'], b['pos']) < reach
+    if near and 'stand' in s:
+        f.hands[1] = s['id'], f.now
+    return near
 
 
 def launch(f, i, s):
@@ -55,33 +79,41 @@ def launch(f, i, s):
 
 
 def sail(f):
-    for key, boats in f.toys.items():
-        if SPOTS[key]['do'] != 'float':
-            continue
+    for key in ('tide_float',):
+        boats = f.toys.get(key, [])
         home = [q for q in boats if f.now >= q['at']+q['time']]
         for q in home:
             boats.remove(q)
+            f.toys.setdefault('tide_home', []).append(q)
+            q['landed'] = f.now
             i, rival = q['who'], q.get('beaten')
             other = next((o for o in boats if abs(o['at']-q['at']) < TOGETHER), None)
             if f.players[i]['region'] != SPOTS[key]['z']:
                 continue
             if other and abs(other['at']+other['time']-q['at']-q['time']) < TIE:
-                other['beaten'] = 'tie'
+                other['beaten'] = q['place'] = 'tie'
                 for n in (i, other['who']):
                     if f.players[n]['region'] == SPOTS[key]['z']:
                         f.notice(n, '两只一起冲下去的！谁也没输。')
             elif other:
                 other['beaten'] = 'lost'
+                q['place'] = 1
                 f.notice(i, '你的纸船先到海里！')
             elif rival == 'lost':
+                q['place'] = 2
                 f.notice(i, '你的纸船也到海里了，就慢了一点点。')
-            elif not rival:
+            elif rival == 'tie':
+                q['place'] = 'tie'
+            else:
                 f.notice(i, '纸船冲下水坝，漂进海里了。')
 
 
 def view_boats(f, row, s):
     row['boats'] = [[q['who'], round(f.now-q['at'], 2), round(q['time'], 2)]
                     for q in f.toys.get(s['id'], ())]
+    # Boats that have arrived bob in the sea for a while; the one who sent it sees how it went.
+    row['home'] = [[q['who'], round(f.now-q['landed'], 2), q.get('place', 0)]
+                   for q in f.toys.get('tide_home', ()) if f.now-q['landed'] < HOME_TIME]
 
 
 def coats(f):
@@ -181,12 +213,16 @@ def weigh(f, i, s):
     f.play_at[s['id']] = f.now
     form, name = f.players[i].get('lead'), f.treat_name(i)
     size = 2 if form in HEAVY else 0 if form in LIGHT else 1
-    f.toys[s['id']] = size
+    f.toys[s['id']] = dict(size=size, form=form, who=i)
     f.share(i, say(WEIGHTS[size], name=name))
 
 
 def view_scale(f, row, s):
-    row['n'] = f.toys.get(s['id'], 0)
+    on = f.toys.get(s['id'])
+    row['n'] = on['size'] if on else 0
+    # The partner stands on the plate meanwhile, and does not follow anybody.
+    if on and on['form'] and f.now-f.play_at.get(s['id'], -99) < ON_PLATE:
+        row['on'] = [on['who'], on['form']]
 
 
 def bell(f, i, s):
@@ -196,6 +232,46 @@ def bell(f, i, s):
             else '当——。码头的船都回了一声：嘟——。')
 
 
-HANDLERS.update(float=launch, paint=paint, pot=haul, skip=skip, weigh=weigh, bell=bell)
-VIEWS.update(float=view_boats, paint=view_paint, pot=view_pot, skip=view_skip, weigh=view_scale)
-TICKS.append(sail)
+def kite(f, i, s):
+    up = f.toys.setdefault(s['id'], {})
+    if i in up:
+        del up[i]
+        return f.notice(i, '线收回来了。风筝拍了拍灰，挂回架子上。')
+    f.play_at[s['id']] = f.now
+    up[i] = f.now
+    if mate_near(f, i, s):
+        up[1] = f.now
+    f.share(i, '两只风筝都上去了！跑起来，看谁的高。' if len(up) == 2 else '风一托，风筝就上去了。跑起来，它会飞得更高。')
+
+
+def wind(f):
+    """A kite comes down after a while, or when the one who holds it leaves the meadow."""
+    up, (x0, y0, x1, y1) = f.toys.get('tide_kite', {}), MEADOW
+    for i, since in list(up.items()):
+        p, z = f.players[i], SPOTS['tide_kite']['z']
+        x, y = p['pos'][0]//24, p['pos'][1]//24
+        if f.now-since > KITE_TIME or p['region'] != z or p.get('ride') or not (x0 <= x <= x1 and y0 <= y <= y1):
+            del up[i]
+            if p['region'] == z and not (f.solo and i):
+                f.notice(i, '风歇了，风筝晃晃悠悠地落下来，自己挂回了架子上。')
+
+
+def view_kites(f, row, s):
+    up = f.toys.get(s['id'], {})
+    row['kites'] = [[i, round(f.now-since, 2)] for i, since in up.items()]
+
+
+def knock(f, i, s):
+    day, night = DOORS[s['id']]
+    n = f.toys[s['id']] = f.toys.get(s['id'], -1)+1
+    f.play_at[s['id']] = f.now
+    f.share(i, night if f.life.night(f.now) else day[n % len(day)])
+
+
+def view_door(f, row, s):
+    row['n'] = f.toys.get(s['id'], 0) % 3
+
+
+HANDLERS.update(float=launch, paint=paint, pot=haul, skip=skip, weigh=weigh, bell=bell, kite=kite, knock=knock)
+VIEWS.update(float=view_boats, paint=view_paint, pot=view_pot, skip=view_skip, weigh=view_scale, kite=view_kites, knock=view_door)
+TICKS.extend((sail, wind))

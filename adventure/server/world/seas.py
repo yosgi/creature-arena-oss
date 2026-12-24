@@ -48,7 +48,7 @@ ARCHES = {
 }
 
 # Moored boats, swum around: (x, y of the waterline in pixels, half the width, half the depth).
-MOORED = {'tide_town': [(1064, 988, 50, 12), (754, 914, 28, 9), (1262, 922, 28, 9)]}
+MOORED = {'tide_town': [(1286, 974, 50, 12), (704, 950, 28, 9), (970, 964, 52, 12), (318, 950, 28, 9), (1262, 922, 28, 9)]}
 
 # Things to find in the water and on islets. Found once, and both players receive the item.
 # id, zone, cell, look, item, count, text, keepsake title (none: only the item)

@@ -56,6 +56,107 @@ msgid "一只玻璃瓶，里面装着半瓶海。"
 msgstr "A glass bottle, half full of sea."
 
 #: server/activities/tide_play.py
+msgid "来啦来啦——哎，锅要糊了，你等等！"
+msgstr "Coming, coming— oh, the pot’s burning! Hang on!"
+
+#: server/activities/tide_play.py
+msgid "苹果还没熟透呢，过两天再来。"
+msgstr "The apples aren’t quite ripe yet. Come back in a day or two."
+
+#: server/activities/tide_play.py
+msgid "门后面一阵小跑。有人小声说"
+msgstr "Little running steps behind the door. Someone whispers"
+
+#. said by 门后面一阵小跑。有人小声说
+#: server/activities/tide_play.py
+msgid "是客人，快藏好！"
+msgstr "It’s a visitor! Quick, hide!"
+
+#: server/activities/tide_play.py
+msgid "睡啦。明早鸡一叫就开门。"
+msgstr "We’re asleep. We open at first light."
+
+#: server/activities/tide_play.py
+msgid "楼上有人喊：「谁呀——」等走到楼下，已经忘了要干什么。"
+msgstr "Someone calls from upstairs, “Who is it?” By the bottom step, they’ve forgotten why they came down."
+
+#: server/activities/tide_play.py
+msgid "楼梯刚拖过，别进来，滑！"
+msgstr "I’ve just mopped the stairs. Stay out, it’s slippery!"
+
+#: server/activities/tide_play.py
+msgid "窗户开了一条缝，飘出来一段走调的歌。"
+msgstr "The window opens a crack, and a song drifts out, a little off key."
+
+#: server/activities/tide_play.py
+msgid "嘘。小的刚睡着。"
+msgstr "Shh. The little one has only just dropped off."
+
+#: server/activities/tide_play.py
+msgid "衣服晾在阳台上，要是掉你头上了，帮我扔回来！"
+msgstr "The washing’s on the balcony. If any lands on your head, throw it back up!"
+
+#: server/activities/tide_play.py
+msgid "门没锁，门卡住了。往外拉，不对，往里……算了。"
+msgstr "It’s not locked, it’s stuck. Pull. No, push… Never mind."
+
+#: server/activities/tide_play.py
+msgid "里面咚的一声，又一声。「没事！在挪柜子！」"
+msgstr "A thump inside, then another. “It’s fine! Just moving a cupboard!”"
+
+#: server/activities/tide_play.py
+msgid "灯晃了一下。「风真大。……原来是敲门啊。」"
+msgstr "The lamp sways. “What a wind… Oh. It was a knock.”"
+
+#: server/activities/tide_play.py
+msgid "当心低头！我家的门，是按船舱的高度做的。"
+msgstr "Mind your head! My door is as low as a ship’s."
+
+#: server/activities/tide_play.py
+msgid "下雨不漏，刮风会响。住惯了就当有人吹口哨。"
+msgstr "It never leaks, but it hums in the wind. You get used to it, like somebody whistling."
+
+#: server/activities/tide_play.py
+msgid "「出海去了——」明明有人在里面说话。"
+msgstr "“Gone to sea!” says somebody, quite clearly inside."
+
+#: server/activities/tide_play.py
+msgid "涨潮了没有？没有？那我再睡会儿。"
+msgstr "Is the tide in? No? Then I’ll sleep a bit more."
+
+#: server/activities/tide_play.py
+msgid "别动！我在数船。……你不是船。那你可以动了。"
+msgstr "Don’t move! I’m counting ships. …You’re not a ship. You can move."
+
+#: server/activities/tide_play.py
+msgid "今天看见三条船！你是第四个。"
+msgstr "Three ships today! You make four."
+
+#: server/activities/tide_play.py
+msgid "等我数完这一片海鸥，十一，十二……哎呀，又飞了。"
+msgstr "Let me finish counting these gulls. Eleven, twelve… oh, there they go again."
+
+#: server/activities/tide_play.py
+msgid "阁楼上还亮着。「有一颗星星动了。……哦，是渔船。」"
+msgstr "There’s still light in the attic. “One of the stars moved! …Oh. A fishing boat.”"
+
+#: server/activities/tide_play.py
+msgid "门口的花随便闻，别摘，它们认得我。"
+msgstr "Smell the flowers all you like, but don’t pick them. They know me."
+
+#: server/activities/tide_play.py
+msgid "「汪！」……「不是狗，是我学的。像不像？」"
+msgstr "“Woof!” … “Not a dog. That was me. Any good?”"
+
+#: server/activities/tide_play.py
+msgid "「正好！汤咸不咸？」……「算了，我自己尝。……咸。」"
+msgstr "“Just in time! Is the soup too salty?” … “Never mind, I’ll taste it. …Salty.”"
+
+#: server/activities/tide_play.py
+msgid "「晚安——」屋里一共有三个声音。"
+msgstr "“Good night!” There are three voices in there."
+
+#: server/activities/tide_play.py
 msgid "{name}站上去，指针动都没动。旁边添上一条小鱼，平了。"
 msgstr "{name} steps on, and the needle doesn’t move at all. Add one small fish, and it’s even."
 
@@ -134,3 +235,19 @@ msgstr "Dong. A light comes on out at sea and blinks twice. A ship has heard you
 #: server/activities/tide_play.py
 msgid "当——。码头的船都回了一声：嘟——。"
 msgstr "Dong. Every boat in the harbour answers: toot."
+
+#: server/activities/tide_play.py
+msgid "线收回来了。风筝拍了拍灰，挂回架子上。"
+msgstr "You wind in the line, dust the kite off and hang it back on the rack."
+
+#: server/activities/tide_play.py
+msgid "两只风筝都上去了！跑起来，看谁的高。"
+msgstr "Both kites are up! Run, and see whose goes higher."
+
+#: server/activities/tide_play.py
+msgid "风一托，风筝就上去了。跑起来，它会飞得更高。"
+msgstr "The wind takes it, and up it goes. Run, and it will climb higher."
+
+#: server/activities/tide_play.py
+msgid "风歇了，风筝晃晃悠悠地落下来，自己挂回了架子上。"
+msgstr "The wind drops. The kite comes swaying down and hooks itself back on the rack."
