@@ -85,8 +85,8 @@ export default {
   },
 }
 
-// Three lambs in the wattle pen. They race, they mob whoever takes the bottle, and at night they lie
-// in one heap.
+// Three lambs in the wattle pen. They race, they mob whoever takes the bottle, and at night they
+// lie side by side in their shelter.
 export const lambs = {
   forms: ['mareep'],
   draw(E) {
@@ -98,7 +98,7 @@ export const lambs = {
       // A race round the hay, then a pause to get their breath back.
       const q = (t * .055 + i * .012) % 1, run = clamp(q / .55), a = soft(run) * Math.PI * 4 + i * .35 + 1, k = run < 1 && run > 0
       let u = U(41) + Math.cos(a) * (64 + i * 7), v = V(38.4) + Math.sin(a) * (38 + i * 4), dx = -Math.sin(a), dy = Math.cos(a), walk = k, hop = k ? Math.abs(Math.sin(t * 9 + i * 1.3)) * 5 : 0
-      if (night) { u = U(39) + [0, 15, 7][i]; v = V(40) + [0, 1, 8][i]; walk = false; hop = 0 }
+      if (night) { u = U(45.3) + [0, 15, 32][i]; v = V(40) + [3, 6, 4][i]; walk = false; hop = 0 }
       else if (call < 30) {
         const x = U(45) + [-19, 0, 20][i], y = V(36) + [14, 21, 13][i], come = soft(clamp((call - i * .12) / 1.3)), back = soft(clamp((call - 14) / 4)), c = come * (1 - back)
         if (c > 0) { const moving = come < 1 || back > 0 && back < 1; dx = back ? u - x : x - u; dy = back ? v - y : y - v; u = mix(u, x, c); v = mix(v, y, c); if (moving) { walk = true; hop = Math.abs(Math.sin(t * 13 + i)) * 5 } else if (!back) { walk = false; dx = who[0] - u; dy = who[1] - v; u += Math.sin(t * 17 + i) * .8; hop = 0 } }

@@ -58,7 +58,7 @@ const props = {
       wattleFace(p, v === 3 ? -8 : -12, v === 4 ? 7 : 11, -14)
       for (const x of v === 3 ? [-9, 0, 9] : v === 4 ? [-9, 0, 7] : [-9, 0, 9]) p.post(x - 1, -17 - (x & 1), 3, 18, WOOD, .2)
       if (v === 1) tuft(p, 4, 0, 2)
-      if (v === 3 || v === 4) p.edge(); else for (let x = -12; x < 12; x++) p.set(x, 1, K(DARK)[0])
+      if (v === 3 || v === 4) p.edge(); else for (let x = -12; x < 12; x++) p.set(x, 1, K('#6d9246')[1])
       return
     }
     for (let y = v === 5 ? -22 : -38; y < -14; y++) for (let x = -2; x <= 2; x++) p.set(x, y, K('#a97c50')[clamp(4 - (x > 0 ? 1 : 0) - ((y + 60) % 3 === 2 ? 2 : 0), 0, 5)])
@@ -211,4 +211,4 @@ const props = {
   }],
 }
 export default props
-export const tall = { loneoak: [70, 140], stable: [84, 96], kitetree: [36, 92], willow: [42, 92], windpump: [22, 110], appletree: [28, 70], haycart: [44, 56], hayrack: [26, 50], leanto: [40, 50], windharp: [30, 56] }
+export const tall = { loneoak: [70, 140], stable: [72, 96], kitetree: [36, 92], willow: [42, 92], windpump: [22, 110], appletree: [28, 70], haycart: [44, 56], hayrack: [26, 50], leanto: [40, 50], windharp: [30, 56] }

@@ -40,7 +40,7 @@ export const live = {
     const sag = k => Math.sin(k * Math.PI) * 6, at = k => [x0 + (x1 - x0) * k, y + sag(k)]
     for (let i = 0; i < 12; i++) { const [a, b] = at(i / 12), [p, q] = at((i + 1) / 12); art.line(a, b, p, q, '#f1e4c4', 1) }
     if (!((wet || 0) > .3)) for (let i = 0; i < 22; i++) { const [x, b] = at(.07 + i * .0105), blow = gust(x, t), dx = Math.sin(t * 5 - i * .35) * blow * 3 + blow * 7, len = 21 - blow * 4 + Math.sin(t * 4 - i * .5) * blow * 2; art.line(x, b, x + dx * .5, b + len / 2, i % 6 < 3 ? '#c9574a' : '#f6e4c4', 1.6); art.line(x + dx * .5, b + len / 2, x + dx, b + len, i % 6 < 3 ? '#b14a40' : '#e6d0ac', 1.6) }
-    for (let i = 0; i < n; i++) { const [x, b] = at(.4 + i * .125), blow = gust(x, t), a = Math.sin(t * (2 + blow * 5) + i) * .15 + blow * .8, pop = i === n - 1 ? 1 + Math.max(0, .5 - fresh) : 1, p = x + Math.sin(a) * 11, q = b + Math.cos(a) * 11; art.line(x, b - 2, p, q - 4, '#c9b38a', 1); art.rect(x - 1, b - 2, 2, 4, '#a4623f'); tuft(art, p, q, 6 * pop); if (fresh < 3 && i === n - 1 && !(t * 3 % 2 < 1)) art.rect(p, q + 6 + (t * 20) % 14, 1, 3, '#8fd0f0') }
+    for (let i = 0; i < n; i++) { const [x, b] = at(.46 + i * .115), blow = gust(x, t), a = Math.sin(t * (2 + blow * 5) + i) * .15 + blow * .8, pop = i === n - 1 ? 1 + Math.max(0, .5 - fresh) : 1, p = x + Math.sin(a) * 11, q = b + Math.cos(a) * 11; art.line(x, b - 2, p, q - 4, '#c9b38a', 1); art.rect(x - 1, b - 2, 2, 4, '#a4623f'); tuft(art, p, q, 6 * pop); if (fresh < 3 && i === n - 1 && !(t * 3 % 2 < 1)) art.rect(p, q + 6 + (t * 20) % 14, 1, 3, '#8fd0f0') }
   },
   linepost() {},
   loneoak(E, u, v) {

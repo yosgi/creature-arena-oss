@@ -159,7 +159,7 @@ PROPS = [
     # ---- Lambs ----
     *wall('wattle', 37, 48, 33), *upright('wattle', 36, 33, 35), *rail(36, 36),
     *upright('wattle', 36, 41, 42), *wall('wattle', 36, 48, 43), *upright('wattle', 48, 34, 42, True),
-    ('bottles', 45, 35), ('trough', 38, 42),
+    ('bottles', 45, 35), ('trough', 38, 42), ('leanto', 45, 40),
     # ---- Herb garden and the straw bed of the old sheep ----
     *wall('wattle', 40, 47, 23), *upright('wattle', 48, 24, 26),
     ('herbbed', 41, 25, 0), ('herbbed', 44, 25, 1), ('herbtable', 41, 27), ('leanto', 45, 27),
@@ -188,7 +188,7 @@ DECALS = [
     ('hoofs', 2, 21, 62, 26), ('hoofs', 13, 26, 17, 34), ('hoofs', 29, 28, 34, 43), ('hoofs', 30, 3, 34, 20),
     ('cobbles', 21, 21, 35, 27), ('cobbles', 19, 10, 27, 11),
     ('cropped', 6, 30, 18, 42), ('cropped', 14, 16, 19, 21), ('cropped', 37, 34, 48, 42),
-    ('strawbed', 14, 16, 19, 21), ('strawbed', 43, 28, 48, 31), ('strawbed', 20, 31, 26, 32),
+    ('strawbed', 14, 16, 19, 21), ('strawbed', 43, 28, 48, 31), ('strawbed', 44, 40, 47, 41), ('strawbed', 20, 31, 26, 32),
     ('swaths', 3, 4, 13, 14), ('tracks', 20, 31, 29, 42),
     ('herbsoil', 41, 24, 46, 26), ('furrows', 53, 8, 59, 12), ('petals', 49, 4, 61, 16),
     ('daisies', 34, 5, 48, 14), ('daisies', 34, 16, 48, 20), ('daisies', 24, 13, 30, 14), ('daisies', 34, 30, 43, 32),
