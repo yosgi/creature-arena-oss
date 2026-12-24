@@ -7,7 +7,7 @@ from activities import map_play, tide_play
 from activities.life import HOUR
 from activities.map_play import SPOTS as PLAY
 from test_map_detail import Playing as Base
-from world import map_detail
+from world import map_detail, seas
 from world.maps import tide_town as town
 from world.places import SPOTS
 from world.regions import GATES, MAPS, PASSABLE, TOWN, center, clear, route
@@ -30,6 +30,11 @@ class Ground(unittest.TestCase):
                     self.assertEqual('#', ROWS[y][x], (x, y))
                 elif letter in 'cdqtpSB' and (x, y) not in taken and ROWS[y][x] != '#':
                     self.assertIn(ROWS[y][x], PASSABLE, (x, y))
+
+    def test_mounts_swim_around_moored_boats(self):
+        for u, v, w, h in seas.MOORED['tide_town']:
+            self.assertFalse(seas.floats(TOWN, (u, v)))
+            self.assertTrue(seas.floats(TOWN, (u, v+h+2)), (u, v))
 
     def test_every_door_and_exit_can_be_walked_to_from_the_square(self):
         for g in GATES[TOWN]:
