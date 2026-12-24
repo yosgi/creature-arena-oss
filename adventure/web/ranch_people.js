@@ -344,7 +344,7 @@ function ewe(art, c, s, u, v, near, t, now, ids, run) {
 }
 // The view goes along with him when he runs, for whoever stood beside him. A step of one's own
 // brings it back.
-export function camera(trip, me, cx, cy, pos, t) {
+export function camera(trip, me, cx, cy, pos, t, shared) {
   const run = trip?.ranch?.acts?.strap, C = cameras[me] || cameras[0]
   let goal = null
   // Somebody waves from afar: look at him while he does.
@@ -355,6 +355,9 @@ export function camera(trip, me, cx, cy, pos, t) {
     if (hypot(pos[0] - C.from[0], pos[1] - C.from[1]) > 14) C.on = false
     if (C.on && age > run.wait && age < end + 3.4) { const f = alongPath(run.path, (age - run.wait) * run.speed / TILE), last = run.path.at(-1); goal = f ? [f.x, f.y] : at(...last) }
   }
+  // Two halves of one picture turn away together or not at all.
+  C.wants = !!goal
+  if (shared && !cameras[1 - me]?.wants) goal = null
   const dt = clamp(t - C.t, 0, .1)
   C.t = t
   if (goal) [C.x, C.y] = goal
@@ -445,12 +448,14 @@ export function draw(art, c, objects, trip, view, me, t, ids, players) {
     else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, me, t, now, ids, acts.strap)])
     else if (WORK[s.id]) objects.push([v, () => atWork(art, c, s, u, v, me, t)])
     else if (s.id === 'farm_kid') kid(art, c, objects, s, u, v, me, t, now, trip, players)
-    else objects.push([v, () => kite(art, u - 14, v - 46 + sin(t * 2) * 1.5, t)])
+    else objects.push([v, () => { // caught by its string below the crown of the big tree
+      art.line(u + 22, v - 104, u + 30, v - 82 + sin(t * 2) * 1.5, '#f4f1e4', 1); kite(art, u + 30, v - 74 + sin(t * 2) * 1.5, t)
+    }])
   }
   const child = trip.spots.find(s => s.id === 'farm_kid')
   if (child?.bird && seen(...at(44, 16))) tiredBird(art, c, objects, child.bird, t, ids)
   if (acts.pay) coins(art, objects, acts.pay, now, players, 33 * TILE + 12, 29 * TILE + 12, false)
   if (acts.refund) coins(art, objects, acts.refund, now, players, 33 * TILE + 12, 29 * TILE + 12, true)
-  if (acts.kite) kiteDown(art, objects, { ...acts.kite, from: [57 * TILE - 2, 32 * TILE - 34] }, now, t, players)
+  if (acts.kite) kiteDown(art, objects, { ...acts.kite, from: [57 * TILE + 42, 32 * TILE - 62] }, now, t, players)
   if (trip.ranch.uneasy) uneasy(art, c, objects, me, t, now, ids)
 }

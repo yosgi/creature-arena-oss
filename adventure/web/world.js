@@ -370,7 +370,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor)[cx,cy]=bay.camera(s.scene.trip,me,cx,cy,t,!!(cut||clip))
   if(!indoor)[cx,cy]=north.camera(s.scene.trip,me,co?[me,1-me].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[me]],cx,cy,w,h,t)
   if(!indoor && !cut && !clip)[cx,cy]=asideCamera(s.scene.trip,me,cx,cy,t)
-  if(!indoor && !cut && !clip)[cx,cy]=ranchCamera(s.scene.trip,me,cx,cy,pos[me],t)
+  // On the couch the second player's half is clipped (cam.clip) and has to look the same way.
+  if(!indoor && !cut && (!clip || cam?.clip===true))[cx,cy]=ranchCamera(s.scene.trip,me,cx,cy,pos[me],t,!!cam?.split)
   // The canvas has 2 pixels per world pixel, so round the camera to half pixels for smoother
   // scrolling.
   const snap=v=>Math.round(v*2)/2
