@@ -42,7 +42,7 @@ export function lift(people, speaker, boxes) {
 // The box as it is taken into account: the highest it has been in this talk, or the picture would
 // nod with every longer or shorter line, and for a moment longer, until the next one opens.
 const STAY = .35
-function heldBoxes(s, t, boxes) {
+export function heldBoxes(s, t, boxes) {
   if (boxes.length) {
     const old = s.boxes?.length === boxes.length ? s.boxes : boxes
     s.boxes = boxes.map((b, i) => [b[0], Math.min(b[1], old[i][1]), b[2], b[3]])

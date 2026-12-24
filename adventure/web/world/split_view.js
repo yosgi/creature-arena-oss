@@ -5,7 +5,7 @@
 // between the two trainers, wherever that has put them, and never through one. Whoever or whatever a
 // trainer talks to or handles (subjects.js) stays whole in the same half, as far as it fits.
 import { halfPlane, parted, seamShown } from './camera.js'
-import { aimed, BODY, GAP, glide, shift } from './free_room.js'
+import { aimed, BODY, GAP, glide, heldBoxes, shift } from './free_room.js'
 import { mainPart, union } from './subjects.js'
 
 const PAD = 7 // world pixels between a trainer and the line
@@ -62,7 +62,7 @@ export function lineOffset(bodies, ux, uy, w, h) {
 
 // While a box or a window lies where one of the trainers would be, the halves stand upright beside each
 // other, on the sides of the players' panels. They stay so until it is closed.
-const upright = { k: 0, on: false, t: -1e9, hit: null, open: -1e9 }
+const upright = { k: 0, on: false, t: -1e9, hit: null, open: -1e9 }, lying = {}
 function turned(t, open, hit) {
   const u = upright, dt = t - u.t, away = dt < 0 || dt > 1
   u.t = t
@@ -100,6 +100,8 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   const open = can && bodies && (boxes.length || windows.length)
   const hit = open && seats.some(i => boxes.some(b => overlap(body(goal, i), b)) || windows.some(q => q.seat !== i && overlap(body(goal, i), [q.rect[0] - BESIDE, q.rect[1], q.rect[2] + BESIDE, q.rect[3]]))
     || k > .5 && lineOffset(seats.map(n => body(goal, n)), ux, uy, w, h).room < 2 * PAD)
+  // The next line may be shorter or come a moment later: the upright halves keep to the box as it was.
+  const over = heldBoxes(lying, t, boxes)
   const company = things.some(q => q.length) && bodies
   // The trainer and their company in the world.
   const group = (i, main) => union([bodyAt(people[i].at, people[i]), ...things[i].map(q => (main ? mainPart(q, people[i].at) : q.box))])
@@ -122,23 +124,26 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   }
   function topBeside(side) {
     const l = side * w / 2, r = l + w / 2
-    return Math.min(h, ...boxes.filter(b => b[2] > l && b[0] < r && b[1] > h * .25).map(b => b[1]))
+    return Math.min(h, ...over.filter(b => b[2] > l && b[0] < r && b[1] > h * .25).map(b => b[1]))
   }
+  // The place of the trainer in an upright half glides, so that nothing jumps when the line, the box or the
+  // speaker changes; once all is closed it stays while the halves turn back.
   function beside(i, side) {
+    const l = side * w / 2, r = l + w / 2, [x, y] = people[i].at
+    const [u, v] = glide('side' + i, t, open ? placeBeside(i, side) : aimed('side' + i)), [a, b] = corner(x - u, y - v, h)
+    return [clamp(a, x - r + SIDE, x - l - SIDE), b]
+  }
+  function placeBeside(i, side) {
     const l = side * w / 2, r = l + w / 2, [x, y] = people[i].at, up = BODY.up + (people[i].up || 0)
     const top = topBeside(side)
     if (company && things[i].length) {
       const full = group(i, 0), g = moved(fitsBeside(full, top) ? full : group(i, 1), [-x, -y])
-      const u = clamp((l + r - g[0] - g[2]) / 2, l + SIDE, r - SIDE), v = Math.max(up + GAP, Math.min(Math.max(h * .55, GAP - g[1]), top - GAP - g[3]))
-      const [a, b] = corner(x - u, y - v, h)
-      return [clamp(a, x - r + SIDE, x - l - SIDE), b]
+      return [clamp((l + r - g[0] - g[2]) / 2, l + SIDE, r - SIDE), Math.max(up + GAP, Math.min(Math.max(h * .55, GAP - g[1]), top - GAP - g[3]))]
     }
     const q = speakers[i], near = q && Math.abs(q[0] - x) < w / 4 && Math.abs(q[1] - y) < 80 ? q : null
     const lower = near ? Math.max(0, near[1] - y) : 0, higher = near ? Math.max(0, y - near[1]) : 0
-    const v = Math.max(up + GAP, Math.min(Math.max(h * .55, up + higher + GAP), top - BODY.down - GAP - lower))
-    const u = near ? clamp((l + r) / 2 - (near[0] - x) / 2, l + SIDE, r - SIDE) : (l + r) / 2
-    const [a, b] = corner(x - u, y - v, h)
-    return [clamp(a, x - r + SIDE, x - l - SIDE), b]
+    return [near ? clamp((l + r) / 2 - (near[0] - x) / 2, l + SIDE, r - SIDE) : (l + r) / 2,
+      Math.max(up + GAP, Math.min(Math.max(h * .55, up + higher + GAP), top - BODY.down - GAP - lower))]
   }
   const same = Math.hypot(out[0][0] - out[1][0], out[0][1] - out[1][1]) < .01
   // The line leaves the company alone too; it glides there when a talk begins, always between the trainers.

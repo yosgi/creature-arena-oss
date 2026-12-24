@@ -82,6 +82,44 @@ class Boxes(unittest.TestCase):
         self.assertEqual([True, True], got)
 
 
+class Steady(unittest.TestCase):
+    """While the halves stand upright, nothing jumps: neither with the next line nor when all is closed."""
+    STEP = ARRANGE+"""
+      const TWO=[[700,300],[720,700]], tall=y=>[[45,y,435,264]], who=(x,y)=>({box:[x-24,y-46,x+24,y+8],face:0})
+      let old=null
+      // The largest step of a camera in one frame, and the one in the first frame.
+      const steps=(more,frames=70)=>{ let most=0, first=null
+        for(let n=0;n<frames;n++){ const o=look(...TWO,{right:1,...more},1)
+          const d=old?Math.max(...o.at.map((a,i)=>Math.hypot(a[0]-old.at[i][0],a[1]-old.at[i][1]))):0
+          first??=d; most=Math.max(most,d); old=o }
+        return [first,most] }
+    """
+
+    def test_lines_speakers_and_gaps(self):
+        got = node(self.STEP+"""
+          const res={}
+          for(const [kind,talk] of [['speaker',q=>({speakers:[null,q]})],['thing',q=>({things:[[],[who(...q)]]})]]) {
+            const at=[770,700], go=(name,more,frames)=>res[kind+' '+name]=steps(more,frames)
+            steps({},90); steps({boxes:tall(150),...talk(at)},120)
+            go('higher box',{boxes:tall(130),...talk(at)}); go('lower box',{boxes:tall(150),...talk(at)})
+            go('other side',{boxes:tall(150),...talk([665,700])}); go('nobody',{boxes:tall(150)}); go('back',{boxes:tall(150),...talk(at)})
+            go('gap',{},6); go('next box',{boxes:tall(150),...talk(at)}); go('two boxes',{boxes:[...tall(150),[45,20,200,40]],...talk(at)})
+            go('closed',{},100); go('at once again',{boxes:tall(150),...talk([665,700])},100) }
+          out(res)""")
+        for name, (first, most) in got.items():
+            with self.subTest(name):
+                self.assertLess(first, 2.5)
+                # The turn of the halves itself is the fastest: half a second for the whole way.
+                self.assertLess(most, 15 if 'closed' in name or 'again' in name else 8)
+
+    def test_a_short_gap_and_a_shorter_line_move_nothing(self):
+        got = node(self.STEP+"""
+          const talk={speakers:[null,[770,700]]}
+          steps({boxes:tall(130),...talk},150)
+          out([steps({boxes:tall(150),...talk}),steps({},6),steps({boxes:tall(130),...talk})].flat().map(v=>+v.toFixed(2)))""")
+        self.assertLess(max(got), .3)
+
+
 class Windows(unittest.TestCase):
     def test_a_window_of_one_leaves_the_other_ones_picture_free(self):
         """right: whose panels, and so whose window, are on the right."""
