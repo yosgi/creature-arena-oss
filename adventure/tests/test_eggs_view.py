@@ -99,6 +99,20 @@ class View(unittest.TestCase):
         known = {egg.id+'.'+part for egg in table for part in (*egg.props, *egg.takes)}
         self.assertLessEqual({*drawn, *pictures}, known, 'drawings of no egg')
 
+    def test_the_server_knows_the_names_the_browser_can_draw(self):
+        from stories import egg_names, eggs
+        kinds, drawn, people, outfits = node(CANVAS + '''
+          console.log(JSON.stringify([P.KINDS,Object.keys(I.all("eggs")),T.PEOPLE.length,Object.keys(T.OUTFIT_LOOKS)]))''',
+                                             'P=map_props.js I=maps/index.js T=trainer_art.js')
+        self.assertEqual([], [kind for kind in kinds if not egg_names.pictured(kind)])
+        self.assertEqual([], [key for key in drawn if not egg_names.drawn(*key.split('.'))])
+        self.assertEqual((people, set(outfits)), (egg_names.looks(), egg_names.outfits()))
+        for word in 'lit cold raw done open out wet broken constructor nonsense'.split():
+            self.assertEqual(word in kinds, egg_names.pictured(word), word)
+        page = (WEB / 'field/egg_page.js').read_text(encoding='utf-8')
+        table = lambda name: set(re.findall(r'(\w+): \[', re.search(r'const %s = \{(.*?)^\}' % name, page, re.S | re.M)[1]))
+        self.assertEqual((table('SKY'), table('GROUND')), (set(eggs.SKIES), {*eggs.GROUNDS}-{''}))
+
     def test_a_person_of_a_place_keeps_its_size(self):
         got = node('''
           const b=n=>({width:n,height:n/2})
@@ -149,6 +163,50 @@ class View(unittest.TestCase):
           console.log(JSON.stringify([top,!!below,usual,boxes.every(([a])=>a>75)]))''' % json.dumps(text), 'B=world/bond.js')
         self.assertGreater(got[0], 75)
         self.assertEqual([True, [50, 64], True], got[1:])
+
+    def test_a_bubble_moves_aside_for_the_buttons_of_the_page(self):
+        got = node('''
+          const view={x:0,y:0,w:300,h:260}, hits=([l,t],w,h,rows)=>rows.some(([a,b,c,d])=>l<c&&l+w>a&&t<d&&t+h>b)
+          const coins=[210,60,296,84], ball=[230,90,296,120], out=[]
+          const say=(...q)=>{const at=B.placeBubble(...q), [,,w,h]=q; out.push([at[0],at[1],!!at[2],hits(at,w,h,q[7]||[])])}
+          say(150,40,170,40,0,view,75,[coins,ball])   // below the speaker, whose line ran under both
+          say(150,140,120,40,0,view,175,[[190,80,260,110]])  // above, slides to the left
+          say(150,140,120,40,0,view,175,[[0,70,300,120]])   // no room above: goes below
+          say(150,140,120,40,0,view,175,[[0,0,300,260]])   // nowhere is free
+          say(150,140,120,40,0,view,175,[])
+          console.log(JSON.stringify(out))''', 'B=world/bond.js')
+        low, slides, under, nowhere, usual = got
+        self.assertEqual([True, False], low[2:])
+        self.assertTrue(low[0]+9 <= 150 <= low[0]+170-9, 'the tail still points at the speaker')
+        self.assertEqual([94, False, False], slides[1:])
+        self.assertTrue(slides[0]+9 <= 150 <= slides[0]+120-9)
+        self.assertEqual([185, True, False], under[1:])
+        self.assertEqual([usual[:2], [90, 94]], [nowhere[:2], usual[:2]])
+
+    def test_a_caption_moves_aside_for_the_buttons_and_the_people(self):
+        got = node(CANVAS + '''
+          const view={x:0,y:0,w:195,h:422}, stick=[8,330,80,402], keys=[110,320,190,410]
+          const free=E.placeCaption(97,340,130,40,view,[stick,keys]), usual=E.placeCaption(97,340,130,40,view,[])
+          const boxes=[], g=c(); g.roundRect=(x,y,w,h)=>boxes.push([x,y,x+w,y+h])
+          const cast={a:{at:[97,300]}}, s={scene:{trip:{eggs:{scene:{id:1,cast,says:[[1,'','它把尾巴尖凑过去，火就着了。',0]]}}}}}
+          L.begin(0,0,view,9,[stick,keys])
+          E.draw(art,g,s,{me:0,ids:{},view,t:9,big:true,leads:[],pos:[],followers:[],heads:[]})
+          console.log(JSON.stringify([free,usual,boxes]))''', 'L=world/labels.js')
+        free, usual, boxes = got
+        self.assertEqual([32, 340], usual)
+        self.assertLessEqual(free[1]+40, 320)
+        (l, t, r, b), = boxes
+        for x0, y0, x1, y1 in ([8, 330, 80, 402], [110, 320, 190, 410], [85, 276, 109, 302]):
+            self.assertFalse(l < x1 and r > x0 and t < y1 and b > y0)
+
+    def test_the_couch_page_says_where_the_buttons_of_both_seats_are(self):
+        couch = (WEB / 'couch.js').read_text(encoding='utf-8')
+        self.assertIn('controls: buttonsOf(apis, innerWidth)', couch)
+        self.assertIn('controls: buttonsOf([apis[i]], r.width)', couch)
+        rule = re.search(r'const buttonsOf = (.*?)\n  const seats', couch, re.S)[1]
+        got = node('const guard=f=>f(), buttonsOf=%s, seat={hud:()=>[[100,20,40,10]]};'
+                   'console.log(JSON.stringify(buttonsOf([seat,null,seat],400)({x:50,y:60,w:200,h:100})))' % rule)
+        self.assertEqual([[100, 70, 120, 75]]*2, got)
 
     def test_an_invitation_of_the_friend_keeps_the_small_key(self):
         got = node('''

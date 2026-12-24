@@ -108,13 +108,15 @@ function kite(art, x, y, n, tilt, s = 1) {
   art.line(...q(0, -15), ...q(0, 18), '#fff3d8', 1); art.line(...q(-11, -3), ...q(11, -3), '#fff3d8', 1)
 }
 // The kites stand high in the wind. The strings leave the hands upwards, clear of both faces.
-function kites({ art, t, rest, objects, wet = 0, c }) {
+function kites({ art, t, rest, objects, wet = 0, c, keep }) {
   const hands = rest.filter(r => r?.[5] === 'mead_kite')
   hands.forEach((r, n) => {
     const color = r[0] > hands[1 - n]?.[0] || !hands[1 - n] && r[0] > 210 ? 1 : 0, together = hands.length > 1
     const [x, y] = [r[0] + (color ? 9 : -9), r[1] - 16], k = t * .8 + color * Math.PI
     // Two kites circle around each other; one alone draws slow eights.
     const u = r[0] + 122 + (together ? Math.cos(k) * 30 : Math.sin(k) * 40), v = r[1] - 50 + (together ? Math.sin(k) * 13 : Math.sin(k * 2) * 9) + wet * 12
+    // Where the two circle, so that no text jumps out of their way every second.
+    keep?.([r[0] + 66, r[1] - 82, r[0] + 176, r[1] - 18])
     objects.push([1e5, () => {
       c.save(); c.strokeStyle = '#fff8e6cc'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + (color ? 14 : -2), y - 62, u, v); c.stroke(); c.restore()
       for (let i = 1; i < 9; i++) { const a = u - 4 - i * 4 + Math.sin(t * 5 - i * .7) * 3, b = v + 14 + i * 5; art.rect(a, b, 3, 3, '#fff3d8'); if (i % 2) art.rect(a - 3, b, 9, 3, color ? '#edb83c' : '#4faf8f') }
@@ -126,7 +128,7 @@ function kites({ art, t, rest, objects, wet = 0, c }) {
 // Pinwheels along the road, one for every time somebody planted one. The wind carries a new one to
 // its place; then all turn one after the other, and so they do when somebody runs past.
 const spins = []
-function pins({ c, t, row, look, people, objects, view, art, wet = 0 }) {
+function pins({ c, t, row, look, people, objects, view, art, keep, wet = 0 }) {
   const { n, ago } = drawn(row('mead_pins')), spots = look.decals?.find(d => d[0] === 'pins')?.[5] || [], barrel = look.things?.find(q => q[0] === 'pinrow')
   spots.slice(0, n).forEach(([a, b], i) => {
     const x = a * T + 12, y = b * T + 16
@@ -136,6 +138,7 @@ function pins({ c, t, row, look, people, objects, view, art, wet = 0 }) {
     spin.v = (spin.v ?? 2) + ((2 + wind(x, y, t, wet) * 9 + wave * 26 + close * 26) - (spin.v ?? 2)) * Math.min(1, dt * (close ? 9 : 1.6)); spin.a += spin.v * dt
     const f = Math.floor(spin.a * 1.5) % 6, k = i === n - 1 && barrel ? clamp(ago / .8, 0, 1) : 1, from = barrel ? at(barrel[1], barrel[2]) : [x, y]
     const u = from[0] + (x - from[0]) * k, w = from[1] - 16 + (y - from[1] + 16) * k, lift = Math.sin(k * Math.PI) * 46
+    if (ago < 6) keep?.([x - 14, y - 46, x + 14, y])  // everybody looks at the row now
     objects.push([k < 1 ? 1e5 : y, () => { if (k < 1) art.oval(u, w, 5, 2, '#1b2a2c33'); stamped(c, sprite('pin' + i % 4 + f, t, pinwheel(COLORS[i % 4], f)), u, w - lift) }])
   })
 }
@@ -204,10 +207,11 @@ export const oddishBed = (x, y) => ({ forms: ['oddish'], draw(E) {
   }
 } })
 // The bees write a large 8 beside their boxes when somebody listens, one after the other.
-function bees({ art, t, row, objects, look, dark, wet = 0 }) {
+function bees({ art, t, row, objects, look, dark, keep, wet = 0 }) {
   const ago = row('mead_bees')?.ago ?? 99, hives = (look.things || []).filter(q => q[0] === 'hive')
   if (ago > 9 || dark > .5 || wet > .3 || hives.length < 2) return
   const [u, v] = at(hives[1][1], hives[1][2]), s = clamp(Math.min(ago * .9, (9 - ago) * .9), 0, 1), gone = 1 - s * s * (3 - 2 * s)
+  keep?.([u + 24, v - 104, u + 70, v - 44])
   objects.push([1e5 - 2, () => { for (let i = 0; i < 44; i++) {
     const a = t * .7 + i / 44 * TAU, big = Math.cos(a) > 0 ? 17 : 14, home = hives[i % hives.length], [hu, hv] = at(home[1], home[2])
     const x = u + 46 + Math.sin(a * 2) * big, y = v - 74 - Math.cos(a) * 25 + Math.sin(t * 9 + i) * .7, x1 = x + (hu - x) * gone, y1 = y + (hv - 18 - y) * gone

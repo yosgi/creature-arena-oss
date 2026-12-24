@@ -2,11 +2,13 @@
 // server/world/maps/<zone>.py. The files run in the page and in terrain_worker.js: no document or
 // window while loading. Every part is optional:
 //   props     { kind: [width, height, origin x, origin y, (p, v) => paint] }, p is a Pix (pix.js)
-//   houses    { kind: { paint: as in props, tall: [half width, height], lamps, plate: [height of
+//   houses    { kind: { paint: as in props, lamps, plate: [height of
 //               the name over the doorstep, 'red' | 'blue' | 'green' | 'slate'] or null when the
 //               name is painted on, live } }; the kind is given in zones.ROOM_TABLE
 //   live      { kind: (environment, x, ground y, state, variant) => draw what moves on the prop }
-//   tall      { kind: [half width, height] }: fades while someone is behind it
+//   free      { kind: [left, top, right, bottom] }: around the ground point, the part of a thing that
+//               no label or bubble may cover while it is in use, such as the dial of a scale
+//               (without an entry: all of a thing up to 76 x 92)
 //   front     { kind: [other prop, how much later it is drawn] }: covers someone sitting in it
 //   boulders  { obstacle id: { size: [width, height, origin x, origin y], around, paint: (p, turn) => … }:
 //             what a boulder to push looks like here; `around` pixels are one turn (0 to 1)

@@ -36,7 +36,7 @@ SHY_RADIUS = 73  # shy: flees when a player who is not sneaking comes this close
 SHY_RADIUS_MIST = 42
 SIGHT = 120  # sight of an aggressive one (75 in mist)
 SIGHT_MIST = 75
-TELEGRAPH = .6  # length of the warning before a charge
+TELEGRAPH = .9  # length of the warning before a charge
 CHARGE_MAX = 2.4  # longest charge, then it gives up and goes home
 # slower than running, so a player can get away; faster than sneaking, but sneaking makes it give
 # up

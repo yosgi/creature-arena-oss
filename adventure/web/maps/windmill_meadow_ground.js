@@ -203,7 +203,7 @@ export const GROUND = {
       if (m < -3 && m > -15 && q.n(k) < .6) flower(r, x + a, y + b, k % 4 === 3 ? '#5f86dc' : k % 2 ? '#e2452f' : '#f0603f', '#3a2438', k % 4 === 3 ? 0 : 1)
     }
   },
-  // Tufts and reeds along every shore.
+  // Reeds along every shore; the bank itself is painted by shores.js.
   banks(r, x, y, q) {
     if (q.rows[q.y][q.x] !== '.') return
     for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if ('~'.includes(q.rows[q.y + j]?.[q.x + i] ?? '.')) for (let k = 0; k < 24; k += 2) {

@@ -113,7 +113,7 @@ export function milling(t) {
   return works.turn = (works.turn || 0) + works.speed * dt
 }
 export const MILL = {
-  paint: mill, tall: [44, 168], plate: [52, 'red'],
+  paint: mill, plate: [52, 'red'],
   lamps: [[-20, -30, 58, '#ffd08a'], [-17, -96, 40, LIT], [17, -84, 40, LIT], [-34, -29, 36, LIT], [34, -29, 36, LIT]],
   live({ art, c, t, dark }, u, v) {
     const pull = rope.ago(t), turn = milling(t)

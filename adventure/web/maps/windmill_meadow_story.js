@@ -3,7 +3,8 @@
 // the spots with `mead` (server/stories/meadow.py) in server time, so both trainers and every
 // camera see the same moment. World coordinates, 24 px per cell.
 import { oneScreen, playsHere } from '../world/ear.js'
-import { placeBubble, rowsOf } from '../world/bond.js'
+import { bubble } from '../world/bond.js'
+import { keepFree } from '../world/labels.js'
 import { drawEmote, EMOTES } from '../emotes.js'
 import { tr } from '../i18n.js'
 import { markedLook } from '../face_marks.js'
@@ -285,6 +286,8 @@ const CRUMBS = Array.from({ length: 34 }, (_, k) => {
 // ---- Called by world.js ----
 export const owns = spot => !!spot.mead && spot.mead !== 'flute'
 let last = null
+// What no hint, bubble or text box may cover: its face and its belly.
+export const bodyOf = ({ x, y, lying }) => lying ? [[x - 100, y - 74, x - 42, y - 8, 3], [x - 42, y - 74, x + 72, y - 8]] : [[x - 34, y - 118, x + 34, y - 62, 3], [x - 46, y - 62, x + 46, y - 6]]
 // Everything on the ground. art marks the speaker while someone talks.
 export function draw(art, c, objects, trip, view, pos, t) {
   last = null
@@ -312,6 +315,7 @@ export function draw(art, c, objects, trip, view, pos, t) {
   const o = pose(m, now)
   last = { ...last, big: o, now, m }
   if (!near(o.x, o.y, 150)) return
+  bodyOf(o).forEach(keepFree)
   objects.push([o.y - (o.lying ? 9 : 0), () => {
     if (o.asleep && m.nap === 'lullaby') for (let k = 0; k < 6; k++) flower(art, o.x - 40 + k * 17, o.y - 20 - k % 2 * 14)
     snorlax(c, art, m, o, now)
@@ -407,25 +411,8 @@ export function overlay(art, c, s, view, pos, t) {
     const spot = s.scene.trip.spots.find(p => p.id === who)
     const at = who === 'A' || who === 'B' ? pos[who === 'B' ? 1 : 0] : who === 'snorlax' ? last?.big && [last.big.x - 50, last.big.y - 34]
       : who === 'xiaosui' ? last?.cart?.[2] ? last.cart : walker && [px(walker[3]), px(walker[4])] : spot && [spot.px ?? px(spot.x), spot.py ?? px(spot.y)]
-    if (at && at[0] > view.x - 20 && at[0] < view.x + view.w + 20 && at[1] > view.y - 10 && at[1] < view.y + view.h + 40) say(c, at[0], at[1] - 34, text, view, big ? 12.5 : 9.5, age, who === 'snorlax' ? null : last?.big)
+    if (at && at[0] > view.x - 20 && at[0] < view.x + view.w + 20 && at[1] > view.y - 10 && at[1] < view.y + view.h + 40) bubble(c, at[0], at[1] - 34, text, 0, view, big ? 12.5 : 9.5, age, '#fffaf0', who === 'snorlax' ? undefined : at[1])
   }
-}
-// A bubble that would cover the face or the belly of Snorlax slides off to the side of its speaker.
-export function beside(left, top, w, h, x, big, view) {
-  if (!big) return left
-  const a = big.x - (big.lying ? 100 : 46), b = big.x + (big.lying ? 72 : 46), high = big.y - (big.lying ? 74 : 118)
-  if (left > b || left + w < a || top > big.y || top + h < high) return left
-  const to = x < big.x ? a - w - 5 : b + 5
-  return to < view.x + 4 || to + w > view.x + view.w - 4 ? left : to
-}
-function say(c, x, y, text, view, size, age, big) {
-  const { rows, w: wide } = rowsOf(c, text, size, size * 13), step = Math.round(size * 1.35), w = Math.ceil(wide) + 14, h = rows.length * step + 8
-  const [near, top] = placeBubble(x, y, w, h, 0, view), left = beside(near, top, w, h, x, big, view), tail = clamp(x, left + 9, left + w - 9), k = clamp(age / .14, .2, 1)
-  c.save(); c.globalAlpha = k; c.fillStyle = INK
-  c.beginPath(); c.roundRect(left - 1.3, top - 1.3, w + 2.6, h + 2.6, 7); c.fill(); c.beginPath(); c.moveTo(tail - 6, top + h); c.lineTo(tail + 6, top + h); c.lineTo(tail, top + h + 7.5); c.fill()
-  c.fillStyle = '#fffaf0'; c.beginPath(); c.roundRect(left, top, w, h, 6); c.fill(); c.beginPath(); c.moveTo(tail - 4, top + h - 1); c.lineTo(tail + 4, top + h - 1); c.lineTo(tail, top + h + 5); c.fill()
-  c.fillStyle = INK; c.font = '600 ' + size + 'px system-ui'; c.textAlign = 'left'; c.textBaseline = 'middle'
-  rows.forEach((row, i) => c.fillText(row, left + 7, top + 4.5 + step * (i + .5))); c.restore()
 }
 
 // ---- Sounds: short existing cues, only for the nearest seat ----

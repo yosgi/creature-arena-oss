@@ -90,6 +90,15 @@ class Shape(unittest.TestCase):
         for cell in ((40, 12), (42, 12), (33, 36), (56, 34), (57, 34), (56, 33), (57, 33), (3, 35), (5, 35)):
             self.assertNotIn(ROWS[cell[1]][cell[0]], PASSABLE, cell)
 
+    def test_the_water_below_the_gate_runs_between_straight_walls(self):
+        script = '''
+          const T=await import(%s),m=T.buildModel(%s,%s),left=new Set(),right=new Set()
+          for(let k=2;k<22;k++) { const row=m.water(41,12).subarray(k*24,k*24+24); left.add(row.findIndex(v=>v>=0)); right.add(row.findLastIndex(v=>v>=0)) }
+          console.log(JSON.stringify([[...left],[...right]]))''' % (json.dumps((WEB/'terrain.js').as_uri()), json.dumps(ROWS), json.dumps(D.look('windmill_meadow')))
+        left, right = json.loads(subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, check=True).stdout)
+        for side in (left, right):
+            self.assertLessEqual(max(side)-min(side), 2, side)
+
 
 class Grain(unittest.TestCase):
     def test_it_opens_behind_people_and_rises_again(self):
@@ -192,6 +201,28 @@ class Things(unittest.TestCase):
                     self.f.unstick()
                     a, b = (int(v//24) for v in self.f.players[0]['pos'])
                     self.assertIn(MAPS[self.f.players[0]['region']]['rows'][b][a], PASSABLE, (x, y))
+
+    def test_a_hint_leaves_the_thing_in_use_free(self):
+        """The things are found by where the hint is offered (map_detail.js thingAt)."""
+        want = dict(mead_swing='oak', mead_hay='rick', mead_kite='kitebench', mead_sluice='sluice', mead_rope='millrope',
+                    mead_bees='hive', mead_crow='strawman', mead_pins='pinrow', mead_sheaf='stook')
+        cells = [[want[p['id']], p['at'][0]+d, p['at'][1]] for p in W.PLAY if p['id'] in want
+                 for d in range(p['wide'][0], p['wide'][1]+1)]
+        script = '''
+          globalThis.ImageData=class{};globalThis.document={documentElement:{classList:{contains:()=>false}},createElement:()=>({getContext:()=>({putImageData(){}})})}
+          const url=%s,D=await import(url+'map_detail.js'),L=await import(url+'world/labels.js'),{propSprite}=await import(url+'map_props.js')
+          const look={things:%s},c={measureText:s=>({width:s.length*8})},out=[]
+          for(const [kind,,,v=0] of look.things) D.baked(kind+':'+v,propSprite(kind,v))
+          for(const [kind,i,j] of %s) {
+            const x=i*24+12,y=j*24+12,thing=D.thingAt(look,x,y-15),mine=look.things.filter(q=>q[0]===kind).some(q=>Math.abs(q[2]*24+21-thing.y)<1&&Math.abs(q[1]*24+12-x)<100)
+            L.begin(0,0,{x:x-300,y:y-200,w:640,h:360},out.length*9,[]);L.person(x,y,0,14).forEach(L.keepFree);L.keepFree(thing.free)
+            L.placeHints(c,[{text:'F 试一试\\n好大的窝呀',x,y,up:0,tag:true,color:'#fff'},null],9)
+            const h=L.taken().at(-1),f=thing.free
+            out.push([kind,i,mine,!!f&&h[0]<f[2]&&h[2]>f[0]&&h[1]<f[3]&&h[3]>f[1]])
+          }
+          console.log(JSON.stringify(out))''' % (json.dumps(WEB.as_uri()+'/'), json.dumps(W.PROPS), json.dumps(cells))
+        got = json.loads(subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual([[k, x, True, False] for k, x, _ in cells], got)
 
 
 del Playing  # its own cases run in test_map_detail
