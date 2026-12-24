@@ -58,11 +58,11 @@ export function prepare(look, worker, buildings = []) {
 }
 const put = (c, p, u, v) => p && c.drawImage(p.canvas, Math.round(u - p.ax), Math.round(v - p.ay))
 
-// Lamps lit at night in this region, for fx.lighting: [dx, dy, radius, colour], or a list of them.
-const LAMPS = { beacon: [0, -42, 74, '#ffd98a'], lantern: [0, -26, 48, '#ffd08a'], campfire: [0, -8, 88, '#ffae5c'], treehouse: [12, -98, 60, '#ffe39a'], pavilion: [48, -34, 74, '#ffd9a0'],
+// Lamps lit at night in this region, for fx.lighting: [dx, dy, radius, colour, glow], or a list of them. glow: less than 1 where a flame is painted.
+const LAMPS = { beacon: [0, -42, 74, '#ffd98a'], lantern: [0, -26, 48, '#ffd08a'], campfire: [0, -8, 88, '#ffae5c', .4], treehouse: [12, -98, 60, '#ffe39a'], pavilion: [48, -34, 74, '#ffd9a0'],
   bigcrystal: [12, -34, 70, '#b9b4ff'], crystal: [0, -14, 34, '#b9b4ff'], chime: [0, -16, 24, '#e2c8ff'], stall: [24, -36, 46, '#ffdf9a'], mushroom: [0, -14, 22, '#ffd6b8'], picnic: [13, -20, 40, '#ffd9a0'] }
 Object.assign(LAMPS, all('lamps'))
-const lampsOf = (kind, u, v) => { const q = LAMPS[kind] || HOUSES[kind]?.lamps; return !q ? [] : (Array.isArray(q[0]) ? q : [q]).map(([a, b, r, color]) => ({ x: u + a, y: v + b, r, color })) }
+const lampsOf = (kind, u, v) => { const q = LAMPS[kind] || HOUSES[kind]?.lamps; return !q ? [] : (Array.isArray(q[0]) ? q : [q]).map(([a, b, r, color, glow = 1]) => ({ x: u + a, y: v + b, r, color, glow })) }
 export const lights = (look, buildings = []) => [...(look.things || []), ...buildings.map(([i, j, kind]) => [kind, i, j])].flatMap(([kind, i, j]) => lampsOf(kind, U(i), V(j)))
 
 // ---- Ground patterns ----

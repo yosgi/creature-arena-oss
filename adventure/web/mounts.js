@@ -672,7 +672,6 @@ export function addObjects(art,c,objects,ids,index,z,rows,s,me,pos,looks,view,t,
     objects.push([y,()=>drawFind(art,c,look,x,y,rows[j][i]==='~',t)])
   }
 }
-export const lights=(s,z,pos,t)=>steeds.lights(s,z,pos,moors,t)
 export function drawDrops(c,z,t) {
   steeds.drawAir(c,z,t)
   c.save()

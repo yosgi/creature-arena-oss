@@ -52,6 +52,7 @@ import { side, chunkStep, bakery, askChunk, prefetch, wakeBakery } from './world
 import { show, warm, roomAhead, waits, paintSoon } from './world/region_picture.js'
 import { layersOf, groundShadows } from './world/light_layers.js'
 import { lampsOutside } from './world/lamplight.js'
+import { watchFire, firesSeen } from './world/firelight.js'
 import { moodAt, blank } from './daylight.js'
 import { splitCamera, halfPlane, clipTo, halves } from './world/camera.js'
 import {
@@ -821,7 +822,10 @@ export function drawView(c,s,me,w,h,t,cam) {
   // Lamps, fires and shows light the ground later and the people beside them now (lit_by.js).
   const glows=[...north.lights(s.scene.trip),...bay.lights(bayNow),...egg.lights(s),...light.lights]
   art.lampsOnPeople(R.room?rooms.lampsNow(R.room):fx.quality==='low'?null:lampsOutside(light,glows,view))
+  // The fire of creatures is a lamp too, but not for people's sides: it would flicker over everyone.
+  watchFire(c)
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
+  const fires=firesSeen()
   art.lampsOnPeople(null)
   mounts.drawDrops(c,region,t)
   for (const f of effects) if((f.z==null || f.z===region) && !s.players[f.seat]?.apart) throwEffect(c,f,t)
@@ -831,8 +835,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   // windows, lamps and the players' lanterns. life.light only adds the lighthouse and fireflies.
   const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>R.room?{x:a,y:b-8,r:46,color:'#fff8a3'}:{x:a,y:b-8,r:52,color:'#ffcf94',hand:true})
   art.sunlight(0)
-  if(R.room) rooms.lighting(c,R.room,[...lamps,...egg.lights(s)])
-  else fx.lighting(c,view,{...light,lights:[...lamps,...glows,...(indoor?[]:mounts.lights(s,region,pos,t))]})
+  if(R.room) rooms.lighting(c,R.room,[...lamps,...egg.lights(s),...fires])
+  else fx.lighting(c,view,{...light,lights:[...lamps,...glows,...fires]})
   if(map.village)valley.glows(art,c,s.scene.trip,map,view,dusk.k,t)
   life.light(c,art.rnd,region,map,view,s.scene.minutes??720,t,env.snow?0:1-env.wet)
   life.details(art,c,s.scene,region,pos.map((q,i)=>s.players[i].ride?[q[0],q[1]-mounts.lift(s.players[i],i)-6]:q),t)

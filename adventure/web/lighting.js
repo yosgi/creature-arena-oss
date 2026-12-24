@@ -180,7 +180,8 @@ export function createLighting(low = () => false) {
   /* Light in two steps, both with the same options.
      lights: [{ x, y, r, color, flicker, strength, post, hand }]. fixed lights and those with post are
      lit and put out one by one (daylight.js); hand is a lantern somebody carries, which lights the
-     ground without a glow of its own. layers (world/light_layers.js): the water and the mirrored
+     ground without a glow of its own; glow is how much of one, for flames that are painted already
+     and would be bleached by it. layers (world/light_layers.js): the water and the mirrored
      lamps of a region. slot: which camera. own: the room lights itself (R.room), so nothing at all is
      painted here.
 
@@ -279,7 +280,7 @@ export function createLighting(low = () => false) {
         if (L.hand) return
         const r = Math.min(46, (L.r || 32) * .8)
         if (!seen(view, L, r)) return
-        g.globalAlpha = Math.min(1, on * glow)
+        g.globalAlpha = Math.min(1, on * glow * (L.glow ?? 1))
         g.drawImage(halo(L.color || '#ffb947'), (L.x - ox - r) / scale, (L.y - oy - r) / scale, r * 2 / scale, r * 2 / scale)
         k.shines = true
       }, o)

@@ -5,6 +5,7 @@ import { bakedTrainer, baker, measured } from './sprite_bakery.js'
 import { measureSheet } from './sprite_measure.js'
 import { CELL, SHEET, OUTFIT_LOOKS, PEOPLE, lookOf, paintSheet } from './trainer_art.js'
 import { litBy, rim } from './lit_by.js'
+import { addFire, formOf, nameForms } from './world/firelight.js'
 const RESOLUTION = 2
 // Native pixel coordinates. Faces use the project's eight-row animation layout.
 const board = document.querySelector('#world'),
@@ -106,6 +107,7 @@ function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny =
   )
   const lamp = lampAt(x, y)
   if (lamp) rim(c, im, k * w, row * h, w, h, Math.round(x - mid * scale), Math.round(y - bottom * scale), Math.round(w * scale), Math.round(h * scale), lamp, lamplight.gain)
+  if (!silhouette) addFire(c, formOf(id), x, y, row, scale)
 }
 // The long soft shadow of everyone while the sun is low (world.js sets it for each picture): k its
 // strength, to 1 for a shadow to the right, -1 to the left.
@@ -739,6 +741,7 @@ function bake(width, height, fn, options) {
 }
 export async function init(data) {
   meta = data
+  nameForms(data.partners)
   world.initWorld(data, {sprite, hero, lampsOnPeople, dressed, stowed, wearColors, mayBake, previewTrainer, tree, house, tower, streetLight, sunlight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild, sheets: data.sprites})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
     ...['world-houses','world-landscape'].map(key=>loadSheet(key).then(()=>unpacked(key)).catch(()=>console.warn('Using fallback scenery',key))),

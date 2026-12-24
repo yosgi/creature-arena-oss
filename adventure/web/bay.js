@@ -804,7 +804,7 @@ export function lights(stageNow) {
     else if (state === 'whole' || state === 'fixed') out.push({ x: x - 27, y: y - 20, r: 30, color: '#ffbd52' }, { x: x + 27, y: y - 20, r: 30, color: '#ffbd52' })
     else if (state === 'mend') out.push({ x, y: y - 20, r: 34, color: '#ffc768', flicker: true })
   })
-  if (b.fire && !(b.scene?.kind === 'rain' && now - b.scene.at > 5)) out.push({ x: px(46), y: px(32) - 8, r: 46, color: '#ff8436', flicker: true })
+  if (b.fire && !(b.scene?.kind === 'rain' && now - b.scene.at > 5)) out.push({ x: px(46), y: px(32) - 8, r: 46, color: '#ff8436', flicker: true, glow: .5 })
   if (D?.mouth && D.lit) out.push({ x: D.mouth[0], y: D.mouth[1], r: 40 + D.lit * 46, color: '#ffb347' })
   if (D?.spot) out.push({ x: D.spot[0], y: D.spot[1], r: 84, color: '#ff9a3e' })
   return out
