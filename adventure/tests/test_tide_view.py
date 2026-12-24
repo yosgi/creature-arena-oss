@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import test_tide_story as story
+from test_arrival import page
 from rooms.session import Adventure
 from world.regions import MAPS
 
@@ -119,6 +120,36 @@ class TideViewTest(unittest.TestCase):
         self.assertFalse([z for z, m in enumerate(MAPS) for b in m.get('buildings', ()) if b[2] == 'light'])
         for name in ('fx.js', 'life.js', 'world/props.js'):
             self.assertNotIn("kind === 'light'", (WEB/name).read_text().replace("kind==='", "kind === '"), name)
+
+
+class InTheDark(unittest.TestCase):
+    """Whoever comes to the town does not see it yet: nothing of its story begins before the picture."""
+    TALK = """
+          const talk=(id,texts)=>({ticket:7,id,dialogue:texts.map(text=>({speaker:'乔叔',text})),buttons:[]})
+          const look=(change,on)=>{const s=state(change);show(on);F.update(s,0);F.resume(s,0);return s}
+          const shown=()=>!el('storyDialogue').hidden"""
+
+    def test_story_and_letter_begin_with_the_first_line(self):
+        for key in ('tide_opening', 'tide_quest', 'tide_letter', 'lamplight'):
+            with self.subTest(key):
+                got = page(self.TALK+"""
+          const come=s=>{s.scene.trip.point=talk(%s,['一','二','三'])}
+          look(come,false); for(const k of ['e',' ','enter','e'])press(k)
+          const dark=[shown(),F.talkInfo()]
+          look(come,true); const lit=[shown(),W.opened(),F.talkInfo().stage]
+          out([dark,lit,sent.filter(q=>q[0]==='resolve'||q[0]==='dismiss').length])""" % json.dumps(key), 'tide_town')
+                self.assertEqual([[False, None], [True, True, 0], 0], got)
+
+    def test_what_a_scene_sounded_like_in_the_dark_is_not_made_up_for(self):
+        got = page(self.TALK+"""
+          let now=performance.now(); performance.now=()=>now
+          const at=t=>s=>{s.scene.trip.tide={...s.scene.trip.tide,now:50+t,moment:{kind:'coins',at:50,seats:[0,1],span:2.2}}}
+          heard.length=0
+          for(let t=0;t<1.2;t+=.1){now+=100;look(at(t),false)}
+          const dark=heard.filter(c=>c==='coin').length
+          for(let t=1.2;t<2.1;t+=.1){now+=100;look(at(t),true)}
+          out([dark,heard.filter(c=>c==='coin').length])""", 'tide_town')
+        self.assertEqual([0, 1], got)
 
 
 if __name__ == '__main__':
