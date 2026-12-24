@@ -108,7 +108,7 @@ export const GROUND = {
       const press = (m, n) => Math.min(...SHAPE.map(([s, t, p, o]) => Math.hypot((u + m - s) / p, (v + n - t) / o))) < 1
       const lay = hash3(a >> 2, b >> 1, 22), here = press(0, 0)
       let c = lay < .3 ? '#d4ab52' : lay < .75 ? '#e2bd64' : '#f0d182'
-      if (e < 1.02) { if (here) { const turn = Math.sin(Math.atan2(v - 8, u) * 3 + Math.hypot(u, v) * .11); c = !press(0, -4) ? '#7d5524' : !press(0, 4) ? '#dcae5a' : turn + lay > 1.1 ? '#c6984a' : turn + lay < -.1 ? '#a5762f' : '#b68739' }; else if (press(0, -4)) c = '#fbe8a8' }
+      if (e < 1.02) { if (here) { const turn = Math.sin(Math.atan2(v - 8, u) * 3 + Math.hypot(u, v) * .11); c = !press(0, -4) ? '#7d5524' : !press(0, 4) ? '#dcae5a' : turn + lay > 1.1 ? '#c6984a' : turn + lay < -.1 ? '#a5762f' : '#b68739' } else if (press(0, -4)) c = '#fbe8a8' }
       else if (way > 19) c = lay < .5 ? '#c39a48' : '#d4ab52'
       else if ((l + (d * d) / 40) % 30 < 4) c = '#b48a40'  // every turn left a dent
       r(x + i, y + j, 2, 2, c)
