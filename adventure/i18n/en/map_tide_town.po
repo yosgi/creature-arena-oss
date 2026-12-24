@@ -40,6 +40,18 @@ msgid "雨打在顶棚上，嗒嗒嗒。船照样开，船上那片条纹雨篷�
 msgstr "Rain taps on the roof, tap tap tap. The ferry sails all the same, its striped awning tapping along."
 
 #: server/world/maps/tide_town.py
+msgid "时刻表边上添了一行粉笔字：「对岸的码头在修，修好就开」。"
+msgstr "Somebody has chalked a line next to the timetable: “The landing across the water is under repair. We sail when it’s fixed.”"
+
+#: server/world/maps/tide_town.py
+msgid "船灯一红一绿，倒在水里。时刻表边上有行粉笔字：「对岸的码头在修，修好就开」。"
+msgstr "The boat lamps, one red, one green, are mirrored in the water. A line is chalked next to the timetable: “The landing across the water is under repair. We sail when it’s fixed.”"
+
+#: server/world/maps/tide_town.py
+msgid "雨打在顶棚上，嗒嗒嗒。粉笔字淋不着：「对岸的码头在修，修好就开」。"
+msgstr "Rain taps on the roof, tap tap tap. The chalk line stays dry: “The landing across the water is under repair. We sail when it’s fixed.”"
+
+#: server/world/maps/tide_town.py
 msgid "面包房的小桌"
 msgstr "Little table by the bakery"
 
@@ -162,6 +174,22 @@ msgstr "The sign says, “Path buried in sand. Digging it out.” There’s stil
 #: server/world/maps/tide_town.py
 msgid "围栏上挂着一盏灯。今天挖到这里，沙堆又高了一点。"
 msgstr "A lantern hangs on the fence. They’ve dug this far today, and the sand heap is a little higher."
+
+#: server/world/maps/tide_town.py
+msgid "渡船"
+msgstr "Ferry"
+
+#: server/world/maps/tide_town.py
+msgid "船靠着没走。窗上贴着张纸条：「对岸的码头在修，修好就开」。"
+msgstr "The ferry is staying put. There’s a note in the window: “The landing across the water is under repair. We sail when it’s fixed.”"
+
+#: server/world/maps/tide_town.py
+msgid "船靠着没走，在黑地里轻轻晃。窗上贴着张纸条：「对岸的码头在修，修好就开」。"
+msgstr "The ferry is staying put, rocking gently in the dark. There’s a note in the window: “The landing across the water is under repair. We sail when it’s fixed.”"
+
+#: server/world/maps/tide_town.py
+msgid "船靠着没走，雨篷嗒嗒响。窗上贴着张纸条：「对岸的码头在修，修好就开」。"
+msgstr "The ferry is staying put, its awning tapping in the rain. There’s a note in the window: “The landing across the water is under repair. We sail when it’s fixed.”"
 
 #: server/world/maps/tide_town.py
 msgid "果园人家"

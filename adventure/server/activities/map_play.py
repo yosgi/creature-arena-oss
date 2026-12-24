@@ -89,6 +89,13 @@ class MapPlay:
         self.rung = {}
         self.ball = dict(pos=list(BALL_HOME[1]), v=[0, 0], roll=0)
 
+    def play_words(self, s):
+        """What one sees at a thing to look at or to sit on, by weather, hour and open road."""
+        zone, lines = s.get('closed', (None, None))
+        if not zone or self.gate_open(s['z'], Z(zone)):
+            lines = (SEAT_LINES if s['do'] == 'seat' else LOOK_LINES)[s['id']]
+        return self.play_line(lines)
+
     def play_line(self, lines):
         if self.sky != '晴' and self.sky != '薄雾' and 'rain' in lines:
             return lines['rain']
@@ -100,7 +107,7 @@ class MapPlay:
         return int(n) if day == str(self.life.day(self.now)) and n.isdigit() else 0
 
     def play_there(self, s):
-        """A fence across a road is there only until the road opens (`shut`: the zone behind)."""
+        """A fence across a road or a waiting boat: only until the road opens (`shut`: the zone behind)."""
         return 'shut' not in s or not self.gate_open(s['z'], Z(s['shut']))
 
     def play_near(self, i, key):
@@ -209,7 +216,7 @@ class MapPlay:
         if do == 'treat':
             name = self.treat_name(i)
             return self.share(i, say('牌子上写着「一人一个，不用给钱」。{name}咬了一大口，汁水都流到下巴上了。', name=name))
-        self.share(i, self.play_line(LOOK_LINES[key]))
+        self.share(i, self.play_words(s))
 
     def treat_name(self, i):
         from creatures.field_data import FORMS
@@ -229,7 +236,7 @@ class MapPlay:
         self.stop(i)
         self.rest[i] = dict(id=s['id'], seat=seat, at=self.now)
         self.players[i]['face'] = 0
-        self.notice(i, self.play_line(SEAT_LINES[s['id']]))
+        self.notice(i, self.play_words(s))
         # In solo play the companion takes a free seat when she is near.
         mate = self.players[1]
         rest = [n for n in free if n != seat]

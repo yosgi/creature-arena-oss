@@ -725,8 +725,24 @@ msgid "老帆"
 msgstr "Skipper Dan"
 
 #: server/stories/tide_folk.py
+msgid "灯先挂着。对岸的码头还在修，等修好了，夜里也开船。"
+msgstr "I hang the lantern out anyway. The landing across the water is still under repair. Once it’s fixed, we’ll sail at night too."
+
+#: server/stories/tide_folk.py
 msgid "夜里我把灯挂出来。灯塔照远的，我照近的。"
 msgstr "I hang out my lamp at night. The lighthouse is for far away, and mine is for close by."
+
+#: server/stories/tide_folk.py
+msgid "对岸的码头让浪掀了几块板，下着雨也在修。修好了才能开。"
+msgstr "The waves tore some boards off the landing across the water. They’re fixing it, rain or no rain. We can’t sail until it’s done."
+
+#: server/stories/tide_folk.py
+msgid "今天也没开成。对岸的码头还缺几块板，我天天往那边望。"
+msgstr "No sailing today either. The landing across the water is still a few boards short. I look over there every day."
+
+#: server/stories/tide_folk.py
+msgid "对岸的码头让浪掀了几块板，正在修。修好了，头一班叫你们。"
+msgstr "The waves tore some boards off the landing across the water. They’re fixing it now. When it’s done, I’ll call you for the first trip."
 
 #: server/stories/tide_folk.py
 msgid "下雨照开。船有雨篷，我有帽子，海本来就是湿的。"

@@ -11,13 +11,14 @@ from types import SimpleNamespace
 import world.maps.tide_town as town
 from activities import tide_play
 from activities.life import HOUR, PEOPLE, STROLLS
+from activities.map_play import SPOTS as PLAY
 from field.spacing import quiet_cells, rest_spot
 from rooms.session import Adventure
 from stories import tide_folk, tide_people
 from stories.tide_folk import FOLK, HIDDEN
 from stories.tide_grill import COOK
 from world.places import SPOTS
-from world.regions import GATES, HOME, MAPS, TOWN, cell, center, clear, route
+from world.regions import GATES, HOME, MAPS, TOWN, Z, cell, center, clear, route
 
 WEB = Path(__file__).parents[1]/'web'
 FIRST = len(PEOPLE)
@@ -297,11 +298,39 @@ class Talk(unittest.TestCase):
                     self.assertFalse(old & set(said), 'nothing has happened yet')
 
     def test_the_ferry_sails_in_every_weather_and_at_every_hour(self):
-        skipper = next(p for p in FOLK if p.name == '老帆')
-        shelter = next(s for s in town.PLAY if s['id'] == 'tide_ferry')
-        for line in [line for _, line in skipper.lines]+list(shelter['lines'].values()):
-            for stop in ('不开船', '最后一班', '靠岸了', '等雨停', '等浪', '停航', '明早'):
-                self.assertNotIn(stop, line)
+        for key, said in self.at_the_landing(is_open=True):
+            for stop in ('不开船', '最后一班', '靠岸了', '等雨停', '等浪', '停航', '明早', '在修', '修好', '没开成'):
+                self.assertNotIn(stop, str(said), key)
+            self.assertNotIn('boat', said)
+
+    def test_until_its_road_opens_everything_at_the_landing_says_why_the_ferry_waits(self):
+        for key, said in self.at_the_landing(is_open=False):
+            for go in ('照开。', '船照样开', '人齐就开', '上来吧'):
+                self.assertNotIn(go, str(said), key)
+            for who in ('skipper', 'shelter', 'boat'):
+                self.assertIn('对岸的码头', said[who][0], (key, who))  # already in the first line
+
+    def at_the_landing(self, is_open):
+        """What the skipper, the shelter and the ferry say at every hour and in every weather."""
+        for solo in (True, False):
+            for hour in (0, 3, 6, 8, 12, 17, 18.5, 20, 21, 23):
+                for sky in (CLEAR, '薄雾', RAIN, '雷雨'):
+                    f = world(hour, sky, solo)
+                    f.tide_story['active'] = True
+                    if is_open:  # as in every save that has been there
+                        f.visited[0] = {*f.visited[0], Z('shipwreck_bay')}
+                    self.assertEqual(is_open, f.gate_open(TOWN, Z('shipwreck_bay')))
+                    skipper, said = next(p for p in folk(f) if p.folk.name == '老帆'), {}
+                    said['skipper'] = [skipper.words(f, 0) for _ in skipper.folk.lines]
+                    for name, key in (('shelter', 'tide_ferry'), ('boat', 'tide_ferry_shut')):
+                        f.players[0]['pos'] = center(*PLAY[key]['at'])
+                        f.notices[0], f.rest = None, [None, None]
+                        self.assertEqual(name == 'shelter' or not is_open,
+                                         key in {r['id'] for r in f.view(0)['play']})
+                        f.play_use(0, key)
+                        if f.notices[0]:
+                            said[name] = [f.notices[0][1]]
+                    yield (solo, hour, sky), said
 
     def test_news_moves_behind_the_everyday_lines_after_two_days(self):
         news = {line for p in FOLK for key, line in p.lines if key in tide_people.NEWS}

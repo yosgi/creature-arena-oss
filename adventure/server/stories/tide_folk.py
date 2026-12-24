@@ -14,9 +14,10 @@ from math import atan2, dist, pi
 
 from stories.episode import Episode
 from stories.tide_people import old_news
-from world.regions import TOWN, center, route
+from world.regions import TOWN, Z, center, route
 from world.sky import RAIN
 
+FERRY = Z('shipwreck_bay')  # where the ferry goes
 HIDDEN = -1  # at home: these houses have no room to visit
 DAY, EVENING, NIGHT = 7, 16.5, 20.5
 STAY = 18  # seconds at one place of a round
@@ -32,7 +33,8 @@ class Person:
 
 
 # (condition, line), the most fitting first, as in tide_people.py. Conditions are names in facts(); old
-# news comes after the everyday lines. The ferry sails at every hour and in every weather.
+# news comes after the everyday lines. Two names: both have to be true. Once its road is open the ferry
+# sails at every hour and in every weather; until then the landing on the other side is being mended.
 FOLK = (
     Person('石花', (21, 23), [(36, 33, 'fish', 0), (36, 33, 'fish', 0), (33, 33, 'weigh', 0)], [(42, 29, 'basket', 0)],
            [(36, 33, 'fish', 0)], lines=(
@@ -61,10 +63,14 @@ FOLK = (
         ('', '老汀说网都是他自己补的。我夜里再偷偷补一遍，没告诉他。'))),
     Person('老帆', (35, 37), [(35, 38, 'rope', 0), (35, 36, 'look', 0)], [(35, 37, 'lantern', 0)], [(35, 37, 'look', 0)],
            [(35, 38, 'lantern', 0)], stay=30, lines=(
+        ('moored night', '灯先挂着。对岸的码头还在修，等修好了，夜里也开船。'),
         ('night', '夜里我把灯挂出来。灯塔照远的，我照近的。'),
-        ('rain', '下雨照开。船有雨篷，我有帽子，海本来就是湿的。'),
-        ('evening', '天晚了也照开。落下一个人，我这觉就睡不踏实。'),
-        ('', '下一班？人齐就开。……齐了，上来吧。'),
+        ('moored rain', '对岸的码头让浪掀了几块板，下着雨也在修。修好了才能开。'),
+        ('moored evening', '今天也没开成。对岸的码头还缺几块板，我天天往那边望。'),
+        ('moored', '对岸的码头让浪掀了几块板，正在修。修好了，头一班叫你们。'),
+        ('sails rain', '下雨照开。船有雨篷，我有帽子，海本来就是湿的。'),
+        ('sails evening', '天晚了也照开。落下一个人，我这觉就睡不踏实。'),
+        ('sails', '下一班？人齐就开。……齐了，上来吧。'),
         ('', '我这船慢。慢有慢的好，海鸥也能搭一段。'),
         ('', '老乔守灯塔，我守码头。三十年了，还没凑齐过一顿晚饭。'))),
     Person('禾伯', (6, 14), [(13, 14, 'hoe', 4), (15, 13, 'water', 4), (15, 16, 'hoe', 4)], [(8, 14, 'look', 0)],
@@ -224,7 +230,7 @@ class Folk:
     def words(self, f, i):
         now = facts(f, self)
         old = old_news(f)
-        lines = [(key in old, line) for key, line in self.folk.lines if not key or now[key]]
+        lines = [(key in old, line) for key, line in self.folk.lines if all(now[k] for k in key.split())]
         fitting = [line for late in (False, True) for old_line, line in lines if old_line == late]
         at, turn = f.tide_said.get((i, self.n), (None, 0))
         part = (f.life.day(f.now), self.part)
@@ -255,11 +261,12 @@ def painted(f):
 def facts(f, person):
     """Only what has happened and what can be seen now."""
     story, active, eating = f.tide_story, f.tide_story['active'], person.part == 'evening'
+    sails = f.gate_open(TOWN, FERRY)
     given, lit = active and 'give' in story['choice'], fire(f)
     return dict(
         rain=f.sky in RAIN, evening=eating, night=person.part == 'night', work=person.part == 'day',
         tune=(acts(f, TOWN).get('阿笺') or [''])[0] == 'harmonica', wet=painted(f) == 'all',
-        bare=painted(f) != 'all', feast=eating and lit, hungry=eating and not lit, give=given,
+        sails=sails, moored=not sails, bare=painted(f) != 'all', feast=eating and lit, hungry=eating and not lit, give=given,
         slept=given and story['since'] is not None and story['since'] < f.life.day(f.now),
         heard=active and story['heard'], photo=active and bool(f.dragon_photo()),
         letters=active and bool(story['letters'] and story['letters']['told']),
