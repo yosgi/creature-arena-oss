@@ -7,6 +7,12 @@
 // drawn roughly from the map (coarse.js), never as an empty field.
 export const PATIENCE = 4
 const FADE = .32
+// Arrivals that follow each other sooner than this many seconds after the last dark share one
+// PATIENCE, or a way through several places could stay dark for a long time.
+const REST = 3
+
+// World pixels: moved farther than this at once is an arrival as well.
+export const JUMP = 200
 
 let gaps = 0
 export const gap = () => { gaps++ }
@@ -14,28 +20,46 @@ export const gapsNow = () => gaps
 
 const seats = new Map()
 export const forgetArrivals = () => seats.clear()
+// From when the limit of a new dark counts, after what this seat had before (d): the time already
+// waited in the same chain is taken off.
+function begin(d, t) {
+  if (!d) return t
+  const last = d.open === null ? d.seen : d.shown
+  return t - last < REST ? t - (last - d.since) : t
+}
 /* How dark the picture of this seat is, 1-0. place: what it shows. from: when somebody arrived there.
    jumped: when they were last moved within it. lacking: whether something in view was left out.
    Two who come to the same place together see it at the same moment: their halves are one picture. */
 export function curtain(seat, place, from, jumped, lacking, t) {
   let d = seats.get(seat)
-  if (!d || d.place !== place || d.from !== from) seats.set(seat, d = { place, from, jumped, since: t, open: lacking ? null : from })
+  if (!d || d.place !== place || d.from !== from) {
+    const since = begin(d, t)
+    seats.set(seat, d = { place, from, jumped, since, open: lacking ? null : from, shown: t })
+  }
   else if (d.jumped !== jumped) {
     d.jumped = jumped
     // Moved together, both halves turn dark, although the first one painted what the second needs.
     const other = seats.get(1 - seat), pair = other?.place === place && other.jumped === jumped && t - other.seen < .5
-    if (d.open !== null && (lacking || pair && other.open === null)) { d.since = t; d.open = null }
-    if (pair && lacking && other.open !== null) { other.since = t; other.open = null }
+    if (d.open !== null && (lacking || pair && other.open === null)) { d.since = begin(d, t); d.open = null }
+    if (pair && lacking && other.open !== null) { other.since = begin(other, t); other.open = null }
   }
   d.lacking = lacking
   d.seen = t
   if (d.open === null) {
     const other = seats.get(1 - seat), both = other?.place === place && other.open === null && t - other.seen < .5
     if ((lacking || both && other.lacking) && t - d.since < PATIENCE) return 1
-    d.open = t
-    if (both) other.open = t
+    d.open = d.shown = t
+    if (both) other.open = other.shown = t
   }
   return Math.max(0, Math.min(1, 1 - (t - d.open) / FADE))
 }
+/* Draws the views one after the other. A later half can find ground missing for both (moved together):
+   then the ones already drawn as open are covered within the same frame. */
+export function inTurn(views, draw, cover) {
+  const seen = views.map((v, n) => { draw(v, n); return opened(v.me) })
+  views.forEach((v, n) => { if (seen[n] && !opened(v.me)) cover(v) })
+}
+/* When the picture of this seat opened, 0 while it is dark. */
+export const openedAt = seat => seats.get(seat)?.open ?? 0
 /* Whether this seat sees its place: false while it is dark. */
 export const opened = seat => seats.get(seat)?.open !== null

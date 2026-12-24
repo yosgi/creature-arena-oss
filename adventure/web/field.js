@@ -6,7 +6,7 @@
 import { tr, idOf } from './i18n.js'
 import * as life from './life.js'
 import {
-  map, art, tile, index, region, requested, indoor, view, effects, ids, couchPos, couchAct, look, opened,
+  map, art, tile, index, region, requested, indoor, view, effects, ids, couchPos, couchAct, look, opened, shut,
   resetWorld, requestRegion, loadArea, enterRegion, setMarker, markArrival, addEffect, bindField
 } from './world.js'
 import { signCard } from './signs.js'
@@ -31,10 +31,12 @@ import {
 } from './field/nearby.js'
 import { dismissReward, reward, rewardOpen } from './field/reward.js'
 import { placeTexts } from './field/place_texts.js'
+import { arriving } from './field/arriving.js'
+import { JUMP } from './world/arrival.js'
 import { settings, MENU_PAGES, bindMenu, keepFocus, openMenu, subTabs } from './field/menu.js'
 import {
   forgetStory, updatePledges, keepReading, storyDialogue, gymGreeting, storyActive, talkDone, updateStory,
-  talkNow
+  talkNow, holdChoice
 } from './field/dialogue.js'
 import {
   waitingSign, awaitSign, drawMap, regionMapKey, drawRegionMap, openMap,
@@ -69,6 +71,7 @@ export {
 export { freedLine, duplicates, quoteMatches, askNonceNow, crewShortcut } from './field/crew.js'
 export { scrollGuide } from './field/guide.js'
 export { actionButton } from './field/action_dock.js'
+export { arriving } from './field/arriving.js'
 export { battleUI, updateBattle } from './field/battle_bar.js'
 
 let lastSigns=null, lastWarp=null
@@ -125,7 +128,8 @@ export function reset() {
   clearTimeout(notice)
   dismissReward()
   pendingUntil = 0
-  lastSigns = lastWarp = null
+  lastSigns = lastWarp = keptNotice = stood = null
+  waiting = false
   awaitSign(null)
 }
 const texts=placeTexts()
@@ -298,17 +302,41 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   $('mateButton').onclick=()=>mate.press(mateNow)
   $('eggBall').onclick=()=>{ const ball=state?.scene.trip?.eggs?.ball?.[seat]; if(ball)send('egg',['ball',ball[0]]) }
 }
+// Set while an arrival is still dark: what the server said since, and where this player stood.
+let waiting=false, keptNotice=null, stood=null
+// Every frame: shows what waited for the picture, from its beginning.
+export function resume(s,me) {
+  if(waiting && !arriving()) update(s,me)
+}
 export function update(s,me) {
   setState(s,me)
   const p=s.players[me], [x,y]=p.pos, a=s.scene
+  // The server repeats a notice for only four seconds.
+  if(a.notice) keptNotice=a.notice
   if (p.region!==region) {
     titles.arrive(p.region,a.trip?.title)
+    $('ui').classList.add('arriving')
     if(requested!==p.region) changeRegion(p.region)
     return
   }
   $('ui').classList.toggle('indoors',indoor)
-  // Nothing to use while an arrival is still dark.
-  $('ui').classList.toggle('arriving',!opened())
+  if(stood?.[0]===p.region && Math.hypot(stood[1]-x,stood[2]-y)>JUMP) shut()
+  stood=[p.region,x,y]
+  if(lastWarp!==null && a.warped!==lastWarp) markArrival()
+  lastWarp=a.warped
+  const dark=arriving()
+  $('ui').classList.toggle('arriving',dark)
+  if(dark) {
+    if(!waiting) holdChoice(null)
+    waiting=true
+    // A fresh page shows money and balls at once, not empty frames.
+    if(a.bag && !$('quickBall').dataset.ball) updateFieldWallet(a)
+    drawMap($('atlas').firstChild)
+    return
+  }
+  waiting=false
+  const said=a.notice || keptNotice
+  keptNotice=null
   // A newly unlocked signpost shows a small card; travelling fades in, also within a region.
   const signKey=seat+':'+(a.signs||[]).join(',')
   if(lastSigns && lastSigns.split(':')[0]===String(seat)) {
@@ -322,8 +350,6 @@ export function update(s,me) {
     openSignUnlock(z)
     beep('notice')
   }
-  if(lastWarp!==null && a.warped!==lastWarp) markArrival()
-  lastWarp=a.warped
   updateLife(a)
   townUi.update(s,me,index)
   skills.update(a,beep)
@@ -353,8 +379,8 @@ export function update(s,me) {
     $('joinWild').onclick=()=>send('joinWild',nearbyBattle.id)
   }
   promptNear(x,y)
-  if (texts.fresh(a.notice)) {
-    const [,text,cue,told]=a.notice
+  if (texts.fresh(said)) {
+    const [,text,cue,told]=said
     if(!told)toast(cue==='invitation'?townUi.keyed(text,a.invited):text)
     beep(cue==='invitation'?'notice':cue||'notice')
   }
@@ -428,7 +454,7 @@ export function update(s,me) {
 }
 
 export function tap(e) {
-  if(!view || !state || townUi.active()) return
+  if(!view || !state || townUi.active() || arriving()) return
   const x=Math.round(view.x+e.clientX*view.w/innerWidth), y=Math.round(view.y+e.clientY*view.h/innerHeight)
   const i=Math.floor(x/tile), j=Math.floor(y/tile)
   if(gyms.steering(state.scene)) return send('move',[x,y])
