@@ -1,7 +1,11 @@
 """Tide Town: the drawing and the ground agree, the things to do there work for one and for two,
 and what they paint or throw is told to the client.
 """
+import json
+import shutil
+import subprocess
 import unittest
+from pathlib import Path
 
 from activities import map_play, tide_play
 from activities.life import HOUR
@@ -285,12 +289,40 @@ class Together(Base):
             opened = f.gate_open
             f.gate_open = lambda a, b, revealed=None, s=s: b != map_play.Z(s['shut'])
             self.assertLessEqual(set(cells), f.walls(0, TOWN))
+            self.assertLessEqual(set(cells), f.wild_walls(TOWN))
+            self.assertEqual(cells, self.row(key)['walls'])  # for the partners that follow
             self.use(key, 0)
             self.assertIn('木牌', f.notices[0][1])
             f.gate_open = lambda a, b, revealed=None: True
             self.assertFalse(set(cells) & set(f.walls(0, TOWN)))
+            self.assertFalse(set(cells) & set(f.wild_walls(TOWN)))
             self.assertNotIn(key, {r['id'] for r in f.view(0)['play']})
             f.gate_open = opened
+
+    @unittest.skipUnless(shutil.which('node'), 'node not installed')
+    def test_a_partner_that_appears_beside_a_fence_is_not_in_it(self):
+        # After loading or a warp the follower gets a place of its own beside its trainer.
+        fences = [p['walls'] for p in town.PLAY if p.get('walls')]
+        web = Path(__file__).resolve().parents[1]/'web'
+        out = subprocess.run(['node', '--input-type=module', '-e', """
+          const [web, rows, fences] = JSON.parse(process.argv[1])
+          const M = await import(web + '/world/motion.js'), C = await import(web + '/world/catalog.js')
+          C.setCatalog({ field: { tile: 24, forms: {}, regions: [], regionIds: [] }, partners: [] }, {})
+          const inside = (w, x, y) => w.some(q => q[0] === Math.floor(x / 24) && q[1] === Math.floor(y / 24))
+          const count = play => { let n = 0
+            for (const w of fences) for (const [a, b] of w) for (let x = a - 2; x <= a + 2; x++) for (let y = b - 2; y <= b + 2; y++) {
+              if (!'.,=+'.includes(rows[y][x]) || fences.some(f => f.some(q => q[0] === x && q[1] === y))) continue
+              for (let face = 0; face < 8; face++) for (const side of [18, -18]) {
+                M.companions.clear()
+                const f = M.trailCompanion({ map: { rows }, indoor: false }, 'f0', x * 24 + 12, y * 24 + 12, face, side, 1 / 30, { trip: {}, play })
+                n += inside(w, ...f.pos) } }
+            return n }
+          console.log(JSON.stringify([count(fences.map(walls => ({ walls }))), count([])]))
+        """, json.dumps([web.as_uri(), MAPS[TOWN]['rows'], fences])], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', out.stderr)
+        closed, opened = json.loads(out.stdout)
+        self.assertEqual(0, closed)
+        self.assertGreater(opened, 0)  # an open road is walked on
 
     def test_every_kind_of_thing_here_has_somebody_who_handles_it(self):
         known = {'seat', 'look', 'build', 'ring', 'feed', 'treat'} | set(map_play.HANDLERS)

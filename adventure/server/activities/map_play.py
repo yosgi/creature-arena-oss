@@ -135,6 +135,8 @@ class MapPlay:
             dx, dy = s.get('aim', (0, -1))
             row = dict(id=key, x=s['at'][0]+dx, y=s['at'][1]+dy, verb='起身' if up else s['verb'],
                        name=s['name'])
+            if s.get('walls'):  # the partners that follow stay out too, see trailCompanion
+                row['walls'] = s['walls']
             if 'aim' in s:  # comes before the water or the trees around it
                 row['first'] = 1
             # Swings and benches have two seats: standing before either one counts.
@@ -309,4 +311,4 @@ def fences(f, z):
     return [cell for s in HERE.get(z, ()) if 'shut' in s and f.play_there(s) for cell in s['walls']]
 
 
-EPISODE = Episode('map_play', walls=fences, tick=lambda f, dt: f.tick_play(dt))
+EPISODE = Episode('map_play', walls=fences, wild_walls=fences, tick=lambda f, dt: f.tick_play(dt))
