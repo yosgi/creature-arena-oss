@@ -19,15 +19,17 @@ const FOAM = [222, 244, 240]
 const JOINT = K('#857b70'), MOSS = K('#7f9a58'), EARTH = K('#cdab78', { dark: .055, light: .045, shift: 5 }), SAND = K('#eed9a6', { dark: .045, light: .035, shift: 5 }), WET = K('#d3bd8f', { dark: .04, light: .03, shift: 3 }), PLANK = K('#b98a5a'), ROCK = K('#9a8f84'), SPRING = K('#4fb3c4'), WALL = ['#a79c8c', '#988f86', '#b5a58d', '#8b8a86'].map(h => K(h))
 
 // Stones laid in courses: [ramp index, light step or -1 for the joint].
+// One object serves every call: read it before the next one.
+const stone = { x: 0, y: 0, len: 0, tone: 0, id: 0, n: 0, row: 0 }
+const joint = (k, row, w, seed) => k * w + (k % 2 ? Math.floor((hash3(k, row, seed + 1) - .5) * w * .5) : 0)
 function courses(X, Y, h, w, seed) {
   const row = Math.floor(Y / h), y = Y - row * h, shift = Math.floor(hash3(row, 1, seed) * w)
   let u = X + shift + 4096, n = Math.floor(u / w)
   // Every second joint moves, so that stones differ in length.
-  const joint = k => k * w + (k % 2 ? Math.floor((hash3(k, row, seed + 1) - .5) * w * .5) : 0)
-  if (u < joint(n)) n--
-  else if (u >= joint(n + 1)) n++
-  const x = u - joint(n), len = joint(n + 1) - joint(n), tone = hash3(n, row, seed + 2)
-  return { x, y, len, tone, id: hash3(n, row, seed + 3), n, row }
+  let a = joint(n, row, w, seed), b = joint(n + 1, row, w, seed)
+  if (u < a) { n--; b = a; a = joint(n, row, w, seed) } else if (u >= b) { n++; a = b; b = joint(n + 1, row, w, seed) }
+  stone.x = u - a; stone.y = y; stone.len = b - a; stone.tone = hash3(n, row, seed + 2); stone.id = hash3(n, row, seed + 3); stone.n = n; stone.row = row
+  return stone
 }
 function cobble(X, Y) {
   const s = courses(X + Math.round(Math.sin(Y / 31) * 2), Y + Math.round(Math.sin(X / 37) * 2.4), 7, 10, 11), R = STONES[Math.floor(s.id * STONES.length)]
@@ -166,7 +168,12 @@ function slope(X, Y, cx, cy, map) {
   return dim(grass(X, Y), bare && ledge < 8 ? k * .82 : k)
 }
 // The foot of the rock where only its corner touches this cell.
-const corner = (x, y, rocky) => { for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (rocky(i, j) && Math.hypot(i < 0 ? x : 23 - x, j < 0 ? y : 23 - y) < 7) return ROCK[1]; return null }
+const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]]
+const corner = (x, y, map, cx, cy) => {
+  if (x > 6 && x < 17 || y > 6 && y < 17) return null
+  for (const [i, j] of CORNERS) if (Math.hypot(i < 0 ? x : 23 - x, j < 0 ? y : 23 - y) < 7 && 'KW'.includes(at(map, cx + i, cy + j))) return ROCK[1]
+  return null
+}
 // Dressed stone in the water where a quay or a wall meets it, and a strip of dark rock at the cliff.
 function brink(X, Y, cx, cy, map) {
   const x = X - cx * T, y = Y - cy * T
@@ -175,7 +182,7 @@ function brink(X, Y, cx, cy, map) {
     if (k === 'K') return ROCK[dist > 3 ? 0 : hash3(X >> 1, Y >> 1, 92) < .4 ? 1 : 2]
     return WALL[1][dist === 3 ? 0 : (from ? Y : X) % 9 === 0 ? 1 : from && dist < 2 ? 3 : 2]
   }
-  return lip(at(map, cx, cy - 1), y, 0) || lip(at(map, cx - 1, cy), x, 1) || lip(at(map, cx + 1, cy), 23 - x, 1) || corner(x, y, (i, j) => 'KW'.includes(at(map, cx + i, cy + j)))
+  return lip(at(map, cx, cy - 1), y, 0) || lip(at(map, cx - 1, cy), x, 1) || lip(at(map, cx + 1, cy), 23 - x, 1) || corner(x, y, map, cx, cy)
 }
 // Wet sand reaches a little into the sea, which rounds every corner of the beach.
 function beach(X, Y, map) {
@@ -277,6 +284,8 @@ function material(X, Y, map, own) {
   if (kinds[0] === kinds[1] && kinds[0] === kinds[2] && kinds[0] === kinds[3]) return kinds[0]
   const fx = (u - i) * (u - i) * (3 - 2 * (u - i)), fy = (v - j) * (v - j) * (3 - 2 * (v - j))
   weight[0] = (1 - fx) * (1 - fy); weight[1] = fx * (1 - fy); weight[2] = (1 - fx) * fy; weight[3] = fx * fy
+  // The noise shifts each share by a quarter at most, so three quarters always win.
+  for (let n = 0; n < 4; n++) { let w = 0; for (let m = 0; m < 4; m++) if (kinds[m] === kinds[n]) w += weight[m]; if (w > .751) return kinds[n] }
   let best = own, most = -1
   for (let n = 0; n < 4; n++) {
     const k = kinds[n], first = kinds.indexOf(k)
