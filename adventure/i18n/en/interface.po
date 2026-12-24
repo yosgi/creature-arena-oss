@@ -773,7 +773,7 @@ msgstr "You're on!"
 
 #: web/field/mate.js
 msgid "找{name}"
-msgstr "{name}"
+msgstr "Find {name}"
 
 #: web/field/mate.js
 msgid "击掌"

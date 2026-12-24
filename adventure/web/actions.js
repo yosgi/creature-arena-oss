@@ -149,10 +149,11 @@ export function spotPrompt(label) {
   return HAN.test(label) || !label ? { detail: label } : { verb: label, detail: '' }
 }
 // Overhead key prompt: verb and object, separated by a newline; the second part is drawn smaller
-// and dimmer. Anything longer would cover the character, so it is ellipsized.
+// and dimmer. Anything longer would cover the character, so it is ellipsized; the names of the places are
+// shorter than that in every language (tests/test_action_button.py).
 const clip = (text, n) => { const s = [...text.replace(/\s+/g, ' ').trim()]; return s.length > n ? s.slice(0, n - 1).join('') + '…' : s.join('') }
 const wide = text => (HAN.test(text) ? 1 : 2.4) // Latin letters are narrower than Chinese characters
-export const overhead = (key, verb, detail = '') => key + ' ' + clip(verb, Math.round(10 * wide(verb))) + (detail.trim() ? '\n' + clip(detail, Math.round(8 * wide(detail))) : '')
+export const overhead = (key, verb, detail = '') => key + ' ' + clip(verb, Math.round(10 * wide(verb))) + (detail.trim() ? '\n' + clip(detail, HAN.test(detail) ? 8 : 28) : '')
 // Width of that hint with its background. second: the other trainer's key on the same hint.
 export function overheadWidth(c, text, size, second = '') {
   const [main, detail = ''] = text.split('\n')
