@@ -2,7 +2,7 @@
 
 > **Summary.** **Planned.** Chapter five, the end of the company's story. Players give the partners below the tower their names back, find the lost trainer, stop the machine, and see the founder meet the Chikorita she lost ten years ago, now a Meganium that grew up at its own pace.
 
-状态：剧本写好，还没做。这是唯一一道必须等的门：第二、三、四章都做完才开。以下全是剧透，前后关系见[主线骨架](story_main_line.md)。
+状态：剧本写好，还没做。第四章做完以后开始。以下全是剧透，前后关系见[主线骨架](story_main_line.md)。
 
 标题卡：晨芽生物《晨芽》，提示「电梯的灯，停在地下三层。」
 
