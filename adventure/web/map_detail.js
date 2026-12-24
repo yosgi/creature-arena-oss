@@ -542,11 +542,24 @@ export function busy(play, n, a, b, t) {
     if (!by) continue
     const key = 'hands' + n, o = eased.get(key) || {}, [, age, dx, dy, face, side] = by
     // The server counts in steps; between them the time runs on here.
-    if (o.id !== row.id || Math.abs(t - o.start - age) > .4) { o.id = row.id; o.start = t - age }
+    // Pressed again while the hands are still there, they stay.
+    if (o.id !== row.id || Math.abs(t - o.start - age) > .4) { o.kept = o.id === row.id && t - o.t < .2 && age < .5 ? o.k : 0; o.id = row.id; o.start = t - age }
     eased.set(key, o)
-    const s = Math.max(0, t - o.start), k = clamp(s * 6, 0, 1) * clamp(((row.hold || 1.7) - s) * 6, 0, 1), e = k * k * (3 - 2 * k), x = PLACES[row.id]?.(side, row) ?? row.x * T + 12 + dx, y = (row.y + 1) * T + 12 + dy
+    const s = Math.max(0, t - o.start), k = clamp((o.kept || 0) + s * 6, 0, 1) * clamp(((row.hold || 1.7) - s) * 6, 0, 1), e = k * k * (3 - 2 * k), x = PLACES[row.id]?.(side, row) ?? row.x * T + 12 + dx, y = (row.y + 1) * T + 12 + dy
+    o.k = k; o.t = t
     if (!k || Math.hypot(x - a, y - b) > 90) return null
     return { x: a + (x - a) * e, y: b + (y - b) * e, face, s, k, side, row, id: row.id, to: [x, y] }
+  }
+  return null
+}
+// Where the person n works or sits, without the way there: [x, y, way] on the ground, way as in
+// maps/windmill_meadow_room.js; or null.
+export function placeOf(play, rest, n) {
+  const r = rest?.[n]
+  if (r) return [r[0], r[1] + 9, 0]
+  for (const row of play || []) {
+    const by = HANDS[row.id] && row.by?.find(q => q[0] === n)
+    if (by) return [PLACES[row.id]?.(by[5], row) ?? row.x * T + 12 + by[2], (row.y + 1) * T + 12 + by[3], by[4] < 4 ? -1 : 1]
   }
   return null
 }

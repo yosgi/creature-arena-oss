@@ -183,13 +183,14 @@ class MapPlay:
         self.players[i]['face'] = s.get('face', 4)
         self.play_at[key] = self.now
         if 'work' in s or 'eye' in s:
-            # Each takes the nearer side, unless the other one is there; with `first` the first one
-            # has the main job.
+            # Each takes the nearer side, unless the other one works or stands there; with `first` the
+            # first one has the main job.
             taken = [self.play_hands[key][n][2] for n, *_ in self.play_busy(s) if n != i]
             sides = [n for n in range(len(s.get('work', '1'))) if n not in taken] or [0]
             side = sides[0]
             if 'work' in s and not s.get('first'):
-                side = min(sides, key=lambda n: abs(x+s['work'][n][0]-self.players[i]['pos'][0]))
+                side = min(sides, key=lambda n: (self.play_crowded(1-i, s, n),
+                                                 abs(x+s['work'][n][0]-self.players[i]['pos'][0])))
             self.play_hands.setdefault(key, {})[i] = self.now, tuple(self.players[i]['pos']), side
         if do == 'build':
             n = self.play_built(key)
@@ -209,6 +210,12 @@ class MapPlay:
             name = self.treat_name(i)
             return self.share(i, say('牌子上写着「一人一个，不用给钱」。{name}咬了一大口，汁水都流到下巴上了。', name=name))
         self.share(i, self.play_line(LOOK_LINES[key]))
+
+    def play_crowded(self, i, s, side):
+        """Whether trainer i stands where somebody working on this side would be drawn."""
+        p, (x, y) = self.players[i], center(*s['at'])
+        dx, dy = p['pos'][0]-x-s['work'][side][0], p['pos'][1]-y-s['work'][side][1]
+        return p['region'] == s['z'] and abs(dx) < 24 and -20 < dy < 36
 
     def treat_name(self, i):
         from creatures.field_data import FORMS

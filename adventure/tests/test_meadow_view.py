@@ -44,11 +44,88 @@ class View(unittest.TestCase):
         self.assertEqual([None]*4, [got[k] for k in ('nothing', 'rest', 'eaten', 'gone')])
         self.assertEqual([29, 36], [got[k][0] for k in ('push', 'push2')])
         self.assertGreaterEqual(got['bread'][0], 8)
-        self.assertGreaterEqual(got['flute'][0], 18)  # beside the friend in front, not behind them
         for k in ('push', 'push2', 'bread', 'fan', 'flute', 'clap'):
             self.assertEqual(6, got[k][2], k)
             for x, y in got[k][1]:
                 self.assertTrue(6 <= x <= 13 and -24 <= y <= -2, (k, x, y))
+
+    def test_nobody_stands_in_a_friend_who_has_their_hands_on_something(self):
+        """Wherever the friend stands, once both have settled one sees two people beside each other."""
+        from world.maps import windmill_meadow as W
+        from world.regions import MAPS, Z
+        spots = [[s['id'], s['at'][0]*24+12+dx, s['at'][1]*24+12+dy, -1 if face < 4 else 1]
+                 for s in W.PLAY if 'work' in s for dx, dy, face in s['work']]
+        spots += [[s['id'], s['at'][0]*24+12+q[0], s['at'][1]*24+21+q[1], 0] for s in W.PLAY for q in s.get('seats', ())]
+        got = node('''
+          const rows=%s, spots=%s, bad=[]; let t=0, moved=0, tried=0
+          const open=(x,y)=>[-6,6].every(d=>'.=+,'.includes(rows[Math.floor(y/24)]?.[Math.floor((x+d)/24)]??'T'))
+          const settle=(s,at,busy)=>{ t+=5; let q; for(let k=0;k<20;k++) q=S.room(s,at,[true,true],busy,rows,t+k/20); return q }
+          const alone=(p,q)=>Math.abs(p[0]-q[0])>=19.9||q[1]-p[1]>=35.9||p[1]-q[1]>=19.9
+          const players=[{region:5},{region:5}]
+          for(const seat of [0,1]) for(const [id,x,y,way] of spots) for(let u=-40;u<=40;u+=5) for(let v=-40;v<=48;v+=6) {
+            if(!open(x+u,y+v)) continue
+            const at=[]; at[seat]=[x,y]; at[1-seat]=[x+u,y+v]; tried++
+            const q=settle({players,scene:{trip:{}}},at,i=>i===seat?[x,y,way]:null)
+            if(q[1-seat].join()!==at[1-seat].join()) moved++
+            if(!alone([x,y],q[1-seat])||!open(...q[1-seat])||Math.hypot(u+x-q[1-seat][0],v+y-q[1-seat][1])>52) bad.push([id,seat,u,v,q[1-seat][0]-x,q[1-seat][1]-y])
+          }
+          // The bread and the flute at the big sleeper, from every place in front of it.
+          for(const way of ['bread','flute']) for(const n of [0,3]) for(let x=1190;x<=1280;x+=10) for(let y=556;y<=620;y+=8) for(let u=-30;u<=30;u+=5) for(let v=-30;v<=42;v+=6) {
+            if(!open(x+u,y+v)||x+u>1280) continue
+            t+=5; tried++; const at=[[x,y],[x+u,y+v]], s={players,scene:{trip:{mead:null}}}; let q,h
+            for(let k=0;k<20;k++) { const now=t+k/20; s.scene.trip.mead=mead(now,{crumbs:true,move:{way,phase:'hands',at:t,n,lead:0,both:true}}); q=S.room(s,at,[true,true],()=>null,rows,now); h=S.holds(art,c,s,0,q,6,null,now) }
+            if(!alone([h.x,y],q[1])||q[1][0]>1281&&q[1][1]<624) bad.push([way,n,x,y,u,v,q[1][0]-h.x,q[1][1]-y])
+          }
+          // A friend who walks past is left alone.
+          const at=[[100,100],[104,102]], past=settle({players:[{region:5},{region:5,moving:true}],scene:{trip:{}}},at,i=>i?null:[100,100,1])
+          console.log(JSON.stringify([bad.length,bad.slice(0,12),tried,moved,past]))''' % (json.dumps(MAPS[Z('windmill_meadow')]['rows']), json.dumps(spots)))
+        self.assertEqual([0, []], got[:2])
+        self.assertGreater(got[2], 5000)
+        self.assertGreater(got[3], 300)
+        self.assertEqual([[100, 100], [104, 102]], got[4])
+
+    def test_the_camera_keeps_the_face_of_snorlax_in_the_picture(self):
+        """While it sits up, stands and walks away, on a large and on a small screen, with the two in view."""
+        got = node('''
+          const out=[], feet=[[1212,612],[1260,612]]; let t=100
+          for(const [w,h] of [[640,360],[422,195]]) for(const way of ['bread','flute','lullaby','fight']) {
+            const at=t+1; let worst=[999,999]
+            for(let k=0;k<300;k++) { t+=1/30; const now=t, walking=k>250
+              const m=mead(now,walking?{walk:{at,speed:0,path:[[1372,588],[1300,588]]}}:{move:{way,phase:'show',at,n:4,lead:0,both:true}})
+              const [,cy]=S.camera({mead:m},0,1240,600,w,h,t,feet); if(k<90) continue
+              worst=[Math.min(worst[0],595-124-(cy-h/2)),Math.min(worst[1],cy+h/2-612)] }
+            for(let k=0;k<200;k++) { t+=1/30; var back=S.camera({mead:mead(t)},0,1240,600,w,h,t,feet) }
+            out.push([...worst.map(Math.round),back[1],back[2]]) }
+          console.log(JSON.stringify(out))''')
+        for face, feet, y, leads in got:
+            self.assertGreaterEqual(face, 0)
+            self.assertGreaterEqual(feet, 20)
+            self.assertEqual([600, False], [y, leads])
+
+    def test_the_two_join_in_what_the_villagers_show_them(self):
+        got = node('''
+          Object.assign(art,{wearColors:()=>({skin:'#fff'})})
+          const at=[[1200,590],[1224,590]], out={}
+          for(const [kind,who] of [['wind','mead_pu'],['straw','mead_duo'],['bird','mead_maili']]) for(const a of [.1,.6,1.3,2,3.5]) {
+            const worn=kind==='wind'?[null,null]:[kind,kind], t=100
+            const s={solo:false,players:[{region:5},{region:5}],scene:{trip:{spots:[{id:who,x:52,y:24}],mead:{now:t,worn,fx:[[1,kind,t-a,0,who]]}}}}
+            const o=[]; drawn.length=0; S.draw(art,c,o,s.scene.trip,view,at,t); const flies=o.length
+            const both=[0,1].map(i=>{ const h=S.holds(art,c,s,i,at,0,null,t); h?.under?.(art); h?.over?.(art); return h&&h.hands.filter(Boolean) })
+            const walks=S.holds(art,c,s,0,at,0,3,t)
+            out[kind+a]=[both,flies,S.nameLift(s,0,t),walks]
+          }
+          console.log(JSON.stringify(out))''')
+        for key, (hands, flies, lift, walks) in got.items():
+            kind, a = key.rstrip('.0123456789'), float(key.lstrip('abcdefghijklmnopqrstuvwxyz'))
+            over = a > (1.6 if kind == 'bird' else 3)
+            self.assertEqual([over, over], [h is None for h in hands], key)
+            self.assertIsNone(walks)  # whoever walks off has the hands free
+            for x, y in [q for h in hands if h for q in h]:
+                self.assertTrue(8 <= abs(x) <= 13 and -24 <= y <= -2, (key, x, y))
+            self.assertEqual(2 if kind != 'wind' and (kind, a) in (('straw', .6), ('bird', 1.3)) else 0, flies, key)
+            landed = kind != 'wind' and a >= (.95 if kind == 'straw' else 1.5)
+            self.assertEqual({'straw': 9, 'bird': 22}.get(kind) if landed else 0, lift, key)  # the name makes room
+        self.assertLessEqual(got['wind2'][0][0][0][1], -14)  # up in the wind
 
     def test_sounds_go_on_after_a_restart_of_the_server(self):
         got = node('''

@@ -13,6 +13,7 @@ import { Pix, clamp } from './pix.js'
 import { LIE, UP, lie, pat, up } from './windmill_meadow_snorlax.js'
 import { bird, bread, captain, flute, tarp } from './windmill_meadow_small.js'
 import { PROPS } from './windmill_meadow_props.js'
+import { makeRoom, openGround } from './windmill_meadow_room.js'
 
 const T = 24, INK = '#253342', mix = (a, b, k) => a + (b - a) * k, frac = v => v - Math.floor(v)
 const span = (v, a, b) => clamp((v - a) / (b - a), 0, 1), ease = k => k * k * (3 - 2 * k)
@@ -248,6 +249,100 @@ function flock(c, x, y, t, n, near, away) {
   }
 }
 let objectsOf = []
+
+// ---- What the three show the two ----
+// Seconds after the button: the finger in the wind, the sheaf that lands in the arms, the whistle and
+// the captain that comes for it. `last` is when the hands are free again.
+const JOINT = { wind: { up: .5, last: 3 }, straw: { from: .2, land: .95, down: 2.5, last: 3 }, bird: { from: .7, land: 1.5, last: 2 } }
+const TEACHER = { wind: 'mead_pu', straw: 'mead_duo', bird: 'mead_maili' }
+// What trainer i does along: { kind, a (seconds), at (the teacher), first (whether i asked) }, or null.
+function joint(trip, i, pos, t, solo) {
+  const m = trip?.mead, fx = m?.fx?.findLast(f => JOINT[f[1]]), p = pos[i]
+  if (!fx || !p) return null
+  const [, kind, at, seat] = fx, a = clock(m, t) - at, spot = trip.spots?.find(s => s.id === TEACHER[kind])
+  if (a < 0 || a > JOINT[kind].last || !spot) return null
+  const q = [spot.px ?? px(spot.x), spot.py ?? px(spot.y)]
+  if (seat !== i && !(kind === 'wind' ? solo || Math.hypot(q[0] - p[0], q[1] - p[1]) < 130 : m.worn?.[i] === kind)) return null
+  // In the wind each lifts the outer hand, away from the friend.
+  const o = pos[1 - i], out = o && Math.abs(o[0] - p[0]) < 40 && Math.abs(o[1] - p[1]) < 30 ? Math.sign(p[0] - o[0]) || (i ? 1 : -1) : wayTo(p, q)
+  return { kind, a, at: q, first: seat === i, out }
+}
+const wayTo = (p, q) => q[0] < p[0] ? -1 : 1
+// Whether the straw or the captain has reached the head: until then it is still in the air.
+const landed = (s, i, t) => { const m = s.scene.trip?.mead, f = m?.fx?.findLast(q => q[1] === m.worn?.[i]); return !f || clock(m, t) - f[2] >= JOINT[f[1]].land }
+// The sheaf and the captain on their way over.
+function flying(art, c, objects, trip, pos, t) {
+  for (const i of [0, 1]) {
+    const g = joint(trip, i, pos, t)
+    if (!g || g.kind === 'wind') continue
+    const { from, land } = JOINT[g.kind], k = span(g.a, from, land), p = pos[i], d = wayTo(p, g.at), [x0, y0] = [g.at[0] - d * 10, g.at[1] - 12]
+    if (k <= 0 || k >= 1) continue
+    const sheafs = g.kind === 'straw', x1 = p[0] + (sheafs ? d * 14 : 0), y1 = p[1] - (sheafs ? 4 : 31), u = mix(x0, x1, k), v = mix(y0, y1, k) - Math.sin(k * Math.PI) * 26
+    objects.push([Math.max(p[1], g.at[1]) + 20, () => {
+      if (!sheafs) return put(c, BIRD('fly' + (frac(t * 7) < .5 ? 1 : 0)), u, v, { sx: d > 0 ? -1 : 1 })
+      if (g.first) { c.save(); c.translate(u, v); c.rotate(-d * (1 - k) * 2.4); sheafAt(c, 0, 0); c.restore() }
+      for (let n = 0; n < 6; n++) { const q = clamp(k - n * .05, 0, 1); art.rect(mix(x0, x1, q) - 4 + n * 3 % 9, mix(y0, y1, q) - Math.sin(q * Math.PI) * 26 - 8 + n * 5 % 11, 3, 1, n % 2 ? '#edc75c' : '#c9972f') }
+    }])
+  }
+}
+// Their hands for it, as holds() returns them.
+function along(art, c, g, x, y, t, p) {
+  const d = wayTo([x, y], g.at), face = d > 0 ? 6 : 2, { a, kind } = g
+  if (kind === 'wind') {
+    // Licked, and up with it: one finger beside the head, the face to whoever watches.
+    const k = ease(span(a, .3, JOINT.wind.up)) * (1 - ease(span(a, 2.7, 3))), h = [g.out * Math.round(mix(8, 11, k)), Math.round(mix(-11, -14, k))]
+    return { x, face: 0, hands: g.out < 0 ? [h, null] : [null, h], over() { if (k > .5) { art.rect(x + h[0] - 1.5, y + h[1] - 6.5, 3, 5, INK); art.rect(x + h[0] - .5, y + h[1] - 5.5, 1, 4.5, art.wearColors(art.dressed(p.look, p.outfit, p.accessories)).skin) } } }
+  }
+  if (kind === 'bird') {
+    const k = span(a, 0, .15), sounds = a > .2 && a < 1.2
+    return a > 1.6 ? null : { x, face, hands: [[d * 9, Math.round(mix(-7, -13, k))], null], over() { if (sounds) notes(c, x + d * 14, y - 14, a + 1, 2, 30, d) } }
+  }
+  const { land, down, last } = JOINT.straw, caught = a >= land, k = span(a, down, last), dip = caught ? Math.exp(-(a - land) * 6) * 3 : 0
+  // Arms out, the sheaf lands in them and pulls them down a little; later it stands on the ground.
+  const y0 = Math.round(mix(-11, -5, ease(k)) + dip)
+  return { x, face, hands: [[d * 12, y0], [d * 11, y0 + 3]], under() {
+    if (!caught) return
+    if (g.first) { c.globalAlpha = 1 - span(a, last - .15, last); sheafAt(c, x + d * 15, y + mix(-4, 2, ease(k)) + dip); c.globalAlpha = 1 } else for (let n = 0; n < 5; n++) art.line(x + d * (7 + n), y + y0 - 3 + n % 3, x + d * (17 + n % 2 * 3), y + y0 - 6 + n * 2, n % 2 ? '#edc75c' : '#c9972f', 1.6)
+  } }
+}
+// Where each of the two is while they work, sit or do something along; and room for it
+// (windmill_meadow_room.js). pos: ground points; back come the ones to draw. busy(i): their place at a
+// thing of the map or on a seat.
+export function room(s, pos, here, busy, rows, t) {
+  const trip = s.scene.trip, m = trip?.mead, mv = m?.move, p = s.players
+  const free = i => here[i] && !p[i].moving && !p[i].ride, asleep = m && m.crumbs && !m.gone
+  const at = [0, 1].map(i => {
+    if (!free(i)) return null
+    const own = busy(i)
+    if (own) return own
+    if (typeof m?.shove?.[i] === 'number') return [...pos[i], 1]
+    const near = Math.hypot(pos[i][0] - CLOSE, pos[i][1] - LANE[1]) < 170
+    if (mv?.phase === 'hands' && mv.lead === i && near) return [pos[i][0] + crept(mv, pos[i]), pos[i][1], 1]
+    const g = joint(trip, i, pos, t, s.solo)
+    return g?.first ? [...pos[i], wayTo(pos[i], g.at)] : null
+  })
+  const mine = [0, 1].map(i => free(i) && !(mv?.phase === 'show'))
+  return makeRoom(pos.map((q, i) => here[i] ? q : null), at, mine, openGround(rows, (x, y) => !!asleep && x > CLOSE && y > 22 * T && y < 26 * T), t).map((q, i) => q || pos[i])
+}
+export { stepping } from './windmill_meadow_room.js'
+
+// ---- Camera ----
+// Big as it is, its face has to be in the picture while it sits up, stands and walks away: the camera
+// looks up as far as the two stay in it. feet: the ground points to keep.
+const TALL = 134, FLOOR = 26, looks = new Map()
+export function camera(trip, me, cx, cy, w, h, t, feet) {
+  const m = trip?.mead, g = looks.get(me) || { d: 0, t }, dt = clamp(t - g.t, 0, .1)
+  let goal = 0
+  if (m && m.crumbs !== undefined && !m.gone && (m.walk || m.move && m.move.phase !== 'hands')) {
+    const o = pose(m, clock(m, t))
+    if (Math.abs(o.x - cx) < w / 2 + 50 && o.y > cy - h / 2 - 20 && o.y - TALL < cy + h / 2)
+      goal = Math.min(0, Math.max(o.y - TALL + h / 2, Math.max(...feet.map(q => q[1])) + FLOOR - h / 2) - cy)
+  }
+  g.t = t; g.d += (goal - g.d) * (1 - Math.exp(-dt * 3.5))
+  if (!goal && Math.abs(g.d) < .3) g.d = 0
+  looks.set(me, g)
+  return [cx, cy + g.d, goal < -2]
+}
 function person(art, c, objects, s, t, m, now) {
   const [x, y] = placeOf(s, t), look = art.dressed(s.trainer, s.outfit), doing = s.doing
   objectsOf = objects
@@ -324,6 +419,7 @@ export function draw(art, c, objects, trip, view, pos, t) {
     if (s.doing && near(px(s.x), px(s.y), 60)) person(art, c, objects, s, t, m, m ? clock(m, t) : 0)
     else if (s.mead === 'mead_cart') { const x = px(s.x), y = px(s.y); trail(art, [[4 * T, px(24)], [x, y + 10]]); objects.push([y + 2, () => { put(c, WAGON(), x, y + 4); put(c, BIRD('white'), x + 12, y - 38) }]) }
   }
+  if (m) flying(art, c, objects, trip, pos, t)
   if (!m || m.crumbs === undefined) return
   const now = clock(m, t), { dark, wet } = m
   if (m.crumbs) for (const [u, v, r] of CRUMBS) { art.oval(u, v + 1, r + 1, r * .7 + 1, '#6b4020'); art.oval(u, v, r, r * .7, '#e0a04c'); if (r > 1.4) art.rect(u - 1, v - 1, 1.5, 1, '#fff0c0') }
@@ -371,21 +467,22 @@ function hands(c, objects, m, o, now, pos) {
 }
 // What a trainer does with the hands: pushing, the bread, the flute, clapping. The answer is for
 // art.hero: { x, face, hands, low, under(art), over(art) }; x: where they are drawn meanwhile.
-// Their steps to the side are short and eased, so that hands touch what they work at and the one in
-// front does not hide them.
+// Their steps forward are short and eased, so that hands touch what they work at.
 const aside = [{ d: 0, t: 0 }, { d: 0, t: 0 }], CLOSE = 1280  // no nearer to its face than this
+const crept = (mv, p) => clamp(mv.way === 'bread' ? mv.n * 4 : 0, 0, Math.max(0, CLOSE - p[0]))  // nearer with every press
 const edge = y => y < 566 ? 1289 : 1296  // where the hands of a pushing one touch its cheek
 export function holds(art, c, s, i, pos, face, step, t) {
   const m = s.scene.trip?.mead, g = aside[i], dt = clamp(t - g.t, 0, .1)
   g.t = t
+  const act = step === null && !m?.move && joint(s.scene.trip, i, pos, t, s.solo), own = act && along(art, c, act, ...pos[i], t, s.players[i])
+  if (own) return own
   if (!m || m.crumbs === undefined || m.gone) { g.d = 0; return null }
-  const now = clock(m, t), mv = m.move, a = mv ? now - mv.at : 0, show = mv?.phase === 'show', p = pos[i], other = s.players[1 - i].region === s.players[i].region && pos[1 - i]
+  const now = clock(m, t), mv = m.move, a = mv ? now - mv.at : 0, show = mv?.phase === 'show', p = pos[i]
   const pushing = typeof m.shove?.[i] === 'number', near = Math.hypot(p[0] - CLOSE, p[1] - LANE[1]) < 170
   const acts = !!mv && near && (mv.phase === 'hands' || show) && (mv.lead === i || mv.both !== false), lead = acts && mv.lead === i
-  const close = other && Math.abs(other[0] - p[0]) < 18 && other[1] > p[1] && other[1] - p[1] < 36
   let goal = 0
   if (pushing) goal = clamp(edge(p[1]) - p[0], 0, 40)
-  else if (acts && !show && step === null) goal = clamp(Math.max(lead && mv.way === 'bread' ? mv.n * 4 : 0, close ? 18 - (p[0] - other[0]) : 0), 0, Math.max(0, CLOSE - p[0]))
+  else if (lead && !show && step === null) goal = crept(mv, p)
   g.d += clamp(goal - g.d, -110 * dt, 110 * dt)
   const x = p[0] + g.d, y = p[1], out = { x }, d = face % 4 ? face < 4 ? -1 : 1 : step === null ? 1 : 0
   if (pushing) return { ...out, face: 6, ...push(6, .25 + .25 * Math.sin(now * 9)) }
@@ -440,10 +537,11 @@ export function lift(s, i, t) {
   }
   return 0
 }
-// The name moves up to make room for the paw on the head.
+// The name moves up to make room for the paw on the head and for what sits there.
 export function nameLift(s, i, t) {
   const m = s.scene.trip?.mead, [kind, at, seat] = m?.react || []
-  return lift(s, i, t) + (kind === 'pat' && seat === i && at ? raised(clock(m, t) - at) * 22 : 0)
+  const worn = m?.worn?.[i], over = worn && landed(s, i, t) ? { straw: 9, bird: 22 }[worn] || 0 : 0
+  return lift(s, i, t) + Math.max(over, kind === 'pat' && seat === i && at ? raised(clock(m, t) - at) * 22 : 0)
 }
 // A trainer whom the lullaby put to sleep. paint(x, y) draws them standing.
 export function dozing(s, i, t) {
@@ -458,7 +556,7 @@ export function doze(art, c, s, i, x, y, t, paint) {
 }
 // What sits on a head for a while, and the sweat of pushing. (x, y) is the ground point.
 export function wear(art, c, s, i, x, y, face, t) {
-  const m = s.scene.trip?.mead, what = m?.worn?.[i]
+  const m = s.scene.trip?.mead, what = landed(s, i, t) && m?.worn?.[i]
   if (what === 'bird') put(c, CAPTAIN(frac(t * .3) < .1 ? 'peck' : 'sit'), x, y - 31 - (frac(t * .7) > .9 ? 3 : 0), { sx: face >= 5 ? -1 : 1 })
   if (what === 'straw') for (let k = 0; k < 6; k++) { const a = -2.5 + k * .37; art.line(x + (k - 2.5) * 2, y - 28, x + (k - 2.5) * 2 + Math.cos(a) * 6, y - 28 + Math.sin(a) * 6, k % 2 ? '#edc75c' : '#c9972f', 1.6) }
   const at = m?.shove?.[i]

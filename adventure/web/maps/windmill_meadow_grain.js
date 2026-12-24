@@ -80,10 +80,12 @@ function fields(look, rows) {
 // Where somebody walked, in strips of half a cell by half a cell.
 const trodden = new Map()
 let swept = 0
-function tread({ people, t }, all) {
-  for (const [a, b] of people) if (all.some(q => q.whole(Math.floor(a / T), Math.floor(b / T)) >= 0 && q.margin(a, b) > -4)) {
+function tread({ people, feet = people, t }, all) {
+  for (const [a, b, busy] of feet) if (all.some(q => q.whole(Math.floor(a / T), Math.floor(b / T)) >= 0 && q.margin(a, b) > -4)) {
     const j = Math.round((b - 5) / 12), i = Math.floor(a / 12)
-    for (const y of [j - 1, j]) for (const x of [i, Math.floor((a + 6) / 12), Math.floor((a - 6) / 12)]) trodden.set(y * 1000 + x, t)
+    // Somebody at work has trodden a place around them, so that one sees the hands and what they hold.
+    const wide = busy ? [-18, -6, 6, 18] : [-6, 0, 6]
+    for (const y of busy ? [j - 1, j, j + 1, j + 2] : [j - 1, j]) for (const d of wide) trodden.set(y * 1000 + Math.floor((a + d) / 12), t)
   }
   if (t - swept > 5 || t < swept) { swept = t; for (const [k, at] of trodden) if (t - at > RISEN || at > t) trodden.delete(k) }
 }

@@ -189,6 +189,39 @@ class Things(unittest.TestCase):
                              capture_output=True, text=True)
         self.assertEqual('[]', out.stdout.strip(), out.stderr[-900:])
 
+    def test_one_works_where_the_friend_is_not(self):
+        """The two sides of a thing: whoever stands on one leaves the other to the one who comes."""
+        for key in ('mead_crow', 'mead_pins', 'mead_sheaf'):
+            s = P.SPOTS[key]
+            x, y = center(*s['at'])
+            for side, (dx, dy, _) in enumerate(s['work']):
+                for u, v in ((0, 0), (0, 25), (3-6*side, 6), (6*side-3, -8)):
+                    self.f.now += 9
+                    self.f.players[1].update(region=MEADOW, pos=[x+dx+u, y+dy+v])
+                    self.use(key, 0, dx)
+                    row = next(r for r in self.f.play_view(0)['play'] if r['id'] == key)
+                    self.assertEqual([1-side], [by[5] for by in row['by'] if by[0] == 0], (key, side, u, v))
+
+    def test_the_grain_opens_around_whoever_works_in_it(self):
+        js = f'''import {{grain}} from {json.dumps((WEB / 'maps/windmill_meadow_grain.js').as_uri())}
+          globalThis.ImageData=class{{}}
+          globalThis.document={{createElement:()=>({{getContext:()=>({{putImageData(){{}}}})}})}}
+          const look={json.dumps(D.look('windmill_meadow'))}, rows={json.dumps(ROWS)}, out=[]
+          let list=[], t=100
+          const c={{drawImage:(p,sx,sy,w,h,x,y)=>list.push([Math.floor(sx/32),x,y+28,w])}}
+          for(const [x,y] of [[181,436],[227,436]]) {{
+            t+=30; list=[]; const objects=[]
+            grain({{look,rows,view:{{x:60,y:320,w:300,h:240}},t,c,objects,people:[[204,446]],feet:[[x,y,true]],wet:0}}); objects.forEach(o=>o[1]())
+            // What still stands in front of the body, from the hat to the belt.
+            out.push(list.filter(([f,u,v,w])=>f<8&&v>y+3&&v-16<y-6&&u+w-4>x-8&&u+4<x+8).length, list.filter(p=>p[0]===8).length)
+          }}
+          console.log(JSON.stringify(out))'''
+        out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', out.stderr)
+        left, flat, right, flat2 = json.loads(out.stdout)
+        self.assertEqual([0, 0], [left, right])
+        self.assertGreater(min(flat, flat2), 8)
+
     def test_the_pinwheels_are_planted_together_and_fresh_the_next_day(self):
         top = P.SPOTS['mead_pins']['top']
         for n in range(top):

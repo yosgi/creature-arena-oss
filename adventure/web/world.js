@@ -427,6 +427,11 @@ export function drawView(c,s,me,w,h,t,cam) {
   const fresh=s.players.map((p,i)=>!!placed[i] && placedIn[i]===p.region)
   const pos=s.players.map((p,i)=>fresh[i] ? placed[i] : rides[i]?[rides[i][0]+(rides[i][2]-rides[i][0])*rides[i][4],rides[i][1]+(rides[i][3]-rides[i][1])*rides[i][4]]:p.pos)
   const looks=pos.map((p,i)=>fresh[i] ? eyes[i] : p)
+  // Whoever has their hands on something on the meadow gets room from a friend standing there.
+  if(index.regionIds?.[region]==='windmill_meadow') {
+    const here=pos.map((p,i)=>!!p && fresh[i] && s.players[i].region===region)
+    pos.splice(0,2,...meadow.room(s,pos.slice(),here,i=>detail.placeOf(s.scene.play,s.scene.rest,i),map.rows,t))
+  }
   const talks=(co?.talks||[hooks.talk?.()]).filter(Boolean)
   // One picture for both trainers, in halves or whole: whatever reacts to a trainer reacts alike in it.
   const joined=!!(cam ? cam.split : couch?.pts) && s.players[1-me]?.region===region && !!pos[1-me]
@@ -452,6 +457,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor)lead(bay.camera(s.scene.trip,me,cx,cy,t,joined))
   if(!indoor)lead(north.camera(s.scene.trip,me,co?[me,1-me].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[me]],cx,cy,w,h,t))
   if(!indoor && !cut && !clip)lead(asideCamera(s.scene.trip,me,cx,cy,t))
+  const level=cy
+  if(!indoor)lead(meadow.camera(s.scene.trip,me,cx,cy,w,h,t,pos.filter((p,i)=>p && s.players[i].region===region && (i===me || Math.hypot(p[0]-cx,p[1]-cy)<h/2))))
+  const rise=cy-level
   if(!indoor)cy+=meadow.shake(s.scene.trip,cx,cy,t)
   // The canvas has 2 pixels per world pixel, so round the camera to half pixels for smoother
   // scrolling.
@@ -468,6 +476,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const parts=hall?lookUp(halves(P,w,h,inside),cam?.pts||looks,44):both?halves(P,w,h,inside):null
   if(hall) [cx,cy]=[parts[me].at[0]+w/2,parts[me].at[1]+h/2]
   if(toward) { seam.shown=seamShown(parts); seam.ux=toward.ux; seam.uy=toward.uy }
+  if(rise && parts) for(const p of parts) p.at=[p.at[0],clamp(p.at[1]+rise,0,Math.max(0,height-h))]
   let other=parts?.[1-me].at, low=0
   // For a dialogue the camera also makes room for the friend beside this player and for whoever
   // speaks. In a view of one trainer the friend counts only in the same dialogue, or the picture would
@@ -666,7 +675,9 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(look(region).things) {
       const hour=(s.scene.minutes??720)/60, play=s.scene.play||[]
       detail.things({art,c,objects,view,t,look:look(region),region,front,keep:labels.keepFree,id:index.regionIds?.[region],rows:map.rows,rest:s.scene.rest||[],ball:s.scene.beachBall,
-        people:pos.filter((_,i)=>s.players[i].region===region), row:id=>play.find(p=>p.id===id), minutes:s.scene.minutes??720, dark:clamp((Math.abs(hour-12)-5)/2,0,1),wet:env.snow?0:env.wet,
+        people:pos.filter((_,i)=>s.players[i].region===region), row:id=>play.find(p=>p.id===id),
+        // Where they are drawn, and whether they work there (`work` in PLAY).
+        feet:pos.map((p,i)=>{ const at=p && s.players[i].region===region && fresh[i] && !s.players[i].moving && detail.busy(play,i,...p,t); return at?[at.x,at.y,true]:p }).filter((_,i)=>s.players[i].region===region), minutes:s.scene.minutes??720, dark:clamp((Math.abs(hour-12)-5)/2,0,1),wet:env.snow?0:env.wet,
         wild:(form,u,v,face,anim,scale,phase)=>sprite(ids[form],u,v,face,art.imgs[ids[form]+anim]?anim:'Idle',scale,phase,false,true)})
     }
     // The host page has no field.js: decide from this seat's state whether a door is open (same
@@ -816,7 +827,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const work=!chair && !indoor && !aboard && !p.ride && !p.moving && fresh[i] ? detail.busy(s.scene.play,i,a,b,t) : null
     if(chair) [a,b]=[chair.x,chair.y]
     if(work) [a,b]=[work.x,work.y]
-    const free=!chair && !work && !aboard && !p.ride && fresh[i], step=p.moving?t*(p.sneak?6:10):null
+    const free=!chair && !work && !aboard && !p.ride && fresh[i], step=p.moving || !indoor && meadow.stepping(i)?t*(p.sneak?6:10):null
     const held=free && !indoor && !meadow.dozing(s,i,t) ? meadow.holds(art,c,s,i,pos,p.face,step,t) : null
     if(held?.x) a=held.x
     // What is written over the picture keeps clear of both and of what they use (world/labels.js).
@@ -853,7 +864,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         held.over?.(art)
       }
       else if(meadow.dozing(s,i,t))meadow.doze(art,c,s,i,a,b,t,(u,v)=>hero(art.dressed(p.look,p.outfit,p.accessories),u,v,0,null,1))
-      else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t)-meadow.lift(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
+      else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t)-meadow.lift(s,i,t),p.face,step,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
       if(!chair && !p.ride && !aboard && !meadow.dozing(s,i,t))meadow.wear(art,c,s,i,a,b-meadow.lift(s,i,t),p.face,t)
       if (tag) onTop(c,()=>{

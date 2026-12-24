@@ -18,7 +18,7 @@ export const TOSS = .55, TIED = 1.05, PULLED = 2.35
 export const wheel = ago => smooth(clamp(ago / 1.6, 0, 1)) * 9
 export const pulling = ago => ago < PULLED ? smooth(clamp(ago / .5, 0, 1)) * 10 + (ago > .6 ? Math.sin(ago * 5) * 1.2 : 0) : 10 * clamp(1 - (ago - PULLED) * 6, 0, 1)
 // The hand with something for the scarecrow: up in front of the chest, a swing back, and off it goes.
-export const tossing = s => s < .3 ? [10, -8 - s * 8] : s < TOSS ? [10 - Math.sin((s - .3) / .25 * Math.PI) * 3, -10 - (s - .3) * 36] : [10, -19]
+export const tossing = s => s < .3 ? [10, -8 - s * 8] : s < TOSS ? [10 - Math.sin((s - .3) / .25 * Math.PI) * 3 + (s - .3) * 10, -10 - (s - .3) * 18] : [12.5, -14.5]
 // Down into the barrel, and up with a pinwheel.
 export const picking = s => [11, s < .25 ? -12 - s * 8 : -14 - clamp((s - .25) / .3, 0, 1) * 5]
 
