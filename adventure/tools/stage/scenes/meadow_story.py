@@ -1,6 +1,6 @@
 """The story of the windmill meadow at every step: Snorlax in the lane, the ways to wake it, the
 flour cart, and the people of the meadow at different hours."""
-from stories.meadow_data import MEADOW, NAPS, RANCH
+from stories.meadow_data import NAPS
 from stories.meadow_flour import FLOUR
 from world.regions import center
 
@@ -110,7 +110,27 @@ def mill(s, hour=10):
     s.quiet()
 
 
-assert MEADOW != RANCH
+def lullaby(form='jigglypuff'):
+    def play(s):
+        f = met(s)
+        stands(f)
+        s.lead(form, 14)
+        f.gains = [None, None]
+        s.quiet()
+        f.act(0, 'site', 'road')
+    return play
+
+
+def sing_again(s):
+    later('lullaby')(s)
+    x, y = NAPS['lullaby']
+    s.at('windmill_meadow', x-2, y+1)
+    s.lead('jigglypuff', 14)
+    s.f.gains = [None, None]
+    s.quiet()
+    s.f.act(0, 'site', 'mead_sing')
+
+
 SCENES = {
     'snorlax': ready, 'snorlax_met': met,
     'snorlax_night': lambda s: met(s, hour=22), 'snorlax_rain': lambda s: met(s, sky='小雨'),
@@ -123,6 +143,8 @@ SCENES = {
     'after_fight': later('fight', 11), 'after_bread': later('bread'), 'after_flute': later('flute'),
     'after_lullaby': later('lullaby'), 'up_fight': later('fight', 7), 'up_bread': later('bread', 12),
     'up_flute': later('flute', 17.4), 'after_night': later('bread', 22),
+    'egg_lullaby': lullaby(), 'egg_lullaby_small': lullaby('igglybuff'),
+    'egg_lullaby_big': lullaby('wigglytuff'), 'sing_again': sing_again,
     'flour_ranch': ranch, 'found_flute': found_flute,
     'mill_day': mill, 'mill_night': lambda s: mill(s, 22),
     'pu_day': folk(12, 9, 9), 'pu_noon': folk(23, 21, 13), 'pu_evening': folk(32, 20, 18.6),

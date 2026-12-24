@@ -177,7 +177,9 @@ class MeadowFolk:
             return MEET[key]
         now = 'asleep' if 'road' not in self.flags else self.road_way()
         told = f'mead_news:{key}:{now}'
-        if self.tide_story['active'] and told not in self.flags and 'meadow_met' in self.flags:
+        # About the drawn faces only while they can still be seen.
+        fits = now != 'lullaby' or self.hair()
+        if self.tide_story['active'] and fits and told not in self.flags and 'meadow_met' in self.flags:
             self.flags[told] = '1'
             self.want_save = True
             return ((NAMES[key], NEWS[key][now]),)
@@ -226,8 +228,7 @@ class MeadowFolk:
 
     def mead_wear(self, seats, what, seconds):
         for seat in seats:
-            if not (self.mead_head[seat] and self.mead_head[seat][0] == 'moustache'):
-                self.mead_head[seat] = [what, self.now+seconds]
+            self.mead_head[seat] = [what, self.now+seconds]
 
 
 CARDS = {

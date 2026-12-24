@@ -54,7 +54,7 @@ msgstr "Rye"
 msgid "乔叔"
 msgstr "Uncle Joe"
 
-#: server/activities/life.py server/stories/meadow.py server/stories/meadow_data.py server/stories/meadow_flour.py server/stories/school.py server/stories/tide.py
+#: server/activities/life.py server/stories/meadow.py server/stories/meadow_data.py server/stories/meadow_flour.py server/stories/meadow_lullaby.py server/stories/school.py server/stories/tide.py
 msgid "小穗"
 msgstr "Millie"
 
@@ -482,7 +482,7 @@ msgstr "Main switch"
 msgid "断崖铁索桥"
 msgstr "Cliff Chain Bridge"
 
-#: server/stories/egg_scene.py web/field/nearby.js web/mounts.js
+#: server/stories/egg_scene.py server/stories/meadow.py web/field/nearby.js web/mounts.js
 msgid "看看"
 msgstr "Look"
 
@@ -601,10 +601,6 @@ msgstr "Flower shop"
 #: server/stories/maple_town.py web/field/mate.js
 msgid "收下"
 msgstr "Accept it"
-
-#: server/stories/meadow.py web/field/nearby.js web/mounts.js
-msgid "看看"
-msgstr "Look"
 
 #: server/stories/meadow.py server/stories/tide.py
 msgid "面粉可不等人！"

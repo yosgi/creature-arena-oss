@@ -35,6 +35,14 @@ msgstr "Soft belly"
 msgid "跳上去"
 msgstr "Jump on"
 
+#: server/stories/meadow.py server/stories/meadow_lullaby.py
+msgid "摇篮曲"
+msgstr "Lullaby"
+
+#: server/stories/meadow.py server/stories/meadow_lullaby.py
+msgid "唱首歌"
+msgstr "Sing"
+
 #: server/stories/meadow.py
 msgid "它正在起床呢，再等等。"
 msgstr "It is just getting up. Give it a moment."
@@ -63,7 +71,7 @@ msgstr "Found a bamboo flute with the name “Reed” carved on it."
 msgid "它翻了个身，挪到路边睡着了。"
 msgstr "It rolled over, shuffled to the side of the road and fell asleep."
 
-#: server/stories/meadow.py
+#: server/stories/meadow.py server/stories/meadow_lullaby.py
 msgid "卡比兽醒了，让开了路。"
 msgstr "Snorlax woke up and cleared the road."
 
@@ -774,3 +782,68 @@ msgstr "Ollie’s little brother. He is paid to scare the birds, and has fed the
 #: server/stories/meadow_folk.py
 msgid "教我们吹口哨。最胖的队长落在了头顶上。"
 msgstr "Taught us to whistle. Captain, the fattest of them, landed on our heads."
+
+#: server/stories/meadow_lullaby.py
+msgid "小穗睡着了。"
+msgstr "Millie fell asleep."
+
+#: server/stories/meadow_lullaby.py
+msgid "{a}睡着了。"
+msgstr "{a} fell asleep."
+
+#: server/stories/meadow_lullaby.py
+msgid "{b}也睡着了。"
+msgstr "{b} fell asleep too."
+
+#: server/stories/meadow_lullaby.py
+msgid "卡比兽醒了。"
+msgstr "Snorlax woke up."
+
+#. said by 小穗
+#: server/stories/meadow_lullaby.py
+msgid "哈——欠——。谁要是会唱歌就好了，我都两天没睡了。"
+msgstr "Yaaawn. If only somebody could sing. I haven’t slept for two days."
+
+#: server/stories/meadow_lullaby.py
+msgid "宝宝丁唱到第二句，全场都睡着了。它给每人画了三根胡须。"
+msgstr "Igglybuff got as far as the second line. Then everybody was asleep, and everybody got whiskers."
+
+#: server/stories/meadow_lullaby.py
+msgid "啦……啦啦……"
+msgstr "La... la-la..."
+
+#: server/stories/meadow_lullaby.py
+msgid "……哼！"
+msgstr "...Hmph!"
+
+#: server/stories/meadow_lullaby.py
+msgid "胖丁唱完了，没有一个人在听。它掏出了笔。"
+msgstr "Jigglypuff finished its song, and nobody was listening. So it took out a pen."
+
+#: server/stories/meadow_lullaby.py
+msgid "噗噜噜……噗噜……"
+msgstr "Puuu-ruu-ruu... puu..."
+
+#: server/stories/meadow_lullaby.py
+msgid "噗！"
+msgstr "Puff!"
+
+#: server/stories/meadow_lullaby.py
+msgid "胖可丁唱得最好听，所以它最生气。胡子也画得最好看。"
+msgstr "Wigglytuff sings best of all, so it was the angriest of all. Its moustaches are the finest, too."
+
+#: server/stories/meadow_lullaby.py
+msgid "胖噜……胖噜噜……"
+msgstr "Wiggly... wiggly-luu..."
+
+#: server/stories/meadow_lullaby.py
+msgid "胖！！"
+msgstr "Tuff!!"
+
+#: server/stories/meadow_lullaby.py
+msgid "……我脸上怎么凉凉的。"
+msgstr "...Why does my face feel cold?"
+
+#: server/stories/meadow_lullaby.py
+msgid "噗。你先别照镜子。"
+msgstr "Pfft. Don’t look in a mirror just yet."

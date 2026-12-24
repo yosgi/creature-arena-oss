@@ -19,6 +19,7 @@ from stories.meadow_flour import FLOUR, MeadowFlour, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
 from stories.meadow_folk import FOLK, MeadowFolk
 from stories.meadow_folk import register as register_folk
+from stories.meadow_lullaby import EGGS, SING, MeadowLullaby
 from stories.meadow_play import MeadowPlay, rest_cell
 from world.regions import cell, center, route
 from world.sky import RAIN
@@ -45,7 +46,7 @@ def register(places):
     register_folk(places)
 
 
-class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk):
+class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby):
     """Mixed into Field."""
 
     def init_road(self):
@@ -67,6 +68,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk):
         self.mead_again = 0
         self.mead_clock = self.now if hasattr(self, 'now') else 0
         self.init_folk()
+        self.init_lullaby()
 
     # ---- Little things on the map ----
     def mead_say(self, who, words, after=0):
@@ -168,7 +170,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk):
     def road_holds(self, i):
         move = self.road_move
         return bool(self.mead_shove[i] or self.mead_slide[i] or self.mead_hop[i]
-                    or move and move['phase'] == 'show' and self.road_watching(i))
+                    or move and move['phase'] == 'show' and not self.egg_scene
+                    and self.road_watching(i))
 
     def road_busy(self, i):
         """No wild partner attacks and no invitation comes while Snorlax is being woken."""
@@ -285,17 +288,21 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk):
         elif self.road_napping():
             x, y = NAPS[self.road_way()]
             offer(BELLY, x+1, y, '软软的肚子', '跳上去', 46)
+            if self.can_sing(i):
+                offer(SING, x-2, y, '摇篮曲', '唱首歌', 46)
         return out
 
     def road_act(self, i, action, value):
         """The buttons above. They need no walking: whoever sees one stands close enough."""
-        if action != 'site' or value not in (PUSH, HAND, BELLY):
+        if self.dozing(i):
+            return True  # fast asleep
+        if action != 'site' or value not in (PUSH, HAND, BELLY, SING):
             return False
         spot = next((s for s in self.road_actions(i, self.players[i]['region']) if s['id'] == value), None)
         if (spot and dist(self.players[i]['pos'], center(spot['x'], spot['y'])) <= spot['reach']+6
                 and not self.fights[i] and not self.results[i] and not self.panel[i]
                 and not self.players[i].get('ride')):
-            {PUSH: self.road_push, HAND: self.road_hand, BELLY: self.road_jump}[value](i)
+            {PUSH: self.road_push, HAND: self.road_hand, BELLY: self.road_jump, SING: self.sing}[value](i)
         return True
 
     # ---- Its place on the map ----
@@ -465,6 +472,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk):
     def tick_meadow(self, dt):
         self.tick_push()
         self.tick_hops()
+        self.tick_lullaby()
         self.tick_folk(dt)
         for i, worn in enumerate(self.mead_head):
             if worn and self.now >= worn[1]:
@@ -475,20 +483,23 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk):
                                           or self.mead_cart is not None))
 
     def road_playing(self):
-        return bool(self.mead_here() and (self.road_move or self.mead_cart is not None))
+        # The lullaby is a scene of its own until its singer has gone back (egg_scene.py).
+        return bool(not self.egg_scene and self.mead_here()
+                    and (self.road_move or self.mead_cart is not None))
 
     def road_view(self, i, z):
         """Everything the browser draws here, in server time."""
-        worn = [w and w[0] for w in self.mead_head]
+        worn = [self.hair() or w and w[0] for w in self.mead_head]
         if z != MEADOW:
-            return dict(mead=dict(now=round(self.now, 2), worn=worn)) if any(worn) else {}
+            return dict(mead=dict(now=round(self.now, 2), worn=worn, hair=self.hair())) if any(worn) else {}
         def t(v):
             return v is not None and round(v, 2)
         move, walk, cart = self.road_move, self.mead_walk, self.mead_cart
         out = dict(now=round(self.now, 2), worn=worn, gust=t(self.mead_gust),
                    fx=[f for f in self.mead_fx if self.now-f[2] < 5],
                    says=self.mead_says,
-                   shove=[t(s) for s in self.mead_shove], hop=[h and t(h[0]) for h in self.mead_hop],
+                   shove=[t(s) for s in self.mead_shove], song=t(self.mead_song), hair=self.hair(),
+                   doze=[t(self.dozing(who)) for who in (0, 1, 'xiaosui')], hop=[h and t(h[0]) for h in self.mead_hop],
                    crumbs='road' not in self.flags, dark=self.life.night(self.now), wet=self.sky in RAIN,
                    gone=self.shared_story_claimed('road'), trail=self.cart_today())
         if 'road' in self.flags and not move:
@@ -540,6 +551,7 @@ EPISODE = Episode(
     actions_here=lambda f, i, z: f.road_actions(i, z),
     act=lambda f, i, action, value: f.road_act(i, action, value),
     holds=lambda f, i: f.road_holds(i),
+    seated=lambda f, i: f.dozing(i),
     busy=lambda f, i: f.road_busy(i),
     playing=lambda f: f.road_playing(),
     posts=lambda f, person: f.road_post(person),
@@ -560,4 +572,5 @@ EPISODE = Episode(
     opens=lambda f: {MEADOW, RANCH} if f.road_ready() else set(),
     goal_location=lambda f, i, key: f.road_goal_location(key),
     view=lambda f, i, z: f.road_view(i, z),
-    cards=CARDS)
+    cards=CARDS,
+    eggs=EGGS)

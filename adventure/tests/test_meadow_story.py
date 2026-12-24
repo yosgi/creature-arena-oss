@@ -189,6 +189,73 @@ class Push(unittest.TestCase):
         self.assertTrue(clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)))
 
 
+def lead(f, form, seat=0):
+    f.players[seat]['lead'] = form
+    f.books[seat][f.players[seat]['slot']]['form'] = form
+
+
+class Lullaby(unittest.TestCase):
+    def sung(self, solo, form):
+        f = game(solo)
+        run(f, 9)  # the news of the first partner is over
+        self.assertTrue(f.road_xiaosui_here())
+        for i in (0, 1):
+            f.players[i].update(pos=center(52, 23+i))
+        lead(f, form)
+        f.act(0, 'site', 'road')
+        self.assertTrue(run(f, 3, lambda: f.egg_scene))
+        return f
+
+    def test_everybody_sleeps_except_snorlax(self):
+        for solo, form, hair in ((False, 'jigglypuff', 'moustache'), (True, 'igglybuff', 'whiskers'),
+                                 (True, 'wigglytuff', 'curls')):
+            with self.subTest(form=form, solo=solo):
+                f = self.sung(solo, form)
+                self.assertTrue(run(f, 25, lambda: all(f.dozing(w) for w in (0, 1, 'xiaosui'))))
+                f.act(0, 'move', center(40, 25))
+                self.assertFalse(f.paths[0])
+                self.assertTrue(run(f, 25, lambda: 'road' in f.flags))
+                self.assertEqual('lullaby', f.road_way())
+                self.assertEqual(hair, f.hair())
+                self.assertTrue(run(f, 40, f.road_ready))
+                self.assertTrue(run(f, 5, lambda: bool(f.panel[0] and f.panel[0][0] == 'meadow_result')))
+                self.assertIn('谁画的', str(f.actions(0)['text']))
+                f.panel = [None, None]
+                self.assertTrue(run(f, 90, lambda: f.mead_walk is None and FLOUR in f.flags))
+                self.assertTrue(f.egg_seen('lullaby'))
+                run(f, 1)
+                self.assertFalse(f.dozing(0) or f.held(0) or f.held(1))
+                clock(f, 5)
+                self.assertEqual(hair, f.hair())
+                clock(f, 7)
+                self.assertEqual('', f.hair())
+
+    def test_leaving_before_the_end_wakes_everybody(self):
+        f = self.sung(False, 'jigglypuff')
+        run(f, 25, lambda: bool(f.dozing(0)))
+        f.egg_end()
+        self.assertTrue(run(f, 20, lambda: not (f.dozing(0) or f.dozing(1))))
+        self.assertNotIn('road', f.flags)
+        run(f, 1)
+        self.assertEqual(MEADOW, f.life.residents[5].z)
+
+    def test_singing_again_beside_the_napping_snorlax(self):
+        f = game()
+        f.flags.update(road='1', road_method='lullaby', mead_flour='0')
+        x, y = NAPS['lullaby']
+        for i in (0, 1):
+            f.players[i].update(pos=center(x-2+i, y+1))
+        self.assertNotIn('mead_sing', ids(f, 0))
+        lead(f, 'jigglypuff')
+        f.act(0, 'site', 'mead_sing')
+        self.assertTrue(run(f, 9, lambda: bool(f.hair())))
+        self.assertTrue(run(f, 6, lambda: not f.dozing(0)))
+
+    def test_an_igglybuff_comes_to_the_tulips(self):
+        f = game()
+        self.assertTrue(any(m['key'] == 'igglybuff' for m in f.local[MEADOW].values()))
+
+
 class Folk(unittest.TestCase):
     def test_everybody_reaches_every_post_of_the_day(self):
         for key, day in DAYS.items():

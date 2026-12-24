@@ -21,6 +21,9 @@ class MeadowPlay:
         """It still lies in the lane and nobody is waking it."""
         return self.tide_story['active'] and 'road' not in self.flags and self.road_move is None
 
+    def mead_react_now(self):
+        return any(self.mead_shove) or bool(self.mead_react and self.now-self.mead_react['at'] < 2.6)
+
     def road_push(self, i):
         if not self.road_asleep() or self.mead_react and self.now-self.mead_react['at'] < 1.2:
             return

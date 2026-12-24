@@ -1,6 +1,6 @@
 // Snorlax as big as a hill, painted in code: asleep on its back, sitting, and on its feet.
 // windmill_meadow_story.js animates it. No document or window here, so it can be painted in node.
-import { K, Pix, clamp } from './pix.js'
+import { K, Pix } from './pix.js'
 
 const FUR = '#3d7c88', CREAM = '#efdcae', CLAW = '#fbf4e0', SOLE = '#e2bd8a', INK = '#22303c', MOUTH = '#a83e46'
 const ink = K(INK)[1]
@@ -80,4 +80,20 @@ export function up({ sit = false, step = 0, eyes = 'open', mouth = 'smile', turn
   else for (const s of [-1, 1]) arm(s, 39, by - 2, 10, 18, 35, by + 14, 5, -1)
   return p.edge(.4).shadow(0, 0, 44, 8)
 }
-export { clamp }
+
+// Background of the lullaby's picture in the journal (egg_page.js, in the page only): Snorlax sits
+// wide awake between the sleepers.
+const pictures = new Map()
+export function lullabyPicture({ c }, w) {
+  let img = pictures.get('awake')
+  if (!img) {
+    const p = up({ sit: true, eyes: 'open', arms: 'belly' })
+    img = document.createElement('canvas')
+    img.width = p.w; img.height = p.h
+    img.getContext('2d').putImageData(new ImageData(p.data, p.w, p.h), 0, 0)
+    pictures.set('awake', img)
+  }
+  c.drawImage(img, w / 2 - 58, -6, 112, 112 * img.height / img.width)
+  c.font = 'bold 11px system-ui'; c.textAlign = 'center'; c.fillStyle = '#fff8cc'; c.strokeStyle = '#253342'; c.lineWidth = 2.4
+  for (const [x, y, s] of [[26, 58, 'Z'], [17, 48, 'z']]) { c.strokeText(s, x, y); c.fillText(s, x, y) }
+}

@@ -9,6 +9,7 @@ from stories.meadow_data import (AFTER, AFTER_NIGHT, AFTER_RAIN, ARRIVED, CART, 
 from world.regions import GATES, Z, center
 from world.sky import RAIN
 
+NAP = (49, 22)  # where she sleeps during the lullaby
 FLOUR = 'mead_flour'  # day on which the flour reached the ranch
 
 
@@ -42,10 +43,12 @@ class MeadowFlour:
         if person.n != WAITS_AT or not self.tide_story['active']:
             return False
         dt, self.mead_clock = min(.2, max(0, self.now-self.mead_clock)), self.now
-        if self.mead_cart is not None:
+        if self.mead_cart is not None or self.egg_scene and self.egg_scene['egg'].id == 'lullaby':
             person.z, person.pos, person.moving = -1, center(*CART), False  # drawn with the cart
             person.waypoints.clear()
             return True
+        if person.z == -1 and self.cart_today() is False:
+            person.z, person.pos = MEADOW, center(*NAP)
         if FLOUR in self.flags and (self.cart_today() or person.z in (-1, RANCH)):
             x, y = beside_gate()
             person.waypoints.clear()
