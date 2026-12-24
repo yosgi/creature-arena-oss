@@ -106,6 +106,14 @@ export const moonlight = m => clamp(m.moon[2] / NIGHT.moon[2])
 /* Nothing to paint: plain daylight. */
 export const plain = m => m.shade < .004 && m.shine[3] < .004 && m.sun[3] < .004 && m.land[0] + m.land[1] + m.land[2] > 2.99
 
+/* The colour laid over the small map at this minute: a light touch of the hour, null by day. Caves
+   only get darker at night. The weather does not matter here. */
+const hour = blank()
+export function mapLight(minutes, look = null) {
+  const { land } = moodAt(minutes, hour, { look }), [r, g, b] = land.map(v => Math.round(255 * (1 - (1 - v) * .62)))
+  return r + g + b > 760 ? null : `rgb(${r},${g},${b})`
+}
+
 // ---- Lamps and windows ----
 // Everybody lights the lamp when they notice the dusk: each has its own minute between 17:00 and
 // 18:36 and goes out between 5:18 and 6:42. The place decides, so it is the same every day.

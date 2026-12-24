@@ -6,6 +6,7 @@ import {
 import { L as LAYER } from '../terrain.js'
 import { minimap, regionMap } from '../signs.js'
 import * as pad from '../pad.js'
+import { mapLight } from '../daylight.js'
 import { $, send, state, seat, title } from './context.js'
 import { gateShown, withinInteraction } from './nearby.js'
 
@@ -41,7 +42,8 @@ export function drawMap(canvas) {
     })
   }
   minimap(canvas,{terrain,rows:map.rows,gates:map.gates.filter((g,i)=>gateShown(i)),tile,region,indoor,players:state.players,seat,
-    pos:couchPos,view,signs:index.signs,unlocked:state.scene.signs,solo:state.solo})
+    pos:couchPos,view,signs:index.signs,unlocked:state.scene.signs,solo:state.solo,
+    light:indoor?null:mapLight(state.scene.minutes,model?.look)})
 }
 export function regionMapKey(a) {
   return JSON.stringify([a.revealedRegions,a.revealedLinks,a.signs,a.trip?.visited,region,a.canFly])

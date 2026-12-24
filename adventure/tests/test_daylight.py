@@ -86,6 +86,20 @@ console.log(JSON.stringify([all.filter(({land:[r,g,b]})=>r>.98&&g<.9&&b<.72).len
         self.assertGreater(orange, 60)  # minutes of the game, each a third of a second
         self.assertGreater(coloured, 115)
 
+    def test_the_small_map_takes_a_light_touch_of_the_hour(self):
+        noon, evening, night, cave_evening, cave_night = self.node("""
+const rgb=(t,look)=>{const c=D.mapLight(t,look);return c&&c.match(/\\d+/g).map(Number)}
+console.log(JSON.stringify([rgb(720),rgb(1060),rgb(1320),rgb(1060,{roof:true}),rgb(1320,{roof:true})]))""")
+        self.assertIsNone(noon)
+        self.assertGreater(evening[0], evening[2]+30)
+        self.assertGreater(night[2], night[0]+40)
+        self.assertGreater(min(night), 150)  # roads and water are still told apart
+        self.assertTrue(cave_evening is None or max(cave_evening)-min(cave_evening) < 40, cave_evening)
+        self.assertLess(max(cave_night), 255)
+        # Only the land is tinted, before the marks and dots are drawn.
+        code = (WEB/'signs.js').read_text(encoding='utf-8')
+        self.assertLess(code.index('if(o.light)'), code.index('// Exits and doors.'))
+
     def test_lamps_are_lit_one_after_the_other(self):
         r = self.node('''
 const all=Array.from({length:60},(_,i)=>[i*97%1500,i*61%1100]), lit=h=>all.filter(p=>D.lampAt(...p,h*60)>.5).length
