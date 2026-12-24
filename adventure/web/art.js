@@ -239,19 +239,19 @@ function trainerHeadRow(id,col,walking) {
 }
 // People with their hands on something (paintReach), one picture per position of the hands.
 const reaching = new Map()
-function reachSheet(id, direction, hands) {
-  const key = [id, direction, ...hands.map(h => h ? Math.round(h[0]) + ',' + Math.round(h[1]) : '-')].join()
+function reachSheet(id, direction, hands, step) {
+  const key = [id, direction, step, ...hands.map(h => h ? Math.round(h[0]) + ',' + Math.round(h[1]) : '-')].join()
   let sheet = reaching.get(key)
   if (!sheet) {
     sheet = document.createElement('canvas')
     sheet.width = CELL; sheet.height = 32
-    paintReach(sheet.getContext('2d'), trainerSpecs[id], direction, hands)
+    paintReach(sheet.getContext('2d'), trainerSpecs[id], direction, hands, step)
     if (reaching.size > 300) reaching.delete(reaching.keys().next().value)
     reaching.set(key, sheet)
   }
   return sheet
 }
-// hands: see paintReach; only for somebody who stands.
+// hands: see paintReach.
 function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1, lamp = null, hands = null) {
   // Direction order in the sheets: right, up, left, down. Diagonals retain
   // sideways steps, while the room still accepts all eight movement directions.
@@ -259,9 +259,9 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1,
   const costume=id
   if(typeof id==='object')id=id.id
   if(!trainerSheets[id])id=0 // somebody this page does not know yet, after an update
-  const frame = hands ? 0 : floor(phase ?? (time ? time * 4 + id * 1.5 : 0)) % framesPerDirection
+  const frame = hands && phase === null ? 0 : floor(phase ?? (time ? time * 4 + id * 1.5 : 0)) % framesPerDirection
   const col = direction * framesPerDirection + frame
-  const sheet = hands ? reachSheet(id, direction, hands) : trainerSheets[id], from = hands ? 0 : col * CELL
+  const sheet = hands ? reachSheet(id, direction, hands, phase === null ? null : frame) : trainerSheets[id], from = hands ? 0 : col * CELL
   const w = CELL * scale,
     h = 32 * scale
   g.save()
@@ -275,7 +275,7 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1,
   g.drawImage(
     sheet,
     from,
-    phase === null ? 0 : 32,
+    phase === null || hands ? 0 : 32,
     CELL,
     32,
     Math.round(x * 2) / 2 - w / 2,
@@ -283,7 +283,7 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1,
     w,
     h,
   )
-  if (lamp) rim(g, sheet, from, phase === null ? 0 : 32, CELL, 32, Math.round(x * 2) / 2 - w / 2, Math.round(y * 2) / 2 - h, w, h, lamp, lamplight.gain)
+  if (lamp) rim(g, sheet, from, phase === null || hands ? 0 : 32, CELL, 32, Math.round(x * 2) / 2 - w / 2, Math.round(y * 2) / 2 - h, w, h, lamp, lamplight.gain)
   g.save()
   g.translate(Math.round(x*2)/2,Math.round(y*2)/2)
   g.scale(scale,scale)
