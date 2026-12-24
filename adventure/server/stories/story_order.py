@@ -69,6 +69,7 @@ class StoryOrder:
 
     def tick_order(self):
         """Say which road has opened, once nobody is in the middle of something."""
+        from stories import scenes
         from stories.registry import hooks  # which imports this module
         if not self.tide_story['active']:
             return
@@ -78,7 +79,7 @@ class StoryOrder:
             self.order_told = n
             return
         here = [i for i in self.team(0) if not self.offline[i]]
-        if here and not any(playing(self) for playing in hooks('playing')) and not any(
+        if here and not scenes.showing(self) and not any(
                 self.busy(i) or self.words[i] or self.talk_coming(i) or self.cards_due[i]
                 or self.now-(self.gains[i] or (0, -9))[1] < 8  # the card of a new partner
                 or any(holds(self, i) for holds in hooks('holds')) for i in here):

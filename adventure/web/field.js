@@ -27,7 +27,7 @@ import {
 import { fillIcons } from './field/creature_card.js'
 import {
   target, selected, aim, select, interact, forgetInteract, gateShown, inReach, reachableWild,
-  catchLabel, facingTarget, pickWild, promptNear
+  aimWild, catchLabel, facingTarget, promptNear
 } from './field/nearby.js'
 import { dismissReward, reward, rewardOpen } from './field/reward.js'
 import { placeTexts } from './field/place_texts.js'
@@ -58,7 +58,7 @@ export {fx,storyForms,companionStep,splitCamera,focusPlan,couchCamera,couchPromp
 export { formName, showPortrait, memberStats } from './field/creature_card.js'
 export {
   INTERACTION_REACH, withinInteraction, standOff, TALK_BONUS, KEEP_INTERACT, livingSpot,
-  facingTarget, pickInteract, KEEP_TARGET, pickWild
+  aimWild, facingTarget, pickInteract, KEEP_TARGET, pickWild
 } from './field/nearby.js'
 export { dismissReward, rewardOpen } from './field/reward.js'
 export { menuPage, openMenu, keysChanged, turnMenu } from './field/menu.js'
@@ -338,7 +338,7 @@ export function update(s,me) {
   if(a.trip)tripUpdate(a.trip)
   school.sfx(a.trip?.school,beep)
   gymGreeting(a.gymGreeting)
-  const nearbyBattle=a.joinWild
+  const nearbyBattle=!a.trip?.hush?.[me] && a.joinWild
   $('wildJoinBar').hidden=!nearbyBattle
   if(nearbyBattle){
     // As on the action button, the span is the verb and the small text what it applies to; the hint
@@ -363,7 +363,7 @@ export function update(s,me) {
   const preferred=near.filter(m=>front(m)===front(near[0]))
   const locked=near.find(m=>m[0]===selected)
   if(!a.wild.some(m=>m[0]===selected && dist(m)<260) || (target?.[0]===selected && !locked))select(null)
-  aim(preferred.includes(locked) ? locked : pickWild(preferred,target?.[0],dist))
+  aim(aimWild(a.trip?.hush?.[me],preferred,locked,target?.[0],dist))
   const can=!a.lines[me] && inReach(target) && !a.busy && performance.now()>=pendingUntil
   // The server switches to the next ball in stock by itself; keep label and count in step.
   const balls=shopUi.ballInfo(a,index)

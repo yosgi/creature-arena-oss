@@ -9,7 +9,7 @@ from creatures.field_data import SKITTISH
 from creatures.temperament import TELEGRAPH
 from field import spacing, wild_moves
 from field.wild import Field
-from stories.registry import hooks
+from stories import scenes
 from world import maps, north_map
 from world.regions import ZONES, Z, cell, center, clear
 
@@ -97,9 +97,9 @@ class LeftAlone(unittest.TestCase):
         self.assertFalse(f.left_alone(1))  # far away
         f.now += wild_moves.HANDS
         self.assertFalse(f.left_alone(0))
-        with mock.patch.object(wild_moves, 'hooks', lambda name: (lambda f: (RANCH+99,), lambda f: None)):
+        with mock.patch.object(scenes, 'playing', lambda f: {RANCH+99}):
             self.assertFalse(f.left_alone(0))  # a scene somewhere else
-        with mock.patch.object(wild_moves, 'hooks', lambda name: (lambda f: (spot['z'],),)):
+        with mock.patch.object(scenes, 'playing', lambda f: {spot['z']}):
             self.assertTrue(f.left_alone(0))
             m = f.spawn(spot['z'], list(center(*spot['at'])), 'kangaskhan')
             f.engage(0, m)
@@ -107,11 +107,12 @@ class LeftAlone(unittest.TestCase):
 
     def test_every_story_says_where_its_scene_is(self):
         f = self.f
-        self.assertFalse(any(playing(f) for playing in hooks('playing')))
+        self.assertFalse(scenes.playing(f))
         for change in (dict(bay_scene=dict(kind='x')), dict(school_scene=dict(z=RANCH)),
                        dict(egg_scene=dict(egg=mock.Mock(z=RANCH))), dict(valley_parting=lambda: True)):
             with self.subTest(change), mock.patch.multiple(f, **change):
-                found = [z for playing in hooks('playing') for z in playing(f) or ()]
+                found = list(scenes.playing(f))
+                self.assertFalse(scenes.told)
                 self.assertEqual(1, len(found))
                 self.assertIn(found[0], range(len(ZONES)))
 

@@ -163,7 +163,7 @@ export function placeHints(c, rows, size) {
     // Close to the trainer first: over the head, under the feet, beside them; further off only then.
     const line = n => n * (HIGH + 3), beside = v => [[r.x + 16, v], [r.x - 16 - w, v]]
     const corners = [[left, top], [left, top - line(1)], [left, low], ...beside(top), ...beside(top + 14), ...beside(r.y - 22),
-      [left, top - line(2)], [left, low + line(1)], [left, top - line(3)], [left, low + line(2)]]
+      [left - 14, low], [left + 14, low], [left - 28, low], [left + 28, low], [left, top - line(2)], [left, low + line(1)], [left, top - line(3)], [left, low + line(2)]]
     const [u, v] = settle('hint' + (both ? 'both' : rows.indexOf(r)), r.x, r.y, w, HIGH, corners, spoils)
     out.push({ ...r, x: u + w / 2, y: v + 9 })
   }

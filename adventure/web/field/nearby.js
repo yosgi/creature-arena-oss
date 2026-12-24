@@ -143,6 +143,9 @@ export function between([a,b], x, y, u, v) {
   const n=Math.hypot(u-x,v-y)||1, along=((a-x)*(u-x)+(b-y)*(v-y))/n
   return along>4 && along<n && Math.abs((a-x)*(v-y)-(b-y)*(u-x))/n<12
 }
+// The wild one that battle and throw are meant for, or null. hush: a scene is going on for this
+// trainer (server/stories/scenes.py), so nothing wild is aimed at and there are no buttons for it.
+export const aimWild=(hush, preferred, locked, prev, dist)=>hush ? null : preferred.includes(locked) ? locked : pickWild(preferred,prev,dist)
 // Collects what can be interacted with nearby and puts one into interactPick (layoutActions places
 // the button). An offer has d distance, id the value sent to the server, kind (OFFER_KINDS in
 // actions.js), detail the small text on the button, talk whether it counts as talking.

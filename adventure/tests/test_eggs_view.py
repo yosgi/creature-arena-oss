@@ -63,6 +63,11 @@ class View(unittest.TestCase):
           const together=heard.length; E.sounds(s(4,2,7),1,beep,true) // the first seat is on another map
           console.log(JSON.stringify([together,heard]))''')
         self.assertEqual([1, ['confirm', 'confirm']], got)
+        got = node('''
+          const s=(id,offline)=>({players:[{region:7,offline},{region:7}],scene:{trip:{eggs:{scene:{id:1,sounds:id?[[id,'confirm']]:[]}}}}})
+          const heard=[]; for(const [id,offline] of [[0,true],[1,true],[2,false]])E.sounds(s(id,offline),1,c=>heard.push(id),true)
+          console.log(JSON.stringify(heard))''')
+        self.assertEqual([1], got)  # while the first one has no connection the second page plays it
 
     LATE = """
       let now=100; performance.now=()=>now*1000

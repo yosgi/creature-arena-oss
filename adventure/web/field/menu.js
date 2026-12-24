@@ -2,6 +2,7 @@
 // redrawn. The pages are in bag.js, crew.js, guide.js and minimap.js.
 import * as pad from '../pad.js'
 import { $, send, state } from './context.js'
+import { choiceCaps } from './dialogue.js'
 
 export function settings() {
   $('sheetBody').innerHTML='<section id="prefs"></section>'
@@ -58,6 +59,7 @@ export function openMenu(page='bag') {
 // Switched between controller and keyboard: update the key names written on open panels.
 export function keysChanged() {
   pad.refreshKeycaps()
+  choiceCaps()
   if($('retreat')) $('retreat').dataset.pad=pad.keyName('Start')
   if(!$('fieldMenuTabs')) return
   tabKeys(false)

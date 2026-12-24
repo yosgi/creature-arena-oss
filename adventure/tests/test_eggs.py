@@ -237,8 +237,14 @@ class Scene(EggCase):
         self.press()
         self.f.tell(0, (('旁白', '有人来了。'),))
         self.calm(self.f, .2)
+        self.assertIsNotNone(self.f.egg_scene)  # news waits for the end
+        self.assertIsNone(self.f.panel[0])
+        self.f.panel[0] = ('road', 999)  # a talk does not
+        self.calm(self.f, .1)
         self.assertIsNone(self.f.egg_scene)
+        self.f.panel[0] = None
         self.calm(self.f, .5)
+        self.assertEqual('word', self.f.panel[0][0])
         self.assertNotIn('hint', self.view())
         self.f.act(0, 'site', self.egg.key)
         self.assertIsNone(self.f.egg_scene)
