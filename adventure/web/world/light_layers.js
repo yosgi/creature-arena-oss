@@ -1,5 +1,5 @@
 // What the light of the hour needs to know about a region: where its water lies, where lamps are
-// mirrored in it, and the long shadows of the low sun. Built once per region in idle moments and
+// mirrored in it, the long shadows of the low sun, and where the moon reaches (moon_field.js). Built once per region in idle moments and
 // kept with it; until then the light is only plainer.
 import { drawsBoulder } from '../terrain.js'
 import { house, heightOf, houseSprite } from '../map_detail.js'
@@ -7,6 +7,7 @@ import { decks } from '../town.js'
 import { makeCanvas } from '../lighting.js'
 import { idleWork } from './terrain_chunks.js'
 import { live } from './regions.js'
+import { moonField } from './moon_field.js'
 import { look } from './catalog.js'
 
 const T = 24, FINE = 4, SOFT = 6
@@ -14,7 +15,7 @@ const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
 
 export const layersOf = R => {
   if (!R.model || R.light) return R.light
-  R.light = { water: null, glints: null, shadows: [null, null], mirrors: new Map(), mirror: null }
+  R.light = { water: null, glints: null, shadows: [null, null], moon: null, mirrors: new Map(), mirror: null }
   R.light.mirror = L => mirrorOf(R, L)
   const rows = R.map.rows, W = rows[0].length, H = rows.length, wet = rows.some(r => r.includes('~'))
   if (!wet) { R.light.water = null; idleWork(() => live(R) ? shade(R) : R.light = null); return R.light }
@@ -116,7 +117,18 @@ function shade(R) {
     if (R.light.water) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = .6; g.drawImage(R.light.water.image, 0, 0, W / SOFT, H / SOFT) }
     R.light.shadows[morning] = image
   }
+  const steps = moonField(rows, standing(R), R.light.water)
+  const step = () => {
+    if (!live(R) || !R.light) return R.light = null
+    const { done, value } = steps.next()
+    if (done) R.light.moon = value
+    else idleWork(step)
+  }
+  idleWork(step)
 }
+// Houses and tall things: [x, ground, half width, height].
+const standing = R => [...(R.map.buildings || []).map(([i, j, kind]) => [i, j, (house(kind) && heightOf(kind)) || [kind === 'light' ? 18 : 48, kind === 'light' ? 150 : 90]]),
+  ...(look(R.z).things || []).map(([kind, i, j, v]) => [i, j, heightOf(kind, v)])].filter(q => q[2]).map(([i, j, [wide, high]]) => [i * T + 12, j * T + 21, wide, high])
 /* The shadows of trees, rocks and houses on the ground, before anything stands on it. */
 export function groundShadows(c, R, view, mood) {
   const image = mood.shade > .01 && R.light?.shadows[mood.morning ? 1 : 0]

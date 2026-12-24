@@ -9,7 +9,7 @@
 // All soft shapes are baked on first use and nothing is allocated per frame. What belongs to the sky
 // (sun, its path on the water) is placed on the screen, so that it continues across the line of a
 // split screen; everything else is placed in the world.
-import { moodAt, plain, lampAt, blank } from './daylight.js'
+import { moodAt, plain, lampAt, blank, moonlight } from './daylight.js'
 
 const TAU = Math.PI * 2
 const mix = (a, b, k) => a + (b - a) * k
@@ -181,8 +181,8 @@ export function createLighting(low = () => false) {
      lights: [{ x, y, r, color, flicker, strength, post, hand }]. fixed lights and those with post are
      lit and put out one by one (daylight.js); hand is a lantern somebody carries, which lights the
      ground without a glow of its own; glow is how much of one, for flames that are painted already
-     and would be bleached by it. layers (world/light_layers.js): the water and the mirrored
-     lamps of a region. slot: which camera. own: the room lights itself (R.room), so nothing at all is
+     and would be bleached by it. layers (world/light_layers.js): the water, the mirrored
+     lamps and the reach of the moon in a region. slot: which camera. own: the room lights itself (R.room), so nothing at all is
      painted here.
 
      First the sky and the lamps on the water, before anything that swims, sails or crosses a bridge
@@ -246,6 +246,9 @@ export function createLighting(low = () => false) {
       m.globalCompositeOperation = 'source-over'
       // Molten rock shines by itself and keeps its own colour.
       if (look?.lava && layers?.water) { shape(layers.water, ox, oy, lw, lh, scale, rgb(mood.water)); m.drawImage(part, 0, 0, lw, lh, 0, 0, lw, lh) }
+      // Tops in the moonlight and deep shade under trees. Clouds take both away.
+      const moon = layers?.moon, reach = moon ? moonlight(mood) * o.clear * (1 - o.rain) : 0
+      if (reach > .02) { m.globalAlpha = reach; m.drawImage(moon.image, -ox / scale, -oy / scale, moon.w / scale, moon.h / scale) }
       each((L, on, still) => {
         let r = (L.r || 32) * 1.25
         if (L.flicker && !thrifty) r *= 1 + .03 * Math.sin(t * 9 + L.x * .7) + .02 * Math.sin(t * 15.7 + L.y)

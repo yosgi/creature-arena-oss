@@ -100,6 +100,36 @@ console.log(JSON.stringify([rgb(720),rgb(1060),rgb(1320),rgb(1060,{roof:true}),r
         code = (WEB/'signs.js').read_text(encoding='utf-8')
         self.assertLess(code.index('if(o.light)'), code.index('// Exits and doors.'))
 
+    def test_the_moon_gives_a_night_depth_without_making_it_darker(self):
+        r = self.node("""
+// A canvas that knows how strong each soft spot is and where it lies.
+let spots=[],cleared=0
+class Fake{constructor(w,h){this.width=w;this.height=h;const c={at:[0,0,0,0],setTransform(a,b,d,e,x,y){this.at=[a,e,x,y]},fillRect(){const s=this.fillStyle,v=s.at?0:s.match(/[\\d.]+/g).map(Number);spots.push(v?{color:v.slice(0,3),k:v[3]}:{color:s.color,k:s.k,at:this.at})},
+  createRadialGradient(){const q={at:1,addColorStop(at,s){if(!at){const v=s.match(/[\\d.]+/g).map(Number);q.k=v[3];q.color=v.slice(0,3)}}};return q},drawImage(){cleared++}};this.getContext=()=>c}}
+globalThis.OffscreenCanvas=Fake
+const {moonField}=await import(%s), rows=Array.from({length:24},(_,j)=>Array.from({length:32},(_,i)=>i<5&&j<8?'T':j===15?'=':'.').join(''))
+const steps=moonField(rows,[[500,200,60,120]],{image:{}})
+let field=null,parts=0,most=0
+while(!field){const n=spots.length,q=steps.next();parts++;most=Math.max(most,spots.length-n);field=q.done?q.value:null}
+// The light of the map cell by cell, laid over each other as on the canvas.
+const seen=(x,y)=>{let c=[122,149,226];for(const {color,k,at} of spots){const [a,e,u,v]=at||[1e9,1e9,0,0], d=Math.hypot((x/6-u)/a,(y/6-v)/e);if(d<1){const p=k*(1-d*d)**1.5;c=c.map((n,i)=>n*(1-p)+color[i]*p)}}return c}
+const lum=c=>(c[0]*.3+c[1]*.59+c[2]*.11)/255, all=[]
+for(let y=6;y<24*24;y+=12)for(let x=6;x<32*24;x+=12)all.push(lum(seen(x,y)))
+const {land}=D.moodAt(1320), before=lum(land.map(v=>v*255))
+const lay=o=>{const log=[];const out=[];const paint=L.createLighting();const spy=[];const C=globalThis.OffscreenCanvas;globalThis.OffscreenCanvas=class{constructor(w,h){this.width=w;this.height=h}getContext(){return this.c||=context(spy)}}
+  field.image.moon=1;paint(context(log),view,{layers:{moon:field},...o});globalThis.OffscreenCanvas=C;return spy.filter(q=>q[0]==='drawImage'&&Math.abs(q.at(-2)-field.w/2)<1).map(q=>q[2])}
+console.log(JSON.stringify({parts,most,w:field.w,h:field.h,cleared,least:Math.min(...all)/1,mean:all.reduce((a,b)=>a+b)/all.length/before,
+  roof:lum(seen(485,100)),foot:lum(seen(520,195)),crown:lum(seen(4*24+6,7*24-38)),under:lum(seen(4*24+22,7*24+22)),road:lum(seen(20*24,15*24+12)),grass:lum(seen(20*24,18*24+12)),
+  night:lay({minutes:1320}),noon:lay({minutes:720}),dusk:lay({minutes:1000}),clouds:lay({minutes:1320,clear:0}),rain:lay({minutes:1320,rain:1})}))""" % json.dumps((WEB/'world/moon_field.js').as_uri()))
+        self.assertEqual([32*24, 24*24, 1], [r['w'], r['h'], r['cleared']])  # water keeps its own light
+        self.assertGreater(r['least'], .38)
+        self.assertTrue(r['parts'] > 1 and r['most'] < 200, r)  # never a whole frame at once
+        self.assertTrue(.98 < r['mean'] < 1.12, r['mean'])
+        self.assertGreater(r['roof'], r['foot']*1.25)
+        self.assertGreater(r['crown'], r['under']*1.25)
+        self.assertGreater(r['road'], r['grass']*1.03)
+        self.assertEqual([[1], [], [], [], []], [r[k] for k in ('night', 'noon', 'dusk', 'clouds', 'rain')])
+
     def test_lamps_are_lit_one_after_the_other(self):
         r = self.node('''
 const all=Array.from({length:60},(_,i)=>[i*97%1500,i*61%1100]), lit=h=>all.filter(p=>D.lampAt(...p,h*60)>.5).length
