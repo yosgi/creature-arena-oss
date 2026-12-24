@@ -7,7 +7,7 @@ import { drawEmote, EMOTES } from '../emotes.js'
 import { single, lampsAt } from '../map_detail.js'
 import { all } from '../maps/index.js'
 import { bubble, rowsOf } from './bond.js'
-import { clearest, keepFree, settle, taken } from './labels.js'
+import { clearest, keepFree, sees, settle, split, taken } from './labels.js'
 import { placeScale, personScale } from './place_size.js'
 
 const INK = '#253342', PAPER = '#fffaf0'
@@ -235,7 +235,7 @@ export function draw(art, c, s, o) {
     if (row && pos[i]) ball(art, c, ids, row, pos[i], pos[1 - i] && pos[1 - i][0] > pos[i][0] ? -1 : 1, rolled, t)
   }
   const said = during('murmur' + o.me, eggs.murmur, t)
-  if (eggs.murmur) bubble(c, eggs.murmur[0], eggs.murmur[1] - 35, eggs.murmur[2], 0, view, size, said, PAPER, eggs.murmur[1])
+  if (eggs.murmur && sees(eggs.murmur[0], eggs.murmur[1])) bubble(c, eggs.murmur[0], eggs.murmur[1] - 35, eggs.murmur[2], 0, view, size, said, PAPER, eggs.murmur[1])
   if (!scene) return
   const spots = {}
   for (const [name, a] of Object.entries(scene.cast)) {
@@ -249,7 +249,8 @@ export function draw(art, c, s, o) {
   for (const [id, who, text, code] of scene.says) {
     const at = spots[who]
     if (code) { if (at) emote(c, code, at, t); continue }
-    if (!who) { caption(c, text, scene, view, size, since('say' + id, t)); continue }
+    if (at && !sees(at[0], at[1]) && split()) continue // in the other half
+    if (!who || at && !sees(at[0], at[1])) { caption(c, text, scene, view, size, since('say' + id, t)); continue }
     if (!at) continue
     const other = talking.find(p => p !== at && Math.abs(p[0] - at[0]) < 150 && Math.abs(p[1] - at[1]) < 50)
     bubble(c, at[0], at[1] - at[2], text, !other ? 0 : at[0] < other[0] ? -1 : 1, view, size, since('say' + id, t), PAPER, at[1])

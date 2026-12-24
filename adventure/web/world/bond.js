@@ -4,7 +4,7 @@
 import { tr, language } from '../i18n.js'
 import { edgeArrow } from '../signs.js'
 
-import { LIGHT, clearest, covers, held, hold, keepFree, taken } from './labels.js'
+import { LIGHT, due, nearer, sees, split, clearest, covers, held, hold, keepFree, taken } from './labels.js'
 
 const INK = '#253342', PAPER = '#fffaf0'
 const HEARTS = ['#ff6f8e', '#ff9db0']
@@ -74,9 +74,11 @@ function again(key, x, y, w, h, view, avoid) {
 export function bubble(c, x, y, text, side, view, size, since, tint, feet, avoid = taken()) {
   const { rows, w: wide } = rowsOf(c, text, size, size * (WIDE.test(text) ? 11.5 : 16))
   const step = Math.round(size * 1.35), w = Math.ceil(wide) + 14, h = rows.length * step + 8
-  const key = 'say' + text, [left, top, below] = again(key, x, y, w, h, view, avoid) || placeBubble(x, y, w, h, side, view, feet, avoid), edge = below ? top : top + h, d = below ? -1 : 1
+  const key = 'say' + text, look = due(key), old = again(key, x, y, w, h, view, avoid), fresh = !old || look ? placeBubble(x, y, w, h, side, view, feet, avoid) : null
+  const back = old && fresh && nearer(fresh, old, [x - w / 2, y - h - 6], w, h, avoid)
+  const [left, top, below] = old && !back ? old : fresh, edge = below ? top : top + h, d = below ? -1 : 1
   const tail = clamp(x, left + 9, left + w - 9), k = clamp(since / .14, 0, 1), pop = .7 + .3 * k + .06 * Math.sin(k * Math.PI)
-  hold(key, left - x, top - y, below)
+  hold(key, left - x, top - y, below, look)
   keepFree([left, top, left + w, top + h])
   c.save()
   if (k < 1) { c.globalAlpha *= k; c.translate(tail, edge); c.scale(pop, pop); c.translate(-tail, -edge) }
@@ -214,7 +216,7 @@ export function draw(art, c, s, o) {
   pos.forEach((at, i) => {
     if (!at) return
     const line = b.say?.[i], text = line ? line[0] : b.choosing?.[i] ? '…' : ''
-    if (!text) return
+    if (!text || (split() ? i !== o.me : !sees(at[0], at[1]))) return
     const other = pos[1 - i], side = !near ? 0 : at[0] < other[0] || at[0] === other[0] && i === 0 ? -1 : 1
     const up = (o.names?.[i] ? 41 : 34) + (big ? 4 : 0) + (o.lift?.[i] || 0)
     bubble(c, at[0], at[1] - up, text, side, view, language === 'zh' ? size : size - .5, line ? age('say' + line[1], t) : 1, line?.[2] === 'ask' ? '#fff0bd' : PAPER, at[1])

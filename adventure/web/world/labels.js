@@ -28,14 +28,46 @@ export function clearest(w, h, corners, rects) {
 }
 
 // ---- The places taken in this view ----
-let cur = { group: 0, t: 0, view: { x: 0, y: 0, w: 1e6, h: 1e6 }, rects: [] }
+let cur = { group: 0, t: 0, view: { x: 0, y: 0, w: 1e6, h: 1e6 }, rects: [], half: null }
 const byView = new Map(), last = new Map()
-// seat: whose camera; group: the same for both halves of one picture, which must agree.
-export function begin(seat, group, view, t, rects) {
-  cur = { group, t, view, rects }
+// seat: whose camera; group: 'both' when the two halves of a picture show the very same view, so
+// that they agree about every place, else the seat: a place in one camera says nothing about the
+// other. half: the part of the view that is on the screen, a polygon from its upper left corner.
+export function begin(seat, group, view, t, rects, half = null) {
+  if (group === 'both' && cur.group === 'both' && cur.t === t && (cur.view.x !== view.x || cur.view.y !== view.y)) group = seat
+  cur = { group, t, view, rects, half }
+  if (half) rects.push(...beyond(half, view))
   byView.set(seat, rects)
   if (last.size > 80) last.clear()
 }
+// The rest of the view as strips, which are taken like everything else.
+const STRIPS = 16
+function row(half, y) { // [left, right] of a convex polygon at this height, or null
+  const xs = []
+  half.forEach(([a, b], i) => {
+    const [p, q] = half[(i + 1) % half.length]
+    if (b !== q && (y - b) * (y - q) <= 0) xs.push(a + (p - a) * (y - b) / (q - b))
+  })
+  return xs.length ? [Math.min(...xs), Math.max(...xs)] : null
+}
+function beyond(half, { x, y, w, h }) {
+  const out = [], step = h / STRIPS
+  for (let n = 0; n < STRIPS; n++) {
+    const [a, b] = row(half, (n + .5) * step) || [w, w], top = y + n * step
+    if (a > 1) out.push([x, top, x + a, top + step])
+    if (b < w - 1) out.push([x + b, top, x + w, top + step])
+  }
+  return out
+}
+// Whether somebody with their feet at (x, y) is on this part of the screen: nothing is written for
+// anybody else.
+export function sees(x, y) {
+  const { view: v, half } = cur, a = x - v.x, b = y - 16 - v.y
+  if (a < -12 || a > v.w + 12 || b < -12 || b > v.h + 24) return false
+  const r = half && row(half, clamp(b, 1, v.h - 1))
+  return !half || !!r && a >= r[0] - 2 && a <= r[1] + 2
+}
+export const split = () => !!cur.half
 export const taken = () => cur.rects
 export const keepFree = box => { if (box) cur.rects.push(box) }
 // For the page, whose text box lies over the picture as well.
@@ -45,24 +77,34 @@ export function held(key) {
   const h = last.get(cur.group + key)
   return h && cur.t - h.t < .5 && cur.t >= h.t ? h : null
 }
-export const hold = (key, dx, dy, more) => { last.set(cur.group + key, { t: cur.t, dx, dy, more }) }
+// looked: a better place has just been looked for.
+export function hold(key, dx, dy, more, looked) {
+  const old = last.get(cur.group + key)
+  last.set(cur.group + key, { t: cur.t, dx, dy, more, look: looked || !old ? cur.t : old.look })
+}
+// A text that had to go aside returns once the usual place is free again, looked for twice a second.
+export const due = key => cur.t - (last.get(cur.group + key)?.look ?? 0) > .5
+// Only with some room around the new place, or it would have to leave again at the next step.
+const ROOM = 12
+export const nearer = (at, old, home, w, h, rects) => Math.hypot(at[0] - home[0], at[1] - home[1]) + 16 < Math.hypot(old[0] - home[0], old[1] - home[1])
+  && !covers(at[0] - ROOM, at[1] - ROOM, w + ROOM * 2, h + ROOM * 2, rects.filter(r => r[4] === undefined || r[4] === 1)) && !covers(at[0], at[1], w, h, rects)
 const inside = (x, y, w, h) => x >= cur.view.x && y >= cur.view.y && x + w <= cur.view.x + cur.view.w && y + h <= cur.view.y + cur.view.h
 
 // The nearest free place for a box that belongs to the point (x, y). Beyond `corners`, in order of
 // preference, it may go up in steps.
 export function settle(key, x, y, w, h, corners) {
-  const { view, rects } = cur, h0 = held(key)
-  // Whoever walks by does not push a text away; it only counts when a place is chosen.
-  if (h0 && inside(x + h0.dx, y + h0.dy, w, h) && !covers(x + h0.dx, y + h0.dy, w, h, rects.filter(r => r[4] !== LIGHT))) {
-    hold(key, h0.dx, h0.dy)
-    keepFree([x + h0.dx, y + h0.dy, x + h0.dx + w, y + h0.dy + h])
-    return [x + h0.dx, y + h0.dy]
+  const { view, rects } = cur, h0 = held(key), old = h0 && [x + h0.dx, y + h0.dy], look = due(key)
+  const place = at => {
+    hold(key, at[0] - x, at[1] - y, undefined, look)
+    keepFree([at[0], at[1], at[0] + w, at[1] + h])
+    return at
   }
+  // Whoever walks by does not push a text away; it only counts when a place is chosen.
+  const stays = old && inside(...old, w, h) && !covers(...old, w, h, rects.filter(r => r[4] !== LIGHT))
+  if (stays && !look) return place(old)
   const fit = ([u, v]) => [clamp(u, view.x + EDGE, Math.max(view.x + EDGE, view.x + view.w - w - EDGE)), clamp(v, view.y + EDGE, Math.max(view.y + EDGE, view.y + view.h - h - EDGE))]
   const at = clearest(w, h, corners.map(fit), rects)
-  hold(key, at[0] - x, at[1] - y)
-  keepFree([at[0], at[1], at[0] + w, at[1] + h])
-  return at
+  return place(stays && !nearer(at, old, corners[0], w, h, rects) ? old : at)
 }
 
 // A speech bubble of a map with its tail at (x, y): above, a little higher or to the side.

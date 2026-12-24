@@ -6,6 +6,9 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from field.catalog import WORLD
+from world.regions import GATES, MAPS
+
 WEB = Path(__file__).parents[1]/'web'
 SETUP = """
 const url=%s, L=await import(url+'world/labels.js'), B=await import(url+'world/bond.js'), F=await import(url+'world/free_room.js')
@@ -95,6 +98,49 @@ class Labels(unittest.TestCase):
         self.assertEqual([115, True, True, 62], got)
 
 
+class Halves(unittest.TestCase):
+    """Two cameras in one frame, as in the split picture of the couch."""
+    RUN = """
+      const {splitCamera,halfPlane}=await import(url+'world/camera.js'), W=427,H=240
+      const row=(x,y,k)=>({text:k+' 坐下\\n花边长椅',x,y,up:0,tag:true,color:'#fff'})
+      let t=100
+      // One frame of both halves; each says how far its own hint and bubble are from their owner.
+      const frame=(a,b)=>{t+=1/60;const P=[a,b];return P.map((p,me)=>{
+        const k=splitCamera(p,P[1-me],W,H), apart=k.apart>.01, view={x:k.cx-W/2,y:k.cy-H/2,w:W,h:H}, half=apart?halfPlane(W,H,-k.ux,-k.uy):null
+        L.begin(me,apart?me:'both',view,t,[],half); P.forEach(q=>L.person(q[0],q[1],0,14).forEach(L.keepFree))
+        const says=B.bubble(c,p[0],p[1]-41,'火又灭了'+me,0,view,9.5,1,'#fff',p[1])
+        const all=L.placeHints(c,P.map((q,i)=>i===me||!apart?row(q[0],q[1],'FK'[i]):null),9), said=all[all.length>1?me:0], box=L.taken().at(-1)
+        const inside=([u0,v0,u1,v1])=>!half||[[u0,v0],[u1,v0],[u0,v1],[u1,v1]].every(([u,v])=>(u-k.cx)*k.ux+(v-k.cy)*k.uy<8)
+        return {far:Math.round(Math.hypot(said.x-p[0],said.y-(p[1]-30))),bubble:Math.round(Math.hypot((says[0]+says[2])/2-p[0],says[3]-(p[1]-41))),inside:inside(box)&&inside(says)}})}
+    """
+
+    def test_labels_stay_with_their_people_at_every_distance_and_back(self):
+        got = node(self.RUN+"""
+          const bad=[], me=[900,252], ways=[d=>[900-d,252],d=>[900,252+d],d=>[900-d*.8,252+d*.6],d=>[900+d,252-d*.3]]
+          for(const way of ways) for(let n=0;n<=600;n++) {
+            const d=n<300?n*2:1200-n*2, at=frame(me,way(d))
+            if(d>20) for(const q of at) if(q.far>125||q.bubble>125||!q.inside) bad.push([n,way(d),at])
+          }
+          out(bad.slice(0,3).concat([[bad.length]]))""")
+        self.assertEqual([[0]], got)
+
+    def test_nothing_is_written_for_somebody_in_the_other_half(self):
+        got = node("""
+          const {halfPlane}=await import(url+'world/camera.js'), view={x:0,y:0,w:400,h:240}
+          L.begin(0,0,view,1,[],halfPlane(400,240,-1,0)); const mine=[L.sees(100,150),L.sees(300,150),L.sees(-60,150),L.split()]
+          const s={scene:{trip:{bond:{say:[['甲',1],['乙',2]]}}}}
+          drawn.length=0;B.draw({},c,s,{me:0,pos:[[100,150],[300,150]],view,t:1,names:[1,1]});const said=drawn.filter(x=>typeof x==='string')
+          L.begin(0,0,view,1,[]);out([mine,said,L.sees(300,150),L.split()])""")
+        self.assertEqual([[True, False, False, True], ['甲'], True, False], got)
+
+    def test_a_text_returns_once_its_usual_place_is_free(self):
+        got = node("""
+          const view={x:0,y:0,w:400,h:260}, at=[]
+          for(let n=0;n<80;n++){L.begin(0,0,view,10+n*.05,n<20?[[100,60,300,130]]:[]);at.push(L.settle('q',200,150,60,14,[[170,90],[170,160]])[1])}
+          out([at[0],at[19],at[79],at.filter((y,n)=>n&&y!==at[n-1]).length])""")
+        self.assertEqual([160, 160, 90, 1], got)
+
+
 class Camera(unittest.TestCase):
     def test_people_leave_what_the_page_covers(self):
         got = node("""
@@ -129,6 +175,33 @@ class Behind(unittest.TestCase):
         self.assertEqual([0, 0, 0], [beside_tower, beside, before])
         self.assertEqual([200, 200], [one['first'], one['last']])  # what covers nobody stays out of it
         self.assertEqual(195, two)
+
+    def test_every_building_of_every_map_can_open(self):
+        places = {(z, kind, next((g['to'] for g in GATES[z] if (g['x'], g['y']) == (x, y+1)), None))
+                  for z, m in enumerate(MAPS) for x, y, kind in m.get('buildings', ())}
+        got = node("const places=%s\n" % json.dumps(sorted(places, key=str))+"""
+          // A canvas that remembers its size and whether anything was painted.
+          const paper=(w=1,h=1)=>{const g=new Proxy({canvas:null},{get:(o,k)=>k in o?o[k]:k==='measureText'?s=>({width:s.length*5}):k==='getImageData'||k==='createImageData'?(a,b,w,h)=>({data:new Uint8ClampedArray((w||a)*(h||b)*4)}):/Gradient$/.test(k)?()=>({addColorStop(){}}):()=>{},set:(o,k,v)=>(o[k]=v,true)});return g.canvas={width:w,height:h,getContext:()=>g}}
+          globalThis.document={documentElement:{lang:'zh',classList:{contains:()=>false}},createElement:()=>paper()};globalThis.ImageData=class{constructor(d,w,h){Object.assign(this,{data:d,width:w,height:h})}}
+          const nothing=()=>{}, tools=new Proxy({imgs:{'world-houses':paper(1254,1254),'world-landscape':paper(1254,1254)},bake:(w,h,paint)=>{const s=paper(w,h);paint(s.getContext());return s}},{get:(o,k)=>k in o?o[k]:k==='mayBake'?undefined:nothing})
+          const cat=await import(url+'world/catalog.js'), {prop}=await import(url+'world/props.js'), {coverOf}=await import(url+'world/covers.js'), town=await import(url+'town_art.js')
+          const school=await import(url+'school.js'), bay=await import(url+'bay.js'), sprites=await import(url+'bay_art.js'), detail=await import(url+'map_detail.js')
+          const field=%s; cat.setCatalog({field,partners:[]},tools)
+          const g=paper().getContext(), Q={props:new Map()}, missing=[]
+          for(const [z,kind,to] of places) {
+            Object.assign(Q,{z,model:null})
+            // as add() of world.js paints it
+            if(kind==='bay_hut') { const b={houses:['whole'],houseAt:[0]}; sprites.hut(tools.imgs['world-houses'],0,'whole'); if(!bay.hutPicture(b,0,0)) missing.push(kind); continue }
+            if(kind==='school') school.building(tools,g,[],10,10,null,{x:0,y:0,w:500,h:400},0)
+            else if(town.TOWN_KINDS.has(kind)) for(let n=0;n<3;n++) { town.drawBuilding(tools,g,kind,0,0,0,false,{}); await new Promise(r=>setTimeout(r)) }
+            else if(!detail.house(kind)) prop(Q,kind,to??0)
+            else for(let n=0;n<9 && !coverOf(Q,kind);n++) detail.things({look:{},view:{x:0,y:0,w:9,h:9},t:n+z*10,art:tools,c:g,objects:[],region:z,rest:[],people:[],row:nothing}) // a new frame may paint again
+            const p=coverOf(Q,kind,to??0)
+            if(!p || !p[0] || !(p[3]>20 && p[4]>20) || p.slice(1).some(n=>!Number.isFinite(n))) missing.push([z,kind])
+          }
+          out(missing)""" % json.dumps({k: WORLD[k] for k in ('tile', 'forms', 'looks', 'regionIds', 'zones') if k in WORLD}))
+        self.assertGreater(len(places), 40)
+        self.assertEqual([], got)
 
     def test_rings_lie_on_the_ground_round_the_thing_and_go_while_it_is_used(self):
         got = node("""
