@@ -8,6 +8,8 @@ How a room looks is in web/rooms/<zone>.js. A room is a dict:
 - furniture: [(name, column, row, columns, rows, text)]: cells that block, and what is said about
   them. The number of a piece in this list is its id for the browser and for the saves of a story:
   append, never reorder. A piece whose picture is taller than its cells covers who walks behind it.
+- other: {number of a piece: {'rain' | 'mist' | 'night': text}}, said instead of its text in that weather
+  (first) or by night, for whatever shows the sky.
 - inspect: the cell of the thing named in zones.ROOM_TABLE. It blocks; one stands below it.
 - counter: in a shop, the cell where one stands to buy. keeper: the cell of whoever serves.
 - post: the cell where the resident stands in the evening, when life.PEOPLE has another.
@@ -15,6 +17,8 @@ How a room looks is in web/rooms/<zone>.js. A room is a dict:
 import logging
 from importlib import import_module
 from pkgutil import iter_modules
+
+from world.sky import RAIN
 
 log = logging.getLogger(__name__)
 MODULES = {m.name: import_module(f'{__name__}.{m.name}') for m in iter_modules(__path__)}
@@ -24,6 +28,13 @@ def exit_of(plan):
     """Column and row of the way out."""
     row = len(plan)-2
     return plan[row].index('.'), row
+
+
+def words(rid, n, text, sky, night):
+    """What is said about piece n of a room now; text is what holds at any other time."""
+    other = ROOMS.get(rid, {}).get('other', {}).get(n, {})
+    now = 'rain' if sky in RAIN else 'mist' if sky == '薄雾' else 'night' if night else ''
+    return other.get(now, text)
 
 
 def problems(room):
@@ -46,6 +57,9 @@ def problems(room):
         x, y = room[key]
         return (0 <= y < len(plan) and 0 <= x < len(plan[0]) and plan[y][x] == '.'
                 and (x, y) not in taken)
+    if any(not 0 <= n < len(room.get('furniture', ())) or set(texts) - {'rain', 'mist', 'night'}
+           for n, texts in room.get('other', {}).items()):
+        wrong.append('other speaks of a piece or a time that does not exist')
     if 'inspect' not in room:
         wrong.append('there is nothing to inspect')
     for key in ('counter', 'keeper', 'post'):

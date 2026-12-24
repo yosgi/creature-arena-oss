@@ -143,7 +143,7 @@ msgstr "When the little gear turns, the roof gives a creak."
 msgid "羊毛床"
 msgstr "Woolly bed"
 
-#: server/world/furniture.py server/world/rooms/ranch.py
+#: server/world/furniture.py
 msgid "毯子还是热的。"
 msgstr "The blanket is still warm."
 
@@ -379,7 +379,7 @@ msgstr "Toolbox"
 msgid "小铲子、毛刷、放大镜，每一件都擦得发亮。"
 msgstr "Little spades, brushes, a magnifying glass. Every one of them has been polished."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "苗圃"
 msgstr "Seedling bed"
 
@@ -1543,6 +1543,10 @@ msgid "{name}路牌"
 msgstr "{name} signpost"
 
 #: server/world/rooms/ranch.py
+msgid "毯子上沾着几根羊毛，摸着就暖和。"
+msgstr "There are bits of wool all over the blanket. It feels warm just to touch."
+
+#: server/world/rooms/ranch.py
 msgid "小木桌"
 msgstr "Little wooden table"
 
@@ -1711,8 +1715,8 @@ msgid "精灵球排成一排，每一颗都照得出你的脸。"
 msgstr "A row of Poké Balls. You can see your face in every one."
 
 #: server/world/rooms/tide_town.py
-msgid "镜筒里黑黑的一小块天。等一等，有颗星星划过去了。"
-msgstr "A small dark piece of sky in the eyepiece. Wait. There goes a star."
+msgid "镜筒里蓝蓝的一小块天。一只海鸥飞进来，又飞出去了。"
+msgstr "A small blue piece of sky in the eyepiece. A gull flies in, and out again."
 
 #: server/world/rooms/tide_town.py
 msgid "花架"
@@ -1721,6 +1725,18 @@ msgstr "Flower stand"
 #: server/world/rooms/tide_town.py
 msgid "叶子会朝着说话的人转。阿澄说，是风。"
 msgstr "The leaves turn towards whoever is talking. Pippa says it is the wind."
+
+#: server/world/rooms/tide_town.py
+msgid "镜筒里黑黑的一小块天。等一等，有颗星星划过去了。"
+msgstr "A small dark piece of sky in the eyepiece. Wait. There goes a star."
+
+#: server/world/rooms/tide_town.py
+msgid "镜筒里白蒙蒙的，什么也看不见。先看看自己的鼻子吧。"
+msgstr "Nothing but white in the eyepiece. Study your own nose for now."
+
+#: server/world/rooms/tide_town.py
+msgid "镜头上全是雨点，一颗追着一颗往下跑。"
+msgstr "Raindrops all over the lens, each chasing the next one down."
 
 #: server/world/rooms/tide_town.py
 msgid "「咔嚓！」……刚才谁眨眼了？"

@@ -320,8 +320,15 @@ function telescope(p) {
   p.ball(20, -63, 6, 4, '#bfe4ea', { flat: .5 }); p.line(-14, -19, -19, -13, IRON, 3, 3); p.edge()
   p.fill(-20, -6, 11, 6, WOOD, 3); p.fill(-21, -8, 13, 2, WOOD, 5); p.edge().shadow(0, 0, 22, 5)
 }
-// Now and then a star crosses the slit; at once for whoever looks through the telescope.
+// Now and then a star crosses the slit; at once for whoever looks through the telescope. By day a gull
+// flies past, and in rain and mist there is nothing to see.
 function star(E, x, y, w, h) {
+  if (!E.clear) return
+  if (E.S.night <= .5) {
+    const q = E.since(4) / 2.2
+    if (q < 1) E.put(-3, () => { const u = Math.round(x + 5 + q * (w - 12)), v = Math.round(y + 24 - Math.sin(q * 3.1) * 8), up = Math.floor(E.t * 7) % 2; E.rect(u - 1, v, 3, 2, '#ffffff'); E.rect(u - 4, v - up * 2, 3, 1, '#ffffff'); E.rect(u + 2, v - up * 2, 3, 1, '#ffffff'); E.rect(u - 5, v + 1 - up * 3, 1, 1, '#53606c'); E.rect(u + 5, v + 1 - up * 3, 1, 1, '#53606c') })
+    return
+  }
   const a = E.since(4), q = a < 1.6 ? a / 1.6 : E.S.night > .5 ? (E.t % 17) / 1.2 : 2
   if (q > 1) return
   E.put(-3, () => range(10, k => { const b = q - k * .025, u = x + w * (.85 - b * .75), v = y + 9 + b * h * .5; if (b > 0) { E.c.globalAlpha = (1 - k / 10) * Math.sin(q * 3.1); E.rect(u, v, 2, 1, '#fffbe0') } E.c.globalAlpha = 1 }))

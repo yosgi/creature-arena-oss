@@ -10,6 +10,7 @@ from stories.registry import hooks
 from world.regions import (FURNITURE, GATES, HEIGHT, MAPS, OUTDOORS, REGION_IDS, ROOMS, TILE, WIDTH,
                            ZONES, Z, center, clear, counter_cell, neighbours, route,
                            visible)
+from world.rooms import words
 
 # Evidence in two halves, one for each trainer, by room id.
 CLUE_HALVES = {
@@ -77,6 +78,7 @@ class Interactions:
             if z < OUTDOORS or not 0 <= n < len(FURNITURE[z-OUTDOORS]):
                 return
             name, x, y, w, h, note = FURNITURE[z-OUTDOORS][n]
+            note = words(REGION_IDS[z], n, note, self.sky, self.life.night(self.now))
             choices = [center(*pt) for a in range(x, x+w) for b in range(y, y+h)
                        for pt in neighbours(a, b) if clear(center(*pt), z, walls)]
             dest = min(choices, key=lambda pt: math.dist(p['pos'], pt))

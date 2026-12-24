@@ -60,6 +60,19 @@ class Plans(unittest.TestCase):
             self.assertEqual(['room.bakery'], list(rooms.table()))
         self.assertIn('room.wrong', said.output[0])
 
+    def test_what_shows_the_sky_speaks_of_the_sky_of_now(self):
+        def say(sky, night):
+            return rooms.words('room.lab', 4, 'day', sky, night)
+        night = ROOMS['room.lab']['other'][4]['night']
+        self.assertEqual('day', say('晴', False))
+        self.assertEqual(night, say('晴', True))
+        self.assertEqual(3, len({say('雷雨', True), say('薄雾', True), night}))
+        self.assertEqual(say('小雨', False), say('雷雨', True))
+        self.assertEqual('text', rooms.words('room.lab', 0, 'text', '晴', True))
+        self.assertEqual('text', rooms.words('no.room', 0, 'text', '晴', True))
+        room = dict(ROOMS['room.lab'], other={99: {'night': '…'}})
+        self.assertTrue(problems(room))
+
     def test_shape(self):
         for rid, room in ROOMS.items():
             with self.subTest(rid):
