@@ -246,10 +246,11 @@ export function frame(t,list) {
   }
   if(!used.size) return
   countFrame()
+  const alone=[...used].every(waits)
   for(const R of used) {
     R.seen=frameNo
     regions.delete(R.z); regions.set(R.z,R)
-    if(waits(R)) paintSoon(R,list.find(({s,me})=>regions.get(s.players[me].region)===R).s)
+    if(waits(R)) paintSoon(R,list.find(({s,me})=>regions.get(s.players[me].region)===R).s,alone)
     if(waits(R)) continue
     if(!R.shown) {
       show(R)
@@ -704,7 +705,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const follower=fresh[i] && !aboard && !mounts.hidesFollower(i,p) && !town.performing(s.scene.trip,i) && companions.get('f'+i)
     if(follower && !(R.gym && gyms.helping(s.scene,i)) && s.scene.trip?.north?.helper?.[0]!==i) { // a follower helping with a door or rope is drawn by north.js
       const [px,py]=follower.pos, part=egg.actorOf(s,i)
-      labels.keepFree(labels.partner(px,py))
+      labels.partner(px,py).forEach(labels.keepFree)
       const behind=!part && pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-px)<16 && Math.abs(v-py)<20)
       objects.push([behind ? -1 : py,()=>{
         c.save()

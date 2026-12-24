@@ -60,9 +60,10 @@ export function roomAhead(map,[x,y],minutes,env) {
 // A room entered before it was painted ahead (a load, a friend's door): it is painted in slices while
 // the screen is still dark, instead of in one long frame.
 export const waits=R=>!R.shown && R.indoor && !!rooms.planOf(index.regionIds?.[R.z],R.map) && !rooms.painted(index.regionIds[R.z],R.map)
-export function paintSoon(R,s) {
+// alone: nobody sees anything else meanwhile, so most of each frame may go into it.
+export function paintSoon(R,s,alone) {
   R.late=true
-  rooms.ahead(index.regionIds[R.z],R.map,{minutes:s.scene.minutes??720,wet:RAIN[s.scene.trip?.sky]||0},10)
+  rooms.ahead(index.regionIds[R.z],R.map,{minutes:s.scene.minutes??720,wet:RAIN[s.scene.trip?.sky]||0},alone?40:12)
 }
 export function warm(R) {
   if(!R.model) return

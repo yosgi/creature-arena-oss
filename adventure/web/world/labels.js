@@ -9,6 +9,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const EDGE = 4 // px to the edge of the view
 export const FACE = 3 // how much covering a face counts
 export const LIGHT = .4 // a partner or a townsperson
+export const PET = .9 // the face of a partner
 export const HIGH = 14 // height of a key hint
 
 // ---- Geometry ----
@@ -21,7 +22,7 @@ export function covers(x, y, w, h, rects) {
 // every text in every frame. Whoever walks by does not push a text away; they only count when a
 // place is chosen.
 export function blocked(x, y, w, h, rects) {
-  for (const r of rects) if (r[4] !== LIGHT && x + w + 1.5 > r[0] && x - 1.5 < r[2] && y + h + 1.5 > r[1] && y - 1.5 < r[3]) return true
+  for (const r of rects) if (!(r[4] < 1) && x + w + 1.5 > r[0] && x - 1.5 < r[2] && y + h + 1.5 > r[1] && y - 1.5 < r[3]) return true
   return false
 }
 // The first of these corners where a box covers nothing, or the one where it covers least.
@@ -120,10 +121,12 @@ export function settle(key, x, y, w, h, corners, spoils = null) {
     return at
   }
   const stays = old && inside(...old, w, h) && !blocked(...old, w, h, rects) && !(spoils && (look || h0.more !== spoils.about) && spoils(old))
+  // A partner who came to stand under it: aside, but only when it looks for its place again.
+  const onPet = stays && look && covers(...old, w, h, rects.filter(r => r[4] === PET)) > 0
   if (stays && !look) return place(old)
   const fit = ([u, v]) => [clamp(u, view.x + EDGE, Math.max(view.x + EDGE, view.x + view.w - w - EDGE)), clamp(v, view.y + EDGE, Math.max(view.y + EDGE, view.y + view.h - h - EDGE))]
   const at = clearest(w, h, corners.map(fit), rects, spoils)
-  return place(stays && !nearer(at, old, corners[0], w, h, rects) ? old : at)
+  return place(stays && !onPet && !nearer(at, old, corners[0], w, h, rects) ? old : at)
 }
 
 // A speech bubble of a map with its tail at (x, y), just above a head: above, a little higher or to the
@@ -140,7 +143,7 @@ export function person(x, y, up = 0, tag = 0) {
   return out
 }
 
-export const partner = (x, y) => [x - 13, y - 26, x + 13, y + 2, LIGHT]
+export const partner = (x, y) => [[x - 13, y - 26, x + 13, y + 2, LIGHT], [x - 10, y - 26, x + 10, y - 10, PET]]
 export const resident = (x, y) => [x - 9, y - 40, x + 9, y + 2, LIGHT] // with the sign above the head
 
 // ---- Key hints ----

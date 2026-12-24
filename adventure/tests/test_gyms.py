@@ -425,7 +425,7 @@ console.log(JSON.stringify([calls, beeps.every(b => typeof b === 'string'), new 
         self.assertTrue(named)
         self.assertGreater(kinds,3)
 
-    def test_everything_that_moves_is_painted_before_the_room_is_shown(self):
+    def test_what_moves_is_painted_after_the_room_and_first_what_is_in_view(self):
         maps = {rid:dict(rows=MAPS[Z(rid)]['rows']) for rid in ROOMS.values()}
         code = """
 globalThis.ImageData = class { constructor(data, w, h) { Object.assign(this, {data, width: w, height: h}) } }
@@ -438,17 +438,32 @@ const maps = JSON.parse(fs.readFileSync(0, 'utf8')), out = []
 for (const id of ['room.tide_gym', 'room.wind_gym']) {
   let n = 0
   while (!rooms.painted(id, maps[id]) && n++ < 9000) rooms.ahead(id, maps[id], {}, 0)
+  // Not painted yet: left out, but next in line.
+  const seen = {size: [4, 4, 0, 0], at: [[id, 0]], paint() {}}, late = rooms.part(seen, 0) === null
+  for (let k = 0; k < 40; k++) rooms.ahead(id, maps[id], {}, 0)
+  const soon = rooms.part(seen, 0) !== null
+  for (let k = 0; k < 4000; k++) rooms.ahead(id, maps[id], {}, 0)
   const before = made
   let missing = 0
   for (const key of {'room.tide_gym': ['gym:net', 'gym:wheel7', 'gym:tidebell-6', 'gym:wreck3:5', 'gym:barred'], 'room.wind_gym': ['gym:rooster31', 'gym:great23', 'gym:pin3:11', 'gym:chime3:5', 'gym:shut']}[id])
     rooms.image(key, () => { missing++; return {w: 1, h: 1, data: new Uint8ClampedArray(4)} })
-  out.push([n > 100 && n < 9000, missing, made - before])
+  out.push([n > 100 && n < 9000, late, soon, missing, made - before])
 }
 console.log(JSON.stringify(out))
 """ % tuple((Path(__file__).parents[1]/'web/rooms'/n).as_uri() for n in ('rooms.js','gym_tide.js','gym_wind.js'))
         out = subprocess.run(['node','--input-type=module','-e',code],input=json.dumps(maps),capture_output=True,text=True)
         self.assertEqual(0,out.returncode,out.stderr[-1500:])
-        self.assertEqual([[True,0,0]]*2,json.loads(out.stdout))
+        self.assertEqual([[True,True,True,0,0]]*2,json.loads(out.stdout))
+
+    def test_a_leader_is_not_challenged_before_the_landing(self):
+        code = """
+const {enters} = await import('%s')
+const at = (state, age, id = 'wind_rematch') => enters({gym: {id: 'wind', stage: {state, age}}}, id)
+console.log(JSON.stringify([at('enter', .2), at('enter', 1), at('enter', 1.2), at('idle', .1), at('enter', .2, 'tide'), enters({}, 'wind')]))
+""" % (Path(__file__).parents[1]/'web/gyms.js').as_uri()
+        out = subprocess.run(['node','--input-type=module','-e',code],capture_output=True,text=True)
+        self.assertEqual(0,out.returncode,out.stderr[-1500:])
+        self.assertEqual([True,True,False,False,False,False],json.loads(out.stdout))
 
     def test_a_follower_does_not_stay_behind_in_the_high_water(self):
         code = """

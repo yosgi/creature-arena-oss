@@ -63,6 +63,16 @@ class Labels(unittest.TestCase):
           out([seen.length>60,seen.filter(Boolean).length])""")
         self.assertEqual([True, 0], got)
 
+    def test_a_hint_leaves_the_face_of_a_partner(self):
+        got = node("""
+          const view={x:0,y:0,w:400,h:260}, out1=[]
+          const run=(t,px,py)=>{ L.begin(0,0,view,t,[]); L.person(200,150).forEach(L.keepFree); const pet=L.partner(px,py); pet.forEach(L.keepFree)
+            L.placeHints(c,[{text:'F 挑战\\n风铃',x:200,y:150,up:0},null],9); return hit(L.taken().at(-1),pet[1]) }
+          for(const [x,y] of [[200,118],[200,176],[225,130],[172,150]]) out1.push(run(1+out1.length*9,x,y))
+          let t=60; run(t,300,150); for(let n=1;n<60;n++) out1[4]=run(t+n/60,200,118)
+          out(out1)""")
+        self.assertEqual([False]*5, got)
+
     def test_a_kept_hint_asks_about_the_speech_only_now_and_then_but_at_once_for_new_words(self):
         got = node("""
           let asked=0; const about=text=>text&&Object.assign(()=>{asked++;return 0},{about:text})

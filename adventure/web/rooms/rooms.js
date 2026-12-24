@@ -51,11 +51,24 @@ export function image(key, make) {
   return q
 }
 // The moving parts of a room (gym_play.js: parts), painted a few milliseconds per frame once the room
-// is ready.
-const movers = new Map()
+// is ready: first those that somebody would see now, then the rest. Until its picture is there a part
+// is shown in another position, or not at all.
+const movers = new Map(), missed = new Map()
 export const moving = (id, list) => movers.set(id, list)
+export function part(q, k) {
+  if (pictures.has(q.at[k][0])) return image(q.at[k][0])
+  missed.set(q.at[k][0], [q, q.at[k]])
+  for (let n = 1; n <= q.at.length / 2; n++) for (const j of [k - n, k + n]) { const key = q.at[(j + q.at.length) % q.at.length][0]; if (pictures.has(key)) return image(key) }
+  return null
+}
+function* wanted(id) {
+  for (const q of movers.get(id)) for (const at of q.at) {
+    while (missed.size) { const [key, now] = missed.entries().next().value; missed.delete(key); yield now }
+    yield [q, at]
+  }
+}
 function* partSteps(id) {
-  for (const q of movers.get(id)) for (const [key, a] of q.at) {
+  for (const [q, [key, a]] of wanted(id)) {
     if (pictures.has(key)) continue
     const p = new Pix(...q.size), steps = q.paint(p, a)
     if (steps?.next) yield* steps
@@ -111,11 +124,12 @@ export function ahead(id, map, { minutes = 720, wet = 0, snow = false } = {}, bu
   while (!done(id, rows)) { if (stepsOf(id, rows).next().done) begun.delete(id); if (performance.now() > until) return }
   const R = ready.get(id)
   while (!lit(R)) { light(id, minutes, wet, snow, true); if (performance.now() > until) return }
-  while (R.parts) { if (R.parts.next().done) R.parts = null; if (performance.now() > until) return }
+  finish(R, until)
 }
+function finish(R, until) { while (R.parts) { if (R.parts.next().done) R.parts = null; if (performance.now() > until) return } }
 const lit = R => !!R.panes && !R.work
-// Whether the room, its light and what moves in it are ready.
-export const painted = (id, map) => done(id, rowsOf(id, map)) && lit(ready.get(id)) && !ready.get(id).parts
+// Whether the room and its light are ready: then it is shown. What moves in it follows (part).
+export const painted = (id, map) => done(id, rowsOf(id, map)) && lit(ready.get(id))
 let nothing = null
 // Called when the region is drawn for the first time. Returns the picture of the room, or null.
 export function prepare(id, map) {
@@ -169,6 +183,9 @@ const thing = (c, q) => c.drawImage(q.picture.canvas, q.x - q.picture.ax, q.y - 
 export function draw(art, c, objects, { id, map, scene, env, people, pets = [], others = [], t }) {
   if (!ready.has(id)) prepare(id, map)
   const spec = ROOMS[id], out = env.outside || env, R = light(id, scene.minutes ?? 720, out.wet || 0, !!out.snow), touched = new Map((scene.touched || []).map(q => [q[0], q]))
+  // Parts dropped from the store since are painted again.
+  if (!R.parts && missed.size && movers.has(id)) R.parts = partSteps(id)
+  finish(R, performance.now() + 4)
   const used = R.used ||= new Map()
   for (const [k, [, count, age]] of touched) { const old = used.get(k); if (!old || old.count !== count) used.set(k, { count, from: t - age }) }
   const E = { c, t, minutes: scene.minutes ?? 720, S: R.S, flash: env.flash || 0, clear: !R.S.wet && scene.trip?.sky !== '薄雾', people, image, Pix, at: (picture, x, y) => at({ c }, picture, x, y), rect: art.rect, art, put: (y, fn) => objects.push([y, fn]), since: of => used.has(of) ? t - used.get(of).from : 999, count: of => used.get(of)?.count || 0 }

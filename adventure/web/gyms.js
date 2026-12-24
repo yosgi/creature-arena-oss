@@ -390,6 +390,11 @@ function slide(key, x, t) {
 
 const ROOMS = { tide, wind, maple }
 const SPOT = { tide: 'tide', tide_rematch: 'tide', wind: 'wind', wind_rematch: 'wind', maple: 'maple' }
+// Seconds until a leader who enters has their head in the picture and both feet on the ground.
+const LANDS = { tide: .5, wind: 1.1 }, HEARD = 3.4
+const coming = g => g.stage.state === 'enter' && g.stage.age < (LANDS[g.id] || 0)
+// Nobody challenges a leader who is still in the air.
+export const enters = (scene, id) => id in SPOT && !!scene.gym && SPOT[id] === scene.gym.id && coming(scene.gym)
 const RID = { 'room.tide_gym': 'tide', 'room.wind_gym': 'wind', 'room.maple_gym': 'maple' }
 
 // ---- Interface for world.js and life.js ----
@@ -410,6 +415,7 @@ export function ground(art, c, R, scene, view, t) {
   if (R.gym && scene.gym) ROOMS[R.gym].ground(art, c, R, scene.gym, view, t)
 }
 const PET = { 'gym_staff:tide:0': 'krabby', 'gym_staff:wind:0': 'mareep', 'gym_staff:wind:1': 'flaaffy', 'gym_staff:maple:0': 'tapwren', 'gym_staff:maple:1': 'nestkeeper' }
+let greeted = null
 // lens is talk.js's camera helper, which needs to know where the leader is drawn. Returns bubbles
 // to draw last.
 export function draw(art, lens, c, objects, R, s, view, pos, me, t, ids) {
@@ -433,8 +439,11 @@ export function draw(art, lens, c, objects, R, s, view, pos, me, t, ids) {
     const spot = s.scene.trip?.spots?.find(q => SPOT[q.id] === R.gym)
     const at = room.leader(lens, c, objects, R, g, view, t, ids, pos[me], spot)
     // Nothing is written over the leader and the creature beside them.
-    person(at[0], at[1] + 34).forEach(keepFree); keepFree(partner(at[0] - 32, at[1] + 36))
-    if (g.stage.line) talks.push([...at, g.stage.line])
+    person(at[0], at[1] + 34).forEach(keepFree); partner(at[0] - 32, at[1] + 36).forEach(keepFree)
+    // The first words are said after the landing and stay long enough to be read.
+    if (g.stage.line && !coming(g)) greeted = g.stage.state === 'enter' ? { id: g.id, line: g.stage.line, until: t + HEARD - Math.max(0, g.stage.age - (LANDS[g.id] || 0)) } : null
+    const line = coming(g) ? '' : g.stage.line || (greeted?.id === g.id && g.stage.state === 'idle' && t < greeted.until && t > greeted.until - HEARD ? greeted.line : '')
+    if (line) talks.push([...at, line])
   }
   return talks.length || room.pin ? () => { room.pin?.(art, c, g, view); for (const [x, y, text] of talks) if (seen(view, x, y, 60)) bubble(c, x, y, text, view) } : null
 }
