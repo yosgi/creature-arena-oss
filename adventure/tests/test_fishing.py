@@ -715,7 +715,7 @@ class HaulCardPerRoom(unittest.TestCase):
         field = (web / 'field.js').read_text(encoding='utf-8')
         body = field[field.index('export function room('):field.index('export function reset(')]
         self.assertIn('fishing.forget()', body)
-        self.assertIn('lastGain=null', body)
+        self.assertRegex(body, r'\blastGain=(\w+=)*null')
         self.assertIn('field.room(code)', (web / 'game/connection.js').read_text(encoding='utf-8'))
 
 

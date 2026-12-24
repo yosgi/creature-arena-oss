@@ -106,16 +106,18 @@ let roomCode = null
 export function room(code) {
   if(code===roomCode) return
   roomCode=code
-  lastGain=null
+  lastGain=keptGain=null
   texts.forget()
+  notices.length=noticeAt=0
   titles.reset()
   fishing.forget()
   townUi.hide()
 }
 export function reset() {
   roomCode=null
-  lastGain=null
+  lastGain=keptGain=null
   texts.forget()
+  notices.length=noticeAt=0
   titles.reset()
   fishing.forget()
   townUi.hide()
@@ -129,7 +131,7 @@ export function reset() {
   clearTimeout(notice)
   dismissReward()
   pendingUntil = 0
-  lastSigns = lastWarp = keptNotice = stood = null
+  lastSigns = lastWarp = stood = null
   waiting = false
   awaitSign(null)
 }
@@ -303,18 +305,43 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   $('mateButton').onclick=()=>mate.press(mateNow)
   $('eggBall').onclick=()=>{ const ball=state?.scene.trip?.eggs?.ball?.[seat]; if(ball)send('egg',['ball',ball[0]]) }
 }
-// Set while an arrival is still dark: what the server said since, and where this player stood.
-let waiting=false, keptNotice=null, stood=null
+// waiting: an arrival is still dark. stood: where this player was in the last state.
+let waiting=false, stood=null
+// Notices of the server still to be shown. Those of a dark arrival come one after the other when the
+// picture opens; a single one shows at once.
+const notices=[], NOTICE_MS=2400
+let noticeAt=0
+function hearNotice(message) {
+  if(texts.fresh(message)) notices.push(message)
+  // The same one again, now perhaps marked as told.
+  else if(message && notices.at(-1)?.[0]===message[0]) notices[notices.length-1]=message
+}
+function showNotices(now=performance.now()) {
+  while(notices.length && now>=noticeAt) {
+    const [,text,cue,told]=notices.shift()
+    if(!told)toast(cue==='invitation'?townUi.keyed(text,state.scene.invited):text)
+    beep(cue==='invitation'?'notice':cue||'notice')
+    noticeAt=notices.length ? now+(told?500:NOTICE_MS) : 0
+  }
+}
+// A creature gained while an arrival is dark gets its card afterwards; the server repeats it for only
+// eight seconds. What the first state after opening the page already holds is an old one.
+let keptGain=null
+function keepGain({gain}) {
+  if(lastGain===null) lastGain=gain?gain[0]:0
+  else if(gain && gain[0]!==lastGain) keptGain=gain
+}
 // Every frame: shows what waited for the picture, from its beginning.
 export function resume(s,me) {
-  if(waiting && !arriving()) update(s,me)
+  if((waiting || notices.length) && !arriving()) waiting ? update(s,me) : showNotices()
 }
 export function update(s,me) {
   setState(s,me)
   const p=s.players[me], [x,y]=p.pos, a=s.scene
   // The server repeats a notice for only four seconds.
-  if(a.notice) keptNotice=a.notice
+  hearNotice(a.notice)
   if (p.region!==region) {
+    keepGain(a)
     titles.arrive(p.region,a.trip?.title)
     $('ui').classList.add('arriving')
     if(requested!==p.region) changeRegion(p.region)
@@ -330,14 +357,13 @@ export function update(s,me) {
   if(dark) {
     if(!waiting) holdChoice(null)
     waiting=true
+    keepGain(a)
     // A fresh page shows money and balls at once, not empty frames.
     if(a.bag && !$('quickBall').dataset.ball) updateFieldWallet(a)
     drawMap($('atlas').firstChild)
     return
   }
   waiting=false
-  const said=a.notice || keptNotice
-  keptNotice=null
   // A newly unlocked signpost shows a small card; travelling fades in, also within a region.
   const signKey=seat+':'+(a.signs||[]).join(',')
   if(lastSigns && lastSigns.split(':')[0]===String(seat)) {
@@ -381,11 +407,7 @@ export function update(s,me) {
     $('joinWild').onclick=()=>send('joinWild',nearbyBattle.id)
   }
   promptNear(x,y)
-  if (texts.fresh(said)) {
-    const [,text,cue,told]=said
-    if(!told)toast(cue==='invitation'?townUi.keyed(text,a.invited):text)
-    beep(cue==='invitation'?'notice':cue||'notice')
-  }
+  showNotices()
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)
   const front=m=>facingTarget(p.face,m[2]-x,m[3]-y)
   const near=a.wild.filter(m=>reachableWild(m,x,y)).sort((a,b)=>Number(front(b))-Number(front(a)) || dist(a)-dist(b))
@@ -425,11 +447,13 @@ export function update(s,me) {
   }
   // Creatures gained without a throw (invitations, gifts) show the same card; old records seen on
   // connecting do not.
-  if(a.gain && lastGain!==null && a.gain[0]!==lastGain) {
-    const [,,key,level,shiny,fresh,boxed,count,source,rare,rarity]=a.gain
+  const gain=a.gain || keptGain
+  keptGain=null
+  if(gain && lastGain!==null && gain[0]!==lastGain) {
+    const [,,key,level,shiny,fresh,boxed,count,source,rare,rarity]=gain
     reward({key,level,shiny,fresh,boxed,count,rare,source,rarity})
   }
-  if(a.gain || lastGain===null) lastGain=a.gain?a.gain[0]:0
+  if(gain || lastGain===null) lastGain=gain?gain[0]:0
   a.events.forEach((event,i)=>{
     if (!event || effects.some(f=>f.seat===i && f.event[0]===event[0])) return
     const [,result,key]=event
