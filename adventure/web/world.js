@@ -65,6 +65,7 @@ import {
 } from './world/motion.js'
 import { focusPlan, drawFocusFor, throwEffect } from './world/overlays.js'
 import * as labels from './world/labels.js'
+import { floatAt, rodOf } from './rod.js'
 import { begin as beginTop, onTop, paint as paintTop } from './world/on_top.js'
 import { shift } from './world/free_room.js'
 import { begin as coverings } from './world/reveal.js'
@@ -857,6 +858,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
       }else if(chair) detail.seated(art,c,chair,(u,v,face,step=null,hands=null,low=null)=>hero((['jump','stomp'].includes(chair.pose)||chair.walk?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,step,1,hands,low),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
       else if(!p.moving && tide.drawTrainer(art,c,i,art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,t));
+      else if(!p.moving && s.scene.lines?.[i]){ const rod=rodOf(s.scene.lines[i],a,b,t); hero(art.stowed(art.dressed(p.look,p.outfit,p.accessories)),a,b,rod.face,null,1,rod.hands) }
       else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
       const full=c.globalAlpha
@@ -917,7 +919,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const talk={me,pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big,names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),lift:s.players.map((p,i)=>mounts.lift(p,i))}
   hints.forEach((q,i)=>{ if(q)q.crowds=bond.crowding(c,s,talk,i) })
   // The float is what somebody with a rod looks at.
-  for(const q of s.scene.lines||[])if(q)labels.keepFree([q.x*24+2,q.y*24-2,q.x*24+22,q.y*24+20])
+  s.scene.lines?.forEach((q,i)=>{ if(q){ const [u,v]=floatAt(q,...pos[i]); labels.keepFree([u-10,v-12,u+10,v+8]) } })
   if(!indoor && hints.some(Boolean))for(const box of detail.houseBoxes(map.buildings))if(box[2]>view.x && box[0]<view.x+view.w && box[3]>view.y && box[1]<view.y+view.h)labels.building(box)
   const said=labels.placeHints(c,hints,big?12:9)
   // What has just been touched, also by the friend and after stepping aside.
@@ -942,7 +944,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   else fx.lighting(c,view,{...light,lights:[...lamps,...glows,...fires]})
   if(map.village)valley.glows(art,c,s.scene.trip,map,view,dusk.k,t)
   life.light(c,art.rnd,region,map,view,s.scene.minutes??720,t,env.snow?0:1-env.wet)
-  life.details(art,c,s.scene,region,pos.map((q,i)=>s.players[i].ride?[q[0],q[1]-mounts.lift(s.players[i],i)-6]:q),t)
+  life.details(art,c,s.scene,region,pos.map((q,i)=>s.players[i].ride?mounts.riderFeet(s.players[i],i,q,t):q),t,s.players.map(p=>art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).skin),s.players.map(p=>!!p.ride))
   school.overlay(art,c,s,me,view,pos,t,indoor,i=>fresh[i] && s.players[i].region===region && companions.get('f'+i)?.pos)
   if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{slot:me,strength:1-dusk.k})
   weather.air(c,map,look(region),view,env,{low:fx.quality==='low',apart})

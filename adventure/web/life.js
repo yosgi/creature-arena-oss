@@ -1,6 +1,7 @@
 import { tr } from './i18n.js'
 import {drawsSpot} from './gyms.js'
 import {bobber} from './fishing.js'
+import {drawRod,floatAt,rodOf} from './rod.js'
 import {drawEmote, EMOTES} from './emotes.js'
 import {landmark as fogLandmark,callMark} from './fog_art.js'
 import {drawDragon} from './dragon.js'
@@ -50,7 +51,9 @@ export function light(c,rnd,z,map,view,minutes,t,calm=1) {
   c.restore()
 }
 
-export function details(art,c,scene,z,positions,t) {
+// positions: the feet of both trainers, or where their feet would be while they ride; skins: their hands.
+// riding: whether each sits on a mount.
+export function details(art,c,scene,z,positions,t,skins=[],riding=[]) {
   const {rect,oval,line,glow}=art
   // Mark only nearby undiscovered entrances. A found path stays marked.
   for(const [i,j] of [...scene.glints,...scene.routes.filter(r=>r[1]===z).map(r=>r.slice(2,4))]) {
@@ -71,33 +74,41 @@ export function details(art,c,scene,z,positions,t) {
   }
   scene.lines.forEach((cast,i)=>{
     if(!cast) return
-    // The float follows the local clock: a nibble taps it with a small ripple, a bite pulls it
-    // under with a big splash and an exclamation mark, and during the fight the line is taut and
-    // swings.
-    const {mode,k}=bobber(cast),[x,y]=positions[i]
-    const fight=mode==='fight', bite=mode==='bite'
+    // The float follows the local clock: it flies out from the rod, a nibble taps it with a small ripple,
+    // a bite pulls it under with a big splash and an exclamation mark, and during the fight the line is
+    // taut and swings.
+    const {mode,k}=bobber(cast),[x,y]=positions[i], rod=rodOf(cast,x,y,t,riding[i])
+    const fight=mode==='fight', bite=mode==='bite', flies=rod.fly<1
     const dip=mode==='nibble'?Math.sin(k*Math.PI)*3:bite?6*k:fight?4+Math.sin(t*23)*3:0
-    const u=cast.x*24+12+(fight?Math.sin(t*9)*5:0),v=cast.y*24+12+Math.sin(t*3)*1+dip
-    const dx=(u-x)*.55,dy=(v-y)*.5-(fight?8:18)
-    line(x,y-6,x+dx,y+dy,'#422e2d',2)
-    line(x,y-7,x+dx,y+dy-1,'#f5c673')
-    line(x+dx,y+dy,u,v,fight?'#fffef0':'#fff4d6ae')
-    c.beginPath()
-    const ring=mode==='nibble'?(1-k)*8+4:bite||fight?10+(t*16)%12:6+(t*6)%6
-    c.ellipse(u,v-dip,ring,ring/3,0,0,7)
-    c.lineWidth=bite||fight?2:1
-    c.strokeStyle='#d0faff'
-    c.stroke()
+    const [fu,fv]=floatAt(cast,x,y), tx=x+rod.tip[0], ty=y+rod.tip[1]
+    const lands=[fu+(fight?Math.sin(t*9)*5:0),fv+Math.sin(t*3)+dip]
+    const u=flies?tx+(lands[0]-tx)*rod.fly:lands[0], v=flies?ty+(lands[1]-ty)*rod.fly-Math.sin(rod.fly*Math.PI)*14+(rod.fly?0:5):lands[1]
+    drawRod(c,rod,x,y,skins[i])
+    c.beginPath();c.moveTo(tx,ty)
+    c.quadraticCurveTo((tx+u)/2,(ty+v)/2+(bite||fight||flies?0:6),u,v)
+    c.lineWidth=1;c.strokeStyle=fight?'#fffef0':'#fff4d6cc';c.stroke()
+    if(!flies) {
+      c.beginPath()
+      const ring=mode==='nibble'?(1-k)*8+4:bite||fight?10+(t*16)%12:6+(t*6)%6
+      c.ellipse(u,v-dip,ring,ring/3,0,0,7)
+      c.lineWidth=bite||fight?2:1
+      c.strokeStyle='#d0faff'
+      c.stroke()
+    }
     if(bite||fight) {
       // Bite: the float is under, two large rings and spray.
+      const ring=10+(t*16)%12
       c.beginPath()
       c.ellipse(u,v-dip,ring*1.7,ring*.55,0,0,7)
       c.strokeStyle='#d0faff88'
       c.stroke()
-      for(let n=0;n<8;n++) oval(u+Math.sin(t*11+n*1.3)*12,v-dip-3-Math.abs(Math.sin(t*13+n))*11,2,2,'#e8fdff')
+      for(let n=0;n<8;n++) oval(u+Math.sin(t*11+n*1.3)*12,v-dip-3-Math.abs(Math.sin(t*13+n))*(rod.face?11:5),2,2,'#e8fdff')
       if(bite) {
-        glow(u,v-26,24,'#fff186d0')
-        rect(u-2,v-40,5,12,'#fff395');rect(u-2,v-25,5,4,'#fff395')
+        // Beside the float when it lies right before the feet, so that it covers nobody.
+        const a=u+(rod.face===0?-20:rod.face===2?-7:rod.face===6?7:0), b=rod.face===0?fv+4:fv-14
+        glow(a,b-8,20,'#fff186b0')
+        rect(a-3,b-21,7,14,'#3b2430');rect(a-3,b-6,7,6,'#3b2430')
+        rect(a-2,b-20,5,12,'#fff395');rect(a-2,b-5,5,4,'#fff395')
       }
     } else {
       if(mode==='nibble') oval(u+5,v-6,1.5,1.5,'#e8fdff')
