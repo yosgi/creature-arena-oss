@@ -62,6 +62,7 @@ class Protection(unittest.TestCase):
     def test_not_while_fighting(self):
         f = field(3)
         ident = max(f.wild) - 1
+        f.wild[ident]['pos'] = [HOME[0], HOME[1]+48]  # next to the trainers: nothing wild lives on the square
         f.players[0]['pos'] = HOME.copy()
         f.act(0, 'challenge', ident)
         self.assertTrue(f.fights[0])

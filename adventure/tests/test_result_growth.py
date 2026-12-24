@@ -22,6 +22,8 @@ class ResultGrowth(unittest.TestCase):
     def setUp(self):
         self.f = Field([dict(partner=0), dict(partner=1)], False, seed=7)
         self.ident = max(self.f.wild) - 1
+        for ident, dx, dy, level in ((self.ident, 0, 48, 1), (self.ident-1, -48, -24, 2)):
+            self.f.wild[ident].update(pos=[HOME[0]+dx, HOME[1]+dy], level=level)  # next to the trainers: nothing wild lives on the square
         for p in self.f.players:
             p['pos'] = HOME.copy()
 

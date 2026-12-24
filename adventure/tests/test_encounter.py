@@ -22,6 +22,8 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
             game.choose(i,[i])
         self.field = game.field
         self.ident = max(self.field.wild)-1
+        for ident, dx, dy, level in ((self.ident, 0, 48, 1), (self.ident-1, -48, -24, 2)):
+            self.field.wild[ident].update(pos=[HOME[0]+dx, HOME[1]+dy], level=level)  # next to the trainers: nothing wild lives on the square
         for p in self.field.players:
             p['pos'] = HOME.copy()
 
