@@ -474,7 +474,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // scrolling.
   const snap=v=>Math.round(v*2)/2
   // The buttons and cards of the page as rectangles on a view.
-  const controls=v=>[...(cam ? cam.controls?.(v)||[] : hooks.edgeRoom(v)?.avoid||[])]
+  const controls=v=>[...(cam ? cam.controls?.(v)||[] : hooks.edgeRoom(v)?.fixed||[])]
   // A gym has a high wall above its plan (rooms/shell.js: head); the camera may look up there,
   // and does so the nearer somebody is to the stage below it.
   const head=indoor && R.room ? rooms.headOf(R.room) : 0, raise=v=>v-head*.95*clamp((250-v)/170,0,1)

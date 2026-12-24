@@ -143,7 +143,7 @@ window.couchApi = {
       // disabled buttons are visible too
       if (el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility === 'hidden') continue
       const r = el.getBoundingClientRect()
-      if (r.width && r.height) out.push([r.left, r.top, r.width, r.height, ...(el.id === 'toast' ? [1] : [])])
+      if (r.width && r.height) out.push([r.left, r.top, r.width, r.height, ...(el.id === 'toast' || el.closest('#episodeCard') ? [1] : [])])
     }
     return out
   },

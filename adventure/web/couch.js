@@ -628,7 +628,7 @@ function coreFrame(apis, ss, merged, shared, tags) {
   const both = (k, none) => ({ [ss[0]?.me]: ss[0]?.[k] || none, [ss[1]?.me]: ss[1]?.[k] || none })
   // Measured at most four times a second. Merged, both seats' pages lie over the same picture.
   const buttonsOf = (list, width) => view => list.flatMap(x => x && guard(() => x.hud()) || [])
-    .filter(r => !r[4]) // the text box makes way itself (field/toast_place.js)
+    .filter(r => !r[4]) // the text box and the chapter card make way themselves (field/toast_place.js, card_place.js)
     .map(([l, t, w, h]) => [view.x + l * view.w / width, view.y + t * view.w / width, view.x + (l + w) * view.w / width, view.y + (t + h) * view.w / width])
   // The dialogue boxes on it, for the camera: the one for both, or each page's own.
   const boxesOf = (list, left, width) => view => {
