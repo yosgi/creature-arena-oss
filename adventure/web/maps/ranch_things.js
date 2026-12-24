@@ -53,30 +53,58 @@ const props = {
     for (let y = v === 5 ? -28 : -42; y < -18; y++) { const m = y + 96, n = Math.floor(m / 4), gap = m % 4 === 3, split = Math.round((h2(n, 1, 4) - .5) * 5), ragged = h2(n, 2, 4) < .4 ? 1 : 0; for (let x = -6 + ragged; x <= 5; x++) { const l = 4.2 - (x + 6) * .17 - (gap ? 1.9 : m % 4 === 0 ? -.5 : 0) - (x === split ? 1.6 : 0) + (h2(n, x < split ? 0 : 1, 5) - .5) * 1.6; p.set(x, y, (h2(n, x < split ? 2 : 3, 9) < .2 ? K('#86a64f') : h2(n, x < split ? 2 : 3, 8) < .2 ? K('#b59c7c') : R)[clamp(Math.round(l), 0, 5)]) } }
     wallFace(p, -6, 5, -18, 8, .2); p.edge().shadow(2, 1, 9, 3)
   }],
-  wattle: [24, 44, 12, 40, (p, v) => {
-    if (v < 5) {
-      wattleFace(p, v === 3 ? -8 : -12, v === 4 ? 7 : 11, -14)
-      for (const x of v === 3 ? [-9, 0, 9] : v === 4 ? [-9, 0, 7] : [-9, 0, 9]) p.post(x - 1, -17 - (x & 1), 3, 18, WOOD, .2)
-      if (v === 1) tuft(p, 4, 0, 2)
-      if (v === 3 || v === 4) p.edge(); else for (let x = -12; x < 12; x++) p.set(x, 1, K('#6d9246')[1])
-      return
+  // Woven hurdles. 10 plus 1, 2, 4, 8 for a neighbour in the east, west, north and south, so that
+  // corners close; seen from the end the rods still go round every stake.
+  wattle: [24, 60, 12, 52, (p, v) => {
+    const m = v - 10, E = m & 1, W = m & 2, N = m & 4, S = m & 8, R = K('#a97c50')
+    if (N || S) {
+      for (let y = N ? -44 : -20; y < 0; y++) {
+        const a = (y + 96) / 12 * Math.PI, w = Math.sin(a) * 3, over = Math.cos(a) > 0
+        for (let x = -4; x <= 4; x++) p.set(x, y, R[2])
+        for (const [c, front] of over ? [[-w, 0], [w, 1]] : [[w, 0], [-w, 1]]) for (let x = -1; x <= 1; x++) p.set(c + x + (c < 0 ? -.5 : .5), y, R[front ? 5 - (x > 0 ? 1 : 0) : 3])
+      }
+      for (let y = N ? -36 : -12; y <= 0; y += 12) { if (!y) wattleFace(p, -5, 5, -9); p.post(-2, y - 14, 4, y ? 5 : 15, WOOD, .1); p.fill(-1, y - 16, 2, 2, WOOD, 5); p.fill(-2, y - 14, 3, 1, WOOD, 5) }
     }
-    for (let y = v === 5 ? -22 : -38; y < -14; y++) for (let x = -2; x <= 2; x++) p.set(x, y, K('#a97c50')[clamp(4 - (x > 0 ? 1 : 0) - ((y + 60) % 3 === 2 ? 2 : 0), 0, 5)])
-    p.post(-2, -18, 5, 19, WOOD, .2); p.edge().shadow(1, 1, 7, 2)
+    if (E || W) {
+      wattleFace(p, W ? -12 : -2, E ? 11 : 2, -14)
+      for (const x of [-9, 0, 9]) if (x < 0 ? W : x ? E : 1) { p.post(x - 1, -17 - (x & 1), 3, 18, WOOD, .2); p.fill(x - 1, -18 - (x & 1), 3, 1, WOOD, 5) }
+      for (let x = W ? -12 : -2; x < (E ? 12 : 3); x++) p.set(x, 1, K('#6d9246')[1])
+    }
+    if (E && W && !N && !S) { if (h2(p.w, v, 1) < .5) tuft(p, 4, 0, 2) } else { p.post(-3, -21, 6, 22, WOOD, .25); p.fill(-2, -23, 4, 2, WOOD, 5); p.edge().shadow(1, 1, 7, 2) }
+  }],
+  // Red and white: what a horse may jump. Two poles on low stands, along a row and along a column.
+  jumprail: [84, 36, 18, 28, p => {
+    for (const x of [-10, 24, 57]) { p.post(x - 2, -18, 5, 19, WOOD, .2); p.fill(x - 3, -20, 7, 3, WOOD, 4); p.line(x - 5, 0, x, -7, WOOD, 3, 2); p.line(x + 5, 0, x, -7, WOOD, 2, 2) }
+    for (const y of [-15, -8]) for (let x = -14; x <= 61; x++) for (let j = 0; j < 4; j++) p.set(x, y + j, K((x + 14 + (y < -10 ? 0 : 9)) % 18 < 9 ? RED : CREAM)[[5, 4, 3, 2][j]])
+    p.edge().shadow(25, 1, 40, 4); tuft(p, -10, 2, 1); tuft(p, 57, 2, 1)
+  }],
+  jumpside: [24, 56, 12, 48, (p, v) => {
+    for (const [x, o] of [[-6, 0], [3, 12]]) for (let y = v ? -26 : -39; y < -8; y++) for (let j = 0; j < 4; j++) p.set(x + j, y, K(((y + 96) + o) % 24 < 12 ? RED : CREAM)[[5, 4, 3, 2][j]])
+    p.post(-8, -15, 3, 16, WOOD, .2); p.post(6, -15, 3, 16, WOOD, .2); p.plank(-9, -16, 19, 3, WOOD, 5); p.plank(-9, -8, 19, 2, WOOD, 3); p.edge().shadow(1, 1, 10, 3)
+  }],
+  // The post in the middle of the riding ring: ribbons for everybody who stayed in the saddle.
+  ringpole: [46, 96, 22, 88, p => {
+    p.ball(0, -2, 13, 6, FIELD, { flat: .4 }); p.ball(0, -5, 10, 4, FIELD, { flat: .3 }); p.post(-2, -74, 5, 71, '#d9b27a', .1)
+    for (let y = -74; y < -5; y++) for (let x = -2; x < 3; x++) if ((y * 1 + x * 2 + 200) % 16 < 6) p.set(x, y, K(RED)[x < 0 ? 4 : x < 2 ? 3 : 2])
+    p.ball(0, -76, 5, 5, GOLD); p.ball(0, -66, 8, 2.6, WOOD, { flat: .6 }); p.post(9, -14, 3, 13, WOOD, .2); p.ball(11, -15, 4, 2, IRON); p.edge().shadow(3, 1, 17, 5)
   }],
   // The face of a terrace: turf hanging over a dry stone wall.
   bank: [24, 52, 12, 44, (p, v) => {
     const a = v === 3 ? -9 : -12, b = v === 4 ? 8 : 11, G = K(LAND)
+    // 5 to 8 are open ends: over two cells the wall sinks into the slope.
+    const slope = x => v < 5 ? 1 : Math.sin([(x + 12) / 48, (x + 36) / 48, (36 - x) / 48, (12 - x) / 48][v - 5] * Math.PI / 2)
     wallFace(p, a, b, -19, v + 11, .5)
     stones(p, a, -29, b - a + 1, 10, FIELD, v + 4, null, 6)
     for (let x = a; x <= b; x++) {
-      const hang = 6 + Math.floor(h2(x, v, 3) * 7) + (v === 3 && x < -6 || v === 4 && x > 5 ? 9 : 0)
-      for (let j = 0; j < hang; j++) p.set(x, -37 + j, G[clamp(5 - Math.floor(j / 3) + (h2(x, j >> 2, 5) < .3 ? -1 : 0), 1, 5)])
-      p.set(x, 1, K('#4f4a4a')[0]); if (h2(x, v, 6) < .5) p.set(x, 0, G[2])
+      const k = slope(x), top = Math.round(-37 * k - (k < 1 ? h2(x >> 2, v, 8) * 3 : 0)), hang = Math.round((6 + Math.floor(h2(x, v, 3) * 7)) * (.6 + k * .4)) + (v === 3 && x < -6 || v === 4 && x > 5 ? 9 : 0) + (v > 4 ? Math.round((1 - k) * 9) : 0)
+      for (let y = -44; y < top; y++) p.cut(x, y)
+      for (let j = 0; j < hang && top + j < 2; j++) p.set(x, top + j, G[clamp(5 - Math.floor(j / 3) + (h2(x, j >> 2, 5) < .3 ? -1 : 0), 1, 5)])
+      if (k > .2) p.set(x, 1, K('#4f4a4a')[0]); if (h2(x, v, 6) < .5) p.set(x, 0, G[2])
     }
     if (v === 0) { tuft(p, -4, 0, 2); p.ball(5, -13, 2.4, 1.6, '#f3a3b4'); p.ball(8, -12, 1.8, 1.4, '#fff2d8') }
     if (v === 1) { p.leaves([[3, -17, 4], [6, -14, 3.4]], '#5f9a48', 9); p.fill(3, -20, 2, 2, '#b79cf0', 4) }
     if (v === 2) tuft(p, 5, 0, 3)
+    if (v === 5 || v === 8) { rock(p, v === 5 ? 4 : -4, 1, 6, 5, FIELD, 3); tuft(p, v === 5 ? -4 : 5, 1, 3) }
   }],
   // The old oak by the crossing: the wind has bent it to the east.
   loneoak: [186, 170, 74, 158, p => {
@@ -133,7 +161,8 @@ const props = {
   // A wooden frame with strings: the wind plays it when nobody does.
   windharp: [66, 76, 20, 68, p => { p.post(-12, -48, 5, 49, '#a4623f', .2); p.line(-10, -48, 14, -60, '#a4623f', 4, 5); p.line(14, -60, 36, -42, '#a4623f', 3, 5); p.post(34, -44, 5, 45, '#a4623f', .2); p.plank(-14, -8, 54, 6, '#a4623f', 4); p.ball(14, -62, 4, 4, GOLD); rock(p, -10, 0, 7, 4, STONE, 3); rock(p, 36, 0, 7, 4, STONE, 5); p.edge().shadow(13, 1, 30, 5) }],
   feedpost: [42, 52, 18, 46, p => { p.post(-3, -32, 6, 33, WOOD, .3); p.line(0, -28, 15, -28, WOOD, 4, 2); p.ball(8, -2, 8, 4, '#d8b25e', { noise: .8 }); p.fill(-9, -7, 9, 7, TAN, 3); p.fill(-9, -8, 9, 2, '#d8b25e', 4); p.edge().shadow(3, 1, 16, 4) }],
-  churn: [40, 64, 20, 58, p => { for (let j = 0; j < 30; j++) { const w = 9 - j * .11; p.post(Math.round(-w), -j - 1, Math.round(w * 2), 1, WOOD, .1) } for (const y of [-5, -15, -26]) p.fill(-9, y, 18, 2, IRON, 4); p.ball(0, -31, 7, 2.6, WOOD, { flat: .6 }); p.ball(13, -3, 5, 3, CREAM); p.ball(13, -5, 4, 2, GOLD); p.edge().shadow(2, 1, 14, 4) }],
+  // Knee-high to a grown-up: the dasher reaches to the chest.
+  churn: [44, 48, 18, 42, p => { for (let j = 0; j < 21; j++) { const w = 8 - j * .12; p.post(Math.round(-w), -j - 1, Math.round(w * 2), 1, WOOD, .1) } for (const y of [-4, -11, -18]) p.fill(-8, y, 16, 2, IRON, 4); p.ball(0, -21, 6, 2.2, WOOD, { flat: .6 }); p.edge().shadow(2, 1, 11, 3) }],
   cheeserack: [64, 60, 18, 52, p => {
     for (const x of [-11, 32]) p.post(x, -44, 4, 45, WOOD, .2)
     for (const y of [-6, -22, -38]) { p.plank(-11, y, 47, 3, WOOD, 4); for (let i = 0; i < 3; i++) { const c = [GOLD, '#f1dfae', '#e3a63a'][(i + y) & 1 ? 0 : (i + 2) % 3], x = -2 + i * 14; p.post(x - 6, y - 7, 12, 7, c, 0); p.ball(x, y - 7, 6, 2.4, c, { flat: .8 }) } }
@@ -193,12 +222,18 @@ const props = {
     p.line(20, 2, 22, -30, WOOD, 4, 2); p.fill(17, -2, 6, 6, IRON, 3); p.edge().shadow(13, 1, 34, 6)
   }],
   hurdles: [44, 54, 20, 46, p => { for (let k = 0; k < 3; k++) { const a = -14 + k * 5; for (let y = -34 + k * 2; y < 0; y++) for (let x = 0; x < 20; x++) p.set(a + x + Math.round(y * -.12), y, K('#a97c50')[clamp(3 - k * .2 + ((x >> 2) + (y >> 2) & 1 ? .9 : -.6), 0, 5) | 0]); for (const x of [0, 10, 19]) p.post(a + x, -36 + k * 2, 2, 37 - k * 2, WOOD, .1) } p.edge().shadow(2, 1, 17, 4) }],
-  // Sheaves of cut reed leaning together to dry.
-  stook: [48, 60, 23, 52, (p, v) => { for (const [x, l] of [[-13, 9], [13, -9], [-5, 3], [6, -3]]) for (let i = -5; i < 6; i++) p.line(x + i, 0, x + l + i * .35 + (i > 0 ? 2 : -2), -34 - h2(i, v, 3) * 8, i % 3 ? '#cdb964' : '#a8954e', 3 + (i & 1), 2); for (const x of [-9, 8, 0]) p.fill(x - 5, -21, 10, 2, '#7a5a3c', 3); for (let i = 0; i < 5; i++) p.ball(-9 + i * 4.6, -39 - h2(i, v, 6) * 6, 1.4, 3, '#8a5a3a'); p.edge().shadow(1, 1, 19, 5) }],
+  // Cut reed drying: 0 four sheaves leaning together, 1 a single one, 2 bundles lying on a pile.
+  stook: [54, 48, 25, 40, (p, v) => {
+    const sheaf = (x, y, lean, h, w, seed) => { for (let i = -w; i <= w; i++) p.line(x + i, y, x + lean + i * .5 + (h2(i, seed, 2) - .5) * 5, y - h - h2(i, seed, 3) * 7, i % 3 ? '#cdb964' : '#a8954e', 3 + (i & 1), 2); const m = y - h * .5; p.fill(x + lean * .5 - w * .9, m, w * 1.8, 2, '#7a5a3c', 3); for (let i = 0; i < w - 1; i++) p.ball(x + lean + (h2(i, seed, 5) - .5) * w * 1.6, y - h - 4 - h2(i, seed, 6) * 6, 1.2, 2.4, '#8a5a3a') }
+    if (v === 0) { sheaf(-9, -2, 7, 21, 4, 1); sheaf(10, -1, -7, 23, 4, 2); sheaf(0, 0, 1, 24, 5, 3) }
+    if (v === 1) { sheaf(0, 0, 3, 23, 5, 7); p.line(8, 1, 16, -2, '#cdb964', 4, 2); p.line(6, 3, 17, 1, '#a8954e', 3) }
+    if (v === 2) for (const [x, y] of [[-6, 0], [8, -1], [1, -8]]) { for (let i = 0; i < 8; i++) p.line(x - 13 + h2(i, x, 1) * 4, y - i, x + 12 + h2(i, x, 2) * 6, y - i - 1, i % 3 ? '#cdb964' : '#a8954e', 4 - (i >> 2)); p.fill(x - 4, y - 8, 2, 9, '#7a5a3c', 3); p.fill(x + 5, y - 8, 2, 9, '#7a5a3c', 3); for (let i = 0; i < 4; i++) p.ball(x + 16, y - 1 - i * 2, 2.4, 1.2, '#8a5a3a') }
+    p.edge().shadow(1, 1, v === 1 ? 11 : 20, 4)
+  }],
   // Where the reeds are combed and tied: a trestle, a heap of loose stalks, sickle and twine.
   reedbench: [72, 48, 22, 38, p => { for (const x of [-12, 34]) { p.line(x - 3, 1, x + 1, -16, WOOD, 3, 2); p.line(x + 5, 1, x + 1, -16, WOOD, 2, 2) } p.plank(-16, -18, 58, 4, WOOD, 4); for (let i = 0; i < 26; i++) p.line(-13 + h2(i, 1, 2) * 8, -19 - i * .4, 22 + h2(i, 2, 2) * 14, -20 - i * .34, i % 3 ? '#cdb964' : '#8f9f52', 3 + (i & 1)); p.ball(36, -20, 3, 2.4, TAN); p.line(-14, -6, -8, -12, IRON, 5, 2); p.line(-8, -12, -3, -9, IRON, 4, 2); p.edge().shadow(12, 1, 29, 5) }],
   // A thatched house on short legs with a plank for the ducks.
-  duckhouse: [80, 64, 22, 54, p => { for (const x of [-8, 28]) p.post(x, -8, 3, 9, DARK, .2); boards(p, -11, -28, 46, 21, '#7f9fb0', { size: 6, seed: 8 }); p.ball(3, -13, 7, 9, '#33252a', { flat: 1, lo: 0 }); p.fill(-4, -10, 14, 4, '#33252a', 1); p.fill(20, -22, 9, 8, CREAM, 4); p.fill(22, -20, 5, 4, '#33252a', 1); p.edge(); thatch(p, -46, -26, y => [2 - (y + 46) * .95, 22 + (y + 46) * .95], STRAW, { seed: 5, course: 8, bow: 1 }); for (let i = 0; i < 9; i++) p.plank(-1 - i * 2, -8 + i, 9, 1, i & 1 ? WOOD : TAN, 4); p.edge().shadow(12, 1, 27, 5) }],
+  duckhouse: [58, 48, 14, 40, p => { for (const x of [-6, 22]) p.post(x, -6, 3, 7, DARK, .2); boards(p, -8, -21, 35, 16, '#7f9fb0', { size: 5, seed: 8 }); p.ball(2, -10, 5, 6.5, '#33252a', { flat: 1, lo: 0 }); p.fill(-3, -8, 10, 3, '#33252a', 1); p.fill(15, -17, 7, 6, CREAM, 4); p.fill(16, -16, 5, 4, '#33252a', 1); p.edge(); thatch(p, -35, -20, y => [3 - (y + 35) * .95, 15 + (y + 35) * .95], STRAW, { seed: 5, course: 6, bow: 1 }); for (let i = 0; i < 7; i++) p.plank(-1 - i * 1.6, -6 + i, 7, 1, i & 1 ? WOOD : TAN, 4); p.edge().shadow(10, 1, 20, 4) }],
   // The everyday things that people of the ranch talk about. They are places in stories, so
   // life.js decides when and where; see farm() there.
   farmwell: [70, 86, 34, 76, p => {
@@ -235,4 +270,7 @@ const props = {
   }],
 }
 export default props
-export const tall = { loneoak: [70, 140], stable: [72, 96], kitetree: [36, 92], willow: [42, 92], reeds: [16, 40], stook: [18, 40], duckhouse: [28, 46], sheepwash: [30, 50], windpump: [22, 110], appletree: [28, 70], haycart: [44, 56], hayrack: [26, 50], leanto: [40, 50], windharp: [30, 56] }
+// People behind any of these stay visible: as wide as the picture (the crown of the oak to its last leaf) and up to its top, so nobody can
+// disappear at the rim. Which kinds, and how far the top of the picture is empty.
+const FADES = { loneoak: 6, stable: 8, kitetree: 6, willow: 8, reeds: 8, stook: 4, duckhouse: 4, sheepwash: 6, windpump: 4, appletree: 6, haycart: 4, hayrack: 4, leanto: 4, windharp: 4, cheeserack: 2, yardlamp: 2, ringpole: 2, churn: 2, herbtable: 4, hurdles: 6, clamp: 6, punt: 4, reedbench: 4, woolheap: 6, fleeces: 4, shearing: 6 }
+export const tall = Object.fromEntries(Object.entries(FADES).map(([k, gap]) => [k, [props[k][0] / 2 - (k === 'loneoak' ? 0 : 6), props[k][3] - gap]]))

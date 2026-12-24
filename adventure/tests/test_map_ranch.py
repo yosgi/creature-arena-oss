@@ -6,6 +6,7 @@ import subprocess
 import unittest
 from collections import deque
 from pathlib import Path
+from unittest import mock
 
 from activities import map_play as P
 from activities import steeds
@@ -39,7 +40,7 @@ class Layout(unittest.TestCase):
 
     def test_every_paddock_and_every_small_thing_can_be_walked_to(self):
         seen = self.reach((13, 24))
-        pens = {'fold': (16, 19), 'pasture': (10, 36), 'riding': (25, 36), 'lambs': (42, 38), 'gym': (23, 11),
+        pens = {'fold': (16, 19), 'pasture': (10, 36), 'riding': (24, 38), 'lambs': (42, 38), 'gym': (23, 11),
                 'hay meadow': (8, 11), 'orchard': (56, 7), 'terrace': (42, 13), 'marsh': (56, 40)}
         for name, cell in {**pens, **{k: s['at'] for k, s in HERE.items()}}.items():
             self.assertIn(cell, seen, name)
@@ -50,7 +51,8 @@ class Layout(unittest.TestCase):
 
     def test_the_wooden_rails_can_be_jumped_and_the_stone_walls_cannot(self):
         kinds = {p[0] for p in D.PROPS['ranch']}
-        self.assertTrue({'lowrail', 'siderail'} <= kinds)
+        # Everything painted red and white can be jumped, and nothing else.
+        self.assertEqual({'jumprail', 'jumpside'}, kinds & set(steeds.LOW))
         self.assertFalse({'stonewall', 'wattle', 'bank'} & set(steeds.LOW))
 
     def test_the_way_of_the_flock_is_open(self):
@@ -73,6 +75,30 @@ class Layout(unittest.TestCase):
                 self.assertTrue(all(c == '~' for c in rows[32][x-2:x+3]))
             if kind == 'willow' or kind == 'reeds' and x > 48:
                 self.assertGreater(y*24+21-(up[kind] if kind == 'willow' else 44), 24.5*24, (kind, x, y))
+
+    def test_whoever_stands_behind_a_tall_picture_can_be_seen(self):
+        """`tall` has to reach as far as the picture does, or a person at its rim is gone."""
+        size, tall = node(f'''
+          import props, {{ tall }} from {json.dumps((WEB / 'maps/ranch_things.js').as_uri())}
+          console.log(JSON.stringify([Object.fromEntries(Object.entries(props).map(([k, p]) => [k, p.slice(0, 4)])), tall]))''')
+        low = {'stonewall', 'wattle', 'bank', 'jumprail', 'jumpside', 'fieldgate', 'windbird', 'chimepost',
+               'linepost', 'milestone', 'cellar'}  # thin, or nobody can stand right behind it
+        for kind in {p[0] for p in D.PROPS['ranch']} & set(size) - low:
+            w, h, ax, ay = size[kind]
+            if ay >= 50:
+                with self.subTest(kind):
+                    self.assertGreaterEqual(tall.get(kind, [0, 0])[0], w/2-6)
+                    self.assertGreaterEqual(tall[kind][1], ay-8)
+
+    def test_corners_of_the_wattle_fences_meet(self):
+        pieces = {(x, y): v-10 for k, x, y, v in (p for p in D.PROPS['ranch'] if p[0] == 'wattle')}
+        for (x, y), mask in pieces.items():
+            for bit, back, q in ((1, 2, (x+1, y)), (2, 1, (x-1, y)), (4, 8, (x, y-1)), (8, 4, (x, y+1))):
+                self.assertEqual(bool(mask & bit), q in pieces)
+                if q in pieces:
+                    self.assertTrue(pieces[q] & back)
+        self.assertEqual(9, pieces[36, 33])
+        self.assertEqual(6, pieces[48, 43])
 
     def test_the_gym_stands_on_the_hill_above_the_yard(self):
         door = next(b for b in MAPS[RANCH]['buildings'] if b[2] == 'gym_wind')
@@ -133,6 +159,76 @@ class Play(unittest.TestCase):
         self.f.life.offset += 24*HOUR
         self.assertEqual(0, self.f.play_built('ranch_line'))
 
+    def at_hour(self, hour):
+        self.f.life.offset += (hour-self.f.life.hour(self.f.now)) % 24*HOUR
+
+    def test_nobody_comes_running_when_the_sheep_are_at_home(self):
+        for key, hour in (('ranch_bucket', 23), ('ranch_bucket', 6), ('ranch_bottle', 22), ('ranch_bottle', 3)):
+            with self.subTest(key, hour=hour):
+                self.at_hour(hour)
+                self.f.now += 9
+                words = HERE[key]['hours'][0][2]
+                self.assertIn(self.use(key, 0), words)
+                self.f.now += 1
+                self.assertIn(self.use(key, 1), words)  # nor for two
+                self.assertNotIn('two', self.row(key))
+        self.at_hour(9)
+        self.assertIn(self.use('ranch_bucket'), HERE['ranch_bucket']['turns'])
+
+    def test_the_words_on_the_wall_follow_the_flock(self):
+        said = []
+        for hour in (12, 17.5, 21):
+            self.at_hour(hour)
+            said.append(self.use('ranch_wall'))
+            self.f.play_stand(0)
+        self.assertEqual([HERE['ranch_wall']['lines']['day'], HERE['ranch_wall']['hours'][0][2],
+                          HERE['ranch_wall']['lines']['night']], said)
+
+    def test_two_at_one_thing_work_on_different_sides(self):
+        for key, s in HERE.items():
+            if 'work' not in s:
+                continue
+            with self.subTest(key):
+                self.f.now += 60
+                self.use(key, 0)
+                self.f.now += .5
+                self.use(key, 1)
+                by = self.row(key)['by']
+                self.assertEqual([0, 1], sorted(b[0] for b in by))
+                self.assertEqual({0, 1}, {b[5] for b in by})
+                self.f.players[0]['pos'][1] += 9  # whoever walks away lets go
+                self.assertEqual([1], [b[0] for b in self.row(key)['by']])
+                self.f.now += 6
+                self.assertNotIn('by', self.row(key))
+
+    def test_whoever_looks_into_the_valley_faces_it_and_the_picture_goes_there(self):
+        self.use('ranch_view')
+        row = self.row('ranch_view')
+        self.assertEqual(1, self.f.players[0]['face'])
+        self.assertEqual(0, row['by'][0][0])
+        moved = node(f'''
+          const m = await import({json.dumps((WEB / 'map_detail.js').as_uri())}), row = {json.dumps(row)}
+          let at; for (let i = 0; i < 40; i++) at = m.gaze([row], 0, 132, 684, i / 20, false)
+          const alone = m.gaze([row], 1, 132, 684, 2, false); let back; delete row.by
+          for (let i = 0; i < 40; i++) back = m.gaze([row], 0, 132, 684, 2 + i / 20, false)
+          console.log(JSON.stringify([at, alone, back]))''')
+        self.assertGreater(moved[0][1], 684+80)
+        self.assertEqual([[132, 684]]*2, moved[1:])
+
+    def test_closed_roads_have_a_gate_until_they_open(self):
+        ids = {'ranch_north', 'ranch_south'}
+        shown = lambda: {p['id'] for p in self.f.view(0)['play']} & ids
+        self.f.players[0]['region'] = RANCH
+        with mock.patch.object(self.f, 'gate_open', lambda *a: False):
+            self.assertEqual(ids, shown())
+            self.assertEqual(HERE['ranch_north']['lines']['day'], self.use('ranch_north'))
+        with mock.patch.object(self.f, 'gate_open', lambda *a: True):
+            self.assertEqual(set(), shown())
+            self.assertIsNone(self.f.play_near(0, 'ranch_north'))
+        rows = MAPS[RANCH]['rows']
+        for x, y in ((31, 3), (33, 3), (31, 43), (33, 43)):  # no way round the gate
+            self.assertNotIn(rows[y][x], PASSABLE)
+
     def test_both_fit_on_the_wall_and_in_the_wool(self):
         for key in ('ranch_wall', 'ranch_wool'):
             self.use(key, 0)
@@ -169,6 +265,31 @@ class Flock(unittest.TestCase):
             for x, y, _, anim in s[when]:
                 self.assertTrue(13.5 < x < 20.5 and 16 < y < 22.5, (x, y))
                 self.assertEqual('Sleep', anim)
+
+    def test_no_sheep_ever_stands_in_a_wall_or_a_trough(self):
+        rows = [list(r) for r in MAPS[RANCH]['rows']]
+        rows[35][10] = '#'  # farm_trough of the stories
+        spots = node(f'''
+          import flock from {json.dumps((WEB / 'maps/ranch_flock.js').as_uri())}
+          const out = new Set(), run = (minutes, wet, row, people, from, to, dt = .7) => {{
+            const o = {{}}
+            for (let t = from; t < to; t += dt) {{
+              const objects = [], list = [], E = {{ t, minutes: minutes(t), wet, o, objects, people, art: {{ rect() {{}} }}, row: id => row(id, t - from),
+                view: {{ x: 0, y: 0, w: 1536, h: 1152 }}, wild: (form, u, v) => list.push([Math.round(u), Math.round(v)]) }}
+              flock.draw(E); objects.forEach(([, f]) => f()); list.forEach(p => out.add(p.join()))
+            }}
+          }}
+          const none = () => undefined, far = [[-999, -999]]
+          run(() => 720, 0, none, far, 0, 900); run(() => 720, 1, none, far, 0, 40, .1)
+          for (const [a, b] of [[400, 440], [770, 800], [432, 940], [250, 900]]) run(() => 720, 0, none, [[a, b]], 0, 60, .1)
+          run(() => 720, 0, (id, s) => id === 'ranch_bucket' ? {{ ago: s }} : undefined, [[420, 780]], 100, 134, .1)
+          run(t => 1015 + t, 0, none, far, 0, 90, .1); run(t => 385 + t, 0, none, far, 0, 90, .1)
+          console.log(JSON.stringify([...out].map(p => p.split(',').map(Number))))''')
+        self.assertGreater(len(spots), 3000)
+        for u, v in spots:
+            for du in (-6, 6):
+                x, y = int((u+du)//24), int((v-3)//24)
+                self.assertIn(rows[y][x], '.,=', ((u, v), (x, y)))
 
     def test_they_pass_the_old_dog_one_by_one_in_the_evening(self):
         n = self.seen['passed']

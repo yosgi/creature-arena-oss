@@ -8,8 +8,12 @@ msgid "矮墙"
 msgstr "Low Wall"
 
 #: server/world/maps/ranch.py
-msgid "石头晒得暖暖的。大麦回头看了你们一眼，又转过去看路。"
-msgstr "The stones are warm from the sun. Barley looks back at you once, then turns to the road again."
+msgid "羊排着队，从你们旁边回家去了。一只，又一只。"
+msgstr "The sheep walk home in single file, right past you. One, and then another."
+
+#: server/world/maps/ranch.py
+msgid "石头晒得暖暖的，坐着正好。脚在墙这边一晃一晃。"
+msgstr "The stones are warm from the sun, just right to sit on. Your feet swing on this side of the wall."
 
 #: server/world/maps/ranch.py
 msgid "羊都回棚了。风还在，草一层一层地响。"
@@ -104,6 +108,14 @@ msgid "一人摇桶，一人撒豆子。羊把你们围在了中间。"
 msgstr "One rattles, one scatters the beans. The sheep close in all around you."
 
 #: server/world/maps/ranch.py
+msgid "哗啦。羊都回家了，只有风来听。"
+msgstr "Rattle. The sheep have all gone home. Only the wind comes to listen."
+
+#: server/world/maps/ranch.py
+msgid "桶底还有几颗豆子，留给明早第一只。"
+msgstr "A few beans are left at the bottom. They are for whoever comes first tomorrow."
+
+#: server/world/maps/ranch.py
 msgid "拨一下"
 msgstr "Pluck it"
 
@@ -181,7 +193,7 @@ msgstr "...Did something just knock back?"
 
 #: server/world/maps/ranch.py
 msgid "你敲一下，对面敲一下。窖里嗡嗡响了好一会儿。"
-msgstr "You knock, and you knock back. The cellar hums for quite a while."
+msgstr "You knock, and a knock comes back from the other side. The cellar hums for quite a while."
 
 #: server/world/maps/ranch.py
 msgid "闻一闻"
@@ -230,6 +242,14 @@ msgstr "It is full, but it stays and nudges your hand."
 #: server/world/maps/ranch.py
 msgid "一人喂一只，还有一只在中间急得直转圈。"
 msgstr "One lamb for each of you, and the third spins in circles in between."
+
+#: server/world/maps/ranch.py
+msgid "小羊挤在草堆里睡着了。明天再喂吧。"
+msgstr "The lambs are asleep in a pile in the hay. Feed them tomorrow."
+
+#: server/world/maps/ranch.py
+msgid "嘘。最小的那只在梦里咂了咂嘴。"
+msgstr "Shh. The smallest one is smacking its lips in a dream."
 
 #: server/world/maps/ranch.py
 msgid "打水漂"
@@ -298,3 +318,23 @@ msgstr "All five! Enough to mend the leaky corner of the wool shed."
 #: server/world/maps/ranch.py
 msgid "今天的芦苇都扎好了。风一吹，沙沙的。"
 msgstr "All of today’s reeds are tied. They rustle in the wind."
+
+#: server/world/maps/ranch.py
+msgid "关着的栅栏"
+msgstr "Closed gate"
+
+#: server/world/maps/ranch.py
+msgid "栅栏闩着。山上的井道还没通，风倒是从缝里挤过去了。"
+msgstr "The gate is bolted. The shaft up the hill is not open yet, though the wind squeezes through the gaps."
+
+#: server/world/maps/ranch.py
+msgid "栅栏后面黑黑的，风从山上下来，凉凉的。"
+msgstr "It is dark behind the gate. A cool wind comes down from the hill."
+
+#: server/world/maps/ranch.py
+msgid "栅栏闩着，上面挂了一只羊铃。等羊群要去海边了，才会打开。"
+msgstr "The gate is bolted, with a sheep bell on it. It opens when the flock goes down to the sea."
+
+#: server/world/maps/ranch.py
+msgid "羊铃轻轻响了一下。去海边的路，还在睡觉。"
+msgstr "The sheep bell rings once, softly. The road to the sea is still asleep."

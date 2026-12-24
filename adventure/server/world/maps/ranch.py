@@ -5,7 +5,7 @@ the Wind gym on the hill top in the north, and in the east the ground turns wet 
 Cells of the districts: hay meadow (3..13, 4..14), hill with the gym (17..29, 4..11), cheese terrace
 (34..48, 4..14), orchard and vegetables (49..60, 4..16), night fold (14..19, 16..21), crossing with
 the old dog (13, 25), yard (21..35, 21..27), herb garden (40..46, 24..27), pond (48..56, 29..34),
-grazing paddock (3..18, 30..42), riding paddock (20..29, 31..42), lambs (37..48, 34..42).
+grazing paddock (8..18, 30..42), riding paddock (20..29, 31..42), lambs (37..48, 34..42).
 """
 from math import hypot, sin
 
@@ -45,8 +45,8 @@ PATHS = [
     [(33, 38), (36, 39.4), (38.6, 39), (41, 39.6), (43.4, 38), (45, 36.6)], [(37, 39.4), (38.4, 41), (40, 41.4)],
     [(4.6, 23), (3.8, 19.6), (5.2, 15.6), (7, 11.4), (8.6, 8.8), (12, 7)],
     [(48.6, 21.6), (50.2, 19), (49.8, 16), (52, 12.6), (55.6, 12.8), (56.6, 9), (56.4, 6.6)],
-    [(13.6, 34), (13, 37.6), (11, 40), (9, 41)], [(23.6, 13.6), (25.6, 14.4), (28.4, 14.2)],
-    [(37.6, 28.6), (40, 28.8), (42, 28.4), (45, 30), (47, 31)], [(12, 25.6), (11.4, 27), (9, 27.8), (7, 28)],
+    [(13.6, 34), (13, 37.6), (13.6, 40), (15.4, 41.4)], [(23.6, 13.6), (25.6, 14.4), (28.4, 14.2)],
+    [(37.6, 28.6), (40, 28.8), (42, 28.4), (45, 30), (47, 31)], [(12, 25.6), (11.4, 27), (8, 27.6), (5.4, 28)],
     [(15.6, 20.6), (16, 19), (17.6, 18)], [(43.4, 13.2), (45, 13.6), (47, 13.2)],
     [(59.6, 24.8), (58.6, 27.4), (59.6, 31), (58.4, 35.6), (56, 38.4), (54, 40.4)],
     [(49, 37), (51, 38.8), (54, 40.4)], [(31.6, 35), (33.4, 35.6), (34.4, 36.6)],
@@ -54,8 +54,11 @@ PATHS = [
 ]
 YARD = (28, 24, 7.6, 3.4)  # centre and half axes
 COURT = (23, 11, 3.9, .9)
-VIEW = (0, 28, 4, 43)  # left, top, right, bottom
+VIEW = (0, 29, 6, 47)  # left, top, right, bottom
 POND = (52.4, 31.4, 4.3, 2.7)
+YARD_ROSE = (29.2, 24.7, 1.9)  # laid into the cobbles: centre and radius
+RING = (25, 36.2, 2.8, 2.1)  # sand round the post of the riding paddock
+POOL = (57.6, 41.6, 2.7, 1.25)  # ankle-deep water where the ducks come ashore
 # Trees inside the map, besides the edge of the wood.
 TREES = [
     # what is left of the old hedge in the hay meadow
@@ -86,7 +89,7 @@ def shape(rows, pave):
                     2+(sin(x*.5+1)+sin(x*.27) > .2)+(sin(x*.31+4) > .8) if y > 39 else 2)
             side = 2+(sin(y*.6)+sin(y*.21+1) > .7)
             edge = min(y, HEIGHT-1-y) < wood or WIDTH-1-x < side
-            if edge or y > 43 and abs(x-32) > 3 or x < side and not 28 <= y < 44:
+            if edge or y > 43 and abs(x-32) > 3 or x < side and y < VIEW[1]:
                 kind = 'T'
             elif any(within(x, y, q, .3) for q in THICKETS):
                 kind = ','
@@ -113,6 +116,10 @@ def shape(rows, pave):
                 for x in range(max(2, int(u-2)), min(WIDTH-2, int(u+3))):
                     if hypot(x-u, y-v) < half:
                         rows[y][x] = '='
+    # The roads that are not open from the beginning leave between two rocks and between two trees, so
+    # that one gate closes each of them.
+    for x in (31, 33):
+        rows[3][x], rows[43][x], rows[44][x] = 'R', 'T', 'T'
     # In the south-west the hill drops to the windmill meadow: a view, not ground to walk on.
     for y in range(VIEW[1], VIEW[3]+1):
         rows[y][VIEW[0]:VIEW[2]+1] = '#'*(VIEW[2]-VIEW[0]+1)
@@ -122,7 +129,7 @@ def quiet(x, y):
     """No wild creatures where people and sheep are, nor on the last stretch of the road east."""
     return (20 <= x <= 47 and 19 <= y <= 33 or 11 <= x <= 20 and 15 <= y <= 30
             or 16 <= x <= 30 and 7 <= y <= 15 or 36 <= x <= 49 and 33 <= y <= 43
-            or 5 <= x <= 19 and 27 <= y <= 43 or 40 <= x <= 48 and 9 <= y <= 17
+            or 3 <= x <= 19 and 27 <= y <= 43 or 40 <= x <= 48 and 9 <= y <= 17
             or x >= 50 and 21 <= y <= 28)
 
 
@@ -131,18 +138,39 @@ def wall(kind, x0, x1, y):
     return [(kind, x, y, 3 if x == x0 else 4 if x == x1 else x % 3) for x in range(x0, x1+1)]
 
 
+def bank(x0, x1, y, open_ends=''):
+    """The face of a terrace. An open end ('w', 'e') sinks into the slope over two cells (5, 6 and
+    7, 8); the others (3, 4) stop at steps."""
+    ends = {x0: 3, x1: 4}
+    if 'w' in open_ends:
+        ends.update({x0: 5, x0+1: 6})
+    if 'e' in open_ends:
+        ends.update({x1-1: 7, x1: 8})
+    return [('bank', x, y, ends.get(x, x % 3)) for x in range(x0, x1+1)]
+
+
+def woven(*runs):
+    """A wattle fence along straight runs (x0, y0, x1, y1). Every piece knows its neighbours, so
+    corners meet: 10 plus 1 for east, 2 for west, 4 for north and 8 for south."""
+    cells = {(x, y) for a, b, c, d in runs for x in range(a, c+1) for y in range(b, d+1)}
+    return [('wattle', x, y, 10+sum(bit for bit, dx, dy in ((1, 1, 0), (2, -1, 0), (4, 0, -1), (8, 0, 1))
+                                    if (x+dx, y+dy) in cells)) for x, y in sorted(cells)]
+
+
 def upright(kind, x, y0, y1, joined=False):
     """The same going south; 5 is the northern end unless it hangs on something above."""
     return [(kind, x, y, 5 if y == y0 and not joined else 6) for y in range(y0, y1+1)]
 
 
 def rail(x, y, n=3):
-    return [('siderail', x, y+k, int(not k)) for k in range(n)]
+    """Red and white: whatever a horse can jump here is painted (steeds.LOW). 1 is the northern end."""
+    return [('jumpside', x, y+k, int(not k)) for k in range(n)]
 
 
 # What one cell of a wall blocks; it stops horses as well. Only the wooden rails can be jumped.
 SOLID = {
     'stonewall': [(0, 0)], 'wattle': [(0, 0)], 'bank': [(0, 0)],
+    'jumprail': [(0, 0), (1, 0), (2, 0)], 'jumpside': [(0, 0)], 'ringpole': [(0, 0)],
     'loneoak': [(0, 0), (1, 0)], 'stable': [(x, y) for x in range(6) for y in (-1, 0)],
     'fieldgate': [(0, 0)], 'windbird': [(0, 0)], 'woolheap': [(0, 0), (1, 0)], 'shearing': [(0, 0), (1, 0)],
     'linepost': [(0, 0)], 'milkcans': [(0, 0), (1, 0)], 'yardlamp': [(0, 0)], 'haycart': [(0, 0), (1, 0), (2, 0)],
@@ -156,11 +184,12 @@ SOLID = {
 }
 SIZE = {'gym_wind': 4, 'ranch_wool': 2, 'ranch_herder': 2, 'ranch_herbs': 2, 'ranch_dog': 2, 'ranch_cheese': 2}
 
+BANKS = [*bank(13, 21, 15, 'w'), *bank(25, 29, 15, 'e'), *bank(34, 37, 15, 'w'), *bank(40, 42, 15),
+         *bank(45, 48, 15, 'e'), *bank(16, 21, 12, 'w'), *bank(25, 30, 12, 'e')]
+
 PROPS = [
     # ---- The hill: two banks with steps, the gym on top ----
-    *wall('bank', 15, 21, 15), *wall('bank', 25, 29, 15), *wall('bank', 34, 37, 15),
-    *wall('bank', 40, 42, 15), ('cellar', 43, 15), *wall('bank', 45, 48, 15),
-    *wall('bank', 17, 21, 12), *wall('bank', 25, 29, 12),
+    *BANKS, ('cellar', 43, 15),
     ('windharp', 27, 13), ('windbird', 19, 14, 1), ('windbird', 21, 13, 0), ('windbird', 25, 14, 2),
     ('chimepost', 17, 11, 0), ('chimepost', 29, 11, 1),
     # ---- Night fold and shearing, under the hill ----
@@ -168,28 +197,27 @@ PROPS = [
     *upright('stonewall', 20, 16, 21), ('fieldgate', 17, 21), ('woolheap', 17, 17), ('shearing', 14, 17),
     ('fleeces', 5, 19), ('milestone', 11, 22),
     # ---- The crossing and the long view ----
-    ('linepost', 17, 27, 0), ('linepost', 21, 27, 1), ('woolline', 17, 27), ('loneoak', 7, 36),
-    *wall('stonewall', 5, 7, 29), ('lowrail', 8, 29), *wall('stonewall', 11, 13, 29),
+    ('linepost', 17, 27, 0), ('linepost', 21, 27, 1), ('woolline', 17, 27), ('loneoak', 8, 42),
+    ('stonewall', 7, 29, 3), ('jumprail', 8, 29), *wall('stonewall', 11, 13, 29),
     *wall('stonewall', 17, 19, 29), ('fieldgate', 13, 30, 1),
     # ---- Grazing paddock ----
-    *upright('stonewall', 5, 30, 42, True), *wall('stonewall', 5, 18, 43),
+    *upright('stonewall', 7, 30, 42, True), *wall('stonewall', 7, 18, 43),
     *upright('stonewall', 19, 30, 32, True), *rail(19, 33), *upright('stonewall', 19, 36, 36, True),
-    *upright('stonewall', 19, 41, 43), ('feedpost', 18, 31), ('trough', 7, 41), ('hayrack', 15, 40),
+    *upright('stonewall', 19, 41, 43), ('feedpost', 18, 31), ('trough', 16, 42), ('hayrack', 15, 39),
     # ---- Yard, stable and riding paddock ----
-    ('stable', 20, 30), ('yardlamp', 36, 24), ('milkcans', 33, 20), ('haycart', 27, 29),
-    ('lowrail', 21, 39), *rail(29, 40),
-    ('windbird', 29, 36, 1),
+    ('stable', 20, 30), ('yardlamp', 34, 27), ('milkcans', 33, 20), ('haycart', 27, 29),
+    ('jumprail', 21, 39), *rail(29, 40),
+    ('windbird', 29, 36, 1), ('ringpole', 25, 36),
     # ---- Along the drove road: where the flocks are washed, and the turnips for the winter ----
     ('sheepwash', 34, 35), ('clamp', 29, 38), ('hurdles', 35, 41),
     # ---- Bees between the herbs and the lambs ----
     ('hive', 37, 31, 0), ('hive', 42, 31, 1),
     # ---- Lambs ----
-    *wall('wattle', 37, 48, 33), *upright('wattle', 36, 33, 35), *rail(36, 36),
-    *upright('wattle', 36, 41, 42), *wall('wattle', 36, 48, 43), *upright('wattle', 48, 34, 35, True),
-    *upright('wattle', 48, 39, 42),  # rocks and a boulder (field_skills 12) fill the hole
+    *woven((36, 33, 48, 33), (36, 33, 36, 35), (48, 33, 48, 35)), *rail(36, 36),
+    *woven((36, 43, 48, 43), (36, 41, 36, 43), (48, 39, 48, 43)),  # rocks and a boulder (field_skills 12) fill the hole
     ('bottles', 45, 35), ('trough', 38, 42), ('leanto', 45, 40),
     # ---- Herb garden and the straw bed of the old sheep ----
-    *wall('wattle', 40, 45, 23),
+    *woven((40, 23, 45, 23)),
     ('herbbed', 41, 24, 0), ('basket', 43, 24), ('herbbed', 44, 24, 1), ('herbtable', 41, 27), ('leanto', 45, 27),
     # ---- Cheese terrace and mine road ----
     ('windpump', 38, 7), ('trough', 40, 8), ('churn', 46, 12), ('cheeserack', 37, 11), ('milkcans', 38, 10), ('windbird', 34, 12, 3),
@@ -201,7 +229,7 @@ PROPS = [
     ('vegetables', 53, 8, 0), ('vegetables', 58, 9, 1), ('vegetables', 53, 11, 1), ('vegetables', 58, 11, 0),
     ('hive', 50, 13, 0), ('ladder', 52, 7), ('basket', 57, 7), ('windbird', 48, 17, 2),
     # ---- Dog house ----
-    ('kennel', 58, 20), ('lowrail', 44, 18),
+    ('kennel', 58, 20), ('jumprail', 44, 18),
     # ---- Pond and the wet way to the lake ----
     # Whatever is tall grows south of the water, so nobody can stand behind it; 3 and 4 are short.
     ('kitetree', 57, 30), ('willow', 51, 35), ('punt', 55, 35),
@@ -209,65 +237,86 @@ PROPS = [
     ('reeds', 50, 29, 3), ('reeds', 55, 28, 4), ('reeds', 53, 27, 3), ('reeds', 61, 26, 4), ('reeds', 57, 26, 3),
     ('reeds', 59, 34, 4), ('reeds', 60, 35, 1),
     # ---- Reed cutting: thatch for every roof of the farm, and a house for the ducks ----
-    ('reedbench', 54, 39), ('stook', 51, 39, 0), ('stook', 52, 41, 1), ('stook', 57, 41, 2), ('stook', 56, 37, 1),
+    ('reedbench', 54, 39), ('stook', 51, 39, 0), ('stook', 52, 41, 2), ('stook', 56, 37, 1),
     ('duckhouse', 58, 39), ('reeds', 60, 43, 0), ('reeds', 59, 42, 2), ('reeds', 61, 40, 1), ('reeds', 49, 42, 3),
 ]
 
 DECALS = [
     ('fray', 2, 3, 62, 44), *(('footpath', 2, 3, 62, 44, curve(p)[::2]) for p in PATHS),
-    ('hillside', 13, 3, 49, 15), ('hillsteps', 22, 15, 24, 15), ('hillsteps', 22, 12, 24, 12),
+    ('hillside', 13, 3, 49, 15), ('terrace', 12, 9, 51, 17, [(k[1], k[2]) for k in BANKS]+[(43, 15), (44, 15)]), ('hillsteps', 22, 15, 24, 15), ('hillsteps', 22, 12, 24, 12),
     ('hillsteps', 38, 15, 39, 15), ('hillramp', 30, 15, 33, 15),
     ('hoofs', 2, 21, 62, 26), ('hoofs', 13, 26, 17, 34), ('hoofs', 29, 28, 34, 43), ('hoofs', 30, 3, 34, 20),
     *(('ruts', 2, 3, 62, 44, curve(p)[::2]) for p, *_ in LANES[:4]),
-    ('cobbles', 21, 21, 35, 27), ('cobbles', 19, 10, 27, 11),
-    ('cropped', 6, 30, 18, 42), ('cropped', 14, 16, 19, 21), ('cropped', 37, 34, 48, 42),
+    ('cobbles', 21, 21, 35, 27), ('cobbles', 19, 10, 27, 11), ('windrose', 26, 22, 32, 27, YARD_ROSE),
+    ('cropped', 8, 30, 18, 42), ('cropped', 14, 16, 19, 21), ('cropped', 37, 34, 48, 42),
     ('strawbed', 14, 16, 19, 21), ('strawbed', 43, 28, 48, 31), ('strawbed', 44, 40, 47, 41), ('strawbed', 20, 31, 26, 32),
-    ('swaths', 3, 4, 13, 14), ('tracks', 20, 31, 29, 42),
+    ('swaths', 3, 4, 13, 14), ('tracks', 20, 31, 29, 42), ('arena', 21, 33, 28, 41, RING),
     ('herbsoil', 41, 24, 46, 26), ('furrows', 53, 8, 59, 12), ('petals', 49, 4, 61, 16),
     ('daisies', 34, 5, 48, 14), ('daisies', 34, 16, 48, 20), ('daisies', 24, 13, 30, 14), ('daisies', 34, 30, 43, 32),
-    ('poolrim', 47, 27, 58, 35, 0), ('marsh', 47, 25, 62, 45), ('stubble', 50, 37, 60, 42), ('valley', *VIEW),
+    ('poolrim', 47, 27, 58, 35, 0), ('marsh', 47, 25, 62, 45), ('stubble', 50, 37, 60, 42), ('reedpool', 54, 39, 61, 44, POOL), ('valley', *VIEW),
 ]
 
+# `work` is where the hands are while something is done: pixels from the middle of `at`, and the way to
+# look, for each of the two; ranch_motion.js draws the arms. `hours` are words for a part of the day.
 PLAY = [
     dict(id='ranch_wall', at=(12, 28), do='seat', verb='坐下', name='矮墙',
-         seats=[(-12, 14, 'high', 4, 28), (12, 14, 'high', 4, 28)],
-         lines=dict(day='石头晒得暖暖的。大麦回头看了你们一眼，又转过去看路。',
+         seats=[(-12, 14, 'sit', 0, 36), (12, 14, 'sit', 0, 36)],
+         hours=[(17, 18.7, '羊排着队，从你们旁边回家去了。一只，又一只。')],
+         lines=dict(day='石头晒得暖暖的，坐着正好。脚在墙这边一晃一晃。',
                     night='羊都回棚了。风还在，草一层一层地响。', rain='雨落在石头上，一颗一颗的。')),
-    dict(id='ranch_view', at=(7, 28), wide=(-1, 1), do='look', verb='看看', name='山下',
+    dict(id='ranch_view', at=(5, 28), wide=(-1, 1), do='look', verb='看看', name='山下', face=1, eye=(3, 31.5),
          lines=dict(day='山下的风车只有指甲盖那么大，还在转。', night='山下亮着几点灯。哪一盏是小穗的磨坊呢？',
                     rain='山下白茫茫的，风车藏进雨里了。')),
     dict(id='ranch_wool', at=(17, 18), do='seat', verb='跳进去', name='羊毛堆',
          seats=[(-2, -12, 'recline', 0, -14), (24, -12, 'recline', 0, -14)],
          lines=dict(day='噗。整个人都陷进去了，只剩脑袋在外面。', night='羊毛里还留着白天的太阳。')),
     dict(id='ranch_line', at=(19, 28), wide=(-1, 2), do='build', verb='挂一团', name='晒毛绳', top=5,
+         work=[(-14, -13, 4), (22, -13, 4)],
          steps=('挂上一团。风一吹，它自己转了个圈。', '第二团，夹紧一点。', '第三团。衣服上也沾了一团。',
                 '第四团，滴了你一鞋水。', '挂满了！一整排小云，全往东边飘。'),
          full='绳子挂满了。摸一摸，靠边那团已经干了。'),
     dict(id='ranch_bucket', at=(17, 32), wide=(-1, 1), do='try', verb='摇一摇', name='食桶',
+         work=[(36, -4, 4), (8, 2, 6)], first=True,
          turns=('哗啦哗啦。十一只羊同时抬起了头。', '哗啦。来了来了，全来了！', '桶里就剩一把了，它们还是都来了。'),
-         pair='一人摇桶，一人撒豆子。羊把你们围在了中间。'),
+         pair='一人摇桶，一人撒豆子。羊把你们围在了中间。',
+         hours=[(17, 7.3, ('哗啦。羊都回家了，只有风来听。', '桶底还有几颗豆子，留给明早第一只。'))]),
     dict(id='ranch_harp', at=(27, 14), wide=(0, 1), do='try', verb='拨一下', name='风琴架',
+         work=[(-4, -10, 4), (26, -10, 4)],
          turns=('嗡……风接着往下弹。', '叮。这一声让风拖得好长。', '你弹一下，风回一下。'),
          pair='你们俩一高一低，风在中间唱了一段。'),
     dict(id='ranch_churn', at=(46, 13), wide=(-1, 1), do='build', verb='捣一捣', name='黄油桶', top=5,
+         work=[(-16, -14, 6), (16, -14, 2)],
          steps=('咕咚。里头全是水声。', '咕咚咕咚。胳膊有点酸。', '变稠了！换只手。', '沉甸甸的，快好了。',
                 '好了！一块圆圆的黄油，团嫂准你先舔勺子。'),
          full='今天的黄油做好了，盖着布呢。明天再来捣。'),
     dict(id='ranch_cheese', at=(43, 16), wide=(-1, 0), do='try', verb='敲一敲', name='奶酪窖',
+         work=[(2, -9, 4), (23, -9, 4)],
          turns=('咚。声音闷闷的，还没熟。', '咚咚。这块也没熟。', '噔！脆的。这块可以吃了。', '……里面也敲了两下？'),
          pair='你敲一下，对面敲一下。窖里嗡嗡响了好一会儿。'),
     dict(id='ranch_herbs', at=(41, 28), wide=(-1, 1), do='try', verb='闻一闻', name='草药架',
+         work=[(-23, -16, 6), (25, -16, 2)],
          turns=('薄荷。鼻子一下子凉到了脑门。', '薰衣草。眼皮有点沉……', '这个是……阿嚏！'),
          pair='你们俩同时打了个喷嚏。'),
     dict(id='ranch_bottle', at=(45, 36), wide=(-1, 1), do='try', verb='喂奶', name='奶瓶架',
+         work=[(-10, 0, 0), (12, 0, 0)], hold=4.5, face=0,
          turns=('三只小羊一起冲过来，尾巴甩成了小风车。', '咕嘟咕嘟，一眨眼就见底了。', '喝饱了还不走，拱了拱你的手。'),
-         pair='一人喂一只，还有一只在中间急得直转圈。'),
+         pair='一人喂一只，还有一只在中间急得直转圈。',
+         hours=[(19, 5, ('小羊挤在草堆里睡着了。明天再喂吧。', '嘘。最小的那只在梦里咂了咂嘴。'))]),
     dict(id='ranch_stones', at=(47, 31), wide=(-1, 0), do='try', verb='打水漂', name='小石片',
+         work=[(4, -6, 6), (-16, -1, 6)], first=True,
          turns=('一、二、三。三下！', '扑通。一下。', '一、二、三、四、五！五下！', '两下。鸭子回头看了看。',
                 '七下！！快到对岸了！', '四下，不赖。'),
          pair='两块石片一前一后，跳成了两串圈圈。'),
     dict(id='ranch_reeds', at=(54, 40), wide=(0, 1), do='build', verb='扎一捆', name='芦苇', top=5,
+         work=[(-6, 2, 6), (30, 2, 2)],
          steps=('沙沙沙。第一捆有点松，凑合。', '第二捆。绳子要绕两圈。', '第三捆。里面掉出来一只小青蛙。',
                 '第四捆，扎得像模像样了。', '五捆齐了！够补羊毛棚漏雨的那一角。'),
          full='今天的芦苇都扎好了。风一吹，沙沙的。'),
+    # Closed roads: only there while the way is shut.
+    dict(id='ranch_north', at=(32, 5), wide=(-1, 1), do='look', verb='看看', name='关着的栅栏',
+         until='moonview_cave',
+         lines=dict(day='栅栏闩着。山上的井道还没通，风倒是从缝里挤过去了。', night='栅栏后面黑黑的，风从山上下来，凉凉的。')),
+    dict(id='ranch_south', at=(32, 41), wide=(-1, 1), do='look', verb='看看', name='关着的栅栏', face=0,
+         until='white_sand',
+         lines=dict(day='栅栏闩着，上面挂了一只羊铃。等羊群要去海边了，才会打开。', night='羊铃轻轻响了一下。去海边的路，还在睡觉。')),
 ]

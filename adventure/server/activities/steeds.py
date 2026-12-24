@@ -20,7 +20,7 @@ from world.regions import (FENCES, GATES, HEIGHT, MAPS, OUTDOORS, SIGNS, TILE, T
 
 # Low things it can jump: rails (both directions) and fallen logs. High fences, hedges and rocks
 # it cannot.
-LOW = ('lowrail', 'siderail', 'fallen')
+LOW = ('lowrail', 'siderail', 'fallen', 'jumprail', 'jumpside')
 JUMPS = {}
 for _rid, _props in map_detail.PROPS.items():
     for _kind, _x, _y, *_ in _props:

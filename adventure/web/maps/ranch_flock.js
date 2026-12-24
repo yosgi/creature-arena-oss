@@ -9,9 +9,17 @@ export const COUNT = 11
 const LEAVE = 1020, GAP = 7, OUT = 390, PACE = 13.5  // minutes of the day; pixels per minute
 const DOG_ROW = V(25)
 // Grazing places in the paddock and sleeping places in the fold.
-const GRASS = [[6, 39.4], [10, 35], [13, 36], [16, 36], [8.6, 39], [11, 38], [14, 38], [17, 38], [9, 41], [12, 41], [17, 34]]
-const BED = [[14, 19], [16, 20], [18, 20], [14.4, 20.6], [15.4, 19.2], [18.4, 19.2], [16.4, 18.4], [17.4, 19.6], [15.2, 17.8], [19, 20.4], [14, 18]]
-const GATE = [[14.6, 32], [15.1, 29], [15.4, 25], [15.5, 22], [15.8, 20.8]]
+const GRASS = [[9, 38.4], [10.4, 32.2], [13, 36], [16.6, 36.4], [8.9, 33.4], [11.6, 38.6], [13.4, 40.2], [17.6, 38], [10.8, 40.4], [12.8, 33.2], [16.8, 33.8]]
+// What stands in the paddock, as rounded boxes no sheep walks into: oak, both troughs, hay, feed
+// post; centre and half size in cells.
+const BLOCKS = [[8.5, 42, 1.4], [10, 35, 1.3], [16.5, 42, 1.4], [15.5, 39, 1.4], [18, 31, .9]].map(([x, y, a]) => [U(x), V(y) - 6, a * T, .72 * T])
+function keep(u, v) {
+  if (v < V(30)) return [u, v]
+  for (const [a, b, w, h] of BLOCKS) { const x = (u - a) / w, y = (v - b) / h, d = (x ** 4 + y ** 4) ** .25; if (d < 1) { u = a + (d ? x / d : 1) * w; v = b + (d ? y / d : 0) * h } }
+  return [clamp(u, U(8), U(18)), Math.abs(u - U(15)) < 26 ? Math.min(v, V(42)) : clamp(v, V(30.6), V(42))]
+}
+const BED = [[14, 19], [16, 20], [18, 20], [14.4, 20.6], [15.4, 19.2], [18.4, 19.2], [16.4, 18.4], [17.4, 19.6], [15.2, 17.8], [19, 20.1], [14, 18]]
+const GATE = [[14.6, 32], [15.1, 29], [15.4, 25], [15.5, 22], [15.6, 20]]
 const paths = GRASS.map((g, i) => [g, ...GATE, BED[i]].map(([x, y]) => [U(x), V(y)]))
 const measure = p => p.slice(1).reduce((s, [a, b], n) => s + Math.hypot(a - p[n][0], b - p[n][1]), 0)
 const lengths = paths.map(measure)
@@ -62,7 +70,7 @@ export default {
       const free = clamp((Math.min(leaves[i] - m, m - 460) / 12)) * (grazing ? 1 : 0)
       if (grazing) { u += q.x * free; v += q.y * free; dx = q.dx; dy = q.dy; walk = q.walk && free > .5 }
       // In the rain they stand together under the oak.
-      if (grazing && o.wet) { const a = i * 2.4, k = soft(o.wet), x = U(7.7) + Math.cos(a) * (20 + i * 3.2), y = V(36.7) + Math.sin(a) * (7 + i * 1.3); if (k < 1) { dx = x - u; dy = y - v; walk = true } else walk = false; u = mix(u, x, k); v = mix(v, y, k) }
+      if (grazing && o.wet) { const a = i * 2.4, k = soft(o.wet), x = U(10.2 + i % 6 * .72), y = V(41.05 + (i / 6 | 0) * .85) + Math.sin(a) * 3; if (k < 1) { dx = x - u; dy = y - v; walk = true } else walk = false; u = mix(u, x, k); v = mix(v, y, k) }
       // The bucket rattles: all of them come running, and go back when it is empty.
       if (grazing && call < 34) {
         const a = 1 + i * .39, x = U(16.2) - Math.sin(a * .8) * (26 + i % 3 * 15) , y = V(33.2) + (i - 4) * 9 * .8 + (i % 3) * 8, far = Math.hypot(x - u, y - v), come = clamp((call - .25 - i * .06) * 135 / far), back = clamp((call - 16 - i * .5) * 38 / far), k = soft(come) * (1 - soft(back))
@@ -73,6 +81,7 @@ export default {
       const p = near(people, u, v), d = Math.hypot(p[0] - u, p[1] - v) || 1, give = o[i] ||= [0, 0], push = !sleeps && d < 24 && call > 16 ? 24 - d : 0
       give[0] += ((u - p[0]) / d * push - give[0]) * Math.min(1, dt * 5); give[1] += ((v - p[1]) / d * push - give[1]) * Math.min(1, dt * 5)
       u += give[0]; v += give[1]
+      ;[u, v] = keep(u, v)
       if (u < view.x - 40 || u > view.x + view.w + 40 || v < view.y - 10 || v > view.y + view.h + 60) continue
       const face = push > 6 ? FACE(p[0] - u, p[1] - v) : FACE(dx, dy), size = .86 + rnd(i, 3) * .2
       objects.push([v, () => {
