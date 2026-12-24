@@ -174,7 +174,7 @@ class Things(unittest.TestCase):
                 self.assertGreater(abs(x-a)+abs(y-b), 1, (x, y))
 
     def test_two_can_do_the_same_thing_side_by_side(self):
-        for key in ('mead_swing', 'mead_pins', 'mead_sheaf'):
+        for key in [k for k in P.SPOTS if k.startswith('mead_') and P.SPOTS[k].get('wide')]:
             x, y = P.SPOTS[key]['at']
             left, right = P.SPOTS[key]['wide']
             for cell in {x+left, x, x+right}:
