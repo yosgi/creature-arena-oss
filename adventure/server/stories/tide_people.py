@@ -12,7 +12,7 @@ NAMES = ('阿澄', '弥生', '老汀', '麦子', '乔叔')
 EVENING = 16  # the last two hours of the working day, before everybody goes home
 STAY = 24  # seconds at one place, so that one can see what they are doing
 # Evening places as (cell, or an offset from the post of another resident).
-LATE = {LAOTING: (19, 36), QIAO: (18, 35), ACHENG: (MAIZI, 1, 1)}  # a cell, or cells from somebody's place
+LATE = {LAOTING: (20, 35), QIAO: (18, 35), ACHENG: (MAIZI, 1, 1)}  # a cell, or cells from somebody's place
 # Gestures: at the post, at the other end of the stroll, in the evening, at home.
 ACTS = {
     ACHENG: ('notes', 'measure', 'bun', 'notes'),
@@ -22,7 +22,7 @@ ACTS = {
     QIAO: ('watch', 'sweep', 'chess', 'polish'),
 }
 # Which way they face while standing: 0 the sea, 2 west, 4 north, 6 east.
-CHESS = {LAOTING: 4, QIAO: 6}
+CHESS = {LAOTING: 2, QIAO: 6}
 
 # (condition, line), the most fitting first. Conditions are names in facts(); '' is always true.
 LINES = {
@@ -132,13 +132,17 @@ def place(f, person):
         person.next = max(person.next, f.now+STAY+n*3)
     if spots[0] == spots[1]:  # nowhere else to go now
         here = _at(person, spots[0])
+        if late and len(late) == 2 and not here and not person.waypoints:
+            # Residents stop two cells before the lighthouse door, but the stool stands closer.
+            person.walk(*late, stop=False)
         person.to_work, person.next = True, f.now+1 if here else min(person.next, f.now)
 
 
 def _at(person, spot):
     from field.spacing import rest_spot
     from world.regions import cell
-    return tuple(cell(person.pos)) == tuple(rest_spot(TOWN, *spot))
+    here = tuple(cell(person.pos))
+    return here == tuple(spot if tuple(spot) in LATE.values() else rest_spot(TOWN, *spot))
 
 
 def _near(x, y):

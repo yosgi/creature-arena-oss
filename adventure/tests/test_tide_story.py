@@ -9,7 +9,7 @@ from rooms.room import Room
 from rooms.session import Adventure
 from stories.registry import hooks
 from world.places import SPOTS
-from world.regions import GATES, OUTDOORS, ROOMS, TOWN, Z, center, clear
+from world.regions import GATES, OUTDOORS, ROOMS, TOWN, Z, cell, center, clear
 
 
 class TideStoryTest(unittest.TestCase):
@@ -555,7 +555,10 @@ class TideStoryTest(unittest.TestCase):
             f.sky = '晴'
             if f.life.hour(f.now) >= 18:
                 break
-            seen.update({k: v for k, v in f.trip_view(0)['tide']['acts'].items() if v[0] == 'chess'})
+            playing = {k: v for k, v in f.trip_view(0)['tide']['acts'].items() if v[0] == 'chess'}
+            if playing:  # on their stools, not somewhere near
+                self.assertEqual([(20, 35), (18, 35)], [cell(f.life.residents[n].pos) for n in (2, 4)])
+            seen.update(playing)
         self.assertEqual({'老汀', '乔叔'}, set(seen))
 
     def test_petting(self):
@@ -733,14 +736,3 @@ class TideStoryTest(unittest.TestCase):
         self.assertFalse(f.gate_open(lake, Z('fog_woods')))
         f.flags['lake_net'] = 'rescued'
         self.assertTrue(f.gate_open(lake, Z('fog_woods')))
-
-
-class EveningPlaces(unittest.TestCase):
-    def test_the_old_men_really_stop_at_the_table(self):
-        """A place too close to a door or a battle would be moved, and the board would be empty."""
-        from field.spacing import rest_spot
-        from stories.tide_people import LATE
-        from world.regions import TOWN
-        for spot in LATE.values():
-            if len(spot) == 2:
-                self.assertEqual(spot, rest_spot(TOWN, *spot))
