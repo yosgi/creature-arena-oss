@@ -8,7 +8,7 @@ This module imports nothing of the stories at the top: the field imports it, and
 import logging
 
 from world.places import SPOTS
-from world.regions import MAPS
+from world.regions import MAPS, TILE
 
 # What a trainer hears who wants a wild battle in the middle of a scene without words of its own.
 HUSH = '嘘，先把这会儿看完。'
@@ -91,6 +91,22 @@ def scene_of(field, i, but=''):
 def hushed(field, i):
     """What a trainer in the middle of a scene hears who wants something else, or ''."""
     return scene_of(field, i)[1]
+
+
+ENTER, LEAVE = 9*TILE, 11*TILE  # whoever comes this near watches a scene, until they are so far away
+
+
+def watches(field, name, start, i, far):
+    """For the hook `hush`: whether a trainer this many pixels away watches a scene. The edge is
+    wider on the way out, so that no button flickers. start: when the scene began; a new one is
+    judged anew. Nothing here is saved."""
+    seen = field.__dict__.setdefault('scene_watchers', {})
+    near = far < (LEAVE if seen.get((name, i)) == start else ENTER)
+    if near:
+        seen[name, i] = start
+    else:
+        seen.pop((name, i), None)
+    return near
 
 
 def star(field, i):

@@ -20,6 +20,8 @@ from stories.ranch_life import (
 from world.places import SPOTS
 from world.regions import MAPS, TILE, center, clear
 
+WEB = Path(__file__).resolve().parents[1]/'web'
+
 
 class RanchLifeTests(unittest.TestCase):
     def setUp(self):
@@ -70,6 +72,7 @@ class RanchLifeTests(unittest.TestCase):
             self.assertIsNone(self.spot(key))
         before = [b.get('snack', 0) for b in self.f.life.bags]
         self.talk(WEAVER, 'ewe', i=1)
+        self.assertIn('替我盖上去', self.f.actions(1)['text'])
         self.assertEqual('ewe', self.f.flags[BLANKET])
         self.assertEqual([n+2 for n in before], [b.get('snack', 0) for b in self.f.life.bags])
         self.assertTrue(self.spot(EWE)['blanket'])
@@ -120,9 +123,9 @@ class RanchLifeTests(unittest.TestCase):
             self.assertTrue(self.f.egg_stage())
             self.assertTrue(self.f.left_alone(0))
         start()
-        self.pass_time(DOG_TIME-1)
+        self.pass_time(DOG_TIME+2)  # the view stays with the two for a moment
         self.assertTrue(self.f.egg_stage())
-        self.pass_time(3)
+        self.pass_time(2)
         self.assertFalse(self.f.egg_stage())
         start()
         for p in self.f.players:
@@ -158,8 +161,41 @@ class RanchLifeTests(unittest.TestCase):
         self.assertTrue(scenes.hushed(f, 1))
         f.players[1].update(region=SPOTS['bay']['z'])
         self.assertEqual('', scenes.hushed(f, 1))
-        f.now += 2
+        f.now += 4
         self.assertEqual('', scenes.hushed(f, 0))
+
+    def test_whose_view_runs_along_watches_until_they_take_a_step(self):
+        f = self.f
+        x, y = center(*DOG_POST)
+        for step in (0, 20):
+            self.setUp()
+            f = self.f
+            f.flags.update({HEARD: '1', ROPE: '1'})
+            f.players[1].update(region=RANCH, pos=[x-4*TILE, y])
+            self.talk(DOG, 'give')
+            self.close()
+            f.now += DOG_TIME-.5
+            f.players[1]['pos'][0] += step
+            f.tick(.05)
+            f.players[1]['pos'][0] -= step  # coming back does not turn the view again
+            self.assertEqual(not step, bool(scenes.hushed(f, 1)))
+            self.assertEqual(not step, f.trip_view(1)['hush'][1])
+            f.now += 5
+            self.assertEqual('', scenes.hushed(f, 1))
+
+    def test_the_view_runs_along_by_the_same_numbers_as_on_the_page(self):
+        code = (WEB/'ranch_people.js').read_text(encoding='utf-8')
+        code = code[code.index('export function camera('):]
+        code = code[:code.index('\n}')]
+        for text in (f'< {ranch_stage.ALONG} }}', f'> {ranch_stage.STEP})', f'end + {ranch_stage.LINGERS}'):
+            self.assertIn(text, code)
+
+    def test_the_edge_of_a_scene_does_not_flicker(self):
+        f = self.f
+        far = lambda cells, start=1: scenes.watches(f, 'x', start, 0, cells*TILE)
+        self.assertEqual([False, True, True, False, False, True],
+                         [far(n) for n in (10, 8.9, 10.9, 11.1, 10, 8)])
+        self.assertFalse(far(10, start=2))  # a new scene is judged anew
 
     def test_the_short_acts_hush_only_those_near(self):
         f = self.f
@@ -172,7 +208,7 @@ class RanchLifeTests(unittest.TestCase):
                 ranch_stage.perform(f, name, **(dict(seats=[True, False]) if name in ('pay', 'refund') else dict(seat=0)))
                 self.assertTrue(scenes.hushed(f, 0))  # takes part
                 self.assertTrue(scenes.hushed(f, 1))
-                f.players[1]['pos'] = center(spot['x'], spot['y']+(-10 if spot['y'] > 20 else 10))
+                f.players[1]['pos'] = center(spot['x'], spot['y']+(-12 if spot['y'] > 20 else 12))
                 self.assertEqual('', scenes.hushed(f, 1))
                 f.now += ranch_stage.SHOWS[name]
                 self.assertEqual('', scenes.hushed(f, 0))

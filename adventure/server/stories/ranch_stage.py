@@ -3,15 +3,18 @@
 The server only says what is done and since when; web/ranch_people.js moves the hands and faces.
 Nothing here is progress, so nothing here is saved.
 """
-from math import dist
+from math import dist, inf
 
+from stories.scenes import watches
 from world.places import SPOTS
 from world.regions import TILE, Z, cell, center, route
 
 RANCH = Z('ranch')
 LAKE_NET = 'lake_net'
 ROOMS = {RANCH, Z('room.wool_shed'), Z('room.dog_house'), Z('room.cheese_house')}
-NEAR = 9*TILE  # whoever is closer watches a scene; a friend further away goes on
+# The view of whoever stands near Damai runs along with him, until they take a step, and stays a
+# moment when he has arrived: the same numbers as in camera() of web/ranch_people.js.
+ALONG, STEP, LINGERS = 240, 14, 3.4
 KEEP = 40  # seconds an act is still told to a page that comes later
 
 
@@ -42,6 +45,10 @@ def walked(path, speed, age):
 
 def perform(field, name, **data):
     field.ranch_acts[name] = dict(data, at=round(field.now, 2))
+    if name == 'strap':
+        x, y = (n*TILE for n in data['path'][0])
+        field.ranch_along = {i: list(p['pos']) for i, p in enumerate(field.players)
+                             if p['region'] == RANCH and dist(p['pos'], (x, y)) < ALONG}
 
 
 # Seconds each act is worth watching (web/ranch_people.js); one along a path takes as long as the way.
@@ -51,8 +58,8 @@ PLACES = {'pay': 'ranch_fraud', 'refund': 'ranch_fraud', 'kite': 'farm_kite', 'l
 
 
 def scenes_on(field):
-    """What the ranch shows just now, as (cell, seats that take part). It goes by the clock and not
-    by progress, so it always ends."""
+    """What the ranch shows just now, as (name, since when, cell, seats that take part). It goes by the
+    clock and not by progress, so it always ends."""
     found = []
     for name, act in field.ranch_acts.items():
         if name == 'suzuno':
@@ -61,22 +68,36 @@ def scenes_on(field):
         # Coins come from or go to several seats, everything else is done by one.
         seats = [n for n, gave in enumerate(act['seats']) if gave] if 'seats' in act else [act['seat']]
         if 'path' in act:
-            if age < act['wait']+trail_time(act['path'], act['speed'])+1:
-                found.append((walked(act['path'], act['speed'], age-act['wait']), seats))
+            if age < act['wait']+trail_time(act['path'], act['speed'])+LINGERS:
+                found.append((name, act['at'], walked(act['path'], act['speed'], age-act['wait']), seats))
         elif age < SHOWS.get(name, 0):
             spot = SPOTS[PLACES[name]]
-            found.append(((spot['x'], spot['y']), seats))
+            found.append((name, act['at'], (spot['x'], spot['y']), seats))
     run = field.ranch_running()
     if run:
-        found.append((walked(run['path'], run['speed'], run['age']-run['wait']), field.ranch_run.get('seats', ())))
+        found.append(('run', run['at'], walked(run['path'], run['speed'], run['age']-run['wait']),
+                      field.ranch_run.get('seats', ())))
     return found
 
 
+def tick_along(field):
+    """Whoever takes a step has their own view back, for good."""
+    for i, pos in list(field.ranch_along.items()):
+        p = field.players[i]
+        if p['region'] != RANCH or dist(p['pos'], pos) > STEP:
+            del field.ranch_along[i]
+
+
 def hush(field, i):
-    """Whoever takes part, and whoever is near what is shown at that moment (`hush` in episode.py)."""
+    """Whoever takes part, whose view goes along, and who is near what is shown at that moment (`hush`
+    in episode.py)."""
     p = field.players[i]
-    return p['region'] == RANCH and any(i in seats or dist(p['pos'], center(*at)) < NEAR
-                                        for at, seats in scenes_on(field))
+    here = p['region'] == RANCH and not field.offline[i]
+    # Asks about every scene, as each remembers who watches it; whoever has left is forgotten.
+    near = [watches(field, 'ranch:'+name, since, i, dist(p['pos'], center(*at)) if here else inf)
+            or here and (i in seats or name == 'strap' and i in field.ranch_along)
+            for name, since, at, seats in scenes_on(field)]
+    return any(near)
 
 
 def playing(field):

@@ -104,6 +104,7 @@ class RanchStory:
         self.ranch_tale = None  # ticket of the talk about the parasol
         self.ranch_clue = None  # ticket of the talk in which Amu tells who wrote the note
         self.ranch_naps = (None, 0)  # what the lamb's talks are about now, and how many there were
+        self.ranch_along = {}  # whose view runs along with Damai: where they stood when he set off
         self.ranch_acts = {}  # what is being done with the hands right now (ranch_stage.py)
 
     def ranch_flee(self):
@@ -126,6 +127,7 @@ class RanchStory:
                     wait=RUN_WAIT, path=RUN_PATH)
 
     def tick_ranch(self):
+        ranch_stage.tick_along(self)
         run = self.ranch_run
         if run and run['start'] is not None and self.now-run['start'] >= RUN_TIME:
             self.ranch_run = None
