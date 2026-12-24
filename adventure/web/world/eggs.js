@@ -3,7 +3,7 @@
 // it only moves smoothly. Things are drawn by the map files (`eggs` in maps/index.js) or, when
 // their state is the name of a prop, by map_detail.js.
 import { language } from '../i18n.js'
-import { oneScreen, playsHere } from './ear.js'
+import { oneScreen, playsHere, running } from './ear.js'
 import { drawEmote, EMOTES } from '../emotes.js'
 import { single, lampsAt } from '../map_detail.js'
 import { all } from '../maps/index.js'
@@ -262,17 +262,16 @@ const emote = (c, code, [x, y, up], t) => (code === EMOTES.alert ? mark(c, x, y 
 
 // ---- Sounds ----
 // Once per cue. On a shared screen one page plays those of the scene (ear.js).
-let wiggled = '', first = true
+let wiggled = ''
 const played = new Set()
 export function sounds(s, me, beep, couch = oneScreen()) {
-  const eggs = eggsOf(s)
+  const eggs = eggsOf(s), plays = running('eggs', s, me) && playsHere(s, me, couch)
   if (!eggs?.scene) played.clear()
   else for (const [id, cue] of eggs.scene.sounds) if (!played.has(id)) {
     played.add(id)
-    if (!first && playsHere(s, me, couch)) beep(cue)
+    if (plays) beep(cue)
   }
   const ball = eggs?.ball?.[me], key = ball ? ball[0] + ball[1] : ''
   if (key && key !== wiggled) beep('wobble')
   if (key || !eggs?.ball) wiggled = key
-  first = false
 }
