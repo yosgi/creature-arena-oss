@@ -1,0 +1,268 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/world/maps/ranch.py
+msgid "矮墙"
+msgstr "Low Wall"
+
+#: server/world/maps/ranch.py
+msgid "石头晒得暖暖的。大麦回头看了你们一眼，又转过去看路。"
+msgstr "The stones are warm from the sun. Barley looks back at you once, then turns to the road again."
+
+#: server/world/maps/ranch.py
+msgid "羊都回棚了。风还在，草一层一层地响。"
+msgstr "The sheep are home. The wind is still out, and the grass rustles wave after wave."
+
+#: server/world/maps/ranch.py
+msgid "雨落在石头上，一颗一颗的。"
+msgstr "Rain falls on the stones, drop by drop."
+
+#: server/world/maps/ranch.py
+msgid "山下"
+msgstr "Down the Hill"
+
+#: server/world/maps/ranch.py
+msgid "山下的风车只有指甲盖那么大，还在转。"
+msgstr "The windmills down there are no bigger than a fingernail, and still turning."
+
+#: server/world/maps/ranch.py
+msgid "山下亮着几点灯。哪一盏是小穗的磨坊呢？"
+msgstr "A few lights shine down there. Which one is Millie’s mill?"
+
+#: server/world/maps/ranch.py
+msgid "山下白茫茫的，风车藏进雨里了。"
+msgstr "It is all white down there. The windmills are hiding in the rain."
+
+#: server/world/maps/ranch.py
+msgid "羊毛堆"
+msgstr "Heap of Wool"
+
+#: server/world/maps/ranch.py
+msgid "噗。整个人都陷进去了，只剩脑袋在外面。"
+msgstr "Poof. You sink right in. Only your head sticks out."
+
+#: server/world/maps/ranch.py
+msgid "羊毛里还留着白天的太阳。"
+msgstr "The wool still holds some of today’s sun."
+
+#: server/world/maps/ranch.py
+msgid "挂一团"
+msgstr "Hang some up"
+
+#: server/world/maps/ranch.py
+msgid "晒毛绳"
+msgstr "Wool Line"
+
+#: server/world/maps/ranch.py
+msgid "挂上一团。风一吹，它自己转了个圈。"
+msgstr "One tuft is up. The wind blows and it twirls all by itself."
+
+#: server/world/maps/ranch.py
+msgid "第二团，夹紧一点。"
+msgstr "The second one. Pin it a bit tighter."
+
+#: server/world/maps/ranch.py
+msgid "第三团。衣服上也沾了一团。"
+msgstr "The third. There is a fourth one on your clothes."
+
+#: server/world/maps/ranch.py
+msgid "第四团，滴了你一鞋水。"
+msgstr "The fourth. It dripped all over your shoes."
+
+#: server/world/maps/ranch.py
+msgid "挂满了！一整排小云，全往东边飘。"
+msgstr "Full! A whole row of little clouds, all drifting east."
+
+#: server/world/maps/ranch.py
+msgid "绳子挂满了。摸一摸，靠边那团已经干了。"
+msgstr "The line is full. You feel the one at the end: dry already."
+
+#: server/world/maps/ranch.py
+msgid "摇一摇"
+msgstr "Rattle it"
+
+#: server/world/maps/ranch.py
+msgid "食桶"
+msgstr "Feed Bucket"
+
+#: server/world/maps/ranch.py
+msgid "哗啦哗啦。十一只羊同时抬起了头。"
+msgstr "Rattle, rattle. Eleven sheep look up at once."
+
+#: server/world/maps/ranch.py
+msgid "哗啦。来了来了，全来了！"
+msgstr "Rattle. Here they come, all of them!"
+
+#: server/world/maps/ranch.py
+msgid "桶里就剩一把了，它们还是都来了。"
+msgstr "There is only a handful left, and they all came anyway."
+
+#: server/world/maps/ranch.py
+msgid "一人摇桶，一人撒豆子。羊把你们围在了中间。"
+msgstr "One rattles, one scatters the beans. The sheep close in all around you."
+
+#: server/world/maps/ranch.py
+msgid "拨一下"
+msgstr "Pluck it"
+
+#: server/world/maps/ranch.py
+msgid "风琴架"
+msgstr "Wind Harp"
+
+#: server/world/maps/ranch.py
+msgid "嗡……风接着往下弹。"
+msgstr "Hummm... The wind plays on from there."
+
+#: server/world/maps/ranch.py
+msgid "叮。这一声让风拖得好长。"
+msgstr "Ting. The wind draws the note out, long and longer."
+
+#: server/world/maps/ranch.py
+msgid "你弹一下，风回一下。"
+msgstr "You play a note. The wind plays one back."
+
+#: server/world/maps/ranch.py
+msgid "你们俩一高一低，风在中间唱了一段。"
+msgstr "One of you high, one of you low, and the wind sings in between."
+
+#: server/world/maps/ranch.py
+msgid "捣一捣"
+msgstr "Churn"
+
+#: server/world/maps/ranch.py
+msgid "黄油桶"
+msgstr "Butter Churn"
+
+#: server/world/maps/ranch.py
+msgid "咕咚。里头全是水声。"
+msgstr "Glug. It sounds like nothing but water."
+
+#: server/world/maps/ranch.py
+msgid "咕咚咕咚。胳膊有点酸。"
+msgstr "Glug, glug. Your arms begin to ache."
+
+#: server/world/maps/ranch.py
+msgid "变稠了！换只手。"
+msgstr "It is getting thick! Switch hands."
+
+#: server/world/maps/ranch.py
+msgid "沉甸甸的，快好了。"
+msgstr "Good and heavy. Nearly there."
+
+#: server/world/maps/ranch.py
+msgid "好了！一块圆圆的黄油，团嫂准你先舔勺子。"
+msgstr "Done! A round lump of butter. Auntie Dolly lets you lick the spoon first."
+
+#: server/world/maps/ranch.py
+msgid "今天的黄油做好了，盖着布呢。明天再来捣。"
+msgstr "Today’s butter is made and under its cloth. Come and churn again tomorrow."
+
+#: server/world/maps/ranch.py
+msgid "奶酪窖"
+msgstr "Cheese Cellar"
+
+#: server/world/maps/ranch.py
+msgid "咚。声音闷闷的，还没熟。"
+msgstr "Thud. A dull sound. Not ripe yet."
+
+#: server/world/maps/ranch.py
+msgid "咚咚。这块也没熟。"
+msgstr "Thud, thud. This one is not ripe either."
+
+#: server/world/maps/ranch.py
+msgid "噔！脆的。这块可以吃了。"
+msgstr "Tock! Nice and clear. This one is ready to eat."
+
+#: server/world/maps/ranch.py
+msgid "……里面也敲了两下？"
+msgstr "...Did something just knock back?"
+
+#: server/world/maps/ranch.py
+msgid "你敲一下，对面敲一下。窖里嗡嗡响了好一会儿。"
+msgstr "You knock, and you knock back. The cellar hums for quite a while."
+
+#: server/world/maps/ranch.py
+msgid "闻一闻"
+msgstr "Sniff"
+
+#: server/world/maps/ranch.py
+msgid "草药架"
+msgstr "Herb Rack"
+
+#: server/world/maps/ranch.py
+msgid "薄荷。鼻子一下子凉到了脑门。"
+msgstr "Mint. It goes up your nose, cool all the way to your forehead."
+
+#: server/world/maps/ranch.py
+msgid "薰衣草。眼皮有点沉……"
+msgstr "Lavender. Your eyelids feel heavy..."
+
+#: server/world/maps/ranch.py
+msgid "这个是……阿嚏！"
+msgstr "And this one is... achoo!"
+
+#: server/world/maps/ranch.py
+msgid "你们俩同时打了个喷嚏。"
+msgstr "You both sneeze at the very same moment."
+
+#: server/world/maps/ranch.py
+msgid "喂奶"
+msgstr "Give milk"
+
+#: server/world/maps/ranch.py
+msgid "奶瓶架"
+msgstr "Milk Bottles"
+
+#: server/world/maps/ranch.py
+msgid "三只小羊一起冲过来，尾巴甩成了小风车。"
+msgstr "Three lambs come charging, tails whirling like little windmills."
+
+#: server/world/maps/ranch.py
+msgid "咕嘟咕嘟，一眨眼就见底了。"
+msgstr "Gulp, gulp. Empty in the blink of an eye."
+
+#: server/world/maps/ranch.py
+msgid "喝饱了还不走，拱了拱你的手。"
+msgstr "It is full, but it stays and nudges your hand."
+
+#: server/world/maps/ranch.py
+msgid "一人喂一只，还有一只在中间急得直转圈。"
+msgstr "One lamb for each of you, and the third spins in circles in between."
+
+#: server/world/maps/ranch.py
+msgid "打水漂"
+msgstr "Skip a stone"
+
+#: server/world/maps/ranch.py
+msgid "小石片"
+msgstr "Flat Stones"
+
+#: server/world/maps/ranch.py
+msgid "一、二、三。三下！"
+msgstr "One, two, three. Three skips!"
+
+#: server/world/maps/ranch.py
+msgid "扑通。一下。"
+msgstr "Plop. One."
+
+#: server/world/maps/ranch.py
+msgid "一、二、三、四、五！五下！"
+msgstr "One, two, three, four, five! Five skips!"
+
+#: server/world/maps/ranch.py
+msgid "两下。鸭子回头看了看。"
+msgstr "Two. The duck turns to look."
+
+#: server/world/maps/ranch.py
+msgid "七下！！快到对岸了！"
+msgstr "Seven!! Almost across!"
+
+#: server/world/maps/ranch.py
+msgid "四下，不赖。"
+msgstr "Four. Not bad."
+
+#: server/world/maps/ranch.py
+msgid "两块石片一前一后，跳成了两串圈圈。"
+msgstr "Two stones, one after the other, leave two chains of rings."

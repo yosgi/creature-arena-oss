@@ -62,6 +62,10 @@ msgstr "Millie"
 msgid "阿牧"
 msgstr "Shep"
 
+#: server/activities/life.py server/stories/ranch_life.py
+msgid "青禾"
+msgstr "Olive"
+
 #: server/activities/life.py server/stories/bay_talks.py
 msgid "砾子"
 msgstr "Pebble"
@@ -486,7 +490,7 @@ msgstr "Main switch"
 msgid "断崖铁索桥"
 msgstr "Cliff Chain Bridge"
 
-#: server/stories/egg_scene.py web/field/nearby.js web/mounts.js
+#: server/stories/egg_scene.py server/world/maps/ranch.py web/field/nearby.js web/mounts.js
 msgid "看看"
 msgstr "Look"
 
@@ -510,7 +514,7 @@ msgstr "Wind Chime Badge"
 msgid "小树"
 msgstr "Small tree"
 
-#: server/stories/homes.py server/stories/maple_town.py
+#: server/stories/homes.py server/stories/maple_town.py server/stories/ranch_life.py
 msgid "聊两句"
 msgstr "Have a chat"
 
@@ -557,6 +561,10 @@ msgstr "Telescope"
 #: server/stories/maple_town.py server/world/zones.py web/town_art.js
 msgid "送货站"
 msgstr "Parcel office"
+
+#: server/stories/maple_town.py server/world/maps/ranch.py
+msgid "跳进去"
+msgstr "Jump in"
 
 #: server/stories/maple_town.py server/world/furniture.py
 msgid "前台"
@@ -670,13 +678,17 @@ msgstr "Floor Guide"
 msgid "吊床"
 msgstr "Hammock"
 
-#: server/world/maps/evergreen_wood.py server/world/maps/maple_wood.py server/world/maps/moonview_cave.py server/world/maps/orchard_slope.py server/world/maps/rocky_shore.py server/world/maps/starfall_lake.py server/world/maps/tide_town.py server/world/maps/white_sand.py server/world/maps/windmill_meadow.py
+#: server/world/maps/evergreen_wood.py server/world/maps/maple_wood.py server/world/maps/moonview_cave.py server/world/maps/orchard_slope.py server/world/maps/ranch.py server/world/maps/rocky_shore.py server/world/maps/starfall_lake.py server/world/maps/tide_town.py server/world/maps/white_sand.py server/world/maps/windmill_meadow.py
 msgid "坐下"
 msgstr "Sit down"
 
 #: server/world/maps/evergreen_wood.py server/world/maps/white_sand.py server/world/maps/windmill_meadow.py
 msgid "爬上去"
 msgstr "Climb up"
+
+#: server/world/maps/moonview_cave.py server/world/maps/ranch.py
+msgid "敲一敲"
+msgstr "Tap it"
 
 #: server/world/sky.py web/weather.js
 msgid "薄雾"
