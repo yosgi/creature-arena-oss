@@ -135,6 +135,13 @@ class KeyCaps(unittest.TestCase):
         self.assertEqual(['按 X', '按 F', '按 X'], [row[0] for row in out])
         self.assertIn('fishing.keysChanged()', (WEB/'field/menu.js').read_text(encoding='utf-8'))
 
+    def test_the_press_that_changes_the_device_counts(self):
+        out = self.reel('data-gamepad', then="""at.delete('data-gamepad'); F.keysChanged()
+          out[0]=[F.lateKey('x'),F.lateKey('a'),F.lateKey('f')]; clock+=60; out.push(F.lateKey('x'))""")
+        self.assertEqual([['x', '', ''], ''], out)
+        self.assertEqual([''], self.reel(then="F.keysChanged(); out[0]=F.lateKey('f')"))  # nothing changed
+        self.assertIn('field.reelLate(k) || pad.BATTLE_KEYS[k]', (WEB/'game/keyboard.js').read_text(encoding='utf-8'))
+
     def test_the_keys_it_names_are_the_ones_that_count(self):
         keys = node(body="Object.fromEntries(['A','B','X','Y'].map(k=>[k.toLowerCase(),P.BATTLE_KEYS[P.battleKey(k).toLowerCase()]]))")
         self.assertEqual({k: k for k in 'abxy'}, keys)

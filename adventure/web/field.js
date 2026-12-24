@@ -591,6 +591,7 @@ function tripUpdate(a){
 export function reelActive() { return fishing.active() }
 export function reelHelping() { return fishing.helping() }
 export function reelTap(key) { fishing.tap(key) }
+export function reelLate(letter) { return fishing.lateKey(letter) }
 export function reelPulled(key) { fishing.pulled(key) }
 // In a Maple Bridge minigame or on the train, keys go there first. Leaving the field (battle,
 // results) hides the minigame, or its panel would cover the battle and keep taking the confirm key;

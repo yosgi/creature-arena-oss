@@ -138,7 +138,7 @@ window.onkeydown = (e) => {
   }
   if (field.reelActive()) {
     // The four keys around the walking hand, as in a battle.
-    const key = pad.BATTLE_KEYS[k]
+    const key = field.reelLate(k) || pad.BATTLE_KEYS[k]
     if (['a','b','x','y'].includes(key) || k === 'escape') {
       e.preventDefault()
       if (!e.repeat) {

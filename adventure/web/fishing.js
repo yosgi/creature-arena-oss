@@ -67,7 +67,14 @@ export function tap(key) {
 }
 // The player took another device: name its keys, in the middle of a beat too.
 export function keysChanged() {
-  if (game && !game.pending) showCue($('reelGame'))
+  if (!game || game.pending) return
+  const before = game.shown
+  showCue($('reelGame'))
+  if (before !== game.shown) Object.assign(game, { before, changed: now() })
+}
+// The very press that changed the device was still made after the old words: its letter counts.
+export function lateKey(letter) {
+  return !!game && now() - game.changed < 0.05 && letter === game.before?.toLowerCase() ? game.key : ''
 }
 export function biting() {
   return !!(line && line.phase === 'wait' && elapsed(line) >= line.bite)
@@ -104,7 +111,7 @@ function showCue(box) {
   box.querySelector('.rg-progress').textContent = (game.done + 1) + ' / ' + game.total
   for (const b of box.querySelectorAll('[data-fish-key]'))
     b.textContent = fingers() ? SHAPES[KEYS.indexOf(b.dataset.fishKey)] : keyName(b.dataset.fishKey.toUpperCase())
-  const key = keyName(game.key.toUpperCase()), touch = fingers()
+  const key = game.shown = keyName(game.key.toUpperCase()), touch = fingers()
   box.classList.toggle('helping', helper)
   box.classList.toggle('mates', !!game.mate && !game.mine)
   box.querySelector('strong').textContent = game.mate ? tr('和{name}一起收线', { name: game.mate }) : tr('收线')
