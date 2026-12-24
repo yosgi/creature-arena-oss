@@ -16,16 +16,32 @@ msgid "{name}用怪力推开了大石头！"
 msgstr "{name} pushed the boulder away with Strength!"
 
 #: server/activities/skills.py
+msgid "{name}用怪力推开了{thing}！"
+msgstr "{name} pushed the {thing} away with Strength!"
+
+#: server/activities/skills.py
 msgid "再靠近一点。"
 msgstr "Get a little closer."
+
+#: server/activities/skills.py
+msgid "{thing}那边有人，先让一让。"
+msgstr "Someone is behind the {thing}. Let them pass first."
 
 #: server/activities/skills.py
 msgid "石头那边有人，先让一让。"
 msgstr "Someone is behind the boulder. Let them pass first."
 
 #: server/activities/skills.py
+msgid "{thing}那边有野生伙伴，等它走开。"
+msgstr "There's a wild Pokémon behind the {thing}. Wait for it to leave."
+
+#: server/activities/skills.py
 msgid "石头那边有野生伙伴，等它走开。"
 msgstr "There's a wild Pokémon behind the boulder. Wait for it to leave."
+
+#: server/activities/skills.py
+msgid "好友推开了{thing}。"
+msgstr "Your friend pushed the {thing} away."
 
 #: server/activities/skills.py
 msgid "好友推开了这里的一块大石头。"
@@ -34,6 +50,10 @@ msgstr "Your friend pushed a boulder away here."
 #: server/activities/skills.py
 msgid "好友推开了一块大石头。"
 msgstr "Your friend pushed a boulder away."
+
+#: server/activities/skills.py
+msgid "{name}用怪力推开了{place}的{thing}。"
+msgstr "{name} pushed the {thing} away with Strength in {place}."
 
 #: server/activities/skills.py
 msgid "{name}用怪力推开了{place}的大石头。"
@@ -56,12 +76,16 @@ msgid "下面好像压着什么东西。"
 msgstr "There seems to be something under it."
 
 #: server/activities/skills.py
-msgid "大石头下面"
-msgstr "under the boulder"
-
-#: server/activities/skills.py
 msgid "角落里"
 msgstr "in the corner"
+
+#: server/activities/skills.py
+msgid "{thing}下面"
+msgstr "under the {thing}"
+
+#: server/activities/skills.py
+msgid "大石头下面"
+msgstr "under the boulder"
 
 #: server/activities/skills.py
 msgid "在{where}找到了精灵球 ×{qty}！"
