@@ -33,6 +33,9 @@ NO_MARKUP = 'may not contain < > & or a straight ": '
 # Marks a line whose Chinese is an id or never reaches a player.
 SKIP = 'i18n: skip'
 # Written by the catalogue itself, not found in any source file.
+# Glossary entries that are everyday words as well, and lines that turn a name around.
+EVERYDAY = {'伙伴', '薄荷', '面团', '屋里的人'}
+NAMELESS = {'{name}想让阿影{choice}。'}  # i18n: skip
 FIXED = {'、': 'between the items of a list', '，': 'between the parts of a list', '「{words}」': 'something said',
          '{speaker}：「{words}」': 'something said by someone'}
 DATA_FILES = ('data/field_skills.json', 'data/progression.json')
@@ -395,6 +398,7 @@ def check(sources):
                     print(f'changed: i18n/{language}/{name}: {e.previous[:40]!r} is now '
                           f'{e.text[:40]!r}')
         errors += glossary_mistakes(language, files)
+        errors += name_mistakes(language, files)
     return errors
 
 
@@ -424,6 +428,20 @@ def glossary_mistakes(language, files):
                     and names[e.text] != e.translation):
                 yield (f'i18n/{language}/{name}: {e.text!r} is {e.translation!r}, the glossary says '
                        f'{names[e.text]!r}')
+
+
+def name_mistakes(language, files):
+    """People have one name in a language: a line about somebody has to use it."""
+    people = [(row['source'], row['translation']) for row in glossary(language)
+              if row['note'] and row['translation'][:1].isupper() and len(row['source']) > 1
+              and row['source'] not in EVERYDAY]
+    for name, rows in files.items():
+        for e in rows:
+            for source, wanted in people:
+                if (source in e.text and e.translation and e.text not in NAMELESS
+                        and wanted.split()[-1].lower() not in e.translation.lower()):
+                    yield (f'i18n/{language}/{name}: {source!r} is called {wanted!r}, which is missing in '
+                           f'{e.translation!r}')
 
 
 def status():

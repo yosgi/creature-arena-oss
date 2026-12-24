@@ -84,6 +84,14 @@ class Files(unittest.TestCase):
         self.assertFalse(found('{n}个', '{n} {n|ball|balls}'))
         self.assertFalse(found('{who}来了', ''))
 
+    def test_people_keep_their_one_name(self):
+        def found(text, translation):
+            return list(translations.name_mistakes('en', {'x.po': [po.Entry(text, translation)]}))
+        self.assertTrue(found('老汀路过，点了点头。', 'Laoting walks past and nods.'))
+        self.assertTrue(found('弥生说，笑大一点。', 'Yayoi says, bigger smile.'))
+        self.assertFalse(found('老汀路过，点了点头。', 'Old Barney walks past and nods.'))
+        self.assertFalse(found('红的是草莓，绿的是薄荷。', 'Red is strawberry, green is mint.'))
+
     def test_a_changed_text_keeps_its_translation_for_the_translator_only(self):
         old = [po.Entry('灯塔的灯亮了。', 'The lighthouse is lit.')]
         entry = translations.merge([translations.Text('灯塔的灯又亮了。')], old)['灯塔的灯又亮了。']

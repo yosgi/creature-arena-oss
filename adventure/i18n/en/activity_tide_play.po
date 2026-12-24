@@ -56,16 +56,16 @@ msgid "一只玻璃瓶，里面装着半瓶海。"
 msgstr "A glass bottle, half full of sea."
 
 #: server/activities/tide_play.py
-msgid "{name}站上去，指针动都没动。鱼贩往上添了一条小鱼，平了。"
-msgstr "{name} hops on and the needle doesn’t move. The fishmonger adds one small fish. Balanced."
+msgid "{name}站上去，指针动都没动。旁边添上一条小鱼，平了。"
+msgstr "{name} steps on, and the needle doesn’t move at all. Add one small fish, and it’s even."
 
 #: server/activities/tide_play.py
 msgid "{name}加上你，正好等于一筐鱼、半筐虾，再搭一只靴子。"
 msgstr "{name} plus you make exactly one crate of fish, half a crate of shrimp and one boot."
 
 #: server/activities/tide_play.py
-msgid "{name}踩上去，指针转了一整圈，又回到零。鱼贩说，不收钱，快下来。"
-msgstr "{name} steps on. The needle goes all the way round, back to zero. No charge, says the fishmonger, just get off."
+msgid "{name}踩上去，指针转了一整圈，又回到零。秤吱了一声，像在叹气。"
+msgstr "{name} steps on. The needle goes all the way around and back to zero. The scale creaks, as if it were sighing."
 
 #: server/activities/tide_play.py
 msgid "你的纸船还在路上呢，跟着它跑！"
@@ -98,6 +98,10 @@ msgstr "The paper boat shoots over the fall and floats out to sea."
 #: server/activities/tide_play.py
 msgid "漆还没干，手别乱摸。明天就下水了。"
 msgstr "Wet paint, hands off. She goes in the water tomorrow."
+
+#: server/activities/tide_play.py
+msgid "第五块。刷子快秃了，还能撑。"
+msgstr "Fifth. The brush is nearly bald, but it’ll do."
 
 #: server/activities/tide_play.py
 msgid "两个人一起，轻多了！"

@@ -32,8 +32,8 @@ msgid "桌布上有一圈杯子印。桌子底下还有几粒面包渣。"
 msgstr "A ring from a cup on the tablecloth. A few crumbs under the table."
 
 #: server/world/maps/tide_town.py
-msgid "面包房关门了，香味还没关。"
-msgstr "The bakery is closed. The smell isn’t."
+msgid "面包房开着门，香味飘了一街。"
+msgstr "The bakery’s door is open, and the whole street smells of bread."
 
 #: server/world/maps/tide_town.py
 msgid "伞够大，淋不着。水渠里的水声大了一点。"
