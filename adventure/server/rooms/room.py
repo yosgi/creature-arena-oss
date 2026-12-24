@@ -557,6 +557,7 @@ async def join(app, ws, data, ip):
     r.presence()
     if r.game.field:
         r.game.field.arrival(i)  # their picture starts in the dark, as after a door
+        r.game.field.talk_back(i)
     match, side = r.match(i)
     if match:
         match.meta['loaded'][side] = False
@@ -579,6 +580,8 @@ def leave(seat):
     seat.fallback()
     if r.clients[i] is seat:
         r.clients[i] = None
+        if r.game.field:
+            r.game.field.talk_left(i)
         r.game.stop(i)
         match, side = r.match(i)
         if match:

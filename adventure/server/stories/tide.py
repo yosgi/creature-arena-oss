@@ -9,8 +9,8 @@ from math import dist
 
 from field.dialogue import ALONE, JOINT
 from i18n import listing, say, segments, spoken
-from stories.dragon_photo import OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
-from stories.episode import COMMON, Episode
+from stories.dragon_photo import LEAD, OLD, PHOTO_FLAG, PHOTO_PANELS, PRINT, DragonPhoto
+from stories.episode import COMMON, Episode, Once
 from stories.lamplight import LAMP_KEY, LAMP_ROOMS
 from world.regions import OUTDOORS, ROOMS, TOWN, Z, center, counter_cell
 
@@ -468,6 +468,19 @@ def load(field, value):
 EPISODE = Episode(
     'tide', TideStory,
     talks=frozenset(STORY_SPOTS),
+    once={
+        'tide_opening': Once(),
+        'tide_reveal': Once(still=lambda f, i: not f.tide_story['choice'][i], mark='tideStory'),
+        'tide_departure': Once(),
+        'tide_outcome': Once(still=lambda f, i: not f.dragon_photo()),
+        'meadow_result': Once(mark='meadowStory'),
+        PRINT: Once(),
+    },
+    again={
+        'tide_quest': 'Uncle Qiao says it whenever he is asked',
+        'meadow_mill': 'Xiaosui says it whenever she is asked',
+        LEAD: 'Ampharos offers the photo until it is taken',
+    },
     panels={key: TOWN for key in STORY_SPOTS},
     dismiss=lambda f, i: f.tide_dismiss(i),
     panel=panel,

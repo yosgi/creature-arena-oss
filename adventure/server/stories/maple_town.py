@@ -943,6 +943,9 @@ EPISODE = Episode(
     places=frozenset(TOWN_SPOTS),
     # The front desk offers the wristband in a panel without a place.
     talks=frozenset({*TOWN_SPOTS, 'sprout_band'}),
+    again={
+        'sprout_band': 'the front desk asks until it is answered',
+    },
     visible=lambda f, key: f.town_visible(key),
     touch=touch,
     panel=lambda f, i, key, ticket: f.town_panel(i, key, ticket),

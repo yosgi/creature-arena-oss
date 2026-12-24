@@ -4,10 +4,13 @@ When one trainer opens a talk whose words are new, a friend on the same map who 
 stops and listens. The listener sees the speaker's own panel, follows it from page to page, and may
 answer too: an answer counts for the speaker, who started the talk.
 """
+import logging
+
 from field.settle import REST, SETTLE
 from field.together import AWAY, HELP
 from i18n import say
 from stories import scenes
+from world.regions import region_index
 
 WORD = 'word'  # panel of a short scene without a place of its own (tell)
 UNKNOWN = '？？？'  # a voice nobody can place yet; the client draws a shadow
@@ -22,6 +25,20 @@ JOINT = {REST: ('sleep', 'awake'), PLAY: ('join', 'alone')}
 # same map a plain press by one trainer does not decide them (Panels.resolve).
 ALONE = set()
 SPENDING = {'pay'}  # answers that cost both trainers coins
+
+
+def once_talks():
+    from stories.registry import ONCE  # the stories import this module
+    return ONCE
+
+
+def asked(hook, *args):
+    """The answer of a story about such a talk. One that fails never keeps a trainer out."""
+    try:
+        return hook(*args)
+    except Exception:
+        logging.exception('A talk said only once: its story failed')
+        return False
 
 
 class Dialogue:
@@ -40,6 +57,9 @@ class Dialogue:
         self.resting = None  # the hour asked for
         self.asking = None  # a small game offered: (seat, title, start)
         self.words = [[], []]  # scenes that wait until the trainer is free
+        # Talks said only once whose reader lost the connection: [key, region, ticket], oldest first.
+        self.unread = [[], []]
+        self.read = [{}, {}]  # talk said only once -> ticket of the panel the trainer closed
 
     # ---- Scenes without a place ----
     def tell(self, i, rows, title='', both=True, cue=None):
@@ -75,13 +95,17 @@ class Dialogue:
         return bool(j is not None and self.panel[j] and self.panel[j][0] not in (WORD, HELP)
                     and self.listen[j] is None and self.offered[j] != self.panel[j][1])
 
+    def can_read(self, i):
+        """Whether nothing else is going on with this trainer, so that a page may open by itself."""
+        p = self.players[i]
+        return not (self.talk_coming(i) or self.panel[i] or self.fights[i] or self.results[i]
+                    or p.get('battling') or self.held(i) or self.offline[i] or self.town_busy(i)
+                    or self.mate_fights(i) or self.bond_choosing(i) or scenes.star(self, i)
+                    or p.get('ride') or p.get('moving'))
+
     def tick_words(self):
         for i in range(2):
-            if (self.words[i] and not self.talk_coming(i) and not self.panel[i] and not self.fights[i] and not self.results[i]
-                and not self.players[i].get('battling') and not self.held(i)
-                and not self.offline[i] and not self.town_busy(i) and not self.mate_fights(i)
-                and not self.bond_choosing(i) and not scenes.star(self, i)
-                and not self.players[i].get('ride') and not self.players[i].get('moving')):
+            if self.words[i] and not self.unread[i] and self.can_read(i):
                 self.stop(i)
                 self.ticket += 1
                 self.panel[i] = (WORD, self.ticket)
@@ -91,6 +115,95 @@ class Dialogue:
         title, rows = self.words[i][0]
         return self.story_panel(dict(ticket=ticket, id=WORD, title=title, buttons=[], form='',
                                      level=0, text=self.tide_lines(rows)))
+
+    # ---- Talks said only once ----
+    # A story counts such a talk as told when it opens. When the connection of its reader breaks, it
+    # comes back from its first line (stories/episode.py, once). The page shows it only when the
+    # picture is there, as everything after an arrival (web/world/arrival.js).
+    def open_once(self, i):
+        """The talk said only once that this trainer is reading, or None."""
+        once = once_talks().get(self.panel[i][0]) if self.panel[i] else None
+        host = i if self.listen[i] is None else self.listen[i]
+        return self.panel[i][0] if once and (
+            not once.first or asked(once.first, self, host, self.panel[i][1])) else None
+
+    def talk_left(self, i):
+        """The connection of this trainer broke: called before the panel closes."""
+        key = self.open_once(i)
+        if key:
+            self.owe_talk(i, key, self.panel[i][1])
+
+    def owe_talk(self, i, key, ticket=0):
+        """This trainer has yet to read a talk said only once."""
+        self.unread[i] = [row for row in self.unread[i] if row[0] != key]
+        self.unread[i].append([key, self.players[i]['region'], ticket])
+
+    def talk_back(self, i):
+        """This trainer is connected again. The talk opens before the story takes its next step."""
+        talks = once_talks()
+        still = lambda key: not talks[key].still or asked(talks[key].still, self, i)
+        # Not on another map, not when the story went on, and not twice when it opened it again.
+        self.unread[i] = [row for row in self.unread[i] if row[1] == self.players[i]['region']
+                          and (not self.panel[i] or self.panel[i][0] != row[0]) and still(row[0])]
+        if self.unread[i] and self.can_read(i):
+            key = self.unread[i].pop(0)[0]
+            self.stop(i)
+            self.ticket += 1
+            self.panel[i] = (key, self.ticket)
+            self.offered[i] = self.ticket  # the friend heard it, or is still reading
+            self.changes[i] += 1
+            if talks[key].ready:
+                asked(talks[key].ready, self, i)
+
+    def reads(self, i, key):
+        """Whether this trainer has the talk open or still has to read it."""
+        return bool(self.panel[i] and self.panel[i][0] == key
+                    or any(row[0] == key for row in self.unread[i]))
+
+    def talk_read(self, i, panel):
+        """This trainer closed the panel: not again, also when the room goes back a moment."""
+        if panel and panel[0] in once_talks():
+            self.read[i][panel[0]] = panel[1]
+            self.want_save = True
+
+    def keep_read(self, old):
+        """The room went back to this field from a later one (rooms/rewind.py). What was read there
+        stays read: a page that is open again closes in the way the trainer would close it.
+        """
+        from stories.registry import hooks
+        for i in range(2):
+            self.read[i].update(old.read[i])
+            done = lambda key, ticket: ticket <= self.read[i].get(key, -1)
+            self.unread[i] = [row for row in self.unread[i] if not done(row[0], row[2])]
+            if not self.panel[i] or not done(*self.panel[i]):
+                continue
+            if self.listen[i] is not None:
+                self.hush(i)
+                continue
+            for dismiss in hooks('dismiss'):
+                asked(dismiss, self, i)
+            self.panel[i] = None
+            self.changes[i] += 1
+
+    def unread_talks(self):
+        """For the save: (key, region) of the talks each trainer has not read to the end, with the
+        one that is open and the one that follows the result on the screen."""
+        out = []
+        for i in range(2):
+            z, done = self.players[i]['region'], self.results[i] or {}
+            row = {key: at for key, at, _ in self.unread[i]}
+            row.update({key: z for key in [self.open_once(i)] if key})
+            row.update({key: z for key, once in once_talks().items()
+                        if once.mark and done.get(once.mark) in (True, key)})
+            out.append([] if self.solo and i else list(row.items()))
+        return out
+
+    def load_unread(self, saved):
+        for i, row in enumerate(saved[:2] if isinstance(saved, list) else []):
+            for item in row if isinstance(row, list) else []:
+                if (isinstance(item, list) and len(item) == 2 and all(isinstance(x, str) for x in item)
+                    and item[0] in once_talks() and region_index(item[1]) is not None):
+                    self.unread[i].append([item[0], region_index(item[1]), 0])
 
     # ---- Listening ----
     def can_listen(self, j, i):
@@ -106,6 +219,9 @@ class Dialogue:
                     and not self.bond_choosing(j) and not scenes.cuts(self, i))
 
     def tick_dialogue(self):
+        for i in range(2):
+            if self.unread[i] and not self.offline[i]:
+                self.talk_back(i)
         self.tick_words()
         self.tick_settle()
         self.drop_questions()
@@ -171,6 +287,7 @@ class Dialogue:
     last_point = (None, None)
 
     def hush(self, j):
+        self.talk_read(j, self.panel[j])
         self.panel[j] = self.listen[j] = self.mirror[j] = self.leftover[j] = None
         self.changes[j] += 1
 

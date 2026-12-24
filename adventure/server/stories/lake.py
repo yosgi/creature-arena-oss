@@ -1,7 +1,7 @@
 """Shared Starfall Lake encounter and a two-way Lapras crossing."""
 from math import dist
 
-from stories.episode import COMMON, Episode
+from stories.episode import COMMON, Episode, Once
 from stories.ranch import FRAUD, RANCH
 from world import swimmers
 from world.places import SPOTS
@@ -443,6 +443,14 @@ EPISODE = Episode(
     register=register,
     places=frozenset(SITES | {LEGEND, 'spring'}),
     talks=frozenset(STORY),
+    once={
+        AFTERMATH: Once(still=lambda f, i: NET not in f.flags, mark='lakeStory'),
+        RESCUE: Once(still=lambda f, i: not f.shared_story_claimed(LAPRAS), mark='lakeStory'),
+        'lake_welcome': Once(),
+    },
+    again={
+        FIRST: 'Suicune stands there until it is beaten',
+    },
     visible=lambda f, key: f.lake_place_visible(key),
     point=lambda f, point: f.lake_place(point),
     extra_points=lambda f, z: f.lake_guests(z),

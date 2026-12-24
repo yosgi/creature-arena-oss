@@ -185,6 +185,7 @@ class Rewind:
         self.put(self.last)
         field = self.room.game.field
         for i in (0, 1) if field else ():
+            field.talk_left(i)  # what was not read to the end comes back
             field.stop(i)
             field.notice(i, BACK)
         return True
@@ -197,6 +198,7 @@ class Rewind:
                 was, now = [getattr(f, part) if part else f for f in (old.field, new.field)]
                 for name in names:
                     setattr(now, name, max(getattr(was, name), getattr(now, name)))
+            new.field.keep_read(old.field)
             new.field.bond_ticket = list(map(max, old.field.bond_ticket, new.field.bond_ticket))
         kept = {f.game for f in fights(new)}
         for f in fights(old):

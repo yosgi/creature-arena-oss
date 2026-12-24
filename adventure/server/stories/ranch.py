@@ -3,7 +3,7 @@ from math import dist
 
 from field.dialogue import ALONE, JOINT
 from i18n import listing, say
-from stories.episode import Episode
+from stories.episode import Episode, Once
 from world.places import SPOTS
 from world.regions import MAPS, ROOMS, OUTDOORS, Z, TILE, center, cell, route
 
@@ -413,6 +413,15 @@ EPISODE = Episode(
     register=register,
     places=frozenset({FRAUD, SHEEP}),
     talks=frozenset(STORY),
+    once={
+        EVIDENCE: Once(still=lambda f, i: FRAUD not in f.flags),
+        RETURN: Once(mark='ranchStory'),
+        CALL: Once(still=lambda f, i: f.ranch_visible(FRAUD) and CHOICE not in f.flags),
+    },
+    again={
+        FRAUD: 'he stands there until he is beaten',
+        SHEEP: 'Amu tells it whenever he is asked',
+    },
     point=lambda f, point: f.ranch_place(point),
     visit=lambda f, i, key, s: f.ranch_visit(i, key, s),
     panel=lambda f, i, key, ticket: f.ranch_point(i, key, ticket),
