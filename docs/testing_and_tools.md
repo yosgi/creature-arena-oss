@@ -75,6 +75,11 @@ The scripts in `tests/demos/` open scenes with fixed content, for example the ar
 `godot --path . res://tests/demos/view_demo.tscn`. The first lines of each script explain its options.
 `adventure/tools/terrain_shots.cjs` takes pictures of the story maps.
 
+`adventure/tools/stage/stage.py` opens any scene of the story in a hidden browser, plays it from the
+keyboard, photographs whole maps and joins the pictures of a scene into one sheet. Its head comment
+lists the commands; `adventure/tools/stage/scenes/` holds the scenes. What a finished map has to look
+like is in [map polish](../adventure/docs/map_polish.md).
+
 ## Packages
 
 | Package | Command |

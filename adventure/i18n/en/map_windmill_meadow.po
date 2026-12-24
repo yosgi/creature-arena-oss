@@ -1,0 +1,20 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/world/maps/windmill_meadow.py
+msgid "荡秋千"
+msgstr "Swing"
+
+#: server/world/maps/windmill_meadow.py
+msgid "大橡树"
+msgstr "Big oak"
+
+#: server/world/maps/windmill_meadow.py
+msgid "干草堆"
+msgstr "Haystack"
+
+#: server/world/maps/windmill_meadow.py
+msgid "野餐垫"
+msgstr "Picnic blanket"

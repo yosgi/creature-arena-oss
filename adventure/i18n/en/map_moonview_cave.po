@@ -1,0 +1,24 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/world/maps/moonview_cave.py
+msgid "敲一敲"
+msgstr "Tap it"
+
+#: server/world/maps/moonview_cave.py
+msgid "会唱歌的水晶"
+msgstr "Singing crystal"
+
+#: server/world/maps/moonview_cave.py
+msgid "照一照"
+msgstr "Look in"
+
+#: server/world/maps/moonview_cave.py
+msgid "镜子池"
+msgstr "Mirror pool"
+
+#: server/world/maps/moonview_cave.py
+msgid "天光下的长椅"
+msgstr "Skylight bench"

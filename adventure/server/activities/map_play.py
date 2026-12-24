@@ -67,6 +67,11 @@ BUILD_LINES = {
                    '最上面放了一颗小小的白石头。走远了也能看见它。'),
 }
 BUILD_FULL = {'sand_castle': '已经是一座很神气的沙堡了。明早涨潮之前，它都在。', 'rock_cairn': '再放就要倒了。让它就这样站着吧。'}
+for _id, _s in SPOTS.items():  # words kept in the map's own file
+    if 'lines' in _s:
+        dict(seat=SEAT_LINES, look=LOOK_LINES)[_s['do']][_id] = _s['lines']
+    if 'steps' in _s:
+        BUILD_LINES[_id], BUILD_FULL[_id] = _s['steps'], _s['full']
 
 
 class MapPlay:

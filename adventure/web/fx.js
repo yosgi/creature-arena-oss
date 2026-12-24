@@ -8,6 +8,8 @@
 // - Quality is 'low' or 'high', chosen from the device. Feed frame times to fx.frame(ms): above 20
 //   ms for a while it drops to low.
 
+import { HOUSES } from './maps/index.js'
+
 const TAU = Math.PI * 2
 
 // Reproducible random numbers (mulberry32), so equal seeds give equal screenshots.
@@ -55,7 +57,7 @@ export function buildingLights(buildings, tile = 24) {
       out.push({ x: u - 27, y: v - 20, r: 30, color: '#ffbd52' }, { x: u + 27, y: v - 20, r: 30, color: '#ffbd52' })
       out.push({ x: u - 54, y: v - 23, r: 40, color: '#ffc768', flicker: true }) // street lamp by the door
     } else if (kind === 'clocktower') out.push({ x: u, y: v - 78, r: 26, color: '#f2ead8' }) // the stopped clock face glows in the fog
-    else if (kind === 'mill' || kind === 'cave' || kind === 'wreck' || kind === 'elder_tree' || kind === 'bay_hut') continue // hut lights follow the fire, see bay.js
+    else if (kind === 'mill' || kind === 'cave' || kind === 'wreck' || kind === 'elder_tree' || kind === 'bay_hut' || HOUSES[kind]) continue // hut lights follow the fire, see bay.js; the others are in their map file
     else out.push({ x: u, y: v - 18, r: 34, color: '#ffb24b' })
   }
   return out

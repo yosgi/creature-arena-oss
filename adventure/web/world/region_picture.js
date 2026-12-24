@@ -28,8 +28,8 @@ export function show(R) {
     R.lights=[[[5,entry-1],90],[stage,116],...checkpoints.map(p=>[p,84])]
       .map(([[x,y],r])=>({x:x*tile+12,y:y*tile+4,r,color:'#fff1bb'}))
   } else {
-    R.lights=homeLights(index.regionIds?.[z])||(map.plan?[]:indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:[...buildingLights(map.buildings,tile),...detail.lights(look(z))])
-    if(!indoor) detail.prepare(look(z),bakery())
+    R.lights=homeLights(index.regionIds?.[z])||(map.plan?[]:indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:[...buildingLights(map.buildings,tile),...detail.lights(look(z),map.buildings)])
+    if(!indoor) detail.prepare(look(z),bakery(),map.buildings)
     const live=indoor?[]:detail.forms(index.regionIds?.[z])
     if(live.length) art.loadWild(live).catch(()=>{})
   }

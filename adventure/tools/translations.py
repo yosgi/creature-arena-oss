@@ -283,6 +283,8 @@ def story(stem, stories):
 def area(place, stories):
     folder, _, rest = place.partition('/')
     stem = Path(rest).stem
+    if '/maps/' in place and stem not in ('__init__', 'common', 'index'):
+        return 'map_'+stem
     if folder == 'web':
         name = story(stem, stories)
         return 'story_'+name if '/' not in rest and name in stories else 'interface'

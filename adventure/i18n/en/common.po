@@ -522,7 +522,7 @@ msgstr "Candyfloss"
 msgid "大望远镜"
 msgstr "Big Telescope"
 
-#: server/stories/homes_data.py server/world/map_detail.py
+#: server/stories/homes_data.py server/world/maps/rocky_shore.py server/world/maps/starfall_lake.py
 msgid "看一看"
 msgstr "Look"
 
@@ -546,7 +546,7 @@ msgstr "Say hello"
 msgid "复印机"
 msgstr "Copier"
 
-#: server/stories/homes_data.py server/world/map_detail.py
+#: server/stories/homes_data.py server/world/maps/starfall_lake.py
 msgid "望远镜"
 msgstr "Telescope"
 
@@ -618,7 +618,7 @@ msgstr "Sheep bell"
 msgid "叫不醒的小羊"
 msgstr "The lamb that won't wake up"
 
-#: server/stories/ranch_life.py server/world/map_detail.py
+#: server/stories/ranch_life.py server/world/maps/orchard_slope.py
 msgid "稻草人"
 msgstr "Scarecrow"
 
@@ -661,6 +661,18 @@ msgstr "The faded old road"
 #: server/world/furniture.py web/rooms/sprout.js
 msgid "楼层指引"
 msgstr "Floor Guide"
+
+#: server/world/furniture.py server/world/maps/white_sand.py
+msgid "吊床"
+msgstr "Hammock"
+
+#: server/world/maps/evergreen_wood.py server/world/maps/maple_wood.py server/world/maps/moonview_cave.py server/world/maps/orchard_slope.py server/world/maps/rocky_shore.py server/world/maps/starfall_lake.py server/world/maps/tide_town.py server/world/maps/white_sand.py server/world/maps/windmill_meadow.py
+msgid "坐下"
+msgstr "Sit down"
+
+#: server/world/maps/evergreen_wood.py server/world/maps/white_sand.py server/world/maps/windmill_meadow.py
+msgid "爬上去"
+msgstr "Climb up"
 
 #: server/world/sky.py web/weather.js
 msgid "薄雾"

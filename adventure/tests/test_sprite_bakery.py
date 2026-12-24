@@ -28,7 +28,9 @@ class SpriteBakeryTest(unittest.TestCase):
                 continue
             seen.add(name)
             self.assertIn('/' + name, resources.FILES)
-            todo += re.findall(r"from '\./([\w./]+)'", (WEB / name).read_text())
+            path = WEB / name
+            todo += [(path.parent / other).resolve().relative_to(WEB).as_posix()
+                     for other in re.findall(r"from '(\.\.?/[\w./]+)'", path.read_text())]
         self.assertIn('trainer_art.js', seen)
 
     def test_worker_modules_load_without_a_page(self):

@@ -2,6 +2,7 @@
 // and a mat at the way out of a room that says where it leads. Each board is painted once onto its
 // own small canvas, so a frame only copies pictures. A golden marker bounces over the door or road
 // that leads to the current goal.
+import { HOUSES } from '../maps/index.js'
 import { tr } from '../i18n.js'
 
 const T=24, SHARP=4, DARK='#2c2233', CREAM='#fff6dc'
@@ -18,7 +19,7 @@ const DOORS={mill:[44,'red'],light:[44,'red'],cave:[42,'slate'],wreck:[42,'slate
   town_clock:[46,'red'],town_flats:[46,'red'],bay_hut:[42,'blue'],blue:[42,'blue'],red:[42,'red'],city_gym:[54,'blue'],city_hall:[54,'blue'],
   gym_tide:[58,'blue'],gym_wind:[58,'blue'],gym_maple:[58,'red']}
 
-export const plateOf=kind=>NAMED.has(kind)?null:DOORS[kind]||(kind?.startsWith('gym_')?[56,'red']:[42,'red'])
+export const plateOf=kind=>HOUSES[kind]?HOUSES[kind].plate:NAMED.has(kind)?null:DOORS[kind]||(kind?.startsWith('gym_')?[56,'red']:[42,'red'])
 // The side of the map a road leaves by: 0 up, 1 right, 2 down, 3 left. A road in the middle of a map
 // (the old mine, the platform) counts for the nearest edge.
 export function heading(g,cols,rows) {
