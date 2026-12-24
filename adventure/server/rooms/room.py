@@ -9,6 +9,7 @@ import time
 from battle.trials import Trial
 from i18n.catalog import SOURCE, languages, pick, translate
 from rooms import rewind, saves
+from rooms.sending import Sending, apart
 from rooms.session import Adventure
 from transport.direct import Seat
 
@@ -49,7 +50,8 @@ class Room:
         self._view_errors = {}  # when each error was last logged, see complain()
         self.last = time.monotonic()
         self.change = True
-        self.latest = [None, None]
+        self.latest = [None, None]  # frame of the battle that each seat has seen last
+        self.sending = [None, None]
         self.encounters = [None, None]
         self.absent = None
         self.path = None
@@ -245,36 +247,17 @@ class Room:
                 self.save()
         self.change = True
 
-    async def broadcast(self):
-        for i in range(len(self.clients)):
-            # Read for each seat: anybody may have left or come back while the last one was sent.
-            c, online = self.clients[i], self.connected()
+    def broadcast(self):
+        """Something is new: every page gets it as soon as it can take it (rooms/sending.py)."""
+        online = self.connected()
+        for i, client in enumerate(self.clients):
             if online[i]:
+                if not self.sending[i] or self.sending[i].client is not client:
+                    self.sending[i] = Sending(self, i)
                 try:
-                    obj = dict(**self.game.view(i), online=online,
-                               canSolo=i == 0 and self.can_start_solo())
-                    if self.game.field:
-                        obj['saved'] = bool(self.path and self.saved_at and not self.save_error)
-                        obj['saveTick'] = self.save_tick
-                    match, side = self.match(i)
-                    frame = match.frame(side) if match else None
-                    if not match:
-                        self.latest[i] = None
-                    if frame is not None and self.latest[i] is not frame:
-                        obj['frame'] = frame
-                        self.latest[i] = frame
-                    await asyncio.wait_for(c.send_json(translate(obj,
-                                                                 getattr(c, 'language', SOURCE))),
-                                                                 2)
-                except (OSError, asyncio.TimeoutError):
-                    if self.clients[i] is c:
-                        await c.close()
-                except asyncio.CancelledError:
-                    raise
+                    self.sending[i].post()
                 except Exception:
-                    # One seat's broken view must not stop the other seat's updates (or later
-                    # broadcasts).
-                    self.complain(i, 'Broadcast to seat %d failed', i)
+                    self.complain(i, 'Sending to seat %d failed', i)
 
     def complain(self, kind, message, *args):
         """Log the error being handled, with the full stack of the same error once a minute. Errors
@@ -305,9 +288,6 @@ VIEW_ERROR_KEYS = 64
 DUEL_WAIT = 90
 
 
-CLOSING = set()  # connections being closed; asyncio itself keeps no reference to a task
-
-
 def drop_room(rooms, code, r):
     """Remove a failing room from the table, stop its battles and disconnect both seats. Its own
     errors never escape. The connections close by themselves: a slow one must not hold up the other
@@ -324,15 +304,21 @@ def drop_room(rooms, code, r):
         # own and does not save a broken state.
         r.clients[i] = None
         if c is not None:
-            task = asyncio.create_task(c.close(code=1011))
-            CLOSING.add(task)
-            task.add_done_callback(closed)
+            apart(c.close(code=1011))
 
 
-def closed(task):
-    CLOSING.discard(task)
-    if not task.cancelled() and task.exception():
-        logging.info('Closing a connection of a failed room: %r', task.exception())
+TURNS = 8  # of asyncio between two steps when the loop is behind
+
+
+async def pause(due):
+    """Until the next step is due. What came and what goes gets its turn also when the loop is behind."""
+    await asyncio.sleep(0)  # the states of the last step go out
+    ahead = due-time.monotonic()
+    if ahead > 0:
+        return await asyncio.sleep(ahead)
+    # What the players sent needs a few turns from the socket to the game.
+    for _ in range(TURNS):
+        await asyncio.sleep(0)
 
 
 async def loop(app):
@@ -346,14 +332,13 @@ async def loop(app):
     while True:
         # Steps follow the clock: sleeping a full step after the work of the last one made the
         # whole game run slow on a busy computer. After a long stall it goes on from now.
-        await asyncio.sleep(max(0, due-time.monotonic()))
+        await pause(due)
         now = time.monotonic()
         due = max(due, now-2*dt)+dt
         counter += 1
         if counter%(800*substeps) == 0:
             forget(app['creates'], day=counter%(800*60*24*substeps) == 0)
             rewind.report()
-        sends = []
         for code, r in list(rooms.items()):
             try:
                 fast = app['lan'] or any(c and c.channel for c in r.clients)
@@ -388,7 +373,7 @@ async def loop(app):
                         r.step_field(False)
                 if r.change or counter%(100*substeps) == 0:
                     r.change = False
-                    sends.append(r.broadcast())
+                    r.broadcast()
             except Exception:
                 # A failing tick must not stop the main loop. The room goes back to before it, or
                 # else only this room closes. Do not save, because the state may be broken; players
@@ -404,8 +389,6 @@ async def loop(app):
                 drop_room(rooms, code, r)
         if app.get('report'):
             app['report'](sum(r.count_matches() for r in rooms.values() if r.running()))
-        if sends:
-            await asyncio.gather(*sends, return_exceptions=True)
 
 
 # Why a connection was refused. The browser acts on the code and shows the text.
