@@ -94,8 +94,6 @@ class RanchLife(RanchBlanket, RanchLetter):
         self.init_letter()
         self.init_blanket()
         self.farm_run_ends = 0  # not saved: after a restart he has arrived
-        self.farm_story = None  # ticket of the talk in which Old Du tells it all
-        self.farm_woven = None  # ticket of the talk right after the choice about the blanket
 
     def tick_farm(self):
         if RUN in self.flags and COUNTED not in self.flags and self.now >= self.farm_run_ends:
@@ -153,7 +151,7 @@ class RanchLife(RanchBlanket, RanchLetter):
         k = point['id']
         if k in LOOKS:
             look, outfit = LOOKS[k]
-            point.update(trainer=look, outfit=outfit, verb='聊两句')
+            point.update(trainer=look, outfit=outfit, verb='对话')
         elif k in VERBS:
             point['verb'] = VERBS[k]
         if self.farm_calling(k):
@@ -201,9 +199,9 @@ class RanchLife(RanchBlanket, RanchLetter):
         elif key == BOARD:
             rows = self.farm_board()
         elif key == WEAVER:
-            rows, buttons = self.farm_weaver(ticket)
+            rows, buttons = self.farm_weaver(i, ticket)
         elif key == SHEPHERD:
-            rows = self.farm_shepherd(ticket)
+            rows = self.farm_shepherd(i, ticket)
         elif key == DOG:
             rows, buttons = self.farm_dog()
         elif key == EWE:
@@ -236,7 +234,7 @@ class RanchLife(RanchBlanket, RanchLetter):
             rows.append(('旁白', '旧的纸条都揭掉了，只留下一张新的，「谢谢路过的训练家。奶酪坊随时有热牛奶」。'))
         return tuple(rows)
 
-    def farm_weaver(self, ticket):
+    def farm_weaver(self, i, ticket):
         have = sum(k in self.flags for k in WOOL)
         given = self.flags.get(BLANKET)
         if given:
@@ -245,7 +243,7 @@ class RanchLife(RanchBlanket, RanchLetter):
                         ('棉婆婆', '剩下的线头我没扔，留着给你们补袖口。')), []
         whom = self.farm_carried()
         if whom:
-            if ticket == self.farm_woven:
+            if self.told_long(i, 'farm_woven', ticket):
                 return said(('棉婆婆', say('给{whose}，好。我腿脚慢，你们替我盖上去吧，手轻一点。',
                                        whose='小卷' if whom == 'lamb' else '白糖')),
                             ('旁白', '毯子抱在怀里，比看着还要沉一点，也暖一点。'),
@@ -263,7 +261,7 @@ class RanchLife(RanchBlanket, RanchLetter):
         if have:
             return said(('棉婆婆', '收到一团了，还差两团。' if have == 1 else '收到两团了，还差一团。'),
                         ('棉婆婆', '羊爱往哪儿蹭，毛就掉在哪儿。西北的树篱、北边的旧木桩、南边的草窝，都去瞧瞧。')), []
-        if not self.ranch_first(WEAVER, ticket):
+        if not self.told_long(i, WEAVER, ticket):
             return said(('棉婆婆', '剩下那三只，毛还不知道蹭在哪儿呢。西北的树篱、北边的旧木桩、南边的草窝，路过时帮我瞧一眼吧。'),
                         ('棉婆婆', '不急。我这儿有九团，够先织着。')), []
         return said(('棉婆婆', '哎呀，淋着了没有？羊毛堆里钻一钻，比什么毛巾都管用。' if ranch_lines.rains(self)
@@ -272,7 +270,7 @@ class RanchLife(RanchBlanket, RanchLetter):
                     ('A', '那它们的毛怎么办？'),
                     ('棉婆婆', '不剪。它们自己会蹭掉的。西北的树篱、北边的旧木桩、南边的草窝，路过时帮我瞧一眼吧。')), []
 
-    def farm_shepherd(self, ticket):
+    def farm_shepherd(self, i, ticket):
         if self.farm_settled():
             return said(('老杜', '哼。路口不坐了，家也不回了。'),
                         ('老杜', '……饭我端过去了。两只碗。那只老羊看着它吃，它才肯吃。'),
@@ -283,7 +281,7 @@ class RanchLife(RanchBlanket, RanchLetter):
         if ROPE in self.flags:
             return said(('老杜', '这是白糖的铃绳！我怎么没想到呢。'),
                         ('老杜', '话它听不懂，味道它认得。快拿去给大麦闻闻。'))
-        if HEARD in self.flags and ticket != self.farm_story:
+        if not self.told_long(i, SHEPHERD, ticket):
             return said(('老杜', '还能怎么样。它坐它的路口，白糖在草药房后头养它的腿。'),
                         ('老杜', '你们要是过去，替我看看那只老羊。……我就问问，没别的。'))
         if ranch_lines.rains(self):
@@ -350,7 +348,6 @@ class RanchLife(RanchBlanket, RanchLetter):
             self.flags[CARRY] = f'{cmd}:{i}'
             self.farm_note('棉婆婆织好了毯子，我们说好送给小卷。得亲手替它盖上。' if cmd == 'lamb'
                            else '棉婆婆织好了毯子，我们说好送给白糖。得亲手替它盖上。')
-            self.farm_woven = self.ticket+1  # the panel opened next
             self.tide_open(i, key)
             self.farm_gift('棉婆婆', ('snack', 2))
         elif key == EWE and cmd == 'take' and HEARD in self.flags and ROPE not in self.flags:
@@ -375,7 +372,6 @@ class RanchLife(RanchBlanket, RanchLetter):
         """Progress recorded when a panel opens."""
         if key == SHEPHERD and HEARD not in self.flags:
             self.flags[HEARD] = '1'
-            self.farm_story = self.ticket
             self.farm_note('老杜说，大麦在等老羊白糖。白糖在草药房旁边养腿。')
         elif key == KITE_KID:
             self.letter_met()

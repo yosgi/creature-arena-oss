@@ -105,17 +105,11 @@ class RanchStory:
         # after the win: {'start': time they ran, or None while a result is still open, 'seats': who won}
         self.ranch_run = None
         self.ranch_stay = False  # after the win: Xiaojuan and Amu are still where they were
-        self.ranch_tale = None  # ticket of the talk about the parasol
         self.ranch_clue = None  # ticket of the talk in which Amu tells who wrote the note
         self.ranch_naps = (None, 0)  # what the lamb's talks are about now, and how many there were
         self.ranch_along = {}  # whose view runs along with Damai: where they stood when he set off
         self.ranch_pairs = {}  # ticket of a talk: whether the friend stands beside (cast in ranch_stage.py)
-        self.ranch_firsts = {}  # long talks: ticket of the first time, later ones are short
         self.ranch_acts = {}  # what is being done with the hands right now (ranch_stage.py)
-
-    def ranch_first(self, name, ticket):
-        """Whether this talk is told for the first time. Whoever comes back hears the short of it."""
-        return self.ranch_firsts.setdefault(name, ticket) == ticket
 
     def ranch_flee(self):
         """They only run once the result is closed and the player is back on the ranch, or nobody
@@ -215,7 +209,6 @@ class RanchStory:
             self.seen[i][CALL] = 1
         elif key == SHEEP and FRAUD in self.flags and PARASOL not in self.flags:
             self.flags[PARASOL] = '1'
-            self.ranch_tale = self.ticket
             self.ranch_record('小卷头顶撑着一把小纸伞。阿牧说不是他的。')
         elif key == SHEEP and FRAUD in self.flags:
             about = (self.farm_time(), self.sky in RAIN, self.life.day(self.now))
@@ -305,7 +298,7 @@ class RanchStory:
                      ('阿响', '我、我那是替他看羊！看羊懂不懂？',
                       'axiang:block xiaomang:sigh lamb:wake'))
                 )
-                rows = (EXPOSE if self.ranch_first('expose', ticket) else ()) + dispute + (
+                rows = (EXPOSE if self.told_long(i, 'ranch_expose', ticket) else ()) + dispute + (
                     ('A', '少来这套。打一场，输了就老实认账！', 'axiang:cheer xiaomang:sigh lamb:wake'),)
                 if LOST in self.flags:
                     rows = AGAIN if self.flags[LOST] == 'lost' else (AGAIN_LEFT,)+AGAIN[1:]
@@ -316,7 +309,7 @@ class RanchStory:
                         (('阿响', '行行行，去吧去吧，快去快回啊。门真锁着，白跑一趟可别怨我。'),
                          ('B', '我去看看那扇门是不是真的锁了。')))
             else:
-                rows = OFFER if self.ranch_first('offer', ticket) else OFFER_AGAIN
+                rows = OFFER if self.told_long(i, 'ranch_offer', ticket) else OFFER_AGAIN
                 shares = self.ranch_shares(i)
                 price = sum(shares)
                 if price and self.company(i) is not None:
@@ -330,7 +323,12 @@ class RanchStory:
         elif key == EVIDENCE:
             title = '羊铃'
             rows = (('旁白', ROOMS[HUT-OUTDOORS][6]),) + CLUE
-            if ticket != self.ranch_clue:
+            away = self.ranch_follow() is not None and ticket != self.ranch_clue
+            if away and 'told:ranch_clue' not in self.seen[i]:
+                # Amu is out with the friend: the note, and what he said, without him.
+                rows = (rows[0], ('B', '棉花还塞在铃里。纸条是阿牧写的，小卷只是在打盹，外头那个人说的不对。'),
+                        ('A', '阿牧在外头等着呢。走吧。'))
+            elif away or not self.told_long(i, 'ranch_clue', ticket):
                 rows = (('旁白', '阿牧的纸条还塞在羊铃里，怕铃声吵醒小卷。'),
                         ('B', '阿牧在外头等着呢。走吧。') if self.ranch_follow() is not None else
                         ('阿牧', '梳子放好了。走，看看小卷去。'))
@@ -354,11 +352,11 @@ class RanchStory:
         elif key == CALL:
             title, rows = '牧场里的喊声', CALLING
         else:
-            title, rows = '小卷', self.ranch_nap(ticket)
+            title, rows = '小卷', self.ranch_nap(i, ticket)
         return staged_panel(self, i, dict(ticket=ticket, id=key, title=title, buttons=buttons,
                                        form='mareep' if key == SHEEP else '', level=0), rows)
 
-    def ranch_nap(self, ticket):
+    def ranch_nap(self, i, ticket):
         """The lamb asleep, before and after it is back with Amu."""
         rain, when = self.sky in RAIN, self.farm_time()
         if FRAUD not in self.flags:
@@ -367,7 +365,7 @@ class RanchStory:
             shade = '替它挡着雨' if rain else '替它挡着夜里的露水' if when == 'night' else '正好挡住太阳'
             return (('旁白', say('咩利羊趴在草里打盹，尾巴尖轻轻一闪。头顶斜斜地撑着一把小纸伞，{shade}。', shade=shade),
                      'lamb:ear'),)
-        if ticket == self.ranch_tale:
+        if self.told_long(i, 'ranch_parasol', ticket):
             return (('旁白', '小卷睡得正香，尾巴轻轻地抖。那把小纸伞还撑在它头顶。', 'lamb:ear'),
                     ('阿牧', '这把伞不是我的。我去梳毛的时候还没有呢，也不知道是谁给它撑上的。'),
                     ('B', '……那两个人里，有一个好像怕它淋着晒着。'))
@@ -438,7 +436,7 @@ class RanchStory:
         point.update(kind='story', form='', trainer=8,
                      call=FRAUD not in self.flags and
                      (CHOICE not in self.flags or EVIDENCE in self.flags))
-        point['verb'] = '聊两句'
+        point['verb'] = '对话'
         # For the client: what he does while nobody talks to him.
         point['mood'] = ('caught' if FRAUD in self.flags or EVIDENCE in self.flags else
                          'paid' if self.flags.get(CHOICE, 'refused') != 'refused' else

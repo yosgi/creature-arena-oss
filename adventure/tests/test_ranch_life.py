@@ -41,6 +41,11 @@ class RanchLifeTests(unittest.TestCase):
         for seat in (0, 1):
             self.f.act(seat, 'resolve', [self.f.actions(seat)['ticket'], 'continue'])
 
+    def hear(self, key, i=0):
+        """A talk read to its last page."""
+        self.f.act(i, 'heard', self.talk(key, i=i)['ticket'])
+        self.f.panel[:] = [None, None]
+
     def talk(self, key, cmd=None, i=0):
         s = next(p for p in self.f.locations(SPOTS[key]['z']) if p['id'] == key)
         self.f.players[i].update(region=s['z'], pos=center(s['x'], s['y']))
@@ -54,17 +59,22 @@ class RanchLifeTests(unittest.TestCase):
     def test_nobody_tells_the_same_long_story_twice(self):
         for key in (WEAVER, KITE_KID):
             first = self.talk(key)
+            self.close()
+            self.assertEqual(first['dialogue'], self.talk(key)['dialogue'])  # closed at once
+            self.f.act(0, 'heard', self.f.panel[0][1])
             self.f.panel[:] = [None, None]
-            again = self.talk(key, i=1)
+            self.assertEqual(len(first['dialogue']), len(self.talk(key, i=1)['dialogue']))
+            self.f.panel[:] = [None, None]
+            again = self.talk(key)
             self.assertLess(len(again['dialogue']), len(first['dialogue']), key)
             self.assertNotEqual(first['dialogue'][0], again['dialogue'][0])
             self.f.panel[:] = [None, None]
 
     def test_people_are_talked_to(self):
         self.f.seen[0]['wind'] = '胜利'
-        self.assertEqual('聊两句', self.spot('farm_reins')['verb'])
+        self.assertEqual('对话', self.spot('farm_reins')['verb'])
         for key in LOOKS:
-            self.assertEqual('聊两句', self.spot(key)['verb'])
+            self.assertEqual('对话', self.spot(key)['verb'])
 
     def pass_time(self, seconds):
         self.f.now += seconds
@@ -157,6 +167,7 @@ class RanchLifeTests(unittest.TestCase):
         self.assertIsNone(f.notices[0])  # once
         self.reload()
         self.assertEqual(('lamb', None), (self.f.farm_carried(), self.f.flags.get(BLANKET)))
+        self.hear(WEAVER)
         self.assertIn('还抱着', self.talk(WEAVER)['text'])
         self.close()
         self.assertIsNone(self.spot(WOOL[0]))
@@ -324,6 +335,7 @@ class RanchLifeTests(unittest.TestCase):
                 self.f.notices[0] = None
                 self.f.tick(.05)
                 self.assertEqual(whom == 'lamb', bool(self.f.notices[0]))
+            self.hear(WEAVER)
             text = self.talk(WEAVER)['text']
             self.assertIn(words, text)
             self.assertNotIn(wrong, text)
@@ -573,6 +585,9 @@ class RanchLifeTests(unittest.TestCase):
         first = self.talk(SHEPHERD)['text']
         self.assertNotIn('数到一半就停了', first)  # they have not met the dog
         self.close()
+        self.assertEqual(first, self.talk(SHEPHERD)['text'])
+        self.f.act(0, 'heard', self.f.panel[0][1])
+        self.close()
         again = self.talk(SHEPHERD)
         self.assertNotEqual(first, again['text'])
         self.assertLess(len(again['dialogue']), 4)
@@ -614,6 +629,7 @@ class RanchLifeTests(unittest.TestCase):
         self.assertEqual('pidgeot', self.spot(KITE_KID)['bird'])
         self.assertIn('左边袖子', self.talk(KITE_KID)['text'])
         self.assertIn('bird', self.spot(KITE_KID))  # still there while Bean tells
+        self.f.act(0, 'heard', self.f.panel[0][1])
         self.f.act(0, 'dismiss', None)
         self.f.act(1, 'dismiss', None)
         kid = self.spot(KITE_KID)

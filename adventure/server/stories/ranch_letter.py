@@ -196,9 +196,10 @@ class RanchLetter:
             ['bird', say('请{mon}叼着信飞过去', mon=mon)]]
 
     def farm_kid(self, i, ticket):
-        rows, buttons = self.kid_rows(ticket)
+        rows, buttons = self.kid_rows(i, ticket)
         if (KITE in self.flags and not self.egg_seen(BIRD)
-            and (LETTER not in self.flags or REPLY in self.flags and ticket != self.farm_tale)):
+            and (LETTER not in self.flags or REPLY in self.flags and ticket != self.farm_tale
+                 and ticket not in self.tellings)):
             more, ask = self.letter_ways(i)
             if not buttons and ask:
                 more = (('小豆', '我又写了一封！这封写了两页！'),)+more
@@ -208,12 +209,12 @@ class RanchLetter:
             rows, buttons = rows+more, ask+buttons
         return rows, buttons
 
-    def kid_rows(self, ticket):
+    def kid_rows(self, i, ticket):
         how, _ = self.farm_letter()
         if how == 'bird':
             if not self.farm_replied():
                 return (('小豆', '它飞得比风筝还高！！它认得路的，我看出来了！', 'kid:look'),), []
-            if ticket == self.farm_tale:
+            if self.told_long(i, 'farm_reply', ticket):
                 return (('旁白', '奶酪窖门口，它累得睡着了。脚上系着一颗船员的扣子。') if self.letter_sleeper() else
                         ('旁白', '小豆摊开手心，里面有一颗船员的扣子。是送信的伙伴带回来的。'),
                         ('小豆', '是爸爸的！！他左边袖子老是少一颗！！', 'kid:jump')), []
@@ -233,7 +234,7 @@ class RanchLetter:
             return (('小豆', '我的风筝！你们在哪儿找到的？', 'kid:jump'), ('A', '东南边的树上。信也在，一个字都没湿。'),
                     ('小豆', '线太短了，它飞不到海上。你们说，怎么才能让爸爸看见呀？', 'kid:look')), [
                         ['fly', '接上长线，放得高高的'], ['mail', '把信交给灯塔的乔叔']]
-        if not self.ranch_first(KITE_KID, ticket):
+        if not self.told_long(i, KITE_KID, ticket):
             return (('小豆', '伞我还打着呢！找到了吗？' if ranch_lines.rains(self) else '找到了吗？我没睡，我在等！'
                      if self.farm_time() == 'night' else '找到了吗？', 'kid:jump'),
                     ('小豆', '蓝色的，尾巴上绑着信！往东南边飞走了，就是那边！', 'kid:point')), []

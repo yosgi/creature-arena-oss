@@ -47,7 +47,7 @@ class RanchStoryTest(unittest.TestCase):
         panel = point or self.field.actions(seat)
         self.field.act(seat, 'resolve', [panel['ticket'], command])
 
-    def inspect_bell(self, seat):
+    def inspect_bell(self, seat, end=True):
         field = self.field
         x, y = MAPS[HUT]['inspect']
         field.players[seat].update(region=HUT, pos=center(x, y+2))
@@ -56,7 +56,11 @@ class RanchStoryTest(unittest.TestCase):
             field.tick(.05)
             if field.panel[seat]:
                 break
-        self.assertEqual(field.actions(seat)['id'], EVIDENCE)
+        point = field.actions(seat)
+        self.assertEqual(point['id'], EVIDENCE)
+        self.bell = [row['text'] for row in point['dialogue']]
+        if end:
+            field.act(seat, 'heard', point['ticket'])
         field.act(seat, 'dismiss', None)
 
     def restore(self):
@@ -86,21 +90,58 @@ class RanchStoryTest(unittest.TestCase):
             field.players[1-host]['pos'] = center(34, 30)
             self.assertEqual(said, self.speakers(host))
 
-    def test_whoever_comes_back_hears_the_short_of_it(self):
+    def away(self, seat):
+        """Closes what is open and sends this trainer to another map."""
+        self.field.panel[:] = [None, None]
+        self.field.tick(.05)
+        self.field.players[seat].update(region=Z('tide_town'), pos=center(20, 20))
+
+    def told(self, seat, end=True):
+        """What A'Xiang says to this trainer alone, read to the last page or closed at once."""
+        self.away(1-seat)
+        point = self.talk(seat)
+        if end:
+            self.field.act(seat, 'heard', point['ticket'])
+        self.assertEqual(point['dialogue'], self.field.actions(seat)['dialogue'])  # stays while open
+        self.field.act(seat, 'dismiss', point['ticket'])
+        return [row['text'] for row in point['dialogue']], [b[0] for b in point['buttons']]
+
+    def test_each_trainer_hears_a_long_talk_to_its_end_once(self):
         field = self.start()
-        first = self.talk(0)
-        field.panel[:] = [None, None]
-        again = self.talk(1)
-        self.assertLess(len(again['dialogue']), len(first['dialogue']))
-        self.assertEqual([b[0] for b in first['buttons']], [b[0] for b in again['buttons']])
-        self.choose(1, 'refuse')
+        whole = self.told(0, end=False)
+        self.assertEqual(whole, self.told(0))  # closed at once is not heard
+        short = self.told(0)
+        self.assertLess(len(short[0]), len(whole[0]))
+        self.assertEqual(whole[1], short[1])
+        self.assertEqual(whole, self.told(1))  # the friend was not there
+        self.choose(1, 'refuse', self.talk(1))
         field.panel[:] = [None, None]
         self.inspect_bell(0)
-        first = self.talk(0)
-        field.panel[:] = [None, None]
-        again = self.talk(1)
-        self.assertLess(len(again['dialogue']), len(first['dialogue']))
-        self.assertIn('fight', [b[0] for b in again['buttons']])
+        for seat in (0, 1):
+            for end in (False, True):
+                self.assertTrue(any('起来吃草' in text for text in self.told(seat, end)[0]))
+            again, buttons = self.told(seat)
+            self.assertFalse(any('起来吃草' in text for text in again))
+            self.assertIn('fight', buttons)
+        field = self.restore()
+        self.assertFalse(any('起来吃草' in text for text in self.told(1)[0]))
+        field.seen[1].pop('told:ranch_expose')  # a save from before knows nothing about it
+        self.assertTrue(any('起来吃草' in text for text in self.told(1)[0]))
+
+    def test_the_clue_of_the_bell_is_told_to_the_end_too(self):
+        field = self.start()
+        self.choose(0, 'refuse', self.talk(0))
+        for seat, end, clue in ((0, False, True), (0, True, True), (0, True, False), (1, True, True), (1, True, False)):
+            self.away(1-seat)
+            self.inspect_bell(seat, end)
+            self.assertEqual(clue, any('是我。我刚给小卷梳完毛' in text for text in self.bell), (seat, end))
+        # Amu is out with the friend: he says nothing in the hut, what he found out is told all the same.
+        field.seen[1].pop('told:ranch_clue')
+        self.away(1)
+        field.players[0].update(region=RANCH, pos=center(34, 30))
+        self.inspect_bell(1)
+        self.assertTrue(any('纸条是阿牧写的' in text for text in self.bell))
+        self.assertNotIn('told:ranch_clue', field.seen[1])
 
     def test_other_seat_can_investigate_and_win_and_each_gets_their_share_back(self):
         field = self.start()
@@ -352,6 +393,7 @@ class RanchStoryTest(unittest.TestCase):
             for _ in range(30):
                 field.tick(.05)
             said.append(field.actions(0))
+            field.act(0, 'heard', said[-1]['ticket'])
             field.act(0, 'dismiss', None)
         self.assertEqual(6, len(said[0]['dialogue']))
         self.assertLess(len(said[1]['dialogue']), 3)
@@ -396,6 +438,7 @@ class RanchStoryTest(unittest.TestCase):
             for _ in range(4):
                 field.inspect(0, SHEEP)
                 text = field.actions(0)['text']
+                field.act(0, 'heard', field.panel[0][1])
                 field.act(0, 'dismiss', None)
                 self.assertNotEqual(before.splitlines()[-1], text.splitlines()[-1])
                 self.assertNotIn('又睡着了。你看', text)
@@ -410,6 +453,10 @@ class RanchStoryTest(unittest.TestCase):
         first = field.actions(0)['text']
         self.assertIn('纸伞', first)
         self.assertEqual(first, field.actions(0)['text'])
+        field.act(0, 'dismiss', None)
+        field.inspect(0, SHEEP)
+        self.assertEqual(first, field.actions(0)['text'])  # closed at once is not heard
+        field.act(0, 'heard', field.panel[0][1])
         field.act(0, 'dismiss', None)
         field.inspect(0, SHEEP)
         self.assertNotIn('纸伞', field.actions(0)['text'])

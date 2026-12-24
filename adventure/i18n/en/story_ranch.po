@@ -225,15 +225,21 @@ msgstr "Give him all you have: {price} {price|coin|coins}"
 msgid "先去牧人小屋看看"
 msgstr "Check the Shepherd's Hut first"
 
-#. said by 旁白
+#. said by B
 #: server/stories/ranch.py
-msgid "阿牧的纸条还塞在羊铃里，怕铃声吵醒小卷。"
-msgstr "Shep's note is still tucked in the bell, so that it won't wake Curly."
+msgid "棉花还塞在铃里。纸条是阿牧写的，小卷只是在打盹，外头那个人说的不对。"
+msgstr "There's still cotton in the bell. Shep wrote the note. Curly is only napping, and that man outside has it wrong."
 
+#. said by A
 #. said by B
 #: server/stories/ranch.py
 msgid "阿牧在外头等着呢。走吧。"
 msgstr "Shep's waiting outside. Let's go."
+
+#. said by 旁白
+#: server/stories/ranch.py
+msgid "阿牧的纸条还塞在羊铃里，怕铃声吵醒小卷。"
+msgstr "Shep's note is still tucked in the bell, so that it won't wake Curly."
 
 #. said by 阿牧
 #: server/stories/ranch.py
