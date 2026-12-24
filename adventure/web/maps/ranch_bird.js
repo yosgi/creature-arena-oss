@@ -1,7 +1,7 @@
 // Easter egg 4, a partner carries Xiaodou's letter to the sea (stories/ranch_eggs.py): the letter from
 // hand to beak, the flight, and the view that goes along. ranch_people.js calls all of it.
 import { mouth } from '../world/mouth.js'
-import { within } from '../gestures.js'
+import { brim, wave, within } from '../gestures.js'
 import { personScale } from '../world/place_size.js'
 
 const { abs, atan2, cos, max, min, PI, round, sin } = Math
@@ -128,9 +128,7 @@ function clouds(art, c, objects, s, [x, y], t) {
 // The child waves while it circles, then holds a hand to the brim of the hat and looks after it.
 function watching(kid, s, t) {
   if (kid.walk) return
-  const d = kid.face % 4 && kid.face < 4 ? -1 : 1, swing = sin(t * 10)
-  if (s < ROUND - .2) hold(kid, d * (10 + 2.6 * swing), -20 + abs(swing) * 1.5)
-  else if (s < OVER - .3) hold(kid, d * 8, -16)
+  if (s < OVER - .3) kid.hands = (s < ROUND - .2 ? wave(kid.face, t) : brim(kid.face)).hands
 }
 
 // ---- The view ----

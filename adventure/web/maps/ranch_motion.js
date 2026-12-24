@@ -242,7 +242,7 @@ export const hands = {
     return { lean: [d * a * .3, 0], hands: [on(.54), on(.3)], under() { art.line(x0, y - 11, x1, y - 2, '#4b3328', 3); art.line(x0, y - 11, x1, y - 2, '#c79a66', 1.4); art.line(x1 - d * 2, y - 5, x1 + d * 2, y + 1, '#4b3328', 3) } }
   },
   // At the very edge, a hand over the eyes.
-  ranch_view: (E, x, y) => ({ hands: [[x - 8, y - 16], null] }),
+  ranch_view: (E, x, y) => ({ hands: [[x - 10, y - 17], null] }),
   ranch_boots: (E, x, y, s, side) => { const d = way(side), a = s < 1.3 ? Math.sin(s * 22) * 1.5 : 0; return { hands: [[x + d * 10, y - 6 + a], null] } },
   // Loose stalks are gathered, the twine goes round twice, and the sheaf joins the others.
   ranch_reeds: ({ art }, x, y, s, side) => {

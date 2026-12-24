@@ -327,11 +327,11 @@ export function walkStrip(id, face, anim = 'Walk', shiny = false) {
   }
   return { canvas, w: cell, h, n, tall: src.bounds.height }
 }
-export function previewTrainer(canvas, id, step = null, face = 0, scale = 2) {
+export function previewTrainer(canvas, id, step = null, face = 0, scale = 2, hands = null) {
   const g = canvas.getContext('2d')
   g.imageSmoothingEnabled = false
   g.clearRect(0, 0, canvas.width, canvas.height)
-  trainerSprite(g, id, canvas.width/2, canvas.height-2*scale, face, step, 0, scale)
+  trainerSprite(g, id, canvas.width/2, canvas.height-2*scale, face, step, 0, scale, null, hands)
 }
 
 export function portrait(canvas, id, mon = false) {

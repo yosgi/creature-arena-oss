@@ -238,16 +238,18 @@ function hold(p, s, cells, x, y, back) {
   cells.push(...box(x, y, 2, 2, (u, v) => v || back ? shade(glove, -.14) : glove))
   p.part(cells, s.line)
 }
-// An arm that reaches for something: the same two pixels wide, bent at the elbow. A hand above the
-// shoulder goes past the face, never across it: first out, then up.
+// An arm that reaches for something: the same two pixels wide, bent at the elbow. Towards a hand
+// above the shoulder it rises slantwise, a little steeper from the elbow on, past the face.
 function reachArm(p, s, [x0, y0], [x1, y1], back = false) {
   const [dark, mid, light] = s.bareArms ? [shade(s.skin, -.2), shade(s.skin, -.12), s.skin] : s.top, cells = [], up = y1 < y0
-  const elbow = up ? [x1, y0 + 1] : [lerp(x0, x1, .5), Math.min(26, Math.max(y0, y1) + 1)]
+  const elbow = up ? [lerp(x0, x1, .6), lerp(y0, y1, .35)] : [lerp(x0, x1, .5), Math.min(26, Math.max(y0, y1) + 1)]
   const joint = (x, y, q) => cells.push(...box(x, y, 2, 2, (u, v) => back ? dark : u + v === 0 || !q && !v ? light : u + v === 2 ? dark : mid))
   for (const [[a, b], [c, d]] of [[[x0, y0], elbow], [elbow, [x1, y1]]]) {
     const n = Math.max(1, Math.abs(c - a), Math.abs(d - b))
     for (let k = 0; k < n; k++) joint(lerp(a, c, k / n), lerp(b, d, k / n), Math.abs(d - b) > Math.abs(c - a))
   }
+  // The cuff keeps sleeve and hand apart.
+  if (up && !s.bareArms) cells.push(...box(x1, y1 + 2, 2, 1, dark))
   if (s.wideSleeves) for (const [x, y] of [[x1 - (x1 > x0 ? 1 : -1), y1 + (up ? 3 : 0)]]) cells.push(...box(x, y, 2, 2, s.wideSleeves))
   hold(p, s, cells, x1, y1, back)
 }
@@ -292,6 +294,9 @@ function frame(spec, direction, walking, n, reach = null, low = null) {
   const lifted = low ? false : walking ? n % 3 === 1 : n === 2 || n === 3, bob = lifted ? -1 : 0, step = walking ? STEP[n] : 0
   const hand = who => { if (reach?.[who]) return [reach[who][0], reach[who][1] - down]; const [x, y] = handAt(direction === LEFT ? RIGHT : direction, walking, n, who); return [x - 8, y] }
   const limb = (from, who, back) => (reach?.[who] ? reachArm : arm)(p, s, from, hand(who), back)
+  // A hand beside the head lies over the hair, so that arm is painted after the head; from the side
+  // it is raised beyond the face, which stays free.
+  const raised = who => reach?.[who] && hand(who)[1] < 19
   const top = 9 + bob + bow, sway = walking ? [0, 1, 2, 1, 0, 1][n] : [0, 0, 1, 1, 0, 0][n]
   const air = walking ? +(n % 3 !== 0) : 0
   const [d, m, l] = s.top, dress = s.skirt
@@ -379,22 +384,26 @@ function frame(spec, direction, walking, n, reach = null, low = null) {
   if (view === 'side') {
     const near = -step, far = step
     if (low) lap(p, s, view, low, true); else leg(p, s, -1 + far, 0, far * 2, 3, true)
-    limb([1, 22 + bob], 'left', true)
+    limb([reach?.left ? 3 : 1, 22 + bob], 'left', true)
     if (!low) leg(p, s, -2 + near, lifted && walking ? 1 : 0, near * 2)
     tail(); body(6); if (low) lap(p, s, view, low)
     hem(skirt); hem(gown)
+    if (raised('right')) limb([3, 22 + bob], 'right')
     head(p, s, view, top, air, !!bow); wrap()
-    limb([-1, 22 + bob], 'right'); mantle(); pauldron(-3)
+    if (!raised('right')) limb([-1, 22 + bob], 'right')
+    mantle(); pauldron(-3)
   } else {
     if (!low) { leg(p, s, -3, step > 0 && lifted ? 1 : 0, 0); leg(p, s, 1, step < 0 && lifted ? 1 : 0, 0) }
     const [a, b] = view === 'front' ? ['right', 'left'] : ['left', 'right']
     body(6)
     if (low) { lap(p, s, view, low); hem(skirt); hem(gown) }
-    limb([-5, 22 + bob], a); limb([3, 22 + bob], b)
+    const both = up => { for (const [x, who] of [[-5, a], [3, b]]) if (!!raised(who) === up) limb([x, 22 + bob], who) }
+    both(false)
     if (!low) { skirt(); gown() }
     mantle(); pauldron(-7); pauldron(3)
     if (view === 'back') wrap()
     head(p, s, view, top, air, !!bow)
+    both(true)
     if (view === 'front') {
       wrap()
       // A hand swung to the front covers the scarf.

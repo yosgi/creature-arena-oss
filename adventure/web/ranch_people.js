@@ -7,7 +7,7 @@ import * as bird from './maps/ranch_bird.js'
 import { page } from './maps/ranch_eggs.js'
 import { passing } from './maps/ranch_flock.js'
 import { LAY, SETTLED, carrying, kneeling, laying, layingHands, lowering, snuggle } from './ranch_blanket.js'
-import { within } from './gestures.js'
+import { cheer, wave, within } from './gestures.js'
 import * as labels from './world/labels.js'
 import { onTop } from './world/on_top.js'
 import { watcher } from './world/watcher.js'
@@ -72,10 +72,8 @@ function person(art, c, look, u, v, face, t, { pose = null, age = 9, step = null
     art.oval(u, v, 8, 2.6, '#14263455')
     c.save(); c.beginPath(); c.rect(u - 30, v - 60, 60, 60); c.clip()
     art.hero(look, x, y + sink, face, null, scale); c.restore()
-  } else art.hero(look, x, y, face, step, scale, hands)
+  } else art.hero(look, x, y, face, step, scale, hands || (pose === 'wave' ? wave(face, t) : pose === 'cheer' || pose === 'jump' ? cheer(face, t) : {}).hands)
   const top = y + sink - 14 * scale
-  if (pose === 'wave') limb(art, x + 6, top, x + 11 + sin(t * 9) * 4, top - 12, sleeve)
-  if (pose === 'cheer' || pose === 'jump') for (const s of [-1, 1]) limb(art, x + s * 6, top, x + s * (10 + sin(t * 9) * 3), top - 12, sleeve)
   if (pose === 'show') limb(art, x + 5, top, x + 14, top + 2 + sin(t * 4), sleeve)
   if (pose === 'point') limb(art, x + 4, top, x + 14, top + 5, sleeve)
   if (pose === 'beg') { const k = sin(t * 8) * 1.6; for (const s of [-1, 1]) limb(art, x + s * 6, top + 1, x + s * 1.4, top + 3 + k, sleeve) }
