@@ -225,7 +225,7 @@ export function draw(art, c, s, o) {
     if (row && pos[i]) ball(art, c, ids, row, pos[i], pos[1 - i] && pos[1 - i][0] > pos[i][0] ? -1 : 1, rolled, t)
   }
   const said = during('murmur' + o.me, eggs.murmur, t)
-  if (eggs.murmur) bubble(c, eggs.murmur[0], eggs.murmur[1] - 35, eggs.murmur[2], 0, view, size, said, PAPER)
+  if (eggs.murmur) bubble(c, eggs.murmur[0], eggs.murmur[1] - 35, eggs.murmur[2], 0, view, size, said, PAPER, eggs.murmur[1])
   if (!scene) return
   const spots = {}
   for (const [name, a] of Object.entries(scene.cast)) {
@@ -241,7 +241,7 @@ export function draw(art, c, s, o) {
     if (!who) { caption(c, text, scene, view, size, since('say' + id, t)); continue }
     if (!at) continue
     const other = talking.find(p => p !== at && Math.abs(p[0] - at[0]) < 150 && Math.abs(p[1] - at[1]) < 50)
-    bubble(c, at[0], at[1] - at[2], text, !other ? 0 : at[0] < other[0] ? -1 : 1, view, size, since('say' + id, t), PAPER)
+    bubble(c, at[0], at[1] - at[2], text, !other ? 0 : at[0] < other[0] ? -1 : 1, view, size, since('say' + id, t), PAPER, at[1])
   }
 }
 // The usual "!" flashes like an alarm; here it is the calm one.
