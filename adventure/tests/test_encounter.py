@@ -8,6 +8,7 @@ from battle.bridge import PROJECT
 from battle.encounter import member, reward
 from creatures.field_data import FAMILY, FORMS, LINES, START_STAGE
 from creatures.growth import requirements
+from real_battle import started
 from rooms.room import Room
 from world.regions import HOME
 
@@ -135,7 +136,7 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         match,seat=self.room.match(1)
         self.assertGreater(match.spec['field'][0]['mult'],1.25)
         self.play(1,'load')
-        await f.advance(1)
+        await started(self,f,1,match)
         frame=match.frame(seat)
         self.assertIsNotNone(frame)
         # Someone fighting alone has a hand too: cards and energy are drawn beside the enlarged
@@ -155,7 +156,7 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         self.play(1,'challenge',self.ident)
         match,seat=self.room.match(1)
         self.play(1,'load')
-        await f.advance(1)
+        await started(self,f,1,match)
         frame=match.frame(seat)
         unit=frame['state']['units']['player_0']
         self.assertEqual(unit['evolution_stage'],3)

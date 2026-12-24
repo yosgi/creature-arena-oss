@@ -7,6 +7,7 @@ from battle.encounter import curve, member
 from battle.trials import Trial
 from creatures.field_data import LINES
 from field.wild import Field
+from real_battle import started
 from stories import registry  # noqa: F401  (registers the places of the stories)
 from world.places import SPOTS
 from world.regions import HOME
@@ -142,6 +143,7 @@ class Referee(unittest.IsolatedAsyncioTestCase):
         fight.game.assist = [False, offline]
         events = []
         try:
+            await started(self, field, 0, fight.game)
             for _ in range(900):
                 await field.advance(0)
                 frame = fight.game.frame(0)

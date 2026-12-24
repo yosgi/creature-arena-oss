@@ -1299,6 +1299,10 @@ msgstr "E / Q / F / R Play cards"
 msgid "空格 绝招"
 msgstr "Space Ultimate"
 
+#: web/game/battle_start.js
+msgid "比平时慢一些，再等等就好。"
+msgstr "Taking a little longer than usual. Hang on."
+
 #: web/game/companions.js
 msgid "冒险纪念册"
 msgstr "Adventure album"
