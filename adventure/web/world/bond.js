@@ -45,24 +45,26 @@ function age(key, t) {
   return t - seen.get(key)
 }
 // side: -1 the box lies to the left of the tail, 1 to the right, 0 in the middle, so that the
-// bubbles of two trainers beside each other never overlap.
-export function placeBubble(x, y, w, h, side, view) {
-  const lean = side < 0 ? w - 13 : side > 0 ? 13 : w / 2
-  return [clamp(x - lean, view.x + 4, Math.max(view.x + 4, view.x + view.w - w - 4)), Math.max(view.y + 4, y - h - 6)]
+// bubbles of two trainers beside each other never overlap. feet: where the speaker stands; when
+// there is no room above their head, the bubble goes below them and a third value is true.
+export function placeBubble(x, y, w, h, side, view, feet) {
+  const lean = side < 0 ? w - 13 : side > 0 ? 13 : w / 2, left = clamp(x - lean, view.x + 4, Math.max(view.x + 4, view.x + view.w - w - 4))
+  const below = feet !== undefined && y - h - 6 < view.y + 4 && feet + h + 14 < view.y + view.h
+  return below ? [left, feet + 10, true] : [left, Math.max(view.y + 4, y - h - 6)]
 }
-export function bubble(c, x, y, text, side, view, size, since, tint) {
+export function bubble(c, x, y, text, side, view, size, since, tint, feet) {
   const { rows, w: wide } = rowsOf(c, text, size, size * (WIDE.test(text) ? 11.5 : 16))
   const step = Math.round(size * 1.35), w = Math.ceil(wide) + 14, h = rows.length * step + 8
-  const [left, top] = placeBubble(x, y, w, h, side, view)
+  const [left, top, below] = placeBubble(x, y, w, h, side, view, feet), edge = below ? top : top + h, d = below ? -1 : 1
   const tail = clamp(x, left + 9, left + w - 9), k = clamp(since / .14, 0, 1), pop = .7 + .3 * k + .06 * Math.sin(k * Math.PI)
   c.save()
-  if (k < 1) { c.globalAlpha *= k; c.translate(tail, top + h); c.scale(pop, pop); c.translate(-tail, -top - h) }
+  if (k < 1) { c.globalAlpha *= k; c.translate(tail, edge); c.scale(pop, pop); c.translate(-tail, -edge) }
   c.fillStyle = INK
   c.beginPath(); c.roundRect(left - 1.3, top - 1.3, w + 2.6, h + 2.6, 7); c.fill()
-  c.beginPath(); c.moveTo(tail - 6, top + h); c.lineTo(tail + 6, top + h); c.lineTo(tail, top + h + 7.5); c.fill()
+  c.beginPath(); c.moveTo(tail - 6, edge); c.lineTo(tail + 6, edge); c.lineTo(tail, edge + d * 7.5); c.fill()
   c.fillStyle = tint
   c.beginPath(); c.roundRect(left, top, w, h, 6); c.fill()
-  c.beginPath(); c.moveTo(tail - 4, top + h - 1); c.lineTo(tail + 4, top + h - 1); c.lineTo(tail, top + h + 5); c.fill()
+  c.beginPath(); c.moveTo(tail - 4, edge - d); c.lineTo(tail + 4, edge - d); c.lineTo(tail, edge + d * 5); c.fill()
   c.fillStyle = INK
   c.font = '600 ' + size + 'px system-ui'
   c.textAlign = 'left'

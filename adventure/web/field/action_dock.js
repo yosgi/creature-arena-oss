@@ -59,10 +59,8 @@ export function layoutActions(s,me,x,y,dist,down,empty) {
   actionPrev=r.primary
   const rides=fishing?[]:mounts.pickRide(r,mounts.offers(index,a),interactPick?.kind,!!(r.primary||target))
   mateNow=fishing?null:pickMate(r,{b:a.trip?.bond,me,name:peer?.name||tr('好友'),moving:s.players[me].moving||peer?.moving,busy:!!target||!!a.joinWild||storyActive()||!!a.trip?.eggs?.hint?.[me]||!!a.trip?.eggs?.scene})
-  // A partner further back in the party wants to come out for something here (stories/eggs.py). It
-  // takes the small key from everything but a wild creature.
   const ball=a.trip?.eggs?.ball?.[me]
-  if(ball && !fishing && !storyActive() && r.chip!=='throw' && r.chip!=='challenge') r.chip='ball'
+  actions.ballChip(r,{ball,quiet:fishing||storyActive()})
   actionNow=r
   for(const [act,id] of Object.entries(ACTION_IDS)) {
     const el=$(id), slot=r.primary===act?'primary':r.chip===act?'chip':''
