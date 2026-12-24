@@ -30,7 +30,7 @@ class DaylightTests(unittest.TestCase):
         dawn, noon, gold, rose, night = self.node('''
 console.log(JSON.stringify([6,12,17,18.2,23].map(h=>{const m=D.moodAt(h*60);return {...m,plain:D.plain(m)}})))''')
         self.assertTrue(noon['plain'])
-        self.assertEqual([1, 1, 1], noon['land'])
+        self.assertEqual([[1, 1, 1], [0, 0, 0]], [noon['land'], noon['moon']])
         for m in (dawn, gold, rose, night):
             self.assertFalse(m['plain'])
         # Dawn is cool, the evening first golden and then rosy, the night blue.
@@ -39,6 +39,11 @@ console.log(JSON.stringify([6,12,17,18.2,23].map(h=>{const m=D.moodAt(h*60);retu
         self.assertGreater(gold['land'][1], gold['land'][2])
         self.assertGreater(rose['land'][2], rose['land'][1])
         self.assertGreater(night['land'][2], 1.5*night['land'][1])
+        # Yellow sand and brown roads are blue in the moonlight too, not grey or green.
+        for r, g, b in ((239, 208, 139), (205, 165, 105)):
+            red, green, blue = [255-(255-c*m)*(1-moon/255) for c, m, moon in zip((r, g, b), night['land'], night['moon'])]
+            self.assertGreater(blue, green*1.12)
+            self.assertGreater(blue, red*1.2)
         # Long shadows fall to the other side in the morning, and there are none at noon or night.
         self.assertTrue(dawn['morning'] and dawn['shade'] > .1 and not gold['morning'] and gold['shade'] > .2)
         self.assertEqual([0, 0], [noon['shade'], night['shade']])
@@ -47,7 +52,7 @@ console.log(JSON.stringify([6,12,17,18.2,23].map(h=>{const m=D.moodAt(h*60);retu
 
     def test_nothing_jumps_within_a_day(self):
         worst = self.node('''
-const flat=m=>[...m.land,...m.water,...['shine','band','sun'].flatMap(k=>[m[k][3],...m[k].slice(0,3).map(v=>v/255*m[k][3])]),m.shade]
+const flat=m=>[...m.moon.map(v=>v/255),...m.land,...m.water,...['shine','band','sun'].flatMap(k=>[m[k][3],...m[k].slice(0,3).map(v=>v/255*m[k][3])]),m.shade]
 let worst=0
 for(const o of [{}, {clear:0}, {rain:1,clear:0}, {look:{lava:true}}, {look:{particles:'snow'}}, {look:{fog:true}}, {look:{roof:true}}, {indoor:true}, {sky:{k:.5,twilight:1,night:.24}}]) {
   let last=null
@@ -67,7 +72,7 @@ const lin=v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4, lum=c=>.2126*lin(c[
 const ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)}
 let light=9,skin=9,name=9
 for(const o of [{}, {clear:0,rain:1}, {look:{lava:true}}, {look:{particles:'snow'}}, {look:{fog:true},clear:.4}, {look:{roof:true}}, {indoor:true}])
-  for(let t=0;t<1440;t+=5){const m=D.moodAt(t,D.blank(),o).land, seen=c=>c.map((v,i)=>v*m[i])
+  for(let t=0;t<1440;t+=5){const {land:m,moon}=D.moodAt(t,D.blank(),o), seen=c=>c.map((v,i)=>255-(255-v*m[i])*(1-moon[i]/255))
     light=Math.min(light,m[0]*.3+m[1]*.59+m[2]*.11); skin=Math.min(skin,ratio(seen([236,188,150]),seen([38,28,40]))); name=Math.min(name,ratio(seen([255,229,138]),seen([19,45,55])))}
 console.log(JSON.stringify({light,skin,name}))''')
         self.assertGreater(low['light'], .38)

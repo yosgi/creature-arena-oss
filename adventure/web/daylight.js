@@ -19,8 +19,10 @@ export function skyAt(minutes) {
 
 // land and water: the picture is multiplied by this colour. shine and band: sky colour added on
 // water, all over and in the path of the sun. sun: glow from the side of the low sun. shade: strength
-// of the long shadows. Strengths are the fourth number.
-export const NIGHT = { land: [.42, .54, .88], water: [.27, .43, .68], shine: [90, 130, 190, .07], band: [170, 200, 255, .1], sun: [90, 110, 200, 0], shade: 0 }
+// of the long shadows. Strengths are the fourth number. moon: blue haze added to everything, since
+// yellow sand and brown roads multiplied by blue would be grey.
+export const NIGHT = { land: [.425, .515, .9], water: [.27, .43, .68], shine: [90, 130, 190, .07], band: [170, 200, 255, .1], sun: [90, 110, 200, 0], shade: 0, moon: [4, 10, 40] }
+const DARK = [0, 0, 0]
 const DAY = { land: [1, 1, 1], water: [1, 1, 1], shine: [255, 220, 170, 0], band: [255, 236, 190, 0], sun: [255, 214, 140, 0], shade: 0 }
 export const ROSE = { land: [.95, .7, .73], water: [.78, .52, .7], shine: [255, 106, 128, .36], band: [255, 158, 104, .5], sun: [255, 120, 112, .24], shade: .3 }
 const KEYS = [
@@ -36,9 +38,10 @@ const KEYS = [
   [19.8, NIGHT], [24, NIGHT],
 ]
 const FIELDS = ['land', 'water', 'shine', 'band', 'sun']
-export const blank = () => ({ land: [1, 1, 1], water: [1, 1, 1], shine: [0, 0, 0, 0], band: [0, 0, 0, 0], sun: [0, 0, 0, 0], shade: 0, morning: false, night: 0 })
+export const blank = () => ({ land: [1, 1, 1], water: [1, 1, 1], shine: [0, 0, 0, 0], band: [0, 0, 0, 0], sun: [0, 0, 0, 0], shade: 0, moon: [0, 0, 0], morning: false, night: 0 })
 function blend(out, a, b, k) {
   for (const f of FIELDS) for (let i = 0; i < out[f].length; i++) out[f][i] = mix(a[f][i], b[f][i], k)
+  for (let i = 0; i < 3; i++) out.moon[i] = mix((a.moon || DARK)[i], (b.moon || DARK)[i], k)
   out.shade = mix(a.shade, b.shade, k)
   return out
 }
@@ -81,13 +84,14 @@ export function moodAt(minutes, out = blank(), { sky = null, clear = 1, rain = 0
   }
   out.sun[3] *= fair; out.shade *= fair
   out.shine[3] *= .35 + .65 * fair; out.band[3] *= fair
-  if (rain > 0) for (const f of ['land', 'water']) { out[f][0] *= 1 - .13 * rain; out[f][1] *= 1 - .09 * rain; out[f][2] *= 1 - .05 * rain }
+  if (rain > 0) for (const f of ['land', 'water']) { out[f][0] *= 1 - .11 * rain; out[f][1] *= 1 - .08 * rain; out[f][2] *= 1 - .05 * rain }
   if (look?.lava) {
     // Molten rock shines by itself, and by night its red lies on the land.
     const k = out.night
     out.land[0] = mix(out.land[0], .66, k); out.land[1] = mix(out.land[1], .43, k); out.land[2] = mix(out.land[2], .6, k)
     for (let i = 0; i < 3; i++) out.water[i] = mix(1, [1, .86, .8][i], k)
     out.shine[3] = out.band[3] = 0
+    out.moon.fill(0)
   } else if (look?.particles === 'snow') {
     // Snow throws the moonlight back.
     for (let i = 0; i < 3; i++) out.land[i] = mix(out.land[i], [.5, .62, .94][i], out.night * .8)

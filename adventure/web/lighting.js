@@ -108,8 +108,8 @@ export function createLighting(low = () => false) {
   const mood = blank()
   let part = null, p = null
   // One pair of small maps for each camera. They are a little larger than the view and are painted
-  // anew only every fourth frame, every second while the camera moves, or when it leaves them: light changes slowly, and on most
-  // devices these canvases cost more than the two large pictures made from them.
+  // anew only every fourth frame, every second while the camera moves, or when it leaves them: light
+  // changes slowly, and on most devices these canvases cost more than the two large pictures.
   const cameras = new Map()
   function mapsFor(slot, w, h) {
     let k = cameras.get(slot)
@@ -176,13 +176,14 @@ export function createLighting(low = () => false) {
         // A little flat, since the light lies on the ground.
         m.drawImage(pool(L.color || '#ffb947'), (L.x - ox - r) / scale, (L.y - oy - r * .84) / scale, r * 2 / scale, r * 1.68 / scale)
       })
-      // Everything that shines goes into a second small map, black where nothing is added.
+      // Everything that shines goes into a second small map, black where nothing is added but moonlight.
       g.globalAlpha = 1
       g.globalCompositeOperation = 'copy'
-      g.fillStyle = '#000'
+      const [mr, mg, mb] = mood.moon
+      g.fillStyle = `rgb(${mr | 0},${mg | 0},${mb | 0})`
       g.fillRect(0, 0, lw, lh)
       g.globalCompositeOperation = 'lighter'
-      k.shines = false
+      k.shines = mb >= 1
       if (mood.sun[3] > .004) {
         const [from, to] = mood.morning ? [ex + vw, ex + vw * .1] : [ex, ex + vw * .9], [red, green, blue, a] = mood.sun, c = `rgba(${red | 0},${green | 0},${blue | 0},`
         const q = g.createLinearGradient(from, ey, to, ey + vh * .55)
