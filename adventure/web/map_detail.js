@@ -112,7 +112,6 @@ export const GROUND = {
   rails(r, x, y) { for (let k = 0; k < 3; k++) { r(x + 1 + k * 8, y + 3, 4, 19, '#5a4038'); r(x + 1 + k * 8, y + 3, 1, 19, '#8a6450') } for (const b of [7, 17]) { r(x, y + b, 24, 1, '#c8ccd6'); r(x, y + b + 1, 24, 1, '#7a7f8c'); r(x, y + b + 2, 24, 1, '#3a3644') } },
 }
 Object.assign(GROUND, all('ground'))
-const OVER_WATER = new Set(Object.values(MAPS).flatMap(m => m.overWater || []))
 const OVER_ROAD = new Set(['planks', 'rails', ...Object.values(MAPS).flatMap(m => m.overRoad || [])])
 // Added on top of a baked terrain chunk, called once per tile.
 export function ground(art, look, rows, i, j, x, y, noise) {
@@ -120,7 +119,7 @@ export function ground(art, look, rows, i, j, x, y, noise) {
   const land = '.,=#'.includes(kind)
   if (!look.decals) return   // # is a tile with an object on it; the ground below is still ground
   for (const [name, x0, y0, x1, y1, v] of look.decals) {
-    if (i < x0 || i > x1 || j < y0 || j > y1 || kind === '=' && !OVER_ROAD.has(name) || !land && !OVER_WATER.has(name)) continue
+    if (i < x0 || i > x1 || j < y0 || j > y1 || kind === '=' && !OVER_ROAD.has(name) || !land) continue
     // k thins the pattern towards the edges so no rectangle shows.
     const k = 1 - clamp(Math.hypot((i - (x0 + x1) / 2) / Math.max(1, (x1 - x0 + 1) / 2), (j - (y0 + y1) / 2) / Math.max(1, (y1 - y0 + 1) / 2)) - .35, 0, .9)
     GROUND[name]?.(art.rect, x, y, { x: i, y: j, x0, y0, x1, y1, v, k, rows, n: n => noise(n * 7 + 301 + name.length * 13) })

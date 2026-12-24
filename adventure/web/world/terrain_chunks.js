@@ -3,7 +3,8 @@
 import * as north from '../north.js'
 import * as detail from '../map_detail.js'
 import { details } from '../places.js'
-import { renderChunk, shimmerAtlas, foamAtlas, FOAM_FRAMES } from '../terrain.js'
+import { groundChunk } from '../ground.js'
+import { shimmerAtlas, foamAtlas, FOAM_FRAMES } from '../terrain.js'
 import { art, tile, index, look } from './catalog.js'
 import { regions, live } from './regions.js'
 
@@ -24,7 +25,7 @@ export function chunkStep(R,cx,cy) {
   let p=partial.get(key)
   if(!p) partial.set(key,p={canvas:art.bake(side*tile,side*tile,()=>{}),step:0})
   const half=side/2, qx=p.step%2, qy=p.step>>1
-  const px = renderChunk(model,cx*side+qx*half,cy*side+qy*half,half,half)
+  const px = groundChunk(model,look(R.z),cx*side+qx*half,cy*side+qy*half,half,half)
   p.canvas.getContext('2d').putImageData(new ImageData(px.data,px.w,px.h),qx*half*tile,qy*half*tile)
   chunkCost=chunkCost*.7+(performance.now()-t0)*.3
   if(++p.step<4) return null

@@ -8,7 +8,7 @@ import { zonePalette, parseHex, ACCENTS } from '../palette.js'
 import { hash3, bayer, K } from './pix.js'
 
 const T = 24, PAVED = 'cdqtps'
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), css = c => `rgb(${c[0]},${c[1]},${c[2]})`
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const at = (map, x, y) => map[y]?.[x] ?? 'T'
 
 const STONES = ['#b9ae9e', '#a9a49c', '#c6b699', '#9ba09f', '#b3a08c', '#c9c1b1'].map(h => K(h))
@@ -192,7 +192,20 @@ function bridge(X, Y, cx, cy, map) {
 }
 // What lies at a point: every material reaches half a cell past its last cell, rounded and frayed.
 // Walls, water and stairs count as whatever is beside them.
+// What is true for the whole cell is looked up once: nothing but its own material around it, and how much
+// sand lies near.
+const cell = { alone: false, sand: 0 }
+function look(map, cx, cy, own) {
+  cell.alone = PAVED.includes(own)
+  cell.sand = 0
+  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+    const k = at(map, cx + i, cy + j)
+    if (k === 's') cell.sand++
+    if (Math.abs(i) < 2 && Math.abs(j) < 2 && k !== own && ('.,TR'.includes(k) || PAVED.includes(k) || k === 'K')) cell.alone = false
+  }
+}
 function material(X, Y, map, own) {
+  if (cell.alone) return [own]
   const u = X / T - .5, v = Y / T - .5, i = Math.floor(u), j = Math.floor(v), ease = f => f * f * (3 - 2 * f), fx = ease(u - i), fy = ease(v - j)
   const sum = {}
   let best = own, most = -1
@@ -202,7 +215,7 @@ function material(X, Y, map, own) {
     sum[k] = (sum[k] || 0) + w
   }
   for (const k in sum) { const w = sum[k] + (noise(100 + k.charCodeAt(0), X / 7, Y / 7) - .5) * .5; if (w > most) { most = w; best = k } }
-  return [best, most, Object.keys(sum).length > 1]
+  return [best]
 }
 function pixel(X, Y, cx, cy, map, own) {
   if (own === 'S') return stairs(X, Y, cx, cy, map)
@@ -236,8 +249,7 @@ function pixel(X, Y, cx, cy, map, own) {
   else c = boards(X, Y, cx, cy, map) || ([[-1, 0], [1, 0], [0, -1], [0, 1]].some(([i, j]) => at(map, cx + i, cy + j) === 's') ? sand(X, Y, 99) : grass(X, Y))
   // Sand blown over the stones near the beaches.
   if ('cqt'.includes(k)) {
-    let near = 0
-    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (at(map, cx + i, cy + j) === 's') near++
+    const near = cell.sand
     if (near && bayer(X & 1023, Y & 1023) < (noise(141, X / 27, Y / 9) - .6 + near * .015) * 4) c = sand(X, Y, 99)
   }
   // Shade at the foot of walls.
@@ -250,26 +262,27 @@ function rose(X, Y) {
   if (d > 66) return null
   const a = Math.atan2(v * 1.18, u), q = ((a / Math.PI * 4 + 16.5) % 1) - .5, n = Math.round(a / Math.PI * 4 + 8) % 2
   const w = (n ? 40 : 58) - d, inside = w > 0 && Math.abs(q) * d * .8 < w * (n ? .2 : .26)
-  if (d < 7) return ['#e2b04c', 3]
-  if (inside) return [q < 0 ? '#4f8fa8' : '#e9dfc8', 3]
-  if (d > 60) return ['#4f8fa8', 2]
+  if (d < 7) return [BRASS, 3]
+  if (inside) return [q < 0 ? BLUE : CHALK, 3]
+  if (d > 60) return [BLUE, 2]
   return null
 }
-export function tideGround(r, x, y, q) {
-  const own = at(q.v, q.x, q.y)
-  if ('T+R'.includes(own)) return
-  for (let j = 0; j < T; j++) {
-    let from = 0, last = null
-    for (let i = 0; i <= T; i++) {
-      let c = null
-      if (i < T) {
-        const X = q.x * T + i, Y = q.y * T + j, p = pixel(X, Y, q.x, q.y, q.v, own), s = p && own === 'c' && Math.abs(X - 780) < 70 && Math.abs(Y - 588) < 60 && rose(X, Y)
-        if (s) { const R = K(s[0]), l = (p[0] + p[1] + p[2]) / 3; c = css(R[clamp(l > 190 ? s[1] + 1 : l > 150 ? s[1] : s[1] - 1, 0, 5)]) }
-        else if (p) c = css(p)
-      }
-      if (c === last && i < T) continue
-      if (last) r(x + from, y + j, i - from, 1, last)
-      from = i; last = c
+const BLUE = K('#4f8fa8'), CHALK = K('#e9dfc8'), BRASS = K('#e2b04c')
+// Paints over a baked piece of terrain (ground.js), from cell x0, y0 on.
+export function tideGround({ data, w, h }, x0, y0, map) {
+  for (let cy = y0; cy < y0 + h / T; cy++) for (let cx = x0; cx < x0 + w / T; cx++) {
+    const own = at(map, cx, cy)
+    if ('T+R'.includes(own)) continue
+    look(map, cx, cy, own)
+    const square = own === 'c' && Math.abs(cx * T + 12 - 780) < 84 && Math.abs(cy * T + 12 - 588) < 74
+    for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+      const X = cx * T + i, Y = cy * T + j, p = pixel(X, Y, cx, cy, map, own)
+      if (!p) continue
+      let c = p
+      const s = square && rose(X, Y)
+      if (s) { const l = (p[0] + p[1] + p[2]) / 3; c = s[0][clamp(l > 190 ? s[1] + 1 : l > 150 ? s[1] : s[1] - 1, 0, 5)] }
+      const o = ((Y - y0 * T) * w + X - x0 * T) * 4
+      data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255
     }
   }
 }

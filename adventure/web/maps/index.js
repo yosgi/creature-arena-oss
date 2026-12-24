@@ -12,7 +12,8 @@
 //   lamps     { kind: [dx, dy, radius, colour] or a list of these }: light at night
 //   ground    { name: (rect, x, y, cell) => draw }: decals, see GROUND in map_detail.js
 //   overRoad  [names]: decals that also cover roads
-//   overWater [names]: decals that are also asked about water, trees and rocks
+//   pixels    { name: ({ data, w, h }, first cell x, y, drawing) => paint }: decals painted straight into the
+//             baked terrain, water included, in the worker; for a map that paints its whole ground
 //   poses     { pose: (person, t) => [dx, dy] }: moves someone sitting in a pose of this map
 //   critters  makers => [creatures that live here], see the makers in map_detail.js
 //   eggs      { 'egg.prop': ({ art, c, t }, x, ground y, state) => draw a thing of an easter egg }

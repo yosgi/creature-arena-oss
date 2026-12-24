@@ -401,33 +401,6 @@ export function decorations(art,look,t,x,y,w,h,fences,env,blow) {
   if(look.decor==='rails') rails(art,x,y,w,h,look.rails??30)
   if(look.decor==='lane') lanterns(art,x,y,w,h,t)
   if(look.decor==='canals') bridgeLamps(art,x,y,w,h,t)
-  if(look.decor==='tide') {
-    for(const [col,row,n] of fences) {
-      const a=col*24,b=row*24+11
-      for(let i=0;i<n*2;i++) {
-        const u=a+i*12
-        oval(u+3,b,7,3,'#35463152')
-        rect(u-1,b-8,13,3,'#744129')
-        rect(u-1,b-8,13,1,'#eac282')
-        rect(u,b-11,4,13,'#844832')
-        rect(u,b-12,3,11,'#efca89')
-        const c=['#fff6c5','#fb8963','#ffce51'][i%3]
-        oval(u+6,b,4,3,'#498754')
-        rect(u+4,b-5,5,3,c);rect(u+6,b-6,1,5,c)
-      }
-    }
-    for(const col of [30,34]) {
-      const u=col*24+12, v=22*24
-      rect(u-2,v-28,4,32,'#6c4830');rect(u-1,v-28,1,31,'#ebba72')
-      rect(u-3,v-31,6,5,'#ffcf6e')
-    }
-    for(let n=0;n<96;n++) {
-      const u=732+n,v=500+Math.sin(n*Math.PI/96)*9
-      rect(u,v,1,1,'#553633')
-      const d=n%12
-      if(d>0) rect(u,v+1,1,8-Math.abs(d-6),['#bf4d3c','#ffdb75','#357a80'][Math.floor(n/12)%3])
-    }
-  }
   if(look.fog) {
     // Chapter four: a thin veil of mist and a few bands drifting sideways (one rectangle and some
     // ellipses, cheap).

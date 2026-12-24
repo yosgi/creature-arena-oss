@@ -56,8 +56,10 @@ class Tables(unittest.TestCase):
         grounds = sorted({d[0] for v in D.DECALS.values() for d in v})
         js = f'''import {{KINDS,propSprite}} from {json.dumps((WEB / 'map_props.js').as_uri())}
           import {{GROUND}} from {json.dumps((WEB / 'map_detail.js').as_uri())}
+          import {{all}} from {json.dumps((WEB / 'maps/index.js').as_uri())}
+          const PIXELS=all('pixels')
           const bare={json.dumps(kinds)}.filter(k=>{{const p=propSprite(k,0);return !p||!p.data.some((v,n)=>n%4===3&&v===255)}})
-          const flat={json.dumps(grounds)}.filter(k=>!GROUND[k])
+          const flat={json.dumps(grounds)}.filter(k=>!GROUND[k]&&!PIXELS[k])
           console.log(JSON.stringify([bare,flat]))'''
         out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=60)
         self.assertEqual('', out.stderr)
