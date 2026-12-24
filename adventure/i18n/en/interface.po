@@ -2256,8 +2256,8 @@ msgid "点燃"
 msgstr "Light"
 
 #: web/shop.js
-msgid "面包"
-msgstr "Bread"
+msgid "快步"
+msgstr "Quick steps"
 
 #: web/shop.js
 msgid "香囊"

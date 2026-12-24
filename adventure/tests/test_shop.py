@@ -140,13 +140,13 @@ class Catalogue(unittest.TestCase):
         sold = {row[0] for rows in shop.EXTRA.values() for row in rows}
         sold |= {row[0] for rows in shop.SPECIALS.values() for row in rows}
         # Only given, never sold: the potions of the Sprout Biotech check-up and the headwear of
-        # the stamp card.
-        self.assertFalse({'salve', 'maple_crown'} & sold)
-        sold |= {'salve', 'maple_crown'}
+        # the stamp card. The skewer comes from the stall of Tide Town.
+        self.assertFalse({'salve', 'maple_crown', 'skewer'} & sold)
+        sold |= {'salve', 'maple_crown', 'skewer'}
         for key in shop.SHOP_ITEMS:
             self.assertIn(key, ITEMS)
             self.assertIn(key, sold)
-            self.assertIn(key, set(shop.BALL_KINDS) | set(shop.DURATION) | {'snack'})
+            self.assertIn(key, set(shop.BALL_KINDS) | set(shop.DURATION) | {'snack', 'skewer'})
         for key in shop.OUTFITS:
             self.assertIn(key, sold)
         self.assertEqual(shop.OUTFITS, WORLD['outfits'])
@@ -485,6 +485,17 @@ class Effects(unittest.TestCase):
         m = target(f)
         f.start(0, m)
         self.assertFalse(getattr(f.fights[0], 'tonic', False))
+
+    def test_a_skewer_is_shared_and_makes_quick(self):
+        f = field()
+        self.assertNotIn('skewer', f.life.bags[0])  # an older save has none
+        f.act(0, 'use', ['use', 'skewer'])
+        self.assertEqual([0, 0], f.life.sprint)
+        f.life.bags[0]['skewer'] = 2
+        f.act(0, 'use', ['use', 'skewer'])
+        self.assertEqual([shop.SKEWER+f.now]*2, f.life.sprint)
+        f.act(0, 'use', ['use', 'skewer'])  # not while it still works
+        self.assertEqual(1, f.life.bags[0]['skewer'])
 
     def test_snack_gives_xp_up_to_one_level_and_respects_the_cap(self):
         f = field()

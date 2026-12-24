@@ -31,14 +31,14 @@ SMALL = Take(
     short=(*UP, prop('grill', 'raw'), turn('first'), turn('second'), turn('done'),
            together(emote('partner', 'note'), line('cook', '还是你来稳当。')), prop('grill', 'lit')),
     note='它把尾巴尖凑到炭上，然后一串一串地翻，翻得可认真。',
-    stays={'grill': 'lit'}, gift=(('bread', 1),),
+    stays={'grill': 'lit'}, gift=(('skewer', 1),),
     picture=Picture(ground='stone', things=(('tt_grill', 62, 66),), cast=(('cook', 40, 70, 'east'),),
                     partner=(84, 88, 'north')))
 
 MIDDLE = Take(
     steps=(
         *UP, prop('grill', 'cold'), line('cook', '八串，都等着呢。'),
-        pose('partner', 'puff', .9), prop('grill', 'blaze'), sound('surge'), wait(.7),
+        pose('partner', 'puff', .9), prop('grill', 'blaze'), sound('surge'), wait(1),
         prop('grill', 'done'), together(emote('cook', 'alert'), line('cook', '八串，一起熟？！')), mark(),
         face('partner', 'south'), prop('apron', 'worn'), sound('itemGet'),
         line('cook', '来，系上。明天还来上班啊。'),
@@ -48,14 +48,14 @@ MIDDLE = Take(
            prop('grill', 'done'), line('cook', '一天没迟到过。'), prop('apron', 'hung'),
            prop('grill', 'lit')),
     note='一口气，八串一起熟。摊主给它系了条小围裙。',
-    stays={'grill': 'lit', 'apron': 'hung'}, gift=(('bread', 1),),
+    stays={'grill': 'lit', 'apron': 'hung'}, gift=(('skewer', 1),),
     picture=Picture(ground='stone', things=(('tt_grill', 62, 66),), cast=(('cook', 40, 70, 'east'),),
                     partner=(88, 88, 'south')))
 
 BIG = Take(
     steps=(
         *UP, prop('grill', 'cold'), line('cook', '轻、轻一点啊。'),
-        pose('partner', 'puff', .8), prop('grill', 'blaze'), sound('beamFire'), wait(.9),
+        pose('partner', 'puff', .8), prop('grill', 'roar'), sound('beamFire'), wait(1.3),
         prop('grill', 'ash'), line('', '炭没了，串没了，摊主的眉毛也没了。'),
         line('cook', '外焦。里也焦。'), mark(),
         line('A', '它小时候烤得挺好的！'), pose('partner', 'sit', 1.4),
@@ -65,7 +65,7 @@ BIG = Take(
     short=(*UP, prop('grill', 'raw'), turn('first'), turn('second'), turn('done'),
            line('cook', '外焦，里嫩。火候回来了。'), emote('partner', 'heart'), prop('grill', 'lit')),
     note='轻轻哈了一口气，全没了。后来它伸出爪子尖，又一串一串地翻。',
-    stays={'grill': 'lit'}, gift=(('bread', 1),),
+    stays={'grill': 'lit'}, gift=(('skewer', 1),),
     picture=Picture(ground='stone', things=(('tt_grill', 58, 66),), cast=(('cook', 36, 70, 'east'),),
                     partner=(96, 90, 'west')))
 
