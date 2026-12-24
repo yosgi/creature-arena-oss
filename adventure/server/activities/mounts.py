@@ -16,9 +16,9 @@ where one can ride, how it runs and where one lands (steed_*).
 import math
 
 from activities import steeds
-from activities.mount_rules import (BAY, CHUNK, GROUNDED, LAND_REACH, LEAVE_TIME, MOOR_NEAR,
+from activities.mount_rules import (AHEAD, BAY, CHUNK, GROUNDED, LAND_REACH, LEAVE_TIME, MOOR_NEAR,
                                     MOOR_TIME, MOUNT_TIME, REACH, RIDES, SHORE, SWAP_REST,
-                                    TURN_BACK, _spots, facing, flood, ready, wrap)
+                                    TURN_BACK, _spots, facing, flood, no_further, ready, wrap)
 from activities.sea_life import SeaLife, _dry
 from i18n import say
 from stories.episode import Episode
@@ -583,6 +583,8 @@ class Mounts(SeaLife):
                 k = min(1, max(.3, d/70)) if last else 1
                 want = du/d*k, dv/d*k
         a, v = r['a'], r['v']
+        if not seas.floats(r['z'], r['at']):  # an old save or a mistake: never stay on the bank
+            r['at'] = seas.nearest(r['z'], r['at'], spec['wild'])
         self.ride_aim(r, want, dt)
         if want:
             aim = math.atan2(want[1], want[0])
@@ -614,6 +616,15 @@ class Mounts(SeaLife):
         p.update(pos=list(r['at']), face=facing(a), moving=v > 6)
 
     def ride_step(self, i, r, dx, dy, v, spec, want):
+        """One step on the water. Whatever ride_move decides, a mount only ends where it floats."""
+        z, at = r['z'], r['at']
+        v = self.ride_move(i, r, dx, dy, v, spec, want)
+        if seas.floats(r['z'], r['at']):
+            return v
+        r['at'] = at if r['z'] == z else seas.nearest(r['z'], r['at'], spec['wild'])
+        return 0
+
+    def ride_move(self, i, r, dx, dy, v, spec, want):
         """One step on the water: slide along the shore, stop at rapids it cannot enter, and pass
         into the next sea at the edge of the map. want: where the stick points, or None. Return the
         new speed.
@@ -661,9 +672,9 @@ class Mounts(SeaLife):
         if pushing:
             # The lip of a corner: a few pixels to either side and on it goes.
             at, way, lean, _ = self.shore_ahead(r['hand'], x, y)
-            turn = self.way_round(calm, at, way, (lean, -lean) if lean else (1, -1), TILE//2)
-            if turn:
-                r['at'] = [round(q, 2) for q in at(0, turn*max(1.5, math.hypot(dx, dy)))]
+            off = self.way_round(calm, at, way, (lean, -lean) if lean else (1, -1), TILE//2)
+            if off:
+                r['at'] = [round(q, 2) for q in at(0, no_further(max(1.5, math.hypot(dx, dy)), off))]
                 return max(min(v, 60), 40)
         if v > 60:
             r['hit'] += 1
@@ -720,12 +731,16 @@ class Mounts(SeaLife):
                 mark[2], mark[3] = min(off, mark[2]), max(off, mark[3])
             if hand['idle'] < .3:
                 return None
-            turn = self.way_round(free, at, way, (lean,) if lean else (1, -1), 7*TILE if lean else 56)
-            if not turn:
-                # Creeping along a shore whose end is a few pixels the other way, see ride_step.
-                turn = self.way_round(free, at, way, (-lean,), TILE//2) if lean else 0
-                return at(0, turn*max(1.5, step)) if turn else None
-        for to in (at(way*step, 0), at(0, turn*max(1.5, step))):
+            off = self.way_round(free, at, way, (lean,) if lean else (1, -1), 7*TILE if lean else 56)
+            if not off:
+                # Creeping along a shore whose end is a few pixels the other way, see ride_move.
+                off = self.way_round(free, at, way, (-lean,), TILE//2) if lean else 0
+                return at(0, no_further(max(1.5, step), off)) if off else None
+            turn = math.copysign(1, off)
+        # Not past a narrow opening: a long step ends where way_round saw one.
+        aside = max(1.5, step)
+        off = self.way_round(free, at, way, (turn,), int(aside)) or turn*aside
+        for to in (at(way*min(step, AHEAD), 0), at(0, no_further(aside, off))):
             if free(*to):
                 r['round'], hand['idle'] = ((side, way), turn), 0
                 return to
@@ -746,14 +761,14 @@ class Mounts(SeaLife):
 
     @staticmethod
     def way_round(free, at, way, sides, reach):
-        """Which of the sides (1, -1) has open water ahead within reach pixels, the nearest first,
-        or 0."""
+        """How far aside, to one of the sides (1, -1), the nearest open water ahead is: with that sign
+        and at most reach pixels, or 0. The way there is open as well."""
         open_ = dict.fromkeys(sides, True)
         for k in range(4, reach+1, 4):
             for sign in sides:
                 open_[sign] = open_[sign] and free(*at(0, sign*k))
-                if open_[sign] and free(*at(way*14, sign*k)):
-                    return sign
+                if open_[sign] and free(*at(way*AHEAD, sign*k)):
+                    return sign*k
         return 0
 
     def sea_cross(self, i, r, side):

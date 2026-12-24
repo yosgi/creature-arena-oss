@@ -14,6 +14,7 @@ MOOR_TIME = 7
 SWAP_REST = 1.2  # pause before the two riders can change seats again
 LIFE_COUNT = 9  # wild partners in one sea at a time
 TURN_BACK = 2.2  # for a sharper turn than this it stops first
+AHEAD = 14  # as far as this must be open before a mount beside a shore goes ahead again
 # Handling: speed is the maximum in pixels per second (walking is 90), accel and brake change it,
 # turn is radians per second, glide is how fast it slows down without input.
 RIDES = {
@@ -44,6 +45,11 @@ def roomy(z, at):
 
 def wrap(a):
     return (a+math.pi) % (2*math.pi)-math.pi
+
+
+def no_further(step, off):
+    """A step towards off (either sign), but not past it."""
+    return math.copysign(min(step, abs(off)), off)
 
 
 def facing(a):

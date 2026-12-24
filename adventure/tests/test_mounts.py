@@ -27,6 +27,7 @@ WATER = [k for k, v in RIDES.items() if v['kind'] == 'water']
 TOWN, BAY, LAKE, SAND, ROCK = map(Z, ('tide_town', 'shipwreck_bay', 'starfall_lake', 'white_sand',
                                       'rocky_shore'))
 
+STEPS = .075, 1/30, .025  # seconds of one step: the server's (rooms/room.py) and finer ones
 # Seconds for ten tapped routes in each sea, measured before mounts went round islets by themselves.
 ROUTE_TIMES = {TOWN: 46.5, BAY: 31.1, LAKE: 79.9, SAND: 29.1, ROCK: 29.7}
 
@@ -80,7 +81,36 @@ def put(f, i, z, x, y):
     f.players[i].pop('ride', None)
 
 
-def run(f, seconds, i=0, axis=None, dt=.05, until=None):
+class Sea(unittest.TestCase):
+    """Riding on the water, at the step of the real server. at_other_steps repeats it at shorter ones.
+    After every step, whatever the test does, the mount is somewhere it floats."""
+    step = STEPS[0]
+    dt = .05  # outside of these tests; setUp puts step here
+
+    def setUp(self):
+        self.addCleanup(setattr, Sea, 'dt', Sea.dt)
+        Sea.dt = self.step
+        move = mounts.Mounts.tick_mount
+
+        def checked(f, i, dt):
+            move(f, i, dt)
+            r = f.players[i].get('ride')
+            if r and r['ph'] == 'ride' and RIDES[r['form']]['kind'] == 'water':
+                self.assertTrue(seas.floats(r['z'], r['at']), (r['form'], r['z'], r['at']))
+        patch = mock.patch.object(mounts.Mounts, 'tick_mount', checked)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+
+def at_other_steps(case):
+    for n, step in enumerate(STEPS[1:]):
+        name = '%s%s' % (case.__name__, ('Fine', 'Finest')[n])
+        globals()[name] = type(name, (case,), dict(step=step, __module__=case.__module__))
+    return case
+
+
+def run(f, seconds, i=0, axis=None, dt=None, until=None):
+    dt = dt or Sea.dt
     for _ in range(round(seconds/dt)):
         if axis:
             f.act(i, 'axis', list(axis))
@@ -242,7 +272,8 @@ class Water(unittest.TestCase):
                                     step)
 
 
-class Riding(unittest.TestCase):
+@at_other_steps
+class Riding(Sea):
     def test_get_on_swim_and_get_off(self):
         f = field()
         put(f, 0, TOWN, 5, 38)
@@ -251,12 +282,12 @@ class Riding(unittest.TestCase):
         r = f.players[0]['ride']
         self.assertEqual(r['at'], f.players[0]['pos'])
         speeds = []
-        for _ in range(60):
+        for _ in range(round(3/self.dt)):
             f.act(0, 'axis', [1, 0])
-            f.tick(.05)
+            f.tick(self.dt)
             speeds.append(f.players[0]['ride']['v'])
         # It takes a moment to start, and then stays at its speed.
-        self.assertLess(speeds[2], 30)
+        self.assertLess(speeds[round(.15/self.dt)-1], 30)
         self.assertGreater(max(speeds), RIDES['lapras']['speed']*.95)
         self.assertLessEqual(max(speeds), RIDES['lapras']['speed'])
         # After letting go it glides on for a while and stops.
@@ -278,9 +309,9 @@ class Riding(unittest.TestCase):
             r['v'] = RIDES[form]['speed']
             faces = [f.players[0]['face']]
             top = r['at'][1]
-            for _ in range(60):
+            for _ in range(round(3/self.dt)):
                 f.act(0, 'axis', [0, -1])
-                f.tick(.05)
+                f.tick(self.dt)
                 if faces[-1] != f.players[0]['face']:
                     faces.append(f.players[0]['face'])
                 if f.players[0]['face'] == 4:
@@ -308,8 +339,8 @@ class Riding(unittest.TestCase):
                 f.players[0]['ride']['at'] = list(pos)
                 f.grace[0] = f.now+99  # keep wild partners on land from attacking for now
                 f.act(0, 'interact', {'ride': 'off'})
-                for _ in range(20):
-                    f.tick(.05)
+                for _ in range(round(1/self.dt)):
+                    f.tick(self.dt)
                     f.bay_scene = None
                 p = f.players[0]
                 self.assertNotIn('ride', p, (rid, pos, f.notices[0]))
@@ -367,7 +398,8 @@ class Riding(unittest.TestCase):
         self.assertLess(math.dist(r['at'], goal), 14)
 
 
-class Crossing(unittest.TestCase):
+@at_other_steps
+class Crossing(Sea):
     def test_swim_from_the_town_to_the_wreck_bay(self):
         f = field()
         r = afloat(f, TOWN, 34, 43)
@@ -433,7 +465,8 @@ class Crossing(unittest.TestCase):
         self.assertIsNotNone(f.title_view(0))
 
 
-class Together(unittest.TestCase):
+@at_other_steps
+class Together(Sea):
     def pair(self):
         f = field()
         put(f, 0, TOWN, 5, 38)
@@ -596,7 +629,8 @@ class Together(unittest.TestCase):
             self.assertEqual(SAND, f.players[1]['region'])
 
 
-class NeverStuck(unittest.TestCase):
+@at_other_steps
+class NeverStuck(Sea):
     def dry(self, f, i=0):
         p = f.players[i]
         self.assertNotIn('ride', p)
@@ -636,6 +670,7 @@ class NeverStuck(unittest.TestCase):
         # The stick has 16 directions. Sliding up and slipping down took turns in front of an islet,
         # and with a shaky hand (one direction to either side) the side to go round was forgotten.
         walk_audit = self.audit()
+        self.enterContext(mock.patch.object(walk_audit, 'DT', self.dt))
         f, plain = walk_audit.sea_field(), math.atan2
         for z, a, b in ((TOWN, (32, 69), (122, 80)), (SAND, (78, 84), (31, 87))):
             for seed in (None, *range(8)):
@@ -657,6 +692,7 @@ class NeverStuck(unittest.TestCase):
         r.update(form=form, n=n, at=list(at), a=math.radians(degrees))
         f.players[0]['pos'] = list(at)
         f.sea_goal[0] = []
+        f.grace[0] = f.now+99  # nobody on the shore attacks for now
         a = math.radians(degrees)
         run(f, seconds, axis=(math.cos(a), math.sin(a)))
         return r
@@ -682,7 +718,8 @@ class NeverStuck(unittest.TestCase):
         start = next(p for p in map(seas.node_pos, sorted(seas.nodes(TOWN)))
                      if all(seas.floats(TOWN, (p[0]+k, p[1])) and not seas.floats(TOWN, (p[0]+k, p[1]+20))
                             for k in range(0, 281, 20)))
-        for degrees, least in ((4, 258), (8, 244), (15, 172), (25, 152)):
+        before = {.075: (267, 261, 224, 204), 1/30: (265, 251, 176, 156), .025: (263, 242, 156, 135)}
+        for degrees, least in zip((4, 8, 15, 25), before[self.dt]):
             with self.subTest(degrees):
                 r = self.ride(f, start, degrees, 2, 'gyarados')
                 self.assertGreater(r['at'][0]-start[0], least*.95)
@@ -722,12 +759,50 @@ class NeverStuck(unittest.TestCase):
                 f.sea_goal[0] = [list(q) for q in way]
                 t = 0
                 while f.sea_goal[0] and r['z'] == z and t < 40:
-                    f.now += .05
-                    f.tick_mount(0, .05)
-                    t += .05
+                    f.now += self.dt
+                    f.tick_mount(0, self.dt)
+                    t += self.dt
                 spent[z] += t
         for z, before in ROUTE_TIMES.items():
             self.assertLess(spent[z], before+1, z)
+
+    def test_a_long_step_at_a_corner_ends_on_the_water(self):
+        # One step of Gyarados is up to 15.6 px: it was put on the bank, where nothing moved any more.
+        f = self.audit().sea_field()
+        for z, at, degrees in ((BAY, (846, 1110), 0), (ROCK, (246, 786), 0), (BAY, (246, 690), 0),
+                               (BAY, (210, 438), 90), (ROCK, (846, 1110), 180), (SAND, (930, 1026), 270),
+                               (LAKE, (942, 498), 0), (LAKE, (1110, 726), 180)):
+            with self.subTest(z=z, at=at):
+                r = self.ride(f, at, degrees, 8, 'gyarados', z)
+                if r['z'] == z:  # and it can still go away from there
+                    here, a = list(r['at']), math.radians(degrees+180)
+                    run(f, 4, axis=(math.cos(a), math.sin(a)))
+                    self.assertTrue(r['z'] != z or math.dist(here, r['at']) > 40, here)
+
+    def test_any_way_anywhere_floats_after_every_step(self):
+        f, rng = self.audit().sea_field(), Random(9)  # Sea.setUp looks at every step
+        for z in (TOWN, SAND, BAY, ROCK, LAKE):
+            spots = [p for p in map(seas.node_pos, sorted(seas.nodes(z)))
+                     if any(not seas.floats(z, (p[0]+a, p[1]+b)) for a, b in ((26, 0), (-26, 0), (0, 26), (0, -26)))]
+            for n, p in enumerate(rng.sample(spots, 60)):
+                form = WATER[n % 2]
+                if RIDES[form]['wild'] or not seas.rough(z, p):
+                    with self.subTest(z=z, p=p, form=form):
+                        self.ride(f, p, rng.randrange(16)*22.5, 4, form, z)
+
+    def test_a_mount_on_the_bank_comes_back_to_the_water(self):
+        for form in WATER:
+            f = field(form=form)
+            for z, at in ((BAY, (1457.5, 1125.6)), (ROCK, (545.5, 801.6)), (LAKE, (1242.56, 512.27)), (TOWN, (30, 30))):
+                with self.subTest(form=form, z=z):
+                    self.assertFalse(seas.floats(z, at))
+                    r = afloat(f, z, *cell(at))
+                    r['at'] = list(at)
+                    run(f, .1)  # nobody pushes
+                    self.assertTrue(seas.open_water(z, r['at']))
+                    self.assertFalse(form == 'lapras' and seas.rough(z, r['at']))
+                    if at != (30, 30):
+                        self.assertLess(math.dist(at, r['at']), 2*TILE)
 
     def test_teleports_and_scenes_put_the_mount_away(self):
         f = field()
@@ -737,7 +812,7 @@ class NeverStuck(unittest.TestCase):
         self.dry(f)
         afloat(f, BAY, 20, 43)
         with mock.patch.object(f, 'bay_held', lambda i: i == 0):
-            f.tick_mounts(.05)
+            f.tick_mounts(self.dt)
         self.dry(f)
 
     def test_battle_keeps_the_seat(self):

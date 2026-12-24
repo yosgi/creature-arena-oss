@@ -252,6 +252,12 @@ def nodes(z):
     return _cache[z]
 
 
+def nearest(z, pos, wild=False):
+    """The nearest place on the sea of this map, for a mount that is not on the water."""
+    spots = [p for p in map(node_pos, sorted(nodes(z))) if wild or not rough(z, p)]
+    return min(spots, key=lambda p: dist(p, pos), default=list(pos))
+
+
 def open_water(z, pos):
     return node(pos) in nodes(z) and floats(z, pos)
 
