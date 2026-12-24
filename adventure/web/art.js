@@ -115,7 +115,7 @@ function longShadow(x, y, wide, high) {
     for (let i = 0; i < 26; i++) {
       const k = i / 25, q = 2.5 + 5.5 * Math.sin(Math.min(1, k * 1.25) * Math.PI * .8), u = 6 + k * 48, v = 9 + k * 10
       const e = g.createRadialGradient(u, v, 0, u, v, q)
-      e.addColorStop(0, `rgba(36,28,76,${.3 * (1 - k * .55)})`); e.addColorStop(1, 'rgba(36,28,76,0)')
+      e.addColorStop(0, '#241c4c' + Math.round(77 * (1 - k * .55)).toString(16).padStart(2, '0')); e.addColorStop(1, '#241c4c00')
       g.fillStyle = e; g.fillRect(u - q, v - q, q * 2, q * 2)
     }
   }
