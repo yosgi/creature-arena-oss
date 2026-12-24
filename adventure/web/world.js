@@ -10,6 +10,7 @@
 import { tr } from './i18n.js'
 import * as life from './life.js'
 import * as north from './north.js'
+import * as meadow from './maps/windmill_meadow_story.js'
 import { drawEmote } from './emotes.js'
 import * as actions from './actions.js'
 import { roadworks } from './roadworks.js'
@@ -362,6 +363,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor)[cx,cy]=bay.camera(s.scene.trip,me,cx,cy,t,!!(cut||clip))
   if(!indoor)[cx,cy]=north.camera(s.scene.trip,me,co?[me,1-me].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[me]],cx,cy,w,h,t)
   if(!indoor && !cut && !clip)[cx,cy]=asideCamera(s.scene.trip,me,cx,cy,t)
+  if(!indoor)cy+=meadow.shake(s.scene.trip,cx,cy,t)
   // The canvas has 2 pixels per world pixel, so round the camera to half pixels for smoother
   // scrolling.
   const snap=v=>Math.round(v*2)/2
@@ -547,6 +549,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // A player or resident who has just started speaking hops twice.
   const talkHop=test=>Math.max(0,...talks.filter(test).map(o=>speakerHop(o.since)))
   school.draw(cast?.art||art,c,objects,s,me,view,pos,t,ids,indoor,!indoor && !!(cam?cam.split:couch?.pts))
+  if(!indoor)meadow.draw(cast?.art||art,c,objects,s.scene.trip,view,pos,t)
   if(s.scene.trip)life.landmarks(cast?.art||art,c,objects,s.scene.trip,view,pos[me],t,ids,s.players)
   // The fishing village in Shipwreck Bay (bay.js): houses, fire, Gyarados, the little Magikarp and
   // villagers.
@@ -675,8 +678,9 @@ export function drawView(c,s,me,w,h,t,cam) {
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
       }else if(chair) detail.seated(art,c,chair,(u,v,face)=>hero((['jump','stomp'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
-      else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
+      else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t)-meadow.lift(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
+      if(!chair && !p.ride && !aboard)meadow.wear(art,c,s,i,a,b-meadow.lift(s,i,t),p.face,t)
       // The hint for A floats above each head, gold for 1P and blue for 2P. In a merged view both
       // layers draw both hints, so none is cut at the seam.
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : ''
@@ -748,6 +752,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
   town.above(art,c,R,s,s.scene.trip,view,pos,t)
   north.overlay(art,c,s.scene.trip,view,pos[me],t,ids)
+  if(!indoor)meadow.overlay(art,c,s,view,pos.map((q,i)=>s.players[i].region===region?q:null),t)
   if(cast)speakerMarks(art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.formNames||map.forms,
     escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos,
     // A player's mark floats above their name (1P / 2P).

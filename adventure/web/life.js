@@ -6,6 +6,7 @@ import {landmark as fogLandmark,callMark} from './fog_art.js'
 import {drawDragon} from './dragon.js'
 import {owns as ownsBay} from './bay.js'
 import * as north from './north.js'
+import {owns as ownsMeadow} from './maps/windmill_meadow_story.js'
 import * as valley from './valley.js'
 import {drawTeacher} from './steeds.js'
 import {umbrella} from './weather.js'
@@ -331,6 +332,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
   for(const s of trip.spots){
     if(s.id.startsWith('school'))continue // everything at the old school is drawn by school.js
     if(trip.bay && ownsBay(s.id))continue
+    if(ownsMeadow(s))continue // Snorlax, the flour cart and the people of the meadow
     if(s.north)continue // people and things on North Wind mountain are drawn by north.js
     if(valley.owns(s.id))continue  // the old village in Red Rock Valley is drawn by valley.js
     if(s.flee){
