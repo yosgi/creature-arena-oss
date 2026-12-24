@@ -79,7 +79,6 @@ export const live = {
     lampAt(E, u + 83, v - 50, 18)
   },
   haycart({ art, t }, u, v) { const blow = gust(u, t); if (blow > .2) for (let i = 0; i < 6; i++) { const k = (t * .8 + i / 6) % 1; art.line(u + 30 + k * 90, v - 44 + k * 26 - Math.sin(k * 5 + i) * 9, u + 34 + k * 90, v - 45 + k * 26 - Math.sin(k * 5 + i) * 9, '#e9c765' + alpha(blow * (1.3 - k)), 1) } },
-  ringpole({ art, t }, u, v) { ['#e4574a', '#fff1d0', '#5aa0c8', '#f2bf45', '#7fae6b'].forEach((hue, n) => { let a = u + (n - 2) * 3, b = v - 66; for (let i = 0; i < 8; i++) { const k = .12 + (n - 2) * .16 + gust(a, t) * 1.1 + Math.sin(t * 3 - i * .6 + n) * .16, p = a + Math.sin(k) * 5, q = b + Math.cos(k) * 5; art.line(a, b, p, q, hue, 2.2); a = p; b = q } }) },
   feedpost({ art, t, row }, u, v) {
     const last = since(row, t, 'ranch_bucket'), [dx, dy] = bucket(last, t, u), x = u - 13, y = v - 27, p = x + dx, q = y + dy
     art.line(x, y, p, q, '#d8c49a', 1); art.rect(p - 6, q, 12, 10, '#4b4552'); art.rect(p - 5, q, 10, 9, '#aeb6c0'); art.rect(p - 5, q, 3, 9, '#dde3ea'); art.rect(p - 5, q + 1, 10, 2, '#d8b25e')
@@ -297,7 +296,15 @@ function puddles(E) {
     }
   }])
 }
-export const scene = E => { valley(E); gates(E); puddles(E); stones(E); fireflies(E) }
+// The ribbons of the pole in the riding ring. They blow far out, so they hang behind everybody who rides
+// round it, and never lie across a rider.
+function ribbons({ art, t, objects, view }) {
+  const u = U(25), v = V(36)
+  if (u < view.x - 60 || u > view.x + view.w + 60 || v < view.y - 20 || v > view.y + view.h + 110) return
+  objects.push([v - RING, () => ['#e4574a', '#fff1d0', '#5aa0c8', '#f2bf45', '#7fae6b'].forEach((hue, n) => { let a = u + (n - 2) * 3, b = v - 66; for (let i = 0; i < 8; i++) { const k = .12 + (n - 2) * .16 + gust(a, t) * 1.1 + Math.sin(t * 3 - i * .6 + n) * .16, p = a + Math.sin(k) * 5, q = b + Math.cos(k) * 5; art.line(a, b, p, q, hue, 2.2); a = p; b = q } })])
+}
+const RING = 96
+export const scene = E => { valley(E); gates(E); ribbons(E); puddles(E); stones(E); fireflies(E) }
 
 // ---- Creatures ----
 // A Hoppip family that never lands for long: the gusts take it across the whole farm.
