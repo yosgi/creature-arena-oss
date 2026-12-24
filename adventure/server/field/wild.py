@@ -56,8 +56,9 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.now = self.serial = 0
         self.axis, self.paths = [None, None], [[], []]
         self.events, self.cooldown = [None, None], [0, 0]
-        # For a few seconds after a battle, aggressive wild partners do not attack.
+        # Until then aggressive wild partners do not attack (field/wild_moves.py).
         self.grace = [0, 0]
+        self.attacked = {}  # region: the species that attacked there last, and when
         self.last_seen = [None, None]  # region and place of each trainer, see notice_arrivals
         self.fights = [None, None]
         self.results = [None, None]
