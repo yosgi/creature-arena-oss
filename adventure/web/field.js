@@ -264,7 +264,7 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   $('journalQuick').onclick=()=>openMenu('journal')
   $('quickBall').onclick=cycleBall
   for(const tab of $('fieldMenuTabs').children) tab.onclick=()=>openMenu(tab.dataset.menuPage)
-  $('reel').onclick=()=>send('reel')
+  $('reel').onclick=pullUp
   // On a phone it lies where the rod button was a moment ago.
   $('cutLine').onclick=()=>{ if(!fishing.hasty()) send('reel','cut') }
   townUi.mount(send,beep,art,ids)
@@ -492,6 +492,9 @@ export function update(s,me) {
   })
 }
 
+// Pull the rod up, telling what this page shows: its float may go under a little before the server's.
+function pullUp() { send('reel',fishing.biting()?'bite':null) }
+
 export function tap(e) {
   if(!view || !state || townUi.active() || arriving()) return
   const x=Math.round(view.x+e.clientX*view.w/innerWidth), y=Math.round(view.y+e.clientY*view.h/innerHeight)
@@ -502,7 +505,7 @@ export function tap(e) {
   if(state.scene.lines[seat]) {
     const {x:a,y:b}=state.scene.lines[seat]
     if(fishing.active()) return
-    if(Math.hypot(a*tile+12-x,b*tile+12-y)<32) send('reel')
+    if(Math.hypot(a*tile+12-x,b*tile+12-y)<32) pullUp()
     else if('.,=+'.includes(map.rows[j]?.[i])) send('move',[x,y])
     return
   }
