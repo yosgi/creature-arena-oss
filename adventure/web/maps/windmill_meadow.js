@@ -1,6 +1,7 @@
 // Windmill Meadow: what only this map has. index.js explains the parts.
 import { MILL, oldmill, oldmillLive, oldpump, oldpumpLive } from './windmill_meadow_mill.js'
 import { PROPS } from './windmill_meadow_props.js'
+import { lullabyPicture } from './windmill_meadow_snorlax.js'
 import { GROUND } from './windmill_meadow_ground.js'
 import { LIVE, scene } from './windmill_meadow_live.js'
 
@@ -9,6 +10,7 @@ export default {
   props: { ...PROPS, oldmill, oldpump },
   ground: GROUND, overRoad: ['ruts'], scene,
   flat: ['stile'],
+  eggPictures: { 'lullaby.small': lullabyPicture, 'lullaby.middle': lullabyPicture, 'lullaby.big': lullabyPicture },
   lamps: { postlamp: [14, -32, 66, '#ffd08a'] },
   live: { ...LIVE, oldmill: oldmillLive, oldpump: oldpumpLive },
   tall: { oldmill: [44, 110], oldpump: [20, 90], haywagon: [50, 60], sunflower: [16, 46], strawman: [26, 60] },
