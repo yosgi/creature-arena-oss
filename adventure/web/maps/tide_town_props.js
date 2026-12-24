@@ -177,6 +177,16 @@ export const PROPS = {
     if (v === 2) { p.ball(9, -1, 3.4, 2.4, '#f3dcc8'); p.line(9, -3, 9, 0, '#c98a7a', 3) }
     p.edge(.5).shadow(0, 1, 18, 3)
   }],
+  tt_caught: [60, 72, 30, 62, p => { // a small tree that keeps what is thrown at it: a kite, a shoe, a broom
+    p.post(-2, -26, 5, 26, WOOD, .15); p.line(0, -20, -9, -31, WOOD, 3, 3); p.line(1, -22, 10, -32, WOOD, 3, 2)
+    p.leaves([[-10, -35, 8], [9, -36, 8], [0, -45, 9], [-8, -42, 7], [8, -44, 7], [0, -34, 8]], '#5f9a44', 7)
+    p.line(3, -52, 23, -36, WOOD, 4, 2); p.poly([[21, -40], [27, -35], [24, -27], [16, -33]], STRAW, x => x > 22 ? 3 : 4); p.line(18, -36, 24, -31, RED, 3)
+    p.poly([[-14, -57], [-6, -49], [-14, -49]], RED, 4); p.poly([[-14, -57], [-14, -49], [-22, -49]], GOLD, 4); p.poly([[-22, -49], [-14, -49], [-14, -40]], RED, 3); p.poly([[-14, -49], [-6, -49], [-14, -40]], GOLD, 3)
+    p.line(13, -34, 13, -26, CREAM, 5); p.fill(10, -26, 6, 6, BLUE, 4); p.fill(10, -21, 11, 4, BLUE, 3); p.fill(10, -17, 11, 2, CREAM, 5); p.fill(11, -25, 4, 1, CREAM, 5)
+    // The chair they stood on, with the other shoe.
+    for (const x of [-23, -13]) p.fill(x, -9, 2, 9, WOOD, 2); p.fill(-24, -11, 14, 3, WOOD, 4); p.fill(-24, -22, 2, 12, WOOD, 3); p.fill(-24, -21, 3, 2, WOOD, 5); p.fill(-20, -17, 5, 5, BLUE, 4); p.fill(-20, -13, 8, 2, BLUE, 3); p.fill(-20, -11, 8, 1, CREAM, 4)
+    p.edge().shadow(1, 0, 15, 4).shadow(-17, 0, 9, 2)
+  }],
   tt_shut: [92, 92, 46, 70, (p, v) => { // a closed road: three trestles across it, a board with a picture, tools; 3: one trestle for the grass beside it
     if (v === 2) { // the forest path: a tree lies across, half sawn through
       p.shadow(0, -8, 40, 5)

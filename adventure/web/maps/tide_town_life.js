@@ -93,6 +93,10 @@ export const live = {
   // A lamp at each end of the railings, a flag on the ferry's mast.
   tt_mast({ art, t, dark }, u, v) { for (let i = 0; i < 14; i++) art.rect(u + 3 + i, v - 76 + Math.sin(t * 4 - i * .5) * i * .16, 1, 8, i < 5 ? '#f1e2c2' : '#3f86bd'); if (dark > .1) { art.glow(u - 13, v - 56, 16, '#ff7a6a88'); art.glow(u + 13, v - 56, 16, '#7affa888') } },
   tt_shelter({ art, t, dark }, u, v) { if (dark > .1) { art.glow(u + 12, v - 26, 30, '#ffdf9a66'); art.rect(u - 9, v - 35, 42, 1, '#ffe9a8') } const a = t * .05; art.line(u + 22, v - 27, u + 22 + Math.sin(a) * 4, v - 27 - Math.cos(a) * 4, '#2a2030', 1) },
+  tt_caught({ art, t, wet }, u, v) { // the tail of the kite in the wind, and drops from the shoe
+    for (let i = 0; i < 9; i++) art.rect(u - 17 - i * 1.6 + Math.sin(t * 3 - i * .7) * i * .22, v - 41 + i * 2 + Math.sin(t * 2.2 - i * .5), 2, 2, i % 3 === 2 ? '#fff6e0' : '#c9402f')
+    if (wet > .15) { const k = t * .8 % 1; art.rect(u + 19, v - 15 + k * k * 15, 1, 2, '#bfe6f2') }
+  },
   tt_grill({ art, dark }, u, v) { if (dark > .1) art.glow(u + 12, v - 36, 22, '#ffcf8a55') },
   // The fresh boards of the boat on the trestles, wet and shining where the brush just was.
   tt_slip(E, u, v) {

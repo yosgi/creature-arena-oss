@@ -156,6 +156,22 @@ msgid "风筝架"
 msgstr "Kite rack"
 
 #: server/world/maps/tide_town.py
+msgid "挂着风筝的树"
+msgstr "Tree with a Kite in It"
+
+#: server/world/maps/tide_town.py
+msgid "风筝挂住了，扔鞋去够。鞋也挂住了，扔扫帚去够。……现在都在树上。"
+msgstr "The kite got stuck, so they threw a shoe at it. The shoe got stuck, so they threw a broom. …Now they all live up there."
+
+#: server/world/maps/tide_town.py
+msgid "椅背上夹着张纸条：「明天借梯子。」纸条已经晒黄了。"
+msgstr "A note is clipped to the chair: “Will borrow a ladder tomorrow.” The sun has turned it yellow."
+
+#: server/world/maps/tide_town.py
+msgid "鞋里接了小半鞋雨水。扫帚尖上滴答，滴答。"
+msgstr "The shoe has caught a little rain. Drip, drip, goes the tip of the broom."
+
+#: server/world/maps/tide_town.py
 msgid "拦路的围栏"
 msgstr "Fence across the road"
 

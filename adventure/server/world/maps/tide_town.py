@@ -103,7 +103,7 @@ SOLID = {
     'tt_chess': row_of(1), 'tt_weather': row_of(1), 'tt_bell': row_of(1), 'tt_bed': row_of(3),
     'tt_flowers': row_of(1), 'tt_tub': row_of(1), 'tt_apple': row_of(1),
     'tt_rock': row_of(1), 'tt_kites': row_of(2), 'tt_well': row_of(2), 'tt_cart': row_of(2),
-    'tt_shelter': row_of(2),
+    'tt_shelter': row_of(2), 'tt_caught': row_of(1),
 }
 # Low garden fences a Rapidash rider can jump: (column, row, number of cells).
 SIGN = (33, 21)  # as in zones.py
@@ -124,6 +124,7 @@ PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(co
     # Kites are flown on the meadow; the bakery's honey comes from here too.
     ('tt_kites', 41, 7), ('pinwheel', 39, 5, 0), ('pinwheel', 47, 6, 1), ('pinwheel', 36, 13, 2),
     ('hive', 47, 12, 0), ('hive', 49, 11, 1), ('picnic', 38, 13),
+    ('tt_caught', 52, 10),  # one kite never came down, nor did what was thrown after it
     # West of the street: washing and nets
     ('tt_line', 6, 21, 0), ('tt_line', 15, 10, 1), ('tt_nets', 3, 27, 0), ('tt_stack', 8, 28, 1),
     ('tt_nets', 8, 27, 1), ('tt_flowers', 12, 20, 3), ('tt_stack', 5, 19, 0),
@@ -202,6 +203,10 @@ PLAY = [
          aim=(0, 1), stand=((-10, 0, 0), (13, 0, 0))),
     dict(id='tide_kite', at=(41, 8), do='kite', verb='放风筝', name='风筝架',
          aim=(0, -1), stand=((-8, 2, 4), (22, 2, 4))),
+    dict(id='tide_caught', at=(52, 11), do='look', verb='看看', name='挂着风筝的树',
+         lines=dict(day='风筝挂住了，扔鞋去够。鞋也挂住了，扔扫帚去够。……现在都在树上。',
+                    night='椅背上夹着张纸条：「明天借梯子。」纸条已经晒黄了。',
+                    rain='鞋里接了小半鞋雨水。扫帚尖上滴答，滴答。')),
     # Roads that are not open yet: a fence, and what lies about there.
     dict(id='tide_west_shut', at=(7, 24), do='look', verb='看看', name='拦路的围栏', shut='rocky_shore',
          aim=(-1, 0), walls=((5, 24), (5, 25), (5, 23), (2, 23), (3, 23), (4, 23), (6, 26), *block(2, 24, 4, 26), (5, 26)),
