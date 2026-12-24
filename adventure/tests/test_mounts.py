@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from random import Random
 from unittest import mock
 
 from activities import mount_rules, mounts
@@ -622,16 +623,40 @@ class NeverStuck(unittest.TestCase):
         run(f, .3)
         self.dry(f)
 
-    def test_a_stick_goes_round_the_islet_of_tide_town(self):
-        # The stick has 16 directions and is not quite steady: sliding up and slipping down took
-        # turns in front of the islet, and the mount stayed where it was.
+    def test_a_stick_goes_round_an_islet_steady_or_shaky(self):
+        # The stick has 16 directions. Sliding up and slipping down took turns in front of an islet,
+        # and with a shaky hand (one direction to either side) the side to go round was forgotten.
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tools'))
         self.addCleanup(sys.path.pop, 0)
         import walk_audit
-        f = walk_audit.sea_field()
-        for form in RIDES:
-            if RIDES[form]['kind'] == 'water':
-                self.assertIsNone(walk_audit.steer(f, TOWN, form, seas.node_pos((32, 69)), seas.node_pos((122, 80))))
+        f, plain = walk_audit.sea_field(), math.atan2
+        for z, a, b in ((TOWN, (32, 69), (122, 80)), (SAND, (78, 84), (31, 87))):
+            for seed in (None, *range(8)):
+                form, rng = ('lapras', 'gyarados')[(seed or 0) % 2], Random(seed)
+                act = f.tick_mount
+
+                def shaky(i, dt):
+                    x, y, until = f.axis[0]
+                    turn = rng.choice((-1, 0, 0, 1))*math.pi/8 if seed is not None else 0
+                    f.axis[0] = (math.cos(plain(y, x)+turn), math.sin(plain(y, x)+turn), until)
+                    act(i, dt)
+                with mock.patch.object(f, 'tick_mount', shaky), self.subTest(z=z, seed=seed):
+                    self.assertIsNone(walk_audit.steer(f, z, form, seas.node_pos(a), seas.node_pos(b)))
+
+    def test_only_turning_round_changes_the_side_at_an_islet(self):
+        f = field()
+        x0, y0, w, h = seas.ISLETS['tide_town'][0]
+        afloat(f, TOWN, x0-2, y0)
+        r = f.players[0]['ride']
+        r['at'] = [(x0-1)*TILE, (y0+h/2)*TILE]
+        run(f, .5, axis=(1, .3))
+        self.assertEqual(1, r['round'][2])
+        y = r['at'][1]
+        run(f, .3, axis=(.93, -.37))  # a shaky hand: on it goes
+        self.assertEqual(1, r['round'][2])
+        self.assertGreater(r['at'][1], y)
+        run(f, 2, axis=(-1, 0))       # away from it, at once
+        self.assertLess(r['at'][0], (x0-2)*TILE)
 
     def test_teleports_and_scenes_put_the_mount_away(self):
         f = field()

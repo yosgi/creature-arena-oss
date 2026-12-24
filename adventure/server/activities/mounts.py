@@ -606,17 +606,18 @@ class Mounts(SeaLife):
             dx, dy = dx+flow[0]*46*dt, dy+flow[1]*46*dt
         if dx or dy:
             x, y = r['at']
-            v = self.ride_step(i, r, dx, dy, v, spec, bool(want))
+            v = self.ride_step(i, r, dx, dy, v, spec, want)
             if r['z'] == p['region'] and math.dist((x, y), r['at']) < 60:
                 self.steed_walked(i, r, math.dist((x, y), r['at']))
         r.update(a=round(a, 3), v=round(v, 1))
         p.update(pos=list(r['at']), face=facing(a), moving=v > 6)
 
-    def ride_step(self, i, r, dx, dy, v, spec, pushing):
+    def ride_step(self, i, r, dx, dy, v, spec, want):
         """One step on the water: slide along the shore, stop at rapids it cannot enter, and pass
-        into the next sea at the edge of the map. Return the new speed.
+        into the next sea at the edge of the map. want: where the stick points, or None. Return the
+        new speed.
         """
-        z = r['z']
+        pushing, z = bool(want), r['z']
         x, y = r['at']
         side = 1 if x+dx > 64*TILE-16 else -1 if x+dx < 16 else 0
         if side and dx*side > 0:
@@ -625,6 +626,7 @@ class Mounts(SeaLife):
             r['at'] = [x, y]
             return 0
         def free(a, b):
+            a, b = round(a, 2), round(b, 2)  # as it is kept: rounding may put it on the bank
             if not seas.floats(z, (a, b)):
                 return False
             if not spec['wild'] and seas.rough(z, (a, b)) and not seas.rough(z, (x, y)):
@@ -641,37 +643,70 @@ class Mounts(SeaLife):
             self.sea_say(i, 'deep',
                          say('再往外就是看不到边的深海了。{name}回头看看你，没有往前。', name=self.mount_name(r['form'])),
                          25)
+        def calm(a, b):  # the same without a word about rapids
+            a, b = round(a, 2), round(b, 2)
+            return seas.floats(z, (a, b)) and (
+                spec['wild'] or seas.rough(z, (x, y)) or not seas.rough(z, (a, b)))
+        to = self.round_shore(r, calm, x, y, math.hypot(dx, dy), want) if pushing else None
+        if to:
+            r['at'] = [round(q, 2) for q in to]
+            return max(min(v, 60), 40)
         for a, b in ((dx, 0), (0, dy)) if abs(dx) > abs(dy) else ((0, dy), (dx, 0)):
             if (abs(a) > .01 or abs(b) > .01) and free(x+a, y+b):
                 r['at'] = [round(x+a, 2), round(y+b, 2)]
-                r['round'] = (math.copysign(1, a or b), self.now+.5)
                 # Scraping along the shore leaves only the speed parallel to it.
                 part = (abs(a)+abs(b))/max(.01, math.hypot(dx, dy))
                 return min(v, max(v*.965, v*part))
-        last, until = r.get('round') or (0, 0)
-        slip = self.round_shore(free, x, y, dx, dy, last if self.now <= until else 0) if pushing else 0
-        if slip:
-            r['round'] = (math.copysign(1, slip), self.now+.5)
-            r['at'] = ([round(x, 2), round(y+slip, 2)] if abs(dx) > abs(dy)
-                       else [round(x+slip, 2), round(y, 2)])
-            return max(min(v, 60), 40)
         if v > 60:
             r['hit'] += 1
         return v*.35 if v > 60 else 0
 
-    @staticmethod
-    def round_shore(free, x, y, dx, dy, last=0):
-        """Pushing straight at a corner or an islet slides round it when open water is close; a
-        straight shore stops the mount. last: the side (1 or -1) it is already going round, which it
-        keeps, or a stick that is not quite steady would send it to and fro in front of the islet.
+    def round_shore(self, r, free, x, y, step, want):
+        """Pushing at a corner or an islet goes round it when open water is close; a straight shore
+        stops the mount. Returns the next position, or None to slide along as usual.
+
+        The side is decided once: the one the stick leans to, else the shorter one. It is kept until
+        the way ahead is free, or an unsteady stick would send the mount to and fro in front of the
+        islet. Only a stick that points back, or more along the shore than at it, changes the side.
         """
-        side = abs(dx) > abs(dy)
-        ahead = math.copysign(14, dx if side else dy)
+        side = abs(want[0]) > abs(want[1])
+        ahead, along = want if side else want[::-1]
         at = (lambda go, off: (x+go, y+off)) if side else (lambda go, off: (x+off, y+go))
-        ways = [(sign, k) for k in range(4, 57, 4) for sign in (1, -1)]
-        for sign, k in sorted(ways, key=lambda w: w[0] != last) if last else ways:
-            if free(*at(ahead, sign*k)) and all(free(*at(0, sign*n)) for n in range(4, k+1, 4)):
-                return sign*min(k, max(1.5, math.hypot(dx, dy)))
+        # (across: the shore is met going left or right, which way it is met, side, until)
+        across, way, turn, until = r.get('round') or (side, 0, 0, 0)
+        if until < self.now or across == side and way*ahead < 0 or across != side and way*along < 0:
+            turn = 0
+        if turn and across != side and free(*at(math.copysign(step, ahead), 0)):
+            # More along the shore than at it: that is the side now, and the usual slide goes there.
+            r['round'] = (across, way, math.copysign(1, ahead), self.now+.5)
+            return None
+        way = math.copysign(1, ahead)
+        if not turn or across != side:
+            leaning = math.copysign(1, along) if abs(along) > .2*abs(ahead) else 0
+            turn = self.way_round(free, at, way, leaning)
+            if not turn and abs(along) < .6*abs(ahead):
+                # Nothing there, such as the notch behind a pier: a slight lean may be a shaky hand.
+                turn = self.way_round(free, at, way, 0)
+            if not turn:
+                return None
+        r['round'] = (side, way, turn, self.now+.5)
+        off = turn*max(1.5, step)
+        for to in (at(way*step, 0), at(0, off)):
+            if free(*to):
+                return to
+        r['round'] = None
+        return None
+
+    @staticmethod
+    def way_round(free, at, way, leaning):
+        """The side (1 or -1) on which open water ahead is close, or 0. Where the stick leans it
+        may be further: a mount slides that way anyhow."""
+        open_ = {1: True, -1: True}
+        for k in range(4, 7*TILE if leaning else 57, 4):
+            for sign in (leaning,) if leaning else (1, -1):
+                open_[sign] = open_[sign] and free(*at(0, sign*k))
+                if open_[sign] and free(*at(way*14, sign*k)):
+                    return sign
         return 0
 
     def sea_cross(self, i, r, side):
