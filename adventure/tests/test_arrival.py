@@ -303,7 +303,7 @@ class Page(unittest.TestCase):
                 with self.subTest(gap=gap, dark=dark):
                     got = page("""
                       let now=performance.now(); performance.now=()=>now
-                      const t0=now, DARK=%f, GAP=%f, at=[]; show(DARK===0)
+                      const t0=now, DARK=%f, GAP=%f, at=[]; show(DARK===0); update() // dark 0: open for a while already
                       for(let n=0;n<160;n++){const t=n*.05, had=said.length; now=t0+t*1000
                         if(DARK && t>=DARK)show(true)
                         update(s=>{s.scene.notice=t<GAP?[1,'一','a']:[2,'二','b']}); F.resume(state(),0)
