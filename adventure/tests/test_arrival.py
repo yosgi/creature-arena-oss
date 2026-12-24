@@ -176,6 +176,17 @@ class Curtain(unittest.TestCase):
           console.log(JSON.stringify(shown))""")
         self.assertEqual([[0, 0], [1, 1], [1, 1], [1, 1], [1, 1], [0, 0]], got)
 
+    def test_both_halves_fade_alike_when_the_shared_limit_is_used_up(self):
+        # Moved together again and again; the painter never finishes, and only one half lacks ground.
+        for lack in (0, 1):
+            got = self.ask("""const views=[{me:0},{me:1}], odd=[]; let t=12, faded=0
+              const frame=(jump,lack)=>{const now=[0,0]
+                A.inTurn(views,v=>{now[v.me]=A.curtain(v.me,'a',10,jump,v.me===lack,t)},v=>{now[v.me]=1})
+                if(now[0]!==now[1])odd.push([jump,t,now]); if(now[0]>0&&now[0]<1)faded++; t+=1/60}
+              frame(0,-1);for(let j=1;j<9;j++)for(let n=0;n<60;n++)frame(j,%d)
+              console.log(JSON.stringify([odd.slice(0,3),faded>20]))""" % lack)
+            self.assertEqual([[], True], got)
+
     def test_a_way_through_several_places_shares_one_limit(self):
         # Door after door while the painter never answers, with half a second in each place.
         got = self.ask("""let t=10,dark=0,first=null
