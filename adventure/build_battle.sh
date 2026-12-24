@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 stage="$PWD/build/prologue-engine"
 out="$PWD/build/prologue-battle"
 mkdir -p "$stage/assets/pokemon" "$out"
+# The local server compares this with the sources of its day (server/transport/arena_build.py).
+sources=$(python3 adventure/server/transport/arena_build.py)
 cp project.godot export_presets.cfg "$stage"
 cp -R scenes scripts data "$stage/"
 # Only the exploration build has a separate inventory of capture balls.
@@ -31,4 +33,5 @@ if grep -q "SCRIPT ERROR:" "$out/export.txt" "$out/import.txt"; then grep "SCRIP
 cp adventure/web/battle.html "$out/index.html"
 python3 adventure/server/transport/web_audio.py
 gzip -kf "$out/index.wasm" "$out/index.pck" "$out/index.js"
+echo "$sources" > "$out/sources.txt"
 ls -lh "$out"/*.gz
