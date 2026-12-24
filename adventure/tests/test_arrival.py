@@ -252,6 +252,24 @@ class Page(unittest.TestCase):
           out([dark,lit[0]>0,lit[1]>0])""")
         self.assertEqual([[0, 0], True, True], got)
 
+    def test_a_region_that_arrives_during_a_battle_is_entered_afterwards(self):
+        """The buttons of the field are gone then; the answer used to be lost, and the player stood in the dark for good."""
+        got = page("""
+          const find=document.getElementById, res=[]; let gone=false, fail=false, asked=0
+          document.getElementById=id=>gone&&id==='atlas'?null:find.call(document,id)
+          const load=async()=>{asked++; await new Promise(d=>setTimeout(d,20)); if(fail)throw new Error('lost'); return {ok:true,json:async()=>structuredClone(D.map)}}
+          globalThis.fetch=load
+          const {regions}=await import(url+'world/regions.js'), rest=ms=>new Promise(d=>setTimeout(d,ms))
+          for(const z of [3,4]) { fail=z===4
+            const there=s=>{s.players.forEach(p=>{p.region=z})}
+            update(there); gone=true; await rest(60); gone=false; fail=false
+            const before=W.region; update(there); await rest(60); update(there)
+            res.push([before===z,W.region===z,!el('fieldMenu').disabled]) }
+          // Ordinary doors ask once.
+          const n=asked; update(s=>{s.players.forEach(p=>{p.region=5})}); update(s=>{s.players.forEach(p=>{p.region=5})}); await rest(60)
+          out([res,W.region,asked-n])""")
+        self.assertEqual([[[False, True, True], [False, True, True]], 5, 1], got)
+
     def test_a_held_direction_rests_in_the_dark_and_goes_on_afterwards(self):
         got = page("""
           const axis=()=>sent.splice(0).filter(q=>q[0]==='axis').map(q=>q[1])

@@ -135,7 +135,10 @@ export function reset() {
   awaitSign(null)
 }
 const texts=placeTexts()
+// A region whose data came while the buttons of the field were gone (a battle): entered once they are back.
+let missed=null
 function changeRegion(z) {
+  missed=null
   if(texts.enter(z)) hideToast()
   requestRegion(z)
   awaitSign(null)
@@ -149,14 +152,16 @@ function changeRegion(z) {
   $('inspectPlace').hidden=true
   $('ui').classList.toggle('indoors',z>=index.zones.length)
   loadArea(z).then(data=>{
-    if(requested!==z || !$('atlas')) return
+    if(requested!==z) return
+    if(!$('atlas')) { missed=z; return }
     enterRegion(z,data)
     $('atlas').disabled=$('fieldMenu').disabled=false
     update(state,seat)
   }).catch(()=>{
-    if(requested!==z || !$('atlas')) return
+    if(requested!==z) return
+    if(!$('atlas')) { missed=z; return }
     toast(tr('地图载入中断，正在重试'))
-    setTimeout(()=>{if(requested===z && $('atlas')) changeRegion(z)},1800)
+    setTimeout(()=>{ if(requested===z) $('atlas') ? changeRegion(z) : missed=z },1800)
   })
 }
 function updateLife(a) {
@@ -353,7 +358,7 @@ export function update(s,me) {
     keepGain(a)
     titles.arrive(p.region,a.trip?.title)
     $('ui').classList.add('arriving')
-    if(requested!==p.region) changeRegion(p.region)
+    if(requested!==p.region || missed===p.region) changeRegion(p.region)
     return
   }
   $('ui').classList.toggle('indoors',indoor)
