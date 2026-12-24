@@ -8,6 +8,7 @@ import { bakedFlame, bakedHut } from './sprite_bakery.js'
 import { drawEmote, EMOTES } from './emotes.js'
 import { orangeTag } from './town.js'
 import { beam } from './lighting.js'
+import { onTop } from './world/on_top.js'
 
 const T = 24, px = v => v * T + 12
 const mix = (a, b, k) => a + (b - a) * k
@@ -684,7 +685,7 @@ function villager(art, c, objects, b, s, now, t, people) {
       }
     }
     if (cheer || b.back && b.phase === 'calm' && !near && t % 5 < 2.4) drawEmote(c, wet ? EMOTES.note : EMOTES.heart, x, y - 30 - cheer, t, 0)
-    if (s.call && !art.talking) calling(art, x, y, t)
+    if (s.call && !art.talking) onTop(c, () => calling(art, x, y, t))
   }])
 }
 

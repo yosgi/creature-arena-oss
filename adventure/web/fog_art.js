@@ -2,6 +2,8 @@
 // the bridge railings, the ditch. People are pixel tables baked on first use; motion depends only
 // on time and positions, with no state kept.
 
+import { onTop } from './world/on_top.js'
+
 const INK = { 0: '#3a2b38', 1: '#f1eeee', 2: '#c3bcc8', 3: '#f4cba6', 4: '#d9a07e', 5: '#8a5674', 6: '#64405c', 7: '#f8edd0', 8: '#d9c49c', 9: '#c58536', a: '#4f8f8c', b: '#376a6d', c: '#ec9d8c', d: '#54382f' }
 const HEAD = [
   '......000000......',
@@ -327,7 +329,7 @@ export function landmark(art, c, s, u, v, me, t, ids) {
     comb(art, u + (right ? -24 : 24), v + 3)
     lyingFox(art, c, mix(u + (right ? 13 : -13), me[0] + (right ? -5 : 5), k), mix(v, me[1] + 1, k), right, t)
   } else return false
-  if (s.call && !art.talking) callMark(art, u, v - (s.form === 'weezing' ? 56 : s.pose === 'stand' ? 48 : 42), t)
+  if (s.call && !art.talking) onTop(c, () => callMark(art, u, v - (s.form === 'weezing' ? 56 : s.pose === 'stand' ? 48 : 42), t))
   return true
 }
 

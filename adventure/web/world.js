@@ -56,6 +56,7 @@ import {
 } from './world/motion.js'
 import { focusPlan, drawFocusFor, throwEffect } from './world/overlays.js'
 import * as labels from './world/labels.js'
+import { begin as beginTop, onTop, paint as paintTop } from './world/on_top.js'
 import { shift } from './world/free_room.js'
 import { begin as coverings } from './world/reveal.js'
 export { fx, index, art, tile, ids, look, landOf } from './world/catalog.js'
@@ -414,6 +415,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const hints=[null,null], behind=[]
   if(!cam)hostTaken=null
   labels.begin(me,both&&!half?'both':me,view,t,controls(view),half)
+  beginTop(c)
   const pixels=side*tile
   if(cut){
     c.clearRect(0,0,w,h)
@@ -475,14 +477,14 @@ export function drawView(c,s,me,w,h,t,cam) {
     const face=(Math.round(Math.atan2(u-px,py-v)*4/Math.PI)+8)%8
     objects.push([v,()=>{
       hero(npc.look,u,v,face,npc.approach?t*8:null,.95)
-      if(npc.approach) {
+      if(npc.approach) onTop(c,()=>{
         c.save()
         c.fillStyle='#ffe99c'
         c.font='bold 12px system-ui'
         c.textAlign='center'
         c.fillText(tr('挑战！'),u,v-33)
         c.restore()
-      }
+      })
     }])
   }
   const add=(i,j,kind)=>{
@@ -748,7 +750,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       }else if(chair) detail.seated(art,c,chair,(u,v,face)=>hero((['jump','stomp'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
       else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
-      if (tag) {
+      if (tag) onTop(c,()=>{
         c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'
         c.textAlign='center'
         c.strokeStyle='#132d37'
@@ -762,7 +764,8 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.strokeText(label,x,y)
         c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
         c.fillText(label,x,y)
-      } else if (i!==me && !s.solo) {
+      })
+      else if (i!==me && !s.solo) onTop(c,()=>{
         c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'
         c.textAlign='center'
         c.strokeStyle='#132d37'
@@ -771,12 +774,12 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.strokeText(label,a,b-28-up)
         c.fillStyle='#c3fff2'
         c.fillText(label,a,b-28-up)
-      }
+      })
     }])
   })
   if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)
   const together=indoor && !!cam?.split && !!pos[1-me]
-  life.residents(art,objects,s.scene.people,together?[pos[me],pos[1-me]]:[pos[me]],t,indoor?0:env.wet,name=>talkHop(o=>o.who===name))
+  life.residents(art,objects,s.scene.people,together?[pos[me],pos[1-me]]:[pos[me]],t,indoor?0:env.wet,name=>talkHop(o=>o.who===name),c)
   const keeper=indoor && s.scene.keeper
   if(keeper)life.keeper(art,objects,keeper,together?[pos[me],pos[1-me]]:[pos[me]],t)
   if(!indoor)bond.mealMat(art,objects,s)
@@ -811,6 +814,10 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
   town.above(art,c,R,s,s.scene.trip,view,pos,t)
   north.overlay(art,c,s.scene.trip,view,pos[me],t,ids)
+  // Action targets come after the night tint, to be just as clear at night; then the names and signs,
+  // over everything that stands in the picture (world/on_top.js), and then what is said.
+  drawFocus(c,s,me,pos,t,R,co,target)
+  paintTop(c)
   if(cast)speakerMarks(art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.formNames||map.forms,
     escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos,
     // A player's mark floats above their name (1P / 2P).
@@ -825,8 +832,6 @@ export function drawView(c,s,me,w,h,t,cam) {
     heads:s.players.map((p,i)=>(co?.tags?.[i]||i!==me&&!s.solo?41:34)+mounts.lift(p,i))})
   // For a few seconds after entering, the shop's helper greets.
   if(keeper && !s.scene.conversation && t-(together ? Math.max(...[0,1].map(i=>arrivals.get(i) ?? 0)) : arrivals.get(me) ?? arrivalAt)<4)gyms.bubble(c,keeper[3]*24+12,keeper[4]*24-22,keeper[5],view)
-  // Action targets come after the night tint, to be just as clear at night.
-  drawFocus(c,s,me,pos,t,R,co,target)
   // The reflection in the well and Ninetales' memory cover everything.
   if(map.village)valley.overlay(art,c,s.scene.trip,map,view,t,ids)
   for(const o of said)actions.drawOverhead(c,o.text,o.x,o.y,o.color,big?12:9,o.second)
