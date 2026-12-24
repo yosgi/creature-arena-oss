@@ -51,6 +51,21 @@ class RanchLifeTests(unittest.TestCase):
             answer(self.f, i, cmd)
         return point
 
+    def test_nobody_tells_the_same_long_story_twice(self):
+        for key in (WEAVER, KITE_KID):
+            first = self.talk(key)
+            self.f.panel[:] = [None, None]
+            again = self.talk(key, i=1)
+            self.assertLess(len(again['dialogue']), len(first['dialogue']), key)
+            self.assertNotEqual(first['dialogue'][0], again['dialogue'][0])
+            self.f.panel[:] = [None, None]
+
+    def test_people_are_talked_to(self):
+        self.f.seen[0]['wind'] = '胜利'
+        self.assertEqual('聊两句', self.spot('farm_reins')['verb'])
+        for key in LOOKS:
+            self.assertEqual('聊两句', self.spot(key)['verb'])
+
     def pass_time(self, seconds):
         self.f.now += seconds
         self.f.tick(.05)

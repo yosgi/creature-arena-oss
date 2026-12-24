@@ -5,7 +5,7 @@ from field.dialogue import ALONE, JOINT
 from i18n import listing, say
 from stories import ranch_stage
 from stories.episode import Episode
-from stories.ranch_stage import perform, staged_panel, trail, trail_time
+from stories.ranch_stage import cast, perform, staged_panel, trail, trail_time
 from world.places import SPOTS
 from world.sky import RAIN
 from world.regions import MAPS, ROOMS, OUTDOORS, Z, center
@@ -57,7 +57,7 @@ RUN_TIME = RUN_WAIT + trail_time(RUN_PATH, RUN_SPEED) + .6
 PARASOL = 'ranch_parasol'
 
 OFFER = (
-    ('阿响', '哎哟，两位可算来了！瞧瞧，我自家养的羊，毛一闪一闪的，怎么叫都叫不醒。', 'axiang:show xiaomang:away'),
+    ('阿响', '哎哟，可算来人了！瞧瞧，我自家养的羊，毛一闪一闪的，怎么叫都叫不醒。', 'axiang:show xiaomang:away'),
     ('A', '它怎么了？'),
     ('阿响', say('毛里头憋着电呢！草药房有药，不贵，{fee} 金币。偏巧我钱袋落在小屋了。', fee=FEE), 'axiang:beg'),
     ('路过的旅人', '我刚经过草药房，青禾还在。再晚点就说不准了。', 'xiaomang:away'),
@@ -67,7 +67,11 @@ OFFER = (
 CALLING = (
     ('旁白', '前面有个人朝你们使劲招手，脚边趴着一只小羊，一动不动。', 'axiang:wave'),
     ('阿响', '喂！那边的训练家！快过来看看这只羊！', 'axiang:cheer xiaomang:away'),
-    ('B', '好像出事了。我们过去看看吧。'),
+    ('B', '好像出事了。过去看看吧。'),
+)
+OFFER_AGAIN = (
+    ('阿响', say('想好了没有？羊还躺着呢！药钱 {fee} 金币。不够也行，有多少先给我多少。', fee=FEE), 'axiang:beg xiaomang:sigh'),
+    ('B', '牧人小屋就在那边，几步路。'),
 )
 CLUE = (
     ('B', '棉花还塞在铃里。写纸条的人知道小羊在睡，怕铃把它吵醒。'),
@@ -105,7 +109,13 @@ class RanchStory:
         self.ranch_clue = None  # ticket of the talk in which Amu tells who wrote the note
         self.ranch_naps = (None, 0)  # what the lamb's talks are about now, and how many there were
         self.ranch_along = {}  # whose view runs along with Damai: where they stood when he set off
+        self.ranch_pairs = {}  # ticket of a talk: whether the friend stands beside (cast in ranch_stage.py)
+        self.ranch_firsts = {}  # long talks: ticket of the first time, later ones are short
         self.ranch_acts = {}  # what is being done with the hands right now (ranch_stage.py)
+
+    def ranch_first(self, name, ticket):
+        """Whether this talk is told for the first time. Whoever comes back hears the short of it."""
+        return self.ranch_firsts.setdefault(name, ticket) == ticket
 
     def ranch_flee(self):
         """They only run once the result is closed and the player is back on the ranch, or nobody
@@ -245,17 +255,17 @@ class RanchStory:
             for seat in self.team(i):
                 self.life.coins[seat] -= shares[seat]
             perform(self, 'pay', seats=[n > 0 for n in shares])
-            thanks = ('阿响', '够了够了！两位真是大好人，我这就去买药。')
+            thanks = ('阿响', '够了够了！真是大好人，我这就去买药。')
             if alone:
                 self.tell(i, (('旁白', say('{name}数出 {price} 金币，放进阿响手里。钱袋里还剩 {left} 金币。',
                                         name=self.players[i].get('name') or '你', price=total,
-                                        left=self.life.coins[i])), thanks, *PAID_ROWS), '阿响')
+                                        left=self.life.coins[i])), thanks, *cast(self, i, PAID_ROWS)), '阿响')
             else:
                 self.tell(i, (('旁白', say('你们凑了 {total} 金币，放进阿响手里。', total=total)),
                               *(('旁白', say('{name}出了 {price} 金币，还剩 {left} 金币。',
                                             name=self.partner_name(1-seat), price=shares[seat],
                                             left=self.life.coins[seat])) for seat in (0, 1)),
-                              thanks, *PAID_ROWS), '阿响')
+                              thanks, *cast(self, i, PAID_ROWS)), '阿响')
         else:
             self.flags[CHOICE] = 'refused'
         self.ranch_herder_post(self.life.residents[HERDER])
@@ -295,7 +305,7 @@ class RanchStory:
                      ('阿响', '我、我那是替他看羊！看羊懂不懂？',
                       'axiang:block xiaomang:sigh lamb:wake'))
                 )
-                rows = EXPOSE + dispute + (
+                rows = (EXPOSE if self.ranch_first('expose', ticket) else ()) + dispute + (
                     ('A', '少来这套。打一场，输了就老实认账！', 'axiang:cheer xiaomang:sigh lamb:wake'),)
                 if LOST in self.flags:
                     rows = AGAIN if self.flags[LOST] == 'lost' else (AGAIN_LEFT,)+AGAIN[1:]
@@ -306,7 +316,7 @@ class RanchStory:
                         (('阿响', '行行行，去吧去吧，快去快回啊。门真锁着，白跑一趟可别怨我。'),
                          ('B', '我去看看那扇门是不是真的锁了。')))
             else:
-                rows = OFFER
+                rows = OFFER if self.ranch_first('offer', ticket) else OFFER_AGAIN
                 shares = self.ranch_shares(i)
                 price = sum(shares)
                 if price and self.company(i) is not None:
@@ -332,19 +342,20 @@ class RanchStory:
                  'xiaomang:show axiang:beg'),
                 ('旁白', '阿响退回金币，和小芒一道离开牧场。' if paid else '阿响收起精灵球，和小芒一道离开牧场。'),
                 ('阿牧', '你看，它又睡着了。打了一架，它也没觉得怎么样。'),
-                ('阿牧', '小穗的面粉今天总算送到了。听说是你们让卡比兽挪开的？我刚烤好面包，带上几块。' if 'road' in self.flags else
+                ('阿牧', '小穗的面粉总算送到了。听说是你们让卡比兽挪开的？我刚烤好面包，带上几块。' if 'road' in self.flags else
                          '多亏你们跟我跑这一趟。我刚烤好面包，带上几块。'),
                 ('阿牧', '这只香囊也拿着。小卷睡觉时我就挂在它旁边，好斗的伙伴闻到了，就不会扑过来。'),
                 ('旁白', '阿牧送来蜂蜜面包和驱兽香囊。'),
                 ('A', '下次再碰到他们，我得先问一句，药叫什么。'),
-                ('B', '我会先问羊叫什么。对了，去星落湖的话，往东走芦苇径。') if self.order_badge('wind') else
-                ('B', '我会先问羊叫什么。对了，屋顶转着风车的那座大谷仓，就是牧风道馆。'),
+                ('B', '还有，羊叫什么。'),
+                ('B', '对了，去星落湖的话，往东走芦苇径。' if self.order_badge('wind') else
+                      '对了，屋顶转着风车的那座大谷仓，就是牧风道馆。'),
             )
         elif key == CALL:
             title, rows = '牧场里的喊声', CALLING
         else:
             title, rows = '小卷', self.ranch_nap(ticket)
-        return staged_panel(self, dict(ticket=ticket, id=key, title=title, buttons=buttons,
+        return staged_panel(self, i, dict(ticket=ticket, id=key, title=title, buttons=buttons,
                                        form='mareep' if key == SHEEP else '', level=0), rows)
 
     def ranch_nap(self, ticket):

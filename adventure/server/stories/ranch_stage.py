@@ -5,6 +5,7 @@ Nothing here is progress, so nothing here is saved.
 """
 from math import dist, inf
 
+from field.together import WITNESS
 from stories.scenes import watches
 from world.places import SPOTS
 from world.regions import TILE, Z, cell, center, route
@@ -111,10 +112,29 @@ def playing(field):
     return (RANCH,) if scenes_on(field) else ()
 
 
-def staged_panel(field, point, rows):
+def cast(field, i, rows, ticket=None):
+    """The rows for who is there. Both read a talk wherever they are on the ranch, but a friend who is
+    far off cannot point at anything: this trainer then says those lines. The same for all pages of a
+    talk (ticket), also when the friend walks up meanwhile."""
+    if ticket not in field.ranch_pairs:
+        j = field.company(i)
+        pair = field.solo or j is not None and dist(field.players[i]['pos'], field.players[j]['pos']) <= WITNESS
+        if ticket is None:
+            return tuple(rows) if pair else alone(i, rows)
+        field.ranch_pairs = dict(list(field.ranch_pairs.items())[-7:])
+        field.ranch_pairs[ticket] = pair
+    return tuple(rows) if field.ranch_pairs[ticket] else alone(i, rows)
+
+
+def alone(i, rows):
+    return tuple(('AB'[i] if row[0] in ('A', 'B') else row[0], *row[1:]) for row in rows)
+
+
+def staged_panel(field, i, point, rows):
     """A panel whose rows are (speaker, line) or (speaker, line, act). An act names who does what
     while the line is on screen: 'axiang:wave lamb:wake'.
     """
+    rows = cast(field, i, rows, point['ticket'])
     point = field.story_panel(dict(point, text=field.tide_lines([row[:2] for row in rows])))
     if len(point['dialogue']) == len(rows):
         for said, row in zip(point['dialogue'], rows):

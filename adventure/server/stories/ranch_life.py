@@ -219,7 +219,7 @@ class RanchLife(RanchBlanket, RanchLetter):
             rows, buttons = self.farm_kid(i, ticket)
         # The registered name of the place is descriptive; the panel uses the plain name.
         title = {DOG: '大麦', EWE: '白糖'}.get(key, name)
-        return staged_panel(self, dict(ticket=ticket, id=key, title=title, buttons=buttons,
+        return staged_panel(self, i, dict(ticket=ticket, id=key, title=title, buttons=buttons,
                                        form=SPOTS[key]['form'], level=0), rows)
 
     def farm_board(self):
@@ -256,13 +256,16 @@ class RanchLife(RanchBlanket, RanchLetter):
                         ('棉婆婆', self.farm_where(whom))), []
         if have == len(WOOL):
             return said(('棉婆婆', '三团都齐了！坐炉子边上去，暖暖脚，这边角几针就好。'),
-                        ('旁白', '梭子来来回回，窗口的光挪了一小格。棉婆婆咬断线头，把毯子抖开。'),
+                        ('旁白', '梭子来来回回，炉子里的柴塌下去一小截。棉婆婆咬断线头，把毯子抖开。'),
                         ('棉婆婆', '好了。这里头一共十二团毛，全牧场的羊都有份。'),
                         ('棉婆婆', '小卷老在外头睡着，白糖的腿又怕凉。毯子只有一条，你们说，给谁？')), [
                             ['lamb', '给爱打盹的小卷'], ['ewe', '给腿怕凉的白糖']]
         if have:
             return said(('棉婆婆', '收到一团了，还差两团。' if have == 1 else '收到两团了，还差一团。'),
                         ('棉婆婆', '羊爱往哪儿蹭，毛就掉在哪儿。西北的树篱、北边的旧木桩、南边的草窝，都去瞧瞧。')), []
+        if not self.ranch_first(WEAVER, ticket):
+            return said(('棉婆婆', '剩下那三只，毛还不知道蹭在哪儿呢。西北的树篱、北边的旧木桩、南边的草窝，路过时帮我瞧一眼吧。'),
+                        ('棉婆婆', '不急。我这儿有九团，够先织着。')), []
         return said(('棉婆婆', '哎呀，淋着了没有？羊毛堆里钻一钻，比什么毛巾都管用。' if ranch_lines.rains(self)
                      else '哎呀，手这么凉！快进来，把门带上，别让风把毛吹跑了。'),
                     ('棉婆婆', '我在织一条毯子，每只羊出一团毛，攒了九团。剩下那三只啊，见了我的剪子就跑。'),
@@ -300,7 +303,8 @@ class RanchLife(RanchBlanket, RanchLetter):
         if COUNTED in self.flags:
             extra = '毯子的一角搭在大麦背上。' if self.flags.get(BLANKET) == 'ewe' else ''
             return said(('旁白', listing(['大麦趴在白糖旁边，下巴搁在爪子上。', extra], '')),
-                        ('旁白', '有羊从坡上走过去，它抬一下眼皮，点点头，又闭上了。')), []
+                        ('旁白', '羊圈那边有铃铛响了一下。它竖起一只耳朵，听了听，又放下了。' if self.farm_time() == 'night' else
+                          '有羊从坡上走过去，它抬一下眼皮，点点头，又闭上了。')), []
         if ROPE in self.flags:
             return said(('旁白', '大麦还坐在路口。你一走近，它的鼻子忽然动了动，盯住了你的口袋。')), [['give', '把铃绳给它闻闻']]
         if ranch_lines.rains(self):

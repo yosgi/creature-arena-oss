@@ -120,7 +120,7 @@ def panel(field, i, key, ticket):
     rows = WIND_ROWS+(WIND_GO if 'ranch_fraud' in field.flags else WIND_LATER,)
     if field.players[i]['region'] != WIND_GYM:
         rows = (WIND_OUT if field.suzuno_inside() else WIND_FAR,)+rows
-    return staged_panel(field, dict(ticket=ticket, id=key, title='铃野', buttons=[], form='', level=0),
+    return staged_panel(field, i, dict(ticket=ticket, id=key, title='铃野', buttons=[], form='', level=0),
                         rows)
 
 

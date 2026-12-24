@@ -150,7 +150,7 @@ msgstr "Cutest Partner Contest"
 msgid "红叶桥合影"
 msgstr "Photo on Red Leaf Bridge"
 
-#: server/activities/town_games.py server/stories/north_talks.py
+#: server/activities/town_games.py server/stories/north_talks.py server/stories/reins.py
 msgid "摸摸它"
 msgstr "Stroke them"
 
@@ -518,7 +518,7 @@ msgstr "Wind Chime Badge"
 msgid "小树"
 msgstr "Small tree"
 
-#: server/stories/homes.py server/stories/maple_town.py server/stories/ranch.py server/stories/ranch_life.py
+#: server/stories/homes.py server/stories/maple_town.py server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py
 msgid "聊两句"
 msgstr "Have a chat"
 
@@ -674,6 +674,10 @@ msgstr "The village without shadows"
 msgid "褪色的古道"
 msgstr "The faded old road"
 
+#: server/world/furniture.py server/world/maps/ranch.py server/world/rooms/ranch.py
+msgid "狗窝"
+msgstr "Dog bed"
+
 #: server/world/furniture.py web/rooms/sprout.js
 msgid "楼层指引"
 msgstr "Floor Guide"
@@ -693,6 +697,10 @@ msgstr "Climb up"
 #: server/world/maps/moonview_cave.py server/world/maps/ranch.py
 msgid "敲一敲"
 msgstr "Tap it"
+
+#: server/world/maps/ranch.py server/world/maps/white_sand.py
+msgid "听一听"
+msgstr "Listen"
 
 #: server/world/sky.py web/weather.js
 msgid "薄雾"

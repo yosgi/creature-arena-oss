@@ -274,6 +274,30 @@ function gates(E) {
   }
 }
 
+// The road to the lake runs east, so its gate is seen from the side: a rope with strips of cloth from
+// post to post, and reeds tied to every post.
+function rope(E) {
+  const { art, t, objects, row, view: { x, y, w, h } } = E, u = 61 * T + 6
+  if (!row('ranch_east') || u < x - 40 || u > x + w + 40 || 22 * T > y + h + 50 || 28 * T < y - 50) return
+  const posts = [23.1, 24.5, 25.9].map(j => j * T + 14)
+  posts.forEach((v, n) => objects.push([v, () => {
+    art.oval(u, v + 1, 9, 3, '#1b2a2c44')
+    for (let i = -3; i < 4; i++) art.line(u + 6 + i, v, u + 6 + i * 2.2, v - 25 - (i & 1) * 4, i & 1 ? '#a8954e' : '#dcca80', 1.8)
+    art.rect(u + 2, v - 11, 8, 2, '#7a5a3c')
+    art.rect(u - 4, v - 28, 7, 29, '#4b3328'); art.rect(u - 3, v - 27, 5, 27, '#8f6644'); art.rect(u - 3, v - 27, 2, 27, '#b98a58'); art.rect(u - 4, v - 30, 7, 3, '#dcb27c')
+    const to = posts[n + 1]
+    if (!to) return
+    const sag = k => [u - 1 - Math.sin(k * Math.PI) * 7, v - 23 + (to - v) * k + Math.sin(k * Math.PI) * 5]
+    for (let i = 0; i < 6; i++) art.line(...sag(i / 6), ...sag((i + 1) / 6), '#4b3328', 3)
+    for (let i = 0; i < 6; i++) art.line(...sag(i / 6), ...sag((i + 1) / 6), '#e9d7ac', 1.4)
+    for (let i = 1; i < 4; i++) {
+      const [a, b] = sag(i / 4), wind = gust(a, t), k = Math.sin(t * (3 + wind * 5) + i * 2 + n) * (1 + wind * 3) - 3 - wind * 5
+      for (const [width, color] of [[5, '#4b3328'], [3, ['#e4574a', '#f6ead0', '#4f8fc0'][(i + n) % 3]]]) art.line(a, b, a + k, b + 10, color, width)
+    }
+  }]))
+  objects.push([posts[1] + 1, () => { const v = posts[1] - 8; art.rect(u - 19, v - 17, 19, 12, '#4b3328'); art.rect(u - 18, v - 16, 17, 10, '#c99f68'); for (let i = 0; i < 2; i++) art.rect(u - 16, v - 14 + i * 4, 13 - i * 4, 1.4, '#6b4a34') }])
+}
+
 // ---- The valley below ----
 function valley(E) {
   const { art, view: { x, y, h }, t, dark, objects, wet = 0 } = E
@@ -320,7 +344,7 @@ function ribbons({ art, t, objects, view }) {
   objects.push([v - RING, () => ['#e4574a', '#fff1d0', '#5aa0c8', '#f2bf45', '#7fae6b'].forEach((hue, n) => { let a = u + (n - 2) * 3, b = v - 66; for (let i = 0; i < 8; i++) { const k = .12 + (n - 2) * .16 + gust(a, t) * 1.1 + Math.sin(t * 3 - i * .6 + n) * .16, p = a + Math.sin(k) * 5, q = b + Math.cos(k) * 5; art.line(a, b, p, q, hue, 2.2); a = p; b = q } })])
 }
 const RING = 96
-export const scene = E => { valley(E); gates(E); ribbons(E); puddles(E); stones(E); fireflies(E) }
+export const scene = E => { valley(E); gates(E); rope(E); ribbons(E); puddles(E); stones(E); fireflies(E) }
 
 // ---- Creatures ----
 // A Hoppip family that never lands for long: the gusts take it across the whole farm.

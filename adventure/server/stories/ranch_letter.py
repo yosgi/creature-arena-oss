@@ -233,6 +233,10 @@ class RanchLetter:
             return (('小豆', '我的风筝！你们在哪儿找到的？', 'kid:jump'), ('A', '东南边的树上。信也在，一个字都没湿。'),
                     ('小豆', '线太短了，它飞不到海上。你们说，怎么才能让爸爸看见呀？', 'kid:look')), [
                         ['fly', '接上长线，放得高高的'], ['mail', '把信交给灯塔的乔叔']]
+        if not self.ranch_first(KITE_KID, ticket):
+            return (('小豆', '伞我还打着呢！找到了吗？' if ranch_lines.rains(self) else '找到了吗？我没睡，我在等！'
+                     if self.farm_time() == 'night' else '找到了吗？', 'kid:jump'),
+                    ('小豆', '蓝色的，尾巴上绑着信！往东南边飞走了，就是那边！', 'kid:point')), []
         if ranch_lines.rains(self):
             return (('小豆', '下雨了！我的风筝要淋湿啦！它是蓝色的，你们看见没有？', 'kid:jump'),
                     ('小豆', '尾巴上绑着给爸爸的信。昨天线「啪」地断了，它往那边飞走了。', 'kid:point'),

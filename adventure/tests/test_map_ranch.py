@@ -121,7 +121,8 @@ class Layout(unittest.TestCase):
                           'ranch_cheese': 'cellar', 'ranch_herbs': 'herbtable', 'ranch_bottle': 'bottles',
                           'ranch_stones': None, 'ranch_reeds': 'reedbench', 'ranch_hay': 'haycock',
                           'ranch_boots': 'napstack', 'ranch_north': None,
-                          'ranch_south': None}, got)
+                          'ranch_south': None, 'ranch_east': None, 'ranch_milestone': 'milestone', 'ranch_hive': None,
+                          'ranch_wash': 'sheepwash', 'ranch_kennel': 'kennel', 'ranch_pump': 'windpump'}, got)
 
     def test_the_number_damai_thinks_of_covers_nobody_behind_him(self):
         """At his usual place while nobody is there, else beside his head."""
@@ -349,7 +350,7 @@ class Play(unittest.TestCase):
         self.assertEqual([[132, 684]]*2, moved[1:])
 
     def test_closed_roads_have_a_gate_until_they_open(self):
-        ids = {'ranch_north', 'ranch_south'}
+        ids = {'ranch_north', 'ranch_south', 'ranch_east'}
         shown = lambda: {p['id'] for p in self.f.view(0)['play']} & ids
         self.f.players[0]['region'] = RANCH
         with mock.patch.object(self.f, 'gate_open', lambda *a: False):
@@ -361,6 +362,14 @@ class Play(unittest.TestCase):
         rows = MAPS[RANCH]['rows']
         for x, y in ((31, 3), (33, 3), (31, 43), (33, 43)):  # no way round the gate
             self.assertNotIn(rows[y][x], PASSABLE)
+
+    def test_words_go_with_the_weather(self):
+        for key in ('ranch_boots', 'ranch_stones'):
+            self.f.rung.clear()
+            with mock.patch.object(self.f, 'sky', '小雨'):
+                self.assertEqual(HERE[key]['turns_rain'][0], self.use(key))
+        with mock.patch.object(self.f, 'sky', '小雨'):
+            self.assertEqual(HERE['ranch_wool']['lines']['rain'], self.use('ranch_wool'))
 
     def test_both_fit_on_the_wall_and_in_the_wool(self):
         for key in ('ranch_wall', 'ranch_wool'):

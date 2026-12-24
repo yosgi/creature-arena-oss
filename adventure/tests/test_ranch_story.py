@@ -68,6 +68,40 @@ class RanchStoryTest(unittest.TestCase):
         self.field = new_room.game.field
         return self.field
 
+    def speakers(self, seat):
+        return [row['speaker'] for row in self.field.actions(seat)['dialogue']]
+
+    def test_a_friend_far_off_says_nothing_as_if_beside(self):
+        """Both read the talk, but only who stands there speaks, in every page of it; the friend who
+        walks up meanwhile changes nothing."""
+        for host, far, silent in ((0, (6, 38), '乙'), (1, (6, 38), '甲'), (0, None, '')):
+            self.setUp()
+            field = self.start()
+            x, y = far or (34, 30)
+            field.players[1-host].update(region=RANCH, pos=center(x, y))
+            self.talk(host)
+            said = self.speakers(host)
+            self.assertEqual(not silent, {'甲', '乙'} <= set(said))
+            self.assertNotIn(silent, said)
+            field.players[1-host]['pos'] = center(34, 30)
+            self.assertEqual(said, self.speakers(host))
+
+    def test_whoever_comes_back_hears_the_short_of_it(self):
+        field = self.start()
+        first = self.talk(0)
+        field.panel[:] = [None, None]
+        again = self.talk(1)
+        self.assertLess(len(again['dialogue']), len(first['dialogue']))
+        self.assertEqual([b[0] for b in first['buttons']], [b[0] for b in again['buttons']])
+        self.choose(1, 'refuse')
+        field.panel[:] = [None, None]
+        self.inspect_bell(0)
+        first = self.talk(0)
+        field.panel[:] = [None, None]
+        again = self.talk(1)
+        self.assertLess(len(again['dialogue']), len(first['dialogue']))
+        self.assertIn('fight', [b[0] for b in again['buttons']])
+
     def test_other_seat_can_investigate_and_win_and_each_gets_their_share_back(self):
         field = self.start()
         field.life.coins[:] = [80, 100]

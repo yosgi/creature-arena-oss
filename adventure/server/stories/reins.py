@@ -239,9 +239,11 @@ class Reins:
 
     def reins_point(self, point):
         if point['id'] == TEACHER:
-            point.update(trainer=9, outfit=None)
+            point.update(trainer=9, outfit=None, verb='聊两句')
             if any(self.reins_won(i) and 'reins' not in self.seen[i] for i in self.reins_seats()):
                 point['call'] = True
+        else:
+            point['verb'] = '摸摸它'
         return point
 
     def reins_panel(self, i, key, ticket):

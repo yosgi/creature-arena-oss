@@ -22,7 +22,7 @@ def amu(f, when, usual):
         return [usual, '小声点。最边上那只耳朵灵，它一醒，全醒。']
     out = [usual, '刚梳完一只，还有十只排着队。都装没看见我。']
     if any(row.get('wind') == '胜利' for row in f.seen):
-        out.append('铃野昨天又说起你们。她平时只记得住马的名字。')
+        out.append('铃野又说起你们了。她平时只记得住马的名字。')
     return out
 
 
