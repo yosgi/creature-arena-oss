@@ -11,6 +11,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 BUILD = HERE.parents[1] / 'tools/cloudflare/build.sh'
 OPTIONAL = {'PIL', 'numpy', 'aiohttp'}
+# These start the real server, some of them through other modules, so the build leaves them out.
+NEED_SERVER = {'test_lan', 'test_photo_view', 'test_photos', 'test_room_limits', 'test_stage'}
 
 
 def listed_modules():
@@ -34,6 +36,10 @@ class DeployDeps(unittest.TestCase):
         mods = listed_modules()
         self.assertIn('test_deploy_deps', mods)
         self.assertGreater(len(mods), 10)
+
+    def test_every_module_runs_in_the_build_or_is_named_here(self):
+        there = {p.stem for p in HERE.glob('test_*.py')}
+        self.assertEqual(there-NEED_SERVER, set(listed_modules()))
 
     def test_no_hard_optional_imports(self):
         for mod in listed_modules():
