@@ -94,11 +94,16 @@ export const live = {
   // The fresh boards of the boat on the trestles, wet and shining where the brush just was.
   tt_slip(E, u, v) {
     const q = E.row('tide_paint'), n = q?.n ?? 6560
-    if (n !== 6560) E.sprite('tt_slip', n, u, v)
+    // The coat before stays until the new one is baked, so the boat never blinks.
+    if (n === 6560) coat = n
+    else if (E.sprite('tt_slip', n, u, v)) coat = n
+    else if (coat !== 6560) E.sprite('tt_slip', coat, u, v)
     if (q?.ago < 2.4) { const done = [...Array(8)].filter((_, k) => Math.floor(n / 3 ** k) % 3 < 2).length, x = u - 29 + (done - 1) * 7.2; E.art.glow(x + 4, v - 27, 12 * (1 - q.ago / 2.4) + 4, '#ffffff66'); for (let i = 0; i < 3; i++) E.art.rect(x + i * 3, v - 24 + Math.min(20, q.ago * 24 + i * 3), 2, 3, PLAYER[Math.floor(n / 3 ** (done - 1)) % 3] || '#fff') }
   },
   tt_winch({ art, row, t }, u, v) { const q = row('tide_pot'), a = crank(q, t); art.line(u + 13, v - 17, u + 13 + Math.cos(a) * 8, v - 17 + Math.sin(a) * 8, '#8f97a4', 2) },
 }
+
+let coat = 6560
 
 // ---- On the water ----
 // [variant, x, y of the water line, phase]
