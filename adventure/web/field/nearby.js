@@ -27,7 +27,8 @@ export function inReach(m) {
 // 24). Further away, everything one passes would take the button, and there would be no free spot
 // to mount or dismount. The server's range (46) is wider, so a press never misses. Walking by
 // tapping the map uses its own entry.
-export const INTERACTION_REACH={outdoor:[38,26], indoor:[35,26], surface:[34,26], furniture:[33,33], wild:[52,38], sign:[44,44]}
+// somebody: a person or creature of a story straight ahead, when nothing else is in reach.
+export const INTERACTION_REACH={somebody:[56,0], outdoor:[38,26], indoor:[35,26], surface:[34,26], furniture:[33,33], wild:[52,38], sign:[44,44]}
 export function withinInteraction(d, kind, inside=false, front=true) {
   const limit=INTERACTION_REACH[kind] ?? INTERACTION_REACH[inside?'indoor':'outdoor']
   return d<limit[front?0:1]
@@ -92,6 +93,9 @@ export function pickInteract(offers, prev=null) {
   }
   return best
 }
+// far: people just out of reach but in front. They count only when nothing nearer does; without them
+// the button would turn to the friend two steps away from somebody one walks up to.
+export const pickNear=(offers, far, prev=null)=>pickInteract(offers.length ? offers : far, prev)
 // Automatic target of battle and throw: the previous one is kept while in range and at most
 // KEEP_TARGET pixels further than the nearest, so two creatures close together do not swap. near is
 // already sorted (the friend's fainted ones last, then by distance).
@@ -107,7 +111,7 @@ export function pickWild(near, prev, dist) {
 export let interactPick=null, deskNear=false
 export function promptNear(x,y) {
   const near=INTERACTION_REACH[indoor?'indoor':'outdoor'], open=(i,j)=>'.=+,'.includes(map.rows[j]?.[i]??'T')   // walkable tiles, same as PASSABLE in regions.py
-  const offers=[]
+  const offers=[], far=[]
   const face=state.players[seat].face
   const prevKey=interactPick?JSON.stringify(interactPick.id):null
   interact=interactPick=null
@@ -121,7 +125,9 @@ export function promptNear(x,y) {
       if(d>=limit[0]+24) return
       most=limit[front?0:1]+standOff(open,a,b)+(JSON.stringify(id)===prevKey?4:0)
     }
-    if(d<most) offers.push({d,id,kind,talk,at:[a,b],front,...actions.offerText(detail,extra)})
+    const made=()=>({d,id,kind,talk,at:[a,b],front,...actions.offerText(detail,extra)})
+    if(d<most) offers.push(made())
+    else if(extra?.live && limit===near && withinInteraction(d,'somebody',indoor,front)) far.push(made())
   }
   // Riders can talk, read signs and enter doors (the steed stops and lets them off), but trees,
   // rocks, shores and benches need dismounting first. No prompts at a gallop, or they would flicker
@@ -173,7 +179,7 @@ export function promptNear(x,y) {
           kind==='R'?tr('石块'):kind==='~'&&look(region).lava?tr('熔岩'):'',false,INTERACTION_REACH.surface)
       }
   }
-  interactPick=pickInteract(offers,prevKey)
+  interactPick=pickNear(offers,far,prevKey)
   // The shop's self-service counter is the table in its room (the inspect spot).
   deskNear=offers.some(o=>o.kind==='inspect')
   if(interactPick) interact=interactPick.id

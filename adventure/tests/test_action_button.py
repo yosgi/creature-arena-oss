@@ -192,6 +192,18 @@ class ActionButton(unittest.TestCase):
         """)
         self.assertEqual([True,False,True,False,True,False,True,False,None],r)
 
+    def test_somebody_straight_ahead_comes_before_nothing(self):
+        """Two steps away the button already talks, but whatever is in reach still wins."""
+        r = self.run_node("""
+          const n=await import(%s), far=[{d:48,id:{site:'kid'},talk:true,front:true}]
+          const near=[{d:20,id:3,talk:false,front:false}]
+          console.log(JSON.stringify([
+            f.withinInteraction(48,'somebody'),f.withinInteraction(57,'somebody'),f.withinInteraction(48,'somebody',false,false),
+            n.pickNear([],far).id,n.pickNear(near,far).id,n.pickNear([],[])
+          ]))
+        """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
+        self.assertEqual([True, False, False, {'site': 'kid'}, 3, None], r)
+
     def test_no_creature_is_within_reach_of_an_empty_spot(self):
         # Tapping empty ground asks for this, and has to go on and walk there.
         r = self.run_node("""
