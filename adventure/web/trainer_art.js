@@ -24,20 +24,20 @@ const WEAR = { boot: '#5b3b35', belt: '#4a3230', accent: '#fff1c6' }
 // Faces: round, oval, heart (pointed chin), slim, firm (strong jaw); see FACES.
 const someone = (face, style, hat, skin, hair, eye, top, bottom, extra = {}) => ({ ...WEAR, face, style, hat, skin, hair, eye, top, bottom, ...extra })
 export const PEOPLE = [
-  someone('oval', 'spiky', 'cap', '#ffd3ae', '#8a5446', '#7a4a2c', ['#a93a40', '#e2524a', '#ff8462'], ['#33406a', '#4a5d92'], { scarf: '#ffc94f' }),
-  someone('heart', 'long', 'beret', '#d99a74', '#6d3f52', '#2f8f86', ['#1f7a7c', '#33aa9f', '#74dcc2'], ['#46527c', '#6374a6'], { scarf: '#ff8f6b' }),
+  someone('round', 'spiky', 'cap', '#ffd3ae', '#8a5446', '#7a4a2c', ['#a93a40', '#e2524a', '#ff8462'], ['#33406a', '#4a5d92'], { scarf: '#ffc94f' }),
+  someone('oval', 'long', 'beret', '#d99a74', '#6d3f52', '#2f8f86', ['#1f7a7c', '#33aa9f', '#74dcc2'], ['#46527c', '#6374a6'], { scarf: '#ff8f6b' }),
   someone('slim', 'neat', 'phones', '#ffdcc0', '#3f5f9e', '#3b6fd0', ['#3459b0', '#4f83e2', '#8fc3ff'], ['#35384f', '#4d5270'], { scarf: '#f4f1e6' }),
-  someone('round', 'bob', 'bow', '#ffd9bd', '#f0985a', '#c25a7e', ['#a03f68', '#dc6390', '#ff9dbb'], ['#70405e', '#93557a'], { scarf: '#8fdcc0' }),
+  someone('heart', 'bob', 'bow', '#ffd9bd', '#f0985a', '#c25a7e', ['#a03f68', '#dc6390', '#ff9dbb'], ['#70405e', '#93557a'], { scarf: '#8fdcc0' }),
   someone('firm', 'spiky', null, '#ffd3ae', '#6f7d4a', '#5a7a3a', ['#6d5080', '#9a72ab', '#c39ccf'], ['#4b5338', '#6a7550'], { scarf: '#f3b04d' }),
-  someone('oval', 'long', null, '#ffd3ae', '#b0784a', '#8a5a34', ['#96476c', '#c4648a', '#ea93ae'], ['#8a4c38', '#b9704e'], { scarf: '#7fc6d8' }),
-  someone('slim', 'neat', null, '#f0bf98', '#4a4a5a', '#4a5a86', ['#59607e', '#a9a6c6', '#dcd8ea'], ['#383b4e', '#53586f'], { scarf: '#d8545c' }),
-  someone('heart', 'bob', null, '#ffd9bd', '#9a5c40', '#8a4a3a', ['#8a2f42', '#bd4552', '#e27a78'], ['#4f566f', '#737f9c'], { scarf: '#f1e4c4' }),
-  someone('firm', 'neat', 'glasses', '#ffdcc0', '#e6dccb', '#5a6a86', ['#b9c2b4', '#ecedd6', '#fffbea'], ['#5f6a78', '#828e9c']),
+  someone('heart', 'long', null, '#ffd3ae', '#b0784a', '#8a5a34', ['#96476c', '#c4648a', '#ea93ae'], ['#8a4c38', '#b9704e'], { scarf: '#7fc6d8' }),
+  someone('round', 'neat', null, '#f0bf98', '#4a4a5a', '#4a5a86', ['#59607e', '#a9a6c6', '#dcd8ea'], ['#383b4e', '#53586f'], { scarf: '#d8545c' }),
+  someone('oval', 'bob', null, '#ffd9bd', '#9a5c40', '#8a4a3a', ['#8a2f42', '#bd4552', '#e27a78'], ['#4f566f', '#737f9c'], { scarf: '#f1e4c4' }),
+  someone('oval', 'neat', 'glasses', '#ffdcc0', '#e6dccb', '#5a6a86', ['#b9c2b4', '#ecedd6', '#fffbea'], ['#5f6a78', '#828e9c']),
   someone('round', 'neat', 'bun', '#ffd3ae', '#cbbfc6', '#5a5571', ['#346067', '#4f8a88', '#79b2aa'], ['#5a5571', '#77719a']),
   someone('firm', 'neat', 'conductor', '#ffd3ae', '#7d4038', '#5a3a34', ['#183e53', '#255875', '#3f7ea0'], ['#25334c', '#3a4c6c'], { accent: '#ffca59' }),
-  someone('heart', 'bob', 'bow', '#ffd9bd', '#a8663e', '#5a7a4a', ['#315f43', '#4f9168', '#83c28e'], ['#315648', '#47745f']),
-  someone('round', 'spiky', 'mail', '#ffd3ae', '#7a8048', '#4a6a5a', ['#245f6f', '#3a8c9a', '#74bfc4'], ['#29505e', '#3f7280']),
-  someone('oval', 'long', 'bun', '#ffd3ae', '#a97a50', '#7a4a5a', ['#744059', '#a4647f', '#cf93a6'], ['#7d4a3a', '#a86c50']),
+  someone('slim', 'bob', 'bow', '#ffd9bd', '#a8663e', '#5a7a4a', ['#315f43', '#4f9168', '#83c28e'], ['#315648', '#47745f']),
+  someone('heart', 'spiky', 'mail', '#ffd3ae', '#7a8048', '#4a6a5a', ['#245f6f', '#3a8c9a', '#74bfc4'], ['#29505e', '#3f7280']),
+  someone('slim', 'long', 'bun', '#ffd3ae', '#a97a50', '#7a4a5a', ['#744059', '#a4647f', '#cf93a6'], ['#7d4a3a', '#a86c50']),
   someone('slim', 'neat', 'glasses', '#eec3a0', '#2c2d3a', '#c8434a', ['#20212c', '#31323f', '#4b4c5e'], ['#1b1c26', '#2a2b38'], { accent: '#c8434a' }),
   someone('heart', 'neat', 'conductor', '#f0c6a6', '#4a3440', '#765f89', ['#201f2c', '#34324a', '#524f70'], ['#1a1a26', '#2a2938'], { accent: '#a58ac0' }),
 ]
@@ -124,7 +124,7 @@ const HAIR = {
 // row; side: first and last x of each row, looking right. Both run in towards the chin, one step or
 // two at a time, and the back of the jaw towards the neck. The tip of the chin, row 12, lies over
 // the scarf, whose straight edge would cut the face off square.
-const FACES = {
+export const FACES = {
   round: { front: [14, 14, 14, 12, 10, 6], side: [[-7, 6], [-7, 6], [-7, 6], [-5, 5], [-3, 4], [1, 2]] },
   oval: { front: [14, 14, 12, 12, 8, 4], side: [[-7, 6], [-7, 6], [-6, 5], [-4, 5], [-2, 4], [1, 3]] },
   heart: { front: [14, 14, 12, 10, 6, 2], side: [[-7, 6], [-7, 6], [-6, 5], [-4, 4], [-1, 4], [2, 3]] },
@@ -154,9 +154,9 @@ function head(p, s, view, top) {
   const metal = helm && { L: s.top[2], m: s.top[1], D: s.top[0], o: shade(s.top[0], -.45), g: helm.trim, G: shade(helm.trim, -.3), r: helm.plume, R: shade(helm.plume, -.28) }
   const cover = helm && !s.bare ? HELM[view] : null
   if (view === 'back') return p.part(cover ? grid(cover, -8, top - 4, metal) : grid(HAIR[s.style].back, -8, top - 1, hair))
-  const face = FACES[s.face] || FACES.oval, wide = face.front[2] / 2
-  // A helmet closes under the mouth.
-  p.part(grid((SKULLS[s.face] || SKULLS.oval)[view].slice(0, cover ? 12 : 13), -7, top, skin))
+  // Every helmet has the same opening, cut for the round face, and closes under the mouth.
+  const name = cover ? 'round' : FACES[s.face] ? s.face : 'oval', face = FACES[name], wide = face.front[2] / 2
+  p.part(grid(SKULLS[name][view].slice(0, cover ? 12 : 13), -7, top, skin))
   // Eyes are two wide and three high: a highlight above, the person's own eye colour below.
   const eye = (x, y) => { p.set(x, y, '#ffffff'); p.set(x + 1, y, INK); p.set(x, y + 1, INK); p.set(x + 1, y + 1, INK); p.set(x, y + 2, s.eye); p.set(x + 1, y + 2, INK) }
   const tint = (r, g, b) => '#' + [r, g, b].map((k, i) => Math.round(parseInt(s.skin.slice(1 + i * 2, 3 + i * 2), 16) * k).toString(16).padStart(2, '0')).join('')
