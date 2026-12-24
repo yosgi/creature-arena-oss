@@ -190,15 +190,156 @@ class RanchStoryTest(unittest.TestCase):
     def test_first_visit_scene_opens_for_a_friend_on_the_same_map(self):
         field = self.start()
         field.flags['road'] = '山路已经让开了。'
-        field.players[1].update(region=RANCH, pos=center(30, 24))
-        field.players[0].update(region=Z('windmill_meadow'), pos=center(58, 24))
-        field.seen[1][CALL] = 1  # 2P alone would hear it at once
-        field.cross(0, dict(to=RANCH, landing=(4, 24)))
-        del field.seen[1][CALL]
-        field.players[1]['pos'] = center(50, 24)
-        field.players[0]['pos'] = center(24, 26)
+        # He waves at both of them, and each has the note in the journal once.
+        for seat, at in ((0, (24, 26)), (1, (25, 27))):
+            field.players[seat].update(region=RANCH, pos=center(*at))
         field.tick(.05)
         self.assertEqual([CALL, CALL], [field.actions(i)['id'] for i in (0, 1)])
+
+    def notes(self, seat, words):
+        return sum(words in str(row) for row in self.field.log[seat])
+
+    def test_he_waves_at_nobody_who_is_far_away(self):
+        field = self.start()
+        field.players[0].update(region=RANCH, pos=center(24, 26))
+        field.players[1].update(region=RANCH, pos=center(58, 8))
+        for _ in range(5):
+            field.tick(.05)
+        self.assertEqual(CALL, field.panel[0][0])
+        self.assertIsNone(field.panel[1])
+        self.assertEqual((1, 0), (self.notes(0, '使劲招手'), self.notes(1, '使劲招手')))
+        field.players[1]['pos'] = center(26, 27)
+        field.tick(.05)
+        self.assertEqual(CALL, field.panel[1][0])
+        self.assertEqual((1, 1), (self.notes(0, '使劲招手'), self.notes(1, '使劲招手')))
+
+    def test_a_friend_who_is_reading_gets_the_call_later_and_one_note(self):
+        field = self.start()
+        for seat in (0, 1):
+            field.players[seat].update(region=RANCH, pos=center(30-seat, 22))
+        field.inspect(1, 'farm_board')
+        for _ in range(3):
+            field.tick(.05)
+        self.assertEqual('farm_board', field.panel[1][0])
+        for _ in range(3):
+            for seat in (0, 1):
+                field.act(seat, 'dismiss', None)
+            field.tick(.05)
+        self.assertEqual((1, 1), (self.notes(0, '使劲招手'), self.notes(1, '使劲招手')))
+
+    def lose(self, seat, outcome):
+        self.talk(seat)
+        self.choose(seat, 'fight')
+        self.field.finish_trial(self.field.fights[seat], outcome)
+        self.field.act(seat, 'ok', None)
+
+    def test_a_lost_or_broken_off_battle_is_remembered(self):
+        for outcome, words in (('B', '让着你们'), ('retreat', '跑什么')):
+            self.setUp()
+            field = self.start(solo=True)
+            self.choose(0, 'refuse', self.talk(0))
+            self.inspect_bell(0)
+            self.assertEqual(8, len(self.talk(0)['dialogue']))
+            field.act(0, 'dismiss', None)
+            self.lose(0, outcome)
+            field = self.restore()
+            again = self.talk(0)
+            self.assertIn(words, again['text'])
+            self.assertEqual(3, len(again['dialogue']))
+            field.act(0, 'dismiss', None)
+            # Curly is awake in the picture, so it is awake in the words.
+            field.players[0]['pos'] = center(33, 33)
+            field.inspect(0, SHEEP)
+            self.assertTrue(field.nearest(0, SHEEP)['awake'])
+            self.assertNotIn('打盹', field.actions(0)['text'])
+            field.act(0, 'dismiss', None)
+
+    def test_a_restart_before_the_result_is_closed_keeps_the_thanks(self):
+        field = self.start(solo=True)
+        self.choose(0, 'refuse', self.talk(0))
+        self.inspect_bell(0)
+        self.win(0)
+        field = self.restore()
+        field.players[0].update(region=RANCH, pos=center(33, 31))
+        for _ in range(4):
+            field.tick(.05)
+        self.assertEqual(RETURN, field.panel[0] and field.panel[0][0])
+        field.act(0, 'dismiss', None)
+        field.tick(.05)
+        self.assertIsNone(field.panel[0])
+
+    def test_no_sun_at_night_or_in_the_rain(self):
+        from activities.life import HOUR
+        field = self.start(solo=True)
+        for hour, sky in ((23, '晴'), (12, '小雨')):
+            field.life.offset += (hour-field.life.hour(field.now)) % 24*HOUR
+            field.sky = sky
+            field.players[0].update(region=RANCH, pos=center(33, 33))
+            field.inspect(0, SHEEP)
+            self.assertNotIn('太阳', field.actions(0)['text'])
+            field.act(0, 'dismiss', None)
+        field.flags.update({CHOICE: '0', PAID: '80', EVIDENCE: '1'})
+        self.assertNotIn('太阳', self.talk(0)['text'])
+
+    def test_the_bell_tells_its_story_once(self):
+        field = self.start(solo=True)
+        self.choose(0, 'refuse', self.talk(0))
+        x, y = MAPS[HUT]['inspect']
+        said = []
+        for _ in range(2):
+            field.players[0].update(region=HUT, pos=center(x, y+1))
+            field.act(0, 'interact', 'inspect')
+            for _ in range(30):
+                field.tick(.05)
+            said.append(field.actions(0))
+            field.act(0, 'dismiss', None)
+        self.assertEqual(6, len(said[0]['dialogue']))
+        self.assertLess(len(said[1]['dialogue']), 3)
+        # While Amu waits outside with the friend, he does not speak in here.
+        field.solo = False
+        field.players[1].update(region=RANCH, pos=center(28, 24))
+        self.assertIsNotNone(field.ranch_follow())
+        field.act(0, 'interact', 'inspect')
+        for _ in range(30):
+            field.tick(.05)
+        self.assertNotIn('阿牧', {row['speaker'] for row in field.actions(0)['dialogue']})
+
+    def test_amu_has_words_of_his_own_afterwards(self):
+        from activities.life import HOUR
+        field = self.start(solo=True)
+        field.flags.update({CHOICE: 'refused', EVIDENCE: '1', FRAUD: '1'})
+        field.life.offset += (10-field.life.hour(field.now)) % 24*HOUR
+        said = []
+        for day in range(4):
+            field.tick(.05)
+            amu = field.life.residents[HERDER]
+            field.players[0].update(region=RANCH, pos=[amu.pos[0], amu.pos[1]+24])
+            field.act(0, 'interact', dict(talk=HERDER))
+            for _ in range(20):
+                field.tick(.05)
+            said.append(field.life.talk[0]['text'] if field.life.talk[0] else field.actions(0)['text'])
+            field.life.talk[0] = field.panel[0] = None
+            field.life.offset += 24*HOUR
+        self.assertIn('纸伞', said[0])
+        self.assertTrue(any('刚梳完一只' in words for words in said[1:]), said)
+
+    def test_the_same_words_never_come_twice_in_a_row(self):
+        from activities.life import HOUR
+        field = self.start(solo=True)
+        field.flags.update({CHOICE: 'refused', EVIDENCE: '1', FRAUD: '1'})
+        for hour in (10, 17.2, 22):
+            field.life.offset += (hour-field.life.hour(field.now)) % 24*HOUR
+            field.players[0].update(region=RANCH, pos=center(SHEEP_HOME[0], SHEEP_HOME[1]+1))
+            field.tide_open(0, RETURN)
+            before = field.actions(0)['text']
+            field.act(0, 'dismiss', None)
+            for _ in range(4):
+                field.inspect(0, SHEEP)
+                text = field.actions(0)['text']
+                field.act(0, 'dismiss', None)
+                self.assertNotEqual(before.splitlines()[-1], text.splitlines()[-1])
+                self.assertNotIn('又睡着了。你看', text)
+                before = text
 
     def test_a_parasol_that_is_not_amus(self):
         """Xiaomang leaves it over the lamb; Amu wonders about it once."""

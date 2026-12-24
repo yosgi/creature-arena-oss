@@ -185,9 +185,14 @@ function comedy(mood, now, near, u, v) {
   const k = soft(clamp(n < 11 ? (n - 8) / 2 : (15 - n) / 2))
   return { man: ['slump', 9], mate: [k === 1 ? 'crouch' : null, 9], x: 0, k, go: k > 0 && k < 1 ? now * 9 : null, love: k === 1, back: n > 11 }
 }
+// Whoever stands nearest to (u, v): the same trainer on both screens. me: when nobody is known here.
+export const nearest = (players, z, u, v, me) => (players || []).filter(p => p?.pos && p.region === z).map(p => p.pos)
+  .reduce((best, p) => hypot(p[0] - u, p[1] - v) < hypot(best[0] - u, best[1] - v) - .01 ? p : best, me)
+// Whether the line on screen is about these two. Other talks have gestures as well.
+export const theirTalk = (acts, close) => acts.length ? acts.some(a => /^(axiang|xiaomang|lamb):/.test(a)) : close
 function pair(art, c, objects, s, u, v, near, t, now, up = 0) {
   if (s.flee) return flight(art, c, objects, s.flee, now, t)
-  const face = (x, y) => toward(near[0], near[1], x, y), talking = art.talking && (gestures.size || hypot(near[0] - u, near[1] - v) < 60)
+  const face = (x, y) => toward(near[0], near[1], x, y), talking = art.talking && theirTalk([...gestures.keys()], hypot(near[0] - u, near[1] - v) < 60)
   const play = talking ? { man: gesture('axiang', t), mate: gesture('xiaomang', t), x: 0 } : comedy(s.mood, now, near, u, v)
   const x = u + play.x, home = [u + 25, v + 5], side = [u + 23, v + up + TILE * 3 + 2], k = play.k || 0
   const [a, b] = [mix(home[0], side[0], k), mix(home[1], side[1], k)]
@@ -473,7 +478,7 @@ export function draw(art, c, objects, trip, view, me, t, ids, players) {
     if (s.id === 'farm_dog') { if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, me, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / 20, acts.strap ? stepBack('dog_runs', ...at(...acts.strap.path[0]), players, s.z, t) : 0); continue }
     if (s.id === 'ranch_fraud' && s.flee) { pair(art, c, objects, s, u, v, me, t, now); continue }
     if (!seen(u, v)) continue
-    if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, me, t, now, up)
+    if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, nearest(players, s.z, u, v, me), t, now, up)
     else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, me, t, now, ids, caught)])
     else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, me, t, now, ids, acts.strap)])
     else if (WORK[s.id]) objects.push([v, () => atWork(art, c, s, u, v, me, t)])

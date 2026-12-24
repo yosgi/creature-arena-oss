@@ -29,6 +29,19 @@ class ActionButton(unittest.TestCase):
       const out=x=>console.log(JSON.stringify(x))
     """
 
+    def test_axiang_does_the_same_on_both_screens(self):
+        """What he does depends on who is near him, not on who looks at the screen, and he only
+        stops for a talk about himself (web/ranch_people.js)."""
+        out = subprocess.run(['node', '--input-type=module', '-e', """
+          const r = await import(%s)
+          const players = [{ region: 2, pos: [500, 400] }, { region: 2, pos: [300, 300] }, { region: 1, pos: [290, 300] }]
+          const seen = me => r.nearest(players, 2, 280, 300, players[me].pos)
+          console.log(JSON.stringify([seen(0), seen(1), r.nearest([], 2, 0, 0, [7, 8]),
+            r.theirTalk(['kid:jump'], false), r.theirTalk(['kid:jump', 'lamb:ear'], false), r.theirTalk([], true)]))
+        """ % json.dumps((WEB / 'ranch_people.js').as_uri())], capture_output=True, text=True, timeout=30)
+        self.assertEqual('', out.stderr)
+        self.assertEqual([[300, 300], [300, 300], [7, 8], False, True, True], json.loads(out.stdout))
+
     def test_offer_text_never_repeats_the_verb(self):
         r = self.run_node("""
           console.log(JSON.stringify([a.offerText('阿牧'), a.offerText('抛绳',{verb:'抛绳'}), a.offerText('鸟窝',{verb:'查看',front:1}),
