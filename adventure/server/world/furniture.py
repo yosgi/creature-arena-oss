@@ -197,6 +197,8 @@ FURNITURE = [
 ]
 
 
+# A room with a plan of its own needs no line above.
+FURNITURE += [[] for _ in range(len(ROOMS)-len(FURNITURE))]
 for room, own in OWN_ROOMS.items():
     if room in ROOM_POS:
         FURNITURE[ROOM_POS[room]] = own['furniture']

@@ -20,7 +20,7 @@ export const ROOMS = {
       { kind: nest, x: 168, y: 96, of: 4, o: { size: [40, 26, 20, 20] } },
       { kind: 'stool', x: 180, y: 164, o: { seat: HONEY } },
       { kind: 'rug', x: 132, y: 150, flat: true, o: { w: 62, h: 34, hex: '#b4603f', trim: '#efd9a4', round: true } },
-      { kind: 'hanging', x: 78, y: 178, up: 104, o: { hex: '#8a5038' } },
+      { kind: 'hanging', x: 91, y: 178, up: 104, o: { hex: '#8a5038' } },
     ],
     decor(p) {
       // Twelve bells on two boards: the biggest on the left, the lamb's at the end.
@@ -157,7 +157,7 @@ function yarn(p) { board(p, -22, -17, 44, 17, '#b98a58', { v: 3, step: 9, along:
 function loom(p) {
   for (const x of [-35, 31]) { p.post(x, -62, 5, 62, '#a8703f', .2); p.fill(x - 2, -3, 9, 3, DARK, 2) } p.plank(-37, -64, 75, 5, '#a8703f', 4); p.edge()
   for (let j = -58; j < -16; j++) for (let i = -28; i <= 28; i++) { const woven = j > -38; p.set(i, j, woven ? K([WOOL, '#c9603f', WOOL, '#7a5a92', HONEY, '#5f8f8a'][Math.floor((j + 38) / 4) % 6])[(i + j) % 2 ? 4 : 3] : i % 2 ? K('#efe2c8')[4] : K(DARK)[2]) }
-  p.plank(-32, -42, 65, 4, WOOD, 4); p.plank(-33, -17, 67, 6, '#a8703f', 4); p.fill(-33, -12, 67, 1, '#a8703f', 1); for (const x of [-10, 4]) { p.plank(x, -5, 9, 4, WOOD, 4) } p.edge().shadow(0, 0, 39, 4)
+  p.plank(-32, -42, 65, 4, WOOD, 4); range(12, k => { p.line(-2 + k * 2.6, -41, -2 + k * 2.6, -40, CREAM, 5) }); p.plank(-33, -17, 67, 6, '#a8703f', 4); p.fill(-33, -12, 67, 1, '#a8703f', 1); for (const x of [-10, 4]) { p.plank(x, -5, 9, 4, WOOD, 4) } p.edge().shadow(0, 0, 39, 4)
 }
 function rack(p) { for (const x of [-34, 31]) { p.line(x, -40, x - 4, 0, WOOD, 4, 3); p.line(x, -40, x + 4, 0, WOOD, 2, 2) } p.plank(-37, -42, 74, 3, WOOD, 4); p.plank(-36, -22, 72, 3, WOOD, 3); p.edge(); range(5, k => { const x = -26 + k * 13; for (const [a, b, r] of [[0, -34, 6], [-3, -28, 4], [4, -29, 4]]) p.ball(x + a, b, r, r * 1.1, k % 2 ? '#eadcc0' : WOOL) }); range(4, k => p.ball(-20 + k * 13, -15, 5, 5, WOOL)); p.edge().shadow(0, 0, 37, 4) }
 function sparks(E, x, y) { const a = E.since(2), n = a < 2 ? 9 : 1; E.put(y + .3, () => range(n, k => { const q = Math.floor(E.t * (n > 1 ? 9 : 1.3) + k * 3), on = hash3(q, k, 3); if (n === 1 && on > .3) return; const u = x - 28 + hash3(q, k, 1) * 56, v = y - 40 + hash3(q, k, 2) * 24; E.rect(u, v, 1, 3, '#fff6b0'); E.rect(u - 1, v + 1, 3, 1, '#ffe05a'); E.rect(u + 1, v + 3, 1, 2, '#ffe05a') })) }
