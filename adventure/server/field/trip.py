@@ -173,8 +173,8 @@ class Trip:
                 s['coopDifficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
                                                  coop=True)
         # This trainer's own scene, and whether the friend is in one that a battle would end.
-        hush = [self.in_scene(i), bool(scenes.cuts(self, i))][::-1 if i else 1]
-        invitation = None if hush[i] else self.invite  # it waits (tick_invite)
+        hush = [bool(self.held(i) or self.hushed(i)), bool(scenes.cuts(self, i))][::-1 if i else 1]
+        invitation = None if self.in_scene(i) else self.invite  # it waits (tick_invite)
         if invitation:
             invitation = dict(invitation, left=max(0, round(invitation['until']-self.now)))
         point = self.point_of(i)

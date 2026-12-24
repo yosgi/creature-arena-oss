@@ -500,6 +500,53 @@ class Actions(Case):
                     self.assertIsNone(f.notices[0])
                     self.assertEqual(seen, f.duel_cool > f.now)
 
+    def test_ringing_a_bell_neither_hides_nor_prolongs_an_invitation(self):
+        f = self.f
+        key, s = next((k, s) for k, s in THINGS.items() if s['do'] == 'ring')
+        for by in (0, 1):
+            for every in (2, 6, 12):
+                with self.subTest(by=by, every=every):
+                    for i in (0, 1):
+                        self.stand(i, s['z'], *s['at'])
+                    start = f.now
+                    f.invite = dict(host=1, id='duel', ticket=7, until=f.now+35, name='x', rival2=False, rival3=False)
+                    while f.invite and f.now < start+200:
+                        if int(f.now-start) % every == 0:
+                            f.play_use(by, key)
+                            self.assertTrue(f.hushed(0))
+                        self.assertTrue(f.trip_view(0)['invited'])
+                        f.now += 1
+                        f.tick_invite()
+                    self.assertEqual(35, round(f.now-start))
+        f.play_use(0, key)
+        f.invite = dict(host=1, id='duel', ticket=8, until=f.now+35, name='x', rival2=False, rival3=False)
+        f.act(0, 'reply', [8, True])
+        self.assertTrue(f.fights[0])
+
+    def test_scenes_one_after_the_other_do_not_prolong_it_for_ever(self):
+        f = self.f
+        f.invite = dict(host=1, id='duel', ticket=7, until=f.now+35, name='x', rival2=False, rival3=False)
+        start = f.now
+        with mock.patch.object(f, 'in_scene', lambda i: int(f.now-start) % 10 < 5):
+            while f.invite and f.now < start+900:
+                f.now += .5
+                f.tick_invite()
+        self.assertIsNone(f.invite)
+        self.assertLessEqual(f.now-start, 35+120+1)
+
+    def test_an_invitation_ends_when_either_side_is_gone(self):
+        f = self.f
+        for gone in ([True, False], [False, True]):
+            with self.subTest(gone=gone):
+                f.notices, f.duel_cool = [None, None], 0
+                f.invite = dict(host=1, id='duel', ticket=7, until=f.now+35, name='x', rival2=False, rival3=False)
+                f.set_presence(gone)
+                f.act(0, 'reply', [7, True])
+                f.tick_invite()
+                self.assertIsNone(f.invite)
+                self.assertEqual(([None, None], [None, None], 0), (f.fights, f.notices, f.duel_cool))
+                f.set_presence([False, False])
+
     def test_a_battle_page_beside_a_scene(self):
         f = self.f
         with mock.patch.dict(eggs.TABLE, {SAMPLE.id: SAMPLE}):

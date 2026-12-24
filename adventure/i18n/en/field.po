@@ -227,8 +227,16 @@ msgid "{name}那边还没忙完，过一会儿再邀请吧。"
 msgstr "{name} is still in the middle of something. Try inviting again in a while."
 
 #: server/field/challenges.py
+msgid "好友那边还没忙完，过一会儿再邀请吧。"
+msgstr "Your friend is still in the middle of something. Try inviting again in a while."
+
+#: server/field/challenges.py
 msgid "{name}没有回应，过一会儿再邀请吧。"
 msgstr "No answer from {name}. Try inviting again in a while."
+
+#: server/field/challenges.py
+msgid "好友没有回应，过一会儿再邀请吧。"
+msgstr "No answer from your friend. Try inviting again in a while."
 
 #: server/field/challenges.py
 msgid "现在还去不了，等这边忙完再接受吧。"

@@ -25,7 +25,7 @@ DUELS = {'duel': DUEL}
 DUEL_COOLDOWN = 30
 OPEN = 35  # seconds an invitation stays open
 AGAIN = 15  # at least this many are left when it shows again after a scene
-HIDDEN = 120  # seconds that it waits for the end of a scene
+HIDDEN = 120  # seconds that scenes can add to it in all
 
 
 def plain_duel(invite):
@@ -175,28 +175,31 @@ class Challenges:
                         cue='invitation')
 
     def in_scene(self, i):
-        """Whether this trainer sees no invitation now: a scene is going on around them."""
-        return bool(self.held(i) or self.hushed(i))
+        """Whether this trainer sees no invitation now: a scene is going on around them. A bell just
+        rung is none; it can be answered meanwhile."""
+        return bool(self.held(i) or scenes.scene_of(self, i, but='map_play')[1])
 
     def tick_invite(self):
         """An invitation lapses after a while. Its clock stands still while a scene hides it from
-        the friend, but not for ever, since nothing else begins while one is open.
+        the friend, but for HIDDEN seconds of its whole life at most, since nothing else begins
+        while one is open.
         """
         v = self.invite
         if not v:
             return
-        name = self.partner_name(v['host'])
+        step, v['at'] = self.now-v.get('at', self.now), self.now
+        name = self.players[1-v['host']].get('name')
         if self.in_scene(1-v['host']):
-            since, left = v.setdefault('hidden', (self.now, max(AGAIN, v['until']-self.now)))
-            v['until'] = self.now+left
-            if self.now-since < HIDDEN:
+            until = max(v['until']+step, self.now+AGAIN)
+            v['more'] = v.get('more', 0)+until-v['until']
+            v['until'] = until
+            if v['more'] < HIDDEN:
                 return
-            text = say('{name}那边还没忙完，过一会儿再邀请吧。', name=name)
+            text = say('{name}那边还没忙完，过一会儿再邀请吧。', name=name) if name else '好友那边还没忙完，过一会儿再邀请吧。'
         else:
-            v.pop('hidden', None)
             if v['until'] > self.now:
                 return
-            text = say('{name}没有回应，过一会儿再邀请吧。', name=name)
+            text = say('{name}没有回应，过一会儿再邀请吧。', name=name) if name else '好友没有回应，过一会儿再邀请吧。'
             if plain_duel(v):
                 self.duel_cool = self.now+DUEL_COOLDOWN
         self.invite = None
@@ -285,6 +288,8 @@ class Challenges:
             if was and not gone:
                 self.pressed_at[i] = self.now  # just back
         self.offline = offline[:]
+        if any(offline):
+            self.invite = None  # nobody there to ask, or to fight
         for i, f in enumerate(self.fights):
             if (not f or getattr(f, 'duel', False)
                 or (not isinstance(f, Trial) and len(f.seats) < 2)):
