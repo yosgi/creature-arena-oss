@@ -117,7 +117,8 @@ class Layout(unittest.TestCase):
         self.assertEqual({'ranch_wall': None, 'ranch_view': None, 'ranch_wool': 'woolheap', 'ranch_line': 'woolline',
                           'ranch_bucket': 'feedpost', 'ranch_harp': 'windharp', 'ranch_churn': 'churn',
                           'ranch_cheese': 'cellar', 'ranch_herbs': 'herbtable', 'ranch_bottle': 'bottles',
-                          'ranch_stones': None, 'ranch_reeds': 'reedbench', 'ranch_north': None,
+                          'ranch_stones': None, 'ranch_reeds': 'reedbench', 'ranch_hay': 'haycock',
+                          'ranch_boots': 'napstack', 'ranch_north': None,
                           'ranch_south': None}, got)
 
     def test_the_number_damai_thinks_of_covers_nobody_behind_him(self):
@@ -165,10 +166,74 @@ class Layout(unittest.TestCase):
         self.assertEqual((23, 10), tuple(door[:2]))
 
 
+def noon(f):
+    f.life.offset += (12-f.life.hour(f.now)) % 24*HOUR
+
+
+class Hands(unittest.TestCase):
+    """People with their hands on something: part of their own picture, never across a face."""
+
+    def test_hands_reach_no_further_than_an_arm_and_stay_off_the_face(self):
+        work = {k: dict(at=s['at'], work=s['work'], hold=s.get('hold', P.WORK_TIME)) for k, s in HERE.items() if 'work' in s}
+        bad = node(f'''
+          const {{ hands, places }} = await import({json.dumps((WEB / 'maps/ranch_motion.js').as_uri())}), work = {json.dumps(work)}, bad = []
+          for (const [id, {{ at, work: two, hold }}] of Object.entries(work)) for (const both of [0, 1]) for (let n = 0; n < 8; n++) for (let s = .1; s < hold; s += .05) {{
+            const row = {{ n, by: both ? [[0, s, 0, 0, 0, 0], [1, s, 0, 0, 0, 1]] : [[0, s, 0, 0, 0, 0]] }}, stand = []
+            for (const side of both ? [0, 1] : [0]) {{
+              const [dx, dy, way] = two[side], x = places[id]?.(side, row) ?? at[0] * 24 + 12 + dx, y = at[1] * 24 + 12 + dy
+              const q = hands[id]({{ art: {{}}, t: 40 + s }}, x, y, s, side, row), [lx, ly] = q.lean || [0, 0], face = q.face ?? way
+              stand.push([x + lx, y + ly])
+              for (const h of q.hands) if (h) {{
+                const u = h[0] - x - lx, v = h[1] - y - ly
+                if (Math.abs(u) > 13 || v < -24 || v > 0) bad.push([id, 'far', side, s, u, v])
+                if (v < -10.5 && Math.abs(u) < 8) bad.push([id, 'face', side, s, u, v])
+                if (face === 6 && u < -10 || face === 2 && u > 10) bad.push([id, 'behind', side, s, u, v])
+              }}
+            }}
+            if (both && Math.abs(stand[0][0] - stand[1][0]) < 24 && Math.abs(stand[0][1] - stand[1][1]) < 24) bad.push([id, 'close', s, ...stand.flat()])
+          }}
+          console.log(JSON.stringify(bad.slice(0, 4)))''')
+        self.assertEqual([], bad)
+
+    def test_a_raised_hand_leaves_every_pixel_of_the_face(self):
+        same, skin = node(f'''
+          const T = await import({json.dumps((WEB / 'trainer_art.js').as_uri())}), out = [[], []]
+          const spec = {{ ...T.lookOf(0), hat: null }}
+          const draw = (way, hands) => {{ const dots = {{}}, g = {{ fillRect(x, y) {{ dots[x + ',' + y] = this.fillStyle }} }}; T.paintReach(g, spec, way, hands); return dots }}
+          for (const way of [0, 1, 2, 3]) {{
+            const rest = draw(way, [null, null]), d = way === 0 ? 1 : -1
+            for (const hands of [[[d * 10, -20], null], [[d * 9, -14], [d * 9, -10]], [[d * 8, -9], null]]) {{
+              const now = draw(way, hands), [u, v] = hands[0]
+              out[0].push(Object.keys(rest).filter(k => {{ const [x, y] = k.split(',').map(Number); return Math.abs(x + .5 - T.CELL / 2) < 5 && y > 10 && y < 20 && rest[k] !== now[k] }}).length)
+              out[1].push(now[T.CELL / 2 - 1 + u + ',' + (31 + v)] === spec.skin || way === 1 ? '' : [way, u, v, now[T.CELL / 2 - 1 + u + ',' + (31 + v)], spec.skin].join())
+            }}
+          }}
+          console.log(JSON.stringify(out))''')
+        self.assertEqual({0}, set(same))
+        self.assertEqual({''}, set(skin))
+
+    def test_two_beside_the_old_dog_or_the_ewe_stand_left_and_right(self):
+        got = node(f'''
+          const P = await import({json.dumps((WEB / 'ranch_people.js').as_uri())}), out = []
+          const trip = {{ ranch: {{}}, spots: [{{ id: 'farm_dog', x: 10, y: 10, z: 3 }}, {{ id: 'farm_ewe', x: 20, y: 10, z: 3 }}] }}
+          let t = 50
+          for (const [id, u] of [['farm_dog', 252], ['farm_ewe', 492]]) for (const at of [[[u, 262], [u, 262]], [[u + 9, 270], [u - 3, 270]], [[u, 262], null]]) {{
+            let one, two
+            for (let n = 0; n < 60; n++) {{ t += .05; one = P.beside(trip, id, 0, at, 3, t); two = at[1] && P.beside(trip, id, 1, at, 3, t) }}
+            out.push([one[0] - u, one[3], two ? two[0] - u : null])
+            for (let n = 0; n < 60; n++) {{ t += .05; one = P.beside(trip, '', 0, at, 3, t); two = at[1] && P.beside(trip, '', 1, at, 3, t) }}
+            out.push([one, two])
+          }}
+          console.log(JSON.stringify(out))''')
+        for n, (one, *_) in enumerate(got[1::2]):
+            self.assertIsNone(one, n)
+        self.assertEqual([[-25, 6, 25], [25, 2, -25], [25, 2, None], [-31, 6, 31], [31, 2, -31], [31, 2, None]], got[::2])
+
+
 class Play(unittest.TestCase):
     def setUp(self):
         self.f = field(False, None)
-        self.f.life.offset += (12-self.f.life.hour(self.f.now)) % 24*HOUR
+        noon(self.f)
 
     def use(self, key, seat=0):
         f = self.f
@@ -184,6 +249,7 @@ class Play(unittest.TestCase):
             if s['do'] != 'try':
                 continue
             with self.subTest(key):
+                noon(self.f)  # some have other words in the evening
                 said = []
                 for _ in s['turns']:
                     said.append(self.use(key))
@@ -198,6 +264,7 @@ class Play(unittest.TestCase):
                 continue
             with self.subTest(key):
                 self.f.now += 60
+                noon(self.f)
                 self.use(key, 0)
                 self.f.now += 1
                 self.assertEqual(s['pair'], self.use(key, 1))
@@ -250,6 +317,7 @@ class Play(unittest.TestCase):
                 continue
             with self.subTest(key):
                 self.f.now += 60
+                noon(self.f)
                 self.use(key, 0)
                 self.f.now += .5
                 self.use(key, 1)

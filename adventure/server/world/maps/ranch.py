@@ -166,7 +166,7 @@ def upright(kind, x, y0, y1, joined=False):
 
 def rail(x, y, n=3):
     """Red and white: whatever a horse can jump here is painted (steeds.LOW). 1 is the northern end."""
-    return [('jumpside', x, y+k, int(not k)) for k in range(n)]
+    return [('jumpside', x, y+k, 1 if not k else 2 if k == n-1 else 0) for k in range(n)]
 
 
 # What one cell of a wall blocks; it stops horses as well. Only the wooden rails can be jumped.
@@ -182,6 +182,7 @@ SOLID = {
     'kennel': [(0, 0)], 'milestone': [(0, 0)], 'trough': [(0, 0), (1, 0)], 'vegetables': [(0, 0), (1, 0)],
     'willow': [(0, 0)], 'reeds': [(0, 0)], 'sheepwash': [(0, 0), (1, 0), (0, -1), (1, -1)],
     'clamp': [(0, 0), (1, 0)], 'hurdles': [(0, 0)], 'reedbench': [(0, 0), (1, 0)], 'stook': [(0, 0)],
+    'napstack': [(0, 0), (1, 0)], 'haycock': [(0, 0)], 'lambstep': [(0, 0), (1, 0)],
     'duckhouse': [(0, 0), (1, 0)], 'fleeces': [(0, 0), (1, 0)], 'punt': [(0, 0), (1, 0)], 'windpump': [(0, 0)],
 }
 SIZE = {'gym_wind': 4, 'ranch_wool': 2, 'ranch_herder': 2, 'ranch_herbs': 2, 'ranch_dog': 2, 'ranch_cheese': 2}
@@ -217,7 +218,7 @@ PROPS = [
     # ---- Lambs ----
     *woven((36, 33, 48, 33), (36, 33, 36, 35), (48, 33, 48, 35)), *rail(36, 36),
     *woven((36, 43, 48, 43), (36, 41, 36, 43), (48, 39, 48, 43)),  # rocks and a boulder (field_skills 12) fill the hole
-    ('bottles', 45, 35), ('trough', 38, 42), ('leanto', 45, 40),
+    ('bottles', 45, 35), ('trough', 38, 42), ('leanto', 45, 40), ('lambstep', 41, 41),
     # ---- Herb garden and the straw bed of the old sheep ----
     *woven((40, 23, 45, 23)),
     ('herbbed', 41, 24, 0), ('basket', 43, 24), ('herbbed', 44, 24, 1), ('herbtable', 41, 27), ('leanto', 45, 27),
@@ -225,6 +226,7 @@ PROPS = [
     ('windpump', 38, 7), ('trough', 40, 8), ('churn', 46, 12), ('cheeserack', 37, 11), ('milkcans', 38, 10), ('windbird', 34, 12, 3),
     # ---- Hay meadow ----
     ('hayrack', 5, 6), ('hayrack', 9, 5), ('hayrack', 11, 10), ('hayroll', 8, 13), ('hayroll', 11, 14),
+    ('haycock', 11, 7), ('napstack', 3, 13),
     # ---- Orchard corner and vegetables ----
     ('appletree', 51, 6, 0), ('appletree', 55, 5, 1), ('appletree', 59, 6, 2), ('appletree', 51, 10, 1),
     ('appletree', 59, 14, 0), ('appletree', 54, 14, 2),
@@ -254,7 +256,7 @@ DECALS = [
     ('strawbed', 14, 16, 19, 21), ('strawbed', 43, 28, 48, 31), ('strawbed', 44, 40, 47, 41), ('strawbed', 20, 31, 26, 32),
     ('swaths', 3, 4, 13, 14), ('tracks', 20, 31, 29, 42), ('arena', 21, 33, 28, 41, RING),
     ('herbsoil', 41, 24, 46, 26), ('furrows', 53, 8, 59, 12), ('petals', 49, 4, 61, 16),
-    ('daisies', 34, 5, 48, 14), ('daisies', 34, 16, 48, 20), ('daisies', 24, 13, 30, 14), ('daisies', 34, 30, 43, 32),
+    ('daisies', 34, 5, 48, 14), ('daisies', 34, 16, 48, 20), ('daisies', 24, 13, 30, 14), ('daisies', 34, 30, 43, 32), ('daisies', 3, 10, 6, 14), ('daisies', 9, 6, 13, 8), ('daisies', 40, 39, 44, 42),
     ('marsh', 47, 25, 62, 45), ('stubble', 50, 37, 60, 42), ('reedpool', 54, 39, 61, 44, POOL), ('valley', *VIEW),
 ]
 
@@ -286,48 +288,59 @@ PLAY = [
          seats=[(-2, -12, 'recline', 0, -14), (24, -12, 'recline', 0, -14)],
          lines=dict(day='噗。整个人都陷进去了，只剩脑袋在外面。', night='羊毛里还留着白天的太阳。')),
     dict(id='ranch_line', at=(19, 28), wide=(-1, 2), do='build', verb='挂一团', name='晒毛绳', top=5,
-         work=[(-14, -13, 4), (22, -13, 4)],
+         work=[(-14, -11, 6), (50, -11, 2)],
          steps=('挂上一团。风一吹，它自己转了个圈。', '第二团，夹紧一点。', '第三团。衣服上也沾了一团。',
                 '第四团，滴了你一鞋水。', '挂满了！一整排小云，全往东边飘。'),
          full='绳子挂满了。摸一摸，靠边那团已经干了。',
          full_rain='绳子挂满了，一团一团都在滴水。没关系，雨停了接着晒。'),
     dict(id='ranch_bucket', at=(17, 32), wide=(-1, 1), do='try', verb='摇一摇', name='食桶',
-         work=[(36, -4, 4), (8, 2, 6)], first=True,
+         work=[(-4, -8, 6), (24, 18, 2)], first=True,
          turns=('哗啦哗啦。十一只羊同时抬起了头。', '哗啦。来了来了，全来了！', '桶里就剩一把了，它们还是都来了。'),
          pair='一人摇桶，一人撒豆子。羊把你们围在了中间。',
          words=bucket_words),
     dict(id='ranch_harp', at=(27, 14), wide=(0, 1), do='try', verb='拨一下', name='风琴架',
-         work=[(-4, -10, 4), (26, -10, 4)],
+         work=[(-12, -11, 6), (38, -11, 2)],
          turns=('嗡……风接着往下弹。', '叮。这一声让风拖得好长。', '你弹一下，风回一下。'),
          pair='你们俩一高一低，风在中间唱了一段。'),
     dict(id='ranch_churn', at=(46, 13), wide=(-1, 1), do='build', verb='捣一捣', name='黄油桶', top=5,
-         work=[(-16, -14, 6), (16, -14, 2)],
+         work=[(-17, -22, 6), (17, -22, 2)],
          steps=('咕咚。里头全是水声。', '咕咚咕咚。胳膊有点酸。', '变稠了！换只手。', '沉甸甸的，快好了。',
                 '好了！一块圆圆的黄油，团嫂准你先舔勺子。'),
          full='今天的黄油做好了，盖着布呢。明天再来捣。'),
     dict(id='ranch_cheese', at=(43, 16), wide=(-1, 0), do='try', verb='敲一敲', name='奶酪窖',
-         work=[(2, -9, 4), (23, -9, 4)],
+         work=[(-14, -9, 6), (14, -9, 2)],
          turns=('咚。声音闷闷的，还没熟。', '咚咚。这块也没熟。', '噔！脆的。这块可以吃了。', '……里面也敲了两下？'),
          pair='你敲一下，对面敲一下。窖里嗡嗡响了好一会儿。'),
     dict(id='ranch_herbs', at=(41, 28), wide=(-1, 1), do='try', verb='闻一闻', name='草药架',
-         work=[(-23, -16, 6), (25, -16, 2)],
+         work=[(-25, -13, 6), (26, -13, 2)],
          turns=('薄荷。鼻子一下子凉到了脑门。', '薰衣草。眼皮有点沉……', '这个是……阿嚏！'),
          pair='你们俩同时打了个喷嚏。'),
     dict(id='ranch_bottle', at=(45, 36), wide=(-1, 1), do='try', verb='喂奶', name='奶瓶架',
-         work=[(-10, 0, 0), (12, 0, 0)], hold=4.5, face=0,
+         work=[(-15, 0, 0), (15, 0, 0)], hold=4.5, face=0,
          turns=('三只小羊一起冲过来，尾巴甩成了小风车。', '咕嘟咕嘟，一眨眼就见底了。', '喝饱了还不走，拱了拱你的手。'),
          pair='一人喂一只，还有一只在中间急得直转圈。',
          hours=[(19, 5, ('小羊挤在草堆里睡着了。明天再喂吧。', '嘘。最小的那只在梦里咂了咂嘴。'))]),
     dict(id='ranch_stones', at=(47, 31), wide=(-1, 0), do='try', verb='打水漂', name='小石片',
-         work=[(4, -6, 6), (-16, -1, 6)], first=True,
+         work=[(9, -13, 6), (-13, 14, 6)], first=True, face=6,
          turns=('一、二、三。三下！', '扑通。一下。', '一、二、三、四、五！五下！', '两下。鸭子回头看了看。',
                 '七下！！快到对岸了！', '四下，不赖。'),
          pair='两块石片一前一后，跳成了两串圈圈。'),
     dict(id='ranch_reeds', at=(54, 40), wide=(0, 1), do='build', verb='扎一捆', name='芦苇', top=5,
-         work=[(-6, 2, 6), (30, 2, 2)],
+         work=[(-14, 2, 6), (38, 2, 2)],
          steps=('沙沙沙。第一捆有点松，凑合。', '第二捆。绳子要绕两圈。', '第三捆。里面掉出来一只小青蛙。',
                 '第四捆，扎得像模像样了。', '五捆齐了！够补羊毛棚漏雨的那一角。'),
          full='今天的芦苇都扎好了。风一吹，沙沙的。'),
+    dict(id='ranch_hay', at=(11, 8), wide=(-1, 1), do='build', verb='耙一耙', name='干草', top=5,
+         work=[(-25, -11, 6), (25, -11, 2)],
+         steps=('耙拢第一把。草香扑了一脸。', '第二把。里面滚出一只迷路的手套。', '第三把，堆起来了！',
+                '第四把。阿嚏！又吹散了一点。', '五把齐了！插上小风车，这堆就算你们的。'),
+         full='小风车呼呼地转。这堆草，小羊今晚就吃得上。',
+         full_rain='草堆盖上了油布，小风车淋着雨，还在转。'),
+    dict(id='ranch_boots', at=(3, 14), wide=(0, 1), do='try', verb='挠一挠', name='草堆里的靴子',
+         work=[(-8, -11, 6), (31, -11, 2)],
+         turns=('你挠了挠靴底。靴子缩回去，又伸了出来。', '草堆里有人嘟囔，「再晒五分钟……」', '呼噜停了一下，接着又响了。'),
+         pair='一人挠一只。草堆笑得直掉草。',
+         hours=[(19, 5, ('靴子还在，旁边多了一盏小灯。谁给他留的呀。',))]),
     # Closed roads: only there while the way is shut.
     dict(id='ranch_north', at=(32, 5), wide=(-1, 1), do='look', verb='看看', name='关着的栅栏',
          until='moonview_cave',

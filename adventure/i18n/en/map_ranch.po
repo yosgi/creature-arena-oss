@@ -340,6 +340,70 @@ msgid "今天的芦苇都扎好了。风一吹，沙沙的。"
 msgstr "All of today’s reeds are tied. They rustle in the wind."
 
 #: server/world/maps/ranch.py
+msgid "耙一耙"
+msgstr "Rake"
+
+#: server/world/maps/ranch.py
+msgid "干草"
+msgstr "Loose hay"
+
+#: server/world/maps/ranch.py
+msgid "耙拢第一把。草香扑了一脸。"
+msgstr "First armful. It smells of summer."
+
+#: server/world/maps/ranch.py
+msgid "第二把。里面滚出一只迷路的手套。"
+msgstr "Second armful. A lost mitten rolls out."
+
+#: server/world/maps/ranch.py
+msgid "第三把，堆起来了！"
+msgstr "Third armful. It is a pile now!"
+
+#: server/world/maps/ranch.py
+msgid "第四把。阿嚏！又吹散了一点。"
+msgstr "Fourth armful. Achoo! There goes a bit of it."
+
+#: server/world/maps/ranch.py
+msgid "五把齐了！插上小风车，这堆就算你们的。"
+msgstr "That makes five! Stick a pinwheel on top, and this stack is yours."
+
+#: server/world/maps/ranch.py
+msgid "小风车呼呼地转。这堆草，小羊今晚就吃得上。"
+msgstr "The pinwheel whirrs. The lambs will have this hay tonight."
+
+#: server/world/maps/ranch.py
+msgid "草堆盖上了油布，小风车淋着雨，还在转。"
+msgstr "The stack has a cover on. The pinwheel still spins in the rain."
+
+#: server/world/maps/ranch.py
+msgid "挠一挠"
+msgstr "Tickle"
+
+#: server/world/maps/ranch.py
+msgid "草堆里的靴子"
+msgstr "Boots in the hay"
+
+#: server/world/maps/ranch.py
+msgid "你挠了挠靴底。靴子缩回去，又伸了出来。"
+msgstr "You tickle a sole. The boot pulls back, then comes out again."
+
+#: server/world/maps/ranch.py
+msgid "草堆里有人嘟囔，「再晒五分钟……」"
+msgstr "Somebody mumbles in the hay, “Five more minutes…”"
+
+#: server/world/maps/ranch.py
+msgid "呼噜停了一下，接着又响了。"
+msgstr "The snoring stops for a moment, then goes on."
+
+#: server/world/maps/ranch.py
+msgid "一人挠一只。草堆笑得直掉草。"
+msgstr "One boot each. The whole haystack shakes with laughter."
+
+#: server/world/maps/ranch.py
+msgid "靴子还在，旁边多了一盏小灯。谁给他留的呀。"
+msgstr "The boots are still here, and now a little lamp stands beside them. Who left it for him?"
+
+#: server/world/maps/ranch.py
 msgid "关着的栅栏"
 msgstr "Closed gate"
 

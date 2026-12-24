@@ -54,23 +54,29 @@ const props = {
     wallFace(p, -6, 5, -18, 8, .2); p.edge().shadow(2, 1, 9, 3)
   }],
   // Woven hurdles. 10 plus 1, 2, 4, 8 for a neighbour in the east, west, north and south, so that
-  // corners close; seen from the end the rods still go round every stake.
+  // corners close. Seen from the end: a stake for every cell with the ends of the rods sticking out
+  // on both sides, and between two stakes the upper rods with the grass on either side.
   wattle: [24, 60, 12, 52, (p, v) => {
     const m = v - 10, E = m & 1, W = m & 2, N = m & 4, S = m & 8, R = K('#a97c50')
     if (N || S) {
-      for (let y = N ? -44 : -20; y < 0; y++) {
-        const a = (y + 96) / 12 * Math.PI, w = Math.sin(a) * 3, over = Math.cos(a) > 0
-        for (let x = -4; x <= 4; x++) p.set(x, y, R[2])
-        for (const [c, front] of over ? [[-w, 0], [w, 1]] : [[w, 0], [-w, 1]]) for (let x = -1; x <= 1; x++) p.set(c + x + (c < 0 ? -.5 : .5), y, R[front ? 5 - (x > 0 ? 1 : 0) : 3])
+      // Between two stakes the ends of the rods lie along both sides, with grass between them.
+      if (N) for (let y = -23; y < -11; y++) for (const s of [-1, 1]) {
+        const x = s < 0 ? -5 : 3
+        p.set(x, y, R[4]); p.set(x + 1, y, R[2])
       }
-      for (let y = N ? -36 : -12; y <= 0; y += 12) { if (!y) wattleFace(p, -5, 5, -9); p.post(-2, y - 14, 4, y ? 5 : 15, WOOD, .1); p.fill(-1, y - 16, 2, 2, WOOD, 5); p.fill(-2, y - 14, 3, 1, WOOD, 5) }
+      if (!E && !W) {
+        for (const y of [-10, -5]) { for (let x = -6; x < 6; x++) { p.set(x, y, R[4]); p.set(x, y + 1, R[3]); p.set(x, y + 2, R[1]) } for (const x of [-7, 6]) { p.set(x, y, R[5]); p.set(x, y + 1, R[3]) } }
+        p.post(-2, -13, 4, 14, WOOD, .2); p.fill(-2, -14, 4, 2, WOOD, 5)
+      }
     }
     if (E || W) {
       wattleFace(p, W ? -12 : -2, E ? 11 : 2, -14)
       for (const x of [-9, 0, 9]) if (x < 0 ? W : x ? E : 1) { p.post(x - 1, -17 - (x & 1), 3, 18, WOOD, .2); p.fill(x - 1, -18 - (x & 1), 3, 1, WOOD, 5) }
       for (let x = W ? -12 : -2; x < (E ? 12 : 3); x++) p.set(x, 1, K('#6d9246')[1])
     }
-    if (E && W && !N && !S) { if (h2(p.w, v, 1) < .5) tuft(p, 4, 0, 2) } else { p.post(-3, -21, 6, 22, WOOD, .25); p.fill(-2, -23, 4, 2, WOOD, 5); p.edge().shadow(1, 1, 7, 2) }
+    if (E && W && !N && !S) { if (h2(p.w, v, 1) < .5) tuft(p, 4, 0, 2) }
+    else if (E || W) { p.post(-3, -21, 6, 22, WOOD, .25); p.fill(-2, -23, 4, 2, WOOD, 5); p.edge().shadow(1, 1, 7, 2) }
+    else p.edge().shadow(1, 1, 7, 2)
   }],
   // Red and white: what a horse may jump. Two poles on low stands, along a row and along a column.
   jumprail: [84, 36, 18, 28, p => {
@@ -78,9 +84,17 @@ const props = {
     for (const y of [-15, -8]) for (let x = -14; x <= 61; x++) for (let j = 0; j < 4; j++) p.set(x, y + j, K((x + 14 + (y < -10 ? 0 : 9)) % 18 < 9 ? RED : CREAM)[[5, 4, 3, 2][j]])
     p.edge().shadow(25, 1, 40, 4); tuft(p, -10, 2, 1); tuft(p, 57, 2, 1)
   }],
-  jumpside: [24, 56, 12, 48, (p, v) => {
-    for (const [x, o] of [[-6, 0], [3, 12]]) for (let y = v ? -26 : -39; y < -8; y++) for (let j = 0; j < 4; j++) p.set(x + j, y, K(((y + 96) + o) % 24 < 12 ? RED : CREAM)[[5, 4, 3, 2][j]])
-    p.post(-8, -15, 3, 16, WOOD, .2); p.post(6, -15, 3, 16, WOOD, .2); p.plank(-9, -16, 19, 3, WOOD, 5); p.plank(-9, -8, 19, 2, WOOD, 3); p.edge().shadow(1, 1, 10, 3)
+  // 1 the northern end, 0 between, 2 the southern end: one pole seen from above, a little of the lower
+  // one beside it, and a stand with spread feet at the ends.
+  jumpside: [28, 60, 14, 52, (p, v) => {
+    const stand = y => { p.post(-3, y - 18, 6, 19, WOOD, .2); p.fill(-4, y - 20, 8, 3, WOOD, 4); p.line(-7, y, -2, y - 7, WOOD, 3, 2); p.line(7, y, 2, y - 7, WOOD, 2, 2) }
+    if (v === 1) stand(-8)
+    for (let y = v === 1 ? -24 : -39; y < (v === 2 ? -14 : -15); y++) {
+      for (let j = 0; j < 4; j++) p.set(j - 2, y, K((y + 96) % 18 < 9 ? RED : CREAM)[[5, 4, 3, 2][j]])
+      if (y > -34 || v !== 1) for (let j = 0; j < 2; j++) p.set(3 + j, y + 5, K((y + 105) % 18 < 9 ? RED : CREAM)[2 - j])
+    }
+    if (v === 2) stand(0)
+    p.edge().shadow(3, v === 1 ? -7 : 1, v ? 8 : 5, 2)
   }],
   // The post in the middle of the riding ring: ribbons for everybody who stayed in the saddle.
   ringpole: [46, 96, 22, 88, p => {
@@ -150,7 +164,7 @@ const props = {
     wool(p, [[6, -3, 7, .5], [18, -2, 6, .5]]); p.edge().shadow(12, 1, 27, 5)
   }],
   fleeces: [66, 54, 18, 46, p => { for (let i = 0; i < 3; i++) { const [x, y] = [[0, 0], [24, 0], [12, -14]][i]; p.ball(x, y - 8, 12, 9, '#c9b38a', { noise: .3 }); p.fill(x - 9, y - 9, 18, 1, DARK, 2); p.ball(x, y - 16, 6, 3.4, WOOL, { noise: .6, lo: 2 }); p.fill(x - 3, y - 8, 6, 4, [RED, BLUE, LEAF][i], 3) } p.edge().shadow(12, 1, 27, 5) }],
-  linepost: [18, 64, 9, 58, (p, v) => { p.post(-2, -50, 4, 51, WOOD, .3); p.line(-7, -47, 7, -47, WOOD, 4, 2); rock(p, 0, 0, 5, 3, STONE, v + 5); p.edge().shadow(1, 1, 7, 2) }],
+  linepost: [18, 64, 9, 58, (p, v) => { p.post(-2, -40, 4, 41, WOOD, .3); p.line(-7, -37, 7, -37, WOOD, 4, 2); rock(p, 0, 0, 5, 3, STONE, v + 5); p.edge().shadow(1, 1, 7, 2) }],
   valleylights: [168, 456, 12, 21, p => p.set(0, 0, [150, 138, 124])],
   woolline: [100, 52, 2, 50, p => p.set(0, 0, [255, 255, 255], 255)],
   milkcans: [62, 46, 18, 40, p => { can(p, -2, 0, 1.15); can(p, 14, -4, 1); can(p, 26, 1, .8); p.edge().shadow(12, 1, 25, 4) }],
@@ -161,9 +175,9 @@ const props = {
   }],
   // A wooden frame with strings: the wind plays it when nobody does.
   windharp: [66, 76, 20, 68, p => { p.post(-12, -48, 5, 49, '#a4623f', .2); p.line(-10, -48, 14, -60, '#a4623f', 4, 5); p.line(14, -60, 36, -42, '#a4623f', 3, 5); p.post(34, -44, 5, 45, '#a4623f', .2); p.plank(-14, -8, 54, 6, '#a4623f', 4); p.ball(14, -62, 4, 4, GOLD); rock(p, -10, 0, 7, 4, STONE, 3); rock(p, 36, 0, 7, 4, STONE, 5); p.edge().shadow(13, 1, 30, 5) }],
-  feedpost: [42, 52, 18, 46, p => { p.post(-3, -32, 6, 33, WOOD, .3); p.line(0, -28, 15, -28, WOOD, 4, 2); p.ball(8, -2, 8, 4, '#d8b25e', { noise: .8 }); p.fill(-9, -7, 9, 7, TAN, 3); p.fill(-9, -8, 9, 2, '#d8b25e', 4); p.edge().shadow(3, 1, 16, 4) }],
-  // Knee-high to a grown-up: the dasher reaches to the chest.
-  churn: [44, 48, 18, 42, p => { for (let j = 0; j < 21; j++) { const w = 8 - j * .12; p.post(Math.round(-w), -j - 1, Math.round(w * 2), 1, WOOD, .1) } for (const y of [-4, -11, -18]) p.fill(-8, y, 16, 2, IRON, 4); p.ball(0, -21, 6, 2.2, WOOD, { flat: .6 }); p.edge().shadow(2, 1, 11, 3) }],
+  feedpost: [42, 52, 18, 46, p => { p.post(-3, -32, 6, 33, WOOD, .3); p.line(0, -28, -15, -28, WOOD, 4, 2); p.ball(-8, -2, 8, 4, '#d8b25e', { noise: .8 }); p.fill(3, -7, 9, 7, TAN, 3); p.fill(3, -8, 9, 2, '#d8b25e', 4); p.edge().shadow(-2, 1, 15, 4) }],
+  // Knee-high to a grown-up: the bar of the dasher is at the height of the chest.
+  churn: [44, 48, 18, 42, p => { for (let j = 0; j < 15; j++) { const w = 8 - j * .12; p.post(Math.round(-w), -j - 1, Math.round(w * 2), 1, WOOD, .1) } for (const y of [-4, -12]) p.fill(-8, y, 16, 2, IRON, 4); p.ball(0, -15, 6, 2.2, WOOD, { flat: .6 }); p.edge().shadow(2, 1, 11, 3) }],
   cheeserack: [64, 60, 18, 52, p => {
     for (const x of [-11, 32]) p.post(x, -44, 4, 45, WOOD, .2)
     for (const y of [-6, -22, -38]) { p.plank(-11, y, 47, 3, WOOD, 4); for (let i = 0; i < 3; i++) { const c = [GOLD, '#f1dfae', '#e3a63a'][(i + y) & 1 ? 0 : (i + 2) % 3], x = -2 + i * 14; p.post(x - 6, y - 7, 12, 7, c, 0); p.ball(x, y - 7, 6, 2.4, c, { flat: .8 }) } }
@@ -221,6 +235,21 @@ const props = {
     for (const [x, y] of [[-10, -6], [2, -9], [14, -5]]) tuft(p, x, y, 2)
     for (const [x, y] of [[31, -4], [38, -3], [45, -1], [34, -10], [41, -9], [36, -15], [28, -1]]) { p.ball(x, y - 2, 4, 3.6, '#f1e4d6'); p.ball(x, y - 4, 3.4, 2, '#a86a9c'); p.line(x, y - 6, x - 1, y - 9, LEAF, 4) }
     p.line(20, 2, 22, -30, WOOD, 4, 2); p.fill(17, -2, 6, 6, IRON, 3); p.edge().shadow(13, 1, 34, 6)
+  }],
+  // Somebody sleeps in here: a hat on the fork and two boots.
+  napstack: [76, 60, 24, 50, p => {
+    heap(p, -18, 42, 30, 11); heap(p, -4, 32, 36, 12); p.line(33, -10, 38, -44, WOOD, 4, 2); for (const d of [-3, 0, 3]) p.line(38 + d, -43, 39 + d, -48, IRON, 3)
+    p.ball(37, -36, 9, 3.4, STRAW, { flat: .7 }); p.ball(37, -39, 5, 4, STRAW); p.fill(32, -38, 10, 2, RED, 3)
+    p.edge().shadow(12, 1, 31, 5); tuft(p, -17, 2, 2); tuft(p, 41, 2, 1)
+  }],
+  // What lies raked together before anybody helps; the rest is drawn in ranch_motion.js.
+  haycock: [52, 22, 25, 14, p => { heap(p, -15, 15, 6, 21); p.edge(.5).shadow(0, 1, 17, 3) }],
+  // A stump and two planks: lambs have to climb on something.
+  lambstep: [72, 38, 22, 30, p => {
+    for (const [a, b, c, d] of [[-18, 0, 6, -13], [44, 0, 20, -13]]) for (let j = 0; j < 5; j++) p.line(a, b - j * .6, c, d - j * .6, WOOD, j ? 4 - (j > 3 ? 1 : 0) : 1, 1.4)
+    for (let i = 1; i < 4; i++) for (const s of [-1, 1]) p.fill(13 + s * (7 + i * 7) - 1, -13 + i * 3.6, 2, 3, WOOD, 1)
+    p.post(3, -14, 21, 15, '#8a6242', .4); p.ball(13, -14, 10.5, 4, TAN, { flat: .6 }); p.ball(13, -14, 6, 2.2, WOOD, { flat: .8 }); p.ball(13, -14, 2.5, 1, TAN, { flat: .8 })
+    p.edge().shadow(13, 1, 30, 4); tuft(p, 2, 2, 1); tuft(p, 26, 2, 1)
   }],
   hurdles: [44, 54, 20, 46, p => { for (let k = 0; k < 3; k++) { const a = -14 + k * 5; for (let y = -34 + k * 2; y < 0; y++) for (let x = 0; x < 20; x++) p.set(a + x + Math.round(y * -.12), y, K('#a97c50')[clamp(3 - k * .2 + ((x >> 2) + (y >> 2) & 1 ? .9 : -.6), 0, 5) | 0]); for (const x of [0, 10, 19]) p.post(a + x, -36 + k * 2, 2, 37 - k * 2, WOOD, .1) } p.edge().shadow(2, 1, 17, 4) }],
   // Cut reed drying: 0 four sheaves leaning together, 1 a single one, 2 bundles lying on a pile.
