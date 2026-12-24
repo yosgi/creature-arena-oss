@@ -715,6 +715,56 @@ class ToldToEach(unittest.TestCase):
         self.assertEqual('meadow_result', f.panel[0][0])
 
 
+class PageStillOpen(unittest.TestCase):
+    """The friend read along and has not closed the page yet: that is no other business."""
+    def left_open(self, f, key='road'):
+        """The talk both read, closed by the first."""
+        f.ticket += 1
+        panel = key, f.ticket
+        f.panel[0], f.panel[1] = None, panel
+        f.listen[1], f.mirror[1] = 0, panel
+        f.leftover[1] = dict(ticket=f.ticket, text='', buttons=[])
+
+    def test_the_lullaby_of_the_lane_takes_the_reader_along(self):
+        f = game()
+        run(f, 9)
+        for i in (0, 1):
+            f.players[i].update(pos=center(52+i, 23))
+        lead(f, 'jigglypuff')
+        f.act(0, 'site', 'road')
+        self.assertTrue(run(f, 3, lambda: f.egg_scene and f.mead_song))
+        self.left_open(f)
+        self.assertEqual([0, 1], f.lullaby_ears(0))
+        self.assertTrue(run(f, 20, lambda: f.dozing(0) and f.dozing(1)))
+        self.assertIsNone(f.panel[1])
+
+    def test_singing_again_waits_for_the_turn_of_each(self):
+        for own in (False, True):
+            f = game()
+            f.flags.update(road='1', road_method='bread', mead_flour='-5')
+            x, y = NAPS['bread'][0] if isinstance(NAPS['bread'][0], tuple) else NAPS['bread']
+            for i in (0, 1):
+                f.players[i].update(pos=center(x, y))
+            f.mead_song = f.now
+            f.mead_later = [(f.now, 0), (f.now, 1)]
+            self.left_open(f)
+            if own:
+                f.listen[1] = f.mirror[1] = f.leftover[1] = None
+            f.tick_lullaby()
+            self.assertTrue(f.dozing(0))
+            self.assertEqual(own, not f.dozing(1))
+            self.assertEqual(own, bool(f.panel[1]))
+
+    def test_the_reader_has_watched_the_road_open(self):
+        f = game()
+        for i in (0, 1):
+            f.players[i].update(pos=center(50, 24+i))
+        self.left_open(f)
+        f.road_move = dict(seats=[0, 1])
+        f.road_opened()
+        self.assertEqual([0, 1], f.mead_watched)
+
+
 class ButtonsAndWords(unittest.TestCase):
     """What somebody says, does and offers never contradict each other."""
     SHOWN = {PU: ('wind', 'pipe'), DUO: ('cut',), MAILI: ('scare', 'feed', 'rest'),

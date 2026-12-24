@@ -33,6 +33,8 @@ def song(f, scene):
     f.mead_effect('song')
     scene['listeners'] = f.lullaby_ears(scene['by'])
     for i in scene['listeners']:
+        if f.reads(i):
+            continue
         f.stop(i)
         f.egg_way_to_bed(i)
 
@@ -156,18 +158,28 @@ class MeadowLullaby:
                 m.update(emote=0, until=self.now+.5, next=self.now+.5)
 
     def lullaby_ears(self, i):
-        """Trainer i and a friend close enough to hear it, without anything else to do."""
+        """Trainer i and a friend close enough to hear it, without anything else to do. An open page
+        is no reason to leave somebody out: it is asked about when their turn to fall asleep comes."""
         return [seat for seat in ((0, 1) if self.solo else self.witnesses(i)) if self.free_to_doze(seat)]
+
+    def last_page(self, i):
+        """Whether trainer i still has the page open that the friend, who read it along, closed already."""
+        return bool(self.panel[i] and self.listen[i] is not None and self.panel[i] == self.mirror[i]
+                    and self.panel[1-i] != self.panel[i])
+
+    def reads(self, i):
+        """Whether trainer i reads something of their own."""
+        return bool(self.panel[i] and not self.last_page(i))
 
     def free_to_doze(self, i):
         p = self.players[i]
         return bool(p['region'] == MEADOW and not self.offline[i] and not self.fights[i]
-                    and not self.results[i] and not p.get('ride') and not self.panel[i]
+                    and not self.results[i] and not p.get('ride')
                     and not self.life.talk[i])
 
     def falls_asleep(self, i, scene):
         """Asked when it is this trainer's turn: they may have left or begun something meanwhile."""
-        return (i in scene.get('listeners', ()) and self.free_to_doze(i)
+        return (i in scene.get('listeners', ()) and self.free_to_doze(i) and not self.reads(i)
                 and dist(self.players[i]['pos'], center(*BEDS[i])) < 8*24)
 
     # ---- Faces ----
@@ -197,6 +209,8 @@ class MeadowLullaby:
         self.mead_effect('doze', who if who in (0, 1) else 0)
         if who in (0, 1) and self.players[who]['region'] == MEADOW:
             p = self.players[who]
+            if self.last_page(who):
+                self.hush(who)  # what was not read to the end is told again
             self.stop(who)
             if self.road_asleep() and dist(p['pos'], center(*BEDS[who])) < 30:
                 p['pos'] = center(*BEDS[who])
@@ -257,7 +271,7 @@ class MeadowLullaby:
                 self.mead_say('AB'[slept[-1]], '……我脸上怎么凉凉的。', 2.6)
                 if len(slept) == 2:
                     self.mead_say('A', '噗。你先别照镜子。', 4.6)
-            elif self.free_to_doze(row[1]):
+            elif self.free_to_doze(row[1]) and not self.reads(row[1]):
                 self.sleep_down(row[1])
         if not self.mead_later and not self.lullaby_on() and self.road_way_now() != 'lullaby':
             # The song was cut short: nobody has to lie there any longer.

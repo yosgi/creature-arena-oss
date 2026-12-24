@@ -277,7 +277,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         # What the three say about it is for those who watched and still stand there.
         self.mead_result = [i for i in move['seats'] if self.road_watching(i)]
         # Who was reading something else meanwhile cannot say how it went.
-        self.mead_watched = [i for i in self.mead_result if not self.panel[i] or self.solo]
+        self.mead_watched = [i for i in self.mead_result if not self.reads(i) or self.solo]
         self.tick_result()
 
     def tick_result(self):
