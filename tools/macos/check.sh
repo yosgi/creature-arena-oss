@@ -19,7 +19,7 @@ export RUMBLEFIELD_SHOTS="$shots"
 godot --audio-driver Dummy --main-pack "$arena/Resources/Arena.pck" --script "$PWD/tools/macos/smoke.gd" --quit-after 600 --log-file "$shots/training.log"
 test -s "$shots/training.png"
 code=0
-godot --audio-driver Dummy --main-pack "$arena/Resources/Arena.pck" --script "$PWD/tools/macos/check_pad.gd" --quit-after 1200 --log-file "$shots/pad.log" || code=$?
+godot --audio-driver Dummy --main-pack "$arena/Resources/Arena.pck" --script "$PWD/tools/macos/check_pad.gd" --quit-after 1200 --log-file "$shots/pad.log" -- --home-pid=$$ || code=$?
 test "$code" -eq 10 || { echo "Gamepad check or Back to Home failed: $code" >&2; exit 1; }
 grep -q "PASS back to battle" "$shots/pad.log"
 # A sound still playing when the program quits is reported as a resource in use. That is harmless.

@@ -177,18 +177,18 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         let shown = windows.contains { $0[kCGWindowOwnerPID as String] as? Int32 == game.processIdentifier
             && $0[kCGWindowLayer as String] as? Int == 0 }
         if (up && shown) || tries > 100 {
-            // A full-screen window has to leave its space first.
-            if window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
-            hideHome(game)
+            hideHome(game, 0)
             return
         }
         DispatchQueue.main.asyncAfter(deadline: .now()+0.1) { self.swapWhenArenaIsUp(game, tries+1) }
     }
 
-    func hideHome(_ game: Process) {
+    // A full-screen window has to leave its space first. macOS ignores the request while the window is still animating.
+    func hideHome(_ game: Process, _ tries: Int) {
         guard arena === game else { return }
-        if window.styleMask.contains(.fullScreen) {
-            DispatchQueue.main.asyncAfter(deadline: .now()+0.2) { self.hideHome(game) }
+        if window.styleMask.contains(.fullScreen) && tries < 50 {
+            if tries % 10 == 0 { window.toggleFullScreen(nil) }
+            DispatchQueue.main.asyncAfter(deadline: .now()+0.2) { self.hideHome(game, tries+1) }
             return
         }
         window.orderOut(nil)

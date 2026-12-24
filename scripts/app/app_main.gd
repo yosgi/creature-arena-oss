@@ -210,7 +210,7 @@ func _back_home() -> void:
 			return
 	var outer := OS.get_executable_path().get_base_dir().path_join("../../../../..").simplify_path()
 	if outer.ends_with(".app"):
-		OS.create_process("/usr/bin/open", ["-n", outer])
+		OS.create_process("/usr/bin/open", [outer])
 	get_tree().quit()
 
 
