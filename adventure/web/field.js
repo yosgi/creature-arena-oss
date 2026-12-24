@@ -130,7 +130,7 @@ export function reset() {
   clearTimeout(notice)
   dismissReward()
   pendingUntil = 0
-  lastSigns = lastWarp = stood = null
+  lastSigns = lastWarp = stood = place = null
   waiting = false
   awaitSign(null)
 }
@@ -306,6 +306,8 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
 }
 // waiting: an arrival is still dark. stood: where this player was in the last state.
 let waiting=false, stood=null
+// The map of the last state, although perhaps not loaded yet.
+let place=null
 // Notices of the server still to be shown. Those of a dark arrival come one after the other when the
 // picture opens; a single one shows at once.
 const notices=[], NOTICE_MS=2400
@@ -337,6 +339,9 @@ export function resume(s,me) {
 export function update(s,me) {
   setState(s,me)
   const p=s.players[me], [x,y]=p.pos, a=s.scene
+  // What still waits belongs to the map just left; what comes with the change belongs to the new one.
+  if(place!==p.region && place!==null) notices.length=noticeAt=0
+  place=p.region
   // The server repeats a notice for only four seconds.
   hearNotice(a.notice)
   if (p.region!==region) {

@@ -291,6 +291,22 @@ class Page(unittest.TestCase):
         self.assertEqual(3, len(got[3]))
         self.assertTrue(all(b-a >= 24 for a, b in zip(got[3], got[3][1:])), got[3])
 
+    def test_waiting_notices_stay_behind_on_a_change_of_map_but_a_gain_comes_along(self):
+        got = page("""
+          const R=await import(url+'field/reward.js'), gain=[7,0,'pikachu',5,0,1,0,2,'gift',0,'normal']
+          update(); show(false); said.length=0
+          update(s=>{s.scene.notice=[1,'一','a']}); update(s=>{s.scene.notice=[2,'二','b'];s.scene.gain=gain})
+          // The next map is another number for the same ground; a notice comes with the door, one while it loads.
+          const next=D.z+1, there=(s,n)=>{s.players[0].region=next;s.scene.notice=n}
+          update(s=>there(s,[3,'三','c'])); update(s=>there(s,[3,'三','c'])); update(s=>there(s,[4,'四','d']))
+          await new Promise(d=>setTimeout(d,30))
+          const seen=()=>W.hostView({x:0,y:0,w:450,h:270},[[600,400],[624,400]],next,null,true)
+          const s=state(s=>there(s,null)), card=R.rewardOpen()
+          let now=performance.now(); performance.now=()=>now
+          seen(); for(let n=0;n<90;n++){F.resume(s,0);now+=100}
+          out([card,said,R.rewardOpen()])""")
+        self.assertEqual([False, ['三', '四'], True], got)
+
     def test_a_creature_gained_in_the_first_dark_gets_its_card_and_an_old_one_none(self):
         for first, later, cards in ((None, [7, 0, 'pikachu', 5, 0, 1, 0, 2, 'gift', 0, 'normal'], True),
                                     ([7, 0, 'pikachu', 5, 0, 1, 0, 2, 'gift', 0, 'normal'], None, False)):
@@ -320,6 +336,25 @@ class Page(unittest.TestCase):
           show(false); update(s=>{s.scene.notice=[1,'来到了','notice']})
           const s=state(), at=[]
           for(let n=0;n<70;n++){now+=100;F.resume(s,0);at.push(said.length)}
+          out(at.indexOf(1))""")
+        self.assertTrue(40 <= got <= 52, got)
+
+    def test_the_limit_counts_from_the_first_picture_of_the_place(self):
+        # Two seconds until something draws the map, then the longest dark (PATIENCE).
+        got = page("""
+          let now=performance.now(); performance.now=()=>now
+          W.requestRegion(D.z); W.enterRegion(D.z,D.map); update(s=>{s.scene.notice=[1,'来到了','notice']})
+          const s=state(), at=[]
+          for(let n=0;n<130;n++){now+=100;if(n>=20)show(n>=60);F.resume(s,0);at.push(said.length)}
+          out(at.indexOf(1))""")
+        self.assertEqual(60, got)
+
+    def test_a_place_that_nothing_draws_does_not_wait_for_ever(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now
+          W.requestRegion(D.z); W.enterRegion(D.z,D.map); update(s=>{s.scene.notice=[1,'来到了','notice']})
+          const s=state(), at=[]
+          for(let n=0;n<130;n++){now+=100;F.resume(s,0);at.push(said.length)}
           out(at.indexOf(1))""")
         self.assertTrue(40 <= got <= 52, got)
 
