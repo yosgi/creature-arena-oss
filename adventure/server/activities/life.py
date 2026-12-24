@@ -84,7 +84,7 @@ HOUR = 20
 
 
 # Residents take a short walk between two stops, then walk home at dusk.
-STROLLS = [(29, 15), (43, 24), (14, 31), (51, 29), (24, 29),
+STROLLS = [(29, 15), (43, 24), (38, 35), (51, 29), (24, 29),
            (28, 13), (33, 19), (38, 31), (35, 31), (41, 25)]
 
 
