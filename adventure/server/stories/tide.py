@@ -668,7 +668,10 @@ def tide_view(field, z):
         story = field.tide_story
         out['tide'] = dict(field.tide_stage_view(z), acts=tide_people.acts(field, z),
                            letters=bool(story['letters']), met=story['met'], heard=story['heard'],
-                           bread=min(3, field.team_has(0, 'bread')))
+                           bread=min(3, field.team_has(0, 'bread')),
+                           # which words are on the page, for the gestures that go with them
+                           asks=not story['accepted'] and not any(story['choice']),
+                           kept='keep' in story['choice'], again=story['asked'] is not None)
     return out
 
 

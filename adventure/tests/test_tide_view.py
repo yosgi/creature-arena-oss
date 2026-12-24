@@ -1,0 +1,86 @@
+"""web/tide.js: the gestures go with the words on the page, and everybody in a scene hears it."""
+import json
+import subprocess
+import unittest
+from pathlib import Path
+
+import test_tide_story as story
+from world.regions import MAPS
+
+WEB = Path(__file__).resolve().parents[1]/'web'
+
+
+def node(script, data=None):
+    code = '''globalThis.localStorage={getItem:()=>null,setItem(){}};
+      const T=await import(%s), D=%s;%s''' % (json.dumps((WEB/'tide.js').as_uri()), json.dumps(data), script)
+    out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, check=True)
+    return json.loads(out.stdout)
+
+
+class TideViewTest(unittest.TestCase):
+    setup_game = story.TideStoryTest.setup_game
+    resolve = story.TideStoryTest.resolve
+    watch = story.TideStoryTest.watch
+
+    def pages(self):
+        """Every panel of these scenes in every state that has other words: (name, view, lines)."""
+        done = dict(accepted=True, met=True, heard=True, choice=['give', 'give'])
+        kept = dict(done, choice=['keep', 'keep'])
+        for name, key, state in (
+                ('opening', 'tide_opening', {}), ('ask', 'tide_quest', {}), ('errand', 'tide_quest', dict(accepted=True)),
+                ('thanks', 'tide_quest', done), ('meet', 'lamplight', dict(accepted=True)),
+                ('back', 'lamplight', dict(accepted=True, met=True, heard=True)), ('reveal', 'tide_reveal', done),
+                ('fed', 'tide_outcome', done), ('kept', 'tide_outcome', kept), ('photo', 'dragon_photo', done),
+                ('photo kept', 'dragon_photo', kept), ('print', 'dragon_print', done), ('letter', 'tide_letter', done),
+                ('again', 'tide_letter', dict(done, asked=0)), ('same', 'tide_letter_same', done),
+                ('leave', 'tide_departure', done)):
+            f = self.setup_game()
+            f.tide_story.update(state)
+            f.players[0].update(region=story.TOWN, pos=story.center(21, 38))
+            f.tide_open(0, key)
+            view = f.trip_view(0)
+            yield (name, key, dict(tide=view['tide'], spots=view['spots']),
+                   [row['speaker'] for row in f.actions(0)['dialogue']])
+
+    def test_a_thought_belongs_to_whoever_speaks(self):
+        pages = list(self.pages())
+        cues = node('''
+          console.log(JSON.stringify(D.map(([name,spot,trip,who],n)=>who.map((w,line)=>
+            T.begin(trip,[{spot,line,who:w}],[[500,900],[560,900]],n*10+line).cue))))''', pages)
+        poses = {'tie', 'jog', 'hop', 'wave', 'yawn', 'kneel', 'page', 'show'}
+        thought = {}
+        for (name, _, _, who), rows in zip(pages, cues):
+            self.assertEqual(len(who), len(rows))
+            for line, (speaker, cue) in enumerate(zip(who, rows)):
+                for seat, player in (('A', '甲'), ('B', '乙')):
+                    held = cue.get(seat, [])
+                    for k in {held} if isinstance(held, str) else set(held):
+                        if k not in poses:
+                            self.assertEqual(player, speaker, (name, line, k))
+                            thought.setdefault(name, set()).add(k)
+                if 'who' in cue:
+                    self.assertNotEqual('旁白', speaker, (name, line))
+                    thought.setdefault(name, set()).add(cue['who'])
+        self.assertEqual({'loaf'}, thought['ask'])
+        self.assertEqual({'loaf'}, thought['kept'])
+        self.assertNotIn('errand', thought)
+        self.assertNotIn('thanks', thought)  # he talks about something else
+        self.assertIn('page', thought['again'])
+
+    def test_both_online_and_one_screen_once(self):
+        got = node('''
+          const play=(seats,me,couch)=>{const heard=[],at=50+Math.random()
+            for(let k=0;k<60;k++)T.sounds({now:50+k*.1,scene:{kind:'shoot',seats,at}},100+k*.1,me,c=>heard.push(c),couch)
+            return heard.length}
+          console.log(JSON.stringify([play([0,1],0,false),play([0,1],1,false),play([0],1,false),play([0,1],0,true),
+            play([0,1],1,true),play([1],0,true),play([1],1,true)]))''')
+        self.assertEqual([4, 4, 0, 4, 0, 4, 0], got)
+
+    def test_no_map_uses_the_lighthouse_of_long_ago(self):
+        self.assertFalse([z for z, m in enumerate(MAPS) for b in m.get('buildings', ()) if b[2] == 'light'])
+        for name in ('fx.js', 'life.js', 'world/props.js'):
+            self.assertNotIn("kind === 'light'", (WEB/name).read_text().replace("kind==='", "kind === '"), name)
+
+
+if __name__ == '__main__':
+    unittest.main()

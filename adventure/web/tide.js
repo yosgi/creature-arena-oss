@@ -64,21 +64,27 @@ function thought(c, name, x, y, since) {
 }
 
 // ---- What the line on screen asks for ----
-// {line: {A, B: pose or thought of the two, who: thought over the speaker}}. A thought is a picture.
+// {line: {A, B: pose or thought of the two, who: thought over the speaker}}. A thought is a picture and
+// belongs to whoever speaks. A panel with other words in another situation has a row of its own (rows()).
 const POSES = new Set(['tie', 'jog', 'hop', 'wave', 'yawn', 'kneel', 'page', 'show'])
 const CUES = {
   tide_opening: [{ B: 'tie' }, { A: ['jog', 'medal'], B: 'tie' }, { B: 'moon' }, { A: 'yawn' }, { B: 'cup' }, { A: 'hop' }, { B: 'hop' }, { A: ['jog', 'sea'], B: 'jog' }],
-  tide_quest: [{ who: 'loaf' }, { who: 'loaf' }],
+  tide_quest: [],
+  tide_quest_ask: [{ who: 'loaf' }, { who: 'loaf' }],
   meet: [{ B: 'kneel' }, { B: 'kneel' }, { A: 'wave', B: 'kneel' }, {}, { A: ['hop', 'sea'] }, { B: 'hop' }],
   tide_reveal: [{ who: 'medal' }, { A: ['hop', 'medal'] }, { B: 'lamb' }, { who: 'boat' }, { who: 'lamb' }, { A: 'boat' }, { B: 'loaf' }, {}],
   back: [{ B: 'kneel' }, { A: 'boat', B: 'kneel' }, { B: ['kneel', 'loaf'] }, {}],
   tide_outcome: [{ B: 'kneel' }, { B: 'kneel' }, { A: 'loaf', B: 'kneel' }, {}],
+  tide_outcome_keep: [{}, { A: 'loaf' }, { B: 'loaf' }],
   dragon_photo: [{ who: 'camera' }, {}, {}, {}, {}],
   dragon_print: [{}, {}, {}, {}, { A: 'boat' }],
-  tide_letter: [{}, { who: 'page' }, { who: 'page' }],
+  tide_letter: [{}, {}, { who: 'page' }],
+  tide_letter_again: [{ who: 'page' }],
   tide_letter_same: [{ A: 'page', B: 'page' }, { A: 'page', B: 'page' }, { A: 'show', B: 'show' }, { A: 'show', B: 'show' }, { A: ['show', 'hop'], B: 'show' }, { A: 'show', B: 'show' }, {}],
   tide_departure: [{ A: 'medal' }, { B: 'medal' }, { B: 'milk' }, { A: 'jog' }],
 }
+const rows = (key, tide) => CUES[key === 'tide_quest' && tide?.asks ? 'tide_quest_ask'
+  : key === 'tide_outcome' && tide?.kept ? 'tide_outcome_keep' : key === 'tide_letter' && tide?.again ? 'tide_letter_again' : key]
 const NEAR_DRAGON = new Set(['meet', 'back', 'lamplight', 'tide_outcome', 'dragon_photo', 'dragon_print', 'tide_letter', 'tide_letter_same'])
 const now = { key: '', line: -1, since: 0 }
 let show = null // what this frame shows, set by begin()
@@ -97,7 +103,7 @@ export function begin(trip, talks, players, t) {
   const at = tide?.scene || tide?.moment ? clock(tide, t) : 0
   const scene = tide?.scene && { ...tide.scene, age: Math.max(0, at - tide.scene.at) }
   const moment = tide?.moment && { ...tide.moment, age: Math.max(0, at - tide.moment.at) }
-  show = { tide: tide || {}, scene, moment, key, line, age: t - now.since, cue: !scene && CUES[key]?.[line] || {}, players, t, talk,
+  show = { tide: tide || {}, scene, moment, key, line, age: t - now.since, cue: !scene && rows(key, tide)?.[line] || {}, players, t, talk,
     dragon: spot && [px(spot.x), px(spot.y)], spot, acts: tide?.acts || {} }
   // While the bread is being eaten the words are already on screen.
   show.eating = scene?.kind === 'feed' ? scene.age : moment?.kind === 'eat' ? moment.age : null
@@ -402,7 +408,8 @@ export function above(art, c, view, people, seats, t) {
 }
 
 // ---- Sounds of the scenes ----
-// [seconds after the start, cue, options], played once by the page of the first trainer in it.
+// [seconds after the start, cue, options], played once on every page whose trainer sees it; two on one
+// screen (couch) hear it once.
 const NOISE = {
   shoot: [[1.1, 'ui'], [2.1, 'ui'], [3.1, 'ui'], [3.7, 'shutter']],
   feed: [[2.6, 'step', { surface: 'sand', volume: .8 }]],
@@ -412,10 +419,10 @@ const NOISE = {
   tin: [[1.4, 'confirm']],
 }
 const heard = {}
-export function sounds(tide, t, me, beep) {
+export function sounds(tide, t, me, beep, couch) {
   for (const slot of ['scene', 'moment']) {
     const row = tide?.[slot]
-    if (!row || row.seats[0] !== me) continue
+    if (!row || (couch ? me : !row.seats.includes(me))) continue
     const id = row.kind + row.at, age = clock(tide, t) - row.at
     const last = heard[slot]?.id === id ? heard[slot].age : Math.min(age, .1)
     for (const [at, cue, options] of NOISE[row.kind] || []) if (at > last && at <= age) beep(cue, 0, 0, options || {})
