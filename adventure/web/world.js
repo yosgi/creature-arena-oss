@@ -573,7 +573,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const light={own:!!R.room,minutes:s.scene.minutes,rain:env.wet,clear:env.fair,indoor,t,sky:dusk.sky,look:look(region),layers,slot:me,fixed:R.lights,lights:town.lights(R,s.scene.trip,view,t)}
   fx.lighting.water(c,view,light)
   if(!indoor) groundShadows(c,R,view,sun)
-  const rim=indoor?0:rimOf(sun) // creatures in the water stand out by the light of the moon
+  const rim=rimOf(sun) // 0 indoors; creatures in the water stand out by the light of the moon
   art.sunlight(sun.shade,sun.morning?-1:1)
   if (indoor) {
     const home=index.regionIds?.[region], townHouse=R.room ? rooms.draw(art,c,objects,{id:R.room,map,scene:s.scene,env,t,people:pos.filter((_,i)=>s.players[i].region===region),others:[...s.scene.people||[],...(s.scene.keeper?[s.scene.keeper]:[])].map(q=>[q[3]*24+12,q[4]*24+12])}) : drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)

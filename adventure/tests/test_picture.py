@@ -9,6 +9,10 @@ from picture import WEB, draw, game
 from world.regions import MAPS, Z, center
 
 
+# A room is painted a few milliseconds in each frame; until then only its dark is shown.
+PAINTED = """
+  for(let n=0;n<900&&!W.takenNow().rects.length;n++)couch([D.at,[D.at[0]+24,D.at[1]]],{},1)
+"""
 HINTS = """
   const prompts=['F 坐下\\n长椅','K 看看\\n木桩'], says=who=>who.map(q=>q.map(x=>x[0]).filter(x=>['长椅','木桩','甲在说','乙在说','远处的人在说'].includes(x)).sort())
 """
@@ -86,6 +90,52 @@ class Couch(unittest.TestCase):
           out([egg(560,420),egg(1040,420),egg(600,800),egg(800,400),egg(100,400)])""", scene)
         # beside the first, beside the second, in neither half (three times)
         self.assertEqual([[1, 0], [0, 1], [1, 1], [1, 1], [1, 1]], got)
+
+
+class Night(unittest.TestCase):
+    """What the picture passes on after dark: the lamps beside people, the edge of moonlight on
+    creatures in the water, and the faces that a hint leaves free."""
+    LAMPS = """
+      const {fx}=await import(url+'world/catalog.js'), at=D.at, given=[]
+      art.lampsOnPeople=on=>given.push(on&&on.lamps.length)
+      // A room paints the light of a new hour piece by piece, one in each frame: the last frame counts.
+      const shot=(minutes,quality)=>{given.length=0;fx.setQuality(quality);for(const v of D.view)v.scene.minutes=minutes;couch([at,[at[0]+40,at[1]]],{},20);return given.slice(-4)}
+    """
+
+    def test_lamps_light_people_in_a_street_and_are_put_out_again(self):
+        g = game('maple_bridge', ((19, 24), (20, 24)))
+        night, low, noon = draw(g, self.LAMPS+"out([shot(1320,'high'),shot(1320,'low'),shot(720,'high')])",
+                                lambda data: data.update(at=list(center(19, 24))))
+        # For each of the two layers: the lamps before the people, nothing after them.
+        self.assertEqual([None, None], night[1::2])
+        self.assertGreater(min(night[::2]), 1)
+        self.assertEqual([None]*4, low)
+        self.assertEqual([None]*4, noon)
+
+    def test_lamps_light_people_in_a_room_in_low_quality_too(self):
+        g = game('room.bakery', ((8, 7), (9, 7)))
+        night, noon = draw(g, PAINTED+self.LAMPS+"out([shot(1320,'low'),shot(720,'low')])",
+                           lambda data: data.update(at=list(center(8, 7))))
+        self.assertGreater(min(night[::2]), 0)
+        self.assertEqual([[None, None], [None]*4], [night[1::2], noon])
+
+    def test_the_moon_draws_an_edge_on_whoever_swims_beside_you(self):
+        def swimmer(data):
+            row = [1, 'marill', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, True]
+            for view in data['view']:
+                view['scene']['wild'] = [row]
+        got = draw(game(), """
+          const {RIM}=await import(url+'moon_rim.js'), at=[600,400], look=minutes=>{
+            for(const v of D.view){v.scene.minutes=minutes;v.scene.wild[0][2]=at[0]+30;v.scene.wild[0][3]=at[1]}
+            let n=0; const made=document.createElement
+            document.createElement=()=>{const s=made();s.getContext=()=>new Proxy({},{get:(o,k)=>k==='canvas'?s:canvas()[k],set:(o,k,v)=>{if(k==='fillStyle'&&v===RIM)n++;return true}});return s}
+            couch([at,[at[0]+40,at[1]]],{},3); document.createElement=made
+            return n}
+          for(const name of Object.values((await import(url+'world/catalog.js')).ids)) for(const k of ['Idle','Walk']) art.imgs[name+k]={width:32,height:32,bounds:{mid:16,bottom:30,width:20,height:20}}
+          art.sheets=new Proxy({},{get:()=>[32,32,1]})
+          out([look(720),look(1320)>0])""", swimmer)
+        # Pale copies are made at night; by day nobody asks for them.
+        self.assertEqual([0, True], got)
 
 
 class Unknown(unittest.TestCase):
