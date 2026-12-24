@@ -148,7 +148,9 @@ export function zonePalette(look = {}) {
   }
   r.sand = ramp(ground === 'sand' ? land : mix(BASE.sand, land, .12), { at: 3, light: .05, dark: .07, sat: .02, shift: 7 })
   r.mud = ramp(mix(BASE.mud, land, .3), { at: 3 })
-  r.shore = p.beach ? r.sand : lava ? ramp(BASE.crust, { at: 3, light: .09 }) : r.mud
+  r.shore = p.beach || ground === 'sand' ? r.sand : lava ? ramp(BASE.crust, { at: 3, light: .09 }) : r.mud
+  // Wet sand: darker and cooler than dry sand, never orange.
+  r.wet = ramp(adjust(mix(toHex(r.sand[3]), '#8a7a5c', .42), 0, .92, 0), { at: 3, light: .05, dark: .07, shift: 5 })
   r.shallow = lava ? ramp(BASE.lava, { at: 3, light: .09, shift: 14 }) : ramp(adjust(water, 0, 1, .05), { at: 3, light: .08, shift: 6 })
   r.deep = lava ? ramp(adjust(water, -4, 1.05, -.04), { at: 3, shift: 10 }) : ramp(adjust(water, 6, 1.06, -.065), { at: 3, shift: 6 })
   r.cliff = ramp(rock, { at: 3, light: .08 })
