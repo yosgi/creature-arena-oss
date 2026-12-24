@@ -77,6 +77,17 @@ class Commands(unittest.TestCase):
             self.refuses_strangers(port, '/stage', '1+1')
 
 
+    def test_everybody_put_somewhere_has_a_direction(self):
+        with tempfile.TemporaryDirectory() as folder:
+            port = free_port()
+            self.start([sys.executable, str(STAGE/'server.py'), '--port', str(port), '--data', folder])
+            self.assertEqual(200, ask(port, '/stage', '1', X_Stage='right'))
+            code = "s.new()\nfor p in s.f.players: p.pop('face', None)\ns.at('windmill_meadow', 28, 27)\nprint([p.get('face') for p in s.f.players])"
+            request = urllib.request.Request('http://127.0.0.1:%d/stage' % port, code.encode(), {'X-Stage': 'right'})
+            with urllib.request.urlopen(request, timeout=60) as answer:
+                self.assertEqual('[0, 0]', json.load(answer)['out'].strip())
+
+
 class Places(unittest.TestCase):
     def setUp(self):
         folder = self.enterContext(tempfile.TemporaryDirectory())
