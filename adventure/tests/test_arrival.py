@@ -371,6 +371,17 @@ class Page(unittest.TestCase):
           out(at.indexOf(1))""")
         self.assertEqual(60, got)
 
+    def test_the_limit_starts_again_when_the_host_takes_over_the_picture(self):
+        # Couch: the page draws its dark map itself until the host does, which has to load it first.
+        got = page("""
+          let now=performance.now(); performance.now=()=>now
+          const loading=()=>W.hostView(null,null,D.z,null,false)
+          show(false); update(s=>{s.scene.notice=[1,'来到了','notice']})
+          const s=state(), at=[]
+          for(let n=0;n<130;n++){now+=100;n<10?show(false):n<40?loading():show(n>=80);F.resume(s,0);at.push(said.length)}
+          out(at.indexOf(1))""")
+        self.assertEqual(80, got)
+
     def test_a_place_that_nothing_draws_does_not_wait_for_ever(self):
         got = page("""
           let now=performance.now(); performance.now=()=>now
