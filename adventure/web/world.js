@@ -51,6 +51,7 @@ import { coverOf } from './world/covers.js'
 import { side, chunkStep, bakery, askChunk, prefetch, wakeBakery } from './world/terrain_chunks.js'
 import { show, warm, roomAhead, waits, paintSoon } from './world/region_picture.js'
 import { layersOf, groundShadows } from './world/light_layers.js'
+import { lampsOutside } from './world/lamplight.js'
 import { moodAt, blank } from './daylight.js'
 import { splitCamera, halfPlane, clipTo, halves } from './world/camera.js'
 import {
@@ -804,13 +805,21 @@ export function drawView(c,s,me,w,h,t,cam) {
   hidden.add(c,objects,behind)
   objects.push([-2,()=>drawFocus(c,s,me,pos,t,R,co,target,true)])
   const big=document.documentElement.classList.contains('big-text')
-  for(const q of s.scene.people||[])labels.keepFree(labels.resident(q[3]*24+12,q[4]*24+12))
+  // Behind a counter or at home people stand still and are talked to: their faces count like a trainer's.
+  for(const q of s.scene.people||[]) {
+    const u=q[3]*24+12, v=q[4]*24+12
+    if(indoor && !q[7]) labels.person(u,v).forEach(labels.keepFree)
+    else labels.keepFree(labels.resident(u,v))
+  }
+  if(keeper)labels.person(keeper[3]*24+12,keeper[4]*24+12).forEach(labels.keepFree)
   const talk={me,pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big,names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),lift:s.players.map((p,i)=>mounts.lift(p,i))}
   hints.forEach((q,i)=>{ if(q)q.crowds=bond.crowding(c,s,talk,i) })
   const said=labels.placeHints(c,hints,big?12:9)
   // What has just been touched, also by the friend and after stepping aside.
   if(R.room) for(const [n,,age] of s.scene.touched||[]) if(age<rooms.TALK) rooms.about(R.room,n).forEach(labels.talkedAbout)
-  if(R.room) art.lampsOnPeople(rooms.lampsNow(R.room))
+  // Lamps, fires and shows light the ground later and the people beside them now (lit_by.js).
+  const glows=[...north.lights(s.scene.trip),...bay.lights(bayNow),...egg.lights(s),...light.lights]
+  art.lampsOnPeople(R.room?rooms.lampsNow(R.room):fx.quality==='low'?null:lampsOutside(light,glows,view))
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
   art.lampsOnPeople(null)
   mounts.drawDrops(c,region,t)
@@ -822,7 +831,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>R.room?{x:a,y:b-8,r:46,color:'#fff8a3'}:{x:a,y:b-8,r:52,color:'#ffcf94',hand:true})
   art.sunlight(0)
   if(R.room) rooms.lighting(c,R.room,[...lamps,...egg.lights(s)])
-  else fx.lighting(c,view,{...light,lights:[...lamps,...north.lights(s.scene.trip),...bay.lights(bayNow),...egg.lights(s),...light.lights,...(indoor?[]:mounts.lights(s,region,pos,t))]})
+  else fx.lighting(c,view,{...light,lights:[...lamps,...glows,...(indoor?[]:mounts.lights(s,region,pos,t))]})
   if(map.village)valley.glows(art,c,s.scene.trip,map,view,dusk.k,t)
   life.light(c,art.rnd,region,map,view,s.scene.minutes??720,t,env.snow?0:1-env.wet)
   life.details(art,c,s.scene,region,pos.map((q,i)=>s.players[i].ride?[q[0],q[1]-mounts.lift(s.players[i],i)-6]:q),t)

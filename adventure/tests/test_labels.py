@@ -59,6 +59,18 @@ class Labels(unittest.TestCase):
           for(let n=1;n<=60;n++) sum+=run(t+n/60,'甲')
           out([first>0,sum<=6,run(t+1.01,'乙')>0,run(t+1.02,null)])""")
         self.assertEqual([True, True, True, 0], got)
+    def test_hints_leave_the_face_of_a_shopkeeper_free(self):
+        """Two customers side by side at a counter, the keeper right behind it."""
+        got = node("""
+          L.begin(0,'both',{x:0,y:0,w:312,h:240},1,[])
+          const keeper=L.person(200,130)
+          for(const box of [...L.person(190,172,0,14),...L.person(214,172,0,14),...keeper]) L.keepFree(box)
+          const said=L.placeHints(c,[{text:'F 对话\\n面团',x:190,y:172,up:0,tag:true,id:1},{text:'K 买东西\\n柜台',x:214,y:172,up:0,tag:true,id:2}],9)
+          out(L.taken().slice(-2).map(box=>hit(box,keeper[0])))""")
+        self.assertEqual([False, False], got)
+        source = (Path(__file__).parents[1]/'web'/'world.js').read_text()
+        self.assertIn('if(keeper)labels.person(keeper[3]*24+12,keeper[4]*24+12)', source)
+
     def test_two_things_with_one_name_keep_their_own_hints(self):
         got = node("""
           const row=(x,id)=>({text:'F 查看\\n花圃',x,y:100,id})
