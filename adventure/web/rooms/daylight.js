@@ -84,7 +84,7 @@ export function sunlight(plan, windows, S) {
   for (const w of windows) {
     const mid = clamp(Math.round(w.x + w.w / 2), 0, W - 1), below = clamp(w.y + w.h + 4, 0, H - 1), base = w.base ?? (foot[below * W + mid] || w.y + w.h + 20), long = (w.reach ?? 46) * (1 + Math.abs(S.lean) * .35), slant = -S.lean * long * .75, first = base + (w.from ?? 7), power = S.power * (w.glow ?? 1)
     if (!power) continue
-    const [nx, ny] = w.bars || [2, 2]
+    const [nx, ny] = w.cast || w.bars || [2, 2]  // cast: other bars in the light than in the glass
     for (let j = 0; j < long; j++) {
       const k = j / long, y = Math.round(first + j), x0 = w.x + slant * (.2 + k), wide = w.w * (1 + k * .16)
       for (let i = -2; i < wide + 2; i++) {

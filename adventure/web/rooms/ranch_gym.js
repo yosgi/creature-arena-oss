@@ -147,11 +147,11 @@ export const ROOM = {
   floor: { mat: ground, hex: '#b87f50' }, cap: '#7f4a36', sill: '#a89a88',
   // The gable is all light; under the loft it is dim, with two small windows.
   windows: [
-    { x: 266, y: -62, w: 68, h: 62, shape: 'arch', bars: [4, 3], reach: 128, glow: 1.25, sill: false, ...GLASS },
-    { x: 160, y: -30, w: 30, h: 30, shape: 'round', bars: [1, 1], reach: 60, ...GLASS, view: 'sky' }, { x: 410, y: -30, w: 30, h: 30, shape: 'round', bars: [1, 1], reach: 60, ...GLASS, view: 'sky' },
-    { x: 126, y: 26, w: 32, h: 24, bars: [2, 2], ...GLASS }, { x: 442, y: 26, w: 32, h: 24, bars: [2, 2], ...GLASS },
+    { x: 266, y: -62, w: 68, h: 62, shape: 'arch', bars: [4, 3], reach: 128, glow: .95, sill: false, ...GLASS },
+    { x: 160, y: -30, w: 30, h: 30, shape: 'round', bars: [1, 1], glow: .6, reach: 60, ...GLASS, view: 'sky' }, { x: 410, y: -30, w: 30, h: 30, shape: 'round', bars: [1, 1], glow: .6, reach: 60, ...GLASS, view: 'sky' },
+    { x: 126, y: 26, w: 32, h: 24, bars: [2, 2], glow: .7, ...GLASS }, { x: 442, y: 26, w: 32, h: 24, bars: [2, 2], glow: .7, ...GLASS },
   ],
-  skylights: [{ x: 140, y: 120, w: 62, h: 10, base: 196, reach: 150, bars: [2, 2], shaft: false, glow: .8 }, { x: 330, y: 120, w: 62, h: 10, base: 196, reach: 150, bars: [2, 2], shaft: false, glow: .8 }, { x: 250, y: 330, w: 78, h: 10, base: 394, reach: 84, bars: [2, 1], shaft: false, glow: .8 }],
+  skylights: [{ x: 140, y: 120, w: 62, h: 10, base: 196, reach: 150, bars: [2, 2], shaft: false, glow: .62 }, { x: 330, y: 120, w: 62, h: 10, base: 196, reach: 150, bars: [2, 2], shaft: false, glow: .62 }, { x: 250, y: 330, w: 78, h: 10, base: 394, reach: 84, bars: [2, 1], shaft: false, glow: .62 }],
   things, decor,
-  lamps: [{ x: C, y: 92, r: 150 }, { x: 92, y: 150, r: 130 }, { x: 476, y: 158, r: 130 }, { x: 92, y: 332, r: 190 }, { x: 476, y: 332, r: 190 }, { x: 312, y: 508, r: 130 }, { x: 34, y: 446, r: 130 }, { x: W - 34, y: 446, r: 130 }],
+  lamps: [{ x: C, y: 92, r: 150 }, { x: 92, y: 150, r: 130 }, { x: 476, y: 158, r: 130 }, { x: 92, y: 332, r: 190 }, { x: 476, y: 332, r: 190 }, { x: 312, y: 508, r: 130, halo: false }, { x: 34, y: 446, r: 130, halo: false }, { x: W - 34, y: 446, r: 130, halo: false }],
 }

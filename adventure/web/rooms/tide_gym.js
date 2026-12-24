@@ -160,7 +160,7 @@ function things() {
     { kind: belfry, x: C, y: 78, o: { size: [140, 90, 70, 80] } }, { kind: notice, x: mid(18), y: 454, o: { hex: '#5d8fa0', paper: '#fffaf0', ink: SEA, size: [44, 46, 22, 40] } })
   return out
 }
-const GLASS = { shape: 'round', frame: BRASS, rim: 5, view: 'sea', bars: [2, 2] }
+const GLASS = { shape: 'round', frame: BRASS, rim: 5, view: 'sea', bars: [2, 2], cast: [1, 1], glow: .6 }
 // The crest of the wave: low on the left, high above the eye, falling behind it.
 export const crest = x => { const k = (x - 15) / (W - 30); return 84 + 78 * Math.sin(clamp(k / .82, 0, 1) ** 1.5 * Math.PI / 2) - (k > .82 ? ((k - .82) / .18) ** 2 * 46 : 0) + Math.sin(x / 23) * 3 }
 export const ROOM = {
@@ -168,10 +168,10 @@ export const ROOM = {
   wall: { mat: 'tiles', hex: SEA, high: crest, beam: '#5d7f92' },
   floor: { mat: ground, hex: DECK }, cap: '#3f7f96', sill: '#b9c2bd',
   windows: [
-    { x: 66, y: -4, w: 40, h: 40, reach: 84, ...GLASS, bars: [2, 1] }, { x: C - 31, y: -54, w: 62, h: 62, reach: 120, glow: 1.2, ...GLASS },
-    { x: EYE[0] - 26, y: EYE[1] - 26, w: 52, h: 52, reach: 110, glow: 1.1, ...GLASS, bars: [1, 1] },
+    { x: 66, y: -4, w: 40, h: 40, reach: 84, ...GLASS, bars: [2, 1] }, { x: C - 31, y: -54, w: 62, h: 62, reach: 120, ...GLASS, glow: .85 },
+    { x: EYE[0] - 26, y: EYE[1] - 26, w: 52, h: 52, reach: 110, ...GLASS, bars: [1, 1] },
   ],
-  skylights: [{ x: 120, y: 200, w: 70, h: 10, base: 240, reach: 74, shape: 'round', bars: [1, 1], shaft: false, glow: .8 }, { x: 390, y: 220, w: 90, h: 10, base: 260, reach: 90, shape: 'round', bars: [1, 1], shaft: false, glow: .8 }, { x: 250, y: 380, w: 86, h: 10, base: 430, reach: 80, shape: 'round', bars: [2, 2], shaft: false, glow: .8 }],
+  skylights: [{ x: 120, y: 200, w: 70, h: 10, base: 240, reach: 74, shape: 'round', bars: [1, 1], shaft: false, glow: .55 }, { x: 390, y: 220, w: 90, h: 10, base: 260, reach: 90, shape: 'round', bars: [1, 1], shaft: false, glow: .55 }, { x: 250, y: 380, w: 86, h: 10, base: 430, reach: 80, shape: 'round', bars: [1, 1], shaft: false, glow: .55 }],
   things, decor, second,
-  lamps: [{ x: C, y: 92, r: 150 }, { x: 144, y: 70, r: 80, power: .7 }, { x: 335, y: 150, r: 84 }, { x: 335, y: 250, r: 90 }, { x: 216, y: 318, r: 92 }, { x: 216, y: 418, r: 96 }, { x: C, y: 530, r: 130 }, { x: 34, y: 470, r: 130 }, { x: W - 34, y: 470, r: 130 }, { x: 80, y: 270, r: 130, color: [130, 214, 226], power: .7 }, { x: 460, y: 290, r: 150, color: [130, 214, 226], power: .7 }],
+  lamps: [{ x: C, y: 92, r: 150 }, { x: 144, y: 70, r: 80, power: .7 }, { x: 335, y: 150, r: 84 }, { x: 335, y: 250, r: 90 }, { x: 216, y: 318, r: 92 }, { x: 216, y: 418, r: 96 }, { x: C, y: 530, r: 130, halo: false }, { x: 34, y: 470, r: 130, halo: false }, { x: W - 34, y: 470, r: 130, halo: false }, { x: 80, y: 270, r: 130, color: [130, 214, 226], power: .7 }, { x: 460, y: 290, r: 150, color: [130, 214, 226], power: .7 }],
 }

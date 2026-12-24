@@ -10,7 +10,7 @@
 //            what happens when it is used. base: another y for the order, up: how high it hangs,
 //            flat: a rug. An `o` with functions needs a `key`.
 //   decor    (p) => paint on the wall or the floor
-//   lamps    [{ x, y, r, color, power, always, flicker }] light after dark; always: also by day
+//   lamps    [{ x, y, r, color, power, always, flicker, halo }] light after dark; always: also by day
 //   moves    { of: [x0, y0, x1, y1] } where something stirs away from a piece when it is touched, so
 //            that the text about it lies elsewhere
 //   live     (E) => what moves, see alive.js
@@ -207,6 +207,7 @@ export function lighting(c, id, lights = []) {
   c.globalCompositeOperation = 'screen'
   c.drawImage(R.air.canvas, 0, -up)
   for (const q of spec.lamps || []) {
+    if (q.halo === false) continue  // at a wall: its halo would shine through
     const k = Math.max(q.always || 0, R.dark?.k || 0) * (q.power ?? 1) * (q.flicker ? .88 + .12 * Math.sin(E.t * 9 + q.x) * Math.sin(E.t * 5.3) : 1)
     if (k < .05) continue
     const glow = image('glow' + (q.color || ''), () => glowOf(q.color || [255, 206, 130])), r = q.r * .62

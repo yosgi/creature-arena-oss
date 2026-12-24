@@ -406,9 +406,11 @@ export function drawView(c,s,me,w,h,t,cam) {
   const snap=v=>Math.round(v*2)/2
   // The buttons and cards of the page as rectangles on a view.
   const controls=v=>[...(cam ? cam.controls?.(v)||[] : hooks.edgeRoom(v)?.avoid||[])]
-  // A gym has a high wall above its plan (rooms/shell.js: head); the camera may look up there.
-  const head=indoor && R.room ? rooms.headOf(R.room) : 0
-  const inside=(u,v)=>[clamp(u-w/2,0,Math.max(0,width-w)),clamp(v-h/2,-head,Math.max(-head,height-h))]
+  // A gym has a high wall above its plan (rooms/shell.js: head); the camera may look up there,
+  // and does so the nearer somebody is to the stage below it.
+  const head=indoor && R.room ? rooms.headOf(R.room) : 0, raise=v=>v-head*.95*clamp((250-v)/170,0,1)
+  const inside=(u,v)=>[clamp(u-w/2,0,Math.max(0,width-w)),clamp(raise(v)-h/2,-head,Math.max(-head,height-h))]
+  if(head) cy=raise(cy)
   const both=!!(cut||clip||cam?.split) && !!pos[1-me], P=cam?.pts||couch?.pts||looks
   // Each half of the screen has its own camera; together or apart: camera.js.
   const parts=both?halves(P,w,h,inside):null

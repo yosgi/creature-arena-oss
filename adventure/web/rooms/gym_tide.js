@@ -34,7 +34,7 @@ const raft = p => {
 const stand = p => { for (const u of [-20, 15]) { p.post(u, -22, 5, 24, '#7a5a48', .1); p.fill(u - 2, 0, 9, 3, '#9aa7a8', 3); p.fill(u, -24, 5, 3, BRASS, 4) } p.edge().shadow(0, 2, 24, 4) }
 const buoy = hex => p => { p.ball(0, -5, 7, 6, hex); p.fill(-6, -6, 13, 2, CREAM, 4); p.fill(-1, -17, 2, 7, IRON, 3); p.ball(0, -18, 2.4, 2.4, '#ffe39a', { lo: 4 }); p.edge() }
 const crestWave = f => p => {   // the wave that carries 潮音 onto her stage
-  for (let x = -44; x <= 44; x++) { const k = (x + 44) / 88, h = 6 + k ** 2.2 * 20 + Math.sin(x / 5 + f * 1.57) * 1.6; for (let y = 0; y < h; y++) { const q = y / h; p.set(x, 8 - y, q > .82 ? (hash3(x + f * 7 >> 1, y >> 1, 4) < .25 ? K('#9fdbe0')[4] : [246, 253, 250]) : step(K('#3f9dbb'), 1.4 + q * 3 + (Math.sin(y * .9 - x * .16 + f) > .7 ? 1 : 0))) } }
+  for (let x = -44; x <= 44; x++) { const k = (x + 44) / 88, h = (6 + k ** 2.2 * 22 + Math.sin(x / 5 + f * 1.57) * 1.6) * Math.min(1, Math.sqrt((1 - k) * 9)); for (let y = 0; y < h; y++) { const q = y / h; p.set(x, 8 - y, q > .82 ? (hash3(x + f * 7 >> 1, y >> 1, 4) < .25 ? K('#9fdbe0')[4] : [246, 253, 250]) : step(K('#3f9dbb'), 1.4 + q * 3 + (Math.sin(y * .9 - x * .16 + f) > .7 ? 1 : 0))) } }
   range(7, k => { const a = k * .7 + f; p.ball(38 + Math.cos(a) * 7, -17 + Math.sin(a) * 5, 2.2, 2.2, '#f4fffa', { lo: 4 }) }); p.edge(.5)
 }
 function shine(c, view, x0, y0, x1, y1, t, alpha) {

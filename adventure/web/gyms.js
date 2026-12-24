@@ -7,7 +7,7 @@
 // the Tide and the Wind gym are rooms of rooms/ (tide_gym.js, ranch_gym.js) with their own light; what
 // moves in them is in rooms/gym_tide.js and gym_wind.js. New gyms should be made like those.
 import { tr } from './i18n.js'
-import { above } from './world/labels.js'
+import { above, person, keepFree } from './world/labels.js'
 import { rowsOf } from './world/bond.js'
 import { T, INK, CREAM, mid, clamp, smooth, seen, face, each, toward, sparkle, burst, badge, mon } from './rooms/gym_play.js'
 import { tide } from './rooms/gym_tide.js'
@@ -424,6 +424,7 @@ export function draw(art, lens, c, objects, R, s, view, pos, me, t, ids) {
   if (g.stage.state !== 'away') {
     const spot = s.scene.trip?.spots?.find(q => SPOT[q.id] === R.gym)
     const at = room.leader(lens, c, objects, R, g, view, t, ids, pos[me], spot)
+    person(at[0], at[1] + 34).forEach(keepFree)  // no hint over the leader's face
     if (g.stage.line) talks.push([...at, g.stage.line])
   }
   return talks.length || room.pin ? () => { room.pin?.(art, c, g, view); for (const [x, y, text] of talks) if (seen(view, x, y, 60)) bubble(c, x, y, text, view) } : null
