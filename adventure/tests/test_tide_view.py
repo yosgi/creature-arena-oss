@@ -73,6 +73,7 @@ class TideViewTest(unittest.TestCase):
         got = node('''
           const row=(tide,first)=>({players:[{region:7,...first},{region:7}],scene:{trip:{tide}}})
           const play=(seats,me,couch)=>{const heard=[],at=50+Math.random()
+            T.sounds(row(null),99.9,me,()=>{},couch) // the page is running already
             for(let k=0;k<60;k++)T.sounds(row({now:50+k*.1,scene:{kind:'shoot',seats,at}}),100+k*.1,me,c=>heard.push(c),couch)
             return heard.length}
           console.log(JSON.stringify([play([0,1],0,false),play([0,1],1,false),play([0],1,false),play([0,1],0,true),
@@ -81,15 +82,28 @@ class TideViewTest(unittest.TestCase):
 
     def test_the_second_seat_hears_its_own_scene_while_the_first_one_does_not_get_it(self):
         got = node('''
-          const play=(first,from=0)=>{const heard=[],at=50+Math.random()/100
+          let base=100 // every play comes long after the one before
+          const play=(first,from=0)=>{const heard=[],at=(base+=100)+Math.random()/100
+            if(!from)T.sounds({players:[{region:7,...first(0)},{region:7}],scene:{trip:{}}},base-.1,1,()=>{},true)
             for(let k=from;k<60;k++)T.sounds({players:[{region:7,...first(k)},{region:7}],
-              scene:{trip:{tide:{now:50+k*.1,scene:{kind:'shoot',seats:[1],at}}}}},100+k*.1,1,c=>heard.push(c),true)
+              scene:{trip:{tide:{now:base+k*.1,scene:{kind:'shoot',seats:[1],at}}}}},base+k*.1,1,c=>heard.push(c),true)
             return heard}
           console.log(JSON.stringify([play(()=>({region:3})),play(()=>({onMap:false})),play(()=>({offline:true})),
             play(()=>({onMap:true,offline:false})),play(k=>k<25?{}:{region:3}),play(()=>({region:3}),50)]))''')
         whole = ['ui', 'ui', 'ui', 'shutter']
         # The fifth leaves in the middle: the second page goes on from there. The last one came late.
         self.assertEqual([whole, whole, whole, [], whole[2:], []], got)
+
+    def test_a_page_that_slept_or_has_just_come_plays_nothing_late(self):
+        got = node('''
+          let base=100 // every play comes long after the one before
+          const play=(seen,from=-1)=>{const heard=[],at=(base+=100)+Math.random()/100
+            for(let k=from;k<60;k++)if(seen(k))T.sounds({players:[{region:7},{region:7}],
+              scene:{trip:{tide:{now:base+k*.1,scene:k<0?null:{kind:'shoot',seats:[0],at}}}}},base+k*.1,0,c=>heard.push(k),false)
+            return heard.map(k=>Math.ceil(k/10))}
+          // whole; asleep from 1.5 s to 3.4 s; came at .6 s, before the first cue; came at 3.4 s
+          console.log(JSON.stringify([play(()=>true),play(k=>k<15||k>34),play(()=>true,6),play(()=>true,34)]))''')
+        self.assertEqual([[2, 3, 4, 4], [2, 4], [2, 3, 4, 4], [4]], got)
 
     def test_a_page_knows_whether_the_other_trainer_sees_the_map(self):
         f = self.setup_game()
