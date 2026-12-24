@@ -6,7 +6,7 @@ import re
 import unittest
 from unittest.mock import patch
 
-from activities.bond import NEWS_AGE
+from activities.bond import NEWS_AGE, NEWS_GAP
 from activities.bond_lines import CAUGHT, GREW
 from battle.encounter import capped, member
 from battle.trials import active_slots
@@ -169,6 +169,44 @@ class Told(unittest.TestCase):
                 heard = listen(f, 20)
                 self.assertEqual(3, len(heard))
                 self.assertGreater(heard[0][0]-left, 3.5)
+
+    def test_several_pieces_are_minutes_apart_and_worded_differently(self):
+        f = solo()
+        f.next_ai = 1e9
+        first = []
+        for _ in range(2):
+            self.news(f)
+            self.news(f, 'grew', 'squirtle', 'wartortle')
+            with patch.object(f, 'bond_pick', return_value=None):  # no jokes in between
+                heard = listen(f, NEWS_GAP[1]*2+40)
+            self.assertEqual(6, len(heard))
+            first += [(at, str(text)) for at, seat, text in heard[::3]]
+        for a, b in zip(first, first[1:]):
+            self.assertGreaterEqual(b[0]-a[0], NEWS_GAP[0])
+        self.assertEqual(4, len({text for _, text in first}))
+        # Every wording is used before one comes again.
+        for lines, kind in ((CAUGHT, 'caught'), (GREW, 'grew')):
+            said = set()
+            for n in range(len(lines)):
+                f.news_told = [n, n]
+                f.tell_news([kind, 'pichu', 'pikachu', f.now])
+                said.add(str(f.banter[0][1]))
+            self.assertEqual(4, len(said))
+
+    def test_a_restart_keeps_the_distance_and_the_wording(self):
+        f = solo()
+        self.news(f)
+        listen(f, 30)
+        g = solo()
+        g.now = f.now
+        g.load_bond(json.loads(json.dumps(f.save_bond())))
+        self.assertEqual([1, 0], g.news_told)
+        self.assertGreater(g.news_next, g.now+100)
+        for bad in ('x', None, [], [1], [1, -1], [1, 'x'], 1e99):
+            g = solo()
+            g.load_bond(dict(newsNext=bad, newsTold=bad))
+            self.assertEqual([0, 0], g.news_told)
+            self.assertLessEqual(g.news_next, g.now+NEWS_GAP[1])
 
     def test_cut_short_it_is_told_again(self):
         f = solo()

@@ -1556,6 +1556,21 @@ msgstr "...That too."
 
 #. said by A
 #: server/activities/bond_lines.py
+msgid "队伍里多了一位，猜猜是谁？……是{mon}！"
+msgstr "There's someone new on my team. Guess who? ...It's {mon}!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你倒是让我猜一下啊。"
+msgstr "You could have let me guess."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我憋不住了嘛。"
+msgstr "I just couldn't hold it in."
+
+#. said by A
+#: server/activities/bond_lines.py
 msgid "你看，我的{old}长大了，现在是{mon}！"
 msgstr "Look, my {old} has grown up. It's {mon} now!"
 
@@ -1583,3 +1598,33 @@ msgstr "As long as it still knows you."
 #: server/activities/bond_lines.py
 msgid "认得，刚才还踩了我一脚。"
 msgstr "It does. It just stepped on my foot."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "快看，{mon}！前阵子还是小小的{old}呢。"
+msgstr "Look at {mon}! Not long ago it was just a little {old}."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "长得比你快。"
+msgstr "It grows faster than you do."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我也在长，只是看不出来。"
+msgstr "I'm growing too. You just can't see it."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我的{old}现在得叫{mon}了。"
+msgstr "I have to call my {old} {mon} now."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "叫老名字它还理你吗？"
+msgstr "Does it still listen to the old name?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "理，就是会先叹一口气。"
+msgstr "It does. It just sighs first."
