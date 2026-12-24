@@ -750,7 +750,7 @@ class TideStoryTest(unittest.TestCase):
                         if act and act['kind'] == 'pet' and act['pats']:
                             touched += 1
                             self.assertTrue(f.held(0))
-                            self.assertEqual((27, -15), (round(abs(pos[0]-x)), round(pos[1]-y)))
+                            self.assertEqual((33, -15), (round(abs(pos[0]-x)), round(pos[1]-y)))
                             self.assertEqual(6 if pos[0] < x else 2, f.players[0]['face'], 'looks at it')
                     self.assertGreater(touched, 60)
                     self.assertFalse(f.held(0))

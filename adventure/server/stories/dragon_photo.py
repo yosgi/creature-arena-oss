@@ -26,12 +26,12 @@ NEARBY = 200
 # Ampharos's gestures and their length in seconds (same as in web/dragon.js), how near counts as
 # meeting it, how far as leaving, and the pause between two greetings.
 GREET, WELCOME, PET = 'greet', 'welcome', 'pet'
-ACT_TIME = {GREET: 1.8, WELCOME: 2.8, PET: 3.4}
+ACT_TIME = {GREET: 1.8, WELCOME: 2.8, PET: 3.9}
 GREET_NEAR, GREET_FAR, GREET_REST = 110, 240, 60
 # An arm is 13 pixels long, so whoever pets it walks up to its left or right, as far from its feet as
 # this: alone, when it bows to the side, or two at once, when it bows straight ahead. A little further
 # back than its feet, which brings the hand to the height of its head.
-PET_SIDE, PET_PAIR, PET_BACK = 27, 22, 15
+PET_SIDE, PET_PAIR, PET_BACK = 33, 22, 15
 PET_PACE = 95  # pixels per second
 
 LEAD_FED = (

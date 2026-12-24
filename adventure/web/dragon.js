@@ -2,7 +2,8 @@
 // start (dragon_photo.py) so both players see the same one; progress runs on the local clock, not
 // per snapshot.
 import {drawEmote, EMOTES} from './emotes.js'
-const LONG={greet:1.8,welcome:2.8,pet:3.4}
+import {OPEN, SHUT, UPRIGHT, petSheet} from './dragon_head.js'
+const LONG={greet:1.8,welcome:2.8,pet:3.9}
 const NEED={greet:'Shoot',welcome:'Shoot',pet:'Sleep'}
 let started=null
 export function dragonMoment(act,t) {
@@ -14,16 +15,17 @@ export function dragonMoment(act,t) {
 }
 // ---- Petting ----
 // The hand and the head move by the same clock: the hand goes up, the head comes down to meet it, both
-// follow the strokes, and the head looks up again when the hands go. Seconds.
-const UP=.35, MEET=.6, STROKE=.95
+// follow the strokes with its eyes shut. The hands go, it opens its eyes and looks at them, and only then
+// the head comes up again. Seconds; LEAVE and RISE count back from the end.
+const UP=.35, MEET=.6, STROKE=.95, LEAVE=1.2, RISE=.3
 const petEnd=act=>act.end??Infinity
 const strokes=p=>Math.sin(Math.max(0,p-MEET)*Math.PI*2/STROKE)
 // The hand of a trainer from their feet, while they pet it: {side, hand}, or null.
 export function pat(act,seat,t) {
   const now=dragonMoment(act,t), row=now?.kind==='pet'&&act.pats?.find(q=>q[0]===seat)
   if(!row)return null
-  const [,at,side]=row, p=now.p-at, k=Math.min(1,Math.max(0,p/UP),Math.max(0,(petEnd(act)-now.p)/.3))
-  return {side,hand:k<=0?null:[-side*Math.round(8+5*k-(k===1&&p>MEET?1+strokes(now.p):0)),Math.round(-7-5*k+(k===1&&p>MEET?Math.max(0,strokes(now.p))*2:0))]}
+  const [,at,side]=row, p=now.p-at, k=Math.min(1,Math.max(0,p/UP),Math.max(0,(petEnd(act)-LEAVE+.3-now.p)/.3))
+  return {side,hand:k<=0?null:[-side*Math.round(8+5*k-(k===1&&p>MEET?1+strokes(now.p):0)),Math.round(-8-6*k+(k===1&&p>MEET?Math.max(0,strokes(now.p))*2:0))]}
 }
 // Returns true if drawn; false without an action or a loaded sheet, and the caller draws it as
 // usual. face points to the player, warm means the photo has been taken.
@@ -33,9 +35,11 @@ export function drawDragon(art,c,act,x,y,t,face,scale,warm) {
   const {kind,p}=now
   if(kind==='pet'&&act.pats?.length){
     // It turns to the hand and bows, or bows straight ahead to one on each side.
-    const [first,second]=act.pats, face=second?0:first[2]<0?2:6, low=p>=UP&&p<petEnd(act)-.35
-    const dip=low?1+Math.round(strokes(p)):0
-    art.sprite('lamp',x,y+(p>MEET?Math.max(0,dip):0),face,'Idle',scale,(low?.5:1.5)/6,false,true)
+    const [first,second]=act.pats, face=second?0:first[2]<0?2:6, end=petEnd(act), low=p>=UP&&p<end-RISE, held=p<end-LEAVE+.3
+    const dip=low&&held?1+Math.round(strokes(p)):0
+    const drop=y+(p>MEET?Math.max(0,dip):0)
+    if(petSheet(art))art.sprite('lamp',x,drop,face,'Pet',scale,((!low?UPRIGHT:held?SHUT:OPEN)+.5)/10,false,true)
+    else art.sprite('lamp',x,drop,face,'Idle',scale,(low?.5:1.5)/6,false,true)
     if(p>MEET)drawEmote(c,EMOTES.heart,x-(second?0:first[2]*16),y,t,60)
     for(let n=0;n<3;n++){
       const q=(p-.8-n*.7)
