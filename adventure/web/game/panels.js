@@ -2,6 +2,7 @@
 import { tr } from '../i18n.js'
 import { $, ui } from './page.js'
 import { beep } from './sound.js'
+import { placeToast, saidThere } from '../field/toast_place.js'
 
 let toastTimer
 let saveTimer = 0
@@ -25,6 +26,7 @@ export function flashSave() {
 export function toast(str) {
   hideToast()
   const el = $('toast')
+  if (saidThere(str)) return
   el.textContent = str
   el.hidden = false
   // An open dialog covers normal layers, so the toast moves to the top layer (popover) while it
@@ -33,12 +35,14 @@ export function toast(str) {
     el.popover = 'manual'
     el.showPopover()
   }
+  placeToast(el)
   toastTimer = setTimeout(hideToast, 2400)
 }
 export function hideToast() {
   clearTimeout(toastTimer)
   $('toast').hidden = true
   $('toast').removeAttribute('popover')
+  delete $('toast').dataset.both
 }
 export function btn(id, text, cls = '') {
   return '<button id="' + id + '" class="' + cls + '">' + text + '</button>'

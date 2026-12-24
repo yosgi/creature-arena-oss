@@ -14,13 +14,16 @@ export function focusPlan(s,me,own,shared) {
   plan.push([me,own])
   return plan
 }
-export function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,target) {
+// Rings lie on the ground, so they are drawn before everybody who walks there (ground: true);
+// outlines come after the night tint, to be just as clear at night.
+export function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,target,ground,thing) {
   const spec=actions.focusFor(primary,pick,difficulty)
   // Already seated: the button is "stand up", so the seat needs no outline.
   if(!spec || !art.drawOn || spec.shape==='ring' && s.scene.rest?.[me]) return
+  if(pick?.id?.play && inUse(s.scene,pick.id.play)) return
   const col=spec.color, alpha=actions.pulse(t)
-  const trace=(box,paint)=>actions.traceOutline(c,art.drawOn,box,col,paint,alpha)
-  const ring=(x,y,w,h)=>actions.focusRing(c,x,y,w,h,col,alpha)
+  const trace=(box,paint)=>ground || actions.traceOutline(c,art.drawOn,box,col,paint,alpha)
+  const ring=(x,y,w,h)=>ground && actions.focusRing(c,x,y,w,h,col,alpha)
   if(spec.shape==='wild') {
     const m=wild==null ? null : wild===target?.[0] ? target : s.scene.wild.find(q=>q[0]===wild), pt=m && frames.get(m[0])
     if(!pt) return
@@ -69,8 +72,12 @@ export function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,targe
     const [fa,fb,fw,fh]=pick.box
     return ring((fa+fw/2)*24,(fb+fh)*24-3,Math.max(9,fw*10),6)
   }
+  // Round the thing itself; people stand in the cell below it.
+  if(thing) return ring(thing.x,thing.y-2,clamp(thing.half*.9,13,36),clamp(thing.half*.32,5,11))
   ring(u,v+6,16,6)
 }
+// Somebody sits on it, or has just pressed the button.
+export const inUse=(scene,id)=>!!scene.rest?.some(r=>r?.[5]===id) || (scene.play?.find(p=>p.id===id)?.ago ?? 99)<2.5
 export function throwEffect(c,f,t) {
   const {sprite,oval,glow,rect,line}=art
   const [,result,key,x,y,u,v]=f.event, elapsed=t-f.start

@@ -186,7 +186,7 @@ talk. Two stories may not claim the same key in `places` or `talks`: the server 
 | `view(f, i, z)` | Entries for `trip` in the view. Use a name of your own; the page has to know it. |
 | `decorate(f, i, spots)` | Labels and marks of the places in sight. |
 | `escort(f)` | `[look, seat]` of someone who walks along. |
-| `eggs` | Small optional scenes for certain partners: a tuple of `Egg` records from `stories/eggs.py`. `tests/sample_egg.py` is a complete one. |
+| `eggs` | Small optional scenes for certain partners: a tuple of `Egg` records from `stories/eggs.py`. `tests/sample_egg.py` is a complete one. The server does not start with a name that nobody knows or can draw (`eggs.check`), and a mistake during a scene ends the scene, not the room. |
 | `cards` | Memory cards of people, see `stories/people.py`. |
 
 **Goals and saves**

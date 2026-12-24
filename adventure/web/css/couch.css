@@ -14,6 +14,7 @@ body[data-half=right] #ui, body[data-half=right] #pause { left:50% }
 body[data-half=left] #nav { right:calc(50% + 12px) }
 body[data-half=left] #toast { left:25% }
 body[data-half=right] #toast { left:75% }
+body[data-half] #toast[data-both] { left:50% } /* the same text for both, once */
 body[data-half=left] dialog { inset:0 50% 0 0 }
 body[data-half=right] dialog { inset:0 0 0 50% }
 body[data-half] dialog::backdrop, body[data-half] #fieldSheet::backdrop { background:transparent }

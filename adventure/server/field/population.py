@@ -8,7 +8,7 @@ from battle.trials import Trial
 from creatures.field_data import (CHAPTER1_SPECIES, FORMS, GATE_CLEARANCE, POOLS,
                                   ROAMING_AGGRESSIVE, SPECIES_LEVELS, WEIGHTS)
 from field.movement import direction
-from field.spacing import battle_cells, open_sites, open_spot, spread
+from field.spacing import battle_cells, near_grass, open_sites, open_spot, spread
 from i18n import say
 from world.regions import (HOME, OUTDOORS, REGION_IDS, SITES, TOWN, ZONES, Z, cell, center, clear,
                            near_gate)
@@ -44,9 +44,11 @@ class Population:
         self.planned = []
         if z == TOWN:
             # Retain three accessible encounters near the laboratory, with random species.
-            for dx, dy, level in [(-48, -24, 2), (0, 48, 1), (48, -24, 3)]:
-                m = self.spawn(z, [HOME[0]+dx, HOME[1]+dy])
-                m.update(level=level, face=direction(-dx, -dy), next=self.now+5)
+            # They stand on the grass closest to the square, never on it.
+            homes = [m['home'] for m in self.local[z].values()]
+            for spot, level in zip(near_grass(z, HOME, 3, homes), (1, 2, 3)):
+                m = self.spawn(z, spot)
+                m.update(level=level, face=direction(HOME[0]-spot[0], HOME[1]-spot[1]), next=self.now+5)
         self.wild_days[REGION_IDS[z]] = self.life.day(self.now)
 
     def ensure_wild_day(self, z):

@@ -5,6 +5,7 @@
 // screen and both computers see the same. Timetable and loop geometry come from index.town.train
 // (public in town_train.py); trainAt / carAt are its translation.
 import { tr } from './i18n.js'
+import { above as aboveTail } from './world/labels.js'
 import {TOWN_KINDS,drawBuilding,buildingGlow,wheelAt,carouselAt} from './town_art.js'
 
 
@@ -208,14 +209,17 @@ function steam(art,g,now,at,strong) {
   }
   g.globalAlpha=1
 }
-function bubble(g,text,x,y,color='#5a2c26',size=9) {
+// key: what somebody says; it keeps clear of the other labels (world/labels.js).
+function bubble(g,text,x,y,color='#5a2c26',size=9,key='') {
   g.font='bold '+size+'px system-ui'; g.textAlign='center'
   const rows=text.split('\n'), w=Math.max(...rows.map(r=>g.measureText(r).width))+12, h=rows.length*(size+3)+7
-  g.fillStyle='#2c2233'; g.beginPath(); g.roundRect(x-w/2-1,y-h-1,w+2,h+2,7); g.fill()
+  let mid=x
+  if(key) { const at=aboveTail(key,x,y,w,h); mid=at[0]+w/2; y=at[1]+h; x=Math.max(at[0]+9,Math.min(at[0]+w-9,x)) }
+  g.fillStyle='#2c2233'; g.beginPath(); g.roundRect(mid-w/2-1,y-h-1,w+2,h+2,7); g.fill()
   g.beginPath(); g.moveTo(x-5,y); g.lineTo(x,y+6); g.lineTo(x+5,y); g.fill()
-  g.fillStyle='#fffaf0'; g.beginPath(); g.roundRect(x-w/2,y-h,w,h,6); g.fill()
+  g.fillStyle='#fffaf0'; g.beginPath(); g.roundRect(mid-w/2,y-h,w,h,6); g.fill()
   g.beginPath(); g.moveTo(x-4,y-1); g.lineTo(x,y+4); g.lineTo(x+4,y-1); g.fill()
-  g.fillStyle=color; rows.forEach((r,n)=>g.fillText(r,x,y-h+size+3+n*(size+3)))
+  g.fillStyle=color; rows.forEach((r,n)=>g.fillText(r,mid,y-h+size+3+n*(size+3)))
 }
 // Wrap long sentences to two or three lines, so bubbles do not cross half the screen.
 const CJK=/[\u3400-\u9fff]/
@@ -846,7 +850,7 @@ export function above(art,g,R,s,trip,view,pos,t) {
   const where={grandpa:()=>{ const [x,y]=carAt(now,2); return [x,y-36] }}
   for(const [k,text] of town.says||[]) {
     const q=trip.spots.find(p=>p.id===k), at=where[k]?.()||(q&&[q.x*TILE+12,q.y*TILE+12-(k==='sprout_desk'?84:38)])
-    if(at && at[0]>view.x-60 && at[0]<view.x+view.w+60) bubble(g,wrap(text.replace(/^「|」$/g,'')),clamp(at[0],view.x+80,view.x+view.w-80),Math.max(view.y+48,at[1]))
+    if(at && at[0]>view.x-60 && at[0]<view.x+view.w+60) bubble(g,wrap(text.replace(/^「|」$/g,'')),clamp(at[0],view.x+80,view.x+view.w-80),Math.max(view.y+48,at[1]),undefined,undefined,'town'+k)
   }
 }
 function firework(art,g,x,y,age,n,id) {
