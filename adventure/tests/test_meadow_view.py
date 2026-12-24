@@ -102,6 +102,29 @@ class View(unittest.TestCase):
             self.assertGreaterEqual(feet, 20)
             self.assertEqual([600, False], [y, leads])
 
+    def test_after_the_battle_its_face_stays_clear_of_the_buttons(self):
+        got = node('''
+          const out=[]; let t=100
+          for(const [w,h] of [[640,360],[422,195]]) { const at=t; let x=-999, left=999
+            for(let k=0;k<240;k++) { t+=1/30; const u=1372-k*.7, m=mead(t,{move:{way:'fight',phase:'leave',at,n:0,lead:0,both:true},walk:{at,speed:0,path:[[u,595],[u-9,600]]}})
+              const feet=[[1140,636],[1140,660]], [cx]=S.camera({mead:m},0,1140,640,w,h,t,feet); if(k<60||Math.abs(u-1140)>w/2+40) continue
+              x=Math.max(x,u+34-(cx+w/2)); left=Math.min(left,1140-(cx-w/2)) }
+            out.push([Math.round(x),Math.round(left)]) }
+          console.log(JSON.stringify(out))''')
+        self.assertLessEqual(got[0][0], -72, got)  # as wide as the buttons at the side
+        self.assertGreaterEqual(got[0][1], 100)  # and the two are not under those on the left
+        self.assertGreaterEqual(got[1][1], 60)
+
+    def test_the_captain_does_not_hide_the_friend_behind(self):
+        got = node('''
+          const open=()=>'.'.repeat(80), rows=Array.from({length:50},open), out=[]; let t=100
+          for(const [dx,dy] of [[0,24],[6,40],[0,-24],[0,66],[40,24]]) for(const worn of [['bird','bird'],[null,null]]) {
+            t+=9; const at=[[600,500],[600+dx,500+dy]], s={players:[{region:5},{region:5}],scene:{trip:{spots:[],mead:null}}}; let q
+            for(let k=0;k<20;k++) { s.scene.trip.mead=mead(t+k/20,{worn}); q=S.room(s,at,[true,true],()=>null,rows,t+k/20) }
+            out.push(Math.abs(q[0][0]-q[1][0])>=22) }
+          console.log(JSON.stringify(out))''')
+        self.assertEqual([True, False, True, False, True, False, False, False, True, True], got)
+
     def test_the_two_join_in_what_the_villagers_show_them(self):
         got = node('''
           Object.assign(art,{wearColors:()=>({skin:'#fff'})})

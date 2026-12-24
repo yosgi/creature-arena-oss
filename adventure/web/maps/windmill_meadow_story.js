@@ -290,7 +290,7 @@ function along(art, c, g, x, y, t, p) {
   const d = wayTo([x, y], g.at), face = d > 0 ? 6 : 2, { a, kind } = g
   if (kind === 'wind') {
     // Licked, and up with it: one finger beside the head, the face to whoever watches.
-    const k = ease(span(a, .3, JOINT.wind.up)) * (1 - ease(span(a, 2.7, 3))), h = [g.out * Math.round(mix(8, 11, k)), Math.round(mix(-11, -14, k))]
+    const k = ease(span(a, .3, JOINT.wind.up)) * (1 - ease(span(a, 2.7, 3))), h = [g.out * Math.round(mix(8, 13, k)), Math.round(mix(-11, -14, k))]
     return { x, face: 0, hands: g.out < 0 ? [h, null] : [null, h], over() { if (k > .5) { art.rect(x + h[0] - 1.5, y + h[1] - 6.5, 3, 5, INK); art.rect(x + h[0] - .5, y + h[1] - 5.5, 1, 4.5, art.wearColors(art.dressed(p.look, p.outfit, p.accessories)).skin) } } }
   }
   if (kind === 'bird') {
@@ -321,6 +321,11 @@ export function room(s, pos, here, busy, rows, t) {
     const g = joint(trip, i, pos, t, s.solo)
     return g?.first ? [...pos[i], wayTo(pos[i], g.at)] : null
   })
+  // The captain on the head of whoever stands in front would hide the friend behind.
+  if (!at[0] && !at[1] && free(0) && free(1)) {
+    const low = pos[1][1] >= pos[0][1] ? 1 : 0
+    if (m?.worn?.[low] === 'bird') at[1 - low] = [...pos[1 - low], 0, 62]
+  }
   const mine = [0, 1].map(i => free(i) && !(mv?.phase === 'show'))
   return makeRoom(pos.map((q, i) => here[i] ? q : null), at, mine, openGround(rows, (x, y) => !!asleep && x > CLOSE && y > 22 * T && y < 26 * T), t).map((q, i) => q || pos[i])
 }
@@ -328,20 +333,25 @@ export { stepping } from './windmill_meadow_room.js'
 
 // ---- Camera ----
 // Big as it is, its face has to be in the picture while it sits up, stands and walks away: the camera
-// looks up as far as the two stay in it. feet: the ground points to keep.
-const TALL = 134, FLOOR = 26, looks = new Map()
+// looks up as far as the two stay in it, and after the battle, when it comes round the two, to the side
+// as well: its face stays clear of the buttons there. feet: the ground points to keep.
+const TALL = 134, FLOOR = 26, FACE_ROOM = 118, looks = new Map()
 export function camera(trip, me, cx, cy, w, h, t, feet) {
-  const m = trip?.mead, g = looks.get(me) || { d: 0, t }, dt = clamp(t - g.t, 0, .1)
-  let goal = 0
+  const m = trip?.mead, g = looks.get(me) || { d: 0, u: 0, t }, dt = clamp(t - g.t, 0, .1)
+  let goal = 0, side = 0
   if (m && m.crumbs !== undefined && !m.gone && (m.walk || m.move && m.move.phase !== 'hands')) {
     const o = pose(m, clock(m, t))
     if (Math.abs(o.x - cx) < w / 2 + 50 && o.y > cy - h / 2 - 20 && o.y - TALL < cy + h / 2)
       goal = Math.min(0, Math.max(o.y - TALL + h / 2, Math.max(...feet.map(q => q[1])) + FLOOR - h / 2) - cy)
+    if ((m.move?.way || m.nap) === 'fight' && Math.abs(o.x - cx) < w / 2 + 90)
+      side = clamp(o.x + FACE_ROOM - w / 2 - cx, 0, Math.max(0, Math.min(...feet.map(q => q[0])) - w * .16 + w / 2 - cx))
   }
   g.t = t; g.d += (goal - g.d) * (1 - Math.exp(-dt * 3.5))
+  g.u += (side - g.u) * (1 - Math.exp(-dt * 3.5))
   if (!goal && Math.abs(g.d) < .3) g.d = 0
+  if (!side && Math.abs(g.u) < .3) g.u = 0
   looks.set(me, g)
-  return [cx, cy + g.d, goal < -2]
+  return [cx + g.u, cy + g.d, goal < -2 || side > 2]
 }
 function person(art, c, objects, s, t, m, now) {
   const [x, y] = placeOf(s, t), look = art.dressed(s.trainer, s.outfit), doing = s.doing

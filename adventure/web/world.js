@@ -462,9 +462,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor)lead(bay.camera(s.scene.trip,me,cx,cy,t,joined))
   if(!indoor)lead(north.camera(s.scene.trip,me,co?[me,1-me].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[me]],cx,cy,w,h,t))
   if(!indoor && !cut && !clip)lead(asideCamera(s.scene.trip,me,cx,cy,t))
-  const level=cy
+  const level=cy, middle=cx
   if(!indoor)lead(meadow.camera(s.scene.trip,me,cx,cy,w,h,t,pos.filter((p,i)=>p && s.players[i].region===region && (i===me || Math.hypot(p[0]-cx,p[1]-cy)<h/2))))
-  const rise=cy-level
+  const rise=cy-level, drift=cx-middle
   if(!indoor)cy+=meadow.shake(s.scene.trip,cx,cy,t)
   // The canvas has 2 pixels per world pixel, so round the camera to half pixels for smoother
   // scrolling.
@@ -481,7 +481,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const parts=hall?lookUp(halves(P,w,h,inside),cam?.pts||looks,44):both?halves(P,w,h,inside):null
   if(hall) [cx,cy]=[parts[me].at[0]+w/2,parts[me].at[1]+h/2]
   if(toward) { seam.shown=seamShown(parts); seam.ux=toward.ux; seam.uy=toward.uy }
-  if(rise && parts) for(const p of parts) p.at=[p.at[0],clamp(p.at[1]+rise,0,Math.max(0,height-h))]
+  if((rise || drift) && parts) for(const p of parts) p.at=[clamp(p.at[0]+drift,0,Math.max(0,width-w)),clamp(p.at[1]+rise,0,Math.max(0,height-h))]
   let other=parts?.[1-me].at, low=0
   // For a dialogue the camera also makes room for the friend beside this player and for whoever
   // speaks. In a view of one trainer the friend counts only in the same dialogue, or the picture would

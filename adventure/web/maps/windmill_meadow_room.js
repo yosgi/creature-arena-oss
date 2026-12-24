@@ -7,18 +7,18 @@ const T = 24, SPEED = 110, STAY = .8  // px/s; seconds they stay aside after the
 // How far away the friend has to be: beside, on the side of the hands, behind, and in front, where the
 // head and the name would cover the hands.
 const BESIDE = 23, HANDS = 36, BEHIND = 20, FRONT = 36
-// at: where somebody works, [x, y, way]; way -1 or 1: the side of the hands and what they hold, 0
-// without one.
+// at: where somebody works, [x, y, way, front]; way -1 or 1: the side of the hands and what they hold, 0
+// without one; front: how far before them the friend hides them, FRONT unless something sits on the friend's head.
 const sides = ([, , way = 0]) => [way < 0 ? HANDS : BESIDE, way > 0 ? HANDS : BESIDE]
 export const covers = (at, [x, y]) => {
   const [left, right] = sides(at), dx = x - at[0], dy = y - at[1]
-  return dx > -left && dx < right && dy > -BEHIND && dy < FRONT
+  return dx > -left && dx < right && dy > -BEHIND && dy < (at[3] ?? FRONT)
 }
 // The nearest free place around the worker, rather beside than before or behind.
 export function stepAside(at, [x, y], open) {
   if (!covers(at, [x, y])) return [x, y]
   const [left, right] = sides(at), near = (list, v) => list.sort((a, b) => Math.abs(a - v) - Math.abs(b - v))
-  const across = near([at[0] - left, at[0] + right], x), along = near([at[1] - BEHIND, at[1] + FRONT], y)
+  const across = near([at[0] - left, at[0] + right], x), along = near([at[1] - BEHIND, at[1] + (at[3] ?? FRONT)], y)
   const ways = [...across.map(u => [u, y]), ...along.map(v => [x, v]), ...across.flatMap(u => [-12, 12, -24, 24].map(d => [u, y + d]))]
   return ways.find(q => open(...q)) || [x, y]
 }
