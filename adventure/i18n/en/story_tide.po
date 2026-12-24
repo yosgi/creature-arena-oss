@@ -45,8 +45,13 @@ msgstr "First stop, the Tide Gym. Race you there!"
 
 #. said by 乔叔
 #: server/stories/tide.py
-msgid "哎，你们俩来得正好！灯塔下面那只电龙，好几天没正经吃东西了，愁得我也吃不下。我这老腿今天得守着灯塔。帮我跑一趟面包房，买三份蜂蜜面包行不行？每人三十金币，剩下的当跑腿费。"
-msgstr "Ah, you two, just in time! That Ampharos under the lighthouse hasn't eaten properly in days, and I'm too worried to eat myself. I have to mind the light today, and these old legs won't take me far. Could you run to the bakery for me and buy three loaves of Honey Bread? Here's thirty coins each. Keep the change for your trouble."
+msgid "哎，你们俩来得正好！灯塔下面那只电龙，好几天没正经吃东西了，愁得我也吃不下。"
+msgstr "Ah, you two, just in time! That Ampharos under the lighthouse hasn’t eaten properly in days, and I’m too worried to eat myself."
+
+#. said by 乔叔
+#: server/stories/tide.py
+msgid "我这老腿今天得守着灯塔。帮我跑一趟面包房，买三份蜂蜜面包行不行？每人三十金币，剩下的当跑腿费。"
+msgstr "I have to mind the light today, and these old legs won’t take me far. Could you run to the bakery for me and buy three loaves of Honey Bread? Here’s thirty coins each. Keep the change for your trouble."
 
 #. said by B
 #: server/stories/tide.py
