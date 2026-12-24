@@ -6,7 +6,7 @@ from unittest.mock import patch
 from field import population, spacing
 from reading import read_all
 from rooms.session import Adventure
-from stories.meadow_data import BODY, BOTH_RESULTS, CART_CELLS, HANDS, MEADOW, NAPS, PAT_AT, RANCH, SHOW, WAITS_AT
+from stories.meadow_data import BODY, BOTH_RESULTS, CART_CELLS, HANDS, MEADOW, NAPS, PAT_AT, PAW_AT, RANCH, SHOW, WAITS_AT
 from stories.meadow_flour import FLOUR, beside_gate
 from stories.meadow_folk import DAYS, DUO, LINES, MAILI, MAILI_BED, PU, SHU, SHU_MILL
 from world import places
@@ -295,6 +295,25 @@ class Push(unittest.TestCase):
         run(f, 4)
         self.assertFalse(f.held(0))
         self.assertTrue(clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)))
+
+    def test_its_hand_can_be_shaken(self):
+        for woken in (False, True):
+            f = game()
+            f.flags['meadow_met'] = '1'
+            if woken:
+                f.flags.update(road='1', road_method='bread', mead_flour='0')
+            x, y = NAPS['bread'] if woken else PAW_AT
+            f.players[0]['pos'] = center(x-1, y+1) if woken else center(x, y)
+            self.assertTrue(clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)))
+            self.assertIn('mead_paw', ids(f, 0))
+            said = set()
+            for _ in range(3):
+                f.act(0, 'site', 'mead_paw')
+                f.act(0, 'site', 'mead_paw')  # twice at once is once
+                said.add(f.mead_says[-1][2])
+                run(f, 3)
+            self.assertEqual(3, len(said))
+            self.assertEqual(woken, 'road' in f.flags)
 
 
 def lead(f, form, seat=0):

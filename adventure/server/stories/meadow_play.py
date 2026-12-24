@@ -6,7 +6,7 @@ from math import dist
 from field.movement import direction
 
 from stories.meadow_data import (ALONE_RESULTS, AWAKE, BODY, BOTH_RESULTS, CHEERS, ENTRANCE, HOP,
-                                 JOURNAL, MEADOW, MUMBLES, NAPS, PAT, PAT_AT, PAT_LEAVE, ROAD, SHOVE, SIDE,
+                                 JOURNAL, MEADOW, MUMBLES, NAPS, PAT, PAT_AT, PAT_LEAVE, PAWS, ROAD, SHOVE, SIDE,
                                  SLIDE, WAITS_AT)
 from world.regions import TILE, cell, center, clear, route
 
@@ -264,6 +264,17 @@ class MeadowPlay:
         n = self.mead_again = self.mead_again+1
         if n % 2 == 0:
             self.mead_say('snorlax', MUMBLES[n//2 % len(MUMBLES)])
+
+    def road_paw(self, i):
+        """Shake hands with it. It holds on for a moment and says something in its sleep."""
+        at, n = self.mead_paw
+        if self.now < at+2.5:
+            return
+        self.mead_paw = (self.now, n+1)
+        self.stop(i)
+        self.players[i]['face'] = 4
+        self.mead_effect('paw', i)
+        self.mead_say('snorlax', PAWS[n % len(PAWS)], .5)
 
     def tick_hops(self):
         for i, hop in enumerate(self.mead_hop):

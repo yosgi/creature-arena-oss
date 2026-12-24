@@ -490,9 +490,14 @@ export function draw(art, c, objects, trip, view, pos, t, front = null) {
   last = { ...last, big: o, now, m }
   if (!near(o.x, o.y, 150)) return
   bodyOf(o).forEach(keepFree)
+  if (front) { const img = o.lying ? lying({ breath: .5 }) : o.img; front(o.y - (o.lying ? 9 : 0), img, o.x - img.ax, o.y - img.ay, img.width, img.height) }
+  // Somebody shakes its hand: up and down with the whole belly, and a heart above the paw.
+  const paw = now - (m.fx?.findLast(f => f[1] === 'paw')?.[2] ?? -99), shaken = o.lying && paw >= 0 && paw < 2
+  if (shaken) o.sy = (o.sy ?? 1) + Math.sin(paw * 15) * .03 * Math.max(0, 1 - paw / 1.3)
   objects.push([o.y - (o.lying ? 9 : 0), () => {
     if (o.asleep && m.nap === 'lullaby') for (let k = 0; k < 6; k++) flower(art, o.x - 40 + k * 17, o.y - 20 - k % 2 * 14)
     snorlax(c, art, m, o, now)
+    if (shaken) drawHeart(c, o.x - 5, o.y - 26 - paw * 16)
     const many = m.nap ? { fight: 1, bread: 0, flute: 3, lullaby: 1 }[m.nap] : 4
     if (!m.walk && !(m.nap && m.up)) belly(c, o, m, now, many)
     if (m.nap === 'bread' && !m.walk && !m.up) { art.oval(o.x + 10, o.y + topOf(breathing(now), 10) + 1, 11, 3.4, '#8f9aa0'); art.oval(o.x + 10, o.y + topOf(breathing(now), 10), 9, 2.4, '#f3f6f4') }
@@ -502,10 +507,6 @@ export function draw(art, c, objects, trip, view, pos, t, front = null) {
     objects.push([o.y - 8.5, () => put(c, patting(k, beat, 'arm'), o.x, o.y)])
     if (k > .9) objects.push([o.y + 14, () => put(c, patting(k, beat, 'paw'), o.x, o.y)]) // it rises behind the trainer and comes down on the hair
   }
-  if (front) { const img = o.lying ? lying({ breath: .5 }) : o.img; front(o.y - (o.lying ? 9 : 0), img, o.x - img.ax, o.y - img.ay, img.width, img.height) }
-  // Somebody shakes its hand: up and down with the whole belly, and a heart above the paw.
-  const paw = now - (m.fx?.findLast(f => f[1] === 'paw')?.[2] ?? -99), shaken = o.lying && paw >= 0 && paw < 2
-  if (shaken) o.sy = (o.sy ?? 1) + Math.sin(paw * 15) * .03 * Math.max(0, 1 - paw / 1.3)
   // The sparrows hop after it in a row while it dances home.
   if (o.follow) for (let k = 0; k < 4; k++) { const u = o.x - Math.sign(o.follow) * (52 + k * 17), v = o.y + 2 - Math.abs(Math.sin(now * 6.2 + k)) * 6; objects.push([o.y - 1, () => put(c, k ? BIRD('sit') : CAPTAIN('sit'), u, v, { sx: Math.sign(o.follow) })]) }
   hands(c, objects, m, o, now, pos)
@@ -651,7 +652,7 @@ export function overlay(art, c, s, view, pos, t) {
 }
 
 // ---- Sounds: short existing cues, only for the nearest seat ----
-const CUES = { song: ['heal', -3], doze: ['ui', -7], draw: ['pageTurn', 3], hand: ['rustle', 0], help: ['clap', 0], show: ['jump', -5], pat: ['bump', 5], boing: ['jump', -3], giggle: ['talk', -5], roll: ['stoneShift', -2], hop: ['jump', 0], toot: ['whistle', -7], flop: ['houseFall', -3], gulp: ['bump', 7], wind: ['rustle', -5], straw: ['rustle', 4], bird: ['whistle', 3] }
+const CUES = { song: ['heal', -3], doze: ['ui', -7], draw: ['pageTurn', 3], hand: ['rustle', 0], help: ['clap', 0], show: ['jump', -5], pat: ['bump', 5], boing: ['jump', -3], giggle: ['talk', -5], roll: ['stoneShift', -2], hop: ['jump', 0], paw: ['heal', 5], toot: ['whistle', -7], flop: ['houseFall', -3], gulp: ['bump', 7], wind: ['rustle', -5], straw: ['rustle', 4], bird: ['whistle', 3] }
 // These come from the trainer who makes them, the others from Snorlax.
 const OWN_SOUNDS = new Set(['gulp', 'wind', 'straw', 'bird', 'toot'])
 // Number of a sound -> its time. A restarted server counts from the beginning, at other times.

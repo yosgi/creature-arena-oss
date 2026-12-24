@@ -55,6 +55,12 @@ function sacks(p) {
   }
   p.shadow(0, 0, 26, 6)
 }
+// The lowest step of the stairs, a broad block, with floury prints of shoes that only go up.
+function doorstep(p) {
+  p.plank(-14, -7, 28, 7, OAK, 3); p.plank(-14, -15, 28, 8, PALE, 4); p.fill(-14, -8, 28, 1, OAK, 1)
+  for (const [x, y] of [[-11, -10], [0, -13]]) { p.fill(x, y, 2, 2, FLOUR, 4); p.fill(x + 3, y, 5, 2, FLOUR, 5) }
+  p.edge().shadow(1, 0, 15, 3)
+}
 // The oak frame of the hoist; its wheels move. Low enough to see a face behind it.
 function frame(p) {
   p.plank(-35, -8, 70, 7, OAK, 3)
@@ -103,6 +109,7 @@ export const ROOMS = {
       { kind: stones, x: AXLE, y: FRONT, of: 0, o: { size: [104, 76, 46, 68] } },
       { kind: sacks, x: 264, y: 166, of: 1, o: { size: [72, 66, 36, 58] } },
       { kind: frame, x: HOIST[0], y: HOIST[1], of: 2, o: { size: [88, 66, 44, 58] } },
+      { kind: doorstep, x: 198, y: 112, of: 3, o: { size: [36, 26, 18, 20] } },
       { kind: 'rug', x: 156, y: 236, flat: true, o: { w: 44, h: 16, hex: '#5f8f6a' } },
       { kind: 'hanging', x: 180, y: 150, up: 90, o: { hex: '#4f7f86' } },
     ],

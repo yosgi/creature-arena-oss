@@ -37,6 +37,7 @@ SLIDE = .7
 REACT = 2.6
 # Patting a head: the trainer steps under the paw, one after the other when both pushed.
 PAT = 2.2
+PAW_AT = (56, 25)  # below its hand in the lane
 PAT_AT = (1356, 601)  # under the raised paw, beside its cheek (pat() in windmill_meadow_snorlax.js)
 PAT_LEAVE = (54, 26)  # and out of the way of the next one
 ALONE_RESULTS = ('pat', 'boing', 'giggle')
@@ -125,7 +126,7 @@ WAITING = (
     ('牧场的团嫂说，再没有面粉，今天就吃奶酪配奶酪。',),
 )
 WAITING_NIGHT = '面粉还在路口！我躺下也睡不着，一闭眼全是呼噜声。'
-WAITING_RAIN = '面粉盖好了，我没盖。没事，我不怕湿，它怕！'
+WAITING_RAIN = '面粉盖好了，我也打着伞。其实伞也是给它打的！'
 WAITING_FLUTE = '蒲爷爷的笛子？他一吹那个，连毽子草都停下来听！'
 # While it wakes up, and once the lane is free but the cart has not left.
 WAKING = ('嘘——！它动了！它真的动了！', '别停别停！它睁眼了没有？我不敢看！')
@@ -177,6 +178,9 @@ SNACK_ALONE = {
     'lullaby': (('*', '等等，你是不是想在我手上画胡子？'),),
 }
 MUMBLES = ('……再来一碗……', '……那个也是我的……', '……左边一点……', '……呼……好吃……')
+
+# When somebody takes its paw. It sleeps on.
+PAWS = ('……唔……手，暖的……', '……不给……这块是我的……', '……握紧点……要起风了……')
 
 # ---- Pushing, as Xiaosui sees it ----
 CHEERS = {'roll': '动了动了！……它怎么又翻回来了！', 'boing': '小心弹着——哎呀！', 'pat': '它拍你头呢！', 'giggle': '你挠着它痒痒了！'}

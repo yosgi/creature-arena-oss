@@ -24,11 +24,11 @@ SPEED = 34
 # holds for the hours before it.
 DAYS = {
     PU: ((6, (13, 8), 'wind'), (12, (18, 20), 'nap'), (14, (13, 8), 'wind'), (18, (33, 18), 'pipe')),
-    DUO: ((6, (51, 39), 'cut'), (11, (58, 36), 'nap'), (14, (53, 40), 'cut'), (18, (29, 21), 'rest'),
-          (21, (58, 36), 'nap')),
+    DUO: ((6, (51, 39), 'cut'), (11, (60, 36), 'nap'), (14, (53, 40), 'cut'), (18, (29, 21), 'rest'),
+          (21, (60, 36), 'nap')),
     MAILI: ((6, (12, 18), 'scare'), (11, (22, 13), 'feed'), (14, (12, 18), 'scare'), (18, (31, 20), 'rest'),
             (21, (35, 21), 'home')),
-    SHU: ((6, (36, 30), 'spin'), (11, (36, 21), 'home'), (14, (57, 9), 'old'), (18, (34, 37), 'rest'),
+    SHU: ((6, (36, 30), 'spin'), (11, (36, 21), 'home'), (14, (54, 9), 'old'), (18, (34, 37), 'rest'),
           (21, (36, 21), 'home')),
 }
 # The first meeting, by what they are doing. 'wet': a day in the rain; 'home': on the way to bed.

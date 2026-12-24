@@ -12,7 +12,7 @@ from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
 from stories.meadow_data import (ASIDE, BACK, BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANCE, FLUTE,
                                  FLUTE_HEARD, FLUTE_TRY, FRONT, HANDS, HAND_AT, HAND_GAP, HAND_VERBS,
-                                 HAND_WAIT, LOST, LOST_ALONE, MEADOW, MIDDLE, NAPS, RANCH, REACT, ROAD, SETTLED,
+                                 HAND_WAIT, LOST, LOST_ALONE, MEADOW, MIDDLE, NAPS, PAW_AT, RANCH, REACT, ROAD, SETTLED,
                                  SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, STEP_ASIDE, TOOTS, WALK_SPEED)
 from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, MeadowFlour, READING, TOLD, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
@@ -28,7 +28,7 @@ from world.sky import RAIN
 JOINT['road'] = ('snack', 'help')
 ALONE.add('road')
 # Actions beside Snorlax that are not places of their own: push, help to wake it, jump on its belly.
-PUSH, HAND, BELLY = 'mead_push', 'mead_hand', 'mead_belly'
+PUSH, HAND, BELLY, PAW = 'mead_push', 'mead_hand', 'mead_belly', 'mead_paw'
 BEGUN = .5  # seconds in which a scene has only just begun, see hold_scenes
 ROAD_AWAKE = NAPS['fight']  # beside the mouth of the lane
 
@@ -56,6 +56,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.mead_walk = None  # its way to the new place: dict(at, path, long)
         self.mead_wild_day = None  # the day whose wild partners have made room for it
         self.mead_shove = [None, None]  # when this trainer began to push
+        self.mead_paw = (-99, 0)  # when somebody shook its hand, and how often
         self.mead_react = None  # what the push did: dict(kind, at, seats)
         self.mead_pat = None  # a pat on the head: dict(seats still to come, at, said)
         self.mead_slide = [None, None]  # being thrown back: (at, from, to)
@@ -345,12 +346,14 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
                     offer(PUSH, ENTRANCE, cell(self.players[i]['pos'])[1], '卡比兽', '一起推', 110)
             else:
                 offer(PUSH, *SIDE, '卡比兽', '推推看', 38)
+                offer(PAW, *PAW_AT, '大手掌', '握握手', 22)
         elif move and move['phase'] == 'hands' and move['method'] in HAND_VERBS:
             lead = not move['seats'] or i == move['seats'][0]
             offer(HAND, *HAND_AT[move['method']], '卡比兽', HAND_VERBS[move['method']][not lead], 110)
         elif self.road_napping():
             x, y = NAPS[self.road_way()]
             offer(BELLY, x+1, y, '软软的肚子', '跳上去', 46)
+            offer(PAW, x-1, y+1, '大手掌', '握握手', 22)
             if self.can_sing(i):
                 offer(SING, x-2, y, '摇篮曲', '唱首歌', 46)
         return out
@@ -359,7 +362,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         """The buttons above. They need no walking: whoever sees one stands close enough."""
         if self.dozing(i) and not self.panel[i]:
             return True  # fast asleep
-        if action != 'site' or value not in (PUSH, HAND, BELLY, SING):
+        if action != 'site' or value not in (PUSH, HAND, BELLY, PAW, SING):
             return False
         spot = next((s for s in self.road_actions(i, self.players[i]['region']) if s['id'] == value), None)
         if (spot and dist(self.players[i]['pos'], center(spot['x'], spot['y'])) <= spot['reach']+6
@@ -367,7 +370,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             if self.players[i].get('ride'):
                 self.steed_then[i] = (action, value)  # get off first, then do it
                 return True
-            {PUSH: self.road_push, HAND: self.road_hand, BELLY: self.road_jump, SING: self.sing}[value](i)
+            {PUSH: self.road_push, HAND: self.road_hand, BELLY: self.road_jump, PAW: self.road_paw, SING: self.sing}[value](i)
         return True
 
     # ---- Its place on the map ----
