@@ -115,7 +115,7 @@ export function forms(trip) {
 
 // ---- People ----
 const CAST = {
-  mubo: art => 6, tang: art => art.dressed(3, 'rose_dress'), qiu: art => art.dressed(7, 'green_dress'),
+  mubo: art => 20, tang: art => art.dressed(3, 'rose_dress'), qiu: art => art.dressed(7, 'green_dress'),
   tie: art => art.dressed(6, 'knight'), nuan: art => 13,
 }
 const NAMES = { 木伯: 'mubo', 小棠: 'tang', 秋嫂: 'qiu', 铁叔: 'tie', 暖婆婆: 'nuan' }

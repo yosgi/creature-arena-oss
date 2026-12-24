@@ -28,6 +28,8 @@ const ICONS = {
 // Outfit icons: a small garment in the colours used by art.js.
 const OUTFIT_COLORS = {
   trainer: ['#d8434a', '#f2f0e6'], fisher: ['#e6b229', '#386076'], baker: ['#f4f1e8', '#7d5d48'],
+  elf: ['#4f8f4e', '#ffe08a'], assassin: ['#35364a', '#c8323f'], priest: ['#f1f0fa', '#f2bf4a'], pirate: ['#3a4686', '#ffcf5a'], robot: ['#9db5c1', '#ff9f43'], fox: ['#dc4a54', '#fff0dc'], rabbit: ['#f4eefa', '#ff9fbe'],
+  frog: ['#74c456', '#ffe066'], dragon: ['#d9573f', '#ffd97a'], cat_hoodie: ['#5f668a', '#ffb0c4'], snow: ['#a6cdea', '#ffffff'], star_gown: ['#5560c4', '#ffe28a'], peach_robe: ['#a9e0cc', '#ff9db4'], prince: ['#f2f1f6', '#f8c955'],
   rose_dress:['#dc6793','#fff1dc'],blue_dress:['#5884c8','#d9f1ff'],green_dress:['#6a9e65','#dced9c'],purple_dress:['#8b61ac','#efd1ed'],gold_armor:['#ce9c43','#9f4147'],wizard: ['#52358a', '#f5c94a'], explorer: ['#ad9459', '#5c874a'], knight: ['#a6b0bf', '#c43f3a'], festival: ['#314597', '#ee7aa0'],
 }
 function outfitIcon(key) {
@@ -50,7 +52,8 @@ const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
 const effectsOf = a => Object.fromEntries((a.effects || []).map(([k, s]) => [k, s]))
 
 // ---- Shop ----
-export function shopPanel(a, panel, { send, beep, index }) {
+export function shopPanel(a, panel, { send, beep, index, art, look, again }) {
+  if (panel.offers.filter(([key]) => index.outfits?.[key]).length > 6) return boutique(a, panel, { send, beep, index, art, look, again })
   const badges = a.badges || 0, owned = a.wardrobe || []
   const rows = panel.offers.map(([key, qty, cost, tag, need], i) => {
     const outfit = !!index.outfits?.[key]
@@ -190,26 +193,134 @@ export function inventory(a, { send, index, art, look, names }) {
 export function wardrobeKey(a) {
   return JSON.stringify([a.wardrobe, a.outfit, a.accessories])
 }
+// ---- Trying clothes on: wardrobe and clothes shop ----
+const KINDS = [['outfit', tr('服装')], ['head', tr('头饰')], ['hand', tr('手持')], ['offhand', tr('副手')], ['back', tr('背部')]]
+const FACES = [[0, tr('正面')], [2, tr('左侧')], [4, tr('背面')], [6, tr('右侧')]]
+const kindTabs = (groups, slot) => '<div class="tripTabs">' + groups.map(([id, label]) =>
+  '<button data-wear="' + id + '"' + (id === slot ? ' class="gold"' : '') + '>' + label + '</button>').join('') + '</div>'
+const ARROW = '<path d="M8 4 3.5 8.5 8 13M4 8.5h9.5a5.5 5.5 0 0 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+const figure = title => '<aside class="wardrobePreview" aria-label="' + tr('人物预览') + '"><h4>' + title + '</h4><canvas id="wardrobePreview" width="288" height="288" role="img" aria-label="' + title +
+  '"></canvas><div class="wardrobeRotate"><button id="wardrobeLeft" data-rotate="-1" aria-label="' + tr('向左旋转') + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ARROW +
+  '</button><span id="wardrobeDirection"></span><button id="wardrobeRight" data-rotate="1" aria-label="' + tr('向右旋转') + '"><svg viewBox="0 0 24 24" aria-hidden="true" style="transform:scaleX(-1)">' + ARROW + '</button></div></aside>'
+// The figure turns with the arrows and walks on the spot, so scarves, hair and hems move. Returns a
+// function that draws it again.
+let strolling = 0
+function turnable(box, art, costume) {
+  let angle = Number(box.dataset.angle) || 0
+  const draw = () => {
+    box.dataset.angle = angle
+    $('wardrobeDirection').textContent = FACES[angle][1]
+    if (art?.previewTrainer) art.previewTrainer($('wardrobePreview'), costume(), Math.floor(performance.now() / 150) % 6, FACES[angle][0], 6)
+  }
+  for (const button of box.querySelectorAll('[data-rotate]')) button.onclick = () => {
+    angle = (angle + Number(button.dataset.rotate) + FACES.length) % FACES.length
+    draw()
+  }
+  const canvas = $('wardrobePreview')
+  clearInterval(strolling)
+  strolling = setInterval(() => { if (canvas.isConnected && canvas.closest('dialog')?.open !== false) draw(); else clearInterval(strolling) }, 150)
+  draw()
+  return draw
+}
+// Painting a new costume takes some milliseconds: a few per frame, first those on this page.
+function drawTiles(box, art, tiles) {
+  if (!art?.previewTrainer) return
+  const turn = box.drawing = {}
+  const next = () => {
+    if (box.drawing !== turn || !box.isConnected) return
+    const start = performance.now()
+    while (tiles.length && performance.now() - start < 10) {
+      const shown = tiles.findIndex(([canvas]) => !canvas.closest('[data-page-hidden]'))
+      const [canvas, costume] = tiles.splice(Math.max(0, shown), 1)[0]
+      art.previewTrainer(canvas, costume(), null)
+    }
+    if (tiles.length) requestAnimationFrame(next)
+  }
+  requestAnimationFrame(next)
+}
+// Clothes shop: laid out like the wardrobe. Choosing a piece tries it on, a separate button buys it.
+const browsing = { slot: 'outfit', key: '' }
+function boutique(a, panel, { send, beep, index, art, look, again }) {
+  const badges = a.badges || 0, owned = a.wardrobe || [], slots = index.accessorySlots || {}, equipment = a.accessories || {}
+  const slotOf = key => slots[key] || 'outfit'
+  // Today's offer takes the place of the normal row of the same piece.
+  const rows = new Map(panel.offers.flatMap(([key, , cost, tag, need], n) => index.outfits[key] ? [[key, { n, cost, need: need || 0, special: tag === 'special' }]] : []))
+  if (!panel.message) Object.assign(browsing, { slot: 'outfit', key: '' })
+  const groups = KINDS.filter(([slot]) => [...rows.keys()].some(key => slotOf(key) === slot))
+  const slot = groups.some(([id]) => id === browsing.slot) ? browsing.slot : groups[0][0]
+  // The offer first, then by price; pieces already owned last.
+  const keys = [...rows.keys()].filter(key => slotOf(key) === slot).map(key => [key, owned.includes(key) ? 1e6 : rows.get(key).special ? -1 : rows.get(key).cost])
+    .sort((x, y) => x[1] - y[1] || rows.get(x[0]).cost - rows.get(y[0]).cost).map(([key]) => key)
+  if (!keys.includes(browsing.key)) browsing.key = keys[0]
+  browsing.slot = slot
+  const worn = key => slot === 'outfit' ? art.dressed(look, key, equipment) : art.dressed(look, a.outfit, { ...equipment, [slot]: key })
+  const price = key => { const { cost, need } = rows.get(key); return owned.includes(key) ? tr('已拥有') : badges < need ? tr('需 {need} 徽章', { need }) : tr('{cost} 金', { cost }) }
+  $('conversation').innerHTML = '<header class="wallet"><h3>' + esc(panel.shop_name || tr('服饰柜台')) + '</h3><strong>' + tr('{coins} 金币', { coins: a.coins }) + '</strong></header>' +
+    '<section id="wardrobe" class="boutique">' + kindTabs(groups, slot) + figure(tr('试穿')) + '<div class="wardrobeGroups"><div class="wardrobeChoices">' + keys.map(key =>
+      '<button data-try="' + esc(key) + '" aria-describedby="outfitInfo-' + esc(key) + '"' + (owned.includes(key) ? ' class="have"' : '') + '><canvas width="96" height="74"></canvas><span>' + esc(index.outfits[key][0]) + '</span><b>' + (rows.get(key).special && !owned.includes(key) ? '<em class="deal">' + tr('今日特价') + '</em> ' : '') + price(key) + '</b>' +
+      (index.gearEffects?.[key] ? '<i class="gearMark" title="' + esc(index.gearEffects[key]) + '">✦</i>' : '') + '</button>').join('') + '</div></div>' +
+    descriptions('outfitInfo', keys.map(key => [key, index.outfits[key][0], index.outfits[key][2]])) +
+    '<div class="boutiqueBuy"><span role="status" id="receipt"></span><button id="purchase" class="gold"></button></div></section>'
+  const box = $('wardrobe'), buy = $('purchase')
+  box.dataset.slot = slot
+  box.dataset.angle = browsing.angle || 0
+  const draw = turnable(box, art, () => { browsing.angle = box.dataset.angle; return worn(browsing.key) })
+  let message = panel.message
+  const tryOn = key => {
+    browsing.key = key
+    for (const tile of box.querySelectorAll('[data-try]')) tile.setAttribute('aria-pressed', String(tile.dataset.try === key))
+    describe('outfitInfo', key)
+    const { n, cost, need } = rows.get(key), have = owned.includes(key)
+    buy.dataset.buy = n
+    buy.disabled = have || badges < need || a.coins < cost
+    buy.textContent = have ? tr('已拥有') : badges < need ? tr('需 {need} 徽章', { need }) : a.coins < cost ? tr('还差 {coins} 金', { coins: cost - a.coins }) : tr('购买 · {cost} 金币', { cost })
+    $('receipt').textContent = message || (have ? tr('在衣柜里换上') : '')
+    message = ''
+    draw()
+  }
+  tabKeys()
+  for (const tab of box.querySelectorAll('[data-wear]')) tab.onclick = () => {
+    const by = pad.marked(), here = by === tab || document.activeElement === tab
+    browsing.slot = tab.dataset.wear
+    boutique(a, { ...panel, message: ' ' }, { send, beep: null, index, art, look })
+    if (here) moveTo($('wardrobe').querySelector('[data-wear="' + browsing.slot + '"]'), by === tab)
+  }
+  const tiles = [...box.querySelectorAll('[data-try]')]
+  for (const tile of tiles) tile.onclick = () => {
+    const padded = pad.marked() === tile
+    tryOn(tile.dataset.try)
+    if (!buy.disabled) moveTo(buy, padded)
+  }
+  // The cursor of a controller and the keyboard try on as they move; a mouse has to click.
+  const over = e => { const tile = e.target.closest?.('[data-try]'); if (tile && tile.dataset.try !== browsing.key) tryOn(tile.dataset.try) }
+  box.addEventListener('padmark', over)
+  box.addEventListener('focusin', over)
+  buy.onclick = () => {
+    if (buy.disabled || buy.hasAttribute('aria-busy')) return
+    buy.setAttribute('aria-busy', 'true')
+    send('buy', [panel.id, Number(buy.dataset.buy)])
+    // A dropped action brings no new panel: release the button after a moment.
+    setTimeout(() => { if (buy.isConnected) buy.removeAttribute('aria-busy') }, 1500)
+  }
+  tryOn(browsing.key)
+  drawTiles(box, art, tiles.map(tile => [tile.firstChild, () => worn(tile.dataset.try)]))
+  // After a purchase the cursor returns to the piece.
+  if (again) moveTo(box.querySelector('[data-try="' + browsing.key + '"]'), again === 'pad')
+  if (panel.bought) beep?.('purchase')
+}
 export function wardrobe(a, {send,index,art,look}) {
   const box=$('wardrobe')
   box.dataset.items=wardrobeKey(a)
   const owned = a.wardrobe || [], equipment=a.accessories||{}, slots=index.accessorySlots||{}
   // Hide empty categories; only "wear nothing" would be left to choose.
-  const groups=[['outfit',tr('服装')],['head',tr('头饰')],['hand',tr('手持')],['offhand',tr('盾牌')],['back',tr('背部')]]
-    .filter(([slot])=>slot==='outfit'||owned.some(k=>slots[k]===slot))
-  const faces=[0,2,4,6], directions=[tr('正面'),tr('左侧'),tr('背面'),tr('右侧')]
-  let angle=Number(box.dataset.angle)||0
+  const groups=KINDS.filter(([slot])=>slot==='outfit'||owned.some(k=>slots[k]===slot))
   // One kind of clothes at a time, so that everything of it is on one screen.
   const slot=groups.some(([id])=>id===box.dataset.slot)?box.dataset.slot:'outfit'
   box.dataset.slot=slot
   const choices=['',...owned.filter(k=>(slots[k]||'outfit')===slot)]
   const active=slot==='outfit'?(a.outfit||''):(equipment[slot]||'')
   const nameOf=key=>key?index.outfits[key][0]:slot==='outfit'?tr('原本的样子'):tr('不佩戴')
-  box.innerHTML = '<div class="tripTabs">' + groups.map(([id,label])=>'<button data-wear="'+id+'"'+(id===slot?' class="gold"':'')+'>'+label+'</button>').join('') + '</div><aside class="wardrobePreview" aria-label="' + tr('人物搭配预览') + '"><h4>' + tr('当前搭配') +
-    '</h4><canvas id="wardrobePreview" width="288" height="288" role="img" aria-label="' + tr('当前装扮') +
-    '"></canvas><div class="wardrobeRotate"><button id="wardrobeLeft" data-rotate="-1" aria-label="' + tr('向左旋转') +
-    '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3.5 8.5 8 13M4 8.5h9.5a5.5 5.5 0 0 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="wardrobeDirection" aria-live="polite"></span><button id="wardrobeRight" data-rotate="1" aria-label="' + tr('向右旋转') +
-    '"><svg viewBox="0 0 24 24" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8 4 3.5 8.5 8 13M4 8.5h9.5a5.5 5.5 0 0 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></aside><div class="wardrobeGroups"><div class="wardrobeChoices">' +
+  box.innerHTML = kindTabs(groups, slot) + figure(tr('当前装扮')) + '<div class="wardrobeGroups"><div class="wardrobeChoices">' +
     choices.map(key=>
       '<button data-outfit="'+esc(key)+'" data-slot="'+slot+'" aria-describedby="outfitInfo-'+esc(key)+'" aria-pressed="'+(key===active)+'"><canvas width="96" height="74"></canvas><span>'+
       esc(nameOf(key))+'</span>'+(index.gearEffects?.[key]?'<i class="gearMark" title="'+esc(index.gearEffects[key])+'">✦</i>':'')+'</button>'
@@ -226,22 +337,15 @@ export function wardrobe(a, {send,index,art,look}) {
   described(box,'[data-outfit]',el=>{
     describe('outfitInfo',el.dataset.outfit)
   })(box.querySelector('[data-outfit][aria-pressed=true]')||box.querySelector('[data-outfit]'))
-  const drawPreview=()=>{
-    box.dataset.angle=angle
-    $('wardrobeDirection').textContent=directions[angle]
-    if(art?.previewTrainer)art.previewTrainer($('wardrobePreview'),art.dressed(look,a.outfit,equipment),null,faces[angle],6)
-  }
-  for(const button of box.querySelectorAll('[data-rotate]'))button.onclick=()=>{
-    angle=(angle+Number(button.dataset.rotate)+faces.length)%faces.length
-    drawPreview()
-  }
-  drawPreview()
+  turnable(box,art,()=>art.dressed(look,a.outfit,equipment))
+  const tiles=[]
   box.querySelectorAll('[data-outfit]').forEach(b => {
     const {outfit:key,slot}=b.dataset
     const preview=slot==='outfit'?equipment:{...equipment,[slot]:key}
-    if (art?.previewTrainer) art.previewTrainer(b.firstChild, art.dressed(look,slot==='outfit'?key:a.outfit,preview),null)
+    tiles.push([b.firstChild,()=>art.dressed(look,slot==='outfit'?key:a.outfit,preview)])
     b.onclick = () => send('use',slot==='outfit'?['outfit',key]:['accessory',slot,key])
   })
+  drawTiles(box,art,tiles)
 }
 // Update the seconds on buttons in place with every snapshot.
 export function tickInventory(a) {

@@ -1,11 +1,15 @@
 // Pixel art of people: round heads, large eyes, thick outlines, and a fluttering scarf for every
-// hero. Drawn entirely in code. A sheet has 24 columns x 2 rows of 24x32: column = direction
+// hero. Drawn entirely in code. A sheet has 24 columns x 2 rows of 36x32: column = direction
 // (right, up, left, down) x 6 frames; the first row breathes, the second walks. x is 0 at the
-// centre line (-12..11), y the row in the cell (0..31) with the feet at 31. Hands use the same
+// centre line (-18..17), y the row in the cell (0..31) with the feet at 31. Hands use the same
 // table as gear_art.js, so sword and shield are always held. Left is the mirror image of right.
 import { drawHat, handAt } from './gear_art.js'
+import { HAIR } from './hair_art.js'
+import { COSTUMES, HOODS } from './outfit_art.js'
 
 export const INK = '#2a2338'
+// Width of a cell, wide enough for pigtails, ears and tails, and of a sheet.
+export const CELL = 36, SHEET = 24 * CELL
 const RIGHT = 0, UP = 1, LEFT = 2, DOWN = 3
 const shades = new Map()
 const shade = (hex, k) => {
@@ -19,19 +23,20 @@ const mixed = (hex, k) => '#' + [1, 3, 5].map(i => {
 }).join('')
 
 // ---- What everyone looks like ----
-// 0-7 are the players' choices (all with scarves), from 8 on residents.
+// 0-7 are the players' choices (all with scarves), from 8 on residents. ribbon ties the hair,
+// streak is a lock of another colour.
 const WEAR = { boot: '#5b3b35', belt: '#4a3230', accent: '#fff1c6' }
 // Faces: round, oval, heart (pointed chin), slim, firm (strong jaw); see FACES.
 const someone = (face, style, hat, skin, hair, eye, top, bottom, extra = {}) => ({ ...WEAR, face, style, hat, skin, hair, eye, top, bottom, ...extra })
 export const PEOPLE = [
-  someone('round', 'spiky', 'cap', '#ffd3ae', '#8a5446', '#7a4a2c', ['#a93a40', '#e2524a', '#ff8462'], ['#33406a', '#4a5d92'], { scarf: '#ffc94f' }),
-  someone('oval', 'long', 'beret', '#d99a74', '#6d3f52', '#2f8f86', ['#1f7a7c', '#33aa9f', '#74dcc2'], ['#46527c', '#6374a6'], { scarf: '#ff8f6b' }),
-  someone('slim', 'neat', 'phones', '#ffdcc0', '#3f5f9e', '#3b6fd0', ['#3459b0', '#4f83e2', '#8fc3ff'], ['#35384f', '#4d5270'], { scarf: '#f4f1e6' }),
-  someone('heart', 'bob', 'bow', '#ffd9bd', '#f0985a', '#c25a7e', ['#a03f68', '#dc6390', '#ff9dbb'], ['#70405e', '#93557a'], { scarf: '#8fdcc0' }),
-  someone('firm', 'spiky', null, '#ffd3ae', '#6f7d4a', '#5a7a3a', ['#6d5080', '#9a72ab', '#c39ccf'], ['#4b5338', '#6a7550'], { scarf: '#f3b04d' }),
-  someone('heart', 'long', null, '#ffd3ae', '#b0784a', '#8a5a34', ['#96476c', '#c4648a', '#ea93ae'], ['#8a4c38', '#b9704e'], { scarf: '#7fc6d8' }),
-  someone('round', 'neat', null, '#f0bf98', '#4a4a5a', '#4a5a86', ['#59607e', '#a9a6c6', '#dcd8ea'], ['#383b4e', '#53586f'], { scarf: '#d8545c' }),
-  someone('oval', 'bob', null, '#ffd9bd', '#9a5c40', '#8a4a3a', ['#8a2f42', '#bd4552', '#e27a78'], ['#4f566f', '#737f9c'], { scarf: '#f1e4c4' }),
+  someone('round', 'tousled', 'goggles', '#ffd3ae', '#96543c', '#c26a2c', ['#a93a40', '#e2524a', '#ff8462'], ['#33406a', '#4a5d92'], { scarf: '#ffc94f' }),
+  someone('oval', 'puffs', 'blossom', '#d99a74', '#6d3f52', '#2fa99c', ['#1f7a7c', '#33aa9f', '#74dcc2'], ['#46527c', '#6374a6'], { scarf: '#ff8f6b', ribbon: '#ffc65c' }),
+  someone('slim', 'swept', 'phones', '#ffdcc0', '#3f66b4', '#3f86ee', ['#3459b0', '#4f83e2', '#8fc3ff'], ['#35384f', '#4d5270'], { scarf: '#f4f1e6' }),
+  someone('heart', 'twintails', null, '#ffd9bd', '#f59a52', '#d4567e', ['#a03f68', '#dc6390', '#ff9dbb'], ['#70405e', '#93557a'], { scarf: '#8fdcc0', ribbon: '#e8577f' }),
+  someone('firm', 'flame', null, '#ffd3ae', '#7fa044', '#5a9a34', ['#6d5080', '#9a72ab', '#c39ccf'], ['#4b5338', '#6a7550'], { scarf: '#f3b04d', ribbon: '#e0633f' }),
+  someone('heart', 'ponytail', 'star_pin', '#ffd3ae', '#b9763e', '#a85f28', ['#96476c', '#c4648a', '#ea93ae'], ['#8a4c38', '#b9704e'], { scarf: '#7fc6d8', ribbon: '#4aa9c4' }),
+  someone('round', 'curtain', null, '#f0bf98', '#4c4d66', '#6a6ad0', ['#59607e', '#a9a6c6', '#dcd8ea'], ['#383b4e', '#53586f'], { scarf: '#d8545c', ribbon: '#d8545c', streak: '#dfe4f4' }),
+  someone('oval', 'plaits', 'beanie', '#ffd9bd', '#b4553c', '#a34a34', ['#8a2f42', '#bd4552', '#e27a78'], ['#4f566f', '#737f9c'], { scarf: '#f1e4c4', ribbon: '#f3b04d' }),
   someone('oval', 'neat', 'glasses', '#ffdcc0', '#e6dccb', '#5a6a86', ['#b9c2b4', '#ecedd6', '#fffbea'], ['#5f6a78', '#828e9c']),
   someone('round', 'neat', 'bun', '#ffd3ae', '#cbbfc6', '#5a5571', ['#346067', '#4f8a88', '#79b2aa'], ['#5a5571', '#77719a']),
   someone('firm', 'neat', 'conductor', '#ffd3ae', '#7d4038', '#5a3a34', ['#183e53', '#255875', '#3f7ea0'], ['#25334c', '#3a4c6c'], { accent: '#ffca59' }),
@@ -40,6 +45,12 @@ export const PEOPLE = [
   someone('slim', 'long', 'bun', '#ffd3ae', '#a97a50', '#7a4a5a', ['#744059', '#a4647f', '#cf93a6'], ['#7d4a3a', '#a86c50']),
   someone('slim', 'neat', 'glasses', '#eec3a0', '#2c2d3a', '#c8434a', ['#20212c', '#31323f', '#4b4c5e'], ['#1b1c26', '#2a2b38'], { accent: '#c8434a' }),
   someone('heart', 'neat', 'conductor', '#f0c6a6', '#4a3440', '#765f89', ['#201f2c', '#34324a', '#524f70'], ['#1a1a26', '#2a2938'], { accent: '#a58ac0' }),
+  // Haiyin, Asui, Xiaosui, her brother Doubao and old Mubo.
+  someone('oval', 'long', null, '#f0bf98', '#3f8f9c', '#2f9aa6', ['#2c5f7e', '#4a93b4', '#a4dfe6'], ['#2f4a66', '#466a8c'], { scarf: '#e9f4ee' }),
+  someone('round', 'bob', 'toque', '#ffd9bd', '#9a5c40', '#b0603a', ['#8a2f42', '#bd4552', '#e27a78'], ['#4f566f', '#737f9c'], { scarf: '#f1e4c4' }),
+  someone('heart', 'long', 'bow', '#ffd3ae', '#b0784a', '#a8682e', ['#96476c', '#c4648a', '#ea93ae'], ['#8a4c38', '#b9704e'], { scarf: '#7fc6d8' }),
+  someone('round', 'spiky', null, '#ffd9bd', '#f0985a', '#c4683a', ['#a8641f', '#eba753', '#ffd48a'], ['#46627c', '#6386a6'], { scarf: '#8fdcc0' }),
+  someone('firm', 'neat', 'beanie', '#f0bf98', '#cfc8c2', '#5a6a86', ['#4f4a5e', '#7d768e', '#b3abc0'], ['#383b4e', '#53586f'], { scarf: '#a5523f', ribbon: '#8a9a5a' }),
 ]
 // ---- Outfits ----
 // Keys match shop.OUTFITS on the server. Hats are drawn by drawHat in gear_art.js.
@@ -67,6 +78,10 @@ Object.assign(OUTFIT_LOOKS, {
   granny: {hat:'bun',top0:'7a4a6a',top1:'a8688e',top2:'c98aac',bottom0:'5a3a52',bottom1:'74506a',accent0:'fff6e4',accent1:'ffffff'},
   grandpa: {hat:'beret',top0:'6a4a32',top1:'8f6a48',top2:'b08a62',bottom0:'4a4038',bottom1:'62564a',accent0:'d9b06a',accent1:'f0d9a8'},
 })
+Object.assign(OUTFIT_LOOKS, COSTUMES)
+// Grandparents wear their own hair whoever plays them.
+Object.assign(OUTFIT_LOOKS.granny, { own: { style: 'neat', hair: '#cbbfc6' } })
+Object.assign(OUTFIT_LOOKS.grandpa, { own: { style: 'neat', hair: '#d8d0c8' } })
 const hex = c => '#' + c
 /* Person look wearing an outfit (an entry of OUTFIT_LOOKS); bare takes the hat off for other
    headgear. */
@@ -74,7 +89,11 @@ export function lookOf(look, outfit = null, bare = false) {
   const who = PEOPLE[look]
   if (!outfit) return { ...who, bare, hat: bare ? null : who.hat }
   const top = [outfit.top0, outfit.top1, outfit.top2].map(hex), bottom = [outfit.bottom0, outfit.bottom1].map(hex)
-  return { ...who, top, bottom, accent: hex(outfit.accent1), bare, hat: bare ? null : outfit.hat, skirt: outfit.skirt, armor: outfit.armor }
+  const { own, boot = who.boot, pal, hood, hoodPal, bits, chest, gown, mantle, mask, metal, wideSleeves, bareArms } = outfit
+  return {
+    ...who, ...own, top, bottom, accent: hex(outfit.accent1), bare, hat: bare ? null : outfit.hat, skirt: outfit.skirt, armor: outfit.armor, boot,
+    pal, hood, hoodPal, bits, chest, gown, mantle, mask, metal, wideSleeves, bareArms, scarf: outfit.noScarf ? null : who.scarf,
+  }
 }
 
 // A cell with a margin of 12 on every side; what lies outside is not copied. Indexed by number for
@@ -96,30 +115,6 @@ const grid = (rows, x0, y0, colors) => rows.flatMap((row, y) => [...row].flatMap
 const box = (x, y, w, h, c) => Array.from({ length: w * h }, (_, n) => [x + n % w, y + (n / w | 0), typeof c === 'function' ? c(n % w, n / w | 0) : c])
 
 // ---- Head ----
-// Three views per hairstyle, 16 wide (x -8..7), from one row above the crown. H light, h middle, d
-// dark.
-const HAIR = {
-  spiky: {
-    front: ['.....hh...hh....', '...hhHHhhhHhh...', '.hhHHHHHHhhhhh..', '.hHHHHHhhhhhhhd.', 'hhHHHhhhhhhhhhdd', 'hhHhhhhhhhhhhhdd', 'hhhhhhdhhhhdhhdd', 'hhdhd..hhd..hddd', 'hd............dd', 'd..............d'],
-    side: ['....hh...hh.....', '..hhHHhhhHHhh...', '.hhHHHHHHHhhhh..', 'hhHHHHHhhhhhhhh.', 'hhHHhhhhhhhhhhh.', 'hhHhhhhhhhhhhhhh', 'dhhhhhhhhdhhdhh.', 'dhhhhhhhd..h..h.', 'ddhhhhhd........', '.ddhhhd.........', '..dddd..........', '...dd...........'],
-    back: ['....hh...hh.....', '...hhHHhhHHhh...', '.hhHHHHHHhhhhh..', '.hHHHHHhhhhhhhd.', 'hhHHHhhhhhhhhhdd', 'hhHhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'dhhhhhhhhhhhhhdd', '.dhhdhhhdhhhdhd.', '..dddhhddhhddd..', '....dd..dd......'],
-  },
-  long: {
-    front: ['................', '...hhhhhhhhhh...', '.hhHHHHHhhhhhh..', '.hHHHHHhhhhhhhd.', 'hhHHHhhhhhhhhhdd', 'hhHhhhhhhhhhhhdd', 'hhhhhhhhdhhhhhdd', 'hhhhd..dd.hhhhdd', 'hhh..........hdd', 'hhd..........hdd', 'hhd..........hdd', 'hhd..........hdd', 'hhhd........hhdd', 'hhhh........hhdd', '.hhd........hdd.'],
-    side: ['................', '...hhhhhhhhh....', '.hhHHHHHhhhhhh..', 'hhHHHHhhhhhhhhh.', 'hHHHhhhhhhhhhhh.', 'hHHhhhhhhhhhhhhh', 'hHhhhhhhhhhhdhh.', 'hhhhhhhhhd...h..', 'hhhhhhhhd.......', 'hhhhhhhhd.......', 'hhhhhhhhd.......', 'dhhhhhhhd.......', 'dhhhhhhd........', 'ddhhhhhd........', '.ddhhhd.........', '..dddd..........'],
-    back: ['................', '...hhhhhhhhhh...', '.hhHHHHHhhhhhh..', '.hHHHHHhhhhhhhd.', 'hhHHHhhhhhhhhhdd', 'hhHhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'hhhdhhhhhhhdhhdd', 'hhhdhhhhhhhdhhdd', '.hhddhhhhhddhdd.', '..hdddhhhdddhd..', '....ddddddd.....'],
-  },
-  neat: {
-    front: ['................', '...hhhhhhhhhh...', '.hhHHHHHHhhhhh..', '.hHHHHHHHhhhhhd.', 'hhHHHHHhhhhhhhdd', 'hhHHhhhhhhhhhhdd', 'hhhhhhhhhhd.hhdd', 'hhhhhhhd.....hdd', 'hd............dd'],
-    side: ['................', '...hhhhhhhhh....', '.hhHHHHHHhhhhh..', 'hhHHHHHHhhhhhhh.', 'hhHHHhhhhhhhhhh.', 'hhHhhhhhhhhhhhhh', 'dhhhhhhhhhhhdhh.', 'dhhhhhhhd.......', 'ddhhhhhd........', '.ddhhhd.........', '..dddd..........'],
-    back: ['................', '...hhhhhhhhhh...', '.hhHHHHHHhhhhh..', '.hHHHHHhhhhhhhd.', 'hhHHHhhhhhhhhhdd', 'hhHhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'dhhhhhhhhhhhhhdd', '.dhhhhhhhhhhhdd.', '..ddddddddddd...'],
-  },
-  bob: {
-    front: ['.......h........', '...hhhhhhhhhh...', '.hhHHHHHhhhhhh..', '.hHHHHHhhhhhhhd.', 'hhHHHhhhhhhhhhdd', 'hhHhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'hhhdhd.dd.dhdhdd', 'hhd..........hdd', 'hhd..........hdd', 'hhhd........hhdd', '.hhh........hdd.', '..hd........hd..'],
-    side: ['......h.........', '...hhhhhhhhh....', '.hhHHHHHhhhhhh..', 'hhHHHHhhhhhhhhh.', 'hHHHhhhhhhhhhhh.', 'hHHhhhhhhhhhhhhh', 'hHhhhhhhhhhhhhh.', 'hhhhhhhhhdhhdhd.', 'hhhhhhhhd.......', 'hhhhhhhhd.......', 'dhhhhhhhhd......', 'ddhhhhhhd.......', '.dddddddd.......'],
-    back: ['.......h........', '...hhhhhhhhhh...', '.hhHHHHHhhhhhh..', '.hHHHHHhhhhhhhd.', 'hhHHHhhhhhhhhhdd', 'hhHhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'dhhhhhhhhhhhhhdd', '.dhhhhhhhhhhhdd.', '..ddddddddddd...'],
-  },
-}
 // Face shapes, the lower six rows (7-12, eyes end at 8, the mouth is in 10). front: width of each
 // row; side: first and last x of each row, looking right. Both run in towards the chin, one step or
 // two at a time, and the back of the jaw towards the neck. The tip of the chin, row 12, lies over
@@ -148,17 +143,46 @@ const HELM = {
   side: ['..rrrRR.........', '.rrrrrRRR.......', 'rrRR.rrRRR......', 'rR..gggggggg....', '.LLLLLLmmmmmmD..', 'LLLLLLmmmmmmmmD.', 'LLLLmmmmmmmmmmDD', 'LLLmmmmmmmmmmmmD', 'gggggggggggggggG', 'LLmmmmmmoooooooo', 'LLmmgGmmo.......', 'LmmmGGmmL.......', 'LmmmmmmmL.......', 'DmmmmmmmmL......', '.DDmmmmmmmmL....', '...DDDDmmmmm....'],
   back: ['......RRr.......', '.....RRrrr......', '.....RRrrr......', '....ggRrrggg....', '..LLLLRrrmmmDD..', '.LLLLLRrrmmmmDD.', 'LLLLmmRrrmmmmmDD', 'LLLmmmRRrmmmmmDD', 'gggggggRgggggggG', 'LLmmmmmmmmmmmmDD', 'LLmmmmmmmmmmmmDD', 'LmmmmmmmmmmmmmDD', 'LmmmmmmmmmmmmDDD', 'DmmmmmmmmmmmmDDD', '.DmmDmmmDmmmDDD.', '..DDDDDDDDDDDD..'],
 }
+const hairColors = s => ({ H: shade(s.hair, .22), h: s.hair, d: shade(s.hair, -.28), w: s.streak || s.hair, r: s.ribbon || s.accent, R: shade(s.ribbon || s.accent, -.28), g: '#8ed45c', G: '#4c9440' })
+// Under a hat or other headgear hair lies flat: nothing above the crown, and nothing beside it as
+// far down as a brim reaches.
+const capped = s => s.bare || s.hat && !LOOSE.has(s.hat) || s.bits?.front?.some(b => b.cap)
+const DOME = [[-5, 4], [-7, 5], [-7, 6]]
+const LOOSE = new Set(['goggles', 'blossom', 'phones', 'star_pin', 'glasses', 'none', 'flower'])
+function locksOf(s, view, top, colors, air = 0) {
+  const { x0 = -8, y0 = -1, [view]: rows } = HAIR[s.style]
+  const cells = grid(rows, x0, top + y0, colors)
+  const shape = capped(s) ? cells.filter(([x, y]) => { const [from, to] = DOME[y - top] || [-8, 7]; return y >= top && (y > top + 4 || x >= from && x <= to) }) : cells
+  // Loose ends lag behind the steps: they lift backwards from the side, spread and drop otherwise.
+  if (!air) return shape
+  const ends = shape.filter(([x, y]) => y > top + 4 && (view === 'side' ? x < -4 : Math.abs(x + .5) > 6))
+  return [...shape, ...ends.map(([x, y, c]) => view === 'side' ? [x - 1, y, c] : [x + (x < 0 ? -1 : 1), y, c])]
+}
+/* Parts of hair and costume: ponytails, ears, tails. over picks those in front of the head. */
+function bitsOf(p, s, view, top, over, sway, walking) {
+  const draw = (list, colors) => {
+    for (const { x, y, rows, swing = 0, over: front = false, hat, at: origin, when, ink } of list?.[view] || []) {
+      if (front !== over || hat && s.bare || when && when !== (walking ? 'walk' : 'idle')) continue
+      const y0 = origin === 'body' ? top + 12 : top
+      p.part(rows.flatMap((row, n) => grid([row], x + Math.round(swing * sway * n / rows.length), y0 + y + n, colors)), colors[ink])
+    }
+  }
+  if (!s.armor && !s.hood || s.bare) draw(HAIR[s.style].bits, hairColors(s))
+  draw(s.bits, { ...hairColors(s), ...s.pal, s: s.skin, t: shade(s.skin, -.16), T: shade(s.skin, -.45) })
+}
 const onChin = (s, view, x) => (SKULLS[s.face] || SKULLS.oval)[view][12][x + 7] !== '.'
-function head(p, s, view, top) {
-  const skin = { s: s.skin, t: shade(s.skin, -.16) }, hair = { H: shade(s.hair, .22), h: s.hair, d: shade(s.hair, -.28) }, helm = s.armor
+function head(p, s, view, top, air) {
+  const skin = { s: s.skin, t: shade(s.skin, -.16) }, hair = hairColors(s), helm = s.armor
   const metal = helm && { L: s.top[2], m: s.top[1], D: s.top[0], o: shade(s.top[0], -.45), g: helm.trim, G: shade(helm.trim, -.3), r: helm.plume, R: shade(helm.plume, -.28) }
-  const cover = helm && !s.bare ? HELM[view] : null
-  if (view === 'back') return p.part(cover ? grid(cover, -8, top - 4, metal) : grid(HAIR[s.style].back, -8, top - 1, hair))
+  const hood = s.hood && !s.bare && HOODS[s.hood]
+  const cover = s.bare ? null : helm ? HELM[view] : hood?.[view]
+  const plate = helm ? metal : hood && { ...hair, ...s.pal, L: s.hoodPal[0], m: s.hoodPal[1], D: s.hoodPal[2], g: s.hoodPal[3] }, lift = helm ? 4 : 2
+  if (view === 'back') return p.part(cover ? grid(cover, -8, top - lift, plate) : locksOf(s, view, top, hair, air))
   // Every helmet has the same opening, cut for the round face, and closes under the mouth.
   const name = cover ? 'round' : FACES[s.face] ? s.face : 'oval', face = FACES[name], wide = face.front[2] / 2
   p.part(grid(SKULLS[name][view].slice(0, cover ? 12 : 13), -7, top, skin))
-  // Eyes are two wide and three high: a highlight above, the person's own eye colour below.
-  const eye = (x, y) => { p.set(x, y, '#ffffff'); p.set(x + 1, y, INK); p.set(x, y + 1, INK); p.set(x + 1, y + 1, INK); p.set(x, y + 2, s.eye); p.set(x + 1, y + 2, INK) }
+  // Eyes are two wide and three high: a dark lid, then the person's own colour with a highlight.
+  const eye = (x, y) => { p.set(x, y, INK); p.set(x + 1, y, INK); p.set(x, y + 1, '#ffffff'); p.set(x + 1, y + 1, shade(s.eye, -.45)); p.set(x, y + 2, shade(s.eye, -.12)); p.set(x + 1, y + 2, shade(s.eye, .18)) }
   const tint = (r, g, b) => '#' + [r, g, b].map((k, i) => Math.round(parseInt(s.skin.slice(1 + i * 2, 3 + i * 2), 16) * k).toString(16).padStart(2, '0')).join('')
   const blush = tint(.98, .8, .8), lips = tint(.74, .52, .5)
   if (view === 'front') {
@@ -169,9 +193,10 @@ function head(p, s, view, top) {
     eye(3, top + 6)
     p.set(1, top + 9, blush); p.set(2, top + 9, blush); p.set(face.side[3][1], top + 10, lips)
   }
-  if (cover) p.part(grid(cover, -8, top - 4, metal))
+  if (s.mask) for (let y = top + 9; y < top + 13; y++) for (let x = -7; x < 7; x++) if (p.has(x, y) && !p.is(x, y, INK)) p.set(x, y, s.mask[y === top + 9 ? 0 : x > 2 ? 1 : 0])
+  if (cover) p.part(grid(cover, -8, top - lift, plate))
   else {
-    const locks = grid(HAIR[s.style][view], -8, top - 1, hair)
+    const locks = locksOf(s, view, top, hair, air)
     p.part(locks, null); rim(p, locks)
     // Between a chin and locks beside it lies the shadow of the hair, not the thick outline.
     if (view === 'front') for (const [x, y] of locks) for (const way of [1, -1]) {
@@ -189,13 +214,14 @@ function rim(p, cells) {
 const lerp = (a, b, k) => Math.round(a + (b - a) * k)
 function arm(p, s, from, hand, back = false) {
   const [x0, y0] = from, [x1, y1] = hand, cells = [], n = Math.max(1, y1 - y0)
-  const col = back ? s.top[0] : s.top[1], lit = back ? s.top[0] : s.top[2]
-  for (let k = 0; k < n; k++) { const x = lerp(x0, x1, k / n); cells.push([x, y0 + k, lit], [x + 1, y0 + k, col]) }
-  const glove = s.armor ? s.top[2] : s.skin
+  // Bare arms show skin; wide sleeves open towards the hand.
+  const [dark, mid, light] = s.bareArms ? [shade(s.skin, -.2), shade(s.skin, -.12), s.skin] : s.top, col = back ? dark : mid, lit = back ? dark : light
+  for (let k = 0; k < n; k++) { const x = lerp(x0, x1, k / n); cells.push([x, y0 + k, lit], [x + 1, y0 + k, col]); if (s.wideSleeves && k > 0) cells.push([x - 1, y0 + k, k === n - 1 ? s.wideSleeves : col], [x + 2, y0 + k, k === n - 1 ? s.wideSleeves : dark]) }
+  const glove = s.armor || s.metal ? s.top[2] : s.skin
   cells.push(...box(x1, y1, 2, 2, (u, v) => v || back ? shade(glove, -.14) : glove))
   p.part(cells, s.line)
 }
-function leg(p, s, x, lift, dx, w = 3, back = false) {
+function leg(p, s, x, lift, dx, w = 2, back = false) {
   const c = back ? s.bottom[0] : s.bottom[1], boot = s.armor ? s.top[1] : s.boot
   p.part([...box(x + (dx >> 1), 27, w, 2, c), ...box(x + dx, 29 - lift, w + (dx > 0 ? 1 : 0), 2, (u, v) => v ? shade(boot, -.25) : boot)])
 }
@@ -209,65 +235,107 @@ function frame(spec, direction, walking, n) {
   const lifted = walking ? n % 3 === 1 : n === 2 || n === 3, bob = lifted ? -1 : 0, step = walking ? STEP[n] : 0
   const hand = who => { const [x, y] = handAt(direction === LEFT ? RIGHT : direction, walking, n, who); return [x - 8, y] }
   const top = 9 + bob, sway = walking ? [0, 1, 2, 1, 0, 1][n] : [0, 0, 1, 1, 0, 0][n]
+  const air = walking ? +(n % 3 !== 0) : 0
   const [d, m, l] = s.top, dress = s.skirt
-  const cloth = (x, y) => x < 2 ? l : x > 5 ? d : m
+  const cloth = x => x < 2 ? l : x > 5 ? d : m
   const scarf = s.scarf && { a: s.scarf, b: shade(s.scarf, -.25), c: shade(s.scarf, .28) }
+  const picture = s.chest?.[view]
   const body = w => {
     const x0 = -w / 2
-    p.part(box(x0, 21 + bob, w, 6 - bob, (x, y) => cloth(x * 8 / w, y)))
+    p.part(box(x0, 21 + bob, w, 6 - bob, x => cloth(x * 8 / w)))
     if (view !== 'side') for (let x = x0; x < x0 + w; x++) p.set(x, 26, s.armor ? shade(d, -.3) : s.belt)
     if (s.armor) {
       // Breastplate: a ridge in the middle, gold trim and a gem.
       if (view === 'front') { for (let y = 22; y < 26; y++) p.set(0, y + bob, d); p.set(-1, 23 + bob, s.armor.trim); p.set(0, 23 + bob, s.armor.plume); p.set(-1, 24 + bob, s.armor.trim); p.set(0, 24 + bob, shade(s.armor.trim, -.3)) }
       if (view === 'back') for (let y = 22; y < 26; y++) p.set(0, y + bob, d)
-    } else if (view === 'front' && !dress) { p.set(-1, 23 + bob, s.accent); p.set(0, 23 + bob, s.accent); p.set(0, 24 + bob, shade(s.accent, -.2)) }
+    } else if (picture) for (const [x, y, c] of grid(picture, -3, 21 + bob, { ...s.pal, s: s.skin })) p.set(x, y, c)
+    else if (view === 'front' && !dress && !s.chest) { p.set(-1, 23 + bob, s.accent); p.set(0, 23 + bob, s.accent); p.set(0, 24 + bob, shade(s.accent, -.2)) }
   }
   const skirt = () => {
     if (!dress) return
     const cells = []
-    for (let y = 0; y < 5; y++) { const half = 4 + (y + 1 >> 1); for (let x = -half; x < half; x++) cells.push([x + (y > 2 ? step : 0) * (view === 'side' ? 1 : 0), 25 + y, y === 4 ? dress[2] : (x + 12) % 3 === 0 ? dress[0] : dress[1]]) }
+    for (let y = 0; y < 5; y++) { const half = 3 + (y + 1 >> 1); for (let x = -half; x < half; x++) cells.push([x + (y > 2 ? step : 0) * (view === 'side' ? 1 : 0), 25 + y, y === 4 ? dress[2] : (x + 12) % 3 === 0 ? dress[0] : dress[1]]) }
     p.part(cells)
+  }
+  // Long skirts, robes and coat tails. Folds run from the waist, the hem swings with the steps.
+  const gown = () => {
+    const w = s.gown
+    if (!w) return
+    const cells = [], [dark, mid, hem] = w.colors, side = view === 'side'
+    for (let y = 0; y < w.rows; y++) {
+      const last = y === w.rows - 1, half = Math.round(w.from + (w.to - w.from) * (y + 1) / w.rows) - (side ? 1 : 0), dx = y > 2 ? step * (side ? 1 : 0) : 0
+      for (let x = -half; x < half; x++) {
+        if (w.open && view === 'front' && x > -2 && x < 1) continue            // an open coat
+        const fold = Math.abs(x * w.rows * 2 / (y + w.rows)) % 3 | 0
+        let c = last ? hem : x > half - 3 ? dark : fold === 2 ? dark : mid
+        if (w.overskirt && !last && !side && Math.abs(x + .5) > 1.5 + y * .5 && fold !== 2) c = w.overskirt
+        if (w.front && view === 'front' && (x === -1 || x === 0) && !last) c = s.pal[w.front] || hem
+        if (w.sparkle && !last && (x * 7 + y * 11 + 60) % 13 === (walking ? n % 2 : 0)) c = w.sparkle
+        cells.push([x + dx, 25 + y, c])
+      }
+    }
+    p.part(cells)
+  }
+  // A short cape over the shoulders.
+  const mantle = () => {
+    if (!s.mantle) return
+    const [light, mid, dark, hem] = s.mantle, half = view === 'side' ? 4 : 6
+    p.part(Array.from({ length: 3 }, (_, y) => box(-half + (y ? 0 : 1), 21 + bob + y, half * 2 - (y ? 0 : 2), 1, x => y === 2 ? hem : x < 4 ? light : x > half * 2 - 4 ? dark : mid)).flat())
   }
   // Pauldrons: one round piece on each arm.
   const pauldron = x => s.armor && p.part([...box(x, 21 + bob, 4, 2, (u, v) => u < 2 && !v ? l : m), ...box(x, 23 + bob, 4, 1, s.armor.trim)])
+  // An end hanging down from the knot; its tip swings from side to side.
+  const loose = (x, y, long, late = 0) => Array.from({ length: long }, (_, k) => {
+    const swing = Math.round((walking ? Math.sin((n - late) * Math.PI / 3 - k * .6) * 1.3 : sway * .8) * k / long)
+    return box(x + swing, y + bob + k, 2, 1, u => k === long - 1 ? scarf.c : u ? scarf.b : scarf.a)
+  }).flat()
   const wrap = () => {
     if (!scarf || s.armor) return
-    if (view === 'back') p.part([...box(-5, 20 + bob, 10, 2, (x, y) => y ? scarf.b : scarf.a), ...box(1 + (sway > 1), 22 + bob, 2, 4, (x, y) => y === 3 ? scarf.c : scarf.a), ...box(-2 + (sway > 0), 22 + bob, 2, 3, (x, y) => y === 2 ? scarf.c : scarf.b)])
+    if (view === 'back') { p.part(box(-5, 20 + bob, 10, 2, (x, y) => y ? scarf.b : scarf.a)); p.part(loose(1, 22, 5)); p.part(loose(-3, 22, 4, 1)) }
     else {
       const cells = box(view === 'side' ? -4 : -5, 21 + bob, view === 'side' ? 8 : 10, 2, (x, y) => y ? scarf.b : x < 5 ? scarf.c : scarf.a).filter(([x, y]) => y > top + 12 || !onChin(s, view, x))
       p.part(cells, null); rim(p, cells)
-      if (view === 'front') p.part(box(2, 23 + bob, 2, 3, (x, y) => y === 2 ? scarf.c : x ? scarf.b : scarf.a), s.line)
+      if (view === 'front') p.part(loose(1, 23, 4), s.line)
     }
   }
-  // From the side the scarf's tail flutters behind, higher when walking.
+  // The scarf's loose end, from the side: standing it hangs down the back and stirs a little, walking
+  // it trails behind and a wave runs along it, larger towards the tip.
   const tail = () => {
     if (!scarf || s.armor || view !== 'side') return
-    const cells = []
-    for (let k = 0; k < (walking ? 6 : 4); k++) { const y = 21 + bob + (walking ? Math.round(Math.sin((k + sway) * 1.1) * .8) : k >> 1); cells.push([-5 - k, y, k > 3 || !walking && k === 3 ? scarf.c : scarf.a], [-5 - k, y + 1, scarf.b]) }
+    const cells = [], y0 = 21 + bob
+    if (walking) for (let k = 0; k < 7; k++) {
+      const y = y0 + Math.round(k * .55 + Math.sin(k * .95 - n * Math.PI / 3) * Math.min(1.6, k * .4))
+      cells.push([-5 - k, y, k === 6 ? scarf.c : scarf.a], [-5 - k, y + 1, k === 6 ? scarf.c : scarf.b])
+    } else for (let k = 0; k < 6; k++) {
+      const x = -5 - (k > 0) - (k > 3 && sway ? 1 : 0)
+      cells.push([x, y0 + k, k === 5 ? scarf.c : scarf.a], [x + 1, y0 + k, k === 5 ? scarf.c : scarf.b])
+    }
     p.part(cells)
   }
+  bitsOf(p, s, view, top, false, sway - 1, walking)
   if (view === 'side') {
     const near = -step, far = step
     leg(p, s, -1 + far, 0, far * 2, 3, true)
     arm(p, s, [1, 22 + bob], hand('left'), true)
     leg(p, s, -2 + near, lifted && walking ? 1 : 0, near * 2)
-    tail(); body(6); skirt()
-    head(p, s, view, top); wrap()
-    arm(p, s, [-1, 22 + bob], hand('right')); pauldron(-3)
+    tail(); body(6); skirt(); gown()
+    head(p, s, view, top, air); wrap()
+    arm(p, s, [-1, 22 + bob], hand('right')); mantle(); pauldron(-3)
   } else {
-    leg(p, s, -4, step > 0 && lifted ? 1 : 0, 0); leg(p, s, 1, step < 0 && lifted ? 1 : 0, 0)
+    leg(p, s, -3, step > 0 && lifted ? 1 : 0, 0); leg(p, s, 1, step < 0 && lifted ? 1 : 0, 0)
     const [a, b] = view === 'front' ? ['right', 'left'] : ['left', 'right']
-    body(8)
-    arm(p, s, [-6, 22 + bob], hand(a)); arm(p, s, [4, 22 + bob], hand(b))
-    skirt(); pauldron(-8); pauldron(4)
+    body(6)
+    arm(p, s, [-5, 22 + bob], hand(a)); arm(p, s, [3, 22 + bob], hand(b))
+    skirt(); gown(); mantle(); pauldron(-7); pauldron(3)
     if (view === 'back') wrap()
-    head(p, s, view, top)
+    head(p, s, view, top, air)
     if (view === 'front') {
       wrap()
       // A hand swung to the front covers the scarf.
-      for (const who of [a, b]) for (const [x, y, c] of box(...hand(who), 2, 2, (u, v) => shade(s.armor ? s.top[2] : s.skin, v ? -.14 : 0))) p.set(x, y, c)
+      for (const who of [a, b]) for (const [x, y, c] of box(...hand(who), 2, 2, (u, v) => shade(s.armor || s.metal ? s.top[2] : s.skin, v ? -.14 : 0))) p.set(x, y, c)
     }
   }
+  bitsOf(p, s, view, top, true, sway - 1, walking)
   return p
 }
 
@@ -275,8 +343,8 @@ function frame(spec, direction, walking, n) {
    bottom:[dark,light], boot, belt, accent, scarf, skirt, armor:{trim,plume}, bare }. */
 function eachPixel(s, dot) {
   for (const walking of [false, true]) for (const direction of [RIGHT, UP, DOWN]) for (let n = 0; n < 6; n++) {
-    const { dots } = frame(s, direction, walking, n), y0 = walking ? 32 : 0, x0 = (direction * 6 + n) * 24 + 12, left = (LEFT * 6 + n) * 24 + 11
-    for (let y = 0; y < 32; y++) for (let x = -12; x < 12; x++) {
+    const { dots } = frame(s, direction, walking, n), y0 = walking ? 32 : 0, x0 = (direction * 6 + n) * CELL + CELL / 2, left = (LEFT * 6 + n) * CELL + CELL / 2 - 1
+    for (let y = 0; y < 32; y++) for (let x = -CELL / 2; x < CELL / 2; x++) {
       const c = dots[at(x, y)]
       if (!c) continue
       dot(x0 + x, y0 + y, c)
@@ -287,29 +355,29 @@ function eachPixel(s, dot) {
 export function paintTrainer(g, s) {
   eachPixel(s, (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1) })
 }
-// The same as RGBA bytes of 576 x 64: a sheet has some 13,000 pixels, and as many fillRect calls
+// The same as RGBA bytes of SHEET x 64: a sheet has some 13,000 pixels, and as many fillRect calls
 // take 10-20 ms.
 export function trainerPixels(s) {
-  const bytes = new Uint8ClampedArray(576 * 64 * 4), known = new Map()
+  const bytes = new Uint8ClampedArray(SHEET * 64 * 4), known = new Map()
   eachPixel(s, (x, y, c) => {
     let rgb = known.get(c)
     if (!rgb) known.set(c, rgb = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)))
-    const o = (y * 576 + x) * 4
+    const o = (y * SHEET + x) * 4
     bytes[o] = rgb[0]; bytes[o + 1] = rgb[1]; bytes[o + 2] = rgb[2]; bytes[o + 3] = 255
   })
   return bytes
 }
 // A finished sheet, hat included.
 export function paintSheet(g, spec) {
-  g.putImageData(new ImageData(trainerPixels(spec), 576, 64), 0, 0)
+  g.putImageData(new ImageData(trainerPixels(spec), SHEET, 64), 0, 0)
   if (!spec.hat || spec.armor) return
   // Hats bob with the head: frames 1 and 4 (walking) or 2 and 3 (standing) are one pixel up.
   for (let row = 0; row < 2; row++)
     for (let col = 0; col < 24; col++) {
       const n = col % 6, up = row ? n % 3 === 1 : n === 2 || n === 3
       g.save()
-      g.beginPath(); g.rect(col * 24, row * 32, 24, 32); g.clip()
-      g.translate(col * 24 + 12, row * 32 + 6 - up)
+      g.beginPath(); g.rect(col * CELL, row * 32, CELL, 32); g.clip()
+      g.translate(col * CELL + CELL / 2, row * 32 + 6 - up)
       drawHat(g, spec.hat, Math.floor(col / 6))
       g.restore()
     }

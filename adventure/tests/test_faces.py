@@ -6,19 +6,20 @@ from pathlib import Path
 
 WEB = Path(__file__).resolve().parents[1] / 'web'
 SCRIPT = '''
-import { PEOPLE, FACES, lookOf, trainerPixels } from '%s/trainer_art.js'
+import { CELL, SHEET, PEOPLE, FACES, lookOf, trainerPixels } from '%s/trainer_art.js'
 const RIGHT = 0, DOWN = 18
 const draw = spec => {
   const bytes = trainerPixels(spec), skin = [1, 3, 5].map(i => parseInt(spec.skin.slice(i, i + 2), 16))
   // First and last pixel of skin, lit or shaded, in rows 16-21; the hands are lower.
   const rows = col => Array.from({ length: 6 }, (_, k) => {
     const y = 16 + k, xs = []
-    for (let x = 0; x < 24; x++) { const o = (y * 576 + col * 24 + x) * 4; if (skin.every((v, i) => bytes[o + i] === v) || skin.every((v, i) => bytes[o + i] === Math.round(v * .84))) xs.push(x) }
+    for (let x = 0; x < CELL; x++) { const o = (y * SHEET + col * CELL + x) * 4; if (skin.every((v, i) => bytes[o + i] === v) || skin.every((v, i) => bytes[o + i] === Math.round(v * .84))) xs.push(x) }
     return xs.length ? [xs[0], xs.at(-1)] : null
   })
   return { style: spec.style, hat: spec.hat, face: spec.face, front: rows(DOWN), side: rows(RIGHT) }
 }
-const people = PEOPLE.map((_, n) => draw(lookOf(n)))
+// With short hair, since locks may hang over the face.
+const people = PEOPLE.map((who, n) => ({ ...draw({ ...lookOf(n), style: 'neat' }), style: who.style }))
 // The same person with each shape.
 const shapes = Object.keys(FACES).map(face => draw({ ...lookOf(0), face }))
 console.log(JSON.stringify({ people, shapes }))

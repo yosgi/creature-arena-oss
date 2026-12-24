@@ -254,7 +254,7 @@ function padMenu(root, p) {
     return beep(640, 0.04, 0, 0.04)
   }
   if (inFieldMenu==='team' && (e.x || e.y) && field.crewShortcut(e.x ? 'x' : 'y')) return beep(640, 0.04, 0, 0.04)
-  if (inFieldMenu==='wardrobe' && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
+  if (dlg && $('wardrobeLeft') && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
   padBadges(false)
   const k = pad.keyName
   // No help line at the bottom of panels either: the keys are on their buttons.

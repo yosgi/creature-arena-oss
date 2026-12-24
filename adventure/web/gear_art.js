@@ -1,9 +1,12 @@
-// Pixel art for gear: swords, wands, shields, wings, capes, headgear. Shared by characters (art.js)
+// Places gear on people: swords, wands, shields, wings, capes, headgear (pictures in gear_items.js), and draws the hats. Shared by characters (art.js)
 // and the icons of shop and wardrobe (shop.js). One cell is one pixel of the character sheet, (0,0)
 // the point between the feet, up is negative. Hand positions come from HANDS, so weapons swing with
 // the arms. The sword stays in the right hand and the shield in the left in every direction: facing
 // the camera both are in front, sword on the left of the picture; from behind the shield is mostly
 // hidden; facing right the sword is on the near side, facing left the shield is.
+import { ART, BEHIND, CAPES, HEADS, HEADS_SIDE, LIGHT_HEADS, ON_FACE, PACKS, TWO_SIDED, WINGS, grid, outline, paint } from './gear_items.js'
+
+export { LIGHT_HEADS }
 const RIGHT = 0, UP = 1, LEFT = 2, DOWN = 3
 
 // Hand positions per frame (top left of a 2x2 cell in the 16x32 sheet): [6 idle frames, 6 walk
@@ -12,10 +15,10 @@ const RIGHT = 0, UP = 1, LEFT = 2, DOWN = 3
 const HANDS = {
   near: [[[7, 26], [7, 26], [7, 26], [7, 25], [7, 26], [7, 26]], [[6, 26], [6, 25], [7, 26], [9, 25], [9, 24], [7, 26]]],
   far: [[[10, 25], [10, 25], [10, 25], [10, 24], [10, 25], [10, 25]], [[12, 25], [12, 23], [11, 25], [9, 25], [9, 24], [10, 25]]],
-  frontL: [[[1, 25], [1, 25], [1, 25], [1, 24], [1, 25], [1, 25]], [[2, 24], [3, 26], [3, 24], [1, 23], [1, 23], [1, 24]]],
-  frontR: [[[13, 25], [13, 25], [13, 25], [13, 24], [13, 25], [13, 25]], [[13, 23], [13, 23], [13, 24], [12, 24], [11, 26], [11, 24]]],
-  backL: [[[1, 25], [1, 25], [1, 25], [1, 24], [1, 25], [1, 25]], [[1, 24], [1, 23], [1, 25], [1, 22], [1, 21], [1, 23]]],
-  backR: [[[13, 25], [13, 25], [13, 25], [13, 24], [13, 25], [13, 25]], [[14, 22], [14, 21], [13, 23], [13, 24], [13, 23], [13, 25]]],
+  frontL: [[[2, 25], [2, 25], [2, 25], [2, 24], [2, 25], [2, 25]], [[3, 24], [4, 26], [4, 24], [2, 23], [2, 23], [2, 24]]],
+  frontR: [[[12, 25], [12, 25], [12, 25], [12, 24], [12, 25], [12, 25]], [[12, 23], [12, 23], [12, 24], [11, 24], [10, 26], [10, 24]]],
+  backL: [[[2, 25], [2, 25], [2, 25], [2, 24], [2, 25], [2, 25]], [[2, 24], [2, 23], [2, 25], [2, 22], [2, 21], [2, 23]]],
+  backR: [[[12, 25], [12, 25], [12, 25], [12, 24], [12, 25], [12, 25]], [[13, 22], [13, 21], [12, 23], [12, 24], [12, 23], [12, 25]]],
 }
 export function handAt(direction, walking, frame, hand) {
   const key = direction === DOWN ? (hand === 'right' ? 'frontL' : 'frontR') : direction === UP ? (hand === 'right' ? 'backR' : 'backL')
@@ -23,61 +26,6 @@ export function handAt(direction, walking, frame, hand) {
   return HANDS[key][walking ? 1 : 0][frame]
 }
 
-const grid = (rows, x0 = 0, y0 = 0) => rows.flatMap((row, y) => [...row].flatMap((n, x) => n === '.' ? [] : [[x + x0, y + y0, n]]))
-// A dark outline like the characters', readable on grass and snow alike.
-function outline(cells, ink) {
-  const have = new Set(cells.map(([x, y]) => x + ',' + y)), edge = new Map()
-  for (const [x, y] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const k = (x + i) + ',' + (y + j)
-    if (!have.has(k)) edge.set(k, [x + i, y + j, ink])
-  }
-  return [...edge.values(), ...cells]
-}
-const paint = (cells, colors) => cells.map(([x, y, n]) => [x, y, colors[n] || n])
-
-// ---- Swords ----
-// Broad blade, large guard, a gem on the pommel, grip in (0..1, 0..1). steep stands up and leans
-// outwards (front and back views); otherwise it points 45 degrees forward and up (side views).
-function sword({ length, white, light, mid, dark, guard, gem, grip, ink }, steep = true) {
-  const cells = [], lean = steep ? .5 : 1, at = n => Math.floor(n * lean)
-  for (let n = 0; n < length; n++) {
-    const x = at(n + 2), y = -3 - n, left = length - n, wide = Math.min(4, left)
-    const tones = [light, white, mid, dark]
-    for (let k = 4 - wide; k < 4; k++) cells.push([x - 1 + k, y, left <= 2 ? white : tones[k]])
-  }
-  // A shallow groove along the blade.
-  for (let n = 1; n < length - 4; n++) cells.push([at(n + 2) + 1, -3 - n, dark])
-  if (steep) for (let t = -3; t <= 4; t++) cells.push([t, -2, t < 0 ? guard[1] : guard[0]], [t, -1, t === 0 || t === 1 ? gem : guard[2]])
-  else for (let t = -3; t <= 3; t++) cells.push([1 + t, -1 + t, t < 0 ? guard[1] : guard[0]], [2 + t, -1 + t, t === 0 ? gem : guard[2]])
-  if (steep) cells.push([-3, -3, guard[1]], [4, -3, guard[0]])
-  const d = steep ? 0 : 1
-  for (let n = 0; n < 3; n++) cells.push([-n * d, n, grip[n & 1]], [1 - n * d, n, grip[n & 1 ^ 1]])
-  cells.push([-2 * d, 3, gem], [1 - 2 * d, 3, guard[2]])
-  return outline([...new Map(cells.map(c => [c[0] + ',' + c[1], c])).values()], ink)
-}
-const SWORDS = {
-  __proto__: null,
-  silver_sword: { length: 14, white: '#ffffff', light: '#d5ecfa', mid: '#a5c9e6', dark: '#6f96c4', guard: ['#f0b13c', '#ffe48a', '#b9742a'], gem: '#e8405a', grip: ['#8a4b43', '#5c2f34'], ink: '#26283f' },
-}
-// ---- Wands ----
-// The head is a star or a crescent.
-function wand(head, colors, shaft, ink) {
-  const cells = []
-  for (let n = -2; n < 7; n++) { const x = n < 0 ? 0 : n >> 1, y = -n - 1; cells.push([x, y + 1, shaft[n & 1 ? 1 : 0]]) }
-  cells.push([-1, 3, colors[1]], [0, 3, colors[2]])
-  return outline([...cells, ...paint(grid(head, 1, -13), colors)], ink)
-}
-const STAR = ['...1...', '..121..', '1112333', '.12223.', '..223..', '.12.23.', '.3...3.']
-
-const ART = {
-  __proto__: null,
-  silver_sword: () => sword(SWORDS.silver_sword),
-  star_wand: () => wand(STAR, ['', '#fff6bd', '#ffd84f', '#eda12c'], ['#ffd6ee', '#dd8cc4'], '#6b3a63'),
-  round_shield: () => outline(paint(grid(['..111..', '.15251.', '1523251', '1234321', '1623261', '.16261.', '..111..'], -3, -3),
-    ['', '#aab4bd', '#a9743f', '#737f8c', '#f1f5f6', '#d9a566', '#8b5a31']), '#37241d'),
-  crest_shield: () => outline(paint(grid(['1111115', '1325441', '1225461', '1225441', '1555551', '1445221', '.14522.', '..155..'], -3, -4),
-    ['', '#f0c154', '#3b74c4', '#7db4f2', '#f4f7fb', '#c98a2b', '#dc4d57']), '#24294a'),
-}
 // The back of a shield, seen from behind or across the body: boards, iron rim, arm strap.
 const inside = cells => {
   const ink = cells[0][2], body = cells.filter(c => c[2] !== ink), have = new Set(body.map(([x, y]) => x + ',' + y))
@@ -89,21 +37,7 @@ const inside = cells => {
 }
 
 // ---- Wings ----
-// Only the right one, spreading right; the left is mirrored. flap 0-2: tips up, level, down.
-const WINGS = {
-  __proto__: null,
-  angel_wings: { ink: '#5f7698', colors: ['', '#ffffff', '#e4eff8', '#a9c4dd', '#ffe6a8'], rows: [
-    '...........1111.', '........11111111', '.....11111111111', '...1111111111112', '.111111111111112', '1111113111311132',
-    '4111132113211322', '4411322132213222', '.443221322132223', '..33221322132223', '....321322132223', '......1322132223',
-    '.......332132223', '.........3322223', '...........32223', '............333.'] },
-  fairy_wings: { ink: '#6a4590', colors: ['', '#d778df', '#f7b8f1', '#a9dcfb', '#fff6c4', '#6fb7ec', '#dcf6ff'], rows: [
-    '........11111...', '......112222211.', '....11222332221.', '...1122334433221', '..11223344433221', '.112223344332221', '.11222233332221.', '1122222222221...',
-    '.115555511111...', '..15566655511...', '...1566446651...', '...1566446651...', '....156666551...', '.....1555551....', '......11111.....'] },
-  bat_wings: { ink: '#221433', colors: ['', '#c79be6', '#8253a6', '#5c3a7c'], rows: [
-    '............11..', '..........11221.', '........1122221.', '......112212221.', '....11222122221.', '..11222212222212',
-    '1122222122222212', '2222221222222213', '3222221222222213', '.332221222222213', '...3321322223213', '.....31.3223.313',
-    '......1..33...13', '...............3'] },
-}
+// flap 0-2: tips up, level, down.
 function wing(key, flap) {
   const { ink, colors, rows } = WINGS[key]
   const cells = grid(rows).map(([x, y, n]) => [x, y + Math.round((flap - 1) * x * .16), n])
@@ -113,9 +47,8 @@ function wing(key, flap) {
 // ---- Capes ----
 // sway 0-2 moves the hem. view: front shows what is visible behind the body, back the whole cape,
 // side the part trailing behind.
-const CAPE = ['#5a1f30', '#96293f', '#c63f52', '#ec7279', '#f3c65c']
-function cape(view, sway) {
-  const cells = [], s = sway - 1
+function cape(key, view, sway) {
+  const CAPE = CAPES[key], cells = [], s = sway - 1
   if (view === 'side') {
     // Facing right, the cape spreads down and back from the shoulders and lifts at the hem while
     // walking.
@@ -133,20 +66,11 @@ function cape(view, sway) {
       }
     }
   }
+  if (CAPE[5]) for (const cell of cells) if ((cell[0] * 5 + cell[1] * 3 + 60) % 17 === 0 && cell[2] !== CAPE[4]) cell[2] = CAPE[5]
   return outline(cells, CAPE[0])
 }
-const clasp = () => outline([[-6, -9, CAPE[2]], [-5, -9, CAPE[3]], [-4, -9, CAPE[2]], [-3, -9, CAPE[3]], [-2, -9, CAPE[2]], [1, -9, CAPE[2]], [2, -9, CAPE[3]], [3, -9, CAPE[2]], [4, -9, CAPE[3]], [5, -9, CAPE[2]], [-1, -9, '#ffe9a0'], [0, -9, '#e0a030'], [-1, -8, '#e0a030'], [0, -8, '#a86c22']], CAPE[0]).filter(([, y]) => y > -10)
-
-// ---- Headgear ----
-// (0,0) is the middle of the top row of the head.
-const HEADS = {
-  __proto__: null,
-  gold_crown: () => outline(paint(grid(['3..1..3', '1.121.1', '1121211', '2242422', '3333333'], -4, -4), ['', '#fff0a8', '#ffcf4e', '#d18f2b', '#ec4f69']), '#7a4a1f'),
-  flower_crown: () => [...paint(grid(['..11..22..11..', '.1331.24.1331.', '51111522511115', '.5.55.55.55.5.'], -7, -1), ['', '#ff9cc0', '#ffd257', '#fff3a8', '#fff8d8', '#4f8f57'])],
-  maple_crown: () => outline(paint(grid(['......1......', '..1..121..1..', '.121132311121', '..1231113321.', '...44444444..'], -7, -4), ['', '#f0683c', '#ffb14c', '#ffe08a', '#a5672f']), '#7a2a22'),
-  // Glasses are placed by the eyes: (0,0) is the middle, two rows above them.
-  heart_glasses: () => paint(grid(['.11.11.11.11.', '1321221321221', '1222221222221', '.12221.12221.', '..121...121..'], -7), ['', '#a82f5c', '#ff8fb4', '#ffffff']),
-}
+const clasp = key => clasped(CAPES[key])
+const clasped = CAPE => outline([[-6, -9, CAPE[2]], [-5, -9, CAPE[3]], [-4, -9, CAPE[2]], [-3, -9, CAPE[3]], [-2, -9, CAPE[2]], [1, -9, CAPE[2]], [2, -9, CAPE[3]], [3, -9, CAPE[2]], [4, -9, CAPE[3]], [5, -9, CAPE[2]], [-1, -9, '#ffe9a0'], [0, -9, '#e0a030'], [-1, -8, '#e0a030'], [0, -8, '#a86c22']], CAPE[0]).filter(([, y]) => y > -10)
 
 // ---- Drawing to a canvas ----
 const stamps = new Map()
@@ -167,9 +91,8 @@ const turned = {
   left: cells => cells.map(([x, y, c]) => [1 - x, y, c]),        // tip pointing up and left
   slung: cells => cells.map(([x, y, c]) => [1 - x, 1 - y, c]),   // on the back, hilt up and right
 }
-// Wand held sideways: level, head forward.
-const tilted = cells => cells.map(([x, y, c]) => [1 - y, 1 - x, c])
-const held = (key, how) => stamp(key + ':' + how, () => how === 'ahead' ? SWORDS[key] ? sword(SWORDS[key], false) : tilted(ART[key]()) : turned[how](ART[key]()))
+const held = (key, how) => stamp(key + ':' + how, () => how === 'ahead' ? ART[key](true) : turned[how](ART[key]()))
+const pack = (key, view) => stamp(key + ':' + view, () => { const { ink, colors, [view]: [rows, x, y] } = PACKS[key]; return outline(paint(grid(rows, x, y), colors), ink) })
 
 /* Draw one layer of gear. The origin of g is between the feet, already mirrored for left-facing
    characters. a is { hand, offhand, back, head }. stow puts sword and shield on the back (riding,
@@ -180,9 +103,13 @@ export function drawGear(g, a, { direction, layer, walking, frame, time = 0, hea
   // Capes and wings move with the steps, slowly while standing.
   const beat = walking ? [0, 1, 2, 2, 1, 0][frame] : [1, 1, 2, 1, 1, 0][Math.floor(time * 2.2) % 6]
   const behind = front === (direction === UP)      // back items are in front when seen from behind
-  if (a.back === 'red_cape') {
-    if (behind) put(g, stamp('cape:' + (side ? 'side' : direction === UP ? 'back' : 'front') + beat, () => cape(side ? 'side' : direction === UP ? 'back' : 'front', beat)), 0, bob)
-    if (front && direction === DOWN) put(g, stamp('clasp', clasp), 0, bob)
+  const view = side ? 'side' : direction === UP ? 'back' : 'front'
+  if (CAPES[a.back]) {
+    if (behind) put(g, stamp(a.back + ':' + view + beat, () => cape(a.back, view, beat)), 0, bob)
+    if (front && direction === DOWN) put(g, stamp('clasp:' + a.back, () => clasp(a.back)), 0, bob)
+  } else if (PACKS[a.back]) {
+    // Straps and arrows show over the shoulders from the front.
+    if (view === 'front' ? front === (a.back === 'bear_pack') : behind) put(g, pack(a.back, view), 0, bob)
   } else if (WINGS[a.back] && behind) {
     const s = stamp(a.back + beat, () => wing(a.back, beat)), y = (direction === UP ? -21 : side ? -22 : -24) + bob
     for (const dir of side ? [-1] : [-1, 1]) { g.save(); g.scale(dir, 1); put(g, s, side ? 4 : direction === UP ? 2 : 5, y); g.restore() }
@@ -198,35 +125,37 @@ export function drawGear(g, a, { direction, layer, walking, frame, time = 0, hea
     if (ART[a.offhand] && front === (direction === DOWN || direction === LEFT)) {
       const [x, y] = at('left')
       if (front) put(g, stamp(a.offhand, ART[a.offhand]), x + 1, y)
-      else put(g, stamp(a.offhand + ':in', () => inside(ART[a.offhand]())), direction === UP ? x - 1 : x + 3, y)
+      else put(g, TWO_SIDED.has(a.offhand) ? stamp(a.offhand, ART[a.offhand]) : stamp(a.offhand + ':in', () => inside(ART[a.offhand]())), direction === UP ? x - 1 : x + 3, y)
     }
-    if (ART[a.hand] && front === (direction !== LEFT)) {
-      const [x, y] = at('right')
-      put(g, held(a.hand, side ? 'ahead' : direction === DOWN ? 'left' : 'up'), x, y)
+    if (ART[a.hand] && (BEHIND.has(a.hand) ? !front : front === (direction !== LEFT))) {
+      const [x, y] = at('right'), how = side ? 'ahead' : direction === DOWN ? 'left' : 'up'
+      put(g, held(a.hand, how), x, y)
       if (front) fist?.(x, y)
-      shine(g, a.hand, side ? 'ahead' : direction === DOWN ? 'left' : 'up', x, y, time)
+      shine(g, a.hand, how, x, y, time)
     }
   }
-  if (front && HEADS[a.head] && !(a.head === 'heart_glasses' && direction === UP)) {
-    if (a.head === 'heart_glasses' && side) {
-      // From the side only the near lens shows, with the temple running back.
-      put(g, stamp('glasses:side', () => paint(grid(['.....11.11.', '....1321221', '11111222221', '.....12221.', '......121..'], -4), ['', '#a82f5c', '#ff8fb4', '#ffffff'])), 0, -18 + bob)
-    } else put(g, stamp(a.head, HEADS[a.head]), 0, a.head === 'heart_glasses' ? -18 + bob : headY)
+  if (front && HEADS[a.head] && !(ON_FACE[a.head] && direction === UP)) {
+    const art = side && HEADS_SIDE[a.head] || HEADS[a.head]
+    put(g, stamp(a.head + (art === HEADS[a.head] ? '' : ':side'), art), 0, ON_FACE[a.head] ? ON_FACE[a.head] + bob : headY)
   }
 }
-// Every few seconds a glint runs up the silver sword; wand heads twinkle.
+// Every few seconds a glint runs up a blade; wand and staff heads twinkle.
+const BLADES = { __proto__: null, silver_sword: 23, flame_sword: 26, shadow_dagger: 14 }
+const TWINKLES = { __proto__: null, star_wand: [[3, -8], [9, -5], [8, -10], [4, -3]], crystal_staff: [[6, -12], [10, -8], [9, -13], [5, -7]] }
 function shine(g, key, how, x, y, time) {
   if (!time) return
-  const flip = ([u, v]) => how === 'ahead' ? [1 - v, 1 - u] : turned[how]([[u, v]])[0]
-  const dot = (u, v, col) => { const [i, j] = flip([u, v]); g.fillStyle = col; g.fillRect(x + i, y + j, 1, 1) }
-  if (key === 'silver_sword') {
-    const n = Math.floor((time % 3.2) * 18), lean = how === 'ahead' ? 1 : .5, spot = (u, v, col) => { const i = how === 'left' ? 1 - u : u; g.fillStyle = col; g.fillRect(x + i, y + v, 1, 1) }
-    const at = k => Math.floor((k + 2) * lean)
-    if (n < 11) for (const k of [-1, 0, 1, 2]) spot(at(n) + k, -3 - n, '#ffffff')
-    else if (n < 15) { const u = at(13) + 2; for (const [i, j] of [[0, -2], [0, 2], [-2, 0], [2, 0], [0, -1], [0, 1], [-1, 0], [1, 0]]) spot(u + i, -16 + j, '#f2fbff') }
-  } else if (key.endsWith('_wand')) {
-    const n = Math.floor(time * 2) % 6, spot = [[0, -13], [8, -10], [7, -14], [1, -9]][n]
-    if (spot) { const [u, v] = spot, col = '#fff3a6'; dot(u, v, '#ffffff'); if ((time * 4 | 0) & 1) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(u + i, v + j, col) }
+  // Points are given on the 45 degree picture; level ones turn along.
+  const ahead = how === 'ahead'
+  const dot = (u, v, col) => { const [i, j] = ahead ? [Math.round((u - v) * Math.SQRT1_2), Math.round((u + v) * Math.SQRT1_2)] : turned[how]([[u, v]])[0]; g.fillStyle = col; g.fillRect(x + i, y + j, 1, 1) }
+  const cross = (u, v, col, reach = 1) => { for (let n = 1; n <= reach; n++) for (const [i, j] of [[n, 0], [-n, 0], [0, n], [0, -n]]) dot(u + i, v + j, col) }
+  const tip = BLADES[key]
+  if (tip) {
+    const n = Math.floor((time % 3.2) * 26), end = tip >> 1
+    if (n + 6 < tip) { for (let across = -2; across <= 2; across++) if (!((n + 4 + across) % 2)) dot((n + 4 + across) / 2, -(n + 4 - across) / 2, '#ffffff') }
+    else if (n < tip + 6) cross(end, -end, '#f2fbff', 2)
+  } else if (TWINKLES[key]) {
+    const spot = TWINKLES[key][Math.floor(time * 2) % 6]
+    if (spot) { dot(...spot, '#ffffff'); if ((time * 4 | 0) & 1) cross(...spot, key === 'star_wand' ? '#fff3a6' : '#c8f4ff') }
   }
 }
 
@@ -237,7 +166,8 @@ export function gearIcon(key) {
   if (icons.has(key)) return icons.get(key)
   let cells = ART[key] ? ART[key]() : HEADS[key] ? HEADS[key]() : null
   if (WINGS[key]) { const right = wing(key, 1).map(([x, y, c]) => [x + 1, y, c]); cells = [...right, ...right.map(([x, y, c]) => [-1 - x, y, c])] }
-  if (key === 'red_cape') cells = [...cape('back', 1), ...clasp().map(([x, y, c]) => [x, y - 1, c])]
+  if (PACKS[key]) cells = outline(paint(grid(PACKS[key].back[0]), PACKS[key].colors), PACKS[key].ink)
+  if (CAPES[key]) cells = [...cape(key, 'back', 1), ...clasp(key).map(([x, y, c]) => [x, y - 1, c])]
   if (!cells) return ''
   const xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), x0 = Math.min(...xs), y0 = Math.min(...ys)
   const w = Math.max(...xs) - x0 + 1, h = Math.max(...ys) - y0 + 1, k = 23 / Math.max(w, h)
@@ -341,6 +271,17 @@ export function drawHat(g, style, direction) {
     )
     for (const x of side ? [-4] : [-9, 5])
       paint(x, 6, ['.11.', '1331', '1431', '1221', '.11.'], ['#c37232', '#ffb02e', '#fff281'])
+  } else if (style === 'goggles') {
+    // Pushed up on the forehead, with the strap around the head.
+    paint(side ? -8 : -8, 5, [back ? '2222222222222222' : side ? '2222222222......' : '22............22'], ['#e8c27a'])
+    if (!back) paint(side ? 1 : -7, 3, side ? ['.111111', '1333331', '1354431', '1344431', '.11111.'] : ['.11111..11111.', '13333311333331', '13544322354431', '13444311344431', '.11111..11111.'], ['#7a4a38', '#f0b545', '#58c8e8', '#dff8ff'])
+  } else if (style === 'blossom') {
+    paint(back ? -8 : side ? -4 : 3, 0, ['.22.22.', '2332332', '2334332', '.24542.', '2334332', '2332332', '.22.22.'], ['#c9503f', '#ff8f6b', '#ffe08a', '#fff6d0'])
+  } else if (style === 'star_pin') {
+    if (!back) paint(side ? 0 : 1, 5, ['..2..', '.232.', '23432', '.232.', '.2.2.'], ['#d9902c', '#ffd65a', '#fff6c4'])
+  } else if (style === 'beanie') {
+    paint(-9, -5, ['.......1111.......', '......133321......', '......133221......', '....1111221111....', '...144443333331...', '..14444343433331..',
+      '.1444434343433331.', '.1434343434343431.', '122222222222222221', '125252525252525251', '122222222222222221', '.1111111111111111.'], ['#b8494a', '#f6ead2', '#e06a5c', '#d8c8a8'])
   } else if (style === 'bucket') {
     paint(-9, -2, ['....1111111111....', '...144433333331...', '...133333333331...', '..11222222222211..',
       '.1333333333333331.', '122222222222222221', '.1111111111111111.'], ['#a8770f', '#efbf2e', '#ffe680'])

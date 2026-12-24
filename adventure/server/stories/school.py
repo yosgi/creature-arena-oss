@@ -125,10 +125,10 @@ CARDS = {
         (END, TOGETHER, '和你们一起放学了。'),
         (END, STAY, '留在校舍看门，等人来玩。'),
     ]),
-    'xiaosui': dict(name='小穗', look=5, zone='mist_pines', line='风车草原的孩子，沿放学小路来找阿影玩，负责数数。', moments=[
+    'xiaosui': dict(name='小穗', look=18, zone='mist_pines', line='风车草原的孩子，沿放学小路来找阿影玩，负责数数。', moments=[
         (END, STAY, '每次都数到十，一个数也不跳。'),
     ]),
-    'doubao': dict(name='豆包', look=3, zone='mist_pines', line='小穗的弟弟，荡秋千从来不用人推。', moments=[
+    'doubao': dict(name='豆包', look=19, zone='mist_pines', line='小穗的弟弟，荡秋千从来不用人推。', moments=[
         (END, STAY, '说秋千上总有个凉凉的人和他一起坐。'),
     ]),
 }

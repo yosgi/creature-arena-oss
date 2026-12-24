@@ -1007,7 +1007,7 @@ msgstr "Not enough coins"
 msgid "购买"
 msgstr "Buy"
 
-#: web/field.js
+#: web/field.js web/shop.js
 msgid "{cost} 金币"
 msgstr "{cost} {cost|coin|coins}"
 
@@ -2364,8 +2364,8 @@ msgid "手持"
 msgstr "Hand"
 
 #: web/shop.js
-msgid "盾牌"
-msgstr "Shield"
+msgid "副手"
+msgstr "Off hand"
 
 #: web/shop.js
 msgid "背部"
@@ -2388,24 +2388,8 @@ msgid "右侧"
 msgstr "Right"
 
 #: web/shop.js
-msgid "原本的样子"
-msgstr "Your own look"
-
-#: web/shop.js
-msgid "不佩戴"
-msgstr "Nothing"
-
-#: web/shop.js
-msgid "人物搭配预览"
+msgid "人物预览"
 msgstr "Outfit preview"
-
-#: web/shop.js
-msgid "当前搭配"
-msgstr "Your outfit"
-
-#: web/shop.js
-msgid "当前装扮"
-msgstr "What you're wearing"
 
 #: web/shop.js
 msgid "向左旋转"
@@ -2414,6 +2398,30 @@ msgstr "Turn left"
 #: web/shop.js
 msgid "向右旋转"
 msgstr "Turn right"
+
+#: web/shop.js
+msgid "试穿"
+msgstr "Trying on"
+
+#: web/shop.js
+msgid "还差 {coins} 金"
+msgstr "{coins} coins short"
+
+#: web/shop.js
+msgid "在衣柜里换上"
+msgstr "Put it on in the wardrobe"
+
+#: web/shop.js
+msgid "原本的样子"
+msgstr "Your own look"
+
+#: web/shop.js
+msgid "不佩戴"
+msgstr "Nothing"
+
+#: web/shop.js
+msgid "当前装扮"
+msgstr "What you're wearing"
 
 #: web/shop.js
 msgid "旧照相馆出售服装和配饰。"

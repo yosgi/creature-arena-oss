@@ -4,7 +4,7 @@
 // anchors }. Request { id, hut: [n, state] } { id, flame }, { id, trainer: spec } or
 // { id, house: [name, w, h, rule] }: reply { id, image }, an ImageBitmap.
 import { measureSheet } from './sprite_measure.js'
-import { paintSheet } from './trainer_art.js'
+import { paintSheet, SHEET } from './trainer_art.js'
 import { recolour } from './town_houses.js'
 import * as bay from './bay_art.js'
 const load = async name => createImageBitmap(await (await fetch('./' + name + '.png')).blob())
@@ -18,7 +18,7 @@ async function work({ sheet, w, h, n, hut, flame, trainer, house }) {
   let canvas
   const pixels = (w, h) => (canvas = new OffscreenCanvas(w, h)).getContext('2d', { willReadFrequently: true })
   if (house) recolour(pixels(house[1] * 2, house[2] * 2), await (houses ||= load('world-houses')), ...house)
-  else if (trainer) paintSheet(pixels(576, 64), trainer)
+  else if (trainer) paintSheet(pixels(SHEET, 64), trainer)
   else canvas = hut ? bay.hut(await (houses ||= load('world-houses')), ...hut) : bay.flame(flame)
   const image = canvas.transferToImageBitmap()
   return [{ image }, [image]]

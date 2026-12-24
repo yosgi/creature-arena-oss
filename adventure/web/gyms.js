@@ -453,7 +453,7 @@ const tide = {
     objects.push([v, () => {
       if (k < 1) wave(art, u + 4, v + 8, t)
       mon(art, ids, spot?.form || 'wartortle', u - 30, v + (k < 1 ? 4 : 2) - hop * .6, f, 34, t, k < 1 ? 'Walk' : 'Idle', 1.3)
-      art.hero(6, u, v - hop, f, k < 1 ? null : hop ? t * 9 : null, .95)
+      art.hero(16, u, v - hop, f, k < 1 ? null : hop ? t * 9 : null, .95)
       // Listening: rings of sound at the ear.
       if (k === 1 && s.state === 'idle' && t % 5 < 1.8) for (let i = 0; i < 2; i++) { c.strokeStyle = '#ffffffb0'; c.lineWidth = 1; c.beginPath(); c.arc(u + 8, v - 20, 4 + i * 4 + t % 5 * 2, -.9, .9); c.stroke() }
       if (s.state === 'enter' && s.age > 1.5) l3(art, u - 2, v - 20, x + 2, 48)
@@ -688,7 +688,7 @@ const maple = {
     const ago = since('box' + R.z, g.last?.[0], t), shout = g.last?.[1] === 'spill' && ago < 1.4
     objects.push([top + 2, () => {
       c.save(); c.beginPath(); c.rect(15 * T, top - 24, 48, 36); c.clip()
-      art.hero(7, 15 * T + 14, top + 22 + Math.sin(t * 3) * 1.5, 0, null, .95); art.hero(11, 15 * T + 34, top + 22 + Math.sin(t * 3 + 2) * 1.5, 0, null, .95); c.restore()
+      art.hero(17, 15 * T + 14, top + 22 + Math.sin(t * 3) * 1.5, 0, null, .95); art.hero(11, 15 * T + 34, top + 22 + Math.sin(t * 3 + 2) * 1.5, 0, null, .95); c.restore()
       r(15 * T - 4, top + 12, 56, 4, '#c08a55')
       if (shout) { c.fillStyle = '#ffe07a'; c.font = 'bold 13px system-ui'; c.textAlign = 'center'; c.fillText('！', 15 * T + 24, top - 14) }
       g.menu.forEach((kind, i) => {

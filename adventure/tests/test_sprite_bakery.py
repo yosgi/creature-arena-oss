@@ -41,8 +41,8 @@ class SpriteBakeryTest(unittest.TestCase):
         self.assertEqual([0, 0, 0], node("""
           const T=await import('./trainer_art.js'),out=[]
           for(const s of [T.lookOf(0),T.lookOf(3,T.OUTFIT_LOOKS.rose_dress),T.lookOf(5,T.OUTFIT_LOOKS.knight)]){
-            const want=new Uint8ClampedArray(576*64*4)
-            T.paintTrainer({fillRect(x,y){const c=this.fillStyle;want.set([...[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),255],(y*576+x)*4)}},s)
+            const want=new Uint8ClampedArray(T.SHEET*64*4)
+            T.paintTrainer({fillRect(x,y){const c=this.fillStyle;want.set([...[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),255],(y*T.SHEET+x)*4)}},s)
             out.push(T.trainerPixels(s).reduce((n,v,i)=>n+(v!==want[i]),0))
           }
           console.log(JSON.stringify(out))"""))

@@ -176,7 +176,7 @@ function swing(A,c,ids,u,v,a,rider,t) {
   if(rider==='kid') ghost(A,c,ids,u+12,v-6,'grin',t,{scale:.75,alpha:.45,lift:4})
   line(u-8,v-44,u-9*k,y-1,'#d6c6a4',1.2);line(u+8,v-44,u+9*k,y+2,'#d6c6a4',1.2)
   if(rider==='ghost') ghost(A,c,ids,u,y+1,'laugh',t,{scale:.85*k})
-  if(rider==='kid') A.hero(3,u,y+3,0,null,.8*k)
+  if(rider==='kid') A.hero(19,u,y+3,0,null,.8*k)
   c.save();c.translate(u,y);c.rotate(.13);rect(-11*k,-1,22*k,4,INK);rect(-10*k,-.5,20*k,2.4,'#b47c4c');c.restore()
 }
 function oldTree(A,c,u,v) {
@@ -206,7 +206,7 @@ function yard(A,c,objects,S,view,pos,t,ids) {
   if(near(tx,ty)) objects.push([ty-3,()=>{
     c.save();if(pos.some(([a,b])=>Math.abs(a-tx)<34&&b<ty-3&&ty-b<98)) c.globalAlpha=.45
     oldTree(A,c,tx,ty-3);c.restore()
-    if(S.kids) A.hero(5,tx,ty+7,4,null,.82)
+    if(S.kids) A.hero(18,tx,ty+7,4,null,.82)
   }])
   if(S.stage==='stay'&&!S.busy&&near(kx,ky)) objects.push([ky,()=>{
     const pat=scene?.kind==='pat'

@@ -1,9 +1,9 @@
 // The field view only needs world.js, not the field.js interface, so render-only pages can use it.
 import * as world from './world.js'
-import { drawGear } from './gear_art.js'
+import { drawGear, LIGHT_HEADS } from './gear_art.js'
 import { bakedTrainer, baker, measured } from './sprite_bakery.js'
 import { measureSheet } from './sprite_measure.js'
-import { OUTFIT_LOOKS, PEOPLE, lookOf, paintSheet } from './trainer_art.js'
+import { CELL, SHEET, OUTFIT_LOOKS, PEOPLE, lookOf, paintSheet } from './trainer_art.js'
 const RESOLUTION = 2
 // Native pixel coordinates. Faces use the project's eight-row animation layout.
 const board = document.querySelector('#world'),
@@ -104,7 +104,7 @@ const trainerSheets = [], trainerSpecs = []
 // Finished sheets become canvases, since single rows are read back later (trainerTop).
 function addSheet(spec, image) {
   const sheet = document.createElement('canvas')
-  sheet.width = 24 * 24
+  sheet.width = SHEET
   sheet.height = 64
   const g = sheet.getContext('2d')
   if (image) g.drawImage(image, 0, 0)
@@ -118,7 +118,7 @@ function loadTrainers() {
 /* Skin, top and trouser colours, for the limbs drawn separately while riding (mounts.js). */
 export function wearColors(look) {
   const s = trainerSpecs[typeof look === 'object' ? look.id : look] || trainerSpecs[0]
-  return { skin: s.armor ? s.top[2] : s.skin, shirt: s.top[1], pants: s.skirt ? s.skirt[1] : s.bottom[1] }
+  return { skin: s.armor || s.metal ? s.top[2] : s.skin, shirt: s.bareArms ? s.skin : s.top[1], pants: s.skirt ? s.skirt[1] : s.gown && !s.gown.open ? s.gown.colors[1] : s.bottom[1] }
 }
 
 // Arriving somewhere busy needs many new houses and outfits at once, which used to stall a frame
@@ -140,8 +140,8 @@ export function dressed(look, outfit, accessories = {}) {
   const style = OUTFIT_LOOKS[outfit]
   if (!trainerSheets.length || !Number.isInteger(look) || look < 0 || look > 7) return look
   // Headgear replaces the built-in hat, or a crown would sit on a helmet. Glasses do not.
-  const own = PEOPLE[look], bare = !!accessories?.head && accessories.head !== 'heart_glasses'
-  if (!style && !(bare && own.hat)) return Object.keys(accessories || {}).length ? {id:look,accessories} : look
+  const bare = !!accessories?.head && !LIGHT_HEADS.has(accessories.head)
+  if (!style && !bare) return Object.keys(accessories || {}).length ? {id:look,accessories} : look
   const key = look + ':' + (style ? outfit : '') + (bare ? ':bare' : '')
   if (!dressedIds.has(key)) {
     if (onStage && baker()) {
@@ -180,10 +180,10 @@ const trainerHeadRows=new Map()
 const trainerTops=new Map()
 function trainerTop(id) {
   if(!trainerTops.has(id)){
-    const data=trainerSheets[id].getContext('2d').getImageData(18*24,0,24,32).data
+    const data=trainerSheets[id].getContext('2d').getImageData(18*CELL,0,CELL,32).data
     let n=0
-    while(n<24*31&&!data[n*4+3])n++
-    trainerTops.set(id,n/24|0)
+    while(n<CELL*31&&!data[n*4+3])n++
+    trainerTops.set(id,n/CELL|0)
   }
   return trainerTops.get(id)
 }
@@ -193,7 +193,7 @@ function trainerHeadRow(id,col,walking) {
     const rows=[]
     for(let row=0;row<2;row++)for(let n=0;n<24;n++){
       let top=0
-      while(top<31&&!data[4*((row*32+top)*sheet.width+n*24+12)+3])top++
+      while(top<31&&!data[4*((row*32+top)*sheet.width+n*CELL+CELL/2)+3])top++
       rows.push(top-32)
     }
     trainerHeadRows.set(id,rows)
@@ -208,21 +208,21 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1)
   if(typeof id==='object')id=id.id
   const frame = floor(phase ?? (time ? time * 4 + id * 1.5 : 0)) % framesPerDirection
   const col = direction * framesPerDirection + frame
-  const w = 24 * scale,
+  const w = CELL * scale,
     h = 32 * scale
   g.save()
   g.translate(Math.round(x*2)/2,Math.round(y*2)/2)
   g.scale(scale,scale)
   // Whether this frame lifts the body one pixel: frames 1 and 4 walking, 2 and 3 breathing.
   const bob=-Number(phase===null?frame===2||frame===3:frame%3===1)
-  const pose={walking:phase!==null,frame,time,fist:(hx,hy)=>g.drawImage(trainerSheets[id],col*24+12+hx,(phase===null?0:32)+32+hy,2,2,hx,hy,2,2)}
+  const pose={walking:phase!==null,frame,time,fist:(hx,hy)=>g.drawImage(trainerSheets[id],col*CELL+CELL/2+hx,(phase===null?0:32)+32+hy,2,2,hx,hy,2,2)}
   costumeLayer(g,costume,direction,'back',bob,pose)
   g.restore()
   g.drawImage(
     trainerSheets[id],
-    col * 24,
+    col * CELL,
     phase === null ? 0 : 32,
-    24,
+    CELL,
     32,
     Math.round(x * 2) / 2 - w / 2,
     Math.round(y * 2) / 2 - h,

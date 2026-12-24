@@ -25,7 +25,8 @@ export function keepFocus(box,redraw) {
 }
 export function menuPage() {
   const sheet=$('fieldSheet')
-  if(!sheet?.open || !$('sheetBody').querySelector('#camp, #wardrobe, #wildList, #guide, #fullMap, #prefs')) return null
+  // The clothes shop is laid out like the wardrobe but is no page of the menu.
+  if(!sheet?.open || $('sheetBody').querySelector('.boutique') || !$('sheetBody').querySelector('#camp, #wardrobe, #wildList, #guide, #fullMap, #prefs')) return null
   return sheet.querySelector('#fieldMenuTabs [aria-current="true"]')?.dataset.menuPage
 }
 export function openMenu(page='bag') {

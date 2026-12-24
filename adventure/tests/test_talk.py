@@ -89,7 +89,7 @@ class Speaker(unittest.TestCase):
 
     def test_gym_partner_is_not_the_leader(self):
         self.assertEqual([[75, 23], None], js(CAST + """
-          w.art.sprite('wild_ampharos',C(2),C(2),0,'Idle',1);w.art.hero(6,C(2)+15,C(2)-7);w.art.sprite('wild_ampharos',C(30),C(2),0,'Idle',1)
+          w.art.sprite('wild_ampharos',C(2),C(2),0,'Idle',1);w.art.hero(16,C(2)+15,C(2)-7);w.art.sprite('wild_ampharos',C(30),C(2),0,'Idle',1)
           const s={trip:{spots:[S('tide_rematch','潮汐道馆 · 复赛',2,2,{kind:'gym',form:'ampharos'}),S('afeng','站长阿枫',30,2,{kind:'gym',form:'ampharos'})]}}
           return ['海音','阿枫'].map(n=>at(n,s))"""))
 

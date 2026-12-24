@@ -100,7 +100,7 @@ LOGS = {
 CARVING = '桥柱上刻着一座小小的灯塔，下面有一行字：「过桥往北。风很大，灯还亮着吗？」'
 # Character cards (format in people.py).
 CARDS = {
-    'mubo': dict(name='木伯', look=6, zone='north_wind', line='「我自己走。」', moments=[
+    'mubo': dict(name='木伯', look=20, zone='north_wind', line='「我自己走。」', moments=[
         ('north_met', '桥断以后，每天都在桥边搓着手等。'),
         ('bridge', '拄着拐杖，一步一步自己走过了新桥。'),
         (CHOICE, GO, '把旧头巾系在了怪力胳膊上。'),

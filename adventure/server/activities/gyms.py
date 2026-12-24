@@ -263,7 +263,7 @@ class Gyms():
 # Entries for the character cards (people.py). Only what is seen in the gym; entries with the same
 # id are merged into one card.
 CARDS = {
-    'haiyin': dict(name='海音', look=6, zone=Z('tide_town'), line='「听，水要变了。」', moments=[
+    'haiyin': dict(name='海音', look=16, zone=Z('tide_town'), line='「听，水要变了。」', moments=[
         (OPEN+'tide', '水车卡住的那一声，她在台上全听见了。'),
         ('seen:tide', '胜利', '把浪花徽章放进你手心：「下回涨潮的时候，再来听听。」'),
         ('seen:tide_rematch', '胜利', '她把你赢的那天，在潮位表上又圈了一次。')]),
@@ -271,7 +271,7 @@ CARDS = {
         (OPEN+'wind', '你坐着草橇冲进草堆的时候，她笑得最大声。'),
         ('seen:wind', '胜利', '摘下一枚风铃给你：「风会记住你的。」'),
         ('seen:wind_rematch', '胜利', '风铃又挂高了一格。她说是给你下次留的。')]),
-    'asui': dict(name='阿穗', look=7, zone=Z('maple_bridge'), line='「今天的菜单，听好啦！」', moments=[
+    'asui': dict(name='阿穗', look=17, zone=Z('maple_bridge'), line='「今天的菜单，听好啦！」', moments=[
         (OPEN+'maple', '吃过你们装的便当，说「明天可以来上班」。'),
         ('seen:maple', '胜利', '和弟弟一人一边，把枫叶徽章放进你们手心。')]),
     'amai': dict(name='阿麦', look=11, zone=Z('maple_bridge'), line='「最好吃的那口，给姐姐。」', moments=[
