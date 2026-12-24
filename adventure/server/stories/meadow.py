@@ -164,8 +164,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby):
                 and dist(p['pos'], center(*HAND_AT['bread'])) < 7*24)
 
     def road_step_aside(self, i):
-        """Two places in the front row, on both sides of Snorlax's way out."""
-        self.players[i].update(pos=center(51+(i == 0), 22 if i == 0 else 25), moving=False, face=6)
+        """Two places in the front row, south of Snorlax's way out."""
+        self.players[i].update(pos=center(50+2*i, 25), moving=False, face=6)
 
     def road_holds(self, i):
         move = self.road_move
@@ -281,7 +281,13 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby):
                             reach=reach, quiet=True, mead=key))
         move = self.road_move
         if self.road_asleep():
-            offer(PUSH, *SIDE, '卡比兽', '推推看', 38)
+            if self.can_lull(i):
+                pass  # the button of the lane says "sing"; pushing would hide it
+            elif self.mead_shove[1-i]:
+                # The friend is pushing: this counts more than the talk next to it.
+                offer(PUSH, ENTRANCE, cell(self.players[i]['pos'])[1], '卡比兽', '一起推', 110)
+            else:
+                offer(PUSH, *SIDE, '卡比兽', '推推看', 38)
         elif move and move['phase'] == 'hands' and move['method'] in HAND_VERBS:
             lead = not move['seats'] or i == move['seats'][0]
             offer(HAND, *HAND_AT[move['method']], '卡比兽', HAND_VERBS[move['method']][not lead], 110)

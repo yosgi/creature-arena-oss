@@ -24,6 +24,10 @@ msgid "捡起来吹吹看"
 msgstr "Pick it up and try"
 
 #: server/stories/meadow.py
+msgid "一起推"
+msgstr "Push together"
+
+#: server/stories/meadow.py
 msgid "推推看"
 msgstr "Push it"
 

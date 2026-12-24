@@ -1,17 +1,26 @@
 """The story of the windmill meadow at every step: Snorlax in the lane, the ways to wake it, the
 flour cart, and the people of the meadow at different hours."""
-from stories.meadow_data import NAPS
+from stories.meadow_data import MEADOW, NAPS
 from stories.meadow_flour import FLOUR
 from world.regions import center
 
 
 def ready(s, x=51, y=23, hour=9, sky=None):
     """Before Snorlax was seen for the first time."""
-    s.new(s.solo)
-    s.station(0)
     f = s.f
-    f.flags.pop('road')
+    if getattr(f, 'mead_stage', None) != s.solo:
+        s.new(s.solo)
+        s.station(0)
+        f = s.f
+        f.mead_stage = s.solo
+    else:
+        # The same room again, so that the page keeps its pictures of the map.
+        f.init_road()
+        f.init_eggs()
+    for flag in [k for k in f.flags if k.startswith('mead') or k in ('road', 'road_method', 'flute')]:
+        del f.flags[flag]
     f.flags.pop('ranch_fraud', None)
+    f.life.residents[5].z, f.life.residents[5].pos = MEADOW, center(49, 24)
     f.grace = [f.now+1e6]*2
     s.at('windmill_meadow', x, y)
     s.clock(hour)
@@ -117,6 +126,8 @@ def lullaby(form='jigglypuff'):
         s.lead(form, 14)
         f.gains = [None, None]
         s.quiet()
+        # The title of the chapter and its news are over.
+        f.title_until, f.order_told = [0, 0], f.order_stage()
         f.act(0, 'site', 'road')
     return play
 

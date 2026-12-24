@@ -157,19 +157,32 @@ class Push(unittest.TestCase):
             f.act(0, 'site', 'mead_push')
             self.assertTrue(f.held(0))
             run(f, 2)
+            self.assertTrue(f.held(0))  # a friend is near and may still join in
+            run(f, 1.2)
             seen.append(f.mead_react['kind'])
             run(f, 3)
             self.assertFalse(f.held(0))
         self.assertEqual(3, len(set(seen)))
         self.assertNotIn('road', f.flags)
 
+    def test_nobody_waits_for_a_friend_far_away(self):
+        f = game()
+        f.players[0].update(pos=center(53, 23))
+        f.players[1].update(pos=center(20, 30))
+        f.act(0, 'site', 'mead_push')
+        run(f, 2)
+        self.assertIsNotNone(f.mead_react)
+
     def test_together_it_rolls_over_and_back(self):
         for solo in (False, True):
             f = game(solo)
-            for i in range(1 if solo else 2):
+            for i in range(2):
                 f.players[i].update(pos=center(53, 23+i))
-                f.act(i, 'site', 'mead_push')
-            run(f, 2.2)
+            f.act(0, 'site', 'mead_push')
+            if not solo:
+                run(f, 2)  # time to read "push together" and press
+                f.act(1, 'site', 'mead_push')
+            run(f, 1.8)
             self.assertEqual('roll', f.mead_react['kind'])
             self.assertIn('mead_pushed', f.flags)
             run(f, 3)
@@ -202,6 +215,7 @@ class Lullaby(unittest.TestCase):
         for i in (0, 1):
             f.players[i].update(pos=center(52, 23+i))
         lead(f, form)
+        self.assertNotIn('mead_push', ids(f, 0))  # it would hide the button to sing
         f.act(0, 'site', 'road')
         self.assertTrue(run(f, 3, lambda: f.egg_scene))
         return f

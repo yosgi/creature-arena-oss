@@ -65,6 +65,11 @@ class MeadowFlour:
             if self.mead_here() or any(p['region'] == MILL for p in self.players):
                 return False
             person.z, person.pos = MEADOW, center(*PACE[0])
+        if dist(person.pos, center(*PACE[0])) > 9*24 and not any(
+                p['region'] == MEADOW and dist(p['pos'], q) < 20*24 for p in self.players
+                for q in (person.pos, center(*PACE[0]))):
+            person.pos = center(*PACE[0])  # nobody saw her leave the mill
+            person.waypoints.clear()
         self.road_pace(person, dt)
         return True
 

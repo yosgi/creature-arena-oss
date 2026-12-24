@@ -1,6 +1,8 @@
 """Playing with Snorlax (stories/meadow.py): pushing it in vain while it lies in the lane, and jumping
 on its belly once it sleeps somewhere else.
 """
+from math import dist
+
 from stories.meadow_data import (ALONE_RESULTS, AWAKE, BOTH_RESULTS, CHEERS, ENTRANCE, HOP,
                                  JOURNAL, MEADOW, MUMBLES, NAPS, SHOVE, SIDE, SLIDE, WAITS_AT)
 from world.regions import center, clear
@@ -21,6 +23,11 @@ class MeadowPlay:
         """It still lies in the lane and nobody is waking it."""
         return self.tide_story['active'] and 'road' not in self.flags and self.road_move is None
 
+    def beside_lane(self, i):
+        p = self.players[i]
+        return (p['region'] == MEADOW and not self.offline[i] and not self.fights[i]
+                and dist(p['pos'], center(*SIDE)) < 5*24)
+
     def mead_react_now(self):
         return any(self.mead_shove) or bool(self.mead_react and self.now-self.mead_react['at'] < 2.6)
 
@@ -32,7 +39,7 @@ class MeadowPlay:
                 continue
             row = SIDE[1]+seat
             self.stop(seat)
-            self.players[seat].update(pos=[center(ENTRANCE, 0)[0]+4, center(0, row)[1]], face=6, moving=True)
+            self.players[seat].update(pos=[center(ENTRANCE, 0)[0]-9, center(0, row)[1]], face=6, moving=True)
             self.mead_shove[seat] = self.now+(.3 if self.solo and seat else 0)
             self.changes[seat] += 1
 
@@ -42,7 +49,9 @@ class MeadowPlay:
                 self.mead_shove[i] = None
         busy = [i for i, at in enumerate(self.mead_shove) if at is not None]
         # Both count as together when the second starts before the first gives up.
-        if busy and self.now-max(self.mead_shove[i] for i in busy) >= SHOVE:
+        # Alone it takes longer while the friend stands close enough to join in.
+        alone = len(busy) == 1 and not self.solo and self.beside_lane(1-busy[0])
+        if busy and self.now-max(self.mead_shove[i] for i in busy) >= SHOVE+alone*1.4:
             both = len(busy) == 2
             n = self.mead_pushes[both]
             self.mead_pushes[both] += 1

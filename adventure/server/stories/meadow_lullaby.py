@@ -138,6 +138,10 @@ class MeadowLullaby:
         self.mead_effect('show')
         self.mead_doze = {who: (since, self.now+2.6) for who, (since, _) in self.mead_doze.items()}
 
+    def can_lull(self, i):
+        """Whether the button of the lane begins the lullaby for this trainer."""
+        return self.egg_offer(eggs.TABLE['lullaby'], i) == 'on'
+
     # ---- Singing again beside the napping Snorlax ----
     def can_sing(self, i):
         return (self.road_napping() and SINGERS.get(self.players[i]['lead'])

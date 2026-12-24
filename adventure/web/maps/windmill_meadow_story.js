@@ -14,7 +14,7 @@ const T = 24, INK = '#253342', mix = (a, b, k) => a + (b - a) * k, frac = v => v
 const span = (v, a, b) => clamp((v - a) / (b - a), 0, 1), ease = k => k * k * (3 - 2 * k)
 const px = v => v * T + 12
 // Where it lies in the lane: middle of the picture and ground line.
-const LANE = [56.4 * T + 12, 24 * T + 19]
+const LANE = [56.7 * T + 12, 24 * T + 19]
 const NAPS = { fight: [51, 28], bread: [28, 19], flute: [54, 13], lullaby: [9, 30] }
 const CART = [51, 21], SNORE = 4
 
