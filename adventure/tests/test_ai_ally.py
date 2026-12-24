@@ -8,7 +8,6 @@ from battle.encounter import Encounter, member
 from battle.trials import active_slots
 from field.encounters import WILD_ALLY_HEALTH, WILD_ALLY_STRENGTH, wild_health
 from rooms.room import Room
-from world.regions import HOME
 
 
 class Peer:
@@ -125,6 +124,8 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
                 self.assertGreater(f.wild[self.ident]['down'], f.now)
             # Right after a battle another one together is possible.
             self.play('ok')
+            for p in f.players:
+                p['pos'] = f.wild[self.ident-1]['pos'].copy()
             self.play('challenge', self.ident-1)
             self.assertEqual(f.fights[0].seats, [0, 1], outcome)
 

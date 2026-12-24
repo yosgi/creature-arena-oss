@@ -13,7 +13,7 @@ from rooms.session import Adventure
 from world.gym_plans import PLANS
 from world.regions import (
     GATES, HOME, MAPS, OUTDOORS, REGION_IDS, REGION_INDEX, ROOMS, ROOM_POS, SITES, START, TILE,
-    TOWN, UPSTAIRS, ZONES, cell, center, clear, neighbours, outside, route, visible,
+    TOWN, UPSTAIRS, ZONES, cell, center, clear, counter_cell, neighbours, outside, route, visible,
 )
 from world.terrain import MEADOW_COLUMNS, MEADOW_ROWS
 
@@ -68,8 +68,11 @@ class FieldTest(unittest.TestCase):
                 self.assertTrue(all(cell(q) in reached for q in SITES[z]))
                 self.assertTrue(all(cell(m['pos']) in reached
                                     for m in self.field.local[z].values()))
-            else:
-                self.assertIn((gym['stage'][0], gym['stage'][1]+1) if gym else (5, 3), reached)
+            elif gym:
+                self.assertIn((gym['stage'][0], gym['stage'][1]+1), reached)
+            elif 'counter' in MAPS[z].get('room', dict(counter=None)):
+                # A room without a counter: test_rooms walks to everything in it.
+                self.assertIn(counter_cell(z), reached, REGION_IDS[z])
         # The upper floors of Sprout Biotech have no street door, but stairs from floor to floor.
         self.assertEqual(len(connected), len(MAPS))
         for rid, (down, landing) in UPSTAIRS.items():
