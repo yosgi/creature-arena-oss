@@ -56,7 +56,7 @@ class PeopleTests(unittest.TestCase):
         self.assertIn('没骗成', self.texts(f, 'axiang')[0])
         f.flags[CHOICE] = '1'
         self.assertIn('拿走了', self.texts(f, 'axiang')[0])
-        self.assertEqual(['帮我们把小豆的信捎上了晚班船。'], self.texts(f, 'qiao'))
+        self.assertEqual(['帮我们把小豆的信捎上了邮船。'], self.texts(f, 'qiao'))
         f.tide_story['choice'] = ['keep', 'give']
         self.assertEqual(2, len(self.texts(f, 'ampharos', 1)))
         f.seen[1]['tide'] = '胜利'  # a gym the friend won: both know Haiyin
