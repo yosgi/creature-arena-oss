@@ -1,7 +1,7 @@
 """The fixed order of the story from the lake on: which part must be over before the next zones open.
 
-The meadow and the ranch open in their own stories. From the lake on STAGES decides, and every way of travelling asks the same rule (Roads.gate_open): roads, boats,
-shortcuts, signposts, flying and mounts at sea. docs/story_script.md tells the story in this order.
+The meadow and the ranch open in their own stories. From the lake on STAGES decides, and
+every way of travelling asks the same rule (Roads.gate_open): roads, boats, shortcuts, signposts, flying and mounts at sea. docs/story_script.md tells the story in this order.
 
 Saves from before this order keep every stage they already set foot in, so nobody is shut out of a
 place or left between two closed roads.
@@ -39,6 +39,9 @@ class StoryOrder:
     def init_order(self):
         self.order_told = None  # number of stages the two have heard about, None before the first look
 
+    def load_order(self, value):
+        self.order_told = value if type(value) is int and 0 <= value <= len(STAGES) else None
+
     def order_badge(self, gym):
         return any(row.get(gym) == '胜利' for row in self.seen[:1 if self.solo else 2])
 
@@ -74,8 +77,9 @@ class StoryOrder:
             self.order_told = n
             return
         here = [i for i in self.team(0) if not self.offline[i]]
-        if here and not self.valley_parting() and not any(self.busy(i) or self.words[i] or self.talk_coming(i)
-                            or any(holds(self, i) for holds in hooks('holds')) for i in here):
+        if here and not any(playing(self) for playing in hooks('playing')) and not any(
+                self.busy(i) or self.words[i] or self.now-(self.gains[i] or (0, -9))[1] < 8 or self.talk_coming(i)
+                or any(holds(self, i) for holds in hooks('holds')) for i in here):
             self.order_told = n
             self.big_all(STAGES[n-1].news)
 
@@ -85,4 +89,8 @@ EPISODE = Episode(
     start=lambda f: f.init_order(),
     tick=lambda f, dt: f.tick_order(),
     opens=lambda f: f.order_opens(),
+    # Kept, so that news still waiting when the game is closed is told next time.
+    save_key='storyOrder',
+    save=lambda f: f.order_told,
+    load=lambda f, value: f.load_order(value),
     later_goal=lambda f, i: f.order_goal(i))

@@ -190,7 +190,8 @@ class Trip:
         return dict(dict(
             pledges=self.pledge_view() if joint else None,
             party=self.party[i].copy(), sky=self.sky, low=self.tide, spots=spots, point=point,
-            roads=[n for n, (key, *_) in enumerate(TRACKS) if self.open_track(key)],
+            roads=[n for n, (key, _, a, b) in enumerate(TRACKS) if self.open_track(key)
+                   and {a, b} <= self.story_regions()],
             swarm=self.ambush.get(z, 0) > self.now, stats=self.stats[i].copy(),
             log=self.log[i][-30:], marks=self.markers,
             badges=[s['badge'] for k, s in SPOTS.items() if s.get('badge')

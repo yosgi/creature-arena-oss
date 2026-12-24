@@ -11,6 +11,8 @@ from world import swimmers
 from world.regions import (OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, REGION_IDS, cell, center,
                            clear, neighbours)
 
+# What the first of them says by day while the way to the lake is still closed.
+RIBBON = '我在照相馆右边那棵树上系了条丝带。那条小路通到湖边，这阵子还过不去。'
 # Name, portrait, indoor post, daytime post, two lines of dialogue.
 PEOPLE = [
     ('阿澄', 8, (Z('room.lab'), 3, 4), (Z('tide_town'), 26, 16),
@@ -231,6 +233,8 @@ class Life:
                             text=("「欢迎！今天的蜂蜜面包刚出炉。是给灯塔下的电龙买的吗？」" if n == 3
                                   and f.tide_story['active'] and f.tide_story['accepted']
                                   else keeper[4] if keeper else "把零钱放进木盒里。" if counter
+                                  else RIBBON if n == 0 and not self.night(f.now)
+                                  and Z('starfall_lake') not in f.story_regions()
                                   else PEOPLE[n][4+self.night(f.now)]),
                             offers=shop.offers(self, f, i, n, GOODS[n]) if n in GOODS else None,
                             message='')
@@ -452,7 +456,7 @@ class Life:
                 continue
             z, x, y = b if point == a else a
             if not f.gate_open(point[0], z):
-                f.notice(i, '前面黑漆漆的，现在还过不去。以后再来看看吧。')
+                f.notice(i, '前面现在还过不去。以后再来看看吧。')
                 return True
             if n not in self.found:
                 if dark and not self.night(f.now):

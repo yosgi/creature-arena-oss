@@ -4,6 +4,10 @@ msgstr ""
 "Language: en\n"
 
 #: server/activities/life.py
+msgid "我在照相馆右边那棵树上系了条丝带。那条小路通到湖边，这阵子还过不去。"
+msgstr "I tied a ribbon to the tree on the right of the photo studio. The path there leads to the lake, but there's no way through these days."
+
+#: server/activities/life.py
 msgid "阿澄"
 msgstr "Pippa"
 
@@ -292,8 +296,8 @@ msgid "{mon}被拽上了岸！打倒它再投球。"
 msgstr "{mon} was pulled ashore! Beat it, then throw a ball."
 
 #: server/activities/life.py
-msgid "前面黑漆漆的，现在还过不去。以后再来看看吧。"
-msgstr "It's pitch dark ahead, and there's no way through yet. Come back another time."
+msgid "前面现在还过不去。以后再来看看吧。"
+msgstr "There's no way through here yet. Come back another time."
 
 #: server/activities/life.py
 msgid "石缝里全是碎晶。等天黑再来看看吧。"

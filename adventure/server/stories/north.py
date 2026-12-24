@@ -554,6 +554,8 @@ EPISODE = Episode(
     view=lambda f, i, z: dict(f.north_view(i), north_scarf=f.north_scarf()),
     decorate=lambda f, i, spots: f.north_decorate(i, spots),
     escort=lambda f: None if f.north_follow() is None else ['aron', f.north_follow()],
+    # Old saves can hold the win while the last planks are still missing.
+    goals_over={MACHAMP: lambda f, i: MACHAMP in f.flags},
     goal=lambda f, i, home: f.north_goal(i, home),
     goal_location=goal_location,
     # Map old saves to the matching stage of the broken bridge, and move anyone standing in the

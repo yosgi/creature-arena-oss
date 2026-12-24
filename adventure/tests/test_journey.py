@@ -715,7 +715,7 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(p.index, 0)
             self.assertEqual(p.room.game.field.life.coins[0], 128)
             self.assertIn('bay', p.room.game.field.flags)
-            self.assertTrue(p.room.game.field.view(0)['trip']['roads'])
+            self.assertTrue(p.room.game.field.open_track('bay'))
             p.room.game.field.begin_trial(0, 'duel', True)
             leave(q)
             self.assertFalse(p.room.running())

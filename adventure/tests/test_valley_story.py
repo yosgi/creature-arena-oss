@@ -10,6 +10,7 @@ from rooms import saves
 from rooms.room import Room
 from rooms.session import Adventure
 from stories import valley as V
+from test_story_order import hear
 from world.places import SPOTS, STEPS, TRACKS
 from world.regions import GATES, MAPS, SITES, Z, cell, center, clear, neighbours, sign_landing
 
@@ -490,6 +491,32 @@ class Tables(unittest.TestCase):
         self.assertEqual([], STEPS['village'])
         self.assertEqual(1, sum(t[0] == 'village' for t in TRACKS))
         self.assertIn('village', MAPS[VALLEY])
+
+
+class NewsOfTheRoad(Story):
+    def test_the_open_road_waits_for_the_question_after_petting(self):
+        for self.solo in (True, False):
+            with self.subTest(solo=self.solo):
+                self.setUp()
+                f = self.f
+                f.tide_story['active'] = True
+                self.to_choice()
+                self.win()
+                f.close_result(0)
+                self.run_for(.3)
+                self.close()
+                self.run_for(6+V.FADE_END)
+                for i in self.seats()[1:]:
+                    f.act(i, 'dismiss', None)
+                self.run_for(9)
+                told = hear(f)
+                self.pick(0, 'pet')
+                self.run_for(3.7)
+                self.assertEqual(V.DAWN, f.panel[0][0])
+                self.assertEqual([], told)
+                self.close()
+                self.run_for(6)
+                self.assertEqual(1, len(told))
 
 
 if __name__ == '__main__':

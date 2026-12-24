@@ -172,6 +172,7 @@ class SignTest(unittest.TestCase):
         f.flags['school_end'] = 'stay'
         f.flags['bay'] = f.flags['bay_photo'] = '1'  # the bay also needs the old photo
         f.flags['village'] = '散去幻境'  # the red rock valley only depends on the final decision
+        f.flags['bridge'] = '1'  # the broken bridge is over once it has been crossed
         # All home goals are done: point on to the twin gym of Maple Bridge.
         self.assertEqual(f.view(0)['goal']['id'], 'maple')
         # The friend's progress does not affect one's own goal.

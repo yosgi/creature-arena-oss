@@ -267,7 +267,7 @@ msgstr "I'll ask what the sheep's called. Oh, and for Starfall Lake, we take the
 #. said by B
 #: server/stories/ranch.py
 msgid "我会先问羊叫什么。对了，屋顶转着风车的那座大谷仓，就是牧风道馆。"
-msgstr "I'll ask what the sheep is called first. By the way, that big barn with the windmill on its roof is the Wind Gym."
+msgstr "I'll ask what the sheep is called first. By the way, that big barn with the windmill on its roof is the Pasture Wind Gym."
 
 #: server/stories/ranch.py
 msgid "牧场里的喊声"

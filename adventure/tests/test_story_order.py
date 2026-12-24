@@ -1,9 +1,13 @@
 """The story after the lake opens in one fixed order, for roads and for every other way to travel."""
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
-from activities.life import PASSAGES
+from activities.life import PASSAGES, RIBBON
 from field.wild import Field
+from rooms import saves
+from rooms.room import Room
 from stories.bay_data import BOX, GYARADOS, HOLD, PHOTO
 from stories.fog import END as FOG_END
 from stories.lake import FIRST, LAPRAS, NET
@@ -11,7 +15,7 @@ from stories.north_data import MACHAMP
 from stories.ranch import FRAUD
 from stories.school import END as SCHOOL_END
 from stories.story_order import STAGES
-from stories.valley import FOX
+from stories.valley import FADE, FOX, STOP
 from world.places import TRACKS
 from world.regions import GATES, OUTDOORS, TOWN, Z, center
 
@@ -33,6 +37,20 @@ def game(parts=0, solo=False):
     for part in PARTS[:parts]:
         f.flags.update(part)
     return f
+
+
+def hear(f):
+    """Collect the news of open roads as (time, text), without a dialogue on screen."""
+    told, tell = [], f.big_all
+    news = {str(stage.news) for stage in STAGES}
+
+    def big_all(text, *rest):
+        if str(text) in news:
+            told.append(str(text))
+        else:
+            tell(text, *rest)
+    f.big_all = big_all
+    return told
 
 
 def stand(f, z):
@@ -218,6 +236,65 @@ class StoryOrder(unittest.TestCase):
         f.tick_order()
         f.tick_order()
         self.assertEqual([STAGES[2].news], told)
+
+    def test_news_still_waiting_when_the_game_is_closed_is_told_next_time(self):
+        with tempfile.TemporaryDirectory() as folder:
+            room = Room()
+            room.path, room.tokens = Path(folder)/'ABCDEFGH.gz', ['one', 'two']
+            room.game.open_picker()
+            for i in (0, 1):
+                room.game.choose(i, [i])
+            f = room.game.field
+            f.tide_story.update(game().tide_story)
+            f.flags.update({'road': '1', FRAUD: '1'})
+            stand(f, Z('ranch'))
+            f.tick_order()
+            for row in f.seen:
+                row.update(tide='胜利', wind='胜利')
+            f.panel = [('result', 1), None]
+            f.tick_order()
+            for value, want in ((0, [STAGES[0].news]), (None, []), ('x', []), (True, []), (99, [])):
+                f.order_told = value
+                saves.checkpoint(room)
+                again = Room()
+                again.path = room.path
+                self.assertTrue(saves.restore(again, 'one'))
+                g = again.game.field
+                g.offline, g.panel = [False, False], [None, None]
+                told = hear(g)
+                for _ in range(40):
+                    g.tick(.05)
+                self.assertEqual(want, told, value)
+
+    def test_a_goal_remains_while_the_last_scene_of_a_part_is_missing(self):
+        f = game(5)
+        f.flags.update({FOX: STOP, FADE: 'wait'})
+        self.assertNotIn(Z('mist_pines'), f.story_regions())
+        self.assertEqual(Z('red_rock_valley'), f.view(0)['goal']['z'])
+        f = game(6)
+        for row in f.seen:
+            row[MACHAMP] = '胜利'
+        self.assertEqual(Z('north_wind'), f.view(0)['goal']['z'])
+
+    def test_a_shortcut_into_a_closed_zone_is_not_offered(self):
+        f = game(1)
+        f.flags['ford'] = '1'
+        stand(f, Z('starfall_lake'))
+        n = [row[0] for row in TRACKS].index('ford')
+        self.assertNotIn(n, f.trip_view(0)['roads'])
+        f.flags.update(PARTS[1])
+        f.flags.update(PARTS[2])
+        self.assertIn(n, f.trip_view(0)['roads'])
+
+    def test_the_ribbon_only_leads_to_the_lake_once_it_is_open(self):
+        for n in (0, 1):
+            f = game(n)
+            if not n:
+                del f.seen[0]['wind'], f.seen[1]['wind']
+            f.flags[FRAUD] = '1'
+            with mock.patch.object(f.life, 'night', return_value=False):
+                f.life.speak(f, 0, 0, False)
+            self.assertEqual(not n, f.life.talk[0]['text'] == RIBBON)
 
 
 if __name__ == '__main__':

@@ -938,10 +938,11 @@ EPISODE = Episode(
     wild_walls=lambda f, z: VILLAGE_CELLS if z == VALLEY else (),
     holds=lambda f, i: f.valley_watching(i),
     busy=lambda f, i: f.valley_watching(i),
+    playing=lambda f: f.valley_parting() or f.valley_ask is not None and bool(f.valley_here()),
     view=lambda f, i, z: f.valley_view(i),
     decorate=lambda f, i, spots: f.valley_decorate(i, spots),
-    # Winning is not the end: both outcomes depend on the final decision.
-    goals_over={FOX: lambda f, i: FOX in f.flags},
+    # Winning is not the end: the farewell still has to be seen, and the road waits for it too.
+    goals_over={FOX: lambda f, i: f.valley_phase() in ('ruin', 'rest', 'kept')},
     goal=lambda f, i, home: f.valley_goal(home),
     goal_location=lambda f, i, key: f.valley_goal_location(key),
     # Turn the two old choices, or a Ninetales already caught, into the matching stage.

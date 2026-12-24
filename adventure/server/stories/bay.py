@@ -399,6 +399,8 @@ EPISODE = Episode(
     walls=lambda f, z: f.bay_walls(z),
     bars=lambda f, i, gate: f.bay_bars(i, gate),
     holds=lambda f, i: f.bay_held(i),
+    # From the win to the farewell, as long as someone is there to see it.
+    playing=lambda f: bool(f.bay_scene or f.bay_phase() == 'rain' and f.bay_here()),
     view=view,
     goals_over={GYARADOS: lambda f, i: f.bay_over()},
     goal=lambda f, i, home: f.bay_goal_here(home),
