@@ -183,6 +183,7 @@ class StoryOrder(unittest.TestCase):
                     else:
                         f.flags.update(part)
                     f.panel, f.words, f.listen = [None, None], [[], []], [None, None]
+                    f.cards_due = [False, False]  # nobody joined
                     f.tick_order()
                     if z >= OUTDOORS:  # step outside again
                         home = GATES[z][0]
@@ -233,6 +234,9 @@ class StoryOrder(unittest.TestCase):
         f.tick_order()
         self.assertEqual([], told)
         f.offline = [False, False]
+        f.tick_order()
+        self.assertEqual([], told, 'the card of a new partner comes first')
+        f.cards_due = [False, False]
         f.tick_order()
         f.tick_order()
         self.assertEqual([STAGES[2].news], told)

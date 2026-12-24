@@ -1,7 +1,8 @@
 """The fixed order of the story from the lake on: which part must be over before the next zones open.
 
 The meadow and the ranch open in their own stories. From the lake on STAGES decides, and
-every way of travelling asks the same rule (Roads.gate_open): roads, boats, shortcuts, signposts, flying and mounts at sea. docs/story_script.md tells the story in this order.
+every way of travelling asks the same rule (Roads.gate_open): roads, boats, shortcuts, signposts,
+flying and mounts at sea. docs/story_script.md tells the story in this order.
 
 Saves from before this order keep every stage they already set foot in, so nobody is shut out of a
 place or left between two closed roads.
@@ -78,7 +79,8 @@ class StoryOrder:
             return
         here = [i for i in self.team(0) if not self.offline[i]]
         if here and not any(playing(self) for playing in hooks('playing')) and not any(
-                self.busy(i) or self.words[i] or self.now-(self.gains[i] or (0, -9))[1] < 8 or self.talk_coming(i)
+                self.busy(i) or self.words[i] or self.talk_coming(i) or self.cards_due[i]
+                or self.now-(self.gains[i] or (0, -9))[1] < 8  # the card of a new partner
                 or any(holds(self, i) for holds in hooks('holds')) for i in here):
             self.order_told = n
             self.big_all(STAGES[n-1].news)
