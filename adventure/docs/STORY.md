@@ -92,7 +92,7 @@
 北风山以后的旧剧情（旧第一章到第五章）已经作废，**不要再拿来当依据**。第二章到第五章的旧内容还留在代码里（`server/stories/chapter2.py` 到 `chapter5.py`），它们的地图用路障关着，列在 `server/world/zones.py` 的 `ROADWORKS`。等新的做好再换掉。
 
 - 第一章从枫树林进枫桥镇《红叶列车》：一座以玩为主的大城镇，小火车满镇跑，没有主线剧情。已经在游戏里，见[枫桥镇](story_maple_town.md)。旧第一章的人和剧情已经从游戏里撤掉。
-- 第二章到终章的剧本写好了，还没做，按这个顺序走：[第二章《一夜长大》](story_hat_village.md)、[第三章《停住的钟》](story_fog_harbor.md)、[第四章《看得见灯的地方》](story_night_train.md)、[第五章《晨芽》](story_dawnbud.md)、[终章《回家》](story_homecoming.md)。三条线怎么汇合、线索什么时候能说破，见[主线骨架](story_main_line.md)。
+- 第二章到终章的剧本写好了，还没做，按这个顺序走：[第二章《一夜长大》](story_hat_village.md)、[第三章《停住的钟》](story_fog_harbor.md)、[第四章《看得见灯的地方》](story_night_train.md)、[第五章《晨芽》](story_dawnbud.md)、[终章《回家》](story_homecoming.md)。三条线怎么汇合、线索什么时候能说破，见[主线骨架](story_main_line.md)。台词和先后以[剧本](story_script.md)为准，先写到雾港；路上的[彩蛋](story_easter_eggs.md)都是可选的。
 
 ## 终幕（计划）
 
