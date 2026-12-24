@@ -362,6 +362,18 @@ class ActionButton(unittest.TestCase):
         self.assertNotEqual(C['battle'], C['throw'])
         self.assertTrue(r[15])
 
+    def test_the_name_of_no_thing_to_do_is_cut_off(self):
+        import re
+        from activities.map_play import SPOTS
+        english = {}
+        for file in (Path(__file__).parents[1]/'i18n/en').glob('*.po'):
+            english.update(re.findall(r'^msgid "(.+)"\nmsgstr "(.+)"$', file.read_text(), re.M))
+        names = sorted({s['name'] for s in SPOTS.values()})
+        self.assertFalse([n for n in names if n not in english])
+        got = self.run_node('console.log(JSON.stringify(%s.map(n=>a.overhead("F","Look",n))))'
+                            % json.dumps([english[n] for n in names]))
+        self.assertFalse([text for text in got if '…' in text])
+
     def test_overhead_prompt_has_two_parts(self):
         r = self.run_node('''
           const drawn=[], c={measureText:s=>({width:s.length*8}),beginPath(){},fill(){},roundRect(x,y,w){drawn.push(['box',x,w])},fillText(s,x){drawn.push([s,x,this.fillStyle])}}
