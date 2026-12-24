@@ -32,7 +32,10 @@ class Tables(unittest.TestCase):
             points = [(s['x'], s['y']) for s in SPOTS.values() if s['z'] == z] + [SIGNS[z][1:3]] + [(o['x'], o['y']) for o in BY_ZONE[z]]
             points += [(g['x'], g['y']) for g in GATES[z]] + [p[3][1:] for p in PEOPLE if p[3][0] == z] + [q for w, q in PIERS.items() if w == z]
             for a, b in points:
-                self.assertGreater(min(max(abs(a - x), abs(b - y)) for x, y in solid), 1, (name, a, b))
+                # Whoever works at a thing stands beside it: this one thing may be near, others not.
+                own = {('tide_town', 30, 34): D.footprint('tt_grill', 31, 34)}.get((name, a, b), ())
+                self.assertNotIn((a, b), solid)
+                self.assertGreater(min(max(abs(a - x), abs(b - y)) for x, y in solid - set(own)), 1, (name, a, b))
 
     def test_small_things_can_be_reached_and_do_not_crowd_each_other(self):
         self.assertEqual(len(P.SPOTS), sum(len(v) for v in D.PLAY.values()))
