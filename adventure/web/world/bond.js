@@ -50,7 +50,7 @@ export function placeBubble(x, y, w, h, side, view) {
   const lean = side < 0 ? w - 13 : side > 0 ? 13 : w / 2
   return [clamp(x - lean, view.x + 4, Math.max(view.x + 4, view.x + view.w - w - 4)), Math.max(view.y + 4, y - h - 6)]
 }
-function bubble(c, x, y, text, side, view, size, since, tint) {
+export function bubble(c, x, y, text, side, view, size, since, tint) {
   const { rows, w: wide } = rowsOf(c, text, size, size * (WIDE.test(text) ? 11.5 : 16))
   const step = Math.round(size * 1.35), w = Math.ceil(wide) + 14, h = rows.length * step + 8
   const [left, top] = placeBubble(x, y, w, h, side, view)

@@ -131,6 +131,8 @@ export function promptNear(x,y) {
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:near,
     {home:s.home,live:livingSpot(s),difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
   const post=!indoor && index.signs?.[region]
+  // Easter eggs with a button of their own (stories/eggs.py). The server walks up to it.
+  for(const [key,a,b,label,verb,on] of state.scene.trip?.eggs?.here||[]) offer(a,b,{site:key},'spot',label,!!on,on?74:near,{verb})
   if(post) offer(post[1],post[2],{sign:region},'sign',tr('石碑'),true,near,{verb:state.scene.signs?.includes(region)?tr('快速旅行'):tr('解锁')})
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true,near,{live:true})
   if(state.scene.keeper) offer(state.scene.keeper[3],state.scene.keeper[4],'counter','talk',state.scene.keeper[0],true,near,{live:true,verb:tr('买东西')})

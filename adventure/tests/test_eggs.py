@@ -94,15 +94,14 @@ class Hints(EggCase):
     def test_the_suitable_partner_in_front_looks_at_the_place(self):
         self.assertNotIn('hint', self.view())
         self.give('charmander')
-        self.assertEqual([[*center(X, Y)], None], self.view()['hint'])
+        self.assertEqual([[*center(X, Y), 'sample_fire'], None], self.view()['hint'])
         self.assertEqual(self.view()['hint'], self.view(1)['hint'])
         self.assertNotIn('ball', self.view())
-        self.assertEqual([['egg.sample_fire', X, Y, '灭了的营火', '借个火']], self.view()['here'])
+        self.assertEqual([['egg.sample_fire', X, Y, '灭了的营火', '借个火', 1]], self.view()['here'])
 
     def test_a_partner_behind_comes_to_the_front_with_one_press(self):
         n = self.give('charmander', lead=False)
-        self.assertEqual(['sample_fire', 'charmander', False], self.view()['ball'])
-        self.assertNotIn('ball', self.view(1))
+        self.assertEqual([['sample_fire', 'charmander', False], None], self.view()['ball'])
         self.assertNotIn('hint', self.view())
         for wrong in (None, [], ['ball'], ['ball', 'x'], ['ball', []], 'ball'):
             self.f.act(0, 'egg', wrong)
@@ -118,7 +117,7 @@ class Hints(EggCase):
         self.give('charmander', seat=1)
         self.give('charmander', lead=False)
         self.assertNotIn('ball', self.view())
-        self.assertEqual([None, [*center(X, Y)]], self.view()['hint'])
+        self.assertEqual([None, [*center(X, Y), 'sample_fire']], self.view()['hint'])
 
     def test_a_local_murmurs_only_when_nobody_suits(self):
         self.f.egg_murmured.clear()
@@ -153,7 +152,7 @@ class Hints(EggCase):
         view = self.f.view(0)
         rest = dict(view, trip={k: v for k, v in view['trip'].items() if k != 'eggs'})
         text = json.dumps(rest, ensure_ascii=False, default=str)
-        for word in (SAMPLE.name, SAMPLE.label, 'sample_fire'):
+        for word in (SAMPLE.name, SAMPLE.label(self.f), 'sample_fire'):
             self.assertNotIn(word, text)
         self.assertEqual([], view['trip']['eggs']['found'])
 
@@ -387,7 +386,7 @@ class Alone(EggCase):
 
     def test_the_companions_partner_counts(self):
         self.give('charmander', seat=1)
-        self.assertEqual([None, [*center(X, Y)]], self.view()['hint'])
+        self.assertEqual([None, [*center(X, Y), 'sample_fire']], self.view()['hint'])
         self.press()
         self.assertEqual(1, self.f.egg_scene['seat'])
         self.play()

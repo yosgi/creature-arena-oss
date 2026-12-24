@@ -235,6 +235,9 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 
 /* What the two trainers can do together (field/mate.js): a small panel in the player's own half. */
 .actIcon[data-icon=mate]::before { content:"♥" }
+.catchControls .actionGrid .actIcon[data-icon=ball] { border:1.5px solid #253342; background:linear-gradient(#e2574c 44%,#253342 44% 56%,#fbf6ea 56%); animation:eggBall 2.3s ease-in-out infinite }
+@keyframes eggBall { 0%,46%,100% { transform:none } 8%,24% { transform:rotate(-20deg) } 16%,32% { transform:rotate(20deg) } }
+@media (prefers-reduced-motion:reduce) { .catchControls .actionGrid .actIcon[data-icon=ball] { animation:none } }
 .catchControls .actionGrid #mateButton[data-slot=chip].asked { background:#ffe79b; color:#3a2414; border-color:#fff3c4 }
 #mateBox { width:min(92*var(--vw),430px); max-height:calc(92*var(--vh)); margin:auto; padding:16px; text-align:center; overflow:auto; color:#fff1ce }
 body[data-half] #mateBox { width:min(44*var(--vw),430px) }

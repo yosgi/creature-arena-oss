@@ -22,6 +22,7 @@ import * as valley from './valley.js'
 import { watchCast, speakerMarks } from './talk.js'
 import * as gyms from './gyms.js'
 import * as bond from './world/bond.js'
+import * as egg from './world/eggs.js'
 import { hop as speakerHop } from './speakers.js'
 import { fieldSigns, edgeArrow } from './signs.js'
 import {
@@ -148,6 +149,7 @@ export function storyForms(trip) {
     if(s.young)out.push('koffing')
   }
   for(const e of trip?.escorts||[]) if(e && e[0][0]!=='@')out.push(e[0])
+  out.push(...egg.forms(trip,index))
   return out
 }
 export function addEffect(seat,event,z) {
@@ -263,9 +265,13 @@ export function frame(t,list) {
     const [a,b]=placed[i]
     // While riding, the follower is put away and escorts wait on the shore.
     if(mounts.leftBehind(i,p,companions)) return
-    const lure=scene.trip?.school?.lure, led=lure?.[0]===i && school.lure(companions.get('f'+i),lure,placed[i],dt)
+    const lure=scene.trip?.school?.lure, part=egg.actorOf({scene},i), led=part ? egg.lead(companions.get('f'+i),part,placed[i],dt) : lure?.[0]===i && school.lure(companions.get('f'+i),lure,placed[i],dt)
     if(led) companions.set('f'+i,led)
-    else trailCompanion(R,'f'+i,a,b,p.face,i?18:-18,dt,scene)
+    else {
+      trailCompanion(R,'f'+i,a,b,p.face,i?18:-18,dt,scene)
+      const friend=who[1-i]?.p.region===p.region ? placed[1-i] : null
+      companions.set('f'+i,egg.notice({scene,players:{[i]:p}},i,companions.get('f'+i),placed[i],friend,R.map.rows,dt))
+    }
     // Escort: behind the player it follows, on the other side (at most one per player).
     const trip=scene.trip
     const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
@@ -279,6 +285,7 @@ export function frame(t,list) {
       fx.dust(a,b,{dir:Math.sin(p.face*Math.PI/4)<0?0:Math.PI})
     }
   })
+  egg.step(list,dt)
   // Shaken trees drop leaves once per tree and shake in each region, however many cameras see it.
   for(const R of used) {
     const now=new Set()
@@ -624,16 +631,17 @@ export function drawView(c,s,me,w,h,t,cam) {
     const aboard=!!tour?.rides?.[i]
     const follower=fresh[i] && !aboard && !mounts.hidesFollower(i,p) && !town.performing(s.scene.trip,i) && companions.get('f'+i)
     if(follower && !(R.gym && gyms.helping(s.scene,i)) && s.scene.trip?.north?.helper?.[0]!==i) { // a follower helping with a door or rope is drawn by north.js
-      const [px,py]=follower.pos
-      const behind=pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-px)<16 && Math.abs(v-py)<20)
+      const [px,py]=follower.pos, part=egg.actorOf(s,i)
+      const behind=!part && pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-px)<16 && Math.abs(v-py)<20)
       objects.push([behind ? -1 : py,()=>{
         c.save()
         if(behind)c.globalAlpha*=.5
         actions.focusRing(c,px,py+2,13,4,'#929a9a',.82)
+        const pose=part && egg.stand(c,part,px,py,t), anim=pose && art.imgs[id+pose] ? pose : follower.moving?'Walk':'Idle'
         // After the rain it shakes the water off.
         const dry=env.shake*Math.sin(t*46+i)*1.8
         if(env.shake)for(let k=0;k<4;k++)rect(px+(k-1.5)*7*(2-env.shake),py-14-Math.sin((1-env.shake)*Math.PI)*9+k%2*5,1,2,'#dff3ff')
-        sprite(id,px+dry,py,follower.face,follower.moving?'Walk':'Idle',size*(p.scale||1),follower.moving?follower.walkPhase:follower.idlePhase,!!p.shiny,true)
+        sprite(id,px+dry,py,part?egg.faceOf(part,t):follower.face,anim,size*(p.scale||1),anim==='Walk'?follower.walkPhase:follower.idlePhase,!!p.shiny,true)
         if(p.lead==='machamp' && s.scene.trip?.north_scarf)north.knot(art,px+9,py-17,t)
         c.restore()
       }])
@@ -725,6 +733,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(keeper)life.keeper(art,objects,keeper,together?[pos[me],pos[1-me]]:[pos[me]],t)
   if(!indoor)bond.mealMat(art,objects,s)
   bond.raceFlag(art,objects,s,t)
+  egg.objects({art,c,objects,view,t,ids,look:look(region),region,dark:clamp((Math.abs((s.scene.minutes??720)/60-12)-5)/2,0,1),people},s)
   if(!indoor)asidePartner(art,objects,me,worn[1-me],t)
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
   mounts.drawDrops(c,region,t)
@@ -735,7 +744,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // lanterns); life.light only the lighthouse beam and fireflies.
   const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:46,color:'#fff8a3'}))
   fx.lighting(c,view,{minutes:s.scene.minutes,rain:env.wet,indoor,t,sky:dusk.sky,
-    lights:[...R.lights,...lamps,...north.lights(s.scene.trip),...bay.lights(bayNow),...town.lights(R,s.scene.trip,view,t),...(indoor?[]:mounts.lights(s,region,pos,t))]})
+    lights:[...R.lights,...lamps,...north.lights(s.scene.trip),...bay.lights(bayNow),...egg.lights(s),...town.lights(R,s.scene.trip,view,t),...(indoor?[]:mounts.lights(s,region,pos,t))]})
   if(map.village)valley.glows(art,c,s.scene.trip,map,view,dusk.k,t)
   life.light(art,c,s.scene,region,map,view,[],t,{tint:false,calm:env.snow?0:1-env.wet})
   life.details(art,c,s.scene,region,pos.map((q,i)=>s.players[i].ride?[q[0],q[1]-mounts.lift(s.players[i],i)-6]:q),t)
@@ -756,6 +765,10 @@ export function drawView(c,s,me,w,h,t,cam) {
   bond.draw(art,c,s,{pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big:document.documentElement.classList.contains('big-text'),
     names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),prompts:co?.prompts||s.players.map((p,i)=>i===me&&co?couchAct:''),
     lift:s.players.map((p,i)=>mounts.lift(p,i)),room:cam||!bond.bondOf(s)?.race?null:hooks.edgeRoom(view)})
+  if(egg.eggsOf(s))egg.draw(art,c,s,{me,ids,view,t,big:document.documentElement.classList.contains('big-text'),leads:s.players.map(p=>ids[p.lead]),
+    pos:pos.map((q,i)=>s.players[i].region===region?q:null),
+    followers:pos.map((_,i)=>fresh[i]&&s.players[i].region===region&&!mounts.hidesFollower(i,s.players[i])?companions.get('f'+i)?.pos:null),
+    heads:s.players.map((p,i)=>(co?.prompts?.[i]||i===me&&co&&couchAct?60:co?.tags?.[i]||i!==me&&!s.solo?41:34)+mounts.lift(p,i))})
   // For a few seconds after entering, the shop's helper greets.
   if(keeper && !s.scene.conversation && t-(together ? Math.max(...[0,1].map(i=>arrivals.get(i) ?? 0)) : arrivals.get(me) ?? arrivalAt)<4)gyms.bubble(c,keeper[3]*24+12,keeper[4]*24-22,keeper[5],view)
   // Action targets come after the night tint, to be just as clear at night.

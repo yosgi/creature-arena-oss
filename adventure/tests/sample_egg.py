@@ -6,7 +6,7 @@ from stories.eggs import Cast, Egg, Picture, Take
 SAMPLE = Egg(
     'sample_fire', '吹灭的营火', 'windmill_meadow', at=(30, 26),
     who=eggs.family('charmander', 'small', 'small', 'big'),
-    label='灭了的营火', verb='借个火',
+    label=lambda f: '营火' if f.egg_seen('sample_fire') else '灭了的营火', verb='借个火',
     local=('看火的人', '谁能借个火？'), local_at=(32, 25),
     other=(('旁白', '炭还是黑的。风一吹，灰就飞起来。'),),
     cast={'keeper': Cast(look=3, outfit='baker', at=(32, 25), face='west'),

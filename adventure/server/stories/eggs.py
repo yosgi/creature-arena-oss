@@ -8,7 +8,7 @@ docs/episodes.md the guide.
 from dataclasses import dataclass, field as default
 from typing import Callable, Optional
 
-from creatures.field_data import CATALOG, FORMS, LINES
+from creatures.field_data import CATALOG, FORMS, LINES, ROOT
 from world.regions import MAPS, Z
 
 FACES = {'south': 0, 'west': 2, 'north': 4, 'east': 6}
@@ -81,7 +81,7 @@ class Egg:
     who: dict  # {form: name of the take}
     takes: dict
     place: str = ''  # key of a place whose button starts it
-    label: str = ''
+    label: object = ''  # text, or (field) -> text when the thing changes
     verb: str = '去看看'
     both: bool = True  # the leading partner of either trainer counts
     other: object = None  # rows, or (field, i) -> rows: the ordinary reaction
@@ -225,6 +225,10 @@ def public():
                 for who, x, y, to in p.cast]
         return dict(note=take.note, ground=p.ground, sky=p.sky, things=[list(t) for t in p.things],
                     cast=cast, partner=p.partner and [*p.partner[:2], FACES[p.partner[2]]])
-    return {egg.id: dict(title=egg.name, z=egg.z,
+    # forms: sprites to load before the scene begins; grown: drawn larger in the pictures.
+    def grown(form):
+        return form in ROOT and LINES[ROOT[form]].index(form) == 2
+    return {egg.id: dict(name=egg.name, z=egg.z, forms=[c.form for c in egg.cast.values() if c.form],
+                         grown=[form for form in egg.who if grown(form)],
                          takes={name: view(egg, take) for name, take in egg.takes.items()})
             for egg in TABLE.values()}

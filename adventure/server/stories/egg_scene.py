@@ -66,6 +66,9 @@ class Eggs(EggHints):
         spot = self.nearest(i, egg.place)
         return center(spot['x'], spot['y']) if spot else None
 
+    def egg_label(self, egg):
+        return (egg.label(self) if callable(egg.label) else egg.label) or egg.name
+
     def egg_offer(self, egg, i):
         """'on' when it can begin now, 'other' for the ordinary reaction, or None."""
         if self.solo and i or self.players[i]['region'] != egg.z or not self.egg_open(egg):
@@ -122,7 +125,7 @@ class Eggs(EggHints):
         elif offer and not egg.place and self.egg_free(i):
             rows = egg.other(self, i) if callable(egg.other) else egg.other
             for seat in self.witnesses(i):
-                self.tell(seat, rows, egg.label or egg.name, both=False)
+                self.tell(seat, rows, self.egg_label(egg), both=False)
 
     def egg_call(self, i, name):
         """One press on the wiggling ball: that partner comes to the front."""
@@ -403,24 +406,30 @@ class Eggs(EggHints):
                 if state and (day is None or day == self.life.day(self.now)):
                     props.append([egg.id+'.'+name, x, y, state, int(bool(flat))])
         offers = [] if self.solo and i else [
-            [egg.key, *egg.at, egg.label or egg.name, egg.verb if offer == 'on' else '看看']
+            [egg.key, *egg.at, self.egg_label(egg), *((egg.verb, 1) if offer == 'on' else ('看看', 0))]
             for egg in here if not egg.place and self.egg_far(egg, i) < 4*TILE
             and (offer := self.egg_offer(egg, i))]
         for key, rows in (('props', props), ('here', offers)):
             if rows:
                 out[key] = rows
         if any(self.egg_hint):
-            out['hint'] = [egg and egg.z == z and [*center(*egg.at)] or None for egg in self.egg_hint]
-        ball = self.egg_ball[i]
-        if ball and ball[0].z == z and self.egg_free(i):
-            mon = self.books[i][ball[1]]
-            out['ball'] = [ball[0].id, mon['form'], bool(mon.get('shiny'))]
+            out['hint'] = [egg and egg.z == z and [*center(*egg.at), egg.id] or None
+                           for egg in self.egg_hint]
+        if any(ball and ball[0].z == z for ball in self.egg_ball):
+            out['ball'] = [self.egg_ball_view(seat, z) for seat in (0, 1)]
         if self.egg_murmur and self.egg_murmur[0].z == z and self.egg_free(i):
             egg = self.egg_murmur[0]
             out['murmur'] = [*center(*egg.local_at), egg.local[1], egg.id]
         if s:
             out['scene'] = self.egg_picture(s)
         return dict(eggs=out)
+
+    def egg_ball_view(self, seat, z):
+        ball = self.egg_ball[seat]
+        if not ball or ball[0].z != z or not self.egg_free(seat):
+            return None
+        mon = self.books[seat][ball[1]]
+        return [ball[0].id, mon['form'], bool(mon.get('shiny'))]
 
     def egg_picture(self, s):
         cast = {}
