@@ -12,6 +12,7 @@ import {umbrella} from './weather.js'
 import {placeScale, personScale} from './world/place_size.js'
 import {spot as townSpot, orangeTag} from './town.js'
 import {prop} from './rooms/rooms.js'
+import {onTop} from './world/on_top.js'
 // Number of outdoor regions and their looks, passed in by configure once info.json has loaded.
 let world={zones:12,looks:[]}
 export function configure(field) {
@@ -143,21 +144,23 @@ export function details(art,c,scene,z,positions,t) {
 // wet is the strength of the rain; people open umbrellas in heavy rain. hop(name) lifts a person
 // who just started speaking (speakers.js). near lists the viewers' positions, both when two share
 // the picture, and residents face the closest.
-export function residents(art,objects,people,near,t,wet=0,hop=()=>0) {
+export function residents(art,objects,people,near,t,wet=0,hop=()=>0,c=null) {
   for(const [n,shown,look,i,j,shop,direction,moving,name=shown] of people) {
     const u=i*24+12,v=j*24+12, me=near.reduce((a,b)=>Math.hypot(b[0]-u,b[1]-v)<Math.hypot(a[0]-u,a[1]-v)?b:a)
     const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
     objects.push([v,()=>{
       art.hero(look,u,v-hop(name),face,moving?t*6:null,1)
       if(wet>.12)umbrella(art,u,v,n)
-      const y=v-(wet>.12?50:33)+Math.sin(t*2+n)
-      art.oval(u,y,7,5,'#253342')
-      art.oval(u,y-1,6,4,shop?'#ffda79':'#fff4d6')
-      art.rect(u-3,y+2,2,3,shop?'#ffda79':'#fff4d6')
-      if(shop) {
-        art.rect(u-3,y-2,6,4,'#905235')
-        art.rect(u-1,y-3,2,2,'#905235')
-      } else for(const dx of [-3,0,3]) art.rect(u+dx,y-1,1,1,'#253342')
+      onTop(c,()=>{
+        const y=v-(wet>.12?50:33)+Math.sin(t*2+n)
+        art.oval(u,y,7,5,'#253342')
+        art.oval(u,y-1,6,4,shop?'#ffda79':'#fff4d6')
+        art.rect(u-3,y+2,2,3,shop?'#ffda79':'#fff4d6')
+        if(shop) {
+          art.rect(u-3,y-2,6,4,'#905235')
+          art.rect(u-1,y-3,2,2,'#905235')
+        } else for(const dx of [-3,0,3]) art.rect(u+dx,y-1,1,1,'#253342')
+      })
     }])
   }
 }
@@ -388,17 +391,12 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
       if(k==='ranch_fraud'){
         art.hero(s.trainer,u,v,face(u,v),null,.95)
         art.hero(9,u+25,v+5,face(u+25,v+5),null,.95)
-        if(s.call&&!art.talking){
-          // Someone to talk to next: a bouncing exclamation mark.
-          const y=v-44+Math.abs(Math.sin(t*4))*-5
-          rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a')
-          rect(u-3,y+8,6,2,'#253342')
-        }
+        if(s.call&&!art.talking)onTop(c,()=>callMark(art,u,v-44,t)) // whom to talk to next
         return
       }
       if(k.startsWith('farm_')&&farm(art,c,s,u,v,t,ids,face(u,v)))return
       // The two tracks in Misty Pines look like those at home.
-      if(k.startsWith('fog_print')){pawPrints(art,u,v,s.angle);if(s.call&&!art.talking)callMark(art,u,v-26,t);return}
+      if(k.startsWith('fog_print')){pawPrints(art,u,v,s.angle);if(s.call&&!art.talking)onTop(c,()=>callMark(art,u,v-26,t));return}
       // Granny Qi, the Hazefox, Weezing and its young (fog_art.js).
       if((k.startsWith('fog_')||k==='hall_keeper')&&fogLandmark(art,c,s,u,v,me,t,ids))return
       if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);return}
@@ -512,19 +510,13 @@ function farm(art,c,s,u,v,t,ids,face) {
       kite(art,x,y,t)
     }
     art.hero(art.dressed(s.trainer,s.outfit),u,v,face,null,personScale(k))
-    if(s.call&&!art.talking){
-      const y=v-44+Math.abs(Math.sin(t*4))*-5
-      rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a');rect(u-3,y+8,6,2,'#253342')
-    }
+    if(s.call&&!art.talking)onTop(c,()=>callMark(art,u,v-44,t)) // whom to talk to next
   }else if(k==='farm_steed')drawTeacher(art,c,ids,s.form,u,v,t)
   else{
     const scale=placeScale(k,s.kind,art.imgs[ids[s.form]+'Idle']?.bounds)
     sprite(ids[s.form],u,v,k==='farm_dog'?6:2,'Idle',scale)
     if(s.blanket){oval(u+1,v-8,11,6,'#7b5a86');oval(u+1,v-9,10,5,'#c59ad0');for(const x of [-5,0,5])rect(u+x,v-13,2,8,'#fff1d0')}
-    if(s.call&&!art.talking){
-      const y=v-44+Math.abs(Math.sin(t*4))*-5
-      rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a');rect(u-3,y+8,6,2,'#253342')
-    }
+    if(s.call&&!art.talking)onTop(c,()=>callMark(art,u,v-44,t)) // whom to talk to next
   }
   return true
 }
