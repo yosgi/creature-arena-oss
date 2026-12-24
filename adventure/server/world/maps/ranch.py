@@ -197,7 +197,7 @@ PROPS = [
     *upright('stonewall', 20, 16, 21), ('fieldgate', 17, 21), ('woolheap', 17, 17), ('shearing', 14, 17),
     ('fleeces', 5, 19), ('milestone', 11, 22),
     # ---- The crossing and the long view ----
-    ('linepost', 17, 27, 0), ('linepost', 21, 27, 1), ('woolline', 17, 27), ('loneoak', 8, 42),
+    ('linepost', 17, 27, 0), ('linepost', 21, 27, 1), ('woolline', 17, 27), ('valleylights', 0, 29), ('loneoak', 8, 42),
     ('stonewall', 7, 29, 3), ('jumprail', 8, 29), *wall('stonewall', 11, 13, 29),
     *wall('stonewall', 17, 19, 29), ('fieldgate', 13, 30, 1),
     # ---- Grazing paddock ----
@@ -264,7 +264,7 @@ PLAY = [
          hours=[(17, 18.7, '羊排着队，从你们旁边回家去了。一只，又一只。')],
          lines=dict(day='石头晒得暖暖的，坐着正好。脚在墙这边一晃一晃。',
                     night='羊都回棚了。风还在，草一层一层地响。', rain='雨落在石头上，一颗一颗的。')),
-    dict(id='ranch_view', at=(5, 28), wide=(-1, 1), do='look', verb='看看', name='山下', face=1, eye=(3, 31.5),
+    dict(id='ranch_view', at=(5, 28), wide=(-1, 1), do='look', verb='看看', name='山下', face=1, eye=(3, 31),
          lines=dict(day='山下的风车只有指甲盖那么大，还在转。', night='山下亮着几点灯。哪一盏是小穗的磨坊呢？',
                     rain='山下白茫茫的，风车藏进雨里了。')),
     dict(id='ranch_wool', at=(17, 18), do='seat', verb='跳进去', name='羊毛堆',

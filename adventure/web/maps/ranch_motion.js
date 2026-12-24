@@ -59,6 +59,7 @@ export const live = {
     for (let i = 0; i < n; i++) { const [x, b] = at(.46 + i * .115), blow = gust(x, t), a = Math.sin(t * (2 + blow * 5) + i) * .15 + blow * .8, pop = i === n - 1 ? 1 + Math.max(0, .5 - fresh) : 1, p = x + Math.sin(a) * 11, q = b + Math.cos(a) * 11; art.line(x, b - 2, p, q - 4, '#c9b38a', 1); art.rect(x - 1, b - 2, 2, 4, '#a4623f'); tuft(art, p, q, 6 * pop); if (fresh < 3 && i === n - 1 && !(t * 3 % 2 < 1)) art.rect(p, q + 6 + (t * 20) % 14, 1, 3, '#8fd0f0') }
   },
   linepost() {},
+  valleylights({ art, dark }, u, v) { if (dark > .25) for (const [x, y] of lamps.valleylights) { art.rect(u + x - 1, v + y - 1, 3, 3, '#fff0b0') } },
   loneoak(E, u, v) {
     const { art, t } = E, blow = gust(u, t)
     // Ribbons: one for every sheep that came back late.
@@ -128,7 +129,11 @@ export const live = {
   woolheap({ art, t, rest }, u, v) { const in_ = (rest || []).filter(r => r && Math.hypot(r[0] - u - 12, r[1] - v) < 50).length; for (let i = 0; i < in_ * 4 + 1; i++) { const k = (t * .45 + i * .27) % 1, x = u + 12 + (h2(i, 3) - .5) * 44 + k * 14 + gust(u, t) * 30 * k; art.oval(x, v - 28 - Math.sin(k * Math.PI) * 19, 1.9, 1.5, '#fffaf0' + alpha(1.1 - k)) } },
 }
 export const front = { woolheap: ['woolfront', 20] }
-export const lamps = { yardlamp: [0, -52, 74, '#ffd08a'], stable: [83, -50, 54, '#ffcf7a'], cellar: [12, -23, 26, '#ffcf7a'] }
+// The mills of the windmill meadow, seen from the hill: x, y, size.
+const MILLS = [[84, 33.6 * T, 1.5], [140, 37.6 * T, .9], [30, 39.4 * T, 1.1], [132, 45.4 * T, .8]]
+// The lights of the valley cut through the night like every lamp: a prop with nothing to see at (0, 29).
+const far = (x, y, r) => [Math.round(x) - U(0), Math.round(y) - V(29), r, '#ffcf7a']
+export const lamps = { valleylights: [...MILLS.map(([a, b, s]) => far(a, b - 8 * s, 13 * s)), ...WINDOWS.map(([a, b]) => far(a, 29 * T + b, 9))], yardlamp: [0, -52, 74, '#ffd08a'], stable: [83, -50, 54, '#ffcf7a'], cellar: [12, -23, 26, '#ffcf7a'] }
 
 // ---- Skipping stones over the pond ----
 const HOPS = [3, 1, 5, 2, 7, 4]
@@ -228,8 +233,6 @@ function wind(E) {
     objects.push([1e5, () => { for (let k = 0; k < 4; k++) { const b = y + (h2(n + 200, k, 4) * 1.1 - .05) * h, s = front - 40 + k * 23, l = 46 + h2(n + 200, k, 5) * 40; for (let i = 0; i < 9; i++) { const q = i / 9; art.line(s + q * l, b + Math.sin(q * 4 + t * 2 + k) * 4, s + (q + .12) * l, b + Math.sin((q + .11) * 4 + t * 2 + k) * 4, '#ffffff' + alpha(Math.sin(q * Math.PI) * .42), 1.3) } } }])
   }
 }
-// The mills of the windmill meadow, seen from the hill: x, y, size.
-const MILLS = [[84, 33.6 * T, 1.5], [140, 37.6 * T, .9], [30, 39.4 * T, 1.1], [132, 45.4 * T, .8]]
 function valley(E) {
   const { art, view: { x, y, h }, t, dark, objects, wet = 0 } = E
   if (x > 7 * T || y > 48 * T || y + h < 29 * T) return
@@ -243,9 +246,7 @@ function valley(E) {
       for (let j = 0; j < 15 * s; j++) { const w = (3 + j * .13 / s) ; art.rect(a - w * s, b - 15 * s + j, w * s, 1, '#fbf3e2'); art.rect(a, b - 15 * s + j, w * s, 1, '#d6c6ac') }
       art.oval(a, b - 15 * s, 4.4 * s, 3.4 * s, '#b75f4c'); art.oval(a - s, b - 16 * s, 2.6 * s, 1.6 * s, '#d98468'); art.rect(a - s, b - 4 * s, 2 * s, 4 * s, '#7a5040')
       for (let i = 0; i < 4; i++) { const q = t * (.7 + s * .2) + i * Math.PI / 2, c = Math.cos(q), z = Math.sin(q); art.line(a, b - 14 * s, a + c * 13 * s, b - 14 * s + z * 13 * s, '#7a5b4a', 1); art.line(a + c * 4 * s - z * 1.6 * s, b - 14 * s + z * 4 * s + c * 1.6 * s, a + c * 13 * s - z * 1.6 * s, b - 14 * s + z * 13 * s + c * 1.6 * s, '#fffaf0', 2.2 * s) }
-      if (dark > .2) { art.rect(a - 1, b - 9 * s, 2, 3, '#ffdf8a'); art.glow(a, b - 8 * s, 12, '#ffcf7a99') }
     }
-    if (dark > .25) for (const [a, b] of WINDOWS) { art.rect(a - 1, top + b - 1, 2, 2, '#ffdf8a'); art.glow(a, top + b, 6, '#ffcf7a88') }
     // Smoke from two chimneys, and birds that fly lower than the person who watches them.
     if (wet < .2) for (const [a, b] of [[104, 122], [118, 160]]) for (let i = 0; i < 5; i++) { const k = (t * .16 + i / 5) % 1; art.oval(a + k * 16 + Math.sin(t + i) * 1.5, top + b - k * 18, 1.2 + k * 2.6, 1 + k * 2, '#ffffff' + alpha(.55 * (1 - k))) }
     if (day && wet < .2) for (let i = 0; i < 5; i++) { const q = t * .22 + i * .16, u = 82 + Math.cos(q) * 62, v = top + 150 + Math.sin(q * 2) * 46 + i * 5, f = Math.sin(t * 7 + i) * 2.4; art.oval(u + 9, v + 26, 3, 1, '#3f6a4c44'); art.line(u - 4, v - f, u, v, '#ffffff', 1.6); art.line(u, v, u + 4, v - f, '#ffffff', 1.6) }
