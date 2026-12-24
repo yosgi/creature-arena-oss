@@ -136,7 +136,7 @@ PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(co
     ('tt_chess', 19, 35), ('bench', 24, 35), ('tt_lamp', 26, 34),
     # The two beaches
     ('tt_slip', 9, 33, 728), ('tt_upturned', 3, 33), ('tt_stack', 13, 32, 3), ('tt_pots', 5, 35),
-    ('tt_upturned', 58, 33), ('tt_reeds', 13, 34, 0), ('tt_reeds', 28, 35, 0), ('tt_reeds', 28, 32, 1),
+    ('tt_upturned', 58, 33), ('tt_reeds', 14, 34, 0), ('tt_reeds', 28, 35, 0), ('tt_reeds', 28, 32, 1),
     ('tt_reeds', 60, 36, 2), ('tt_rock', 54, 33, 0), ('tt_rock', 2, 35, 1),
 ]
 
