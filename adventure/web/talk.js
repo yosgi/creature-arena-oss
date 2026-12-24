@@ -166,7 +166,7 @@ export function createTalk(press, seats = () => []) {
 // People whose name differs from their spot: where they are drawn and with which look (landmarks in
 // life.js). Everyone else is found by the spot's name.
 const CAST = {
-  阿响: ['ranch_fraud', 8], 小芒: ['ranch_fraud', 9], 路过的旅人: ['ranch_fraud', 9], 黑衣人: ['lake_net', 14],
+  阿响: ['ranch_fraud', 8], 小芒: ['ranch_fraud', 22], 路过的旅人: ['ranch_fraud', 22], 黑衣人: ['lake_net', 14],
   木伯: ['north_soup', 20], 暖婆婆: ['north_soup', 13], // those around the soup table
   栖婆婆: ['fog_granny', 9], 海音: ['tide', 16], 铃野: ['wind', 9], 阿穗: ['maple', 17], 阿麦: ['maple', 11],
 }

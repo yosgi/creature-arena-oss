@@ -138,6 +138,15 @@ class Room:
     def state(self, i):
         return {}
 
+    def visited(self):
+        """Whether somebody stands before the leader's place."""
+        return any(self.f.players[i]['pos'][1] < center(0, self.deck+1)[1]-12 and not self.f.fights[i]
+                   for i in self.seats())
+
+    def ready(self):
+        """Whether the leader is in the house and can come on stage."""
+        return True
+
     def mates(self):
         """Where a helping partner stands: [whose lead, x, y]."""
         return []
@@ -155,9 +164,7 @@ class Room:
         s = self.stage
         age = self.f.now-s['at']
         if s['state'] == 'away' and self.open and (self.opened is None
-                                                   or self.f.now-self.opened > BREATH) and any(
-                self.f.players[i]['pos'][1] < center(0, self.deck+1)[1]-12 and not self.f.fights[i]
-                for i in seats):
+                                                   or self.f.now-self.opened > BREATH) and self.visited() and self.ready():
             # The leader enters once someone reaches the stage, with a different line for earlier
             # winners.
             words = LINES[self.leader]
@@ -339,6 +346,9 @@ class Wind(Room):
     SPEED = 11  # cells per second
     # with two trainers, a partner turns the vane if nobody does so this long after the call
     WAIT = 4
+
+    def ready(self):
+        return self.f.suzuno_inside()
 
     def __init__(self, f, z):
         super().__init__(f, z)

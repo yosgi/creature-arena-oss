@@ -47,13 +47,13 @@ def spot(key, z, x, y, name, kind='clue', form='', level=0, **extra):
     SPOTS[key] = dict(id=key, z=z, x=x, y=y, name=name, kind=kind, form=form, level=level, **extra)
 
 
-def gym_staff(leader, room, terrain, crew):
+def gym_staff(leader, room, terrain, crew, looks=(7, 9)):
     """Register the students of a gym: crew is [(name, form, level, line)]."""
     for n, ((name, form, level, line), (x, y)) in enumerate(
             zip(crew, GYM_ROOMS[room]['checkpoints'])):
         key = f'gym_staff:{leader}:{n}'
         GYM_STAFF[key] = dict(id=key, z=Z(room), name=name, line=line, form=form, level=level,
-                              kind='gym_staff', leader=leader, x=x, y=y-1, look=[7, 9][n],
+                              kind='gym_staff', leader=leader, x=x, y=y-1, look=looks[n],
                               terrain=terrain, prize=8)
 
 

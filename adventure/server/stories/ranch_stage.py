@@ -55,6 +55,8 @@ def scenes_on(field):
     by progress, so it always ends."""
     found = []
     for name, act in field.ranch_acts.items():
+        if name == 'suzuno':
+            continue  # she only crosses the yard, nothing has to wait for it
         age = field.now-act['at']
         # Coins come from or go to several seats, everything else is done by one.
         seats = [n for n, gave in enumerate(act['seats']) if gave] if 'seats' in act else [act['seat']]

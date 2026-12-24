@@ -4,14 +4,17 @@ One round has three parts: past the low fence to the west flag, turn to the sout
 back to stop in front of her, where it rears. Then she gives the reins.
 Each trainer rides the course on a horse of their own and has their own record (seen['reins']):
 whoever stands beside when the friend sets off gets the second horse and rides along, and otherwise
-does it later. Anyone who won the gym earlier meets her on the ranch too. Getting off halfway is
+does it later. She is either here or in her gym, never in both: when somebody steps onto the stage of
+the gym she runs over there, and back again afterwards (tick_suzuno). Anyone who won the gym earlier meets her on the ranch too. Getting off halfway is
 fine; just talk to her again. Afterwards the horse stays and can be ridden around the ranch by two.
 The reins block nothing: a Rapidash of one's own can be ridden without them, and the story goes
 on.
 """
 import math
+from functools import lru_cache
 
 from stories.episode import Episode
+from stories.ranch_stage import perform, trail, trail_time
 from world.places import SPOTS
 from world.regions import Z, center
 
@@ -21,6 +24,9 @@ FORM = 'rapidash'
 FLAGS = [(12, 34), (23, 41)]  # first and second flag
 HOME = (23, 32)  # where the horse stands
 FLAG_NEAR, BACK_NEAR = 46, 74
+GYM, DOOR = Z('room.wind_gym'), (23, 11)
+WALK = 150  # pixels per second on her way between the yard and the gym
+LESSON = 90  # seconds a visitor of the gym waits at most for the end of a lesson
 
 STORY = {TEACHER, STEED}
 
@@ -36,12 +42,89 @@ def public():
                 home=center(SPOTS[TEACHER]['x'], SPOTS[TEACHER]['y']))
 
 
+@lru_cache(None)
+def way_in():
+    return trail((SPOTS[TEACHER]['x'], SPOTS[TEACHER]['y']), DOOR)
+
+
 class Reins:
     def init_reins(self):
+        # Where Suzuno is, and her way from one to the other: {'to': ..., 'end': time}. After loading
+        # she is in the yard; whoever is in the gym then calls her at once.
+        self.suzuno, self.suzuno_way = 'yard', None
+        self.suzuno_called_at = None
+        self.suzuno_told = [-99, -99]
         # whether it reared during this round; Suzuno mentions it
         self.reins_reared = [False, False]
         # just received the reins, and she has not gone back into the gym yet
         self.reins_stay = [False, False]
+
+    # ---- In the yard or in the gym ----
+    def suzuno_teaches(self):
+        """Whether she has a reason to be in the yard."""
+        return any(self.reins_won(i) and ('reins' not in self.seen[i] or self.reins_stay[i])
+                   for i in ([0] if self.solo else [0, 1]) if not self.offline[i])
+
+    def suzuno_inside(self):
+        return not self.suzuno_teaches() or self.suzuno == 'gym' and not self.suzuno_way
+
+    def suzuno_called(self):
+        """Somebody in the gym is with her, waits on the stage, or still has to hear about the wind."""
+        from stories.home_gyms import wind_owed
+        room = self.gym_rooms.get(GYM)
+        seats = room.seats() if room else ()
+        return bool(seats) and (room.stage['state'] != 'away' or room.open and room.visited()
+                                or any(wind_owed(self, i) for i in seats))
+
+    def suzuno_teaching(self):
+        """Somebody rides the course just now, or is talking with her."""
+        return any((self.players[i].get('ride') or {}).get('lent') in (1, 2, 3)
+                   or self.panel[i] and self.panel[i][0] == TEACHER for i in self.reins_seats())
+
+    def suzuno_awaited(self, i):
+        if self.now-self.suzuno_told[i] > 6:
+            self.suzuno_told[i] = self.now
+            self.notice(i, '铃野正在马场教人骑马，跑完这一圈就过来。' if not self.suzuno_way and self.suzuno_teaching()
+                        else '铃野正从马场往这儿跑，马上就到。')
+
+    def suzuno_goes(self, to):
+        """Across the yard if somebody can see it, else at once."""
+        for i in self.reins_seats():
+            if to == 'gym' and self.panel[i] and self.panel[i][0] == TEACHER:
+                self.panel[i] = None
+        if not self.reins_seats():
+            self.suzuno = to
+            return
+        path = way_in() if to == 'gym' else way_in()[::-1]
+        self.suzuno_way = dict(to=to, end=self.now+trail_time(path, WALK)+.6)
+        perform(self, 'suzuno', path=path, wait=.6, speed=WALK)
+        if to == 'gym':
+            for i in self.reins_seats():
+                if self.reins_won(i):
+                    self.notice(i, '有人上了道馆的擂台，铃野先跑过去了。')
+
+    def tick_suzuno(self):
+        called, way = self.suzuno_called(), self.suzuno_way
+        if not self.suzuno_teaches():
+            self.suzuno, self.suzuno_way = 'gym' if called else 'yard', None
+        elif way:
+            if self.now >= way['end']:
+                self.suzuno, self.suzuno_way = way['to'], None
+        elif called and self.suzuno == 'yard':
+            if self.suzuno_called_at is None:
+                self.suzuno_called_at = self.now
+            if not self.suzuno_teaching() or self.now-self.suzuno_called_at > LESSON:
+                self.suzuno_goes('gym')
+        elif not called and self.suzuno == 'gym':
+            room = self.gym_rooms.get(GYM)
+            if room:
+                room.act_out('away', '')  # somebody who dropped out in there meets her anew
+            self.suzuno_goes('yard')
+        if not called:
+            self.suzuno_called_at = None
+        elif not self.suzuno_inside():
+            for i in self.reins_seats(GYM):
+                self.suzuno_awaited(i)
 
     def reins_home(self):
         return center(*HOME)
@@ -62,7 +145,7 @@ class Reins:
         # place.
         out = any((p.get('ride') or {}).get('lent') or (p.get('moor') or {}).get('lent')
                   for p in self.players)
-        return key == TEACHER or not out
+        return self.suzuno == 'yard' and not self.suzuno_way if key == TEACHER else not out
 
     def reins_seat_visible(self, i, key):
         """Suzuno only waits for those who beat her, until she has handed over the reins."""
@@ -86,7 +169,9 @@ class Reins:
         own = any(m.get('form') == FORM and not m.get('released') for m in self.books[i])
         if key == STEED:
             rows = (('旁白', '烈焰马把鼻子凑过来闻了闻，鬃毛上的火暖烘烘的，一点也不烫。'),
-                    ('旁白', '它认得你，侧过身子站好了。' if got else '它看看你，又看看铃野，前蹄刨了刨地。'))
+                    ('旁白', '它认得你，侧过身子站好了。' if got else
+                     '它看看你，又看看铃野，前蹄刨了刨地。' if self.reins_visible(TEACHER) else
+                     '它看看你，又朝道馆那边望了望，前蹄刨了刨地。'))
             if not got:
                 buttons = []
         elif self.reins_stay[i] and got:
@@ -169,6 +254,11 @@ class Reins:
             return
         if (math.dist(r['at'], center(SPOTS[TEACHER]['x'], SPOTS[TEACHER]['y'])) < BACK_NEAR
             and r['v'] < 12 and self.now-self.steed_reared[i] > .7):
+            if not self.reins_visible(TEACHER):
+                if self.now-self.suzuno_told[i] > 8:
+                    self.suzuno_told[i] = self.now
+                    self.notice(i, '铃野还在道馆那边。等她回来，再到她跟前停一次。')
+                return
             self.reins_give(i, r.get('rear', 0) > 0)
 
     def reins_give(self, i, reared=False):
@@ -184,12 +274,14 @@ class Reins:
         self.want_save = True
 
     def tick_reins(self):
+        self.tick_suzuno()
         for i in ([0] if self.solo else [0, 1]):
             here = self.players[i]['region'] == RANCH
             if not here:
                 self.reins_stay[i] = False
             elif (self.reins_won(i) and 'reins' not in self.seen[i]
-                  and 'reins_call' not in self.seen[i] and not self.mount_busy(i)):
+                  and 'reins_call' not in self.seen[i] and not self.mount_busy(i)
+                  and self.reins_visible(TEACHER)):
                 self.seen[i]['reins_call'] = '看见了'
                 self.notice(i, '铃野牵着一匹烈焰马，正在山坡下的马场朝你招手。')
                 self.record(i, '铃野牵着烈焰马在山坡下的马场等，好像想教我骑。')

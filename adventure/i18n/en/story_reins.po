@@ -8,6 +8,18 @@ msgid "铃野的烈焰马"
 msgstr "Bellamy's Rapidash"
 
 #: server/stories/reins.py
+msgid "铃野正在马场教人骑马，跑完这一圈就过来。"
+msgstr "Bellamy's giving a riding lesson in the yard. She'll come over after this lap."
+
+#: server/stories/reins.py
+msgid "铃野正从马场往这儿跑，马上就到。"
+msgstr "Bellamy's running over from the riding yard. She'll be here any moment."
+
+#: server/stories/reins.py
+msgid "有人上了道馆的擂台，铃野先跑过去了。"
+msgstr "Someone's up on the gym stage, so Bellamy has run over there."
+
+#: server/stories/reins.py
 msgid "骑上去"
 msgstr "Climb on"
 
@@ -23,6 +35,10 @@ msgstr "It knows you. It turns sideways and stands still."
 #: server/stories/reins.py
 msgid "它看看你，又看看铃野，前蹄刨了刨地。"
 msgstr "It looks at you, then at Bellamy, and scrapes the ground with a hoof."
+
+#: server/stories/reins.py
+msgid "它看看你，又朝道馆那边望了望，前蹄刨了刨地。"
+msgstr "It looks at you, then over towards the gym, and paws the ground."
 
 #: server/stories/reins.py
 msgid "哈！停下来那一下，它连蹄子都扬起来了。它可不是跟谁都这样。"
@@ -131,6 +147,10 @@ msgstr "Good. Now the south flag."
 #: server/stories/reins.py
 msgid "往回跑！到铃野跟前一松手，让它自己停。"
 msgstr "Head back! When you reach Bellamy, let go and it will stop by itself."
+
+#: server/stories/reins.py
+msgid "铃野还在道馆那边。等她回来，再到她跟前停一次。"
+msgstr "Bellamy's still over at the gym. Once she's back, stop in front of her again."
 
 #: server/stories/reins.py
 msgid "收到了"

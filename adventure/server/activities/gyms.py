@@ -116,6 +116,14 @@ class Gyms():
                 self.gym_walk(i, cell(staff['pos']), ('talk', key))
         return True
 
+    def inspect(self, i, key):
+        """No challenge while the leader is still out."""
+        room = self.gym_room(i) if key in FROM else None
+        if room and room.open and room.stage['state'] == 'away' and not room.ready():
+            self.stop(i)
+            return self.suzuno_awaited(i)
+        return super().inspect(i, key)
+
     def gym_walk(self, i, spot, job):
         """Walk up to it first, or act at once when already there."""
         p = self.players[i]

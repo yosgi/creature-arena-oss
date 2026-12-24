@@ -66,7 +66,7 @@ def register(places):
          ('禾声', 'mareep', 7,
           '我的羊听得出哪只风铃松了。你可别让它听出你在紧张。'),
          ('小蓬', 'flaaffy', 8,
-          '我今天练的是先笑再出招。好了，现在少出一招也值了！')])
+          '我今天练的是先笑再出招。好了，现在少出一招也值了！')], looks=(7, 21))
     places.gym_staff('maple', 'room.maple_gym', 'grass', [
          ('米栗', 'tapwren', 9,
           '便当剩最后一盒，别争。赢了我，你们一人一半。'),
@@ -80,6 +80,8 @@ def register(places):
 WIND_AFTER = 'wind_after'
 WIND_GYM = Z('room.wind_gym')
 RANCH, DOOR, CALLS = Z('ranch'), (23, 11), 6*TILE
+# While she waits in the yard for whoever still has to learn riding, the wind carries her voice.
+WIND_FAR = ('旁白', '铃野在山坡下的马场，把手拢在嘴边。喊声顺着风飘了过来。')
 WIND_OUT = ('旁白', '大谷仓的门开着一条缝，铃野的声音从里头追了出来。')
 WIND_ROWS = (
     ('铃野', '对了，这两天从湖那边吹来的风，味道不对。我的羊都不肯往东走。'),
@@ -88,10 +90,17 @@ WIND_GO = ('A', '走走走，去看看！')
 WIND_LATER = ('A', '先弄清楚南边草地上那只小羊是怎么回事，再去湖边看看！')
 
 
+def wind_owed(field, i):
+    seen = field.seen[i]
+    return seen.get('wind') == '胜利' and WIND_AFTER not in seen and 'lake_net' not in field.flags
+
+
 def wind_due(field, i):
-    p, seen = field.players[i], field.seen[i]
-    return (seen.get('wind') == '胜利' and WIND_AFTER not in seen and 'lake_net' not in field.flags
-            and (p['region'] == WIND_GYM or p['region'] == RANCH and dist(p['pos'], center(*DOOR)) < CALLS))
+    p = field.players[i]
+    if not wind_owed(field, i) or field.suzuno_way:
+        return False
+    return (field.suzuno_inside() if p['region'] == WIND_GYM else
+            p['region'] == RANCH and dist(p['pos'], center(*DOOR)) < CALLS)
 
 
 def tick(field, dt):
@@ -110,7 +119,7 @@ def tick(field, dt):
 def panel(field, i, key, ticket):
     rows = WIND_ROWS+(WIND_GO if 'ranch_fraud' in field.flags else WIND_LATER,)
     if field.players[i]['region'] != WIND_GYM:
-        rows = (WIND_OUT,)+rows
+        rows = (WIND_OUT if field.suzuno_inside() else WIND_FAR,)+rows
     return staged_panel(field, dict(ticket=ticket, id=key, title='铃野', buttons=[], form='', level=0),
                         rows)
 

@@ -103,6 +103,11 @@ msgstr "I have a bad habit. When my partner says wait, I want to go first. Today
 
 #. said by 旁白
 #: server/stories/home_gyms.py
+msgid "铃野在山坡下的马场，把手拢在嘴边。喊声顺着风飘了过来。"
+msgstr "Down in the riding yard, Bellamy cups her hands around her mouth. The wind carries her voice over."
+
+#. said by 旁白
+#: server/stories/home_gyms.py
 msgid "大谷仓的门开着一条缝，铃野的声音从里头追了出来。"
 msgstr "The door of the big barn is open a crack, and Bellamy's voice comes after you."
 

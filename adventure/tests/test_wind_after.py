@@ -93,6 +93,10 @@ class WindAfter(unittest.TestCase):
         self.stand(RANCH, (24, 13), (25, 13))
         self.pass_time(60)  # after the name of the map
         self.assertTrue(self.heard(0))
+        # She waits in the yard to teach them riding, so her voice comes from there.
+        self.assertIn('在山坡下的马场', self.f.actions(0)['text'])
+        for row in self.f.seen:
+            row['reins'] = '收到了'
         self.assertIn('从里头追了出来', self.f.actions(0)['text'])
 
     def test_the_way_on_depends_on_the_lamb(self):

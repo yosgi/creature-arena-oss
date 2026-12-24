@@ -8,7 +8,7 @@ import * as labels from './world/labels.js'
 import { onTop } from './world/on_top.js'
 
 const { sin, cos, abs, floor, min, max, hypot, PI } = Math
-const TILE = 24, INK = '#352536', SKIN = '#f0c3a0'
+const TILE = 24, INK = '#352536', SKIN = '#f0c3a0', MATE = 22 // MATE: Xiaomang's look
 const OWN = new Set(['ranch_fraud', 'ranch_sheep', 'farm_dog', 'farm_ewe', 'farm_kid', 'farm_kite', 'farm_weaver', 'farm_shepherd', 'farm_dairy'])
 const STEPS = new Set(['ranch_fraud', 'farm_dog', 'farm_kid', 'farm_weaver', 'farm_shepherd', 'farm_dairy'])
 export const owns = id => OWN.has(id)
@@ -203,7 +203,7 @@ function pair(art, c, objects, s, u, v, near, t, now, up = 0) {
     if (s.call && !art.talking) onTop(c, () => callMark(art, x, v - 4, t))
   }])
   objects.push([b, () => {
-    person(art, c, 9, a, b, play.love ? 2 : play.go ? (play.back ? 4 : 0) : play.mate[0] === 'away' ? 6 : face(a, b), t, { pose: play.mate[0], age: play.mate[1], step: play.go })
+    person(art, c, MATE, a, b, play.love ? 2 : play.go ? (play.back ? 4 : 0) : play.mate[0] === 'away' ? 6 : face(a, b), t, { pose: play.mate[0], age: play.mate[1], step: play.go })
     if (play.love) drawEmote(c, EMOTES.heart, a, b, t, 30)
   }])
 }
@@ -218,11 +218,11 @@ function alongPath(path, left) {
 }
 function flight(art, c, objects, flee, now, t) {
   const age = now - flee.at - (flee.wait || 0)
-  for (const [look, late, dx, dy] of [[8, 0, 0, 0], [9, .35, 25, 5]]) {
+  for (const [look, late, dx, dy] of [[8, 0, 0, 0], [MATE, .35, 25, 5]]) {
     // Halfway down Xiaomang stops for a moment and looks back at the lamb.
-    const own = age - late, run = look === 9 ? own < 1.1 ? own : max(1.1, own - .8) : own, f = alongPath(flee.path, max(0, run) * flee.speed / TILE)
+    const own = age - late, run = look === MATE ? own < 1.1 ? own : max(1.1, own - .8) : own, f = alongPath(flee.path, max(0, run) * flee.speed / TILE)
     if (!f) continue
-    const near = clamp(1 - max(0, own) * 2), a = f.x + dx * near, b = f.y + dy * near, looks = look === 9 && own > 1.1 && own < 1.9
+    const near = clamp(1 - max(0, own) * 2), a = f.x + dx * near, b = f.y + dy * near, looks = look === MATE && own > 1.1 && own < 1.9
     objects.push([b, () => {
       if (own <= 0) return person(art, c, look, a, b, 0, t, { pose: look === 8 ? 'beg' : 'show', age: 9 })
       if (!looks) for (let n = 1; n < 4; n++) art.oval(a - sin(t * 9 + n) * 4, b + 1 - n * (f.face === 4 ? -4 : 4), 3 - n * .6, 2 - n * .3, '#e6d6aa88')
@@ -230,6 +230,11 @@ function flight(art, c, objects, flee, now, t) {
       if (looks) drawEmote(c, EMOTES.heart, a, b, t, 32)
     }])
   }
+}
+// Lingye on her way between the yard and her gym (stories/reins.py).
+function crossing(art, objects, act, now, t) {
+  const f = alongPath(act.path, max(0, now - act.at - act.wait) * act.speed / TILE)
+  if (f) objects.push([f.y, () => art.hero(9, f.x, f.y, f.face, now - act.at < act.wait ? null : t * 13, .95)])
 }
 function coins(art, objects, act, now, players, u, v, back) {
   const age = now - act.at - (back ? .5 : 0)
@@ -508,6 +513,7 @@ export function draw(art, c, objects, trip, view, me, t, ids, players) {
   }
   const child = trip.spots.find(s => s.id === 'farm_kid')
   if (child?.bird && seen(...at(44, 16))) tiredBird(art, c, objects, child.bird, t, ids)
+  if (acts.suzuno) crossing(art, objects, acts.suzuno, now, t)
   if (acts.pay) coins(art, objects, acts.pay, now, players, 33 * TILE + 12, 29 * TILE + 12, false)
   if (acts.refund) coins(art, objects, acts.refund, now, players, 33 * TILE + 12, 29 * TILE + 12, true)
   if (acts.kite) kiteDown(art, objects, { ...acts.kite, from: [57 * TILE + 42, 32 * TILE - 62] }, now, t, players)

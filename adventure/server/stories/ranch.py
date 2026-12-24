@@ -481,7 +481,7 @@ CARDS = {
         (CHOICE, 'refused', '想骗我们的“药钱”，没骗成。'),
         (FRAUD, '被我们拆穿，头也不回地跑出了牧场。'),
     ]),
-    'xiaomang': dict(name='小芒', look=9, zone=RANCH, line='够了，阿响。', moments=[
+    'xiaomang': dict(name='小芒', look=22, zone=RANCH, line='够了，阿响。', moments=[
         (FRAUD, '人家主人来了，是小芒先开口，让阿响把小羊还回去。'),
         (PARASOL, '小卷头顶那把小纸伞，大概是小芒撑的。伞留下了。'),
     ]),

@@ -24,6 +24,7 @@ from test_mounts import field, give as add, put, restored, run, saved_room
 
 MEADOW, WIND, WOODS, BAY = Z('windmill_meadow'), Z('north_wind'), Z('fog_woods'), Z('shipwreck_bay')
 GYM = Z('room.wind_gym')
+DT = .05
 TOP = RIDES['rapidash']['speed']
 
 
@@ -771,6 +772,73 @@ class Lesson(unittest.TestCase):
     def test_the_friend_without_the_badge_sees_nobody(self):
         f = self.start(False, won=(0,))
         self.assertEqual((reins_story.STORY, set()), (self.ids(f, 0), self.ids(f, 1)))
+
+    def places(self, f):
+        """Where Suzuno is to be seen: in the yard, on her way, on the stage of the gym."""
+        room = f.gym_rooms.get(GYM)
+        yard = any(s['id'] == TEACHER for i in (0, 1) for s in f.spots_for(i, RANCH))
+        stage = bool(room and room.seats() and room.stage['state'] != 'away')
+        return [yard, bool(f.suzuno_way), stage]
+
+    def follow(self, f, seconds, until):
+        for _ in range(int(seconds/DT)):
+            f.tick(DT)
+            self.assertLessEqual(sum(self.places(f)), 1)
+            if until():
+                return True
+        return False
+
+    def test_she_is_in_one_place_at_a_time(self):
+        f = self.start(False)
+        run(f, .2)
+        self.assertEqual([True, False, False], self.places(f))
+        put(f, 1, GYM, 12, 5)
+        run(f, DT*2)
+        self.assertEqual([False, True, False], self.places(f))
+        self.assertIn('擂台', f.notices[0][1])
+        f.panel[1] = None
+        f.inspect(1, 'wind_rematch')  # nobody there to fight yet
+        self.assertIsNone(f.panel[1])
+        self.assertIn('铃野', f.notices[1][1])
+        self.assertTrue(self.follow(f, 20, lambda: self.places(f)[2]))
+        f.inspect(1, 'wind_rematch')
+        self.assertEqual('wind_rematch', f.panel[1][0])
+        f.panel[1] = None
+        put(f, 1, RANCH, 24, 13)
+        self.assertTrue(self.follow(f, 20, lambda: self.places(f)[0]))
+        self.assertEqual('yard', f.suzuno)
+
+    def test_a_visitor_of_the_gym_waits_for_the_lesson_but_not_for_ever(self):
+        f = self.start(False)
+        put(f, 1, RANCH, 40, 40)
+        self.talk(f)
+        run(f, 1.6)
+        self.assertEqual(1, f.players[0]['ride']['lent'])
+        put(f, 1, GYM, 12, 5)
+        self.follow(f, 3, lambda: False)
+        self.assertEqual([True, False, False], self.places(f))
+        self.assertIn('教人骑马', f.notices[1][1])
+        self.assertTrue(self.follow(f, reins_story.LESSON+20, lambda: self.places(f)[2]))
+        f.players[0]['ride']['lent'] = 3  # back with her horse while she is away: no reins yet
+        f.players[0]['ride'].update(at=list(center(26, 33)), v=0)
+        f.steed_reared[0] = -9
+        run(f, .2)
+        self.assertNotIn('reins', f.seen[0])
+        put(f, 1, RANCH, 24, 13)
+        self.assertTrue(self.follow(f, 20, lambda: 'reins' in f.seen[0]))
+
+    def test_nobody_waits_when_nobody_sees_her_go(self):
+        f = self.start()
+        put(f, 0, GYM, 12, 5)
+        self.assertTrue(self.follow(f, .5, lambda: self.places(f)[2]))
+        put(f, 0, TOWN, 26, 16)
+        run(f, .2)
+        self.assertEqual('yard', f.suzuno)
+        f = self.start(False)
+        put(f, 1, GYM, 12, 5)
+        self.assertTrue(self.follow(f, 20, lambda: self.places(f)[2]))
+        f.offline[1] = True  # dropped out in there: she goes back
+        self.assertTrue(self.follow(f, 20, lambda: self.places(f)[0]))
 
     def test_saves_from_before_still_meet_her(self):
         """A save with an earlier gym win has none of these records; she is there after loading."""
