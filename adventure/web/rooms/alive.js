@@ -72,7 +72,8 @@ export function cat(E, x, y, { y: sort = y, of, hex = '#8c8a92', belly = '#f4e6c
     const p = new Pix(36, 30, 18, 24), R = K(hex)
     p.ball(1, -5, 10, 5.4 + breath * .5, hex); for (let k = -6; k <= 7; k += 4) for (let j = 0; j < 3; j++) p.set(k + 2, -10 - breath * .5 + j + Math.abs(k) * .22, R[1])
     for (let k = 0; k <= 12; k++) { const a = k / 12 * 2.5; p.ball(11 - Math.sin(a) * 1 - k * .9, -1 - Math.sin(a * .5) + (k < 3 ? tail - 1 : 0), 1.7, 1.6, k > 9 ? belly : hex) }
-    const hy = awake ? -12 : -6
+    const hy = awake ? -11 : -6
+    if (awake) p.ball(-6, -7, 4.6, 4, hex)
     p.ball(-8, hy, 5, 4.2, hex); for (const s of [-1, 1]) { p.set(-8 + s * 3, hy - 4, R[3]); p.set(-8 + s * 4, hy - 4, R[4]); p.set(-8 + s * 4, hy - 5, R[3]); p.set(-8 + s * 3, hy - 3, K('#e79a92')[4]) }
     p.ball(-8, hy + 2, 2.4, 1.5, belly); p.set(-8, hy + 1, K('#d8706a')[3])
     if (awake && !blink) for (const s of [-2, 2]) { p.set(-8 + s, hy, K(DARK)[0]); p.set(-8 + s, hy - 1, K(DARK)[0]) }
