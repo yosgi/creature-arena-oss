@@ -6,50 +6,50 @@ The whole ground is one drawing. Its letters say both what a cell is (LAND) and 
 """
 
 # c harbour cobbles, d earth, q quay slabs, t headland terrace, p boardwalk, s sand, S stairs,
-# W retaining wall, K cliff, v spring channel, V its two falls, B bridge over it.
+# W retaining wall, K cliff, g the platform under the gym, v spring channel, V its two falls, B bridge over it.
 GROUND_PLAN = '''
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
-TTTTTTTT,T.TTTTTTTTTTTT.TTTTTTTdddTTT.T.T.T.T.TT.T.T,T,T,,T.TTTT
-TT.TTTTT...,TTTTTTTTTTT.TTTTT.TdddTTT,,.......,T,.TTTT....TTT.TT
-TT.TT...,...TTTTTTTTTTT..T.....ddd..............TTTT,,..,,...TTT
+TTTTTTTT,T.TTTTTTTTTTTT.TTTTTTTdddTTT.T.T.T.T.TTTTTTTT,T,,TTTTTT
+TTTTTTTT...,TTTTTTTTTTT.TTTTT.TdddTTT,,.......,TTTTTTT....TTTTTT
+TTTTT...,...TTTTTTTTTTT..T.....ddd..............TTTT,,..,,...TTT
 TTTTT,,.......TTTT..TTTT.......ddd.,,,,.,,......T....,,,......TT
 TTTTT...,,,,.TTTTT....T........ddd..........,,,,T..T....,,,,.TTT
 TT..,,,,......TTTT............ddd...,,,.,,,,....TTTT.T,,......TT
-TT...,..,,....TTTT............ddd.....,,,...,...,.....,..,,.,.TT
-TTT,...,...,,T.TTT...........ddddddd,,....,,..,..,,,,........TTT
+TT...,..,,....TTTT............ddd.....,,,...,...,.....,ppppp,.TT
+TTT,...,...,,..TTT...........ddddddd,,....,,..,..,,,,..ppppp.TTT
 TT...,,..,.....TTTT..........ddd...ddddd,,..,...,...dddddd,.,.TT
-TT.,.,.,..,.....,TT.........dddd....,..dddddd,...dddd.,.,..,,TTT
-TTT...,....,...,T..ddd..dddddddd...,.,,..,..dddddd.,..v,......TT
-TTT,.,....,...,.,T.dddddddddddd.....,..,,..,.,ddd.,..vvv,..,,TTT
-TT.,.,....ddddddddddddd.....dddd...,.,.,,....,.dd,.,.vvv...,,.TT
-TT..,.,...dddd,.,............ddd....,.WWWWWWWWWSSWWWWVWWWWWWW.TT
-TTT.......dd.WWWWWWWWWWWWWWWWSSSWWWWWWW........dd....v.......TTT
-TT.WWWWWWWSSWW...............ccc...............dd....v........TT
-TT........dd.................ccc...............dd....v.......TTT
-TTT.......dd................cccccccc...........dd....v........TT
-TTT.......dd............c.cccccccccccc.........dd....v.......TTT
-TT........dd............c.cccccccccccc.........cc....v........TT
-TT........dd.......ccccccccccccccccccccccccccccccccccBcccc....TT
-TTTcccc.......ccccccccccccc.cccccccccccccccccccccccccBcccccccTTT
-TT..cccccc..ccccccc..c......ccccccccccc.......c......v........TT
+TT.,.,.,..,.................dddd....,..dddddd,...dddd.,.,..,,TTT
+TTT...,....,...,...ddd..dddddddd...,.,,..,..dddddddd..v,......TT
+TTT,.,d...,...,..T.dddddddddddd.....,..,,..,.,..dddd.vvv,..,,TTT
+TT.,.,ddddddddddddddddd.....dddd...,.,.,,....,...,dd.vvv...,,.TT
+TT..,.,...dddd,.,............ddd....,.WWWWWWWWWWWWSSWVWWWWWWW.TT
+TTT.......dd.WWWWWWWWWWWWWWWWSSSWWWWWWW...........dd.v.......TTT
+TT.WWWWWWWSSWW...............ccc..................dd.v........TT
+TT........dd.................ccc..................dd.v.......TTT
+TTT.......dd................cccccccc..............dd.v........TT
+TTT.......dd............c.cccccccccccccccc.......Tdd.v.......TTT
+TT........dd............c.cccccccccccc............cc.v........TT
+TT........dd.ccccccccccccccccccccccccccccccccccccccccBcccc....TT
+TTTcccc.......cccccccccccccccccccccccccccccccccccccccBcccccccTTT
+TT..cccccc..ccccccc..c......ccccccccccc.......c......v.......TTT
 TT......ccccccc......c......cccccccc..........c......v.......TTT
 TTT..........c.......c......cccccccc..........c......v........TT
 TTT..........c.......c......cccccccc..........c......v.......TTT
 TT..sppppppppccccccccccccccccccccccccccccccccccccccccBcccccc..TT
 TT..sppppppppppccccccccccccccccccccccccccccccccccccccBcccccc..TT
 TTTWWWWSSWWWssssKKKKKKKtttKKWWWSSSWWWWWWWWWWWWWWWWWWWVWWSSWWWTTT
-TTsssssssssssssssKKKKKttSSKKssqqqqqqqqqqqq~~~~~~~~~~~~ssssssssTT
-TTssssssssssssss~KKKKKKtSSKKssqqqqqqqqqqqq~~~~~~~~~~~sssssssssTT
-TTssssssssssss~~~KKttttttttKssqqqqqqqqqqqq+~~~~~~~~~~sssssssssTT
-TTsssssssssss~~~KKttttttttKKssqqqqqqqqqqqq+~~~~~~~~~~sssssssssTT
-TTssssssssss~~~~KKttttttttK~~s~~~+++~~~~~++~~~~~~~~~~~ssssssssTT
-~~sssssss~~~~~~~~KKttttttKK~~~~~~+++~~~~~++++++++++~~~sssssss~~~
-~~~~sss~~~~~~~~~~~KKttttKK~~~~~~~+++~~~~~++++++++++~~~~~sssss~~~
-~~~~~~~~~~~~~~~~~~~KKKKKKK~~~~~~~+++~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-~~~~~~~~~~~~~~~~~~~~KKKKK~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+TTsssssssssssssssKKKKKtKSSKKssqqqqqqqqqqqq~~~~~~~~~~~~ssssssssTT
+TTssssssssssssss~KKKKKKKSSKKssqqqqqqqqqqqq~~~~~~~~~~~sssssssssTT
+TTssssssssssss~~~KKttttttttKssqqqqqqqqqqqq+ggggggg~~~sssssssssTT
+TTsssssssssss~~~KKttttttttKKssqqqqqqqqqqqq+ggggggg~~~sssssssssTT
+TTssssssssss~~~~KKttttttttK~~s~~~+++~~~~~++ggggggg~~~~ssssssssTT
+RRsssssss~~~~~~~~KKttttttKK~~~~~~+++~~~~~++++++++++~~~sssssss~RR
+RR~~sss~~~~~~~~~~~KKttttKK~~~~~~~+++~~~~~++++++++++~~~~~sssss~RR
+RR~~~~~~~~~~~~~~~~KKttttKK~~~~~~~+++~~~~~~~~~~~~~~~~~~~~~~~~~~RR
+RR~~~~~~~~~~~~~~~~~KKKKKK~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~RR
+~~~~~~~~~~~~~~~~~~~~KKKK~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -57,7 +57,7 @@ TTssssssssss~~~~KKttttttttK~~s~~~+++~~~~~++~~~~~~~~~~~ssssssssTT
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 '''.split()
-LAND = dict(c='=', d='=', q='=', t='=', p='=', S='=', s='.', W='#', K='#', v='#', V='#', B='=')
+LAND = dict(c='=', d='=', q='=', t='=', p='=', S='=', s='.', W='#', K='#', g='#', v='#', V='#', B='=')
 
 
 def shape(rows, pave):
@@ -67,6 +67,8 @@ def shape(rows, pave):
             kind = LAND.get(letter, letter)
             # Things stand on open ground only, so clear the paving under them; it is still drawn.
             rows[y][x] = '.' if kind == '=' and (x, y) in paved else kind
+    for col, row, count in FENCES:
+        rows[row][col:col+count] = 'F'*count
 
 
 def footprint(kind, x, y):
@@ -79,15 +81,93 @@ def quiet(x, y):
     return 17 <= y <= 34 and not (y >= 32 and (x < 12 or x > 54)) or 35 <= x <= 50 and 5 <= y <= 17
 
 
-SOLID = {}
-PROPS = [('bench', 37, 9)]
+def row_of(n):
+    return [(k, 0) for k in range(n)]
+
+
+SIZE = dict(tide_lab=2, tide_photo=2, tide_tackle=2, tide_bakery=2, tide_light=1)
+SOLID = {
+    'tide_home': [(x, y) for y in (-2, -1, 0) for x in range(-2, 3)],
+    'tt_lamp': row_of(1), 'tt_stack': row_of(2), 'tt_nets': row_of(3), 'tt_line': row_of(3),
+    'tt_crane': row_of(2), 'tt_market': row_of(3), 'tt_scale': row_of(1), 'tt_grill': row_of(2),
+    'tt_bollard': row_of(1), 'tt_pots': row_of(2), 'tt_winch': row_of(1),
+    'tt_slip': [(-1, 0), (0, 0), (1, 0)], 'tt_upturned': row_of(3), 'tt_anchor': row_of(2),
+    'tt_bunting': row_of(1), 'tt_saw': row_of(3), 'tt_board': row_of(2), 'tt_table': row_of(2),
+    'tt_chess': row_of(1), 'tt_weather': row_of(1), 'tt_bell': row_of(1), 'tt_bed': row_of(3),
+    'tt_flowers': row_of(1), 'tt_tub': row_of(1), 'tt_apple': row_of(1),
+    'tt_rock': row_of(1),
+}
+# Low garden fences a Rapidash rider can jump: (column, row, number of cells).
+FENCES = [(3, 16, 4), (37, 25, 2), (55, 19, 4)]
+PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(count)] + [
+    # Homes: the big blue family house, the timber house, the one under a turned boat, the net
+    # maker's stone house, the pink one by the east beach and the farm.
+    ('tide_home', 15, 22, 0), ('tide_home', 21, 22, 2), ('tide_home', 24, 28, 1),
+    ('tide_home', 39, 20, 3), ('tide_home', 57, 28, 4), ('tide_home', 6, 13, 5),
+    # The farm and its orchard
+    ('tt_apple', 5, 6, 0), ('tt_apple', 9, 5, 1), ('tt_apple', 12, 7, 0), ('tt_apple', 8, 8, 1),
+    ('tt_apple', 12, 10, 2), ('tt_apple', 4, 9, 2), ('basket', 10, 8),
+    ('tt_bed', 11, 13, 0), ('tt_bed', 14, 15, 1), ('tt_bed', 14, 12, 2),
+    # The meadow, the research house's garden and the lookout
+    ('bench', 37, 9), ('tt_weather', 23, 15), ('tt_flowers', 22, 11, 1), ('tt_flowers', 34, 7, 2),
+    ('tt_lamp', 33, 13), ('tt_bell', 58, 9), ('tt_flowers', 55, 8, 0), ('tt_rock', 60, 12, 1),
+    ('tt_rock', 45, 5, 0), ('tt_apple', 53, 7, 1),
+    # West of the street: washing and nets
+    ('tt_line', 4, 21, 0), ('tt_line', 6, 23, 1), ('tt_nets', 3, 27), ('tt_stack', 8, 28, 1),
+    ('tt_nets', 8, 27), ('tt_flowers', 12, 20, 3),
+    # Along the street
+    ('tt_lamp', 18, 25), ('tt_lamp', 28, 22), ('tt_lamp', 48, 22), ('tt_lamp', 55, 22),
+    ('tt_lamp', 12, 28), ('tt_lamp', 59, 30), ('tt_lamp', 28, 28),
+    ('tt_tub', 19, 25, 0), ('tt_tub', 22, 25, 1), ('tt_stack', 24, 25, 3),
+    ('tt_anchor', 28, 19), ('tt_bunting', 27, 21), ('tt_bunting', 36, 21), ('tt_tub', 35, 20, 3),
+    ('tt_flowers', 34, 18, 0), ('tt_flowers', 35, 18, 2), ('tt_flowers', 27, 18, 1),
+    ('tt_tub', 28, 26, 0), ('tt_tub', 36, 25, 2),
+    # The sweet side: photo studio, tables, a flower garden behind the spring
+    ('tt_board', 42, 22), ('tt_ribbon', 49, 21), ('tt_table', 48, 27, 0), ('tt_table', 51, 27, 1),
+    ('tt_saw', 36, 27),
+    ('tt_flowers', 56, 20, 0), ('tt_flowers', 57, 20, 1),
+    ('tt_flowers', 58, 20, 2), ('tt_flowers', 59, 21, 3),
+    ('tt_line', 55, 25, 2), ('tt_apple', 60, 19, 1), ('tt_flowers', 43, 18, 1),
+    # The quay
+    ('tt_market', 35, 32), ('tt_scale', 34, 32), ('tt_crane', 40, 32), ('tt_stack', 38, 32, 2),
+    ('tt_grill', 31, 34), ('tt_winch', 40, 35), ('tt_pots', 40, 33), ('tt_bollard', 41, 35),
+    ('tt_bollard', 37, 35), ('tt_lamp', 30, 32),
+    # Foot of the lighthouse
+    ('tt_chess', 19, 35), ('bench', 24, 35), ('tt_lamp', 26, 34),
+    # The two beaches
+    ('tt_slip', 9, 33, 728), ('tt_upturned', 3, 33), ('tt_stack', 13, 32, 3), ('tt_pots', 5, 35),
+    ('tt_upturned', 58, 33), ('tt_reeds', 28, 35, 0), ('tt_reeds', 28, 32, 1),
+    ('tt_reeds', 60, 36, 2), ('tt_rock', 54, 33, 0), ('tt_rock', 2, 35, 1),
+]
 
 DECALS = [
     ('tide_ground', 0, 0, 63, 47, GROUND_PLAN),
-    ('flowers', 38, 5, 47, 9), ('flowers', 35, 12, 41, 15),
+    ('flowers', 38, 5, 47, 9), ('flowers', 35, 12, 41, 15), ('daisies', 52, 5, 60, 9),
+    ('windfall', 3, 5, 14, 10), ('daisies', 55, 19, 60, 22), ('daisies', 13, 24, 19, 26),
+    ('tideline', 2, 32, 13, 38), ('tideline', 53, 32, 61, 38),
 ]
 
 PLAY = [
     dict(id='town_bench', at=(37, 10), do='seat', verb='坐下', name='花边长椅',
          seats=[(1, -26, 'sit', 0, -14), (23, -26, 'sit', 0, -14)]),
+    dict(id='tide_seat', at=(24, 36), do='seat', verb='坐下', name='灯塔下的长椅',
+         seats=[(1, -26, 'sit', 0, -14), (23, -26, 'sit', 0, -14)],
+         lines=dict(day='从这儿看，海一直连到天上。', night='光扫过去，海亮一下，又黑了。数一数，隔七下。',
+                    rain='海和雨分不出来了。灯塔还是亮着。')),
+    dict(id='tide_table', at=(48, 28), do='seat', verb='坐下', name='面包房的小桌',
+         seats=[(-14, -20, 'sit', 6, 2), (38, -20, 'sit', 2, 2)],
+         lines=dict(day='桌布上有一圈杯子印。桌子底下还有几粒面包渣。', night='面包房关门了，香味还没关。',
+                    rain='伞够大，淋不着。水渠里的水声大了一点。')),
+    dict(id='tide_saw', at=(37, 28), do='seat', verb='坐上去', name='船板跷跷板',
+         seats=[(-32, -31, 'seesaw', 6, -10), (32, -31, 'seesaw', 2, -10)],
+         lines=dict(day='咯吱。这块板以前在海上，现在也还是一上一下的。', night='咯吱，咯吱。轻一点，隔壁睡了。')),
+    dict(id='tide_board', at=(42, 23), do='seat', verb='把脸伸进去', name='照相馆的立牌',
+         seats=[(2, -42, 'peek', 0, -18), (24, -42, 'peek', 0, -18)],
+         lines=dict(day='洞刚好露出一张脸。弥生说，笑大一点。', night='黑乎乎的，也得笑一个。', rain='脸湿了，身子没湿。')),
+    dict(id='tide_bell', at=(58, 10), do='bell', verb='敲钟', name='瞭望台的雾钟'),
+    dict(id='tide_float', at=(52, 20), do='float', verb='放纸船', name='水渠'),
+    dict(id='tide_paint', at=(9, 34), do='paint', verb='刷一刷', name='待修的小船'),
+    dict(id='tide_pot', at=(39, 35), do='pot', verb='摇绞盘', name='蟹笼'),
+    dict(id='tide_scale', at=(34, 33), do='weigh', verb='称一称', name='鱼市的大秤'),
+    dict(id='tide_skip', at=(56, 38), do='skip', verb='打水漂', name='扁石头'),
 ]

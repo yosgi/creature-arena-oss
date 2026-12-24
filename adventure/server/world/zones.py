@@ -144,11 +144,11 @@ OUTDOORS = len(ZONES)
 # Rooms: id, id of the zone outside, door column, door row, look, name, search spot, text. Append
 # only.
 ROOM_TABLE = [
-    ('room.lab', 'tide_town', 26, 12, 'red', '海风研究所', '观察手册', '咩利羊喜欢树下的甜果。它吃东西时，你可以再走近一点。'),
-    ('room.photo_studio', 'tide_town', 46, 21, 'blue', '旧照相馆', '底片', '照片上有两个小孩，把脸贴在灯塔的窗户上。'),
-    ('room.tackle_shop', 'tide_town', 17, 28, 'blue', '渔具铺', '潮汐表', '退潮后，灯塔东边的栈桥通往沉船湾。'),
-    ('room.bakery', 'tide_town', 41, 28, 'red', '面包房', '纸袋', '袋子上写着「给电龙的，别放葡萄干」。'),
-    ('room.lighthouse', 'tide_town', 21, 33, 'light', '旧灯塔', '救援日志', '最后一页只有一行字。\n「灯还亮着，船就找得到家。」'),
+    ('room.lab', 'tide_town', 26, 12, 'tide_lab', '海风研究所', '观察手册', '咩利羊喜欢树下的甜果。它吃东西时，你可以再走近一点。'),
+    ('room.photo_studio', 'tide_town', 46, 21, 'tide_photo', '旧照相馆', '底片', '照片上有两个小孩，把脸贴在灯塔的窗户上。'),
+    ('room.tackle_shop', 'tide_town', 17, 28, 'tide_tackle', '渔具铺', '潮汐表', '涨潮那一栏画着一条笑的鱼，退潮那一栏画着一条发愁的。'),
+    ('room.bakery', 'tide_town', 41, 28, 'tide_bakery', '面包房', '纸袋', '袋子上写着「给电龙的，别放葡萄干」。'),
+    ('room.lighthouse', 'tide_town', 21, 33, 'tide_light', '旧灯塔', '救援日志', '最后一页只有一行字。\n「灯还亮着，船就找得到家。」'),
     ('room.windmill', 'windmill_meadow', 36, 19, 'mill', '风车磨坊', '磨坊账本', '十年前的秋天，磨坊给海边送了整整六车面粉。'),
     ('room.herder_hut', 'ranch', 27, 20, 'red', '牧人小屋', '羊铃', '铃铛里塞了棉花，旁边的纸条写着「小家伙刚睡着」。'),
     ('room.herbalist', 'ranch', 37, 27, 'blue', '草药房', '压花簿', '夹着一片来自雾松林的叶子。翻面能看见小小的脚印。'),

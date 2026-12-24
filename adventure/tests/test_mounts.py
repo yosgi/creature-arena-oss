@@ -240,7 +240,7 @@ class Water(unittest.TestCase):
 class Riding(unittest.TestCase):
     def test_get_on_swim_and_get_off(self):
         f = field()
-        put(f, 0, TOWN, 26, 37)
+        put(f, 0, TOWN, 5, 38)
         self.assertIn(['on', '', 'lapras'], f.mount_view(0)['mount']['do'])
         ride(f)
         r = f.players[0]['ride']
@@ -339,7 +339,7 @@ class Riding(unittest.TestCase):
     def test_only_rides_when_the_partner_is_willing(self):
         f = field(bond=False)
         n = f.party[0][-1]
-        put(f, 0, TOWN, 26, 37)
+        put(f, 0, TOWN, 5, 38)
         self.assertEqual([], f.mount_view(0)['mount']['do'])
         f.act(0, 'interact', {'ride': 'on'})
         run(f, .2)
@@ -350,7 +350,7 @@ class Riding(unittest.TestCase):
                 run(f, 4.5, axis=axis)
         self.assertTrue(ready(f.books[0][n]), f.books[0][n].get('walked'))
         self.assertGreaterEqual(f.books[0][n]['walked'], NEED)
-        put(f, 0, TOWN, 26, 37)
+        put(f, 0, TOWN, 5, 38)
         ride(f)
 
     def test_tap_on_the_water_swims_there(self):
@@ -431,8 +431,8 @@ class Crossing(unittest.TestCase):
 class Together(unittest.TestCase):
     def pair(self):
         f = field()
-        put(f, 0, TOWN, 26, 37)
-        put(f, 1, TOWN, 25, 37)
+        put(f, 0, TOWN, 5, 38)
+        put(f, 1, TOWN, 4, 38)
         ride(f)
         self.assertIn(['join', '', 'lapras'], f.mount_view(1)['mount']['do'])
         f.act(1, 'interact', {'ride': 'join'})
@@ -499,8 +499,8 @@ class Together(unittest.TestCase):
 
     def test_the_dragon_carries_both_trainers(self):
         f = field(form='gyarados')
-        put(f, 0, TOWN, 26, 37)
-        put(f, 1, TOWN, 25, 37)
+        put(f, 0, TOWN, 5, 38)
+        put(f, 1, TOWN, 4, 38)
         ride(f)
         self.assertIn(['join', '', 'gyarados'], f.mount_view(1)['mount']['do'])
         f.act(1, 'interact', {'ride': 'join'})
@@ -568,8 +568,8 @@ class Together(unittest.TestCase):
             f.tide_story['active'] = False
             f.panel[:] = [None, None]
             give(f, 0, 'lapras')
-            put(f, 0, TOWN, 26, 37)
-            put(f, 1, TOWN, 25, 37)
+            put(f, 0, TOWN, 5, 38)
+            put(f, 1, TOWN, 4, 38)
             ride(f)
             f.act(1, 'interact', {'ride': 'join'})
             run(f, 1.3)
@@ -583,8 +583,8 @@ class Together(unittest.TestCase):
     def test_a_solo_companion_always_comes_along(self):
         for form in WATER:
             f = field(solo=True, form=form)
-            put(f, 0, TOWN, 26, 37)
-            put(f, 1, TOWN, 26, 36)
+            put(f, 0, TOWN, 5, 38)
+            put(f, 1, TOWN, 5, 37)
             ride(f)
             self.assertEqual(1, f.players[1]['ride']['seat'])
             self.assertTrue(run(f, 30, axis=(1, 0), until=lambda: f.players[0]['region'] == SAND))

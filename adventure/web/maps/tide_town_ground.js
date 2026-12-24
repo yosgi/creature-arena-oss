@@ -13,6 +13,7 @@ const at = (map, x, y) => map[y]?.[x] ?? 'T'
 
 const STONES = ['#b9ae9e', '#a9a49c', '#c6b699', '#9ba09f', '#b3a08c', '#c9c1b1'].map(h => K(h))
 const SLABS = ['#bdb3a2', '#b2ada3', '#c5baa3', '#a9a8a2'].map(h => K(h)), TERRACE = ['#cdbb98', '#c2b296', '#d6c6a4', '#b9ad97'].map(h => K(h))
+const FOAM = [222, 244, 240]
 const JOINT = K('#857b70'), MOSS = K('#7f9a58'), EARTH = K('#cdab78', { dark: .055, light: .045, shift: 5 }), SAND = K('#eed9a6', { dark: .045, light: .035, shift: 5 }), WET = K('#d3bd8f', { dark: .04, light: .03, shift: 3 }), PLANK = K('#b98a5a'), ROCK = K('#9a8f84'), SPRING = K('#4fb3c4'), WALL = ['#a79c8c', '#988f86', '#b5a58d', '#8b8a86'].map(h => K(h))
 
 // Stones laid in courses: [ramp index, light step or -1 for the joint].
@@ -150,6 +151,13 @@ function brink(X, Y, cx, cy, map) {
   }
   return lip(at(map, cx, cy - 1), y, 0) || lip(at(map, cx - 1, cy), x, 1) || lip(at(map, cx + 1, cy), 23 - x, 1)
 }
+// Wet sand reaches a little into the sea, which rounds every corner of the beach.
+function shore(X, Y, map) {
+  const u = X / T - .5, v = Y / T - .5, i = Math.floor(u), j = Math.floor(v), fx = u - i, fy = v - j
+  const s = (a, b) => at(map, a, b) === 's' ? 1 : 0
+  const near = (s(i, j) * (1 - fx) + s(i + 1, j) * fx) * (1 - fy) + (s(i, j + 1) * (1 - fx) + s(i + 1, j + 1) * fx) * fy + (noise(47, X / 9, Y / 9) - .5) * .12
+  return near > .33 ? WET[1] : near > .3 ? WET[0] : near > .26 && bayer(X & 1023, Y & 1023) < .7 ? FOAM : null
+}
 // The spring and its channel: clear shallow water between curbstones. V falls over a wall.
 function stream(X, Y, cx, cy, map, own) {
   const x = X - cx * T, y = Y - cy * T, dry = (i, j) => !'vVB~'.includes(at(map, cx + i, cy + j))
@@ -190,7 +198,8 @@ function pixel(X, Y, cx, cy, map, own) {
   if (own === 'S') return stairs(X, Y, cx, cy, map)
   if (own === 'W') return wall(X, Y, cx, cy, map)
   if (own === 'K') return cliff(X, Y, cx, cy, map)
-  if (own === '~') return brink(X, Y, cx, cy, map)
+  if (own === 'g') return PLANK[clamp((Y % 6 === 5 ? 0 : Y % 6 === 0 ? 4 : 3) - (hash3(Math.floor(X / 31 + (Math.floor(Y / 6) % 2) * .5), Math.floor(Y / 6), 55) < .3 ? 1 : 0), 0, 5)]
+  if (own === '~') return brink(X, Y, cx, cy, map) || shore(X, Y, map)
   if (own === 'v' || own === 'V') return stream(X, Y, cx, cy, map, own)
   if (own === 'B') return bridge(X, Y, cx, cy, map)
   let [k] = material(X, Y, map, own)
@@ -208,9 +217,14 @@ function pixel(X, Y, cx, cy, map, own) {
   if (k === 'c') c = cobble(X, Y)
   else if (k === 'd') c = earth(X, Y)
   else if (k === 'q') c = slab(X, Y, SLABS, 12, 19, 121)
-  else if (k === 't') c = slab(X, Y, TERRACE, 14, 22, 131, true)
+  else if (k === 't') {
+    c = slab(X, Y, TERRACE, 14, 22, 131, true)
+    // Where Ampharos sits the stone has been worn smooth.
+    const d = Math.hypot((X - 540) / 25, (Y - 902) / 13)
+    if (d < 1) c = TERRACE[2][d > .84 ? 2 : (X + Y * 2 + 9000) % 19 < 2 && d > .4 ? 5 : 4]
+  }
   else if (k === 's') c = sand(X, Y, wet)
-  else c = boards(X, Y, cx, cy, map) || sand(X, Y, 99)
+  else c = boards(X, Y, cx, cy, map) || ([[-1, 0], [1, 0], [0, -1], [0, 1]].some(([i, j]) => at(map, cx + i, cy + j) === 's') ? sand(X, Y, 99) : grass(X, Y))
   // Sand blown over the stones near the beaches.
   if ('cqt'.includes(k)) {
     let near = 0
