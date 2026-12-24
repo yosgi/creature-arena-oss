@@ -156,7 +156,9 @@ AHEAD = 58  # pixels they look ahead
 
 
 def give_way(f, person):
-    """Residents walk round the trainers who stand still, and not between the two. True while one waits."""
+    """Residents walk round the trainers who stand still, and not between the two; nor does that lead
+    them through a creature that stays where it is. True while one waits."""
+    from field.spacing import beasts
     if not person.waypoints or person.z >= OUTDOORS:
         return False
     still = [cell(p['pos']) for p in f.players if p['region'] == person.z and not p['moving'] and not p.get('ride')]
@@ -165,6 +167,7 @@ def give_way(f, person):
     taken = set(still)
     if len(still) == 2 and max(abs(still[0][k]-still[1][k]) for k in (0, 1)) <= 2:
         taken.add(tuple((still[0][k]+still[1][k])//2 for k in (0, 1)))
+    taken |= beasts(person.z)
     taken.discard(cell(person.pos))
     # The next steps, a little more than two cells.
     at, free = person.pos, True

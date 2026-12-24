@@ -10,9 +10,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 from activities import map_play, tide_play
-from activities.life import HOUR, PATIENCE, PEOPLE, STROLLS, give_way
+from activities.life import HOUR, PATIENCE, PEOPLE, STROLLS, give_way, go
 from activities.map_play import SPOTS as PLAY
 from field.spacing import rest_spot, stroll_route
+from stories import tide_folk
 from test_map_detail import Playing as Base
 from world import map_detail, seas
 from world.maps import tide_town as town
@@ -119,6 +120,36 @@ class Aside(unittest.TestCase):
         person.waits = None
         self.assertFalse(give_way(f, person))  # who walks on is no obstacle
 
+    def test_the_way_round_two_trainers_does_not_lead_through_ampharos(self):
+        f = self.f
+        self.hour(10)
+        dragon, qiao = center(22, 37), f.life.residents[4]
+        for a, b, pair in (((19, 37), (28, 29), ((20, 36), (22, 36))), ((18, 35), (28, 29), ((22, 34), (21, 36))),
+                           ((18, 35), (28, 29), ((19, 36), (21, 36))), ((18, 35), (28, 29), ((20, 36), (20, 35)))):
+            for p, c in zip(f.players, pair):
+                p.update(region=TOWN, pos=center(*c), moving=False)
+            qiao.z, qiao.pos, qiao.waits = TOWN, center(*a), None
+            qiao.waypoints, near = stroll_route(qiao.pos, *b, TOWN), 999
+            for _ in range(900):
+                f.now += .05
+                if not give_way(f, qiao) and qiao.waypoints:
+                    go(qiao, 1.5)
+                near = min(near, dist(qiao.pos, dragon))
+            self.assertEqual([], qiao.waypoints, (a, b, pair))
+            self.assertGreater(near, 14, (a, b, pair))
+
+    def test_nobody_walks_through_a_fence(self):
+        fences = {tuple(c) for s in town.PLAY if 'shut' in s for c in s['walls']}
+        for who in tide_folk.FOLK:
+            places = [who.home, *(row[:2] for rows in who.rounds.values() for row in rows if row)]
+            for a in places:
+                for b in places:
+                    path = [center(*a), *stroll_route(center(*a), *b, TOWN)[::-1]]
+                    for p, q in zip(path, path[1:]):
+                        n = max(1, int(dist(p, q)/4))
+                        cells = {tuple(cell([p[i]+(q[i]-p[i])*k/n for i in (0, 1)])) for k in range(n+1)}
+                        self.assertFalse(cells & fences, (who.name, a, b))
+
     def test_the_way_of_uncle_qiao_does_not_lead_through_ampharos(self):
         s = SPOTS['lamplight']
         for a, b in (((19, 37), (28, 29)), ((28, 29), (19, 37)), ((25, 37), (19, 37))):
@@ -135,8 +166,15 @@ class Aside(unittest.TestCase):
         self.assertEqual([], node_pot(row, MAPS[TOWN]['rows']))
 
 
-def node_pot(row, rows):
-    """Cells beside the winch and directions in which its key would go to the water instead."""
+    def test_both_seats_of_the_shelter_are_as_easy_to_take(self):
+        self.f.players[0]['region'] = TOWN
+        row = next(r for r in self.f.play_view(0)['play'] if r['id'] == 'tide_ferry')
+        self.assertEqual([0, 1], row['wide'])
+        self.assertEqual([], node_pot(row, MAPS[TOWN]['rows'], [[32, 39], [33, 39]], 7))
+
+
+def node_pot(row, rows, cells=((40, 35), (41, 35), (40, 34), (41, 34), (39, 34)), least=11):
+    """Cells beside a thing (the winch) and directions in which its key would go to the water instead."""
     code = """
 const src=%s, rows=%s, p=%s, NL=String.fromCharCode(10)
 const cut=name=>{ const i=src.indexOf('export function '+name), j=src.indexOf(NL+'}',i); return src.slice(i+7,j+2) }
@@ -144,11 +182,12 @@ const limits=src.match(/export (const INTERACTION_REACH=.*)/)[1], clamp=(v,a,b)=
 const reach=new Function('clamp',[limits,...['standOff','facingTarget','straight','playReach'].map(cut),'return playReach'].join(NL))(clamp)
 const open=(i,j)=>'.=+,'.includes(rows[j]?.[i]??'T'), bad=[]
 let seen=0
-for(const [i,j] of [[40,35],[41,35],[40,34],[41,34],[39,34]])for(const face of [0,2,4,6]) if(open(i,j)) {
+for(const [i,j] of %s)for(const face of [0,2,4,6]) if(open(i,j)) {
   seen++
   if(!reach(open,i*24+12,j*24+12,face,p)?.front) bad.push([i,j,face])
 }
-console.log(JSON.stringify(seen>11 ? bad : 'nothing to stand on'))""" % (json.dumps((Path(__file__).parents[1]/'web'/'field'/'nearby.js').read_text()), json.dumps(rows), json.dumps(row))
+console.log(JSON.stringify(seen>%d ? bad : 'nothing to stand on'))""" % (json.dumps((Path(__file__).parents[1]/'web'/'field'/'nearby.js').read_text()), json.dumps(rows), json.dumps(row),
+        json.dumps(cells), least)
     done = subprocess.run([shutil.which('node'), '-e', code], capture_output=True, text=True, timeout=30)
     if done.returncode:
         raise AssertionError(done.stderr[-1500:])
@@ -395,7 +434,7 @@ class Together(Base):
         f = self.f
         f.gate_open = lambda a, b, revealed=None: False
         walls = f.walls(0, TOWN)
-        for key, gate, behind in (('tide_west_shut', (4, 24), [*town.block(2, 24, 4, 26), (5, 26)]),
+        for key, gate, behind in (('tide_west_shut', (4, 24), [*town.block(2, 24, 4, 26)]),
                                   ('tide_east_shut', (59, 24), town.block(59, 22, 61, 24))):
             front, fence = PLAY[key]['at'], set(walls)-set(behind)
             self.assertLessEqual(set(behind), set(walls))

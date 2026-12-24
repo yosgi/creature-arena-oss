@@ -209,7 +209,7 @@ PLAY = [
                     rain='鞋里接了小半鞋雨水。扫帚尖上滴答，滴答。')),
     # Roads that are not open yet: a fence, and what lies about there.
     dict(id='tide_west_shut', at=(7, 24), do='look', verb='看看', name='拦路的围栏', shut='rocky_shore',
-         aim=(-1, 0), walls=((5, 24), (5, 25), (5, 23), (2, 23), (3, 23), (4, 23), (6, 26), *block(2, 24, 4, 26), (5, 26)),
+         aim=(-1, 0), walls=((5, 24), (5, 25), (5, 23), (2, 23), (3, 23), (4, 23), (5, 26), *block(2, 24, 4, 26)),
          lines=dict(day='木牌上写着「浪把栈道的板子卷走了，修好再走」。旁边堆着新锯的木板。', night='围栏上挂着一盏灯。那头黑乎乎的，浪声很近。')),
     dict(id='tide_east_shut', at=(56, 24), do='look', verb='看看', name='拦路的围栏', shut='white_sand',
          aim=(1, 0), walls=((58, 22), (58, 23), (58, 24), (60, 21), (59, 25), (60, 25), *block(59, 22, 61, 24)),
