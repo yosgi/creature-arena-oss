@@ -128,13 +128,14 @@ export function residents(art,objects,people,near,t,wet=0,hop=()=>0,c=null) {
   }
 }
 
-// Shopkeepers (life.KEEPERS) stand by the counter and greet you on entering.
-export function keeper(art,objects,who,near,t) {
+// Shopkeepers (life.KEEPERS) stand by the counter and greet you on entering. gait: how they walk at a
+// change of shift.
+export function keeper(art,objects,who,near,t,[direction,moving]=[]) {
   const [,look,outfit,i,j]=who, u=i*24+12, v=j*24+12
   const me=near.reduce((a,b)=>Math.hypot(b[0]-u,b[1]-v)<Math.hypot(a[0]-u,a[1]-v)?b:a)
   // They face someone close by, otherwise the door.
-  const face=Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
-  objects.push([v,()=>art.hero(art.dressed(look,outfit),u,v,face,null,.95)])
+  const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
+  objects.push([v,()=>art.hero(art.dressed(look,outfit),u,v,face,moving?t*6:null,.95)])
 }
 
 export function clockLabel(minutes, day) {

@@ -576,7 +576,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const rim=rimOf(sun) // 0 indoors; creatures in the water stand out by the light of the moon
   art.sunlight(sun.shade,sun.morning?-1:1)
   if (indoor) {
-    const home=index.regionIds?.[region], townHouse=R.room ? rooms.draw(art,c,objects,{id:R.room,map,scene:s.scene,env,t,people:pos.filter((_,i)=>s.players[i].region===region),others:[...s.scene.people||[],...(s.scene.keeper?[s.scene.keeper]:[])].map(q=>[q[3]*24+12,q[4]*24+12])}) : drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
+    const home=index.regionIds?.[region], townHouse=R.room ? rooms.draw(art,c,objects,{id:R.room,map,scene:s.scene,env,t,people:pos.filter((_,i)=>s.players[i].region===region),others:[...s.scene.people||[],...[s.scene.keeper,s.scene.leaving].filter(Boolean)].map(q=>[q[3]*24+12,q[4]*24+12])}) : drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
     weather.panes(c,windowPanes(region-index.zones.length,index.regionIds?.[region],map.gym||map.hall||townHouse),env)
     if(!map.plan && !townHouse) workshop(art,map.furniture,t)
     if(!map.gym && !map.plan && !map.hall && !townHouse) {
@@ -795,8 +795,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)
   const together=indoor && !!cam?.split && !!pos[1-me]
   life.residents(art,objects,s.scene.people,together?[pos[me],pos[1-me]]:[pos[me]],t,indoor?0:env.wet,name=>talkHop(o=>o.who===name),c)
-  const keeper=indoor && s.scene.keeper
-  if(keeper)life.keeper(art,objects,keeper,together?[pos[me],pos[1-me]]:[pos[me]],t)
+  const keeper=indoor && s.scene.keeper, staff=keeper || indoor && s.scene.leaving
+  if(staff)life.keeper(art,objects,staff,together?[pos[me],pos[1-me]]:[pos[me]],t,s.scene.gait||[])
   if(!indoor)bond.mealMat(art,objects,s)
   bond.raceFlag(art,objects,s,t)
   egg.objects({art,c,objects,view,t,ids,look:look(region),region,dark:clamp((Math.abs((s.scene.minutes??720)/60-12)-5)/2,0,1),people},s)
@@ -858,8 +858,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(egg.eggsOf(s))egg.draw(art,c,s,{...talk,ids,leads:s.players.map(p=>ids[p.lead]),
     followers:pos.map((_,i)=>fresh[i]&&s.players[i].region===region&&!mounts.hidesFollower(i,s.players[i])?companions.get('f'+i)?.pos:null),
     heads:talk.names.map((named,i)=>(named?41:34)+talk.lift[i])})
-  // For a few seconds after entering, the shop's helper greets.
-  if(keeper && !s.scene.conversation && t-(together ? Math.max(...[0,1].map(i=>arrivals.get(i) ?? 0)) : arrivals.get(me) ?? arrivalAt)<4)gyms.bubble(c,keeper[3]*24+12,keeper[4]*24-22,keeper[5],view)
+  // For a few seconds after entering, the shop's helper greets, unless the owner is there too.
+  if(keeper && !s.scene.gait?.[2] && !s.scene.conversation && t-(together ? Math.max(...[0,1].map(i=>arrivals.get(i) ?? 0)) : arrivals.get(me) ?? arrivalAt)<4)gyms.bubble(c,keeper[3]*24+12,keeper[4]*24-22,keeper[5],view)
   // The reflection in the well and Ninetales' memory cover everything.
   if(map.village)valley.overlay(art,c,s.scene.trip,map,view,t,ids)
   for(const o of said)actions.drawOverhead(c,o.text,o.x,o.y,o.color,big?12:9,o.second)
