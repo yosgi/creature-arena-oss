@@ -7,6 +7,7 @@ from reading import answer
 from rooms import saves
 from rooms.room import Room
 from rooms.session import Adventure
+from stories.registry import hooks
 from world.places import SPOTS
 from world.regions import GATES, OUTDOORS, ROOMS, TOWN, Z, center, clear
 
@@ -44,6 +45,14 @@ class TideStoryTest(unittest.TestCase):
         panel = f.actions(i)
         self.assertIn(cmd, [k for k, _ in panel['buttons']])
         answer(f, i, cmd)
+        self.watch()
+
+    def watch(self):
+        """Let the scene on the map (tide_scenes.py) play to its end."""
+        f = self.game.field
+        while f.tide_scene:
+            f.now += .5
+            f.tide_tick(.5)
 
     def accept(self, i):
         self.look(i, 'tide_quest')
@@ -127,6 +136,8 @@ class TideStoryTest(unittest.TestCase):
         panel = self.look(0, 'lamplight')
         f.act(0, 'resolve', [panel['ticket'], 'give_bread'])
         f.act(0, 'resolve', [panel['ticket'], 'give_bread'])
+        self.watch()
+        f.act(0, 'dismiss', None)
         self.assertEqual(f.life.bags[0]['bread'], 0)
         self.assertEqual(f.life.wardrobe[0].count('fisher'), 1)
         self.assertEqual(f.life.coins[1], 30)
@@ -234,7 +245,8 @@ class TideStoryTest(unittest.TestCase):
                     f.players[0].update(outfit='baker', accessories={'hat': 'x'})
                     self.assertEqual(shot, f.trip_view(1)['dragonPhoto'])
                     self.resolve(0, 'continue')
-                    self.assertIsNone(f.panel[0])
+                    # Uncle Qiao takes out the paper only when both are there to write.
+                    self.assertEqual('tide_letter' if solo else None, f.panel[0] and f.panel[0][0])
                     self.assertEqual(int(give), f.life.wardrobe[0].count('fisher'))
 
     def test_photo_is_taken_once_and_shared_with_a_nearby_friend(self):
@@ -402,6 +414,150 @@ class TideStoryTest(unittest.TestCase):
         f.load_tide_story(deepcopy(f.tide_state()))
         self.assertEqual('welcome', self.moment())
 
+    # ---- the scenes on the map (tide_scenes.py) ----
+    def test_a_scene_holds_both_seats_them_beside_ampharos_and_then_speaks(self):
+        f = self.setup_game()
+        f.tide_story.update(accepted=True, met=True, heard=True)
+        f.life.bags[0]['bread'] = 3
+        self.look(0, 'lamplight')
+        f.players[1].update(region=TOWN, pos=list(f.players[0]['pos']))
+        answer(f, 0, 'give_bread')
+        self.assertEqual('feed', f.tide_scene['kind'])
+        self.assertEqual([0, 1], f.trip_view(1)['tide']['scene']['seats'])
+        self.assertEqual([None, None], f.panel)
+        # Everything is decided before the first picture: a restart loses only the scene.
+        self.assertEqual(['give', 'give'], f.tide_state()['choice'])
+        self.assertTrue(all(f.held(i) for i in (0, 1)))
+        self.assertTrue(any(playing(f) for playing in hooks('playing')))
+        before = [list(p['pos']) for p in f.players]
+        f.act(0, 'axis', [1, 0])
+        f.tick(.05)
+        self.assertIsNone(f.axis[0])
+        self.watch()
+        self.assertEqual(['tide_outcome']*2, [p[0] for p in f.panel])
+        self.assertFalse(f.held(0))
+        self.assertNotEqual(before, [p['pos'] for p in f.players])
+        dragon = center(SPOTS['lamplight']['x'], SPOTS['lamplight']['y'])
+        for p in f.players:
+            self.assertTrue(clear(p['pos'], TOWN))
+            self.assertLess(24, .1+sum(abs(a-b) for a, b in zip(p['pos'], dragon)))
+        self.assertNotEqual(f.players[0]['pos'], f.players[1]['pos'])
+
+    def test_uncle_qiao_runs_for_the_camera_and_goes_back_to_his_day(self):
+        for hour in (9, 20):
+            with self.subTest(hour=hour):
+                f = self.to_outcome(solo=True)
+                f.life.offset += (hour-f.life.hour(f.now)) % 24*20
+                self.resolve(0, 'continue')
+                qiao, zones, held = f.life.residents[4], set(), None
+                for _ in range(400):
+                    f.tick(.05)
+                    zones.add(qiao.z)
+                    held = f.trip_view(0)['tide']['acts'].get('乔叔') or held
+                self.assertEqual({TOWN, Z('room.lighthouse')}, zones)
+                self.assertEqual('camera', held[0])
+                self.assertEqual(TOWN, qiao.z)
+                f.panel = [None, None]
+                for _ in range(100):
+                    f.tick(.05)
+                self.assertIsNone(f.tide_errand)
+                for _ in range(1500):
+                    f.tick(.05)
+                self.assertEqual(TOWN if hour == 9 else Z('room.lighthouse'), qiao.z)
+
+    # ---- the two sheets of letter paper ----
+    def to_letter(self, solo=False):
+        f = self.to_outcome(solo=solo)
+        if not solo:
+            f.players[1].update(region=TOWN, pos=list(f.players[0]['pos']))
+        self.resolve(0, 'continue')
+        self.resolve(0, 'shoot')
+        for i in f.tide_seats():
+            if f.panel[i] and f.panel[i][0] == 'dragon_print':
+                self.resolve(i, 'continue')
+        return f
+
+    def test_both_write_and_the_page_never_shows_the_words(self):
+        for solo in (True, False):
+            with self.subTest(solo=solo):
+                f = self.to_letter(solo)
+                self.assertEqual('tide_letter', f.actions(0)['id'])
+                answer(f, 0, 'write')
+                self.assertEqual(('write', [0, 1]), (f.tide_scene['kind'], f.tide_scene['seats']))
+                self.assertIn('letters', f.tide_state())
+                self.assertIn('tide_letters', f.flags)
+                self.watch()
+                told = f.actions(0)
+                self.assertEqual('tide_letter_same', told['id'])
+                self.assertIn('一个字都不差', told['text'])
+                for secret in ('约好了', '顶峰'):  # kept for the very end (story_homecoming.md)
+                    self.assertNotIn(secret, str(told)+str(f.flags)+str(f.log)+str(f.tide_state()))
+                self.resolve(0, 'continue')
+                self.assertIsNone(f.tide_errand and f.panel[0])
+                self.assertFalse(f.letters_open())
+
+    def test_letters_wait_for_both_and_can_be_written_later(self):
+        f = self.to_letter()
+        self.resolve(0, 'later')
+        self.assertIsNone(f.tide_story['letters'])
+        f.words, f.panel = [[], []], [None, None]
+        f.players[1]['region'] = Z('ranch')
+        self.assertIn('两张', self.look(0, 'tide_quest')['text'])
+        self.assertEqual('tide_quest', f.panel[0][0])
+        f.panel = [None, None]
+        f.players[1].update(region=TOWN, pos=list(f.players[0]['pos']))
+        self.look(0, 'tide_quest')
+        self.assertEqual('tide_letter', f.panel[0][0])
+        self.resolve(0, 'write')
+        self.assertTrue(f.tide_story['letters'])
+
+    def test_letters_survive_a_save_and_old_saves_may_still_write(self):
+        f = self.to_letter(solo=True)
+        self.resolve(0, 'write')
+        back = self.save_and_restore()
+        self.assertEqual(f.tide_story['letters'], back.tide_story['letters'])
+        self.assertFalse(back.letters_open())
+
+        def old(v):
+            v['tideStory'].pop('letters')
+            v['data']['flags'].pop('tide_letters')
+
+        def broken(v):
+            v['tideStory']['letters'] = 'x'
+        self.assertTrue(self.save_and_restore(old).letters_open())
+        self.assertFalse(self.save_and_restore(broken).letters_open())
+
+    # ---- the people of the town (tide_people.py) ----
+    def test_townspeople_answer_to_what_happened_and_do_not_repeat_themselves(self):
+        from stories import tide_people
+        f = self.setup_game(solo=True)
+        f.sky = '晴'
+        first = {n: tide_people.words(f, 0, n) for n in range(5)}
+        self.assertIsNone(first[0])
+        self.assertNotIn('缆绳', str([tide_people.words(f, 0, 2) for _ in range(6)]))
+        f.tide_story.update(met=True, heard=True, choice=['give', 'give'])
+        f.tide_said = {}
+        said = [tide_people.words(f, 0, 3) for _ in range(3)]
+        self.assertIn('三份都吃完了', said[0])
+        self.assertEqual(3, len(set(said)))
+        for n in range(5):
+            for hour in (9, 17, 21):
+                f.life.offset += (hour-f.life.hour(f.now)) % 24*20
+                self.assertTrue(tide_people.words(f, 0, n) or n < 4)
+
+    def test_the_two_old_men_meet_over_their_board_in_the_evening(self):
+        f = self.setup_game(solo=True)
+        f.sky = '晴'
+        f.life.offset += (15.6-f.life.hour(f.now)) % 24*20
+        seen = {}
+        for _ in range(900):
+            f.tick(.05)
+            f.sky = '晴'
+            if f.life.hour(f.now) >= 18:
+                break
+            seen.update({k: v for k, v in f.trip_view(0)['tide']['acts'].items() if v[0] == 'chess'})
+        self.assertEqual({'老汀', '乔叔'}, set(seen))
+
     def test_petting(self):
         f = self.to_outcome(solo=True)
         f.panel[0] = None
@@ -459,6 +615,7 @@ class TideStoryTest(unittest.TestCase):
                 cmds = [k for k, _ in panel['buttons']]
                 f.act(0, 'resolve',
                       [panel['ticket'], 'meet_dragon' if 'meet_dragon' in cmds else 'give_bread'])
+                self.watch()
                 f.act(0, 'dismiss', None)
         self.assertEqual('road', f.travel_view(0)['goal']['id'])
 

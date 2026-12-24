@@ -16,11 +16,11 @@ RIBBON = '我在照相馆右边那棵树上系了条丝带。那条小路通到�
 # Name, portrait, indoor post, daytime post, two lines of dialogue.
 PEOPLE = [
     ('阿澄', 8, (Z('room.lab'), 3, 4), (Z('tide_town'), 26, 16),
-     '我在照相馆右边那棵树上系了条丝带。穿过去就到星落湖南岸了。', '湖边过来的？你鞋上还粘着芦苇呢。'),
+     '我在照相馆右边那棵树上系了条丝带。穿过去就到星落湖南岸了。', '嘘，我在听风。……没事了，是我肚子在叫。'),
     ('弥生', 9, (Z('room.photo_studio'), 7, 4), (Z('tide_town'), 47, 25),
-     '这几件衣服都能试穿。要拍灯塔的话，等窗子亮起来再去。', '底片还没干。你看，角上那两个人又没站好。'),
+     '衣服在铺子里随便试，不买也行。要拍灯塔，等窗子亮起来再去。', '底片还没干。你看，角上那两个人又没站好。'),
     ('老汀', 10, (Z('room.tackle_shop'), 3, 4), (Z('tide_town'), 15, 25),
-     '小竿子也能钓。浮漂轻轻点两下别急，等它猛地一沉再提竿！白天有机会钓到杰尼龟，夜里这片海偶尔会出现化石盔。', '夜钓啊？带几粒香饵吧。咬了钩能多等你一会儿，收线也稳当些。'),
+     '浮漂轻轻点两下，别理它。等它猛地一沉，再提竿！白天有杰尼龟，夜里碰得上化石盔。', '夜钓啊？带几粒香饵。咬了钩，它肯多等你一会儿。'),
     ('麦子', 11, (Z('room.bakery'), 7, 4), (Z('tide_town'), 51, 25),
      '刚出炉。别把两块都吃了，给同行的那位也留一块吧。', '明早的面团醒着呢，我倒是困了。'),
     ('乔叔', 10, (Z('room.lighthouse'), 3, 5), (Z('tide_town'), 32, 31),
@@ -230,12 +230,12 @@ class Life:
         self.talk[i] = dict(id=self.ticket, n=n, counter=counter,
                             name=keeper[0] if keeper else "自助柜台" if counter else PEOPLE[n][0],
                             shop_name=shop.LABELS.get(n),
-                            text=("「欢迎！今天的蜂蜜面包刚出炉。是给灯塔下的电龙买的吗？」" if n == 3
-                                  and f.tide_story['active'] and f.tide_story['accepted']
+                            text=(f.tide_errand_words() if n == 3 and f.tide_story['active']
+                                  and f.tide_story['accepted'] and not any(f.tide_story['choice'])
                                   else keeper[4] if keeper else "把零钱放进木盒里。" if counter
                                   else RIBBON if n == 0 and not self.night(f.now)
                                   and Z('starfall_lake') not in f.story_regions()
-                                  else PEOPLE[n][4+self.night(f.now)]),
+                                  else f.town_words(i, n) or PEOPLE[n][4+self.night(f.now)]),
                             offers=shop.offers(self, f, i, n, GOODS[n]) if n in GOODS else None,
                             message='')
         # A friend beside hears it too, once for the same words. A shop opens for one of them, and

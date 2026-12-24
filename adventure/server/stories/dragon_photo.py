@@ -121,6 +121,8 @@ class DragonPhoto:
     def photo_resolve(self, i, key, cmd):
         if key == LEAD and cmd == 'shoot' and self.near_dragon(i, NEARBY):
             self.take_photo(i)
+        elif key == PRINT:
+            self.offer_letters(i)
         elif key == OLD and self.dragon_photo():
             self.mark(i, OLD, 'done')
 
@@ -130,6 +132,7 @@ class DragonPhoto:
         """
         if PHOTO_FLAG not in self.flags and self.near_dragon(i, NEARBY):
             self.tide_open(i, LEAD)
+            self.qiao_for_camera()
 
     def take_photo(self, i):
         if PHOTO_FLAG not in self.flags:
@@ -149,13 +152,14 @@ class DragonPhoto:
             j = 1-i
             if not self.solo:
                 waiting = self.panel[j] and self.panel[j][0] == LEAD
-                if self.near_dragon(j, NEARBY) and (waiting or not self.busy(j)):
-                    self.tide_open(j, PRINT)
-                else:
+                if not (self.near_dragon(j, NEARBY) and (waiting or not self.busy(j))):
                     if waiting:
                         self.panel[j] = None
                         self.changes[j] += 1
                     self.big(j, '乔叔拍了一张灯塔下的合照 · 收进手记')
+            seats = self.tide_near_seats(i, NEARBY)
+            self.tide_play('shoot', seats)
+            return
         self.tide_open(i, PRINT)
 
     # Greeting and petting. When someone approaches, it wags its tail and lights up (GREET); after
@@ -186,7 +190,7 @@ class DragonPhoto:
             return
         seats = [0] if self.solo else [0, 1]
         # Someone nearby is reading a dialogue: do not greet, and stop a greeting that is running.
-        talking = any(self.panel[i] and self.near_dragon(i, GREET_FAR) for i in seats)
+        talking = bool(self.tide_scene) or any(self.panel[i] and self.near_dragon(i, GREET_FAR) for i in seats)
         if talking and act and act['kind'] != PET:
             self.dragon_act = act = None
         for i in seats:

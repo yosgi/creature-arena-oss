@@ -24,8 +24,8 @@ msgid "实验台"
 msgstr "Lab bench"
 
 #: server/world/furniture.py
-msgid "显微镜下面是一片闪亮的鳞。"
-msgstr "There's a shiny scale under the microscope."
+msgid "显微镜底下压着一张欠条，写着「小面包，十一个」。"
+msgstr "There’s an IOU tucked under the microscope: “Buns, eleven.”"
 
 #: server/world/furniture.py
 msgid "暗房"
@@ -56,8 +56,8 @@ msgid "鱼篓"
 msgstr "Fish basket"
 
 #: server/world/furniture.py
-msgid "篓子空了，里面还滴着水。"
-msgstr "It's empty and still dripping."
+msgid "篓子底下压着半盘没下完的棋。"
+msgstr "Under the basket is a board game, half finished."
 
 #: server/world/furniture.py
 msgid "一只小贝壳悄悄合上了。"
@@ -1720,8 +1720,8 @@ msgid "潮汐表"
 msgstr "Tide table"
 
 #: server/world/zones.py
-msgid "退潮后，灯塔东边的栈桥通往沉船湾。"
-msgstr "At low tide, the pier east of the lighthouse leads to Shipwreck Bay."
+msgid "涨潮那一栏画着一条笑的鱼，退潮那一栏画着一条发愁的。"
+msgstr "There’s a smiling fish drawn beside high tide, and a worried one beside low tide."
 
 #: server/world/zones.py
 msgid "面包房"

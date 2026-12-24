@@ -50,7 +50,23 @@ msgstr "Maisie"
 msgid "阿麦"
 msgstr "Rye"
 
-#: server/activities/life.py server/stories/dragon_photo.py server/stories/tide.py
+#: server/activities/life.py server/stories/tide_people.py
+msgid "阿澄"
+msgstr "Pippa"
+
+#: server/activities/life.py server/stories/tide_people.py
+msgid "弥生"
+msgstr "Flora"
+
+#: server/activities/life.py server/stories/tide_people.py
+msgid "老汀"
+msgstr "Old Barney"
+
+#: server/activities/life.py server/stories/tide_people.py
+msgid "麦子"
+msgstr "Ollie"
+
+#: server/activities/life.py server/stories/dragon_photo.py server/stories/tide.py server/stories/tide_people.py
 msgid "乔叔"
 msgstr "Uncle Joe"
 

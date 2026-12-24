@@ -78,6 +78,16 @@ msgstr "Coraline, the gym leader, is by the water every day. She must know what'
 msgid "走，去问问。"
 msgstr "Come on, let's ask her."
 
+#. said by B
+#: server/stories/tide.py
+msgid "电龙？你好呀。"
+msgstr "Ampharos? Hello there."
+
+#. said by A
+#: server/stories/tide.py
+msgid "喂——这边！"
+msgstr "Heeey! Over here!"
+
 #. said by 海音
 #: server/stories/tide.py
 msgid "打得不错。徽章拿好，别掉水里。"
@@ -146,6 +156,74 @@ msgstr "Ampharos sniffs the bread, lowers its head and slowly begins to eat."
 msgid "两位训练家陪电龙坐了一会儿。电龙轻轻叫了一声，又转过头望向海面。"
 msgstr "The two trainers sit with Ampharos for a while. It gives a soft little cry, then turns back to the sea."
 
+#. said by 乔叔
+#: server/stories/tide.py
+msgid "等等，还有一样东西。"
+msgstr "Wait, one more thing."
+
+#. said by 旁白
+#: server/stories/tide.py
+msgid "乔叔从口袋里摸出两张信纸，角都压弯了。"
+msgstr "Uncle Joe digs two sheets of letter paper out of his pocket. The corners are all bent."
+
+#. said by 乔叔
+#: server/stories/tide.py
+msgid "出远门的人，给自己写句话吧。我替你们收着，到时候寄给你们。"
+msgstr "Anyone setting out on a long trip should write themselves a line. I’ll keep it safe and send it to you when the time comes."
+
+#. said by 乔叔
+#: server/stories/tide.py
+msgid "信纸我还留着呢，两张。现在写？"
+msgstr "I still have the paper. Two sheets. Want to write now?"
+
+#. said by 乔叔
+#: server/stories/tide.py
+msgid "不急。纸又不会跑。想写了，来找我。"
+msgstr "No hurry. Paper doesn’t run away. Come and find me when you feel like it."
+
+#: server/stories/tide.py
+msgid "信纸有两张呢。等你们俩都在，我再拿出来。"
+msgstr "There are two sheets of paper. I’ll bring them out when you’re both here."
+
+#. said by B
+#: server/stories/tide.py
+msgid "写好了。不许看！"
+msgstr "Done. No peeking!"
+
+#. said by A
+#: server/stories/tide.py
+msgid "谁要看你的。……我数三下，一起翻。"
+msgstr "Who wants to see yours? ...On three, we both turn them over."
+
+#. said by 旁白
+#: server/stories/tide.py
+msgid "两张信纸并排摊开。谁都没说话。"
+msgstr "The two sheets lie side by side. Nobody says a word."
+
+#. said by B
+#: server/stories/tide.py
+msgid "……你抄我的。"
+msgstr "...You copied me."
+
+#. said by A
+#: server/stories/tide.py
+msgid "我先写完的！"
+msgstr "I finished first!"
+
+#. said by 乔叔
+#: server/stories/tide.py
+msgid "哟。一个字都不差。"
+msgstr "Well, well. The same, word for word."
+
+#. said by 旁白
+#: server/stories/tide.py
+msgid "乔叔把两张信纸叠在一起，放进饼干盒，盖子按了两下。"
+msgstr "Uncle Joe puts the two sheets together, lays them in his biscuit tin and presses the lid down twice."
+
+#: server/stories/tide.py
+msgid "我们各写了一句话，乔叔收在饼干盒里。两张纸上，写的是同一句。"
+msgstr "We each wrote one line, and Uncle Joe keeps them in his biscuit tin. Both sheets say the same thing."
+
 #. said by A
 #: server/stories/tide.py
 msgid "第一枚到手！下一个去哪儿？"
@@ -190,9 +268,21 @@ msgstr "The morning we set off"
 msgid "开始冒险"
 msgstr "Begin the adventure"
 
+#: server/stories/tide.py server/stories/tide_people.py
+msgid "又来看它啦？你们一来，它坐得都直一点。"
+msgstr "Come to see it again? It sits up a little straighter when you’re here."
+
 #: server/stories/tide.py
-msgid "又来看它啦？它还在等船呢。你们一来，它坐得都直一点。"
-msgstr "Come to see it again? It's still waiting for that boat. It sits up a little straighter when you're here."
+msgid "香味都飘到我这儿了。快去吧，趁热给它。"
+msgstr "I can smell it from here. Go on, give it the bread while it’s warm."
+
+#: server/stories/tide.py
+msgid "它还是不理人？海音天天看海，这种事问她准没错。"
+msgstr "Still ignoring everyone? Coraline watches the sea all day. She’s the one to ask."
+
+#: server/stories/tide.py
+msgid "是在等人啊……怪不得。那更得让它吃点。"
+msgstr "So it’s waiting for someone... No wonder. All the more reason to get some food into it."
 
 #: server/stories/tide.py
 msgid "面包房在镇子东边，闻着香味走就到。蜂蜜的，三份，别买成咸的啊。"
@@ -314,6 +404,22 @@ msgid "电龙已经肯吃东西了，抬头欢迎你。"
 msgstr "Ampharos is eating again. It looks up to greet you."
 
 #: server/stories/tide.py
+msgid "两张信纸"
+msgstr "Two Sheets of Paper"
+
+#: server/stories/tide.py
+msgid "写一句"
+msgstr "Write a line"
+
+#: server/stories/tide.py
+msgid "先不写"
+msgstr "Not now"
+
+#: server/stories/tide.py
+msgid "交给乔叔收好"
+msgstr "Give them to Uncle Joe"
+
+#: server/stories/tide.py
 msgid "电龙认出了你，轻轻叫了一声，又望向海面。"
 msgstr "Ampharos knows you now. It gives a soft little cry, then looks back at the sea."
 
@@ -326,8 +432,8 @@ msgid "陪电龙坐一会儿"
 msgstr "Sit with Ampharos for a while"
 
 #: server/stories/tide.py
-msgid "电龙正在望着海面。乔叔正想找人帮忙。"
-msgstr "Ampharos is watching the sea. Uncle Joe is looking for someone to help."
+msgid "一只电龙坐在灯塔下面，望着海。旁边的乔叔直叹气，好像正想找人帮忙。"
+msgstr "An Ampharos sits below the lighthouse, watching the sea. Beside it, Uncle Joe keeps sighing. He looks like he could use some help."
 
 #: server/stories/tide.py
 msgid "电龙正在灯塔旁吃面包。乔叔还在附近。"
@@ -338,12 +444,12 @@ msgid "去问海音"
 msgstr "Ask Coraline"
 
 #: server/stories/tide.py
-msgid "海音已经与你们交过手。去道馆问问电龙的事情吧。"
-msgstr "You've battled Coraline already. Go to the gym and ask her about Ampharos."
+msgid "电龙一直望着海面。海音就在道馆里，去问问她吧。"
+msgstr "Ampharos keeps watching the sea. Coraline is in her Gym. Go and ask her."
 
 #: server/stories/tide.py
-msgid "电龙一直望着海面。海音或许知道它在等谁。"
-msgstr "Ampharos keeps watching the sea. Coraline may know who it's waiting for."
+msgid "电龙一直望着海面。你站到它旁边，它往边上让了让，眼睛没离开海。"
+msgstr "Ampharos keeps watching the sea. When you stand beside it, it makes a little room, but its eyes never leave the water."
 
 #: server/stories/tide.py
 msgid "背包中的蜂蜜面包：{n} / 3"
@@ -419,6 +525,10 @@ msgstr "Was so happy to see Ampharos eat that he gave us a Beachcomber Raincoat.
 #: server/stories/tide.py
 msgid "跑上楼拿相机，给我们和电龙拍了合照。"
 msgstr "Ran upstairs for his camera and took a picture of us with Ampharos."
+
+#: server/stories/tide.py
+msgid "替我们收着两张信纸，说到时候寄给我们。"
+msgstr "Keeps two sheets of paper for us and says he’ll send them when the time comes."
 
 #: server/stories/tide.py
 msgid "帮我们把小豆的信捎上了晚班船。"
@@ -499,3 +609,147 @@ msgstr "You want to ask about the Ampharos under the lighthouse, don't you?"
 #: server/stories/tide.py
 msgid "打听电龙的事情"
 msgstr "Ask about Ampharos"
+
+#: server/stories/tide_people.py
+msgid "我来还麦子面包钱。……钱包落在研究所了。"
+msgstr "I came to pay Ollie for the buns. ...My wallet’s back at the lab."
+
+#: server/stories/tide_people.py
+msgid "雨量筒满了！等等，这是我的茶杯。"
+msgstr "The rain gauge is full! Wait. That’s my teacup."
+
+#: server/stories/tide_people.py
+msgid "弥生给我看了你们的合照。电龙坐得比我的尺子还直。"
+msgstr "Flora showed me your picture. Ampharos sits straighter than my ruler."
+
+#: server/stories/tide_people.py
+msgid "电龙尾巴上的灯，每晚都亮一样久。我掐过表，一分钟都不差。"
+msgstr "The light on Ampharos’s tail shines just as long every night. I timed it. Not a minute’s difference."
+
+#: server/stories/tide_people.py
+msgid "今天风力三级，昨天也是三级。我怀疑风在抄作业。"
+msgstr "Wind force three today. Force three yesterday, too. I think the wind is copying its homework."
+
+#: server/stories/tide_people.py
+msgid "麦子说我欠她十一个小面包。我量过了，没错，是十一个。"
+msgstr "Ollie says I owe for eleven buns. I measured. It’s true. Eleven."
+
+#: server/stories/tide_people.py
+msgid "仪器都睡了，就我没睡。你们也早点睡。"
+msgstr "All my instruments are asleep. Only I’m not. Get some sleep, you two."
+
+#: server/stories/tide_people.py
+msgid "灯塔、落日、电龙。这个角度，我拍了好几天了。"
+msgstr "Lighthouse, sunset, Ampharos. I’ve been taking this same shot for days."
+
+#: server/stories/tide_people.py
+msgid "下雨好。人都躲起来了，街上干干净净的。"
+msgstr "I like rain. Everyone hides, and the street is wiped clean."
+
+#: server/stories/tide_people.py
+msgid "你们那张合照是我洗的。三个里头，电龙最会看镜头。"
+msgstr "I developed that picture of yours. Of the three, Ampharos is best at looking into the camera."
+
+#: server/stories/tide_people.py
+msgid "别动。……好了，动吧。刚才那道光正好。"
+msgstr "Don’t move. ...All right, move. The light was perfect just then."
+
+#: server/stories/tide_people.py
+msgid "老汀不让我拍他。说是鱼看了照片，会认出他来。"
+msgstr "Old Barney won’t let me photograph him. He says the fish would see it and recognize him."
+
+#: server/stories/tide_people.py
+msgid "红灯亮着别开门。上回阿澄一推门，一整卷都白了。"
+msgstr "Don’t open the door while the red light is on. Last time Pippa did, and the whole roll went white."
+
+#: server/stories/tide_people.py
+msgid "嘘，老乔要悔棋了。……你看，来了。"
+msgstr "Shh, Joe is about to take back his move. ...There. See?"
+
+#: server/stories/tide_people.py
+msgid "下雨了鱼才肯靠边。人倒是跑光了。"
+msgstr "Fish come close when it rains. People all run off."
+
+#: server/stories/tide_people.py
+msgid "它肯吃了？好。今天最大的那条，给它留着。"
+msgstr "It’s eating? Good. Today’s biggest fish is for Ampharos."
+
+#: server/stories/tide_people.py
+msgid "赢了海音？那丫头嘴上不说，今天多看了两回潮。"
+msgstr "Beat Coraline, did you? She won’t say so, but she’s checked the tide twice more than usual today."
+
+#: server/stories/tide_people.py
+msgid "那条船出海那天，是我给解的缆绳。……风平浪静的。"
+msgstr "I cast off the rope the day that boat went out. ...The sea was as calm as could be."
+
+#: server/stories/tide_people.py
+msgid "海音小时候天天蹲我边上，问水怎么会自己动。现在换我问她了。"
+msgstr "When she was small, Coraline squatted here every day, asking why water moves by itself. Now I’m the one who asks her."
+
+#: server/stories/tide_people.py
+msgid "我跟老乔下棋，赢了三百一十二盘。他说他也是。"
+msgstr "I’ve won three hundred and twelve games against Joe. He says so has he."
+
+#: server/stories/tide_people.py
+msgid "网破了不怕，怕的是破了没人补。递我一下那个梭子。"
+msgstr "A torn net is no trouble. A torn net nobody mends, that’s trouble. Hand me that needle."
+
+#: server/stories/tide_people.py
+msgid "收摊啦。剩下这几个长歪的，不卖，拿着吃。"
+msgstr "Closing up! These crooked ones aren’t for sale. Here, eat."
+
+#: server/stories/tide_people.py
+msgid "三份都吃完了？渣都没剩？……哎呀，那我明天多烤一炉。"
+msgstr "All three loaves? Not a crumb left? ...Oh my, then I’ll bake an extra batch tomorrow."
+
+#: server/stories/tide_people.py
+msgid "你们陪它坐了会儿呀？那可比面包顶饱。"
+msgstr "You sat with it for a while? That fills you up better than bread."
+
+#: server/stories/tide_people.py
+msgid "下雨天，面发得慢。我也一样。"
+msgstr "Dough rises slowly when it rains. So do I."
+
+#: server/stories/tide_people.py
+msgid "阿澄的账又记上啦。他说下个月还，没说是哪年。"
+msgstr "One more bun on Pippa’s tab. Next month, I’m told. Nobody said which year."
+
+#: server/stories/tide_people.py
+msgid "面包跟人一样，急着揭盖子，就塌了。"
+msgstr "Bread is like people. Lift the lid too soon, and it falls flat."
+
+#: server/stories/tide_people.py
+msgid "那边那个小的别碰，是留给明天的头一位客人的。"
+msgstr "Don’t touch that little one. It’s for tomorrow’s first customer."
+
+#: server/stories/tide_people.py
+msgid "走那么远，还记得回来看看。快坐，汤一直热着呢。"
+msgstr "All that way, and you still remember to drop by. Sit, sit. The soup’s been warm all along."
+
+#: server/stories/tide_people.py
+msgid "来得正好，替我看着老汀，他趁我倒茶挪了个子儿。"
+msgstr "Good, you’re here. Keep an eye on Barney. He moved a piece while I poured the tea."
+
+#: server/stories/tide_people.py
+msgid "我这膝盖比天气预报还准。昨晚就说要下雨。"
+msgstr "My knee beats any weather report. It called this rain last night."
+
+#: server/stories/tide_people.py
+msgid "信在饼干盒里，我没偷看。……就数了数，还是两张。"
+msgstr "Your letters are in the biscuit tin. I haven’t peeked. ...I only counted them. Still two."
+
+#: server/stories/tide_people.py
+msgid "它昨晚坐着就睡着了，头一点一点的。好几天没见它睡啦。"
+msgstr "It fell asleep sitting up last night, nodding away. I hadn’t seen it sleep for days."
+
+#: server/stories/tide_people.py
+msgid "灯我天天擦。擦亮一点，船上的人就早看见一点。"
+msgstr "I polish the lamp every day. The brighter it is, the sooner the boats can see it."
+
+#: server/stories/tide_people.py
+msgid "老汀说他赢了三百多盘？那是他把悔的棋也算上了。"
+msgstr "Barney says he’s won three hundred games? He’s counting the ones where he took his moves back."
+
+#: server/stories/tide_people.py
+msgid "是给电龙买的吧？乔叔一早来闻了半天，又空着手走了。蜂蜜的三份，我给你们挑大的。"
+msgstr "For Ampharos, isn’t it? Uncle Joe stood here sniffing all morning and left empty-handed. Three with honey. I’ll pick you the big ones."
