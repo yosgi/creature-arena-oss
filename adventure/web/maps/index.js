@@ -22,6 +22,8 @@
 //   eggPictures { 'egg.take': ({ art, c, t }, w, h) => draw the background of its journal picture }
 //   hands     { id in PLAY: ({ art, c, t }, x, y, seconds, side, row) => { lean: [dx, dy], hands:
 //               [[x, y], ...], over() } }: arms of somebody at work there, see `work` in PLAY
+//   places    { id in PLAY: (side, row) => x of the feet }: where one stands beside a thing that
+//               grows, instead of the place in `work`
 //   gust      (x, y, seconds) => 0-1: how hard it blows there, where the look has wind (wind.js)
 //   scene     (environment) => draw anything else, every frame
 import evergreenWood from './evergreen_wood.js'

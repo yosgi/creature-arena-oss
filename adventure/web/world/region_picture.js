@@ -11,7 +11,7 @@ import { index, art, tile, look } from './catalog.js'
 import { RAIN } from '../weather.js'
 import { live, loadArea } from './regions.js'
 import { prop } from './props.js'
-import { bakery, idle, idleWork, buildWaterFx, foamStep } from './terrain_chunks.js'
+import { bakery, idle, idleWork, buildWaterFx, foamStep, side } from './terrain_chunks.js'
 
 // First drawing: build what only the picture needs and start idle baking. at: where somebody stands,
 // in pixels; the pictures around them are painted first.
@@ -75,7 +75,15 @@ export function paintSoon(R,s) {
   R.late=true
   rooms.ahead(index.regionIds[R.z],R.map,{minutes:s.scene.minutes??720,wet:RAIN[s.scene.trip?.sky]||0},24)
 }
-// Outdoors the fade after an arrival starts when the houses and things around the trainer are painted:
+// Whether the ground around `at` is painted; the picture under the fade asks for it. Without a worker
+// it is painted within each frame's budget, and nobody waits.
+function ground(R,[x,y],w=360,h=230) {
+  if(!bakery()) return true
+  const s=side*tile, end=(p,n)=>Math.min(Math.ceil(n/side)-1,Math.floor(p/s))
+  for(let j=Math.max(0,Math.floor((y-h)/s));j<=end(y+h,R.model.H);j++) for(let i=Math.max(0,Math.floor((x-w)/s));i<=end(x+w,R.model.W);i++) if(!R.chunks.has(i+','+j)) return false
+  return true
+}
+// Outdoors the fade after an arrival starts when the ground, the houses and things around the trainer are painted:
 // a sign must never hang in the air. seat: whose arrival, begun at `from`; true while it is still dark.
 const PATIENCE=2.5, dark=new Map()
 export function settling(R,seat,at,from,now) {
@@ -83,7 +91,7 @@ export function settling(R,seat,at,from,now) {
   let d=dark.get(seat)
   if(!d || d.R!==R || d.from!==from) dark.set(seat,d={R,from,since:now,done:false})
   if(d.done) return false
-  d.done=now-d.since>PATIENCE || detail.paintedAround(look(R.z),R.map.buildings,at)
+  d.done=now-d.since>PATIENCE || detail.paintedAround(look(R.z),R.map.buildings,at)&&(!R.model||ground(R,at))
   return !d.done
 }
 export const settled=(seat,from)=>{ const d=dark.get(seat); if(d) d.from=from }
