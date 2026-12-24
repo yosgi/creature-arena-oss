@@ -127,7 +127,9 @@ export function promptNear(x,y) {
   // rocks, shores and benches need dismounting first. No prompts at a gallop, or they would flicker
   // all the way.
   const riding=state.players[seat].ride, mounted=mounts.onLand(state.players[seat])
-  if(state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
+  // Whoever stands in the middle of an easter egg's scene watches: no prompts over the actors.
+  const watching=Object.values(state.scene.trip?.eggs?.scene?.cast||{}).some(a=>Math.hypot(a.at[0]-x,a.at[1]-y)<100)
+  if(state.scene.lines[seat] || watching || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:near,
     {home:s.home,live:livingSpot(s),difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
   const post=!indoor && index.signs?.[region]
