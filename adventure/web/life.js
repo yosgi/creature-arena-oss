@@ -7,6 +7,8 @@ import {drawDragon} from './dragon.js'
 import {owns as ownsBay} from './bay.js'
 import * as north from './north.js'
 import * as valley from './valley.js'
+import {picture} from './map_detail.js'
+import * as ranch from './ranch_people.js'
 import {drawTeacher} from './steeds.js'
 import {umbrella} from './weather.js'
 import {spot as townSpot, orangeTag} from './town.js'
@@ -276,23 +278,6 @@ export function trackedFootprints(art,c,trip,me,actors) {
   }
 }
 
-// The two fleeing at the ranch run their route at constant speed on the local clock, not per
-// snapshot.
-const flights=new Map()
-function flight(flee,t,late) {
-  if(!flights.has(flee.at)){flights.clear();flights.set(flee.at,t-flee.age)}
-  let left=Math.max(0,t-flights.get(flee.at)-late)*flee.speed/24
-  const path=flee.path
-  for(let n=1;n<path.length;n++){
-    const [a,b]=path[n-1],[p,q]=path[n],step=Math.hypot(p-a,q-b)
-    if(left<=step){
-      const k=step?left/step:1
-      return {x:(a+(p-a)*k)*24+12,y:(b+(q-b)*k)*24+12,face:(8+Math.round(Math.atan2(a-p,q-b)*4/Math.PI))%8,moving:left>0}
-    }
-    left-=step
-  }
-  return null
-}
 // The rainbow by the pier appears on the first approach as a hint, fades after some ten seconds,
 // and returns only after more than two minutes away from the lake.
 const DOCK_BOW={rise:1.5,hold:8,fade:3,near:190,again:120}
@@ -327,26 +312,14 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
   const {rect,line,oval,glow,sprite}=art
   const {x,y,w,h}=view
   north.landmarks(art,c,objects,trip,view,me,t,ids,players)
+  ranch.draw(art,c,objects,trip,view,me,t,ids,players)
   lakeBow(c,trip.lakeBow,view,me,t)
   for(const s of trip.spots){
     if(s.id.startsWith('school'))continue // everything at the old school is drawn by school.js
     if(trip.bay && ownsBay(s.id))continue
     if(s.north)continue // people and things on North Wind mountain are drawn by north.js
     if(valley.owns(s.id))continue  // the old village in Red Rock Valley is drawn by valley.js
-    if(s.flee){
-      for(const [look,late,dx,dy] of [[s.trainer,0,0,0],[9,.35,25,5]]){
-        const f=flight(s.flee,t,late)
-        if(!f)continue
-        // Starts from the side and joins the route within half a second.
-        const near=Math.max(0,1-Math.max(0,t-flights.get(s.flee.at)-late)*2)
-        const a=f.x+dx*near,b=f.y+dy*near
-        objects.push([b,()=>{
-          if(f.moving)for(let n=1;n<4;n++)oval(a-Math.sin(t*9+n)*4,b+1-n*(f.face===4?-4:4),3-n*.6,2-n*.3,'#e6d6aa88')
-          art.hero(look,a,b,f.face,f.moving?t*13:null,.95)
-        }])
-      }
-      continue
-    }
+    if(ranch.owns(s.id))continue // the flock's people at the ranch are drawn by ranch_people.js
     const u=s.x*24+12,v=s.y*24+12
     if(u<x-60||v<y-45||u>x+w+60||v>y+h+80)continue
     const d=Math.hypot(u-me[0],v-me[1])
@@ -381,17 +354,6 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
         orangeTag(art,u+21,v-12)
         art.hero(14,u+39,v-5,face(u+39,v-5),null,.95)
         art.hero(15,u+61,v+9,face(u+61,v+9),null,.95)
-        return
-      }
-      if(k==='ranch_fraud'){
-        art.hero(s.trainer,u,v,face(u,v),null,.95)
-        art.hero(9,u+25,v+5,face(u+25,v+5),null,.95)
-        if(s.call&&!art.talking){
-          // Someone to talk to next: a bouncing exclamation mark.
-          const y=v-44+Math.abs(Math.sin(t*4))*-5
-          rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a')
-          rect(u-3,y+8,6,2,'#253342')
-        }
         return
       }
       if(k.startsWith('farm_')&&farm(art,c,s,u,v,t,ids,face(u,v)))return
@@ -446,7 +408,6 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
         const px=u+slide, py=v+bob*2
         const greeting=k==='lamplight'&&drawDragon(art,c,s.act,px,py,t,face(px,py),scale,s.photo)
         if(!greeting)sprite(ids[s.form],px,py,s.kind==='gym'||k==='lamplight'&&(s.fed||s.photo)?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
-        if(k==='ranch_sheep' && d<115)drawEmote(c,EMOTES.sleep,px,py,t,25)
         if(k==='lamplight' && s.fed && !greeting && d<105)drawEmote(c,EMOTES.heart,px,py,t,56)
         for(const [i,look] of (s.trainers||[]).entries()){
           const x=u+29+i*29,y=v-6
@@ -475,68 +436,22 @@ function pawPrints({oval},u,v,a=0) {
     oval(u+ca*f-sa*side,v+sa*f+ca*side,2,2.4,'#6a4a2e')
   }
 }
-// Everyday things on the ranch (ranch_life.py): wool, kite, notice board, the farmer counting
-// sheep. True means it was drawn here.
+// Everyday things on the ranch (ranch_life.py): wool, notice board, well, hay. The people of its
+// stories are in ranch_people.js. True means it was drawn here.
+const FARM=new Set(['farm_board','farm_well','farm_hay','farm_trough','farm_scarecrow'])
 function farm(art,c,s,u,v,t,ids,face) {
-  const {rect,oval,line,sprite}=art
-  const k=s.id, dark='#352536', wood='#80503a'
-  if(k.startsWith('farm_wool')){
-    if(k!=='farm_wool2'){rect(u-2,v-15,5,16,dark);rect(u-1,v-14,3,14,wood)}
-    else for(let j=-3;j<4;j++)line(u+j*4,v+3,u+j*5,v-6,'#c9b05e',2)
-    const y=k==='farm_wool2'?v-1:v-11
-    oval(u-4,y,5,4,'#e6dfd0');oval(u+4,y,5,4,'#e6dfd0');oval(u,y-2,6,5,'#fffcf0')
-  }else if(k==='farm_kite')kite(art,u-14,v-46+Math.sin(t*2)*1.5,t)
-  else if(k==='farm_board'){
-    for(const x of [-13,10])rect(u+x,v-24,3,25,dark)
-    rect(u-18,v-33,36,20,dark);rect(u-17,v-32,34,18,wood);rect(u-20,v-36,40,4,'#985337')
-    rect(u-14,v-29,9,8,'#fff6dc');rect(u-3,v-30,8,10,'#f5dca1');rect(u+7,v-28,8,9,'#d8ecf6')
-    rect(u+8,v-22,4,2,'#3f7fc4')
-  }else if(k==='farm_well'){
-    rect(u-13,v-34,3,30,dark);rect(u+10,v-34,3,30,dark);rect(u-18,v-40,36,8,'#8a4a38');rect(u-15,v-43,30,4,'#a85c44')
-    line(u,v-32,u,v-14,'#d8c49a',1.5);oval(u,v-4,16,8,'#5d5557');oval(u,v-6,13,6,'#8d8480');oval(u,v-6,10,4,'#2f5f74')
-    for(const [x,z] of [[21,1],[30,.7]]){rect(u+x-4*z,v-8*z,8*z,9*z,dark);rect(u+x-3*z,v-7*z,6*z,7*z,'#b98a5a')}
-  }else if(k==='farm_hay'){
-    oval(u,v-2,24,8,'#8d7434');oval(u,v-13,22,16,'#d9b04c');oval(u-3,v-18,15,10,'#efcd6c')
-    for(let j=0;j<9;j++)line(u-17+j*4,v-8-(j*7)%14,u-14+j*4,v-13-(j*7)%14,'#b98d34',1)
-    oval(u+9,v-6,6,5,'#8d7434')
-  }else if(k==='farm_trough'){
-    rect(u-22,v-12,44,13,dark);rect(u-21,v-11,42,11,wood);rect(u-19,v-11,38,5,'#4f9cc0')
-    rect(u-12+Math.sin(t)*4,v-10,9,1,'#c8f0ff')
-  }else if(k==='farm_scarecrow'){
-    rect(u-1,v-30,3,31,wood);rect(u-15,v-25,31,3,wood);rect(u-8,v-26,17,17,'#e0b63c');rect(u-15,v-26,8,7,'#e0b63c');rect(u+8,v-26,8,7,'#e0b63c')
-    oval(u,v-34,6,6,'#ecd9a2');rect(u-3,v-35,2,2,dark);rect(u+2,v-35,2,2,dark)
-    rect(u-9,v-40,19,3,'#8d7434');rect(u-5,v-45,11,6,'#b98d34')
-    rect(u+4,v-22,1,5,'#4f8a3f');oval(u+4,v-23,2.5,2.5,'#f08aa0')
-  }else if(s.trainer!=null){
-    // The kite is up, on a long line from the child's hand.
-    if(s.kite){
-      const x=u+30+Math.sin(t*.8)*7,y=v-88+Math.sin(t*1.3)*4
-      c.save();c.globalAlpha=.75;line(u+5,v-14,x,y+9,'#f4f1e4',.9);c.restore()
-      kite(art,x,y,t)
-    }
-    art.hero(art.dressed(s.trainer,s.outfit),u,v,face,null,k==='farm_kid'?.82:.95)
+  const {rect}=art, k=s.id
+  // The pictures are in maps/ranch_things.js.
+  if(k.startsWith('farm_wool'))picture(c,'farmwool',u,v+4,+k.at(-1))
+  else if(FARM.has(k))picture(c,k.replace('_',''),u,v+4)
+  else if(s.trainer!=null){
+    art.hero(art.dressed(s.trainer,s.outfit),u,v,face,null,.95)
     if(s.call&&!art.talking){
       const y=v-44+Math.abs(Math.sin(t*4))*-5
       rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a');rect(u-3,y+8,6,2,'#253342')
     }
   }else if(k==='farm_steed')drawTeacher(art,c,ids,s.form,u,v,t)
-  else{
-    const size=art.imgs[ids[s.form]+'Idle']?.bounds
-    const scale=size?Math.min(2,30/Math.max(size.width,size.height)):1
-    sprite(ids[s.form],u,v,k==='farm_dog'?6:2,'Idle',scale)
-    if(s.blanket){oval(u+1,v-8,11,6,'#7b5a86');oval(u+1,v-9,10,5,'#c59ad0');for(const x of [-5,0,5])rect(u+x,v-13,2,8,'#fff1d0')}
-    if(s.call&&!art.talking){
-      const y=v-44+Math.abs(Math.sin(t*4))*-5
-      rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a');rect(u-3,y+8,6,2,'#253342')
-    }
-  }
   return true
-}
-function kite({rect,line,oval},x,y,t) {
-  for(let j=-9;j<=9;j++){const w=9-Math.abs(j);if(w)rect(x-w*.8,y+j,w*1.6,1,j<0?'#5fb2ee':'#3f86cf')}
-  line(x,y-9,x,y+9,'#dcefff',1);line(x-7,y,x+7,y,'#dcefff',1)
-  for(let j=0;j<4;j++)oval(x+Math.sin(t*3+j)*2.5,y+13+j*5,1.8,1.3,j%2?'#ffda79':'#f28a7a')
-  rect(x+2,y+20,5,4,'#fff6dc')
 }
 // Dragonite's rescue is timed per camera (opts.slot, default 0), so cameras on different regions do
 // not reset each other.
