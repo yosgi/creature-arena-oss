@@ -5,11 +5,12 @@ import {drawEmote, EMOTES} from './emotes.js'
 import {landmark as fogLandmark,callMark} from './fog_art.js'
 import {drawDragon} from './dragon.js'
 import {owns as ownsBay} from './bay.js'
-import {drawAmpharos, residentAct, residentFace, residentLook} from './tide.js'
+import {drawAmpharos, residentAct, residentDoes, residentFace, residentHop, residentLook} from './tide.js'
 import * as north from './north.js'
 import * as valley from './valley.js'
 import {drawTeacher} from './steeds.js'
 import {umbrella} from './weather.js'
+import {folkAct,folkSize,holdsUmbrella,isFolk} from './tide_folk.js'
 import {placeScale, personScale} from './world/place_size.js'
 import {spot as townSpot, orangeTag} from './town.js'
 // Number of outdoor regions and their looks, passed in by configure once info.json has loaded.
@@ -136,10 +137,14 @@ export function residents(art,objects,people,near,t,wet=0,hop=()=>0,c=null) {
     const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
     const busy=moving||Math.hypot(me[0]-u,me[1]-v)<40?null:residentFace(name)
     objects.push([v,()=>{
-      art.hero(residentLook(art,name,look),u,v-hop(name),busy??face,moving?t*6:null,1)
+      const folk=isFolk(name), size=folkSize(name)
+      art.hero(residentLook(art,name,look),u,v-hop(name)-(moving?0:residentHop(name,u,t)),busy??face,moving?t*6:null,size)
       if(c)residentAct(art,c,name,u,v,t)
-      if(wet>.12)umbrella(art,u,v,n)
-      const y=v-(wet>.12?50:33)+Math.sin(t*2+n)
+      const under=wet>.12&&(!folk||holdsUmbrella(residentDoes(name)))
+      if(under)umbrella(art,u,v,n)
+      // So many of them would fill the square with bubbles: theirs shows when somebody is near.
+      if(folk&&Math.hypot(me[0]-u,me[1]-v)>90)return
+      const y=v-(under?50:33*size)+Math.sin(t*2+n)
       art.oval(u,y,7,5,'#253342')
       art.oval(u,y-1,6,4,shop?'#ffda79':'#fff4d6')
       art.rect(u-3,y+2,2,3,shop?'#ffda79':'#fff4d6')
@@ -390,6 +395,10 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
       if(k.startsWith('fog_print')){pawPrints(art,u,v,s.angle);if(s.call&&!art.talking)callMark(art,u,v-26,t);return}
       // Granny Qi, the Hazefox, Weezing and its young (fog_art.js).
       if((k.startsWith('fog_')||k==='hall_keeper')&&fogLandmark(art,c,s,u,v,me,t,ids))return
+      if(k==='tide_cook'){ // he looks after his fire until somebody comes close
+        art.hero(art.dressed(s.trainer,s.outfit),u,v,d<40?face(u,v):6,null,.95)
+        return folkAct(art,c,'fan',u,v,t)
+      }
       if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);return}
       if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);return}
       if(k==='old_photo'){
@@ -453,6 +462,12 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
         rect(u-12,v-6,25,6,'#916440');rect(u-10,v-6,21,2,'#eec988')
       }else if(k==='spring'||k==='ford'){
         oval(u,v-3,15,8,'#5d5557');oval(u,v-4,12,6,s.lakeSpring==='dark'?'#30384c':'#82cbd7')
+      }else if(k==='reed'){
+        // A small parcel in brown paper, tied with blue string.
+        oval(u,v+1,14,4,'#00000030');rect(u-11,v-13,22,14,'#3a2734');rect(u-10,v-12,20,12,'#b9793f');rect(u-10,v-12,20,4,'#e0ab68')
+        rect(u-1,v-12,3,12,'#3f7fc4');rect(u-10,v-7,20,2,'#3f7fc4')
+        for(const x of [-4,4]){oval(u+x+.5,v-15,4,3,'#3a2734');oval(u+x+.5,v-15,3,2,'#8cc8ff')}
+        rect(u+5,v-11,4,3,'#fff6dc')
       }else{
         rect(u-6,v-8,12,9,'#80503a');rect(u-5,v-9,10,6,'#f5dca1')
       }

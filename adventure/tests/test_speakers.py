@@ -17,6 +17,8 @@ BOX = '#20383f'  # background of the dialogue box (#storyDialogue in style.css)
 SCENES = ('乔叔 海音 电龙 小穗', '阿牧 阿响 小芒 海音', '棉婆婆 老杜 团嫂 小豆', '铃野 小穗', '阿穗 阿麦 阿枫',
           '水君 拉普拉斯 黑衣人', '栖婆婆 双弹瓦斯 槐叔 雾见 海音', '海生婶 老船工 阿满 黑衣人头目 黑衣人',
           '小穗 豆包 阿影', '木伯 铁叔 小棠 秋嫂 暖婆婆 岚', '绯婆婆 阿禄 阿谷 孩子 旅人 九尾',
+          '石花 阿夯 老汀 弥生', '滴滴 哒哒 蓝姨', '绒爷爷 阿笺 老帆', '禾伯 小枣', '梭婆婆 老汀 弥生',
+          '刨子叔 阿夯 摊主',  # Tide Town
           '林知夏 糖饼婆婆 小画家 坐过站的爷爷')
 # What the three kinds of colour blindness see (Machado 2009, complete loss).
 SIGHT = {

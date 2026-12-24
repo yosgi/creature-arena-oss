@@ -169,6 +169,14 @@ msgid "{name}踩上去，指针转了一整圈，又回到零。秤吱了一声�
 msgstr "{name} steps on. The needle goes all the way around and back to zero. The scale creaks, as if it were sighing."
 
 #: server/activities/tide_play.py
+msgid "{name}站上去，指针动都没动。石花往旁边添了条小鱼，平了。"
+msgstr "{name} steps on, and the needle doesn’t move at all. Shelly adds one small fish, and it’s even."
+
+#: server/activities/tide_play.py
+msgid "{name}踩上去，指针转了一整圈，又回到零。石花拍拍秤，说它尽力了。"
+msgstr "{name} steps on. The needle goes all the way around and back to zero. Shelly pats the scale and says it did its best."
+
+#: server/activities/tide_play.py
 msgid "你的纸船还在路上呢，跟着它跑！"
 msgstr "Your paper boat is still on its way. Run along with it!"
 

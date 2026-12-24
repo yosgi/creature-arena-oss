@@ -8,6 +8,7 @@ from math import dist
 
 from activities.map_play import HANDLERS, TICKS, VIEWS, SPOTS
 from i18n import say
+from stories.tide_folk import stall_open
 
 # ---- Paper boats ----
 # A boat takes this many seconds from the upper bridge to the fall, plus luck.
@@ -50,6 +51,9 @@ ON_PLATE = 5
 WEIGHTS = ('{name}站上去，指针动都没动。旁边添上一条小鱼，平了。',
            '{name}加上你，正好等于一筐鱼、半筐虾，再搭一只靴子。',
            '{name}踩上去，指针转了一整圈，又回到零。秤吱了一声，像在叹气。')
+# The same while the fishmonger is at her stall next to it (stories/tide_folk.py).
+WATCHED = ('{name}站上去，指针动都没动。石花往旁边添了条小鱼，平了。', WEIGHTS[1],
+           '{name}踩上去，指针转了一整圈，又回到零。石花拍拍秤，说它尽力了。')
 HEAVY = {'snorlax', 'onix', 'steelix', 'golem', 'graveler', 'lapras', 'gyarados', 'rhydon', 'rhyhorn', 'tyranitar',
          'dragonite', 'aggron', 'metagross', 'entei', 'raikou', 'suicune', 'venusaur', 'blastoise', 'mantine',
          'kangaskhan', 'ursaring', 'arcanine', 'charizard', 'salamence', 'swampert', 'machamp'}
@@ -214,7 +218,7 @@ def weigh(f, i, s):
     form, name = f.players[i].get('lead'), f.treat_name(i)
     size = 2 if form in HEAVY else 0 if form in LIGHT else 1
     f.toys[s['id']] = dict(size=size, form=form, who=i)
-    f.share(i, say(WEIGHTS[size], name=name))
+    f.share(i, say((WATCHED if stall_open(f) else WEIGHTS)[size], name=name))
 
 
 def view_scale(f, row, s):

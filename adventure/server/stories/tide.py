@@ -10,7 +10,7 @@ from math import dist
 from field.dialogue import ALONE, JOINT, SPENDING
 from i18n import listing, say, segments, spoken
 from stories.dragon_photo import OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
-from stories import tide_people
+from stories import tide_folk, tide_people
 from stories.episode import COMMON, Episode
 from stories.lamplight import LAMP_KEY, LAMP_ROOMS
 from stories.tide_scenes import TideScenes
@@ -666,7 +666,7 @@ def tide_view(field, z):
     out = dict(dragonPhoto=field.dragon_photo())
     if z in TOWN_ZONES:
         story = field.tide_story
-        out['tide'] = dict(field.tide_stage_view(z), acts=tide_people.acts(field, z),
+        out['tide'] = dict(field.tide_stage_view(z), acts=tide_people.acts(field, z) | tide_folk.acts(field, z),
                            letters=bool(story['letters']), met=story['met'], heard=story['heard'],
                            bread=min(3, field.team_has(0, 'bread')),
                            # which words are on the page, for the gestures that go with them

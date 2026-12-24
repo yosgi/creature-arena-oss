@@ -80,6 +80,8 @@ class Episode:
     # between its parts included. What can wait, such as news of an open road, waits for it.
     playing: Hook = None
     posts: Hook = None  # (field, resident) -> True when the story places this resident
+    # (first number, hour, sky) -> more people for the map, see activities/life.py and stories/tide_folk.py
+    folk: Hook = None
 
     calls_rain: Hook = None  # (field) -> True while the story wants rain where its trainers are
 

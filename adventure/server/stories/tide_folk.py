@@ -1,0 +1,258 @@
+"""Twelve more people of Tide Town: they have no shop and no room of their own, only their work, a home
+and each other.
+
+Shelly sells the fish that Laoting catches, and Hank, who carries the crates, is her brother. Granny
+Nettie mends everybody's nets. The skipper keeps the ferry and lives on the landing. The farmer and
+Juju have the farm in the north-west, Auntie Indigo is the mother of Pitter and Patter, Captain
+Woolsey has given up the sea for wool, Penny brings the post and Uncle Dowell builds boats.
+
+They are residents like those of activities/life.py and follow the hour, the weather and what has
+happened; web/tide_folk.js draws their looks and what their hands do. Nothing here is saved.
+"""
+from math import atan2, dist, pi
+
+from stories.episode import Episode
+from world.regions import TOWN, center, route
+from world.sky import RAIN
+
+HIDDEN = -1  # at home: these houses have no room to visit
+DAY, EVENING, NIGHT = 7, 16.5, 20.5
+STAY = 18  # seconds at one place of a round
+
+
+class Person:
+    """day, evening, rain and night: places as (column, row, gesture, direction), None for home. With
+    several of them somebody goes round. pace in pixels per second."""
+
+    def __init__(self, name, home, day, evening, rain, night=(None,), pace=30, stay=STAY, late=0, lines=()):
+        self.name, self.home, self.pace, self.stay, self.late, self.lines = name, home, pace, stay, late, lines
+        self.rounds = dict(day=day, evening=evening, rain=rain, night=night)
+
+
+# (condition, line), the most fitting first, as in tide_people.py. Conditions are names in facts().
+FOLK = (
+    Person('石花', (21, 23), [(36, 33, 'fish', 0), (36, 33, 'fish', 0), (33, 33, 'weigh', 0)], [(42, 29, 'basket', 0)],
+           [(36, 33, 'fish', 0)], lines=(
+        ('rain', '下雨好啊，鱼都以为自己还在海里。'),
+        ('evening', '收摊啦。剩两条小的，有只猫已经等了一下午。'),
+        ('give', '电龙吃东西啦？早说呀！明天我挑条没刺的给它。'),
+        ('', '鲜鱼！早上还在跟我吵架的鲜鱼！'),
+        ('', '阿夯是我弟。搬箱子从来不看路，我这秤就是他撞歪的。'),
+        ('', '老汀钓的，归我卖。他天天来问，那条大的在哪儿。卖啦！'))),
+    Person('阿夯', (21, 23), [(38, 34, 'crate', 4), (34, 35, 'crate', 0)], [(33, 35, 'skewer', 2)],
+           [(38, 34, 'crate', 4), (34, 35, 'crate', 0)], pace=38, stay=7, lines=(
+        ('rain', '箱子怕水，我不怕。'),
+        ('feast', '干完活来一串，胳膊自己就有劲了。'),
+        ('hungry', '等他这火着起来，我都能把码头搬空了。'),
+        ('work', '三十一箱。……三十箱？你一说话我就忘了。'),
+        ('work', '小心脚下。箱子看不见你，我也看不见你。'),
+        ('', '别的本事没有，就是搬得动。'),
+        ('', '我姐喊一嗓子，海鸥都掉头。'))),
+    Person('梭婆婆', (39, 21), [(5, 28, 'net', 0), (10, 28, 'net', 0)], [(12, 30, 'look', 0)],
+           [(38, 22, 'net', 0)], lines=(
+        ('rain', '雨是给网洗澡的。我不急。'),
+        ('evening', '眼睛花了，手还认得路。走，回家。'),
+        ('photo', '你们跟电龙那张合照，弥生给我看了。真好，就是有根鞋带散着。'),
+        ('heard', '那条船走的时候，带的是我补的网。结实着呢。'),
+        ('', '网补来补去，剩下的还是洞。鱼就是从那儿看我的。'),
+        ('', '老汀说网都是他自己补的。我夜里再偷偷补一遍，没告诉他。'))),
+    Person('老帆', (34, 37), [(34, 38, 'rope', 0), (35, 37, 'look', 0)], [(34, 37, 'lantern', 0)], [(34, 37, 'look', 0)],
+           [(34, 38, 'lantern', 0)], stay=30, lines=(
+        ('night', '夜里我把灯挂出来。灯塔照远的，我照近的。'),
+        ('rain', '雨天不开船。站着听听雨，也算出了趟海。'),
+        ('evening', '最后一班靠岸了。一个不少，我点过了。'),
+        ('', '下一班？等浪点头。'),
+        ('', '我这船慢。慢有慢的好，海鸥也能搭一段。'),
+        ('', '老乔守灯塔，我守码头。三十年了，还没凑齐过一顿晚饭。'))),
+    Person('禾伯', (6, 14), [(13, 14, 'hoe', 4), (15, 13, 'water', 4), (15, 16, 'hoe', 4)], [(8, 14, 'look', 0)],
+           [(13, 14, 'look', 0)], lines=(
+        ('rain', '下吧下吧，省我三桶水！'),
+        ('evening', '水浇完了，太阳也收工了。'),
+        ('', '苗不听话，你得比它还有耐心。'),
+        ('', '小枣说，苹果要挑会笑的摘。我看着都一个样。'),
+        ('', '麦子的葱油面包，葱是我家的。每回都偷偷给我留两个。'))),
+    Person('小枣', (6, 14), [(10, 7, 'pick', 4), (6, 7, 'pick', 4)], [(10, 14, 'apples', 0)], [(10, 9, 'apples', 0)], lines=(
+        ('rain', '雨打下来的苹果最甜。抢在虫子前头就行！'),
+        ('evening', '篮子满了，我也满了。'),
+        ('slept', '我在电龙旁边放了个苹果。第二天去看，只剩核了！'),
+        ('', '接着！……哎呀，忘了你手里没篮子。'),
+        ('', '禾伯说我摘一个吃一个。才没有。是摘两个，吃一个。'),
+        ('', '那边的菜地，我也帮忙浇过一回。就一回，禾伯说够了。'))),
+    Person('滴滴', (15, 23), [(28, 25, 'laugh', 6), (32, 27, 'laugh', 6), (36, 24, 'laugh', 2), (32, 22, 'chalk', 0)],
+           [(13, 24, 'hop', 6)], [(30, 27, 'splash', 0)], pace=78, stay=3, lines=(
+        ('rain', '踩水坑要两只脚一起，才响！'),
+        ('evening', '妈妈喊到第三遍，才算真的喊。'),
+        ('badge', '你们赢了海音？！那……那我让你们先跑三步。'),
+        ('photo', '我们也要跟电龙拍！哒哒说他要站中间。'),
+        ('', '抓到你了！……咦，你不是哒哒。'),
+        ('', '我是船长，哒哒是船。'))),
+    Person('哒哒', (15, 23), [(32, 27, 'laugh', 2), (36, 24, 'laugh', 2), (32, 22, 'laugh', 2), (28, 25, 'chalk', 0)],
+           [(11, 24, 'hop', 2)], [(33, 28, 'splash', 0)], pace=74, stay=3, lines=(
+        ('rain', '我的鞋会唱歌！咕叽，咕叽。'),
+        ('evening', '再玩一会会儿。就一会会儿。'),
+        ('', '别告诉滴滴我在这儿。'),
+        ('', '我是船。呜——'),
+        ('', '滴滴说，影子被踩到就不能动。可是她踩的是她自己的。'))),
+    Person('蓝姨', (15, 23), [(7, 22, 'wash', 4), (9, 22, 'wash', 2)], [(14, 23, 'call', 1)], [(14, 23, 'look', 0)],
+           stay=26, lines=(
+        ('rain', '刚晾上就下！这天跟我家哒哒一样，专挑时候。'),
+        ('evening', '滴滴！哒哒！回家吃饭！……这是第二遍了啊。'),
+        ('', '五件衣服，七只袜子。……怎么又是七只。'),
+        ('', '看见我家那两个没有？看见了就说饭好了。没好也这么说。'),
+        ('', '出远门，袜子带够了没？路上什么都买得到，就是买不到干袜子。'))),
+    Person('绒爷爷', (57, 29), [(58, 30, 'knit', 0)], [(29, 26, 'knit', 6)], [(56, 30, 'knit', 0)], lines=(
+        ('rain', '雨天的线听话，不乱跑。'),
+        ('evening', '阿笺吹的这首，我们船上也唱。词我全忘了，调子没忘。'),
+        ('', '掌舵四十年。织了毛衣才发现，我最会的是打结。'),
+        ('', '这条围巾是给老帆的。他天天站在风里，还嘴硬。'),
+        ('', '阿笺是我孙女。她送信，比我当年开船还准时。'))),
+    Person('阿笺', (57, 29), [(14, 23, 'post', 7), (24, 30, 'post', 4), (39, 22, 'post', 4), (57, 30, 'post', 4), (28, 30, 'letters', 0)],
+           [(30, 25, 'harmonica', 0)], [(28, 30, 'letters', 0), (39, 22, 'post', 4)], [(30, 25, 'harmonica', 0)],
+           pace=46, stay=9, late=21.5, lines=(
+        ('night', '夜里要吹轻一点。灯塔那边有一位，听着听着，尾巴会跟着亮。'),
+        ('rain', '信不能湿。我湿一点没关系。'),
+        ('evening', '最后一封送完，就轮到我自己出声了。'),
+        ('letters', '乔叔叫我别惦记那个饼干盒。我就问了一句。……三句。'),
+        ('', '信不重。重的是有人在门口等。'),
+        ('', '梭婆婆的信，都是她寄给自己的。她说，拆信高兴。'))),
+    Person('刨子叔', (24, 29), [(11, 33, 'hammer', 2), (11, 34, 'plane', 2)], [(29, 33, 'look', 6)], [(11, 34, 'look', 0)], lines=(
+        ('rain', '下雨正好，看看哪儿漏。'),
+        ('feast', '阿夯吃三串，我吃一串，账我们对半分。……好像哪里不对。'),
+        ('hungry', '闻不着香味。看来今天这火又没着。'),
+        ('', '船是一刀一刀，慢慢想出来的。'),
+        ('', '这船要下水，还差层漆。刷子在那边，颜色随你们。'),
+        ('', '我家屋顶就是条旧船。下雨的时候，睡着睡着就出海了。'))),
+)
+SHIFT = .13  # hours between two of them, so that they do not all leave at once
+
+
+class Folk:
+    """One of them on the map; the same fields as life.Resident."""
+
+    def __init__(self, n, k, hour, sky=None):
+        self.n, self.k, self.folk = n, k, FOLK[k]
+        self.shown = (self.folk.name, k % 8)  # web/tide_folk.js dresses them
+        self.turn, self.quiet = 0, 0
+        self.settle(hour, sky)
+
+    def period(self, hour, sky):
+        who, h = self.folk, (hour-self.k*SHIFT) % 24
+        if DAY <= h < NIGHT:
+            return 'rain' if sky in RAIN else 'day' if h < EVENING else 'evening'
+        return 'home' if who.late and not NIGHT <= h < who.late else 'night'
+
+    def place(self):
+        """The place to be at now, None for home."""
+        row = self.folk.rounds.get(self.part, (None,))
+        return row[self.turn % len(row)]
+
+    def settle(self, hour, sky):
+        """At the right place at once, for a new day or while nobody is in town."""
+        self.part = self.period(hour, sky)
+        spot = self.place()
+        self.z, self.pos = (TOWN, center(*spot[:2])) if spot else (HIDDEN, center(*self.folk.home))
+        self.waypoints, self.moving, self.next = [], False, None
+        self.direction = spot[3] if spot else 0
+
+    def step(self, f, dt, held):
+        hour = f.life.hour(f.now)
+        if not any(p['region'] == TOWN for p in f.players):
+            if f.now >= self.quiet:
+                self.quiet = f.now+5
+                self.settle(hour, f.sky)
+            return
+        self.moving = False
+        if held:
+            return
+        part = self.period(hour, f.sky)
+        if part != self.part:
+            self.part, self.turn, self.next = part, 0, None
+            self.go()
+        elif self.next is not None and f.now >= self.next and len(self.folk.rounds.get(part, ())) > 1:
+            self.turn, self.next = self.turn+1, None
+            self.go()
+        left = self.folk.pace*dt
+        while self.waypoints and left > 0:
+            q = self.waypoints[-1]
+            gap = dist(self.pos, q)
+            if gap > .5:
+                self.moving = True
+                self.direction = round(atan2(self.pos[0]-q[0], q[1]-self.pos[1])*4/pi) % 8
+            if gap <= left:
+                self.pos, left = list(q), left-gap
+                self.waypoints.pop()
+            else:
+                self.pos = [a+(b-a)*left/gap for a, b in zip(self.pos, q)]
+                left = 0
+        if self.waypoints:
+            return
+        spot = self.place()
+        if not spot:
+            self.z = HIDDEN  # in at the door
+        elif self.next is None:
+            self.next, self.direction = f.now+self.folk.stay+self.k % 3, spot[3]
+
+    def go(self):
+        spot = self.place()
+        if self.z == HIDDEN:
+            if not spot:
+                return
+            self.z, self.pos = TOWN, center(*self.folk.home)
+        goal = center(*(spot[:2] if spot else self.folk.home))
+        self.waypoints = [] if dist(self.pos, goal) < 1 else route(self.pos, goal, TOWN, travel=True)
+
+    def act(self):
+        """[gesture, direction] or None. A crate is carried on the way to the landing, not back."""
+        spot = self.place()
+        if self.z != TOWN or not spot:
+            return None
+        if self.moving or self.waypoints:
+            return ['carry', None] if spot[2] == 'crate' and self.turn % 2 else None
+        return [spot[2], spot[3]]
+
+    def words(self, f, i):
+        now = facts(f, self)
+        fitting = [line for key, line in self.folk.lines if not key or now[key]]
+        at, turn = f.tide_said.get((i, self.n), (None, 0))
+        part = (f.life.day(f.now), self.part)
+        turn = turn+1 if at == part else 0
+        if len(fitting) > 1 and fitting[turn % len(fitting)] == f.tide_last.get((i, self.n)):
+            turn += 1
+        f.tide_said[i, self.n] = (part, turn)
+        line = f.tide_last[i, self.n] = fitting[turn % len(fitting)]
+        return line
+
+
+def facts(f, person):
+    """Only what has happened and what can be seen now."""
+    story, active, eating = f.tide_story, f.tide_story['active'], person.part == 'evening'
+    given, lit = active and 'give' in story['choice'], f.egg_seen('skewers')
+    return dict(
+        rain=f.sky in RAIN, evening=eating, night=person.part == 'night', work=person.part == 'day',
+        feast=eating and lit, hungry=eating and not lit, give=given,
+        slept=given and story['since'] is not None and story['since'] < f.life.day(f.now),
+        heard=active and story['heard'], photo=active and bool(f.dragon_photo()),
+        letters=active and bool(story['letters'] and story['letters']['told']),
+        badge=any(row.get('tide') == '胜利' for row in f.seen[:1 if f.solo else 2]))
+
+
+def arrive(first, hour, sky=None):
+    """All of them, numbered after the residents of life.PEOPLE."""
+    return [Folk(first+k, k, hour, sky) for k in range(len(FOLK))]
+
+
+def of(f):
+    return [p for p in f.life.residents if hasattr(p, 'folk')]
+
+
+def acts(f, z):
+    return {p.folk.name: act for p in of(f) for act in [p.act()] if act} if z == TOWN else {}
+
+
+def stall_open(f):
+    """Whether Shelly is at her stall, next to the scale."""
+    shelly = of(f)[0]
+    return shelly.z == TOWN and shelly.part in ('day', 'rain') and not shelly.waypoints
+
+
+EPISODE = Episode('tide_folk', folk=arrive)

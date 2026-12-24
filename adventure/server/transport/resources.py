@@ -26,7 +26,7 @@ WEB_FILES = (
     'town_painter.js', 'speakers.css', 'mounts.js', 'gear_art.js', 'trainer_art.js', 'steeds.js',
     'i18n.js', 'reveal.js', 'choices.js',
     'battle_rehearsal.json', 'sprite_worker.js', 'sprite_bakery.js', 'sprite_measure.js', 'hair_art.js', 'outfit_art.js', 'gear_items.js',
-    'town_houses.js', 'tide.js',
+    'town_houses.js', 'tide.js', 'tide_folk.js', 'tide_folk_looks.js',
 )
 
 

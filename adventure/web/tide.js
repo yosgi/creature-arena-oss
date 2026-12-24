@@ -4,6 +4,7 @@
 // World coordinates, 24 px per tile; a person's feet are at the middle of the cell.
 import { drawEmote, EMOTES } from './emotes.js'
 import { clock } from './bay.js'
+import { folkAct, folkHop, folkLook, isFolk } from './tide_folk.js'
 import { partner } from './maps/tide_town_state.js'
 
 const T = 24, px = v => v * T + 12
@@ -263,12 +264,15 @@ export function drawTrainer(art, c, i, look, x, y, face, t) {
 export const LOOKS = { 弥生: [9, 'grandpa'], 老汀: [20, 'fisher'], 麦子: [11, 'baker'] }
 const PLAYERS = ['乔叔', '老汀'], LEADER = '海音' // i18n: skip, ids of people
 const act = name => show?.acts[name]
-export const residentLook = (art, name, look) => LOOKS[name] ? art.dressed(...LOOKS[name]) : look
+export const residentLook = (art, name, look) => LOOKS[name] ? art.dressed(...LOOKS[name]) : folkLook(art, name) || look
 // The direction somebody keeps while working; null: as usual (they look up when you come close).
 export const residentFace = name => act(name)?.[1] ?? null
+export const residentDoes = name => act(name)?.[0]
+export const residentHop = (name, u, t) => folkHop(act(name)?.[0], u, t)
 export function residentAct(art, c, name, u, v, t) {
   const kind = act(name)?.[0]
   if (!kind) return
+  if (isFolk(name)) return folkAct(art, c, kind, u, v, t)
   const line = (a, b, d, e, color, w = 1) => { c.strokeStyle = color; c.lineWidth = w; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke() }
   const beat = (every, long) => { const k = (t + u) % every; return k < long ? k / long : -1 }
   if (kind === 'notes') {

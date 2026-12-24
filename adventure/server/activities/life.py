@@ -16,9 +16,9 @@ from world.regions import (OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, REGION_IDS
 PEOPLE = [
     ('阿澄', 8, (Z('room.lab'), 3, 4), (Z('tide_town'), 26, 16),
      '我在照相馆右边那棵树上系了条丝带。穿过去就到星落湖南岸了。', '嘘，我在听风。……没事了，是我肚子在叫。'),
-    ('弥生', 9, (Z('room.photo_studio'), 7, 4), (Z('tide_town'), 47, 25),
+    ('弥生', 9, (Z('room.photo_studio'), 7, 4), (Z('tide_town'), 45, 25),
      '衣服在铺子里随便试，不买也行。要拍灯塔，等窗子亮起来再去。', '底片还没干。你看，角上那两个人又没站好。'),
-    ('老汀', 10, (Z('room.tackle_shop'), 3, 4), (Z('tide_town'), 15, 25),
+    ('老汀', 10, (Z('room.tackle_shop'), 3, 4), (Z('tide_town'), 13, 30),
      '浮漂轻轻点两下，别理它。等它猛地一沉，再提竿！白天有杰尼龟，夜里碰得上化石盔。', '夜钓啊？带几粒香饵。咬了钩，它肯多等你一会儿。'),
     ('麦子', 11, (Z('room.bakery'), 7, 4), (Z('tide_town'), 44, 29),
      '刚出炉。别把两块都吃了，给同行的那位也留一块吧。', '明早的面团醒着呢，我倒是困了。'),
@@ -83,7 +83,7 @@ HOUR = 20
 
 
 # Residents take a short walk between two stops, then walk home at dusk.
-STROLLS = [(29, 15), (43, 24), (38, 35), (51, 29), (24, 29),
+STROLLS = [(29, 15), (38, 24), (38, 35), (51, 29), (24, 29),
            (28, 13), (33, 19), (38, 31), (35, 31), (41, 25)]
 
 
@@ -101,6 +101,7 @@ def stroll_route(pos, x, y, z):
 class Resident:
     def __init__(self, n, now, night):
         self.n = n
+        self.shown = PEOPLE[n][:2]  # name and look
         self.inside, self.outside = PEOPLE[n][2:4]
         self.z, x, y = self.inside if night else self.outside
         self.pos = center(*rest_spot(self.z, x, y))
@@ -155,7 +156,7 @@ class Life:
     def __init__(self, seed):
         self.rng = Random(seed)
         self.offset = 8 * HOUR
-        self.residents = [Resident(n, 0, False) for n in range(len(PEOPLE))]
+        self.gather(0, False)
         self.coins = [30, 30]
         self.bags = [dict(balls=10, bait=0, bread=0, autoBait=True)
                      for _ in range(2)]
@@ -173,6 +174,12 @@ class Life:
         self.votes = [None, None]
         # Lasting effects, wardrobe, daily offers bought, and nights slept (shop.py).
         shop.init_life(self)
+
+    def gather(self, now, night, sky=None):
+        """Everybody at the right place: PEOPLE, then those a story adds, who have no shop or room."""
+        self.residents = [Resident(n, now, night) for n in range(len(PEOPLE))]
+        for folk in registry.hooks('folk'):
+            self.residents += folk(len(self.residents), self.hour(now), sky)
 
     def hour(self, now):
         return (self.offset + now) / HOUR % 24
@@ -207,7 +214,7 @@ class Life:
             target += 24*HOUR
         self.offset = target-f.now
         f.want_save = True
-        self.residents = [Resident(n, f.now, hour == 20) for n in range(len(PEOPLE))]
+        self.gather(f.now, hour == 20, f.sky)
         for j in range(2):
             self.talk[j] = None
             f.notice(j, '天亮了。' if hour == 8 else '镇上的灯亮了。')
@@ -222,17 +229,19 @@ class Life:
         return [*k[:3], *KEEPER_SPOT, k[3]] if k else None
 
     def speak(self, f, i, n, counter):
-        if not counter and any(talk(f, i, n) for talk in registry.hooks('talk')):
+        own = not counter and n >= len(PEOPLE) and self.residents[n]  # somebody a story added
+        if not counter and not own and any(talk(f, i, n) for talk in registry.hooks('talk')):
             return
         self.ticket += 1
         keeper = self.keeper(n) if counter else None
+        goods = None if own else GOODS.get(n)  # the numbers of rooms and of added people overlap
         self.talk[i] = dict(id=self.ticket, n=n, counter=counter,
-                            name=keeper[0] if keeper else "自助柜台" if counter else PEOPLE[n][0],
-                            shop_name=shop.LABELS.get(n),
-                            text=(n == 3 and f.tide_errand_words()
+                            name=keeper[0] if keeper else "自助柜台" if counter else self.residents[n].shown[0],
+                            shop_name=None if own else shop.LABELS.get(n),
+                            text=(own and own.words(f, i) or n == 3 and f.tide_errand_words()
                                   or (keeper[4] if keeper else "把零钱放进木盒里。" if counter
                                       else f.town_words(i, n)) or PEOPLE[n][4+self.night(f.now)]),
-                            offers=shop.offers(self, f, i, n, GOODS[n]) if n in GOODS else None,
+                            offers=shop.offers(self, f, i, n, goods) if goods is not None else None,
                             message='')
         if not counter and f.town_treat(i, n, self.talk[i]['text']):
             self.talk[i]['offers'] = None  # a present is not sold in the same breath
@@ -245,7 +254,7 @@ class Life:
         for j in f.witnesses(i)[1:]:
             if f.can_listen(j, i) and not f.busy(j, include_walk=False):
                 f.heard.add(words)
-                if n in GOODS:
+                if goods is not None:
                     f.notice(j, self.talk[i]['text'])
                     continue
                 f.stop(j)
@@ -477,7 +486,10 @@ class Life:
         for person in self.residents:
             if any(post(f, person) for post in registry.hooks('posts')):
                 continue
-            person.step(f.now, dt, self.night(f.now), person.n in held)
+            if person.n >= len(PEOPLE):
+                person.step(f, dt, person.n in held)
+            else:
+                person.step(f.now, dt, self.night(f.now), person.n in held)
         for i, line in enumerate(self.lines):
             if not line:
                 continue
@@ -532,8 +544,8 @@ class Life:
             elif (src[0] == z and (not dark or self.night(f.now))
                   and dist(p['pos'], center(*src[1:])) < 135):
                 glints.append(src[1:])
-        residents = [[r.n, *PEOPLE[r.n][:2], *(round(v/TILE-.5, 2) for v in r.pos),
-                      r.n in GOODS, r.direction, r.moving] for r in self.residents if r.z == z]
+        residents = [[r.n, *r.shown, *(round(v/TILE-.5, 2) for v in r.pos),
+                      r.n < len(PEOPLE) and r.n in GOODS, r.direction, r.moving] for r in self.residents if r.z == z]
         lines = [None if not l or l['z'] != z else self.line_view(f, l, i)
                  for l in self.lines]
         haul = self.hauls[i] if self.hauls[i] and f.now-self.hauls[i][1] < 6 else None

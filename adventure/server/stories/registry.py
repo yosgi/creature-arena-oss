@@ -8,7 +8,7 @@ from functools import lru_cache
 from activities import bond, gyms, map_play, mounts, tide_play  # noqa: F401, tide_play adds to map_play
 from stories import (bay, chapter1, chapter2, chapter3, chapter4, chapter5, egg_scene, eggs, elites, fog,
                      home_gyms, homeland, homes, lake, lamplight, maple_town, meadow, north, ranch, ranch_life,
-                     reins, school, sprout, story_order, tide, tide_grill, valley)
+                     reins, school, sprout, story_order, tide, tide_folk, tide_grill, valley)
 from world import places
 
 # Order in which places are registered and hooks are asked. Append new stories. The order of the
@@ -17,7 +17,7 @@ from world import places
 EPISODES = tuple(module.EPISODE for module in (
     gyms, bay, tide, meadow, home_gyms, ranch, lake, elites, lamplight, homeland, chapter1,
     chapter3, chapter4, chapter5, fog, school, north, valley, chapter2, ranch_life, reins, map_play,
-    maple_town, mounts, homes, sprout, bond, story_order, egg_scene, tide_grill))
+    maple_town, mounts, homes, sprout, bond, story_order, egg_scene, tide_grill, tide_folk))
 
 # The older stories run in this order in every step. They share random numbers and flags, so do
 # not reorder them. Stories that are not listed run afterwards, in the order of EPISODES.

@@ -83,9 +83,9 @@ class TownTest(unittest.TestCase):
             self.life.offset = (19 if night else 8)*HOUR-self.f.now
             for _ in range(300):
                 self.f.tick(.075)
-                for r in self.life.residents:
+                for r in self.life.residents[:len(PEOPLE)]:
                     self.assertTrue(clear(r.pos, r.z), (r.n, r.z, r.pos))
-            for r in self.life.residents:
+            for r in self.life.residents[:len(PEOPLE)]:  # test_tide_folk.py follows the others
                 self.assertEqual(r.z, (r.inside if night else r.outside)[0])
                 if night:
                     self.assertEqual(r.pos, center(*r.inside[1:]))

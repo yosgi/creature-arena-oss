@@ -777,7 +777,7 @@ class ValleyStory:
         """All gone, and a real day begins: set the world clock to the next morning, as when
         sleeping.
         """
-        from activities.life import HOUR, PEOPLE, Resident
+        from activities.life import HOUR
         self.valley_fading = None
         self.flags[FADE] = 'done'
         life = self.life
@@ -786,7 +786,7 @@ class ValleyStory:
         if target <= current:
             target += 24*HOUR
         life.offset = target-self.now
-        life.residents = [Resident(n, self.now, False) for n in range(len(PEOPLE))]
+        life.gather(self.now, False, self.sky)
         self.flags[DAY] = str(life.day(self.now))
         self.valley_fox = Walker(FOX_MOUTH)
         self.want_save = True

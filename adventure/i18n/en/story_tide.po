@@ -627,6 +627,330 @@ msgstr "You want to ask about the Ampharos under the lighthouse, don't you?"
 msgid "打听电龙的事情"
 msgstr "Ask about Ampharos"
 
+#: server/stories/tide_folk.py
+msgid "石花"
+msgstr "Shelly"
+
+#: server/stories/tide_folk.py
+msgid "下雨好啊，鱼都以为自己还在海里。"
+msgstr "I like rain. The fish think they’re still in the sea."
+
+#: server/stories/tide_folk.py
+msgid "收摊啦。剩两条小的，有只猫已经等了一下午。"
+msgstr "Closing up. There are two little ones left, and a cat has been waiting all afternoon."
+
+#: server/stories/tide_folk.py
+msgid "电龙吃东西啦？早说呀！明天我挑条没刺的给它。"
+msgstr "Ampharos is eating? Why didn’t you say so! Tomorrow I’ll pick out a fish without bones."
+
+#: server/stories/tide_folk.py
+msgid "鲜鱼！早上还在跟我吵架的鲜鱼！"
+msgstr "Fresh fish! They were still arguing with me this morning!"
+
+#: server/stories/tide_folk.py
+msgid "阿夯是我弟。搬箱子从来不看路，我这秤就是他撞歪的。"
+msgstr "Hank’s my little brother. He never looks where he’s carrying things. That’s why my scale is crooked."
+
+#: server/stories/tide_folk.py
+msgid "老汀钓的，归我卖。他天天来问，那条大的在哪儿。卖啦！"
+msgstr "Old Barney catches them, I sell them. Every day he asks where the big one went. Sold!"
+
+#: server/stories/tide_folk.py
+msgid "阿夯"
+msgstr "Hank"
+
+#: server/stories/tide_folk.py
+msgid "箱子怕水，我不怕。"
+msgstr "The crates don’t like water. I don’t mind it."
+
+#: server/stories/tide_folk.py
+msgid "干完活来一串，胳膊自己就有劲了。"
+msgstr "One skewer after work, and my arms are as good as new."
+
+#: server/stories/tide_folk.py
+msgid "等他这火着起来，我都能把码头搬空了。"
+msgstr "By the time he gets that fire going, I could carry off the whole dock."
+
+#: server/stories/tide_folk.py
+msgid "三十一箱。……三十箱？你一说话我就忘了。"
+msgstr "Thirty-one crates. … Thirty? You talked to me and now I’ve lost count."
+
+#: server/stories/tide_folk.py
+msgid "小心脚下。箱子看不见你，我也看不见你。"
+msgstr "Watch your toes. The crate can’t see you, and neither can I."
+
+#: server/stories/tide_folk.py
+msgid "别的本事没有，就是搬得动。"
+msgstr "I’m not good at much. But I can lift it."
+
+#: server/stories/tide_folk.py
+msgid "我姐喊一嗓子，海鸥都掉头。"
+msgstr "When my sister shouts, even the gulls turn around."
+
+#: server/stories/tide_folk.py
+msgid "梭婆婆"
+msgstr "Granny Nettie"
+
+#: server/stories/tide_folk.py
+msgid "雨是给网洗澡的。我不急。"
+msgstr "Rain gives the nets a bath. I’m in no hurry."
+
+#: server/stories/tide_folk.py
+msgid "眼睛花了，手还认得路。走，回家。"
+msgstr "My eyes are blurry, but my hands know the way. Well, home I go."
+
+#: server/stories/tide_folk.py
+msgid "你们跟电龙那张合照，弥生给我看了。真好，就是有根鞋带散着。"
+msgstr "Flora showed me your photo with Ampharos. It’s lovely. One shoelace is undone, though."
+
+#: server/stories/tide_folk.py
+msgid "那条船走的时候，带的是我补的网。结实着呢。"
+msgstr "When that ship sailed, it took nets I’d mended. Good strong ones."
+
+#: server/stories/tide_folk.py
+msgid "网补来补去，剩下的还是洞。鱼就是从那儿看我的。"
+msgstr "I mend and mend, and it’s still mostly holes. That’s where the fish look at me from."
+
+#: server/stories/tide_folk.py
+msgid "老汀说网都是他自己补的。我夜里再偷偷补一遍，没告诉他。"
+msgstr "Old Barney says he mends his own nets. I do them over again in the evening. Don’t tell him."
+
+#: server/stories/tide_folk.py
+msgid "老帆"
+msgstr "Skipper Dan"
+
+#: server/stories/tide_folk.py
+msgid "夜里我把灯挂出来。灯塔照远的，我照近的。"
+msgstr "I hang out my lamp at night. The lighthouse is for far away, and mine is for close by."
+
+#: server/stories/tide_folk.py
+msgid "雨天不开船。站着听听雨，也算出了趟海。"
+msgstr "No ferry in the rain. I stand and listen to it. That’s nearly as good as a trip."
+
+#: server/stories/tide_folk.py
+msgid "最后一班靠岸了。一个不少，我点过了。"
+msgstr "The last ferry’s in. Everybody’s back. I counted."
+
+#: server/stories/tide_folk.py
+msgid "下一班？等浪点头。"
+msgstr "The next ferry? When the waves say so."
+
+#: server/stories/tide_folk.py
+msgid "我这船慢。慢有慢的好，海鸥也能搭一段。"
+msgstr "She’s a slow boat. That’s the nice thing about her. Even the gulls get a ride."
+
+#: server/stories/tide_folk.py
+msgid "老乔守灯塔，我守码头。三十年了，还没凑齐过一顿晚饭。"
+msgstr "Joe minds the lighthouse, and I mind the dock. Thirty years, and we’ve never once managed supper together."
+
+#: server/stories/tide_folk.py
+msgid "禾伯"
+msgstr "Grandpa Reed"
+
+#: server/stories/tide_folk.py
+msgid "下吧下吧，省我三桶水！"
+msgstr "Go on, rain! That saves me three buckets!"
+
+#: server/stories/tide_folk.py
+msgid "水浇完了，太阳也收工了。"
+msgstr "The watering’s done, and so is the sun."
+
+#: server/stories/tide_folk.py
+msgid "苗不听话，你得比它还有耐心。"
+msgstr "Seedlings never listen. You just have to be more patient than they are."
+
+#: server/stories/tide_folk.py
+msgid "小枣说，苹果要挑会笑的摘。我看着都一个样。"
+msgstr "Juju says to pick the apples that smile. They all look the same to me."
+
+#: server/stories/tide_folk.py
+msgid "麦子的葱油面包，葱是我家的。每回都偷偷给我留两个。"
+msgstr "The onions in Ollie’s onion bread are mine. There are always two loaves put aside for me."
+
+#: server/stories/tide_folk.py
+msgid "小枣"
+msgstr "Juju"
+
+#: server/stories/tide_folk.py
+msgid "雨打下来的苹果最甜。抢在虫子前头就行！"
+msgstr "The apples the rain knocks down are the sweetest. You just have to beat the worms!"
+
+#: server/stories/tide_folk.py
+msgid "篮子满了，我也满了。"
+msgstr "The basket’s full. So am I."
+
+#: server/stories/tide_folk.py
+msgid "我在电龙旁边放了个苹果。第二天去看，只剩核了！"
+msgstr "I left an apple beside Ampharos. The next day, there was only the core!"
+
+#: server/stories/tide_folk.py
+msgid "接着！……哎呀，忘了你手里没篮子。"
+msgstr "Catch! … Oops, I forgot you don’t have a basket."
+
+#: server/stories/tide_folk.py
+msgid "禾伯说我摘一个吃一个。才没有。是摘两个，吃一个。"
+msgstr "Grandpa Reed says I eat one for every one I pick. I do not! It’s one for every two."
+
+#: server/stories/tide_folk.py
+msgid "那边的菜地，我也帮忙浇过一回。就一回，禾伯说够了。"
+msgstr "I helped water the vegetables once. Just once. Grandpa Reed said that was enough."
+
+#: server/stories/tide_folk.py
+msgid "滴滴"
+msgstr "Pitter"
+
+#: server/stories/tide_folk.py
+msgid "踩水坑要两只脚一起，才响！"
+msgstr "You have to jump in puddles with both feet, or it isn’t loud enough!"
+
+#: server/stories/tide_folk.py
+msgid "妈妈喊到第三遍，才算真的喊。"
+msgstr "It only counts when Mum calls for the third time."
+
+#: server/stories/tide_folk.py
+msgid "你们赢了海音？！那……那我让你们先跑三步。"
+msgstr "You beat Coraline?! Then … then you get a three-step head start."
+
+#: server/stories/tide_folk.py
+msgid "我们也要跟电龙拍！哒哒说他要站中间。"
+msgstr "We want a photo with Ampharos, too! Patter says he gets to be in the middle."
+
+#: server/stories/tide_folk.py
+msgid "抓到你了！……咦，你不是哒哒。"
+msgstr "Got you! … Huh? You’re not Patter."
+
+#: server/stories/tide_folk.py
+msgid "我是船长，哒哒是船。"
+msgstr "I’m the captain. Patter’s the boat."
+
+#: server/stories/tide_folk.py
+msgid "哒哒"
+msgstr "Patter"
+
+#: server/stories/tide_folk.py
+msgid "我的鞋会唱歌！咕叽，咕叽。"
+msgstr "My shoes can sing! Squelch, squelch."
+
+#: server/stories/tide_folk.py
+msgid "再玩一会会儿。就一会会儿。"
+msgstr "Just a teeny bit longer. A teeny, teeny bit."
+
+#: server/stories/tide_folk.py
+msgid "别告诉滴滴我在这儿。"
+msgstr "Don’t tell Pitter I’m here."
+
+#: server/stories/tide_folk.py
+msgid "我是船。呜——"
+msgstr "I’m a boat. Toooot!"
+
+#: server/stories/tide_folk.py
+msgid "滴滴说，影子被踩到就不能动。可是她踩的是她自己的。"
+msgstr "Pitter says you can’t move if somebody steps on your shadow. But she’s standing on her own."
+
+#: server/stories/tide_folk.py
+msgid "蓝姨"
+msgstr "Auntie Indigo"
+
+#: server/stories/tide_folk.py
+msgid "刚晾上就下！这天跟我家哒哒一样，专挑时候。"
+msgstr "I’d only just hung it all up! This weather is like my Patter. Perfect timing."
+
+#: server/stories/tide_folk.py
+msgid "滴滴！哒哒！回家吃饭！……这是第二遍了啊。"
+msgstr "Pitter! Patter! Supper! … That’s the second time!"
+
+#: server/stories/tide_folk.py
+msgid "五件衣服，七只袜子。……怎么又是七只。"
+msgstr "Five shirts, seven socks. … Why is it always seven?"
+
+#: server/stories/tide_folk.py
+msgid "看见我家那两个没有？看见了就说饭好了。没好也这么说。"
+msgstr "Have you seen my two? If you do, tell them supper’s ready. Even if it isn’t."
+
+#: server/stories/tide_folk.py
+msgid "出远门，袜子带够了没？路上什么都买得到，就是买不到干袜子。"
+msgstr "Going far? Have you got enough socks? You can buy anything on the road, except dry socks."
+
+#: server/stories/tide_folk.py
+msgid "绒爷爷"
+msgstr "Captain Woolsey"
+
+#: server/stories/tide_folk.py
+msgid "雨天的线听话，不乱跑。"
+msgstr "Yarn behaves itself on rainy days. It stays where you put it."
+
+#: server/stories/tide_folk.py
+msgid "阿笺吹的这首，我们船上也唱。词我全忘了，调子没忘。"
+msgstr "We used to sing that tune of Penny’s on board. I’ve lost all the words, but not the melody."
+
+#: server/stories/tide_folk.py
+msgid "掌舵四十年。织了毛衣才发现，我最会的是打结。"
+msgstr "Forty years at the wheel. Then I took up knitting and found out what I’m really good at: knots."
+
+#: server/stories/tide_folk.py
+msgid "这条围巾是给老帆的。他天天站在风里，还嘴硬。"
+msgstr "This scarf’s for Skipper Dan. He stands in the wind all day and says he isn’t cold."
+
+#: server/stories/tide_folk.py
+msgid "阿笺是我孙女。她送信，比我当年开船还准时。"
+msgstr "Penny’s my granddaughter. Her letters are more punctual than my ship ever was."
+
+#: server/stories/tide_folk.py
+msgid "阿笺"
+msgstr "Penny"
+
+#: server/stories/tide_folk.py
+msgid "夜里要吹轻一点。灯塔那边有一位，听着听着，尾巴会跟着亮。"
+msgstr "I play softly at night. Somebody over by the lighthouse listens, and then a tail starts to glow."
+
+#: server/stories/tide_folk.py
+msgid "信不能湿。我湿一点没关系。"
+msgstr "The letters have to stay dry. I don’t."
+
+#: server/stories/tide_folk.py
+msgid "最后一封送完，就轮到我自己出声了。"
+msgstr "The last letter’s delivered. Now it’s my turn to make some noise."
+
+#: server/stories/tide_folk.py
+msgid "乔叔叫我别惦记那个饼干盒。我就问了一句。……三句。"
+msgstr "Uncle Joe told me to forget about that biscuit tin. I only asked once. … Three times."
+
+#: server/stories/tide_folk.py
+msgid "信不重。重的是有人在门口等。"
+msgstr "Letters aren’t heavy. It’s the people waiting at the door that weigh on me."
+
+#: server/stories/tide_folk.py
+msgid "梭婆婆的信，都是她寄给自己的。她说，拆信高兴。"
+msgstr "Granny Nettie sends all her letters to herself. She says it’s nice to open one."
+
+#: server/stories/tide_folk.py
+msgid "刨子叔"
+msgstr "Uncle Dowell"
+
+#: server/stories/tide_folk.py
+msgid "下雨正好，看看哪儿漏。"
+msgstr "Good, rain. Now I can see where it leaks."
+
+#: server/stories/tide_folk.py
+msgid "阿夯吃三串，我吃一串，账我们对半分。……好像哪里不对。"
+msgstr "Hank eats three, I eat one, and we split the bill. … Something’s not right there."
+
+#: server/stories/tide_folk.py
+msgid "闻不着香味。看来今天这火又没着。"
+msgstr "I can’t smell anything. I suppose the fire’s out again."
+
+#: server/stories/tide_folk.py
+msgid "船是一刀一刀，慢慢想出来的。"
+msgstr "You think a boat up slowly, one shaving at a time."
+
+#: server/stories/tide_folk.py
+msgid "这船要下水，还差层漆。刷子在那边，颜色随你们。"
+msgstr "She needs paint before she goes in the water. The brush is over there. Any colour you like."
+
+#: server/stories/tide_folk.py
+msgid "我家屋顶就是条旧船。下雨的时候，睡着睡着就出海了。"
+msgstr "My roof is an old boat. When it rains, I fall asleep and I’m off to sea."
+
 #: server/stories/tide_grill.py
 msgid "你想试试？"
 msgstr "Want to have a go?"

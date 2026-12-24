@@ -156,6 +156,7 @@ def moment(f, i, n, text):
     """The part of the day for what a resident usually says, or any other text itself."""
     from activities.life import PEOPLE
     own = n < 5 and (text in PEOPLE[n][4:6] or text == RIBBON or any(text == line for _, line in LINES[n]))
+    own = own or n >= len(PEOPLE)  # tide_folk.py
     return f.tide_said[i, n][0] if own and (i, n) in f.tide_said else text
 
 

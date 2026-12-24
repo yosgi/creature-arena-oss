@@ -9,7 +9,6 @@ import secrets
 
 from activities import shop
 from activities.fishing import HOOK_STAY
-from activities.life import Resident, PEOPLE
 from battle.bridge import PROJECT
 from battle.trials import Trial
 from creatures.field_data import DOWN_SECONDS
@@ -394,7 +393,7 @@ def restore(r, key):
     f.pressed_at = [f.now, f.now]
     f.sky_step = -1
     f.start_weather()
-    f.life.residents = [Resident(n, f.now, f.life.night(f.now)) for n in range(len(PEOPLE))]
+    f.life.gather(f.now, f.life.night(f.now), f.sky)
     # Recompute the cap from the current badges. This only changes the experience shown for the
     # next level.
     for i in range(len(f.books)):
