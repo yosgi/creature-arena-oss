@@ -200,8 +200,8 @@ function belly(c, o, m, now, many) {
   const breath = breathing(now), calm = o.lying && o.asleep
   for (let i = 0; i < many; i++) {
     const dx = -20 + i * 15 + i % 2 * 4, hop = Math.max(0, Math.sin(clamp((frac(now / SNORE) - .5 - i * .02) * 12, 0, Math.PI))) * 6
-    if (calm) put(c, i === 1 ? CAPTAIN('sit') : BIRD(frac(now * .23 + i * .37) < .12 ? 'peck' : 'sit'), o.x + dx, o.y + topOf(breath, dx) + 2 - hop, { sx: i % 2 ? -1 : 1 })
-    else { const a = now * 2.2 + i * 1.3; put(c, i === 1 ? CAPTAIN('fly' + (frac(now * 6) < .5 ? 1 : 0)) : BIRD('fly' + (frac(now * 7 + i * .3) < .5 ? 1 : 0)), o.x + dx + Math.cos(a) * 26, o.y - 112 + Math.sin(a * 1.3) * 9, { sx: Math.sin(a) > 0 ? -1 : 1 }) }
+    if (calm) put(c, BIRD(frac(now * .23 + i * .37) < .12 ? 'peck' : 'sit'), o.x + dx, o.y + topOf(breath, dx) + 2 - hop, { sx: i % 2 ? -1 : 1 })
+    else { const a = now * 2.2 + i * 1.3; put(c, BIRD('fly' + (frac(now * 7 + i * .3) < .5 ? 1 : 0)), o.x + dx + Math.cos(a) * 26, o.y - 112 + Math.sin(a * 1.3) * 9, { sx: Math.sin(a) > 0 ? -1 : 1 }) }
   }
 }
 
@@ -234,8 +234,9 @@ function placeOf(spot, t) {
   old.x = mix(old.x, at[0], k); old.y = mix(old.y, at[1], k); old.t = t
   return [old.x, old.y]
 }
-function flock(c, x, y, t, n, near) {
-  for (let i = 0; i < n; i++) {
+// The captain is missing while it sits on somebody's head.
+function flock(c, x, y, t, n, near, away) {
+  for (let i = away ? 1 : 0; i < n; i++) {
     const a = i * 2.4 + .6, r = near ? 17 + i % 3 * 6 : 26 + i % 3 * 9, step = Math.floor(t * .5 + i * .37), k = frac(t * .5 + i * .37)
     const u = x + Math.cos(a + (step % 5) * .22) * r, v = y + Math.sin(a + (step % 5) * .22) * r * .55 + 4
     objectsOf.push([v, () => put(c, i ? BIRD(k < .55 ? 'peck' : 'sit') : CAPTAIN(k < .4 ? 'peck' : 'sit'), u, v - (k > .9 ? Math.sin((k - .9) * 31) * 4 : 0), { sx: (step + i) % 2 ? 1 : -1 })])
@@ -245,7 +246,7 @@ let objectsOf = []
 function person(art, c, objects, s, t, m, now) {
   const [x, y] = placeOf(s, t), look = art.dressed(s.trainer, s.outfit), doing = s.doing
   objectsOf = objects
-  if (doing === 'scare' || doing === 'feed') flock(c, x, y, t, doing === 'feed' ? 6 : 5, doing === 'feed')
+  if (doing === 'scare' || doing === 'feed') flock(c, x, y, t, doing === 'feed' ? 6 : 5, doing === 'feed', (m?.worn || []).includes('bird'))
   if (doing === 'cut') { objects.push([y - 14, () => { for (let k = 0; k < 2; k++) sheafAt(c, x - 34 - k * 16, y - 4 + k * 5) }]) }
   objects.push([y, () => {
     if (doing === 'nap' || doing === 'bed') {
@@ -253,6 +254,8 @@ function person(art, c, objects, s, t, m, now) {
       if (doing === 'nap') { art.oval(x - 14, y - 7, 9, 6, '#c99a3e'); art.oval(x - 14, y - 9, 5, 4, '#e8c468') } else art.rect(x - 12, y - 8, 24, 9, '#7fa6c9')
       return drawEmote(c, EMOTES.sleep, x - 12, y, t, 18)
     }
+    // In the rain the birds sit under his hat: tails and beaks stick out on both sides.
+    if (doing === 'wet' && s.id === 'mead_maili') for (const d of [-1, 1]) put(c, BIRD(frac(t * .4 + d * .2) < .2 ? 'peck' : 'sit'), x + d * 10, y - 19, { sx: -d * .8, sy: .8 })
     const wave = doing === 'scare' && frac(t * .4) < .3 ? Math.abs(Math.sin(t * 13)) * 3 : 0
     art.hero(look, x, y - wave, s.moving ? s.face : doing === 'cut' ? 6 : doing === 'wind' ? 0 : s.face || 0, s.moving ? t * 8 : null, s.id === 'mead_maili' ? .82 : .97)
     if (doing === 'cut' && !s.moving) {
@@ -325,7 +328,7 @@ function hands(art, c, objects, m, o, now, pos) {
     objects.push([LANE[1] + 30, () => { put(c, LOAF(), at[0], at[1]); if (!show) for (let k = 0; k < 3; k++) { const q = frac(now * .8 + k / 3); c.strokeStyle = `rgba(255,248,220,${.8 * (1 - q)})`; c.lineWidth = 1.6; c.beginPath(); c.moveTo(at[0] + 6 + q * 22, at[1] - 9 - k * 2); c.quadraticCurveTo(at[0] + 11 + q * 22, at[1] - 13 - k * 2, at[0] + 16 + q * 22, at[1] - 9 - k * 2); c.stroke() } }])
   }
   if (mv.way === 'flute' && lead && (!show || a < 9)) objects.push([lead[1] + 1, () => { put(c, PIPE(), lead[0] + 3, lead[1] - 13); if (show || a < 1.4) notes(c, lead[0] + 22, lead[1] - 14, now, 4, 78) }])
-  if (mate && (mv.way === 'flute' && (show ? a < 9 : a < 1))) objects.push([mate[1] + 1, () => { const k = Math.abs(Math.sin(now * 3.9)); for (const s of [-1, 1]) art.oval(mate[0] + 7 + s * k * 4, mate[1] - 11, 2.4, 2.4, '#ffd9b8'); if (k < .25) for (let n = 0; n < 5; n++) { const q = -2.6 + n * .5; art.line(mate[0] + 7 + Math.cos(q) * 5, mate[1] - 13 + Math.sin(q) * 5, mate[0] + 7 + Math.cos(q) * 9, mate[1] - 13 + Math.sin(q) * 9, '#fff4b8', 1.5) } }])
+  if (mate && mv.both !== false && (mv.way === 'flute' && (show ? a < 9 : a < 1))) objects.push([mate[1] + 1, () => { const k = Math.abs(Math.sin(now * 3.9)); for (const s of [-1, 1]) art.oval(mate[0] + 7 + s * k * 4, mate[1] - 11, 2.4, 2.4, '#ffd9b8'); if (k < .25) for (let n = 0; n < 5; n++) { const q = -2.6 + n * .5; art.line(mate[0] + 7 + Math.cos(q) * 5, mate[1] - 13 + Math.sin(q) * 5, mate[0] + 7 + Math.cos(q) * 9, mate[1] - 13 + Math.sin(q) * 9, '#fff4b8', 1.5) } }])
 }
 
 // How far a hero is above the ground: on the belly, thrown back, or hopping to the tune.
@@ -417,7 +420,8 @@ function say(c, x, y, text, view, size, age) {
 
 // ---- Sounds: short existing cues, only for the nearest seat ----
 const CUES = { song: ['heal', -3], doze: ['ui', -7], draw: ['pageTurn', 3], hand: ['rustle', 0], help: ['clap', 0], show: ['jump', -5], pat: ['bump', 5], boing: ['jump', -3], giggle: ['talk', -5], roll: ['stoneShift', -2], hop: ['jump', 0], toot: ['whistle', -7], flop: ['houseFall', -3], gulp: ['bump', 7], wind: ['rustle', -5], straw: ['rustle', 4], bird: ['whistle', 3] }
-const heard = new Set()
+// Number of a sound -> its time. A restarted server counts from the beginning, at other times.
+const heard = new Map()
 let breaths = -1
 export function sounds(state, me) {
   const m = state.scene.trip?.mead, out = []
@@ -428,8 +432,8 @@ export function sounds(state, me) {
   const couch = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-couch')
   if (couch && other && other.region === mine.region && me !== 0) return out
   for (const [id, kind, at, , extra] of m.fx) {
-    if (heard.has(id) || m.now < at) continue
-    heard.add(id)
+    if (heard.get(id) === at || m.now < at) continue
+    heard.set(id, at)
     if (m.now - at > 1.2 || !CUES[kind]) continue
     const [cue, pitch] = kind === 'hand' && extra === 'flute' ? ['whistle', [0, 4, 7, 12][(m.move?.n || 1) - 1 & 3]] : kind === 'help' && extra === 'bread' ? ['rustle', 6] : CUES[kind]
     out.push([cue, { pitch }])

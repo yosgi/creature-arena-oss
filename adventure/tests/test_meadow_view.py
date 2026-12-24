@@ -1,0 +1,65 @@
+"""How the browser draws and plays the story of Windmill Meadow (web/maps/windmill_meadow_story.js)."""
+import json
+import subprocess
+import unittest
+from pathlib import Path
+
+STORY = Path(__file__).resolve().parents[1] / 'web/maps/windmill_meadow_story.js'
+# A canvas that counts pictures and new canvases. `drawn` lists the heroes and pictures of a frame.
+PAGE = '''
+  let canvases=0; const drawn=[], none=()=>{}
+  const ctx=()=>new Proxy({},{get:(o,k)=>k in o?o[k]:k==='measureText'?s=>({width:s.length*5}):k==='drawImage'?i=>drawn.push(i):()=>{},set:(o,k,v)=>(o[k]=v,true)})
+  globalThis.document={documentElement:{lang:'zh',hasAttribute:()=>false,classList:{contains:()=>false}},createElement:()=>(canvases++,{getContext:ctx})}
+  globalThis.ImageData=class{};globalThis.matchMedia=()=>({matches:false});globalThis.localStorage={getItem:()=>null};globalThis.location={search:''}
+  const ovals=[],heroes=[],art={rect:none,line:none,glow:none,oval:(...a)=>ovals.push(a),sprite:none,hero:(...a)=>heroes.push(a),dressed:(...a)=>a,imgs:{}}
+  const S=await import(%s), c=ctx(), view={x:1000,y:350,w:640,h:360}
+  const mead=(now,more={})=>({now,worn:[null,null],hair:'',gust:-99,fx:[],says:[],shove:[null,null],song:null,doze:[null,null,null],hop:[null,null],
+    crumbs:false,dark:false,wet:false,gone:false,trail:false,slide:[null,null],...more})
+  const frame=(trip,t,pos=[[1250,590],[1280,620]])=>{const o=[];S.draw(art,c,o,trip,view,pos,t);o.sort((a,b)=>a[0]-b[0]).forEach(q=>q[1]())}
+''' % json.dumps(STORY.as_uri())
+
+
+def node(script):
+    out = subprocess.run(['node', '--input-type=module', '-e', PAGE+script], capture_output=True, text=True, check=True)
+    return json.loads(out.stdout)
+
+
+class View(unittest.TestCase):
+    def test_sounds_go_on_after_a_restart_of_the_server(self):
+        got = node('''
+          const st=(now,fx)=>({solo:true,players:[{pos:[1300,600],region:5},{pos:[1300,600],region:5}],scene:{trip:{mead:{now,fx}}}}), out=[]
+          const hear=(id,now)=>S.sounds(st(now,[[id,'pat',now,0,'']]),0).filter(q=>q[0]==='bump').length
+          for(let k=1;k<=5;k++)out.push(hear(k,10+k*2))
+          out.push(hear(5,20)); S.sounds(st(30,[]),0)
+          for(let k=1;k<=3;k++)out.push(hear(k,30+k*2))
+          console.log(JSON.stringify(out))''')
+        self.assertEqual([1]*5+[0]+[1]*3, got)  # the same sound twice stays silent
+
+    def test_no_hands_clap_for_a_friend_who_is_elsewhere(self):
+        got = node('''
+          const at=both=>{ovals.length=0;const m=mead(10,{move:{way:'flute',phase:'hands',at:9.6,n:2,lead:0,both}})
+            frame({mead:m,spots:[]},100,[[1250,590],[1400,500]]);return ovals.filter(o=>Math.hypot(o[0]-1400,o[1]-500)<40).length}
+          console.log(JSON.stringify([at(true)>0,at(false)]))''')
+        self.assertEqual([True, 0], got)
+
+    def test_the_captain_is_in_one_place_only(self):
+        got = node('''
+          const boy=doing=>[{id:'mead_maili',mead:'mead_maili',doing,trainer:2,outfit:'fisher',x:50,y:24,px:1212,py:588,face:0}]
+          const birds=(doing,worn)=>{drawn.length=0;frame({mead:mead(10,{worn:[worn,null],gone:true}),spots:boy(doing)},100);return drawn.length}
+          console.log(JSON.stringify([birds('scare',null),birds('scare','bird'),birds('wet',null)]))''')
+        self.assertEqual([5, 4, 2], got)  # in the rain two of them look out from under his hat
+
+    def test_a_frame_makes_no_new_canvas_once_the_pictures_are_painted(self):
+        got = node('''
+          const states=[{crumbs:true},{crumbs:true,shove:[10,null]},{crumbs:true,move:{way:'bread',phase:'hands',at:10,n:2,lead:0,both:true}},
+            {move:{way:'flute',phase:'show',at:10,n:4,lead:0,both:true}},{move:{way:'fight',phase:'show',at:10,n:0,lead:0,both:true}},{nap:'bread'},{nap:'flute',up:true}]
+          const walk=()=>{for(const s of states)for(let k=0;k<300;k++)frame({mead:mead(10+k/30,s),spots:[]},100+k/30)}
+          walk(); const first=canvases, a=performance.now(); walk()
+          console.log(JSON.stringify([first,canvases-first,(performance.now()-a)/(300*states.length)]))''')
+        self.assertLess(got[0], 90)
+        self.assertEqual(0, got[1])
+        self.assertLess(got[2], 1)  # milliseconds of script for one frame
+
+
+if __name__ == '__main__':
+    unittest.main()
