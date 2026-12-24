@@ -2,6 +2,7 @@
 be left again, both trainers can use them, and loading never leaves anyone stuck in one.
 """
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -65,6 +66,19 @@ class Tables(unittest.TestCase):
         self.assertEqual('', out.stderr)
         self.assertEqual([[], []], json.loads(out.stdout))
 
+
+    def test_the_terrain_worker_answers_its_first_request(self):
+        """A module that awaits while loading delays the worker's handler, and requests sent before are lost."""
+        seen, todo = set(), [WEB / 'terrain_worker.js']
+        while todo:
+            path = todo.pop().resolve()
+            if path in seen:
+                continue
+            seen.add(path)
+            text = path.read_text()
+            self.assertNotRegex(text, r'(?m)^(const \w+ = )?await ', path.name + ' waits while the worker loads')
+            todo += [path.parent / name for name in re.findall(r"from '(\.\.?/[\w./]+)'", text)]
+        self.assertIn('pix.js', {p.name for p in seen})
 
     def test_every_map_draws_by_day_and_night_with_people_walking_about(self):
         """Draw every map from end to end on a fake canvas: no errors, two cameras at the same
