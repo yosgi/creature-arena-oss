@@ -110,7 +110,7 @@ function drawGuide(tab){
     // pictures of those never met are not loaded yet
     art.loadWild(Object.keys(index.mounts.rides),['Idle']).then(()=>$('peerName')?.isConnected&&fillIcons()).catch(()=>{})
     $('peerName').textContent=state.players[1-seat].name
-    $('duel').disabled=(!state.solo&&a.bot)||!!a.invited||!!a.apart
+    $('duel').disabled=(!state.solo&&a.bot)||!!a.invited||!!a.apart||!!a.hush?.some(Boolean)
     sheetAction('duel','duel')
     sheetAction('markHere','mark')
     if($('shareEvidence'))$('shareEvidence').disabled=!a.clue
@@ -148,5 +148,5 @@ function drawGuide(tab){
   school.paintPages(body)
 }
 export function guideKey(a){
-  return [JSON.stringify(state.scene.goal),eggKey(a),mounts.ridesKey(index,state.scene.book,a),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,!!a.bayPhoto,!!a.school?.stolen,!!a.school?.page,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
+  return [JSON.stringify(state.scene.goal),eggKey(a),mounts.ridesKey(index,state.scene.book,a),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,!!a.hush?.some(Boolean),a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,!!a.bayPhoto,!!a.school?.stolen,!!a.school?.page,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
 }

@@ -9,7 +9,7 @@ from field.movement import direction
 from field.population import calm_spot
 from field.spacing import peaceful, roomy
 from i18n import say
-from stories.registry import hooks
+from stories import scenes
 from world.regions import OUTDOORS, TOWN, ZONES, cell, center, clear, visible
 from world.sky import RAIN
 
@@ -26,8 +26,12 @@ class WildMoves:
         their region."""
         p = self.players[i]
         return bool(self.busy(i) or self.rest[i] or peaceful(p['region'], p['pos'])
-                    or any(p['region'] in (playing(self) or ()) for playing in hooks('playing'))
+                    or p['region'] in scenes.playing(self)
                     or any(self.now-at < HANDS and self.play_near(i, key) for key, at in self.play_at.items()))
+
+    def hushed(self, i):
+        """What to say when this trainer wants a wild battle in the middle of a scene, else ''."""
+        return scenes.hushed(self, i)
 
     def tick_wild(self, step):
         self.get_up()

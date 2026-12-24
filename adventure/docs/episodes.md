@@ -176,6 +176,7 @@ talk. Two stories may not claim the same key in `places` or `talks`: the server 
 | `act(f, i, action, value)` | `True` when the story used up an input. |
 | `holds`, `seated`, `busy` (`f, i`) | The trainer can do nothing; can act but not walk; must not be interrupted. |
 | `playing` (`f`) | The regions, in a tuple, where a scene is still being watched, the gaps between its parts included; else something false. The news of an open road waits for it, and nothing wild attacks there. |
+| `hush` (`f, i`) | `True`, or a sentence of the story's own, while this trainer takes part in a scene or watches it from near. Wild battles, balls, duels, invitations, fishing and games wait until it is over, and their buttons are gone. Without this hook it holds for everybody in the regions of `playing`; give it when a friend on the same map may go on, or when something runs by itself without `playing`. Return it from the state of the scene, so that it always ends. An easter egg needs no hook, only the words `hush=` if it wants its own. `stories/scenes.py` lists what every action does meanwhile; a new action needs a place there. |
 | `posts(f, resident)` | `True` when the story places this resident itself. |
 | `calls_rain(f)` | The story wants rain where its trainers are. |
 

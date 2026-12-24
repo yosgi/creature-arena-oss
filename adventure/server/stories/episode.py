@@ -80,6 +80,10 @@ class Episode:
     # moment and the gaps between its parts included; else something false. What can wait, such as
     # news of an open road, waits for it, and nothing wild attacks there.
     playing: Hook = None
+    # (field, i) -> True, or words of the story's own, while this trainer takes part in something that
+    # runs by itself or watches it from near: no wild battle and no ball then. Without this hook it is
+    # everybody in the regions of `playing`.
+    hush: Hook = None
     posts: Hook = None  # (field, resident) -> True when the story places this resident
 
     calls_rain: Hook = None  # (field) -> True while the story wants rain where its trainers are

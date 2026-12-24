@@ -176,7 +176,8 @@ class Trip:
                                              coop=bool(s.get('duo') or s.get('coop_only')))
                 s['coopDifficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
                                                  coop=True)
-        invitation = self.invite
+        hush = [bool(self.held(n) or self.hushed(n)) for n in (0, 1)]
+        invitation = None if hush[i] else self.invite  # it waits, or lapses quietly
         if invitation:
             invitation = dict(invitation, left=max(0, round(invitation['until']-self.now)))
         point = self.point_of(i)
@@ -189,6 +190,7 @@ class Trip:
             point['joint'] = joint
         return dict(dict(
             pledges=self.pledge_view() if joint else None,
+            hush=hush,
             party=self.party[i].copy(), sky=self.sky, low=self.tide, spots=spots, point=point,
             roads=[n for n, (key, _, a, b) in enumerate(TRACKS) if self.open_track(key)
                    and {a, b} <= self.story_regions()],

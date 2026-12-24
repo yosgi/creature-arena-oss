@@ -879,6 +879,15 @@ def bars(field, i, gate):
     return shut
 
 
+def school_hush(f, i):
+    """Near one of those it is about; a friend further away goes on."""
+    scene, p = f.school_scene, f.players[i]
+    if not scene or p['region'] != scene['z']:
+        return False
+    return any(f.players[n]['region'] == scene['z'] and dist(p['pos'], f.players[n]['pos']) < 9*TILE
+               for n in (scene['seat'], *scene['hold']))
+
+
 EPISODE = Episode(
     'school', SchoolStory,
     register=register,
@@ -895,6 +904,7 @@ EPISODE = Episode(
     after_battle=lambda f, trial, outcome: f.school_after_trial(trial, outcome),
     results={'schoolStory': lambda f, i, value: f.school_result_closed(i)},
     playing=lambda f: f.school_scene and (f.school_scene['z'],),
+    hush=school_hush,
     walls=lambda f, z: f.school_walls(z),
     bars=bars,
     view=lambda f, i, z: f.school_view(i),

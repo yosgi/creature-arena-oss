@@ -128,6 +128,9 @@ export function pickWild(near, prev, dist) {
   const held=prev==null ? null : near.find(m=>m[0]===prev)
   return held && dist(held)<=dist(near[0])+KEEP_TARGET ? held : near[0]
 }
+// The wild one that battle and throw are meant for, or null. hush: a scene is going on for this
+// trainer (server/stories/scenes.py), so nothing wild is aimed at and there are no buttons for it.
+export const aimWild=(hush, preferred, locked, prev, dist)=>hush ? null : preferred.includes(locked) ? locked : pickWild(preferred,prev,dist)
 // Collects what can be interacted with nearby and puts one into interactPick (layoutActions places
 // the button). An offer has d distance, id the value sent to the server, kind (OFFER_KINDS in
 // actions.js), detail the small text on the button, talk whether it counts as talking.

@@ -57,11 +57,11 @@ export function pickAction(cands, prev = null, counter = false, peer = false) {
 }
 
 // Whether "challenge your friend" may use the chip. Not in couch play (the journal still offers
-// it), nor with an AI partner, an offline friend, a pending invitation, during the 30 s cooldown
+// it), nor with an AI partner, an offline friend, a pending invitation, during a scene of either, during the 30 s cooldown
 // (also enforced by the server), in a battle, while fishing, or too far away.
 export const PEER_REACH = 48
 export function peerAvailable({ couch, solo, trip, me, peer, region, busy, fishing, d }) {
-  if (couch || solo || fishing || busy || !trip || trip.bot || trip.invited || trip.duelWait > 0) return false
+  if (couch || solo || fishing || busy || !trip || trip.bot || trip.invited || trip.duelWait > 0 || trip.hush?.some(Boolean)) return false
   if (!peer || peer.offline || peer.region !== region || me?.battling || peer.battling) return false
   return d < PEER_REACH
 }

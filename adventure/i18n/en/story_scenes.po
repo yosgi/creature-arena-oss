@@ -1,0 +1,8 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/scenes.py
+msgid "嘘，先把这会儿看完。"
+msgstr "Shh, let's see how this ends first."

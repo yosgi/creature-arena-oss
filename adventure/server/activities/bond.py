@@ -91,12 +91,12 @@ class Bond:
         """Nothing at all goes on with this trainer."""
         return self.bond_free(i) and not self.bond_choosing(i)
 
-    def bond_free(self, i):
-        """The same, but the gift panel may be open."""
+    def bond_free(self, i, invited=False):
+        """The same, but the gift panel may be open. invited: an open invitation does not count."""
         p = self.players[i]
         return not (self.fights[i] or self.results[i] or p.get('battling') or self.panel[i]
                     or self.words[i] or self.life.talk[i] or self.life.lines[i] or self.lurk[i]
-                    or self.invite or self.staff_approach[i] or self.offline[i]
+                    or self.invite and not invited or self.staff_approach[i] or self.offline[i]
                     or self.title_until[i] > self.now
                     or (p.get('ride') or {}).get('ph') in ('on', 'off')
                     or self.town_busy(i) or self.held(i))
@@ -726,6 +726,7 @@ EPISODE = Episode(
     tick=lambda f, dt: f.tick_bond(),
     act=lambda f, i, action, value: f.bond_act(i, action, value),
     seated=lambda f, i: f.bond_seated(i),
+    hush=lambda f, i: bool(f.five or f.race or f.meal and f.meal['here'][i]),
     crossed=crossed,
     view=lambda f, i, z: f.bond_view(i, z),
     save_key='bond',
