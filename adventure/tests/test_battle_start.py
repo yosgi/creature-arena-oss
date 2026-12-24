@@ -3,6 +3,7 @@ says why, and neither costs a slot. A small Python program stands in for the eng
 """
 import asyncio
 import io
+import json
 import sys
 import unittest
 from contextlib import redirect_stderr
@@ -11,6 +12,9 @@ from unittest import mock
 
 from battle import bridge
 from battle.encounter import Encounter
+from field.wild import Field
+from real_battle import started
+from world.regions import HOME
 
 ANSWER = ("import sys,time\nsys.stdin.readline();sys.stdin.readline()\ntime.sleep(%s)\n"
           "print('@battle{\"packets\":[{},{}],\"winner\":\"\"}',flush=True)\nsys.stdin.read()\n")
@@ -116,6 +120,32 @@ class Start(unittest.IsolatedAsyncioTestCase):
             game.close()
             await self.spare.close()
         await self.over()
+
+
+class Commands(unittest.IsolatedAsyncioTestCase):
+    async def test_many_presses_in_one_slow_step_reach_the_real_engine(self):
+        field = Field([dict(partner=0), dict(partner=1)], False, seed=7)
+        for player in field.players:
+            player['pos'] = HOME.copy()
+        field.start(0, field.spawn(field.players[0]['region'], HOME.copy(), 'squirtle'))
+        game = field.fights[0].game
+        try:
+            field.act(0, 'load', None)
+            await started(self, field, 0, game)
+            field.act(0, 'mount', game.id)
+            game.meta['count'] = 0
+            field.act(0, 'card', dict(card_id='x'*5000, target={}))  # no page sends this
+            self.assertEqual([], game.inbox)
+            card = dict(card_id='player_shield', target=dict(unit_id='player_0', auto_aim=True,
+                                                             point=dict(x=123.456789, y=234.567891)))
+            for _ in range(20):
+                field.act(0, 'card', card)
+            self.assertGreater(len(json.dumps(game.inbox)), 1024)
+            await field.advance(0)
+            await field.advance(0)
+            self.assertEqual(('', ''), (game.winner, game.failure))
+        finally:
+            game.close()
 
 
 if __name__ == '__main__':

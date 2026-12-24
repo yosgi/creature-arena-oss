@@ -16,6 +16,8 @@ SLOTS = asyncio.Semaphore(4)
 # step takes about 0.01 s. An engine that exits is noticed at once, whatever the limit.
 START_LIMIT = 60
 STEP_LIMIT = 10
+# Characters of one card press. All that wait for a step must fit into a line of referee.gd.
+CARD_LIMIT = 2000
 
 
 def log_path(name):
@@ -152,7 +154,8 @@ class Match:
         elif (name == 'card' and self.meta['count'] == 0 and not self.winner
               and isinstance(val, dict)):
             if (len(self.inbox) < 14 and isinstance(val.get('target'), dict)
-                and isinstance(val.get('card_id'), str)):
+                and isinstance(val.get('card_id'), str)
+                and len(json.dumps(val)) < CARD_LIMIT):
                 self.inbox.append(dict(seat=i, card=val))
         elif name == 'timing' and self.meta['count'] == 0 and not self.winner:
             press = timing.clean(val)
