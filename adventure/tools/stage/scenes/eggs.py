@@ -2,6 +2,9 @@
 
 
 def place(s, x=28, y=27, hour=10):
+    from sample_egg import SAMPLE
+    from stories import eggs
+    eggs.TABLE[SAMPLE.id] = SAMPLE  # another scene may have changed it
     s.new(s.solo)
     s.station(0)
     s.at('windmill_meadow', x, y)
