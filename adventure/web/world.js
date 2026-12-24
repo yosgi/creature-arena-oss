@@ -686,9 +686,10 @@ export function drawView(c,s,me,w,h,t,cam) {
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
       }else if(chair) detail.seated(art,c,chair,(u,v,face)=>hero((['jump','stomp'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
+      else if(meadow.dozing(s,i,t))meadow.doze(art,c,s,i,a,b,t,(u,v)=>hero(art.dressed(p.look,p.outfit,p.accessories),u,v,0,null,1))
       else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t)-meadow.lift(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
-      if(!chair && !p.ride && !aboard)meadow.wear(art,c,s,i,a,b-meadow.lift(s,i,t),p.face,t)
+      if(!chair && !p.ride && !aboard && !meadow.dozing(s,i,t))meadow.wear(art,c,s,i,a,b-meadow.lift(s,i,t),p.face,t)
       // The hint for A floats above each head, gold for 1P and blue for 2P. In a merged view both
       // layers draw both hints, so none is cut at the seam.
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : ''
