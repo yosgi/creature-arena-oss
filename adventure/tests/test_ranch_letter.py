@@ -5,7 +5,7 @@ import unittest
 from unittest import mock
 
 from activities.life import HOUR
-from battle.trials import active_slots
+from battle.trials import Trial, active_slots
 from creatures.field_data import FORMS
 from reading import hold
 from rooms import saves
@@ -259,6 +259,55 @@ class Letter(EggCase):
                     f.manage(0, ['in', 0])
                     self.send()
                     self.assertTrue(f.flags[LETTER].startswith('bird:'))
+
+    def test_the_friend_reads_words_of_their_own_when_it_turns_back(self):
+        f = self.f
+        self.give('pidgeot')
+        self.walk_up()
+        hold(f, 'bird')
+        self.calm(f, 1)
+        f.act(0, 'team', ['box', 0, f.party[0].copy()])
+        self.watch()
+        self.assertIn('不放心留你一个人', f.notices[0][1])
+        self.assertIn('不放心丢下甲', f.notices[1][1])
+
+    def test_another_partner_comes_to_the_front_before_it_is_up(self):
+        for op in ('lead', 'swap', 'replace', 'walk'):
+            with self.subTest(op):
+                self.setUp()
+                f, n = self.f, self.give('pidgeot')
+                if op == 'replace':
+                    self.give('squirtle', lead=False)
+                    f.manage(0, ['box', 0])
+                self.walk_up()
+                hold(f, 'bird')
+                self.calm(f, 1)
+                self.assertIsNotNone(f.egg_scene)
+                if op == 'walk':
+                    f.players[0]['pos'] = center(10, 25)
+                else:
+                    f.act(0, 'team', dict(lead=['lead', 0], swap=['swap', n, 0],
+                                          replace=['replace', 0, n])[op]+[f.party[0].copy()])
+                self.watch()
+                self.assertNotIn(LETTER, f.flags)
+                self.assertIn('还在小豆手里', f.notices[0][1])
+                self.assertEqual(op != 'walk', '走在最前面' in f.notices[0][1])
+
+    def test_an_offline_friend_does_not_keep_the_host_from_the_volunteer_battle(self):
+        f = self.f
+        f.books[1][0].update(form='charizard')
+        f.sync_lead(1)
+        self.give('charmander', seat=1, lead=False)
+        self.send()
+        self.assertIn(0, f.away(1))
+        for i in (0, 1):
+            f.ch4['hold'][i].update(state='chasing', until=f.now+9999, marks=list(f.ch4_marks(i)))
+        self.assertFalse(f.ch4_team_ok(0, SWARM, 1))
+        f.offline[1] = True
+        self.assertTrue(f.ch4_team_ok(0, SWARM, 1))
+        trial = Trial(f, 0, SPOTS[SWARM], True)
+        self.assertEqual([0], trial.slots[0])
+        self.assertNotIn(0, trial.slots[1])  # it is still on its way over the sea
 
     def test_a_thunderstorm_comes_before_it_is_up(self):
         n = self.give('pidgeot')

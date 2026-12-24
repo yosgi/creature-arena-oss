@@ -36,14 +36,20 @@ def letter_open(f):
             and (LETTER not in f.flags or REPLY in f.flags and f.farm_letter()[0] != 'bird'))
 
 
-def letter_turns_back(f):
+def letter_turns_back(f, seat):
     """Asked once more when it is up: in the few seconds before, its trainer may have put every other
     partner into the box, or a thunderstorm may have come."""
     s = f.egg_scene
     mon = FORMS[s['cast']['partner']['form']]
     if not any(n != s['slot'] for n in f.party[s['seat']]):
-        return say('{mon}又飞回来了。它不放心留你一个人。', mon=mon)
+        return (say('{mon}又飞回来了。它不放心留你一个人。', mon=mon) if seat == s['seat'] else
+                say('{mon}又飞回来了。它不放心丢下{name}。', mon=mon, name=f.partner_name(seat)))
     return say('打雷了，{mon}又飞回来了。', mon=mon) if f.sky == '雷雨' else ''
+
+
+def letter_broken_off(f, swapped):
+    return ('换了伙伴，信没送成，还在小豆手里。让会飞的伙伴走在最前面，再去找小豆吧。' if swapped else
+            '信没送成，还在小豆手里。想送的时候，再去找小豆吧。')
 
 
 def letter_sent(f, seats):

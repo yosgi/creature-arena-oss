@@ -516,8 +516,20 @@ msgid "{mon}又飞回来了。它不放心留你一个人。"
 msgstr "{mon} came flying back. It didn't want to leave you all alone."
 
 #: server/stories/ranch_letter.py
+msgid "{mon}又飞回来了。它不放心丢下{name}。"
+msgstr "{mon} came flying back. It didn't want to leave {name} all alone."
+
+#: server/stories/ranch_letter.py
 msgid "打雷了，{mon}又飞回来了。"
 msgstr "Thunder! {mon} came flying back."
+
+#: server/stories/ranch_letter.py
+msgid "换了伙伴，信没送成，还在小豆手里。让会飞的伙伴走在最前面，再去找小豆吧。"
+msgstr "You changed partners, so the letter didn't go. Bean still has it. Put a partner that can fly at the front, then talk to Bean again."
+
+#: server/stories/ranch_letter.py
+msgid "信没送成，还在小豆手里。想送的时候，再去找小豆吧。"
+msgstr "The letter didn't go. Bean still has it. Talk to Bean again when you want to send it."
 
 #: server/stories/ranch_letter.py
 msgid "它叼着小豆的信，往海那边飞走了。"

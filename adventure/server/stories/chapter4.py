@@ -574,7 +574,8 @@ class ChapterFour:
         try:
             if not self.ch4_request_ok(host, key):
                 return False
-            if key == SWARM and partner is not None and not self.solo and not self.ch4_starter_here(partner):
+            if (key == SWARM and partner is not None and not self.solo and not self.offline[partner]
+                and not self.ch4_starter_here(partner)):
                 self.notice(host, '同伴的初始伙伴还没回来，等一等它吧。')
                 return False
             if (partner is not None and not self.solo and SPOTS.get(key, {}).get('code')

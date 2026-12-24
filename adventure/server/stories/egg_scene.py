@@ -305,10 +305,10 @@ class Eggs(EggHints, EggCast):
         s = self.egg_scene
         if s['marked']:
             return
-        back = s['egg'].turns_back and s['egg'].turns_back(self)
-        if back:
+        if s['egg'].turns_back and s['egg'].turns_back(self, s['seat']):
+            s['told'] = True
             for seat in self.witnesses(s['seat']):
-                self.notice(seat, back)
+                self.notice(seat, s['egg'].turns_back(self, seat))
             return self.egg_return()
         s['marked'] = True
         egg, take = s['egg'], s['egg'].takes[s['take']]
@@ -365,6 +365,10 @@ class Eggs(EggHints, EggCast):
 
     def egg_end(self):
         s, self.egg_scene = self.egg_scene, None
+        if s['egg'].broken_off and not s['marked'] and not s.get('told'):
+            words = s['egg'].broken_off(self, self.players[s['seat']]['slot'] != s['slot'])
+            for seat in {s['seat'], s['by'], *self.witnesses(s['seat'])}:
+                self.notice(seat, words)
         self.egg_look = self.now+1
         self.egg_near = [s['egg'], s['egg']]
         for seat in (0, 1):

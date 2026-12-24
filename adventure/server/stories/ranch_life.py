@@ -16,7 +16,7 @@ from stories.episode import Episode
 from stories import ranch_lines
 from stories.ranch_eggs import BIRD, COUNT_HOME, DOGS, ranch_eggs
 from stories.ranch_letter import (DAIRYMAID, FLOWN, KITE, KITE_KID, LETTER, REPLY, RanchLetter,
-                                  letter_open, letter_sent, letter_turns_back)
+                                  letter_broken_off, letter_open, letter_sent, letter_turns_back)
 from stories.ranch_stage import perform, staged_panel, trail, trail_time
 from world.places import SPOTS
 from world.regions import Z, center
@@ -393,7 +393,8 @@ def egg_open(egg):
     return letter_open if egg == BIRD else count
 
 
-EGGS = ranch_eggs(DOG, EWE, KITE_KID, DOG_HOME, egg_open, letter_sent, letter_turns_back)
+EGGS = ranch_eggs(DOG, EWE, KITE_KID, DOG_HOME, egg_open, letter_sent, letter_turns_back,
+                   letter_broken_off)
 
 # Character cards (format in people.py).
 CARDS = {
