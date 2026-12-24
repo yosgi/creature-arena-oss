@@ -9,7 +9,9 @@ import {propSprite} from './map_props.js'
 const models=new Map()
 onmessage=({data:{prop,v,id,rows,look,seed,x,y,side,foam}})=>{
   if(prop) {
-    const {data,w,h,ax,ay}=propSprite(prop,v)
+    const sprite=propSprite(prop,v)
+    if(!sprite) return // from a newer version than this page
+    const {data,w,h,ax,ay}=sprite
     return postMessage({prop:prop+':'+v,data,w,h,ax,ay},[data.buffer])
   }
   let model=models.get(id)

@@ -3,11 +3,12 @@
 // it only moves smoothly. Things are drawn by the map files (`eggs` in maps/index.js) or, when
 // their state is the name of a prop, by map_detail.js.
 import { language } from '../i18n.js'
+import { oneScreen, playsHere, running } from './ear.js'
 import { drawEmote, EMOTES } from '../emotes.js'
 import { single, lampsAt } from '../map_detail.js'
 import { all } from '../maps/index.js'
 import { bubble, rowsOf } from './bond.js'
-import { clearest, keepFree, sees, settle, split, taken } from './labels.js'
+import { clearest, elsewhere, keepFree, sees, settle, taken } from './labels.js'
 import { placeScale, personScale } from './place_size.js'
 
 const INK = '#253342', PAPER = '#fffaf0'
@@ -249,7 +250,7 @@ export function draw(art, c, s, o) {
   for (const [id, who, text, code] of scene.says) {
     const at = spots[who]
     if (code) { if (at) emote(c, code, at, t); continue }
-    if (at && !sees(at[0], at[1]) && split()) continue // in the other half
+    if (at && !sees(at[0], at[1]) && elsewhere(at[0], at[1])) continue // the other half shows it
     if (!who || at && !sees(at[0], at[1])) { caption(c, text, scene, view, size, since('say' + id, t)); continue }
     if (!at) continue
     const other = talking.find(p => p !== at && Math.abs(p[0] - at[0]) < 150 && Math.abs(p[1] - at[1]) < 50)
@@ -260,18 +261,17 @@ export function draw(art, c, s, o) {
 const emote = (c, code, [x, y, up], t) => (code === EMOTES.alert ? mark(c, x, y - up, 1, t) : drawEmote(c, code, x, y, t, up - 3))
 
 // ---- Sounds ----
-// Once per cue. On a shared screen only the first seat's page plays those of the scene.
-let wiggled = '', first = true
+// Once per cue. On a shared screen one page plays those of the scene (ear.js).
+let wiggled = ''
 const played = new Set()
-export function sounds(s, me, beep, couch) {
-  const eggs = eggsOf(s)
+export function sounds(s, me, beep, couch = oneScreen()) {
+  const eggs = eggsOf(s), plays = running('eggs', s, me) && playsHere(s, me, couch)
   if (!eggs?.scene) played.clear()
   else for (const [id, cue] of eggs.scene.sounds) if (!played.has(id)) {
     played.add(id)
-    if (!first && !(couch && me)) beep(cue)
+    if (plays) beep(cue)
   }
   const ball = eggs?.ball?.[me], key = ball ? ball[0] + ball[1] : ''
   if (key && key !== wiggled) beep('wobble')
   if (key || !eggs?.ball) wiggled = key
-  first = false
 }

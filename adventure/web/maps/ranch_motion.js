@@ -1,5 +1,5 @@
 // What moves on the ranch. Nearly everything is driven by the gusts of ranch_wind.js.
-import { gust, fronts } from './ranch_wind.js'
+import { gust } from './ranch_wind.js'
 import { river, WINDOWS } from './ranch_ground.js'
 import { h2 } from './ranch_houses.js'
 import flock, { lambs } from './ranch_flock.js'
@@ -217,21 +217,7 @@ function gates(E) {
   }
 }
 
-// ---- The wind over the grass, and the valley below ----
-function wind(E) {
-  const { art, view: { x, y, w, h }, rows, t, objects } = E
-  for (const [front, n] of fronts(x, x + w, t)) {
-    // Blades bow in a silver band that travels over the lawns.
-    objects.push([-1, () => {
-      for (let j = Math.floor(y / T); j <= (y + h) / T; j++) for (let i = Math.floor((front - 120) / T); i <= (front + 60) / T; i++) {
-        const kind = rows[j]?.[i]
-        if (kind !== '.' && kind !== ',') continue
-        for (let k = 0; k < 3; k++) { const a = i * T + h2(i, j, k + 20) * 22, b = j * T + 4 + h2(i, j, k + 30) * 19, p = gust(a, t); if (p > .15) { art.line(a, b, a + 3 + p * 6, b - 3 + p * 2, '#e6f5b0' + alpha(p * .75), 1.4); if (!k) art.line(a - 2, b + 2, a + 5, b + 2, '#5f8f45' + alpha(p * .5), 1) } }
-      }
-    }])
-    objects.push([1e5, () => { for (let k = 0; k < 4; k++) { const b = y + (h2(n + 200, k, 4) * 1.1 - .05) * h, s = front - 40 + k * 23, l = 46 + h2(n + 200, k, 5) * 40; for (let i = 0; i < 9; i++) { const q = i / 9; art.line(s + q * l, b + Math.sin(q * 4 + t * 2 + k) * 4, s + (q + .12) * l, b + Math.sin((q + .11) * 4 + t * 2 + k) * 4, '#ffffff' + alpha(Math.sin(q * Math.PI) * .42), 1.3) } } }])
-  }
-}
+// ---- The valley below ----
 function valley(E) {
   const { art, view: { x, y, h }, t, dark, objects, wet = 0 } = E
   if (x > 7 * T || y > 48 * T || y + h < 29 * T) return
@@ -269,7 +255,7 @@ function puddles(E) {
     }
   }])
 }
-export const scene = E => { valley(E); gates(E); puddles(E); wind(E); stones(E); fireflies(E) }
+export const scene = E => { valley(E); gates(E); puddles(E); stones(E); fireflies(E) }
 
 // ---- Creatures ----
 // A Hoppip family that never lands for long: the gusts take it across the whole farm.

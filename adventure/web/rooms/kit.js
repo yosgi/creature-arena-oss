@@ -92,7 +92,7 @@ const PAPERS={
 }
 // The empty room. o: wall colour and paper, low (panelling), trim, beam, floor [kind, colours...].
 export function shell(k,map,{wall,paper='plaster',low,trim,beam,floor,posts=[],mat='#a8483c'}) {
-  const {r,o,l,g,poly}=k, exit=map.gates.find(q=>q.kind==='exit'), W=map.rows[0].length*T, H=map.rows.length*T, bottom=exit.y*T, u=exit.x*T
+  const {r,o,l,g,poly}=k, exit=map.gates.find(q=>q.kind==='exit')||map.gates[0], W=map.rows[0].length*T, H=map.rows.length*T, bottom=exit.y*T, u=exit.x*T
   r(0,0,W,H,'#122631'); r(7,3,W-14,bottom+7,DARK)
   g.save(); g.beginPath(); g.rect(14,10,W-28,62); g.clip(); r(14,10,W-28,62,wall); PAPERS[paper](k,14,10,W-28,42,wall); g.restore()
   if(low) { r(14,50,W-28,22,low); for(let x=18;x<W-34;x+=22) { r(x,54,18,14,shade(low,-.22)); r(x+1,55,16,12,shade(low,.06)); r(x+1,55,16,1,shade(low,.3)) } }

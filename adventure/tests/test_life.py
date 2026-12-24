@@ -28,6 +28,19 @@ class TownTest(unittest.TestCase):
             self.f.tick(.075)
         self.assertIsNone(self.f.walk_to[i], value)
 
+    def test_touched_furniture_is_told_to_both(self):
+        z = REGION_IDS.index('room.bakery')
+        for p in (self.a, self.b):
+            p.update(region=z, pos=center(5, 7))
+        self.use(dict(prop=5))
+        self.use(dict(prop=5), 1)
+        for i in (0, 1):
+            (piece, count, age), = self.f.view(i)['touched']
+            self.assertEqual((5, 2), (piece, count))
+            self.assertLess(age, 1)
+        self.a.update(region=REGION_IDS.index('room.lighthouse'))
+        self.assertEqual([], self.f.view(0)['touched'])
+
     def test_homes(self):
         # Exercise furniture after clearing the mandatory matches on the route.
         self.f.seen[0].update({key: '胜利' for key in GYM_STAFF})
@@ -105,6 +118,18 @@ class TownTest(unittest.TestCase):
         self.life.coins[0] = 0
         self.f.act(0, 'buy', [self.life.talk[0]['id'], 0])
         self.assertEqual(self.life.bags[0]['bread'], 1)
+
+    def test_the_owner_serves_in_the_evening(self):
+        self.f.solo = True
+        n = ROOM_POS['room.bakery']
+        self.f.act(0, 'rest', 20)
+        self.a.update(region=n+OUTDOORS, pos=center(7, 8))
+        self.use('counter')
+        panel = self.life.talk[0]
+        self.assertEqual((PEOPLE[n][0], PEOPLE[n][5]), (panel['name'], panel['text']))
+        self.assertTrue(panel['offers'])
+        self.f.act(0, 'buy', [panel['id'], 0])
+        self.assertLess(self.life.coins[0], 30)
 
     def test_supplies_and_limits(self):
         self.use(dict(talk=0))

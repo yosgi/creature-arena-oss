@@ -5,6 +5,7 @@
 import { drawEmote, EMOTES } from './emotes.js'
 import { passing } from './maps/ranch_flock.js'
 import * as labels from './world/labels.js'
+import { onTop } from './world/on_top.js'
 
 const { sin, cos, abs, floor, min, max, hypot, PI } = Math
 const TILE = 24, INK = '#352536', SKIN = '#f0c3a0'
@@ -199,7 +200,7 @@ function pair(art, c, objects, s, u, v, near, t, now, up = 0) {
   const [a, b] = [mix(home[0], side[0], k), mix(home[1], side[1], k)]
   objects.push([v, () => {
     person(art, c, s.trainer, x, v, play.turn ?? (play.man[0] === 'away' ? 4 : ['clap', 'jump', 'slump'].includes(play.man[0]) ? 0 : face(x, v)), t, { pose: play.man[0], age: play.man[1], step: play.step ?? null })
-    if (s.call && !art.talking) callMark(art, x, v - 4, t)
+    if (s.call && !art.talking) onTop(c, () => callMark(art, x, v - 4, t))
   }])
   objects.push([b, () => {
     person(art, c, 9, a, b, play.love ? 2 : play.go ? (play.back ? 4 : 0) : play.mate[0] === 'away' ? 6 : face(a, b), t, { pose: play.mate[0], age: play.mate[1], step: play.go })
@@ -262,25 +263,27 @@ export function thought(art, c, u, v, n, missing, k = 1) {
   // Not over the face of somebody behind him: then beside his head, or higher (world/labels.js).
   const { rect, oval } = art, [left, top] = labels.settle('damai', u, v, 38, 20, [[u - 21, v - 56], [u + 15, v - 40], [u - 53, v - 40], [u + 15, v - 20], [u - 53, v - 20], [u - 21, v - 88], [u - 21, v - 104]])
   const x = left + 19, y = top + 9, a = max(left + 6, min(left + 32, u)), b = top > v - 50 ? y + 1 : top + 21
-  c.save(); c.globalAlpha *= k
-  for (const [q, w, h] of [[.3, 1.8, 1.5], [.75, 2.8, 2.2]]) { const i = mix(u + (x > u + 8 ? 9 : x < u - 8 ? -9 : 2), a, q), j = mix(v - 26, b, q); oval(i, j, w, h, INK); oval(i, j, w - .8, h - .7, '#fffdf6') }
-  c.fillStyle = INK; c.beginPath(); c.roundRect(x - 19, y - 9, 38, 20, 7); c.fill()
-  c.fillStyle = '#fffdf6'; c.beginPath(); c.roundRect(x - 18, y - 8, 36, 18, 6); c.fill()
-  if (missing) {
-    c.strokeStyle = '#8b96a6'; c.lineWidth = 1; c.setLineDash([2, 2]); c.beginPath(); c.ellipse(x - 8, y + 1, 6.5, 4.5, 0, 0, 7); c.stroke(); c.setLineDash([])
-  } else {
-    for (const d of [-3, 0, 3]) oval(x - 9 + d, y, 3.2, 3.4, '#ecd9a8')
-    oval(x - 3.5, y + 1, 2.4, 2.6, '#3f86cf'); rect(x - 12, y + 4, 1.6, 3, INK); rect(x - 7, y + 4, 1.6, 3, INK)
-  }
-  c.fillStyle = missing ? '#8b96a6' : INK; c.font = 'bold 10px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'
-  c.fillText(String(n), x + 9, y + 1.5); c.restore()
+  onTop(c, () => {
+    c.save(); c.globalAlpha *= k
+    for (const [q, w, h] of [[.3, 1.8, 1.5], [.75, 2.8, 2.2]]) { const i = mix(u + (x > u + 8 ? 9 : x < u - 8 ? -9 : 2), a, q), j = mix(v - 26, b, q); oval(i, j, w, h, INK); oval(i, j, w - .8, h - .7, '#fffdf6') }
+    c.fillStyle = INK; c.beginPath(); c.roundRect(x - 19, y - 9, 38, 20, 7); c.fill()
+    c.fillStyle = '#fffdf6'; c.beginPath(); c.roundRect(x - 18, y - 8, 36, 18, 6); c.fill()
+    if (missing) {
+      c.strokeStyle = '#8b96a6'; c.lineWidth = 1; c.setLineDash([2, 2]); c.beginPath(); c.ellipse(x - 8, y + 1, 6.5, 4.5, 0, 0, 7); c.stroke(); c.setLineDash([])
+    } else {
+      for (const d of [-3, 0, 3]) oval(x - 9 + d, y, 3.2, 3.4, '#ecd9a8')
+      oval(x - 3.5, y + 1, 2.4, 2.6, '#3f86cf'); rect(x - 12, y + 4, 1.6, 3, INK); rect(x - 7, y + 4, 1.6, 3, INK)
+    }
+    c.fillStyle = missing ? '#8b96a6' : INK; c.font = 'bold 10px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'
+    c.fillText(String(n), x + 9, y + 1.5); c.restore()
+  })
 }
 function counting(art, c, s, u, v, near, t, now, key, scale, minutes) {
   const d = hypot(near[0] - u, near[1] - v), shown = clamp((200 - d) / 50), talks = art.talking && d < 60
   if (s.state === 'strap' && d < 90) {
     // He has caught the smell: up on his feet, nose towards the bag.
     art.sprite(key, u + sin(t * 14) * .7, v, toward(near[0], near[1], u, v), 'Walk', scale, 0, false, true)
-    if (!talks) callMark(art, u, v + 8, t)
+    if (!talks) onTop(c, () => callMark(art, u, v + 8, t))
     return
   }
   // While the flock walks home (maps/ranch_flock.js) he nods at each sheep as it goes by.
@@ -406,8 +409,16 @@ export function herder(trip, old, owner, dt) {
 }
 
 // ---- Xiaodou and the kite ----
+const isLate = hour => hour >= 18.5 || hour < 6.5
+// The lantern beside Xiaodou, for the light of the night (lighting.js).
+export function lights(trip) {
+  const s = trip?.ranch && isLate(trip.ranch.hour) && trip.spots.find(s => s.id === 'farm_kid' && s.state !== 'sent')
+  if (!s) return []
+  const [u, v] = at(s.x, s.y)
+  return [{ x: u + 11, y: v - 6, r: 46, color: '#ffcf6a' }]
+}
 function kid(art, c, objects, s, u, v, near, t, now, trip, players) {
-  const act = trip.ranch.acts.letter, age = act ? now - act.at : 99, hour = trip.ranch.hour, late = hour >= 18.5 || hour < 6.5
+  const act = trip.ranch.acts.letter, age = act ? now - act.at : 99, hour = trip.ranch.hour, late = isLate(hour)
   const look = art.dressed(s.trainer, s.outfit), [pose, since] = gesture('kid', t), talks = art.talking && hypot(near[0] - u, near[1] - v) < 60
   if (s.rain) objects.push([v + .5, () => parasol(art, u - 2, v + 3, t, '#5a86c4', '#e9f1fb')])
   objects.push([v, () => {
@@ -416,11 +427,11 @@ function kid(art, c, objects, s, u, v, near, t, now, trip, players) {
     person(art, c, look, u, v, pose === 'look' || waits && glance < 6 ? 4 : waits ? 6 : age < 4 && act?.way !== 'mail' ? 4 : toward(near[0], near[1], u, v), t, { pose: pose || (waits && glance > 6.5 ? 'jump' : s.kite && !talks && now % 12 < 3 ? 'wave' : null), age: since, scale: .82 })
     if (late && s.state !== 'sent') {
       art.rect(u - 6, v - 11, 12, 9, '#7a4d63'); art.rect(u - 5, v - 11, 10, 8, '#c98aa0'); art.rect(u - 5, v - 8, 10, 1, '#f3d5dc')
-      art.glow(u + 11, v - 6, 22, '#ffcf6a'); art.rect(u + 8, v - 9, 6, 8, INK); art.rect(u + 9, v - 8, 4, 6, '#ffe79a')
+      art.rect(u + 8, v - 9, 6, 8, INK); art.rect(u + 9, v - 8, 4, 6, '#ffe79a')
     }
     if (s.button) button(art, u + 6, v - 8)
     if (s.state === 'found' && !s.kite) kite(art, u - 13, v - 12, t)
-    if (s.call && !art.talking) callMark(art, u, v + 5, t)
+    if (s.call && !art.talking) onTop(c, () => callMark(art, u, v + 5, t))
   }])
   if (s.kite) {
     // Fresh from the hand it climbs, and the letter follows up the string.
@@ -461,7 +472,7 @@ const WORK = { farm_weaver: 'weave', farm_shepherd: 'polish', farm_dairy: 'stir'
 function atWork(art, c, s, u, v, near, t) {
   const close = hypot(near[0] - u, near[1] - v) < 62, busy = !art.talking || t % 7 < 3
   person(art, c, art.dressed(s.trainer, s.outfit), u, v, close ? toward(near[0], near[1], u, v) : 0, t, { pose: busy && (!close || toward(near[0], near[1], u, v) < 2) ? WORK[s.id] : null })
-  if (s.call && !art.talking) callMark(art, u, v, t)
+  if (s.call && !art.talking) onTop(c, () => callMark(art, u, v, t))
 }
 // Two of the flock stop on the road to the lake and will go no further (scene 8).
 function uneasy(art, c, objects, near, t, now, ids) {

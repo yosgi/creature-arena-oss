@@ -51,6 +51,8 @@ REACH = DATA['reach']
 BY_ZONE = [[o for o in OBSTACLES if o['z'] == z] for z in range(OUTDOORS)]
 DONE_TEXT = {'cut': '{name}用居合斩砍倒了小树！', 'smash': '{name}用碎岩打碎了岩石！',
              'strength': '{name}用怪力推开了大石头！'}
+# The same with a boulder that is something else on its map: `thing` of the obstacle.
+PUSHED_TEXT = '{name}用怪力推开了{thing}！'
 CUES = {'cut': '居合斩', 'smash': '碎岩', 'strength': '怪力'}
 ITEM_NAMES = {k: v[0] for k, v in ITEMS.items()}
 ITEM_NAMES['coins'] = '金币'
@@ -186,7 +188,7 @@ class FieldSkills:
         if math.dist(p['pos'], (u, v)) > REACH:
             return self.notice(i, '再靠近一点。')
         kind = o['kind']
-        rule = SKILLS[kind]
+        rule, thing = SKILLS[kind], o.get('thing')
         form = self.skill_user(i, kind)
         if not form:
             self.notice(i, rule['hint'])
@@ -200,27 +202,31 @@ class FieldSkills:
             tx, ty = o['to']
             spot = center(tx, ty)
             if any(q['region'] == o['z'] and math.dist(q['pos'], spot) < 18 for q in self.players):
-                return self.notice(i, '石头那边有人，先让一让。')
+                return self.notice(i, say('{thing}那边有人，先让一让。', thing=thing) if thing
+                                   else '石头那边有人，先让一让。')
             if any(m['region'] == o['z'] and math.dist(m['pos'], spot) < 18
                    for m in self.wild.values()):
-                return self.notice(i, '石头那边有野生伙伴，等它走开。')
+                return self.notice(i, say('{thing}那边有野生伙伴，等它走开。', thing=thing) if thing
+                                   else '石头那边有野生伙伴，等它走开。')
         self.stop(i)
         p['face'] = direction(u-p['pos'][0], v-p['pos'][1])
         name = OUTFITS[form][0] if form in OUTFITS else FORMS.get(form, form)
         if kind == 'strength':
             self.pushed[oid] = (tx, ty)
             if not self.solo:
-                self.notice(1-i, '好友推开了这里的一块大石头。' if self.players[1-i]['region'] == o['z']
-                            else '好友推开了一块大石头。')
-            self.record(i,
-                        say('{name}用怪力推开了{place}的大石头。', name=name, place=self.zone_name(o['z'])))
+                here = self.players[1-i]['region'] == o['z']
+                self.notice(1-i, say('好友推开了{thing}。', thing=thing) if thing
+                            else '好友推开了这里的一块大石头。' if here else '好友推开了一块大石头。')
+            place = self.zone_name(o['z'])
+            self.record(i, say('{name}用怪力推开了{place}的{thing}。', name=name, place=place, thing=thing) if thing
+                        else say('{name}用怪力推开了{place}的大石头。', name=name, place=place))
         else:
             self.cleared[oid] = self.now
             if not self.solo and self.players[1-i]['region'] == o['z']:
                 self.notice(1-i, '好友砍开了这里的一棵小树。' if kind == 'cut' else '好友打碎了这里的一块岩石。')
         self.skill_events[i] = [self.now, oid, kind, form, x, y, *(o.get('to') or (x, y))]
         self.notice(i, say('用{name}砍开了小树！', name=name) if form == 'silver_sword'
-                    else say(DONE_TEXT[kind], name=name)
+                    else (say(PUSHED_TEXT, name=name, thing=thing) if thing else say(DONE_TEXT[kind], name=name))
                     + ('下面好像压着什么东西。' if self.under_boulder(o) else ''))
         if o['purpose'] == 'habitat':
             self.call_habitat(o)
@@ -308,7 +314,8 @@ class FieldSkills:
                     continue
                 if cell(p['pos']) == tuple(o['inside']):
                     self.caches[o['id']] = self.now
-                    self.give_cache(i, o['reward'], '大石头下面' if o['kind'] == 'strength' else '角落里')
+                    self.give_cache(i, o['reward'], '角落里' if o['kind'] != 'strength' else
+                                    say('{thing}下面', thing=o['thing']) if 'thing' in o else '大石头下面')
                     for j in self.team(i)[1:]:
                         self.share_cache(j, o['reward'])
 

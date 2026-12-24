@@ -346,7 +346,7 @@ class Later(EggCase):
         self.f.egg_return()
         self.calm(self.f, .1)
         self.assertIsNotNone(self.f.egg_scene)
-        with mock.patch.object(self.f, 'egg_stage', lambda: True):
+        with mock.patch.object(self.f, 'egg_stage', lambda z=None: True):
             self.calm(self.f, .1)
         self.assertIsNone(self.f.egg_scene)
 

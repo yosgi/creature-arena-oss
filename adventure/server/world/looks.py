@@ -9,6 +9,7 @@ from world.zones import ZONES
 # roof     underground: no rain or sky, and storms sound muffled (weather.js)
 # fruit    fruit on the trees; soil no small grass; lava the water is lava; coast glitter on the
 # sea, Dragonite in a storm
+# wind     a breeze: grass leans in gusts, leaves and soft curls (wind.js); spray has it too
 # tufts    grass beside the road; decor town decoration (tide fences and flags, station rails and
 # platform)
 # particles what drifts through the air: fireflies, snow, embers, spray, leaves, petals
@@ -36,7 +37,7 @@ LOOKS = {
                            music=dict(family='forest')),
     'windmill_meadow': dict(land='#acce65', particles='fireflies', detail='wheat',
                             music=dict(family='meadow')),
-    'ranch': dict(land='#93bc61', maple='some', music=dict(family='meadow')),
+    'ranch': dict(land='#93bc61', maple='some', wind=True, music=dict(family='meadow')),
     'starfall_lake': dict(land='#76b88a', water='#317caf', particles='fireflies', pond='lily',
                           music=dict(family='sea')),
     'rocky_shore': dict(land='#b2a074', particles='spray', detail='pebbles',

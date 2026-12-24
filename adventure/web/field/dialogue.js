@@ -70,7 +70,14 @@ function offerChoices(box,buttons,{joint=null,leave,inSheet=false}) {
     // An answer such as "later" already leaves; a second way out would only be one more key to read.
     way:joint?joint.host!=null?tr('先不玩了'):tr('先商量一下'):buttons.some(b=>later.test(b.dataset.resolve))?'':tr('返回')}
   box.classList.add('picking')
-  drawChoices(box,picks.rows,slot=>[pad.choiceKey(slot===out?'leave':slot)],holdChoice,picks.way?[picks.way,()=>{if(!lineHeld())leave()},out]:null)
+  choiceCaps()
+}
+// Draws the rows, with the keys of the device in use. Again after a change between controller,
+// keyboard and touch; what a finger holds stays held.
+export function choiceCaps() {
+  if(!choosing())return
+  const {box,rows,way,out,leave}=picks
+  drawChoices(box,rows,slot=>[pad.choiceKey(slot===out?'leave':slot)],holdChoice,way?[way,()=>{if(!lineHeld())leave()},out]:null)
 }
 function holdRow(n) {
   const now=performance.now()
@@ -112,7 +119,7 @@ export function holdView() {
   return rows
 }
 export const holdHint=(holds,both='')=>picks?.joint?jointHint(picks.joint,holds,trainers())
-  :!holds.length&&performance.now()-shortAt<1600?tr('按住不放，等圆圈转满'):both||tr('长按按键来选')
+  :!holds.length&&performance.now()-shortAt<1600?tr('按住不放，等圆圈转满'):both||(pad.fingers()?tr('长按一个来选'):tr('长按按键来选'))
 export const holdNames=()=>state?.solo?null:trainers()
 const trainers=()=>[0,1].map(n=>state.players?.[n]?.name||(n+1)+'P')
 export function updatePledges(next) {

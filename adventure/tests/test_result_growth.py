@@ -8,7 +8,6 @@ from creatures.field_data import LINES
 from creatures.growth import BENCH_SHARE, SPECIES, scaled_xp
 from field.rewards import NO_XP, share_rule
 from field.wild import Field
-from world.regions import HOME
 
 
 def party(f, i, mons):
@@ -23,11 +22,12 @@ class ResultGrowth(unittest.TestCase):
         self.f = Field([dict(partner=0), dict(partner=1)], False, seed=7)
         self.ident = max(self.f.wild) - 1
         for p in self.f.players:
-            p['pos'] = HOME.copy()
+            p['pos'] = self.f.wild[self.ident]['pos'].copy()  # in reach of it
 
     def wild_win(self, i=0):
         f = self.f
         foe = dict(f.wild[self.ident])
+        f.players[i]['pos'] = f.wild[self.ident]['pos'].copy()
         f.act(i, 'challenge', self.ident)
         self.assertTrue(f.fights[i])
         f.finish(i, 'victory')

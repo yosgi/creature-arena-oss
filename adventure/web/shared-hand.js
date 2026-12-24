@@ -1,5 +1,5 @@
 import { tr } from './i18n.js'
-import { battleKey as keyName } from './pad.js'
+import { battleKey as keyName, fingers } from './pad.js'
 // Both local seats use the same authoritative card ids and legal targets. The renderer draws only
 // the battlefield; hands, rosters and foes are HTML beside it. Keys follow the same rule as the
 // arena's own controller interface (scripts/ui/pad_battle_hud.gd): they belong to the kind of card,
@@ -279,7 +279,7 @@ export class SharedHand {
   // health, charge) are written into the existing elements by the functions in this.live.
   render() {
     const layout = faceKeys(this.cards, this.page)
-    const key = JSON.stringify([keyName('A'), this.selection, layout.page, this.trainer, this.data.maxEnergy,
+    const key = JSON.stringify([keyName('A'), fingers(), this.selection, layout.page, this.trainer, this.data.maxEnergy,
       (this.data.roster || []).map(mon => [mon.id, mon.name, mon.form]),
       this.cards.map(card => [card.id, card.title, card.cost, !!card.charge, card.targets.map(t => [t.target.unit_id, t.name])])])
     if (key !== this.key && !this.held) {
@@ -354,12 +354,12 @@ export class SharedHand {
       el.onclick = () => this.press(first.id, index)
       return el
     }
-    const title = chosen ? make('div', 'shared-hand-hint', tr('选择换上谁 · {key} 取消', { key: keyName('B') })) : null
+    const title = chosen ? make('div', 'shared-hand-hint', fingers() ? tr('选择换上谁') : tr('选择换上谁 · {key} 取消', { key: keyName('B') })) : null
     if (chosen) {
       chosen.targets.forEach((target, i) => {
         if (i < swapKeys.length) list.append(button(chosen, swapKeys[i], i))
       })
-      const cancel = make('button', 'shared-cancel', tr('{key} 取消', { key: keyName('B') }))
+      const cancel = make('button', 'shared-cancel', fingers() ? tr('取消') : tr('{key} 取消', { key: keyName('B') }))
       cancel.onclick = () => { this.selection = null; this.render() }
       list.append(cancel)
     } else {
@@ -385,7 +385,7 @@ export class SharedHand {
     this.live.push(() => {
       const card = cardNow(), percent = Math.max(0, Math.min(100, card.charge?.percent || 0))
       const ready = this.playable && card.targets.some(t => t.ok)
-      put(status, ready ? tr('{key} 可释放', { key: keyName('LB') }) : percent < 100
+      put(status, ready ? fingers() ? tr('可释放') : tr('{key} 可释放', { key: keyName('LB') }) : percent < 100
         ? tr('{percent}% · 预计 {seconds} 秒', { percent, seconds: card.charge?.seconds || 0 })
         : '100% · ' + (reasonText[card.targets[0]?.reason] || tr('等待行动')))
       if (el.dataset.ready !== String(ready)) el.dataset.ready = ready

@@ -237,8 +237,14 @@ class Scene(EggCase):
         self.press()
         self.f.tell(0, (('旁白', '有人来了。'),))
         self.calm(self.f, .2)
+        self.assertIsNotNone(self.f.egg_scene)  # news waits for the end
+        self.assertIsNone(self.f.panel[0])
+        self.f.panel[0] = ('road', 999)  # a talk does not
+        self.calm(self.f, .1)
         self.assertIsNone(self.f.egg_scene)
+        self.f.panel[0] = None
         self.calm(self.f, .5)
+        self.assertEqual('word', self.f.panel[0][0])
         self.assertNotIn('hint', self.view())
         self.f.act(0, 'site', self.egg.key)
         self.assertIsNone(self.f.egg_scene)
@@ -252,7 +258,7 @@ class Scene(EggCase):
         self.f.order_told = 0
         self.press()
         self.assertTrue(any(playing(self.f) for playing in hooks('playing')))  # so the news waits
-        self.f.school_scene = dict(kind='x')
+        self.f.school_scene = dict(kind='x', z=0)
         self.assertTrue(self.f.egg_stage())
 
     def test_a_present_from_the_story_does_not_cut_the_scene(self):

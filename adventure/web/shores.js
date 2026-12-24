@@ -86,6 +86,10 @@ function wideAt(seed, x, y) {
 }
 const smax = (a, b) => { const h = 3 - Math.abs(a - b); return (a > b ? a : b) + (h > 0 ? h * h / 12 : 0) }
 
+// Single cells and the last cell of a strip one cell wide are too little for the blur: a pool would
+// be a puddle and a road would end in a point. A round shape of this radius keeps them whole.
+const POOL = 10.8, TIP = 9
+
 // The fields of one layer. member holds 1 for cells of the layer; loose marks cells that belong to
 // it although nothing of it may show at their edge (bridges).
 function layerEdges({ W, H, member, loose, kind, seed, straight = [] }) {
@@ -101,6 +105,18 @@ function layerEdges({ W, H, member, loose, kind, seed, straight = [] }) {
     const n = same(0, -1), e = same(1, 0), s = same(0, 1), w = same(-1, 0)
     const block = n && e && same(1, -1) || e && s && same(1, 1) || s && w && same(-1, 1) || w && n && same(-1, -1)
     return value[c] = (m ? 1 : -1) * (block ? 1 : n || e || s || w ? thin : LONE)
+  }
+  // For a cell that needs it: [from x, from y, to x, to y, radius] in pixels of the map, else null.
+  const tips = new Map()
+  const tipAt = (x, y) => {
+    if (x < 0 || y < 0 || x >= W || y >= H || !member[y * W + x] || loose?.[y * W + x]) return null
+    const c = y * W + x
+    let q = tips.get(c)
+    if (q !== undefined) return q
+    const u = x * T + T / 2, v = y * T + T / 2, joined = [[0, -1], [1, 0], [0, 1], [-1, 0]].filter(([a, b]) => member[at(x + a, y + b)])
+    q = !joined.length ? [u, v, u, v, POOL] : joined.length === 1 ? [u, v, u + joined[0][0] * T, v + joined[0][1] * T, TIP] : null
+    tips.set(c, q)
+    return q
   }
   const weights = bell(blur), near = new Float32Array(25), rows = new Float32Array(5 * T), knots = new Float32Array(16), wobble = new Float32Array(T)
   function build(i, j) {
@@ -126,6 +142,8 @@ function layerEdges({ W, H, member, loose, kind, seed, straight = [] }) {
     const wc = (wideAt(seed + 401, i, j + 1) - .5) * amp, wd = (wideAt(seed + 401, i + 1, j + 1) - .5) * amp
     const close = straight.filter(r => i >= r[0] - 1 && i <= r[2] + 1 && j >= r[1] - 1 && j <= r[3] + 1), ruled = close.length ? close : null
     const scale = blur * 1.2533
+    let ends = null
+    if (kind !== 'deep') for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const q = tipAt(i + a, j + b); if (q) (ends ||= []).push(q) }
     for (let y = 0; y < T; y++) {
       const o = (y >> 3) * 4, v = EASE[y & 7], q = y / T, w0 = weights[y], w1 = weights[T + y], w2 = weights[2 * T + y], w3 = weights[3 * T + y], w4 = weights[4 * T + y]
       for (let x = 0; x < T; x++) {
@@ -137,7 +155,13 @@ function layerEdges({ W, H, member, loose, kind, seed, straight = [] }) {
         const k = y * T + x
         const s = rows[x] * w0 + rows[T + x] * w1 + rows[2 * T + x] * w2 + rows[3 * T + x] * w3 + rows[4 * T + x] * w4
         const edge = own ? gap[k] : -gap[k]
-        let f = smax(s * scale - inset + wobble[x], edge - into)
+        let line = s * scale - inset + wobble[x]
+        if (ends) for (const [u0, v0, u1, v1, r] of ends) {
+          const px = i * T + x + .5 - u0, py = j * T + y + .5 - v0, du = u1 - u0, dv = v1 - v0
+          const along = Math.max(0, Math.min(1, (px * du + py * dv) / (du * du + dv * dv || 1)))
+          line = smax(line, r - Math.hypot(px - du * along, py - dv * along) + wobble[x] * .6)
+        }
+        let f = smax(line, edge - into)
         const room = bridge ? Math.min(over, bridge[k] * .5 - 1) : over
         f = -smax(-f, -edge - room)
         if (ruled) for (const [x0, y0, x1, y1] of ruled) {
@@ -186,6 +210,17 @@ function bankEdge(water, k, size) {
   const steep = Math.max(.45, Math.min(1.2, Math.hypot(h, v))), n = v / steep
   return water[k] / steep + size * (3.2 + (n > 0 ? 2.6 * Math.min(1, n) : n))
 }
+
+// Whether this pixel of the map lies right beside such a wall. The stone ends square where the wall
+// ends, and the shore goes on as it is.
+export const stoneAt = (straight, x, y) => straight.some(r => {
+  const u = Math.max(r[0] * T - x, x - (r[2] + 1) * T + 1), v = Math.max(r[1] * T - y, y - (r[3] + 1) * T + 1)
+  return u <= 0 ? v < 9 : v <= 0 && u < 9
+})
+// The rectangles of a look that make sense: four numbers in order. Anything else is left out, since a
+// slip in the data of a map must not keep it from opening (tests/test_shores.py finds the slip).
+export const straightOf = look => Array.isArray(look?.straight)
+  ? look.straight.filter(r => Array.isArray(r) && r.length === 4 && r.every(Number.isFinite) && r[0] <= r[2] && r[1] <= r[3]) : []
 
 // All curved layers of a map. Returns fields[layer](i, j) for the cell (i, j).
 export function edges({ W, H, L, rows, member, seed, beach, straight, paved, crust }) {

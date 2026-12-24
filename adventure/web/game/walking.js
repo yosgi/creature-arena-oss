@@ -1,6 +1,7 @@
 // Walking: held keys and the stick become direction messages, sent every 88 ms while moving.
 // Keyboard, controller and touch all end here.
 import * as field from '../field.js'
+import { watchTouch } from '../pad.js'
 import { couchHost, $, pause, ui } from './page.js'
 import { state, me, send } from './session.js'
 
@@ -36,8 +37,8 @@ export function bindStick() {
   }
 }
 // The on-screen stick is only for people who use touch; computers hide it (data-touch in
-// style.css).
-addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.documentElement.dataset.touch = '' }, true)
+// field_hud.css).
+watchTouch()
 $('world').onpointerdown = (e) => {
   if(field.storyActive())return
   if ($('throwBall') && pause.hidden) return field.tap(e)

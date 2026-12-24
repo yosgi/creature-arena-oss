@@ -3,11 +3,13 @@
 import { buildingLights } from '../fx.js'
 import * as gyms from '../gyms.js'
 import * as detail from '../map_detail.js'
-import { interior, gymStands, gymPracticeAreas } from '../places.js'
+import { BRIDGE_LAMPS, interior, gymStands, gymPracticeAreas } from '../places.js'
 import { homeLights, homeRoom } from '../rooms/homes.js'
 import { townRoom } from '../town_rooms.js'
+import * as rooms from '../rooms/rooms.js'
 import { index, art, tile, look } from './catalog.js'
-import { live } from './regions.js'
+import { RAIN } from '../weather.js'
+import { live, loadArea } from './regions.js'
 import { prop } from './props.js'
 import { bakery, idle, idleWork, buildWaterFx, foamStep } from './terrain_chunks.js'
 
@@ -18,7 +20,10 @@ export function show(R) {
   R.chunks=new Map(); R.partial=new Map(); R.props=new Map(); R.asked=new Map()
   R.waterFx=null; R.foamAt=0; R.water=false; R.baking=false; R.idleQueued=false; R.view=null; R.shaken=new Set()
   loadGymScenery(R,index.regionIds?.[z],map.gym,map.rows)
-  R.roomImage=gyms.interior(art,index.regionIds?.[z],map,R) || (indoor?homeRoom(art,index.regionIds?.[z],map)||townRoom(art,index.regionIds?.[z],map)||interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null)
+  // Rooms with a plan of their own (rooms/rooms.js) bring their light with them.
+  const own=indoor && rooms.prepare(index.regionIds?.[z],map)
+  R.room=own ? index.regionIds[z] : null
+  R.roomImage=own || gyms.interior(art,index.regionIds?.[z],map,R) || (indoor?homeRoom(art,index.regionIds?.[z],map)||townRoom(art,index.regionIds?.[z],map)||interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null)
   // The tree and rock sprites (4 of each) are baked one by one when idle, so that none pops in
   // after the fade.
   R.kinds=model?['T','R'].flatMap(k=>[0,1,2,3].map(n=>[k,n])):[]
@@ -28,11 +33,35 @@ export function show(R) {
     R.lights=[[[5,entry-1],90],[stage,116],...checkpoints.map(p=>[p,84])]
       .map(([[x,y],r])=>({x:x*tile+12,y:y*tile+4,r,color:'#fff1bb'}))
   } else {
-    R.lights=homeLights(index.regionIds?.[z])||(map.plan?[]:indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:[...buildingLights(map.buildings,tile),...detail.lights(look(z),map.buildings)])
+    R.lights=homeLights(index.regionIds?.[z])||(map.plan?[]:indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:[...buildingLights(map.buildings,tile),...detail.lights(look(z),map.buildings),...(look(z).decor==='canals'?BRIDGE_LAMPS:[])])
     if(!indoor) detail.prepare(look(z),bakery(),map.buildings)
     const live=indoor?[]:detail.forms(index.regionIds?.[z])
     if(live.length) art.loadWild(live).catch(()=>{})
   }
+}
+// While somebody walks towards a house whose room has a plan of its own, the room is painted a few
+// milliseconds per frame, so that nothing stalls when the door opens.
+const NEAR=130, plans=new Map()
+let asked=0
+export function roomAhead(map,[x,y],minutes,env) {
+  let door=null, least=NEAR
+  for(const g of map.gates) {
+    const d=Math.hypot(g.x*tile+12-x,g.y*tile+12-y)
+    if(d<least && rooms.ours(index.regionIds?.[g.to])) { least=d; door=g }
+  }
+  if(!door) return
+  const id=index.regionIds[door.to], data=plans.get(id)
+  if(data) return rooms.ahead(id,data,{minutes:minutes??720,wet:env.wet||0,snow:!!env.snow})
+  if(performance.now()-asked<1000) return  // offline, ask again a little later
+  asked=performance.now()
+  loadArea(door.to).then(got=>{ if(got.room) plans.set(id,{room:got.room}) }).catch(()=>{})
+}
+// A room entered before it was painted ahead (a load, a friend's door): it is painted in slices while
+// the screen is still dark, instead of in one long frame.
+export const waits=R=>!R.shown && R.indoor && !!R.map.room && rooms.ours(index.regionIds?.[R.z]) && !rooms.painted(index.regionIds[R.z],R.map)
+export function paintSoon(R,s) {
+  R.late=true
+  rooms.ahead(index.regionIds[R.z],R.map,{minutes:s.scene.minutes??720,wet:RAIN[s.scene.trip?.sky]||0},24)
 }
 export function warm(R) {
   if(!R.model) return

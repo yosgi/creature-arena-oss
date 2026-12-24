@@ -68,4 +68,4 @@ export function loadArea(z) {
 // Size of a room in world pixels, [0,0] outdoors or before it is ready. wholeRoom: small enough to
 // be seen whole.
 export function roomSize(z) { const R=regions.get(z); return R?.indoor && R.map ? [R.width,R.height] : [0,0] }
-export function wholeRoom(z) { const [w,h]=roomSize(z); return w>0 && w<=264 && h<=240 }
+export function wholeRoom(z) { const [w,h]=roomSize(z), own=!!regions.get(z)?.map.room; return w>0 && w<=(own?408:264) && h<=(own?288:240) }

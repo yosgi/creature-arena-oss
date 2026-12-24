@@ -6,6 +6,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from rooms.session import Adventure
+
 WEB = Path(__file__).resolve().parents[1] / 'web'
 
 
@@ -55,10 +57,74 @@ class View(unittest.TestCase):
 
     def test_sounds_play_once_and_only_on_one_page(self):
         got = node('''
-          const heard=[], s=(id)=>({scene:{trip:{eggs:{scene:{id:1,sounds:id?[[id,'confirm']]:[]}}}}}), beep=c=>heard.push(c)
+          const heard=[], s=(id,...at)=>({players:(at.length?at:[7,7]).map(region=>({region})),
+            scene:{trip:{eggs:{scene:{id:1,sounds:id?[[id,'confirm']]:[]}}}}}), beep=c=>heard.push(c)
           E.sounds(s(0),0,beep,false);E.sounds(s(2),0,beep,false);E.sounds(s(2),0,beep,false);E.sounds(s(3),1,beep,true)
+          const together=heard.length; E.sounds(s(4,2,7),1,beep,true) // the first seat is on another map
+          console.log(JSON.stringify([together,heard]))''')
+        self.assertEqual([1, ['confirm', 'confirm']], got)
+        got = node('''
+          const s=(id,offline)=>({players:[{region:7,offline},{region:7}],scene:{trip:{eggs:{scene:{id:1,sounds:id?[[id,'confirm']]:[]}}}}})
+          const heard=[]; for(const [id,offline] of [[0,true],[1,true],[2,false]])E.sounds(s(id,offline),1,c=>heard.push(id),true)
           console.log(JSON.stringify(heard))''')
-        self.assertEqual(['confirm'], got)
+        self.assertEqual([1], got)  # while the first one has no connection the second page plays it
+
+    LATE = """
+      let now=100; performance.now=()=>now*1000
+      const cues=n=>[...Array(n)].map((_,i)=>[i+1,'cue'+(i+1)])
+      // A page: heard(n cues of the scene, seconds since the last update, what is different for the
+      // first trainer). Between two updates of the server lies a tenth of a second.
+      const page=(couch,me=0)=>{const got=[]; return (n,after=.1,first={},fx)=>{now+=after; got.length=0
+        const s={players:[{region:7,...first},{region:7}],scene:{trip:{eggs:{scene:n?{id:1,sounds:cues(n)}:null},bond:{fx}}}}
+        E.sounds(s,me,x=>got.push(x),couch); B.sounds(s,me,x=>got.push(x),couch); return got.slice()}}
+    """
+
+    def test_nothing_sounds_again_or_late_after_a_break(self):
+        for couch in ('true', 'false'):
+            for name, away in dict(
+                    battle='', result='', reconnect='', asleep='',  # no update meanwhile
+                    marked="p(2,.1,{onMap:false});p(3,.1,{onMap:false});",
+                    other_map="p(0,.1,{region:3});p(0,.1,{region:3});").items():
+                with self.subTest(name, couch=couch):
+                    got = node(self.LATE+"""
+                      const p=page(%s), before=[p(0),p(1),p(2)]
+                      %s
+                      const back=p(4,%s,{},['five',7]), again=p(4,.1,{},['five',7]), next=p(5), poke=p(5,.1,{},['poke',8])
+                      console.log(JSON.stringify([before,back,again,next,poke]))
+                    """ % (couch, away, '.1' if away else '3'), 'B=world/bond.js')
+                    self.assertEqual([[[], ['cue1'], ['cue2']], [], [], ['cue5'], ['jump']], got)
+
+    def test_the_states_a_sleeping_tab_missed_stay_silent(self):
+        got = node(self.LATE+"""
+          const p=page(false);p(0);p(1)
+          const rush=[p(1,30),...[2,3,4].map(n=>p(n,.003))];console.log(JSON.stringify([rush,p(5),p(6)]))""", 'B=world/bond.js')
+        self.assertEqual([[[]]*4, ['cue5'], ['cue6']], got)
+
+    def test_a_scene_that_begins_while_the_page_runs_is_heard_from_its_first_cue(self):
+        got = node(self.LATE+"const p=page(true);console.log(JSON.stringify([p(0),p(2),p(2)]))", 'B=world/bond.js')
+        self.assertEqual([[], ['cue1', 'cue2'], []], got)
+
+    def test_one_pair_of_speakers_hears_every_cue_once(self):
+        # The first trainer walks in or comes back while the second one watches.
+        got = node("""
+          const P=[E,await import(%s)], all=[]; let now=100; performance.now=()=>now*1000
+          for(let k=0;k<80;k++){now+=.1
+            const on=k<20||k>=50, n=Math.floor(k/9), s={players:[{region:7,onMap:on},{region:7,onMap:true}],scene:{trip:{eggs:{scene:{id:1,sounds:[...Array(n)].map((_,i)=>[i+1,i+1])}}}}}
+            for(const me of [0,1]) if(me||on) P[me].sounds(s,me,x=>all.push(x),true)}
+          console.log(JSON.stringify(all))""" % json.dumps((WEB / 'world/eggs.js').as_uri()+'?second'))
+        self.assertEqual([1, 2, 3, 4, 5, 6, 7, 8], got)
+
+    def test_a_page_knows_whether_the_other_trainer_sees_the_map(self):
+        game = Adventure()
+        game.open_picker()
+        game.choose(0, [0])
+        game.choose(1, [1])
+
+        def seen():
+            return [p['onMap'] for p in game.view(1)['players']]
+        self.assertEqual([True, True], seen())
+        game.field.results[0] = dict(kind='wildResult', result='victory')
+        self.assertEqual([False, True], seen())
 
     def test_poses_of_the_server_are_known(self):
         from stories.eggs import POSES

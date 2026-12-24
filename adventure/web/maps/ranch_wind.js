@@ -7,8 +7,3 @@ export function gust(u, t) {
   const size = .62 + .38 * Math.sin(Math.floor((u - t * SPEED) / SPAN) * 2.4)
   return k > .62 ? Math.sin((k - .62) / .38 * Math.PI) ** 2 * size : 0
 }
-// Where the fronts are now between two world columns.
-export function fronts(from, to, t) {
-  const out = [], first = Math.floor((from - t * SPEED) / SPAN) - 1
-  for (let n = first; ; n++) { const u = (n + .81) * SPAN + t * SPEED; if (u > to + 200) return out; if (u > from - 200) out.push([u, n]) }
-}
