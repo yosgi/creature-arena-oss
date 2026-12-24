@@ -12,6 +12,7 @@
 //   lamps     { kind: [dx, dy, radius, colour] or a list of these }: light at night
 //   ground    { name: (rect, x, y, cell) => draw }: decals, see GROUND in map_detail.js
 //   overRoad  [names]: decals that also cover roads
+//   overWater [names]: decals that are also asked about water, trees and rocks
 //   critters  makers => [creatures that live here], see the makers in map_detail.js
 //   scene     (environment) => draw anything else, every frame
 import evergreenWood from './evergreen_wood.js'
