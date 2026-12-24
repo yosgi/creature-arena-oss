@@ -11,22 +11,46 @@ from math import hypot, sin
 
 from world.zones import HEIGHT, WIDTH
 
-# Lanes trodden into the ground: points and half the width in cells.
+
+
+def curve(points):
+    """A smooth line through points, sampled about three times per cell."""
+    p, out = [points[0], *points, points[-1]], []
+    for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):
+        n = max(2, round(hypot(c[0]-b[0], c[1]-b[1])*3))
+        for i in range(n):
+            t = i/n
+            out.append(tuple(round((2*v+(w-u)*t+(2*u-5*v+4*w-x)*t*t+(3*v-u-3*w+x)*t**3)/2, 2)
+                             for u, v, w, x in zip(a, b, c, d)))
+    return [*out, tuple(points[-1])]
+
+
+# Lanes trodden into the ground: points, and half the width in cells at both ends. In between the
+# width swells and shrinks, see shape(). Carts use the first four and leave ruts.
 LANES = [
-    ([(2, 24), (22, 24)], 1.45),                              # in from the windmill meadow
-    ([(34, 22.6), (39, 20.9), (47, 21), (52, 24), (62, 24)], 1.3),   # on to the lake
-    ([(31, 26), (30.8, 32), (32, 38), (32, 43)], 1.35),       # south, the drove road to the coast
-    ([(31, 21), (31.6, 16), (31.4, 11), (32, 3)], 1.2),       # north to the mine
-    ([(22.6, 22), (23, 18), (23, 12)], 1.2),                  # up to the gym
-    ([(9, 24), (9, 21)], 1.1),                                # wool shed
-    ([(15.5, 21), (15.4, 29), (14, 33)], 1.05),               # the way of the flock
-    ([(32, 13.4), (37, 13.8), (43, 13.4)], .8),               # cheese house
-    ([(38.6, 14), (39, 18), (38, 21)], .75),                  # and down the steps to the road
-    ([(32, 28.5), (38.4, 28.4)], .9),               # herbalist
-    ([(54, 24), (54, 21)], 1),                                # dog house
-    ([(49, 21.6), (50, 16), (52, 12.6)], .7),                   # orchard
-    ([(4, 23), (4.4, 15), (7, 11)], .7),                    # hay meadow
-    ([(33, 38), (35, 39.5), (38, 39.5)], .7),                 # lambs
+    ([(2, 24), (7, 23.7), (11, 24.8), (15.4, 24.7), (19, 23.7), (22, 23.4)], 1.4, 1.4),  # west
+    ([(34, 22.7), (38, 21.2), (42, 20.5), (46, 20.7), (50, 22.8), (54, 24.2), (58, 23.7), (62, 24)], 1.35, 1.35),
+    ([(31, 26), (31, 30), (31.5, 34), (32.7, 38), (32.2, 43)], 1.35, 1.3),  # south, the drove road to the coast
+    ([(31, 21), (31.9, 17), (31.5, 13), (31, 9.5), (32.4, 6), (32, 3)], 1.25, 1.2),  # north to the mine
+    ([(22.6, 22), (23.3, 18.5), (23, 15), (23, 12)], 1.2, 1.2),              # up to the gym
+    ([(9.6, 24), (9, 22.4), (9, 21)], 1.3, .8),                              # wool shed
+    ([(15.5, 21), (15.7, 25), (15.2, 29), (14.8, 32), (13.6, 34)], 1.1, .8),  # the way of the flock
+    ([(32, 14), (35, 13.4), (39, 14), (42, 13.5), (43.4, 13.2)], 1, .7),     # cheese house
+    ([(38.6, 14), (39, 16.4), (38.3, 19), (39, 21)], .75, 1),                # and down the steps to the road
+    ([(32, 28.4), (35, 28.8), (37.6, 28.5)], 1.1, .9),                       # herbalist
+    ([(53.4, 24), (54, 22.6), (54, 21)], 1.3, .8),                           # dog house
+]
+# Where people only walk the grass is just worn; these lines begin where a lane ends and fade out.
+PATHS = [
+    [(33, 38), (36, 39.4), (38.6, 39), (41, 39.6), (43.4, 38), (45, 36.6)], [(37, 39.4), (38.4, 41), (40, 41.4)],
+    [(4.6, 23), (3.8, 19.6), (5.2, 15.6), (7, 11.4), (8.6, 8.8), (12, 7)],
+    [(48.6, 21.6), (50.2, 19), (49.8, 16), (52, 12.6), (55.6, 12.8), (56.6, 9), (56.4, 6.6)],
+    [(13.6, 34), (13, 37.6), (11, 40), (9, 41)], [(23.6, 13.6), (25.6, 14.4), (28.4, 14.2)],
+    [(37.6, 28.6), (40, 28.8), (42, 28.4), (45, 30), (47, 31)], [(12, 25.6), (11.4, 27), (9, 27.8), (7, 28)],
+    [(15.6, 20.6), (16, 19), (17.6, 18)], [(43.4, 13.2), (45, 13.6), (47, 13.2)],
+    [(59.6, 24.8), (58.6, 27.4), (59.6, 31), (58.4, 35.6), (56, 38.4), (54, 40.4)],
+    [(49, 37), (51, 38.8), (54, 40.4)], [(31.6, 35), (33.4, 35.6), (34.4, 36.6)],
+    [(17.4, 26), (18.6, 27.4), (20, 28)],
 ]
 YARD = (28, 24, 7.6, 3.4)  # centre and half axes
 COURT = (23, 11, 3.9, .9)
@@ -40,24 +64,14 @@ TREES = [
     (14, 4), (14, 5), (15, 4), (15, 5), (14, 7), (14, 8), (15, 10), (14, 11), (14, 13), (15, 7),
     (49, 14), (48, 4), (48, 6), (47, 7), (48, 9), (49, 8), (48, 11), (35, 4), (36, 4), (40, 5),
     # between yard and lambs, by the pond and along the southern edge
-    (35, 31), (59, 29), (60, 27), (60, 33), (53, 37), (56, 39), (51, 41), (60, 41), (59, 37),
-    (34, 43), (29, 44), (27, 43), (30, 44), (37, 17), (43, 19), (59, 18), (60, 19), (60, 20), (60, 21),
+    (35, 31), (61, 29), (61, 33), (60, 41), (60, 37),
+    (34, 43), (29, 44), (27, 43), (30, 44), (37, 17), (59, 18), (60, 19), (60, 20), (60, 21),
 ]
 ROCKS = [(28, 4), (29, 3), (35, 5), (34, 3), (29, 5), (30, 3), (36, 6), (16, 9), (61, 22),
          (48, 36), (48, 38)]
 # Tall grass where no scythe and no sheep goes: centre and half axes.
-THICKETS = [(10, 12.5, 3.2, 1.6), (11.5, 5.5, 1.8, 1.8), (45, 6, 2, 1.6), (37, 19, 1.4, 1), (57, 36, 3, 2),
-            (53, 42, 3, 1.4), (58, 26.5, 1.6, 1), (27, 6, 1.4, 1.4), (18, 6, 1.4, 1.6)]
-
-
-def near(x, y, points):
-    """Distance from a cell to a line through points."""
-    best = 99
-    for (a, b), (c, d) in zip(points, points[1:]):
-        k = ((x-a)*(c-a)+(y-b)*(d-b))/((c-a)**2+(d-b)**2)
-        k = max(0, min(1, k))
-        best = min(best, hypot(x-a-(c-a)*k, y-b-(d-b)*k))
-    return best
+THICKETS = [(10, 12.5, 3.2, 1.6), (11.5, 5.5, 1.8, 1.8), (45, 6, 2, 1.6), (37, 19, 1.4, 1), (57.5, 35.6, 2.4, 1.6),
+            (54, 42.4, 3, 1), (56, 27, 1.6, 1), (27, 6, 1.4, 1.4), (18, 6, 1.4, 1.6)]
 
 
 def within(x, y, oval, wobble=0):
@@ -89,9 +103,16 @@ def shape(rows, pave):
                 rows[y][x] = '~'
     for y in range(3, HEIGHT-3):
         for x in range(2, WIDTH-2):
-            if (within(x, y, YARD, .05) or within(x, y, COURT)
-                    or any(near(x, y, line) < half for line, half in LANES)):
+            if within(x, y, YARD, .05) or within(x, y, COURT):
                 rows[y][x] = '='
+    for n, (points, start, end) in enumerate(LANES):
+        line = curve(points)
+        for i, (u, v) in enumerate(line):
+            half = (start+(end-start)*i/len(line))*(1+.13*sin(i*.47+n*2)+.07*sin(i*1.13+n))
+            for y in range(max(3, int(v-2)), min(HEIGHT-3, int(v+3))):
+                for x in range(max(2, int(u-2)), min(WIDTH-2, int(u+3))):
+                    if hypot(x-u, y-v) < half:
+                        rows[y][x] = '='
     # In the south-west the hill drops to the windmill meadow: a view, not ground to walk on.
     for y in range(VIEW[1], VIEW[3]+1):
         rows[y][VIEW[0]:VIEW[2]+1] = '#'*(VIEW[2]-VIEW[0]+1)
@@ -129,7 +150,9 @@ SOLID = {
     'cellar': [(0, 0), (1, 0)], 'hayrack': [(0, 0), (1, 0)], 'appletree': [(0, 0)], 'herbbed': [(0, 0), (1, 0)],
     'herbtable': [(0, 0)], 'leanto': [(0, 0), (1, 0), (2, 0)], 'bottles': [(0, 0)], 'kitetree': [(0, 0)],
     'kennel': [(0, 0)], 'milestone': [(0, 0)], 'trough': [(0, 0), (1, 0)], 'vegetables': [(0, 0), (1, 0)],
-    'willow': [(0, 0)], 'fleeces': [(0, 0), (1, 0)], 'punt': [(0, 0), (1, 0)], 'windpump': [(0, 0)],
+    'willow': [(0, 0)], 'reeds': [(0, 0)], 'sheepwash': [(0, 0), (1, 0), (0, -1), (1, -1)],
+    'clamp': [(0, 0), (1, 0)], 'hurdles': [(0, 0)], 'reedbench': [(0, 0), (1, 0)], 'stook': [(0, 0)],
+    'duckhouse': [(0, 0), (1, 0)], 'fleeces': [(0, 0), (1, 0)], 'punt': [(0, 0), (1, 0)], 'windpump': [(0, 0)],
 }
 SIZE = {'gym_wind': 4, 'ranch_wool': 2, 'ranch_herder': 2, 'ranch_herbs': 2, 'ranch_dog': 2, 'ranch_cheese': 2}
 
@@ -145,17 +168,19 @@ PROPS = [
     *upright('stonewall', 20, 16, 21), ('fieldgate', 17, 21), ('woolheap', 17, 17), ('shearing', 14, 17),
     ('fleeces', 5, 19), ('milestone', 11, 22),
     # ---- The crossing and the long view ----
-    ('linepost', 17, 27, 0), ('linepost', 21, 27, 1), ('woolline', 17, 27), ('loneoak', 7, 34),
+    ('linepost', 17, 27, 0), ('linepost', 21, 27, 1), ('woolline', 17, 27), ('loneoak', 7, 36),
     *wall('stonewall', 5, 7, 29), ('lowrail', 8, 29), *wall('stonewall', 11, 13, 29),
     *wall('stonewall', 17, 19, 29), ('fieldgate', 13, 30, 1),
     # ---- Grazing paddock ----
     *upright('stonewall', 5, 30, 42, True), *wall('stonewall', 5, 18, 43),
     *upright('stonewall', 19, 30, 32, True), *rail(19, 33), *upright('stonewall', 19, 36, 36, True),
-    *upright('stonewall', 19, 41, 43), ('feedpost', 17, 31), ('trough', 7, 41), ('hayrack', 15, 40),
+    *upright('stonewall', 19, 41, 43), ('feedpost', 18, 31), ('trough', 7, 41), ('hayrack', 15, 40),
     # ---- Yard, stable and riding paddock ----
     ('stable', 20, 30), ('yardlamp', 36, 24), ('milkcans', 33, 20), ('haycart', 27, 29),
     ('lowrail', 21, 39), *rail(29, 40),
     ('windbird', 29, 36, 1),
+    # ---- Along the drove road: where the flocks are washed, and the turnips for the winter ----
+    ('sheepwash', 34, 35), ('clamp', 29, 38), ('hurdles', 35, 41),
     # ---- Bees between the herbs and the lambs ----
     ('hive', 37, 31, 0), ('hive', 42, 31, 1),
     # ---- Lambs ----
@@ -164,8 +189,8 @@ PROPS = [
     *upright('wattle', 48, 39, 42),  # rocks and a boulder (field_skills 12) fill the hole
     ('bottles', 45, 35), ('trough', 38, 42), ('leanto', 45, 40),
     # ---- Herb garden and the straw bed of the old sheep ----
-    *wall('wattle', 40, 47, 23), *upright('wattle', 48, 24, 26),
-    ('herbbed', 41, 25, 0), ('herbbed', 44, 25, 1), ('herbtable', 41, 27), ('leanto', 45, 27),
+    *wall('wattle', 40, 45, 23),
+    ('herbbed', 41, 24, 0), ('basket', 43, 24), ('herbbed', 44, 24, 1), ('herbtable', 41, 27), ('leanto', 45, 27),
     # ---- Cheese terrace and mine road ----
     ('windpump', 38, 7), ('trough', 40, 8), ('churn', 46, 12), ('cheeserack', 37, 11), ('milkcans', 38, 10), ('windbird', 34, 12, 3),
     # ---- Hay meadow ----
@@ -178,24 +203,29 @@ PROPS = [
     # ---- Dog house ----
     ('kennel', 58, 20), ('lowrail', 44, 18),
     # ---- Pond and the wet way to the lake ----
-    ('kitetree', 57, 30), ('willow', 50, 27), ('punt', 55, 35),
-    ('reeds', 48, 30, 0), ('reeds', 49, 34, 1), ('reeds', 51, 34, 2), ('reeds', 56, 33, 0), ('reeds', 54, 28, 1),
-    ('reeds', 57, 28, 2), ('reeds', 50, 28, 2), ('reeds', 53, 35, 0), ('reeds', 59, 22, 1), ('reeds', 57, 22, 2),
-    ('reeds', 61, 26, 0), ('reeds', 56, 26, 1), ('reeds', 53, 26, 0), ('reeds', 60, 35, 1), ('reeds', 58, 34, 2),
-    ('reeds', 55, 38, 0), ('reeds', 58, 41, 1), ('reeds', 52, 39, 2),
+    # Whatever is tall grows south of the water, so nobody can stand behind it; 3 and 4 are short.
+    ('kitetree', 57, 30), ('willow', 51, 35), ('punt', 55, 35),
+    ('reeds', 49, 34, 1), ('reeds', 50, 34, 2), ('reeds', 51, 34, 0), ('reeds', 54, 34, 1), ('reeds', 53, 35, 2),
+    ('reeds', 50, 29, 3), ('reeds', 55, 28, 4), ('reeds', 53, 27, 3), ('reeds', 61, 26, 4), ('reeds', 57, 26, 3),
+    ('reeds', 59, 34, 4), ('reeds', 60, 35, 1),
+    # ---- Reed cutting: thatch for every roof of the farm, and a house for the ducks ----
+    ('reedbench', 54, 39), ('stook', 51, 39, 0), ('stook', 52, 41, 1), ('stook', 57, 41, 2), ('stook', 56, 37, 1),
+    ('duckhouse', 58, 39), ('reeds', 60, 43, 0), ('reeds', 59, 42, 2), ('reeds', 61, 40, 1), ('reeds', 49, 42, 3),
 ]
 
 DECALS = [
+    ('fray', 2, 3, 62, 44), *(('footpath', 2, 3, 62, 44, curve(p)[::2]) for p in PATHS),
     ('hillside', 13, 3, 49, 15), ('hillsteps', 22, 15, 24, 15), ('hillsteps', 22, 12, 24, 12),
     ('hillsteps', 38, 15, 39, 15), ('hillramp', 30, 15, 33, 15),
     ('hoofs', 2, 21, 62, 26), ('hoofs', 13, 26, 17, 34), ('hoofs', 29, 28, 34, 43), ('hoofs', 30, 3, 34, 20),
+    *(('ruts', 2, 3, 62, 44, curve(p)[::2]) for p, *_ in LANES[:4]),
     ('cobbles', 21, 21, 35, 27), ('cobbles', 19, 10, 27, 11),
     ('cropped', 6, 30, 18, 42), ('cropped', 14, 16, 19, 21), ('cropped', 37, 34, 48, 42),
     ('strawbed', 14, 16, 19, 21), ('strawbed', 43, 28, 48, 31), ('strawbed', 44, 40, 47, 41), ('strawbed', 20, 31, 26, 32),
     ('swaths', 3, 4, 13, 14), ('tracks', 20, 31, 29, 42),
     ('herbsoil', 41, 24, 46, 26), ('furrows', 53, 8, 59, 12), ('petals', 49, 4, 61, 16),
     ('daisies', 34, 5, 48, 14), ('daisies', 34, 16, 48, 20), ('daisies', 24, 13, 30, 14), ('daisies', 34, 30, 43, 32),
-    ('poolrim', 47, 27, 58, 35, 0), ('marsh', 47, 25, 62, 45), ('valley', *VIEW),
+    ('poolrim', 47, 27, 58, 35, 0), ('marsh', 47, 25, 62, 45), ('stubble', 50, 37, 60, 42), ('valley', *VIEW),
 ]
 
 PLAY = [
@@ -236,4 +266,8 @@ PLAY = [
          turns=('一、二、三。三下！', '扑通。一下。', '一、二、三、四、五！五下！', '两下。鸭子回头看了看。',
                 '七下！！快到对岸了！', '四下，不赖。'),
          pair='两块石片一前一后，跳成了两串圈圈。'),
+    dict(id='ranch_reeds', at=(54, 40), wide=(0, 1), do='build', verb='扎一捆', name='芦苇', top=5,
+         steps=('沙沙沙。第一捆有点松，凑合。', '第二捆。绳子要绕两圈。', '第三捆。里面掉出来一只小青蛙。',
+                '第四捆，扎得像模像样了。', '五捆齐了！够补羊毛棚漏雨的那一角。'),
+         full='今天的芦苇都扎好了。风一吹，沙沙的。'),
 ]

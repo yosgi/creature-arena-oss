@@ -9,7 +9,7 @@ export const COUNT = 11
 const LEAVE = 1020, GAP = 7, OUT = 390, PACE = 13.5  // minutes of the day; pixels per minute
 const DOG_ROW = V(25)
 // Grazing places in the paddock and sleeping places in the fold.
-const GRASS = [[7, 36], [10, 35], [13, 36], [16, 36], [8, 39], [11, 38], [14, 38], [17, 38], [9, 41], [12, 41], [17, 34]]
+const GRASS = [[6, 39.4], [10, 35], [13, 36], [16, 36], [8.6, 39], [11, 38], [14, 38], [17, 38], [9, 41], [12, 41], [17, 34]]
 const BED = [[14, 19], [16, 20], [18, 20], [14.4, 20.6], [15.4, 19.2], [18.4, 19.2], [16.4, 18.4], [17.4, 19.6], [15.2, 17.8], [19, 20.4], [14, 18]]
 const GATE = [[14.6, 32], [15.1, 29], [15.4, 25], [15.5, 22], [15.8, 20.8]]
 const paths = GRASS.map((g, i) => [g, ...GATE, BED[i]].map(([x, y]) => [U(x), V(y)]))
@@ -62,7 +62,7 @@ export default {
       const free = clamp((Math.min(leaves[i] - m, m - 460) / 12)) * (grazing ? 1 : 0)
       if (grazing) { u += q.x * free; v += q.y * free; dx = q.dx; dy = q.dy; walk = q.walk && free > .5 }
       // In the rain they stand together under the oak.
-      if (grazing && o.wet) { const a = i * 2.4, k = soft(o.wet), x = U(7.7) + Math.cos(a) * (20 + i * 3.2), y = V(34.7) + Math.sin(a) * (7 + i * 1.3); if (k < 1) { dx = x - u; dy = y - v; walk = true } else walk = false; u = mix(u, x, k); v = mix(v, y, k) }
+      if (grazing && o.wet) { const a = i * 2.4, k = soft(o.wet), x = U(7.7) + Math.cos(a) * (20 + i * 3.2), y = V(36.7) + Math.sin(a) * (7 + i * 1.3); if (k < 1) { dx = x - u; dy = y - v; walk = true } else walk = false; u = mix(u, x, k); v = mix(v, y, k) }
       // The bucket rattles: all of them come running, and go back when it is empty.
       if (grazing && call < 34) {
         const a = 1 + i * .39, x = U(16.2) - Math.sin(a * .8) * (26 + i % 3 * 15) , y = V(33.2) + (i - 4) * 9 * .8 + (i % 3) * 8, far = Math.hypot(x - u, y - v), come = clamp((call - .25 - i * .06) * 135 / far), back = clamp((call - 16 - i * .5) * 38 / far), k = soft(come) * (1 - soft(back))

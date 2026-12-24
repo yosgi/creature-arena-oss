@@ -59,6 +59,21 @@ class Layout(unittest.TestCase):
         for y in range(20, 34):
             self.assertIn(rows[y][15], '.=,', y)
 
+    def test_nothing_tall_covers_the_wall_and_the_gate_at_the_crossing_or_the_road_east(self):
+        """How far a picture reaches up is the fourth number of its row in ranch_things.js."""
+        up = node(f'''
+          import props from {json.dumps((WEB / 'maps/ranch_things.js').as_uri())}
+          console.log(JSON.stringify(Object.fromEntries(Object.entries(props).map(([k, p]) => [k, p[3]]))))''')
+        rows = MAPS[RANCH]['rows']
+        for kind, x, y, *_ in D.PROPS['ranch']:
+            top = (y*24+21-up.get(kind, 0))/24
+            if kind == 'loneoak':
+                self.assertGreater(top, 29.9)
+            if kind == 'willow':
+                self.assertTrue(all(c == '~' for c in rows[32][x-2:x+3]))
+            if kind == 'willow' or kind == 'reeds' and x > 48:
+                self.assertGreater(y*24+21-(up[kind] if kind == 'willow' else 44), 24.5*24, (kind, x, y))
+
     def test_the_gym_stands_on_the_hill_above_the_yard(self):
         door = next(b for b in MAPS[RANCH]['buildings'] if b[2] == 'gym_wind')
         self.assertEqual((23, 10), tuple(door[:2]))

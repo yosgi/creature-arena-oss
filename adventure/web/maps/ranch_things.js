@@ -173,8 +173,32 @@ const props = {
   vegetables: [60, 38, 18, 30, (p, v) => { for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) { const x = -6 + i * 12, y = -13 + r * 11; if (v) { p.ball(x, y, 6, 5, '#e58a2e'); p.line(x, y - 4, x, y + 4, '#e58a2e', 1); p.fill(x - 1, y - 7, 2, 3, LEAF, 2); p.leaves([[x + 5, y - 3, 3]], LEAF, i + r * 5) } else { p.leaves([[x - 3, y, 4.4], [x + 3, y, 4.4], [x, y - 3, 4.6]], '#7fbf7a', i + r * 7 + 2); p.ball(x, y - 1, 3, 2.6, '#cfe8a8') } } p.edge() }],
   willow: [110, 116, 54, 106, p => { const bark = '#86705a'; for (let y = 0; y <= 50; y++) { const q = 8 - y * .06 + (y < 6 ? (6 - y) * .8 : 0); for (let x = -q; x <= q; x++) this_set(p, x + y * .06, -y, K(bark), (x < -q * .3 ? 4 : x < q * .3 ? 3 : 1.8) - (h2(Math.round(x), y >> 2, 6) < .3 ? 1 : 0)) } p.edge(); p.leaves([[2, -74, 24], [-18, -66, 18], [24, -68, 18]], '#74a648', 71)
     for (let i = 0; i < 26; i++) { const x = -40 + i * 3.4, top = -74 + ((x - 3) / 40) ** 2 * 18, len = 34 + h2(i, 1, 5) * 24; for (let j = 0; j < len; j++) { const y = top + j, k = x + Math.sin(j * .08 + i) * 2; p.set(k, y, K('#8bb85a')[clamp(4 - Math.floor(j / 18) + (i % 3 ? 0 : -1), 1, 5)]); if ((j + i) % 4 < 2) p.set(k + 1, y, K('#8bb85a')[3]) } } p.edge(.5).shadow(3, 1, 36, 8) }],
-  reeds: [44, 62, 20, 54, (p, v) => { for (let i = 0; i < 17; i++) { const x = -15 + i * 2 + h2(i, v, 2) * 2, h = 18 + h2(i, v, 3) * 22, lean = 3 + h2(i, v, 4) * 7; for (let j = 0; j < h; j++) p.set(x + lean * (j / h) ** 2, -j + h2(i, v, 5) * 5, K('#7f9f52')[clamp(1 + Math.floor(j / h * 3.4) + (i & 1), 0, 5)]); if (i % 4 === 1) { const a = x + lean, b = -h + h2(i, v, 5) * 5; p.post(Math.round(a - 1), Math.round(b - 7), 3, 8, '#8a5a3a', 0); p.fill(a, b - 10, 1, 3, '#b9a06a', 4) } } p.edge(.5) }],
+  // 3 and 4 have been cut and come up again.
+  reeds: [44, 62, 20, 54, (p, v) => { for (let i = 0; i < 17; i++) { const x = -15 + i * 2 + h2(i, v, 2) * 2, h = (18 + h2(i, v, 3) * 22) * (v > 2 ? .5 : 1), lean = 3 + h2(i, v, 4) * 7; for (let j = 0; j < h; j++) p.set(x + lean * (j / h) ** 2, -j + h2(i, v, 5) * 5, K('#7f9f52')[clamp(1 + Math.floor(j / h * 3.4) + (i & 1), 0, 5)]); if (i % 4 === 1) { const a = x + lean, b = -h + h2(i, v, 5) * 5; p.post(Math.round(a - 1), Math.round(b - 7), 3, 8, '#8a5a3a', 0); p.fill(a, b - 10, 1, 3, '#b9a06a', 4) } } p.edge(.5) }],
   punt: [70, 34, 18, 24, p => { for (let y = -14; y <= 2; y++) for (let x = -14; x <= 44; x++) { const u = (x - 15) / 30; if (Math.abs(u) > 1 || y < -12 - Math.abs(u) ** 6 * 3 || y > 2 - Math.abs(u) ** 4 * 8) continue; this_set(p, x, y, K('#8a6a4c'), y < -9 ? 4.4 : y < -6 ? 1 : 3 - (y + 6) * .12 + (h2(x >> 3, y >> 2, 3) - .5)) } p.plank(8, -10, 8, 3, WOOD, 4); p.line(-4, -12, 38, -18, WOOD, 4, 2); p.edge().shadow(15, 2, 32, 4) }],
+  // A pool with a ramp on both sides: the sheep swim through before they are shorn.
+  sheepwash: [84, 72, 24, 60, p => {
+    stones(p, -16, -46, 57, 52, FIELD, 7, null, 7); for (let y = -46; y < 6; y++) for (let x = -16; x < 41; x++) { const e = (Math.abs(x - 12) / 29) ** 5 + (Math.abs(y + 20) / 27) ** 5; if (e > 1) p.cut(x, y) }
+    for (let y = -39; y < -1; y++) for (let x = -9; x < 34; x++) { const e = (Math.abs(x - 12) / 22) ** 4 + (Math.abs(y + 20) / 19) ** 4; if (e > 1) continue; const d = y + 39; p.set(x, y, K('#5aa0be')[e > .8 || d < 5 ? 1 : clamp(3 + (h2(x >> 3, y >> 1, 4) - .5) * 2, 2, 5) | 0]) }
+    for (let i = 0; i < 4; i++) p.plank(-15 + i * 4, -28 + i, 4, 16 - i * 2, FIELD, 4 - (i >> 1))
+    for (const [x, y] of [[-15, -44], [38, -44], [38, 0]]) p.post(x, y - 13, 4, 14, WOOD, .2)
+    p.line(-13, -53, 39, -53, WOOD, 4, 2); p.line(39, -53, 39, -10, WOOD, 3, 2)
+    p.line(24, -52, 30, -12, WOOD, 4, 2); p.line(30, -12, 34, -15, WOOD, 3, 2); tuft(p, -14, 5, 2); tuft(p, 30, 6, 2); p.edge()
+  }],
+  // Turnips for the winter under straw and earth, one end open.
+  clamp: [78, 48, 26, 40, p => {
+    heap(p, -18, 44, 30, 23); for (let x = -18; x < 30; x++) { const u = (x - 13) / 31, top = -26 * Math.sqrt(1 - u * u); for (let y = Math.round(top) + 5; y < 1; y++) if (h2(x >> 1, y >> 1, 9) < .8) this_set(p, x, y, K('#8a6446'), 3.6 - u - (y - top) / 30 + (h2(x >> 2, y >> 1, 3) - .5) * 1.4) }
+    for (const [x, y] of [[-10, -6], [2, -9], [14, -5]]) tuft(p, x, y, 2)
+    for (const [x, y] of [[31, -4], [38, -3], [45, -1], [34, -10], [41, -9], [36, -15], [28, -1]]) { p.ball(x, y - 2, 4, 3.6, '#f1e4d6'); p.ball(x, y - 4, 3.4, 2, '#a86a9c'); p.line(x, y - 6, x - 1, y - 9, LEAF, 4) }
+    p.line(20, 2, 22, -30, WOOD, 4, 2); p.fill(17, -2, 6, 6, IRON, 3); p.edge().shadow(13, 1, 34, 6)
+  }],
+  hurdles: [44, 54, 20, 46, p => { for (let k = 0; k < 3; k++) { const a = -14 + k * 5; for (let y = -34 + k * 2; y < 0; y++) for (let x = 0; x < 20; x++) p.set(a + x + Math.round(y * -.12), y, K('#a97c50')[clamp(3 - k * .2 + ((x >> 2) + (y >> 2) & 1 ? .9 : -.6), 0, 5) | 0]); for (const x of [0, 10, 19]) p.post(a + x, -36 + k * 2, 2, 37 - k * 2, WOOD, .1) } p.edge().shadow(2, 1, 17, 4) }],
+  // Sheaves of cut reed leaning together to dry.
+  stook: [48, 60, 23, 52, (p, v) => { for (const [x, l] of [[-13, 9], [13, -9], [-5, 3], [6, -3]]) for (let i = -5; i < 6; i++) p.line(x + i, 0, x + l + i * .35 + (i > 0 ? 2 : -2), -34 - h2(i, v, 3) * 8, i % 3 ? '#cdb964' : '#a8954e', 3 + (i & 1), 2); for (const x of [-9, 8, 0]) p.fill(x - 5, -21, 10, 2, '#7a5a3c', 3); for (let i = 0; i < 5; i++) p.ball(-9 + i * 4.6, -39 - h2(i, v, 6) * 6, 1.4, 3, '#8a5a3a'); p.edge().shadow(1, 1, 19, 5) }],
+  // Where the reeds are combed and tied: a trestle, a heap of loose stalks, sickle and twine.
+  reedbench: [72, 48, 22, 38, p => { for (const x of [-12, 34]) { p.line(x - 3, 1, x + 1, -16, WOOD, 3, 2); p.line(x + 5, 1, x + 1, -16, WOOD, 2, 2) } p.plank(-16, -18, 58, 4, WOOD, 4); for (let i = 0; i < 26; i++) p.line(-13 + h2(i, 1, 2) * 8, -19 - i * .4, 22 + h2(i, 2, 2) * 14, -20 - i * .34, i % 3 ? '#cdb964' : '#8f9f52', 3 + (i & 1)); p.ball(36, -20, 3, 2.4, TAN); p.line(-14, -6, -8, -12, IRON, 5, 2); p.line(-8, -12, -3, -9, IRON, 4, 2); p.edge().shadow(12, 1, 29, 5) }],
+  // A thatched house on short legs with a plank for the ducks.
+  duckhouse: [80, 64, 22, 54, p => { for (const x of [-8, 28]) p.post(x, -8, 3, 9, DARK, .2); boards(p, -11, -28, 46, 21, '#7f9fb0', { size: 6, seed: 8 }); p.ball(3, -13, 7, 9, '#33252a', { flat: 1, lo: 0 }); p.fill(-4, -10, 14, 4, '#33252a', 1); p.fill(20, -22, 9, 8, CREAM, 4); p.fill(22, -20, 5, 4, '#33252a', 1); p.edge(); thatch(p, -46, -26, y => [2 - (y + 46) * .95, 22 + (y + 46) * .95], STRAW, { seed: 5, course: 8, bow: 1 }); for (let i = 0; i < 9; i++) p.plank(-1 - i * 2, -8 + i, 9, 1, i & 1 ? WOOD : TAN, 4); p.edge().shadow(12, 1, 27, 5) }],
   // The everyday things that people of the ranch talk about. They are places in stories, so
   // life.js decides when and where; see farm() there.
   farmwell: [70, 86, 34, 76, p => {
@@ -211,4 +235,4 @@ const props = {
   }],
 }
 export default props
-export const tall = { loneoak: [70, 140], stable: [72, 96], kitetree: [36, 92], willow: [42, 92], windpump: [22, 110], appletree: [28, 70], haycart: [44, 56], hayrack: [26, 50], leanto: [40, 50], windharp: [30, 56] }
+export const tall = { loneoak: [70, 140], stable: [72, 96], kitetree: [36, 92], willow: [42, 92], reeds: [16, 40], stook: [18, 40], duckhouse: [28, 46], sheepwash: [30, 50], windpump: [22, 110], appletree: [28, 70], haycart: [44, 56], hayrack: [26, 50], leanto: [40, 50], windharp: [30, 56] }

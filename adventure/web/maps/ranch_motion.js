@@ -89,7 +89,17 @@ export const live = {
   },
   hayrack({ art, t }, u, v) { const blow = gust(u, t); for (let i = 0; i < 5; i++) art.line(u - 6 + i * 9, v - 10 - i % 3 * 9, u - 3 + i * 9 + blow * 6 + Math.sin(t * 5 + i) * blow * 2, v - 12 - i % 3 * 9, '#f0d67c', 1) },
   willow({ art, t }, u, v) { for (let i = 0; i < 15; i++) { const x = u - 34 + i * 5, blow = gust(x, t), top = v - 58 + Math.abs(i - 7) * 2; let a = x, b = top; for (let j = 0; j < 8; j++) { const p = a + blow * j * .8 + Math.sin(t * 2 - j * .5 + i) * .6, q = b + 5; art.line(a, b, p, q, i % 3 ? '#a4cc6a' : '#6f9f4a', 1.4); a = p; b = q } } },
-  reeds({ art, t }, u, v, o, k) { for (let i = 0; i < 7; i++) { const x = u - 12 + i * 5, blow = gust(x, t), h = 26 + h2(i, k, 7) * 14, dx = 3 + blow * 14 + Math.sin(t * 2.2 + i) * (1 + blow * 2); art.line(x, v, x + dx * .3, v - h * .55, '#6f8f48', 2); art.line(x + dx * .3, v - h * .55, x + dx, v - h * (1 - blow * .12), '#b3c776', 1.4) } },
+  reeds({ art, t }, u, v, o, k) { if (k > 2) return; for (let i = 0; i < 7; i++) { const x = u - 12 + i * 5, blow = gust(x, t), h = 26 + h2(i, k, 7) * 14, dx = 3 + blow * 14 + Math.sin(t * 2.2 + i) * (1 + blow * 2); art.line(x, v, x + dx * .3, v - h * .55, '#6f8f48', 2); art.line(x + dx * .3, v - h * .55, x + dx, v - h * (1 - blow * .12), '#b3c776', 1.4) } },
+  sheepwash({ art, t }, u, v) {
+    for (let i = 0; i < 2; i++) { const k = (t * .35 + i / 2) % 1; art.oval(u + 14 + i * 6, v - 17 - i * 8, 3 + k * 13, 1.5 + k * 6, '#dff4f8' + alpha((1 - k) * .45)) }
+    const s = Math.sin(t * .8); art.rect(u + 8 + s * 5, v - 24, 9, 1, '#e8fbff'); art.oval(u + 21 + s * 2, v - 11, 3, 2, '#fffaf0cc')
+  },
+  // The sheaves tied today stand in front of the trestle.
+  reedbench({ art, t, row }, u, v) {
+    const n = row('ranch_reeds')?.n || 0, last = row('ranch_reeds')?.ago ?? 99
+    for (let i = 0; i < n; i++) { const x = u + 44 + i * 7, y = v - 1 + (i & 1) * 4, pop = i === n - 1 ? Math.max(0, .4 - last) * 18 : 0; for (let j = -2; j < 3; j++) art.line(x + j, y - pop, x + j * 1.7 + 2, y - 23 - pop - (j & 1) * 3, j & 1 ? '#a8954e' : '#dcca80', 1.8); art.rect(x - 2, y - 12 - pop, 6, 2, '#7a5a3c') }
+    if (last < 1.2) for (let i = 0; i < 8; i++) { const k = clamp(last - i * .04); art.rect(u + 12 + (h2(i, 7) - .5) * 60 * k, v - 22 - Math.sin(k * Math.PI) * 18 + k * 14, 4, 1, '#dcca80' + alpha(1.3 - k)) }
+  },
   // The branch that keeps kites also has old tails from other years.
   kitetree({ art, t }, u, v) { ;[[-24, -48, '#e4574a'], [22, -56, '#f2bf45']].forEach(([x, y, hue], n) => { let a = u + x, b = v + y; for (let i = 0; i < 7; i++) { const blow = gust(a, t), k = .15 + blow * 1.2 + Math.sin(t * 4 - i * .8 + n) * .2, p = a + Math.sin(k) * 3.4, q = b + Math.cos(k) * 3.4; art.line(a, b, p, q, i % 2 ? '#fff1d0' : hue, 2); a = p; b = q } }) },
   punt({ art, t }, u, v) { const k = (t * .4) % 1; art.oval(u + 15, v + 3, 32 + k * 5, 4 + k * 2, '#dff4f8' + alpha(.25 * (1 - k))) },
@@ -148,7 +158,22 @@ function valley(E) {
   }])
 }
 const fireflies = E => { const { art, t, dark, objects, view: { x, w }, wet = 0 } = E; if (dark < .5 || wet > .3 || x + w < 46 * T) return; objects.push([8e3, () => { for (let i = 0; i < 14; i++) { const u = U(48 + h2(i, 1, 9) * 13) + Math.sin(t * .5 + i * 2) * 20, v = V(27 + h2(i, 2, 9) * 14) + Math.sin(t * .8 + i) * 11, k = Math.max(0, Math.sin(t * 1.6 + i * 1.9)); if (k > .1) { art.rect(u, v, 2, 2, '#f4ff9a' + alpha(k)); art.glow(u, v, 5 + k * 4, '#dcff7a' + alpha(k * .5)) } } }]) }
-export const scene = E => { valley(E); wind(E); stones(E); fireflies(E) }
+// When it rains the ruts fill up; the water stays a while and shows rings.
+const pools = new Map()
+function puddles(E) {
+  const { art, look, rows, view: { x, y, w, h }, t, objects, wet = 0 } = E
+  if (wet < .05) return
+  if (!pools.has(look)) { const list = []; (look.decals || []).filter(d => d[0] === 'ruts').forEach((d, n) => d[5].forEach(([a, b], i, all) => { const q = all[i + 1]; if (!q || (i * 7 + n) % 5) return; const l = Math.hypot(q[0] - a, q[1] - b) || 1, s = i & 1 ? .5 : -.5, u = (a + .5 - (q[1] - b) / l * s) * T, v = (b + .5 + (q[0] - a) / l * s) * T; if (rows[v / T | 0]?.[u / T | 0] === '=') list.push([u, v, 8 + h2(i, n, 3) * 9, 3 + h2(i, n, 4) * 2]) })); pools.set(look, list) }
+  objects.push([-2, () => {
+    for (const [u, v, a, b] of pools.get(look)) {
+      if (u < x - 30 || u > x + w + 30 || v < y - 20 || v > y + h + 20) continue
+      const k = clamp(wet * 1.4), A = a * (.5 + k * .5)
+      art.oval(u, v, A + 1.5, b + 1, '#8f6c48' + alpha(k * .8)); art.oval(u + a * .5, v + 1.5, A * .6 + 1, b * .8, '#8f6c48' + alpha(k * .8)); art.oval(u, v, A, b, '#7fa9b8' + alpha(k * .9)); art.oval(u + a * .5, v + 1.5, A * .6, b * .7, '#7fa9b8' + alpha(k * .9)); art.rect(u - A * .5, v - 1, A * .7, 1, '#dff2f6' + alpha(k * .8))
+      const s = (t * .9 + u * .37) % 1; art.oval(u + 3, v, 1 + s * A * .7, .6 + s * b * .7, '#e8f8fc' + alpha((1 - s) * .6 * k))
+    }
+  }])
+}
+export const scene = E => { valley(E); puddles(E); wind(E); stones(E); fireflies(E) }
 
 // ---- Creatures ----
 // A Hoppip family that never lands for long: the gusts take it across the whole farm.
@@ -163,7 +188,7 @@ export const critters = ({ family, still, flock: birds }) => [
   // Ducks: by day one file from the well to the pond side of the yard, at night on the water.
   only(E => !(E.wet > .3), family('psyduck', [[26, 26.4], [31, 25.6], [33, 23.6], [28, 22.6]], [.6, .42, .4, .38], { speed: 13, gap: 15 })),
   still('farfetchd', 52, 31, { bob: 1, scale: .7 }), still('poliwag', 54, 32, { bob: 1.2, scale: .5 }), still('golduck', 50.6, 32.6, { bob: .8, scale: .66 }),
-  still('wooper', 57, 37.4, { scale: .56 }), still('wooper', 58, 38, { scale: .44, face: 6 }),
+  still('wooper', 58.4, 36.4, { scale: .56 }), still('wooper', 59.4, 37, { scale: .44, face: 6 }), still('psyduck', 56.8, 40.4, { scale: .5, face: 7 }), still('psyduck', 57.4, 40.9, { scale: .36, face: 6 }),
   still('teddiursa', 51.2, 13.2, { scale: .62, face: 2 }), family('sentret', [[7, 10], [10, 7.4], [6, 5]], [.56, .42, .4], { speed: 20 }),
   still('kangaskhan', 46, 9, { scale: .95 }), family('ledyba', [[53, 9.6], [58, 12.6]], [.42, .38], { speed: 12 }),
   still('meowth', 40, 19, { scale: .6, face: 1 }), still('igglybuff', 6, 21, { scale: .5 }), birds('pidgey', 24, 17, 4),

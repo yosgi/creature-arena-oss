@@ -266,3 +266,35 @@ msgstr "Four. Not bad."
 #: server/world/maps/ranch.py
 msgid "两块石片一前一后，跳成了两串圈圈。"
 msgstr "Two stones, one after the other, leave two chains of rings."
+
+#: server/world/maps/ranch.py
+msgid "扎一捆"
+msgstr "Tie a sheaf"
+
+#: server/world/maps/ranch.py
+msgid "芦苇"
+msgstr "Reeds"
+
+#: server/world/maps/ranch.py
+msgid "沙沙沙。第一捆有点松，凑合。"
+msgstr "Swish, swish. The first one is a bit loose. It will do."
+
+#: server/world/maps/ranch.py
+msgid "第二捆。绳子要绕两圈。"
+msgstr "Number two. The twine goes round twice."
+
+#: server/world/maps/ranch.py
+msgid "第三捆。里面掉出来一只小青蛙。"
+msgstr "Number three. A tiny frog drops out."
+
+#: server/world/maps/ranch.py
+msgid "第四捆，扎得像模像样了。"
+msgstr "Number four. That looks like a real one."
+
+#: server/world/maps/ranch.py
+msgid "五捆齐了！够补羊毛棚漏雨的那一角。"
+msgstr "All five! Enough to mend the leaky corner of the wool shed."
+
+#: server/world/maps/ranch.py
+msgid "今天的芦苇都扎好了。风一吹，沙沙的。"
+msgstr "All of today’s reeds are tied. They rustle in the wind."

@@ -7,8 +7,58 @@ const seg = (px, py, [ax, ay], [bx, by]) => { const k = Math.max(0, Math.min(1, 
 // Round the riding paddock and through the gap in the rail to the pasture.
 const COURSE = [[25, 33], [19, 34.4], [12.5, 34.6], [11, 36.5], [16, 38.6], [23, 41], [27, 38], [25, 33]]
 
-export const overRoad = ['hoofs', 'cobbles', 'hillsteps', 'hillramp', 'strawbed']
+export const overRoad = ['hoofs', 'ruts', 'cobbles', 'hillsteps', 'hillramp', 'strawbed']
+// The part of a long line that can touch this cell, with its share of the length.
+const nearby = (q, reach) => { const list = []; q.v.forEach((p, i) => { if (i && Math.abs(p[0] - q.x - .5) < reach && Math.abs(p[1] - q.y - .5) < reach) list.push(i) }); return list }
+
 export default {
+  // Lanes do not stop at a kerb: crumbs of earth and bald spots thin out into the grass.
+  fray(r, x, y, q) {
+    if (!'.,#'.includes(q.rows[q.y][q.x])) return
+    const lanes = []
+    for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) if (q.rows[q.y + j]?.[q.x + i] === '=') lanes.push([i * 24, j * 24])
+    if (!lanes.length) return
+    for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) {
+      const d = Math.min(...lanes.map(([a, b]) => Math.hypot(Math.max(a - i, 0, i - a - 22), Math.max(b - j, 0, j - b - 22))))
+      const X = q.x * 12 + i / 2, Y = q.y * 12 + j / 2, blot = h2(X >> 2, Y >> 1, 21) * .6 + h2(X, Y, 22) * .4
+      if (blot > .3 + d / 26) r(x + i, y + j, 2, 2, blot > .62 ? '#d9b888' : '#c7ab72cc')
+    }
+  },
+  // A path nobody laid: worn by the same feet every day, narrower and fainter to its end.
+  footpath(r, x, y, q) {
+    if (!'.,'.includes(q.rows[q.y][q.x])) return
+    const near = nearby(q, 1.9)
+    if (!near.length) return
+    for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) {
+      const X = q.x + i / 24, Y = q.y + j / 24
+      let d = 9, k = 0
+      for (const n of near) { const e = seg(X - .5, Y - .5, q.v[n - 1], q.v[n]); if (e < d) { d = e; k = n / q.v.length } }
+      const wide = .56 - k * .34, a = h2(q.x * 12 + i / 2, q.y * 12 + j / 2, 24)
+      if (d < wide * (.55 + a * .75)) r(x + i, y + j, 2, 2, (a < .35 ? '#c9a873' : a < .75 ? '#d6b583' : '#b8b06c') + (d < wide * .5 ? 'dd' : '99'))
+    }
+  },
+  // Two wheel ruts that wander a little apart from the middle of the lane.
+  ruts(r, x, y, q) {
+    if (q.rows[q.y][q.x] !== '=') return
+    const near = nearby(q, 2.2)
+    if (!near.length) return
+    for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) {
+      const X = q.x + i / 24 - .5, Y = q.y + j / 24 - .5
+      let d = 9
+      for (const n of near) d = Math.min(d, seg(X, Y, q.v[n - 1], q.v[n]))
+      if (Math.min(Math.hypot(X - q.v[0][0], Y - q.v[0][1]), Math.hypot(X - q.v.at(-1)[0], Y - q.v.at(-1)[1])) < .7) continue
+      const off = d - .5 - Math.sin((X + Y) * .9) * .05
+      if (h2(q.x * 3 + (i >> 3), q.y * 3 + (j >> 3), 25) < .16) continue
+      if (Math.abs(off) < .075) r(x + i, y + j, 2, 2, off < 0 ? '#a57c50aa' : '#b88d5caa')
+      else if (off > 0 && off < .15) r(x + i, y + j, 2, 2, '#ecd2a0aa')
+    }
+  },
+  // What is left where reeds were cut: rows of pale stumps, and trodden stalks.
+  stubble(r, x, y, q) {
+    if (!'.,'.includes(q.rows[q.y][q.x])) return
+    for (let k = 0; k < 9; k++) if (q.n(k + 50) < q.k * .9) { const a = x + 1 + (k % 3) * 8 + q.n(k) * 4, b = y + 6 + (k / 3 | 0) * 8 + q.n(k + 10) * 2; r(a, b - 3, 1, 4, '#b9a860'); r(a + 2, b - 4, 1, 5, '#d8c67c'); r(a + 2, b - 4, 1, 1, '#f3e7ae') }
+    if (q.n(30) < q.k * .5) { const a = x + q.n(31) * 14, b = y + 4 + q.n(32) * 16; r(a, b, 9, 1, '#d8c67c'); r(a + 2, b + 1, 7, 1, '#a8954e') }
+  },
   // Pairs of small crescents, a wheel rut, a pebble: only where people and animals walk.
   hoofs(r, x, y, q) {
     if (q.rows[q.y][q.x] !== '=') return

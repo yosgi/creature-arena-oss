@@ -9,7 +9,7 @@ SPOTS = {
 }
 # Where to stand for each small thing, see PLAY in server/world/maps/ranch.py.
 PLAY = {'wall': (12, 28), 'view': (7, 28), 'wool': (17, 18), 'line': (19, 28), 'bucket': (17, 32), 'harp': (27, 14),
-        'churn': (46, 13), 'cheese': (43, 16), 'herbs': (41, 28), 'bottle': (45, 36), 'stones': (47, 31)}
+        'churn': (46, 13), 'cheese': (43, 16), 'herbs': (41, 28), 'bottle': (45, 36), 'stones': (47, 31), 'reeds': (54, 40)}
 
 
 def spot(x, y, hour=10, rain=False):
