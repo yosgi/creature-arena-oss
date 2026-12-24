@@ -20,22 +20,23 @@ import { hash3 } from './grain.js'
 const T = 24, N = T * T
 // Water steps onto land by at most `over` pixels and leaves at most `into` pixels of its own cells
 // to the bank; the same for the other layers. inset moves the whole line inwards, wide and fine
-// are the two sizes of wobble, blur the width of the bell curve.
+// are the two sizes of wobble, blur the width of the bell curve, thin the weight of strips one
+// cell wide (brooks keep their width, so that the foam of both banks leaves water between).
 export const KIND = {
-  water: { over: 4, into: 8, inset: 3, wide: 2.4, fine: 1.2, blur: 14 },
-  deep: { over: 12, into: 8, inset: 0, wide: 5, fine: 2, blur: 20 },
-  sand: { over: 9, into: 9, inset: 0, wide: 4, fine: 1.5, blur: 16 },
-  road: { over: 8, into: 9, inset: 1.5, wide: 1.6, fine: 1.1, blur: 15 },
+  water: { over: 4, into: 8, inset: 3, wide: 2.4, fine: 1.2, blur: 14, thin: 1.5 },
+  deep: { over: 12, into: 8, inset: 0, wide: 5, fine: 2, blur: 20, thin: 1.22 },
+  sand: { over: 9, into: 9, inset: 0, wide: 4, fine: 1.5, blur: 16, thin: 1.22 },
+  road: { over: 8, into: 9, inset: 1.5, wide: 1.6, fine: 1.1, blur: 15, thin: 1.22 },
   // Laid stone keeps closer to its plan.
-  paving: { over: 6, into: 6, inset: 1.5, wide: .8, fine: .7, blur: 11 },
-  forest: { over: 9, into: 9, inset: 2, wide: 4, fine: 2, blur: 15 },
+  paving: { over: 6, into: 6, inset: 1.5, wide: .8, fine: .7, blur: 11, thin: 1.22 },
+  forest: { over: 9, into: 9, inset: 2, wide: 4, fine: 2, blur: 15, thin: 1.22 },
 }
 export const FULL_FIELD = new Float32Array(N).fill(99)
 // Beyond this a pixel has no edge near it.
 const FAR = 24
 // Strips one tile wide would nearly vanish when blurred, and single cells entirely, so both count
 // for more.
-const THIN = 1.22, LONE = 2.3
+const LONE = 2.3
 
 // Weight of the cell `d` columns away for the pixel p of a cell: 5 x 24 numbers per blur.
 const bells = new Map()
@@ -88,7 +89,7 @@ const smax = (a, b) => { const h = 3 - Math.abs(a - b); return (a > b ? a : b) +
 // The fields of one layer. member holds 1 for cells of the layer; loose marks cells that belong to
 // it although nothing of it may show at their edge (bridges).
 function layerEdges({ W, H, member, loose, kind, seed, straight = [] }) {
-  const { over, into, inset, wide, fine, blur } = KIND[kind]
+  const { over, into, inset, wide, fine, blur, thin } = KIND[kind]
   const at = (x, y) => (y < 0 ? 0 : y >= H ? H - 1 : y) * W + (x < 0 ? 0 : x >= W ? W - 1 : x)
   // Weight of a cell in the blur, worked out when first asked. Thin: in no 2x2 block of its kind.
   const value = new Float32Array(W * H)
@@ -99,7 +100,7 @@ function layerEdges({ W, H, member, loose, kind, seed, straight = [] }) {
     const m = member[c], same = (i, j) => member[at(x + i, y + j)] === m
     const n = same(0, -1), e = same(1, 0), s = same(0, 1), w = same(-1, 0)
     const block = n && e && same(1, -1) || e && s && same(1, 1) || s && w && same(-1, 1) || w && n && same(-1, -1)
-    return value[c] = (m ? 1 : -1) * (block ? 1 : n || e || s || w ? THIN : LONE)
+    return value[c] = (m ? 1 : -1) * (block ? 1 : n || e || s || w ? thin : LONE)
   }
   const weights = bell(blur), near = new Float32Array(25), rows = new Float32Array(5 * T), knots = new Float32Array(16), wobble = new Float32Array(T)
   function build(i, j) {
@@ -194,8 +195,8 @@ export function edges({ W, H, L, rows, member, seed, beach, straight, paved, cru
   const water = out[L.WATER] = make(L.WATER, 'water', { loose: bridges, straight })
   out[L.DEEP] = make(L.DEEP, 'deep')
   out[L.FOREST] = make(L.FOREST, 'forest')
-  // A road runs on under the bridge it leads to, and up to the wall of a house to its north.
-  const roads = member[L.PATH].map((v, c) => v | bridges[c] | (rows[c / W | 0][c % W] === '#' ? member[L.PATH][c + W] : 0))
+  // A road runs on under the bridge it leads to.
+  const roads = member[L.PATH].map((v, c) => v | bridges[c])
   out[L.PATH] = make(L.PATH, paved ? 'paving' : 'road', { member: roads })
   // The bank follows the waterline; a beach also covers the cells marked as sand.
   const sand = beach ? make(L.SHORE, 'sand') : null, kept = new Map()

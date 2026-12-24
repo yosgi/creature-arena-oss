@@ -369,9 +369,10 @@ export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
   for (const l of [L.TALL]) {
     near[l] = new Uint8Array(W * H)
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      let any = 0
-      for (let j = -1; j <= 1 && !any; j++) for (let i = -1; i <= 1; i++) if (member[l][Math.max(0, Math.min(H - 1, y + j)) * W + Math.max(0, Math.min(W - 1, x + i))]) { any = 1; break }
-      near[l][y * W + x] = any
+      // 0: none around, 1: an edge may cross this tile, 2: nothing else around.
+      let n = 0
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) n += member[l][Math.max(0, Math.min(H - 1, y + j)) * W + Math.max(0, Math.min(W - 1, x + i))]
+      near[l][y * W + x] = n === 9 ? 2 : n ? 1 : 0
     }
   }
   // Three flower colours per region, picked from the accents by seed; flowery regions get more.
@@ -455,6 +456,8 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
     return f + (lerpGrid(grid2, x - ox, y - oy) - .5) * .7
   }
   const topBuf = new Uint8Array(pw * ph), sandy = !!model.pal.beach || model.pal.ground === 'sand'
+  // How strongly large-scale shading shows: weaker still on water, sand and roads.
+  const gains = ramps.map((_, l) => l >= L.WATER && !model.pal.lava ? 2 : l === L.PATH || model.pal.ground === 'sand' ? 1.9 : 2.4)
   // Look up layers, shapes and base tiles once per tile.
   const tl = model.tiles, variants = model.variants
   const cellShapes = new Array(LAYERS).fill(null)
@@ -467,8 +470,9 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
     for (let l = LAYERS - 1; l > 0; l--) {
       const f = cellShapes[l] = full ? null : l === L.CLIFF ? member[l][c] ? shape(l, blob[l][c]) : null : l === L.TALL ? null : model.fields[l](ci, cj)
       if (f || (l === L.TALL && !full && model.near[l][c])) stack.push(l)
-      if (f === FULL_FIELD) full = true
+      if (f === FULL_FIELD || (l === L.TALL && model.near[l][c] === 2)) full = true
     }
+    const lush = model.near[L.TALL][c], cliffs = member[L.CLIFF][c] || (j > 0 && member[L.CLIFF][c - W])
     for (let ly = 0; ly < T; ly++) for (let lx = 0; lx < T; lx++) {
       const x = i * T + lx, y = j * T + ly, px = x - ox, py = y - oy, k = ly * T + lx
       // The topmost layer covering this pixel.
@@ -476,6 +480,7 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
       for (let n = 0; n < stack.length; n++) {
         const l = stack[n]
         if (l === L.TALL) {
+          if (lush === 2) { top = l; break }
           if (wall && cellShapes[L.WATER]?.[k] > -4) continue
           const f = softField(l, x, y)
           if (f > .5) { top = l; d = (f - .5) * 16; break }
@@ -491,8 +496,7 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
       // soft patches from afar, not a screen full of dots.
       let half = 0
       if (code < 16) {
-        // Weaker still on water, sand and roads.
-        const gain = top >= L.WATER && !model.pal.lava ? 2 : top === L.PATH || model.pal.ground === 'sand' ? 1.9 : 2.4
+        const gain = gains[top]
         const s = (tone(px, py) - .5) * gain, e = (b - .5) * .16
         half = s > .56 + e ? 1 : s < -.44 + e ? -1 : 0
       }
@@ -551,10 +555,10 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
       // Shadows: 3 px south of cliffs, 1 px south of tall grass. Only possible when this tile or
       // the one above belongs to the layer, which rules out most pixels.
       const up = j > 0 && ly < 3 ? c - W : c
-      if (top < L.CLIFF && (member[L.CLIFF][c] || member[L.CLIFF][up])) {
+      if (cliffs && top < L.CLIFF && (member[L.CLIFF][c] || member[L.CLIFF][up])) {
         if (dAt(L.CLIFF, x, y - 1) >= 0 || (dAt(L.CLIFF, x, y - 2) >= 0) || (dAt(L.CLIFF, x, y - 3) >= 0 && b < .5)) dx -= 2
       }
-      if (top < L.TALL && model.near[L.TALL][c] && softField(L.TALL, x, y - 1) > .5) half = -1
+      if (top < L.TALL && lush === 1 && softField(L.TALL, x, y - 1) > .5) half = -1
       let rgb
       if (code >= 16) rgb = accents[code - 16]
       else {
