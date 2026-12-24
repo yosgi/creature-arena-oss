@@ -142,7 +142,9 @@ class MapPlay:
             key, up = s['id'], self.rest[i] and self.rest[i]['id'] == s['id']
             # The button points at the thing itself, which is one cell north of where people
             # stand.
-            row = dict(id=key, x=s['at'][0], y=s['at'][1]-1, verb='起身' if up else s['verb'],
+            # At an hour with nothing to do there is still something to look at.
+            verb = '起身' if up else '看看' if s.get('still') and self.play_hour(s) else s['verb']
+            row = dict(id=key, x=s['at'][0], y=s['at'][1]-1, verb=verb,
                        name=s['name'])
             # Swings and benches have two seats: standing before either one counts.
             if s.get('seats'):

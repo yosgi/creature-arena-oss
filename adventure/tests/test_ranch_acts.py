@@ -107,6 +107,8 @@ class Bottle(unittest.TestCase):
             row = next(p for p in f.view(0)['play'] if p['id'] == 'ranch_bottle')
             self.assertEqual(asleep, 'by' not in row, hour)
             self.assertEqual(asleep, f.notices[0][1] in HERE['ranch_bottle']['hours'][0][2], hour)
+            row = next(r for r in f.play_view(0)['play'] if r['id'] == 'ranch_bottle')
+            self.assertEqual('看看' if asleep else '喂奶', row['verb'], hour)
             self.assertEqual(asleep, (abs(hour-12)-5)/2 > .6)  # `dark` in world.js
 
     def test_the_milk_goes_down(self):
