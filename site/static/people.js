@@ -1,10 +1,10 @@
 // Draws the people of the story with the drawing code of the game, which the build copies next to
 // this file.
-import { OUTFIT_LOOKS, lookOf, paintTrainer } from './trainer_art.js'
+import { CELL, OUTFIT_LOOKS, SHEET, lookOf, paintTrainer } from './trainer_art.js'
 import { drawHat } from './gear_art.js'
 import { portrait as villager } from './valley.js'
 
-const CELL = 24, TALL = 32
+const TALL = 32, WIDE = 24, LEFT = (CELL - WIDE) / 2 // the head and what is on it, without side tails
 const FRONT = 3 // fourth group of six frames, see trainer_art.js
 const SCALE = 2
 
@@ -13,7 +13,7 @@ function trainer(canvas, look) {
   const [person, outfit] = [look].flat()
   const own = lookOf(person, OUTFIT_LOOKS[outfit])
   const sheet = document.createElement('canvas')
-  sheet.width = CELL * 24
+  sheet.width = SHEET
   sheet.height = TALL * 2
   const paint = sheet.getContext('2d')
   paintTrainer(paint, own)
@@ -24,7 +24,7 @@ function trainer(canvas, look) {
   const g = canvas.getContext('2d')
   g.imageSmoothingEnabled = false
   // Hat to scarf: the lower part of the body does not fit into a portrait.
-  g.drawImage(sheet, FRONT * 6 * CELL, 2, CELL, CELL, 0, 0, CELL * SCALE, CELL * SCALE)
+  g.drawImage(sheet, FRONT * 6 * CELL + LEFT, 2, WIDE, WIDE, 0, 0, WIDE * SCALE, WIDE * SCALE)
 }
 
 for (const canvas of document.querySelectorAll('canvas[data-look]')) {

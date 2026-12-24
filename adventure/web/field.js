@@ -178,7 +178,7 @@ function updateLife(a) {
       shopUi.tickInventory(a)
     }
   }
-  if(sheet.open && $('wardrobe') && $('wardrobe').dataset.items!==shopUi.wardrobeKey(a)) updateWardrobe(a)
+  if(sheet.open && $('wardrobe') && !$('conversation') && $('wardrobe').dataset.items!==shopUi.wardrobeKey(a)) updateWardrobe(a)
   if($('invitation')) $('invitation').textContent=state.solo?'':a.invitation?tr('好友想休息到 {invitation} 点', { invitation: a.invitation }):tr('和好友选同一时间就能一起休息。')
   if(!panel) {
     if(sheet.dataset.talk) {
@@ -198,8 +198,8 @@ function updateLife(a) {
   }
   $('sheetBody').innerHTML='<section id="conversation"><h3>'+panel.name+'</h3><p>'+panel.text+'</p></section>'
   if(panel.offers){
-    shop(a,panel)
-    const focused=buyFocus!==undefined&&$('shop').querySelector('[data-buy="'+buyFocus+'"]:not(:disabled)')
+    shop(a,panel,buyFocus===undefined?'':padBuy!==undefined?'pad':'focus')
+    const focused=buyFocus!==undefined&&$('shop')?.querySelector('[data-buy="'+buyFocus+'"]:not(:disabled)')
     if(focused&&padBuy!==undefined)pad.mark(focused)
     else if(focused)focused.focus({preventScroll:true})
   }
@@ -213,9 +213,9 @@ function updateLife(a) {
   }
   if(!sheet.open){
     sheet.showModal()
-    // The browser would focus the first "buy"; stay on "back", so that one press too many does not
+    // The browser would focus the first "buy", or only the panel; stay on "back", so that one press too many does not
     // spend money.
-    if(document.activeElement?.matches('[data-buy], #purchase')) $('closeSheet').focus({preventScroll:true})
+    if(!document.activeElement?.matches('#sheetBody button:not([data-buy], #purchase)')) $('closeSheet').focus({preventScroll:true})
   }
 }
 // Interaction state the picture needs (bindField in world.js).

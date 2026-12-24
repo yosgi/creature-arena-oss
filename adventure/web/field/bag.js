@@ -62,8 +62,8 @@ export function backpack() {
     send('rest',hour)
   }
 }
-export function shop(a,panel) {
-  shopUi.shopPanel(a,panel,{send,beep,index})
+export function shop(a,panel,again) {
+  shopUi.shopPanel(a,panel,{send,beep,index,art,look:state.players[seat].look,again})
 }
 export function updateFieldWallet(a) {
   walletPop(a.coins??0)

@@ -98,6 +98,10 @@ msgstr "Moonlight Incense"
 msgid "白羽翅膀"
 msgstr "White Wings"
 
+#: server/activities/shop.py web/shop.js
+msgid "服饰柜台"
+msgstr "Clothes counter"
+
 #: data/field_skills.json server/activities/skills.py
 msgid "居合斩"
 msgstr "Cut"

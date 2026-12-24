@@ -159,7 +159,7 @@ export function step(list, from, dir) {
   // "Back" is at the bottom; down wraps to the first item, or the shop, which starts on "back",
   // would seem stuck.
   if (!best && dir === 'down' && from.id === 'closeSheet')
-    return list.find(el => el !== from && !el.closest('#fieldMenuTabs, .tripTabs')) || null
+    return list.find(el => el !== from && !el.closest('#fieldMenuTabs, .tripTabs, .wardrobeRotate')) || null
   return best
 }
 

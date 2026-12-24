@@ -272,6 +272,278 @@ msgid "枫桥镇集章卡盖满五个章的纪念。"
 msgstr "A keepsake for collecting five stamps in Maple Bridge."
 
 #: server/activities/shop.py
+msgid "猫耳连帽衫"
+msgstr "Cat-Ear Hoodie"
+
+#: server/activities/shop.py
+msgid "灰蓝色连帽衫，帽子上两只猫耳，后面还有一条尾巴。"
+msgstr "A slate-blue hoodie with two cat ears on the hood and a tail at the back."
+
+#: server/activities/shop.py
+msgid "呱呱雨衣"
+msgstr "Ribbit Raincoat"
+
+#: server/activities/shop.py
+msgid "帽子上鼓着两只大眼睛的青蛙雨衣，配黄色小雨靴。"
+msgstr "A frog raincoat with two big eyes on the hood and little yellow boots."
+
+#: server/activities/shop.py
+msgid "月兔绒装"
+msgstr "Moon Rabbit Suit"
+
+#: server/activities/shop.py
+msgid "雪白的兔耳帽和圆圆的尾巴，摸起来软乎乎的。"
+msgstr "A snow-white hood with rabbit ears and a round tail, wonderfully soft."
+
+#: server/activities/shop.py
+msgid "森语精灵装"
+msgstr "Woodland Elf Outfit"
+
+#: server/activities/shop.py
+msgid "尖尖的耳朵、叶子发环和嫩绿短披肩。"
+msgstr "Pointed ears, a circlet of leaves and a short fresh-green cape."
+
+#: server/activities/shop.py
+msgid "海风船长服"
+msgstr "Sea Captain's Coat"
+
+#: server/activities/shop.py
+msgid "插着红羽毛的三角帽，金边外套敞着穿。"
+msgstr "A tricorn with a red feather and a gold-trimmed coat worn open."
+
+#: server/activities/shop.py
+msgid "夜行刺客装"
+msgstr "Night Assassin Garb"
+
+#: server/activities/shop.py
+msgid "压低的兜帽和蒙面，只露一双眼睛，红腰带跟着步子飘。"
+msgstr "A low hood and a mask that shows only the eyes; the red sash follows every step."
+
+#: server/activities/shop.py
+msgid "雪绒斗篷"
+msgstr "Snowdown Cloak"
+
+#: server/activities/shop.py
+msgid "一圈白绒毛的冰蓝斗篷，帽尖坠着毛球。"
+msgstr "An ice-blue cloak trimmed with white fluff, a pompom on the hood."
+
+#: server/activities/shop.py
+msgid "狐铃和装"
+msgstr "Fox Bell Dress"
+
+#: server/activities/shop.py
+msgid "狐狸耳朵、蓬松的大尾巴和红色裙裤，发边挂着小铃铛。"
+msgstr "Fox ears, a big fluffy tail and a red skirt, with a small bell in the hair."
+
+#: server/activities/shop.py
+msgid "小铁罐机甲"
+msgstr "Little Tin Robot"
+
+#: server/activities/shop.py
+msgid "圆脑袋上顶着天线，屏幕里亮着一双眼睛。"
+msgstr "A round head with an antenna and two eyes glowing on the screen."
+
+#: server/activities/shop.py
+msgid "晨光祭司袍"
+msgstr "Dawn Priest Robe"
+
+#: server/activities/shop.py
+msgid "白底金边的长袍，头冠后面垂着轻纱。"
+msgstr "A long white robe edged with gold, a light veil falling from the headdress."
+
+#: server/activities/shop.py
+msgid "小火龙绒装"
+msgstr "Little Fire Dragon Suit"
+
+#: server/activities/shop.py
+msgid "一对小角、一排背刺和一条甩来甩去的尾巴。"
+msgstr "Two small horns, a row of spikes and a tail that swings about."
+
+#: server/activities/shop.py
+msgid "白金礼服"
+msgstr "White and Gold Formal"
+
+#: server/activities/shop.py
+msgid "白色礼服配金色肩章和小王冠。"
+msgstr "A white uniform with golden epaulettes and a small crown."
+
+#: server/activities/shop.py
+msgid "桃枝襦裙"
+msgstr "Peach Blossom Robe"
+
+#: server/activities/shop.py
+msgid "薄荷绿长裙，桃花发簪，两条飘带绕在手臂上。"
+msgstr "A long mint skirt, a peach blossom hairpin and ribbons around the arms."
+
+#: server/activities/shop.py
+msgid "星河长裙"
+msgstr "Starry River Gown"
+
+#: server/activities/shop.py
+msgid "撒着星光的蓝色大裙摆，背后系着金色蝴蝶结。"
+msgstr "A wide blue skirt sprinkled with starlight, tied with a golden bow at the back."
+
+#: server/activities/shop.py
+msgid "影牙短刃"
+msgstr "Shadowfang Dagger"
+
+#: server/activities/shop.py
+msgid "泛着紫光的短刃，握柄缠着红绳。"
+msgstr "A short blade with a purple sheen, red cord around the grip."
+
+#: server/activities/shop.py
+msgid "青叶长弓"
+msgstr "Greenleaf Longbow"
+
+#: server/activities/shop.py
+msgid "用嫩枝弯成的长弓，两头镶着金片。"
+msgstr "A longbow bent from young wood, capped with gold at both ends."
+
+#: server/activities/shop.py
+msgid "野花束"
+msgstr "Wildflower Bouquet"
+
+#: server/activities/shop.py
+msgid "路边采来的一大把野花，系着红丝带。"
+msgstr "A big bunch of wildflowers from the roadside, tied with a red ribbon."
+
+#: server/activities/shop.py
+msgid "糖果锤"
+msgstr "Candy Hammer"
+
+#: server/activities/shop.py
+msgid "粉白条纹的大棒棒糖，看着很沉，其实很轻。"
+msgstr "A huge pink and white lollipop. It looks heavy but weighs next to nothing."
+
+#: server/activities/shop.py
+msgid "樱花伞"
+msgstr "Cherry Blossom Parasol"
+
+#: server/activities/shop.py
+msgid "樱粉色的纸伞，撑在头顶。"
+msgstr "A pink paper parasol held overhead."
+
+#: server/activities/shop.py
+msgid "霜晶法杖"
+msgstr "Frost Crystal Staff"
+
+#: server/activities/shop.py
+msgid "金色枝托里嵌着一块冰蓝水晶。"
+msgstr "An ice-blue crystal set in golden branches."
+
+#: server/activities/shop.py
+msgid "焰纹大剑"
+msgstr "Flame Greatsword"
+
+#: server/activities/shop.py
+msgid "剑刃像火苗一样起伏，剑身是金红色的。"
+msgstr "A red and gold blade with edges like flickering flames."
+
+#: server/activities/shop.py
+msgid "花瓣圆盾"
+msgstr "Petal Shield"
+
+#: server/activities/shop.py
+msgid "一朵盛开的樱花做成的盾。"
+msgstr "A shield shaped like a cherry blossom in full bloom."
+
+#: server/activities/shop.py
+msgid "星图魔法书"
+msgstr "Star Chart Spellbook"
+
+#: server/activities/shop.py
+msgid "紫色封面上印着一颗金星。"
+msgstr "A golden star shines on its purple cover."
+
+#: server/activities/shop.py
+msgid "萤火灯笼"
+msgstr "Firefly Lantern"
+
+#: server/activities/shop.py
+msgid "木框小灯笼，里面是暖黄色的光。"
+msgstr "A small wooden lantern with a warm yellow glow."
+
+#: server/activities/shop.py
+msgid "青羽箭袋"
+msgstr "Feathered Quiver"
+
+#: server/activities/shop.py
+msgid "插着三支彩羽箭的箭袋。"
+msgstr "A quiver holding three arrows with bright feathers."
+
+#: server/activities/shop.py
+msgid "小熊背包"
+msgstr "Bear Backpack"
+
+#: server/activities/shop.py
+msgid "一张小熊脸的背包，从背后看最可爱。"
+msgstr "A backpack with a bear's face, cutest from behind."
+
+#: server/activities/shop.py
+msgid "星夜披风"
+msgstr "Starry Night Cape"
+
+#: server/activities/shop.py
+msgid "深蓝披风上缀着点点星光。"
+msgstr "A deep blue cape dotted with starlight."
+
+#: server/activities/shop.py
+msgid "新叶之翼"
+msgstr "New Leaf Wings"
+
+#: server/activities/shop.py
+msgid "两对叶子形状的翅膀，叶脉透着光。"
+msgstr "Two pairs of leaf-shaped wings with glowing veins."
+
+#: server/activities/shop.py
+msgid "赤焰龙翼"
+msgstr "Ember Dragon Wings"
+
+#: server/activities/shop.py
+msgid "橙红色的翼膜，翼尖长着小爪。"
+msgstr "Orange-red wings with small claws at the tips."
+
+#: server/activities/shop.py
+msgid "星星发夹"
+msgstr "Star Hairpins"
+
+#: server/activities/shop.py
+msgid "一大一小两颗金色星星。"
+msgstr "Two golden stars, one big and one small."
+
+#: server/activities/shop.py
+msgid "狐耳发箍"
+msgstr "Fox Ear Headband"
+
+#: server/activities/shop.py
+msgid "毛茸茸的橙色狐狸耳朵。"
+msgstr "Fluffy orange fox ears."
+
+#: server/activities/shop.py
+msgid "水手帽"
+msgstr "Sailor Hat"
+
+#: server/activities/shop.py
+msgid "白色软帽，蓝色帽檐。"
+msgstr "A soft white hat with a blue band."
+
+#: server/activities/shop.py
+msgid "小鹿角"
+msgstr "Little Antlers"
+
+#: server/activities/shop.py
+msgid "一对浅棕色的小鹿角。"
+msgstr "A pair of small light-brown antlers."
+
+#: server/activities/shop.py
+msgid "天使光环"
+msgstr "Angel Halo"
+
+#: server/activities/shop.py
+msgid "一圈浮在头顶的金色光环。"
+msgstr "A golden ring floating above the head."
+
+#: server/activities/shop.py
 msgid "普通步行和跑步速度 +10%"
 msgstr "Walk and run 10% faster"
 
@@ -306,10 +578,6 @@ msgstr "{description} {effect}."
 #: server/activities/shop.py
 msgid "精灵球补给"
 msgstr "Poké Balls"
-
-#: server/activities/shop.py
-msgid "服饰柜台"
-msgstr "Clothes counter"
 
 #: server/activities/shop.py
 msgid "钓具与道具"

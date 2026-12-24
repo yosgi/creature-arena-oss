@@ -6,22 +6,23 @@ from pathlib import Path
 
 WEB = Path(__file__).resolve().parents[1] / 'web'
 SCRIPT = '''
-import { PEOPLE, FACES, lookOf, trainerPixels } from '%s/trainer_art.js'
+import { CELL, SHEET, PEOPLE, FACES, lookOf, trainerPixels } from '%s/trainer_art.js'
 const RIGHT = 0, DOWN = 18
 const draw = spec => {
   const bytes = trainerPixels(spec), skin = [1, 3, 5].map(i => parseInt(spec.skin.slice(i, i + 2), 16))
   // First and last pixel of skin, lit or shaded, in rows 16-21; the hands are lower.
   const rows = col => Array.from({ length: 6 }, (_, k) => {
     const y = 16 + k, xs = []
-    for (let x = 0; x < 24; x++) { const o = (y * 576 + col * 24 + x) * 4; if (skin.every((v, i) => bytes[o + i] === v) || skin.every((v, i) => bytes[o + i] === Math.round(v * .84))) xs.push(x) }
+    for (let x = 0; x < CELL; x++) { const o = (y * SHEET + col * CELL + x) * 4; if (skin.every((v, i) => bytes[o + i] === v) || skin.every((v, i) => bytes[o + i] === Math.round(v * .84))) xs.push(x) }
     return xs.length ? [xs[0], xs.at(-1)] : null
   })
   return { style: spec.style, hat: spec.hat, face: spec.face, front: rows(DOWN), side: rows(RIGHT) }
 }
-const people = PEOPLE.map((_, n) => draw(lookOf(n)))
+// With short hair, since locks may hang over the face.
+const people = PEOPLE.map((who, n) => ({ ...draw({ ...lookOf(n), style: 'neat' }), style: who.style }))
 // The same person with each shape.
 const shapes = Object.keys(FACES).map(face => draw({ ...lookOf(0), face }))
-console.log(JSON.stringify({ people, shapes }))
+console.log(JSON.stringify({ people, shapes}))
 '''
 
 
@@ -39,8 +40,18 @@ class Faces(unittest.TestCase):
                 self.assertGreaterEqual(mouth, chin + 2)
                 self.assertGreater(jaw, chin)
                 self.assertLessEqual(chin, 6)
-                # From the side the profile runs back from the nose to the chin.
-                self.assertGreaterEqual(person['side'][2][1] - person['side'][5][1], 2)
+
+    def test_the_profile_has_a_nose_and_a_chin(self):
+        """From the side, as drawn: the nose stands out from the brow above and the chin below, and
+        the chin comes forward again instead of running back to the neck.
+        """
+        for shape in self.shapes:
+            brow, _, nose, _, chin, under = [row[1] for row in shape['side']]
+            with self.subTest(face=shape['face']):
+                self.assertGreater(nose, brow)
+                self.assertGreater(nose, chin)
+                self.assertLessEqual(nose - chin, 2)
+                self.assertLess(under, nose)
 
     def test_the_shapes_differ_on_the_screen(self):
         self.assertEqual(len(self.shapes), 5)

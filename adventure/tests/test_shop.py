@@ -897,8 +897,8 @@ console.log(JSON.stringify(out))""" % json.dumps(shop.ACCESSORY_SLOTS))
         self.assertEqual(set(shop.ACCESSORY_SLOTS), set(out))
         for key, got in out.items():
             self.assertGreater(got['icon'], 200, key)
-            # Glasses are hidden from behind and visible in every other direction.
-            self.assertEqual([1] if key == 'heart_glasses' else [], got['empty'], key)
+            # Glasses and hairpins are hidden from behind and visible in every other direction.
+            self.assertEqual([1] if key in ('heart_glasses', 'star_pins') else [], got['empty'], key)
 
     def test_sword_and_shield_follow_the_hands(self):
         """The table of hand positions matches the drawn figure: the cell of a visible hand really
@@ -915,7 +915,7 @@ for(const look of [0,3]){
     if(d===2)x=14-x
     let n=0
     for(const u of [0,1])for(const v of [0,1]){
-      const c=px.get(((d*6+f)*24+4+x+u)+','+(w*32+y+v))
+      const c=px.get(((d*6+f)*T.CELL+T.CELL/2-8+x+u)+','+(w*32+y+v))
       if(c&&[1,3,5].every(k=>Math.abs(parseInt(c.slice(k,k+2),16)-skin(k))<45))n++
     }
     out.push([look,d,w,f,h,n])
@@ -937,15 +937,15 @@ T.PEOPLE.forEach((who,n)=>{
   const px=paint(T.lookOf(n)); let bad=0
   for(let c=0;c<24;c++)for(const r of [0,32]){
     let foot=0,top=32
-    for(let x=0;x<24;x++){if(px.has((c*24+x)+','+(r+31)))foot++;for(let y=0;y<top;y++)if(px.has((c*24+x)+','+(r+y)))top=y}
-    if(!foot||top<5||top>9)bad++                // the head starts in rows 5 to 9, with room for hats above
+    for(let x=0;x<T.CELL;x++){if(px.has((c*T.CELL+x)+','+(r+31)))foot++;for(let y=0;y<top;y++)if(px.has((c*T.CELL+x)+','+(r+y)))top=y}
+    if(!foot||top<1||top>9)bad++                // the head starts in rows 1 to 9, tall hair included
   }
   if(px.has('undefined')||[...px.values()].some(c=>!/^#[0-9a-f]{6}$/.test(c)))bad+=100
   const hair=n<8?[...paint(T.lookOf(n,suit)).values()].filter(c=>c===who.hair).length:0
   out.push([n,bad,hair])
 })
 console.log(JSON.stringify(out))""" % json.dumps((self.WEB/'trainer_art.js').as_uri()))
-        self.assertEqual([[n, 0, 0] for n in range(16)], out)
+        self.assertEqual([[n, 0, 0] for n in range(21)], out)
 
     def test_every_hat_fits_above_the_head(self):
         """The whole hat is inside the cell, also in the raised frame, and sits on the hair

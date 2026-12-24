@@ -396,11 +396,11 @@ CARDS = {
         ('tide:keep', '我们陪它在灯塔下坐了一会儿。'),
         (PHOTO_FLAG, '它挤到我们中间，一起拍了合照。'),
     ]),
-    'haiyin': dict(name='海音', look=6, zone=TOWN, line='听，潮水在往回涨。', moments=[
+    'haiyin': dict(name='海音', look=16, zone=TOWN, line='听，潮水在往回涨。', moments=[
         ('seen:tide', '胜利', '输给我们，把浪花徽章放进我们手心。'),
         ('tide:heard', '告诉我们，电龙在等一个出海的人。'),
     ]),
-    'xiaosui': dict(name='小穗', look=5, zone=MEADOW, line='面粉可不等人！', moments=[
+    'xiaosui': dict(name='小穗', look=18, zone=MEADOW, line='面粉可不等人！', moments=[
         ('meadow_mill', '面粉送不出去，急得在磨坊门口等人帮忙。'),
         ('road', '路一通，就把面粉送到了牧场。'),
     ]),
