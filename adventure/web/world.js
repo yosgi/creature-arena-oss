@@ -44,6 +44,7 @@ import {
   seatRegion, regions, arrivals, cur, setCurrent, frameNo, countFrame, makeRegion, trim, ready
 } from './world/regions.js'
 import { prop } from './world/props.js'
+import { coverOf } from './world/covers.js'
 import { side, chunkStep, bakery, askChunk, prefetch, wakeBakery } from './world/terrain_chunks.js'
 import { show, warm } from './world/region_picture.js'
 import { splitCamera, halfPlane, clipTo } from './world/camera.js'
@@ -385,9 +386,16 @@ export function drawView(c,s,me,w,h,t,cam) {
   const snap=v=>Math.round(v*2)/2
   // The buttons and cards of the page as rectangles on a view.
   const controls=v=>[...(cam ? cam.controls?.(v)||[] : hooks.edgeRoom(v)?.avoid||[])]
+  const inside=(u,v)=>[clamp(u-w/2,0,Math.max(0,width-w)),clamp(v-h/2,0,Math.max(0,height-h))]
+  const both=!!(cut||clip||cam?.split) && !!pos[1-me], P=cam?.pts||couch?.pts||looks
+  // Far from each other the two halves show different places; `half` is then this one's part.
+  let half=null
+  if(both) {
+    const [a,b]=[splitCamera(P[me],P[1-me],w,h),splitCamera(P[1-me],P[me],w,h)], [u,v]=inside(a.cx,a.cy), [p,q]=inside(b.cx,b.cy)
+    if(Math.abs(u-p)>.01 || Math.abs(v-q)>.01) half=halfPlane(w,h,-a.ux,-a.uy)
+  }
   if(!indoor) {
-    const inside=(u,v)=>[clamp(u-w/2,0,Math.max(0,width-w)),clamp(v-h/2,0,Math.max(0,height-h))]
-    const [px,py]=inside(cx,cy), both=!!(cut||clip||cam?.split) && !!pos[1-me], P=cam?.pts||couch?.pts||looks
+    const [px,py]=inside(cx,cy)
     // Each half has its own camera, so both halves look at the same two places on the screen.
     const seen=(both?[0,1]:[me]).map(i=>{
       const k=both && splitCamera(P[i],P[1-i],w,h), [u,v]=k ? inside(k.cx,k.cy) : [px,py]
@@ -401,7 +409,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   view=R.view=views[me]={x,y,w,h}
   const hints=[null,null], behind=[]
   if(!cam)hostTaken=null
-  labels.begin(me,cut||clip||cam?.split?'both':me,view,t,controls(view))
+  labels.begin(me,both&&!half?'both':me,view,t,controls(view),half)
   const pixels=side*tile
   if(cut){
     c.clearRect(0,0,w,h)
@@ -476,10 +484,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   const add=(i,j,kind)=>{
     const u=i*tile+12,v=j*tile+21
     const z=region, n=kind.length>1 ? map.gates.find(g=>g.x===i && g.y===j+1)?.to : Math.floor(rnd(i*99+j)*4)
-    const own=detail.house(kind), baked=!own && !TALL[kind] && R.props.get(kind+'-'+z+'-'+n), pic=own&&detail.houseSprite(kind)
-    if(pic) front(v,pic.canvas,u-pic.ax,v-pic.ay,pic.w,pic.h)
-    else if(TALL[kind]) front(v,null,u-TALL[kind][0]*.8,v-TALL[kind][1]*.85,TALL[kind][0]*1.6,TALL[kind][1]*.85)
-    else if(baked) front(v,baked,u-72,v-128,144,140)
+    const own=detail.house(kind), hides=coverOf(R,kind,n)
+    if(hides) front(v,hides[0],u+hides[1],v+hides[2],hides[3],hides[4])
     objects.push([v,()=>{
       const shake=s.scene.shakes.some(([a,b])=>a===i&&b===j)
       // New tree and rock sprites share this frame's budget; those not reached are skipped (mostly
@@ -538,7 +544,11 @@ export function drawView(c,s,me,w,h,t,cam) {
     }
   // Maple Bridge's paving, rails and bridge decks cover terrain and water.
   if(!indoor) town.ground(art,c,R,view)
-  for (const [i,j,k] of map.buildings) if(k==='school') school.building(art,c,objects,i,j,s.scene.trip,view,pos,t)
+  for (const [i,j,k] of map.buildings) if(k==='school') {
+      const hides=coverOf(R,k)
+      if(hides) front(j*tile+21,hides[0],i*tile+12+hides[1],j*tile+21+hides[2],hides[3],hides[4])
+      school.building(art,c,objects,i,j,s.scene.trip,view,t)
+    }
     else if(k!=='bay_hut' && Math.abs(i*tile-x-w/2)<w/2+110 && Math.abs(j*tile-y-h/2)<h/2+(TALL[k]||detail.house(k)?210:140)) add(i,j,k)
   if (indoor) {
     const home=index.regionIds?.[region], townHouse=drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
@@ -586,7 +596,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // The fishing village in Shipwreck Bay (bay.js): houses, fire, Gyarados, the little Magikarp and
   // villagers.
   const people=pos.filter((_,i)=>s.players[i].region===region)
-  const bayNow=s.scene.trip?.bay ? bay.stage(cast?.art||art,c,objects,s.scene.trip,view,people,t) : null
+  const bayNow=s.scene.trip?.bay ? bay.stage(cast?.art||art,c,objects,s.scene.trip,view,people,t,undefined,front) : null
   const here=pos.map((p,i)=>s.players[i].region===region ? p : [-1e4,-1e4])
   if(map.village)valley.draw(cast?.art||art,c,objects,s.scene.trip,map,view,here,t,ids)
   const words=gyms.draw(art,cast?.art||art,c,objects,R,s,view,pos,me,t,ids)
@@ -708,7 +718,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : '', tag=co?.tags?.[i]
       const named=tag || (i!==me && !s.solo ? p.name : ''), size=named===tag?14:Math.min(90,String(named).length*7)
       labels.person(a,b,up,named?size:0).forEach(labels.keepFree)
-      if(act)hints[i]={text:act,x:a,y:b,up,tag:!!tag,color:tag==='2P'?'#9beaff':'#ffe58a'}
+      if(act && (i===me || !half && labels.sees(a,b)))hints[i]={text:act,x:a,y:b,up,tag:!!tag,color:tag==='2P'?'#9beaff':'#ffe58a'}
       const pick=(co && co!==couch ? co.focus?.[i] : i===me ? hooks.focus() : couch?.focus?.[i])?.pick, at=pick?.id?.play && pick.at
       if(at)labels.keepFree(detail.thingAt(look(region),at[0]*24+12,at[1]*24+21)?.free)
       if(!chair && !aboard && !p.ride)behind.push([a,b,me+':'+i])
@@ -794,7 +804,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     // A player's mark floats above their name (1P / 2P).
     player:i=>s.players[i]?.region===region && pos[i] ? [pos[i][0],pos[i][1]-42] : null})
   words?.()
-  bond.draw(art,c,s,{pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big:document.documentElement.classList.contains('big-text'),
+  bond.draw(art,c,s,{me,pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big:document.documentElement.classList.contains('big-text'),
     names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),
     lift:s.players.map((p,i)=>mounts.lift(p,i)),room:cam||!bond.bondOf(s)?.race?null:hooks.edgeRoom(view)})
   if(egg.eggsOf(s))egg.draw(art,c,s,{me,ids,view,t,big:document.documentElement.classList.contains('big-text'),leads:s.players.map(p=>ids[p.lead]),

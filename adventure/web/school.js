@@ -136,14 +136,14 @@ function facade(A) {
   })
 }
 // The building's map tile is drawn here rather than through the generic 144x140 sprite.
-export function building(A,c,objects,i,j,trip,view,pos,t) {
+export const schoolPicture=()=>front && [front,-125,-166,250,190]
+export function building(A,c,objects,i,j,trip,view,t) {
   const u=i*T+12, v=j*T+21
   if(u<view.x-130||u>view.x+view.w+130||v<view.y-10||v>view.y+view.h+170) return
   front||=facade(A)
   objects.push([v,()=>{
     const S=trip?.school||{}
     c.save()
-    if(pos.some(([a,b])=>Math.abs(a-u)<112&&b<v-60&&v-b<166)) c.globalAlpha=.45
     c.drawImage(front,u-125,v-166,250,190)
     // Each find lights another window upstairs.
     for(const [n,x] of [-90,-47,47].entries()) if(n<(S.lamps??0)) { A.rect(u+x-7,v-78,6,11,'#ffd98a');A.rect(u+x+1,v-78,6,11,'#ffd98a');A.rect(u+x-7,v-64,6,11,'#f0b565');A.rect(u+x+1,v-64,6,11,'#f0b565') }
