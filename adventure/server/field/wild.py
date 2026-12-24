@@ -234,7 +234,11 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         elif action in ('sign', 'warp', 'fly'):
             self.sign_act(i, action, value)
         else:
+            before = self.panel[:]
             self.trip_action(i, action, value)
+            for seat, panel in enumerate(before):
+                if panel != self.panel[seat]:
+                    self.talk_read(seat, panel)
 
     def busy(self, i, include_walk=True):
         p = self.players[i]

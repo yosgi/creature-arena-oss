@@ -7,15 +7,16 @@ Each talk has at most three lines, and the rest is behind "talk more"; pictures 
 enough to know where to go without reading.
 """
 from i18n import say
-from stories.bay_data import (AFTER, AUNT, BAY, BEFORE, BELL, BOX, BYE, CARDS, CARP, CARP_LEVEL,
-                              CARP_REACH, COOL, DAMAGE, DAY, DOUSED, EAST, ELDER, FIRE, FREE,
-                              GIVEN, GYARADOS, HIDE, HOLD, HOME, HOMECOMING, HOUSES, HOUSE_NAME,
-                              JOINED, LANES, LOOKS, MAN, MAST, MEND_AT, MET, PANELS, PHOTO,
-                              PIER_HEAD, PLACE, QUIET, RAIN, REPAIR, SCENES, SITES, STORY, TALK,
+from stories.bay_data import (AFTER, ASK, AUNT, BAY, BEFORE, BELL, BOX, BYE, CARDS, CARP,
+                              CARP_LEVEL, CARP_REACH, COOL, DAMAGE, DAY, DOUSED, DOWN, EAST,
+                              ELDER, FAREWELL, FIRE, FREE, GIVEN, GYARADOS, HIDE, HOLD, HOME,
+                              HOMECOMING, HOUSES, HOUSE_NAME, INTRO, JOINED, LAMP, LANES, LIZI,
+                              LOOKS, MAN, MAST, MEND_AT, MET, PANELS, PARTING, PHOTO, PIER_HEAD,
+                              PLACE, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, STORY, TALK,
                               VILLAGERS, WAIT_AT, WATER_REACH, WEST, WON)
 from stories.bay_scenes import BayScenes, bay_hush
 from stories.bay_talks import BayTalks
-from stories.episode import Episode
+from stories.episode import Episode, Once
 from world.places import SPOTS
 from world.regions import TOWN, VILLAGE_PIER
 
@@ -377,11 +378,36 @@ def view(field, i, z):
     return out
 
 
+def burning(field, i):
+    return field.bay_phase() in ('before', 'burn')
+
+
+def ask_aunt(field, i):
+    field.bay_mode[i] = 'first'
+
+
 EPISODE = Episode(
     'bay', BayStory,
     register=register,
     places=frozenset(STORY),
     talks=frozenset(STORY),
+    once={
+        INTRO: Once(still=burning),
+        ASK: Once(still=burning),
+        AUNT: Once(first=lambda f, i, ticket: f.bay_mode[i] in ('first', 'more'), still=burning, ready=ask_aunt),
+        **{key: Once(first=lambda f, i, ticket, key=key: key+WON in f.flags,
+                     still=lambda f, i, key=key: key not in f.flags, mark='bayStory') for key in SITES},
+        DOWN: Once(still=lambda f, i: RAIN not in f.flags),
+        RAINED: Once(still=lambda f, i: BYE not in f.flags and f.bay_step in (None, 1)),
+        PARTING: Once(still=lambda f, i: BYE not in f.flags),
+        FAREWELL: Once(),
+        HOMECOMING: Once(still=lambda f, i: f.bay_offer()),
+        LAMP: Once(),
+    },
+    again={
+        BOX: 'the photo stays in the box',
+        LIZI: 'she says it whenever she is asked',
+    },
     panels={key: BAY for key in PANELS},
     visible=lambda f, key: f.bay_visible(key),
     point=lambda f, point: f.bay_point(point),

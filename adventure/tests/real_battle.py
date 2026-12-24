@@ -5,11 +5,22 @@ import time
 from battle import bridge
 
 
+async def ended(match=None):
+    """Wait for the engines that were told to stop: a child that a closed loop leaves behind prints
+    "Event loop is closed" later on.
+    """
+    if match:
+        match.close()
+    await asyncio.gather(*(t for t in asyncio.all_tasks()
+                           if t.get_coro().__qualname__ == bridge.stopped.__qualname__))
+
+
 async def started(test, field, seat, match):
     """Advance until the battle has its first frame and return its process. The start itself may take
     as long as in the game (bridge.START_LIMIT); a slot may still belong to a battle that is closing.
-    A failure ends the test at once with the words of the engine.
+    A failure ends the test at once with the words of the engine. The test ends when the engine has.
     """
+    test.addAsyncCleanup(ended, match)
     end = time.monotonic()+bridge.START_LIMIT*2
     while not match.frames:
         if match.winner == 'error' or match.closed:

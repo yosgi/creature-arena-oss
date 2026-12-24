@@ -70,7 +70,13 @@ One adventure room is a shared open world for one or two players.
 
 - `adventure/server/rooms/room.py` owns the seats and the main loop. It advances the room and
   broadcasts views. Where people play, `rewind.py` beside it keeps copies of the game in memory, so that
-  an error costs one action or a few seconds and not the room.
+  an error costs one action or a few seconds and not the room. `sending.py` sends each page its
+  state without holding up anybody else. Once the server's own buffer for a page is full, states are left
+  out and the page gets the newest one when there is room again. What is already in the buffers of the
+  connection still arrives first, so on a line too weak for the battle the picture falls behind. Known
+  limit, measured with states of 6 kB, 7 a second, without compression: 2 s behind at 35 kB/s, 6 s at
+  20 kB/s and 9 s at 8 kB/s (median; at worst 4, 11 and 17 s). The connection stays, and the
+  other players notice nothing.
 - `adventure/server/field/wild.py` holds the world state (`Field`). It is assembled from modules for
   walking, wild partners, catching, signposts and so on. Clients request actions; they never send
   positions or claim a catch.

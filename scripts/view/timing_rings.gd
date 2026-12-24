@@ -24,6 +24,7 @@ class Prompt extends RefCounted:
 	var id := 0
 	var unit_id := ""
 	var guard := true
+	var due := 0.0          # in the time of the battle
 	var moment := 0.0       # real seconds
 	var good := 0.17
 	var perfect := 0.07
@@ -80,7 +81,7 @@ func handle(ev: Dictionary) -> void:
 		p.closed_at = -1.0
 		p.done_at = -1.0
 		p.grade = ""
-		p.moment = _moment(ev)
+		_aim(p, ev)
 		if bool(ev.get("first", false)):
 			p.lesson_until = _now() + LESSON
 		return
@@ -88,16 +89,23 @@ func handle(ev: Dictionary) -> void:
 		return
 	match type:
 		"timing_moved":
-			p.moment = _moment(ev)
+			_aim(p, ev)
 		"timing_closed":
 			p.closed_at = _now()
 		"timing_result":
 			_finish(p, side, ev)
 
 
-# Real time of the moment. The event may be a few simulation steps older than the snapshot it came with.
-func _moment(ev: Dictionary) -> float:
-	return _now() + float(ev.get("left", 0.0)) - clampf(_stage.sim.elapsed - float(ev.get("time", _stage.sim.elapsed)), 0.0, 0.2)
+func _aim(p: Prompt, ev: Dictionary) -> void:
+	p.due = float(ev.get("time", _stage.sim.elapsed)) + float(ev.get("left", 0.0))
+	p.moment = INF
+	_settle(p, _now())
+
+
+# An event may be much older than the snapshot it came with, and several snapshots can arrive at once: the one that came
+# through fastest tells the real time of the moment. The page does the same for the press (adventure/web/game/timing.js).
+func _settle(p: Prompt, now: float) -> void:
+	p.moment = minf(p.moment, now + p.due - _stage.sim.elapsed)
 
 
 func _finish(p: Prompt, side: String, ev: Dictionary) -> void:
@@ -161,6 +169,7 @@ func draw(font: Font, k: float) -> void:
 				_draw_result(p, str(side), color, k, (now - p.done_at) / RESULT_LIFE)
 			continue
 		var a := 1.0
+		_settle(p, now)
 		if p.closed_at >= 0.0:
 			a = 1.0 - (now - p.closed_at) / FADE
 		elif now > p.moment + p.good:

@@ -107,7 +107,7 @@ export function room(code) {
   roomCode=code
   lastGain=keptGain=null
   texts.forget()
-  notices.length=noticeAt=0
+  dropNotices()
   titles.reset()
   fishing.forget()
   townUi.hide()
@@ -116,7 +116,7 @@ export function reset() {
   roomCode=null
   lastGain=keptGain=null
   texts.forget()
-  notices.length=noticeAt=0
+  dropNotices()
   titles.reset()
   fishing.forget()
   townUi.hide()
@@ -130,7 +130,7 @@ export function reset() {
   clearTimeout(notice)
   dismissReward()
   pendingUntil = 0
-  lastSigns = lastWarp = stood = null
+  lastSigns = lastWarp = stood = place = null
   waiting = false
   awaitSign(null)
 }
@@ -306,25 +306,34 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
 }
 // waiting: an arrival is still dark. stood: where this player was in the last state.
 let waiting=false, stood=null
-// Notices of the server still to be shown. Those of a dark arrival come one after the other when the
-// picture opens; a single one shows at once.
-const notices=[], NOTICE_MS=2400
-let noticeAt=0
-function hearNotice(message) {
-  if(texts.fresh(message)) notices.push(message)
+// The map of the last state, although perhaps not loaded yet.
+let place=null
+// Notices of the server still to be shown: { message, dark, full }. One heard in the dark belongs to
+// that arrival: it gets its full time once the picture is open, and stays behind when the map changes
+// first. Any other shows at once in place of the last one, or as soon as those had their time.
+let notices=[], noticeAt=0
+const NOTICE_MS=2400
+function dropNotices() { notices=[]; noticeAt=0 }
+function hearNotice(message,dark) {
+  if(texts.fresh(message)) notices.push({message,dark,full:dark})
   // The same one again, now perhaps marked as told.
-  else if(message && notices.at(-1)?.[0]===message[0]) notices[notices.length-1]=message
+  else if(message && notices.at(-1)?.message[0]===message[0]) notices.at(-1).message=message
+}
+// On a new map: what was heard while the last one was in view still comes, after this arrival.
+function carryNotices() {
+  notices=notices.filter(n=>!n.dark)
+  for(const n of notices) n.full=true
+  noticeAt=0
 }
 function showNotices(now=performance.now()) {
   while(notices.length && now>=noticeAt) {
-    const [,text,cue,told]=notices.shift()
+    const {message:[,text,cue,told],full}=notices.shift()
     if(!told)toast(cue==='invitation'?townUi.keyed(text,state.scene.invited):text)
     beep(cue==='invitation'?'notice':cue||'notice')
-    noticeAt=notices.length ? now+(told?500:NOTICE_MS) : 0
+    noticeAt=full ? now+(told?500:NOTICE_MS) : 0
   }
 }
-// A creature gained while an arrival is dark gets its card afterwards; the server repeats it for only
-// eight seconds. What the first state after opening the page already holds is an old one.
+// A creature gained while an arrival is dark gets its card afterwards. What the first state after opening the page already holds is an old one.
 let keptGain=null
 function keepGain({gain}) {
   if(lastGain===null) lastGain=gain?gain[0]:0
@@ -337,9 +346,11 @@ export function resume(s,me) {
 export function update(s,me) {
   setState(s,me)
   const p=s.players[me], [x,y]=p.pos, a=s.scene
-  // The server repeats a notice for only four seconds.
-  hearNotice(a.notice)
+  if(place!==p.region && place!==null) carryNotices()
+  place=p.region
+  // The server repeats a notice for only four seconds, a gain for eight.
   if (p.region!==region) {
+    hearNotice(a.notice,true)
     keepGain(a)
     titles.arrive(p.region,a.trip?.title)
     $('ui').classList.add('arriving')
@@ -356,6 +367,7 @@ export function update(s,me) {
   if(dark) {
     if(!waiting) holdChoice(null)
     waiting=true
+    hearNotice(a.notice,true)
     keepGain(a)
     // A fresh page shows money and balls at once, not empty frames.
     if(a.bag && !$('quickBall').dataset.ball) updateFieldWallet(a)
@@ -363,6 +375,7 @@ export function update(s,me) {
     return
   }
   waiting=false
+  hearNotice(a.notice,false)
   // A newly unlocked signpost shows a small card; travelling fades in, also within a region.
   const signKey=seat+':'+(a.signs||[]).join(',')
   if(lastSigns && lastSigns.split(':')[0]===String(seat)) {

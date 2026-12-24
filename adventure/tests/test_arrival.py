@@ -291,6 +291,71 @@ class Page(unittest.TestCase):
         self.assertEqual(3, len(got[3]))
         self.assertTrue(all(b-a >= 24 for a, b in zip(got[3], got[3][1:])), got[3])
 
+    def test_a_notice_out_of_the_dark_is_not_pushed_away_by_the_next(self):
+        # Twenty states a second. One notice at 0, one `gap` seconds later; the picture opens at `dark`.
+        table = {2.5: ((0, 0, 2.5), (.5, .5, 2.9), (1, 1, 3.4), (1.5, 1.5, 3.9), (2, 2, 4.4), (2.4, 2.4, 4.8),
+                       (2.6, 2.6, 5), (3.5, 3.5, 5.9), (4, 4, 6.4)),
+                 6: ((0, 0, 6), (2.6, 2.6, 6), (3.5, 3.5, 6), (4, 4, 6.4)),
+                 # Without a dark the next one takes the place at once, as ever.
+                 1: ((0, 0, 1),)}
+        for gap, rows in table.items():
+            for dark, first, second in rows:
+                with self.subTest(gap=gap, dark=dark):
+                    got = page("""
+                      let now=performance.now(); performance.now=()=>now
+                      const t0=now, DARK=%f, GAP=%f, at=[]; show(DARK===0); update() // dark 0: open for a while already
+                      for(let n=0;n<160;n++){const t=n*.05, had=said.length; now=t0+t*1000
+                        if(DARK && t>=DARK)show(true)
+                        update(s=>{s.scene.notice=t<GAP?[1,'一','a']:[2,'二','b']}); F.resume(state(),0)
+                        for(const text of said.slice(had))at.push([text,t])}
+                      out(at)""" % (dark, gap))
+                    self.assertEqual(['一', '二'], [q[0] for q in got])
+                    for want, q in zip((first, second), got):
+                        self.assertAlmostEqual(want, q[1], delta=.06)
+
+    def test_quick_notices_after_an_arrival_are_not_late_for_long(self):
+        for gap in (.5, 1, 2):
+            late = page("""
+              let now=performance.now(); performance.now=()=>now; const t0=now, GAP=%f, late=[]
+              show(false); update(s=>{s.scene.notice=[1,'来到了','a']}); show(true)
+              for(let n=0;n<1300;n++){const t=n*.05, k=Math.floor((t-1)/GAP), had=said.length; now=t0+t*1000
+                update(s=>{s.scene.notice=t<1?[1,'来到了','a']:k<30?[100+k,'n'+k,'b']:null}); F.resume(state(),0)
+                for(const x of said.slice(had))if(x[0]==='n')late.push(t-1-x.slice(1)*GAP)}
+              out(late)""" % gap)
+            self.assertEqual(30, len(late))
+            self.assertLess(max(late[:4]), 2)
+            self.assertLess(max(late[4:]), .06, gap)
+
+    def test_a_notice_that_waits_behind_the_arrival_is_not_lost_at_the_next_door(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now; const t0=now, next=D.z+1, at=[]
+          show(false); update(s=>{s.scene.notice=[1,'来到了','a']})
+          for(let n=0;n<200;n++){const t=n*.05, had=said.length, out=t>=2, z=out?next:D.z; now=t0+t*1000
+            if(t>=2.2)W.enterRegion(next,D.map)
+            // The new map is dark until 3, and a notice comes with it.
+            W.hostView({x:0,y:0,w:450,h:270},[[600,400],[624,400]],z,null,!out||t>=3)
+            const s=state(s=>{s.scene.notice=t<1?[1,'来到了','a']:t<2?[2,'拿到了钥匙','b']:t<5?[3,'面包店','c']:null;if(out)s.players[0].region=next})
+            F.update(s,0); F.resume(s,0)
+            for(const x of said.slice(had))at.push([x,+t.toFixed(1)])}
+          out([at,heard.filter(c=>'abc'.includes(c)).join('')])""")
+        self.assertEqual([[['来到了', 0], ['拿到了钥匙', 3], ['面包店', 5.4]], 'abc'], got)
+
+    def test_waiting_notices_stay_behind_on_a_change_of_map_but_a_gain_comes_along(self):
+        got = page("""
+          const R=await import(url+'field/reward.js'), gain=[7,0,'pikachu',5,0,1,0,2,'gift',0,'normal']
+          update(); show(false); said.length=0
+          update(s=>{s.scene.notice=[1,'一','a']}); update(s=>{s.scene.notice=[2,'二','b'];s.scene.gain=gain})
+          // The next map is another number for the same ground; a notice comes with the door, one while it loads.
+          const next=D.z+1, there=(s,n)=>{s.players[0].region=next;s.scene.notice=n}
+          update(s=>there(s,[3,'三','c'])); update(s=>there(s,[3,'三','c'])); update(s=>there(s,[4,'四','d']))
+          await new Promise(d=>setTimeout(d,30))
+          const seen=()=>W.hostView({x:0,y:0,w:450,h:270},[[600,400],[624,400]],next,null,true)
+          const s=state(s=>there(s,null)), card=R.rewardOpen()
+          let now=performance.now(); performance.now=()=>now
+          seen(); for(let n=0;n<90;n++){F.resume(s,0);now+=100}
+          out([card,said,R.rewardOpen()])""")
+        self.assertEqual([False, ['三', '四'], True], got)
+
     def test_a_creature_gained_in_the_first_dark_gets_its_card_and_an_old_one_none(self):
         for first, later, cards in ((None, [7, 0, 'pikachu', 5, 0, 1, 0, 2, 'gift', 0, 'normal'], True),
                                     ([7, 0, 'pikachu', 5, 0, 1, 0, 2, 'gift', 0, 'normal'], None, False)):
@@ -320,6 +385,47 @@ class Page(unittest.TestCase):
           show(false); update(s=>{s.scene.notice=[1,'来到了','notice']})
           const s=state(), at=[]
           for(let n=0;n<70;n++){now+=100;F.resume(s,0);at.push(said.length)}
+          out(at.indexOf(1))""")
+        self.assertTrue(40 <= got <= 52, got)
+
+    def test_the_limit_counts_from_the_first_picture_of_the_place(self):
+        # Two seconds until something draws the map, then the longest dark (PATIENCE).
+        got = page("""
+          let now=performance.now(); performance.now=()=>now
+          W.requestRegion(D.z); W.enterRegion(D.z,D.map); update(s=>{s.scene.notice=[1,'来到了','notice']})
+          const s=state(), at=[]
+          for(let n=0;n<130;n++){now+=100;if(n>=20)show(n>=60);F.resume(s,0);at.push(said.length)}
+          out(at.indexOf(1))""")
+        self.assertEqual(60, got)
+
+    def test_the_limit_starts_again_when_the_host_takes_over_the_picture(self):
+        # Couch: the page draws its dark map itself until the host does, which has to load it first.
+        got = page("""
+          let now=performance.now(); performance.now=()=>now
+          const loading=()=>W.hostView(null,null,D.z,null,false)
+          show(false); update(s=>{s.scene.notice=[1,'来到了','notice']})
+          const s=state(), at=[]
+          for(let n=0;n<130;n++){now+=100;n<10?show(false):n<40?loading():show(n>=80);F.resume(s,0);at.push(said.length)}
+          out(at.indexOf(1))""")
+        self.assertEqual(80, got)
+
+    def test_the_limit_holds_when_the_picture_comes_and_goes(self):
+        for dark in ('show(false)', 'n%2?show(false):W.hostView(null,null,D.z,null,false)',
+                     'n%20?show(false):W.hostView(null,null,D.z,null,false)',
+                     'W.hostView({x:0,y:0,w:9,h:9},[[1,1],[1,1]],n%2?D.z:D.z+1,null,false)'):
+            got = page("""
+              let now=performance.now(), at=null; performance.now=()=>now
+              show(false); update(s=>{s.scene.notice=[1,'来到了','a']}); const s=state()
+              for(let n=0;n<300&&at===null;n++){now+=100;%s;F.resume(s,0);if(said.length)at=n/10}
+              out(at)""" % dark)
+            self.assertTrue(got and got < 7.5, (dark, got))
+
+    def test_a_place_that_nothing_draws_does_not_wait_for_ever(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now
+          W.requestRegion(D.z); W.enterRegion(D.z,D.map); update(s=>{s.scene.notice=[1,'来到了','notice']})
+          const s=state(), at=[]
+          for(let n=0;n<130;n++){now+=100;F.resume(s,0);at.push(said.length)}
           out(at.indexOf(1))""")
         self.assertTrue(40 <= got <= 52, got)
 
