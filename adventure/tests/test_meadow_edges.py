@@ -11,7 +11,7 @@ from rooms.saves import REMODELED_REGIONS
 from stories import meadow_folk
 from stories.meadow_data import BACK, BODY, CART_CELLS, ENTRANCE, MEADOW, NAPS, RANCH, SIDE
 from stories.meadow_flour import FLOUR
-from stories.meadow_folk import DAYS, DUO, MAILI, NAMES, PU
+from stories.meadow_folk import DAYS, DUO, MAILI, NAMES, PU, SHU
 from test_meadow_story import clock, game, ids, lead, run, told, wake
 from world.regions import Z, cell, center, clear
 from world.sky import RAIN
@@ -455,7 +455,7 @@ class Words(unittest.TestCase):
         self.assertNotIn('站在你旁边吃', self.meet(MAILI, 19)[1])
         self.assertNotIn('站那儿别动', self.meet(PU, 13)[1])
         for key in DAYS:
-            seen = {self.meet(key, h)[1] for h in (9, 12.5, 19)}
+            seen = {self.meet(key, h)[1] for h in (9, 15 if key == SHU else 12.5, 19)}  # Xiaoshu is in for lunch
             self.assertEqual(3, len(seen), key)
             self.assertNotEqual(self.meet(key, 9)[1], self.meet(key, 18.02)[1])
 
@@ -617,7 +617,8 @@ class Words(unittest.TestCase):
 
 class ButtonsAndWords(unittest.TestCase):
     """What somebody says, does and offers never contradict each other."""
-    SHOWN = {PU: ('wind', 'pipe'), DUO: ('cut',), MAILI: ('scare', 'feed', 'rest')}
+    SHOWN = {PU: ('wind', 'pipe'), DUO: ('cut',), MAILI: ('scare', 'feed', 'rest'),
+             SHU: ('spin', 'old')}
     REFUSED = '收了|歇着|别碰|坐满了|不赶|下雨|睡着|草帽底下'
 
     def test_every_person_at_every_hour_in_every_weather(self):

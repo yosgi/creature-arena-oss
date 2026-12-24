@@ -25,6 +25,7 @@ export const SPEAKERS = {
   蒲爷爷: { color: '#b8d8e8', look: [0, 'grandpa'] },
   阿垛: { color: '#e8c25a', look: [4, 'explorer'] },
   麦粒: { color: '#ffd9a0', look: [2, 'fisher'] },
+  小树: { color: '#a4d7a0', look: 6 },
   铃野: { color: '#a7efc0', look: 9 },
   阿穗: { color: '#ffb656', look: 17 },
   阿麦: { color: '#d3c499', look: 11 },

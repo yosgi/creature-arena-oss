@@ -144,8 +144,8 @@ class View(unittest.TestCase):
         got = node('''
           Object.assign(art,{wearColors:()=>({skin:'#fff'})})
           const at=[[1200,590],[1224,590]], out={}
-          for(const [kind,who] of [['wind','mead_pu'],['straw','mead_duo'],['bird','mead_maili']]) for(const a of [.1,.6,1.3,2,3.5]) {
-            const worn=kind==='wind'?[null,null]:[kind,kind], t=100
+          for(const [kind,who] of [['wind','mead_pu'],['straw','mead_duo'],['bird','mead_maili'],['spin','road_trainer_xiaoshu']]) for(const a of [.1,.6,1.3,2,3.5]) {
+            const worn=kind==='wind'||kind==='spin'?[null,null]:[kind,kind], t=100
             const s={solo:false,players:[{region:5},{region:5}],scene:{trip:{spots:[{id:who,x:52,y:24}],mead:{now:t,worn,fx:[[1,kind,t-a,0,who]]}}}}
             const o=[]; drawn.length=0; S.draw(art,c,o,s.scene.trip,view,at,t); const flies=o.length
             const both=[0,1].map(i=>{ const h=S.holds(art,c,s,i,at,0,null,t); h?.under?.(art); h?.over?.(art); return h&&h.hands.filter(Boolean) })
@@ -155,13 +155,13 @@ class View(unittest.TestCase):
           console.log(JSON.stringify(out))''')
         for key, (hands, flies, lift, walks) in got.items():
             kind, a = key.rstrip('.0123456789'), float(key.lstrip('abcdefghijklmnopqrstuvwxyz'))
-            over = a > (1.6 if kind == 'bird' else 3)
+            over = a > {'bird': 1.6, 'spin': 4}.get(kind, 3)
             self.assertEqual([over, over], [h is None for h in hands], key)
             self.assertIsNone(walks)  # whoever walks off has the hands free
             for x, y in [q for h in hands if h for q in h]:
                 self.assertTrue(8 <= abs(x) <= 13 and -24 <= y <= -2, (key, x, y))
             self.assertEqual(2 if kind != 'wind' and (kind, a) in (('straw', .6), ('bird', 1.3)) else 0, flies, key)
-            landed = kind != 'wind' and a >= (.95 if kind == 'straw' else 1.5)
+            landed = kind in ('straw', 'bird') and a >= (.95 if kind == 'straw' else 1.5)
             self.assertEqual({'straw': 9, 'bird': 22}.get(kind) if landed else 0, lift, key)  # the name makes room
         self.assertLessEqual(got['wind2'][0][0][0][1], -14)  # up in the wind
 

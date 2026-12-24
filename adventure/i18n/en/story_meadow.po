@@ -897,6 +897,111 @@ msgstr "...Full of what?"
 msgid "鸟呀！我是赶它们的。下雨天不赶。"
 msgstr "Birds! I’m the one who scares them. Not when it rains."
 
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "八，九，十……停！现在是你在转，还是我在转？"
+msgstr "Eight, nine, ten... stop! Is it you who’s spinning now, or me?"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "……是你。"
+msgstr "...You are."
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "哦。那又是风车赢了。"
+msgstr "Oh. Then the windmill won again."
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "嘘，别告诉大的那只。这只，我赢了。"
+msgstr "Shh, don’t tell the big one. This one, I beat."
+
+#. said by A
+#: server/stories/meadow_folk.py
+msgid "它是不是很久不转了？"
+msgstr "Hasn’t it stopped turning ages ago?"
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "赢了就是赢了。"
+msgstr "A win is a win."
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "先赢这些小的，再去赢大的。"
+msgstr "First I beat the little ones, then the big one."
+
+#. said by A
+#: server/stories/meadow_folk.py
+msgid "赢了几只啦？"
+msgstr "How many have you beaten?"
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "小的都赢了我一遍。"
+msgstr "The little ones have each beaten me once."
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "你看，我走的是直线吧？"
+msgstr "Look, I’m walking in a straight line, right?"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "……不太是。"
+msgstr "...Not quite."
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "那是路在转。"
+msgstr "Then it’s the road that’s spinning."
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "让让，让让，地还在晃！"
+msgstr "Coming through! The ground’s still wobbling!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "你要去哪儿？"
+msgstr "Where are you going?"
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "磨坊。小穗说，转晕了的人得吃口热的。"
+msgstr "The mill. Millie says dizzy people need something hot to eat."
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "下雨它也转！"
+msgstr "It spins in the rain, too!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "你怎么不躲躲呀？"
+msgstr "Why don’t you take shelter?"
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "它不躲，我也不躲。……阿嚏！"
+msgstr "It doesn’t, so I don’t either. ...Achoo!"
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "你看这块磨盘。它转了一整天，一点儿都不晕。"
+msgstr "Look at this millstone. It’s been turning all day and it isn’t dizzy at all."
+
+#. said by A
+#: server/stories/meadow_folk.py
+msgid "你在跟它学吗？"
+msgstr "Are you learning from it?"
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "嘘，我在找它的诀窍。"
+msgstr "Shh, I’m working out its secret."
+
 #: server/stories/meadow_folk.py
 msgid "老乔天天托海鸥问我，明天出不出得了船。出得了！就是颠。"
 msgstr "Old Joe sends a seagull every day to ask if the boats can go out tomorrow. They can! It’ll be bumpy."
@@ -1027,6 +1132,58 @@ msgid "下雨不扣面包！我问过了！"
 msgstr "I still get my loaves when it rains! I asked!"
 
 #: server/stories/meadow_folk.py
+msgid "我跟风车比谁先转晕。输了三次，还是没学会它那招。"
+msgstr "I raced the windmill to see who'd get dizzy first. I lost three times, and I still can't do its trick."
+
+#: server/stories/meadow_folk.py
+msgid "它有四片帆，我才两只胳膊。这不公平，对吧？"
+msgstr "It has four sails and I only have two arms. That’s not fair, is it?"
+
+#: server/stories/meadow_folk.py
+msgid "左转十圈，右转十圈，就不晕了。……谁教的？我刚想的。"
+msgstr "Ten turns left, ten turns right, and you’re not dizzy anymore. ...Who taught me? I just thought of it."
+
+#: server/stories/meadow_folk.py
+msgid "我转给它看。它以前，肯定也转得可快了。"
+msgstr "I’m spinning for it to see. I bet it used to be really fast, too."
+
+#: server/stories/meadow_folk.py
+msgid "有一回刮大风，它吱呀了一声。我就当它想再比一场。"
+msgstr "Once, in a big wind, it creaked. I took that as asking for a rematch."
+
+#: server/stories/meadow_folk.py
+msgid "小风车起得最快，停得也最快。跟我一样。"
+msgstr "Little pinwheels are the quickest to start and the quickest to stop. Just like me."
+
+#: server/stories/meadow_folk.py
+msgid "大的那只，晚上也不歇。它都不用吃晚饭的吗？"
+msgstr "The big one doesn’t even rest in the evening. Doesn’t it need dinner?"
+
+#: server/stories/meadow_folk.py
+msgid "等会儿再说，地还没停。"
+msgstr "Tell me later, the ground hasn’t stopped yet."
+
+#: server/stories/meadow_folk.py
+msgid "小穗管饭！她说，转晕的人得坐下吃。"
+msgstr "Millie’s feeding me! She says dizzy people have to sit down to eat."
+
+#: server/stories/meadow_folk.py
+msgid "下雨天风大，它今天厉害。我让它一天。"
+msgstr "It’s windy when it rains, so it’s strong today. I’ll let it have this one."
+
+#: server/stories/meadow_folk.py
+msgid "我转起来，雨就甩出去了！……都甩你身上了？"
+msgstr "When I spin, the rain flies right off! ...Oh. All onto you?"
+
+#: server/stories/meadow_folk.py
+msgid "磨盘只往一边转，从来不回头。这就是诀窍？"
+msgstr "A millstone only turns one way and never looks back. Is that the secret?"
+
+#: server/stories/meadow_folk.py
+msgid "小穗的汤里有面疙瘩。她说那是磨盘的心意。"
+msgstr "Millie’s soup has dumplings in it. She says they’re a present from the millstone."
+
+#: server/stories/meadow_folk.py
 msgid "那大家伙在打呼噜？难怪，我说今天的西风怎么一顿一顿的。我那支笛子要是还在……唉，丢磨坊那边了。"
 msgstr "So the big one is snoring? No wonder the west wind keeps stuttering today. If only I had my flute... Ah well, I lost it over by the mill."
 
@@ -1103,12 +1260,44 @@ msgid "它跟你们走了？那鸟以后睡哪儿呀？……我的帽子够不�
 msgstr "It went with you? Then where will the birds sleep? ...Is my hat big enough?"
 
 #: server/stories/meadow_folk.py
+msgid "路上那只，我请它跟我比转圈，它躺着不动。……它是不是早就转晕了？"
+msgstr "I asked the one on the road to a spinning contest, but it just lies there. ...Maybe it’s already too dizzy?"
+
+#: server/stories/meadow_folk.py
+msgid "笛子一响，它摇摇晃晃就起来了！那个走法我熟，那是刚转完！"
+msgstr "The flute played and up it got, all wobbly! I know that walk. That’s how you walk after spinning!"
+
+#: server/stories/meadow_folk.py
+msgid "你们打的那场我数了，它转了半圈！半圈也算！"
+msgstr "I counted during your battle: it did half a turn! Half a turn counts!"
+
+#: server/stories/meadow_folk.py
+msgid "它闻着面包就走了？……等等，我也闻见了。"
+msgstr "It just followed the smell of bread? ...Wait, I can smell it, too."
+
+#: server/stories/meadow_folk.py
+msgid "那支歌我听到一半，站着就睡着了。头一回没转也晕。"
+msgstr "Halfway through that song I fell asleep standing up. First time I’ve been dizzy without spinning."
+
+#: server/stories/meadow_folk.py
+msgid "它跟你们走了？帮我问问，它会不会转圈。"
+msgstr "It went with you? Ask it for me if it can spin."
+
+#: server/stories/meadow_folk.py
 msgid "嘘——队长在我帽子里。它也睡了。"
 msgstr "Shh... Captain’s in my hat. It’s asleep too."
 
 #: server/stories/meadow_folk.py
 msgid "小穗姐说，睡在面粉袋上，会梦见下雪。"
 msgstr "Millie says if you sleep on flour sacks, you dream of snow."
+
+#: server/stories/meadow_folk.py
+msgid "……十一，十二……我在梦里赢了……"
+msgstr "...eleven, twelve... I’m winning in my dream..."
+
+#: server/stories/meadow_folk.py
+msgid "别关磨盘……它一停，我就醒……"
+msgstr "Don’t stop the millstone... I’ll wake up if it stops..."
 
 #: server/stories/meadow_folk.py
 msgid "跟他一起试风向"
@@ -1123,12 +1312,24 @@ msgid "跟他学吹口哨"
 msgstr "Learn to whistle"
 
 #: server/stories/meadow_folk.py
+msgid "跟他一起转"
+msgstr "Spin with him"
+
+#: server/stories/meadow_folk.py
 msgid "不打扰了"
 msgstr "See you"
 
 #: server/stories/meadow_folk.py
 msgid "来了。"
 msgstr "Here it comes."
+
+#: server/stories/meadow_folk.py
+msgid "预备……转！"
+msgstr "Ready... spin!"
+
+#: server/stories/meadow_folk.py
+msgid "停！……谁在动？地在动！"
+msgstr "Stop! ...Who’s moving? The ground is!"
 
 #: server/stories/meadow_folk.py
 msgid "接住。……接一半。"
@@ -1173,6 +1374,18 @@ msgstr "Ollie’s little brother. He is paid to scare the birds, and has fed the
 #: server/stories/meadow_folk.py
 msgid "教我们吹口哨。最胖的队长落在了头顶上。"
 msgstr "Taught us to whistle. Captain, the fattest of them, landed on our heads."
+
+#: server/stories/meadow_folk.py
+msgid "它有四片帆，我才两只胳膊。"
+msgstr "It has four sails, and I only have two arms."
+
+#: server/stories/meadow_folk.py
+msgid "天天跟风车比谁先转晕，一次也没赢过。"
+msgstr "Has a contest with the windmill every day to see who gets dizzy first. Has never won."
+
+#: server/stories/meadow_folk.py
+msgid "带我们一起转圈。转完了，地还在动。"
+msgstr "Had us spin along. When we stopped, the ground kept going."
 
 #: server/stories/meadow_lullaby.py
 msgid "嘘，正唱着呢。"

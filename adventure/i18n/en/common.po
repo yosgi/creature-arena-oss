@@ -502,10 +502,6 @@ msgstr "Wave Badge"
 msgid "风铃徽章"
 msgstr "Wind Chime Badge"
 
-#: data/field_skills.json server/stories/homeland.py server/stories/homes_data.py server/world/furniture.py
-msgid "小树"
-msgstr "Small tree"
-
 #: server/stories/homes.py server/stories/maple_town.py
 msgid "聊两句"
 msgstr "Have a chat"
@@ -545,6 +541,10 @@ msgstr "Say hello"
 #: server/stories/homes_data.py server/world/furniture.py
 msgid "复印机"
 msgstr "Copier"
+
+#: data/field_skills.json server/stories/homes_data.py server/stories/meadow_folk.py server/world/furniture.py
+msgid "小树"
+msgstr "Sapling"
 
 #: server/stories/homes_data.py server/world/maps/starfall_lake.py server/world/rooms/tide_town.py
 msgid "望远镜"

@@ -8,7 +8,8 @@ from reading import read_all
 from rooms.session import Adventure
 from stories.meadow_data import BODY, BOTH_RESULTS, CART_CELLS, HANDS, MEADOW, NAPS, PAT_AT, RANCH, SHOW, WAITS_AT
 from stories.meadow_flour import FLOUR, beside_gate
-from stories.meadow_folk import DAYS, DUO, LINES, MAILI, MAILI_BED, PU
+from stories.meadow_folk import DAYS, DUO, LINES, MAILI, MAILI_BED, PU, SHU, SHU_MILL
+from world import places
 from world.places import SPOTS
 from world.regions import cell, center, clear, route
 
@@ -617,8 +618,46 @@ class Folk(unittest.TestCase):
             self.assertEqual(home, f.folk_visible(MAILI_BED), hour)
             self.assertEqual(not home, f.folk_visible(MAILI), hour)
 
+    def test_xiaoshu_has_a_day_of_his_own(self):
+        f, at = game(), {}
+        for p in f.players:
+            p['region'] = RANCH  # with nobody on the meadow he is simply there
+        for hour in (9, 12.5, 16, 19.5, 23):
+            clock(f, hour)
+            run(f, .2)
+            inside = f.folk_visible(SHU_MILL)
+            self.assertNotEqual(inside, f.folk_visible(SHU), hour)
+            key = SHU_MILL if inside else SHU
+            at[hour] = 'mill' if inside else tuple(f.folk_of(SHU)['goal'])
+            spot = f.folk_point(dict(id=key))
+            self.assertEqual((6, ''), (spot['trainer'], spot['outfit']))
+            self.assertEqual('对话', SPOTS[key].get('verb') or places.VERBS.get(key))
+            f.ticket += 1
+            f.panel[0] = (key, f.ticket)
+            rows = f.actions(0)['dialogue']
+            self.assertIn('小树', [r['speaker'] for r in rows], hour)
+            self.assertNotIn('旁白', [r['speaker'] for r in rows], hour)
+            f.panel[0] = None
+        self.assertEqual(['mill', 'mill'], [at[12.5], at[23]])
+        self.assertEqual(4, len(set(at.values())))
+
+    def test_nobody_leaves_the_mill_in_the_middle_of_a_word(self):
+        f = game()
+        s = SPOTS[SHU_MILL]
+        for p in f.players:
+            p.update(region=s['z'], pos=center(s['x']+1, s['y']))
+        clock(f, 13)
+        run(f, .2)
+        f.panel[0] = (SHU_MILL, f.ticket)
+        clock(f, 14.2)
+        run(f, 2)
+        self.assertTrue(f.folk_visible(SHU_MILL))
+        f.panel[0] = None
+        run(f, 1)
+        self.assertTrue(f.folk_visible(SHU))
+
     def test_no_two_people_share_a_line(self):
-        lines = [line for who in (PU, DUO, MAILI) for v in LINES[who].values()
+        lines = [line for who in (PU, DUO, MAILI, SHU) for v in LINES[who].values()
                  for line in v]
         self.assertEqual(len(lines), len(set(lines)))
 

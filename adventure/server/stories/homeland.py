@@ -29,7 +29,6 @@ LEGEND_SPOTS = (('raikou', 'windmill_meadow', 26, 26, 'electric'),
                 ('mew', 'mist_pines', 29, 27, 'grass'), ('ho-oh', 'tide_town', 26, 29, 'lava'))
 LEGEND_POWER = {'entei': 2.8, 'mew': 1.6}
 ROAD_TRAINERS = {
-    'road_trainer_xiaoshu': ('windmill_meadow', 36, 30, '小树', 6, '我跟风车比谁先转晕。输了三次，还是没学会它那招。'),
     'road_trainer_ayan': ('rocky_shore', 27, 24, '阿砚', 9, '我把石头排成一条路，回头一看，我的伙伴全给搬回去了。'),
     'road_trainer_luxi': ('white_sand', 30, 24, '鹭汐', 8, '朋友都在练第一招。我先练收招，省得一兴奋又打翻自己的水壶。'),
 }

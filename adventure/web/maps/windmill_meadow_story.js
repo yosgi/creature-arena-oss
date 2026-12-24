@@ -253,8 +253,8 @@ let objectsOf = []
 // ---- What the three show the two ----
 // Seconds after the button: the finger in the wind, the sheaf that lands in the arms, the whistle and
 // the captain that comes for it. `last` is when the hands are free again.
-const JOINT = { wind: { up: .5, last: 3 }, straw: { from: .2, land: .95, down: 2.5, last: 3 }, bird: { from: .7, land: 1.5, last: 2 } }
-const TEACHER = { wind: 'mead_pu', straw: 'mead_duo', bird: 'mead_maili' }
+const JOINT = { wind: { up: .5, last: 3 }, straw: { from: .2, land: .95, down: 2.5, last: 3 }, bird: { from: .7, land: 1.5, last: 2 }, spin: { stop: 2.3, last: 4 } }
+const TEACHER = { wind: 'mead_pu', straw: 'mead_duo', bird: 'mead_maili', spin: 'road_trainer_xiaoshu' }
 // What trainer i does along: { kind, a (seconds), at (the teacher), first (whether i asked) }, or null.
 function joint(trip, i, pos, t, solo) {
   const m = trip?.mead, fx = m?.fx?.findLast(f => JOINT[f[1]]), p = pos[i]
@@ -262,7 +262,7 @@ function joint(trip, i, pos, t, solo) {
   const [, kind, at, seat] = fx, a = clock(m, t) - at, spot = trip.spots?.find(s => s.id === TEACHER[kind])
   if (a < 0 || a > JOINT[kind].last || !spot) return null
   const q = [spot.px ?? px(spot.x), spot.py ?? px(spot.y)]
-  if (seat !== i && !(kind === 'wind' ? solo || Math.hypot(q[0] - p[0], q[1] - p[1]) < 130 : m.worn?.[i] === kind)) return null
+  if (seat !== i && !(kind === 'wind' || kind === 'spin' ? solo || Math.hypot(q[0] - p[0], q[1] - p[1]) < 130 : m.worn?.[i] === kind)) return null
   // In the wind each lifts the outer hand, away from the friend.
   const o = pos[1 - i], out = o && Math.abs(o[0] - p[0]) < 40 && Math.abs(o[1] - p[1]) < 30 ? Math.sign(p[0] - o[0]) || (i ? 1 : -1) : wayTo(p, q)
   return { kind, a, at: q, first: seat === i, out }
@@ -274,7 +274,7 @@ const landed = (s, i, t) => { const m = s.scene.trip?.mead, f = m?.fx?.findLast(
 function flying(art, c, objects, trip, pos, t) {
   for (const i of [0, 1]) {
     const g = joint(trip, i, pos, t)
-    if (!g || g.kind === 'wind') continue
+    if (!g || !JOINT[g.kind].from) continue
     const { from, land } = JOINT[g.kind], k = span(g.a, from, land), p = pos[i], d = wayTo(p, g.at), [x0, y0] = [g.at[0] - d * 10, g.at[1] - 12]
     if (k <= 0 || k >= 1) continue
     const sheafs = g.kind === 'straw', x1 = p[0] + (sheafs ? d * 14 : 0), y1 = p[1] - (sheafs ? 4 : 31), u = mix(x0, x1, k), v = mix(y0, y1, k) - Math.sin(k * Math.PI) * 26
@@ -285,6 +285,11 @@ function flying(art, c, objects, trip, pos, t) {
     }])
   }
 }
+// Round and round with open arms, faster and faster; then the ground goes on turning for a while.
+const whirl = a => Math.floor(a * a * 2.4 + a * 3) % 8
+function dizzy(art, x, y, t) {
+  for (let n = 0; n < 3; n++) { const a = t * 5 + n * Math.PI * 2 / 3, u = x + Math.cos(a) * 11, v = y - 33 + Math.sin(a) * 3.5; art.rect(u - 2.5, v - 1.5, 5, 3, INK); art.rect(u - 1.5, v - 2.5, 3, 5, INK); art.rect(u - 1.5, v - .5, 3, 1, '#ffe066'); art.rect(u - .5, v - 1.5, 1, 3, '#ffe066') }
+}
 // Their hands for it, as holds() returns them.
 function along(art, c, g, x, y, t, p) {
   const d = wayTo([x, y], g.at), face = d > 0 ? 6 : 2, { a, kind } = g
@@ -292,6 +297,10 @@ function along(art, c, g, x, y, t, p) {
     // Licked, and up with it: one finger beside the head, the face to whoever watches.
     const k = ease(span(a, .3, JOINT.wind.up)) * (1 - ease(span(a, 2.7, 3))), h = [g.out * Math.round(mix(8, 13, k)), Math.round(mix(-11, -14, k))]
     return { x, face: 0, hands: g.out < 0 ? [h, null] : [null, h], over() { if (k > .5) { art.rect(x + h[0] - 1.5, y + h[1] - 6.5, 3, 5, INK); art.rect(x + h[0] - .5, y + h[1] - 5.5, 1, 4.5, art.wearColors(art.dressed(p.look, p.outfit, p.accessories)).skin) } } }
+  }
+  if (kind === 'spin') {
+    const round = a < JOINT.spin.stop, sway = round ? 0 : Math.round(Math.sin(a * 6) * 2)
+    return { x: x + sway, face: round ? whirl(a) : 0, hands: [[-12, round ? -13 : -9 - sway], [12, round ? -13 : -9 + sway]], over() { if (!round) dizzy(art, x + sway, y, a) } }
   }
   if (kind === 'bird') {
     const k = span(a, 0, .15), sounds = a > .2 && a < 1.2
@@ -398,13 +407,17 @@ function person(art, c, objects, s, t, m, now) {
     // In the rain the birds sit under his hat: tails and beaks stick out on both sides.
     if (doing === 'wet' && s.id === 'mead_maili') for (const d of [-1, 1]) put(c, BIRD(frac(t * .4 + d * .2) < .2 ? 'peck' : 'sit'), x + d * 10, y - 19, { sx: -d * .8, sy: .8 })
     // Their own hands hold what they work with.
-    const busy = !s.moving, face = s.moving ? s.face : doing === 'cut' ? 6 : doing === 'wind' ? 0 : s.face || 0, turn = face % 4 ? face < 4 ? -1 : 1 : 0
+    // Whoever spins does it in turns: round, and then a while until the ground stands still again.
+    const asked = m?.fx?.findLast(f => f[1] === 'spin'), since = asked && s.id === TEACHER.spin ? now - asked[2] : 99, { stop, last } = JOINT.spin
+    const lap = doing !== 'spin' && doing !== 'old' ? 9 : since >= 0 && since < 6 ? since : frac(t / 6.4) * 6.4, spins = !s.moving && lap < stop, reels = !s.moving && lap >= stop && lap < last
+    const busy = !s.moving, face = s.moving ? s.face : spins ? whirl(lap) : reels ? 0 : doing === 'old' ? 4 : doing === 'mill' ? s.face : doing === 'cut' ? 6 : doing === 'wind' ? 0 : s.face || 0, turn = face % 4 ? face < 4 ? -1 : 1 : 0
     const k = frac(t * .8), swing = -1.2 + ease(span(k, .1, .45)) * 2.2 - ease(span(k, .7, 1)) * 2.2, grip = [9 + Math.cos(swing) * 3, -9 + Math.sin(swing) * 4]
     const shoo = busy && doing === 'scare' && frac(t * .4) < .3
-    const own = !busy ? null : doing === 'cut' ? [grip, [11, -5]] : doing === 'wind' ? [null, [9, -9]] : doing === 'pipe' ? turn ? [[turn * 9, -11], null] : [null, [9, -11]]
+    const own = !busy ? null : spins ? [[-12, -13], [12, -13]] : reels ? [[-11, -8 - Math.round(Math.sin(t * 6) * 2)], [11, -8 + Math.round(Math.sin(t * 6) * 2)]] : doing === 'cut' ? [grip, [11, -5]] : doing === 'wind' ? [null, [9, -9]] : doing === 'pipe' ? turn ? [[turn * 9, -11], null] : [null, [9, -11]]
       : shoo ? [turn < 0 ? [-9, -14 + Math.round(Math.cos(t * 13))] : null, turn < 0 ? null : [9, -14 + Math.round(Math.cos(t * 13))]] : doing === 'feed' ? reach(face, (turn || 1) * 11, -8 + Math.sin(t * 3) * 3).hands : null
     if (busy && doing === 'wind') art.line(x + 9, y - 6, x + 9, y - 30, '#7d5238', 1.5)
-    art.hero(look, x, y - (shoo ? Math.abs(Math.sin(t * 13)) * 3 : 0), face, s.moving ? t * 8 : null, s.id === 'mead_maili' ? .82 : .97, own)
+    art.hero(look, x + (reels ? Math.round(Math.sin(t * 6) * 2) : 0), y - (shoo ? Math.abs(Math.sin(t * 13)) * 3 : 0), face, s.moving ? t * 8 : null, s.id === 'mead_maili' ? .82 : .97, own)
+    if (reels) dizzy(art, x, y, t)
     if (doing === 'cut' && !s.moving) {
       // The sickle: a short handle out of the hand, and the blade in an arc.
       const u = x + grip[0], v = y + grip[1], q = swing * .8

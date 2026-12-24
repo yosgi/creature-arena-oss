@@ -1,7 +1,7 @@
-"""Three people who live from wind and grain on the windmill meadow, and what they do all day.
+"""Four people who live from wind and grain on the windmill meadow, and what they do all day.
 
 Grandpa Pu reads the wind, A-Duo cuts and stacks the wheat, and little Maili is paid to scare the
-birds off it. Each walks from post to post with the hours; a walk waits while someone talks to them.
+birds off it. Xiaoshu lives from neither: he spins against the windmill, and loses. Each walks from post to post with the hours; a walk waits while someone talks to them.
 Nothing here is needed for the main story.
 """
 from math import atan2, dist, pi
@@ -12,9 +12,13 @@ from world.regions import cell, center, route
 from world.sky import RAIN
 
 PU, DUO, MAILI, MAILI_BED = 'mead_pu', 'mead_duo', 'mead_maili', 'mead_maili_bed'
-FOLK = {PU, DUO, MAILI, MAILI_BED}
-NAMES = {PU: '蒲爷爷', DUO: '阿垛', MAILI: '麦粒', MAILI_BED: '麦粒'}
-LOOKS = {PU: (0, 'grandpa'), DUO: (4, 'explorer'), MAILI: (2, 'fisher'), MAILI_BED: (2, 'fisher')}
+SHU, SHU_MILL = 'road_trainer_xiaoshu', 'mead_shu_mill'  # the key is older than this file: saves know it
+FOLK = {PU, DUO, MAILI, MAILI_BED, SHU, SHU_MILL}
+# Who goes into the mill, and as which spot they are found there.
+INSIDE = {MAILI: MAILI_BED, SHU: SHU_MILL}
+NAMES = {PU: '蒲爷爷', DUO: '阿垛', MAILI: '麦粒', MAILI_BED: '麦粒', SHU: '小树', SHU_MILL: '小树'}
+LOOKS = {PU: (0, 'grandpa'), DUO: (4, 'explorer'), MAILI: (2, 'fisher'), MAILI_BED: (2, 'fisher'),
+         SHU: (6, ''), SHU_MILL: (6, '')}
 SPEED = 34
 # (from this hour, cell, what they do there). The browser draws the doing. The first entry also
 # holds for the hours before it.
@@ -24,6 +28,8 @@ DAYS = {
           (21, (58, 36), 'nap')),
     MAILI: ((6, (12, 18), 'scare'), (11, (22, 13), 'feed'), (14, (12, 18), 'scare'), (18, (31, 20), 'rest'),
             (21, (35, 21), 'home')),
+    SHU: ((6, (36, 30), 'spin'), (11, (36, 21), 'home'), (14, (57, 9), 'old'), (18, (34, 37), 'rest'),
+          (21, (36, 21), 'home')),
 }
 # The first meeting, by what they are doing. 'wet': a day in the rain; 'home': on the way to bed.
 MEET = {
@@ -52,6 +58,15 @@ MEET = {
         'lunch': (('麦粒', '让一让！开饭要迟到了！'), ('B', '你饿坏了吧？'), ('麦粒', '鸟饿坏了！我请客！一只一粒！')),
         'home': (('麦粒', '下班啦！今天也没赶走！'), ('B', '没赶走什么？'), ('麦粒', '鸟呀！明天它们还来，我也还来！')),
         'wet': (('麦粒', '嘘！帽子里坐满了！'), ('B', '……谁坐满了？'), ('麦粒', '鸟呀！我是赶它们的。下雨天不赶。')),
+    },
+    SHU: {
+        'spin': (('小树', '八，九，十……停！现在是你在转，还是我在转？'), ('B', '……是你。'), ('小树', '哦。那又是风车赢了。')),
+        'old': (('小树', '嘘，别告诉大的那只。这只，我赢了。'), ('A', '它是不是很久不转了？'), ('小树', '赢了就是赢了。')),
+        'rest': (('小树', '先赢这些小的，再去赢大的。'), ('A', '赢了几只啦？'), ('小树', '小的都赢了我一遍。')),
+        'walk': (('小树', '你看，我走的是直线吧？'), ('B', '……不太是。'), ('小树', '那是路在转。')),
+        'home': (('小树', '让让，让让，地还在晃！'), ('B', '你要去哪儿？'), ('小树', '磨坊。小穗说，转晕了的人得吃口热的。')),
+        'wet': (('小树', '下雨它也转！'), ('B', '你怎么不躲躲呀？'), ('小树', '它不躲，我也不躲。……阿嚏！')),
+        'mill': (('小树', '你看这块磨盘。它转了一整天，一点儿都不晕。'), ('A', '你在跟它学吗？'), ('小树', '嘘，我在找它的诀窍。')),
     },
 }
 # By what they are doing: said in turn.
@@ -83,6 +98,16 @@ LINES = {
         'home': ('困了困了。鸟也困了。一起下班！',),
         'wet': ('它们都躲在我的帽子底下。别碰，满了。', '下雨不扣面包！我问过了！'),
     },
+    SHU: {
+        'spin': ('我跟风车比谁先转晕。输了三次，还是没学会它那招。', '它有四片帆，我才两只胳膊。这不公平，对吧？',
+                 '左转十圈，右转十圈，就不晕了。……谁教的？我刚想的。'),
+        'old': ('我转给它看。它以前，肯定也转得可快了。', '有一回刮大风，它吱呀了一声。我就当它想再比一场。'),
+        'rest': ('小风车起得最快，停得也最快。跟我一样。', '大的那只，晚上也不歇。它都不用吃晚饭的吗？'),
+        'walk': ('等会儿再说，地还没停。',),
+        'home': ('小穗管饭！她说，转晕的人得坐下吃。',),
+        'wet': ('下雨天风大，它今天厉害。我让它一天。', '我转起来，雨就甩出去了！……都甩你身上了？'),
+        'mill': ('磨盘只往一边转，从来不回头。这就是诀窍？', '小穗的汤里有面疙瘩。她说那是磨盘的心意。'),
+    },
 }
 # About Snorlax, once each: while it lies in the lane, and afterwards by the way it was woken.
 NEWS = {
@@ -99,19 +124,27 @@ NEWS = {
                 flute='它走路的时候，鸟全跟在后面！像游行！', fight='我看见了！砰！鸟都飞了！我赶了那么久都没赶动！',
                 bread='它跟着面包味就走了！鸟也是这样！那它算不算一只很大的鸟？', lullaby='哈哈哈哈你的胡子！别擦！队长想看！',
                 gone='它跟你们走了？那鸟以后睡哪儿呀？……我的帽子够不够大？'),
+    SHU: dict(asleep='路上那只，我请它跟我比转圈，它躺着不动。……它是不是早就转晕了？',
+              flute='笛子一响，它摇摇晃晃就起来了！那个走法我熟，那是刚转完！', fight='你们打的那场我数了，它转了半圈！半圈也算！',
+              bread='它闻着面包就走了？……等等，我也闻见了。', lullaby='那支歌我听到一半，站着就睡着了。头一回没转也晕。',
+              gone='它跟你们走了？帮我问问，它会不会转圈。'),
 }
 BED_CELL = (9, 6)
-BED = ('嘘——队长在我帽子里。它也睡了。', '小穗姐说，睡在面粉袋上，会梦见下雪。')
+SHU_CELL = (3, 9)
+BED = {MAILI_BED: ('嘘——队长在我帽子里。它也睡了。', '小穗姐说，睡在面粉袋上，会梦见下雪。'),
+       SHU_MILL: ('……十一，十二……我在梦里赢了……', '别关磨盘……它一停，我就醒……')}
 # What the two can do with them: effect, button.
-GIFTS = {PU: ('wind', '跟他一起试风向'), DUO: ('straw', '帮她接一捆麦子'), MAILI: ('bird', '跟他学吹口哨')}
+GIFTS = {PU: ('wind', '跟他一起试风向'), DUO: ('straw', '帮她接一捆麦子'), MAILI: ('bird', '跟他学吹口哨'),
+         SHU: ('spin', '跟他一起转')}
 CLOSED = ('knight', 'gold_armor')  # nobody sees a drawn face inside these helmets
-GIFT_WHILE = {PU: ('wind', 'pipe'), DUO: ('cut',), MAILI: ('scare', 'feed', 'rest')}
+GIFT_WHILE = {PU: ('wind', 'pipe'), DUO: ('cut',), MAILI: ('scare', 'feed', 'rest'), SHU: ('spin', 'old')}
 
 
 def register(places):
     for key, day in DAYS.items():
         places.spot(key, MEADOW, *day[0][1], NAMES[key], 'story', verb='对话')
     places.spot(MAILI_BED, MILL, *BED_CELL, NAMES[MAILI], 'story', verb='对话')
+    places.spot(SHU_MILL, MILL, *SHU_CELL, NAMES[SHU], 'story', verb='对话')
 
 
 def plan(key, hour):
@@ -129,7 +162,7 @@ class MeadowFolk:
         self.mead_talk = {}  # ('mill', seat) -> (None, rows): what Xiaosui says
         self.mead_head = [None, None]  # [what sits on the head, until when]
         self.mead_gust = -99
-        self.mead_bed = False  # whether Maili lay in it a tick ago
+        self.mead_bed = ()  # the beds in which somebody lay a tick ago
 
     def folk_of(self, key):
         hour = self.life.hour(self.now)
@@ -146,8 +179,9 @@ class MeadowFolk:
 
     def folk_held(self, key):
         """Someone talks to this person or is on the way to them."""
-        return any(p and p[0] == key for p in self.panel) or any(
-            w and w[1] == ('spot', key) for w in self.walk_to)
+        keys = (key, INSIDE.get(key))
+        return any(p and p[0] in keys for p in self.panel) or any(
+            w and w[1][0] == 'spot' and w[1][1] in keys for w in self.walk_to)
 
     def tick_folk(self, dt):
         from activities.life import stroll_route
@@ -157,6 +191,8 @@ class MeadowFolk:
             goal, doing = plan(key, hour)
             who = self.folk_of(key)
             who['moving'] = False
+            if who['doing'] == 'home' and doing != 'home' and self.folk_held(key):
+                continue  # nobody walks out of the mill in the middle of a word
             if goal != who['goal']:
                 who['goal'], who['path'] = goal, None
             if who['path'] is None:
@@ -186,21 +222,22 @@ class MeadowFolk:
                     left = 0
 
     def folk_walls(self, z):
-        """The bed in the mill, while Maili lies in it."""
-        # Only looked up: his day begins with the first tick, not while a save is still loading.
-        who = self.mead_folk.get(MAILI)
-        return (BED_CELL,) if z == MILL and who and who['doing'] == 'home' else ()
+        """The beds in the mill, while somebody lies in them."""
+        # Only looked up: their day begins with the first tick, not while a save is still loading.
+        lies = {k for k, who in self.mead_folk.items() if who['doing'] == 'home'} if z == MILL else ()
+        return tuple(at for k, at in ((MAILI, BED_CELL), (SHU, SHU_CELL)) if k in lies)
 
     def clear_bed(self):
         """Whoever stands on the bed when he lies down, or wakes up there, steps beside it."""
         closed = self.folk_walls(MILL)
-        lies_down, self.mead_bed = bool(closed) and not self.mead_bed, bool(closed)
+        lies_down, self.mead_bed = bool(set(closed)-set(self.mead_bed)), closed
         for i, p in enumerate(self.players):
             if not closed or p['region'] != MILL:
                 continue
             walls = self.walls(i, MILL)
             if cell(p['pos']) in closed:
-                p['pos'] = center(*rest_cell(BED_CELL[0], BED_CELL[1]+1, MILL, walls))
+                x, y = cell(p['pos'])
+                p['pos'] = center(*rest_cell(x, y+(1 if (x, y) == BED_CELL else -1), MILL, walls))
             if lies_down and self.paths[i]:
                 # The errand stays, only the way leads around him. path[0] is where it ends.
                 self.paths[i] = route(p['pos'], self.paths[i][0], MILL, travel=True, blocked=walls)
@@ -208,8 +245,8 @@ class MeadowFolk:
                     self.stop(i)
 
     def folk_visible(self, key):
-        away = self.folk_of(MAILI)['doing'] == 'home'
-        return key != MAILI or not away if key != MAILI_BED else away
+        who = next((k for k, spot in INSIDE.items() if spot == key), key)
+        return who not in INSIDE or (self.folk_of(who)['doing'] == 'home') == (key != who)
 
     def folk_point(self, point):
         key = point['id']
@@ -217,6 +254,8 @@ class MeadowFolk:
         point.update(trainer=look, outfit=outfit, mead=key)
         if key == MAILI_BED:
             return dict(point, doing='bed')
+        if key == SHU_MILL:
+            return dict(point, doing='bed' if self.life.night(self.now) else 'mill', face=5)
         who = self.folk_of(key)
         x, y = cell(who['pos'])
         point.update(x=x, y=y, px=round(who['pos'][0], 1), py=round(who['pos'][1], 1), face=who['face'],
@@ -228,18 +267,19 @@ class MeadowFolk:
         doing = self.folk_of(key)['doing']
         # Maili's birds sit under his hat in the evening rain too.
         wet = self.sky in RAIN and (not self.life.night(self.now) or key == MAILI and doing == 'rest')
-        return 'wet' if wet and doing in ('cut', 'nap', 'scare', 'feed', 'rest') else doing
+        return 'wet' if wet and doing in ('cut', 'nap', 'scare', 'feed', 'rest', 'spin', 'old') else doing
 
     def folk_rows(self, i, key):
         """What this person says now. The words are chosen once for each time someone comes."""
-        if key == MAILI_BED:
-            n = self.folk_next(i, key)
-            return ((NAMES[key], BED[n % len(BED)]),)
+        dozes = key == MAILI_BED or key == SHU_MILL and self.life.night(self.now)
+        if dozes:
+            return ((NAMES[key], BED[key][self.folk_next(i, key) % len(BED[key])]),)
+        inside, key = key == SHU_MILL, SHU if key == SHU_MILL else key
         met = 'mead_met:'+key
         if met not in self.flags:
             self.flags[met] = '1'
             self.want_save = True
-            return self.mead_cast(i, MEET[key][self.folk_moment(key, MEET[key])])
+            return self.mead_cast(i, MEET[key]['mill' if inside else self.folk_moment(key, MEET[key])])
         now = 'asleep' if 'road' not in self.flags else self.road_way()
         if self.shared_story_claimed('road'):
             now = 'gone'  # it travels with the team
@@ -252,7 +292,7 @@ class MeadowFolk:
             self.flags[told] = '1'
             self.want_save = True
             return ((NAMES[key], NEWS[key][now]),)
-        words, doing = LINES[key], self.folk_moment(key, LINES[key])
+        words, doing = LINES[key], 'mill' if inside else self.folk_moment(key, LINES[key])
         lines = words[doing]
         if self.sky in RAIN and doing in ('wind', 'pipe', 'rest') and self.folk_next(i, key+':rain') % 2 == 0:
             lines = words['wet']
@@ -305,6 +345,9 @@ class MeadowFolk:
         if kind == 'wind':
             self.mead_gust = self.now
             self.mead_say(key, '来了。')
+        elif kind == 'spin':
+            self.mead_say(key, '预备……转！')
+            self.mead_say(key, '停！……谁在动？地在动！', 2.4)
         elif kind == 'straw':
             self.mead_wear(seats, 'straw', STRAW_TIME)
             self.mead_say(key, '接住。……接一半。')
@@ -330,5 +373,9 @@ CARDS = {
     MAILI: dict(name='麦粒', look=LOOKS[MAILI], zone=MEADOW, line='它们说吃完就走。', moments=[
         ('mead_met:'+MAILI, '麦子的弟弟，负责赶鸟，把鸟全喂胖了。'),
         ('mead_did:bird', '教我们吹口哨。最胖的队长落在了头顶上。'),
+    ]),
+    SHU: dict(name='小树', look=LOOKS[SHU], zone=MEADOW, line='它有四片帆，我才两只胳膊。', moments=[
+        ('mead_met:'+SHU, '天天跟风车比谁先转晕，一次也没赢过。'),
+        ('mead_did:spin', '带我们一起转圈。转完了，地还在动。'),
     ]),
 }
