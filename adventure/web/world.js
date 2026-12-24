@@ -41,7 +41,7 @@ import * as rooms from './rooms/rooms.js'
 import {
   drawsBoulder, hash3, VARIANTS, SHIMMER_FRAMES, FOAM_FRAMES, FOAM_COLUMNS
 } from './terrain.js'
-import { fx, index, tile, art, ids, setCatalog, look, landOf, clamp } from './world/catalog.js'
+import { fx, index, tile, art, ids, setCatalog, look, clamp } from './world/catalog.js'
 import * as boards from './world/boards.js'
 import {
   seatRegion, regions, arrivals, cur, setCurrent, frameNo, countFrame, makeRegion, trim, ready
@@ -49,7 +49,11 @@ import {
 import { prop } from './world/props.js'
 import { coverOf } from './world/covers.js'
 import { side, chunkStep, bakery, askChunk, prefetch, wakeBakery } from './world/terrain_chunks.js'
-import { show, warm, roomAhead, waits, paintSoon } from './world/region_picture.js'
+// The painter of ground and houses needs a while to start: a page that draws asks for it at once.
+export { bakery as startPainter } from './world/terrain_chunks.js'
+import { show, warm, roomAhead, placeAhead, waits, paintSoon } from './world/region_picture.js'
+import { gap, gapsNow, curtain, forgetArrivals } from './world/arrival.js'
+import { coarse } from './world/coarse.js'
 import { layersOf, groundShadows } from './world/light_layers.js'
 import { lampsOutside } from './world/lamplight.js'
 import { watchFire, firesSeen } from './world/firelight.js'
@@ -78,6 +82,7 @@ const lowSun=blank()
 export let map, width, height, model=null, region=-1, requested=-1, indoor, view, marker, effects = []
 export const views = {}
 export const viewOf = me => views[me] || null
+export { opened as openTo } from './world/arrival.js'
 let lastTime
 // This frame, set by frame() and only read by drawView: dt, each seat's interpolated
 // position and region, and the budget for drawing terrain and sprites.
@@ -102,6 +107,14 @@ export function initWorld(data, tools) {
   town.configure(index)
 }
 let arrivalAt=0
+// Seats that were moved far within a map, and when; where they were in the last frame.
+const jumps=[0,0], stood=[]
+// The last frame in which a picture lacked something in view.
+let lastGap=-9
+// Whether the picture of this page is to be seen, or still dark after an arrival; the title card of
+// a map waits for it. When the host draws the field it says so (hostView).
+let open=true
+export const opened=()=>open
 // Leaving a region or returning to the lobby drops camera, interpolation, followers and effects.
 function forget() {
   view=marker=null
@@ -132,6 +145,7 @@ export function resetWorld() {
   regions.clear()
   seatRegion.clear()
   arrivals.clear()
+  forgetArrivals()
   requestRegion(-1)
 }
 // Couch host picture (core.js in couch.html): seat pages (iframes) do not draw the field. The
@@ -172,7 +186,8 @@ export function addEffect(seat,event,z) {
 // When the host draws the field, it passes this seat's camera (z is its region) and interpolated
 // positions every frame, so that tapping the map, the minimap's frame and couchInfo in field.js can
 // keep reading view / couchPos. frame does not run here, so the life of throws advances here.
-export function hostView(v,pos,z,taken) {
+export function hostView(v,pos,z,taken,seen=true) {
+  open=seen
   view=v && z===region ? v : null
   hostTaken=taken
   couchPos=pos || null
@@ -208,6 +223,7 @@ export function enterRegion(z,data,seat) {
     return
   }
   setCurrent(R)
+  open=false // until its first picture says otherwise
   region=z; map=R.map; indoor=R.indoor; width=R.width; height=R.height; model=R.model
   trim()
   fx.clear()
@@ -252,10 +268,11 @@ export function frame(t,list) {
     if(waits(R)) paintSoon(R,list.find(({s,me})=>regions.get(s.players[me].region)===R).s)
     if(waits(R)) continue
     if(!R.shown) {
-      show(R)
+      const {s,me}=list.find(({s,me})=>regions.get(s.players[me].region)===R)
+      show(R,s.players[me].pos)
       if(R.late) arriveNow(R)
     }
-    warm(R)
+    if(frameNo-lastGap>2) warm(R)
   }
   trim()
   dt=Math.min(.1,Math.max(0,t-(lastTime || t)))
@@ -276,6 +293,12 @@ export function frame(t,list) {
     return smooth('p'+i,...at,blend)
   })
   placedIn=who.map(({p})=>p.region)
+  // A flight or a story can move somebody within a map: the ground there may be missing as well.
+  for(const {s,me} of list) {
+    const z=s.players[me].region, was=stood[me], [a,b]=placed[me]
+    if(was?.[0]===z && Math.hypot(was[1]-a,was[2]-b)>200) jumps[me]=t
+    stood[me]=[z,a,b]
+  }
   // What the camera looks at: normally the player; while the village in Red Rock Valley vanishes,
   // the camera moves by itself (valley.eye). Merged and split views centre on this.
   eyes=who.map(({p,s},i)=>valley.eye(regions.get(p.region)?.map,(list.find(q=>q.me===i)?.s||s).scene.trip,placed[i],t))
@@ -371,7 +394,8 @@ export function drawView(c,s,me,w,h,t,cam) {
     c.restore()
     return poly
   }
-  if(!R.shown) show(R)
+  if(!R.shown) show(R,s.players[me].pos)
+  const lacked=gapsNow()
   R.seen=Math.max(R.seen,frameNo)
   // From here on region / map / indoor / width / height / model are this Region's and shadow those
   // of the current seat.
@@ -442,18 +466,16 @@ export function drawView(c,s,me,w,h,t,cam) {
   c.save()
   if(indoor) rect(0,0,w,h,'#122631')
   c.translate(-x,-y)
-  const budget=()=>built===0 || (built<6 && performance.now()-frameStart<6) ? (built++,true) : false
+  const budget=()=>built===0 || (built<6 && performance.now()-frameStart<6) ? (built++,true) : (gap(),false)
   if(indoor) { c.drawImage(R.roomImage,0,0); gyms.ground(art,c,R,s.scene,view,t) }
   else for (let j=Math.floor(y/pixels);j<Math.min(height,y+h)/pixels;j++)
     for (let i=Math.floor(x/pixels);i<Math.min(width,x+w)/pixels;i++) {
-      // Draw only a few chunks per frame within the budget; the rest gets a background until
-      // prefetching fills it, nearest first. The visible ones are spread over a dozen frames under
-      // the fade on entering.
+      // Draw only a few chunks per frame within the budget, spread over a dozen frames; an arrival is
+      // dark until then (world/arrival.js). Whoever runs faster than they come sees the rough ground.
       const img=R.chunks.get(i+','+j) || (bakery() ? askChunk(R,i,j) : budget() ? chunkStep(R,i,j) : null)
       if(img) c.drawImage(img,i*pixels,j*pixels)
-      else rect(i*pixels,j*pixels,pixels,pixels,landOf(region))
+      else { gap(); c.imageSmoothingEnabled=true; c.drawImage(coarse(R),i*side,j*side,side,side,i*pixels,j*pixels,pixels,pixels); c.imageSmoothingEnabled=false }
     }
-  if(!indoor) prefetch(R)
   const objects=[], tour=s.scene.trip?.town, layers=indoor?null:layersOf(R), hidden=coverings(view,t), front=hidden.front
   for(const {x:u,y:v,face,look:trainer,form} of R.gymAudience){
     if(u<x-28||u>x+w+28||v<y-12||v>y+h+36)continue
@@ -881,8 +903,13 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor)asideMist(c,me,view,t)
   // Both players share the view of a small room: whoever enters second causes no second fade.
   const arrived=together ? Math.min(...[me,1-me].map(i=>arrivals.get(i) ?? Infinity)) : arrivals.get(me) ?? arrivalAt
-  if(t-arrived<.32) {
-    c.globalAlpha=clamp(1-(t-arrived)/.32,0,1)
+  const lacking=gapsNow()>lacked, dark=curtain(me,R,arrived,jumps[me],lacking,t)
+  // First what somebody waits for, then the place they may go to next, then the rest of the map.
+  if(lacking) lastGap=frameNo
+  else if(frameNo-lastGap>2 && !placeAhead(map,indoor,pos[me],w,h) && !indoor) prefetch(R)
+  open=dark<1
+  if(dark>0) {
+    c.globalAlpha=dark
     rect(x,y,w,h,'#132b33')
   }
   c.restore()

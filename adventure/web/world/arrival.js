@@ -1,0 +1,38 @@
+// When an arrival is shown. Whoever comes to a place, by door, road, stone, boat or by opening the
+// page, sees it only when the ground, houses and trees of the picture are painted: until then it is
+// dark, with everything that stands, is written or can be used there. Whatever draws reports what it
+// still has to leave out with gap(), and world.js asks curtain() with what the finished picture lacks.
+
+// Seconds of dark at most. After that the picture opens with what there is; the ground is then
+// drawn roughly from the map (coarse.js), never as an empty field.
+export const PATIENCE = 4
+const FADE = .32
+
+let gaps = 0
+export const gap = () => { gaps++ }
+export const gapsNow = () => gaps
+
+const seats = new Map()
+export const forgetArrivals = () => seats.clear()
+/* How dark the picture of this seat is, 1-0. place: what it shows. from: when somebody arrived there.
+   jumped: when they were last moved within it. lacking: whether something in view was left out.
+   Two who come to the same place together see it at the same moment: their halves are one picture. */
+export function curtain(seat, place, from, jumped, lacking, t) {
+  let d = seats.get(seat)
+  if (!d || d.place !== place || d.from !== from) seats.set(seat, d = { place, from, jumped, since: t, open: lacking ? null : from })
+  else if (d.jumped !== jumped) {
+    d.jumped = jumped
+    if (lacking && d.open !== null) { d.since = t; d.open = null }
+  }
+  d.lacking = lacking
+  d.seen = t
+  if (d.open === null) {
+    const other = seats.get(1 - seat), both = other?.place === place && other.open === null && t - other.seen < .5
+    if ((lacking || both && other.lacking) && t - d.since < PATIENCE) return 1
+    d.open = t
+    if (both) other.open = t
+  }
+  return Math.max(0, Math.min(1, 1 - (t - d.open) / FADE))
+}
+/* Whether this seat sees its place: false while it is dark. */
+export const opened = seat => seats.get(seat)?.open !== null

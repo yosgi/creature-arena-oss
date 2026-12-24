@@ -8,6 +8,7 @@ import { KINDS, propSprite, shades, TULIP, CHIMES } from './map_props.js'
 import { drawEmote, EMOTES } from './emotes.js'
 import { HOUSES, MAPS, all } from './maps/index.js'
 import { lampAt } from './daylight.js'
+import { gap } from './world/arrival.js'
 
 const T = 24, U = x => x * T + 12, V = y => y * T + 21
 const TAU = Math.PI * 2, hash = (n, k = 1) => { const s = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
@@ -17,7 +18,7 @@ const css = (hex, v) => { const [r, g, b] = shades(hex)[v]; return `rgb(${r},${g
 // ---- Sprite cache ----
 const pics = new Map(), known = new Set(KINDS)
 let spent = 0, stamp = -1, baker = null
-const asked = new Set()
+const asked = new Map(), failed = new Set()
 function keep(key, p) {
   const canvas = document.createElement('canvas')
   canvas.width = p.w; canvas.height = p.h
@@ -27,34 +28,62 @@ function keep(key, p) {
   return out
 }
 // Large trees take tens of ms, so the terrain worker bakes them (see world/terrain_chunks.js) and they appear when
-// done. Without a worker, a little is baked per frame.
-export const baked = (key, p) => { asked.delete(key); keep(key, p) }
-export function forget() { baker = null; asked.clear() }
-function pic(kind, v = 0) {
+// done. Without a worker, a little is baked per frame. The pictures of a whole map wait in a queue
+// here and only a few lie with the worker: what somebody is looking at, and the ground, go first.
+let queue = [], posted = 0
+const DEEP = 2
+function send() { while (baker && posted < DEEP && queue.length) { const [, kind, v] = queue.shift(); posted++; baker.postMessage({ prop: kind, v }) } }
+function ask(key, kind, v, first) {
+  if (!asked.has(key)) { asked.set(key, first); queue[first ? 'unshift' : 'push']([key, kind, v]) }
+  else if (first && !asked.get(key)) { asked.set(key, true); const n = queue.findIndex(q => q[0] === key); if (n > 0) queue.unshift(...queue.splice(n, 1)) }
+  send()
+}
+// p: null when the worker does not know the thing.
+export function baked(key, p) { posted = Math.max(0, posted - 1); asked.delete(key); if (p) keep(key, p); else failed.add(key); send() }
+export function forget() { baker = null; asked.clear(); queue = []; posted = 0 }
+function pic(kind, v = 0, first = true) {
   const key = kind + ':' + v
   if (pics.has(key)) return pics.get(key)
   // A page left open during an update may be told of things it cannot paint yet.
-  if (!known.has(kind)) return null
-  if (baker) { if (!asked.has(key)) { asked.add(key); baker.postMessage({ prop: kind, v }) } return null }
+  if (!known.has(kind) || failed.has(key)) return null
+  if (first) gap()
+  if (baker) { ask(key, kind, v, first); return null }
   if (spent > 5) return null
   const t0 = performance.now(), out = keep(key, propSprite(kind, v))
   spent += performance.now() - t0
   return out
 }
-// On entering a region, queue all its sprites, so that they are ready when you get there.
-export function prepare(look, worker, buildings = []) {
+// The pictures one thing needs: [kind, variant].
+function* parts(kind, v = 0) {
+  if (kind === 'pinwheel') for (let f = 0; f < 4; f++) yield [kind, (v % 4) * 4 + f]
+  else if (kind === 'leafpile') { yield [kind, v]; yield [kind, v + 3] }
+  else if (kind === 'biglog') { yield [kind, 0]; yield ['biglogin', 0] }
+  else if (kind === 'castle' || kind === 'cairn' && !v) for (let f = 0; f <= 6; f++) { if (kind === 'cairn' || f < 6) yield [kind, f] }
+  else yield [kind, kind === 'cairn' ? 4 + v : v]
+  if (kind === 'pavilion') yield ['pavilionroof', 0]
+  if (FRONT[kind]) yield [FRONT[kind][0], 0]
+}
+const standing = (look, buildings) => [...buildings.filter(b => HOUSES[b[2]]).map(([i, j, kind]) => [kind, i, j, 0]), ...look.things || []]
+// On entering a region, queue all its sprites, those nearest to `at` (pixels) first, so that they
+// are ready when you get there.
+export function prepare(look, worker, buildings = [], at = null) {
   baker = worker
   if (!baker) return
-  for (const [, , kind] of buildings) if (HOUSES[kind]) pic(kind)
-  for (const [kind, , , v = 0] of look.things || []) {
-    if (kind === 'pinwheel') for (let f = 0; f < 4; f++) pic(kind, (v % 4) * 4 + f)
-    else if (kind === 'leafpile') { pic(kind, v); pic(kind, v + 3) }
-    else if (kind === 'biglog') { pic(kind); pic('biglogin') }
-    else if (kind === 'castle' || kind === 'cairn' && !v) for (let f = 0; f <= 6; f++) (kind === 'cairn' || f < 6) && pic(kind, f)
-    else pic(kind, kind === 'cairn' ? 4 + v : v)
-    if (kind === 'pavilion') pic('pavilionroof')
-    if (FRONT[kind]) pic(FRONT[kind][0])
+  const all = standing(look, buildings), far = at && new Map(all.map(q => [q, Math.hypot(U(q[1]) - at[0], V(q[2]) - at[1])]))
+  if (at) all.sort((a, b) => far.get(a) - far.get(b))
+  for (const [kind, , , v = 0] of all) for (const [k, n] of parts(kind, v)) pic(k, n, false)
+}
+// Whether the picture of a building of a map module is painted; true for all others.
+export const painted = kind => !HOUSES[kind] || !known.has(kind) || pics.has(kind + ':0') || failed.has(kind + ':0')
+// Whether everything around `at` is painted; what is missing there is asked for, before
+// everything else when `first`.
+export function paintedAround(look, buildings, [x, y], w = 360, h = 230, first = true) {
+  let all = true
+  for (const [kind, i, j, v = 0] of standing(look, buildings)) {
+    if (Math.abs(U(i) - x) > w || y - V(j) > h || V(j) - y > h + 130) continue
+    for (const [k, n] of parts(kind, v)) if (known.has(k) && !failed.has(k + ':' + n) && !pic(k, n, first)) all = false
   }
+  return all
 }
 const put = (c, p, u, v) => p && c.drawImage(p.canvas, Math.round(u - p.ax), Math.round(v - p.ay))
 
@@ -130,7 +159,7 @@ export function ground(art, look, rows, i, j, x, y, noise) {
 
 // ---- Buildings painted in the map files ----
 export const house = kind => HOUSES[kind]
-export const houseSprite = (kind, v = 0) => pic(kind, v)
+export const houseSprite = (kind, v = 0, first = true) => pic(kind, v, first)
 // The thing somebody at the pixel (x, y) uses: { x (middle), y (ground), half (width), free (the part
 // that must stay visible: `free` of the map file, else all of a small thing) }, or null.
 export function thingAt(look, x, y) {

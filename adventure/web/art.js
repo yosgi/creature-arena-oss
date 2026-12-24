@@ -5,6 +5,7 @@ import { bakedTrainer, baker, measured } from './sprite_bakery.js'
 import { measureSheet } from './sprite_measure.js'
 import { CELL, SHEET, OUTFIT_LOOKS, PEOPLE, lookOf, paintSheet } from './trainer_art.js'
 import { litBy, rim } from './lit_by.js'
+import { gap } from './world/arrival.js'
 import { addFire, formOf, nameForms } from './world/firelight.js'
 const RESOLUTION = 2
 // Native pixel coordinates. Faces use the project's eight-row animation layout.
@@ -162,7 +163,7 @@ export function wearColors(look) {
 // frame's first 6 ms; the entry fade hides it. Menu portraits skip this limit and are right the
 // first time.
 let onStage = false, baking = 0, stagedAt = 0
-export const mayBake = () => !onStage || !baking++ || (baking <= 6 && performance.now() - stagedAt < 6)
+export const mayBake = () => !onStage || !baking++ || (baking <= 6 && performance.now() - stagedAt < 6) || (gap(), false)
 const setStage = () => {
   // The page that draws has the worker measure the sheets loaded at the start as well.
   if (!stagedAt) for (const [key, im] of Object.entries(imgs)) if (im.bounds && !im.anchors) measured(key, ...meta.sprites[key]).then(got => { im.anchors ||= got?.anchors })

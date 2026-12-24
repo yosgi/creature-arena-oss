@@ -6,7 +6,7 @@
 import { tr, idOf } from './i18n.js'
 import * as life from './life.js'
 import {
-  map, art, tile, index, region, requested, indoor, view, effects, ids, couchPos, couchAct, look,
+  map, art, tile, index, region, requested, indoor, view, effects, ids, couchPos, couchAct, look, opened,
   resetWorld, requestRegion, loadArea, enterRegion, setMarker, markArrival, addEffect, bindField
 } from './world.js'
 import { signCard } from './signs.js'
@@ -37,7 +37,7 @@ import {
   talkNow
 } from './field/dialogue.js'
 import {
-  waitingSign, awaitSign, forgetTerrain, drawMap, regionMapKey, drawRegionMap, openMap,
+  waitingSign, awaitSign, drawMap, regionMapKey, drawRegionMap, openMap,
   openSignTravel, openSignUnlock, interactSign
 } from './field/minimap.js'
 import {
@@ -87,7 +87,7 @@ const outdoorTitle=z=>title(z)
 outdoorTitle.outdoors=()=>index?.zones.length??0
 const titles=createTitles({send:(...a)=>send?.(...a), beep:cue=>beep?.(cue), talking:storyActive,
   blocked:()=>document.hidden||state?.scene.kind!=='field'||!!state.fight||storyActive()||!!document.querySelector(overlays)||rewardOpen()||titleGate.blocked(),
-  drawn:()=>!!view, names:outdoorTitle, table:()=>index?.titles, ids:()=>index.regionIds, host:()=>titleGate.host(), seat:()=>titleGate.seat, place:placeCard})
+  drawn:()=>!!view && opened(), names:outdoorTitle, table:()=>index?.titles, ids:()=>index.regionIds, host:()=>titleGate.host(), seat:()=>titleGate.seat, place:placeCard})
 // The confirm key puts the title card away first. Next to something to interact with it returns
 // false, so the same press also does what the button says. With only a wild creature near, the
 // press just closes the title, so that skipping it never starts a battle.
@@ -144,7 +144,6 @@ function changeRegion(z) {
   $('ui').classList.toggle('indoors',z>=index.zones.length)
   loadArea(z).then(data=>{
     if(requested!==z || !$('atlas')) return
-    forgetTerrain()
     enterRegion(z,data)
     $('atlas').disabled=$('fieldMenu').disabled=false
     update(state,seat)
@@ -308,6 +307,8 @@ export function update(s,me) {
     return
   }
   $('ui').classList.toggle('indoors',indoor)
+  // Nothing to use while an arrival is still dark.
+  $('ui').classList.toggle('arriving',!opened())
   // A newly unlocked signpost shows a small card; travelling fades in, also within a region.
   const signKey=seat+':'+(a.signs||[]).join(',')
   if(lastSigns && lastSigns.split(':')[0]===String(seat)) {

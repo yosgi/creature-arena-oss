@@ -82,7 +82,7 @@ function shade(R) {
   const bare = [...(R.map.buildings || []).map(([, , kind]) => [kind, 0]).filter(([kind]) => house(kind)), ...(look(R.z).things || []).map(([kind, , , v]) => [kind, v])]
   const missing = bare.find(([kind, v]) => heightOf(kind, v) === undefined)
   if (missing && (R.light.tries = (R.light.tries || 0) + 1) < bare.length + 40) {
-    houseSprite(...missing)
+    houseSprite(...missing, false)
     setTimeout(() => idleWork(() => live(R) && R.light ? shade(R) : R.light = null), 250)
     return
   }
