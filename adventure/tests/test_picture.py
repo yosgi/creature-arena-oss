@@ -4,6 +4,7 @@ import json
 import subprocess
 import unittest
 
+from activities.map_play import SPOTS
 from picture import WEB, draw, game
 from world.regions import MAPS, Z, center
 
@@ -14,6 +15,8 @@ HINTS = """
 
 
 class Couch(unittest.TestCase):
+    TALL_THINGS = 'rocky_shore'
+
     def talk(self):
         g = game()
         f = g.field
@@ -49,6 +52,21 @@ class Couch(unittest.TestCase):
           }
           out(over)""")
         self.assertEqual([], got)
+
+    def test_a_hint_stays_with_its_trainer_at_every_thing_of_a_map(self):
+        # rock_beacon and lake_scope are tall: over them the hint was 60 px above the head.
+        for zone in ('starfall_lake', self.TALL_THINGS):
+            spots = [(k, s['at'], s['name']) for k, s in SPOTS.items() if s['z'] == Z(zone)]
+            got = draw(game(zone, (spots[0][1], spots[0][1])), """
+              const res=[]
+              for(const [id,[i,j],name] of %s) for(const size of [[450,270],[320,180]]) {
+                const x=i*24+12, y=j*24+12
+                now+=2
+                const q=couch([[x,y],[x+60,y]],{prompts:['F 看看\\n'+name,null],focus:[{pick:{id:{play:id},at:[i,j-1]}},null],size},4)[0].find(q=>q[0]===name)
+                if(!q || q[2]-y<-70 || q[2]-y>40 || Math.abs(q[1]-x)>90) res.push([id,size,q&&[q[1]-x,q[2]-y]])
+              }
+              out(res)""" % json.dumps(spots))
+            self.assertEqual([], got, zone)
 
     def test_after_a_walk_apart_both_layers_agree_again(self):
         got = draw(self.talk(), HINTS+"""

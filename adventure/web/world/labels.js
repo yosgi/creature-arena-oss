@@ -144,8 +144,10 @@ export function placeHints(c, rows, size) {
     crowds: rows.some(r => r.crowds) ? box => rows.reduce((n, r) => n + (r.crowds?.(box) || 0), 0) : null, second: { key: rows[1].text.slice(0, rows[1].text.indexOf(' ')), color: rows[1].color } }] : rows.filter(Boolean)
   for (const r of list) {
     const w = actions.overheadWidth(c, r.text, size, r.second?.key), left = r.x - w / 2, top = r.y - (r.tag ? 59 : 47) - r.up, low = (r.low ?? r.y) + 8
-    const corners = [[left, top], ...[1, 2, 3].map(n => [left, top - n * (HIGH + 3)]), [left, low], ...[1, -1].flatMap(d => [0, 14].map(n => [d > 0 ? r.x + 16 : r.x - 16 - w, top + n])),
-      ...[1, 2].map(n => [left, low + n * (HIGH + 3)]), [r.x + 16, r.y - 22], [r.x - 16 - w, r.y - 22]]
+    // Close to the trainer first: over the head, under the feet, beside them; further off only then.
+    const line = n => n * (HIGH + 3), beside = v => [[r.x + 16, v], [r.x - 16 - w, v]]
+    const corners = [[left, top], [left, top - line(1)], [left, low], ...beside(top), ...beside(top + 14), ...beside(r.y - 22),
+      [left, top - line(2)], [left, low + line(1)], [left, top - line(3)], [left, low + line(2)]]
     const [u, v] = settle('hint' + (both ? 'both' : rows.indexOf(r)), r.x, r.y, w, HIGH, corners, r.crowds && (at => r.crowds([at[0], at[1], at[0] + w, at[1] + HIGH])))
     out.push({ ...r, x: u + w / 2, y: v + 9 })
   }
