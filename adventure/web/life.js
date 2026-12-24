@@ -33,7 +33,7 @@ export function light(c,rnd,z,map,view,minutes,t,calm=1) {
   if(!night || !outdoors(z)) return
   c.save()
   for(const [i,j,kind] of map.buildings) {
-    const lens=kind==='light' ? [0,-72] : house(kind)?.lens
+    const lens=house(kind)?.lens
     if(!lens) continue
     const u=i*24+12+lens[0],v=j*24+21+lens[1]
     if(u<x-330||u>x+w+330||v<y-200||v>y+h+200) continue
