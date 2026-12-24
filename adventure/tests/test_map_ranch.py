@@ -103,6 +103,23 @@ class Layout(unittest.TestCase):
                 with self.subTest(kind, x=x, y=y):
                     self.assertIn((y*24+21, x*24+12-ax, y*24+21-ay, w, h), given)
 
+    def test_hints_keep_clear_of_the_thing_itself_and_not_of_the_wall_beside_it(self):
+        spots = {k: s['at'] for k, s in HERE.items()}
+        got = node(f'''
+          globalThis.ImageData = class {{}}
+          globalThis.document = {{ createElement: () => ({{ getContext: () => ({{ putImageData() {{}} }}) }}) }}
+          const props = (await import({json.dumps((WEB / 'maps/ranch_things.js').as_uri())})).default
+          const detail = await import({json.dumps((WEB / 'map_detail.js').as_uri())})
+          const things = {json.dumps([list(p) for p in D.PROPS['ranch']])}, spots = {json.dumps(spots)}, out = {{}}
+          for (const [kind, , , v = 0] of things) if (props[kind]) detail.baked(kind + ':' + v, {{ w: props[kind][0], h: props[kind][1], ax: props[kind][2], ay: props[kind][3] }})
+          for (const [k, [x, y]] of Object.entries(spots)) {{ const q = detail.thingAt({{ things }}, x * 24 + 12, y * 24 + 21); out[k] = q && things.find(([kind, i, j]) => props[kind] && j * 24 + 21 === q.y && i * 24 + 12 - props[kind][2] + props[kind][0] / 2 === q.x)[0] + (q.free ? '' : '!') }}
+          console.log(JSON.stringify(out))''')
+        self.assertEqual({'ranch_wall': None, 'ranch_view': None, 'ranch_wool': 'woolheap', 'ranch_line': 'woolline',
+                          'ranch_bucket': 'feedpost', 'ranch_harp': 'windharp', 'ranch_churn': 'churn',
+                          'ranch_cheese': 'cellar', 'ranch_herbs': 'herbtable', 'ranch_bottle': 'bottles',
+                          'ranch_stones': None, 'ranch_reeds': 'reedbench', 'ranch_north': None,
+                          'ranch_south': None}, got)
+
     def test_corners_of_the_wattle_fences_meet(self):
         pieces = {(x, y): v-10 for k, x, y, v in (p for p in D.PROPS['ranch'] if p[0] == 'wattle')}
         for (x, y), mask in pieces.items():

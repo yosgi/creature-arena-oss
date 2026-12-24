@@ -135,7 +135,7 @@ export const houseSprite = kind => pic(kind)
 export function thingAt(look, x, y) {
   let best = null, least = 40
   for (const [kind, i, j, v = 0] of look.things || []) {
-    if (Math.abs(U(i) - x) > 160 || Math.abs(V(j) - y) > 60 || FLAT.has(kind)) continue
+    if (Math.abs(U(i) - x) > 160 || Math.abs(V(j) - y) > 60 || FLAT.has(kind) || FREE[kind] === null) continue
     const p = pics.get(kind + ':' + v) || pics.get(kind + ':0')
     if (!p) continue
     const u = U(i), g = V(j), mid = u - p.ax + p.w / 2, far = Math.hypot(Math.max(0, Math.abs(mid - x) - p.w * .4), g - y)

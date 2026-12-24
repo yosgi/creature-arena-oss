@@ -8,7 +8,8 @@
 //   live      { kind: (environment, x, ground y, state, variant) => draw what moves on the prop }
 //   free      { kind: [left, top, right, bottom] }: around the ground point, the part of a thing that
 //               no label or bubble may cover while it is in use, such as the dial of a scale
-//               (without an entry: all of a thing up to 76 x 92)
+//               (without an entry: all of a thing up to 76 x 92; null: nobody uses it, such as the
+//               wall beside a thing, so the thing next to it is taken)
 //   front     { kind: [other prop, how much later it is drawn] }: covers someone sitting in it
 //   flat      [kinds]: lie on the ground, people always walk on top
 //   lamps     { kind: [dx, dy, radius, colour] or a list of these }: light at night

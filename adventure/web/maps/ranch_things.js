@@ -152,7 +152,7 @@ const props = {
   fleeces: [66, 54, 18, 46, p => { for (let i = 0; i < 3; i++) { const [x, y] = [[0, 0], [24, 0], [12, -14]][i]; p.ball(x, y - 8, 12, 9, '#c9b38a', { noise: .3 }); p.fill(x - 9, y - 9, 18, 1, DARK, 2); p.ball(x, y - 16, 6, 3.4, WOOL, { noise: .6, lo: 2 }); p.fill(x - 3, y - 8, 6, 4, [RED, BLUE, LEAF][i], 3) } p.edge().shadow(12, 1, 27, 5) }],
   linepost: [18, 64, 9, 58, (p, v) => { p.post(-2, -50, 4, 51, WOOD, .3); p.line(-7, -47, 7, -47, WOOD, 4, 2); rock(p, 0, 0, 5, 3, STONE, v + 5); p.edge().shadow(1, 1, 7, 2) }],
   valleylights: [168, 456, 12, 21, p => p.set(0, 0, [150, 138, 124])],
-  woolline: [4, 4, 2, 2, p => p.set(0, 0, [255, 255, 255], 255)],
+  woolline: [100, 52, 2, 50, p => p.set(0, 0, [255, 255, 255], 255)],
   milkcans: [62, 46, 18, 40, p => { can(p, -2, 0, 1.15); can(p, 14, -4, 1); can(p, 26, 1, .8); p.edge().shadow(12, 1, 25, 4) }],
   yardlamp: [30, 70, 15, 64, p => { p.post(-2, -46, 4, 47, IRON, 0); p.fill(-5, -2, 10, 3, STONE, 3); p.fill(-6, -58, 12, 12, IRON, 1); p.fill(-4, -57, 8, 10, '#ffe6a0', 3); p.fill(-4, -57, 3, 10, '#ffe6a0', 5); p.poly([[-9, -57], [0, -64], [9, -57]], IRON, x => x < 0 ? 3 : 1); p.plank(-7, -47, 14, 2, IRON, 3); p.edge().shadow(1, 1, 8, 3) }],
   haycart: [108, 76, 24, 66, p => {

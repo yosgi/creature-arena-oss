@@ -255,7 +255,7 @@ DECALS = [
     ('swaths', 3, 4, 13, 14), ('tracks', 20, 31, 29, 42), ('arena', 21, 33, 28, 41, RING),
     ('herbsoil', 41, 24, 46, 26), ('furrows', 53, 8, 59, 12), ('petals', 49, 4, 61, 16),
     ('daisies', 34, 5, 48, 14), ('daisies', 34, 16, 48, 20), ('daisies', 24, 13, 30, 14), ('daisies', 34, 30, 43, 32),
-    ('poolrim', 47, 27, 58, 35, 0), ('marsh', 47, 25, 62, 45), ('stubble', 50, 37, 60, 42), ('reedpool', 54, 39, 61, 44, POOL), ('valley', *VIEW),
+    ('marsh', 47, 25, 62, 45), ('stubble', 50, 37, 60, 42), ('reedpool', 54, 39, 61, 44, POOL), ('valley', *VIEW),
 ]
 
 # `work` is where the hands are while something is done: pixels from the middle of `at`, and the way to

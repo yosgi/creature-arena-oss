@@ -122,7 +122,6 @@ export const live = {
   },
   // The branch that keeps kites also has old tails from other years.
   kitetree({ art, t }, u, v) { ;[[-24, -48, '#e4574a'], [22, -56, '#f2bf45']].forEach(([x, y, hue], n) => { let a = u + x, b = v + y; for (let i = 0; i < 7; i++) { const blow = gust(a, t), k = .15 + blow * 1.2 + Math.sin(t * 4 - i * .8 + n) * .2, p = a + Math.sin(k) * 3.4, q = b + Math.cos(k) * 3.4; art.line(a, b, p, q, i % 2 ? '#fff1d0' : hue, 2); a = p; b = q } }) },
-  punt({ art, t }, u, v) { const k = (t * .4) % 1; art.oval(u + 15, v + 3, 32 + k * 5, 4 + k * 2, '#dff4f8' + alpha(.25 * (1 - k))) },
   trough({ art, t }, u, v) { const k = (t * .5) % 1; art.oval(u + 6 + Math.sin(u) * 9, v - 10, 2 + k * 7, .8 + k, '#dff4f8' + alpha(.8 - k)) },
   yardlamp(E, u, v) { lampAt(E, u, v - 52, 26) },
   kennel({ art, t, dark }, u, v) { if (dark > .4) { const k = (t * .35) % 1; for (const [y, w] of [[0, 5], [2, 1], [4, 5]]) art.rect(u + 3 + k * 8, v - 16 - k * 16 + y, w, 1, '#ffffff' + alpha(1 - k)) } },
