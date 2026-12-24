@@ -40,10 +40,15 @@ class EggHints:
     def egg_open(self, egg):
         return not egg.when or bool(egg.when(self))
 
+    def egg_ready(self, i):
+        """On foot, without a battle, a dialogue or a story scene. A scene goes on meanwhile, also
+        when it hands over a present."""
+        return bool(self.bond_free(i) and not self.players[i].get('ride'))
+
     def egg_free(self, i):
         """Whether nothing at all goes on with this trainer."""
-        return bool(self.bond_free(i) and not self.bond_choosing(i) and not self.players[i].get('ride')
-                    and not self.cards_due[i] and self.now-(self.gains[i] or (0, -9))[1] >= 8)
+        return bool(self.egg_ready(i) and not self.bond_choosing(i) and not self.cards_due[i]
+                    and self.now-(self.gains[i] or (0, -9))[1] >= 8)
 
     def egg_stage(self):
         """Another story is showing something."""
