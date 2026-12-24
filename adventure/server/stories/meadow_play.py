@@ -112,7 +112,7 @@ class MeadowPlay:
     def beside_lane(self, i):
         p = self.players[i]
         return (p['region'] == MEADOW and not self.offline[i] and not self.fights[i]
-                and dist(p['pos'], center(*SIDE)) < 5*24)
+                and dist(p['pos'], center(*SIDE)) < 6*TILE)
 
     def mead_react_now(self):
         return any(self.mead_shove) or bool(self.mead_react and self.now-self.mead_react['at'] < 2.6)

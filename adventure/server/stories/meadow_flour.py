@@ -18,6 +18,7 @@ NAP = (48, 22)  # where she sleeps during the lullaby
 FLOUR = 'mead_flour'  # day on which the flour reached the ranch
 DUE = 'mead_due'  # Snorlax woke in this version of the story, so the cart still has to go
 TOLD = 'mead_told'  # she has told her trouble, beside Snorlax or by herself
+READING = 25  # seconds she waits while somebody reads what was said about the open lane
 LEAVES = (6, 16.5)  # hours between which she sets out; she unloads until the evening
 
 
@@ -60,7 +61,8 @@ class MeadowFlour:
             elif not here:
                 if not self.beside_cart():
                     self.cart_arrives()  # nobody saw it on the way
-            elif not any(self.panel[i] and self.panel[i][0] == 'meadow_result' for i in here):
+            elif self.now > self.mead_open+READING or not any(
+                    self.panel[i] and self.panel[i][0] == 'meadow_result' for i in here):
                 girl = self.life.residents[WAITS_AT]
                 if girl.z == MEADOW and dist(girl.pos, center(*CART)) < 4*TILE:
                     self.mead_cart = self.now+1.2
@@ -130,8 +132,11 @@ class MeadowFlour:
         """Up and down beside the cart, and a halt when someone comes to talk."""
         from activities.life import stroll_route  # life imports the stories
         person.moving = False
+        # Once the lane is free she only stops for people who talk to her.
+        busy = self.cart_waits()
         near = any(p['region'] == MEADOW and dist(p['pos'], person.pos) < 44 and
-                   (self.panel[i] or self.walk_to[i]) for i, p in enumerate(self.players))
+                   (self.panel[i] and (not busy or self.panel[i][0] == 'meadow_mill') or self.walk_to[i])
+                   for i, p in enumerate(self.players))
         if near or any(w and w[1] == ('talk', WAITS_AT) for w in self.walk_to) or (
                 self.road_move and self.road_move['phase'] != 'wait'):
             if self.road_move:

@@ -60,6 +60,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.mead_go = [None, None]  # led to a place in a scene: dict(path, face, push)
         self.mead_hop = [None, None]  # on its belly: (at, from, to)
         self.mead_cart = None  # when the cart started
+        self.mead_open = -99  # when the lane opened
         self.mead_late = False  # the cart could not leave on the evening the lane opened
         self.mead_linger = False  # somebody still looks at the cart at the ranch
         self.mead_way_seen = None  # Xiaosui's way that was checked last (keep_clear)
@@ -228,7 +229,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         return x < center(ENTRANCE, 0)[0]-20 or abs(y-center(0, ROAD[1])[1]) > 58
 
     def road_opened(self):
-        move, self.road_move = self.road_move, None
+        move, self.road_move, self.mead_open = self.road_move, None, self.now
         self.want_save = True
         for i in [0, 1]:
             self.changes[i] += 1
@@ -292,8 +293,10 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             return False
         spot = next((s for s in self.road_actions(i, self.players[i]['region']) if s['id'] == value), None)
         if (spot and dist(self.players[i]['pos'], center(spot['x'], spot['y'])) <= spot['reach']+6
-                and not self.fights[i] and not self.results[i] and not self.panel[i]
-                and not self.players[i].get('ride')):
+                and not self.fights[i] and not self.results[i] and not self.panel[i]):
+            if self.players[i].get('ride'):
+                self.steed_then[i] = (action, value)  # get off first, then do it
+                return True
             {PUSH: self.road_push, HAND: self.road_hand, BELLY: self.road_jump, SING: self.sing}[value](i)
         return True
 

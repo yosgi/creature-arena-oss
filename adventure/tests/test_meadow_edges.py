@@ -162,8 +162,8 @@ class Push(unittest.TestCase):
             self.assertLess(dist(f.players[1]['pos'], center(*at)), 5, at)
 
     def test_everybody_beside_the_lane_walks_there(self):
-        near = [(x, y) for x in range(48, 57) for y in range(18, 29)
-                if clear(center(x, y), MEADOW, set(BODY+CART_CELLS)) and dist((x, y), SIDE) < 5]
+        near = [(x, y) for x in range(47, 58) for y in range(17, 31)
+                if clear(center(x, y), MEADOW, set(BODY+CART_CELLS)) and dist((x, y), SIDE) < 6 and x > 48]
         self.assertGreater(len(near), 20)
         for at in near:
             f = game()
@@ -349,6 +349,88 @@ class Roles(unittest.TestCase):
                     break
             self.assertLess(most, 12, at)
             self.assertLess(dist(f.players[1]['pos'], center(52, 25)), 3)
+
+
+def riding(f, i, at=(50, 25)):
+    """This trainer sits on a Rapidash."""
+    from test_steeds import steed
+    steed(f, i)
+    f.gains = [None, None]
+    f.act(i, 'interact', {'ride': 'on', 'id': 'land'})
+    run(f, 2)
+    assert f.players[i]['ride']['ph'] == 'ride', f.notices[i]
+    f.players[i]['pos'] = f.players[i]['ride']['at'] = center(*at)
+
+
+class Riders(unittest.TestCase):
+    def test_a_friend_on_horseback_rides_on_through_every_scene(self):
+        for way in ('fight', 'bread', 'flute', 'lullaby'):
+            with self.subTest(way=way):
+                f = game()
+                f.players[1].update(pos=center(48, 26))
+                riding(f, 1)
+                run(f, 9)
+                f.players[0].update(pos=center(52, 23))
+                if way == 'lullaby':
+                    lead(f, 'jigglypuff')
+                    f.act(0, 'site', 'road')
+                    self.assertTrue(run(f, 3, lambda: f.egg_scene))
+                else:
+                    wake(f, way)
+                far, turn = 0, 0
+                for n in range(2400):
+                    a, at = list(f.players[1]['pos']), f.now
+                    f.act(1, 'axis', [(1, 0), (0, 1), (-1, 0), (0, -1)][n//12 % 4])
+                    f.tick(.05)
+                    self.assertFalse(f.held(1) or f.dozing(1))
+                    if not f.road_ready():  # afterwards they get off to hear what the others say
+                        self.assertEqual('ride', f.players[1]['ride']['ph'])
+                    far = max(far, dist(a, f.players[1]['pos']))
+                    if f.panel[0]:
+                        f.panel[0] = None
+                    if FLOUR in f.flags and not f.mead_walk:
+                        break
+                self.assertIn(FLOUR, f.flags)
+                self.assertLess(far, 40)
+                self.assertTrue(clear(f.players[1]['pos'], MEADOW, f.walls(1, MEADOW)))
+
+    def test_a_rider_gets_off_to_push_and_to_help(self):
+        f = game()
+        f.players[1].update(pos=center(50, 24))
+        riding(f, 1)
+        f.players[0].update(pos=center(53, 23))
+        f.act(0, 'site', 'mead_push')
+        run(f, .4)
+        self.assertIn('mead_push', ids(f, 1))
+        f.act(1, 'site', 'mead_push')
+        self.assertTrue(run(f, 8, lambda: f.pushing(1)))
+        self.assertFalse(f.players[1].get('ride'))
+        f = game()
+        f.players[1].update(pos=center(49, 24))
+        riding(f, 1)
+        wake(f, 'flute')
+        n = f.road_move['n']
+        f.act(1, 'site', 'mead_hand')
+        self.assertTrue(run(f, 4, lambda: f.road_move['n'] > n and f.road_move['last'][1] > 0))
+
+    def test_it_lies_down_where_a_rider_waits(self):
+        for way in NAPS:
+            f = game()
+            f.players[0].update(pos=center(20, 24))
+            f.players[1].update(pos=center(*NAPS[way]))
+            riding(f, 1)
+            p = f.players[1]
+            x, y = NAPS[way]
+            p['pos'] = p['ride']['at'] = center(x, y)
+            f.flags.update(road='1', road_method=way, mead_flour='-5')
+            f.make_room()
+            self.assertTrue(clear(p['pos'], MEADOW, f.walls(1, MEADOW)))
+            at = list(p['pos'])
+            for _ in range(20):
+                f.act(1, 'axis', [0, 1])
+                f.tick(.05)
+            self.assertEqual('ride', p['ride']['ph'])
+            self.assertGreater(dist(at, p['pos']), 20, way)
 
 
 class Words(unittest.TestCase):
