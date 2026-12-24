@@ -1,17 +1,20 @@
 """Windmill Meadow: pushing Snorlax, the ways to wake it, where it goes, the flour and the people."""
 import unittest
 from math import dist
+from unittest import mock
 from unittest.mock import patch
 
 from field import population, spacing
 from reading import read_all
 from rooms.session import Adventure
-from stories.meadow_data import BODY, BOTH_RESULTS, CART_CELLS, HANDS, MEADOW, NAPS, PAT_AT, PAW_AT, RANCH, SHOW, WAITS_AT
+from stories.meadow_data import BODY, BOTH_RESULTS, CART_CELLS, HANDS, MEADOW, NAPS, PAT_AT, PAW_AT, RANCH, SHOW, SHUT, \
+    SHUT_CELLS, WAITS_AT
 from stories.meadow_flour import FLOUR, beside_gate
 from stories.meadow_folk import DAYS, DUO, LINES, MAILI, MAILI_BED, PU, SHU, SHU_MILL
+from stories.ranch import FRAUD
 from world import places
 from world.places import SPOTS
-from world.regions import cell, center, clear, route
+from world.regions import GATES, cell, center, clear, route
 
 
 def spread_once(z, n, rng, rows={}):
@@ -295,6 +298,46 @@ class Push(unittest.TestCase):
         run(f, 4)
         self.assertFalse(f.held(0))
         self.assertTrue(clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)))
+
+    def test_a_closed_road_says_why_until_it_opens(self):
+        f = game()
+        self.assertEqual(['shut_west', 'shut_north', 'shut_ferry'], f.view(0)['trip']['mead']['shut'])
+        for way, (to, x, y, _, words) in SHUT.items():
+            # The cell of a closed gate is a wall: one looks from beside it.
+            u, v = {'shut_west': (5, 24), 'shut_north': (32, 6), 'shut_ferry': (46, 32)}[way]
+            f.players[0]['pos'] = center(u, v)
+            self.assertTrue(clear(center(u, v), MEADOW, f.walls(0, MEADOW)), way)
+            self.assertFalse(set(SHUT_CELLS.get(way, ())) - set(f.walls(0, MEADOW)))
+            self.assertIn(way, ids(f, 0))
+            f.act(0, 'site', way)
+            self.assertIn(words, f.notices[0])
+            gate = next(g for g in GATES[MEADOW] if g['to'] == to)
+            self.assertLessEqual(dist((x, y), (gate['x'], gate['y'])), 1)
+        open_ = f.story_regions() | {to for to, *_ in SHUT.values()}
+        with mock.patch.object(f, 'story_regions', lambda: open_):
+            self.assertEqual([], f.shut_roads())
+            self.assertFalse(set(SHUT) & ids(f, 0))
+            self.assertFalse({c for cells in SHUT_CELLS.values() for c in cells} & set(f.walls(0, MEADOW)))
+
+    def test_the_journal_leads_east_to_the_ranch(self):
+        f = game()
+        f.seen[0]['tide'] = f.seen[1]['tide'] = '胜利'
+        def goal():
+            g = f.view(0)['goal']
+            return g['id'], g['name'], g['z']
+        self.assertEqual(('road', '路上那座小山', MEADOW), goal())
+        f.flags['meadow_met'] = '1'
+        self.assertEqual(('road', '挡路的卡比兽', MEADOW), goal())
+        f.flags[f'mead_news:{PU}:asleep'] = '1'
+        self.assertEqual(('flute', '蒲爷爷的笛子', MEADOW), goal())
+        f.flags.update(road='1', road_method='bread', mead_flour='0')
+        self.assertEqual((FRAUD, '牧场', RANCH), goal())
+        self.assertEqual('麦田小径', GATES[MEADOW][f.view(0)['goal']['via']]['name'])
+        f.players[0].update(region=RANCH, pos=center(5, 24))
+        self.assertEqual((FRAUD, '叫不醒的小羊', RANCH), goal())
+        f.flags[FRAUD] = '1'
+        f.players[0].update(region=MEADOW, pos=center(40, 24))
+        self.assertEqual('wind', goal()[0])
 
     def test_its_hand_can_be_shaken(self):
         for woken in (False, True):

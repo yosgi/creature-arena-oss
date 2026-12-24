@@ -13,6 +13,7 @@ import { Pix, clamp } from './pix.js'
 import { LIE, UP, lie, pat, up } from './windmill_meadow_snorlax.js'
 import { bird, bread, captain, flute, tarp } from './windmill_meadow_small.js'
 import { PROPS } from './windmill_meadow_props.js'
+import { shutRoads } from './windmill_meadow_shut.js'
 import { makeRoom, openGround } from './windmill_meadow_room.js'
 
 const T = 24, INK = '#253342', mix = (a, b, k) => a + (b - a) * k, frac = v => v - Math.floor(v)
@@ -472,6 +473,7 @@ export function draw(art, c, objects, trip, view, pos, t, front = null) {
   if (m) flying(art, c, objects, trip, pos, t)
   if (!m || m.crumbs === undefined) return
   const now = clock(m, t), { dark, wet } = m
+  shutRoads(c, objects, m.shut, near, picture, put, front)
   if (m.crumbs) for (const [u, v, r] of CRUMBS) { art.oval(u, v + 1, r + 1, r * .7 + 1, '#6b4020'); art.oval(u, v, r, r * .7, '#e0a04c'); if (r > 1.4) art.rect(u - 1, v - 1, 1.5, 1, '#fff0c0') }
   if (m.cart) {
     const [x, y, goes] = cartAt(m.cart, now)

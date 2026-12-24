@@ -179,6 +179,16 @@ SNACK_ALONE = {
 }
 MUMBLES = ('……再来一碗……', '……那个也是我的……', '……左边一点……', '……呼……好吃……')
 
+# Ways out that are not open yet: where they lead, where one stands to look, what lies there and what
+# is written on it. Drawn by shutRoads() in windmill_meadow_story.js.
+SHUT = {
+    'shut_west': (Z('evergreen_wood'), 4, 24, '倒下的大树', '树边插着块木牌，字很大：「在锯。」下面添了一行小的：「别催。」'),
+    'shut_north': (Z('north_wind'), 32, 5, '拆开的栈道', '木牌上写着「板子叫风吹跑了三块，追回来再修」。'),
+    'shut_ferry': (Z('starfall_lake'), 47, 33, '空空的码头', '木牌上画着一条船，船底写着「我出门啦，回来再载你」。'),
+}
+# The cells their things lie on, besides that of the closed gate itself.
+SHUT_CELLS = {'shut_west': [(x, y) for x in (2, 3) for y in range(21, 27)] + [(4, 26)], 'shut_north': [(31, 5), (33, 5)]}
+
 # When somebody takes its paw. It sleeps on.
 PAWS = ('……唔……手，暖的……', '……不给……这块是我的……', '……握紧点……要起风了……')
 

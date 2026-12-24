@@ -12,7 +12,7 @@ from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
 from stories.meadow_data import (ASIDE, BACK, BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANCE, FLUTE,
                                  FLUTE_HEARD, FLUTE_TRY, FRONT, HANDS, HAND_AT, HAND_GAP, HAND_VERBS,
-                                 HAND_WAIT, LOST, LOST_ALONE, MEADOW, MIDDLE, NAPS, PAW_AT, RANCH, REACT, ROAD, SETTLED,
+                                 HAND_WAIT, LOST, LOST_ALONE, MEADOW, MIDDLE, MILL, NAPS, PAW_AT, RANCH, REACT, ROAD, SETTLED, SHUT, SHUT_CELLS,
                                  SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, STEP_ASIDE, TOOTS, WALK_SPEED)
 from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, MeadowFlour, READING, TOLD, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
@@ -110,9 +110,17 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         if z == RANCH:
             x, y = beside_gate()
             return [(x-1, y), (x, y), (x+1, y)] if self.cart_today() else ()
+        shut = [c for way in self.shut_roads() for c in SHUT_CELLS.get(way, ())]
         if not self.road_ready():
-            return BODY + CART_CELLS*(FLOUR not in self.flags)
-        return (self.nap_cells() if self.road_lies() else []) + CART_CELLS*self.cart_waits()
+            return shut + BODY + CART_CELLS*(FLOUR not in self.flags)
+        return shut + (self.nap_cells() if self.road_lies() else []) + CART_CELLS*self.cart_waits()
+
+    def shut_roads(self):
+        """The ways out that the story has not opened yet. Each says why (SHUT)."""
+        if not self.tide_story['active']:
+            return []
+        open_ = self.story_regions()
+        return [way for way, (to, *_) in SHUT.items() if to not in open_ and to not in self.roadworks]
 
     def road_lies(self):
         """Whether it has arrived where it sleeps now, and is not away with the team."""
@@ -336,6 +344,10 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         def offer(key, x, y, name, verb, reach):
             out.append(dict(id=key, z=z, x=x, y=y, name=name, kind='story', form='', level=0, verb=verb,
                             reach=reach, quiet=True, mead=key))
+        for way in self.shut_roads():
+            _, x, y, name, _ = SHUT[way]
+            if dist(self.players[i]['pos'], center(x, y)) < 5*TILE:
+                offer(way, x, y, name, '看看', 56)
         move = self.road_move
         if self.road_asleep():
             if self.mead_pat:
@@ -364,13 +376,16 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         """The buttons above. They need no walking: whoever sees one stands close enough."""
         if self.dozing(i) and not self.panel[i]:
             return True  # fast asleep
-        if action != 'site' or value not in (PUSH, HAND, BELLY, PAW, SING):
+        if action != 'site' or value not in (PUSH, HAND, BELLY, PAW, SING, *SHUT):
             return False
         spot = next((s for s in self.road_actions(i, self.players[i]['region']) if s['id'] == value), None)
         if (spot and dist(self.players[i]['pos'], center(spot['x'], spot['y'])) <= spot['reach']+6
                 and not self.fights[i] and not self.results[i] and not self.panel[i]):
             if self.players[i].get('ride'):
                 self.steed_then[i] = (action, value)  # get off first, then do it
+                return True
+            if value in SHUT:
+                self.notice(i, SHUT[value][4])
                 return True
             {PUSH: self.road_push, HAND: self.road_hand, BELLY: self.road_jump, PAW: self.road_paw, SING: self.sing}[value](i)
         return True
@@ -508,21 +523,6 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             return FRAUD
         return None
 
-    # ---- Whoever comes sees a scene from its beginning ----
-    def mead_dark(self):
-        """Those on the meadow whose picture is still dark after they came (field/wild_moves.py)."""
-        return [i for i in self.mead_here() if self.unseen[i] > self.now]
-
-    def hold_scenes(self):
-        """Singing, waking and the cart wait: at their very beginning for anybody who is just coming, and
-        all the way through when nobody sees them. Then they start again from the beginning."""
-        dark = self.mead_dark()
-        if not dark:
-            return
-        nobody = len(dark) == len(self.mead_here())
-
-        def held(start):
-            return start is not None and (nobody or self.now-start < BEGUN)
     def road_goal_location(self, i, key):
         """Until somebody has heard of the flute, point at Snorlax itself. From outside, the ranch is
         simply the ranch: nobody knows yet what waits there."""
@@ -539,6 +539,21 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         """Whether Grandpa Pu has said that he lost his flute."""
         return f'mead_news:{PU}:asleep' in self.flags
 
+    # ---- Whoever comes sees a scene from its beginning ----
+    def mead_dark(self):
+        """Those on the meadow whose picture is still dark after they came (field/wild_moves.py)."""
+        return [i for i in self.mead_here() if self.unseen[i] > self.now]
+
+    def hold_scenes(self):
+        """Singing, waking and the cart wait: at their very beginning for anybody who is just coming, and
+        all the way through when nobody sees them. Then they start again from the beginning."""
+        dark = self.mead_dark()
+        if not dark:
+            return
+        nobody = len(dark) == len(self.mead_here())
+
+        def held(start):
+            return start is not None and (nobody or self.now-start < BEGUN)
 
         move, walk = self.road_move, self.mead_walk
         if move and move['phase'] != 'leave' and held(move['at']):
@@ -615,6 +630,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         if 'road' in self.flags and not move:
             out.update(nap=self.road_way(), up=self.road_awake())
         if self.tide_story['active']:
+            out['shut'] = self.shut_roads()
             if move:
                 out['move'] = dict(way=move['method'], phase=move['phase'], at=t(move['at']), n=move['n'],
                                    lead=move['seats'][0] if move['seats'] else 0,
