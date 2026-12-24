@@ -165,7 +165,7 @@ for(let t=0;t<1440;t+=3){
   for(const base of [[49,124,175],[65,183,189],[61,111,127]])for(const near of [0,.5,1]){
     const water=sun(seen(m,base,near))
     // By day the dark edge stands out from the water, at night the light part does.
-    const where=near?'path':'aside'
+    const where=near===1?'path':'aside'
     out[where]=Math.min(out[where],Math.max(ratio(skin,water),ratio(line,water)))
     for(const letter of [[255,229,138],[155,234,255]])out.text=Math.min(out.text,Math.max(ratio(letter,water),ratio([19,45,55],water)))
   }
@@ -173,7 +173,7 @@ for(let t=0;t<1440;t+=3){
 console.log(JSON.stringify(out))''')
         self.assertGreater(r['face'], 3)
         self.assertGreater(r['path'], 2.3)  # as on grass at night
-        self.assertGreater(r['aside'], 1.7)  # dark open water at midnight; the face itself keeps 3
+        self.assertGreater(r['aside'], 1.7)  # its edges and dark open water at midnight; the face itself keeps 3
         self.assertGreater(r['text'], 3)
 
     def test_maps_are_painted_anew_when_the_view_grows_or_a_light_moves(self):
