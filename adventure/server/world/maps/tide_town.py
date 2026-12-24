@@ -114,7 +114,7 @@ PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(co
     ('tt_rock', 45, 5, 0), ('tt_apple', 53, 7, 1),
     # West of the street: washing and nets
     ('tt_line', 4, 21, 0), ('tt_line', 6, 23, 1), ('tt_nets', 3, 27), ('tt_stack', 8, 28, 1),
-    ('tt_nets', 8, 27), ('tt_flowers', 12, 20, 3),
+    ('tt_nets', 8, 27), ('tt_flowers', 12, 20, 3), ('tt_stack', 5, 19, 0),
     # Along the street
     ('tt_lamp', 18, 25), ('tt_lamp', 28, 22), ('tt_lamp', 48, 22), ('tt_lamp', 55, 22),
     ('tt_lamp', 12, 28), ('tt_lamp', 59, 30), ('tt_lamp', 28, 28),
@@ -135,7 +135,7 @@ PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(co
     # Foot of the lighthouse
     ('tt_chess', 19, 35), ('bench', 24, 35), ('tt_lamp', 26, 34),
     # The two beaches
-    ('tt_slip', 9, 33, 728), ('tt_upturned', 3, 33), ('tt_stack', 13, 32, 3), ('tt_pots', 5, 35),
+    ('tt_slip', 9, 33, 728), ('tt_pots', 4, 33), ('tt_stack', 13, 32, 3), ('tt_upturned', 5, 35),
     ('tt_upturned', 58, 33), ('tt_reeds', 14, 34, 0), ('tt_reeds', 28, 35, 0), ('tt_reeds', 28, 32, 1),
     ('tt_reeds', 60, 36, 2), ('tt_rock', 54, 33, 0), ('tt_rock', 2, 35, 1),
 ]
