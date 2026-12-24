@@ -21,9 +21,9 @@ TT...,..,,....TTTT............ddd.....,,,...,...,.....,ppppp,.TT
 TTT,...,...,,..TTT...........ddddddd,,....,,..,..,,,,..ppppp.TTT
 TT...,,..,.....TTTT..........ddd...ddddd,,..,...,...dddddd,.,.TT
 TT.,.,.,..,.................dddd....,..dddddd,...dddd.,.,..,,TTT
-TTT...,....,...,...ddd..dddddddd...,.,,..,..dddddddd..v,......TT
-TTT,.,d...,...,..T.dddddddddddd.....,..,,..,.,..dddd.vvv,..,,TTT
-TT.,.,ddddddddddddddddd.....dddd...,.,.,,....,...,dd.vvv...,,.TT
+TTT...,....,...,...ddd..dddddddd...,.,,..,..dddddddd.v........TT
+TTT,.,d...,...,..T.dddddddddddd.....,..,,..,.,..ddddvvv....,,TTT
+TT.,.,ddddddddddddddddd.....dddd...,.,.,,....,...,ddvvv....,,.TT
 TT..,.,...dddd,.,............ddd....,.WWWWWWWWWWWWSSWVWWWWWWW.TT
 TTT.......dd.WWWWWWWWWWWWWWWWSSSWWWWWWW...........dd.v.......TTT
 TT.WWWWWWWSSWW...............ccc..................dd.v........TT
@@ -45,10 +45,10 @@ TTssssssssssssss~KKKKKKKSSKKssqqqqqqqqqqqq~~~~~~~~~~~sssssssssTT
 TTssssssssssss~~~KKttttttttKssqqqqqqqqqqqq+ggggggg~~~sssssssssTT
 TTsssssssssss~~~KKttttttttKKssqqqqqqqqqqqq+ggggggg~~~sssssssssTT
 TTssssssssss~~~~KKttttttttK~~s~~~+++~~~~~++ggggggg~~~~ssssssssTT
-RRsssssss~~~~~~~~KKttttttKK~~~~~~+++~~~~~++++++++++~~~sssssss~RR
-RR~~sss~~~~~~~~~~~KKttttKK~~~~~~~+++~~~~~++++++++++~~~~~sssss~RR
-RR~~~~~~~~~~~~~~~~KKttttKK~~~~~~~+++~~~~~~~~~~~~~~~~~~~~~~~~~~RR
-RR~~~~~~~~~~~~~~~~~KKKKKK~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~RR
+KKsssssss~~~~~~~~KKttttttKK~~~~~~+++~~~~~++++++++++~~~sssssss~KK
+KK~~sss~~~~~~~~~~~KKttttKK~~~~~~~+++~~~~~++++++++++~~~~~sssss~KK
+KK~~~~~~~~~~~~~~~~KKttttKK~~~~~~~+++~~~~~~~~~~~~~~~~~~~~~~~~~~KK
+KK~~~~~~~~~~~~~~~~~KKKKKK~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~KK
 ~~~~~~~~~~~~~~~~~~~~KKKK~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -123,11 +123,11 @@ PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(co
     ('tt_flowers', 34, 18, 0), ('tt_flowers', 35, 18, 2), ('tt_flowers', 27, 18, 1),
     ('tt_tub', 28, 26, 0), ('tt_tub', 36, 25, 2),
     # The sweet side: photo studio, tables, a flower garden behind the spring
-    ('tt_board', 42, 22), ('tt_ribbon', 49, 21), ('tt_table', 48, 27, 0), ('tt_table', 51, 27, 1),
+    ('tt_board', 42, 22), ('tt_ribbon', 49, 21), ('tt_table', 47, 27, 0), ('tt_table', 50, 27, 1),
     ('tt_saw', 36, 27),
     ('tt_flowers', 56, 20, 0), ('tt_flowers', 57, 20, 1),
     ('tt_flowers', 58, 20, 2), ('tt_flowers', 59, 21, 3),
-    ('tt_line', 55, 25, 2), ('tt_apple', 60, 19, 1), ('tt_flowers', 43, 18, 1),
+    ('tt_apple', 60, 19, 1), ('tt_flowers', 43, 18, 1),
     # The quay
     ('tt_market', 35, 32), ('tt_scale', 34, 32), ('tt_crane', 40, 32), ('tt_stack', 38, 32, 2),
     ('tt_grill', 31, 34), ('tt_winch', 40, 35), ('tt_pots', 40, 33), ('tt_bollard', 41, 35),
@@ -136,7 +136,7 @@ PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(co
     ('tt_chess', 19, 35), ('bench', 24, 35), ('tt_lamp', 26, 34),
     # The two beaches
     ('tt_slip', 9, 33, 728), ('tt_upturned', 3, 33), ('tt_stack', 13, 32, 3), ('tt_pots', 5, 35),
-    ('tt_upturned', 58, 33), ('tt_reeds', 28, 35, 0), ('tt_reeds', 28, 32, 1),
+    ('tt_upturned', 58, 33), ('tt_reeds', 13, 34, 0), ('tt_reeds', 28, 35, 0), ('tt_reeds', 28, 32, 1),
     ('tt_reeds', 60, 36, 2), ('tt_rock', 54, 33, 0), ('tt_rock', 2, 35, 1),
 ]
 
@@ -154,7 +154,7 @@ PLAY = [
          seats=[(1, -26, 'sit', 0, -14), (23, -26, 'sit', 0, -14)],
          lines=dict(day='从这儿看，海一直连到天上。', night='光扫过去，海亮一下，又黑了。数一数，隔七下。',
                     rain='海和雨分不出来了。灯塔还是亮着。')),
-    dict(id='tide_table', at=(48, 28), do='seat', verb='坐下', name='面包房的小桌',
+    dict(id='tide_table', at=(47, 28), do='seat', verb='坐下', name='面包房的小桌',
          seats=[(-14, -20, 'sit', 6, 2), (38, -20, 'sit', 2, 2)],
          lines=dict(day='桌布上有一圈杯子印。桌子底下还有几粒面包渣。', night='面包房关门了，香味还没关。',
                     rain='伞够大，淋不着。水渠里的水声大了一点。')),

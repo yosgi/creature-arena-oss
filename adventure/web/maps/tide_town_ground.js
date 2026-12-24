@@ -60,7 +60,7 @@ function sand(X, Y, wet) {
   let v = wave > .86 && k > .45 ? 4 : wave < -.93 && k > .5 ? 2 : 3
   if (hash3(X, Y, 43) < .012) v = 5
   else if (hash3(X, Y, 44) < .014) v = 1
-  if (wet < 10 + noise(45, X / 11, 2) * 6) return WET[wet < 5 ? 1 : clamp(v, 1, 3)]
+  if (wet < .78) return WET[wet < .6 ? 1 : wet < .7 ? 2 : clamp(v, 2, 4)]
   return SAND[v]
 }
 // The same grass as terrain.js paints for this map, pixel for pixel, so that it can grow into the paving.
@@ -123,7 +123,7 @@ function wall(X, Y, cx, cy, map) {
 }
 // Rock of the headland. The southern rows are a face of broken strata that stands in the water.
 const wetAt = (map, x, y) => '~v'.includes(at(map, x, y))
-function cliff(X, Y, cx, cy, map) {
+function cliff(X, Y, cx, cy, map, own) {
   let drop = 99
   const cut = Math.round((noise(81, X / 9, 5) - .5) * 9)
   for (let k = 1; k <= 2 && drop === 99; k++) if (wetAt(map, cx, cy + k) || at(map, cx, cy + k) === 's') drop = (cy + k) * T - Y
@@ -136,26 +136,36 @@ function cliff(X, Y, cx, cy, map) {
   }
   // Turf on top with a rim of bare rock.
   const south = drop < 99 ? drop - 30 - cut : 99, rim = Math.min(side, west, south) + (wob - .5) * 9
+  if (rim > 9 && material(X, Y, map, own)[0] === 't') return slab(X, Y, TERRACE, 14, 22, 131, true)
   if (rim > 9) return noise(86, X / 9, Y / 7) > .74 ? ROCK[hash3(X >> 1, Y >> 1, 87) < .3 ? 3 : 4] : grass(X, Y)
   if (rim > 7) return MOSS[1]
   const facet = noise(89, (X + Y * .5) / 9, (Y - X * .3) / 7)
   return ROCK[clamp(Math.round(3.4 + (facet > .6 ? 1 : facet < .38 ? -1.3 : 0) - (side < 5 ? 1.3 : 0) + (west < 4 ? .8 : 0)), 0, 5)]
 }
+// The foot of the rock where only its corner touches this cell.
+const corner = (x, y, rocky) => { for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (rocky(i, j) && Math.hypot(i < 0 ? x : 23 - x, j < 0 ? y : 23 - y) < 7) return ROCK[1]; return null }
 // Dressed stone in the water where a quay or a wall meets it, and a strip of dark rock at the cliff.
 function brink(X, Y, cx, cy, map) {
   const x = X - cx * T, y = Y - cy * T
   const lip = (k, dist, from) => {
+    if (k === 'g' && dist < 5) return PLANK[dist > 2 ? 0 : 1]
     if (!'qWK'.includes(k) || dist >= 4 + (k === 'K' ? noise(91, (X + Y) / 5, 2) * 3 : 0)) return null
     if (k === 'K') return ROCK[dist > 3 ? 0 : hash3(X >> 1, Y >> 1, 92) < .4 ? 1 : 2]
     return WALL[1][dist === 3 ? 0 : (from ? Y : X) % 9 === 0 ? 1 : from && dist < 2 ? 3 : 2]
   }
-  return lip(at(map, cx, cy - 1), y, 0) || lip(at(map, cx - 1, cy), x, 1) || lip(at(map, cx + 1, cy), 23 - x, 1)
+  return lip(at(map, cx, cy - 1), y, 0) || lip(at(map, cx, cy + 1) === 'g' ? 'g' : '~', 23 - y, 0) || lip(at(map, cx - 1, cy), x, 1) || lip(at(map, cx + 1, cy), 23 - x, 1) || corner(x, y, (i, j) => 'KW'.includes(at(map, cx + i, cy + j)))
 }
 // Wet sand reaches a little into the sea, which rounds every corner of the beach.
-function shore(X, Y, map) {
+function beach(X, Y, map) {
   const u = X / T - .5, v = Y / T - .5, i = Math.floor(u), j = Math.floor(v), fx = u - i, fy = v - j
-  const s = (a, b) => at(map, a, b) === 's' ? 1 : 0
-  const near = (s(i, j) * (1 - fx) + s(i + 1, j) * fx) * (1 - fy) + (s(i, j + 1) * (1 - fx) + s(i + 1, j + 1) * fx) * fy + (noise(47, X / 9, Y / 9) - .5) * .12
+  const s = (a, b) => '~+'.includes(at(map, a, b)) ? 0 : 1
+  return (s(i, j) * (1 - fx) + s(i + 1, j) * fx) * (1 - fy) + (s(i, j + 1) * (1 - fx) + s(i + 1, j + 1) * fx) * fy + (noise(47, X / 9, Y / 9) - .5) * .12
+}
+function shore(X, Y, cx, cy, map) {
+  let sandy = false
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (at(map, cx + i, cy + j) === 's') sandy = true
+  if (!sandy) return null
+  const near = beach(X, Y, map)
   return near > .33 ? WET[1] : near > .3 ? WET[0] : near > .26 && bayer(X & 1023, Y & 1023) < .7 ? FOAM : null
 }
 // The spring and its channel: clear shallow water between curbstones. V falls over a wall.
@@ -188,7 +198,7 @@ function material(X, Y, map, own) {
   let best = own, most = -1
   for (const [a, b, w] of [[i, j, (1 - fx) * (1 - fy)], [i + 1, j, fx * (1 - fy)], [i, j + 1, (1 - fx) * fy], [i + 1, j + 1, fx * fy]]) {
     let k = at(map, a, b)
-    if (!PAVED.includes(k)) k = '.,TR'.includes(k) ? '.' : own
+    if (!PAVED.includes(k)) k = '.,TR'.includes(k) || k === 'K' && 'tK'.includes(own) ? '.' : own
     sum[k] = (sum[k] || 0) + w
   }
   for (const k in sum) { const w = sum[k] + (noise(100 + k.charCodeAt(0), X / 7, Y / 7) - .5) * .5; if (w > most) { most = w; best = k } }
@@ -197,9 +207,9 @@ function material(X, Y, map, own) {
 function pixel(X, Y, cx, cy, map, own) {
   if (own === 'S') return stairs(X, Y, cx, cy, map)
   if (own === 'W') return wall(X, Y, cx, cy, map)
-  if (own === 'K') return cliff(X, Y, cx, cy, map)
+  if (own === 'K') return cliff(X, Y, cx, cy, map, own)
   if (own === 'g') return PLANK[clamp((Y % 6 === 5 ? 0 : Y % 6 === 0 ? 4 : 3) - (hash3(Math.floor(X / 31 + (Math.floor(Y / 6) % 2) * .5), Math.floor(Y / 6), 55) < .3 ? 1 : 0), 0, 5)]
-  if (own === '~') return brink(X, Y, cx, cy, map) || shore(X, Y, map)
+  if (own === '~') return brink(X, Y, cx, cy, map) || shore(X, Y, cx, cy, map)
   if (own === 'v' || own === 'V') return stream(X, Y, cx, cy, map, own)
   if (own === 'B') return bridge(X, Y, cx, cy, map)
   let [k] = material(X, Y, map, own)
@@ -213,7 +223,6 @@ function pixel(X, Y, cx, cy, map, own) {
     if (y >= 15) { const s = courses(X, Y, 6, 13, 111); return y === 15 || s.x === s.len - 1 || s.y === 5 ? JOINT[0] : WALL[Math.floor(s.id * 4)][y > 20 ? 1 : 2] }
     if (y >= 10) return SLABS[2][courses(X, 0, 9, 21, 112).x === 0 ? 1 : y === 10 ? 5 : y === 14 ? 3 : 4]
   }
-  const wet = Math.min(wetAt(map, cx, cy + 1) ? T - y : 99, wetAt(map, cx + 1, cy) ? (cx + 1) * T - X : 99, wetAt(map, cx - 1, cy) ? X - cx * T : 99, wetAt(map, cx, cy - 1) ? y : 99)
   if (k === 'c') c = cobble(X, Y)
   else if (k === 'd') c = earth(X, Y)
   else if (k === 'q') c = slab(X, Y, SLABS, 12, 19, 121)
@@ -223,7 +232,7 @@ function pixel(X, Y, cx, cy, map, own) {
     const d = Math.hypot((X - 540) / 25, (Y - 902) / 13)
     if (d < 1) c = TERRACE[2][d > .84 ? 2 : (X + Y * 2 + 9000) % 19 < 2 && d > .4 ? 5 : 4]
   }
-  else if (k === 's') c = sand(X, Y, wet)
+  else if (k === 's') c = sand(X, Y, beach(X, Y, map))
   else c = boards(X, Y, cx, cy, map) || ([[-1, 0], [1, 0], [0, -1], [0, 1]].some(([i, j]) => at(map, cx + i, cy + j) === 's') ? sand(X, Y, 99) : grass(X, Y))
   // Sand blown over the stones near the beaches.
   if ('cqt'.includes(k)) {
