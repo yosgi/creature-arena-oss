@@ -177,6 +177,28 @@ console.log(JSON.stringify({first,still,grown,again,rest:count(false),drive:coun
         self.assertLessEqual(r['rest'], 11)
         self.assertGreaterEqual(r['drive'], 20)
 
+    def test_every_thing_can_say_how_long_its_shadow_is(self):
+        # Shadows wait for missing pictures, so a kind without one must not hold up the others.
+        from world import map_detail
+        kinds = sorted({t[0] for name in map_detail.PROPS for t in map_detail.look(name)['things']} | {'no_such_thing'})
+        self.assertIn('oak', kinds)
+        r = self.node(f"""
+globalThis.document={{createElement:()=>({{getContext:()=>({{putImageData(){{}}}})}})}}
+globalThis.ImageData=class{{}}
+const M=await import({json.dumps((WEB/'map_detail.js').as_uri())}), P=await import({json.dumps((WEB/'map_props.js').as_uri())}), out={{}}
+for(const kind of [...new Set([...{json.dumps(kinds)},...P.KINDS])]){{
+  const before=M.heightOf(kind)
+  if(before===undefined){{const s=P.propSprite(kind,0);M.baked(kind+':0',s)}}
+  out[kind]=[before===undefined,M.heightOf(kind)]
+}}
+console.log(JSON.stringify(out))""")
+        for kind, (waits, size) in r.items():
+            self.assertTrue(size is None or len(size) == 2 and min(size) > 0, (kind, size))
+        self.assertEqual([False, None], r['no_such_thing'])  # it never gets a picture: nothing to wait for
+        self.assertGreater(r['oak'][1][1], 150)
+        # A region does not carry its look itself.
+        self.assertNotIn('R.look', (WEB/'world'/'light_layers.js').read_text())
+
     def test_a_lamp_warms_the_ground_and_is_mirrored_only_in_water_below_it(self):
         r = self.node('''
 globalThis.document={createElement:()=>new OffscreenCanvas(1,1)}

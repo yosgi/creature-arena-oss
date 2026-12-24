@@ -128,7 +128,7 @@ export function ground(art, look, rows, i, j, x, y, noise) {
 
 // ---- Buildings painted in the map files ----
 export const house = kind => HOUSES[kind]
-export const houseSprite = kind => pic(kind)
+export const houseSprite = (kind, v = 0) => pic(kind, v)
 // The thing somebody at the pixel (x, y) uses: { x (middle), y (ground), half (width), free (the part
 // that must stay visible: `free` of the map file, else all of a small thing) }, or null.
 export function thingAt(look, x, y) {
@@ -163,10 +163,10 @@ const ease = (o, k, to, dt, speed = 6) => (o[k] = (o[k] ?? to) + (to - (o[k] ?? 
 let bits = []
 function fling(u, v, n, colors, t, power = 1) { for (let i = 0; i < n && bits.length < 160; i++) { const a = hash(i, t) * TAU, s = (14 + hash(i, t + 1) * 30) * power; bits.push({ u, v, a: Math.cos(a) * s, b: Math.sin(a) * s * .45, h: 34 + hash(i, t + 2) * 40 * power, c: colors[i % colors.length], t, life: 1 + hash(i, t + 3) * .7 }) } }
 const LEAFS = ['#c9532a', '#e39a35', '#a8382a', '#e6b94a']
-// Half width and height of a thing or house that throws a long shadow in the evening; null for low and flat
-// ones, undefined while its picture is not painted yet.
+// Half width and height of a thing or house that throws a long shadow in the evening; null for low, flat and
+// unknown ones, undefined while its picture is not painted yet.
 export function heightOf(kind, v = 0) {
-  if (FLAT.has(kind)) return null
+  if (FLAT.has(kind) || !known.has(kind)) return null
   const p = pics.get(kind + ':' + v) || pics.get(kind + ':0')
   return p && (p.ay >= 40 ? [p.w / 2, p.ay] : null)
 }

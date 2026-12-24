@@ -2,11 +2,12 @@
 // mirrored in it, and the long shadows of the low sun. Built once per region in idle moments and
 // kept with it; until then the light is only plainer.
 import { drawsBoulder } from '../terrain.js'
-import { house, heightOf } from '../map_detail.js'
+import { house, heightOf, houseSprite } from '../map_detail.js'
 import { decks } from '../town.js'
 import { makeCanvas } from '../lighting.js'
 import { idleWork } from './terrain_chunks.js'
 import { live } from './regions.js'
+import { look } from './catalog.js'
 
 const T = 24, FINE = 4, SOFT = 6
 const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v) }
@@ -75,13 +76,16 @@ const CROWN = [22, 60]
 // One picture for each side: the evening sun throws shadows to the right, the morning sun to the
 // left, both a little towards the viewer. Everything is one flat colour, so overlaps do not add up.
 function shade(R) {
-  // Houses and things are painted in the background: wait for their pictures, but not for ever.
-  const bare = [...(R.map.buildings || []).map(([, , kind]) => [kind, 0]).filter(([kind]) => house(kind)), ...(R.look?.things || []).map(([kind, , , v]) => [kind, v])]
-  if ((R.light.tries = (R.light.tries || 0) + 1) < 25 && bare.some(([kind, v]) => heightOf(kind, v) === undefined)) {
-    setTimeout(() => idleWork(() => live(R) && R.light ? shade(R) : R.light = null), 400)
+  // Houses and things are painted when they first come into view. A shadow needs their size before that,
+  // so ask for the missing pictures one after the other, but do not wait for ever.
+  const bare = [...(R.map.buildings || []).map(([, , kind]) => [kind, 0]).filter(([kind]) => house(kind)), ...(look(R.z).things || []).map(([kind, , , v]) => [kind, v])]
+  const missing = bare.find(([kind, v]) => heightOf(kind, v) === undefined)
+  if (missing && (R.light.tries = (R.light.tries || 0) + 1) < bare.length + 40) {
+    houseSprite(...missing)
+    setTimeout(() => idleWork(() => live(R) && R.light ? shade(R) : R.light = null), 250)
     return
   }
-  const { map, model } = R, rows = map.rows, W = rows[0].length * T, H = rows.length * T, look = R.look || {}
+  const { map, model } = R, rows = map.rows, W = rows[0].length * T, H = rows.length * T
   for (const morning of [0, 1]) {
     const image = makeCanvas(Math.ceil(W / SOFT), Math.ceil(H / SOFT)), g = image.getContext('2d'), s = morning ? -1 : 1
     g.scale(1 / SOFT, 1 / SOFT)
@@ -104,7 +108,7 @@ function shade(R) {
       const [wide, high] = (house(kind) && heightOf(kind)) || [kind === 'light' ? 18 : 48, kind === 'light' ? 150 : 90]
       ;(high > wide * 2.4 ? round : block)(i * T + 12, j * T + 20, high > wide * 2.4 ? wide * .8 : wide, high)
     }
-    for (const [kind, i, j, v] of look.things || []) {
+    for (const [kind, i, j, v] of look(R.z).things || []) {
       const tall = heightOf(kind, v)
       if (tall) round(i * T + 12, j * T + 20, Math.min(44, tall[0] * .5), tall[1])
     }
