@@ -94,6 +94,7 @@ export function stand(c, a, x, y, t) {
     else if (kind === 'nod') { sy = 1 - Math.max(0, Math.sin(p * 9)) * .1; dy += Math.max(0, Math.sin(p * 9)) }
     else if (kind === 'shake') dx += Math.sin(p * 27) * 1.8
     else if (kind === 'lean') { const k = [0, .7, 1, .7, 0, -.7, -1, -.7][a.face] || 0; turn = k * .2 * fade; dx += k * 3 * fade; if (!k) { sy = 1 - .08 * fade; dy += (a.face === 4 ? -3 : 2) * fade } }
+    else if (kind === 'sleep' && !a.form) { const k = ease(clamp(p / .5, 0, 1)); turn = -1.5 * k; dx += 12 * k; dy -= 4 * k } // people lie down
     else if (kind === 'sit') { sy = 1 - .14 * fade; sx = 1 + .06 * fade }
     else if (kind === 'puff') { const k = Math.sin(clamp(p / .5, 0, 1) * Math.PI / 2) * fade; sx = 1 + .16 * k; sy = 1 + .12 * k + Math.sin(p * 20) * .015 }
   }
