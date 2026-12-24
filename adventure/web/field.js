@@ -323,8 +323,8 @@ export function update(s,me) {
   townUi.update(s,me,index)
   skills.update(a,beep)
   gyms.update(a,beep)
-  bond.sounds(s,me,beep,document.documentElement.hasAttribute('data-couch'))
-  egg.sounds(s,me,beep,document.documentElement.hasAttribute('data-couch'))
+  bond.sounds(s,me,beep)
+  egg.sounds(s,me,beep)
   if(!p.ride)fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
   mounts.sounds(p,me,(cue,options)=>beep(cue,0,0,options))
   // Shipwreck Bay: beam, collapsing houses and cries sound by the server clock, softer with

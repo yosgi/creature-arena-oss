@@ -3,6 +3,7 @@
 // server (activities/bond.py), so every view shows the same.
 import { tr, language } from '../i18n.js'
 import { edgeArrow } from '../signs.js'
+import { oneScreen, playsHere } from './ear.js'
 
 import { LIGHT, due, nearer, sees, split, clearest, covers, held, hold, keepFree, taken } from './labels.js'
 
@@ -239,17 +240,17 @@ function shout(c, text, x, y, k) {
 }
 
 // ---- Sound ----
-// Once per effect. On a shared screen only the first seat's page plays it.
+// Once per effect. On a shared screen one page plays it (ear.js).
 let last = 0, first = true, counted = 0
-export function sounds(s, me, beep, couch) {
+export function sounds(s, me, beep, couch = oneScreen()) {
   const b = bondOf(s)
   if (!b) return
   const id = b.fx?.[1] || 0
-  if (!first && id && id !== last && !(couch && me)) beep({ five: 'clap', poke: 'jump', race: 'victory' }[b.fx[0]] || 'ui')
+  if (!first && id && id !== last && playsHere(s, me, couch)) beep({ five: 'clap', poke: 'jump', race: 'victory' }[b.fx[0]] || 'ui')
   if (id || first) last = id
   first = false
   const n = b.race && b.race[2] > 0 ? Math.ceil(b.race[2]) : 0
-  if (n !== counted && !(couch && me)) {
+  if (n !== counted && playsHere(s, me, couch)) {
     if (n) beep(660, 0.08)
     else if (b.race) beep('confirm')
   }

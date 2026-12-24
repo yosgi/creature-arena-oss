@@ -6,6 +6,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from rooms.session import Adventure
+
 WEB = Path(__file__).resolve().parents[1] / 'web'
 
 
@@ -55,10 +57,24 @@ class View(unittest.TestCase):
 
     def test_sounds_play_once_and_only_on_one_page(self):
         got = node('''
-          const heard=[], s=(id)=>({scene:{trip:{eggs:{scene:{id:1,sounds:id?[[id,'confirm']]:[]}}}}}), beep=c=>heard.push(c)
+          const heard=[], s=(id,...at)=>({players:(at.length?at:[7,7]).map(region=>({region})),
+            scene:{trip:{eggs:{scene:{id:1,sounds:id?[[id,'confirm']]:[]}}}}}), beep=c=>heard.push(c)
           E.sounds(s(0),0,beep,false);E.sounds(s(2),0,beep,false);E.sounds(s(2),0,beep,false);E.sounds(s(3),1,beep,true)
-          console.log(JSON.stringify(heard))''')
-        self.assertEqual(['confirm'], got)
+          const together=heard.length; E.sounds(s(4,2,7),1,beep,true) // the first seat is on another map
+          console.log(JSON.stringify([together,heard]))''')
+        self.assertEqual([1, ['confirm', 'confirm']], got)
+
+    def test_a_page_knows_whether_the_other_trainer_sees_the_map(self):
+        game = Adventure()
+        game.open_picker()
+        game.choose(0, [0])
+        game.choose(1, [1])
+
+        def seen():
+            return [p['onMap'] for p in game.view(1)['players']]
+        self.assertEqual([True, True], seen())
+        game.field.results[0] = dict(kind='wildResult', result='victory')
+        self.assertEqual([False, True], seen())
 
     def test_poses_of_the_server_are_known(self):
         from stories.eggs import POSES

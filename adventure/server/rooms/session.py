@@ -45,7 +45,9 @@ class Adventure:
             scene['pending'] = self.answers[i]
         encounter = self.field.fights[i] if self.field else None
         players = [dict(p, owned=p['owned'].copy(), team=p['team'].copy(),
-                        offline=bool(self.field and self.field.offline[k]))
+                        offline=bool(self.field and self.field.offline[k]),
+                        # in no battle and at no result: the page of this trainer shows the map
+                        onMap=bool(self.field and not (self.field.fights[k] or self.field.results[k])))
                    for k, p in enumerate(self.players)]
         # While the pair is separated in the misty woods, leave out the friend's position, name,
         # arrow and minimap mark: for the client the friend is not in this region.
