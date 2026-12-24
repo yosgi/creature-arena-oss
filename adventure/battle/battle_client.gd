@@ -34,6 +34,7 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 	func _init() -> void:
 		super._init()
 		charge_color = Color("3fc4f2")
+		side_cards = false
 
 	# A tap on the closing ring is only that: it never reaches the cards.
 	func _has_point(point: Vector2) -> bool:
@@ -48,7 +49,7 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 
 	# Reserve balls for actual catches. The card row spends renewable energy, drawn as round drops of light.
 	func _draw_ball(c: Vector2, r: float, fill: float, flash: bool) -> void:
-		if c.y < _bottom_top() or fill <= 0.0:
+		if c.y < get_hand_area().position.y or fill <= 0.0:
 			super._draw_ball(c, r, fill, flash)
 			return
 		var radius := r * (1.15 if flash else 1.0)

@@ -269,7 +269,7 @@ func skip_result_intro() -> void:
 
 # The support panel of a deciding battle starts here and leaves the resource row and settings button visible.
 func get_bottom_free_top() -> float:
-	return _bottom_top() + CARDS_TOP * _scale
+	return get_hand_area().position.y + CARDS_TOP * _scale
 
 
 func get_ticker_hint() -> String:
@@ -304,8 +304,8 @@ func _update_layout() -> void:
 	_scale = minf(w / BASE_W, h / BASE_H)
 	var s: float = _scale
 	var top: float = (TOP_H_2V2 if _team_mode() else TOP_H) * s + BattleTicker.height_for(size)
-	var bottom: float = BOTTOM_H * s
-	_field_rect = Rect2(0.0, top, w, maxf(0.0, h - top - bottom))
+	var bottom: float = h if _wide() else get_hand_area().position.y
+	_field_rect = Rect2(0.0, top, _main_w(), maxf(0.0, bottom - top))
 	if _field_rect != _last_emitted_rect:
 		_last_emitted_rect = _field_rect
 		if _arena_view != null:
@@ -330,7 +330,7 @@ func _has_point(point: Vector2) -> bool:
 		return true
 	if (_team_mode() and (_info_toggle_rect().has_point(point) or (_info_open and _info_panel_rect().has_point(point)))) or not _armed_card.is_empty():
 		return true
-	return point.y < _field_rect.position.y or point.y >= _field_rect.end.y
+	return not _field_rect.has_point(point)
 
 
 # --- Input ---
@@ -756,12 +756,12 @@ func _draw_frame() -> void:
 		return
 	_update_phys()
 	_role_badges = []
-	_status.draw_top(w)
+	_status.draw_top(_main_w())
 	if _team_mode():
 		_status.draw_info_drawer()
 	if _banner != "":
-		_draw_banner(w)
-	_draw_bottom(w, h)
+		_draw_banner(_main_w())
+	_draw_hand()
 	if not _armed_card.is_empty() and not is_dragging():
 		var armed_rect := get_card_rect(str(_armed_card.get("card_id", "")))
 		if armed_rect.size != Vector2.ZERO:
@@ -789,12 +789,13 @@ func _draw_banner(w: float) -> void:
 	_text(_banner, Vector2(r.get_center().x, r.position.y + 25.0 * s), 21.0 * s, GOLD, 1, r.size.x - 16.0 * s)
 
 
-func _draw_bottom(w: float, h: float) -> void:
+func _draw_hand() -> void:
 	var s: float = _scale
 	var pad: float = PAD * s
-	var y0: float = _bottom_top()
-	draw_rect(Rect2(0.0, y0, w, h - y0), PANEL)
-	draw_line(Vector2(0.0, y0), Vector2(w, y0), PANEL_EDGE, 3.0 * s)
+	var area := get_hand_area()
+	var y0: float = area.position.y
+	draw_rect(area, PANEL)
+	draw_line(area.position, Vector2(area.position.x, area.end.y) if _wide() else Vector2(area.end.x, y0), PANEL_EDGE, 3.0 * s)
 
 	# Resource row: balls (the next one fills from the bottom), draw progress, hand count and settings.
 	var st := _side_state(viewer_side)
@@ -804,14 +805,17 @@ func _draw_bottom(w: float, h: float) -> void:
 	var r: float = 17.0 * s
 	var flash: bool = _clock < _ball_flash_until
 	for i in bmax:
-		var c := Vector2(pad + r + float(i) * 40.0 * s, cy)
+		var c := Vector2(area.position.x + pad + r + float(i) * 40.0 * s, cy)
 		_draw_ball_charge(c, r, clampf(_shown_energy - float(i), 0.0, 1.0), 1.0, flash and i == balls - 1)
-	var bx: float = pad + float(bmax) * 40.0 * s
+	var bx: float = area.position.x + pad + float(bmax) * 40.0 * s
 	_text("%d/%d" % [balls, bmax], Vector2(bx, cy + 9.0 * s), 24.0 * s, GOLD, 0, 60.0 * s)
 	var gear := get_settings_button_rect()
 	var terrain_id: String = str(_sim_get("terrain", "neutral"))
 	var terrain_label := BattleText.t("battle.hud.field", {"field": BattleText.terrain_ref(terrain_id, _cfg())})
-	_text(terrain_label, Vector2(gear.position.x - 12.0 * s, cy + 8.0 * s), 20.0 * s, _terrain_color(terrain_id), 2, maxf(20.0 * s, gear.position.x - bx - 90.0 * s))
+	if _wide():
+		_text(terrain_label, Vector2(area.position.x + pad, cy + 50.0 * s), 20.0 * s, _terrain_color(terrain_id), 0, area.size.x - pad * 2.0)
+	else:
+		_text(terrain_label, Vector2(gear.position.x - 12.0 * s, cy + 8.0 * s), 20.0 * s, _terrain_color(terrain_id), 2, maxf(20.0 * s, gear.position.x - bx - 90.0 * s))
 
 	var guide := _tutorial_card() if _clock >= _feedback_until else {}
 	var slots := _card_slots()
@@ -912,7 +916,10 @@ func _draw_tip(w: float) -> void:
 	var tw: float = minf(w - PAD * s * 2.0, 600.0 * s)
 	var th: float = 104.0 * s
 	var x: float = clampf(anchor.get_center().x - tw * 0.5, PAD * s, w - PAD * s - tw)
-	var y: float = _bottom_top() - th - 12.0 * s
+	var y: float = get_hand_area().position.y - th - 12.0 * s
+	if _wide():
+		x = _main_w() - tw - 12.0 * s
+		y = clampf(anchor.get_center().y - th * 0.5, PAD * s, size.y - PAD * s - th)
 	var r := Rect2(x, y, tw, th)
 	draw_rect(r, Color(0.05, 0.08, 0.11, 0.95))
 	draw_rect(r, GOLD, false, 2.0 * s)
@@ -1043,7 +1050,7 @@ func get_team_dot_center(unit_id: String) -> Vector2:
 func get_settings_button_rect() -> Rect2:
 	var s: float = _scale
 	var gs: float = GEAR_SIZE * s
-	return Rect2(size.x - PAD * s - gs, _bottom_top() + RES_ROW_Y * s - gs * 0.5, gs, gs)
+	return Rect2(size.x - PAD * s - gs, get_hand_area().position.y + RES_ROW_Y * s - gs * 0.5, gs, gs)
 
 
 # Empty rect when the card is not in the hand.

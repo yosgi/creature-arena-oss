@@ -55,6 +55,8 @@ export function home() {
     return
   }
   updateSession({ mode: '' })
+  // Only the Mac app contains the battle arena. Its window opens in place of this one.
+  const arena = window.webkit?.messageHandlers?.arena
   const { prior, archive } = savesFor(couchSeat === 1, rawGet)
   const saves = archive.length ? btn('archives', (prior ? tr('其他存档') : tr('存档')) + ' · ' + archive.length, 'lite') : ''
   const pick = (id, name, note, cls = '') =>
@@ -64,7 +66,8 @@ export function home() {
       btn('explore', tr('开始新冒险'), prior ? '' : 'gold') + saves + btn('openAlbum', tr('相册'), 'lite') + btn('modes', tr('返回选模式'), 'lite')
     : '<h3>' + tr('潮汐镇') + '</h3>' + (prior ? pick('resume', tr('继续冒险'), saveLabel(prior, rawGet), 'gold') : '') +
       pick('modeSolo', tr('单人冒险'), tr('AI 同伴陪你一起'), prior ? '' : 'gold') + (canCouch() ? pick('modeCouch', tr('同屏双人'), tr('一台电脑两个人')) : '') +
-      pick('modeFriends', tr('好友联机'), tr('各用各的设备')) + '<div class="row">' + saves +
+      pick('modeFriends', tr('好友联机'), tr('各用各的设备')) +
+      (arena ? pick('openArena', tr('对战竞技场'), tr('组队闯关、孵蛋、收集图鉴')) : '') + '<div class="row">' + saves +
       btn('journal', tr('伙伴册　{seen} / {all}', { seen: discoveries.size, all: partners.length }), 'lite') + btn('openAlbum', tr('相册'), 'lite') + '</div>') +
     languageRow() + '</div>' + (couchSeat ? '<p class="couchNote"><b>2P</b>' + tr('会自动加入 · 第二个手柄按任意键就能接管') + '</p>' : '')
   fillLanguages(ui)
@@ -83,6 +86,7 @@ export function home() {
   })
   on('modeCouch', () => location.assign(pageUrl('./couch.html', location.search)))
   on('modeFriends', friendsMenu)
+  on('openArena', () => arena.postMessage(''))
 }
 // A phone screen is too small for two players.
 function canCouch() {

@@ -60,20 +60,19 @@ func run():
 	check(pad.selected.name=="SoloPractice","ignore drift")
 	await axis(JOY_AXIS_LEFT_Y,0.86)
 	await axis(JOY_AXIS_LEFT_Y,0)
-	check(pad.selected.name=="StoryAdventure","stick selects adventure")
+	check(pad.selected.name=="Training","stick selects training")
 	await shot("pad-menu")
 	await tap(JOY_BUTTON_DPAD_DOWN)
-	if root.find_child("LocalCoop", true, false):
-		check(pad.selected.name=="LocalCoop","d-pad selects local co-op")
-		await tap(JOY_BUTTON_DPAD_DOWN)
-	check(pad.selected.name=="Training","d-pad")
+	check(pad.selected.name=="PlayWithAFriend","d-pad")
+	await tap(JOY_BUTTON_DPAD_UP)
 	await tap(JOY_BUTTON_A)
 	if app.session==null or not app.session.has_method("is_training"):
 		printerr("failed to enter training")
 		quit(1)
 		return
 	check(pad.selected.name=="ChoosePlayer","training")
-	await tap(JOY_BUTTON_DPAD_RIGHT)
+	# Below each other in the app's wide window.
+	await tap(JOY_BUTTON_DPAD_DOWN)
 	check(pad.selected.name=="ChooseOpponent","choose opponent")
 	await tap(JOY_BUTTON_A)
 	await settle()
@@ -122,4 +121,10 @@ func run():
 	check(app.settings_panel != null,"battle options")
 	await tap(JOY_BUTTON_B)
 	check(app.settings_panel == null,"back to battle")
-	quit(1 if failed else 0)
+	if failed:
+		quit(1)
+		return
+	# Ends the program with the code that brings the home window back; check.sh expects it.
+	app.show_menu()
+	await settle()
+	root.find_child("BackHome", true, false).pressed.emit()

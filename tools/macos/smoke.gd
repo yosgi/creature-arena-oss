@@ -16,7 +16,7 @@ func check_desktop() -> void:
 	var app = load("res://scenes/main.tscn").instantiate()
 	root.add_child(app)
 	await capture("menu")
-	for control in ["StoryAdventure","SoloPractice","Training","MoveGallery","PlayWithAFriend"]:
+	for control in ["BackHome","SoloPractice","Training","MoveGallery","PlayWithAFriend"]:
 		var button := root.find_child(control, true, false)
 		if not button or not button.is_visible_in_tree():
 			printerr("Missing button ", control)

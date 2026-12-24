@@ -16,6 +16,8 @@ const TOP_TIMER_W := 92.0
 const TOP_TIMER_GAP := 14.0
 const BOTTOM_H := 316.0       # resource row, cards and bottom safe area
 const CARDS_TOP := 112.0
+const SIDE_W := 372.0         # column with the cards in a wide window
+const SIDE_CARD_H := 196.0
 const CARD_H := 180.0
 const SIG_W := 164.0
 const CARD_GAP := 10.0
@@ -51,6 +53,9 @@ const RESULT_REASONS: Array[String] = ["knockout", "time_limit", "forfeit", "abo
 const RESULT_BEAT := {"victory": 0.75, "defeat": 0.6}
 const RESULT_INTRO := 0.28              # backdrop fades in while the panel bounces (victory) or drops slightly (defeat)
 
+# The cards stand beside the arena when the window is wide enough. The adventure keeps them below it, because its frame has
+# its own layout.
+var side_cards := true
 var _scale := 1.0
 var _field_rect := Rect2()
 
@@ -148,6 +153,35 @@ func _unit_screen_pos(unit_id: String) -> Vector2:
 	return _world_to_screen(_vec(u.position)) if u != null else Vector2(-9999, -9999)
 
 
+# --- Wide windows ---
+
+func _wide() -> bool:
+	return side_cards and size.x >= 1.2 * size.y
+
+
+# Resource row, cards and ultimate: a band at the bottom, or a column on the right.
+func get_hand_area() -> Rect2:
+	if _wide():
+		var top := BattleTicker.height_for(size)
+		return Rect2(size.x - SIDE_W * _scale, top, SIDE_W * _scale, size.y - top)
+	return Rect2(0.0, size.y - BOTTOM_H * _scale, size.x, BOTTOM_H * _scale)
+
+
+# Width of the arena with its status bar.
+func _main_w() -> float:
+	return get_hand_area().position.x if _wide() else size.x
+
+
+# Slot 4 is the ultimate.
+func _side_slot(index: int) -> Rect2:
+	var s := _scale
+	var area := get_hand_area()
+	var top := area.position.y + CARDS_TOP * s
+	var gap := CARD_GAP * s
+	var h := minf(SIDE_CARD_H * s, (area.end.y - PAD * s - top - gap * 4.0) / 5.0)
+	return Rect2(area.position.x + PAD * s, top + (h + gap) * float(index), area.size.x - PAD * s * 2.0, h)
+
+
 # --- Top: status cards and drawer ---
 
 func _player_cards() -> Dictionary:
@@ -160,7 +194,7 @@ func _player_cards() -> Dictionary:
 		var timer := _top_timer_rect()
 		var left := Rect2(pad, timer.position.y, maxf(0.0, timer.position.x - TOP_TIMER_GAP * s - pad), 44.0 * s)
 		var right_x := timer.end.x + TOP_TIMER_GAP * s
-		var right := Rect2(right_x, timer.position.y, maxf(0.0, size.x - pad - right_x), 44.0 * s)
+		var right := Rect2(right_x, timer.position.y, maxf(0.0, _main_w() - pad - right_x), 44.0 * s)
 		out[viewer_side] = left
 		out[_rival_side()] = right
 		return out
@@ -201,7 +235,7 @@ func get_player_card_rect(side: String) -> Rect2:
 func _top_timer_rect() -> Rect2:
 	var s: float = _scale
 	var y := 8.0 * s + BattleTicker.height_for(size)
-	return Rect2(size.x * 0.5 - TOP_TIMER_W * s * 0.5, y, TOP_TIMER_W * s, 38.0 * s)
+	return Rect2(_main_w() * 0.5 - TOP_TIMER_W * s * 0.5, y, TOP_TIMER_W * s, 38.0 * s)
 
 
 # Right to left: [{unit_id, center}]
@@ -271,11 +305,9 @@ func _draw_unit_badge(where: String, unit, c: Vector2, r: float, alpha: float = 
 
 # --- Bottom: hand and target strip ---
 
-func _bottom_top() -> float:
-	return size.y - BOTTOM_H * _scale
-
-
 func get_hand_slot_rect(index: int) -> Rect2:
+	if _wide():
+		return _side_slot(index)
 	var s: float = _scale
 	var y0: float = size.y - BOTTOM_H * s
 	var avail: float = size.x - PAD * s * 2.0 - SIG_W * s - CARD_GAP * s * 4.0
@@ -289,6 +321,8 @@ func signature_slot_unlocked() -> bool:
 
 
 func get_signature_slot_rect() -> Rect2:
+	if _wide():
+		return _side_slot(4)
 	var s: float = _scale
 	var y0: float = size.y - BOTTOM_H * s
 	return Rect2(size.x - PAD * s - SIG_W * s, y0 + CARDS_TOP * s, SIG_W * s, CARD_H * s)
@@ -348,9 +382,9 @@ func _strip_chips(card: Dictionary) -> Array:
 	if n == 0 or kind == "signature":
 		return out
 	var gap: float = 16.0 * s
-	var cw: float = minf((CHIP_W_SINGLE if n == 1 else CHIP_W) * s, (size.x - PAD * s * 2.0 - gap * float(n - 1)) / float(n))
+	var cw: float = minf((CHIP_W_SINGLE if n == 1 else CHIP_W) * s, (_main_w() - PAD * s * 2.0 - gap * float(n - 1)) / float(n))
 	var total: float = cw * float(n) + gap * float(n - 1)
-	var x0: float = (size.x - total) * 0.5
+	var x0: float = (_main_w() - total) * 0.5
 	var y: float = _strip_top()
 	for i in n:
 		var e: Dictionary = entries[i]

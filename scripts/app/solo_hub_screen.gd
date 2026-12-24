@@ -111,6 +111,10 @@ func _ready() -> void:
 	for side in ["margin_top", "margin_bottom"]:
 		margin.add_theme_constant_override(side, 18)
 	home.add_child(margin)
+	UiStyle.center_content(self, margin)
+	var fit := func() -> void: margin.add_theme_constant_override("margin_top", 160 if UiStyle.is_wide(size) else 18)
+	resized.connect(fit)
+	fit.call()
 	var col := UiStyle.make_vbox(10)
 	margin.add_child(col)
 	title_label = UiStyle.make_label("", 44, UiStyle.WHITE)
@@ -118,13 +122,19 @@ func _ready() -> void:
 	summary_label = UiStyle.make_label("", 24, UiStyle.MUTED)
 	col.add_child(summary_label)
 	_build_notice(col)
-	_build_egg_progress(col)
-	_build_difficulties(col)
+	var halves := UiStyle.make_halves(self, 10)
+	halves.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(halves)
+	var challenge := UiStyle.make_vbox(10)
+	challenge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	halves.add_child(challenge)
+	_build_egg_progress(challenge)
+	_build_difficulties(challenge)
 	abandon_button = UiStyle.make_button("", UiStyle.RED, 24, 68)
 	abandon_button.name = "Abandon"
 	abandon_button.pressed.connect(confirm_abandon)
-	col.add_child(abandon_button)
-	_build_scroll(col)
+	challenge.add_child(abandon_button)
+	_build_scroll(halves)
 	back_button = UiStyle.make_button("", UiStyle.DIM, 28, 80)
 	back_button.name = "Back"
 	back_button.pressed.connect(func() -> void:
@@ -272,10 +282,11 @@ func _build_difficulties(col: VBoxContainer) -> void:
 
 
 # Dragging over a button scrolls instead of pressing it.
-func _build_scroll(col: VBoxContainer) -> void:
+func _build_scroll(col: BoxContainer) -> void:
 	scroll = ScrollContainer.new()
 	scroll.name = "HubScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
 	touch = TouchList.attach(scroll)

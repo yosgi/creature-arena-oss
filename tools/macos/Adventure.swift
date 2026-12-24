@@ -1,13 +1,19 @@
 import AppKit
 import WebKit
 
-// Keep the client and room protocol on the same release. All room credentials
-// stay in this helper's persistent WebKit store.
-final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
+// The app the player opens. Its home is the story's title page, which also opens the battle arena, a Godot program inside
+// this bundle. Only one of the two windows is shown at a time.
+//
+// Keep the client and room protocol on the same release. All room credentials stay in this app's persistent WebKit store.
+// That store belongs to the bundle identifier, so a new identifier would lose the players' adventures.
+final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     let local = URL(string: "http://127.0.0.1:18774/")!
     var server = Process()
     var ready = false
-    var couchRequested = false
+    var arena: Process?
+    var wasFullScreen = false
+    // HOME_EXIT in scripts/app/app_main.gd: the player chose to come back.
+    let homeExit: Int32 = 10
     // Set at build time from ADVENTURE_SITE (see tools/macos/build.sh).
     let home = URL(string: Bundle.main.object(forInfoDictionaryKey: "AdventureSite") as? String ?? "http://127.0.0.1:8080/prologue/")!
     var window: NSWindow!
@@ -18,8 +24,8 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
     func applicationDidFinishLaunching(_ note: Notification) {
         let menu = NSMenu()
         let app = NSMenu()
-        menu.addItem(withTitle: "潮汐镇", action: nil, keyEquivalent: "").submenu = app
-        app.addItem(withTitle: "退出潮汐镇", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Pokémon Rumblefield", action: nil, keyEquivalent: "").submenu = app
+        app.addItem(withTitle: "退出 Pokémon Rumblefield", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let edit = NSMenu()
         menu.addItem(withTitle: "编辑", action: nil, keyEquivalent: "").submenu = edit
         for (label, selector, key) in [("剪切","cut:","x"), ("复制","copy:","c"), ("粘贴","paste:","v"), ("全选","selectAll:","a")] {
@@ -30,6 +36,7 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         game.addItem(withTitle: "本机冒险", action: #selector(playLocal), keyEquivalent: "1").target = self
         game.addItem(withTitle: "线上冒险", action: #selector(playOnline), keyEquivalent: "2").target = self
         game.addItem(withTitle: "本地双人", action: #selector(playCouch), keyEquivalent: "3").target = self
+        game.addItem(withTitle: "对战竞技场", action: #selector(openArena), keyEquivalent: "4").target = self
         game.addItem(withTitle: "重新载入", action: #selector(reloadPage), keyEquivalent: "r").target = self
         game.addItem(withTitle: "在浏览器打开首页", action: #selector(openBrowser), keyEquivalent: "b").target = self
         game.addItem(withTitle: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
@@ -43,6 +50,7 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         let script = try! String(contentsOf:url,encoding:.utf8).replacingOccurrences(of: "ADVENTURE_ORIGIN", with: origin)
         controllers.site = origin
         cfg.userContentController.addUserScript(WKUserScript(source:script,injectionTime:.atDocumentStart,forMainFrameOnly:true))
+        cfg.userContentController.add(self, name: "arena")
         let bounds = NSScreen.main?.visibleFrame ?? NSRect(x: 0,y: 0,width: 960,height: 720)
         let frame = NSRect(x: 0,y: 0,width: min(1100,bounds.width-48),height: min(790,bounds.height-72))
         page = WKWebView(frame: frame, configuration: cfg)
@@ -92,13 +100,9 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
             let message = pipe.fileHandleForReading.availableData
             DispatchQueue.main.async {
                 self.ready = String(data: message, encoding: .utf8)?.hasPrefix("READY") == true
-                if !self.ready {
-                    self.localFailure()
-                } else if self.couchRequested {
-                    self.playCouch()
-                } else {
-                    self.playLocal()
-                }
+                // The player may already be in the arena. Coming back opens the home page.
+                if self.arena != nil { return }
+                if self.ready { self.playLocal() } else { self.localFailure() }
             }
         }
     }
@@ -106,27 +110,123 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
     func localFailure() {
         let alert = NSAlert()
         alert.messageText = "本机冒险启动失败"
-        alert.informativeText = "请关闭其他本机冒险窗口后重试，或进入线上冒险。"
-        alert.addButton(withTitle: "线上冒险")
-        alert.addButton(withTitle: "退出")
+        alert.informativeText = "请关闭其他本机冒险窗口后重试。对战竞技场和线上冒险仍然可以玩。"
+        for title in ["对战竞技场","线上冒险","退出"] { alert.addButton(withTitle: title) }
         alert.beginSheetModal(for: window) { result in
-            if result == .alertFirstButtonReturn { self.playOnline() } else { self.window.close() }
+            // The sheet has to be gone before the window can hide.
+            DispatchQueue.main.async {
+                if result == .alertFirstButtonReturn { self.openArena() }
+                else if result == .alertSecondButtonReturn { self.playOnline() }
+                else { self.window.close() }
+            }
         }
     }
 
     @objc func playLocal() {
+        guard arena == nil else { return }
         guard ready, server.isRunning else { if !server.isRunning { startServer() }; return }
         window.title = "潮汐镇 · 本机冒险"
         page.load(URLRequest(url: local, cachePolicy: .reloadIgnoringLocalCacheData))
     }
 
-    func application(_ application: NSApplication, open urls: [URL]) {
-        guard urls.contains(where: { $0.absoluteString == "rumblefield-adventure://local/couch" }) else { return }
-        couchRequested = true
-        if ready { playCouch() }
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.frameInfo.isMainFrame { openArena() }
+    }
+
+    @objc func openArena() {
+        guard arena == nil else { return }
+        // A window with a sheet cannot hide.
+        if let sheet = window.attachedSheet { window.endSheet(sheet, returnCode: .cancel) }
+        let bundle = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/Arena.app")
+        let game = Process()
+        game.executableURL = bundle.appendingPathComponent("Contents/MacOS/Arena")
+        game.arguments = arenaWindow() + ["--", "--home-pid=\(ProcessInfo.processInfo.processIdentifier)"]
+        game.terminationHandler = { ended in
+            DispatchQueue.main.async { self.arenaEnded(ended) }
+        }
+        do { try game.run() } catch {
+            let alert = NSAlert()
+            alert.messageText = "对战竞技场启动失败"
+            alert.informativeText = error.localizedDescription
+            alert.beginSheetModal(for: window)
+            return
+        }
+        arena = game
+        wasFullScreen = window.styleMask.contains(.fullScreen)
+        // Leaves the adventure as closing the window would, and stops its music.
+        page.load(URLRequest(url: URL(string: "about:blank")!))
+        window.title = "正在打开对战竞技场…"
+        swapWhenArenaIsUp(game, 0)
+    }
+
+    // The same place and size as this window. Godot counts pixels of the sharpest screen from the top left of the main one.
+    func arenaWindow() -> [String] {
+        if window.styleMask.contains(.fullScreen) { return ["--fullscreen"] }
+        let scale = NSScreen.screens.map(\.backingScaleFactor).max() ?? 1
+        let area = window.contentRect(forFrameRect: window.frame)
+        let top = (NSScreen.screens.first?.frame.maxY ?? 0) - area.maxY
+        return ["--position", "\(Int(area.minX*scale)),\(Int(top*scale))",
+                "--resolution", "\(Int(area.width*scale))x\(Int(area.height*scale))"]
+    }
+
+    // Hide this window and its Dock icon once the arena has its own, so that something is always on screen.
+    func swapWhenArenaIsUp(_ game: Process, _ tries: Int) {
+        guard arena === game else { return }
+        let up = NSRunningApplication(processIdentifier: game.processIdentifier)?.isFinishedLaunching == true
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        let shown = windows.contains { $0[kCGWindowOwnerPID as String] as? Int32 == game.processIdentifier
+            && $0[kCGWindowLayer as String] as? Int == 0 }
+        if (up && shown) || tries > 100 {
+            hideHome(game, 0)
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now()+0.1) { self.swapWhenArenaIsUp(game, tries+1) }
+    }
+
+    // A full-screen window has to leave its space first. macOS ignores the request while the window is still animating.
+    func hideHome(_ game: Process, _ tries: Int) {
+        guard arena === game else { return }
+        if window.styleMask.contains(.fullScreen) && tries < 50 {
+            if tries % 10 == 0 { window.toggleFullScreen(nil) }
+            DispatchQueue.main.asyncAfter(deadline: .now()+0.2) { self.hideHome(game, tries+1) }
+            return
+        }
+        window.orderOut(nil)
+        NSApp.setActivationPolicy(.accessory)
+        showArena()
+    }
+
+    func showArena() {
+        guard let game = arena else { return }
+        NSRunningApplication(processIdentifier: game.processIdentifier)?.activate(options: [.activateIgnoringOtherApps])
+    }
+
+    // A normal end (Command-Q or the closed window) ends the whole app. After a crash the player lands on the home page.
+    func arenaEnded(_ game: Process) {
+        guard arena === game else { return }
+        arena = nil
+        if game.terminationReason == .exit && game.terminationStatus == 0 { NSApp.terminate(nil); return }
+        NSApp.setActivationPolicy(.regular)
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(page)
+        NSApp.activate(ignoringOtherApps: true)
+        if wasFullScreen && !window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
+        playLocal()
+        if game.terminationReason != .exit || game.terminationStatus != homeExit {
+            let alert = NSAlert()
+            alert.messageText = "对战竞技场意外关闭"
+            alert.informativeText = "对战存档仍在，可以重新打开。"
+            alert.beginSheetModal(for: window)
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        showArena()
+        return arena == nil
     }
 
     @objc func playCouch() {
+        guard arena == nil else { return }
         guard ready, server.isRunning else { localFailure(); return }
         let couch = local.appendingPathComponent("couch.html")
         window.title = "潮汐镇 · 本地双人"
@@ -138,19 +238,27 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
     }
 
     @objc func playOnline() {
+        guard arena == nil else { return }
         window.title = "潮汐镇 · 线上冒险"
         page.load(URLRequest(url: home))
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        if let game = arena, game.isRunning {
+            arena = nil
+            game.terminate()
+        }
         if server.isRunning {
             server.terminate()
             server.waitUntilExit()
         }
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-    @objc func reloadPage() { page.load(URLRequest(url: page.url ?? home, cachePolicy: .reloadIgnoringLocalCacheData)) }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { arena == nil }
+    @objc func reloadPage() {
+        guard arena == nil else { return }
+        page.load(URLRequest(url: page.url ?? home, cachePolicy: .reloadIgnoringLocalCacheData))
+    }
     @objc func openBrowser() { NSWorkspace.shared.open(home) }
 
     // The page itself can switch between single player and couch mode, so the title follows its URL.
@@ -162,7 +270,7 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { decisionHandler(.cancel); return }
-        if action.targetFrame?.isMainFrame == false ||
+        if action.targetFrame?.isMainFrame == false || url.absoluteString == "about:blank" ||
             (ready && server.isRunning && url.scheme == local.scheme && url.host == local.host && url.port == local.port) ||
             (url.scheme == home.scheme && url.host == home.host && url.port == home.port && url.path.hasPrefix(home.path)) {
             decisionHandler(.allow)

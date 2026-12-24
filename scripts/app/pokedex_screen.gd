@@ -99,6 +99,7 @@ func _ready() -> void:
 	for side in ["margin_top", "margin_bottom"]:
 		margin.add_theme_constant_override(side, 18)
 	add_child(margin)
+	UiStyle.center_content(self, margin)
 	var col := UiStyle.make_vbox(10)
 	margin.add_child(col)
 	title_label = UiStyle.make_label("", 40)
@@ -138,6 +139,7 @@ func _ready() -> void:
 	grid.add_theme_constant_override("h_separation", 20)
 	grid.add_theme_constant_override("v_separation", 22)
 	center.add_child(grid)
+	UiStyle.fit_columns(self, scroll, grid, CELL_SIZE.x, COLUMNS)
 	touch = TouchList.attach(scroll)
 	if _picker_side.is_empty():
 		for f in model.content.forms:
@@ -460,6 +462,7 @@ func open_detail(fid: String, with_sound: bool = true) -> void:
 	for side in ["margin_top", "margin_bottom"]:
 		margin.add_theme_constant_override(side, 36)
 	overlay.add_child(margin)
+	UiStyle.center_content(overlay, margin, 24, 1100.0)
 	var panel := UiStyle.make_panel()
 	margin.add_child(panel)
 	var outer := UiStyle.make_vbox(12)

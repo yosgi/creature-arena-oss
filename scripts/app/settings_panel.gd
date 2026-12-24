@@ -122,6 +122,7 @@ func _ready() -> void:
 	music_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	music_row.add_child(music_label)
 	music_value_label = UiStyle.make_label("", 28, UiStyle.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	music_value_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	music_row.add_child(music_value_label)
 	music_slider = HSlider.new()
 	music_slider.min_value = 0
@@ -277,6 +278,15 @@ func _copy_log() -> void:
 
 func _on_log_copy_finished(ok: bool) -> void:
 	log_status.text = Loc.t("settings.log_copied" if ok else "settings.log_copy_failed")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and is_visible_in_tree():
+		get_viewport().set_input_as_handled()
+		if log_overlay.visible:
+			log_overlay.visible = false
+		else:
+			close()
 
 
 func close() -> void:

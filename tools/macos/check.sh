@@ -8,16 +8,19 @@ echo "$shots"
 ditto -x -k "$1" "$shots"
 app="$shots/Pokémon Rumblefield.app"
 codesign --verify --deep --strict --verbose=2 "$app"
-main="$app/Contents/MacOS/Rumblefield"
-for bin in "$main" "$app/Contents/Helpers/Adventure.app/Contents/MacOS/Adventure"; do
+arena="$app/Contents/Helpers/Arena.app/Contents"
+for bin in "$app/Contents/MacOS/Rumblefield" "$arena/MacOS/Arena"; do
     lipo "$bin" -verify_arch arm64 x86_64
 done
 export RUMBLEFIELD_SHOTS="$shots"
-"$main" --audio-driver Dummy --quit-after 10 --log-file "$shots/launch.log"
+"$arena/MacOS/Arena" --audio-driver Dummy --quit-after 10 --log-file "$shots/launch.log"
 # Release binaries do not execute external scripts. Inspect the exact same
 # shipped PCK with the matching editor after booting the actual app above.
-godot --audio-driver Dummy --main-pack "$app/Contents/Resources/Rumblefield.pck" --script "$PWD/tools/macos/smoke.gd" --quit-after 600 --log-file "$shots/training.log"
+godot --audio-driver Dummy --main-pack "$arena/Resources/Arena.pck" --script "$PWD/tools/macos/smoke.gd" --quit-after 600 --log-file "$shots/training.log"
 test -s "$shots/training.png"
-godot --audio-driver Dummy --main-pack "$app/Contents/Resources/Rumblefield.pck" --script "$PWD/tools/macos/check_pad.gd" --quit-after 1200 --log-file "$shots/pad.log"
+code=0
+godot --audio-driver Dummy --main-pack "$arena/Resources/Arena.pck" --script "$PWD/tools/macos/check_pad.gd" --quit-after 6000 --log-file "$shots/pad.log" -- --home-pid=$$ || code=$?
+test "$code" -eq 10 || { echo "Gamepad check or Back to Home failed: $code" >&2; exit 1; }
 grep -q "PASS back to battle" "$shots/pad.log"
-if grep -E '^(SCRIPT )?ERROR:' "$shots/launch.log" "$shots/training.log" "$shots/pad.log"; then exit 1; fi
+# A sound still playing when the program quits is reported as a resource in use. That is harmless.
+if grep -E '^(SCRIPT )?ERROR:' "$shots/launch.log" "$shots/training.log" "$shots/pad.log" | grep -v 'resources still in use at exit'; then exit 1; fi

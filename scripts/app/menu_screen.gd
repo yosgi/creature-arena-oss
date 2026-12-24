@@ -29,6 +29,7 @@ signal resume_requested()
 signal eggs_requested()
 signal saves_requested()
 signal settings_requested()
+signal home_requested()
 signal ui_sound(ui_id: String)
 
 const WebBridge := preload("res://scripts/app/web_bridge.gd")
@@ -83,7 +84,6 @@ func _ready() -> void:
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(center)
 	var col := UiStyle.make_vbox(16)
-	col.custom_minimum_size.x = UiStyle.CONTENT_WIDTH
 	center.add_child(col)
 	title_label = UiStyle.make_label("", 64, UiStyle.WHITE)
 	col.add_child(title_label)
@@ -100,47 +100,47 @@ func _ready() -> void:
 		developer_label = UiStyle.make_label(Loc.t("menu.developer_mode"), 24, UiStyle.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		developer_label.name = "DeveloperMode"
 		col.add_child(developer_label)
-	solo_button = _entry(col, "SoloPractice", "menu.solo", "menu.solo.hint", UiStyle.PLAYER_ACCENT)
+	# Battles on the left and everything else on the right, or one below the other on a phone.
+	var halves := UiStyle.make_halves(self, 16)
+	col.add_child(halves)
+	var play := UiStyle.make_vbox(16)
+	var more := UiStyle.make_vbox(16)
+	for half in [play, more]:
+		half.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		halves.add_child(half)
+	UiStyle.fit_column(self, center, col, 1240.0)
+	solo_button = _entry(play, "SoloPractice", "menu.solo", "menu.solo.hint", UiStyle.PLAYER_ACCENT)
 	solo_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		solo_requested.emit())
 	# The web build opens the story through WebBridge's origin: in the same tab on this site, or in a new tab from itch.io, whose
-	# package does not contain it. The Mac app opens it in its own WebKit window.
-	if OS.has_feature("web") or OS.has_feature("rumblefield_mac"):
-		var story_button := _entry(col, "StoryAdventure", "menu.story", "menu.story.hint", UiStyle.GOLD)
+	# package does not contain it. The Mac app starts on the story's title page, so there it leads back.
+	if OS.has_feature("web"):
+		var story_button := _entry(play, "StoryAdventure", "menu.story", "menu.story.hint", UiStyle.GOLD)
 		story_button.pressed.connect(func() -> void:
 			ui_sound.emit("ui_click")
-			if OS.has_feature("rumblefield_mac"):
-				var contents := OS.get_executable_path().get_base_dir().get_base_dir()
-				var helper := contents.path_join("Helpers/Adventure.app")
-				if not FileAccess.file_exists(helper.path_join("Contents/MacOS/Adventure")) or OS.create_process("/usr/bin/open", [helper]) < 0:
-					OS.shell_open(AppSettings.configured_site_url() + "/prologue/")
-				return
 			JavaScriptBridge.eval(story_url_script(WebBridge.new().get_origin()), true))
-	if OS.has_feature("rumblefield_mac"):
-		var contents := OS.get_executable_path().get_base_dir().get_base_dir()
-		var helper := contents.path_join("Helpers/Adventure.app")
-		if DirAccess.dir_exists_absolute(helper.path_join("Contents/Resources/embedded")):
-			var couch_button := _entry(col, "LocalCoop", "menu.local_coop", "menu.local_coop.hint", UiStyle.PLAYER_ACCENT)
-			couch_button.pressed.connect(func() -> void:
-				ui_sound.emit("ui_click")
-				OS.create_process("/usr/bin/open", ["-a", helper, "rumblefield-adventure://local/couch"]))
-	var training_button := _entry(col, "Training", "menu.training", "menu.training.hint", UiStyle.GREEN)
+	elif OS.has_feature("rumblefield_mac"):
+		var home_button := _entry(more, "BackHome", "menu.home", "menu.home.hint", UiStyle.GOLD)
+		home_button.pressed.connect(func() -> void:
+			ui_sound.emit("ui_click")
+			home_requested.emit())
+	var training_button := _entry(play, "Training", "menu.training", "menu.training.hint", UiStyle.GREEN)
 	training_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		training_requested.emit())
-	friend_button = _entry(col, "PlayWithAFriend", "menu.friend", "menu.friend.hint", UiStyle.RIVAL_ACCENT)
+	friend_button = _entry(play, "PlayWithAFriend", "menu.friend", "menu.friend.hint", UiStyle.RIVAL_ACCENT)
 	friend_button.visible = not developer_mode
 	friend_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		friend_requested.emit())
-	resume_button = _entry(col, "ResumeRoom", "menu.resume", "menu.resume.hint", UiStyle.LINK_ACCENT)
+	resume_button = _entry(play, "ResumeRoom", "menu.resume", "menu.resume.hint", UiStyle.LINK_ACCENT)
 	resume_button.visible = false
 	resume_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		resume_requested.emit())
 	var links := UiStyle.make_hbox(12)
-	col.add_child(links)
+	more.add_child(links)
 	eggs_button = UiStyle.make_button("", UiStyle.GOLD, 30, 96)
 	eggs_button.name = "Eggs"
 	eggs_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -161,7 +161,7 @@ func _ready() -> void:
 		pokedex_requested.emit())
 	links.add_child(pokedex_button)
 	var save_row := UiStyle.make_hbox(12)
-	col.add_child(save_row)
+	more.add_child(save_row)
 	saves_button = UiStyle.make_button("", UiStyle.LINK_ACCENT, 30, 96)
 	saves_button.name = "SaveManagement"
 	saves_button.visible = not developer_mode
@@ -184,9 +184,9 @@ func _ready() -> void:
 	coop_notice_label = UiStyle.make_label("", 26, UiStyle.GOLD)
 	coop_notice_label.name = "CoopNotice"
 	coop_notice_label.visible = false
-	col.add_child(coop_notice_label)
+	more.add_child(coop_notice_label)
 	var help_row := UiStyle.make_hbox(12)
-	col.add_child(help_row)
+	more.add_child(help_row)
 	guide_button = UiStyle.make_button("", UiStyle.GOLD, 30, 80.0)
 	guide_button.name = "HowToPlay"
 	guide_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -249,7 +249,7 @@ func _fit_guide() -> void:
 	if guide_panel == null:
 		return
 	var area := guide_overlay.size
-	guide_panel.size = Vector2(minf(620.0, area.x - 40.0), minf(700.0, area.y - 80.0))
+	guide_panel.size = Vector2(minf(900.0 if UiStyle.is_wide(area) else 620.0, area.x - 40.0), minf(700.0, area.y - 80.0))
 	guide_panel.position = (area - guide_panel.size) * 0.5
 
 

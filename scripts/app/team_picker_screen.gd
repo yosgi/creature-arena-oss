@@ -115,6 +115,7 @@ func _ready() -> void:
 	for side in ["margin_top", "margin_bottom"]:
 		margin.add_theme_constant_override(side, 18)
 	add_child(margin)
+	UiStyle.center_content(self, margin)
 	var col := UiStyle.make_vbox(12)
 	margin.add_child(col)
 	title_label = UiStyle.make_label("", 44)
@@ -158,6 +159,7 @@ func _ready() -> void:
 	grid.add_theme_constant_override("h_separation", 18)
 	grid.add_theme_constant_override("v_separation", 20)
 	scroll.add_child(grid)
+	UiStyle.fit_columns(self, scroll, grid, 340.0, 2)
 	for form in entries:
 		var f: Dictionary = form
 		var id: String = str(f["family_id"])
@@ -662,6 +664,7 @@ func _open_detail(family_id: String, with_sound: bool = true) -> void:
 	margin.add_theme_constant_override("margin_top", 36)
 	margin.add_theme_constant_override("margin_bottom", 36)
 	overlay.add_child(margin)
+	UiStyle.center_content(overlay, margin, 24, 1100.0)
 	var panel := UiStyle.make_panel()
 	margin.add_child(panel)
 	var outer := UiStyle.make_vbox(12)

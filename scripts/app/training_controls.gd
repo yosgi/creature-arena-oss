@@ -44,19 +44,30 @@ func _ready() -> void:
 	field.mouse_filter = MOUSE_FILTER_IGNORE
 	field.size_flags_vertical = SIZE_EXPAND_FILL
 	field.resized.connect(_emit_field.call_deferred)
-	column.add_child(field)
-
+	field.size_flags_horizontal = SIZE_EXPAND_FILL
+	# The buttons are below the arena on a phone and beside it in a wide window.
+	var halves := UiStyle.make_halves(self, 0)
+	halves.size_flags_vertical = SIZE_EXPAND_FILL
+	column.add_child(halves)
+	halves.add_child(field)
 	var footer := UiStyle.make_panel()
-	column.add_child(footer)
+	halves.add_child(footer)
 	var rows := UiStyle.make_vbox(10)
 	footer.add_child(rows)
-	var fighters := UiStyle.make_hbox(10)
+	var fighters := _row()
 	rows.add_child(fighters)
 	player_button = _button(fighters, "ChoosePlayer", UiStyle.PLAYER_ACCENT, func(): _open_picker("player"))
 	opponent_button = _button(fighters, "ChooseOpponent", UiStyle.RIVAL_ACCENT, func(): _open_picker("opponent"))
-	var actions := UiStyle.make_hbox(10)
+	var actions := _row()
 	rows.add_child(actions)
 	behavior_button = _button(actions, "OpponentBehavior", UiStyle.RIVAL_ACCENT, session.cycle_opponent_mode)
+	var fit := func() -> void:
+		var wide := UiStyle.is_wide(size)
+		footer.custom_minimum_size.x = 440.0 if wide else 0.0
+		fighters.vertical = wide
+		actions.vertical = wide
+	resized.connect(fit)
+	fit.call()
 	ultimate_button = _button(actions, "TrainingUltimate", UiStyle.GOLD, session.cast_ultimate)
 	back_button = _button(actions, "TrainingBack", UiStyle.DIM, session.leave)
 	refresh()
@@ -66,8 +77,15 @@ func _process(_delta: float) -> void:
 	ultimate_button.disabled = not session.can_cast_ultimate()
 
 
+func _row() -> BoxContainer:
+	var row := BoxContainer.new()
+	row.mouse_filter = MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 10)
+	return row
+
+
 func field_rect() -> Rect2:
-	return field.get_rect()
+	return Rect2(field.global_position - global_position, field.size)
 
 
 func _emit_field() -> void:
