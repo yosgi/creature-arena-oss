@@ -85,7 +85,7 @@ def row_of(n):
     return [(k, 0) for k in range(n)]
 
 
-SIZE = dict(tide_lab=2, tide_photo=2, tide_tackle=2, tide_bakery=2, tide_light=1)
+SIZE = dict(gym_tide=2, tide_lab=2, tide_photo=2, tide_tackle=2, tide_bakery=2, tide_light=1)
 SOLID = {
     'tide_home': [(x, y) for y in (-2, -1, 0) for x in range(-2, 3)],
     'tt_lamp': row_of(1), 'tt_stack': row_of(2), 'tt_nets': row_of(3), 'tt_line': row_of(3),

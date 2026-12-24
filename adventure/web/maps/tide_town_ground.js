@@ -140,7 +140,7 @@ function cliff(X, Y, cx, cy, map, own) {
   }
   // Turf on top with a rim of bare rock.
   const south = drop < 99 ? drop - 30 - cut : 99, rim = Math.min(side, west, south) + (wob - .5) * 9
-  if (rim > 9 && material(X, Y, map, own)[0] === 't') return slab(X, Y, TERRACE, 14, 22, 131, true)
+  if (rim > 9 && material(X, Y, map, own) === 't') return slab(X, Y, TERRACE, 14, 22, 131, true)
   if (rim > 9) return noise(86, X / 9, Y / 7) > .74 ? ROCK[hash3(X >> 1, Y >> 1, 87) < .3 ? 3 : 4] : grass(X, Y)
   if (rim > 7) return MOSS[1]
   const facet = noise(89, (X + Y * .5) / 9, (Y - X * .3) / 7)
@@ -198,28 +198,38 @@ function bridge(X, Y, cx, cy, map) {
 // Walls, water and stairs count as whatever is beside them.
 // What is true for the whole cell is looked up once: nothing but its own material around it, and how much
 // sand lies near.
-const cell = { alone: false, sand: 0 }
+const cell = { alone: false, plain: false, sand: 0 }
 function look(map, cx, cy, own) {
   cell.alone = PAVED.includes(own)
   cell.sand = 0
+  cell.plain = '.,~'.includes(own)   // open grass and open sea keep the terrain of terrain.js
   for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
     const k = at(map, cx + i, cy + j)
     if (k === 's') cell.sand++
+    if (Math.abs(i) < 2 && Math.abs(j) < 2 && !'.,~T+R'.includes(k)) cell.plain = false
     if (Math.abs(i) < 2 && Math.abs(j) < 2 && k !== own && ('.,TR'.includes(k) || PAVED.includes(k) || k === 'K')) cell.alone = false
   }
 }
+const kinds = ['', '', '', ''], weight = [0, 0, 0, 0]
 function material(X, Y, map, own) {
-  if (cell.alone) return [own]
-  const u = X / T - .5, v = Y / T - .5, i = Math.floor(u), j = Math.floor(v), ease = f => f * f * (3 - 2 * f), fx = ease(u - i), fy = ease(v - j)
-  const sum = {}
-  let best = own, most = -1
-  for (const [a, b, w] of [[i, j, (1 - fx) * (1 - fy)], [i + 1, j, fx * (1 - fy)], [i, j + 1, (1 - fx) * fy], [i + 1, j + 1, fx * fy]]) {
-    let k = at(map, a, b)
-    if (!PAVED.includes(k)) k = '.,TR'.includes(k) || k === 'K' && 'tK'.includes(own) ? '.' : own
-    sum[k] = (sum[k] || 0) + w
+  if (cell.alone) return own
+  const u = X / T - .5, v = Y / T - .5, i = Math.floor(u), j = Math.floor(v)
+  for (let n = 0; n < 4; n++) {
+    const k = at(map, i + (n & 1), j + (n >> 1))
+    kinds[n] = PAVED.includes(k) ? k : '.,TR'.includes(k) || k === 'K' && 'tK'.includes(own) ? '.' : own
   }
-  for (const k in sum) { const w = sum[k] + (noise(100 + k.charCodeAt(0), X / 7, Y / 7) - .5) * .5; if (w > most) { most = w; best = k } }
-  return [best]
+  if (kinds[0] === kinds[1] && kinds[0] === kinds[2] && kinds[0] === kinds[3]) return kinds[0]
+  const fx = (u - i) * (u - i) * (3 - 2 * (u - i)), fy = (v - j) * (v - j) * (3 - 2 * (v - j))
+  weight[0] = (1 - fx) * (1 - fy); weight[1] = fx * (1 - fy); weight[2] = (1 - fx) * fy; weight[3] = fx * fy
+  let best = own, most = -1
+  for (let n = 0; n < 4; n++) {
+    const k = kinds[n], first = kinds.indexOf(k)
+    if (first < n) continue
+    let w = (noise(100 + k.charCodeAt(0), X / 7, Y / 7) - .5) * .5
+    for (let m = n; m < 4; m++) if (kinds[m] === k) w += weight[m]
+    if (w > most) { most = w; best = k }
+  }
+  return best
 }
 function pixel(X, Y, cx, cy, map, own) {
   if (own === 'S') return stairs(X, Y, cx, cy, map)
@@ -229,7 +239,7 @@ function pixel(X, Y, cx, cy, map, own) {
   if (own === '~') return brink(X, Y, cx, cy, map) || shore(X, Y, cx, cy, map)
   if (own === 'v' || own === 'V') return stream(X, Y, cx, cy, map, own)
   if (own === 'B') return bridge(X, Y, cx, cy, map)
-  let [k] = material(X, Y, map, own)
+  let k = material(X, Y, map, own)
   if (own === 'p') k = 'p'
   else if (k === 'p') k = own
   if (k === '.' || k === ',') return PAVED.includes(own) ? grass(X, Y) : null
@@ -278,6 +288,7 @@ export function tideGround({ data, w, h }, x0, y0, map) {
     const own = at(map, cx, cy)
     if ('T+R'.includes(own)) continue
     look(map, cx, cy, own)
+    if (cell.plain) continue
     const square = own === 'c' && Math.abs(cx * T + 12 - 780) < 84 && Math.abs(cy * T + 12 - 588) < 74
     for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
       const X = cx * T + i, Y = cy * T + j, p = pixel(X, Y, cx, cy, map, own)
