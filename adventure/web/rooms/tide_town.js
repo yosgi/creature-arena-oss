@@ -123,8 +123,8 @@ range(9, n => p.set(172 + n * 2, 50 - (n % 4 === 1 || n % 4 === 2 ? 1 : 0), K(CR
       { kind: 'tank', x: 47, y: 119, of: 0, o: { w: 42, h: 24, hex: '#5a7f86', water: '#6fc0c8' } },
       { kind: 'shelf', x: 229, y: 119, of: 1, o: { w: 62, h: 46, rows: ['glass', 'glass', 'books'], per: 5, hex: '#8fa89c', back: '#4f6a6c' } },
       { kind: 'table', x: 229, y: 191, of: 2, o: { w: 66, h: 15, deep: 15, hex: '#c9b48c', on: microscope, key: 'microscope' } },
-      { kind: 'counter', x: 72, y: 167, of: 3, o: { w: 96, h: 18, hex: '#c9b48c', front: '#6fa69a', glass: [5, 52], fill: 'balls' } },
-      { kind: notebook, x: 109, y: 168, up: 21, o: { size: [28, 20, 14, 16] } },
+      { kind: 'counter', x: 84, y: 167, of: 3, o: { w: 120, h: 18, hex: '#c9b48c', front: '#6fa69a', glass: [5, 52], fill: 'balls' } },
+      { kind: notebook, x: 131, y: 168, up: 21, o: { size: [28, 20, 14, 16] } },
       { kind: telescope, x: 144, y: 94, of: 4, o: { size: [70, 90, 32, 82] } },
       { kind: 'planter', x: 324, y: 119, of: 5, o: { w: 66, hex: '#a8784a', plants: [['#5fa35a', '#f2f0e0'], ['#7fae4c', '#e58fa8'], ['#4f8f6a', GOLD]] } },
       { kind: 'plant', x: 352, y: 190, o: { h: 26, pot: '#c9775a' } }, { kind: 'plant', x: 292, y: 191, o: { h: 15, pot: '#6fa69a', leaf: '#7fae4c', flower: '#b79cf0' } },
@@ -139,7 +139,7 @@ range(9, n => p.set(172 + n * 2, 50 - (n % 4 === 1 || n % 4 === 2 ? 1 : 0), K(CR
       p.fill(22, 41, 25, 22, '#cf9a3f', 3); p.fill(22, 41, 25, 1, '#cf9a3f', 5); p.fill(24, 43, 21, 18, CREAM, 5); p.ball(34, 52, 6, 5, '#f2d86a'); p.ball(30, 48, 3, 2.4, '#fff4cc'); p.ball(36, 48, 3, 2.4, '#fff4cc'); p.ball(29, 53, 3, 3, '#5b6fa8'); p.fill(32, 57, 1, 3, DARK, 2); p.fill(37, 57, 1, 3, DARK, 2)
       // Wind and sheep: the chart of the coast, and a dial for the weather outside.
       { board(p, 196, 41, 34, 24, '#f3ead0', { v: 4, step: 40 }); range(4, n => p.line(199, 46 + n * 4, 226, 44 + n * 4 + n % 2 * 3, n % 2 ? BLUE : '#6fa69a', 3)); p.fill(195, 40, 36, 1, DARK, 2); p.fill(195, 65, 36, 1, DARK, 1) }
-      roundel(p, 144, 160)
+      roundel(p, 184, 158)
     },
     lamps: [{ x: 76, y: 150, r: 110 }, { x: 214, y: 146, r: 110 }, { x: 324, y: 130, r: 70, color: [214, 246, 190], power: .7 }],
     live(E) { swim(E, 28, 66, 81, 103, 119, { n: 3, of: 0 }); star(E, 124, 13, 40, 40); if (E.S.night < .5) flutter(E, 324, 82, E.since(5) < 6 ? 5 : 2) },
@@ -345,7 +345,7 @@ function albums(p) { const f = (x, hex, sky) => { p.fill(x, -16, 13, 16, hex, 4)
 function softbox(p, { flip } = {}) { const s = flip ? -1 : 1; for (const a of [-7, 7, 0]) p.line(0, -10, a, 0, IRON, 2, 2); p.fill(-1, -48, 2, 40, IRON, 3); for (let y = -16; y <= 16; y++) for (let x = -11; x <= 11; x++) { const d = Math.hypot(x / 11, y / 16); if (d <= 1) p.set(x + s * 2, -54 + y, K(d > .85 ? '#8a6078' : '#fff3d8')[d > .85 ? 2 : (x * s > 2 ? 5 : 4)]) } p.edge().shadow(0, 0, 11, 3) }
 function photo(p, x, y, n) { const w = 11; p.fill(x - 1, y - 1, w + 2, 15, n % 2 ? GOLD : '#7a5468', 3); p.fill(x, y, w, 13, ['#a9d4e0', '#f0c08a', '#c8b8e0', '#bfd8a0', '#e8b8b0'][n], 4); p.fill(x, y + 8, w, 5, ['#4f93b0', '#c9705a', '#6b5a92', '#6fa04f', '#8a6078'][n], 3); p.ball(x + 5, y + 7, 2.4, 3.4, [CREAM, GOLD, CREAM, RED, GOLD][n]); p.fill(x - 1, y + 14, w + 2, 1, DARK, 1) }
 // The frame behind the painted cloth, with the cord that changes it.
-function cloth(p) { p.fill(-52, -56, 104, 56, '#4a3a52', 2); for (const x of [-56, 53]) p.post(x, -62, 4, 62, WOOD, 0); p.line(-59, -58, -59, -22, RED, 4); p.ball(-59, -20, 2, 3, GOLD); p.edge().shadow(0, 0, 58, 3) }
+function cloth(p) { p.fill(-52, -56, 104, 53, '#4a3a52', 2); for (const x of [-56, 53]) p.post(x, -62, 4, 62, WOOD, 0); p.line(-59, -58, -59, -22, RED, 4); p.ball(-59, -20, 2, 3, GOLD); p.edge().shadow(0, 0, 58, 3) }
 // The painted cloth: the sea, a meadow, a sky of stars. It rolls up and another comes down.
 const SCENES = [
   (x, y) => x > 26 && x < 40 && y > 8 && y < 27 && (x < 33 ? x - 26 > (27 - y) * .38 : 39 - x > (27 - y) * .3) ? K(x < 33 ? '#fff6de' : '#e8d8b8')[x === 33 ? 1 : 4] : y > 27 && y < 31 && Math.abs(x - 33) < 9 - (y - 27) ? K('#c9503f')[y < 29 ? 4 : 2] : y < 22 ? K('#a9dcea')[(x - 78) ** 2 + (y - 12) ** 2 < 40 ? 5 : y > 17 ? 5 : 4] : y < 40 ? K('#4f9fbc')[hash3(x >> 2, y, 3) > .8 ? 5 : 3] : K('#ecd9a8')[hash3(x, y, 3) < .1 ? 3 : 4],
@@ -356,7 +356,7 @@ function backdrop(E, x, y) {
   const n = E.count(3), age = E.since(3), q = age < .5 ? 1 - age / .5 : age < 1.1 ? (age - .5) / .6 : 1, scene = (age < .5 ? Math.max(0, n - 1) : n) % 3
   const picture = E.image('backdrop' + scene, () => { const p = new E.Pix(116, 60, 58, 56); for (let j = 0; j < 52; j++) for (let i = 0; i < 104; i++) { const c = SCENES[scene](i, j), k = (i + 200) % 26 < 2 ? .94 : 1; p.set(i - 52, j - 52, c.map(v => v * k)) } p.edge(); return p })
   const roll = E.image('roll', () => { const p = new E.Pix(124, 16, 62, 8); p.plank(-56, -4, 112, 7, CREAM, 4); p.fill(-56, 2, 112, 1, CREAM, 1); for (const s of [-59, 56]) p.ball(s + 1, -1, 3, 4, GOLD); return p.edge() })
-  E.put(y + .1, () => { const h = Math.max(2, Math.round(52 * q)); E.c.drawImage(picture.canvas, 0, 56 - h, 116, h + 1, x - 58, y - 60, 116, h + 1); E.rect(x - 53, y - 61 + h, 106, 2, '#6b4a3a'); E.at(roll, x, y - 61) })
+  E.put(y + .1, () => { const h = Math.max(2, Math.round(52 * q)); E.c.drawImage(picture.canvas, 0, 56 - h, 116, h + 1, x - 58, y - 56, 116, h + 1); E.rect(x - 53, y - 57 + h, 106, 2, '#6b4a3a'); E.at(roll, x, y - 61) })
 }
 // The flash of the camera, and a fresh print that floats up.
 function flash(E, x, y) {

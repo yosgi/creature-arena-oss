@@ -46,7 +46,7 @@ import {
 } from './world/regions.js'
 import { prop } from './world/props.js'
 import { side, chunkStep, bakery, askChunk, prefetch, wakeBakery } from './world/terrain_chunks.js'
-import { show, warm } from './world/region_picture.js'
+import { show, warm, roomAhead } from './world/region_picture.js'
 import { splitCamera, halfPlane, clipTo } from './world/camera.js'
 import {
   frames, companions, smooth, escortLook, escortDrawn, trailCompanion
@@ -515,7 +515,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   for (const [i,j,k] of map.buildings) if(k==='school') school.building(art,c,objects,i,j,s.scene.trip,view,pos,t)
     else if(k!=='bay_hut' && Math.abs(i*tile-x-w/2)<w/2+110 && Math.abs(j*tile-y-h/2)<h/2+(TALL[k]||detail.house(k)?210:140)) add(i,j,k)
   if (indoor) {
-    const home=index.regionIds?.[region], townHouse=R.room ? rooms.draw(art,c,objects,{id:R.room,map,scene:s.scene,env,t,people:pos.filter((_,i)=>s.players[i].region===region)}) : drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
+    const home=index.regionIds?.[region], townHouse=R.room ? rooms.draw(art,c,objects,{id:R.room,map,scene:s.scene,env,t,people:pos.filter((_,i)=>s.players[i].region===region),others:[...s.scene.people||[],...(s.scene.keeper?[s.scene.keeper]:[])].map(q=>[q[3]*24+12,q[4]*24+12])}) : drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
     weather.panes(c,windowPanes(region-index.zones.length,index.regionIds?.[region],map.gym||map.hall||townHouse),env)
     if(!map.plan && !townHouse) workshop(art,map.furniture,t)
     if(!map.gym && !map.plan && !map.hall && !townHouse) {
@@ -538,6 +538,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     for(const [i,g] of map.gates.entries()) if(g.ferry&&shown(i)) ferryBoat(art,g,t)
     for(const i of s.scene.roadworks||[]) roadworks(c,objects,map.gates[i],t)
   }
+  if(!indoor) roomAhead(map,pos[me],s.scene.minutes,env)
   // The names over doors and at exits, and the marker on the way to the goal.
   boards.draw(art,c,objects,{map,region,view,t,goal:s.scene.goal,nameOf:z=>index.zones[z]||index.rooms[z-index.zones.length]||'',
     people:pos.filter((p,i)=>p&&s.players[i].region===region),big:document.documentElement.classList.contains('big-text'),
@@ -747,7 +748,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // fx.lighting draws dusk, night and warm light (windows, lamps, lighthouse, the players'
   // lanterns); life.light only the lighthouse beam and fireflies.
   const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:46,color:'#fff8a3'}))
-  if(R.room) rooms.lighting(c,R.room)
+  if(R.room) rooms.lighting(c,R.room,[...lamps,...egg.lights(s)])
   else fx.lighting(c,view,{minutes:s.scene.minutes,rain:env.wet,indoor,t,sky:dusk.sky,
     lights:[...R.lights,...lamps,...north.lights(s.scene.trip),...bay.lights(bayNow),...egg.lights(s),...town.lights(R,s.scene.trip,view,t),...(indoor?[]:mounts.lights(s,region,pos,t))]})
   if(map.village)valley.glows(art,c,s.scene.trip,map,view,dusk.k,t)

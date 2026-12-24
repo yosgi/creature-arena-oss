@@ -82,13 +82,13 @@ export const ROOMS = {
       { kind: 'hearth', x: 204, y: 95, of: 3, o: { w: 62, pipe: 84, hex: '#a39482', on: cups, key: 'cups' } },
       { kind: armchair, x: 36, y: 190, of: 4, o: { size: [46, 50, 23, 42] } },
       { kind: 'rug', x: 126, y: 162, flat: true, o: { w: 86, h: 42, hex: '#5f7f9c', trim: '#efe2c8', round: true } },
-      { kind: 'hanging', x: 70, y: 184, up: 112, o: { hex: '#b4583f' } },
+      { kind: 'hanging', x: 165, y: 184, up: 106, o: { hex: '#b4583f' } },
     ],
     decor(p) {
       p.plank(105, 56, 54, 3, DARK, 4)
       range(5, n => { const x = 110 + n * 11, hue = [RED, BLUE, RED, '#7a5a92', BLUE][n]; p.poly([[x - 3, 40], [x + 3, 40], [x + 2, 47], [x - 2, 47]], hue, 4); p.ball(x, 49, 3.6, 3.6, n === 2 ? '#c8ced2' : GOLD); p.set(x, 49, K(n === 2 ? '#c8ced2' : GOLD)[1]) })
     },
-    lamps: [{ x: 84, y: 142, r: 122 }, { x: 204, y: 104, r: 112, color: [255, 172, 92], always: .5, flicker: true }],
+    lamps: [{ x: 140, y: 144, r: 122 }, { x: 204, y: 104, r: 112, color: [255, 172, 92], always: .5, flicker: true }],
     live(E) { fire(E, 204, 92, 28, 20, 95.2) },
   },
   // Cool stone on the working side, boards and a table on the family's side.

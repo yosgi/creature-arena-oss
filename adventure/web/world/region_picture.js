@@ -8,7 +8,7 @@ import { homeLights, homeRoom } from '../rooms/homes.js'
 import { townRoom } from '../town_rooms.js'
 import * as rooms from '../rooms/rooms.js'
 import { index, art, tile, look } from './catalog.js'
-import { live } from './regions.js'
+import { live, loadArea } from './regions.js'
 import { prop } from './props.js'
 import { bakery, idle, idleWork, buildWaterFx, foamStep } from './terrain_chunks.js'
 
@@ -37,6 +37,23 @@ export function show(R) {
     const live=indoor?[]:detail.forms(index.regionIds?.[z])
     if(live.length) art.loadWild(live).catch(()=>{})
   }
+}
+// While somebody walks towards a house whose room has a plan of its own, the room is painted a few
+// milliseconds per frame, so that nothing stalls when the door opens.
+const NEAR=130, plans=new Map()
+let asked=0
+export function roomAhead(map,[x,y],minutes,env) {
+  let door=null, least=NEAR
+  for(const g of map.gates) {
+    const d=Math.hypot(g.x*tile+12-x,g.y*tile+12-y)
+    if(d<least && rooms.ours(index.regionIds?.[g.to])) { least=d; door=g }
+  }
+  if(!door) return
+  const id=index.regionIds[door.to], data=plans.get(id)
+  if(data) return rooms.ahead(id,data,{minutes:minutes??720,wet:env.wet||0,snow:!!env.snow})
+  if(performance.now()-asked<1000) return  // offline, ask again a little later
+  asked=performance.now()
+  loadArea(door.to).then(got=>{ if(got.room) plans.set(id,{room:got.room}) }).catch(()=>{})
 }
 export function warm(R) {
   if(!R.model) return

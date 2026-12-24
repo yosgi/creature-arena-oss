@@ -192,7 +192,7 @@ class Life:
 
     def serving(self, n):
         """Whether this resident stands behind the counter of their own shop."""
-        return (n in GOODS and self.residents[n].z == n+OUTDOORS
+        return (n in GOODS and n < len(PEOPLE) and self.residents[n].z == n+OUTDOORS
                 and 'keeper' in OWN_ROOMS.get(REGION_IDS[n+OUTDOORS], {})
                 and self.post(n)[1:] == keeper_cell(n+OUTDOORS))
 
@@ -239,12 +239,14 @@ class Life:
             return
         self.ticket += 1
         keeper = self.keeper(n) if counter else None
+        # Whoever is behind their own counter serves; the box with the coins is for an empty shop.
+        owner = counter and self.serving(n)
         self.talk[i] = dict(id=self.ticket, n=n, counter=counter,
-                            name=keeper[0] if keeper else "自助柜台" if counter else PEOPLE[n][0],
+                            name=keeper[0] if keeper else "自助柜台" if counter and not owner else PEOPLE[n][0],
                             shop_name=shop.LABELS.get(n),
                             text=("「欢迎！今天的蜂蜜面包刚出炉。是给灯塔下的电龙买的吗？」" if n == 3
                                   and f.tide_story['active'] and f.tide_story['accepted']
-                                  else keeper[4] if keeper else "把零钱放进木盒里。" if counter
+                                  else keeper[4] if keeper else "把零钱放进木盒里。" if counter and not owner
                                   else RIBBON if n == 0 and not self.night(f.now)
                                   and Z('starfall_lake') not in f.story_regions()
                                   else PEOPLE[n][4+self.night(f.now)]),

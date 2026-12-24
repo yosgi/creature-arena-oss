@@ -60,17 +60,21 @@ export function outline(rows, spec = {}) {
   return { W, H, floor, top, foot, door, out: last, highAt }
 }
 
-export function paintShell(rows, spec) {
-  const plan = outline(rows, spec), { W, H, floor, top, foot, door, out, highAt } = plan
+// A generator, so that a room can be painted over many frames; paintShell does it all at once.
+export function* shellSteps(rows, spec) {
+  const plan = outline(rows, spec)
+  yield
+  const { W, H, floor, top, foot, door, out, highAt } = plan, pause = n => n % 16 === 15
   const p = new Pix(W, H, 0, 0), at = (x, y) => x >= 0 && y >= 0 && x < W && y < H ? y * W + x : -1
   const solid = (x, y) => { const n = at(x, y); return n >= 0 && (floor[n] || top[n]) }
   // The cut walls, seen from above: a band around everything, with a dark line on both sides.
   const cap = K(spec.cap || '#8a5a3c'), far = new Uint8Array(W * H).fill(99), disc = []
   for (let j = -CAP - 1; j <= CAP + 1; j++) for (let i = -CAP - 1; i <= CAP + 1; i++) { const d = Math.hypot(i, j); if (d <= CAP + .8) disc.push([i, j, Math.max(1, Math.round(d))]) }
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  for (let y = 0; y < H; y++) { if (pause(y)) yield; for (let x = 0; x < W; x++) {
     if (!solid(x, y) || solid(x - 1, y) && solid(x + 1, y) && solid(x, y - 1) && solid(x, y + 1)) continue
     for (const [i, j, d] of disc) { const n = at(x + i, y + j); if (n >= 0 && far[n] > d) far[n] = d }
-  }
+  } }
+  yield
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const n = y * W + x, d = far[n]
     if (d === 99 || floor[n] || top[n]) continue
@@ -78,7 +82,7 @@ export function paintShell(rows, spec) {
   }
   // Floor, darker along the walls.
   const F = spec.floor || { mat: 'boards', hex: '#b98355' }, lay = FLOORS[F.mat], base = K(F.hex)
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (floor[y * W + x]) {
+  for (let y = 0; y < H; y++) { if (pause(y)) yield; for (let x = 0; x < W; x++) if (floor[y * W + x]) {
     const other = spec.floors?.find(([a, b, c, d]) => x >= a && y >= b && x < c && y < d), sill = other && (x === other[0] || x === other[2] - 1 || y === other[1] || y === other[3] - 1)
     let v = other ? FLOORS[other[4].mat](x, y, other[4]) : lay(x, y, F), R = other ? K(other[4].hex) : base
     if (sill) { v = 1 }
@@ -89,10 +93,11 @@ export function paintShell(rows, spec) {
     const dim = Math.max((9 - up) / 6, (6 - left) / 7), grain = bayer(x & 3, y & 3)
     v -= Math.floor(dim + grain * .9)
     p.set(x, y, R[clamp(v, 0, 5)])
-  }
+  } }
   // Wall faces. u runs along the wall, so that boards and bricks bend with it.
   let u = 0, before = null
   for (let x = 0; x < W; x++) {
+    if (pause(x)) yield
     let here = null
     for (let y = 0; y < H; y++) if (floor[y * W + x] && y && !floor[(y - 1) * W + x]) { here = y; break }
     const bend = here != null && before != null ? here - before : 0
@@ -141,6 +146,8 @@ export function paintShell(rows, spec) {
   }
   return { ...plan, p }
 }
+export const drain = steps => { for (;;) { const q = steps.next(); if (q.done) return q.value } }
+export const paintShell = (rows, spec) => drain(shellSteps(rows, spec))
 const w0 = spec => spec.wall || {}
 
 // ---- Windows ----

@@ -119,6 +119,18 @@ class TownTest(unittest.TestCase):
         self.f.act(0, 'buy', [self.life.talk[0]['id'], 0])
         self.assertEqual(self.life.bags[0]['bread'], 1)
 
+    def test_the_owner_serves_in_the_evening(self):
+        self.f.solo = True
+        n = ROOM_POS['room.bakery']
+        self.f.act(0, 'rest', 20)
+        self.a.update(region=n+OUTDOORS, pos=center(7, 8))
+        self.use('counter')
+        panel = self.life.talk[0]
+        self.assertEqual((PEOPLE[n][0], PEOPLE[n][5]), (panel['name'], panel['text']))
+        self.assertTrue(panel['offers'])
+        self.f.act(0, 'buy', [panel['id'], 0])
+        self.assertLess(self.life.coins[0], 30)
+
     def test_supplies_and_limits(self):
         self.use(dict(talk=0))
         panel = self.life.talk[0]

@@ -5,8 +5,10 @@ import subprocess
 import unittest
 from collections import deque
 from pathlib import Path
+from unittest.mock import patch
 
-from world.rooms import ROOMS, exit_of
+from world import rooms
+from world.rooms import MODULES, ROOMS, exit_of, problems
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = (ROOT/'web/rooms').as_uri()
@@ -18,26 +20,46 @@ const {skyNow, paintPane, sunlight, shade, moment} = await import(%r)
 const out = {}
 for (const id in rows) {
   if (!ROOMS[id]) { out[id] = null; continue }
-  const {plan, p, things} = paintRoom(id, rows[id]), {W, H, floor} = plan, spec = ROOMS[id]
+  const {plan, p, things} = paintRoom(id, rows[id]), {W, H, floor} = plan, spec = ROOMS[id], windows = spec.windows || []
   // How many of the 576 pixels of a cell are floor.
   const cells = rows[id].map((row, j) => [...row].map((_, i) => { let n = 0; for (let k = 0; k < 576; k++) n += floor[(j * 24 + (k / 24 | 0)) * W + i * 24 + k %% 24]; return n }))
   const lit = []
   for (const h of [3, 9, 12, 18, 22]) {
-    const S = skyNow(h * 60, h === 9 ? .6 : 0), sun = sunlight(plan, spec.windows, S)
+    const S = skyNow(h * 60, h === 9 ? .6 : 0), sun = sunlight(plan, windows, S)
     let ground = 0, spill = 0
     for (let n = 0; n < W * H; n++) if (sun.ground.data[n * 4 + 3]) { ground++; if (!floor[n]) spill++ }
-    spec.windows.forEach((w, n) => paintPane(w, S, n))
-    lit.push([h, ground, spill, !!shade(plan, spec.lamps, S)])
+    windows.forEach((w, n) => paintPane(w, S, n))
+    lit.push([h, ground, spill, !!shade(plan, spec.lamps || [], S)])
   }
   out[id] = {cells, lit, of: [...new Set(things.map(q => q.of).filter(n => n != null))],
     base: things.filter(q => q.of != null).map(q => [q.of, q.x, q.base ?? q.y]),
-    panes: spec.windows.map(w => p.data[((w.y + (w.h >> 1)) * W + w.x - 1) * 4 + 3])}
+    panes: windows.map(w => p.data[((w.y + (w.h >> 1)) * W + w.x - 1) * 4 + 3])}
 }
 console.log(JSON.stringify(out))
 ''' % (WEB+'/rooms.js', WEB+'/daylight.js')
 
 
 class Plans(unittest.TestCase):
+    def test_no_room_was_left_out(self):
+        for module in MODULES.values():
+            for rid, room in module.ROOMS.items():
+                self.assertEqual([], problems(room), rid)
+                self.assertIn(rid, ROOMS)
+
+    def test_a_wrong_room_is_named_and_left_out(self):
+        good = ROOMS['room.bakery']
+        self.assertEqual([], problems(good))
+        for change in (dict(plan=good['plan'][:-1]), dict(plan=good['plan'][:4]), dict(keeper=(9, 5)),
+                       dict(keeper=(0, 0)), dict(post=(1, 3)), dict(furniture=good['furniture'][:1]),
+                       dict(furniture=[('x', 0, 0, 1, 1, '')])):
+            self.assertTrue(problems({**good, **change}), change)
+        lacking = {k: v for k, v in good.items() if k != 'post'}
+        self.assertTrue(problems(lacking))
+        module = type('Module', (), dict(ROOMS={'room.bakery': good, 'room.wrong': lacking}))
+        with patch.object(rooms, 'MODULES', dict(test=module)), self.assertLogs(rooms.log) as said:
+            self.assertEqual(['room.bakery'], list(rooms.table()))
+        self.assertIn('room.wrong', said.output[0])
+
     def test_shape(self):
         for rid, room in ROOMS.items():
             with self.subTest(rid):
@@ -113,7 +135,11 @@ class Pictures(unittest.TestCase):
         for rid in ROOMS:
             with self.subTest(rid):
                 for hour, ground, spill, lamps in self.drawn[rid]['lit']:
-                    self.assertGreater(ground, 0, hour)
+                    # A cellar or a cave may have no window.
+                    if self.drawn[rid]['panes']:
+                        self.assertGreater(ground, 0, hour)
+                    else:
+                        self.assertEqual(ground, 0, hour)
                     self.assertEqual(spill, 0, hour)
                     self.assertEqual(lamps, hour != 12, hour)
                 self.assertNotIn(0, self.drawn[rid]['panes'])
