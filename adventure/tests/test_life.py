@@ -174,9 +174,10 @@ class TownTest(unittest.TestCase):
         self.assertEqual(len(self.f.books[1]), 1)
 
     def test_misses_and_cancel(self):
-        self.a.update(pos=center(33, 39))
+        x, y = PIERS[REGION_INDEX['tide_town']]
+        self.a.update(pos=center(x, y-1))
         self.life.bags[0]['bait'] = 1
-        self.use([33, 40])
+        self.use([x, y])
         line = self.life.lines[0]
         self.assertAlmostEqual(line['end']-line['bite'], FISHING['window_bait']+FISHING['grace'])
         self.assertEqual(self.life.bags[0]['bait'], 0)

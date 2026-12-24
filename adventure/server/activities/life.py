@@ -254,6 +254,7 @@ class Life:
         for j in f.witnesses(i)[1:]:
             if f.can_listen(j, i) and not f.busy(j, include_walk=False):
                 f.heard.add(words)
+                f.town_overheard(j, i, n)
                 if goods is not None:
                     f.notice(j, self.talk[i]['text'])
                     continue

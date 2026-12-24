@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 import unittest
+from math import dist
 from pathlib import Path
 
 import world.maps.tide_town as town
@@ -15,7 +16,7 @@ from stories import tide_folk, tide_people
 from stories.tide_folk import FOLK, HIDDEN
 from stories.tide_grill import COOK
 from world.places import SPOTS
-from world.regions import GATES, MAPS, TOWN, cell, center, clear, route
+from world.regions import GATES, HOME, MAPS, TOWN, cell, center, clear, route
 
 WEB = Path(__file__).parents[1]/'web'
 FIRST = len(PEOPLE)
@@ -114,12 +115,18 @@ class Seen(unittest.TestCase):
                 self.assertTrue(clear(center(*spot), TOWN))
                 self.assertTrue(spot == (29, 26) or route(center(29, 26), center(*spot), TOWN, travel=True))
 
+    def test_the_first_wild_partners_have_room_to_run(self):
+        starts = [m['home'] for m in world().local[TOWN].values() if dist(m['home'], HOME) < 80]
+        self.assertEqual(3, len(starts))
+        for home in starts:
+            south = home[1] > HOME[1]  # this one flees across the square
+            for who, spot in places().items():
+                self.assertGreater(dist(home, center(*spot)), 62 if south else 48, (home, who))
+
     def test_two_people_never_share_a_place(self):
         for part in ('day', 'evening', 'night', 'rain'):
             taken = {}
-            for (name, when, *turn), spot in places().items():
-                if turn and name in ('滴滴', '哒哒'):  # one runs after the other: never there together
-                    spot = (*spot, *turn)
+            for (name, when, *_), spot in places().items():
                 if when in (part, 'post', 'stall') or when == 'late' and part == 'evening':
                     self.assertIn(taken.setdefault(tuple(spot), name), (name,), (part, spot))
 
@@ -234,6 +241,18 @@ class Talk(unittest.TestCase):
         f.life.talk[1] = None
         f.life.speak(f, 0, p.n, False)
         self.assertIsNone(f.life.talk[1])
+
+    def test_the_friend_who_has_just_heard_it_gets_another_line(self):
+        f = world(9, solo=False)
+        for n in (0, 3, *(p.n for p in folk(f))):
+            for q in f.players:
+                q['pos'] = list(f.life.residents[n].pos)
+            f.life.speak(f, 0, n, False)
+            first = f.life.talk[0]['text']
+            f.life.talk = [None, None]
+            f.life.speak(f, 1, n, False)
+            self.assertNotEqual(first, f.life.talk[1]['text'], n)
+            f.life.talk = [None, None]
 
     def test_the_scale_names_the_fishmonger_only_beside_her(self):
         self.assertTrue(tide_folk.stall_open(world(10)))
