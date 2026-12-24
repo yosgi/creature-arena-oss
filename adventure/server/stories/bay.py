@@ -13,7 +13,7 @@ from stories.bay_data import (AFTER, AUNT, BAY, BEFORE, BELL, BOX, BYE, CARDS, C
                               JOINED, LANES, LOOKS, MAN, MAST, MEND_AT, MET, PANELS, PHOTO,
                               PIER_HEAD, PLACE, QUIET, RAIN, REPAIR, SCENES, SITES, STORY, TALK,
                               VILLAGERS, WAIT_AT, WATER_REACH, WEST, WON)
-from stories.bay_scenes import BayScenes
+from stories.bay_scenes import BayScenes, bay_hush
 from stories.bay_talks import BayTalks
 from stories.episode import Episode
 from world.places import SPOTS
@@ -400,7 +400,8 @@ EPISODE = Episode(
     bars=lambda f, i, gate: f.bay_bars(i, gate),
     holds=lambda f, i: f.bay_held(i),
     # From the win to the farewell, as long as someone is there to see it.
-    playing=lambda f: bool(f.bay_scene or f.bay_phase() == 'rain' and f.bay_here()),
+    playing=lambda f: (f.bay_scene or f.bay_phase() == 'rain' and f.bay_here()) and (BAY,),
+    hush=bay_hush,
     view=view,
     goals_over={GYARADOS: lambda f, i: f.bay_over()},
     goal=lambda f, i, home: f.bay_goal_here(home),

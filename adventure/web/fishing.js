@@ -1,5 +1,5 @@
 import { tr } from './i18n.js'
-import { keyName, refreshKeycaps } from './pad.js'
+import { fingers, keyName, refreshKeycaps } from './pad.js'
 // Fishing: the float and timed prompts are drawn locally; the server judges the input.
 const KEYS = ['a','b','x','y']
 const now = () => performance.now() / 1000
@@ -51,7 +51,7 @@ export function tap(key) {
   if (!game || game.pending || !KEYS.includes(key)) return
   game.pending = true
   const correct = key === game.key
-  $('reelGame').querySelector('.rg-feedback').textContent = correct ? tr('拉住了！') : tr('按错键了')
+  $('reelGame').querySelector('.rg-feedback').textContent = correct ? tr('拉住了！') : tr('按错了')
   $('reelGame').dataset.feedback = correct ? 'hit' : 'miss'
   if (correct) beep?.('reel')
   send('fish', [line.id, game.turn, key])
@@ -69,6 +69,8 @@ export function label(l) {
     (l.bait ? tr('香饵') : tr('普通竿')) + ' · ' + tr('等浮漂猛沉')
 }
 
+// What fingers see on the buttons instead of letters.
+const SHAPES = '●▲■◆'
 function buildUi() {
   let box = $('reelGame')
   if (box) return box
@@ -90,11 +92,12 @@ function showCue(box) {
   delete box.dataset.feedback
   box.querySelector('.rg-progress').textContent = (game.done + 1) + ' / ' + game.total
   refreshKeycaps(box)
-  const key = keyName(game.key.toUpperCase())
+  if (fingers()) for (const b of box.querySelectorAll('[data-fish-key]')) b.textContent = SHAPES[KEYS.indexOf(b.dataset.fishKey)]
+  const key = keyName(game.key.toUpperCase()), touch = fingers()
   box.classList.toggle('helping', helper)
   box.classList.toggle('mates', !!game.mate && !game.mine)
   box.querySelector('strong').textContent = game.mate ? tr('和{name}一起收线', { name: game.mate }) : tr('收线')
-  box.querySelector('.rg-prompt').textContent = !game.mate ? tr('按 {key}', { key }) : game.mine ? tr('轮到你：按 {key}', { key }) : tr('轮到{name}：{key}', { name: game.mate, key })
+  box.querySelector('.rg-prompt').textContent = touch ? game.mate && !game.mine ? tr('轮到{name}了', { name: game.mate }) : tr('点亮起来的那个') : !game.mate ? tr('按 {key}', { key }) : game.mine ? tr('轮到你：按 {key}', { key }) : tr('轮到{name}：{key}', { name: game.mate, key })
   box.querySelector('.rg-feedback').textContent = game.mate && !game.mine ? tr('你也可以帮忙按') : game.retries ? tr('可容错一次') : tr('最后一次机会')
   for (const key of box.querySelectorAll('[data-fish-key]')) key.classList.toggle('gold',key.dataset.fishKey===game.key)
 }

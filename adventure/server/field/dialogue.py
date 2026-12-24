@@ -7,6 +7,7 @@ answer too: an answer counts for the speaker, who started the talk.
 from field.settle import REST, SETTLE
 from field.together import AWAY, HELP
 from i18n import say
+from stories import scenes
 
 WORD = 'word'  # panel of a short scene without a place of its own (tell)
 UNKNOWN = '？？？'  # a voice nobody can place yet; the client draws a shadow
@@ -79,7 +80,7 @@ class Dialogue:
             if (self.words[i] and not self.talk_coming(i) and not self.panel[i] and not self.fights[i] and not self.results[i]
                 and not self.players[i].get('battling') and not self.held(i)
                 and not self.offline[i] and not self.town_busy(i) and not self.mate_fights(i)
-                and not self.bond_choosing(i)
+                and not self.bond_choosing(i) and not scenes.star(self, i)
                 and not self.players[i].get('ride') and not self.players[i].get('moving')):
                 self.stop(i)
                 self.ticket += 1
@@ -93,6 +94,8 @@ class Dialogue:
 
     # ---- Listening ----
     def can_listen(self, j, i):
+        """Whether the friend j can hear or decide something with i now. Whoever is in a scene of
+        their own stays in it, and the talk stays with i."""
         p = self.players[j]
         if (p.get('ride') or {}).get('lent') in (1, 2, 3):
             return False  # in the riding lesson: a talk would let them down
@@ -100,7 +103,7 @@ class Dialogue:
                     and not self.results[j] and not p.get('battling') and not self.invite
                     and (p.get('ride') or {}).get('ph') not in ('on', 'off')
                     and not self.held(j) and not self.town_busy(j) and not self.fog_apart()
-                    and not self.bond_choosing(j))
+                    and not self.bond_choosing(j) and not scenes.cuts(self, i))
 
     def tick_dialogue(self):
         self.tick_words()

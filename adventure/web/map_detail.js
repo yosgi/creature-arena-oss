@@ -4,8 +4,10 @@
 // where and how a seated person is drawn (positions come from map_play.py). Reactions depend only
 // on time and positions, so all cameras in a frame agree, and asking twice for the same instant
 // does not advance anything twice.
-import { propSprite, shades, TULIP, CHIMES } from './map_props.js'
+import { KINDS, propSprite, shades, TULIP, CHIMES } from './map_props.js'
 import { drawEmote, EMOTES } from './emotes.js'
+import { HOUSES, MAPS, all } from './maps/index.js'
+import { lampAt } from './daylight.js'
 
 const T = 24, U = x => x * T + 12, V = y => y * T + 21
 const TAU = Math.PI * 2, hash = (n, k = 1) => { const s = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
@@ -13,7 +15,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), near = (list, u, v) => {
 const css = (hex, v) => { const [r, g, b] = shades(hex)[v]; return `rgb(${r},${g},${b})` }
 
 // ---- Sprite cache ----
-const pics = new Map()
+const pics = new Map(), known = new Set(KINDS)
 let spent = 0, stamp = -1, baker = null
 const asked = new Set()
 function keep(key, p) {
@@ -31,6 +33,8 @@ export function forget() { baker = null; asked.clear() }
 function pic(kind, v = 0) {
   const key = kind + ':' + v
   if (pics.has(key)) return pics.get(key)
+  // A page left open during an update may be told of things it cannot paint yet.
+  if (!known.has(kind)) return null
   if (baker) { if (!asked.has(key)) { asked.add(key); baker.postMessage({ prop: kind, v }) } return null }
   if (spent > 5) return null
   const t0 = performance.now(), out = keep(key, propSprite(kind, v))
@@ -38,9 +42,10 @@ function pic(kind, v = 0) {
   return out
 }
 // On entering a region, queue all its sprites, so that they are ready when you get there.
-export function prepare(look, worker) {
+export function prepare(look, worker, buildings = []) {
   baker = worker
   if (!baker) return
+  for (const [, , kind] of buildings) if (HOUSES[kind]) pic(kind)
   for (const [kind, , , v = 0] of look.things || []) {
     if (kind === 'pinwheel') for (let f = 0; f < 4; f++) pic(kind, (v % 4) * 4 + f)
     else if (kind === 'leafpile') { pic(kind, v); pic(kind, v + 3) }
@@ -53,14 +58,16 @@ export function prepare(look, worker) {
 }
 const put = (c, p, u, v) => p && c.drawImage(p.canvas, Math.round(u - p.ax), Math.round(v - p.ay))
 
-// Lamps lit at night in this region, for fx.lighting.
+// Lamps lit at night in this region, for fx.lighting: [dx, dy, radius, colour], or a list of them.
 const LAMPS = { beacon: [0, -42, 74, '#ffd98a'], lantern: [0, -26, 48, '#ffd08a'], campfire: [0, -8, 88, '#ffae5c'], treehouse: [12, -98, 60, '#ffe39a'], pavilion: [48, -34, 74, '#ffd9a0'],
   bigcrystal: [12, -34, 70, '#b9b4ff'], crystal: [0, -14, 34, '#b9b4ff'], chime: [0, -16, 24, '#e2c8ff'], stall: [24, -36, 46, '#ffdf9a'], mushroom: [0, -14, 22, '#ffd6b8'], picnic: [13, -20, 40, '#ffd9a0'] }
-export const lights = look => (look.things || []).flatMap(([kind, x, y]) => { const q = LAMPS[kind]; return q ? [{ x: U(x) + q[0], y: V(y) + q[1], r: q[2], color: q[3] }] : [] })
+Object.assign(LAMPS, all('lamps'))
+const lampsOf = (kind, u, v) => { const q = LAMPS[kind] || HOUSES[kind]?.lamps; return !q ? [] : (Array.isArray(q[0]) ? q : [q]).map(([a, b, r, color]) => ({ x: u + a, y: v + b, r, color })) }
+export const lights = (look, buildings = []) => [...(look.things || []), ...buildings.map(([i, j, kind]) => [kind, i, j])].flatMap(([kind, i, j]) => lampsOf(kind, U(i), V(j)))
 
 // ---- Ground patterns ----
 const FLOWERS = ['#fffdfa', '#ffe27a', '#f59ab5', '#b79cf0']
-const GROUND = {
+export const GROUND = {
   ripples(r, x, y, q) { for (let k = 0; k < 3; k++) for (let i = 0; i < 24; i += 2) { const w = (q.x * 24 + i), b = k * 8 + 4 + Math.round(2.4 * Math.sin(w * .11 + (q.y * 3 + k) * 1.3) + Math.sin(w * .043)); if (Math.sin(w * .06 + (q.y * 3 + k) * 2.2) > -.35) { r(x + i, y + b, 2, 1, '#d3ac68'); r(x + i, y + b + 1, 2, 1, '#fbe7b4') } } },
   tideline(r, x, y, q) {
     let d = 9
@@ -107,7 +114,8 @@ const GROUND = {
   poolrim(r, x, y) {},   // see rims(): the stones lie above the water and cannot be baked into the ground
   rails(r, x, y) { for (let k = 0; k < 3; k++) { r(x + 1 + k * 8, y + 3, 4, 19, '#5a4038'); r(x + 1 + k * 8, y + 3, 1, 19, '#8a6450') } for (const b of [7, 17]) { r(x, y + b, 24, 1, '#c8ccd6'); r(x, y + b + 1, 24, 1, '#7a7f8c'); r(x, y + b + 2, 24, 1, '#3a3644') } },
 }
-const OVER_ROAD = new Set(['planks', 'rails'])
+Object.assign(GROUND, all('ground'))
+const OVER_ROAD = new Set(['planks', 'rails', ...Object.values(MAPS).flatMap(m => m.overRoad || [])])
 // Added on top of a baked terrain chunk, called once per tile.
 export function ground(art, look, rows, i, j, x, y, noise) {
   const kind = rows[j][i]
@@ -118,6 +126,32 @@ export function ground(art, look, rows, i, j, x, y, noise) {
     const k = 1 - clamp(Math.hypot((i - (x0 + x1) / 2) / Math.max(1, (x1 - x0 + 1) / 2), (j - (y0 + y1) / 2) / Math.max(1, (y1 - y0 + 1) / 2)) - .35, 0, .9)
     GROUND[name]?.(art.rect, x, y, { x: i, y: j, x0, y0, x1, y1, v, k, rows, n: n => noise(n * 7 + 301 + name.length * 13) })
   }
+}
+
+// ---- Buildings painted in the map files ----
+export const house = kind => HOUSES[kind]
+export const houseSprite = (kind, v = 0) => pic(kind, v)
+// The thing somebody at the pixel (x, y) uses: { x (middle), y (ground), half (width), free (the part
+// that must stay visible: `free` of the map file, else all of a small thing) }, or null.
+export function thingAt(look, x, y) {
+  let best = null, least = 40
+  for (const [kind, i, j, v = 0] of look.things || []) {
+    if (Math.abs(U(i) - x) > 160 || Math.abs(V(j) - y) > 60 || FLAT.has(kind)) continue
+    const p = pics.get(kind + ':' + v) || pics.get(kind + ':0')
+    if (!p) continue
+    const u = U(i), g = V(j), mid = u - p.ax + p.w / 2, far = Math.hypot(Math.max(0, Math.abs(mid - x) - p.w * .4), g - y)
+    if (far >= least) continue
+    least = far
+    const f = FREE[kind] || (p.w <= 76 && p.h <= 92 ? [-p.ax, -p.ay, p.w - p.ax, 0] : null)
+    best = { x: mid, y: g, half: p.w / 2, free: f && [u + f[0], g + f[1], u + f[2], g + f[3]] }
+  }
+  return best
+}
+export function drawHouse(E, kind, u, v) {
+  put(E.c, pic(kind), u, v)
+  const l = HOUSES[kind].lamps && lampsOf(kind, u, v)[0]
+  if (l) E.dark = lampAt(l.x, l.y, E.minutes)
+  HOUSES[kind].live?.(E, u, v, state(E.region, kind + u + ',' + v))
 }
 
 // ---- Moving parts ----
@@ -131,8 +165,17 @@ const ease = (o, k, to, dt, speed = 6) => (o[k] = (o[k] ?? to) + (to - (o[k] ?? 
 let bits = []
 function fling(u, v, n, colors, t, power = 1) { for (let i = 0; i < n && bits.length < 160; i++) { const a = hash(i, t) * TAU, s = (14 + hash(i, t + 1) * 30) * power; bits.push({ u, v, a: Math.cos(a) * s, b: Math.sin(a) * s * .45, h: 34 + hash(i, t + 2) * 40 * power, c: colors[i % colors.length], t, life: 1 + hash(i, t + 3) * .7 }) } }
 const LEAFS = ['#c9532a', '#e39a35', '#a8382a', '#e6b94a']
-// Tall things fade while someone is behind them.
-const TALL = { oak: [96, 150], bigmaple: [100, 190], treehouse: [66, 180], arch: [84, 130], palm: [30, 74], hut: [30, 56], lookout: [18, 80], hammock: [60, 60], stall: [44, 58], haystack: [34, 44], windpine: [44, 66], beacon: [14, 60], bigcrystal: [36, 76], umbrella: [26, 52], barrels: [26, 40], boat: [44, 26], nets: [44, 40] }
+// Half width and height of a thing or house that throws a long shadow in the evening; null for low, flat and
+// unknown ones, undefined while its picture is not painted yet.
+export function heightOf(kind, v = 0) {
+  if (FLAT.has(kind) || !known.has(kind)) return null
+  const p = pics.get(kind + ':' + v) || pics.get(kind + ':0')
+  return p && (p.ay >= 40 ? [p.w / 2, p.ay] : null)
+}
+// A map's own gusts, if it has some, for wind.js.
+export const gustOf = id => MAPS[id]?.gust
+// What labels must not cover on a thing in use: [left, top, right, bottom] around its ground point.
+const FREE = all('free')
 
 function flame(art, u, v, t) {
   for (let i = 0; i < 9; i++) { const k = (t * (1.1 + i * .07) + i * .37) % 1, x = u + Math.sin(i * 2.4 + t * 5) * (6 - k * 5) + (i % 3 - 1) * 3; art.rect(x - 2 * (1 - k), v - 4 - k * 19, Math.max(1, 5 * (1 - k)), Math.max(1, 6 * (1 - k)), k < .3 ? '#fff0a0' : k < .6 ? '#ffb13d' : '#e8542f') }
@@ -175,9 +218,10 @@ const LIVE = {
   treehouse({ art, t, dark }, u, v) { if (dark > .1) art.glow(u + 12, v - 98, 30 + Math.sin(t * 3), '#ffdf8a55') },
   feeder({ art, t, row }, u, v) { const ago = row('ever_feed')?.ago ?? 99; if (ago < 25) for (let i = 0; i < 10; i++) { const p = Math.min(1, ago * 1.6 + hash(i, 1) * .3), dx = (hash(i, 2) - .5) * 64 * p; art.rect(u + dx, v + 3 + hash(i, 4) * 9 - Math.sin(p * Math.PI) * 30, 2, 1, '#f0d27a') } },
 }
+Object.assign(LIVE, all('live'))
 // The layer in front of a seated person: [sprite, how much later than the object].
-const FRONT = { tub: ['tubfront', 18], treehouse: ['treerail', 2.5] }
-const FLAT = new Set(['picnic', 'pavilion'])
+const FRONT = { tub: ['tubfront', 18], treehouse: ['treerail', 2.5], ...all('front') }
+const FLAT = new Set(['picnic', 'pavilion', ...Object.values(MAPS).flatMap(m => m.flat || [])])
 
 export function things(E) {
   const { look, view, t, art, c, objects, region } = E
@@ -194,15 +238,17 @@ export function things(E) {
     if (kind === 'cairn') shape = k ? 4 + k : E.row('rock_cairn')?.n || 0
     const p = pic(kind, shape)
     if (!p || u + p.w < x || u - p.ax > x + w || v - p.ay > y + h || v + p.h - p.ay < y) return
-    const tall = TALL[kind]
+    if (!FLAT.has(kind) && p.h > 24) E.front?.(v, p.canvas, u - p.ax, v - p.ay, p.w, p.h)
     objects.push([FLAT.has(kind) ? -3 : v, () => {
-      // Fade when someone is behind; the horizontal range is around the object's centre line.
-      const mid = u - p.ax + p.w / 2, hide = tall && people.some(([a, b]) => Math.abs(a - mid) < tall[0] && b < v && v - b < tall[1])
-      if (hide) c.globalAlpha = .45
       const lift = kind === 'castle' || kind === 'cairn' ? Math.max(0, 1 - (E.row(kind === 'castle' ? 'sand_castle' : 'rock_cairn')?.ago ?? 9) * 4) : 0
       put(c, p, u, v - (k && kind === 'cairn' ? 0 : lift * 3))
-      LIVE[kind]?.(E, u, v, state(region, n), k)
-      c.globalAlpha = 1
+      if (LIVE[kind]) {
+        // Every lamp is lit at its own minute, together with the light it throws (daylight.js).
+        const all = E.dark
+        if (LAMPS[kind]) { const [l] = lampsOf(kind, u, v); E.dark = lampAt(l.x, l.y, E.minutes) }
+        LIVE[kind](E, u, v, state(region, n), k)
+        E.dark = all
+      }
     }])
     if (FRONT[kind] && E.rest.some(r => r && Math.abs(r[0] - u) < 70 && Math.abs(r[1] - v) < 110)) { const f = pic(FRONT[kind][0]); objects.push([v + FRONT[kind][1], () => put(c, f, u, v)]) }
     if (kind === 'pavilion') roof(E, u, v, state(region, n))
@@ -211,8 +257,22 @@ export function things(E) {
   prints(E)
   if (E.ball) ball(E)
   for (const [n, q] of (CRITTERS[E.id] || []).entries()) q.draw({ ...E, o: state(region, 'c' + n) })
+  MAPS[E.id]?.scene?.({ ...E, o: state(region, 'scene') })
   if (bits.length) objects.push([1e6, () => { for (const b of bits) { const k = (t - b.t) / b.life; art.rect(b.u + b.a * k, b.v + b.b * k - Math.sin(Math.min(1, k * 1.1) * Math.PI) * b.h * .6 - 2, 3, 2, b.c) } }])
 }
+// One prop by itself, for things that come and go (world/eggs.js) and for pictures. False while its
+// sprite is still being baked. An unknown kind, for instance from a save of another version, draws
+// nothing.
+export function single(E, kind, u, v, shape = 0) {
+  if (!known.has(kind)) return true
+  if (stamp !== E.t) spent = 0
+  const p = pic(kind, shape)
+  if (!p) return false
+  put(E.c, p, u, v)
+  LIVE[kind]?.({ row: () => null, people: [[u, v]], rest: [], dark: 0, ...E }, u, v, {}, shape)
+  return true
+}
+export const lampsAt = (kind, u, v) => (known.has(kind) ? lampsOf(kind, u, v) : [])
 // Round stones along the edge of a pool, larger at corners to hide the grid. Baked once per pool.
 const STONES = [['#55504a', '#8e877b', '#c6bead'], ['#38335a', '#6a6290', '#b1a9d6'], ['#94683c', '#cba063', '#f8e2b0']]
 function rimOf(rows, [, x0, y0, x1, y1, v = 0]) {
@@ -432,19 +492,9 @@ const appleThief = (x, y) => ({ forms: ['aipom'], draw(E) {
     if (k < 2.2) drawEmote(c, EMOTES.note, u + 9, v - 18, t, 30)
   }])
 } })
-const CRITTERS = {
-  white_sand: [crab(23, 34), crab(11, 31), crab(34, 37), crab(46, 35), tailFisher(31, 38), starryShore([[34, 38], [37, 37], [35, 39], [13, 36], [45, 36]]),
-    still('psyduck', 16, 9, { bob: 1, scale: .74 }), still('psyduck', 18, 9.6, { bob: 1.2, scale: .5 }), still('psyduck', 17, 10.3, { bob: 1.3, scale: .5 }), still('shellder', 49, 6, { scale: .6 })],
-  windmill_meadow: [drift(['skiploom', 'hoppip', 'hoppip', 'hoppip', 'jumpluff'], 15, 15), still('poliwag', 10, 38, { bob: 1, scale: .6 }), still('poliwag', 12, 39, { bob: 1.2, scale: .45 }), still('poliwag', 9.6, 39, { bob: 1.1, scale: .45 }), family('ledyba', [[8, 26], [19, 26]], [.6, .45, .45]), family('mareep', [[54, 40], [57, 37], [50, 41]], [.75, .52])],
-  orchard_slope: [appleThief(40, 4), appleThief(43, 8), perch('strawcaw', 24, 10, 19, -33, .55), still('teddiursa', 40, 42.4, { scale: .7 }), family('ledyba', [[50, 9], [57, 9]], [.55, .42])],
-  rocky_shore: [still('seel', 24.3, 41.6, { scale: .8, dy: -2 }), still('seel', 25.6, 42, { scale: .56, dy: -4 }), still('dewgong', 26.4, 41.6, { scale: .72, dy: 0 }), crab(8, 30), crab(45, 34), crab(40, 37), still('staryu', 43.4, 33.3, { scale: .42, nap: false, bob: .4 }), still('shellder', 4.6, 28.2, { scale: .45, bob: .4 }), still('wooper', 46.4, 35.2, { scale: .5, bob: .5 })],
-  maple_wood: [family('sentret', [[14, 21], [21, 23], [17, 18]], [.75, .5, .5]), still('pinecurl', 19.5, 33.6, { scale: .7 }), still('teddiursa', 21.6, 37.4, { scale: .7, face: 6 })],
-  evergreen_wood: [flock('pidgey', 28, 19, 5), oddishRing(8, 8), family('caterpie', [[5, 43], [16, 44], [10, 41]], [.5, .5, .5, .5, .5], { speed: 8, gap: 13 }), family('butterfree', [[24, 15], [31, 19], [27, 21]], [.55, .5], { speed: 20, gap: 22 }), still('heracross', 45, 40, { when: 'night', scale: .7 })],
-  moonview_cave: [pretend(23, 21), pretend(49, 35), pretend(40, 12), still('sableye', 29, 21, { scale: .65, when: 'night' }), still('teddiursa', 13, 9, { scale: .62 }), still('zubat', 45, 34.4, { scale: .55, when: 'night', nap: false })],
-  tide_town: [family('butterfree', [[38, 6], [46, 8], [41, 13]], [.5, .45], { speed: 20, gap: 24 })],
-  ranch: [still('farfetchd', 11, 14.4, { bob: 1, scale: .7 }), still('farfetchd', 12.1, 14.9, { bob: 1.2, scale: .46 }), still('farfetchd', 9.8, 15, { bob: 1.2, scale: .46 })],
-  starfall_lake: [still('teddiursa', 5, 7, { scale: .66 })],
-}
+// Who lives on each map: web/maps/<zone>.js, `critters`. It gets the makers above.
+const MAKERS = { family, crab, still, flock, drift, oddishRing, pretend, perch, tailFisher, starryShore, appleThief }
+const CRITTERS = Object.fromEntries(Object.entries(MAPS).filter(([, m]) => m.critters).map(([id, m]) => [id, m.critters(MAKERS)]))
 export const forms = id => [...new Set((CRITTERS[id] || []).flatMap(q => q.forms))].concat(id === 'maple_wood' ? 'sentret' : [])
 
 // ---- Sitting ----

@@ -34,6 +34,7 @@ from world import regions
 from world.places import SPOTS
 from world.regions import (
     GATES, MAPS, OUTDOORS, REGION_IDS, ROOMS, SIGNS, STORM_ZONES, Z, cell, center, clear,
+    counter_cell,
     neighbours,
 )
 
@@ -103,7 +104,7 @@ def points():
         out[zo].append(('npc', person[0]+'·站岗', (xo, yo), False, person[0]))
         out[zo].append(('npc', person[0]+'·散步', tuple(STROLLS[n]), False, person[0]))
     for n in GOODS:
-        out[n+OUTDOORS].append(('npc', '自助柜台', (5, 3), False, 'counter'))
+        out[n+OUTDOORS].append(('npc', '自助柜台', counter_cell(n+OUTDOORS), False, 'counter'))
     for z, x, y, name in SIGNS:
         out[z].append(('sign', name, (x, y), False, name))
     for z, gs in enumerate(GATES):

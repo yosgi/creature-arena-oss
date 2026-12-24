@@ -53,10 +53,9 @@ class Tables(unittest.TestCase):
         kinds = sorted({p[0] for v in D.PROPS.values() for p in v})
         grounds = sorted({d[0] for v in D.DECALS.values() for d in v})
         js = f'''import {{KINDS,propSprite}} from {json.dumps((WEB / 'map_props.js').as_uri())}
-          import {{readFileSync}} from 'node:fs'
-          const src=readFileSync({json.dumps(str(WEB / 'map_detail.js'))},'utf8'), own=['picnic']
+          import {{GROUND}} from {json.dumps((WEB / 'map_detail.js').as_uri())}
           const bare={json.dumps(kinds)}.filter(k=>{{const p=propSprite(k,0);return !p||!p.data.some((v,n)=>n%4===3&&v===255)}})
-          const flat={json.dumps(grounds)}.filter(k=>!src.includes('  '+k+'(r, x, y'))
+          const flat={json.dumps(grounds)}.filter(k=>!GROUND[k])
           console.log(JSON.stringify([bare,flat]))'''
         out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=60)
         self.assertEqual('', out.stderr)
@@ -67,7 +66,7 @@ class Tables(unittest.TestCase):
         """Draw every map from end to end on a fake canvas: no errors, two cameras at the same
         time draw the same, and every coordinate is a number.
         """
-        maps = [[n, D.look(n), MAPS[Z(n)]['rows']] for n in D.PROPS]
+        maps = [[n, D.look(n), MAPS[Z(n)]['rows'], MAPS[Z(n)]['buildings']] for n in D.PROPS]
         plays = {n: [dict(id=k, x=s['at'][0], y=s['at'][1], n=1, ago=1) for k, s in P.SPOTS.items() if s['z'] == Z(n)] for n in D.PROPS}
         js = f'''import * as M from {json.dumps((WEB / 'map_detail.js').as_uri())}
           const maps={json.dumps(maps)}, plays={json.dumps(plays)}
@@ -77,9 +76,10 @@ class Tables(unittest.TestCase):
           globalThis.ImageData=class{{}}
           globalThis.document={{createElement:()=>({{getContext:()=>context()}})}}
           const c=context(), art={{rect:note('rect'),oval:note('oval'),line:note('line'),glow:note('glow')}}
-          for(const [id,look,rows] of maps) {{
+          for(const [id,look,rows,buildings] of maps) {{
             for(let y=0;y<48;y++) for(let x=0;x<64;x++) M.ground(art,look,rows,x,y,x*24,y*24,n=>Math.abs(Math.sin(n*12.9+x*78.2+y*3.7)*43758.5)%1)
-            M.lights(look); M.forms(id)
+            M.lights(look,buildings); M.forms(id)
+            for(const [i,j,kind] of buildings) if(M.house(kind)) for(const dark of [0,1]) M.drawHouse({{art,c,t:9,region:id,dark,people:[[i*24,j*24]]}},kind,i*24+12,j*24+21)
             for(const dark of [0,1]) for(let n=0;n<120;n++) {{
               const t=1000*dark+100+n*.05, people=[[n/120*1536,(n*7%48)*24],[(look.things[n%look.things.length][1]+.5)*24,(look.things[n%look.things.length][2]+.8)*24]]
               const once=()=>{{log=[];const objects=[];M.things({{art,c,objects,view:{{x:0,y:0,w:1536,h:1152}},t,look,region:id,id,rows,rest:[null,null],ball:id==='white_sand'?[600,780,1]:null,people,row:k=>plays[id].find(p=>p.id===k),dark,wild:note('wild')}});objects.sort((a,b)=>a[0]-b[0]).forEach(([k,f])=>{{if(!Number.isFinite(k))throw Error('sort '+id);f()}});return log.join('|')}}
@@ -91,6 +91,29 @@ class Tables(unittest.TestCase):
           console.log('ok')'''
         out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=120)
         self.assertEqual(('ok', ''), (out.stdout.strip(), out.stderr[-1500:]))
+
+
+class MapFiles(unittest.TestCase):
+    """world/maps/ and web/maps/ hold one file per map."""
+
+    def test_both_sides_have_the_same_maps(self):
+        from world import maps
+        from world.zones import ZONES
+        web = {p.stem for p in (WEB / 'maps').glob('*.js') if '//' in p.read_text() and f"from './{p.name}'" in (WEB / 'maps/index.js').read_text()} - {'pix'}
+        self.assertEqual(set(maps.MAPS), web)
+        self.assertLessEqual(web, {z['id'] for z in ZONES})
+
+    def test_every_new_building_has_a_picture_and_the_other_way_round(self):
+        """A kind that only one side knows would show the red house instead."""
+        js = f'''import {{HOUSES}} from {json.dumps((WEB / 'maps/index.js').as_uri())}
+          console.log(JSON.stringify(Object.entries(HOUSES).map(([k,h])=>[k,'plate' in h,h.paint.length])))'''
+        out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', out.stderr)
+        used = {b[2] for m in MAPS for b in m['buildings']}
+        for kind, plate, parts in json.loads(out.stdout):
+            self.assertIn(kind, used)
+            self.assertTrue(plate, kind)
+            self.assertEqual(5, parts, kind)
 
 
 class Pressing(unittest.TestCase):

@@ -10,7 +10,6 @@ from creatures.field_data import FAMILY, FORMS, LINES, START_STAGE
 from creatures.growth import requirements
 from real_battle import started
 from rooms.room import Room
-from world.regions import HOME
 
 
 class Encounters(unittest.IsolatedAsyncioTestCase):
@@ -24,7 +23,7 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         self.field = game.field
         self.ident = max(self.field.wild)-1
         for p in self.field.players:
-            p['pos'] = HOME.copy()
+            p['pos'] = self.field.wild[self.ident]['pos'].copy()  # in reach of it
 
     def play(self,i,action,value=None):
         g = self.room.game
@@ -87,6 +86,7 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(f.wild[self.ident]['down_by'],0)
         self.assertEqual(f.books[0][1]['xp'],xp)
         self.play(0,'ok')
+        f.players[0]['pos']=f.wild[self.ident-1]['pos'].copy()
         self.play(0,'challenge',self.ident-1)
         self.assertEqual(f.fights[0].game.spec['field'][0]['stage'],2)
 

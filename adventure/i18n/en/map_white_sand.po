@@ -1,0 +1,36 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/world/maps/white_sand.py
+msgid "堆一堆"
+msgstr "Build"
+
+#: server/world/maps/white_sand.py
+msgid "沙堡"
+msgstr "Sandcastle"
+
+#: server/world/maps/white_sand.py
+msgid "躺下"
+msgstr "Lie down"
+
+#: server/world/maps/white_sand.py
+msgid "沙滩躺椅"
+msgstr "Beach chair"
+
+#: server/world/maps/white_sand.py
+msgid "瞭望椅"
+msgstr "Lookout chair"
+
+#: server/world/maps/white_sand.py
+msgid "听一听"
+msgstr "Listen"
+
+#: server/world/maps/white_sand.py
+msgid "大贝壳"
+msgstr "Big seashell"
+
+#: server/world/maps/white_sand.py
+msgid "漂来的木头"
+msgstr "Driftwood log"

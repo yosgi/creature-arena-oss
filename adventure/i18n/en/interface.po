@@ -124,6 +124,10 @@ msgid "等{name}也长按同一个"
 msgstr "Waiting for {name} to hold the same one"
 
 #: web/choices.js
+msgid "两个人一起长按同一个"
+msgstr "Hold the same one together"
+
+#: web/choices.js
 msgid "两个人一起长按同一个按键"
 msgstr "Both hold the same button"
 
@@ -170,6 +174,10 @@ msgstr "Elite"
 #: web/field/action_dock.js
 msgid "传说宝可梦"
 msgstr "Legendary Pokémon"
+
+#: web/field/action_dock.js
+msgid "让{name}出来"
+msgstr "Go, {name}!"
 
 #: web/field/action_dock.js web/game/battle_start.js web/shared-hand.js
 msgid "对手"
@@ -427,7 +435,7 @@ msgstr "Yes, release"
 msgid "放生"
 msgstr "Release"
 
-#: web/field.js web/field/crew.js web/game/settings.js
+#: web/field.js web/field/crew.js web/game/settings.js web/shared-hand.js
 msgid "取消"
 msgstr "Cancel"
 
@@ -552,6 +560,10 @@ msgid "按住不放，等圆圈转满"
 msgstr "Keep holding until the ring is full"
 
 #: web/field/dialogue.js
+msgid "长按一个来选"
+msgstr "Hold one to choose"
+
+#: web/field/dialogue.js
 msgid "长按按键来选"
 msgstr "Hold a button to choose"
 
@@ -614,6 +626,10 @@ msgstr "Friends"
 #: web/field/guide.js
 msgid "人物"
 msgstr "People"
+
+#: web/field/guide.js
+msgid "路上的事"
+msgstr "Stories"
 
 #: web/field/guide.js
 msgid "这段旅程先走到这里。前面的路还在修，修好以前，可以坐小火车、钓鱼、骑伙伴出海，或者去看看认识的人。"
@@ -876,16 +892,16 @@ msgid "背后"
 msgstr "From behind"
 
 #: web/field/nearby.js
+msgid "买东西"
+msgstr "Buy something"
+
+#: web/field/nearby.js
 msgid "石碑"
 msgstr "Travel stone"
 
 #: web/field/nearby.js
 msgid "解锁"
 msgstr "Unlock"
-
-#: web/field/nearby.js
-msgid "买东西"
-msgstr "Buy something"
 
 #: web/field/nearby.js
 msgid "上楼"
@@ -898,10 +914,6 @@ msgstr "Go down"
 #: web/field/nearby.js
 msgid "前面还在修路"
 msgstr "Road works ahead"
-
-#: web/field/nearby.js web/mounts.js
-msgid "看看"
-msgstr "Look"
 
 #: web/field/nearby.js
 msgid "亮光"
@@ -1120,8 +1132,8 @@ msgid "拉住了！"
 msgstr "Got it!"
 
 #: web/fishing.js
-msgid "按错键了"
-msgstr "Wrong key"
+msgid "按错了"
+msgstr "Wrong one"
 
 #: web/fishing.js
 msgid "咬钩了！提竿"
@@ -1146,6 +1158,14 @@ msgstr "Reel in"
 #: web/fishing.js
 msgid "和{name}一起收线"
 msgstr "Reeling in with {name}"
+
+#: web/fishing.js
+msgid "轮到{name}了"
+msgstr "{name}'s turn"
+
+#: web/fishing.js
+msgid "点亮起来的那个"
+msgstr "Tap the one that lights up"
 
 #: web/fishing.js
 msgid "按 {key}"
@@ -2224,6 +2244,10 @@ msgid "{title}蓄力"
 msgstr "{title} charging"
 
 #: web/shared-hand.js
+msgid "可释放"
+msgstr "Ready"
+
+#: web/shared-hand.js
 msgid "{key} 可释放"
 msgstr "{key} Ready"
 
@@ -2554,6 +2578,14 @@ msgstr "DAWNBUD"
 #: web/town_games.js
 msgid "同伴邀请你：{name}。离开小活动就能接受。"
 msgstr "Your friend invites you: {name}. Finish the game to accept."
+
+#: web/town_games.js
+msgid "第二个按钮"
+msgstr "the second button"
+
+#: web/town_games.js
+msgid "第一个按钮"
+msgstr "the first button"
 
 #: web/town_games.js
 msgid "离开？"

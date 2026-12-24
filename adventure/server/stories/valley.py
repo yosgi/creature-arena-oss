@@ -920,6 +920,12 @@ def farewell(field, i, value):
     field.tide_open(i, FAREWELL)
 
 
+def valley_hush(f, i):
+    """The farewells are all in the village; who is up in the hills goes on."""
+    p = f.players[i]
+    return bool((f.valley_parting() or f.valley_ask is not None) and p['region'] == VALLEY and inside(p['pos'], 2))
+
+
 EPISODE = Episode(
     'valley', ValleyStory,
     register=register,
@@ -938,7 +944,8 @@ EPISODE = Episode(
     wild_walls=lambda f, z: VILLAGE_CELLS if z == VALLEY else (),
     holds=lambda f, i: f.valley_watching(i),
     busy=lambda f, i: f.valley_watching(i),
-    playing=lambda f: f.valley_parting() or f.valley_ask is not None and bool(f.valley_here()),
+    playing=lambda f: (f.valley_parting() or f.valley_ask is not None and f.valley_here()) and (VALLEY,),
+    hush=valley_hush,
     view=lambda f, i, z: f.valley_view(i),
     decorate=lambda f, i, spots: f.valley_decorate(i, spots),
     # Winning is not the end: the farewell still has to be seen, and the road waits for it too.

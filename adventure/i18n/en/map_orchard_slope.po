@@ -1,0 +1,28 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/world/maps/orchard_slope.py
+msgid "拿一个"
+msgstr "Take one"
+
+#: server/world/maps/orchard_slope.py
+msgid "自取果摊"
+msgstr "Help-yourself fruit stand"
+
+#: server/world/maps/orchard_slope.py
+msgid "踩一踩"
+msgstr "Stomp"
+
+#: server/world/maps/orchard_slope.py
+msgid "果酱大桶"
+msgstr "Big jam barrel"
+
+#: server/world/maps/orchard_slope.py
+msgid "扶一扶"
+msgstr "Straighten it"
+
+#: server/world/maps/orchard_slope.py
+msgid "坡顶长椅"
+msgstr "Hilltop bench"

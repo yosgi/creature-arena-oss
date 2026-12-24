@@ -1,12 +1,13 @@
-// Light effects for the field: day and night light, footstep dust, falling leaves, swaying grass,
-// sprite bobbing. Plain canvas 2D without dependencies, hard-edged pixels and stepped glows like
-// art.js.
+// Effects for the field: footstep dust, falling leaves, swaying grass, sprite bobbing, and the
+// light of the hour (lighting.js). Plain canvas 2D with hard-edged pixels like art.js.
 //
 // - Coordinates are world pixels and the context is already translated by -view.x, -view.y.
-// - Nothing is allocated per frame: particles live in fixed typed arrays, light sprites are baked
-//   on first use.
+// - Nothing is allocated per frame: particles live in fixed typed arrays.
 // - Quality is 'low' or 'high', chosen from the device. Feed frame times to fx.frame(ms): above 20
 //   ms for a while it drops to low.
+
+import { HOUSES } from './maps/index.js'
+import { createLighting } from './lighting.js'
 
 const TAU = Math.PI * 2
 
@@ -55,18 +56,10 @@ export function buildingLights(buildings, tile = 24) {
       out.push({ x: u - 27, y: v - 20, r: 30, color: '#ffbd52' }, { x: u + 27, y: v - 20, r: 30, color: '#ffbd52' })
       out.push({ x: u - 54, y: v - 23, r: 40, color: '#ffc768', flicker: true }) // street lamp by the door
     } else if (kind === 'clocktower') out.push({ x: u, y: v - 78, r: 26, color: '#f2ead8' }) // the stopped clock face glows in the fog
-    else if (kind === 'mill' || kind === 'cave' || kind === 'wreck' || kind === 'elder_tree' || kind === 'bay_hut') continue // hut lights follow the fire, see bay.js
+    else if (kind === 'mill' || kind === 'cave' || kind === 'wreck' || kind === 'elder_tree' || kind === 'bay_hut' || HOUSES[kind]) continue // hut lights follow the fire, see bay.js; the others are in their map file
     else out.push({ x: u, y: v - 18, r: 34, color: '#ffb24b' })
   }
   return out
-}
-
-// Time of day to twilight and night strength.
-function skyAt(minutes) {
-  const hour = (minutes ?? 720) / 60
-  const twilight = Math.max(0, 1 - Math.min(Math.abs(hour - 6), Math.abs(hour - 18)) / 2)
-  const night = Math.min(1, Math.max(0, (Math.abs(hour - 12) - 5) / 2))
-  return { twilight, night }
 }
 
 // particle kinds
@@ -106,38 +99,6 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
     life[i] = life[j]; span[i] = span[j]; size[i] = size[j]; kind[i] = kind[j]; tint[i] = tint[j]; zone[i] = zone[j]
   }
 
-  // ---- Lighting: a low-resolution light map with baked glows ----
-  const sprites = new Map() // key → canvas
-  let lightmap = null, lctx = null
-  function makeCanvas(w, h) {
-    if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h)
-    const c = document.createElement('canvas')
-    c.width = w; c.height = h
-    return c
-  }
-  // Stepped glow of 5 concentric circles, baked once per (colour, radius step).
-  function lightSprite(color, r) {
-    const key = color + '|' + r
-    let s = sprites.get(key)
-    if (s) return s
-    if (sprites.size >= 64) sprites.delete(sprites.keys().next().value)
-    const d = r * 2 + 2
-    s = makeCanvas(d, d)
-    const g = s.getContext('2d')
-    g.imageSmoothingEnabled = false
-    g.fillStyle = color
-    const steps = 5
-    for (let k = 0; k < steps; k++) {
-      const rr = Math.max(1, Math.round(r * (1 - k / steps)))
-      g.globalAlpha = 0.28
-      g.beginPath()
-      g.arc(r + 1, r + 1, rr, 0, TAU)
-      g.fill()
-    }
-    sprites.set(key, s)
-    return s
-  }
-
   // Frame-time monitor: a moving average above 20 ms for about half a second lowers the quality; 5
   // s below 9 ms raises it again. Automatic mode only.
   let avg = 0, slow = 0, fast = 0
@@ -147,7 +108,6 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
     if (q === level) return level
     level = q
     if (level === 'low' && alive > N >> 1) alive = N >> 1
-    lightmap = null // resolution changed, rebuild next time
     onQuality?.(level)
     return level
   }
@@ -174,69 +134,8 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
       return level
     },
 
-    // Day and night light. view = { x, y, w, h }, lights = [{ x, y, r, color, flicker? }], world
-    // coordinates. Fill a small light map with night, punch out the lights with destination-out and
-    // stretch it over the canvas once; high quality adds warm glows with 'screen'. One large draw
-    // plus one or two small ones per light, no per-pixel loop.
-    lighting(ctx, view, { minutes = 720, rain = 0, indoor = false, lights = [], t = performance.now() / 1000, sky = null } = {}) {
-      // sky forces { twilight, night } regardless of the hour (Red Rock Valley's old village is
-      // always at dusk).
-      const { twilight, night } = sky || skyAt(minutes)
-      const gloom = Math.min(1, rain) * 0.35
-      const dark = indoor ? night * 0.25 : Math.min(0.8, night * 0.56 + gloom * 0.3)
-      if (twilight > 0.01 && !indoor) {
-        ctx.save()
-        ctx.globalAlpha = twilight * 0.2
-        ctx.fillStyle = '#fa8151'
-        ctx.fillRect(view.x, view.y, view.w, view.h)
-        ctx.restore()
-      }
-      if (dark < 0.02) return
-      const scale = level === 'low' ? 4 : 2 // world pixels per light map pixel
-      const lw = Math.ceil(view.w / scale) + 1, lh = Math.ceil(view.h / scale) + 1
-      if (!lightmap || lightmap.width < lw || lightmap.height < lh || lightmap.width > lw * 1.5) {
-        lightmap = makeCanvas(lw, lh)
-        lctx = lightmap.getContext('2d')
-        lctx.imageSmoothingEnabled = false
-      }
-      // Align the light map to the world grid so glows do not shimmer as the camera moves.
-      const ox = Math.floor(view.x / scale) * scale, oy = Math.floor(view.y / scale) * scale
-      lctx.globalCompositeOperation = 'copy'
-      lctx.globalAlpha = 1
-      lctx.fillStyle = indoor ? '#1d1838' : rain > 0.3 ? '#101a3a' : '#141344'
-      lctx.fillRect(0, 0, lw, lh)
-      lctx.globalCompositeOperation = 'destination-out'
-      const visible = []
-      for (let i = 0; i < lights.length; i++) {
-        const L = lights[i]
-        let r = L.r || 32
-        if (L.flicker && level === 'high') r += Math.sin(t * 9 + L.x * 0.7) > 0.6 ? -2 : 0
-        if (L.x + r < view.x || L.x - r > view.x + view.w || L.y + r < view.y || L.y - r > view.y + view.h) continue
-        const rr = Math.max(2, Math.round(r / scale / 2) * 2) // radius steps of 2 light pixels keep the cache hit rate high
-        const s = lightSprite('#ffffff', rr)
-        lctx.globalAlpha = L.strength ?? 0.88 // leave a little night in the centre so it never looks like daytime
-        lctx.drawImage(s, Math.round((L.x - ox) / scale) - rr - 1, Math.round((L.y - oy) / scale) - rr - 1)
-        visible.push(L, rr)
-      }
-      ctx.save()
-      ctx.imageSmoothingEnabled = false
-      ctx.globalAlpha = dark
-      ctx.drawImage(lightmap, 0, 0, lw, lh, ox, oy, lw * scale, lh * scale)
-      // Warm glow: 'screen' brightens without clipping and stays warm on cold ground. Skipped in
-      // low quality.
-      if (level === 'high') {
-        ctx.globalCompositeOperation = 'screen'
-        ctx.globalAlpha = Math.min(0.4, dark * 0.55)
-        for (let i = 0; i < visible.length; i += 2) {
-          const L = visible[i], rr = visible[i + 1]
-          const gr = Math.max(2, Math.round(rr * 0.75))
-          const s = lightSprite(L.color || '#ffb947', gr)
-          const d = (gr * 2 + 2) * scale
-          ctx.drawImage(s, Math.round(L.x - d / 2), Math.round(L.y - d / 2), d, d)
-        }
-      }
-      ctx.restore()
-    },
+    // Light of the hour over the finished picture, see lighting.js.
+    lighting: createLighting(() => level === 'low'),
 
     // Footstep dust at (x, y).
     dust(x, y, { dir = 0, strength = 1 } = {}) {
@@ -354,7 +253,7 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
 
     // for debugging and checks
     stats() {
-      return { particles: alive, capacity: level === 'low' ? N >> 1 : N, quality: level, auto, frameAvgMs: +avg.toFixed(2), lightSprites: sprites.size }
+      return { particles: alive, capacity: level === 'low' ? N >> 1 : N, quality: level, auto, frameAvgMs: +avg.toFixed(2) }
     },
     clear() { alive = 0 },
   }

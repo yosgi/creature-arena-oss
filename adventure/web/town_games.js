@@ -9,7 +9,7 @@ import {picture} from './town_rooms.js'
 import {stamp,prepare} from './town_pixels.js'
 import * as props from './town_props.js'
 import * as scenes from './town_scenes.js'
-import {actionKey,buttonFace,sayKeys} from './pad.js'
+import {actionKey,buttonFace,fingers,sayKeys} from './pad.js'
 const $=id=>document.getElementById(id), PI=Math.PI, W=320, H=184
 const DARK='#2c2233', CREAM='#fff2cf', GOLD='#ffd36b'
 const mod=(a,b)=>((a%b)+b)%b, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), noise=(x,y)=>{ const v=Math.sin(x*127.1+y*311.7)*43758.5; return v-Math.floor(v) }
@@ -20,8 +20,9 @@ export const active=()=>!!(play||ride)
 export const playing=()=>!!play
 // Replaces A / B / X / Y in hints with this player's real keys. Touch has none, and the panel
 // covers the accept button, so it says to leave first.
-const touchOnly=()=>!onPad()&&!couch()&&matchMedia('(pointer:coarse)').matches
-export const keyed=(text,invitation=null)=>invitation&&touchOnly()?tr('同伴邀请你：{name}。离开小活动就能接受。',invitation):sayKeys(text,k=>actionKey(k,couch(),onPad()))
+export const keyed=(text,invitation=null)=>invitation&&fingers()?tr('同伴邀请你：{name}。离开小活动就能接受。',invitation):sayText(text)
+// The rules name A and X. Fingers have the buttons themselves, in this order.
+const sayText=text=>fingers()?sayKeys(text,k=>k==='x'?tr('第二个按钮'):tr('第一个按钮')).replace(/ ?(第[一二]个按钮) ?/g,'$1').replace(/(^|[.!?] )t(?=he )/g,'$1T'):sayKeys(text,k=>actionKey(k,couch(),onPad()))
 // Games where every push of left or right is one key press. The others read the stick.
 const TAPS=new Set(['drums','sort','contest','photo'])
 const taps=()=>play?.phase==='play'&&TAPS.has(play.kind)
@@ -86,7 +87,7 @@ const onPad=()=>document.documentElement.hasAttribute('data-gamepad'), couch=()=
 // The buttons of this round, with "leave" asking once more after its first press.
 const keys=()=>play.bar.map(([k,label])=>[k,k==='b'&&asking()&&now()<armed?tr('离开？'):label])
 function buttons(box,list) {
-  const key=JSON.stringify(list)+onPad()
+  const key=JSON.stringify(list)+onPad()+fingers()
   if(box.dataset.key===key) return
   box.dataset.key=key; box.replaceChildren()
   for(const [k,label,id] of list) {
@@ -171,7 +172,7 @@ function layout(box) {
   if(box.dataset.kind!==(play?.kind||'')) box.dataset.kind=play?.kind||''
   if(title.textContent!==name) title.textContent=name
   if(left.textContent!==clockText) left.textContent=clockText
-  const said=sayKeys(text,k=>actionKey(k,couch(),onPad()))
+  const said=sayText(text)
   if(line.textContent!==said) line.textContent=said
   buttons(box.lastChild,look?[]:keys())
 }

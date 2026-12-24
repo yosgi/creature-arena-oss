@@ -22,14 +22,15 @@ import { createTitles } from './titles.js'
 import * as bay from './bay.js'
 import * as mounts from './mounts.js'
 import {
-  $, clamp, send, beep, toast, bindPage, state, seat, setState, title
+  $, clamp, send, beep, toast, hideToast, bindPage, state, seat, setState, title
 } from './field/context.js'
 import { fillIcons } from './field/creature_card.js'
 import {
   target, selected, aim, select, interact, forgetInteract, gateShown, inReach, reachableWild,
-  catchLabel, facingTarget, pickWild, promptNear
+  aimWild, catchLabel, facingTarget, promptNear
 } from './field/nearby.js'
 import { dismissReward, reward, rewardOpen } from './field/reward.js'
+import { placeTexts } from './field/place_texts.js'
 import { settings, MENU_PAGES, bindMenu, keepFocus, openMenu, subTabs } from './field/menu.js'
 import {
   forgetStory, updatePledges, keepReading, storyDialogue, gymGreeting, storyActive, talkDone, updateStory,
@@ -48,14 +49,16 @@ import { guide, guideKey } from './field/guide.js'
 import { actionNow, layoutActions, mateNow, ownFocus } from './field/action_dock.js'
 import * as mate from './field/mate.js'
 import * as bond from './world/bond.js'
+import * as egg from './world/eggs.js'
 import { edgeRoom } from './field/hud_edges.js'
+import { placeCard } from './field/card_place.js'
 // The drawing interface that game.js, couch.js and tests take from field.js (art.js takes initWorld
 // / draw from world.js directly).
 export {fx,storyForms,companionStep,splitCamera,focusPlan,couchCamera,couchPrompt} from './world.js'
 export { formName, showPortrait, memberStats } from './field/creature_card.js'
 export {
   INTERACTION_REACH, withinInteraction, standOff, TALK_BONUS, KEEP_INTERACT, livingSpot,
-  facingTarget, pickInteract, KEEP_TARGET, pickWild
+  aimWild, facingTarget, pickInteract, KEEP_TARGET, pickWild
 } from './field/nearby.js'
 export { dismissReward, rewardOpen } from './field/reward.js'
 export { menuPage, openMenu, keysChanged, turnMenu } from './field/menu.js'
@@ -84,7 +87,7 @@ const outdoorTitle=z=>title(z)
 outdoorTitle.outdoors=()=>index?.zones.length??0
 const titles=createTitles({send:(...a)=>send?.(...a), beep:cue=>beep?.(cue), talking:storyActive,
   blocked:()=>document.hidden||state?.scene.kind!=='field'||!!state.fight||storyActive()||!!document.querySelector(overlays)||rewardOpen()||titleGate.blocked(),
-  drawn:()=>!!view, names:outdoorTitle, table:()=>index?.titles, ids:()=>index.regionIds, host:()=>titleGate.host(), seat:()=>titleGate.seat})
+  drawn:()=>!!view, names:outdoorTitle, table:()=>index?.titles, ids:()=>index.regionIds, host:()=>titleGate.host(), seat:()=>titleGate.seat, place:placeCard})
 // The confirm key puts the title card away first. Next to something to interact with it returns
 // false, so the same press also does what the button says. With only a wild creature near, the
 // press just closes the title, so that skipping it never starts a battle.
@@ -100,6 +103,7 @@ export function room(code) {
   if(code===roomCode) return
   roomCode=code
   lastGain=null
+  texts.forget()
   titles.reset()
   fishing.forget()
   townUi.hide()
@@ -107,6 +111,7 @@ export function room(code) {
 export function reset() {
   roomCode=null
   lastGain=null
+  texts.forget()
   titles.reset()
   fishing.forget()
   townUi.hide()
@@ -123,13 +128,13 @@ export function reset() {
   lastSigns = lastWarp = null
   awaitSign(null)
 }
-let lastNotice
+const texts=placeTexts()
 function changeRegion(z) {
+  if(texts.enter(z)) hideToast()
   requestRegion(z)
   awaitSign(null)
   aim(null)
   select(null)
-  lastNotice=null
   forgetInteract()
   clearTimeout(notice)
   dismissReward()
@@ -224,10 +229,10 @@ bindMenu([
   ['bag',tr('背包'),backpack], ['wardrobe',tr('衣柜'),openWardrobe], ['team',tr('队伍'),openBook], ['journal',tr('手记'),guide],
   ['map',tr('地图'),openMap], ['settings',tr('设置'),settings],
 ])
-export function mount(ui, transmit, message, sound, icon, evolving) {
+export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   // Interacting with someone or something dismisses the title card.
   bindPage({send:(action,value)=>{ if(action==='site'||action==='interact')titles.skip(); return transmit(action,value) },
-    toast:message,beep:sound,portrait:icon,evolve:evolving})
+    toast:message,hideToast:hush,beep:sound,portrait:icon,evolve:evolving})
   keepReading()
   ui.classList.remove('story-talking')
   ui.innerHTML='<div id="fieldNav"><button id="atlas"><canvas width="150" height="90"></canvas><span></span></button><button id="fieldMenu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>' +
@@ -241,7 +246,7 @@ export function mount(ui, transmit, message, sound, icon, evolving) {
     '</button></section><button id="reel" hidden></button><button id="cutLine" hidden>' + tr('剪线') +
     '</button><div class="stick" id="stick"><div></div></div><section class="catchControls" id="actionDock"><div id="wildFocus"></div><div class="actionGrid"><button id="sneak">' +
     tr('潜行') +
-    '</button><button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button><button id="rideMain" hidden></button><button id="rideSide" hidden></button><button id="mateButton" hidden></button><button id="challenge" hidden><i></i><span>' +
+    '</button><button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button><button id="rideMain" hidden></button><button id="rideSide" hidden></button><button id="mateButton" hidden></button><button id="eggBall" hidden></button><button id="challenge" hidden><i></i><span>' +
     tr('挑战') + '</span></button><button id="throwBall" hidden><i></i><span>' + tr('投球') +
     '</span></button></div></section><figure id="storyPhoto" hidden><canvas width="320" height="174" role="img" aria-label="' + tr('照片') +
     '"></canvas></figure><section id="storyDialogue" role="region" aria-label="' + tr('剧情对话') +
@@ -292,6 +297,7 @@ export function mount(ui, transmit, message, sound, icon, evolving) {
   $('throwBall').onclick=()=>attempt('throw')
   $('peerDuel').onclick=()=>send('duel')
   $('mateButton').onclick=()=>mate.press(mateNow)
+  $('eggBall').onclick=()=>{ const ball=state?.scene.trip?.eggs?.ball?.[seat]; if(ball)send('egg',['ball',ball[0]]) }
 }
 export function update(s,me) {
   setState(s,me)
@@ -321,7 +327,8 @@ export function update(s,me) {
   townUi.update(s,me,index)
   skills.update(a,beep)
   gyms.update(a,beep)
-  bond.sounds(s,me,beep,document.documentElement.hasAttribute('data-couch'))
+  bond.sounds(s,me,beep)
+  egg.sounds(s,me,beep)
   if(!p.ride)fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
   mounts.sounds(p,me,(cue,options)=>beep(cue,0,0,options))
   // Shipwreck Bay: beam, collapsing houses and cries sound by the server clock, softer with
@@ -331,7 +338,7 @@ export function update(s,me) {
   if(a.trip)tripUpdate(a.trip)
   school.sfx(a.trip?.school,beep)
   gymGreeting(a.gymGreeting)
-  const nearbyBattle=a.joinWild
+  const nearbyBattle=!a.trip?.hush?.[me] && a.joinWild
   $('wildJoinBar').hidden=!nearbyBattle
   if(nearbyBattle){
     // As on the action button, the span is the verb and the small text what it applies to; the hint
@@ -345,8 +352,7 @@ export function update(s,me) {
     $('joinWild').onclick=()=>send('joinWild',nearbyBattle.id)
   }
   promptNear(x,y)
-  if (a.notice && a.notice[0]!==lastNotice) {
-    lastNotice=a.notice[0]
+  if (texts.fresh(a.notice)) {
     const [,text,cue,told]=a.notice
     if(!told)toast(cue==='invitation'?townUi.keyed(text,a.invited):text)
     beep(cue==='invitation'?'notice':cue||'notice')
@@ -357,7 +363,7 @@ export function update(s,me) {
   const preferred=near.filter(m=>front(m)===front(near[0]))
   const locked=near.find(m=>m[0]===selected)
   if(!a.wild.some(m=>m[0]===selected && dist(m)<260) || (target?.[0]===selected && !locked))select(null)
-  aim(preferred.includes(locked) ? locked : pickWild(preferred,target?.[0],dist))
+  aim(aimWild(a.trip?.hush?.[me],preferred,locked,target?.[0],dist))
   const can=!a.lines[me] && inReach(target) && !a.busy && performance.now()>=pendingUntil
   // The server switches to the next ball in stock by itself; keep label and count in step.
   const balls=shopUi.ballInfo(a,index)
@@ -444,6 +450,7 @@ export function tap(e) {
   for(const s of state.scene.trip?.spots||[]){
     if(Math.hypot(x-s.x*24-12,y-s.y*24+2)<19)return s.id==='long_train'&&interact?.site===s.id?openSignTravel():send('site',s.id)
   }
+  for(const [key,a,b] of state.scene.trip?.eggs?.here||[]) if(Math.hypot(x-a*24-12,y-b*24+2)<19) return send('site',key)
   const post=!indoor && index.signs?.[region]
   if(post && Math.abs(x-post[1]*24-12)<13 && y>post[2]*24-16 && y<post[2]*24+22) return interactSign(region)
   for(const [n,,,u,v] of state.scene.people) {

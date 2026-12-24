@@ -4,7 +4,7 @@ from the others. Nothing spawns within CLEAR cells of residents, story places, f
 signposts, piers, shortcuts or obstacles, so an action button never picks a partner over a talk. A
 replacement appears on the free cell furthest from the others in its zone.
 A walking partner does not approach another within GAP, enter KEEP_OUT cells around a place, crowd
-a resident or stray beyond ROAM from home.
+a resident, stray beyond ROAM from home or step onto a quiet cell of the map.
 Residents stop only REST cells or more from battle places and doors, and walk around battle places
 when they can.
 """
@@ -17,9 +17,11 @@ from activities.skills import BY_ZONE
 from field.trails import TRAILS
 from stories.homeland import STORM_SPOT
 from stories.meadow import ROAD_AWAKE
+from world import maps, north_map
 from world.places import SPOTS
-from world.regions import (SITES, GATES, SIGNS, OUTDOORS, STORM_ZONES, TILE, cell, center, clear,
-                           neighbours, route)
+from world.regions import (SITES, GATES, MAPS, SIGNS, OUTDOORS, STORM_ZONES, TILE, TOWN, ZONES, cell,
+                           center, clear, neighbours, route)
+from world.terrain import in_square
 
 # Cells (Chebyshev, as in regions.near_gate) kept free of spawns around these places.
 CLEAR = 3
@@ -89,6 +91,27 @@ def open_sites(z):
 
 
 @lru_cache(None)
+def quiet_cells(z):
+    """Cells where nothing wild appears or walks: what the map asks for, and the town square."""
+    own = maps.quiet(ZONES[z]['id']) or ZONES[z].get('layout') == 'gorge' and north_map.quiet
+    return frozenset((x, y) for y, row in enumerate(MAPS[z]['rows']) for x in range(len(row))
+                     if own and own(x, y) or z == TOWN and in_square(x, y))
+
+
+def near_grass(z, spot, n, others, gap=3*TILE):
+    """The n open cells of grass closest to `spot`, at least `gap` from each other and from others.
+    '.' may also be sand or a yard, but tufts (',') only grow in grass."""
+    rows, found = MAPS[z]['rows'], []
+    def grass(q):
+        x, y = cell(q)
+        return any(',' in row[max(0, x-1):x+2] for row in rows[max(0, y-1):y+2])
+    for q in sorted(filter(grass, open_sites(z)), key=lambda q: math.dist(q, spot)):
+        if len(found) < n and all(math.dist(q, o) >= gap for o in [*others, *found]):
+            found.append(list(q))
+    return found
+
+
+@lru_cache(None)
 def lattice(z, ox, oy):
     """Spawn candidates: every second open cell; ox and oy shift the grid."""
     sites = open_sites(z) or tuple(map(tuple, SITES[z]))
@@ -144,11 +167,34 @@ def open_spot(z, others, rng, people=(), sites=None, tries=160):
                                             default=0)+rng.random()*TILE/2))
 
 
-def roomy(z, pos, dest, home, others, people=(), roam=ROAM):
+def peaceful(z, spot):
+    """Whether this spot is on a quiet cell, where no trainer is chased or attacked."""
+    return z < OUTDOORS and cell(spot) in quiet_cells(z)
+
+
+@lru_cache(8)
+def ways_to(z, goal, walls):
+    """Cell -> next cell on the shortest way to the cell `goal` that keeps out of all places,
+    except those around the goal itself."""
+    near, out, todo = guard(z), {goal: goal}, deque([goal])
+    while todo:
+        q = todo.popleft()
+        beside = near.get(q, CLEAR+1) <= KEEP_OUT
+        for n in neighbours(*q):
+            if n not in out and (beside or near.get(n, CLEAR+1) > KEEP_OUT) and clear(center(*n), z, walls):
+                out[n] = q
+                todo.append(n)
+    return out
+
+
+def roomy(z, pos, dest, home, others, people=(), roam=ROAM, quiet=True):
     """Whether a wild partner may walk from pos to dest without crowding, entering a place or
-    straying from home. Moving outwards or into the open is always allowed.
+    straying from home. Moving outwards or into the open is always allowed. quiet=False: it may
+    enter quiet cells.
     """
     if math.dist(dest, home) > roam and math.dist(dest, home) > math.dist(pos, home):
+        return False
+    if quiet and peaceful(z, dest) and not peaceful(z, pos):
         return False
     near = guard(z)
     # Entering KEEP_OUT from outside is refused. Partners that started inside, such as the

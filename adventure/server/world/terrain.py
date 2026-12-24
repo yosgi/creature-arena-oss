@@ -7,7 +7,7 @@ from collections import deque
 from math import atan2, cos, hypot, sin
 from random import Random
 
-from world import map_detail, north_map, town_map
+from world import map_detail, maps, north_map, town_map
 from world.zones import (GATES, HEIGHT, OUTDOORS, PASSABLE, REGION_IDS, ROOMS, TOWN, UPSTAIRS, WIDTH,
                          ZONES, center, neighbours)
 
@@ -16,6 +16,11 @@ FENCES = [(24, 25, 5), (36, 25, 5), (26, 18, 4), (35, 18, 4), (22, 31, 4), (41, 
 # The grass north of Tide town where a new journey starts.
 MEADOW_COLUMNS = range(35, 51)
 MEADOW_ROWS = range(5, 18)
+
+
+def in_square(x, y):
+    """The town square of Tide town, which belongs to its people."""
+    return hypot(x-32, y-24) <= 5.5
 
 
 def base(z, x, y, rng):
@@ -277,7 +282,10 @@ def landscape(z):
             y = round(24+(gy-24)*t+(bend if abs(gx-32) == length else 0))
             for u, v in [(x, y), *neighbours(x, y)]:
                 pave(u, v)
-    if z == TOWN:
+    own_shape = maps.shape(ZONES[z]['id'])
+    if own_shape:
+        own_shape(rows, pave)
+    elif z == TOWN:
         for y in range(17, 34):
             for x in range(21, 44):
                 rows[y][x] = '=' if y == 24 or x == 32 or (y == 30 and 28 <= x <= 32) else '.'
@@ -313,7 +321,9 @@ def landscape(z):
             pave(x, 30)
         for x in range(28, 33):
             pave(x, 32)
-    if ZONES[z].get('layout') == 'maple_town':
+    if own_shape:
+        pass
+    elif ZONES[z].get('layout') == 'maple_town':
         town_map.layout(rows)
     elif ZONES[z].get('layout') == 'lane':
         lane(rows, pave)
@@ -332,8 +342,9 @@ def landscape(z):
     if ZONES[z].get('layout') in ('canals', 'belfry') or ZONES[z]['id'] == 'ranch':
         x, y = ZONES[z]['sign']
         rows[y][x] = '.'  # A grass patch for the signpost, on the square or beside the dairy path
+    own_sizes = maps.merged('SIZE')
     for x, y, k in buildings:
-        size = (town_map.SIZE[k] if k in town_map.SIZE else 4 if k == 'school' else 1
+        size = (own_sizes[k] if k in own_sizes else town_map.SIZE[k] if k in town_map.SIZE else 4 if k == 'school' else 1
                 if k in ('mill', 'light', 'signal', 'clocktower') else 3 if k.startswith('gym_')
                 or k in ('station', 'elder_tree', 'city_hall', 'city_gym', 'city_exchange',
                          'city_market') else 2)
@@ -346,7 +357,7 @@ def landscape(z):
 
     if ZONES[z]['id'] == 'maple_wood':
         town_map.wood_line(rows)
-    if z == TOWN:
+    if z == TOWN and not own_shape:
         carve(rows, 49, 6, 2, 2, 51, 6, 'T')
     for nook in ZONES[z].get('nooks', ()):
         carve(rows, *nook)
@@ -362,20 +373,19 @@ def landscape(z):
     for gate in GATES[z]:
         if (gate['x'], gate['y']) not in reached:
             raise ValueError((z, gate))
-    sites = []
+    sites, own_quiet = [], maps.quiet(ZONES[z]['id']) or ZONES[z].get('layout') == 'gorge' and north_map.quiet
     for y, row in enumerate(rows):
         for x, kind in enumerate(row):
             if kind in PASSABLE and (x, y) not in reached:
                 row[x] = 'R'
             elif kind in '.,':
-                if (z == TOWN
-                    and (hypot(x-32, y-24) <= 5.5 or (x in MEADOW_COLUMNS and y in MEADOW_ROWS))):
+                if own_quiet and own_quiet(x, y):
+                    continue
+                if z == TOWN and (in_square(x, y) or x in MEADOW_COLUMNS and y in MEADOW_ROWS):
                     continue
                 if (ZONES[z].get('layout') == 'village' and BAY_VILLAGE[0] <= x <= BAY_VILLAGE[2]
                     and BAY_VILLAGE[1] <= y <= BAY_VILLAGE[3]+3):
                     continue
-                if ZONES[z].get('layout') == 'gorge' and north_map.quiet(x, y):
-                    continue
                 sites.append(center(x, y))
     return dict(rows=[''.join(r) for r in rows], buildings=buildings, gates=GATES[z],
-                fences=FENCES if z == TOWN else []), sites
+                fences=maps.fences(ZONES[z]['id']) if own_shape else FENCES if z == TOWN else []), sites

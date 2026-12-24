@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 
 from creatures.roster import PARTNERS
 from field.wild import WORLD
-from stories import people
+from stories import eggs, people
 from transport import stand_ins
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,14 +18,15 @@ WEB_FILES = (
     'places.js', 'field.js', 'world.js', 'core.js', 'signs.js', 'direct.js', 'style.css',
     'couch.html', 'arena-seat.html', 'couch.js', 'pad.js', 'shared-hand.js', 'ceremony.js',
     'emotes.js', 'audio.js', 'story_music.js', 'battle_intro.js', 'modes.js', 'talk.js',
-    'roadworks.js', 'warmup.js', 'fx.js', 'skills.js', 'shop.js', 'fishing.js', 'swimmers.js',
+    'roadworks.js', 'warmup.js', 'fx.js', 'lighting.js', 'wind.js', 'daylight.js', 'skills.js', 'shop.js', 'fishing.js', 'swimmers.js', 'moon_rim.js',
     'fog_art.js', 'map_detail.js', 'map_props.js', 'actions.js', 'palette.js', 'terrain.js',
+    'grain.js', 'shores.js', 'water_fx.js',
     'terrain_worker.js', 'flora.js', 'dragon.js', 'people.js', 'titles.js', 'bay.js', 'bay_art.js',
     'ui_size.js', 'weather.js', 'town.js', 'town_art.js', 'town_rooms.js', 'town_games.js', 'gyms.js',
     'speakers.js', 'town_shared.js', 'town_pixels.js', 'town_props.js', 'town_scenes.js',
     'town_painter.js', 'speakers.css', 'mounts.js', 'gear_art.js', 'trainer_art.js', 'steeds.js',
     'i18n.js', 'reveal.js', 'choices.js',
-    'battle_rehearsal.json', 'sprite_worker.js', 'sprite_bakery.js', 'sprite_measure.js', 'hair_art.js', 'outfit_art.js', 'gear_items.js',
+    'battle_rehearsal.json', 'sprite_worker.js', 'sprite_bakery.js', 'sprite_measure.js', 'lit_by.js', 'hair_art.js', 'outfit_art.js', 'gear_items.js',
     'town_houses.js',
 )
 
@@ -43,6 +44,7 @@ FILES.update({'/'+path.relative_to(ROOT/'web').as_posix(): path
               for path in sorted((ROOT/'web').glob('*/*')) if path.suffix in ('.js', '.css')})
 FILES['/tiles.png'] = ASSETS/'terrain/punyworld-overworld-tileset.png'
 WORLD['people'] = people.catalog()
+WORLD['eggs'] = eggs.public()
 for atlas in ('world-houses.png', 'world-landscape.png'):
     FILES['/'+atlas] = ROOT/'web'/atlas
 for track in ['menu', 'battle', 'battle_hard']:
@@ -55,6 +57,7 @@ for ext in ['html', 'js', 'wasm', 'pck', 'audio.worklet.js', 'audio.position.wor
 STORY_ANIMS = {'ninetales': ('HitGround',), 'gengar': ('Pain', 'HitGround'), 'snorlax': ('Sleep',),
                'gyarados': ('Attack', 'Hurt', 'Sleep'), 'magikarp': ('Attack', 'Hurt', 'Sleep'),
                'rapidash': ('Attack',)}
+SLEEPERS = eggs.sleepers(eggs.TABLE.values())
 species_by_id = {i: p['id'] for i, p in enumerate(PARTNERS)}
 species_by_id.update(lamp='ampharos', marill='marill')
 # The story aliases above (lamp, marill) are separate keys. The open world always asks for
@@ -69,7 +72,8 @@ def animations_of(ident, species):
     """What the client may ask for. Ampharos's tail swing (Shoot) and closed eyes (Sleep) are only
     for the one at the lighthouse (web/dragon.js)."""
     lighthouse = ('Shoot', 'Sleep') if ident == 'lamp' else ()
-    return {'Walk', 'Idle', *STORY_ANIMS.get(species, ()), *lighthouse}
+    sleep = ('Sleep',) if species in SLEEPERS else ()
+    return {'Walk', 'Idle', *STORY_ANIMS.get(species, ()), *lighthouse, *sleep}
 
 
 def load_sprites(folder):

@@ -211,8 +211,9 @@ class Room:
         self.change = True
 
     async def broadcast(self):
-        online = self.connected()
-        for i, c in enumerate(self.clients):
+        for i in range(len(self.clients)):
+            # Read for each seat: anybody may have left or come back while the last one was sent.
+            c, online = self.clients[i], self.connected()
             if online[i]:
                 try:
                     obj = dict(**self.game.view(i), online=online,

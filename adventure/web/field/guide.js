@@ -6,6 +6,7 @@ import { peoplePage, peopleKey } from '../people.js'
 import * as school from '../school.js'
 import * as townUi from '../town_games.js'
 import * as mounts from '../mounts.js'
+import { eggPage, eggKey } from './egg_page.js'
 import { $, send, beep, portrait, state, seat, title, tags, esc } from './context.js'
 import { imageTag, fillIcons } from './creature_card.js'
 import { keepFocus, tabKeys } from './menu.js'
@@ -44,11 +45,13 @@ export function guide(tab='next'){
   keepFocus($('sheetBody'),()=>drawGuide(tab))
 }
 function drawGuide(tab){
-  const a=state.scene.trip,stats=a.stats
+  // The page of small things found on the way appears with the first of them.
+  const a=state.scene.trip,stats=a.stats,found=!!a.eggs?.found.length
+  if(tab==='eggs'&&!found)tab='next'
   $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>' + title(region) + '</h3><strong>' + skyName(a.sky,look(region)) + ' · ' + (a.low?tr('退潮'):tr('涨潮')) +
     '</strong></header><div class="tripTabs"><button id="nextPage">' + tr('下一步') + '</button><button id="friendsPage">' + tr('同行') + '</button><button id="peoplePage">' + tr('人物') +
-    '</button><button id="memoryPage">' + tr('纪念册') + '</button></div><div id="guideBody"></div></section>'
-  for(const page of ['next','friends','people','memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
+    '</button>' + (found ? '<button id="eggsPage">' + tr('路上的事') + '</button>' : '') + '<button id="memoryPage">' + tr('纪念册') + '</button></div><div id="guideBody"></div></section>'
+  for(const page of ['next','friends','people',...(found?['eggs']:[]),'memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
   $(tab+'Page').classList.add('gold')
   tabKeys()
   $('guide').dataset.tab=tab
@@ -107,7 +110,7 @@ function drawGuide(tab){
     // pictures of those never met are not loaded yet
     art.loadWild(Object.keys(index.mounts.rides),['Idle']).then(()=>$('peerName')?.isConnected&&fillIcons()).catch(()=>{})
     $('peerName').textContent=state.players[1-seat].name
-    $('duel').disabled=(!state.solo&&a.bot)||!!a.invited||!!a.apart
+    $('duel').disabled=(!state.solo&&a.bot)||!!a.invited||!!a.apart||!!a.hush?.some(Boolean)
     sheetAction('duel','duel')
     sheetAction('markHere','mark')
     if($('shareEvidence'))$('shareEvidence').disabled=!a.clue
@@ -115,6 +118,8 @@ function drawGuide(tab){
     if($('goMark'))$('goMark').disabled=mark[0]!==region
   }else if(tab==='people'){
     peoplePage(body,index,a,{art,ids,portrait,title})
+  }else if(tab==='eggs' && !a.school?.stolen){
+    eggPage(body,a.eggs.found)
   }else if(a.school?.stolen){
     body.innerHTML=school.COVER + '<p class="journalHint">' + tr('纪念册夹在手记里，也被叼走了。找到阿影就能拿回来，离开这一带也会自己飞回来。') + '</p>'
   }else{
@@ -143,5 +148,5 @@ function drawGuide(tab){
   school.paintPages(body)
 }
 export function guideKey(a){
-  return [JSON.stringify(state.scene.goal),mounts.ridesKey(index,state.scene.book,a),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,!!a.bayPhoto,!!a.school?.stolen,!!a.school?.page,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
+  return [JSON.stringify(state.scene.goal),eggKey(a),mounts.ridesKey(index,state.scene.book,a),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,!!a.hush?.some(Boolean),a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,!!a.bayPhoto,!!a.school?.stolen,!!a.school?.page,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
 }

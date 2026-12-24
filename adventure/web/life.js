@@ -7,9 +7,15 @@ import {drawDragon} from './dragon.js'
 import {owns as ownsBay} from './bay.js'
 import * as north from './north.js'
 import * as valley from './valley.js'
+import {house} from './map_detail.js'
+import {gleam,lighthouse} from './lighting.js'
+import {lampAt,skyAt} from './daylight.js'
 import {drawTeacher} from './steeds.js'
 import {umbrella} from './weather.js'
+import {placeScale, personScale} from './world/place_size.js'
 import {spot as townSpot, orangeTag} from './town.js'
+import {prop} from './rooms/rooms.js'
+import {onTop} from './world/on_top.js'
 // Number of outdoor regions and their looks, passed in by configure once info.json has loaded.
 let world={zones:12,looks:[]}
 export function configure(field) {
@@ -18,65 +24,25 @@ export function configure(field) {
 const outdoors=z=>z>=0&&z<world.zones
 const look=z=>world.looks[z]||{}
 
-// The room clock drives both the scenery and the characters on duty. With opts.tint=false, dusk,
-// night and window lights are left to fx.lighting and only the lighthouse beam and fireflies are
-// drawn here.
-export function light(art,c,a,z,map,view,me,t,opts={}) {
-  const {rect,glow,oval,rnd}=art
-  const {x,y,w,h}=view
-  const tint=opts.tint!==false
-  const hour=a.minutes/60
-  const twilight=Math.max(0,1-Math.min(Math.abs(hour-6),Math.abs(hour-18))/2)
-  const night=Math.min(1,Math.max(0,(Math.abs(hour-12)-5)/2))
-  if(!twilight && !night) return
+// The light of lighthouses and fireflies; everything else is painted by fx.lighting. calm: 0-1,
+// fireflies stay away in rain and snow.
+export function light(c,rnd,z,map,view,minutes,t,calm=1) {
+  const {x,y,w,h}=view, {night}=skyAt(minutes)
+  if(!night || !outdoors(z)) return
   c.save()
-  if(tint){
-    c.globalAlpha=twilight*(outdoors(z)?.23:.08)
-    rect(x,y,w,h,'#fa8151')
-    c.globalAlpha=night*(outdoors(z)?.51:.22)
-    rect(x,y,w,h,'#141344')
+  for(const [i,j,kind] of map.buildings) {
+    const lens=kind==='light' ? [0,-72] : house(kind)?.lens
+    if(!lens) continue
+    const u=i*24+12+lens[0],v=j*24+21+lens[1]
+    if(u<x-330||u>x+w+330||v<y-200||v>y+h+200) continue
+    lighthouse(c,u,v,t,lampAt(u,v,minutes))
   }
-  c.globalAlpha=night
-  if(!outdoors(z)) {
-    if(!tint){c.restore();return}
-    for(const u of [20,244]) for(const v of [110,179]) glow(u,v,48,'#ffb947b0')
-    glow(130,55,65,'#ffe19d77')
-  } else {
-    for(const p of me)glow(...p,67,'#fff8a347')
-    for(const [i,j,kind] of map.buildings) {
-      const u=i*24+12,v=j*24+21
-      if(u<x-110||u>x+w+110||v<y-90||v>y+h+180) continue
-      if(kind==='light') {
-        const angle=Math.sin(t*.52)*.75-1.2
-        c.save()
-        c.translate(u,v-72)
-        c.rotate(angle)
-        const beam=c.createLinearGradient(0,0,230,0)
-        beam.addColorStop(0,'#ffee95ad')
-        beam.addColorStop(1,'#ffee9500')
-        c.fillStyle=beam
-        c.beginPath()
-        c.moveTo(0,0);c.lineTo(230,-41);c.lineTo(230,41);c.fill()
-        c.restore()
-        if(tint)glow(u,v-72,43,'#fff27dde')
-      } else if(!tint) {
-        continue
-      } else if(kind==='red'||kind==='blue') {
-        for(const dx of [-27,27]) {
-          glow(u+dx,v-20,29,'#ffbd528f')
-          for(const b of [-4,1]) rect(u+dx+b,v-24,3,7,'#ffe594')
-        }
-      }
-      if(tint)glow(u,v,36,'#ffb24b55')
-    }
-    // Fireflies stay away in rain and snow.
-    const calm=opts.calm??1
-    if(calm>.05)for(let i=0;i<52;i++){
-      const u=rnd(i*16+4)*1536+Math.sin(t+i)*8,v=rnd(i*13+5)*1152+Math.cos(t*.55+i)*6
-      if(u<x||u>x+w||v<y||v>y+h) continue
-      c.globalAlpha=night*calm*(.6+.4*Math.sin(i+t*2))
-      glow(u,v,8,'#eafa6999');oval(u,v,1,1,'#fffca0')
-    }
+  if(calm>.05)for(let i=0;i<52;i++){
+    const u=rnd(i*16+4)*1536+Math.sin(t+i)*8,v=rnd(i*13+5)*1152+Math.cos(t*.55+i)*6
+    if(u<x||u>x+w||v<y||v>y+h) continue
+    c.globalAlpha=night*calm*(.6+.4*Math.sin(i+t*2))
+    gleam(c,u,v,11,'#eafa69')
+    c.fillStyle='#fffca0';c.fillRect(Math.round(u)-1,Math.round(v)-1,2,2)
   }
   c.restore()
 }
@@ -141,32 +107,35 @@ export function details(art,c,scene,z,positions,t) {
 // wet is the strength of the rain; people open umbrellas in heavy rain. hop(name) lifts a person
 // who just started speaking (speakers.js). near lists the viewers' positions, both when two share
 // the picture, and residents face the closest.
-export function residents(art,objects,people,near,t,wet=0,hop=()=>0) {
+export function residents(art,objects,people,near,t,wet=0,hop=()=>0,c=null) {
   for(const [n,shown,look,i,j,shop,direction,moving,name=shown] of people) {
     const u=i*24+12,v=j*24+12, me=near.reduce((a,b)=>Math.hypot(b[0]-u,b[1]-v)<Math.hypot(a[0]-u,a[1]-v)?b:a)
     const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
     objects.push([v,()=>{
       art.hero(look,u,v-hop(name),face,moving?t*6:null,1)
       if(wet>.12)umbrella(art,u,v,n)
-      const y=v-(wet>.12?50:33)+Math.sin(t*2+n)
-      art.oval(u,y,7,5,'#253342')
-      art.oval(u,y-1,6,4,shop?'#ffda79':'#fff4d6')
-      art.rect(u-3,y+2,2,3,shop?'#ffda79':'#fff4d6')
-      if(shop) {
-        art.rect(u-3,y-2,6,4,'#905235')
-        art.rect(u-1,y-3,2,2,'#905235')
-      } else for(const dx of [-3,0,3]) art.rect(u+dx,y-1,1,1,'#253342')
+      onTop(c,()=>{
+        const y=v-(wet>.12?50:33)+Math.sin(t*2+n)
+        art.oval(u,y,7,5,'#253342')
+        art.oval(u,y-1,6,4,shop?'#ffda79':'#fff4d6')
+        art.rect(u-3,y+2,2,3,shop?'#ffda79':'#fff4d6')
+        if(shop) {
+          art.rect(u-3,y-2,6,4,'#905235')
+          art.rect(u-1,y-3,2,2,'#905235')
+        } else for(const dx of [-3,0,3]) art.rect(u+dx,y-1,1,1,'#253342')
+      })
     }])
   }
 }
 
-// Shopkeepers (life.KEEPERS) stand by the counter and greet you on entering.
-export function keeper(art,objects,who,near,t) {
+// Shopkeepers (life.KEEPERS) stand by the counter and greet you on entering. gait: how they walk at a
+// change of shift.
+export function keeper(art,objects,who,near,t,[direction,moving]=[]) {
   const [,look,outfit,i,j]=who, u=i*24+12, v=j*24+12
   const me=near.reduce((a,b)=>Math.hypot(b[0]-u,b[1]-v)<Math.hypot(a[0]-u,a[1]-v)?b:a)
   // They face someone close by, otherwise the door.
-  const face=Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
-  objects.push([v,()=>art.hero(art.dressed(look,outfit),u,v,face,null,.95)])
+  const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
+  objects.push([v,()=>art.hero(art.dressed(look,outfit),u,v,face,moving?t*6:null,.95)])
 }
 
 export function clockLabel(minutes, day) {
@@ -386,28 +355,19 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
       if(k==='ranch_fraud'){
         art.hero(s.trainer,u,v,face(u,v),null,.95)
         art.hero(9,u+25,v+5,face(u+25,v+5),null,.95)
-        if(s.call&&!art.talking){
-          // Someone to talk to next: a bouncing exclamation mark.
-          const y=v-44+Math.abs(Math.sin(t*4))*-5
-          rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a')
-          rect(u-3,y+8,6,2,'#253342')
-        }
+        if(s.call&&!art.talking)onTop(c,()=>callMark(art,u,v-44,t)) // whom to talk to next
         return
       }
       if(k.startsWith('farm_')&&farm(art,c,s,u,v,t,ids,face(u,v)))return
       // The two tracks in Misty Pines look like those at home.
-      if(k.startsWith('fog_print')){pawPrints(art,u,v,s.angle);if(s.call&&!art.talking)callMark(art,u,v-26,t);return}
+      if(k.startsWith('fog_print')){pawPrints(art,u,v,s.angle);if(s.call&&!art.talking)onTop(c,()=>callMark(art,u,v-26,t));return}
       // Granny Qi, the Hazefox, Weezing and its young (fog_art.js).
       if((k.startsWith('fog_')||k==='hall_keeper')&&fogLandmark(art,c,s,u,v,me,t,ids))return
       if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);return}
       if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);return}
       if(k==='old_photo'){
         // The small table with the photo; after the group photo a second one stands beside it.
-        rect(u-17,v-11,34,5,'#4c3328');rect(u-16,v-11,32,3,'#a56f43')
-        rect(u-14,v-6,3,7,'#4c3328');rect(u+11,v-6,3,7,'#4c3328')
-        const frame=(x,edge,paper,mark)=>{rect(x-7,v-24,14,13,'#33241f');rect(x-6,v-23,12,11,edge);rect(x-4,v-21,8,7,paper);rect(x-2,v-18,2,4,mark);rect(x+1,v-17,2,3,'#f2e2b8')}
-        frame(s.photo?u-8:u,'#8a6a48','#c9a878','#6b5138')
-        if(s.photo)frame(u+8,'#e8c069','#8fb7c4','#d8605a')
+        prop(c,'photo_bench',u,v,{photo:!!s.photo})
         return
       }
       if(k==='letter_pile'){
@@ -439,8 +399,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
           return
         }
         const boss=s.kind==='boss'||s.kind==='legend'
-        const size=art.imgs[ids[s.form]+'Idle']?.bounds
-        const scale=size?Math.min(2,(boss?50:34)/Math.max(size.width,size.height)):1
+        const scale=placeScale(k,s.kind,art.imgs[ids[s.form]+'Idle']?.bounds)
         const slide=s.kind==='elite'?Math.sin(t*1.5)*7:0
         if(boss)glow(u,v-12,32+3*bob,s.kind==='legend'?'#eebdff77':'#ffb05755')
         const px=u+slide, py=v+bob*2
@@ -514,21 +473,14 @@ function farm(art,c,s,u,v,t,ids,face) {
       c.save();c.globalAlpha=.75;line(u+5,v-14,x,y+9,'#f4f1e4',.9);c.restore()
       kite(art,x,y,t)
     }
-    art.hero(art.dressed(s.trainer,s.outfit),u,v,face,null,k==='farm_kid'?.82:.95)
-    if(s.call&&!art.talking){
-      const y=v-44+Math.abs(Math.sin(t*4))*-5
-      rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a');rect(u-3,y+8,6,2,'#253342')
-    }
+    art.hero(art.dressed(s.trainer,s.outfit),u,v,face,null,personScale(k))
+    if(s.call&&!art.talking)onTop(c,()=>callMark(art,u,v-44,t)) // whom to talk to next
   }else if(k==='farm_steed')drawTeacher(art,c,ids,s.form,u,v,t)
   else{
-    const size=art.imgs[ids[s.form]+'Idle']?.bounds
-    const scale=size?Math.min(2,30/Math.max(size.width,size.height)):1
+    const scale=placeScale(k,s.kind,art.imgs[ids[s.form]+'Idle']?.bounds)
     sprite(ids[s.form],u,v,k==='farm_dog'?6:2,'Idle',scale)
     if(s.blanket){oval(u+1,v-8,11,6,'#7b5a86');oval(u+1,v-9,10,5,'#c59ad0');for(const x of [-5,0,5])rect(u+x,v-13,2,8,'#fff1d0')}
-    if(s.call&&!art.talking){
-      const y=v-44+Math.abs(Math.sin(t*4))*-5
-      rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a');rect(u-3,y+8,6,2,'#253342')
-    }
+    if(s.call&&!art.talking)onTop(c,()=>callMark(art,u,v-44,t)) // whom to talk to next
   }
   return true
 }

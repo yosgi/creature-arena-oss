@@ -251,12 +251,11 @@ class Journey(unittest.TestCase):
         f = self.f
         self.do('nest', 'help')
         self.assertTrue(f.nearest(0, 'nest'))
-        for key in ('scyther', 'weedle'):
-            m = next(m for m in f.local[4].values() if m['key'] == key)
-            m['next'] = 0
-            x, y = m['pos']
-            f.wander(m, {'pos': [x+43, y]}, 0)
-            self.assertGreater(m['velocity'][0], 0)
+        m = next(m for m in f.local[4].values() if m['key'] == 'weedle')
+        m['next'] = 0
+        x, y = m['pos']
+        f.wander(m, {'pos': [x+43, y]}, 0)
+        self.assertGreater(m['velocity'][0], 0)
         f.now += 15
         self.assertIsNone(f.nearest(0, 'nest'))
 

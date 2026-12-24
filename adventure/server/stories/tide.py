@@ -12,7 +12,7 @@ from i18n import listing, say, segments, spoken
 from stories.dragon_photo import OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
 from stories.episode import COMMON, Episode
 from stories.lamplight import LAMP_KEY, LAMP_ROOMS
-from world.regions import OUTDOORS, ROOMS, TOWN, Z, center
+from world.regions import OUTDOORS, ROOMS, TOWN, Z, center, counter_cell
 
 DRAGON = 'lamplight'  # the place where Ampharos sits
 JOINT[DRAGON] = ('give_bread', 'keep_bread')
@@ -356,7 +356,8 @@ class TideStory(DragonPhoto):
             z, x, y = self.life.post(4)
             return dict(id=key, name='乔叔的委托', z=z, x=x, y=y)
         if key == 'tide_bakery':
-            return dict(id=key, name='购买蜂蜜面包', z=Z('room.bakery'), x=5, y=3)
+            return dict(id=key, name='购买蜂蜜面包', z=Z('room.bakery'),
+                        **dict(zip('xy', counter_cell(Z('room.bakery')))))
         return None
 
     def tide_goal(self, i):

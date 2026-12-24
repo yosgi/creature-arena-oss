@@ -16,7 +16,7 @@ const MINE=new Set(['room.homing_tent','room.maple_station','room.maple_bakery',
 
 // ---- Walls and floors ----
 function shell(art,g,map,{wall,low,trim,floor,skirting='#6b4131'}) {
-  const {rect}=art, rows=map.rows, W=rows[0].length, exit=map.gates.find(q=>q.kind==='exit')
+  const {rect}=art, rows=map.rows, W=rows[0].length, exit=map.gates.find(q=>q.kind==='exit')||map.gates[0]
   const bottom=exit.y, w=W*T
   rect(0,0,w,rows.length*T,'#122631')
   rect(12,8,w-24,bottom*T+2,DARK)

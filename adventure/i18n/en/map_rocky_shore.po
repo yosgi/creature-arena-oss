@@ -1,0 +1,20 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/world/maps/rocky_shore.py
+msgid "叠一块"
+msgstr "Add a stone"
+
+#: server/world/maps/rocky_shore.py
+msgid "石堆"
+msgstr "Stone pile"
+
+#: server/world/maps/rocky_shore.py
+msgid "守夜石灯"
+msgstr "Night-watch lantern"
+
+#: server/world/maps/rocky_shore.py
+msgid "看海长椅"
+msgstr "Sea-view bench"

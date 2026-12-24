@@ -4,16 +4,34 @@ import math
 from activities import shop
 from creatures.field_data import FORMS, ROAMING_AGGRESSIVE, SKITTISH
 from creatures.temperament import EMOTE_CODES, Ctx, decide
+from field import spacing
 from field.movement import direction
 from field.population import calm_spot
-from field.spacing import roomy
+from field.spacing import peaceful, roomy
 from i18n import say
-from world.regions import OUTDOORS, TOWN, ZONES, center, clear, visible
+from stories import scenes
+from world.regions import OUTDOORS, TOWN, ZONES, cell, center, clear, visible
 from world.sky import RAIN
+
+
+HANDS = 8  # seconds after a press at a thing to do in which nothing attacks
 
 
 class WildMoves:
     """Mixed into Field."""
+
+    def left_alone(self, i):
+        """Whether nothing wild may chase or attack this trainer now: busy with something, sitting,
+        doing something with their hands, on a quiet cell, or while a story shows something in
+        their region."""
+        p = self.players[i]
+        return bool(self.busy(i) or self.rest[i] or peaceful(p['region'], p['pos'])
+                    or p['region'] in scenes.playing(self)
+                    or any(self.now-at < HANDS and self.play_near(i, key) for key, at in self.play_at.items()))
+
+    def hushed(self, i):
+        """What to say when this trainer wants a wild battle in the middle of a scene, else ''."""
+        return scenes.hushed(self, i)
 
     def tick_wild(self, step):
         self.get_up()
@@ -49,7 +67,7 @@ class WildMoves:
                                 zone_is_town=z == TOWN
                                 or (z < OUTDOORS and bool(ZONES[z].get('town'))),
                                 indoor=z >= OUTDOORS,
-                                player_busy=self.busy(i) or bool(self.rest[i]),
+                                player_busy=self.left_alone(i),
                                 grace_until=max(self.grace[i], self.cooldown[i]),
                                 lead_level=self.books[i][near['slot']]['level'],
                                 has_line_of_sight=visible(m['pos'], near['pos'], z)))
@@ -69,7 +87,7 @@ class WildMoves:
 
     def engage(self, i, m):
         """An aggressive wild partner reached a trainer: start a battle as if they had chosen it."""
-        if self.busy(i) or self.rest[i] or self.now < max(self.grace[i], self.cooldown[i]):
+        if self.left_alone(i) or self.now < max(self.grace[i], self.cooldown[i]):
             return
         # A repel sachet keeps aggressive partners from attacking.
         if shop.repelled(self, i):
@@ -105,14 +123,34 @@ class WildMoves:
 
     def roomy(self, m, dest):
         """Whether this step avoids crowding, residents, places and straying from home
-        (spacing.roomy). A charge is not limited.
+        (spacing.roomy). A charge is only stopped by a quiet place.
         """
-        if m.get('temper_state', {}).get('mode') == 'charge':
-            return True
         z = m['region']
-        return roomy(z, m['pos'], dest, m['home'],
+        if m.get('temper_state', {}).get('mode') == 'charge':
+            return not peaceful(z, dest) or peaceful(z, m['pos'])
+        shelter = self.sheltering(m)
+        return roomy(z, m['pos'], dest, dest if shelter else m['home'],
                      [o['pos'] for o in self.local[z].values() if o is not m],
-                     [r.pos for r in self.life.residents if r.z == z])
+                     [r.pos for r in self.life.residents if r.z == z], quiet=not shelter)
+
+    def sheltering(self, m):
+        """Whether this one is a Pichu on its way to the shelter of its zone in the rain, which may lie
+        among the houses."""
+        return (m['key'] == 'pichu' and self.sky in RAIN and m['region'] < OUTDOORS
+                and bool(ZONES[m['region']].get('rain_pichu')))
+
+    def shelter_step(self, m):
+        """Where it walks next: some steps along the way round the houses, or straight on."""
+        z, goal = m['region'], ZONES[m['region']]['rain_pichu']
+        walls = frozenset(self.wild_walls(z))
+        ways, q, turn = spacing.ways_to(z, goal, walls), cell(m['pos']), None
+        at = center(*goal)
+        for _ in range(4):  # up to the next corner, or it would cut through a doorway
+            old, q = q, ways.get(q)
+            if not q or turn not in (None, (q[0]-old[0], q[1]-old[1])) or not visible(m['pos'], center(*q), z, walls):
+                break
+            at, turn = center(*q), (q[0]-old[0], q[1]-old[1])
+        return at
 
     def wander(self, m, near, dt):
         if m['down'] > self.now or m.get('hooked'):
@@ -131,16 +169,8 @@ class WildMoves:
             seat = next((n for n, p in enumerate(self.players) if p is near), None)
             if m['key'] == 'weedle' and self.ambush.get(m['region'], 0) > self.now and d < 240:
                 self.run(m, -dx, -dy, min(72, d))
-            elif m['key'] == 'scyther' and d < 95:
-                # Scyther ambushes in the evergreen wood: it attacks without the warning mark.
-                if d <= 20 and seat is not None:
-                    m['velocity'] = (0, 0)
-                    m.update(until=self.now, next=self.now+8)
-                    return self.engage(seat, m)
-                self.run(m, -dx, -dy, min(105, d*1.3))
-            elif (m['key'] == 'pichu' and self.sky in RAIN and m['region'] < OUTDOORS
-                  and ZONES[m['region']].get('rain_pichu')):
-                u, v = center(*ZONES[m['region']]['rain_pichu'])
+            elif self.sheltering(m):
+                u, v = self.shelter_step(m)
                 self.run(m, u-x, v-y, min(65, math.hypot(u-x, v-y)))
             elif seat is not None:
                 # The temperament of each species is in temperament.py.

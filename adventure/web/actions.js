@@ -8,6 +8,7 @@
 //   tier     0 = people and signs; 1 = story spots, doors, items, trees, rocks, fishing; 2 = wild
 //   closest  a wild creature you knocked down and can throw at: beats everything if nearest
 //   alt      a second thing the wild creature allows (standing but catchable by stealth: 'throw')
+//   far      somebody a step out of reach: only when no creature can be battled or thrown at
 //   alone    visible but not possible yet: shown greyed out, only when nothing else is near
 //
 // Rules:
@@ -27,7 +28,7 @@ export const TIER_BONUS = [24, 12, 0]
 
 export function pickAction(cands, prev = null, counter = false, peer = false) {
   const all = cands.filter(Boolean)
-  const live = all.filter(c => !c.alone)
+  const close = all.filter(c => !c.alone && !c.far), live = close.length ? close : all.filter(c => !c.alone)
   const pool = live.length ? live : all.filter(c => c.alone).slice(0, 1)
   const raw = c => c.d - (c.act === prev ? KEEP_ACTION : 0)
   const score = c => raw(c) - (TIER_BONUS[c.tier] ?? 0)
@@ -56,11 +57,12 @@ export function pickAction(cands, prev = null, counter = false, peer = false) {
 }
 
 // Whether "challenge your friend" may use the chip. Not in couch play (the journal still offers
-// it), nor with an AI partner, an offline friend, a pending invitation, during the 30 s cooldown
-// (also enforced by the server), in a battle, while fishing, or too far away.
+// it), nor with an AI partner, an offline friend, a pending invitation, during a scene of
+// either, during the 30 s cooldown (also enforced by the server), in a battle, while fishing, or too
+// far away.
 export const PEER_REACH = 48
 export function peerAvailable({ couch, solo, trip, me, peer, region, busy, fishing, d }) {
-  if (couch || solo || fishing || busy || !trip || trip.bot || trip.invited || trip.duelWait > 0) return false
+  if (couch || solo || fishing || busy || !trip || trip.bot || trip.invited || trip.duelWait > 0 || trip.hush?.some(Boolean)) return false
   if (!peer || peer.offline || peer.region !== region || me?.battling || peer.battling) return false
   return d < PEER_REACH
 }
@@ -70,8 +72,9 @@ export function peerAvailable({ couch, solo, trip, me, peer, region, busy, fishi
 export const SEAT_STEP = 36
 export function interactCandidate(pick) {
   if (!pick) return null
+  if (pick.doorway) return { act: 'interact', d: -99, front: true, tier: 0, doorway: true }   // before everything, see promptNear
   const here = !!pick.id?.play && pick.d < SEAT_STEP
-  return { act: 'interact', d: here ? 0 : pick.d, front: pick.front || here, tier: here || pick.kind === 'talk' || pick.kind === 'sign' ? 0 : 1 }
+  return { act: 'interact', far: !!pick.far, d: here ? 0 : pick.d, front: pick.front || here, tier: here || pick.kind === 'talk' || pick.kind === 'sign' ? 0 : 1 }
 }
 
 // Wild target { d, reach, down, rate, reason, empty } to candidate.
@@ -89,8 +92,18 @@ export function wildCandidate(t) {
 //   o.fishing   while fishing the area belongs to the reel / release buttons
 export function decide(o, prev = null) {
   if (o.fishing) return { primary: null, chip: null }
-  const cands = [o.interact, wildCandidate(o.wild)].filter(Boolean)
+  // A creature knocked down in front of somebody in a doorway is there for a few seconds only: the
+  // throw keeps the large key and the way through is on the small one. Then it is up again, so
+  // nobody is locked in.
+  const wild = wildCandidate(o.wild), last = o.interact?.doorway && wild?.closest && wild.front
+  const cands = [last ? { ...o.interact, d: wild.d + 1, front: false } : o.interact, wild].filter(Boolean)
   return pickAction(cands, prev, o.counter || false, !!o.peer && peerAvailable(o.peer))
+}
+
+// A partner further back in the party wants to come out (stories/eggs.py): it takes the small key
+// from everything but a wild creature and an invitation of the friend.
+export function ballChip(r, { ball, quiet }) {
+  if (ball && !quiet && !['throw', 'challenge', 'mate'].includes(r.chip)) r.chip = 'ball'
 }
 
 // Extra details and small print for an interaction. People, glints and boats have none, and an
@@ -136,19 +149,21 @@ export function spotPrompt(label) {
 const clip = (text, n) => { const s = [...text.replace(/\s+/g, ' ').trim()]; return s.length > n ? s.slice(0, n - 1).join('') + '…' : s.join('') }
 const wide = text => (HAN.test(text) ? 1 : 2.4) // Latin letters are narrower than Chinese characters
 export const overhead = (key, verb, detail = '') => key + ' ' + clip(verb, Math.round(10 * wide(verb))) + (detail.trim() ? '\n' + clip(detail, Math.round(8 * wide(detail))) : '')
-// Width of that hint with its background.
-export function overheadWidth(c, text, size) {
+// Width of that hint with its background. second: the other trainer's key on the same hint.
+export function overheadWidth(c, text, size, second = '') {
   const [main, detail = ''] = text.split('\n')
   c.font = 'bold ' + size + 'px system-ui'
-  const w = c.measureText(main).width
+  const w = c.measureText(main).width + (second ? c.measureText(second).width + 5 : 0)
   if (!detail) return w + 12
   c.font = Math.round(size * .86) + 'px system-ui'
   return w + 18 + c.measureText(detail).width
 }
-export function drawOverhead(c, text, x, y, color, size) {
+// second: { key, color } of the other trainer, right after the first key.
+export function drawOverhead(c, text, x, y, color, size, second) {
   const [main, detail = ''] = text.split('\n'), big = 'bold ' + size + 'px system-ui', small = Math.round(size * .86) + 'px system-ui'
   c.font = big
-  const w = c.measureText(main).width
+  const key = second ? main.slice(0, main.indexOf(' ')) : '', one = key && c.measureText(key).width, two = second ? c.measureText(second.key).width + 5 : 0
+  const w = c.measureText(main).width + two
   c.font = small
   const d = detail ? c.measureText(detail).width : 0, gap = detail ? 6 : 0, left = x - (w + gap + d) / 2
   c.fillStyle = '#122b41e8'
@@ -162,7 +177,12 @@ export function drawOverhead(c, text, x, y, color, size) {
   }
   c.font = big
   c.fillStyle = color
-  c.fillText(main, left, y + 1.5)
+  if (!second) return c.fillText(main, left, y + 1.5)
+  c.fillText(key, left, y + 1.5)
+  c.fillStyle = second.color
+  c.fillText(second.key, left + one + 5, y + 1.5)
+  c.fillStyle = '#fff6dc'
+  c.fillText(main.slice(key.length), left + one + two, y + 1.5)
 }
 // Outline colours of wild creatures match their difficulty button.
 export const DIFFICULTY_COLORS = { weak: '#91d397', medium: '#f8ce76', strong: '#f39b8c' }

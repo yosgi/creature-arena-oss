@@ -192,6 +192,77 @@ class ActionButton(unittest.TestCase):
         """)
         self.assertEqual([True,False,True,False,True,False,True,False,None],r)
 
+    def test_somebody_straight_ahead_comes_before_nothing(self):
+        """Two steps away the button already talks, but whatever is in reach still wins."""
+        r = self.run_node("""
+          const n=await import(%s), far=[{d:48,id:{site:'kid'},talk:true,front:true}]
+          const near=[{d:20,id:3,talk:false,front:false}]
+          console.log(JSON.stringify([
+            f.withinInteraction(48,'somebody'),f.withinInteraction(57,'somebody'),f.withinInteraction(48,'somebody',false,false),
+            n.pickNear([],far).id,n.pickNear(near,far).id,n.pickNear([],[])
+          ]))
+        """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
+        self.assertEqual([True, False, False, {'site': 'kid'}, 3, None], r)
+
+    def test_a_creature_in_reach_comes_before_somebody_out_of_reach(self):
+        r = self.run_node("""
+          const n=await import(%s), who=far=>a.interactCandidate({id:{site:'kid'},kind:'spot',d:48,front:true,far})
+          const wild=(d,reach,front=true)=>({d,front,reach,down:0,rate:reach?40:0,reason:'',empty:false})
+          const main=(far,w)=>a.decide({interact:who(far),wild:w}).primary
+          const scene={cast:{x:{at:[50,0]}}}
+          console.log(JSON.stringify([main(true,wild(50,true)),main(true,wild(31,true,false)),main(true,wild(90,false)),main(true,null),
+            n.watching(scene,0,0),n.watching(scene,-60,0),n.watching({...scene,home:1},0,0),n.watching(null,0,0)]))
+        """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
+        self.assertEqual(['challenge', 'challenge', 'interact', 'interact', True, False, False, False], r)
+
+    def test_the_thing_one_faces_comes_before_the_friend(self):
+        """Two steps from the lamb's nest the button offers the nest; with one's back to it, or with a
+        wall in between, the friend. The server walks up to the thing."""
+        r = self.run_node("""
+          const W=await import(%s), C=await import(%s), n=await import(%s), m=await import(%s)
+          W.initWorld({field:{tile:24,forms:{},zones:[],rooms:[],looks:[],items:{}},partners:[]},{})
+          const main=(row,face,wall)=>{
+            const rows=['#######','#.....#',wall?'#####.#':'#.....#','#.....#','#.....#','#######']
+            W.enterRegion(0,{item:'x',rows,inspect:[5,4],gates:[],furniture:[['小羊的窝',2,1,1,1,'']]})
+            C.setState({players:[{face,pos:[60,row*24+12]},{pos:[84,row*24+12]}],scene:{lines:[null,null],people:[],signs:[],routes:[],glints:[],trip:null}},0)
+            n.promptNear(60,row*24+12)
+            const r=a.decide({interact:a.interactCandidate(n.interactPick),wild:null})
+            m.pickMate(r,{b:{near:true},me:0,name:'小薇'},1e6)
+            return [r.primary,n.interactPick?.id??null]
+          }
+          console.log(JSON.stringify([main(2,4),main(3,4),main(3,0),main(4,4),main(3,4,true)]))
+        """ % tuple(json.dumps((WEB / p).as_uri()) for p in ('world.js', 'field/context.js', 'field/nearby.js', 'field/mate.js')))
+        nest = ['interact', {'prop': 0}]
+        self.assertEqual([nest, nest, ['mate', None], ['mate', None], ['mate', None]], r)
+
+    def test_the_friend_on_the_way_to_a_thing_comes_first(self):
+        r = self.run_node("""
+          const n=await import(%s)
+          console.log(JSON.stringify([n.between([60,80],60,100,60,50),n.between([84,80],60,100,60,50),n.between([60,120],60,100,60,50),n.between([60,30],60,100,60,50)]))
+        """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
+        self.assertEqual([True, False, False, False], r)
+
+    def test_nobody_is_called_through_a_fence(self):
+        r = self.run_node("""
+          const n=await import(%s), open=(rows)=>(i,j)=>rows[j]?.[i]==='.'
+          console.log(JSON.stringify([
+            n.straight(open(['.','.','T']),12,12,[0,2]),       // the last cell is the person's own
+            n.straight(open(['.','F','.']),12,12,[0,2]),
+            n.straight(open(['.','.','T']),12,12,[0,2],true)]))
+        """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
+        self.assertEqual([True, False, False], r)
+
+    def test_two_can_do_something_side_by_side(self):
+        """The thing is at (5,4), people stand at (5,5): beside the other one or a step back the
+        button still offers it and not the friend."""
+        r = self.run_node("""
+          const n=await import(%s), open=(i,j)=>j!==4 && j!==7, p={x:5,y:4}, swing={x:5,y:4,wide:[-2,1]}
+          const at=(i,j,face,q=p)=>n.playReach(open,i*24+12,j*24+12,face,q)
+          console.log(JSON.stringify([at(5,5,4),at(6,5,2),at(6,5,0),at(5,6,0),at(3,6,0,swing),at(8,5,2),at(5,8,4)].map(q=>q&&[q.at,q.front])))
+        """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
+        self.assertEqual([[[5, 4], True], [[5, 4], True], [[5, 4], True], [[5, 4], True], [[3, 4], True],
+                          None, None], r)
+
     def test_no_creature_is_within_reach_of_an_empty_spot(self):
         # Tapping empty ground asks for this, and has to go on and walk there.
         r = self.run_node("""

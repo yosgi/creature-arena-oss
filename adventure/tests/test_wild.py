@@ -13,7 +13,7 @@ from rooms.session import Adventure
 from world.gym_plans import PLANS
 from world.regions import (
     GATES, HOME, MAPS, OUTDOORS, REGION_IDS, REGION_INDEX, ROOMS, ROOM_POS, SITES, START, TILE,
-    TOWN, UPSTAIRS, ZONES, cell, center, clear, neighbours, outside, route, visible,
+    TOWN, UPSTAIRS, ZONES, cell, center, clear, counter_cell, neighbours, outside, route, visible,
 )
 from world.terrain import MEADOW_COLUMNS, MEADOW_ROWS
 
@@ -23,8 +23,12 @@ class FieldTest(unittest.TestCase):
         self.field = Field([dict(partner=0), dict(partner=1)], False, seed=7)
         self.a, self.b = self.field.players
         # Combat mechanics use a known low-level encounter; wild generation is tested separately.
-        self.field.wild[max(self.field.wild)-1].update(key='meowth', rank=0, level=1)
-        # These tests take place near the fixed wild partners in the town centre.
+        # The last three stand around the town centre, where these tests take place.
+        last = max(self.field.wild)
+        for n, dx, dy, level in ((last-2, -48, -24, 2), (last-1, 0, 48, 1), (last, 48, -24, 3)):
+            spot = [HOME[0]+dx, HOME[1]+dy]
+            self.field.wild[n].update(home=spot, pos=list(spot), level=level)
+        self.field.wild[last-1].update(key='meowth', rank=0, level=1)
         self.a['pos'] = HOME.copy()
         self.b['pos'] = [HOME[0]+30, HOME[1]]
 
@@ -64,8 +68,11 @@ class FieldTest(unittest.TestCase):
                 self.assertTrue(all(cell(q) in reached for q in SITES[z]))
                 self.assertTrue(all(cell(m['pos']) in reached
                                     for m in self.field.local[z].values()))
-            else:
-                self.assertIn((gym['stage'][0], gym['stage'][1]+1) if gym else (5, 3), reached)
+            elif gym:
+                self.assertIn((gym['stage'][0], gym['stage'][1]+1), reached)
+            elif 'counter' in MAPS[z].get('room', dict(counter=None)):
+                # A room without a counter: test_rooms walks to everything in it.
+                self.assertIn(counter_cell(z), reached, REGION_IDS[z])
         # The upper floors of Sprout Biotech have no street door, but stairs from floor to floor.
         self.assertEqual(len(connected), len(MAPS))
         for rid, (down, landing) in UPSTAIRS.items():

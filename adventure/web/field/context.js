@@ -7,8 +7,8 @@ export const $ = id => document.getElementById(id)
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 // What the page provides at mount: messages to the server, sound, toast, portraits, and evolve, which
 // plays an evolution and resolves at its end.
-export let send, beep, toast, portrait, evolve=async()=>{}
-export function bindPage(page) { ({send,beep,toast,portrait,evolve}=page) }
+export let send, beep, toast, hideToast=()=>{}, portrait, evolve=async()=>{}
+export function bindPage(page) { ({send,beep,toast,hideToast=()=>{},portrait,evolve}=page) }
 // The latest state from the server and this player's seat.
 export let state, seat
 export function setState(s,me) { state=s; seat=me }

@@ -1,8 +1,8 @@
 # 彩蛋
 
-> **Summary.** **Planned.** 25 small optional scenes that happen when a certain partner walks in front: Charmander lights a grill, Water types save houses from a fire, Celebi gives a fox one last evening with its trainer. Rules first, then the full list. The scenes themselves are in the script.
+> **Summary.** **Planned; the shared part is built** (`server/stories/eggs.py`). 25 small optional scenes that happen when a certain partner walks in front: Charmander lights a grill, Water types save houses from a fire, Celebi gives a fox one last evening with its trainer. Rules first, then the full list. The scenes themselves are in the script.
 
-状态：都是计划，还没做（只有沉船湾路口的草垛，现在就能让水系伙伴浇灭）。每一段的台词写在[剧本](story_script.md)对应的那一场后面。
+状态：大家共用的部分做好了（暗示、演出、存档、手记那一页，见 `server/stories/eggs.py`），每个彩蛋本身还是计划，还没做（只有沉船湾路口的草垛，现在就能让水系伙伴浇灭）。每一段的台词写在[剧本](story_script.md)对应的那一场后面。
 
 ## 规矩
 
@@ -15,7 +15,7 @@
 - **要留下点什么。** 每个彩蛋做完，那个地方都会变一点点，下次来还看得见。
 - **小时候和长大了不一样。** 同一个伙伴进化以后再来，会有另一种反应。这也是整个故事在说的事。
 - **手记里有一页「路上的事」。** 遇到一个，就多一张小图。没遇到的不显示总数，免得变成任务。
-- **不会遇见自己。** 当地的那一只（阿影、怪力、九尾等）要是已经跟你们同行，就由它从队伍里走出来，和走在前面的那只碰面。它自己走在前面时，不触发，除非那个彩蛋本来就是写给它的（别的花）。
+- **不会遇见自己。** 当地的那一只（阿影、怪力、九尾等）要是已经跟你们同行，就由它从队伍里走出来，和走在前面的那只碰面。它自己走在前面时，不触发，除非那个彩蛋本来就是写给它的（别的花）。双人时，它跟着其中一个人走在前面，另一个人领着合适的伙伴，就由它自己来演，不会多出一只。它在盒子里，或者跟着好友在很远的地方，彩蛋就先等一等。
 - **难过的要有出口。** 改不了已经发生的事，可是可以多陪一会儿。
 - **错过了大多还能补。** 总表里写着以后还能不能遇到。只有绑在一个瞬间上的，才只有一次。
 - 奖励只给小东西：零食、帽子、摆件。不给强力的道具，不让人觉得非做不可。
@@ -61,6 +61,8 @@
 
 ## 做的时候省着点
 
+- 「留到第二天早上」指天亮的时候，早上六点，不是半夜十二点。
+- 存档只往前走。旧版本不认识彩蛋，用旧版本打开存档再保存，看过的彩蛋和留下的东西就没有了，小礼物以后会再给一次。所以上线以后不要退回没有彩蛋的版本；非退不可，先备份存档。
 - 第一批每个彩蛋只留下一样小东西或一句话，不做新的日常行为。
 - 定做的帽子先做大约六种体型，其余的只量头、说一句。
 - 天才那段压在一分半钟里，用窗外的光表示时间。

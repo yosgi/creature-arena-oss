@@ -76,9 +76,14 @@ class Episode:
     holds: Hook = None  # (field, i) -> True while the trainer can neither act nor walk
     seated: Hook = None  # (field, i) -> True while the trainer can act but not walk
     busy: Hook = None  # (field, i) -> True while nothing else may start with this trainer
-    # (field) -> True from the first to the last moment of a scene that people are watching, the gaps
-    # between its parts included. What can wait, such as news of an open road, waits for it.
+    # (field) -> the regions, in a tuple, where people are watching a scene, from its first to its last
+    # moment and the gaps between its parts included; else something false. What can wait, such as
+    # news of an open road, waits for it, and nothing wild attacks there.
     playing: Hook = None
+    # (field, i) -> True, or words of the story's own, while this trainer takes part in something that
+    # runs by itself or watches it from near: no wild battle and no ball then. Without this hook it is
+    # everybody in the regions of `playing`.
+    hush: Hook = None
     posts: Hook = None  # (field, resident) -> True when the story places this resident
 
     calls_rain: Hook = None  # (field) -> True while the story wants rain where its trainers are
@@ -87,6 +92,8 @@ class Episode:
     view: Hook = None  # (field, i, z) -> entries for the trip part of the view
     decorate: Hook = None  # (field, i, spots): labels and marks of the places in sight
     escort: Hook = None  # (field) -> [look, seat] of someone walking along, or None
+
+    eggs: tuple = ()  # optional scenes for certain partners, see stories/eggs.py
 
     # --- Memory cards ---
     cards: dict = default(default_factory=dict)  # see stories/people.py
