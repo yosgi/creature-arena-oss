@@ -572,8 +572,8 @@ msgid "老乔天天托海鸥问我，明天出不出得了船。出得了！就�
 msgstr "Old Joe sends a seagull every day to ask if the boats can go out tomorrow. They can! It’ll be bumpy."
 
 #: server/stories/meadow_folk.py
-msgid "毽子草往哪儿飘，信就往哪儿寄。小豆那封，飘偏了二里地。"
-msgstr "Letters go where the Hoppip drift. Bean’s missed by half a mile."
+msgid "毽子草往哪儿飘，信就往哪儿寄。上回那封，飘偏了二里地。"
+msgstr "Letters go where the Hoppip drift. The last one missed by half a mile."
 
 #: server/stories/meadow_folk.py
 msgid "没睡。我在听。……呼。"
@@ -654,6 +654,10 @@ msgstr "They’re all hiding under my hat. Don’t touch, it’s full."
 #: server/stories/meadow_folk.py
 msgid "那大家伙在打呼噜？难怪，我说今天的西风怎么一顿一顿的。我那支笛子要是还在……唉，丢磨坊那边了。"
 msgstr "So the big one is snoring? No wonder the west wind keeps stuttering today. If only I had my flute... Ah well, I lost it over by the mill."
+
+#: server/stories/meadow_folk.py
+msgid "你兜里那支，刻着「蒲」字吧？吹给那大家伙听听。它小时候就听这个睡，也听这个醒。"
+msgstr "That one in your pocket says “Reed”, doesn’t it? Play it for the big one. As a little one it fell asleep to that tune, and woke up to it."
 
 #: server/stories/meadow_folk.py
 msgid "是你们吹的？……我那笛子，见了你们倒是肯响。留着吧，跟着走路比跟着我强。"

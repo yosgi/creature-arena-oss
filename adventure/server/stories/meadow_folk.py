@@ -34,7 +34,7 @@ MEET = {
 LINES = {
     PU: {
         'wind': ('上午这阵风年轻，走路连蹦带跳。', '老乔天天托海鸥问我，明天出不出得了船。出得了！就是颠。',
-                 '毽子草往哪儿飘，信就往哪儿寄。小豆那封，飘偏了二里地。'),
+                 '毽子草往哪儿飘，信就往哪儿寄。上回那封，飘偏了二里地。'),
         'nap': ('没睡。我在听。……呼。',),
         'pipe': ('晚上的风认得路，不用我看着。', '小穗的磨盘响，我就睡得着。它一停，我倒醒了。'),
         'rain': '雨是风背来的。背不动了，就撒手。',
@@ -59,6 +59,7 @@ LINES = {
 # About Snorlax, once each: while it lies in the lane, and afterwards by the way it was woken.
 NEWS = {
     PU: dict(asleep='那大家伙在打呼噜？难怪，我说今天的西风怎么一顿一顿的。我那支笛子要是还在……唉，丢磨坊那边了。',
+             found='你兜里那支，刻着「蒲」字吧？吹给那大家伙听听。它小时候就听这个睡，也听这个醒。',
              flute='是你们吹的？……我那笛子，见了你们倒是肯响。留着吧，跟着走路比跟着我强。',
              fight='你们跟它打了一架？草都知道了，趴了一片。',
              bread='它从我跟前走过去，带着一身面包味。风都饿了。',
@@ -176,6 +177,8 @@ class MeadowFolk:
             self.want_save = True
             return MEET[key]
         now = 'asleep' if 'road' not in self.flags else self.road_way()
+        if key == PU and now == 'asleep' and 'flute' in self.flags:
+            now = 'found'
         told = f'mead_news:{key}:{now}'
         # About the drawn faces only while they can still be seen.
         fits = now != 'lullaby' or self.hair()
