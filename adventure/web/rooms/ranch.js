@@ -85,11 +85,12 @@ export const ROOMS = {
       { kind: 'hanging', x: 165, y: 184, up: 106, o: { hex: '#b4583f' } },
     ],
     decor(p) {
-      p.plank(105, 56, 54, 3, DARK, 4)
+      // The dog's own door, low in the wall.
+      p.plank(108, 53, 28, 3, DARK, 4); p.fill(110, 56, 24, 17, DARK, 1); p.fill(108, 56, 3, 17, DARK, 3); p.fill(133, 56, 3, 17, DARK, 3)
       range(5, n => { const x = 110 + n * 11, hue = [RED, BLUE, RED, '#7a5a92', BLUE][n]; p.poly([[x - 3, 40], [x + 3, 40], [x + 2, 47], [x - 2, 47]], hue, 4); p.ball(x, 49, 3.6, 3.6, n === 2 ? '#c8ced2' : GOLD); p.set(x, 49, K(n === 2 ? '#c8ced2' : GOLD)[1]) })
     },
     lamps: [{ x: 140, y: 144, r: 122 }, { x: 204, y: 104, r: 112, color: [255, 172, 92], always: .5, flicker: true }],
-    live(E) { fire(E, 204, 92, 28, 20, 95.2) },
+    live(E) { fire(E, 204, 92, 28, 20, 95.2); bellAndFlap(E) },
   },
   // Cool stone on the working side, boards and a table on the family's side.
   'room.cheese_house': {
@@ -166,7 +167,30 @@ function spinning(p) { for (const [a, b] of [[-14, -18], [4, 16]]) p.line((a + b
 function basketOfWool(p) { for (let j = 0; j < 12; j++) for (let i = -10; i <= 10; i++) p.set(i, -j, K(TAN)[((i + 40 >> 1) + (j >> 1)) % 2 ? 4 : 2]); p.edge(); p.ball(-4, -14, 6, 5, WOOL); p.ball(4, -14, 6, 5, '#eadcc0'); p.ball(0, -18, 5, 4, WOOL); p.edge().shadow(0, 0, 12, 3) }
 
 // ---- The dog ----
-function basket(p) { p.ball(0, -8, 22, 10, '#b4814c'); for (let k = -20; k < 21; k += 4) p.line(k, -7, k + 2, 1, '#b4814c', 1); p.ball(0, -11, 18, 7, '#c9603f', { flat: .4 }); for (let a = 0; a < 6; a += .05) p.set(Math.cos(a) * (12 - a), -11 + Math.sin(a) * (5 - a * .5), K('#c9603f')[1]); p.ball(1, -11, 3, 3, GOLD); p.edge().shadow(0, 0, 24, 4) }
+function basket(p) { p.ball(0, -8, 22, 10, '#b4814c'); for (let k = -20; k < 21; k += 4) p.line(k, -7, k + 2, 1, '#b4814c', 1); p.ball(0, -11, 18, 7, '#c9603f', { flat: .4 }); for (let a = 0; a < 6; a += .05) p.set(Math.cos(a) * (12 - a), -11 + Math.sin(a) * (5 - a * .5), K('#c9603f')[1]); p.edge().shadow(0, 0, 24, 4) }
+// The worn bell lies in the bed. Touched, it hops out, rolls to the dog's door, knocks and comes back.
+// The door swings only when the text above it has gone (2.4 s).
+function bellAndFlap(E) {
+  const a = E.since(0), KNOCK = 2.5, BED = [193, 131], DOOR = [122, 79]
+  const out = clamp((a - .9) / 1.5, 0, 1), back = clamp((a - 4) / 1.5, 0, 1), q = a > 5.6 ? 0 : out - back, ease = q * q * (3 - 2 * q)
+  const hop = a < .8 ? Math.abs(Math.sin(a / .8 * Math.PI * 2)) * (a < .4 ? 10 : 5) : back > .85 && back < 1 ? Math.sin((back - .85) / .15 * Math.PI) * 6 : 0
+  const x = Math.round(BED[0] + (DOOR[0] - BED[0]) * ease), y = Math.round(BED[1] + (DOOR[1] - BED[1]) * ease + Math.sin(ease * Math.PI) * 9), turn = Math.floor(ease * 22) % 4
+  E.put(q > .04 ? y + 3 : 142.2, () => {
+    if (q > .04) { E.c.globalAlpha = .3; E.rect(x - 3, y + 2, 7, 2, '#182739'); E.c.globalAlpha = 1 }
+    const v = y - Math.round(hop)
+    E.rect(x - 3, v - 4, 7, 8, '#7a4a18'); E.rect(x - 4, v - 3, 9, 6, '#7a4a18'); E.rect(x - 2, v - 3, 5, 6, '#e2a83c'); E.rect(x - 3, v - 2, 7, 4, '#e2a83c'); E.rect(x - 2, v - 2, 2, 2, '#ffe9a0')
+    E.rect([x, x + 1, x, x - 1][turn], [v + 1, v, v - 2, v][turn], 1, 2, '#6b4220')
+  })
+  // The flap hangs from its upper edge: swinging, it shows the light of the yard under it.
+  const s = a - KNOCK, wide = s > 0 && s < 3 ? Math.abs(Math.sin(s * 5)) * (1 - s / 3) : 0, h = 16 - Math.round(wide * 10)
+  E.put(72.1, () => {
+    if (h < 16) { E.rect(111, 56, 22, 16, E.S.night > .5 ? '#2c4460' : '#a9d6a0'); E.rect(111, 69, 22, 3, E.S.night > .5 ? '#22384a' : '#6fa860') }
+    E.rect(111, 56, 22, h, '#b8804c'); E.rect(111, 56, 22, 1, '#e0b078'); E.rect(111, 55 + h, 22, 1, '#5a3826')
+    const p = Math.round(h * .3); E.rect(119, 57 + p + 2, 6, Math.max(1, h * .25 | 0), '#5a3826')
+    if (h > 9) for (const [u, v] of [[117, 1], [120, 0], [123, 0], [126, 1]]) E.rect(u, 56 + p + v - 1, 2, 2, '#5a3826')
+  })
+  if (s > 0 && s < 1.6) notes(E, 122, 50, s)
+}
 function crooks(p) { p.plank(-22, -12, 44, 12, WOOD, 3); p.fill(-22, -12, 44, 2, WOOD, 5); p.edge(); for (const [x, h, hex] of [[-13, 56, TAN], [1, 50, '#a8703f'], [14, 34, '#d9a45a']]) { p.line(x, -9, x, -h, hex, 4, 2); p.line(x + 2, -9, x + 2, -h, hex, 2); for (let a = 3.1; a < 6.8; a += .08) { p.set(x + 6 + Math.cos(a) * 5, -h + Math.sin(a) * 5, K(hex)[5]); p.set(x + 6 + Math.cos(a) * 4, -h + Math.sin(a) * 4, K(hex)[3]) } } for (const y of [-31, -27, -24]) p.fill(14, y, 2, 1, DARK, 0); p.edge().shadow(0, 0, 25, 4) }
 function bowls(p) { for (const [x, r, hex, food] of [[-7, 11, '#5f86a4', '#a8703f'], [14, 7, WOOL, '#d9b27c']]) { for (let j = 0; j < 7; j++) for (let i = -r + j * .2; i <= r - j * .2; i++) p.set(x + i, -6 + j, K(hex)[i < -r * .4 ? 5 : i < r * .4 ? 3 : 2]); p.ball(x, -6, r, 3, hex); p.ball(x, -6, r - 2, 2, food, { flat: .5 }) } p.ball(-8, -8, 3, 2, '#c9905a'); p.edge().shadow(0, 0, 22, 4) }
 function cups(p, y) { for (const [x, hex] of [[-20, '#5f86a4'], [-8, '#c9603f']]) { p.fill(x, y - 8, 8, 8, hex, 4); p.fill(x + 6, y - 8, 2, 8, hex, 2); p.fill(x + 8, y - 6, 2, 4, hex, 3) } p.line(-6, y - 8, -4, y - 12, CREAM, 5, 2); p.line(-3, y - 8, -1, y - 11, CREAM, 5, 2); p.fill(8, y - 13, 14, 13, GOLD, 3); p.fill(10, y - 11, 10, 9, '#a9d4e0', 4); p.ball(13, y - 4, 2, 3, '#c9603f'); p.ball(17, y - 4, 3, 2, '#d9a85a') }
