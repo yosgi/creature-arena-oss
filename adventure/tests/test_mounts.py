@@ -4,6 +4,7 @@ saves, and everything that can suddenly be gone.
 import gzip
 import json
 import math
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -620,6 +621,17 @@ class NeverStuck(unittest.TestCase):
         f.act(0, 'team', ['box', f.party[0][-1]])
         run(f, .3)
         self.dry(f)
+
+    def test_a_stick_goes_round_the_islet_of_tide_town(self):
+        # The stick has 16 directions and is not quite steady: sliding up and slipping down took
+        # turns in front of the islet, and the mount stayed where it was.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tools'))
+        self.addCleanup(sys.path.pop, 0)
+        import walk_audit
+        f = walk_audit.sea_field()
+        for form in RIDES:
+            if RIDES[form]['kind'] == 'water':
+                self.assertIsNone(walk_audit.steer(f, TOWN, form, seas.node_pos((32, 69)), seas.node_pos((122, 80))))
 
     def test_teleports_and_scenes_put_the_mount_away(self):
         f = field()
