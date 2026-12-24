@@ -20,6 +20,7 @@ from world.regions import (
 )
 from world.sky import SKY_SPAN, SKY_START
 
+from real_battle import started
 from test_growth import Peer
 
 
@@ -125,6 +126,8 @@ class Journey(unittest.TestCase):
         f.close_result(0)
         f.life.coins[0] = 79
         f.request(0, 'fog_gym', False)
+        self.assertTrue(f.view(0)['canRetreat'])  # nothing to see yet
+        f.fights[0].game.frames = [None, None]
         self.assertFalse(f.view(0)['canRetreat'])
         f.act(0, 'retreat', None)
         self.assertIsNone(f.fights[0].retreated)
@@ -614,9 +617,8 @@ class Godot(unittest.IsolatedAsyncioTestCase):
             fight = f.fights[0]
             try:
                 f.act(0, 'load', None)
-                await f.advance(0)
+                await started(self, f, 0, fight.game)
                 frame = fight.game.frame(0)
-                self.assertTrue(frame, fight.game.log)
                 foe = frame['state']['units']['opponent_0']
                 expected = math.floor(FORM_STATS['squirtle'][0]*stat_multiplier(4)*health+.5)
                 self.assertEqual(expected, foe['max_hp'])
@@ -641,9 +643,8 @@ class Godot(unittest.IsolatedAsyncioTestCase):
             try:
                 for i in t.seats:
                     f.act(i, 'load', None)
-                await f.advance(0)
+                await started(self, f, 0, m)
                 frame = m.frame(0)
-                self.assertTrue(frame, (key, m.log))
                 self.assertEqual(frame['side'], 'a1' if t.coop else 'player')
                 uid = frame['side']+'_1'
                 self.assertEqual(frame['state']['units'][uid]['evolution_stage'], 3)
@@ -732,10 +733,9 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
             try:
                 m.meta.update(loaded=[True, True], mounted=[True, True], count=0)
                 m.assist = [True, True]
+                proc = await started(self, f, 0, m)
                 for _ in range(3100):
                     await f.advance(0)
-                    if m.process:
-                        proc = m.process
                     if not f.fights[0]:
                         break
                 self.assertIsNotNone(f.results[0], key)

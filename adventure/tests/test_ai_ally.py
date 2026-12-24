@@ -1,11 +1,11 @@
 """Solo play: the AI companion joins wild battles. Run with python3 -m unittest -v
 test_ai_ally.py.
 """
-import asyncio
 import unittest
 
 from battle.encounter import Encounter, member
 from battle.trials import active_slots
+from real_battle import started
 from field.encounters import WILD_ALLY_HEALTH, WILD_ALLY_STRENGTH, wild_health
 from rooms.room import Room
 
@@ -129,16 +129,6 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
             self.play('challenge', self.ident-1)
             self.assertEqual(f.fights[0].seats, [0, 1], outcome)
 
-    async def running(self, f, match):
-        # The battle slot may still be used by a battle of the previous test that is closing, and
-        # then no process starts in that step: wait until it is free.
-        for _ in range(200):
-            if match.process:
-                return match.process
-            await asyncio.sleep(.05)
-            await f.advance(0)
-        self.fail('战斗进程一直没有起来')
-
     async def test_real_battle_runs_to_the_end(self):
         f = self.open()
         self.play('challenge', self.ident)
@@ -146,8 +136,7 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         # does not hurt, so the battle is won for certain
         match.spec['parties'][1][0].update(health=3, strength=.2)
         self.play('load')
-        await f.advance(0)
-        proc = await self.running(f, match)
+        proc = await started(self, f, 0, match)
         frame = match.frame(0)
         self.assertTrue(match.joined)
         self.assertEqual(frame['state']['mode'], '2v1')
@@ -182,8 +171,7 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         match.spec['parties'][0][0]['health'] = .3
         match.join_party[0]['health'] = 3
         self.play('load')
-        await f.advance(0)
-        proc = await self.running(f, match)
+        proc = await started(self, f, 0, match)
         self.play('mount', match.id)
         played = False
         for _ in range(1500):
@@ -206,7 +194,7 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         for mon in match.spec['parties'][0]+match.join_party:
             mon['health'] = 100  # damage is not capped by the remaining health
         self.play('load')
-        await f.advance(0)
+        proc = await started(self, f, 0, match)
         self.play('mount', match.id)
         hit = 0
         for _ in range(1500):
@@ -217,11 +205,9 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
             if hits:
                 hit = max(hits)
                 break
-        proc = await self.running(f, match)
         self.play('retreat')
         await f.advance(0)
-        if proc:
-            await proc.wait()
+        await proc.wait()
         return hit
 
     async def test_wild_strength_reaches_the_referee(self):
