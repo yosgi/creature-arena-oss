@@ -198,9 +198,13 @@ class Eggs(EggHints, EggCast):
         if not egg.front:
             return
         (left, top), (right, bottom) = center(*egg.front[:2]), center(*egg.front[2:])
-        here = [n for n, p in enumerate(self.players) if p['region'] == egg.z]
-        front = [n for n in here if left <= self.players[n]['pos'][0] <= right
-                 and top <= self.players[n]['pos'][1] <= bottom and self.egg_may_step(n)]
+
+        def before(pos):
+            return left <= pos[0] <= right and top <= pos[1] <= bottom
+        # Whoever is on the way to another place is soon gone, and keeps that way.
+        here = [n for n, p in enumerate(self.players) if p['region'] == egg.z and not (
+            self.egg_on_the_way(n) and (self.walk_to[n] or not before(self.paths[n][0])))]
+        front = [n for n in here if before(self.players[n]['pos']) and self.egg_may_step(n)]
         if not front:
             return
         sides = [[center(*spot) for spot in side] for side in egg.sides]
@@ -226,11 +230,20 @@ class Eggs(EggHints, EggCast):
             if self.egg_steered(n):
                 del s['aside'][n]  # goes where it likes
                 self.paths[n].clear()
+            elif self.paths[n] and self.paths[n][0] != spot:
+                del s['aside'][n]  # has just been sent somewhere else
             elif n in s['moved'] and dist(p['pos'], spot) < 2:
                 p['face'] = direction(there[0]-p['pos'][0], there[1]-p['pos'][1])
         return self.now > s['room'] or not any(self.paths[n] for n in s['aside'])
 
+    def egg_on_the_way(self, n):
+        """Whether this trainer was sent somewhere by a tap; a companion or an absent friend only follows."""
+        return bool(self.paths[n]) and not self.offline[n] and not (self.solo and n)
+
     def egg_may_step(self, n):
+        if self.offline[n]:  # nobody reads or decides anything there, so only what holds the feet counts
+            p = self.players[n]
+            return not (self.fights[n] or self.results[n] or p.get('battling') or p.get('ride') or self.held(n))
         return self.egg_ready(n, True) and not self.panel[n] and not self.egg_steered(n)
 
     def egg_steered(self, n):

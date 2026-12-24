@@ -180,6 +180,52 @@ class Grill(EggCase):
         self.assertLess(self.f.players[0]['pos'][0], center(31, 35)[0])
         self.assertNotIn(0, self.f.egg_scene['aside'])
 
+    def walk_past(self, start, goal, before=0):
+        """The friend walks by a tap on the ground while the first one presses. Returns the end of the way."""
+        f = self.f
+        self.give('charizard')
+        self.calm(f, 8)
+        for n, spot in ((0, (31, 35)), (1, start)):
+            f.players[n]['pos'] = center(*spot)
+            f.paths[n].clear()
+        if before:  # already making room
+            f.act(0, 'site', self.egg.key)
+            self.calm(f, before)
+            self.assertIn(1, f.egg_scene['aside'])
+        f.act(1, 'move', list(center(*goal)))
+        self.assertTrue(f.paths[1])
+        if not before:
+            self.calm(f, .1)
+            f.act(0, 'site', self.egg.key)
+        self.assertIsNotNone(f.egg_scene)
+        self.calm(f, 6)
+        return f.players[1]['pos']
+
+    def test_a_friend_on_the_way_elsewhere_goes_on(self):
+        if self.solo:
+            self.skipTest('the companion only follows')
+        for start, before in (((30, 35), 0), ((32, 35), .1)):
+            with self.subTest(start):
+                self.clear(self.f)
+                self.f.egg_scene = None
+                self.assertLess(dist(self.walk_past(start, (38, 35), before), center(38, 35)), 2)
+                self.assertIsNotNone(self.f.egg_scene)
+                self.assertNotIn(1, self.f.egg_scene['aside'])
+
+    def test_a_friend_whose_way_ends_in_front_steps_aside(self):
+        if self.solo:
+            self.skipTest('the companion only follows')
+        end = self.walk_past((30, 35), (32, 35))
+        self.assertRoom([self.f.players[0]['pos'], end])
+
+    def test_an_absent_friend_makes_room_as_well(self):
+        if self.solo:
+            self.skipTest('needs a friend')
+        self.f.offline[1] = True
+        for cells in (((32, 35), (31, 35)), ((31, 35), (32, 35)), ((33, 35), (31, 35)), ((30, 35), (31, 35))):
+            with self.subTest(cells):
+                self.assertRoom(self.make_room(*cells))
+
     def test_repeats_are_short(self):
         for take in EGGS[0].takes.values():
             self.assertLess(len(list(eggs.flat(take.short))), len(list(eggs.flat(take.steps))))
