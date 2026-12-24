@@ -110,6 +110,8 @@ const put=(c,b,x,y)=>{ c.imageSmoothingEnabled=true; c.drawImage(b.image,x-b.w/2
 export function boardOf(g,map,nameOf) {
   const cols=map.rows[0].length, rows=map.rows.length, x=g.x*T+12
   if(g.kind==='stairs') return {kind:'stairs',x,y:14,foot:70}  // its sign is part of the room
+  // Rooms with a front wall: the sign hangs on it beside the door, where nobody can stand before it.
+  if(g.kind==='exit'&&map.room) return {kind:'exit',text:g.sign||nameOf(g.to),x,y:g.y*T+(rows>12?-21:20),foot:-1,beside:x<cols*T*.62?1:-1}
   if(g.kind==='exit') return {kind:'exit',text:g.sign||nameOf(g.to),x,
     y:rows>12?g.y*T-21:g.y*T+13,foot:-1}  // in tall rooms the buttons of the page cover the step below the door
   if(g.kind==='door') {
@@ -149,7 +151,7 @@ export function draw(art,c,objects,{map,nameOf,shown,goal,region,people,view,t,b
         art.oval(b.x,b.foot+1,7,2.4,'#14334255')
         art.rect(b.x-2.5,b.foot-32,5,33,DARK); art.rect(b.x-1.5,b.foot-32,3,32,'#a5673c'); art.rect(b.x-1.5,b.foot-32,1,32,'#dda263')
       }
-      if(picture) put(c,picture,b.x,b.y)
+      if(picture) put(c,picture,b.x+(b.beside?b.beside*(picture.w/2+23):0),b.y)
       if(ours) put(c,marker(),b.x,b.y-(b.kind==='exit'?20:picture?picture.h/2+13:20)-Math.abs(Math.sin(t*3.4))*5)
       c.globalAlpha=1
     }])

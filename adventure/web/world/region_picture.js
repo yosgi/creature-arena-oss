@@ -6,6 +6,7 @@ import * as detail from '../map_detail.js'
 import { interior, gymStands, gymPracticeAreas } from '../places.js'
 import { homeLights, homeRoom } from '../rooms/homes.js'
 import { townRoom } from '../town_rooms.js'
+import * as rooms from '../rooms/rooms.js'
 import { index, art, tile, look } from './catalog.js'
 import { live } from './regions.js'
 import { prop } from './props.js'
@@ -18,7 +19,10 @@ export function show(R) {
   R.chunks=new Map(); R.partial=new Map(); R.props=new Map(); R.asked=new Map()
   R.waterFx=null; R.foamAt=0; R.water=false; R.baking=false; R.idleQueued=false; R.view=null; R.shaken=new Set()
   loadGymScenery(R,index.regionIds?.[z],map.gym,map.rows)
-  R.roomImage=gyms.interior(art,index.regionIds?.[z],map,R) || (indoor?homeRoom(art,index.regionIds?.[z],map)||townRoom(art,index.regionIds?.[z],map)||interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null)
+  // Rooms with a plan of their own (rooms/rooms.js) bring their light with them.
+  const own=indoor && rooms.prepare(index.regionIds?.[z],map)
+  R.room=own ? index.regionIds[z] : null
+  R.roomImage=own || gyms.interior(art,index.regionIds?.[z],map,R) || (indoor?homeRoom(art,index.regionIds?.[z],map)||townRoom(art,index.regionIds?.[z],map)||interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null)
   // The tree and rock sprites (4 of each) are baked one by one when idle, so that none pops in
   // after the fade.
   R.kinds=model?['T','R'].flatMap(k=>[0,1,2,3].map(n=>[k,n])):[]

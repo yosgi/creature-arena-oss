@@ -3,6 +3,7 @@ import * as actions from '../actions.js'
 import * as mounts from '../mounts.js'
 import { fx, art, tile, ids, clamp } from './catalog.js'
 import { frames } from './motion.js'
+import { shapeOf } from '../rooms/rooms.js'
 
 // Merged view: the upper layer draws only its own half, so both layers must draw both players'
 // outlines, as with key hints overhead. couch.js fetches the other seat's target from its layer
@@ -66,6 +67,8 @@ export function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,targe
   }
   if(spec.shape==='prop') return ring(u,j*24+21,16,6)
   if(spec.shape==='furniture' && pick.box) {
+    const own=R.room && shapeOf(R.room,pick.id.prop)
+    if(own) return trace(...own)
     const [fa,fb,fw,fh]=pick.box
     return ring((fa+fw/2)*24,(fb+fh)*24-3,Math.max(9,fw*10),6)
   }

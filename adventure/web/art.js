@@ -702,8 +702,10 @@ export async function init(data) {
 }
 // Field zoom in CSS pixels per world pixel: by room size indoors, by view size outdoors. Small
 // rooms (264x240) fill the view; halls and gyms follow the player and show more surroundings.
+// A room seen whole. On a narrow telephone a wide one keeps its size and the camera follows.
+const wholeZoom = ([rw,rh], w, h) => Math.max(Math.min(w/(Math.max(rw,264)+6),h/(Math.max(rh,240)+4),4),Math.min(w/270,h/244,1.44))
 const fieldZoom = (s, me, w, h) => s.players[me].region>=meta.field.zones.length ?
-  (world.wholeRoom(s.players[me].region) ? Math.min(w/270,h/244,4) : Math.min(w/278,h/314,3)) :
+  (world.wholeRoom(s.players[me].region) ? wholeZoom(world.roomSize(s.players[me].region),w,h) : Math.min(w/278,h/314,3)) :
   Math.max(w/780, h/540, Math.min(w/252,h/215,2.85))
 // Single seat: one camera on the whole canvas, RESOLUTION canvas pixels per world pixel.
 export function draw(s, me) {
