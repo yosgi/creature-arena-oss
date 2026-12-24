@@ -39,11 +39,11 @@ console.log(JSON.stringify([6,12,17,18.2,23].map(h=>{const m=D.moodAt(h*60);retu
         self.assertGreater(gold['land'][1], gold['land'][2])
         self.assertGreater(rose['land'][2], rose['land'][1])
         self.assertGreater(night['land'][2], 1.5*night['land'][1])
-        # Yellow sand and brown roads are blue in the moonlight too, not grey or green.
+        # Yellow sand and brown roads lean to blue in the moonlight too, not to grey or green.
         for r, g, b in ((239, 208, 139), (205, 165, 105)):
             red, green, blue = [255-(255-c*m)*(1-moon/255) for c, m, moon in zip((r, g, b), night['land'], night['moon'])]
-            self.assertGreater(blue, green*1.12)
-            self.assertGreater(blue, red*1.2)
+            self.assertGreater(blue, green*1.06)
+            self.assertGreater(blue, red*1.12)
         # Long shadows fall to the other side in the morning, and there are none at noon or night.
         self.assertTrue(dawn['morning'] and dawn['shade'] > .1 and not gold['morning'] and gold['shade'] > .2)
         self.assertEqual([0, 0], [noon['shade'], night['shade']])
@@ -107,6 +107,27 @@ console.log(JSON.stringify({same:JSON.stringify(a)===JSON.stringify(b),n:a.lengt
         self.assertEqual(0, r['day'])  # plain daylight costs nothing
         self.assertEqual(0, r['made'])
         self.assertEqual([2, 2, 2, 2], r['large'])  # never more than two large pictures
+
+    def test_a_room_with_its_own_light_gets_nothing_here(self):
+        # The rooms of web/rooms light themselves (R.room); painted here as well they would be twice as dark.
+        r = self.node('''
+const lamps=[{x:500,y:300,r:50,color:'#ffd08a'}], run=own=>{const log=[],from=made;for(const m of [360,1060,1320])L.createLighting()(context(log),view,{own,minutes:m,indoor:true,fixed:lamps,lights:lamps,sky:{k:1,twilight:1,night:1}});return [log.length,made-from]}
+console.log(JSON.stringify({own:run(true),old:run(false)}))''')
+        self.assertEqual([0, 0], r['own'])
+        self.assertGreater(r['old'][0], 0)
+        self.assertIn('fx.lighting(c,view,{own:!!R.room,', (WEB/'world.js').read_text())
+
+    def test_water_at_night_is_dark_and_silver_not_electric(self):
+        night = self.node('console.log(JSON.stringify(D.moodAt(1320)))')
+        for water in ((49, 124, 175), (65, 183, 189), (61, 111, 127)):
+            seen = []
+            for c, m, sky, moon in zip(water, night['water'], night['shine'], night['moon']):
+                add = min(255, moon+sky*night['shine'][3])
+                seen.append(255-(255-c*m)*(1-add/255))
+            self.assertLess((max(seen)-min(seen))/max(seen), .75, water)
+            self.assertGreater(max(seen), 80)  # still readable for fishing
+            self.assertEqual(max(seen), seen[2])
+        self.assertLess((night['band'][2]-night['band'][0])/255, .12)  # ripples are silver
 
     def test_a_lamp_warms_the_ground_and_is_mirrored_only_in_water_below_it(self):
         r = self.node('''

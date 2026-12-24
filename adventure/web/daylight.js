@@ -21,7 +21,7 @@ export function skyAt(minutes) {
 // water, all over and in the path of the sun. sun: glow from the side of the low sun. shade: strength
 // of the long shadows. Strengths are the fourth number. moon: blue haze added to everything, since
 // yellow sand and brown roads multiplied by blue would be grey.
-export const NIGHT = { land: [.425, .515, .9], water: [.27, .43, .68], shine: [90, 130, 190, .07], band: [170, 200, 255, .1], sun: [90, 110, 200, 0], shade: 0, moon: [4, 10, 40] }
+export const NIGHT = { land: [.415, .515, .775], water: [.32, .4, .53], shine: [160, 180, 208, .08], band: [212, 222, 236, .13], sun: [90, 110, 200, 0], shade: 0, moon: [6, 11, 34] }
 const DARK = [0, 0, 0]
 const DAY = { land: [1, 1, 1], water: [1, 1, 1], shine: [255, 220, 170, 0], band: [255, 236, 190, 0], sun: [255, 214, 140, 0], shade: 0 }
 export const ROSE = { land: [.95, .7, .73], water: [.78, .52, .7], shine: [255, 106, 128, .36], band: [255, 158, 104, .5], sun: [255, 120, 112, .24], shade: .3 }

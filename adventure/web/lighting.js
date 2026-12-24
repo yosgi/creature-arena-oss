@@ -135,8 +135,10 @@ export function createLighting(low = () => false) {
   /* lights: [{ x, y, r, color, flicker, strength, post, hand }]. fixed lights and those with post are
      lit and put out one by one (daylight.js); hand is a lantern somebody carries, which lights the
      ground without a glow of its own. layers (world/light_layers.js): the water and the mirrored
-     lamps of a region. slot: which camera. */
-  return function paint(ctx, view, { minutes = 720, rain = 0, clear = 1, indoor = false, fixed = [], lights = [], t = 0, sky = null, look = null, layers = null, slot = 0 } = {}) {
+     lamps of a region. slot: which camera. own: the room lights itself
+     (R.room), so nothing at all is painted here. */
+  return function paint(ctx, view, { own = false, minutes = 720, rain = 0, clear = 1, indoor = false, fixed = [], lights = [], t = 0, sky = null, look = null, layers = null, slot = 0 } = {}) {
+    if (own) return
     moodAt(minutes, mood, { sky, clear, rain, look, indoor })
     if (plain(mood)) return
     const thrifty = low(), scale = thrifty ? 4 : 2
@@ -236,9 +238,9 @@ export function createLighting(low = () => false) {
   }
   // Sparks on the waves in the path of the sun or the moon.
   function glitter(ctx, view, glints, middle, mood, t) {
-    const strength = Math.min(1, mood.band[3] * 2.4), reach = view.w * (mood.night > .7 ? .15 : .26)
+    const strength = Math.min(1, mood.band[3] * 2.4), reach = view.w * (mood.night > .7 ? .2 : .26)
     if (!glints || strength < .05) return
-    ctx.fillStyle = mood.night > .7 ? '#dfe9ff' : mood.morning ? '#ffe9e2' : '#ffe9b0'
+    ctx.fillStyle = mood.night > .7 ? '#dde3ea' : mood.morning ? '#ffe9e2' : '#ffe9b0'
     ctx.globalAlpha = strength * .85
     ctx.beginPath()
     for (let i = 0; i < glints.length; i += 3) {
