@@ -113,15 +113,16 @@ function kites({ art, t, rest, objects, wet = 0, c, keep }) {
   hands.forEach((r, n) => {
     const color = r[0] > hands[1 - n]?.[0] || !hands[1 - n] && r[0] > 210 ? 1 : 0, together = hands.length > 1
     const [x, y] = [r[0] + (color ? 9 : -9), r[1] - 16], k = t * .8 + color * Math.PI
-    // Two kites circle around each other; one alone draws slow eights.
-    const u = r[0] + 122 + (together ? Math.cos(k) * 30 : Math.sin(k) * 40), v = r[1] - 50 + (together ? Math.sin(k) * 13 : Math.sin(k * 2) * 9) + wet * 12
+    // Two kites circle around each other; one alone draws slow eights. Both stay between the bench
+    // and Grandpa Pu, who stands five cells to the right of it, with their tails clear of the faces.
+    const mid = r[0] + (color ? 60 : 86), u = mid + (together ? Math.cos(k) : Math.sin(k)) * 24, v = r[1] - 50 + (together ? Math.sin(k) * 13 : Math.sin(k * 2) * 9) + wet * 12
     // Where the two circle, so that no text jumps out of their way every second.
-    keep?.([r[0] + 66, r[1] - 82, r[0] + 176, r[1] - 18])
+    keep?.([mid - 38, r[1] - 82, mid + 38, r[1] - 18])
     objects.push([1e5, () => {
       c.save(); c.strokeStyle = '#fff8e6cc'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + (color ? 14 : -2), y - 62, u, v); c.stroke(); c.restore()
-      for (let i = 1; i < 9; i++) { const a = u - 4 - i * 4 + Math.sin(t * 5 - i * .7) * 3, b = v + 14 + i * 5; art.rect(a, b, 3, 3, '#fff3d8'); if (i % 2) art.rect(a - 3, b, 9, 3, color ? '#edb83c' : '#4faf8f') }
+      for (let i = 1; i < 9; i++) { const a = u - 4 - i * 2 + Math.sin(t * 5 - i * .7) * 3, b = v + 14 + i * 5; art.rect(a, b, 3, 3, '#fff3d8'); if (i % 2) art.rect(a - 3, b, 9, 3, color ? '#edb83c' : '#4faf8f') }
       kite(art, u, v, color, .5 + Math.sin(k) * .25)
-      art.oval(u - 14, r[1] + 46, 8, 2.6, '#1b2a2c22')
+      art.oval(u - 8, r[1] + 46, 8, 2.6, '#1b2a2c22')
     }])
   })
 }
