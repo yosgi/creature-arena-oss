@@ -1,6 +1,7 @@
 // What the drawings of all gym puzzles share: cells of a plan, values that ease, reactions of the
-// leaders, and pictures of moving parts that are painted once for each position (`turned`).
+// leaders, and pictures of moving parts that are painted once for each position (`parts`).
 import { image } from './rooms.js'
+import { drain } from './shell.js'
 import { Pix } from './pieces.js'
 
 export const T = 24, INK = '#352536', CREAM = '#ffe9b8'
@@ -69,18 +70,25 @@ export const mon = (art, ids, key, x, y, f, want, t, anim = 'Idle', max = 1.15) 
 }
 export const l3 = (art, x, y, u, v) => { art.line(x, y, u, v, '#f0c777', 2); art.oval(u, v, 2.5, 2.5, '#fff4cf') }
 
-// A picture painted once by paint(p) on paper of `size` [w, h, x and y of the origin].
-export function put(c, key, size, paint, x, y) {
-  const q = image(key, () => { const p = new Pix(...size); paint(p); return p })
-  c.drawImage(q.canvas, Math.round(x) - q.ax, Math.round(y) - q.ay)
+// ---- Moving parts ----
+// Each is painted once for every position it can take, by paint(p, angle) on paper of `size`
+// [w, h, x and y of the origin]. `parts` keeps them in a list, which rooms.js paints ahead together
+// with the room, so that nothing is painted while the trainers look. paint may be a generator.
+export function parts() {
+  const list = [], add = q => (list.push(q), q)
+  return {
+    list,
+    still: (key, size, paint) => add({ size, at: [[key, 0]], paint }),
+    // n positions of something that turns: `whole` is the angle after which it looks the same.
+    turning: (key, n, whole, size, paint) => add({ n, whole, size, paint, at: Array.from({ length: n }, (_, k) => [key + k, k * whole / n]) }),
+    // 2n + 1 positions of something that swings by at most `most`.
+    swinging: (key, n, most, size, paint) => add({ n, most, size, paint, at: Array.from({ length: 2 * n + 1 }, (_, k) => [key + (k - n), (k - n) * most / n]) }),
+  }
 }
-// One of n positions of something that turns: `whole` is the angle after which it looks the same.
-export function turned(c, key, n, whole, a, size, paint, x, y) {
-  const k = ((Math.round(a / whole * n) % n) + n) % n
-  put(c, key + k, size, p => paint(p, k * whole / n), x, y)
+function show(c, q, k, x, y) {
+  const [key, a] = q.at[k], m = image(key, () => { const p = new Pix(...q.size); drain(q.paint(p, a)); return p })
+  c.drawImage(m.canvas, Math.round(x) - m.ax, Math.round(y) - m.ay)
 }
-// One of 2n + 1 positions of something that swings by at most `most`.
-export function swung(c, key, n, most, a, size, paint, x, y) {
-  const k = clamp(Math.round(a / most * n), -n, n)
-  put(c, key + k, size, p => paint(p, k * most / n), x, y)
-}
+export const put = (c, q, x, y) => show(c, q, 0, x, y)
+export const turned = (c, q, a, x, y) => show(c, q, ((Math.round(a / q.whole * q.n) % q.n) + q.n) % q.n, x, y)
+export const swung = (c, q, a, x, y) => show(c, q, clamp(Math.round(a / q.most * q.n), -q.n, q.n) + q.n, x, y)

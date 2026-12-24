@@ -126,8 +126,11 @@ export function settle(key, x, y, w, h, corners, spoils = null) {
   return place(stays && !nearer(at, old, corners[0], w, h, rects) ? old : at)
 }
 
-// A speech bubble of a map with its tail at (x, y): above, a little higher or to the side.
-export const above = (key, x, y, w, h) => settle(key, x, y, w, h, [0, 16, 32, 48].flatMap(up => [0, 1, -1].map(side => [x - w / 2 + side * (w / 2 - 9), y - h - up])))
+// A speech bubble of a map with its tail at (x, y), just above a head: above, a little higher or to the
+// side; at the edge of a view beside the speaker or below, never over the face.
+const BESIDE = 17, BELOW = 48
+export const above = (key, x, y, w, h) => settle(key, x, y, w, h, [0, 16, 32, 48].flatMap(up => [0, 1, -1].map(side => [x - w / 2 + side * (w / 2 - 9), y - h - up])).concat(
+  [[x + BESIDE, y], [x - BESIDE - w, y]], [0, 1, -1].map(side => [x - w / 2 + side * (w / 2 - 9), y + BELOW])))
 
 // ---- People ----
 // Head, body and name tag of a trainer at (x, y), the feet; up: pixels higher on a mount.

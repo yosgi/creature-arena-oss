@@ -51,6 +51,18 @@ class Labels(unittest.TestCase):
           out(all)""")
         self.assertEqual([[2, False, False]]*12, got)
 
+    def test_a_bubble_at_the_edge_of_a_view_lies_beside_or_below_but_never_over_the_face(self):
+        got = node("""
+          const view={x:0,y:0,w:400,h:260}, seen=[]
+          for(const half of [null,[[0,0],[400,0],[400,60],[0,200]]]) for(let y=36;y<130;y+=7) for(const x of [30,120,200,300,372]) {
+            const face=L.person(x,y); if(half && y>150-x*.35) continue
+            L.begin(0,0,view,seen.length*9,[],half); face.forEach(L.keepFree)
+            const [u,v]=L.above('leader',x,y-40,120,32), box=[u,v,u+120,v+32]
+            seen.push(face.some(k=>hit(box,k)) || u<0 || v<0 || u+120>400)
+          }
+          out([seen.length>60,seen.filter(Boolean).length])""")
+        self.assertEqual([True, 0], got)
+
     def test_a_kept_hint_asks_about_the_speech_only_now_and_then_but_at_once_for_new_words(self):
         got = node("""
           let asked=0; const about=text=>text&&Object.assign(()=>{asked++;return 0},{about:text})

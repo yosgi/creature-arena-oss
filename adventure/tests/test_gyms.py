@@ -425,6 +425,51 @@ console.log(JSON.stringify([calls, beeps.every(b => typeof b === 'string'), new 
         self.assertTrue(named)
         self.assertGreater(kinds,3)
 
+    def test_everything_that_moves_is_painted_before_the_room_is_shown(self):
+        maps = {rid:dict(rows=MAPS[Z(rid)]['rows']) for rid in ROOMS.values()}
+        code = """
+globalThis.ImageData = class { constructor(data, w, h) { Object.assign(this, {data, width: w, height: h}) } }
+let made = 0
+const c = new Proxy({}, {get: () => () => {}, set: () => true})
+globalThis.document = {createElement: () => { made++; return {width: 0, height: 0, getContext: () => c} }}
+const rooms = await import('%s'), tide = await import('%s'), wind = await import('%s')
+import fs from 'fs'
+const maps = JSON.parse(fs.readFileSync(0, 'utf8')), out = []
+for (const id of ['room.tide_gym', 'room.wind_gym']) {
+  let n = 0
+  while (!rooms.painted(id, maps[id]) && n++ < 9000) rooms.ahead(id, maps[id], {}, 0)
+  const before = made
+  let missing = 0
+  for (const key of {'room.tide_gym': ['gym:net', 'gym:wheel7', 'gym:tidebell-6', 'gym:wreck3:5', 'gym:barred'], 'room.wind_gym': ['gym:rooster31', 'gym:great23', 'gym:pin3:11', 'gym:chime3:5', 'gym:shut']}[id])
+    rooms.image(key, () => { missing++; return {w: 1, h: 1, data: new Uint8ClampedArray(4)} })
+  out.push([n > 100 && n < 9000, missing, made - before])
+}
+console.log(JSON.stringify(out))
+""" % tuple((Path(__file__).parents[1]/'web/rooms'/n).as_uri() for n in ('rooms.js','gym_tide.js','gym_wind.js'))
+        out = subprocess.run(['node','--input-type=module','-e',code],input=json.dumps(maps),capture_output=True,text=True)
+        self.assertEqual(0,out.returncode,out.stderr[-1500:])
+        self.assertEqual([[True,0,0]]*2,json.loads(out.stdout))
+
+    def test_a_follower_does_not_stay_behind_in_the_high_water(self):
+        code = """
+const {trailCompanion, companions} = await import('%s'), {setCatalog} = await import('%s')
+import fs from 'fs'
+setCatalog({field: {tile: 24, forms: {}}, partners: []}, null)
+const R = {map: {rows: JSON.parse(fs.readFileSync(0, 'utf8'))}, indoor: true}, mid = n => n * 24 + 12
+const wet = ([x, y]) => '~=+'.includes(R.map.rows[Math.floor(y / 24)][Math.floor(x / 24)])
+const gym = {id: 'tide', low: true, open: false}, scene = {gym, trip: null, obstacles: []}
+let y = mid(18), t = 0
+for (; y > mid(13); y -= 2) trailCompanion(R, 'f0', mid(8), y, 0, 18, .03, scene)
+const on = wet(companions.get('f0').pos)
+gym.low = false
+const after = []
+for (let k = 0; k < 40; k++) after.push(wet(trailCompanion(R, 'f0', mid(8), mid(13), 0, 18, .03, scene).pos))
+console.log(JSON.stringify([on, after.some(Boolean)]))
+""" % tuple((Path(__file__).parents[1]/'web/world'/n).as_uri() for n in ('motion.js','catalog.js'))
+        out = subprocess.run(['node','--input-type=module','-e',code],input=json.dumps(MAPS[Z(ROOMS['tide'])]['rows']),capture_output=True,text=True)
+        self.assertEqual(0,out.returncode,out.stderr[-1500:])
+        self.assertEqual([True,False],json.loads(out.stdout))
+
     def test_painted_rooms_show_what_blocks(self):
         """Each piece of furniture is drawn where it stands, and every solid thing on the floor
         stands on a solid cell, so that what looks closed is closed.

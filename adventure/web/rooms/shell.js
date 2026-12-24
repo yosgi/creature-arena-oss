@@ -50,27 +50,28 @@ export const FLOORS = {
 
 // Where floor and walls are. floor[y * W + x] is 1 on the floor; top[y * W + x] is the height above
 // the floor on a wall face, 0 elsewhere; foot[...] the row where that wall stands.
-export function outline(rows, spec = {}) {
+export const outline = (rows, spec) => drain(outlineSteps(rows, spec))
+function* outlineSteps(rows, spec = {}) {
   const head = spec.head || 0, inner = spec.gym ? (i, j) => j >= FIRST && j < rows.length - 2 && i > 0 && i < rows[0].length - 1 : (i, j) => rows[j][i] === '.'
   const W = rows[0].length * T, H = rows.length * T + head, last = rows.length - 2, door = rows[last].indexOf('.'), high = spec.wall?.high || HIGH, highAt = typeof high === 'function' ? high : () => high
   const floor = new Uint8Array(W * H), top = new Uint8Array(W * H), foot = new Int16Array(W * H)
   if (spec.inside) { for (let y = 0; y < last * T + 3; y++) for (let x = 0; x < W; x++) if (spec.inside(x + .5, y + .5)) floor[(y + head) * W + x] = 1 }
-  else for (let j = 0; j < last; j++) for (let i = 0; i < rows[0].length; i++) if (inner(i, j))
-    for (let y = j * T; y < (j + 1) * T + (inner(i, j + 1) ? 0 : 3); y++) for (let x = i * T - REACH; x < (i + 1) * T + REACH; x++) floor[(y + head) * W + x] = 1
-  for (let x = 0; x < W; x++) for (let y = 1; y < H; y++) if (floor[y * W + x] && !floor[(y - 1) * W + x])
+  else for (let j = 0; j < last; j++) { if (j % 3 === 2) yield; for (let i = 0; i < rows[0].length; i++) if (inner(i, j))
+    for (let y = j * T; y < (j + 1) * T + (inner(i, j + 1) ? 0 : 3); y++) for (let x = i * T - REACH; x < (i + 1) * T + REACH; x++) floor[(y + head) * W + x] = 1 }
+  for (let x = 0; x < W; x++) { if (x % 64 === 63) yield; for (let y = 1; y < H; y++) if (floor[y * W + x] && !floor[(y - 1) * W + x])
     for (let v = 1; v <= highAt(x) && y - v >= 0; v++) {
       // A wall between two rooms ends below the floor behind it.
       if (floor[(y - v) * W + x] || y - v - CAP >= 0 && floor[(y - v - CAP) * W + x]) break
       top[(y - v) * W + x] = v; foot[(y - v) * W + x] = y
-    }
+    } }
   return { W, H, head, floor, top, foot, door, out: last, highAt }
 }
 
 // A generator, so that a room can be painted over many frames; paintShell does it all at once.
 export function* shellSteps(rows, spec) {
-  const plan = outline(rows, spec)
+  const plan = yield* outlineSteps(rows, spec)
   yield
-  const { W, H, head, floor, top, foot, door, out, highAt } = plan, pause = n => n % 16 === 15
+  const { W, H, head, floor, top, foot, door, out, highAt } = plan, pause = n => n % 4 === 3
   const p = new Pix(W, H, 0, 0), at = (x, y) => x >= 0 && y >= 0 && x < W && y < H ? y * W + x : -1
   const solid = (x, y) => { const n = at(x, y); return n >= 0 && (floor[n] || top[n]) }
   // The cut walls, seen from above: a band around everything, with a dark line on both sides.
@@ -81,11 +82,11 @@ export function* shellSteps(rows, spec) {
     for (const [i, j, d] of disc) { const n = at(x + i, y + j); if (n >= 0 && far[n] > d) far[n] = d }
   } }
   yield
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  for (let y = 0; y < H; y++) { if (y % 64 === 63) yield; for (let x = 0; x < W; x++) {
     const n = y * W + x, d = far[n]
     if (d === 99 || floor[n] || top[n]) continue
     p.set(x, y, d >= CAP || d === 1 ? INK : cap[clamp((d === CAP - 1 ? 4 : d === 2 ? 2 : 3) - (hash3(x >> 3, y >> 1, 3) < .14 ? 1 : 0) + (hash3(x >> 4, y >> 4, 9) < .16 ? 1 : 0), 0, 5)])
-  }
+  } }
   // Floor, darker along the walls.
   const F = spec.floor || { mat: 'boards', hex: '#b98355' }, lay = typeof F.mat === 'function' ? F.mat : FLOORS[F.mat], base = K(F.hex)
   for (let y = 0; y < H; y++) { if (pause(y)) yield; for (let x = 0; x < W; x++) if (floor[y * W + x]) {
@@ -135,6 +136,7 @@ export function* shellSteps(rows, spec) {
   }
   // Where the wall steps back, its corner catches the light on one side and throws a shadow on the
   // other.
+  yield
   for (let y = 0; y < H; y++) for (let x = 1; x < W; x++) {
     const n = y * W + x
     if (!top[n] || !top[n - 1] || Math.abs(foot[n] - foot[n - 1]) < 9) continue
@@ -153,7 +155,8 @@ export function* shellSteps(rows, spec) {
   p.ay = head
   return { ...plan, p }
 }
-export const drain = steps => { for (;;) { const q = steps.next(); if (q.done) return q.value } }
+// Runs a painter to its end; one that is no generator has painted already.
+export const drain = steps => { while (steps?.next) { const q = steps.next(); if (q.done) return q.value } }
 export const paintShell = (rows, spec) => drain(shellSteps(rows, spec))
 const w0 = spec => spec.wall || {}
 

@@ -25,9 +25,10 @@ function ground(x, y, F, rows) {
   return [water(x, y, gap(rows, x, y, dry)), SEA]
 }
 // What the basins look like where they meet the decks. h: how high the decks stand above the water.
-function edges(p, rows, h, low) {
+function* edges(p, rows, h, low) {
   const land = (x, y) => dry(rows[y]?.[x] ?? '#') && y > 2
-  for (const [x, y] of cellsOf(rows, '~=+')) {
+  for (const [n, [x, y]] of cellsOf(rows, '~=+').entries()) {
+    if (n % 16 === 15) yield
     const u = x * T, v = y * T, L = land(x - 1, y), R = land(x + 1, y)
     if (land(x, y - 1)) deckFace(p, u, v, T, h, '#9a7050', { weed: low ? 9 : 0, foam: !low })
     for (const [on, a, s] of [[L, u, 1], [R, u + T - 1, -1]]) if (on) for (let j = 0; j < T; j++) {
@@ -43,7 +44,7 @@ function* decor(p, plan, rows) {
   // ---- The wall: a wave of glazed tiles that rises to the right and curls around the window ----
   const [ex, ey, er] = EYE, S = K(SEA), D = K('#2f7f9f'), A = K('#8fd8d6')
   for (let y = -96; y < FRONT - 22; y++) {
-    if (y % 24 === 0) yield
+    if (y % 3 === 0) yield
     for (let x = 15; x < W - 15; x++) {
       const v = FRONT - y, h = plan.highAt(x); if (v > h) continue
       const top = h - v, q = top / (h - 20), d = Math.hypot(x - ex, (y - ey) * 1.04)
@@ -61,23 +62,26 @@ function* decor(p, plan, rows) {
   yield
   // Foam on the crest and at the tip of the curl.
   const froth = (x, y, r) => { for (let j = -Math.ceil(r); j <= r; j++) for (let i = -Math.ceil(r); i <= r; i++) { const X = Math.round(x + i), Y = Math.round(y + j), d = Math.hypot(i, j); if (d > r || X < 15 || X >= W - 15 || FRONT - Y > plan.highAt(X) - 1) continue; p.set(X, Y, d > r - 1 && i + j > 0 ? K('#a9dfe2')[3] : i + j < -r * .4 ? [255, 255, 255] : FOAM) } }
-  for (let x = 16; x < W - 16; x += 5) { const y = FRONT - plan.highAt(x); froth(x, y + 3, 4 + hash3(x, 2, 4) * 4); if (hash3(x, 5, 4) < .3) froth(x + 3, y + 12 + hash3(x, 7, 4) * 5, 1.6) }
+  for (let x = 16; x < W - 16; x += 5) { if (x % 100 === 96) yield; const y = FRONT - plan.highAt(x); froth(x, y + 3, 4 + hash3(x, 2, 4) * 4); if (hash3(x, 5, 4) < .3) froth(x + 3, y + 12 + hash3(x, 7, 4) * 5, 1.6) }
+  yield
   for (let a = -2.3; a < 2.2; a += .1) { const k = (a + 2.3) / 4.5; froth(ex + Math.cos(a) * (er - 3 - k * 2), ey + Math.sin(a) * (er - 3 - k * 2), 5.4 - k * 3.4) }
   yield
   // Boards below, a brass rail, the marks of the highest tides.
   for (let y = FRONT - 22; y < FRONT; y++) for (let x = 15; x < W - 15; x++) { const v = FRONT - y, e = x % 10; p.set(x, y, v > 19 ? step(K(BRASS), v === 22 ? 5 : v === 21 ? 3 : 1) : v < 4 ? step(K('#5d7f92'), v) : step(K('#e6ece2'), e === 0 ? 1.4 : e === 1 ? 5 : 4 - (hash3(x / 10 | 0, 2, 4) < .3 ? .7 : 0) - (v > 16 ? 1 : 0))) }
+  yield
   // A garland of rope with glass floats, from one side to the other.
   for (let n = 0; n < 6; n++) { const a = 30 + n * 83, y0 = 22; if (n === 2 || n === 3) continue; for (let x = a; x < a + 78; x++) { const k = (x - a) / 78, y = Math.round(y0 + Math.sin(k * Math.PI) * 13); p.set(x, y, K(ROPE)[x % 4 < 2 ? 5 : 2]); p.set(x, y + 1, K(ROPE)[1]) } range(3, k => { const q = (k + 1) / 4, x = a + q * 78, y = y0 + Math.sin(q * Math.PI) * 13 + 6, hex = ['#5fb39a', '#f0a04b', '#7fc4dd'][(k + n) % 3]; p.ball(x, y, 4.6, 4.6, hex, { lo: 2 }); p.set(x - 2, y - 2, [255, 255, 255]); for (const i of [-4, 0, 4]) p.set(x + i, y, K(ROPE)[2]) }) }
+  yield
   // Spouts of shell that feed the basins on both sides.
   for (const x of [60, 492]) { for (let j = -11; j <= 0; j++) for (let i = -14; i <= 14; i++) { const a = Math.atan2(-j + .01, i), d = Math.hypot(i, j * 1.25), e = Math.abs((a / Math.PI * 7) % 1 - .5); if (d < 14.5 - e * 3) p.set(x + i, 58 + j, step(K('#f2a48e'), 4.8 - e * 5 - d / 14)) } p.ball(x, 58, 4, 3, '#7a3f3c') }
   // ---- The basins ----
-  edges(p, rows, 9, false)
+  yield* edges(p, rows, 9, false)
   // The stones wait below the water.
   for (const [x, y] of cellsOf(rows, '=')) for (let j = -7; j <= 7; j++) for (let i = -10; i <= 10; i++) if ((i / 10) ** 2 + (j / 7) ** 2 < 1 && bayer(i & 3, j & 3) < .7) p.set(mid(x) + i, mid(y) + j, K('#2f7f9f')[j < -4 ? 3 : 1])
   yield
   // ---- The decks ----
   // The stage of 潮音: a scallop of pale stone with a wave inlaid, rimmed with brass.
-  podium(p, C, 110, 84, 32, 7, '#8fb6bc', (x, y, d) => {
+  yield* podium(p, C, 110, 84, 32, 7, '#8fb6bc', (x, y, d) => {
     const a = Math.atan2(y * 2.6 + 44, x), rib = Math.abs((a / Math.PI * 15 + 20) % 1 - .5)
     if (d > .93) return [y < 0 ? 2.6 : 4.4, BRASS]
     if (d > .9) return [.6, '#5d7f92']
@@ -86,25 +90,29 @@ function* decor(p, plan, rows) {
     if (d < .82 && Math.abs(wave - 11) < 1.2) return [4, '#8fd8d6']
     return [4.6 - rib * 3 + (bayer(x & 3, y & 3) - .5) * .6 - y / 60, '#e6c6ae']
   })
+  yield
   // The mat at the door: a wave on blue.
   for (let y = 462; y < 520; y++) for (let x = 238; x < 314; x++) { const e = Math.min(x - 238, 313 - x, y - 462, 519 - y), weave = (x + y) & 1 ? 0 : -.6, w = Math.abs((y - 462 + Math.sin((x - 238) / 6) * 3) % 14 - 7); const [v, hex] = e < 1 ? [1, '#1f5f7a'] : e < 4 ? [3.6, '#f2f6ea'] : e < 6 ? [1.6, '#1f5f7a'] : w < 1.6 && e > 9 ? [4, '#d6f2ee'] : [3, '#2f86a4']; p.set(x, y, step(K(hex), v + weave)) }
+  yield
   // A compass of brass in the middle of the island.
   const [cx, cy] = [C, 312]
   for (let y = -17; y <= 17; y++) for (let x = -32; x <= 32; x++) { const d = Math.hypot(x / 32, y / 17), a = Math.atan2(y * 1.88, x), s = Math.abs(((a / 6.2832 * 8 + 8.5) % 1) - .5); if (d > 1) continue; const ray = d < .86 - s * 1.5; if (d > .92) p.set(cx + x, cy + y, step(K(BRASS), y < 0 ? 2 : 4)); else if (ray) p.set(cx + x, cy + y, step(K(((a / 6.2832 * 8 + 8.5) | 0) % 2 ? '#3f9dbb' : '#f2f6ea'), (a / 6.2832 * 8 + 8.5) % 1 < .5 ? 4 : 3)) }
 }
 // The basins at low water: only their own cells are painted.
 function* second(p, rows) {
-  const S = K('#b9a582'), P = K('#5a9fb2')
+  const S = K('#b9a582'), P = K('#5a9fb2'), ways = cellsOf(rows, '='), xs = ways.map(q => q[0]), x0 = Math.min(...xs) * T, x1 = (Math.max(...xs) + 1) * T, y0 = Math.min(...ways.map(q => q[1])) * T
+  // Water stays around the stones, so that only they look like a way.
+  const channel = (x, y) => y < y0 ? 0 : .92 - Math.max(0, x0 - x, x - x1) / (150 + patch(x, y, 18, 6) * 160)
   for (const [n, [i, j]] of cellsOf(rows, '~=+').entries()) {
-    if (n % 24 === 23) yield
+    if (n % 4 === 3) yield
     for (let y = j * T; y < (j + 1) * T; y++) for (let x = i * T; x < (i + 1) * T; x++) {
-      const d = gap(rows, x, y, dry), puddle = patch(x, y, 26, 12) * clamp(d / 14, .2, 1)
+      const d = gap(rows, x, y, dry), puddle = Math.max(patch(x, y, 26, 12) * clamp(d / 14, .2, 1), channel(x, y))
       if (puddle > .66) p.set(x, y, step(P, 2.6 + (puddle > .7 ? 0 : 1.6) + (Math.sin(y * .8 + x / 9) > .8 ? 1 : 0)))
       else p.set(x, y, step(S, sand(x, y) - (puddle > .6 ? 1.3 : 0) - clamp(1 - d / 10, 0, 1) * 1.2))
     }
   }
   yield
-  edges(p, rows, 20, true)
+  yield* edges(p, rows, 20, true)
   for (const [x, y] of cellsOf(rows, '~')) {
     const n = Math.floor(hash3(x, y, 17) * 17), u = mid(x) + hash3(x, y, 3) * 8 - 4, v = mid(y) + 2
     if (dry(rows[y - 1][x]) && y > 3) continue

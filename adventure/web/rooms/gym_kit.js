@@ -145,16 +145,17 @@ export function ropes(p, { at = [0, 48], h = 15, hex = ROPE, post = BRASS } = {}
 
 // ---- Podiums, bells, blades ----
 // A round platform h high that people walk on: flat, painted into the floor. top(x, y, d) => [step, hex]
-export function podium(p, cx, cy, rx, ry, h, rim, top) {
+// A generator: yield* it.
+export function* podium(p, cx, cy, rx, ry, h, rim, top) {
   const R = K(rim)
   for (let j = 0; j <= ry + h; j++) for (let x = -rx - 1; x <= rx + 1; x++) {
     const e = ry * Math.sqrt(Math.max(0, 1 - (x / (rx + 1)) ** 2)); if (Math.abs(x) > rx || j < e - 1 || j > e + h) continue
     const q = Math.acos(clamp(x / rx, -1, 1)) * rx / 13; p.set(cx + x, cy + j, step(R, (j < e + 1 ? 5 : j > e + h - 1.5 ? 0 : 3 - x / rx) - ((q % 1 + 1) % 1 < .12 ? 1.6 : 0)))
   }
-  for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) {
+  for (let y = -ry; y <= ry; y++) { if (y % 4 === 0) yield; for (let x = -rx; x <= rx; x++) {
     const d = Math.hypot(x / rx, y / ry); if (d > 1) continue
     const [v, hex] = top(x, y, d); p.set(cx + x, cy + y, step(K(hex), v))
-  }
+  } }
   for (let i = -rx - 4; i <= rx + 4; i++) { const e = ry * Math.sqrt(Math.max(0, 1 - (i / (rx + 5)) ** 2)); for (let j = 0; j < 4; j++) { const o = ((Math.round(cy + e + h + 1 + j) + p.ay) * p.w + cx + i + p.ax) * 4; for (let q = 0; q < 3; q++) p.data[o + q] *= .6 + j * .1 } }
 }
 // A bell of r pixels that has swung by the angle a; hangs from 0, 0.

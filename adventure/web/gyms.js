@@ -7,7 +7,7 @@
 // the Tide and the Wind gym are rooms of rooms/ (tide_gym.js, ranch_gym.js) with their own light; what
 // moves in them is in rooms/gym_tide.js and gym_wind.js. New gyms should be made like those.
 import { tr } from './i18n.js'
-import { above, person, keepFree } from './world/labels.js'
+import { above, person, partner, keepFree } from './world/labels.js'
 import { rowsOf } from './world/bond.js'
 import { T, INK, CREAM, mid, clamp, smooth, seen, face, each, toward, sparkle, burst, badge, mon } from './rooms/gym_play.js'
 import { tide } from './rooms/gym_tide.js'
@@ -204,12 +204,19 @@ export function bubble(c, x, y, text, _view, tint = '#fffaf0') {
   // Lines break between words (world/bond.js).
   const said = rowsOf(c, text, 9, 117), { rows } = said, w = Math.ceil(said.w) + 12, h = rows.length * 12 + 8
   const [left, top] = above('room' + text, x, y - 6, w, h)
-  x = clamp(x, left + 9, left + w - 9)
+  // The tail points to the speaker: down, or from beside and below them.
+  const below = top > y + 30, beside = !below && top + h > y + 4 && (left > x || left + w < x), side = left > x ? 0 : 1
+  const tail = grow => {
+    c.beginPath()
+    if (beside) { const u = left + side * w, v = clamp(y + 12, top + 8, top + h - 8), d = side * 2 - 1; c.moveTo(u, v - 6 + grow); c.lineTo(u, v + 6 - grow); c.lineTo(u + d * (8 - grow * 2), v) }
+    else { const u = clamp(x, left + 9, left + w - 9), v = below ? top : top + h, d = below ? -1 : 1; c.moveTo(u - 6 + grow, v); c.lineTo(u + 6 - grow, v); c.lineTo(u, v + d * (8 - grow * 2)) }
+    c.fill()
+  }
   c.save()
   c.fillStyle = '#253342'; c.beginPath(); c.roundRect(left - 1.5, top - 1.5, w + 3, h + 3, 6); c.fill()
-  c.beginPath(); c.moveTo(x - 6, top + h); c.lineTo(x + 6, top + h); c.lineTo(x, top + h + 8); c.fill()
+  tail(0)
   c.fillStyle = tint; c.beginPath(); c.roundRect(left, top, w, h, 5); c.fill()
-  c.beginPath(); c.moveTo(x - 4, top + h - 1); c.lineTo(x + 4, top + h - 1); c.lineTo(x, top + h + 5); c.fill()
+  tail(1.5)
   c.fillStyle = '#253342'; c.font = '600 9px system-ui'; c.textAlign = 'left'; c.textBaseline = 'top'
   rows.forEach((row, i) => c.fillText(row, left + 6, top + 5 + i * 12))
   c.restore()
@@ -417,14 +424,16 @@ export function draw(art, lens, c, objects, R, s, view, pos, me, t, ids) {
   const talks = []
   for (const npc of s.scene.gymStaff || []) {
     const [u, v] = npc.pos
+    person(u, v).forEach(keepFree)
     objects.push([v - 1, () => mon(art, ids, PET[npc.id], u + 18, v + 2, face(u + 18, v, ...pos[me]), 24, t)])
     if (g.say?.key === npc.id) talks.push([u, v - 32, g.say.text])
-    else if (!g.open) objects.push([v + 60, () => { const y = v - 42 + Math.sin(t * 3) * 1.5; art.oval(u, y, 7, 6, '#253342'); art.oval(u, y, 6, 5, '#fffaf0'); for (const d of [-3, 0, 3]) art.rect(u + d - .5, y - .5, 2, 2, '#253342') }])
+    else if (!g.open && !pos.some(p => p && Math.abs(p[0] - u) < 16 && p[1] < v && p[1] > v - 34)) objects.push([v + 60, () => { const y = v - 42 + Math.sin(t * 3) * 1.5; art.oval(u, y, 7, 6, '#253342'); art.oval(u, y, 6, 5, '#fffaf0'); for (const d of [-3, 0, 3]) art.rect(u + d - .5, y - .5, 2, 2, '#253342') }])
   }
   if (g.stage.state !== 'away') {
     const spot = s.scene.trip?.spots?.find(q => SPOT[q.id] === R.gym)
     const at = room.leader(lens, c, objects, R, g, view, t, ids, pos[me], spot)
-    person(at[0], at[1] + 34).forEach(keepFree)  // no hint over the leader's face
+    // Nothing is written over the leader and the creature beside them.
+    person(at[0], at[1] + 34).forEach(keepFree); keepFree(partner(at[0] - 32, at[1] + 36))
     if (g.stage.line) talks.push([...at, g.stage.line])
   }
   return talks.length || room.pin ? () => { room.pin?.(art, c, g, view); for (const [x, y, text] of talks) if (seen(view, x, y, 60)) bubble(c, x, y, text, view) } : null

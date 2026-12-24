@@ -42,7 +42,7 @@ export function show(R) {
 }
 // While somebody walks towards a house whose room has a plan of its own, the room is painted a few
 // milliseconds per frame, so that nothing stalls when the door opens.
-const NEAR=130, plans=new Map()
+const NEAR=200, plans=new Map()
 let asked=0
 export function roomAhead(map,[x,y],minutes,env) {
   let door=null, least=NEAR
@@ -62,7 +62,7 @@ export function roomAhead(map,[x,y],minutes,env) {
 export const waits=R=>!R.shown && R.indoor && !!rooms.planOf(index.regionIds?.[R.z],R.map) && !rooms.painted(index.regionIds[R.z],R.map)
 export function paintSoon(R,s) {
   R.late=true
-  rooms.ahead(index.regionIds[R.z],R.map,{minutes:s.scene.minutes??720,wet:RAIN[s.scene.trip?.sky]||0},24)
+  rooms.ahead(index.regionIds[R.z],R.map,{minutes:s.scene.minutes??720,wet:RAIN[s.scene.trip?.sky]||0},10)
 }
 export function warm(R) {
   if(!R.model) return

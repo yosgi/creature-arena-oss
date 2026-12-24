@@ -18,7 +18,7 @@
 // Everything that stands still is painted once when the room is entered.
 import { shellSteps, drain, paintFrame } from './shell.js'
 import { Pix, piece } from './pieces.js'
-import { skyNow, moment, paintPane, sunlight, shade, SCALE } from './daylight.js'
+import { skyNow, moment, paintPane, sunSteps, shadeSteps, SCALE } from './daylight.js'
 import { curtains, dust, wetGlass, at } from './alive.js'
 import { photoBench, ROOMS as TIDE_TOWN } from './tide_town.js'
 import { ROOMS as RANCH } from './ranch.js'
@@ -36,9 +36,32 @@ const SMALL = 44  // things lower than this never turn pale
 const ready = new Map(), pictures = new Map()
 
 const canvasOf = p => { const canvas = document.createElement('canvas'); canvas.width = p.w; canvas.height = p.h; canvas.getContext('2d').putImageData(new ImageData(p.data, p.w, p.h), 0, 0); return { canvas, ax: p.ax || 0, ay: p.ay || 0, w: p.w, h: p.h } }
+// Pictures by key. When there are too many, the one that was not drawn for longest goes.
+const MANY = 420
+let drawn = 0
+function keep(key, picture) {
+  if (pictures.size >= MANY) { let old = null, least = Infinity; for (const [k, q] of pictures) if (q.drawn < least) { old = k; least = q.drawn } pictures.delete(old) }
+  picture.drawn = ++drawn
+  pictures.set(key, picture)
+}
 export function image(key, make) {
-  if (!pictures.has(key)) { if (pictures.size > 260) pictures.clear(); pictures.set(key, canvasOf(make())) }
-  return pictures.get(key)
+  if (!pictures.has(key)) keep(key, canvasOf(make()))
+  const q = pictures.get(key)
+  q.drawn = ++drawn
+  return q
+}
+// The moving parts of a room (gym_play.js: parts), painted a few milliseconds per frame once the room
+// is ready.
+const movers = new Map()
+export const moving = (id, list) => movers.set(id, list)
+function* partSteps(id) {
+  for (const q of movers.get(id)) for (const [key, a] of q.at) {
+    if (pictures.has(key)) continue
+    const p = new Pix(...q.size), steps = q.paint(p, a)
+    if (steps?.next) yield* steps
+    keep(key, canvasOf(p))
+    yield
+  }
 }
 // The empty room with everything flat, as one Pix; the rest of what a room needs beside it.
 export const paintRoom = (id, rows) => drain(roomSteps(id, rows))
@@ -77,7 +100,7 @@ function* prepareSteps(id, rows) {
   const empty = canvasOf(p), other = second && canvasOf(second)
   for (const [n, q] of things.entries()) { if (n % 4 === 3) yield; list.push({ ...q, picture: canvasOf(q.picture), tall: height(q.picture) }) }
   if (ready.size > 3) ready.delete(ready.keys().next().value)
-  ready.set(id, { rows, plan, empty, second: other, things: list, panes: null, step: null })
+  ready.set(id, { rows, plan, empty, second: other, things: list, panes: null, step: null, parts: movers.has(id) ? partSteps(id) : null })
 }
 const done = (id, rows) => ready.get(id)?.rows.join() === rows.join()
 // A few milliseconds of work for a room that is near. Call it every frame; at the door the room and
@@ -87,11 +110,12 @@ export function ahead(id, map, { minutes = 720, wet = 0, snow = false } = {}, bu
   if (!ROOMS[id] || !rows) return
   while (!done(id, rows)) { if (stepsOf(id, rows).next().done) begun.delete(id); if (performance.now() > until) return }
   const R = ready.get(id)
-  if (R.panes && !R.todo?.length) return
-  while (performance.now() < until && (!R.panes || R.todo?.length)) light(id, minutes, wet, snow, true)
+  while (!lit(R)) { light(id, minutes, wet, snow, true); if (performance.now() > until) return }
+  while (R.parts) { if (R.parts.next().done) R.parts = null; if (performance.now() > until) return }
 }
-// Whether the room and its light are ready.
-export const painted = (id, map) => done(id, rowsOf(id, map)) && !!ready.get(id).panes && !ready.get(id).todo?.length
+const lit = R => !!R.panes && !R.work
+// Whether the room, its light and what moves in it are ready.
+export const painted = (id, map) => done(id, rowsOf(id, map)) && lit(ready.get(id)) && !ready.get(id).parts
 let nothing = null
 // Called when the region is drawn for the first time. Returns the picture of the room, or null.
 export function prepare(id, map) {
@@ -116,28 +140,33 @@ function inside(dark, room) {
   return dark
 }
 
+// The light of this moment, painted in slices and shown when all of it is done; at the door all at once.
+// slowly: one slice, for whoever counts the time.
+function* lightSteps(R, spec, S) {
+  const windows = lower(spec.windows || [], spec.head), panes = []
+  for (const [n, w] of windows.entries()) { panes.push(canvasOf(paintPane(w, S, n + 1))); yield }
+  const sun = yield* sunSteps(R.plan, [...windows, ...lower(spec.skylights || [], spec.head)], S), ground = canvasOf(sun.ground)
+  yield
+  const air = canvasOf(sun.air)
+  yield
+  const night = yield* shadeSteps(R.plan, lower(spec.lamps || [], spec.head), S, spec)
+  yield
+  Object.assign(R, { panes, ground, air, S, dark: night && { ...inside(canvasOf(night), R.empty), k: night.dark } })
+}
 function light(id, minutes, wet, snow, slowly) {
-  const R = ready.get(id), spec = ROOMS[id], step = moment(minutes, wet, snow)
-  if (R.step !== step && !R.todo?.length) {
-    const S = skyNow(minutes, wet, snow), windows = lower(spec.windows || [], spec.head), next = { panes: [] }
-    R.step = step
-    // One picture in each frame, shown together when all are done; at the door all at once.
-    R.todo = [
-      ...windows.map((w, n) => () => { next.panes[n] = canvasOf(paintPane(w, S, n + 1)) }),
-      () => { const sun = sunlight(R.plan, [...windows, ...lower(spec.skylights || [], spec.head)], S); next.ground = canvasOf(sun.ground); next.air = canvasOf(sun.air) },
-      () => { const dark = shade(R.plan, lower(spec.lamps || [], spec.head), S, spec); next.dark = dark && { ...inside(canvasOf(dark), R.empty), k: dark.dark } },
-      () => Object.assign(R, next, { S }),
-    ]
+  const R = ready.get(id), step = moment(minutes, wet, snow), until = performance.now() + 2
+  if (R.step !== step && !R.work) { R.step = step; R.work = lightSteps(R, ROOMS[id], skyNow(minutes, wet, snow)) }
+  while (R.work) {
+    if (R.work.next().done) R.work = null
+    if (slowly || R.panes && performance.now() > until) break
   }
-  while (!slowly && !R.panes && R.todo.length) R.todo.shift()()
-  R.todo.shift()?.()
   return R
 }
 const thing = (c, q) => c.drawImage(q.picture.canvas, q.x - q.picture.ax, q.y - (q.up || 0) - q.picture.ay)
 
 // Everything of the room that stands or moves, in line with the people. Call it after the picture of
 // the room and before `objects` is sorted.
-export function draw(art, c, objects, { id, map, scene, env, people, others = [], t }) {
+export function draw(art, c, objects, { id, map, scene, env, people, pets = [], others = [], t }) {
   if (!ready.has(id)) prepare(id, map)
   const spec = ROOMS[id], out = env.outside || env, R = light(id, scene.minutes ?? 720, out.wet || 0, !!out.snow), touched = new Map((scene.touched || []).map(q => [q[0], q]))
   const used = R.used ||= new Map()
@@ -147,10 +176,10 @@ export function draw(art, c, objects, { id, map, scene, env, people, others = []
   for (const [n, w] of (spec.windows || []).entries()) { c.drawImage(R.panes[n].canvas, w.x, w.y); wetGlass(E, w); if (w.cloth) curtains(E, w) }
   c.save(); c.globalCompositeOperation = 'screen'; c.drawImage(R.ground.canvas, 0, -headOf(id)); c.restore()
   for (const q of R.things) {
-    const y = q.base ?? q.y, wide = q.picture.w / 2 - 12
+    const y = q.base ?? q.y, wide = Math.max(q.picture.w / 2 - 12, 9), behind = ([a, b]) => Math.abs(a - q.x) < wide && b < y - 6 && y - b < q.tall - 14
     objects.push([q.up && !q.o?.size ? y + 30 : y, () => {
       // Whoever stands behind something high can still be seen.
-      const hidden = q.tall > SMALL && !q.up && people.some(([a, b]) => Math.abs(a - q.x) < wide && b < y - 6 && y - b < q.tall - 14)
+      const hidden = q.tall > SMALL && !q.up && (people.some(behind) || pets.some(behind))
       // A lamp in front of a face gives way too.
       const lamp = q.kind === 'hanging', dy = q.y - (q.up || 0), covers = lamp && [...people, ...others].some(([a, b]) => Math.abs(a - q.x) < 20 && dy > b - 50 && dy - 14 < b - 6)
       if (hidden || covers) c.globalAlpha = lamp ? .3 : .55
@@ -175,7 +204,7 @@ export function prop(c, name, x, y, o = {}) {
 }
 // The night of the room with the lights that move in it: what trainers carry, what an egg brings.
 let night = null
-function lit(R, lights, up) {
+function nightWith(R, lights, up) {
   if (!lights.length) return R.dark.canvas
   night ||= document.createElement('canvas')
   const { w, h } = R.dark, g = night.getContext('2d')
@@ -203,7 +232,7 @@ function softOf(color) {
 export function lighting(c, id, lights = []) {
   const R = ready.get(id), spec = ROOMS[id], E = R.E, up = headOf(id)
   c.save()
-  if (R.dark) { c.globalCompositeOperation = 'multiply'; c.imageSmoothingEnabled = false; c.drawImage(lit(R, lights, up), 0, 0, R.dark.w, R.dark.h, 0, -up, R.dark.w * SCALE, R.dark.h * SCALE) }
+  if (R.dark) { c.globalCompositeOperation = 'multiply'; c.imageSmoothingEnabled = false; c.drawImage(nightWith(R, lights, up), 0, 0, R.dark.w, R.dark.h, 0, -up, R.dark.w * SCALE, R.dark.h * SCALE) }
   c.globalCompositeOperation = 'screen'
   c.drawImage(R.air.canvas, 0, -up)
   for (const q of spec.lamps || []) {

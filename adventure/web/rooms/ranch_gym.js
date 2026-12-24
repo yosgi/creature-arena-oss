@@ -27,7 +27,7 @@ function* decor(p, plan, rows) {
   const rake = x => FRONT - plan.highAt(x)
   // The gable catches light: the boards near the window are brighter.
   const G = K('#a9603c')
-  for (let y = -92; y < LOFT; y++) for (let x = 16; x < W - 16; x++) { if (y < rake(x) + 6) continue; const d = Math.hypot((x - C) * .7, (y + 26) * 1.2), k = 1 - d / 120; if (k > 0 && k + (bayer(x & 3, y & 3) - .5) * .4 > .42) { const v = WALLS.planks(x, FRONT - y, 0, { step: 11 }); p.set(x, y, step(G, v + 1)) } }
+  for (let y = -92; y < LOFT; y++) { if (y % 4 === 0) yield; for (let x = 16; x < W - 16; x++) { if (y < rake(x) + 6) continue; const d = Math.hypot((x - C) * .7, (y + 26) * 1.2), k = 1 - d / 120; if (k > 0 && k + (bayer(x & 3, y & 3) - .5) * .4 > .42) { const v = WALLS.planks(x, FRONT - y, 0, { step: 11 }); p.set(x, y, step(G, v + 1)) } } }
   yield
   for (const s of [-1, 1]) {
     // Struts from the posts to the rafters.
@@ -36,14 +36,15 @@ function* decor(p, plan, rows) {
   // Hay stays below the rafters.
   const roof = Object.create(p, { set: { value: (x, y, c) => y > rake(Math.round(x)) + 5 && x > 15 && x < W - 15 && p.set(x, y, c) } })
   // The loft: a floor on joists, full of hay on both sides, open in the middle for the light.
-  for (const [x, w, h, k] of [[78, 124, 23, 3], [150, 84, 30, 5], [212, 52, 17, 7], [524, 122, 24, 11], [446, 90, 31, 13], [388, 50, 16, 17], [40, 48, 9, 19], [560, 48, 9, 23]]) heap(roof, x, LOFT, w, h, k)
+  for (const [x, w, h, k] of [[78, 124, 23, 3], [150, 84, 30, 5], [212, 52, 17, 7], [524, 122, 24, 11], [446, 90, 31, 13], [388, 50, 16, 17], [40, 48, 9, 19], [560, 48, 9, 23]]) { heap(roof, x, LOFT, w, h, k); yield }
   yield
-  for (const [kind, x] of [['drum', 104], ['roll', 494], ['two', 380], ['square', 222]]) { const q = new Pix(56, 48, 26, 40); BALES[kind](q); stamp(p, q, x, LOFT) }
+  for (const [kind, x] of [['drum', 104], ['roll', 494], ['two', 380], ['square', 222]]) { const q = new Pix(56, 48, 26, 40); BALES[kind](q); stamp(p, q, x, LOFT); yield }
   // A pitchfork in the hay.
   p.line(141, -24, 134, LOFT - 6, '#c79a5c', 4, 2); for (const u of [-4, 0, 4]) p.line(142 + u, -34, 141 + u * .6, -24, IRON, 4)
   p.plank(15, LOFT, W - 30, 5, '#a8704a', 4); p.fill(15, LOFT + 5, W - 30, 4, BEAM, 1)
   for (let x = 24; x < W - 20; x += 24) { p.fill(x, LOFT + 4, 8, 6, BEAM, 3); p.fill(x, LOFT + 4, 8, 1, BEAM, 5); p.fill(x + 7, LOFT + 4, 1, 6, BEAM, 0) }
   for (let y = LOFT + 9; y < LOFT + 17; y++) for (let x = 16; x < W - 16; x++) if (bayer(x & 3, y & 3) > (y - LOFT - 9) / 8) darken(p, x, y, .74)
+  yield
   // Fringe of hay over the edge.
   range(90, k => { const x = 18 + hash3(k, 4, 2) * (W - 36); if (Math.abs(x - C) < 66) return; p.line(x, LOFT, x + 2 - hash3(k, 5, 2) * 4, LOFT + 3 + hash3(k, 6, 2) * 6, STRAW, k % 3 ? 4 : 2) })
   yield
@@ -58,14 +59,15 @@ function* decor(p, plan, rows) {
   yield
   // ---- The floor ----
   // A sill of oak around the meadow, and around the store and the trench of the boardwalk.
-  sill(p, 96, 192, 456, 384); tufts(p, cellsOf(rows, 'hbsg'), 3)
+  sill(p, 96, 192, 456, 384); yield
+  { const all = cellsOf(rows, 'hbsg'); for (let n = 0; n < all.length; n += 24) { tufts(p, all.slice(n, n + 24), 3); yield } }
   for (const [x, y] of cellsOf(rows, 'b')) if (y > 7) for (let j = -9; j < 10; j++) for (let i = -17; i < 18; i++) if ((i / 17) ** 2 + (j / 9) ** 2 < 1 && hash3((i + j) >> 1, j, x) < .45) p.set(mid(x) + i, mid(y) + 6 + j, K(STRAW)[hash3(i, j, 4) < .5 ? 3 : 1])
-  for (const [n, [x, y]] of cellsOf(rows, 'm').entries()) mud(p, mid(x), mid(y), 14, 10, n + 2)
+  for (const [n, [x, y]] of cellsOf(rows, 'm').entries()) { mud(p, mid(x), mid(y), 14, 10, n + 2); yield }
   // Where the sled starts: a mat of straw with an arrow into the meadow.
   for (const [x, y] of cellsOf(rows, 's')) { const u = x * T, v = y * T; board(p, u - 1, v + 1, 26, 25, '#dcae5c', { step: 4 }); for (let j = 0; j < 25; j += 2) for (const e of [0, 25]) p.set(u - 1 + e, v + 1 + j, K(RED)[3]); p.fill(u - 1, v + 1, 26, 2, RED, 3); p.fill(u - 1, v + 24, 26, 2, RED, 3) }
   yield
   // The round of the leader: planks like the spokes of a wheel, a ring of hay, ribbons.
-  podium(p, C, 110, 80, 31, 7, '#8a5238', (x, y, d) => {
+  yield* podium(p, C, 110, 80, 31, 7, '#8a5238', (x, y, d) => {
     const a = Math.atan2(y * 2.58, x), n = (a / 6.2832 + 1) * 28, ray = (n % 1) * d * 18
     if (d > .8) return [2.9 + (hash3((x + y) >> 2, y, 4) > .7 ? 1.3 : hash3(x >> 2, y, 5) < .24 ? -1.4 : 0) - x / 160 - y / 60, STRAW]
     if (d > .77) return [y < 0 ? .6 : 4.6, DARK]
@@ -74,8 +76,9 @@ function* decor(p, plan, rows) {
     return [ray < 1.2 ? 1.2 : 3 + (hash3(Math.floor(n), 3, 5) - .5) * 1.6 + (d > .5 ? -.4 : .4), '#c89058']
   })
   range(14, k => { const a = k * .4488 + .2, x = C + Math.cos(a) * 72, y = 110 + Math.sin(a) * 28; p.line(x, y - 2, x + Math.cos(a) * 9, y + 3, CLOTH[k % 4], 4, 2); p.ball(x, y - 1, 2, 1.6, CLOTH[k % 4]) })
+  yield
   // The mat at the door with the sign of the gym, and a runner from it to the meadow.
-  for (let y = 438; y < 498; y++) for (let x = 274; x < 350; x++) { const a = Math.min(x - 274, 349 - x), b = Math.min(y - 438, 497 - y), e = Math.min(a, b), weave = (x + y) & 1 ? 0 : -.6, d = Math.hypot(x - 312, (y - 468) * 1.15), q = ((Math.atan2(y - 468, x - 312) / 6.2832 * 4 + d * .03) % 1 + 1) % 1; const [v, hex] = e < 1 ? [1, '#8f4632'] : e < 4 ? [3.4, '#fff1d0'] : e < 6 ? [2, '#8f4632'] : d < 20 && d > 3 && q < .55 ? [4, '#fff1d0'] : d <= 3 ? [4, BRASS] : [3, '#c0563c']; p.set(x, y, step(K(hex), v + weave)) }
+  for (let y = 438; y < 498; y++) for (let x = 262; x < 338; x++) { const a = Math.min(x - 262, 337 - x), b = Math.min(y - 438, 497 - y), e = Math.min(a, b), weave = (x + y) & 1 ? 0 : -.6, d = Math.hypot(x - 300, (y - 468) * 1.15), q = ((Math.atan2(y - 468, x - 300) / 6.2832 * 4 + d * .03) % 1 + 1) % 1; const [v, hex] = e < 1 ? [1, '#8f4632'] : e < 4 ? [3.4, '#fff1d0'] : e < 6 ? [2, '#8f4632'] : d < 20 && d > 3 && q < .55 ? [4, '#fff1d0'] : d <= 3 ? [4, BRASS] : [3, '#c0563c']; p.set(x, y, step(K(hex), v + weave)) }
 }
 function darken(p, x, y, k) { const o = ((y + p.ay) * p.w + x + p.ax) * 4; for (let q = 0; q < 3; q++) p.data[o + q] *= k }
 function sill(p, x0, y0, x1, y1) {
@@ -153,5 +156,5 @@ export const ROOM = {
   ],
   skylights: [{ x: 140, y: 120, w: 62, h: 10, base: 196, reach: 150, bars: [2, 2], shaft: false, glow: .62 }, { x: 330, y: 120, w: 62, h: 10, base: 196, reach: 150, bars: [2, 2], shaft: false, glow: .62 }, { x: 250, y: 330, w: 78, h: 10, base: 394, reach: 84, bars: [2, 1], shaft: false, glow: .62 }],
   things, decor,
-  lamps: [{ x: C, y: 92, r: 150 }, { x: 92, y: 150, r: 130 }, { x: 476, y: 158, r: 130 }, { x: 92, y: 332, r: 190 }, { x: 476, y: 332, r: 190 }, { x: 312, y: 508, r: 130, halo: false }, { x: 34, y: 446, r: 130, halo: false }, { x: W - 34, y: 446, r: 130, halo: false }],
+  lamps: [{ x: C, y: 92, r: 150 }, { x: 92, y: 150, r: 130 }, { x: 476, y: 158, r: 130 }, { x: 92, y: 332, r: 190 }, { x: 476, y: 332, r: 190 }, { x: C, y: 508, r: 130, halo: false }, { x: 34, y: 446, r: 130, halo: false }, { x: W - 34, y: 446, r: 130, halo: false }],
 }
