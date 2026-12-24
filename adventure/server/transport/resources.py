@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 
 from creatures.roster import PARTNERS
 from field.wild import WORLD
-from stories import eggs, people
+from stories import eggs, people, ranch_eggs
 from transport import stand_ins
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -56,7 +56,7 @@ for ext in ['html', 'js', 'wasm', 'pck', 'audio.worklet.js', 'audio.position.wor
 STORY_ANIMS = {'ninetales': ('HitGround',), 'gengar': ('Pain', 'HitGround'), 'snorlax': ('Sleep',),
                'gyarados': ('Attack', 'Hurt', 'Sleep'), 'magikarp': ('Attack', 'Hurt', 'Sleep'),
                'rapidash': ('Attack',), 'growlithe': ('Sleep',), 'arcanine': ('Sleep',)}
-SLEEPERS = eggs.sleepers(eggs.TABLE.values())
+SLEEPERS = eggs.sleepers(eggs.TABLE.values()) | set(ranch_eggs.BIRDS)  # tired from the sea
 species_by_id = {i: p['id'] for i, p in enumerate(PARTNERS)}
 species_by_id.update(lamp='ampharos', marill='marill')
 # The story aliases above (lamp, marill) are separate keys. The open world always asks for
