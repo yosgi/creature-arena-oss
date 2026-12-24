@@ -29,7 +29,7 @@ export const ROOMS = {
     },
     lamps: [{ x: 72, y: 128, r: 112 }, { x: 206, y: 132, r: 104 }, { x: 252, y: 104, r: 92, color: [255, 176, 96], always: .5, flicker: true }],
     live(E) {
-      fire(E, 252, 103, 34, 20, 118.5)
+      fire(E, 252, 103, 34, E.since(0) < 3 ? 27 : 20, 118.5)
       steam(E, 236, 40, { rise: 12, y: 119 })
       cat(E, 132, 97, { y: 118.6, of: 5, hex: '#d98f4a' })
     },
@@ -53,7 +53,7 @@ export const ROOMS = {
       for (let y = -11; y <= 11; y++) for (let x = -11; x <= 11; x++) { const r = Math.hypot(x, y), a = Math.atan2(y, x) + 6.7; if (r > 4 && r < 11) p.set(109 + x, 37 + y, r < 5 || r > 10 ? [34, 26, 42] : K((a * 1.273 | 0) % 2 ? RED : CREAM)[y < -2 ? 5 : y > 4 ? 2 : 4]) }
     },
     lamps: [{ x: 168, y: 86, r: 104, color: [255, 232, 168] }, { x: 64, y: 176, r: 96 }, { x: 204, y: 112, r: 72, color: [255, 170, 96], always: .3, flicker: true }],
-    live(E) { steam(E, 213, 80, { rise: 16, y: 120 }) },
+    live(E) { steam(E, 213, 80, { rise: 16, y: 120 }); rainbow(E) },
   },
 }
 
@@ -69,6 +69,20 @@ function chart(p, y) {
   for (let i = -18; i < 17; i++) for (let j = -8; j < 2; j++) p.set(i, y + j, K(i > 2 + Math.sin(j) * 2 ? '#e8d6a6' : '#9fcfd0')[i === -18 || j === -8 ? 5 : 4])
   for (let k = 0; k < 9; k++) p.set(-14 + k * 2.6, y - 1 - Math.sin(k * .5) * 4, K(RED)[3])
   p.line(9, y - 5, 12, y - 2, RED, 3); p.line(12, y - 5, 9, y - 2, RED, 3); p.ball(20, y - 4, 3, 3, BRASS)
+}
+// Whoever turns the lens sends a rainbow around the wall.
+function rainbow(E) {
+  const age = E.since(1)
+  if (age > 6) return
+  E.put(-2, () => {
+    const mid = 40 + age * 26
+    for (let x = Math.max(30, Math.round(mid - 34)); x < Math.min(236, mid + 34); x++) {
+      const foot = 146 - 79 * (1 - Math.abs((x - 132) / 115) ** 2.5) ** .4
+      E.c.globalAlpha = .6 * Math.min(1, 6 - age) * (1 - Math.abs(x - mid) / 34)
+      ;['#ff6a5e', '#ffb04d', '#ffe867', '#7fdc7a', '#63b8ff', '#b78bff'].forEach((hex, n) => E.rect(x, Math.round(foot - 38 + n * 3), 1, 3, hex))
+    }
+    E.c.globalAlpha = 1
+  })
 }
 // The wind rose in the middle of the floor.
 function rose(p, cx, cy) {
