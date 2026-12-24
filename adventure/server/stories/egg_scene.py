@@ -140,12 +140,13 @@ class Eggs(EggHints):
     # ---- The scene ----
     def egg_partner(self, seat):
         p = self.players[seat]
-        angle = p['face']*pi/4
+        face = p.get('face', 0)  # nothing before the first step
+        angle = face*pi/4
         spots = [[p['pos'][0]+a*BEHIND, p['pos'][1]+b*BEHIND] for a, b in (
             (sin(angle), -cos(angle)), (1, 0), (-1, 0), (0, -1), (0, 1))]
         z = p['region']
         pos = next((s for s in spots if clear(s, z, self.walls(seat, z))), list(p['pos']))
-        return actor(pos, p['face'], form=p['lead'], seat=seat, shiny=bool(p.get('shiny')),
+        return actor(pos, face, form=p['lead'], seat=seat, shiny=bool(p.get('shiny')),
                      scale=p.get('scale', 1))
 
     def egg_begin(self, egg, take, seat, by):
