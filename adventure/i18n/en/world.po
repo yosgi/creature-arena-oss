@@ -2538,7 +2538,7 @@ msgstr "Follow the wind and you'll find this place."
 
 #: server/world/zones.py
 msgid "船底屋"
-msgstr "House under the Boat"
+msgstr "Boat House"
 
 #: server/world/zones.py
 msgid "铜舷窗"
