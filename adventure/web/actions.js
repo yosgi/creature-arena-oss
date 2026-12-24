@@ -93,6 +93,12 @@ export function decide(o, prev = null) {
   return pickAction(cands, prev, o.counter || false, !!o.peer && peerAvailable(o.peer))
 }
 
+// A partner further back in the party wants to come out (stories/eggs.py): it takes the small key
+// from everything but a wild creature and an invitation of the friend.
+export function ballChip(r, { ball, quiet }) {
+  if (ball && !quiet && !['throw', 'challenge', 'mate'].includes(r.chip)) r.chip = 'ball'
+}
+
 // Extra details and small print for an interaction. People, glints and boats have none, and an
 // action that already explains itself (throw a rope, open the door) is not repeated.
 export function offerText(detail, extra = {}) {
