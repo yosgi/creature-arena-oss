@@ -2,10 +2,10 @@
 import unittest
 
 from stories import eggs
-from stories.tide_grill import COOK, EGG, EGGS
+from stories.tide_grill import COOK, EGG, EGGS, STALL
 from test_eggs import EggCase
 from world.places import SPOTS
-from world.regions import TOWN, center
+from world.regions import TOWN, center, clear
 
 
 class Grill(EggCase):
@@ -75,8 +75,13 @@ class Grill(EggCase):
             lines.append(said())
         self.assertEqual(4, len(set(lines)), lines)
 
-    def test_the_owner_stands_beside_the_stall(self):
-        self.assertEqual((TOWN, 29, 34), tuple(SPOTS[COOK][k] for k in 'zxy'))
+    def test_the_owner_stands_at_the_fire(self):
+        x, y = STALL
+        self.assertEqual((TOWN, x-1, y), tuple(SPOTS[COOK][k] for k in 'zxy'))
+        self.assertEqual((x-1, y), EGGS[0].local_at)
+        self.assertEqual('east', EGGS[0].cast['cook'].face)
+        self.assertEqual((x+.5, y), tuple(self.spot()['mark']), 'the outline lies on the grill')
+        self.assertTrue(clear(center(x-1, y), TOWN))
 
     def test_repeats_are_short(self):
         for take in EGGS[0].takes.values():

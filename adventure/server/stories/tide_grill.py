@@ -10,7 +10,9 @@ from world.sky import RAIN
 COOK = 'tide_cook'
 EGG = 'skewers'
 REACH = 82  # pixels from the owner: the whole front of the stall
-STALL = (31, 34)  # the tray; the partner stands south of it, its owner on the left
+STALL = (31, 34)  # the tray; the partner stands south of it, its owner at the fire
+POST = (30, 34)
+MARK = (31.5, 34)  # what the page outlines: the fire, not the man beside it
 
 
 def turn(state):
@@ -32,7 +34,7 @@ SMALL = Take(
            together(emote('partner', 'note'), line('cook', '还是你来稳当。')), prop('grill', 'lit')),
     note='它把尾巴尖凑到炭上，然后一串一串地翻，翻得可认真。',
     stays={'grill': 'lit'}, gift=(('skewer', 1),),
-    picture=Picture(ground='stone', things=(('tt_grill', 62, 66),), cast=(('cook', 40, 70, 'east'),),
+    picture=Picture(ground='stone', things=(('tt_grill', 62, 66),), cast=(('cook', 40, 68, 'east'),),
                     partner=(84, 88, 'north')))
 
 MIDDLE = Take(
@@ -49,7 +51,7 @@ MIDDLE = Take(
            prop('grill', 'lit')),
     note='一口气，八串一起熟。摊主给它系了条小围裙。',
     stays={'grill': 'lit', 'apron': 'hung'}, gift=(('skewer', 1),),
-    picture=Picture(ground='stone', things=(('tt_grill', 62, 66),), cast=(('cook', 40, 70, 'east'),),
+    picture=Picture(ground='stone', things=(('tt_grill', 62, 66),), cast=(('cook', 40, 68, 'east'),),
                     partner=(88, 88, 'south')))
 
 BIG = Take(
@@ -66,14 +68,14 @@ BIG = Take(
            line('cook', '外焦，里嫩。火候回来了。'), emote('partner', 'heart'), prop('grill', 'lit')),
     note='轻轻哈了一口气，全没了。后来它伸出爪子尖，又一串一串地翻。',
     stays={'grill': 'lit'}, gift=(('skewer', 1),),
-    picture=Picture(ground='stone', things=(('tt_grill', 58, 66),), cast=(('cook', 36, 70, 'east'),),
+    picture=Picture(ground='stone', things=(('tt_grill', 58, 66),), cast=(('cook', 36, 68, 'east'),),
                     partner=(96, 90, 'west')))
 
 EGGS = (Egg(
     EGG, '海边烤串', 'tide_town', at=(31, 35), place=COOK,
     who=eggs.family('charmander', 'small', 'middle', 'big'),
     label='烤串摊', verb='借个火', reach=REACH+4,
-    local=('摊主', '谁能借个火？'), local_at=(29, 34),
+    local=('摊主', '谁能借个火？'), local_at=POST,
     cast={'cook': Cast(spot=COOK, face='east')}, props={'grill': STALL, 'apron': (31, 35)},
     takes={'small': SMALL, 'middle': MIDDLE, 'big': BIG}, again='day'),)
 
@@ -100,13 +102,14 @@ def panel(f, i, key, ticket):
 def decorate(f, i, spots):
     for s in spots:
         if s['id'] == COOK:
+            s['mark'] = MARK
             fits = f.egg_offer(EGGS[0], i) == 'on'
             s.update(label=EGGS[0].label, verb=EGGS[0].verb) if fits else s.update(verb='对话')
 
 
 EPISODE = Episode(
     'tide_grill',
-    register=lambda places: places.spot(COOK, Z('tide_town'), 29, 34, '摊主', 'story', trainer=6,
-                                        outfit='festival', reach=REACH),
+    register=lambda places: places.spot(COOK, Z('tide_town'), *POST, '摊主', 'story', trainer=6,
+                                        outfit='tide_cook', reach=REACH),
     places=frozenset({COOK}), talks=frozenset({COOK}), panel=panel, decorate=decorate,
     resolve=lambda f, i, key, cmd: None, beside=True, eggs=EGGS)
