@@ -113,6 +113,8 @@ class Phone(unittest.TestCase):
         for name in ('#fieldMenu, #journalQuick', '.indoors #atlas'):
             rule = re.search(re.escape(name)+r' \{([^}]*)\}', css)
             self.assertIn('min-height:44px', rule.group(1))
+        self.assertRegex(css, r'body:has\(#ui\.story-talking\) #photoButton[^}]*visibility:hidden')
+        self.assertRegex(css, r'#atlas span \{[^}]*white-space:nowrap')
         page = (WEB/'field.js').read_text()
         for name in ('fieldMenu', 'journalQuick', 'quickBall'):
             self.assertRegex(page, r'<button id="%s"[^>]*?aria-label=' % name)
