@@ -265,7 +265,9 @@ class Dialogue:
     def reads_along(self, i):
         """Whether the friend has the same dialogue open; the camera then makes room for both."""
         mine, theirs = self.panel[i], self.panel[1-i]
-        return bool(mine and theirs and mine[0] == theirs[0])
+        if not mine or not theirs or mine[0] != theirs[0] or mine[0] == HELP:
+            return False  # HELP is what one of them thinks
+        return mine[0] != WORD or self.words[i][:1] == self.words[1-i][:1]
 
     def chief(self, key):
         """The trainer who won the right to decide this, or None."""

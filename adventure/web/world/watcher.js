@@ -38,16 +38,22 @@ export function seatFor(u, v) {
 export const watcher = (u, v) => now.points[seatFor(u, v)]
 // Whether this picture is shared, for the few things that belong to one seat.
 export const joinedPicture = () => now.joined
+const facing = ([x, y], u, v) => (Math.round(Math.atan2(u - x, y - v) * 4 / Math.PI) + 8) % 8
 // The direction (0 south, 6 east, ...) from u, v towards that trainer.
-export function faceTo(u, v) {
-  const [x, y] = watcher(u, v)
-  return (Math.round(Math.atan2(u - x, y - v) * 4 / Math.PI) + 8) % 8
+export const faceTo = (u, v) => facing(watcher(u, v), u, v)
+// That trainer if they are within reach, else in a shared picture the other one, or null.
+function within(u, v, reach) {
+  const seat = seatFor(u, v), seats = now.joined ? [seat, 1 - seat] : [seat]
+  return seats.map(i => now.points[i]).find(p => away(p, u, v) < reach) || null
 }
-// The same for people who only look up when somebody is near, or null.
-export const faceNear = (u, v, reach) => away(watcher(u, v), u, v) < reach ? faceTo(u, v) : null
+// The direction for people who only look up when somebody is near, or null.
+export function faceNear(u, v, reach) {
+  const p = within(u, v, reach)
+  return p && facing(p, u, v)
+}
 // Where the nearest of these people within reach is, or null; in a shared picture the watched one.
 export function nearBy(people, u, v, reach) {
-  if (now.joined) return away(watcher(u, v), u, v) < reach ? watcher(u, v) : null
+  if (now.joined) return within(u, v, reach)
   return people.reduce((best, p) => { const d = away(p, u, v); return d < best[0] ? [d, p] : best }, [reach, null])[1]
 }
 // Who carries what only one can carry: in a shared picture always the first trainer.
