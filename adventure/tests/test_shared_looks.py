@@ -59,19 +59,20 @@ class SamePicture(unittest.TestCase):
 
     def test_a_scene_that_goes_on_looks_alike_in_both_halves(self):
         """A stroller beside somebody of the scene fades by the clock, not by the number of halves; the
-        letter bird, the child with its hands and the view that goes along are the same in both."""
+        letter bird, the child with its hands and the view that goes along are the same in both. The scene
+        goes three times: a picture painted when first needed differs once, a fault every time."""
         got = draw(game('ranch', ((3, 3), (3, 3))), STROKES.replace(
             'set:(o,k,v)=>{o[k]=v;', "set:(o,k,v)=>{o[k]=v;if(k==='globalAlpha')drawn.push('alpha '+v.toFixed(3));")+"""
-          const [x,y]=[1032,420], at=[[x-30,y+20],[x+30,y+26]], bad=[]
+          const [x,y]=[1032,420], at=[[x-30,y+20],[x+30,y+26]]; let bad=null
           for(const v of D.view){v.scene.wild=[[901,'pidgey',x+8,y+2,4,0,0,0,0,'',0,0,0,1,0,0,0,0]]; v.scene.trip.spots=[]; v.scene.people=[]}
-          const T=now
+          for(let pass=0;pass<3;pass++){ const T=now, before=bad; bad=[]
           for(let i=0;i<240;i++){
             const on=i>10&&i<200
             for(const v of D.view){const t=v.scene.trip
               t.eggs=on?{scene:{id:1,cast:{kid:{at:[x-12,y],face:i%4*2,look:3,walk:0}},says:[],sounds:[],home:0},props:[['letter_bird.letter',42,17,'hand']]}:{}
               t.ranch.t=T+i/60; t.ranch.acts=on&&i>60?{bird:{at:T+1,spot:[x+12,y],form:'pidgeot',seat:0}}:{}}
-            const odd=apart(...strokes(at,{},1)); if(odd.length)bad.push([i,odd.length,odd.slice(0,4)])}
-          out(bad.map(b=>b[0]).filter((n,i,all)=>all[i+1]===n+1).length?bad.slice(0,8):[])""")
+            const odd=apart(...strokes(at,{},1)); if(odd.length&&(!before||before.some(b=>b[0]===i)))bad.push([i,odd.length,odd.slice(0,4)])}}
+          out(bad.slice(0,8))""")
         self.assertEqual([], got)
 
     def test_two_halves_that_have_parted_look_where_their_own_trainer_looks(self):
