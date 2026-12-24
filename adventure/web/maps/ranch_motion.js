@@ -1,6 +1,6 @@
 // What moves on the ranch. Nearly everything is driven by the gusts of ranch_wind.js.
 import { gust } from './ranch_wind.js'
-import { river, WINDOWS } from './ranch_ground.js'
+import { river, WINDOWS, footAt, wallAt } from './ranch_ground.js'
 import { h2 } from './ranch_houses.js'
 import flock, { lambs, milk, TEAT } from './ranch_flock.js'
 
@@ -114,9 +114,20 @@ export const live = {
   hayrack({ art, t }, u, v) { const blow = gust(u, t); for (let i = 0; i < 5; i++) art.line(u - 6 + i * 9, v - 10 - i % 3 * 9, u - 3 + i * 9 + blow * 6 + Math.sin(t * 5 + i) * blow * 2, v - 12 - i % 3 * 9, '#f0d67c', 1) },
   willow({ art, t }, u, v) { for (let i = 0; i < 15; i++) { const x = u - 34 + i * 5, blow = gust(x, t), top = v - 58 + Math.abs(i - 7) * 2; let a = x, b = top; for (let j = 0; j < 8; j++) { const p = a + blow * j * .8 + Math.sin(t * 2 - j * .5 + i) * .6, q = b + 5; art.line(a, b, p, q, i % 3 ? '#a4cc6a' : '#6f9f4a', 1.4); a = p; b = q } } },
   reeds({ art, t }, u, v, o, k) { if (k > 2) return; for (let i = 0; i < 7; i++) { const x = u - 12 + i * 5, blow = gust(x, t), h = 26 + h2(i, k, 7) * 14, dx = 3 + blow * 14 + Math.sin(t * 2.2 + i) * (1 + blow * 2); art.line(x, v, x + dx * .3, v - h * .55, '#6f8f48', 2); art.line(x + dx * .3, v - h * .55, x + dx, v - h * (1 - blow * .12), '#b3c776', 1.4) } },
-  sheepwash({ art, t }, u, v) {
-    for (let i = 0; i < 2; i++) { const k = (t * .35 + i / 2) % 1; art.oval(u + 14 + i * 6, v - 17 - i * 8, 3 + k * 13, 1.5 + k * 6, '#dff4f8' + alpha((1 - k) * .45)) }
-    const s = Math.sin(t * .8); art.rect(u + 8 + s * 5, v - 24, 9, 1, '#e8fbff'); art.oval(u + 21 + s * 2, v - 11, 3, 2, '#fffaf0cc')
+  sheepwash({ art, t, row, dark, wet }, u, v) {
+    const shine = clamp(dark * 2 - .8) * clamp(1 - (wet || 0) * 5), last = since(row, t, 'ranch_wash')
+    if (!shine) for (let i = 0; i < 2; i++) { const k = (t * .35 + i / 2) % 1; art.oval(u + 14 + i * 6, v - 17 - i * 8, 3 + k * 13, 1.5 + k * 6, '#dff4f8' + alpha((1 - k) * .45)) }
+    const s = Math.sin(t * .8); if (!shine) art.rect(u + 8 + s * 5, v - 24, 9, 1, '#e8fbff'); art.oval(u + 21 + s * 2, v - 11, 3, 2, '#fffaf0cc')
+    // The moon in the water. A hand breaks it into strips that drift apart and find together again.
+    if (shine) {
+      const apart = last < .25 ? last * 4 : clamp(1 - (last - .6) / 3), a = u + 13, b = v - 29
+      art.oval(a, b, 9, 7, '#bfe0ee' + alpha(shine * .22 * (1 - apart)))
+      for (let y = -5; y <= 5; y++) {
+        const w = Math.sqrt(30 - y * y), off = Math.sin(t * 5 + y * 2.3) * 7 * apart
+        art.rect(Math.round(a - w * (1 - apart * .45) + off), b + y * (1 + apart * .55), Math.round(w * (2 - apart * .9)), 1, (y & 1 ? '#fff3cf' : '#fdfbe9') + alpha(shine * (1 - apart * .35)))
+      }
+      if (last < 2.4) for (let i = 0; i < 2; i++) { const k = last / 1.6 - i * .4; if (k > 0 && k < 1) art.oval(a, b, 4 + k * 15, 2 + k * 9, '#dff4f8' + alpha((1 - k) * .35)) }
+    }
   },
   // The sheaves tied today stand in front of the trestle.
   reedbench({ art, t, row }, u, v) {
@@ -316,6 +327,13 @@ function valley(E) {
     // Smoke from two chimneys, and birds that fly lower than the person who watches them.
     if (wet < .2) for (const [a, b] of [[104, 122], [118, 160]]) for (let i = 0; i < 5; i++) { const k = (t * .16 + i / 5) % 1; art.oval(a + k * 16 + Math.sin(t + i) * 1.5, top + b - k * 18, 1.2 + k * 2.6, 1 + k * 2, '#ffffff' + alpha(.55 * (1 - k))) }
     if (day && wet < .2) for (let i = 0; i < 5; i++) { const q = t * .22 + i * .16, u = 82 + Math.cos(q) * 62, v = top + 150 + Math.sin(q * 2) * 46 + i * 5, f = Math.sin(t * 7 + i) * 2.4; art.oval(u + 9, v + 26, 3, 1, '#3f6a4c44'); art.line(u - 4, v - f, u, v, '#ffffff', 1.6); art.line(u, v, u + 4, v - f, '#ffffff', 1.6) }
+    // In the rain all of it goes white, the mills last seen as shadows.
+    if (wet > .02) {
+      const white = '#e4ecee' + alpha(Math.min(1, wet * 5) * .77), wide = 7 * T, inner = wide - 36, end = 48 * T
+      for (let X = 0; X < inner; X += 4) { const v = Math.round(footAt(X)); art.rect(X, top + v, 4, end - top - v, white) }
+      const from = Math.round(footAt(inner))
+      for (let Y = from; Y < end - top; Y += 4) art.rect(inner, top + Y, Math.max(0, Math.round(wallAt(Y, wide)) - inner), 4, white)
+    }
     // Mist lies in the shade of the cliff and thickens in the rain.
     for (let i = 0; i < 6; i++) { const u = (t * (3 + i % 3) + i * 47) % 220 - 30; if (u < 158) art.oval(Math.min(u, 130), top + 62 + i * 9 + (wet > .1 ? i * 34 : 0), 26, 5 + wet * 9, '#f4fafa' + alpha((.16 + wet * .3) * Math.min(1, (190 - u) / 60))) }
   }])

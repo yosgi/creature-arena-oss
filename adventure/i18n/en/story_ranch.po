@@ -1324,8 +1324,12 @@ msgid "一只老卡蒂狗坐在路口，望着坡下吃草的羊。望一只，�
 msgstr "An old Growlithe sits at the crossroads, watching the sheep graze down the slope. One look, one nod."
 
 #: server/stories/ranch_life.py
-msgid "羊都进圈睡了。老卡蒂狗还坐在路口，对着羊圈，一下一下地点头。"
-msgstr "The sheep are asleep in the fold. The old Growlithe still sits at the crossroads, facing them, nodding once for each."
+msgid "圈里的羊都睡了，野地里还有几只在溜达。老卡蒂狗坐在路口，只对着羊圈，一下一下地点头。"
+msgstr "The flock is asleep in the fold; only a few wild ones still wander about. The old Growlithe sits at the crossroads, facing the fold and nothing else, nodding once for each."
+
+#: server/stories/ranch_life.py
+msgid "最后几只羊正往圈里走。老卡蒂狗坐在路口，望着它们的背影，一下一下地点头。"
+msgstr "The last few sheep are walking into the fold. The old Growlithe sits at the crossroads, watching them go, nodding once for each."
 
 #. said by 旁白
 #: server/stories/ranch_life.py

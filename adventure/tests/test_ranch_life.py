@@ -580,6 +580,12 @@ class RanchLifeTests(unittest.TestCase):
         self.assertNotIn('回家吃饭', card)
         self.assertIn('两只碗', card)
 
+    def test_the_old_dog_says_what_the_flock_does(self):
+        for hour, words in ((18.6, '正往圈里走'), (19.1, '圈里的羊都睡了'), (2, '圈里的羊都睡了'), (17.5, '往回走')):
+            self.hour(hour)
+            self.assertIn(words, self.talk(DOG)['text'], hour)
+            self.close()
+
     def test_old_du_tells_it_once(self):
         self.hour(10)
         first = self.talk(SHEPHERD)['text']

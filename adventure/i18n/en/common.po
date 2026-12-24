@@ -86,6 +86,10 @@ msgstr "Self-service counter"
 msgid "金币 +{qty}"
 msgstr "+{qty} {qty|coin|coins}"
 
+#: server/activities/map_play.py server/stories/egg_scene.py server/world/maps/ranch.py web/field/nearby.js web/mounts.js
+msgid "看看"
+msgstr "Look"
+
 #: server/activities/map_play.py server/field/release.py
 msgid "伙伴"
 msgstr "Partner"
@@ -493,10 +497,6 @@ msgstr "Main switch"
 #: server/stories/chapter5.py server/world/zones.py
 msgid "断崖铁索桥"
 msgstr "Cliff Chain Bridge"
-
-#: server/stories/egg_scene.py server/world/maps/ranch.py web/field/nearby.js web/mounts.js
-msgid "看看"
-msgstr "Look"
 
 #: server/stories/fog.py server/world/zones.py
 msgid "湖东雾桥"

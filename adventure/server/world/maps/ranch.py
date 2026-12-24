@@ -200,7 +200,7 @@ PROPS = [
     *upright('stonewall', 20, 16, 21), ('fieldgate', 17, 21), ('woolheap', 17, 17), ('shearing', 14, 17),
     ('fleeces', 5, 19), ('milestone', 11, 22),
     # ---- The crossing and the long view ----
-    ('linepost', 17, 27, 0), ('linepost', 21, 27, 1), ('woolline', 17, 27), ('valleylights', 0, 29), ('loneoak', 8, 42),
+    ('linepost', 17, 27, 0), ('linepost', 21, 27, 1), ('woolline', 17, 27), ('valleylights', 0, 29), ('lakerope', 61, 23), ('loneoak', 8, 42),
     ('stonewall', 7, 29, 3), ('jumprail', 8, 29), *wall('stonewall', 11, 13, 29),
     *wall('stonewall', 17, 19, 29), ('fieldgate', 13, 30, 1),
     # ---- Grazing paddock ----

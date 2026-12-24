@@ -218,11 +218,14 @@ WOODS.sort((a, b) => a[1] - b[1])
 const ROOFS = [[104, 128, 6, 0], [120, 134, 5, 1], [92, 144, 5, 2], [112, 148, 7, 0], [128, 152, 5, 2], [100, 160, 5, 1], [118, 166, 6, 0], [30, 158, 5, 0], [42, 170, 6, 1], [26, 178, 5, 2], [138, 278, 5, 0], [62, 286, 5, 1]]
 export const WINDOWS = ROOFS.map(([a, b]) => [a, b + 3])
 const RED = ['#d9775c', '#c98a4c', '#8a9fb4'], SHADE = ['#b0523f', '#a06a35', '#677d94']
+// The edge of the hill, and where the rock ends and the far land begins: below and left of it.
+const lipAt = X => 9 + wave(X, [.09, 3], [.23, 1.6, 2]), sideAt = (Y, wide) => wide - 8 + wave(Y, [.05, 4], [.17, 2, 1])
+export const footAt = X => lipAt(X) + 34 + wave(X, [.07, 6, 1], [.21, 3]), wallAt = (Y, wide) => sideAt(Y, wide) - 15 - wave(Y, [.06, 3], [.21, 2, 1])
 function below(X, Y, wide) {
-  const lip = 9 + wave(X, [.09, 3], [.23, 1.6, 2]), side = wide - 8 + wave(Y, [.05, 4], [.17, 2, 1]), n = h2(X, Y, 45), n2 = h2(X >> 1, Y >> 1, 46)
+  const lip = lipAt(X), side = sideAt(Y, wide), n = h2(X, Y, 45), n2 = h2(X >> 1, Y >> 1, 46)
   if (Y < lip || X > side) return Y > lip - 2 && X <= side || X < side + 2 && Y >= lip ? '#6f9448' : n2 < .2 ? '#a9cf72' : n2 < .35 ? '#7fa653' : '#93bc61'
   // The rock right below the turf, in broken layers; grass keeps a hold on some ledges.
-  const foot = lip + 34 + wave(X, [.07, 6, 1], [.21, 3]), wall = side - 15 - wave(Y, [.06, 3], [.21, 2, 1])
+  const foot = footAt(X), wall = wallAt(Y, wide)
   if (Y < foot || X > wall) {
     const d = Y < foot ? Y - lip : (side - X) * 2.2, bed = Y < foot ? Y + wave(X, [.05, 3], [.4, .8]) : Y + wave(X, [.3, 2]), layer = Math.floor(bed / 7), crack = h2((X + layer * 5) >> 3, layer, 47)
     if (d < 4) return '#4f6b3c'

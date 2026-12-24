@@ -165,6 +165,8 @@ const props = {
   }],
   fleeces: [66, 54, 18, 46, p => { for (let i = 0; i < 3; i++) { const [x, y] = [[0, 0], [24, 0], [12, -14]][i]; p.ball(x, y - 8, 12, 9, '#c9b38a', { noise: .3 }); p.fill(x - 9, y - 9, 18, 1, DARK, 2); p.ball(x, y - 16, 6, 3.4, WOOL, { noise: .6, lo: 2 }); p.fill(x - 3, y - 8, 6, 4, [RED, BLUE, LEAF][i], 3) } p.edge().shadow(12, 1, 27, 5) }],
   linepost: [18, 64, 9, 58, (p, v) => { p.post(-2, -40, 4, 41, WOOD, .3); p.line(-7, -37, 7, -37, WOOD, 4, 2); rock(p, 0, 0, 5, 3, STONE, v + 5); p.edge().shadow(1, 1, 7, 2) }],
+  // Nothing to see either: the place of the rope across the road to the lake (rope in ranch_motion.js).
+  lakerope: [40, 24, 26, 21, p => p.set(-26, 0, [150, 138, 124])],
   valleylights: [168, 456, 12, 21, p => p.set(0, 0, [150, 138, 124])],
   woolline: [100, 52, 2, 50, p => p.set(0, 0, [255, 255, 255], 255)],
   milkcans: [62, 46, 18, 40, p => { can(p, -2, 0, 1.15); can(p, 14, -4, 1); can(p, 26, 1, .8); p.edge().shadow(12, 1, 25, 4) }],

@@ -121,7 +121,7 @@ class Layout(unittest.TestCase):
                           'ranch_cheese': 'cellar', 'ranch_herbs': 'herbtable', 'ranch_bottle': 'bottles',
                           'ranch_stones': None, 'ranch_reeds': 'reedbench', 'ranch_hay': 'haycock',
                           'ranch_boots': 'napstack', 'ranch_north': None,
-                          'ranch_south': None, 'ranch_east': None, 'ranch_milestone': 'milestone', 'ranch_hive': None,
+                          'ranch_south': None, 'ranch_east': 'lakerope', 'ranch_milestone': 'milestone', 'ranch_hive': None,
                           'ranch_wash': 'sheepwash', 'ranch_kennel': 'kennel', 'ranch_pump': 'windpump'}, got)
 
     def test_the_number_damai_thinks_of_covers_nobody_behind_him(self):
