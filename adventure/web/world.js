@@ -449,15 +449,19 @@ export function drawView(c,s,me,w,h,t,cam) {
   c.translate(-x,-y)
   const budget=()=>built===0 || (built<6 && performance.now()-frameStart<6) ? (built++,true) : false
   if(indoor) { c.drawImage(R.roomImage,0,0); gyms.ground(art,c,R,s.scene,view,t) }
-  else for (let j=Math.floor(y/pixels);j<Math.min(height,y+h)/pixels;j++)
-    for (let i=Math.floor(x/pixels);i<Math.min(width,x+w)/pixels;i++) {
+  else {
+    let bare=false
+    for (let j=Math.floor(y/pixels);j<Math.min(height,y+h)/pixels;j++) for (let i=Math.floor(x/pixels);i<Math.min(width,x+w)/pixels;i++) {
       // Draw only a few chunks per frame within the budget; the rest gets a background until
       // prefetching fills it, nearest first. The visible ones are spread over a dozen frames under
       // the fade on entering.
       const img=R.chunks.get(i+','+j) || (bakery() ? askChunk(R,i,j) : budget() ? chunkStep(R,i,j) : null)
       if(img) c.drawImage(img,i*pixels,j*pixels)
-      else rect(i*pixels,j*pixels,pixels,pixels,landOf(region))
+      else { rect(i*pixels,j*pixels,pixels,pixels,landOf(region)); bare=true }
     }
+    // The ground in view comes first, then the things in view ask for their sprites, then all others.
+    if(!bare && R.unprepared) { R.unprepared=false; detail.prepare(look(region),map.buildings) }
+  }
   if(!indoor) prefetch(R)
   const objects=[], tour=s.scene.trip?.town, hidden=coverings(view,t), front=hidden.front
   for(const {x:u,y:v,face,look:trainer,form} of R.gymAudience){

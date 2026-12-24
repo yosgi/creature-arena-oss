@@ -38,9 +38,10 @@ function pic(kind, v = 0) {
   spent += performance.now() - t0
   return out
 }
-// On entering a region, queue all its sprites, so that they are ready when you get there.
-export function prepare(look, worker, buildings = []) {
-  baker = worker
+export const useWorker = worker => { baker = worker }
+// Queues all sprites of a region, so that they are ready when you get there. Called once the ground in view
+// is there (world.js): a town full of things keeps the worker busy for half a second.
+export function prepare(look, buildings = []) {
   if (!baker) return
   for (const [, , kind] of buildings) if (HOUSES[kind]) pic(kind)
   for (const [kind, , , v = 0] of look.things || []) {

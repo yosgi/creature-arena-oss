@@ -78,7 +78,7 @@ class View(unittest.TestCase):
           const out=[]
           for(const k of ['nope','constructor','toString','campfire']) out.push([M.single({art,c:c(),t:1},k,1,1),M.lampsAt(k,1,1).length])
           const posted=[], worker={postMessage:m=>posted.push(m.prop)}
-          M.prepare({things:[]},worker)
+          M.useWorker(worker)
           M.single({art,c:c(),t:2},'nope',1,1);M.single({art,c:c(),t:2},'bench',1,1)
           console.log(JSON.stringify([out,posted]))''', 'M=map_detail.js')
         self.assertEqual([[[True, 0], [True, 0], [True, 0], [True, 1]], ['bench']], got)
