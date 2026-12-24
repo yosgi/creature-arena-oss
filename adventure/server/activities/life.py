@@ -44,7 +44,7 @@ PASSAGES = [
 # One convenient cast per region. Any accessible shoreline works.
 PIERS = {Z(k): v for k, v in [('mist_pines', (28, 30)), ('evergreen_wood', (27, 29)),
                               ('windmill_meadow', (45, 38)), ('starfall_lake', (33, 34)),
-                              ('rocky_shore', (36, 41)), ('tide_town', (33, 40)),
+                              ('rocky_shore', (36, 41)), ('tide_town', (33, 41)),
                               ('white_sand', (34, 41)), ('shipwreck_bay', (34, 41))]}
 # The field, the referee and the fishing pier spend from the same per-seat bag.
 ITEMS = {
