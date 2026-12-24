@@ -23,7 +23,7 @@ def nods(first, last):
 
 def beside(x, y, big):
     """The partner takes its place next to him. A grown one lies down, so as not to tower over him."""
-    low = (eggs.face('dog', 'partner'), eggs.pose('partner', 'sit', 1.6),
+    low = (eggs.face('dog', 'partner'), eggs.pose('partner', 'sleep', 4),
            eggs.line('', '它比大麦高出一大截，就趴了下来，把头放得跟他一样低。')) if big else (
         eggs.pose('partner', 'sit', 1),)
     return (eggs.go('partner', x, y), eggs.face('partner', 'east'), *low,

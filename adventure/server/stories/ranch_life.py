@@ -162,7 +162,8 @@ class RanchLife:
             if how == 'bird':
                 point['button'] = REPLY in self.flags
                 form = self.flags.get(FLOWN)
-                if (self.farm_replied() and REPLY not in self.flags
+                if (self.farm_replied() and (REPLY not in self.flags or self.farm_tale in
+                                             [p[1] for p in self.panel if p])
                     and form not in [p.get('lead') for p in self.players]):
                     point['bird'] = form
             # Waiting for the kite, holding it, or done with it.

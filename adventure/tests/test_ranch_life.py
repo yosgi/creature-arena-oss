@@ -125,6 +125,9 @@ class RanchLifeTests(unittest.TestCase):
         self.f.life.offset += 24*HOUR
         self.assertEqual('pidgeot', self.spot(KITE_KID)['bird'])
         self.assertIn('左边袖子', self.talk(KITE_KID)['text'])
+        self.assertIn('bird', self.spot(KITE_KID))  # still there while Bean tells
+        self.f.act(0, 'dismiss', None)
+        self.f.act(1, 'dismiss', None)
         kid = self.spot(KITE_KID)
         self.assertTrue(kid['button'])
         self.assertNotIn('bird', kid)
