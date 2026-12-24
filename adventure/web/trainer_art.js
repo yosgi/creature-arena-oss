@@ -396,12 +396,13 @@ export function trainerPixels(s) {
   })
   return bytes
 }
-// One standing frame with the hands at `hands`, pixels from the feet: [near, far] seen from the side,
-// [left, right] on the picture otherwise; null for a hand that hangs down. Painted into one cell of a sheet.
-export function paintReach(g, spec, direction, hands) {
+// One frame with the hands at `hands`, pixels from the feet: [near, far] seen from the side,
+// [left, right] on the picture otherwise; null for a hand that hangs down. step: the frame while walking, null for standing.
+// Painted into one cell of a sheet.
+export function paintReach(g, spec, direction, hands, step = null) {
   const flip = direction === LEFT, names = direction === UP ? ['left', 'right'] : ['right', 'left']
   const reach = Object.fromEntries(hands.flatMap((h, i) => h ? [[names[i], [Math.round(flip ? -h[0] : h[0]) - 1, Math.round(h[1]) + 31]]] : []))
-  const { dots } = frame(spec, flip ? RIGHT : direction, false, 0, reach)
+  const { dots } = frame(spec, flip ? RIGHT : direction, step !== null, step ?? 0, reach)
   for (let y = 0; y < 32; y++) for (let x = -CELL / 2; x < CELL / 2; x++) {
     const c = dots[at(x, y)]
     if (c) { g.fillStyle = c; g.fillRect(CELL / 2 + (flip ? -1 - x : x), y, 1, 1) }
