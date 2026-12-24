@@ -275,7 +275,7 @@ function boutique(a, panel, { send, beep, index, art, look, again }) {
     buy.dataset.buy = n
     buy.disabled = have || badges < need || a.coins < cost
     buy.textContent = have ? tr('已拥有') : badges < need ? tr('需 {need} 徽章', { need }) : a.coins < cost ? tr('还差 {coins} 金', { coins: cost - a.coins }) : tr('购买 · {cost} 金币', { cost })
-    $('receipt').textContent = message || (have ? tr('在衣柜里换上') : '')
+    $('receipt').textContent = message || (have && (slot === 'outfit' ? a.outfit : equipment[slot]) !== key ? tr('在衣柜里换上') : '')
     message = ''
     draw()
   }
@@ -287,9 +287,14 @@ function boutique(a, panel, { send, beep, index, art, look, again }) {
     if (here) moveTo($('wardrobe').querySelector('[data-wear="' + browsing.slot + '"]'), by === tab)
   }
   const tiles = [...box.querySelectorAll('[data-try]')]
+  // Choosing puts the cursor on the buy button: a key still held, or tapped on from a dialogue,
+  // must not spend the money.
+  let chosen = performance.now()
+  buy.onkeydown = e => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault() }
   for (const tile of tiles) tile.onclick = () => {
     const padded = pad.marked() === tile
     tryOn(tile.dataset.try)
+    chosen = performance.now()
     if (!buy.disabled) moveTo(buy, padded)
   }
   // The cursor of a controller and the keyboard try on as they move; a mouse has to click.
@@ -297,7 +302,7 @@ function boutique(a, panel, { send, beep, index, art, look, again }) {
   box.addEventListener('padmark', over)
   box.addEventListener('focusin', over)
   buy.onclick = () => {
-    if (buy.disabled || buy.hasAttribute('aria-busy')) return
+    if (buy.disabled || buy.hasAttribute('aria-busy') || performance.now() - chosen < 300) return
     buy.setAttribute('aria-busy', 'true')
     send('buy', [panel.id, Number(buy.dataset.buy)])
     // A dropped action brings no new panel: release the button after a moment.

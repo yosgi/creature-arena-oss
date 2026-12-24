@@ -98,6 +98,15 @@ class BuiltSite(unittest.TestCase):
         for path in self.out.rglob('*.html'):
             self.assertNotIn('<p></p>', path.read_text(encoding='utf-8'), path)
 
+    def test_scripts_find_what_they_import(self):
+        """The people are drawn by files of the game; each file they import must be copied too."""
+        checked = 0
+        for path in (self.out/'static').glob('*.js'):
+            for name in re.findall(r'''^(?:import|export) .*?from ['"](\./[^'"]+)''', path.read_text(encoding='utf-8'), re.M):
+                checked += 1
+                self.assertTrue((path.parent/name).is_file(), f'{path.name} imports {name}')
+        self.assertGreater(checked, 4)
+
     def test_the_game_runs_from_its_folder(self):
         self.assertNotIn('<base', (self.out/'play/battle/index.html').read_text())
         self.assertIn('../../play/battle/', self.pages['en/play/index.html'].links)

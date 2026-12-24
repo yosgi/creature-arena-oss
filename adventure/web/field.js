@@ -213,9 +213,9 @@ function updateLife(a) {
   }
   if(!sheet.open){
     sheet.showModal()
-    // The browser would focus the first "buy"; stay on "back", so that one press too many does not
+    // The browser would focus the first "buy", or only the panel; stay on "back", so that one press too many does not
     // spend money.
-    if(document.activeElement?.matches('[data-buy], #purchase')) $('closeSheet').focus({preventScroll:true})
+    if(!document.activeElement?.matches('#sheetBody button:not([data-buy], #purchase)')) $('closeSheet').focus({preventScroll:true})
   }
 }
 // Interaction state the picture needs (bindField in world.js).

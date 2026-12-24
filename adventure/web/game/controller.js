@@ -201,7 +201,7 @@ function watchPadMenu(root) {
 export function turnPage(root, dir) {
   if (turnPopup(root, dir, true)) return true
   openAtEnd(dir < 0)
-  if (root.id === 'fieldSheet' && field.menuPage() && field.turnTab(dir)) return true
+  if (root.id === 'fieldSheet' && (field.menuPage() || root.querySelector('.boutique')) && field.turnTab(dir)) return true
   openAtEnd(false)
   return turnPopup(root, dir)
 }

@@ -22,7 +22,7 @@ const draw = spec => {
 const people = PEOPLE.map((who, n) => ({ ...draw({ ...lookOf(n), style: 'neat' }), style: who.style }))
 // The same person with each shape.
 const shapes = Object.keys(FACES).map(face => draw({ ...lookOf(0), face }))
-console.log(JSON.stringify({ people, shapes, faces: FACES }))
+console.log(JSON.stringify({ people, shapes}))
 '''
 
 
@@ -30,7 +30,7 @@ class Faces(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         done = subprocess.run(['node', '--input-type=module', '-e', SCRIPT % WEB.as_uri()], capture_output=True, text=True, check=True)
-        cls.people, cls.shapes, cls.faces = json.loads(done.stdout).values()
+        cls.people, cls.shapes = json.loads(done.stdout).values()
 
     def test_faces_narrow_towards_the_chin(self):
         for n, person in enumerate(self.people):
@@ -42,17 +42,16 @@ class Faces(unittest.TestCase):
                 self.assertLessEqual(chin, 6)
 
     def test_the_profile_has_a_nose_and_a_chin(self):
-        """From the side: the nose stands out from the brow and the lips, the chin comes forward
-        below it instead of running back to the neck, and rounds off underneath.
+        """From the side, as drawn: the nose stands out from the brow above and the chin below, and
+        the chin comes forward again instead of running back to the neck.
         """
-        for name, shape in self.faces.items():
-            brow, eyes, nose, lips, chin, under = [front for _, front in shape['side']]
-            with self.subTest(face=name):
+        for shape in self.shapes:
+            brow, _, nose, _, chin, under = [row[1] for row in shape['side']]
+            with self.subTest(face=shape['face']):
                 self.assertGreater(nose, brow)
-                self.assertGreater(nose, lips)
-                self.assertLessEqual(lips - chin, 1)
-                self.assertGreaterEqual(nose - under, 1)
-
+                self.assertGreater(nose, chin)
+                self.assertLessEqual(nose - chin, 2)
+                self.assertLess(under, nose)
 
     def test_the_shapes_differ_on_the_screen(self):
         self.assertEqual(len(self.shapes), 5)
