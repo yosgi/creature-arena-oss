@@ -615,14 +615,14 @@ function step(now) {
   const prompts = merged ? { [one.me]: f1.act || '', [two.me]: f2.act || '' } : null
   // Outlines too: both layers draw both players' targets, so none is lost across the seam.
   const focus = merged ? { [one.me]: f1.focus || null, [two.me]: f2.focus || null } : null
-  const talks = merged ? [f1.talk, f2.talk] : null
+  const talks = merged ? [f1.talk, f2.talk] : null, talkers = merged ? { [one.me]: f1.talk, [two.me]: f2.talk } : null
   const side = halves(merged, one, two, f1)
   if (a) guard(() => {
-    a.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: false, talks } : { tags })
+    a.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: false, talks, talkers } : { tags })
     a.half(side[0])
   })
   if (b) guard(() => {
-    b.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: true, talks, holes: (a && guard(() => a.hud())) || [] } : { tags })
+    b.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: true, talks, talkers, holes: (a && guard(() => a.hud())) || [] } : { tags })
     b.half(side[1])
   })
 }
@@ -651,7 +651,8 @@ function coreFrame(apis, ss, merged, shared, tags) {
     const cam = { tags, target: s.target ?? null,
       prompts: merged ? both('act', '') : { [s.me]: s.act || '' },
       focus: merged ? both('focus', null) : { [s.me]: s.focus || null },
-      talks: merged ? [ss[0].talk, ss[1].talk] : [s.talk] }
+      talks: merged ? [ss[0].talk, ss[1].talk] : [s.talk],
+      ...merged && { talkers: both('talk', null), targets: [ss[0].target, ss[1].target] } }
     if (merged) return { ss: s, cam: { ...cam, controls: buttonsOf(apis, innerWidth), talkBoxes: boxesOf(apis, 0, innerWidth), split: true, clip: i === 1 }, shared: i === 1 && hostCore.indoorShared(s) }
     const r = frames[i].getBoundingClientRect()
     return { ss: s, rect: [r.left, r.top, r.width, r.height], cam: { ...cam, controls: buttonsOf([apis[i]], r.width), talkBoxes: boxesOf([apis[i]], r.left, r.width) } }

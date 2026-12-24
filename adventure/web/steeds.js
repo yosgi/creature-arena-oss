@@ -4,6 +4,7 @@
 // hooves do not slide.
 import { rider, faceOf, hearts, ease, passing, scale2x } from './mounts.js'
 import { addLamp } from './world/firelight.js'
+import { joinedPicture } from './world/watcher.js'
 
 const TILE=24, SCALE=2, UP=4, TOP=208
 const FORMS=new Set(['rapidash'])
@@ -504,11 +505,12 @@ export function drawAir(c,z,t) {
 export function lesson(art,c,index,s,region,me,pos,view,t) {
   const L=index.mounts?.lesson
   if(!L || L.z!==region) return []
-  // Each sees their own course; whoever is not riding sees the friend's.
+  // Each sees their own course; whoever is not riding sees the friend's. A shared picture shows both:
+  // the flags wave for the one who is further behind, and either has an arrow.
   const learns=p=>p.region===region && p.ride?.lent>0 && p.ride.lent<4
-  const who=learns(s.players[me]) ? s.players[me] : s.players.find(learns)
-  const step=who?.ride.lent||0
-  if(!step || step>3) return []
+  const all=s.players.filter(learns), riders=joinedPicture() ? all : all.includes(s.players[me]) ? [s.players[me]] : all.slice(0,1)
+  const step=Math.min(...riders.map(p=>p.ride.lent))
+  if(!riders.length) return []
   return L.flags.map(([x,y],n)=>[y,()=>{
     const next=step===n+1, done=step>n+1, wave=t*(next?7:3)+n
     c.save()
@@ -518,14 +520,14 @@ export function lesson(art,c,index,s,region,me,pos,view,t) {
     for(let j=0;j<20;j+=2) { const o=Math.sin(wave-j*.32)*(j*.13), h=15-j*.45; art.rect(x+2+j,y-44+o,2,h,done?'#3f7fd0':'#d8453a'); art.rect(x+2+j,y-44+o+h*.4,2,h*.22,'#fff2d0') }
     if(done) { c.strokeStyle='#fff'; c.lineWidth=2; c.beginPath(); c.moveTo(x-5,y-58); c.lineTo(x-1,y-54); c.lineTo(x+7,y-64); c.stroke() }
     c.restore()
-  }]).concat([[1e6,()=>{
-    const i=s.players.indexOf(who), goal=step<3?L.flags[step-1]:L.home, [x,y]=pos[i], d=Math.hypot(goal[0]-x,goal[1]-y)
+  }]).concat(riders.map(who=>[1e6,()=>{
+    const i=s.players.indexOf(who), lent=who.ride.lent, goal=lent<3?L.flags[lent-1]:L.home, [x,y]=pos[i], d=Math.hypot(goal[0]-x,goal[1]-y)
     if(who.ride.ph!=='ride' || d<70) return
     const a=Math.atan2(goal[1]-y,goal[0]-x), k=46+Math.sin(t*6)*4
     c.save(); c.translate(x+Math.cos(a)*k,y-8+Math.sin(a)*k*.72); c.rotate(Math.atan2(Math.sin(a)*.72,Math.cos(a)))
     c.fillStyle='#3a2418'; c.beginPath(); c.moveTo(13,0); c.lineTo(-7,-10); c.lineTo(-3,0); c.lineTo(-7,10); c.fill()
     c.fillStyle='#ffd65a'; c.beginPath(); c.moveTo(10,0); c.lineTo(-4,-7); c.lineTo(-1,0); c.lineTo(-4,7); c.fill(); c.restore()
-  }]])
+  }]))
 }
 
 // ---- Sound ----

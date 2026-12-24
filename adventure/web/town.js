@@ -7,6 +7,7 @@
 import { tr } from './i18n.js'
 import { above as aboveTail } from './world/labels.js'
 import { onTop } from './world/on_top.js'
+import { faceNear } from './world/watcher.js'
 import {TOWN_KINDS,drawBuilding,buildingGlow,wheelAt,carouselAt} from './town_art.js'
 
 
@@ -608,14 +609,14 @@ function stall(art,g,kind,u,v,now,ids,night) {
 }
 
 // ---- Spots: activity entrances, leaf piles, delivery robot, evening shows ----
-function keeper(art,look,outfit,u,v,me) { art.hero(art.dressed(look,outfit),u,v,Math.hypot(me[0]-u,me[1]-v)<90?face8(me[0]-u,me[1]-v):0,null,.95) }
+function keeper(art,look,outfit,u,v) { art.hero(art.dressed(look,outfit),u,v,faceNear(u,v,90)??0,null,.95) }
 // landmarks passes the town's spots (s.town) on to this.
 export function spot(art,g,objects,s,trip,me,t,ids) {
   const u=s.x*TILE+12, v=s.y*TILE+12, k=s.id, town=trip.town||{}, now=clock(trip,t)
   const put=(fn,dy=0)=>objects.push([v+dy,fn])
   if(k.startsWith('leaf')) return put(()=>leafPile(art,g,k,u,v,town,now))
   if(k==='town_granny') return put(()=>{
-    keeper(art,s.trainer,s.outfit,u,v,me)
+    keeper(art,s.trainer,s.outfit,u,v)
     art.rect(u-4,v-11,8,8,'#fff6e4'); art.rect(u-3,v-8,6,4,'#e8c9a0')
     // The little one in the pocket: only the tips of its ears until it has been mentioned.
     const f=(town.fx||[]).find(q=>q[1]==='pocket')
@@ -623,28 +624,28 @@ export function spot(art,g,objects,s,trip,me,t,ids) {
     else if(Math.sin(now*1.7)>.2) { art.rect(u-3,v-11,2,3,'#f4d65a'); art.rect(u+1,v-11,2,3,'#f4d65a'); art.rect(u-3,v-12,2,1,DARK); art.rect(u+1,v-12,2,1,DARK) }
   })
   if(k==='town_painter') return put(()=>{
-    keeper(art,s.trainer,s.outfit,u,v,me)
+    keeper(art,s.trainer,s.outfit,u,v)
     art.line(u+13,v+3,u+19,v-22,'#6b4131',2); art.line(u+27,v+3,u+21,v-22,'#6b4131',2)
     art.rect(u+10,v-25,20,18,DARK); art.rect(u+11,v-24,18,16,'#fffaf0')
     const d=town.drawings?.at(-1)
     if(d) doodle(art,g,u+20,v-10,d,.34)
     else { art.oval(u+17,v-15,2,2,'#e2563f'); art.oval(u+22,v-18,2,2,'#3f9a94'); art.line(u+15,v-12,u+25,v-13,'#f2b03c',1.4) }
   })
-  if(k==='game_koi') return put(()=>keeper(art,1,'fisher',u-26,v-2,me))
-  if(k==='game_ring') return put(()=>keeper(art,2,'festival',u+26,v-2,me))
-  if(k==='game_contest') return put(()=>keeper(art,3,'gold_armor',u-22,v+2,me))
-  if(k==='game_ferris') return put(()=>keeper(art,4,'conductor',u+26,v-2,me))
-  if(k==='game_race') return put(()=>{ keeper(art,6,'trainer',u-20,v,me); art.line(u-10,v,u-10,v-30,DARK,2); for(let a=0;a<3;a++) for(let b=0;b<4;b++) art.rect(u-9+b*4,v-30+a*4+Math.sin(now*4+b*.6),4,4,(a+b)%2?'#fff':'#2c2233') })
-  if(k==='game_drums') return put(()=>keeper(art,5,'green_dress',u+24,v,me))
-  if(k==='game_photo') return put(()=>{ keeper(art,0,'explorer',u+24,v+2,me); for(const q of [-4,0,4]) art.line(u+42,v-16,u+42+q*1.4,v+3,DARK,2); art.rect(u+35,v-25,14,11,DARK); art.rect(u+36,v-24,12,9,'#55606c'); art.oval(u+38,v-19,3.4,3.4,'#9fd8ea') })
-  if(k==='game_delivery') return put(()=>{ keeper(art,2,'explorer',u-20,v-2,me); for(const [a,b,w] of [[16,0,15],[28,3,12],[20,-11,11]]) parcel(art,u+a,v+b,w) })
+  if(k==='game_koi') return put(()=>keeper(art,1,'fisher',u-26,v-2))
+  if(k==='game_ring') return put(()=>keeper(art,2,'festival',u+26,v-2))
+  if(k==='game_contest') return put(()=>keeper(art,3,'gold_armor',u-22,v+2))
+  if(k==='game_ferris') return put(()=>keeper(art,4,'conductor',u+26,v-2))
+  if(k==='game_race') return put(()=>{ keeper(art,6,'trainer',u-20,v); art.line(u-10,v,u-10,v-30,DARK,2); for(let a=0;a<3;a++) for(let b=0;b<4;b++) art.rect(u-9+b*4,v-30+a*4+Math.sin(now*4+b*.6),4,4,(a+b)%2?'#fff':'#2c2233') })
+  if(k==='game_drums') return put(()=>keeper(art,5,'green_dress',u+24,v))
+  if(k==='game_photo') return put(()=>{ keeper(art,0,'explorer',u+24,v+2); for(const q of [-4,0,4]) art.line(u+42,v-16,u+42+q*1.4,v+3,DARK,2); art.rect(u+35,v-25,14,11,DARK); art.rect(u+36,v-24,12,9,'#55606c'); art.oval(u+38,v-19,3.4,3.4,'#9fd8ea') })
+  if(k==='game_delivery') return put(()=>{ keeper(art,2,'explorer',u-20,v-2); for(const [a,b,w] of [[16,0,15],[28,3,12],[20,-11,11]]) parcel(art,u+a,v+b,w) })
   if(k==='event_lantern') return put(()=>{ for(let n=0;n<3;n++) lantern(art,g,u-14+n*14,v-2,.8,n,now) })
   if(k==='event_fireworks') return put(()=>{ for(let n=0;n<3;n++) { art.rect(u-12+n*9,v-14+n%2*3,6,14,DARK); art.rect(u-11+n*9,v-13+n%2*3,4,12,['#e2563f','#f2c14e','#3f9a94'][n]) } })
   if(k==='event_concert') return put(()=>band(art,g,u,v,now,ids))
   if(k==='long_train'||k.startsWith('stop_')) return
   if(k==='sprout_desk'||k.startsWith('sprout_lift')||k==='sprout_photo'||k==='town_drawings'||k==='town_shelf'||k==='sprout_exam'||k==='sprout_sort') return
   if(s.trainer!=null) return put(()=>{
-    keeper(art,s.trainer,s.outfit,u,v,me)
+    keeper(art,s.trainer,s.outfit,u,v)
     if(k==='sprout_lin') {
       const f=(town.fx||[]).filter(q=>q[1]==='crumbs').at(-1), age=f?now-f[4]:9
       art.oval(u+9,v-13,3,2.4,'#d99a4e')

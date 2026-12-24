@@ -4,6 +4,8 @@
 // dialogue are in valley_story.py; this module draws trip.valley. Houses, foundations and people
 // are baked on first use, and advance moves time once per frame, so all cameras agree. Villagers
 // have no shadow while players and Ninetales do: this is a clue in the story, so do not add one.
+import { nearBy } from './world/watcher.js'
+
 const T = 24
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 const ease = k => k * k * (3 - 2 * k)
@@ -585,7 +587,7 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
   }
   // ---- Villagers ----
   const mark = (name, u, q, top = 32) => art.cast?.(name, u, q, q - top)
-  const near = (u, q, r = 90) => players.reduce((best, p) => { const d = Math.hypot(p[0] - u, p[1] - q); return d < best[0] ? [d, p] : best }, [r, null])[1]
+  const near = (u, q, r = 90) => nearBy(players, u, q, r)
   if (standing) {
     // A-Lu raises the flatbread every four seconds and waves twice, exactly the same each time.
     const au = 23 * T + 12, av = 34 * T + 12, beat = T2 % 4, wave = beat < 1.6 ? 'wave' + (Math.floor(beat / .2) % 2) : 'wave0', p = near(au, av)
