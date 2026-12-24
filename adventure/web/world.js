@@ -944,7 +944,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   else fx.lighting(c,view,{...light,lights:[...lamps,...glows,...fires]})
   if(map.village)valley.glows(art,c,s.scene.trip,map,view,dusk.k,t)
   life.light(c,art.rnd,region,map,view,s.scene.minutes??720,t,env.snow?0:1-env.wet)
-  life.details(art,c,s.scene,region,pos.map((q,i)=>s.players[i].ride?mounts.riderFeet(s.players[i],i,q,t):q),t,s.players.map(p=>art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).skin),s.players.map(p=>!!p.ride))
+  life.details(art,c,s.scene,region,pos.map((q,i)=>s.players[i].ride?mounts.riderFeet(s.players[i],i,q,t):q),t,s.players.map((p,i)=>s.scene.lines?.[i] && art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).skin),s.players.map(p=>!!p.ride))
   school.overlay(art,c,s,me,view,pos,t,indoor,i=>fresh[i] && s.players[i].region===region && companions.get('f'+i)?.pos)
   if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{slot:me,strength:1-dusk.k})
   weather.air(c,map,look(region),view,env,{low:fx.quality==='low',apart})
