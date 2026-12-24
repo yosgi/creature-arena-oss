@@ -41,14 +41,11 @@ class SpareTest(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def run_async(self, body):
-        return asyncio.run(asyncio.wait_for(body(), 10))
+        return asyncio.run(asyncio.wait_for(body(), 60))
 
     async def ready(self, spare):
-        for _ in range(200):
-            if spare.proc:
-                return
+        while not spare.proc:  # run_async ends it if it never comes
             await asyncio.sleep(.01)
-        self.fail('spare never started')
 
     def test_match_uses_the_spare_and_a_new_one_follows(self):
         async def body():

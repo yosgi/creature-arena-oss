@@ -5,11 +5,17 @@ import os
 from pathlib import Path
 import secrets
 import sys
+import time
 
 from battle import timing
 
 PROJECT = Path(__file__).resolve().parents[3]
 SLOTS = asyncio.Semaphore(4)
+# Seconds until a battle counts as lost. A cold start is about two seconds of pure computing (mostly
+# compiling the battle scripts): 3 to 4 s on a quiet computer, up to 15 s on a busy or small one. A
+# step takes about 0.01 s. An engine that exits is noticed at once, whatever the limit.
+START_LIMIT = 60
+STEP_LIMIT = 10
 
 
 def log_path(name):
@@ -31,7 +37,7 @@ class Spare:
     and referee.gd waits for stdin.
     A cold headless start takes 1.0 to 2.6 seconds, most of the wait before a wild battle; a
     prepared process needs 0.3 to 0.4. Only one is kept, and the next one starts a few seconds
-    after it is taken, so that it does not compete with the battle that just began.
+    after the battle has its first frame, so that it does not compete with a battle that starts.
     Only the servers turn this on. A Match in a unit test still starts cold and leaves no process
     behind.
     The spare has loaded its scripts already: restart the server after changing the referee or
@@ -75,15 +81,14 @@ class Spare:
         self.proc, self.log = proc, log
 
     def take(self):
-        """Take the spare, or (None, None) when there is none or it has exited, and schedule the
-        next one.
+        """Take the spare, or (None, None) when there is none or it has exited. Match calls
+        refill() once its battle runs or is over.
         """
         proc, log = self.proc, self.log
         self.proc = self.log = None
         if proc and proc.returncode is not None:
             log.unlink(missing_ok=True)
             proc = log = None
-        self.refill()
         return proc, log
 
     @staticmethod
@@ -133,6 +138,7 @@ class Match:
         self.winner = ''
         self.lock = False
         self.closed = False
+        self.failure = ''  # why the battle is unavailable, with the last lines of the engine
         self.join_party = None
         self.joined = False
         # [side index, party index] of every partner that evolved during the battle.
@@ -168,10 +174,25 @@ class Match:
             asyncio.create_task(self.reap(self.process))
             self.process = None
             SLOTS.release()
+            SPARE.refill()
 
     async def reap(self, proc):
         await proc.wait()
         self.log.unlink(missing_ok=True)
+
+    def last_words(self):
+        """What the engine wrote last, without the packets of the battle."""
+        try:
+            lines = self.log.read_text(errors='replace').splitlines()
+        except OSError:
+            return ''
+        lines = [line.strip() for line in lines if line.strip() and not line.startswith('@battle')]
+        return '; engine: '+' | '.join(lines[-6:])[-800:] if lines else ''
+
+    def abandon(self):
+        """Somebody leaves. Do not wait for a start to finish."""
+        if self.lock and not self.frames:
+            self.close()
 
     def write(self, value):
         self.process.stdin.write(json.dumps(value, separators=(',', ':'),
@@ -190,7 +211,7 @@ class Match:
                 else:
                     proc = await spawn(self.log)
                 self.process = proc
-            except Exception:
+            except BaseException:  # cancelled by the time limit as well
                 SLOTS.release()
                 raise
             if self.closed:
@@ -217,6 +238,8 @@ class Match:
             if raw.startswith(b'@battle'):
                 break
         reply = json.loads(raw[7:])
+        if not self.frames:
+            SPARE.refill()
         self.phase = reply.get('phase', False)
         self.joined = reply.get('joined', False)
         self.evolved = reply.get('evolved', [])
@@ -233,11 +256,17 @@ class Match:
             self.over += .075
         elif all(self.meta['loaded']) and not self.lock:
             self.lock = True
+            began, limit = time.monotonic(), STEP_LIMIT if self.frames else START_LIMIT
             try:
-                await asyncio.wait_for(self.advance(), 10)
+                await asyncio.wait_for(self.advance(), limit)
             except (OSError, ValueError, EOFError, asyncio.TimeoutError) as e:
+                if self.closed:
+                    return  # somebody left while it was starting
+                self.failure = '%s %s after %.1f s (limit %d)%s' % (
+                    type(e).__name__, 'in a step' if self.frames else 'at the start',
+                    time.monotonic()-began, limit, self.last_words())
                 self.close()
-                print('Battle unavailable:', type(e).__name__, file=sys.stderr, flush=True)
+                print('Battle unavailable:', self.failure, file=sys.stderr, flush=True)
                 self.winner = 'error'
                 self.over = 4
             finally:

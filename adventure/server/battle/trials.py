@@ -251,6 +251,7 @@ class Trial:
             return
         if action == 'retreat' and not self.locked_gym:
             self.retreated = i
+            self.game.abandon()
         elif action in ('card', 'timing', 'load', 'mount'):
             self.game.action(self.seats.index(i), action, value)
 

@@ -3,6 +3,7 @@ import unittest
 
 from battle.encounter import member
 from field.wild import Field
+from real_battle import started
 from world.regions import HOME
 
 
@@ -21,7 +22,7 @@ class WildJoin(unittest.IsolatedAsyncioTestCase):
                 fight.game.spec['parties'][1][0]['health'] = 5
                 try:
                     field.act(host, 'load', None)
-                    await field.advance(host)
+                    await started(self, field, host, fight.game)
                     self.assertIsNotNone(fight.game.frame(0))
                     field.act(host, 'mount', fight.game.id)
                     fight.game.meta['count'] = 0

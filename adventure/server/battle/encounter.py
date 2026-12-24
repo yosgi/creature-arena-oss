@@ -158,6 +158,7 @@ class Encounter:
             return
         if name == 'retreat':
             self.retreating = True
+            self.game.abandon()
         elif name in ('load', 'mount', 'card', 'timing'):
             self.game.action(seat, name, value)
 
