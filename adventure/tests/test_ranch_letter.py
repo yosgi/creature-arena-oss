@@ -17,7 +17,7 @@ from stories.ranch_life import EGGS, RANCH
 from stories.ranch_letter import DAIRYMAID, KITE, KITE_KID, LETTER, REPLY
 from test_eggs import EggCase
 from world.places import SPOTS
-from world.regions import center
+from world.regions import Z, center
 
 
 class Letter(EggCase):
@@ -399,6 +399,31 @@ class Letter(EggCase):
     def test_a_partner_with_a_name_everybody_knows(self):
         self.give('charizard')
         self.assertIn(FORMS['charizard'], self.walk_up()['text'])
+
+    def test_back_on_the_ranch_the_bird_and_the_blanket_do_not_speak_at_once(self):
+        """A page that is still dark keeps only the last message, for up to five seconds."""
+        f = self.f
+        self.give('pidgeot')
+        self.send()
+        for i in (0, 1):
+            f.players[i].update(region=Z('tide_town'), pos=center(30, 20+i))
+        self.hour(9)
+        self.calm(f, 7)
+        f.flags['farm_carry'] = 'ewe:0'
+        for i in (0, 1):
+            f.players[i].update(region=RANCH, pos=center(23, 30+i))
+        f.life.offset += (13-f.life.hour(f.now)) % 24*HOUR
+        heard = []
+        for _ in range(200):
+            f.panel[:] = [None, None]
+            f.tick(.05)
+            if f.notices[0] and f.notices[0] not in [h[:3] for h in heard]:
+                heard.append(list(f.notices[0]))
+        texts = [str(h[1]) for h in heard]
+        bird = next(n for n, text in enumerate(texts) if '睡醒了' in text)
+        blanket = next(n for n, text in enumerate(texts) if '毯子抱好了' in text)
+        self.assertLess(bird, blanket)
+        self.assertGreater(heard[blanket][0]-heard[bird][0], 5)
 
 
 if __name__ == '__main__':

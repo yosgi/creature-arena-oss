@@ -100,8 +100,8 @@ class RanchLife(RanchBlanket, RanchLetter):
     def tick_farm(self):
         if RUN in self.flags and COUNTED not in self.flags and self.now >= self.farm_run_ends:
             self.farm_arrived()
-        self.tick_blanket()
         self.tick_letter()
+        self.tick_blanket()  # last: its reminder waits for what the letter has to say
 
     def farm_arrived(self):
         """Damai lies down beside Baitang. Only now does anybody know, and only now the thanks."""

@@ -19,6 +19,9 @@ LAMB = 'ranch_sheep'  # drawn and told by ranch.py
 LETS_GO = 8  # pixels: a step away from the blanket, as walkedOff() in web/ranch_people.js
 PATIENCE = 60  # seconds one waits at the sheep before the blanket is sent over
 CALLS = 10  # seconds between two calls to the one with the blanket
+# Seconds after another notice: a page that is still dark (web/field/arriving.js) keeps only the last
+# one, for up to five.
+NEXT = 6
 SLEEPERS = {LAMB: 'lamb', EWE: 'ewe'}
 COVERED = {'lamb': '小卷往毯子底下拱了拱，尾巴尖亮了一下，睡得更沉了。',
            'ewe': '白糖低头闻了闻毯子，把下巴搁在上面，慢慢闭上了眼睛。'}
@@ -177,8 +180,9 @@ class RanchBlanket:
             here = self.players[seat]['region'] == RANCH and not self.offline[seat]
             news = (seat == bearer, whom == 'lamb' and self.farm_awake()) if whom and here else None
             if news and news != self.farm_here[seat]:
-                if self.panel[seat] or self.busy(seat):
-                    continue  # after the talk
+                said = self.notices[seat]
+                if self.panel[seat] or self.busy(seat) or said and self.now-said[0] < NEXT:
+                    continue  # after the talk, or after what they were just told
                 holds = '毯子抱好了。' if seat == bearer else say(
                     '毯子在{who}怀里。', who=self.players[bearer]['name'])
                 self.notice(seat, listing([holds, self.farm_where(whom)], ''))
