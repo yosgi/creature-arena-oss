@@ -158,7 +158,8 @@ export function promptNear(x,y) {
   // creatures nearby come first, and while one is in reach no fishing is offered, even facing
   // water: step away to cast.
   const living=offers.filter(o=>o.live)
-  if(!indoor && !mounted && !living.some(o=>o.d<30)) {
+  // Nor while an easter egg plays: one press too many would cast a line and end the scene.
+  if(!indoor && !mounted && !state.scene.trip?.eggs?.scene && !living.some(o=>o.d<30)) {
     const otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface[0])
     // In front of a bench, bird table or the like, trees and rocks beside it do not take the
     // button.
