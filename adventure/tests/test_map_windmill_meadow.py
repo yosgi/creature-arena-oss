@@ -32,7 +32,7 @@ def spread(start, chars, closed=()):
 class Shape(unittest.TestCase):
     def test_the_river_feeds_the_ditch_the_pond_and_the_brook(self):
         water = spread((44, 20), '~+')
-        for name, cell in dict(sluice=(42, 14), ditch=(13, 20), pond=(11, 38), brook=(30, 39)).items():
+        for name, cell in dict(sluice=(40, 12), ditch=(15, 20), pond=(11, 38), brook=(30, 38)).items():
             self.assertIn(cell, water, name)
 
     def test_the_boats_have_water_all_the_way(self):
@@ -56,11 +56,39 @@ class Shape(unittest.TestCase):
         self.assertEqual(set(), grain - land)
 
     def test_every_field_says_what_grows_there(self):
-        crops = [d for d in W.DECALS if d[0] == 'grain']
+        boxes = {d[5]: d[1:5] for d in W.DECALS if d[0] == 'grain'}
         for y, row in enumerate(ROWS):
             for x, c in enumerate(row):
                 if c == ',':
-                    self.assertEqual(1, sum(a <= x <= e and b <= y <= f for _, a, b, e, f, _ in crops), (x, y))
+                    mine = [n for n, edge in enumerate(W.SHAPES) if W.inside(x, y, edge)]
+                    self.assertEqual(1, len(mine), (x, y))
+                    a, b, e, f = boxes[mine[0]]
+                    self.assertTrue(a <= x <= e and b <= y <= f, (x, y))
+
+    def test_the_picture_of_a_field_is_the_field(self):
+        """Cells of grain and the outlines to the pixel come from the same shapes."""
+        js = f'''import {{plots, landOf}} from {json.dumps((WEB / 'maps/windmill_meadow_fields.js').as_uri())}
+          const list=plots(landOf({json.dumps(D.look('windmill_meadow'))})).slice(0,{len(W.FIELDS)}), out=[]
+          for(let y=2;y<46;y++) for(let x=2;x<62;x++) out.push([x,y,Math.max(...list.map(q=>q.margin(x*24+12,y*24+12)))])
+          console.log(JSON.stringify(out))'''
+        out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', out.stderr)
+        for x, y, margin in json.loads(out.stdout):
+            if ROWS[y][x] == ',':
+                self.assertGreater(margin, -5, (x, y))
+            elif ROWS[y][x] == '.':
+                self.assertLess(margin, 5, (x, y))
+
+    def test_nothing_wild_comes_between_people_and_what_they_do(self):
+        for spot in W.PLAY:
+            x, y = spot['at']
+            for i in range(x-3, x+4):
+                for j in range(y-3, y+4):
+                    self.assertTrue(W.quiet(i, j), (spot['id'], i, j))
+
+    def test_what_is_drawn_large_blocks_what_it_covers(self):
+        for cell in ((39, 12), (41, 12), (33, 36), (56, 34), (57, 34), (56, 33), (57, 33), (3, 35), (5, 35)):
+            self.assertNotIn(ROWS[cell[1]][cell[0]], PASSABLE, cell)
 
 
 class Grain(unittest.TestCase):
@@ -137,6 +165,23 @@ class Things(unittest.TestCase):
         self.assertEqual(top, self.f.play_built('mead_pins'))
         self.hour(11)
         self.assertEqual(0, self.f.play_built('mead_pins'))
+
+    def test_each_pinwheel_has_its_own_place_beside_the_road(self):
+        self.assertEqual(P.SPOTS['mead_pins']['top'], len(W.PINS))
+        for n, (x, y) in enumerate(W.PINS):
+            self.assertEqual('.', ROWS[round(y)][round(x)], (x, y))
+            for a, b in W.PINS[:n]:
+                self.assertGreater(abs(x-a)+abs(y-b), 1, (x, y))
+
+    def test_two_can_do_the_same_thing_side_by_side(self):
+        for key in ('mead_swing', 'mead_pins', 'mead_sheaf'):
+            x, y = P.SPOTS[key]['at']
+            left, right = P.SPOTS[key]['wide']
+            for cell in {x+left, x, x+right}:
+                self.assertIn(ROWS[y][cell], PASSABLE, (key, cell))
+                self.use(key, 0, (cell-x)*24)
+                self.f.rest[0] = None
+                self.assertIn(key, {r['id'] for r in self.f.play_view(0)['play']}, cell)
 
 
 del Playing  # its own cases run in test_map_detail

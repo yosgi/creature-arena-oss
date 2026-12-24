@@ -101,21 +101,29 @@ function sails(c, t, u, v, a, size = 1, torn = 0) {
 
 // Pulling the rope brakes the sails; let go, they catch up with a cloud of flour. scene() of the
 // map notes the last pull here, because houses do not get the things to do.
-export const rope = { ago: 99 }
+const clock = () => (globalThis.performance?.now() ?? 0) / 1000
+export const rope = { at: -99, pulled(ago) { this.at = clock() - ago }, get ago() { return clock() - this.at } }
+// One angle for the sails outside and the wheels inside (rooms/windmill.js), so that both go on
+// together, also when the two of a shared screen are on either side of the door.
+const works = {}
+export function milling() {
+  const t = clock(), dt = step(works, t), pull = rope.ago
+  const goal = pull < 2.4 ? 0 : pull < 7 ? 2.6 : .5 + wind(876, 480, t) * .35
+  works.speed = (works.speed ?? .6) + (goal - (works.speed ?? .6)) * Math.min(1, dt * (pull < 2.4 ? 3 : 1.4))
+  milling.speed = works.speed
+  return works.turn = (works.turn || 0) + works.speed * dt
+}
 export const MILL = {
-  paint: mill, tall: [62, 170], plate: [52, 'red'],
+  paint: mill, tall: [44, 168], plate: [52, 'red'],
   lamps: [[-20, -30, 58, '#ffd08a'], [-17, -96, 40, LIT], [17, -84, 40, LIT], [-34, -29, 36, LIT], [34, -29, 36, LIT]],
-  live({ art, c, t, dark }, u, v, o) {
-    const dt = step(o, t), pull = rope.ago
-    const goal = pull < 2.4 ? 0 : pull < 7 ? 2.6 : .5 + wind(u, v, t) * .35
-    o.speed = (o.speed ?? .6) + (goal - (o.speed ?? .6)) * Math.min(1, dt * (pull < 2.4 ? 3 : 1.4))
-    o.turn = (o.turn || 0) + o.speed * dt
+  live({ art, c, t, dark }, u, v) {
+    const pull = rope.ago, turn = milling()
     if (dark > .1) {
       c.save(); c.globalAlpha *= Math.min(1, dark * 1.4)
       for (const [x, y, w, h] of [[-23, -103, 11, 13], [11, -91, 11, 13], [-40, -36, 11, 14], [28, -36, 11, 14]]) { art.rect(u + x, v + y, w, h, LIT); art.rect(u + x + 5, v + y, 1, h, '#a8683a'); art.rect(u + x, v + y + (h >> 1), w, 1, '#a8683a') }
       c.restore()
     }
-    sails(c, t, u + HUB[0], v + HUB[1], o.turn)
+    sails(c, t, u + HUB[0], v + HUB[1], turn)
     art.oval(u, v + HUB[1], 7, 7, '#4a3028'); art.oval(u - 1, v + HUB[1] - 1, 5, 5, '#a5673c'); art.oval(u - 2, v + HUB[1] - 2, 2, 2, '#f0c98a')
     // A lantern swings from the gallery beside the door.
     const a = Math.sin(t * 1.9) * (.12 + wind(u, v, t) * .25), x = u - 24 + Math.sin(a) * 13, y = v - 50 + Math.cos(a) * 13

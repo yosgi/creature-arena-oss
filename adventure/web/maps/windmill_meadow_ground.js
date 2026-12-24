@@ -2,13 +2,16 @@
 // of its decal; see ground() in map_detail.js.
 import { zonePalette } from '../palette.js'
 import { hash3 } from './pix.js'
-import { planted } from './windmill_meadow_art.js'
+import { plots, STANDING } from './windmill_meadow_fields.js'
 
 const T = 24, LAND = '#acce65'  // as in looks.py
 const ink = ramp => ramp.map(c => `rgb(${c.map(Math.round).join()})`)
 const { dirt, ground } = zonePalette({ land: LAND }).ramps, DIRT = ink(dirt), GRASS = ink(ground)
+const mod = (a, n) => ((a % n) + n) % n
 const rough = (x, y, s) => hash3(x >> 1, y >> 1, s) - .5
-const grown = (q, i, j) => q.rows[q.y + j]?.[q.x + i] === ','
+// The 'land' decal comes before all others of a cell and hands them the plots.
+let fields = []
+const TULIPS = [['#a82c33', '#e2453f', '#ff8a70'], ['#c98a1e', '#f7c33c', '#fff0a0'], ['#b84f7c', '#f08cb0', '#ffd2e0'], ['#b9a98f', '#f6efe2', '#ffffff'], ['#6d4a9c', '#a37bd0', '#d8bff2'], ['#c25a20', '#f58a3a', '#ffc98a']]
 // Corners of the tracks rounded twice, so that the ruts bend like a cart does; then cut into pieces
 // [x, y, dx, dy, length, how far along the line] in pixels.
 const pieces = new WeakMap()
@@ -36,7 +39,8 @@ function flower(r, a, b, petal, heart, big = 0) {
 }
 
 export const GROUND = {
-  flow() {},  // only the path of the water; the boats need it, see windmill_meadow_live.js
+  land(r, x, y, q) { fields = plots(q.v) },
+  flow() {}, pins() {},  // the way of the water and the places of the pinwheels, for windmill_meadow_live.js
   // The tracks as people see them: smooth curves with grassy verges, two ruts and a strip of grass
   // between them. It repaints the square cells of the road; narrow paths have no ruts.
   ruts(r, x, y, q) {
@@ -66,50 +70,116 @@ export const GROUND = {
     for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) {
       const a = q.x * T + i, b = q.y * T + j, u = (a - cx) / rx, wide = Math.sqrt(Math.max(0, 1 - u * u)), bump = (hash3(a >> 3, 4, 36) - .5) * 5
       if (Math.abs(u) >= 1) continue
-      const foot = cy + ry * wide + bump, slope = HIGH * Math.min(1, wide * 1.5), d = foot - b  // d: pixels above the foot of the slope
+      const foot = cy + ry * wide + bump + Math.sin(a * .05 + cx) * 5, slope = HIGH * Math.min(1, wide * 1.5), d = foot - b  // d: pixels above the foot of the slope
       if (d < -4 || b < cy - ry * wide) continue
       if (d < 0) r(x + i, y + j, 2, 2, '#4f7a3a55')
       else if (d < slope) { const k = d / slope; r(x + i, y + j, 2, 2, hash3(a >> 1, b >> 2, 37) < .3 ? '#6b9a44' : k > .84 ? '#a5cc62' : k > .5 ? '#8ab650' : '#79a648') }
       else if (d < slope + 3) r(x + i, y + j, 2, 2, '#d9f09b')
-      else { const k = (1 - Math.hypot(u, (b - cy) / ry)) * 1.6 - ((i + j) % 4 ? .1 : .45); if (k > .1 && hash3(a, b, 38) < .5) r(x + i, y + j, 2, 2, '#c9e58577') }
+      else { const k = (1 - Math.hypot(u, (b - cy) / ry)) * 1.6 - ((i + j) % 4 ? .1 : .45); if (k + (hash3(a >> 4, b >> 3, 39) - .5) * .9 > .25 && hash3(a, b, 38) < .4) r(x + i, y + j, 2, 2, '#c9e58577') }
     }
   },
-  // Soil and stems under the standing grain, with ragged edges.
+  // Soil and stems under the standing grain; its edge frays into the grass.
   grain(r, x, y, q) {
-    const [soil, dark, light] = q.v === 'flax' ? ['#7a9c4c', '#64853f', '#8fb35a'] : q.v === 'barley' ? ['#a99f55', '#8d8545', '#c0b56a'] : ['#b88f45', '#9a7436', '#d2aa57']
-    for (const n of [-1, 1]) for (const m of [-1, 1]) if (planted(q.rows, q.x, q.y, m, n)) for (let j = n < 0 ? 0 : 12; j < (n < 0 ? 12 : 24); j += 2) for (let i = m < 0 ? 0 : 12; i < (m < 0 ? 12 : 24); i += 2) {
-      const a = q.x * T + i, b = q.y * T + j
-      if (hash3(a, b, 13) < .08) continue
-      r(x + i, y + j, 2, 2, hash3(a, b, 14) < .24 ? light : hash3(a >> 2, b, 15) < .4 ? dark : soil)
+    const { crop, whole, over } = fields[q.v], kind = whole(q.x, q.y)
+    if (kind < 0) return
+    const near = !kind && over(q.x, q.y)
+    const [soil, dark, light] = crop === 'flax' ? ['#7a9c4c', '#64853f', '#8fb35a'] : crop === 'barley' ? ['#a99f55', '#8d8545', '#c0b56a'] : crop === 'buckwheat' ? ['#8f9a58', '#7a8349', '#a9ad6c'] : ['#b88f45', '#9a7436', '#d2aa57']
+    for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) {
+      const a = q.x * T + i, b = q.y * T + j, m = kind ? 30 : near(i, j) + rough(a, b, 12) * 5
+      if (m < -4 || m < 1 && hash3(a, b, 13) < .55 || hash3(a, b, 13) < .08) continue
+      r(x + i, y + j, 2, 2, m < 1 ? '#8fa650' : hash3(a, b, 14) < .24 ? light : hash3(a >> 2, b, 15) < .4 ? dark : soil)
     }
   },
   // A mown field: pale bands as the scythe left them, with short stubble in rows.
   stubble(r, x, y, q) {
-    if (q.rows[q.y][q.x] === ',') return
+    const { whole, over } = fields[q.v], kind = whole(q.x, q.y)
+    if (kind < 0) return
+    const near = !kind && over(q.x, q.y)
     for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) {
-      const a = q.x * T + i, b = q.y * T + j, u = (a - (q.x0 + q.x1 + 1) * 12) / ((q.x1 - q.x0 + 1) * 12), w = (b - (q.y0 + q.y1 + 1) * 12) / ((q.y1 - q.y0 + 1) * 12)
-      if (u ** 6 + w ** 6 + (hash3(a >> 3, b >> 3, 40) - .5) * .5 > .72) continue
-      const row = Math.floor((b + Math.sin(a * .016) * 7) / 2) % 9, band = Math.floor((b + Math.sin(a * .016) * 7) / 54) % 2
+      const a = q.x * T + i, b = q.y * T + j, m = kind ? 30 : near(i, j) + (hash3(a >> 3, b >> 3, 40) - .5) * 14
+      if (m < 0 || m < 7 && hash3(a, b, 39) < .5) continue
+      const bent = b + Math.sin(a * .012) * 16 + a * .12, row = mod(Math.floor(bent / 2), 9), band = mod(Math.floor(bent / 54), 2)
       const c = row === 0 ? '#c9a04c' : row === 1 ? '#f0db8e' : hash3(a, b, 41) < .16 ? '#e9d283' : band ? '#d8c871' : '#cbc068'
       if (row > 1 && hash3(a, b, 42) < .2) continue  // green shows through
       if (row === 0 && hash3(a >> 1, b, 43) < .3) continue
       r(x + i, y + j, 2, 2, c)
     }
   },
-  // Where something very heavy slept on its back: head with two ears, round body, arms and feet,
-  // pressed into the grain. A swathe shows how it rolled down to the road.
+  // Tulips in beds that bend with the ditch, a colour to every third row and bare soil between.
+  tulipfield(r, x, y, q) {
+    const { margin, whole, over } = fields[q.v], kind = whole(q.x, q.y)
+    if (kind < 0) return
+    const near = !kind && over(q.x, q.y)
+    const wave = a => Math.sin(a * .018 + .6) * 13 + Math.sin(a * .047) * 3
+    for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) {
+      const a = q.x * T + i, b = q.y * T + j
+      if (!kind && near(i, j) + rough(a, b, 51) * 8 < 0) continue
+      const k = mod(b - wave(a), 44)
+      if (k > 37 ? hash3(a, b, 52) < .85 : hash3(a, b, 53) < .5) r(x + i, y + j, 2, 2, k > 37 ? (hash3(a, b, 54) < .3 ? '#b08a58' : '#c49f69') : hash3(a, b, 55) < .4 ? '#8a6a3f' : '#7f9a4a')
+    }
+    const from = q.y * T, plants = []
+    for (let i = 0; i < 4; i++) {
+      const a = q.x * T + 3 + i * 6 + Math.round(hash3(q.x * 4 + i, q.y, 56) * 2), w = wave(a)
+      for (let n = Math.floor((from - w) / 11) - 1; n * 11 + w < from + T + 11; n++) {
+        const line = mod(n, 4), seed = n * 97 + q.x * 4 + i, b = Math.round(n * 11 + w + (hash3(seed, 1, 57) - .5) * 5)
+        if (line === 3 || b < from || b >= from + T) continue
+        const m = kind ? 30 : margin(a, b)
+        if (m < 2 || hash3(seed, 2, 57) < (m < 9 ? .45 : .06)) continue
+        plants.push([a - q.x * T, b - from, Math.floor(n / 4), seed])
+      }
+    }
+    for (const [i, j, bed, seed] of plants.sort((a, b) => a[1] - b[1])) {
+      const [deep, mid, light] = TULIPS[mod(hash3(seed, 3, 57) < .05 ? bed + 2 : bed, 6)], h = 6 + Math.floor(hash3(seed, 4, 57) * 4), a = x + i, b = y + j, lean = hash3(seed, 5, 57) < .3 ? 1 : 0
+      r(a, b - h, 1, h + 1, '#3f7a3c'); r(a - 2, b - 4, 1, 4, '#5f9e47'); r(a + 2, b - 5, 1, 4, '#79b85a'); r(a - 1, b - 1, 3, 1, '#4f8a45')
+      if (hash3(seed, 6, 57) < .16) { r(a, b - h - 3, 2, 4, mid); r(a, b - h - 3, 1, 2, light) }  // still a bud
+      else { r(a - 2 + lean, b - h - 3, 5, 4, mid); r(a - 1 + lean, b - h + 1, 3, 1, deep); r(a + 2 + lean, b - h - 2, 1, 3, deep); r(a - 2 + lean, b - h - 4, 1, 2, mid); r(a + lean, b - h - 4, 1, 2, light); r(a + 2 + lean, b - h - 4, 1, 2, mid); r(a - 2 + lean, b - h - 2, 1, 2, light) }
+    }
+  },
+  // Trodden earth around the ruin, with stones that fell off it.
+  yard(r, x, y, q) {
+    const [cx, cy, a0, b0] = q.v
+    for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) {
+      const a = q.x * T + i, b = q.y * T + j, e = Math.hypot((a - cx * T - 12) / a0 / T, (b - cy * T - 12) / b0 / T) + (hash3(a >> 3, b >> 2, 61) - .5) * .22 + rough(a, b, 62) * .1
+      if (e < .98 && !(e > .7 && hash3(a, b, 63) < .5)) r(x + i, y + j, 2, 2, hash3(a, b, 64) < .2 ? '#8f9a58' : hash3(a >> 1, b, 65) < .3 ? '#b49a66' : '#a58c5c')
+    }
+    if (q.n(1) < .5) { const a = x + 3 + q.n(2) * 14, b = y + 6 + q.n(3) * 12; r(a, b + 1, 7, 4, '#5f584f'); r(a, b, 6, 4, '#978f84'); r(a, b, 6, 1, '#bdb5a8') }
+  },
+  // The threshing floor: earth stamped hard, and the ring the stone roller goes around in.
+  threshing(r, x, y, q) {
+    const [cx, cy, a0, b0] = q.v
+    for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) {
+      const a = q.x * T + i, b = q.y * T + j, e = Math.hypot((a - cx * T - 12) / a0 / T, (b - cy * T - 12) / b0 / T), way = Math.abs(e - .66), edge = e + rough(a, b, 71) * .06
+      if (edge > 1) continue
+      let c = hash3(a >> 1, b, 72) < .18 ? '#d9ba80' : hash3(a, b, 73) < .1 ? '#b8935c' : '#cda86e'
+      if (edge > .93) c = b > cy * T + 12 ? '#a17c4a' : '#e9cf9a'
+      else if (way < .16 && Math.floor(Math.atan2((b - cy * T - 12) * a0 / b0, a - cx * T - 12) * 26) % 2 === 0) c = '#ba945c'
+      if (hash3(a, b, 74) < (e < .5 ? .3 : .12)) c = hash3(a, b, 75) < .5 ? '#f0d182' : '#dcb458'  // chaff and ears
+      r(x + i, y + j, 2, 2, c)
+    }
+  },
+  // Pumpkin vines creep over the ground.
+  vines(r, x, y, q) {
+    if (q.rows[q.y][q.x] !== '.' && q.rows[q.y][q.x] !== '#' || q.n(1) > q.k * 1.3) return
+    for (let i = 0; i < 24; i += 2) r(x + i, y + 13 + Math.round(Math.sin((q.x * T + i) * .19 + q.y * 2) * 5), 2, 1, '#4f8a45')
+    for (let k = 0; k < 5; k++) { const a = x + 2 + q.n(k + 2) * 16, b = y + 4 + q.n(k + 12) * 14; r(a, b + 1, 7, 4, '#3f7a3c'); r(a + 1, b, 5, 5, '#5f9e47'); r(a + 1, b + 1, 2, 2, '#8cc678'); r(a + 3, b, 1, 5, '#4f8a45'); if (k === 3) { r(a + 7, b, 4, 3, '#f2a83a'); r(a + 8, b + 1, 1, 1, '#fff0a0') } }
+  },
+  // Where something very heavy sleeps on its back, head to the west: the shape of its picture in
+  // windmill_meadow_snorlax.js, pressed into the grain. A swathe shows how it rolled to the road.
   flattened(r, x, y, q) {
     if ('=~'.includes(q.rows[q.y][q.x])) return
-    const [[cx, cy], line] = q.v, u0 = cx * T + 12, v0 = cy * T + 12, list = beside(line, q.x, q.y, 30)
-    const SHAPE = [[0, 10, 39, 33], [0, -28, 24, 17], [-17, -42, 7, 10], [17, -42, 7, 10], [-42, -4, 14, 9], [42, -4, 14, 9], [-21, 43, 12, 9], [21, 43, 12, 9]]
+    const [[cx, cy, a0, b0], line] = q.v, u0 = cx * T + 12, v0 = cy * T + 12, list = beside(line, q.x, q.y, 30)
+    const SHAPE = [[8, -20, 60, 27], [-52, -26, 27, 23], [-68, -46, 8, 10], [-41, -49, 8, 9], [60, -14, 17, 14], [46, -10, 16, 13], [-19, 2, 22, 9]]
     for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) {
-      const a = q.x * T + i, b = q.y * T + j, u = a - u0, v = b - v0, e = Math.hypot(u / 72, v / 66), [d, l] = along(list, a, b), way = d + rough(a, b, 21) * 7
-      if (e > 1 + rough(a, b, 20) * .08 && way > 23) continue
+      const a = q.x * T + i, b = q.y * T + j, u = a - u0, v = b - v0, e = Math.hypot(u / a0 / T, v / b0 / T), [d, l] = along(list, a, b), way = d + rough(a, b, 21) * 7
+      if (e > .99 + rough(a, b, 20) * .1 && way > 23) continue
       const press = (m, n) => Math.min(...SHAPE.map(([s, t, p, o]) => Math.hypot((u + m - s) / p, (v + n - t) / o))) < 1
-      const lay = hash3(a >> 2, b >> 1, 22), here = press(0, 0)
+      const turn = Math.atan2(v / b0, u / a0), lay = hash3((turn * 30 + e * 9) | 0, (e * 26) | 0, 22), here = press(0, 0)
       let c = lay < .3 ? '#d4ab52' : lay < .75 ? '#e2bd64' : '#f0d182'
-      if (e < 1.02) { if (here) { const turn = Math.sin(Math.atan2(v - 8, u) * 3 + Math.hypot(u, v) * .11); c = !press(0, -4) ? '#7d5524' : !press(0, 4) ? '#dcae5a' : turn + lay > 1.1 ? '#c6984a' : turn + lay < -.1 ? '#a5762f' : '#b68739' } else if (press(0, -4)) c = '#fbe8a8' }
-      else if (way > 19) c = lay < .5 ? '#c39a48' : '#d4ab52'
+      if (e < 1.04) {
+        if (here) { const flat = hash3(a >> 3, b >> 1, 24); c = !press(0, -5) ? '#7d5524' : !press(-4, 0) ? '#8f6530' : !press(0, 5) ? '#e2b765' : flat < .25 ? '#a5762f' : flat > .85 ? '#c6984a' : '#b68739' }
+        else if (press(0, -4) || press(0, 5)) c = '#fbe8a8'
+        else if (e > .9) c = lay < .5 ? '#b98f43' : '#d4ab52'
+      } else if (way > 19) c = lay < .5 ? '#c39a48' : '#d4ab52'
       else if ((l + (d * d) / 40) % 30 < 4) c = '#b48a40'  // every turn left a dent
       r(x + i, y + j, 2, 2, c)
     }
@@ -124,17 +194,19 @@ export const GROUND = {
       if (d < 8) r(x + i, y + j, 2, 2, d > 6 ? '#b9a45c' : hash3(a, b, 46) < .15 ? '#c89a5c' : hash3(a, b, 47) < .1 ? '#efd29a' : '#ddb67c')
     }
   },
-  // Poppies and cornflowers at the edge of the fields only.
+  // Poppies and cornflowers along the edges of the fields only.
   poppies(r, x, y, q) {
-    if (q.rows[q.y][q.x] !== '.' || ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => grown(q, i, j))) return
-    for (let k = 0; k < 6; k++) if (q.n(k) < .62) flower(r, x + 2 + q.n(k + 7) * 19, y + 3 + q.n(k + 17) * 16, k % 4 === 3 ? '#5f86dc' : k % 2 ? '#e2452f' : '#f0603f', '#3a2438', k % 4 === 3 ? 0 : 1)
+    if (q.rows[q.y][q.x] === '=' || q.rows[q.y][q.x] === '#') return
+    const near = fields.filter(f => STANDING.includes(f.crop) && f.whole(q.x, q.y) === 0)
+    if (near.length) for (let k = 0; k < 7; k++) {
+      const a = 2 + q.n(k + 7) * 19, b = 5 + q.n(k + 17) * 16, m = Math.max(...near.map(f => f.margin(q.x * T + a, q.y * T + b)))
+      if (m < -3 && m > -15 && q.n(k) < .6) flower(r, x + a, y + b, k % 4 === 3 ? '#5f86dc' : k % 2 ? '#e2452f' : '#f0603f', '#3a2438', k % 4 === 3 ? 0 : 1)
+    }
   },
-  // Mud, tufts and reeds along every shore.
+  // Tufts and reeds along every shore.
   banks(r, x, y, q) {
     if (q.rows[q.y][q.x] !== '.') return
     for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if ('~'.includes(q.rows[q.y + j]?.[q.x + i] ?? '.')) for (let k = 0; k < 24; k += 2) {
-      const w = 3 + Math.round(rough(q.x * T + (i ? 0 : k), q.y * T + (i ? k : 0), 25) * 4), c = k % 6 ? '#8f8a4a' : '#7c7a42'
-      if (i) r(x + (i > 0 ? 24 - w : 0), y + k, w, 2, c); else r(x + k, y + (j > 0 ? 24 - w : 0), 2, w, c)
       if (q.n(k + 60 + j) < (q.n(j + 90) < .3 ? .22 : .015)) { const a = x + (i > 0 ? 18 : i < 0 ? 4 : k), b = y + (j > 0 ? 20 : j < 0 ? 12 : k); for (let n = -1; n < 2; n++) { r(a + n * 3, b - 8 - (n ? 0 : 4), 1, 9 + (n ? 0 : 4), '#5f8a3e'); r(a + n * 3, b - 10 - (n ? 0 : 4), 2, 4, n ? '#8a5a35' : '#7a4a2a') } }
     }
   },

@@ -33,13 +33,38 @@ export const LIVE = {
     art.line(u + 10, v - 53, u - 40, v - 66, '#cdb27c', 1); art.line(u + 10, v - 52, u + 10 + sway, v - 22 + pull, '#cdb27c', 1.5)
     art.rect(u + 7 + sway, v - 22 + pull, 7, 9, tone(RED, 3)); art.rect(u + 7 + sway, v - 22 + pull, 7, 2, tone(RED, 5))
   },
+  // The wheel turns, the gate rises, and the river falls into the ditch.
   sluice({ art, t, row }, u, v) {
-    const ago = row('mead_sluice')?.ago ?? 99, open = clamp(ago * 1.6, 0, 1) * clamp((9 - ago) * .8, 0, 1), y = v - 15 - open * 15
-    for (let k = 0; k < 4; k++) { art.rect(u - 1 + k * 6, y, 6, 15, k % 2 ? '#a5673c' : '#b87a48'); art.rect(u + 4 + k * 6, y, 1, 15, '#6a4030') }
-    art.rect(u - 1, y + 4, 24, 2, '#6d7480'); art.rect(u + 10, y - 24, 3, 24, '#59606c')
-    const a = open * 5; for (let n = 0; n < 4; n++) art.line(u + 11, v - 39, u + 11 + Math.cos(a + n * TAU / 4) * 8, v - 39 + Math.sin(a + n * TAU / 4) * 8, '#59606c', 2)
-    if (open > .1) for (let i = 0; i < 9; i++) { const k = (t * 2 + i / 9) % 1; art.rect(u - 4 - k * 18, v - 3 + (i % 5) * 3 - Math.sin(k * 3) * 4, 5, 2, i % 2 ? '#ffffffcc' : '#bfeaf5cc') }
+    const ago = row('mead_sluice')?.ago ?? 99, open = clamp(ago * 1.6, 0, 1) * clamp((9 - ago) * .8, 0, 1), y = v - 21 - open * 15, a = open * 5
+    for (let i = 0; i < 4; i++) { const k = (t * .6 + i / 4) % 1; art.rect(u - 8 + i * 5, v + 1 + k * 14, 3, 1, '#d8f4fb77') }  // a little always leaks through
+    if (open > .1) {
+      art.rect(u - 10, v - 16 * open, 21, 16 * open + 4, '#8fd6ea')
+      for (let i = 0; i < 16; i++) { const k = (t * 2.4 + i / 16) % 1; art.rect(u - 10 + (i * 7) % 20, v - 14 * open + k * (14 * open + 8), 2, 5, i % 2 ? '#ffffffcc' : '#c8eef8cc') }
+      for (let i = 0; i < 14; i++) { const k = (t * 1.6 + i * .37) % 1; art.oval(u - 9 + (i * 5) % 19 + Math.sin(i * 3) * k * 7, v + 5 + k * 13, 2 + k * 3, 1 + k * 1.6, `rgba(255,255,255,${.8 * (1 - k)})`) }
+    }
+    for (let k = 0; k < 4; k++) { art.rect(u - 10 + k * 5.25, y, 5.25, 21, k % 2 ? '#a5673c' : '#b87a48'); art.rect(u - 10 + k * 5.25, y, 1, 21, '#6a4030') }
+    art.rect(u - 10, y + 4, 21, 2, '#6d7480'); art.rect(u - 10, y + 15, 21, 2, '#6d7480'); art.rect(u - 1, v - 54, 3, y - v + 54, '#59606c')
+    art.oval(u - 24, v - 38, 9, 9, '#3f444f'); art.oval(u - 24, v - 38, 7, 7, '#a79a88'); for (let n = 0; n < 4; n++) art.line(u - 24, v - 38, u - 24 + Math.cos(a + n * TAU / 4) * 11, v - 38 + Math.sin(a + n * TAU / 4) * 11, '#59606c', 2)
+    art.oval(u - 24, v - 38, 2.5, 2.5, '#c9ced6')
   },
+  // Ropes one can see, and a board that is worn pale. The angle has to be that of sit() in map_detail.js.
+  oak({ art, t, rest, dark }, u, v) {
+    for (const [n, [dx, top]] of [[-34, -68], [58, -72]].entries()) {
+      const busy = rest.some(r => r && r[2] === 'swing' && Math.abs(r[0] - u - dx) < 30), a = Math.sin(t * 2.1 + n) * (busy ? .34 : .05), L = -22 - top, x = u + dx + Math.sin(a) * L, y = v + top + Math.cos(a) * L
+      art.oval(u + dx + Math.sin(a) * L, v + 4, 12, 3, '#1b2a2c55')
+      for (const s of [-9, 9]) {
+        art.line(u + dx + s, v + top, x + s, y + 1, '#4a3222', 4); art.line(u + dx + s, v + top, x + s, y + 1, dark > .3 ? '#cdb892' : '#e9cf98', 2)
+        for (let k = 1; k < 8; k++) art.rect(u + dx + s + (x - u - dx) * k / 8 - 1, v + top + (y - v - top) * k / 8, 2, 1, '#a07c4a')
+        art.oval(u + dx + s, v + top, 3, 2.5, '#4a3222')
+      }
+      art.rect(x - 14, y - 1, 28, 7, '#3f2a20'); art.rect(x - 13, y, 26, 5, '#8a5a38'); art.rect(x - 13, y, 26, 2, '#d9a56c')
+    }
+  },
+  honeycart({ art, t, dark }, u, v) {
+    for (let i = 0; i < 4 && dark < .4; i++) { const a = t * (1.1 + i * .2) + i * 2, x = u + 14 + Math.cos(a) * (18 + i * 4), y = v - 34 + Math.sin(a * 1.6) * 10; art.rect(x, y, 3, 2, '#f2c33c'); art.rect(x + 1, y, 1, 2, '#3a2a20') }
+    if (dark > .1) art.glow(u + 14, v - 29, 26 + Math.sin(t * 3), '#ffcf7a66')
+  },
+  haybarn(E, u, v) { lantern(E, u + 40, v - 57, 4) },
   // Dressed by whoever comes by, one thing after the other; fresh again every morning.
   strawman({ art, c, t, row, dark, wet = 0 }, u, v, o, k) {
     const { n, ago } = drawn(k ? null : row('mead_crow')), blow = wind(u, v, t, wet), has = i => k ? i < 2 : n >= i
@@ -67,18 +92,6 @@ export const LIVE = {
     // The last one gets a ribbon that flies in the wind.
     if (n > 5) for (let i = 0; i < 7; i++) art.rect(u + 2 + i * 4, v - 46 + Math.sin(t * 5 - i * .8) * (1 + i * .5), 4, 4, i % 2 ? '#f6efd9' : '#d2483f')
   },
-  pinrow({ c, t, row, people }, u, v, o) {
-    const { n, ago } = drawn(row('mead_pins'))
-    for (let i = 0; i < n; i++) {
-      const x = u - 2 + (i % 2) * 15, y = v - 26 - i * 17
-      // A new one sets off all the others, one after the other.
-      const wave = Math.max(0, 1 - Math.abs(ago - (n - 1 - i) * .16 - .3) * .9), close = nearest(people, x, y) < 40 ? 1 : 0
-      const spin = o['s' + i] ??= { a: i }, dt = step(spin, t)
-      spin.v = (spin.v ?? 2) + ((2 + wind(x, y, t) * 9 + wave * 26 + close * 14) - (spin.v ?? 2)) * Math.min(1, dt * 5); spin.a += spin.v * dt
-      const f = Math.floor(spin.a * 1.5) % 6, up = i === n - 1 ? Math.max(0, 1 - ago * 4) * 10 : 0
-      stamped(c, sprite('pin' + i % 4 + f, t, pinwheel(COLORS[i % 4], f)), x, y - up)
-    }
-  },
   kitebench({ art, rest }, u, v) {
     const flying = rest.filter(r => r?.[5] === 'mead_kite').length
     for (let n = flying; n < 2; n++) kite(art, u - 15 + n * 56, v - 12, n, n ? -.3 : .3, .8)
@@ -94,19 +107,36 @@ function kite(art, x, y, n, tilt, s = 1) {
   for (let j = -15; j <= 18; j++) { const w = j < -3 ? (j + 15) * .92 : (18 - j) * .53; const a = q(-w, j), m = q(0, j), b = q(w, j); art.line(...a, ...m, light, 1.6); art.line(...m, ...b, deep, 1.6) }
   art.line(...q(0, -15), ...q(0, 18), '#fff3d8', 1); art.line(...q(-11, -3), ...q(11, -3), '#fff3d8', 1)
 }
+// The kites stand high in the wind. The strings leave the hands upwards, clear of both faces.
 function kites({ art, t, rest, objects, wet = 0, c }) {
   const hands = rest.filter(r => r?.[5] === 'mead_kite')
   hands.forEach((r, n) => {
     const color = r[0] > hands[1 - n]?.[0] || !hands[1 - n] && r[0] > 210 ? 1 : 0, together = hands.length > 1
-    const [x, y] = [r[0] + 7, r[1] - 12], k = t * .8 + color * Math.PI
+    const [x, y] = [r[0] + (color ? 9 : -9), r[1] - 16], k = t * .8 + color * Math.PI
     // Two kites circle around each other; one alone draws slow eights.
-    const u = x + 112 + (together ? Math.cos(k) * 36 : Math.sin(k) * 42), v = Math.max(26, y - 62 + (together ? Math.sin(k) * 20 : Math.sin(k * 2) * 13) + wet * 10)
+    const u = r[0] + 96 + (together ? Math.cos(k) * 32 : Math.sin(k) * 40), v = r[1] - 118 + (together ? Math.sin(k) * 17 : Math.sin(k * 2) * 12) + wet * 12
     objects.push([1e5, () => {
-      c.save(); c.strokeStyle = '#fff8e6cc'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 66, y - 10, u, v); c.stroke(); c.restore()
+      c.save(); c.strokeStyle = '#fff8e6cc'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + (color ? 12 : -4), y - 84, u, v); c.stroke(); c.restore()
       for (let i = 1; i < 9; i++) { const a = u - 4 - i * 4 + Math.sin(t * 5 - i * .7) * 3, b = v + 14 + i * 5; art.rect(a, b, 3, 3, '#fff3d8'); if (i % 2) art.rect(a - 3, b, 9, 3, color ? '#edb83c' : '#4faf8f') }
       kite(art, u, v, color, .5 + Math.sin(k) * .25)
-      art.oval(u - 30, y + 60, 9, 3, '#1b2a2c22')
+      art.oval(u - 14, r[1] + 46, 8, 2.6, '#1b2a2c22')
     }])
+  })
+}
+// Pinwheels along the road, one for every time somebody planted one. The wind carries a new one to
+// its place; then all turn one after the other, and so they do when somebody runs past.
+const spins = []
+function pins({ c, t, row, look, people, objects, view, art, wet = 0 }) {
+  const { n, ago } = drawn(row('mead_pins')), spots = look.decals?.find(d => d[0] === 'pins')?.[5] || [], barrel = look.things?.find(q => q[0] === 'pinrow')
+  spots.slice(0, n).forEach(([a, b], i) => {
+    const x = a * T + 12, y = b * T + 16
+    if (!inside(view, x, y, 80)) return
+    const wave = Math.max(0, 1 - Math.abs(ago - 1 - (n - 1 - i) * .16) * .9), close = nearest(people, x, y) < 44 ? 1 : 0
+    const spin = spins[i] ??= { a: i }, dt = step(spin, t)
+    spin.v = (spin.v ?? 2) + ((2 + wind(x, y, t, wet) * 9 + wave * 26 + close * 26) - (spin.v ?? 2)) * Math.min(1, dt * (close ? 9 : 1.6)); spin.a += spin.v * dt
+    const f = Math.floor(spin.a * 1.5) % 6, k = i === n - 1 && barrel ? clamp(ago / .8, 0, 1) : 1, from = barrel ? at(barrel[1], barrel[2]) : [x, y]
+    const u = from[0] + (x - from[0]) * k, w = from[1] - 16 + (y - from[1] + 16) * k, lift = Math.sin(k * Math.PI) * 46
+    objects.push([k < 1 ? 1e5 : y, () => { if (k < 1) art.oval(u, w, 5, 2, '#1b2a2c33'); stamped(c, sprite('pin' + i % 4 + f, t, pinwheel(COLORS[i % 4], f)), u, w - lift) }])
   })
 }
 
@@ -158,15 +188,34 @@ function breeze({ art, t, view, objects, c, wet = 0 }) {
     for (let n = 0; n < 16; n++) { const w = 760, u = view.x + ((jitter(n) * w + t * (34 + jitter(n, 1) * 30) - view.x) % w + w) % w, v = view.y + ((jitter(n, 2) * 460 + Math.sin(t * .8 + n) * 16 - view.y) % 460 + 460) % 460; if (inside(view, u, v, 0)) art.rect(u, v, 2 + n % 2, 1, n % 3 ? '#fbeeb8cc' : '#ffffffcc') }
   }])
 }
-// The bees fly a figure of eight over their boxes when somebody listens.
+// Three Oddish hide between the vegetables; only their leaves are too long. Come close and one
+// after the other jumps up and ducks again. At night they dance on the bed.
+export const oddishBed = (x, y) => ({ forms: ['oddish'], draw(E) {
+  const { t, dark, objects, people, art, o } = E, [u0, v0] = at(x, y)
+  if (!inside(E.view, u0, v0, 90)) return
+  const close = nearest(people, u0, v0) < 80, night = dark > .4
+  if (close && !(t - o.seen < 9)) o.seen = t
+  for (let i = 0; i < 3; i++) {
+    const u = u0 - 36 + i * 36, v = v0 + (i % 2) * 8, k = clamp((t - (o.seen ?? -99) - i * .7) / 1.6, 0, 1), up = night ? 1 : Math.sin(k * Math.PI), hop = night ? Math.abs(Math.sin(t * 3 + i)) * 6 : up * 9
+    objects.push([v + 2, () => {
+      if (up > .12) { E.wild('oddish', u, v - hop, night ? Math.floor(t * 2 + i) % 8 : 0, 'Idle', .56, t + i); if (!night) art.oval(u, v + 1, 9, 3, '#7a5230') }
+      else { const shy = Math.sin(t * (close ? 20 : 1.5) + i) * .9; for (const [dx, h] of [[-6, 8], [-2, 12], [3, 11], [6, 7]]) { art.line(u, v, u + dx + shy, v - h, '#2f6a3a', 3); art.line(u, v - 1, u + dx * .9 + shy, v - h + 1, '#6fbf6a', 1) } }
+    }])
+  }
+} })
+// The bees write a large 8 beside their boxes when somebody listens, one after the other.
 function bees({ art, t, row, objects, look, dark, wet = 0 }) {
   const ago = row('mead_bees')?.ago ?? 99, hives = (look.things || []).filter(q => q[0] === 'hive')
-  if (ago > 7 || dark > .5 || wet > .3 || hives.length < 2) return
-  const [u, v] = at(hives[1][1], hives[1][2])
-  objects.push([v + 1, () => { for (let i = 0; i < 16; i++) { const a = t * 2.2 + i * .22, s = Math.min(1, ago, 7 - ago); art.rect(u + Math.sin(a) * 48 * s, v - 44 + Math.sin(a * 2) * 15 * s, 3, 2, '#f2c33c'); art.rect(u + Math.sin(a) * 48 * s + 1, v - 44 + Math.sin(a * 2) * 15 * s, 1, 2, '#3a2a20') } }])
+  if (ago > 9 || dark > .5 || wet > .3 || hives.length < 2) return
+  const [u, v] = at(hives[1][1], hives[1][2]), s = clamp(Math.min(ago * .9, (9 - ago) * .9), 0, 1), gone = 1 - s * s * (3 - 2 * s)
+  objects.push([1e5 - 2, () => { for (let i = 0; i < 44; i++) {
+    const a = t * .7 + i / 44 * TAU, big = Math.cos(a) > 0 ? 17 : 14, home = hives[i % hives.length], [hu, hv] = at(home[1], home[2])
+    const x = u + 24 + Math.sin(a * 2) * big, y = v - 66 - Math.cos(a) * 25 + Math.sin(t * 9 + i) * .7, x1 = x + (hu - x) * gone, y1 = y + (hv - 18 - y) * gone
+    art.rect(x1 - 1, y1 - 1, 5, 4, '#3a2a20'); art.rect(x1, y1, 3, 2, '#ffd23c'); art.rect(x1 + 1, y1, 1, 2, '#3a2a20'); art.rect(x1, y1 - 2, 3, 1, '#ffffffcc')
+  } }])
 }
 
 export function scene(E) {
-  rope.ago = E.row('mead_rope')?.ago ?? 99
-  grain(E); boats(E); kites(E); bees(E); breeze(E)
+  rope.pulled(E.row('mead_rope')?.ago ?? 99)
+  grain(E); boats(E); pins(E); kites(E); bees(E); breeze(E)
 }

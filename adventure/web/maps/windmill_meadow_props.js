@@ -10,7 +10,7 @@ export function sack(p, x, y, s = 1, tie = RED) {
   // The mark of the mill: an ear of grain.
   p.line(x, y - 4 * s, x, y - 10 * s, '#a8783c', 2); for (const d of [-2, 2]) for (let k = 0; k < 3; k++) p.set(x + d * .8, y - (5 + k * 2) * s, K('#a8783c')[2])
 }
-function cartwheel(p, x, y, r) {
+export function cartwheel(p, x, y, r) {
   p.ball(x, y, r, r, DARK, { flat: .7 })
   for (let a = 0; a < 6.28; a += .05) { p.set(x + Math.cos(a) * (r - 1), y + Math.sin(a) * (r - 1), K(WOOD)[3]) }
   p.ball(x, y, r - 3, r - 3, '#8f7a56', { flat: .9 })
@@ -114,11 +114,6 @@ export const PROPS = {
   drywall: [24, 34, 12, 28, drywall], hedge: [24, 36, 12, 30, hedge],
   // Steps over the wall: low enough to walk across.
   stile: [30, 32, 15, 26, p => { p.plank(-10, -5, 20, 5, WOOD, 4); p.plank(-11, -12, 22, 5, WOOD, 4); p.plank(-10, -19, 20, 5, WOOD, 3); p.post(-14, -24, 3, 25, WOOD); p.post(11, -24, 3, 25, WOOD); p.edge().shadow(0, 1, 14, 3) }],
-  sluice: [66, 58, 22, 48, p => {
-    for (const x of [-14, 32]) { rock(p, x, -2, 7, 6, STONE, x + 20); rock(p, x + 2, -8, 5, 4, '#a79a88', x + 23) }
-    p.post(-6, -38, 5, 40, WOOD, .25); p.post(24, -38, 5, 40, WOOD, .25); p.plank(-9, -41, 41, 5, WOOD, 4); p.plank(-7, -24, 36, 3, WOOD, 3)
-    p.line(11, -38, 11, -14, IRON, 3, 2); p.edge().shadow(10, 1, 28, 5)
-  }],
   kitebench: [72, 42, 20, 35, p => {
     p.plank(-12, -13, 50, 6, WOOD, 4); p.post(-9, -8, 5, 9, DARK); p.post(30, -8, 5, 9, DARK); p.plank(-11, -25, 48, 5, WOOD, 3); p.post(-9, -27, 3, 15, WOOD); p.post(32, -27, 3, 15, WOOD)
     p.ball(44, -4, 4, 4, RED); p.fill(41, -5, 7, 2, CREAM, 4); p.edge().shadow(13, 1, 29, 4)
@@ -135,7 +130,6 @@ export const PROPS = {
     for (let i = -4; i <= 4; i++) p.line(i * 2, -58, i * 2.8, -63 - (i & 1) * 2, STRAW, i < 0 ? 5 : 3, 1)
     p.edge().shadow(1, 1, 14, 4)
   }],
-  sheaves: [54, 48, 26, 41, (p, v) => { sheaf(p, 0, -5, .95); sheaf(p, -9, 0, 1, v ? .5 : .35); sheaf(p, 9, 1, .95, -.4); p.edge().shadow(1, 1, 19, 5) }],
   // Where a stook is built: a mat, loose stalks and a ball of twine.
   stook: [70, 30, 35, 22, p => {
     const r = rng(12)

@@ -1,9 +1,11 @@
 """Windmill Meadow: one farm between the harbour and the ranch.
 
 One line of water ties it together: a sluice lets the river into a ditch that waters the fields,
-fills the pond and runs back to the river as a brook. ',' is standing grain and nothing else here;
-which crop it is comes from the 'grain' decals. The roads are curves (TRACKS), which the client
-also needs for the wheel ruts.
+fills the pond and runs back to the river as a brook. One road carries the farm: from the harbour
+past the mill and over the bridge to the ranch. The others join it one after the other. Fields are
+large rough shapes (FIELDS) from which roads, water, paths and clearings are taken away with a
+margin, so that their edges follow them. ',' is standing grain and nothing else here;
+web/maps/windmill_meadow_fields.js applies the same rule to every pixel.
 """
 from math import hypot, sin
 
@@ -11,42 +13,59 @@ from world.zones import HEIGHT, WIDTH
 
 # Cart tracks as points in cells; everything within the half width becomes road.
 TRACKS = {
-    'west': [(3, 24), (7, 24), (12, 23.4), (18, 23.6), (24, 25), (29, 25), (32, 24.6)],
-    'east': [(32, 24.6), (34.5, 26), (38, 26), (41, 25), (45.5, 25), (49, 24.2), (52, 23.5), (61, 23.5)],
-    'north': [(32, 4), (31.6, 8), (30.6, 12), (31.4, 16), (32.6, 20), (32, 24.6)],
-    'south': [(32, 24.6), (30.4, 27), (30.2, 30), (30.6, 33), (31.4, 37), (32, 42)],
-    'mill': [(36, 20.4), (35.6, 22), (33.4, 24)],
-    'ferry': [(39, 26), (42, 29), (44, 32), (47, 33)],
+    'main': [(32, 42), (31.8, 38.6), (30.7, 35.4), (30.4, 32.4), (31.8, 29.8), (34.6, 27.6), (37.8, 25.6), (41, 25),
+             (45.5, 25), (49, 24.2), (52, 23.5), (61, 23.5)],
+    'west': [(3, 24), (7, 24.2), (12, 22.9), (17, 22.9), (21.4, 24.4), (25, 27.2), (28.2, 29.4), (31, 30.6)],
+    'north': [(32, 4), (31, 8), (29.8, 12), (30.2, 16), (31.9, 19.6), (33, 22.6), (33.4, 25), (34.2, 27.8)],
+    'mill': [(36, 20.4), (35.4, 22), (33.2, 23.4)],
+    'ferry': [(39.6, 25.6), (41.4, 28.4), (43.6, 31.6), (47, 33)],
 }
 WIDE = {'mill': .75, 'ferry': .75}
 # Drawn on under the trees at the border, so that no road simply ends.
-BEYOND = {'west': [(-1, 24)], 'north': [(32.6, -1)]}
-ONWARD = {'east': [(65, 23.5)], 'south': [(32.4, 49)]}
+BEYOND = {'west': [(-1, 24)], 'north': [(32.6, -1)], 'main': [(32.4, 49)]}
+ONWARD = {'main': [(65, 23.5)]}
 
-# Standing grain: crop, corners of the field in cells.
-FIELDS = [
-    ('wheat', [(18, 2), (26, 1.6), (29, 4), (29.4, 8), (28, 11), (24, 12.6), (17.6, 12.6), (15, 11), (14.4, 7), (15.4, 4)]),
-    ('barley', [(35, 5), (37, 3), (43, 2.6), (45, 6), (43.4, 9), (41, 11.6), (37, 12.4), (34, 11), (34, 7)]),
-    ('wheat', [(5, 15), (10, 14.6), (11.4, 16.6), (11.4, 20), (8, 21.4), (4, 20.6), (3.4, 17)]),
-    ('wheat', [(18, 28), (25, 26.6), (28.6, 28.6), (28.4, 33), (28, 36.4), (22, 37.4), (19.6, 36.8), (19.4, 34), (16.4, 32.4), (15.4, 30)]),
-    ('flax', [(38, 28.4), (40.6, 28.6), (42.4, 31), (44, 34), (43, 36.6), (39, 37.2), (36.6, 35), (36.8, 30.4)]),
-    ('wheat', [(52, 4), (55, 2), (60, 1.6), (61.4, 5), (61, 18), (58, 20.4), (53, 19.6), (49.6, 17), (49, 12), (51.6, 8)]),
-]
 # Footpaths: people have to get to their work somehow. No grain stands on them.
 PATHS = [
-    [(31, 9), (27, 8.4), (22, 6.8), (18, 7.4), (13, 9), (9, 9.4)],
-    [(8, 19), (8, 21), (7, 23)],
-    [(21, 23), (21, 21), (20.6, 19.6)],
-    [(13, 31), (15, 32), (15.6, 34), (17.4, 36.4), (17, 38)],
-    [(12, 31.6), (9, 34), (7.6, 35.4)],
-    [(48, 24), (47.6, 20), (47.6, 12.6)],
-    [(48, 25), (51, 30), (54, 32), (55, 36), (55, 40)],
-    [(23, 41), (22, 43.4), (17, 41.4), (12, 42)], [(23, 40), (22.4, 38.4), (18, 37.6)],
-    [(37, 13), (39, 12.8), (40.4, 13)],
+    # to the kites, and along the ditch
+    [(30.4, 10), (27, 8.8), (22, 6.8), (18, 7.4), (13.4, 9.2), (9.4, 9.8), (8.6, 9.4)],
+    [(29, 12.8), (25.6, 13.4), (22, 13.1), (18, 13.5), (15, 13), (13, 10), (12.6, 9.4)],
+    # to the scarecrow; over the wall to the swings; what everybody walks to the mill
+    [(8, 18.6), (8.2, 20.8), (7, 23)],
+    [(21, 23.4), (21, 21), (21.4, 19.8), (23.4, 18.6), (26, 18.2), (28.6, 18.4), (31, 18.6)],
+    [(22.6, 24.6), (25.4, 23.4), (28.6, 22.6), (32, 21.8)],
+    # bees, picnic, pond, pumpkins, vegetables
+    [(6.4, 24.6), (4.4, 28), (4.2, 32), (6, 34.8), (9, 34.6), (12.4, 32.6), (13, 30.9), (15, 30.7), (16.2, 33), (17.4, 36), (18.6, 38)],
+    [(6, 34.8), (5.4, 37.4), (6.6, 41.2), (10.6, 41.4), (14, 41.2), (20.6, 41.2)],
+    [(18.6, 38), (20.6, 38.4), (20.6, 43.4)], [(20.6, 41.2), (26, 41), (31, 40.6)],
+    # past the nest to the ruin; into the harvest; to the sluice; to the pier
+    [(48, 24.4), (47.8, 20.6), (47.9, 16.4), (49.4, 13.6), (50.6, 11), (53.6, 9.6), (57, 9.2)],
+    [(48.4, 25), (48.6, 28.6), (50.4, 31), (54, 32), (55, 35.6), (54.2, 37.6), (54.4, 41)],
+    [(33.2, 11), (35.6, 12.6), (39, 13)],
+    [(34, 28.6), (36, 30), (36.4, 33), (35.6, 36.6), (38.6, 37.4), (42, 38.6), (45, 38)],
 ]
-# Where Snorlax used to sleep, and how it rolled from there to the narrow lane: (column, row, radius).
-NEST = (54, 14, 3.1)
-ROLLED = [(54, 14), (52.6, 16.4), (53, 19), (51.4, 23)]
+# Where Snorlax used to sleep, and how it rolled from there to the narrow lane.
+NEST = (54, 13.3, 4.5, 2.9)
+ROLLED = [(54, 14), (53.4, 17), (53.6, 19.4), (52, 23)]
+# Clearings without grain: column, row, half width, half height.
+CLEARINGS = [NEST, (57, 7.4, 3, 1.9), (8.4, 9, 2.6, 1.8), (17.8, 35.2, 2.4, 1.7), (36, 30, 1.7, 1.5),
+             (22, 13, 1.3, 1), (28, 13, 1.3, 1), (12.4, 18.5, 1.5, 1.4), (53, 10.6, 2.8, 1.2), (55, 21, 7, 1.2), (51, 39, 1.4, 1)]
+
+# Standing grain: crop, outline in cells. Neighbours share their points.
+FIELDS = [
+    ('wheat', [(13.4, 1), (20, .6), (31.6, .6), (31.4, 14), (22, 13.6), (16.4, 13), (14, 11.4), (14.8, 7), (13.2, 4)]),
+    ('barley', [(31, .6), (50, .6), (50, 8), (46, 10), (41, 9.8), (37, 10.8), (34.4, 11.2), (32.6, 10.4), (31.4, 6)]),
+    ('wheat', [(2.6, 16.4), (7, 14.6), (11, 14.4), (14.6, 14.8), (13.8, 18), (14, 24), (2, 24.4), (3.2, 20)]),
+    ('buckwheat', [(14.6, 23.4), (21.8, 23.6), (23.6, 26.8), (21, 30), (20.4, 33.4), (17.4, 34), (15.8, 33.4), (15.4, 30)]),
+    ('wheat', [(21.8, 23.6), (32, 31), (32, 38), (26, 38.6), (22, 38.4), (20.4, 33.4), (21, 30), (23.6, 26.8)]),
+    ('flax', [(37, 27), (41, 26), (46.6, 27.6), (50, 32.6), (48, 37), (44, 37.6), (40, 37), (37, 36.4), (36.9, 33), (36.8, 30)]),
+    ('wheat', [(48.6, 1), (62, .6), (62.4, 8), (62.4, 21), (56, 20.9), (50, 20.6), (48.6, 19), (48.8, 13), (48.4, 8)]),
+    # What is left standing of the harvest.
+    ('wheat', [(48, 40.1), (51, 40.2), (53.2, 40.9), (54, 42.6), (56.6, 43.4), (58.4, 45.4), (58, 47), (47, 47), (47, 42)]),
+]
+STUBBLE = [(48.6, 29.8), (52, 28.6), (58, 29.2), (61.6, 28.4), (62.4, 36), (62, 46), (48, 46), (47.6, 40), (50.6, 35)]
+TULIPS = [(5, 26.2), (8.4, 25.2), (12.4, 25.8), (13.6, 28), (13.4, 31), (11, 32.2), (6.6, 31.8), (4.6, 29.4)]
+THRESHING = (53.6, 30.6, 3.1, 2.1)  # the roller stands in its groove, straight below
 
 
 def distance(x, y, line):
@@ -67,23 +86,72 @@ def inside(x, y, corners):
     return odd
 
 
+def rounded(line, closed=False, times=2):
+    """The line with its corners cut off, for shapes that nobody drew with a ruler."""
+    for _ in range(times):
+        cut = [q for (a, b), (c, d) in zip(line, line[1:]+line[:1] if closed else line[1:])
+               for q in ((a*.75+c*.25, b*.75+d*.25), (a*.25+c*.75, b*.25+d*.75))]
+        line = cut if closed else [line[0], *cut[1:-1], line[-1]]
+    return [(round(x, 2), round(y, 2)) for x, y in line]
+
+
 def river(y):
     """Column of the middle of the river. It keeps its distance from the mill."""
     bend = sin(y*.23)
     return 44+bend*(5 if bend > 0 else 1.2)
 
 
-DITCH = [(x, 14) for x in range(13, 43)]+[(13, y) for y in range(14, 38)]
-BROOK = ([(x, 39) for x in range(14, 20)]+[(19, 40)]+[(x, 40) for x in range(20, 27)]+[(26, 39)]
-         + [(x, 39) for x in range(27, 38)]+[(37, 40)]+[(x, 40) for x in range(38, 40)]
-         + [(39, 41)]+[(x, 41) for x in range(40, 44)])
+def cells(line):
+    """The cells a small stream takes, each beside the one before, never only at a corner."""
+    out = []
+    for (a, b), (c, d) in zip(line, line[1:]):
+        n = max(1, int(hypot(c-a, d-b)*8))
+        for k in range(n+1):
+            x, y = round(a+(c-a)*k/n), round(b+(d-b)*k/n)
+            if out and x != out[-1][0] and y != out[-1][1]:
+                out.append((x, out[-1][1]))
+            if not out or out[-1] != (x, y):
+                out.append((x, y))
+    return out
+
+
+# From the river through the sluice, behind the mill, around the oak and down to the pond.
+DITCH = cells(rounded([(45, 11), (40, 11), (40, 13.8), (37.6, 14.2), (34.6, 13.2), (31, 13.8), (28.4, 14.9), (25, 14.2),
+                       (21, 14.3), (17.4, 14.6), (15.6, 16.6), (14.2, 19), (15, 22), (14.6, 25), (14, 28), (14.4, 31),
+                       (15.2, 33.4), (14, 36), (12, 38)]))
+BROOK = cells(rounded([(12, 38.6), (15.6, 38.8), (18.4, 39.9), (21.6, 40), (24.4, 38.8), (27.6, 38.3), (30.6, 38.6),
+                       (34, 38.2), (36.8, 39.6), (39.6, 41), (45, 41)]))
 # Boards over the ditch and the brook, besides those of the roads.
-BOARDS = [(23, 14), (37, 14), (13, 18), (13, 31), (23, 40), (39, 40)]
+BOARDS = [(14, 30), (14, 31), (20, 40), (21, 40), (37, 14), (38, 14)]
 # Clumps of trees; everything else that grows here was planted.
-TREES = [(3, 13), (4, 13), (3, 14), (9, 3), (10, 2), (13, 2), (29, 2), (30, 2), (34, 2), (35, 2),
-         (36, 24), (37, 24), (26, 17), (27, 17), (27, 18), (3, 26), (4, 27), (3, 27),
-         (3, 34), (4, 35), (3, 36), (3, 41), (4, 42), (3, 43), (5, 44), (35, 43), (36, 44), (47, 19), (48, 19), (47, 20),
-         (56, 21), (59, 28), (55, 27), (49, 38), (50, 41), (49, 42), (60, 27), (61, 28), (60, 45), (59, 45), (61, 38)]
+TREES = [(3, 12), (4, 12), (3, 13), (9, 3), (10, 2), (12, 2), (36, 24), (37, 23), (27, 16), (28, 16), (28, 17),
+         (3, 26), (3, 27), (2, 28), (2, 33), (2, 34), (2, 37), (3, 42), (2, 43), (4, 45), (34, 44), (35, 45),
+         (46, 19), (46, 20), (56, 21), (56, 27), (59, 28), (60, 27), (61, 28), (48, 37), (49, 36), (60, 45),
+         (61, 44), (61, 39)]
+# Nobody walks through the vegetables: (row, first, last column).
+BEDS = [(42, 14, 19), (43, 14, 19), (42, 22, 27), (43, 22, 27)]
+
+# Lines that grain keeps away from, with the distance in cells.
+AWAY = ([(WIDE.get(k, 1.15)+(.95 if k == 'main' else .42), rounded(line)) for k, line in TRACKS.items()]
+        + [(1.25, w[::2]+w[-1:]) for w in (DITCH, BROOK)]
+        + [(2.95, [(round(river(y), 2), y) for y in range(-1, 50)])]
+        + [(.62, rounded(line)) for line in PATHS] + [(1.15, rounded(ROLLED))])
+SHAPES = [rounded(corners, closed=True) for _, corners in FIELDS]
+
+
+def free(x, y):
+    """Whether no road, water, path, tree or clearing is in the way of grain."""
+    return (all(distance(x, y, line) > away for away, line in AWAY)
+            and all(hypot((x-a)/p, (y-b)/q) > 1 for a, b, p, q in CLEARINGS)
+            and all(hypot(x-a, y-b) > .9 for a, b in TREES))
+
+
+def crop_at(x, y):
+    """What grows in the middle of this cell, or None."""
+    for (crop, _), corners in zip(FIELDS, SHAPES):
+        if inside(x, y, corners):
+            return crop if free(x, y) else None
+    return None
 
 
 def shape(rows, pave):
@@ -93,21 +161,14 @@ def shape(rows, pave):
             rows[y][x] = '~' if abs(x-river(y)) < 2.2 else '.'
     for (x, y), char in keep.items():
         rows[y][x] = char
-    for y in range(37, 41):
-        for x in range(8, 15):
-            if ((x-11)/3.6)**2+((y-38.5)/2)**2 <= 1:
+    for y in range(36, 42):
+        for x in range(7, 15):
+            if ((x-10.8)/3.5)**2+((y-38.4)/2)**2 <= 1:
                 rows[y][x] = '~'
     for x, y in DITCH+BROOK:
         rows[y][x] = '~'
     for x, y in TREES:
         rows[y][x] = 'T'
-    for _, corners in FIELDS:
-        for y in range(2, HEIGHT-2):
-            for x in range(2, WIDTH-2):
-                if (rows[y][x] == '.' and inside(x, y, corners)
-                        and hypot(x-NEST[0], y-NEST[1]) > NEST[2] and distance(x, y, ROLLED) > 1.1
-                        and min(distance(x, y, line) for line in PATHS) > .9):
-                    rows[y][x] = ','
     for name, line in TRACKS.items():
         for y in range(3, HEIGHT-3):
             for x in range(2, WIDTH-2):
@@ -120,13 +181,18 @@ def shape(rows, pave):
         for y in (23, 24):
             rows[y][x] = '='
     for x, y in BOARDS:
-        rows[y][x] = '+'
+        if rows[y][x] == '~':
+            rows[y][x] = '+'
+    for y in range(2, HEIGHT-2):
+        for x in range(2, WIDTH-2):
+            if rows[y][x] == '.' and crop_at(x, y):
+                rows[y][x] = ','
 
 
 def quiet(x, y):
-    """Nothing wild appears at the mill, on the kite hill or around the sleeper."""
-    return (33 <= x <= 40 and 15 <= y <= 22 or 5 <= x <= 11 and 5 <= y <= 10
-            or 50 <= x <= 61 and 20 <= y <= 29)
+    """Nothing wild appears where there is something to do, at the mill or around the sleeper."""
+    return (33 <= x <= 40 and 15 <= y <= 22 or 50 <= x <= 61 and 20 <= y <= 29
+            or any(max(abs(x-p['at'][0]), abs(y-p['at'][1])) <= 4 for p in PLAY))
 
 
 def row(kind, x0, x1, y):
@@ -135,97 +201,141 @@ def row(kind, x0, x1, y):
     return [(kind, x, y, (1 if x == x0 else 2 if x == x1 else 0)+3*(x*7 % 4)) for x in range(x0, x1+1)]
 
 
-GROUND = []
+def along(line, start, gap, n, off):
+    """n points beside a road, `gap` cells apart, `off` cells to the right of who walks it."""
+    out, left = [], start
+    for (a, b), (c, d) in zip(line, line[1:]):
+        size = hypot(c-a, d-b)
+        while left <= size and len(out) < n:
+            k = left/size
+            out.append((round(a+(c-a)*k-(d-b)/size*off, 2), round(b+(d-b)*k+(c-a)/size*off, 2)))
+            left += gap
+        left -= size
+    return out
+
+
+# Where the pinwheels are stuck into the ground, from the barrel towards the bridge; the verge of
+# this road is wide enough for them.
+PINS = along(rounded(TRACKS['main']), 6.6, 1.95, 8, 1.65)
+
+GROUND = [('#', y, a, b) for y, a, b in BEDS]
 
 PROPS = [
     # The mill and what belongs to its door
-    ('millcart', 39, 22), ('sacks', 34, 21), ('millrope', 40, 17), ('postlamp', 30, 22),
-    *row('gardenfence', 34, 38, 16), ('beanpoles', 37, 15), ('sunflower', 39, 20, 1),
-    # The sluice and its ditch
-    ('sluice', 41, 13), ('oldpump', 7, 36),
+    ('millcart', 39, 22), ('sacks', 34, 21), ('millrope', 40, 17),
+    *row('gardenfence', 34, 38, 16), ('beanpoles', 35, 15), ('sunflower', 39, 20, 1),
+    ('sluice', 40, 12), ('oldpump', 6, 39),
     # Kite hill
-    ('windsock', 12, 5), ('kitebench', 8, 8),
-    ('strawman', 8, 17), ('oak', 21, 18),
-    # A wall along the west road; it has steps in the middle
-    *row('drywall', 15, 20, 21), ('stile', 21, 21), *row('drywall', 22, 25, 21),
+    ('windsock', 11, 7), ('kitebench', 8, 8),
+    ('strawman', 8, 17),
+    # The paddock of the oak: ditch on two sides, walls on the others, steps and a gap to come in
+    ('oak', 21, 18), *row('drywall', 16, 20, 21), ('stile', 21, 21), *row('drywall', 22, 25, 21),
+    ('sidewall', 25, 20), ('sidewall', 25, 19, 1), ('sidewall', 25, 16, 2),
+    ('well', 28, 24),
     # Flowers, bees, pond
     *[('hive', x, 33, n) for n, x in enumerate((7, 9, 11))],
-    ('picnic', 17, 35), ('windpine', 5, 40),
-    # Pinwheels along the south road, planted by whoever comes by
-    ('pinrow', 34, 35),
-    *[('pinwheel', x, y, n % 4) for n, (x, y) in enumerate([(28, 21), (29, 8), (34, 10), (30, 12)])],
-    ('postlamp', 34, 28),  ('postlamp', 29, 27), ('postlamp', 46, 22),
+    ('honeycart', 3, 35), ('picnic', 17, 35), ('windpine', 4, 8),
+    # A barrel of pinwheels for whoever comes by; some stand along the roads already
+    ('pinrow', 33, 36),
+    *[('pinwheel', x, y, n % 4) for n, (x, y) in enumerate([(28, 8), (32, 11), (28, 20), (5, 22)])],
+    ('postlamp', 30, 24), ('postlamp', 40, 23), ('postlamp', 46, 22), ('postlamp', 19, 25),
     # The lane where Snorlax lies
     *row('drywall', 56, 61, 22), *row('hedge', 56, 57, 25), *row('hedge', 57, 61, 26),
-    ('oldmill', 57, 7), ('strawman', 58, 16, 1),
-    # The mown field
-    *[('sheaves', x, y, n % 2) for n, (x, y) in enumerate(
-        [(52, 30), (56, 30), (59, 32), (60, 38), (52, 36), (56, 43), (52, 43)])],
-    ('stook', 55, 39), ('haystack', 56, 34), ('haywagon', 58, 40), ('hayroll', 53, 34), ('oldpump', 47, 43),
-    # A vegetable plot by the brook
-    ('beanpoles', 21, 44), ('barrels', 29, 43), ('strawman', 13, 44, 2), ('hayroll', 58, 37),
+    ('oldmill', 57, 7), ('strawman', 60, 15, 1),
+    # The mown field: a rick, a barn, a wagon being loaded, sheaves set up in rows
+    ('rick', 56, 34), ('haybarn', 58, 31), ('haywagon', 58, 41), ('hayroll', 59, 37),
+    *[('sheaves', x, y, n) for x, y, n in ((52, 35, 0), (51, 37, 2), (53, 36, 1), (59, 34, 1), (56, 37, 3),
+                                           (57, 39, 2), (60, 43, 0), (58, 44, 1), (61, 36, 3))],
+    ('stook', 55, 39), ('oldpump', 47, 44),
+    # Vegetables and pumpkins south of the brook
+    ('beanpoles', 28, 43), ('strawman', 12, 43, 2),
+    *row('gardenfence', 14, 19, 44), *row('gardenfence', 22, 27, 44),
+    *[('pumpkin', x, y) for x, y in ((6, 43), (8, 44), (9, 42), (10, 44))],
     # Low things a rider can jump
-    ('lowrail', 24, 38), ('fallen', 7, 43), ('siderail', 47, 15, 1), ('siderail', 47, 16), ('siderail', 47, 17),
-    *[('sunflower', x, y, (x+y) % 3) for y in (42, 43) for x in range(38, 41)],
+    ('lowrail', 34, 42), ('fallen', 9, 12), ('siderail', 47, 15, 1), ('siderail', 47, 16), ('siderail', 47, 17),
+    *[('sunflower', x, y, (x+y) % 3) for x, y in ((38, 43), (39, 43), (40, 43), (37, 44), (39, 44), (41, 44))],
 ]
 
 SOLID = {
     'millcart': [(0, 0), (1, 0)], 'haywagon': [(0, 0), (1, 0), (2, 0)],
     'sacks': [(0, 0)], 'millrope': [(0, 0)], 'postlamp': [(0, 0)],
     'gardenfence': [(0, 0)], 'beanpoles': [(0, 0), (1, 0)], 'sunflower': [(0, 0)],
-    'sluice': [(0, 0)], 'oldpump': [(0, 0)], 'strawman': [(0, 0)], 'drywall': [(0, 0)],
+    'sluice': [(-1, 0), (1, 0)], 'oldpump': [(0, 0)], 'strawman': [(0, 0)], 'drywall': [(0, 0)],
     'hedge': [(0, 0)], 'oldmill': [(-1, 0), (0, 0), (1, 0), (-1, -1), (0, -1), (1, -1)],
     'sheaves': [(0, 0)], 'stook': [(0, 0)], 'kitebench': [(0, 0), (1, 0)],
+    'sidewall': [(0, 0)], 'well': [(0, 0)], 'pinrow': [(0, 0)], 'honeycart': [(0, 0), (1, 0), (2, 0)],
+    'rick': [(0, 0), (1, 0), (0, -1), (1, -1)], 'haybarn': [(x, y) for x in range(3) for y in (-1, 0)],
 }
 SIZE = {'meadow_mill': 2}
 
+
+def around(corners):
+    """The cells a shape can touch: left, top, right, bottom."""
+    xs, ys = zip(*corners)
+    return max(2, int(min(xs))-1), max(2, int(min(ys))-1), min(WIDTH-3, int(max(xs))+1), min(HEIGHT-3, int(max(ys))+1)
+
+
+def oval(x, y, a, b):
+    return int(x-a), int(y-b), int(x+a)+1, int(y+b)+1
+
+
+def middle(stream):
+    """The way of the water without corners, still on its own cells."""
+    return [stream[0], *[((a+c)/2, (b+d)/2) for (a, b), (c, d) in zip(stream, stream[1:])], stream[-1]]
+
+
 DECALS = [
     ('knoll', 32, 12, 41, 21), ('knoll', 3, 4, 13, 11),
-    ('ruts', 1, 1, 62, 46, [[WIDE.get(k, 1.15), [*BEYOND.get(k, []), *line, *ONWARD.get(k, [])]] for k, line in TRACKS.items()]),
-    ('grain', 14, 2, 30, 13, 'wheat'), ('grain', 33, 2, 46, 13, 'barley'), ('grain', 3, 14, 12, 22, 'wheat'),
-    ('grain', 14, 26, 29, 38, 'wheat'), ('grain', 36, 28, 45, 37, 'flax'), ('grain', 48, 2, 61, 21, 'wheat'),
-    ('stubble', 49, 29, 60, 44),
-    *[('tulips', 5, 26+n, 12, 26+n, n % 5) for n in range(6)],
-    ('poppies', 3, 14, 12, 22), ('poppies', 14, 2, 30, 13), ('poppies', 15, 27, 29, 38), ('poppies', 48, 2, 61, 21),
-    ('footpath', 2, 2, 61, 45, PATHS), ('flattened', 50, 10, 58, 22, [[*NEST], ROLLED]),
-    *[('beds', x, y, x+4, y+1) for x in (15, 23) for y in (43,)],
-    ('banks', 2, 2, 61, 45), ('flow', 13, 14, 41, 39, [(41, 14), (13, 14), (13, 38), (11, 38.4)]), ('beds', 35, 15, 36, 15),
-    ('poolrim', 7, 36, 15, 41), ('flowers', 4, 34, 13, 42), ('daisies', 33, 28, 38, 38),
-    ('daisies', 14, 15, 29, 20), ('petals', 16, 15, 27, 20),
+    ('ruts', 1, 1, 62, 46, [[WIDE.get(k, 1.15), [*BEYOND.get(k, []), *line, *ONWARD.get(k, [])]]
+                            for k, line in TRACKS.items()]),
+    # Not painted: the outlines of all plots and what they keep away from. The others name a plot.
+    ('land', 0, 0, 63, 47, dict(away=AWAY, clear=CLEARINGS+[(x, y, .9, .9) for x, y in TREES],
+                                plots=[[crop, edge] for (crop, _), edge in zip(FIELDS, SHAPES)]
+                                + [['stubble', rounded(STUBBLE, closed=True)], ['tulips', rounded(TULIPS, closed=True)]])),
+    ('stubble', *around(STUBBLE), len(FIELDS)),
+    *[('grain', *around(edge), n) for n, edge in enumerate(SHAPES)],
+    ('tulipfield', *around(TULIPS), len(FIELDS)+1),
+    ('poppies', 2, 2, 61, 45),
+    ('yard', *oval(57, 7.4, 3.4, 2.2), [57, 7.4, 3, 1.8]), ('footpath', 2, 2, 61, 45, PATHS),
+    ('threshing', *oval(*THRESHING), THRESHING), ('flattened', 48, 10, 59, 23, [NEST, ROLLED]),
+    *[('beds', a, 42, b, 43) for a, b in ((14, 19), (22, 27))], ('vines', 5, 41, 11, 44),
+    ('banks', 2, 2, 61, 45), ('flow', 11, 11, 45, 39, middle(DITCH)), ('pins', 0, 0, 0, 0, PINS),
+    ('poolrim', 6, 35, 15, 41), ('flowers', 3, 33, 12, 41), ('daisies', 22, 19, 33, 29),
+    ('daisies', 16, 15, 25, 20), ('petals', 16, 15, 25, 20), ('daisies', 33, 39, 44, 45), ('flowers', 49, 25, 58, 28),
 ]
 
 PLAY = [
-    dict(id='mead_swing', at=(22, 19), do='seat', verb='荡秋千', name='大橡树',
-         seats=[(-58, -37, 'swing', 0, 8), (34, -37, 'swing', 0, 8)]),
-    dict(id='mead_hay', at=(56, 35), do='seat', verb='爬上去', name='干草堆',
+    dict(id='mead_swing', at=(22, 20), do='seat', verb='荡秋千', name='大橡树', wide=(-3, 2),
+         seats=[(-58, -61, 'swing', 0, -16), (34, -61, 'swing', 0, -16)]),
+    dict(id='mead_hay', at=(56, 35), do='seat', verb='爬上去', name='干草堆', wide=(-1, 1),
          seats=[(-1, -50, 'sit', 0, -14), (24, -50, 'sit', 0, -14)]),
     dict(id='mead_picnic', at=(17, 36), do='seat', verb='坐下', name='野餐垫',
          seats=[(-9, -24, 'sit', 0, -10), (36, -24, 'sit', 0, -10)]),
-    dict(id='mead_kite', at=(8, 9), do='seat', verb='放风筝', name='风筝坡',
-         seats=[(0, -26, 'sit', 0, -14), (26, -26, 'sit', 0, -14)],
+    dict(id='mead_kite', at=(8, 10), do='seat', verb='放风筝', name='风筝坡', wide=(-1, 2),
+         seats=[(0, -50, 'sit', 0, -38), (26, -50, 'sit', 0, -38)],
          lines=dict(day='线一松，它就自己爬上去了。手里轻轻的，像牵着一小块风。',
                     night='风筝看不见了，线还在手里一跳一跳的。', rain='风筝淋湿了，飞得慢吞吞的，还是不肯下来。')),
     dict(id='mead_nest', at=(54, 15), do='seat', verb='躺进去', name='好大的窝',
          seats=[(-30, 2, 'lie', 0, 4), (6, 2, 'lie', 0, 4)],
          lines=dict(day='麦子压得平平的，还有点热。这么大一块，十个人躺着都不挤。', night='躺下来，四边都是麦子，中间是一整块星星。',
                     rain='麦秆底下还是干的。雨声沙沙的，越听越困。')),
-    dict(id='mead_sluice', at=(40, 13), do='look', verb='开水闸', name='小水闸',
+    dict(id='mead_sluice', at=(39, 13), do='look', verb='开水闸', name='小水闸', wide=(-1, 0),
          lines=dict(day='水哗啦一下进了水渠，草编的小船跟着跑了！', night='小船顺着水漂走了，只听见哗啦哗啦的。',
                     rain='水涨了，这一只跑得比谁都快！')),
-    dict(id='mead_rope', at=(40, 18), do='look', verb='拉绳子', name='风帆绳',
+    dict(id='mead_rope', at=(40, 18), do='look', verb='拉绳子', name='风帆绳', wide=(-1, 0),
          lines=dict(day='拉住……拉住……松手！四片大帆呼地转了起来，门口飞出一团面粉。',
                     night='帆停了一会儿，又慢慢转起来。磨坊里有人打了个喷嚏。')),
-    dict(id='mead_bees', at=(9, 34), do='look', verb='听一听', name='蜂箱',
+    dict(id='mead_bees', at=(9, 34), do='look', verb='听一听', name='蜂箱', wide=(-2, 2),
          lines=dict(day='嗡——它们排成一队，在头顶上写了个「8」。', night='耳朵贴上去，里面小声地哼着歌。', rain='都躲在家里呢，挤得暖暖的。')),
-    dict(id='mead_crow', at=(8, 18), do='build', verb='打扮它', name='稻草人', top=5,
+    dict(id='mead_crow', at=(8, 18), do='build', verb='打扮它', name='稻草人', top=5, wide=(-1, 1),
          steps=('草帽戴上了。有点歪，歪着好看。', '围巾系好啦，风一吹就飘起来。', '胸口别了一朵虞美人。',
                 '给它一只风车拿着，这下不无聊了。', '两只小鸟落在它胳膊上，不走了！'),
          full='它今天已经够神气了。明早风一吹，又得重新打扮。'),
-    dict(id='mead_pins', at=(34, 36), do='build', verb='插风车', name='一桶风车', top=8,
+    dict(id='mead_pins', at=(33, 37), do='build', verb='插风车', name='一桶风车', top=8, wide=(0, 1),
          steps=('第一只，插在路边。', '第二只，转得比第一只快。', '第三只！', '第四只，风从这头跑到那头。', '第五只，换个颜色。',
                 '第六只，还差一点点。', '第七只！', '第八只！一整排都转起来了，呼啦啦的。'),
          full='路边插满啦。跑过去试试，它们会一只接一只地转。'),
-    dict(id='mead_sheaf', at=(55, 40), do='build', verb='捆麦子', name='麦捆', top=6,
+    dict(id='mead_sheaf', at=(55, 40), do='build', verb='捆麦子', name='麦捆', top=6, wide=(-1, 1),
          steps=('抱一把麦子，绕一圈绳子，拉紧。', '第二捆，靠着第一捆站住了。', '第三捆，扎得圆滚滚的。', '第四捆，袖子里全是麦芒。',
                 '第五捆，一个扶着，一个绑。', '第六捆！顶上系一条红带子，收工！'),
          full='这一堆够磨一整袋面粉了。'),
