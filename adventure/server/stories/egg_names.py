@@ -8,6 +8,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from activities.items import ITEMS
 from world.places import SPOTS
 
 WEB = Path(__file__).resolve().parents[2]/'web'
@@ -46,7 +47,6 @@ def drawn(egg, prop):
 
 
 def gift(item, count):
-    from activities.life import ITEMS  # which imports the stories
     return (item == 'coins' or item in ITEMS) and type(count) is int and count > 0
 
 

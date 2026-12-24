@@ -1,6 +1,8 @@
 """Easter eggs (stories/eggs.py, egg_scene.py): who suits, the hints, the scene and what is kept."""
 import dataclasses
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -434,6 +436,13 @@ class Records(unittest.TestCase):
                 (take(short=(eggs.together(eggs.prop('fire', 'lit')),)), 'lit')):
             with self.subTest(change), self.assertRaisesRegex(ValueError, word):
                 eggs.check(dataclasses.replace(SAMPLE, **change))
+
+    def test_the_gifts_are_known_before_the_stories(self):
+        code = ("import sys; from stories import egg_names as names; from activities import items;"
+                "print(names.gift('bread', 1), names.gift('snack', 2), names.gift('nonsense', 1), 'activities.life' in sys.modules)")
+        server = Path(eggs.__file__).parents[1]
+        out = subprocess.run([sys.executable, '-c', code], cwd=server, capture_output=True, text=True, check=True).stdout
+        self.assertEqual('True True False False', out.strip())
 
     def test_what_comes_and_goes_is_allowed(self):
         guest = Cast(spot='lake_dragon')  # only there for a while, so it is not in SPOTS
