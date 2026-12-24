@@ -4,7 +4,7 @@
 // dialogue may name gestures ("axiang:wave lamb:ear", art.acts). life.js calls draw, world.js camera.
 import { drawEmote, EMOTES } from './emotes.js'
 import { passing } from './maps/ranch_flock.js'
-import { LAY, SETTLED, carrying, laying, layingHands, lowering, snuggle } from './ranch_blanket.js'
+import { LAY, SETTLED, carrying, kneeling, laying, layingHands, lowering, snuggle } from './ranch_blanket.js'
 import * as labels from './world/labels.js'
 import { onTop } from './world/on_top.js'
 import { watcher } from './world/watcher.js'
@@ -161,8 +161,8 @@ export function withBlanket(trip, i, at, x, face, step, t) {
   const act = layingNow(trip, t)
   if (!act) return carrying(trip, i, at, face, step)
   if (!act.seats[i] || stood[i].off || step !== null) return null
-  const side = x < act.spot[0] * TILE + 12 ? -1 : 1, hands = layingHands(clock(trip, t) - act.at, side)
-  return hands && { hands, face: side < 0 ? 6 : 2 }
+  const side = x < act.spot[0] * TILE + 12 ? -1 : 1, age = clock(trip, t) - act.at, hands = layingHands(age, side)
+  return hands && { hands, face: side < 0 ? 6 : 2, low: kneeling(age) ? 'crouch' : null }
 }
 
 // Two who sit with the old dog or look after the ewe have a place on either side of it, so that
@@ -549,7 +549,8 @@ export function draw(art, c, objects, trip, view, t, ids, players) {
     if (s.id === 'farm_dog') { if (!acts.strap && seen(u, v)) labels.keepFree(whole(u, v)); if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, near, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / 20, acts.strap ? stepBack('dog_runs', ...at(...acts.strap.path[0]), players, s.z, t) : 0); continue }
     if (s.id === 'ranch_fraud' && s.flee) { pair(art, c, objects, s, u, v, near, t, now); continue }
     if (!seen(u, v)) continue
-    if (s.id !== 'farm_kite') labels.keepFree(s.id === 'farm_ewe' ? whole(u, v) : s.trainer != null ? labels.resident(u, v) : labels.partner(u, v))
+    if (s.id === 'ranch_sheep') labels.partner(u, v).forEach(labels.keepFree)
+    else if (s.id !== 'farm_kite') labels.keepFree(s.id === 'farm_ewe' ? whole(u, v) : labels.resident(u, v))
     if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, nearest(players, s.z, u, v, near), t, now, up)
     else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, near, t, now, ids, caught, onto(s))])
     else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, near, t, now, ids, acts.strap, onto(s))])

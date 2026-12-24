@@ -14,7 +14,9 @@ from activities.life import HOUR
 from world import map_detail as D
 from world.regions import MAPS, PASSABLE, Z, center, neighbours
 
+from picture import draw, game
 from test_mounts import field
+from test_shared_looks import every_place
 
 WEB = Path(__file__).parents[1] / 'web'
 RANCH = Z('ranch')
@@ -437,6 +439,18 @@ class Wind(unittest.TestCase):
           const peak = u => {{ let best = 0; for (let i = 0; i < 100; i++) if (gust(u, 20 + i * .05) > gust(u, 20 + best * .05)) best = i; return best }}
           console.log(JSON.stringify([peak(300), peak(500)]))''')
         self.assertLess(west, east)
+
+
+class KeptFree(unittest.TestCase):
+    def test_everybody_on_the_ranch_keeps_real_boxes_free(self):
+        """One list of boxes given as a box (NaN) and every hint and name of that picture loses its way."""
+        odd, places = draw(game('ranch', ((3, 3), (3, 3))), '''
+          const places=D.view[0].scene.trip.spots.map(q=>[q.id,q.x*24+12,q.y*24+12]), odd=[]
+          for(const [id,x,y] of places) { couch([[x-30,y+26],[x+30,y+26]])
+            for(const box of L.taken()) if(![4,5].includes(box.length) || !box.slice(0,4).every(Number.isFinite)) odd.push([id,box]) }
+          out([odd.slice(0,4),places.map(q=>q[0])])''', every_place)
+        self.assertEqual([], odd)
+        self.assertIn('ranch_sheep', places)
 
 
 if __name__ == '__main__':
