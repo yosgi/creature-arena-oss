@@ -76,7 +76,19 @@ export function notice(s, i, follower, owner, friend, rows, dt) {
   const face = (Math.round(Math.atan2(follower.pos[0] - u, v - follower.pos[1]) * 4 / Math.PI) + 8) % 8
   return lead(follower, { at: [to[0], to[1]], face, walk: going }, owner, dt)
 }
+// Name tags near a scene fade while it plays, so that they do not hide it: 1 is fully there.
+const TAG_NEAR = 6 * 24, tags = [1, 1]
+export const tagAlpha = i => tags[i]
+function fadeTags(list, dt) {
+  const { s } = list.find(q => eggsOf(q.s)?.scene) || list[0] || {}, scene = s && eggsOf(s)?.scene
+  for (const i of [0, 1]) {
+    const at = s?.players?.[i]?.pos
+    const near = scene && !scene.home && at && Object.values(scene.cast).some(a => Math.hypot(a.at[0] - at[0], a.at[1] - at[1]) < TAG_NEAR)
+    tags[i] = clamp(tags[i] + (near ? -dt : dt) / .4, 0, 1)
+  }
+}
 export function step(list, dt) {
+  fadeTags(list, dt)
   const scene = list.map(q => eggsOf(q.s)?.scene).find(Boolean)
   if (!scene) { cast.clear(); return }
   for (const [name, a] of Object.entries(scene.cast)) {

@@ -60,7 +60,9 @@ class Walking:
                 elif not self.paths[i]:
                     self.tracking[i] = None
             path = self.paths[i]
-            if self.solo and i and self.bond_goal():
+            if self.egg_aside(i):
+                pass  # makes room for a scene, stories/egg_scene.py
+            elif self.solo and i and self.bond_goal():
                 pass  # comes closer or races, activities/bond.py
             elif self.solo and i:
                 leader = self.players[0]

@@ -807,6 +807,8 @@ export function drawView(c,s,me,w,h,t,cam) {
       else if(!p.moving && tide.drawTrainer(art,c,i,art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,t));
       else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
+      const full=c.globalAlpha
+      c.globalAlpha=full*egg.tagAlpha(i)
       if (tag) onTop(c,()=>{
         c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'
         c.textAlign='center'
@@ -832,6 +834,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.fillStyle='#c3fff2'
         c.fillText(label,a,b-28-up)
       },true)
+      c.globalAlpha=full
     }])
   })
   if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)
