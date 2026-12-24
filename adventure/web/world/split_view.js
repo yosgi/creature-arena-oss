@@ -2,9 +2,11 @@
 //
 // The halves start from the natural places (camera.js: halves). Then each one makes room for what lies
 // over the page: the panels in the corners, a dialogue box, an open window of one player. The line runs
-// between the two trainers, wherever that has put them, and never through one.
+// between the two trainers, wherever that has put them, and never through one. Whoever or whatever a
+// trainer talks to or handles (subjects.js) stays whole in the same half, as far as it fits.
 import { halfPlane, parted, seamShown } from './camera.js'
-import { aimed, BODY, GAP, shift } from './free_room.js'
+import { aimed, BODY, GAP, glide, shift } from './free_room.js'
+import { mainPart, union } from './subjects.js'
 
 const PAD = 7 // world pixels between a trainer and the line
 const TURN = .5, STAY = .35, WAIT = .2 // seconds
@@ -19,12 +21,43 @@ const mix = (p, q, k) => p.map((v, i) => v + (q[i] - v) * k)
 export const bodyAt = ([x, y], { up = 0, wide = 0 } = {}) => [x - BODY.left - wide, y - BODY.up - up, x + BODY.right + wide, y + BODY.down]
 export const overlap = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
 
+const moved = (b, [dx, dy]) => [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy]
+const EDGE = 2 // px between a group and the edge of the screen
+// The way into the frame; what is larger keeps its upper left part.
+const into = (b, f) => [0, 1].map(n => b[n] < f[n] || b[n + 2] - b[n] > f[n + 2] - f[n] ? f[n] - b[n] : Math.min(0, f[n + 2] - b[n + 2]))
+// How far a box can go in this direction before it leaves the frame.
+const slack = (b, f, d) => Math.max(0, Math.min(...[0, 1].map(n => (Math.abs(d[n]) < 1e-6 ? 1e9 : (d[n] > 0 ? f[n + 2] - b[n + 2] : f[n] - b[n]) / d[n]))))
+const LEVELS = [[0, 0], [0, 1], [1, 0], [1, 1]] // by seat: 0 all of its company, 1 the main part of it
+// Moves the two cameras apart until the line has room between both groups. at: where the cameras go;
+// groups(level): by seat the box of the trainer with their company in the world; floor(box): the top of
+// what lies over the picture below it. Returns { at, level, fits }.
+function makeRoom({ at, groups, ux, uy, w, h, floor, corner, low }) {
+  let first = null
+  for (const level of LEVELS) {
+    const G = groups(level), out = at.map(p => [...p]), on = i => moved(G[i], [-out[i][0], -out[i][1]])
+    const frame = i => [EDGE, EDGE, w - EDGE, floor(on(i)) - EDGE]
+    const move = (i, [dx, dy]) => { out[i] = corner(out[i][0] - dx, out[i][1] - dy, low) }
+    for (const i of [0, 1]) move(i, into(on(i), frame(i)))
+    const room = () => lineOffset([on(0), on(1)], ux, uy, w, h).room - 2 * PAD
+    // First both go half of the way, then each what the other could not.
+    for (const share of [.5, 1, 1]) for (const i of [0, 1]) {
+      const need = -room() * (i || share === 1 ? 1 : share), d = i ? [ux, uy] : [-ux, -uy]
+      if (need > 0) { const n = Math.min(need, slack(on(i), frame(i), d)); move(i, [d[0] * n, d[1] * n]) }
+    }
+    const inside = i => { const b = on(i), f = frame(i); return b[0] > f[0] - 6 && b[1] > f[1] - 6 && b[2] < f[2] + 6 && b[3] < f[3] + 3 }
+    const got = { at: out, level, fits: room() > -1 && inside(0) && inside(1) }
+    if (got.fits) return got
+    first ||= got
+  }
+  return { ...first, level: [1, 1] }
+}
+
 // How far the line has to leave the middle of the picture, along the direction from the first trainer to
 // the second, to be clear of both bodies. room: what is left between them.
 export function lineOffset(bodies, ux, uy, w, h) {
   const along = ([a, b, c, d]) => [[a, b], [c, b], [a, d], [c, d]].map(([x, y]) => (x - w / 2) * ux + (y - h / 2) * uy)
   const from = Math.max(...along(bodies[0])), to = Math.min(...along(bodies[1]))
-  return { off: to - from < 2 * PAD ? (from + to) / 2 : clamp(0, from + PAD, to - PAD), room: to - from }
+  return { off: to - from < 2 * PAD ? (from + to) / 2 : clamp(0, from + PAD, to - PAD), room: to - from, from, to }
 }
 
 // While a box or a window lies where one of the trainers would be, the halves stand upright beside each
@@ -47,13 +80,15 @@ function turned(t, open, hit) {
 // controls: panels, boxes: dialogue boxes, windows: [{ seat, rect }] open for one player, all in the view;
 // speakers: by seat, where the one stands who talks to them; right: the seat whose panels are on the
 // right; can: whether the halves may be turned upright here.
+// things: by seat, [{ box, face, thing }] in the world, what the trainer talks to or handles.
 // Returns { at, u: [ux, uy], off, half, shown }; half is null while both see the same.
-export function arrange({ t, w, h, parts, people, corner, controls = [], boxes = [], windows = [], speakers = [], right = null, can = true, bodies = true }) {
+export function arrange({ t, w, h, parts, people, corner, controls = [], boxes = [], windows = [], speakers = [], right = null, can = true, bodies = true, things = [[], []] }) {
   const at = parts.map(p => p.at), k = parted(parts), seats = [0, 1]
   const seen = i => [people[i].at[0] - at[i][0], people[i].at[1] - at[i][1]]
   const onScreen = (q, i) => q && [q[0] - at[i][0], q[1] - at[i][1]]
   const inView = q => q && q[0] > 0 && q[0] < w && q[1] > 0 && q[1] < h + 44 ? q : null
-  const feet = seats.map(seen), said = seats.map(i => inView(onScreen(speakers[i], i)))
+  const feet = seats.map(seen), foot = q => q && [(q.box[0] + q.box[2]) / 2, q.box[3] - BODY.down]
+  const said = seats.map(i => inView(onScreen(speakers[i] || foot(things[i][0]), i)))
   // Together they move alike; the further the two pictures part, the more each goes by its own trainer.
   const both = shift('both', t, w, h, feet, controls, { boxes, people: feet, speaker: said.find(Boolean) })
   const own = seats.map(i => shift('half' + i, t, w, h, [feet[i]], controls, { boxes, people: [feet[i]], speaker: said[i] }))
@@ -65,18 +100,39 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   const open = can && bodies && (boxes.length || windows.length)
   const hit = open && seats.some(i => boxes.some(b => overlap(body(goal, i), b)) || windows.some(q => q.seat !== i && overlap(body(goal, i), [q.rect[0] - BESIDE, q.rect[1], q.rect[2] + BESIDE, q.rect[3]]))
     || k > .5 && lineOffset(seats.map(n => body(goal, n)), ux, uy, w, h).room < 2 * PAD)
-  const e = turned(t, open, hit)
-  if (e) {
-    const left = right === null ? +(ux < 0) : 1 - right
-    out = mix2(out, seats.map(i => beside(i, i === left ? 0 : 1)), e)
+  const company = things.some(q => q.length) && bodies
+  // The trainer and their company in the world.
+  const group = (i, main) => union([bodyAt(people[i].at, people[i]), ...things[i].map(q => (main ? mainPart(q, people[i].at) : q.box))])
+  const groups = level => seats.map(i => group(i, level[i]))
+  const floor = b => Math.min(h, ...boxes.filter(q => q[2] > b[0] && q[0] < b[2] && q[1] > h * .25).map(q => q[1]))
+  const plan = company && k ? makeRoom({ at: goal, groups, ux, uy, w, h, floor, corner, low: boxes.length ? h : 0 }) : null
+  const crowded = plan && open && k > .5 && !(plan.fits && !plan.level[0] && !plan.level[1])
+  const e = turned(t, open, hit || crowded)
+  const push = seats.map(i => glide('push' + i, t, plan ? plan.at[i].map((v, n) => (v - goal[i][n]) * k) : [0, 0]))
+  if (push.some(p => p[0] || p[1])) out = seats.map(i => corner(out[i][0] + push[i][0], out[i][1] + push[i][1], h))
+  let stand = plan ? plan.at : goal, level = plan?.level || [0, 0], turn = [ux, uy]
+  if (e || crowded) {
+    const left = right === null ? +(ux < 0) : 1 - right, sides = seats.map(i => beside(i, i === left ? 0 : 1))
     const from = Math.atan2(uy, ux), to = left ? Math.PI : 0
     let way = to - from
     if (way > Math.PI) way -= 2 * Math.PI
+    out = mix2(out, sides, e)
     ux = Math.cos(from + way * e); uy = Math.sin(from + way * e)
+    if (upright.on) { stand = sides; level = seats.map(i => +!fitsBeside(group(i, 0), topBeside(i === left ? 0 : 1))); turn = [Math.cos(to), 0] }
+  }
+  function topBeside(side) {
+    const l = side * w / 2, r = l + w / 2
+    return Math.min(h, ...boxes.filter(b => b[2] > l && b[0] < r && b[1] > h * .25).map(b => b[1]))
   }
   function beside(i, side) {
     const l = side * w / 2, r = l + w / 2, [x, y] = people[i].at, up = BODY.up + (people[i].up || 0)
-    const top = Math.min(h, ...boxes.filter(b => b[2] > l && b[0] < r && b[1] > h * .25).map(b => b[1]))
+    const top = topBeside(side)
+    if (company && things[i].length) {
+      const full = group(i, 0), g = moved(fitsBeside(full, top) ? full : group(i, 1), [-x, -y])
+      const u = clamp((l + r - g[0] - g[2]) / 2, l + SIDE, r - SIDE), v = Math.max(up + GAP, Math.min(Math.max(h * .55, GAP - g[1]), top - GAP - g[3]))
+      const [a, b] = corner(x - u, y - v, h)
+      return [clamp(a, x - r + SIDE, x - l - SIDE), b]
+    }
     const q = speakers[i], near = q && Math.abs(q[0] - x) < w / 4 && Math.abs(q[1] - y) < 80 ? q : null
     const lower = near ? Math.max(0, near[1] - y) : 0, higher = near ? Math.max(0, y - near[1]) : 0
     const v = Math.max(up + GAP, Math.min(Math.max(h * .55, up + higher + GAP), top - BODY.down - GAP - lower))
@@ -85,8 +141,18 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
     return [clamp(a, x - r + SIDE, x - l - SIDE), b]
   }
   const same = Math.hypot(out[0][0] - out[1][0], out[0][1] - out[1][1]) < .01
-  const off = same || !bodies ? 0 : lineOffset(seats.map(i => body(out, i)), ux, uy, w, h).off
+  // The line leaves the company alone too; it glides there when a talk begins, always between the trainers.
+  const boxAt = (ats, main) => seats.map(i => moved(group(i, main[i]), [-ats[i][0], -ats[i][1]])), plain = (ats, u) => lineOffset(seats.map(i => body(ats, i)), ...u, w, h)
+  const aside = company && k ? lineOffset(boxAt(stand, level), ...turn, w, h).off - plain(stand, turn).off : 0
+  const [bend] = glide('line', t, [aside, 0])
+  let off = 0
+  if (!same && bodies) {
+    const own = plain(out, [ux, uy])
+    off = own.off + bend
+    if (bend) off = own.room < 2 * PAD ? own.off : clamp(off, own.from + PAD, own.to - PAD)
+  }
   return { at: out, u: [ux, uy], off, shown: seamShown([{ at: out[0], half: !same }, { at: out[1] }]),
     half: same ? null : [halfPlane(w, h, -ux, -uy, -off), halfPlane(w, h, ux, uy, off)] }
 }
+const fitsBeside = (b, top = 1e9) => b[2] - b[0] <= 224 && b[3] - b[1] <= top - 2 * GAP
 const mix2 = (p, q, k) => p.map((v, i) => mix(v, q[i], k))

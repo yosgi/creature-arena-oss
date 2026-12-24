@@ -105,6 +105,86 @@ class Windows(unittest.TestCase):
         self.assertGreaterEqual(got, 38)
 
 
+class Company(unittest.TestCase):
+    """Whoever or whatever a trainer talks to or handles stays whole in the same half."""
+    MORE = ARRANGE+"""
+      // As drawn, from the feet: a sleeping Snorlax, Lapras, somebody on a bench, a haystack.
+      const SHAPES={snorlax:[-36,-66,36,2],lapras:[-27,-48,27,2],bench:[-26,-36,26,6],person:[-12,-32,12,3]}
+      const BOX=[[14,176,466,264]], M=await import(url+'world/subjects.js')
+      const seen=(o,i,box)=>{ const b=box.map((v,n)=>v-o.at[i][n%2]), s=i?1:-1
+        const beyond=o.half?Math.min(...along(b,o.u).map(v=>(v-o.off)*s)):9
+        // how much of it is cut off by the line, the screen and the dialogue box
+        return Math.max(-beyond,-b[0],-b[1],b[2]-w,b[3]-h) }
+    """
+
+    def test_all_of_it_wherever_the_friend_goes(self):
+        got = node(self.MORE+"""
+          const res={}
+          for(const [name,q] of Object.entries(SHAPES)) for(const boxes of [[],BOX]) for(const seat of [0,1]) for(const [dx,dy] of [[0,-20],[26,0],[-26,0],[0,26]]) for(let n=0;n<16;n++) {
+            const at=[700,600], foot=[at[0]+dx*(name==='person'?1:1.6),at[1]+dy], box=q.map((v,k)=>v+foot[k%2])
+            const far=[at[0]+420*Math.cos(n*Math.PI/8),at[1]+420*Math.sin(n*Math.PI/8)], pts=seat?[far,at]:[at,far], things=[[],[]]
+            things[seat]=[{box}]; t+=5
+            const o=look(pts[0],pts[1],{things,boxes}), cut=seen(o,seat,box), clean=Math.min(...clear(o))
+            const under=boxes.length?Math.max(...o.bodies.map(b=>b[3]-176),box[3]-o.at[seat][1]-176):0
+            const r=res[name]||=[0,99,0]; r[0]=Math.max(r[0],cut); r[1]=Math.min(r[1],clean); r[2]=Math.max(r[2],under) }
+          out(res)""")
+        for name, (cut, clean, under) in got.items():
+            with self.subTest(name):
+                self.assertLess(cut, 1)
+                self.assertGreater(clean, 3)
+                self.assertLess(under, 4)
+
+    def test_at_the_edges_of_a_map(self):
+        got = node(self.MORE+"""
+          let worst=0, clean=99, bad=[]
+          for(const p of [[20,60],[20,600],[20,1190],[700,60],[700,1190],[1480,60],[1480,600],[1480,1190]]) for(const seat of [0,1]) for(const name of ['person','bench','lapras']) for(const boxes of [[],BOX]) for(let n=0;n<16;n++) {
+            const q=[p[0]+380*Math.cos(n*Math.PI/8),p[1]+380*Math.sin(n*Math.PI/8)]
+            if(q[0]<20||q[0]>W-20||q[1]<60||q[1]>H-10) continue
+            const foot=[clamp(p[0]+(p[0]>W/2?-34:34),30,W-30),p[1]], box=SHAPES[name].map((v,k)=>v+foot[k%2]), things=[[],[]]; things[seat]=[{box}]; t+=5
+            const o=look(...(seat?[q,p]:[p,q]),{things,boxes}), cut=seen(o,seat,box); worst=Math.max(worst,cut); clean=Math.min(clean,...clear(o)); if(cut>=1) bad.push([name,seat,n,p,boxes.length,cut|0]) }
+          out([worst,clean,bad.slice(0,8)])""")
+        self.assertLess(got[0], 1, got[2])
+        self.assertGreater(got[1], 3)
+
+    def test_a_very_large_one_shows_its_head(self):
+        got = node(self.MORE+"""
+          const res=[]
+          for(const face of [2,6]) for(const seat of [0,1]) for(let n=0;n<16;n++) for(const boxes of [[],BOX]) {
+            const p=[700,600], q=[p[0]+420*Math.cos(n*Math.PI/8),p[1]+420*Math.sin(n*Math.PI/8)], thing={box:[600,440,810,590],face}, things=[[],[]]; things[seat]=[thing]; t+=5
+            const o=look(...(seat?[q,p]:[p,q]),{things,boxes}); res.push([seen(o,seat,M.mainPart(thing,p)),Math.min(...clear(o))]) }
+          out([Math.max(...res.map(r=>r[0])),Math.min(...res.map(r=>r[1]))])""")
+        self.assertLess(got[0], 1)
+        self.assertGreater(got[1], 3)
+
+    def test_the_picture_glides_when_a_talk_begins_and_ends(self):
+        got = node(self.MORE+"""
+          const p=[700,300], q=[720,620], things=[[],[{box:SHAPES.snorlax.map((v,k)=>v+[720,596][k%2])}]]
+          let jump=0, old=look(p,q)
+          for(const on of [true,false]) for(let n=0;n<90;n++) { const o=look(p,q,on?{things}:{},1)
+            jump=Math.max(jump,Math.abs(o.off-old.off),...o.at.map((a,i)=>Math.hypot(a[0]-old.at[i][0],a[1]-old.at[i][1]))); old=o }
+          const base=look(p,q,{},200)
+          out([jump,Math.abs(old.off-base.off)<.1])""")
+        self.assertLess(got[0], 8)
+        self.assertTrue(got[1])
+
+    def test_whose_it_is(self):
+        got = node(self.MORE+"""
+          const box=[100,100,140,150], one={box}, n=a=>M.shareOut(a,[[120,160],[260,160]]).map(l=>l.length)
+          out([n([[one],[{box:[...box]}]]),n([[],[one]]),n([[],[{box:[900,100,940,150]}]])])""")
+        self.assertEqual([[1, 0], [0, 1], [0, 0]], got)
+
+
+    def test_what_counts_as_handled(self):
+        """Only what hands are on; walking past a bench or a tree leaves the picture alone."""
+        got = node(self.MORE+"""
+          const focus={pick:{id:{play:'b'},at:[5,5]}}, scene={rest:[null,null],play:[{id:'b'}],shakes:[],lines:[null,null]}
+          const n=(o,f=focus)=>M.handled({...scene,...o},0,{focus:f,at:[132,150],look:{},rows:['','','','','T'.repeat(9)]}).length
+          out([n({}),n({play:[{id:'b',ago:1}]}),n({play:[{id:'b',ago:9}]}),n({rest:[[0,0,'sit',0,0,'b'],null]}),
+            n({shakes:[[5,4]]}),n({shakes:[[30,4]]}),n({lines:[{x:6,y:5},null]}),n({lines:[null,{x:6,y:5}]}),
+            n({skillEvents:[[1,'x','cut','f',6,5,6,5],null]}),n({},null)])""")
+        self.assertEqual([0, 1, 0, 1, 1, 0, 1, 0, 1, 0], got)
+
+
 class InTheWorld(unittest.TestCase):
     def test_whoever_sits_is_shown_whole(self):
         """The picnic mat is two steps from where its guest stood: the camera goes by the seat."""
@@ -118,7 +198,6 @@ class InTheWorld(unittest.TestCase):
           const [mine,friend]=W.standingIn(0).map(b=>b.map(v=>v*480))
           out([mine[1]-friend[3]>14,mine[3]<270,mine.every((v,i)=>Math.abs(v-W.standingIn(1)[0][i]*480)<.01)])""")
         self.assertEqual([True, True, True], got)
-
 
 
 class Panels(unittest.TestCase):

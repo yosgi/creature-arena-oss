@@ -20,7 +20,7 @@ import * as school from './school.js'
 import * as bay from './bay.js'
 import * as mounts from './mounts.js'
 import * as valley from './valley.js'
-import { watchCast, speakerMarks, speakersSeen } from './talk.js'
+import { watchCast, speakerMarks, speakersSeen, subjectsOf } from './talk.js'
 import * as gyms from './gyms.js'
 import * as bond from './world/bond.js'
 import * as egg from './world/eggs.js'
@@ -60,6 +60,7 @@ import { watchFire, firesSeen } from './world/firelight.js'
 import { moodAt, blank } from './daylight.js'
 import { splitCamera, halfPlane, clipTo, halves, gather, lookUp, drawSeam } from './world/camera.js'
 import { arrange, bodyAt } from './world/split_view.js'
+import { handled, shareOut } from './world/subjects.js'
 import {
   frames, companions, smooth, escortLook, escortDrawn, trailCompanion
 } from './world/motion.js'
@@ -471,7 +472,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const screen={x:0,y:0,w,h}, layered=!cam && !!couch?.pts // the two layers of the older couch picture each know only their own box
   const boxes=()=>led || !talks.length || layered ? [] : cam ? cam.talkBoxes?.(screen)||[] : hooks.edgeRoom(screen)?.talk||[]
   const split=!!pos[1-me] && !cam?.center && !Array.isArray(cam?.clip) && !!(cam ? cam.split : layered && !indoor)
-  let x, y, half=null, cut=null, clip=Array.isArray(cam?.clip) ? cam.clip : null, apart=0, low=0, other=null
+  let x, y, half=null, cut=null, clip=Array.isArray(cam?.clip) ? cam.clip : null, apart=0, low=0, other=null, things=[[],[]]
   // Where somebody is drawn: on their seat, and higher on a mount (world/split_view.js).
   const stand=pos.map((p,i)=>{
     const chair=fresh[i] && !indoor && seatOf(s,i,...p,t)
@@ -484,7 +485,10 @@ export function drawView(c,s,me,w,h,t,cam) {
     const parts=hall?lookUp(natural,P,44):natural
     apart=cams[me].apart
     const talkers=led?[]:[0,1].map(i=>co?.talkers?.[i] ? speakersSeen([co.talkers[i]])[0] : null)
-    const V=arrange({t,w,h,parts,people:stand,corner,controls:indoor||led?[]:controls(screen),boxes:boxes(),windows:led?[]:cam?.windows?.(screen)||[],
+    things=led?[[],[]]:shareOut([0,1].map(i=>[...subjectsOf(co?.talkers?.[i]),
+      ...handled(s.scene,i,{focus:co?.focus?.[i],at:stand[i].at,look:look(region),room:R.room,rows:map.rows,
+        thrown:effects.filter(f=>f.seat===i && (f.z==null || f.z===region)).map(f=>f.event)})]),stand.map(q=>q.at))
+    const V=arrange({t,things,w,h,parts,people:stand,corner,controls:indoor||led?[]:controls(screen),boxes:boxes(),windows:led?[]:cam?.windows?.(screen)||[],
       speakers:talkers.some(Boolean)?talkers:[speakersSeen(talks)[0]],right:cam?.right??null,can:!led && !!cam && !(indoor && wholeRoom(region)),
       // The village of the valley shows its past while they stand somewhere else.
       bodies:P.every((p,i)=>Math.hypot(p[0]-stand[i].at[0],p[1]-stand[i].at[1])<60)})
@@ -517,6 +521,8 @@ export function drawView(c,s,me,w,h,t,cam) {
     const from=other && i!==me ? other.view : view
     return bodyAt([q.at[0]-from.x,q.at[1]-from.y],q).map(v=>v/w)
   })
+  // And whom or what they are busy with.
+  things.forEach((list,i)=>{ const from=other && i!==me ? other.view : view; for(const {box:[a,b,g,d]} of list) standing[me].push([a-from.x,b-from.y,g-from.x,d-from.y].map(v=>v/w)) })
   labels.begin(me,split?'both':me,view,t,controls(view),half,other)
   beginTop(c)
   const pixels=side*tile

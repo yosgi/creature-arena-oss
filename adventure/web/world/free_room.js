@@ -60,6 +60,10 @@ export function shift(slot, t, w, h, people, rects, talk = null) {
     const moved = p => p && [p[0] + to[0], p[1] + to[1]]
     to[1] -= lift((talk?.people || people).map(moved), moved(talk?.speaker), boxes)
   }
+  return ease(s, t, to)
+}
+// Pulls the value of a slot towards `to`, at once when it was not drawn for a while.
+function ease(s, t, to) {
   if (Math.hypot(to[0] - s.to[0], to[1] - s.to[1]) > 3 || !to[0] && !to[1]) s.to = to
   const dt = t - s.t, away = dt < 0 || dt > AWAY // not drawn for a while: at once
   const k = away ? 0 : Math.exp(-PULL * dt)
@@ -72,5 +76,6 @@ export function shift(slot, t, w, h, people, rects, talk = null) {
   })
   return [...s.now]
 }
+export const glide = (slot, t, to) => ease(slots[slot] ||= { t, now: [0, 0], speed: [0, 0], to: [0, 0] }, t, to)
 // Where the last `shift` of this slot is going.
 export const aimed = slot => [...slots[slot]?.to || [0, 0]]
