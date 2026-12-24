@@ -7,7 +7,8 @@
 // - walk cycles use held keyframes, because WebKit runs steps() on the main thread;
 // - footprints light up on the timing of the last load, and the last one waits for the arena.
 import { tr } from './i18n.js'
-import { ramp as rgbRamp, toHex } from './palette.js'
+import { moodAt, skyAt } from './daylight.js'
+import { parseHex, ramp as rgbRamp, toHex } from './palette.js'
 
 export const TIMES = { close: 300, hold: 140, open: 320, hop: 180, shut: 220, reveal: 340 }
 const PRINTS = 8
@@ -67,21 +68,57 @@ const noise = n => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v
 
 const SKIES = {
   day: ['#7cc4e8', '#93d2ec', '#aedfee', '#cbebee', '#e4f4e4'],
+  dawn: ['#8fa6d8', '#b9b4de', '#e3bfd2', '#fbd0bd', '#ffe6bd'],
+  dusk: ['#6a6fb0', '#a87fae', '#e28d8f', '#f9ae7a', '#ffd596'],
   night: ['#18244a', '#1f3059', '#294069', '#365279', '#4a6787'],
   cave: ['#232035', '#2b2741', '#342f4e', '#3f395b', '#4b4468'],
   indoor: ['#5b4a5e', '#64526a', '#64526a', '#6d5a72', '#6d5a72'],
 }
-function sky(w, h, name, unit) {
-  const el = canvas(w, h, unit, 'biSky'), g = el.getContext('2d'), bands = SKIES[name]
+// The hours between which one sky turns into the next, as the light in daylight.js.
+const HOURS = [[0, 'night'], [4.7, 'night'], [5.9, 'dawn'], [7.3, 'day'], [16, 'day'], [17.8, 'dusk'], [18.4, 'dusk'], [20, 'night'], [24, 'night']]
+const GREY = ['#8fa3b0', '#9aadb8', '#a8bac2', '#b8c8cc', '#c8d5d5'], CLOUDED = { 薄雾: .6, 小雨: .75, 阵雨: .85, 雷雨: 1 } // i18n: skip
+const blend = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
+/* What hangs over the field at this minute and in this weather (its name on the server):
+     bands  five colours from top to horizon      tint   how the hour colours the land, see moodAt
+     stars  0-1    clouds  fair-weather clouds    fall   '', 'rain' or 'snow' */
+export function skyOver(minutes = 720, weather = '', look = {}) {
+  const hour = Math.max(0, Math.min(24, minutes / 60)), grey = CLOUDED[weather] || 0, { night } = skyAt(minutes)
+  let n = 1
+  while (HOURS[n][0] < hour) n++
+  const [from, a] = HOURS[n - 1], [to, b] = HOURS[n], k = (hour - from) / (to - from)
+  const wet = grey > .6, snow = look.particles === 'snow'
+  const dim = 1 - .72 * night - (weather === '雷雨' ? .25 * (1 - night) : 0) // i18n: skip
+  const bands = SKIES[a].map((hex, i) => {
+    const clear = blend(parseHex(hex), parseHex(SKIES[b][i]), k), cloud = parseHex(GREY[i]).map((v, c) => v * dim * [.94, .98, 1.04][c])
+    return toHex(blend(clear, cloud, grey * .9))
+  })
+  return { bands, tint: moodAt(minutes, undefined, { clear: 1 - grey, rain: wet ? 1 : 0, look }).land.slice(),
+    stars: grey ? 0 : Math.max(0, night * 2 - 1), clouds: !grey && night < .5, fall: wet ? snow ? 'snow' : 'rain' : '' }
+}
+export const tinted = (hex, tint) => toHex(parseHex(hex).map((v, i) => v * tint[i]))
+function sky(w, h, bands, stars, unit) {
+  const el = canvas(w, h, unit, 'biSky'), g = el.getContext('2d')
   bands.forEach((col, i) => {
     g.fillStyle = col
     g.fillRect(0, Math.floor(h * i / bands.length), w, Math.ceil(h / bands.length) + 1)
     // dither the edge between colour bands
     if (i) for (let x = i % 2; x < w; x += 2) g.fillRect(x, Math.floor(h * i / bands.length) - 1, 1, 1)
   })
-  if (name === 'night') for (let i = 0; i < w / 7; i++) {
+  for (let i = 0; i < w / 7 * stars; i++) {
     g.fillStyle = i % 4 ? '#c9d6e8' : '#fff3c4'
     g.fillRect(Math.floor(noise(i) * w), Math.floor(noise(i + 90) * h * .7), 1, 1)
+  }
+  return el
+}
+// Rain or snow in front of everything. Falling by one tile it looks the same again.
+const FALL = 48
+function falling(w, h, unit, kind) {
+  const el = canvas(w + FALL, h + FALL, unit, 'biFall'), g = el.getContext('2d'), snow = kind === 'snow'
+  g.fillStyle = snow ? '#ffffffd9' : '#dff1ff8c'
+  for (let x0 = 0; x0 < el.width; x0 += FALL) for (let y0 = -FALL; y0 < el.height; y0 += FALL) for (let i = 0; i < (snow ? 7 : 9); i++) {
+    const x = x0 + Math.floor(noise(i + 300) * FALL), y = y0 + Math.floor(noise(i + 340) * FALL)
+    if (snow) g.fillRect(x, y, 1 + i % 2, 1 + i % 2)
+    else for (let n = 0; n < 5; n++) g.fillRect(x - (n >> 1), y + n, 1, 1)
   }
   return el
 }
@@ -144,8 +181,8 @@ function ground(w, h, unit, kind, r) {
   })
 }
 // Cover the opponent hides behind: bush, snow, rocks, or a curtain box in gyms.
-function bush(unit, kind, r) {
-  const tones = { grass: ramp('#5aa84a'), snow: ramp('#cfe1ea'), sand: ramp('#b08a5c'), cave: ramp('#7c6aa6'), indoor: ramp('#b5524a') }[kind] || r
+function bush(unit, kind, r, tint = [1, 1, 1]) {
+  const base = { grass: '#5aa84a', snow: '#cfe1ea', sand: '#b08a5c', cave: '#7c6aa6', indoor: '#b5524a' }[kind], tones = base ? ramp(tinted(base, tint)) : r
   const el = canvas(46, 26, unit, 'biBush'), g = el.getContext('2d')
   for (const [cx, cy, rr] of [[10, 17, 9], [22, 13, 12], [36, 17, 9]]) for (let y = -rr; y <= rr; y++) for (let x = -rr; x <= rr; x++) {
     if (x * x + y * y > rr * rr || cy + y > 25) continue
@@ -192,19 +229,21 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     loops.forEach(a => a.cancel()); loops = []
     parts.scene?.remove(); parts.foe = null
     built = w + 'x' + h
-    const { look, indoor, night, team, foe, side } = opts
+    const { look, indoor, minutes, weather, team, foe, side } = opts
     const W = side ? w * 2 : w, kind = sceneryFor(look, indoor)
     const unit = Math.max(2, Math.min(5, Math.round(h / 210)))
     const uw = Math.ceil(W / unit), uh = Math.ceil(h / unit), horizon = Math.round(uh * .56)
-    const land = ramp(indoor ? '#a9774f' : look.land || '#9cc76e')
-    const far = ramp(kind === 'cave' ? '#5a5275' : indoor ? '#7d6880' : night ? '#3f6272' : '#86bfa0')
+    const open = !indoor && kind !== 'cave' && !look.roof, over = open ? skyOver(minutes, weather, look) : null
+    const lit = hex => ramp(over ? tinted(hex, over.tint) : hex)
+    const land = lit(indoor ? '#a9774f' : look.land || '#9cc76e')
+    const far = lit(kind === 'cave' ? '#5a5275' : indoor ? '#7d6880' : '#86bfa0')
     const scene = parts.scene = box('biScene')
     parts.stage.prepend(scene) // text and footprints stay on top
     scene.style.width = W + 'px'
     if (side === 'right') scene.style.left = -w + 'px'
-    scene.append(sky(uw, horizon + 2, kind === 'cave' ? 'cave' : indoor ? 'indoor' : night ? 'night' : 'day', unit))
+    scene.append(sky(uw, horizon + 2, over ? over.bands : SKIES[indoor ? 'indoor' : 'cave'], over ? over.stars : 0, unit))
     const scroll = (node, tile, seconds) => loop(node, [{ transform: 'translateX(0)' }, { transform: 'translateX(' + -tile * unit + 'px)' }], seconds * 1000)
-    if (!indoor && kind !== 'cave' && !night) {
+    if (over?.clouds) {
       const c = scene.appendChild(clouds(uw, Math.round(horizon * .5), unit))
       c.style.top = Math.round(horizon * .1) * unit + 'px'
       scroll(c, 128, 24)
@@ -231,7 +270,7 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       loop(m.strip, heldFrames(m.n, m.w), m.n * 100)
       loop(m.hop, [{ transform: 'translateY(0)' }, { transform: 'translateY(' + -2 * unit + 'px)', offset: .5 }, { transform: 'translateY(0)' }], m.n * 50)
     })
-    const hide = bush(Math.round(unit * 1.5), kind, land), bw = parseFloat(hide.style.width), bh = parseFloat(hide.style.height)
+    const hide = bush(Math.round(unit * 1.5), kind, land, over?.tint), bw = parseFloat(hide.style.width), bh = parseFloat(hide.style.height)
     const wrap = parts.bush = box('biHide', scene)
     wrap.style.width = bw + 'px'
     place(wrap, W * .74 - bw / 2, line + 2 * unit)
@@ -254,6 +293,12 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     }
     loop(wrap, [{ transform: 'rotate(0)' }, { transform: 'rotate(-3deg)', offset: .25 }, { transform: 'rotate(3deg)', offset: .75 }, { transform: 'rotate(0)' }], 850)
     wrap.append(hide)
+    if (over?.fall) {
+      const drops = scene.appendChild(falling(uw, uh, unit, over.fall)), slow = over.fall === 'snow'
+      drops.style.top = drops.style.left = -FALL * unit + 'px'
+      drops.style.zIndex = 6
+      loop(drops, [{ transform: 'translate(0,0)' }, { transform: 'translate(0,' + FALL * unit + 'px)' }], slow ? 3200 : 420)
+    }
   }
   // A walk or idle strip inside a window one frame wide.
   function sprite(sheet, unit, h, share) {
@@ -290,7 +335,7 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     get id() { return id },
     // The intro still covers the arena.
     get busy() { return phase === 'closing' || phase === 'running' || phase === 'ending' },
-    /* start({ id, width, height, shot, look, indoor, night, team, foe, side, line, expected })
+    /* start({ id, width, height, shot, look, indoor, minutes, weather, team, foe, side, line, expected })
          shot       canvas with the field as the fight began, optional
          team, foe  { sheet } from art.walkStrip; sheet may be null */
     start(o) {

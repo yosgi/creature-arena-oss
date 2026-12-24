@@ -19,28 +19,24 @@ msgid "{speaker}：「{words}」"
 msgstr "{speaker}: “{words}”"
 
 #: server/battle/formation.py
-msgid "有利"
-msgstr "has the advantage"
+msgid "{mon}正好克制{foe}，就让它打头阵吧。"
+msgstr "{mon} is just right against {foe}. Let it go first."
 
 #: server/battle/formation.py
-msgid "不利"
-msgstr "is at a disadvantage"
+msgid "{mon}和{foe}互相克制，谁快谁占便宜。"
+msgstr "{mon} and {foe} can both hit each other hard. The quicker one has the edge."
 
 #: server/battle/formation.py
-msgid "招式克制{mon}"
-msgstr "your moves are strong against {mon}"
+msgid "{mon}怕{foe}的招式，换个伙伴打头阵会轻松些。"
+msgstr "{mon} is weak to the moves of {foe}. It would be easier with another partner in front."
 
 #: server/battle/formation.py
-msgid "不怕它的属性招式"
-msgstr "its moves can't do much to you"
+msgid "{foe}的招式伤不了{mon}多少，可以慢慢来。"
+msgstr "The moves of {foe} hardly hurt {mon}. You can take your time."
 
 #: server/battle/formation.py
-msgid "小心被克制"
-msgstr "watch out, its moves hit you hard"
-
-#: server/battle/formation.py
-msgid "属性上互不克制"
-msgstr "neither has the better type"
+msgid "{mon}和{foe}谁也不怕谁，就看你们的配合了。"
+msgstr "{mon} and {foe} are not afraid of each other. It all depends on how you two work together."
 
 #: server/creatures/field_data.py
 msgid "柿子巷（夜）"
@@ -191,8 +187,8 @@ msgid "自己上"
 msgstr "Go in alone"
 
 #: server/field/challenges.py
-msgid "劲敌去峡谷练习了，过一阵才回来。"
-msgstr "Your rival went to train in the gorge and will be back in a while."
+msgid "{name}去峡谷练习了，过一阵才回来。"
+msgstr "{name} went to train in the gorge and will be back in a while."
 
 #: server/field/challenges.py
 msgid "同伴还没结束对战。"
@@ -411,8 +407,8 @@ msgid "动静消失了。"
 msgstr "It has gone quiet."
 
 #: server/field/panels.py
-msgid "{foe} Lv.{level}。首发{mon}对它{verdict}：{advice}。"
-msgstr "{foe}, Lv.{level}. {mon} goes first and {verdict}: {advice}."
+msgid "对手是 Lv.{level} 的{foe}。{advice}"
+msgstr "You are up against {foe}, Lv.{level}. {advice}"
 
 #: server/field/panels.py
 msgid "馆主战无法撤退。落败会扣除一半金币。"
@@ -857,10 +853,6 @@ msgstr "Something has left tracks not far to the {direction}."
 #: server/field/trip.py
 msgid "有什么东西留下了足迹，在{direction}边。"
 msgstr "Something has left tracks to the {direction}."
-
-#: server/field/trip.py
-msgid "同行的劲敌收服了{mon}。"
-msgstr "Your rival caught {mon}."
 
 #: server/field/trip.py
 msgid "刚约过劲敌战，过一会儿再邀请吧。"

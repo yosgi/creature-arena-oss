@@ -716,6 +716,22 @@ class AlwaysOpens(Talks):
         self.read()
         self.assertEqual({}, self.field.returned[0])
 
+    async def test_a_page_the_story_opens_anew_starts_the_number_anew(self):
+        """Also when the story closed the last one itself, without the reader."""
+        f = await self.start(solo=True)
+        f.tide_reveal(0)
+        for _ in range(RETURNS-1):
+            self.drop()
+            await self.back()
+        self.assertEqual([[('tide_reveal', TOWN, RETURNS-1)], []], self.field.unread_talks())
+        self.field.stop(0)
+        self.field.tide_reveal(0)
+        self.assertEqual([[('tide_reveal', TOWN, 0)], []], self.field.unread_talks())
+        for _ in range(2):
+            self.drop()
+            await self.back()
+            self.assertEqual('tide_reveal', self.key())
+
     async def test_a_save_that_names_a_talk_the_story_has_not_reached(self):
         for key in registry.ONCE:
             with self.subTest(key):

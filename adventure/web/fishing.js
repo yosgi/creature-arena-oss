@@ -1,5 +1,5 @@
 import { tr } from './i18n.js'
-import { fingers, keyName, refreshKeycaps } from './pad.js'
+import { battleKey as keyName, fingers } from './pad.js'
 // Fishing: the float and timed prompts are drawn locally; the server judges the input.
 const KEYS = ['a','b','x','y']
 const now = () => performance.now() / 1000
@@ -47,8 +47,15 @@ export function active() {
 export function helping() {
   return !!game && helper
 }
+// Right after the bite the key that pulled the rod up may still be going up and down: E, A, or X on a
+// controller. Where it is not the answer it does not count then; a quick right answer does.
+const HASTY = 0.5
+let pull = 'a'
+export function pulled(key) { pull = key }
+export function hasty() { return !!game && now() - game.since < HASTY }
 export function tap(key) {
   if (!game || game.pending || !KEYS.includes(key)) return
+  if (key !== game.key && (key === 'a' || key === pull) && hasty()) return
   game.pending = true
   const correct = key === game.key
   $('reelGame').querySelector('.rg-feedback').textContent = correct ? tr('拉住了！') : tr('按错了')
@@ -57,6 +64,17 @@ export function tap(key) {
   send('fish', [line.id, game.turn, key])
   // A wrong key of the helper changes nothing on the server, so the same prompt can be tried again.
   if (!correct && helper) { const beat = game; setTimeout(() => { if (game === beat) { beat.pending = false; showCue($('reelGame')) } }, 500) }
+}
+// The player took another device: name its keys, in the middle of a beat too.
+export function keysChanged() {
+  if (!game || game.pending) return
+  const before = game.shown
+  showCue($('reelGame'))
+  if (before !== game.shown) Object.assign(game, { before, changed: now() })
+}
+// The very press that changed the device was still made after the old words: its letter counts.
+export function lateKey(letter) {
+  return !!game && now() - game.changed < 0.05 && letter === game.before?.toLowerCase() ? game.key : ''
 }
 export function biting() {
   return !!(line && line.phase === 'wait' && elapsed(line) >= line.bite)
@@ -79,7 +97,7 @@ function buildUi() {
   box.setAttribute('aria-label',tr('收线'))
   box.innerHTML = '<header><strong>' + tr('收线') +
     '</strong><span class="rg-progress"></span></header><p class="rg-prompt" aria-live="polite"></p><div class="rg-timer" aria-hidden="true"><i></i></div><div class="rg-keys">' +
-    KEYS.map(key=>'<button type="button" data-fish-key="'+key+'" data-keycap="'+key.toUpperCase()+'"></button>').join('') +
+    KEYS.map(key=>'<button type="button" data-fish-key="'+key+'"></button>').join('') +
     '</div><p class="rg-feedback" role="status"></p>'
   box.querySelectorAll('button').forEach(b=>{b.onclick=()=>tap(b.dataset.fishKey)})
   document.body.appendChild(box)
@@ -91,9 +109,9 @@ function showCue(box) {
   box.dataset.key = game.key
   delete box.dataset.feedback
   box.querySelector('.rg-progress').textContent = (game.done + 1) + ' / ' + game.total
-  refreshKeycaps(box)
-  if (fingers()) for (const b of box.querySelectorAll('[data-fish-key]')) b.textContent = SHAPES[KEYS.indexOf(b.dataset.fishKey)]
-  const key = keyName(game.key.toUpperCase()), touch = fingers()
+  for (const b of box.querySelectorAll('[data-fish-key]'))
+    b.textContent = fingers() ? SHAPES[KEYS.indexOf(b.dataset.fishKey)] : keyName(b.dataset.fishKey.toUpperCase())
+  const key = game.shown = keyName(game.key.toUpperCase()), touch = fingers()
   box.classList.toggle('helping', helper)
   box.classList.toggle('mates', !!game.mate && !game.mine)
   box.querySelector('strong').textContent = game.mate ? tr('和{name}一起收线', { name: game.mate }) : tr('收线')
@@ -153,7 +171,7 @@ export function update(mine, haul, assist = false) {
     const deadline=now()+cue.left
     if (!game || game.id!==id || cue.turn>game.turn) {
       const first=!game || game.id!==id
-      game={...cue,id,deadline,pending:false}
+      game={...cue,id,deadline,pending:false,since:first?now():game.since}
       const box=buildUi()
       showCue(box)
       box.classList.add('show')
