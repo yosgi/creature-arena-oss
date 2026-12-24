@@ -811,6 +811,7 @@ export function drawViews(list, now = performance.now() / 1000) {
       // Round the camera to canvas pixels so terrain chunks meet without seams.
       const ox = Math.round(v.x * k), oy = Math.round(v.y * k), s = k * v.z
       const vw = Math.ceil(v.vw / v.z), vh = Math.ceil(v.vh / v.z)
+      let line = null // the line between two halves lies over both
       ctx.save()
       try {
         ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -849,8 +850,12 @@ export function drawViews(list, now = performance.now() / 1000) {
           }
           if (sharp) ctx.drawImage(off, ox, oy)
           else ctx.drawImage(off, ox, oy, vw * v.z * k, vh * v.z * k)
+          line = poly
         }
       } finally { ctx.restore() }
+      if (!line) return
+      ctx.setTransform(s, 0, 0, s, ox, oy)
+      world.seamOver(ctx, vw, vh)
     })
   } finally { onStage = false; ctx.restore() }
 }

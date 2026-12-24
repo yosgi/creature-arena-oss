@@ -6,6 +6,19 @@ import unittest
 from test_labels import node
 
 
+class Seam(unittest.TestCase):
+    def test_the_line_fades_with_the_distance_of_the_two_cameras(self):
+        got = node("""
+          const C=await import(url+'world/camera.js'), on=(a,b)=>[a-200,b-120]
+          const at=d=>C.seamShown(C.halves([[500,400],[500+d,400]],400,240,on))
+          const near=[]; for(let d=100;d<=320;d+=1) near.push(at(d))
+          const lines=[]; const g={save(){},restore(){},beginPath(){},moveTo(...p){lines.push(p)},lineTo(...p){lines.push(p)},stroke(){}}
+          C.drawSeam(g,400,240,1,0,0); const none=lines.length; C.drawSeam(g,400,240,1,0,1)
+          out([at(150),at(200),at(320),Math.max(...near.slice(1).map((v,i)=>Math.abs(v-near[i])))<.06,none,lines.every(p=>p[0]===200),
+            C.seamShown(C.halves([[500,400],[900,400]],400,240,()=>[0,0]))])""")
+        self.assertEqual([0, 0, 1, True, 0, True, 0], got)
+
+
 class TextBox(unittest.TestCase):
     def test_a_box_that_still_slides_in_is_placed_for_where_it_will_rest(self):
         got = node("""

@@ -54,7 +54,7 @@ import { layersOf, groundShadows } from './world/light_layers.js'
 import { lampsOutside } from './world/lamplight.js'
 import { watchFire, firesSeen } from './world/firelight.js'
 import { moodAt, blank } from './daylight.js'
-import { splitCamera, halfPlane, clipTo, halves } from './world/camera.js'
+import { splitCamera, halfPlane, clipTo, halves, seamShown, drawSeam } from './world/camera.js'
 import {
   frames, companions, smooth, escortLook, escortDrawn, trailCompanion
 } from './world/motion.js'
@@ -338,6 +338,9 @@ export function frame(t,list) {
   frameStart=performance.now()
   built=0
 }
+// The line between the halves, by whoever puts the second one on the screen, after that.
+const seam={shown:0,ux:1,uy:0}
+export const seamOver=(c,w,h)=>drawSeam(c,w,h,seam.ux,seam.uy,seam.shown)
 // Draws one camera; call frame first. c is scaled, with its origin at the camera's upper left; w x
 // h is the camera's size in world pixels. Without cam: a single seat, or couch play with two iframe
 // layers (uses couch from couchCamera). With cam: several cameras on one page, and couch is
@@ -353,6 +356,7 @@ export function frame(t,list) {
 // - target: the wild creature selected by this seat (default: field.js)
 // - controls: (view) => rectangles of the seats' buttons on this picture, in the world
 export function drawView(c,s,me,w,h,t,cam) {
+  seam.shown=0
   const {sprite,hero,oval,line,rect,rnd} = art
   const co=cam||couch, target=cam ? cam.target??null : hooks.target()
   // Draw the region this seat is in, or only a background until it is ready.
@@ -384,19 +388,19 @@ export function drawView(c,s,me,w,h,t,cam) {
   const fresh=s.players.map((p,i)=>!!placed[i] && placedIn[i]===p.region)
   const pos=s.players.map((p,i)=>fresh[i] ? placed[i] : rides[i]?[rides[i][0]+(rides[i][2]-rides[i][0])*rides[i][4],rides[i][1]+(rides[i][3]-rides[i][1])*rides[i][4]]:p.pos)
   const looks=pos.map((p,i)=>fresh[i] ? eyes[i] : p)
-  let cx=looks[me][0], cy=looks[me][1]+h*.02, cut=null, clip=null, apart=0
+  let cx=looks[me][0], cy=looks[me][1]+h*.02, cut=null, clip=null, apart=0, toward=null
   if(cam) {
     if(cam.center) [cx,cy]=cam.center
     else if(cam.split && pos[1-me]) {
       const P=cam.pts||looks, k=splitCamera(P[me],P[1-me],w,h)
       cx=k.cx; cy=k.cy; apart=k.apart
-      if(cam.clip===true) clip=halfPlane(w,h,-k.ux,-k.uy)
+      if(cam.clip===true) { clip=halfPlane(w,h,-k.ux,-k.uy); toward=k }
     }
     if(Array.isArray(cam.clip)) clip=cam.clip
   } else if(couch?.pts && !indoor){
     const k=splitCamera(couch.pts[me],couch.pts[1-me],w,h)
     cx=k.cx; cy=k.cy; apart=k.apart
-    if(couch.top)cut=k
+    if(couch.top)cut=toward=k
   }
   if(!indoor)[cx,cy]=bay.camera(s.scene.trip,me,cx,cy,t,!!(cut||clip))
   if(!indoor)[cx,cy]=north.camera(s.scene.trip,me,co?[me,1-me].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[me]],cx,cy,w,h,t)
@@ -410,6 +414,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const both=!!(cut||clip||cam?.split) && !!pos[1-me], P=cam?.pts||couch?.pts||looks
   // Each half of the screen has its own camera; together or apart: camera.js.
   const parts=both?halves(P,w,h,inside):null
+  if(toward) { seam.shown=seamShown(parts); seam.ux=toward.ux; seam.uy=toward.uy }
   let other=parts?.[1-me].at
   if(!indoor) {
     const [px,py]=inside(cx,cy)
@@ -886,9 +891,10 @@ export function drawView(c,s,me,w,h,t,cam) {
     rect(x,y,w,h,'#132b33')
   }
   c.restore()
-  if(clip && !cam.defer) c.restore()
+  if(clip && !cam.defer) { c.restore(); seamOver(c,w,h) }
   if(cut){
     c.restore()
+    seamOver(c,w,h)
     // The lower layer's (1P) buttons must stay visible: cut their positions out of this picture.
     const ratio=w/innerWidth
     for(const [u,v,bw,bh] of couch.holes||[])c.clearRect(u*ratio-1,v*ratio-1,bw*ratio+2,bh*ratio+2)

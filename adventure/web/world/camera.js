@@ -41,3 +41,29 @@ export function clipTo(c,poly) {
   c.closePath()
   c.clip()
 }
+// How visible the line between the halves is: it comes and goes as the two cameras part and meet.
+const PARTED = 40 // world pixels between them for the full line
+export function seamShown(parts) {
+  if (!parts?.[0].half) return 0
+  const [a, b] = parts, k = Math.min(1, Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) / PARTED)
+  return k * k * (3 - 2 * k)
+}
+// The line itself through the middle, across the direction (ux, uy) from one player to the other: a
+// thin golden thread, like the frames of the cards, between two dark edges.
+const THREAD = [[6, '#10262c', .22], [3, '#173238', .8], [1, '#ffe5a5', .62]]
+export function drawSeam(c, w, h, ux, uy, shown) {
+  if (!shown) return
+  const far = Math.hypot(w, h) / 2 + 4
+  c.save()
+  c.lineCap = 'butt'
+  for (const [wide, color, alpha] of THREAD) {
+    c.globalAlpha = alpha * shown
+    c.strokeStyle = color
+    c.lineWidth = wide
+    c.beginPath()
+    c.moveTo(w / 2 - uy * far, h / 2 + ux * far)
+    c.lineTo(w / 2 + uy * far, h / 2 - ux * far)
+    c.stroke()
+  }
+  c.restore()
+}
