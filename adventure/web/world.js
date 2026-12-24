@@ -20,7 +20,7 @@ import * as school from './school.js'
 import * as bay from './bay.js'
 import * as mounts from './mounts.js'
 import * as valley from './valley.js'
-import { watchCast, speakerMarks } from './talk.js'
+import { watchCast, speakerMarks, speakersSeen } from './talk.js'
 import * as gyms from './gyms.js'
 import * as bond from './world/bond.js'
 import * as egg from './world/eggs.js'
@@ -355,6 +355,7 @@ export const seamOver=(c,w,h)=>drawSeam(c,w,h,seam.ux,seam.uy,seam.shown)
 //   couchCamera
 // - target: the wild creature selected by this seat (default: field.js)
 // - controls: (view) => rectangles of the seats' buttons on this picture, in the world
+// - talkBoxes: the same for the dialogue boxes
 export function drawView(c,s,me,w,h,t,cam) {
   seam.shown=0
   const {sprite,hero,oval,line,rect,rnd} = art
@@ -415,17 +416,33 @@ export function drawView(c,s,me,w,h,t,cam) {
   // Each half of the screen has its own camera; together or apart: camera.js.
   const parts=both?halves(P,w,h,inside):null
   if(toward) { seam.shown=seamShown(parts); seam.ux=toward.ux; seam.uy=toward.uy }
-  let other=parts?.[1-me].at
+  let other=parts?.[1-me].at, low=0
+  const talks=(co?.talks||[hooks.talk?.()]).filter(Boolean)
+  // For a dialogue the camera also makes room for the friend beside this player and for whoever
+  // speaks. The two layers of the older couch picture each know only their own box.
+  const talkIn=ats=>{
+    const boxes=!talks.length || !cam && couch?.pts ? [] : cam ? cam.talkBoxes?.({x:0,y:0,w,h})||[] : hooks.edgeRoom({x:0,y:0,w,h})?.talk||[]
+    if(!boxes.length) return null
+    // In the view of the first camera that shows them, so that both halves of a picture agree.
+    const on=([a,b])=>ats.map(([u,v])=>[a-u,b-v]).find(([u,v])=>u>0 && u<w && v>0 && v<h+44)
+    const people=both ? pos.map((p,i)=>[p[0]-ats[i][0],p[1]-ats[i][1]]) : pos.filter((_,i)=>s.players[i]?.region===region).map(on).filter(Boolean)
+    return {boxes,people,speaker:speakersSeen(talks).map(on).find(Boolean)}
+  }
   if(!indoor) {
     const [px,py]=inside(cx,cy)
     // Both halves look at the same two places on the screen and move alike.
     const seen=(both?[0,1]:[me]).map(i=>{ const [u,v]=both?parts[i].at:[px,py]; return [pos[i][0]-u,pos[i][1]-v] })
-    const [mx,my]=shift(both?'both':me,t,w,h,seen,controls({x:0,y:0,w,h}))
-    cx=px+w/2-mx; cy=py+h/2-my
+    const [mx,my]=shift(both?'both':me,t,w,h,seen,controls({x:0,y:0,w,h}),talkIn(both?parts.map(p=>p.at):[[px,py]]))
+    cx=px+w/2-mx; cy=py+h/2-my; low=Math.max(0,-my)
     if(both) other=[other[0]-mx,other[1]-my]
   }
   const corner=(u,v)=>[indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(u,0,width-w)),
-    indoor && (height<=240 || height<=h)?snap((height-h)/2):snap(clamp(v,0,height-h))]
+    indoor && (height<=240 || height<=h)?snap((height-h)/2+low):snap(clamp(v,0,height-h+low))]
+  if(indoor) {
+    const ats=both?parts.map(p=>corner(...p.at)):[corner(cx-w/2,cy-h/2)]
+    low=Math.max(0,-shift('room'+(both?'':me),t,w,h,[],[],talkIn(ats))[1])
+    cy+=low
+  }
   const [x,y]=corner(cx-w/2,cy-h/2), half=parts?.[me].half
   view=R.view=views[me]={x,y,w,h}
   const hints=[null,null], behind=[]
@@ -621,7 +638,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor)swimmers.draw(art,c,index.swimmers,s.scene.trip?.swim,view,t,ids,rim)
   // Rooms have investigation spots too. While someone speaks, note where people at story spots are
   // drawn, to put the exclamation mark on the speaker at the end (talk.js).
-  const talks=(co?.talks||[hooks.talk?.()]).filter(Boolean), cast=talks.length?watchCast(art,talks):null
+  const cast=talks.length?watchCast(art,talks):null
   // A player or resident who has just started speaking hops twice.
   const talkHop=test=>Math.max(0,...talks.filter(test).map(o=>speakerHop(o.since)))
   school.draw(cast?.art||art,c,objects,s,me,view,pos,t,ids,indoor,!indoor && !!(cam?cam.split:couch?.pts))
@@ -884,6 +901,11 @@ export function drawView(c,s,me,w,h,t,cam) {
     edgeArrow(c,view,a,b,'#8fe6ff',(p.name||tr('队友'))+' '+meters+'m',t,big,room)
   })
   if(!indoor)asideMist(c,me,view,t)
+  // Raised for a dialogue at the lower edge of a map, the picture ends in the dark behind the box.
+  if(!indoor && low && y+h>height+.5) {
+    for(let n=0;n<6;n++) rect(x,height-4*n-4,w,4,'rgba(18,38,49,'+(.9-n*.15).toFixed(2)+')')
+    rect(x,height,w,y+h-height,'#122631')
+  }
   // Both players share the view of a small room: whoever enters second causes no second fade.
   const arrived=together ? Math.min(...[me,1-me].map(i=>arrivals.get(i) ?? Infinity)) : arrivals.get(me) ?? arrivalAt
   if(t-arrived<.32) {

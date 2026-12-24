@@ -2,6 +2,7 @@ import { tr, translatePage } from './i18n.js'
 import { BUTTONS, gamepads, inputState, readPad, sample } from './pad.js'
 import { createAudio, musicPlayer } from './audio.js'
 import { createTalk, partnerMove, sharedStage } from './talk.js'
+import { boxPlace } from './world/box_place.js'
 import { createTownBox, samePlay } from './town_shared.js'
 import { createWarmup, pairWarmup } from './warmup.js'
 import { createCouchCamera } from './photo/couch_camera.js'
@@ -436,6 +437,7 @@ function sharedLayout(a, b, one, two, now) {
 
 // Both players in the same conversation: merge it (talk.js). Turning a page moves both; after a
 // choice, partnerMove decides whether the other follows.
+const sharedBox = boxPlace(() => { const el = document.getElementById('sharedTalk'); return el?.hidden ? null : el })
 const talkBox = createTalk(i => api(0)?.talkPress(i), () => [api(0), api(1)])
 function shareTalk(a, b, one, two) {
   if (!a || !b) {
@@ -638,15 +640,21 @@ function coreFrame(apis, ss, merged, shared, tags) {
   const buttonsOf = (list, width) => view => list.flatMap(x => x && guard(() => x.hud()) || [])
     .filter(r => !r[4]) // the text box makes way itself (field/toast_place.js)
     .map(([l, t, w, h]) => [view.x + l * view.w / width, view.y + t * view.w / width, view.x + (l + w) * view.w / width, view.y + (t + h) * view.w / width])
+  // The dialogue boxes on it, for the camera: the one for both, or each page's own.
+  const boxesOf = (list, left, width) => view => {
+    const k = view.w / width, both = sharedBox()
+    const rects = both.length ? both.map(([l, t, r, b]) => [l - left, t, r - left, b]) : list.flatMap(x => x && guard(() => x.talkBox()) || [])
+    return rects.map(([l, t, r, b]) => [view.x + l * k, view.y + t * k, view.x + r * k, view.y + b * k])
+  }
   const seats = draw.map((s, i) => {
     if (!s) return null
     const cam = { tags, target: s.target ?? null,
       prompts: merged ? both('act', '') : { [s.me]: s.act || '' },
       focus: merged ? both('focus', null) : { [s.me]: s.focus || null },
       talks: merged ? [ss[0].talk, ss[1].talk] : [s.talk] }
-    if (merged) return { ss: s, cam: { ...cam, controls: buttonsOf(apis, innerWidth), split: true, clip: i === 1 }, shared: i === 1 && hostCore.indoorShared(s) }
+    if (merged) return { ss: s, cam: { ...cam, controls: buttonsOf(apis, innerWidth), talkBoxes: boxesOf(apis, 0, innerWidth), split: true, clip: i === 1 }, shared: i === 1 && hostCore.indoorShared(s) }
     const r = frames[i].getBoundingClientRect()
-    return { ss: s, rect: [r.left, r.top, r.width, r.height], cam: { ...cam, controls: buttonsOf([apis[i]], r.width) } }
+    return { ss: s, rect: [r.left, r.top, r.width, r.height], cam: { ...cam, controls: buttonsOf([apis[i]], r.width), talkBoxes: boxesOf([apis[i]], r.left, r.width) } }
   })
   // Keep the region during battles and result screens, so returning does not re-enter with a blank
   // frame and a fade. Lobby, partner choice and disconnects release it.

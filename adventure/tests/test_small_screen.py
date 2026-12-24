@@ -6,6 +6,31 @@ import unittest
 from test_labels import node
 
 
+class TalkCamera(unittest.TestCase):
+    BOX = '[[60,190,384,250]]'
+
+    def test_trainers_and_speaker_stand_above_the_box(self):
+        got = node("""
+          const box=%s, feet=[[200,180],[224,215]]
+          const up=F.lift(feet,null,box), both=F.lift(feet,[210,230],box)
+          out([F.lift([[200,120]],null,box),F.lift([[20,215]],null,box),215+8-up<190,230+8-both<190,F.lift(feet,null,[])])""" % self.BOX)
+        self.assertEqual([0, 0, True, True, 0], got)
+
+    def test_nobody_leaves_the_picture_for_the_sake_of_the_speaker(self):
+        got = node("""
+          const up=F.lift([[200,60],[224,215]],[210,250],[[60,190,384,260]]); out([up,60-44-up>=0])""")
+        self.assertTrue(got[1], got)
+
+    def test_the_picture_does_not_nod_with_every_line_and_comes_back_after_the_talk(self):
+        got = node("""
+          const go=(t,boxes)=>F.shift('n',t,444,260,[[222,200]],[],{people:[[222,200]],speaker:null,boxes})[1], at=[]
+          for(let n=0;n<=40;n++) at.push(go(n*.05,[[60,n%%10<5?180:196,384,250]]))
+          const held=at.slice(12), gap=[go(2.1,[]),go(2.2,[]),go(2.3,[[60,190,384,250]])]
+          let last; for(let n=0;n<=40;n++) last=go(2.4+n*.05,[])
+          out([at[0]>-9,Math.max(...held)-Math.min(...held),gap.every(v=>v===held.at(-1)),held.at(-1)<-10,Math.abs(last)])""".replace('%%', '%'))
+        self.assertEqual([True, 0, True, True, 0], got)
+
+
 class Seam(unittest.TestCase):
     def test_the_line_fades_with_the_distance_of_the_two_cameras(self):
         got = node("""

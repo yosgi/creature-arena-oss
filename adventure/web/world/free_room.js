@@ -1,5 +1,6 @@
-// The camera puts the people into the part of the screen that the buttons and cards of the page leave
-// free (tests/test_labels.py). Pixels of the world, measured from the upper left of the view.
+// The camera puts the people into the part of the screen that the buttons, the cards and the dialogue
+// box of the page leave free (tests/test_labels.py, tests/test_small_screen.py). Pixels of the world,
+// measured from the upper left of the view.
 const NEAR = { left: 40, right: 40, up: 78, down: 14 } // room around somebody for the things beside them
 const BODY = { left: 14, right: 14, up: 44, down: 8 }
 const SECONDS = .45, GAP = 4
@@ -27,9 +28,35 @@ export function wanted(w, h, people, rects) {
   if (!people.length || !upper.length) return [0, 0]
   return out(around(people, NEAR), upper, w, h, h * .17) || out(around(people, BODY), upper, w, h, h * .34) || [0, 0]
 }
+// How far the picture goes up for the box of a dialogue, so that everybody who listens stays visible
+// above it, and whoever speaks as well where there is room for all.
+export function lift(people, speaker, boxes) {
+  const need = p => Math.max(0, ...boxes.filter(b => p[0] + BODY.right > b[0] && p[0] - BODY.left < b[2] && p[1] - BODY.up < b[3]).map(b => p[1] + BODY.down + GAP - b[1]))
+  const room = p => Math.max(0, p[1] - BODY.up)
+  const far = list => Math.min(Math.max(...list.map(need)), ...list.map(room))
+  if (!people.length || !boxes.length) return 0
+  return Math.max(0, far(people), speaker ? far([...people, speaker]) : 0)
+}
+// The box as it is taken into account: the highest it has been in this talk, or the picture would
+// nod with every longer or shorter line, and for a moment longer, until the next one opens.
+const STAY = .35
+function heldBoxes(s, t, boxes) {
+  if (boxes.length) {
+    const old = s.boxes?.length === boxes.length ? s.boxes : boxes
+    s.boxes = boxes.map((b, i) => [b[0], Math.min(b[1], old[i][1]), b[2], b[3]])
+    s.boxed = t
+  } else if (!(t >= s.boxed && t - s.boxed < STAY)) s.boxes = null
+  return s.boxes || []
+}
 // The eased value of a view. Both halves of one picture share a slot, so they never tear.
-export function shift(slot, t, w, h, people, rects) {
+// talk: { people, speaker, boxes }, everybody and the boxes in the view, for `lift`.
+export function shift(slot, t, w, h, people, rects, talk = null) {
   const s = slots[slot] ||= { t, now: [0, 0], from: [0, 0], to: [0, 0] }, to = wanted(w, h, people, rects)
+  const boxes = heldBoxes(s, t, talk?.boxes || [])
+  if (boxes.length) {
+    const moved = p => p && [p[0] + to[0], p[1] + to[1]]
+    to[1] -= lift((talk?.people || people).map(moved), moved(talk?.speaker), boxes)
+  }
   if (t < s.t || t - s.t > 8) s.t = t - 1 // after a longer pause, at once
   if (Math.hypot(to[0] - s.to[0], to[1] - s.to[1]) > 3) Object.assign(s, { from: s.now, to, t })
   const k = Math.max(0, Math.min(1, (t - s.t) / SECONDS)), e = k * k * (3 - 2 * k)
