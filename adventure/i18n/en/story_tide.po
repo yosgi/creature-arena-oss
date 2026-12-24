@@ -187,6 +187,11 @@ msgstr "I'm off on a long journey anyway. If I meet him on the way, you'll be th
 msgid "电龙终于转过头，看向你，轻轻叫了一声。"
 msgstr "At last Ampharos turns its head, looks at you and gives a soft call."
 
+#. said by 旁白
+#: server/stories/tide.py
+msgid "海音说，它在等它的训练家。那个人一周前出的海，到现在还没回来。"
+msgstr "Coraline says it is waiting for its trainer. He went out to sea a week ago and hasn't come back yet."
+
 #. said by B
 #: server/stories/tide.py
 msgid "吃了吃了！你看，它在嚼！"
@@ -335,6 +340,11 @@ msgstr "First badge done! Beyond Windmill Meadow is the ranch, and there's a gym
 #: server/stories/tide.py
 msgid "听说还有现挤的牛奶。走走走！"
 msgstr "They have fresh milk as well, I hear. Let's go, let's go!"
+
+#. said by 乔叔
+#: server/stories/tide.py
+msgid "你们俩有一个答应帮我跑一趟了。灯塔下面那只电龙，好几天没正经吃东西了，愁得我也吃不下。"
+msgstr "One of you two has already agreed to run an errand for me. That Ampharos below the lighthouse hasn't eaten properly for days, and I'm so worried I can't eat either."
 
 #: server/stories/tide.py
 msgid "主角 A"

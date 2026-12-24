@@ -724,6 +724,82 @@ class TideStoryTest(unittest.TestCase):
                             (dragon_photo.LEAD_KEPT, dragon_photo.LEAD_KEPT_ALONE)):
             self.assertEqual(len(both), len(alone), 'web/tide.js turns its head at one of these lines')
 
+    def words(self, i, key):
+        self.f.tide_open(i, key)
+        return str(self.f.tide_point(i, key, self.f.panel[i][1])['text'])
+
+    def apart(self, **state):
+        """Both at Ampharos in turn: 2P is at the other end of the town."""
+        f = self.setup_game()
+        f.now += 5
+        f.panel = [None, None]
+        f.tide_story.update(state)
+        f.players[0].update(region=TOWN, pos=center(21, 38), moving=False)
+        f.players[1].update(region=TOWN, pos=center(50, 24), moving=False)
+        return f
+
+    def test_what_matters_is_told_to_whoever_has_not_heard_it(self):
+        from stories.tide import CLUE
+        f = self.apart()
+        self.words(0, 'tide_quest')
+        f.tide_resolve(0, 'tide_quest', 'accept')
+        f.panel = [None, None]
+        self.assertNotIn('好几天没正经吃东西', self.words(0, 'tide_quest'))
+        self.assertIn('好几天没正经吃东西', self.words(1, 'tide_quest'))
+        self.assertIn('面包房在镇子东边', self.words(1, 'tide_quest'))
+        f.tide_story['met'] = True
+        f.tide_story['told']['meet'] = [True, False]
+        self.assertNotIn('馆主海音', self.words(0, 'lamplight'))
+        self.assertIn('馆主海音', self.words(1, 'lamplight'))
+        f.panel = [None, None]
+        f.tide_reveal(0)
+        for state in ({}, dict(choice=['give', 'give'])):
+            f.tide_story.update(state)
+            # Only opened, the clue is not heard by anybody yet; at the last page it is, by the reader.
+            f.tide_story['told']['reveal'] = [False, False]
+            self.assertIn(CLUE[1], self.words(0, 'lamplight'))
+            f.panel[0] = None
+            f.tide_resolve(0, 'tide_reveal', 'continue')
+            self.assertNotIn(CLUE[1], self.words(0, 'lamplight'))
+            self.assertIn(CLUE[1], self.words(1, 'lamplight'))
+            # Side by side it is said again, for the one who has missed it.
+            at, f.players[1]['pos'] = f.players[1]['pos'], center(23, 38)
+            self.assertIn(CLUE[1], self.words(0, 'lamplight'))
+            f.players[1]['pos'] = at
+
+    def test_whoever_reads_along_has_heard_it_too(self):
+        for leaves in (False, True):
+            f = self.apart(accepted=True)
+            f.players[1]['pos'] = center(23, 38)
+            f.act(0, 'site', 'lamplight')
+            f.tick_dialogue()
+            self.assertEqual(0, f.listen[1])
+            if leaves:
+                f.dialogue_act(1, 'dismiss', None)
+            f.resolve(0, [f.panel[0][1], 'meet_dragon'])
+            self.assertEqual([True, not leaves], f.tide_story['told']['meet'])
+            # Both take part in what follows although the friend's page was still open.
+            self.assertEqual([0, 1], f.tide_scene['seats'])
+
+    def test_the_paper_is_explained_until_both_know_it(self):
+        f = self.apart(accepted=True, met=True, heard=True, choice=['give', 'give'], asked=0)
+        self.assertIn('出远门的人', self.words(1, 'tide_letter'))
+        f.tide_story['told']['letter'] = [True, False]
+        self.assertIn('出远门的人', self.words(1, 'tide_letter'))
+        f.tide_story['told']['letter'] = [True, True]
+        self.assertNotIn('出远门的人', self.words(1, 'tide_letter'))
+
+    def test_what_each_has_heard_is_saved_and_old_saves_hear_nothing_twice(self):
+        f = self.apart(accepted=True, met=True, heard=True)
+        f.tide_story['told'].update(meet=[True, True], reveal=[True, False])
+        again = self.setup_game()
+        kept = f.tide_state()
+        again.load_tide_story(kept)
+        self.assertEqual(f.tide_story['told'], again.tide_story['told'])
+        for bad in (None, 5, {'reveal': 'x'}):
+            again.load_tide_story(dict(kept, told=bad))
+            self.assertEqual(dict(quest=[True]*2, meet=[True]*2, reveal=[True]*2, letter=[False]*2), again.tide_story['told'])
+
     def test_uncle_qiao_offers_a_seat_only_at_home(self):
         from stories import tide_people
         f = self.setup_game()
