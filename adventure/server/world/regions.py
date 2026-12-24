@@ -11,6 +11,7 @@ from i18n import say
 from world import seas
 from world.furniture import FURNITURE, interior  # noqa: F401
 from world.looks import link_bend, zone_grid, zone_look  # noqa: F401
+from world.rooms import COUNTER, KEEPER
 from world.terrain import (  # noqa: F401
     FENCES, VILLAGE_PIER, VILLAGE_RACKS, VILLAGE_WELL, landscape)
 from world.zones import (  # noqa: F401
@@ -55,6 +56,16 @@ SITES[RED_ROCK][:] = [q for q in SITES[RED_ROCK]
 # seas.py).
 seas.carve(MAPS, REGION_INDEX)
 MAPS.extend(interior(i) for i in range(len(ROOMS)))
+
+
+def counter_cell(z):
+    """Where one stands to buy in this shop."""
+    return tuple(MAPS[z].get('room', {}).get('counter', COUNTER))
+
+
+def keeper_cell(z):
+    """Where whoever serves in this shop stands."""
+    return tuple(MAPS[z].get('room', {}).get('keeper', KEEPER))
 
 
 def clear(pos, z=TOWN, blocked=()):

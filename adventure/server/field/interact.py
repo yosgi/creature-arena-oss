@@ -8,7 +8,8 @@ from field.together import WAITING_KINDS
 from i18n import say
 from stories.registry import hooks
 from world.regions import (FURNITURE, GATES, HEIGHT, MAPS, OUTDOORS, REGION_IDS, ROOMS, TILE, WIDTH,
-                           ZONES, Z, center, clear, neighbours, route, visible)
+                           ZONES, Z, center, clear, counter_cell, neighbours, route,
+                           visible)
 
 # Evidence in two halves, one for each trainer, by room id.
 CLUE_HALVES = {
@@ -57,7 +58,7 @@ class Interactions:
             dest = center(x, y+1)
             target = ('inspect', z)
         elif value == 'counter' and z-OUTDOORS in GOODS:
-            dest = center(5, 3)
+            dest = center(*counter_cell(z))
             target = ('counter', z-OUTDOORS)
         elif isinstance(value, dict) and type(value.get('talk')) is int:
             n = value['talk']
@@ -66,7 +67,9 @@ class Interactions:
             r, x, y = self.life.post(n)
             if r != z:
                 return
-            choices = [center(*pt) for pt in neighbours(x, y) if clear(center(*pt), z, walls)]
+            # Someone behind a counter is spoken to across it.
+            choices = ([center(*self.life.desk(n))] if self.life.serving(n) else
+                       [center(*pt) for pt in neighbours(x, y) if clear(center(*pt), z, walls)])
             dest = min(choices, key=lambda pt: math.dist(p['pos'], pt))
             target = ('talk', n)
         elif isinstance(value, dict) and type(value.get('prop')) is int:
@@ -77,7 +80,7 @@ class Interactions:
             choices = [center(*pt) for a in range(x, x+w) for b in range(y, y+h)
                        for pt in neighbours(a, b) if clear(center(*pt), z, walls)]
             dest = min(choices, key=lambda pt: math.dist(p['pos'], pt))
-            target = ('prop', name+' · '+note)
+            target = ('prop', (n, name+' · '+note))
         elif value == 'pier' and z in PIERS:
             x, y = PIERS[z]
             dest = center(x, y-1)
@@ -156,13 +159,16 @@ class Interactions:
         if kind in ('talk', 'counter'):
             if kind == 'talk' and self.life.post(obj)[0] != p['region']:
                 return self.notice(i, '已经换地方了。')
-            # Self-service counters face north. The harbour ones have no resident in the room, so
-            # the position cannot come from a resident number.
-            _, x, y = (obj+OUTDOORS, 5, 3) if kind == 'counter' else self.life.post(obj)
+            # Counters face north. The harbour ones have no resident in the room, so the position
+            # cannot come from a resident number.
+            _, x, y = (obj+OUTDOORS, *self.life.desk(obj)) if kind == 'counter' else self.life.post(obj)
             p['face'] = 4 if kind == 'counter' else direction(x*TILE+12-dest[0], y*TILE+12-dest[1])
             return self.life.speak(self, i, obj, kind == 'counter')
         if kind == 'prop':
-            return self.share(i, obj)
+            n, text = obj
+            if 'room' in MAPS[p['region']]:
+                self.life.touch(p['region'], n, self.now)
+            return self.share(i, text)
         if kind == 'inspect':
             self.find(i, obj)
             p['face'] = 4

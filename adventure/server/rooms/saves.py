@@ -20,6 +20,7 @@ from i18n.catalog import recall
 from rooms.session import Adventure
 from stories import registry
 from stories.valley import VALLEY, inside as in_village
+from world.rooms import ROOMS as OWN_ROOMS
 from world.regions import (outside, REGION_IDS, Z, OUTDOORS, TOWN, HOME, GATES, ZONES, GYM_ROOMS,
                            MAPS, PASSABLE, center, clear, region_id, region_index)
 
@@ -209,7 +210,7 @@ def checkpoint(r):
 
 # Field.gym_restore places players in the three rebuilt gyms (those with a plan).
 EXPANDED_GYMS = {Z(r) for r, gym in GYM_ROOMS.items() if 'plan' not in gym}
-REMODELED_REGIONS = {TOWN, *(Z(r) for r in ('fog_harbor', 'clock_district', 'maple_bridge', 'ranch',
+REMODELED_REGIONS = {TOWN, *(Z(r) for r in OWN_ROOMS), *(Z(r) for r in ('fog_harbor', 'clock_district', 'maple_bridge', 'ranch',
                                             'wind_stones', 'deepwood', 'thunder_gorge',
                                             'mist_pines', 'shipwreck_bay', 'north_wind',
                                             'maple_wood', 'room.homing_tent',
