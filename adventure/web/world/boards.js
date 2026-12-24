@@ -30,6 +30,7 @@ export function heading(g,cols,rows) {
 }
 // Where a road's signpost stands: on the verge, beside the three cells people walk on.
 export function postOf(g,way) {
+  if(g.post) return g.post  // world/zones.py POSTS
   const x=g.x*T+12, y=g.y*T+12
   if(g.ferry) return [x-30,y+4]  // the boat lies on the other side
   return way===1 ? [x-14,y-25] : way===3 ? [x+14,y-25] : [x+(g.x>40?-31:31),y+(way===0?14:4)]

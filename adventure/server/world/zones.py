@@ -444,6 +444,9 @@ def neighbours(x, y):
 # Gates drawn as a jetty with a boat.
 FERRIES = {'潮汐渡口', '湖上渡船'}  # i18n: skip
 
+# Where the signpost of a road stands, in world pixels, when its usual place is behind something.
+POSTS = {(Z('windmill_meadow'), Z('ranch')): (58*TILE+18, 25*TILE+21)}  # north of the road runs a wall
+
 
 def gates():
     result = [[] for _ in NAMES]
@@ -453,6 +456,8 @@ def gates():
         for source, dest, (x, y), landing in [(a, b, *ends), (b, a, *ends[::-1])]:
             result[source].append(dict(x=x, y=y, to=dest, landing=landing, name=name, kind='gate',
                                        ferry=name in FERRIES))
+            if (source, dest) in POSTS:
+                result[source][-1]['post'] = POSTS[source, dest]
     for i, (z, x, y, kind, name, *_) in enumerate(ROOMS):
         rid = REGION_IDS[OUTDOORS+i]
         plan = (GYM_ROOMS | PLANS | HALLS | OWN_ROOMS).get(rid, {})
