@@ -135,7 +135,7 @@ GOES_ON = {
     'axis', 'move', 'approach', 'sneak', 'meet',  # walking, and walking away
     'lead', 'team',  # another partner in front, chosen on purpose, ends an egg
     'warp', 'fly', 'shortcut',  # leaving on purpose; Together.leaving asks for the friend
-    'egg', 'resolve', 'dismiss', 'pledge', 'bye', 'ok',  # inside a scene or a talk
+    'egg', 'resolve', 'dismiss', 'pledge', 'heard', 'bye', 'ok',  # inside a scene or a talk
     'fish', 'reel',  # the line is out already: pulling up, and the keys while reeling in
     'skill', 'use', 'gym', 'gymReady',  # no talk, no battle in the middle of a scene
 }

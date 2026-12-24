@@ -23,6 +23,12 @@ class Panels:
 
     def actions(self, i):
         """The panel in front of this trainer: text and buttons."""
+        self.telling = False
+        point = self.panel_now(i)
+        # The client reports the last page of a long talk (heard_out in dialogue.py).
+        return dict(point, long=True) if self.telling else point
+
+    def panel_now(self, i):
         key, ticket = self.panel[i]
         if key == WORD:
             return self.word_panel(i, ticket)
