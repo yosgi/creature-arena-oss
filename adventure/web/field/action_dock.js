@@ -9,7 +9,7 @@ import { storyActive } from './dialogue.js'
 import { arriving } from './arriving.js'
 import { formName } from './creature_card.js'
 import { $, send, DIFFICULTY_LABEL } from './context.js'
-import { target, inReach, facingTarget, interactPick, deskNear } from './nearby.js'
+import { target, inReach, facingTarget, interactPick, deskNear, busyHands } from './nearby.js'
 
 // actions.decide chooses primary and secondary action among interaction target, wild creature,
 // friend and counter; this places their buttons at the lower right. The button ids (#inspectPlace,
@@ -45,7 +45,7 @@ function setLabel(el,icon,verb,detail) {
 }
 export function layoutActions(s,me,x,y,dist,down,empty) {
   const a=s.scene, peer=s.players[1-me]
-  const fishing=!!a.lines[me], full=!!a.trip?.hands
+  const fishing=!!a.lines[me], full=!!a.trip?.hands||busyHands(a.play,me)
   const r=full?{primary:null,chip:null}:actions.decide({
     fishing,
     // Compared with wild creatures only people and signs count as talking (24 px nearer); story

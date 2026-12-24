@@ -201,6 +201,10 @@ class MapPlay:
         if do == 'seat':
             return self.play_sit(i, s)
         self.players[i]['face'] = s.get('face', 4)
+        if s.get('still') and (words := self.play_hour(s)):
+            # Nothing to do at this hour: only words, no hands and nothing that starts to move.
+            self.rung[key] = self.rung.get(key, -1) + 1
+            return self.share(i, words[self.rung[key] % len(words)])
         self.play_at[key] = self.now
         if 'work' in s or 'eye' in s:
             # Each takes the nearer side, unless the other one is there; with `first` the first one
@@ -321,7 +325,11 @@ class MapPlay:
 
 
 def hush(f, i):
-    """For the first moments a thing does what it does, and people look at it."""
+    """For the first moments a thing does what it does, and people look at it; whoever has their
+    hands on it is busy until it is done."""
+    p = f.players[i]
+    if any(n == i for s in HERE.get(p['region'], ()) if 'work' in s for n, *_ in f.play_busy(s)):
+        return True
     return any(f.now-at < SHOW and f.play_near(i, key) for key, at in f.play_at.items())
 
 
