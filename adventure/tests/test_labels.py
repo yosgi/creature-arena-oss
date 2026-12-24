@@ -68,8 +68,6 @@ class Labels(unittest.TestCase):
           const said=L.placeHints(c,[{text:'F 对话\\n面团',x:190,y:172,up:0,tag:true,id:1},{text:'K 买东西\\n柜台',x:214,y:172,up:0,tag:true,id:2}],9)
           out(L.taken().slice(-2).map(box=>hit(box,keeper[0])))""")
         self.assertEqual([False, False], got)
-        source = (Path(__file__).parents[1]/'web'/'world.js').read_text()
-        self.assertIn('if(keeper)labels.person(keeper[3]*24+12,keeper[4]*24+12)', source)
 
     def test_two_things_with_one_name_keep_their_own_hints(self):
         got = node("""

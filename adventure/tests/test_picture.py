@@ -137,6 +137,19 @@ class Night(unittest.TestCase):
         # Pale copies are made at night; by day nobody asks for them.
         self.assertEqual([0, True], got)
 
+    def test_a_hint_leaves_the_faces_of_a_shop_free(self):
+        """People who stand in a room, who serves there, and both at a change of shift, when they
+        walk: a face counts fully. Whoever strolls past a hint does not chase it away."""
+        got = draw(game('room.bakery', ((8, 7), (9, 7))), PAINTED+"""
+          const at=D.at, [i,j]=[10,5], [x,y]=[i*24+12,j*24+12]
+          const faces=(people,more)=>{for(const v of D.view)Object.assign(v.scene,{people,keeper:null,leaving:null,gait:null},more)
+            couch([at,[at[0]+24,at[1]]],{},1)
+            return W.takenNow().rects.some(r=>r[4]===3&&r[0]<=x-9&&r[2]>=x+9&&r[1]<=y-20&&r[3]>=y-13)}
+          const who=[3,'麦子',3,i,j,0,'plain'], staff=['面团',1,'plain',i,j,'早']
+          out([faces([[...who,false]]),faces([[...who,true]]),faces([],{keeper:staff}),faces([],{leaving:staff}),
+            faces([[...who,true]],{gait:[0,true,true]}),faces([])])""", lambda data: data.update(at=list(center(8, 7))))
+        self.assertEqual([True, False, True, True, True, False], got)
+
 
 class Unknown(unittest.TestCase):
     """The server may be newer than an open page: whatever it names, the rest is still drawn."""

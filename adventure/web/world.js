@@ -806,12 +806,13 @@ export function drawView(c,s,me,w,h,t,cam) {
   objects.push([-2,()=>drawFocus(c,s,me,pos,t,R,co,target,true)])
   const big=document.documentElement.classList.contains('big-text')
   // Behind a counter or at home people stand still and are talked to: their faces count like a trainer's.
+  // So do both at a change of shift (scene.gait, life.keeper_view), when one walks to the other's place.
+  const faces=[s.scene.keeper,s.scene.leaving].filter(q=>indoor && q)
   for(const q of s.scene.people||[]) {
-    const u=q[3]*24+12, v=q[4]*24+12
-    if(indoor && !q[7]) labels.person(u,v).forEach(labels.keepFree)
-    else labels.keepFree(labels.resident(u,v))
+    if(indoor && (!q[7] || s.scene.gait?.[2])) faces.push(q)
+    else labels.keepFree(labels.resident(q[3]*24+12,q[4]*24+12))
   }
-  if(keeper)labels.person(keeper[3]*24+12,keeper[4]*24+12).forEach(labels.keepFree)
+  for(const q of faces)labels.person(q[3]*24+12,q[4]*24+12).forEach(labels.keepFree)
   const talk={me,pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big,names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),lift:s.players.map((p,i)=>mounts.lift(p,i))}
   hints.forEach((q,i)=>{ if(q)q.crowds=bond.crowding(c,s,talk,i) })
   const said=labels.placeHints(c,hints,big?12:9)
