@@ -20,6 +20,7 @@ import * as townUi from './town_games.js'
 import { fieldSfx } from './story_music.js'
 import { createTitles } from './titles.js'
 import * as bay from './bay.js'
+import { sounds as tideSounds } from './tide.js'
 import * as mounts from './mounts.js'
 import {
   $, clamp, send, beep, toast, bindPage, state, seat, setState, title
@@ -327,7 +328,8 @@ export function update(s,me) {
   // Shipwreck Bay: beam, collapsing houses and cries sound by the server clock, softer with
   // distance from the village. Cutscenes hide the buttons.
   bay.sounds(a.trip?.bay,performance.now()/1000,me,clamp(1-(Math.hypot(x-1220,y-840)-260)/700,0,1),(cue,volume)=>beep(cue,0,0,{volume}))
-  $('ui').classList.toggle('in-scene',!!a.trip?.bay?.scene?.seats.includes(me))
+  tideSounds(a.trip?.tide,performance.now()/1000,me,beep)
+  $('ui').classList.toggle('in-scene',!!(a.trip?.bay?.scene||a.trip?.tide?.scene)?.seats.includes(me))
   if(a.trip)tripUpdate(a.trip)
   school.sfx(a.trip?.school,beep)
   gymGreeting(a.gymGreeting)

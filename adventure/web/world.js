@@ -751,7 +751,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(bayNow)bay.overlay(art,c,bayNow,view,pos.map((p,i)=>s.players[i].region===region ? p : null),me,t)
   if(s.scene.trip?.lampNorth)bay.northLight(art,c,map.buildings,s.scene.minutes,t)
   bay.bars(art,bayNow,view,me)
-  tide.above(art,c,view,s.scene.people,{haiyin:s.scene.trip?.spots?.filter(q=>q.id==='tide').map(q=>[q.x*24+12,q.y*24+12])[0]},t)
+  tide.above(art,c,view,s.scene.people,{haiyin:s.scene.trip?.spots?.filter(q=>q.id==='tide'||q.id==='tide_rematch').map(q=>[q.x*24+12,q.y*24+12])[0]},t)
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
   town.above(art,c,R,s,s.scene.trip,view,pos,t)
   north.overlay(art,c,s.scene.trip,view,pos[me],t,ids)

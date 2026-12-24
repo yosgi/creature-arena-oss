@@ -17,7 +17,8 @@ export function focusPlan(s,me,own,shared) {
 export function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,target) {
   const spec=actions.focusFor(primary,pick,difficulty)
   // Already seated: the button is "stand up", so the seat needs no outline.
-  if(!spec || !art.drawOn || spec.shape==='ring' && s.scene.rest?.[me]) return
+  const tide=s.scene.trip?.tide // no outline over the scenes at the lighthouse
+  if(!spec || !art.drawOn || tide && (tide.scene || s.scene.trip.point) || spec.shape==='ring' && s.scene.rest?.[me]) return
   const col=spec.color, alpha=actions.pulse(t)
   const trace=(box,paint)=>actions.traceOutline(c,art.drawOn,box,col,paint,alpha)
   const ring=(x,y,w,h)=>actions.focusRing(c,x,y,w,h,col,alpha)
