@@ -419,6 +419,7 @@ class RanchStory:
             point['back'] = FRAUD in self.flags
             point['awake'] = LOST in self.flags and FRAUD not in self.flags
             point['verb'] = '看看它'
+            self.farm_waits(point)
             if FRAUD in self.flags and not self.ranch_stay:
                 point.update(x=SHEEP_HOME[0], y=SHEEP_HOME[1])
             return None if self.settled(point) else point
@@ -521,6 +522,7 @@ EPISODE = Episode(
     talks=frozenset(STORY),
     point=lambda f, point: f.ranch_place(point),
     visit=lambda f, i, key, s: f.ranch_visit(i, key, s),
+    touch=lambda f, i, key: f.farm_cover(i, key),
     panel=lambda f, i, key, ticket: f.ranch_point(i, key, ticket),
     resolve=lambda f, i, key, cmd: f.ranch_resolve(i, key, cmd),
     search=lambda f, i, room: room == HUT and f.ranch_evidence(i),

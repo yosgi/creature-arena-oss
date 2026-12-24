@@ -4,6 +4,7 @@
 // dialogue may name gestures ("axiang:wave lamb:ear", art.acts). life.js calls draw, world.js camera.
 import { drawEmote, EMOTES } from './emotes.js'
 import { passing } from './maps/ranch_flock.js'
+import { LAY, SETTLED, carrying, laying, layingHands, lowering, snuggle } from './ranch_blanket.js'
 import * as labels from './world/labels.js'
 import { onTop } from './world/on_top.js'
 
@@ -143,11 +144,33 @@ function stepBack(id, u, v, players, z, t, right = 16) {
   return Math.round(soft(s.k) * 15)
 }
 
+// The act in which the blanket is laid over a sheep, while it goes on. A step of one's own ends it for
+// that trainer.
+const layingNow = (trip, t) => trip?.ranch?.acts?.blanket ? laying(trip, clock(trip, t)) : null
+const stood = [0, 1].map(() => ({ at: 0, from: null }))
+function walkedOff(act, i, at) {
+  const o = stood[i]
+  if (o.at !== act.at) Object.assign(o, { at: act.at, from: at[i] && [...at[i]], off: false })
+  if (!o.from || !at[i] || hypot(at[i][0] - o.from[0], at[i][1] - o.from[1]) > 8) o.off = true
+  return o.off
+}
+// What trainer i does with the blanket now: hands for art.hero and what is drawn with them, or null.
+// at: where the two stand, x: where this one is drawn.
+export function withBlanket(trip, i, at, x, face, step, t) {
+  const act = layingNow(trip, t)
+  if (!act) return carrying(trip, i, at, face, step)
+  if (!act.seats[i] || stood[i].off || step !== null) return null
+  const side = x < act.spot[0] * TILE + 12 ? -1 : 1, hands = layingHands(clock(trip, t) - act.at, side)
+  return hands && { hands, face: side < 0 ? 6 : 2 }
+}
+
 // Two who sit with the old dog or look after the ewe have a place on either side of it, so that
 // nobody stands on anybody. on: the id of what is being talked about; at: where everybody stands.
 // Returns [x, y, walking, way to look] while somebody is off their place, else null.
-const PLACES = { farm_dog: 25, farm_ewe: 31 }, moved = [0, 1].map(() => ({ k: 0, t: 0, x: 0, y: 0 }))
+const PLACES = { farm_dog: 25, farm_ewe: 31, ranch_sheep: 27 }, moved = [0, 1].map(() => ({ k: 0, t: 0, x: 0, y: 0 }))
 export function beside(trip, on, i, at, z, t) {
+  const act = layingNow(trip, t)
+  if (act?.seats[i] && !walkedOff(act, i, at)) on = act.id
   const o = moved[i], spot = PLACES[on] && trip?.ranch && trip.spots.find(s => s.id === on && s.z === z), p = at[i], dt = clamp(t - o.t, 0, .1)
   o.t = t
   const u = spot ? spot.x * TILE + 12 : 0, v = spot ? spot.y * TILE + 12 : 0, near = q => q && hypot(q[0] - u, q[1] - v) < 80, here = spot && near(p)
@@ -160,7 +183,7 @@ export function beside(trip, on, i, at, z, t) {
 
 // ---- The lamb and the two who claim it ----
 // aside: the parasol is stuck in the grass beside it, so that whoever stands behind can be seen.
-function lamb(art, c, s, u, v, near, t, now, ids, aside) {
+function lamb(art, c, s, u, v, near, t, now, ids, aside, laid) {
   const key = ids.mareep, scale = fit(art, key, 30), [act, since] = gesture('lamb', t), age = s.awake ? 99 : since
   const shade = u + (aside ? 34 : 0)
   if (!s.back && !s.awake && act !== 'wake') parasol(art, shade, v, t)
@@ -174,13 +197,16 @@ function lamb(art, c, s, u, v, near, t, now, ids, aside) {
     if (k === 1 && age < 8) drawEmote(c, EMOTES.heart, x, y, t, 27)
     return
   }
+  const warm = laid ? now - laid.at : 99, [dx, dy] = snuggle(warm)
   const ear = act === 'ear' && age < .5 || !act && now % 7 < .25
-  lying(art, c, key, u + (ear ? 1 : 0), v, 2, scale, t)
+  lying(art, c, key, u + (ear ? 1 : 0) + dx, v + dy, 2, scale, t)
   // The tip of its tail glows while it dreams.
-  if (sin(now * 2.2) > .55) art.glow(u + 12 * scale, v - 17 * scale, 9, '#ffe98a')
-  if (s.blanket) blanket(art, u, v + 3)
+  if (sin(now * 2.2) > .55 || warm > 2.2 && warm < 4.4) art.glow(u + 12 * scale, v - 17 * scale, 9, '#ffe98a')
+  if (s.blanket) warm < LAY ? lowering(art, u, v + 3, warm, laid.seats) : blanket(art, u + dx, v + 3 + dy)
+  if (s.call && !art.talking) onTop(c, () => callMark(art, u - 20, v + 4, t))
   if (s.back) parasol(art, shade, v, t)
   if (act === 'ear' && age < 1.6) drawEmote(c, EMOTES.question, u, v, t, 25)
+  else if (warm > 2.6 && warm < 5.6) drawEmote(c, EMOTES.heart, u, v, t, 27)
   else if (hypot(u - near[0], v - near[1]) < 150) drawEmote(c, EMOTES.sleep, u - 24, v, t, 18)
 }
 // What the two do while nobody talks to them. Axiang tries everything to wake the lamb; whenever he
@@ -374,21 +400,24 @@ function reunion(art, c, objects, run, near, t, now, key, scale, up) {
     art.sprite(key, f.x, f.y - abs(sin(t * 12)) * 3, f.face, 'Walk', scale, t * 1.7, false, true)
   }])
 }
-function ewe(art, c, s, u, v, near, t, now, ids, run) {
+function ewe(art, c, s, u, v, near, t, now, ids, run, laid) {
   const key = ids.mareep, scale = fit(art, key, 34), [act, age] = gesture('ewe', t), since = run ? now - run.at - run.wait : 99
   const met = run ? now - run.at - run.wait - lengthOf(run.path) * TILE / run.speed : 99
   // She rests on straw. Hearing his name, or seeing him come, she lifts her head.
   art.oval(u, v + 1, 19, 6, '#a8893f'); art.oval(u - 1, v, 17, 5, '#d9b95c')
   for (let n = 0; n < 7; n++) art.line(u - 15 + n * 5, v + 3, u - 12 + n * 5, v - 1, '#efd88a', 1)
-  const up = act === 'up' || act === 'rope' || since > -3.5 && met < 4
-  lying(art, c, key, u + (act === 'rope' ? sin(t * 9) * 1.2 : 0), v, s.state === 'together' && !up ? 0 : 2, scale, t, up ? 1.5 : 5)
+  // She lifts her head to smell the blanket, and lays her chin on it.
+  const warm = laid ? now - laid.at : 99, [dx, dy] = snuggle(warm)
+  const up = act === 'up' || act === 'rope' || since > -3.5 && met < 4 || warm > .3 && warm < SETTLED
+  lying(art, c, key, u + (act === 'rope' ? sin(t * 9) * 1.2 : 0) + dx, v + dy, s.state === 'together' && !up ? 0 : 2, scale, t, up ? 1.5 : 5)
   // Qinghe's bandage, the blanket, and the strap until she gives it away.
   if (up) art.rect(u + 6, v - 4, 4, 3, '#fff6e8')
-  if (s.blanket) blanket(art, u + 1, v + (up ? 0 : 3))
+  if (s.blanket) warm < LAY ? lowering(art, u + 1, v, warm, laid.seats) : blanket(art, u + 1 + dx, v + (up ? 0 : 3) + dy)
+  if (s.call && !art.talking) onTop(c, () => callMark(art, u, v + 6, t))
   if (act === 'rope') { const [x, y] = arc([u - 9, v - 9], [mix(u, near[0], .6), mix(v, near[1], .6)], soft(clamp((age - .6) / .7)), 8); strap(art, x, y) }
   else if (s.rope) strap(art, u - 9, v - 7)
   if (act === 'up' && age < 2) drawEmote(c, EMOTES.alert, u, v, t, 30)
-  if (met > 0 && met < 6) drawEmote(c, EMOTES.heart, u, v, t, 30)
+  if (met > 0 && met < 6 || warm > 2.6 && warm < 5.6) drawEmote(c, EMOTES.heart, u, v, t, 30)
 }
 // The view goes along with him when he runs, for whoever stood beside him. A step of one's own
 // brings it back.
@@ -511,6 +540,7 @@ export function draw(art, c, objects, trip, view, me, t, ids, players) {
   if (!trip.ranch) return
   const now = clock(trip, t), acts = trip.ranch.acts, seen = (u, v, m = 90) => u > view.x - m && v > view.y - 30 && u < view.x + view.w + m && v < view.y + view.h + 110
   readActs(art.acts, t)
+  const onto = s => acts.blanket?.id === s.id ? acts.blanket : null
   const caught = trip.spots.some(s => s.id === 'ranch_fraud' && s.mood === 'caught')
   for (const s of trip.spots) {
     if (!OWN.has(s.id)) continue
@@ -520,8 +550,8 @@ export function draw(art, c, objects, trip, view, me, t, ids, players) {
     if (!seen(u, v)) continue
     if (s.id !== 'farm_kite') labels.keepFree(s.id === 'farm_ewe' ? whole(u, v) : s.trainer != null ? labels.resident(u, v) : labels.partner(u, v))
     if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, nearest(players, s.z, u, v, me), t, now, up)
-    else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, me, t, now, ids, caught)])
-    else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, me, t, now, ids, acts.strap)])
+    else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, me, t, now, ids, caught, onto(s))])
+    else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, me, t, now, ids, acts.strap, onto(s))])
     else if (WORK[s.id]) objects.push([v, () => atWork(art, c, s, u, v, me, t)])
     else if (s.id === 'farm_kid') kid(art, c, objects, s, u, v, me, t, now, trip, players)
     else objects.push([v, () => { // caught by its string below the crown of the big tree

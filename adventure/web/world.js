@@ -10,7 +10,7 @@
 import { tr } from './i18n.js'
 import * as life from './life.js'
 import * as north from './north.js'
-import { beside, camera as ranchCamera, herder as ranchHerder, lights as ranchLights } from './ranch_people.js'
+import { beside, camera as ranchCamera, herder as ranchHerder, lights as ranchLights, withBlanket } from './ranch_people.js'
 import { drawEmote } from './emotes.js'
 import * as actions from './actions.js'
 import { roadworks } from './roadworks.js'
@@ -762,6 +762,8 @@ export function drawView(c,s,me,w,h,t,cam) {
     // Whoever stands in a conversation looks at the one who speaks.
     const line=free && !aside && !p.moving && p.region===region ? talks[i]||talks[0] : null, subject=line && s.scene.trip?.spots?.find(o=>o.id===about)
     const face=aside ? aside[3] : line ? lookAt(line,i,[a,b],pos.map((q,k)=>s.players[k].region===region?q:null),subject&&[subject.x*24+12,subject.y*24+12]) ?? p.face : p.face
+    const step=p.moving||aside?.[2]?t*(p.sneak?6:10):null, still=q=>q.region===region && !q.ride && !q.battling
+    const held=free ? withBlanket(s.scene.trip,i,pos.map((q,k)=>k===i?[a,b]:s.players[k] && still(s.players[k])?q:null),a,face,step,t) : null
     // What is written over the picture keeps clear of both and of what they use (world/labels.js).
     // The hint for A floats above each head, gold for 1P and blue for 2P. In a merged view both
     // layers draw both hints, so none is cut at the seam.
@@ -789,7 +791,11 @@ export function drawView(c,s,me,w,h,t,cam) {
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
       }else if(chair) detail.seated(art,c,chair,(u,v,face)=>hero((['jump','stomp'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
       else if(work) detail.working({art,c,t},work,(u,v,face,hands)=>hero(art.stowed(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1,hands))
-      else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),face,p.moving||aside?.[2]?t*(p.sneak?6:10):null,p.sneak?.92:1)
+      else if(held) {
+        held.under?.(art)
+        hero(art.stowed(art.dressed(p.look,p.outfit,p.accessories)),a,b,held.face??face,step,1,held.hands)
+        held.over?.(art)
+      } else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),face,step,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
       if (tag) onTop(c,()=>{
         c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'

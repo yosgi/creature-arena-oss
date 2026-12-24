@@ -104,5 +104,7 @@ SCENES = {
     'ranch-dairy': room('cheese_house'),
     'ranch-herder': room('herder_hut', {'ranch_choice': 'refused'}, x=3, y=5),
     'ranch-herbs': room('herbalist'),
+    'ranch-blanket-lamb': ranch(30, 32, flags=dict(farm_carry='lamb:0')),
+    'ranch-blanket-ewe': ranch(41, 32, flags=dict(farm_carry='ewe:0')),
     'ranch-weaver': ranch(9, 22, flags={'farm_wool0': '1', 'farm_wool1': '1', 'farm_wool2': '1'}),
 }

@@ -2,6 +2,7 @@
 continue, and the main story about Axiang is untouched.
 """
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,14 +12,15 @@ from activities.life import HOUR
 from reading import answer
 from rooms import saves
 from rooms.room import Room
-from stories import ranch_stage, scenes
+from stories import people, ranch_stage, scenes
+from stories.ranch import CALL, LOST, SHEEP
 from stories.ranch_life import (
     CARDS,
-    BLANKET, BOARD, COUNTED, DAIRYMAID, DOG, DOG_HOME, EWE, HEARD, KITE, KITE_KID, LETTER,
+    BLANKET, BOARD, CARRY, COUNTED, DAIRYMAID, DOG, DOG_HOME, EWE, HEARD, KITE, KITE_KID, LETTER,
     DOG_POST, DOG_TIME, FLOWN, LOOKS, RANCH, REPLY, ROPE, SCENERY, SHEPHERD, STORY, WEAVER, WOOL,
 )
 from world.places import SPOTS
-from world.regions import MAPS, TILE, center, clear
+from world.regions import MAPS, TILE, Z, center, clear
 
 WEB = Path(__file__).resolve().parents[1]/'web'
 
@@ -73,11 +75,113 @@ class RanchLifeTests(unittest.TestCase):
         before = [b.get('snack', 0) for b in self.f.life.bags]
         self.talk(WEAVER, 'ewe', i=1)
         self.assertIn('替我盖上去', self.f.actions(1)['text'])
-        self.assertEqual('ewe', self.f.flags[BLANKET])
+        self.assertEqual('ewe:1', self.f.flags[CARRY])
         self.assertEqual([n+2 for n in before], [b.get('snack', 0) for b in self.f.life.bags])
-        self.assertTrue(self.spot(EWE)['blanket'])
+        self.assertFalse(self.spot(EWE)['blanket'])
         self.assertEqual([], self.talk(WEAVER)['buttons'])
         self.assertEqual([n+2 for n in before], [b.get('snack', 0) for b in self.f.life.bags])
+
+    def carry(self, whom='lamb', seat=0):
+        f = self.f
+        f.flags.update({k: '1' for k in WOOL}, **{CARRY: f'{whom}:{seat}'})
+        s = self.spot(SHEEP if whom == 'lamb' else EWE)
+        for i in (0, 1):
+            f.players[i].update(region=RANCH, pos=center(s['x']-1+2*i, s['y']))
+            f.seen[i][CALL] = 1
+        self.close()
+        f.tick(.05)
+        return s
+
+    def test_the_blanket_lies_there_only_when_somebody_has_laid_it_on(self):
+        for whom, key in (('lamb', SHEEP), ('ewe', EWE)):
+            for seat in (0, 1):
+                self.setUp()
+                self.carry(whom)
+                f, s = self.f, self.spot(key)
+                self.assertEqual((True, '盖上毯子', False), (s['call'], s['verb'], s['blanket']))
+                self.assertNotIn('call', self.spot(EWE if key == SHEEP else SHEEP))
+                self.assertIn('毯子', f.notices[1][1])  # both hear where it goes
+                cards = lambda: [n for k, n in people.met(f, 0).items() if k in (WEAVER, EWE)]
+                before = cards()
+                f.inspect(seat, key)
+                self.assertIsNone(f.panel[seat])  # no words
+                self.assertEqual(whom, f.flags[BLANKET])
+                self.assertNotIn(CARRY, f.flags)
+                self.assertTrue(self.spot(key)['blanket'])
+                self.assertNotEqual(before, cards())
+                self.assertEqual([True, True], f.ranch_acts['blanket']['seats'])
+                self.assertTrue(all(scenes.hushed(f, i) for i in (0, 1)))
+                for i in (0, 1):
+                    self.assertEqual(1, sum('轻轻盖' in str(row) for row in f.log[i]))
+                f.inspect(1-seat, key)  # the friend pressed as well: it looks at the sheep now
+                self.assertEqual(1, sum('轻轻盖' in str(row) for row in f.log[0]))
+                self.close()
+                self.pass_time(7)
+                self.assertEqual('', scenes.hushed(f, 0))
+                self.assertIn('闭上了眼睛' if whom == 'ewe' else '睡得更沉', f.notices[1-seat][1])
+                self.assertIn('正合适', self.talk(WEAVER)['text'])
+
+    def test_the_blanket_is_not_lost_on_the_way(self):
+        self.carry()
+        f = self.f
+        self.assertEqual(0, f.farm_bearer())
+        f.offline[0] = True
+        self.assertEqual(1, f.farm_bearer())  # the friend has it
+        f.offline[0] = False
+        f.players[0]['region'] = Z('tide_town')
+        self.assertEqual(1, f.farm_bearer())
+        f.players[1]['region'] = Z('tide_town')
+        self.assertEqual(0, f.farm_bearer())
+        f.tick(.05)
+        f.notices[0] = None
+        f.players[0].update(region=RANCH, pos=center(30, 33))
+        f.tick(.05)
+        self.assertIn('南边草地', f.notices[0][1])
+        f.notices[0] = None
+        f.tick(.05)
+        self.assertIsNone(f.notices[0])  # once
+        self.reload()
+        self.assertEqual(('lamb', None), (self.f.farm_carried(), self.f.flags.get(BLANKET)))
+        self.assertIn('还抱着', self.talk(WEAVER)['text'])
+        self.close()
+        self.assertIsNone(self.spot(WOOL[0]))
+        self.assertNotIn('捡到羊毛', self.talk(BOARD)['text'])
+
+    def test_nobody_covers_a_lamb_that_is_awake(self):
+        self.carry()
+        f = self.f
+        f.flags[LOST] = '1'
+        self.assertNotIn('call', self.spot(SHEEP))
+        f.inspect(0, SHEEP)
+        self.assertIn('醒着', f.actions(0)['text'])
+        self.assertIn(CARRY, f.flags)
+
+    def test_a_blanket_from_before_lies_there_already(self):
+        self.f.flags[BLANKET] = 'lamb'
+        self.assertTrue(self.spot(SHEEP)['blanket'])
+        self.assertIsNone(self.f.farm_bearer())
+        self.assertIn('正合适', self.talk(WEAVER)['text'])
+
+    def test_one_who_walks_alone_lays_it_on_alone(self):
+        s = self.carry('ewe', 1)
+        self.f.players[1].update(region=Z('tide_town'))
+        self.f.inspect(0, EWE)
+        self.assertEqual([True, False], self.f.ranch_acts['blanket']['seats'])
+        self.assertEqual([[s['x'], s['y']]], [self.f.ranch_acts['blanket']['spot']])
+
+    def test_the_hands_with_the_blanket_are_no_longer_than_arms(self):
+        script = f'''
+          const B = await import({json.dumps((WEB/'ranch_blanket.js').as_uri())}), bad = [], art = {{ rect() {{}} }}
+          const check = (id, hands) => {{ for (const h of hands) if (h && (Math.abs(h[0]) > 13 || h[1] < -10.5 || h[1] > 0)) bad.push([id, ...h]) }}
+          for (let face = 0; face < 8; face++) for (const step of [null, 0, 1, 2, 3, 4, 5]) for (const bearer of [0, 1]) for (const dx of [-400, -30, 30]) for (const i of [0, 1]) {{
+            const q = B.carrying({{ ranch: {{ bearer }} }}, i, [[100, 100], [100 + dx, 100]], face, step)
+            if (!q) {{ if (i === bearer || Math.abs(dx) < 40) bad.push(['none', face, dx, i]); continue }}
+            check('carry', q.hands); q.under?.(art); q.over?.(art)
+          }}
+          for (let s = 0; s < 6; s += .05) for (const side of [-1, 1]) {{ const h = B.layingHands(s, side); if (h) {{ check('lay', h); if (Math.sign(h[0][0]) !== -side) bad.push(['away', s, side]) }} }}
+          console.log(JSON.stringify([bad.slice(0, 4), B.carrying({{ ranch: {{ bearer: 0 }} }}, 0, [null, [1, 1]], 0, null), B.carrying({{ ranch: {{ bearer: null }} }}, 0, [[1, 1], null], 0, null)]))'''
+        run = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(('', [[], None, None]), (run.stderr, json.loads(run.stdout or 'null')))
 
     def test_dog_counts_the_twelfth_sheep(self):
         self.assertEqual([], self.talk(DOG)['buttons'])

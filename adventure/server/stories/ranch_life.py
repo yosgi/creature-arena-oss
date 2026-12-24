@@ -17,7 +17,7 @@ from stories import ranch_lines
 from stories.ranch_eggs import BIRD, COUNT_HOME, DOGS, ranch_eggs
 from stories.ranch_letter import (DAIRYMAID, FLOWN, KITE, KITE_KID, LETTER, REPLY, RanchLetter,
                                   letter_broken_off, letter_open, letter_sent, letter_turns_back)
-from stories.ranch_stage import perform, staged_panel, trail, trail_time
+from stories.ranch_stage import SHOWS, perform, staged_panel, trail, trail_time
 from world.places import SPOTS
 from world.regions import Z, center
 
@@ -30,10 +30,16 @@ WEAVER, SHEPHERD = 'farm_weaver', 'farm_shepherd'
 DOG, EWE, BOARD = 'farm_dog', 'farm_ewe', 'farm_board'
 WOOL = ('farm_wool0', 'farm_wool1', 'farm_wool2')
 SCENERY = ('farm_well', 'farm_hay', 'farm_trough', 'farm_scarecrow')
-# Progress: who got the blanket, the shepherd's story, the bell rope, he is on his way, and the
+# Progress: who has the blanket on, the shepherd's story, the bell rope, he is on his way, and the
 # full count ("day:morning" on which he arrived; '1' in older saves).
 BLANKET, HEARD, ROPE, COUNTED = 'farm_blanket', 'farm_heard', 'farm_rope', 'farm_counted'
 RUN = 'farm_run'
+# The finished blanket on its way to the sheep both chose: "lamb:0", with the seat that led the talk.
+CARRY = 'farm_carry'
+LAMB = 'ranch_sheep'  # drawn and told by ranch.py
+SLEEPERS = {LAMB: 'lamb', EWE: 'ewe'}
+COVERED = {'lamb': '小卷往毯子底下拱了拱，尾巴尖亮了一下，睡得更沉了。',
+           'ewe': '白糖低头闻了闻毯子，把下巴搁在上面，慢慢闭上了眼睛。'}
 # Who gets the blanket is decided by both.
 JOINT[WEAVER] = ('lamb', 'ewe')
 ALONE.add(WEAVER)
@@ -95,11 +101,14 @@ class RanchLife(RanchLetter):
         self.init_letter()
         self.farm_run_ends = 0  # not saved: after a restart he has arrived
         self.farm_story = None  # ticket of the talk in which Old Du tells it all
+        self.farm_warm = 0  # when the sheep has settled under the blanket, 0: nothing to tell
+        self.farm_here = [False, False]  # has been told on the ranch where the blanket goes
         self.farm_woven = None  # ticket of the talk right after the choice about the blanket
 
     def tick_farm(self):
         if RUN in self.flags and COUNTED not in self.flags and self.now >= self.farm_run_ends:
             self.farm_arrived()
+        self.farm_reminds()
         self.tick_letter()
 
     def farm_arrived(self):
@@ -124,7 +133,7 @@ class RanchLife(RanchLetter):
 
     def farm_visible(self, key):
         if key in WOOL:
-            return key not in self.flags and BLANKET not in self.flags
+            return key not in self.flags and BLANKET not in self.flags and CARRY not in self.flags
         if key == KITE:
             return KITE not in self.flags
         return True
@@ -136,7 +145,7 @@ class RanchLife(RanchLetter):
                 return self.farm_replied() and REPLY not in self.flags
             return KITE in self.flags or not any(KITE_KID in s for s in self.seen)
         if key == WEAVER:
-            return (BLANKET not in self.flags
+            return (BLANKET not in self.flags and CARRY not in self.flags
                     and (all(k in self.flags for k in WOOL)
                          or not any(WEAVER in s for s in self.seen)))
         if key == SHEPHERD:
@@ -165,6 +174,7 @@ class RanchLife(RanchLetter):
         if k in (DOG, KITE_KID):
             point['rain'] = ranch_lines.rains(self)  # somebody has put up an umbrella
         if k == EWE:
+            self.farm_waits(point)
             point['blanket'] = self.flags.get(BLANKET) == 'ewe'
             point['rope'] = ROPE not in self.flags
         if k in (DOG, EWE):
@@ -222,7 +232,7 @@ class RanchLife(RanchLetter):
 
     def farm_board(self):
         rows = []
-        if BLANKET not in self.flags:
+        if BLANKET not in self.flags and CARRY not in self.flags:
             rows.append(('旁白', '一张纸条写着「捡到羊毛的，请送到西边羊毛棚。棉婆婆」。'))
         if COUNTED not in self.flags:
             rows.append(('旁白', '另一张写着「大麦要是坐在西边路口不肯回来，别赶它，来东边小屋叫我。老杜」。'))
@@ -239,11 +249,17 @@ class RanchLife(RanchLetter):
         given = self.flags.get(BLANKET)
         if given:
             whose = '小卷' if given == 'lamb' else '白糖'
-            if ticket == self.farm_woven:
-                return said(('棉婆婆', say('给{whose}，好。我腿脚慢，你们替我盖上去吧，手轻一点。', whose=whose)),
-                            ('旁白', '毯子抱在怀里，比看着还要沉一点，也暖一点。')), []
             return said(('棉婆婆', say('毯子盖在{whose}身上，正合适。我织了四十年，就数这条最软。', whose=whose)),
                         ('棉婆婆', '剩下的线头我没扔，留着给你们补袖口。')), []
+        whom = self.farm_carried()
+        if whom:
+            if ticket == self.farm_woven:
+                return said(('棉婆婆', say('给{whose}，好。我腿脚慢，你们替我盖上去吧，手轻一点。',
+                                       whose='小卷' if whom == 'lamb' else '白糖')),
+                            ('旁白', '毯子抱在怀里，比看着还要沉一点，也暖一点。'),
+                            ('棉婆婆', self.farm_where(whom))), []
+            return said(('棉婆婆', '毯子还抱着呢？不急，趁它睡着的时候盖，最好。'),
+                        ('棉婆婆', self.farm_where(whom))), []
         if have == len(WOOL):
             return said(('棉婆婆', '三团都齐了！坐炉子边上去，暖暖脚，这边角几针就好。'),
                         ('旁白', '梭子来来回回，窗口的光挪了一小格。棉婆婆咬断线头，把毯子抖开。'),
@@ -332,10 +348,10 @@ class RanchLife(RanchLetter):
                             else '三团羊毛都齐了，去羊毛棚找棉婆婆吧')
             self.farm_note('捡到一团羊毛。' if left else '三团羊毛都齐了，可以交给棉婆婆。')
         elif (key == WEAVER and cmd in ('lamb', 'ewe') and BLANKET not in self.flags
-              and all(k in self.flags for k in WOOL)):
-            self.flags[BLANKET] = cmd
-            self.farm_note('棉婆婆织好了毯子，我们把它送给了小卷。' if cmd == 'lamb'
-                           else '棉婆婆织好了毯子，我们把它送给了白糖。')
+              and CARRY not in self.flags and all(k in self.flags for k in WOOL)):
+            self.flags[CARRY] = f'{cmd}:{i}'
+            self.farm_note('棉婆婆织好了毯子，我们说好送给小卷。得亲手替它盖上。' if cmd == 'lamb'
+                           else '棉婆婆织好了毯子，我们说好送给白糖。得亲手替它盖上。')
             self.farm_woven = self.ticket+1  # the panel opened next
             self.tide_open(i, key)
             self.farm_gift('棉婆婆', ('snack', 2))
@@ -365,6 +381,68 @@ class RanchLife(RanchLetter):
             self.farm_note('老杜说，大麦在等老羊白糖。白糖在草药房旁边养腿。')
         elif key == KITE_KID:
             self.letter_met()
+
+    # ---- The blanket on its way ----
+    def farm_carried(self):
+        """For whom the blanket is that the two carry, or None."""
+        whom = str(self.flags.get(CARRY, '')).partition(':')[0]
+        return whom if whom in COVERED and BLANKET not in self.flags else None
+
+    def farm_bearer(self):
+        """The seat that has it in its arms, or None. Whoever led the talk; the friend while that one is
+        offline, or away from the ranch where the friend is."""
+        if not self.farm_carried():
+            return None
+        i = int(self.flags[CARRY].endswith(':1') and not self.solo)
+        here = [not self.offline[n] and self.players[n]['region'] in (RANCH, SHED) for n in (0, 1)]
+        return 1-i if not self.solo and here[1-i] and not here[i] else i
+
+    def farm_where(self, whom):
+        if whom == 'ewe':
+            return '白糖在草药房后头，躺在干草上的那只就是。'
+        return ('小卷在牧人小屋边上打盹，跟着阿牧就找着了。' if 'ranch_fraud' in self.flags else
+                '小卷在南边草地上打盹，头顶撑着小纸伞的那只就是。')
+
+    def farm_waits(self, point):
+        """The sheep the blanket is for shows it."""
+        if SLEEPERS[point['id']] == self.farm_carried() and not point.get('awake'):
+            point.update(call=True, verb='盖上毯子')
+
+    def farm_cover(self, i, key):
+        """Laid over the sheep by whoever is there: no words, only the two hands and the sheep. True when
+        handled here."""
+        whom, s = SLEEPERS.get(key), self.nearest(i, key)
+        if not whom or whom != self.farm_carried() or not s or s.get('awake'):
+            return False
+        self.stop(i)
+        seats = [seat for seat in self.farm_seats() if seat == i or not self.offline[seat]
+                 and self.players[seat]['region'] == RANCH and not self.fights[seat]
+                 and not self.players[seat].get('ride') and not self.panel[seat]
+                 and dist(self.players[seat]['pos'], center(s['x'], s['y'])) < 80]
+        self.flags[BLANKET] = whom
+        self.flags.pop(CARRY)
+        self.farm_note('毯子轻轻盖在了小卷身上。它没醒，往里头拱了拱。' if whom == 'lamb' else
+                       '毯子轻轻盖在了白糖身上。它闻了闻，把下巴搁了上去。')
+        perform(self, 'blanket', id=key, spot=[s['x'], s['y']],
+                seats=[seat in seats for seat in (0, 1)])
+        self.farm_warm = self.now+SHOWS['blanket']
+        return True
+
+    def farm_reminds(self):
+        """Whoever comes to the ranch with the blanket hears once where it goes; the words about it come
+        when it lies there."""
+        if self.farm_warm and self.now >= self.farm_warm:
+            self.farm_warm = 0
+            for seat in self.farm_seats():
+                self.notice(seat, COVERED[self.flags[BLANKET]])
+        whom = self.farm_carried()
+        for seat in self.farm_seats():
+            here = self.players[seat]['region'] == RANCH and not self.offline[seat]
+            if whom and here and not self.farm_here[seat]:
+                if self.panel[seat] or self.busy(seat):
+                    continue  # after the talk
+                self.notice(seat, listing(['毯子抱好了。', self.farm_where(whom)], ''))
+            self.farm_here[seat] = bool(whom and here)
 
     def farm_visit(self, i, key):
         """Nobody can sit down with a dog on the run."""
@@ -444,6 +522,7 @@ EPISODE = Episode(
     talks=frozenset(STORY),
     visible=lambda f, key: f.farm_visible(key),
     visit=lambda f, i, key, s: f.farm_visit(i, key),
+    touch=lambda f, i, key: f.farm_cover(i, key),
     away=lambda f, i: f.letter_away(i),
     point=lambda f, point: f.farm_point(point),
     opened=lambda f, i, key: f.farm_met(i, key),

@@ -52,9 +52,9 @@ def perform(field, name, **data):
 
 
 # Seconds each act is worth watching (web/ranch_people.js); one along a path takes as long as the way.
-SHOWS = {'pay': 2.4, 'refund': 2.9, 'kite': 2.6, 'letter': 5.6}
+SHOWS = {'pay': 2.4, 'refund': 2.9, 'kite': 2.6, 'letter': 5.6, 'blanket': 6}
 # Where an act is to be seen; the others move along their path.
-PLACES = {'pay': 'ranch_fraud', 'refund': 'ranch_fraud', 'kite': 'farm_kite', 'letter': 'farm_kid'}
+PLACES = {'pay': 'ranch_fraud', 'refund': 'ranch_fraud', 'kite': 'farm_kite', 'letter': 'farm_kid'}  # an act with a spot of its own has it as `spot`
 
 
 def scenes_on(field):
@@ -71,7 +71,7 @@ def scenes_on(field):
             if age < act['wait']+trail_time(act['path'], act['speed'])+LINGERS:
                 found.append((name, act['at'], walked(act['path'], act['speed'], age-act['wait']), seats))
         elif age < SHOWS.get(name, 0):
-            spot = SPOTS[PLACES[name]]
+            spot = SPOTS.get(PLACES.get(name)) or dict(zip('xy', act.get('spot', ())))
             found.append((name, act['at'], (spot['x'], spot['y']), seats))
     run = field.ranch_running()
     if run:
@@ -134,4 +134,5 @@ def view(field, z):
         return {}
     field.ranch_acts = {k: a for k, a in field.ranch_acts.items() if field.now-a['at'] < KEEP}
     return dict(ranch=dict(t=round(field.now, 2), hour=round(field.life.hour(field.now), 2),
-                           uneasy=lake_smells(field), acts=field.ranch_acts))
+                           uneasy=lake_smells(field), acts=field.ranch_acts,
+                           bearer=field.farm_bearer()))

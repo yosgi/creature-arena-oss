@@ -793,6 +793,14 @@ msgid "昨天线断了，风筝往东南飞了。他站在那儿等它自己飞�
 msgstr "Yesterday the string broke, and the kite blew off to the south-east. And there my Bean stands, waiting for it to fly home, and won't come in however much I call."
 
 #: server/stories/ranch_life.py
+msgid "小卷往毯子底下拱了拱，尾巴尖亮了一下，睡得更沉了。"
+msgstr "Curly snuggled under the blanket. The tip of its tail lit up once, and it slept even deeper."
+
+#: server/stories/ranch_life.py
+msgid "白糖低头闻了闻毯子，把下巴搁在上面，慢慢闭上了眼睛。"
+msgstr "Sugar sniffed at the blanket, laid her chin on it and slowly closed her eyes."
+
+#: server/stories/ranch_life.py
 msgid "陪它坐坐"
 msgstr "Sit with him"
 
@@ -953,6 +961,15 @@ msgid "旧的纸条都揭掉了，只留下一张新的，「谢谢路过的训�
 msgstr "The old notes are gone. There's just one new one. “Thank you, passing trainers. There's always hot milk at the Cheese Dairy”."
 
 #: server/stories/ranch_life.py
+msgid "毯子盖在{whose}身上，正合适。我织了四十年，就数这条最软。"
+msgstr "The blanket's on {whose} now, and it's just the right size. Forty years I've been weaving, and this is the softest of the lot."
+
+#. said by 棉婆婆
+#: server/stories/ranch_life.py
+msgid "剩下的线头我没扔，留着给你们补袖口。"
+msgstr "I kept the leftover yarn, dears. It'll do nicely for mending your cuffs."
+
+#: server/stories/ranch_life.py
 msgid "给{whose}，好。我腿脚慢，你们替我盖上去吧，手轻一点。"
 msgstr "For {whose}, then. My legs are slow, so you put it on for me, will you? Gently now."
 
@@ -961,14 +978,10 @@ msgstr "For {whose}, then. My legs are slow, so you put it on for me, will you? 
 msgid "毯子抱在怀里，比看着还要沉一点，也暖一点。"
 msgstr "In your arms the blanket is a little heavier than it looks, and a little warmer."
 
-#: server/stories/ranch_life.py
-msgid "毯子盖在{whose}身上，正合适。我织了四十年，就数这条最软。"
-msgstr "The blanket's on {whose} now, and it's just the right size. Forty years I've been weaving, and this is the softest of the lot."
-
 #. said by 棉婆婆
 #: server/stories/ranch_life.py
-msgid "剩下的线头我没扔，留着给你们补袖口。"
-msgstr "I kept the leftover yarn, dears. It'll do nicely for mending your cuffs."
+msgid "毯子还抱着呢？不急，趁它睡着的时候盖，最好。"
+msgstr "Still got the blanket, dears? No hurry. It's best laid on while the little one sleeps."
 
 #. said by 棉婆婆
 #: server/stories/ranch_life.py
@@ -1245,12 +1258,16 @@ msgid "三团羊毛都齐了，可以交给棉婆婆。"
 msgstr "We have all three tufts of wool for Granny Woolly."
 
 #: server/stories/ranch_life.py
-msgid "棉婆婆织好了毯子，我们把它送给了小卷。"
-msgstr "Granny Woolly finished the blanket, and we gave it to Curly."
+#, fuzzy
+#| msgid "棉婆婆织好了毯子，我们把它送给了小卷。"
+msgid "棉婆婆织好了毯子，我们说好送给小卷。得亲手替它盖上。"
+msgstr "Granny Woolly finished the blanket, and we agreed it's for Curly. We're to lay it on ourselves."
 
 #: server/stories/ranch_life.py
-msgid "棉婆婆织好了毯子，我们把它送给了白糖。"
-msgstr "Granny Woolly finished the blanket, and we gave it to Sugar."
+#, fuzzy
+#| msgid "棉婆婆织好了毯子，我们把它送给了白糖。"
+msgid "棉婆婆织好了毯子，我们说好送给白糖。得亲手替它盖上。"
+msgstr "Granny Woolly finished the blanket, and we agreed it's for Sugar. We're to lay it on ourselves."
 
 #: server/stories/ranch_life.py
 msgid "白糖把旧铃绳给了我们，带去给路口的大麦。"
@@ -1271,6 +1288,34 @@ msgstr "You took down Bean's kite"
 #: server/stories/ranch_life.py
 msgid "老杜说，大麦在等老羊白糖。白糖在草药房旁边养腿。"
 msgstr "Old Duke says Barley is waiting for Sugar, the old sheep. She's resting her legs beside the herbalist's."
+
+#: server/stories/ranch_life.py
+msgid "白糖在草药房后头，躺在干草上的那只就是。"
+msgstr "Sugar's behind the herbalist's, the one lying on the straw."
+
+#: server/stories/ranch_life.py
+msgid "小卷在牧人小屋边上打盹，跟着阿牧就找着了。"
+msgstr "Curly's napping by the herder's hut. Find Shep and you've found it."
+
+#: server/stories/ranch_life.py
+msgid "小卷在南边草地上打盹，头顶撑着小纸伞的那只就是。"
+msgstr "Curly's napping on the south meadow, the one under the little paper parasol."
+
+#: server/stories/ranch_life.py
+msgid "盖上毯子"
+msgstr "Lay the blanket on"
+
+#: server/stories/ranch_life.py
+msgid "毯子轻轻盖在了小卷身上。它没醒，往里头拱了拱。"
+msgstr "We laid the blanket gently over Curly. It didn't wake, it just snuggled in."
+
+#: server/stories/ranch_life.py
+msgid "毯子轻轻盖在了白糖身上。它闻了闻，把下巴搁了上去。"
+msgstr "We laid the blanket gently over Sugar. She sniffed at it and laid her chin on it."
+
+#: server/stories/ranch_life.py
+msgid "毯子抱好了。"
+msgstr "You have the blanket. "
 
 #: server/stories/ranch_life.py
 msgid "大麦跑起来了！"
