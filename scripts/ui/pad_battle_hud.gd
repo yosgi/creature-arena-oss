@@ -13,6 +13,8 @@ var pad_hint := ""
 var pad_names := {}
 var pad_flash_rect := Rect2()
 var pad_flash_until := 0
+# Set by the desktop app: returns whether number keys and Space may play cards now.
+var keyboard: Callable
 const SWAP_KEYS := ["a", "x", "y"]
 var pad_swap_ids: Array[String] = []
 var pad_swap_card_id := ""
@@ -75,7 +77,10 @@ func _process(delta: float) -> void:
 
 func _pad_slots() -> Array:
 	var slots := _card_slots().filter(func(slot): return not bool(slot.get("mini", false)) and not bool(slot.get("sig", false)))
-	slots.sort_custom(func(p, q): return (p["rect"] as Rect2).position.x < (q["rect"] as Rect2).position.x)
+	slots.sort_custom(func(p, q):
+		var a: Vector2 = (p["rect"] as Rect2).position
+		var b: Vector2 = (q["rect"] as Rect2).position
+		return a.y < b.y if _wide() else a.x < b.x)
 	return slots
 
 func _pad_signature() -> Dictionary:
@@ -133,6 +138,35 @@ func _pad_target(card: Dictionary) -> Dictionary:
 			return {"point": _vec(aim.position)} if aim != null else {}
 	return {"unit_id": _active_id(viewer_side)}
 
+# 1 to 4 play the cards in order, 5 or Space the ultimate. In the list of candidates 1 to 3 choose and Escape cancels.
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not keyboard.is_valid() or not keyboard.call() or not event.is_pressed() or event.is_echo():
+		return
+	if _overlay_visible or get_vs_intro_left() > 0.0:
+		return
+	var key: int = event.physical_keycode
+	var index := key - KEY_1
+	if _pad_swap_open():
+		if key == KEY_ESCAPE:
+			_choose_pad_swap({"b": true})
+		elif index >= 0 and index < SWAP_KEYS.size():
+			_choose_pad_swap({SWAP_KEYS[index]: true})
+		else:
+			return
+	elif key == KEY_SPACE or index == 4:
+		pad_input({"lb": true})
+	elif index >= 0 and index < _pad_slots().size():
+		_pad_play(_pad_slots()[index])
+	elif key == KEY_ESCAPE:
+		settings_requested.emit()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+# Keys are printed on the cards only in a wide window, which has a keyboard and the room.
+func _shows_keys() -> bool:
+	return pad_hint == "" and keyboard.is_valid() and _wide()
+
 func _pad_name(key: String) -> String:
 	return str(pad_names.get(key, key.to_upper()))
 
@@ -184,8 +218,11 @@ func pad_input(cmd: Dictionary) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	_cost_inset = 0.0 if pad_hint == "" else maxf(13.0, 17.0 * _scale) * 2.2 - 4.0 * _scale
+	_cost_inset = 0.0 if pad_hint == "" and not _shows_keys() else maxf(13.0, 17.0 * _scale) * 2.2 - 4.0 * _scale
 	super._draw()
+	if _shows_keys():
+		_draw_keys()
+		return
 	if pad_hint == "":
 		return
 	var view := get_viewport_rect().size
@@ -214,8 +251,25 @@ func _draw() -> void:
 	for b in badges:
 		top = minf(top, (b[0] as Rect2).position.y)
 	var text := pad_hint if signature_slot_unlocked() else pad_hint.replace(" · %s 绝招" % _pad_name("lb"), "").replace(" · LB Ultimate", "")
-	_pad_hint_line(text + (" · 左右 换一组" if pages > 1 else ""), Vector2(view.x * 0.5, top - 10.0 * _scale), px)
-	# Button name at the top left of the card; the border flashes after a press.
+	_pad_hint_line(text + (" · 左右 换一组" if pages > 1 else ""), Vector2(_main_w() * 0.5, _field_rect.end.y - px * 0.9 if _wide() else top - 10.0 * _scale), px)
+	_draw_badges(badges)
+
+func _draw_keys() -> void:
+	if _overlay_visible:
+		return
+	if _pad_swap_open():
+		_draw_pad_swap(get_viewport_rect().size, maxf(22.0, 26.0 * _scale))
+		return
+	var badges: Array = []
+	var slots := _pad_slots()
+	for i in slots.size():
+		badges.append([slots[i]["rect"], str(i + 1)])
+	if signature_slot_unlocked():
+		badges.append([get_signature_slot_rect(), "5"])
+	_draw_badges(badges)
+
+# Button name at the top left of the card; the border flashes after a press.
+func _draw_badges(badges: Array) -> void:
 	var r := maxf(13.0, 17.0 * _scale)
 	for b in badges:
 		var rect: Rect2 = b[0]
@@ -235,8 +289,8 @@ func _draw_pad_swap(view: Vector2, px: float) -> void:
 	if chips.is_empty():
 		return
 	var first: Rect2 = chips[0]["rect"]
-	var title := ("Select teammate · %s Cancel" if Loc.get_locale() == "en" else "选择换上谁 · %s 取消") % _pad_name("b")
-	_pad_hint_line(title, Vector2(view.x * 0.5, first.position.y - px * 0.7), px)
+	var title := ("Select teammate · %s Cancel" if Loc.get_locale() == "en" else "选择换上谁 · %s 取消") % ("Esc" if _shows_keys() else _pad_name("b"))
+	_pad_hint_line(title, Vector2(_main_w() * 0.5 if _wide() else view.x * 0.5, first.position.y - px * 0.7), px)
 	for chip in chips:
 		var index := pad_swap_ids.find(str(chip["unit_id"]))
 		if index < 0 or index >= SWAP_KEYS.size():
@@ -246,7 +300,7 @@ func _draw_pad_swap(view: Vector2, px: float) -> void:
 		var box := Rect2(r.position + Vector2(5.0, 4.0) * _scale, Vector2(radius * 2.0, radius * 2.0))
 		draw_rect(box, pad_color)
 		draw_rect(box, Color(0.05, 0.1, 0.14, 0.9), false, 2.0 * _scale)
-		_text(_pad_name(SWAP_KEYS[index]), box.get_center() + Vector2(0, radius * 0.38), radius * 1.1, Color(0.12, 0.08, 0.02), 1)
+		_text(str(index + 1) if _shows_keys() else _pad_name(SWAP_KEYS[index]), box.get_center() + Vector2(0, radius * 0.38), radius * 1.1, Color(0.12, 0.08, 0.02), 1)
 
 # Dark rounded backdrop with text in gold (player 1) or blue (player 2). baseline is the centre of the text baseline.
 func _pad_hint_line(text: String, baseline: Vector2, px: float) -> void:

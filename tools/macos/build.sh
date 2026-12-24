@@ -7,6 +7,7 @@ mkdir -p "$out"
 stage="$(mktemp -d "$out/work.XXXXXXXX")"
 trap 'if [ "$?" -eq 0 ]; then rm -rf "$stage"; else echo "Build diagnostics: $stage" >&2; fi' EXIT
 app="$stage/Pokémon Rumblefield.app"
+arena="$app/Contents/Helpers/Arena.app"
 work="$stage/project"
 mkdir -p "$work"
 version="$(godot --version | cut -d. -f1-3)"
@@ -18,7 +19,7 @@ if ! git diff --quiet "$source_ref" HEAD --; then
 fi
 rev="$(git rev-parse --short "$source_ref")"
 build="$(date +%y%m%d%H%M)"
-app_version="${APP_VERSION:-1.1.33}"
+app_version="${APP_VERSION:-1.1.38}"
 if [[ ! "$app_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "APP_VERSION must have three numeric components" >&2; exit 1; fi
 cp -R project.godot scripts scenes data assets "$work/"
 # ARM64 export requires mobile texture import in the staging project only.
@@ -41,41 +42,43 @@ run_engine() {
     fi
 }
 run_engine import --editor --quit
-run_engine export --export-release macOS "$app"
-test -d "$app/Contents/MacOS"
-helper="$app/Contents/Helpers/Adventure.app"
-mkdir -p "$helper/Contents/MacOS" "$helper/Contents/Resources"
+run_engine export --export-release macOS "$stage/Arena.app"
+# The app the player opens is the WebKit shell with the story. The Godot export goes inside it.
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Helpers"
+mv "$stage/Arena.app" "$arena"
+test -d "$arena/Contents/MacOS"
 bash adventure/build_battle.sh
-python3 tools/macos/offline.py "$helper/Contents/Resources/embedded"
-cp tools/macos/controller.js "$helper/Contents/Resources/"
+python3 tools/macos/offline.py "$app/Contents/Resources/embedded"
+cp tools/macos/controller.js "$app/Contents/Resources/"
 cp tools/macos/Adventure.swift "$stage/main.swift"
 for arch in arm64 x86_64; do
-    xcrun swiftc -O -target "$arch-apple-macos12.0" "$stage/main.swift" tools/macos/Controllers.swift -o "$stage/$arch"
+    xcrun swiftc -O -target "$arch-apple-macos13.0" "$stage/main.swift" tools/macos/Controllers.swift -o "$stage/$arch"
 done
-lipo -create "$stage/arm64" "$stage/x86_64" -output "$helper/Contents/MacOS/Adventure"
-cp "$app/Contents/Resources/icon.icns" "$helper/Contents/Resources/"
-python3 - "$app" "$helper" "$rev" "$app_version" "${ADVENTURE_SITE:-http://127.0.0.1:8080/prologue/}" <<'PY'
+lipo -create "$stage/arm64" "$stage/x86_64" -output "$app/Contents/MacOS/Rumblefield"
+cp "$arena/Contents/Resources/icon.icns" "$app/Contents/Resources/"
+python3 - "$app" "$arena" "$rev" "$app_version" "${ADVENTURE_SITE:-http://127.0.0.1:8080/prologue/}" <<'PY'
 from pathlib import Path
 import sys,plistlib
-app,helper=(Path(p)/'Contents/Info.plist' for p in sys.argv[1:3])
-info=plistlib.loads(app.read_bytes())
+app,arena=(Path(p)/'Contents/Info.plist' for p in sys.argv[1:3])
+info=plistlib.loads(arena.read_bytes())
 # ZIP tools may normalize accented filenames between NFC and NFD. Keep
 # signed resource paths ASCII and retain the display name in the plist.
 binary=info['CFBundleExecutable']
-(app.parent/'MacOS'/binary).rename(app.parent/'MacOS'/'Rumblefield')
-(app.parent/'Resources'/(binary+'.pck')).rename(app.parent/'Resources'/'Rumblefield.pck')
+(arena.parent/'MacOS'/binary).rename(arena.parent/'MacOS'/'Arena')
+(arena.parent/'Resources'/(binary+'.pck')).rename(arena.parent/'Resources'/'Arena.pck')
 info.pop('LSMinimumSystemVersionByArchitecture',None)
-info.update(LSMinimumSystemVersion='13.0',CFBundleExecutable='Rumblefield',CFBundleShortVersionString=sys.argv[4],RumblefieldSource=sys.argv[3])
-app.write_bytes(plistlib.dumps(info))
-helper.write_bytes(plistlib.dumps(dict(
-    CFBundleExecutable='Adventure',CFBundleIdentifier=info['CFBundleIdentifier']+'.adventure',
-    CFBundleName='潮汐镇',CFBundlePackageType='APPL',CFBundleIconFile='icon.icns',
-    CFBundleURLTypes=[dict(CFBundleURLName=info['CFBundleIdentifier']+'.adventure',
-                           CFBundleURLSchemes=['rumblefield-adventure'])],
+info.update(LSMinimumSystemVersion='13.0',CFBundleExecutable='Arena',CFBundleShortVersionString=sys.argv[4],RumblefieldSource=sys.argv[3])
+arena.write_bytes(plistlib.dumps(info))
+app.write_bytes(plistlib.dumps(dict(
+    # Keep ".adventure": WebKit stores the keys of the players' adventures under this identifier.
+    CFBundleExecutable='Rumblefield',CFBundleIdentifier=info['CFBundleIdentifier']+'.adventure',
+    CFBundleName='Pokémon Rumblefield',CFBundleDisplayName='Pokémon Rumblefield',
+    CFBundlePackageType='APPL',CFBundleIconFile='icon.icns',LSApplicationCategoryType='public.app-category.games',
     CFBundleShortVersionString=info['CFBundleShortVersionString'],CFBundleVersion=info['CFBundleVersion'],
-    LSMinimumSystemVersion='12.0',AdventureSite=sys.argv[5],NSHighResolutionCapable=True)))
+    RumblefieldSource=sys.argv[3],
+    LSMinimumSystemVersion='13.0',AdventureSite=sys.argv[5],NSHighResolutionCapable=True)))
 PY
-codesign --force --sign - --timestamp=none "$helper"
+codesign --force --sign - --timestamp=none "$arena"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict --verbose=4 "$app"
 dest="$out/$app_version-$rev-$(date +%Y%m%d-%H%M%S)"

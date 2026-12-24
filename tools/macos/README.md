@@ -1,13 +1,15 @@
 # macOS app
 
-A build for personal play on Apple Silicon and Intel, with macOS 13 or later recommended. Godot
-exports the main program. "Story adventure" and "Local co-op" in its menu open a WebKit window that
-runs the bundled adventure. In that window's menu ⌘1 plays locally, ⌘2 online and ⌘3 with two players
-on one screen. Online battles, the online adventure and the move gallery need a network connection.
+A build for personal play on Apple Silicon and Intel, with macOS 13 or later recommended. The app
+opens on the story's title page, a WebKit window that runs the bundled adventure. "Battle Arena" there
+opens the Godot program inside the bundle (`Contents/Helpers/Arena.app`) in place of that window, and
+"Back to Home" in the arena returns. Closing either window ends the app. In the app's menu ⌘1 plays
+locally, ⌘2 online, ⌘3 with two players on one screen, and ⌘4 opens the arena. Online battles, the online adventure and the move gallery need a network connection.
 
-The main program uses the project's normal desktop save folder. The local adventure saves to
+The arena uses the project's normal desktop save folder. The local adventure saves to
 `~/Library/Application Support/Rumblefield/Adventure` and runs on a loopback server that the app
-manages. Room credentials live in the window's own WebKit store, separate from Safari and Chrome, so
+manages. Room credentials live in the app's own WebKit store, which belongs to
+its bundle identifier (never change it), separate from Safari and Chrome, so
 continue a room started in a browser in that browser.
 
 ## Building
@@ -35,7 +37,7 @@ Developer ID or notarisation, so other Macs may refuse to open a downloaded copy
 
 ## Checking
 
-This unpacks the ZIP into its own folder, checks architectures and signatures, starts the program,
+This unpacks the ZIP into its own folder, checks architectures and signatures, starts the arena,
 enters a practice battle and saves screenshots:
 
 ```sh

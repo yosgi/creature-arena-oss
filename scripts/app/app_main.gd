@@ -81,6 +81,8 @@ var _seen_inbox_imported := 0
 var _reclaim_timer := 0.0
 var _web_diag_timer := 0.0
 const RECLAIM_RETRY_SECONDS := 120.0
+# Tells the Mac app's home window to show itself again (tools/macos/Adventure.swift). Any other end closes the whole app.
+const HOME_EXIT := 10
 
 
 func _ready() -> void:
@@ -94,6 +96,8 @@ func _ready() -> void:
 	theme = app_theme
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	get_window().size_changed.connect(_fit_window)
+	_fit_window()
 	var args := OS.get_cmdline_user_args()
 	if bridge == null:
 		bridge = WebBridge.new()
@@ -138,6 +142,7 @@ func _ready() -> void:
 			cloud_save.set_progress(progress)
 	_route_startup(args)
 	if OS.has_feature("rumblefield_mac"):
+		get_window().min_size = Vector2i(390, 480)
 		var pad = preload("res://scripts/app/desktop_pad.gd").new()
 		pad.name = "DesktopPad"
 		add_child(pad)
@@ -196,6 +201,15 @@ func _progress_is_writer() -> bool:
 	return progress != null and (progress as Object).has_method("is_writer") and bool((progress as Object).call("is_writer"))
 
 
+# A portrait window shows the 720x1280 canvas as on a phone. A landscape window keeps the height and adds width, which the
+# screens use for more columns (UiStyle.is_wide).
+func _fit_window() -> void:
+	var window := get_window()
+	var aspect := Window.CONTENT_SCALE_ASPECT_EXPAND if window.size.x > window.size.y else Window.CONTENT_SCALE_ASPECT_KEEP
+	if window.content_scale_aspect != aspect:
+		window.content_scale_aspect = aspect
+
+
 # Returns the route taken: "join", "reconnect", "resume" or "menu".
 func _route_startup(args: PackedStringArray) -> String:
 	if developer_mode:
@@ -243,6 +257,7 @@ func show_menu() -> void:
 	menu.eggs_requested.connect(show_eggs_home)
 	menu.saves_requested.connect(show_save_management)
 	menu.settings_requested.connect(open_settings)
+	menu.home_requested.connect(func() -> void: get_tree().quit(HOME_EXIT))
 	menu.ui_sound.connect(_on_ui_sound)
 	_set_screen(menu)
 	menu.set_resume_available(not developer_mode and not AppSettings.load_resume_ticket(bridge, _now_unix()).is_empty())
@@ -742,7 +757,10 @@ func _show_battle() -> void:
 	var battle: Control = BattleScreen.new()
 	battle.name = "BattleScreen"
 	if OS.has_feature("rumblefield_mac"):
-		battle.hud_factory = func(): return preload("res://scripts/ui/pad_battle_hud.gd").new()
+		battle.hud_factory = func():
+			var hud = preload("res://scripts/ui/pad_battle_hud.gd").new()
+			hud.keyboard = func() -> bool: return not is_instance_valid(settings_panel)
+			return hud
 	battle.sfx = sfx
 	battle.diagnostic_sink = Callable(self, "_diag")
 	battle.tutorial_steps = int(settings.tutorial_steps) if "tutorial_steps" in settings else 7

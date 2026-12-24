@@ -122,6 +122,7 @@ func _ready() -> void:
 	music_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	music_row.add_child(music_label)
 	music_value_label = UiStyle.make_label("", 28, UiStyle.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	music_value_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	music_row.add_child(music_value_label)
 	music_slider = HSlider.new()
 	music_slider.min_value = 0

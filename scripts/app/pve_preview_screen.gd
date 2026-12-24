@@ -95,6 +95,7 @@ func _ready() -> void:
 	for side in ["margin_top", "margin_bottom"]:
 		margin.add_theme_constant_override(side, 24)
 	add_child(margin)
+	UiStyle.center_content(self, margin, 24, 1300.0)
 	var col := UiStyle.make_vbox(16)
 	margin.add_child(col)
 	title_label = UiStyle.make_label("", 40, UiStyle.MUTED)
@@ -112,7 +113,10 @@ func _ready() -> void:
 	col.add_child(resumed_label)
 	var team_panel := UiStyle.make_panel()
 	team_panel.name = "Team"
-	col.add_child(team_panel)
+	team_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var teams := UiStyle.make_halves(self, 16)
+	col.add_child(teams)
+	teams.add_child(team_panel)
 	var tv := UiStyle.make_vbox(10)
 	team_panel.add_child(tv)
 	team_title = UiStyle.make_label("", 28, UiStyle.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
@@ -139,7 +143,8 @@ func _ready() -> void:
 		team_names.append(name_label)
 	var own_panel := UiStyle.make_panel()
 	own_panel.name = "OwnTeam"
-	col.add_child(own_panel)
+	own_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	teams.add_child(own_panel)
 	var own_col := UiStyle.make_vbox(10)
 	own_panel.add_child(own_col)
 	own_team_title = UiStyle.make_label("", 28, UiStyle.WHITE)

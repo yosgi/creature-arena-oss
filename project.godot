@@ -18,6 +18,8 @@ window/size/viewport_width=720
 window/size/viewport_height=1280
 window/size/window_width_override=360
 window/size/window_height_override=640
+window/size/window_width_override.rumblefield_mac=1100
+window/size/window_height_override.rumblefield_mac=790
 window/stretch/mode="canvas_items"
 window/handheld/orientation=1
 

@@ -36,7 +36,7 @@ func update_armed_preview() -> void:
 func drop_target(card: Dictionary, pos: Vector2) -> Dictionary:
 	var kind: String = str(card["kind"])
 	var out := {"legal": false, "target": {}, "where": "none"}
-	if pos.y >= _hud._bottom_top():
+	if _hud.get_hand_area().has_point(pos):
 		out["where"] = "hand"
 		return out
 	match kind:
@@ -188,7 +188,7 @@ func draw_drag_layer() -> void:
 	# Over the strip, lift the card above the portraits.
 	if not chips.is_empty():
 		var strip_top: float = _hud._field_rect.end.y - (HudLayout.CHIP_H + 16.0) * s
-		if pos.y >= strip_top - 8.0 * s and pos.y < _hud._bottom_top():
+		if pos.y >= strip_top - 8.0 * s and not _hud.get_hand_area().has_point(pos):
 			center.y = minf(center.y, strip_top - sz.y * 0.5 - 10.0 * s)
 	var r := Rect2(center - sz * 0.5, sz)
 	var legal: bool = bool(_hud._hover_target.get("legal", false))
@@ -251,7 +251,7 @@ func draw_chip(chip: Dictionary, kind: String, hover: bool) -> void:
 # Shown in place of the strip when a swap or partner card has no target.
 func _draw_strip_notice(text: String) -> void:
 	var s: float = _hud._scale
-	var r := Rect2(HudLayout.PAD * s, _hud._strip_top() + HudLayout.CHIP_H * s * 0.3, _hud.size.x - HudLayout.PAD * s * 2.0, HudLayout.CHIP_H * s * 0.5)
+	var r := Rect2(HudLayout.PAD * s, _hud._strip_top() + HudLayout.CHIP_H * s * 0.3, _hud._main_w() - HudLayout.PAD * s * 2.0, HudLayout.CHIP_H * s * 0.5)
 	_hud.draw_rect(r, Color(0.06, 0.09, 0.12, 0.9))
 	_hud.draw_rect(r, Color(HudLayout.RED, 0.8), false, 3.0 * s)
 	_hud._text(text, Vector2(r.get_center().x, r.get_center().y + 8.0 * s), 22.0 * s, HudLayout.ORANGE, 1, r.size.x - 20.0 * s)

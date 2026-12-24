@@ -60,13 +60,11 @@ func run():
 	check(pad.selected.name=="SoloPractice","ignore drift")
 	await axis(JOY_AXIS_LEFT_Y,0.86)
 	await axis(JOY_AXIS_LEFT_Y,0)
-	check(pad.selected.name=="StoryAdventure","stick selects adventure")
+	check(pad.selected.name=="Training","stick selects training")
 	await shot("pad-menu")
 	await tap(JOY_BUTTON_DPAD_DOWN)
-	if root.find_child("LocalCoop", true, false):
-		check(pad.selected.name=="LocalCoop","d-pad selects local co-op")
-		await tap(JOY_BUTTON_DPAD_DOWN)
-	check(pad.selected.name=="Training","d-pad")
+	check(pad.selected.name=="PlayWithAFriend","d-pad")
+	await tap(JOY_BUTTON_DPAD_UP)
 	await tap(JOY_BUTTON_A)
 	if app.session==null or not app.session.has_method("is_training"):
 		printerr("failed to enter training")

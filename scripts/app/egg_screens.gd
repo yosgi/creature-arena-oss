@@ -83,6 +83,7 @@ func _ready() -> void:
 	for side in ["margin_top", "margin_bottom"]:
 		margin.add_theme_constant_override(side, 18)
 	add_child(margin)
+	UiStyle.center_content(self, margin)
 	var col := UiStyle.make_vbox(10)
 	margin.add_child(col)
 	title_label = UiStyle.make_label("", 44)
@@ -151,6 +152,7 @@ func _ready() -> void:
 	grid.add_theme_constant_override("v_separation", 12)
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(grid)
+	UiStyle.fit_columns(self, scroll, grid, CELL_SIZE.x, COLUMNS)
 	empty_illustration = EggUi.EggIcon.new("common", Vector2(150, 172))
 	empty_illustration.name = "EmptyEgg"
 	empty_illustration.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

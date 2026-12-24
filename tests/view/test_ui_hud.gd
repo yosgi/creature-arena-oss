@@ -408,13 +408,14 @@ func _test_layout_sizes() -> void:
 			var r: Rect2 = rects[i]
 			_check(r.size.y >= 170.0 * s - 0.01, tag + " card slot %d tall enough" % i)
 			_check(r.size.x >= 100.0 * s, tag + " card slot %d wide enough (%.1f)" % [i, r.size.x])
-			_check(r.position.y >= field.end.y and r.end.y <= sz.y and r.position.x >= 0.0 and r.end.x <= sz.x, tag + " card slot %d on screen below field" % i)
+			# Below the arena on a phone, beside it in a wide window.
+			_check(not r.intersects(field) and Rect2(Vector2.ZERO, sz).encloses(r), tag + " card slot %d on screen clear of field" % i)
 			for j in range(i + 1, rects.size()):
 				_check(not r.intersects(rects[j]), tag + " slots %d/%d no overlap" % [i, j])
 		# Settings gear: right end of the resource row, in thumb reach, clear of the arena and the
 		# cards
 		var gear: Rect2 = h.get_settings_button_rect()
-		_check(gear.position.y >= field.end.y and gear.end.y <= sz.y and gear.end.x <= sz.x, tag + " gear in bottom panel (%s)" % gear)
+		_check(h.get_hand_area().encloses(gear) and not gear.intersects(field), tag + " gear in card area (%s)" % gear)
 		_check(gear.position.x > sz.x * 0.7, tag + " gear at right edge (thumb reach)")
 		_check(gear.size.x >= 60.0 * s, tag + " gear big enough")
 		for r in rects:

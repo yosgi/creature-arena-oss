@@ -182,7 +182,7 @@ static func make_screen_column(root: Control, separation: int) -> VBoxContainer:
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(center)
 	var col := make_vbox(separation)
-	col.custom_minimum_size = Vector2(CONTENT_WIDTH, 0)
+	fit_column(root, center, col, 860.0)
 	center.add_child(col)
 	return col
 
@@ -202,3 +202,56 @@ static func make_role_tag(role: String, font_size: int, color: Color = MUTED, te
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(l)
 	return h
+
+
+# --- Computer windows ---
+
+# app_main widens the canvas in a landscape window, so its height stays 1280 and its width grows.
+const WIDE_WIDTH := 1100.0
+const WIDE_CONTENT := 1560.0
+
+
+static func is_wide(area: Vector2) -> bool:
+	return area.x >= WIDE_WIDTH and area.x > area.y
+
+
+# Side margins that keep the content of a very wide window within reach of the eyes.
+static func center_content(root: Control, margin: MarginContainer, narrow: int = 24, widest: float = WIDE_CONTENT) -> void:
+	var fit := func() -> void:
+		var side := maxi(narrow, int((root.size.x - widest) * 0.5)) if is_wide(root.size) else narrow
+		margin.add_theme_constant_override("margin_left", side)
+		margin.add_theme_constant_override("margin_right", side)
+	root.resized.connect(fit)
+	fit.call()
+
+
+# As many columns as fit, at least the number for a phone.
+static func fit_columns(root: Control, area: Control, grid: GridContainer, cell_width: float, fewest: int) -> void:
+	var fit := func() -> void:
+		var gap := float(grid.get_theme_constant("h_separation"))
+		var room := area.size.x - 16.0
+		grid.columns = maxi(fewest, int((room + gap) / (cell_width + gap))) if is_wide(root.size) else fewest
+	area.resized.connect(fit)
+	fit.call()
+
+
+# A column in the middle of the screen. In a wide window it gets this width and is centred vertically too.
+static func fit_column(root: Control, center: CenterContainer, col: Control, wide_width: float) -> void:
+	var fit := func() -> void:
+		var wide := is_wide(root.size)
+		col.custom_minimum_size.x = wide_width if wide else CONTENT_WIDTH
+		center.size_flags_vertical = Control.SIZE_EXPAND_FILL if wide else Control.SIZE_FILL
+	root.resized.connect(fit)
+	fit.call()
+
+
+# Two halves: one below the other on a phone, side by side in a wide window.
+static func make_halves(root: Control, separation: int) -> BoxContainer:
+	var box := BoxContainer.new()
+	box.name = "Halves"
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", separation)
+	var fit := func() -> void: box.vertical = not is_wide(root.size)
+	root.resized.connect(fit)
+	fit.call()
+	return box

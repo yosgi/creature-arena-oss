@@ -526,12 +526,13 @@ func _update_support_panel(delta: float) -> void:
 			b.text = Loc.t("battle.support.partner", {"name": pname})
 		b.disabled = not bool(session.can_send_support("partner", str(g["unit_id"])).get("ok", false))
 	var field: Rect2 = hud.get_field_rect() if hud != null else Rect2(Vector2.ZERO, size)
-	var s := maxf(0.5, size.x / 720.0) if size.x > 0.0 else 1.0
+	var s := maxf(0.5, minf(size.x / 720.0, size.y / 1280.0)) if size.x > 0.0 else 1.0
 	var pad := 16.0 * s
-	support_panel.size = Vector2(maxf(100.0, size.x - pad * 2.0), 0)
+	var hand: Rect2 = hud.get_hand_area() if hud != null and hud.has_method("get_hand_area") else Rect2(Vector2.ZERO, size)
+	support_panel.size = Vector2(maxf(100.0, hand.size.x - pad * 2.0), 0)
 	support_panel.custom_minimum_size = support_panel.size
 	var top: float = float(hud.get_bottom_free_top()) if hud != null and hud.has_method("get_bottom_free_top") else field.end.y + 8.0 * s
-	support_panel.position = Vector2(pad, top)
+	support_panel.position = Vector2(hand.position.x + pad, top)
 
 
 func _on_support_guest_pressed(i: int) -> void:
@@ -573,7 +574,7 @@ func _build_strip() -> void:
 
 # The strip sits below the status banner (logical y 10 to 64), with the reward panel under it.
 func _layout_coop_ui(field: Rect2) -> void:
-	var s := maxf(0.5, size.x / 720.0) if size.x > 0.0 else 1.0
+	var s := maxf(0.5, minf(size.x / 720.0, size.y / 1280.0)) if size.x > 0.0 else 1.0
 	var pad := 16.0 * s
 	var w := maxf(100.0, field.size.x - pad * 2.0) if field.size.x > 0.0 else maxf(100.0, size.x - pad * 2.0)
 	if reward_panel == null:
