@@ -1,0 +1,252 @@
+// The ground of Tide Town, painted cell by cell from the drawing in server/world/maps/tide_town.py
+// (sent along as the variant of one decal). Letters: c harbour cobbles, d earth, q quay slabs,
+// t headland terrace, p boardwalk, s sand, S stairs, W retaining wall, K cliff, v channel,
+// V waterfall, B bridge, ~ sea. Everything else keeps the ground of terrain.js, but paving frays
+// into it: soft materials are looked up at a wobbling position, so no cell border shows.
+import { noise, baseTile, VARIANTS } from '../terrain.js'
+import { zonePalette, parseHex, ACCENTS } from '../palette.js'
+import { hash3, bayer, K } from './pix.js'
+
+const T = 24, PAVED = 'cdqtps'
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), css = c => `rgb(${c[0]},${c[1]},${c[2]})`
+const at = (map, x, y) => map[y]?.[x] ?? 'T'
+
+const STONES = ['#b9ae9e', '#a9a49c', '#c6b699', '#9ba09f', '#b3a08c', '#c9c1b1'].map(h => K(h))
+const SLABS = ['#bdb3a2', '#b2ada3', '#c5baa3', '#a9a8a2'].map(h => K(h)), TERRACE = ['#cdbb98', '#c2b296', '#d6c6a4', '#b9ad97'].map(h => K(h))
+const JOINT = K('#857b70'), MOSS = K('#7f9a58'), EARTH = K('#cdab78', { dark: .055, light: .045, shift: 5 }), SAND = K('#eed9a6', { dark: .045, light: .035, shift: 5 }), WET = K('#d3bd8f', { dark: .04, light: .03, shift: 3 }), PLANK = K('#b98a5a'), ROCK = K('#9a8f84'), SPRING = K('#4fb3c4'), WALL = ['#a79c8c', '#988f86', '#b5a58d', '#8b8a86'].map(h => K(h))
+
+// Stones laid in courses: [ramp index, light step or -1 for the joint].
+function courses(X, Y, h, w, seed) {
+  const row = Math.floor(Y / h), y = Y - row * h, shift = Math.floor(hash3(row, 1, seed) * w)
+  let u = X + shift + 4096, n = Math.floor(u / w)
+  // Every second joint moves, so that stones differ in length.
+  const joint = k => k * w + (k % 2 ? Math.floor((hash3(k, row, seed + 1) - .5) * w * .5) : 0)
+  if (u < joint(n)) n--
+  else if (u >= joint(n + 1)) n++
+  const x = u - joint(n), len = joint(n + 1) - joint(n), tone = hash3(n, row, seed + 2)
+  return { x, y, len, tone, id: hash3(n, row, seed + 3), n, row }
+}
+function cobble(X, Y) {
+  const s = courses(X + Math.round(Math.sin(Y / 31) * 2), Y + Math.round(Math.sin(X / 37) * 2.4), 7, 10, 11), R = STONES[Math.floor(s.id * STONES.length)]
+  const corner = (s.x < 1 || s.x >= s.len - 2) && (s.y < 1 || s.y >= 5)
+  if (s.y >= 6 || s.x >= s.len - 1 || corner) return noise(21, X / 17, Y / 17) > .66 && hash3(X, Y, 3) < .6 ? MOSS[2] : JOINT[hash3(X >> 1, Y, 4) < .3 ? 1 : 2]
+  let v = s.tone < .22 ? 2 : s.tone > .8 ? 4 : 3
+  if (s.y === 0 || s.x === 0) v++
+  else if (s.y === 5 || s.x === s.len - 2) v--
+  if (hash3(X, Y, 6) < .05) v--
+  return R[clamp(v, 1, 5)]
+}
+function slab(X, Y, set, h, w, seed, grass) {
+  const s = courses(X, Y, h, w, seed), R = set[Math.floor(s.id * set.length)]
+  if (s.y >= h - 1 || s.x >= s.len - 1) return grass && noise(seed, X / 13, Y / 13) > .5 ? MOSS[hash3(X, Y, 2) < .4 ? 3 : 2] : JOINT[1]
+  let v = s.tone < .25 ? 2 : 3
+  if (s.y === 0 || s.x === 0) v++
+  if (s.y === h - 2) v--
+  // Chips and a thin crack here and there.
+  if (s.tone > .86 && Math.abs(s.x - s.len / 2 - (s.y - h / 2) * .5) < .6) v = 1
+  if (hash3(X, Y, 8) < .045) v += hash3(X, Y, 9) < .5 ? -1 : 1
+  return R[clamp(v, 1, 5)]
+}
+function earth(X, Y) {
+  const k = noise(31, X / 23, Y / 15) * .7 + noise(32, X / 6, Y / 5) * .3, b = bayer(X & 1023, Y & 1023) * .06
+  let v = k > .63 + b ? 4 : k < .3 + b ? 2 : 3
+  if (hash3(X >> 1, Y >> 1, 33) < .022) v = 5
+  else if (hash3(X >> 1, (Y - 1) >> 1, 33) < .022) v = 1
+  return EARTH[v]
+}
+function sand(X, Y, wet) {
+  const wave = Math.sin(Y * .5 + Math.sin(X * .05) * 2.2 + noise(41, X / 23, Y / 17) * 6), k = noise(42, X / 31, Y / 23)
+  let v = wave > .86 && k > .45 ? 4 : wave < -.93 && k > .5 ? 2 : 3
+  if (hash3(X, Y, 43) < .012) v = 5
+  else if (hash3(X, Y, 44) < .014) v = 1
+  if (wet < 10 + noise(45, X / 11, 2) * 6) return WET[wet < 5 ? 1 : clamp(v, 1, 3)]
+  return SAND[v]
+}
+// The same grass as terrain.js paints for this map, pixel for pixel, so that it can grow into the paving.
+const SEED = 9, GREEN = zonePalette({ land: '#9cc76e', coast: true, decor: 'tide' }).ramps.ground, LAWN = [], BLOOM = ACCENTS.map(parseHex)
+const tone = (x, y) => noise(SEED + 301, x / 52, y / 52) * .7 + noise(SEED + 302, x / 13, y / 13) * .3
+function grass(X, Y) {
+  const cx = Math.floor(X / T), cy = Math.floor(Y / T), v = Math.floor(hash3(cx, cy, SEED + 3) * VARIANTS)
+  const tile = LAWN[v] ||= baseTile('grass', v, SEED, { tufts: true, flowers: true, bloom: v >= 2 }), k = tile[(Y - cy * T) * T + X - cx * T]
+  if (k >= 16) return BLOOM[k - 16]
+  const s = (tone(X, Y) - .5) * 2.4, e = (bayer(X & 1023, Y & 1023) - .5) * .16, c = GREEN[k], d = s > .56 + e ? GREEN[Math.min(5, k + 1)] : s < -.44 + e ? GREEN[Math.max(0, k - 1)] : c
+  return c.map((q, n) => (q + d[n]) >> 1)
+}
+// Planks across the way with nails, gaps and a grain. Laid on sand, so the ends are ragged.
+function boards(X, Y, cx, cy, map) {
+  const k = Math.floor(X / 7), x = X - k * 7, long = Math.floor(hash3(k, 7, 51) * 4)
+  const top = at(map, cx, cy - 1) !== 'p', bottom = at(map, cx, cy + 1) !== 'p', y = Y - cy * T
+  if (top && y < 2 + long || bottom && y > T - 3 - long) return null
+  if (x === 6) return PLANK[0]
+  if ((top && y === 4 + long || bottom && y === T - 6 - long) && (x === 1 || x === 4)) return PLANK[1]
+  const tone = hash3(k, Math.floor(Y / 60), 52)
+  let v = tone < .3 ? 2 : tone > .75 ? 4 : 3
+  if (x === 0) v++
+  if (hash3(k * 3 + (x >> 1), Y >> 3, 53) < .16) v--
+  return PLANK[clamp(v, 1, 5)]
+}
+function stairs(X, Y, cx, cy, map) {
+  const x = X - cx * T, y = Y - cy * T, step = y % 6
+  const left = at(map, cx - 1, cy) !== 'S' && x < 4, right = at(map, cx + 1, cy) !== 'S' && x > 19
+  if (left || right) {   // cheek walls
+    const e = left ? x : 23 - x
+    return WALL[0][e === 3 ? 1 : e === 0 ? 2 : y % 8 === 7 ? 2 : left ? 5 : 4]
+  }
+  const s = courses(X, Math.floor(Y / 6) * 9, 9, 15, 61)
+  if (step >= 4) return SLABS[1][step === 5 ? 0 : 1]
+  if (s.x === 0) return SLABS[1][2]
+  const worn = Math.abs(x - 12) < 7 && hash3(X >> 1, Y, 5) < .3
+  return SLABS[Math.floor(s.id * 4)][step === 0 ? 5 : worn ? 5 : 4]
+}
+// A retaining wall: coping on top, squared stone below, ivy hanging over the edge.
+function wall(X, Y, cx, cy, map) {
+  const y = Y - cy * T, below = at(map, cx, cy + 1)
+  if (below === 'W') {   // the wall turns: only its coping is seen from above
+    const x = X - cx * T, from = at(map, cx - 1, cy) === 'W' ? 0 : 6
+    if (x < from || x > 17 && at(map, cx + 1, cy) !== 'W') return grass(X, Y)
+    if (x >= from && x <= 17) return SLABS[1][Y % 13 === 0 ? 1 : x === from ? 5 : x === 17 ? 1 : 4]
+  }
+  const ivy = noise(71, X / 15, 3), hang = ivy > .56 ? (ivy - .56) * 60 + hash3(X >> 1, 4, 7) * 5 : 0
+  if (y < 6 + hang && hang && y > 1 && hash3(X >> 1, Y >> 1, 72) < .82) return MOSS[hash3(X >> 1, Y >> 1, 73) < .3 ? 5 : hash3(X >> 1, Y >> 1, 74) < .5 ? 3 : 2]
+  if (y < 6) {
+    const s = courses(X, 0, 9, 17, 75)
+    return SLABS[Math.floor(s.id * 4)][s.x === 0 ? 1 : y === 0 ? 5 : y === 5 ? 2 : 4]
+  }
+  if (y === 6) return JOINT[0]
+  const s = courses(X, Y - 7, 6, 12, 76), R = WALL[Math.floor(s.id * 4)]
+  const wet = '~vq'.includes(below) && below !== 'q' && y > 17
+  if (s.y === 5 || s.x === s.len - 1) return JOINT[1]
+  let v = (s.y === 0 ? 4 : s.y === 4 ? 2 : 3) - (y > 19 ? 1 : 0) - (y < 9 ? 1 : 0)
+  if (wet) return hash3(X >> 1, Y >> 1, 77) < .4 ? MOSS[1] : R[Math.max(0, v - 1)]
+  return R[clamp(v, 1, 5)]
+}
+// Rock of the headland. The southern rows are a face of broken strata that stands in the water.
+const wetAt = (map, x, y) => '~v'.includes(at(map, x, y))
+function cliff(X, Y, cx, cy, map) {
+  let drop = 99
+  const cut = Math.round((noise(81, X / 9, 5) - .5) * 9)
+  for (let k = 1; k <= 2 && drop === 99; k++) if (wetAt(map, cx, cy + k) || at(map, cx, cy + k) === 's') drop = (cy + k) * T - Y
+  const wob = noise(82, X / 6, Y / 6), side = wetAt(map, cx + 1, cy) ? (cx + 1) * T - X : 99, west = wetAt(map, cx - 1, cy) ? X - cx * T : 99
+  if (drop < 30 + cut) {
+    const seam = Math.sin((Y + noise(83, X / 21, 1) * 16) * .62), col = noise(84, X / 5, Y / 14)
+    let v = 2.4 + seam * .8 + (col - .5) * 3.2 - (drop < 5 ? 1.4 : 0) + (drop > 26 + cut ? 1.6 : 0) - (side < 7 ? 1 : 0) + (west < 5 ? .8 : 0)
+    if (drop < 8 && hash3(X >> 1, Y >> 1, 85) < .35) return MOSS[1]
+    return ROCK[clamp(Math.round(v), 0, 5)]
+  }
+  // Turf on top with a rim of bare rock.
+  const south = drop < 99 ? drop - 30 - cut : 99, rim = Math.min(side, west, south) + (wob - .5) * 9
+  if (rim > 9) return noise(86, X / 9, Y / 7) > .74 ? ROCK[hash3(X >> 1, Y >> 1, 87) < .3 ? 3 : 4] : grass(X, Y)
+  if (rim > 7) return MOSS[1]
+  const facet = noise(89, (X + Y * .5) / 9, (Y - X * .3) / 7)
+  return ROCK[clamp(Math.round(3.4 + (facet > .6 ? 1 : facet < .38 ? -1.3 : 0) - (side < 5 ? 1.3 : 0) + (west < 4 ? .8 : 0)), 0, 5)]
+}
+// Dressed stone in the water where a quay or a wall meets it, and a strip of dark rock at the cliff.
+function brink(X, Y, cx, cy, map) {
+  const x = X - cx * T, y = Y - cy * T
+  const lip = (k, dist, from) => {
+    if (!'qWK'.includes(k) || dist >= 4 + (k === 'K' ? noise(91, (X + Y) / 5, 2) * 3 : 0)) return null
+    if (k === 'K') return ROCK[dist > 3 ? 0 : hash3(X >> 1, Y >> 1, 92) < .4 ? 1 : 2]
+    return WALL[1][dist === 3 ? 0 : (from ? Y : X) % 9 === 0 ? 1 : from && dist < 2 ? 3 : 2]
+  }
+  return lip(at(map, cx, cy - 1), y, 0) || lip(at(map, cx - 1, cy), x, 1) || lip(at(map, cx + 1, cy), 23 - x, 1)
+}
+// The spring and its channel: clear shallow water between curbstones. V falls over a wall.
+function stream(X, Y, cx, cy, map, own) {
+  const x = X - cx * T, y = Y - cy * T, dry = (i, j) => !'vVB~'.includes(at(map, cx + i, cy + j))
+  const d = Math.min(dry(-1, 0) ? x : 99, dry(1, 0) ? 23 - x : 99, dry(0, -1) ? y : 99, dry(0, 1) ? 23 - y : 99), along = x < 6 || x > 17 ? Y : X
+  if (own === 'V' && y > 5) {
+    if (d < 4) return wall(X, Y, cx, cy, map)
+    return SPRING[y < 8 ? 5 : hash3(X >> 1, Y >> 4, 93) < .45 ? 5 : hash3(X, Y >> 3, 94) < .5 ? 4 : 3]
+  }
+  if (d < 5) { const cut = (along + (d < 5 && x > 12 ? 5 : 0)) % 10; return WALL[(along / 10 | 0) % 2 ? 2 : 0][d === 4 ? 1 : cut === 0 ? 1 : d === 0 ? 2 : cut === 1 ? 5 : 4] }
+  if (d < 7) return SPRING[1]
+  const pebble = hash3(X >> 1, Y >> 1, 95)
+  return SPRING[pebble < .06 ? 2 : pebble > .95 ? 4 : noise(96, X / 7, Y / 5) > .66 ? 4 : 3]
+}
+// The footbridges over the channel: boards with a stone kerb where the stream goes under.
+function bridge(X, Y, cx, cy, map) {
+  const y = Y - cy * T, x = X - cx * T, top = at(map, cx, cy - 1) !== 'B', low = at(map, cx, cy + 1) !== 'B'
+  if (top && y < 4) return WALL[2][y === 0 ? 5 : y === 3 ? 1 : 4]
+  if (low && y > 18) return y > 22 ? JOINT[0] : WALL[2][y === 19 ? 5 : y === 22 ? 1 : 3]
+  const k = x % 6, tone3 = hash3(Math.floor(x / 6), 3, 97)
+  if (k === 5) return PLANK[0]
+  return PLANK[clamp((tone3 < .4 ? 3 : 4) + (k === 0 ? 1 : 0) - (hash3(X >> 1, Y >> 3, 98) < .2 ? 1 : 0) - (top && y < 6 ? 1 : 0), 1, 5)]
+}
+// What lies at a point: every material reaches half a cell past its last cell, rounded and frayed.
+// Walls, water and stairs count as whatever is beside them.
+function material(X, Y, map, own) {
+  const u = X / T - .5, v = Y / T - .5, i = Math.floor(u), j = Math.floor(v), ease = f => f * f * (3 - 2 * f), fx = ease(u - i), fy = ease(v - j)
+  const sum = {}
+  let best = own, most = -1
+  for (const [a, b, w] of [[i, j, (1 - fx) * (1 - fy)], [i + 1, j, fx * (1 - fy)], [i, j + 1, (1 - fx) * fy], [i + 1, j + 1, fx * fy]]) {
+    let k = at(map, a, b)
+    if (!PAVED.includes(k)) k = '.,TR'.includes(k) ? '.' : own
+    sum[k] = (sum[k] || 0) + w
+  }
+  for (const k in sum) { const w = sum[k] + (noise(100 + k.charCodeAt(0), X / 7, Y / 7) - .5) * .5; if (w > most) { most = w; best = k } }
+  return [best, most, Object.keys(sum).length > 1]
+}
+function pixel(X, Y, cx, cy, map, own) {
+  if (own === 'S') return stairs(X, Y, cx, cy, map)
+  if (own === 'W') return wall(X, Y, cx, cy, map)
+  if (own === 'K') return cliff(X, Y, cx, cy, map)
+  if (own === '~') return brink(X, Y, cx, cy, map)
+  if (own === 'v' || own === 'V') return stream(X, Y, cx, cy, map, own)
+  if (own === 'B') return bridge(X, Y, cx, cy, map)
+  let [k] = material(X, Y, map, own)
+  if (own === 'p') k = 'p'
+  else if (k === 'p') k = own
+  if (k === '.' || k === ',') return PAVED.includes(own) ? grass(X, Y) : null
+  const y = Y - cy * T
+  let c
+  // The edge of the quay is a wall towards the water.
+  if (own === 'q' && wetAt(map, cx, cy + 1)) {
+    if (y >= 15) { const s = courses(X, Y, 6, 13, 111); return y === 15 || s.x === s.len - 1 || s.y === 5 ? JOINT[0] : WALL[Math.floor(s.id * 4)][y > 20 ? 1 : 2] }
+    if (y >= 10) return SLABS[2][courses(X, 0, 9, 21, 112).x === 0 ? 1 : y === 10 ? 5 : y === 14 ? 3 : 4]
+  }
+  const wet = Math.min(wetAt(map, cx, cy + 1) ? T - y : 99, wetAt(map, cx + 1, cy) ? (cx + 1) * T - X : 99, wetAt(map, cx - 1, cy) ? X - cx * T : 99, wetAt(map, cx, cy - 1) ? y : 99)
+  if (k === 'c') c = cobble(X, Y)
+  else if (k === 'd') c = earth(X, Y)
+  else if (k === 'q') c = slab(X, Y, SLABS, 12, 19, 121)
+  else if (k === 't') c = slab(X, Y, TERRACE, 14, 22, 131, true)
+  else if (k === 's') c = sand(X, Y, wet)
+  else c = boards(X, Y, cx, cy, map) || sand(X, Y, 99)
+  // Sand blown over the stones near the beaches.
+  if ('cqt'.includes(k)) {
+    let near = 0
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (at(map, cx + i, cy + j) === 's') near++
+    if (near && bayer(X & 1023, Y & 1023) < (noise(141, X / 27, Y / 9) - .6 + near * .015) * 4) c = sand(X, Y, 99)
+  }
+  // Shade at the foot of walls.
+  if ('WK'.includes(at(map, cx, cy - 1)) && y < 5 && k !== 'p') c = c.map(v => Math.round(v * (.74 + y * .05)))
+  return c
+}
+// Worn lines of white chalk and coloured stones in the middle of the square.
+function rose(X, Y) {
+  const u = X - 780, v = Y - 588, d = Math.hypot(u, v * 1.18)
+  if (d > 66) return null
+  const a = Math.atan2(v * 1.18, u), q = ((a / Math.PI * 4 + 16.5) % 1) - .5, n = Math.round(a / Math.PI * 4 + 8) % 2
+  const w = (n ? 40 : 58) - d, inside = w > 0 && Math.abs(q) * d * .8 < w * (n ? .2 : .26)
+  if (d < 7) return ['#e2b04c', 3]
+  if (inside) return [q < 0 ? '#4f8fa8' : '#e9dfc8', 3]
+  if (d > 60) return ['#4f8fa8', 2]
+  return null
+}
+export function tideGround(r, x, y, q) {
+  const own = at(q.v, q.x, q.y)
+  if ('T+R'.includes(own)) return
+  for (let j = 0; j < T; j++) {
+    let from = 0, last = null
+    for (let i = 0; i <= T; i++) {
+      let c = null
+      if (i < T) {
+        const X = q.x * T + i, Y = q.y * T + j, p = pixel(X, Y, q.x, q.y, q.v, own), s = p && own === 'c' && Math.abs(X - 780) < 70 && Math.abs(Y - 588) < 60 && rose(X, Y)
+        if (s) { const R = K(s[0]), l = (p[0] + p[1] + p[2]) / 3; c = css(R[clamp(l > 190 ? s[1] + 1 : l > 150 ? s[1] : s[1] - 1, 0, 5)]) }
+        else if (p) c = css(p)
+      }
+      if (c === last && i < T) continue
+      if (last) r(x + from, y + j, i - from, 1, last)
+      from = i; last = c
+    }
+  }
+}
