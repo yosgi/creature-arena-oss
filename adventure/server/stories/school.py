@@ -442,11 +442,12 @@ class SchoolStory:
 
     def school_count(self, i, alone=False):
         """Both press within COUNT_WINDOW seconds to count to ten; without a friend around, one
-        player counts alone.
+        player counts alone. Two who read the same talk count together with one press: the one who
+        reads along has no button of their own.
         """
         mate = self.school_mate(i)
         other = self.school_press[mate] if mate is not None else None
-        if mate is None or alone or other is not None and self.now-other <= COUNT_WINDOW:
+        if mate is None or alone or self.listen[mate] == i or other is not None and self.now-other <= COUNT_WINDOW:
             return self.school_ten(i)
         self.school_press[i] = self.now
         self.tide_open(i, GHOST)
