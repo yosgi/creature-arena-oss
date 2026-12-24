@@ -174,7 +174,7 @@ class Eggs(EggHints, EggCast):
                 return self.egg_end()
             if dist(p['pos'], center(*egg.at)) > LEAVE:
                 return self.egg_return()
-        elif p['region'] != egg.z or self.now > s['home']:
+        elif p['region'] != egg.z or self.now > s['home'] or self.egg_stage():
             return self.egg_end()
         for seat, q in enumerate(self.players):
             if q['region'] == egg.z:
