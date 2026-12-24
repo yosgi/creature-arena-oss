@@ -135,7 +135,17 @@ export function door(p, x, y, w, h, hex, { arch = false, window = true, trim = C
     if (!inside) { p.set(x + i, y + j, K(trim)[i < 1 || j < 0 && u < 0 ? 4 : 2]); continue }
     p.set(x + i, y + j, K(hex)[i % 4 === 3 ? 1 : i % 4 === 0 ? 4 : 3 - (j < 3 ? 1 : 0)])
   }
-  if (window) { p.fill(x + 3, y + (arch ? 6 : 4), w - 6, 7, GLASS, 1); p.fill(x + 3, y + (arch ? 6 : 4), w - 7, 2, GLASS, 4) }
+  // No two doors alike: what is let into the wood says who lives behind it.
+  const m = x + (w >> 1), t = y + (arch ? 6 : 4)
+  if (window === true || window === 'pane') { p.fill(x + 3, t, w - 6, 7, GLASS, 1); p.fill(x + 3, t, w - 7, 2, GLASS, 4) }
+  if (window === 'round') { p.ball(m - .5, t + 4, 5, 5, GOLD, { flat: .5 }); p.ball(m - .5, t + 4, 3.4, 3.4, GLASS, { flat: .6 }) }
+  if (window === 'lens') { p.ball(m - .5, t + 4, 5, 5, DARK, { flat: 1 }); p.ball(m - .5, t + 4, 3.6, 3.6, GOLD); p.ball(m - .5, t + 4, 2.2, 2.2, '#28405e'); p.set(m - 2, t + 3, [240, 250, 255]) }
+  if (window === 'slats') range(4, k => { p.fill(x + 3, t + k * 4, w - 6, 3, hex, 5); p.fill(x + 3, t + 2 + k * 4, w - 6, 1, hex, 0) })
+  if (window === 'fan') { for (let k = -5; k <= 5; k++) for (let j = 0; j < 6; j++) if (k * k + (5 - j) ** 2 < 30) p.set(m + k, y + 3 + j, K(Math.abs(k) % 3 === 0 ? CREAM : '#ffd98a')[j < 2 ? 5 : 3]) }
+  if (window === 'heart') { p.fill(m - 3, t + 1, 2, 2, DARK, 0); p.fill(m + 1, t + 1, 2, 2, DARK, 0); p.fill(m - 3, t + 2, 6, 2, DARK, 0); p.fill(m - 2, t + 4, 4, 1, DARK, 0); p.fill(m - 1, t + 5, 2, 1, DARK, 0) }
+  if (window === 'wreath') { for (let a = 0; a < 6.28; a += .5) p.ball(m - .5 + Math.cos(a) * 4, t + 5 + Math.sin(a) * 4, 1.8, 1.8, LEAF, { noise: .4 }); p.fill(m - 2, t + 8, 4, 2, RED, 4) }
+  if (window === 'half') { p.fill(x, y + (h >> 1) - 1, w, 1, hex, 0); p.fill(x, y + (h >> 1), w, 1, hex, 5); p.fill(x + 3, t, w - 6, 6, GLASS, 2); p.fill(m - 1, t, 1, 6, trim, 4); p.fill(x + 3, t + 3, w - 6, 1, trim, 4) }
+  if (window === 'knocker') { p.ball(m - .5, t + 5, 3, 3, GOLD, { flat: .4 }); p.ball(m - .5, t + 5, 1.4, 1.4, hex, { flat: 1, lo: 2 }); for (const v of [y + 3, y + h - 8]) p.fill(x + 1, v, w - 2, 2, IRON, 2) }
   p.fill(x + w - 4, y + (h >> 1) + 2, 2, 2, GOLD, 5)
   p.fill(x - 4, -3, w + 8, 3, STONE, 4); p.fill(x - 4, -1, w + 8, 1, STONE, 2); p.fill(x - 6, 0, w + 12, 3, STONE, 3); p.fill(x - 6, 2, w + 12, 1, STONE, 1)
 }
@@ -182,7 +192,7 @@ HOUSES.tide_lab = { size: [152, 150, 76, 140], panes: [[-46, -34, 14, 14], [28, 
   pane(p, -8, -73, 14, 14, { round: true, frame: GOLD, bars: 1 })
   pane(p, -46, -34, 14, 14, { bars: 1 }); shutters(p, -46, -34, 14, 14, COPPER); flowerbox(p, -49, -16, 20, [CREAM, BLUE], 3)
   pane(p, 24, -34, 14, 14, { bars: 1 }); shutters(p, 24, -34, 14, 14, COPPER); flowerbox(p, 21, -16, 20, [GOLD, CREAM], 5)
-  door(p, -9, -30, 17, 30, COPPER, { arch: true, trim: '#cfcab8' })
+  door(p, -9, -30, 17, 30, COPPER, { window: 'round', arch: true, trim: '#cfcab8' })
   // Rain gauge, a mast for the wind cups (they turn, see tide_town.js) and a chalk board of tides.
   p.post(-41, -122, 2, 36, IRON, 0); p.fill(-46, -112, 12, 1, IRON, 3); p.post(-60, -20, 3, 20, WOOD); p.fill(-62, -27, 7, 9, GLASS, 4); p.fill(-61, -22, 5, 4, BLUE, 3)
   p.fill(12, -20, 10, 14, DARK, 3); p.fill(13, -19, 8, 11, '#3c5450', 2); p.line(14, -13, 16, -16, CREAM, 4); p.line(16, -16, 20, -11, CREAM, 4); p.fill(14, -9, 5, 1, CREAM, 3)
@@ -207,7 +217,7 @@ HOUSES.tide_photo = { size: [148, 142, 74, 132], panes: [[-52, -34, 28, 24], [24
   p.post(-30, -14, 2, 5, DARK); p.poly([[-33, -26], [-26, -26], [-23, -13], [-36, -13]], '#e58fa8', x => x < -30 ? 5 : 3); p.fill(-32, -30, 5, 4, '#e58fa8', 3); p.fill(-33, -22, 8, 1, CREAM, 5); p.fill(-53, -11, 30, 2, WOOD, 4)
   awning(p, -57, -41, 38, 9, '#9a6b9c')
   pane(p, 24, -34, 14, 16, { frame: '#f0e2cf' }); shutters(p, 24, -34, 14, 16, '#8a6a94'); flowerbox(p, 20, -14, 22, ['#e58fa8', '#b79cf0'], 6)
-  door(p, -9, -31, 18, 31, '#7a5468', { arch: true, trim: '#cdb9a6' })
+  door(p, -9, -31, 18, 31, '#7a5468', { window: 'lens', arch: true, trim: '#cdb9a6' })
   ivy(p, 55, -50, -4, 4, 6); bush(p, 47, 1, 7, 2, LEAF, '#e58fa8')
   p.edge().shadow(4, 1, 66, 9)
 } }
@@ -223,7 +233,7 @@ HOUSES.tide_tackle = { size: [156, 136, 78, 126], panes: [[-48, -33, 18, 14], [2
   pane(p, -48, -33, 18, 14, { frame: BLEACH, bars: 2 }); pane(p, 28, -33, 18, 14, { frame: BLEACH, bars: 2 })
   // Rods and lures in the windows.
   for (const [x, c] of [[-44, RED], [-38, GOLD], [-34, BLUE], [32, GOLD], [38, RED], [42, '#4faf8f']]) { p.line(x, -32, x, -25, CREAM, 4); p.ball(x, -23, 1.6, 2.4, c) }
-  door(p, -9, -31, 18, 31, '#4f7f86', { trim: BLEACH })
+  door(p, -9, -31, 18, 31, '#4f7f86', { window: 'slats', trim: BLEACH })
   // Crossed oars and a wooden fish over the door.
   p.line(-20, -36, 18, -50, WOOD, 4, 2); p.line(20, -36, -18, -50, WOOD, 3, 2); p.ball(-22, -35, 3, 4, CREAM); p.ball(22, -35, 3, 4, CREAM)
   // Net under the eaves with glass floats.
@@ -249,7 +259,7 @@ HOUSES.tide_bakery = { size: [156, 146, 76, 136], panes: [[20, -33, 30, 18], [-3
   p.fill(-53, -36, 36, 26, '#9a6240', 2); p.fill(-51, -34, 32, 21, '#ffe9b0', 4); p.fill(-51, -34, 32, 3, '#ffe9b0', 2); p.fill(-51, -23, 32, 2, WOOD, 4); p.fill(-51, -13, 32, 3, WOOD, 4)
   for (const [x, y, a, b, c] of [[-46, -26, 4, 2.6, '#c98a43'], [-37, -26, 3.4, 2.8, '#dda253'], [-28, -26, 5, 2.4, '#b9763a'], [-47, -16, 3, 2.6, '#dda253'], [-40, -16, 3, 2.6, '#c98a43'], [-32, -17, 3.4, 3.4, '#e6b566'], [-24, -16, 3, 2.6, '#c98a43']]) { p.ball(x, y, a, b, c); p.line(x - 1, y - 1, x + 1, y - 2, CREAM, 4) }
   awning(p, -57, -42, 43, 9, RED); pane(p, 22, -34, 12, 14, { frame: '#9a6240' }); flowerbox(p, 18, -16, 20, [GOLD, RED], 4)
-  door(p, -9, -31, 18, 31, '#a5522f', { arch: true, trim: '#d9b98a' })
+  door(p, -9, -31, 18, 31, '#a5522f', { window: 'fan', arch: true, trim: '#d9b98a' })
   // A golden pretzel on an iron arm and a rack with trays.
   p.line(13, -41, 25, -41, IRON, 2, 2); for (let a = 0; a < 6.28; a += .14) { p.ball(17 + Math.cos(a) * 3.4, -34 + Math.sin(a) * 3.4, 1.4, 1.4, GOLD); p.ball(23 + Math.cos(a) * 3.4, -34 + Math.sin(a) * 3.4, 1.4, 1.4, GOLD) }
   barrel(p, -48, 2, TAN); p.ball(-48, -17, 6, 3, '#f7efdf'); p.poly([[-37, 1], [-23, 1], [-25, -12], [-35, -12]], '#eadfc8', x => x < -31 ? 5 : 3); p.fill(-33, -8, 6, 1, RED, 3); p.fill(-34, -14, 8, 3, '#eadfc8', 4)
@@ -277,7 +287,7 @@ HOUSES.tide_light = { size: [120, 214, 58, 200], panes: [[-4, -66, 8, 11], [-4, 
   for (let x = -18; x <= 18; x += 4) p.line(x, -163, x, -153, IRON, 3); p.fill(-18, -164, 37, 2, IRON, 4)
   for (let y = -194; y <= -178; y++) { const q = 2 + 11.5 * Math.sqrt((y + 195) / 17); for (let x = -q; x <= q; x++) p.set(x, y, K(COPPER)[clamp(Math.round(4 - x / q * 1.6 - (Math.round(x) % 5 === 0 ? 1 : 0)), 0, 5)]) }
   p.fill(-15, -179, 31, 3, COPPER, 4); p.fill(-15, -176, 31, 1, COPPER, 1); p.ball(0, -196, 2.4, 2.4, GOLD)
-  door(p, -8, -28, 16, 28, '#3f7a86', { arch: true, trim: STONE }); p.post(-20, -26, 2, 26, IRON, 0); p.fill(-24, -32, 9, 8, IRON, 2); p.fill(-22, -30, 5, 5, '#ffe08a', 4)
+  door(p, -8, -28, 16, 28, '#3f7a86', { window: 'knocker', arch: true, trim: STONE }); p.post(-20, -26, 2, 26, IRON, 0); p.fill(-24, -32, 9, 8, IRON, 2); p.fill(-22, -30, 5, 5, '#ffe08a', 4)
   p.edge().shadow(6, 1, 46, 10)
 } }
 
@@ -352,7 +362,7 @@ const HOMES = [
     for (const [x, y] of [[-40, -30], [23, -30], [-40, -66], [-6, -66], [24, -66]]) pane(p, x, y, 13, 14, { bars: 1 })
     for (const [x, y] of [[-40, -66], [24, -66]]) shutters(p, x, y, 13, 14, '#3f6f86')
     flowerbox(p, -42, -12, 18, [RED, GOLD], 1); flowerbox(p, 21, -12, 18, [CREAM, '#e58fa8'], 2); flowerbox(p, -9, -48, 19, [GOLD, RED], 3)
-    door(p, -8, -29, 16, 29, '#d9a13c'); for (let y = 0; y < 6; y++) p.fill(-15 - y * .5, -40 + y, 30 + y, 1, '#a5564a', y < 2 ? 5 : 3); p.fill(-17, -34, 34, 1, '#a5564a', 0)
+    door(p, -8, -29, 16, 29, '#d9a13c', { window: 'heart' }); for (let y = 0; y < 6; y++) p.fill(-15 - y * .5, -40 + y, 30 + y, 1, '#a5564a', y < 2 ? 5 : 3); p.fill(-17, -34, 34, 1, '#a5564a', 0)
     crate(p, -34, 1, 15, 11); p.ball(-27, -13, 5, 4, LEAF, { noise: .8 }); bush(p, 40, 1, 7, 8, LEAF, BLUE)
   } },
   { panes: [[-39, -28, 14, 12], [24, -28, 14, 12], [-7, -60, 13, 13, 'round']], paint(p) {
@@ -362,7 +372,7 @@ const HOMES = [
     for (let x = -64; x <= 64; x++) { const u = x / 65, top = -92 + 34 * u ** 4 + 6 * u * u, low = -37 + 3 * u * u; for (let y = Math.round(top); y <= low; y++) { const k = (y - top) / (low - top), row = Math.floor(k * 8), seam = k * 8 % 1 < .16, white = k > .74; p.set(x, y, (white ? I : H)[clamp(Math.round(4.6 - k * 1.7 - u * 1.1 - (seam ? 1.3 : 0) - (hash3((x + row * 9) >> 4, row, 6) < .22 ? .8 : 0)), 0, 5)]) } }
     for (let x = -56; x <= 56; x++) { const u = x / 65, y = -95 + 34 * u ** 4 + 6 * u * u; for (let j = 0; j < 4; j++) p.set(x, y + j, K(DARK)[j === 0 ? 5 : j === 3 ? 1 : 3]) }
     pane(p, -7, -61, 13, 13, { round: true, frame: GOLD }); for (const [x, y] of [[-40, -62], [34, -64]]) { p.fill(x, y, 8, 5, '#8f4236', 2); p.fill(x, y, 8, 1, '#8f4236', 4) }
-    pane(p, -39, -28, 14, 12, { frame: BLEACH }); pane(p, 24, -28, 14, 12, { frame: BLEACH }); door(p, -8, -28, 16, 28, '#4f7f86', { arch: true, trim: BLEACH })
+    pane(p, -39, -28, 14, 12, { frame: BLEACH }); pane(p, 24, -28, 14, 12, { frame: BLEACH }); door(p, -8, -28, 16, 28, '#4f7f86', { window: 'round', arch: true, trim: BLEACH })
     p.post(44, -108, 5, 22, IRON, .1); p.fill(42, -110, 9, 3, IRON, 4)
     p.ball(-15, -20, 6, 6, RED, { flat: .4 }); p.ball(-15, -20, 2.6, 2.6, '#d9c39a', { flat: .6 }); barrel(p, 42, 2, BLEACH); p.line(-46, 1, -40, -46, WOOD, 4, 2); p.ball(-39, -48, 2.6, 5, TAN)
   } },
@@ -375,7 +385,7 @@ const HOMES = [
     // A balcony with washing over the rail.
     p.plank(-46, -50, 92, 4, WOOD, 4); for (let x = -45; x < 46; x += 6) p.fill(x, -62, 2, 12, WOOD, x < 0 ? 4 : 3); p.plank(-46, -63, 92, 3, WOOD, 4)
     for (const [x, w, h, c] of [[-36, 13, 15, '#e8a35c'], [6, 10, 12, '#7fb0c8'], [18, 14, 17, CREAM]]) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) p.set(x + i, -63 + j, K(c)[j < 1 ? 5 : i % 5 === 4 ? 2 : j > h - 3 ? 3 : 4])
-    pane(p, -44, -32, 14, 13, { frame: DARK }); pane(p, 26, -32, 14, 13, { frame: DARK }); flowerbox(p, -47, -14, 20, ['#e58fa8', CREAM], 4); door(p, -8, -28, 16, 28, '#8c4a3c', { arch: true, trim: TAN })
+    pane(p, -44, -32, 14, 13, { frame: DARK }); pane(p, 26, -32, 14, 13, { frame: DARK }); flowerbox(p, -47, -14, 20, ['#e58fa8', CREAM], 4); door(p, -8, -28, 16, 28, '#8c4a3c', { window: 'half', arch: true, trim: TAN })
     crate(p, 24, 1, 16, 10); crate(p, 27, -9, 12, 9, BLEACH); bush(p, -36, 1, 6, 3)
   } },
   { panes: [[-34, -30, 13, 13], [18, -30, 13, 13], [-6, -78, 12, 14]], paint(p) {
@@ -383,7 +393,7 @@ const HOMES = [
     longRoof(p, -40, 40, -92, -54, 54, -47, '#6a7f96', { tile: 'slate', seed: 17, sag: 3, moss: .2 })
     gable(p, 0, -106, 26, -56, '#6a7f96', (x, y) => p.set(x, y, K('#b9ab97')[(y + 110) % 6 === 5 || (x + 50 + (Math.floor((y + 110) / 6) % 2) * 5) % 11 === 0 ? 1 : x < -5 ? 4 : 3]), { band: 7 })
     pane(p, -6, -80, 12, 14, { round: null });
-    pane(p, -34, -30, 13, 13, { frame: '#dcd3c0' }); pane(p, 19, -30, 13, 13, { frame: '#dcd3c0' }); shutters(p, -34, -30, 13, 13, '#4f8f8c'); shutters(p, 19, -30, 13, 13, '#4f8f8c'); door(p, -8, -29, 16, 29, '#a5522f', { arch: true, trim: '#dcd3c0' })
+    pane(p, -34, -30, 13, 13, { frame: '#dcd3c0' }); pane(p, 19, -30, 13, 13, { frame: '#dcd3c0' }); shutters(p, -34, -30, 13, 13, '#4f8f8c'); shutters(p, 19, -30, 13, 13, '#4f8f8c'); door(p, -8, -29, 16, 29, '#a5522f', { window: 'wreath', arch: true, trim: '#dcd3c0' })
     ivy(p, -40, -66, -4, 5, 9); for (let x = -28; x < 28; x += 9) float(p, x + 4, -42 + (x % 2) * 2, 3, ['#5fb0a8', '#e0704f', '#e8c04a'][Math.abs(x) % 3])
     bush(p, 36, 1, 7, 5, LEAF, GOLD); barrel(p, -36, 2)
   } },
@@ -393,14 +403,14 @@ const HOMES = [
     gable(p, -1, -92, 25, -52, '#5f8fa3', (x, y) => p.set(x, y, K('#e3a99a')[(y + 92) % 6 === 5 ? 2 : x < -4 ? 5 : 4]), { band: 6 }); pane(p, -9, -68, 16, 12, { bars: 2 })
     // A porch with a swing chair.
     p.fill(-54, -41, 108, 4, CREAM, 4); p.fill(-54, -38, 108, 1, CREAM, 1); for (const x of [-52, -19, 16, 50]) p.post(x, -38, 3, 38, CREAM, .05)
-    pane(p, -42, -31, 14, 14); pane(p, 25, -31, 14, 14); flowerbox(p, -45, -13, 20, [CREAM, '#b79cf0'], 5); flowerbox(p, 22, -13, 20, [GOLD, CREAM], 7); door(p, -8, -29, 16, 29, '#4f8f8c')
+    pane(p, -42, -31, 14, 14); pane(p, 25, -31, 14, 14); flowerbox(p, -45, -13, 20, [CREAM, '#b79cf0'], 5); flowerbox(p, 22, -13, 20, [GOLD, CREAM], 7); door(p, -8, -29, 16, 29, '#4f8f8c', { window: 'pane' })
     for (let x = -50; x < -20; x += 5) p.fill(x, -11, 2, 11, CREAM, 4); p.fill(-51, -12, 32, 2, CREAM, 5); p.ball(35, -3, 6, 4, ROSE); p.leaves([[35, -9, 6]], LEAF, 3)
   } },
   { panes: [[-36, -28, 13, 13], [22, -28, 13, 13], [-6, -62, 12, 10]], paint(p) {
     plaster(p, -46, -40, 92, 40, '#efe0c0', 13); footing(p, -46, 46, 8, '#a89a8a'); beam(p, -47, -40, 4, 34, WOOD); beam(p, 43, -40, 4, 34, WOOD)
     chimney(p, 22, -104, 12, 30, '#a89a8a'); longRoof(p, -34, 34, -88, -60, 60, -36, STRAW, { tile: 'thatch', seed: 5, sag: -6, curl: -5 })
     for (let y = -70; y < -47; y++) for (let x = -16; x <= 16; x++) { const d = Math.hypot(x / 16, (y + 48) / 24); if (d < 1) p.set(x, y, d > .72 ? shingle(K(STRAW), x, y, -80, 'thatch', 3, d > .86 ? 1 : -.8) : K('#efe0c0')[3]) }
-    pane(p, -6, -62, 12, 10, { frame: WOOD }); pane(p, -36, -28, 13, 13, { frame: WOOD }); pane(p, 23, -28, 13, 13, { frame: WOOD }); shutters(p, -36, -28, 13, 13, LEAF); shutters(p, 23, -28, 13, 13, LEAF); flowerbox(p, 19, -11, 20, [RED, GOLD], 2); door(p, -8, -28, 16, 28, LEAF, { arch: true, trim: TAN })
+    pane(p, -6, -62, 12, 10, { frame: WOOD }); pane(p, -36, -28, 13, 13, { frame: WOOD }); pane(p, 23, -28, 13, 13, { frame: WOOD }); shutters(p, -36, -28, 13, 13, LEAF); shutters(p, 23, -28, 13, 13, LEAF); flowerbox(p, 19, -11, 20, [RED, GOLD], 2); door(p, -8, -28, 16, 28, LEAF, { window: 'heart', arch: true, trim: TAN })
     crate(p, -40, 2, 16, 9); for (const [x, c] of [[-36, '#e58a2e'], [-31, '#e58a2e'], [-27, LEAF]]) p.ball(x, -9, 3, 3, c); p.line(40, 1, 45, -36, WOOD, 4, 2); range(4, k => p.line(41 + k * 2.5, -36, 41 + k * 2.5, -42, IRON, 3))
   } },
 ]

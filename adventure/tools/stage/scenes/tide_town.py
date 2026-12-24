@@ -9,7 +9,8 @@ VIEWS = dict(farm=(9, 14), lab=(26, 14), meadow=(43, 11), lookout=(57, 11),
 HOURS = dict(day=11, evening=17.6, night=21)
 # Things to do, with the number of presses that shows them best.
 TOYS = dict(town_bench=1, tide_seat=1, tide_table=1, tide_saw=1, tide_board=1, tide_bell=1,
-            tide_float=1, tide_paint=4, tide_pot=6, tide_scale=1, tide_skip=1)
+            tide_float=1, tide_paint=4, tide_pot=6, tide_scale=1, tide_skip=1, tide_kite=1, tide_home_stairs=1,
+            tide_home_attic=2, tide_home_farm=1)
 
 
 def weather(s, hour, wanted):
@@ -51,8 +52,16 @@ def toy(key, presses):
 
 def launched(s):
     """The boat both have painted lies in the harbour, a new one waits on the beach."""
-    view(50, 38, 11)(s)
+    view(12, 35, 11)(s)
     s.f.flags.update(tide_fleet='01100101', tide_paint='')
+
+
+def room(name):
+    def play(s):
+        view(32, 24, 11)(s)
+        s.at('room.'+name, 5, 6)
+        s.quiet()
+    return play
 
 
 SCENES = {'tide_%s_%s' % (name, when): view(x, y, hour)
@@ -60,3 +69,7 @@ SCENES = {'tide_%s_%s' % (name, when): view(x, y, hour)
 SCENES.update({'tide_%s_rain' % name: view(x, y, 14, RAIN) for name, (x, y) in VIEWS.items()})
 SCENES.update({key: toy(key, n) for key, n in TOYS.items()})
 SCENES['tide_launched'] = launched
+SCENES.update({'tide_room_'+name: room(name) for name in
+               ('lab', 'photo_studio', 'tackle_shop', 'bakery', 'lighthouse')})
+# Roads the story has not opened yet, from both ends of the town.
+SCENES.update(tide_shut_west=view(8, 24, 11), tide_shut_east=view(55, 24, 11), tide_tower=view(21, 30, 11))

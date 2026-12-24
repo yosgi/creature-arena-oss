@@ -24,6 +24,22 @@ msgid "海和雨分不出来了。灯塔还是亮着。"
 msgstr "You can’t tell the sea from the rain. The lighthouse is still lit."
 
 #: server/world/maps/tide_town.py
+msgid "渡口的候船亭"
+msgstr "Ferry shelter"
+
+#: server/world/maps/tide_town.py
+msgid "时刻表被海风吹掉了一半，剩下的那半写着「人齐就开」。"
+msgstr "The sea wind has taken half the timetable. The other half says, “Leaves when everyone’s here.”"
+
+#: server/world/maps/tide_town.py
+msgid "船灯一红一绿，倒在水里，一晃一晃的。"
+msgstr "The ferry’s lamps, one red, one green, sway in the water."
+
+#: server/world/maps/tide_town.py
+msgid "雨打在顶棚上。船也在等雨停，缆绳吱呀，吱呀。"
+msgstr "Rain drums on the roof. The boat is waiting it out too. Creak, creak go the ropes."
+
+#: server/world/maps/tide_town.py
 msgid "面包房的小桌"
 msgstr "Little table by the bakery"
 

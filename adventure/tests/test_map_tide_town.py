@@ -190,6 +190,104 @@ class Together(Base):
         self.assertEqual({'tide_saw'}, {r['id'] for r in f.rest})
         self.assertEqual({0, 1}, {r['seat'] for r in f.rest})
 
+    def test_hands_are_shown_at_the_place_of_work_until_one_walks_off(self):
+        f = self.f
+        self.go('tide_pot', 1)
+        self.use('tide_pot', 0)
+        x, y = center(*PLAY['tide_pot']['at'])
+        dx, dy, face = PLAY['tide_pot']['stand'][0]
+        mine, hers = f.view(0)['rest']
+        self.assertEqual([x+dx, y+dy, 'work', face, y+dy, 'tide_pot'], mine)
+        self.assertEqual(face, f.players[0]['face'])
+        self.assertEqual(self.solo, bool(hers))  # alone, the companion takes the other place
+        if hers:
+            self.assertNotEqual(mine[:2], hers[:2])
+        self.wait(map_play.WORK+.2)
+        self.assertEqual([None, None], f.view(0)['rest'])
+        self.use('tide_pot', 0)
+        f.axis[0] = (0, 1, f.now+1)
+        self.wait(.1)
+        self.assertEqual([None, None], f.view(0)['rest'])
+
+    def test_every_place_of_work_is_free_ground_beside_the_thing(self):
+        for key, s in PLAY.items():
+            for dx, dy, face in s.get('stand', ()):
+                x, y = center(*s['at'])
+                with self.subTest(key):
+                    self.assertTrue(clear([x+dx, y+dy], s['z']))
+                    self.assertLess(abs(dx)+abs(dy), 60)
+                    self.assertIn(face, range(8))
+
+    def test_stones_fly_out_to_sea_and_come_before_fishing(self):
+        row = self.row('tide_skip')
+        self.assertEqual(1, row['first'])
+        self.assertEqual('~', ROWS[row['y']][row['x']])
+        self.assertEqual({0}, {face for _, _, face in PLAY['tide_skip']['stand']})
+
+    def test_the_partner_stands_on_the_scale_for_a_while(self):
+        f = self.f
+        f.players[0]['lead'] = 'snorlax'
+        self.use('tide_scale', 0)
+        self.assertEqual([0, 'snorlax'], self.row('tide_scale')['on'])
+        self.wait(tide_play.ON_PLATE+.2)
+        self.assertNotIn('on', self.row('tide_scale'))
+
+    def test_the_result_of_the_race_is_seen(self):
+        f = self.f
+        self.go('tide_float', 1)
+        for mine, theirs, places in ((9, 11, {0: 1, 1: 2}), (10, 10.1, {0: 'tie', 1: 'tie'})):
+            f.toys['tide_float'] = [dict(who=0, at=f.now, time=mine), dict(who=1, at=f.now, time=theirs)]
+            f.toys['tide_home'] = []
+            self.wait(11.3)
+            self.assertEqual(places, {who: place for who, _, place in self.row('tide_float')['home']})
+        self.wait(tide_play.HOME_TIME)
+        self.assertEqual([], self.row('tide_float')['home'])
+
+    def test_kites_come_down_with_the_line_after_a_while_or_off_the_meadow(self):
+        f = self.f
+        self.go('tide_kite', 1)
+        self.use('tide_kite', 0)
+        self.assertEqual({0, 1} if self.solo else {0}, {k[0] for k in self.row('tide_kite')['kites']})
+        self.use('tide_kite', 0)  # wound in
+        self.assertNotIn(0, {k[0] for k in self.row('tide_kite')['kites']})
+        f.toys.pop('tide_kite')
+        self.use('tide_kite', 0)
+        f.players[0]['pos'] = center(32, 24)
+        self.wait(.1)
+        self.assertNotIn(0, {k[0] for k in self.row('tide_kite')['kites']})
+        f.toys.pop('tide_kite')
+        self.use('tide_kite', 0)
+        f.players[1]['region'] = 0
+        self.wait(tide_play.KITE_TIME+.2)
+        self.assertEqual([], self.row('tide_kite')['kites'])
+
+    def test_every_home_answers_a_knock_in_its_own_words(self):
+        f, heard = self.f, set()
+        for key in tide_play.DOORS:
+            for hour, times in ((12, 3), (22, 1)):
+                self.hour(hour)
+                for _ in range(times):
+                    self.use(key, 0)
+                    heard.add(f.notices[0][1])
+                    self.assertIn('ago', self.row(key))
+        self.assertEqual(4*len(tide_play.DOORS), len(heard))
+        homes = [(x, y+1) for kind, x, y, *_ in town.PROPS if kind == 'tide_home']
+        self.assertEqual(sorted(homes), sorted(PLAY[k]['at'] for k in tide_play.DOORS))
+
+    def test_a_closed_road_ends_at_a_fence_until_it_opens(self):
+        f = self.f
+        for key in ('tide_west_shut', 'tide_east_shut'):
+            s, cells = PLAY[key], PLAY[key]['walls']
+            opened = f.gate_open
+            f.gate_open = lambda a, b, revealed=None, s=s: b != map_play.Z(s['shut'])
+            self.assertLessEqual(set(cells), f.walls(0, TOWN))
+            self.use(key, 0)
+            self.assertIn('木牌', f.notices[0][1])
+            f.gate_open = lambda a, b, revealed=None: True
+            self.assertFalse(set(cells) & set(f.walls(0, TOWN)))
+            self.assertNotIn(key, {r['id'] for r in f.view(0)['play']})
+            f.gate_open = opened
+
     def test_every_kind_of_thing_here_has_somebody_who_handles_it(self):
         known = {'seat', 'look', 'build', 'ring', 'feed', 'treat'} | set(map_play.HANDLERS)
         self.assertLessEqual({p['do'] for p in town.PLAY}, known)

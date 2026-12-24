@@ -87,6 +87,9 @@ export const live = {
     for (let j = 0; j < 5; j++) art.line(u + 24 - x, v - 15 - y + j, u + 24 + x, v - 15 + y + j, j === 0 ? '#e0b87e' : j === 4 ? '#6b4630' : '#b07a48', 1.5)
     for (const s of [-1, 1]) art.rect(u + 23 + s * 24, v - 22 + s * y * .6, 2, 7, '#7d5238')
   },
+  // A lamp at each end of the railings, a flag on the ferry's mast.
+  tt_mast({ art, t, dark }, u, v) { for (let i = 0; i < 14; i++) art.rect(u + 3 + i, v - 76 + Math.sin(t * 4 - i * .5) * i * .16, 1, 8, i < 5 ? '#f1e2c2' : '#3f86bd'); if (dark > .1) { art.glow(u - 13, v - 56, 16, '#ff7a6a88'); art.glow(u + 13, v - 56, 16, '#7affa888') } },
+  tt_shelter({ art, t, dark }, u, v) { if (dark > .1) { art.glow(u + 12, v - 26, 30, '#ffdf9a66'); art.rect(u - 9, v - 35, 42, 1, '#ffe9a8') } const a = t * .05; art.line(u + 22, v - 27, u + 22 + Math.sin(a) * 4, v - 27 - Math.cos(a) * 4, '#2a2030', 1) },
   tt_grill({ art, dark }, u, v) { if (dark > .1) art.glow(u + 12, v - 36, 22, '#ffcf8a55') },
   // The fresh boards of the boat on the trestles, wet and shining where the brush just was.
   tt_slip(E, u, v) {
@@ -157,7 +160,7 @@ function arrived(E) {
     objects.push([y, () => { ripple(art, x, y, 7, t + who); paper(art, x, y, who); if (won) { art.rect(x + 1, y - 22, 1, 12, '#7d5238'); art.rect(x + 2, y - 22, 8, 5, '#f2c33c') } if (won && ago < 1.5) for (let i = 0; i < 8; i++) art.rect(x + Math.cos(i) * ago * 22, y - 14 - Math.sin(ago * 2) * 16 + i % 3 * 5, 2, 2, ['#f2c33c', '#e58fa8', '#8fc7d8'][i % 3]) }])
     if (me && ago < 5) objects.push([8e5 + who, () => {
       const u = me[0], v = me[1] - 62 - Math.min(1, ago * 4) * 6
-      art.oval(u, v, 17, 13, '#2a2030'); art.oval(u, v, 16, 12, '#fffdf4'); paper(art, u, v + 6, who, 1)
+      art.oval(u, v, 17, 13, '#2a2030'); art.oval(u, v, 16, 12, '#8fd0e0'); art.rect(u - 13, v + 6, 26, 2, '#4f9ab8'); paper(art, Math.round(u), Math.round(v) + 6, who, 1.4)
       if (won) for (const s of [-1, 1]) for (let i = 0; i < 4; i++) art.oval(u + s * (12 - i * 1.4), v + 6 - i * 4, 2, 1.5, '#e0a92e')
       else if (place === 2) for (let i = 0; i < 2; i++) art.oval(u + 10, v - 2 - i * 5, 1.5, 2, '#8fc7d8')
     }])
@@ -211,11 +214,11 @@ export const tools = {
 // ---- Roads that are not open yet: a fence of odd posts, a lantern, and what lies about ----
 function shut(E) {
   for (const g of E.shut || []) {
-    const west = g.x === 4 && g.y === 24, side = west ? 5 : 58
+    const west = g.x === 4 && g.y === 24, side = west ? 5 : 58, low = west ? 0 : -30
     if (!west && !(g.x === 59 && g.y === 24) || !seen(E, U(side), V(24))) continue
     const { art, objects, t, dark } = E
-    E.objects.push([V(25) - 14, () => E.sprite('tt_shut', west ? 0 : 1, U(side), V(24))])
-    objects.push([V(25) - 13, () => { if (dark > .1) art.glow(U(side) + (west ? 11 : -11), V(24) - 42, 20 + Math.sin(t * 3) * 2, '#ffcf7a99') }])
+    E.objects.push([V(25) - 14 + low, () => E.sprite('tt_shut', west ? 0 : 1, U(side), V(24) + low)])
+    objects.push([V(25) - 13 + low, () => { if (dark > .1) art.glow(U(side) + (west ? 11 : -11), V(24) - 42 + low, 20 + Math.sin(t * 3) * 2, '#ffcf7a99') }])
   }
 }
 // ---- The crab pot on its rope ----

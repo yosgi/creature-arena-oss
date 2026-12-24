@@ -211,6 +211,12 @@ export const PROPS = {
     p.plank(-9, -11, 42, 4, WOOD, 4); for (const x of [-6, 26]) p.fill(x, -7, 3, 7, WOOD, 2); longRoof(p, -14, 38, -58, -20, 44, -41, '#4f8fa8', { tile: 'slate', seed: 6, curl: 2 })
     p.edge().shadow(12, 0, 27, 4)
   }],
+  tt_rail: [150, 34, 14, 24, (p, v) => { // a rope railing on posts along the edge of a deck; v: cells long
+    const w = v * 24 - 4, n = Math.max(1, Math.round(w / 36)); range(n + 1, k => { const x = -10 + Math.round(k * w / n); p.post(x - 2, -15, 5, 17, WOOD); p.fill(x - 3, -17, 7, 3, CREAM, 4); p.fill(x - 3, -15, 7, 1, CREAM, 1) })
+    range(n, k => { const a = -10 + k * w / n, b = -10 + (k + 1) * w / n; for (let x = Math.round(a); x <= b; x++) { const s = Math.sin((x - a) / (b - a) * Math.PI) * 4; p.fill(x, -12 + s, 1, 2, TAN, (x + 90) % 4 < 2 ? 5 : 3) } })
+    if (v > 2) { for (let a = 0; a < 6.28; a += .12) p.ball(-10 + w / n / 2 + Math.cos(a) * 4.4, -5 + Math.sin(a) * 4.4, 1.6, 1.6, Math.floor(a / .785) % 2 ? CREAM : RED) }
+    p.edge()
+  }],
   tt_mast: [44, 92, 20, 84, p => { // the ferry's mast: a red and a green lamp, a ladder, two lifebuoys
     p.post(-2, -78, 5, 78, CREAM, .05); p.fill(-2, -30, 5, 6, RED, 3); p.fill(-2, -18, 5, 6, RED, 3); p.ball(0, -79, 3, 3, GOLD); p.line(-14, -62, 15, -62, CREAM, 4, 2); p.line(-13, -62, 0, -74, DARK, 3); p.line(14, -62, 1, -74, DARK, 3)
     for (const [x, c] of [[-13, RED], [13, '#4faf6f']]) { p.fill(x - 2, -60, 5, 7, c, 4); p.fill(x - 3, -61, 7, 1, IRON, 2); p.fill(x - 3, -53, 7, 1, IRON, 2) } p.fill(-6, -5, 13, 5, STONE, 3); p.fill(-6, -5, 13, 1, STONE, 5)
@@ -225,4 +231,4 @@ export const PROPS = {
   }],
   tt_rock: [44, 34, 20, 26, (p, v) => { rock(p, 0, -6, 13 + v % 2 * 3, 10, '#9a8f84', v + 3); rock(p, 10, -2, 7, 6, '#9a8f84', v + 7); range(5, k => p.fill(-9 + k * 4, -2 - (k % 2), 3, 2, '#7f9a58', 3)); p.edge().shadow(2, 1, 17, 5) }],
 }
-export const TALL = { tide_home: [54, 102], tt_nets: [44, 46], tt_market: [44, 62], tt_grill: [32, 58], tt_crane: [40, 108], tt_apple: [34, 72], tt_table: [34, 66], tt_well: [30, 56], tt_cart: [30, 48], tt_shelter: [30, 58], tt_board: [30, 60], tt_bell: [20, 66] }
+export const TALL = { tide_home: [54, 102], tt_nets: [44, 46], tt_market: [44, 62], tt_grill: [32, 58], tt_crane: [40, 108], tt_apple: [34, 72], tt_table: [34, 66], tt_well: [30, 56], tt_cart: [30, 48], tt_shelter: [30, 58], tt_mast: [16, 74], tt_board: [30, 60], tt_bell: [20, 66] }

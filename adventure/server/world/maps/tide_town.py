@@ -98,7 +98,7 @@ SOLID = {
     'tt_chess': row_of(1), 'tt_weather': row_of(1), 'tt_bell': row_of(1), 'tt_bed': row_of(3),
     'tt_flowers': row_of(1), 'tt_tub': row_of(1), 'tt_apple': row_of(1),
     'tt_rock': row_of(1), 'tt_kites': row_of(2), 'tt_well': row_of(2), 'tt_cart': row_of(2),
-    'tt_shelter': row_of(2), 'tt_mast': row_of(1),
+    'tt_shelter': row_of(2),
 }
 # Low garden fences a Rapidash rider can jump: (column, row, number of cells).
 SIGN = (33, 21)  # as in zones.py
@@ -141,7 +141,8 @@ PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(co
     ('tt_market', 35, 32), ('tt_scale', 34, 32), ('tt_crane', 40, 32), ('tt_stack', 38, 32, 2),
     ('tt_grill', 31, 34), ('tt_winch', 39, 35), ('tt_pots', 40, 33), ('tt_bollard', 37, 35), ('tt_lamp', 30, 32, 1), ('tt_lamp', 36, 35, 1),
     # The landing stage of the ferry
-    ('tt_shelter', 31, 38), ('tt_mast', 31, 40),
+    ('tt_shelter', 32, 38), ('tt_mast', 31, 40), ('tt_rail', 31, 40, 3), ('tt_rail', 35, 40, 3),
+    ('tt_rail', 41, 38, 4), ('tt_rail', 48, 38, 3),
     # Foot of the lighthouse
     ('tt_chess', 19, 35), ('bench', 24, 35), ('tt_lamp', 26, 34),
     # The two beaches
@@ -164,6 +165,10 @@ PLAY = [
          seats=[(1, -26, 'sit', 0, -14), (23, -26, 'sit', 0, -14)],
          lines=dict(day='从这儿看，海一直连到天上。', night='光扫过去，海亮一下，又黑了。数一数，隔七下。',
                     rain='海和雨分不出来了。灯塔还是亮着。')),
+    dict(id='tide_ferry', at=(33, 39), do='seat', verb='坐下', name='渡口的候船亭', aim=(0, -1),
+         seats=[(-19, -21, 'sit', 0, -14), (3, -21, 'sit', 0, -14)],
+         lines=dict(day='时刻表被海风吹掉了一半，剩下的那半写着「人齐就开」。', night='船灯一红一绿，倒在水里，一晃一晃的。',
+                    rain='雨打在顶棚上。船也在等雨停，缆绳吱呀，吱呀。')),
     dict(id='tide_table', at=(47, 28), do='seat', verb='坐下', name='面包房的小桌',
          seats=[(-14, -20, 'sit', 6, 2), (38, -20, 'sit', 2, 2)],
          lines=dict(day='桌布上有一圈杯子印。桌子底下还有几粒面包渣。', night='面包房开着门，香味飘了一街。',
@@ -193,7 +198,7 @@ PLAY = [
          aim=(-1, 0), walls=((5, 24), (5, 25), (5, 23)),
          lines=dict(day='木牌上写着「浪把栈道的板子卷走了，修好再走」。旁边堆着新锯的木板。', night='围栏上挂着一盏灯。那头黑乎乎的，浪声很近。')),
     dict(id='tide_east_shut', at=(56, 24), do='look', verb='看看', name='拦路的围栏', shut='white_sand',
-         aim=(1, 0), walls=((58, 23), (58, 24), (58, 25)),
+         aim=(1, 0), walls=((58, 22), (58, 23), (58, 24)),
          lines=dict(day='木牌上写着「沙子把路埋了，正在挖」。桶里还插着一把铲子。', night='围栏上挂着一盏灯。今天挖到这里，沙堆又高了一点。')),
     dict(id='tide_home_farm', at=(6, 14), do='knock', verb='敲门', name='果园人家'),
     dict(id='tide_home_stairs', at=(15, 23), do='knock', verb='敲门', name='蓝墙人家'),

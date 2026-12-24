@@ -155,7 +155,8 @@ function slope(X, Y, cx, cy, map) {
   let up = 0, low = 99
   while (at(map, cx, cy - up - 1) === 'h') up++
   for (let k = 1; k <= 3 && low === 99; k++) if (at(map, cx, cy + k) !== 'h') low = (cy + k) * T - Y
-  const y = Y - (cy - up) * T, k = .66 + Math.min(1, y / 40) * .2, bend = noise(151, X / 19, 2) * 9
+  const y = Y - (cy - up) * T, out = Math.min(at(map, cx - 1, cy) === 'K' ? X - cx * T : 99, at(map, cx + 1, cy) === 'K' ? (cx + 1) * T - X : 99) + noise(155, X / 6, Y / 6) * 9 - 5
+  const k = 1 - (.34 - Math.min(1, y / 40) * .2) * clamp(out / 17, 0, 1), bend = noise(151, X / 19, 2) * 9
   if ('tS'.includes(at(map, cx, Math.floor((Y + low) / T))) && low <= 10) {
     const s = courses(X, 0, 9, 11, 152)
     return low > 7 ? SLABS[1][s.x === 0 ? 2 : 5] : WALL[Math.floor(s.id * 4)][s.x === 0 || low === 7 ? 0 : low > 4 ? 3 : low > 2 ? 2 : 1]
@@ -220,7 +221,8 @@ function under(X, Y, cx, cy, map) {
   if (decked(k(-1, 0)) && x < 7) shade = Math.min(shade, .72)
   // Rock and quay throw their shade on the water too, to the right and below.
   const edge = noise(61, X / 7, Y / 7) * 6
-  if (k(0, -1) === 'K') shade = Math.min(shade, y < 7 + edge ? .62 : y < 13 + edge ? .8 : 1)
+  const lean = Math.round((noise(62, Y / 7, 1) - .5) * 14), above = at(map, Math.floor((X + lean) / T), cy - 1)
+  if (above === 'K') shade = Math.min(shade, y < 7 + edge ? .62 : y < 13 + edge ? .8 : 1)
   if (k(-1, 0) === 'K') shade = Math.min(shade, x < 5 + edge ? .66 : x < 10 + edge ? .82 : 1)
   if (k(1, 0) === 'K' && x > 20 - edge / 2) shade = Math.min(shade, .82)
   if ('qW'.includes(k(0, -1)) && y < 9) shade = Math.min(shade, .74)
@@ -286,6 +288,11 @@ function material(X, Y, map, own) {
   return best
 }
 function pixel(X, Y, cx, cy, map, own) {
+  // On the headland the cells interlock: rock, turf and paving meet in a ragged line, not on the grid.
+  if (own === 'K' || own === 't') {
+    const c = Math.floor((X + (noise(91, Y / 8, cx >> 2) - .5) * 20 + (noise(92, X / 5, Y / 5) - .5) * 6) / T), k = at(map, c, cy)
+    if (k === 'K' || k === 't') { cx = c; own = k }
+  }
   if (own === 'S') return stairs(X, Y, cx, cy, map)
   if (own === 'W') return wall(X, Y, cx, cy, map)
   if (own === 'K') return cliff(X, Y, cx, cy, map, own)
