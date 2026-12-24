@@ -121,7 +121,7 @@ class Riding(unittest.TestCase):
         self.assertTrue(20 < x-r['at'][0] < 110, x-r['at'][0])
 
     def test_grass_is_slower_than_the_road(self):
-        f = horse(z=RANCH, at=(8, 23))
+        f = horse(z=RANCH, at=(8, 24))
         up(f)
         run(f, 1.6, axis=(1, 0))
         road = f.players[0]['ride']['v']
