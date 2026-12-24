@@ -367,12 +367,38 @@ class Arrivals(unittest.TestCase):
         run(self.f, 3)
         self.assertAlmostEqual(3, self.age(move['at']), delta=.3)
         self.assertAlmostEqual(3, self.age(sound[2]), delta=.4)
-        # And on its way out of the lane.
+        # And on its way out of the lane, until that is free.
         run(self.f, 8, lambda: self.f.mead_walk)
-        run(self.f, 2)
+        run(self.f, .7)
+        self.assertTrue(self.f.road_move)
         self.come(0, 1)
         run(self.f, .2)
         self.assertLess(self.age(self.f.mead_walk['at']), .2)
+
+    def test_a_report_before_the_next_step_counts(self):
+        f = self.f
+        run(f, .3)
+        for i in (0, 1):
+            f.players[i].update(region=RANCH, pos=center(20, 24))
+            self.see(i)
+        run(f, .3)
+        self.assertEqual([0, 0], f.unseen)
+        f.players[0].update(region=MEADOW, pos=center(59, 24))
+        f.act(0, 'here', ['seen', RANCH])  # still about the place before
+        run(f, .1)
+        self.assertEqual([0], f.mead_dark())
+
+    def test_a_free_lane_stays_free(self):
+        """With the bread the lane opens while Snorlax still walks: it does not start in it again."""
+        f = self.f
+        f.flags['mead_due'] = '1'
+        clock(f, 10)
+        self.waking()
+        self.assertTrue(run(f, 40, lambda: f.mead_walk and not f.road_move))
+        since = f.mead_walk['at']
+        self.come(0, 1)
+        run(f, 1)
+        self.assertTrue(f.mead_walk is None or f.mead_walk['at'] == since)
 
     def test_a_scene_somebody_watches_goes_on(self):
         move = self.waking()

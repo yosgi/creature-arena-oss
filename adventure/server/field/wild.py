@@ -132,6 +132,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         if action not in ('run', 'timingMode') and value not in ([0, 0], [0, 0, 0]):
             self.pressed_at[i] = self.now
         if action == 'here':
+            self.notice_arrivals()  # or the next step would count this arrival after the report
             if value == ['seen', self.players[i]['region']]:
                 self.unseen[i] = 0  # their picture has opened
             return  # reading or in a menu

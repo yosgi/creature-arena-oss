@@ -509,7 +509,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         if move and move['phase'] != 'leave' and held(move['at']):
             self.say_again(move['at'], 'show')
             move['at'] = self.now
-        if walk and held(walk['at']):
+        # Once the lane is free the cart may roll, so Snorlax does not go back to where it lay.
+        if move and walk and held(walk['at']):
             walk['at'] = self.now
         if held(self.mead_cart):
             self.say_again(self.mead_cart-CART_PAUSE)
