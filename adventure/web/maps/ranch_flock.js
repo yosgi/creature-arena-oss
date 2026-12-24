@@ -62,7 +62,7 @@ export default {
       const free = clamp((Math.min(leaves[i] - m, m - 460) / 12)) * (grazing ? 1 : 0)
       if (grazing) { u += q.x * free; v += q.y * free; dx = q.dx; dy = q.dy; walk = q.walk && free > .5 }
       // In the rain they stand together under the oak.
-      if (grazing && o.wet) { const a = i * 2.4, k = soft(o.wet), x = U(9.4) + Math.cos(a) * (20 + i * 4), y = V(33.6) + Math.sin(a) * (7 + i * 1.6); if (k < 1) { dx = x - u; dy = y - v; walk = true } else walk = false; u = mix(u, x, k); v = mix(v, y, k) }
+      if (grazing && o.wet) { const a = i * 2.4, k = soft(o.wet), x = U(7.7) + Math.cos(a) * (20 + i * 3.2), y = V(34.7) + Math.sin(a) * (7 + i * 1.3); if (k < 1) { dx = x - u; dy = y - v; walk = true } else walk = false; u = mix(u, x, k); v = mix(v, y, k) }
       // The bucket rattles: all of them come running, and go back when it is empty.
       if (grazing && call < 34) {
         const a = 1 + i * .39, x = U(16.2) - Math.sin(a * .8) * (26 + i % 3 * 15) , y = V(33.2) + (i - 4) * 9 * .8 + (i % 3) * 8, far = Math.hypot(x - u, y - v), come = clamp((call - .25 - i * .06) * 135 / far), back = clamp((call - 16 - i * .5) * 38 / far), k = soft(come) * (1 - soft(back))

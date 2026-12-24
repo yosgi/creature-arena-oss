@@ -7,7 +7,6 @@ const T = 24, U = x => x * T + 12, V = y => y * T + 21
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const alpha = k => Math.round(clamp(k) * 255).toString(16).padStart(2, '0')
 const step = (o, t) => { const d = o.at === undefined ? 0 : clamp(t - o.at, 0, .1); o.at = t; return d }
-const ago = (E, id) => E.row(id)?.ago ?? 99
 const note = (art, x, y, hue) => { art.oval(x, y, 2.4, 1.9, hue); art.rect(x + 1.5, y - 9, 1, 9, hue); art.rect(x + 2, y - 9, 4, 2, hue) }
 const lampAt = (E, x, y, r = 16) => { if (E.dark > .1) { E.art.rect(x - 2, y - 3, 5, 6, '#ffe6a0'); E.art.glow(x, y, r + Math.sin(E.t * 5 + x) * 1.2, '#ffcf7a77') } }
 const tuft = (art, x, y, r = 5) => { art.oval(x, y, r + 1, r * .85 + 1, '#6b5a6455'); art.oval(x, y + 1, r, r * .8, '#ddd2c4'); art.oval(x - 1, y - 1, r * .85, r * .62, '#fffaf0') }
