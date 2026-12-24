@@ -62,7 +62,7 @@ export const ROOMS = {
   'room.tackle_shop': {
     wall: { mat: 'planks', hex: '#b7a68e', step: 11, low: { mat: 'boards', hex: '#5f9a9a', h: 16, step: 8 }, rail: '#d9ccb2', beam: '#6f665e', posts: [100, 190, 285] },
     floor: { mat: 'boards', hex: '#a08c74' }, cap: '#6f6a66', sill: '#a9a59c',
-    windows: [{ x: 110, y: 20, w: 30, h: 24, view: 'sea', bars: [3, 2], frame: '#e8e0cc' }, { x: 292, y: 20, w: 20, h: 24, view: 'sea', frame: '#e8e0cc' }],
+    windows: [{ x: 112, y: 19, w: 26, h: 26, shape: 'round', view: 'sea', frame: GOLD, rim: 3 }, { x: 292, y: 20, w: 20, h: 24, view: 'sea', frame: '#e8e0cc' }],
     things: [
       { kind: creel, x: 132, y: 95, of: 0 },
       { kind: 'tank', x: 240, y: 95, of: 1, o: { w: 88, hex: '#6f665e' } },
@@ -71,11 +71,13 @@ export const ROOMS = {
       { kind: rods, x: 60, y: 93, of: 4, o: { size: [90, 86, 45, 78] } },
       { kind: tideTable, x: 109, y: 143, up: 32, o: { size: [28, 30, 14, 26] } },
       { kind: well, x: 252, y: 168, of: 5, o: { size: [90, 44, 45, 36] } },
-      { kind: buckets, x: 24, y: 166, o: { size: [30, 40, 15, 34] } },
+      { kind: buckets, x: 24, y: 166, o: { size: [30, 40, 15, 34] } }, { kind: ropes, x: 298, y: 212, o: { size: [44, 30, 22, 22] } },
       { kind: 'hanging', x: 106, y: 168, up: 100, o: { hex: '#d2603f' } }, { kind: 'hanging', x: 190, y: 196, up: 116, o: { hex: '#4f8f92' } },
       { kind: 'rug', x: 204, y: 211, flat: true, o: { w: 42, h: 15, hex: '#5a7f86' } },
     ],
     decor(p) {
+      // Timbers of the ship whose planks became this house, bent up to the ceiling.
+      for (const [x, s] of [[104, -1], [104, 1], [194, -1], [194, 1], [289, -1]]) range(30, k => { const u = x + s * (4 + (k / 29) ** 2.4 * 22), y = 46 - k * 1.1; for (let j = 0; j < 5; j++) p.set(u, y + j, K('#6f665e')[j === 0 ? 5 : j < 3 ? 3 : 1]); p.set(u + s, y + 2, K('#6f665e')[3]) })
       netOn(p, 147, 14, 188, 60)
       for (const [x, y, hex] of [[152, 52, RED], [166, 58, GOLD], [180, 51, '#4fa3a0']]) { p.ball(x, y, 4, 4, hex); p.fill(x - 3, y, 7, 1, CREAM, 4) }
       woodFish(p, 236, 24)
@@ -130,6 +132,11 @@ range(9, n => p.set(172 + n * 2, 50 - (n % 4 === 1 || n % 4 === 2 ? 1 : 0), K(CR
       { kind: 'hanging', x: 88, y: 190, up: 118, o: { hex: '#5a7f86' } }, { kind: 'hanging', x: 187, y: 170, up: 98, o: { hex: '#5a7f86' } },
     ],
     decor(p) {
+      // The copper dome around the slit, with its ribs.
+      for (let y = 12; y < 56; y++) for (let x = 100; x < 189; x++) { const u = (x - 144) / 44, v = (56 - y) / 44, d = Math.hypot(u, v); if (d > 1) continue; if (x > 120 && x < 168 && Math.hypot((x - 144) / 24, Math.min(0, y - 32) / 23) < 1 && y < 56) continue; const rib = Math.abs((Math.atan2(v, u) / Math.PI * 9 + .5) % 1 - .5) < .07; p.set(x, y, K('#5fa58f')[d > .94 ? 1 : rib ? 1 : u < -.4 ? 4 : u > .5 ? 2 : 3]) }
+      p.fill(100, 56, 21, 2, '#5fa58f', 5); p.fill(168, 56, 21, 2, '#5fa58f', 5)
+      // Who lives best under the apple tree: a drawn sheep.
+      p.fill(22, 41, 25, 22, '#cf9a3f', 3); p.fill(22, 41, 25, 1, '#cf9a3f', 5); p.fill(24, 43, 21, 18, CREAM, 5); p.ball(34, 52, 6, 5, '#f2d86a'); p.ball(30, 48, 3, 2.4, '#fff4cc'); p.ball(36, 48, 3, 2.4, '#fff4cc'); p.ball(29, 53, 3, 3, '#5b6fa8'); p.fill(32, 57, 1, 3, DARK, 2); p.fill(37, 57, 1, 3, DARK, 2)
       // Wind and sheep: the chart of the coast, and a dial for the weather outside.
       { board(p, 196, 41, 34, 24, '#f3ead0', { v: 4, step: 40 }); range(4, n => p.line(199, 46 + n * 4, 226, 44 + n * 4 + n % 2 * 3, n % 2 ? BLUE : '#6fa69a', 3)); p.fill(195, 40, 36, 1, DARK, 2); p.fill(195, 65, 36, 1, DARK, 1) }
       roundel(p, 144, 160)
@@ -142,13 +149,13 @@ range(9, n => p.set(172 + n * 2, 50 - (n % 4 === 1 || n % 4 === 2 ? 1 : 0), K(CR
     wall: { mat: 'paper', hex: '#ead7cf', low: { mat: 'planks', hex: '#8a6078', h: 19, step: 12 }, rail: '#d9b48c', beam: '#5b4a5e', posts: [100] },
     walls: [[135, 273, { mat: 'planks', hex: '#75597c', step: 14, beam: '#5b4a5e' }]],
     floor: { mat: 'boards', hex: '#a97f68' }, floors: [[144, 72, 264, 142, { mat: 'boards', hex: '#c9a184' }]], cap: '#6b4f6e', sill: '#b9a7a8',
-    windows: [{ x: 283, y: 40, w: 24, h: 22, view: 'street', cloth: '#9a6b9c' }, { x: 104, y: 42, w: 16, h: 24, view: 'street', cloth: '#9a6b9c' }],
+    windows: [{ x: 160, y: 15, w: 88, h: 15, view: 'sky', bars: [5, 1], frame: '#cbb6c8', sill: false, glow: 0 }, { x: 283, y: 40, w: 24, h: 22, view: 'street', cloth: '#9a6b9c' }, { x: 104, y: 42, w: 16, h: 24, view: 'street', cloth: '#9a6b9c' }],
     skylights: [{ x: 168, y: 20, w: 72, h: 20, base: 96, reach: 52, bars: [4, 2] }],
     things: [
       { kind: darkroom, x: 60, y: 119, of: 0, o: { size: [96, 96, 48, 86] } },
       { kind: cloth, x: 204, y: 95, of: 3, o: { size: [124, 74, 62, 66] } },
       { kind: camera, x: 204, y: 167, of: 1, o: { size: [50, 66, 25, 58] } },
-      { kind: 'bench', x: 276, y: 191, of: 2, o: { w: 66, hex: '#7a5468', cushion: '#d9869a' } },
+      { kind: 'bench', x: 276, y: 191, of: 2, o: { w: 66, hex: '#7a5468', cushion: '#d9869a', paws: true } },
       { kind: clothes, x: 288, y: 119, of: 4, o: { size: [70, 70, 35, 62] } },
       { kind: 'counter', x: 72, y: 191, of: 5, o: { w: 96, h: 18, hex: '#b98a72', front: '#7a5468', stripe: '#9a6b9c', glass: null, key: 'frames' } },
       { kind: albums, x: 66, y: 192, up: 21, o: { size: [80, 30, 40, 24] } },
@@ -234,8 +241,9 @@ export function photoBench(p, { photo: two } = {}) {
 function creel(p) {
   range(3, k => { p.fill(-10 + k * 6, -8 + k % 2, 8, 3, k % 2 ? '#d9b27c' : DARK, 4) })
   for (let j = 0; j < 17; j++) { const w = 9 + Math.sin(j / 16 * 3) * 2.5; for (let i = -w; i <= w; i++) p.set(i, -4 - j, K(TAN)[clamp(((i + 60 >> 1) + (j >> 1)) % 2 ? 4 : 2, 0, 5) + (i < -w * .5 ? 1 : i > w * .6 ? -1 : 0)]) }
-  p.fill(-11, -22, 22, 3, TAN, 5); p.fill(-11, -20, 22, 1, TAN, 1); p.line(-8, -22, 0, -31, DARK, 3, 2); p.line(0, -31, 8, -22, DARK, 3, 2); p.edge(); p.fill(-12, -3, 25, 3, WOOD, 4); p.ball(-6, -4, 2, 1, RED); p.ball(4, -4, 2, 1, CREAM); p.edge().shadow(0, 0, 14, 4)
+  p.fill(-11, -22, 22, 3, TAN, 5); p.fill(-11, -20, 22, 1, TAN, 1); p.line(-8, -22, 0, -31, DARK, 3, 2); p.line(0, -31, 8, -22, DARK, 3, 2); p.edge(); p.fill(-12, -3, 25, 3, WOOD, 4); for (let i = -11; i < 12; i++) for (let j = 0; j < 4; j++) p.set(i, -3 + j, K((i + 20 >> 1) + (j >> 1) & 1 ? CREAM : '#8a5638')[4]); p.fill(-12, 1, 25, 2, WOOD, 2); p.ball(-8, -4, 2, 1.6, RED); p.ball(-2, -2, 2, 1.6, CREAM); p.ball(7, -4, 2, 1.6, RED); p.edge().shadow(0, 0, 14, 4)
 }
+function ropes(p) { range(3, k => { for (let a = 0; a < 6.3; a += .02) { const q = 15 - k * 1.5; for (let j = 0; j < 4; j++) p.set(Math.cos(a) * q, -5 - k * 4 + Math.sin(a) * q * .36 + j, K('#d2b27c')[clamp((j === 0 ? 5 : j === 3 ? 1 : 3) - (Math.floor(a * 9 + j) % 3 === 0 ? 1 : 0), 0, 5)]) } }); p.ball(0, -14, 8, 2.4, DARK, { flat: 1 }); p.edge().shadow(0, 0, 18, 4) }
 function mesh(p, x, y, on) { const a = (x + y * .9 + 400) % 8, b = (x - y * .9 + 400) % 8; if (on && (a < 1 || b < 1)) p.set(x, y, K('#cdb98f')[(x + y) % 3 ? 3 : 5]) }
 function netOn(p, x0, y0, x1, y1) { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const sag = Math.sin((x - x0) / (x1 - x0) * Math.PI) * 8; if (y - y0 >= sag * .4 && y < y1 - 8 + sag) mesh(p, x, y - Math.round(sag), true) } p.plank(x0 - 3, y0 - 2, x1 - x0 + 6, 3, DARK, 4) }
 function heap(p) {
@@ -340,7 +348,7 @@ function photo(p, x, y, n) { const w = 11; p.fill(x - 1, y - 1, w + 2, 15, n % 2
 function cloth(p) { p.fill(-52, -56, 104, 56, '#4a3a52', 2); for (const x of [-56, 53]) p.post(x, -62, 4, 62, WOOD, 0); p.line(-59, -58, -59, -22, RED, 4); p.ball(-59, -20, 2, 3, GOLD); p.edge().shadow(0, 0, 58, 3) }
 // The painted cloth: the sea, a meadow, a sky of stars. It rolls up and another comes down.
 const SCENES = [
-  (x, y) => y < 22 ? K('#a9dcea')[(x - 78) ** 2 + (y - 12) ** 2 < 40 ? 5 : y > 17 ? 5 : 4] : y < 40 ? K('#4f9fbc')[hash3(x >> 2, y, 3) > .8 ? 5 : 3] : K('#ecd9a8')[hash3(x, y, 3) < .1 ? 3 : 4],
+  (x, y) => x > 26 && x < 40 && y > 8 && y < 27 && (x < 33 ? x - 26 > (27 - y) * .38 : 39 - x > (27 - y) * .3) ? K(x < 33 ? '#fff6de' : '#e8d8b8')[x === 33 ? 1 : 4] : y > 27 && y < 31 && Math.abs(x - 33) < 9 - (y - 27) ? K('#c9503f')[y < 29 ? 4 : 2] : y < 22 ? K('#a9dcea')[(x - 78) ** 2 + (y - 12) ** 2 < 40 ? 5 : y > 17 ? 5 : 4] : y < 40 ? K('#4f9fbc')[hash3(x >> 2, y, 3) > .8 ? 5 : 3] : K('#ecd9a8')[hash3(x, y, 3) < .1 ? 3 : 4],
   (x, y) => y < 20 + Math.sin(x * .09) * 5 ? K('#cfeaf0')[Math.sin(x * .15) + Math.sin(y * .5) > 1.2 ? 5 : 4] : y < 32 + Math.sin(x * .06 + 2) * 4 ? K('#9cc46c')[4] : hash3(x >> 1, y >> 1, 9) < .06 ? K(['#fff', '#f0a0b0', GOLD][x % 3] === '#fff' ? CREAM : ['#fff', '#f0a0b0', GOLD][x % 3])[5] : K('#6fa850')[hash3(x, y >> 1, 4) < .2 ? 2 : 3],
   (x, y) => hash3(x, y, 8) < .018 ? [255, 250, 214] : (x - 82) ** 2 + (y - 13) ** 2 < 49 && (x - 78) ** 2 + (y - 11) ** 2 > 40 ? [255, 240, 180] : y > 38 + Math.sin(x * .12) * 4 ? K('#3a4a72')[1] : K('#4a5a9c')[y < 14 ? 1 : y < 27 ? 2 : 3],
 ]

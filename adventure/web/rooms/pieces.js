@@ -210,11 +210,12 @@ export const PIECES = {
     p.edge(); on?.(p, -43, w); if (on) p.edge()
     p.shadow(0, 0, w / 2 + 6, 5)
   },
-  bench(p, { w = 60, hex = WOOD, cushion } = {}) {
+  bench(p, { w = 60, hex = WOOD, cushion, paws } = {}) {
     const x = -w >> 1
     for (const u of [x + 3, x + w - 7]) p.post(u, -9, 4, 9, hex)
     p.plank(x + 5, -6, w - 10, 2, hex, 1); board(p, x, -17, w, 8, hex, { v: 4, step: 4 }); p.fill(x, -9, w, 2, hex, 2)
     if (cushion) for (const u of [x + 4, x + w / 2 + 1]) { for (let j = 0; j < 7; j++) for (let i = 0; i < w / 2 - 6; i++) p.set(u + i, -18 + j, K(cushion)[j === 0 ? 5 : j > 4 ? 2 : (i + j) % 6 === 0 ? 3 : 4]) }
+    if (paws) for (const u of [x + 14, x + 21]) { p.ball(u, -14, 2, 1.4, cushion, { flat: 1 }); p.fill(u - 1, -14, 3, 2, cushion, 1); for (const d of [-2, 0, 2]) p.set(u + d, -16, K(cushion)[1]) }
     p.edge().shadow(0, -1, w / 2 + 3, 3)
   },
   ladder(p, { h = 70, hex = WOOD, lean = 7 } = {}) {
