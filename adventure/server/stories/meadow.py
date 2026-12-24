@@ -239,10 +239,6 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         # What the three say about it is for those who watched and still stand there.
         self.mead_result = [i for i in move['seats'] if self.road_watching(i)]
         self.tick_result()
-        for i, held in enumerate(self.mead_notices):
-            if held:
-                self.notice(i, *held)
-        self.mead_notices = [None, None]
 
     def tick_result(self):
         for i in self.mead_result[:]:
@@ -262,11 +258,19 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             self.words[seat] = [w for w in self.words[seat] if w[1] not in LOST]
 
     def hold_notice(self, i):
-        """While Snorlax gets up, the note about a new page in the journal would cover its face,
-        above all on a phone. It comes when the lane is open."""
+        """The note about a new page in the journal would cover Snorlax's face, above all on a phone.
+        It comes when Snorlax has gone past."""
         note = self.notices[i]
-        if self.road_move and note and len(note) == 3 and note[2] == 'pageTurn' and self.road_watching(i):
+        if self.mead_notices[i] and not self.snorlax_passes(i):
+            self.mead_notices[i], held = None, self.mead_notices[i]
+            self.notice(i, *held)
+        elif note and len(note) == 3 and note[2] == 'pageTurn' and self.snorlax_passes(i):
             self.mead_notices[i], self.notices[i] = note[1:], None
+
+    def snorlax_passes(self, i):
+        at = self.mead_walk and self.mead_walk_point()
+        return bool(self.road_move and self.road_watching(i) or at and self.players[i]['region'] == MEADOW
+                    and dist(at[0], self.players[i]['pos']) < 9*24)
 
     def tick_road_move(self):
         move = self.road_move
@@ -353,9 +357,10 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         return point
 
     def road_decorate(self, i, spots):
-        """While someone pushes, the friend only sees "push together". This is about buttons on the
-        screen: whoever is reading beside Snorlax can still answer."""
-        if any(map(self.pushing, (0, 1))) or any(self.mead_slide):
+        """While someone pushes, the friend only sees "push together", and during the song nobody is
+        offered a battle. This is about buttons on the screen: whoever is reading beside Snorlax can
+        still answer."""
+        if any(map(self.pushing, (0, 1))) or any(self.mead_slide) or self.egg_scene and self.road_asleep():
             for s in spots:
                 if s['id'] == 'road':
                     s['roadMoving'] = True

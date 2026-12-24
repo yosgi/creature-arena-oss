@@ -736,6 +736,23 @@ class WhoHearsAboutIt(unittest.TestCase):
         run(f, .3)
         self.assertEqual('meadow_result', f.panel[1][0])
 
+    def test_no_button_offers_a_battle_during_the_song(self):
+        f = game()
+        run(f, 9)
+        lead(f, 'jigglypuff')
+        spot = lambda i: next((s for s in f.trip_view(i)['spots'] if s['id'] == 'road'), None)
+        self.assertEqual('唱首歌', str(spot(0)['verb']))
+        f.act(0, 'site', 'road')
+        self.assertTrue(run(f, 3, lambda: f.egg_scene))
+        for _ in range(1200):
+            for i in (0, 1):
+                s = spot(i)
+                self.assertTrue(not s or s.get('roadMoving') or f.road_ready(), s)
+            f.tick(.1)
+            if f.road_ready():
+                break
+        self.assertTrue(f.road_ready())
+
     def test_a_lost_battle_is_forgotten_once_it_has_woken(self):
         f = game(solo=True)
         f.road_lost(0, 0)
@@ -743,7 +760,7 @@ class WhoHearsAboutIt(unittest.TestCase):
         wake(f, 'fight')
         self.assertEqual([], f.words[0])
 
-    def test_the_note_about_the_journal_waits_until_it_has_left(self):
+    def test_the_note_about_the_journal_waits_until_it_has_gone_past(self):
         f = game()
         run(f, 9)
         lead(f, 'jigglypuff')
@@ -756,6 +773,8 @@ class WhoHearsAboutIt(unittest.TestCase):
                 note = f.view(i).get('notice')
                 if note and '路上的事' in str(note[1]) and i not in seen:
                     self.assertTrue(f.road_ready())
+                    at = f.mead_walk_point() if f.mead_walk else None
+                    self.assertFalse(at and dist(at[0], f.players[i]['pos']) < 8*24, i)
                     seen.append(i)
             if len(seen) == 2:
                 break

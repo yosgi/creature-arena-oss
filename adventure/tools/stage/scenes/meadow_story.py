@@ -25,8 +25,8 @@ def ready(s, x=51, y=23, hour=9, sky=None):
     f.grace = [f.now+1e6]*2
     s.at('windmill_meadow', x, y)
     s.clock(hour)
-    if sky:
-        f.sky = sky
+    f.start_weather()  # the slot of this hour first, or it would replace the weather asked for
+    f.sky = sky or '晴'
     s.quiet()
     return f
 
@@ -164,10 +164,12 @@ def drawn(kind, faces=(0, 6)):
 
 def sing_button(s):
     """A singer in front of a trainer beside sleeping Snorlax: what does the button say?"""
-    stands(met(s), 53)
+    f = met(s)
+    stands(f)
     sings(s, 'jigglypuff')
-    s.f.gains = [None, None]
+    f.gains = [None, None]
     s.quiet()
+    f.title_until, f.order_told = [0, 0], f.order_stage()  # a song waits for the title of the chapter
 
 
 def sing_again(s):
