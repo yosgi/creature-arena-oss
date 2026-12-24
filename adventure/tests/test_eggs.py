@@ -437,6 +437,25 @@ class Records(unittest.TestCase):
             with self.subTest(change), self.assertRaisesRegex(ValueError, word):
                 eggs.check(dataclasses.replace(SAMPLE, **change))
 
+    def test_a_missing_picture_is_an_error_in_the_tests_but_not_for_the_server(self):
+        self.assertEqual([], eggs.UNDRAWN)  # of all real eggs
+        gone = dataclasses.replace(SAMPLE, cast={**SAMPLE.cast, 'keeper': dataclasses.replace(SAMPLE.cast['keeper'], outfit='nonsense')})
+        with mock.patch.dict(eggs.TABLE, clear=True), mock.patch.object(eggs, 'UNDRAWN', []), self.assertLogs(level='ERROR'):
+            eggs.install((gone,))
+            self.assertIn(SAMPLE.id, eggs.TABLE)
+            self.assertIn('nonsense', eggs.UNDRAWN[0])
+        with mock.patch.dict(eggs.TABLE, clear=True), self.assertRaises(ValueError):
+            eggs.install((dataclasses.replace(SAMPLE, again='week'),))
+
+    def test_a_table_written_differently_is_named(self):
+        self.addCleanup(eggs.egg_names.looks.cache_clear)
+        for text in ('', 'const PEOPLE = Object.freeze([1])', 'PEOPLE = [\n  person(1),\n]'):
+            eggs.egg_names.looks.cache_clear()
+            with self.subTest(text), mock.patch.object(eggs.egg_names, 'source', lambda *names: text), \
+                 mock.patch.object(eggs.egg_names, 'outfits', lambda: {SAMPLE.cast['keeper'].outfit}), \
+                 self.assertRaisesRegex(ValueError, 'PEOPLE'):
+                eggs.check(SAMPLE)
+
     def test_the_gifts_are_known_before_the_stories(self):
         code = ("import sys; from stories import egg_names as names; from activities import items;"
                 "print(names.gift('bread', 1), names.gift('snack', 2), names.gift('nonsense', 1), 'activities.life' in sys.modules)")

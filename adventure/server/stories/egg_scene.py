@@ -48,6 +48,7 @@ class Eggs(EggHints, EggCast):
         self.egg_murmur = None  # (egg, until)
         self.egg_murmured = {}
         self.egg_look = 0
+        self.egg_faults = set()  # (egg, function) already in the log
         self.egg_walk = [None, None]  # egg this trainer walks to
         self.egg_still = [0, 0]  # since when each trainer stands still
         self.egg_near = [None, None]  # egg that began by itself and waits until they have left
@@ -76,7 +77,8 @@ class Eggs(EggHints, EggCast):
         return center(spot['x'], spot['y']) if spot else None
 
     def egg_label(self, egg):
-        return (egg.label(self) if callable(egg.label) else egg.label) or egg.name
+        label = self.egg_ask(egg, 'label', '', self) if callable(egg.label) else egg.label
+        return label if label and isinstance(label, str) else egg.name
 
     def egg_offer(self, egg, i):
         """'on' when it can begin now, 'other' for the ordinary reaction, or None."""
@@ -133,9 +135,11 @@ class Eggs(EggHints, EggCast):
             with self.egg_guard(egg):
                 self.egg_begin(egg, take, seat, i)
         elif offer and not egg.place:
-            rows = egg.other(self, i) if callable(egg.other) else egg.other
-            for seat in self.witnesses(i):
-                self.tell(seat, rows, self.egg_label(egg), both=False)
+            rows = self.egg_ask(egg, 'other', None, self, i) if callable(egg.other) else egg.other
+            if rows:
+                with self.egg_guard(egg):
+                    for seat in self.witnesses(i):
+                        self.tell(seat, rows, self.egg_label(egg), both=False)
 
     def egg_call(self, i, name):
         """One press on the wiggling ball: that partner comes to the front."""

@@ -5,6 +5,7 @@ steps of a scene. egg_scene.py plays them and does everything all eggs have in c
 its eggs over with `Episode(..., eggs=EGGS)`. docs/story_easter_eggs.md has the rules,
 docs/episodes.md the guide.
 """
+import logging
 from dataclasses import dataclass, field as default
 from typing import Callable, Optional
 
@@ -193,11 +194,17 @@ def sleepers(table):
 TABLE = {}  # id -> Egg, filled by the registry
 
 
-def check(egg):
-    """Mistakes in a record, found when the server starts instead of in the middle of a scene."""
-    def need(ok, *what):
+def refuse(message):
+    raise ValueError(message)
+
+
+def check(egg, undrawn=refuse):
+    """Mistakes in a record, found when the server starts instead of in the middle of a scene.
+    undrawn is told about names of pictures, people and clothes that the browser's files do not
+    seem to have."""
+    def need(ok, *what, tell=refuse):
         if not ok:
-            raise ValueError('Egg %s: %s' % (egg.id, ' '.join(map(str, what))))
+            tell('Egg %s: %s' % (egg.id, ' '.join(map(str, what))))
     names = {PARTNER, MATE, *egg.cast}
     need(egg.id.isidentifier(), 'the id may only have letters, digits and _')
     need(egg.takes and egg.who, 'needs who and takes')
@@ -215,8 +222,11 @@ def check(egg):
         need(person.spot or person.form in FORMS or person.look is not None, 'and no look')
         need(not person.spot or egg_names.place(person.spot, egg.z), name, 'no such place in', egg.zone+':', person.spot)
         need(not person.form or person.form in FORMS, name, 'unknown form', person.form)
-        need(person.look is None or person.look in range(egg_names.looks()), name, 'unknown look', person.look)
-        need(not person.outfit or person.outfit in egg_names.outfits(), name, 'unknown outfit', person.outfit)
+        if person.look is not None:
+            people = egg_names.looks()
+            need(people, 'cannot read the table PEOPLE of web/trainer_art.js', tell=undrawn)
+            need(not people or person.look in range(people), name, 'unknown look', person.look, tell=undrawn)
+        need(not person.outfit or person.outfit in egg_names.outfits(), name, 'unknown outfit', person.outfit, tell=undrawn)
         need(person.face in FACES, name, 'unknown face', person.face)
     def drawable(prop, state):
         return not state or egg_names.drawn(egg.id, prop) or egg_names.pictured(state)
@@ -224,7 +234,7 @@ def check(egg):
         need(not set(take.stays)-set(egg.props), name, 'leaves an unknown prop')
         need(take.until in ('', 'day'), name, 'until')
         for thing, state in take.stays.items():
-            need(drawable(thing, state), name, 'nobody draws', thing, 'as', state)
+            need(drawable(thing, state), name, 'nobody draws', thing, 'as', state, tell=undrawn)
         for item, count in take.gift:
             need(egg_names.gift(item, count), name, 'unknown gift', item, count)
         for step in flat(take.steps+take.short):
@@ -241,22 +251,30 @@ def check(egg):
             need(kind != 'emote' or args[1] in EMOTES, name, step)
             need(kind != 'face' or args[1] in FACES or args[1] in names | set(TRAINERS), name, step)
             need(kind != 'prop' or args[0] in egg.props, name, step)
-            need(kind != 'prop' or drawable(*args), name, 'nobody draws', step)
+            need(kind != 'prop' or drawable(*args), name, 'nobody draws', step, tell=undrawn)
         shown = take.picture
         need(shown.sky in SKIES and shown.ground in GROUNDS, name, 'unknown sky or ground', shown.sky, shown.ground)
         for kind, *_ in shown.things:
-            need(egg_names.pictured(kind), name, 'nobody draws in the picture', kind)
+            need(egg_names.pictured(kind), name, 'nobody draws in the picture', kind, tell=undrawn)
         for who, *_, to in shown.cast:
             need(who in egg.cast, name, 'unknown in the picture', who)
             need(to in FACES, name, 'unknown face in the picture', to)
         need(not shown.partner or shown.partner[2] in FACES, name, 'unknown face in the picture', shown.partner)
 
 
+UNDRAWN = []  # what `check` said about pictures; the tests want this to stay empty
+
+
 def install(eggs):
+    """A picture that seems to be missing is only logged: the names are read out of the browser's
+    source by its layout, and that must not keep the server from starting."""
+    def undrawn(message):
+        UNDRAWN.append(message)
+        logging.error(message)
     for egg in eggs:
         if egg.id in TABLE:
             raise ValueError('Two eggs are called '+egg.id)
-        check(egg)
+        check(egg, undrawn)
         TABLE[egg.id] = egg
 
 

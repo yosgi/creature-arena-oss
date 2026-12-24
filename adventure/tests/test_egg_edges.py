@@ -139,6 +139,25 @@ class Mistakes(EggCase):
         self.assertTrue(self.f.egg_seen('sample_fire'))
         self.assertTrue(self.f.want_save)
 
+    def test_functions_asked_outside_a_scene_may_fail_too(self):
+        def oops(*args):
+            raise KeyError('kettle')
+        table = lambda **change: mock.patch.dict(eggs.TABLE, {'sample_fire': dataclasses.replace(SAMPLE, **change)}, clear=True)
+        with table(when=oops), self.assertLogs(level='ERROR') as log:
+            self.calm(self.f, 2)
+            self.view()
+            self.press()
+            self.assertIsNone(self.f.egg_scene)
+        self.assertEqual(1, len(log.records))  # not once per step
+        self.give('pichu')  # nobody who suits, so the ordinary reaction comes
+        for change in (dict(other=oops), dict(other=lambda f, i: 7), dict(label=oops)):
+            self.f.egg_faults.clear()
+            with self.subTest(change), table(**change), self.assertLogs(level='ERROR'):
+                self.press()
+                self.view()
+                self.clear(self.f)
+        self.calm(self.f, 1)
+
     def test_the_first_step_and_the_picture_may_fail_too(self):
         self.broken(steps=(eggs.run(self.oops),))
         self.fails()
