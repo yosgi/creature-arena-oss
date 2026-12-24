@@ -55,6 +55,8 @@ class Dialogue:
         self.passed = [None, None]  # ticket of the talk this listener walked out of
         self.answered = [False, False]
         self.heard = set()
+        self.tellings = {}  # ticket: name of the long talk told in that panel
+        self.telling = False  # whether the panel being built tells one
         self.pledges = [None, None]  # [ticket, cmd, held since, last report]
         self.agreed = False  # while a decision of both is carried out
         self.resting = None  # the hour asked for
@@ -65,6 +67,31 @@ class Dialogue:
         self.returned = [{}, {}]  # talk said only once -> how often it came back and was not closed
         self.counted = [None, None]  # ticket of the open panel that number belongs to
         self.read = [{}, {}]  # talk said only once -> ticket of the panel the trainer closed
+
+    # ---- Long talks ----
+    def told_long(self, i, name, ticket):
+        """Whether the talk `name` is told in full in this panel of trainer i: somebody who reads it
+        has not heard it to the end yet. What is told in full stays so while the panel is open.
+        """
+        readers = [i]+[j for j in (1-i,) if self.listen[j] == i]
+        if any('told:'+name not in self.seen[n] for n in readers):
+            self.tellings = dict([row for row in self.tellings.items() if row[0] != ticket][-7:])
+            self.tellings[ticket] = name
+        self.telling |= ticket in self.tellings
+        return ticket in self.tellings
+
+    def heard_out(self, i, ticket):
+        """This trainer has the last page of a long talk on the screen. Two who read along have both
+        heard it.
+        """
+        name = self.tellings.get(ticket) if type(ticket) is int else None
+        if not name or not self.panel[i] or self.panel[i][1] != ticket:
+            return
+        j = 1-i
+        along = (self.listen[j] == i or self.listen[i] == j) and self.panel[j] == self.panel[i]
+        for n in (i, j) if along and not self.leftover[i] else (i,):
+            self.seen[n]['told:'+name] = '1'
+        self.want_save = True
 
     # ---- Scenes without a place ----
     def tell(self, i, rows, title='', both=True, cue=None):
