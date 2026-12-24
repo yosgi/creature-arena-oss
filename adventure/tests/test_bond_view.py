@@ -48,6 +48,13 @@ class BondView(unittest.TestCase):
         dock = (WEB / 'field/action_dock.js').read_text(encoding='utf-8')
         self.assertIn('scene:!!a.trip?.hush?.[me]', dock)
 
+    def test_the_starter_was_the_first_partner(self):
+        """The card of the second one in the book must not claim to be the first partner of all."""
+        card = (WEB / 'field/reward.js').read_text(encoding='utf-8')
+        self.assertIn('first=count===2', card)
+        self.assertIn('第一个加入的新伙伴！', card)
+        self.assertNotIn('你的第一只伙伴', card)
+
     def test_an_invitation_never_pushes_another_action_away(self):
         self.assertEqual([
             ['mate', '', '击掌！'], ['challenge', 'mate', '击掌！'], ['interact', 'throw', None], ['', '', None],
