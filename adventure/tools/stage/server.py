@@ -3,6 +3,7 @@
 Development only: it listens on this computer, and /stage runs Python code sent by stage.py.
 """
 import argparse
+import hmac
 import importlib.util
 import io
 import os
@@ -97,6 +98,7 @@ class Stage:
         for i in (0, 1) if seat is None else (seat,):
             self.f.stop(i)
             self.f.players[i].update(region=Z(zone), pos=center(x+(i if seat is None else 0), y))
+            self.f.players[i].setdefault('face', 0)
             self.f.changes[i] += 1
 
     def stand(self, zone):
@@ -172,9 +174,15 @@ class Stage:
         return '\n'.join(out)
 
 
+def allowed(request, secret, port):
+    """/stage runs code, so it only answers stage.py, which knows the secret of this stage, and
+    only under the name of this computer: a web page can point a name of its own here."""
+    return bool(secret and hmac.compare_digest(request.headers.get('X-Stage', '').encode(), secret.encode())
+                and request.headers.get('Host') in ('127.0.0.1:%d' % port, 'localhost:%d' % port))
+
+
 async def control(request):
-    # A web page of another origin cannot send this header without a preflight, which fails here.
-    if request.headers.get('X-Stage') != '1':
+    if not allowed(request, request.app['stage_secret'], request.app['stage_port']):
         raise web.HTTPForbidden()
     stage, out = request.app['stage'], io.StringIO()
     code = (await request.read()).decode()
@@ -210,6 +218,7 @@ def main():
     import server
     app = server.make_app()
     app['stage'] = Stage(app)
+    app['stage_secret'], app['stage_port'] = os.environ.pop('STAGE_SECRET', ''), args.port
     app.router.add_post('/stage', control)
     app['stage'].new()
     web.run_app(app, host='127.0.0.1', port=args.port, access_log=None)

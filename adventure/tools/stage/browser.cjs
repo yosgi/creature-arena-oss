@@ -1,11 +1,14 @@
 // The browser of stage.py: keeps one page open and carries out the commands it gets over HTTP.
 // Development only. Arguments: control port, game port, picture folder, options as JSON.
+const crypto = require('node:crypto')
 const http = require('node:http')
 const path = require('node:path')
 const fs = require('node:fs')
 const { chromium } = require(process.env.STAGE_PLAYWRIGHT || 'playwright-core')
 const [, , port, gamePort, folder, raw] = process.argv
 const options = JSON.parse(raw || '{}')
+const secret = process.env.STAGE_SECRET || ''
+delete process.env.STAGE_SECRET
 const url = 'http://127.0.0.1:' + gamePort + '/'
 const sleep = ms => new Promise(done => setTimeout(done, ms))
 const problems = []
@@ -123,7 +126,13 @@ async function step(words) {
   return ''
 }
 
+// Commands may run code in the page, so only stage.py, which knows the secret of this stage, is
+// answered, and only under the name of this computer.
+const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b))
+const allowed = request => secret && same(Buffer.from(String(request.headers['x-stage'] || '')).toString('hex'), Buffer.from(secret).toString('hex')) &&
+  ['127.0.0.1:' + port, 'localhost:' + port].includes(request.headers.host)
 const server = http.createServer(async (request, response) => {
+  if (request.method !== 'POST' || !allowed(request)) { response.writeHead(403); return response.end() }
   let body = ''
   for await (const part of request) body += part
   const out = []
