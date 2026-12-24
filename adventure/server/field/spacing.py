@@ -172,6 +172,21 @@ def peaceful(z, spot):
     return z < OUTDOORS and cell(spot) in quiet_cells(z)
 
 
+@lru_cache(8)
+def ways_to(z, goal, walls):
+    """Cell -> next cell on the shortest way to the cell `goal` that keeps out of all places,
+    except those around the goal itself."""
+    near, out, todo = guard(z), {goal: goal}, deque([goal])
+    while todo:
+        q = todo.popleft()
+        beside = near.get(q, CLEAR+1) <= KEEP_OUT
+        for n in neighbours(*q):
+            if n not in out and (beside or near.get(n, CLEAR+1) > KEEP_OUT) and clear(center(*n), z, walls):
+                out[n] = q
+                todo.append(n)
+    return out
+
+
 def roomy(z, pos, dest, home, others, people=(), roam=ROAM, quiet=True):
     """Whether a wild partner may walk from pos to dest without crowding, entering a place or
     straying from home. Moving outwards or into the open is always allowed. quiet=False: it may

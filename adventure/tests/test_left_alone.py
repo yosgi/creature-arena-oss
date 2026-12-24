@@ -129,13 +129,16 @@ class LeftAlone(unittest.TestCase):
         spacing.quiet_cells.cache_clear()
         f.sky = '小雨'
         f.players[0].update(region=town, pos=list(center(u+6, v)))
-        x = next(x for x in range(13, 0, -1) if clear(center(x, v), town))
-        m = f.spawn(town, list(center(x, v)), 'pichu')
-        with mock.patch.object(wild_moves, 'clear', lambda *a: True), mock.patch.object(wild_moves, 'visible', lambda *a: True):
-            for _ in range(20*60):
-                f.now += .05
-                f.wander(m, f.players[0], .05)
-        self.assertLess(math.dist(m['pos'], center(u, v)), 7*24)  # they stop beside the houses
+        f.life.residents = []
+        for spot in ((8, 20), (24, 8), (56, 24)):  # round houses and past doors
+            with self.subTest(spot):
+                self.assertTrue(clear(center(*spot), town))
+                m = f.spawn(town, list(center(*spot)), 'pichu')
+                for _ in range(20*150):
+                    f.now += .05
+                    f.wander(m, f.players[0], .05)
+                self.assertLess(math.dist(m['pos'], center(u, v)), 6*24)  # not in front of a door
+                f.take(m)
         self.assertFalse(f.fights[0])
 
 

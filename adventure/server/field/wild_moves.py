@@ -4,12 +4,13 @@ import math
 from activities import shop
 from creatures.field_data import FORMS, ROAMING_AGGRESSIVE, SKITTISH
 from creatures.temperament import EMOTE_CODES, Ctx, decide
+from field import spacing
 from field.movement import direction
 from field.population import calm_spot
 from field.spacing import peaceful, roomy
 from i18n import say
 from stories.registry import hooks
-from world.regions import OUTDOORS, TOWN, ZONES, center, clear, visible
+from world.regions import OUTDOORS, TOWN, ZONES, cell, center, clear, visible
 from world.sky import RAIN
 
 
@@ -134,6 +135,19 @@ class WildMoves:
         return (m['key'] == 'pichu' and self.sky in RAIN and m['region'] < OUTDOORS
                 and bool(ZONES[m['region']].get('rain_pichu')))
 
+    def shelter_step(self, m):
+        """Where it walks next: some steps along the way round the houses, or straight on."""
+        z, goal = m['region'], ZONES[m['region']]['rain_pichu']
+        walls = frozenset(self.wild_walls(z))
+        ways, q, turn = spacing.ways_to(z, goal, walls), cell(m['pos']), None
+        at = center(*goal)
+        for _ in range(4):  # up to the next corner, or it would cut through a doorway
+            old, q = q, ways.get(q)
+            if not q or turn not in (None, (q[0]-old[0], q[1]-old[1])) or not visible(m['pos'], center(*q), z, walls):
+                break
+            at, turn = center(*q), (q[0]-old[0], q[1]-old[1])
+        return at
+
     def wander(self, m, near, dt):
         if m['down'] > self.now or m.get('hooked'):
             # Partners lying down or just pulled ashore stay where they are.
@@ -152,7 +166,7 @@ class WildMoves:
             if m['key'] == 'weedle' and self.ambush.get(m['region'], 0) > self.now and d < 240:
                 self.run(m, -dx, -dy, min(72, d))
             elif self.sheltering(m):
-                u, v = center(*ZONES[m['region']]['rain_pichu'])
+                u, v = self.shelter_step(m)
                 self.run(m, u-x, v-y, min(65, math.hypot(u-x, v-y)))
             elif seat is not None:
                 # The temperament of each species is in temperament.py.
