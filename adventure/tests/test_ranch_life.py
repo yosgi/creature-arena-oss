@@ -172,7 +172,7 @@ class RanchLifeTests(unittest.TestCase):
     def test_the_hands_with_the_blanket_are_no_longer_than_arms(self):
         script = f'''
           const B = await import({json.dumps((WEB/'ranch_blanket.js').as_uri())}), bad = [], art = {{ rect() {{}} }}
-          const check = (id, hands) => {{ for (const h of hands) if (h && (Math.abs(h[0]) > 13 || h[1] < -10.5 || h[1] > 0)) bad.push([id, ...h]) }}
+          const check = (id, hands) => {{ for (const h of hands) if (h && (Math.abs(h[0]) > 13 || h[1] < -24 || h[1] > 0 || h[1] < -10.5 && Math.abs(h[0]) < 8)) bad.push([id, ...h]) }}
           for (let face = 0; face < 8; face++) for (const step of [null, 0, 1, 2, 3, 4, 5]) for (const bearer of [0, 1]) for (const dx of [-400, -30, 30]) for (const i of [0, 1]) {{
             const q = B.carrying({{ ranch: {{ bearer }} }}, i, [[100, 100], [100 + dx, 100]], face, step)
             if (!q) {{ if (i === bearer || Math.abs(dx) < 40) bad.push(['none', face, dx, i]); continue }}

@@ -6,14 +6,14 @@ const INK = '#4c3a5c', DARK = '#7b5a86', WOOL = '#c59ad0', LIGHT = '#dcb9e2', ST
 const clamp = (n, a = 0, b = 1) => max(a, min(b, n)), soft = k => k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * k
 // Seconds into the act: they bend down with it, let go, and the sheep settles under it.
 export const LAY = 1.9, LETGO = 2.4, SETTLED = 3.6, STAND = 4.4
-export const FIRST = .5 // until the two stand on either side
+const TAKE = .35, FIRST = .8 // on either side of the sheep, and the blanket up
 
 // Between the two while they stand or walk side by side; a little wider on the way out, so that it
 // does not jump from one to the other.
 let shared = false
 function sideBySide(at) {
   const [p, q] = at, dx = p && q ? abs(p[0] - q[0]) : 99, dy = p && q ? abs(p[1] - q[1]) : 99
-  shared = dx > 15 && dx < (shared ? 50 : 42) && dy < (shared ? 13 : 9)
+  shared = dx > 26 && dx < (shared ? 50 : 42) && dy < (shared ? 13 : 9)
   return shared
 }
 
@@ -53,18 +53,24 @@ function between({ rect }, [a, b], [p, q], sag = 3) {
 
 // ---- The quiet moment ----
 export const laying = (trip, now) => { const act = trip?.ranch?.acts?.blanket; return act && now - act.at < STAND ? act : null }
-// Hands of a trainer beside the sheep: they reach out with the blanket, lower it and let go.
-// side: -1 left of the sheep, 1 right of it.
-export function layingHands(age, side) {
-  if (age > SETTLED) return null
-  const k = soft(clamp((age - FIRST) / (LAY - FIRST))), back = soft(clamp((age - LETGO) / .7))
-  return [[-side * Math.round(mix(mix(5, 12, k), 6, back)), Math.round(mix(mix(-9, -6, k), -5, back))], null]
+// Where a hand is beside the sheep, from the feet of its trainer: up with the edge of the blanket, down
+// with it, and away. side: -1 left of the sheep, 1 right of it.
+function edge(age, side) {
+  const up = soft(clamp((age - TAKE) / (FIRST - TAKE))), down = soft(clamp((age - FIRST) / (LAY - FIRST))), away = soft(clamp((age - LETGO) / .7))
+  return [-side * mix(mix(9, 12, up), 6, away), mix(mix(mix(-9, -22, up), -8, down), -5, away)]
 }
-// The blanket in the air above the sheep, until it lies there. u, v: the sheep.
-export function lowering(art, u, v, age, seats) {
-  const k = soft(clamp((age - FIRST) / (LAY - FIRST))), up = mix(15, 0, k), wide = mix(8, 13, k)
-  const lone = seats.filter(Boolean).length < 2 ? mix(-9, 0, k) : 0
-  between(art, [u + lone - wide, v - 11 - up], [u + lone + wide, v - 11 - up], mix(5, -3, k))
+export function layingHands(age, side) {
+  return age > SETTLED ? null : [edge(age, side).map(Math.round), null]
+}
+// The blanket until it lies there: its ends are in the hands, and it billows over the back of the sheep.
+// u, v: the sheep; wide: how far beside it the trainers stand, DOWN: how much lower. Whoever is alone
+// throws the other end across.
+const DOWN = 7
+export function lowering(art, u, v, age, seats, wide) {
+  if (age < TAKE) return
+  const [x, y] = edge(age, -1), k = soft(clamp(age / LAY)), [l, r] = [-wide + x, wide - x], h = v + DOWN + y - 4
+  const alone = seats.filter(Boolean).length < 2, from = alone ? mix(l + 6, r, soft(clamp((age - TAKE) / .6))) : r
+  between(art, [u + l, h], [u + from, h], mix(-6, -10, sin(k * PI)) - 3 * k)
 }
 // How the sheep moves: a slow breath in as it feels the wool, then it snuggles down. [dx, dy]
 export function snuggle(age) {

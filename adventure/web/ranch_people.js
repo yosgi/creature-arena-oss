@@ -202,7 +202,7 @@ function lamb(art, c, s, u, v, near, t, now, ids, aside, laid) {
   lying(art, c, key, u + (ear ? 1 : 0) + dx, v + dy, 2, scale, t)
   // The tip of its tail glows while it dreams.
   if (sin(now * 2.2) > .55 || warm > 2.2 && warm < 4.4) art.glow(u + 12 * scale, v - 17 * scale, 9, '#ffe98a')
-  if (s.blanket) warm < LAY ? lowering(art, u, v + 3, warm, laid.seats) : blanket(art, u + dx, v + 3 + dy)
+  if (s.blanket) warm < LAY ? lowering(art, u, v, warm, laid.seats, PLACES.ranch_sheep) : blanket(art, u + dx, v + 3 + dy)
   if (s.call && !art.talking) onTop(c, () => callMark(art, u - 20, v + 4, t))
   if (s.back) parasol(art, shade, v, t)
   if (act === 'ear' && age < 1.6) drawEmote(c, EMOTES.question, u, v, t, 25)
@@ -412,7 +412,7 @@ function ewe(art, c, s, u, v, near, t, now, ids, run, laid) {
   lying(art, c, key, u + (act === 'rope' ? sin(t * 9) * 1.2 : 0) + dx, v + dy, s.state === 'together' && !up ? 0 : 2, scale, t, up ? 1.5 : 5)
   // Qinghe's bandage, the blanket, and the strap until she gives it away.
   if (up) art.rect(u + 6, v - 4, 4, 3, '#fff6e8')
-  if (s.blanket) warm < LAY ? lowering(art, u + 1, v, warm, laid.seats) : blanket(art, u + 1 + dx, v + (up ? 0 : 3) + dy)
+  if (s.blanket) warm < LAY ? lowering(art, u, v, warm, laid.seats, PLACES.farm_ewe) : blanket(art, u + 1 + dx, v + (up ? 0 : 3) + dy)
   if (s.call && !art.talking) onTop(c, () => callMark(art, u, v + 6, t))
   if (act === 'rope') { const [x, y] = arc([u - 9, v - 9], [mix(u, near[0], .6), mix(v, near[1], .6)], soft(clamp((age - .6) / .7)), 8); strap(art, x, y) }
   else if (s.rope) strap(art, u - 9, v - 7)
