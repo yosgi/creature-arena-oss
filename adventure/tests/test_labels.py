@@ -59,6 +59,32 @@ class Labels(unittest.TestCase):
           for(let n=1;n<=60;n++) sum+=run(t+n/60,'甲')
           out([first>0,sum<=6,run(t+1.01,'乙')>0,run(t+1.02,null)])""")
         self.assertEqual([True, True, True, 0], got)
+    def test_two_things_with_one_name_keep_their_own_hints(self):
+        got = node("""
+          const row=(x,id)=>({text:'F 查看\\n花圃',x,y:100,id})
+          out([L.sameHint(row(0,{prop:0}),row(30,{prop:0})),L.sameHint(row(0,{prop:0}),row(30,{prop:1})),L.sameHint(row(0),row(30))])""")
+        self.assertEqual([True, False, True], got)
+
+    def test_words_are_never_broken(self):
+        got = node("""
+          out([B.rowsOf(c,'“Welcome! The wool is drying outside, mind your head.”',9,117).rows,B.rowsOf(c,'欢迎！今天的Marill面包刚刚出炉，还热着呢，快来看看吧。',9,60).rows])""")
+        words = '“Welcome! The wool is drying outside, mind your head.”'.split()
+        self.assertEqual(words, ' '.join(got[0]).split())
+        self.assertGreater(len(got[0]), 1)
+        self.assertTrue(any('Marill' in row for row in got[1]), got[1])
+
+    def test_the_text_box_keeps_clear_of_what_it_talks_about(self):
+        """The flap at the wall moves while the text about the dog's bed is read (rooms.js, moves). Hints
+        may still lie there."""
+        got = node("""
+          const view={x:0,y:0,w:400,h:260}, flap=[104,46,142,86]
+          L.begin(0,0,view,1,[...L.person(180,170)])
+          L.talkedAbout(flap)
+          const top=T.bestTop([90,0,200,30],260,L.takenIn(0)), before=T.bestTop([90,0,200,30],260,L.taken())
+          const all=L.takenByPage().length-L.taken().length
+          L.begin(0,0,view,2,[])
+          out([hit([90,top,290,top+30],flap),hit([90,before,290,before+30],flap),all,L.takenIn(0).length])""")
+        self.assertEqual([False, True, 1, 0], got)
 
     def test_the_same_thing_for_both_is_said_once_with_both_keys(self):
         got = node(self.PAIR+"""

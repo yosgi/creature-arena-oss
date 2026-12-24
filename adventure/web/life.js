@@ -14,6 +14,7 @@ import {drawTeacher} from './steeds.js'
 import {umbrella} from './weather.js'
 import {placeScale, personScale} from './world/place_size.js'
 import {spot as townSpot, orangeTag} from './town.js'
+import {prop} from './rooms/rooms.js'
 import {onTop} from './world/on_top.js'
 // Number of outdoor regions and their looks, passed in by configure once info.json has loaded.
 let world={zones:12,looks:[]}
@@ -365,11 +366,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
       if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);return}
       if(k==='old_photo'){
         // The small table with the photo; after the group photo a second one stands beside it.
-        rect(u-17,v-11,34,5,'#4c3328');rect(u-16,v-11,32,3,'#a56f43')
-        rect(u-14,v-6,3,7,'#4c3328');rect(u+11,v-6,3,7,'#4c3328')
-        const frame=(x,edge,paper,mark)=>{rect(x-7,v-24,14,13,'#33241f');rect(x-6,v-23,12,11,edge);rect(x-4,v-21,8,7,paper);rect(x-2,v-18,2,4,mark);rect(x+1,v-17,2,3,'#f2e2b8')}
-        frame(s.photo?u-8:u,'#8a6a48','#c9a878','#6b5138')
-        if(s.photo)frame(u+8,'#e8c069','#8fb7c4','#d8605a')
+        prop(c,'photo_bench',u,v,{photo:!!s.photo})
         return
       }
       if(k==='letter_pile'){

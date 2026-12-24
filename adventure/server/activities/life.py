@@ -9,8 +9,9 @@ from creatures.field_data import FORMS, partner_rarity
 from i18n import say
 from stories import registry
 from world import swimmers
-from world.regions import (OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, REGION_IDS, cell, center,
-                           clear, neighbours)
+from world.regions import (GATES, OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, REGION_IDS, cell,
+                           center, clear, counter_cell, keeper_cell, neighbours)
+from world.rooms import ROOMS as OWN_ROOMS
 
 # What the first of them says by day while the way to the lake is still closed.
 RIBBON = '我在照相馆右边那棵树上系了条丝带。那条小路通到湖边，这阵子还过不去。'
@@ -37,6 +38,9 @@ PEOPLE = [
     ('石伯', 12, (Z('room.miner_shelter'), 7, 4), (Z('moonview_cave'), 38, 27),
      '避难所正南有块大石头。等夜里矿石发光，顺着石缝能走到海边。', '从这儿出去闻到海腥味，别慌。那头就是沉船湾。'),
 ]
+# A room with a plan of its own says itself where its resident stands.
+PEOPLE = [(name, look, (inside[0], *OWN_ROOMS.get(REGION_IDS[inside[0]], {}).get('post', inside[1:])),
+           *rest) for name, look, inside, *rest in PEOPLE]
 # Each discovery permanently opens both directions for this expedition.
 PASSAGES = [
     ('芦苇隧道', (Z('tide_town'), 49, 21), (Z('starfall_lake'), 32, 35), False),
@@ -72,7 +76,6 @@ KEEPERS = {ROOM_POS[k]: v for k, v in {
     'room.herbalist': ('薄荷', 7, 'green_dress', '闻到了吗？今天晒的是甜树果。', '出远门的话，多带几颗球准没错。'),
     'room.maple_bakery': ('枫婆婆', 4, 'granny', '来得正好，枫糖卷还热着。', '不着急，慢慢挑。试吃的那块不算钱。'),
 }.items()}
-KEEPER_SPOT = (4, 3)
 HOUR = 20
 
 
@@ -119,10 +122,11 @@ class Resident:
         if indoors != night:
             # Finish the walk to the nearest door before changing maps.
             x, y = ROOMS[self.n][1:3]
-            door = (5, 8) if indoors else (x, y+1)
+            out = GATES[self.inside[0]][0]
+            door = (out['x'], out['y']) if indoors else (x, y+1)
             if self.pos == center(*door):
                 self.z = self.inside[0] if night else self.outside[0]
-                self.pos = center(5, 7) if night else center(x, y+1)
+                self.pos = center(out['x'], out['y']-1) if night else center(x, y+1)
                 self.walk(*(self.inside if night else self.outside)[1:])
                 self.to_work = False
             elif not self.waypoints or self.waypoints[0] != center(*door):
@@ -149,6 +153,9 @@ class Life:
     def __init__(self, seed):
         self.rng = Random(seed)
         self.offset = 8 * HOUR
+        # What was used in a room with its own plan: {(room, piece): (how often, when)}. Both
+        # trainers see it move (web/rooms); nothing depends on it, so it is not saved.
+        self.touched = {}
         self.residents = [Resident(n, 0, False) for n in range(len(PEOPLE))]
         self.coins = [30, 30]
         self.bags = [dict(balls=10, bait=0, bread=0, autoBait=True)
@@ -176,6 +183,18 @@ class Life:
 
     def night(self, now):
         return not 6 <= self.hour(now) < 18
+
+    def touch(self, z, piece, now):
+        self.touched[z, piece] = (self.touched.get((z, piece), (0, 0))[0]+1, now)
+
+    def desk(self, n):
+        return counter_cell(n+OUTDOORS)
+
+    def serving(self, n):
+        """Whether this resident stands behind the counter of their own shop."""
+        return (n in GOODS and n < len(PEOPLE) and self.residents[n].z == n+OUTDOORS
+                and 'keeper' in OWN_ROOMS.get(REGION_IDS[n+OUTDOORS], {})
+                and self.post(n)[1:] == keeper_cell(n+OUTDOORS))
 
     def post(self, n):
         person = self.residents[n]
@@ -213,19 +232,21 @@ class Life:
 
     def keeper_view(self, n):
         k = self.keeper(n)
-        return [*k[:3], *KEEPER_SPOT, k[3]] if k else None
+        return [*k[:3], *keeper_cell(n+OUTDOORS), k[3]] if k else None
 
     def speak(self, f, i, n, counter):
         if not counter and any(talk(f, i, n) for talk in registry.hooks('talk')):
             return
         self.ticket += 1
         keeper = self.keeper(n) if counter else None
+        # Whoever is behind their own counter serves; the box with the coins is for an empty shop.
+        owner = counter and self.serving(n)
         self.talk[i] = dict(id=self.ticket, n=n, counter=counter,
-                            name=keeper[0] if keeper else "自助柜台" if counter else PEOPLE[n][0],
+                            name=keeper[0] if keeper else "自助柜台" if counter and not owner else PEOPLE[n][0],
                             shop_name=shop.LABELS.get(n),
                             text=("「欢迎！今天的蜂蜜面包刚出炉。是给灯塔下的电龙买的吗？」" if n == 3
                                   and f.tide_story['active'] and f.tide_story['accepted']
-                                  else keeper[4] if keeper else "把零钱放进木盒里。" if counter
+                                  else keeper[4] if keeper else "把零钱放进木盒里。" if counter and not owner
                                   else RIBBON if n == 0 and not self.night(f.now)
                                   and Z('starfall_lake') not in f.story_regions()
                                   else PEOPLE[n][4+self.night(f.now)]),
@@ -256,9 +277,9 @@ class Life:
         if (type(ticket) is not int or ticket != panel['id'] or
                 type(slot) is not int or not 0 <= slot < len(panel['offers'])):
             return
-        # Self-service counters stand at (5,3). The harbour ones have no resident, so their
-        # position cannot come from a resident number.
-        z, x, y = (n+OUTDOORS, 5, 3) if panel['counter'] else self.post(n)
+        # The harbour counters have no resident, so their position cannot come from a resident
+        # number.
+        z, x, y = (n+OUTDOORS, *self.desk(n)) if panel['counter'] or self.serving(n) else self.post(n)
         p = f.players[i]
         if p['region'] != z or dist(p['pos'], center(x, y)) > 26:
             self.talk[i] = None
@@ -541,4 +562,7 @@ class Life:
                                     counter=z-OUTDOORS in GOODS,
                                     keeper=self.keeper_view(z-OUTDOORS),
                                     shopName=shop.LABELS.get(z-OUTDOORS),
+                                    **({'touched': [[k, count, round(f.now-t, 2)]
+                                                    for (r, k), (count, t) in self.touched.items()
+                                                    if r == z]} if REGION_IDS[z] in OWN_ROOMS else {}),
                                     invitation=other[0] if other and other[1] > f.now else None))

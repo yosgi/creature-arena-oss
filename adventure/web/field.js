@@ -22,7 +22,7 @@ import { createTitles } from './titles.js'
 import * as bay from './bay.js'
 import * as mounts from './mounts.js'
 import {
-  $, clamp, send, beep, toast, bindPage, state, seat, setState, title
+  $, clamp, send, beep, toast, hideToast, bindPage, state, seat, setState, title
 } from './field/context.js'
 import { fillIcons } from './field/creature_card.js'
 import {
@@ -30,6 +30,7 @@ import {
   catchLabel, facingTarget, pickWild, promptNear
 } from './field/nearby.js'
 import { dismissReward, reward, rewardOpen } from './field/reward.js'
+import { placeTexts } from './field/place_texts.js'
 import { settings, MENU_PAGES, bindMenu, keepFocus, openMenu, subTabs } from './field/menu.js'
 import {
   forgetStory, updatePledges, keepReading, storyDialogue, gymGreeting, storyActive, talkDone, updateStory,
@@ -102,6 +103,7 @@ export function room(code) {
   if(code===roomCode) return
   roomCode=code
   lastGain=null
+  texts.forget()
   titles.reset()
   fishing.forget()
   townUi.hide()
@@ -109,6 +111,7 @@ export function room(code) {
 export function reset() {
   roomCode=null
   lastGain=null
+  texts.forget()
   titles.reset()
   fishing.forget()
   townUi.hide()
@@ -125,13 +128,13 @@ export function reset() {
   lastSigns = lastWarp = null
   awaitSign(null)
 }
-let lastNotice
+const texts=placeTexts()
 function changeRegion(z) {
+  if(texts.enter(z)) hideToast()
   requestRegion(z)
   awaitSign(null)
   aim(null)
   select(null)
-  lastNotice=null
   forgetInteract()
   clearTimeout(notice)
   dismissReward()
@@ -226,10 +229,10 @@ bindMenu([
   ['bag',tr('背包'),backpack], ['wardrobe',tr('衣柜'),openWardrobe], ['team',tr('队伍'),openBook], ['journal',tr('手记'),guide],
   ['map',tr('地图'),openMap], ['settings',tr('设置'),settings],
 ])
-export function mount(ui, transmit, message, sound, icon, evolving) {
+export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   // Interacting with someone or something dismisses the title card.
   bindPage({send:(action,value)=>{ if(action==='site'||action==='interact')titles.skip(); return transmit(action,value) },
-    toast:message,beep:sound,portrait:icon,evolve:evolving})
+    toast:message,hideToast:hush,beep:sound,portrait:icon,evolve:evolving})
   keepReading()
   ui.classList.remove('story-talking')
   ui.innerHTML='<div id="fieldNav"><button id="atlas"><canvas width="150" height="90"></canvas><span></span></button><button id="fieldMenu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>' +
@@ -349,8 +352,7 @@ export function update(s,me) {
     $('joinWild').onclick=()=>send('joinWild',nearbyBattle.id)
   }
   promptNear(x,y)
-  if (a.notice && a.notice[0]!==lastNotice) {
-    lastNotice=a.notice[0]
+  if (texts.fresh(a.notice)) {
     const [,text,cue,told]=a.notice
     if(!told)toast(cue==='invitation'?townUi.keyed(text,a.invited):text)
     beep(cue==='invitation'?'notice':cue||'notice')

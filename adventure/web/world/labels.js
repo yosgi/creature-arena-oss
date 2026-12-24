@@ -36,7 +36,7 @@ export function clearest(w, h, corners, rects, spoils = null) {
 }
 
 // ---- The places taken in this view ----
-let cur = { group: 0, t: 0, view: { x: 0, y: 0, w: 1e6, h: 1e6 }, rects: [], half: null, other: null }
+let cur = { group: 0, t: 0, view: { x: 0, y: 0, w: 1e6, h: 1e6 }, rects: [], half: null, other: null, about: [] }
 const byView = new Map(), last = new Map()
 // seat: whose camera; group: 'both' when the two halves of a picture show the very same view, so
 // that they agree about every place, else the seat: a place in one camera says nothing about the
@@ -45,9 +45,9 @@ const byView = new Map(), last = new Map()
 export function begin(seat, group, view, t, rects, half = null, other = null) {
   if (group === 'both' && cur.group === 'both' && cur.t === t && (cur.view.x !== view.x || cur.view.y !== view.y)) group = seat
   if (half) group = seat
-  cur = { group, t, view, rects, half, other }
+  cur = { group, t, view, rects, half, other, about: [] }
   if (half) rects.push(...beyond(half, view))
-  byView.set(seat, rects)
+  byView.set(seat, cur)
   if (last.size > 80) last.clear()
 }
 // The rest of the view as strips, which are taken like everything else.
@@ -84,7 +84,12 @@ export const split = () => !!cur.half
 export const taken = () => cur.rects
 export const keepFree = box => { if (box) cur.rects.push(box) }
 // For the page, whose text box lies over the picture as well.
-export const takenIn = seat => byView.get(seat) || []
+const forPage = v => (v.about.length ? [...v.rects, ...v.about] : v.rects)
+export const takenIn = seat => (byView.has(seat) ? forPage(byView.get(seat)) : [])
+// What the text box talks about: the thing being used and whatever moves because of it. Only the box
+// keeps clear of that; a hint may lie on the wall above a shelf.
+export const talkedAbout = box => cur.about.push(box)
+export const takenByPage = () => forPage(cur)
 // Where a text was, relative to whoever it belongs to; forgotten half a second after it is gone.
 export function held(key) {
   const h = last.get(cur.group + key)
@@ -143,6 +148,8 @@ export const resident = (x, y) => [x - 9, y - 40, x + 9, y + 2, LIGHT] // with t
 export function sameHint(a, b) {
   if (!a || !b) return false
   const rest = r => r.text.slice(r.text.indexOf(' '))
+  // id is what the key would use: two things may have one name.
+  if (a.id !== undefined && b.id !== undefined && JSON.stringify(a.id) !== JSON.stringify(b.id)) return false
   return rest(a) === rest(b) && Math.abs(a.x - b.x) < 130 && Math.abs(a.y - b.y) < 44
 }
 export function placeHints(c, rows, size) {

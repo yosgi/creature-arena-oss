@@ -4,6 +4,7 @@ import { drawGear, LIGHT_HEADS } from './gear_art.js'
 import { bakedTrainer, baker, measured } from './sprite_bakery.js'
 import { measureSheet } from './sprite_measure.js'
 import { CELL, SHEET, OUTFIT_LOOKS, PEOPLE, lookOf, paintSheet } from './trainer_art.js'
+import { litBy, rim } from './lit_by.js'
 const RESOLUTION = 2
 // Native pixel coordinates. Faces use the project's eight-row animation layout.
 const board = document.querySelector('#world'),
@@ -75,6 +76,10 @@ function shinySheet(key) {
   shinyCache.set(key, im)
   return im
 }
+// Lamps that light the figures drawn from now on: { lamps, dark, gain }, or null. See lit_by.js.
+let lamplight = null
+export function lampsOnPeople(on) { lamplight = on }
+const lampAt = (x, y) => lamplight && !silhouette ? litBy(lamplight.lamps, x, y, lamplight.dark) : null
 function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny = false, stable = false) {
   const key = id + anim,
     im = shiny ? shinySheet(key) : imgs[key]
@@ -99,6 +104,8 @@ function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny =
     Math.round(w * scale),
     Math.round(h * scale),
   )
+  const lamp = lampAt(x, y)
+  if (lamp) rim(c, im, k * w, row * h, w, h, Math.round(x - mid * scale), Math.round(y - bottom * scale), Math.round(w * scale), Math.round(h * scale), lamp, lamplight.gain)
 }
 // The long soft shadow of everyone while the sun is low (world.js sets it for each picture): k its
 // strength, to 1 for a shadow to the right, -1 to the left.
@@ -227,7 +234,7 @@ function trainerHeadRow(id,col,walking) {
   }
   return trainerHeadRows.get(id)[col+(walking?24:0)]
 }
-function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1) {
+function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1, lamp = null) {
   // Direction order in the sheets: right, up, left, down. Diagonals retain
   // sideways steps, while the room still accepts all eight movement directions.
   const direction = [3, 2, 2, 2, 1, 0, 0, 0][face]
@@ -257,6 +264,7 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1)
     w,
     h,
   )
+  if (lamp) rim(g, trainerSheets[id], col * CELL, phase === null ? 0 : 32, CELL, 32, Math.round(x * 2) / 2 - w / 2, Math.round(y * 2) / 2 - h, w, h, lamp, lamplight.gain)
   g.save()
   g.translate(Math.round(x*2)/2,Math.round(y*2)/2)
   g.scale(scale,scale)
@@ -269,7 +277,7 @@ function hero(id, x, y, face = 0, phase = null, scale = 1) {
     oval(x, y, 6.5 * scale, 1.9 * scale, '#14263455')
     if (sunShade > .02) longShadow(x, y, 15 * scale, 34 * scale)
   }
-  trainerSprite(c, id, x, y, face, phase, c === ctx || c === screen || silhouette ? t : 0, scale)
+  trainerSprite(c, id, x, y, face, phase, c === ctx || c === screen || silhouette ? t : 0, scale, lampAt(x, y))
 }
 // For outlines: draw the same frame elsewhere to take its silhouette. Shadows are skipped (their
 // alpha would be outlined as an ellipse) and idle uses the same clock as the screen.
@@ -725,7 +733,7 @@ function bake(width, height, fn, options) {
 }
 export async function init(data) {
   meta = data
-  world.initWorld(data, {sprite, hero, dressed, stowed, wearColors, mayBake, previewTrainer, tree, house, tower, streetLight, sunlight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild, sheets: data.sprites})
+  world.initWorld(data, {sprite, hero, lampsOnPeople, dressed, stowed, wearColors, mayBake, previewTrainer, tree, house, tower, streetLight, sunlight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild, sheets: data.sprites})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
     ...['world-houses','world-landscape'].map(key=>loadSheet(key).catch(()=>console.warn('Using fallback scenery',key))),
     ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])
@@ -733,8 +741,10 @@ export async function init(data) {
 }
 // Field zoom in CSS pixels per world pixel: by room size indoors, by view size outdoors. Small
 // rooms (264x240) fill the view; halls and gyms follow the player and show more surroundings.
+// A room seen whole. On a narrow telephone a wide one keeps its size and the camera follows.
+const wholeZoom = ([rw,rh], w, h) => Math.max(Math.min(w/(Math.max(rw,264)+6),h/(Math.max(rh,240)+4),4),Math.min(w/270,h/244,1.44))
 const fieldZoom = (s, me, w, h) => s.players[me].region>=meta.field.zones.length ?
-  (world.wholeRoom(s.players[me].region) ? Math.min(w/270,h/244,4) : Math.min(w/278,h/314,3)) :
+  (world.wholeRoom(s.players[me].region) ? wholeZoom(world.roomSize(s.players[me].region),w,h) : Math.min(w/278,h/314,3)) :
   Math.max(w/780, h/540, Math.min(w/252,h/215,2.85))
 // Single seat: one camera on the whole canvas, RESOLUTION canvas pixels per world pixel.
 export function draw(s, me) {

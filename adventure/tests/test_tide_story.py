@@ -8,7 +8,7 @@ from rooms import saves
 from rooms.room import Room
 from rooms.session import Adventure
 from world.places import SPOTS
-from world.regions import GATES, OUTDOORS, ROOMS, TOWN, Z, center, clear
+from world.regions import GATES, OUTDOORS, ROOMS, TOWN, Z, center, clear, counter_cell
 
 
 class TideStoryTest(unittest.TestCase):
@@ -50,7 +50,7 @@ class TideStoryTest(unittest.TestCase):
         self.resolve(i, 'accept')
 
     def buy(self, i):
-        self.f.players[i].update(region=Z('room.bakery'), pos=center(5, 3))
+        self.f.players[i].update(region=Z('room.bakery'), pos=center(*counter_cell(Z('room.bakery'))))
         self.f.life.speak(self.f, i, 3, True)
         for _ in range(3):
             panel = self.f.life.talk[i]

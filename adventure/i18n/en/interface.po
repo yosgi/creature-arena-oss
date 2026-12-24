@@ -892,16 +892,16 @@ msgid "背后"
 msgstr "From behind"
 
 #: web/field/nearby.js
+msgid "买东西"
+msgstr "Buy something"
+
+#: web/field/nearby.js
 msgid "石碑"
 msgstr "Travel stone"
 
 #: web/field/nearby.js
 msgid "解锁"
 msgstr "Unlock"
-
-#: web/field/nearby.js
-msgid "买东西"
-msgstr "Buy something"
 
 #: web/field/nearby.js
 msgid "上楼"

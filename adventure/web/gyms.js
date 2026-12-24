@@ -6,6 +6,7 @@
 // an entry to EXTERIORS and to ROOMS ({ paint, live, leader }); world.js needs no change.
 import { tr } from './i18n.js'
 import { above } from './world/labels.js'
+import { rowsOf } from './world/bond.js'
 
 const T = 24
 const INK = '#352536', WOOD = '#985337', CREAM = '#ffe9b8'
@@ -226,23 +227,9 @@ export const FOOD = {
   leaf({ oval: o, line: l }, x, y) { leaf(l, o, x, y - 2, 7, '#d9672c') },
   acorn({ rect: r, oval: o }, x, y) { o(x, y, 4, 5, '#a8702f'); o(x, y - 3, 5, 3, '#6d4524'); r(x, y - 8, 1, 3, '#6d4524') },
 }
-// Speech bubble wrapped by character count, with the wrapping cached.
-const wrapped = new Map()
-function lines(text, n = 13) {
-  let out = wrapped.get(text)
-  if (out) return out
-  if (wrapped.size > 40) wrapped.clear()
-  out = ['']
-  for (const ch of text) {
-    // Never start a line with punctuation.
-    if (out.at(-1).length >= n && !'，。！？」、—…'.includes(ch)) out.push('')
-    out[out.length - 1] += ch
-  }
-  wrapped.set(text, out)
-  return out
-}
 export function bubble(c, x, y, text, _view, tint = '#fffaf0') {
-  const rows = lines(text), w = Math.max(...rows.map(r => r.length)) * 9 + 12, h = rows.length * 12 + 8
+  // Lines break between words (world/bond.js).
+  const said = rowsOf(c, text, 9, 117), { rows } = said, w = Math.ceil(said.w) + 12, h = rows.length * 12 + 8
   const [left, top] = above('room' + text, x, y - 6, w, h)
   x = clamp(x, left + 9, left + w - 9)
   c.save()

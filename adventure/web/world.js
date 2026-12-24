@@ -37,6 +37,7 @@ import * as town from './town.js'
 import { TALL, setMinutes } from './town_art.js'
 import { drawHome } from './rooms/homes.js'
 import { drawTownRoom } from './town_rooms.js'
+import * as rooms from './rooms/rooms.js'
 import {
   drawsBoulder, hash3, VARIANTS, SHIMMER_FRAMES, FOAM_FRAMES, FOAM_COLUMNS
 } from './terrain.js'
@@ -48,7 +49,7 @@ import {
 import { prop } from './world/props.js'
 import { coverOf } from './world/covers.js'
 import { side, chunkStep, bakery, askChunk, prefetch, wakeBakery } from './world/terrain_chunks.js'
-import { show, warm } from './world/region_picture.js'
+import { show, warm, roomAhead, waits, paintSoon } from './world/region_picture.js'
 import { layersOf, groundShadows } from './world/light_layers.js'
 import { moodAt, blank } from './daylight.js'
 import { splitCamera, halfPlane, clipTo, halves } from './world/camera.js'
@@ -178,7 +179,7 @@ export function hostView(v,pos,z,taken) {
 }
 // What must stay visible in this page's picture: rectangles in the world and the view they lie on.
 let hostTaken=null
-export const takenNow=()=>({rects:hostTaken||labels.taken(),seen:view})
+export const takenNow=()=>({rects:hostTaken||labels.takenByPage(),seen:view})
 // Region data arrived: switch to its Region, reusing the cached one with its chunks and sprites if
 // the data is the same. Without seat, a single-seat page: the exports of the current seat follow.
 // With seat, only record it as the region this seat has entered. What only the picture needs is
@@ -228,6 +229,12 @@ export function draw(c,s,me,w,h,t) {
   frame(t,[{s,me}])
   drawView(c,s,me,w,h,t)
 }
+// The room is still being painted under the dark of the door; its fade starts when it is done.
+function arriveNow(R) {
+  const now=performance.now()/1000
+  if(R===cur) arrivalAt=now
+  for(const [k,S] of seatRegion) if(S===R) arrivals.set(k,now)
+}
 export function frame(t,list) {
   wakeBakery()
   const used=new Set()
@@ -240,7 +247,12 @@ export function frame(t,list) {
   for(const R of used) {
     R.seen=frameNo
     regions.delete(R.z); regions.set(R.z,R)
-    if(!R.shown) show(R)
+    if(waits(R)) paintSoon(R,list.find(({s,me})=>regions.get(s.players[me].region)===R).s)
+    if(waits(R)) continue
+    if(!R.shown) {
+      show(R)
+      if(R.late) arriveNow(R)
+    }
     warm(R)
   }
   trim()
@@ -343,7 +355,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const co=cam||couch, target=cam ? cam.target??null : hooks.target()
   // Draw the region this seat is in, or only a background until it is ready.
   const R=regions.get(s.players[me].region)
-  if(!ready(R,me)) {
+  if(!ready(R,me) || waits(R)) {
     if(!cam && couch?.top) return c.clearRect(0,0,w,h)
     c.save()
     let poly=null
@@ -563,7 +575,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const rim=indoor?0:rimOf(sun) // creatures in the water stand out by the light of the moon
   art.sunlight(sun.shade,sun.morning?-1:1)
   if (indoor) {
-    const home=index.regionIds?.[region], townHouse=drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
+    const home=index.regionIds?.[region], townHouse=R.room ? rooms.draw(art,c,objects,{id:R.room,map,scene:s.scene,env,t,people:pos.filter((_,i)=>s.players[i].region===region),others:[...s.scene.people||[],...(s.scene.keeper?[s.scene.keeper]:[])].map(q=>[q[3]*24+12,q[4]*24+12])}) : drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
     weather.panes(c,windowPanes(region-index.zones.length,index.regionIds?.[region],map.gym||map.hall||townHouse),env)
     if(!map.plan && !townHouse) workshop(art,map.furniture,t)
     if(!map.gym && !map.plan && !map.hall && !townHouse) {
@@ -587,6 +599,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     for(const [i,g] of map.gates.entries()) if(g.ferry&&shown(i)) ferryBoat(art,g,t)
     for(const i of s.scene.roadworks||[]) roadworks(c,objects,map.gates[i],t)
   }
+  if(!indoor) roomAhead(map,pos[me],s.scene.minutes,env)
   // The names over doors and at exits, and the marker on the way to the goal.
   boards.draw(art,c,objects,{map,region,view,t,goal:s.scene.goal,nameOf:z=>index.zones[z]||index.rooms[z-index.zones.length]||'',
     people:pos.filter((p,i)=>p&&s.players[i].region===region),big:document.documentElement.classList.contains('big-text'),
@@ -733,6 +746,8 @@ export function drawView(c,s,me,w,h,t,cam) {
       labels.person(a,b,up,named?size:0).forEach(labels.keepFree)
       if(act && (i===me || !half && labels.sees(a,b)))hints[i]={text:act,x:a,y:b,up,tag:!!tag,color:tag==='2P'?'#9beaff':'#ffe58a'}
       const pick=(co && co!==couch ? co.focus?.[i] : i===me ? hooks.focus() : couch?.focus?.[i])?.pick, at=pick?.id?.play && pick.at
+      if(hints[i] && pick)hints[i].id=pick.id
+      if(R.room && Number.isInteger(pick?.id?.prop))rooms.about(R.room,pick.id.prop).forEach(labels.talkedAbout)
       if(at)labels.keepFree(detail.thingAt(look(region),at[0]*24+12,at[1]*24+21)?.free)
       if(!chair && !aboard && !p.ride)behind.push([a,b,me+':'+i])
     }
@@ -763,7 +778,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.strokeText(label,x,y)
         c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
         c.fillText(label,x,y)
-      })
+      },true)
       else if (i!==me && !s.solo) onTop(c,()=>{
         c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'
         c.textAlign='center'
@@ -773,7 +788,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.strokeText(label,a,b-28-up)
         c.fillStyle='#c3fff2'
         c.fillText(label,a,b-28-up)
-      })
+      },true)
     }])
   })
   if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)
@@ -793,16 +808,21 @@ export function drawView(c,s,me,w,h,t,cam) {
   const talk={me,pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big,names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),lift:s.players.map((p,i)=>mounts.lift(p,i))}
   hints.forEach((q,i)=>{ if(q)q.crowds=bond.crowding(c,s,talk,i) })
   const said=labels.placeHints(c,hints,big?12:9)
+  // What has just been touched, also by the friend and after stepping aside.
+  if(R.room) for(const [n,,age] of s.scene.touched||[]) if(age<rooms.TALK) rooms.about(R.room,n).forEach(labels.talkedAbout)
+  if(R.room) art.lampsOnPeople(rooms.lampsNow(R.room))
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
+  art.lampsOnPeople(null)
   mounts.drawDrops(c,region,t)
   for (const f of effects) if((f.z==null || f.z===region) && !s.players[f.seat]?.apart) throwEffect(c,f,t)
   // With several cameras draw only this region's particles.
   fx.draw(c,view,cam?region:undefined)
-  // fx.lighting draws the light of the hour and of windows, lamps and the players' lanterns;
-  // life.light only the lighthouse and fireflies.
-  const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:52,color:'#ffcf94',hand:true}))
+  // A room of rooms/ lights itself; everywhere else fx.lighting draws the light of the hour and of
+  // windows, lamps and the players' lanterns. life.light only adds the lighthouse and fireflies.
+  const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>R.room?{x:a,y:b-8,r:46,color:'#fff8a3'}:{x:a,y:b-8,r:52,color:'#ffcf94',hand:true})
   art.sunlight(0)
-  fx.lighting(c,view,{...light,lights:[...lamps,...north.lights(s.scene.trip),...bay.lights(bayNow),...egg.lights(s),...light.lights,...(indoor?[]:mounts.lights(s,region,pos,t))]})
+  if(R.room) rooms.lighting(c,R.room,[...lamps,...egg.lights(s)])
+  else fx.lighting(c,view,{...light,lights:[...lamps,...north.lights(s.scene.trip),...bay.lights(bayNow),...egg.lights(s),...light.lights,...(indoor?[]:mounts.lights(s,region,pos,t))]})
   if(map.village)valley.glows(art,c,s.scene.trip,map,view,dusk.k,t)
   life.light(c,art.rnd,region,map,view,s.scene.minutes??720,t,env.snow?0:1-env.wet)
   life.details(art,c,s.scene,region,pos.map((q,i)=>s.players[i].ride?[q[0],q[1]-mounts.lift(s.players[i],i)-6]:q),t)

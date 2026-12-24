@@ -16,12 +16,13 @@ export const bondOf = s => s.scene?.trip?.bond || null
 // Text broken into rows of about equal length, once per text and size.
 const cut = new Map()
 const WIDE = /[\u3000-\u9fff\uff00-\uffef]/
+const WORDS = /[a-z0-9\u00c0-\u024f'’-]+ ?|[^]/giu // Chinese breaks anywhere, a foreign word in it does not
 export function rowsOf(c, text, size, most) {
   const key = size + '|' + text
   const old = cut.get(key)
   if (old) return old
   c.font = '600 ' + size + 'px system-ui'
-  const parts = WIDE.test(text) ? [...text] : text.match(/[^ ]* |[^ ]+$/g) || []
+  const parts = WIDE.test(text) ? text.match(WORDS) || [] : text.match(/[^ ]* |[^ ]+$/g) || []
   const whole = c.measureText(text).width, want = Math.max(size * 4, whole / Math.ceil(whole / most))
   const rows = ['']
   let width = 0
