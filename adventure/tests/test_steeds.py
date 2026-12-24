@@ -814,6 +814,59 @@ class Lesson(unittest.TestCase):
         run(f, 1.6)
         self.assertEqual([1, 1], [p['ride']['lent'] for p in f.players])
 
+    def shared(self, presser, change=None):
+        """The lesson out of a talk both read; change happens before the answer. The field, and the
+        words and the button that were on the screen."""
+        f = self.start(False)
+        f.act(presser, 'site', TEACHER)
+        run(f, 3, until=lambda: all(f.panel))
+        if change:
+            change(f)
+            run(f, .1)
+        point = f.actions(presser)
+        f.act(presser, 'resolve', [point['ticket'], 'ride'])
+        run(f, 1.6)
+        return f, point['text'], dict(point['buttons'])['ride']
+
+    def test_out_of_a_talk_both_read_each_gets_a_horse(self):
+        for opener in (0, 1):
+            for presser in (0, 1):
+                f = self.start(False)
+                f.act(opener, 'site', TEACHER)
+                run(f, 3, until=lambda: all(f.panel))
+                self.assertEqual(opener, f.listen[1-opener])
+                self.assertIn('两匹马', f.point_of(presser)['text'])
+                f.act(presser, 'resolve', [f.panel[presser][1], 'ride'])
+                run(f, 1.6)
+                self.assertEqual([(1, 0)]*2, [(p['ride']['lent'], p['ride']['seat']) for p in f.players])
+                self.assertEqual([None, None], f.panel)
+                for i in (0, 1):
+                    self.lap(f, i)
+                self.assertTrue(all('reins' in row for row in f.seen))
+
+    def test_the_words_count_as_many_horses_as_set_off(self):
+        def gone(f):
+            f.offline[1] = True
+
+        def far(f):
+            put(f, 1, RANCH, 50, 36)
+
+        def town(f):
+            f.panel[1] = None
+            f.players[1].update(region=TOWN)
+
+        def fighting(f):
+            f.panel[1] = None
+            f.players[1]['battling'] = True
+
+        def reading(f):
+            f.panel[1] = ('farm_weaver', 999)
+        for change in (gone, far, town, fighting, reading):
+            f, text, label = self.shared(0, change)
+            self.assertEqual(('骑上去试试', False), (label, '两匹马' in text), change.__name__)
+            self.assertTrue(f.players[0]['ride']['lent'])
+            self.assertFalse(f.players[1].get('ride'), change.__name__)
+
     def test_a_friend_who_can_ride_already_sits_behind_the_pupil(self):
         f = self.start(False)
         f.seen[1]['reins'] = '收到了'

@@ -239,7 +239,7 @@ class Reins:
 
     def reins_point(self, point):
         if point['id'] == TEACHER:
-            point.update(trainer=9, outfit=None, verb='聊两句')
+            point.update(trainer=9, outfit=None, verb='对话')
             if any(self.reins_won(i) and 'reins' not in self.seen[i] for i in self.reins_seats()):
                 point['call'] = True
         else:
@@ -296,12 +296,17 @@ class Reins:
         i, or None.
         """
         j = self.company(i)
-        if (j is None or not self.reins_learns(j)
-            or self.players[j].get('ride') or self.fights[j] or self.results[j]
-            or self.life.lines[j] or self.players[j]['region'] != RANCH
+        if (j is None or not self.reins_learns(j) or self.players[j].get('ride')
             or math.dist(self.players[j]['pos'], self.players[i]['pos']) > 170):
             return None
-        return j if self.panel[j] is None or self.panel[j][0] in STORY else None
+        # Reading along with her talk is what comes before setting off, not something else to do.
+        talk = self.panel[j]
+        if talk and talk[0] not in STORY:
+            return None
+        self.panel[j] = None
+        busy = self.mount_busy(j) or self.held(j)
+        self.panel[j] = talk
+        return None if busy else j
 
     def reins_resolve(self, i, key, cmd):
         if (cmd != 'ride' or not self.reins_won(i) or self.mount_busy(i)
@@ -320,8 +325,8 @@ class Reins:
         if free:
             return
         self.notice(i, '朝西边的旗子跑！')
-        if second is not None and not self.mount_busy(second):
-            self.panel[second] = None
+        if second is not None:
+            self.hush(second)
             self.steed_mount(second, FORM, None, None, self.steed_beside(second, home, far=40), 1)
             self.notice(second, '朝西边的旗子跑！')
 
