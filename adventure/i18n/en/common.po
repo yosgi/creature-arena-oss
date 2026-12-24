@@ -546,6 +546,10 @@ msgstr "Big Telescope"
 msgid "看一看"
 msgstr "Look"
 
+#: server/stories/homes_data.py server/world/maps/tide_town.py
+msgid "敲钟"
+msgstr "Ring the bell"
+
 #: server/stories/homes_data.py server/world/furniture.py
 msgid "渔网"
 msgstr "Fishing net"

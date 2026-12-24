@@ -83,6 +83,10 @@ const now = { key: '', line: -1, since: 0 }
 let show = null // what this frame shows, set by begin()
 
 // Once per camera, before anything is drawn. players: [x, y] of each trainer here, or null.
+// Where the partner of an easter egg stands, for what it wears (maps/tide_town_grill.js).
+let partner = null
+export const drawnPartner = () => partner
+
 export function begin(trip, talks, players, t) {
   const tide = trip?.tide
   const spot = trip?.spots?.find(s => s.id === 'lamplight')
@@ -91,6 +95,7 @@ export function begin(trip, talks, players, t) {
   if (key === 'lamplight') key = tide?.heard ? spot && !spot.done ? 'back' : key : tide && !tide.met ? 'meet' : key
   const line = talk?.line ?? -1
   if (now.key !== key || now.line !== line) Object.assign(now, { key, line, since: t })
+  partner = trip?.eggs?.scene?.cast.partner?.at || null
   if (!tide && !key) return show = null
   const at = tide?.scene || tide?.moment ? clock(tide, t) : 0
   const scene = tide?.scene && { ...tide.scene, age: Math.max(0, at - tide.scene.at) }

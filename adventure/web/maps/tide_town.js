@@ -2,10 +2,11 @@
 // tide_town_ground.js (paving, walls, cliff), _houses.js and _props.js, all motion in _life.js.
 import { tideGround } from './tide_town_ground.js'
 import { PROPS, TALL } from './tide_town_props.js'
+import { eggs } from './tide_town_grill.js'
 import { houses, live, poses, scene } from './tide_town_life.js'
 
 export default {
-  houses, props: PROPS, tall: TALL, live, poses, scene,
+  houses, props: PROPS, tall: TALL, live, poses, scene, eggs,
   lamps: {
     tt_lamp: [10, -37, 52, '#ffd58a'], tt_grill: [12, -34, 40, '#ffc27a'], tt_market: [23, -36, 40, '#ffdf9a'],
     tide_home: [[-32, -24, 32, '#ffc870'], [32, -24, 32, '#ffc870']],

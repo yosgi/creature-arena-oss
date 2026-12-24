@@ -610,6 +610,135 @@ msgstr "You want to ask about the Ampharos under the lighthouse, don't you?"
 msgid "打听电龙的事情"
 msgstr "Ask about Ampharos"
 
+#: server/stories/tide_grill.py
+msgid "你想试试？"
+msgstr "Want to have a go?"
+
+#: server/stories/tide_grill.py
+msgid "着了！"
+msgstr "It’s lit!"
+
+#: server/stories/tide_grill.py
+msgid "它翻得可认真了。"
+msgstr "Look how serious it is about turning them."
+
+#: server/stories/tide_grill.py
+msgid "出师了。"
+msgstr "Nothing left to teach you."
+
+#: server/stories/tide_grill.py
+msgid "还是你来稳当。"
+msgstr "Safer when you do it."
+
+#: server/stories/tide_grill.py
+msgid "它把尾巴尖凑到炭上，然后一串一串地翻，翻得可认真。"
+msgstr "It held the tip of its tail to the charcoal, then turned the skewers one by one, very seriously."
+
+#: server/stories/tide_grill.py
+msgid "八串，都等着呢。"
+msgstr "Eight skewers, all waiting."
+
+#: server/stories/tide_grill.py
+msgid "八串，一起熟？！"
+msgstr "All eight done at once?!"
+
+#: server/stories/tide_grill.py
+msgid "来，系上。明天还来上班啊。"
+msgstr "Here, put this on. See you at work tomorrow."
+
+#: server/stories/tide_grill.py
+msgid "它找到工作了。"
+msgstr "It got a job."
+
+#: server/stories/tide_grill.py
+msgid "一天没迟到过。"
+msgstr "Never late, not once."
+
+#: server/stories/tide_grill.py
+msgid "一口气，八串一起熟。摊主给它系了条小围裙。"
+msgstr "One breath, and all eight were done. The cook tied a little apron on it."
+
+#: server/stories/tide_grill.py
+msgid "轻、轻一点啊。"
+msgstr "G-gently, please."
+
+#: server/stories/tide_grill.py
+msgid "炭没了，串没了，摊主的眉毛也没了。"
+msgstr "The charcoal is gone. The skewers are gone. So are the cook’s eyebrows."
+
+#: server/stories/tide_grill.py
+msgid "外焦。里也焦。"
+msgstr "Crispy outside. Crispy inside, too."
+
+#: server/stories/tide_grill.py
+msgid "它小时候烤得挺好的！"
+msgstr "It was really good at this when it was little!"
+
+#: server/stories/tide_grill.py
+msgid "它伸出爪子尖，学小时候那样，一串一串地翻。"
+msgstr "With the tip of one claw it turns them one by one, the way it used to when it was small."
+
+#: server/stories/tide_grill.py
+msgid "……这串能吃。"
+msgstr "...This one’s actually good."
+
+#: server/stories/tide_grill.py
+msgid "外焦，里嫩。火候回来了。"
+msgstr "Crispy outside, tender inside. You’ve still got it."
+
+#: server/stories/tide_grill.py
+msgid "轻轻哈了一口气，全没了。后来它伸出爪子尖，又一串一串地翻。"
+msgstr "One gentle puff, and it was all gone. Then it put out the tip of a claw and turned them one by one again."
+
+#: server/stories/tide_grill.py
+msgid "海边烤串"
+msgstr "Skewers by the Sea"
+
+#: server/stories/tide_grill.py
+msgid "烤串摊"
+msgstr "Skewer stall"
+
+#: server/stories/tide_grill.py
+msgid "借个火"
+msgstr "Lend a light"
+
+#: server/stories/tide_grill.py
+msgid "摊主"
+msgstr "Skewer Cook"
+
+#. said by 摊主
+#: server/stories/tide_grill.py
+msgid "谁能借个火？"
+msgstr "Anyone got a light?"
+
+#: server/stories/tide_grill.py
+msgid "下雨好。下雨天，谁家的火都点不着。"
+msgstr "Rain’s fine. When it rains, nobody else can light a fire either."
+
+#: server/stories/tide_grill.py
+msgid "收摊？火都没点着，收什么摊。"
+msgstr "Close up? I haven’t even got the fire lit."
+
+#: server/stories/tide_grill.py
+msgid "这风！今天算是白串了。"
+msgstr "This wind! All that skewering for nothing."
+
+#: server/stories/tide_grill.py
+msgid "眉毛会长回来的。……会的吧？"
+msgstr "Eyebrows grow back. ...Don’t they?"
+
+#: server/stories/tide_grill.py
+msgid "眉毛长回来了！你看，左边快一点。"
+msgstr "My eyebrows are back! Look, the left one’s winning."
+
+#: server/stories/tide_grill.py
+msgid "小围裙挂着呢。它的，谁也不借。"
+msgstr "The little apron’s on its hook. It has an owner. Nobody else gets it."
+
+#: server/stories/tide_grill.py
+msgid "从那天起，这火就没灭过。风拿它没办法。"
+msgstr "The fire hasn’t gone out since that day. The wind has given up on it."
+
 #: server/stories/tide_people.py
 msgid "我来还麦子面包钱。……钱包落在研究所了。"
 msgstr "I came to pay Ollie for the buns. ...My wallet’s back at the lab."

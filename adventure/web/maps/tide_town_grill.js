@@ -1,0 +1,80 @@
+// The skewer stall of Tide Town in its easter egg (server/stories/tide_grill.py): charcoal, flames,
+// eight skewers, and the small apron. The stall itself is the prop tt_grill.
+import { drawnPartner } from '../tide.js'
+
+const TRAY = [12, -24] // middle of the charcoal, from the ground point of the stall
+const COLORS = { raw: '#e79a8e', first: '#dd8757', second: '#c46c34', done: '#9b4a22', lit: '#9b4a22', ash: '#241f26' }
+const since = { state: '', at: 0 }
+
+function skewer(c, x, y, color, green, flip) {
+  c.fillStyle = '#3a2a22'
+  c.fillRect(x - 1, y - 9 - flip, 3, 13)
+  c.fillStyle = '#e8c68c'
+  c.fillRect(x, y - 10 - flip, 1, 15)
+  for (let n = 0; n < 3; n++) {
+    c.fillStyle = '#2a1d1c'
+    c.fillRect(x - 2, y - 8 + n * 3 - flip, 5, 4)
+    c.fillStyle = n === 1 ? green : color
+    c.fillRect(x - 1, y - 7 + n * 3 - flip, 3, 2)
+  }
+}
+
+function grill({ art, c, t }, x, y, state) {
+  if (since.state !== state) Object.assign(since, { state, at: t })
+  const age = t - since.at, u = x + TRAY[0], v = y + TRAY[1], burnt = state === 'ash', blaze = state === 'blaze'
+  // Glowing charcoal
+  for (let n = 0; n < 11; n++) {
+    const beat = Math.sin(t * 3 + n * 1.9)
+    c.fillStyle = burnt ? n % 3 ? '#8d8790' : '#5d5862' : beat > .2 ? '#ffb04a' : '#d8482c'
+    c.fillRect(u - 16 + n * 3, v - 1 + n % 2 * 2, 2, 2)
+  }
+  if (!burnt) art.glow(u, v - 4, blaze ? 60 : 26, blaze ? '#ffb04a' : '#ff8a3c66')
+  if (blaze) {
+    // One breath: a wall of flames that sinks again.
+    const high = Math.max(.25, 1 - age * .55)
+    for (const [color, wide, tall] of [['#d8482c', 6, 44], ['#ff8f2e', 4, 32], ['#ffe07a', 2, 19]]) {
+      c.fillStyle = color
+      for (let n = 0; n < 9; n++) {
+        const h = Math.round((tall + Math.sin(t * 17 + n * 2.3) * 7) * high * (1 - Math.abs(n - 4) * .09))
+        for (let k = 0; k < h; k += 2) c.fillRect(Math.round(u - 17 + n * 4 + Math.sin(t * 9 + k * .2 + n) * 1.5 - wide * (1 - k / h) / 2), v - k, Math.max(1, Math.round(wide * (1 - k / h))), 2)
+      }
+    }
+    return
+  }
+  const count = state === 'lit' ? 3 : 8
+  for (let n = 0; n < count; n++) {
+    // Turned one after the other, from left to right.
+    const p = age * 9 - n, flip = ['first', 'second', 'done'].includes(state) && p > 0 && p < 1.6 ? Math.sin(p / 1.6 * Math.PI) * 6 : 0
+    const before = { first: 'raw', second: 'first', done: 'second' }[state]
+    skewer(c, u - 15 + n * (count === 3 ? 12 : 4) + (count === 3 ? 3 : 0), v, COLORS[p > .8 || !before ? state : before], burnt ? '#38313a' : '#7fae4e', flip)
+  }
+  const smoke = burnt ? 7 : 3
+  for (let n = 0; n < smoke; n++) {
+    const k = (t * (burnt ? .45 : .3) + n / smoke) % 1, a = (1 - k) * (burnt ? .75 : .4)
+    art.oval(u - 10 + n * 20 / smoke + Math.sin(t * 1.5 + n * 2 + k * 4) * 4, v - 12 - k * (burnt ? 44 : 30), 2 + k * 4, 2 + k * 3.4, (burnt ? 'rgba(60,54,64,' : 'rgba(255,255,255,') + a + ')')
+  }
+}
+
+// Eight by nine pixels of cloth with a flame on the pocket.
+function cloth(c, x, y, k = 1) {
+  const box = (color, a, b, w, h) => { c.fillStyle = color; c.fillRect(x + a * k, y + b * k, w * k, h * k) }
+  box('#4a2f2a', -5, 0, 11, 10)
+  box('#fff6e2', -4, 1, 9, 8)
+  box('#d8503c', -4, 1, 9, 2)
+  box('#f2913a', -1, 5, 3, 3)
+  box('#ffe07a', 0, 6, 1, 2)
+}
+function apron({ c, t }, x, y, state) {
+  if (state === 'hung') {
+    // On a nail at the front of the stall, moving a little in the wind.
+    const sway = Math.sin(t * 1.8) * .6
+    c.fillStyle = '#4a2f2a'
+    c.fillRect(x + 27, y - 39, 2, 3)
+    cloth(c, x + 28 + sway, y - 36)
+    return
+  }
+  const at = drawnPartner()
+  if (at) cloth(c, at[0], at[1] - 15 + Math.sin(t * 3) * .4)
+}
+
+export const eggs = { 'skewers.grill': grill, 'skewers.apron': apron }

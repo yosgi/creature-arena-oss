@@ -137,3 +137,21 @@ SCENES = {
     'tide-shoot': shoot, 'tide-letter': letter, 'tide-write': write, 'tide-same': same,
     'tide-morning': after(9), 'tide-evening': after(16.8), 'tide-night': after(21), 'tide-rain': after(11, '小雨'),
 }
+
+
+def grill(form, again=False):
+    def play(s):
+        after(11)(s)
+        s.at('tide_town', 32, 35, 0)
+        s.at('tide_town', 33, 35, 1)
+        if form:
+            s.lead(form)
+        if again:
+            s.f.egg_log['skewers'] = {'small': dict(form='charmander', shiny=False, day=0)}
+            s.f.egg_props['skewers.grill'] = ['lit', None]
+        s.quiet()
+    return play
+
+
+SCENES.update({'tide-grill-small': grill('charmander'), 'tide-grill-middle': grill('charmeleon'),
+               'tide-grill-big': grill('charizard', again=True), 'tide-grill-nobody': grill('pidgey')})
