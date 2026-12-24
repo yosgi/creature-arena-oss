@@ -195,7 +195,7 @@ class TideStory(DragonPhoto):
             buttons = [['continue', '继续']]
         elif key == 'meadow_result':
             title = '通往牧场的路'
-            text = self.tide_lines(self.result_rows())
+            text = self.tide_lines(self.result_rows(i))
             buttons = [['continue', '继续冒险']]
         elif key == 'tide_outcome':
             title = '电龙'

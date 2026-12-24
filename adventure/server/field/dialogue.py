@@ -34,6 +34,7 @@ class Dialogue:
         self.offered = [None, None]  # ticket of the last talk offered to the friend
         self.passed = [None, None]  # ticket of the talk this listener walked out of
         self.answered = [False, False]
+        self.pressing = None  # seat whose answer is carried out now, for a talk the friend began
         self.heard = set()
         self.pledges = [None, None]  # [ticket, cmd, held since, last report]
         self.agreed = False  # while a decision of both is carried out
@@ -224,7 +225,11 @@ class Dialogue:
                 self.hush(i)
             elif not self.leftover[i] and self.panel[host] == self.mirror[i]:
                 self.answered[host] = True
-                self.resolve(host, value)
+                self.pressing = i
+                try:
+                    self.resolve(host, value)
+                finally:
+                    self.pressing = None
                 self.tick_dialogue()
             return True
         if self.panel[i][0] == WORD:

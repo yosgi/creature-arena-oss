@@ -12,8 +12,8 @@ from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
 from stories.meadow_data import (ASIDE, BACK, BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANCE, FLUTE,
                                  FLUTE_HEARD, FLUTE_TRY, FRONT, HANDS, HAND_AT, HAND_GAP, HAND_VERBS,
-                                 HAND_WAIT, LOST, MEADOW, MIDDLE, NAPS, RANCH, REACT, ROAD, SETTLED,
-                                 SHOW, SIDE, SNACK, SNACK_ENDS, STEP_ASIDE, TOOTS, WALK_SPEED)
+                                 HAND_WAIT, LOST, LOST_ALONE, MEADOW, MIDDLE, NAPS, RANCH, REACT, ROAD, SETTLED,
+                                 SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, STEP_ASIDE, TOOTS, WALK_SPEED)
 from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, MeadowFlour, READING, TOLD, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
 from stories.meadow_folk import FOLK, MeadowFolk
@@ -65,6 +65,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.mead_cart = None  # when the cart started
         self.mead_open = -99  # when the lane opened
         self.mead_result = []  # who still has to hear what the three say about it
+        self.mead_watched = None  # seats that saw it leave the lane; None: nobody knows
         self.mead_seen = -99  # when Snorlax was last on its way close by
         self.mead_notices = [None, None]  # text and sound, kept back by hold_notice
         self.mead_late = False  # the cart could not leave on the evening the lane opened
@@ -213,8 +214,10 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         move = self.road_move
         near = [i for i in self.mead_here() if self.road_watching(i)]
         if not near:
-            # Nobody is watching: it is simply done.
-            return self.road_leave()
+            if self.mead_here():
+                move['at'] = self.now  # it waits for whoever began to come back and see it
+                return
+            return self.road_leave()  # nobody is on the meadow: it is simply done
         if not move['seats'] or move['seats'][0] not in near:
             # Whoever held the bread or the flute has left: the friend takes it over.
             move['seats'] = near+[i for i in move['seats'] if i not in near]
@@ -262,6 +265,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             self.changes[i] += 1
         # What the three say about it is for those who watched and still stand there.
         self.mead_result = [i for i in move['seats'] if self.road_watching(i)]
+        # Who was reading something else meanwhile cannot say how it went.
+        self.mead_watched = [i for i in self.mead_result if not self.panel[i] or self.solo]
         self.tick_result()
 
     def tick_result(self):
@@ -450,13 +455,18 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         return True
 
     def road_snack(self, i, key):
-        if key != 'road' or FED in self.flags or 'road' not in self.flags or not self.team_take(i, 'bread', 1):
+        if key != 'road' or FED in self.flags or 'road' not in self.flags or not self.team_has(i, 'bread'):
             return
         self.flags[FED] = '1'
         self.want_save = True
         self.mead_effect('gulp', i)
         # An old save does not know the way and made no promise.
-        self.tell(i, SNACK+SNACK_ENDS.get(self.flags.get('road_method'), SNACK_ENDS['bread']), '卡比兽')
+        way = self.flags.get('road_method', 'bread')
+        if way not in SNACK_ENDS:
+            way = 'bread'
+        self.tell(i, SNACK+self.mead_cast(i, SNACK_ENDS[way], SNACK_ALONE[way]), '卡比兽',
+                  both=self.company(i) is not None)
+        self.team_take(i, 'bread', 1)  # afterwards: a note about whose bread it was comes last
 
     def road_after_trial(self, trial, outcome):
         if trial.site['id'] != 'road' or 'road' in self.flags:
@@ -481,7 +491,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
                 self.results[seat]['meadowStory'] = True
 
     def road_lost(self, i, n):
-        self.tell(i, LOST[min(n, len(LOST))-1], '卡比兽', both=False)
+        n = min(n, len(LOST))-1
+        self.tell(i, self.mead_cast(i, LOST[n], LOST_ALONE[n]), '卡比兽', both=False)
 
     def road_goal_location(self, key):
         """Until Snorlax was seen, point at it and not yet at the flute."""

@@ -4,6 +4,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
+CAMERA = (Path(__file__).resolve().parents[1] / 'web/world/camera.js').as_uri()
 STORY = Path(__file__).resolve().parents[1] / 'web/maps/windmill_meadow_story.js'
 # A canvas that counts pictures and new canvases. `drawn` lists the heroes and pictures of a frame.
 PAGE = '''
@@ -114,6 +115,20 @@ class View(unittest.TestCase):
         self.assertLessEqual(got[0][0], -72, got)  # as wide as the buttons at the side
         self.assertGreaterEqual(got[0][1], 100)  # and the two are not under those on the left
         self.assertGreaterEqual(got[1][1], 60)
+
+    def test_who_wakes_it_alone_sees_it_in_their_half(self):
+        got = node('''
+          const {halves,splitCamera}=await import(URL_CAMERA), out=[]; let t=100
+          const w=640,h=360, inside=(u,v)=>[Math.max(0,Math.min(1536-w,u-w/2)),Math.max(0,Math.min(1152-h,v-h/2))]
+          for(const friend of [[300,700],[800,300],[1250,1000],[760,580]]) for(const seat of [0,1]) for(const phase of ['hands','show']) for(const back of [0,40]) {
+            t+=9; let at, me
+            for(let k=0;k<90;k++) { t+=1/30; me=[1252-back*k/90,612]; const P=seat?[friend,me]:[me,friend]
+              const c=splitCamera(P[seat],P[1-seat],w,h), m=mead(t,{move:{way:'flute',phase,at:t-1,n:1,lead:seat,both:true}})
+              const [u,v]=S.camera({mead:m},seat,c.cx,c.cy,w,h,t,[me],[...me,Math.abs(c.ux)]), f=S.faceNow(m,t); at=[inside(u,v),halves(P,w,h,inside)[seat].half,f] }
+            const [[x,y],half,face]=at, on=([a,b])=>half.every((p,i)=>{ const q=half[(i+1)%half.length]; return (q[0]-p[0])*(b-y-p[1])-(q[1]-p[1])*(a-x-p[0])>=0 })||half.every((p,i)=>{ const q=half[(i+1)%half.length]; return (q[0]-p[0])*(b-y-p[1])-(q[1]-p[1])*(a-x-p[0])<=0 })
+            out.push([on([me[0],me[1]-4])&&on([me[0],me[1]-34]), on(face)&&(phase==='hands'||on([face[0],face[1]-26]))]) }
+          console.log(JSON.stringify(out))'''.replace('URL_CAMERA', repr(CAMERA)))
+        self.assertEqual([[True, True]]*len(got), got)
 
     def test_the_captain_does_not_hide_the_friend_behind(self):
         got = node('''

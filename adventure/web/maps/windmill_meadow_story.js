@@ -335,15 +335,29 @@ export { stepping } from './windmill_meadow_room.js'
 // Big as it is, its face has to be in the picture while it sits up, stands and walks away: the camera
 // looks up as far as the two stay in it, and after the battle, when it comes round the two, to the side
 // as well: its face stays clear of the buttons there. feet: the ground points to keep.
+// mine: in a picture of two halves the trainer this half belongs to, and how much the two are beside each
+// other (1) rather than above (0). It turns to the middle between the
+// two, wherever that trainer walks, so that nobody misses the great moment because the friend is away.
 const TALL = 134, FLOOR = 26, FACE_ROOM = 118, looks = new Map()
-export function camera(trip, me, cx, cy, w, h, t, feet) {
+const ASIDE = [118, 70], FOLLOWS = 300
+const faceOf = o => o.lying ? [o.x - 70, o.y - 40] : [o.x, o.y - 90]
+export const faceNow = (m, t) => faceOf(pose(m, clock(m, t)))
+export function camera(trip, me, cx, cy, w, h, t, feet, mine = null) {
   const m = trip?.mead, g = looks.get(me) || { d: 0, u: 0, t }, dt = clamp(t - g.t, 0, .1)
   let goal = 0, side = 0
-  if (m && m.crumbs !== undefined && !m.gone && (m.walk || m.move && m.move.phase !== 'hands')) {
+  if (m && m.crumbs !== undefined && !m.gone && (m.walk || m.move && (mine || m.move.phase !== 'hands'))) {
     const o = pose(m, clock(m, t))
-    if (Math.abs(o.x - cx) < w / 2 + 50 && o.y > cy - h / 2 - 20 && o.y - TALL < cy + h / 2)
+    if (mine) {
+      const [u, v] = faceOf(o), dx = u - mine[0], dy = v - mine[1] + 16
+      if (Math.hypot(dx, dy) < FOLLOWS) {
+        // Beside each other the halves are high: the face comes down to where no button is.
+        const tall = mine[2] > .7
+        side = clamp(dx / 2 + (tall ? Math.sign(dx) * 24 : 0), -ASIDE[0], ASIDE[0])
+        goal = tall ? clamp(dy, -96, 40) : clamp(dy / 2 - (o.lying ? 0 : 22), -ASIDE[1], ASIDE[1])
+      }
+    } else if (Math.abs(o.x - cx) < w / 2 + 50 && o.y > cy - h / 2 - 20 && o.y - TALL < cy + h / 2)
       goal = Math.min(0, Math.max(o.y - TALL + h / 2, Math.max(...feet.map(q => q[1])) + FLOOR - h / 2) - cy)
-    if ((m.move?.way || m.nap) === 'fight' && Math.abs(o.x - cx) < w / 2 + 90)
+    if (!mine && (m.move?.way || m.nap) === 'fight' && Math.abs(o.x - cx) < w / 2 + 90)
       side = clamp(o.x + FACE_ROOM - w / 2 - cx, 0, Math.max(0, Math.min(...feet.map(q => q[0])) - w * .16 + w / 2 - cx))
   }
   g.t = t; g.d += (goal - g.d) * (1 - Math.exp(-dt * 3.5))
@@ -351,7 +365,7 @@ export function camera(trip, me, cx, cy, w, h, t, feet) {
   if (!goal && Math.abs(g.d) < .3) g.d = 0
   if (!side && Math.abs(g.u) < .3) g.u = 0
   looks.set(me, g)
-  return [cx + g.u, cy + g.d, goal < -2 || side > 2]
+  return [cx + g.u, cy + g.d, Math.abs(goal) > 2 || Math.abs(side) > 2]
 }
 function person(art, c, objects, s, t, m, now) {
   const [x, y] = placeOf(s, t), look = art.dressed(s.trainer, s.outfit), doing = s.doing

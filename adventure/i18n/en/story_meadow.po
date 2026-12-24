@@ -132,6 +132,22 @@ msgstr "Such a big Pokémon? Just what we need to see how much we've learned!"
 msgid "可它又没有攻击我们。能不能想办法叫醒它？"
 msgstr "But it hasn't attacked us. Isn't there some way to wake it up?"
 
+#: server/stories/meadow_data.py
+msgid "这么大一只，打一场？可它又没惹我们。"
+msgstr "It’s huge. Do we battle it? But it hasn’t done anything to us."
+
+#: server/stories/meadow_data.py
+msgid "先想想，有没有办法叫醒它。"
+msgstr "Let me think. There must be some way to wake it up."
+
+#: server/stories/meadow_data.py
+msgid "喂——！你那边怎么打雷啦——？"
+msgstr "Heeey! Why is it thundering over there?"
+
+#: server/stories/meadow_data.py
+msgid "不是打雷——！是呼噜——！"
+msgstr "It’s not thunder! It’s snoring!"
+
 #. said by 旁白
 #: server/stories/meadow_data.py
 msgid "路边停着一车面粉，上面压着张纸条，「别偷吃。说的就是你，卡比兽。小穗」。"
@@ -167,15 +183,21 @@ msgstr "Snooore."
 msgid "它好像睡得更香了。"
 msgstr "I think it’s sleeping even better now."
 
-#. said by A
+#: server/stories/meadow_data.py
+msgid "它嘴角有面包渣。睡着了还在嚼？"
+msgstr "There are bread crumbs at the corner of its mouth. Is it chewing in its sleep?"
+
 #: server/stories/meadow_data.py
 msgid "要不……吹给它听听？"
 msgstr "What if we play it something?"
 
-#. said by B
 #: server/stories/meadow_data.py
 msgid "你包里的面包，它的鼻子已经闻见了。"
 msgstr "Its nose has already found the bread in your bag."
+
+#: server/stories/meadow_data.py
+msgid "它的鼻子在动。闻见我包里的面包了？"
+msgstr "Its nose is twitching. Can it smell the bread in my bag?"
 
 #. said by 旁白
 #: server/stories/meadow_data.py
@@ -210,12 +232,20 @@ msgstr "...That’s progress."
 #. said by B
 #: server/stories/meadow_data.py
 msgid "要不换个办法吧。它好像很喜欢吃。"
-msgstr "Let’s try something else. It seems to like food."
+msgstr "Maybe I should try something else. It seems to love eating."
 
 #. said by A
 #: server/stories/meadow_data.py
 msgid "那我也很喜欢吃啊，也没人让我睡马路。"
 msgstr "I like food too, and nobody lets me sleep on the road."
+
+#: server/stories/meadow_data.py
+msgid "……它刚才是不是根本没醒？还说梦话，「再来一碗」。"
+msgstr "...Did it even wake up? It was talking in its sleep: “One more bowl.”"
+
+#: server/stories/meadow_data.py
+msgid "又是翻身！这回是往左翻的。……有进步。"
+msgstr "It just rolled over again! To the left this time. ...That’s progress."
 
 #. said by 旁白
 #: server/stories/meadow_data.py
@@ -299,6 +329,18 @@ msgstr "Pfft. Hold still, you’ve got one too."
 #: server/stories/meadow_data.py
 msgid "你也有。"
 msgstr "So do you."
+
+#: server/stories/meadow_data.py
+msgid "等一下，它肚子在叫。……下次路过，给它带点吃的吧。"
+msgstr "Wait, its stomach is rumbling. ...Next time I come by, I’ll bring it something to eat."
+
+#: server/stories/meadow_data.py
+msgid "你看它，闻着磨坊的味道，自己走了。"
+msgstr "Look at it, off on its own, just following the smell of the mill."
+
+#: server/stories/meadow_data.py
+msgid "这一段，回头我得学给{mate}看。"
+msgstr "I’ll have to act this one out for {mate} later."
 
 #: server/stories/meadow_data.py server/stories/meadow_lullaby.py
 msgid "噗。你先别照镜子。"
@@ -515,6 +557,22 @@ msgstr "Wait, does it want to draw a moustache on my hand?"
 #: server/stories/meadow_data.py
 msgid "没画。它可比那个唱歌的客气。"
 msgstr "No, it doesn’t. It has better manners than the singer."
+
+#: server/stories/meadow_data.py
+msgid "这是……盖章？说好给你带吃的，就给你带。"
+msgstr "Is that... a stamp? I said I’d bring you food, and here it is."
+
+#: server/stories/meadow_data.py
+msgid "这是……盖章？再攒九个，说不定能换它抱一下。"
+msgstr "Is that... a stamp? Nine more and maybe I can trade them for a hug."
+
+#: server/stories/meadow_data.py
+msgid "它在打拍子！还是那支曲子，吃东西都没忘。"
+msgstr "It’s tapping the beat! Still the same tune, even while eating."
+
+#: server/stories/meadow_data.py
+msgid "等等，你是不是想在我手上画胡子？"
+msgstr "Wait, are you trying to draw a moustache on my hand?"
 
 #: server/stories/meadow_data.py
 msgid "……再来一碗……"

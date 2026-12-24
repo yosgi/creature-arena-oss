@@ -422,6 +422,88 @@ class Arrivals(unittest.TestCase):
         self.assertEqual(1, sum(q[1] == 'song' and q[2] <= f.now for q in f.mead_fx))
 
 
+class FriendFarAway(unittest.TestCase):
+    """Both read a talk wherever they are on the meadow. Whoever is not there does not speak as if."""
+
+    def setUp(self):
+        self.f = game()
+        for p in self.f.players:
+            p['pos'] = center(53, 24)
+
+    def away(self, seat, at=(12, 30)):
+        self.f.players[seat]['pos'] = center(*at)
+        self.f.tick(.05)
+        self.f.unseen = [0, 0]
+
+    def speakers(self, i):
+        return [row['speaker'] for row in self.f.actions(i)['dialogue']]
+
+    def test_only_who_stands_at_snorlax_talks_about_it(self):
+        for seat, name, other in ((0, '甲', '乙'), (1, '乙', '甲')):
+            self.setUp()
+            f = self.f
+            self.away(1-seat)
+            f.inspect(seat, 'road')
+            run(f, .3)
+            self.assertEqual(f.panel[0], f.panel[1])  # the friend still reads along
+            rows = f.actions(seat)['dialogue']
+            shout = next(n for n, r in enumerate(rows) if r['speaker'] == other)
+            self.assertTrue(rows[shout]['text'].startswith('喂——'))
+            self.assertEqual(1, self.speakers(seat).count(other))
+            self.assertIn(name, self.speakers(seat))
+            for _ in range(3):
+                f.panel = [None, None]
+                f.listen = [None, None]
+                f.inspect(seat, 'road')
+                self.assertNotIn(other, self.speakers(seat))
+
+    def test_beside_each_other_both_talk(self):
+        self.f.inspect(0, 'road')
+        self.assertLessEqual({'甲', '乙'}, set(self.speakers(0)))
+
+    def test_the_people_of_the_meadow_are_answered_by_who_stands_there(self):
+        for key, seat, name in ((PU, 1, '乙'), (DUO, 0, '甲'), (MAILI, 0, '甲')):
+            self.setUp()
+            self.away(1-seat, (32, 41))
+            said = {who for who, _ in self.f.folk_rows(seat, key)}
+            self.assertNotIn('AB'[1-seat], said)
+            self.assertIn('AB'[seat], said, (key, name))
+
+    def test_nobody_reports_what_they_have_not_seen(self):
+        for way in ('fight', 'bread', 'flute'):
+            self.setUp()
+            f = self.f
+            self.away(1)
+            wake(f, way)
+            run(f, 60, f.road_ready)
+            self.assertTrue(told(f))
+            self.assertEqual({'甲'}, set(self.speakers(0)), way)
+        self.assertIn('乙', f.actions(0)['text'])  # who has to be shown how it danced
+
+    def test_the_second_bread_is_read_once_and_no_note_tells_who_gave_it(self):
+        for bags in ((2, 0), (0, 2), (1, 1)):
+            for giver in (0, 1):
+                self.setUp()
+                f = self.f
+                f.flags.update(road='1', road_method='bread', mead_flour='-1', meadow_met='1')
+                for i in (0, 1):
+                    f.life.bags[i]['bread'] = bags[i]
+                    x, y = NAPS['bread']
+                    f.players[i]['pos'] = center(x-2, y+1)
+                f.inspect(1, 'road')
+                run(f, .3)
+                self.assertEqual(f.panel[0], f.panel[1])
+                f.act(giver, 'resolve', [f.panel[giver][1], 'mead_snack'])
+                run(f, .3)
+                stories = [[title for title, _ in f.words[i]] for i in (0, 1)]
+                self.assertEqual(['卡比兽', '卡比兽'], [row[0] for row in stories])  # both at the same time
+                self.assertTrue(f.reads_along(0))
+                payer = giver if bags[giver] else 1-giver
+                self.assertEqual(payer != giver, len(stories[payer]) == 2)
+                self.assertEqual(1, len(stories[1-payer]))
+                self.assertEqual(bags[payer]-1, f.life.bags[payer]['bread'])
+
+
 class Lullaby(unittest.TestCase):
     def sung(self, solo, form):
         f = game(solo)

@@ -4,8 +4,13 @@ way, and the cart at the ranch (stories/meadow.py). The words are in meadow_data
 A talk keeps its words while it is open: another talk, an hour or a change of the weather must not
 exchange a page that someone is reading.
 """
-from stories.meadow_data import (AGAIN, FLUTE, FLUTE_EASY, FLUTE_PUSHED, HINTS, LULLABY_ONE, MEADOW,
-                                 NAPPING, NOTE, RESULT, SLEEPING, THINK, UP_LINES, WAITS_AT, XIAOSUI)
+from math import dist
+
+from field.together import WITNESS
+from i18n import say
+from stories.meadow_data import (AGAIN, AGAIN_ALONE, FLUTE, FLUTE_EASY, FLUTE_PUSHED, HINTS, HINTS_ALONE, LULLABY_ONE,
+                                 MEADOW, NAPPING, NOTE, RESULT, RESULT_ALONE, SLEEPING, THINK, THINK_ALONE, THINK_FAR,
+                                 UP_LINES, WAITS_AT, XIAOSUI)
 from stories.meadow_flour import TOLD
 
 CART_SPOT = 'mead_cart'  # the flour cart at the ranch, on the day it arrived
@@ -19,6 +24,23 @@ class MeadowWords:
         self.mead_intro = None  # ticket of the talk that tells everything
         self.mead_again = 0
         self.mead_pages = {}  # ticket -> the words of this talk
+
+    # ---- Who is there to say it ----
+    def mead_pair(self, i):
+        """Whether the friend stands near enough to join in. A talk is read by both wherever they are on
+        the meadow, but only who is there can point at something."""
+        j = self.company(i)
+        return self.solo or j is not None and dist(self.players[i]['pos'], self.players[j]['pos']) <= WITNESS
+
+    def mead_cast(self, i, rows, alone=None, pair=None):
+        """The rows for who is there. alone: other words for when the friend is not; without them the
+        lines of the friend, who only asks and answers then, are spoken by this trainer."""
+        if self.mead_pair(i) if pair is None else pair:
+            return tuple(rows)
+        me, mate = 'AB'[i], 'AB'[1-i]
+        names = {'*': me, '~': mate, 'A': me, 'B': me}
+        return tuple((names.get(who, who), say(line, mate=self.partner_name(i)) if '{mate}' in line else line)
+                     for who, line in alone or rows)
 
     def page(self, ticket, choose):
         """The words of this talk, chosen when it is read for the first time."""
@@ -41,7 +63,7 @@ class MeadowWords:
             buttons.append(['help', '吹响竹笛'])
         return text
 
-    def road_rows(self, ticket):
+    def road_rows(self, i, ticket):
         if self.mead_intro == ticket:
             who = ()
             if TOLD not in self.flags:
@@ -50,8 +72,19 @@ class MeadowWords:
                     who = tuple(('小穗', line) for line in XIAOSUI)
                     self.flags[TOLD] = '1'
                     self.want_save = True
-            return SLEEPING+who+THINK
-        return AGAIN[self.mead_again % len(AGAIN)]
+            far = THINK_FAR if self.company(i) is not None and not self.fights[1-i] else ()
+            return SLEEPING+who+self.mead_cast(i, THINK, far+THINK_ALONE)
+        n = self.mead_again % len(AGAIN)
+        return self.mead_cast(i, AGAIN[n], AGAIN_ALONE[n])
+
+    def road_hint(self, i, kind):
+        """What the flute or the bread in a bag is good for."""
+        mine = kind == 'flute' or self.life.bags[i].get('bread', 0) > 0
+        if self.solo:
+            return ('A' if kind == 'flute' else 'B', HINTS[kind])
+        if self.mead_pair(i) or not mine:
+            return ('AB'[1-i if mine else i], HINTS[kind])
+        return ('AB'[i], HINTS_ALONE[kind])
 
     def road_dress(self, i, point):
         key = point['id']
@@ -61,9 +94,9 @@ class MeadowWords:
         if key == 'flute':
             point['text'] = self.tide_lines(FLUTE)
         elif key == 'road' and 'road' not in self.flags:
-            rows = self.page(point['ticket'], lambda: self.road_rows(point['ticket']))
+            rows = self.page(point['ticket'], lambda: self.road_rows(i, point['ticket']))
             if self.mead_intro != point['ticket']:
-                hint = HINTS['flute'] if 'help' in cmds else HINTS['bread'] if 'snack' in cmds else None
+                hint = self.road_hint(i, 'flute') if 'help' in cmds else self.road_hint(i, 'bread') if 'snack' in cmds else None
                 rows += (hint,) if hint else ()
             point['text'] = self.tide_lines(rows)
             # A talk has four keys at most (web/choices.js).
@@ -82,9 +115,12 @@ class MeadowWords:
                                     + [b for b in point['buttons'] if b[0] != 'recommend'])
         return point
 
-    def result_rows(self):
+    def result_rows(self, i):
         """What the three say once the road is free (panel meadow_result)."""
         way, rows = self.road_way(), RESULT[self.road_way()]
+        seen = self.mead_watched
+        if way in RESULT_ALONE and not (self.solo or (self.mead_pair(i) if seen is None else 1-i in seen)):
+            return self.mead_cast(i, rows, RESULT_ALONE[way], False)
         if way == 'flute' and 'mead_tried' not in self.flags:
             return tuple((who, FLUTE_EASY if line == FLUTE_PUSHED else line) for who, line in rows)
         drawn = [seat for seat in (0, 1) if self.hair(seat)]
@@ -94,8 +130,8 @@ class MeadowWords:
 
     def road_panel(self, i, key, ticket):
         if key == CART_SPOT:
-            return self.story_panel(dict(
-                ticket=ticket, id=key, title='面粉车', buttons=[], form='', level=0, text=self.tide_lines((
-                    ('旁白', '十二袋面粉，到了十一袋半。漏的那半袋，从草原一直画到这里。'),
-                    ('B', '有一只麻雀跟着来了。它现在是白的。')))))
+            rows = (('旁白', '十二袋面粉，到了十一袋半。漏的那半袋，从草原一直画到这里。'),
+                    ('B', '有一只麻雀跟着来了。它现在是白的。'))
+            return self.story_panel(dict(ticket=ticket, id=key, title='面粉车', buttons=[], form='', level=0,
+                                         text=self.tide_lines(self.mead_cast(i, rows))))
         return self.folk_panel(i, key, ticket)

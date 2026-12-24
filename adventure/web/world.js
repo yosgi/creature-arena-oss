@@ -463,8 +463,12 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor)lead(north.camera(s.scene.trip,me,co?[me,1-me].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[me]],cx,cy,w,h,t))
   if(!indoor && !cut && !clip)lead(asideCamera(s.scene.trip,me,cx,cy,t))
   const level=cy, middle=cx
-  if(!indoor)lead(meadow.camera(s.scene.trip,me,cx,cy,w,h,t,pos.filter((p,i)=>p && s.players[i].region===region && (i===me || Math.hypot(p[0]-cx,p[1]-cy)<h/2))))
-  const rise=cy-level, drift=cx-middle
+  const lone=!!(cut || cam?.split) && apart>0 && s.players[1-me]?.region===region, stay=pos.filter((p,i)=>p && s.players[i].region===region && (i===me || Math.hypot(p[0]-cx,p[1]-cy)<h/2))
+  const across=lone ? Math.abs(looks[0][0]-looks[1][0])/(Math.hypot(looks[0][0]-looks[1][0],looks[0][1]-looks[1][1])||1) : 0
+  if(!indoor)lead(meadow.camera(s.scene.trip,me,cx,cy,w,h,t,stay,lone?[...pos[me],across]:null))
+  // How far the story leads each half of the picture away; together both go the same way.
+  const led2=[0,1].map(()=>[cx-middle,cy-level])
+  if(!indoor && lone) { const [u,v]=meadow.camera(s.scene.trip,1-me,0,0,w,h,t,stay,[...pos[1-me],across]); led2[1-me]=[u,v] }
   if(!indoor)cy+=meadow.shake(s.scene.trip,cx,cy,t)
   // The canvas has 2 pixels per world pixel, so round the camera to half pixels for smoother
   // scrolling.
@@ -481,7 +485,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const parts=hall?lookUp(halves(P,w,h,inside),cam?.pts||looks,44):both?halves(P,w,h,inside):null
   if(hall) [cx,cy]=[parts[me].at[0]+w/2,parts[me].at[1]+h/2]
   if(toward) { seam.shown=seamShown(parts); seam.ux=toward.ux; seam.uy=toward.uy }
-  if((rise || drift) && parts) for(const p of parts) p.at=[clamp(p.at[0]+drift,0,Math.max(0,width-w)),clamp(p.at[1]+rise,0,Math.max(0,height-h))]
+  if(parts && led2.some(([u,v])=>u || v)) parts.forEach((p,i)=>{ p.at=[clamp(p.at[0]+led2[i][0],0,Math.max(0,width-w)),clamp(p.at[1]+led2[i][1],0,Math.max(0,height-h))] })
   let other=parts?.[1-me].at, low=0
   // For a dialogue the camera also makes room for the friend beside this player and for whoever
   // speaks. In a view of one trainer the friend counts only in the same dialogue, or the picture would

@@ -239,7 +239,7 @@ class MeadowFolk:
         if met not in self.flags:
             self.flags[met] = '1'
             self.want_save = True
-            return MEET[key][self.folk_moment(key, MEET[key])]
+            return self.mead_cast(i, MEET[key][self.folk_moment(key, MEET[key])])
         now = 'asleep' if 'road' not in self.flags else self.road_way()
         if self.shared_story_claimed('road'):
             now = 'gone'  # it travels with the team
