@@ -69,6 +69,9 @@ export function catchLabel(m,p) {
 // result in actions.pickAction.
 export const TALK_BONUS=24
 export const KEEP_INTERACT=10
+// Grade of the battle that a press at this place leads to. A verb from the server names what the press
+// does instead, such as singing to a boss.
+export const gradeOf=s=>s.verb?undefined:s.difficulty
 // Story spots with a person or creature (rather than tracks or crates). An elite not tracked down
 // yet has only traces.
 export const livingSpot=s=>(s.kind!=='elite' || s.stage>=4) && !!(s.form || s.trainer!=null)
@@ -92,9 +95,6 @@ export function pickInteract(offers, prev=null) {
   }
   return best
 }
-// Grade of the battle that a press at this place leads to. A verb from the server names what the press
-// does instead, such as singing to a boss.
-export const gradeOf=s=>s.verb?undefined:s.difficulty
 // Automatic target of battle and throw: the previous one is kept while in range and at most
 // KEEP_TARGET pixels further than the nearest, so two creatures close together do not swap. near is
 // already sorted (the friend's fainted ones last, then by distance).
