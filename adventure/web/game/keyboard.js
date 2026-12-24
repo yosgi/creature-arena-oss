@@ -100,7 +100,8 @@ window.onkeydown = (e) => {
   const k = e.key.toLowerCase()
   if (battleKeyDown(e, k)) return
   if (inTheDark() && !ui.querySelector('dialog[open]')) {
-    e.preventDefault()
+    // The browser keeps its own keys (F5, F11, Tab): a map that does not load needs a reload.
+    if (k.length === 1 || k === 'enter' || directions.includes(k)) e.preventDefault()
     if (directions.includes(k)) pressed[k] = true
     return
   }
