@@ -1,11 +1,17 @@
 """Easter egg 1, the skewer stall on the quay of Tide town (stories/tide_grill.py)."""
+import re
 import unittest
+from pathlib import Path
 
 from stories import eggs
 from stories.tide_grill import COOK, EGG, EGGS, STALL
 from test_eggs import EggCase
 from world.places import SPOTS
 from world.regions import TOWN, center, clear
+
+
+# Where the page draws the skewers of the big one (web/maps/tide_town_grill.js).
+NEAR = [int(x) for x in re.search(r'const NEAR = \[(.*)\]', (Path(__file__).parents[1]/'web/maps/tide_town_grill.js').read_text(encoding='utf-8'))[1].split(',')]
 
 
 class Grill(EggCase):
@@ -83,14 +89,16 @@ class Grill(EggCase):
         self.assertEqual((x+.5, y), tuple(self.spot()['mark']), 'the outline lies on the grill')
         self.assertTrue(clear(center(x-1, y), TOWN))
 
-    def test_charizard_turns_the_skewers_sideways(self):
-        """From behind its wings hide the claws."""
+    def test_charizard_turns_the_skewers_with_its_own_claw(self):
+        """Straight from behind its wings hide the claws; each skewer is within reach of its arm."""
         for steps in (EGGS[0].takes['big'].steps, EGGS[0].takes['big'].short):
-            faces, turned = '', 0
+            faces, turned, at = '', 0, 0
             for step in eggs.flat(steps):
+                at = step[2] if step[:2] == ('go', 'partner') else at
                 faces = step[2] if step[:2] == ('face', 'partner') else faces
                 if step[0] == 'prop' and step[2] in ('first', 'second', 'done'):
-                    self.assertEqual('east', faces)
+                    self.assertEqual('northeast', faces)
+                    self.assertEqual(NEAR[turned], round(at*24+12)+14)
                     turned += 1
             self.assertEqual(3, turned)
 

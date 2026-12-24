@@ -58,18 +58,25 @@ function breath(art, u, v, t, age, long, big) {
   }
 }
 
-// The big one stands sideways, so that its claws are seen: they pick up one skewer after the other.
+// Charizard close at the counter: three skewers with their sticks over the edge, each where its claw is when
+// it stands before it (server/stories/tide_grill.py, reach). The arm is that of its own picture.
+const NEAR = [751, 759, 767]
 const TURNS = ['first', 'second', 'done']
-function claw(c, [x, y], [u, v]) {
-  const n = Math.max(Math.abs(u - x), Math.abs(v - y), 1)
-  for (const [color, r] of [['#2a1d1c', 4], ['#d8481c', 3], ['#f08038', 2]]) {
-    c.fillStyle = color
-    for (let k = 0; k <= n; k++) c.fillRect(Math.round(x + (u - x) * k / n - r / 2), Math.round(y + (v - y) * k / n + Math.sin(k / n * Math.PI) * 3 - r / 2), r, r)
-  }
-  const box = (color, a, b, w, h) => { c.fillStyle = color; c.fillRect(Math.round(u) + a, Math.round(v) + b, w, h) }
-  for (const d of [-3, 0, 3]) box('#2a1d1c', d - 1, -5, 3, 4)
-  box('#2a1d1c', -3, -2, 7, 5); box('#2a1d1c', -4, -1, 9, 2); box('#d8481c', -2, -1, 5, 3); box('#f08038', -3, -1, 7, 1); box('#f08038', -2, 0, 5, 1)
-  for (const d of [-3, 0, 3]) box('#fff6e2', d, -4, 1, 3)
+function handful(c, v, state, age) {
+  const turned = state === 'lit' ? 3 : TURNS.indexOf(state)
+  NEAR.forEach((x, n) => {
+    const busy = n === turned && age < 1.2, half = busy && Math.abs(Math.cos(age * 7.8)) < .5
+    const done = n < turned || n === turned && age > .6, lift = busy ? Math.round(Math.max(0, Math.sin(age * 7))) : 0
+    c.fillStyle = '#e8c68c'
+    c.fillRect(x, v - 7 - lift, 1, 20)
+    const meat = done ? ['#c8743a', '#9b4a22', '#6b2f18'] : ['#f6bdb0', '#e79a8e', '#b8665e'], leek = ['#a8cc6a', '#7fae4e', '#527a34']
+    for (let k = 0; k < 3; k++) {
+      // Light from the left, round corners; edge on while it turns.
+      const y = v - 5 + k * 4 - lift, [light, body, dark] = k === 1 ? leek : meat, box = (color, a, b, w, h) => { c.fillStyle = color; c.fillRect(x + a, y + b, w, h) }
+      if (half) { box(dark, -1, 0, 3, 3); box(body, 0, 0, 1, 3); continue }
+      box(dark, -2, 0, 5, 3); box(body, -2, 0, 4, 2); box(light, -1, 0, 2, 1); box('#4a2a26', -1, 3, 3, 1)
+    }
+  })
 }
 
 // Height of the flames by what stands on the fire.
@@ -90,10 +97,11 @@ function grill({ art, c, t }, x, y, state) {
     const run = state === 'raw' ? age * 1.3 : 1
     flames(c, u, v + 1, t, 17, LOW[state] + (state === 'raw' ? 16 * Math.max(0, 1 - age * .8) : 0), .5 - run / 2, .5 + run / 2)
   }
-  const count = state === 'lit' ? 3 : 8, turning = TURNS.includes(state), far = turning && partner.big
-  for (let n = 0; n < count; n++) {
+  const count = state === 'lit' ? 3 : 8, near = partner.big && partner.at[1] < y + 6 && (state === 'raw' || state === 'lit' || TURNS.includes(state))
+  if (near) handful(c, v, state, age)
+  for (let n = 0; n < count && !near; n++) {
     // Turned one after the other, from left to right.
-    const p = age * (far ? 6 : 9) - n, flip = turning && p > 0 && p < 1.6 ? Math.sin(p / 1.6 * Math.PI) * 6 : 0
+    const p = age * 9 - n, flip = TURNS.includes(state) && p > 0 && p < 1.6 ? Math.sin(p / 1.6 * Math.PI) * 6 : 0
     const before = { first: 'raw', second: 'first', done: 'second' }[state]
     skewer(c, u - 15 + n * (count === 3 ? 12 : 4) + (count === 3 ? 3 : 0), v, COLORS[p > .8 || !before ? state : before], burnt ? '#38313a' : '#7fae4e', flip)
   }
@@ -105,7 +113,6 @@ function grill({ art, c, t }, x, y, state) {
     breath(art, u, v, t, age, roar ? .75 : .5, roar)
     return
   }
-  if (far && age * 6 < 8) { const p = age * 6, up = Math.abs(Math.sin(p * Math.PI)) * 5; claw(c, [partner.at[0] + 7, partner.at[1] - 15], [u - 14 + p * 4, v + 8 - up]) }
   if (!cold && !burnt) sparks(c, u, v, t, state === 'lit' ? 2 : 4, 20)
   const smoke = cold ? 0 : burnt ? 7 : 3
   for (let n = 0; n < smoke; n++) {

@@ -21,8 +21,17 @@ def turn(state):
 
 
 UP = (go('partner', 31, 35), face('partner', 'north'))
-# From behind the wings of Charizard hide what its claws do, so it turns the skewers standing sideways.
-SIDEWAYS = (go('partner', 31, 35), face('partner', 'east'))
+def reach(n, state):
+    """Charizard at the counter takes hold of skewer n (0 to 2) with its own claw. The picture of it from
+    behind and a little from the side shows its face and the arm (web/maps/tide_town_grill.js, NEAR)."""
+    return (go('partner', 30.21+n/3, 34.45), face('partner', 'northeast'),
+            together(prop('grill', state), sound('rustle'), pose('partner', 'hold', 1.3)))
+
+
+# The cook makes room; three skewers, one after the other.
+ONE_BY_ONE = (go('cook', 29, 34), face('cook', 'east'), go('partner', 30.21, 34.45), face('partner', 'northeast'),
+              prop('grill', 'raw'), pose('partner', 'hold', .9),
+              *reach(0, 'first'), *reach(1, 'second'), *reach(2, 'done'))
 
 SMALL = Take(
     steps=(
@@ -63,10 +72,10 @@ BIG = Take(
         prop('grill', 'ash'), line('', '炭没了，串没了，摊主的眉毛也没了。'),
         line('cook', '外焦。里也焦。'), mark(),
         line('A', '它小时候烤得挺好的！'), pose('partner', 'sit', 1.4),
-        face('partner', 'east'), prop('grill', 'raw'), turn('first'), turn('second'), turn('done'),
+        *ONE_BY_ONE,
         line('', '它伸出爪子尖，学小时候那样，一串一串地翻。'),
         line('cook', '……这串能吃。'), emote('partner', 'heart'), prop('grill', 'lit')),
-    short=(*SIDEWAYS, prop('grill', 'raw'), turn('first'), turn('second'), turn('done'),
+    short=(*ONE_BY_ONE,
            line('cook', '外焦，里嫩。火候回来了。'), emote('partner', 'heart'), prop('grill', 'lit')),
     note='轻轻哈了一口气，全没了。后来它伸出爪子尖，又一串一串地翻。',
     stays={'grill': 'lit'}, gift=(('skewer', 1),),
