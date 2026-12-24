@@ -379,7 +379,8 @@ class Eggs(EggHints, EggCast):
         """Entry 'eggs' of the trip part of the view."""
         out = dict(found=[[name, take, row['form'], row['shiny'], row['day']]
                           for name, takes in self.egg_log.items() if name in eggs.TABLE
-                          for take, row in takes.items() if take in eggs.TABLE[name].takes])
+                          for take, row in takes.items()
+                          if take in eggs.TABLE[name].takes and row['form'] in eggs.FORMS])
         s = self.egg_scene if self.egg_scene and self.egg_scene['egg'].z == z else None
         here = [egg for egg in eggs.TABLE.values() if egg.z == z]
         if not here:
@@ -456,11 +457,11 @@ class Eggs(EggHints, EggCast):
         return dict(seen=self.egg_log, props=self.egg_props, days=self.egg_days)
 
     def load_eggs(self, value):
-        """Entries this version does not know are kept for the version that does; damaged ones are
-        dropped."""
+        """Entries this version does not know, also partners it cannot draw, are kept: they still
+        count, and a later version shows them. Damaged ones are dropped."""
         value = value if isinstance(value, dict) else {}
         table = lambda key: value[key].items() if isinstance(value.get(key), dict) else ()
-        good = lambda row: (isinstance(row, dict) and row.get('form') in eggs.FORMS
+        good = lambda row: (isinstance(row, dict) and isinstance(row.get('form'), str)
                             and type(row.get('day')) is int)
         for name, takes in table('seen'):
             rows = {take: dict(form=row['form'], shiny=bool(row.get('shiny')), day=row['day'])
