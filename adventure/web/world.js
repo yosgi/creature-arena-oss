@@ -777,7 +777,15 @@ export function drawView(c,s,me,w,h,t,cam) {
       const busy=s.scene.rest?.[i]?.[2]==='work' || s.scene.play?.some(q=>(q.home?.length || q.door && q.ago<ANSWERED) && Math.hypot(q.x*24+12-a,q.y*24+12-b)<64)
       if(act && !busy && (i===me || !half && labels.sees(a,b)))hints[i]={text:act,x:a,y:b,up,tag:!!tag,color:tag==='2P'?'#9beaff':'#ffe58a'}
       const pick=(co && co!==couch ? co.focus?.[i] : i===me ? hooks.focus() : couch?.focus?.[i])?.pick, at=pick?.id?.play && pick.at
-      if(hints[i] && pick)hints[i].id=pick.id
+      if(hints[i] && pick) {
+        // Two who fish side by side do the same thing, whatever cells they face. Over water and under a
+        // door the hint goes below the feet: it would lie on the front of the house otherwise.
+        const fishing=pick.kind==='fish'
+        hints[i].id=fishing?'fish':pick.id
+        const door=pick.kind==='door' && !indoor && pick.at[1]*24+12<=b && pick.at.map(n=>n*24+12)
+        hints[i].below=fishing ? pick.at[1]*24+12>b+4 : !!door
+        if(door)labels.keepFree([door[0]-44,door[1]-50,door[0]+44,door[1]+8])
+      }
       if(R.room && Number.isInteger(pick?.id?.prop))rooms.about(R.room,pick.id.prop).forEach(labels.talkedAbout)
       if(at)labels.keepFree(detail.usedThing(index.regionIds?.[region],pick.id.play,look(region),at[0]*24+12,at[1]*24+21)?.free)
       if(!chair && !aboard && !p.ride)behind.push([a,b,me+':'+i])
@@ -792,7 +800,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         const [start,,end]=rides[i], facing=end>start?6:2
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
-      }else if(chair) detail.seated(art,c,chair,(u,v,face,step=null)=>hero((['jump','stomp','work'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,step,1),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
+      }else if(chair) detail.seated(art,c,chair,(u,v,face,step=null,hands=null,low=null)=>hero((['jump','stomp'].includes(chair.pose)||chair.walk?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,step,1,hands,low),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
       else if(!p.moving && tide.drawTrainer(art,c,i,art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,t));
       else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
