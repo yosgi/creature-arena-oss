@@ -70,6 +70,7 @@
 [data-slot=primary] > i { grid-area:icon }
 [data-slot=primary] > span { grid-area:verb }
 [data-slot=primary] > small { grid-area:detail; font-size:12px; font-weight:700; color:#6b4317; max-width:9.5em; overflow:hidden; text-overflow:ellipsis }
+html:lang(en) [data-slot=primary] > small { max-width:13em } /* the whole name of a person, which is longer in English */
 [data-slot=primary]:has(> small) > span { align-self:end }
 .catchControls .actionGrid [data-slot=primary]:not(:has(> small)) { grid-template-areas:"icon verb" }
 [data-slot=chip] > small { display:none }

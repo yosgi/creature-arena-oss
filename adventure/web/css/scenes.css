@@ -71,6 +71,7 @@ html[data-couch="2"]:not([data-gamepad]) { --key-a:'K'; --key-b:'L' }
 }
 .epText strong span { display:inline-block; transform:translateY(var(--lift)) rotate(var(--tilt)); animation:epChar .3s cubic-bezier(.2,1.6,.4,1) both }
 .epText strong:has(.epWord) { flex-wrap:wrap; column-gap:.28em; white-space:normal }
+.epText strong:has(.epWord) { -webkit-text-stroke-width:.09em; letter-spacing:.03em } /* Latin letters stand closer: a wide edge would lie on the letter before */
 .epText strong .epWord { white-space:nowrap; animation:none }
 .epText p { margin:0; font:600 calc(17px*var(--ep))/1.45 'Yuanti SC','PingFang SC',system-ui,sans-serif; animation:epFade .4s .55s both }
 #episodeCard.out .epPaper { animation:epOut .3s ease-in both }
