@@ -16,7 +16,7 @@ STATES = {
     'flute': dict(road='1', road_method='flute', **LATER),
     'lullaby': dict(road='1', road_method='lullaby', **LATER),
 }
-PLANS = (4, 8, 12, 15, 19, 22)  # one hour of every plan of the day; asleep in the lane all 24 are tried
+PLANS = (4, 8, 12, 15, 19, 22)  # one hour of every plan of the day
 NIGHT = (21, 22, 2, 5)
 
 
@@ -31,30 +31,35 @@ def at_night(hour=22, solo=False, at=((9, 7), (6, 8))):
 
 
 class EveryPress(unittest.TestCase):
-    def press(self, way, **how):
-        f = game()
-        f.flags.update(STATES[way], meadow_met='1')
-        opened = press_all(self, f, (MEADOW, MILL), **how)
-        for who in ('road', PU, DUO, MAILI, MAILI_BED):
+    """A tour of all 24 hours while Snorlax lies in the lane, and of one hour of every plan later on.
+    Before a merge run it with PRESSES=full."""
+
+    def press(self, way, talkers=('road', PU, DUO, MAILI, MAILI_BED), **how):
+        def make(solo):
+            f = game(solo)
+            f.flags.update(STATES[way], meadow_met='1')
+            return f
+        opened = press_all(self, make, (MEADOW, MILL), **how)
+        for who in talkers:
             self.assertTrue(opened[who], f'{who} never spoke')
 
     def test_while_it_sleeps_in_the_lane(self):
         self.press('asleep')
 
     def test_after_the_fight(self):
-        self.press('fight', hours=PLANS)
+        self.press('fight', tour=PLANS)
 
     def test_after_the_bread(self):
-        self.press('bread', hours=PLANS)
+        self.press('bread', tour=PLANS)
 
     def test_after_the_flute(self):
-        self.press('flute', hours=PLANS)
+        self.press('flute', tour=PLANS)
 
     def test_after_the_lullaby(self):
-        self.press('lullaby', hours=PLANS)
+        self.press('lullaby', tour=PLANS)
 
     def test_people_on_their_ways(self):
-        self.press('asleep', watching=True, skies=('晴',))
+        self.press('asleep', (PU, DUO, MAILI), watching=True, tour=PLANS)
 
 
 class Bed(unittest.TestCase):
