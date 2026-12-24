@@ -32,8 +32,8 @@ msgid "线一松，它就自己爬上去了。手里轻轻的，像牵着一小�
 msgstr "Let out some string and it climbs all by itself. It tugs ever so lightly, like holding a little piece of wind."
 
 #: server/world/maps/windmill_meadow.py
-msgid "风筝看不见了，线还在手里一跳一跳的。"
-msgstr "You can't see the kite any more, but the string is still hopping in your hand."
+msgid "风筝还在天上，黑黑的一小块，挡住一颗星星，又放出来。"
+msgstr "The kite is still up there, a small dark patch. It hides a star, then lets it go again."
 
 #: server/world/maps/windmill_meadow.py
 msgid "风筝淋湿了，飞得慢吞吞的，还是不肯下来。"
@@ -182,6 +182,58 @@ msgstr "Number eight! The whole row starts whirring."
 #: server/world/maps/windmill_meadow.py
 msgid "路边插满啦。跑过去试试，它们会一只接一只地转。"
 msgstr "The roadside is full. Try running past: they spin one after the other."
+
+#: server/world/maps/windmill_meadow.py
+msgid "闻一闻"
+msgstr "Smell it"
+
+#: server/world/maps/windmill_meadow.py
+msgid "蜂蜜车"
+msgstr "Honey cart"
+
+#: server/world/maps/windmill_meadow.py
+msgid "一排排小罐子，太阳一照，整辆车都是金黄色的。"
+msgstr "Rows and rows of little jars. When the sun hits them, the whole cart turns golden."
+
+#: server/world/maps/windmill_meadow.py
+msgid "灯还亮着。小罐子一闪一闪，像装着萤火虫。"
+msgstr "The lamp is still on. The little jars twinkle as if they had fireflies inside."
+
+#: server/world/maps/windmill_meadow.py
+msgid "雨点敲着绿车顶，咚咚咚。罐子在里面轻轻地碰杯。"
+msgstr "Rain drums on the green roof, tap tap tap. Inside, the jars are softly clinking glasses."
+
+#: server/world/maps/windmill_meadow.py
+msgid "绿稻草人"
+msgstr "Green scarecrow"
+
+#: server/world/maps/windmill_meadow.py
+msgid "它的手套里塞满了草，一握就沙沙响，像在说「你好你好」。"
+msgstr "Its glove is stuffed with straw. It rustles when you shake it, as if to say “Hello, hello.”"
+
+#: server/world/maps/windmill_meadow.py
+msgid "月亮底下，它站得比白天还直。"
+msgstr "In the moonlight it stands even straighter than by day."
+
+#: server/world/maps/windmill_meadow.py
+msgid "帽檐滴滴答答地漏水。它一声不吭，还在替南瓜站岗。"
+msgstr "Water drips from the brim of its hat. It doesn’t say a word and keeps guarding the pumpkins."
+
+#: server/world/maps/windmill_meadow.py
+msgid "旧风车"
+msgstr "Old windmill"
+
+#: server/world/maps/windmill_meadow.py
+msgid "帆布破了两个洞，风从洞里钻过去。它吱呀一声，像是答应了。"
+msgstr "The wind slips through two holes in the canvas. It creaks, as if to answer."
+
+#: server/world/maps/windmill_meadow.py
+msgid "门缝里亮着两只小眼睛，眨了一下，又没了。"
+msgstr "Two small eyes shine through the crack of the door, blink once, and are gone."
+
+#: server/world/maps/windmill_meadow.py
+msgid "雨顺着帆往下淌。它要是还能转，准能甩出一圈水花。"
+msgstr "Rain runs down the sails. If it could still turn, it would fling a ring of water all around."
 
 #: server/world/maps/windmill_meadow.py
 msgid "捆麦子"

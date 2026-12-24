@@ -518,9 +518,9 @@ msgstr "Candyfloss"
 msgid "大望远镜"
 msgstr "Big Telescope"
 
-#: server/stories/homes_data.py server/world/maps/rocky_shore.py server/world/maps/starfall_lake.py
+#: server/stories/homes_data.py server/world/maps/rocky_shore.py server/world/maps/starfall_lake.py server/world/maps/windmill_meadow.py
 msgid "看一看"
-msgstr "Look"
+msgstr "Take a look"
 
 #: server/stories/homes_data.py server/world/furniture.py server/world/rooms/tide_town.py
 msgid "渔网"
@@ -601,6 +601,10 @@ msgstr "Flower shop"
 #: server/stories/maple_town.py web/field/mate.js
 msgid "收下"
 msgstr "Accept it"
+
+#: server/stories/meadow.py server/world/maps/windmill_meadow.py
+msgid "握握手"
+msgstr "Shake hands"
 
 #: server/stories/meadow.py server/stories/tide.py
 msgid "面粉可不等人！"

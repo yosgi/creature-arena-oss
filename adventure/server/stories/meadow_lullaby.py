@@ -87,7 +87,8 @@ def ready(f):
 EGGS = (Egg(
     'lullaby', '摇篮曲', 'windmill_meadow', at=(53, 24), place='road',
     who=SINGERS, when=ready, verb='唱首歌', grows=False, hush=SINGING,
-    local=('小穗', '哈——欠——。谁要是会唱歌就好了，我都两天没睡了。'), local_at=(48, 24),
+    local=('小穗', '哈——欠——。谁要是会唱歌就好了，我都两天没睡了。', '我数到第九百个呼噜了。它都不累的吗？',
+           '我给它唱过一段。它翻了个身，鸟全跑了。', '要是来只嗓子好的宝可梦……哈——欠——。'), local_at=(48, 24),
     cast={'xiaosui': Cast(look=18, at=(48, 22))},
     takes={
         'small': take('宝宝丁唱到第二句，全场都睡着了。它给每人画了三根胡须。', '啦……啦啦……', '……哼！'),

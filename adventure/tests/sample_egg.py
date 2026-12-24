@@ -8,7 +8,8 @@ SAMPLE = Egg(
     who=eggs.family('charmander', 'small', 'small', 'big'),
     label=lambda f: '营火' if f.egg_seen('sample_fire') else '灭了的营火', verb='借个火',
     local=('看火的人', '谁能借个火？'), local_at=(32, 25),
-    other=(('旁白', '炭还是黑的。风一吹，灰就飞起来。'),),
+    other=lambda f, i: (('旁白', '火烧得正好。手伸过去，一会儿就暖了。' if f.egg_seen('sample_fire')
+                         else '炭还是黑的。风一吹，灰就飞起来。'),),
     cast={'keeper': Cast(look=3, outfit='baker', at=(32, 25), face='west'),
           'dog': Cast(form='growlithe', at=(28, 25), face='east', bond='sample_dog')},
     props={'fire': (30, 25)},

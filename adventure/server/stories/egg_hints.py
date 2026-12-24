@@ -12,7 +12,8 @@ from world.regions import TILE, center
 
 HEAR = 5*TILE  # how near the murmur of a local is heard
 WATCH = 9*TILE  # who is nearer than this to an actor watches the scene
-MURMUR = (5, 45)  # seconds it stays, and before it comes back
+MURMUR = (5, 45)  # seconds it stays, and before it comes back: longer each time, up to
+PATIENT = 4  # times as long. It is a hint; who has heard it a few times wants to hear the birds
 
 
 def egg_playing(f):
@@ -165,14 +166,15 @@ class EggHints:
             return
         self.egg_murmur = None
         for egg in near:
+            said, times = self.egg_murmured.get(egg.id, (-999, 0))
             if (not egg.local or self.egg_seen(egg.id)
-                or self.now-self.egg_murmured.get(egg.id, -99) < sum(MURMUR)):
+                or self.now-said < MURMUR[0]+MURMUR[1]*min(times, PATIENT)):
                 continue
             at = self.egg_speaker(egg)
             if (at and any(p['region'] == egg.z and dist(p['pos'], at) <= HEAR and self.egg_free(i)
                     and not (self.solo and i) and self.egg_here(egg, i, i)
                     for i, p in enumerate(self.players))
                 and nobody(egg)):
-                self.egg_murmured[egg.id] = self.now
-                self.egg_murmur = (egg, self.now+MURMUR[0])
+                self.egg_murmured[egg.id] = (self.now, times+1)
+                self.egg_murmur = (egg, self.now+MURMUR[0], egg.local[1+times % (len(egg.local)-1)])
                 return

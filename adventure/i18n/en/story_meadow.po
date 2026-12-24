@@ -32,6 +32,10 @@ msgid "推推看"
 msgstr "Push it"
 
 #: server/stories/meadow.py
+msgid "大手掌"
+msgstr "Big paw"
+
+#: server/stories/meadow.py
 msgid "软软的肚子"
 msgstr "Soft belly"
 
@@ -388,8 +392,8 @@ msgid "面粉还在路口！我躺下也睡不着，一闭眼全是呼噜声。"
 msgstr "The flour’s still out there! I can’t sleep. I close my eyes and hear snoring."
 
 #: server/stories/meadow_data.py
-msgid "面粉盖好了，我没盖。没事，我不怕湿，它怕！"
-msgstr "The flour’s covered, I’m not. That’s fine, I can get wet. It can’t!"
+msgid "面粉盖好了，我也打着伞。其实伞也是给它打的！"
+msgstr "The flour’s covered, and I’ve got my umbrella. Actually, the umbrella’s for the flour, too!"
 
 #: server/stories/meadow_data.py
 msgid "蒲爷爷的笛子？他一吹那个，连毽子草都停下来听！"
@@ -591,6 +595,18 @@ msgid "……呼……好吃……"
 msgstr "...zzz... yummy..."
 
 #: server/stories/meadow_data.py
+msgid "……唔……手，暖的……"
+msgstr "...Mm... warm... hand..."
+
+#: server/stories/meadow_data.py
+msgid "……不给……这块是我的……"
+msgstr "...No... this piece is mine..."
+
+#: server/stories/meadow_data.py
+msgid "……握紧点……要起风了……"
+msgstr "...Hold tight... wind’s coming..."
+
+#: server/stories/meadow_data.py
 msgid "动了动了！……它怎么又翻回来了！"
 msgstr "It moved, it moved! ...Why is it rolling back?!"
 
@@ -754,13 +770,13 @@ msgstr "Thank you, I’m..."
 
 #. said by 阿垛
 #: server/stories/meadow_folk.py
-msgid "坐刀上了。"
-msgstr "That’s my sickle."
+msgid "有刀。"
+msgstr "Sickle."
 
 #. said by 旁白
 #: server/stories/meadow_folk.py
-msgid "你一下子弹了起来。她把镰刀往边上挪了挪。"
-msgstr "You shoot up again. She moves the sickle a little to the side."
+msgid "你刚要往下坐，低头一看，身边果然横着一把镰刀。"
+msgstr "You’re about to sit down when you look, and sure enough, there’s a sickle lying right there."
 
 #. said by 旁白
 #: server/stories/meadow_folk.py
@@ -1407,10 +1423,21 @@ msgstr "{b} fell asleep too."
 msgid "卡比兽醒了。"
 msgstr "Snorlax woke up."
 
-#. said by 小穗
 #: server/stories/meadow_lullaby.py
 msgid "哈——欠——。谁要是会唱歌就好了，我都两天没睡了。"
 msgstr "Yaaawn. If only somebody could sing. I haven’t slept for two days."
+
+#: server/stories/meadow_lullaby.py
+msgid "我数到第九百个呼噜了。它都不累的吗？"
+msgstr "I’m up to snore number nine hundred. Doesn’t it ever get tired?"
+
+#: server/stories/meadow_lullaby.py
+msgid "我给它唱过一段。它翻了个身，鸟全跑了。"
+msgstr "I tried singing to it. It rolled over, and all the birds left."
+
+#: server/stories/meadow_lullaby.py
+msgid "要是来只嗓子好的宝可梦……哈——欠——。"
+msgstr "If only a Pokémon with a nice voice came by... *yawn*"
 
 #: server/stories/meadow_lullaby.py
 msgid "宝宝丁唱到第二句，全场都睡着了。它给每人画了三根胡须。"

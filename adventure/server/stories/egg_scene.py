@@ -45,8 +45,8 @@ class Eggs(EggHints, EggCast):
         self.egg_serial = SystemRandom().randrange(1 << 20)
         self.egg_hint = [None, None]  # egg the leading partner of each trainer looks at
         self.egg_ball = [None, None]  # (egg, slot) of a partner who would like to come out
-        self.egg_murmur = None  # (egg, until)
-        self.egg_murmured = {}
+        self.egg_murmur = None  # (egg, until, sentence)
+        self.egg_murmured = {}  # egg -> (when, how often)
         self.egg_look = 0
         self.egg_faults = set()  # (egg, function) already in the log
         self.egg_walk = [None, None]  # egg this trainer walks to
@@ -448,7 +448,7 @@ class Eggs(EggHints, EggCast):
         if self.egg_murmur and self.egg_murmur[0].z == z and self.egg_free(i) and (
                 at := self.egg_speaker(self.egg_murmur[0])):
             egg = self.egg_murmur[0]
-            out['murmur'] = [*at, egg.local[1], egg.id]
+            out['murmur'] = [*at, self.egg_murmur[2], egg.id]
         if s:
             with self.egg_guard(s['egg']):
                 out['scene'] = self.egg_picture(s)

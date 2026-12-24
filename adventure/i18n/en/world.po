@@ -91,7 +91,7 @@ msgstr "Long table"
 msgid "面粉里留着一个歪歪的小掌印。"
 msgstr "There's a crooked little handprint in the flour."
 
-#: server/world/furniture.py server/world/rooms/tide_town.py server/world/zones.py
+#: server/world/furniture.py server/world/rooms/tide_town.py server/world/rooms/windmill_meadow.py server/world/zones.py
 msgid "楼梯"
 msgstr "Stairs"
 
@@ -1761,6 +1761,10 @@ msgstr "The hanger of the smallest one says “for partners”."
 #: server/world/rooms/tide_town.py
 msgid "一摞相框，每一格都空着，等人住进去。"
 msgstr "A pile of frames, all empty, waiting for somebody to move in."
+
+#: server/world/rooms/windmill_meadow.py
+msgid "台阶上全是面粉脚印，只有上去的，没有下来的。……哦，扶手擦得可亮了。"
+msgstr "The steps are covered in floury footprints, all going up and none coming down. ...Oh, the banister is polished to a shine."
 
 #: server/world/seas.py
 msgid "漂流瓶里卷着一张画：两个小人坐在一只大大的伙伴背上。背面写着「等我们长大，也要这样出海」。"
