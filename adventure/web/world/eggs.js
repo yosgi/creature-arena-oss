@@ -41,6 +41,9 @@ function during(key, on, t) {
   return 0
 }
 
+// While it holds something it stays in the second picture of its sheet, in which Charizard reaches out.
+const holding = a => a.pose?.[0] === 'hold' && !a.walk
+
 // ---- Movement, once per frame ----
 const cast = new Map()  // people of the scene who are nobody's follower: name -> { pos, phase, id }
 const glide = ([a, b], [x, y], dt) => {
@@ -52,7 +55,7 @@ const glide = ([a, b], [x, y], dt) => {
 export function lead(old, act, owner, dt) {
   const from = old?.pos || act.at, pos = glide(from, act.at, dt), moved = Math.hypot(pos[0] - from[0], pos[1] - from[1])
   return { pos, anchor: [...owner], trail: [[...owner]], length: Math.hypot(pos[0] - owner[0], pos[1] - owner[1]), face: act.face, moving: !!act.walk,
-    motionTime: act.walk ? .22 : 0, headingAt: pos, walkPhase: (old?.walkPhase || 0) + Math.min(moved, 9) / 90, idlePhase: (old?.idlePhase || 0) + (act.walk ? 0 : dt * .5) }
+    motionTime: act.walk ? .22 : 0, headingAt: pos, walkPhase: (old?.walkPhase || 0) + Math.min(moved, 9) / 90, idlePhase: holding(act) ? .2 : (old?.idlePhase || 0) + (act.walk ? 0 : dt * .5) }
 }
 // A partner whose trainer stands still steps out beside them, on the side of what it noticed, and
 // looks there. rows: the map; friend: where the other trainer is, or null.
@@ -101,6 +104,7 @@ export function stand(c, a, x, y, t, asleep = false) {
     else if (kind === 'lean') { const k = [0, .7, 1, .7, 0, -.7, -1, -.7][a.face] || 0; turn = k * .2 * fade; dx += k * 3 * fade; if (!k) { sy = 1 - .08 * fade; dy += (a.face === 4 ? -3 : 2) * fade } }
     else if (kind === 'sleep') { const b = asleep ? 0 : 1; sy = 1 - b * (.24 * fade - Math.sin(p * 2.2) * .025); sx = 1 + b * .1 * fade }
     else if (kind === 'sit') { sy = 1 - .14 * fade; sx = 1 + .06 * fade }
+    else if (kind === 'hold') dy -= Math.max(0, Math.sin(p * 7))
     else if (kind === 'puff') { const k = Math.sin(clamp(p / .5, 0, 1) * Math.PI / 2) * fade; sx = 1 + .16 * k; sy = 1 + .12 * k + Math.sin(p * 20) * .015 }
   }
   c.translate(x + dx, y + dy)
@@ -132,7 +136,7 @@ export function objects(E, s) {
     if (near(x, y)) out.push([y, () => {
       c.save()
       const anim = stand(c, a, x, y, t, !!art.imgs[ids[a.form] + 'Sleep']), face = faceOf(a, t)
-      if (a.form) art.sprite(ids[a.form], x, y, face, art.imgs[ids[a.form] + anim] ? anim : 'Idle', scaleOf(art, ids[a.form], a), now?.phase || 0, !!a.shiny, true)
+      if (a.form) art.sprite(ids[a.form], x, y, face, art.imgs[ids[a.form] + anim] ? anim : 'Idle', scaleOf(art, ids[a.form], a), holding(a) ? .2 : now?.phase || 0, !!a.shiny, true)
       else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : a.look, x, y, face, a.walk ? t * 8 : null, a.place ? personScale(a.place[0]) : .95)
       c.restore()
     }])
