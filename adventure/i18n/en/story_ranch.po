@@ -285,10 +285,6 @@ msgstr "That little parasol isn’t mine. The sun was fierce that day. No idea w
 msgid "……那两个人里，有一个好像怕它晒着。"
 msgstr "…One of those two was worried it would get sunburnt, I think."
 
-#: server/stories/ranch.py
-msgid "小卷翻了个身，把半张脸埋进草里。"
-msgstr "Curly rolls over and buries half its face in the grass."
-
 #. said by 阿牧
 #: server/stories/ranch.py
 msgid "梳好的毛，一觉又睡乱了。没事，明天接着梳。"
@@ -303,6 +299,30 @@ msgstr "Shh. It’s chewing grass in its sleep. Listen."
 #: server/stories/ranch.py
 msgid "叫别的都不醒，叫吃草就醒。随我。"
 msgstr "Won’t wake for anything but food. Takes after me."
+
+#. said by 阿牧
+#: server/stories/ranch.py
+msgid "下着雨也睡得着。幸好有这把伞，也不知道该谢谁。"
+msgstr "Sleeps right through the rain. Lucky it has this parasol. I wish I knew who to thank."
+
+#. said by 阿牧
+#: server/stories/ranch.py
+msgid "别的都自己走回家。它要人抱。……不重，就是毛多。"
+msgstr "The others walk home by themselves. This one wants carrying. …Not heavy. Just a lot of wool."
+
+#. said by 阿牧
+#: server/stories/ranch.py
+msgid "铃铛里塞了棉花，它们睡得可沉了。你们也早点睡。"
+msgstr "There’s cotton in the bells, so they’re sound asleep. You two get some rest as well."
+
+#. said by 阿牧
+#: server/stories/ranch.py
+msgid "它现在去哪儿都拖着那条毯子。棉婆婆看见了，笑得直揉眼睛。"
+msgstr "It drags that blanket everywhere now. Granny Woolly laughed till she had to wipe her eyes."
+
+#: server/stories/ranch.py
+msgid "小卷翻了个身，把半张脸埋进草里。"
+msgstr "Curly rolls over and buries half its face in the grass."
 
 #: server/stories/ranch.py
 msgid "拆穿了假牧羊人，小卷回到阿牧身边。"
@@ -661,7 +681,10 @@ msgstr "That's two tufts. One more to go."
 msgid "羊爱往哪儿蹭，毛就掉在哪儿。西北的树篱、北边的旧木桩、南边的草窝，都去瞧瞧。"
 msgstr "Wherever sheep like to rub, that's where they leave their wool. Try the hedge in the north-west, the old post in the north and the grass nest in the south."
 
-#. said by 棉婆婆
+#: server/stories/ranch_life.py
+msgid "哎呀，淋着了没有？羊毛堆里钻一钻，比什么毛巾都管用。"
+msgstr "Oh dear, did you get wet? Burrow into the wool for a bit. Better than any towel."
+
 #: server/stories/ranch_life.py
 msgid "哎呀，手这么凉！快进来，把门带上，别让风把毛吹跑了。"
 msgstr "Goodness, your hands are freezing! Come in, come in, and shut the door, or the wind will have my wool."
@@ -705,6 +728,26 @@ msgstr "That's Sugar's bell cord! Why didn't I think of that?"
 #: server/stories/ranch_life.py
 msgid "话它听不懂，味道它认得。快拿去给大麦闻闻。"
 msgstr "Words he doesn't understand, but he'll know that smell. Quick, let Barley have a sniff."
+
+#. said by 老杜
+#: server/stories/ranch_life.py
+msgid "这么大的雨，它还坐在路口数羊？……数得完才怪，白糖在草药房养腿呢，回不来的。"
+msgstr "Rain like this, and he’s still counting sheep at the crossing? …He’ll never finish. Sugar’s at the herbalist’s with her bad legs. She’s not coming home."
+
+#. said by 老杜
+#: server/stories/ranch_life.py
+msgid "伞是我插在它边上的。你们可别说是我。"
+msgstr "I put that umbrella next to him. Don’t you go saying it was me."
+
+#. said by B
+#: server/stories/ranch_life.py
+msgid "它好像知道。"
+msgstr "I think he knows."
+
+#. said by 老杜
+#: server/stories/ranch_life.py
+msgid "……去去去。你们要是路过草药房，替我看看那只老羊。"
+msgstr "…Off with you. And if you pass the herbalist’s, look in on that old sheep for me."
 
 #. said by 老杜
 #: server/stories/ranch_life.py
@@ -759,6 +802,20 @@ msgid "把铃绳给它闻闻"
 msgstr "Let him sniff the bell cord"
 
 #: server/stories/ranch_life.py
+msgid "下着雨，不知道谁在路口插了把伞。老卡蒂狗坐在伞底下，点一下头，又点一下。"
+msgstr "It is raining, and somebody has put up an umbrella at the crossing. The old Growlithe sits under it and nods, and nods again."
+
+#. said by 旁白
+#: server/stories/ranch_life.py
+msgid "点到第十一下，它停住了，伸出头去朝路上望了望，鼻子湿了，又缩回来。"
+msgstr "At the eleventh nod he stops, puts his head out to look down the road, gets a wet nose and pulls it in again."
+
+#. said by B
+#: server/stories/ranch_life.py
+msgid "它在数羊。还差一只没回来。"
+msgstr "He's counting the sheep. There's one that hasn't come back."
+
+#: server/stories/ranch_life.py
 msgid "一只老卡蒂狗坐在路口，看着羊群往回走。每过去一只，它就点一下头。"
 msgstr "An old Growlithe sits at the crossroads, watching the flock come home. Each time a sheep goes by, he gives a nod."
 
@@ -774,11 +831,6 @@ msgstr "The sheep are asleep in the fold. The old Growlithe still sits at the cr
 #: server/stories/ranch_life.py
 msgid "点到第十一下，它停住了，站起来朝路上望了望，又坐下。"
 msgstr "After the eleventh nod he stops, stands up and looks down the road. Then he sits down again."
-
-#. said by B
-#: server/stories/ranch_life.py
-msgid "它在数羊。还差一只没回来。"
-msgstr "He's counting the sheep. There's one that hasn't come back."
 
 #. said by 旁白
 #: server/stories/ranch_life.py
@@ -848,7 +900,10 @@ msgstr "Bean had a second helping today. Says it's to grow faster and climb the 
 msgid "信送出去了？谢谢你们。这孩子一晚上跑出去看了三回天。"
 msgstr "You sent the letter? Thank you, both of you. That child ran out three times last night to look at the sky."
 
-#. said by 团嫂
+#: server/stories/ranch_life.py
+msgid "鞋底蹭一蹭再进来。……算了算了，先进来，喝口热牛奶。"
+msgstr "Wipe your shoes before you… oh, never mind. Come in and have some hot milk first."
+
 #: server/stories/ranch_life.py
 msgid "小心脚下，刚拖过地。奶酪还要再放两个月，现在只有热牛奶。"
 msgstr "Mind your step, I've just mopped. The cheese needs another two months, so for now there's only hot milk."
@@ -935,6 +990,24 @@ msgstr "Add more string and fly it really high"
 #: server/stories/ranch_life.py
 msgid "把信交给灯塔的乔叔"
 msgstr "Take the letter to Uncle Joe at the lighthouse"
+
+#: server/stories/ranch_life.py
+msgid "下雨了！我的风筝要淋湿啦！它是蓝色的，你们看见没有？"
+msgstr "It’s raining! My kite’s getting wet! It’s a blue one, have you seen it?"
+
+#: server/stories/ranch_life.py
+msgid "尾巴上绑着给爸爸的信。昨天线「啪」地断了，它往那边飞走了。"
+msgstr "There’s a letter for Dad on its tail. The string went snap yesterday and it flew off that way."
+
+#. said by B
+#: server/stories/ranch_life.py
+msgid "东南边有几棵树，树底下淋不着。我们去看看。"
+msgstr "There are some trees to the southeast. It’d be dry under those. We’ll go and look."
+
+#. said by 小豆
+#: server/stories/ranch_life.py
+msgid "那我在这儿给它打着伞！"
+msgstr "Then I’ll keep the umbrella up for it here!"
 
 #: server/stories/ranch_life.py
 msgid "小豆披着毯子，提着一盏小灯，还仰着头。"
@@ -1126,3 +1199,79 @@ msgstr "The cups are on the shelf. Not the smallest one, mind."
 #: server/stories/ranch_life.py
 msgid "谢谢我们帮小豆寄信，锅里总给我们留着热牛奶。"
 msgstr "Thanked us for sending Bean's letter, and always keeps hot milk in the pot for us."
+
+#: server/stories/ranch_lines.py
+msgid "下雨天它们挤成一团，谁是谁都分不清。反正都湿。"
+msgstr "When it rains they squeeze into one big heap. No telling who’s who. All wet, anyway."
+
+#: server/stories/ranch_lines.py
+msgid "铃铛一沾水就哑了。我听脚步，也认得出是哪一只。"
+msgstr "Bells go dull in the wet. I know each of them by their steps."
+
+#: server/stories/ranch_lines.py
+msgid "大麦搬去草药房后头了。傍晚我替它数，数到十一，总想再找一只。"
+msgstr "Barley lives behind the herbalist’s now. I do his evening count. I get to eleven and still look for one more."
+
+#: server/stories/ranch_lines.py
+msgid "羊不用我数。大麦在路口点着头呢，它比我准。"
+msgstr "I don’t need to count them. Barley’s nodding away at the crossing. He’s better at it."
+
+#: server/stories/ranch_lines.py
+msgid "小声点。最边上那只耳朵灵，它一醒，全醒。"
+msgstr "Quietly. The one at the end has sharp ears. If she wakes, they all wake."
+
+#: server/stories/ranch_lines.py
+msgid "刚梳完一只，还有十只排着队。都装没看见我。"
+msgstr "One combed, ten to go. All pretending they can’t see me."
+
+#: server/stories/ranch_lines.py
+msgid "铃野昨天又说起你们。她平时只记得住马的名字。"
+msgstr "Bellamy was talking about you two again yesterday. Usually she only remembers horses."
+
+#: server/stories/ranch_lines.py
+msgid "下雨天，腿疼的都来了。羊一只，老杜一个。他还不承认。"
+msgstr "Rain brings in the sore legs. One sheep, one Duke. He won’t admit his."
+
+#: server/stories/ranch_lines.py
+msgid "老杜端来两只碗，搁下就走。走得可比来的时候慢。"
+msgstr "Duke sets down two bowls and leaves. Rather more slowly than he came."
+
+#: server/stories/ranch_lines.py
+msgid "老杜每天傍晚来看白糖，说是路过。草药房后头，哪有路。"
+msgstr "Duke looks in on Sugar every evening. Just passing, he says. There’s no path behind my shop."
+
+#: server/stories/ranch_lines.py
+msgid "柜台上的别乱闻。上回有人闻完，打了一夜喷嚏。"
+msgstr "Don’t go sniffing what’s on the counter. The last one who did sneezed all night."
+
+#: server/stories/ranch_lines.py
+msgid "白糖的药一天换三回。早上，中午，还有它不肯的时候。"
+msgstr "Sugar’s dressing gets changed three times a day. Morning, noon, and whenever she refuses."
+
+#: server/stories/ranch_lines.py
+msgid "有人说我卖八十金币的药？真卖得出去，我这屋顶早就不漏了。"
+msgstr "Somebody said I sell medicine for eighty coins? If I did, this roof wouldn’t leak."
+
+#: server/stories/ranch_lines.py
+msgid "那条毯子，白糖踩了三圈才肯躺下。现在谁碰一下，它跟谁急。"
+msgstr "Sugar trod three circles on that blanket before she lay down. Now nobody else may touch it."
+
+#: server/stories/ranch_lines.py
+msgid "下雨的时候薄荷最香！不是说我，是窗台上那盆。"
+msgstr "Mint smells best in the rain! Not me. The pot on the windowsill."
+
+#: server/stories/ranch_lines.py
+msgid "青禾姐快回来了。快帮我闻闻，哪一瓶放错了？"
+msgstr "Olive’s nearly back. Quick, have a sniff. Which jar is in the wrong place?"
+
+#: server/stories/ranch_lines.py
+msgid "我闻得出你们从哪儿来。草，奶酪……咦，你踩到什么了？"
+msgstr "I can smell where you’ve been. Grass, cheese… oh. What did you step in?"
+
+#: server/stories/ranch_lines.py
+msgid "大麦搬来以后，屋里全是狗味。……我喜欢。"
+msgstr "Since Barley moved in, the whole shop smells of dog. …I like it."
+
+#: server/stories/ranch_lines.py
+msgid "东边吹来的风里，有个我不认识的味道。不好闻。"
+msgstr "There’s a smell on the east wind that I don’t know. It isn’t nice."

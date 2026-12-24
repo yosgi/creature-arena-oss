@@ -8,6 +8,7 @@ import { passing } from './maps/ranch_flock.js'
 const { sin, cos, abs, floor, min, max, hypot, PI } = Math
 const TILE = 24, INK = '#352536', SKIN = '#f0c3a0'
 const OWN = new Set(['ranch_fraud', 'ranch_sheep', 'farm_dog', 'farm_ewe', 'farm_kid', 'farm_kite', 'farm_weaver', 'farm_shepherd', 'farm_dairy'])
+const STEPS = new Set(['ranch_fraud', 'farm_dog', 'farm_kid', 'farm_weaver', 'farm_shepherd', 'farm_dairy'])
 export const owns = id => OWN.has(id)
 const at = (x, y) => [x * TILE + 12, y * TILE + 12]
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v))
@@ -110,12 +111,12 @@ const fit = (art, key, size, anim = 'Idle') => {
   const b = art.imgs[key + anim]?.bounds
   return b ? min(2, size / max(b.width, b.height)) : 1
 }
-function parasol({ line, oval, rect }, u, v, t) {
+function parasol({ line, oval, rect }, u, v, t, color = '#d9604a', stripe = '#f6d9b0') {
   const a = sin(t * 1.3) * .8
   line(u + 9, v + 3, u + 3 + a, v - 31, INK, 3); line(u + 9, v + 3, u + 3 + a, v - 31, '#b98452', 1.4)
-  oval(u + 1 + a, v - 29, 19, 7.5, INK); oval(u + 1 + a, v - 30, 18, 6.5, '#d9604a')
-  for (const [x, w] of [[-10, 3], [0, 4], [10, 3]]) oval(u + 1 + a + x, v - 30, w, 6, '#f6d9b0')
-  rect(u + a, v - 39, 3, 4, '#8f3427')
+  oval(u + 1 + a, v - 29, 19, 7.5, INK); oval(u + 1 + a, v - 30, 18, 6.5, color)
+  for (const [x, w] of [[-10, 3], [0, 4], [10, 3]]) oval(u + 1 + a + x, v - 30, w, 6, stripe)
+  rect(u + a, v - 39, 3, 4, INK)
 }
 function blanket({ rect, oval }, u, v) {
   oval(u + 1, v - 8, 11, 6, '#7b5a86'); oval(u + 1, v - 9, 10, 5, '#c59ad0')
@@ -130,14 +131,25 @@ const letter = ({ rect, line }, x, y) => { rect(x - 4, y - 3, 9, 7, INK); rect(x
 const strap = ({ rect, line, oval }, x, y) => { line(x - 5, y, x + 5, y - 1, INK, 3.4); line(x - 5, y, x + 5, y - 1, '#a8442f', 2); oval(x, y + 1, 1.6, 1.6, '#e8c069'); rect(x - 6, y - 1, 2, 2, '#e8c069') }
 const arc = (a, b, k, h) => [mix(a[0], b[0], k), mix(a[1], b[1], k) - sin(k * PI) * h]
 
+// Whoever stands right below somebody would hide their hands: they step back to give room.
+const steps = new Map()
+function stepBack(id, u, v, players, z, t, right = 16) {
+  const on = players?.some(p => p?.pos && p.region === z && p.pos[0] > u - 16 && p.pos[0] < u + right && p.pos[1] > v + 4 && p.pos[1] < v + 40)
+  const s = steps.get(id) || { k: +!!on, t }, dt = clamp(t - s.t, 0, .1)
+  s.t = t; s.k = clamp(s.k + (on ? dt : -dt) * 4); steps.set(id, s)
+  return Math.round(soft(s.k) * 15)
+}
+
 // ---- The lamb and the two who claim it ----
-function lamb(art, c, s, u, v, near, t, now, ids) {
+// aside: the parasol is stuck in the grass beside it, so that whoever stands behind can be seen.
+function lamb(art, c, s, u, v, near, t, now, ids, aside) {
   const key = ids.mareep, scale = fit(art, key, 30), [act, age] = gesture('lamb', t)
-  if (!s.back && act !== 'wake') parasol(art, u, v, t)
+  const shade = u + (aside ? 34 : 0)
+  if (!s.back && act !== 'wake') parasol(art, shade, v, t)
   if (act === 'wake') {
     // It yawns, stands up and trots to whoever called it.
     const goal = [near[0] + (near[0] < u ? 22 : -22), near[1] + 6], far = hypot(goal[0] - u, goal[1] - v), k = clamp((age - 1.3) * 70 / max(1, far))
-    parasol(art, u, v, t)
+    parasol(art, shade, v, t)
     if (age < 1.3) return art.sprite(key, u + 12, v + 8, 7, 'Idle', scale * (1 + sin(clamp(age / 1.3) * PI) * .12), 0, false, true)
     const x = mix(u + 12, goal[0], k), y = mix(v + 8, goal[1], k)
     art.sprite(key, x + (k === 1 ? sin(t * 6) * 1.3 : 0), y, k < 1 ? toward(goal[0], goal[1], x, y) : 0, k < 1 ? 'Walk' : 'Idle', scale, t, false, true)
@@ -172,11 +184,11 @@ function comedy(mood, now, near, u, v) {
   const k = soft(clamp(n < 11 ? (n - 8) / 2 : (15 - n) / 2))
   return { man: ['slump', 9], mate: [k === 1 ? 'crouch' : null, 9], x: 0, k, go: k > 0 && k < 1 ? now * 9 : null, love: k === 1, back: n > 11 }
 }
-function pair(art, c, objects, s, u, v, near, t, now) {
+function pair(art, c, objects, s, u, v, near, t, now, up = 0) {
   if (s.flee) return flight(art, c, objects, s.flee, now, t)
   const face = (x, y) => toward(near[0], near[1], x, y), talking = art.talking && (gestures.size || hypot(near[0] - u, near[1] - v) < 60)
   const play = talking ? { man: gesture('axiang', t), mate: gesture('xiaomang', t), x: 0 } : comedy(s.mood, now, near, u, v)
-  const x = u + play.x, home = [u + 25, v + 5], side = [u + 23, v + TILE * 3 + 2], k = play.k || 0
+  const x = u + play.x, home = [u + 25, v + 5], side = [u + 23, v + up + TILE * 3 + 2], k = play.k || 0
   const [a, b] = [mix(home[0], side[0], k), mix(home[1], side[1], k)]
   objects.push([v, () => {
     person(art, c, s.trainer, x, v, play.turn ?? (play.man[0] === 'away' ? 4 : ['clap', 'jump', 'slump'].includes(play.man[0]) ? 0 : face(x, v)), t, { pose: play.man[0], age: play.man[1], step: play.step ?? null })
@@ -286,6 +298,7 @@ function counting(art, c, s, u, v, near, t, now, key, scale, minutes) {
 function dog(art, c, objects, s, u, v, near, t, now, ids, run, hour) {
   const key = ids.growlithe, scale = fit(art, key, 30)
   if (run && !alongPathDone(run, now)) return reunion(art, c, objects, run, near, t, now, key, scale)
+  if (s.state !== 'together' && s.rain) objects.push([v - .5, () => parasol(art, u + 3, v - 4, t, '#5d8a5a', '#cfdcae')])
   if (s.state !== 'together') return objects.push([v, () => counting(art, c, s, u, v, near, t, now, key, scale, hour * 60)])
   objects.push([v, () => {
     // Beside Baitang: asleep, and in the evening he still counts, now to twelve.
@@ -370,6 +383,7 @@ export function camera(trip, me, cx, cy, pos, t, shared) {
 function kid(art, c, objects, s, u, v, near, t, now, trip, players) {
   const act = trip.ranch.acts.letter, age = act ? now - act.at : 99, hour = trip.ranch.hour, late = hour >= 18.5 || hour < 6.5
   const look = art.dressed(s.trainer, s.outfit), [pose, since] = gesture('kid', t), talks = art.talking && hypot(near[0] - u, near[1] - v) < 60
+  if (s.rain) objects.push([v + .5, () => parasol(art, u - 2, v + 3, t, '#5a86c4', '#e9f1fb')])
   objects.push([v, () => {
     // Until the letter is on its way the child looks up at the sky, also at night with a lantern.
     const waits = s.state === 'waiting' && !talks, glance = now % 9
@@ -437,14 +451,15 @@ export function draw(art, c, objects, trip, view, me, t, ids, players) {
   if (!trip.ranch) return
   const now = clock(trip, t), acts = trip.ranch.acts, seen = (u, v, m = 90) => u > view.x - m && v > view.y - 30 && u < view.x + view.w + m && v < view.y + view.h + 110
   readActs(art.acts, t)
+  const caught = trip.spots.some(s => s.id === 'ranch_fraud' && s.mood === 'caught')
   for (const s of trip.spots) {
     if (!OWN.has(s.id)) continue
-    const [u, v] = at(s.x, s.y)
+    const [u, w] = at(s.x, s.y), up = s.flee || s.state === 'together' || !STEPS.has(s.id) ? 0 : stepBack(s.id, u, w, players, s.z, t, s.id === 'ranch_fraud' ? 42 : 16), v = w - up
     if (s.id === 'farm_dog') { if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, me, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / 20); continue }
     if (s.id === 'ranch_fraud' && s.flee) { pair(art, c, objects, s, u, v, me, t, now); continue }
     if (!seen(u, v)) continue
-    if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, me, t, now)
-    else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, me, t, now, ids)])
+    if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, me, t, now, up)
+    else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, me, t, now, ids, caught)])
     else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, me, t, now, ids, acts.strap)])
     else if (WORK[s.id]) objects.push([v, () => atWork(art, c, s, u, v, me, t)])
     else if (s.id === 'farm_kid') kid(art, c, objects, s, u, v, me, t, now, trip, players)

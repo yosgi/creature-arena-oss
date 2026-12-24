@@ -14,6 +14,7 @@ from math import dist
 from i18n import listing, say
 from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
+from stories import ranch_lines
 from stories.ranch_eggs import BIRD, COUNT_HOME, DOGS, ranch_eggs
 from stories.ranch_stage import perform, staged_panel, trail, trail_time
 from world.places import SPOTS
@@ -150,6 +151,8 @@ class RanchLife:
             point['call'] = True
         if k == DOG and COUNTED in self.flags:
             point.update(x=DOG_HOME[0], y=DOG_HOME[1], name='趴着的大麦')
+        if k in (DOG, KITE_KID):
+            point['rain'] = ranch_lines.rains(self)  # somebody has put up an umbrella
         if k == EWE:
             point['blanket'] = self.flags.get(BLANKET) == 'ewe'
             point['rope'] = ROPE not in self.flags
@@ -252,7 +255,8 @@ class RanchLife:
         if have:
             return said(('棉婆婆', '收到一团了，还差两团。' if have == 1 else '收到两团了，还差一团。'),
                         ('棉婆婆', '羊爱往哪儿蹭，毛就掉在哪儿。西北的树篱、北边的旧木桩、南边的草窝，都去瞧瞧。')), []
-        return said(('棉婆婆', '哎呀，手这么凉！快进来，把门带上，别让风把毛吹跑了。'),
+        return said(('棉婆婆', '哎呀，淋着了没有？羊毛堆里钻一钻，比什么毛巾都管用。' if ranch_lines.rains(self)
+                     else '哎呀，手这么凉！快进来，把门带上，别让风把毛吹跑了。'),
                     ('棉婆婆', '我在织一条毯子，每只羊出一团毛，攒了九团。剩下那三只啊，见了我的剪子就跑。'),
                     ('A', '那它们的毛怎么办？'),
                     ('棉婆婆', '不剪。它们自己会蹭掉的。西北的树篱、北边的旧木桩、南边的草窝，路过时帮我瞧一眼吧。')), []
@@ -265,6 +269,11 @@ class RanchLife:
         if ROPE in self.flags:
             return said(('老杜', '这是白糖的铃绳！我怎么没想到呢。'),
                         ('老杜', '话它听不懂，味道它认得。快拿去给大麦闻闻。'))
+        if ranch_lines.rains(self):
+            return said(('老杜', '这么大的雨，它还坐在路口数羊？……数得完才怪，白糖在草药房养腿呢，回不来的。'),
+                        ('老杜', '伞是我插在它边上的。你们可别说是我。'),
+                        ('B', '它好像知道。'),
+                        ('老杜', '……去去去。你们要是路过草药房，替我看看那只老羊。'))
         return said(('老杜', '从西边来的？准看见我家那条傻狗了。是不是又坐在路口数羊？'),
                     ('A', '它数到一半就停了，好像少了一只。'),
                     ('老杜', '没少。白糖老了，腿走不动，青禾接去草药房后头养着了。原来十二只，现在回棚的就十一只。'),
@@ -279,6 +288,10 @@ class RanchLife:
                         ('旁白', '有羊从坡上走过去，它抬一下眼皮，点点头，又闭上了。')), []
         if ROPE in self.flags:
             return said(('旁白', '大麦还坐在路口。你一走近，它的鼻子忽然动了动，盯住了你的口袋。')), [['give', '把铃绳给它闻闻']]
+        if ranch_lines.rains(self):
+            first = '下着雨，不知道谁在路口插了把伞。老卡蒂狗坐在伞底下，点一下头，又点一下。'
+            return said(('旁白', first), ('旁白', '点到第十一下，它停住了，伸出头去朝路上望了望，鼻子湿了，又缩回来。'),
+                        ('B', '它在数羊。还差一只没回来。')), []
         first = {'home': '一只老卡蒂狗坐在路口，看着羊群往回走。每过去一只，它就点一下头。',
                  'day': '一只老卡蒂狗坐在路口，望着坡下吃草的羊。望一只，点一下头。',
                  'night': '羊都进圈睡了。老卡蒂狗还坐在路口，对着羊圈，一下一下地点头。'}
@@ -314,7 +327,8 @@ class RanchLife:
                         ('团嫂', '锅里有热牛奶，自己倒。杯子在架子上，别用最小的那只，那是小豆的。'))
         if how:
             return said(('团嫂', '信送出去了？谢谢你们。这孩子一晚上跑出去看了三回天。'))
-        return said(('团嫂', '小心脚下，刚拖过地。奶酪还要再放两个月，现在只有热牛奶。'),
+        return said(('团嫂', '鞋底蹭一蹭再进来。……算了算了，先进来，喝口热牛奶。' if ranch_lines.rains(self)
+                     else '小心脚下，刚拖过地。奶酪还要再放两个月，现在只有热牛奶。'),
                     ('团嫂', '门口那个是我家小豆。他爸爸跟船出海了，他一刮南风就写信，绑在风筝上。'),
                     ('团嫂', '昨天线断了，风筝往东南飞了。他站在那儿等它自己飞回来，怎么叫都不进屋。'))
 
@@ -342,6 +356,11 @@ class RanchLife:
             return said(('小豆', '我的风筝！你们在哪儿找到的？', 'kid:jump'), ('A', '东南边的树上。信也在，一个字都没湿。'),
                         ('小豆', '线太短了，它飞不到海上。你们说，怎么才能让爸爸看见呀？', 'kid:look')), [
                             ['fly', '接上长线，放得高高的'], ['mail', '把信交给灯塔的乔叔']]
+        if ranch_lines.rains(self):
+            return said(('小豆', '下雨了！我的风筝要淋湿啦！它是蓝色的，你们看见没有？', 'kid:jump'),
+                        ('小豆', '尾巴上绑着给爸爸的信。昨天线「啪」地断了，它往那边飞走了。', 'kid:point'),
+                        ('B', '东南边有几棵树，树底下淋不着。我们去看看。'),
+                        ('小豆', '那我在这儿给它打着伞！')), []
         if self.farm_time() == 'night':
             return said(('旁白', '小豆披着毯子，提着一盏小灯，还仰着头。', 'kid:look'),
                         ('小豆', '妈妈说风筝晚上也要睡觉。那它睡在哪儿呀？', 'kid:look'),
@@ -480,6 +499,7 @@ EPISODE = Episode(
     start=lambda f: f.init_farm(),
     tick=lambda f, dt: f.tick_farm(),
     talk=lambda f, i, resident: f.farm_talk(i, resident),
+    line=ranch_lines.line,
     register=register,
     places=frozenset(STORY),
     talks=frozenset(STORY),

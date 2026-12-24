@@ -7,6 +7,7 @@ from stories import ranch_stage
 from stories.episode import Episode
 from stories.ranch_stage import perform, staged_panel, trail, trail_time
 from world.places import SPOTS
+from world.sky import RAIN
 from world.regions import MAPS, ROOMS, OUTDOORS, Z, center
 
 RANCH = Z('ranch')
@@ -313,10 +314,19 @@ class RanchStory:
             return (('阿牧', '它又睡着了。你看，尾巴是不是在抖？'),
                     ('阿牧', '这把小纸伞不是我的。那天太阳大，也不知道是谁给它撑上的。'),
                     ('B', '……那两个人里，有一个好像怕它晒着。'))
-        return (('旁白', '小卷翻了个身，把半张脸埋进草里。', 'lamb:ear'),
-                [('阿牧', '梳好的毛，一觉又睡乱了。没事，明天接着梳。'),
+        rows = [('阿牧', '梳好的毛，一觉又睡乱了。没事，明天接着梳。'),
                  ('阿牧', '嘘。它梦里也在嚼草，你听。'),
-                 ('阿牧', '叫别的都不醒，叫吃草就醒。随我。')][self.life.day(self.now) % 3])
+                 ('阿牧', '叫别的都不醒，叫吃草就醒。随我。')]
+        if self.sky in RAIN:
+            rows = [('阿牧', '下着雨也睡得着。幸好有这把伞，也不知道该谢谁。')]
+        elif self.farm_time() == 'home':
+            rows = [('阿牧', '别的都自己走回家。它要人抱。……不重，就是毛多。')]
+        elif self.farm_time() == 'night':
+            rows = [('阿牧', '铃铛里塞了棉花，它们睡得可沉了。你们也早点睡。')]
+        elif self.flags.get('farm_blanket') == 'lamb':
+            rows.append(('阿牧', '它现在去哪儿都拖着那条毯子。棉婆婆看见了，笑得直揉眼睛。'))
+        return (('旁白', '小卷翻了个身，把半张脸埋进草里。', 'lamb:ear'),
+                rows[self.life.day(self.now) % len(rows)])
 
     def ranch_resolve(self, i, key, cmd):
         if key != FRAUD or not self.ranch_visible(key):
