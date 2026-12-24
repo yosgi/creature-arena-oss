@@ -10,6 +10,7 @@ from world.regions import OUTDOORS, TOWN, Z
 ACHENG, YAYOI, LAOTING, MAIZI, QIAO = range(5)
 NAMES = ('阿澄', '弥生', '老汀', '麦子', '乔叔')
 EVENING = 16  # the last two hours of the working day, before everybody goes home
+BOARD = 12  # from noon on the two old men play: six hours are two minutes
 STAY = 24  # seconds at one place, so that one can see what they are doing
 # Evening places as (cell, or an offset from the post of another resident).
 LATE = {LAOTING: (20, 35), QIAO: (18, 35), ACHENG: (MAIZI, 1, 1)}  # a cell, or cells from somebody's place
@@ -46,7 +47,7 @@ LINES = {
         ('night', '红灯亮着别开门。上回阿澄一推门，一整卷都白了。'),
     ),
     LAOTING: (
-        ('evening', '嘘，老乔要悔棋了。……你看，来了。'),
+        ('board', '嘘，老乔要悔棋了。……你看，来了。'),
         ('rain', '下雨了鱼才肯靠边。人倒是跑光了。'),
         ('give', '它肯吃了？好。今天最大的那条，给它留着。'),
         ('badge', '赢了海音？那丫头嘴上不说，今天多看了两回潮。'),
@@ -68,7 +69,7 @@ LINES = {
     ),
     QIAO: (
         ('home', '走那么远，还记得回来看看。快坐，汤一直热着呢。'),
-        ('evening', '来得正好，替我看着老汀，他趁我倒茶挪了个子儿。'),
+        ('board', '来得正好，替我看着老汀，他趁我倒茶挪了个子儿。'),
         ('rain', '我这膝盖比天气预报还准。昨晚就说要下雨。'),
         ('letters', '信在饼干盒里，我没偷看。……就数了数，还是两张。'),
         ('give', '它昨晚坐着就睡着了，头一点一点的。好几天没见它睡啦。'),
@@ -88,6 +89,7 @@ def facts(f):
     active = story['active']
     return dict(
         idle=not active, day=6 <= hour < 18, night=not 6 <= hour < 18, evening=EVENING <= hour < 18,
+        board=BOARD <= hour < 18,
         rain=f.sky in ('小雨', '雷雨'), heard=active and story['heard'],
         give=active and 'give' in story['choice'], keep=active and 'keep' in story['choice'],
         photo=active and bool(f.dragon_photo()), letters=active and bool(story['letters']),
@@ -100,7 +102,7 @@ def words(f, i, n):
     now = facts(f)
     fitting = [line for key, line in LINES[n] if not key or now[key]]
     at, turn = f.tide_said.get((i, n), (None, 0))
-    now_at = (f.life.day(f.now), now['night'], now['evening'], now['rain'])
+    now_at = (f.life.day(f.now), now['night'], now['evening'], now['board'], now['rain'])
     turn = turn+1 if at == now_at else 0  # another time of the day: start with what fits best
     f.tide_said[i, n] = (now_at, turn)
     return fitting[turn % len(fitting)]
@@ -112,11 +114,12 @@ def moment(f, i, n, text):
     own = n < 5 and (text in PEOPLE[n][4:6] or any(text == line for _, line in LINES[n]))
     return f.tide_said[i, n][0] if own and (i, n) in f.tide_said else text
 
+
 def place(f, person):
     """Before the common walk: choose the places of the hour and stay long enough to be seen."""
     from activities.life import PEOPLE, STROLLS
     hour, n = f.life.hour(f.now), person.n
-    late = LATE.get(n) if EVENING <= hour < 18 and f.sky not in ('雷雨',) else None
+    late = LATE.get(n) if _late(n, hour) and f.sky not in ('雷雨',) else None
     if late:
         if len(late) == 2:
             spots = [late]*2
@@ -124,7 +127,7 @@ def place(f, person):
             other, dx, dy = late
             _, x, y = PEOPLE[other][3]
             spots = [_near(x+dx, y+dy)]*2
-    elif n in {row[0] for row in LATE.values()} and EVENING <= hour < 18:
+    elif n == MAIZI and EVENING <= hour < 18:  # Acheng comes to her stall
         spots = [PEOPLE[n][3][1:]]*2
     else:
         spots = [PEOPLE[n][3][1:], STROLLS[n]]
@@ -142,6 +145,10 @@ def place(f, person):
             # Residents stop two cells before the lighthouse door, but the stool stands closer.
             person.walk(*late, stop=False)
         person.to_work, person.next = True, f.now+1 if here else min(person.next, f.now)
+
+
+def _late(n, hour):
+    return (BOARD if n in CHESS else EVENING) <= hour < 18
 
 
 def _at(person, spot):
@@ -171,7 +178,7 @@ def acts(f, z):
             out[NAMES[n]] = [errand['act'], person.direction]
         elif z >= OUTDOORS:
             out[NAMES[n]] = [kinds[3], None]
-        elif EVENING <= hour < 18 and (n not in LATE or _at(person, person.outside[1:])):
+        elif _late(n, hour) and (n not in LATE or _at(person, person.outside[1:])):
             both = all(_at(r, r.outside[1:]) and not r.waypoints for r in f.life.residents[:5]
                        if r.n in CHESS)
             act = kinds[2] if n not in CHESS or both else kinds[0]

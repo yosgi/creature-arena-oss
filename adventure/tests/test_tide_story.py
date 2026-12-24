@@ -545,12 +545,12 @@ class TideStoryTest(unittest.TestCase):
                 f.life.offset += (hour-f.life.hour(f.now)) % 24*20
                 self.assertTrue(tide_people.words(f, 0, n) or n < 4)
 
-    def test_the_two_old_men_meet_over_their_board_in_the_evening(self):
+    def test_the_two_old_men_meet_over_their_board_from_noon(self):
         f = self.setup_game(solo=True)
         f.sky = '晴'
-        f.life.offset += (15.6-f.life.hour(f.now)) % 24*20
-        seen = {}
-        for _ in range(900):
+        f.life.offset += (11.6-f.life.hour(f.now)) % 24*20
+        seen, ticks = {}, 0
+        for _ in range(3000):
             f.tick(.05)
             f.sky = '晴'
             if f.life.hour(f.now) >= 18:
@@ -559,7 +559,9 @@ class TideStoryTest(unittest.TestCase):
             if playing:  # on their stools, not somewhere near
                 self.assertEqual([(20, 35), (18, 35)], [cell(f.life.residents[n].pos) for n in (2, 4)])
             seen.update(playing)
+            ticks += len(playing) == 2
         self.assertEqual({'老汀', '乔叔'}, set(seen))
+        self.assertGreater(ticks*.05, 90)  # long enough to be met by somebody not looking for it
 
     def test_petting(self):
         f = self.to_outcome(solo=True)
