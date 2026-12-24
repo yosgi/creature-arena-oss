@@ -408,6 +408,7 @@ function frame(spec, direction, walking, n, reach = null, low = null) {
     }
   }
   bitsOf(p, s, view, top, true, sway - 1, walking)
+  for (const who of ['left', 'right']) if (raised(who) && (view !== 'side' || who === 'right')) hold(p, s, [], ...hand(who))  // in front of the hair
   return p
 }
 
