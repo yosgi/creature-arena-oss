@@ -782,9 +782,9 @@ export function drawView(c,s,me,w,h,t,cam) {
         // door the hint goes below the feet: it would lie on the front of the house otherwise.
         const fishing=pick.kind==='fish'
         hints[i].id=fishing?'fish':pick.id
-        const door=pick.kind==='door' && !indoor && pick.at[1]*24+12<=b && pick.at.map(n=>n*24+12)
+        const door=pick.kind==='door' && !indoor && labels.houseFront(pick.at,b)
         hints[i].below=fishing ? pick.at[1]*24+12>b+4 : !!door
-        if(door)labels.keepFree([door[0]-44,door[1]-50,door[0]+44,door[1]+8])
+        if(door)labels.keepFree(door)
         // Whoever the hint is about stays in view, large ones too (Ampharos below the lighthouse).
         if(pick.kind==='spot' && pick.id?.site){ const [u,v]=pick.at.map(n=>n*24+12); hints[i].below=v<=b+4; labels.keepFree([u-15,v-40,u+15,v+4]) }
       }

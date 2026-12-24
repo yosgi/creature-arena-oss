@@ -141,6 +141,12 @@ export const partner = (x, y) => [x - 13, y - 26, x + 13, y + 2, LIGHT]
 export const resident = (x, y) => [x - 9, y - 40, x + 9, y + 2, LIGHT] // with the sign above the head
 
 // ---- Key hints ----
+// The front of the house whose door (a cell) is at hand, to be kept free, or null for whoever comes from
+// above. Walking up one stops a little short of the middle of that cell or past it: all of it counts.
+export function houseFront([i, j], feet) {
+  const x = i * 24 + 12, y = j * 24 + 12
+  return feet >= y - 12 ? [x - 44, y - 50, x + 44, Math.min(y + 8, feet + 4)] : null
+}
 // rows: { text ("F 起身\n小桌"), x, y (feet), up, tag (whether a name is above the head), color } by
 // seat, or null. crowds(box): how much of the trainer's own bubble would have no place left with a
 // hint there, or null (bond.js). Two who can do the same thing next to each other get one hint with
@@ -162,10 +168,12 @@ export function placeHints(c, rows, size) {
     const w = actions.overheadWidth(c, r.text, size, r.second?.key), left = r.x - w / 2, top = r.y - (r.tag ? 59 : 47) - r.up, low = (r.low ?? r.y) + 8
     // Close to the trainer first: over the head, under the feet, beside them; further off only then.
     const line = n => n * (HIGH + 3), beside = v => [[r.x + 16, v], [r.x - 16 - w, v]]
-    const near = r.below ? [[left, low], [left - 14, low], [left + 14, low], [left, low + line(1)]] : []
-    const corners = [...near, [left, top], [left, top - line(1)], [left, low], ...beside(top), ...beside(top + 14), ...beside(r.y - 22),
+    // With below, a partner who has just walked up behind does not send it to the roof: it stays down there
+    // as long as nothing solid is in the way, and comes back as soon as that is gone.
+    const near = r.below ? [[left, low], [left - 14, low], [left + 14, low], [left, low + line(1)]].filter(([u, v]) => inside(u, v, w, HIGH) && !blocked(u, v, w, HIGH, cur.rects)) : []
+    const corners = near.length ? near : [[left, top], [left, top - line(1)], [left, low], ...beside(top), ...beside(top + 14), ...beside(r.y - 22),
       [left - 14, low], [left + 14, low], [left - 28, low], [left + 28, low], [left, top - line(2)], [left, low + line(1)], [left, top - line(3)], [left, low + line(2)]]
-    const [u, v] = settle('hint' + (both ? 'both' : rows.indexOf(r)) + (r.below ? 'below' : ''), r.x, r.y, w, HIGH, corners, spoils)
+    const [u, v] = settle('hint' + (both ? 'both' : rows.indexOf(r)) + (near.length ? 'below' : ''), r.x, r.y, w, HIGH, corners, spoils)
     out.push({ ...r, x: u + w / 2, y: v + 9 })
   }
   return out

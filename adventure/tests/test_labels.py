@@ -80,6 +80,27 @@ class Labels(unittest.TestCase):
           out([free[3]<150,under[1]>150,two.every(b=>b[1]>150),hit(...two)])""")
         self.assertEqual([True, True, True, False], got)
 
+    def test_the_hint_at_a_door_is_under_the_feet_wherever_one_stops(self):
+        """Walking up to the house one stops above the middle of the door cell (5,4) or below it."""
+        got = node("""
+          const at=feet=>{ const front=L.houseFront([5,4],feet); if(!front) return null
+            L.begin(0,0,{x:0,y:0,w:400,h:260},performance.now()+feet*9,[]); L.keepFree(front)
+            L.placeHints(c,[{text:'E 进门\\n船底屋',x:132,y:feet,up:0,tag:true,id:1,below:true},null],9)
+            return L.taken().at(-1)[1]>feet }
+          out([90,97,101,108,115,126].map(at))""")
+        self.assertEqual([None, True, True, True, True, True], got)
+
+    def test_a_partner_behind_does_not_send_the_hint_at_a_door_to_the_roof(self):
+        """It walks up right behind and stops, near or not so near; and a friend who passes below."""
+        got = node("""
+          let t=performance.now(); const feet=150, tops=[]
+          const show=(...boxes)=>{ L.begin(0,0,{x:0,y:0,w:400,h:260},t+=.1,[]); L.person(132,feet,0,14).forEach(L.keepFree); L.keepFree(L.houseFront([5,5],feet)); boxes.forEach(L.keepFree)
+            L.placeHints(c,[{text:'E 进门\\n船底屋',x:132,y:feet,up:0,tag:true,id:1,below:true},null],9); return L.taken().at(-1)[1]>feet }
+          for(const gap of [70,50,40,26,12,26,40,50]) tops.push(show(L.partner(132,feet+gap)))
+          const wall=[0,feet+4,400,260]; tops.push(show(wall),show())
+          out(tops)""")
+        self.assertEqual([True]*8+[False, True], got)
+
     def test_two_things_with_one_name_keep_their_own_hints(self):
         got = node("""
           const row=(x,id)=>({text:'F 查看\\n花圃',x,y:100,id})
