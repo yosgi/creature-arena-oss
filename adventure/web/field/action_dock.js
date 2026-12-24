@@ -24,6 +24,7 @@ function battleLabel(button,kind,difficulty,detail='') {
 }
 // What the friend's button does now (mate.js), or null.
 export let mateNow=null
+let joinId=null, joinAt=0 // the battle on the large key, and since when
 export let actionPrev=null, actionNow={primary:null,chip:null}
 function setLabel(el,icon,verb,detail) {
   const key=icon+'|'+verb+'|'+detail
@@ -66,7 +67,7 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   actions.joinFirst(r,!!joining && !fishing)
   actionNow=r
   for(const [act,id] of Object.entries(ACTION_IDS)) {
-    const el=$(id), slot=r.primary===act?'primary':r.chip===act?'chip':''
+    const el=$(id), slot=r.primary===act?'primary':r.chip===act?'chip':r.extra===act?'extra':''
     if((el.dataset.slot||'')!==slot) {
       if(slot) el.dataset.slot=slot
       else delete el.dataset.slot
@@ -76,14 +77,15 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   for(const [id,o] of rides) { $(id).dataset.quiet=o.quiet?'1':''; setLabel($(id),o.icon,o.label,''); $(id).onclick=()=>send('interact',o.value) }
   if(r.primary==='join') {
     setLabel($('joinWild'),'duel',tr('一起打'),peer.name+' · '+joining.name)
-    $('joinWild').onclick=()=>send('joinWild',joining.id)
-  }
+    if(joinId!==joining.id) { joinId=joining.id; joinAt=performance.now() }
+    $('joinWild').onclick=()=>{ if(performance.now()-joinAt>=actions.JOIN_AFTER) send('joinWild',joining.id) }
+  } else joinId=null
   if(mateNow) {
     $('mateButton').dataset.quiet=mateNow.quiet?'1':''
     $('mateButton').classList.toggle('asked',!!mateNow.offer)
     setLabel($('mateButton'),'mate',mateNow.label,'')
   }
-  if(r.chip==='ball') setLabel($('eggBall'),'ball',tr('让{name}出来', { name: formName(ball[1]) }),'')
+  if([r.chip,r.extra].includes('ball')) setLabel($('eggBall'),'ball',tr('让{name}出来', { name: formName(ball[1]) }),'')
   if(interactPick) {
     const k=actions.OFFER_KINDS[interactPick.kind]
     const button=$('inspectPlace')
@@ -95,17 +97,17 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   }
   if(target) battleLabel($('challenge'),tr('野生宝可梦'),target[18])
   if(a.counter) setLabel($('counter'),'shop',r.primary==='counter'?(a.shopName||tr('商店')):tr('商店'),'')
-  if(r.chip==='duel') setLabel($('peerDuel'),'duel',tr('邀请对战'),peer.name||'')
+  if([r.chip,r.extra].includes('duel')) setLabel($('peerDuel'),'duel',tr('邀请对战'),peer.name||'')
   // Name, level and catch rate of the wild creature show only while it holds one of the two keys,
   // above them.
-  if(r.primary!=='challenge' && r.primary!=='throw' && r.chip!=='challenge' && r.chip!=='throw') $('wildFocus').textContent=''
+  if(r.primary!=='challenge' && r.primary!=='throw' && !['challenge','throw'].some(act=>[r.chip,r.extra].includes(act))) $('wildFocus').textContent=''
 }
 // Target of the primary key: people and creatures get an outline, objects a ring at their feet.
 // couch.js takes it every frame for the other layer (drawFocusFor in world/overlays.js).
 export function ownFocus() {
   return { primary: actionNow.primary?.startsWith('ride') || ['mate','join'].includes(actionNow.primary) ? null : actionNow.primary, pick: actionNow.primary==='join' ? null : interactPick, wild: target?.[0] ?? null, difficulty: target?.[18] }
 }
-// Finds the button for controller and keyboard: 'primary' or 'chip', only if visible.
+// Finds the button for controller and keyboard: 'primary', 'chip' or 'extra', only if visible.
 // None while an arrival is dark.
 export function actionButton(slot) {
   const el=document.querySelector('#actionDock [data-slot="'+slot+'"]')

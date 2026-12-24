@@ -112,11 +112,15 @@ export function ballChip(r, { ball, quiet }) {
 
 // The friend is in a battle close by: joining takes the large key, whatever else is near, and what was
 // on it goes to the small one. The hint above the head is read from the same button (controller.js).
+// What finds no place there gets a third key as long as the battle is on: r.extra.
 export function joinFirst(r, asked) {
   if (!asked) return
-  if (r.primary && !r.door) r.chip = r.primary
+  if (r.primary && !r.door) { r.extra = r.chip; r.chip = r.primary }
+  else r.extra = r.primary
   r.primary = 'join'
 }
+// Somebody who is just pressing the large key means what was on it: joining works a moment later.
+export const JOIN_AFTER = 500 // ms
 
 // Extra details and small print for an interaction. People, glints and boats have none, and an
 // action that already explains itself (throw a rope, open the door) is not repeated.

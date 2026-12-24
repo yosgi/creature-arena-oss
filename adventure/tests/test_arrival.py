@@ -270,6 +270,17 @@ class Page(unittest.TestCase):
           out([res,W.region,asked-n])""")
         self.assertEqual([[[False, True, True], [False, True, True]], 5, 1], got)
 
+    def test_joining_a_battle_works_a_moment_after_it_took_the_key(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now; show(true); update()
+          const joined=()=>sent.splice(0).filter(q=>q[0]==='joinWild').map(q=>q[1]), res=[]
+          const near=id=>s=>{s.scene.joinWild={id,name:'毽子草'}}, tap=()=>{el('joinWild').onclick(); return joined()}
+          update(near('a')); res.push(tap()); now+=450; update(near('a')); res.push(tap()); now+=60; update(near('a')); res.push(tap())
+          // Another battle, or the same one after it was gone, waits again.
+          update(near('b')); res.push(tap()); now+=510; res.push(tap()); update(); update(near('b')); res.push(tap())
+          out(res)""")
+        self.assertEqual([[], [], ['a'], [], ['b'], []], got)
+
     def test_a_held_direction_rests_in_the_dark_and_goes_on_afterwards(self):
         got = page("""
           const axis=()=>sent.splice(0).filter(q=>q[0]==='axis').map(q=>q[1])

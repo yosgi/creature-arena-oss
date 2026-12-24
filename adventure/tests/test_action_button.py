@@ -364,10 +364,12 @@ class ActionButton(unittest.TestCase):
 
     def test_joining_a_battle_takes_the_large_key(self):
         r = self.run_node('''
-          const by=(r,asked,door)=>{ if(door) r.door=true; a.joinFirst(r,asked); return [r.primary,r.chip] }
+          const by=(r,asked,door)=>{ if(door) r.door=true; a.joinFirst(r,asked); return [r.primary,r.chip,r.extra??null] }
           console.log(JSON.stringify([by({primary:'interact',chip:'throw'},true),by({primary:null,chip:null},true),
-            by({primary:'interact',chip:null},true,true),by({primary:'interact',chip:'throw'},false)]))''')
-        self.assertEqual([['join', 'interact'], ['join', None], ['join', None], ['interact', 'throw']], r)
+            by({primary:'interact',chip:null},true,true),by({primary:'interact',chip:'throw'},false),
+            by({primary:'throw',chip:'interact'},true,true)]))''')
+        self.assertEqual([['join', 'interact', 'throw'], ['join', None, None], ['join', None, 'interact'],
+                          ['interact', 'throw', None], ['join', 'interact', 'throw']], r)
         # One source for the words: the hint above the head is read from the button.
         dock = (WEB / 'field/action_dock.js').read_text(encoding='utf-8')
         self.assertIn("join:'joinWild'", dock)
@@ -465,6 +467,10 @@ class Wiring(unittest.TestCase):
         # A never accepts an invitation
         self.assertIn("['A', ['reel', 'joinWild', 'joinTown', 'primary', 'go', 'ok']]", pad)
         self.assertIn("['X', ['reel', 'chip']]", pad)
+        # What a friend's battle pushed off the small key: the key that also says no to the friend, who comes first.
+        self.assertIn("['B', ['declineTrip', 'passTown', 'extra']]", pad)
+        self.assertIn("tapIf('declineTrip') || tapIf('passTown') || tapIf('extra')", game)
+        self.assertIn("k === 'g' && $('actionDock')", game)
         self.assertIn("['Y', ['acceptTrip', 'journalQuick']]", pad)
         self.assertIn("k === 'f' ? 'chip' : 'primary'", game)
         y_actions = "tapIf('acceptTrip') || tapIf('journalQuick')"
