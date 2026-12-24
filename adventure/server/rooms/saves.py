@@ -170,8 +170,9 @@ def snapshot(r):
         # Title cards seen and the order of story maps (titles.py). Old saves derive it from the
         # visited regions.
         titles=f.title_state(),
-        # Talks said only once that a trainer has not read to the end (dialogue.py): key and region.
-        unread=[[[key, region_id(z)] for key, z in row] for row in f.unread_talks()]))
+        # Talks said only once that a trainer has not read to the end (dialogue.py): key,
+        # region and how often it came back.
+        unread=[[[key, region_id(z), times] for key, z, times in row] for row in f.unread_talks()]))
 
 
 def clean_tries(raw):

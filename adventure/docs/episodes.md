@@ -156,6 +156,13 @@ other page open. Only the page opens again: write gifts, flags and journal lines
 in `resolve` and `dismiss`, never in `panel`. A friend who still reads goes on, and one who has read it
 is not called. It does not come back on another map, nor after the trainer closed it.
 
+A talk is given up when its page fails, when it is open while a step of the room fails, or when it came
+back five times without being closed: a save can always be opened.
+
+The words of `f.tell`, `f.big` and `f.big_all` wait for a trainer who is away, but only in memory: after
+a restart of the server they are gone. What the player must know also belongs in the journal
+(`f.record`) or in a talk in `once`.
+
 | Part of `Once` | Purpose |
 | --- | --- |
 | `still(f, i)` | `False` when the story went on or the person left, so that the words no longer fit. |

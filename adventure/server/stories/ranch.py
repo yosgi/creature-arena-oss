@@ -415,7 +415,7 @@ EPISODE = Episode(
     talks=frozenset(STORY),
     once={
         EVIDENCE: Once(still=lambda f, i: FRAUD not in f.flags),
-        RETURN: Once(mark='ranchStory'),
+        RETURN: Once(still=lambda f, i: FRAUD in f.flags and CHOICE in f.flags, mark='ranchStory'),
         CALL: Once(still=lambda f, i: f.ranch_visible(FRAUD) and CHOICE not in f.flags),
     },
     again={

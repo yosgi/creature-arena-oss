@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import story_talks
+from field.dialogue import RETURNS
 from field.wild import Field
 from rooms import saves
 from rooms.room import join, leave
@@ -15,7 +16,7 @@ from stories.episode import Once
 from test_growth import Peer
 from test_rewind import Rooms
 from world.places import SPOTS
-from world.regions import TOWN, Z, center
+from world.regions import TOWN, Z, center, region_id
 
 RANCH = Z('ranch')
 
@@ -64,6 +65,7 @@ class Talks(Rooms):
         """The server starts again: the room comes from its save."""
         code = next(c for c, r in self.app['rooms'].items() if r is self.room)
         keys = self.room.tokens[:]
+        self.code = code
         self.app['rooms'].clear()
         for i in seats:
             self.peers[i] = Peer()
@@ -134,10 +136,21 @@ class ComesBack(Talks):
         self.assertEqual('tide_reveal', self.key())
         self.assertEqual(before, str(have()))
 
+    async def test_the_news_of_haiyin_after_a_restart_at_the_result(self):
+        f = await self.start()
+        f.results[0] = dict(outcome='A', tideStory=True)
+        self.drop(0)
+        self.drop(1)
+        await self.restart((0, 1))
+        self.assertEqual('tide_reveal', self.key())
+        self.assertTrue(self.field.tide_story['heard'])
+        for log in self.field.log:
+            self.assertEqual(1, str(log).count('至今没有回来'))
+
     async def test_dropping_again_and_again_leaves_one(self):
         f = await self.start()
         f.tide_reveal(0)
-        for _ in range(5):
+        for _ in range(4):
             self.drop()
             await self.back()
         self.drop()
@@ -509,18 +522,21 @@ class Saved(Talks):
         for mark, value, key in (('tideStory', True, 'tide_reveal'), ('meadowStory', True, 'meadow_result'),
                                  ('lakeStory', lake.AFTERMATH, lake.AFTERMATH)):
             f.results[0] = {'outcome': 'A', mark: value}
-            self.assertEqual([[(key, TOWN)], []], f.unread_talks())
+            self.assertEqual([[(key, TOWN, 0)], []], f.unread_talks())
 
     async def test_old_and_broken_saves(self):
         f = await self.start(solo=True)
         data = saves.snapshot(self.room)
         self.assertEqual([[], []], data['unread'])
         for bad in (None, 3, 'x', {}, [None, 4], [[1, ['tide_reveal'], ['nobody', 'tide_town'],
-                                                   ['tide_reveal', 'nowhere'], [3, 4]]]):
+                                                   ['tide_reveal', 'nowhere'], [3, 4],
+                                                   ['tide_reveal', 'tide_town', -1], [['x'], 'tide_town', 0],
+                                                   ['tide_reveal', 'tide_town', 'often'],
+                                                   ['tide_reveal', 'tide_town', RETURNS]]]):
             with self.subTest(bad):
                 f.load_unread(bad)
                 self.assertEqual([[], []], f.unread)
-        f.load_unread([[['tide_reveal', 'tide_town']]])
+        f.load_unread([[['tide_reveal', 'tide_town', 2]]*2])
         self.assertEqual([[['tide_reveal', TOWN, 0]], []], f.unread)
 
 
@@ -558,13 +574,24 @@ class GoesBack(Talks):
         self.assertNotEqual('tide_reveal', self.key())
         self.assertEqual([[], []], self.field.unread)
 
-    async def test_what_was_not_read_comes_back(self):
+    async def test_what_waited_still_comes_back(self):
+        f = await self.start()
+        f.tide_reveal(0)
+        self.drop()
+        self.room.rewind.take()
+        self.breaks()
+        await self.back()
+        self.assertEqual('tide_reveal', self.key())
+
+    async def test_the_talk_of_the_step_that_failed_does_not(self):
+        """It may be the mistake itself."""
         f = await self.start()
         f.tide_reveal(0)
         self.room.rewind.take()
         self.breaks()
         self.steps(1)
-        self.assertEqual('tide_reveal', self.key())
+        self.assertIsNone(self.key())
+        self.assertEqual([[], []], self.field.unread)
 
     async def test_an_action_that_fails_leaves_the_page_open(self):
         f = await self.start()
@@ -574,6 +601,129 @@ class GoesBack(Talks):
         self.assertEqual('tide_departure', self.key())
         self.press('dismiss', self.field.panel[0][1])
         self.assertIsNone(self.key())
+
+
+class AlwaysOpens(Talks):
+    """Whatever is wrong with a talk, the save can be opened and played on."""
+
+    def bad_step(self):
+        old = Field.tick_dialogue
+
+        def tick(f):
+            if any(p and p[0] == 'tide_reveal' for p in f.panel):
+                raise KeyError('bug')
+            return old(f)
+        return patch.object(Field, 'tick_dialogue', tick)
+
+    def bad_page(self):
+        old = Field.tide_point
+
+        def point(f, i, key, ticket):
+            if key == 'tide_reveal':
+                raise KeyError('bug')
+            return old(f, i, key, ticket)
+        return patch.object(Field, 'tide_point', point)
+
+    async def lives(self):
+        """The room runs in the loop of the server and is not closed."""
+        self.assertFalse(await self.run_for(lambda: not self.app['rooms'], 25))
+        self.room.game.view(0)
+
+    async def test_a_step_that_fails_while_it_is_open(self):
+        for solo in (True, False):
+            with self.subTest(solo=solo), self.bad_step(), self.assertLogs(level='ERROR'):
+                f = await self.start(solo)
+                f.tide_reveal(0)
+                await self.lives()
+                self.assertIsNone(self.key())
+                self.drop()
+                await self.restart()
+                await self.lives()
+                self.assertIsNone(self.key())
+
+    async def test_a_page_that_fails(self):
+        with self.bad_page(), self.assertLogs(level='ERROR'):
+            for again in (self.back, self.restart):
+                with self.subTest(again.__name__):
+                    f = await self.start(solo=True)
+                    f.tide_reveal(0)
+                    with self.assertRaises(KeyError):
+                        self.room.game.view(0)
+                    self.drop()
+                    await again()
+                    self.assertIsNone(self.key())
+                    self.assertEqual([[], []], self.field.unread)
+                    await self.lives()
+
+    async def test_saved_while_it_was_open(self):
+        for bad in (self.bad_step, self.bad_page):
+            with self.subTest(bad.__name__), bad(), self.assertLogs(level='ERROR'):
+                f = await self.start(solo=True)
+                f.tide_reveal(0)
+                self.room.save()
+                await self.restart()
+                await self.lives()
+                self.assertIsNone(self.key())
+                await self.lives()
+                self.assertEqual([[], []], saves.snapshot(self.room)['unread'])
+
+    async def test_also_in_a_room_that_does_not_forgive(self):
+        """There a mistake closes the room, and the save counts how often the talk came back."""
+        self.app['forgiving'] = False
+        f = await self.start(solo=True)
+        f.tide_reveal(0)
+        self.room.save()
+        closed = 0
+        with self.bad_step(), self.assertLogs(level='ERROR'):
+            for _ in range(RETURNS+2):
+                self.app['creates'].clear()
+                await self.restart()
+                closed += await self.run_for(lambda: not self.app['rooms'], 12)
+                self.app['rooms'].setdefault(self.code, self.room)
+        self.assertLessEqual(closed, RETURNS)
+        self.assertIsNone(self.key())
+
+    async def test_a_page_that_cannot_be_closed(self):
+        f = await self.start()
+        f.tide_reveal(0)
+        with patch.object(Field, 'tide_dismiss', lambda *a: 1/0), self.assertLogs(level='ERROR'):
+            self.press('dismiss', f.panel[0][1])
+            self.assertEqual('tide_reveal', self.key())
+            self.drop()
+            await self.back()
+        self.assertIsNone(self.key())
+
+    async def test_it_comes_back_a_few_times_only(self):
+        f = await self.start(solo=True)
+        f.tide_reveal(0)
+        for n in range(RETURNS):
+            self.drop()
+            if n % 2:
+                await self.restart()  # the save knows the number
+                self.app['creates'].clear()
+            else:
+                await self.back()
+            self.assertEqual('tide_reveal', self.key())
+        self.drop()
+        await self.back()
+        self.steps(1)
+        self.assertIsNone(self.key())
+        # Closing it starts the number anew.
+        self.field.tide_reveal(0)
+        self.drop()
+        await self.back()
+        self.assertEqual({'tide_reveal': 1}, self.field.returned[0])
+        self.read()
+        self.assertEqual({}, self.field.returned[0])
+
+    async def test_a_save_that_names_a_talk_the_story_has_not_reached(self):
+        for key in registry.ONCE:
+            with self.subTest(key):
+                f = await self.start(solo=True)
+                f.load_unread([[[key, region_id(f.players[0]['region']), 0]], []])
+                self.steps(.2)
+                self.room.game.view(0)
+                self.assertNotEqual(ranch.RETURN, self.key())
 
 
 class Registered(unittest.TestCase):

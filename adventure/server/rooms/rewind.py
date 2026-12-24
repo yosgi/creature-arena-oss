@@ -167,8 +167,12 @@ class Rewind:
             return False
         COUNT['action'] += 1
         self.put(self.last)
-        if self.room.game.field:
-            self.room.game.field.notice(i, UNDONE)
+        field = self.room.game.field
+        if field:
+            field.notice(i, UNDONE)
+            if field.panel[i]:
+                # Perhaps the page cannot be closed: then leaving the game closes it for good.
+                field.last_return(i, field.panel[i][0])
         return len(self.failed[i]) <= PATIENCE
 
     def back(self):
@@ -182,10 +186,15 @@ class Rewind:
         self.tries = 2 if copies[0] is self.older else 1
         self.until = max(self.until, moment(self.room.game)+1)
         self.last = copies[0]
+        before = self.room.game.field
         self.put(self.last)
         field = self.room.game.field
         for i in (0, 1) if field else ():
-            field.talk_left(i)  # what was not read to the end comes back
+            # The talk that was open may be the mistake: it closes and does not come back, or the
+            # room would fail again and again, also from its save.
+            for panel in (before and before.panel[i], field.panel[i]):
+                if panel:
+                    field.drop_talk(i, panel[0])
             field.stop(i)
             field.notice(i, BACK)
         return True

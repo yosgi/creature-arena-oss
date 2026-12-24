@@ -25,6 +25,9 @@ JOINT = {REST: ('sleep', 'awake'), PLAY: ('join', 'alone')}
 # same map a plain press by one trainer does not decide them (Panels.resolve).
 ALONE = set()
 SPENDING = {'pay'}  # answers that cost both trainers coins
+# So often a talk said only once comes back without being closed. Whatever is wrong with it, a save
+# can always be opened and played on.
+RETURNS = 5
 
 
 def once_talks():
@@ -59,6 +62,7 @@ class Dialogue:
         self.words = [[], []]  # scenes that wait until the trainer is free
         # Talks said only once whose reader lost the connection: [key, region, ticket], oldest first.
         self.unread = [[], []]
+        self.returned = [{}, {}]  # talk said only once -> how often it came back and was not closed
         self.read = [{}, {}]  # talk said only once -> ticket of the panel the trainer closed
 
     # ---- Scenes without a place ----
@@ -136,16 +140,36 @@ class Dialogue:
     def owe_talk(self, i, key, ticket=0):
         """This trainer has yet to read a talk said only once."""
         self.unread[i] = [row for row in self.unread[i] if row[0] != key]
-        self.unread[i].append([key, self.players[i]['region'], ticket])
+        if self.returned[i].get(key, 0) < RETURNS:
+            self.unread[i].append([key, self.players[i]['region'], ticket])
+        else:
+            self.returned[i].pop(key)
+
+    def drop_talk(self, i, key):
+        """Something is wrong while this talk is open: it does not come back."""
+        if key in once_talks():
+            self.unread[i] = [row for row in self.unread[i] if row[0] != key]
+            self.returned[i].pop(key, None)
+            self.want_save = True
+
+    def last_return(self, i, key):
+        """This page may be broken: if its reader leaves with it open, it stays away."""
+        if key in once_talks():
+            self.returned[i][key] = RETURNS
+            self.want_save = True
 
     def talk_back(self, i):
         """This trainer is connected again. The talk opens before the story takes its next step."""
         talks = once_talks()
         still = lambda key: not talks[key].still or asked(talks[key].still, self, i)
         # Not on another map, not when the story went on, and not twice when it opened it again.
+        waiting = [row[0] for row in self.unread[i]]
         self.unread[i] = [row for row in self.unread[i] if row[1] == self.players[i]['region']
                           and (not self.panel[i] or self.panel[i][0] != row[0]) and still(row[0])]
-        if self.unread[i] and self.can_read(i):
+        for key in waiting:
+            if not self.reads(i, key):
+                self.returned[i].pop(key, None)
+        if self.unread[i] and asked(self.can_read, i):
             key = self.unread[i].pop(0)[0]
             self.stop(i)
             self.ticket += 1
@@ -154,6 +178,11 @@ class Dialogue:
             self.changes[i] += 1
             if talks[key].ready:
                 asked(talks[key].ready, self, i)
+            self.returned[i][key] = self.returned[i].get(key, 0)+1
+            self.want_save = True  # the save knows how often
+            if not asked(self.actions, i):  # the page cannot be written
+                self.panel[i] = None
+                self.drop_talk(i, key)
 
     def reads(self, i, key):
         """Whether this trainer has the talk open or still has to read it."""
@@ -164,6 +193,7 @@ class Dialogue:
         """This trainer closed the panel: not again, also when the room goes back a moment."""
         if panel and panel[0] in once_talks():
             self.read[i][panel[0]] = panel[1]
+            self.returned[i].pop(panel[0], None)
             self.want_save = True
 
     def keep_read(self, old):
@@ -186,8 +216,8 @@ class Dialogue:
             self.changes[i] += 1
 
     def unread_talks(self):
-        """For the save: (key, region) of the talks each trainer has not read to the end, with the
-        one that is open and the one that follows the result on the screen."""
+        """For the save: (key, region, how often it came back) of the talks each trainer has not read
+        to the end, with the one that is open and the one that follows the result on the screen."""
         out = []
         for i in range(2):
             z, done = self.players[i]['region'], self.results[i] or {}
@@ -195,15 +225,22 @@ class Dialogue:
             row.update({key: z for key in [self.open_once(i)] if key})
             row.update({key: z for key, once in once_talks().items()
                         if once.mark and done.get(once.mark) in (True, key)})
-            out.append([] if self.solo and i else list(row.items()))
+            out.append([] if self.solo and i else [
+                (key, at, self.returned[i].get(key, 0)) for key, at in row.items()])
         return out
 
     def load_unread(self, saved):
+        """Rows of a save that are damaged or that nobody knows are left out."""
         for i, row in enumerate(saved[:2] if isinstance(saved, list) else []):
             for item in row if isinstance(row, list) else []:
-                if (isinstance(item, list) and len(item) == 2 and all(isinstance(x, str) for x in item)
-                    and item[0] in once_talks() and region_index(item[1]) is not None):
-                    self.unread[i].append([item[0], region_index(item[1]), 0])
+                if not isinstance(item, list) or len(item) not in (2, 3):
+                    continue
+                key, region, times = (*item, 0)[:3]
+                if (isinstance(key, str) and key in once_talks() and isinstance(region, str)
+                    and region_index(region) is not None and type(times) is int and 0 <= times < RETURNS
+                    and not any(old[0] == key for old in self.unread[i]) and not (self.solo and i)):
+                    self.unread[i].append([key, region_index(region), 0])
+                    self.returned[i][key] = times
 
     # ---- Listening ----
     def can_listen(self, j, i):
