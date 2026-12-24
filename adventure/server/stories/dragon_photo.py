@@ -34,18 +34,31 @@ GREET_NEAR, GREET_FAR, GREET_REST = 110, 240, 60
 PET_SIDE, PET_PAIR, PET_BACK = 33, 22, 15
 PET_PACE = 95  # pixels per second
 
+PETTED = ('电龙眯起眼睛，把头往手心里蹭了蹭。', '电龙闭上眼睛，喉咙里轻轻咕噜了一声。', '电龙的头暖暖的，还带着一点太阳的味道。')
 LEAD_FED = (
     ('乔叔', '它肯吃东西了！都别动，我上楼拿相机。'),
     ('A', '要拍照吗？'),
     ('B', '一起拍吧。电龙也来！'),
-    ('旁白', '电龙看了看你们，挪了两步，挤到中间坐下。'),
+    ('旁白', '电龙看了看你们，在中间坐得直直的。'),
     ('乔叔', '再靠近一点，灯塔也要拍进去。好，看这边！'),
 )
 LEAD_KEPT = (
     ('乔叔', '它肯让你们陪着坐，可不容易。等着，我上楼拿相机。'),
     ('B', '我们和电龙一起拍一张吧。'),
-    ('旁白', '电龙还望着海面。过了一会儿，它往你们这边挪了挪，转过头来。'),
+    ('旁白', '电龙还望着海面。过了一会儿，它自己转过头来了。'),
     ('乔叔', '对，就这样。看这边！'),
+)
+LEAD_FED_ALONE = (  # as many lines: it looks into the camera at the fourth
+    LEAD_FED[0],
+    ('*', '要拍照吗？'),
+    ('*', '电龙也来！'),
+    ('旁白', '电龙看了看你，坐得直直的。'),
+    LEAD_FED[4],
+)
+LEAD_KEPT_ALONE = (
+    ('乔叔', '它肯让你陪着坐，可不容易。等着，我上楼拿相机。'),
+    ('*', '我和电龙一起拍一张吧。'),
+    *LEAD_KEPT[2:],
 )
 PRINT_LINES = (
     ('旁白', '咔嚓。'),
@@ -53,6 +66,11 @@ PRINT_LINES = (
     ('A', '是它的尾巴太亮了。'),
     ('乔叔', '这张你们带走。我再洗一张摆在灯塔里，跟那张旧照片放在一块儿。'),
     ('A', '等找到它的主人，就拿这张给他看。'),
+)
+PRINT_ALONE = (
+    PRINT_LINES[0],
+    ('*', '哎，我没看镜头。……是它的尾巴太亮了。'),
+    *PRINT_LINES[3:],
 )
 OLD_LINES = (
     ('旁白', '小桌上立着一张旧照片，边角都磨白了。一个人站在灯塔下，背对着镜头，怀里抱着一只小小的咩利羊。'),
@@ -63,6 +81,13 @@ OLD_LINK = (
     ('B', '你看这只咩利羊，尾巴尖上也亮着一点光。'),
     ('A', '是电龙小时候。那这个人，就是它在等的人。'),
     ('B', '只拍到了背影……没关系，电龙认得他。'),
+)
+
+
+OLD_LINK_ALONE = (
+    OLD_LINK[0],
+    ('*', '这只咩利羊，尾巴尖上也亮着一点光。是电龙小时候。'),
+    ('*', '那这个人，就是它在等的人。只拍到了背影……没关系，电龙认得他。'),
 )
 
 
@@ -100,6 +125,11 @@ class DragonPhoto:
         p, s = self.players[i], SPOTS['lamplight']
         return p['region'] == TOWN and dist(p['pos'], center(s['x'], s['y'])) <= reach
 
+    def near_dragon_stands(self, person):
+        """Whether this resident is in the picture with Ampharos."""
+        s = SPOTS['lamplight']
+        return person.z == TOWN and dist(person.pos, center(s['x'], s['y'])) <= 150
+
     def dragon_greeting(self):
         """Its greeting on a later visit, following the journey. It only addresses "you", since
         the other trainer may be elsewhere.
@@ -107,22 +137,22 @@ class DragonPhoto:
         from stories.lake import NET
         from stories.ranch import FRAUD
         if any(row.get('maple') == '胜利' for row in self.seen[:1 if self.solo else 2]):
-            return '电龙的尾巴亮了两下。它往你身后看了一会儿，没有别人，就把头靠了过来。'
+            return '电龙的尾巴亮了两下。它往海那边看了一眼，又低下头，靠了过来。'
         if NET in self.flags:
-            return '电龙的尾巴亮了两下。它绕着你闻了一圈，好像在看有没有受伤。'
+            return '电龙的尾巴亮了两下。它低下头闻了闻你，好像在看有没有受伤。'
         if FRAUD in self.flags:
-            return '电龙的尾巴亮了两下。它闻到你身上的羊毛味，学咩利羊叫了一声。'
+            return '电龙的尾巴亮了两下。它低下头，闻到你身上的羊毛味，学咩利羊叫了一声。'
         return '电龙认出了你，尾巴上的灯亮了两下。'
 
     def photo_panel(self, i, key):
         """Return (title, text, buttons, photo to show)."""
         if key == LEAD:
-            lines = LEAD_FED if 'give' in self.tide_story['choice'] else LEAD_KEPT
-            return '灯塔下的合照', self.tide_lines(lines), [['shoot', '看镜头！']], None
+            lines = (LEAD_FED, LEAD_FED_ALONE) if 'give' in self.tide_story['choice'] else (LEAD_KEPT, LEAD_KEPT_ALONE)
+            return '灯塔下的合照', self.tide_cast_lines(i, *lines), [['shoot', '看镜头！']], None
         if key == PRINT:
-            return '灯塔下的合照', self.tide_lines(PRINT_LINES), [['continue', '收进手记']], 'new'
-        lines = OLD_LINES + (OLD_LINK if self.dragon_photo() else ())
-        return '灯塔里的旧照片', self.tide_lines(lines), [['continue', '放回原处']], 'old'
+            return '灯塔下的合照', self.tide_cast_lines(i, PRINT_LINES, PRINT_ALONE), [['continue', '收进手记']], 'new'
+        link = (OLD_LINK, OLD_LINK_ALONE) if self.dragon_photo() else ((), ())
+        return '灯塔里的旧照片', self.tide_cast_lines(i, *(OLD_LINES+rows for rows in link)), [['continue', '放回原处']], 'old'
 
     def photo_resolve(self, i, key, cmd):
         if key == LEAD and cmd == 'shoot' and self.photo_ready(i):
@@ -254,8 +284,8 @@ class DragonPhoto:
         self.pet_step()
 
     def pet_words(self, i):
-        self.share(i, '电龙闭上眼睛，尾巴一下一下轻轻拍着地。' if self.dragon_photo() else
-                   '电龙眯起眼睛，把头往你手心里蹭了蹭。')
+        turn = self.__dict__['petted'] = self.__dict__.get('petted', -1)+1
+        self.share(i, PETTED[turn % len(PETTED)])
 
     def pet_end(self):
         """When all of them take their hands away, or None while somebody is still on the way."""

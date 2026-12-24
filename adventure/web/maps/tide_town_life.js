@@ -120,7 +120,7 @@ const FLEET = [318, 948], FERRY = [970, 962]   // the boat painted yesterday lie
 const cellOf = (x, y) => [(x - 12) / T, (y - 21) / T]
 export const moving = [
   ...BOATS.map(([v, x, y]) => ['tt_boat', ...cellOf(x, y), v]), ['tt_boat', ...cellOf(180, 1096), 2], ['tt_ferry', ...cellOf(...FERRY), 0],
-  ['tt_shut', 5, 24, 0], ['tt_shut', 58, 23, 1], ['tt_shut', 20, 13, 2], ['tt_shut', 3, 23, 3], ['tt_shut', 60, 22, 3],
+  ['tt_shut', 5, 24, 0], ['tt_shut', 58, 23, 1], ['tt_shut', 20, 13, 2], ['tt_shut', 3, 23, 3], ['tt_shut', 60, 22, 3], ['tt_shut', 32, 5, 4],
 ]
 function ripple(art, u, v, w, t) { for (let i = 0; i < 2; i++) { const k = (t * .35 + i / 2) % 1; art.oval(u, v + 2, w * (.8 + k * .3), 3 + k * 4, `rgba(226,248,250,${.34 * (1 - k)})`) } }
 function boat(E, kind, v, x, y, phase, w) {
@@ -239,11 +239,17 @@ export const tools = {
 }
 // ---- Roads that are not open yet: a fence of odd posts, a lantern, and what lies about ----
 const TRAIL = [492, 330] // the trestles across the forest path
+const NORTH = [780, 142] // and across the road to the meadow
 function shut(E) {
   for (const g of E.shut || []) {
     if (g.x === 19 && g.y === 13 && seen(E, TRAIL[0], TRAIL[1])) {
       E.objects.push([TRAIL[1], () => E.sprite('tt_shut', 2, ...TRAIL)])
       E.objects.push([TRAIL[1] + 1, () => { if (E.dark > .1) E.art.glow(TRAIL[0] + 1, TRAIL[1] - 36, 20 + Math.sin(E.t * 3) * 2, '#ffcf7a99') }])
+    }
+    if (g.x === 32 && g.y === 5 && seen(E, ...NORTH)) {
+      E.objects.push([NORTH[1], () => E.sprite('tt_shut', 4, ...NORTH)])
+      for (const x of [NORTH[0] - 58, NORTH[0] + 56]) E.objects.push([NORTH[1] - 6, () => E.sprite('tt_shut', 3, x, NORTH[1] - 6)])
+      E.objects.push([NORTH[1] + 1, () => { if (E.dark > .1) E.art.glow(NORTH[0] + 16, NORTH[1] - 38, 20 + Math.sin(E.t * 3) * 2, '#ffcf7a99') }])
     }
     const west = g.x === 4 && g.y === 24, side = west ? 5 : 58, low = west ? 0 : -30
     if (!west && !(g.x === 59 && g.y === 24) || !seen(E, U(side), V(24))) continue
@@ -296,6 +302,7 @@ function bunting({ art, objects, t }) {
 // What this file draws itself: the ferry (a ring at its hull would lie under it) and the fallen tree.
 export const spots = {
   tide_ferry_shut: { free: [FERRY[0] - 60, FERRY[1] - 84, FERRY[0] + 64, FERRY[1] + 6] },
+  tide_north_shut: { x: NORTH[0], y: NORTH[1] + 4, half: 46, free: [NORTH[0] - 46, NORTH[1] - 52, NORTH[0] + 46, NORTH[1]] },
   tide_trail_shut: { x: TRAIL[0], y: TRAIL[1] + 4, half: 42, free: [TRAIL[0] - 46, TRAIL[1] - 50, TRAIL[0] + 46, TRAIL[1]] },
 }
 export function scene(E) { sea(E); channel(E); arrived(E); shut(E); kites(E); if (seen(E, 948, 880)) pot(E); stones(E); if (seen(E, 756, 470, 130)) bunting(E); }

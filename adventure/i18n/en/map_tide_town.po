@@ -16,12 +16,12 @@ msgid "从这儿看，海一直连到天上。"
 msgstr "From here the sea goes all the way up to the sky."
 
 #: server/world/maps/tide_town.py
-msgid "光扫过去，海亮一下，又黑了。数一数，隔七下。"
-msgstr "The light sweeps by, the sea shines for a moment and goes dark. Count to seven, and it’s back."
+msgid "光扫过去，海亮一下，又黑了。"
+msgstr "The beam sweeps by. The sea lights up for a moment, then goes dark again."
 
 #: server/world/maps/tide_town.py
-msgid "海和雨分不出来了。灯塔还是亮着。"
-msgstr "You can’t tell the sea from the rain. The lighthouse is still lit."
+msgid "海和雨分不出来了，全是灰蓝色的。"
+msgstr "You can't tell the sea from the rain any more. It's all grey-blue."
 
 #: server/world/maps/tide_town.py
 msgid "渡口的候船亭"
@@ -60,8 +60,8 @@ msgid "桌布上有一圈杯子印。桌子底下还有几粒面包渣。"
 msgstr "A ring from a cup on the tablecloth. A few crumbs under the table."
 
 #: server/world/maps/tide_town.py
-msgid "面包房开着门，香味飘了一街。"
-msgstr "The bakery’s door is open, and the whole street smells of bread."
+msgid "面包房的窗子还亮着，香味飘了一街。"
+msgstr "The bakery windows are still lit, and the smell drifts down the whole street."
 
 #: server/world/maps/tide_town.py
 msgid "伞够大，淋不着。水渠里的水声大了一点。"
@@ -82,6 +82,10 @@ msgstr "Creak. This plank used to be at sea. It still goes up and down."
 #: server/world/maps/tide_town.py
 msgid "咯吱，咯吱。轻一点，隔壁睡了。"
 msgstr "Creak, creak. Gently, next door is asleep."
+
+#: server/world/maps/tide_town.py
+msgid "板子湿漉漉的，咯吱变成了咕叽。"
+msgstr "The board is soaking wet. The creak has turned into a squelch."
 
 #: server/world/maps/tide_town.py
 msgid "把脸伸进去"
@@ -202,6 +206,14 @@ msgstr "A lantern hangs on the fence. The tree is sawn halfway through, with a n
 #: server/world/maps/tide_town.py
 msgid "木牌上写着「大风刮倒了一棵树，锯开了再走」。锯末泡了雨，软乎乎的，像一碗燕麦粥。"
 msgstr "The sign says: “The wind blew a tree down. Please wait until it’s sawn up.” The rain has turned the sawdust into something like porridge."
+
+#: server/world/maps/tide_town.py
+msgid "木牌上贴着张纸条：「去风车草原的，先到灯塔下来找我一趟。乔叔」。"
+msgstr "A note is stuck to the board: “If you're off to Windmill Meadow, come and see me below the lighthouse first. Uncle Joe.”"
+
+#: server/world/maps/tide_town.py
+msgid "围栏上挂着一盏灯，照着一张纸条：「去风车草原的，先到灯塔下来找我一趟。乔叔」。"
+msgstr "A lamp hangs on the fence and lights up a note: “If you're off to Windmill Meadow, come and see me below the lighthouse first. Uncle Joe.”"
 
 #: server/world/maps/tide_town.py
 msgid "渡船"

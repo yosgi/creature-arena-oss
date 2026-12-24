@@ -8,6 +8,7 @@ from copy import deepcopy
 from math import dist
 
 from field.dialogue import ALONE, JOINT, SPENDING
+from field.together import WITNESS
 from i18n import listing, say, segments, spoken
 from stories.dragon_photo import OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
 from stories import scenes, tide_folk, tide_people
@@ -53,6 +54,17 @@ MEET_EMPTY = (
     ('A', '馆主海音天天在水边，她肯定知道怎么回事。'),
     ('B', '走，去问问。'),
 )
+# What one of them says when the friend is somewhere else: '*' is whoever is there.
+MEET_ALONE = (
+    ('*', '电龙，吃饭啦！刚出炉的，还烫手呢。蜂蜜味的哦？'),
+    ('旁白', '电龙没有回头，一直望着海面。'),
+    ('*', '……连耳朵都没动。馆主海音天天在水边，她肯定知道怎么回事。去问问。'),
+)
+MEET_EMPTY_ALONE = (
+    ('*', '电龙？你好呀。喂——这边！'),
+    ('旁白', '电龙没有回头，一直望着海面。'),
+    MEET_ALONE[2],
+)
 REVEAL = (
     ('海音', '打得不错。徽章拿好，别掉水里。'),
     ('A', '第一枚！我就说今天能拿到吧！'),
@@ -63,14 +75,34 @@ REVEAL = (
     ('B', '你连船都没有。先让它吃口东西吧。'),
     ('A', '……嗯。先回去看看它。'),
 )
+REVEAL_ALONE = (
+    REVEAL[0],
+    ('*', '第一枚！我就说今天能拿到吧！……海音馆主，灯塔下面那只电龙，它在等谁呀？'),
+    REVEAL[3], REVEAL[4],
+    ('*', '那我出海去找！'),
+    ('海音', '你连船都没有。先让它吃口东西吧。'),
+    ('*', '……嗯。先回去看看它。'),
+)
 RETURN = (
     ('B', '电龙，我们知道你在等谁了。'),
     ('A', '我们正好要出远门。路上见到他，我第一个告诉你。'),
     ('B', '你得吃饭呀。他回来一看你瘦了，准要念叨半天。'),
     ('旁白', '电龙终于转过头，看向你们，轻轻叫了一声。'),
 )
+RETURN_ALONE = (  # as many lines: it turns its head at the fourth
+    ('*', '电龙，我知道你在等谁了。'),
+    ('*', '我正好要出远门。路上见到他，我第一个告诉你。'),
+    RETURN[2],
+    ('旁白', '电龙终于转过头，看向你，轻轻叫了一声。'),
+)
+GIVEN = (('B', '吃了吃了！你看，它在嚼！'), ('A', '慢点吃，没人跟你抢。'))
+GIVEN_ALONE = (('*', '吃了吃了！慢点吃，没人跟你抢。'),)
+COAT = ('乔叔', '我劝了好几天，嘴皮子都磨破了，它就是不理我。这件赶海雨衣你拿着，海边的雨说来就来，别着凉。')
+KEPT = (('A', '路还长，面包我们先留着。'), ('B', '那下次来，给它带个更大的。'))
+KEPT_ALONE = (('*', '路还长，面包我先留着。下次来，给你带个更大的。'),)
 GIVE = '电龙闻了闻面包，低下头，慢慢吃了起来。'
 KEEP = '两位训练家陪电龙坐了一会儿。电龙轻轻叫了一声，又转过头望向海面。'
+KEEP_ALONE = '你陪电龙坐了一会儿。电龙轻轻叫了一声，又转过头望向海面。'
 # The two sheets of letter paper. What is written on them is only told at the very end of the
 # journey (docs/story_homecoming.md); until then nothing may show or hint at the words.
 LETTER_ASK = (
@@ -102,6 +134,10 @@ LEAVE = (
     ('B', '穿过风车草原就是牧场，那边也有道馆。'),
     ('B', '听说还有现挤的牛奶。'),
     ('A', '你就惦记吃的。走走走！'),
+)
+LEAVE_ALONE = (
+    ('*', '第一枚到手！穿过风车草原就是牧场，那边也有道馆。'),
+    ('*', '听说还有现挤的牛奶。走走走！'),
 )
 STORY_SPOTS = {'tide_opening', 'tide_quest', 'tide_bakery', 'tide_reveal', 'tide_departure',
                'tide_outcome', LETTER, SAME, 'meadow_mill', 'meadow_result'} | PHOTO_PANELS
@@ -193,6 +229,26 @@ class TideStory(TideScenes, DragonPhoto):
                         say('{speaker}：「{words}」', speaker=names.get(speaker, speaker), words=line)
                         for speaker, line in rows], '\n')
 
+    def tide_pair(self, i):
+        """Whether the friend is near enough to say their lines, as it was when this talk was first read:
+        nobody's page changes while they read it."""
+        if self.solo:
+            return True
+        ticket = self.panel[i][1] if self.panel[i] else self.ticket
+        kept = self.__dict__.setdefault('tide_pairs', {})  # rooms from before have none
+        if ticket not in kept:
+            j = self.company(i)
+            near = j is not None and dist(self.players[i]['pos'], self.players[j]['pos']) <= WITNESS
+            for old in [t for t in kept if t < ticket-8]:
+                del kept[old]
+            kept[ticket] = near
+        return kept[ticket]
+
+    def tide_cast_lines(self, i, rows, alone):
+        """rows with the friend beside, else what this trainer says alone."""
+        return self.tide_lines(rows if self.tide_pair(i) else
+                               [('AB'[i] if who == '*' else who, line) for who, line in alone])
+
     def tide_open(self, i, key):
         self.ticket += 1
         self.panel[i] = (key, self.ticket)
@@ -253,10 +309,10 @@ class TideStory(TideScenes, DragonPhoto):
                 text = QUEST
                 buttons = [['accept', '接受委托 · 每人 30 金币'], ['later', '暂时不帮忙']]
         elif key == 'tide_reveal':
-            title, text = '海音 · 电龙的主人', self.tide_lines(REVEAL)
+            title, text = '海音 · 电龙的主人', self.tide_cast_lines(i, REVEAL, REVEAL_ALONE)
             buttons = [['continue', '继续']]
         elif key == 'tide_departure':
-            title, text = '下一站 · 风车草原', self.tide_lines(LEAVE)
+            title, text = '下一站 · 风车草原', self.tide_cast_lines(i, LEAVE, LEAVE_ALONE)
             buttons = [['continue', '继续冒险']]
         elif key == 'meadow_mill':
             title = '小穗'
@@ -282,11 +338,9 @@ class TideStory(TideScenes, DragonPhoto):
         elif key == 'tide_outcome':
             title = '电龙'
             if choice == 'give':
-                text = GIVE + '\n' + self.tide_lines((('B', '吃了吃了！你看，它在嚼！'), ('A', '慢点吃，没人跟你抢。'),
-                                                      ('乔叔', '我劝了好几天，嘴皮子都磨破了，它就是不理我。这件赶海雨衣你拿着，海边的雨说来就来，别着凉。'))) + '\n获得时装：赶海雨衣'
+                text = GIVE + '\n' + self.tide_cast_lines(i, (*GIVEN, COAT), (*GIVEN_ALONE, COAT)) + '\n获得时装：赶海雨衣'
             else:
-                text = KEEP + '\n' + self.tide_lines((('A', '路还长，面包我们先留着。'),
-                                                      ('B', '那下次来，给它带个更大的。')))
+                text = (KEEP if self.tide_pair(i) else KEEP_ALONE) + '\n' + self.tide_cast_lines(i, KEPT, KEPT_ALONE)
                 if fed:
                     text += '\n电龙已经肯吃东西了，抬头欢迎你。'
             buttons = [['continue', '继续']]
@@ -315,18 +369,19 @@ class TideStory(TideScenes, DragonPhoto):
             elif not story['accepted']:
                 text = ('电龙正在灯塔旁吃面包。乔叔还在附近。' if fed else
                         '一只电龙坐在灯塔下面，望着海。旁边的乔叔直叹气，好像正想找人帮忙。'
-                        if self.life.residents[4].z == TOWN else
+                        if self.near_dragon_stands(self.life.residents[4]) else
+                        '一只电龙坐在灯塔下面，望着海，一动也不动。' if self.life.residents[4].z == TOWN else
                         '一只电龙坐在灯塔下面，望着海。灯塔的窗子亮着，里面有人在叹气。')
             elif not story['heard']:
                 if not story['met']:
-                    text = self.tide_lines(MEET if count else MEET_EMPTY)
+                    text = self.tide_cast_lines(i, *((MEET, MEET_ALONE) if count else (MEET_EMPTY, MEET_EMPTY_ALONE)))
                     buttons = [['meet_dragon', '去问海音']]
                 elif self.tide_seen_gym():
                     text = '电龙一直望着海面。海音就在道馆里，去问问她吧。'
                 else:
-                    text = '电龙一直望着海面。你站到它旁边，它往边上让了让，眼睛没离开海。'
+                    text = '电龙一直望着海面。你站到它旁边，它没有躲开，眼睛也没离开海。'
             else:
-                text = self.tide_lines(RETURN) + (
+                text = self.tide_cast_lines(i, RETURN, RETURN_ALONE) + (
                     say('\n背包中的蜂蜜面包：{n} / 3', n=count) if self.solo
                     else say('\n两个人背包里的蜂蜜面包：{n} / 3', n=count))
                 if count >= AMOUNT:

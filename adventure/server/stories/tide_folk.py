@@ -291,11 +291,12 @@ def facts(f, person):
     """Only what has happened and what can be seen now."""
     story, active, eating = f.tide_story, f.tide_story['active'], person.part == 'evening'
     sails = f.gate_open(TOWN, FERRY)
+    at_boat = person.z == TOWN and not eating  # in the evening he stands at the skewers
     given, lit = active and 'give' in story['choice'], fire(f)
     return dict(
         rain=f.sky in RAIN, evening=eating, night=person.part == 'night', work=person.part == 'day',
-        tune=(acts(f, TOWN).get('阿笺') or [''])[0] == 'harmonica', wet=painted(f) == 'all' and person.z == TOWN,
-        sails=sails, moored=not sails, bare=painted(f) != 'all' and person.z == TOWN, feast=eating and lit, hungry=eating and not lit, give=given,
+        tune=(acts(f, TOWN).get('阿笺') or [''])[0] == 'harmonica', wet=painted(f) == 'all' and at_boat,
+        sails=sails, moored=not sails, bare=painted(f) != 'all' and at_boat, feast=eating and lit, hungry=eating and not lit, give=given,
         slept=given and story['since'] is not None and story['since'] < f.life.day(f.now),
         heard=active and story['heard'], photo=active and bool(f.dragon_photo()),
         letters=active and bool(story['letters'] and story['letters']['told']),

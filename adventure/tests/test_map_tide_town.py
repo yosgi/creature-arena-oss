@@ -528,7 +528,7 @@ class Together(Base):
 
     def test_a_closed_road_ends_at_a_fence_until_it_opens(self):
         f = self.f
-        for key in ('tide_west_shut', 'tide_east_shut', 'tide_trail_shut'):
+        for key in ('tide_west_shut', 'tide_east_shut', 'tide_trail_shut', 'tide_north_shut'):
             s, cells = PLAY[key], PLAY[key]['walls']
             opened = f.gate_open
             f.gate_open = lambda a, b, revealed=None, s=s: b != map_play.Z(s['shut'])
@@ -549,7 +549,8 @@ class Together(Base):
         f.gate_open = lambda a, b, revealed=None: False
         walls = f.walls(0, TOWN)
         for key, gate, behind in (('tide_west_shut', (4, 24), [*town.block(2, 24, 4, 26)]),
-                                  ('tide_east_shut', (59, 24), town.block(59, 22, 61, 24))):
+                                  ('tide_east_shut', (59, 24), town.block(59, 22, 61, 24)),
+                                  ('tide_north_shut', (32, 5), town.block(30, 3, 34, 5))):
             front, fence = PLAY[key]['at'], set(walls)-set(behind)
             self.assertLessEqual(set(behind), set(walls))
             seen, todo = {gate}, [gate]  # everywhere one gets from the exit without crossing the fence

@@ -187,7 +187,7 @@ export const PROPS = {
     for (const x of [-23, -13]) p.fill(x, -9, 2, 9, WOOD, 2); p.fill(-24, -11, 14, 3, WOOD, 4); p.fill(-24, -22, 2, 12, WOOD, 3); p.fill(-24, -21, 3, 2, WOOD, 5); p.fill(-20, -17, 5, 5, BLUE, 4); p.fill(-20, -13, 8, 2, BLUE, 3); p.fill(-20, -11, 8, 1, CREAM, 4)
     p.edge().shadow(1, 0, 15, 4).shadow(-17, 0, 9, 2)
   }],
-  tt_shut: [92, 92, 46, 70, (p, v) => { // a closed road: three trestles across it, a board with a picture, tools; 3: one trestle for the grass beside it
+  tt_shut: [92, 92, 46, 70, (p, v) => { // a closed road: three trestles across it, a board with a picture, tools; 4: a note; 3: one trestle for the grass beside it
     if (v === 2) { // the forest path: a tree lies across, half sawn through
       p.shadow(0, -8, 40, 5)
       for (let i = -38; i < 39; i++) for (let j = -8; j < 8; j++) if (Math.abs(i + 3) > 1 || j > 2) p.set(i, -14 + j + Math.round(i * .08), K(WOOD)[j < -5 ? 5 : j < -1 ? 4 : j < 3 ? 3 : j < 6 ? 2 : 1])
@@ -195,14 +195,16 @@ export const PROPS = {
       for (const [x, y] of [[-37, -24], [-28, -30], [-42, -14], [-20, -25]]) p.ball(x, y, 9, 7, LEAF, { noise: .3 })
       p.line(-3, -13, 8, -34, IRON, 4, 2); p.line(8, -34, 13, -36, WOOD, 4, 3); p.ball(4, 0, 8, 3, TAN, { noise: .2 })
     }
-    for (const [x, y] of v === 3 ? [[0, 0]] : v === 2 ? [[-21, 16], [21, 16]] : [[-14, -22], [-4, 2], [6, 20]]) { for (const s of [-15, 13]) { p.line(x + s, y, x + s + 2, y - 17, WOOD, 3, 3); p.line(x + s + 5, y, x + s + 3, y - 17, DARK, 3, 3) } for (let i = -19; i < 22; i++) for (let j = 0; j < 6; j++) p.set(x + i, y - 18 + j, K(Math.floor((i + 40 + j) / 7) % 2 ? CREAM : RED)[j === 0 ? 5 : j === 5 ? 1 : 3]) }
+    for (const [x, y] of v === 3 ? [[0, 0]] : v === 2 ? [[-21, 16], [21, 16]] : v === 4 ? [[-21, 6], [21, 6]] : [[-14, -22], [-4, 2], [6, 20]]) { for (const s of [-15, 13]) { p.line(x + s, y, x + s + 2, y - 17, WOOD, 3, 3); p.line(x + s + 5, y, x + s + 3, y - 17, DARK, 3, 3) } for (let i = -19; i < 22; i++) for (let j = 0; j < 6; j++) p.set(x + i, y - 18 + j, K(Math.floor((i + 40 + j) / 7) % 2 ? CREAM : RED)[j === 0 ? 5 : j === 5 ? 1 : 3]) }
     if (v === 3) return p.edge().shadow(1, 0, 20, 3)
-    const s = v === 2 ? 1 : v ? -11 : 11; p.post(s - 1, -44, 3, v === 2 ? 58 : 40, DARK); p.fill(s - 4, -42, 8, 9, IRON, 2); p.fill(s - 3, -41, 6, 7, '#ffe9a8', 5); p.fill(s - 5, -44, 10, 2, IRON, 4)
+    const s = v === 2 ? 1 : v === 4 ? 16 : v ? -11 : 11; p.post(s - 1, -44, 3, v === 2 ? 58 : 40, DARK); p.fill(s - 4, -42, 8, 9, IRON, 2); p.fill(s - 3, -41, 6, 7, '#ffe9a8', 5); p.fill(s - 5, -44, 10, 2, IRON, 4)
     if (v === 2) { /* everything of it lies behind the trestles */ }
+    else if (v === 4) { /* a note on a board, nothing to repair */ }
     else if (v) { p.ball(-24, 9, 14, 7, '#e3c98f', { noise: .2 }); p.line(-26, 6, -30, -14, WOOD, 4, 2); p.fill(-34, -20, 8, 7, IRON, 4); p.post(-13, 3, 9, 9, BLUE, 0); p.fill(-14, 3, 11, 1, BLUE, 5); p.ball(-9, 3, 4, 2, '#e3c98f') }
     else { range(4, k => p.plank(16 - k * 2, 14 - k * 4, 26, 4, k % 2 ? TAN : BLEACH, 4 - k % 2)); p.line(26, 0, 37, -6, IRON, 4, 2); p.line(22, 2, 27, -1, WOOD, 4, 3) }
     const x = v ? -30 : 16; p.post(x + 9, -36, 3, 26, WOOD); p.plank(x, -46, 22, 15, TAN, 4); p.fill(x, -46, 22, 1, TAN, 5); p.fill(x, -32, 22, 1, TAN, 1)
-    if (v) p.poly([[x + 4, -34], [x + 11, -43], [x + 18, -34]], '#d9a54c', 2); else { p.line(x + 3, -36, x + 7, -39, BLUE, 2, 2); p.line(x + 7, -39, x + 11, -36, BLUE, 2, 2); p.line(x + 11, -36, x + 15, -39, BLUE, 2, 2); p.line(x + 15, -39, x + 19, -36, BLUE, 2, 2) }
+    if (v === 4) { p.fill(x + 5, -44, 12, 10, CREAM, 4); range(3, k => p.fill(x + 7, -42 + k * 3, k === 2 ? 5 : 8, 1, DARK, 3)); p.fill(x + 10, -45, 2, 2, RED, 4) }
+    else if (v) p.poly([[x + 4, -34], [x + 11, -43], [x + 18, -34]], '#d9a54c', 2); else { p.line(x + 3, -36, x + 7, -39, BLUE, 2, 2); p.line(x + 7, -39, x + 11, -36, BLUE, 2, 2); p.line(x + 11, -36, x + 15, -39, BLUE, 2, 2); p.line(x + 15, -39, x + 19, -36, BLUE, 2, 2) }
     p.edge()
   }],
   tt_kites: [70, 60, 16, 52, p => { // the rack from which kites are borrowed, with reels in a box

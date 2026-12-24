@@ -47,7 +47,7 @@ LINES = {
         ('', None),
         ('day', '别动。……好了，动吧。刚才那道光正好。'),
         ('day', '老汀不让我拍他。说是鱼看了照片，会认出他来。'),
-        ('night', '红灯亮着别开门。上回阿澄一推门，一整卷都白了。'),
+        ('night', '我冲照片的时候别开门。上回阿澄一推门，一整卷都白了。'),
     ),
     LAOTING: (
         ('board', '嘘，老乔要悔棋了。……你看，来了。'),
@@ -72,6 +72,7 @@ LINES = {
     ),
     QIAO: (
         ('home', '走那么远，还记得回来看看。快坐，汤一直热着呢。'),
+        ('back', '走那么远，还记得回来看看。来，让我瞧瞧，瘦了没有。'),
         ('board', '来得正好，替我看着老汀，他趁我倒茶挪了个子儿。'),
         ('rain', '我这膝盖比天气预报还准。昨晚就说要下雨。'),
         ('letters', '信在饼干盒里，我没偷看。……就数了数，还是两张。'),
@@ -95,6 +96,7 @@ def facts(f, i, n):
     given = active and 'give' in story['choice']
     doing = acts(f, TOWN).get(NAMES[n], [''])[0]
     evening = EVENING <= hour < 18 and person.z == TOWN
+    home = any(row.get('maple') == '胜利' for row in seats)
     if n == ACHENG:
         evening = evening and doing == 'bun'  # he has reached her stall
     elif n == MAIZI:
@@ -106,7 +108,7 @@ def facts(f, i, n):
         keep=active and 'keep' in story['choice'],
         photo=active and bool(f.dragon_photo()), letters=active and bool(story['letters'] and story['letters']['told']),
         badge=any(row.get('tide') == '胜利' for row in seats),
-        home=any(row.get('maple') == '胜利' for row in seats))
+        home=home and person.z != TOWN, back=home and person.z == TOWN)
 
 
 def old_news(f):

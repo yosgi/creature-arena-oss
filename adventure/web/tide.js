@@ -5,6 +5,7 @@
 import { drawEmote, EMOTES } from './emotes.js'
 import { clock } from './bay.js'
 import { pat } from './dragon.js'
+import { BITE, OPEN, SHUT, petSheet } from './dragon_head.js'
 import { oneScreen, playsHere, running } from './world/ear.js'
 import { folkAct, folkHop, folkLook, isFolk } from './tide_folk.js'
 import { partner } from './maps/tide_town_state.js'
@@ -93,6 +94,8 @@ const NEAR_DRAGON = new Set(['meet', 'back', 'lamplight', 'tide_outcome', 'drago
 const now = { key: '', line: -1, since: 0 }
 let show = null // what this frame shows, set by begin()
 
+// Far from each other only one of them speaks (tide_cast_lines), so nobody acts out the friend's lines.
+const apart = ([a, b]) => !a || !b || Math.hypot(a[0] - b[0], a[1] - b[1]) > 168
 // Once per camera, before anything is drawn. players: [x, y] of each trainer here, or null.
 export function begin(trip, talks, players, t) {
   const tide = trip?.tide
@@ -109,7 +112,7 @@ export function begin(trip, talks, players, t) {
   const at = tide?.scene || tide?.moment ? clock(tide, t) : 0
   const scene = tide?.scene && { ...tide.scene, age: Math.max(0, at - tide.scene.at) }
   const moment = tide?.moment && { ...tide.moment, age: Math.max(0, at - tide.moment.at) }
-  show = { tide: tide || {}, scene, moment, key, line, age: t - now.since, cue: !scene && rows(key, tide)?.[line] || {}, players, t, talk,
+  show = { tide: tide || {}, scene, moment, key, line, age: t - now.since, cue: !scene && !apart(players) && rows(key, tide)?.[line] || {}, players, t, talk,
     dragon: spot && [px(spot.x), px(spot.y)], spot, acts: tide?.acts || {} }
   // While the bread is being eaten the words are already on screen.
   show.eating = scene?.kind === 'feed' ? scene.age : moment?.kind === 'eat' ? moment.age : null
@@ -147,19 +150,30 @@ const PASS = { every: 46, across: 20 }
 // A sail far out, now and then: it gets up, follows it, and sits down again when it was the wrong one.
 const passing = t => { const k = (t % PASS.every) / PASS.across; return k < 1 ? k : null }
 const sailAt = k => [px(4 + 40 * k), px(42.6)]
+// Every loaf the same way: a look at it, up to the mouth, a bite with the eyes shut, chewing, the rest.
+// {n: which loaf, frame: the face, dip, up: how far the loaf is at the mouth, whole, gone}
+const MOUTH = [21, -20] // from its feet, with the head down to the right
+const LOAF = { from: 2.4, each: 3.8 }
+export function bite(eating) {
+  const n = Math.min(2, Math.floor((eating - LOAF.from) / LOAF.each)), k = eating - LOAF.from - n * LOAF.each
+  const bites = k > 1.3 && k < 1.6 || k > 2.5 && k < 2.8, chews = k >= 1.6 && !bites
+  return { n, frame: k < 1.1 ? OPEN : bites ? BITE : SHUT, dip: chews && Math.sin(k * 14) > 0 ? 1 : 0,
+    up: ease((k - .75) * 2.6), whole: k < 1.45, gone: k > 2.65, chews }
+}
 export function drawAmpharos(art, c, x, y, t, scale, friend) {
   const s = show
   if (!s || !art.imgs.lampIdle) return false
   y = Math.round(y)
-  let face = SEA, frame = 0, glow = .45 + .15 * Math.sin(t * 1.3), dip = 0, emote = 0
+  let face = SEA, frame = 0, glow = .45 + .15 * Math.sin(t * 1.3), dip = 0, emote = 0, bowed = null // bowed: the face of the lowered head (dragon_head.js)
   const scene = s.scene, age = scene?.age ?? 0, still = !scene && s.eating === null
   if (s.eating !== null) {
     if (s.eating < 1.3) frame = 0
     else if (s.eating < 2.4) { face = 6; frame = 1; glow = .8 }
-    else if (s.eating < 14) { face = 6; dip = Math.sin(s.eating * 9) > .2 ? 1 : 0; glow = .9 }
+    else if (s.eating < 14) { const now = bite(s.eating); face = 6; bowed = now.frame; dip = now.dip; glow = .9 }
     else { face = 0; frame = 1; glow = 1; emote = EMOTES.heart }
   } else if (scene?.kind === 'sit') {
-    if (age > 2.4 && age < 4.4) { face = 6; frame = 1; glow = 1 }
+    // It bends down to them, has a look at both and then stays there with its eyes shut.
+    if (age > 2 && age < 5.2) { face = 6; frame = 1; glow = 1; if (age > 2.3 && age < 4.9) bowed = age < 3.3 ? OPEN : SHUT }
   } else if (scene?.kind === 'shoot') {
     frame = age > 3.3 && age < 4 ? 2 : 1; glow = 1
     face = age < 1.1 ? 6 : 0
@@ -171,7 +185,14 @@ export function drawAmpharos(art, c, x, y, t, scale, friend) {
     if (s.age > 1) emote = EMOTES.note
   } else if (['dragon_photo', 'dragon_print', 'tide_letter', 'tide_letter_same'].includes(s.key)) {
     frame = 1; face = s.key === 'dragon_photo' && s.line >= 3 ? 0 : 7; glow = .9
-  } else if (friend !== null) { face = friend; frame = 1; glow = .9 }
+  } else if (friend !== null) {
+    face = friend; frame = 1; glow = .9
+    // Whoever talks to it is greeted: the lamp twice, then the head comes down to them.
+    if (s.key === 'lamplight' && s.tide.heard) {
+      if (s.age < 1.2) glow = Math.sin(s.age * 10.5) > 0 ? 1 : .2
+      else if (s.age < 4.2 && friend % 4) { face = friend < 4 ? 2 : 6; bowed = OPEN }
+    }
+  }
   if (still && friend === null && !s.key) {
     const k = passing(t)
     if (k !== null && k > .2) {
@@ -185,7 +206,8 @@ export function drawAmpharos(art, c, x, y, t, scale, friend) {
   c.globalAlpha *= glow
   art.glow(x + dx * scale, y + dy * scale, 24, '#ffd77acc')
   c.restore()
-  art.sprite('lamp', x, y + dip, face, 'Idle', scale, (frame + .5) / 6, false, true)
+  if (bowed !== null && petSheet(art)) art.sprite('lamp', x, y + dip, face, 'Pet', scale, (bowed + .5) / 10, false, true)
+  else art.sprite('lamp', x, y + dip, face, 'Idle', scale, (frame + .5) / 6, false, true)
   if (emote) drawEmote(c, emote, x, y, t, 52)
   return true
 }
@@ -365,15 +387,20 @@ export function things(art, c, objects, people, view, t) {
     }])
   }
   if (x < view.x - 420 || x > view.x + view.w + 420) return
-  const loaves = s.eating !== null ? 3 - Math.floor(clamp((s.eating - 3) / 3.6, 0, 3))
-    : s.key === 'meet' && s.tide.bread || s.scene?.kind === 'sea' && s.tide.bread ? 3 : 0
-  if (loaves || s.eating !== null) objects.push([y + 6, () => {
+  const eats = s.eating !== null, now = eats && s.eating >= LOAF.from && s.eating < 14 ? bite(s.eating) : null
+  const left = eats ? now ? now.n : s.eating < 14 ? 0 : 3 : 0
+  if (eats || (s.key === 'meet' || s.scene?.kind === 'sea') && s.tide.bread) objects.push([y + 6, () => {
     for (let n = 0; n < 3; n++) {
       const u = x + 21 + n * 10, v = y + 6 + n % 2 * 3
-      if (n >= 3 - loaves) put(c, s.eating > 3 && n === 3 - loaves && (s.eating - 3) % 3.6 > 1.6 ? 'half' : 'loaf', u, v)
-      else put(c, 'crumb', u, v)
+      if (!n && eats && s.eating < LOAF.from) continue // still in a hand
+      if (n < left) put(c, 'crumb', u, v)
+      else if (n > left || !now) put(c, 'loaf', u, v)
+      else {
+        if (now.up > .5) put(c, 'crumb', u, v)
+        if (!now.gone) put(c, now.whole ? 'loaf' : 'half', u + (x + MOUTH[0] - u) * now.up, v + (y + MOUTH[1] - v) * now.up)
+      }
     }
-    if (s.eating > 2.4 && s.eating < 14 && Math.sin(s.eating * 9) > .6) for (let n = 0; n < 3; n++) { c.fillStyle = INK.h; c.fillRect(x + 12 + n * 4, y - 5 - (s.eating * 20 + n * 5) % 7, 1, 1) }
+    if (now?.chews) for (let n = 0; n < 3; n++) { c.fillStyle = INK.h; c.fillRect(x + 14 + n * 4, y - 12 + (s.eating * 22 + n * 5) % 14, 1, 1) }
   }])
   const k = passing(t)
   if (k !== null && !s.scene && !s.key) {

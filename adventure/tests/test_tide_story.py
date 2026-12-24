@@ -688,6 +688,50 @@ class TideStoryTest(unittest.TestCase):
                 if sky != '雷雨':
                     self.assertGreater(ticks*.05, 90)  # long enough to be met by chance
 
+    def test_a_friend_far_away_says_nothing(self):
+        from stories import dragon_photo, tide
+        for key, state in (('lamplight', {}), ('lamplight', dict(met=True, heard=True)),
+                           ('tide_reveal', dict(met=True, heard=True)), ('tide_departure', {}),
+                           ('tide_outcome', dict(choice=['give', 'give'])), ('tide_outcome', dict(choice=['keep', 'keep'])),
+                           ('dragon_photo', dict(choice=['give', 'give'])), ('dragon_photo', dict(choice=['keep', 'keep'])),
+                           ('dragon_print', dict(choice=['give', 'give'])), ('old_photo', {})):
+            for reader, name, other in ((0, '甲', '乙'), (1, '乙', '甲')):
+                for bread in (0, 3):
+                    with self.subTest((key, state, reader, bread)):
+                        f = self.setup_game()
+                        f.panel = [None, None]
+                        f.tide_story.update(dict(active=True, accepted=True, met=False, heard=False, choice=[None, None]), **state)
+                        f.life.bags[reader]['bread'] = bread
+                        f.flags[dragon_photo.PHOTO_FLAG] = '1'
+                        f.tide_story['photo'] = dict(looks=[], fed=True)
+                        here, far = (center(22, 38), center(50, 24))
+                        f.players[reader].update(region=TOWN, pos=here)
+                        f.players[1-reader].update(region=TOWN, pos=far)
+                        f.tide_open(reader, key)
+                        ticket = f.panel[reader][1]
+                        said = {d['speaker'] for d in f.tide_point(reader, key, ticket)['dialogue']}
+                        self.assertIn(name, said)
+                        self.assertNotIn(other, said)
+                        # The friend comes along: the page being read stays, the next one is for both.
+                        f.players[1-reader]['pos'] = center(23, 38)
+                        self.assertEqual(said, {d['speaker'] for d in f.tide_point(reader, key, ticket)['dialogue']})
+                        f.tide_open(reader, key)
+                        said = {d['speaker'] for d in f.tide_point(reader, key, f.panel[reader][1])['dialogue']}
+                        self.assertLessEqual({name, other}, said)
+        for both, alone in ((tide.RETURN, tide.RETURN_ALONE), (dragon_photo.LEAD_FED, dragon_photo.LEAD_FED_ALONE),
+                            (dragon_photo.LEAD_KEPT, dragon_photo.LEAD_KEPT_ALONE)):
+            self.assertEqual(len(both), len(alone), 'web/tide.js turns its head at one of these lines')
+
+    def test_uncle_qiao_offers_a_seat_only_at_home(self):
+        from stories import tide_people
+        f = self.setup_game()
+        f.seen[0]['maple'] = '胜利'
+        qiao = f.life.residents[4]
+        for z in (TOWN, tide_people.Z('room.lighthouse')):
+            qiao.z = z
+            f.tide_said.clear()
+            self.assertEqual(z != TOWN, '快坐' in tide_people.words(f, 0, 4))
+
     def test_uncle_qiao_stops_the_friend_beside_once_in_a_part_of_the_day(self):
         f = self.setup_game()
         f.tide_story.update(accepted=True, met=True, heard=True, choice=['give', 'give'])

@@ -40,6 +40,7 @@ class TideViewTest(unittest.TestCase):
             f = self.setup_game()
             f.tide_story.update(state)
             f.players[0].update(region=story.TOWN, pos=story.center(21, 38))
+            f.players[1].update(region=story.TOWN, pos=story.center(23, 38))
             f.tide_open(0, key)
             view = f.trip_view(0)
             yield (name, key, dict(tide=view['tide'], spots=view['spots']),
@@ -144,6 +145,30 @@ class TideViewTest(unittest.TestCase):
                 for row in rows:
                     if row[2] == 2:
                         self.assertFalse(any(row[3]), 'it looks at them when the hands have gone')
+
+    def test_it_looks_at_every_loaf_before_it_shuts_its_eyes_and_bites(self):
+        steps = node("""
+          const H=await import(%s), out=[]
+          for(let t=2.4;t<13.8;t+=.05){const b=T.bite(t);out.push([b.n,['up','SHUT','OPEN','BITE'][b.frame],b.whole,b.gone,b.up,b.dip])}
+          console.log(JSON.stringify(out))""" % json.dumps((WEB/'dragon_head.js').as_uri()))
+        self.assertEqual({0, 1, 2}, {s[0] for s in steps})
+        for loaf in range(3):
+            mine = [s for s in steps if s[0] == loaf]
+            faces = [s[1] for n, s in enumerate(mine) if not n or mine[n-1][1] != s[1]]
+            self.assertEqual(['OPEN', 'SHUT', 'BITE', 'SHUT', 'BITE', 'SHUT'], faces)
+            self.assertTrue(all(s[2] and s[4] < 1 for s in mine if s[1] == 'OPEN'), 'the whole loaf is still on its way')
+            self.assertTrue(all(s[1] != 'OPEN' for s in mine if not s[2]))
+            self.assertEqual({0, 1}, {s[5] for s in mine if s[3]}, 'it chews the rest')
+
+    def test_it_bends_down_to_those_who_sit_with_it(self):
+        frames = node("""
+          const out=[], art={imgs:{lampIdle:1,lampPet:1},glow(){},sprite:(...a)=>out.at(-1).push(a[4],Math.floor(a[6]*10))}
+          const c=new Proxy({},{get:()=>()=>{},set:()=>true})
+          for(let age=.1;age<5.6;age+=.1){out.push([]);T.begin({tide:{now:age,scene:{kind:'sit',at:0,seats:[0,1]}},spots:[{id:'lamplight',x:22,y:37}]},[],[[500,900],[560,900]],age);T.drawAmpharos(art,c,540,900,age,1.6,null)}
+          console.log(JSON.stringify(out))""")
+        low = [f[1] for f in frames if f[0] == 'Pet']
+        self.assertEqual([2, 1], [n for k, n in enumerate(low) if not k or low[k-1] != n], 'it looks first, then shuts its eyes')
+        self.assertEqual('Idle', frames[-1][0])
 
     def test_the_lowered_head_has_a_face(self):
         heads = node('''
