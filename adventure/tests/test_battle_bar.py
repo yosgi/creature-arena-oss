@@ -1,0 +1,61 @@
+"""The bar above a battle (web/field/battle_bar.js): when it can be left, and by pressing again."""
+import json
+import subprocess
+import unittest
+from pathlib import Path
+
+from transport.static_data import INFO
+
+WEB = Path(__file__).resolve().parents[1]/'web'
+SETUP = """
+let now=5000; const later=[]; performance.now=()=>now
+globalThis.setTimeout=(f,ms)=>later.push([now+ms,f])
+const pass=ms=>{now+=ms;for(const [at,f] of later.splice(0))at<=now?f():later.push([at,f])}
+// Just enough of a page: elements by id, made from the ids in the HTML that is written.
+const found={}
+const write=(html,off)=>{ if(off) for(const id of off)delete found[id]
+  for(const [tag,id] of html.matchAll(/<\\w+ id="(\\w+)"[^>]*>/g))found[id]={dataset:{},classList:{toggle(){}},textContent:'',html:tag}
+  if(found.encounterBar)found.encounterBar.lastElementChild={set outerHTML(v){write(v,['retreat'])}} }
+globalThis.document={documentElement:{lang:'zh',dataset:{},hasAttribute:()=>false,classList:{contains:()=>false}},getElementById:id=>found[id]||null,createElement:()=>({style:{},getContext:()=>({})}),querySelector:()=>null,addEventListener(){}}
+globalThis.addEventListener=()=>{}; globalThis.matchMedia=()=>({matches:false,addEventListener(){}}); globalThis.localStorage={getItem:()=>null,setItem(){}}
+const url=%s, W=await import(url+'world.js'), B=await import(url+'field/battle_bar.js')
+W.initWorld(JSON.parse(%s),{})
+const sent=[], ui={insertAdjacentHTML:(_,html)=>write(html,Object.keys(found))}
+const gym=more=>({trial:'道馆',...more})
+const out=v=>{process.stdout.write(JSON.stringify(v));process.exit(0)}
+"""
+
+
+def node(body):
+    script = SETUP % (json.dumps(WEB.as_uri()+'/'), json.dumps(json.dumps(INFO['info.json'])))+body
+    got = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
+    if got.returncode or got.stderr:
+        raise AssertionError(got.stderr[-2000:])
+    return json.loads(got.stdout)
+
+
+class Bar(unittest.TestCase):
+    def test_a_gym_can_be_left_until_it_begins(self):
+        got = node("""
+          const b=()=>!!document.getElementById('retreat'), seen=[]
+          B.battleUI(ui,gym({canRetreat:true}),x=>sent.push(x)); seen.push(b())
+          B.updateBattle(gym({canRetreat:true})); document.getElementById('retreat').onclick()
+          B.updateBattle(gym({canRetreat:false})); seen.push(b()); B.updateBattle(gym({canRetreat:false})); seen.push(b())
+          B.updateBattle(gym({canRetreat:true})); seen.push(b()); pass(2000); document.getElementById('retreat').onclick()
+          out([seen,sent])""")
+        self.assertEqual([[True, False, False, True], ['retreat', 'retreat']], got)
+
+    def test_the_button_rests_a_moment_and_can_be_pressed_again(self):
+        for trial in ('gym()', "{key:0,hp:100,level:3}"):
+            got = node("""
+              const a=%s, off=()=>!!document.getElementById('retreat').disabled, seen=[]
+              B.battleUI(ui,a,x=>sent.push(x)); B.updateBattle(a); seen.push(off())
+              document.getElementById('retreat').onclick(); seen.push(off()); B.updateBattle(a); seen.push(off())
+              pass(1600); seen.push(off()); B.updateBattle(a); seen.push(off())
+              document.getElementById('retreat').onclick(); B.updateBattle({...a,ending:'A'}); pass(1600); seen.push(off())
+              out([seen,sent.length])""" % trial.replace('key:0', "key:'squirtle'"))
+            self.assertEqual([[False, True, True, False, False, True], 2], got)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -15,6 +15,19 @@ export const COUCH_KEYS = {
 }
 // Page keys in menus when playing solo on a keyboard. Keys on field buttons are labelled in CSS.
 const SOLO_KEYS = { LB: 'Q', RB: 'E', LT: 'Z', RT: 'C' }
+// Whether this player uses fingers: then no key is named anywhere. css/keycaps.css hides the caps by
+// the same rule. data-touch is set by watchTouch.
+export function fingers() {
+  const root = globalThis.document?.documentElement
+  return !!root?.hasAttribute?.('data-touch') && !root.hasAttribute('data-gamepad') && !root.hasAttribute('data-couch')
+}
+// Phones and tablets from the start; a computer from the first touch until a key is pressed.
+export function watchTouch() {
+  const root = document.documentElement, phone = matchMedia('(hover:none), (pointer:coarse)').matches
+  if (phone) root.dataset.touch = ''
+  addEventListener('pointerdown', e => { if (e.pointerType === 'touch') root.dataset.touch = '' }, true)
+  if (!phone) addEventListener('keydown', e => { if (e.isTrusted) delete root.dataset.touch }, true)
+}
 // The label to show: A / B / X / Y with a controller, or the actual key when a couch seat uses the
 // keyboard.
 export function keyName(key) {

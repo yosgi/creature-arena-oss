@@ -4,6 +4,7 @@ while the friend is far away or busy.
 from math import dist
 
 from i18n import say
+from stories import scenes
 from world.regions import OUTDOORS, TILE
 
 NEAR = 10*TILE  # close enough to leave together
@@ -58,7 +59,7 @@ class Together:
         p, q = self.players[i], self.players[j]
         if self.wake(j):
             return [i, j]
-        if self.busy(j, include_walk=False) or self.held(j):
+        if self.busy(j, include_walk=False) or self.held(j) or scenes.cuts(self, i):
             self.notice(i, say('{name}还在忙，等等再一起走吧。', name=self.partner_name(i)))
             return None
         if not far and p['region'] < OUTDOORS and dist(p['pos'], q['pos']) > NEAR:

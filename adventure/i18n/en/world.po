@@ -3,39 +3,39 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: en\n"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "水族箱"
 msgstr "Aquarium"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "蓝色刻度旁写着「第一天长出了鳍」。"
 msgstr "Beside a blue mark it says “Day one: grew fins”."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "标本柜"
 msgstr "Specimen cabinet"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "一整排空瓶，最小的一只装着乳牙。"
 msgstr "A long row of empty jars. The smallest one holds a baby tooth."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "实验台"
 msgstr "Lab bench"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "显微镜底下压着一张欠条，写着「小面包，十一个」。"
-msgstr "There’s an IOU tucked under the microscope: “Buns, eleven.”"
+msgstr "There is an IOU under the microscope: “Bread rolls, eleven.”"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "暗房"
 msgstr "Darkroom"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "红灯下晾着昨天的底片。"
 msgstr "Yesterday's negatives are drying under the red light."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "相机"
 msgstr "Camera"
 
@@ -43,75 +43,75 @@ msgstr "Camera"
 msgid "取景框正对着窗外的灯塔。"
 msgstr "The viewfinder points at the lighthouse outside."
 
-#: server/world/furniture.py server/world/gym_plans.py
+#: server/world/furniture.py server/world/gym_plans.py server/world/rooms/tide_town.py
 msgid "长凳"
 msgstr "Bench"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "坐垫上有两道浅浅的爪印。"
 msgstr "There are two faint paw prints on the cushion."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "鱼篓"
 msgstr "Fish basket"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "篓子底下压着半盘没下完的棋。"
-msgstr "Under the basket is a board game, half finished."
+msgstr "Under the basket lies a board game, half played."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "一只小贝壳悄悄合上了。"
 msgstr "A little shell quietly closed itself."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "网眼太大，小鱼都能从这儿溜走。"
 msgstr "The holes are so big that small fish can swim right out."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "烤炉"
 msgstr "Oven"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "那一炉是给灯塔留的。"
 msgstr "This batch is for the lighthouse."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "面包架"
 msgstr "Bread rack"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "最下面一层专放烤糊的小面包。"
 msgstr "The bottom shelf is for the little buns that got burnt."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "长桌"
 msgstr "Long table"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "面粉里留着一个歪歪的小掌印。"
 msgstr "There's a crooked little handprint in the flour."
 
-#: server/world/furniture.py server/world/zones.py
+#: server/world/furniture.py server/world/rooms/tide_town.py server/world/zones.py
 msgid "楼梯"
 msgstr "Stairs"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "越往上，风声越响。"
 msgstr "The higher you go, the louder the wind."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "透镜"
 msgstr "Lens"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "转动玻璃，墙上出现一排彩虹。"
 msgstr "You turn the glass, and a row of rainbows appears on the wall."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "海图"
 msgstr "Sea chart"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "红线一直通到沉船湾。"
 msgstr "A red line runs all the way to Shipwreck Bay."
 
@@ -139,7 +139,7 @@ msgstr "Gears"
 msgid "小齿轮一转，屋顶就吱呀一声。"
 msgstr "When the little gear turns, the roof gives a creak."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "羊毛床"
 msgstr "Woolly bed"
 
@@ -147,39 +147,39 @@ msgstr "Woolly bed"
 msgid "毯子还是热的。"
 msgstr "The blanket is still warm."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "草垛"
 msgstr "Haystack"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "干草里藏着半个苹果。"
 msgstr "Half an apple is hidden in the hay."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "壁炉"
 msgstr "Fireplace"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "火边挂着一双小雨靴。"
 msgstr "A tiny pair of rain boots is hanging by the fire."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "花圃"
 msgstr "Flower bed"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "叶子背面停着一只瓢虫。"
 msgstr "There's a ladybird under one of the leaves."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "土里冒出几颗白芽。"
 msgstr "A few white shoots are peeking out of the soil."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "药柜"
 msgstr "Medicine cabinet"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "小抽屉里装着晒干的甜树果。"
 msgstr "The little drawers are full of dried sweet berries."
 
@@ -347,7 +347,7 @@ msgstr "Basket of persimmons"
 msgid "篮子里的柿子晒得软软的，最上面那颗被谁偷咬了一口。"
 msgstr "The persimmons have gone soft in the sun. Someone has sneaked a bite of the top one."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py server/world/rooms/tide_town.py
 msgid "小饭桌"
 msgstr "Little dining table"
 
@@ -379,7 +379,7 @@ msgstr "Toolbox"
 msgid "小铲子、毛刷、放大镜，每一件都擦得发亮。"
 msgstr "Little spades, brushes, a magnifying glass. Every one of them has been polished."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "苗圃"
 msgstr "Seedling bed"
 
@@ -551,71 +551,71 @@ msgstr "Spare wind chime"
 msgid "铃身的刻线记录着历次比赛的风速。"
 msgstr "The marks on the chime show how strong the wind was at each past match."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "毛线筐"
 msgstr "Yarn basket"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "十来个毛线球按颜色排好，白的、奶白的、更白的。"
 msgstr "A dozen balls of yarn, sorted by colour: white, creamy white, even whiter."
 
-#: server/world/furniture.py server/world/zones.py
+#: server/world/furniture.py server/world/rooms/ranch.py server/world/zones.py
 msgid "织布机"
 msgstr "Loom"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "踏板磨出两个浅浅的脚印。"
 msgstr "Two shallow footprints are worn into the pedals."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "晾毛架"
 msgstr "Wool drying rack"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "洗干净的羊毛晾成一排，一碰就噼里啪啦冒小火花。"
 msgstr "Clean wool hangs in a row. Touch it and it crackles with tiny sparks."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "狗窝"
 msgstr "Dog bed"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "毯子刨成一个圈，中间放着一只磨秃了的铃铛。"
 msgstr "The blanket has been scratched into a circle. In the middle is a bell that's worn smooth."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "牧杖架"
 msgstr "Crook rack"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "三根牧杖，最短的那根握把上全是牙印。"
 msgstr "Three shepherd's crooks. The handle of the shortest one is full of tooth marks."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "饭盆"
 msgstr "Food bowls"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "盆底写着「大麦」。旁边的小碗写着「白糖，路过可以吃」。"
 msgstr "The bottom of the big one says “Barley”. The small one says “Sugar. Passers-by may have some”."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "奶酪架"
 msgstr "Cheese rack"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "圆奶酪一排排摆着，每一块都插着小旗，写着能吃的日子。"
 msgstr "Rows of round cheeses, each with a little flag showing when it will be ready to eat."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "奶桶"
 msgstr "Milk barrel"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "木桶外面结着一层小水珠，凉丝丝的。"
 msgstr "Little drops of water cover the wood. It's nice and cool."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "三副碗筷，一副扣着。桌角压着一沓画满风筝的纸。"
 msgstr "Three bowls and three pairs of chopsticks. One bowl is upside down. A stack of paper covered in kites is tucked under the corner."
 
@@ -675,7 +675,7 @@ msgstr "Tasting table"
 msgid "小碟子上写着「一人一块」。旁边画着一只伸过来的小爪子。"
 msgstr "The little plate says “One each”. Next to that, someone has drawn a tiny paw reaching in."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "面粉袋"
 msgstr "Flour Sack"
 
@@ -1305,7 +1305,7 @@ msgstr "A small village made of sand. All five of its houses are mended."
 msgid "灯罩擦得很亮。窗外就是湾口。"
 msgstr "The glass is polished bright. Outside the window lies the mouth of the bay."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/tide_town.py
 msgid "船模"
 msgstr "Model Ship"
 
@@ -1541,6 +1541,218 @@ msgstr "northeast"
 #: server/world/regions.py
 msgid "{name}路牌"
 msgstr "{name} signpost"
+
+#: server/world/rooms/ranch.py
+msgid "毯子上沾着几根羊毛，摸着就暖和。"
+msgstr "There are bits of wool all over the blanket. It feels warm just to touch."
+
+#: server/world/rooms/ranch.py
+msgid "小木桌"
+msgstr "Little wooden table"
+
+#: server/world/rooms/ranch.py
+msgid "面包切成十二片。十二只羊，一只一片，人吃面包边。"
+msgstr "Bread cut into twelve slices. Twelve sheep, a slice each. People get the crust."
+
+#: server/world/rooms/ranch.py
+msgid "小羊的窝"
+msgstr "Lamb’s nest"
+
+#: server/world/rooms/ranch.py
+msgid "窝里陷下去圆圆的一块。小铃铛碰一碰，叮。"
+msgstr "There is a round dent in the middle. Touch the little bell. Ting."
+
+#: server/world/rooms/ranch.py server/world/rooms/tide_town.py
+msgid "柜台"
+msgstr "Counter"
+
+#: server/world/rooms/ranch.py
+msgid "一杆小秤。一边放草药，另一边放石子，石子上画着笑脸。"
+msgstr "A small pair of scales. Herbs on one side, a pebble on the other. The pebble has a smile painted on it."
+
+#: server/world/rooms/ranch.py
+msgid "药锅"
+msgstr "Potion pot"
+
+#: server/world/rooms/ranch.py
+msgid "咕嘟。绿的。再咕嘟。紫的。青禾说，别问，喝。"
+msgstr "Bloop. Green. Bloop again. Purple. Olive says: don’t ask, drink."
+
+#: server/world/rooms/ranch.py
+msgid "梯子"
+msgstr "Ladder"
+
+#: server/world/rooms/ranch.py
+msgid "上面全是羊毛。摇一摇梯子，就下雪了。"
+msgstr "It is all wool up there. Shake the ladder and it snows."
+
+#: server/world/rooms/ranch.py
+msgid "纺车"
+msgstr "Spinning wheel"
+
+#: server/world/rooms/ranch.py
+msgid "轮子转一圈，羊毛就瘦一点。"
+msgstr "One turn of the wheel, and the wool gets a little thinner."
+
+#: server/world/rooms/ranch.py
+msgid "架子上两只杯子。一只装茶，一只装骨头饼干。"
+msgstr "Two mugs on the mantel. One for tea, one for bone biscuits."
+
+#: server/world/rooms/ranch.py
+msgid "扶手椅"
+msgstr "Armchair"
+
+#: server/world/rooms/ranch.py
+msgid "椅子中间坐出一个坑。旁边地上，还有一个小一点的。"
+msgstr "There is a hollow in the middle of the seat. And a smaller one on the floor beside it."
+
+#: server/world/rooms/ranch.py
+msgid "大铜锅"
+msgstr "Copper vat"
+
+#: server/world/rooms/ranch.py
+msgid "木桨搅一圈，牛奶跟着转一圈，转着转着就不肯动了。"
+msgstr "The paddle goes round, the milk goes round with it. After a while it no longer feels like moving."
+
+#: server/world/rooms/ranch.py
+msgid "奶酪压机"
+msgstr "Cheese press"
+
+#: server/world/rooms/ranch.py
+msgid "上面压着一块大石头。石头上画了一张使劲的脸。"
+msgstr "A big stone does the pressing. Somebody drew a very hard-working face on it."
+
+#: server/world/rooms/tide_town.py
+msgid "玻璃罩下面，每只面包都朝着门口。"
+msgstr "Under the glass, every loaf faces the door."
+
+#: server/world/rooms/tide_town.py
+msgid "柴堆"
+msgstr "Firewood"
+
+#: server/world/rooms/tide_town.py
+msgid "劈得一样长。最上面那根舍不得烧，它长得像一条鱼。"
+msgstr "All split to the same length. Nobody has the heart to burn the top one: it looks like a fish."
+
+#: server/world/rooms/tide_town.py
+msgid "风车草原送来的。小猫把这儿当床，早上总要先把它请下去。"
+msgstr "Flour from Windmill Meadow. The cat thinks it is a bed and has to be asked to move every morning."
+
+#: server/world/rooms/tide_town.py
+msgid "铁炉子"
+msgstr "Iron stove"
+
+#: server/world/rooms/tide_town.py
+msgid "壶里的水一直温着，等最后一班船。"
+msgstr "The kettle stays warm until the last boat is in."
+
+#: server/world/rooms/tide_town.py
+msgid "海湾模型"
+msgstr "Model of the bay"
+
+#: server/world/rooms/tide_town.py
+msgid "按一下，小小的灯就转起来。船一条一条，全回港了。"
+msgstr "One press and the tiny light starts to turn. One by one, all the boats come home."
+
+#: server/world/rooms/tide_town.py
+msgid "抽屉上画着鱼。画得越大，里面的钩子越小。"
+msgstr "There are fish painted on the drawers. The bigger the fish, the smaller the hooks inside."
+
+#: server/world/rooms/tide_town.py
+msgid "鱼竿架"
+msgstr "Rod rack"
+
+#: server/world/rooms/tide_town.py
+msgid "每根竿子都有名字。最弯的那根叫「差一点」。"
+msgstr "Every rod has a name. The most crooked one is called “Almost”."
+
+#: server/world/rooms/tide_town.py
+msgid "活水舱"
+msgstr "Sea hatch"
+
+#: server/world/rooms/tide_town.py
+msgid "盖子一掀，底下就是海。有谁在水里吐了个泡泡。"
+msgstr "Lift the lid and there is the sea. Somebody down there blows a bubble."
+
+#: server/world/rooms/tide_town.py
+msgid "绳子吱呀一声。屋子没动，它还以为在海上。"
+msgstr "The ropes creak. The house stands still, but the hammock thinks it is at sea."
+
+#: server/world/rooms/tide_town.py
+msgid "刨台"
+msgstr "Planing bench"
+
+#: server/world/rooms/tide_town.py
+msgid "刨花卷了一地。大的当柴烧，小的可以当耳环。"
+msgstr "Curls of wood all over the floor. The big ones feed the stove, the small ones make fine earrings."
+
+#: server/world/rooms/tide_town.py
+msgid "圆炉子"
+msgstr "Round stove"
+
+#: server/world/rooms/tide_town.py
+msgid "烟囱从船底伸出去。远远看，像船还在开。"
+msgstr "The pipe goes out through the bottom of the boat. From far away it looks as if she were still sailing."
+
+#: server/world/rooms/tide_town.py
+msgid "桌腿锯短了一截。屋顶低，桌子也陪着低。"
+msgstr "The table legs are sawn short. The roof is low, so the table keeps it company."
+
+#: server/world/rooms/tide_town.py
+msgid "巴掌大的小船，座板都装好了。就差一个小小的船长。"
+msgstr "A boat no bigger than a hand, with all its seats in place. It only needs a tiny captain."
+
+#: server/world/rooms/tide_town.py
+msgid "精灵球排成一排，每一颗都照得出你的脸。"
+msgstr "A row of Poké Balls. You can see your face in every one."
+
+#: server/world/rooms/tide_town.py
+msgid "镜筒里蓝蓝的一小块天。一只海鸥飞进来，又飞出去了。"
+msgstr "A small blue piece of sky in the eyepiece. A gull flies in, and out again."
+
+#: server/world/rooms/tide_town.py
+msgid "花架"
+msgstr "Flower stand"
+
+#: server/world/rooms/tide_town.py
+msgid "叶子会朝着说话的人转。阿澄说，是风。"
+msgstr "The leaves turn towards whoever is talking. Pippa says it is the wind."
+
+#: server/world/rooms/tide_town.py
+msgid "镜筒里黑黑的一小块天。等一等，有颗星星划过去了。"
+msgstr "A small dark piece of sky in the eyepiece. Wait. There goes a star."
+
+#: server/world/rooms/tide_town.py
+msgid "镜筒里白蒙蒙的，什么也看不见。先看看自己的鼻子吧。"
+msgstr "Nothing but white in the eyepiece. Study your own nose for now."
+
+#: server/world/rooms/tide_town.py
+msgid "镜头上全是雨点，一颗追着一颗往下跑。"
+msgstr "Raindrops all over the lens, each chasing the next one down."
+
+#: server/world/rooms/tide_town.py
+msgid "「咔嚓！」……刚才谁眨眼了？"
+msgstr "“Click!” … All right, who blinked?"
+
+#: server/world/rooms/tide_town.py
+msgid "布景"
+msgstr "Backdrop"
+
+#: server/world/rooms/tide_town.py
+msgid "拉一下绳子，就换一个地方。今天想去哪儿？"
+msgstr "Pull the cord and you are somewhere else. Where to today?"
+
+#: server/world/rooms/tide_town.py
+msgid "衣架"
+msgstr "Clothes rack"
+
+#: server/world/rooms/tide_town.py
+msgid "最小的那件，衣架上写着「给伙伴」。"
+msgstr "The hanger of the smallest one says “for partners”."
+
+#: server/world/rooms/tide_town.py
+msgid "一摞相框，每一格都空着，等人住进去。"
+msgstr "A pile of frames, all empty, waiting for somebody to move in."
 
 #: server/world/seas.py
 msgid "漂流瓶里卷着一张画：两个小人坐在一只大大的伙伴背上。背面写着「等我们长大，也要这样出海」。"
@@ -2323,6 +2535,18 @@ msgstr "The arrow points towards the lake. In small letters on its base it says"
 #: server/world/zones.py
 msgid "顺着风，就能找到这里。"
 msgstr "Follow the wind and you'll find this place."
+
+#: server/world/zones.py
+msgid "船底屋"
+msgstr "House under the Boat"
+
+#: server/world/zones.py
+msgid "铜舷窗"
+msgstr "Brass porthole"
+
+#: server/world/zones.py
+msgid "玻璃上贴着一只纸剪的小船。从屋里看，它正好漂在海面上。"
+msgstr "A little boat cut from paper is stuck to the glass. From inside it floats exactly on the sea."
 
 #: server/world/zones.py
 msgid "松针坡"

@@ -4,6 +4,7 @@
 // that leads to the current goal.
 import { HOUSES } from '../maps/index.js'
 import { tr } from '../i18n.js'
+import { keepFree } from './labels.js'
 
 const T=24, SHARP=4, DARK='#2c2233', CREAM='#fff6dc'
 const RED={back:'#8a4632',light:'#c67a4e',deep:'#5b2b28',ink:CREAM}
@@ -110,8 +111,10 @@ const put=(c,b,x,y)=>{ c.imageSmoothingEnabled=true; c.drawImage(b.image,x-b.w/2
 export function boardOf(g,map,nameOf) {
   const cols=map.rows[0].length, rows=map.rows.length, x=g.x*T+12
   if(g.kind==='stairs') return {kind:'stairs',x,y:14,foot:70}  // its sign is part of the room
+  // Rooms with a front wall: the sign hangs on it beside the door, where nobody can stand before it.
+  if(g.kind==='exit'&&map.room) return {kind:'exit',text:g.sign||nameOf(g.to),x,y:g.y*T+(rows>12?-21:20),foot:-1,beside:x<cols*T*.62?1:-1}
   if(g.kind==='exit') return {kind:'exit',text:g.sign||nameOf(g.to),x,
-    y:rows>12?g.y*T-21:g.y*T+34,foot:-1}  // below the step, where nobody stands; in tall rooms the buttons of the page would cover it
+    y:rows>12?g.y*T-21:g.y*T+13,foot:-1}  // in tall rooms the buttons of the page cover the step below the door
   if(g.kind==='door') {
     const [,,look]=map.buildings.find(b=>b[0]===g.x&&b[1]===g.y-1)||[], p=plateOf(look), v=g.y*T-3
     return {kind:'door',text:p&&g.name,x,y:v-(p?p[0]:46),foot:v+.5,look:p&&PLAQUES[p[1]]}
@@ -138,10 +141,16 @@ export function draw(art,c,objects,{map,nameOf,shown,goal,region,people,view,t,b
       if(!art.mayBake()) return
       picture=b.kind==='exit'?mat(key,b.text,size,!!map.gates[i].stairs):b.kind==='door'?plate(key,b.text,b.look,size):plank(key,b.text,b.way,size)
     }
+    const ours=goal&&(goal.via===i||goal.via==null&&goal.z!==region&&map.gates[i].to===goal.z)
+    // The way out stays readable: no text over its sign or its arrow (labels.js).
+    if(b.kind==='exit') {
+      const u=picture&&b.x+(b.beside?b.beside*(picture.w/2+23):0)
+      if(picture) keepFree([u-picture.w/2,b.y-picture.h/2,u+picture.w/2,b.y+picture.h/2])
+      if(ours) keepFree([b.x-10,b.y-36,b.x+10,b.y-9])
+    }
     const near=people.filter(([x,y])=>Math.abs(x-b.x)<74&&y>b.foot-60&&y<b.foot+70)
     const sort=exits?-1:Math.min(b.foot,...near.map(([,y])=>y-.5))
     const hidden=b.kind==='door'&&people.some(([x,y])=>Math.abs(x-b.x)<50&&y<b.foot-8&&b.foot-y<74)
-    const ours=goal&&(goal.via===i||goal.via==null&&goal.z!==region&&map.gates[i].to===goal.z)
     if(b.kind==='gate') objects.push([-3,()=>{ const g=map.gates[i]; c.globalAlpha=.34+.26*Math.sin(t*2.6); put(c,step(b.way),g.x*T+12,g.y*T+12); c.globalAlpha=1 }])
     objects.push([sort,()=>{
       if(hidden) c.globalAlpha=.4
@@ -149,7 +158,7 @@ export function draw(art,c,objects,{map,nameOf,shown,goal,region,people,view,t,b
         art.oval(b.x,b.foot+1,7,2.4,'#14334255')
         art.rect(b.x-2.5,b.foot-32,5,33,DARK); art.rect(b.x-1.5,b.foot-32,3,32,'#a5673c'); art.rect(b.x-1.5,b.foot-32,1,32,'#dda263')
       }
-      if(picture) put(c,picture,b.x,b.y)
+      if(picture) put(c,picture,b.x+(b.beside?b.beside*(picture.w/2+23):0),b.y)
       if(ours) put(c,marker(),b.x,b.y-(b.kind==='exit'?20:picture?picture.h/2+13:20)-Math.abs(Math.sin(t*3.4))*5)
       c.globalAlpha=1
     }])

@@ -23,14 +23,15 @@ import * as bay from './bay.js'
 import { sounds as tideSounds } from './tide.js'
 import * as mounts from './mounts.js'
 import {
-  $, clamp, send, beep, toast, bindPage, state, seat, setState, title
+  $, clamp, send, beep, toast, hideToast, bindPage, state, seat, setState, title
 } from './field/context.js'
 import { fillIcons } from './field/creature_card.js'
 import {
   target, selected, aim, select, interact, forgetInteract, gateShown, inReach, reachableWild,
-  catchLabel, facingTarget, pickWild, promptNear
+  aimWild, catchLabel, facingTarget, promptNear
 } from './field/nearby.js'
 import { dismissReward, reward, rewardOpen } from './field/reward.js'
+import { placeTexts } from './field/place_texts.js'
 import { settings, MENU_PAGES, bindMenu, keepFocus, openMenu, subTabs } from './field/menu.js'
 import {
   forgetStory, updatePledges, keepReading, storyDialogue, gymGreeting, storyActive, talkDone, updateStory,
@@ -51,13 +52,14 @@ import * as mate from './field/mate.js'
 import * as bond from './world/bond.js'
 import * as egg from './world/eggs.js'
 import { edgeRoom } from './field/hud_edges.js'
+import { placeCard } from './field/card_place.js'
 // The drawing interface that game.js, couch.js and tests take from field.js (art.js takes initWorld
 // / draw from world.js directly).
 export {fx,storyForms,companionStep,splitCamera,focusPlan,couchCamera,couchPrompt} from './world.js'
 export { formName, showPortrait, memberStats } from './field/creature_card.js'
 export {
   INTERACTION_REACH, withinInteraction, standOff, TALK_BONUS, KEEP_INTERACT, livingSpot,
-  facingTarget, pickInteract, KEEP_TARGET, pickWild
+  aimWild, facingTarget, pickInteract, KEEP_TARGET, pickWild
 } from './field/nearby.js'
 export { dismissReward, rewardOpen } from './field/reward.js'
 export { menuPage, openMenu, keysChanged, turnMenu } from './field/menu.js'
@@ -86,7 +88,7 @@ const outdoorTitle=z=>title(z)
 outdoorTitle.outdoors=()=>index?.zones.length??0
 const titles=createTitles({send:(...a)=>send?.(...a), beep:cue=>beep?.(cue), talking:storyActive,
   blocked:()=>document.hidden||state?.scene.kind!=='field'||!!state.fight||storyActive()||!!document.querySelector(overlays)||rewardOpen()||titleGate.blocked(),
-  drawn:()=>!!view, names:outdoorTitle, table:()=>index?.titles, ids:()=>index.regionIds, host:()=>titleGate.host(), seat:()=>titleGate.seat})
+  drawn:()=>!!view, names:outdoorTitle, table:()=>index?.titles, ids:()=>index.regionIds, host:()=>titleGate.host(), seat:()=>titleGate.seat, place:placeCard})
 // The confirm key puts the title card away first. Next to something to interact with it returns
 // false, so the same press also does what the button says. With only a wild creature near, the
 // press just closes the title, so that skipping it never starts a battle.
@@ -102,6 +104,7 @@ export function room(code) {
   if(code===roomCode) return
   roomCode=code
   lastGain=null
+  texts.forget()
   titles.reset()
   fishing.forget()
   townUi.hide()
@@ -109,6 +112,7 @@ export function room(code) {
 export function reset() {
   roomCode=null
   lastGain=null
+  texts.forget()
   titles.reset()
   fishing.forget()
   townUi.hide()
@@ -125,13 +129,13 @@ export function reset() {
   lastSigns = lastWarp = null
   awaitSign(null)
 }
-let lastNotice
+const texts=placeTexts()
 function changeRegion(z) {
+  if(texts.enter(z)) hideToast()
   requestRegion(z)
   awaitSign(null)
   aim(null)
   select(null)
-  lastNotice=null
   forgetInteract()
   clearTimeout(notice)
   dismissReward()
@@ -226,10 +230,10 @@ bindMenu([
   ['bag',tr('背包'),backpack], ['wardrobe',tr('衣柜'),openWardrobe], ['team',tr('队伍'),openBook], ['journal',tr('手记'),guide],
   ['map',tr('地图'),openMap], ['settings',tr('设置'),settings],
 ])
-export function mount(ui, transmit, message, sound, icon, evolving) {
+export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   // Interacting with someone or something dismisses the title card.
   bindPage({send:(action,value)=>{ if(action==='site'||action==='interact')titles.skip(); return transmit(action,value) },
-    toast:message,beep:sound,portrait:icon,evolve:evolving})
+    toast:message,hideToast:hush,beep:sound,portrait:icon,evolve:evolving})
   keepReading()
   ui.classList.remove('story-talking')
   ui.innerHTML='<div id="fieldNav"><button id="atlas"><canvas width="150" height="90"></canvas><span></span></button><button id="fieldMenu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>' +
@@ -336,7 +340,7 @@ export function update(s,me) {
   if(a.trip)tripUpdate(a.trip)
   school.sfx(a.trip?.school,beep)
   gymGreeting(a.gymGreeting)
-  const nearbyBattle=a.joinWild
+  const nearbyBattle=!a.trip?.hush?.[me] && a.joinWild
   $('wildJoinBar').hidden=!nearbyBattle
   if(nearbyBattle){
     // As on the action button, the span is the verb and the small text what it applies to; the hint
@@ -350,8 +354,7 @@ export function update(s,me) {
     $('joinWild').onclick=()=>send('joinWild',nearbyBattle.id)
   }
   promptNear(x,y)
-  if (a.notice && a.notice[0]!==lastNotice) {
-    lastNotice=a.notice[0]
+  if (texts.fresh(a.notice)) {
     const [,text,cue,told]=a.notice
     if(!told)toast(cue==='invitation'?townUi.keyed(text,a.invited):text)
     beep(cue==='invitation'?'notice':cue||'notice')
@@ -362,7 +365,7 @@ export function update(s,me) {
   const preferred=near.filter(m=>front(m)===front(near[0]))
   const locked=near.find(m=>m[0]===selected)
   if(!a.wild.some(m=>m[0]===selected && dist(m)<260) || (target?.[0]===selected && !locked))select(null)
-  aim(preferred.includes(locked) ? locked : pickWild(preferred,target?.[0],dist))
+  aim(aimWild(a.trip?.hush?.[me],preferred,locked,target?.[0],dist))
   const can=!a.lines[me] && inReach(target) && !a.busy && performance.now()>=pendingUntil
   // The server switches to the next ball in stock by itself; keep label and count in step.
   const balls=shopUi.ballInfo(a,index)

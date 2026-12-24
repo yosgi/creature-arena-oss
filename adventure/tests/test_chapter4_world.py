@@ -833,7 +833,7 @@ class ReviewE2Balls(Helpers, unittest.TestCase):
         f.life.bags[0]['balls'] = 25
         self.do(f, 'hall_keeper', 'handover')
         n = next(iter(GOODS))
-        f.players[0].update(region=n + OUTDOORS, pos=center(5, 3))
+        f.players[0].update(region=n + OUTDOORS, pos=center(*f.life.desk(n)))
         f.life.speak(f, 0, n, True)
         panel = f.life.talk[0]
         slot = next(k for k, g in enumerate(GOODS[n]) if g[0] == 'balls')
@@ -843,7 +843,7 @@ class ReviewE2Balls(Helpers, unittest.TestCase):
         self.assertEqual(chapter4.SHOP_HOLDING, f.life.talk[0]['message'])
         # After taking them back one can buy as usual.
         self.do(f, 'hall_keeper', 'cancel')
-        f.players[0].update(region=n + OUTDOORS, pos=center(5, 3))
+        f.players[0].update(region=n + OUTDOORS, pos=center(*f.life.desk(n)))
         f.life.coins[0] = 100
         f.life.bags[0]['balls'] = 20
         f.life.speak(f, 0, n, True)

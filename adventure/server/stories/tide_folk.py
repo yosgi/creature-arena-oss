@@ -1,5 +1,5 @@
-"""Twelve more people of Tide Town: they have no shop and no room of their own, only their work, a home
-and each other.
+"""Twelve more people of Tide Town: they have no shop, only their work, a home and each other. Only the
+house of Uncle Dowell can be visited.
 
 Shelly sells the fish that Laoting catches, and Hank, who carries the crates, is her brother. Granny
 Nettie mends everybody's nets. The skipper keeps the ferry and lives on the landing. The farmer and
@@ -14,11 +14,12 @@ from math import atan2, dist, pi
 
 from stories.episode import Episode
 from stories.tide_people import old_news
-from world.regions import TOWN, Z, center, route
+from world.regions import GATES, REGION_IDS, TOWN, Z, center, route
+from world.rooms import ROOMS as OWN_ROOMS
 from world.sky import RAIN
 
 FERRY = Z('shipwreck_bay')  # where the ferry goes
-HIDDEN = -1  # at home: these houses have no room to visit
+HIDDEN = -1  # at home, in a house without a room to visit
 DAY, EVENING, NIGHT = 7, 16.5, 20.5
 STAY = 18  # seconds at one place of a round
 
@@ -27,8 +28,9 @@ class Person:
     """day, evening, rain and night: places as (column, row, gesture, direction), None for home. With
     several of them somebody goes round. pace in pixels per second."""
 
-    def __init__(self, name, home, day, evening, rain, night=(None,), pace=30, stay=STAY, late=0, lines=()):
+    def __init__(self, name, home, day, evening, rain, night=(None,), pace=30, stay=STAY, late=0, room=None, lines=()):
         self.name, self.home, self.pace, self.stay, self.late, self.lines = name, home, pace, stay, late, lines
+        self.room = Z(room) if room else HIDDEN  # where they are when at home
         self.rounds = dict(day=day, evening=evening, rain=rain, night=night)
 
 
@@ -124,7 +126,7 @@ FOLK = (
         ('letters', '乔叔叫我别惦记那个饼干盒。我就问了一句。……三句。'),
         ('', '信不重。重的是有人在门口等。'),
         ('', '梭婆婆的信，都是她寄给自己的。她说，拆信高兴。'))),
-    Person('刨子叔', (24, 29), [(11, 33, 'hammer', 2), (11, 34, 'plane', 2)], [(29, 33, 'skewer', 6)], [(11, 34, 'look', 0)], lines=(
+    Person('刨子叔', (24, 29), [(11, 33, 'hammer', 2), (11, 34, 'plane', 2)], [(29, 33, 'skewer', 6)], [(11, 34, 'look', 0)], room='room.boat_home', lines=(
         ('rain', '下雨正好，看看哪儿漏。'),
         ('feast', '阿夯吃三串，我吃一串，账我们对半分。……好像哪里不对。'),
         ('hungry', '闻不着香味。看来今天这火又没着。'),
@@ -161,13 +163,17 @@ class Folk:
         """At the right place at once, for a new day or while nobody is in town."""
         self.part = self.period(hour, sky)
         spot = self.place()
-        self.z, self.pos = (TOWN, center(*spot[:2])) if spot else (HIDDEN, center(*self.folk.home))
+        self.z, self.pos = (TOWN, center(*spot[:2])) if spot else (self.folk.room, self.indoors())
         self.waypoints, self.moving, self.next = [], False, None
         self.direction = spot[3] if spot else 0
 
+    def indoors(self):
+        """Where they stand at home."""
+        return center(*(self.folk.home if self.folk.room == HIDDEN else OWN_ROOMS[REGION_IDS[self.folk.room]]['post']))
+
     def step(self, f, dt, held):
         hour = f.life.hour(f.now)
-        if not any(p['region'] == TOWN for p in f.players):
+        if not any(p['region'] in (TOWN, self.folk.room) for p in f.players):
             if f.now >= self.quiet:
                 self.quiet = f.now+5
                 self.settle(hour, f.sky)
@@ -199,18 +205,38 @@ class Folk:
             return
         spot = self.place()
         if not spot:
-            self.z = HIDDEN  # in at the door
+            if self.z == TOWN:
+                self.enter()
+            else:
+                self.direction = 0
+        elif self.z != TOWN:
+            self.leave()  # out at the door
         elif self.next is None:
             self.next, self.direction = f.now+self.folk.stay+self.k % 3, spot[3]
 
     def go(self):
         spot = self.place()
-        if self.z == HIDDEN:
-            if not spot:
-                return
-            self.z, self.pos = TOWN, center(*self.folk.home)
+        if self.z != TOWN:
+            if self.z == HIDDEN and spot:
+                self.leave()
+            elif self.z != HIDDEN:
+                self.waypoints = route(self.pos, self.door() if spot else self.indoors(), self.z, travel=True)
+            return
         goal = center(*(spot[:2] if spot else self.folk.home))
         self.waypoints = [] if dist(self.pos, goal) < 1 else route(self.pos, goal, TOWN, travel=True)
+
+    def door(self):
+        return center(*(GATES[self.folk.room][0][k] for k in 'xy'))
+
+    def enter(self):
+        self.z = self.folk.room
+        if self.z != HIDDEN:
+            self.pos = self.door()
+            self.waypoints = route(self.pos, self.indoors(), self.z, travel=True)
+
+    def leave(self):
+        self.z, self.pos = TOWN, center(*self.folk.home)
+        self.go()
 
     def act(self, f):
         """[gesture, direction] or None. A crate is carried on the way to the landing, not back."""
@@ -265,8 +291,8 @@ def facts(f, person):
     given, lit = active and 'give' in story['choice'], fire(f)
     return dict(
         rain=f.sky in RAIN, evening=eating, night=person.part == 'night', work=person.part == 'day',
-        tune=(acts(f, TOWN).get('阿笺') or [''])[0] == 'harmonica', wet=painted(f) == 'all',
-        sails=sails, moored=not sails, bare=painted(f) != 'all', feast=eating and lit, hungry=eating and not lit, give=given,
+        tune=(acts(f, TOWN).get('阿笺') or [''])[0] == 'harmonica', wet=painted(f) == 'all' and person.z == TOWN,
+        sails=sails, moored=not sails, bare=painted(f) != 'all' and person.z == TOWN, feast=eating and lit, hungry=eating and not lit, give=given,
         slept=given and story['since'] is not None and story['since'] < f.life.day(f.now),
         heard=active and story['heard'], photo=active and bool(f.dragon_photo()),
         letters=active and bool(story['letters'] and story['letters']['told']),

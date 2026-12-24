@@ -23,7 +23,7 @@ export function together(mine, other, merged, now) {
   return !mine.start && now - other.end < AGAIN_MS ? 'skip' : ''
 }
 
-export function createTitles({ send, beep, blocked, talking, drawn, names, table, ids, host, seat }) {
+export function createTitles({ send, beep, blocked, talking, drawn, names, table, ids, host, seat, place }) {
   let cur = null      // the one waiting or showing
   let last = null     // the last outdoor region visited
   let done = new Set(), told = 0, toldKey = ''
@@ -169,6 +169,7 @@ export function createTitles({ send, beep, blocked, talking, drawn, names, table
       }
     }
     ;(document.getElementById('game') || document.body).append(el)
+    if (cur.card) place?.(el)
   }
   function hide(now) {
     const old = el

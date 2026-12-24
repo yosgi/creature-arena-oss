@@ -41,7 +41,7 @@ function paint() {
   if (k === 'lobby') return lobby()
   if (k === 'pick') return picker()
   if (k === 'field') {
-    field.mount(ui, send, toast, beep, art.portrait, evolutions)
+    field.mount(ui, send, toast, beep, art.portrait, evolutions, hideToast)
     bindStick()
     return
   }

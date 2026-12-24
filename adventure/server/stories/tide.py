@@ -14,7 +14,7 @@ from stories import tide_folk, tide_people
 from stories.episode import COMMON, Episode
 from stories.lamplight import LAMP_KEY, LAMP_ROOMS
 from stories.tide_scenes import TideScenes
-from world.regions import OUTDOORS, ROOMS, TOWN, Z, center
+from world.regions import OUTDOORS, ROOMS, TOWN, Z, center, counter_cell
 
 DRAGON = 'lamplight'  # the place where Ampharos sits
 JOINT[DRAGON] = ('give_bread', 'keep_bread')
@@ -551,7 +551,8 @@ class TideStory(TideScenes, DragonPhoto):
             z, x, y = self.life.post(4)
             return dict(id=key, name='乔叔的委托', z=z, x=x, y=y)
         if key == 'tide_bakery':
-            return dict(id=key, name='购买蜂蜜面包', z=Z('room.bakery'), x=5, y=3)
+            return dict(id=key, name='购买蜂蜜面包', z=Z('room.bakery'),
+                        **dict(zip('xy', counter_cell(Z('room.bakery')))))
         return None
 
     def tide_goal(self, i):
@@ -689,6 +690,13 @@ def tide_view(field, z):
     return out
 
 
+def hush(f, i):
+    """Both while a scene runs in town; the letter, the photo and the outcome only for the reader."""
+    p = f.panel[i]
+    return bool(f.tide_scene and f.players[i]['region'] == TOWN
+                or p and p[0] in (LETTER, SAME, 'tide_outcome', *PHOTO_PANELS))
+
+
 EPISODE = Episode(
     'tide', TideStory,
     talks=frozenset(STORY_SPOTS),
@@ -708,8 +716,8 @@ EPISODE = Episode(
     tick=lambda f, dt: f.tide_tick(dt),
     posts=posts,
     holds=lambda f, i: f.tide_held(i),
-    playing=lambda f: bool(f.tide_scene) or any(
-        p and p[0] in (LETTER, SAME, 'tide_outcome', *PHOTO_PANELS) for p in f.panel),
+    playing=lambda f: (TOWN,) if f.tide_scene else (),
+    hush=hush,
     later_goal=lambda f, i: f.tide_goal(i),
     goal_location=lambda f, i, key: f.tide_goal_location(key),
     save_key='tideStory',

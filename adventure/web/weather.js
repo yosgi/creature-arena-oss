@@ -102,6 +102,8 @@ export function sense(slot, { sky, look = {}, indoor = false, minutes = 720, qui
     wet: open * falling, soak: snow ? 0 : open * s.soak, storm: open * s.storm, mist: quiet ? 0 : open * s.mist,
     // How clear the sky is; rain and fog reduce it.
     clear: open * clamp(1 - s.wet * 3) * s.clear * (look.fog ? .4 : 1),
+    // The same for the colours of the low sun; a story's own evening is always fair.
+    fair: quiet ? 1 : 1 - strength * (1 - clamp(1 - s.wet * 3) * s.clear),
     // After the rain the rainbow comes slowly and fades slowly, and leaves drip for a while.
     bow: open && s.bow && !snow && hour > 6.3 && hour < 17.7 ? clamp((after - 3) / 4) * clamp((BOW_TIME - after) / 7) : 0,
     drip: open && !snow ? clamp(after / 2) * clamp((45 - after) / 20) : 0,
@@ -140,6 +142,14 @@ function puff(key, color, w = 180, h = 90) {
     }
   })
 }
+// The shadow of a cloud: a few very soft discs that melt into one shape without an edge.
+const shadowSprite = () => sprite('cloud', 160, 80, g => {
+  for (const [x, y, r, a] of [[80, 40, 38, .5], [52, 44, 32, .42], [110, 42, 33, .42], [30, 46, 24, .3], [134, 44, 23, .3], [72, 30, 26, .3], [98, 52, 25, .3]]) {
+    const q = g.createRadialGradient(x, y, 0, x, y, r)
+    for (let i = 0; i <= 8; i++) q.addColorStop(i / 8, `rgba(26,34,74,${(a * (1 - (i / 8) ** 2) ** 2).toFixed(3)})`)
+    g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2)
+  }
+})
 const BOW = ['#ff5f6d', '#ffa24d', '#ffe85e', '#6fdd82', '#4fbcff', '#7c80f5', '#bd74f0']
 const bowSprite = (w, h) => sprite('bow' + w + 'x' + h, w, h, g => {
   const r = Math.hypot(w * .5, h) * .86, cx = w / 2, cy = h * .1 + r, band = Math.max(2, h * .017)
@@ -247,15 +257,15 @@ function rain(c, map, view, e, low) {
   // Wind comes in gusts; thunderstorms slant much more.
   const slope = (.1 + e.wet * .22) + Math.sin(t * .35) * .05 * e.wet
   const rings = [], pops = []
-  c.fillStyle = '#d9eeff'
-  c.globalAlpha = .46 + .16 * e.wet
+  c.fillStyle = '#e4f3ff'
+  c.globalAlpha = .62 + .14 * e.wet
   c.beginPath()
   for (let i = 0; i < far; i++) {
     const span = .85 + pick(i, 51) * .55, life = t / span + pick(i, 52), n = Math.floor(life), f = life - n
     const u = wrap(pick(i, n) * 4096, x, w), v = wrap(pick(n + 7, i + 3) * 4096, y, h)
     if (f < .5) {
       const up = (1 - f / .5) * 130, a = Math.round(u + up * slope), b = Math.round(v - up)
-      const long = 3 + (i & 1) + (e.wet > .8 ? 1 : 0)
+      const long = 5 + (i & 1) + (e.wet > .5 ? 2 : 0)
       c.rect(a, b - long, 1, long); c.rect(a + (slope > .2 ? 1 : 0), b - long * 2, 1, long)
     } else if (f < .72 && !low) {
       const k = map.rows[Math.floor(v / 24)]?.[Math.floor(u / 24)], q = (f - .5) / .22
@@ -282,7 +292,7 @@ function rain(c, map, view, e, low) {
     c.stroke()
   }
   if (near) {
-    c.globalAlpha = .3
+    c.globalAlpha = .36
     c.beginPath()
     for (let i = 0; i < near; i++) {
       const life = t * (1.7 + pick(i, 61) * .5) + pick(i, 62), n = Math.floor(life), f = life - n
@@ -398,7 +408,8 @@ export function meteor(wall) {
 }
 
 // ---- Topmost layer ----
-export function air(c, map, look, view, e, { low = false } = {}) {
+/* apart: how far the two halves of a split screen are from showing the same ground, in pixels. */
+export function air(c, map, look, view, e, { low = false, apart = 0 } = {}) {
   if (e.indoor || e.roof) return
   const { x, y, w, h } = view, { t } = e
   const day = 1 - e.night
@@ -409,27 +420,21 @@ export function air(c, map, look, view, e, { low = false } = {}) {
     c.fillStyle = '#0c2347'
     c.fillRect(x, y, w, h)
   }
-  if (e.clear > .02) {
+  // Two halves of a split screen show different ground, and a cloud over only one of them would cut
+  // the picture in two along the line: so clouds pass only while both show the same.
+  const whole = clamp(1 - apart / 70)
+  if (e.clear * whole > .02) {
     const width = map.rows[0].length * 24, height = map.rows.length * 24
-    // Cloud shadows: large and faint, drifting from west to east.
+    // Cloud shadows: large, few and faint, drifting from west to east.
     if (day > .05) {
-      const cloud = puff('cloud', '#16233f')
-      for (let i = 0; i < (low ? 2 : 5); i++) {
-        const cw = 420 + pick(i, 121) * 240, ch = cw * .5
+      const cloud = shadowSprite()
+      for (let i = 0; i < (low ? 1 : 3); i++) {
+        const cw = 460 + pick(i, 121) * 240, ch = cw * .5
         const u = mod(pick(i, 122) * width + t * (9 + pick(i, 123) * 5), width + cw) - cw, v = pick(i, 124) * (height - ch * .5)
         if (u > x + w || u + cw < x || v > y + h || v + ch < y) continue
-        c.globalAlpha = .34 * day * e.clear
+        c.globalAlpha = .17 * day * e.clear * whole
         c.drawImage(cloud, u, v, cw, ch)
       }
-    }
-    // The sun is low at both ends of the day: golden from the east (right) in the morning, redder
-    // from the west (left) in the evening.
-    const dawn = clamp(1 - Math.abs(e.hour - 6.6) / 1.6), dusk = clamp(1 - Math.abs(e.hour - 17.4) / 1.6), sun = Math.max(dawn, dusk)
-    if (sun > .02) {
-      const g = c.createLinearGradient(dawn ? x + w : x, y, dawn ? x + w * .2 : x + w * .8, y + h * .5)
-      g.addColorStop(0, dawn ? '#ffe39a' : '#ffa867'); g.addColorStop(1, dawn ? '#ffe39a00' : '#ffa86700')
-      c.globalAlpha = .34 * sun * e.clear; c.fillStyle = g
-      c.fillRect(x, y, w, h)
     }
   }
   // Slanting light in woods, and a few beams elsewhere just after rain.

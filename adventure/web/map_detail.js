@@ -7,6 +7,7 @@
 import { KINDS, propSprite, shades, TULIP, CHIMES } from './map_props.js'
 import { drawEmote, EMOTES } from './emotes.js'
 import { HOUSES, MAPS, all } from './maps/index.js'
+import { lampAt } from './daylight.js'
 
 const T = 24, U = x => x * T + 12, V = y => y * T + 21
 const TAU = Math.PI * 2, hash = (n, k = 1) => { const s = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
@@ -32,6 +33,8 @@ export function forget() { baker = null; asked.clear() }
 function pic(kind, v = 0) {
   const key = kind + ':' + v
   if (pics.has(key)) return pics.get(key)
+  // A page left open during an update may be told of things it cannot paint yet.
+  if (!known.has(kind)) return null
   if (baker) { if (!asked.has(key)) { asked.add(key); baker.postMessage({ prop: kind, v }) } return null }
   if (spent > 5) return null
   const t0 = performance.now(), out = keep(key, propSprite(kind, v))
@@ -129,7 +132,7 @@ export function ground(art, look, rows, i, j, x, y, noise) {
 
 // ---- Buildings painted in the map files ----
 export const house = kind => HOUSES[kind]
-export const houseSprite = kind => pic(kind)
+export const houseSprite = (kind, v = 0) => pic(kind, v)
 // The thing somebody at the pixel (x, y) uses: { x (middle), y (ground), half (width), free (the part
 // that must stay visible: `free` of the map file, else all of a small thing) }, or null.
 export function thingAt(look, x, y) {
@@ -150,6 +153,8 @@ export function thingAt(look, x, y) {
 export const usedThing = (map, play, look, x, y) => MAPS[map]?.spots?.[play] || thingAt(look, x, y)
 export function drawHouse(E, kind, u, v) {
   put(E.c, pic(kind), u, v)
+  const l = HOUSES[kind].lamps && lampsOf(kind, u, v)[0]
+  if (l) E.dark = lampAt(l.x, l.y, E.minutes)
   HOUSES[kind].live?.(E, u, v, state(E.region, kind + u + ',' + v))
 }
 
@@ -164,6 +169,15 @@ const ease = (o, k, to, dt, speed = 6) => (o[k] = (o[k] ?? to) + (to - (o[k] ?? 
 let bits = []
 function fling(u, v, n, colors, t, power = 1) { for (let i = 0; i < n && bits.length < 160; i++) { const a = hash(i, t) * TAU, s = (14 + hash(i, t + 1) * 30) * power; bits.push({ u, v, a: Math.cos(a) * s, b: Math.sin(a) * s * .45, h: 34 + hash(i, t + 2) * 40 * power, c: colors[i % colors.length], t, life: 1 + hash(i, t + 3) * .7 }) } }
 const LEAFS = ['#c9532a', '#e39a35', '#a8382a', '#e6b94a']
+// Half width and height of a thing or house that throws a long shadow in the evening; null for low, flat and
+// unknown ones, undefined while its picture is not painted yet.
+export function heightOf(kind, v = 0) {
+  if (FLAT.has(kind) || !known.has(kind)) return null
+  const p = pics.get(kind + ':' + v) || pics.get(kind + ':0')
+  return p && (p.ay >= 40 ? [p.w / 2, p.ay] : null)
+}
+// A map's own gusts, if it has some, for wind.js.
+export const gustOf = id => MAPS[id]?.gust
 // What labels must not cover on a thing in use: [left, top, right, bottom] around its ground point.
 const FREE = all('free')
 
@@ -233,7 +247,13 @@ export function things(E) {
     objects.push([FLAT.has(kind) ? -3 : v, () => {
       const lift = kind === 'castle' || kind === 'cairn' ? Math.max(0, 1 - (E.row(kind === 'castle' ? 'sand_castle' : 'rock_cairn')?.ago ?? 9) * 4) : 0
       put(c, p, u, v - (k && kind === 'cairn' ? 0 : lift * 3))
-      LIVE[kind]?.(E, u, v, state(region, n), k)
+      if (LIVE[kind]) {
+        // Every lamp is lit at its own minute, together with the light it throws (daylight.js).
+        const all = E.dark
+        if (LAMPS[kind]) { const [l] = lampsOf(kind, u, v); E.dark = lampAt(l.x, l.y, E.minutes) }
+        LIVE[kind](E, u, v, state(region, n), k)
+        E.dark = all
+      }
     }])
     if (FRONT[kind] && E.rest.some(r => r && Math.abs(r[0] - u) < 70 && Math.abs(r[1] - v) < 110)) { const f = pic(FRONT[kind][0]); objects.push([v + FRONT[kind][1], () => put(c, f, u, v)]) }
     if (kind === 'pavilion') roof(E, u, v, state(region, n))

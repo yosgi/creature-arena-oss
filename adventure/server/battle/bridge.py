@@ -5,11 +5,31 @@ import os
 from pathlib import Path
 import secrets
 import sys
+import time
 
 from battle import timing
 
 PROJECT = Path(__file__).resolve().parents[3]
 SLOTS = asyncio.Semaphore(4)
+# When all slots are taken, a start that has said nothing for SILENT seconds gives its slot to the
+# next battle, at most LENT_LIMIT at a time: hung engines must not keep everybody waiting for the
+# whole START_LIMIT.
+STARTING = {}  # match: when its start began
+LENT = set()
+LENT_LIMIT = 2
+SILENT = 20
+# Seconds until a battle counts as lost. A cold start is about two seconds of pure computing (mostly
+# compiling the battle scripts): 3 to 4 s on a quiet computer, up to 15 s on a busy or small one. A
+# step takes about 0.01 s. An engine that exits is noticed at once, whatever the limit.
+START_LIMIT = 60
+STEP_LIMIT = 10
+# A spare has done most of that already. One that says nothing for so long hangs, and the battle
+# starts cold instead.
+SPARE_LIMIT = 15
+# Seconds between asking an engine to stop and killing it.
+GRACE = 3
+# Characters of one card press. All that wait for a step must fit into a line of referee.gd.
+CARD_LIMIT = 2000
 
 
 def log_path(name):
@@ -26,12 +46,33 @@ async def spawn(log):
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, limit=1024*1024)
 
 
+async def stopped(proc, log):
+    """Wait for an engine that was told to stop. One that does not listen is killed."""
+    try:
+        await asyncio.wait_for(proc.wait(), GRACE)
+    except asyncio.TimeoutError:
+        try:
+            proc.kill()
+        except ProcessLookupError:
+            pass
+        await proc.wait()
+    log.unlink(missing_ok=True)
+
+
+def terminate(proc):
+    if proc.returncode is None:
+        try:
+            proc.terminate()
+        except ProcessLookupError:
+            pass
+
+
 class Spare:
     """One referee process started in advance: Godot is running, the project scripts are loaded,
     and referee.gd waits for stdin.
     A cold headless start takes 1.0 to 2.6 seconds, most of the wait before a wild battle; a
     prepared process needs 0.3 to 0.4. Only one is kept, and the next one starts a few seconds
-    after it is taken, so that it does not compete with the battle that just began.
+    after the battle has its first frame, so that it does not compete with a battle that starts.
     Only the servers turn this on. A Match in a unit test still starts cold and leaves no process
     behind.
     The spare has loaded its scripts already: restart the server after changing the referee or
@@ -75,26 +116,20 @@ class Spare:
         self.proc, self.log = proc, log
 
     def take(self):
-        """Take the spare, or (None, None) when there is none or it has exited, and schedule the
-        next one.
+        """Take the spare, or (None, None) when there is none or it has exited. Match calls
+        refill() once its battle runs or is over.
         """
         proc, log = self.proc, self.log
         self.proc = self.log = None
         if proc and proc.returncode is not None:
             log.unlink(missing_ok=True)
             proc = log = None
-        self.refill()
         return proc, log
 
     @staticmethod
     async def discard(proc, log):
-        if proc.returncode is None:
-            try:
-                proc.terminate()
-            except ProcessLookupError:
-                pass
-        await proc.wait()
-        log.unlink(missing_ok=True)
+        terminate(proc)
+        await stopped(proc, log)
 
     async def close(self):
         self.on = False
@@ -110,6 +145,17 @@ class Spare:
 SPARE = Spare()
 
 
+def sendable(card):
+    """Whether the engine can read this card press: not too long, no NaN, and no half of a surrogate
+    pair, which cannot be written as UTF-8. Such a press would end the battle with an error.
+    """
+    try:
+        json.dumps(card, ensure_ascii=False, allow_nan=False).encode()
+    except ValueError:
+        return False
+    return len(json.dumps(card)) < CARD_LIMIT
+
+
 class Match:
     def __init__(self, picks, solo, *, opponents, gates):
         self.assist = [False, False]
@@ -117,6 +163,7 @@ class Match:
         self.spec = dict(coop=bool(opponents), opponents=opponents, picks=picks, solo=solo,
                          gates=gates)
         self.process = None
+        self.slot = False  # holds one of SLOTS
         self.id = secrets.token_hex(8)
         self.log = log_path(self.id)
         # Locale of the names in each seat's packets. The room sets it (Room.match).
@@ -133,6 +180,7 @@ class Match:
         self.winner = ''
         self.lock = False
         self.closed = False
+        self.failure = ''  # why the battle is unavailable, with the last lines of the engine
         self.join_party = None
         self.joined = False
         # [side index, party index] of every partner that evolved during the battle.
@@ -146,7 +194,7 @@ class Match:
         elif (name == 'card' and self.meta['count'] == 0 and not self.winner
               and isinstance(val, dict)):
             if (len(self.inbox) < 14 and isinstance(val.get('target'), dict)
-                and isinstance(val.get('card_id'), str)):
+                and isinstance(val.get('card_id'), str) and sendable(val)):
                 self.inbox.append(dict(seat=i, card=val))
         elif name == 'timing' and self.meta['count'] == 0 and not self.winner:
             press = timing.clean(val)
@@ -160,53 +208,95 @@ class Match:
         # after four of those no battle could start any more.
         self.closed = True
         if self.process:
-            if self.process.returncode is None:
-                try:
-                    self.process.terminate()
-                except ProcessLookupError:
-                    pass
-            asyncio.create_task(self.reap(self.process))
-            self.process = None
+            self.drop()
+            self.free()
+        # Also when no process came to be: the spare may have been used up for it.
+        SPARE.refill()
+
+    def drop(self):
+        """Stop the engine, but keep the slot."""
+        terminate(self.process)
+        asyncio.create_task(stopped(self.process, self.log))
+        self.process = None
+
+    def free(self):
+        LENT.discard(self)
+        if self.slot:
+            self.slot = False
             SLOTS.release()
 
-    async def reap(self, proc):
-        await proc.wait()
-        self.log.unlink(missing_ok=True)
+    @staticmethod
+    def full():
+        """Whether this battle has to wait for a slot."""
+        if SLOTS.locked() and len(LENT) < LENT_LIMIT:
+            for match, began in STARTING.items():
+                if match.slot and time.monotonic()-began > SILENT:
+                    match.free()
+                    LENT.add(match)
+                    break
+        return SLOTS.locked()
+
+    def last_words(self):
+        """What the engine wrote last, without the packets of the battle."""
+        try:
+            lines = self.log.read_text(errors='replace').splitlines()
+        except OSError:
+            return ''
+        lines = [line.strip() for line in lines if line.strip() and not line.startswith('@battle')]
+        return '; engine: '+' | '.join(lines[-6:])[-800:] if lines else ''
+
+    def abandon(self):
+        """Somebody leaves. Do not wait for a start to finish."""
+        if self.lock and not self.frames:
+            self.close()
 
     def write(self, value):
         self.process.stdin.write(json.dumps(value, separators=(',', ':'),
                                             ensure_ascii=False).encode()+b'\n')
 
-    async def advance(self):
-        proc = self.process
-        if not proc:
-            if self.closed or SLOTS.locked():
-                return
-            await SLOTS.acquire()
-            try:
-                proc, log = SPARE.take()
-                if proc:
-                    self.log = log
-                else:
-                    proc = await spawn(self.log)
-                self.process = proc
-            except Exception:
-                SLOTS.release()
-                raise
+    async def begin(self):
+        """The first answer of an engine: of the spare, or of a new one. None when somebody left."""
+        await SLOTS.acquire()
+        self.slot = True
+        STARTING[self] = time.monotonic()
+        try:
+            proc, log = SPARE.take()
+            if proc:
+                self.process, own, self.log = proc, self.log, log
+                try:
+                    return await asyncio.wait_for(self.first(), SPARE_LIMIT)
+                except (OSError, EOFError, asyncio.TimeoutError) as e:
+                    if self.closed:
+                        return None
+                    print('Spare battle engine failed, starting a new one:', type(e).__name__,
+                          file=sys.stderr, flush=True)
+                self.drop()
+                self.log = own
+            self.process = await spawn(self.log)
             if self.closed:
                 self.close()
-                return
-            self.write(self.spec)
-        adding = self.join_party is not None and not self.joined
-        if self.frames and not all(self.meta['mounted']) and not adding:
-            return
-        if self.frames and self.meta['count'] > 0 and not adding:
-            self.meta['count'] = max(0, round(self.meta['count']-.075, 3))
-            return
-        self.write(dict(cards=self.inbox, assist=self.assist,
-                        delta=.075 if self.frames and not adding else 0,
-                        join=self.join_party if adding else None, locales=self.locales,
-                        presses=self.presses, timing=self.timing))
+                return None
+            return await self.first()
+        except BaseException:  # cancelled by the time limit as well
+            if not self.process:
+                self.free()
+            raise
+        finally:
+            STARTING.pop(self, None)
+
+    async def first(self):
+        self.write(self.spec)
+        return await self.ask(0, self.newcomer())
+
+    def newcomer(self):
+        """The party of the second trainer, until the engine has it."""
+        return None if self.joined else self.join_party
+
+    async def ask(self, delta, join=None):
+        """Send what the seats did and wait for the answer."""
+        proc = self.process
+        self.write(dict(cards=self.inbox, assist=self.assist, delta=delta, join=join,
+                        locales=self.locales, presses=self.presses, timing=self.timing))
         self.inbox = []
         self.presses = []
         await proc.stdin.drain()
@@ -215,8 +305,27 @@ class Match:
             if not raw:
                 raise EOFError('battle child exited')
             if raw.startswith(b'@battle'):
-                break
-        reply = json.loads(raw[7:])
+                return json.loads(raw[7:])
+
+    async def advance(self):
+        if not self.process:
+            if self.closed or self.full():
+                return
+            reply = await self.begin()
+            if reply:
+                self.take(reply)
+            return
+        adding = self.newcomer() is not None
+        if not all(self.meta['mounted']) and not adding:
+            return
+        if self.meta['count'] > 0 and not adding:
+            self.meta['count'] = max(0, round(self.meta['count']-.075, 3))
+            return
+        self.take(await self.ask(0 if adding else .075, self.newcomer()))
+
+    def take(self, reply):
+        if not self.frames:
+            SPARE.refill()
         self.phase = reply.get('phase', False)
         self.joined = reply.get('joined', False)
         self.evolved = reply.get('evolved', [])
@@ -233,11 +342,17 @@ class Match:
             self.over += .075
         elif all(self.meta['loaded']) and not self.lock:
             self.lock = True
+            began, limit = time.monotonic(), STEP_LIMIT if self.frames else START_LIMIT
             try:
-                await asyncio.wait_for(self.advance(), 10)
+                await asyncio.wait_for(self.advance(), limit)
             except (OSError, ValueError, EOFError, asyncio.TimeoutError) as e:
+                if self.closed:
+                    return  # somebody left while it was starting
+                self.failure = '%s %s after %.1f s (limit %d)%s' % (
+                    type(e).__name__, 'in a step' if self.frames else 'at the start',
+                    time.monotonic()-began, limit, self.last_words())
                 self.close()
-                print('Battle unavailable:', type(e).__name__, file=sys.stderr, flush=True)
+                print('Battle unavailable:', self.failure, file=sys.stderr, flush=True)
                 self.winner = 'error'
                 self.over = 4
             finally:

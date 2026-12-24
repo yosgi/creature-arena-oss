@@ -335,7 +335,7 @@ def landscape(z):
     for gate in GATES[z]:
         if (gate['x'], gate['y']) not in reached:
             raise ValueError((z, gate))
-    sites, own_quiet = [], maps.quiet(ZONES[z]['id'])
+    sites, own_quiet = [], maps.quiet(ZONES[z]['id']) or ZONES[z].get('layout') == 'gorge' and north_map.quiet
     for y, row in enumerate(rows):
         for x, kind in enumerate(row):
             if kind in PASSABLE and (x, y) not in reached:
@@ -347,8 +347,6 @@ def landscape(z):
                     continue
                 if (ZONES[z].get('layout') == 'village' and BAY_VILLAGE[0] <= x <= BAY_VILLAGE[2]
                     and BAY_VILLAGE[1] <= y <= BAY_VILLAGE[3]+3):
-                    continue
-                if ZONES[z].get('layout') == 'gorge' and north_map.quiet(x, y):
                     continue
                 sites.append(center(x, y))
     return dict(rows=[''.join(r) for r in rows], buildings=buildings, gates=GATES[z],

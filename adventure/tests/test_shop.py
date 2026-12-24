@@ -17,7 +17,7 @@ from field.catalog import WORLD
 from field.wild import Field
 from rooms import saves
 from rooms.room import Room
-from world.regions import OUTDOORS, ROOM_POS, SITES, Z, ZONES, center
+from world.regions import OUTDOORS, ROOM_POS, SITES, Z, ZONES, center, counter_cell, keeper_cell
 
 
 def field(seed=7):
@@ -33,7 +33,7 @@ def wild_zone():
 
 def at_counter(f, room, i=0):
     n = ROOM_POS[room]
-    f.players[i].update(region=n+OUTDOORS, pos=center(5, 3))
+    f.players[i].update(region=n+OUTDOORS, pos=center(*counter_cell(n+OUTDOORS)))
     f.life.speak(f, i, n, True)
     return f.life.talk[i]
 
@@ -196,11 +196,11 @@ class Keepers(unittest.TestCase):
     owner returns.
     """
     def test_someone_minds_the_shop_by_day(self):
-        from activities.life import KEEPERS, KEEPER_SPOT
+        from activities.life import KEEPERS
         from world.regions import clear
         for n, who in KEEPERS.items():
             self.assertIn(n, GOODS)
-            self.assertTrue(clear(center(*KEEPER_SPOT), n+OUTDOORS), who[0])
+            self.assertTrue(clear(center(*keeper_cell(n+OUTDOORS)), n+OUTDOORS), who[0])
         panel = at_counter(field(), 'room.lab')
         self.assertEqual('豆丁', panel['name'])
         self.assertTrue(panel['counter'] and panel['offers'])

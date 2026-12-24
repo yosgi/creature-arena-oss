@@ -154,8 +154,8 @@ class Days(unittest.TestCase):
                 out = [p for p in folk(f) if p.z == TOWN]
                 for p in folk(f):
                     with self.subTest(hour=hour, sky=sky, who=p.folk.name):
-                        self.assertIn(p.z, (TOWN, HIDDEN))
-                        self.assertTrue(p.z == HIDDEN or p.act(f))
+                        self.assertIn(p.z, (TOWN, p.folk.room))
+                        self.assertTrue(p.z != TOWN or p.act(f))
                         self.assertTrue(p.words(f, 0))
                 if 9 <= hour < 20:
                     self.assertEqual(len(FOLK), len(out), hour)
@@ -174,13 +174,33 @@ class Days(unittest.TestCase):
             for p in folk(f):
                 p.step(f, .1, False)
                 z, pos = last[p.n]
-                self.assertTrue(clear(p.pos, TOWN), (p.folk.name, cell(p.pos)))
+                self.assertTrue(clear(p.pos, TOWN if p.z == HIDDEN else p.z), (p.folk.name, cell(p.pos)))
                 if p.z == z:
                     self.assertLessEqual(((p.pos[0]-pos[0])**2+(p.pos[1]-pos[1])**2)**.5, 8, p.folk.name)
+                elif p.z not in (TOWN, HIDDEN):  # in at the door of the room
+                    self.assertLessEqual(dist(p.pos, center(*(GATES[p.z][0][k] for k in 'xy'))), 8, p.folk.name)
                 else:  # through their own door
                     self.assertLessEqual(((p.pos[0]-homes[p.n][0])**2+(p.pos[1]-homes[p.n][1])**2)**.5, 8, p.folk.name)
                 last[p.n] = p.z, tuple(p.pos)
         self.assertEqual(['老帆'], [p.folk.name for p in folk(f) if p.z == TOWN])
+
+    def test_the_boat_builder_comes_home_and_leaves_through_his_door(self):
+        f, room = world(20), Z('room.boat_home')
+        self.assertEqual({'刨子叔': room}, {p.folk.name: p.folk.room for p in folk(f) if p.folk.room != HIDDEN})
+        dowell = next(p for p in folk(f) if p.folk.name == '刨子叔')
+        self.assertEqual(TOWN, dowell.z)
+        f.players[0].update(region=room, pos=center(7, 8))  # somebody waits for him inside
+        run(f, 70)
+        self.assertEqual((room, tuple(center(5, 6))), (dowell.z, tuple(dowell.pos)))
+        self.assertIn('刨子叔', [row[1] for row in f.life.view(f, 0)['people']])
+        self.assertTrue(dowell.words(f, 0))
+        f.life.offset = 6.9*HOUR-f.now
+        seen = set()
+        for _ in range(90):
+            run(f, .5)
+            seen.add((dowell.z, cell(dowell.pos)))
+        self.assertEqual(TOWN, dowell.z)
+        self.assertGreater(len({at for z, at in seen if z == room}), 2)  # he is seen on his way out
 
     def test_somebody_asked_waits(self):
         f = world(9)

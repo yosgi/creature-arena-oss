@@ -352,9 +352,23 @@ HOUSES.gym_tide = { size: [196, 172, 92, 160], plate: [62, 'blue'], lamps: [[-47
   p.edge().shadow(2, 2, 72, 8)
 } }
 
+// The house of the boat builder: a hull turned over on low walls.
+HOUSES.tide_boat = { size: [144, 130, 72, 120], panes: [[-39, -28, 14, 12], [24, -28, 14, 12], [-7, -60, 13, 13, 'round']], paint: p => {
+  boards(p, -48, -40, 96, 40, '#d9c39a', { upright: true, step: 8, seed: 4 }); footing(p, -48, 48, 6)
+  // The hull, keel up, with planks running along it.
+  const H = K('#c25a45'), I = K('#f0e4cc')
+  for (let x = -64; x <= 64; x++) { const u = x / 65, top = -92 + 34 * u ** 4 + 6 * u * u, low = -37 + 3 * u * u; for (let y = Math.round(top); y <= low; y++) { const k = (y - top) / (low - top), row = Math.floor(k * 8), seam = k * 8 % 1 < .16, white = k > .74; p.set(x, y, (white ? I : H)[clamp(Math.round(4.6 - k * 1.7 - u * 1.1 - (seam ? 1.3 : 0) - (hash3((x + row * 9) >> 4, row, 6) < .22 ? .8 : 0)), 0, 5)]) } }
+  for (let x = -56; x <= 56; x++) { const u = x / 65, y = -95 + 34 * u ** 4 + 6 * u * u; for (let j = 0; j < 4; j++) p.set(x, y + j, K(DARK)[j === 0 ? 5 : j === 3 ? 1 : 3]) }
+  pane(p, -7, -61, 13, 13, { round: true, frame: GOLD }); for (const [x, y] of [[-40, -62], [34, -64]]) { p.fill(x, y, 8, 5, '#8f4236', 2); p.fill(x, y, 8, 1, '#8f4236', 4) }
+  pane(p, -39, -28, 14, 12, { frame: BLEACH }); pane(p, 24, -28, 14, 12, { frame: BLEACH }); door(p, -8, -28, 16, 28, '#4f7f86', { window: 'round', arch: true, trim: BLEACH })
+  p.post(44, -108, 5, 22, IRON, .1); p.fill(42, -110, 9, 3, IRON, 4)
+  p.ball(-15, -20, 6, 6, RED, { flat: .4 }); p.ball(-15, -20, 2.6, 2.6, '#d9c39a', { flat: .6 }); barrel(p, 42, 2, BLEACH); p.line(-46, 1, -40, -46, WOOD, 4, 2); p.ball(-39, -48, 2.6, 5, TAN)
+  p.edge().shadow(4, 1, 60, 9)
+} }
+
 // ---- Homes nobody enters ----
-// v: 0 a tall blue house of a big family, 1 the house under a turned-over boat, 2 timber frame with
-// a balcony, 3 the narrow stone house of a net maker, 4 the pink house on the east shore, 5 the farm.
+// v: 0 a tall blue house of a big family, 1 timber frame with a balcony, 2 the narrow stone house of a
+// net maker, 3 the pink house on the east shore, 4 the farm.
 const HOMES = [
   { panes: [[-40, -30, 13, 14], [23, -30, 13, 14], [-40, -66, 13, 13], [-6, -66, 13, 13], [24, -66, 13, 13]], paint(p) {
     boards(p, -50, -80, 100, 80, '#8fb3bf', { seed: 21, step: 6 }); footing(p, -50, 50); for (const x of [-51, 48]) beam(p, x, -80, 4, 74, CREAM); beam(p, -50, -44, 100, 4, CREAM)
@@ -364,17 +378,6 @@ const HOMES = [
     flowerbox(p, -42, -12, 18, [RED, GOLD], 1); flowerbox(p, 21, -12, 18, [CREAM, '#e58fa8'], 2); flowerbox(p, -9, -48, 19, [GOLD, RED], 3)
     door(p, -8, -29, 16, 29, '#d9a13c', { window: 'heart' }); for (let y = 0; y < 6; y++) p.fill(-15 - y * .5, -40 + y, 30 + y, 1, '#a5564a', y < 2 ? 5 : 3); p.fill(-17, -34, 34, 1, '#a5564a', 0)
     crate(p, -34, 1, 15, 11); p.ball(-27, -13, 5, 4, LEAF, { noise: .8 }); bush(p, 40, 1, 7, 8, LEAF, BLUE)
-  } },
-  { panes: [[-39, -28, 14, 12], [24, -28, 14, 12], [-7, -60, 13, 13, 'round']], paint(p) {
-    boards(p, -48, -40, 96, 40, '#d9c39a', { upright: true, step: 8, seed: 4 }); footing(p, -48, 48, 6)
-    // The hull, keel up, with planks running along it.
-    const H = K('#c25a45'), I = K('#f0e4cc')
-    for (let x = -64; x <= 64; x++) { const u = x / 65, top = -92 + 34 * u ** 4 + 6 * u * u, low = -37 + 3 * u * u; for (let y = Math.round(top); y <= low; y++) { const k = (y - top) / (low - top), row = Math.floor(k * 8), seam = k * 8 % 1 < .16, white = k > .74; p.set(x, y, (white ? I : H)[clamp(Math.round(4.6 - k * 1.7 - u * 1.1 - (seam ? 1.3 : 0) - (hash3((x + row * 9) >> 4, row, 6) < .22 ? .8 : 0)), 0, 5)]) } }
-    for (let x = -56; x <= 56; x++) { const u = x / 65, y = -95 + 34 * u ** 4 + 6 * u * u; for (let j = 0; j < 4; j++) p.set(x, y + j, K(DARK)[j === 0 ? 5 : j === 3 ? 1 : 3]) }
-    pane(p, -7, -61, 13, 13, { round: true, frame: GOLD }); for (const [x, y] of [[-40, -62], [34, -64]]) { p.fill(x, y, 8, 5, '#8f4236', 2); p.fill(x, y, 8, 1, '#8f4236', 4) }
-    pane(p, -39, -28, 14, 12, { frame: BLEACH }); pane(p, 24, -28, 14, 12, { frame: BLEACH }); door(p, -8, -28, 16, 28, '#4f7f86', { window: 'round', arch: true, trim: BLEACH })
-    p.post(44, -108, 5, 22, IRON, .1); p.fill(42, -110, 9, 3, IRON, 4)
-    p.ball(-15, -20, 6, 6, RED, { flat: .4 }); p.ball(-15, -20, 2.6, 2.6, '#d9c39a', { flat: .6 }); barrel(p, 42, 2, BLEACH); p.line(-46, 1, -40, -46, WOOD, 4, 2); p.ball(-39, -48, 2.6, 5, TAN)
   } },
   { panes: [[-44, -32, 14, 13], [26, -32, 14, 13], [-34, -70, 12, 12], [20, -70, 12, 12]], paint(p) {
     plaster(p, -50, -84, 100, 84, '#f2e6cd', 9, false); footing(p, -50, 50, 8, '#a89a8a')

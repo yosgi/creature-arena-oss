@@ -1,5 +1,6 @@
 """Wild partners warn before they chase, turn back at quiet places and never disturb anybody who is
 doing something (field/wild_moves.py)."""
+import math
 import unittest
 from unittest import mock
 
@@ -8,8 +9,9 @@ from creatures.field_data import SKITTISH
 from creatures.temperament import TELEGRAPH
 from field import spacing, wild_moves
 from field.wild import Field
-from world import maps
-from world.regions import Z, cell, center
+from stories import scenes
+from world import maps, north_map
+from world.regions import ZONES, Z, cell, center, clear
 
 RANCH = Z('ranch')
 
@@ -95,11 +97,50 @@ class LeftAlone(unittest.TestCase):
         self.assertFalse(f.left_alone(1))  # far away
         f.now += wild_moves.HANDS
         self.assertFalse(f.left_alone(0))
-        with mock.patch.object(wild_moves, 'hooks', lambda name: (lambda f: True,)):
+        with mock.patch.object(scenes, 'playing', lambda f: {RANCH+99}):
+            self.assertFalse(f.left_alone(0))  # a scene somewhere else
+        with mock.patch.object(scenes, 'playing', lambda f: {spot['z']}):
             self.assertTrue(f.left_alone(0))
             m = f.spawn(spot['z'], list(center(*spot['at'])), 'kangaskhan')
             f.engage(0, m)
             self.assertFalse(f.fights[0])
+
+    def test_every_story_says_where_its_scene_is(self):
+        f = self.f
+        self.assertFalse(scenes.playing(f))
+        for change in (dict(bay_scene=dict(kind='x')), dict(school_scene=dict(z=RANCH)),
+                       dict(egg_scene=dict(egg=mock.Mock(z=RANCH))), dict(valley_parting=lambda: True)):
+            with self.subTest(change), mock.patch.multiple(f, **change):
+                found = list(scenes.playing(f))
+                self.assertFalse(scenes.told)
+                self.assertEqual(1, len(found))
+                self.assertIn(found[0], range(len(ZONES)))
+
+    def test_the_quiet_places_of_the_north_wind_map_count(self):
+        z = Z('north_wind')
+        x, y = north_map.PEN[:2]
+        self.assertTrue(spacing.peaceful(z, center(x, y)))
+        self.assertFalse(spacing.peaceful(z, center(32, 40)))
+
+    def test_pichu_reach_their_shelter_among_the_houses(self):
+        f, town = self.f, Z('tide_town')
+        u, v = ZONES[town]['rain_pichu']
+        self.enterContext(mock.patch.object(maps, 'quiet', lambda name: name == 'tide_town' and (
+            lambda x, y: 17 <= y <= 38 and 14 <= x <= 53)))
+        spacing.quiet_cells.cache_clear()
+        f.sky = '小雨'
+        f.players[0].update(region=town, pos=list(center(u+6, v)))
+        f.life.residents = []
+        for spot in ((8, 20), (24, 8), (56, 24)):  # round houses and past doors
+            with self.subTest(spot):
+                self.assertTrue(clear(center(*spot), town))
+                m = f.spawn(town, list(center(*spot)), 'pichu')
+                for _ in range(20*150):
+                    f.now += .05
+                    f.wander(m, f.players[0], .05)
+                self.assertLess(math.dist(m['pos'], center(u, v)), 6*24)  # not in front of a door
+                f.take(m)
+        self.assertFalse(f.fights[0])
 
 
 if __name__ == '__main__':

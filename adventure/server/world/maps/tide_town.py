@@ -87,7 +87,7 @@ def row_of(n):
     return [(k, 0) for k in range(n)]
 
 
-SIZE = dict(gym_tide=2, tide_lab=2, tide_photo=2, tide_tackle=2, tide_bakery=2, tide_light=1)
+SIZE = dict(gym_tide=2, tide_lab=2, tide_photo=2, tide_tackle=2, tide_bakery=2, tide_boat=2, tide_light=1)
 SOLID = {
     'tide_home': [(x, y) for y in (-2, -1, 0) for x in range(-2, 3)],
     'tt_lamp': row_of(1), 'tt_stack': row_of(2), 'tt_nets': row_of(3), 'tt_line': row_of(3),
@@ -104,10 +104,10 @@ SOLID = {
 SIGN = (33, 21)  # as in zones.py
 FENCES = [(3, 16, 4), (55, 19, 4)]
 PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(count)] + [
-    # Homes nobody enters (you can knock, see PLAY): the big blue family house, the timber house, the one under a turned boat, the net
-    # maker's stone house, the pink one by the east beach and the farm.
-    ('tide_home', 15, 22, 0), ('tide_home', 21, 22, 2), ('tide_home', 24, 28, 1),
-    ('tide_home', 39, 20, 3), ('tide_home', 57, 28, 4), ('tide_home', 6, 13, 5),
+    # Homes nobody enters (you can knock, see PLAY): the big blue family house, the timber house, the net maker's
+    # stone house, the pink one by the east beach and the farm.
+    ('tide_home', 15, 22, 0), ('tide_home', 21, 22, 1), ('tide_home', 39, 20, 2),
+    ('tide_home', 57, 28, 3), ('tide_home', 6, 13, 4),
     # The farm and its orchard
     ('tt_apple', 5, 6, 0), ('tt_apple', 9, 5, 1), ('tt_apple', 12, 7, 0), ('tt_apple', 8, 8, 1),
     ('tt_apple', 12, 10, 2), ('tt_apple', 4, 9, 2), ('basket', 10, 8),
@@ -218,7 +218,6 @@ PLAY = [
     dict(id='tide_home_farm', at=(6, 14), do='knock', verb='敲门', name='果园人家'),
     dict(id='tide_home_stairs', at=(15, 23), do='knock', verb='敲门', name='蓝墙人家'),
     dict(id='tide_home_balcony', at=(21, 23), do='knock', verb='敲门', name='阳台人家'),
-    dict(id='tide_home_boat', at=(24, 29), do='knock', verb='敲门', name='船底屋'),
     dict(id='tide_home_attic', at=(39, 21), do='knock', verb='敲门', name='阁楼人家'),
     dict(id='tide_home_pink', at=(57, 29), do='knock', verb='敲门', name='粉墙人家'),
 ]

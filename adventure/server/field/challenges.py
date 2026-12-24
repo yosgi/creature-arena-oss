@@ -9,6 +9,7 @@ from field.rewards import NO_XP, STARTER_ONLY_RULE, share_rule
 from i18n import say
 from stories.chapter5 import PARTNER_WAIT
 from stories.fog import FAR
+from stories import scenes
 from stories.registry import FOES, hooks
 from world.places import AFTER, GYM_STAFF, HELP, SPOTS
 from world.regions import center
@@ -111,6 +112,9 @@ class Challenges:
             return
         if self.mate_fights(i):
             return self.think_of_friend(i)
+        # The friend is in the middle of a scene that a battle would end.
+        if (team or duel) and (hush := scenes.cuts(self, i)):
+            return self.notice(i, hush)
         # Nobody can invite a partner while the pair is separated in the misty woods.
         if (team or duel) and self.fog_apart():
             return self.notice(i, FAR)

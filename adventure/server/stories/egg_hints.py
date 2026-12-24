@@ -6,16 +6,26 @@ wiggle; when nobody suits, a local says something to themselves. Mixed into Eggs
 import logging
 from math import dist
 
-from stories import eggs
+from stories import eggs, scenes
 from stories.egg_cast import CLOSE
 from world.regions import TILE, center
 
 HEAR = 5*TILE  # how near the murmur of a local is heard
+WATCH = 9*TILE  # who is nearer than this to an actor watches the scene
 MURMUR = (5, 45)  # seconds it stays, and before it comes back
 
 
 def egg_playing(f):
-    return bool(f.egg_scene)
+    return f.egg_scene and (f.egg_scene['egg'].z,)
+
+
+def egg_hush(f, i):
+    """Whoever is near one of the actors, until they turn to go home."""
+    s, p = f.egg_scene, f.players[i]
+    if not s or s['home'] is not None or p['region'] != s['egg'].z:
+        return False
+    near = i == s['seat'] or any(dist(p['pos'], a['pos']) < WATCH for a in s['cast'].values())
+    return near and (s['egg'].hush or True)
 
 
 class EggHints:
@@ -52,20 +62,20 @@ class EggHints:
                 logging.exception('Easter egg %s: %s failed', egg.id, part)
             return otherwise
 
-    def egg_ready(self, i):
+    def egg_ready(self, i, going=False):
         """On foot, without a battle, a dialogue or a story scene. A scene goes on meanwhile, also
-        when it hands over a present."""
-        return bool(self.bond_free(i) and not self.players[i].get('ride'))
+        when it hands over a present. going: an invitation from before it waits, and so does news for
+        this trainer (tick_words)."""
+        return bool(self.bond_free(i, invited=going) and not self.players[i].get('ride'))
 
     def egg_free(self, i):
         """Whether nothing at all goes on with this trainer."""
         return bool(self.egg_ready(i) and not self.bond_choosing(i) and not self.cards_due[i]
                     and self.now-(self.gains[i] or (0, -9))[1] >= 8)
 
-    def egg_stage(self):
-        """Another story is showing something."""
-        from stories.registry import hooks  # which imports this module
-        return any(playing(self) for playing in hooks('playing') if playing is not egg_playing)
+    def egg_stage(self, z=None):
+        """Another story is showing something, on this map or anywhere."""
+        return scenes.showing(self, but='eggs') if z is None else z in scenes.playing(self, but='eggs')
 
     def egg_calm(self):
         """Whether an egg may begin: news and scenes of the stories come first."""

@@ -55,6 +55,18 @@ export function startIntro(a, arena) {
       .then(() => { if (intro.id === id) intro.cast(...cast()) }).catch(() => {})
   }
 }
+// The first picture of a battle usually takes a few seconds, on a busy computer up to a minute. After
+// a while the page says so, once and calmly. showing: whether the picture is there; again: redraws.
+const SLOW = 15000
+let waitId = '', waitSince = 0
+export function slowText(id, showing, again) {
+  if (waitId !== id) {
+    waitId = id
+    waitSince = performance.now()
+    setTimeout(() => { if (waitId === id) again() }, SLOW + 50)
+  }
+  return showing || performance.now() - waitSince < SLOW ? '' : tr('比平时慢一些，再等等就好。')
+}
 // Whether the arena may show: only after the end of the intro (the opponent jumps out, the ball
 // closes), or at once without an intro.
 export function introDone(id, arena) {

@@ -17,7 +17,7 @@ from activities.skills import BY_ZONE
 from field.trails import TRAILS
 from stories.homeland import STORM_SPOT
 from stories.meadow import ROAD_AWAKE
-from world import maps
+from world import maps, north_map
 from world.places import SPOTS
 from world.regions import (SITES, GATES, MAPS, SIGNS, OUTDOORS, STORM_ZONES, TILE, TOWN, ZONES, cell,
                            center, clear, neighbours, route)
@@ -93,7 +93,7 @@ def open_sites(z):
 @lru_cache(None)
 def quiet_cells(z):
     """Cells where nothing wild appears or walks: what the map asks for, and the town square."""
-    own = maps.quiet(ZONES[z]['id'])
+    own = maps.quiet(ZONES[z]['id']) or ZONES[z].get('layout') == 'gorge' and north_map.quiet
     return frozenset((x, y) for y, row in enumerate(MAPS[z]['rows']) for x in range(len(row))
                      if own and own(x, y) or z == TOWN and in_square(x, y))
 
@@ -172,13 +172,29 @@ def peaceful(z, spot):
     return z < OUTDOORS and cell(spot) in quiet_cells(z)
 
 
-def roomy(z, pos, dest, home, others, people=(), roam=ROAM):
+@lru_cache(8)
+def ways_to(z, goal, walls):
+    """Cell -> next cell on the shortest way to the cell `goal` that keeps out of all places,
+    except those around the goal itself."""
+    near, out, todo = guard(z), {goal: goal}, deque([goal])
+    while todo:
+        q = todo.popleft()
+        beside = near.get(q, CLEAR+1) <= KEEP_OUT
+        for n in neighbours(*q):
+            if n not in out and (beside or near.get(n, CLEAR+1) > KEEP_OUT) and clear(center(*n), z, walls):
+                out[n] = q
+                todo.append(n)
+    return out
+
+
+def roomy(z, pos, dest, home, others, people=(), roam=ROAM, quiet=True):
     """Whether a wild partner may walk from pos to dest without crowding, entering a place or
-    straying from home. Moving outwards or into the open is always allowed.
+    straying from home. Moving outwards or into the open is always allowed. quiet=False: it may
+    enter quiet cells.
     """
     if math.dist(dest, home) > roam and math.dist(dest, home) > math.dist(pos, home):
         return False
-    if peaceful(z, dest) and not peaceful(z, pos):
+    if quiet and peaceful(z, dest) and not peaceful(z, pos):
         return False
     near = guard(z)
     # Entering KEEP_OUT from outside is refused. Partners that started inside, such as the

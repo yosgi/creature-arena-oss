@@ -1,4 +1,5 @@
 """Furniture of the rooms with the text shown when it is inspected, and the cells of each room."""
+from world.rooms import ROOMS as OWN_ROOMS
 from world.zones import GATES, GYM_ROOMS, HALLS, OUTDOORS, PLANS, REGION_IDS, ROOM_POS, ROOMS
 
 # Tile footprints double as inspection hit boxes and stop characters crossing furniture.
@@ -196,6 +197,11 @@ FURNITURE = [
 ]
 
 
+# A room with a plan of its own needs no line above.
+FURNITURE += [[] for _ in range(len(ROOMS)-len(FURNITURE))]
+for room, own in OWN_ROOMS.items():
+    if room in ROOM_POS:
+        FURNITURE[ROOM_POS[room]] = own['furniture']
 # Keep the original inspectable props in the side bays and the lobby.
 for room, gym in GYM_ROOMS.items():
     i = ROOM_POS[room]
@@ -214,6 +220,7 @@ def interior(i):
     z, x, y, kind, name, item, note = ROOMS[i]
     gym = GYM_ROOMS.get(REGION_IDS[OUTDOORS+i])
     hall = HALLS.get(REGION_IDS[OUTDOORS+i])
+    own = OWN_ROOMS.get(REGION_IDS[OUTDOORS+i])
     width = gym['width'] if gym else hall['width'] if hall else 11
     entry_y = GATES[OUTDOORS+i][0]['y']
     rows = [list(row) for row in ['#'*width]*3+['#'+'.'*(width-2)+'#']*(entry_y-3)+
@@ -225,6 +232,8 @@ def interior(i):
             rows[row] = ['#']*width
             rows[row][opening] = '.'
     plan = PLANS.get(REGION_IDS[OUTDOORS+i])
+    if own:
+        rows = [list(row) for row in own['plan']]
     if plan:
         rows = [list(row) for row in plan['rows']]
     for _, x, y, w, h, _ in FURNITURE[i]:
@@ -232,7 +241,7 @@ def interior(i):
             rows[v][x:x+w] = ['#']*w
     for gate in GATES[OUTDOORS+i][1:]:  # stairs up, in the back wall
         rows[gate['y']][gate['x']] = '.'
-    inspect = (plan['inspect'] if plan else gym.get('inspect', (3, gym['entry']-1)) if gym
+    inspect = (own['inspect'] if own else plan['inspect'] if plan else gym.get('inspect', (3, gym['entry']-1)) if gym
                else hall.get('inspect', (5, 2)) if hall else (5, 2))
     if gym and 'plan' in gym:
         rows[inspect[1]][inspect[0]] = '#'
@@ -241,5 +250,9 @@ def interior(i):
     return dict(rows=[''.join(row) for row in rows], furniture=[f[:5] for f in FURNITURE[i]],
                 buildings=[], gates=GATES[OUTDOORS+i], item=item, style=kind, home=z,
                 inspect=inspect, **({'gym': shown} if gym else {}),
-                **({'plan': True} if plan else {}),
+                **({'plan': True} if plan or own else {}),
+                # The plan without furniture, for the walls the browser paints.
+                **({'room': dict(plan=own['plan'],
+                                 **{k: own[k] for k in ('counter', 'keeper') if k in own})}
+                   if own else {}),
                 **({'hall': REGION_IDS[OUTDOORS+i]} if hall else {}))

@@ -12,8 +12,7 @@
   position:absolute; right:-7px; top:-7px; padding:0 5px; border-radius:6px; font:700 10px/15px system-ui,sans-serif; white-space:nowrap;
   color:#ffe58a; background:#122b41; border:1px solid #ffe58a88;
 }
-@media (hover:none), (pointer:coarse) { #photoButton kbd { display:none } #photoButton { width:46px; height:46px } }
-html[data-touch] #photoButton kbd { display:none }
+@media (hover:none), (pointer:coarse) { #photoButton { width:46px; height:46px } }
 #photoNote {
   position:fixed; z-index:12; left:calc(max(8px,env(safe-area-inset-left)) + 54px*var(--ui)); top:max(46%,calc(296px*var(--ui))); max-width:min(60*var(--vw),360px); padding:10px 14px;
   font-size:14px; line-height:1.4; color:#fff1ce; background:#142f34; border:1px solid #ffe5a591; border-radius:12px; pointer-events:none;

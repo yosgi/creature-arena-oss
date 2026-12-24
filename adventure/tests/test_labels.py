@@ -51,6 +51,51 @@ class Labels(unittest.TestCase):
           out(all)""")
         self.assertEqual([[2, False, False]]*12, got)
 
+    def test_a_kept_hint_asks_about_the_speech_only_now_and_then_but_at_once_for_new_words(self):
+        got = node("""
+          let asked=0; const about=text=>text&&Object.assign(()=>{asked++;return 0},{about:text})
+          const run=(t,text)=>{asked=0;L.begin(0,0,{x:0,y:0,w:400,h:260},t,[]);L.placeHints(c,[{text:'F 坐下\\n长椅',x:200,y:150,up:0,crowds:about(text)},null],9);return asked}
+          let t=10, sum=0; const first=run(t,'甲')
+          for(let n=1;n<=60;n++) sum+=run(t+n/60,'甲')
+          out([first>0,sum<=6,run(t+1.01,'乙')>0,run(t+1.02,null)])""")
+        self.assertEqual([True, True, True, 0], got)
+    def test_hints_leave_the_face_of_a_shopkeeper_free(self):
+        """Two customers side by side at a counter, the keeper right behind it."""
+        got = node("""
+          L.begin(0,'both',{x:0,y:0,w:312,h:240},1,[])
+          const keeper=L.person(200,130)
+          for(const box of [...L.person(190,172,0,14),...L.person(214,172,0,14),...keeper]) L.keepFree(box)
+          const said=L.placeHints(c,[{text:'F 对话\\n面团',x:190,y:172,up:0,tag:true,id:1},{text:'K 买东西\\n柜台',x:214,y:172,up:0,tag:true,id:2}],9)
+          out(L.taken().slice(-2).map(box=>hit(box,keeper[0])))""")
+        self.assertEqual([False, False], got)
+
+    def test_two_things_with_one_name_keep_their_own_hints(self):
+        got = node("""
+          const row=(x,id)=>({text:'F 查看\\n花圃',x,y:100,id})
+          out([L.sameHint(row(0,{prop:0}),row(30,{prop:0})),L.sameHint(row(0,{prop:0}),row(30,{prop:1})),L.sameHint(row(0),row(30))])""")
+        self.assertEqual([True, False, True], got)
+
+    def test_words_are_never_broken(self):
+        got = node("""
+          out([B.rowsOf(c,'“Welcome! The wool is drying outside, mind your head.”',9,117).rows,B.rowsOf(c,'欢迎！今天的Marill面包刚刚出炉，还热着呢，快来看看吧。',9,60).rows])""")
+        words = '“Welcome! The wool is drying outside, mind your head.”'.split()
+        self.assertEqual(words, ' '.join(got[0]).split())
+        self.assertGreater(len(got[0]), 1)
+        self.assertTrue(any('Marill' in row for row in got[1]), got[1])
+
+    def test_the_text_box_keeps_clear_of_what_it_talks_about(self):
+        """The flap at the wall moves while the text about the dog's bed is read (rooms.js, moves). Hints
+        may still lie there."""
+        got = node("""
+          const view={x:0,y:0,w:400,h:260}, flap=[104,46,142,86]
+          L.begin(0,0,view,1,[...L.person(180,170)])
+          L.talkedAbout(flap)
+          const top=T.bestTop([90,0,200,30],260,L.takenIn(0)), before=T.bestTop([90,0,200,30],260,L.taken())
+          const all=L.takenByPage().length-L.taken().length
+          L.begin(0,0,view,2,[])
+          out([hit([90,top,290,top+30],flap),hit([90,before,290,before+30],flap),all,L.takenIn(0).length])""")
+        self.assertEqual([False, True, 1, 0], got)
+
     def test_the_same_thing_for_both_is_said_once_with_both_keys(self):
         got = node(self.PAIR+"""
           const near=scene(['F 起身\\n跷跷板','K 起身\\n跷跷板'],[180,244],null,9), far=scene(['F 起身\\n跷跷板','K 起身\\n跷跷板'],[60,320],null,9)
@@ -160,6 +205,33 @@ class Camera(unittest.TestCase):
         self.assertEqual(0, got[0])
         self.assertGreater(got[-1], 10)
         self.assertLess(max(steps), 6)
+
+
+class ChapterCard(unittest.TestCase):
+    """web/field/card_place.js: a portrait phone, 390 x 844, showing 260 x 563 of the world."""
+    RUN = """
+      globalThis.document??={documentElement:{lang:'zh',classList:{contains:()=>false}}}
+      const {cardTop}=await import(url+'field/card_place.js'), S=[390,844], map=[1536,1152], box=[40,203,310,250]
+      const run=(x,y,seen,late,more=[])=>cardTop(box,S,{w:260,h:563,...seen},map,[...L.person(x,y,0,14),...L.person(x+24,y,0,14),...more],late)
+      const clear=(top,seen,at)=>at.every(([x,y])=>{const k=1.5, a=(y-40-seen.y)*k, b=(y-seen.y)*k; return top+250<=a || top>=b})
+    """
+
+    def test_it_makes_way_where_the_camera_cannot(self):
+        got = node(self.RUN+"""
+          const seen={x:600,y:0}, top=run(700,220,seen,false)
+          out([top!==null&&clear(top,seen,[[700,220],[724,220]]),top>=10&&top+250<=834])""")
+        self.assertEqual([True, True], got)
+
+    def test_it_stays_where_nobody_is_or_the_camera_moves(self):
+        got = node(self.RUN+"""
+          out([run(700,110,{x:600,y:0},true),run(700,520,{x:600,y:300},false),run(700,520,{x:600,y:300},true)!==null])""")
+        self.assertEqual([None, None, True], got)
+
+    def test_it_does_not_hide_behind_the_buttons(self):
+        got = node(self.RUN+"""
+          const seen={x:600,y:0}, card=[600+40/1.5,203/1.5,600+350/1.5,453/1.5], stick=[600,400,860,563]
+          const top=run(700,220,seen,true,[card,stick]);out([top+250<=600||top,clear(top,seen,[[700,220]])])""")
+        self.assertEqual([True, True], got)
 
 
 class Behind(unittest.TestCase):

@@ -25,6 +25,7 @@ BALL_HOME = (Z(map_detail.BALL[0]), center(*map_detail.BALL[1:]))
 FEED_TIME = 25
 # After using something with a `stand`, a person is drawn there at work for so many seconds.
 WORK = 1.8
+SHOW = 3  # seconds a press at a thing is worth watching
 
 # What is said when sitting down, by time and weather; `day` is the default.
 SEAT_LINES = {
@@ -311,4 +312,9 @@ def fences(f, z):
     return [cell for s in HERE.get(z, ()) if 'shut' in s and f.play_there(s) for cell in s['walls']]
 
 
-EPISODE = Episode('map_play', walls=fences, wild_walls=fences, tick=lambda f, dt: f.tick_play(dt))
+def hush(f, i):
+    """For the first moments a thing does what it does, and people look at it."""
+    return any(f.now-at < SHOW and f.play_near(i, key) for key, at in f.play_at.items())
+
+
+EPISODE = Episode('map_play', walls=fences, wild_walls=fences, tick=lambda f, dt: f.tick_play(dt), hush=hush)

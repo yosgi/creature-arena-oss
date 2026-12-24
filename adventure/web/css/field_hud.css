@@ -99,32 +99,31 @@
 .actIcon[data-icon=duel]::before { content:"VS" }
 /* Keyboard players: E / F on the action keys (not for touch, controllers or couch play). */
 @media (hover:hover) and (pointer:fine) {
-  html:not([data-couch],[data-gamepad]) .actionGrid [data-slot] { position:relative }
-  html:not([data-couch],[data-gamepad]) .actionGrid [data-slot]::after {
+  html:not([data-couch],[data-gamepad],[data-touch]) .actionGrid [data-slot] { position:relative }
+  html:not([data-couch],[data-gamepad],[data-touch]) .actionGrid [data-slot]::after {
     position:absolute; top:-7px; right:6px; padding:0 5px; border-radius:6px; font-size:10px; line-height:15px;
     background:#122b41; color:#ffe58a; border:1px solid #ffe58a88;
   }
-  html:not([data-couch],[data-gamepad]) .actionGrid [data-slot=primary]::after { content:"E" }
-  html:not([data-couch],[data-gamepad]) .actionGrid [data-slot=chip]::after { content:"F"; top:-9px; right:-3px }
+  html:not([data-couch],[data-gamepad],[data-touch]) .actionGrid [data-slot=primary]::after { content:"E" }
+  html:not([data-couch],[data-gamepad],[data-touch]) .actionGrid [data-slot=chip]::after { content:"F"; top:-9px; right:-3px }
   /* Keys of the other common buttons, as handled in game/keyboard.js. */
   html:not([data-couch],[data-gamepad],[data-touch]) :is(#sneak,#quickBall,#fieldMenu,#journalQuick,#atlas,#storyNext,.storyDialogue .talkBack:not(.padOnly),#storyBack,#closeSheet,#storyDialogue .storyChoices > button:first-child:nth-last-child(2))::after {
     display:inline-block; margin-left:6px; padding:0 5px; border-radius:6px; font:700 11px/16px system-ui,sans-serif;
     background:#122b41; color:#ffe58a; border:1px solid #ffe58a66;
   }
-  html:not([data-couch],[data-gamepad]) #sneak::after { content:"Q" }
-  html:not([data-couch],[data-gamepad]) #quickBall::after { content:"R" }
-  html:not([data-couch],[data-gamepad]) #fieldMenu::after { content:"L" }
-  html:not([data-couch],[data-gamepad]) #journalQuick::after { content:"J" }
+  html:not([data-couch],[data-gamepad],[data-touch]) #sneak::after { content:"Q" }
+  html:not([data-couch],[data-gamepad],[data-touch]) #quickBall::after { content:"R" }
+  html:not([data-couch],[data-gamepad],[data-touch]) #fieldMenu::after { content:"L" }
+  html:not([data-couch],[data-gamepad],[data-touch]) #journalQuick::after { content:"J" }
   html:not([data-couch],[data-gamepad],[data-touch]) #atlas::after { content:"M"; position:absolute; right:5px; top:5px; margin:0 }
   /* In rooms only the place name is left, and the key follows it. */
   html:not([data-couch],[data-gamepad],[data-touch]) .indoors #atlas { padding-right:30px }
   /* With only one choice in a story box, E is that one. */
-  html:not([data-couch],[data-gamepad]) :is(#storyNext,#storyDialogue .storyChoices > button:first-child:nth-last-child(2))::after { content:"E" }
-  html:not([data-couch],[data-gamepad]) :is(#storyBack,.storyDialogue .talkBack:not(.padOnly),#closeSheet)::after { content:"Esc" }
+  html:not([data-couch],[data-gamepad],[data-touch]) :is(#storyNext,#storyDialogue .storyChoices > button:first-child:nth-last-child(2))::after { content:"E" }
+  html:not([data-couch],[data-gamepad],[data-touch]) :is(#storyBack,.storyDialogue .talkBack:not(.padOnly),#closeSheet)::after { content:"Esc" }
   /* No on-screen stick on computers until a finger is used (data-touch). */
   html:not([data-touch]) #ui .stick { display:none }
 }
-@media (hover:none), (pointer:coarse) { html:not([data-couch],[data-gamepad])  #fieldMenuTabs button[data-shoulder]::before, html:not([data-couch],[data-gamepad]) .tripTabs button[data-shoulder]::before, html:not([data-couch],[data-gamepad]) .popup-pages kbd { display:none } }
 .catchControls button:disabled { opacity:.66 }
 #ui > .catchControls { pointer-events:none }
 .catchControls button { pointer-events:auto; touch-action:manipulation }

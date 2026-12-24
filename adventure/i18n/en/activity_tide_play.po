@@ -109,22 +109,6 @@ msgid "灯晃了一下。「风真大。……原来是敲门啊。」"
 msgstr "The lamp sways. “What a wind… Oh. It was a knock.”"
 
 #: server/activities/tide_play.py
-msgid "当心低头！我家的门，是按船舱的高度做的。"
-msgstr "Mind your head! My door is as low as a ship’s."
-
-#: server/activities/tide_play.py
-msgid "下雨不漏，刮风会响。住惯了就当有人吹口哨。"
-msgstr "It never leaks, but it hums in the wind. You get used to it, like somebody whistling."
-
-#: server/activities/tide_play.py
-msgid "「出海去了——」明明有人在里面说话。"
-msgstr "“Gone to sea!” says somebody, quite clearly inside."
-
-#: server/activities/tide_play.py
-msgid "涨潮了没有？没有？那我再睡会儿。"
-msgstr "Is the tide in? No? Then I’ll sleep a bit more."
-
-#: server/activities/tide_play.py
 msgid "别动！我在数船。……你不是船。那你可以动了。"
 msgstr "Don’t move! I’m counting ships. …You’re not a ship. You can move."
 

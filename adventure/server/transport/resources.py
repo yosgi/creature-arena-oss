@@ -18,7 +18,7 @@ WEB_FILES = (
     'places.js', 'field.js', 'world.js', 'core.js', 'signs.js', 'direct.js', 'style.css',
     'couch.html', 'arena-seat.html', 'couch.js', 'pad.js', 'shared-hand.js', 'ceremony.js',
     'emotes.js', 'audio.js', 'story_music.js', 'battle_intro.js', 'modes.js', 'talk.js',
-    'roadworks.js', 'warmup.js', 'fx.js', 'skills.js', 'shop.js', 'fishing.js', 'swimmers.js',
+    'roadworks.js', 'warmup.js', 'fx.js', 'lighting.js', 'wind.js', 'daylight.js', 'skills.js', 'shop.js', 'fishing.js', 'swimmers.js', 'moon_rim.js',
     'fog_art.js', 'map_detail.js', 'map_props.js', 'actions.js', 'palette.js', 'terrain.js',
     'grain.js', 'shores.js', 'water_fx.js', 'ground.js',
     'terrain_worker.js', 'flora.js', 'dragon.js', 'people.js', 'titles.js', 'bay.js', 'bay_art.js',
@@ -26,7 +26,7 @@ WEB_FILES = (
     'speakers.js', 'town_shared.js', 'town_pixels.js', 'town_props.js', 'town_scenes.js',
     'town_painter.js', 'speakers.css', 'mounts.js', 'gear_art.js', 'trainer_art.js', 'steeds.js',
     'i18n.js', 'reveal.js', 'choices.js',
-    'battle_rehearsal.json', 'sprite_worker.js', 'sprite_bakery.js', 'sprite_measure.js', 'hair_art.js', 'outfit_art.js', 'gear_items.js',
+    'battle_rehearsal.json', 'sprite_worker.js', 'sprite_bakery.js', 'sprite_measure.js', 'lit_by.js', 'hair_art.js', 'outfit_art.js', 'gear_items.js',
     'town_houses.js', 'tide.js', 'tide_folk.js', 'tide_folk_looks.js',
 )
 

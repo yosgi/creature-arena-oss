@@ -34,14 +34,15 @@ const HOUSE_LIVE = {
   },
   tide_photo(E, u, v) { smoke(E, u + 43, v - 110, 2, .7); const k = (E.t + 3) % 17; if (k < .22) { E.art.glow(u + 18, v - 53, 34, '#ffffffcc'); E.art.rect(u + 15, v - 56, 7, 6, '#ffffff') } },
   tide_tackle(E, u, v) { smoke(E, u - 37, v - 108, 5, .8); const s = Math.sin(E.t * 1.7) * 1.5; E.art.rect(u - 65 + s, v - 29, 1, 3, '#6d7480') },
+  tide_boat(E, u, v) { smoke(E, u + 46, v - 114, 8, .8) },
   tide_bakery(E, u, v) { smoke(E, u - 55, v - 123, 1, 1.5); smoke(E, u - 55, v - 123, 1.5, 1.2); E.art.glow(u - 56, v - 10, 13 + Math.sin(E.t * 7) * 2, '#ff9a4a66') },
 }
 export const houses = Object.fromEntries(Object.entries(HOUSES).map(([kind, h], n) => [kind, {
-  paint: [...h.size, h.paint], plate: h.plate || null,
-  lamps: h.lamps || (kind === 'tide_light' ? [[0, -166, 60, '#fff0b0'], [-20, -26, 40, '#ffd98a']] : h.panes.slice(0, 3).map(([x, y, w, q]) => [x + w / 2, y + q / 2, 34, '#ffc870'])),
+  paint: [...h.size, h.paint], plate: h.plate || null, ...(kind === 'tide_light' && { lens: [0, -166] }),
+  lamps: h.lamps || (kind === 'tide_light' ? [[-20, -26, 40, '#ffd98a']] : h.panes.slice(0, 3).map(([x, y, w, q]) => [x + w / 2, y + q / 2, 34, '#ffc870'])),
   live(E, u, v) { lit(E, u, v, h.panes, n * 7); HOUSE_LIVE[kind]?.(E, u, v) },
 }]))
-const CHIMNEY = [[29, -128], [46, -114], [-29, -132], [32, -116], [-31, -108], [28, -108]]
+const CHIMNEY = [[29, -128], [-29, -132], [32, -116], [-31, -108], [28, -108]]
 
 // ---- The see-saw: with one rider it lies on their side, with two it goes up and down ----
 const tilt = (t, rest) => {
@@ -192,15 +193,15 @@ function kites({ art, c, objects, t, row, trainers, o }) {
   }
 }
 // After a knock somebody comes to a window: light, a head, a look down, and the curtain falls again.
-const HOMES = ['tide_home_stairs', 'tide_home_boat', 'tide_home_balcony', 'tide_home_attic', 'tide_home_pink', 'tide_home_farm']
-const HAIR = ['#5b4334', '#8a4a34', '#d9d2c8', '#3f4a66', '#c9843c', '#6b6a70']
+const HOMES = ['tide_home_stairs', 'tide_home_balcony', 'tide_home_attic', 'tide_home_pink', 'tide_home_farm']
+const HAIR = ['#5b4334', '#d9d2c8', '#3f4a66', '#c9843c', '#6b6a70']
 function glance({ art, c, t, row }, u, v, k) {
   const q = row(HOMES[k]), ago = (q?.ago ?? 99) - .5, panes = homePanes[k]
   if (ago < 0 || ago > 4.4) return
   const [x, y, w, h] = panes[(q.n || 0) % panes.length], up = clamp(Math.min(ago * 3, (4.2 - ago) * 3), 0, 1), a = u + x + w / 2, b = v + y + h, look = Math.sin(t * 2.2) * 1.4
   c.save(); c.beginPath(); c.rect(u + x, v + y, w, h); c.clip()
   art.rect(u + x, v + y, w, h, '#ffe2a0'); const n = b + 9 - up * 11
-  art.oval(a, n - 3, 5.5, 6, HAIR[(k + (q.n || 0)) % 6]); art.oval(a, n - 2, 4, 4.4, '#f1c9a2'); art.rect(a - 4, n - 7, 8, 3, HAIR[(k + (q.n || 0)) % 6]); if (t % 2.1 > .12) { art.rect(a - 3 + look, n - 2, 1.4, 2, '#2a2030'); art.rect(a + 1.4 + look, n - 2, 1.4, 2, '#2a2030') } art.oval(a, n + 7, 6, 5, PLAYER[k % 2])
+  art.oval(a, n - 3, 5.5, 6, HAIR[(k + (q.n || 0)) % HAIR.length]); art.oval(a, n - 2, 4, 4.4, '#f1c9a2'); art.rect(a - 4, n - 7, 8, 3, HAIR[(k + (q.n || 0)) % HAIR.length]); if (t % 2.1 > .12) { art.rect(a - 3 + look, n - 2, 1.4, 2, '#2a2030'); art.rect(a + 1.4 + look, n - 2, 1.4, 2, '#2a2030') } art.oval(a, n + 7, 6, 5, PLAYER[k % 2])
   for (const s of [0, 1]) art.rect(s ? u + x + w - 3 : u + x, v + y, 3, h, '#d98a7a')
   c.restore(); art.glow(a, v + y + h / 2, 15, '#ffd98a55')
 }
@@ -270,24 +271,9 @@ function bunting({ art, objects, t }) {
     for (let n = 0; n < 15; n++) { const x = x0 + 8 + n * 14, s = Math.sin(t * 3 + n * .8) * 1.5; for (let j = 0; j < 9; j++) art.rect(x - (9 - j) * .5 + s * j / 9, y + h(x) + 1 + j, 9 - j, 1, ['#d2483f', '#f1e2c2', '#3f8f92', '#edb83c'][n % 4]) }
   }])
 }
-// The lamp of the lighthouse: two beams sweep over the sea and the roofs, drawn above everything.
-function beam({ c, art, objects, t, dark }) {
-  if (dark < .1) return
-  const x = U(21), y = V(33) - 166
-  objects.push([9e5, () => {
-    c.save(); c.globalCompositeOperation = 'lighter'
-    for (const s of [0, Math.PI]) {
-      const a = t * .45 + s, dx = Math.cos(a), dy = Math.sin(a) * .42, near = Math.sin(a), len = 330 + near * 150, w = 15 + 22 * (near + 1), n = Math.hypot(dx, dy)
-      const u = x + dx / n * len, v = y + dy / n * len * .9 + 40 * (near + 1), px = -dy / n * w, py = dx / n * w
-      // Nested cones of different length: bright at the lamp, nothing at the end.
-      for (let k = 1; k <= 7; k++) { const q = k / 7; c.fillStyle = `rgba(255,238,170,${(.05 + near * .014) * dark})`; c.beginPath(); c.moveTo(x, y - 3); c.lineTo(x + (u - x) * q - px * q, y + (v - y) * q - py * q); c.lineTo(x + (u - x) * q + px * q, y + (v - y) * q + py * q); c.lineTo(x, y + 3); c.fill() }
-    }
-    c.restore(); art.glow(x, y, 30 + Math.max(0, Math.sin(t * .45)) * 14, '#fff0b0aa')
-  }])
-}
 // What this file draws itself: the ferry (a ring at its hull would lie under it) and the fallen tree.
 export const spots = {
   tide_ferry_shut: { free: [FERRY[0] - 60, FERRY[1] - 84, FERRY[0] + 64, FERRY[1] + 6] },
   tide_trail_shut: { x: TRAIL[0], y: TRAIL[1] + 4, half: 42, free: [TRAIL[0] - 46, TRAIL[1] - 50, TRAIL[0] + 46, TRAIL[1]] },
 }
-export function scene(E) { sea(E); channel(E); arrived(E); shut(E); kites(E); if (seen(E, 948, 880)) pot(E); stones(E); if (seen(E, 756, 470, 130)) bunting(E); beam(E) }
+export function scene(E) { sea(E); channel(E); arrived(E); shut(E); kites(E); if (seen(E, 948, 880)) pot(E); stones(E); if (seen(E, 756, 470, 130)) bunting(E); }

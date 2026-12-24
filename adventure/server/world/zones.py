@@ -8,6 +8,7 @@ every room, but saves map ids back to the new index (see rooms/saves.py and test
 """
 from world import north_map, town_map
 from world.gym_plans import PLANS as GYM_PLANS
+from world.rooms import ROOMS as OWN_ROOMS
 
 TILE = 24
 WIDTH, HEIGHT = 64, 48
@@ -253,6 +254,8 @@ ROOM_TABLE = [
      '一位伙伴一个号码。名字那一栏全空着，只有 0417 旁边，有人用铅笔写了「小圆」。'),
     ('room.sprout_roof', 'maple_bridge', 50, 20, 'sprout_floor', '七楼屋顶花园', '风向标',
      '箭头指着湖的方向。底座上刻着一行小字：「顺着风，就能找到这里。」'),
+    # The house of Uncle Dowell under a turned boat (stories/tide_folk.py).
+    ('room.boat_home', 'tide_town', 24, 28, 'tide_boat', '船底屋', '铜舷窗', '玻璃上贴着一只纸剪的小船。从屋里看，它正好漂在海面上。'),
 ]
 # The floors of Sprout Biotech from the ground up. One staircase joins each floor with the next:
 # up through the doorway beside the lift, down through the exit in the lower wall. Upper floors have
@@ -454,7 +457,7 @@ def gates():
                                        ferry=name in FERRIES))
     for i, (z, x, y, kind, name, *_) in enumerate(ROOMS):
         rid = REGION_IDS[OUTDOORS+i]
-        plan = (GYM_ROOMS | PLANS | HALLS).get(rid, {})
+        plan = (GYM_ROOMS | PLANS | HALLS | OWN_ROOMS).get(rid, {})
         entry_y, door = plan.get('entry', 7), plan.get('door', 5)
         if rid in UPSTAIRS:
             up, landing = UPSTAIRS[rid]

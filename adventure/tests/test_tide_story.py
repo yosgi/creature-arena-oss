@@ -7,9 +7,10 @@ from reading import answer
 from rooms import saves
 from rooms.room import Room
 from rooms.session import Adventure
+from stories import scenes
 from stories.registry import hooks
 from world.places import SPOTS
-from world.regions import GATES, OUTDOORS, ROOMS, TOWN, Z, cell, center, clear
+from world.regions import GATES, OUTDOORS, ROOMS, TOWN, Z, cell, center, clear, counter_cell
 
 
 class TideStoryTest(unittest.TestCase):
@@ -59,7 +60,7 @@ class TideStoryTest(unittest.TestCase):
         self.resolve(i, 'accept')
 
     def buy(self, i):
-        self.f.players[i].update(region=Z('room.bakery'), pos=center(5, 3))
+        self.f.players[i].update(region=Z('room.bakery'), pos=center(*counter_cell(Z('room.bakery'))))
         self.f.life.speak(self.f, i, 3, True)
         for _ in range(3):
             panel = self.f.life.talk[i]
@@ -430,11 +431,19 @@ class TideStoryTest(unittest.TestCase):
         self.assertEqual(['give', 'give'], f.tide_state()['choice'])
         self.assertTrue(all(f.held(i) for i in (0, 1)))
         self.assertTrue(any(playing(f) for playing in hooks('playing')))
+        self.assertEqual({TOWN}, scenes.playing(f))
+        self.assertTrue(scenes.hushed(f, 0) and scenes.hushed(f, 1))
         f.act(0, 'axis', [1, 0])
         f.tick(.05)
         self.assertIsNone(f.axis[0])
         self.watch()
         self.assertEqual(['tide_outcome']*2, [p[0] for p in f.panel])
+        # An open page is no scene of the map: only who reads it is left alone.
+        self.assertFalse(scenes.playing(f))
+        self.assertTrue(scenes.hushed(f, 0))
+        page, f.panel[1] = f.panel[1], None
+        self.assertEqual([True, False], [bool(scenes.hushed(f, i)) for i in (0, 1)])
+        f.panel[1] = page
         self.assertFalse(f.held(0))
         self.assertNotEqual(before, [p['pos'] for p in f.players])
         dragon = center(SPOTS['lamplight']['x'], SPOTS['lamplight']['y'])

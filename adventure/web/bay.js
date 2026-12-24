@@ -7,6 +7,8 @@ import * as A from './bay_art.js'
 import { bakedFlame, bakedHut } from './sprite_bakery.js'
 import { drawEmote, EMOTES } from './emotes.js'
 import { orangeTag } from './town.js'
+import { beam } from './lighting.js'
+import { onTop } from './world/on_top.js'
 
 const T = 24, px = v => v * T + 12
 const mix = (a, b, k) => a + (b - a) * k
@@ -683,7 +685,7 @@ function villager(art, c, objects, b, s, now, t, people) {
       }
     }
     if (cheer || b.back && b.phase === 'calm' && !near && t % 5 < 2.4) drawEmote(c, wet ? EMOTES.note : EMOTES.heart, x, y - 30 - cheer, t, 0)
-    if (s.call && !art.talking) calling(art, x, y, t)
+    if (s.call && !art.talking) onTop(c, () => calling(art, x, y, t))
   }])
 }
 
@@ -861,11 +863,8 @@ export function northLight(art, c, buildings, minutes, t) {
   const tower = night > 0 && buildings.find(([, , kind]) => kind === 'tide_light')
   if (!tower) return
   const x = tower[0] * T + 30, y = tower[1] * T + 24, sway = Math.sin(t * .4) * 3
-  const ramp = c.createLinearGradient(0, y, 0, y - 250)
-  ramp.addColorStop(0, '#fff3b0b8'); ramp.addColorStop(1, '#fff3b000')
-  c.globalAlpha = night; c.fillStyle = ramp
-  c.beginPath(); c.moveTo(x - 3, y); c.lineTo(x - 26 + sway, y - 250); c.lineTo(x + 26 + sway, y - 250); c.lineTo(x + 3, y); c.fill()
-  c.globalAlpha = 1; shine(c, '#ffe88a', x, y, 26, night)
+  beam(c, x, y, -Math.PI / 2 + sway / 250, 270, 64, night, '#fff3b0')
+  shine(c, '#ffe88a', x, y, 26, night)
 }
 
 // ---- Sound ----

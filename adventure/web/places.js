@@ -393,6 +393,7 @@ function furnishing(art,[kind,col,row,cols,rows]) {
   }
 }
 
+const around=(p,at,size)=>at-8+(((p-at+8)%(size+16))+size+16)%(size+16)
 // Particles and decorations in a region follow its look from the server, never its index. env is
 // the weather seen by this camera (weather.sense): fireflies only on dry nights, always in caves;
 // no petals or sand in rain.
@@ -418,9 +419,12 @@ export function decorations(art,look,t,x,y,w,h,fences,env,blow) {
     }
   }
   const wet=env?.wet||0, glow=look.roof?1:(env?.night??1)*(1-wet)
-  if(p==='fireflies'&&glow<.05 || wet>.3&&(petals||p==='dust')) return
+  // The breeze of open country is in wind.js.
+  if(p==='spray' || p==='fireflies'&&glow<.05 || wet>.3&&(petals||p==='dust')) return
   for(let i=0;i<Math.ceil(w*h/5100);i++) {
-    const u=x+((rnd(i+63)*w+t*(leaves?14:6)+(snow&&blow?blow[0]%w+w:0))%w),v=y+((rnd(i+35)*h+t*(snow?20:fire?-16:leaves?12:petals?8:5)+(snow&&blow?blow[1]%h+h:0)+h*100)%h)
+    // Each keeps its place over the ground while the camera moves, and comes back on the other side
+    // after leaving the view.
+    const u=around(rnd(i+63)*4096+t*(leaves?14:6)+(snow&&blow?blow[0]:0),x,w),v=around(rnd(i+35)*4096+t*(snow?20:fire?-16:leaves?12:petals?8:5)+(snow&&blow?blow[1]:0),y,h)
     if(snow||fire) rect(u,v,2,2,snow?'#fffef7cc':'#ffdd84')
     else if(leaves) {
       // Falling leaves swing as they come down.
@@ -435,12 +439,11 @@ export function decorations(art,look,t,x,y,w,h,fences,env,blow) {
         oval(u,v,3,3,'#ffffbe40')
         rect(u,v,1,1,'#fffac4')
       }
-    } else if(p==='spray') line(u,v,u+4,v-1,'#fffff466')
-    else if(p==='dust') {
+    } else if(p==='dust') {
       // Fine sand in gusts across the stone circles and halls of chapter three.
       if(i%2) continue
-      const s=(t*38+rnd(i+7)*w)%w
-      line(x+s,v,x+s+6,v+Math.sin(t+i)*1.5,'#f3dfae55')
+      const s=around(t*38+rnd(i+7)*4096,x,w)
+      line(s,v,s+6,v+Math.sin(t+i)*1.5,'#f3dfae55')
     }
   }
 }
@@ -480,9 +483,12 @@ function lanterns(art,x,y,w,h,t) {
 
 // Fog Harbor: lamps at both ends of the canal bridges, swaying in the mist. Positions in
 // regions.canals.
+const BRIDGE_ENDS=[[15,12],[22,12],[15,24],[22,24],[15,33],[22,33],[41,14],[48,14],[41,24],[48,24],[41,34],[48,34]]
+// Their light at night, for fx.lighting.
+export const BRIDGE_LAMPS=BRIDGE_ENDS.map(([col,row])=>({x:col*24+12,y:row*24-34,r:54,color:'#ffd27a'}))
 function bridgeLamps(art,x,y,w,h,t) {
   const {rect,oval}=art
-  for(const [col,row] of [[15,12],[22,12],[15,24],[22,24],[15,33],[22,33],[41,14],[48,14],[41,24],[48,24],[41,34],[48,34]]) {
+  for(const [col,row] of BRIDGE_ENDS) {
     const u=col*24+12, v=row*24
     if(u<x-40 || u>x+w+40 || v<y-60 || v>y+h+40) continue
     rect(u-1,v-30,3,30,'#3e3a40');rect(u,v-30,1,29,'#8d8a90')

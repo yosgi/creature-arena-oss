@@ -9,6 +9,7 @@ from world.zones import ZONES
 # roof     underground: no rain or sky, and storms sound muffled (weather.js)
 # fruit    fruit on the trees; soil no small grass; lava the water is lava; coast glitter on the
 # sea, Dragonite in a storm
+# wind     a breeze: grass leans in gusts, leaves and soft curls (wind.js); spray has it too
 # tufts    grass beside the road; decor town decoration (tide fences and flags, station rails and
 # platform)
 # particles what drifts through the air: fireflies, snow, embers, spray, leaves, petals

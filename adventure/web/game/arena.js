@@ -12,7 +12,7 @@ import { roomUrl, ws, state, me, code, onSend, send, localSharedFight } from './
 import { enabled, audio, soundRunning, bindArenaSound, beep } from './sound.js'
 import { toast } from './panels.js'
 import * as timing from './timing.js'
-import { onReveal, intro, introDone } from './battle_start.js'
+import { onReveal, intro, introDone, slowText } from './battle_start.js'
 
 // The state to draw. While a trainer reads the result of a battle, the map they stand on stays behind
 // the card, as it last was; the server sends no field then. Only the trainers go on moving.
@@ -343,18 +343,18 @@ export const engine = (window.prologueEngine = {
   },
   // During the intro the text card stays behind it: screen readers still find it, and it keeps the
   // arena visible and rendering. If loading fails it shows as usual.
-  behind(msg = '', waiting = false) {
+  behind(msg = '', waiting = false, both = false) {
     $('loading').classList.toggle('behind', intro.busy && !this.failed)
-    // no "waiting for your friend" in couch play, where they sit side by side
-    if (intro.busy && !couchSeat && waiting) intro.say(msg)
+    // no "waiting for your friend" in couch play, where they sit side by side; both: for them too
+    if (intro.busy && (!couchSeat || both) && waiting) intro.say(msg)
   },
   update() {
     if (!state?.fight || !$('progress')) return
-    const f = state.fight
+    const f = state.fight, slow = slowText(f.id, this.failed || f.id === this.showing, () => this.update())
     if (this.controlOnly) {
       const visible = this.showing === f.id && f.mounted.every(Boolean) && introDone(f.id, null)
-      this.behind()
-      $('progress').textContent = visible ? (f.count ? tr('准备　{count}', { count: Math.ceil(f.count) }) : '') : tr('正在同步双方阵容…')
+      this.behind(slow, !!slow, true)
+      $('progress').textContent = visible ? (f.count ? tr('准备　{count}', { count: Math.ceil(f.count) }) : '') : slow || tr('正在同步双方阵容…')
       $('loading').hidden = visible && !f.count
       $('loading').classList.toggle('countdown', visible)
       $('game').classList.toggle('combat', visible)
@@ -371,18 +371,18 @@ export const engine = (window.prologueEngine = {
     const msg = this.failed
       ? tr('加载失败，刷新可重连')
       : !this.loaded
-        ? tr('正在载入战场…')
+        ? slow || tr('正在载入战场…')
         : (state.scene.joining && !f.mounted.every(Boolean)) || !f.loaded[1 - me]
           ? (waiting = true, tr('等好友载入战场…'))
           : !visible
-            ? tr('正在同步双方阵容…')
+            ? slow || tr('正在同步双方阵容…')
             : f.count > 0
               ? tr('准备　{count}', { count: Math.ceil(f.count) })
               : ''
     $('progress').textContent = msg
     $('loading').hidden = visible && !msg
     $('loading').classList.toggle('countdown', visible)
-    this.behind(msg, waiting)
+    this.behind(msg, waiting || !!slow, !!slow && msg === slow)
     this.showFrame(visible)
     if (visible) battleKeyHint()
     $('game').classList.toggle('combat', visible)

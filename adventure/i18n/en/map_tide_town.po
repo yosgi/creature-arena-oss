@@ -216,10 +216,6 @@ msgid "阳台人家"
 msgstr "House with the balcony"
 
 #: server/world/maps/tide_town.py
-msgid "船底屋"
-msgstr "Upturned-boat house"
-
-#: server/world/maps/tide_town.py
 msgid "阁楼人家"
 msgstr "House with the attic"
 

@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from collections import deque
 from pathlib import Path
+from unittest import mock
 
 from activities.life import PASSAGES, PEOPLE, PIERS
 from activities.skills import BY_ZONE, DAY, OBSTACLES, REACH, SKILLS, able, qualified
@@ -604,6 +605,31 @@ class Saves(unittest.TestCase):
         self.assertEqual({0: 2}, f.cleared)
         self.assertEqual({}, f.pushed)  # number 0 is not a boulder
         self.assertEqual({}, f.habitats)
+
+
+class OwnThing(unittest.TestCase):
+    def test_a_map_names_what_is_pushed(self):
+        o = next(o for o in OBSTACLES if o['kind'] == 'strength' and 'reward' in o)
+        for thing, words in ((None, '大石头'), ('石碾', '石碾')):
+            with self.subTest(thing):
+                f = Field([dict(partner=0), dict(partner=1)], False, seed=3)
+                f.books[0][0].update(member('snorlax', 9, 0), form='snorlax')
+                f.wild.clear()
+                x, y = f.boulder(o)
+                spot = next(q for q in neighbours(x, y) if q != tuple(o['to']) and clear(center(*q), o['z']))
+                f.players[0].update(region=o['z'], pos=list(center(*spot)))
+                f.players[1].update(region=o['z'], pos=list(center(*o['to'])))
+                with mock.patch.dict(o, {'thing': thing} if thing else {}):
+                    f._use_skill(0, o['id'])
+                    self.assertIn('石头那边' if not thing else '石碾那边', f.notices[0][1])
+                    f.players[1].update(pos=list(center(4, 4)))
+                    f._use_skill(0, o['id'])
+                    self.assertIn(o['id'], f.pushed)
+                    for text in (f.notices[0][1], f.notices[1][1], f.log[0][-1]):
+                        self.assertIn(words, str(text))
+                    f.players[0].update(pos=list(center(*o['inside'])))
+                    f._tick_skills()
+                    self.assertIn(words+'下面', str(f.notices[0][1])+str(f.log[0][-1]))
 
 
 if __name__ == '__main__':

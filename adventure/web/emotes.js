@@ -1,5 +1,7 @@
 // Speech-bubble emotes above wild creatures, in pixels like rect in art.js. Codes match EMOTE_CODES
 // in temperament.py: the view tuple carries one small integer, 0 for none.
+import { onTop } from './world/on_top.js'
+
 export const EMOTES = { none: 0, heart: 1, question: 2, alert: 3, sleep: 4, note: 5 }
 
 // 5x5 and 3x5 glyphs: '#' is the foreground, 'o' the highlight.
@@ -55,15 +57,17 @@ function bubble(g, x, y, w, h, fill, edge) {
   px(g, m, y + h + 2, 1, 1, edge)
 }
 
-/* Draw an emote above a sprite.
+/* Draw an emote above a sprite. It is painted after the light, with the names (world/on_top.js).
      g     2D context, already translated to the camera
      code  value from EMOTES; 0 and unknown codes draw nothing
      x, y  the sprite's feet, as for sprite()
      t     seconds, for floating and blinking
      lift  height above the feet; the default 34 clears a 24 px sprite */
 export function drawEmote(g, code, x, y, t, lift = 34) {
+  if (GLYPHS[code]) onTop(g, () => emote(g, code, x, y, t, lift))
+}
+function emote(g, code, x, y, t, lift) {
   const rows = GLYPHS[code]
-  if (!rows) return
   const [fill, edge, ink, shine] = COLORS[code]
   g.save()
   g.imageSmoothingEnabled = false

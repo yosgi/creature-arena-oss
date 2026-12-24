@@ -97,6 +97,7 @@ class Egg:
     again: str = ''
     grows: bool = True  # another take may come later
     cast: dict = default(default_factory=dict)
+    hush: str = ''  # to who wants a wild battle meanwhile; a neutral sentence without it
     own: bool = False  # written for the person of the story itself
     props: dict = default(default_factory=dict)  # {name: (x, y[, 'flat'])}
     hint: int = 7  # cells

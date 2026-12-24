@@ -3,9 +3,8 @@
 // server (activities/bond.py), so every view shows the same.
 import { tr, language } from '../i18n.js'
 import { edgeArrow } from '../signs.js'
-import { oneScreen, playsHere } from './ear.js'
-
-import { LIGHT, due, nearer, sees, split, clearest, covers, held, hold, keepFree, taken } from './labels.js'
+import { oneScreen, playsHere, running } from './ear.js'
+import { blocked, due, nearer, sees, split, clearest, covers, held, hold, keepFree, taken } from './labels.js'
 
 const INK = '#253342', PAPER = '#fffaf0'
 const HEARTS = ['#ff6f8e', '#ff9db0']
@@ -17,12 +16,13 @@ export const bondOf = s => s.scene?.trip?.bond || null
 // Text broken into rows of about equal length, once per text and size.
 const cut = new Map()
 const WIDE = /[\u3000-\u9fff\uff00-\uffef]/
+const WORDS = /[a-z0-9\u00c0-\u024f'’-]+ ?|[^]/giu // Chinese breaks anywhere, a foreign word in it does not
 export function rowsOf(c, text, size, most) {
   const key = size + '|' + text
   const old = cut.get(key)
   if (old) return old
   c.font = '600 ' + size + 'px system-ui'
-  const parts = WIDE.test(text) ? [...text] : text.match(/[^ ]* |[^ ]+$/g) || []
+  const parts = WIDE.test(text) ? text.match(WORDS) || [] : text.match(/[^ ]* |[^ ]+$/g) || []
   const whole = c.measureText(text).width, want = Math.max(size * 4, whole / Math.ceil(whole / most))
   const rows = ['']
   let width = 0
@@ -68,13 +68,16 @@ export function placeBubble(x, y, w, h, side, view, feet, avoid = []) {
 // The place this bubble had, while nothing covers it and it is still on the picture.
 function again(key, x, y, w, h, view, avoid) {
   const p = held(key), left = p && x + p.dx, top = p && y + p.dy
-  const free = p && left >= view.x && left + w <= view.x + view.w && top >= view.y && top + h <= view.y + view.h && !covers(left, top, w, h, avoid.filter(r => r[4] !== LIGHT))
+  const free = p && left >= view.x && left + w <= view.x + view.w && top >= view.y && top + h <= view.y + view.h && !blocked(left, top, w, h, avoid)
   return free ? [left, top, p.more] : null
+}
+function boxOf(c, text, size) {
+  const { rows, w } = rowsOf(c, text, size, size * (WIDE.test(text) ? 11.5 : 16)), step = Math.round(size * 1.35)
+  return { rows, step, w: Math.ceil(w) + 14, h: rows.length * step + 8 }
 }
 // Returns the box it covers. It keeps its place while that stays free.
 export function bubble(c, x, y, text, side, view, size, since, tint, feet, avoid = taken()) {
-  const { rows, w: wide } = rowsOf(c, text, size, size * (WIDE.test(text) ? 11.5 : 16))
-  const step = Math.round(size * 1.35), w = Math.ceil(wide) + 14, h = rows.length * step + 8
+  const { rows, step, w, h } = boxOf(c, text, size)
   const key = 'say' + text, look = due(key), old = again(key, x, y, w, h, view, avoid), fresh = !old || look ? placeBubble(x, y, w, h, side, view, feet, avoid) : null
   const back = old && fresh && nearer(fresh, old, [x - w / 2, y - h - 6], w, h, avoid)
   const [left, top, below] = old && !back ? old : fresh, edge = below ? top : top + h, d = below ? -1 : 1
@@ -212,16 +215,32 @@ export function draw(art, c, s, o) {
     const n = wait > 0 ? String(Math.ceil(wait)) : gone < .8 ? tr('跑！') : ''
     if (n) pos.forEach((p, i) => p && shout(c, n, p[0], p[1] - 52 - (o.lift?.[i] || 0), wait > 0 ? Math.ceil(wait) - wait : gone))
   }
-  const size = big ? 12.5 : 9.5
-  const [p, q] = pos, near = p && q && Math.abs(p[0] - q[0]) < 190 && Math.abs(p[1] - q[1]) < 60
-  pos.forEach((at, i) => {
-    if (!at) return
-    const line = b.say?.[i], text = line ? line[0] : b.choosing?.[i] ? '…' : ''
-    if (!text || (split() ? i !== o.me : !sees(at[0], at[1]))) return
-    const other = pos[1 - i], side = !near ? 0 : at[0] < other[0] || at[0] === other[0] && i === 0 ? -1 : 1
-    const up = (o.names?.[i] ? 41 : 34) + (big ? 4 : 0) + (o.lift?.[i] || 0)
-    bubble(c, at[0], at[1] - up, text, side, view, language === 'zh' ? size : size - .5, line ? age('say' + line[1], t) : 1, line?.[2] === 'ask' ? '#fff0bd' : PAPER, at[1])
-  })
+  for (const i of [0, 1]) {
+    const q = lineOf(b, o, i), line = b.say?.[i]
+    if (q) bubble(c, q.x, q.y, q.text, q.side, view, q.size, line ? age('say' + line[1], t) : 1, line?.[2] === 'ask' ? '#fff0bd' : PAPER, q.feet)
+  }
+}
+// What trainer i is saying in this view and where the tail of the bubble is, or null.
+function lineOf(b, { me, pos, big, names, lift }, i) {
+  const at = pos[i], text = b.say?.[i] ? b.say[i][0] : b.choosing?.[i] ? '…' : ''
+  if (!at || !text || (split() ? i !== me : !sees(at[0], at[1]))) return null
+  const other = pos[1 - i], near = other && Math.abs(at[0] - other[0]) < 190 && Math.abs(at[1] - other[1]) < 60
+  const side = !near ? 0 : at[0] < other[0] || at[0] === other[0] && i === 0 ? -1 : 1
+  const up = (names?.[i] ? 41 : 34) + (big ? 4 : 0) + (lift?.[i] || 0)
+  return { x: at[0], y: at[1] - up, text, side, size: (big ? 12.5 : 9.5) - (language === 'zh' ? 0 : .5), feet: at[1] }
+}
+// Hints are placed before the bubbles. For trainer i, a function that tells how much their bubble
+// would cover with a hint in this box, or null while they say nothing.
+export function crowding(c, s, o, i) {
+  const b = bondOf(s), q = b && lineOf(b, o, i)
+  if (!q) return null
+  const { w, h } = boxOf(c, q.text, q.size)
+  const crowds = box => {
+    const all = [...taken(), box], [left, top] = placeBubble(q.x, q.y, w, h, q.side, o.view, q.feet, all)
+    return covers(left, top, w, h, all)
+  }
+  crowds.about = q.text
+  return crowds
 }
 function shout(c, text, x, y, k) {
   c.save()
@@ -241,16 +260,15 @@ function shout(c, text, x, y, k) {
 
 // ---- Sound ----
 // Once per effect. On a shared screen one page plays it (ear.js).
-let last = 0, first = true, counted = 0
+let last = 0, counted = 0
 export function sounds(s, me, beep, couch = oneScreen()) {
-  const b = bondOf(s)
+  const b = bondOf(s), plays = running('bond', s, me) && playsHere(s, me, couch)
   if (!b) return
   const id = b.fx?.[1] || 0
-  if (!first && id && id !== last && playsHere(s, me, couch)) beep({ five: 'clap', poke: 'jump', race: 'victory' }[b.fx[0]] || 'ui')
-  if (id || first) last = id
-  first = false
+  if (plays && id && id !== last) beep({ five: 'clap', poke: 'jump', race: 'victory' }[b.fx[0]] || 'ui')
+  if (id) last = id
   const n = b.race && b.race[2] > 0 ? Math.ceil(b.race[2]) : 0
-  if (n !== counted && playsHere(s, me, couch)) {
+  if (plays && n !== counted) {
     if (n) beep(660, 0.08)
     else if (b.race) beep('confirm')
   }

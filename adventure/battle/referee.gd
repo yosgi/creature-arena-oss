@@ -13,11 +13,14 @@ const TimedPress = preload("res://scripts/battle/timed_press.gd")
 const GymRules = preload("res://scripts/battle/gym_rules.gd")
 const Loc = preload("res://scripts/i18n/loc.gd")
 const BattleText = preload("res://scripts/ui/battle_text.gd")
+# Longest line from the bridge. Godot reads 1024 bytes by default and cuts the rest: the card presses
+# collected during one slow step are longer than that.
+const LINE := 65536
 
 
 func _initialize():
 	Loc.set_locale("zh_CN")
-	var spec = JSON.parse_string(OS.read_string_from_stdin(65536))
+	var spec = JSON.parse_string(OS.read_string_from_stdin(LINE))
 	if not spec is Dictionary:
 		quit(1)
 		return
@@ -142,7 +145,7 @@ func _initialize():
 		for side in foes:
 			runner.enable_tactics(side,"default")
 	while true:
-		var raw := OS.read_string_from_stdin()
+		var raw := OS.read_string_from_stdin(LINE)
 		if raw.is_empty():
 			break
 		var cmd = Serde.from_json(raw)

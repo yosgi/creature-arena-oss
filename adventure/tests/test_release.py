@@ -17,7 +17,7 @@ from creatures.growth import BENCH_SHARE, SPECIES, scaled_xp
 from field import release
 from field.wild import Field
 from world.places import SPOTS
-from world.regions import HOME, Z, center
+from world.regions import Z, center
 
 from test_saves import read, restored, room, write
 
@@ -62,8 +62,7 @@ class Protection(unittest.TestCase):
     def test_not_while_fighting(self):
         f = field(3)
         ident = max(f.wild) - 1
-        f.wild[ident]['pos'] = [HOME[0], HOME[1]+48]  # next to the trainers: nothing wild lives on the square
-        f.players[0]['pos'] = HOME.copy()
+        f.players[0]['pos'] = f.wild[ident]['pos'].copy()
         f.act(0, 'challenge', ident)
         self.assertTrue(f.fights[0])
         # During a battle act goes to the battle, and calling manage directly is refused too.
