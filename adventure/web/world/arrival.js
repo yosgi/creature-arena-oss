@@ -40,7 +40,8 @@ export function curtain(seat, place, from, jumped, lacking, t) {
     d.jumped = jumped
     // Moved together, both halves turn dark, although the first one painted what the second needs.
     const other = seats.get(1 - seat), pair = other?.place === place && other.jumped === jumped && t - other.seen < .5
-    if (d.open !== null && (lacking || pair && other.open === null)) { d.since = begin(d, t); d.open = null }
+    // (Or starts to fade at once, with no time left to wait.)
+    if (d.open !== null && (lacking || pair && (other.open === null || other.open === t))) { d.since = begin(d, t); d.open = null }
     if (pair && lacking && other.open !== null) { other.since = begin(other, t); other.open = null }
   }
   d.lacking = lacking
@@ -54,10 +55,11 @@ export function curtain(seat, place, from, jumped, lacking, t) {
   return Math.max(0, Math.min(1, 1 - (t - d.open) / FADE))
 }
 /* Draws the views one after the other. A later half can find ground missing for both (moved together):
-   then the ones already drawn as open are covered within the same frame. */
+   then the ones already drawn are covered within the same frame. */
 export function inTurn(views, draw, cover) {
-  const seen = views.map((v, n) => { draw(v, n); return opened(v.me) })
-  views.forEach((v, n) => { if (seen[n] && !opened(v.me)) cover(v) })
+  const open = v => seats.get(v.me)?.open
+  const seen = views.map((v, n) => { draw(v, n); return open(v) })
+  views.forEach((v, n) => { if (seen[n] !== open(v)) cover(v) })
 }
 /* When the picture of this seat opened, 0 while it is dark. */
 export const openedAt = seat => seats.get(seat)?.open ?? 0
