@@ -23,6 +23,8 @@ for _p in SPOTS.values():
 REACH = 46
 BALL_HOME = (Z(map_detail.BALL[0]), center(*map_detail.BALL[1:]))
 FEED_TIME = 25
+# How long hands stay on a thing, and how long somebody looks into the distance (`work` and `eye`).
+WORK_TIME, GAZE_TIME = 1.7, 7
 SHOW = 3  # seconds a press at a thing is worth watching
 
 # What is said when sitting down, by time and weather; `day` is the default.
@@ -80,12 +82,22 @@ class MapPlay:
         self.rest = [None, None]
         self.play_at = {}
         self.rung = {}
+        self.play_hands = {}  # thing -> {trainer: (when, position, which side)}
         self.ball = dict(pos=list(BALL_HOME[1]), v=[0, 0], roll=0)
 
     def play_line(self, lines):
         if self.sky != '晴' and self.sky != '薄雾' and 'rain' in lines:
             return lines['rain']
         return lines.get('night', lines['day']) if self.life.night(self.now) else lines['day']
+
+    def play_busy(self, s):
+        """Who has their hands on it or is looking: [trainer, seconds, dx, dy, face, side] each."""
+        out, last = [], s.get('hold', WORK_TIME) if 'work' in s else GAZE_TIME
+        for n, (at, pos, side) in self.play_hands.get(s['id'], {}).items():
+            p = self.players[n]
+            if self.now-at < last and p['region'] == s['z'] and dist(p['pos'], pos) < 6:
+                out.append([n, round(self.now-at, 2), *(s['work'][side] if 'work' in s else (0, 0, 0)), side])
+        return out
 
     def play_built(self, key):
         """Today's height; yesterday's has been washed away."""
@@ -127,6 +139,14 @@ class MapPlay:
                 row['ago'] = round(self.now - self.play_at[key], 2)
             if s['do'] == 'ring':
                 row['n'] = self.rung.get(key, 0)
+            if 'work' in s or 'eye' in s:
+                busy = self.play_busy(s)
+                if busy:
+                    row['by'] = busy
+                if 'hold' in s:
+                    row['hold'] = s['hold']
+                if 'eye' in s:
+                    row['eye'] = list(s['eye'])
             rows.append(row)
         out = dict(play=rows, rest=[self.rest_view(n, z) for n in (0, 1)])
         if z == BALL_HOME[0]:
@@ -160,8 +180,17 @@ class MapPlay:
         do = s['do']
         if do == 'seat':
             return self.play_sit(i, s)
-        self.players[i]['face'] = 4
+        self.players[i]['face'] = s.get('face', 4)
         self.play_at[key] = self.now
+        if 'work' in s or 'eye' in s:
+            # Each takes the nearer side, unless the other one is there; with `first` the first one
+            # has the main job.
+            taken = [self.play_hands[key][n][2] for n, *_ in self.play_busy(s) if n != i]
+            sides = [n for n in range(len(s.get('work', '1'))) if n not in taken] or [0]
+            side = sides[0]
+            if 'work' in s and not s.get('first'):
+                side = min(sides, key=lambda n: abs(x+s['work'][n][0]-self.players[i]['pos'][0]))
+            self.play_hands.setdefault(key, {})[i] = self.now, tuple(self.players[i]['pos']), side
         if do == 'build':
             n = self.play_built(key)
             if n >= s['top']:

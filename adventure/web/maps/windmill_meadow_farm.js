@@ -36,8 +36,8 @@ function sluice(p) {
   p.post(-15, -56, 5, 57, WOOD, .25); p.post(10, -56, 5, 57, WOOD, .25)
   p.plank(-19, -59, 38, 6, WOOD, 4); p.plank(-14, -39, 28, 3, DARK, 3)
   p.line(-11, -47, -5, -53, WOOD, 2, 2); p.line(10, -47, 4, -53, WOOD, 2, 2)
-  p.post(-26, -37, 4, 18, IRON, 0); p.plank(-28, -20, 8, 3, IRON, 3)
-  p.line(-24, -38, -14, -50, IRON, 2, 1)
+  // The wheel sits low enough for two hands; its chain runs up to the beam.
+  p.line(-24, -22, -14, -52, IRON, 2, 1); p.line(-23, -22, -13, -52, IRON, 4, 1)
   p.edge(); p.shadow(-24, 1, 14, 3); p.shadow(26, 1, 14, 3)
 }
 function well(p) {

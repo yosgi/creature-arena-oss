@@ -24,6 +24,9 @@
 //   gust      (x, y, seconds) => 0-1: how hard it blows there, where the look has wind (wind.js)
 //   stone     (art, c, x, ground y, ink, open, seconds) => draw the stone for fast travel, whose
 //               engraving has the colour `ink`; its light and question mark are common to all
+//   hands     { id in PLAY: ({ art, c, t }, x, y, seconds, side, row) => { lean: [dx, dy], hands:
+//               [[x, y], ...], over() } }: arms of somebody at work there, see `work` in PLAY
+//   held      { id in PLAY: (person, seconds) => hands as in gestures.js }: what somebody on a seat holds
 //   scene     (environment) => draw anything else, every frame
 import evergreenWood from './evergreen_wood.js'
 import fogWoods from './fog_woods.js'

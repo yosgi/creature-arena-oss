@@ -25,6 +25,31 @@ def node(script):
 
 
 class View(unittest.TestCase):
+    def test_both_have_their_hands_on_what_they_do_with_snorlax(self):
+        """Pushing touches its cheek, the bread and the flute are held, the friend fans or claps; nobody
+        holds anything before or after."""
+        got = node('''
+          const at=[[1260,556],[1260,588]], out={}
+          const go=(name,t0,more,i,secs)=>{ const s={players:[{region:5},{region:5}],scene:{trip:{mead:mead(t0,more)}}}; let h
+            for(let k=0;k<=secs*20;k++) h=S.holds(art,c,s,i,at,6,null,t0+k/20)
+            h?.under?.(art); h?.over?.(art)
+            out[name]=h&&[Math.round(h.x-at[i][0]),h.hands,h.face] }
+          go('nothing',10,{},0,1)
+          go('push',20,{shove:[20,20]},0,1); go('push2',20,{shove:[20,20]},1,1)
+          const move=(way,phase,n,at)=>({move:{way,phase,at,n,lead:0,both:true}})
+          go('bread',40,move('bread','hands',2,40),0,.8); go('fan',40,move('bread','hands',2,40),1,.8)
+          go('flute',60,move('flute','hands',2,60),0,.8); go('clap',60,move('flute','hands',2,60),1,.8); go('rest',60,move('flute','hands',2,60),1,3)
+          go('eaten',80,move('bread','show',4,80),0,3); go('gone',100,{gone:true,...move('bread','hands',2,100)},0,1)
+          console.log(JSON.stringify(out))''')
+        self.assertEqual([None]*4, [got[k] for k in ('nothing', 'rest', 'eaten', 'gone')])
+        self.assertEqual([29, 36], [got[k][0] for k in ('push', 'push2')])
+        self.assertGreaterEqual(got['bread'][0], 8)
+        self.assertGreaterEqual(got['flute'][0], 18)  # beside the friend in front, not behind them
+        for k in ('push', 'push2', 'bread', 'fan', 'flute', 'clap'):
+            self.assertEqual(6, got[k][2], k)
+            for x, y in got[k][1]:
+                self.assertTrue(6 <= x <= 13 and -24 <= y <= -2, (k, x, y))
+
     def test_sounds_go_on_after_a_restart_of_the_server(self):
         got = node('''
           const st=(now,fx)=>({solo:true,players:[{pos:[1300,600],region:5},{pos:[1300,600],region:5}],scene:{trip:{mead:{now,fx}}}}), out=[]
@@ -101,10 +126,9 @@ class View(unittest.TestCase):
 
     def test_no_hands_clap_for_a_friend_who_is_elsewhere(self):
         got = node('''
-          const at=both=>{ovals.length=0;const m=mead(10,{move:{way:'flute',phase:'hands',at:9.6,n:2,lead:0,both}})
-            frame({mead:m,spots:[]},100,[[1250,590],[1400,500]]);return ovals.filter(o=>Math.hypot(o[0]-1400,o[1]-500)<40).length}
-          console.log(JSON.stringify([at(true)>0,at(false)]))''')
-        self.assertEqual([True, 0], got)
+          const at=both=>!!S.holds(art,c,{players:[{region:5},{region:5}],scene:{trip:{mead:mead(10,{move:{way:'flute',phase:'hands',at:9.6,n:2,lead:0,both}})}}},1,[[1250,590],[1230,600]],6,null,100)
+          console.log(JSON.stringify([at(true),at(false)]))''')
+        self.assertEqual([True, False], got)
 
     def test_the_captain_is_in_one_place_only(self):
         got = node('''

@@ -5,12 +5,13 @@ import { lullabyPicture } from './windmill_meadow_snorlax.js'
 import { FARM, ROLLER, roller } from './windmill_meadow_farm.js'
 import { BEDS, GARDEN, milestone } from './windmill_meadow_garden.js'
 import { GROUND } from './windmill_meadow_ground.js'
-import { LIVE, oddishBed, scene } from './windmill_meadow_live.js'
+import { held } from './windmill_meadow_hands.js'
+import { LIVE, hands, oddishBed, scene } from './windmill_meadow_live.js'
 
 export default {
   houses: { meadow_mill: MILL },
   props: { ...PROPS, ...FARM, ...GARDEN, oldmill, oldpump },
-  ground: { ...GROUND, beds: BEDS }, stone: milestone, overRoad: ['land', 'ruts'], scene,
+  ground: { ...GROUND, beds: BEDS }, stone: milestone, overRoad: ['land', 'ruts'], scene, hands, held,
   flat: ['stile'],
   eggPictures: { 'lullaby.small': lullabyPicture, 'lullaby.middle': lullabyPicture, 'lullaby.big': lullabyPicture },
   front: { rick: ['rickfront', 3] },

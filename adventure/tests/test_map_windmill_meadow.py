@@ -165,6 +165,30 @@ class Things(unittest.TestCase):
             self.assertNotEqual(self.f.rest[0]['seat'], self.f.rest[1]['seat'])
             self.f.rest = [None, None]
 
+    def test_hands_reach_what_they_work_at(self):
+        """No arm longer than an arm, for either side and for as long as the hands are there."""
+        work = {s['id']: s for s in W.PLAY if 'work' in s}
+        self.assertEqual({'mead_sluice', 'mead_rope', 'mead_crow', 'mead_pins', 'mead_sheaf'}, set(work))
+        for key in work:
+            self.use(key, 0, -10)
+            self.use(key, 1, 10)
+            row = next(r for r in self.f.play_view(0)['play'] if r['id'] == key)
+            self.assertEqual({0, 1}, {by[5] for by in row['by']}, key)  # each has a side
+            self.f.now += work[key].get('hold', P.WORK_TIME)+.1
+            self.assertNotIn('by', next(r for r in self.f.play_view(0)['play'] if r['id'] == key))
+        rows = [dict(id=k, x=s['at'][0], y=s['at'][1]-1, n=3, hold=s.get('hold', P.WORK_TIME), work=s['work']) for k, s in work.items()]
+        out = subprocess.run(['node', '--input-type=module', '-e', """
+          globalThis.document={documentElement:{lang:'zh',hasAttribute:()=>false,classList:{contains:()=>false}},createElement:()=>({getContext:()=>({putImageData(){}})})}
+          globalThis.ImageData=class{};globalThis.localStorage={getItem:()=>null};globalThis.location={search:''}
+          const {hands}=await import(%s), art={rect(){},oval(){},line(){}}, c={drawImage(){},save(){},restore(){}}, bad=[]
+          for(const q of %s) q.work.forEach(([dx,dy,face],side)=>{ for(let s=0;s<q.hold;s+=.05) {
+            const x=q.x*24+12+dx, y=(q.y+1)*24+12+dy, own=hands[q.id]({art,c,t:s},x,y,s,side,{...q,by:[[0,s,dx,dy,face,side]]})
+            const [lx,ly]=own.lean||[0,0]; own.under?.(); own.over?.()
+            for(const h of own.hands) if(h&&(Math.abs(h[0]-x-lx)>13.5||h[1]-y-ly<-24.5||h[1]-y-ly>-2)) bad.push([q.id,side,s,h[0]-x-lx,h[1]-y-ly]) } })
+          console.log(JSON.stringify(bad.slice(0,8)))""" % (json.dumps((WEB/'maps/windmill_meadow_live.js').as_uri()), json.dumps(rows))],
+                             capture_output=True, text=True)
+        self.assertEqual('[]', out.stdout.strip(), out.stderr[-900:])
+
     def test_the_pinwheels_are_planted_together_and_fresh_the_next_day(self):
         top = P.SPOTS['mead_pins']['top']
         for n in range(top):

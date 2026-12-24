@@ -531,6 +531,34 @@ export const forms = id => [...new Set((CRITTERS[id] || []).flatMap(q => q.forms
 // ---- Sitting ----
 const eased = new Map()
 // Where a person is drawn now: on the seat, gliding there and back. Null when not sitting.
+// Hands on a thing (`work` in PLAY): for a moment the person n steps to it and the arms drawn here
+// reach it. a, b: where the person stands. Null while there is nothing to do.
+const HANDS = all('hands')
+// Where one stands beside a thing that grows, instead of the fixed place of the server: x of the feet.
+const PLACES = all('places')
+export function busy(play, n, a, b, t) {
+  for (const row of play || []) {
+    const by = HANDS[row.id] && row.by?.find(q => q[0] === n)
+    if (!by) continue
+    const key = 'hands' + n, o = eased.get(key) || {}, [, age, dx, dy, face, side] = by
+    // The server counts in steps; between them the time runs on here.
+    if (o.id !== row.id || Math.abs(t - o.start - age) > .4) { o.id = row.id; o.start = t - age }
+    eased.set(key, o)
+    const s = Math.max(0, t - o.start), k = clamp(s * 6, 0, 1) * clamp(((row.hold || 1.7) - s) * 6, 0, 1), e = k * k * (3 - 2 * k), x = PLACES[row.id]?.(side, row) ?? row.x * T + 12 + dx, y = (row.y + 1) * T + 12 + dy
+    if (!k || Math.hypot(x - a, y - b) > 90) return null
+    return { x: a + (x - a) * e, y: b + (y - b) * e, face, s, k, side, row, id: row.id, to: [x, y] }
+  }
+  return null
+}
+// What a map says about its hands: { hands: [[x, y], …] in the world, lean: [dx, dy], face, low, under(), over() }.
+// The arms are part of the picture of the person (trainer_art.js).
+export function working(E, p, who) {
+  const own = HANDS[p.id](E, p.x, p.y, p.s, p.side, p.row), [lx, ly] = own.lean || [0, 0], x = Math.round(p.x + lx * p.k), y = Math.round(p.y + ly * p.k)
+  if (p.k < .5) return who(x, y, p.face)
+  own.under?.()
+  who(x, y, own.face ?? p.face, own.hands.map(h => h && [h[0] - x, h[1] - y]), own.low)
+  own.over?.()
+}
 export function sit(rest, n, a, b, t) {
   const r = rest?.[n], o = eased.get(n) || { k: 0, t }
   o.k = clamp(o.k + (r ? 1 : -1) * clamp(t - o.t, 0, .1) * 6, 0, 1); o.t = t
@@ -539,8 +567,10 @@ export function sit(rest, n, a, b, t) {
   if (!o.r || !o.k) return null
   const e = o.k * o.k * (3 - 2 * o.k), [x, y, pose, face, sort] = o.r
   if (Math.hypot(x - a, y - b) > 170) return null
-  return { x: a + (x - a) * e, y: b + (y + (pose === 'recline' || pose === 'stomp' ? 0 : 9) - b) * e - Math.sin(e * Math.PI) * 9, pose: o.k > .8 ? pose : 'jump', face, sort: o.k > .5 ? sort : b, n }
+  return { x: a + (x - a) * e, y: b + (y + (pose === 'recline' || pose === 'stomp' ? 0 : 9) - b) * e - Math.sin(e * Math.PI) * 9, pose: o.k > .8 ? pose : 'jump', face, sort: o.k > .5 ? sort : b, n, id: o.r[5] }
 }
+// What somebody on a seat has in the hands: (person, t) => hands as in gestures.js.
+const HELD = all('held')
 export function seated(art, c, p, who, t, pants = '#3f4a66') {
   const { x, y, pose, face } = p, legs = seat => { for (const s of [-4, 1]) { art.rect(x + s - 1, seat, 5, 8, '#2a2338'); art.rect(x + s, seat, 3, 5, pants); art.rect(x + s, seat + 5, 3, 2, '#5b3b35') } }
   if (pose === 'jump' || pose === 'recline') return who(x, y, 0)
@@ -551,6 +581,6 @@ export function seated(art, c, p, who, t, pants = '#3f4a66') {
   c.save()
   // Seated: the body down to the belt (row 27 of 32), with the lower legs drawn separately below
   // the seat.
-  c.beginPath(); c.rect(u - 40, v - 70, 80, 71); c.clip(); who(u, v + 6, face); c.restore()
+  c.beginPath(); c.rect(u - 40, v - 70, 80, 71); c.clip(); who(u, v + 6, face, null, HELD[p.id]?.(p, t)); c.restore()
   if (pose !== 'high') { c.save(); c.translate(u - x, 0); legs(v); c.restore() }
 }

@@ -3,6 +3,7 @@
 import { Pix, K, clamp, CREAM, RED, BLUE, GOLD } from './pix.js'
 import { sheaf } from './windmill_meadow_props.js'
 import { rope } from './windmill_meadow_mill.js'
+import { TIED, TOSS, hands as HANDS, picking, pulling, tossing, wheel, worker } from './windmill_meadow_hands.js'
 import { grain } from './windmill_meadow_grain.js'
 import { T, TAU, at, inside, jitter, nearest, sprite, stamped, step, wind } from './windmill_meadow_art.js'
 
@@ -27,6 +28,19 @@ const pinwheel = (color, f) => () => {
   return p.edge().shadow(1, 0, 5, 2)
 }
 
+// What the scarecrow is given, each with its place in the middle: hat, scarf, poppy, pinwheel.
+const GIFTS = [null,
+  ({ art }, u, y) => { art.oval(u, y + 5, 15, 4, '#b98a3a'); art.oval(u, y + 4, 14, 3, '#eec75f'); art.oval(u, y, 8, 6, '#e0b74e'); art.rect(u - 8, y + 1, 16, 3, '#c8453c') },
+  ({ art, t }, u, y, blow) => { art.rect(u - 9, y, 18, 5, '#4faf8f'); art.rect(u - 9, y, 18, 1, '#9fe0c8'); for (let i = 0; i < 6; i++) art.rect(u + 6 + i * 4, y + 3 - blow * i * 1.4 + Math.sin(t * 6 - i) * blow * 2, 5, 5, i % 2 ? '#4faf8f' : '#f6efd9') },
+  ({ art }, u, y) => { for (let i = 0; i < 6; i++) art.rect(u - 8 + Math.cos(i) * 3, y + Math.sin(i) * 3, 3, 3, '#e2452f'); art.rect(u - 7, y + 1, 2, 2, '#3a2438') },
+  ({ c, t, u: at }, u, v) => { const f = pinFrame(t, at, 5); stamped(c, sprite('pin1' + f, t, pinwheel(COLORS[1], f)), u, v) },
+]
+// Where a gift is while somebody holds it, s seconds after the press.
+const gift = (who, s) => { const [x, y] = tossing(s); return [who.x + (who.face < 4 ? -1 : 1) * (x + 5), who.y + y - 2] }
+export const hands = { ...HANDS, mead_crow(E, x, y, s, side, row) {
+  const who = worker(row), n = row.n || 0
+  return { ...HANDS.mead_crow(E, x, y, s, side, row), under() { if (who?.side === side && s < TOSS && GIFTS[n]) GIFTS[n]({ ...E, u: 204 }, ...gift({ ...who, x, y }, s).map(Math.round), .3) } }
+} }
 export const LIVE = {
   postlamp(E, u, v) { lantern(E, u + 14, v - 42) },
   // The lamp somebody leaves on the cloth for the night.
@@ -37,13 +51,14 @@ export const LIVE = {
     art.rect(x - 4, y - 10, 9, 2, '#4a3a3a'); art.rect(x - 3, y - 8, 7, 7, '#ffd873'); art.rect(x - 1, y - 6, 3, 4, '#fff6cf'); art.rect(x - 4, y - 1, 9, 2, '#4a3a3a')
   },
   millrope({ art, t, row }, u, v) {
-    const pull = Math.max(0, 1 - Math.abs((row('mead_rope')?.ago ?? 9) - 1) / 1.2) * 9, sway = Math.sin(t * 1.6) * (pull ? 0 : 1.5)
-    art.line(u + 10, v - 53, u - 40, v - 66, '#cdb27c', 1); art.line(u + 10, v - 52, u + 10 + sway, v - 22 + pull, '#cdb27c', 1.5)
-    art.rect(u + 7 + sway, v - 22 + pull, 7, 9, tone(RED, 3)); art.rect(u + 7 + sway, v - 22 + pull, 7, 2, tone(RED, 5))
+    const pull = pulling(row('mead_rope')?.ago ?? 99), sway = Math.sin(t * 1.6) * (pull ? 0 : 1.5)
+    art.line(u + 10, v - 53, u - 40, v - 66, '#cdb27c', 1); art.line(u + 10, v - 52, u + 10 + sway, v - 14 + pull, '#8a6a3c', 3); art.line(u + 10, v - 52, u + 10 + sway, v - 14 + pull, '#dcc48c', 1.5)
+    // A red tassel at the end, below the hands.
+    const x = u + 7 + sway, y = v - 14 + pull; art.rect(x, y, 7, 9, tone(RED, 1)); art.rect(x + 1, y, 5, 8, tone(RED, 3)); art.rect(x + 1, y, 5, 2, tone(GOLD, 4)); art.rect(x + 2, y + 3, 1, 5, tone(RED, 5)); art.rect(x + 4, y + 3, 1, 4, tone(RED, 2))
   },
   // The wheel turns, the gate rises, and the river falls into the ditch.
   sluice({ art, t, row }, u, v) {
-    const ago = row('mead_sluice')?.ago ?? 99, open = clamp(ago * 1.6, 0, 1) * clamp((9 - ago) * .8, 0, 1), y = v - 21 - open * 15, a = open * 5
+    const ago = row('mead_sluice')?.ago ?? 99, open = clamp(ago * 1.6, 0, 1) * clamp((9 - ago) * .8, 0, 1), y = v - 21 - open * 15, a = wheel(ago) - (1 - clamp((9 - ago) * .8, 0, 1)) * 9
     for (let i = 0; i < 4; i++) { const k = (t * .6 + i / 4) % 1; art.rect(u - 8 + i * 5, v + 1 + k * 14, 3, 1, '#d8f4fb77') }  // a little always leaks through
     if (open > .1) {
       art.rect(u - 10, v - 16 * open, 21, 16 * open + 4, '#8fd6ea')
@@ -52,8 +67,8 @@ export const LIVE = {
     }
     for (let k = 0; k < 4; k++) { art.rect(u - 10 + k * 5.25, y, 5.25, 21, k % 2 ? '#a5673c' : '#b87a48'); art.rect(u - 10 + k * 5.25, y, 1, 21, '#6a4030') }
     art.rect(u - 10, y + 4, 21, 2, '#6d7480'); art.rect(u - 10, y + 15, 21, 2, '#6d7480'); art.rect(u - 1, v - 54, 3, y - v + 54, '#59606c')
-    art.oval(u - 24, v - 38, 9, 9, '#3f444f'); art.oval(u - 24, v - 38, 7, 7, '#a79a88'); for (let n = 0; n < 4; n++) art.line(u - 24, v - 38, u - 24 + Math.cos(a + n * TAU / 4) * 11, v - 38 + Math.sin(a + n * TAU / 4) * 11, '#59606c', 2)
-    art.oval(u - 24, v - 38, 2.5, 2.5, '#c9ced6')
+    art.oval(u - 24, v - 21, 9, 9, '#3f444f'); art.oval(u - 24, v - 21, 7, 7, '#a79a88'); for (let n = 0; n < 4; n++) art.line(u - 24, v - 21, u - 24 + Math.cos(a + n * TAU / 4) * 11, v - 21 + Math.sin(a + n * TAU / 4) * 11, '#59606c', 2)
+    art.oval(u - 24, v - 21, 2.5, 2.5, '#c9ced6')
   },
   // Ropes one can see, and a board that is worn pale. The angle has to be that of sit() in map_detail.js.
   oak({ art, t, rest, dark }, u, v) {
@@ -75,29 +90,35 @@ export const LIVE = {
   // Dressed by whoever comes by, one thing after the other; fresh again every morning.
   strawman({ art, c, t, row, dark, wet = 0 }, u, v, o, k) {
     const { n, ago } = drawn(k ? null : row('mead_crow')), blow = wind(u, v, t, wet), has = i => k ? i < 2 : n >= i
-    const drop = i => !k && n === i ? Math.max(0, 1 - ago * 3) * 16 : 0
+    // What it gets now is thrown from the hand in an arc. (x, y): how far it still is from its place.
+    const who = k ? null : worker(row('mead_crow')), fly = clamp((ago - TOSS) / .32, 0, 1), [hx, hy] = who ? gift(who, TOSS) : [0, 0]
+    const gap = (i, x, y) => k || n !== i || ago > 2 ? [0, 0] : who ? [(hx - x) * (1 - fly), (hy - y) * (1 - fly) - Math.sin(fly * Math.PI) * 9] : [0, -Math.max(0, 1 - ago * 3) * 16]
+    const put = (i, x, y) => { if (who && n === i && ago < TOSS) return; const [a, b] = gap(i, x, y); GIFTS[i]({ art, c, t, u }, Math.round(x + a), Math.round(y + b), blow) }
     if (k === 2) {  // the one in the vegetables wears a pot, with a spoon to frighten the birds
       art.rect(u - 10, v - 63, 20, 9, '#6d7884'); art.rect(u - 10, v - 63, 20, 2, '#b5c0c8'); art.rect(u - 12, v - 55, 24, 2, '#4f5863'); art.rect(u + 10, v - 61, 8, 3, '#4f5863')
       const a = Math.sin(t * 2) * blow * .8; art.line(u + 28, v - 38, u + 28 + Math.sin(a) * 14, v - 38 + Math.cos(a) * 14, '#8d99a4', 2); art.oval(u + 28 + Math.sin(a) * 16, v - 38 + Math.cos(a) * 16, 3, 4, '#b5c0c8')
       return
     }
-    if (has(1)) { const y = v - 63 - drop(1); art.oval(u, y + 5, 15, 4, '#b98a3a'); art.oval(u, y + 4, 14, 3, '#eec75f'); art.oval(u, y, 8, 6, '#e0b74e'); art.rect(u - 8, y + 1, 16, 3, '#c8453c') }
-    if (has(2) && !k || k) { const y = v - 44 - drop(2); art.rect(u - 9, y, 18, 5, '#4faf8f'); art.rect(u - 9, y, 18, 1, '#9fe0c8'); for (let i = 0; i < 6; i++) art.rect(u + 6 + i * 4, y + 3 - blow * i * 1.4 + Math.sin(t * 6 - i) * blow * 2, 5, 5, i % 2 ? '#4faf8f' : '#f6efd9') }
-    if (has(3)) { const y = v - 33 - drop(3); for (let i = 0; i < 6; i++) art.rect(u - 8 + Math.cos(i) * 3, y + Math.sin(i) * 3, 3, 3, '#e2452f'); art.rect(u - 7, y + 1, 2, 2, '#3a2438') }
-    if (has(4)) stamped(c, sprite('pin1' + pinFrame(t, u, 5), t, pinwheel(COLORS[1], pinFrame(t, u, 5))), u + 29, v - 30 - drop(4))
-    if (has(5)) { const beat = Math.floor(t * 1.5) % 2; for (const s of [-1, 1]) { const x = u + s * 27; art.oval(x, v - 47 - drop(5), 5, 4, s < 0 ? '#8a5a3c' : '#6d8fc0'); art.oval(x + s * 3, v - 51 - beat * (s > 0) - drop(5), 3, 3, s < 0 ? '#a87850' : '#8fb0dc'); art.rect(x + s * 6, v - 51 - beat * (s > 0) - drop(5), 2, 1, '#f2b23c') } }
+    if (has(1)) put(1, u, v - 63)
+    if (has(2) && !k || k) put(2, u, v - 44)
+    if (has(3)) put(3, u, v - 33)
+    if (has(4)) put(4, u + 29, v - 30)
+    if (has(5)) { const beat = Math.floor(t * 1.5) % 2; const fall = !k && n === 5 ? Math.max(0, 1 - ago * .9) * 34 : 0; for (const s of [-1, 1]) { const x = u + s * (27 + fall); art.oval(x, v - 47 - fall, 5, 4, s < 0 ? '#8a5a3c' : '#6d8fc0'); art.oval(x + s * 3, v - 51 - beat * (s > 0) - fall, 3, 3, s < 0 ? '#a87850' : '#8fb0dc'); art.rect(x + s * 6, v - 51 - beat * (s > 0) - fall, 2, 1, '#f2b23c') } }
     if (dark > .3 && k) lantern({ art, t, dark, wet }, u - 24, v - 38, 5, true)
   },
   stook({ c, t, row, art }, u, v) {
     const { n, ago } = drawn(row('mead_sheaf')), places = [[-13, 0], [13, 1], [0, 4], [-7, -6], [8, -6], [0, -9]]
+    const who = worker(row('mead_sheaf')), way = who?.face < 4 ? -1 : 1
     places.slice(0, n).map((q, i) => [...q, i]).sort((a, b) => a[1] - b[1]).forEach(([x, y, i]) => {
       const p = sprite('sheaf' + (x > 0 ? 1 : x < 0 ? -1 : 0), t, () => { const q = new Pix(40, 46, 20, 40); sheaf(q, 0, 0, 1, -Math.sign(x) * .45); return q.edge().shadow(1, 0, 8, 3) })
       if (!p) return
-      const s = i === n - 1 ? pop(ago) : 1
-      c.save(); c.translate(u + x, v + y); c.scale(2 - s, s); stamped(c, p, 0, 0); c.restore()
+      // In the arms of whoever ties it, loose at first; then it hops over to the others.
+      const last = i === n - 1 && who && ago < 1.6, k = last ? clamp((ago - TIED) / .3, 0, 1) : 1, loose = last ? 1 - clamp(ago / TIED, 0, 1) : 0
+      const s = i === n - 1 ? pop(last ? k < 1 ? 9 : ago - TIED - .3 : ago) : 1, x0 = last ? who.x + way * 16 : u + x, y0 = last ? who.y + 1 : v + y
+      c.save(); c.translate(x0 + (u + x - x0) * k, y0 + (v + y - y0) * k - Math.sin(k * Math.PI) * 12); c.scale((2 - s) * (1 + loose * .3), s); stamped(c, p, 0, 0); c.restore()
     })
     // The last one gets a ribbon that flies in the wind.
-    if (n > 5) for (let i = 0; i < 7; i++) art.rect(u + 2 + i * 4, v - 46 + Math.sin(t * 5 - i * .8) * (1 + i * .5), 4, 4, i % 2 ? '#f6efd9' : '#d2483f')
+    if (n > 5 && !(who && ago < TIED + .3)) for (let i = 0; i < 7; i++) art.rect(u + 2 + i * 4, v - 46 + Math.sin(t * 5 - i * .8) * (1 + i * .5), 4, 4, i % 2 ? '#f6efd9' : '#d2483f')
   },
   kitebench({ art, rest }, u, v) {
     const flying = rest.filter(r => r?.[5] === 'mead_kite').length
@@ -144,7 +165,9 @@ function pins({ c, t, row, look, people, objects, view, art, keep, wet = 0 }) {
     const wave = Math.max(0, 1 - Math.abs(ago - 1 - (n - 1 - i) * .16) * .9), close = nearest(people, x, y) < 44 ? 1 : 0
     const spin = spins[i] ??= { a: i }, dt = step(spin, t)
     spin.v = (spin.v ?? 2) + ((2 + wind(x, y, t, wet) * 9 + wave * 26 + close * 26) - (spin.v ?? 2)) * Math.min(1, dt * (close ? 9 : 1.6)); spin.a += spin.v * dt
-    const f = Math.floor(spin.a * 1.5) % 6, k = i === n - 1 && barrel ? clamp(ago / .8, 0, 1) : 1, from = barrel ? at(barrel[1], barrel[2]) : [x, y]
+    const f = Math.floor(spin.a * 1.5) % 6, last = i === n - 1 && barrel, who = last && worker(row('mead_pins')), k = last ? clamp((ago - TOSS) / .8, 0, 1) : 1
+    if (last && ago < .25) return // still in the barrel
+    const [hx, hy] = picking(ago), hand = who && [who.x + (who.face < 4 ? -1 : 1) * hx, who.y + hy + 26], from = hand || (barrel ? at(barrel[1], barrel[2]) : [x, y])
     const u = from[0] + (x - from[0]) * k, w = from[1] - 16 + (y - from[1] + 16) * k, lift = Math.sin(k * Math.PI) * 46
     if (ago < 6) keep?.([x - 14, y - 46, x + 14, y])  // everybody looks at the row now
     objects.push([k < 1 ? 1e5 : y, () => { if (k < 1) art.oval(u, w, 5, 2, '#1b2a2c33'); stamped(c, sprite('pin' + i % 4 + f, t, pinwheel(COLORS[i % 4], f)), u, w - lift) }])

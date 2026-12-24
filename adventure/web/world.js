@@ -813,7 +813,12 @@ export function drawView(c,s,me,w,h,t,cam) {
     // People on benches and swings are drawn on the seat (map_play.py).
     const up=mounts.lift(p,i)
     const chair=!indoor && !aboard && !p.ride && fresh[i] && detail.sit(bond.bondOf(s)?.eat?{[i]:bond.mealSeat(s,i)}:s.scene.rest,i,a,b,t)
+    const work=!chair && !indoor && !aboard && !p.ride && !p.moving && fresh[i] ? detail.busy(s.scene.play,i,a,b,t) : null
     if(chair) [a,b]=[chair.x,chair.y]
+    if(work) [a,b]=[work.x,work.y]
+    const free=!chair && !work && !aboard && !p.ride && fresh[i], step=p.moving?t*(p.sneak?6:10):null
+    const held=free && !indoor && !meadow.dozing(s,i,t) ? meadow.holds(art,c,s,i,pos,p.face,step,t) : null
+    if(held?.x) a=held.x
     // What is written over the picture keeps clear of both and of what they use (world/labels.js).
     // The hint for A floats above each head, gold for 1P and blue for 2P. In a merged view both
     // layers draw both hints, so none is cut at the seam.
@@ -822,15 +827,16 @@ export function drawView(c,s,me,w,h,t,cam) {
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : '', tag=co?.tags?.[i]
       const named=tag || (i!==me && !s.solo ? p.name : ''), size=named===tag?14:Math.min(90,String(named).length*7)
       labels.person(a,b,up+high,named?size:0).forEach(labels.keepFree)
+      if(work)labels.person(...work.to).forEach(labels.keepFree)  // where they are on the way to
       if(act && (i===me || !half && labels.sees(a,b)))hints[i]={text:act,x:a,y:b,up,tag:!!tag,color:tag==='2P'?'#9beaff':'#ffe58a'}
       const pick=(co && co!==couch ? co.focus?.[i] : i===me ? hooks.focus() : couch?.focus?.[i])?.pick, at=pick?.id?.play && pick.at
       if(hints[i] && pick)hints[i].id=pick.id
       if(R.room && Number.isInteger(pick?.id?.prop))rooms.about(R.room,pick.id.prop).forEach(labels.talkedAbout)
       if(at)labels.keepFree(detail.thingAt(look(region),at[0]*24+12,at[1]*24+21)?.free)
-      if(!chair && !aboard && !p.ride)behind.push([a,b,me+':'+i])
+      if(!chair && !aboard && !p.ride)behind.push([a,work?b+3:b,me+':'+i])
     }
-    objects.push([aboard?b+40:chair?chair.sort:p.ride?b+4:b,()=>{
-      const b=aboard?pos[i][1]-14:chair?chair.y:pos[i][1]
+    objects.push([aboard?b+40:chair?chair.sort:work?b+3:p.ride?b+4:b,()=>{
+      const b=aboard?pos[i][1]-14:chair?chair.y:work?work.y:pos[i][1]
       const tag=co?.tags?.[i]
       if (!aboard && !chair && !p.ride && (i===me || tag)) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
       if(aboard || p.ride){
@@ -839,7 +845,13 @@ export function drawView(c,s,me,w,h,t,cam) {
         const [start,,end]=rides[i], facing=end>start?6:2
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
-      }else if(chair) detail.seated(art,c,chair,(u,v,face)=>hero((['jump','stomp'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
+      }else if(chair) detail.seated(art,c,chair,(u,v,face,step=null,hands=null,low=null)=>hero((['jump','stomp'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,step,1,hands,low),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
+      else if(work) detail.working({art,c,t},work,(u,v,face,hands,low)=>hero(art.stowed(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1,hands,low))
+      else if(held) {
+        held.under?.(art)
+        hero(art.stowed(art.dressed(p.look,p.outfit,p.accessories)),a,b-meadow.lift(s,i,t),held.face??p.face,step,1,held.hands,held.low)
+        held.over?.(art)
+      }
       else if(meadow.dozing(s,i,t))meadow.doze(art,c,s,i,a,b,t,(u,v)=>hero(art.dressed(p.look,p.outfit,p.accessories),u,v,0,null,1))
       else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t)-meadow.lift(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)

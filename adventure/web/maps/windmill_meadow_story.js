@@ -8,6 +8,7 @@ import { FACE, keepFree, person as figure } from '../world/labels.js'
 import { drawEmote, EMOTES } from '../emotes.js'
 import { tr } from '../i18n.js'
 import { markedLook } from '../face_marks.js'
+import { carry, push, reach } from '../gestures.js'
 import { Pix, clamp } from './pix.js'
 import { LIE, UP, lie, pat, up } from './windmill_meadow_snorlax.js'
 import { bird, bread, captain, flute, tarp } from './windmill_meadow_small.js'
@@ -277,17 +278,26 @@ function person(art, c, objects, s, t, m, now) {
     }
     // In the rain the birds sit under his hat: tails and beaks stick out on both sides.
     if (doing === 'wet' && s.id === 'mead_maili') for (const d of [-1, 1]) put(c, BIRD(frac(t * .4 + d * .2) < .2 ? 'peck' : 'sit'), x + d * 10, y - 19, { sx: -d * .8, sy: .8 })
-    const wave = doing === 'scare' && frac(t * .4) < .3 ? Math.abs(Math.sin(t * 13)) * 3 : 0
-    art.hero(look, x, y - wave, s.moving ? s.face : doing === 'cut' ? 6 : doing === 'wind' ? 0 : s.face || 0, s.moving ? t * 8 : null, s.id === 'mead_maili' ? .82 : .97)
+    // Their own hands hold what they work with.
+    const busy = !s.moving, face = s.moving ? s.face : doing === 'cut' ? 6 : doing === 'wind' ? 0 : s.face || 0, turn = face % 4 ? face < 4 ? -1 : 1 : 0
+    const k = frac(t * .8), swing = -1.2 + ease(span(k, .1, .45)) * 2.2 - ease(span(k, .7, 1)) * 2.2, grip = [9 + Math.cos(swing) * 3, -9 + Math.sin(swing) * 4]
+    const shoo = busy && doing === 'scare' && frac(t * .4) < .3
+    const own = !busy ? null : doing === 'cut' ? [grip, [11, -5]] : doing === 'wind' ? [null, [9, -9]] : doing === 'pipe' ? turn ? [[turn * 9, -11], null] : [null, [9, -11]]
+      : shoo ? [turn < 0 ? [-9, -14 + Math.round(Math.cos(t * 13))] : null, turn < 0 ? null : [9, -14 + Math.round(Math.cos(t * 13))]] : doing === 'feed' ? reach(face, (turn || 1) * 11, -8 + Math.sin(t * 3) * 3).hands : null
+    if (busy && doing === 'wind') art.line(x + 9, y - 6, x + 9, y - 30, '#7d5238', 1.5)
+    art.hero(look, x, y - (shoo ? Math.abs(Math.sin(t * 13)) * 3 : 0), face, s.moving ? t * 8 : null, s.id === 'mead_maili' ? .82 : .97, own)
     if (doing === 'cut' && !s.moving) {
-      const k = frac(t * .8), a = -1.2 + ease(span(k, .1, .45)) * 2.2
-      c.strokeStyle = '#e8eef0'; c.lineWidth = 2; c.beginPath(); c.arc(x + 9, y - 8, 11, a - .9, a); c.stroke(); art.line(x + 6, y - 9, x + 9 + Math.cos(a) * 5, y - 8 + Math.sin(a) * 5, '#7d5238', 2)
+      // The sickle: a short handle out of the hand, and the blade in an arc.
+      const u = x + grip[0], v = y + grip[1], q = swing * .8
+      art.line(u, v, u + Math.cos(q) * 5, v + Math.sin(q) * 5, '#7d5238', 2.4)
+      c.strokeStyle = '#4d5a66'; c.lineWidth = 3.4; c.beginPath(); c.arc(u + Math.cos(q) * 5 + Math.cos(q - 1.57) * 7, v + Math.sin(q) * 5 + Math.sin(q - 1.57) * 7, 7, q - .4, q + 1.57); c.stroke()
+      c.strokeStyle = '#e8eef0'; c.lineWidth = 1.8; c.stroke()
       if (k > .3 && k < .7) for (let n = 0; n < 5; n++) art.rect(x + 16 + n * 4 + (k - .3) * 20, y - 8 - Math.sin((k - .3) * 7.8) * (9 + n * 3), 3, 1, '#edc75c')
     }
     if (doing === 'wind' && !s.moving) {
       // A ribbon on a twig: it points where the wind goes.
       const gust = now - (m?.gust ?? -99) < 4 ? 2.4 : 1
-      art.line(x + 8, y - 8, x + 9, y - 30, '#7d5238', 1.5); c.strokeStyle = '#e8604c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 9, y - 30)
+      c.strokeStyle = '#e8604c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 9, y - 30)
       for (let n = 1; n < 7; n++) c.lineTo(x + 9 + n * 3.2, y - 30 + Math.sin(t * 6 * gust - n * .9) * n * .55 * gust); c.stroke()
     }
     if (doing === 'pipe') { art.rect(x + 8, y - 12, 5, 4, '#f6efe0'); for (let n = 0; n < 2; n++) { const k = frac(t * .4 + n * .5); art.oval(x + 10 + Math.sin(k * 7) * 2, y - 14 - k * 12, 1.6, 2.4, `rgba(255,255,255,${.6 * (1 - k)})`) } }
@@ -322,7 +332,7 @@ export function draw(art, c, objects, trip, view, pos, t) {
     if (goes) trail(art, m.cart.way.map(q => q.map(px)), (now - m.cart.at) * m.cart.speed)
     if (near(x, y)) objects.push([y + 6, () => {
       const bob = goes ? Math.abs(Math.sin(now * 9)) * 1.2 : 0
-      if (goes) art.hero(markedLook(18), x - 36, y + 7, 6, t * 11, 1)
+      if (goes) art.hero(markedLook(18), x - 36, y + 7, 6, t * 11, 1, push(6, .2).hands)
       put(c, goes || !(dark || wet) ? WAGON() : COVER(), x + (goes ? 0 : 8), y + 8 - bob)
       if (goes) for (let k = 0; k < 4; k++) { const q = frac(now * 1.7 + k / 4); art.oval(x - 26 - q * 12, y - 12 - q * 10, 3 * (1 - q) + 1, 2.4 * (1 - q) + 1, '#fffdf4b0') }
       else if (dark) { art.rect(x + 4, y - 24, 13, 9, '#fffaf0'); art.rect(x + 6, y - 21, 9, 1, '#7a6a58'); art.rect(x + 6, y - 18, 6, 1, '#7a6a58') }
@@ -348,22 +358,65 @@ export function draw(art, c, objects, trip, view, pos, t) {
   }
   // The sparrows hop after it in a row while it dances home.
   if (o.follow) for (let k = 0; k < 4; k++) { const u = o.x - Math.sign(o.follow) * (52 + k * 17), v = o.y + 2 - Math.abs(Math.sin(now * 6.2 + k)) * 6; objects.push([o.y - 1, () => put(c, k ? BIRD('sit') : CAPTAIN('sit'), u, v, { sx: Math.sign(o.follow) })]) }
-  hands(art, c, objects, m, o, now, pos)
+  hands(c, objects, m, o, now, pos)
 }
 const flower = (art, x, y) => { art.line(x, y + 6, x, y, '#4f8f45', 1.5); art.oval(x, y - 2, 3.4, 3, '#e8607a'); art.oval(x - 1, y - 3, 1.4, 1.2, '#ffc2cf') }
-// Bread and flute in the hands of the two.
-function hands(art, c, objects, m, o, now, pos) {
-  const mv = m.move
-  if (!mv || mv.phase !== 'hands' && mv.phase !== 'show') return
-  const a = now - mv.at, lead = pos[mv.lead], mate = pos[1 - mv.lead], show = mv.phase === 'show'
-  if (mv.way === 'bread' && lead) {
-    const hand = [lead[0] + 11, lead[1] - 13]
-    let at = [mix(hand[0], LANE[0] - 84, mv.n / 5 * .8), hand[1] - Math.sin(now * 5) * 2]
-    if (show) { const k = ease(span(a, 1.6, 2.3)); if (a > 2.35) return; at = [mix(at[0], o.x - 4, k), mix(at[1], o.y - 78, k) - Math.sin(k * 3.14) * 30] }
-    objects.push([LANE[1] + 30, () => { put(c, LOAF(), at[0], at[1]); if (!show) for (let k = 0; k < 3; k++) { const q = frac(now * .8 + k / 3); c.strokeStyle = `rgba(255,248,220,${.8 * (1 - q)})`; c.lineWidth = 1.6; c.beginPath(); c.moveTo(at[0] + 6 + q * 22, at[1] - 9 - k * 2); c.quadraticCurveTo(at[0] + 11 + q * 22, at[1] - 13 - k * 2, at[0] + 16 + q * 22, at[1] - 9 - k * 2); c.stroke() } }])
+// The bread on its way from the hands into the big mouth.
+const EATEN = [1.6, 2.3], LOAF_AT = [15, -20]
+function hands(c, objects, m, o, now, pos) {
+  const mv = m.move, a = mv && now - mv.at, lead = mv && pos[mv.lead]
+  if (!lead || mv.way !== 'bread' || mv.phase !== 'show' || a < EATEN[0] || a > EATEN[1] + .05) return
+  const k = ease(span(a, ...EATEN)), x = mix(lead[0] + LOAF_AT[0], o.x - 4, k), y = mix(lead[1] + LOAF_AT[1], o.y - 78, k) - Math.sin(k * 3.14) * 30
+  objects.push([LANE[1] + 30, () => put(c, LOAF(), x, y)])
+}
+// What a trainer does with the hands: pushing, the bread, the flute, clapping. The answer is for
+// art.hero: { x, face, hands, low, under(art), over(art) }; x: where they are drawn meanwhile.
+// Their steps to the side are short and eased, so that hands touch what they work at and the one in
+// front does not hide them.
+const aside = [{ d: 0, t: 0 }, { d: 0, t: 0 }], CLOSE = 1280  // no nearer to its face than this
+const edge = y => y < 566 ? 1289 : 1296  // where the hands of a pushing one touch its cheek
+export function holds(art, c, s, i, pos, face, step, t) {
+  const m = s.scene.trip?.mead, g = aside[i], dt = clamp(t - g.t, 0, .1)
+  g.t = t
+  if (!m || m.crumbs === undefined || m.gone) { g.d = 0; return null }
+  const now = clock(m, t), mv = m.move, a = mv ? now - mv.at : 0, show = mv?.phase === 'show', p = pos[i], other = s.players[1 - i].region === s.players[i].region && pos[1 - i]
+  const pushing = typeof m.shove?.[i] === 'number', near = Math.hypot(p[0] - CLOSE, p[1] - LANE[1]) < 170
+  const acts = !!mv && near && (mv.phase === 'hands' || show) && (mv.lead === i || mv.both !== false), lead = acts && mv.lead === i
+  const close = other && Math.abs(other[0] - p[0]) < 18 && other[1] > p[1] && other[1] - p[1] < 36
+  let goal = 0
+  if (pushing) goal = clamp(edge(p[1]) - p[0], 0, 40)
+  else if (acts && !show && step === null) goal = clamp(Math.max(lead && mv.way === 'bread' ? mv.n * 4 : 0, close ? 18 - (p[0] - other[0]) : 0), 0, Math.max(0, CLOSE - p[0]))
+  g.d += clamp(goal - g.d, -110 * dt, 110 * dt)
+  const x = p[0] + g.d, y = p[1], out = { x }, d = face % 4 ? face < 4 ? -1 : 1 : step === null ? 1 : 0
+  if (pushing) return { ...out, face: 6, ...push(6, .25 + .25 * Math.sin(now * 9)) }
+  if (lead && mv.way === 'bread' && !(show && a > EATEN[1])) {
+    // Held out under its nose; when it opens its mouth, up and in with it.
+    if (step !== null && !d) return { ...out, ...carry(face), [face === 4 ? 'under' : 'over']() { put(c, LOAF(), x, y - 7) } }
+    const up = show ? ease(span(a, 1.2, 1.6)) : 0, h = mix(-7, LOAF_AT[1] + 2, up * (1 - span(a, 1.75, 2.1))), beat = show ? 0 : Math.sin(now * 5)
+    return { ...out, face: d > 0 ? 6 : 2, ...reach(d > 0 ? 6 : 2, d * 12, h, true), under() {
+      if (!show || a < EATEN[0]) put(c, LOAF(), x + d * LOAF_AT[0], y + mix(-9, LOAF_AT[1], up))
+      if (show || step !== null) return
+      c.lineWidth = 1.6
+      for (let k = 0; k < 3; k++) { const q = frac(now * .8 + k / 3), u = x + 20 + q * 20, v = y - 18 - k * 2 + beat; c.strokeStyle = `rgba(255,248,220,${.8 * (1 - q)})`; c.beginPath(); c.moveTo(u, v); c.quadraticCurveTo(u + 5, v - 4, u + 10, v); c.stroke() }
+    } }
   }
-  if (mv.way === 'flute' && lead && (!show || a < 9)) objects.push([lead[1] + 1, () => { put(c, PIPE(), lead[0] + 3, lead[1] - 13); if (show || a < 1.4) notes(c, lead[0] + 22, lead[1] - 14, now, 4, 78) }])
-  if (mate && mv.both !== false && (mv.way === 'flute' && (show ? a < 9 : a < 1))) objects.push([mate[1] + 1, () => { const k = Math.abs(Math.sin(now * 3.9)); for (const s of [-1, 1]) art.oval(mate[0] + 7 + s * k * 4, mate[1] - 11, 2.4, 2.4, '#ffd9b8'); if (k < .25) for (let n = 0; n < 5; n++) { const q = -2.6 + n * .5; art.line(mate[0] + 7 + Math.cos(q) * 5, mate[1] - 13 + Math.sin(q) * 5, mate[0] + 7 + Math.cos(q) * 9, mate[1] - 13 + Math.sin(q) * 9, '#fff4b8', 1.5) } }])
+  if (lead && mv.way === 'flute' && (!show || a < 9)) {
+    // At the mouth, with both hands; the fingers move while it sounds.
+    const q = d || 1, sounds = show || a < 1.4, f = sounds ? Math.round(Math.sin(now * 11)) : 0
+    return { ...out, face: q > 0 ? 6 : 2, hands: [[q * 9, -11], [q * 13, -11 - Math.max(0, f)]],
+      under() { const h = y - lift(s, i, t); put(c, PIPE(), x + 3 * q, h - 13, { sx: q }); if (sounds) notes(c, x + 22 * q, h - 14, now, 4, 78, q) } }
+  }
+  if (acts && !lead && step === null && (mv.way === 'flute' ? show ? a < 9 : a < 1.2 : !show)) {
+    const q = d || 1
+    // Fanning the smell over with one hand, or clapping to the tune with both.
+    if (mv.way === 'bread') return { ...out, face: q > 0 ? 6 : 2, hands: [[q * 12, -9 + Math.round(Math.sin(now * 8) * 4)], [q * 8, -7]] }
+    if (mv.way !== 'flute') return g.d ? out : null
+    const k = Math.abs(Math.sin(now * 3.9)), r = Math.round(k * 4)
+    return { ...out, face: q > 0 ? 6 : 2, hands: [[q * 11, -9 + r], [q * 11, -10 - r]], over() {
+      if (k < .25) for (let n = 0; n < 5; n++) { const w = -2.6 + n * .5, h = y - lift(s, i, t) - 14; art.line(x + q * 11 + Math.cos(w) * 5, h + Math.sin(w) * 5, x + q * 11 + Math.cos(w) * 9, h + Math.sin(w) * 9, '#fff4b8', 1.5) }
+    } }
+  }
+  return Math.abs(g.d) > .5 ? { ...out, hands: null } : null
 }
 
 // How far a hero is above the ground: on the belly, thrown back, or hopping to the tune.
@@ -414,7 +467,7 @@ export function wear(art, c, s, i, x, y, face, t) {
 // The ground shakes a little with every snore and more when it moves.
 export function shake(trip, x, y, t) {
   const m = trip?.mead
-  if (!m || m.crumbs === undefined || m.gone || matchMedia('(prefers-reduced-motion: reduce)').matches) return 0
+  if (!m || m.crumbs === undefined || m.gone || typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return 0
   const now = clock(m, t), o = pose(m, now), far = Math.hypot(o.x - x, o.y - y)
   if (far > 300) return 0
   const thump = (a, size) => a > 0 && a < .4 ? Math.sin(a * 48) * size * (1 - a / .4) : 0
