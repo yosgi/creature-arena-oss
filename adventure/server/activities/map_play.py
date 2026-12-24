@@ -235,7 +235,7 @@ class MapPlay:
             turns = self.play_hour(s)
             both = both and not turns
             self.play_pair[key] = both
-            turns = turns or s['turns']
+            turns = turns or self.sky in RAIN and s.get('turns_rain') or s['turns']
             return self.share(i, s['pair'] if both else turns[self.rung[key] % len(turns)])
         if do == 'feed':
             return self.share(i, '一把谷子撒下去，扑棱棱，都来了。' if not self.life.night(self.now)
