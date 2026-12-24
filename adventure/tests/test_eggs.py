@@ -13,6 +13,7 @@ from sample_egg import SAMPLE
 from stories import eggs
 from stories.eggs import Cast, Take
 from stories.registry import hooks
+from world.places import SPOTS
 from world.regions import REGION_IDS, Z, center
 
 MEADOW = Z('windmill_meadow')
@@ -391,6 +392,7 @@ class OnAPlace(EggCase):
         self.press()
         self.assertIsNone(spot())
         self.assertEqual('growlithe', self.view()['scene']['cast']['dog']['form'])
+        self.assertEqual(['farm_dog', SPOTS['farm_dog']['kind']], self.view()['scene']['cast']['dog']['place'])
         self.play()
         self.assertIsNotNone(spot())
 

@@ -1,4 +1,5 @@
 """How the browser draws easter eggs (web/world/eggs.js) and pages the journal page of them."""
+import dataclasses
 import json
 import re
 import subprocess
@@ -8,9 +9,18 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parents[1] / 'web'
 
 
-def node(script):
+# A canvas that takes every call and draws nothing.
+CANVAS = '''
+  const c=()=>new Proxy({},{get:(o,k)=>k in o?o[k]:k==='measureText'?s=>({width:s.length*5}):/Gradient$/.test(k)?()=>({addColorStop(){}}):()=>{},set:(o,k,v)=>(o[k]=v,true)})
+  const none=()=>{}, art={rect:none,oval:none,line:none,glow:none,sprite:none,hero:none,imgs:{}}
+  globalThis.ImageData=class{};document.createElement=()=>({getContext:c});'''
+
+
+def node(script, also=''):
     code = 'globalThis.document={documentElement:{lang:"zh"}};const E=await import(%s);%s' % (
-        json.dumps((WEB / 'world/eggs.js').as_uri()), script)
+        json.dumps((WEB / 'world/eggs.js').as_uri()),
+        ''.join('const %s=await import(%s);' % (name, json.dumps((WEB / path).as_uri()))
+                for name, path in (part.split('=') for part in also.split())) + script)
     out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, check=True)
     return json.loads(out.stdout)
 
@@ -60,6 +70,118 @@ class View(unittest.TestCase):
         page = (WEB / 'field/egg_page.js').read_text(encoding='utf-8')
         self.assertIsNone(re.search(r"tr\(", page))
         self.assertIn('.eggWall', (WEB / 'popup.js').read_text(encoding='utf-8'))
+
+    def test_a_state_nobody_can_draw_does_not_stop_the_map(self):
+        got = node(CANVAS + '''
+          const out=[]
+          for(const k of ['nope','constructor','toString','campfire']) out.push([M.single({art,c:c(),t:1},k,1,1),M.lampsAt(k,1,1).length])
+          const posted=[], worker={postMessage:m=>posted.push(m.prop)}
+          M.prepare({things:[]},worker)
+          M.single({art,c:c(),t:2},'nope',1,1);M.single({art,c:c(),t:2},'bench',1,1)
+          console.log(JSON.stringify([out,posted]))''', 'M=map_detail.js')
+        self.assertEqual([[[True, 0], [True, 0], [True, 0], [True, 1]], ['bench']], got)
+
+    def test_every_prop_and_picture_of_every_egg_can_be_drawn(self):
+        from sample_egg import SAMPLE
+        from stories import eggs
+        from stories import registry
+        kinds, drawn, pictures = node('console.log(JSON.stringify([P.KINDS,Object.keys(I.all("eggs")),Object.keys(I.all("eggPictures"))]))',
+                                      'P=map_props.js I=maps/index.js')
+        table = [SAMPLE, *(egg for episode in registry.EPISODES for egg in episode.eggs)]
+        for egg in table:
+            for name, take in egg.takes.items():
+                states = [*take.stays.items(), *(step[1:] for step in eggs.flat(take.steps+take.short) if step[0] == 'prop')]
+                for prop, state in states:
+                    with self.subTest(egg=egg.id, take=name, prop=prop):
+                        self.assertTrue(egg.id+'.'+prop in drawn or state in kinds, 'nothing draws '+str(state))
+                for kind, *_ in take.picture.things:
+                    self.assertIn(kind, kinds, egg.id+'.'+name)
+        known = {egg.id+'.'+part for egg in table for part in (*egg.props, *egg.takes)}
+        self.assertLessEqual({*drawn, *pictures}, known, 'drawings of no egg')
+
+    def test_a_person_of_a_place_keeps_its_size(self):
+        got = node('''
+          const b=n=>({width:n,height:n/2})
+          console.log(JSON.stringify([S.placeScale('farm_dog','story',b(30)),S.placeScale('farm_dog','story',b(10)),S.placeScale('x','clue',b(17)),S.placeScale('x','boss',b(50)),S.placeScale('x','clue',null)]))''', 'S=world/place_size.js')
+        self.assertEqual([1, 2, 2, 1, 1], got)
+        sizes = node(CANVAS + '''
+          const seen=[], a={...art,imgs:{dogIdle:{bounds:{width:20,height:20}}},sprite:(...q)=>seen.push(+q[5].toFixed(2))}
+          const cast={x:{at:[50,50],form:'dog',face:0,place:['farm_dog','story']},y:{at:[50,50],form:'dog',face:0}}
+          const s={scene:{trip:{eggs:{scene:{id:1,cast}}}}}, objects=[]
+          E.objects({art:a,c:c(),t:0,view:{x:0,y:0,w:300,h:300},ids:{dog:'dog'},objects},s);objects.forEach(o=>o[1]())
+          console.log(JSON.stringify(seen))''')
+        self.assertEqual([1.5, .95], sizes)
+
+    def test_sleep_lies_down_without_a_sheet_of_its_own(self):
+        low, usual = node('''
+          const run=pose=>{const k=[];const c={translate(){},rotate(){},scale:(x,y)=>k.push(y)};E.stand(c,{pose:pose&&[pose,pose+1,2],face:0},0,0,1);E.stand(c,{pose:pose&&[pose,pose+1,2],face:0},0,0,2);return k}
+          console.log(JSON.stringify([run('sleep').at(-1),run('nod').at(-1)??1]))''')
+        self.assertLess(low, .85)
+        self.assertGreater(usual, .89)
+
+    def test_a_person_sleeps_lying_down(self):
+        person, creature = node('''
+          const run=who=>{const k=[0];const c={translate(){},rotate:r=>k.push(r),scale(){}};const a={...who,pose:['sleep',who.look??who.form,9],face:0};E.stand(c,a,0,0,1);E.stand(c,a,0,0,3);return k.at(-1)}
+          console.log(JSON.stringify([run({look:18}),run({form:'growlithe'})]))''')
+        self.assertLess(person, -1.4)
+        self.assertEqual(0, creature)
+
+    def test_a_partner_grows_out_of_its_ball_and_shrinks_back(self):
+        got = node('''
+          let k=1;const c={translate(){},rotate(){},scale:x=>k=x}, at=(out,t)=>{k=1;E.stand(c,{key:'1dog',out,face:0},0,0,t);return +k.toFixed(2)}
+          console.log(JSON.stringify([at(1,1),at(1,2),at(-1,3),at(-1,4),at(0,5)]))''')
+        self.assertEqual([.05, 1, 1, .05, 1], got)
+
+    def test_the_next_flight_starts_from_the_ground(self):
+        got = node('''
+          const y=[];const c={translate:(a,b)=>y.push(b),rotate(){},scale(){}}
+          const at=(up,t)=>{E.stand(c,{form:'a',up,face:0},0,0,t);return y.at(-2)}
+          at(1,1);const high=at(1,2);at(0,3);console.log(JSON.stringify([high,at(1,4)]))''')
+        self.assertLess(got[0], got[1]-3)
+
+    def test_a_bubble_at_the_top_edge_goes_below_the_speaker(self):
+        text = 'The wind blew it out again, and the wood is wet. Somebody with a warm tail would be a real help.'
+        got = node(CANVAS + '''
+          const view={x:0,y:0,w:300,h:260}
+          const [l,top,below]=B.placeBubble(150,40,200,70,0,view,75), usual=B.placeBubble(150,140,200,70,0,view,175)
+          const boxes=[], g=c(); g.roundRect=(x,y,w,h)=>boxes.push([y,y+h])
+          B.bubble(g,150,40,%s,0,view,12.5,1,'#fff',75)
+          console.log(JSON.stringify([top,!!below,usual,boxes.every(([a])=>a>75)]))''' % json.dumps(text), 'B=world/bond.js')
+        self.assertGreater(got[0], 75)
+        self.assertEqual([True, [50, 64], True], got[1:])
+
+    def test_an_invitation_of_the_friend_keeps_the_small_key(self):
+        got = node('''
+          const ball=['a','pichu',false], chip=(r,o)=>{A.ballChip(r,{ball,...o});return r.chip}
+          console.log(JSON.stringify([chip({chip:null},{}),chip({chip:'duel'},{}),chip({chip:'throw'},{}),chip({chip:'challenge'},{}),
+            chip({chip:'mate'},{}),chip({chip:null},{quiet:true}),chip({chip:'duel'},{ball:null})]))''', 'A=actions.js')
+        self.assertEqual(['ball', 'ball', 'throw', 'challenge', 'mate', None, 'duel'], got)
+
+
+class Sheets(unittest.TestCase):
+    def test_sleeping_sheets_are_sent_for_those_who_sleep(self):
+        from sample_egg import SAMPLE
+        from stories import eggs
+        steps = (eggs.together(eggs.pose('dog', 'sleep', 2), eggs.pose('partner', 'sleep', 2)),)
+        sleepy = dataclasses.replace(SAMPLE, takes={**SAMPLE.takes, 'big': dataclasses.replace(SAMPLE.takes['big'], steps=steps)})
+        self.assertEqual({'charizard', 'growlithe', 'arcanine'}, eggs.sleepers([sleepy]))
+        self.assertEqual(set(), eggs.sleepers([SAMPLE]))
+        for who in ('mate', 'keeper'):
+            bad = dataclasses.replace(SAMPLE.takes['big'], steps=(eggs.pose(who, 'sleep'),))
+            with self.assertRaises(ValueError):
+                eggs.check(dataclasses.replace(SAMPLE, takes={**SAMPLE.takes, 'big': bad}))
+
+    def test_the_english_name_of_the_page_fits_its_tab_on_a_phone(self):
+        words = (WEB.parent / 'i18n/en/interface.po').read_text(encoding='utf-8')
+        name = re.search(r'msgid "路上的事"\nmsgstr "(.*)"', words)[1]
+        self.assertLessEqual(len(name), len('Friends'))
+
+
+class Release(unittest.TestCase):
+    def test_a_release_runs_the_tests_of_the_eggs(self):
+        script = (WEB.parents[1] / 'tools/cloudflare/build.sh').read_text(encoding='utf-8')
+        for path in Path(__file__).parent.glob('test_egg*.py'):
+            self.assertRegex(script, r'\b%s\b' % path.stem)
 
 
 if __name__ == '__main__':

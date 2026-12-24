@@ -6,9 +6,9 @@ wiggle; when nobody suits, a local says something to themselves. Mixed into Eggs
 from math import dist
 
 from stories import eggs
+from stories.egg_cast import CLOSE
 from world.regions import TILE, center
 
-CLOSE = 10*TILE  # how near the friend must be for their partner to count
 HEAR = 5*TILE  # how near the murmur of a local is heard
 MURMUR = (5, 45)  # seconds it stays, and before it comes back
 
@@ -35,7 +35,7 @@ class EggHints:
     def egg_again(self, egg, take):
         return self.egg_seen(egg.id, take) and (
             egg.again == 'always'
-            or egg.again == 'day' and self.egg_days.get(egg.id) != self.life.day(self.now))
+            or egg.again == 'day' and self.egg_days.get(egg.id) != self.egg_morning())
 
     def egg_open(self, egg):
         return not egg.when or bool(egg.when(self))
@@ -76,7 +76,7 @@ class EggHints:
                 for seat in self.egg_seats(egg, i)]
         for suits in (self.egg_new, self.egg_again):
             for seat, take in rows:
-                if take and suits(egg, take):
+                if take and suits(egg, take) and self.egg_cast(egg, i, seat):
                     return seat, take
         return None
 
@@ -99,18 +99,19 @@ class EggHints:
                 continue
             for egg in here:
                 take = self.egg_fits(egg, i, self.players[i]['slot'])
-                if take and self.egg_new(egg, take) and (egg.both or not (self.solo and i)):
+                if (take and self.egg_new(egg, take) and (egg.both or not (self.solo and i))
+                    and self.egg_cast(egg, i)):
                     self.egg_hint[i] = egg
                     break
         for i in (0,) if self.solo else (0, 1):
             for egg in sorted(near, key=lambda e: self.egg_far(e, i)):
                 if self.egg_far(egg, i) > egg.hint*TILE or not self.egg_free(i):
                     break
-                if self.egg_hint[i] or egg.both and self.egg_hint[1-i] is egg:
+                if self.egg_hint[i] or self.egg_hint[1-i] is egg and 1-i in self.egg_seats(egg, i):
                     continue
                 slot = next((n for n in self.party[i][1:]
                              if (take := self.egg_fits(egg, i, n)) and self.egg_new(egg, take)), None)
-                if slot is not None:
+                if slot is not None and self.egg_cast(egg, i):
                     self.egg_ball[i] = (egg, slot)
                     break
         self.egg_listen(near)
@@ -121,9 +122,13 @@ class EggHints:
         return dist(p['pos'], center(*egg.at)) if p['region'] == egg.z else float('inf')
 
     def egg_listen(self, near):
-        """A local says something to themselves when nobody in either party suits."""
+        """A local says something to themselves when nobody gets another hint: no partner suits in
+        the party of a trainer who is here. The companion of somebody who plays alone never
+        changes partners."""
         def nobody(egg):
-            return not any(self.egg_fits(egg, i, n) for i in (0, 1) for n in self.party[i])
+            return not any(self.egg_fits(egg, i, n) for i in (0, 1)
+                           if self.egg_far(egg, i) <= max(egg.hint*TILE, HEAR) and not self.offline[i]
+                           for n in (self.party[i] if not (self.solo and i) else self.party[i][:1] if egg.both else []))
         if self.egg_murmur and self.now < self.egg_murmur[1] and nobody(self.egg_murmur[0]):
             return
         self.egg_murmur = None
@@ -133,7 +138,8 @@ class EggHints:
                 continue
             at = center(*egg.local_at)
             if (any(p['region'] == egg.z and dist(p['pos'], at) <= HEAR and self.egg_free(i)
-                    and not (self.solo and i) for i, p in enumerate(self.players))
+                    and not (self.solo and i) and self.egg_cast(egg, i)
+                    for i, p in enumerate(self.players))
                 and nobody(egg)):
                 self.egg_murmured[egg.id] = self.now
                 self.egg_murmur = (egg, self.now+MURMUR[0])

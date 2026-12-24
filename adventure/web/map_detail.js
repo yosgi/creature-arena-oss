@@ -4,7 +4,7 @@
 // where and how a seated person is drawn (positions come from map_play.py). Reactions depend only
 // on time and positions, so all cameras in a frame agree, and asking twice for the same instant
 // does not advance anything twice.
-import { propSprite, shades, TULIP, CHIMES } from './map_props.js'
+import { KINDS, propSprite, shades, TULIP, CHIMES } from './map_props.js'
 import { drawEmote, EMOTES } from './emotes.js'
 import { HOUSES, MAPS, all } from './maps/index.js'
 
@@ -14,7 +14,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), near = (list, u, v) => {
 const css = (hex, v) => { const [r, g, b] = shades(hex)[v]; return `rgb(${r},${g},${b})` }
 
 // ---- Sprite cache ----
-const pics = new Map()
+const pics = new Map(), known = new Set(KINDS)
 let spent = 0, stamp = -1, baker = null
 const asked = new Set()
 function keep(key, p) {
@@ -229,8 +229,10 @@ export function things(E) {
   if (bits.length) objects.push([1e6, () => { for (const b of bits) { const k = (t - b.t) / b.life; art.rect(b.u + b.a * k, b.v + b.b * k - Math.sin(Math.min(1, k * 1.1) * Math.PI) * b.h * .6 - 2, 3, 2, b.c) } }])
 }
 // One prop by itself, for things that come and go (world/eggs.js) and for pictures. False while its
-// sprite is still being baked. An unknown kind draws nothing.
+// sprite is still being baked. An unknown kind, for instance from a save of another version, draws
+// nothing.
 export function single(E, kind, u, v, shape = 0) {
+  if (!known.has(kind)) return true
   if (stamp !== E.t) spent = 0
   const p = pic(kind, shape)
   if (!p) return false
@@ -238,7 +240,7 @@ export function single(E, kind, u, v, shape = 0) {
   LIVE[kind]?.({ row: () => null, people: [[u, v]], rest: [], dark: 0, ...E }, u, v, {}, shape)
   return true
 }
-export const lampsAt = (kind, u, v) => lampsOf(kind, u, v)
+export const lampsAt = (kind, u, v) => (known.has(kind) ? lampsOf(kind, u, v) : [])
 // Round stones along the edge of a pool, larger at corners to hide the grid. Baked once per pool.
 const STONES = [['#55504a', '#8e877b', '#c6bead'], ['#38335a', '#6a6290', '#b1a9d6'], ['#94683c', '#cba063', '#f8e2b0']]
 function rimOf(rows, [, x0, y0, x1, y1, v = 0]) {
