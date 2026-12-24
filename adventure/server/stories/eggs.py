@@ -9,6 +9,7 @@ from dataclasses import dataclass, field as default
 from typing import Callable, Optional
 
 from creatures.field_data import CATALOG, FORMS, LINES, ROOT
+from stories import egg_names
 from world.places import SPOTS
 from world.regions import MAPS, Z
 
@@ -16,6 +17,8 @@ FACES = {'south': 0, 'west': 2, 'north': 4, 'east': 6}
 POSES = ('hop', 'nod', 'shake', 'lean', 'sit', 'sleep', 'spin', 'puff')
 EMOTES = {'heart': 1, 'question': 2, 'alert': 3, 'sleep': 4, 'note': 5}  # codes of web/emotes.js
 AGAIN = ('', 'day', 'always')
+SKIES = ('day', 'dusk', 'night')  # of a picture, as in web/field/egg_page.js
+GROUNDS = ('', 'sand', 'grass', 'wood', 'stone', 'snow', 'dirt', 'water')
 PARTNER, MATE = 'partner', 'mate'  # the partner the scene is about, and the other leading one
 TRAINERS = {'A': 0, 'B': 1}
 
@@ -206,12 +209,24 @@ def check(egg):
     rows = MAPS[egg.z]['rows']
     for at in (egg.at, egg.local_at, *egg.props.values()):
         need(not at or 0 <= at[0] < len(rows[0]) and 0 <= at[1] < len(rows), 'outside the map', at)
-    for person in egg.cast.values():
+    need(not egg.place or egg_names.place(egg.place, egg.z), 'no such place in', egg.zone+':', egg.place)
+    for name, person in egg.cast.items():
         need(person.spot or person.at, 'somebody of the cast has no place')
         need(person.spot or person.form in FORMS or person.look is not None, 'and no look')
+        need(not person.spot or egg_names.place(person.spot, egg.z), name, 'no such place in', egg.zone+':', person.spot)
+        need(not person.form or person.form in FORMS, name, 'unknown form', person.form)
+        need(person.look is None or person.look in range(egg_names.looks()), name, 'unknown look', person.look)
+        need(not person.outfit or person.outfit in egg_names.outfits(), name, 'unknown outfit', person.outfit)
+        need(person.face in FACES, name, 'unknown face', person.face)
+    def drawable(prop, state):
+        return not state or egg_names.drawn(egg.id, prop) or egg_names.pictured(state)
     for name, take in egg.takes.items():
         need(not set(take.stays)-set(egg.props), name, 'leaves an unknown prop')
         need(take.until in ('', 'day'), name, 'until')
+        for thing, state in take.stays.items():
+            need(drawable(thing, state), name, 'nobody draws', thing, 'as', state)
+        for item, count in take.gift:
+            need(egg_names.gift(item, count), name, 'unknown gift', item, count)
         for step in flat(take.steps+take.short):
             kind, *args = step
             if kind in ('go', 'pose', 'hide', 'show', 'face', 'emote', 'line'):
@@ -226,8 +241,15 @@ def check(egg):
             need(kind != 'emote' or args[1] in EMOTES, name, step)
             need(kind != 'face' or args[1] in FACES or args[1] in names | set(TRAINERS), name, step)
             need(kind != 'prop' or args[0] in egg.props, name, step)
-        for who, *_ in take.picture.cast:
+            need(kind != 'prop' or drawable(*args), name, 'nobody draws', step)
+        shown = take.picture
+        need(shown.sky in SKIES and shown.ground in GROUNDS, name, 'unknown sky or ground', shown.sky, shown.ground)
+        for kind, *_ in shown.things:
+            need(egg_names.pictured(kind), name, 'nobody draws in the picture', kind)
+        for who, *_, to in shown.cast:
             need(who in egg.cast, name, 'unknown in the picture', who)
+            need(to in FACES, name, 'unknown face in the picture', to)
+        need(not shown.partner or shown.partner[2] in FACES, name, 'unknown face in the picture', shown.partner)
 
 
 def install(eggs):

@@ -11,7 +11,7 @@ from rooms import saves
 from rooms.room import Room
 from sample_egg import SAMPLE
 from stories import eggs
-from stories.eggs import Cast, Take
+from stories.eggs import Cast, Picture, Take
 from stories.registry import hooks
 from world.places import SPOTS
 from world.regions import REGION_IDS, Z, center
@@ -416,6 +416,30 @@ class Records(unittest.TestCase):
                        dict(who={'pichu': 'a'}, takes={'a': Take((eggs.go('ghost', 1, 1),), '')})):
             with self.subTest(change), self.assertRaises(ValueError):
                 eggs.check(dataclasses.replace(SAMPLE, **change))
+
+    def test_unknown_names_are_found_at_the_start(self):
+        def take(**change):
+            return dict(takes={**SAMPLE.takes, 'big': dataclasses.replace(SAMPLE.takes['big'], **change)})
+        def cast(**change):
+            return dict(cast={**SAMPLE.cast, 'keeper': dataclasses.replace(SAMPLE.cast['keeper'], **change)})
+        for change, word in (
+                (take(gift=(('nonsense', 1),)), 'gift'), (take(gift=(('bread', 0),)), 'gift'),
+                (cast(spot='nowhere'), 'nowhere'), (cast(spot='farm_dog'), 'farm_dog'),  # on the ranch
+                (dict(place='nowhere'), 'nowhere'), (cast(look=99), 'look'), (cast(look=-1), 'look'),
+                (cast(outfit='nonsense'), 'outfit'), (cast(form='nobody'), 'form'), (cast(face='up'), 'face'),
+                (take(picture=Picture(sky='noon')), 'sky'), (take(picture=Picture(ground='lava')), 'ground'),
+                (take(picture=Picture(things=(('nonsense', 1, 1),))), 'nonsense'),
+                (take(picture=Picture(cast=(('keeper', 1, 1, 'up'),))), 'face'),
+                (take(stays={'fire': 'lit'}), 'lit'), (take(steps=(eggs.prop('fire', 'lit'),)), 'lit'),
+                (take(short=(eggs.together(eggs.prop('fire', 'lit')),)), 'lit')):
+            with self.subTest(change), self.assertRaisesRegex(ValueError, word):
+                eggs.check(dataclasses.replace(SAMPLE, **change))
+
+    def test_what_comes_and_goes_is_allowed(self):
+        guest = Cast(spot='lake_dragon')  # only there for a while, so it is not in SPOTS
+        eggs.check(dataclasses.replace(SAMPLE, zone='starfall_lake', cast={'guest': guest, **SAMPLE.cast}))
+        gone = dataclasses.replace(SAMPLE.takes['big'], steps=(eggs.prop('fire', ''),), gift=(('coins', 30),))
+        eggs.check(dataclasses.replace(SAMPLE, takes={**SAMPLE.takes, 'big': gone}))
 
     def test_groups(self):
         self.assertEqual({'charmander': 'a', 'charmeleon': 'b', 'charizard': 'b'}, eggs.family('charmander', 'a', 'b'))

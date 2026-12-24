@@ -99,6 +99,99 @@ class AloneHints(EggCase):
             self.assertIn('murmur', self.view())
 
 
+class Mistakes(EggCase):
+    """A mistake in the code of one egg must not cost the players their room."""
+
+    def broken(self, **change):
+        take = dataclasses.replace(SAMPLE.takes['small'], **change)
+        self.enterContext(mock.patch.dict(eggs.TABLE, {SAMPLE.id: dataclasses.replace(
+            SAMPLE, takes={**SAMPLE.takes, 'small': take})}))
+        self.give('charmander')
+
+    def fails(self):
+        with self.assertLogs(level='ERROR') as log:
+            self.press()
+            self.calm(self.f, 2)
+        self.assertIn('sample_fire', log.output[0])
+        self.assertEqual(1, len(log.output), 'it does not start again and again')
+        self.assertIsNone(self.f.egg_scene)
+        for seat in (0, 1):
+            self.assertNotIn('scene', self.view(seat))
+
+    def oops(self, *_):
+        raise KeyError('oops')
+
+    def test_a_step_that_fails_ends_the_scene_and_nothing_else(self):
+        self.broken(steps=(eggs.wait(.2), eggs.run(self.oops)))
+        self.fails()
+        self.assertFalse(self.f.egg_seen('sample_fire'))
+        self.assertIsNone(self.f.point_of(0))
+        self.f.act(0, 'move', [1, 0])
+        self.calm(self.f, .5)
+
+    def test_what_already_counted_is_saved(self):
+        self.broken(done=self.oops)
+        self.f.want_save = False
+        with self.assertLogs(level='ERROR'):
+            self.press()
+            self.play()
+        self.assertTrue(self.f.egg_seen('sample_fire'))
+        self.assertTrue(self.f.want_save)
+
+    def test_the_first_step_and_the_picture_may_fail_too(self):
+        self.broken(steps=(eggs.run(self.oops),))
+        self.fails()
+        self.broken(steps=(eggs.wait(9),))
+        self.press()
+        self.f.egg_scene['cast']['keeper']['pos'] = None
+        with self.assertLogs(level='ERROR'):
+            self.assertNotIn('scene', self.view())
+        self.assertIsNone(self.f.egg_scene)
+
+
+class ManyEggs(EggCase):
+    def test_a_view_does_not_place_the_cast_of_every_egg(self):
+        many = {'many%d' % n: dataclasses.replace(SAMPLE, id='many%d' % n) for n in range(26)}
+        with mock.patch.dict(eggs.TABLE, many, clear=True):
+            self.give('charmander')
+            with mock.patch.object(self.f, 'walls', wraps=self.f.walls) as walls:
+                self.assertEqual(26, len(self.view()['here']))
+                self.f.egg_look_around()
+            self.assertLess(walls.call_count, 5)
+
+    def test_a_partner_looks_for_room_with_one_set_of_walls(self):
+        with mock.patch.object(self.f, 'walls', wraps=self.f.walls) as walls:
+            self.f.egg_follower(0, 0)
+        self.assertEqual(1, walls.call_count)
+
+    def test_who_is_there_agrees_with_the_cast(self):
+        def same(**change):
+            egg, f = dataclasses.replace(SAMPLE, **change), self.f
+            self.assertEqual([bool(f.egg_cast(egg, 0, seat)) for seat in (0, 1)], [f.egg_here(egg, 0, seat) for seat in (0, 1)])
+            return f.egg_here(egg, 0, 0)
+        self.assertTrue(same())
+        self.assertTrue(same(cast={'x': Cast(spot='road')}))  # Snorlax is still asleep there
+        self.assertFalse(same(cast={'x': Cast(spot='farm_dog')}))
+        self.assertFalse(same(cast={'x': Cast(spot='farm_dog', form='pichu')}))
+        self.assertTrue(same(cast={'x': Cast(spot='farm_dog', look=3, at=(30, 25))}))
+        n = self.give('arcanine', seat=1, lead=False, bond='sample_dog')
+        self.assertTrue(same())
+        self.f.players[1]['pos'] = center(X+14, Y)
+        self.assertFalse(same())
+        self.f.players[1]['pos'] = center(X+1, Y)
+        self.f.manage(1, ['lead', n])
+        self.assertTrue(same())
+
+    def test_one_place_is_the_same_as_among_all(self):
+        for zone in ('ranch', 'windmill_meadow', 'starfall_lake'):
+            rows = self.f.locations(Z(zone))
+            self.assertTrue(rows)
+            for row in rows:
+                self.assertEqual(row, self.f.location(row['id'], Z(zone)))
+        self.assertIsNone(self.f.location('farm_dog', MEADOW))
+        self.assertIsNone(self.f.location('nowhere', MEADOW))
+
+
 class Travelling(EggCase):
     """The old Growlithe of the scene is a partner of the story and has joined the team."""
 
@@ -173,7 +266,7 @@ class Travelling(EggCase):
 
 
 class Missing(EggCase):
-    egg = dataclasses.replace(SAMPLE, cast={**SAMPLE.cast, 'dog': Cast(spot='nobody_there')})
+    egg = dataclasses.replace(SAMPLE, cast={**SAMPLE.cast, 'dog': Cast(spot='lake_dragon')})  # never on the meadow
 
     def test_nothing_begins_while_somebody_of_the_scene_is_not_there(self):
         self.give('charmander')
@@ -184,8 +277,9 @@ class Missing(EggCase):
 
     def test_a_place_without_a_body_is_nobody(self):
         thing = dataclasses.replace(SAMPLE, cast={**SAMPLE.cast, 'dog': Cast(spot='farm_board')})
-        with mock.patch.object(self.f, 'locations', lambda z: [dict(SPOTS['farm_board'], trainer=None, form='')]):
+        with mock.patch.object(self.f, 'location', lambda key, z: dict(SPOTS['farm_board'], trainer=None, form='')):
             self.assertIsNone(self.f.egg_cast(thing, 0))
+            self.assertFalse(self.f.egg_here(thing, 0, 0))
 
 
 class Later(EggCase):

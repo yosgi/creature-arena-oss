@@ -99,6 +99,20 @@ class View(unittest.TestCase):
         known = {egg.id+'.'+part for egg in table for part in (*egg.props, *egg.takes)}
         self.assertLessEqual({*drawn, *pictures}, known, 'drawings of no egg')
 
+    def test_the_server_knows_the_names_the_browser_can_draw(self):
+        from stories import egg_names, eggs
+        kinds, drawn, people, outfits = node(CANVAS + '''
+          console.log(JSON.stringify([P.KINDS,Object.keys(I.all("eggs")),T.PEOPLE.length,Object.keys(T.OUTFIT_LOOKS)]))''',
+                                             'P=map_props.js I=maps/index.js T=trainer_art.js')
+        self.assertEqual([], [kind for kind in kinds if not egg_names.pictured(kind)])
+        self.assertEqual([], [key for key in drawn if not egg_names.drawn(*key.split('.'))])
+        self.assertEqual((people, set(outfits)), (egg_names.looks(), egg_names.outfits()))
+        for word in 'lit cold raw done open out wet broken constructor nonsense'.split():
+            self.assertEqual(word in kinds, egg_names.pictured(word), word)
+        page = (WEB / 'field/egg_page.js').read_text(encoding='utf-8')
+        table = lambda name: set(re.findall(r'(\w+): \[', re.search(r'const %s = \{(.*?)^\}' % name, page, re.S | re.M)[1]))
+        self.assertEqual((table('SKY'), table('GROUND')), (set(eggs.SKIES), {*eggs.GROUNDS}-{''}))
+
     def test_a_person_of_a_place_keeps_its_size(self):
         got = node('''
           const b=n=>({width:n,height:n/2})
