@@ -243,6 +243,16 @@ export function speakerAt({ who, spot, seat }, { scene, seen, forms = {}, escort
   return s.flee ? drawn[0] ? [drawn[0].x, drawn[0].top] : null : near(s, drawn, 72)
 }
 
+// The way somebody at (x, y) looks while a line is on screen: to whoever speaks, or to the thing the
+// story tells about. Null: as they stand. spot: its middle in pixels; players: where both stand.
+export function lookAt(talk, i, [x, y], players, spot) {
+  const said = talk.who && lastAt.get(talk.who), mate = !talk.who && talk.seat === 1 - i && players[1 - i]
+  const to = mate || (said && !Number.isNaN(said[0]) ? [said[0], said[1] + 32] : spot)
+  if (!to) return null
+  const dx = to[0] - x, dy = to[1] - y, far = Math.hypot(dx, dy)
+  return far < 5 || far > 170 ? null : (Math.round(Math.atan2(-dx, dy) * 4 / Math.PI) + 8) % 8
+}
+
 // A small mark above whoever speaks, only one when both players listen to the same person.
 export function speakerMarks(art, t, talks, cast) {
   const done = new Set()

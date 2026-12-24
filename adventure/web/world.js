@@ -10,7 +10,7 @@
 import { tr } from './i18n.js'
 import * as life from './life.js'
 import * as north from './north.js'
-import { camera as ranchCamera, herder as ranchHerder, lights as ranchLights } from './ranch_people.js'
+import { beside, camera as ranchCamera, herder as ranchHerder, lights as ranchLights } from './ranch_people.js'
 import { drawEmote } from './emotes.js'
 import * as actions from './actions.js'
 import { roadworks } from './roadworks.js'
@@ -21,7 +21,7 @@ import * as school from './school.js'
 import * as bay from './bay.js'
 import * as mounts from './mounts.js'
 import * as valley from './valley.js'
-import { watchCast, speakerMarks } from './talk.js'
+import { watchCast, speakerMarks, lookAt } from './talk.js'
 import * as gyms from './gyms.js'
 import * as bond from './world/bond.js'
 import * as egg from './world/eggs.js'
@@ -50,7 +50,7 @@ import {
 import { prop } from './world/props.js'
 import { coverOf } from './world/covers.js'
 import { side, chunkStep, bakery, askChunk, prefetch, wakeBakery } from './world/terrain_chunks.js'
-import { show, warm, roomAhead, waits, paintSoon } from './world/region_picture.js'
+import { show, warm, roomAhead, waits, paintSoon, settling, settled } from './world/region_picture.js'
 import { layersOf, groundShadows } from './world/light_layers.js'
 import { lampsOutside } from './world/lamplight.js'
 import { moodAt, blank } from './daylight.js'
@@ -249,13 +249,21 @@ export function frame(t,list) {
   for(const R of used) {
     R.seen=frameNo
     regions.delete(R.z); regions.set(R.z,R)
-    if(waits(R)) paintSoon(R,list.find(({s,me})=>regions.get(s.players[me].region)===R).s)
+    const who=list.find(({s,me})=>regions.get(s.players[me].region)===R)
+    if(waits(R)) paintSoon(R,who.s)
     if(waits(R)) continue
     if(!R.shown) {
-      show(R)
+      show(R,who.s.players[who.me].pos)
       if(R.late) arriveNow(R)
     }
     warm(R)
+  }
+  // Nobody sees an outdoor place before the houses around them are painted: the fade starts then.
+  for(const {s,me} of list) {
+    const R=regions.get(s.players[me].region), one=arrivals.has(me)
+    if(!used.has(R) || !R.shown || !settling(R,me,s.players[me].pos,one?arrivals.get(me):arrivalAt,t)) continue
+    if(one) arrivals.set(me,t); else arrivalAt=t
+    settled(me,t)
   }
   trim()
   dt=Math.min(.1,Math.max(0,t-(lastTime || t)))
@@ -748,6 +756,12 @@ export function drawView(c,s,me,w,h,t,cam) {
     const work=!chair && !indoor && !aboard && !p.ride && !p.moving && fresh[i] ? detail.busy(s.scene.play,i,a,b,t) : null
     if(chair) [a,b]=[chair.x,chair.y]
     if(work) [a,b]=[work.x,work.y]
+    const free=!chair && !work && !aboard && !p.ride && fresh[i], about=s.scene.conversation?.id||talks[0]?.spot||''
+    const aside=free && !indoor ? beside(s.scene.trip,about,i,pos,p.region,t) : null
+    if(aside) [a,b]=aside
+    // Whoever stands in a conversation looks at the one who speaks.
+    const line=free && !aside && !p.moving && p.region===region ? talks[i]||talks[0] : null, subject=line && s.scene.trip?.spots?.find(o=>o.id===about)
+    const face=aside ? aside[3] : line ? lookAt(line,i,[a,b],pos.map((q,k)=>s.players[k].region===region?q:null),subject&&[subject.x*24+12,subject.y*24+12]) ?? p.face : p.face
     // What is written over the picture keeps clear of both and of what they use (world/labels.js).
     // The hint for A floats above each head, gold for 1P and blue for 2P. In a merged view both
     // layers draw both hints, so none is cut at the seam.
@@ -755,6 +769,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : '', tag=co?.tags?.[i]
       const named=tag || (i!==me && !s.solo ? p.name : ''), size=named===tag?14:Math.min(90,String(named).length*7)
       labels.person(a,b,up,named?size:0).forEach(labels.keepFree)
+      if(work)labels.person(...work.to).forEach(labels.keepFree)  // where they are on the way to
       if(act && (i===me || !half && labels.sees(a,b)))hints[i]={text:act,x:a,y:b,up,tag:!!tag,color:tag==='2P'?'#9beaff':'#ffe58a'}
       const pick=(co && co!==couch ? co.focus?.[i] : i===me ? hooks.focus() : couch?.focus?.[i])?.pick, at=pick?.id?.play && pick.at
       if(hints[i] && pick)hints[i].id=pick.id
@@ -763,7 +778,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       if(!chair && !aboard && !p.ride)behind.push([a,work?b+3:b,me+':'+i])
     }
     objects.push([aboard?b+40:chair?chair.sort:work?b+3:p.ride?b+4:b,()=>{
-      const b=aboard?pos[i][1]-14:chair?chair.y:work?work.y:pos[i][1]
+      const b=aboard?pos[i][1]-14:chair?chair.y:work?work.y:aside?aside[1]:pos[i][1]
       const tag=co?.tags?.[i]
       if (!aboard && !chair && !p.ride && (i===me || tag)) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
       if(aboard || p.ride){
@@ -773,8 +788,8 @@ export function drawView(c,s,me,w,h,t,cam) {
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
       }else if(chair) detail.seated(art,c,chair,(u,v,face)=>hero((['jump','stomp'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
-      else if(work) detail.working({art,c,t},work,(u,v,face)=>hero(art.stowed(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1),art.wearColors(art.dressed(p.look,p.outfit,p.accessories)))
-      else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
+      else if(work) detail.working({art,c,t},work,(u,v,face,hands)=>hero(art.stowed(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1,hands))
+      else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),face,p.moving||aside?.[2]?t*(p.sneak?6:10):null,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
       if (tag) onTop(c,()=>{
         c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'

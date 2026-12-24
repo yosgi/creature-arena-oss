@@ -13,8 +13,9 @@ import { live, loadArea } from './regions.js'
 import { prop } from './props.js'
 import { bakery, idle, idleWork, buildWaterFx, foamStep } from './terrain_chunks.js'
 
-// First drawing: build what only the picture needs and start idle baking.
-export function show(R) {
+// First drawing: build what only the picture needs and start idle baking. at: where somebody stands,
+// in pixels; the pictures around them are painted first.
+export function show(R,at) {
   const {z,map,indoor,model}=R
   R.shown=true
   R.chunks=new Map(); R.partial=new Map(); R.props=new Map(); R.asked=new Map()
@@ -34,7 +35,7 @@ export function show(R) {
       .map(([[x,y],r])=>({x:x*tile+12,y:y*tile+4,r,color:'#fff1bb'}))
   } else {
     R.lights=homeLights(index.regionIds?.[z])||(map.plan?[]:indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:[...buildingLights(map.buildings,tile),...detail.lights(look(z),map.buildings),...(look(z).decor==='canals'?BRIDGE_LAMPS:[])])
-    if(!indoor) detail.prepare(look(z),bakery(),map.buildings)
+    if(!indoor) detail.prepare(look(z),bakery(),map.buildings,at)
     const live=indoor?[]:detail.forms(index.regionIds?.[z])
     if(live.length) art.loadWild(live).catch(()=>{})
   }
@@ -43,7 +44,18 @@ export function show(R) {
 // milliseconds per frame, so that nothing stalls when the door opens.
 const NEAR=130, plans=new Map()
 let asked=0
+// Near a road to another map, the houses and things at its other end are painted already.
+const roads=new Set()
+function roadAhead(map,x,y) {
+  for(const g of map.gates) {
+    const id=index.regionIds?.[g.to], key=id+g.landing
+    if(g.kind!=='gate' || !g.landing || roads.has(key) || Math.hypot(g.x*tile+12-x,g.y*tile+12-y)>220) continue
+    roads.add(key)
+    loadArea(g.to).then(got=>{ if(bakery()) detail.paintedAround(look(g.to),got.buildings||[],[g.landing[0]*tile+12,g.landing[1]*tile+12],360,230,false) }).catch(()=>roads.delete(key))
+  }
+}
 export function roomAhead(map,[x,y],minutes,env) {
+  roadAhead(map,x,y)
   let door=null, least=NEAR
   for(const g of map.gates) {
     const d=Math.hypot(g.x*tile+12-x,g.y*tile+12-y)
@@ -63,6 +75,18 @@ export function paintSoon(R,s) {
   R.late=true
   rooms.ahead(index.regionIds[R.z],R.map,{minutes:s.scene.minutes??720,wet:RAIN[s.scene.trip?.sky]||0},24)
 }
+// Outdoors the fade after an arrival starts when the houses and things around the trainer are painted:
+// a sign must never hang in the air. seat: whose arrival, begun at `from`; true while it is still dark.
+const PATIENCE=2.5, dark=new Map()
+export function settling(R,seat,at,from,now) {
+  if(R.indoor || !at) return false
+  let d=dark.get(seat)
+  if(!d || d.R!==R || d.from!==from) dark.set(seat,d={R,from,since:now,done:false})
+  if(d.done) return false
+  d.done=now-d.since>PATIENCE || detail.paintedAround(look(R.z),R.map.buildings,at)
+  return !d.done
+}
+export const settled=(seat,from)=>{ const d=dark.get(seat); if(d) d.from=from }
 export function warm(R) {
   if(!R.model) return
   // The water atlases are built when idle; on entering only terrain is drawn, and the animation

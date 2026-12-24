@@ -143,6 +143,21 @@ function stepBack(id, u, v, players, z, t, right = 16) {
   return Math.round(soft(s.k) * 15)
 }
 
+// Two who sit with the old dog or look after the ewe have a place on either side of it, so that
+// nobody stands on anybody. on: the id of what is being talked about; at: where everybody stands.
+// Returns [x, y, walking, way to look] while somebody is off their place, else null.
+const PLACES = { farm_dog: 25, farm_ewe: 31 }, moved = [0, 1].map(() => ({ k: 0, t: 0, x: 0, y: 0 }))
+export function beside(trip, on, i, at, z, t) {
+  const o = moved[i], spot = PLACES[on] && trip?.ranch && trip.spots.find(s => s.id === on && s.z === z), p = at[i], dt = clamp(t - o.t, 0, .1)
+  o.t = t
+  const u = spot ? spot.x * TILE + 12 : 0, v = spot ? spot.y * TILE + 12 : 0, near = q => q && hypot(q[0] - u, q[1] - v) < 80, here = spot && near(p)
+  if (here) { const mate = at[1 - i], right = near(mate) && mate[0] !== p[0] ? p[0] > mate[0] : near(mate) ? i === 1 : p[0] >= u; o.x = u + (right ? 1 : -1) * PLACES[on]; o.y = v + 7; o.u = u }
+  o.k = clamp(o.k + (here ? dt : -dt) * 3)
+  if (!o.k || hypot(o.x - p[0], o.y - p[1]) > 110) return null
+  const e = soft(o.k)
+  return [mix(p[0], o.x, e), mix(p[1], o.y, e), o.k < 1, o.k < 1 && here ? toward(o.x, o.y, p[0], p[1]) : o.u > o.x ? 6 : 2]
+}
+
 // ---- The lamb and the two who claim it ----
 // aside: the parasol is stuck in the grass beside it, so that whoever stands behind can be seen.
 function lamb(art, c, s, u, v, near, t, now, ids, aside) {
@@ -490,6 +505,8 @@ function uneasy(art, c, objects, near, t, now, ids) {
   }
 }
 
+// The old dog and the ewe are what one came for: no hint lies on them, while others may be covered a little.
+const whole = (u, v) => [u - 17, v - 30, u + 17, v + 3]
 export function draw(art, c, objects, trip, view, me, t, ids, players) {
   if (!trip.ranch) return
   const now = clock(trip, t), acts = trip.ranch.acts, seen = (u, v, m = 90) => u > view.x - m && v > view.y - 30 && u < view.x + view.w + m && v < view.y + view.h + 110
@@ -498,10 +515,10 @@ export function draw(art, c, objects, trip, view, me, t, ids, players) {
   for (const s of trip.spots) {
     if (!OWN.has(s.id)) continue
     const [u, w] = at(s.x, s.y), up = s.flee || s.state === 'together' || !STEPS.has(s.id) ? 0 : stepBack(s.id, u, w, players, s.z, t, s.id === 'ranch_fraud' ? 42 : 16), v = w - up
-    if (s.id === 'farm_dog') { if (!acts.strap && seen(u, v)) labels.keepFree(labels.partner(u, v)); if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, me, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / 20, acts.strap ? stepBack('dog_runs', ...at(...acts.strap.path[0]), players, s.z, t) : 0); continue }
+    if (s.id === 'farm_dog') { if (!acts.strap && seen(u, v)) labels.keepFree(whole(u, v)); if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, me, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / 20, acts.strap ? stepBack('dog_runs', ...at(...acts.strap.path[0]), players, s.z, t) : 0); continue }
     if (s.id === 'ranch_fraud' && s.flee) { pair(art, c, objects, s, u, v, me, t, now); continue }
     if (!seen(u, v)) continue
-    if (s.id !== 'farm_kite') labels.keepFree(s.trainer != null ? labels.resident(u, v) : labels.partner(u, v))
+    if (s.id !== 'farm_kite') labels.keepFree(s.id === 'farm_ewe' ? whole(u, v) : s.trainer != null ? labels.resident(u, v) : labels.partner(u, v))
     if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, nearest(players, s.z, u, v, me), t, now, up)
     else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, me, t, now, ids, caught)])
     else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, me, t, now, ids, acts.strap)])

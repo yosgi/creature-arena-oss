@@ -17,7 +17,7 @@ const css = (hex, v) => { const [r, g, b] = shades(hex)[v]; return `rgb(${r},${g
 // ---- Sprite cache ----
 const pics = new Map(), known = new Set(KINDS)
 let spent = 0, stamp = -1, baker = null
-const asked = new Set()
+const asked = new Map(), failed = new Set()
 function keep(key, p) {
   const canvas = document.createElement('canvas')
   canvas.width = p.w; canvas.height = p.h
@@ -27,34 +27,61 @@ function keep(key, p) {
   return out
 }
 // Large trees take tens of ms, so the terrain worker bakes them (see world/terrain_chunks.js) and they appear when
-// done. Without a worker, a little is baked per frame.
-export const baked = (key, p) => { asked.delete(key); keep(key, p) }
-export function forget() { baker = null; asked.clear() }
-function pic(kind, v = 0) {
+// done. Without a worker, a little is baked per frame. The pictures of a whole map wait in a queue
+// here and only a few lie with the worker: what somebody is looking at, and the ground, go first.
+let queue = [], posted = 0
+const DEEP = 2
+function send() { while (baker && posted < DEEP && queue.length) { const [, kind, v] = queue.shift(); posted++; baker.postMessage({ prop: kind, v }) } }
+function ask(key, kind, v, first) {
+  if (!asked.has(key)) { asked.set(key, first); queue[first ? 'unshift' : 'push']([key, kind, v]) }
+  else if (first && !asked.get(key)) { asked.set(key, true); const n = queue.findIndex(q => q[0] === key); if (n > 0) queue.unshift(...queue.splice(n, 1)) }
+  send()
+}
+// p: null when the worker does not know the thing.
+export function baked(key, p) { posted = Math.max(0, posted - 1); asked.delete(key); if (p) keep(key, p); else failed.add(key); send() }
+export function forget() { baker = null; asked.clear(); queue = []; posted = 0 }
+function pic(kind, v = 0, first = true) {
   const key = kind + ':' + v
   if (pics.has(key)) return pics.get(key)
   // A page left open during an update may be told of things it cannot paint yet.
-  if (!known.has(kind)) return null
-  if (baker) { if (!asked.has(key)) { asked.add(key); baker.postMessage({ prop: kind, v }) } return null }
+  if (!known.has(kind) || failed.has(key)) return null
+  if (baker) { ask(key, kind, v, first); return null }
   if (spent > 5) return null
   const t0 = performance.now(), out = keep(key, propSprite(kind, v))
   spent += performance.now() - t0
   return out
 }
-// On entering a region, queue all its sprites, so that they are ready when you get there.
-export function prepare(look, worker, buildings = []) {
+// The pictures one thing needs: [kind, variant].
+function* parts(kind, v = 0) {
+  if (kind === 'pinwheel') for (let f = 0; f < 4; f++) yield [kind, (v % 4) * 4 + f]
+  else if (kind === 'leafpile') { yield [kind, v]; yield [kind, v + 3] }
+  else if (kind === 'biglog') { yield [kind, 0]; yield ['biglogin', 0] }
+  else if (kind === 'castle' || kind === 'cairn' && !v) for (let f = 0; f <= 6; f++) { if (kind === 'cairn' || f < 6) yield [kind, f] }
+  else yield [kind, kind === 'cairn' ? 4 + v : v]
+  if (kind === 'pavilion') yield ['pavilionroof', 0]
+  if (FRONT[kind]) yield [FRONT[kind][0], 0]
+}
+const standing = (look, buildings) => [...buildings.filter(b => HOUSES[b[2]]).map(([i, j, kind]) => [kind, i, j, 0]), ...look.things || []]
+// On entering a region, queue all its sprites, those nearest to `at` (pixels) first, so that they
+// are ready when you get there.
+export function prepare(look, worker, buildings = [], at = null) {
   baker = worker
   if (!baker) return
-  for (const [, , kind] of buildings) if (HOUSES[kind]) pic(kind)
-  for (const [kind, , , v = 0] of look.things || []) {
-    if (kind === 'pinwheel') for (let f = 0; f < 4; f++) pic(kind, (v % 4) * 4 + f)
-    else if (kind === 'leafpile') { pic(kind, v); pic(kind, v + 3) }
-    else if (kind === 'biglog') { pic(kind); pic('biglogin') }
-    else if (kind === 'castle' || kind === 'cairn' && !v) for (let f = 0; f <= 6; f++) (kind === 'cairn' || f < 6) && pic(kind, f)
-    else pic(kind, kind === 'cairn' ? 4 + v : v)
-    if (kind === 'pavilion') pic('pavilionroof')
-    if (FRONT[kind]) pic(FRONT[kind][0])
+  const all = standing(look, buildings), far = at && new Map(all.map(q => [q, Math.hypot(U(q[1]) - at[0], V(q[2]) - at[1])]))
+  if (at) all.sort((a, b) => far.get(a) - far.get(b))
+  for (const [kind, , , v = 0] of all) for (const [k, n] of parts(kind, v)) pic(k, n, false)
+}
+// Whether the picture of a building of a map module is painted; true for all others.
+export const painted = kind => !HOUSES[kind] || !known.has(kind) || pics.has(kind + ':0') || failed.has(kind + ':0')
+// Whether everything around `at` is painted; what is missing there is asked for, before
+// everything else when `first`.
+export function paintedAround(look, buildings, [x, y], w = 360, h = 230, first = true) {
+  let all = true
+  for (const [kind, i, j, v = 0] of standing(look, buildings)) {
+    if (Math.abs(U(i) - x) > w || y - V(j) > h || V(j) - y > h + 130) continue
+    for (const [k, n] of parts(kind, v)) if (known.has(k) && !failed.has(k + ':' + n) && !pic(k, n, first)) all = false
   }
+  return all
 }
 const put = (c, p, u, v) => p && c.drawImage(p.canvas, Math.round(u - p.ax), Math.round(v - p.ay))
 
@@ -505,6 +532,8 @@ const eased = new Map()
 // Hands on a thing (`work` in PLAY): for a moment the person n steps to it and the arms drawn here
 // reach it. a, b: where the person stands. Null while there is nothing to do.
 const HANDS = all('hands')
+// Where one stands beside a thing that grows, instead of the fixed place of the server: x of the feet.
+const PLACES = all('places')
 export function busy(play, n, a, b, t) {
   for (const row of play || []) {
     const by = HANDS[row.id] && row.by?.find(q => q[0] === n)
@@ -513,17 +542,19 @@ export function busy(play, n, a, b, t) {
     // The server counts in steps; between them the time runs on here.
     if (o.id !== row.id || Math.abs(t - o.start - age) > .4) { o.id = row.id; o.start = t - age }
     eased.set(key, o)
-    const s = Math.max(0, t - o.start), k = clamp(s * 6, 0, 1) * clamp(((row.hold || 1.7) - s) * 6, 0, 1), e = k * k * (3 - 2 * k), x = row.x * T + 12 + dx, y = (row.y + 1) * T + 12 + dy
+    const s = Math.max(0, t - o.start), k = clamp(s * 6, 0, 1) * clamp(((row.hold || 1.7) - s) * 6, 0, 1), e = k * k * (3 - 2 * k), x = PLACES[row.id]?.(side, row) ?? row.x * T + 12 + dx, y = (row.y + 1) * T + 12 + dy
     if (!k || Math.hypot(x - a, y - b) > 90) return null
-    return { x: a + (x - a) * e, y: b + (y - b) * e, face, s, k, side, row, id: row.id }
+    return { x: a + (x - a) * e, y: b + (y - b) * e, face, s, k, side, row, id: row.id, to: [x, y] }
   }
   return null
 }
-export function working(E, p, who, { skin, shirt }) {
-  const { art } = E, own = HANDS[p.id](E, p.x, p.y, p.s, p.side, p.row), [lx, ly] = own.lean || [0, 0], x = p.x + lx * p.k, y = p.y + ly * p.k, ways = { 4: [-7, 7], 0: [-6, 6], 6: [1, 4], 2: [-1, -4] }[p.face]
-  who(x, y, p.face)
-  if (p.k < .5) return
-  own.hands.forEach(([u, v], i) => { const a = x + ways[i % 2], b = y - 12; art.line(a, b, u, v, '#2a2338', 5); art.line(a, b, u, v, shirt, 3); art.oval(u, v, 2.8, 2.6, '#2a2338'); art.oval(u, v, 1.9, 1.8, skin) })
+// What a map says about its hands: { hands: [[x, y], …] in the world, lean: [dx, dy], face, under(), over() }.
+// The arms are part of the picture of the person (trainer_art.js).
+export function working(E, p, who) {
+  const own = HANDS[p.id](E, p.x, p.y, p.s, p.side, p.row), [lx, ly] = own.lean || [0, 0], x = Math.round(p.x + lx * p.k), y = Math.round(p.y + ly * p.k)
+  if (p.k < .5) return who(x, y, p.face)
+  own.under?.()
+  who(x, y, own.face ?? p.face, own.hands.map(h => h && [h[0] - x, h[1] - y]))
   own.over?.()
 }
 // The camera of seat me while it looks at a far place (`eye` in PLAY). shared: both seats are in one
