@@ -568,8 +568,8 @@ msgid "我们接上长线，把小豆的信放上了天。"
 msgstr "We added more string and sent Bean's letter up into the sky."
 
 #: server/stories/ranch_letter.py
-msgid "我们托乔叔把小豆的信捎上了船。"
-msgstr "We asked Uncle Joe to put Bean's letter on the boat."
+msgid "我们托乔叔把小豆的信捎上了邮船。"
+msgstr "We asked Uncle Joe to put Bean's letter on the mail boat."
 
 #: server/stories/ranch_letter.py server/stories/ranch_life.py
 msgid "小豆"
@@ -658,8 +658,8 @@ msgstr "Shh! It's going up! Just a teeny bit higher, and Dad can see it!"
 
 #. said by 小豆
 #: server/stories/ranch_letter.py
-msgid "乔叔说晚班船会带上我的信。那爸爸明天就能看到啦！"
-msgstr "Uncle Joe says the evening boat's taking my letter! So Dad can read it tomorrow!"
+msgid "乔叔说晚上的邮船会带上我的信。那爸爸明天就能看到啦！"
+msgstr "Uncle Joe says the mail boat tonight is taking my letter! So Dad can read it tomorrow!"
 
 #: server/stories/ranch_letter.py
 msgid "我的风筝！你们在哪儿找到的？"
@@ -1340,8 +1340,8 @@ msgid "和我们一起接上长线，把信放上了天。"
 msgstr "Added more string with us and sent the letter up into the sky."
 
 #: server/stories/ranch_life.py
-msgid "把信交给我们，托乔叔捎上了船。"
-msgstr "Gave us the letter, and Uncle Joe put it on the boat."
+msgid "把信交给我们，托乔叔捎上了邮船。"
+msgstr "Gave us the letter, and Uncle Joe put it on the mail boat."
 
 #: server/stories/ranch_life.py
 msgid "问我们会飞的伙伴认不认识他爸爸，把信交给了它。"

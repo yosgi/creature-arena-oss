@@ -418,7 +418,7 @@ CARDS = {
     KITE_KID: dict(name='小豆', look=LOOKS[KITE_KID], zone=RANCH, line='亮三下，就是“看见了”！', moments=[
         (KITE, '写给爸爸的信飞上了树，我们帮忙取了下来。'),
         (LETTER, 'fly', '和我们一起接上长线，把信放上了天。'),
-        (LETTER, 'mail', '把信交给我们，托乔叔捎上了船。'),
+        (LETTER, 'mail', '把信交给我们，托乔叔捎上了邮船。'),
         (LETTER, 'bird', '问我们会飞的伙伴认不认识他爸爸，把信交给了它。'),
         (REPLY, '收到了爸爸的回音。'),
     ]),

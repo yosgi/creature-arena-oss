@@ -172,7 +172,7 @@ class RanchLetter:
                 self.notice(i, '先等一等，再请它送吧。')
         elif cmd in ('fly', 'mail') and KITE in self.flags and LETTER not in self.flags:
             self.flags[LETTER] = f'{cmd}:{self.egg_morning()}'
-            self.farm_note('我们接上长线，把小豆的信放上了天。' if cmd == 'fly' else '我们托乔叔把小豆的信捎上了船。')
+            self.farm_note('我们接上长线，把小豆的信放上了天。' if cmd == 'fly' else '我们托乔叔把小豆的信捎上了邮船。')
             self.tide_open(i, KITE_KID)
             perform(self, 'letter', way=cmd, seat=i)
             self.farm_gift('小豆', ('bait', 3))
@@ -224,7 +224,7 @@ class RanchLetter:
         if how == 'fly':
             return (('小豆', '嘘！它正往上飞呢！再高一点点，爸爸就看得见啦！'),), []
         if how == 'mail':
-            return (('小豆', '乔叔说晚班船会带上我的信。那爸爸明天就能看到啦！'),), []
+            return (('小豆', '乔叔说晚上的邮船会带上我的信。那爸爸明天就能看到啦！'),), []
         if KITE in self.flags:
             return (('小豆', '我的风筝！你们在哪儿找到的？', 'kid:jump'), ('A', '东南边的树上。信也在，一个字都没湿。'),
                     ('小豆', '线太短了，它飞不到海上。你们说，怎么才能让爸爸看见呀？', 'kid:look')), [
