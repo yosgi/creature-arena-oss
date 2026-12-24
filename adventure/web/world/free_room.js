@@ -2,9 +2,10 @@
 // box of the page leave free (tests/test_labels.py, tests/test_small_screen.py). Pixels of the world,
 // measured from the upper left of the view.
 const NEAR = { left: 40, right: 40, up: 78, down: 14 } // room around somebody for the things beside them
-const BODY = { left: 14, right: 14, up: 44, down: 8 }
+export const BODY = { left: 14, right: 14, up: 44, down: 8 }
 // Pull towards the place: about .35 s for most of the way, without ever going past it.
-const PULL = 13, AWAY = 1, GAP = 4
+const PULL = 13, AWAY = 1
+export const GAP = 4
 const slots = {}
 
 const around = (people, m) => [Math.min(...people.map(p => p[0])) - m.left, Math.min(...people.map(p => p[1])) - m.up, Math.max(...people.map(p => p[0])) + m.right, Math.max(...people.map(p => p[1])) + m.down]
@@ -71,3 +72,5 @@ export function shift(slot, t, w, h, people, rects, talk = null) {
   })
   return [...s.now]
 }
+// Where the last `shift` of this slot is going.
+export const aimed = slot => [...slots[slot]?.to || [0, 0]]

@@ -16,6 +16,11 @@
 }
 .indoors #atlas span { position:static; background:none }
 #fieldMenu, #journalQuick { position:relative; min-width:88px; min-height:36px; padding:5px 12px; font-size:14px }
+/* While somebody stands behind them (field/see_through.js). */
+#fieldNav, #actionDock { transition:opacity .3s }
+#fieldNav.seeThrough { opacity:.3 }
+#actionDock.seeThrough { opacity:.45 }
+:is(#fieldNav,#actionDock).seeThrough:is(:hover,:focus-within) { opacity:1 }
 #fieldWallet { display:grid; gap:7px; justify-items:start }
 #fieldMoney, #quickBall { min-height:34px; padding:5px 10px; font-size:14px; font-weight:700 }
 #fieldMoney { display:flex; align-items:center; font-variant-numeric:tabular-nums; pointer-events:none }

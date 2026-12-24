@@ -1,0 +1,163 @@
+"""One screen for two trainers: nobody is cut by the line between the halves, stands under a dialogue box
+or is covered by a window of the other one (web/world/split_view.js, web/world.js)."""
+from pathlib import Path
+import unittest
+
+from picture import draw, game
+from test_labels import node
+
+WEB = Path(__file__).resolve().parents[1]/'web'
+
+ARRANGE = """
+  const S=await import(url+'world/split_view.js'), C=await import(url+'world/camera.js'), w=480, h=270, W=1500, H=1200
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), corner=(x,y,low=0)=>[clamp(x,0,W-w),clamp(y,0,H-h+low)]
+  let t=0
+  // Both stand still for `frames` frames; the last picture. bodies: where they are on the screen.
+  const look=(p,q,more={},frames=90)=>{
+    let out; const pts=more.pts||[p,q]
+    for(let n=0;n<frames;n++){ t+=1/60
+      const parts=C.halves(pts,w,h,(u,v)=>corner(u-w/2,v-h/2))
+      out=S.arrange({t,w,h,parts,corner,people:[{at:p,...more.first},{at:q,...more.second}],...more}) }
+    out.bodies=[p,q].map((at,i)=>S.bodyAt([at[0]-out.at[i][0],at[1]-out.at[i][1]],[more.first,more.second][i]||{}))
+    return out }
+  const along=([a,b,c,d],u)=>[[a,b],[c,b],[a,d],[c,d]].map(([x,y])=>(x-w/2)*u[0]+(y-h/2)*u[1])
+  // The space between each trainer and the line, or null in one whole picture.
+  const clear=o=>o.half&&[o.off-Math.max(...along(o.bodies[0],o.u)),Math.min(...along(o.bodies[1],o.u))-o.off]
+  const inside=o=>o.bodies.every(([a,b,c,d])=>a>=-20&&c<=w+20&&d<=h+1)
+"""
+
+
+class Line(unittest.TestCase):
+    def test_the_line_never_touches_a_trainer(self):
+        got = node(ARRANGE+"""
+          let worst=99, split=0, off=0
+          const spots=[[20,40],[20,600],[20,1190],[700,40],[700,600],[700,1190],[1480,40],[1480,600],[1480,1190]]
+          for(const p of spots) for(let n=0;n<24;n++) for(const d of [90,130,170,230,300,520]) {
+            const q=[p[0]+d*Math.cos(n*Math.PI/12),p[1]+d*Math.sin(n*Math.PI/12)]
+            if(q[0]<12||q[0]>W-12||q[1]<40||q[1]>H-10) continue
+            for(const up of [0,14]) { t+=5; const o=look(p,q,{first:{up},second:{wide:up?16:0}},1), c=clear(o); if(!inside(o)) off++
+              if(c && o.shown>.02) { split++; worst=Math.min(worst,...c) } } }
+          out([split>300,worst>3,off])""")
+        self.assertEqual([True, True, 0], got)
+
+    def test_panels_in_the_corners_and_the_edge_of_the_map_do_not_push_one_over_it(self):
+        got = node(ARRANGE+"""
+          const panels=[[0,0,60,110],[420,0,480,110]], worst=[]
+          for(let n=0;n<48;n++) { const q=[700+400*Math.cos(n*Math.PI/24),600+400*Math.sin(n*Math.PI/24)]
+            const o=look([700,600],q,{controls:panels}); worst.push(Math.min(...clear(o)))
+            for(const b of o.bodies) if(panels.some(r=>S.overlap(b,r))) worst.push(-1) }
+          out(Math.min(...worst)>3)""")
+        self.assertTrue(got)
+
+    def test_one_step_moves_picture_and_line_only_a_little(self):
+        got = node(ARRANGE+"""
+          let old=null, jump=0, turn=0
+          for(let d=60;d<420;d+=1.5) { const o=look([40,600],[40+d*.5,600+d*.86],{controls:[[0,0,60,110],[420,0,480,110]]},1)
+            if(old) { o.at.forEach((p,i)=>{ jump=Math.max(jump,Math.hypot(p[0]-old.at[i][0],p[1]-old.at[i][1])) }); if(o.half&&old.half) turn=Math.max(turn,Math.abs(o.off-old.off)) }
+            old=o }
+          out([jump<6,turn<6])""")
+        self.assertEqual([True, True], got)
+
+
+class Boxes(unittest.TestCase):
+    BOX = '[[45,132,435,264]]'
+
+    def test_the_halves_stand_upright_while_a_box_lies_over_the_lower_one(self):
+        got = node(ARRANGE+"""
+          const box=%s, tall=look([700,300],[720,700],{boxes:box})
+          const above=o=>o.bodies.every(b=>!box.some(r=>S.overlap(b,r))&&b[1]>=0)
+          const after=look([700,300],[720,700],{boxes:[]},120)
+          out([above(tall),Math.abs(tall.u[1])<.01,Math.min(...clear(tall))>20,after.u[1]>.9])""" % self.BOX)
+        self.assertEqual([True, True, True, True], got)
+
+    def test_whoever_speaks_is_in_the_picture_as_well(self):
+        got = node(ARRANGE+"""
+          const box=%s, o=look([700,300],[720,700],{boxes:box,speakers:[null,[750,730]]}), a=750-o.at[1][0], b=730-o.at[1][1]
+          out([a>w/2+10&&a<w-10,b-44>0,b+8<=132])""" % self.BOX)
+        self.assertEqual([True, True, True], got)
+
+    def test_a_box_with_room_above_leaves_the_split_alone(self):
+        got = node(ARRANGE+"""
+          const o=look([400,600],[900,620],{boxes:[[45,170,435,264]]}); out([o.u[0]>.99,o.bodies.every(b=>b[3]<=171)])""")
+        self.assertEqual([True, True], got)
+
+
+class Windows(unittest.TestCase):
+    def test_a_window_of_one_leaves_the_other_ones_picture_free(self):
+        """right: whose panels, and so whose window, are on the right."""
+        got = node(ARRANGE+"""
+          const res=[]
+          for(const seat of [0,1]) for(const right of [0,1]) for(const q of [[760,700],[600,600],[300,650],[705,300]]) for(const x of [0,760]) {
+            const left=seat!==right, window=[{seat,rect:left?[4,60,236,200]:[244,60,476,200]}], p=x?[700,600]:[30,600], other=x?q:[q[0]-290,q[1]]
+            const o=look(p,other,{windows:window,right}), friend=o.bodies[1-seat]
+            res.push(!S.overlap(friend,window[0].rect) && friend[0]>=-5 && friend[2]<=w && Math.min(...clear(o)||[9])>3)
+            look(p,other,{},60) }
+          out(res)""")
+        self.assertEqual([True]*32, got)
+
+    def test_it_stays_while_they_change_places_behind_it(self):
+        got = node(ARRANGE+"""
+          const window=[{seat:0,rect:[4,60,236,200]}], res=[]
+          look([600,600],[900,600],{windows:window,right:1})
+          for(let n=0;n<=40;n++) { const o=look([600,600],[900-n*15,600+40*Math.sin(n/9)],{windows:window,right:1},12); res.push(!S.overlap(o.bodies[1],window[0].rect)) }
+          out(res.filter(Boolean).length)""")
+        # Only the moment of the turn itself, when they pass each other, may show less.
+        self.assertGreaterEqual(got, 38)
+
+
+class InTheWorld(unittest.TestCase):
+    def test_whoever_sits_is_shown_whole(self):
+        """The picnic mat is two steps from where its guest stood: the camera goes by the seat."""
+        got = draw(game('windmill_meadow', ((39, 14), (39, 14))), """
+          const at=[[948,348],[960,60]], rest=[[972,285,'sit',0,-10],null], res=[]
+          art.wearColors=()=>({pants:'#333'})
+          const go=(frames)=>{
+            const states=[0,1].map(me=>({me,s:{...D.view[me],players:D.view[me].players.map((p,i)=>({...p,pos:at[i]})),scene:{...D.view[me].scene,rest}}}))
+            for(let n=0;n<frames;n++){ now+=1/60; W.frame(now,states); states.forEach(({s,me})=>W.drawView(canvas(),s,me,480,270,now,{split:true,clip:me===1,defer:true,tags:['1P','2P'],focus:[null,null]})) } }
+          go(60)
+          const [mine,friend]=W.standingIn(0).map(b=>b.map(v=>v*480))
+          out([mine[1]-friend[3]>14,mine[3]<270,mine.every((v,i)=>Math.abs(v-W.standingIn(1)[0][i]*480)<.01)])""")
+        self.assertEqual([True, True, True], got)
+
+
+
+class Panels(unittest.TestCase):
+    """Buttons turn to glass while a trainer stands behind them (web/field/see_through.js)."""
+    RUN = """
+      const {createSeeThrough,inPixels}=await import(url+'field/see_through.js')
+      const classes=new Set(), panel={closest:()=>null,classList:{toggle:(k,on)=>on?classes.add(k):classes.delete(k)},
+        getBoundingClientRect:()=>({left:0,top:0,right:80,bottom:200,width:80,height:200})}
+      const pass=createSeeThrough([['#nav','#nav button']],()=>[panel])
+      const at=(x,now)=>{ pass(x===null?[]:[[x,40,x+30,90]],now); return classes.has('seeThrough') }
+    """
+
+    def test_glass_while_somebody_is_behind(self):
+        got = node(self.RUN+"""
+          const seen=[at(300,0),at(60,20)]
+          for(let t=40;t<=2000;t+=20) at(60,t)
+          seen.push(at(60,2020),at(200,2040),at(200,2800),at(null,2820))
+          out(seen)""")
+        self.assertEqual([False, True, True, True, False, False], got)
+
+    def test_no_flicker_at_its_edge(self):
+        got = node(self.RUN+"""
+          let last=at(70,0), swaps=0
+          for(let n=1;n<400;n++) { const now=at(n%2?76:84,n*20); swaps+=now!==last; last=now }
+          out([swaps,last,inPixels([[.1,.2,.3,.4],null],1000)])""")
+        self.assertEqual([0, True, [[100, 200, 300, 400]]], got)
+
+
+class Wiring(unittest.TestCase):
+    """What the two pages tell the shared picture."""
+
+    def test_results_and_evolutions_are_windows_of_one_player(self):
+        api, couch = ((WEB/name).read_text(encoding='utf-8') for name in ('game/couch_api.js', 'couch.js'))
+        for name in ('#evoCeremony.open', 'dialog[open]', '.battle-result'):
+            self.assertIn(name, api[api.index('const openWindow'):api.index('window.couchApi = ')])
+        self.assertIn('windows: windowsOf, right: ss[right]?.me', couch)
+        # The camera button is not drawn over them.
+        self.assertIn('couchApi?.windows().length', (WEB/'photo/couch_camera.js').read_text(encoding='utf-8'))
+
+
+if __name__ == '__main__':
+    unittest.main()
