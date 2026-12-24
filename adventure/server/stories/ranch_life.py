@@ -47,7 +47,7 @@ DOG_TIME = DOG_WAIT + trail_time(DOG_PATH, DOG_SPEED)
 QINGHE = '青禾'
 
 # Looks of the residents: [look, outfit].
-LOOKS = {WEAVER: (7, 'purple_dress'), SHEPHERD: (0, 'explorer'), DAIRYMAID: (3, 'baker'),
+LOOKS = {WEAVER: (3, 'granny'), SHEPHERD: (0, 'explorer'), DAIRYMAID: (3, 'baker'),
          KITE_KID: (5, 'fisher')}
 
 STORY = {WEAVER, SHEPHERD, DAIRYMAID, KITE_KID, DOG, EWE, KITE, BOARD, *WOOL, *SCENERY}
@@ -95,6 +95,7 @@ class RanchLife(RanchLetter):
         self.init_letter()
         self.farm_run_ends = 0  # not saved: after a restart he has arrived
         self.farm_story = None  # ticket of the talk in which Old Du tells it all
+        self.farm_woven = None  # ticket of the talk right after the choice about the blanket
 
     def tick_farm(self):
         if RUN in self.flags and COUNTED not in self.flags and self.now >= self.farm_run_ends:
@@ -198,7 +199,7 @@ class RanchLife(RanchLetter):
         elif key == BOARD:
             rows = self.farm_board()
         elif key == WEAVER:
-            rows, buttons = self.farm_weaver()
+            rows, buttons = self.farm_weaver(ticket)
         elif key == SHEPHERD:
             rows = self.farm_shepherd(ticket)
         elif key == DOG:
@@ -233,11 +234,14 @@ class RanchLife(RanchLetter):
             rows.append(('旁白', '旧的纸条都揭掉了，只留下一张新的，「谢谢路过的训练家。奶酪坊随时有热牛奶」。'))
         return tuple(rows)
 
-    def farm_weaver(self):
+    def farm_weaver(self, ticket):
         have = sum(k in self.flags for k in WOOL)
         given = self.flags.get(BLANKET)
         if given:
             whose = '小卷' if given == 'lamb' else '白糖'
+            if ticket == self.farm_woven:
+                return said(('棉婆婆', say('给{whose}，好。我腿脚慢，你们替我盖上去吧，手轻一点。', whose=whose)),
+                            ('旁白', '毯子抱在怀里，比看着还要沉一点，也暖一点。')), []
             return said(('棉婆婆', say('毯子盖在{whose}身上，正合适。我织了四十年，就数这条最软。', whose=whose)),
                         ('棉婆婆', '剩下的线头我没扔，留着给你们补袖口。')), []
         if have == len(WOOL):
@@ -332,6 +336,7 @@ class RanchLife(RanchLetter):
             self.flags[BLANKET] = cmd
             self.farm_note('棉婆婆织好了毯子，我们把它送给了小卷。' if cmd == 'lamb'
                            else '棉婆婆织好了毯子，我们把它送给了白糖。')
+            self.farm_woven = self.ticket+1  # the panel opened next
             self.tide_open(i, key)
             self.farm_gift('棉婆婆', ('snack', 2))
         elif key == EWE and cmd == 'take' and HEARD in self.flags and ROPE not in self.flags:

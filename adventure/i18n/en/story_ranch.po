@@ -953,6 +953,15 @@ msgid "旧的纸条都揭掉了，只留下一张新的，「谢谢路过的训�
 msgstr "The old notes are gone. There's just one new one. “Thank you, passing trainers. There's always hot milk at the Cheese Dairy”."
 
 #: server/stories/ranch_life.py
+msgid "给{whose}，好。我腿脚慢，你们替我盖上去吧，手轻一点。"
+msgstr "For {whose}, then. My legs are slow, so you put it on for me, will you? Gently now."
+
+#. said by 旁白
+#: server/stories/ranch_life.py
+msgid "毯子抱在怀里，比看着还要沉一点，也暖一点。"
+msgstr "In your arms the blanket is a little heavier than it looks, and a little warmer."
+
+#: server/stories/ranch_life.py
 msgid "毯子盖在{whose}身上，正合适。我织了四十年，就数这条最软。"
 msgstr "The blanket's on {whose} now, and it's just the right size. Forty years I've been weaving, and this is the softest of the lot."
 

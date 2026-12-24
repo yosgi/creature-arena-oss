@@ -18,7 +18,7 @@ export const SPEAKERS = {
   阿响: { color: '#ff9c8f', look: 8 },
   小芒: { color: '#d6b6ff', look: 22 },
   路过的旅人: { color: '#d6b6ff', look: 22 },
-  棉婆婆: { color: '#e9b6da', look: [7, 'purple_dress'] },
+  棉婆婆: { color: '#e9b6da', look: [3, 'granny'] },
   老杜: { color: '#c9a174', look: [0, 'explorer'] },
   团嫂: { color: '#ffa065', look: [3, 'baker'] },
   小豆: { color: '#93e597', look: [5, 'fisher'] },
