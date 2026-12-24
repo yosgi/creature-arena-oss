@@ -433,6 +433,15 @@ class TideStoryTest(unittest.TestCase):
         self.assertTrue(any(playing(f) for playing in hooks('playing')))
         self.assertEqual({TOWN}, scenes.playing(f))
         self.assertTrue(scenes.hushed(f, 0) and scenes.hushed(f, 1))
+        # A friend who takes no part goes on, unless they stand close by.
+        f.tide_scene['seats'], mate, spot = [0], f.players[1], SPOTS['lamplight']
+        for pos, region, near in ((center(spot['x'], spot['y']-1), TOWN, True), (center(46, 24), TOWN, False),
+                                  (center(spot['x'], spot['y']-1), Z('ranch'), False)):
+            kept = mate['pos'], mate['region']
+            mate['pos'], mate['region'] = pos, region
+            self.assertEqual(near, bool(scenes.hushed(f, 1)), (pos, region))
+            mate['pos'], mate['region'] = kept
+        f.tide_scene['seats'] = [0, 1]
         f.act(0, 'axis', [1, 0])
         f.tick(.05)
         self.assertIsNone(f.axis[0])

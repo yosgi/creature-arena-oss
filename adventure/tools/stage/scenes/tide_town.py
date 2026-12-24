@@ -56,10 +56,12 @@ def launched(s):
     s.f.flags.update(tide_fleet='01100101', tide_paint='')
 
 
-def room(name):
+def room(name, hour=11):
     def play(s):
-        view(32, 24, 11)(s)
-        s.at('room.'+name, 5, 6)
+        from world.regions import GATES, Z
+        view(32, 24, hour)(s)
+        door = GATES[Z('room.'+name)][0]
+        s.at('room.'+name, door['x'], door['y']-1)
         s.quiet()
     return play
 
@@ -69,7 +71,7 @@ SCENES = {'tide_%s_%s' % (name, when): view(x, y, hour)
 SCENES.update({'tide_%s_rain' % name: view(x, y, 14, RAIN) for name, (x, y) in VIEWS.items()})
 SCENES.update({key: toy(key, n) for key, n in TOYS.items()})
 SCENES['tide_launched'] = launched
-SCENES.update({'tide_room_'+name: room(name) for name in
-               ('lab', 'photo_studio', 'tackle_shop', 'bakery', 'lighthouse')})
+for name in ('lab', 'photo_studio', 'tackle_shop', 'bakery', 'lighthouse', 'boat_home'):
+    SCENES['tide_room_'+name], SCENES['tide_room_'+name+'_night'] = room(name), room(name, 23)
 # Roads the story has not opened yet, from both ends of the town.
 SCENES.update(tide_shut_west=view(8, 24, 11), tide_shut_east=view(55, 24, 11), tide_tower=view(21, 30, 11))

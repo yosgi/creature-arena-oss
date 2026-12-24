@@ -14,7 +14,7 @@ from stories import tide_folk, tide_people
 from stories.episode import COMMON, Episode
 from stories.lamplight import LAMP_KEY, LAMP_ROOMS
 from stories.tide_scenes import TideScenes
-from world.regions import OUTDOORS, ROOMS, TOWN, Z, center, counter_cell
+from world.regions import OUTDOORS, ROOMS, TILE, TOWN, Z, center, counter_cell
 
 DRAGON = 'lamplight'  # the place where Ampharos sits
 JOINT[DRAGON] = ('give_bread', 'keep_bread')
@@ -691,10 +691,16 @@ def tide_view(field, z):
 
 
 def hush(f, i):
-    """Both while a scene runs in town; the letter, the photo and the outcome only for the reader."""
-    p = f.panel[i]
-    return bool(f.tide_scene and f.players[i]['region'] == TOWN
-                or p and p[0] in (LETTER, SAME, 'tide_outcome', *PHOTO_PANELS))
+    """In a scene, or near Ampharos or one of those it is about; a friend further away goes on. The
+    letter, the photo and the outcome only count for who reads them."""
+    scene, p, panel = f.tide_scene, f.players[i], f.panel[i]
+    if panel and panel[0] in (LETTER, SAME, 'tide_outcome', *PHOTO_PANELS):
+        return True
+    if not scene:
+        return False
+    cast = [f.players[n]['pos'] for n in scene['seats'] if f.players[n]['region'] == TOWN]
+    return i in scene['seats'] or p['region'] == TOWN and any(
+        dist(p['pos'], at) < 9*TILE for at in (center(*f.dragon_cell()), *cast))
 
 
 EPISODE = Episode(
