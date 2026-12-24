@@ -21,7 +21,7 @@ TT...,..,,....TTTT............ddd.....,,,...,...,.....,ppppp,.TT
 TTT,...,...,,..TTT...........ddddddd,,....,,..,..,,,,..ppppp.TTT
 TT...,,..,.....TTTT..........ddd...ddddd,,..,...,...dddddd,.,.TT
 TT.,.,.,..,.................dddd....,..dddddd,...dddd.,.,..,,TTT
-TTT...,....,...,...ddd..dddddddd...,.,,..,..dddddddd.v........TT
+TTT...,....,...,...ddd..dddddddd...,.,,..,..dddddddd.,........TT
 TTT,.,d...,...,..T.dddddddddddd.....,..,,..,.,..ddddvvv....,,TTT
 TT.,.,ddddddddddddddddd.....dddd...,.,.,,....,...,ddvvv....,,.TT
 TT..,.,...dddd,.,............ddd....,.WWWWWWWWWWWWSSWVWWWWWWW.TT
@@ -39,25 +39,25 @@ TTT..........c.......c......cccccccc..........c......v........TT
 TTT..........c.......c......cccccccc..........c......v.......TTT
 TT..sppppppppccccccccccccccccccccccccccccccccccccccccBcccccc..TT
 TT..sppppppppppccccccccccccccccccccccccccccccccccccccBcccccc..TT
-TTTWWWWSSWWWssssKKKKKKKtttKKWWWSSSWWWWWWWWWWWWWWWWWWWVWWSSWWWTTT
+TTTWWWWSSWWWsssssKKKKKKtttKKWWWSSSWWWWWWWWWWWWWWWWWWWVWWSSWWWTTT
 TTsssssssssssssssKKKKKtKSSKKssqqqqqqqqqqqq~~~~~~~~~~~~ssssssssTT
 TTssssssssssssss~KKKKKKKSSKKssqqqqqqqqqqqq~~~~~~~~~~~sssssssssTT
-TTssssssssssss~~~KKttttttttKssqqqqqqqqqqqq+ggggggg~~~sssssssssTT
-TTsssssssssss~~~KKttttttttKKssqqqqqqqqqqqq+ggggggg~~~sssssssssTT
-TTssssssssss~~~~KKttttttttK~~s~~~+++~~~~~++ggggggg~~~~ssssssssTT
+TTssssssssssss~~~KKttttttttKssqqqqqqqqqqqq++ggggg+~~~sssssssssTT
+TTsssssssssss~~~KKttttttttKKssqqqqqqqqqqqq++ggggg+~~~sssssssssTT
+TTssssssssss~~~~KKttttttttK~~s~~~+++~~~~~+++ggggg+~~~~ssssssssTT
 KKsssssss~~~~~~~~KKttttttKK~~~~~~+++~~~~~++++++++++~~~sssssss~KK
 KK~~sss~~~~~~~~~~~KKttttKK~~~~~~~+++~~~~~++++++++++~~~~~sssss~KK
 KK~~~~~~~~~~~~~~~~KKttttKK~~~~~~~+++~~~~~~~~~~~~~~~~~~~~~~~~~~KK
 KK~~~~~~~~~~~~~~~~~KKKKKK~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~KK
 ~~~~~~~~~~~~~~~~~~~~KKKK~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~iii~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~iii~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 '''.split()
-LAND = dict(c='=', d='=', q='=', t='=', p='=', S='=', s='.', W='#', K='#', g='#', v='#', V='#', B='=')
+LAND = dict(i='~', c='=', d='=', q='=', t='=', p='=', S='=', s='.', W='#', K='#', g='#', v='#', V='#', B='=')
 
 
 def shape(rows, pave):
@@ -98,7 +98,7 @@ SOLID = {
     'tt_rock': row_of(1),
 }
 # Low garden fences a Rapidash rider can jump: (column, row, number of cells).
-FENCES = [(3, 16, 4), (37, 25, 2), (55, 19, 4)]
+FENCES = [(3, 16, 4), (55, 19, 4)]
 PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(count)] + [
     # Homes: the big blue family house, the timber house, the one under a turned boat, the net
     # maker's stone house, the pink one by the east beach and the farm.

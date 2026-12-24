@@ -9,7 +9,8 @@ import { hash3, bayer, K } from './pix.js'
 
 const T = 24, PAVED = 'cdqtps'
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
-const at = (map, x, y) => map[y]?.[x] ?? 'T'
+// i is the islet: sand here, water on the server's drawing, which seas.py carves later.
+const at = (map, x, y) => { const k = map[y]?.[x] ?? 'T'; return k === 'i' ? 's' : k }
 
 const STONES = ['#b9ae9e', '#a9a49c', '#c6b699', '#9ba09f', '#b3a08c', '#c9c1b1'].map(h => K(h))
 const SLABS = ['#bdb3a2', '#b2ada3', '#c5baa3', '#a9a8a2'].map(h => K(h)), TERRACE = ['#cdbb98', '#c2b296', '#d6c6a4', '#b9ad97'].map(h => K(h))
@@ -73,17 +74,18 @@ function grass(X, Y) {
   const s = (tone(X, Y) - .5) * 2.4, e = (bayer(X & 1023, Y & 1023) - .5) * .16, c = GREEN[k], d = s > .56 + e ? GREEN[Math.min(5, k + 1)] : s < -.44 + e ? GREEN[Math.max(0, k - 1)] : c
   return c.map((q, n) => (q + d[n]) >> 1)
 }
-// Planks across the way with nails, gaps and a grain. Laid on sand, so the ends are ragged.
+// A deck of long planks with nails and joints. Laid on sand, so its ends are ragged, and its front
+// edge shows the beam below.
 function boards(X, Y, cx, cy, map) {
-  const k = Math.floor(X / 7), x = X - k * 7, long = Math.floor(hash3(k, 7, 51) * 4)
-  const top = at(map, cx, cy - 1) !== 'p', bottom = at(map, cx, cy + 1) !== 'p', y = Y - cy * T
-  if (top && y < 2 + long || bottom && y > T - 3 - long) return null
-  if (x === 6) return PLANK[0]
-  if ((top && y === 4 + long || bottom && y === T - 6 - long) && (x === 1 || x === 4)) return PLANK[1]
-  const tone = hash3(k, Math.floor(Y / 60), 52)
+  const k = Math.floor(Y / 6), y = Y - k * 6, long = Math.floor(hash3(k, 7, 51) * 5), x = X - cx * T, down = (cy + 1) * T - Y
+  if (at(map, cx - 1, cy) !== 'p' && x < long || at(map, cx + 1, cy) !== 'p' && x > 23 - long) return null
+  if (at(map, cx, cy + 1) !== 'p' && down < 5) return down === 4 ? PLANK[0] : down === 1 ? null : PLANK[X % 24 < 3 ? 0 : 1]
+  const joint = (X + Math.floor(hash3(k, 9, 54) * 40)) % 41, n = Math.floor((X + Math.floor(hash3(k, 9, 54) * 40)) / 41), tone = hash3(n, k, 52)
+  if (y === 5 || joint === 0) return PLANK[y === 5 ? 1 : 0]
+  if (y === 2 && (joint === 3 || joint === 38)) return PLANK[1]
   let v = tone < .3 ? 2 : tone > .75 ? 4 : 3
-  if (x === 0) v++
-  if (hash3(k * 3 + (x >> 1), Y >> 3, 53) < .16) v--
+  if (y === 0) v++
+  if (hash3(X >> 3, k * 3 + (y >> 1), 53) < .16) v--
   return PLANK[clamp(v, 1, 5)]
 }
 function stairs(X, Y, cx, cy, map) {
@@ -127,7 +129,9 @@ function cliff(X, Y, cx, cy, map, own) {
   let drop = 99
   const cut = Math.round((noise(81, X / 9, 5) - .5) * 9)
   for (let k = 1; k <= 2 && drop === 99; k++) if (wetAt(map, cx, cy + k) || at(map, cx, cy + k) === 's') drop = (cy + k) * T - Y
-  const wob = noise(82, X / 6, Y / 6), side = wetAt(map, cx + 1, cy) ? (cx + 1) * T - X : 99, west = wetAt(map, cx - 1, cy) ? X - cx * T : 99
+  const low = x => '~vs'.includes(at(map, x, cy))
+  const wob = noise(82, X / 6, Y / 6), side = low(cx + 1) ? (cx + 1) * T - X : 99, west = low(cx - 1) ? X - cx * T : 99
+  if (Y - cy * T < 6 && at(map, cx, cy - 1) === 'c') return Y - cy * T === 5 ? JOINT[0] : slab(X, Y, SLABS, 6, 17, 135)
   if (drop < 30 + cut) {
     const seam = Math.sin((Y + noise(83, X / 21, 1) * 16) * .62), col = noise(84, X / 5, Y / 14)
     let v = 2.4 + seam * .8 + (col - .5) * 3.2 - (drop < 5 ? 1.4 : 0) + (drop > 26 + cut ? 1.6 : 0) - (side < 7 ? 1 : 0) + (west < 5 ? .8 : 0)

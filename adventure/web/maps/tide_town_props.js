@@ -143,4 +143,4 @@ export const PROPS = {
   tt_reeds: [40, 46, 19, 40, (p, v) => { range(13, k => { const x = -13 + k * 2.1, h = 15 + hash3(k, v, 2) * 17, lean = (hash3(k, v, 5) - .4) * 8; p.line(x, 0, x + lean, -h, k % 3 ? '#8fa85a' : '#b9b870', 3); if (k % 3 === 0) { p.ball(x + lean, -h - 2, 1.6, 4, '#8a5a3a') } }); p.edge(.55).shadow(0, 0, 14, 3) }],
   tt_rock: [44, 34, 20, 26, (p, v) => { rock(p, 0, -6, 13 + v % 2 * 3, 10, '#9a8f84', v + 3); rock(p, 10, -2, 7, 6, '#9a8f84', v + 7); range(5, k => p.fill(-9 + k * 4, -2 - (k % 2), 3, 2, '#7f9a58', 3)); p.edge().shadow(2, 1, 17, 5) }],
 }
-export const TALL = { tide_home: [58, 130], tt_nets: [44, 46], tt_market: [44, 62], tt_grill: [32, 58], tt_crane: [40, 108], tt_apple: [34, 72], tt_table: [34, 66], tt_board: [30, 60], tt_bell: [20, 66] }
+export const TALL = { tide_home: [54, 102], tt_nets: [44, 46], tt_market: [44, 62], tt_grill: [32, 58], tt_crane: [40, 108], tt_apple: [34, 72], tt_table: [34, 66], tt_board: [30, 60], tt_bell: [20, 66] }
