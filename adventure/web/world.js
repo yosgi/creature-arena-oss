@@ -520,7 +520,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(look(region).things) {
       const hour=(s.scene.minutes??720)/60, play=s.scene.play||[]
       detail.things({art,c,objects,view,t,look:look(region),region,id:index.regionIds?.[region],rows:map.rows,rest:s.scene.rest||[],ball:s.scene.beachBall,
-        people:pos.filter((_,i)=>s.players[i].region===region), row:id=>play.find(p=>p.id===id), dark:clamp((Math.abs(hour-12)-5)/2,0,1),
+        people:pos.filter((_,i)=>s.players[i].region===region), row:id=>play.find(p=>p.id===id), dark:clamp((Math.abs(hour-12)-5)/2,0,1),wet:env.snow?0:env.wet,
         wild:(form,u,v,face,anim,scale,phase)=>sprite(ids[form],u,v,face,art.imgs[ids[form]+anim]?anim:'Idle',scale,phase,false,true)})
     }
     // The host page has no field.js: decide from this seat's state whether a door is open (same
