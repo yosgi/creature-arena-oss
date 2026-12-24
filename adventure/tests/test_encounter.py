@@ -263,7 +263,9 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         # A shield from the creature's own move would carry its move_id; a card shield has none.
         self.assertNotIn('',shields)
         # The same lineup as a trainer fight (no field entry) still plays its hand as before.
-        del spec['field']
+        # Always against Meowth: a Ditto may win before its trainer needs a shield.
+        self.assertEqual(spec['picks'][1],[spec.pop('field')[1]['family']])
+        spec['picks'][1]=['meowth']
         cards,shields=self.referee_cards(spec)
         self.assertIn('shield',cards)
         self.assertIn('',shields)
