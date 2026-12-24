@@ -47,15 +47,35 @@ function age(key, t) {
 // side: -1 the box lies to the left of the tail, 1 to the right, 0 in the middle, so that the
 // bubbles of two trainers beside each other never overlap. feet: where the speaker stands; when
 // there is no room above their head, the bubble goes below them and a third value is true.
-export function placeBubble(x, y, w, h, side, view, feet) {
-  const lean = side < 0 ? w - 13 : side > 0 ? 13 : w / 2, left = clamp(x - lean, view.x + 4, Math.max(view.x + 4, view.x + view.w - w - 4))
-  const below = feet !== undefined && y - h - 6 < view.y + 4 && feet + h + 14 < view.y + view.h
-  return below ? [left, feet + 10, true] : [left, Math.max(view.y + 4, y - h - 6)]
+// avoid: rectangles [x0, y0, x1, y1] to stay clear of, such as the buttons of the page. The bubble
+// slides along as far as its tail reaches, then tries the other side of the speaker.
+export function placeBubble(x, y, w, h, side, view, feet, avoid = []) {
+  const lean = side < 0 ? w - 13 : side > 0 ? 13 : w / 2, right = Math.max(view.x + 4, view.x + view.w - w - 4), left = clamp(x - lean, view.x + 4, right)
+  const above = Math.max(view.y + 4, y - h - 6), fits = top => top + h + 4 < view.y + view.h, under = feet !== undefined && fits(feet + 10)
+  const below = under && y - h - 6 < view.y + 4
+  if (!avoid.length) return below ? [left, feet + 10, true] : [left, above]
+  const lefts = [left, ...avoid.flatMap(r => [r[0] - w - 4, r[2] + 4]).filter(q => q >= Math.max(view.x + 4, x - w + 9) && q <= Math.min(right, x - 9)).sort((a, b) => Math.abs(a - left) - Math.abs(b - left))]
+  const lower = under ? [feet + 10, ...avoid.map(r => r[3] + 4).filter(q => q > feet + 10 && q < feet + 60 && fits(q)).sort((a, b) => a - b)] : []
+  const tops = below ? [...lower, above] : [above, ...lower]
+  const [u, v] = clearest(w, h, tops.flatMap(top => lefts.map(q => [q, top])), avoid)
+  return v !== above ? [u, v, true] : [u, v]
 }
-export function bubble(c, x, y, text, side, view, size, since, tint, feet) {
+// The first of these corners where a box covers none of the rectangles, or the least of them.
+export function clearest(w, h, corners, avoid) {
+  let best = corners[0], least = Infinity
+  for (const at of corners) {
+    let covers = 0
+    for (const [x0, y0, x1, y1] of avoid) covers += Math.max(0, Math.min(at[0] + w + 2, x1) - Math.max(at[0] - 2, x0)) * Math.max(0, Math.min(at[1] + h + 2, y1) - Math.max(at[1] - 2, y0))
+    if (covers < least) { best = at; least = covers }
+    if (!covers) break
+  }
+  return best
+}
+// Returns the box it covers.
+export function bubble(c, x, y, text, side, view, size, since, tint, feet, avoid) {
   const { rows, w: wide } = rowsOf(c, text, size, size * (WIDE.test(text) ? 11.5 : 16))
   const step = Math.round(size * 1.35), w = Math.ceil(wide) + 14, h = rows.length * step + 8
-  const [left, top, below] = placeBubble(x, y, w, h, side, view, feet), edge = below ? top : top + h, d = below ? -1 : 1
+  const [left, top, below] = placeBubble(x, y, w, h, side, view, feet, avoid), edge = below ? top : top + h, d = below ? -1 : 1
   const tail = clamp(x, left + 9, left + w - 9), k = clamp(since / .14, 0, 1), pop = .7 + .3 * k + .06 * Math.sin(k * Math.PI)
   c.save()
   if (k < 1) { c.globalAlpha *= k; c.translate(tail, edge); c.scale(pop, pop); c.translate(-tail, -edge) }
@@ -71,6 +91,7 @@ export function bubble(c, x, y, text, side, view, size, since, tint, feet) {
   c.textBaseline = 'middle'
   rows.forEach((row, i) => c.fillText(row, left + 7, top + 4.5 + step * (i + .5)))
   c.restore()
+  return [left, top, left + w, top + h]
 }
 
 // ---- Meal ----

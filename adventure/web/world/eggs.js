@@ -6,7 +6,7 @@ import { language } from '../i18n.js'
 import { drawEmote, EMOTES } from '../emotes.js'
 import { single, lampsAt } from '../map_detail.js'
 import { all } from '../maps/index.js'
-import { bubble, rowsOf } from './bond.js'
+import { bubble, clearest, rowsOf } from './bond.js'
 import { placeScale, personScale } from './place_size.js'
 
 const INK = '#253342', PAPER = '#fffaf0'
@@ -198,10 +198,17 @@ function ball(art, c, ids, [, form, shiny], [x, y], side, age, t) {
 }
 // What nobody in particular says: a quiet line below the scene, where both halves of a split
 // screen can show it.
-function caption(c, text, scene, view, size, age) {
+export function placeCaption(x, y, w, h, view, avoid) {
+  const right = Math.max(view.x + 6, view.x + view.w - w - 6), low = view.y + view.h - h - 8
+  const left = clamp(x - w / 2, view.x + 6, right), top = clamp(y, view.y + 6, low), far = ([u, v]) => Math.abs(u - left) + Math.abs(v - top) * 2
+  const lefts = [left, ...avoid.flatMap(r => [r[0] - w - 4, r[2] + 4])].filter(u => u >= view.x + 6 && u <= right)
+  const tops = [top, ...avoid.flatMap(r => [r[1] - h - 4, r[3] + 4])].filter(v => v >= view.y + 6 && v <= low)
+  return clearest(w, h, [[left, top], ...lefts.flatMap(u => tops.map(v => [u, v])).sort((a, b) => far(a) - far(b))], avoid)
+}
+function caption(c, text, scene, view, size, age, avoid) {
   const at = Object.values(scene.cast).map(a => a.at), x = at.reduce((n, p) => n + p[0], 0) / at.length, y = Math.max(...at.map(p => p[1])) + 34
   const { rows, w } = rowsOf(c, text, size, Math.min(view.w * .7, size * 20)), step = Math.round(size * 1.45), wide = w + 22, h = rows.length * step + 9
-  const left = clamp(x - wide / 2, view.x + 6, Math.max(view.x + 6, view.x + view.w - wide - 6)), top = clamp(y, view.y + 6, view.y + view.h - h - 8), k = clamp(age / .25, 0, 1)
+  const [left, top] = placeCaption(x, y, wide, h, view, avoid.length ? [...avoid, ...at.map(([u, v]) => [u - 12, v - 24, u + 12, v + 2])] : avoid), k = clamp(age / .25, 0, 1)
   c.save()
   c.globalAlpha *= k
   c.fillStyle = '#16303ae0'
@@ -214,7 +221,8 @@ function caption(c, text, scene, view, size, age) {
   c.restore()
 }
 // o: pos and followers by seat (null when elsewhere), leads (sprite ids), heads (pixels a bubble
-// has to stay above each trainer), view, big (large interface), ids, t.
+// has to stay above each trainer), view, big (large interface), ids, t, buttons: () => rectangles of
+// the page's controls in the world, which cover what is drawn here.
 export function draw(art, c, s, o) {
   const eggs = eggsOf(s)
   if (!eggs) return
@@ -227,7 +235,8 @@ export function draw(art, c, s, o) {
     if (row && pos[i]) ball(art, c, ids, row, pos[i], pos[1 - i] && pos[1 - i][0] > pos[i][0] ? -1 : 1, rolled, t)
   }
   const said = during('murmur' + o.me, eggs.murmur, t)
-  if (eggs.murmur) bubble(c, eggs.murmur[0], eggs.murmur[1] - 35, eggs.murmur[2], 0, view, size, said, PAPER, eggs.murmur[1])
+  const avoid = eggs.murmur || scene?.says.length ? [...o.buttons?.() || []] : []
+  if (eggs.murmur) bubble(c, eggs.murmur[0], eggs.murmur[1] - 35, eggs.murmur[2], 0, view, size, said, PAPER, eggs.murmur[1], avoid)
   if (!scene) return
   const spots = {}
   for (const [name, a] of Object.entries(scene.cast)) {
@@ -240,10 +249,11 @@ export function draw(art, c, s, o) {
   for (const [id, who, text, code] of scene.says) {
     const at = spots[who]
     if (code) { if (at) emote(c, code, at, t); continue }
-    if (!who) { caption(c, text, scene, view, size, since('say' + id, t)); continue }
+    if (!who) { caption(c, text, scene, view, size, since('say' + id, t), avoid); continue }
     if (!at) continue
     const other = talking.find(p => p !== at && Math.abs(p[0] - at[0]) < 150 && Math.abs(p[1] - at[1]) < 50)
-    bubble(c, at[0], at[1] - at[2], text, !other ? 0 : at[0] < other[0] ? -1 : 1, view, size, since('say' + id, t), PAPER, at[1])
+    const box = bubble(c, at[0], at[1] - at[2], text, !other ? 0 : at[0] < other[0] ? -1 : 1, view, size, since('say' + id, t), PAPER, at[1], avoid)
+    if (avoid.length) avoid.push(box)  // whoever moves aside must not cover the other
   }
 }
 // The usual "!" flashes like an alarm; here it is the calm one.

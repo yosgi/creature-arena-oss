@@ -320,6 +320,7 @@ export function frame(t,list) {
 // - tags / prompts / focus: 1P/2P tags, key hints overhead and action outlines by seat, as in
 //   couchCamera
 // - target: the wild creature selected by this seat (default: field.js)
+// - controls: (view) => rectangles of the seats' buttons on this picture, in the world
 export function drawView(c,s,me,w,h,t,cam) {
   const {sprite,hero,oval,line,rect,rnd} = art
   const co=cam||couch, target=cam ? cam.target??null : hooks.target()
@@ -765,7 +766,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   bond.draw(art,c,s,{pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big:document.documentElement.classList.contains('big-text'),
     names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),prompts:co?.prompts||s.players.map((p,i)=>i===me&&co?couchAct:''),
     lift:s.players.map((p,i)=>mounts.lift(p,i)),room:cam||!bond.bondOf(s)?.race?null:hooks.edgeRoom(view)})
-  if(egg.eggsOf(s))egg.draw(art,c,s,{me,ids,view,t,big:document.documentElement.classList.contains('big-text'),leads:s.players.map(p=>ids[p.lead]),
+  if(egg.eggsOf(s))egg.draw(art,c,s,{me,ids,view,t,buttons:()=>cam?cam.controls?.(view)||[]:hooks.edgeRoom(view).avoid,big:document.documentElement.classList.contains('big-text'),leads:s.players.map(p=>ids[p.lead]),
     pos:pos.map((q,i)=>s.players[i].region===region?q:null),
     followers:pos.map((_,i)=>fresh[i]&&s.players[i].region===region&&!mounts.hidesFollower(i,s.players[i])?companions.get('f'+i)?.pos:null),
     heads:s.players.map((p,i)=>(co?.prompts?.[i]||i===me&&co&&couchAct?60:co?.tags?.[i]||i!==me&&!s.solo?41:34)+mounts.lift(p,i))})
