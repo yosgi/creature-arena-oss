@@ -17,6 +17,13 @@ export function covers(x, y, w, h, rects) {
   for (const [x0, y0, x1, y1, weight = 1] of rects) sum += weight * Math.max(0, Math.min(x + w + 1.5, x1) - Math.max(x - 1.5, x0)) * Math.max(0, Math.min(y + h + 1.5, y1) - Math.max(y - 1.5, y0))
   return sum
 }
+// Whether a text has to leave its place: yes or no is cheaper than how much, and this is asked for
+// every text in every frame. Whoever walks by does not push a text away; they only count when a
+// place is chosen.
+export function blocked(x, y, w, h, rects) {
+  for (const r of rects) if (r[4] !== LIGHT && x + w + 1.5 > r[0] && x - 1.5 < r[2] && y + h + 1.5 > r[1] && y - 1.5 < r[3]) return true
+  return false
+}
 // The first of these corners where a box covers nothing, or the one where it covers least.
 export function clearest(w, h, corners, rects, spoils = null) {
   let best = corners[0], least = Infinity
@@ -98,16 +105,16 @@ const inside = (x, y, w, h) => x >= cur.view.x && y >= cur.view.y && x + w <= cu
 
 // The nearest free place for a box that belongs to the point (x, y). Beyond `corners`, in order of
 // preference, it may go up in steps.
-// spoils(place): what else a place there would cover, 0 for nothing.
+// spoils(place): what else a place there would cover, 0 for nothing; spoils.about: for whom. While
+// that stays the same, a kept place is only asked about twice a second.
 export function settle(key, x, y, w, h, corners, spoils = null) {
   const { view, rects } = cur, h0 = held(key), old = h0 && [x + h0.dx, y + h0.dy], look = due(key)
   const place = at => {
-    hold(key, at[0] - x, at[1] - y, undefined, look)
+    hold(key, at[0] - x, at[1] - y, spoils?.about, look)
     keepFree([at[0], at[1], at[0] + w, at[1] + h])
     return at
   }
-  // Whoever walks by does not push a text away; it only counts when a place is chosen.
-  const stays = old && inside(...old, w, h) && !covers(...old, w, h, rects.filter(r => r[4] !== LIGHT)) && !spoils?.(old)
+  const stays = old && inside(...old, w, h) && !blocked(...old, w, h, rects) && !(spoils && (look || h0.more !== spoils.about) && spoils(old))
   if (stays && !look) return place(old)
   const fit = ([u, v]) => [clamp(u, view.x + EDGE, Math.max(view.x + EDGE, view.x + view.w - w - EDGE)), clamp(v, view.y + EDGE, Math.max(view.y + EDGE, view.y + view.h - h - EDGE))]
   const at = clearest(w, h, corners.map(fit), rects, spoils)
@@ -141,14 +148,16 @@ export function sameHint(a, b) {
 export function placeHints(c, rows, size) {
   const both = sameHint(rows[0], rows[1]), out = []
   const list = both ? [{ ...rows[0], x: (rows[0].x + rows[1].x) / 2, y: Math.min(rows[0].y, rows[1].y), up: Math.max(rows[0].up, rows[1].up), low: Math.max(rows[0].y, rows[1].y),
-    crowds: rows.some(r => r.crowds) ? box => rows.reduce((n, r) => n + (r.crowds?.(box) || 0), 0) : null, second: { key: rows[1].text.slice(0, rows[1].text.indexOf(' ')), color: rows[1].color } }] : rows.filter(Boolean)
+    crowds: rows.some(r => r.crowds) ? Object.assign(box => rows.reduce((n, r) => n + (r.crowds?.(box) || 0), 0), { about: rows.map(r => r.crowds?.about).join() }) : null, second: { key: rows[1].text.slice(0, rows[1].text.indexOf(' ')), color: rows[1].color } }] : rows.filter(Boolean)
   for (const r of list) {
+    const spoils = r.crowds && (at => r.crowds([at[0], at[1], at[0] + w, at[1] + HIGH]))
+    if (spoils) spoils.about = r.crowds.about
     const w = actions.overheadWidth(c, r.text, size, r.second?.key), left = r.x - w / 2, top = r.y - (r.tag ? 59 : 47) - r.up, low = (r.low ?? r.y) + 8
     // Close to the trainer first: over the head, under the feet, beside them; further off only then.
     const line = n => n * (HIGH + 3), beside = v => [[r.x + 16, v], [r.x - 16 - w, v]]
     const corners = [[left, top], [left, top - line(1)], [left, low], ...beside(top), ...beside(top + 14), ...beside(r.y - 22),
       [left, top - line(2)], [left, low + line(1)], [left, top - line(3)], [left, low + line(2)]]
-    const [u, v] = settle('hint' + (both ? 'both' : rows.indexOf(r)), r.x, r.y, w, HIGH, corners, r.crowds && (at => r.crowds([at[0], at[1], at[0] + w, at[1] + HIGH])))
+    const [u, v] = settle('hint' + (both ? 'both' : rows.indexOf(r)), r.x, r.y, w, HIGH, corners, spoils)
     out.push({ ...r, x: u + w / 2, y: v + 9 })
   }
   return out

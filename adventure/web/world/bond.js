@@ -4,7 +4,7 @@
 import { tr, language } from '../i18n.js'
 import { edgeArrow } from '../signs.js'
 import { oneScreen, playsHere, running } from './ear.js'
-import { LIGHT, due, nearer, sees, split, clearest, covers, held, hold, keepFree, taken } from './labels.js'
+import { blocked, due, nearer, sees, split, clearest, covers, held, hold, keepFree, taken } from './labels.js'
 
 const INK = '#253342', PAPER = '#fffaf0'
 const HEARTS = ['#ff6f8e', '#ff9db0']
@@ -67,7 +67,7 @@ export function placeBubble(x, y, w, h, side, view, feet, avoid = []) {
 // The place this bubble had, while nothing covers it and it is still on the picture.
 function again(key, x, y, w, h, view, avoid) {
   const p = held(key), left = p && x + p.dx, top = p && y + p.dy
-  const free = p && left >= view.x && left + w <= view.x + view.w && top >= view.y && top + h <= view.y + view.h && !covers(left, top, w, h, avoid.filter(r => r[4] !== LIGHT))
+  const free = p && left >= view.x && left + w <= view.x + view.w && top >= view.y && top + h <= view.y + view.h && !blocked(left, top, w, h, avoid)
   return free ? [left, top, p.more] : null
 }
 function boxOf(c, text, size) {
@@ -234,10 +234,12 @@ export function crowding(c, s, o, i) {
   const b = bondOf(s), q = b && lineOf(b, o, i)
   if (!q) return null
   const { w, h } = boxOf(c, q.text, q.size)
-  return box => {
+  const crowds = box => {
     const all = [...taken(), box], [left, top] = placeBubble(q.x, q.y, w, h, q.side, o.view, q.feet, all)
     return covers(left, top, w, h, all)
   }
+  crowds.about = q.text
+  return crowds
 }
 function shout(c, text, x, y, k) {
   c.save()

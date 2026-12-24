@@ -51,6 +51,15 @@ class Labels(unittest.TestCase):
           out(all)""")
         self.assertEqual([[2, False, False]]*12, got)
 
+    def test_a_kept_hint_asks_about_the_speech_only_now_and_then_but_at_once_for_new_words(self):
+        got = node("""
+          let asked=0; const about=text=>text&&Object.assign(()=>{asked++;return 0},{about:text})
+          const run=(t,text)=>{asked=0;L.begin(0,0,{x:0,y:0,w:400,h:260},t,[]);L.placeHints(c,[{text:'F 坐下\\n长椅',x:200,y:150,up:0,crowds:about(text)},null],9);return asked}
+          let t=10, sum=0; const first=run(t,'甲')
+          for(let n=1;n<=60;n++) sum+=run(t+n/60,'甲')
+          out([first>0,sum<=6,run(t+1.01,'乙')>0,run(t+1.02,null)])""")
+        self.assertEqual([True, True, True, 0], got)
+
     def test_the_same_thing_for_both_is_said_once_with_both_keys(self):
         got = node(self.PAIR+"""
           const near=scene(['F 起身\\n跷跷板','K 起身\\n跷跷板'],[180,244],null,9), far=scene(['F 起身\\n跷跷板','K 起身\\n跷跷板'],[60,320],null,9)
