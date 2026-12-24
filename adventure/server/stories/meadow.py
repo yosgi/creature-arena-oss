@@ -21,7 +21,7 @@ from stories.meadow_folk import register as register_folk
 from stories.meadow_lullaby import EGGS, SING, MeadowLullaby
 from stories.meadow_play import MeadowPlay
 from stories.meadow_words import CART_SPOT, FED, MeadowWords
-from world.regions import cell, center, route
+from world.regions import REGION_IDS, cell, center, route
 from world.sky import RAIN
 
 # Bread or flute, when the team has both, is for both to decide.
@@ -53,6 +53,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         # 'show' until it leaves, 'leave' until it is out of the lane.
         self.road_move = None
         self.mead_walk = None  # its way to the new place: dict(at, path, long)
+        self.mead_wild_day = None  # the day whose wild partners have made room for it
         self.mead_shove = [None, None]  # when this trainer began to push
         self.mead_react = None  # what the push did: dict(kind, at, seats)
         self.mead_slide = [None, None]  # being thrown back: (at, from, to)
@@ -424,6 +425,13 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
 
     # ---- Every step ----
     def tick_meadow(self, dt):
+        # The wild partners of a new day are placed without a look at the closed cells. They would
+        # come later in this tick; asked for now, nobody sees them inside Snorlax.
+        if self.mead_here():
+            self.ensure_wild_day(MEADOW)
+        if self.mead_wild_day != (day := self.wild_days.get(REGION_IDS[MEADOW])):
+            self.mead_wild_day = day
+            self.make_room()
         self.tick_scene_walk(dt)
         self.tick_push()
         self.tick_hops()

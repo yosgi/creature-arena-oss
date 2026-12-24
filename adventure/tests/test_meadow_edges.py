@@ -483,7 +483,7 @@ class Words(unittest.TestCase):
         run(f, .5)
         for key in DAYS:
             self.assertEqual('walk', f.folk_of(key)['doing'])
-            words = [line for rows in meadow_folk.LINES[key].values() if rows is not meadow_folk.LINES[key]['walk']
+            words = [line for doing, rows in meadow_folk.LINES[key].items() if doing not in ('walk', 'home')
                      for line in rows]
             for _ in range(3):
                 said = talk(f, 0, key)
@@ -629,6 +629,20 @@ class NobodyWalksThroughIt(unittest.TestCase):
                 inside += ['xiaosui'] if r.z == MEADOW and cell(r.pos) in walls else []
                 inside += [m['key'] for m in f.local[MEADOW].values() if cell(m['pos']) in walls]
                 self.assertFalse(inside, (way, f.life.hour(f.now)))
+
+    def test_the_creatures_of_a_new_day_are_not_born_under_it(self):
+        for way in NAPS:
+            f = game()
+            f.flags.update(road='1', road_method=way, mead_flour='-5', mead_told='1')
+            clock(f, 23.9)
+            run(f, 1)
+            day = f.wild_days['windmill_meadow']
+            spawn = f.spawn
+            f.spawn = lambda z, spot, key=None: spawn(z, center(*NAPS[f.road_way()]) if z == MEADOW else spot, key)
+            self.assertTrue(run(f, 5, lambda: f.wild_days['windmill_meadow'] != day))
+            self.assertTrue(f.local[MEADOW])
+            inside = [m['key'] for m in f.local[MEADOW].values() if cell(m['pos']) in f.nap_cells()]
+            self.assertFalse(inside, way)
 
     def test_whoever_stands_where_it_lies_down_steps_aside(self):
         f = game()
