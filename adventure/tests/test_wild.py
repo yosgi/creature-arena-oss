@@ -181,10 +181,10 @@ class FieldTest(unittest.TestCase):
         f = self.field
         # Shaking a tree gives no berries, it only startles wild partners nearby; the same tree
         # can be shaken once in 45 seconds.
-        self.use(0, [29, 28])
+        self.use(0, [17, 14])
         self.assertNotIn('special', f.life.bags[0])
         self.assertTrue(f.notices[0])
-        self.use(1, [29, 28])
+        self.use(1, [17, 14])
         self.assertEqual(f.notices[1][1], '刚刚找过了')
         self.a['pos'] = HOME.copy()
         f.offline[1] = True  # nobody to wait for
@@ -254,8 +254,8 @@ class FieldTest(unittest.TestCase):
         _, x, y, *_ = ROOMS[ROOM_POS['room.lab']]
         self.assertFalse(visible(center(x, y+1), center(x, y-3)))
         self.assertFalse(route(HOME, center(x, y)))
-        self.assertFalse(route(HOME, center(26, 18)))  # garden fence
-        self.assertTrue(route(HOME, center(25, 18)))
+        self.assertFalse(route(HOME, center(55, 19)))  # garden fence
+        self.assertTrue(route(HOME, center(55, 18)))
         for a in ['throw', 'feed', 'lead', 'move', 'axis', 'approach']:
             for val in (1, True, -1, 99999, None, '0', {}, [1, {}], [1e20, 0], [0, float('nan')]):
                 f.act(0, a, val)
