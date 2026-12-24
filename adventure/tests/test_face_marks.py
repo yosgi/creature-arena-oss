@@ -60,6 +60,15 @@ class FaceMarks(unittest.TestCase):
             else:
                 self.assertEqual(rest-1, up)
 
+    def test_nothing_is_drawn_on_a_closed_helmet(self):
+        art = json.dumps((WEB / 'trainer_art.js').as_uri())
+        got = node('''
+          const {OUTFIT_LOOKS}=await import(%s), armor=[]
+          const mark=(outfit,accessories={})=>{const s={players:[{outfit,accessories}],scene:{trip:{mead:{worn:['curls']}}}};M.markFaces(s);return s.players[0].accessories.drawn||''}
+          for(const [k,v] of Object.entries(OUTFIT_LOOKS))if((mark(k)==='')!==!!v.armor)armor.push(k)
+          console.log(JSON.stringify([armor,mark('knight'),mark('knight',{head:'crown'}),mark('knight',{head:'star_pins'}),mark('')]))''' % art)
+        self.assertEqual([[], '', 'curls', '', 'curls'], got)
+
     def test_the_faces_are_clean_again_in_the_morning(self):
         got = node('''
           const s={players:[{accessories:{hand:'silver_sword'}},{accessories:{}}],scene:{trip:{mead:{worn:['curls','bird'],hair:'curls'}}}}, out=[]

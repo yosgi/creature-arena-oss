@@ -5,6 +5,8 @@
 // The eyes of a hero reach down to row 18 of the sheet and the mouth is in row 19 (trainer_art.js):
 // there is no free row between them. So the strokes are half a pixel fine, the moustaches take the
 // row of the old mouth, and a new mouth goes below them.
+import { LIGHT_HEADS } from './gear_items.js'
+
 export const MARKS = ['whiskers', 'moustache', 'curls']
 const PEN = '#2a2230', LIPS = '#a8574f'
 // Strokes [first column, row, length] in half pixels. Columns count from the middle of the face, from
@@ -38,6 +40,11 @@ export function drawMark(g, kind, view, bob) {
   line(lips[view])
 }
 
+// The opening of a helmet leaves four pixels of the face: a moustache would lie on the metal, and cut
+// to the opening it is a black mask. So nothing shows until the helmet is off, or a crown or a
+// flower takes its place.
+const HELMETS = new Set(['knight', 'gold_armor'])
+const closed = p => HELMETS.has(p.outfit) && (!p.accessories?.head || LIGHT_HEADS.has(p.accessories.head))
 // Xiaosui is painted at several places: as a resident, in an easter egg and with her cart.
 const XIAOSUI = 18, looks = Object.fromEntries(MARKS.map(kind => [kind, { id: XIAOSUI, accessories: { drawn: kind } }]))
 let girl = ''
@@ -48,7 +55,7 @@ export function markFaces(s) {
   const mead = s.scene?.trip?.mead
   girl = mead?.hair || ''
   s.players.forEach((p, i) => {
-    const kind = MARKS.includes(mead?.worn?.[i]) ? mead.worn[i] : undefined
+    const kind = MARKS.includes(mead?.worn?.[i]) && !closed(p) ? mead.worn[i] : undefined
     if (p.accessories?.drawn === kind) return
     const { drawn, ...own } = p.accessories || {}
     p.accessories = kind ? { ...own, drawn: kind } : own
