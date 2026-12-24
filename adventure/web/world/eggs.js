@@ -7,6 +7,7 @@ import { drawEmote, EMOTES } from '../emotes.js'
 import { single, lampsAt } from '../map_detail.js'
 import { all } from '../maps/index.js'
 import { bubble, rowsOf } from './bond.js'
+import { placeScale, personScale } from './place_size.js'
 
 const INK = '#253342', PAPER = '#fffaf0'
 const THINGS = all('eggs')
@@ -109,7 +110,8 @@ export function faceOf(a, t) {
   return a.pose?.[0] === 'spin' ? Math.floor(since('pose' + a.pose[1], t) * 11 + a.face) % 8 : a.face
 }
 const bodySize = (art, id) => { const b = art.imgs[id + 'Idle']?.bounds; return b ? clamp(34 / Math.max(b.width, b.height), .72, .95) : .9 }
-const tallness = (art, id) => { const b = art.imgs[id + 'Idle']?.bounds; return b ? b.height * bodySize(art, id) : 28 }
+const scaleOf = (art, id, a) => (a.place ? placeScale(...a.place, art.imgs[id + 'Idle']?.bounds) : bodySize(art, id) * (a.scale || 1))
+const tallness = (art, id, a = {}) => { const b = art.imgs[id + 'Idle']?.bounds; return b ? b.height * scaleOf(art, id, a) : 28 }
 
 // ---- Things and people, sorted with everything else ----
 export function objects(E, s) {
@@ -126,8 +128,8 @@ export function objects(E, s) {
     if (near(x, y)) out.push([y, () => {
       c.save()
       const anim = stand(c, a, x, y, t, !!art.imgs[ids[a.form] + 'Sleep']), face = faceOf(a, t)
-      if (a.form) art.sprite(ids[a.form], x, y, face, art.imgs[ids[a.form] + anim] ? anim : 'Idle', bodySize(art, ids[a.form]) * (a.scale || 1), now?.phase || 0, !!a.shiny, true)
-      else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : a.look, x, y, face, a.walk ? t * 8 : null, .95)
+      if (a.form) art.sprite(ids[a.form], x, y, face, art.imgs[ids[a.form] + anim] ? anim : 'Idle', scaleOf(art, ids[a.form], a), now?.phase || 0, !!a.shiny, true)
+      else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : a.look, x, y, face, a.walk ? t * 8 : null, a.place ? personScale(a.place[0]) : .95)
       c.restore()
     }])
   }
@@ -228,7 +230,7 @@ export function draw(art, c, s, o) {
   const spots = {}
   for (const [name, a] of Object.entries(scene.cast)) {
     const at = a.seat !== undefined ? followers[a.seat] : cast.get(name)?.pos || a.at
-    if (at && !(a.air > .5)) spots[name] = [at[0], at[1], a.form ? tallness(art, ids[a.form]) * (a.scale || 1) + 5 : 35]
+    if (at && !(a.air > .5)) spots[name] = [at[0], at[1], a.form ? tallness(art, ids[a.form], a) + 5 : 35]
   }
   'AB'.split('').forEach((name, i) => { if (pos[i]) spots[name] = [pos[i][0], pos[i][1], o.heads[i]] })
   for (const [name, a] of Object.entries(scene.cast)) if (a.emote && spots[name]) emote(c, a.emote, spots[name], t)

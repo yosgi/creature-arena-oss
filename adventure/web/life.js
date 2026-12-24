@@ -9,6 +9,7 @@ import * as north from './north.js'
 import * as valley from './valley.js'
 import {drawTeacher} from './steeds.js'
 import {umbrella} from './weather.js'
+import {placeScale, personScale} from './world/place_size.js'
 import {spot as townSpot, orangeTag} from './town.js'
 // Number of outdoor regions and their looks, passed in by configure once info.json has loaded.
 let world={zones:12,looks:[]}
@@ -439,8 +440,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
           return
         }
         const boss=s.kind==='boss'||s.kind==='legend'
-        const size=art.imgs[ids[s.form]+'Idle']?.bounds
-        const scale=size?Math.min(2,(boss?50:34)/Math.max(size.width,size.height)):1
+        const scale=placeScale(k,s.kind,art.imgs[ids[s.form]+'Idle']?.bounds)
         const slide=s.kind==='elite'?Math.sin(t*1.5)*7:0
         if(boss)glow(u,v-12,32+3*bob,s.kind==='legend'?'#eebdff77':'#ffb05755')
         const px=u+slide, py=v+bob*2
@@ -514,15 +514,14 @@ function farm(art,c,s,u,v,t,ids,face) {
       c.save();c.globalAlpha=.75;line(u+5,v-14,x,y+9,'#f4f1e4',.9);c.restore()
       kite(art,x,y,t)
     }
-    art.hero(art.dressed(s.trainer,s.outfit),u,v,face,null,k==='farm_kid'?.82:.95)
+    art.hero(art.dressed(s.trainer,s.outfit),u,v,face,null,personScale(k))
     if(s.call&&!art.talking){
       const y=v-44+Math.abs(Math.sin(t*4))*-5
       rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a');rect(u-3,y+8,6,2,'#253342')
     }
   }else if(k==='farm_steed')drawTeacher(art,c,ids,s.form,u,v,t)
   else{
-    const size=art.imgs[ids[s.form]+'Idle']?.bounds
-    const scale=size?Math.min(2,30/Math.max(size.width,size.height)):1
+    const scale=placeScale(k,s.kind,art.imgs[ids[s.form]+'Idle']?.bounds)
     sprite(ids[s.form],u,v,k==='farm_dog'?6:2,'Idle',scale)
     if(s.blanket){oval(u+1,v-8,11,6,'#7b5a86');oval(u+1,v-9,10,5,'#c59ad0');for(const x of [-5,0,5])rect(u+x,v-13,2,8,'#fff1d0')}
     if(s.call&&!art.talking){

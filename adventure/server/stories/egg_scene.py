@@ -423,7 +423,7 @@ class Eggs(EggHints, EggCast):
         cast = {}
         for name, a in s['cast'].items():
             row = dict(at=[round(v, 1) for v in a['pos']], face=a['face'], walk=int(a['moving']))
-            row.update({k: a[k] for k in ('form', 'look', 'outfit', 'seat') if a.get(k) not in (None, '')})
+            row.update({k: a[k] for k in ('form', 'look', 'outfit', 'seat', 'place') if a.get(k) not in (None, '')})
             if a.get('shiny'):
                 row['shiny'] = True
             if a.get('scale', 1) != 1:
