@@ -20,7 +20,7 @@ import * as school from './school.js'
 import * as bay from './bay.js'
 import * as mounts from './mounts.js'
 import * as valley from './valley.js'
-import { watchCast, speakerMarks } from './talk.js'
+import { watchCast, speakerMarks, speakersSeen } from './talk.js'
 import * as gyms from './gyms.js'
 import * as bond from './world/bond.js'
 import * as egg from './world/eggs.js'
@@ -58,7 +58,7 @@ import { layersOf, groundShadows } from './world/light_layers.js'
 import { lampsOutside } from './world/lamplight.js'
 import { watchFire, firesSeen } from './world/firelight.js'
 import { moodAt, blank } from './daylight.js'
-import { splitCamera, halfPlane, clipTo, halves } from './world/camera.js'
+import { splitCamera, halfPlane, clipTo, halves, seamShown, drawSeam } from './world/camera.js'
 import {
   frames, companions, smooth, escortLook, escortDrawn, trailCompanion
 } from './world/motion.js'
@@ -67,6 +67,7 @@ import * as labels from './world/labels.js'
 import { begin as beginTop, onTop, paint as paintTop } from './world/on_top.js'
 import { shift } from './world/free_room.js'
 import { begin as coverings } from './world/reveal.js'
+import { watch, watcher, faceTo } from './world/watcher.js'
 export { fx, index, art, tile, ids, look, landOf } from './world/catalog.js'
 export { regionStats, loadArea, roomSize, wholeRoom } from './world/regions.js'
 export { splitCamera, clipTo } from './world/camera.js'
@@ -361,6 +362,9 @@ export function frame(t,list) {
   frameStart=performance.now()
   built=0
 }
+// The line between the halves, by whoever puts the second one on the screen, after that.
+const seam={shown:0,ux:1,uy:0}
+export const seamOver=(c,w,h)=>drawSeam(c,w,h,seam.ux,seam.uy,seam.shown)
 // Draws one camera; call frame first. c is scaled, with its origin at the camera's upper left; w x
 // h is the camera's size in world pixels. Without cam: a single seat, or couch play with two iframe
 // layers (uses couch from couchCamera). With cam: several cameras on one page, and couch is
@@ -374,8 +378,12 @@ export function frame(t,list) {
 // - tags / prompts / focus: 1P/2P tags, key hints overhead and action outlines by seat, as in
 //   couchCamera
 // - target: the wild creature selected by this seat (default: field.js)
+// - targets / talkers: in a merged view the selected creatures of both seats, and by seat what is said
+//   to each (as in talks)
 // - controls: (view) => rectangles of the seats' buttons on this picture, in the world
+// - talkBoxes: the same for the dialogue boxes
 export function drawView(c,s,me,w,h,t,cam) {
+  seam.shown=0
   const {sprite,hero,oval,line,rect,rnd} = art
   const co=cam||couch, target=cam ? cam.target??null : hooks.target()
   // Draw the region this seat is in, or only a background until it is ready.
@@ -408,23 +416,31 @@ export function drawView(c,s,me,w,h,t,cam) {
   const fresh=s.players.map((p,i)=>!!placed[i] && placedIn[i]===p.region)
   const pos=s.players.map((p,i)=>fresh[i] ? placed[i] : rides[i]?[rides[i][0]+(rides[i][2]-rides[i][0])*rides[i][4],rides[i][1]+(rides[i][3]-rides[i][1])*rides[i][4]]:p.pos)
   const looks=pos.map((p,i)=>fresh[i] ? eyes[i] : p)
-  let cx=looks[me][0], cy=looks[me][1]+h*.02, cut=null, clip=null, apart=0
+  const talks=(co?.talks||[hooks.talk?.()]).filter(Boolean)
+  // One picture for both trainers, in halves or whole: whatever reacts to a trainer reacts alike in it.
+  const joined=!!(cam ? cam.split : couch?.pts) && s.players[1-me]?.region===region && !!pos[1-me]
+  watch(pos.map((p,i)=>s.players[i].region===region ? p : null),me,{
+    joined,zone:region,t,speakers:[0,1].map(i=>co?.talkers?.[i] ? speakersSeen([co.talkers[i]])[0] : null)})
+  let cx=looks[me][0], cy=looks[me][1]+h*.02, cut=null, clip=null, apart=0, toward=null
   if(cam) {
     if(cam.center) [cx,cy]=cam.center
     else if(cam.split && pos[1-me]) {
       const P=cam.pts||looks, k=splitCamera(P[me],P[1-me],w,h)
       cx=k.cx; cy=k.cy; apart=k.apart
-      if(cam.clip===true) clip=halfPlane(w,h,-k.ux,-k.uy)
+      if(cam.clip===true) { clip=halfPlane(w,h,-k.ux,-k.uy); toward=k }
     }
     if(Array.isArray(cam.clip)) clip=cam.clip
   } else if(couch?.pts && !indoor){
     const k=splitCamera(couch.pts[me],couch.pts[1-me],w,h)
     cx=k.cx; cy=k.cy; apart=k.apart
-    if(couch.top)cut=k
+    if(couch.top)cut=toward=k
   }
-  if(!indoor)[cx,cy]=bay.camera(s.scene.trip,me,cx,cy,t,!!(cut||clip))
-  if(!indoor)[cx,cy]=north.camera(s.scene.trip,me,co?[me,1-me].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[me]],cx,cy,w,h,t)
-  if(!indoor && !cut && !clip)[cx,cy]=asideCamera(s.scene.trip,me,cx,cy,t)
+  // A camera that a story leads shows what it wants to show; nothing lifts it for a dialogue.
+  let led=false
+  const lead=([u,v,on])=>{ cx=u; cy=v; led||=!!on }
+  if(!indoor)lead(bay.camera(s.scene.trip,me,cx,cy,t,joined))
+  if(!indoor)lead(north.camera(s.scene.trip,me,co?[me,1-me].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[me]],cx,cy,w,h,t))
+  if(!indoor && !cut && !clip)lead(asideCamera(s.scene.trip,me,cx,cy,t))
   // The canvas has 2 pixels per world pixel, so round the camera to half pixels for smoother
   // scrolling.
   const snap=v=>Math.round(v*2)/2
@@ -434,17 +450,34 @@ export function drawView(c,s,me,w,h,t,cam) {
   const both=!!(cut||clip||cam?.split) && !!pos[1-me], P=cam?.pts||couch?.pts||looks
   // Each half of the screen has its own camera; together or apart: camera.js.
   const parts=both?halves(P,w,h,inside):null
-  let other=parts?.[1-me].at
+  if(toward) { seam.shown=seamShown(parts); seam.ux=toward.ux; seam.uy=toward.uy }
+  let other=parts?.[1-me].at, low=0
+  // For a dialogue the camera also makes room for the friend beside this player and for whoever
+  // speaks. In a view of one trainer the friend counts only in the same dialogue, or the picture would
+  // move whenever they walk by. The two layers of the older couch picture each know only their own box.
+  const talkIn=ats=>{
+    const boxes=led || !talks.length || !cam && couch?.pts ? [] : cam ? cam.talkBoxes?.({x:0,y:0,w,h})||[] : hooks.edgeRoom({x:0,y:0,w,h})?.talk||[]
+    if(!boxes.length) return null
+    // In the view of the first camera that shows them, so that both halves of a picture agree.
+    const on=([a,b])=>ats.map(([u,v])=>[a-u,b-v]).find(([u,v])=>u>0 && u<w && v>0 && v<h+44)
+    const people=both ? pos.map((p,i)=>[p[0]-ats[i][0],p[1]-ats[i][1]]) : pos.filter((_,i)=>i===me || s.scene.trip?.point?.along && s.players[i]?.region===region).map(on).filter(Boolean)
+    return {boxes,people,speaker:speakersSeen(talks).map(on).find(Boolean)}
+  }
   if(!indoor) {
     const [px,py]=inside(cx,cy)
     // Both halves look at the same two places on the screen and move alike.
     const seen=(both?[0,1]:[me]).map(i=>{ const [u,v]=both?parts[i].at:[px,py]; return [pos[i][0]-u,pos[i][1]-v] })
-    const [mx,my]=shift(both?'both':me,t,w,h,seen,controls({x:0,y:0,w,h}))
-    cx=px+w/2-mx; cy=py+h/2-my
+    const [mx,my]=shift(both?'both':me,t,w,h,seen,controls({x:0,y:0,w,h}),talkIn(both?parts.map(p=>p.at):[[px,py]]))
+    cx=px+w/2-mx; cy=py+h/2-my; low=Math.max(0,-my)
     if(both) other=[other[0]-mx,other[1]-my]
   }
   const corner=(u,v)=>[indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(u,0,width-w)),
-    indoor && (height<=240 || height<=h)?snap((height-h)/2):snap(clamp(v,0,height-h))]
+    indoor && (height<=240 || height<=h)?snap((height-h)/2+low):snap(clamp(v,0,height-h+low))]
+  if(indoor) {
+    const ats=both?parts.map(p=>corner(...p.at)):[corner(cx-w/2,cy-h/2)]
+    low=Math.max(0,-shift('room'+(both?'':me),t,w,h,[],[],talkIn(ats))[1])
+    cy+=low
+  }
   const [x,y]=corner(cx-w/2,cy-h/2), half=parts?.[me].half
   view=R.view=views[me]={x,y,w,h}
   const hints=[null,null], behind=[]
@@ -507,8 +540,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   }
   for(const npc of s.scene.gymStaff||[]){
     const [u,v]=npc.pos
-    const [px,py]=pos[me]
-    const face=(Math.round(Math.atan2(u-px,py-v)*4/Math.PI)+8)%8
+    const face=faceTo(u,v)
     objects.push([v,()=>{
       hero(npc.look,u,v,face,npc.approach?t*8:null,.95)
       if(npc.approach) onTop(c,()=>{
@@ -558,7 +590,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // In Red Rock Valley's old village it is always evening: the nearer the camera, the more the sky
   // turns to evening and the weaker rain and fog.
   const dusk=valley.mood(map,trip,[x+w/2,y+h/2])
-  const env=weather.sense(me,{sky:trip?.sky||'',brief:!!trip?.lakeRain,look:look(region),indoor,minutes:s.scene.minutes,quiet:trip?.fog===2,strength:1-dusk.k,
+  const env=weather.sense(joined?0:me,{sky:trip?.sky||'',brief:!!trip?.lakeRain,look:look(region),indoor,minutes:s.scene.minutes,quiet:trip?.fog===2,strength:1-dusk.k,
     near:!!trip?.spots?.some(q=>q.id==='raikou')},t)
   const clockNow=s.scene.minutes??720, lateHour=clockNow<360 || clockNow>=1056
   setMinutes(clockNow)
@@ -630,15 +662,15 @@ export function drawView(c,s,me,w,h,t,cam) {
     shown:i=>!s.scene.openGates || s.scene.openGates.includes(i)})
   // With several cameras each seat has its marker; a single seat draws only the one in its current
   // region.
-  const mk=cam ? marks.get(me) : R===cur && marker
-  if(mk && (!cam || mk[3]===region) && t-mk[2]<.5) oval(mk[0],mk[1],6,3,'#fff1abbb')
+  for(const mk of cam ? (joined?[0,1]:[me]).map(i=>marks.get(i)) : [R===cur && marker])
+    if(mk && (!cam || mk[3]===region) && t-mk[2]<.5) oval(mk[0],mk[1],6,3,'#fff1abbb')
   const worn=s.players.map(p=>art.dressed(p.look,p.outfit,p.accessories))
   const decks=indoor?[]:mounts.deckCopies(c,index,region,map.rows,s,pos)
   if(!indoor)mounts.drawWater(art,c,index,region,map.rows,view,t,s)
   if(!indoor)swimmers.draw(art,c,index.swimmers,s.scene.trip?.swim,view,t,ids,rim)
   // Rooms have investigation spots too. While someone speaks, note where people at story spots are
   // drawn, to put the exclamation mark on the speaker at the end (talk.js).
-  const talks=(co?.talks||[hooks.talk?.()]).filter(Boolean), cast=talks.length?watchCast(art,talks):null
+  const cast=talks.length?watchCast(art,talks):null
   // A player or resident who has just started speaking hops twice.
   const talkHop=test=>Math.max(0,...talks.filter(test).map(o=>speakerHop(o.since)))
   school.draw(cast?.art||art,c,objects,s,me,view,pos,t,ids,indoor,!indoor && !!(cam?cam.split:couch?.pts))
@@ -649,10 +681,10 @@ export function drawView(c,s,me,w,h,t,cam) {
   const bayNow=s.scene.trip?.bay ? bay.stage(cast?.art||art,c,objects,s.scene.trip,view,people,t,undefined,front) : null
   const here=pos.map((p,i)=>s.players[i].region===region ? p : [-1e4,-1e4])
   if(map.village)valley.draw(cast?.art||art,c,objects,s.scene.trip,map,view,here,t,ids)
-  const words=gyms.draw(art,cast?.art||art,c,objects,R,s,view,pos,me,t,ids)
+  const words=gyms.draw(art,cast?.art||art,c,objects,R,s,view,pos,t,ids)
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
   if(!indoor) town.draw(art,c,objects,R,s,s.scene.trip,view,pos,t,ids)
-  if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
+  if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids)
   for (const m of s.scene.wild) {
     const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote,hooked]=m
     if(a<x-30||a>x+w+30||b<y-12||b>y+h+36) continue
@@ -664,7 +696,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       continue
     }
     objects.push([v,()=>{
-      const hidden=(key==='ditto'||key==='scyther') && !down && Math.hypot(u-pos[me][0],v-pos[me][1])>90
+      const hidden=(key==='ditto'||key==='scyther') && !down && Math.hypot(u-watcher(u,v)[0],v-watcher(u,v)[1])>90
       if(hidden){
         if(key==='ditto'){oval(u,v-5,9,8,'#817f85');oval(u-3,v-9,4,3,'#b7b0b5');rect(u+2,v-6,2,2,'#321d3c')}
         else for(let i=-2;i<=2;i++)line(u+i*3,v,u+i*4+Math.sin(t*8)*2,v-11,'#45884d',2)
@@ -817,14 +849,14 @@ export function drawView(c,s,me,w,h,t,cam) {
   })
   if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)
   const together=indoor && !!cam?.split && !!pos[1-me]
-  life.residents(art,objects,s.scene.people,together?[pos[me],pos[1-me]]:[pos[me]],t,indoor?0:env.wet,name=>talkHop(o=>o.who===name),c)
+  life.residents(art,objects,s.scene.people,t,indoor?0:env.wet,name=>talkHop(o=>o.who===name),c)
   const keeper=indoor && s.scene.keeper, staff=keeper || indoor && s.scene.leaving
-  if(staff)life.keeper(art,objects,staff,together?[pos[me],pos[1-me]]:[pos[me]],t,s.scene.gait||[])
+  if(staff)life.keeper(art,objects,staff,t,s.scene.gait||[])
   if(!indoor)bond.mealMat(art,objects,s)
   bond.raceFlag(art,objects,s,t)
   egg.objects({art,c,objects,view,t,ids,look:look(region),region,dark:clamp((Math.abs((s.scene.minutes??720)/60-12)-5)/2,0,1),people},s)
   if(!indoor)asidePartner(art,objects,me,worn[1-me],t)
-  if(target && !indoor)behind.push([target[2],target[3],me+':wild'])
+  if(!indoor)for(const [n,q] of (joined && cam?.targets || [target]).entries()) if(q)behind.push([q[2],q[3],me+':wild'+n])
   hidden.add(c,objects,behind)
   objects.push([-2,()=>drawFocus(c,s,me,pos,t,R,co,target,true)])
   const big=document.documentElement.classList.contains('big-text')
@@ -867,10 +899,10 @@ export function drawView(c,s,me,w,h,t,cam) {
   weather.air(c,map,look(region),view,env,{low:fx.quality==='low',apart})
   if(bayNow)bay.overlay(art,c,bayNow,view,pos.map((p,i)=>s.players[i].region===region ? p : null),me,t)
   if(s.scene.trip?.lampNorth)bay.northLight(art,c,map.buildings,s.scene.minutes,t)
-  bay.bars(art,bayNow,view,me)
+  bay.bars(art,bayNow,view,me,joined)
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
   town.above(art,c,R,s,s.scene.trip,view,pos,t)
-  north.overlay(art,c,s.scene.trip,view,pos[me],t,ids)
+  north.overlay(art,c,s.scene.trip,view,t,ids)
   // Action targets come after the night tint, to be just as clear at night; then the names and signs,
   // over everything that stands in the picture (world/on_top.js), and then what is said.
   drawFocus(c,s,me,pos,t,R,co,target)
@@ -901,6 +933,11 @@ export function drawView(c,s,me,w,h,t,cam) {
     edgeArrow(c,view,a,b,'#8fe6ff',(p.name||tr('队友'))+' '+meters+'m',t,big,room)
   })
   if(!indoor)asideMist(c,me,view,t)
+  // Raised for a dialogue at the lower edge of a map, the picture ends in the dark behind the box.
+  if(!indoor && low && y+h>height+.5) {
+    for(let n=0;n<6;n++) rect(x,height-4*n-4,w,4,'rgba(18,38,49,'+(.9-n*.15).toFixed(2)+')')
+    rect(x,height,w,y+h-height,'#122631')
+  }
   // Both players share the view of a small room: whoever enters second causes no second fade.
   const arrived=together ? Math.min(...[me,1-me].map(i=>arrivals.get(i) ?? Infinity)) : arrivals.get(me) ?? arrivalAt
   const lacking=gapsNow()>lacked, dark=curtain(me,R,arrived,jumps[me],lacking,t)
@@ -913,9 +950,10 @@ export function drawView(c,s,me,w,h,t,cam) {
     rect(x,y,w,h,'#132b33')
   }
   c.restore()
-  if(clip && !cam.defer) c.restore()
+  if(clip && !cam.defer) { c.restore(); seamOver(c,w,h) }
   if(cut){
     c.restore()
+    seamOver(c,w,h)
     // The lower layer's (1P) buttons must stay visible: cut their positions out of this picture.
     const ratio=w/innerWidth
     for(const [u,v,bw,bh] of couch.holes||[])c.clearRect(u*ratio-1,v*ratio-1,bw*ratio+2,bh*ratio+2)

@@ -185,6 +185,8 @@ class Trip:
             point = {k: v for k, v in point.items() if k != 'news'}
         if point and joint:
             point['joint'] = joint
+        if point and self.reads_along(i):
+            point['along'] = True
         return dict(dict(
             pledges=self.pledge_view() if joint else None,
             hush=hush,

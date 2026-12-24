@@ -6,6 +6,7 @@
 // an entry to EXTERIORS and to ROOMS ({ paint, live, leader }); world.js needs no change.
 import { tr } from './i18n.js'
 import { above } from './world/labels.js'
+import { watcher } from './world/watcher.js'
 import { rowsOf } from './world/bond.js'
 
 const T = 24
@@ -788,7 +789,7 @@ export function ground(art, c, R, scene, view, t) {
 const PET = { 'gym_staff:tide:0': 'krabby', 'gym_staff:wind:0': 'mareep', 'gym_staff:wind:1': 'flaaffy', 'gym_staff:maple:0': 'tapwren', 'gym_staff:maple:1': 'nestkeeper' }
 // lens is talk.js's camera helper, which needs to know where the leader is drawn. Returns bubbles
 // to draw last.
-export function draw(art, lens, c, objects, R, s, view, pos, me, t, ids) {
+export function draw(art, lens, c, objects, R, s, view, pos, t, ids) {
   const g = s.scene.gym
   if (!R.gym || !g) return null
   const room = ROOMS[R.gym]
@@ -800,13 +801,13 @@ export function draw(art, lens, c, objects, R, s, view, pos, me, t, ids) {
   const talks = []
   for (const npc of s.scene.gymStaff || []) {
     const [u, v] = npc.pos
-    objects.push([v - 1, () => mon(art, ids, PET[npc.id], u + 18, v + 2, face(u + 18, v, ...pos[me]), 24, t)])
+    objects.push([v - 1, () => mon(art, ids, PET[npc.id], u + 18, v + 2, face(u + 18, v, ...watcher(u, v)), 24, t)])
     if (g.say?.key === npc.id) talks.push([u, v - 32, g.say.text])
     else if (!g.open) objects.push([v + 60, () => { const y = v - 42 + Math.sin(t * 3) * 1.5; art.oval(u, y, 7, 6, '#253342'); art.oval(u, y, 6, 5, '#fffaf0'); for (const d of [-3, 0, 3]) art.rect(u + d - .5, y - .5, 2, 2, '#253342') }])
   }
   if (g.stage.state !== 'away') {
     const spot = s.scene.trip?.spots?.find(q => SPOT[q.id] === R.gym)
-    const at = room.leader(lens, c, objects, R, g, view, t, ids, pos[me], spot)
+    const [sx, sy] = R.map.gym.stage, at = room.leader(lens, c, objects, R, g, view, t, ids, watcher(mid(sx), mid(sy)), spot)
     if (g.stage.line) talks.push([...at, g.stage.line])
   }
   return talks.length || room.pin ? () => { room.pin?.(art, c, g, view); for (const [x, y, text] of talks) if (seen(view, x, y, 60)) bubble(c, x, y, text, view) } : null
