@@ -102,6 +102,21 @@ class Labels(unittest.TestCase):
           out([free[3]<150,under[1]>150,two.every(b=>b[1]>150),hit(...two)])""")
         self.assertEqual([True, True, True, False], got)
 
+    def test_a_hint_keeps_off_a_house_and_a_bubble_does_not(self):
+        """Before a house: under the feet, also when one walks up to it; over the head again behind it."""
+        got = node("""
+          let t=performance.now()
+          const at=(feet,more=[])=>{ L.begin(0,0,{x:0,y:0,w:400,h:300},t+=.6,[]); L.person(132,feet,0,14).forEach(L.keepFree); more.forEach(L.keepFree); L.building([80,40,190,140])
+            L.placeHints(c,[{text:'F 对话\\n石花',x:132,y:feet,up:0,tag:true,id:1},null],9); return L.taken().at(-1) }
+          const free=q=>!hit(q,[80,40,190,140]), out1=[]
+          for(const feet of [260,240,220,190,170,150,146]) out1.push(free(at(feet)))
+          const over=at(260)[3]<260, wall=at(150,[[0,154,400,300]])
+          const two=[150,150].map(feet=>{ L.begin(0,0,{x:0,y:0,w:400,h:300},t+=.6,[]); L.person(132,feet,0,14).forEach(L.keepFree); L.building([80,40,190,140]); L.building([60,168,200,290])
+            L.placeHints(c,[{text:'F 对话\\n石花',x:132,y:feet,up:0,tag:true,id:1},null],9); return L.taken().at(-1)[1]>feet })
+          L.begin(0,0,{x:0,y:0,w:400,h:300},t+=9,[]); L.building([80,40,190,140]); const bubble=L.above('b',132,120,60,20)
+          out([out1,over,wall[3]<150,bubble[1],two])""")
+        self.assertEqual([[True]*7, True, True, 100, [True, True]], got)
+
     def test_the_hint_at_a_door_is_under_the_feet_wherever_one_stops(self):
         """Walking up to the house one stops above the middle of the door cell (5,4) or below it."""
         got = node("""

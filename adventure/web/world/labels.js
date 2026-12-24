@@ -10,6 +10,7 @@ const EDGE = 4 // px to the edge of the view
 export const FACE = 3 // how much covering a face counts
 export const LIGHT = .4 // a partner or a townsperson
 export const PET = .9 // the face of a partner
+export const HOUSE = .2 // a house: its door, its sign and its roof
 export const HIGH = 14 // height of a key hint
 
 // ---- Geometry ----
@@ -37,10 +38,13 @@ export function clearest(w, h, corners, rects, spoils = null) {
 }
 
 // ---- The places taken in this view ----
-let cur = { group: 0, t: 0, view: { x: 0, y: 0, w: 1e6, h: 1e6 }, rects: [], half: null, other: null, about: [], still: [] }
+let cur = { group: 0, t: 0, view: { x: 0, y: 0, w: 1e6, h: 1e6 }, rects: [], half: null, other: null, about: [], still: [], houses: [] }
 // The face of somebody who stands still. Only a hint under the feet of a trainer asks for these: there it
 // has other places to go, while elsewhere a townsperson does not push a text away.
 export const standing = (x, y) => cur.still.push([x - 10, y - 40, x + 10, y - 12, FACE])
+// A house. Only key hints keep off it, and only as far as there is another place: under the feet of
+// whoever stands before it. A speech bubble stays above its speaker.
+export const building = box => cur.houses.push([...box, HOUSE])
 const byView = new Map(), last = new Map()
 // seat: whose camera; group: 'both' when the two halves of a picture show the very same view, so
 // that they agree about every place, else the seat: a place in one camera says nothing about the
@@ -49,7 +53,7 @@ const byView = new Map(), last = new Map()
 export function begin(seat, group, view, t, rects, half = null, other = null) {
   if (group === 'both' && cur.group === 'both' && cur.t === t && (cur.view.x !== view.x || cur.view.y !== view.y)) group = seat
   if (half) group = seat
-  cur = { group, t, view, rects, half, other, about: [], still: [] }
+  cur = { group, t, view, rects, half, other, about: [], still: [], houses: [] }
   if (half) rects.push(...beyond(half, view))
   byView.set(seat, cur)
   if (last.size > 80) last.clear()
@@ -124,13 +128,13 @@ export function settle(key, x, y, w, h, corners, spoils = null, rects = cur.rect
     return at
   }
   const stays = old && inside(...old, w, h) && !blocked(...old, w, h, rects) && !(spoils && (look || h0.more !== spoils.about) && spoils(old))
-  // A partner who came to stand under it: aside, but only when it looks for its place again.
-  const pets = rects.filter(r => r[4] === PET), onPet = stays && look && covers(...old, w, h, pets) > 0
+  // A partner who came to stand under it, or a house that it came to lie on: aside, but only when it looks for its place again.
+  const pets = rects.filter(r => r[4] === PET || r[4] === HOUSE), onPet = stays && look && covers(...old, w, h, pets)
   if (stays && !look) return place(old)
   const fit = ([u, v]) => [clamp(u, view.x + EDGE, Math.max(view.x + EDGE, view.x + view.w - w - EDGE)), clamp(v, view.y + EDGE, Math.max(view.y + EDGE, view.y + view.h - h - EDGE))]
   const at = clearest(w, h, corners.map(fit), rects, spoils)
-  // Not to and fro when every place near by touches its face as well.
-  const off = onPet && !covers(...at, w, h, pets)
+  // Not to and fro when every place near by touches one as well: only for less than half of it.
+  const off = onPet && covers(...at, w, h, pets) < onPet / 2
   return place(stays && !off && !nearer(at, old, corners[0], w, h, rects) ? old : at)
 }
 
@@ -185,11 +189,11 @@ export function placeHints(c, rows, size) {
     // With below, a partner who has just walked up behind does not send it to the roof: it stays down there,
     // further aside or lower when the friend or the face of somebody is in the way. A place is kept as
     // long as it is free, so it does not go to and fro.
-    const solid = r.below && cur.still.length ? [...cur.rects, ...cur.still] : cur.rects
+    const open = [...cur.rects, ...cur.houses], solid = r.below ? [...open, ...cur.still] : open
     const near = !r.below ? [] : UNDER.map(ring => ring.map(([u, n]) => [left + u, low + line(n)]).filter(([u, v]) => inside(u, v, w, HIGH) && !blocked(u, v, w, HIGH, solid))).find(ring => ring.length) || []
     const corners = near.length ? near : [[left, top], [left, top - line(1)], [left, low], ...beside(top), ...beside(top + 14), ...beside(r.y - 22),
       [left - 14, low], [left + 14, low], [left - 28, low], [left + 28, low], [left, top - line(2)], [left, low + line(1)], [left, top - line(3)], [left, low + line(2)]]
-    const [u, v] = settle('hint' + (both ? 'both' : rows.indexOf(r)) + (near.length ? 'below' : ''), r.x, r.y, w, HIGH, corners, spoils, near.length ? solid : cur.rects)
+    const [u, v] = settle('hint' + (both ? 'both' : rows.indexOf(r)) + (near.length ? 'below' : ''), r.x, r.y, w, HIGH, corners, spoils, near.length ? solid : open)
     out.push({ ...r, x: u + w / 2, y: v + 9 })
   }
   return out

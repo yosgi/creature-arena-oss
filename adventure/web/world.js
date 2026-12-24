@@ -916,6 +916,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   for(const q of faces)labels.person(q[3]*24+12,q[4]*24+12).forEach(labels.keepFree)
   const talk={me,pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big,names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),lift:s.players.map((p,i)=>mounts.lift(p,i))}
   hints.forEach((q,i)=>{ if(q)q.crowds=bond.crowding(c,s,talk,i) })
+  // The float is what somebody with a rod looks at.
+  for(const q of s.scene.lines||[])if(q)labels.keepFree([q.x*24+2,q.y*24-2,q.x*24+22,q.y*24+20])
+  if(!indoor && hints.some(Boolean))for(const box of detail.houseBoxes(map.buildings))if(box[2]>view.x && box[0]<view.x+view.w && box[3]>view.y && box[1]<view.y+view.h)labels.building(box)
   const said=labels.placeHints(c,hints,big?12:9)
   // What has just been touched, also by the friend and after stepping aside.
   if(R.room) for(const [n,,age] of s.scene.touched||[]) if(age<rooms.TALK) rooms.about(R.room,n).forEach(labels.talkedAbout)

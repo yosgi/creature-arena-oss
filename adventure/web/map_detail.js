@@ -83,6 +83,11 @@ export function prepare(look, worker, buildings = [], at = null) {
 }
 // Whether the picture of a building of a map module is painted; true for all others.
 export const painted = kind => !HOUSES[kind] || !known.has(kind) || pics.has(kind + ':0') || failed.has(kind + ':0')
+// Where the houses stand in the picture: [x0, y0, x1, y1].
+export const houseBoxes = buildings => buildings.map(([i, j, kind]) => {
+  const [wide, high] = HOUSES[kind] && heightOf(kind) || [kind === 'light' ? 18 : 48, kind === 'light' ? 150 : 90]
+  return [U(i) - wide, V(j) - high * .85, U(i) + wide, V(j)] // only the point of the roof is higher
+})
 // Whether everything around `at` is painted; what is missing there is asked for, before
 // everything else when `first`.
 export function paintedAround(look, buildings, [x, y], w = 360, h = 230, first = true) {
