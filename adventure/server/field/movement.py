@@ -24,24 +24,34 @@ def walk_speed(sneak, run=False, bread=False):
 CORNER = TILE
 
 
-def round_corner(x, y, dx, dy, z, walls):
+def kept_clear(places):
+    """clear() for a position of which only that many decimals are kept: what counts is where it
+    ends up, or a step just short of a wall is rounded onto the cell behind the border.
+    """
+    if places is None:
+        return clear
+    return lambda pos, z, walls: clear([round(v, places) for v in pos], z, walls)
+
+
+def round_corner(x, y, dx, dy, z, walls, places=None):
     """How far (signed pixels) this step should shift sideways when the way ahead is blocked, or
     0.
     Only for pushes that point mostly along one axis, including one 22.5 degree notch of a gamepad
-    stick. A diagonal push keeps sliding along the wall.
+    stick. A diagonal push keeps sliding along the wall. places: see kept_clear.
     """
+    free = kept_clear(places)
     side = abs(dx) > abs(dy)  # moving left or right: shift up or down
     ahead, drift = (dx, dy) if side else (dy, dx)
     if not ahead or abs(drift) > abs(ahead)*.45:
         return 0
     at = lambda k, go = 0: [x+go, y+k] if side else [x+k, y+go]
-    if clear(at(0, ahead), z, walls):
+    if free(at(0, ahead), z, walls):
         return 0
     def gap(sign):
         for k in range(1, CORNER+1):
-            if not clear(at(sign*k), z, walls):
+            if not free(at(sign*k), z, walls):
                 return None
-            if clear(at(sign*k, ahead), z, walls):
+            if free(at(sign*k, ahead), z, walls):
                 return k
     left, right = gap(-1), gap(1)
     # Pushing straight at a tree or a rock, with both sides about equally near (within a pixel):
@@ -53,19 +63,22 @@ def round_corner(x, y, dx, dy, z, walls):
     return sign*min(near, math.hypot(dx, dy))
 
 
-def step_player(x, y, dx, dy, z, walls, slip=0, steering=False):
+def step_player(x, y, dx, dy, z, walls, slip=0, steering=False, places=None):
     """Take one step and return the new position. While sliding round a corner the slight tilt of
-    the stick is ignored, otherwise the two cancel out beside the gap.
+    the stick is ignored, otherwise the two cancel out beside the gap. places: the caller rounds
+    the result to that many decimals, and it is checked as such (kept_clear).
     """
+    free = kept_clear(places)
     side = abs(dx) > abs(dy)
     if slip:
-        return (x, y+slip) if side else (x+slip, y)
+        to = (x, y+slip) if side else (x+slip, y)
+        return to if places is None or free(to, z, walls) else (x, y)
     # With a stick, move along the main axis first; the slight tilt would push someone who just
     # reached the gap back behind the wall.
     for across in ((side, not side) if steering else (True, False)):
-        if across and clear([x+dx, y], z, walls):
+        if across and free([x+dx, y], z, walls):
             x += dx
-        elif not across and clear([x, y+dy], z, walls):
+        elif not across and free([x, y+dy], z, walls):
             y += dy
     return x, y
 

@@ -8,6 +8,7 @@ import { KINDS, propSprite, shades, TULIP, CHIMES } from './map_props.js'
 import { drawEmote, EMOTES } from './emotes.js'
 import { HOUSES, MAPS, all } from './maps/index.js'
 import { lampAt } from './daylight.js'
+import { gap } from './world/arrival.js'
 
 const T = 24, U = x => x * T + 12, V = y => y * T + 21
 const TAU = Math.PI * 2, hash = (n, k = 1) => { const s = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
@@ -45,6 +46,7 @@ function pic(kind, v = 0, first = true) {
   if (pics.has(key)) return pics.get(key)
   // A page left open during an update may be told of things it cannot paint yet.
   if (!known.has(kind) || failed.has(key)) return null
+  if (first) gap()
   if (baker) { ask(key, kind, v, first); return null }
   if (spent > 5) return null
   const t0 = performance.now(), out = keep(key, propSprite(kind, v))
@@ -85,11 +87,11 @@ export function paintedAround(look, buildings, [x, y], w = 360, h = 230, first =
 }
 const put = (c, p, u, v) => p && c.drawImage(p.canvas, Math.round(u - p.ax), Math.round(v - p.ay))
 
-// Lamps lit at night in this region, for fx.lighting: [dx, dy, radius, colour], or a list of them.
-const LAMPS = { beacon: [0, -42, 74, '#ffd98a'], lantern: [0, -26, 48, '#ffd08a'], campfire: [0, -8, 88, '#ffae5c'], treehouse: [12, -98, 60, '#ffe39a'], pavilion: [48, -34, 74, '#ffd9a0'],
+// Lamps lit at night in this region, for fx.lighting: [dx, dy, radius, colour, glow], or a list of them. glow: less than 1 where a flame is painted.
+const LAMPS = { beacon: [0, -42, 74, '#ffd98a'], lantern: [0, -26, 48, '#ffd08a'], campfire: [0, -8, 88, '#ffae5c', .4], treehouse: [12, -98, 60, '#ffe39a'], pavilion: [48, -34, 74, '#ffd9a0'],
   bigcrystal: [12, -34, 70, '#b9b4ff'], crystal: [0, -14, 34, '#b9b4ff'], chime: [0, -16, 24, '#e2c8ff'], stall: [24, -36, 46, '#ffdf9a'], mushroom: [0, -14, 22, '#ffd6b8'], picnic: [13, -20, 40, '#ffd9a0'] }
 Object.assign(LAMPS, all('lamps'))
-const lampsOf = (kind, u, v) => { const q = LAMPS[kind] || HOUSES[kind]?.lamps; return !q ? [] : (Array.isArray(q[0]) ? q : [q]).map(([a, b, r, color]) => ({ x: u + a, y: v + b, r, color })) }
+const lampsOf = (kind, u, v) => { const q = LAMPS[kind] || HOUSES[kind]?.lamps; return !q ? [] : (Array.isArray(q[0]) ? q : [q]).map(([a, b, r, color, glow = 1]) => ({ x: u + a, y: v + b, r, color, glow })) }
 export const lights = (look, buildings = []) => [...(look.things || []), ...buildings.map(([i, j, kind]) => [kind, i, j])].flatMap(([kind, i, j]) => lampsOf(kind, U(i), V(j)))
 
 // ---- Ground patterns ----
@@ -159,7 +161,7 @@ export function ground(art, look, rows, i, j, x, y, noise) {
 // One picture without its moving parts, for places that belong to a story.
 export const picture = (c, kind, u, v, shape = 0) => put(c, pic(kind, shape), u, v)
 export const house = kind => HOUSES[kind]
-export const houseSprite = (kind, v = 0) => pic(kind, v)
+export const houseSprite = (kind, v = 0, first = true) => pic(kind, v, first)
 // The thing somebody at the pixel (x, y) uses: { x (middle), y (ground), half (width), free (the part
 // that must stay visible: `free` of the map file, else all of a small thing) }, or null.
 export function thingAt(look, x, y) {
@@ -565,7 +567,7 @@ export function gaze(play, me, cx, cy, t, shared) {
   if (go) g.eye = [U(row.eye[0]), V(row.eye[1])]
   g.k = clamp(g.k + clamp(t - g.t, 0, .1) * (go ? .8 : -1.2), 0, 1); g.t = t
   const k = g.k * g.k * (3 - 2 * g.k)
-  return k ? [cx + (g.eye[0] - cx) * k, cy + (g.eye[1] - cy) * k] : [cx, cy]
+  return k ? [cx + (g.eye[0] - cx) * k, cy + (g.eye[1] - cy) * k, k > .5] : [cx, cy]
 }
 export function sit(rest, n, a, b, t) {
   const r = rest?.[n], o = eased.get(n) || { k: 0, t }

@@ -223,6 +223,22 @@ msgid "同伴邀请你：{name}。按 Y 接受。"
 msgstr "Your friend invites you: {name}. Press Y to accept."
 
 #: server/field/challenges.py
+msgid "{name}那边还没忙完，过一会儿再邀请吧。"
+msgstr "{name} is still in the middle of something. Try inviting again in a while."
+
+#: server/field/challenges.py
+msgid "好友那边还没忙完，过一会儿再邀请吧。"
+msgstr "Your friend is still in the middle of something. Try inviting again in a while."
+
+#: server/field/challenges.py
+msgid "{name}没有回应，过一会儿再邀请吧。"
+msgstr "No answer from {name}. Try inviting again in a while."
+
+#: server/field/challenges.py
+msgid "好友没有回应，过一会儿再邀请吧。"
+msgstr "No answer from your friend. Try inviting again in a while."
+
+#: server/field/challenges.py
 msgid "现在还去不了，等这边忙完再接受吧。"
 msgstr "You can't go just yet. Accept once things settle here."
 
@@ -913,6 +929,14 @@ msgstr "The line broke, and it swam away."
 #: server/field/wild_moves.py
 msgid "{mon}扑了过来！"
 msgstr "{mon} is charging at you!"
+
+#: server/rooms/rewind.py
+msgid "咦，刚才那一下没成。先试试别的吧。"
+msgstr "Hm, that didn't work. Let's try something else first."
+
+#: server/rooms/rewind.py
+msgid "刚才卡了一下，退回去几步，接着走吧。"
+msgstr "That was a little hiccup. We're a few steps back, so let's go on."
 
 #: server/rooms/room.py
 msgid "约战已取消，好友断线了。"

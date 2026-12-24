@@ -390,6 +390,7 @@ class Drawing(unittest.TestCase):
         maps = {rid:MAPS[Z(rid)] for rid in ROOMS.values()}
         code = """
 import * as g from '%s'
+import * as rooms from '%s'
 import fs from 'fs'
 const {maps, scenes} = JSON.parse(fs.readFileSync(0, 'utf8'))
 let calls = 0
@@ -401,8 +402,10 @@ const ids = new Proxy({}, {get: (o, k) => k}), view = {x: 0, y: 0, w: 700, h: 70
 for (const k of ['gym_tide', 'gym_maple']) { if (!g.facade(art, c, k)) throw Error(k); g.breathe(art, c, k, 100, 100, 1.5) }
 if (g.facade(art, c, 'gym_fog')) throw Error('not ours')
 let t = 1, words = 0
+globalThis.ImageData = class { constructor(data, w, h) { Object.assign(this, {data, width: w, height: h}) } }
+globalThis.document = {createElement: () => ({width: 0, height: 0, getContext: () => c})}
 const R = {}
-for (const [id, map] of Object.entries(maps)) { R[id] = {map, z: id}; R[id].roomImage = g.interior(art, id, map, R[id]); g.lights(map).forEach(l => check([l.x, l.y, l.r])) }
+for (const [id, map] of Object.entries(maps)) { R[id] = {map, z: id}; R[id].roomImage = rooms.prepare(id, map) || g.interior(art, id, map); g.enter(id, R[id]); if (!R[id].gym) throw Error(id); g.lights(map).forEach(l => check([l.x, l.y, l.r])) }
 for (const {room, s} of scenes) {
   const objects = [], pos = s.players.map(p => p.pos); t += .2
   g.ground(art, c, R[room], s.scene, view, t)
@@ -413,7 +416,7 @@ for (const {room, s} of scenes) {
 }
 if (!words) throw Error('nobody speaks')
 console.log(JSON.stringify([calls, beeps.every(b => typeof b === 'string'), new Set(beeps).size]))
-""" % (Path(__file__).parents[1]/'web/gyms.js').as_uri()
+""" % tuple((Path(__file__).parents[1]/'web'/n).as_uri() for n in ('gyms.js','rooms/rooms.js'))
         out = subprocess.run(['node','--input-type=module','-e',code],input=json.dumps(dict(maps=maps,scenes=scenes),default=str),
                              capture_output=True,text=True)
         self.assertEqual(0,out.returncode,out.stderr[-1500:])
@@ -421,6 +424,94 @@ console.log(JSON.stringify([calls, beeps.every(b => typeof b === 'string'), new 
         self.assertGreater(calls,5000)
         self.assertTrue(named)
         self.assertGreater(kinds,3)
+
+    def test_what_moves_is_painted_after_the_room_and_first_what_is_in_view(self):
+        maps = {rid:dict(rows=MAPS[Z(rid)]['rows']) for rid in ROOMS.values()}
+        code = """
+globalThis.ImageData = class { constructor(data, w, h) { Object.assign(this, {data, width: w, height: h}) } }
+let made = 0
+const c = new Proxy({}, {get: () => () => {}, set: () => true})
+globalThis.document = {createElement: () => { made++; return {width: 0, height: 0, getContext: () => c} }}
+const rooms = await import('%s'), tide = await import('%s'), wind = await import('%s')
+import fs from 'fs'
+const maps = JSON.parse(fs.readFileSync(0, 'utf8')), out = []
+for (const id of ['room.tide_gym', 'room.wind_gym']) {
+  let n = 0
+  while (!rooms.painted(id, maps[id]) && n++ < 9000) rooms.ahead(id, maps[id], {}, 0)
+  // Not painted yet: left out, but next in line.
+  const seen = {size: [4, 4, 0, 0], at: [[id, 0]], paint() {}}, late = rooms.part(seen, 0) === null
+  for (let k = 0; k < 40; k++) rooms.ahead(id, maps[id], {}, 0)
+  const soon = rooms.part(seen, 0) !== null
+  for (let k = 0; k < 4000; k++) rooms.ahead(id, maps[id], {}, 0)
+  const before = made
+  let missing = 0
+  for (const key of {'room.tide_gym': ['gym:net', 'gym:wheel7', 'gym:tidebell-6', 'gym:wreck3:5', 'gym:barred'], 'room.wind_gym': ['gym:rooster31', 'gym:great23', 'gym:pin3:11', 'gym:chime3:5', 'gym:shut']}[id])
+    rooms.image(key, () => { missing++; return {w: 1, h: 1, data: new Uint8ClampedArray(4)} })
+  out.push([n > 100 && n < 9000, late, soon, missing, made - before])
+}
+console.log(JSON.stringify(out))
+""" % tuple((Path(__file__).parents[1]/'web/rooms'/n).as_uri() for n in ('rooms.js','gym_tide.js','gym_wind.js'))
+        out = subprocess.run(['node','--input-type=module','-e',code],input=json.dumps(maps),capture_output=True,text=True)
+        self.assertEqual(0,out.returncode,out.stderr[-1500:])
+        self.assertEqual([[True,True,True,0,0]]*2,json.loads(out.stdout))
+
+    def test_a_leader_is_not_challenged_before_the_landing(self):
+        code = """
+const {enters} = await import('%s')
+const at = (state, age, id = 'wind_rematch') => enters({gym: {id: 'wind', stage: {state, age}}}, id)
+console.log(JSON.stringify([at('enter', .2), at('enter', 1), at('enter', 1.2), at('idle', .1), at('enter', .2, 'tide'), enters({}, 'wind')]))
+""" % (Path(__file__).parents[1]/'web/gyms.js').as_uri()
+        out = subprocess.run(['node','--input-type=module','-e',code],capture_output=True,text=True)
+        self.assertEqual(0,out.returncode,out.stderr[-1500:])
+        self.assertEqual([True,True,False,False,False,False],json.loads(out.stdout))
+
+    def test_a_follower_does_not_stay_behind_in_the_high_water(self):
+        code = """
+const {trailCompanion, companions} = await import('%s'), {setCatalog} = await import('%s')
+import fs from 'fs'
+setCatalog({field: {tile: 24, forms: {}}, partners: []}, null)
+const R = {map: {rows: JSON.parse(fs.readFileSync(0, 'utf8'))}, indoor: true}, mid = n => n * 24 + 12
+const wet = ([x, y]) => '~=+'.includes(R.map.rows[Math.floor(y / 24)][Math.floor(x / 24)])
+const gym = {id: 'tide', low: true, open: false}, scene = {gym, trip: null, obstacles: []}
+let y = mid(18), t = 0
+for (; y > mid(13); y -= 2) trailCompanion(R, 'f0', mid(8), y, 0, 18, .03, scene)
+const on = wet(companions.get('f0').pos)
+gym.low = false
+const after = []
+for (let k = 0; k < 40; k++) after.push(wet(trailCompanion(R, 'f0', mid(8), mid(13), 0, 18, .03, scene).pos))
+console.log(JSON.stringify([on, after.some(Boolean)]))
+""" % tuple((Path(__file__).parents[1]/'web/world'/n).as_uri() for n in ('motion.js','catalog.js'))
+        out = subprocess.run(['node','--input-type=module','-e',code],input=json.dumps(MAPS[Z(ROOMS['tide'])]['rows']),capture_output=True,text=True)
+        self.assertEqual(0,out.returncode,out.stderr[-1500:])
+        self.assertEqual([True,False],json.loads(out.stdout))
+
+    def test_painted_rooms_show_what_blocks(self):
+        """Each piece of furniture is drawn where it stands, and every solid thing on the floor
+        stands on a solid cell, so that what looks closed is closed.
+        """
+        ids = ['room.tide_gym','room.wind_gym']
+        code = """
+import {ROOMS} from '%s'
+import {piece} from '%s'
+import fs from 'fs'
+const maps = JSON.parse(fs.readFileSync(0, 'utf8')), out = {}
+for (const [id, rows] of Object.entries(maps)) out[id] = ROOMS[id].things(rows).map(q => { const p = piece(q.kind, q.kind === 'hanging' ? {} : q.o); let n = 3; while (p.data[n] < 200) n += 4; return [String(q.kind.name || q.kind), q.of ?? null, q.x, q.y, p.ay - Math.floor(n / 4 / p.w)] })
+console.log(JSON.stringify(out))
+""" % tuple((Path(__file__).parents[1]/'web/rooms'/n).as_uri() for n in ('rooms.js','pieces.js'))
+        done = subprocess.run(['node','--input-type=module','-e',code],input=json.dumps({i:MAPS[Z(i)]['rows'] for i in ids}),capture_output=True,text=True)
+        self.assertEqual(0,done.returncode,done.stderr[-1500:])
+        # Along edges of cells or over people's heads.
+        thin = {'rail','sideFence','ropes','post','rack','belfry','ladder','wallLamp','haystack','pillar'}
+        for rid,things in json.loads(done.stdout).items():
+            z = Z(rid); rows = MAPS[z]['rows']
+            furniture = FURNITURE[z-OUTDOORS]
+            self.assertEqual(list(range(len(furniture))),sorted(of for _,of,*_ in things if of is not None))
+            for kind,of,x,y,_ in things:
+                if of is not None:
+                    name,a,b,w,h,_ = furniture[of]
+                    self.assertTrue(a*24 <= x <= (a+w)*24 and (b+h)*24-14 <= y <= (b+h)*24+1,name)
+                elif kind not in thin:
+                    self.assertNotIn(rows[int(y-4)//24][int(x)//24],'.=+',(rid,kind,x,y))
 
 
 if __name__ == '__main__':

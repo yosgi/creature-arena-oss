@@ -12,6 +12,7 @@ from field.dialogue import ALONE, PLAY, REST, WORD
 from field.settle import SETTLE
 from field.together import HELP
 from i18n import say
+from stories import scenes
 from stories.chapter4 import HOLDING, NO_CATCH
 from stories.episode import COMMON
 from stories.registry import COMMANDS, TALK_OWNERS, hooks, place_hook
@@ -231,6 +232,8 @@ class Panels:
         cmd = value[1]
         if key in ALONE and not self.agreed and cmd in (self.joint(i) or ()):
             return  # for both to hold (dialogue.py)
+        if cmd == 'coop' and (hush := scenes.cuts(self, i)):
+            return self.notice(i, hush)  # the page stays open for when the friend is free
         why = self.too_late(i, cmd)
         self.panel[i] = None
         if why:

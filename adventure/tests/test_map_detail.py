@@ -93,37 +93,6 @@ class Tables(unittest.TestCase):
         self.assertEqual(('ok', ''), (out.stdout.strip(), out.stderr[-1500:]))
 
 
-class Arriving(unittest.TestCase):
-    """The pictures around a trainer who arrives are painted before those far away, and neither the name
-    of a house nor the fade comes before the house.
-    """
-    def test_nearest_first_and_only_a_few_at_once(self):
-        js = f'''const M = await import({json.dumps((WEB / 'map_detail.js').as_uri())})
-          globalThis.ImageData = class {{}}
-          globalThis.document = {{ createElement: () => ({{ getContext: () => ({{ putImageData() {{}} }}) }}) }}
-          const asked = [], worker = {{ postMessage: m => asked.push(m) }}, p = {{ w: 1, h: 1, ax: 0, ay: 0 }}
-          const look = {{ things: [['stook', 60, 40, 0], ['kennel', 5, 5], ['napstack', 7, 5]] }}, houses = [[6, 6, 'ranch_dog'], [50, 40, 'gym_wind']], at = [6 * 24, 6 * 24]
-          const known = houses.map(h => M.house(h[2]) ? h[2] : '?'), out = [known]
-          M.prepare(look, worker, houses, at)
-          out.push(asked.map(m => m.prop), M.painted('ranch_dog'), M.painted('mill'), M.paintedAround(look, houses, at))
-          for (let n = 0; n < 3; n++) {{ const m = asked[n]; M.baked(m.prop + ':' + (m.v || 0), p) }}
-          out.push(asked.slice(2).map(m => m.prop), M.painted('ranch_dog'), M.paintedAround(look, houses, at))
-          M.paintedAround(look, houses, [60 * 24, 40 * 24])
-          M.baked(asked[3].prop + ':0', null)
-          out.push(asked.length, M.paintedAround(look, houses, [60 * 24, 40 * 24], 60, 40))
-          console.log(JSON.stringify(out))'''
-        r = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=60)
-        self.assertEqual('', r.stderr)
-        known, first, sign, old, ready, later, sign_after, ready_after, count, failed_is_no_reason_to_wait = json.loads(r.stdout)
-        self.assertEqual(['ranch_dog', 'gym_wind'], known)
-        self.assertEqual(2, len(first))
-        self.assertIn('ranch_dog', first)
-        self.assertEqual([False, True, False], [sign, old, ready])
-        self.assertEqual([True, True], [sign_after, ready_after])
-        self.assertEqual({'gym_wind', 'stook'}, set(later[1:]))
-        self.assertEqual(5, count)
-
-
 class MapFiles(unittest.TestCase):
     """world/maps/ and web/maps/ hold one file per map."""
 

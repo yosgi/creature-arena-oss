@@ -210,7 +210,8 @@ def refuses(field, i, action, value):
         return ''
     if kind is ANSWERS:
         return HUSH if star(field, i) else BUSY if star(field, 1-i) and action == 'bond' else ''
-    story, words = scene_of(field, i)
+    # An invitation is shown, and can be accepted, while a bell still rings.
+    story, words = scene_of(field, i, but='map_play' if action == 'reply' else '')
     if kind is WAITS:
         # What both do together waits for the friend's scene as well.
         return words or (cuts(field, i) if action in ('duel', 'reply', 'bond') else '')

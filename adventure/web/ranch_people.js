@@ -7,6 +7,7 @@ import { passing } from './maps/ranch_flock.js'
 import { LAY, SETTLED, carrying, laying, layingHands, lowering, snuggle } from './ranch_blanket.js'
 import * as labels from './world/labels.js'
 import { onTop } from './world/on_top.js'
+import { watcher } from './world/watcher.js'
 
 const { sin, cos, abs, floor, min, max, hypot, PI } = Math
 const TILE = 24, INK = '#352536', SKIN = '#f0c3a0', MATE = 22 // MATE: Xiaomang's look
@@ -37,7 +38,7 @@ function clock(trip, t) {
 // asked for by several lines in a row goes on.
 const gestures = new Map()
 function readActs(acts, t) {
-  const wanted = new Set((acts || []).flatMap(a => a.split(' ')))
+  const wanted = new Set((Array.isArray(acts) ? acts : []).flatMap(a => a.split(' ')))
   for (const act of gestures.keys()) if (!wanted.has(act)) gestures.delete(act)
   for (const act of wanted) if (!gestures.has(act)) gestures.set(act, t)
 }
@@ -440,7 +441,7 @@ export function camera(trip, me, cx, cy, pos, t, shared) {
   if (goal) [C.x, C.y] = goal
   C.k = clamp(C.k + (goal ? dt / .9 : -dt / .7))
   const k = soft(C.k)
-  return k ? [mix(cx, C.x, k), mix(cy, C.y, k)] : [cx, cy]
+  return k ? [mix(cx, C.x, k), mix(cy, C.y, k), k > .5] : [cx, cy] // true: the story leads the view
 }
 
 // ---- Amu calls his lamb ----
@@ -524,9 +525,9 @@ function atWork(art, c, s, u, v, near, t) {
   if (s.call && !art.talking) onTop(c, () => callMark(art, u, v, t))
 }
 // Two of the flock stop on the road to the lake and will go no further (scene 8).
-function uneasy(art, c, objects, near, t, now, ids) {
+function uneasy(art, c, objects, t, now, ids) {
   for (const [n, x, y] of [[0, 54, 24], [1, 52, 24]]) {
-    const [u, v] = at(x, y), k = (now + n * 1.7) % 7, step = k < 1.6 ? k / 1.6 : k < 2.2 ? 1 : k < 3 ? 1 - (k - 2.2) / .8 : 0
+    const [u, v] = at(x, y), near = watcher(u, v), k = (now + n * 1.7) % 7, step = k < 1.6 ? k / 1.6 : k < 2.2 ? 1 : k < 3 ? 1 - (k - 2.2) / .8 : 0
     objects.push([v, () => {
       art.sprite(ids.mareep, u + step * 15 + (k > 1.6 && k < 2.2 ? sin(t * 40) : 0), v, k < 3 ? 6 : 2, k < 1.6 || k > 2.2 && k < 3 ? 'Walk' : 'Idle', 1, t + n, false, true)
       if (k > 1.6 && k < 3 && hypot(near[0] - u, near[1] - v) < 190) drawEmote(c, n ? EMOTES.question : EMOTES.alert, u + step * 15, v, t, 27)
@@ -536,7 +537,7 @@ function uneasy(art, c, objects, near, t, now, ids) {
 
 // The old dog and the ewe are what one came for: no hint lies on them, while others may be covered a little.
 const whole = (u, v) => [u - 17, v - 30, u + 17, v + 3]
-export function draw(art, c, objects, trip, view, me, t, ids, players) {
+export function draw(art, c, objects, trip, view, t, ids, players) {
   if (!trip.ranch) return
   const now = clock(trip, t), acts = trip.ranch.acts, seen = (u, v, m = 90) => u > view.x - m && v > view.y - 30 && u < view.x + view.w + m && v < view.y + view.h + 110
   readActs(art.acts, t)
@@ -544,16 +545,16 @@ export function draw(art, c, objects, trip, view, me, t, ids, players) {
   const caught = trip.spots.some(s => s.id === 'ranch_fraud' && s.mood === 'caught')
   for (const s of trip.spots) {
     if (!OWN.has(s.id)) continue
-    const [u, w] = at(s.x, s.y), up = s.flee || s.state === 'together' || !STEPS.has(s.id) ? 0 : stepBack(s.id, u, w, players, s.z, t, s.id === 'ranch_fraud' ? 42 : 16), v = w - up
-    if (s.id === 'farm_dog') { if (!acts.strap && seen(u, v)) labels.keepFree(whole(u, v)); if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, me, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / 20, acts.strap ? stepBack('dog_runs', ...at(...acts.strap.path[0]), players, s.z, t) : 0); continue }
-    if (s.id === 'ranch_fraud' && s.flee) { pair(art, c, objects, s, u, v, me, t, now); continue }
+    const [u, w] = at(s.x, s.y), up = s.flee || s.state === 'together' || !STEPS.has(s.id) ? 0 : stepBack(s.id, u, w, players, s.z, t, s.id === 'ranch_fraud' ? 42 : 16), v = w - up, near = watcher(u, v)
+    if (s.id === 'farm_dog') { if (!acts.strap && seen(u, v)) labels.keepFree(whole(u, v)); if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, near, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / 20, acts.strap ? stepBack('dog_runs', ...at(...acts.strap.path[0]), players, s.z, t) : 0); continue }
+    if (s.id === 'ranch_fraud' && s.flee) { pair(art, c, objects, s, u, v, near, t, now); continue }
     if (!seen(u, v)) continue
     if (s.id !== 'farm_kite') labels.keepFree(s.id === 'farm_ewe' ? whole(u, v) : s.trainer != null ? labels.resident(u, v) : labels.partner(u, v))
-    if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, nearest(players, s.z, u, v, me), t, now, up)
-    else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, me, t, now, ids, caught, onto(s))])
-    else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, me, t, now, ids, acts.strap, onto(s))])
-    else if (WORK[s.id]) objects.push([v, () => atWork(art, c, s, u, v, me, t)])
-    else if (s.id === 'farm_kid') kid(art, c, objects, s, u, v, me, t, now, trip, players)
+    if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, nearest(players, s.z, u, v, near), t, now, up)
+    else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, near, t, now, ids, caught, onto(s))])
+    else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, near, t, now, ids, acts.strap, onto(s))])
+    else if (WORK[s.id]) objects.push([v, () => atWork(art, c, s, u, v, near, t)])
+    else if (s.id === 'farm_kid') kid(art, c, objects, s, u, v, near, t, now, trip, players)
     else objects.push([v, () => { // caught by its string below the crown of the big tree
       art.line(u + 22, v - 104, u + 30, v - 82 + sin(t * 2) * 1.5, '#f4f1e4', 1); kite(art, u + 30, v - 74 + sin(t * 2) * 1.5, t)
     }])
@@ -564,5 +565,5 @@ export function draw(art, c, objects, trip, view, me, t, ids, players) {
   if (acts.pay) coins(art, objects, acts.pay, now, players, 33 * TILE + 12, 29 * TILE + 12, false)
   if (acts.refund) coins(art, objects, acts.refund, now, players, 33 * TILE + 12, 29 * TILE + 12, true)
   if (acts.kite) kiteDown(art, objects, { ...acts.kite, from: [57 * TILE + 42, 32 * TILE - 62] }, now, t, players)
-  if (trip.ranch.uneasy) uneasy(art, c, objects, me, t, now, ids)
+  if (trip.ranch.uneasy) uneasy(art, c, objects, t, now, ids)
 }

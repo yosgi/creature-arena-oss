@@ -61,6 +61,8 @@ export function bakery() {
   try {
     baker=new Worker(new URL('../terrain_worker.js',import.meta.url),{type:'module'})
     baker.onmessage=({data:{prop,id,x,y,data,w,h,ax,ay,shimmer,foam,at}})=>{
+      // It answers, so what still waits is not lost: a slow computer needs seconds for a view.
+      stillWaiting()
       if(prop) return detail.baked(prop,data&&{data,w,h,ax,ay})
       const R=[...regions.values()].find(R=>R.bakeId===id), key=x/side+','+y/side
       if(foam) {
@@ -74,6 +76,7 @@ export function bakery() {
   } catch { baker=null }
   return baker
 }
+function stillWaiting(now=performance.now()) { for(const R of regions.values()) for(const key of R.asked?.keys()||[]) R.asked.set(key,now) }
 function quitBakery(why) {
   console.warn('Terrain worker unavailable',why)
   baker?.terminate()

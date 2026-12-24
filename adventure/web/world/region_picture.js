@@ -9,9 +9,10 @@ import { townRoom } from '../town_rooms.js'
 import * as rooms from '../rooms/rooms.js'
 import { index, art, tile, look } from './catalog.js'
 import { RAIN } from '../weather.js'
-import { live, loadArea } from './regions.js'
+import { live, loadArea, regions, frameNo, makeRegion } from './regions.js'
 import { prop } from './props.js'
-import { bakery, idle, idleWork, buildWaterFx, foamStep, side } from './terrain_chunks.js'
+import { bakery, idle, idleWork, buildWaterFx, foamStep, askChunk, chunkStep, side } from './terrain_chunks.js'
+import { layersOf } from './light_layers.js'
 
 // First drawing: build what only the picture needs and start idle baking. at: where somebody stands,
 // in pixels; the pictures around them are painted first.
@@ -24,6 +25,7 @@ export function show(R,at) {
   // Rooms with a plan of their own (rooms/rooms.js) bring their light with them.
   const own=indoor && rooms.prepare(index.regionIds?.[z],map)
   R.room=own ? index.regionIds[z] : null
+  gyms.enter(index.regionIds?.[z],R)
   R.roomImage=own || gyms.interior(art,index.regionIds?.[z],map,R) || (indoor?homeRoom(art,index.regionIds?.[z],map)||townRoom(art,index.regionIds?.[z],map)||interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null)
   // The tree and rock sprites (4 of each) are baked one by one when idle, so that none pops in
   // after the fade.
@@ -42,20 +44,52 @@ export function show(R,at) {
 }
 // While somebody walks towards a house whose room has a plan of its own, the room is painted a few
 // milliseconds per frame, so that nothing stalls when the door opens.
-const NEAR=130, plans=new Map()
+const NEAR=200, plans=new Map()
 let asked=0
-// Near a road to another map, the houses and things at its other end are painted already.
-const roads=new Set()
-function roadAhead(map,x,y) {
+// The map outside is prepared while somebody is still in the room, and the map at the end of a road
+// when they come near it: its model, the ground around the place where they will stand and what
+// stands there. Called every frame by the camera of a seat; every step waits for an idle moment.
+// True while ground is missing there, which then goes before the far ground of this map.
+const ROAD=300, coming=new Set()
+let stepping=false
+export function placeAhead(map,indoor,[x,y],w,h) {
+  let busy=false
   for(const g of map.gates) {
-    const id=index.regionIds?.[g.to], key=id+g.landing
-    if(g.kind!=='gate' || !g.landing || roads.has(key) || Math.hypot(g.x*tile+12-x,g.y*tile+12-y)>220) continue
-    roads.add(key)
-    loadArea(g.to).then(got=>{ if(bakery()) detail.paintedAround(look(g.to),got.buildings||[],[g.landing[0]*tile+12,g.landing[1]*tile+12],360,230,false) }).catch(()=>roads.delete(key))
+    if(!g.landing || g.to>=index.zones.length || !indoor && (g.kind!=='gate' || Math.hypot(g.x*tile+12-x,g.y*tile+12-y)>ROAD)) continue
+    const R=regions.get(g.to), at=[g.landing[0]*tile+12,g.landing[1]*tile+12]
+    if(!R) { fetchAhead(g.to); continue }
+    R.wanted=frameNo
+    if(!R.shown) { if(!coming.has(g.to)) { coming.add(g.to); idleWork(()=>{ coming.delete(g.to); if(live(R) && !R.shown) show(R,at) }) } continue }
+    warm(R)
+    layersOf(R)
+    if(groundAhead(R,at,w,h)) busy=true
+    detail.paintedAround(look(g.to),R.map.buildings||[],at,w/2+40,h/2+60,false)
   }
+  return busy
+}
+function fetchAhead(z) {
+  if(coming.has(z)) return
+  coming.add(z)
+  loadArea(z).then(data=>idleWork(()=>{
+    coming.delete(z)
+    if(regions.has(z) || !regions.size) return
+    const R=makeRegion(z,data)
+    R.wanted=frameNo
+    regions.set(z,R)
+  })).catch(()=>setTimeout(()=>coming.delete(z),2000))
+}
+// The ground of the view somebody will have at this place, nearest first and only a little at once.
+function groundAhead(R,[x,y],w,h) {
+  const s=side*tile, from=(p,n,all)=>Math.max(0,Math.min(p-n/2,all-n)), u=from(x,w,R.width), v=from(y,h,R.height), todo=[]
+  for(let j=Math.floor(v/s);j<Math.min(R.height,v+h)/s;j++) for(let i=Math.floor(u/s);i<Math.min(R.width,u+w)/s;i++)
+    if(!R.chunks.has(i+','+j)) todo.push([Math.hypot((i+.5)*s-x,(j+.5)*s-y),i,j])
+  if(!todo.length) return false
+  todo.sort((a,b)=>a[0]-b[0])
+  if(bakery()) for(const [,i,j] of todo) { if(R.asked.size>=2) break; if(!R.asked.has(i+','+j)) askChunk(R,i,j) }
+  else if(!stepping) { stepping=true; idleWork(()=>{ stepping=false; if(live(R)) chunkStep(R,todo[0][1],todo[0][2]) }) }
+  return true
 }
 export function roomAhead(map,[x,y],minutes,env) {
-  roadAhead(map,x,y)
   let door=null, least=NEAR
   for(const g of map.gates) {
     const d=Math.hypot(g.x*tile+12-x,g.y*tile+12-y)
@@ -66,35 +100,16 @@ export function roomAhead(map,[x,y],minutes,env) {
   if(data) return rooms.ahead(id,data,{minutes:minutes??720,wet:env.wet||0,snow:!!env.snow})
   if(performance.now()-asked<1000) return  // offline, ask again a little later
   asked=performance.now()
-  loadArea(door.to).then(got=>{ if(got.room) plans.set(id,{room:got.room}) }).catch(()=>{})
+  loadArea(door.to).then(got=>{ const plan=rooms.planOf(id,got); if(plan) plans.set(id,plan) }).catch(()=>{})
 }
 // A room entered before it was painted ahead (a load, a friend's door): it is painted in slices while
-// the screen is still dark, instead of in one long frame.
-export const waits=R=>!R.shown && R.indoor && !!R.map.room && rooms.ours(index.regionIds?.[R.z]) && !rooms.painted(index.regionIds[R.z],R.map)
-export function paintSoon(R,s) {
-  R.late=true
-  rooms.ahead(index.regionIds[R.z],R.map,{minutes:s.scene.minutes??720,wet:RAIN[s.scene.trip?.sky]||0},24)
+// the screen is still dark, instead of in one long frame. That is one more thing an arrival can lack
+// (arrival.js), so the same curtain opens on it.
+export const waits=R=>!R.shown && R.indoor && !!rooms.planOf(index.regionIds?.[R.z],R.map) && !rooms.painted(index.regionIds[R.z],R.map)
+// alone: nobody sees anything else meanwhile, so most of two screen frames may go into it.
+export function paintSoon(R,s,alone) {
+  rooms.ahead(index.regionIds[R.z],R.map,{minutes:s.scene.minutes??720,wet:RAIN[s.scene.trip?.sky]||0},alone?28:12)
 }
-// Whether the ground around `at` is painted; the picture under the fade asks for it. Without a worker
-// it is painted within each frame's budget, and nobody waits.
-function ground(R,[x,y],w=360,h=230) {
-  if(!bakery()) return true
-  const s=side*tile, end=(p,n)=>Math.min(Math.ceil(n/side)-1,Math.floor(p/s))
-  for(let j=Math.max(0,Math.floor((y-h)/s));j<=end(y+h,R.model.H);j++) for(let i=Math.max(0,Math.floor((x-w)/s));i<=end(x+w,R.model.W);i++) if(!R.chunks.has(i+','+j)) return false
-  return true
-}
-// Outdoors the fade after an arrival starts when the ground, the houses and things around the trainer are painted:
-// a sign must never hang in the air. seat: whose arrival, begun at `from`; true while it is still dark.
-const PATIENCE=2.5, dark=new Map()
-export function settling(R,seat,at,from,now) {
-  if(R.indoor || !at) return false
-  let d=dark.get(seat)
-  if(!d || d.R!==R || d.from!==from) dark.set(seat,d={R,from,since:now,done:false})
-  if(d.done) return false
-  d.done=now-d.since>PATIENCE || detail.paintedAround(look(R.z),R.map.buildings,at)&&(!R.model||ground(R,at))
-  return !d.done
-}
-export const settled=(seat,from)=>{ const d=dark.get(seat); if(d) d.from=from }
 export function warm(R) {
   if(!R.model) return
   // The water atlases are built when idle; on entering only terrain is drawn, and the animation

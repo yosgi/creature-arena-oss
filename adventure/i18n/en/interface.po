@@ -896,20 +896,20 @@ msgid "买东西"
 msgstr "Buy something"
 
 #: web/field/nearby.js
-msgid "石碑"
-msgstr "Travel stone"
-
-#: web/field/nearby.js
-msgid "解锁"
-msgstr "Unlock"
-
-#: web/field/nearby.js
 msgid "上楼"
 msgstr "Go up"
 
 #: web/field/nearby.js
 msgid "下楼"
 msgstr "Go down"
+
+#: web/field/nearby.js
+msgid "石碑"
+msgstr "Travel stone"
+
+#: web/field/nearby.js
+msgid "解锁"
+msgstr "Unlock"
 
 #: web/field/nearby.js
 msgid "前面还在修路"

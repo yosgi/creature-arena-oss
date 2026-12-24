@@ -64,7 +64,7 @@ class OnTop(unittest.TestCase):
           const L=await import(url+'life.js'), order=[]
           const art={hero:()=>order.push('person'),oval:()=>order.push('sign'),rect:()=>order.push('sign')}
           T.begin(c); const objects=[]
-          L.residents(art,objects,[[1,'x',8,3,3,false,0,false]],[[0,0]],0,0,()=>0,c)
+          L.residents(art,objects,[[1,'x',8,3,3,false,0,false]],0,0,()=>0,c)
           objects.push([999,()=>order.push('lamp')]); objects.forEach(o=>o[1]()); T.paint(c)
           out(order.filter((q,n)=>q!==order[n-1]))""")
         self.assertEqual(['person', 'lamp', 'sign'], got)
