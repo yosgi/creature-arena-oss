@@ -173,7 +173,11 @@ window.onkeydown = (e) => {
     if (k === 'y') tapIf('acceptTrip') || tapIf('journalQuick')
     else if (k !== 'f' && !$('reel').hidden) $('reel').click()
     else if (k !== 'f' && (tapIf('joinWild') || tapIf('joinTown'))) return
-    else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
+    else {
+      const button = field.actionButton(k === 'f' ? 'chip' : 'primary')
+      if (button) button.click()
+      else if (k !== 'f') field.actionMissed()
+    }
     return
   }
   // A friend's minigame waits for an answer: no.

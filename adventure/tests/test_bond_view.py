@@ -29,6 +29,25 @@ class BondView(unittest.TestCase):
           out([go({},{moving:true},1000), go({},{},1700), go({},{},2000), go({primary:'challenge'},{},2100),
             go({},{busy:true},2200), go({},{b:{near:false}},9000)])"""))
 
+    def test_a_key_pressed_again_and_again_never_opens_the_friend(self):
+        """What it was pressed for has just gone: a talk, Snorlax, somebody who walked on."""
+        self.assertEqual([
+            ['interact', '', None], ['', '', None], ['', '', None], ['mate', '', '找阿南'], ['', '', None], ['mate', '', '找阿南'],
+        ], self.run_node(self.PICK + """
+          out([go({primary:'interact'},{},5000), go({},{},5300), (m.missed(5600), go({},{},6400)), go({},{},6500),
+            (m.missed(7000), go({},{},7100)), go({},{},7900)])"""))
+
+    def test_a_scene_and_the_moment_after_it_stay_in_view(self):
+        self.assertEqual([
+            ['', '', None], ['', '', None], ['', '', None], ['mate', '', '找阿南'], ['mate', '', '击掌！'],
+        ], self.run_node(self.PICK + """
+          out([go({},{scene:true},20000), go({},{scene:true},25000), go({},{},26700), go({},{},26800),
+            go({},{scene:true,b:{near:true,offer:{by:1,id:4,kind:'five'}}},27000)])"""))
+
+    def test_the_scene_reaches_the_button(self):
+        dock = (WEB / 'field/action_dock.js').read_text(encoding='utf-8')
+        self.assertIn('scene:!!a.trip?.hush?.[me]', dock)
+
     def test_an_invitation_never_pushes_another_action_away(self):
         self.assertEqual([
             ['mate', '', '击掌！'], ['challenge', 'mate', '击掌！'], ['interact', 'throw', None], ['', '', None],

@@ -71,6 +71,7 @@ export {
 export { freedLine, duplicates, quoteMatches, askNonceNow, crewShortcut } from './field/crew.js'
 export { scrollGuide } from './field/guide.js'
 export { actionButton } from './field/action_dock.js'
+export { missed as actionMissed } from './field/mate.js'
 export { arriving } from './field/arriving.js'
 export { battleUI, updateBattle } from './field/battle_bar.js'
 
