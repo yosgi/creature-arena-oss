@@ -852,10 +852,10 @@ export function drawView(c,s,me,w,h,t,cam) {
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
       }else if(chair) detail.seated(art,c,chair,(u,v,face)=>hero((['jump','stomp'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
-      else if(work) detail.working({art,c,t},work,(u,v,face,hands)=>hero(art.stowed(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1,hands))
+      else if(work) detail.working({art,c,t},work,(u,v,face,hands,low)=>hero(art.stowed(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1,hands,low))
       else if(held) {
         held.under?.(art)
-        hero(art.stowed(art.dressed(p.look,p.outfit,p.accessories)),a,b,held.face??face,step,1,held.hands)
+        hero(art.stowed(art.dressed(p.look,p.outfit,p.accessories)),a,b,held.face??face,step,1,held.hands,held.low)
         held.over?.(art)
       } else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),face,step,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)

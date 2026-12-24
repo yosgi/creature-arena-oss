@@ -62,6 +62,8 @@ function edge(age, side) {
 export function layingHands(age, side) {
   return age > SETTLED ? null : [edge(age, side).map(Math.round), null]
 }
+// Standing while it goes up, on one knee as soon as it comes down on the sheep.
+export const kneeling = age => age > (FIRST + LAY) / 2 && age < LETGO + .7
 // The blanket until it lies there: its ends are in the hands, and it billows over the back of the sheep.
 // u, v: the sheep; wide: how far beside it the trainers stand, DOWN: how much lower. Whoever is alone
 // throws the other end across.
