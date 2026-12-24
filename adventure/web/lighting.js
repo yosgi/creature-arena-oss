@@ -108,7 +108,7 @@ export function createLighting(low = () => false) {
   const mood = blank()
   let part = null, p = null
   // One pair of small maps for each camera. They are a little larger than the view and are painted
-  // anew only every fourth frame, every second while the camera moves, or when it leaves them: light
+  // anew only every sixth frame, every third while the camera or a lantern moves, or when it leaves them: light
   // changes slowly, and on most devices these canvases cost more than the two large pictures.
   const cameras = new Map()
   function mapsFor(slot, w, h) {
@@ -155,13 +155,16 @@ export function createLighting(low = () => false) {
     }
     // In rooms and caves the lamps are part of the picture and only breathe a little.
     const glow = indoor || look?.roof ? .16 * mood.night : dark * .9
-    const stale = ++k.age > (k.at === view.x + view.y * 7 ? 3 : 1) || k.of !== fixed || Math.abs(k.minutes - minutes) > 3 ||
+    // Lanterns that walk along count like a moving camera, also at the edge of a map where it stands.
+    let now = view.x + view.y * 7
+    for (const L of lights) if (L.hand) now += L.x * 3 + L.y * 5
+    const stale = ++k.age > (k.at === now ? 5 : 2) || k.of !== fixed || Math.abs(k.minutes - minutes) > 3 ||
       view.x < k.x || view.y < k.y || view.x + view.w > k.x + (lw - 1) * scale || view.y + view.h > k.y + (lh - 1) * scale
     if (stale) {
       // On the world's grid, so that nothing shimmers while the camera moves.
       const ox = k.x = Math.floor((view.x - EDGE) / scale) * scale, oy = k.y = Math.floor((view.y - EDGE) / scale) * scale
       const ex = (view.x - ox) / scale, ey = (view.y - oy) / scale, { m, g } = k
-      k.age = 0; k.of = fixed; k.minutes = minutes; k.at = view.x + view.y * 7
+      k.age = 0; k.of = fixed; k.minutes = minutes; k.at = now
       m.globalAlpha = 1
       m.globalCompositeOperation = 'copy'
       m.fillStyle = rgb(mood.land)
@@ -233,7 +236,7 @@ export function createLighting(low = () => false) {
   }
   // Sparks on the waves in the path of the sun or the moon.
   function glitter(ctx, view, glints, middle, mood, t) {
-    const strength = Math.min(1, mood.band[3] * 2.4), reach = view.w * .26
+    const strength = Math.min(1, mood.band[3] * 2.4), reach = view.w * (mood.night > .7 ? .15 : .26)
     if (!glints || strength < .05) return
     ctx.fillStyle = mood.night > .7 ? '#dfe9ff' : mood.morning ? '#ffe9e2' : '#ffe9b0'
     ctx.globalAlpha = strength * .85
