@@ -176,6 +176,17 @@ class Curtain(unittest.TestCase):
           console.log(JSON.stringify(shown))""")
         self.assertEqual([[0, 0], [1, 1], [1, 1], [1, 1], [1, 1], [0, 0]], got)
 
+    def test_both_halves_fade_alike_when_the_shared_limit_is_used_up(self):
+        # Moved together again and again; the painter never finishes, and only one half lacks ground.
+        for lack in (0, 1):
+            got = self.ask("""const views=[{me:0},{me:1}], odd=[]; let t=12, faded=0
+              const frame=(jump,lack)=>{const now=[0,0]
+                A.inTurn(views,v=>{now[v.me]=A.curtain(v.me,'a',10,jump,v.me===lack,t)},v=>{now[v.me]=1})
+                if(now[0]!==now[1])odd.push([jump,t,now]); if(now[0]>0&&now[0]<1)faded++; t+=1/60}
+              frame(0,-1);for(let j=1;j<9;j++)for(let n=0;n<60;n++)frame(j,%d)
+              console.log(JSON.stringify([odd.slice(0,3),faded>20]))""" % lack)
+            self.assertEqual([[], True], got)
+
     def test_a_way_through_several_places_shares_one_limit(self):
         # Door after door while the painter never answers, with half a second in each place.
         got = self.ask("""let t=10,dark=0,first=null
@@ -263,6 +274,45 @@ class Page(unittest.TestCase):
           F.update(later,0); show(true); F.resume(later,0)
           out([dark,[el('storyDialogue').hidden,said,heard.length>0,el('ui').classList.contains('arriving')]])""")
         self.assertEqual([[True, 0, 0, True], [False, ['来到了'], True, False]], got)
+
+    def test_every_notice_of_a_dark_is_shown_in_order_with_its_sound(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now
+          show(false); heard.length=0
+          // The server sends only the newest, again and again; the third was already told in a dialogue.
+          for(const n of [[1,'一','a'],[1,'一','a'],[2,'二','b'],[3,'三','c'],[3,'三','c',true],[4,'四','d']]) update(s=>{s.scene.notice=n})
+          const dark=[said.length,heard.length], at=[]
+          show(true); const s=state()
+          for(let n=0;n<90;n++){const had=said.length; F.resume(s,0); if(said.length>had)at.push(n); now+=100}
+          // Afterwards a single notice shows at once, as ever.
+          update(s=>{s.scene.notice=[5,'五','e']}); update(s=>{s.scene.notice=[6,'六','f']})
+          out([dark,said,heard.filter(c=>'abcdef'.includes(c)).join(''),at])""")
+        self.assertEqual([[0, 0], ['一', '二', '四', '五', '六'], 'abcdef'], got[:3])
+        self.assertEqual(3, len(got[3]))
+        self.assertTrue(all(b-a >= 24 for a, b in zip(got[3], got[3][1:])), got[3])
+
+    def test_a_creature_gained_in_the_first_dark_gets_its_card_and_an_old_one_none(self):
+        for first, later, cards in ((None, [7, 0, 'pikachu', 5, 0, 1, 0, 2, 'gift', 0, 'normal'], True),
+                                    ([7, 0, 'pikachu', 5, 0, 1, 0, 2, 'gift', 0, 'normal'], None, False)):
+            got = page("""
+              const R=await import(url+'field/reward.js')
+              show(false); F.room('AAAA'); update(s=>{s.scene.gain=%s})
+              if(%s) update(s=>{s.scene.gain=%s})
+              const dark=R.rewardOpen(); update(s=>{s.scene.gain=%s}); show(true); F.resume(state(s=>{s.scene.gain=%s}),0)
+              out([dark,R.rewardOpen()])""" % (json.dumps(first), json.dumps(bool(later)), json.dumps(later),
+                                                json.dumps(first), json.dumps(first)))
+            self.assertEqual([False, cards], got)
+
+    def test_the_browser_keeps_its_own_keys_in_the_dark(self):
+        got = page("""
+          const stopped=k=>{let n=false;press(k,{preventDefault(){n=true}});return n}
+          const all=()=>['F5','F11','F12','Tab','e',' ','Enter','ArrowUp'].map(stopped)
+          show(false); const dark=all(); letGo('ArrowUp')
+          // On the way to a map that does not load.
+          show(true); globalThis.fetch=async()=>{throw Error('offline')}
+          F.update(state(s=>{s.players[0].region=D.z+1}),0); out([dark,F.arriving(),all()])""")
+        ours = [False]*4+[True]*4
+        self.assertEqual([ours, True, ours], got)
 
     def test_what_waits_never_waits_longer_than_the_limit(self):
         got = page("""
