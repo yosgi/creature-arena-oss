@@ -100,7 +100,7 @@ class Ids(unittest.TestCase):
                                'room.lab_archive', 'room.wool_shed', 'room.dog_house',
                                'room.cheese_house', 'room.old_school', 'room.wreck_hold',
                                'room.maple_bakery', 'room.sprout_lobby', 'room.sprout_checkup',
-                               'room.sprout_lab', 'room.sprout_canteen')}
+                               'room.sprout_lab', 'room.sprout_canteen', 'room.windmill')}
         ch1_rooms |= HOMES
         self.assertTrue(all(s['z'] < OUTDOORS or s['z'] in ch1_rooms for s in SPOTS.values()))
         self.assertTrue(all(a < OUTDOORS and b < OUTDOORS for _, _, a, b in TRACKS))
