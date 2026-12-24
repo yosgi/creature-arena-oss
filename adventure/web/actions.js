@@ -8,6 +8,7 @@
 //   tier     0 = people and signs; 1 = story spots, doors, items, trees, rocks, fishing; 2 = wild
 //   closest  a wild creature you knocked down and can throw at: beats everything if nearest
 //   alt      a second thing the wild creature allows (standing but catchable by stealth: 'throw')
+//   far      somebody a step out of reach: only when no creature can be battled or thrown at
 //   alone    visible but not possible yet: shown greyed out, only when nothing else is near
 //
 // Rules:
@@ -27,7 +28,7 @@ export const TIER_BONUS = [24, 12, 0]
 
 export function pickAction(cands, prev = null, counter = false, peer = false) {
   const all = cands.filter(Boolean)
-  const live = all.filter(c => !c.alone)
+  const close = all.filter(c => !c.alone && !c.far), live = close.length ? close : all.filter(c => !c.alone)
   const pool = live.length ? live : all.filter(c => c.alone).slice(0, 1)
   const raw = c => c.d - (c.act === prev ? KEEP_ACTION : 0)
   const score = c => raw(c) - (TIER_BONUS[c.tier] ?? 0)
@@ -71,7 +72,7 @@ export const SEAT_STEP = 36
 export function interactCandidate(pick) {
   if (!pick) return null
   const here = !!pick.id?.play && pick.d < SEAT_STEP
-  return { act: 'interact', d: here ? 0 : pick.d, front: pick.front || here, tier: here || pick.kind === 'talk' || pick.kind === 'sign' ? 0 : 1 }
+  return { act: 'interact', far: !!pick.far, d: here ? 0 : pick.d, front: pick.front || here, tier: here || pick.kind === 'talk' || pick.kind === 'sign' ? 0 : 1 }
 }
 
 // Wild target { d, reach, down, rate, reason, empty } to candidate.
