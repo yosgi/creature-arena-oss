@@ -13,7 +13,7 @@ These plans are written out in Chinese, each with an English summary:
 
 | Idea | Page |
 | --- | --- |
-| Chapters 2 to 5 and the ending. Maps from an older version exist behind roadworks and need new stories | [Main line](../adventure/docs/story_main_line.md) |
+| Chapters 2 to 5 and the ending. The scripts are written; the maps, still from an older version, are closed for roadworks and wait for somebody to build the stories | [Main line](../adventure/docs/story_main_line.md), [Hat Village](../adventure/docs/story_hat_village.md), [Mist Harbour](../adventure/docs/story_fog_harbor.md), [Night train](../adventure/docs/story_night_train.md), [Dawnbud](../adventure/docs/story_dawnbud.md), [Homecoming](../adventure/docs/story_homecoming.md) |
 | New designs for the Sandstone, Deepwood, Fog Harbour and Canyon gyms, and an eighth gym at the lighthouse | [Gyms](../adventure/docs/story_gyms.md) |
 | More mounts: Machamp, Skarmory for flying, Arcanine, and later Dodrio, Charizard and others | [Mounts](../adventure/docs/story_mounts.md) |
 | More legendary encounters, a hide-and-seek with Mew, Mewtwo in the laboratory, a journal page of rumours | [Legends](../adventure/docs/story_legends.md) |
