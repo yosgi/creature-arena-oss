@@ -669,6 +669,20 @@ class RanchLifeTests(unittest.TestCase):
         for key,(look,outfit) in LOOKS.items():
             self.assertRegex(source,r"%s: \{[^}]*look: \[%d, '%s'\]" % (SPOTS[key]['name'],look,outfit))
 
+    def test_nobody_stands_in_a_trainer_who_walks_right_onto_them(self):
+        out = subprocess.run(['node', '--input-type=module', '-e', f'''
+          const R = await import({json.dumps((WEB / 'ranch_people.js').as_uri())}), out = []
+          let t = 0
+          const after = (id, ...at) => {{ let x; for (let n = 0; n < 40; n++) x = R.stepAside(id, 500, 300, at.map(pos => ({{ pos, region: 6 }})), 6, t += .02); return x }}
+          for (const x of [488, 496, 500, 505, 512]) {{ out.push(Math.abs(500 + after('farm_kid', [x, 300]) - x)); after('farm_kid') }}
+          out.push(after('farm_kid', [500, 300], [519, 300]), after('farm_kid', [500, 330]), after('farm_kid'))
+          out.push(after('ranch_fraud', [502, 300]), after('ranch_fraud'), after('ranch_fraud', [527, 303]), after('ranch_fraud'), after('farm_dog', [500, 300]))
+          console.log(JSON.stringify(out))'''], capture_output=True, text=True, timeout=30)
+        self.assertEqual('', out.stderr)
+        *free, between, below, gone, axiang, _, xiaomang, back, dog = json.loads(out.stdout)
+        self.assertGreaterEqual(min(free), 18)
+        self.assertEqual([-20, 0, 0, -44, 45, 0, 0], [between, below, gone, axiang, xiaomang, back, dog])
+
 
 if __name__ == '__main__':
     unittest.main()

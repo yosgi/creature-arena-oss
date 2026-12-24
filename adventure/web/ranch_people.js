@@ -144,6 +144,22 @@ function stepBack(id, u, v, players, z, t, right = 16) {
   s.t = t; s.k = clamp(s.k + (on ? dt : -dt) * 4); steps.set(id, s)
   return Math.round(soft(s.k) * 15)
 }
+// And sideways for a trainer who walks right onto them, or two heads would sit on one body. bodies: how
+// far to the right the people of this place stand, and how far they all move, left or right (0: 20, to
+// the free side).
+const BODIES = { farm_kid: [[0, 0]], ranch_fraud: [[0, -44], [25, 45]] }, asides = new Map()
+export function stepAside(id, u, v, players, z, t) {
+  if (!BODIES[id]) return 0
+  const o = asides.get(id) || { x: 0, to: 0, t }, here = (players || []).filter(p => p?.pos && p.region === z && !p.ride && abs(p.pos[1] - v) < 14)
+  const on = (x, reach) => BODIES[id].flatMap(([a, way]) => here.filter(p => abs(p.pos[0] - u - a - x) < reach).map(p => way || (p.pos[0] > u + a ? -20 : 20)))
+  if (!o.to || on(o.to, 10).length) {
+    const [way] = on(0, 13)
+    o.to = !way ? 0 : on(way, 10).length && !BODIES[id][0][1] ? -way : way
+  } else if (!on(0, 18).length) o.to = 0
+  const far = clamp(t - o.t, 0, .1) * max(90, abs(o.to) * 4)
+  o.x += clamp(o.to - o.x, -far, far); o.t = t; asides.set(id, o)
+  return Math.round(o.x)
+}
 
 // The act in which the blanket is laid over a sheep, while it goes on. A step of one's own ends it for
 // that trainer.
@@ -234,11 +250,11 @@ export const nearest = (players, z, u, v, me) => (players || []).filter(p => p?.
   .reduce((best, p) => hypot(p[0] - u, p[1] - v) < hypot(best[0] - u, best[1] - v) - .01 ? p : best, me)
 // Whether the line on screen is about these two. Other talks have gestures as well.
 export const theirTalk = (acts, close) => acts.length ? acts.some(a => /^(axiang|xiaomang|lamb):/.test(a)) : close
-function pair(art, c, objects, s, u, v, near, t, now, up = 0) {
+function pair(art, c, objects, s, u, v, near, t, now, up = 0, moved = 0) { // up, moved: how far they have made room
   if (s.flee) return flight(art, c, objects, s.flee, now, t)
   const face = (x, y) => toward(near[0], near[1], x, y), talking = art.talking && theirTalk([...gestures.keys()], hypot(near[0] - u, near[1] - v) < 60)
   const play = talking ? { man: gesture('axiang', t), mate: gesture('xiaomang', t), x: 0 } : comedy(s.mood, now, near, u, v)
-  const x = u + play.x, home = [u + 25, v + 5], side = [u + 23, v + up + TILE * 3 + 2], k = play.k || 0
+  const x = u + play.x, home = [u + 25, v + 5], side = [u - moved + 23, v + up + TILE * 3 + 2], k = play.k || 0
   const [a, b] = [mix(home[0], side[0], k), mix(home[1], side[1], k)]
   objects.push([v, () => {
     person(art, c, s.trainer, x, v, play.turn ?? (play.man[0] === 'away' ? 4 : ['clap', 'jump', 'slump'].includes(play.man[0]) ? 0 : face(x, v)), t, { pose: play.man[0], age: play.man[1], step: play.step ?? null })
@@ -464,7 +480,7 @@ const isLate = hour => hour >= 18.5 || hour < 6.5
 export function lights(trip) {
   const s = trip?.ranch && isLate(trip.ranch.hour) && trip.spots.find(s => s.id === 'farm_kid' && s.state !== 'sent')
   if (!s) return []
-  const [u, v] = at(s.x, s.y)
+  const [q, v] = at(s.x, s.y), u = q + Math.round(asides.get(s.id)?.x || 0)
   return [{ x: u + 11, y: v - 6, r: 46, color: '#ffcf6a' }]
 }
 function kid(art, c, objects, s, u, v, near, t, now, trip, players) {
@@ -545,13 +561,13 @@ export function draw(art, c, objects, trip, view, t, ids, players) {
   const caught = trip.spots.some(s => s.id === 'ranch_fraud' && s.mood === 'caught')
   for (const s of trip.spots) {
     if (!OWN.has(s.id)) continue
-    const [u, w] = at(s.x, s.y), up = s.flee || s.state === 'together' || !STEPS.has(s.id) ? 0 : stepBack(s.id, u, w, players, s.z, t, s.id === 'ranch_fraud' ? 42 : 16), v = w - up, near = watcher(u, v)
+    const [q, w] = at(s.x, s.y), u = q + (s.flee ? 0 : stepAside(s.id, q, w, players, s.z, t)), up = s.flee || s.state === 'together' || !STEPS.has(s.id) ? 0 : stepBack(s.id, u, w, players, s.z, t, s.id === 'ranch_fraud' ? 42 : 16), v = w - up, near = watcher(u, v)
     if (s.id === 'farm_dog') { if (!acts.strap && seen(u, v)) labels.keepFree(whole(u, v)); if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, near, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / 20, acts.strap ? stepBack('dog_runs', ...at(...acts.strap.path[0]), players, s.z, t) : 0); continue }
     if (s.id === 'ranch_fraud' && s.flee) { pair(art, c, objects, s, u, v, near, t, now); continue }
     if (!seen(u, v)) continue
     if (s.id === 'ranch_sheep') labels.partner(u, v).forEach(labels.keepFree)
     else if (s.id !== 'farm_kite') labels.keepFree(s.id === 'farm_ewe' ? whole(u, v) : labels.resident(u, v))
-    if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, nearest(players, s.z, u, v, near), t, now, up)
+    if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, nearest(players, s.z, u, v, near), t, now, up, u - q)
     else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, near, t, now, ids, caught, onto(s))])
     else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, near, t, now, ids, acts.strap, onto(s))])
     else if (WORK[s.id]) objects.push([v, () => atWork(art, c, s, u, v, near, t)])
