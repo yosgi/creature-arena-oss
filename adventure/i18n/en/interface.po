@@ -171,6 +171,10 @@ msgstr "Elite"
 msgid "传说宝可梦"
 msgstr "Legendary Pokémon"
 
+#: web/field/action_dock.js
+msgid "让{name}出来"
+msgstr "Let {name} out"
+
 #: web/field/action_dock.js web/game/battle_start.js web/shared-hand.js
 msgid "对手"
 msgstr "Opponent"
@@ -614,6 +618,10 @@ msgstr "Friends"
 #: web/field/guide.js
 msgid "人物"
 msgstr "People"
+
+#: web/field/guide.js
+msgid "路上的事"
+msgstr "Along the way"
 
 #: web/field/guide.js
 msgid "这段旅程先走到这里。前面的路还在修，修好以前，可以坐小火车、钓鱼、骑伙伴出海，或者去看看认识的人。"

@@ -138,4 +138,6 @@ const server = http.createServer(async (request, response) => {
   while (problems.length) out.push('!! ' + problems.shift())
   response.end(JSON.stringify({ ok, out: out.join('\n') }))
 })
+// Playwright closes its browser on this signal but leaves the process running.
+process.on('SIGTERM', () => process.exit(0))
 open().then(() => server.listen(Number(port), '127.0.0.1')).catch(e => { console.error(e); process.exit(1) })

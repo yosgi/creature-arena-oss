@@ -482,6 +482,10 @@ msgstr "Main switch"
 msgid "断崖铁索桥"
 msgstr "Cliff Chain Bridge"
 
+#: server/stories/egg_scene.py web/field/nearby.js web/mounts.js
+msgid "看看"
+msgstr "Look"
+
 #: server/stories/fog.py server/world/zones.py
 msgid "湖东雾桥"
 msgstr "Lake East Mist Bridge"

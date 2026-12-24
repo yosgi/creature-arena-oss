@@ -88,6 +88,8 @@ class Episode:
     decorate: Hook = None  # (field, i, spots): labels and marks of the places in sight
     escort: Hook = None  # (field) -> [look, seat] of someone walking along, or None
 
+    eggs: tuple = ()  # optional scenes for certain partners, see stories/eggs.py
+
     # --- Memory cards ---
     cards: dict = default(default_factory=dict)  # see stories/people.py
 
