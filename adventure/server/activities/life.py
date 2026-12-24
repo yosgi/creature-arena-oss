@@ -185,6 +185,10 @@ class Resident:
             return
         if shift and night and self.pos == shift.wait and not self.waypoints and shift.clear_of_desk():
             self.walk(*self.inside[1:])
+        # On the way out, or held up in the doorway by a talk, when evening comes: back inside.
+        gate = GATES[self.inside[0]][0]
+        if indoors and night and (self.waypoints or [self.pos])[0] == center(gate['x'], gate['y']):
+            self.walk(*(cell(shift.wait) if shift else self.inside[1:]), stop=not shift)
         if indoors != night:
             # Finish the walk to the nearest door before changing maps.
             x, y = ROOMS[self.n][1:3]

@@ -141,5 +141,42 @@ class Shift(unittest.TestCase):
         self.assertEqual(f.life.residents[n].assistant.pos, f.life.residents[n].assistant.aside)
 
 
+class Doorway(unittest.TestCase):
+    def test_an_owner_held_in_the_doorway_goes_back_inside_at_night(self):
+        """A talk begun on the way out in the morning and left open until the evening: they were left
+        standing in the doorway all night."""
+        for n in SHOPS:
+            z, door = n+OUTDOORS, None
+            for where in ('on the way', 'in the doorway'):
+                f = Field([dict(partner=0), dict(partner=1)], False, seed=1)
+                f.solo = True
+                f.act(0, 'rest', 20)
+                f.solo = False
+                life, door = f.life, center(*(GATES[z][0][k] for k in 'xy'))
+                life.offset = 30*HOUR-1-f.now
+                for p in f.players:
+                    p.update(region=z, pos=center(*counter_cell(z)))
+                owner = life.residents[n]
+                desk, near = center(*keeper_cell(z)), 30 if where == 'on the way' else 4
+                for _ in range(int(9*HOUR/STEP)):
+                    f.now += STEP
+                    life.tick(f, STEP)
+                    if owner.z == z and not life.night(f.now) and dist(owner.pos, desk) > 30 and dist(owner.pos, door) < near:
+                        break
+                with self.subTest(shop=PEOPLE[n][0], held=where):
+                    self.assertEqual(z, owner.z)
+                    life.speak(f, 0, n, False)
+                    while not life.night(f.now) or life.hour(f.now) < 19:
+                        f.now += STEP
+                        life.tick(f, STEP)
+                    self.assertEqual(z, owner.z)
+                    life.talk[0] = None
+                    for _ in range(int(3*HOUR/STEP)):
+                        f.now += STEP
+                        life.tick(f, STEP)
+                    self.assertTrue(life.serving(n))
+                    self.assertIsNone(owner.assistant.pos)
+
+
 if __name__ == '__main__':
     unittest.main()
