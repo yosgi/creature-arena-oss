@@ -149,6 +149,8 @@ class Pictures(unittest.TestCase):
         done = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, timeout=60)
         self.assertEqual(0, done.returncode, done.stderr[-800:])
         for room, moves in json.loads(done.stdout):
+            if room not in ROOMS:
+                continue  # a gym: test_gyms.py
             plan = ROOMS[room]['plan']
             for of, (x0, y0, x1, y1) in moves.items():
                 self.assertLess(int(of), len(ROOMS[room]['furniture']), room)

@@ -11,8 +11,10 @@ import { acceptCamera } from './host_view.js'
 import { intro } from './battle_start.js'
 import { fieldWorld, pictured, sharedHand, shapeChanges, engine, warmEngine } from './arena.js'
 import { recheckMenu, padInput } from './controller.js'
+import { inTheDark } from './walking.js'
 import { reset, connect } from './connection.js'
 import { photoPage } from './photo.js'
+import { talkBox } from '../field/talk_box.js'
 
 let hudCache = [], hudAt = 0
 let slotCache = null
@@ -65,7 +67,7 @@ window.couchApi = {
   },
   // The dialogue being read; if both read the same, the host shows one (talk.js). Not while pause,
   // evolution or others cover it.
-  talk: () => (ws && state?.scene.kind === 'field' && pause.hidden && !ceremony.active() ? field.talkInfo() : null),
+  talk: () => (ws && state?.scene.kind === 'field' && pause.hidden && !ceremony.active() && !inTheDark() ? field.talkInfo() : null),
   talkTogether: picked => field.talkTogether(picked),
   talkGo: stage => field.talkGo(stage),
   talkPartner: (id, cmd) => field.talkPartner(id, cmd),
@@ -145,6 +147,7 @@ window.couchApi = {
     }
     return out
   },
+  talkBox,
   camera(c) {
     field.couchCamera(c)
   },

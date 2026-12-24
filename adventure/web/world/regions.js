@@ -19,12 +19,13 @@ export function countFrame() { frameNo++ }
 export function makeRegion(z,data) {
   const m={...index,...data}, indoor=!!m.item
   return {z,data,map:m,indoor,width:m.rows[0].length*tile,height:m.rows.length*tile,
-    model:indoor?null:buildModel(m.rows,look(z),look(z).seed??z),shown:false,seen:-1}
+    model:indoor?null:buildModel(m.rows,look(z),look(z).seed??z),shown:false,seen:-1,wanted:-9}
 }
-// Regions in use: the current seat's, those any seat has entered, and those drawn in this frame.
+// Regions in use: the current seat's, those any seat has entered, those drawn in this frame, and
+// those prepared because somebody stands near the way there (wanted, see placeAhead).
 // Idle baking and prefetching run only for these; they stop otherwise and resume where they were
 // (warm checks every frame).
-export const live=R=>R===cur || R.seen===frameNo || [...seatRegion.values()].includes(R)
+export const live=R=>R===cur || R.seen===frameNo || frameNo-R.wanted<2 || [...seatRegion.values()].includes(R)
 // Cache limit: keep all regions in use and one more, the last used, so that leaving a house does
 // not redraw the region. An outdoor region takes about 10-15 MB.
 export function trim() {
@@ -48,14 +49,14 @@ function byKind(map) {
   }
   return map
 }
-// Region maps (region-z.json), at most 4 cached.
+// Region maps (region-z.json), at most 6 cached.
 export function loadArea(z) {
   // Move hits to the end for least-recently-used eviction, so that large regions visited often
   // stay.
   const hit=cache.get(z)
   if (hit) { cache.delete(z); cache.set(z,hit) }
   if (!cache.has(z)) {
-    if (cache.size>=4) cache.delete(cache.keys().next().value)
+    if (cache.size>=6) cache.delete(cache.keys().next().value)
     const promise=fetch(localized('./region-'+z+'.json')).then(r=>{
       if(!r.ok) throw Error('Map unavailable')
       return r.json()

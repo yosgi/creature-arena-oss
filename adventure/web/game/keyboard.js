@@ -6,7 +6,7 @@ import * as ceremony from '../ceremony.js'
 import { couchHost, $, pause, ui } from './page.js'
 import { state, present } from './session.js'
 import { beep } from './sound.js'
-import { pressed, stepAt, steer } from './walking.js'
+import { pressed, stepAt, steer, inTheDark } from './walking.js'
 import { battleKeyDown } from './arena.js'
 import { tapIf, turnPage, sideways } from './controller.js'
 import { takePhoto } from './photo.js'
@@ -99,6 +99,11 @@ window.onkeydown = (e) => {
   if (e.target.tagName === 'INPUT' || !pause.hidden || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key.toLowerCase()
   if (battleKeyDown(e, k)) return
+  if (inTheDark() && !ui.querySelector('dialog[open]')) {
+    e.preventDefault()
+    if (directions.includes(k)) pressed[k] = true
+    return
+  }
   // The reward card comes before the dialogue, which the styles hide while the card shows (same
   // order as controllers).
   if (field.storyActive() && field.rewardOpen()) {

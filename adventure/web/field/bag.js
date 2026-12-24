@@ -71,7 +71,7 @@ export function updateFieldWallet(a) {
   const key=ball.kind+'|'+ball.count
   if(button.dataset.ball!==key) {
     button.dataset.ball=key
-    button.innerHTML=shopUi.itemIcon(ball.kind,index)+'<span>'+ball.name+' ×'+ball.count+'</span>'
+    button.innerHTML=shopUi.itemIcon(ball.kind,index)+'<span><span class="ballName">'+ball.name+' </span>×'+ball.count+'</span>'
     button.setAttribute('aria-label',tr('{name}，剩余 {count} 个；切换球', { name: ball.name, count: ball.count }))
   }
   button.disabled=!!a.lines[seat]

@@ -9,10 +9,15 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 SERVER = Path(__file__).resolve().parents[1]/'server'
+LIMIT = 60  # seconds for one module, on a busy machine as well
 
 
 def load(name):
-    run = subprocess.run([sys.executable, '-c', f'import {name}'], cwd=SERVER, capture_output=True, text=True)
+    try:
+        run = subprocess.run([sys.executable, '-c', f'import {name}'], cwd=SERVER, capture_output=True, text=True,
+                             timeout=LIMIT)
+    except subprocess.TimeoutExpired:
+        return f'{name}: not loaded after {LIMIT} s'
     return run.returncode and f'{name}: {run.stderr.strip().splitlines()[-1]}'
 
 

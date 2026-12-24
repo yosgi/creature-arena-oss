@@ -256,12 +256,18 @@ class Dialogue:
         pair = self.joint(i)
         if not pair:
             return None
-        there = self.panel[1-i]
         chief = self.chief(self.panel[i][0])
         return dict(cmds=list(pair), mate=self.partner_name(i), chief=chief,
                     host=self.asking[0] if self.asking and self.panel[i][0] == PLAY else None,
                     split=self.split[1] if self.split[0] == self.panel[i][0] else 0,
-                    here=bool(there and there[0] == self.panel[i][0]))
+                    here=self.reads_along(i))
+
+    def reads_along(self, i):
+        """Whether the friend has the same dialogue open; the camera then makes room for both."""
+        mine, theirs = self.panel[i], self.panel[1-i]
+        if not mine or not theirs or mine[0] != theirs[0] or mine[0] == HELP:
+            return False  # HELP is what one of them thinks
+        return mine[0] != WORD or self.words[i][:1] == self.words[1-i][:1]
 
     def chief(self, key):
         """The trainer who won the right to decide this, or None."""

@@ -14,6 +14,7 @@ import { takenIn } from './world/labels.js'
 
 let zones = 0, ready = false
 export async function init() {
+  world.startPainter()
   const data = await (await fetch(localized('./info.json'))).json()
   zones = data.field?.zones?.length ?? 0
   await art.init(data)
@@ -90,7 +91,7 @@ const board = document.getElementById('world')
 let blank = true, lastAt = 0
 // seats: per seat { ss, rect, cam } or null. ss is the seat's seatState(), rect defaults to the
 // whole canvas, cam goes to world.drawView. keep: seats not drawn now whose region must stay
-// loaded, such as those in battle; other undrawn seats release theirs. Returns { view, pos, z, taken } per
+// loaded, such as those in battle; other undrawn seats release theirs. Returns { view, pos, z, taken, open } per
 // seat for the seat page: null when not drawn, view null while the region or this module is not
 // ready.
 export function render(seats, keep = []) {
@@ -128,6 +129,6 @@ export function render(seats, keep = []) {
     if (!v) return null
     const me = v.ss.me, view = world.viewOf(pair ? shown.ss.me : me)
     const seat = pair ? shown.ss.me : me
-    return { taken: takenIn(seat), view: entered.has(me) ? view : null, pos: world.couchPos, z: entered.get(me) ?? -1 }
+    return { taken: takenIn(seat), view: entered.has(me) ? view : null, pos: world.couchPos, z: entered.get(me) ?? -1, open: world.openTo(seat) }
   })
 }

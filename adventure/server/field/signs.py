@@ -14,8 +14,6 @@ from world.regions import (GATES, NAMES, OUTDOORS, ROOMS, SIGNS, TOWN, ZONES, ce
 # Within this many pixels a signpost can be read directly; otherwise the trainer walks there
 # first.
 SIGN_REACH = 46
-# Aggressive wild partners do not attack for a few seconds after a warp, as after a battle.
-WARP_GRACE = 3
 # Order of story goals. It follows the story once the road is open, and boss levels rise along it.
 GOALS = ['tide', 'road', 'wind', 'bay', 'village', 'school', 'bridge', 'lamplight']
 
@@ -176,7 +174,7 @@ class Signposts:
             if seat != i:
                 spot = self.companion_landing(spot, z, seat)
             q.update(region=z, pos=spot, face=4, moving=False)
-            self.grace[seat] = max(self.grace[seat], self.now+WARP_GRACE)
+            self.arrival(seat)
             self.warped[seat] += 1
             self.events[seat] = None
             self.changes[seat] += 1

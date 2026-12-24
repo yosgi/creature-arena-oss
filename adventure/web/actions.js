@@ -90,6 +90,7 @@ export function wildCandidate(t) {
 //   o.interact  interaction candidate or null    o.wild      wildCandidate input or null
 //   o.peer      peerAvailable input or null      o.counter   'near' | false
 //   o.fishing   while fishing the area belongs to the reel / release buttons
+// The answer is { primary, chip }, and door: true while the small key is the way out of a doorway.
 export function decide(o, prev = null) {
   if (o.fishing) return { primary: null, chip: null }
   // A creature knocked down in front of somebody in a doorway is there for a few seconds only: the
@@ -97,13 +98,16 @@ export function decide(o, prev = null) {
   // nobody is locked in.
   const wild = wildCandidate(o.wild), last = o.interact?.doorway && wild?.closest && wild.front
   const cands = [last ? { ...o.interact, d: wild.d + 1, front: false } : o.interact, wild].filter(Boolean)
-  return pickAction(cands, prev, o.counter || false, !!o.peer && peerAvailable(o.peer))
+  const r = pickAction(cands, prev, o.counter || false, !!o.peer && peerAvailable(o.peer))
+  // Nothing that asks for the small key later may take the only way out (pickMate, ballChip, pickRide).
+  if (last) r.door = true
+  return r
 }
 
 // A partner further back in the party wants to come out (stories/eggs.py): it takes the small key
-// from everything but a wild creature and an invitation of the friend.
+// from everything but a wild creature, an invitation of the friend and the way out of a doorway.
 export function ballChip(r, { ball, quiet }) {
-  if (ball && !quiet && !['throw', 'challenge', 'mate'].includes(r.chip)) r.chip = 'ball'
+  if (ball && !quiet && !r.door && !['throw', 'challenge', 'mate'].includes(r.chip)) r.chip = 'ball'
 }
 
 // Extra details and small print for an interaction. People, glints and boats have none, and an

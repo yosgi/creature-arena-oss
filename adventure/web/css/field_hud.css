@@ -22,13 +22,6 @@
 #quickBall { display:flex; align-items:center; gap:6px; position:relative; white-space:nowrap }
 #quickBall .itemIcon { width:21px; height:21px; flex:none }
 #game:has(#fieldNav) #nav { display:none }
-@media(max-height:500px) { #fieldWallet { gap:4px } #fieldMoney,#quickBall { font-size:12px; padding:3px 7px; min-height:28px } }
-@media (max-width:450px), (max-height:500px) {
-  #atlas canvas { width:120px; height:72px }
-}
-@media (max-height:500px) {
-  #fieldNav { grid-auto-flow:column }
-}
 #signCard {
   position:fixed; left:50%; top:22%; transform:translate(-50%,-10px) scale(.94); z-index:30;
   display:grid; gap:3px; text-align:center; padding:12px 22px; border-radius:14px;
@@ -59,6 +52,7 @@
 }
 .actionGrid > button { pointer-events:auto; touch-action:manipulation; white-space:nowrap }
 .actionGrid > button[hidden] { display:none }
+.arriving :is(#actionDock,#wildJoinBar,#requestBar,#storyDialogue) { visibility:hidden }
 .catchControls .actionGrid #sneak { grid-area:sneak; justify-self:start; min-height:38px; padding:4px 12px; font-size:13px }
 .catchControls .actionGrid [data-slot=chip] {
   grid-area:chip; justify-self:end; display:flex; align-items:center; gap:5px;

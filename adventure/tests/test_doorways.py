@@ -151,14 +151,20 @@ def report(only):
                    for z, what, at, cells in only)
 
 
+# On the island in the lake: one gets there on a partner's back, and nothing leads there on foot.
+BY_WATER = [['starfall_lake', "place 'lake_island' (返回湖岸)"], ['starfall_lake', "place 'suicune' (泉边的影子)"]]
+
+
 class Doorways(unittest.TestCase):
     maxDiff = None
 
     def test_nothing_has_to_be_used_from_a_doorway(self):
         rows = things()
-        asked, only, _ = check(rows)
+        asked, only, never = check(rows)
         self.assertEqual(sum(map(len, rows)), asked)
         self.assertFalse(only, report(only))
+        self.assertEqual(BY_WATER, sorted([REGION_IDS[z], what] for z, what, _, _ in never),
+                         'things nobody can use on foot; move what is new here next to open ground')
         # Every kind of thing has been asked for, on every map with things of its own.
         whats = {thing['what'].split(' ')[0] for row in rows for thing in row}
         self.assertLessEqual({'place', 'signpost', 'thing', 'obstacle', 'furniture', 'person', 'the'}, whats)

@@ -4,6 +4,7 @@ import * as mounts from '../mounts.js'
 import { fx, art, tile, ids, clamp } from './catalog.js'
 import { frames } from './motion.js'
 import { shapeOf } from '../rooms/rooms.js'
+import { faceNear } from './watcher.js'
 
 // Merged view: the upper layer draws only its own half, so both layers must draw both players'
 // outlines, as with key hints overhead. couch.js fetches the other seat's target from its layer
@@ -30,7 +31,7 @@ export function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,targe
     if(!pt) return
     const [id,key,,,face,walk,,,down,,,,,size,shiny]=m, [u,v]=pt
     if(m[19] && !down) return ring(u,v+3,19,7)
-    if(!ids[key] || ((key==='ditto'||key==='scyther') && !down && Math.hypot(u-pos[me][0],v-pos[me][1])>90)) return ring(u,v,14,5)
+    if(!ids[key] || ((key==='ditto'||key==='scyther') && !down && faceNear(u,v,90)===null)) return ring(u,v,14,5)
     return trace([u-44,v-72,u+44,v+18],g=>{
       g.save()
       if(down) {
@@ -63,9 +64,9 @@ export function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,targe
   if(spec.shape==='person') {
     const who=s.scene.people.find(q=>q[0]===pick.id.talk)
     if(!who) return
-    const [,,lookId,pi,pj,,direction,moving]=who, pu=pi*24+12, pv=pj*24+12, me0=pos[me]
+    const [,,lookId,pi,pj,,direction,moving]=who, pu=pi*24+12, pv=pj*24+12
     // Same facing as in life.residents, so that the outline matches.
-    const face=moving ? direction : Math.hypot(me0[0]-pu,me0[1]-pv)<65 ? (8+Math.round(Math.atan2(pu-me0[0],me0[1]-pv)*4/Math.PI))%8 : 0
+    const face=moving ? direction : faceNear(pu,pv,65) ?? 0
     return trace([pu-18,pv-40,pu+18,pv+4],()=>art.hero(lookId,pu,pv,face,moving?t*6:null,1))
   }
   if(spec.shape==='prop') return ring(u,j*24+21,16,6)
