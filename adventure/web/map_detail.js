@@ -32,6 +32,8 @@ export function forget() { baker = null; asked.clear() }
 function pic(kind, v = 0) {
   const key = kind + ':' + v
   if (pics.has(key)) return pics.get(key)
+  // A page left open during an update may be told of things it cannot paint yet.
+  if (!known.has(kind)) return null
   if (baker) { if (!asked.has(key)) { asked.add(key); baker.postMessage({ prop: kind, v }) } return null }
   if (spent > 5) return null
   const t0 = performance.now(), out = keep(key, propSprite(kind, v))

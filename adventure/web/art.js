@@ -206,6 +206,7 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1)
   const direction = [3, 2, 2, 2, 1, 0, 0, 0][face]
   const costume=id
   if(typeof id==='object')id=id.id
+  if(!trainerSheets[id])id=0 // somebody this page does not know yet, after an update
   const frame = floor(phase ?? (time ? time * 4 + id * 1.5 : 0)) % framesPerDirection
   const col = direction * framesPerDirection + frame
   const w = CELL * scale,

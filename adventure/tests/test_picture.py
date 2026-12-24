@@ -1,7 +1,12 @@
-"""The whole picture as the couch draws it (tests/picture.py): which half writes what."""
+"""The whole picture as the couch draws it (tests/picture.py): which half writes what, and that a
+name this page does not know yet never breaks the picture."""
+import json
+import subprocess
 import unittest
 
-from picture import draw, game
+from picture import WEB, draw, game
+from world.regions import MAPS, Z, center
+
 
 HINTS = """
   const prompts=['F 坐下\\n长椅','K 看看\\n木桩'], says=who=>who.map(q=>q.map(x=>x[0]).filter(x=>['长椅','木桩','甲在说','乙在说','远处的人在说'].includes(x)).sort())
@@ -63,3 +68,61 @@ class Couch(unittest.TestCase):
           out([egg(560,420),egg(1040,420),egg(600,800),egg(800,400),egg(100,400)])""", scene)
         # beside the first, beside the second, in neither half (three times)
         self.assertEqual([[1, 0], [0, 1], [1, 1], [1, 1], [1, 1]], got)
+
+
+class Unknown(unittest.TestCase):
+    """The server may be newer than an open page: whatever it names, the rest is still drawn."""
+    SWAP = """
+      const F=D.info.field, paths=new Set(), at=D.at
+      const parts=()=>({map:D.map,view:D.view,look:F.looks[D.z]||{}})
+      const walk=(o,p)=>{for(const [k,v] of Object.entries(o)){const q=p.concat(Array.isArray(o)&&o.length>2&&o.every(x=>typeof x===typeof o[0])?'*':k)
+        if(typeof v==='string')paths.add(q.join('/'));else if(v&&typeof v==='object')walk(v,q)}}
+      walk(parts(),[])
+      const swap=(o,[k,...rest])=>{if(o&&typeof o==='object')for(const q of k==='*'?Object.keys(o):[k]){if(rest.length)swap(o[q],rest);else if(typeof o[q]==='string')o[q]='not_known_yet'}}
+      const keep=JSON.stringify(parts()), bad=[]
+      const shot=what=>{try{W.resetWorld();for(const i of [0,1])W.enterRegion(D.z,D.map,i);couch([at,[at[0]+40,at[1]]])}catch(e){bad.push([what,e.stack.split('\\n').slice(0,2).join()])}}
+      shot('')
+      for(const p of paths){if(/rows|text|title/.test(p))continue
+        const d=JSON.parse(keep);swap(d,p.split('/'));D.map=d.map;D.view=d.view;if(F.looks[D.z])F.looks[D.z]=d.look
+        shot(p)}
+      out([paths.size>20,bad])
+    """
+
+    def place(self, z):
+        rows = MAPS[z]['rows']
+        spot = next((x, y) for y in range(len(rows)//2, len(rows)) for x in range(len(rows[0])//2, len(rows[0]))
+                    if rows[y][x] in '.,=+')
+        g = game()
+        for p in g.players:
+            p.update(region=z, pos=list(center(*spot)))
+        return g, center(*spot)
+
+    def test_every_name_of_a_map_and_its_state(self):
+        homes = [Z(name) for name in ('starfall_lake', 'white_sand', 'room.homing_tent')]
+        gyms = [z for z, m in enumerate(MAPS) if m.get('gym')]
+        home = next(z for z, m in enumerate(MAPS) if m.get('item') and not m.get('gym') and z not in homes)
+        for z in [*homes, home, *gyms]:
+            with self.subTest(z):
+                g, at = self.place(z)
+                self.assertEqual([True, []], draw(g, self.SWAP, lambda data: data.update(at=at)))
+
+    def test_scenes_and_things_of_eggs(self):
+        g, at = self.place(Z('starfall_lake'))
+        got = draw(g, """
+          const M=await import(url+'maps/index.js'), bad=[], at=D.at, cell=at.map(v=>Math.floor(v/24))
+          const props=[...Object.keys(M.all('eggs')),'new.prop'].map(k=>[k,...cell,'not_known_yet',false])
+          const who={at,face:0}, cast={a:{...who,form:'not_known_yet'},b:{...who,look:999,outfit:'not_known_yet'},c:{...who,look:3,pose:['not_known_yet',1,2],emote:99}}
+          for(const [n,eggs] of [...props.map(p=>[p[0],{props:[p]}]),['cast',{scene:{id:1,sounds:[],cast,says:[[1,'nobody','甲'],[2,'c','',99]]}}]]) {
+            for(const v of D.view)v.scene.trip.eggs={...v.scene.trip.eggs,...eggs}
+            try{couch([at,[at[0]+40,at[1]]])}catch(e){bad.push([n,e.stack.split('\\n').slice(0,2).join()])}
+          }
+          out(bad)""", lambda data: data.update(at=at))
+        self.assertEqual([], got)
+
+    def test_the_worker_goes_on_after_a_sprite_it_does_not_know(self):
+        script = """
+          const said=[];globalThis.onmessage=null;globalThis.postMessage=m=>said.push(m.prop);await import(%s)
+          onmessage({data:{prop:'not_known_yet',v:0}});onmessage({data:{prop:'bench',v:0}});console.log(JSON.stringify(said))
+        """ % json.dumps((WEB/'terrain_worker.js').as_uri())
+        got = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
+        self.assertEqual(['bench:0'], json.loads(got.stdout or got.stderr))

@@ -11,7 +11,7 @@ from world.regions import Z, center
 
 WEB = Path(__file__).resolve().parents[1]/'web'
 SETUP = """
-const fs=await import('node:fs'), D=JSON.parse(fs.readFileSync(%s)), none=()=>{}, texts=[], seen=[]
+const fs=await import('node:fs'), D=JSON.parse(fs.readFileSync(%s,'utf8')), none=()=>{}, texts=[], seen=[]
 const sheet=()=>({width:9,height:9,style:{},getContext:canvas})
 const pixels=(w,h)=>({data:new Uint8ClampedArray(w*h*4),width:w,height:h})
 const canvas=()=>new Proxy({},{get:(o,k)=>k in o?o[k]:k==='measureText'?s=>({width:[...s].reduce((n,x)=>n+(x>'\\u2fff'?10:5),0)}):
@@ -21,7 +21,7 @@ globalThis.document={documentElement:{lang:'zh',classList:{contains:()=>false},h
 globalThis.ImageData=class{constructor(a,w,h){Object.assign(this,typeof a==='number'?pixels(a,w):{data:a,width:w,height:h})}}
 globalThis.innerWidth=1280
 const url=%s, W=await import(url+'world.js'), L=await import(url+'world/labels.js')
-const art=new Proxy({imgs:{},bake:sheet,rnd:()=>.5,loadWild:async()=>{}},{get:(o,k)=>k in o?o[k]:none})
+const art=new Proxy({imgs:{},bake:(w,h,paint)=>{const s=sheet();paint?.(canvas(),w,h);return s},drawOn:(c,paint)=>paint(),rnd:()=>.5,loadWild:async()=>{}},{get:(o,k)=>k in o?o[k]:none})
 W.initWorld(D.info,art)
 for(const i of [0,1])W.enterRegion(D.z,D.map,i)
 let now=100

@@ -548,7 +548,7 @@ const wind = {
     if (laid < .1) for (const y of [8, 16]) { l(20 * T, y * T + 2, 22 * T, y * T + 6, '#f3e3bd', 2); for (let i = 0; i < 4; i++) r(20 * T + 5 + i * 12, y * T + 4, 5, 7, i % 2 ? '#ef6a4c' : CREAM) }
     if (g.open) return
     // Wind: bits of grass and streaks along its direction.
-    const [dx, dy] = WAYS[g.wind], hard = g.run ? 2.4 : 1
+    const [dx, dy] = WAYS[g.wind] || [0, 0], hard = g.run ? 2.4 : 1
     c.save(); c.globalAlpha = g.run ? .85 : .5
     for (let i = 0; i < 16; i++) {
       const w = 15 * T, h = 8 * T, k = t * 40 * hard
@@ -568,7 +568,7 @@ const wind = {
     })
     // A roof full of chimes that ring before the wind rises.
     const ringing = !g.open && g.run && g.run.start > 0 || g.stage.state === 'enter' && g.stage.age > 1.2 || g.stage.state === 'lost' && g.stage.age < 3
-    const sway = toward('chime' + R.z, ringing ? 1 : 0, t, 4), [dx] = WAYS[g.wind]
+    const sway = toward('chime' + R.z, ringing ? 1 : 0, t, 4), [dx] = WAYS[g.wind] || [0]
     objects.push([70, () => { for (let i = 0; i < 18; i++) { const u = 44 + i * (W * T - 88) / 17; if (seen(view, u, 40, 20)) chime(art, u, 30 + i % 3 * 6, dx * .25 * (g.open ? 0 : 1) + Math.sin(t * (2 + sway * 12) + i * 1.3) * (.12 + sway * .5)) } }])
     // Wind vanes: the rooster points where the wind blows.
     each(rows, 'v', (x, y) => {
@@ -590,7 +590,7 @@ const wind = {
       objects.push([v - 2, () => {
         o(u, v + 5, 17, 5, '#00000035'); r(u - 16, v - 1, 32, 8, INK); r(u - 15, v - 2, 30, 6, '#c08a55'); r(u - 15, v - 2, 30, 1, '#f0c890'); r(u - 18, v + 4, 36, 3, '#7a5436')
         for (let i = 0; i < 7; i++) l(u - 13 + i * 4, v + 1, u - 12 + i * 4, v - 4 - i % 2 * 2, '#f2d27c', 2)
-        if (slide) for (let i = 0; i < 6; i++) { const k = (t * 3 + i / 6) % 1, [a, b] = WAYS[g.wind]; r(u - a * (16 + k * 24) + (i - 3) * 4 * Math.abs(b), v - b * (10 + k * 20) + (i - 3) * 2 * Math.abs(a) - k * 5, 3, 2, i % 2 ? '#f2d27c' : '#a9c96c') }
+        if (slide) for (let i = 0; i < 6; i++) { const k = (t * 3 + i / 6) % 1, [a, b] = WAYS[g.wind] || [0, 0]; r(u - a * (16 + k * 24) + (i - 3) * 4 * Math.abs(b), v - b * (10 + k * 20) + (i - 3) * 2 * Math.abs(a) - k * 5, 3, 2, i % 2 ? '#f2d27c' : '#a9c96c') }
       }])
       if (on && g.run?.end === 'mud' && g.run.start + g.run.span <= 0) objects.push([v + 9, () => { for (let i = 0; i < 9; i++) { const k = clamp(-(g.run.start + g.run.span) * 1.6, 0, 1); o(u + Math.cos(i * .7) * 26 * k, v - Math.abs(Math.sin(i * .7)) * 24 * Math.sin(k * 3) + 4, 3, 2.4, '#5b3d28') } }])
       if (on && g.wish) objects.push([v + 40, () => { o(u + 20, v - 38, 11, 10, '#253342'); o(u + 20, v - 38, 9.5, 8.5, '#fffaf0'); arrow(art, u + 20, v - 38, g.wish, 5, '#e8622c', 2) }])
@@ -695,7 +695,7 @@ const maple = {
       if (shout) { c.fillStyle = '#ffe07a'; c.font = 'bold 13px system-ui'; c.textAlign = 'center'; c.fillText('！', 15 * T + 24, top - 14) }
       g.menu.forEach((kind, i) => {
         const u = 17 * T + 28 + i * 27, v = top + 3
-        r(u - 11, v - 10, 22, 20, '#fffaf0'); FOOD[kind](art, u, v)
+        r(u - 11, v - 10, 22, 20, '#fffaf0'); FOOD[kind]?.(art, u, v)
         if (g.box.includes(kind)) { l(u - 7, v, u - 2, v + 6, '#2f9a5a', 3); l(u - 2, v + 6, u + 9, v - 8, '#2f9a5a', 3) }
       })
     }])
@@ -726,7 +726,7 @@ const maple = {
     g.menu.forEach((kind, i) => {
       const u = x + 46 + i * 25, v = y + 13, done = g.box.includes(kind)
       c.globalAlpha = done ? .45 : 1
-      FOOD[kind](art, u, v)
+      FOOD[kind]?.(art, u, v)
       c.globalAlpha = 1
       if (done) { l(u - 6, v, u - 2, v + 5, '#2f9a5a', 3); l(u - 2, v + 5, u + 7, v - 7, '#2f9a5a', 3) }
     })
