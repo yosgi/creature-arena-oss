@@ -583,6 +583,7 @@ class Mounts(SeaLife):
                 k = min(1, max(.3, d/70)) if last else 1
                 want = du/d*k, dv/d*k
         a, v = r['a'], r['v']
+        self.ride_aim(r, want, dt)
         if want:
             aim = math.atan2(want[1], want[0])
             push = min(1, math.hypot(*want))
@@ -647,63 +648,109 @@ class Mounts(SeaLife):
             a, b = round(a, 2), round(b, 2)
             return seas.floats(z, (a, b)) and (
                 spec['wild'] or seas.rough(z, (x, y)) or not seas.rough(z, (a, b)))
-        to = self.round_shore(r, calm, x, y, math.hypot(dx, dy), want) if pushing else None
+        to = self.round_shore(r, calm, x, y, math.hypot(dx, dy)) if pushing else None
         if to:
             r['at'] = [round(q, 2) for q in to]
-            return max(min(v, 60), 40)
+            return v
         for a, b in ((dx, 0), (0, dy)) if abs(dx) > abs(dy) else ((0, dy), (dx, 0)):
             if (abs(a) > .01 or abs(b) > .01) and free(x+a, y+b):
                 r['at'] = [round(x+a, 2), round(y+b, 2)]
                 # Scraping along the shore leaves only the speed parallel to it.
                 part = (abs(a)+abs(b))/max(.01, math.hypot(dx, dy))
                 return min(v, max(v*.965, v*part))
+        if pushing:
+            # The lip of a corner: a few pixels to either side and on it goes.
+            at, way, lean, _ = self.shore_ahead(r['hand'], x, y)
+            turn = self.way_round(calm, at, way, (lean, -lean) if lean else (1, -1), TILE//2)
+            if turn:
+                r['at'] = [round(q, 2) for q in at(0, turn*max(1.5, math.hypot(dx, dy)))]
+                return max(min(v, 60), 40)
         if v > 60:
             r['hit'] += 1
         return v*.35 if v > 60 else 0
 
-    def round_shore(self, r, free, x, y, step, want):
-        """Pushing at a corner or an islet goes round it when open water is close; a straight shore
-        stops the mount. Returns the next position, or None to slide along as usual.
+    def ride_aim(self, r, want, dt):
+        """Where the stick has pointed lately, as r['hand']: the mean direction a, how far single
+        steps stray from it (shake), the last moments (now), and the mark from which progress counts.
+        Letting go or turning forgets it, together with the way round a shore."""
+        hand = r.get('hand')
+        a = math.atan2(want[1], want[0]) if want else 0
+        if not want or not hand or abs(wrap(a-hand['a'])) > 1.2:
+            r.pop('round', None)
+            r.pop('hand', None)
+            if want:
+                r['hand'] = dict(a=a, now=a, shake=0, mark=None, idle=0)
+            return
+        hand['idle'] += dt  # since it last got on, see round_shore
+        k, off = 1-math.exp(-dt/.8), wrap(a-hand['a'])
+        hand['a'] = wrap(hand['a']+k*off)
+        hand['now'] = wrap(hand['now']+(1-math.exp(-dt/.15))*wrap(a-hand['now']))
+        hand['shake'] += k*(abs(off)-hand['shake'])
 
-        The side is decided once: the one the stick leans to, else the shorter one. It is kept until
-        the way ahead is free, or an unsteady stick would send the mount to and fro in front of the
-        islet. Only a stick that points back, or more along the shore than at it, changes the side.
+    def round_shore(self, r, free, x, y, step):
+        """Round a corner or an islet, but only when sliding along the shore gets nowhere. Returns
+        the next position, or None to slide as usual.
+
+        Getting on means further ahead, or further than before along the shore to the side the stick
+        leans to; sliding to and fro in front of an islet is neither. After .3 s without it, look for
+        open water beside: only on the side of the lean if there is one, even if that means to stop,
+        else on the nearer one. That side is kept until the way ahead is free or the hand turns.
         """
-        side = abs(want[0]) > abs(want[1])
-        ahead, along = want if side else want[::-1]
-        at = (lambda go, off: (x+go, y+off)) if side else (lambda go, off: (x+off, y+go))
-        # (across: the shore is met going left or right, which way it is met, side, until)
-        across, way, turn, until = r.get('round') or (side, 0, 0, 0)
-        if until < self.now or across == side and way*ahead < 0 or across != side and way*along < 0:
-            turn = 0
-        if turn and across != side and free(*at(math.copysign(step, ahead), 0)):
-            # More along the shore than at it: that is the side now, and the usual slide goes there.
-            r['round'] = (across, way, math.copysign(1, ahead), self.now+.5)
-            return None
-        way = math.copysign(1, ahead)
-        if not turn or across != side:
-            leaning = math.copysign(1, along) if abs(along) > .2*abs(ahead) else 0
-            turn = self.way_round(free, at, way, leaning)
-            if not turn and abs(along) < .6*abs(ahead):
-                # Nothing there, such as the notch behind a pier: a slight lean may be a shaky hand.
-                turn = self.way_round(free, at, way, 0)
-            if not turn:
+        hand = r['hand']
+        at, way, lean, side = self.shore_ahead(hand, x, y)
+        go, off = (x*way, y) if side else (y*way, x)
+        turn = 0
+        if r.get('round'):
+            was, turn = r['round']
+            # The other side for a moment is a shaky hand, a third of a right angle is not.
+            now = (math.sin if side else math.cos)(hand['now'])*turn
+            if was != (side, way) or hand['idle'] > .5 or now < -.5 or (
+                    lean == -turn and hand['shake'] < .07):
+                turn = 0
+                r.pop('round')
+                hand['mark'] = None
+        if not turn:
+            mark = hand['mark']
+            if not mark or mark[0] != (side, way) or go > mark[1]+3:
+                mark = hand['mark'] = [(side, way), go, off, off]
+                hand['idle'] = 0
+            if off < mark[2]-3 or off > mark[3]+3:
+                if lean and (off-mark[2])*lean > 0:
+                    hand['idle'] = 0
+                mark[2], mark[3] = min(off, mark[2]), max(off, mark[3])
+            if hand['idle'] < .3:
                 return None
-        r['round'] = (side, way, turn, self.now+.5)
-        off = turn*max(1.5, step)
-        for to in (at(way*step, 0), at(0, off)):
+            turn = self.way_round(free, at, way, (lean,) if lean else (1, -1), 7*TILE if lean else 56)
+            if not turn:
+                # Creeping along a shore whose end is a few pixels the other way, see ride_step.
+                turn = self.way_round(free, at, way, (-lean,), TILE//2) if lean else 0
+                return at(0, turn*max(1.5, step)) if turn else None
+        for to in (at(way*step, 0), at(0, turn*max(1.5, step))):
             if free(*to):
+                r['round'], hand['idle'] = ((side, way), turn), 0
                 return to
-        r['round'] = None
+        r.pop('round', None)
         return None
 
     @staticmethod
-    def way_round(free, at, way, leaning):
-        """The side (1 or -1) on which open water ahead is close, or 0. Where the stick leans it
-        may be further: a mount slides that way anyhow."""
-        open_ = {1: True, -1: True}
-        for k in range(4, 7*TILE if leaning else 57, 4):
-            for sign in (leaning,) if leaning else (1, -1):
+    def shore_ahead(hand, x, y):
+        """How the hand meets the shore: at(go, off), a position from (x, y) by the way ahead and
+        along the shore; way, the sign of go; lean, the side it leans to for certain (1 or -1) or 0;
+        side, whether ahead is left or right."""
+        c, d = math.cos(hand['a']), math.sin(hand['a'])
+        side = abs(c) > abs(d)
+        ahead, along = (c, d) if side else (d, c)
+        firm = math.atan2(abs(along), abs(ahead)) > .01+1.3*hand['shake']
+        at = (lambda go, off: (x+go, y+off)) if side else (lambda go, off: (x+off, y+go))
+        return at, math.copysign(1, ahead), math.copysign(1, along) if firm else 0, side
+
+    @staticmethod
+    def way_round(free, at, way, sides, reach):
+        """Which of the sides (1, -1) has open water ahead within reach pixels, the nearest first,
+        or 0."""
+        open_ = dict.fromkeys(sides, True)
+        for k in range(4, reach+1, 4):
+            for sign in sides:
                 open_[sign] = open_[sign] and free(*at(0, sign*k))
                 if open_[sign] and free(*at(way*14, sign*k)):
                     return sign

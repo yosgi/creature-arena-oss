@@ -27,6 +27,9 @@ WATER = [k for k, v in RIDES.items() if v['kind'] == 'water']
 TOWN, BAY, LAKE, SAND, ROCK = map(Z, ('tide_town', 'shipwreck_bay', 'starfall_lake', 'white_sand',
                                       'rocky_shore'))
 
+# Seconds for ten tapped routes in each sea, measured before mounts went round islets by themselves.
+ROUTE_TIMES = {TOWN: 46.5, BAY: 31.1, LAKE: 79.9, SAND: 29.1, ROCK: 29.7}
+
 
 def saved_room(folder):
     from test_saves import room
@@ -623,12 +626,16 @@ class NeverStuck(unittest.TestCase):
         run(f, .3)
         self.dry(f)
 
-    def test_a_stick_goes_round_an_islet_steady_or_shaky(self):
-        # The stick has 16 directions. Sliding up and slipping down took turns in front of an islet,
-        # and with a shaky hand (one direction to either side) the side to go round was forgotten.
+    def audit(self):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tools'))
         self.addCleanup(sys.path.pop, 0)
         import walk_audit
+        return walk_audit
+
+    def test_a_stick_goes_round_an_islet_steady_or_shaky(self):
+        # The stick has 16 directions. Sliding up and slipping down took turns in front of an islet,
+        # and with a shaky hand (one direction to either side) the side to go round was forgotten.
+        walk_audit = self.audit()
         f, plain = walk_audit.sea_field(), math.atan2
         for z, a, b in ((TOWN, (32, 69), (122, 80)), (SAND, (78, 84), (31, 87))):
             for seed in (None, *range(8)):
@@ -643,20 +650,84 @@ class NeverStuck(unittest.TestCase):
                 with mock.patch.object(f, 'tick_mount', shaky), self.subTest(z=z, seed=seed):
                     self.assertIsNone(walk_audit.steer(f, z, form, seas.node_pos(a), seas.node_pos(b)))
 
-    def test_only_turning_round_changes_the_side_at_an_islet(self):
-        f = field()
+    def ride(self, f, at, degrees, seconds, form='lapras', z=TOWN):
+        """Hold the stick steady from a point on the water. Returns the ride."""
+        r = afloat(f, z, *cell(at))
+        n = next(n for n in f.party[0] if f.books[0][n]['form'] == form)
+        r.update(form=form, n=n, at=list(at), a=math.radians(degrees))
+        f.players[0]['pos'] = list(at)
+        f.sea_goal[0] = []
+        a = math.radians(degrees)
+        run(f, seconds, axis=(math.cos(a), math.sin(a)))
+        return r
+
+    def test_only_a_turned_stick_changes_the_side_at_an_islet(self):
+        f = self.audit().sea_field()
         x0, y0, w, h = seas.ISLETS['tide_town'][0]
-        afloat(f, TOWN, x0-2, y0)
-        r = f.players[0]['ride']
-        r['at'] = [(x0-1)*TILE, (y0+h/2)*TILE]
-        run(f, .5, axis=(1, .3))
-        self.assertEqual(1, r['round'][2])
+        middle = [(x0-1)*TILE, (y0+h/2)*TILE]
+        r = self.ride(f, middle, 0, .8)
+        side = r['round'][1]
         y = r['at'][1]
-        run(f, .3, axis=(.93, -.37))  # a shaky hand: on it goes
-        self.assertEqual(1, r['round'][2])
-        self.assertGreater(r['at'][1], y)
-        run(f, 2, axis=(-1, 0))       # away from it, at once
-        self.assertLess(r['at'][0], (x0-2)*TILE)
+        run(f, .1, axis=(.93, -.37*side))  # a shaky hand: on it goes
+        self.assertEqual(side, r['round'][1])
+        self.assertGreater((r['at'][1]-y)*side, 0)
+        run(f, .8, axis=(.6, -.8*side))    # turned to the other side
+        self.assertNotEqual(side, (r.get('round') or (0, 0))[1])
+        run(f, .1)                         # let go: forgotten
+        self.assertNotIn('round', r)
+
+    def test_leaning_into_the_shore_does_not_slow_the_ride(self):
+        # Pixels along a straight shore in 2 s, before mounts learned to go round islets.
+        f = self.audit().sea_field()
+        start = next(p for p in map(seas.node_pos, sorted(seas.nodes(TOWN)))
+                     if all(seas.floats(TOWN, (p[0]+k, p[1])) and not seas.floats(TOWN, (p[0]+k, p[1]+20))
+                            for k in range(0, 281, 20)))
+        for degrees, least in ((4, 258), (8, 244), (15, 172), (25, 152)):
+            with self.subTest(degrees):
+                r = self.ride(f, start, degrees, 2, 'gyarados')
+                self.assertGreater(r['at'][0]-start[0], least*.95)
+
+    def test_a_steady_lean_is_never_carried_to_the_other_side(self):
+        f = self.audit().sea_field()
+        for x in range(780, 1160, 40):     # north against the quay, a little to the left
+            if seas.floats(TOWN, (x, 1010)):
+                with self.subTest(x):
+                    self.assertLess(self.ride(f, (x, 1010), -104, 6)['at'][0], x+TILE/2)
+        self.assertLess(self.ride(f, (1266, 1026), 102, 6, 'gyarados')['at'][0], 1266)
+        rng = Random(3)
+        for z in (TOWN, SAND, BAY, LAKE):
+            near = [p for p in map(seas.node_pos, sorted(seas.nodes(z)))
+                    if any(not seas.floats(z, (p[0]+a, p[1]+b)) for a, b in ((26, 0), (-26, 0), (0, 26), (0, -26)))]
+            for p in rng.sample(near, 40):
+                ahead, lean = rng.randrange(4)*90, rng.uniform(3, 40)*rng.choice((1, -1))
+                with mock.patch.object(seas, 'current', lambda z, pos: None), self.subTest(z=z, p=p, ahead=ahead, lean=lean):
+                    r = self.ride(f, p, ahead+lean, 3, 'gyarados', z)
+                    if r['z'] == z:
+                        q = math.radians(ahead)
+                        off = (r['at'][1]-p[1])*math.cos(q)-(r['at'][0]-p[0])*math.sin(q)
+                        self.assertGreater(off*(1 if lean > 0 else -1), -TILE/2-1)
+
+    def test_tapped_goals_are_reached_no_later(self):
+        # Seconds over the same routes before mounts learned to go round islets, and now.
+        f, rng, spent = self.audit().sea_field(), Random(31), {}
+        for z in ROUTE_TIMES:
+            nodes = sorted(seas.nodes(z))
+            spent[z] = 0
+            for _ in range(10):
+                a, b = map(seas.node_pos, rng.sample(nodes, 2))
+                way = seas.sea_route(z, a, b, True)
+                if not way:
+                    continue
+                r = self.ride(f, a, 0, 0, 'gyarados', z)
+                f.sea_goal[0] = [list(q) for q in way]
+                t = 0
+                while f.sea_goal[0] and r['z'] == z and t < 40:
+                    f.now += .05
+                    f.tick_mount(0, .05)
+                    t += .05
+                spent[z] += t
+        for z, before in ROUTE_TIMES.items():
+            self.assertLess(spent[z], before+1, z)
 
     def test_teleports_and_scenes_put_the_mount_away(self):
         f = field()
