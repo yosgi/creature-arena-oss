@@ -12,7 +12,7 @@ NAMES = ('阿澄', '弥生', '老汀', '麦子', '乔叔')
 EVENING = 16  # the last two hours of the working day, before everybody goes home
 STAY = 24  # seconds at one place, so that one can see what they are doing
 # Evening places as (cell, or an offset from the post of another resident).
-LATE = {LAOTING: (20, 35), QIAO: (18, 35), ACHENG: (MAIZI, 1, 1)}  # a cell, or cells from somebody's place
+LATE = {LAOTING: (19, 36), QIAO: (18, 35), ACHENG: (MAIZI, 1, 1)}  # a cell, or cells from somebody's place
 # Gestures: at the post, at the other end of the stroll, in the evening, at home.
 ACTS = {
     ACHENG: ('notes', 'measure', 'bun', 'notes'),
@@ -22,7 +22,7 @@ ACTS = {
     QIAO: ('watch', 'sweep', 'chess', 'polish'),
 }
 # Which way they face while standing: 0 the sea, 2 west, 4 north, 6 east.
-CHESS = {LAOTING: 2, QIAO: 6}
+CHESS = {LAOTING: 4, QIAO: 6}
 
 # (condition, line), the most fitting first. Conditions are names in facts(); '' is always true.
 LINES = {

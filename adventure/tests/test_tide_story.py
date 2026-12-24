@@ -733,3 +733,14 @@ class TideStoryTest(unittest.TestCase):
         self.assertFalse(f.gate_open(lake, Z('fog_woods')))
         f.flags['lake_net'] = 'rescued'
         self.assertTrue(f.gate_open(lake, Z('fog_woods')))
+
+
+class EveningPlaces(unittest.TestCase):
+    def test_the_old_men_really_stop_at_the_table(self):
+        """A place too close to a door or a battle would be moved, and the board would be empty."""
+        from field.spacing import rest_spot
+        from stories.tide_people import LATE
+        from world.regions import TOWN
+        for spot in LATE.values():
+            if len(spot) == 2:
+                self.assertEqual(spot, rest_spot(TOWN, *spot))

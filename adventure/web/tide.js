@@ -301,7 +301,7 @@ export function residentAct(art, c, name, u, v, t) {
     art.oval(u - 30, v + 13 + bend + Math.sin(t * 3), 2, 2, INK.r)
   } else if (kind === 'chess') {
     const mine = name === PLAYERS[1], turn = Math.floor(t / 4) % 2 === (mine ? 0 : 1), k = (t % 4) / 4
-    if (turn && k > .4 && k < .7) line(u + (mine ? -5 : 5), v - 11, u + (mine ? -12 : 12), v - 9, INK.s, 3)
+    if (turn && k > .4 && k < .7) mine ? line(u + 6, v - 13, u + 5, v - 22, INK.s, 3) : line(u + 5, v - 11, u + 13, v - 9, INK.s, 3)
     if (!mine && Math.floor(t / 4) % 6 === 1 && k > .7) drawEmote(c, EMOTES.question, u, v, t, 36) // takes a move back
   } else if (kind === 'tray') {
     c.fillStyle = INK.k; c.fillRect(u - 10, v - 9, 21, 4); c.fillStyle = INK.L; c.fillRect(u - 9, v - 8, 19, 2)
@@ -337,9 +337,9 @@ export function things(art, c, objects, people, view, t) {
   // The pieces move on the board of the two old men (the table belongs to the map).
   const two = PLAYERS.map(name => people?.find(p => (p[8] ?? p[1]) === name))
   if (two.every(Boolean) && PLAYERS.every(name => act(name)?.[0] === 'chess')) {
-    const u = (px(two[0][3]) + px(two[1][3])) / 2, v = (px(two[0][4]) + px(two[1][4])) / 2
-    objects.push([v + 1, () => {
-      for (let n = 0; n < 5; n++) { const a = (Math.floor(t / 4) * (n + 3)) % 8; c.fillStyle = n % 2 ? INK.r : INK.k; c.fillRect(u - 7 + a * 2, v - 5 + n % 2, 2, 2) }
+    const u = px(two[0][3]) + T, v = px(two[0][4]) // the table stands east of Uncle Qiao
+    objects.push([v + 10, () => {
+      for (let n = 0; n < 5; n++) { const a = (Math.floor(t / 4) * (n + 3)) % 8; c.fillStyle = n % 2 ? INK.r : INK.k; c.fillRect(u - 7 + a * 2, v - 8 + n % 2 * 2, 2, 2) }
     }])
   }
   if (x < view.x - 420 || x > view.x + view.w + 420) return
