@@ -52,6 +52,52 @@ class ByItself(EggCase):
         self.assertIsNone(self.f.point_of(0))
 
 
+class Hints(EggCase):
+    def friend_with_the_right_one(self, **where):
+        self.give('charmander', seat=1, lead=False)
+        self.f.players[1].update(where)
+        self.f.egg_murmur, self.f.egg_murmured = None, {}
+        self.calm(self.f, 1)
+
+    def test_a_friend_elsewhere_or_away_does_not_silence_the_local(self):
+        self.friend_with_the_right_one(region=Z('ranch'))
+        self.assertIn('murmur', self.view())
+        self.f.players[1]['region'] = MEADOW
+        self.calm(self.f, 1)
+        self.assertNotIn('murmur', self.view())
+        self.assertIn('ball', self.view())
+        self.f.egg_murmured = {}
+        self.f.offline[1] = True
+        self.calm(self.f, 1)
+        self.assertIn('murmur', self.view())
+
+    def test_a_ball_wiggles_although_a_distant_friend_leads_the_right_one(self):
+        self.f.players[0]['pos'], self.f.players[1]['pos'] = center(X-6, Y), center(X+6, Y)
+        self.give('charmander', seat=1)
+        self.give('charmander', lead=False)
+        self.assertIsNotNone(self.view()['ball'][0])
+        self.f.players[1]['pos'] = center(X+1, Y)
+        self.calm(self.f, .5)
+        self.assertNotIn('ball', self.view())
+
+
+class AloneHints(EggCase):
+    solo = True
+
+    def test_the_local_speaks_when_only_the_companion_could_change_partners(self):
+        self.give('charmander', seat=1, lead=False)
+        self.f.egg_murmur, self.f.egg_murmured = None, {}
+        self.calm(self.f, 1)
+        self.assertIn('murmur', self.view())
+
+    def test_the_companion_never_counts_for_an_egg_of_ones_own(self):
+        with mock.patch.dict(eggs.TABLE, {SAMPLE.id: dataclasses.replace(SAMPLE, both=False)}):
+            self.give('charmander', seat=1)
+            self.f.egg_murmur, self.f.egg_murmured = None, {}
+            self.calm(self.f, 1)
+            self.assertIn('murmur', self.view())
+
+
 class Travelling(EggCase):
     """The old Growlithe of the scene is a partner of the story and has joined the team."""
 

@@ -122,9 +122,13 @@ class EggHints:
         return dist(p['pos'], center(*egg.at)) if p['region'] == egg.z else float('inf')
 
     def egg_listen(self, near):
-        """A local says something to themselves when nobody in either party suits."""
+        """A local says something to themselves when nobody gets another hint: no partner suits in
+        the party of a trainer who is here. The companion of somebody who plays alone never
+        changes partners."""
         def nobody(egg):
-            return not any(self.egg_fits(egg, i, n) for i in (0, 1) for n in self.party[i])
+            return not any(self.egg_fits(egg, i, n) for i in (0, 1)
+                           if self.egg_far(egg, i) <= max(egg.hint*TILE, HEAR) and not self.offline[i]
+                           for n in (self.party[i] if not (self.solo and i) else self.party[i][:1] if egg.both else []))
         if self.egg_murmur and self.now < self.egg_murmur[1] and nobody(self.egg_murmur[0]):
             return
         self.egg_murmur = None
