@@ -47,7 +47,10 @@ class Panels:
             mine = (ticket, self.life.offset+self.now, self.sky)
             self.opened = (mine, self.opened[1]) if i == 0 else (self.opened[0], mine)
         with self.as_of(*self.opened[i][1:]):
-            return self.panel_now(i)
+            self.telling = False
+            point = self.panel_now(i)
+        # The client reports the last page of a long talk (heard_out in dialogue.py).
+        return dict(point, long=True) if self.telling else point
 
     @contextmanager
     def as_of(self, clock, sky):
