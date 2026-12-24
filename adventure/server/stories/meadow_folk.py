@@ -237,7 +237,9 @@ class MeadowFolk:
     def folk_moment(self, key, words):
         """Which of these words fit what the person does now."""
         doing = self.folk_doing(key)
-        special = 'home' if doing == 'walk' and plan(key, self.life.hour(self.now))[1] == 'home' else (
+        # From 18:00 on every walk leads away from the work.
+        off = doing == 'walk' and plan(key, self.life.hour(self.now))[1] in ('home', 'rest')
+        special = 'home' if off else (
             'dark' if doing == 'nap' and self.life.night(self.now) else doing)
         return special if special in words else doing
 

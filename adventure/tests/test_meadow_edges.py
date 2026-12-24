@@ -564,6 +564,20 @@ class Words(unittest.TestCase):
         f.road_solve(1, 'flute', 'help')
         self.assertEqual(['B', 'A', 'B', 'A'], [row[0] for row in f.mead_says])
 
+    def test_after_work_nobody_is_late_for_work(self):
+        for met in ((), ('mead_met:'+MAILI,)):
+            f = game()
+            clock(f, 17.5)
+            run(f, 2)
+            f.flags.update(dict.fromkeys(met, '1'))
+            f.flags['mead_news:'+MAILI+':asleep'] = '1'
+            clock(f, 18.1)
+            run(f, 1)
+            self.assertEqual('walk', f.folk_doing(MAILI))
+            words = [talk(f, 0, MAILI) for _ in range(1 if not met else 4)]
+            self.assertNotRegex(''.join(words), '迟到')
+            self.assertRegex(words[0] if not met else ''.join(words), '下班|回家|明天')
+
     def test_nobody_looks_for_snorlax_once_it_travels_with_the_team(self):
         f = game()
         clock(f, 7)
