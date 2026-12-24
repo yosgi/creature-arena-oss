@@ -12,7 +12,7 @@ from battle.encounter import member
 from battle.trials import Trial
 from field.wild import Field
 from rooms import rewind
-from rooms.room import Room, join, loop
+from rooms.room import CLOSING, Room, join, leave, loop
 from sample_egg import SAMPLE
 from stories import eggs
 from stories.lake import NET
@@ -271,12 +271,58 @@ class Steps(Rooms):
         put = guard.put
         guard.put = lambda copy: (times.append(copy.at), put(copy))
         with self.broken(lambda f: True), self.assertLogs(level='ERROR') as logs, patch.object(room, 'save') as save:
-            self.assertTrue(await self.run_for(lambda: not self.app['rooms']))
+            self.assertTrue(await self.run_for(lambda: not self.app['rooms'] and all(p.closed for p in peers)))
             save.assert_not_called()
         self.assertEqual(2, len(times))
         self.assertGreater(times[0], times[1])
         self.assertTrue(all(p.closed for p in peers))
         self.assertTrue(any('closing the room' in line for line in logs.output))
+
+    async def test_a_connection_that_closes_slowly_changes_nothing_any_more(self):
+        """The room is gone from the table before its connections are closed."""
+        _, _, healthy = await self.open()
+        room, peers, seats = await self.open()
+        code, key, may_close = peers[0].data['code'], peers[0].data['key'], asyncio.Event()
+
+        async def close(**kwargs):
+            await may_close.wait()
+            peers[0].closed = True
+        peers[0].close = close
+        room.save()
+        saved = room.path.read_bytes()
+        room.game.field.life.coins[0] += 1000  # the broken state
+
+        class Table(dict):
+            def __delitem__(self, k):
+                super().__delitem__(k)
+                task.cancel()  # the main loop ends at the first moment it can after this
+        self.app['rooms'] = Table(self.app['rooms'])
+        room.rewind = None
+        room.running = lambda: 1/0
+        with self.assertLogs(level='ERROR'):
+            task = asyncio.create_task(loop(self.app))
+            await asyncio.gather(task, return_exceptions=True)
+        await asyncio.sleep(0)
+        self.assertEqual([False, True], [p.closed for p in peers])
+        # The other rooms go on meanwhile.
+        field = healthy[0].room.game.field
+        then = field.now
+        self.assertTrue(await self.run_for(lambda: field.now > then+.3))
+        # The page still sends, comes back with a new connection, and the old one ends late.
+        with self.assertRaises(ValueError):
+            await seats[0].receive(json.dumps(dict(action='sneak', rev=room.game.revision_for(0))))
+        back = await join(self.app, Peer(), dict(code=code, key=key), 'a')
+        self.assertIsNot(room, back.room)
+        coins = back.room.game.field.life.coins[0]
+        leave(seats[0])
+        leave(seats[0])
+        self.assertEqual(saved, room.path.read_bytes())
+        self.assertIs(back, back.room.clients[0])
+        self.assertEqual(coins+1000, room.game.field.life.coins[0])
+        may_close.set()
+        while CLOSING:
+            await asyncio.gather(*CLOSING)
+        self.assertTrue(peers[0].closed)
 
     async def test_a_passed_failure_is_forgotten(self):
         room, _, _ = await self.open()
@@ -299,7 +345,6 @@ class Steps(Rooms):
         self.assertGreater(other.game.field.now, 0)
 
     async def test_a_room_without_players_keeps_no_copies(self):
-        from rooms.room import leave
         room, _, seats = await self.open()
         self.assertIsNotNone(room.rewind.last)
         for seat in seats:

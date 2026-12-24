@@ -305,9 +305,13 @@ VIEW_ERROR_KEYS = 64
 DUEL_WAIT = 90
 
 
+CLOSING = set()  # connections being closed; asyncio itself keeps no reference to a task
+
+
 def drop_room(rooms, code, r):
-    """Remove a failing room from the table, stop its battles and disconnect both seats (return
-    the closing coroutines to await). Its own errors never escape.
+    """Remove a failing room from the table, stop its battles and disconnect both seats. Its own
+    errors never escape. The connections close by themselves: a slow one must not hold up the other
+    rooms, and they close even if the main loop ends right now.
     """
     if rooms.get(code) is r:
         del rooms[code]
@@ -315,14 +319,20 @@ def drop_room(rooms, code, r):
         r.close_matches()
     except Exception:
         logging.exception('Closing matches of a failed room')
-    closing = []
     for i, c in enumerate(r.clients):
         # Clear the seat before disconnecting: leave() then sees that the seat is no longer its
         # own and does not save a broken state.
         r.clients[i] = None
         if c is not None:
-            closing.append(c.close(code=1011))
-    return closing
+            task = asyncio.create_task(c.close(code=1011))
+            CLOSING.add(task)
+            task.add_done_callback(closed)
+
+
+def closed(task):
+    CLOSING.discard(task)
+    if not task.cancelled() and task.exception():
+        logging.info('Closing a connection of a failed room: %r', task.exception())
 
 
 async def loop(app):
@@ -391,7 +401,7 @@ async def loop(app):
                     except Exception:
                         r.complain('rewind', 'The room cannot go back')
                 logging.exception('Room tick failed, closing the room')
-                sends.extend(drop_room(rooms, code, r))
+                drop_room(rooms, code, r)
         if app.get('report'):
             app['report'](sum(r.count_matches() for r in rooms.values() if r.running()))
         if sends:
