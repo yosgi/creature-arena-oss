@@ -55,18 +55,40 @@ class Couch(unittest.TestCase):
 
     def test_a_hint_stays_with_its_trainer_at_every_thing_of_a_map(self):
         # rock_beacon and lake_scope are tall: over them the hint was 60 px above the head.
-        for zone in ('starfall_lake', self.TALL_THINGS):
+        for zone in ('starfall_lake', self.TALL_THINGS, 'moonview_cave'):
             spots = [(k, s['at'], s['name']) for k, s in SPOTS.items() if s['z'] == Z(zone)]
             got = draw(game(zone, (spots[0][1], spots[0][1])), """
               const res=[]
-              for(const [id,[i,j],name] of %s) for(const size of [[450,270],[320,180]]) {
+              for(const [id,[i,j],name] of %s) for(const size of [[450,270],[320,180]]) for(const friend of [[60,0],[48,24]]) {
                 const x=i*24+12, y=j*24+12
                 now+=2
-                const q=couch([[x,y],[x+60,y]],{prompts:['F 看看\\n'+name,null],focus:[{pick:{id:{play:id},at:[i,j-1]}},null],size},4)[0].find(q=>q[0]===name)
-                if(!q || q[2]-y<-70 || q[2]-y>40 || Math.abs(q[1]-x)>90) res.push([id,size,q&&[q[1]-x,q[2]-y]])
+                const q=couch([[x,y],[x+friend[0],y+friend[1]]],{prompts:['F 看看\\n'+name,null],focus:[{pick:{id:{play:id},at:[i,j-1]}},null],size},4)[0].find(q=>q[0]===name)
+                if(!q || q[2]-y<-70 || q[2]-y>40 || Math.abs(q[1]-x)>90) res.push([id,size,friend,q&&[q[1]-x,q[2]-y]])
               }
               out(res)""" % json.dumps(spots))
             self.assertEqual([], got, zone)
+
+    def test_a_hint_keeps_clear_of_the_buttons_and_of_the_people_of_the_place(self):
+        got = draw(self.talk(), HINTS+"""
+          for(const v of D.view)v.scene.trip.bond={...v.scene.trip.bond,say:[null,null]}
+          const at=[[600,400],[900,700]], find=(cam={})=>{now+=9;return couch(at,{prompts:[prompts[0],null],...cam},6)[0].find(q=>q[0]==='长椅')}
+          const free=find(), [,u,v]=free, half=30
+          // a button of the page exactly there, then somebody of the town
+          const button=find({controls:view=>[[u-half,v-12,u+half,v+6]]})
+          const who=D.view[0].scene.people, i=Math.round((u-12)/24), j=Math.round((v+10)/24)
+          for(const view of D.view)view.scene.people=[['x','某人',3,i,j,'',0,0]]
+          const person=find()
+          out([button,person].map(q=>Math.abs(q[1]-u)<half&&Math.abs(q[2]-v)<9))""")
+        self.assertEqual([False, False], got)
+
+    def test_both_halves_move_alike_after_one_was_away(self):
+        got = draw(game(), HINTS+"""
+          const controls=v=>[[v.x,v.y,v.x+v.w,v.y+v.h*.4]], at=[[600,400],[640,410]]
+          const one={...D.view[0],players:D.view[0].players.map((p,i)=>({...p,pos:at[i]}))}
+          for(let n=0;n<40;n++){now+=1/60;W.frame(now,[{me:0,s:one}]);W.drawView(canvas(),one,0,450,270,now,{split:true,defer:true,pts:at,tags:['1P','2P'],focus:[null,null],controls})}
+          couch(at,{prompts,controls},1); const [p,q]=[0,1].map(i=>L.takenIn(i)[0]) // the button, where each camera has it
+          out(p[0]===q[0]&&p[1]===q[1])""")
+        self.assertTrue(got)
 
     def test_after_a_walk_apart_both_layers_agree_again(self):
         got = draw(self.talk(), HINTS+"""
@@ -86,6 +108,26 @@ class Couch(unittest.TestCase):
           out([egg(560,420),egg(1040,420),egg(600,800),egg(800,400),egg(100,400)])""", scene)
         # beside the first, beside the second, in neither half (three times)
         self.assertEqual([[1, 0], [0, 1], [1, 1], [1, 1], [1, 1]], got)
+        # The buttons of the page push both cameras, and each half knows what the other one shows.
+        got = draw(game(), HINTS+"""
+          const at=[[600,400],[1000,400]], controls=v=>[[v.x,v.y,v.x+v.w,v.y+v.h*.4]], bad=[], shown=new Set()
+          couch(at,{controls},60)
+          for(let y=200;y<620;y+=14){
+            for(const v of D.view)v.scene.trip.eggs.scene.cast.x.at=[1000,y]
+            const [a,b]=says(couch(at,{controls},30)).map(q=>q.length), sees=L.sees(1000,y) // asked for the second half, drawn last
+            shown.add(sees)
+            if(b!==1 || a!==(sees?0:1))bad.push([y,sees,a,b])}
+          out([bad,shown.size])""", scene)
+        self.assertEqual([[], 2], got)
+
+
+class Page(unittest.TestCase):
+    def test_the_page_asks_for_every_sound_and_for_touch(self):
+        # What only runs in a browser: the calls themselves.
+        field = (WEB/'field.js').read_text(encoding='utf-8')
+        for part in ('bond', 'egg'):
+            self.assertRegex(field, r'(?m)^  %s\.sounds\(s,me,beep\)$' % part)
+        self.assertRegex((WEB/'game/walking.js').read_text(encoding='utf-8'), r'(?m)^watchTouch\(\)$')
 
 
 class Unknown(unittest.TestCase):
@@ -134,6 +176,20 @@ class Unknown(unittest.TestCase):
             for(const v of D.view)v.scene.trip.eggs={...v.scene.trip.eggs,...eggs}
             try{couch([at,[at[0]+40,at[1]]])}catch(e){bad.push([n,e.stack.split('\\n').slice(0,2).join()])}
           }
+          out(bad)""", lambda data: data.update(at=at))
+        self.assertEqual([], got)
+
+    def test_a_mount_and_its_riders(self):
+        z = Z('starfall_lake')
+        g, at = self.place(z)
+        for seat, p in enumerate(g.players):
+            p['ride'] = dict(form='lapras', ph='ride', v=0, seat=seat)
+        got = draw(g, """
+          const bad=[], at=D.at, keep=JSON.stringify(D.view), more={wearColors:()=>({}),stowed:x=>x,previewTrainer:none}
+          Object.assign(art.imgs,{}); for(const k in more)art[k]=more[k]
+          for(const [key,v] of [['',0],['form','not_known_yet'],['form','gyarados'],['ph','not_known_yet'],['seat',7]]){
+            D.view=JSON.parse(keep); if(key)for(const w of D.view)for(const p of w.players)p.ride[key]=v
+            try{couch([at,at],{},4)}catch(e){bad.push([key,v,e.stack.split('\\n').slice(0,3).join()])}}
           out(bad)""", lambda data: data.update(at=at))
         self.assertEqual([], got)
 

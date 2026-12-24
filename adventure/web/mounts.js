@@ -26,20 +26,22 @@ const POSE={
     {seats:[[[46,30],[54,32],[43,30]],[[32,44],[34,42],[31,51]]],front:[]},
     {seats:[[[44.5,36],[44.5,37],[44.5,36]],[[44.5,48],[44.5,49],[44.5,48]]],front:[]}]},
 }
+// A form this page does not know yet is not drawn itself, but its riders sit and the picture goes on.
+const poseFor=form=>POSE[form]||POSE.lapras
 export const isMount=form=>!!POSE[form]||steeds.isLand(form)
 export const onLand=p=>!!p?.ride && steeds.isLand(p.ride.form)
 const frameOf=k=>k===3?2:k===1?1:0
 // Seat position in sheet pixels, including this frame's bob: row 0-7, frame k, seat n, two riders
 // or one.
 export function seatAt(form,row,k,n,two=false) {
-  const P=POSE[form], flip=row>4, r=P.rows[flip?8-row:row]
-  let [x,y]=form==='gyarados' ? r.seats[n][frameOf(k)] : r.seats[n]
+  const P=poseFor(form), flip=row>4, r=P.rows[flip?8-row:row]
+  let [x,y]=form==='gyarados' ? (r.seats[n]||r.seats[0])[frameOf(k)] : r.seats[n]||r.seats[0]
   if(P.shift) { x+=P.shift[k][0]; y+=P.shift[k][1] }
-  if(two && r.duo) { x+=r.duo[n][0]; y+=r.duo[n][1] }
+  if(two && r.duo?.[n]) { x+=r.duo[n][0]; y+=r.duo[n][1] }
   return [flip?P.mid*2-x:x,y]
 }
 function fronts(form,row,k) {
-  const P=POSE[form], flip=row>4, r=P.rows[flip?8-row:row]
+  const P=poseFor(form), flip=row>4, r=P.rows[flip?8-row:row]
   let list=r.front
   if(list.length && Array.isArray(list[0][0])) list=list[frameOf(k)]
   return flip ? list.map(([x,y,w,h])=>[P.mid*2-x-w,y,w,h]) : list
@@ -85,14 +87,15 @@ function fitCells(im,[w,h],{cell:[cw,ch],mid,wade}) {
 function mountSheet(art,ids,form,shiny) {
   const key=form+(shiny?'*':''), had=sheets.get(key)
   if(had) return had
+  if(!ids[form]) return null
   const id=ids[form]+'Walk'
   let im=art.imgs[id]
   if(!im?.bounds) {
     if(!asked.has(form)) { asked.add(form); art.loadWild([form]).catch(()=>asked.delete(form)) }
     return null
   }
-  const size=art.sheets[id], [w,h]=POSE[form].cell
-  if(size[0]!==w||size[1]!==h) im=fitCells(im,size,POSE[form])
+  const size=art.sheets[id], [w,h]=poseFor(form).cell
+  if(size[0]!==w||size[1]!==h) im=fitCells(im,size,poseFor(form))
   const W=im.width, H=im.height
   const a=document.createElement('canvas'); a.width=W; a.height=H
   const g=a.getContext('2d',{willReadFrequently:true})
@@ -315,7 +318,7 @@ export function lift(p,i) {
   return (Math.max(0,-h)+(r.seat?12:0))*k
 }
 function seatOffset(form,row,k,n,two) {
-  const P=POSE[form], [x,y]=seatAt(form,row,k,n,two)
+  const P=poseFor(form), [x,y]=seatAt(form,row,k,n,two)
   return [(x-P.mid)*SCALE,(y-P.wade)*SCALE+4]
 }
 
@@ -324,7 +327,7 @@ function seatOffset(form,row,k,n,two) {
 function drawBody(art,c,ids,form,shiny,face,k,x,y,dip,alpha=1,only=null) {
   const sheet=mountSheet(art,ids,form,shiny)
   if(!sheet) return
-  const P=POSE[form], row=rowOf(face), {im,w,h}=sheet
+  const P=poseFor(form), row=rowOf(face), {im,w,h}=sheet
   const left=Math.round((x-P.mid*SCALE)*2)/2, line=Math.round((y+4)*2)/2      // line: the water surface on screen
   const above=Math.max(0,P.wade-dip/SCALE)                                    // rows above the surface
   const paint=(sx,sy,sw,sh,a)=>{
@@ -357,7 +360,7 @@ function onWater(c,x,y,w=84,h=30) {
   c.clip()
 }
 function waterline(c,x,y,form,face,t,speed,alpha=1) {
-  const [rx]=POSE[form].bow, side=[1.05,.95,1.1,.95,1.05,.95,1.1,.95][face]
+  const [rx]=poseFor(form).bow, side=[1.05,.95,1.1,.95,1.05,.95,1.1,.95][face]
   c.save()
   onWater(c,x,y)
   c.lineWidth=1
@@ -396,7 +399,7 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
   if(onLand(s.players[driver])) return steeds.drawRide(art,c,ids,s,driver,pos,t,looks)
   const p=s.players[driver], r=p.ride, S=state[driver]
   if(!r || r.seat || !S) return
-  const form=r.form, at=r.ph==='ride'?pos[driver]:r.at
+  const form=r.form, at=r.ph!=='ride'&&r.at||pos[driver]
   let [x,y]=at
   const moving=S.v>8, k=Math.floor(S.phase)%4
   // Bobbing: slow waves, a dip when someone jumps on or off, a shake after a hit or a fright.
@@ -432,12 +435,12 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
   const shade=Math.min(1,Math.max(.25,1-dip/60))
   c.globalAlpha=.2*shade
   onWater(c,x,y)
-  art.oval(x,y+6,POSE[form].bow[0]+3,11,'#0b2c48')
+  art.oval(x,y+6,poseFor(form).bow[0]+3,11,'#0b2c48')
   c.restore()
   drawBody(art,c,ids,form,r.shiny,face,k,x,y,dip)
   waterline(c,x,y,form,face,t,S.v,shade)
   // Draw the riders by distance from the camera, then the neck and head that belong in front again.
-  const order=[...people].sort((a,b)=>POSE[form].rows[row>4?8-row:row].far ? b.seat-a.seat : a.seat-b.seat)
+  const order=[...people].sort((a,b)=>poseFor(form).rows[row>4?8-row:row].far ? b.seat-a.seat : a.seat-b.seat)
   for(const q of order) {
     const Q=state[q.i], ph=s.players[q.i].ride?.ph
     if(!Q || ph!=='ride') continue
@@ -517,7 +520,7 @@ function drawMoor(art,c,ids,M,t,target) {
   if(M.gone!=null) { const q=(t-M.gone)/1.5; if(q>=1) return; dip+=ease(Math.min(1,q))*(M.form==='gyarados'?74:50); alpha=1-Math.max(0,q-.7)/.3 }
   const look=M.gone==null&&target ? faceOf(Math.atan2(target[1]-y,target[0]-x)) : M.look
   const k=Math.floor(t*1.4)%4
-  c.save(); c.globalAlpha=.2*alpha; onWater(c,x,y); art.oval(x,y+6,POSE[M.form].bow[0]+3,11,'#0b2c48'); c.restore()
+  c.save(); c.globalAlpha=.2*alpha; onWater(c,x,y); art.oval(x,y+6,poseFor(M.form).bow[0]+3,11,'#0b2c48'); c.restore()
   drawBody(art,c,ids,M.form,M.shiny,look,k,x,y,dip,alpha)
   waterline(c,x,y,M.form,look,t,0,alpha)
   if(petted<1.6) hearts(c,x+4,y-46+dip*.5,petted)
@@ -652,7 +655,7 @@ export function addObjects(art,c,objects,ids,index,z,rows,s,me,pos,looks,view,t,
     if(M && M.z===z && p.region===z) objects.push([M.at[1]+2,()=>drawMoor(art,c,ids,M,t,p.ride?null:pos[i])])
     if(!p.ride||p.ride.seat||p.region!==z) return
     const hit=decks.find(q=>q.i===i)
-    const y=(p.ride.ph==='ride'?pos[i]:p.ride.at)[1]
+    const y=(p.ride.ph!=='ride'&&p.ride.at||pos[i])[1]
     if(hit) {
       objects.push([hit.box[1]*TILE-1,()=>drawRide(art,c,ids,s,i,pos,t,looks)])
       objects.push([hit.box[1]*TILE,()=>drawDeck(c,rows,hit)])
