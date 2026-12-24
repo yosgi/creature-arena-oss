@@ -173,7 +173,7 @@ msgstr "Legendary Pokémon"
 
 #: web/field/action_dock.js
 msgid "让{name}出来"
-msgstr "Let {name} out"
+msgstr "Go, {name}!"
 
 #: web/field/action_dock.js web/game/battle_start.js web/shared-hand.js
 msgid "对手"
