@@ -239,6 +239,10 @@ msgid "呼噜声停了一下。它听见了！"
 msgstr "The snoring stopped for a second. It heard us!"
 
 #: server/stories/meadow_data.py
+msgid "听，远处有谁跟着哼了一声。"
+msgstr "Listen, somebody far away hummed along."
+
+#: server/stories/meadow_data.py
 msgid "早知道吹一声就行，我刚才推它推了半天。"
 msgstr "If I'd known a little tune would do it! I spent ages pushing."
 
@@ -416,6 +420,14 @@ msgstr "I washed my face three times! Three!"
 #: server/stories/meadow_data.py
 msgid "它睡到花田里去了，肚皮上还开着花。"
 msgstr "It went to sleep among the flowers. There are some growing on its belly."
+
+#: server/stories/meadow_data.py
+msgid "它跟你们走了？！那路边空出来好大一块，我都不习惯了！"
+msgstr "It went with you?! There’s a huge empty spot by the road now. I can’t get used to it!"
+
+#: server/stories/meadow_data.py
+msgid "你们带够面包没有？它一顿能吃我半车面粉！"
+msgstr "Did you pack enough bread? One meal of its takes half a cart of my flour!"
 
 #: server/stories/meadow_data.py
 msgid "嘘。磨盘还在转，明早镇上等着这袋面粉呢。"
@@ -966,6 +978,10 @@ msgid "刚才那支歌，把风也唱睡着了。……你脸上那个，挺精�
 msgstr "That song just now put the wind to sleep too. ...That thing on your face looks sharp."
 
 #: server/stories/meadow_folk.py
+msgid "它跟你们走了？好。睡了那么久，也该去看看别处的风。"
+msgstr "It went with you? Good. After all that sleep it should see some wind elsewhere."
+
+#: server/stories/meadow_folk.py
 msgid "它滚来的。压了三垄。麦子，疼。"
 msgstr "It rolled here. Three rows flat. Poor wheat."
 
@@ -986,6 +1002,10 @@ msgid "胡子。画歪了。"
 msgstr "Moustache. Crooked."
 
 #: server/stories/meadow_folk.py
+msgid "带走了？喂饱它。"
+msgstr "Took it along? Feed it well."
+
+#: server/stories/meadow_folk.py
 msgid "有四只搬到卡比兽肚子上去了！那儿又软又暖和，我……我也想去。"
 msgstr "Four of them moved to Snorlax’s belly! It’s soft and warm up there, and... I want to go too."
 
@@ -1004,6 +1024,10 @@ msgstr "It just went after the smell of bread! Birds do that too! So does it cou
 #: server/stories/meadow_folk.py
 msgid "哈哈哈哈你的胡子！别擦！队长想看！"
 msgstr "Hahaha, your moustache! Don’t wipe it off! Captain wants to see!"
+
+#: server/stories/meadow_folk.py
+msgid "它跟你们走了？那鸟以后睡哪儿呀？……我的帽子够不够大？"
+msgstr "It went with you? Then where will the birds sleep? ...Is my hat big enough?"
 
 #: server/stories/meadow_folk.py
 msgid "嘘——队长在我帽子里。它也睡了。"

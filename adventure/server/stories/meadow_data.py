@@ -63,9 +63,10 @@ LOST = (
     (('B', '要不换个办法吧。它好像很喜欢吃。'), ('A', '那我也很喜欢吃啊，也没人让我睡马路。')),
 )
 FLUTE = (('旁白', '一支竹笛，吹口磨得发亮，尾巴上刻着一个「蒲」字。'),)
-# Bubbles over the heads after picking it up: seconds, who, words. The toots sound in between.
-FLUTE_TRY = ((.2, 'A', '我试试。噗——'), (2.4, 'B', '……你吹的是笛子吗？'), (4.8, 'A', '再来！噗、噗呜——'),
-             (7.4, 'B', '呼噜声停了一下。它听见了！'))
+# Bubbles over the heads after picking it up: seconds, who (0 has the flute, 1 the friend beside
+# them), words. The toots sound in between.
+FLUTE_TRY = ((.2, 0, '我试试。噗——'), (2.4, 1, '……你吹的是笛子吗？'), (4.8, 0, '再来！噗、噗呜——'))
+FLUTE_HEARD = {True: '呼噜声停了一下。它听见了！', False: '听，远处有谁跟着哼了一声。'}  # still in the lane or not
 TOOTS = (.9, 5.4)
 
 FLUTE_PUSHED = '早知道吹一声就行，我刚才推它推了半天。'
@@ -109,6 +110,8 @@ AFTER = {
     'flute': ('路上不堵了，傍晚还有歌听。它打呼噜都是那个调！', '蒲爷爷说它跑调。蒲爷爷自己才跑调！'),
     'lullaby': ('我洗了三遍脸！三遍！', '它睡到花田里去了，肚皮上还开着花。'),
 }
+# Snorlax travels with the team.
+AFTER_GONE = ('它跟你们走了？！那路边空出来好大一块，我都不习惯了！', '你们带够面包没有？它一顿能吃我半车面粉！')
 AFTER_NIGHT = '嘘。磨盘还在转，明早镇上等着这袋面粉呢。'
 AFTER_RAIN = '下雨天磨出来的面软！麦子说的，她是我最挑剔的主顾。'
 PINES = '对了对了，磨坊正南有棵树，老往外冒冷风！穿过去就是雾松林。'

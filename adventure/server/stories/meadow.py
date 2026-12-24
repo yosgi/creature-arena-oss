@@ -10,7 +10,7 @@ from math import atan2, dist, pi
 
 from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
-from stories.meadow_data import (BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANCE, FLUTE, FLUTE_TRY,
+from stories.meadow_data import (BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANCE, FLUTE, FLUTE_HEARD, FLUTE_TRY,
                                  HANDS, HAND_AT, HAND_GAP, HAND_VERBS, HAND_WAIT, LOST, MEADOW,
                                  MIDDLE, NAPS, RANCH, REACT, ROAD, SHOW, SIDE, SNACK, SNACK_ENDS,
                                  TOOTS, WALK_SPEED)
@@ -359,8 +359,10 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             self.want_save = True
             for seat in self.team(i):
                 self.record(seat, self.flags['flute'])
-            for after, who, words in FLUTE_TRY:
-                self.mead_say(who, words, after)
+            near = self.solo or len(self.witnesses(i)) == 2
+            for after, mate, words in (*FLUTE_TRY, (7.4, 1, FLUTE_HEARD['road' not in self.flags])):
+                if near or not mate or after > 7:
+                    self.mead_say('AB'[1-i if mate and near else i], words, after)
             for after in TOOTS:
                 self.mead_effect('toot', i, after=after)
             return True

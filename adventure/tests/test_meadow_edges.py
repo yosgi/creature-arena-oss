@@ -546,6 +546,35 @@ class Words(unittest.TestCase):
         said = {girl(f) for _ in range(4)}
         self.assertFalse([s for s in said if '呼噜' in s or '讲道理' in s or '奶酪' in s], said)
 
+    def test_whoever_finds_the_flute_plays_it(self):
+        def heads(seat, **flags):
+            f = game()
+            f.flags.update(flags)
+            f.players[seat].update(pos=center(33, 20))
+            f.road_solve(seat, 'flute', 'help')
+            return f.mead_says
+        far = heads(1)
+        self.assertEqual({'B'}, {row[0] for row in far})  # the friend at the lane is too far away
+        self.assertIn('噗', far[0][2])
+        self.assertIn('它听见了', far[-1][2])
+        self.assertNotIn('呼噜声', heads(0, road='1', road_method='bread', mead_flour='-5')[-1][2])
+        f = game()
+        for i in (0, 1):
+            f.players[i].update(pos=center(33+i, 20))
+        f.road_solve(1, 'flute', 'help')
+        self.assertEqual(['B', 'A', 'B', 'A'], [row[0] for row in f.mead_says])
+
+    def test_nobody_looks_for_snorlax_once_it_travels_with_the_team(self):
+        f = game()
+        clock(f, 7)
+        f.flags.update(road='1', road_method='fight', mead_flour='-5', mead_told='1', meadow_met='1')
+        f.flags.update({'mead_met:'+k: '1' for k in DAYS})
+        f.shared_story_claimed = lambda key: key == 'road'
+        for key in DAYS:
+            self.assertIn(meadow_folk.NEWS[key]['gone'], talk(f, 0, key))
+        for _ in range(3):
+            self.assertNotRegex(girl(f), '睡路边|做操')
+
     def test_the_tree_is_mentioned_once(self):
         f = game()
         f.flags.update(road='1', road_method='bread', mead_flour='-5', mead_told='1')

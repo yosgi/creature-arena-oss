@@ -89,12 +89,14 @@ NEWS = {
              flute='是你们吹的？……我那笛子，见了你们倒是肯响。留着吧，跟着走路比跟着我强。',
              fight='你们跟它打了一架？草都知道了，趴了一片。',
              bread='它走的时候带着一身面包味。我隔着半个草原都闻见了，风都饿了。',
-             lullaby='刚才那支歌，把风也唱睡着了。……你脸上那个，挺精神。'),
+             lullaby='刚才那支歌，把风也唱睡着了。……你脸上那个，挺精神。',
+             gone='它跟你们走了？好。睡了那么久，也该去看看别处的风。'),
     DUO: dict(asleep='它滚来的。压了三垄。麦子，疼。', flute='回窝了。麦子扶了。', fight='打得好。没踩麦子。',
-              bread='吃得多。睡得香。像样。', lullaby='胡子。画歪了。'),
+              bread='吃得多。睡得香。像样。', lullaby='胡子。画歪了。', gone='带走了？喂饱它。'),
     MAILI: dict(asleep='有四只搬到卡比兽肚子上去了！那儿又软又暖和，我……我也想去。',
                 flute='它走路的时候，鸟全跟在后面！像游行！', fight='我看见了！砰！鸟都飞了！我赶了那么久都没赶动！',
-                bread='它跟着面包味就走了！鸟也是这样！那它算不算一只很大的鸟？', lullaby='哈哈哈哈你的胡子！别擦！队长想看！'),
+                bread='它跟着面包味就走了！鸟也是这样！那它算不算一只很大的鸟？', lullaby='哈哈哈哈你的胡子！别擦！队长想看！',
+                gone='它跟你们走了？那鸟以后睡哪儿呀？……我的帽子够不够大？'),
 }
 BED = ('嘘——队长在我帽子里。它也睡了。', '小穗姐说，睡在面粉袋上，会梦见下雪。')
 GIFTS = {PU: ('wind', '跟他一起试风向'), DUO: ('straw', '帮她接一捆麦子'), MAILI: ('bird', '跟他学吹口哨')}
@@ -209,6 +211,8 @@ class MeadowFolk:
             self.want_save = True
             return MEET[key][self.folk_moment(key, MEET[key])]
         now = 'asleep' if 'road' not in self.flags else self.road_way()
+        if self.shared_story_claimed('road'):
+            now = 'gone'  # it travels with the team
         if key == PU and now == 'asleep' and 'flute' in self.flags:
             now = 'found'
         told = f'mead_news:{key}:{now}'

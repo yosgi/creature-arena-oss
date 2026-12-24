@@ -7,7 +7,7 @@ scene, leaves it standing until she can go.
 """
 from math import atan2, dist, pi
 
-from stories.meadow_data import (AFTER, AFTER_NIGHT, AFTER_RAIN, ARRIVED, CART, CART_SPEED,
+from stories.meadow_data import (AFTER, AFTER_GONE, AFTER_NIGHT, AFTER_RAIN, ARRIVED, CART, CART_SPEED,
                                  CART_WAY, JOURNAL, MEADOW, MILL, OFF, OFF_LATER, PACE, PINES,
                                  RANCH, TOMORROW, TOMORROW_NIGHT, WAITING, WAITING_FLUTE,
                                  WAITING_NIGHT, WAITING_RAIN, WAITS_AT, WAKING, WAY_FREE, XIAOSUI)
@@ -180,7 +180,7 @@ class MeadowFlour:
             return (('小穗', TOMORROW_NIGHT if night else WAY_FREE if self.cart_in_time() else TOMORROW),)
         if self.cart_today():
             return tuple(('小穗', line) for line in ARRIVED[self.folk_next(i, 'flour') % len(ARRIVED)])
-        lines = AFTER[self.road_way()]
+        lines = AFTER_GONE if self.shared_story_claimed('road') else AFTER[self.road_way()]
         rows = (('小穗', AFTER_NIGHT if night else AFTER_RAIN if rain and turn % 2 else lines[turn % len(lines)]),)
         if 'mead_pines' in self.flags or Z('mist_pines') not in self.story_regions():
             return rows
