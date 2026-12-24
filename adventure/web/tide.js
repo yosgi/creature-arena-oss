@@ -4,6 +4,7 @@
 // World coordinates, 24 px per tile; a person's feet are at the middle of the cell.
 import { drawEmote, EMOTES } from './emotes.js'
 import { clock } from './bay.js'
+import { oneScreen, playsHere } from './world/ear.js'
 import { folkAct, folkHop, folkLook, isFolk } from './tide_folk.js'
 import { partner } from './maps/tide_town_state.js'
 
@@ -423,13 +424,18 @@ const NOISE = {
   tin: [[1.4, 'confirm']],
 }
 const heard = {}
-export function sounds(tide, t, me, beep, couch) {
+// On one screen ear.js says which page is heard; online only those who take part hear it.
+export function sounds(s, t, me, beep, couch = oneScreen()) {
+  const tide = s.scene.trip?.tide, here = playsHere(s, me, couch)
   for (const slot of ['scene', 'moment']) {
     const row = tide?.[slot]
-    if (!row || (couch ? me : !row.seats.includes(me))) continue
+    if (!row) continue
     const id = row.kind + row.at, age = clock(tide, t) - row.at
-    const last = heard[slot]?.id === id ? heard[slot].age : Math.min(age, .1)
-    for (const [at, cue, options] of NOISE[row.kind] || []) if (at > last && at <= age) beep(cue, 0, 0, options || {})
+    // Kept up to date by the silent page too, which may have to go on in the middle. Whoever comes
+    // late does not hear everything at once.
+    const last = heard[slot]?.id === id ? heard[slot].age : age < 1 ? Math.min(age, .1) : age
     heard[slot] = { id, age }
+    if (!(couch ? here : row.seats.includes(me))) continue
+    for (const [at, cue, options] of NOISE[row.kind] || []) if (at > last && at <= age) beep(cue, 0, 0, options || {})
   }
 }

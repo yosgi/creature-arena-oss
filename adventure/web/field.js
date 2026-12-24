@@ -324,14 +324,14 @@ export function update(s,me) {
   townUi.update(s,me,index)
   skills.update(a,beep)
   gyms.update(a,beep)
-  bond.sounds(s,me,beep,document.documentElement.hasAttribute('data-couch'))
-  egg.sounds(s,me,beep,document.documentElement.hasAttribute('data-couch'))
+  bond.sounds(s,me,beep)
+  egg.sounds(s,me,beep)
   if(!p.ride)fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
   mounts.sounds(p,me,(cue,options)=>beep(cue,0,0,options))
   // Shipwreck Bay: beam, collapsing houses and cries sound by the server clock, softer with
   // distance from the village. Cutscenes hide the buttons.
   bay.sounds(a.trip?.bay,performance.now()/1000,me,clamp(1-(Math.hypot(x-1220,y-840)-260)/700,0,1),(cue,volume)=>beep(cue,0,0,{volume}))
-  tideSounds(a.trip?.tide,performance.now()/1000,me,beep,document.documentElement.hasAttribute('data-couch'))
+  tideSounds(s,performance.now()/1000,me,beep)
   $('ui').classList.toggle('in-scene',!!(a.trip?.bay?.scene||a.trip?.tide?.scene)?.seats.includes(me))
   if(a.trip)tripUpdate(a.trip)
   school.sfx(a.trip?.school,beep)

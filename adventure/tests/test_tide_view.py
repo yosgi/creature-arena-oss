@@ -3,8 +3,10 @@ import json
 import subprocess
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 import test_tide_story as story
+from rooms.session import Adventure
 from world.regions import MAPS
 
 WEB = Path(__file__).resolve().parents[1]/'web'
@@ -69,12 +71,35 @@ class TideViewTest(unittest.TestCase):
 
     def test_both_online_and_one_screen_once(self):
         got = node('''
+          const row=(tide,first)=>({players:[{region:7,...first},{region:7}],scene:{trip:{tide}}})
           const play=(seats,me,couch)=>{const heard=[],at=50+Math.random()
-            for(let k=0;k<60;k++)T.sounds({now:50+k*.1,scene:{kind:'shoot',seats,at}},100+k*.1,me,c=>heard.push(c),couch)
+            for(let k=0;k<60;k++)T.sounds(row({now:50+k*.1,scene:{kind:'shoot',seats,at}}),100+k*.1,me,c=>heard.push(c),couch)
             return heard.length}
           console.log(JSON.stringify([play([0,1],0,false),play([0,1],1,false),play([0],1,false),play([0,1],0,true),
             play([0,1],1,true),play([1],0,true),play([1],1,true)]))''')
         self.assertEqual([4, 4, 0, 4, 0, 4, 0], got)
+
+    def test_the_second_seat_hears_its_own_scene_while_the_first_one_does_not_get_it(self):
+        got = node('''
+          const play=(first,from=0)=>{const heard=[],at=50+Math.random()/100
+            for(let k=from;k<60;k++)T.sounds({players:[{region:7,...first(k)},{region:7}],
+              scene:{trip:{tide:{now:50+k*.1,scene:{kind:'shoot',seats:[1],at}}}}},100+k*.1,1,c=>heard.push(c),true)
+            return heard}
+          console.log(JSON.stringify([play(()=>({region:3})),play(()=>({onMap:false})),play(()=>({offline:true})),
+            play(()=>({onMap:true,offline:false})),play(k=>k<25?{}:{region:3}),play(()=>({region:3}),50)]))''')
+        whole = ['ui', 'ui', 'ui', 'shutter']
+        # The fifth leaves in the middle: the second page goes on from there. The last one came late.
+        self.assertEqual([whole, whole, whole, [], whole[2:], []], got)
+
+    def test_a_page_knows_whether_the_other_trainer_sees_the_map(self):
+        f = self.setup_game()
+        room = SimpleNamespace(field=f, kind='field', players=f.players, solo=False, ready=[True, True],
+                               revision=1, revision_for=lambda i: 1)
+        def seen():
+            return [p['onMap'] for p in Adventure.view(room, 1)['players']]
+        self.assertEqual([True, True], seen())
+        f.results[0] = dict(kind='wildResult', result='victory')
+        self.assertEqual([False, True], seen())
 
     def test_no_map_uses_the_lighthouse_of_long_ago(self):
         self.assertFalse([z for z, m in enumerate(MAPS) for b in m.get('buildings', ()) if b[2] == 'light'])
