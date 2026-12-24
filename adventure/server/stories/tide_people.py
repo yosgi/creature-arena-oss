@@ -92,7 +92,7 @@ def facts(f):
         board=BOARD <= hour < 18,
         rain=f.sky in ('小雨', '雷雨'), heard=active and story['heard'],
         give=active and 'give' in story['choice'], keep=active and 'keep' in story['choice'],
-        photo=active and bool(f.dragon_photo()), letters=active and bool(story['letters']),
+        photo=active and bool(f.dragon_photo()), letters=active and bool(story['letters'] and story['letters']['told']),
         badge=any(row.get('tide') == '胜利' for row in seats),
         home=any(row.get('maple') == '胜利' for row in seats))
 

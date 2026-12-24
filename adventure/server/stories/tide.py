@@ -7,7 +7,7 @@ lighthouse is decided for both. Saves still hold one entry per trainer.
 from copy import deepcopy
 from math import dist
 
-from field.dialogue import ALONE, JOINT
+from field.dialogue import ALONE, JOINT, SPENDING
 from i18n import listing, say, segments, spoken
 from stories.dragon_photo import OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
 from stories import tide_people
@@ -22,6 +22,8 @@ ALONE.add(DRAGON)
 LETTER, SAME = 'tide_letter', 'tide_letter_same'
 LETTERS_FLAG = 'tide_letters'
 JOINT[LETTER] = ('write', 'later')
+ALONE.add(LETTER)
+SPENDING.add('write')  # nobody writes for a friend who has put the controller down
 
 OPENING = (
     ('B', '等等我！鞋带，鞋带还没系好！'),
@@ -77,8 +79,12 @@ LETTER_ASK = (
     ('乔叔', '出远门的人，给自己写句话吧。我替你们收着，到时候寄给你们。'),
 )
 LETTER_AGAIN = (('乔叔', '信纸我还留着呢，两张。现在写？'),)
-LETTER_LATER = (('乔叔', '不急。纸又不会跑。想写了，来找我。'),)
-LETTER_WAIT = '「信纸有两张呢。等你们俩都在，我再拿出来。」'
+LETTER_LATER = (('乔叔', '不急。纸又不会跑。明天我再问你们。'),)
+# Said once a day; after that he talks about other things.
+LETTER_WAIT = '「信纸有两张呢。等你们俩都得空，到灯塔下来找我。」'
+LETTER_INDOORS = '「信纸我备好了，两张。天亮了来灯塔下找我，挨着电龙写。」'
+PHOTO_WAIT = '「合照还没拍呢！你去电龙边上喊我，我拿相机。」'
+REMINDERS = (LETTER_WAIT, LETTER_INDOORS, PHOTO_WAIT)
 LETTER_SAME = (
     ('B', '写好了。不许看！'),
     ('A', '谁要看你的。……我数三下，一起翻。'),
@@ -105,9 +111,10 @@ class TideStory(TideScenes, DragonPhoto):
     def init_tide_story(self):
         self.tide_story = dict(active=False, met=False, heard=False, accepted=False,
                                deferred=[False, False], choice=[None, None], opening=[False, False],
-                               departure=[False, False], photo=None, letters=None)
+                               departure=[False, False], photo=None, letters=None, asked=None)
         self.tide_said = {}  # (trainer, resident) -> (part of the day, how often asked)
         self.qiao_word = [None, None]  # what Uncle Qiao is saying to each of them
+        self.qiao_reminded = {}  # (trainer, what about) -> the day he said so
         self.init_dragon()
         self.init_tide_scenes()
 
@@ -137,9 +144,12 @@ class TideStory(TideScenes, DragonPhoto):
         self.load_dragon_photo(value)
         letters = value.get('letters')
         if isinstance(letters, dict) and type(letters.get('day')) is int:
-            self.tide_story['letters'] = dict(day=max(0, letters['day']))
+            self.tide_story['letters'] = dict(day=max(0, letters['day']), shown=letters.get('shown') is True,
+                                              told=letters.get('told') is True)
         elif LETTERS_FLAG in self.flags:
-            self.tide_story['letters'] = dict(day=0)
+            self.tide_story['letters'] = dict(day=0, shown=False, told=False)
+        if type(value.get('asked')) is int:
+            self.tide_story['asked'] = value['asked']
         self.tide_unify()
         # opening the game again after a while also counts as coming back to see it
         self.dragon_away = [True, True]
@@ -196,13 +206,12 @@ class TideStory(TideScenes, DragonPhoto):
         if not self.tide_story['active']:
             return False
         if resident == 4:
-            story = self.tide_story
-            if self.letters_open() and self.letters_company(i):
-                self.tide_open(i, LETTER)
-                self.qiao_with_paper()
-                return True
-            self.qiao_word[i] = (LETTER_WAIT if self.letters_open() and self.dragon_photo() else
-                                 '「'+str(tide_people.words(self, i, 4))+'」' if any(story['choice']) else None)
+            if any(self.tide_story['choice']):
+                if self.qiao_errand(i):
+                    return True
+                self.qiao_word[i] = self.qiao_reminds(i) or '「'+str(tide_people.words(self, i, 4))+'」'
+            else:
+                self.qiao_word[i] = None
             self.tide_open(i, 'tide_quest')
             return True
         if resident == 5:
@@ -275,7 +284,7 @@ class TideStory(TideScenes, DragonPhoto):
             buttons = [['continue', '继续']]
         elif key == LETTER:
             title = '两张信纸'
-            text = self.tide_lines(LETTER_AGAIN if story.get('asked') else LETTER_ASK)
+            text = self.tide_lines(LETTER_ASK if story['asked'] is None else LETTER_AGAIN)
             buttons = [['write', '写一句'], ['later', '先不写']]
         elif key == SAME:
             title, text = '两张信纸', self.tide_lines(LETTER_SAME)
@@ -318,7 +327,7 @@ class TideStory(TideScenes, DragonPhoto):
                      level=0)
         if photo:
             point['photo'] = photo
-        if key == 'tide_quest' and choice and self.qiao_word[i] not in (None, LETTER_WAIT):
+        if key == 'tide_quest' and choice and self.qiao_word[i] not in (None, *REMINDERS):
             # Several things to say: the friend beside is stopped once in each part of the day.
             point['news'] = str(self.tide_said[i, 4][0])
         return self.story_panel(point)
@@ -362,8 +371,11 @@ class TideStory(TideScenes, DragonPhoto):
         elif key == LETTER:
             self.letters_resolve(i, cmd)
         elif key == SAME:
-            self.tide_gesture('tin', self.tide_near_seats(i))
-            self.qiao_send(act='tin')
+            if story['letters'] and not story['letters']['told']:
+                story['letters']['told'] = True
+                if self.players[i]['region'] == TOWN:
+                    self.tide_gesture('tin', self.tide_near_seats(i))
+                    self.qiao_send(act='tin')
         elif key in PHOTO_PANELS or key == OLD:
             self.photo_resolve(i, key, cmd)
         elif key in ('tide_reveal', 'meadow_mill', 'meadow_result'):
@@ -415,37 +427,74 @@ class TideStory(TideScenes, DragonPhoto):
         self.want_save = True
 
     # ---- The letters ----
-    def letters_open(self):
-        """Uncle Qiao still has the paper: the promise to Ampharos comes first."""
-        return bool(any(self.tide_story['choice']) and not self.tide_story['letters'])
+    def qiao_errand(self, i):
+        """What Uncle Qiao still wants to do with them, in this order: the photo, the letters, and the
+        end of the letters if the game was closed in the middle. Asked once a day. True when it begins.
+        """
+        story, letters, today = self.tide_story, self.tide_story['letters'], self.life.day(self.now)
+        if letters:
+            if letters['told']:
+                return False
+            if letters['shown'] and (self.solo or self.company(i) is not None):
+                self.tide_open(i, SAME)
+                return True
+            if not letters['shown'] and self.tide_cast(i):
+                self.qiao_with_paper()
+                self.tide_play('write', [0, 1])
+                return True
+            return False
+        if not self.dragon_photo():
+            if self.qiao_reminded.get((i, 'photo')) == today or not self.offer_photo(i):
+                return False
+            self.qiao_reminded[i, 'photo'] = today
+            return True
+        if story['asked'] == today or not self.tide_cast(i):
+            return False
+        self.tide_open(i, LETTER)
+        self.qiao_with_paper()
+        return True
 
-    def letters_company(self, i):
-        """Both have to be there, as each writes a page."""
-        j = 1-i
-        return self.solo or self.players[j]['region'] == self.players[i]['region'] == TOWN and dist(
-            self.players[0]['pos'], self.players[1]['pos']) <= 260
+    def qiao_reminds(self, i):
+        """What is still waiting while it cannot be done now, once a day; else None."""
+        today = self.life.day(self.now)
+        if not self.dragon_photo():
+            about, line = 'photo', PHOTO_WAIT
+        elif self.letters_open() and self.tide_story['asked'] != today:
+            about, line = 'letters', LETTER_WAIT if self.players[i]['region'] == TOWN else LETTER_INDOORS
+        else:
+            return None
+        if self.qiao_reminded.get((i, about)) == today:
+            return None
+        self.qiao_reminded[i, about] = today
+        return line
+
+    def letters_open(self):
+        """Uncle Qiao still has the paper: the promise to Ampharos and the photo come first."""
+        return bool(any(self.tide_story['choice']) and self.dragon_photo() and not self.tide_story['letters'])
 
     def offer_letters(self, i):
         """Right after the photo. Someone alone is asked when both come back."""
-        if (self.letters_open() and not self.tide_story.get('asked') and self.near_dragon(i, 200)
-            and self.letters_company(i) and not (self.panel[1-i] and self.panel[1-i][0] == LETTER)):
+        if (self.letters_open() and self.tide_story['asked'] is None and self.near_dragon(i, 200)
+            and self.tide_cast(i) and not (self.panel[1-i] and self.panel[1-i][0] == LETTER)):
             self.tide_open(i, LETTER)
             self.qiao_with_paper()
 
     def letters_resolve(self, i, cmd):
         story = self.tide_story
-        if story['letters'] or not self.letters_company(i):
+        if story['letters']:
             return
         if cmd == 'later':
-            story['asked'] = True
+            story['asked'] = self.life.day(self.now)
             self.tell(i, LETTER_LATER, '乔叔')
         elif cmd == 'write':
-            story['letters'] = dict(day=self.life.day(self.now))
-            story.pop('asked', None)
+            if not self.tide_cast(i):  # the friend has just left: the paper stays in his pocket
+                self.tell(i, (('乔叔', LETTER_WAIT.strip('「」')),), '乔叔')
+                return
+            story['letters'] = dict(day=self.life.day(self.now), shown=False, told=False)
             self.flags[LETTERS_FLAG] = LETTER_NOTE
             for seat in self.tide_seats():
                 self.record(seat, LETTER_NOTE)
-            self.tide_play('write', self.tide_near_seats(i, 300))
+            self.tide_play('write', [0, 1])
 
     def town_words(self, i, n):
         return tide_people.words(self, i, n) if n < 5 else None
@@ -459,8 +508,13 @@ class TideStory(TideScenes, DragonPhoto):
 
     def tide_dismiss(self, i):
         panel = self.panel[i]
-        if self.tide_story['active'] and panel and panel[0] in ('tide_opening', 'tide_departure'):
+        if not self.tide_story['active'] or not panel:
+            return
+        if panel[0] in ('tide_opening', 'tide_departure'):
             self.tide_resolve(i, panel[0], 'continue')
+        elif panel[0] == LETTER:  # closed without an answer: not again today
+            self.tide_story['asked'] = self.life.day(self.now)
+            self.want_save = True
 
     def tide_goal_location(self, key):
         if key == 'tide_quest':

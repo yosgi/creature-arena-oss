@@ -119,7 +119,7 @@ class DragonPhoto:
         return '灯塔里的旧照片', self.tide_lines(lines), [['continue', '放回原处']], 'old'
 
     def photo_resolve(self, i, key, cmd):
-        if key == LEAD and cmd == 'shoot' and self.near_dragon(i, NEARBY):
+        if key == LEAD and cmd == 'shoot' and self.photo_ready(i):
             self.take_photo(i)
         elif key == PRINT:
             self.offer_letters(i)
@@ -128,11 +128,16 @@ class DragonPhoto:
 
     def offer_photo(self, i):
         """Take the picture right after the bread scene. Do not interrupt someone who walked away
-        or already has it; it can still be taken later.
+        or already has it; it can still be taken later, with Ampharos or when talking to Uncle Qiao.
         """
-        if PHOTO_FLAG not in self.flags and self.near_dragon(i, NEARBY):
+        if PHOTO_FLAG not in self.flags and self.photo_ready(i):
             self.tide_open(i, LEAD)
             self.qiao_for_camera()
+            return True
+        return False
+
+    def photo_ready(self, i):
+        return bool(self.tide_free_hands(i, own=True) and self.tide_ways([i]))
 
     def take_photo(self, i):
         if PHOTO_FLAG not in self.flags:
@@ -149,15 +154,13 @@ class DragonPhoto:
                 # one page
                 self.bay_keep_photo()
             self.want_save = True
-            j = 1-i
+            j, seats = 1-i, self.tide_near_seats(i, NEARBY)
             if not self.solo:
-                waiting = self.panel[j] and self.panel[j][0] == LEAD
-                if not (self.near_dragon(j, NEARBY) and (waiting or not self.busy(j))):
-                    if waiting:
+                if j not in seats:
+                    if self.panel[j] and self.panel[j][0] == LEAD:
                         self.panel[j] = None
                         self.changes[j] += 1
                     self.big(j, '乔叔拍了一张灯塔下的合照 · 收进手记')
-            seats = self.tide_near_seats(i, NEARBY)
             self.tide_play('shoot', seats)
             return
         self.tide_open(i, PRINT)

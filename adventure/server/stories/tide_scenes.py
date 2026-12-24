@@ -3,9 +3,13 @@
 A scene runs on the server clock, so both trainers and both cameras see the same moment; web/tide.js
 draws it. Every result (bread given, photo taken, letters written) is stored before its scene starts,
 so closing the game half way loses nothing but the picture. Nothing here is saved.
+
+Who takes part is decided by tide_cast(): only somebody who is free, on foot and a short walk away.
+They walk there on the paths everybody uses, and the scene begins when they have arrived.
 """
 from math import atan2, dist, pi
 
+from field.dialogue import WORD
 from world.places import SPOTS
 from world.regions import OUTDOORS, ROOMS, TOWN, Z, center, clear, route
 
@@ -26,7 +30,13 @@ BESIDE = (((-1, 0), (1, 0)), ((-2, 0), (2, 0)), ((-1, 1), (1, 1)), ((-1, -1), (1
 FRONT = ((0, 3), (0, 2), (1, 2), (-1, 2), (2, 1), (-2, 1), (3, 0), (-3, 0), (2, -1), (-2, -1))
 # Uncle Qiao with something in his arms, beside them and not in front.
 ASIDE = ((2, -1), (-2, -1), (2, 1), (-2, 1), (3, 0), (-3, 0), (0, 2))
-WALK = 1.1  # seconds for the few steps to the place
+WALK = 1.1  # the scenes in web/tide.js leave this long for the last steps
+PACE = 125  # pixels per second on the way to the place
+FAR = 360  # a longer way than this (pixels) is not walked for a scene
+HURRY = 3.5  # the companion may have fallen behind, and runs to be there in this time
+QIAO_LATE = 9  # seconds a picture or a letter waits for Uncle Qiao to come running
+# Pages that may be open when a scene begins: they lead into it, or come back after it.
+PAGES = (WORD, 'tide_quest', 'lamplight', 'dragon_photo', 'dragon_print', 'tide_letter')
 RUN = 105  # pixels per second: Uncle Qiao in a hurry
 
 
@@ -60,51 +70,93 @@ class TideScenes:
     def tide_near_seats(self, i, reach=200):
         """i and, when free and close by, the friend; alone, the companion always belongs to it."""
         j = 1-i
+        both = sorted([i, j])
         if self.solo:
-            return [0, 1] if self.players[1]['region'] == TOWN else [0]
-        waiting = self.panel[j] and self.panel[i] is None and self.panel[j][0] in (
-            'lamplight', 'dragon_photo', 'tide_letter')
-        return sorted([i, j]) if self.near_dragon(j, reach) and (waiting or not self.busy(j)) else [i]
+            return both if self.tide_free_hands(j) and self.tide_ways(both) else [i]
+        return both if self.near_dragon(j, reach) and self.tide_free_hands(j) and self.tide_ways(both) else [i]
+
+    def tide_free_hands(self, n, own=False):
+        """Whether trainer n can take part now; own: it is they who ask, so their panel is this one."""
+        p = self.players[n]
+        if self.solo and n:
+            return not p.get('ride')  # the companion does what the player does
+        if p['region'] != TOWN or p.get('ride') or self.offline[n]:
+            return False
+        if self.fights[n] or self.results[n] or p.get('battling') or self.life.lines[n] or self.lurk[n]:
+            return False
+        # A short news box counts as free: it comes back after the scene.
+        waiting = self.panel[n] and self.panel[n][0] in PAGES
+        return bool(own or waiting or not self.busy(n))
+
+    def tide_ways(self, seats):
+        """{seat: [points to walk through]} to the places beside Ampharos, or None when it is too far."""
+        cells = self.tide_marks()
+        order = sorted(seats, key=lambda n: self.players[n]['pos'][0])
+        if len(order) == 1 and self.players[order[0]]['pos'][0] > center(*self.dragon_cell())[0]:
+            cells = cells[::-1]
+        return self.tide_paths(dict(zip(order, cells)))
+
+    def tide_paths(self, goals):
+        out = {}
+        for n, spot in goals.items():
+            p, mate = self.players[n], self.solo and n == 1
+            out[n] = _way(p['pos'], center(*spot), self.walls(n, TOWN)) if p['region'] == TOWN else None
+            if mate and (not out[n] or _length(out[n]) > FAR*3):
+                # The companion got lost on the way and comes from where the player stands.
+                out[n] = _way(self.players[0]['pos'], center(*spot), self.walls(n, TOWN))
+            if not out[n] or not mate and _length(out[n]) > FAR:
+                return None
+        return out
+
+    def tide_cast(self, i):
+        """Whether both can walk to Ampharos now, asked by trainer i."""
+        return bool(not self.tide_scene and self.tide_free_hands(i, own=True) and self.tide_free_hands(1-i)
+                    and self.tide_ways((0, 1)))
 
     def tide_play(self, kind, seats):
+        if self.tide_scene:
+            self.tide_end()  # the friend's own scene: what belongs to it still comes
         for seat in seats:
             self.stop(seat)
+            self.play_stand(seat)
             self.changes[seat] += 1
-        self.tide_scene = dict(kind=kind, at=self.now, seats=list(seats),
-                               start=[list(p['pos']) for p in self.players], marks={})
-        if kind != 'sea':
-            cells = self.tide_marks()
-            order = sorted(seats, key=lambda n: self.players[n]['pos'][0])
-            if len(order) == 1 and self.players[order[0]]['pos'][0] > center(*self.dragon_cell())[0]:
-                cells = cells[::-1]
-            self.tide_scene['marks'] = {n: list(center(*c)) for n, c in zip(order, cells)}
+        ways = self.tide_ways(seats) or {} if kind != 'sea' else {}
+        if self.solo and 1 in ways:
+            self.players[1]['region'] = TOWN  # never left behind on another map
+        pace = {n: max(PACE, _length(way)/HURRY) for n, way in ways.items()}
+        arrive = max((_length(way)/pace[n] for n, way in ways.items()), default=0)
+        self.tide_scene = dict(kind=kind, go=self.now, at=self.now+max(0, arrive-WALK), seats=list(seats),
+                               ways=ways, pace=pace)
         self.refresh = 0
 
     def tide_scene_step(self):
         s = self.tide_scene
         if not s:
             return
-        age = self.now-s['at']
-        for n, mark in s['marks'].items():
-            p, a = self.players[n], s['start'][n]
+        for n, way in s['ways'].items():
+            p = self.players[n]
             if p['region'] != TOWN:
                 continue
-            k = min(1, age/WALK)
-            p['pos'] = [a[0]+(mark[0]-a[0])*k, a[1]+(mark[1]-a[1])*k]
-            p['moving'] = k < 1 and dist(a, mark) > 2
-            if not p['moving']:
-                p['face'] = self.tide_camera_side() if s['kind'] == 'shoot' else 0  # else out to sea
-            elif abs(mark[0]-a[0]) > abs(mark[1]-a[1]):
-                p['face'] = 6 if mark[0] > a[0] else 2
-            else:
-                p['face'] = 0 if mark[1] > a[1] else 4
-        if age >= SCENES[s['kind']]:
-            self.tide_scene = None
-            if s['kind'] == 'feed':
-                self.tide_gesture('eat', s['seats'], s['at'])
-            for n in s['seats']:
-                self.players[n]['moving'] = False
-            self.tide_after(s['kind'], [n for n in s['seats'] if not (self.solo and n)])
+            p['pos'], step = _along(way, (self.now-s['go'])*s['pace'][n])
+            p['moving'] = step is not None
+            p['face'] = (_heading(*step) if step else
+                         self.tide_camera_side() if s['kind'] == 'shoot' else 0)  # else out to sea
+        errand = self.tide_errand
+        if (s['kind'] in ('shoot', 'write') and errand and errand['steps']
+                and self.now-s['go'] < QIAO_LATE):
+            s['at'] = max(s['at'], self.now+.3)  # no picture without the camera, no letter without paper
+        if self.now-s['at'] >= SCENES[s['kind']]:
+            self.tide_end()
+
+    def tide_end(self):
+        s, self.tide_scene = self.tide_scene, None
+        if s['kind'] == 'feed':
+            self.tide_gesture('eat', s['seats'], s['at'])
+        if s['kind'] == 'write' and self.tide_story['letters']:
+            self.tide_story['letters']['shown'] = self.want_save = True
+        for n in s['seats']:
+            self.players[n]['moving'] = False
+        self.tide_after(s['kind'], [n for n in s['seats'] if not (self.solo and n)])
 
     def tide_camera_side(self):
         """Where to look while Uncle Qiao takes the picture: straight ahead or a little aside."""
@@ -134,8 +186,8 @@ class TideScenes:
     def qiao_send(self, *steps, act=''):
         """Give him an errand: cells to run to, or a number of seconds inside the lighthouse."""
         person = self.life.residents[QIAO]
-        if person.z != TOWN:  # in the evening he comes out of the lighthouse
-            person.z, person.pos = TOWN, center(*self.qiao_door())
+        if person.z != TOWN and steps:  # in the evening he comes out of the lighthouse
+            steps = ('out', *steps)
         person.waypoints = []
         self.tide_errand = dict(steps=list(steps), act=act, path=None, until=None, free=None)
 
@@ -168,7 +220,10 @@ class TideScenes:
             person.direction = 0 if e['act'] == 'tin' else self.qiao_face(person)
             return
         step = e['steps'][0]
-        if isinstance(step, str):
+        if step == 'out':
+            if self.qiao_run(person, e, person.z, (5, 7), dt):
+                person.z, person.pos = TOWN, center(*self.qiao_door())
+        elif isinstance(step, str):
             e['act'] = step
             e['steps'].pop(0)
         elif isinstance(step, (int, float)):
@@ -180,25 +235,31 @@ class TideScenes:
                 person.z, person.pos = TOWN, center(*self.qiao_door())
                 e['steps'].pop(0)
         else:
-            goal = center(*step)
-            if e['path'] is None:
-                e['path'] = route(person.pos, goal, TOWN, travel=True) or [goal]
-            left = RUN*dt
-            while e['path'] and left > 0:
-                q = e['path'][-1]
-                gap = dist(person.pos, q)
-                if gap > .5:
-                    person.moving = True
-                    person.direction = _heading(q[0]-person.pos[0], q[1]-person.pos[1])
-                if gap <= left:
-                    person.pos, left = list(q), left-gap
-                    e['path'].pop()
-                else:
-                    person.pos = [a+(b-a)*left/gap for a, b in zip(person.pos, q)]
-                    left = 0
-            if not e['path']:
-                e['path'] = None
-                e['steps'].pop(0)
+            self.qiao_run(person, e, TOWN, step, dt)
+
+    def qiao_run(self, person, e, z, spot, dt):
+        """One step of his way to a cell; True on arrival, when this part of the errand is done."""
+        goal = center(*spot)
+        if e['path'] is None:
+            e['path'] = route(person.pos, goal, z, travel=True) or [goal]
+        left = RUN*dt
+        while e['path'] and left > 0:
+            q = e['path'][-1]
+            gap = dist(person.pos, q)
+            if gap > .5:
+                person.moving = True
+                person.direction = _heading(q[0]-person.pos[0], q[1]-person.pos[1])
+            if gap <= left:
+                person.pos, left = list(q), left-gap
+                e['path'].pop()
+            else:
+                person.pos = [a+(b-a)*left/gap for a, b in zip(person.pos, q)]
+                left = 0
+        if e['path']:
+            return False
+        e['path'] = None
+        e['steps'].pop(0)
+        return True
 
     def qiao_face(self, person):
         """Towards Ampharos."""
@@ -221,6 +282,28 @@ class TideScenes:
                                  span=spans[row['kind']])
                 out['now'] = round(self.now, 2)
         return out
+
+
+def _way(start, goal, walls):
+    """The points from start to goal in walking order, or None."""
+    if dist(start, goal) < 1:
+        return [list(start), list(goal)]
+    way = route(start, goal, TOWN, travel=True, blocked=walls)
+    return [list(start), *(list(q) for q in reversed(way))] if way else None
+
+
+def _length(way):
+    return sum(dist(a, b) for a, b in zip(way, way[1:]))
+
+
+def _along(way, gone):
+    """Where one is after so many pixels of this way, and the step being walked, None at the end."""
+    for a, b in zip(way, way[1:]):
+        gap = dist(a, b)
+        if gone < gap:
+            return [p+(q-p)*gone/gap for p, q in zip(a, b)], (b[0]-a[0], b[1]-a[1])
+        gone -= gap
+    return list(way[-1]), None
 
 
 def _heading(dx, dy):

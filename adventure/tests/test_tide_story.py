@@ -421,6 +421,7 @@ class TideStoryTest(unittest.TestCase):
         f.life.bags[0]['bread'] = 3
         self.look(0, 'lamplight')
         f.players[1].update(region=TOWN, pos=list(f.players[0]['pos']))
+        before = [list(p['pos']) for p in f.players]
         answer(f, 0, 'give_bread')
         self.assertEqual('feed', f.tide_scene['kind'])
         self.assertEqual([0, 1], f.trip_view(1)['tide']['scene']['seats'])
@@ -429,7 +430,6 @@ class TideStoryTest(unittest.TestCase):
         self.assertEqual(['give', 'give'], f.tide_state()['choice'])
         self.assertTrue(all(f.held(i) for i in (0, 1)))
         self.assertTrue(any(playing(f) for playing in hooks('playing')))
-        before = [list(p['pos']) for p in f.players]
         f.act(0, 'axis', [1, 0])
         f.tick(.05)
         self.assertIsNone(f.axis[0])
@@ -501,6 +501,8 @@ class TideStoryTest(unittest.TestCase):
         self.resolve(0, 'later')
         self.assertIsNone(f.tide_story['letters'])
         f.words, f.panel = [[], []], [None, None]
+        self.assertNotIn('信纸', self.look(0, 'tide_quest')['text'])  # "tomorrow"
+        f.life.offset += 24*20
         f.players[1]['region'] = Z('ranch')
         self.assertIn('两张', self.look(0, 'tide_quest')['text'])
         self.assertEqual('tide_quest', f.panel[0][0])
@@ -566,7 +568,9 @@ class TideStoryTest(unittest.TestCase):
     def test_uncle_qiao_stops_the_friend_beside_once_in_a_part_of_the_day(self):
         f = self.setup_game()
         f.tide_story.update(accepted=True, met=True, heard=True, choice=['give', 'give'])
-        f.letters_open = lambda: False
+        f.flags['tide_photo'], f.flags['tide_letters'] = 'x', 'x'
+        f.tide_story.update(photo=dict(looks=[dict(look=0, outfit='', accessories={})]*2, fed=True),
+                            letters=dict(day=0, shown=True, told=True))
         z, x, y = f.life.post(4)
         for i in (0, 1):
             f.players[i].update(region=z, pos=center(x+i, y+1))

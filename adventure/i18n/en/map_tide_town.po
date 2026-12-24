@@ -17,7 +17,7 @@ msgstr "From here the sea goes all the way up to the sky."
 
 #: server/world/maps/tide_town.py
 msgid "光扫过去，海亮一下，又黑了。数一数，隔七下。"
-msgstr "The light sweeps by, the sea shines once and goes dark. Count along: every seven."
+msgstr "The light sweeps by, the sea shines for a moment and goes dark. Count to seven, and it’s back."
 
 #: server/world/maps/tide_town.py
 msgid "海和雨分不出来了。灯塔还是亮着。"
@@ -65,7 +65,7 @@ msgstr "Photo studio cut-out"
 
 #: server/world/maps/tide_town.py
 msgid "洞刚好露出一张脸。弥生说，笑大一点。"
-msgstr "The hole fits one face. Yayoi says, bigger smile."
+msgstr "The hole is just big enough for a face. Flora says, “Bigger smile!”"
 
 #: server/world/maps/tide_town.py
 msgid "黑乎乎的，也得笑一个。"

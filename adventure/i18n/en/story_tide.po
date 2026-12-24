@@ -183,12 +183,20 @@ msgstr "I still have the paper. Two sheets. Want to write now?"
 
 #. said by 乔叔
 #: server/stories/tide.py
-msgid "不急。纸又不会跑。想写了，来找我。"
-msgstr "No hurry. Paper doesn’t run away. Come and find me when you feel like it."
+msgid "不急。纸又不会跑。明天我再问你们。"
+msgstr "No hurry. Paper doesn’t run away. I’ll ask you again tomorrow."
 
 #: server/stories/tide.py
-msgid "信纸有两张呢。等你们俩都在，我再拿出来。"
-msgstr "There are two sheets of paper. I’ll bring them out when you’re both here."
+msgid "信纸有两张呢。等你们俩都得空，到灯塔下来找我。"
+msgstr "I have two sheets of paper. When you both have a moment, come and find me below the lighthouse."
+
+#: server/stories/tide.py
+msgid "信纸我备好了，两张。天亮了来灯塔下找我，挨着电龙写。"
+msgstr "I’ve got the letter paper ready, two sheets. Come and find me below the lighthouse in the morning. You can write next to Ampharos."
+
+#: server/stories/tide.py
+msgid "合照还没拍呢！你去电龙边上喊我，我拿相机。"
+msgstr "We still haven’t taken that photo! Call me when you’re next to Ampharos, and I’ll get the camera."
 
 #. said by B
 #: server/stories/tide.py
@@ -802,7 +810,7 @@ msgstr "Shh, Joe is about to take back his move. ...There. See?"
 
 #: server/stories/tide_people.py
 msgid "下雨了鱼才肯靠边。人倒是跑光了。"
-msgstr "Fish come close when it rains. People all run off."
+msgstr "Fish only come in close when it rains. The people, on the other hand, have all run off."
 
 #: server/stories/tide_people.py
 msgid "它肯吃了？好。今天最大的那条，给它留着。"

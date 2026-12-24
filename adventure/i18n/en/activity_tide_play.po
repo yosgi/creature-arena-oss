@@ -21,7 +21,7 @@ msgstr "Halfway there!"
 
 #: server/activities/tide_play.py
 msgid "第五块。老汀路过，点了点头。"
-msgstr "Fifth. Laoting walks past and nods."
+msgstr "Fifth. Old Barney walks past and nods."
 
 #: server/activities/tide_play.py
 msgid "第六块。有点像一条真的船了。"
