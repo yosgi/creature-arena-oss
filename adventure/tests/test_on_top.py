@@ -35,6 +35,12 @@ class OnTop(unittest.TestCase):
         self.assertEqual([['person', 'home', 1], ['wardrobe', 'home', 1], ['lamp', 'home', 1], ['night', 'home', 1],
                           ['name', 'hop', .5], ['after', 'home', 1]], got)
 
+    def test_the_name_of_a_trainer_lies_over_the_sign_of_a_resident(self):
+        got = node("""
+          T.begin(c); T.onTop(c,()=>c.say('1P'),true); T.onTop(c,()=>c.say('sign')); T.onTop(c,()=>c.say('2P'),true); T.paint(c)
+          out(said.map(q=>q[0]))""")
+        self.assertEqual(['sign', '1P', '2P'], got)
+
     def test_what_cannot_wait_is_painted_at_once(self):
         got = node("""
           const other=canvas()

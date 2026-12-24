@@ -51,6 +51,20 @@ class Labels(unittest.TestCase):
           out(all)""")
         self.assertEqual([[2, False, False]]*12, got)
 
+    def test_two_things_with_one_name_keep_their_own_hints(self):
+        got = node("""
+          const row=(x,id)=>({text:'F 查看\\n花圃',x,y:100,id})
+          out([L.sameHint(row(0,{prop:0}),row(30,{prop:0})),L.sameHint(row(0,{prop:0}),row(30,{prop:1})),L.sameHint(row(0),row(30))])""")
+        self.assertEqual([True, False, True], got)
+
+    def test_words_are_never_broken(self):
+        got = node("""
+          out([B.rowsOf(c,'“Welcome! The wool is drying outside, mind your head.”',9,117).rows,B.rowsOf(c,'欢迎！今天的Marill面包刚刚出炉，还热着呢，快来看看吧。',9,60).rows])""")
+        words = '“Welcome! The wool is drying outside, mind your head.”'.split()
+        self.assertEqual(words, ' '.join(got[0]).split())
+        self.assertGreater(len(got[0]), 1)
+        self.assertTrue(any('Marill' in row for row in got[1]), got[1])
+
     def test_the_text_box_keeps_clear_of_what_it_talks_about(self):
         """The flap at the wall moves while the text about the dog's bed is read (rooms.js, moves). Hints
         may still lie there."""

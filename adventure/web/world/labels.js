@@ -132,6 +132,8 @@ export const resident = (x, y) => [x - 9, y - 40, x + 9, y + 2, LIGHT] // with t
 export function sameHint(a, b) {
   if (!a || !b) return false
   const rest = r => r.text.slice(r.text.indexOf(' '))
+  // id is what the key would use: two things may have one name.
+  if (a.id !== undefined && b.id !== undefined && JSON.stringify(a.id) !== JSON.stringify(b.id)) return false
   return rest(a) === rest(b) && Math.abs(a.x - b.x) < 130 && Math.abs(a.y - b.y) < 44
 }
 export function placeHints(c, rows, size) {

@@ -47,7 +47,7 @@ import {
 import { prop } from './world/props.js'
 import { coverOf } from './world/covers.js'
 import { side, chunkStep, bakery, askChunk, prefetch, wakeBakery } from './world/terrain_chunks.js'
-import { show, warm, roomAhead } from './world/region_picture.js'
+import { show, warm, roomAhead, waits, paintSoon } from './world/region_picture.js'
 import { splitCamera, halfPlane, clipTo } from './world/camera.js'
 import {
   frames, companions, smooth, escortLook, escortDrawn, trailCompanion
@@ -224,6 +224,12 @@ export function draw(c,s,me,w,h,t) {
   frame(t,[{s,me}])
   drawView(c,s,me,w,h,t)
 }
+// The room is still being painted under the dark of the door; its fade starts when it is done.
+function arriveNow(R) {
+  const now=performance.now()/1000
+  if(R===cur) arrivalAt=now
+  for(const [k,S] of seatRegion) if(S===R) arrivals.set(k,now)
+}
 export function frame(t,list) {
   wakeBakery()
   const used=new Set()
@@ -236,7 +242,12 @@ export function frame(t,list) {
   for(const R of used) {
     R.seen=frameNo
     regions.delete(R.z); regions.set(R.z,R)
-    if(!R.shown) show(R)
+    if(waits(R)) paintSoon(R,list.find(({s,me})=>regions.get(s.players[me].region)===R).s)
+    if(waits(R)) continue
+    if(!R.shown) {
+      show(R)
+      if(R.late) arriveNow(R)
+    }
     warm(R)
   }
   trim()
@@ -339,7 +350,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const co=cam||couch, target=cam ? cam.target??null : hooks.target()
   // Draw the region this seat is in, or only a background until it is ready.
   const R=regions.get(s.players[me].region)
-  if(!ready(R,me)) {
+  if(!ready(R,me) || waits(R)) {
     if(!cam && couch?.top) return c.clearRect(0,0,w,h)
     c.save()
     let poly=null
@@ -724,6 +735,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       labels.person(a,b,up,named?size:0).forEach(labels.keepFree)
       if(act && (i===me || !half && labels.sees(a,b)))hints[i]={text:act,x:a,y:b,up,tag:!!tag,color:tag==='2P'?'#9beaff':'#ffe58a'}
       const pick=(co && co!==couch ? co.focus?.[i] : i===me ? hooks.focus() : couch?.focus?.[i])?.pick, at=pick?.id?.play && pick.at
+      if(hints[i] && pick)hints[i].id=pick.id
       if(R.room && Number.isInteger(pick?.id?.prop))rooms.about(R.room,pick.id.prop).forEach(labels.talkedAbout)
       if(at)labels.keepFree(detail.thingAt(look(region),at[0]*24+12,at[1]*24+21)?.free)
       if(!chair && !aboard && !p.ride)behind.push([a,b,me+':'+i])
@@ -755,7 +767,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.strokeText(label,x,y)
         c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
         c.fillText(label,x,y)
-      })
+      },true)
       else if (i!==me && !s.solo) onTop(c,()=>{
         c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'
         c.textAlign='center'
@@ -765,7 +777,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.strokeText(label,a,b-28-up)
         c.fillStyle='#c3fff2'
         c.fillText(label,a,b-28-up)
-      })
+      },true)
     }])
   })
   if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)

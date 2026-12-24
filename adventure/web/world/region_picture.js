@@ -8,6 +8,7 @@ import { homeLights, homeRoom } from '../rooms/homes.js'
 import { townRoom } from '../town_rooms.js'
 import * as rooms from '../rooms/rooms.js'
 import { index, art, tile, look } from './catalog.js'
+import { RAIN } from '../weather.js'
 import { live, loadArea } from './regions.js'
 import { prop } from './props.js'
 import { bakery, idle, idleWork, buildWaterFx, foamStep } from './terrain_chunks.js'
@@ -54,6 +55,13 @@ export function roomAhead(map,[x,y],minutes,env) {
   if(performance.now()-asked<1000) return  // offline, ask again a little later
   asked=performance.now()
   loadArea(door.to).then(got=>{ if(got.room) plans.set(id,{room:got.room}) }).catch(()=>{})
+}
+// A room entered before it was painted ahead (a load, a friend's door): it is painted in slices while
+// the screen is still dark, instead of in one long frame.
+export const waits=R=>!R.shown && R.indoor && !!R.map.room && rooms.ours(index.regionIds?.[R.z]) && !rooms.painted(index.regionIds[R.z],R.map)
+export function paintSoon(R,s) {
+  R.late=true
+  rooms.ahead(index.regionIds[R.z],R.map,{minutes:s.scene.minutes??720,wet:RAIN[s.scene.trip?.sky]||0},24)
 }
 export function warm(R) {
   if(!R.model) return

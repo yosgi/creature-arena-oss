@@ -4,6 +4,7 @@
 // that leads to the current goal.
 import { HOUSES } from '../maps/index.js'
 import { tr } from '../i18n.js'
+import { keepFree } from './labels.js'
 
 const T=24, SHARP=4, DARK='#2c2233', CREAM='#fff6dc'
 const RED={back:'#8a4632',light:'#c67a4e',deep:'#5b2b28',ink:CREAM}
@@ -140,10 +141,16 @@ export function draw(art,c,objects,{map,nameOf,shown,goal,region,people,view,t,b
       if(!art.mayBake()) return
       picture=b.kind==='exit'?mat(key,b.text,size,!!map.gates[i].stairs):b.kind==='door'?plate(key,b.text,b.look,size):plank(key,b.text,b.way,size)
     }
+    const ours=goal&&(goal.via===i||goal.via==null&&goal.z!==region&&map.gates[i].to===goal.z)
+    // The way out stays readable: no text over its sign or its arrow (labels.js).
+    if(b.kind==='exit') {
+      const u=picture&&b.x+(b.beside?b.beside*(picture.w/2+23):0)
+      if(picture) keepFree([u-picture.w/2,b.y-picture.h/2,u+picture.w/2,b.y+picture.h/2])
+      if(ours) keepFree([b.x-10,b.y-36,b.x+10,b.y-9])
+    }
     const near=people.filter(([x,y])=>Math.abs(x-b.x)<74&&y>b.foot-60&&y<b.foot+70)
     const sort=exits?-1:Math.min(b.foot,...near.map(([,y])=>y-.5))
     const hidden=b.kind==='door'&&people.some(([x,y])=>Math.abs(x-b.x)<50&&y<b.foot-8&&b.foot-y<74)
-    const ours=goal&&(goal.via===i||goal.via==null&&goal.z!==region&&map.gates[i].to===goal.z)
     if(b.kind==='gate') objects.push([-3,()=>{ const g=map.gates[i]; c.globalAlpha=.34+.26*Math.sin(t*2.6); put(c,step(b.way),g.x*T+12,g.y*T+12); c.globalAlpha=1 }])
     objects.push([sort,()=>{
       if(hidden) c.globalAlpha=.4

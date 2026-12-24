@@ -49,8 +49,12 @@ function* roomSteps(id, rows) {
 function lay(p, from, x, y) {
   for (let j = 0; j < from.h; j++) for (let i = 0; i < from.w; i++) { const o = (j * from.w + i) * 4, a = from.data[o + 3]; if (a > 200) p.set(x + i - from.ax, y + j - from.ay, [from.data[o], from.data[o + 1], from.data[o + 2]]) }
 }
-// The room that is painted ahead, while somebody walks towards its door.
-let begun = null
+// The rooms that are being painted ahead, by id: two trainers may walk to two doors.
+const begun = new Map()
+function stepsOf(id, rows) {
+  if (!begun.has(id)) { if (begun.size > 2) begun.delete(begun.keys().next().value); begun.set(id, prepareSteps(id, rows)) }
+  return begun.get(id)
+}
 function* prepareSteps(id, rows) {
   const { plan, p, things } = yield* roomSteps(id, rows), list = []
   delete plan.p
@@ -66,16 +70,17 @@ const done = (id, rows) => ready.get(id)?.rows.join() === rows.join()
 export function ahead(id, map, { minutes = 720, wet = 0, snow = false } = {}, budget = 3) {
   if (!ROOMS[id] || !map.room) return
   const until = performance.now() + budget, rows = map.room.plan
-  if (!done(id, rows) && begun?.id !== id) begun = { id, steps: prepareSteps(id, rows) }
-  while (!done(id, rows)) { if (begun.steps.next().done) begun = null; if (performance.now() > until) return }
+  while (!done(id, rows)) { if (stepsOf(id, rows).next().done) begun.delete(id); if (performance.now() > until) return }
   const R = ready.get(id)
   if (R.panes && !R.todo?.length) return
   while (performance.now() < until && (!R.panes || R.todo?.length)) light(id, minutes, wet, snow, true)
 }
+// Whether the room and its light are ready.
+export const painted = (id, map) => done(id, map.room.plan) && !!ready.get(id).panes && !ready.get(id).todo?.length
 // Called when the region is drawn for the first time. Returns the picture of the room, or null.
 export function prepare(id, map) {
   if (!ROOMS[id] || !map.room) return null
-  if (!done(id, map.room.plan)) { drain(begun?.id === id ? begun.steps : prepareSteps(id, map.room.plan)); begun = null }
+  if (!done(id, map.room.plan)) { drain(stepsOf(id, map.room.plan)); begun.delete(id) }
   return ready.get(id).empty.canvas
 }
 // How far a piece rises over its front edge.
@@ -113,7 +118,7 @@ export function draw(art, c, objects, { id, map, scene, env, people, others = []
   const spec = ROOMS[id], out = env.outside || env, R = light(id, scene.minutes ?? 720, out.wet || 0, !!out.snow), touched = new Map((scene.touched || []).map(q => [q[0], q]))
   const used = R.used ||= new Map()
   for (const [k, [, count, age]] of touched) { const old = used.get(k); if (!old || old.count !== count) used.set(k, { count, from: t - age }) }
-  const E = { c, t, minutes: scene.minutes ?? 720, S: R.S, flash: env.flash || 0, people, image, Pix, at: (picture, x, y) => at({ c }, picture, x, y), rect: art.rect, art, put: (y, fn) => objects.push([y, fn]), since: of => used.has(of) ? t - used.get(of).from : 999, count: of => used.get(of)?.count || 0 }
+  const E = { c, t, minutes: scene.minutes ?? 720, S: R.S, flash: env.flash || 0, clear: !R.S.wet && scene.trip?.sky !== '薄雾', people, image, Pix, at: (picture, x, y) => at({ c }, picture, x, y), rect: art.rect, art, put: (y, fn) => objects.push([y, fn]), since: of => used.has(of) ? t - used.get(of).from : 999, count: of => used.get(of)?.count || 0 }
   R.E = E
   for (const [n, w] of (spec.windows || []).entries()) { c.drawImage(R.panes[n].canvas, w.x, w.y); wetGlass(E, w); if (w.cloth) curtains(E, w) }
   c.save(); c.globalCompositeOperation = 'screen'; c.drawImage(R.ground.canvas, 0, 0); c.restore()
