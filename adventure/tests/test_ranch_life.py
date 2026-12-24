@@ -218,6 +218,33 @@ class RanchLifeTests(unittest.TestCase):
             f.inspect(other, EWE)
             self.assertEqual([True, True], f.ranch_acts['blanket']['seats'])
 
+    def test_one_who_is_busy_beside_the_sheep_hears_what_to_do(self):
+        def ride(f):
+            f.players[0]['ride'] = dict(form='rapidash')
+        def fish(f):
+            f.life.lines[0] = dict(phase='wait')
+        def sit(f):
+            f.rest[0] = dict(id='x', seat=0, at=0)
+        def read(f):
+            f.panel[0] = (BOARD, 1)
+        for busy, words in ((ride, '下马来'), (fish, '收了鱼竿'), (sit, '起来吧'), (read, '说完了')):
+            self.setUp()
+            self.carry('ewe')
+            f = self.f
+            busy(f)
+            f.notices[:] = [None, None]
+            f.inspect(1, EWE)
+            self.assertEqual(scenes.BUSY, f.notices[1][1])
+            self.assertIn(words, f.notices[0][1])
+            f.notices[0] = None
+            f.now += 5
+            f.inspect(1, EWE)
+            self.assertIsNone(f.notices[0])
+            f.now += 6
+            f.inspect(1, EWE)
+            self.assertIn(words, f.notices[0][1])
+            self.assertIn(CARRY, f.flags)
+
     def test_the_friend_goes_on_with_the_blanket(self):
         self.carry('ewe')
         f = self.f

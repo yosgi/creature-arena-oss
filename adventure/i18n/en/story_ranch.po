@@ -1317,6 +1317,22 @@ msgid "等好友抱毯子来"
 msgstr "Wait for the blanket"
 
 #: server/stories/ranch_life.py
+msgid "{who}在等你呢。下马来，一起盖上吧。"
+msgstr "{who} is waiting for you. Hop off, and lay the blanket on together."
+
+#: server/stories/ranch_life.py
+msgid "{who}在等你呢。收了鱼竿，一起盖上吧。"
+msgstr "{who} is waiting for you. Reel in, and lay the blanket on together."
+
+#: server/stories/ranch_life.py
+msgid "{who}在等你呢。起来吧，一起把毯子盖上。"
+msgstr "{who} is waiting for you. Up you get, and lay the blanket on together."
+
+#: server/stories/ranch_life.py
+msgid "{who}在等你呢。这边说完了，就一起盖上吧。"
+msgstr "{who} is waiting for you. Finish up here, then lay the blanket on together."
+
+#: server/stories/ranch_life.py
 msgid "毯子在{who}怀里呢。等{who}抱过来，再一起盖上。"
 msgstr "{who} has the blanket. Wait for {who} to bring it over, then lay it on together."
 

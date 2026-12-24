@@ -442,13 +442,19 @@ class RanchLife(RanchLetter):
 
     def farm_calls_over(self, i, bearer, s):
         """The blanket is not here yet: says so to both, so that nobody waits without knowing."""
+        who, whose = self.players[i]['name'], '小卷' if s['id'] == LAMB else '白糖'
         if self.farm_near(bearer, s):
-            return self.notice(i, scenes.BUSY)
-        self.notice(i, say('毯子在{who}怀里呢。等{who}抱过来，再一起盖上。', who=self.players[bearer]['name']))
-        if self.now >= self.farm_calls and not self.busy(bearer):
+            self.notice(i, scenes.BUSY)
+            line = (say('{who}在等你呢。下马来，一起盖上吧。', who=who) if self.players[bearer].get('ride') else
+                    say('{who}在等你呢。收了鱼竿，一起盖上吧。', who=who) if self.life.lines[bearer] else
+                    say('{who}在等你呢。起来吧，一起把毯子盖上。', who=who) if self.rest[bearer] else
+                    say('{who}在等你呢。这边说完了，就一起盖上吧。', who=who))
+        else:
+            self.notice(i, say('毯子在{who}怀里呢。等{who}抱过来，再一起盖上。', who=self.players[bearer]['name']))
+            line = say('{who}在{whose}身边等着，把毯子抱过去吧。', who=who, whose=whose)
+        if self.now >= self.farm_calls and not (self.fights[bearer] or self.results[bearer]):
             self.farm_calls = self.now+CALLS
-            self.notice(bearer, say('{who}在{whose}身边等着，把毯子抱过去吧。', who=self.players[i]['name'],
-                                    whose='小卷' if s['id'] == LAMB else '白糖'))
+            self.notice(bearer, line)
 
     def farm_cover(self, i, key):
         """Laid over the sheep: no words, only the hands and the sheep. Either of the two begins it, but
