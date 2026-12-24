@@ -257,6 +257,8 @@ function head(art, c, key, u, v, face, scale, nod) {
 }
 // The thought over his head: one sheep and a number; the twelfth is only an outline.
 export function thought(art, c, u, v, n, missing, k = 1) {
+  // The box is moved into the view, so without his head in it nobody would know whose thought it is.
+  if (!labels.sees(u, v - 16) || !labels.sees(u, v + 20)) return
   // Not over the face of somebody behind him: then beside his head, or higher (world/labels.js).
   const { rect, oval } = art, [left, top] = labels.settle('damai', u, v, 38, 20, [[u - 21, v - 56], [u + 15, v - 40], [u - 53, v - 40], [u + 15, v - 20], [u - 53, v - 20], [u - 21, v - 88], [u - 21, v - 104]])
   const x = left + 19, y = top + 9, a = max(left + 6, min(left + 32, u)), b = top > v - 50 ? y + 1 : top + 21

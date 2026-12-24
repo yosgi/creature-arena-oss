@@ -136,6 +136,20 @@ class Layout(unittest.TestCase):
           console.log(JSON.stringify(out))''')
         self.assertEqual([[True, 0], [False, 0], [False, 0]], got)
 
+    def test_no_number_without_damai_in_the_picture(self):
+        """Whoever stands south of him sees his paws at most: then no cloud sticks to the edge."""
+        got = node(f'''
+          const L = await import({json.dumps((WEB / 'world/labels.js').as_uri())}), P = await import({json.dumps((WEB / 'ranch_people.js').as_uri())})
+          const c = new Proxy({{}}, {{ get: () => () => {{}}, set: () => true }}), art = {{ rect() {{}}, oval() {{}} }}
+          const drawn = (x, y, half = null, n = 0) => {{ // the upper left corner of the view; his feet are at 324, 621
+            L.begin(0, half ? 0 : 'both', {{ x, y, w: 450, h: 253 }}, 10 + n * 2, [], half)
+            const before = L.taken().length; P.thought(art, c, 324, 621, 5, false); return L.taken().length > before
+          }}
+          const west = [[0, 0], [150, 0], [150, 253], [0, 253]]
+          console.log(JSON.stringify([drawn(99, 500), drawn(99, 598), drawn(99, 612), drawn(99, 640), drawn(99, 380), drawn(99, 340),
+            drawn(340, 500), drawn(250, 500, west, 9), drawn(99, 500, west, 19)]))''')
+        self.assertEqual([True, True, False, False, True, False, False, True, False], got)
+
     def test_corners_of_the_wattle_fences_meet(self):
         pieces = {(x, y): v-10 for k, x, y, v in (p for p in D.PROPS['ranch'] if p[0] == 'wattle')}
         for (x, y), mask in pieces.items():
