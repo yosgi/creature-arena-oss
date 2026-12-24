@@ -6,7 +6,6 @@ from math import dist
 from battle.encounter import member
 from battle.trials import POWER, difficulty
 from creatures.field_data import FORMS, POOLS
-from field.challenges import DUEL_COOLDOWN, plain_duel
 from i18n import say
 from stories import people, scenes
 from stories.fog import FAR
@@ -29,10 +28,7 @@ class Trip:
         self.start_weather()
         for step in hooks('tick_first'):
             step(self)
-        if self.invite and self.invite['until'] <= self.now:
-            if plain_duel(self.invite):
-                self.duel_cool = self.now+DUEL_COOLDOWN
-            self.invite = None
+        self.tick_invite()
         self.tick_lurk()
         for i, p in enumerate(self.players):
             if self.offline[i] and self.results[i]:
@@ -177,8 +173,8 @@ class Trip:
                 s['coopDifficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
                                                  coop=True)
         # This trainer's own scene, and whether the friend is in one that a battle would end.
-        hush = [bool(self.held(i) or self.hushed(i)), bool(scenes.cuts(self, i))][::-1 if i else 1]
-        invitation = None if hush[i] else self.invite  # it waits, or lapses quietly
+        hush = [self.in_scene(i), bool(scenes.cuts(self, i))][::-1 if i else 1]
+        invitation = None if hush[i] else self.invite  # it waits (tick_invite)
         if invitation:
             invitation = dict(invitation, left=max(0, round(invitation['until']-self.now)))
         point = self.point_of(i)

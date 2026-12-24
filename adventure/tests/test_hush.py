@@ -459,7 +459,7 @@ class Actions(Case):
             f.act(1, 'duel', None)
             self.assertTrue(f.invite)
 
-    def test_an_open_invitation_waits_or_lapses(self):
+    def test_an_open_invitation_waits(self):
         f = self.f
         with mock.patch.dict(eggs.TABLE, {SAMPLE.id: SAMPLE}):
             self.egg('far')
@@ -469,16 +469,61 @@ class Actions(Case):
             f.act(0, 'reply', [7, True])
             self.assertTrue(f.invite)
             self.assertFalse(f.fights[0])
-            f.notices = [None, None]
-            f.invite['until'] = f.now
-            f.tick_trip()
-            self.assertIsNone(f.invite)
-            self.assertEqual([None, None], f.notices)
-            f.invite = dict(host=1, id='duel', ticket=8, until=f.now+35, name='x', rival2=False, rival3=False)
+            f.invite['until'] = f.now+2  # its clock stands still, and there is time to answer afterwards
+            for _ in range(50):
+                f.now += 1
+                f.tick_trip()
             f.egg_scene = None
-            self.assertTrue(f.trip_view(0)['invited'])
-            f.act(0, 'reply', [8, True])
+            f.tick_trip()
+            self.assertGreaterEqual(f.trip_view(0)['invited']['left'], 14)
+            f.act(0, 'reply', [7, True])
             self.assertTrue(f.fights[0])
+
+    def test_the_host_hears_that_an_invitation_lapsed(self):
+        f = self.f
+        with mock.patch.dict(eggs.TABLE, {SAMPLE.id: SAMPLE}):
+            for seen in (True, False):
+                with self.subTest(seen=seen):
+                    self.egg('far')
+                    if seen:
+                        f.egg_scene = None
+                    f.duel_cool = 0
+                    f.notices = [None, None]
+                    f.invite = dict(host=1, id='duel', ticket=7, until=f.now+35, name='x', rival2=False, rival3=False)
+                    for n in range(130):
+                        f.tick_invite()
+                        if not f.invite:
+                            break
+                        f.now += 1
+                    self.assertEqual(35 if seen else 120, n)
+                    self.assertIn('没有回应' if seen else '还没忙完', str(f.notices[1][1]))
+                    self.assertIsNone(f.notices[0])
+                    self.assertEqual(seen, f.duel_cool > f.now)
+
+    def test_a_battle_page_beside_a_scene(self):
+        f = self.f
+        with mock.patch.dict(eggs.TABLE, {SAMPLE.id: SAMPLE}):
+            for key, ways in (('road', ['fight']), ('switchyard', ['coop'])):
+                with self.subTest(key):
+                    self.egg('far')
+                    s = SPOTS[key]
+                    self.stand(1, s['z'], s['x'], s['y'])
+                    egg = f.egg_scene
+                    with mock.patch.object(egg['egg'].__class__, 'z', s['z']):
+                        f.players[0]['region'] = s['z']
+                        self.assertTrue(scenes.cuts(f, 1))
+                        self.assertFalse(f.side_by_side(1, key))
+                        f.panel[1] = (key, 99)
+                        shown = [cmd for cmd, _ in f.trip_view(1)['point']['buttons']]
+                        self.assertEqual(ways, [cmd for cmd in shown if cmd in ('fight', 'coop')])
+                        f.act(1, 'resolve', [99, 'coop'])
+                        self.assertEqual((key, 99), f.panel[1])
+                        self.assertEqual(scenes.BUSY, str(f.notices[1][1]))
+                        self.assertFalse(f.fights[1])
+                        if 'fight' in ways:
+                            f.act(1, 'resolve', [99, 'fight'])
+                            self.assertTrue(f.fights[1])
+                            self.assertIsNone(f.fights[0])
 
     def test_the_battle_of_a_far_friend_can_be_joined_afterwards(self):
         f = self.f
