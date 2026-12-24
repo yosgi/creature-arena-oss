@@ -59,12 +59,14 @@ function earth(X, Y) {
   else if (hash3(X >> 1, (Y - 1) >> 1, 33) < .022) v = 1
   return EARTH[v]
 }
-function sand(X, Y, wet) {
+// w: the field of the waterline here; far from it the sand is dry.
+function sand(X, Y, w = -99) {
   const wave = Math.sin(Y * .5 + Math.sin(X * .05) * 2.2 + noise(41, X / 23, Y / 17) * 6), k = noise(42, X / 31, Y / 23)
   let v = wave > .86 && k > .45 ? 4 : wave < -.93 && k > .5 ? 2 : 3
   if (hash3(X, Y, 43) < .012) v = 5
   else if (hash3(X, Y, 44) < .014) v = 1
-  if (wet < .78) return WET[wet < .6 ? 1 : wet < .7 ? 2 : clamp(v, 2, 4)]
+  const b = bayer(X & 1023, Y & 1023)
+  if (w > -8 + b * 4) return WET[w > -2.6 + b * 1.4 ? 1 : clamp(v, 2, 4)]
   return SAND[v]
 }
 // The same grass as terrain.js paints for this map, pixel for pixel, so that it can grow into the paving.
@@ -167,35 +169,32 @@ function slope(X, Y, cx, cy, map) {
   if (bare && ledge < 5) return ROCK[ledge < 1 ? 5 : ledge < 2 ? 4 : hash3(X >> 1, Y >> 1, 154) < .4 ? 1 : 2]
   return dim(grass(X, Y), bare && ledge < 8 ? k * .82 : k)
 }
-// The foot of the rock where only its corner touches this cell.
-const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]]
-const corner = (x, y, map, cx, cy) => {
-  if (x > 6 && x < 17 || y > 6 && y < 17) return null
-  for (const [i, j] of CORNERS) if (Math.hypot(i < 0 ? x : 23 - x, j < 0 ? y : 23 - y) < 7 && 'KW'.includes(at(map, cx + i, cy + j))) return ROCK[1]
-  return null
-}
-// Dressed stone in the water where a quay or a wall meets it, and a strip of dark rock at the cliff.
+// Dressed stone in the water where a quay or a wall meets it.
 function brink(X, Y, cx, cy, map) {
   const x = X - cx * T, y = Y - cy * T
   const lip = (k, dist, from) => {
-    if (!'qWK'.includes(k) || dist >= 4 + (k === 'K' ? noise(91, (X + Y) / 5, 2) * 3 : 0)) return null
-    if (k === 'K') return ROCK[dist > 3 ? 0 : hash3(X >> 1, Y >> 1, 92) < .4 ? 1 : 2]
+    if (!'qW'.includes(k) || dist >= 4) return null
     return WALL[1][dist === 3 ? 0 : (from ? Y : X) % 9 === 0 ? 1 : from && dist < 2 ? 3 : 2]
   }
-  return lip(at(map, cx, cy - 1), y, 0) || lip(at(map, cx - 1, cy), x, 1) || lip(at(map, cx + 1, cy), 23 - x, 1) || corner(x, y, map, cx, cy)
+  return lip(at(map, cx, cy - 1), y, 0) || lip(at(map, cx - 1, cy), x, 1) || lip(at(map, cx + 1, cy), 23 - x, 1)
 }
-// Wet sand reaches a little into the sea, which rounds every corner of the beach.
-function beach(X, Y, map) {
-  const u = X / T - .5, v = Y / T - .5, i = Math.floor(u), j = Math.floor(v), fx = u - i, fy = v - j
-  const s = (a, b) => '~+'.includes(at(map, a, b)) ? 0 : 1
-  return (s(i, j) * (1 - fx) + s(i + 1, j) * fx) * (1 - fy) + (s(i, j + 1) * (1 - fx) + s(i + 1, j + 1) * fx) * fy + (noise(47, X / 9, Y / 9) - .5) * .12
-}
-function shore(X, Y, cx, cy, map) {
-  let sandy = false
-  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (at(map, cx + i, cy + j) === 's') sandy = true
-  if (!sandy) return null
-  const near = beach(X, Y, map)
-  return near > .33 ? WET[1] : near > .3 ? WET[0] : near > .26 && bayer(X & 1023, Y & 1023) < .7 ? FOAM : null
+// The waterline is the curve of terrain.js (shores.js), which leaves the cells by a few pixels: `sea` holds
+// its field for this cell, > 0 in the water. On the land side of it the sea cell shows whatever land is nearest.
+let sea = null
+const NEXT = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]]
+function foot(X, Y, cx, cy, map, w) {
+  const x = X - cx * T, y = Y - cy * T
+  let kind = '', least = 99
+  for (const [i, j] of NEXT) {
+    const k = at(map, cx + i, cy + j)
+    if ('~v'.includes(k)) continue
+    const d = Math.hypot(i < 0 ? x : i > 0 ? 23 - x : 0, j < 0 ? y : j > 0 ? 23 - y : 0)
+    if (d < least) { least = d; kind = k }
+  }
+  if (kind === 's') return sand(X, Y, w)
+  if (kind === 'K') return ROCK[w > -2 ? 0 : hash3(X >> 1, Y >> 1, 92) < .4 ? 1 : 2]
+  if (decked(kind)) return PILE[0]
+  return 'qW'.includes(kind) ? WALL[1][w > -1.5 ? 0 : 2] : null
 }
 // A deck on piles: long planks, a kerb all round. What stands in the water below is painted by under().
 const DECK = K('#bd8d5c'), PILE = K('#8a6242')
@@ -227,11 +226,13 @@ function under(X, Y, cx, cy, map) {
   }
   if (decked(k(-1, 0)) && x < 7) shade = Math.min(shade, .72)
   // Rock and quay throw their shade on the water too, to the right and below.
-  const edge = noise(61, X / 7, Y / 7) * 6
-  const lean = Math.round((noise(62, Y / 7, 1) - .5) * 14), above = at(map, Math.floor((X + lean) / T), cy - 1)
-  if (above === 'K') shade = Math.min(shade, y < 7 + edge ? .62 : y < 13 + edge ? .8 : 1)
-  if (k(-1, 0) === 'K') shade = Math.min(shade, x < 5 + edge ? .66 : x < 10 + edge ? .82 : 1)
-  if (k(1, 0) === 'K' && x > 20 - edge / 2) shade = Math.min(shade, .82)
+  const edge = noise(61, X / 7, Y / 7) * 6, w = sea ? sea[y * T + x] : 99
+  // Rock is a curve: its shade follows the waterline, deeper where the rock stands above.
+  if (w < 20 && [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0]].some(([i, j]) => k(i, j) === 'K')) {
+    const north = y ? w - sea[(y - 1) * T + x] : sea[T + x] - w, west = x ? w - sea[y * T + x - 1] : sea[y * T + 1] - w
+    const deep = clamp(3 + north * 9 + Math.max(0, west) * 6, 0, 15) + edge * .6 - 2
+    if (w < deep) shade = Math.min(shade, w < deep * .55 ? .62 : .8)
+  }
   if ('qW'.includes(k(0, -1)) && y < 9) shade = Math.min(shade, .74)
   return null
 }
@@ -297,6 +298,8 @@ function material(X, Y, map, own) {
   return best
 }
 function pixel(X, Y, cx, cy, map, own) {
+  const w = sea ? sea[(Y - cy * T) * T + X - cx * T] : -99
+  if (w >= 0 && 'Ks'.includes(own)) { if (own === 'K') shade = .62; return null }
   // On the headland the cells interlock: rock, turf and paving meet in a ragged line, not on the grid.
   if (own === 'K' || own === 't') {
     const c = Math.floor((X + (noise(91, Y / 8, cx >> 2) - .5) * 20 + (noise(92, X / 5, Y / 5) - .5) * 6) / T), k = at(map, c, cy)
@@ -307,7 +310,7 @@ function pixel(X, Y, cx, cy, map, own) {
   if (own === 'K') return cliff(X, Y, cx, cy, map, own)
   if (own === 'h') return slope(X, Y, cx, cy, map)
   if (decked(own)) return deck(X, Y, cx, cy, map)
-  if (own === '~') return under(X, Y, cx, cy, map) || brink(X, Y, cx, cy, map) || shore(X, Y, cx, cy, map)
+  if (own === '~') return under(X, Y, cx, cy, map) || (w < 0 ? foot(X, Y, cx, cy, map, w) : brink(X, Y, cx, cy, map))
   if (own === 'v' || own === 'V') return stream(X, Y, cx, cy, map, own)
   if (own === 'B') return bridge(X, Y, cx, cy, map)
   let k = material(X, Y, map, own)
@@ -330,12 +333,12 @@ function pixel(X, Y, cx, cy, map, own) {
     const d = Math.hypot((X - 540) / 25, (Y - 902) / 13)
     if (d < 1) c = TERRACE[2][d > .84 ? 2 : (X + Y * 2 + 9000) % 19 < 2 && d > .4 ? 5 : 4]
   }
-  else if (k === 's') c = sand(X, Y, beach(X, Y, map))
-  else c = boards(X, Y, cx, cy, map) || ([[-1, 0], [1, 0], [0, -1], [0, 1]].some(([i, j]) => at(map, cx + i, cy + j) === 's') ? sand(X, Y, 99) : grass(X, Y))
+  else if (k === 's') c = sand(X, Y, w)
+  else c = boards(X, Y, cx, cy, map) || ([[-1, 0], [1, 0], [0, -1], [0, 1]].some(([i, j]) => at(map, cx + i, cy + j) === 's') ? sand(X, Y) : grass(X, Y))
   // Sand blown over the stones near the beaches.
   if ('cqt'.includes(k)) {
     const near = cell.sand
-    if (near && bayer(X & 1023, Y & 1023) < (noise(141, X / 27, Y / 9) - .6 + near * .015) * 4) c = sand(X, Y, 99)
+    if (near && bayer(X & 1023, Y & 1023) < (noise(141, X / 27, Y / 9) - .6 + near * .015) * 4) c = sand(X, Y)
   }
   // Shade at the foot of walls.
   if ('WK'.includes(at(map, cx, cy - 1)) && y < 5 && k !== 'p') c = c.map(v => Math.round(v * (.74 + y * .05)))
@@ -364,12 +367,13 @@ function ring(X, Y) {
 }
 const BLUE = K('#4f8fa8'), CHALK = K('#e9dfc8'), BRASS = K('#e2b04c')
 // Paints over a baked piece of terrain (ground.js), from cell x0, y0 on.
-export function tideGround({ data, w, h }, x0, y0, map) {
+export function tideGround({ data, w, h }, x0, y0, map, model) {
   for (let cy = y0; cy < y0 + h / T; cy++) for (let cx = x0; cx < x0 + w / T; cx++) {
     const own = at(map, cx, cy)
     if ('TR'.includes(own)) continue
     look(map, cx, cy, own)
     if (cell.plain) continue
+    sea = model.fields[6](cx, cy)
     const square = cell.square = own === 'c' && Math.abs(cx * T + 12 - 780) < 140 && Math.abs(cy * T + 12 - 588) < 120
     for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
       shade = 1

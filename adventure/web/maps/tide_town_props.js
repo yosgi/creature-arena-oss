@@ -231,4 +231,9 @@ export const PROPS = {
   }],
   tt_rock: [44, 34, 20, 26, (p, v) => { rock(p, 0, -6, 13 + v % 2 * 3, 10, '#9a8f84', v + 3); rock(p, 10, -2, 7, 6, '#9a8f84', v + 7); range(5, k => p.fill(-9 + k * 4, -2 - (k % 2), 3, 2, '#7f9a58', 3)); p.edge().shadow(2, 1, 17, 5) }],
 }
-export const TALL = { tide_home: [54, 102], tt_nets: [44, 46], tt_market: [44, 62], tt_grill: [32, 58], tt_crane: [40, 108], tt_apple: [34, 72], tt_table: [34, 66], tt_well: [30, 56], tt_cart: [30, 48], tt_shelter: [30, 58], tt_mast: [16, 74], tt_board: [30, 60], tt_bell: [20, 66] }
+// What labels leave free while it is used (index.js); small things are kept free as a whole.
+export const FREE = {
+  tide_home: [-50, -98, 50, 0],   // whoever looks out of a window
+  tt_kites: [-52, -112, 72, 0],   // the kites over the rack
+  tt_slip: [-36, -44, 40, 0], tt_shelter: [-16, -40, 46, 0],
+}

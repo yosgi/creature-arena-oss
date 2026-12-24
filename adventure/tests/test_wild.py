@@ -6,7 +6,7 @@ from unittest.mock import patch
 from activities.gym_puzzles import OPEN
 from creatures.field_data import POOLS
 from field.catalog import WORLD
-from field.movement import OUTDOOR_COMPANION_GAP
+from field.movement import OUTDOOR_COMPANION_GAP, direction
 from field.population import POPULATION
 from field.wild import Field
 from rooms.session import Adventure
@@ -23,8 +23,12 @@ class FieldTest(unittest.TestCase):
         self.field = Field([dict(partner=0), dict(partner=1)], False, seed=7)
         self.a, self.b = self.field.players
         # Combat mechanics use a known low-level encounter; wild generation is tested separately.
-        self.field.wild[max(self.field.wild)-1].update(key='meowth', rank=0, level=1)
-        # These tests take place near the fixed wild partners in the town centre.
+        # The last three stand around the town centre, where these tests take place.
+        last = max(self.field.wild)
+        for n, dx, dy, level in ((last-2, -48, -24, 2), (last-1, 0, 48, 1), (last, 48, -24, 3)):
+            spot = [HOME[0]+dx, HOME[1]+dy]
+            self.field.wild[n].update(home=spot, pos=list(spot), level=level, face=direction(-dx, -dy))
+        self.field.wild[last-1].update(key='meowth', rank=0, level=1)
         self.a['pos'] = HOME.copy()
         self.b['pos'] = [HOME[0]+30, HOME[1]]
 

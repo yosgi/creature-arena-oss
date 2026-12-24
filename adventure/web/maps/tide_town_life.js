@@ -37,7 +37,7 @@ const HOUSE_LIVE = {
   tide_bakery(E, u, v) { smoke(E, u - 55, v - 123, 1, 1.5); smoke(E, u - 55, v - 123, 1.5, 1.2); E.art.glow(u - 56, v - 10, 13 + Math.sin(E.t * 7) * 2, '#ff9a4a66') },
 }
 export const houses = Object.fromEntries(Object.entries(HOUSES).map(([kind, h], n) => [kind, {
-  paint: [...h.size, h.paint], plate: h.plate || null, tall: h.tall || (kind === 'tide_light' ? [22, 190, true] : [66, 128]),
+  paint: [...h.size, h.paint], plate: h.plate || null,
   lamps: h.lamps || (kind === 'tide_light' ? [[0, -166, 60, '#fff0b0'], [-20, -26, 40, '#ffd98a']] : h.panes.slice(0, 3).map(([x, y, w, q]) => [x + w / 2, y + q / 2, 34, '#ffc870'])),
   live(E, u, v) { lit(E, u, v, h.panes, n * 7); HOUSE_LIVE[kind]?.(E, u, v) },
 }]))

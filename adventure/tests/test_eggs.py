@@ -1,6 +1,8 @@
 """Easter eggs (stories/eggs.py, egg_scene.py): who suits, the hints, the scene and what is kept."""
 import dataclasses
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,7 +13,7 @@ from rooms import saves
 from rooms.room import Room
 from sample_egg import SAMPLE
 from stories import eggs
-from stories.eggs import Cast, Take
+from stories.eggs import Cast, Picture, Take
 from stories.registry import hooks
 from world.places import SPOTS
 from world.regions import REGION_IDS, Z, center
@@ -416,6 +418,56 @@ class Records(unittest.TestCase):
                        dict(who={'pichu': 'a'}, takes={'a': Take((eggs.go('ghost', 1, 1),), '')})):
             with self.subTest(change), self.assertRaises(ValueError):
                 eggs.check(dataclasses.replace(SAMPLE, **change))
+
+    def test_unknown_names_are_found_at_the_start(self):
+        def take(**change):
+            return dict(takes={**SAMPLE.takes, 'big': dataclasses.replace(SAMPLE.takes['big'], **change)})
+        def cast(**change):
+            return dict(cast={**SAMPLE.cast, 'keeper': dataclasses.replace(SAMPLE.cast['keeper'], **change)})
+        for change, word in (
+                (take(gift=(('nonsense', 1),)), 'gift'), (take(gift=(('bread', 0),)), 'gift'),
+                (cast(spot='nowhere'), 'nowhere'), (cast(spot='farm_dog'), 'farm_dog'),  # on the ranch
+                (dict(place='nowhere'), 'nowhere'), (cast(look=99), 'look'), (cast(look=-1), 'look'),
+                (cast(outfit='nonsense'), 'outfit'), (cast(form='nobody'), 'form'), (cast(face='up'), 'face'),
+                (take(picture=Picture(sky='noon')), 'sky'), (take(picture=Picture(ground='lava')), 'ground'),
+                (take(picture=Picture(things=(('nonsense', 1, 1),))), 'nonsense'),
+                (take(picture=Picture(cast=(('keeper', 1, 1, 'up'),))), 'face'),
+                (take(stays={'fire': 'lit'}), 'lit'), (take(steps=(eggs.prop('fire', 'lit'),)), 'lit'),
+                (take(short=(eggs.together(eggs.prop('fire', 'lit')),)), 'lit')):
+            with self.subTest(change), self.assertRaisesRegex(ValueError, word):
+                eggs.check(dataclasses.replace(SAMPLE, **change))
+
+    def test_a_missing_picture_is_an_error_in_the_tests_but_not_for_the_server(self):
+        self.assertEqual([], eggs.UNDRAWN)  # of all real eggs
+        gone = dataclasses.replace(SAMPLE, cast={**SAMPLE.cast, 'keeper': dataclasses.replace(SAMPLE.cast['keeper'], outfit='nonsense')})
+        with mock.patch.dict(eggs.TABLE, clear=True), mock.patch.object(eggs, 'UNDRAWN', []), self.assertLogs(level='ERROR'):
+            eggs.install((gone,))
+            self.assertIn(SAMPLE.id, eggs.TABLE)
+            self.assertIn('nonsense', eggs.UNDRAWN[0])
+        with mock.patch.dict(eggs.TABLE, clear=True), self.assertRaises(ValueError):
+            eggs.install((dataclasses.replace(SAMPLE, again='week'),))
+
+    def test_a_table_written_differently_is_named(self):
+        self.addCleanup(eggs.egg_names.looks.cache_clear)
+        for text in ('', 'const PEOPLE = Object.freeze([1])', 'PEOPLE = [\n  person(1),\n]'):
+            eggs.egg_names.looks.cache_clear()
+            with self.subTest(text), mock.patch.object(eggs.egg_names, 'source', lambda *names: text), \
+                 mock.patch.object(eggs.egg_names, 'outfits', lambda: {SAMPLE.cast['keeper'].outfit}), \
+                 self.assertRaisesRegex(ValueError, 'PEOPLE'):
+                eggs.check(SAMPLE)
+
+    def test_the_gifts_are_known_before_the_stories(self):
+        code = ("import sys; from stories import egg_names as names; from activities import items;"
+                "print(names.gift('bread', 1), names.gift('snack', 2), names.gift('nonsense', 1), 'activities.life' in sys.modules)")
+        server = Path(eggs.__file__).parents[1]
+        out = subprocess.run([sys.executable, '-c', code], cwd=server, capture_output=True, text=True, check=True).stdout
+        self.assertEqual('True True False False', out.strip())
+
+    def test_what_comes_and_goes_is_allowed(self):
+        guest = Cast(spot='lake_dragon')  # only there for a while, so it is not in SPOTS
+        eggs.check(dataclasses.replace(SAMPLE, zone='starfall_lake', cast={'guest': guest, **SAMPLE.cast}))
+        gone = dataclasses.replace(SAMPLE.takes['big'], steps=(eggs.prop('fire', ''),), gift=(('coins', 30),))
+        eggs.check(dataclasses.replace(SAMPLE, takes={**SAMPLE.takes, 'big': gone}))
 
     def test_groups(self):
         self.assertEqual({'charmander': 'a', 'charmeleon': 'b', 'charizard': 'b'}, eggs.family('charmander', 'a', 'b'))

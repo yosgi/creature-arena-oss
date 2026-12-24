@@ -1,0 +1,144 @@
+// One rule for everything written over the picture: key hints, speech bubbles and the text box of
+// the page (field/toast_place.js). Per view and frame a list of rectangles [x0, y0, x1, y1, weight]
+// in the world says what must stay visible: faces, name tags, the thing being used, the buttons of
+// the page and whatever was written before. Each new text takes the nearest free place and joins
+// the list. A place is kept while it stays free, so nothing jumps when the camera moves.
+import * as actions from '../actions.js'
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+const EDGE = 4, FACE = 3 // px to the edge of the view; how much covering a face counts
+export const LIGHT = .4 // a partner or a townsperson
+export const HIGH = 14 // height of a key hint
+
+// ---- Geometry ----
+export function covers(x, y, w, h, rects) {
+  let sum = 0
+  for (const [x0, y0, x1, y1, weight = 1] of rects) sum += weight * Math.max(0, Math.min(x + w + 1.5, x1) - Math.max(x - 1.5, x0)) * Math.max(0, Math.min(y + h + 1.5, y1) - Math.max(y - 1.5, y0))
+  return sum
+}
+// The first of these corners where a box covers nothing, or the one where it covers least.
+export function clearest(w, h, corners, rects) {
+  let best = corners[0], least = Infinity
+  for (const at of corners) {
+    const sum = covers(at[0], at[1], w, h, rects)
+    if (sum < least) { best = at; least = sum }
+    if (!sum) break
+  }
+  return best
+}
+
+// ---- The places taken in this view ----
+let cur = { group: 0, t: 0, view: { x: 0, y: 0, w: 1e6, h: 1e6 }, rects: [], half: null }
+const byView = new Map(), last = new Map()
+// seat: whose camera; group: 'both' when the two halves of a picture show the very same view, so
+// that they agree about every place, else the seat: a place in one camera says nothing about the
+// other. half: the part of the view that is on the screen, a polygon from its upper left corner.
+export function begin(seat, group, view, t, rects, half = null) {
+  if (group === 'both' && cur.group === 'both' && cur.t === t && (cur.view.x !== view.x || cur.view.y !== view.y)) group = seat
+  cur = { group, t, view, rects, half }
+  if (half) rects.push(...beyond(half, view))
+  byView.set(seat, rects)
+  if (last.size > 80) last.clear()
+}
+// The rest of the view as strips, which are taken like everything else.
+const STRIPS = 16
+function row(half, y) { // [left, right] of a convex polygon at this height, or null
+  const xs = []
+  half.forEach(([a, b], i) => {
+    const [p, q] = half[(i + 1) % half.length]
+    if (b !== q && (y - b) * (y - q) <= 0) xs.push(a + (p - a) * (y - b) / (q - b))
+  })
+  return xs.length ? [Math.min(...xs), Math.max(...xs)] : null
+}
+function beyond(half, { x, y, w, h }) {
+  const out = [], step = h / STRIPS
+  for (let n = 0; n < STRIPS; n++) {
+    const [a, b] = row(half, (n + .5) * step) || [w, w], top = y + n * step
+    if (a > 1) out.push([x, top, x + a, top + step])
+    if (b < w - 1) out.push([x + b, top, x + w, top + step])
+  }
+  return out
+}
+// Whether somebody with their feet at (x, y) is on this part of the screen: nothing is written for
+// anybody else.
+export function sees(x, y) {
+  const { view: v, half } = cur, a = x - v.x, b = y - 16 - v.y
+  if (a < -12 || a > v.w + 12 || b < -12 || b > v.h + 24) return false
+  const r = half && row(half, clamp(b, 1, v.h - 1))
+  return !half || !!r && a >= r[0] - 2 && a <= r[1] + 2
+}
+export const split = () => !!cur.half
+export const taken = () => cur.rects
+export const keepFree = box => { if (box) cur.rects.push(box) }
+// For the page, whose text box lies over the picture as well.
+export const takenIn = seat => byView.get(seat) || []
+// Where a text was, relative to whoever it belongs to; forgotten half a second after it is gone.
+export function held(key) {
+  const h = last.get(cur.group + key)
+  return h && cur.t - h.t < .5 && cur.t >= h.t ? h : null
+}
+// looked: a better place has just been looked for.
+export function hold(key, dx, dy, more, looked) {
+  const old = last.get(cur.group + key)
+  last.set(cur.group + key, { t: cur.t, dx, dy, more, look: looked || !old ? cur.t : old.look })
+}
+// A text that had to go aside returns once the usual place is free again, looked for twice a second.
+export const due = key => cur.t - (last.get(cur.group + key)?.look ?? 0) > .5
+// Only with some room around the new place, or it would have to leave again at the next step.
+const ROOM = 12
+export const nearer = (at, old, home, w, h, rects) => Math.hypot(at[0] - home[0], at[1] - home[1]) + 16 < Math.hypot(old[0] - home[0], old[1] - home[1])
+  && !covers(at[0] - ROOM, at[1] - ROOM, w + ROOM * 2, h + ROOM * 2, rects.filter(r => r[4] === undefined || r[4] === 1)) && !covers(at[0], at[1], w, h, rects)
+const inside = (x, y, w, h) => x >= cur.view.x && y >= cur.view.y && x + w <= cur.view.x + cur.view.w && y + h <= cur.view.y + cur.view.h
+
+// The nearest free place for a box that belongs to the point (x, y). Beyond `corners`, in order of
+// preference, it may go up in steps.
+export function settle(key, x, y, w, h, corners) {
+  const { view, rects } = cur, h0 = held(key), old = h0 && [x + h0.dx, y + h0.dy], look = due(key)
+  const place = at => {
+    hold(key, at[0] - x, at[1] - y, undefined, look)
+    keepFree([at[0], at[1], at[0] + w, at[1] + h])
+    return at
+  }
+  // Whoever walks by does not push a text away; it only counts when a place is chosen.
+  const stays = old && inside(...old, w, h) && !covers(...old, w, h, rects.filter(r => r[4] !== LIGHT))
+  if (stays && !look) return place(old)
+  const fit = ([u, v]) => [clamp(u, view.x + EDGE, Math.max(view.x + EDGE, view.x + view.w - w - EDGE)), clamp(v, view.y + EDGE, Math.max(view.y + EDGE, view.y + view.h - h - EDGE))]
+  const at = clearest(w, h, corners.map(fit), rects)
+  return place(stays && !nearer(at, old, corners[0], w, h, rects) ? old : at)
+}
+
+// A speech bubble of a map with its tail at (x, y): above, a little higher or to the side.
+export const above = (key, x, y, w, h) => settle(key, x, y, w, h, [0, 16, 32, 48].flatMap(up => [0, 1, -1].map(side => [x - w / 2 + side * (w / 2 - 9), y - h - up])))
+
+// ---- People ----
+// Head, body and name tag of a trainer at (x, y), the feet; up: pixels higher on a mount.
+export function person(x, y, up = 0, tag = 0) {
+  const out = [[x - 10, y - 33 - up, x + 10, y - 12 - up, FACE], [x - 8, y - 12 - up, x + 8, y + 2]]
+  if (tag) out.push([x - tag / 2, y - 38 - up, x + tag / 2, y - 26 - up, FACE])
+  return out
+}
+
+export const partner = (x, y) => [x - 13, y - 26, x + 13, y + 2, LIGHT]
+export const resident = (x, y) => [x - 9, y - 40, x + 9, y + 2, LIGHT] // with the sign above the head
+
+// ---- Key hints ----
+// rows: { text ("F 起身\n小桌"), x, y (feet), up, tag (whether a name is above the head), color } by
+// seat, or null. Two who can do the same thing next to each other get one hint with both keys.
+export function sameHint(a, b) {
+  if (!a || !b) return false
+  const rest = r => r.text.slice(r.text.indexOf(' '))
+  return rest(a) === rest(b) && Math.abs(a.x - b.x) < 130 && Math.abs(a.y - b.y) < 44
+}
+export function placeHints(c, rows, size) {
+  const both = sameHint(rows[0], rows[1]), out = []
+  const list = both ? [{ ...rows[0], x: (rows[0].x + rows[1].x) / 2, y: Math.min(rows[0].y, rows[1].y), up: Math.max(rows[0].up, rows[1].up), low: Math.max(rows[0].y, rows[1].y),
+    second: { key: rows[1].text.slice(0, rows[1].text.indexOf(' ')), color: rows[1].color } }] : rows.filter(Boolean)
+  for (const r of list) {
+    const w = actions.overheadWidth(c, r.text, size, r.second?.key), left = r.x - w / 2, top = r.y - (r.tag ? 59 : 47) - r.up, low = (r.low ?? r.y) + 8
+    const corners = [[left, top], ...[1, 2, 3].map(n => [left, top - n * (HIGH + 3)]), [left, low], ...[1, -1].flatMap(d => [0, 14].map(n => [d > 0 ? r.x + 16 : r.x - 16 - w, top + n])),
+      ...[1, 2].map(n => [left, low + n * (HIGH + 3)]), [r.x + 16, r.y - 22], [r.x - 16 - w, r.y - 22]]
+    const [u, v] = settle('hint' + (both ? 'both' : rows.indexOf(r)), r.x, r.y, w, HIGH, corners)
+    out.push({ ...r, x: u + w / 2, y: v + 9 })
+  }
+  return out
+}

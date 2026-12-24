@@ -18,6 +18,11 @@ MEADOW_COLUMNS = range(35, 51)
 MEADOW_ROWS = range(5, 18)
 
 
+def in_square(x, y):
+    """The town square of Tide town, which belongs to its people."""
+    return hypot(x-32, y-24) <= 5.5
+
+
 def base(z, x, y, rng):
     # The waterline, ridges and vegetation follow each region's geography.
     zone = ZONES[z]
@@ -338,8 +343,7 @@ def landscape(z):
             elif kind in '.,':
                 if own_quiet and own_quiet(x, y):
                     continue
-                if (z == TOWN
-                    and (hypot(x-32, y-24) <= 5.5 or (x in MEADOW_COLUMNS and y in MEADOW_ROWS))):
+                if z == TOWN and (in_square(x, y) or x in MEADOW_COLUMNS and y in MEADOW_ROWS):
                     continue
                 if (ZONES[z].get('layout') == 'village' and BAY_VILLAGE[0] <= x <= BAY_VILLAGE[2]
                     and BAY_VILLAGE[1] <= y <= BAY_VILLAGE[3]+3):

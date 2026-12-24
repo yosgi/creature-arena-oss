@@ -354,8 +354,6 @@ export function update(s,me) {
     lastNotice=a.notice[0]
     const [,text,cue,told]=a.notice
     if(!told)toast(cue==='invitation'?townUi.keyed(text,a.invited):text)
-    // What moves above the people stays in view: the words about it go below their feet.
-    $('toast').classList.toggle('low',!!state.scene.play?.some(q=>q.low && q.ago<1 && Math.hypot(q.x*24+12-x,q.y*24+12-y)<60))
     beep(cue==='invitation'?'notice':cue||'notice')
   }
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)

@@ -3,8 +3,8 @@
 import * as north from '../north.js'
 import * as detail from '../map_detail.js'
 import { details } from '../places.js'
+import { shimmerAtlas, foamCells, foamSize, foamTile } from '../terrain.js'
 import { groundChunk } from '../ground.js'
-import { shimmerAtlas, foamAtlas, FOAM_FRAMES } from '../terrain.js'
 import { art, tile, index, look } from './catalog.js'
 import { regions, live } from './regions.js'
 
@@ -61,11 +61,11 @@ export function bakery() {
   if(typeof Worker==='undefined') return baker
   try {
     baker=new Worker(new URL('../terrain_worker.js',import.meta.url),{type:'module'})
-    baker.onmessage=({data:{prop,id,x,y,data,w,h,ax,ay,shimmer,foam}})=>{
+    baker.onmessage=({data:{prop,id,x,y,data,w,h,ax,ay,shimmer,foam,at}})=>{
       if(prop) return detail.baked(prop,{data,w,h,ax,ay})
       const R=[...regions.values()].find(R=>R.bakeId===id), key=x/side+','+y/side
       if(foam) {
-        if(R) { R.waterFx={shimmer:toCanvas(shimmer),foam:toCanvas(foam)}; R.foamAt=47; R.water=false }
+        if(R) { R.waterFx={shimmer:toCanvas(shimmer),foam:toCanvas(foam),at}; R.foamAt=Infinity; R.water=false }
         return
       }
       if(!R?.asked.delete(key) || R.chunks.has(key)) return
@@ -80,7 +80,7 @@ function quitBakery(why) {
   baker?.terminate()
   baker=null
   detail.forget()
-  for(const R of regions.values()) { R.asked?.clear(); if(R.foamAt<47) R.water=false }
+  for(const R of regions.values()) { R.asked?.clear(); if(R.foamAt<Infinity) R.water=false }
 }
 // What the worker needs to build the region's terrain model.
 const recipe=R=>({id:R.bakeId??=++bakeId,rows:R.map.rows,look:look(R.z),seed:look(R.z).seed??R.z})
@@ -129,23 +129,26 @@ export function prefetch(R) {
   // time).
   else setTimeout(()=>{const t0=performance.now();run({timeRemaining:()=>Math.max(0,6-(performance.now()-t0)),fake:true})},20)
 }
-// Water atlases (glints 8 frames x 4 variants, foam 47 shapes x 6 frames), built once per region.
-// Foam is built 8 shapes per idle period into one canvas, and shapes not done yet have no foam; all
-// 47 at once would stall slow phones. R.foamAt records progress, so leaving the region pauses it.
-// The worker makes both at once where there is one: the shapes take 20 ms a period on a fast Mac.
+// Water atlases (glints 8 frames x 4 variants, foam 6 frames per shore cell), built once per
+// region. Foam is built 8 cells per idle period into one canvas, and cells not done yet have no
+// foam; all at once would stall slow phones. R.foamAt records progress, so leaving the region pauses it.
+// The worker makes both at once where there is one: all of it takes 50 ms on a fast Mac.
 const toCanvas=({data,w,h})=>art.bake(w,h,c=>c.putImageData(new ImageData(data,w,h),0,0))
 export function buildWaterFx(R) {
   if(bakery()) return baker.postMessage({...recipe(R),foam:true})
-  R.waterFx={shimmer:toCanvas(shimmerAtlas(R.model)),foam:art.bake(47*tile,FOAM_FRAMES*tile,()=>{})}
+  R.waterFx={shimmer:toCanvas(shimmerAtlas(R.model)),foam:null,at:null}
   idleWork(()=>foamStep(R))
 }
 export function foamStep(R) {
   if(!live(R)) return R.water=false
-  const from=R.foamAt, part=foamAtlas(R.model,from,Math.min(47,from+8))
-  R.waterFx.foam.getContext('2d').putImageData(new ImageData(part.data,part.w,part.h),from*tile,0)
-  R.foamAt=from+8
-  if(R.foamAt<47) idleWork(()=>foamStep(R))
-  else R.water=false
+  const fx=R.waterFx, {cells,at}=foamCells(R.model), {w,h}=foamSize(R.model)
+  fx.foam??=art.bake(w,h,()=>{}); fx.at=at
+  for(const to=Math.min(cells.length,R.foamAt+8);R.foamAt<to;R.foamAt++) {
+    const part=foamTile(R.model,R.foamAt)
+    fx.foam.getContext('2d').putImageData(new ImageData(part.data,part.w,part.h),part.x,part.y)
+  }
+  if(R.foamAt<cells.length) idleWork(()=>foamStep(R))
+  else { R.foamAt=Infinity; R.water=false }
 }
 // Once per frame, however many cameras are drawn: advances interpolation, followers, dust, falling
 // leaves, throws and particles, which drawView only reads. list = [{s, me}, ...] holds each seat's
