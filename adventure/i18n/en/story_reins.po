@@ -158,4 +158,4 @@ msgstr "Bellamy is waving from the riding paddock below the hill, holding a Rapi
 
 #: server/stories/reins.py
 msgid "铃野牵着烈焰马在山坡下的马场等，好像想教我骑。"
-msgstr "Bellamy is waiting with a Rapidash in the paddock below the hill. I think I’m getting a riding lesson."
+msgstr "Bellamy is waiting with a Rapidash in the paddock below the hill. I think I'm getting a riding lesson."

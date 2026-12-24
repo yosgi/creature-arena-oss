@@ -491,6 +491,10 @@ msgid "异色"
 msgstr "Shiny"
 
 #: server/field/party.py
+msgid "{mon}还在外面送信，明天早上才回来。"
+msgstr "{mon} is still out delivering a letter. It'll be back tomorrow morning."
+
+#: server/field/party.py
 msgid "队伍已满，先选一只换下来。"
 msgstr "Your team is full. Choose someone to swap out first."
 
@@ -533,6 +537,10 @@ msgstr "Your friend won at {name}. You get the {badge}, too."
 #: server/field/records.py
 msgid "好友赢下了{name}。"
 msgstr "Your friend won at {name}."
+
+#: server/field/release.py
+msgid "它还在外面送信，明天早上才回来。"
+msgstr "It is still out delivering a letter. It'll be back tomorrow morning."
 
 #: server/field/release.py
 msgid "初始伙伴会一直陪着你，不能放生。"
