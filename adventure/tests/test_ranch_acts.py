@@ -20,18 +20,19 @@ def page(name):
 
 
 class Bottle(unittest.TestCase):
-    def play(self, by, seconds=9, start=20):
+    def play(self, by, seconds=9, start=20, leave=None, dusk=99):
         """The three lambs in every picture: [where, size, face, animation]; `by`: from when on each
-        side feeds."""
+        side feeds; leave: when each walks away again; dusk: from when on it is dark."""
         return node(STUBS + f'''
           import {{ lambs, TEAT }} from {page('maps/ranch_flock.js')}
-          const by = {json.dumps(by)}, hold = {HERE['ranch_bottle']['hold']}, o = {{}}, out = []
+          const by = {json.dumps(by)}, leave = {json.dumps(leave or [99, 99])}, hold = {HERE['ranch_bottle']['hold']}, o = {{}}, out = []
           const art = new Proxy({{}}, {{ get: () => none }}), x = side => 45 * 24 + 12 + (side ? 15 : -15), y = 36 * 24 + 12
           for (let n = 0; n < {round(seconds*50)}; n++) {{
             const t = {start} + n / 50, objects = [], seen = [], on = by.map((from, side) => [side, n / 50 - from]).filter(q => q[1] >= 0)
-            const row = on.length ? {{ ago: Math.min(...on.map(q => q[1])), n: 1, by: on.filter(q => q[1] < hold).map(([side, age]) => [side, age, 0, 0, 0, side]) }} : undefined
+            const live = on.filter(([side, age]) => age < hold && n / 50 < leave[side])
+            const row = on.length ? {{ ago: Math.min(...on.map(q => q[1])), n: 1, by: live.map(([side, age]) => [side, age, 0, 0, 0, side]) }} : undefined
             const turns = []; c.rotate = a => turns.push(a)
-            lambs.draw({{ t, o, objects, c, art, dark: 0, people: [[x(0), y], [x(1), y]], row: () => row, view: {{ x: 0, y: 0, w: 2000, h: 2000 }},
+            lambs.draw({{ t, o, objects, c, art, dark: n / 50 > {dusk} ? 1 : 0, people: [[x(0), y], [x(1), y]], row: () => row, view: {{ x: 0, y: 0, w: 2000, h: 2000 }},
               wild: (form, u, v, face, anim, size) => seen.push([u, v, size, face, anim]) }})
             out.push(objects.map(([, f]) => {{ seen.length = turns.length = 0; f(); return [...seen[0], turns[0] || 0] }}))
           }}
@@ -67,6 +68,46 @@ class Bottle(unittest.TestCase):
         frames, *_ = self.play([1])
         who = [next((i for i, lamb in enumerate(frame) if lamb[5]), None) for frame in frames]
         self.assertEqual(2, len({n for n in who if n is not None}))
+
+    def test_nobody_drinks_from_the_air(self):
+        """Whoever walks away in the middle takes the bottle along: that lamb stops at once, looks round
+        and runs to the others, while the other one goes on drinking."""
+        x = 45*24+12
+        for by, leave in (([1, 1.4], [2.5, 99]), ([1, 1.4], [99, 3]), ([1], [3])):
+            frames = self.play(by, 12, leave=leave)[0]
+            gone = min(leave)
+            side = leave.index(gone)
+            for n, frame in enumerate(frames):
+                sides = {int(lamb[0] > x) for lamb in frame if lamb[5]}
+                if n/50 > gone+.02:
+                    self.assertNotIn(side, sides, (by, leave, n/50))
+                if len(by) > 1 and gone < n/50 < 6:
+                    self.assertIn(1-side, sides, (by, leave, n/50))
+            for a, b in zip(frames, frames[1:]):
+                self.assertTrue(all(abs(p[0]-q[0]) < 4.5 for p, q in zip(a, b)), (by, leave))
+
+    def test_at_dusk_they_run_home(self):
+        for by in ([1, 1.4], [1], []):
+            frames = self.play(by, 16, dusk=3)[0]
+            for a, b in zip(frames, frames[1:]):
+                self.assertTrue(all(abs(p[0]-q[0]) < 4.5 and abs(p[1]-q[1]) < 9 for p, q in zip(a, b)), by)
+            self.assertEqual(['Sleep']*3, [lamb[4] for lamb in frames[-1]], by)
+            self.assertIn('Walk', {lamb[4] for frame in frames[-600:] for lamb in frame})
+
+    def test_at_night_there_are_only_words(self):
+        """The hours of the words are those in which the page has the lambs asleep."""
+        from test_map_ranch import HOUR, RANCH, center, field
+        f = field(False, None)
+        for hour, asleep in ((18.1, False), (18.3, True), (23, True), (5.7, True), (5.9, False), (12, False)):
+            f.life.offset += (hour-f.life.hour(f.now)) % 24*HOUR
+            f.now += 9
+            f.life.offset += (hour-f.life.hour(f.now)) % 24*HOUR
+            f.players[0].update(region=RANCH, pos=list(center(*HERE['ranch_bottle']['at'])))
+            f.play_use(0, 'ranch_bottle')
+            row = next(p for p in f.view(0)['play'] if p['id'] == 'ranch_bottle')
+            self.assertEqual(asleep, 'by' not in row, hour)
+            self.assertEqual(asleep, f.notices[0][1] in HERE['ranch_bottle']['hours'][0][2], hour)
+            self.assertEqual(asleep, (abs(hour-12)-5)/2 > .6)  # `dark` in world.js
 
     def test_the_milk_goes_down(self):
         got = node(f'''
@@ -179,6 +220,61 @@ class Xiaomang(unittest.TestCase):
         self.assertTrue(any(y > -5 for there, _, y, _ in got[17*50+1100:]))
         for n, ((_, a, b, _), (_, x, y, _)) in enumerate(zip(got, got[1:])):
             self.assertLess(abs(a-x)+abs(b-y), 3.5, (n, got[n:n+2]))
+
+
+class Hands(unittest.TestCase):
+    """Arms are part of the picture of the person: the hands stay as near as an arm is long."""
+    def test_the_child_waves_with_one_hand_and_looks_after_the_bird(self):
+        got = node(STUBS + f'''
+          const B = await import({page('maps/ranch_bird.js')}), art = new Proxy({{ imgs: {{}} }}, {{ get: (o, k) => o[k] || none }}), out = []
+          for (const face of [0, 2, 4, 6]) for (let s = .1; s < 9; s += .1) {{
+            const kid = {{ at: [500, 400], face }}
+            B.flight(art, c, [], {{ at: 0, spot: [524, 400], form: 'pidgeot' }}, s, s, {{}}, {{ kid }})
+            out.push([face, s, kid.hands])
+          }}
+          console.log(JSON.stringify(out))''')
+        for face, s, hands in got:
+            up = [h for h in hands if h]
+            self.assertEqual(1, len(up), (face, s))
+            x, y = up[0]
+            self.assertTrue(8 <= abs(x) <= 13 and -21 <= y <= -14, (face, s, up))
+            if face in (2, 6):
+                self.assertEqual(face == 6, x > 0)  # before it, where it looks
+
+    def test_the_letter_ends_in_a_hand_and_a_companion_kneels(self):
+        got = node(f'''
+          const R = await import({page('ranch_people.js')}), out = []
+          const spots = [{{ id: 'farm_kid', x: 42, y: 17, z: 3 }}, {{ id: 'ranch_sheep', x: 30, y: 30, z: 3 }}]
+          const at = [[1020, 444], [1044, 444]], mail = t => R.withBlanket({{ spots, ranch: {{ t, acts: {{ letter: {{ way: 'mail', at: 1, seat: 0 }} }} }} }}, 0, at, 1020, 4, null, t)
+          out.push([2, 3, 6].map(mail))
+          const lamb = [[705, 740], [760, 740]], lay = t => R.withBlanket({{ spots, ranch: {{ t, acts: {{ blanket: {{ id: 'ranch_sheep', at: 100, seats: [1, 0], spot: [30, 30] }} }} }} }}, 1, lamb, 760, 0, null, t)
+          out.push([103, 120].map(lay))
+          console.log(JSON.stringify(out))''')
+        (held, still, over), (kneels, up) = got
+        for one in (held, still):
+            self.assertEqual(4, one['face'])
+            x, y = next(h for h in one['hands'] if h)
+            self.assertTrue(8 <= abs(x) <= 13 and y <= -11, one)  # beside the body, not behind it
+        self.assertIsNone(over)
+        self.assertEqual(('crouch', 2), (kneels['low'], kneels['face']))
+        self.assertIsNone(up)
+
+    def test_nothing_is_offered_while_the_hands_are_full(self):
+        from test_map_ranch import RANCH, center, field, noon
+        f = field(False, None)
+        noon(f)
+        f.players[0].update(region=RANCH, pos=list(center(*HERE['ranch_bottle']['at'])))
+        f.players[1].update(region=RANCH, pos=list(center(20, 20)))
+        f.play_use(0, 'ranch_bottle')
+        f.now += 5
+        play = f.view(0)['play']
+        self.assertTrue(f.hushed(0))
+        self.assertFalse(f.hushed(1))
+        code = (WEB/'field/nearby.js').read_text(encoding='utf-8')
+        one = next(line for line in code.splitlines() if 'busyHands=' in line).replace('export ', '')
+        self.assertEqual([True, False], node(f'{one}; console.log(JSON.stringify([0, 1].map(i => busyHands({json.dumps(play)}, i))))'))
+        f.now += 1
+        self.assertFalse(f.hushed(0))
 
 
 if __name__ == '__main__':

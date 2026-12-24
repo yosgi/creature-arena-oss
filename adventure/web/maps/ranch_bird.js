@@ -1,10 +1,11 @@
 // Easter egg 4, a partner carries Xiaodou's letter to the sea (stories/ranch_eggs.py): the letter from
 // hand to beak, the flight, and the view that goes along. ranch_people.js calls all of it.
 import { mouth } from '../world/mouth.js'
+import { within } from '../gestures.js'
 import { personScale } from '../world/place_size.js'
 
-const { atan2, cos, max, min, PI, round, sin } = Math
-const INK = '#4b3328', SKIN = '#f3c39b'
+const { abs, atan2, cos, max, min, PI, round, sin } = Math
+const INK = '#4b3328'
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), mix = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k)
 // Seconds into the flight: off the ground, once round the child, away, into the clouds; then the view
 // comes down to the child again.
@@ -21,10 +22,6 @@ function paper({ rect, line }, x, y, k = 1) {
   rect(u - w - 1, v - h - 1, w * 2 + 2, h * 2 + 2, INK); rect(u - w, v - h, w * 2, h * 2, '#fff6dc')
   if (k > .8) { line(u - w, v - h, u, v, '#c9a878', 1); line(u + w, v - h, u, v, '#c9a878', 1); rect(u - 1, v, 2, 2, '#e2574c') }
 }
-function arm({ line, oval }, x, y, a, b, color) {
-  line(x, y, a, b, INK, 4); line(x, y, a, b, color, 2.4); oval(a, b, 2, 2, INK); oval(a, b, 1.3, 1.3, SKIN)
-}
-
 // ---- Before it leaves ----
 let given = { id: 0, state: '', t: 0 }
 const beakOf = (art, ids, a) => { const m = mouth(art, ids[a.form], a.form), s = bodyOf(art, ids[a.form], a.scale), d = a.face === 6 ? -1 : 1; return m && [a.at[0] + m[0] * s * d, a.at[1] + m[1] * s] }
@@ -33,15 +30,18 @@ export function handing(art, c, objects, trip, ids, t) {
   if (!cast || !row || act) return
   const id = trip.eggs.scene.id, { kid, partner } = cast
   if (given.id !== id || given.state !== row[3]) given = { id, state: row[3], t }
-  const [x, y] = kid.at, k = personScale('farm_kid'), sleeve = sleeveOf(art, kid), hand = [x + 11, y - 13 * k - 1]
+  const [x, y] = kid.at, side = kid.face % 4, d = side && kid.face < 4 ? -1 : 1
   const beak = partner && beakOf(art, ids, partner), go = row[3] === 'beak' ? soft(clamp((t - given.t) / .5)) : 0
-  const at = go && beak ? [mix(hand[0], beak[0], go), mix(hand[1], beak[1] + 1, go)] : hand, reach = 1 - soft(clamp((t - given.t - .5) * 3)) * +(go > 0)
-  objects.push([max(y, partner?.at[1] || 0) + 1, () => {
-    if (reach > 0) arm(art, x + 4, y - 14 * k, mix(x + 5, hand[0] - 3, reach), mix(y - 7, hand[1] + 1, reach), sleeve)
-    paper(art, at[0], at[1])
-  }])
+  // The arm goes along with the letter as far as it reaches, and down again when the beak has it.
+  const back = go ? soft(clamp((t - given.t - .5) * 3)) : 0, out = 12 - 5 * back + min(go, 1) * (1 - back), up = -13 + 7 * back
+  if (back < 1) hold(kid, d * out, up)
+  const hand = onKid(kid, d * 13, -14), at = go && beak ? [mix(hand[0], beak[0], go), mix(hand[1], beak[1] + 1, go)] : hand
+  objects.push([max(y, partner?.at[1] || 0) + 1, () => paper(art, at[0], at[1])])
 }
-const sleeveOf = (art, kid) => art.wearColors?.(art.dressed(kid.look, kid.outfit || '', {}))?.shirt || '#8a6a48'
+// One hand of the child at (dx, dy) from its feet, in pixels of its own picture (gestures.js); the arm with its sleeve is part of
+// that picture. The scene draws the child (world/eggs.js).
+const K = personScale('farm_kid'), onKid = (kid, dx, dy) => [kid.at[0] + dx * K, kid.at[1] + dy * K]
+function hold(kid, dx, dy) { const hand = within([dx, dy]); kid.hands = kid.face % 4 ? [hand, null] : dx < 0 ? [hand, null] : [null, hand] }
 
 // ---- In the air ----
 // Those whose sprite keeps its wings folded open them here: [wing, tips of the feathers].
@@ -84,12 +84,12 @@ export function flight(art, c, objects, act, now, t, ids, cast) {
       const crouch = s < .25 ? sin(s / .25 * PI) * .16 : 0, low = v + (s > OFF ? sin(t * 9) * 1.5 * f.size : 0)
       // Seen from the side it lies on the air: head forward, feet behind.
       const b = art.imgs[key + 'Idle']?.bounds, tall = (b?.height || 24) * size, air = clamp((s - .3) * 3), d = turn === 0 || turn === 4 ? 0 : turn < 4 ? -1 : 1
-      const beat = sin(t * (s < 1.2 ? 24 : 15)), dress = FOLDED[act.form]
+      const beat = sin(t * (s < 1.2 ? 24 : 15)), dress = FOLDED[act.form], span = size * clamp(tall / 23, .68, 1)
       c.translate(u, low); c.scale(1 + crouch * .5, 1 - crouch); c.translate(0, -tall * .5); c.rotate(d * air * (dress ? .5 : .16)); c.translate(-u, tall * .5 - low)
-      const spread = side => { c.save(); c.translate(u, low - tall * .52); c.scale(size, size * air); wing(c, dress, side && !d ? side * 5 : -d * 2, 0, d || -side, beat, side < 0 && !!d); c.restore() }
+      const spread = side => { c.save(); c.translate(u, low - tall * .52); c.scale(span, span * air); wing(c, dress, side && !d ? side * 5 : -d * 2, 0, d || -side, beat, side < 0 && !!d); c.restore() }
       if (dress && air) d ? spread(-1) : (spread(-1), spread(1))
       if (art.imgs[key + 'Walk']?.bounds) art.sprite(key, u, low, turn, 'Idle', size, t, !!act.shiny, true)
-      const m = mouth(art, key, act.form)
+      const m = mouth(art, key, act.form, t)
       // Seen from behind it hides the letter.
       if (m && turn !== 4) paper(art, u - m[0] * size * d * (turn % 2 ? .75 : 1), low + m[1] * size + 1, f.size)
       if (dress && air && d) spread(1)
@@ -98,7 +98,7 @@ export function flight(art, c, objects, act, now, t, ids, cast) {
   }
   haze(art, c, objects, s, [u, v])
   clouds(art, c, objects, s, over(flying(GONE, x, y)), t)
-  if (cast?.kid && s < OVER) watching(art, objects, cast.kid, s, t)
+  if (cast?.kid && s < OVER) watching(cast.kid, s, t)
 }
 // High up the ground turns pale and blue, so that the small bird stays easy to follow.
 function haze(art, c, objects, s, [x, y]) {
@@ -125,15 +125,12 @@ function clouds(art, c, objects, s, [x, y], t) {
     c.restore()
   }])
 }
-// The child waves with both arms while it circles, then holds a hand over the eyes and looks after it.
-function watching(art, objects, kid, s, t) {
+// The child waves while it circles, then holds a hand to the brim of the hat and looks after it.
+function watching(kid, s, t) {
   if (kid.walk) return
-  const [x, y] = kid.at, k = personScale('farm_kid'), top = y - 14 * k, sleeve = sleeveOf(art, kid)
-  objects.push([y + .5, () => {
-    if (s < ROUND - .2) for (const d of [-1, 1]) arm(art, x + d * 5, top, x + d * (9 + sin(t * 10 + d) * 3), top - 11, sleeve)
-    // The elbow points forward, the hand lies on the brim, and the face stays free.
-    else if (s < OVER - .3) { art.line(x + 2, top + 1, x + 11, top - 2, INK, 4); art.line(x + 2, top + 1, x + 11, top - 2, sleeve, 2.4); arm(art, x + 11, top - 2, x + 7, top - 10, sleeve) }
-  }])
+  const d = kid.face % 4 && kid.face < 4 ? -1 : 1, swing = sin(t * 10)
+  if (s < ROUND - .2) hold(kid, d * (10 + 2.6 * swing), -20 + abs(swing) * 1.5)
+  else if (s < OVER - .3) hold(kid, d * 8, -16)
 }
 
 // ---- The view ----

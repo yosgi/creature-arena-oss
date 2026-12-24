@@ -342,7 +342,10 @@ class Play(unittest.TestCase):
           const alone = m.gaze([row], 1, 132, 684, 2, false); let back; delete row.by
           for (let i = 0; i < 40; i++) back = m.gaze([row], 0, 132, 684, 2 + i / 20, false)
           console.log(JSON.stringify([at, alone, back]))''')
-        self.assertGreater(moved[0][1], 684+70)
+        # Down into the valley, but whoever looks stays well inside the picture (180 px from its middle to the top).
+        feet = 684+row['by'][0][3]
+        self.assertGreater(moved[0][1], feet+40)
+        self.assertLess(moved[0][1], feet+75)
         self.assertEqual([[132, 684]]*2, moved[1:])
 
     def test_closed_roads_have_a_gate_until_they_open(self):

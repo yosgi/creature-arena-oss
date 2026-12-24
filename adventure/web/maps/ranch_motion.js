@@ -154,7 +154,7 @@ export const live = {
   kennel({ art, t, dark }, u, v) { if (dark > .4) { const k = (t * .35) % 1; for (const [y, w] of [[0, 5], [2, 1], [4, 5]]) art.rect(u + 3 + k * 8, v - 16 - k * 16 + y, w, 1, '#ffffff' + alpha(1 - k)) } },
   woolheap({ art, t, rest }, u, v) { const in_ = (rest || []).filter(r => r && Math.hypot(r[0] - u - 12, r[1] - v) < 50).length; for (let i = 0; i < in_ * 4 + 1; i++) { const k = (t * .45 + i * .27) % 1, x = u + 12 + (h2(i, 3) - .5) * 44 + k * 14 + gust(u, t) * 30 * k; art.oval(x, v - 28 - Math.sin(k * Math.PI) * 19, 1.9, 1.5, '#fffaf0' + alpha(1.1 - k)) } },
 }
-export const front = { woolheap: ['woolfront', 20] }
+export const front = { woolheap: ['woolfront', 3] }
 // The mills of the windmill meadow, seen from the hill: x, y, size.
 const MILLS = [[84, 33.6 * T, 1.5], [140, 37.6 * T, .9], [30, 39.4 * T, 1.1], [132, 45.4 * T, .8]]
 // The lights of the valley cut through the night like every lamp: a prop with nothing to see at (0, 29).
@@ -204,8 +204,9 @@ export const hands = {
   // One string after another, up and down.
   ranch_harp: (E, x, y, s, side) => { const d = way(side), a = Math.sin(s * 5.5); return { hands: [[x + d * 10, y - 14 + a * 3], [x + d * 8, y - 11 - a * 2]] } },
   ranch_cheese: ({ art }, x, y, s, side, row) => {
-    const d = way(side), knock = s < .95 ? Math.max(0, Math.sin(s * 14)) * 4 : 4, ripe = (row.n || 0) % 4 === 2 && s > .9
-    if (!ripe) return { hands: [[x + d * (10 - knock), y - 10], null] }
+    // Both face the door and knock with the hand on its side.
+    const d = way(side), knock = s < .95 ? Math.max(0, Math.sin(s * 14)) * 4 : 4, ripe = (row.n || 0) % 4 === 2 && s > .9, fist = [x + d * 11, y - 17 + knock]
+    if (!ripe) return { hands: d < 0 ? [fist, null] : [null, fist] }
     return { face: 0, hands: [[x - 6, y - 7], [x + 6, y - 7]], over() { art.oval(x, y - 7, 7, 5, '#7a4a1e'); art.oval(x, y - 8, 6, 4, '#e3a63a'); art.oval(x, y - 8.5, 5, 2.8, '#ffe07a'); art.oval(x - 2, y - 9, 1.2, .8, '#c98a2c'); art.oval(x + 2, y - 8, 1, .7, '#c98a2c'); for (const a of [-7, 6]) art.rect(x + a, y - 8, 2, 2, '#fff1d0') } }
   },
   // A bunch is taken from the board, held under the nose, and put back.
@@ -213,21 +214,19 @@ export const hands = {
     const d = way(side), near = clamp(s * 3 - .6) * clamp((1.6 - s) * 5), n = row.n || 0, sneeze = n % 3 === 2 && s > .95 && s < 1.3, u = x + d * 11, v = y - 9 - near * 3
     return { lean: sneeze ? [d * 3, 1] : [0, 0], hands: [[u, v], null], over() { bunchAt(art, u + d * 2, v - 3, n); if (sneeze) for (let i = 0; i < 6; i++) { const k = (s - .95) * 3; art.rect(x + d * (12 + k * (10 + i * 3)), y - 15 + (i - 2.5) * k * 4, 2, 2, '#ffffff') } } }
   },
-  // Down on one knee; the bottle points at the lamb with the teat (TEAT) and the milk sinks. The arms
-  // are drawn over it, so the hand lies round the glass.
+  // Down on one knee with a small bottle before the chest, held downwards to the lamb (TEAT); the face
+  // stays free. The arms are drawn over it, so the hand lies round the end of the glass.
   ranch_bottle: ({ art, c, t }, x, y, s, side) => {
-    const d = side ? 1 : -1, rise = clamp(s * 3 - .3), full = milk(s), gulp = s > 1.2 && full > 0 ? Math.sin(t * 10) * .5 : 0, [tx, ty] = [x + d * TEAT[0], y + TEAT[1] - (1 - rise) * 6 + gulp]
-    return { face: d < 0 ? 2 : 6, low: 'crouch', hands: [[x + d * 13, y - 9 + gulp], [x + d * 11, y - 7 + gulp]], under() {
+    const d = side ? 1 : -1, rise = clamp(s * 3 - .3), full = milk(s), gulp = s > 1.2 && full > 0 ? Math.sin(t * 10) * .5 : 0, [tx, ty] = [x + d * TEAT[0], y + TEAT[1] + (1 - rise) * 2 + gulp]
+    return { face: d < 0 ? 2 : 6, low: 'crouch', hands: [[x + d * 10, y - 7 + gulp], [x + d * 9, y - 5 + gulp]], under() {
       const r = (a, b, w, h, hue) => { c.fillStyle = hue; c.fillRect(a, b, w, h) }
-      c.save(); c.translate(tx, ty); c.scale(d, 1); c.rotate(.32)
-      // From the teat backwards: rubber, ring, neck, glass.
-      r(-4, -2, 5, 4, '#7a4632'); r(-4, -1, 4, 2, '#f0a070')
-      r(-7, -4, 4, 8, '#2f5874'); r(-6, -3, 2, 6, '#5fa3c0')
-      r(-19, -5, 13, 10, '#3f4a63'); r(-18, -4, 11, 8, '#d3ecf4')
-      const w = Math.round(11 * full); r(-7 - w, -4, w, 8, '#fffdf4'); r(-7 - w, 2, w, 2, '#e9dcc4')
-      r(-18, -3, 11, 1, '#ffffffcc')
-      for (const n of [-10, -13, -16]) r(n, 1, 1, 3, '#7f9fb4')
-      if (gulp && full < .95) { const k = (t * 2.2) % 1; r(-8 - Math.round(k * w), -1 - Math.round(k * 2), 2, 2, '#bfe3ee') }
+      c.save(); c.translate(tx, ty); c.scale(d, 1); c.rotate(.34)
+      // From the teat backwards: rubber, ring, glass. What is empty is dark, so that the milk is seen going down.
+      r(-2, -1.5, 3, 3, '#7a4632'); r(-2, -.5, 2, 1.5, '#f0a070')
+      r(-4, -2.5, 2, 5, '#2f5874')
+      r(-12, -3, 8, 6, '#34405c'); r(-11, -2, 7, 4, '#6fb0cc')
+      const w = 7 * full; r(-4 - w, -2, w, 4, '#fffdf4'); r(-4 - w, 1, w, 1, '#e3d5b8')
+      r(-11, -2, 7, 1, '#ffffff88')
       c.restore()
     } }
   },
@@ -238,9 +237,12 @@ export const hands = {
   },
   // The rake comes in with small strokes.
   ranch_hay: ({ art }, x, y, s, side) => {
-    const d = way(side), a = Math.sin(s * 9) * 3, x0 = x + d * (4 + a * .5), x1 = x + d * (19 + a)
-    return { lean: [d * a * .3, 0], hands: [[x + d * (9 + a * .6), y - 9], [x + d * (6 + a * .6), y - 10]], over() { art.line(x0, y - 13, x1, y - 2, '#4b3328', 3); art.line(x0, y - 13, x1, y - 2, '#c79a66', 1.4); art.line(x1 - d * 2, y - 5, x1 + d * 2, y + 1, '#4b3328', 3) } }
+    // The handle lies along the body and behind the arms, never before the face.
+    const d = way(side), a = Math.sin(s * 9) * 3, x0 = x + d * (1 + a * .5), x1 = x + d * (20 + a), on = q => [x0 + (x1 - x0) * q, y - 11 + 9 * q]
+    return { lean: [d * a * .3, 0], hands: [on(.54), on(.3)], under() { art.line(x0, y - 11, x1, y - 2, '#4b3328', 3); art.line(x0, y - 11, x1, y - 2, '#c79a66', 1.4); art.line(x1 - d * 2, y - 5, x1 + d * 2, y + 1, '#4b3328', 3) } }
   },
+  // At the very edge, a hand over the eyes.
+  ranch_view: (E, x, y) => ({ hands: [[x - 8, y - 16], null] }),
   ranch_boots: (E, x, y, s, side) => { const d = way(side), a = s < 1.3 ? Math.sin(s * 22) * 1.5 : 0; return { hands: [[x + d * 10, y - 6 + a], null] } },
   // Loose stalks are gathered, the twine goes round twice, and the sheaf joins the others.
   ranch_reeds: ({ art }, x, y, s, side) => {

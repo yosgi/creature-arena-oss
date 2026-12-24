@@ -97,14 +97,14 @@ export default {
 // ---- The lambs and the bottle ----
 // Whoever feeds kneels beside the bottle rack and holds the bottle outwards, d: -1 to the left, 1 to
 // the right. The hands are in ranch_motion.js; both use these places, measured from the feet.
-export const TEAT = [27, -7]
+export const TEAT = [19, -5]
 const SWAP = 3.2, FED = 5.5, FULL = 1  // seconds: the next lamb, the last sip, the first one
 // How much milk is left, 1 to 0.
 export const milk = s => 1 - clamp((s - FULL) / (FED - FULL - .3))
-const TILT = .26, RUN = 135
+const TILT = .13, RUN = 135, LOST = 1.2
 // The body turned up about the hind feet: where its feet are when the mouth is on the teat, before
 // the turn, for a lamb of this size.
-const FEET = size => 6.6 * size + 0.5
+const FEET = size => 7.6 * size + 0.5
 function drinking({ E, c, art }, u, v, d, size, t, i) {
   const pull = Math.sin(t * 10 + i) * .035, wag = Math.sin(t * 24 + i) * .55, face = d < 0 ? 6 : 2, back = d * 9.5 * size
   const body = () => E.wild('mareep', u, v, face, 'Idle', size, i)
@@ -124,15 +124,26 @@ export const lambs = {
     const { t, o, objects, view, people, art, dark, c } = E, dt = o.t === undefined ? 0 : clamp(t - o.t, 0, .1), first = o.t === undefined || t - o.t > .5
     o.t = t
     if (view.x > 50 * T || view.x + view.w < 34 * T || view.y + view.h < 30 * T || view.y > 45 * T) return
-    const row = E.row('ranch_bottle'), call = row?.ago ?? 99, night = dark > .6, rack = U(45), ground = 36 * T + 12
-    // Who feeds, from when on. The server counts in steps; in between the time runs on here.
-    const feed = o.feed ||= new Map(), by = night ? [] : (row?.by || [])
-    // Two bottles are never empty in the same moment: whoever is done first keeps the place till then.
-    if (!by.length) feed.clear()
+    const row = E.row('ranch_bottle'), call = row?.ago ?? 99, rack = U(45), ground = 36 * T + 12
+    // Who feeds, from when on, and which lamb came for it. The server counts in steps; in between the time runs on here.
+    const feed = o.feed ||= new Map(), by = row?.by || [], lost = []
     if (by.length && !feed.size) o.turn = row.n || 0
-    for (const [, age, , , , side] of by) if (!(Math.abs(t - age - feed.get(side)) < .4)) feed.set(side, t - age)
-    const bottles = [...feed].sort((a, b) => a[1] - b[1] || a[0] - b[0]).map(([side, from]) => { const s = t - from; return { s, d: side ? 1 : -1, x: rack + (side ? 15 : -15) } })
+    for (const [side, one] of feed) if (!by.some(q => q[5] === side) && (!by.length || t - one.from < FED)) {
+      // Whoever walks away in the middle leaves a lamb that looks round for the bottle. Two bottles are
+      // never empty in the same moment: whoever is done first keeps the place till then.
+      if (t - one.from < FED) lost.push(side)
+      feed.delete(side)
+    }
+    for (const [, age, , , , side] of by) {
+      const one = feed.get(side)
+      if (one && Math.abs(t - age - one.from) < .4) continue
+      feed.set(side, { from: t - age, n: one?.n ?? +[...feed.values()].some(q => q.n === 0), two: false })
+    }
+    if (feed.size > 1) for (const one of feed.values()) one.two = true
+    const bottles = [...feed].map(([side, one]) => ({ ...one, s: t - one.from, d: side ? 1 : -1, x: rack + (side ? 15 : -15) })).sort((a, b) => a.n - b.n)
     if (bottles.length) o.fed = bottles.map(b => b.d)
+    // At night, the same hours as in ranch.py, they sleep; whoever still drinks finishes first.
+    const night = dark > .6 && !bottles.length
     const lamb = n => ((o.turn || 0) + n) % 3, who = near(people, rack, ground)
     for (let i = 0; i < 3; i++) {
       const size = .62 + i * .04, me = (o.lambs ||= [])[i] ||= {}
@@ -141,8 +152,9 @@ export const lambs = {
       let u = U(41) + Math.cos(a) * (64 + i * 7), v = V(38.4) + Math.sin(a) * (38 + i * 4), dx = -Math.sin(a), dy = Math.cos(a), walk = k, hop = k ? Math.abs(Math.sin(t * 9 + i * 1.3)) * 5 : 0, sips = null, called = true
       if (night) { u = U(45.3) + [0, 15, 32][i]; v = V(40) + [3, 6, 4][i]; walk = false; hop = 0 }
       else if (bottles.length) {
-        const n = [0, 1, 2].find(n => lamb(n) === i), later = bottles.length < 2 && bottles[0].s > SWAP
-        const at = bottles[later ? 1 - n : n], b = at || bottles[0]
+        const n = [0, 1, 2].find(n => lamb(n) === i), alone = bottles.length < 2 && bottles[0]
+        // One bottle is shared by two lambs, one after the other; of two bottles each has its own.
+        const at = alone ? n === (alone.s > SWAP && !alone.two ? 1 - alone.n : alone.n) && alone : bottles[n], b = at || bottles[0]
         walk = false
         if (at) { u = b.x + b.d * (TEAT[0] + FEET(size)); v = ground + 1; dx = -b.d; dy = 0; if (b.s < FED) sips = b }
         // The third one cannot wait: between two bottles it runs in circles, at one it hops.
@@ -157,23 +169,32 @@ export const lambs = {
         if (!third) u -= d * Math.max(0, Math.sin(t * 5 + i)) * 2.5
       } else called = false
       // They run to where they want to be; only the race itself is given by the clock.
-      const gap = me.u === undefined || first ? 0 : Math.hypot(u - me.u, v - me.v)
-      if (called) me.off = true
-      if (night || !me.off || !gap || gap > 260) { if (!called) me.off = false; if (!me.off || !gap || night || gap > 260) { me.u = u; me.v = v } }
-      else if (gap > (sips || !called ? .6 : 3)) {
+      const gap = me.u === undefined || first ? 0 : Math.hypot(u - me.u, v - me.v), race = !called && !night, side = lost.find(side => me.drinks === side)
+      if (side !== undefined) { me.lost = t; me.way = side ? 1 : -1 }
+      const looks = t - me.lost < LOST && t >= me.lost
+      if (!race) me.off = true
+      if (looks) {
+        // Where is it gone? Head up, one way, the other way, and off to the others.
+        const k = t - me.lost
+        u = me.u; v = me.v; walk = false; sips = null
+        dx = k < .35 ? -me.way : k < .8 ? me.way : 0; dy = k < .8 ? 0 : 1; hop = k < .3 ? Math.sin(k / .3 * Math.PI) * 4 : 0
+      } else if (!me.off || !gap || gap > 260) { me.off = !race; me.u = u; me.v = v }
+      else if (gap > (sips || race ? .6 : 3)) {
         const go = Math.min(gap, RUN * dt), x = u - me.u, y = v - me.v
         me.u += x / gap * go; me.v += y / gap * go
         if (gap > 5) { dx = x; dy = y; walk = true; hop = Math.abs(Math.sin(t * 13 + i)) * 5; sips = null }
-        else if (!called) me.off = false
+        else if (race) me.off = false
         u = me.u; v = me.v
-      } else { if (!called) me.off = false; me.u = u; me.v = v }
-      const seen = near(people, u, v), close = !walk && !night && !called && Math.hypot(seen[0] - u, seen[1] - v) < 46
+      } else { if (race) me.off = false; me.u = u; me.v = v }
+      const asleep = night && !walk
+      const seen = near(people, u, v), close = !walk && !night && !called && !looks && Math.hypot(seen[0] - u, seen[1] - v) < 46
       if (close) { dx = seen[0] - u; dy = seen[1] - v; hop = Math.max(0, Math.sin(t * 6 + i * 2)) * 6 }
       const drinks = sips && sips.s > .7
+      me.drinks = drinks ? +(sips.d > 0) : undefined
       objects.push([v, () => {
         if (drinks) return drinking({ E, c, art }, u, v, sips.d, size, t, i)
         if (hop) art.oval(u, v, 6, 2, '#1b2a2c33')
-        E.wild('mareep', u, v - hop, night ? [2, 6, 0][i] : FACE(dx, dy), night ? 'Sleep' : walk ? 'Walk' : 'Idle', size, t * (night ? .5 : 1.6) + i)
+        E.wild('mareep', u, v - hop, asleep ? [2, 6, 0][i] : FACE(dx, dy), asleep ? 'Sleep' : walk ? 'Walk' : 'Idle', size, t * (asleep ? .5 : 1.6) + i)
       }])
     }
   },

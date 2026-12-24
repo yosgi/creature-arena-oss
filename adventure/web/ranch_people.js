@@ -7,6 +7,7 @@ import * as bird from './maps/ranch_bird.js'
 import { page } from './maps/ranch_eggs.js'
 import { passing } from './maps/ranch_flock.js'
 import { LAY, SETTLED, carrying, kneeling, laying, layingHands, lowering, snuggle } from './ranch_blanket.js'
+import { within } from './gestures.js'
 import * as labels from './world/labels.js'
 import { onTop } from './world/on_top.js'
 import { watcher } from './world/watcher.js'
@@ -62,7 +63,7 @@ function limb({ line, oval }, x, y, a, b, color) {
 }
 const drop = ({ oval, line }, x, y) => { line(x, y - 3, x, y, '#4d8fc0', 1.6); oval(x, y, 1.7, 2, '#8fd0f0') }
 // One person with a pose. sink: how far they sit in the grass; the hands are drawn over the sprite.
-function person(art, c, look, u, v, face, t, { pose = null, age = 9, step = null, scale = .95 } = {}) {
+function person(art, c, look, u, v, face, t, { pose = null, age = 9, step = null, scale = .95, hands = null } = {}) {
   const sleeve = art.wearColors?.(look)?.shirt || '#8a6a48', beat = abs(sin(t * 7))
   const lift = pose === 'cheer' || pose === 'jump' ? beat * 6 : pose === 'wave' ? beat * 2 : pose === 'shock' ? max(0, sin(min(1, age * 3) * PI)) * 7 : 0
   const sink = pose === 'slump' ? 6 : pose === 'crouch' ? 5 : 0, x = u + (pose === 'block' ? sin(t * 16) * 1.2 : 0), y = v - lift
@@ -71,7 +72,7 @@ function person(art, c, look, u, v, face, t, { pose = null, age = 9, step = null
     art.oval(u, v, 8, 2.6, '#14263455')
     c.save(); c.beginPath(); c.rect(u - 30, v - 60, 60, 60); c.clip()
     art.hero(look, x, y + sink, face, null, scale); c.restore()
-  } else art.hero(look, x, y, face, step, scale)
+  } else art.hero(look, x, y, face, step, scale, hands)
   const top = y + sink - 14 * scale
   if (pose === 'wave') limb(art, x + 6, top, x + 11 + sin(t * 9) * 4, top - 12, sleeve)
   if (pose === 'cheer' || pose === 'jump') for (const s of [-1, 1]) limb(art, x + s * 6, top, x + s * (10 + sin(t * 9) * 3), top - 12, sleeve)
@@ -179,11 +180,32 @@ function walkedOff(act, i, at) {
   if (!o.from || !at[i] || hypot(at[i][0] - o.from[0], at[i][1] - o.from[1]) > 8) o.off = true
   return o.off
 }
-// What trainer i does with the blanket now: hands for art.hero and what is drawn with them, or null.
+// ---- The letter from hand to hand ----
+// An open hand of somebody at (x, y) towards (u, v): the way they face, the hands for art.hero, and where
+// it is from the feet. k: how far it is held out. It stays beside the body, so that the letter is seen from behind too.
+const ASKED = .35, GIVEN = 1.3, KEPT = 2.3, AWAY = .4  // seconds: it leaves one hand, is in the other, goes into the bag
+function open(u, v, x, y, k = 1) {
+  const face = toward(u, v, x, y), side = face % 4 ? face < 4 ? -1 : 1 : u < x ? -1 : 1, hand = within([side * mix(8, 12, k), mix(-6, -13, k)])
+  return { face, hand, hands: face % 4 || side < 0 ? [hand, null] : [null, hand] }
+}
+const reached = age => soft(clamp(age / .3)) * (1 - soft(clamp((age - KEPT) / AWAY)))
+function taking(trip, i, at, step, t) {
+  const act = trip?.ranch?.acts?.letter
+  if (act?.way !== 'mail' || act.seat !== i || step !== null || !at[i]) return null
+  const s = trip.spots.find(q => q.id === 'farm_kid'), age = clock(trip, t) - act.at
+  if (!s || age < 0 || age > KEPT + AWAY || hypot(s.x * TILE + 12 - at[i][0], s.y * TILE + 12 - at[i][1]) > 90) return null
+  return open(s.x * TILE + 12, s.y * TILE + 12, ...at[i], reached(age))
+}
+// What trainer i does with the blanket or the letter now: hands for art.hero and what is drawn with them, or null.
 // at: where the two stand, x: where this one is drawn.
 export function withBlanket(trip, i, at, x, face, step, t) {
   const act = layingNow(trip, t)
-  if (!act) return carrying(trip, i, at, face, step)
+  if (!act) return taking(trip, i, at, step, t) || carrying(trip, i, at, face, step)
+  // A companion who only looks on goes down on one knee too.
+  if (!act.seats[i] && step === null && at[i] && kneeling(clock(trip, t) - act.at)) {
+    const [u, v] = act.spot.map(n => n * TILE + 12)
+    if (hypot(at[i][0] - u, at[i][1] - v) < 90) return { hands: null, face: x < u ? 6 : 2, low: 'crouch' }
+  }
   if (!act.seats[i] || stood[i].off || step !== null) return null
   const side = x < act.spot[0] * TILE + 12 ? -1 : 1, age = clock(trip, t) - act.at, hands = layingHands(age, side)
   return hands && { hands, face: side < 0 ? 6 : 2, low: kneeling(age) ? 'crouch' : null }
@@ -192,7 +214,7 @@ export function withBlanket(trip, i, at, x, face, step, t) {
 // Two who sit with the old dog or look after the ewe have a place on either side of it, so that
 // nobody stands on anybody. on: the id of what is being talked about; at: where everybody stands.
 // Returns [x, y, walking, way to look] while somebody is off their place, else null.
-const PLACES = { farm_dog: 25, farm_ewe: 31, ranch_sheep: 27 }, moved = [0, 1].map(() => ({ k: 0, t: 0, x: 0, y: 0 }))
+const PLACES = { farm_dog: 25, farm_ewe: 31, ranch_sheep: 27, farm_reins: 25 }, moved = [0, 1].map(() => ({ k: 0, t: 0, x: 0, y: 0 }))
 export function beside(trip, on, i, at, z, t) {
   const act = layingNow(trip, t)
   if (act?.seats[i] && !walkedOff(act, i, at)) on = act.id
@@ -516,12 +538,13 @@ export function lights(trip) {
 }
 function kid(art, c, objects, s, u, v, near, t, now, trip, players) {
   const act = trip.ranch.acts.letter, age = act ? now - act.at : 99, hour = trip.ranch.hour, late = isLate(hour)
-  const look = art.dressed(s.trainer, s.outfit), [pose, since] = gesture('kid', t), talks = art.talking && hypot(near[0] - u, near[1] - v) < 60
+  const taker = act?.way === 'mail' && age < KEPT + AWAY && players?.[act.seat]?.pos, gives = taker && age < .8 ? open(...taker, u, v, clamp(age * 5) * clamp((.8 - age) * 5)) : null
+  const look = art.dressed(s.trainer, s.outfit), [pose, since] = gives ? [] : gesture('kid', t), talks = art.talking && hypot(near[0] - u, near[1] - v) < 60
   if (s.rain) objects.push([v + .5, () => parasol(art, u - 2, v + 3, t, '#5a86c4', '#e9f1fb')])
   objects.push([v, () => {
     // Until the letter is on its way the child looks up at the sky, also at night with a lantern.
     const waits = s.state === 'waiting' && !talks, glance = now % 9
-    person(art, c, look, u, v, pose === 'look' || waits && glance < 6 ? 4 : waits ? 6 : age < 4 && act?.way !== 'mail' ? 4 : toward(near[0], near[1], u, v), t, { pose: pose || (waits && glance > 6.5 ? 'jump' : s.kite && !talks && now % 12 < 3 ? 'wave' : null), age: since, scale: .82 })
+    person(art, c, look, u, v, gives ? gives.face : pose === 'look' || waits && glance < 6 ? 4 : waits ? 6 : age < 4 && act?.way !== 'mail' ? 4 : toward(near[0], near[1], u, v), t, { pose: pose || (waits && glance > 6.5 ? 'jump' : s.kite && !talks && now % 12 < 3 ? 'wave' : null), age: since, scale: .82, hands: gives?.hands })
     if (late && s.state !== 'sent') {
       art.rect(u - 6, v - 11, 12, 9, '#7a4d63'); art.rect(u - 5, v - 11, 10, 8, '#c98aa0'); art.rect(u - 5, v - 8, 10, 1, '#f3d5dc')
       art.rect(u + 8, v - 9, 6, 8, INK); art.rect(u + 9, v - 8, 4, 6, '#ffe79a')
@@ -539,9 +562,10 @@ function kid(art, c, objects, s, u, v, near, t, now, trip, players) {
       if (age > 2.6 && up < 1) letter(art, mix(u + 5, x, up), mix(v - 14, y + 9, up))
       else letter(art, x + 5, y + 21)
     }])
-  } else if (act?.way === 'mail' && age < 1.4 && players?.[act.seat]) {
-    const p = players[act.seat].pos, [x, y] = arc([u, v - 12], [p[0], p[1] - 14], soft(clamp(age / 1.1)), 18)
-    objects.push([9000, () => letter(art, x, y)])
+  } else if (taker) {
+    const hers = open(...taker, u, v).hand, mine = open(u, v, ...taker, reached(age)).hand
+    const [x, y] = arc([u + hers[0] * .82, v + hers[1] * .82 - 1], [taker[0] + mine[0], taker[1] + mine[1] - 1], soft(clamp((age - ASKED) / (GIVEN - ASKED))), 14)
+    if (age < KEPT + AWAY * .7) objects.push([9000, () => letter(art, x, y)])
   }
 }
 // It flew all night with the letter: asleep at the door of the cheese cellar, a sailor's button at its foot.
