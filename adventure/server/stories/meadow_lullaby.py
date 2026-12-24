@@ -140,7 +140,7 @@ class MeadowLullaby:
 
     def can_lull(self, i):
         """Whether the button of the lane begins the lullaby for this trainer."""
-        return self.egg_offer(eggs.TABLE['lullaby'], i) == 'on'
+        return self.egg_offer(EGGS[0], i) == 'on'
 
     # ---- Singing again beside the napping Snorlax ----
     def can_sing(self, i):
