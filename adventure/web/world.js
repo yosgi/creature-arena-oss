@@ -15,6 +15,7 @@ import * as actions from './actions.js'
 import { roadworks } from './roadworks.js'
 import * as skills from './skills.js'
 import * as swimmers from './swimmers.js'
+import { rimOf } from './moon_rim.js'
 import * as school from './school.js'
 import * as bay from './bay.js'
 import * as mounts from './mounts.js'
@@ -31,6 +32,7 @@ import {
 import * as detail from './map_detail.js'
 import { windowPanes, workshop, decorations, ferryBoat, gymSign } from './places.js'
 import * as weather from './weather.js'
+import * as wind from './wind.js'
 import * as town from './town.js'
 import { TALL, setMinutes } from './town_art.js'
 import { drawHome } from './rooms/homes.js'
@@ -47,12 +49,15 @@ import { prop } from './world/props.js'
 import { coverOf } from './world/covers.js'
 import { side, chunkStep, bakery, askChunk, prefetch, wakeBakery } from './world/terrain_chunks.js'
 import { show, warm } from './world/region_picture.js'
+import { layersOf, groundShadows } from './world/light_layers.js'
+import { moodAt, blank } from './daylight.js'
 import { splitCamera, halfPlane, clipTo, halves } from './world/camera.js'
 import {
   frames, companions, smooth, escortLook, escortDrawn, trailCompanion
 } from './world/motion.js'
 import { focusPlan, drawFocusFor, throwEffect } from './world/overlays.js'
 import * as labels from './world/labels.js'
+import { begin as beginTop, onTop, paint as paintTop } from './world/on_top.js'
 import { shift } from './world/free_room.js'
 import { begin as coverings } from './world/reveal.js'
 export { fx, index, art, tile, ids, look, landOf } from './world/catalog.js'
@@ -62,6 +67,7 @@ export { companionStep } from './world/motion.js'
 export { focusPlan } from './world/overlays.js'
 
 let stepAt=[0,0]
+const lowSun=blank()
 // State that field.js reads too (change it only through initWorld, requestRegion, enterRegion,
 // resetWorld, setMarker, addEffect). region / map / indoor / width / height / model mirror the
 // current seat's Region (cur). view is the camera drawn last (your own on a single-seat page);
@@ -364,18 +370,18 @@ export function drawView(c,s,me,w,h,t,cam) {
   const fresh=s.players.map((p,i)=>!!placed[i] && placedIn[i]===p.region)
   const pos=s.players.map((p,i)=>fresh[i] ? placed[i] : rides[i]?[rides[i][0]+(rides[i][2]-rides[i][0])*rides[i][4],rides[i][1]+(rides[i][3]-rides[i][1])*rides[i][4]]:p.pos)
   const looks=pos.map((p,i)=>fresh[i] ? eyes[i] : p)
-  let cx=looks[me][0], cy=looks[me][1]+h*.02, cut=null, clip=null
+  let cx=looks[me][0], cy=looks[me][1]+h*.02, cut=null, clip=null, apart=0
   if(cam) {
     if(cam.center) [cx,cy]=cam.center
     else if(cam.split && pos[1-me]) {
       const P=cam.pts||looks, k=splitCamera(P[me],P[1-me],w,h)
-      cx=k.cx; cy=k.cy
+      cx=k.cx; cy=k.cy; apart=k.apart
       if(cam.clip===true) clip=halfPlane(w,h,-k.ux,-k.uy)
     }
     if(Array.isArray(cam.clip)) clip=cam.clip
   } else if(couch?.pts && !indoor){
     const k=splitCamera(couch.pts[me],couch.pts[1-me],w,h)
-    cx=k.cx; cy=k.cy
+    cx=k.cx; cy=k.cy; apart=k.apart
     if(couch.top)cut=k
   }
   if(!indoor)[cx,cy]=bay.camera(s.scene.trip,me,cx,cy,t,!!(cut||clip))
@@ -407,6 +413,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!cam)hostTaken=null
   if(half) { const [u,v]=corner(...other); other={view:{x:u,y:v,w,h},half:parts[1-me].half} }
   labels.begin(me,both?'both':me,view,t,controls(view),half,half?other:null)
+  beginTop(c)
   const pixels=side*tile
   if(cut){
     c.clearRect(0,0,w,h)
@@ -433,7 +440,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       else rect(i*pixels,j*pixels,pixels,pixels,landOf(region))
     }
   if(!indoor) prefetch(R)
-  const objects=[], tour=s.scene.trip?.town, hidden=coverings(view,t), front=hidden.front
+  const objects=[], tour=s.scene.trip?.town, layers=indoor?null:layersOf(R), hidden=coverings(view,t), front=hidden.front
   for(const {x:u,y:v,face,look:trainer,form} of R.gymAudience){
     if(u<x-28||u>x+w+28||v<y-12||v>y+h+36)continue
     objects.push([v,()=>{
@@ -468,14 +475,14 @@ export function drawView(c,s,me,w,h,t,cam) {
     const face=(Math.round(Math.atan2(u-px,py-v)*4/Math.PI)+8)%8
     objects.push([v,()=>{
       hero(npc.look,u,v,face,npc.approach?t*8:null,.95)
-      if(npc.approach) {
+      if(npc.approach) onTop(c,()=>{
         c.save()
         c.fillStyle='#ffe99c'
         c.font='bold 12px system-ui'
         c.textAlign='center'
         c.fillText(tr('挑战！'),u,v-33)
         c.restore()
-      }
+      })
     }])
   }
   const add=(i,j,kind)=>{
@@ -488,7 +495,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       // New tree and rock sprites share this frame's budget; those not reached are skipped (mostly
       // still under the fade).
       const key=kind+'-'+z+'-'+n
-      if(own) detail.drawHouse({art,c,t,region,dark:clamp((Math.abs((s.scene.minutes??720)/60-12)-5)/2,0,1),people:pos.filter((_,k)=>s.players[k].region===region)},kind,u,v)
+      if(own) detail.drawHouse({art,c,t,region,minutes:s.scene.minutes??720,dark:clamp((Math.abs((s.scene.minutes??720)/60-12)-5)/2,0,1),people:pos.filter((_,k)=>s.players[k].region===region)},kind,u,v)
       else if(town.ours(kind)) town.drawBuilding(art,c,kind,u,v,town.clock(s.scene.trip,t),lateHour,ids)
       else if(R.props.has(key) || budget()) c.drawImage(prop(R,kind,n),u-72+(shake?Math.sin(t*48)*3:0),v-128,144,140)
       if(kind==='city_gym'||kind.startsWith('gym_')) { gyms.breathe(art,c,kind,u,v,t); if(!gyms.drawsSpot(kind.slice(4))) gymSign(c,u-48,v-28) } // redone gyms have their own sign
@@ -514,7 +521,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const trip=s.scene.trip
   // In Red Rock Valley's old village it is always evening: the nearer the camera, the more the sky
   // turns to evening and the weaker rain and fog.
-  const dusk=valley.mood(map,trip,[x+w/2,y+h/2],s.scene.minutes)
+  const dusk=valley.mood(map,trip,[x+w/2,y+h/2])
   const env=weather.sense(me,{sky:trip?.sky||'',brief:!!trip?.lakeRain,look:look(region),indoor,minutes:s.scene.minutes,quiet:trip?.fog===2,strength:1-dusk.k,
     near:!!trip?.spots?.some(q=>q.id==='raikou')},t)
   const clockNow=s.scene.minutes??720, lateHour=clockNow<360 || clockNow>=1056
@@ -547,6 +554,14 @@ export function drawView(c,s,me,w,h,t,cam) {
       school.building(art,c,objects,i,j,s.scene.trip,view,t)
     }
     else if(k!=='bay_hut' && Math.abs(i*tile-x-w/2)<w/2+110 && Math.abs(j*tile-y-h/2)<h/2+(TALL[k]||detail.house(k)?210:140)) add(i,j,k)
+  // The low sun: long shadows below everything that stands, and at the feet of everyone (art.js).
+  const sun=moodAt(clockNow,lowSun,{sky:dusk.sky,clear:env.fair,rain:env.wet,look:look(region),indoor})
+  // The light on the water comes before everything that swims, sails or stands above it.
+  const light={own:!!R.room,minutes:s.scene.minutes,rain:env.wet,clear:env.fair,indoor,t,sky:dusk.sky,look:look(region),layers,slot:me,fixed:R.lights,lights:town.lights(R,s.scene.trip,view,t)}
+  fx.lighting.water(c,view,light)
+  if(!indoor) groundShadows(c,R,view,sun)
+  const rim=indoor?0:rimOf(sun) // creatures in the water stand out by the light of the moon
+  art.sunlight(sun.shade,sun.morning?-1:1)
   if (indoor) {
     const home=index.regionIds?.[region], townHouse=drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
     weather.panes(c,windowPanes(region-index.zones.length,index.regionIds?.[region],map.gym||map.hall||townHouse),env)
@@ -558,11 +573,12 @@ export function drawView(c,s,me,w,h,t,cam) {
     north.under(art,c,s.scene.trip,view,t,pos.filter((p,i)=>p&&s.players[i].region===region))
     weather.ground(c,map,look(region),view,env,{low:fx.quality==='low'})
     decorations(art,look(region),t,x,y,w,h,map.fences,env,north.blow(s.scene.trip))
+    wind.draw(c,map.rows,look(region),view,env,t,fx.quality==='low',detail.gustOf(index.regionIds?.[region]))
     fixtures(art,objects,look(region).scenery,view,t)
     if(look(region).things) {
       const hour=(s.scene.minutes??720)/60, play=s.scene.play||[]
       detail.things({art,c,objects,view,t,look:look(region),region,front,id:index.regionIds?.[region],rows:map.rows,rest:s.scene.rest||[],ball:s.scene.beachBall,
-        people:pos.filter((_,i)=>s.players[i].region===region), row:id=>play.find(p=>p.id===id), dark:clamp((Math.abs(hour-12)-5)/2,0,1),
+        people:pos.filter((_,i)=>s.players[i].region===region), row:id=>play.find(p=>p.id===id), minutes:s.scene.minutes??720, dark:clamp((Math.abs(hour-12)-5)/2,0,1),
         wild:(form,u,v,face,anim,scale,phase)=>sprite(ids[form],u,v,face,art.imgs[ids[form]+anim]?anim:'Idle',scale,phase,false,true)})
     }
     // The host page has no field.js: decide from this seat's state whether a door is open (same
@@ -582,7 +598,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const worn=s.players.map(p=>art.dressed(p.look,p.outfit,p.accessories))
   const decks=indoor?[]:mounts.deckCopies(c,index,region,map.rows,s,pos)
   if(!indoor)mounts.drawWater(art,c,index,region,map.rows,view,t,s)
-  if(!indoor)swimmers.draw(art,c,index.swimmers,s.scene.trip?.swim,view,t,ids)
+  if(!indoor)swimmers.draw(art,c,index.swimmers,s.scene.trip?.swim,view,t,ids,rim)
   // Rooms have investigation spots too. While someone speaks, note where people at story spots are
   // drawn, to put the exclamation mark on the speaker at the end (talk.js).
   const talks=(co?.talks||[hooks.talk?.()]).filter(Boolean), cast=talks.length?watchCast(art,talks):null
@@ -607,7 +623,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(m[19] && !down){
       // In the water: a shadow from afar that surfaces when near.
       const near=Math.min(...pos.filter((_,i)=>s.players[i].region===region).map(q=>Math.hypot(q[0]-u,q[1]-v)))
-      objects.push([v,()=>mounts.drawSwimmer(art,c,ids,m,u,v,t,hooked?0:near,s.scene.minutes<360||s.scene.minutes>=1080,dt)])
+      objects.push([v,()=>mounts.drawSwimmer(art,c,ids,m,u,v,t,hooked?0:near,s.scene.minutes<360||s.scene.minutes>=1080,dt,rim)])
       continue
     }
     objects.push([v,()=>{
@@ -733,7 +749,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       }else if(chair) detail.seated(art,c,chair,(u,v,face)=>hero((['jump','stomp'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
       else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
-      if (tag) {
+      if (tag) onTop(c,()=>{
         c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'
         c.textAlign='center'
         c.strokeStyle='#132d37'
@@ -747,7 +763,8 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.strokeText(label,x,y)
         c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
         c.fillText(label,x,y)
-      } else if (i!==me && !s.solo) {
+      })
+      else if (i!==me && !s.solo) onTop(c,()=>{
         c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'
         c.textAlign='center'
         c.strokeStyle='#132d37'
@@ -756,12 +773,12 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.strokeText(label,a,b-28-up)
         c.fillStyle='#c3fff2'
         c.fillText(label,a,b-28-up)
-      }
+      })
     }])
   })
   if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)
   const together=indoor && !!cam?.split && !!pos[1-me]
-  life.residents(art,objects,s.scene.people,together?[pos[me],pos[1-me]]:[pos[me]],t,indoor?0:env.wet,name=>talkHop(o=>o.who===name))
+  life.residents(art,objects,s.scene.people,together?[pos[me],pos[1-me]]:[pos[me]],t,indoor?0:env.wet,name=>talkHop(o=>o.who===name),c)
   const keeper=indoor && s.scene.keeper
   if(keeper)life.keeper(art,objects,keeper,together?[pos[me],pos[1-me]]:[pos[me]],t)
   if(!indoor)bond.mealMat(art,objects,s)
@@ -781,23 +798,27 @@ export function drawView(c,s,me,w,h,t,cam) {
   for (const f of effects) if((f.z==null || f.z===region) && !s.players[f.seat]?.apart) throwEffect(c,f,t)
   // With several cameras draw only this region's particles.
   fx.draw(c,view,cam?region:undefined)
-  // fx.lighting draws dusk, night and warm light (windows, lamps, lighthouse, the players'
-  // lanterns); life.light only the lighthouse beam and fireflies.
-  const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:46,color:'#fff8a3'}))
-  fx.lighting(c,view,{minutes:s.scene.minutes,rain:env.wet,indoor,t,sky:dusk.sky,
-    lights:[...R.lights,...lamps,...north.lights(s.scene.trip),...bay.lights(bayNow),...egg.lights(s),...town.lights(R,s.scene.trip,view,t),...(indoor?[]:mounts.lights(s,region,pos,t))]})
+  // fx.lighting draws the light of the hour and of windows, lamps and the players' lanterns;
+  // life.light only the lighthouse and fireflies.
+  const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:52,color:'#ffcf94',hand:true}))
+  art.sunlight(0)
+  fx.lighting(c,view,{...light,lights:[...lamps,...north.lights(s.scene.trip),...bay.lights(bayNow),...egg.lights(s),...light.lights,...(indoor?[]:mounts.lights(s,region,pos,t))]})
   if(map.village)valley.glows(art,c,s.scene.trip,map,view,dusk.k,t)
-  life.light(art,c,s.scene,region,map,view,[],t,{tint:false,calm:env.snow?0:1-env.wet})
+  life.light(c,art.rnd,region,map,view,s.scene.minutes??720,t,env.snow?0:1-env.wet)
   life.details(art,c,s.scene,region,pos.map((q,i)=>s.players[i].ride?[q[0],q[1]-mounts.lift(s.players[i],i)-6]:q),t)
   school.overlay(art,c,s,me,view,pos,t,indoor,i=>fresh[i] && s.players[i].region===region && companions.get('f'+i)?.pos)
   if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{slot:me,strength:1-dusk.k})
-  weather.air(c,map,look(region),view,env,{low:fx.quality==='low'})
+  weather.air(c,map,look(region),view,env,{low:fx.quality==='low',apart})
   if(bayNow)bay.overlay(art,c,bayNow,view,pos.map((p,i)=>s.players[i].region===region ? p : null),me,t)
   if(s.scene.trip?.lampNorth)bay.northLight(art,c,map.buildings,s.scene.minutes,t)
   bay.bars(art,bayNow,view,me)
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
   town.above(art,c,R,s,s.scene.trip,view,pos,t)
   north.overlay(art,c,s.scene.trip,view,pos[me],t,ids)
+  // Action targets come after the night tint, to be just as clear at night; then the names and signs,
+  // over everything that stands in the picture (world/on_top.js), and then what is said.
+  drawFocus(c,s,me,pos,t,R,co,target)
+  paintTop(c)
   if(cast)speakerMarks(art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.formNames||map.forms,
     escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos,
     // A player's mark floats above their name (1P / 2P).
@@ -809,8 +830,6 @@ export function drawView(c,s,me,w,h,t,cam) {
     heads:talk.names.map((named,i)=>(named?41:34)+talk.lift[i])})
   // For a few seconds after entering, the shop's helper greets.
   if(keeper && !s.scene.conversation && t-(together ? Math.max(...[0,1].map(i=>arrivals.get(i) ?? 0)) : arrivals.get(me) ?? arrivalAt)<4)gyms.bubble(c,keeper[3]*24+12,keeper[4]*24-22,keeper[5],view)
-  // Action targets come after the night tint, to be just as clear at night.
-  drawFocus(c,s,me,pos,t,R,co,target)
   // The reflection in the well and Ninetales' memory cover everything.
   if(map.village)valley.overlay(art,c,s.scene.trip,map,view,t,ids)
   for(const o of said)actions.drawOverhead(c,o.text,o.x,o.y,o.color,big?12:9,o.second)

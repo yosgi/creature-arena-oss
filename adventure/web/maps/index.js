@@ -4,19 +4,22 @@
 //   props     { kind: [width, height, origin x, origin y, (p, v) => paint] }, p is a Pix (pix.js)
 //   houses    { kind: { paint: as in props, lamps, plate: [height of
 //               the name over the doorstep, 'red' | 'blue' | 'green' | 'slate'] or null when the
-//               name is painted on, live } }; the kind is given in zones.ROOM_TABLE
+//               name is painted on, live, lens: [dx, dy] of a lighthouse, whose light turns at
+//               night } }; the kind is given in zones.ROOM_TABLE
 //   live      { kind: (environment, x, ground y, state, variant) => draw what moves on the prop }
 //   free      { kind: [left, top, right, bottom] }: around the ground point, the part of a thing that
 //               no label or bubble may cover while it is in use, such as the dial of a scale
 //               (without an entry: all of a thing up to 76 x 92)
 //   front     { kind: [other prop, how much later it is drawn] }: covers someone sitting in it
 //   flat      [kinds]: lie on the ground, people always walk on top
-//   lamps     { kind: [dx, dy, radius, colour] or a list of these }: light at night
+//   lamps     { kind: [dx, dy, radius, colour] or a list of these }: light at night. Each is
+//               lit at its own minute of the evening; `dark` in live follows the first of them
 //   ground    { name: (rect, x, y, cell) => draw }: decals, see GROUND in map_detail.js
 //   overRoad  [names]: decals that also cover roads
 //   critters  makers => [creatures that live here], see the makers in map_detail.js
 //   eggs      { 'egg.prop': ({ art, c, t }, x, ground y, state) => draw a thing of an easter egg }
 //   eggPictures { 'egg.take': ({ art, c, t }, w, h) => draw the background of its journal picture }
+//   gust      (x, y, seconds) => 0-1: how hard it blows there, where the look has wind (wind.js)
 //   scene     (environment) => draw anything else, every frame
 import evergreenWood from './evergreen_wood.js'
 import fogWoods from './fog_woods.js'

@@ -66,26 +66,25 @@ export function closeness(map, [x, y]) {
   const dx = Math.max((a + 1) * T - x, 0, x - c * T), dy = Math.max((b + 1) * T - y, 0, y - d * T)
   return ease(clamp(1 - Math.hypot(dx, dy) / (6 * T)))
 }
-const real = minutes => {
-  const hour = (minutes ?? 720) / 60
-  return [Math.max(0, 1 - Math.min(Math.abs(hour - 6), Math.abs(hour - 18)) / 2), clamp((Math.abs(hour - 12) - 5) / 2)]
-}
-// The sky for this camera, {k, sky}: k is the share of the village's evening, and weather (rain,
-// fog) fades by 1-k.
-export function mood(map, trip, centre, minutes) {
+// The sky for this camera, {k, sky}: k is the share of the village's evening (daylight.js mixes it
+// with the hour), and weather (rain, fog) fades by 1-k.
+export function mood(map, trip, centre) {
   const v = map.village && trip?.valley
   if (!v || !STANDING.has(v.phase)) return { k: 0, sky: null }
-  const k = closeness(map, centre), day = real(minutes)
+  const k = closeness(map, centre)
+  let own = 1
   let dusk = ['choice', 'farewell'].includes(v.phase) ? [.8, .42] : [1, .24]
   if (v.phase === 'fading') {
     // Evening, then the lamps go out one by one and only Ninetales' fire is left, then light at the
     // pass, then morning.
-    const e = elapsed(now), night = [0, .98], pink = [1, .2], morning = real(396)
+    const e = elapsed(now), night = [0, .98], pink = [1, .2]
     dusk = [.8, .42]
     const stage = (from, to, a, b) => e > from ? a.map((q, n) => mix(q, b[n], ease(clamp((e - from) / (to - from))))) : null
-    dusk = stage(22.5, FADE_END, pink, morning) || stage(16, 22.5, night, pink) || stage(4, 13.5, dusk, night) || dusk
+    dusk = (e > 22.5 ? pink : null) || stage(16, 22.5, night, pink) || stage(4, 13.5, dusk, night) || dusk
+    // At the end the real hour takes over.
+    own = 1 - ease(clamp((e - 22.5) / (FADE_END - 22.5)))
   }
-  return { k, sky: { twilight: mix(day[0], dusk[0], k), night: mix(day[1], dusk[1], k) } }
+  return { k, sky: { k: k * own, twilight: dusk[0], night: dusk[1] } }
 }
 // During the vanishing the camera moves by itself: to the far end of the village, along with the
 // vanishing houses to the entrance, to Granny Fei, then with Ninetales to the grave, and back to

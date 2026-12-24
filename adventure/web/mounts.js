@@ -4,6 +4,7 @@
 // draw; all animation uses the local clock.
 import { tr } from './i18n.js'
 import * as steeds from './steeds.js'
+import { tinted, drawRim, DEEP } from './moon_rim.js'
 const TILE=24
 const SCALE=1.5            // mounts are drawn at 1.5x: Scale3x first, then halved, which keeps pixel edges clean
 const UP=3
@@ -711,18 +712,6 @@ function drawFind(art,c,look,x,y,afloat,t) {
 }
 
 // ---- Creatures in the water ----
-const shades=new Map()
-function shadeSheet(art,key) {
-  let im=shades.get(key)
-  if(im) return im
-  const src=art.imgs[key]
-  if(!src?.bounds) return null
-  im=document.createElement('canvas'); im.width=src.width; im.height=src.height
-  const g=im.getContext('2d')
-  g.drawImage(src,0,0); g.globalCompositeOperation='source-in'; g.fillStyle='#0d3350'; g.fillRect(0,0,im.width,im.height)
-  shades.set(key,im)
-  return im
-}
 const known=new Map()     // id -> how clearly it is seen, so it surfaces gradually
 export const GLOW={chinchou:'#ffe98a88',lanturn:'#ffe98a88',staryu:'#ff9c9c55',starmie:'#c59cff55',tentacool:'#8fd8ff33'}
 export function reveal(id,d,dt) {
@@ -733,9 +722,10 @@ export function reveal(id,d,dt) {
   return now
 }
 // A shadow under water from afar; it surfaces when you come close. True means it was drawn here.
-export function drawSwimmer(art,c,ids,row,u,v,t,near,night,dt) {
+// rim: how strong the moon draws its edge (moon_rim.js).
+export function drawSwimmer(art,c,ids,row,u,v,t,near,night,dt,rim=0) {
   const [id,key,,,face,walk,,,,,,,,size,shiny,,emote]=row
-  const k=reveal(id,near,dt), name=ids[key]+(walk?'Walk':'Idle'), im=shadeSheet(art,name)
+  const k=reveal(id,near,dt), name=ids[key]+(walk?'Walk':'Idle'), im=tinted(art,name,DEEP)
   const bob=Math.sin(t*2.3+id)*1.2, up=.8*(size||1)
   const meta=art.sheets[name]
   if(!im||!meta) { art.oval(u,v,11,4,'#0d335077'); return k }
@@ -756,7 +746,9 @@ export function drawSwimmer(art,c,ids,row,u,v,t,near,night,dt) {
     const depth=(1-k)*bounds.height*.8*up, line=v+2, base=v+5+bob+depth, src=shiny?null:art.imgs[name]
     const draw=alpha=>{ c.globalAlpha*=alpha; if(src) c.drawImage(src,f*w,r*h,w,h,Math.round(u-bounds.mid*up),Math.round(base-bounds.bottom*up),Math.round(w*up),Math.round(h*up)); else art.sprite(ids[key],u,base,face,walk?'Walk':'Idle',up,t+id*.42,true) }
     c.save(); c.globalAlpha=k; c.beginPath(); c.rect(u-60,line,120,40); c.clip(); draw(.35); c.restore()
-    c.save(); c.globalAlpha=k; c.beginPath(); c.rect(u-60,v-110,120,line-v+110); c.clip(); draw(1); c.restore()
+    c.save(); c.globalAlpha=k; c.beginPath(); c.rect(u-60,v-110,120,line-v+110); c.clip()
+    drawRim(art,c,name,rim,f*w,r*h,w,h,Math.round(u-bounds.mid*up),Math.round(base-bounds.bottom*up),Math.round(w*up),Math.round(h*up))
+    draw(1); c.restore()
     c.save(); c.globalAlpha=k*.8; c.strokeStyle='#effcff'; c.lineWidth=1; c.beginPath(); c.ellipse(u,line+1,Math.max(8,bounds.width*.42*up)+Math.sin(t*2.4+id),3.4,0,.1,3.04); c.stroke(); c.restore()
   }
   if(emote===5&&k>.6) notes(c,u+8,v-22,(t+id)%2)

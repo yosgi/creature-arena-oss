@@ -17,7 +17,7 @@
 // (github.com/aleksandrbazhin/TilePipe, MIT). No code or images were copied.
 import { zonePalette, parseHex, ACCENTS } from './palette.js'
 import { hash3, rng, noise, BAYER4, bayer } from './grain.js'
-import { edges, bankFacing, walled, FULL_FIELD } from './shores.js'
+import { edges, bankFacing, walled, stoneAt, straightOf, FULL_FIELD } from './shores.js'
 export * from './grain.js'
 export * from './water_fx.js'
 
@@ -276,12 +276,12 @@ export function baseTile(material, variant, seed, opts = {}) {
 
 // ---- Model of an outdoor region: layers, blob indices, ramps, base tiles ----
 export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
-  const H = rows.length, W = rows[0].length
+  const H = rows.length, W = rows[0].length, straight = straightOf(look)
   const pal = zonePalette(look)
   const kindAt = (x, y) => rows[Math.max(0, Math.min(H - 1, y))][Math.max(0, Math.min(W - 1, x))]
   // Chebyshev distance to the nearest water tile (up to 3), for beaches.
   const wd = new Uint8Array(W * H).fill(9)
-  if (!pal.lava) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (isWater(rows[y][x]) && !walled(look.straight, x, y)) {
+  if (!pal.lava) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (isWater(rows[y][x]) && !walled(straight, x, y)) {
     for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
       const u = x + i, v = y + j
       if (u >= 0 && v >= 0 && u < W && v < H) wd[v * W + u] = Math.min(wd[v * W + u], Math.max(Math.abs(i), Math.abs(j)))
@@ -381,8 +381,8 @@ export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
   const flowerRate = look.detail === 'daisies' ? .2 : look.soil ? 0 : .15
   // Ramp between shallow and deep water.
   const deepMid = R.shallow.map((c, i) => c.map((v, n) => (v + R.deep[i][n]) >> 1))
-  const fields = edges({ W, H, L, rows, member, seed, beach: pal.beach, straight: look.straight, paved: pal.path === 'cobble', crust: pal.lava })
-  return { rows, W, H, look, seed, pal, member, blob, shape, fields, water: fields[L.WATER], tiles, variants, layerMat, kindAt, deepMid, bridgeAcross, near, flowers, flowerRate }
+  const fields = edges({ W, H, L, rows, member, seed, beach: pal.beach, straight, paved: pal.path === 'cobble', crust: pal.lava })
+  return { rows, W, H, look, straight, seed, pal, member, blob, shape, fields, water: fields[L.WATER], tiles, variants, layerMat, kindAt, deepMid, bridgeAcross, near, flowers, flowerRate }
 }
 
 // ---- Compose a chunk (cw x ch tiles from tile (cx0, cy0)) into RGBA pixels ----
@@ -463,7 +463,7 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
   const cellShapes = new Array(LAYERS).fill(null)
   for (let j = cy0; j < cy0 + ch; j++) for (let i = cx0; i < cx0 + cw; i++) {
     const c = Math.min(H - 1, j) * W + Math.min(W - 1, i), variant = variants[c]
-    const wall = walled(look.straight, i, j)
+    const wall = walled(model.straight, i, j)
     // The layers of this tile from the top down to the first that covers it all.
     const ci = Math.min(W - 1, i), cj = Math.min(H - 1, j), stack = []
     let full = false
@@ -510,7 +510,7 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
       } else if (top === L.SHORE) {
         const wet = cellShapes[L.WATER], w = wet ? wet[k] : -99
         if (w > -12) {
-          if (wall && w > -5) {
+          if (wall && w > -5 && stoneAt(model.straight, x, y)) {
             // A rim of cut stone: a lit edge, joints every 12 px, dark at the water.
             ramp = model.pal.ramps.cobble
             code = d < 1 ? 4 : w > -1 ? 1 : (x + y) % 12 ? 3 : 2

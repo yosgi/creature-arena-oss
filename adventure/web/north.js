@@ -3,6 +3,7 @@
 // coordinates match north_map.py. world.js calls ground / under / house / overlay, life.js calls
 // landmarks, and places.js uses blow to slant the snow.
 import { tr } from './i18n.js'
+import { onTop } from './world/on_top.js'
 const TILE = 24, DEPTH = 5, WIDTH = 64 * TILE
 const DECK = 780, DECK_TOP = 9 * TILE, DECK_BOTTOM = 14 * TILE
 const PEN = [11, 15, 18, 20]
@@ -487,7 +488,7 @@ function family(art, c, objects, north, me, t, ids, calls) {
       // across.
       const up = shout && step === 'gather'
       person(art, c, 'mubo', u, v, up ? 4 : near(u, v) ? look(u, v) : 0, { t, rub: !up && !done, lean: up ? 0 : .05, lift: up ? 1 : 0, bare: north.gone })
-      if (calls.has('north_mubo')) call(art, u, v, t)
+      if (calls.has('north_mubo')) onTop(c, () => call(art, u, v, t))
     }])
   }
   {
@@ -545,7 +546,7 @@ function hauler(art, c, objects, north, t, ids, calls) {
     machamp(art, c, ids, u, v, step === 'gather' || step === 'beam' || step === 'rope' ? 4 : 0, pose, t)
     if (pose === 'flail') for (let n = 0; n < 3; n++) { const k = (t * 1.6 + n / 3) % 1; art.oval(u - 14 + n * 14, v - 40 - k * 9, 1.6, 2.4, '#bfe8fa') }
     if (step === 'done') { art.rect(u - 26, v - 16, 13, 3, WOOD); art.rect(u - 26, v - 28, 3, 28, INK); art.rect(u - 25, v - 28, 1, 28, '#c69163'); art.rect(u - 15, v - 15, 2, 15, INK) }
-    if (calls.has('bridge')) call(art, u, v - 6, t)
+    if (calls.has('bridge')) onTop(c, () => call(art, u, v - 6, t))
   }])
   // Borrowed things pile up beside the bridge.
   if (['gather', 'rope', 'bird'].includes(step)) {
@@ -577,7 +578,7 @@ function skarmory(art, c, objects, north, t, ids, calls) {
       hang(art, DECK + 31, DECK_BOTTOM - 8, u + 8, v - 14 + flap, 10, 2.4)
       art.oval(u, v + 1, 16, 5, '#3b516055')
       mon(art, ids, 'skarmory', u, v - Math.max(0, flap) * 2, 0, 46, t)
-      if (calls.has('north_bird')) call(art, u, v - 12, t)
+      if (calls.has('north_bird')) onTop(c, () => call(art, u, v - 12, t))
     }])
   } else if (nested && step !== 'walk') {
     const k = t % 9, away = k < 5 ? 0 : Math.sin((k - 5) / 4 * Math.PI)
@@ -631,7 +632,7 @@ function fold(art, c, objects, north, t, ids, calls, me) {
     objects.push([v, () => wool(u, v, close ? 0 : Math.cos(k) > 0 ? 6 : 2, walk, n, baa)])
   }
   const [u, v] = at(20, 20)
-  if (north.step !== 'soup') objects.push([v, () => { person(art, c, 'qiu', u, v, Math.hypot(u - me[0], v - me[1]) < 70 ? (Math.round(Math.atan2(u - me[0], me[1] - v) * 4 / Math.PI) + 8) % 8 : has ? 0 : 6, { t, lift: !has && t % 3 < .8 ? Math.abs(Math.sin(t * 8)) * 2 : 0 }); if (calls.has('north_rope')) call(art, u, v, t) }])
+  if (north.step !== 'soup') objects.push([v, () => { person(art, c, 'qiu', u, v, Math.hypot(u - me[0], v - me[1]) < 70 ? (Math.round(Math.atan2(u - me[0], me[1] - v) * 4 / Math.PI) + 8) % 8 : has ? 0 : 6, { t, lift: !has && t % 3 < .8 ? Math.abs(Math.sin(t * 8)) * 2 : 0 }); if (calls.has('north_rope')) onTop(c, () => call(art, u, v, t)) }])
 }
 const TRAIL = [[46, 20], [49, 24], [45, 27], [49, 29], [51, 33]]
 function prints(art, a, b, k = 1) {
@@ -666,7 +667,7 @@ function smith(art, c, objects, north, t, ids, calls, me) {
   const n = north.trail, home = n === 7
   if (north.step !== 'soup') {
     const [u, v] = at(55, 18)
-    objects.push([v, () => { person(art, c, 'tie', u, v, Math.hypot(u - me[0], v - me[1]) < 70 ? (Math.round(Math.atan2(u - me[0], me[1] - v) * 4 / Math.PI) + 8) % 8 : 0, { t, hammer: home }); if (calls.has('stone')) call(art, u, v, t) }])
+    objects.push([v, () => { person(art, c, 'tie', u, v, Math.hypot(u - me[0], v - me[1]) < 70 ? (Math.round(Math.atan2(u - me[0], me[1] - v) * 4 / Math.PI) + 8) % 8 : 0, { t, hammer: home }); if (calls.has('stone')) onTop(c, () => call(art, u, v, t)) }])
   }
   if (!home) {
     prints(art, [51, 18], TRAIL[0])
@@ -715,7 +716,7 @@ function smith(art, c, objects, north, t, ids, calls, me) {
 function tea(art, c, objects, north, t, ids, calls, me) {
   const has = north.mats.includes('timber'), [u, v] = at(28, 31)
   const face = (x, y) => (Math.round(Math.atan2(x - me[0], me[1] - y) * 4 / Math.PI) + 8) % 8
-  if (north.step !== 'soup') objects.push([v, () => { person(art, c, 'nuan', u, v, Math.hypot(u - me[0], v - me[1]) < 70 ? face(u, v) : 0, { t, ladle: true, lean: Math.sin(t * 1.4) * .03 }); if (calls.has('timber')) call(art, u, v, t) }])
+  if (north.step !== 'soup') objects.push([v, () => { person(art, c, 'nuan', u, v, Math.hypot(u - me[0], v - me[1]) < 70 ? face(u, v) : 0, { t, ladle: true, lean: Math.sin(t * 1.4) * .03 }); if (calls.has('timber')) onTop(c, () => call(art, u, v, t)) }])
   const puff = (x, y, n, tilt = 0, squash = 1, spin = null) => {
     c.save(); c.translate(x, y); if (tilt) c.rotate(tilt); c.scale(2 - squash, squash)
     mon(art, ids, 'hoppip', 0, 0, spin === null ? 0 : Math.floor(spin) % 8, 25, t + n); c.restore()
@@ -783,7 +784,7 @@ function supper(art, c, objects, north, t, ids, calls) {
       for (let k = 0; k < 2; k++) { const p = (t * .5 + n * .3 + k / 2) % 1; art.oval(a + Math.sin(p * 6 + n) * 2, y - 13 - p * 13, 2 + p * 2, 2, p > .6 ? '#ffffff22' : '#ffffff55') }
     }
   }])
-  objects.push([35.4 * TILE, () => { machamp(art, c, ids, 22.4 * TILE, 35.4 * TILE, 6, 'idle', t); if (calls.has('north_soup')) call(art, 22.4 * TILE, 35.4 * TILE - 6, t) }])
+  objects.push([35.4 * TILE, () => { machamp(art, c, ids, 22.4 * TILE, 35.4 * TILE, 6, 'idle', t); if (calls.has('north_soup')) onTop(c, () => call(art, 22.4 * TILE, 35.4 * TILE - 6, t)) }])
   for (let n = 0; n < 3; n++) { const a = t * .9 + n * 2.1; objects.push([36.5 * TILE, () => mon(art, ids, 'hoppip', 26 * TILE + Math.cos(a) * 66, 32.2 * TILE + Math.sin(a) * 9, Math.floor(t * 3 + n) % 8, 21, t + n)]) }
   objects.push([y + 1, () => { for (const x of [x0 - 12, x1 + 8]) art.glow(x, y - 40, 46, '#ffb85a55') }])
 }
