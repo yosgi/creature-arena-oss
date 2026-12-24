@@ -80,6 +80,15 @@ class Together(Base):
         self.assertEqual([], self.row('tide_float')['boats'])
         self.assertRegex(f.notices[0][1], '先到|慢了|没输')
 
+    def test_every_outcome_of_the_race_is_told(self):
+        for mine, theirs, words in ((9, 11, '先到'), (11, 9, '慢了'), (10, 10.1, '没输'), (10.1, 10, '没输')):
+            f = self.f
+            self.go('tide_float', 1)
+            f.notice(0, '')
+            f.toys['tide_float'] = [dict(who=0, at=f.now, time=mine), dict(who=1, at=f.now, time=theirs)]
+            self.wait(12)
+            self.assertIn(words, f.notices[0][1], (mine, theirs))
+
     def test_a_boat_without_a_rival_simply_arrives(self):
         f = self.f
         f.players[1]['region'] = 0

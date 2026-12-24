@@ -67,7 +67,9 @@ def sail(f):
                 continue
             if other and abs(other['at']+other['time']-q['at']-q['time']) < TIE:
                 other['beaten'] = 'tie'
-                f.share(i, '两只一起冲下去的！谁也没输。')
+                for n in (i, other['who']):
+                    if f.players[n]['region'] == SPOTS[key]['z']:
+                        f.notice(n, '两只一起冲下去的！谁也没输。')
             elif other:
                 other['beaten'] = 'lost'
                 f.notice(i, '你的纸船先到海里！')
