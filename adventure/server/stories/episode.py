@@ -75,6 +75,7 @@ class Episode:
     act: Hook = None  # (field, i, action, value) -> True when the story used up this input
     holds: Hook = None  # (field, i) -> True while the trainer can neither act nor walk
     seated: Hook = None  # (field, i) -> True while the trainer can act but not walk
+    engaged: Hook = None  # (field, i) -> True while nobody should stand in front of this trainer
     busy: Hook = None  # (field, i) -> True while nothing else may start with this trainer
     # (field) -> the regions, in a tuple, where people are watching a scene, from its first to its last
     # moment and the gaps between its parts included; else something false. What can wait, such as

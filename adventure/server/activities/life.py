@@ -2,7 +2,7 @@
 from math import dist, atan2, pi
 from random import Random, SystemRandom
 
-from activities import fishing
+from activities import elbow_room, fishing
 from activities import shop
 from activities.items import ITEMS
 from creatures.field_data import FORMS, partner_rarity
@@ -155,17 +155,21 @@ PATIENCE = 6  # seconds somebody waits when there is no way round
 AHEAD = 58  # pixels they look ahead
 
 
-def give_way(f, person):
+def give_way(f, person, kept=frozenset()):
     """Residents walk round the trainers who stand still, and not between the two; nor does that lead
-    them through a creature that stays where it is. True while one waits."""
+    them through a creature that stays where it is. kept: more cells to stay out of (elbow_room.py).
+    True while one waits."""
     from field.spacing import beasts
     if not person.waypoints or person.z >= OUTDOORS:
         return False
     still = [cell(p['pos']) for p in f.players if p['region'] == person.z and not p['moving'] and not p.get('ride')]
-    if not still or any(p['region'] == person.z and not p.get('ride') and dist(p['pos'], person.pos) < TILE
-                        for p in f.players):
-        return False  # nobody stops right on top of a trainer
-    taken = set(still)
+    if not still and not kept:
+        return False
+    # Nobody stops right on top of a trainer, but from there they still walk round a busy one.
+    near = any(p['region'] == person.z and not p.get('ride') and dist(p['pos'], person.pos) < TILE for p in f.players)
+    if near and not kept:
+        return False
+    taken = set(still) | kept
     if len(still) == 2 and max(abs(still[0][k]-still[1][k]) for k in (0, 1)) <= 2:
         taken.add(tuple((still[0][k]+still[1][k])//2 for k in (0, 1)))
     taken |= beasts(person.z)
@@ -186,7 +190,9 @@ def give_way(f, person):
     if around:
         person.waypoints = around
         return False
-    if cell(goal) in still:
+    if near and (cell(goal) not in kept or cell(person.pos) in kept):
+        return False
+    if cell(goal) in still or cell(goal) in kept:
         return True  # a trainer has their place just now
     if getattr(person, 'waits', None) is None:
         person.waits = f.now
@@ -621,10 +627,15 @@ class Life:
         # Asking for directions holds a resident in place while the player walks up.
         held = {panel['n'] for panel in self.talk if panel and not panel['counter']}
         held.update(w[1][1] for w in f.walk_to if w and w[1][0] == 'talk')
+        kept = elbow_room.kept(f)
+        talking = held | {panel['n'] for panel in self.talk if panel}
         for person in self.residents:
             if any(post(f, person) for post in registry.hooks('posts')):
                 continue
-            waits = person.n in held or give_way(f, person)
+            cells = kept.get(person.z, frozenset())
+            if person.n not in talking:
+                elbow_room.make_room(f, person, cells)
+            waits = person.n in held or give_way(f, person, cells)
             if person.n >= len(PEOPLE):
                 person.step(f, dt, waits)
             else:
