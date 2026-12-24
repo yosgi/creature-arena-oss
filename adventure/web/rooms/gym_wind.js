@@ -82,7 +82,7 @@ export const wind = {
     objects.push([2, () => { for (let i = 0; i < 20; i++) { const u = 34 + i * 28; if (Math.abs(u - 300) > 78 && seen(view, u, 24, 20)) swung(c, CHIMES[i % 4], lean(i), u, 15 + i % 3 * 2) } }])
     objects.push([77.5, () => { for (const [i, u, q] of [[0, 262, 6], [1, 300, 9], [2, 338, 6]]) swung(c, BELLS[q], Math.sin(t * (1.4 + sway * 9) + i) * (.05 + sway * .5), u, 18) }])
     each(rows, 'v', (x, y) => {
-      const u = mid(x), v = mid(y), a = turnTo('vane' + R.z, { right: 0, down: 1, left: 2, up: 3 }[g.wind] * QUARTER, t)
+      const u = mid(x), v = mid(y), a = turnTo('vane' + R.z, ({ right: 0, down: 1, left: 2, up: 3 }[g.wind] || 0) * QUARTER, t)
       objects.push([v + 8, () => { put(c, POST, u, v + 9); turned(c, ROOSTER, a + Math.sin(t * 2.3) * .05, u, v - 28) }])
     })
     for (const [u, v, n] of CORNERS) if (seen(view, u, v)) objects.push([v, () => { r(u, v - 30, 2, 30, '#7a4a34'); r(u, v - 30, 1, 30, '#c98f56'); turned(c, PINS[n], turn * 3 + n + u, u + 1, v - 31) }])
