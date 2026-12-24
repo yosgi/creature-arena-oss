@@ -143,6 +143,23 @@ class Windows(unittest.TestCase):
         self.assertGreaterEqual(got, 38)
 
 
+    def test_a_small_room_moves_aside_as_a_whole(self):
+        """It has no halves to turn, so the menu of one used to lie over the friend."""
+        got = node(ARRANGE+"""
+          const room=()=>[-90,-20], res=[]; let jump=0
+          const go=(P,windows,frames=90)=>{ let o,old; for(let n=0;n<frames;n++){ t+=1/60; const parts=C.halves(P,w,h,room)
+            o=S.arrange({t,w,h,parts,corner:room,people:P.map(at=>({at})),windows,right:1,can:false})
+            if(old) jump=Math.max(jump,Math.abs(o.at[0][0]-old.at[0][0])); old=o }
+            o.bodies=P.map((p,i)=>S.bodyAt([p[0]-o.at[i][0],p[1]-o.at[i][1]])); return o }
+          for(const seat of [0,1]) for(const x of [30,90,150,210,270]) { const P=[[150,150],[150,150]]; P[1-seat]=[x,120]
+            const window={seat,rect:seat?[244,10,476,260]:[4,10,236,260]}, before=go(P,[]), o=go(P,[window]), after=go(P,[])
+            res.push(o.half===null&&!S.overlap(o.bodies[1-seat],window.rect)&&o.bodies[1-seat][0]>=0&&o.bodies[1-seat][2]<=w&&before.at[0][0]===-90&&after.at[0][0]===-90) }
+          const both=go([[150,150],[90,150]],[{seat:0,rect:[4,10,236,260]},{seat:1,rect:[244,10,476,260]}]), wide=go([[150,150],[90,150]],[{seat:0,rect:[4,10,470,260]}])
+          out([res,both.at[0][0],wide.at[0][0],jump])""")
+        self.assertEqual([True]*10, got[0])
+        self.assertEqual([-90, -90], got[1:3])
+        self.assertLess(got[3], 15)
+
     def test_the_line_does_not_swing_round_when_they_pass_level(self):
         """The turn has one direction from its start. right: 1, so the first trainer goes from the right to the left."""
         got = node(ARRANGE+"""

@@ -156,11 +156,14 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
     return [near ? clamp((l + r) / 2 - (near[0] - x) / 2, l + SIDE, r - SIDE) : (l + r) / 2,
       Math.max(up + GAP, Math.min(Math.max(h * .55, up + higher + GAP), top - BODY.down - GAP - lower))]
   }
+  // A small room stays one whole picture: all of it moves aside for the window of one of them.
+  const [dx] = glide('room', t, [can || !windows.length ? 0 : aside(windows, i => body(out, i), w), 0])
+  if (dx) out = out.map(([x, y]) => [Math.round((x - dx) * 2) / 2, y])
   const same = Math.hypot(out[0][0] - out[1][0], out[0][1] - out[1][1]) < .01
   // The line leaves the company alone too; it glides there when a talk begins, always between the trainers.
   const boxAt = (ats, main) => seats.map(i => moved(group(i, main[i]), [-ats[i][0], -ats[i][1]])), plain = (ats, u) => lineOffset(seats.map(i => body(ats, i)), ...u, w, h)
-  const aside = company && two ? lineOffset(boxAt(stand, level), ...turn, w, h).off - plain(stand, turn).off : 0
-  const [bend] = glide('line', t, [aside, 0])
+  const besides = company && two ? lineOffset(boxAt(stand, level), ...turn, w, h).off - plain(stand, turn).off : 0
+  const [bend] = glide('line', t, [besides, 0])
   let off = 0
   if (!same && bodies) {
     const own = plain(out, [ux, uy])
@@ -169,6 +172,16 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   }
   return { at: out, u: [ux, uy], off, shown: seamShown([{ at: out[0], half: !same }, { at: out[1] }]),
     half: same ? null : [halfPlane(w, h, -ux, -uy, -off), halfPlane(w, h, ux, uy, off)] }
+}
+// How far to the side the picture goes until the friend stands beside the window; 0 where there is no room.
+function aside(windows, body, w) {
+  const right = windows.map(q => q.rect[0] + q.rect[2] > w)
+  if (right.some(v => v !== right[0])) return 0
+  const [side, sign] = right[0] ? [0, 1] : [2, -1], edge = right[0] ? EDGE : w - EDGE
+  const wall = Math.min(...windows.map(q => q.rect[side] * sign)) // from here on lies the window
+  const friends = windows.map(q => body(1 - q.seat)), front = Math.max(...friends.map(b => b[2 - side] * sign)), back = Math.min(...friends.map(b => b[side] * sign))
+  if (front - back > wall - edge * sign) return 0
+  return sign * Math.max(Math.min(0, wall - BESIDE - front), edge * sign - back)
 }
 const fitsBeside = (b, top = 1e9) => b[2] - b[0] <= 224 && b[3] - b[1] <= top - 2 * GAP
 const mix2 = (p, q, k) => p.map((v, i) => mix(v, q[i], k))
