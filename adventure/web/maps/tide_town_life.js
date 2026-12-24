@@ -116,6 +116,12 @@ let coat = 6560
 // [variant, x, y of the water line, phase]
 export const BOATS = [[0, 1286, 972, 0], [1, 704, 948, 2]]
 const FLEET = [318, 948], FERRY = [970, 962]   // the boat painted yesterday lies off the beach it was painted on
+// All that is drawn with E.sprite, for the painting ahead; the sail far out where it turns.
+const cellOf = (x, y) => [(x - 12) / T, (y - 21) / T]
+export const moving = [
+  ...BOATS.map(([v, x, y]) => ['tt_boat', ...cellOf(x, y), v]), ['tt_boat', ...cellOf(180, 1096), 2], ['tt_ferry', ...cellOf(...FERRY), 0],
+  ['tt_shut', 5, 24, 0], ['tt_shut', 58, 23, 1], ['tt_shut', 20, 13, 2], ['tt_shut', 3, 23, 3], ['tt_shut', 60, 22, 3],
+]
 function ripple(art, u, v, w, t) { for (let i = 0; i < 2; i++) { const k = (t * .35 + i / 2) % 1; art.oval(u, v + 2, w * (.8 + k * .3), 3 + k * 4, `rgba(226,248,250,${.34 * (1 - k)})`) } }
 function boat(E, kind, v, x, y, phase, w) {
   if (!seen(E, x, y, 130)) return

@@ -64,6 +64,14 @@ function* parts(kind, v = 0) {
   if (FRONT[kind]) yield [FRONT[kind][0], 0]
 }
 const standing = (look, buildings) => [...buildings.filter(b => HOUSES[b[2]]).map(([i, j, kind]) => [kind, i, j, 0]), ...look.things || []]
+// The look of a region with what its map file moves about itself (its part `moving`), for the painting ahead.
+const whole = new WeakMap()
+export function lookOf(id, look) {
+  const more = MAPS[id]?.moving
+  if (!more) return look
+  if (!whole.has(look)) whole.set(look, { ...look, things: [...look.things || [], ...more] })
+  return whole.get(look)
+}
 // On entering a region, queue all its sprites, those nearest to `at` (pixels) first, so that they
 // are ready when you get there.
 export function prepare(look, worker, buildings = [], at = null) {

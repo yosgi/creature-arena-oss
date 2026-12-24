@@ -27,6 +27,8 @@
 //   eggPictures { 'egg.take': ({ art, c, t }, w, h) => draw the background of its journal picture }
 //   ferry     true: `scene` draws the boat at the landing stage, places.js does not
 //   gust      (x, y, seconds) => 0-1: how hard it blows there, where the look has wind (wind.js)
+//   moving    [[prop, cell x, cell y, variant]]: pictures that `scene` and `live` draw with E.sprite, so that
+//             they are painted before somebody arrives, like the things of the map
 //   scene     (environment) => draw anything else, every frame
 import evergreenWood from './evergreen_wood.js'
 import fogWoods from './fog_woods.js'
