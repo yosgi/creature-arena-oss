@@ -244,12 +244,16 @@ class Trial:
         return dict(kind='wildFight', trial=self.site['name'], site=self.site.get('id'),
                     key=foe['form'], duel=self.duel,
                     phase=self.game.phase, coop=self.coop, ending=self.outcome,
-                    canRetreat=not self.locked_gym)
+                    canRetreat=self.may_leave())
+
+    def may_leave(self):
+        """A gym match has to be finished, but it only begins with the first picture."""
+        return not self.locked_gym or not self.game.frames
 
     def act(self, i, action, value):
         if self.outcome or self.retreated is not None or self.game.winner:
             return
-        if action == 'retreat' and not self.locked_gym:
+        if action == 'retreat' and self.may_leave():
             self.retreated = i
             self.game.abandon()
         elif action in ('card', 'timing', 'load', 'mount'):
