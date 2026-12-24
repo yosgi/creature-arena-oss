@@ -19,9 +19,9 @@ LAMB = 'ranch_sheep'  # drawn and told by ranch.py
 LETS_GO = 8  # pixels: a step away from the blanket, as walkedOff() in web/ranch_people.js
 PATIENCE = 60  # seconds one waits at the sheep before the blanket is sent over
 CALLS = 10  # seconds between two calls to the one with the blanket
-# Seconds after another notice: a page that is still dark (web/field/arriving.js) keeps only the last
-# one, for up to five.
-NEXT = 6
+# Seconds after another notice: only the last one is sent, and each can be read for 2.4 (NOTICE_MS in
+# web/field.js).
+NEXT = 2.5
 SLEEPERS = {LAMB: 'lamb', EWE: 'ewe'}
 COVERED = {'lamb': '小卷往毯子底下拱了拱，尾巴尖亮了一下，睡得更沉了。',
            'ewe': '白糖低头闻了闻毯子，把下巴搁在上面，慢慢闭上了眼睛。'}

@@ -401,7 +401,7 @@ class Letter(EggCase):
         self.assertIn(FORMS['charizard'], self.walk_up()['text'])
 
     def test_back_on_the_ranch_the_bird_and_the_blanket_do_not_speak_at_once(self):
-        """A page that is still dark keeps only the last message, for up to five seconds."""
+        """Only the last message is sent; the first stays long enough to be read, and no longer."""
         f = self.f
         self.give('pidgeot')
         self.send()
@@ -423,7 +423,9 @@ class Letter(EggCase):
         bird = next(n for n, text in enumerate(texts) if '睡醒了' in text)
         blanket = next(n for n, text in enumerate(texts) if '毯子抱好了' in text)
         self.assertLess(bird, blanket)
-        self.assertGreater(heard[blanket][0]-heard[bird][0], 5)
+        gap = heard[blanket][0]-heard[bird][0]
+        self.assertGreater(gap, 2.4)
+        self.assertLess(gap, 3)
 
 
 if __name__ == '__main__':
