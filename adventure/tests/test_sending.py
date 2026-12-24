@@ -87,11 +87,11 @@ class Sending(Rooms):
     async def test_a_stuck_page_is_closed_at_its_limit_and_nobody_waits_for_that_either(self):
         room, (stuck, friend), _ = await self.open()
         stuck.ready.clear()
-        closing = []
+        closing, gone = [], asyncio.Event()
 
         async def close(**kwargs):
             closing.append(kwargs)
-            await asyncio.Event().wait()
+            await gone.wait()
         stuck.close = close
         with patch.object(sending, 'LIMIT', 0):
             room.broadcast()
@@ -103,6 +103,9 @@ class Sending(Rooms):
             await self.turns()
         self.assertEqual(4, len(friend.got))
         self.assertEqual((1, 1), (stuck.begun, len(closing)))
+        stuck.closed = True
+        gone.set()
+        await self.turns()
 
     async def test_every_event_of_a_battle_arrives_once_and_in_order(self):
         room, (slow, quick), _ = await self.open()

@@ -1,8 +1,10 @@
 """Sends every page the state of its room, so that nobody waits for a page that is slow or stuck.
 
-Each seat has at most one message on its way. What happens meanwhile is not queued: when the page is
-ready again it gets the state of that moment. Only the events of a battle have to arrive one and all,
-in order. They are collected in the newest frame, as the arena adds up the events of several frames.
+Messages first fill the buffers of the connection, as on any line. From the point where the server's own
+buffer is full, a message waits, and what happens meanwhile is not queued: when there is room again, the
+page gets the state of that moment. What is in the buffers still arrives before it, so on a weak line the
+page is seconds behind (docs/architecture.md has numbers). Only the events of a battle have to arrive one
+and all, in order. They are collected in the newest frame, as the arena adds up those of several frames.
 """
 import asyncio
 import logging
