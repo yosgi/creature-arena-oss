@@ -31,8 +31,12 @@ class StandInTest(unittest.TestCase):
         # The same sheets as with sprites, so no scene waits for one that never comes.
         self.assertLessEqual(set(sprites), set(sheets))
         for form, names in STORY_ANIMS.items():
-            for name in names:
-                self.assertIn(f'wild_{form}{name}', sheets)
+            # The first stage of a partner goes by its number (14Sleep), every other by wild_<form>.
+            idents = [ident for ident, species in species_by_id.items() if species == form]
+            self.assertTrue(idents, form)
+            for ident in idents:
+                for name in names:
+                    self.assertIn(f'{ident}{name}', sheets)
 
     def test_only_missing_species_are_replaced(self):
         # An original creature, so its sprites are always here.
