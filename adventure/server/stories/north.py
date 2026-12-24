@@ -21,13 +21,13 @@ from math import dist
 from random import Random
 
 from i18n import say
-from stories.episode import Episode
+from stories.episode import Episode, Once
 from stories.north_data import (ACT, ARON, BIRD, CARDS, CARVE, CHOICE, DAY, DEN, DEN_MID, EASE,
-                                FIELD_MID, FLOOR, FOUND, GATE, GIFT, GO, HOME, LEVEL, LOGS,
-                                MACHAMP, MACHAMP_LEVEL, MATERIALS, MEET, MUBO, NEED, NEST, NOOKS,
-                                NUAN, ORDER, PETS, POWER, QIU, SHEEP, SLOPE_MID, SNOW, SOUP,
-                                SPOT_KEYS, STAY, STEP, STORY, TANG, TIE, TRAIL, TUFTS, TUFT_START,
-                                WIND)
+                                ENDING, FIELD_MID, FLOOR, FOUND, GATE, GIFT, GO, HOME, LEVEL,
+                                LOGS, MACHAMP, MACHAMP_LEVEL, MATERIALS, MEET, MUBO, NEED, NEST,
+                                NOOKS, NUAN, ORDER, PETS, POWER, QIU, SHEEP, SLOPE_MID, SNATCH,
+                                SNOW, SOUP, SPOT_KEYS, STAY, STEP, STORY, TANG, TIE, TRAIL,
+                                TUFTS, TUFT_START, WIND)
 from stories.north_games import NorthGames
 from stories.north_talks import NorthTalks
 from world import north_map as nm
@@ -535,6 +535,17 @@ EPISODE = Episode(
     register=register,
     places=frozenset(SPOT_KEYS),
     talks=frozenset(STORY),
+    once={
+        MEET: Once(still=lambda f, i: f.north_step() == 'gather'),
+        SNATCH: Once(still=lambda f, i: f.north_step() == 'bird'),
+        GIFT: Once(still=lambda f, i: f.north_step() != 'done', mark='northStory'),
+        ENDING: Once(),
+    },
+    again={
+        QIU: 'she says it again at the fence',
+        TIE: 'he says it again at the forge',
+        NUAN: 'she says it again at the tea house',
+    },
     visible=lambda f, key: f.north_visible(key),
     point=lambda f, point: f.north_point(point),
     actions_here=lambda f, i, z: f.north_acts(i, z),

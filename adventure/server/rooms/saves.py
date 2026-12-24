@@ -169,7 +169,10 @@ def snapshot(r):
         **registry.saved(f),
         # Title cards seen and the order of story maps (titles.py). Old saves derive it from the
         # visited regions.
-        titles=f.title_state()))
+        titles=f.title_state(),
+        # Talks said only once that a trainer has not read to the end (dialogue.py): key,
+        # region and how often it came back.
+        unread=[[[key, region_id(z), times] for key, z, times in row] for row in f.unread_talks()]))
 
 
 def clean_tries(raw):
@@ -242,7 +245,7 @@ def recall_texts(v):
 
 
 # Parts of a save without sentences, which are left alone.
-NOT_TEXT = ('players', 'monsters', 'harvest', 'keys', 'life', 'found', 'finds', 'signs')
+NOT_TEXT = ('players', 'monsters', 'harvest', 'keys', 'life', 'found', 'finds', 'signs', 'unread')
 # The parts of `data` that hold sentences.
 TEXT_DATA = ('flags', 'log', 'seen', 'keepsakes')
 
@@ -327,6 +330,7 @@ def restore(r, key):
     f.settle_records()
     registry.load(f, v)
     f.load_titles(v.get('titles'))
+    f.load_unread(v.get('unread'))
     for settle in registry.hooks('settle'):
         settle(f, v)
     try:

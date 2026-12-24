@@ -17,6 +17,19 @@ COMMON = object()
 
 
 @dataclass(frozen=True, eq=False)
+class Once:
+    """How a talk that is said only once comes back to a trainer whose connection broke before its
+    end (field/dialogue.py). Hooks that are not given say yes, or do nothing.
+    """
+    # (field, i, ticket) -> does this panel hold the words said only once? For talks that say
+    # something else later. i is the trainer who opened it, also when the friend listens.
+    first: Hook = None
+    still: Hook = None  # (field, i) -> False when the story went on and the words no longer fit
+    ready: Hook = None  # (field, i): the panel opened again; restore what else it needs
+    mark: str = ''  # mark in `results` that opens this talk when the result of a battle is closed
+
+
+@dataclass(frozen=True, eq=False)
 class Episode:
     name: str
     # Class with the methods and state of the story; Field inherits from it.
@@ -40,6 +53,11 @@ class Episode:
     open: Hook = None  # (field, i, key): open the panel in the story's own way
     opened: Hook = None  # (field, i, key): after the common code opened the panel
     dismiss: Hook = None  # (field, i): before a panel is closed without a choice
+    # {talk: Once()}: the story counts it as told once it is open, so it has to come back to a
+    # trainer whose connection broke while reading.
+    once: dict = default(default_factory=dict)
+    # {talk: why}: the story opens it by itself, and the player can hear the same words again.
+    again: dict = default(default_factory=dict)
 
     # --- Panels ---
     panel: Hook = None  # (field, i, key, ticket) -> panel, or None for the common panel

@@ -20,7 +20,7 @@ from random import Random
 from creatures.field_data import FORMS
 from field.dialogue import JOINT, UNKNOWN
 from i18n import say
-from stories.episode import Episode
+from stories.episode import Episode, Once
 from world.places import SPOTS
 from world.regions import OUTDOORS, ROOMS, TILE, Z, cell, center
 
@@ -316,8 +316,9 @@ class SchoolStory:
         for i in range(2):
             self.changes[i] += 1
         for i in scene['hold']:
-            if (scene['then'] and self.players[i]['region'] == scene['z'] and not self.busy(i)
-                and not self.offline[i]):
+            if scene['then'] and self.offline[i]:
+                self.owe_talk(i, scene['then'])
+            elif (scene['then'] and self.players[i]['region'] == scene['z'] and not self.busy(i)):
                 self.tide_open(i, scene['then'])
         if scene.get('note'):
             for i in self.school_here():
@@ -893,6 +894,14 @@ EPISODE = Episode(
     register=register,
     places=frozenset(SPOT_KEYS),
     talks=frozenset(STORY),
+    once={
+        STOLEN_TALK: Once(still=lambda f, i: f.school_stage() == 'hide0'),
+        EARS_TALK: Once(still=lambda f, i: f.school_hide() == 2),
+        HOME_TALK: Once(still=lambda f, i: f.school_stage() == 'choice'),
+    },
+    again={
+        GHOST: 'it waits in the last classroom',
+    },
     visible=lambda f, key: f.school_visible(key),
     point=lambda f, point: f.school_spot(point),
     # Desks, the swing and the bell react on the spot, without a dialogue.
