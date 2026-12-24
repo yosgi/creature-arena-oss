@@ -1,0 +1,20 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/egg_scene.py
+msgid "{mon}走到了前面。"
+msgstr "{mon} stepped to the front."
+
+#: server/stories/egg_scene.py
+msgid "收到了{gift}。手记里多了一张小图。"
+msgstr "You received {gift}. A new picture is in the journal."
+
+#: server/stories/egg_scene.py
+msgid "手记里多了一页「路上的事」。"
+msgstr "The journal has a new page: Along the way."
+
+#: server/stories/egg_scene.py
+msgid "「路上的事」里多了一张小图。"
+msgstr "A new picture in Along the way."
