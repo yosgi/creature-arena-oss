@@ -1,16 +1,24 @@
 """Xiaosui and her flour (stories/meadow.py): she paces beside the cart while the lane is closed,
 pushes it to the ranch once it is free, and has something else to say every day after that.
+
+The cart is due from the moment Snorlax wakes until the flour arrives (flag 'mead_due' without
+FLOUR). It only leaves by day: a lane that opens in the evening, or a restart in the middle of the
+scene, leaves it standing until she can go.
 """
 from math import atan2, dist, pi
 
 from stories.meadow_data import (AFTER, AFTER_NIGHT, AFTER_RAIN, ARRIVED, CART, CART_SPEED,
-                                 CART_WAY, JOURNAL, MEADOW, MILL, PACE, PINES, RANCH, WAITING,
-                                 WAITING_FLUTE, WAITING_NIGHT, WAITING_RAIN, WAITS_AT, XIAOSUI)
-from world.regions import GATES, Z, center
+                                 CART_WAY, JOURNAL, MEADOW, MILL, OFF, OFF_LATER, PACE, PINES,
+                                 RANCH, TOMORROW, TOMORROW_NIGHT, WAITING, WAITING_FLUTE,
+                                 WAITING_NIGHT, WAITING_RAIN, WAITS_AT, WAKING, WAY_FREE, XIAOSUI)
+from world.regions import GATES, TILE, Z, center
 from world.sky import RAIN
 
 NAP = (48, 22)  # where she sleeps during the lullaby
 FLOUR = 'mead_flour'  # day on which the flour reached the ranch
+DUE = 'mead_due'  # Snorlax woke in this version of the story, so the cart still has to go
+TOLD = 'mead_told'  # she has told her trouble, beside Snorlax or by herself
+LEAVES = (6, 16.5)  # hours between which she sets out; she unloads until the evening
 
 
 def beside_gate():
@@ -26,17 +34,55 @@ class MeadowFlour:
     def cart_time(self):
         return sum(dist(a, b)*24 for a, b in zip(CART_WAY, CART_WAY[1:]))/CART_SPEED
 
+    def cart_waits(self):
+        """The lane is free, and the cart still stands beside it."""
+        return (self.tide_story['active'] and DUE in self.flags and FLOUR not in self.flags
+                and self.road_ready() and self.mead_cart is None)
+
+    def cart_in_time(self):
+        return LEAVES[0] <= self.life.hour(self.now) < LEAVES[1]
+
+    def beside_cart(self):
+        """Whether somebody at the ranch looks at the place where the cart unloads."""
+        there = center(*beside_gate())
+        return any(p['region'] == RANCH and not self.offline[i] and dist(p['pos'], there) < 15*TILE
+                   for i, p in enumerate(self.players))
+
+    def tick_cart(self):
+        self.mead_linger = self.cart_today() and self.beside_cart()
+        here = self.mead_here()
+        if self.mead_cart is not None:
+            if not here or self.now-self.mead_cart >= self.cart_time():
+                self.cart_arrives()
+        elif self.cart_waits():
+            if not self.cart_in_time():
+                self.mead_late = True
+            elif not here:
+                if not self.beside_cart():
+                    self.cart_arrives()  # nobody saw it on the way
+            elif not any(self.panel[i] and self.panel[i][0] == 'meadow_result' for i in here):
+                girl = self.life.residents[WAITS_AT]
+                if girl.z == MEADOW and dist(girl.pos, center(*CART)) < 4*TILE:
+                    self.mead_cart = self.now+1.2
+                    way = self.road_way()
+                    self.mead_say('xiaosui', OFF_LATER if self.mead_late or way == 'lullaby' and not self.hair('x')
+                                  else OFF[way])
+
     def cart_arrives(self):
         self.mead_cart = None
-        self.flags[FLOUR] = str(self.life.day(self.now))
+        # She unloads by day. Whoever slept while the cart rolled finds her there in the morning.
+        late = self.life.hour(self.now) >= 18
+        self.flags[FLOUR] = str(self.life.day(self.now)+late)
         self.want_save = True
         self.make_room()
         for i in self.tide_seats():
             self.record(i, JOURNAL['cart'])
 
     def cart_today(self):
-        """Xiaosui unloads at the ranch until the evening of the day the road opened."""
-        return self.flags.get(FLOUR) == str(self.life.day(self.now)) and not self.life.night(self.now)
+        """Xiaosui unloads at the ranch until the evening of the day the cart came, or a little
+        longer while somebody stands beside her."""
+        return self.mead_linger or (
+            self.flags.get(FLOUR) == str(self.life.day(self.now)) and not self.life.night(self.now))
 
     def road_post(self, person):
         """Where Xiaosui is: beside her cart, on the way, at the ranch or at home as ever."""
@@ -58,7 +104,8 @@ class MeadowFlour:
                 return True
             person.z, person.pos = MILL, center(*person.inside[1:])
             return True
-        if self.road_ready() or self.life.night(self.now):
+        if self.road_ready() and not self.cart_waits() or self.life.night(self.now):
+            self.keep_clear(person)
             return False
         if person.z != MEADOW:
             # She comes out of the mill as every morning; with nobody around she is there already.
@@ -72,6 +119,12 @@ class MeadowFlour:
             person.waypoints.clear()
         self.road_pace(person, dt)
         return True
+
+    def keep_clear(self, person):
+        """On her ordinary errands she walks around the sleeping Snorlax."""
+        if person.z == MEADOW and person.waypoints and person.waypoints is not self.mead_way_seen:
+            person.waypoints = self.way_around(person.pos, person.waypoints)
+            self.mead_way_seen = person.waypoints
 
     def road_pace(self, person, dt):
         """Up and down beside the cart, and a halt when someone comes to talk."""
@@ -105,7 +158,11 @@ class MeadowFlour:
         turn = self.mead_turn.get((i, 'mill'), 0)
         night, rain = self.life.night(self.now), self.sky in RAIN
         if not self.road_ready():
-            if not turn and 'road' not in self.flags:
+            if self.road_move:
+                return (('小穗', WAKING[turn % len(WAKING)]),)
+            if TOLD not in self.flags:
+                self.flags[TOLD] = '1'
+                self.want_save = True
                 return tuple(('小穗', line) for line in XIAOSUI)
             if night:
                 return (('小穗', WAITING_NIGHT),)
@@ -114,11 +171,17 @@ class MeadowFlour:
             if 'flute' in self.flags and turn % 3 == 1:
                 return (('小穗', WAITING_FLUTE),)
             return tuple(('小穗', line) for line in WAITING[(turn-1) % len(WAITING)])
+        if self.cart_waits() or self.mead_cart is not None:
+            return (('小穗', TOMORROW_NIGHT if night else WAY_FREE if self.cart_in_time() else TOMORROW),)
         if self.cart_today():
-            return tuple(('小穗', line) for line in ARRIVED[turn % len(ARRIVED)])
+            return tuple(('小穗', line) for line in ARRIVED[self.folk_next(i, 'flour') % len(ARRIVED)])
         lines = AFTER[self.road_way()]
         rows = (('小穗', AFTER_NIGHT if night else AFTER_RAIN if rain and turn % 2 else lines[turn % len(lines)]),)
-        return rows + ((('小穗', PINES),) if Z('mist_pines') in self.story_regions() else ())
+        if 'mead_pines' in self.flags or Z('mist_pines') not in self.story_regions():
+            return rows
+        self.flags['mead_pines'] = '1'  # said once
+        self.want_save = True
+        return rows+(('小穗', PINES),)
 
     def mill_talk(self, i):
         """The words are chosen when the talk opens and stay the same while it is read."""

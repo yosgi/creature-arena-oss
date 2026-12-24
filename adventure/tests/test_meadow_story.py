@@ -158,7 +158,7 @@ class Push(unittest.TestCase):
             self.assertTrue(f.held(0))
             run(f, 2)
             self.assertTrue(f.held(0))  # a friend is near and may still join in
-            run(f, 1.2)
+            run(f, 1.6)  # the few steps to its side included
             seen.append(f.mead_react['kind'])
             run(f, 3)
             self.assertTrue(clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)))
@@ -313,7 +313,7 @@ class Folk(unittest.TestCase):
 
     def test_no_two_people_share_a_line(self):
         lines = [line for who in (PU, DUO, MAILI) for v in LINES[who].values()
-                 for line in ([v] if isinstance(v, str) else v) if line]
+                 for line in v]
         self.assertEqual(len(lines), len(set(lines)))
 
     def test_cart_stands_free_of_doors(self):

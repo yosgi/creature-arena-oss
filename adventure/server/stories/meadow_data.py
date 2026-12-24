@@ -68,17 +68,22 @@ FLUTE_TRY = ((.2, 'A', '我试试。噗——'), (2.4, 'B', '……你吹的是�
              (7.4, 'B', '呼噜声停了一下。它听见了！'))
 TOOTS = (.9, 5.4)
 
+FLUTE_PUSHED = '早知道吹一声就行，我刚才推它推了半天。'
+FLUTE_EASY = '就这么简单？我还以为要打一架呢。'
 # Said once the road is free (panel meadow_result).
 RESULT = {
     'fight': (('A', '让开了！小穗的面粉能过去了。'), ('B', '等一下，你听。它肚子在叫。'), ('A', '……下次路过，给它带点吃的吧。')),
     'bread': (('B', '原来不是赖床，是饿得没力气了。'), ('A', '这么大个，一份面包也就塞个牙缝吧？'),
               ('B', '你看，它闻着磨坊的味道，自己走了。')),
-    'flute': (('B', '它自己让开了！还是踩着拍子走的。'), ('A', '早知道吹一声就行，我刚才推它推了半天。')),
+    'flute': (('B', '它自己让开了！还是踩着拍子走的。'), ('A', FLUTE_PUSHED)),
     'lullaby': (('小穗', '谁画的！……画得还挺像。'), ('A', '噗。你别动，你也有。'), ('B', '你也有。')),
 }
+# The same after the lullaby when only one of the two was near enough to fall asleep.
+LULLABY_ONE = (('小穗', '谁画的！……画得还挺像。'), ('*', '噗。你先别照镜子。'), ('小穗', '你也别照。'))
 # What Xiaosui calls out while she gets the cart through.
 OFF = {'fight': '借过借过！面粉来啦！', 'bread': '原来它跟我一样，没吃早饭！', 'flute': '走咯！走咯！哒、哒、哒！',
        'lullaby': '别看我的脸！看路！'}
+OFF_LATER = '让一让！头一趟！面粉来啦！'  # the next morning
 
 # ---- Xiaosui ----
 WAITING = (
@@ -89,6 +94,11 @@ WAITING = (
 WAITING_NIGHT = '面粉还在路口！我躺下也睡不着，一闭眼全是呼噜声。'
 WAITING_RAIN = '面粉盖好了，我没盖。没事，我不怕湿，它怕！'
 WAITING_FLUTE = '蒲爷爷的笛子？他一吹那个，连毽子草都停下来听！'
+# While it wakes up, and once the lane is free but the cart has not left.
+WAKING = ('嘘——！它动了！它真的动了！', '别停别停！它睁眼了没有？我不敢看！')
+WAY_FREE = '路通了路通了！等我把车把扶稳，这就走！'
+TOMORROW = '路通了！可是天快黑了，我怕把面粉推进沟里。明早头一趟就走！'
+TOMORROW_NIGHT = '路通了，我听说了！天一亮就走。你看，我鞋都没脱。'
 ARRIVED = (
     ('到了到了！团嫂说，再晚半个钟头，她就要拿奶酪和面了。', '袋子漏了个口，白了一路。……回去顺着走，倒是丢不了。'),
     ('卸完这袋还有三袋！', '小豆非要帮忙。现在分不清哪个是小豆，哪个是面粉。'),
@@ -117,8 +127,14 @@ UP_LINES = {
 }
 # Hours when it is awake: morning exercise, lunch, evening song.
 AWAKE = {'fight': (6, 9), 'bread': (11, 14), 'flute': (17, 20)}
-SNACK = (('旁白', '卡比兽眼睛都没睁，一口吞了。过了一会儿，它伸出一根指头，在你手心里点了点。'),
-         ('B', '这是……盖章？'), ('A', '说好给你带吃的，就给你带。'))
+SNACK = (('旁白', '卡比兽眼睛都没睁，一口吞了。过了一会儿，它伸出一根指头，在你手心里点了点。'),)
+# What the two make of it. Only after the battle did they promise to bring something.
+SNACK_ENDS = {
+    'fight': (('B', '这是……盖章？'), ('A', '说好给你带吃的，就给你带。')),
+    'bread': (('B', '这是……盖章？'), ('A', '老主顾的章。再攒九个，说不定能换它抱一下。')),
+    'flute': (('B', '它在打拍子！'), ('A', '还是那支曲子。它连吃东西都没忘。')),
+    'lullaby': (('B', '等等，它是不是想在我手上画胡子？'), ('A', '没画。它可比那个唱歌的客气。')),
+}
 MUMBLES = ('……再来一碗……', '……那个也是我的……', '……左边一点……', '……呼……好吃……')
 
 # ---- Pushing, as Xiaosui sees it ----

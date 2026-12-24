@@ -8,7 +8,7 @@ msgstr ""
 msgid "、"
 msgstr ", "
 
-#: server/activities/bond.py server/field/dialogue.py server/field/interact.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/lake.py server/stories/meadow.py server/stories/meadow_data.py server/stories/meadow_folk.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/valley.py web/speakers.js
+#: server/activities/bond.py server/field/dialogue.py server/field/interact.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/lake.py server/stories/meadow_data.py server/stories/meadow_folk.py server/stories/meadow_words.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/valley.py web/speakers.js
 msgid "旁白"
 msgstr "Narrator"
 
@@ -54,7 +54,7 @@ msgstr "Rye"
 msgid "乔叔"
 msgstr "Uncle Joe"
 
-#: server/activities/life.py server/stories/meadow.py server/stories/meadow_data.py server/stories/meadow_flour.py server/stories/meadow_lullaby.py server/stories/school.py server/stories/tide.py
+#: server/activities/life.py server/stories/meadow.py server/stories/meadow_data.py server/stories/meadow_flour.py server/stories/meadow_lullaby.py server/stories/meadow_words.py server/stories/school.py server/stories/tide.py
 msgid "小穗"
 msgstr "Millie"
 

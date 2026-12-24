@@ -11,7 +11,7 @@ msgstr "Snorlax in the way"
 msgid "草里的竹笛"
 msgstr "Bamboo flute in the grass"
 
-#: server/stories/meadow.py
+#: server/stories/meadow.py server/stories/meadow_words.py
 msgid "面粉车"
 msgstr "Flour cart"
 
@@ -56,18 +56,6 @@ msgid "发现卡比兽挡住去牧场的路。"
 msgstr "Snorlax is blocking the way to the Ranch."
 
 #: server/stories/meadow.py
-msgid "给它一份蜂蜜面包"
-msgstr "Give it a honey bread"
-
-#: server/stories/meadow.py
-msgid "吹响竹笛"
-msgstr "Play the bamboo flute"
-
-#: server/stories/meadow.py
-msgid "给它带了面包"
-msgstr "We brought you bread"
-
-#: server/stories/meadow.py
 msgid "捡到一支刻着「蒲」字的竹笛。"
 msgstr "Found a bamboo flute with the name “Reed” carved on it."
 
@@ -86,16 +74,6 @@ msgstr "The hill path is clear now."
 #: server/stories/meadow.py
 msgid "去牧场的路"
 msgstr "The road to the ranch"
-
-#. said by 旁白
-#: server/stories/meadow.py
-msgid "十二袋面粉，到了十一袋半。漏的那半袋，从草原一直画到这里。"
-msgstr "Twelve sacks left, eleven and a half arrived. The other half is a white line all the way from the meadow."
-
-#. said by B
-#: server/stories/meadow.py
-msgid "有一只麻雀跟着来了。它现在是白的。"
-msgstr "A sparrow came along. It is a white one now."
 
 #: server/stories/meadow.py
 msgid "一路漏着面粉冲进了牧场。十二袋，到了十一袋半。"
@@ -260,6 +238,14 @@ msgstr "Again! Pff, pffwoo..."
 msgid "呼噜声停了一下。它听见了！"
 msgstr "The snoring stopped for a second. It heard us!"
 
+#: server/stories/meadow_data.py
+msgid "早知道吹一声就行，我刚才推它推了半天。"
+msgstr "If I'd known a little tune would do it! I spent ages pushing."
+
+#: server/stories/meadow_data.py
+msgid "就这么简单？我还以为要打一架呢。"
+msgstr "That was all? I thought we’d have to fight it."
+
 #. said by A
 #: server/stories/meadow_data.py
 msgid "让开了！小穗的面粉能过去了。"
@@ -295,11 +281,6 @@ msgstr "Look, it’s following its nose to the mill."
 msgid "它自己让开了！还是踩着拍子走的。"
 msgstr "It moved by itself! And in time with the music."
 
-#. said by A
-#: server/stories/meadow_data.py
-msgid "早知道吹一声就行，我刚才推它推了半天。"
-msgstr "If I'd known a little tune would do it! I spent ages pushing."
-
 #. said by 小穗
 #: server/stories/meadow_data.py
 msgid "谁画的！……画得还挺像。"
@@ -314,6 +295,15 @@ msgstr "Pfft. Hold still, you’ve got one too."
 #: server/stories/meadow_data.py
 msgid "你也有。"
 msgstr "So do you."
+
+#: server/stories/meadow_data.py server/stories/meadow_lullaby.py
+msgid "噗。你先别照镜子。"
+msgstr "Pfft. Don’t look in a mirror just yet."
+
+#. said by 小穗
+#: server/stories/meadow_data.py
+msgid "你也别照。"
+msgstr "Neither should you."
 
 #: server/stories/meadow_data.py
 msgid "借过借过！面粉来啦！"
@@ -330,6 +320,10 @@ msgstr "Off we go! Ta, ta, ta!"
 #: server/stories/meadow_data.py
 msgid "别看我的脸！看路！"
 msgstr "Don’t look at my face! Look at the road!"
+
+#: server/stories/meadow_data.py
+msgid "让一让！头一趟！面粉来啦！"
+msgstr "Make way! First run of the day! Flour coming through!"
 
 #: server/stories/meadow_data.py
 msgid "我数过了，它一个呼噜，我能跑三个来回。"
@@ -354,6 +348,26 @@ msgstr "The flour’s covered, I’m not. That’s fine, I can get wet. It can�
 #: server/stories/meadow_data.py
 msgid "蒲爷爷的笛子？他一吹那个，连毽子草都停下来听！"
 msgstr "Grandpa Reed’s flute? When he plays it, even the Hoppip stop to listen!"
+
+#: server/stories/meadow_data.py
+msgid "嘘——！它动了！它真的动了！"
+msgstr "Shhh! It moved! It really moved!"
+
+#: server/stories/meadow_data.py
+msgid "别停别停！它睁眼了没有？我不敢看！"
+msgstr "Don’t stop, don’t stop! Are its eyes open? I can’t look!"
+
+#: server/stories/meadow_data.py
+msgid "路通了路通了！等我把车把扶稳，这就走！"
+msgstr "It’s clear, it’s clear! Let me get a good grip and I’m off!"
+
+#: server/stories/meadow_data.py
+msgid "路通了！可是天快黑了，我怕把面粉推进沟里。明早头一趟就走！"
+msgstr "It’s clear! But it’s getting dark, and I’d push the flour into a ditch. First thing in the morning, I’m off!"
+
+#: server/stories/meadow_data.py
+msgid "路通了，我听说了！天一亮就走。你看，我鞋都没脱。"
+msgstr "I heard, the road is clear! I leave at first light. Look, I kept my shoes on."
 
 #: server/stories/meadow_data.py
 msgid "到了到了！团嫂说，再晚半个钟头，她就要拿奶酪和面了。"
@@ -465,6 +479,31 @@ msgstr "Is that... a stamp?"
 msgid "说好给你带吃的，就给你带。"
 msgstr "We said we’d bring you food, so we did."
 
+#. said by A
+#: server/stories/meadow_data.py
+msgid "老主顾的章。再攒九个，说不定能换它抱一下。"
+msgstr "A stamp for regulars. Nine more and maybe we get a hug."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "它在打拍子！"
+msgstr "It’s tapping the beat!"
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "还是那支曲子。它连吃东西都没忘。"
+msgstr "Still that tune. It even eats to it."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "等等，它是不是想在我手上画胡子？"
+msgstr "Wait, does it want to draw a moustache on my hand?"
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "没画。它可比那个唱歌的客气。"
+msgstr "No, it doesn’t. It has better manners than the singer."
+
 #: server/stories/meadow_data.py
 msgid "……再来一碗……"
 msgstr "...one more bowl..."
@@ -532,6 +571,67 @@ msgstr "Huh? Sorry."
 msgid "它说没关系。"
 msgstr "It says never mind."
 
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "嘘，这位爷爷睡着了。"
+msgstr "Shh, the old man is asleep."
+
+#. said by 蒲爷爷
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "没睡。"
+msgstr "Not asleep."
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "那您闭着眼睛干什么？"
+msgstr "Then why are your eyes closed?"
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "睁着眼，就听不清风了。"
+msgstr "With my eyes open I can’t hear the wind."
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "坐。……别坐那儿，那儿有风坐着。"
+msgstr "Sit down. ...Not there, the wind is sitting there."
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "它说它站会儿。"
+msgstr "It says it doesn’t mind standing."
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "小点儿声，我跟着一阵风呢。"
+msgstr "Quiet now, I’m following a wind."
+
+#. said by A
+#: server/stories/meadow_folk.py
+msgid "它要去哪儿？"
+msgstr "Where is it going?"
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "它没说。我也没好意思问。"
+msgstr "It didn’t say. I didn’t like to ask."
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "大雨点站左边，小雨点站右边。"
+msgstr "Big drops to the left, small drops to the right."
+
+#. said by A
+#: server/stories/meadow_folk.py
+msgid "……它们听您的吗？"
+msgstr "...Do they listen to you?"
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "不听。"
+msgstr "No."
+
 #. said by 阿垛
 #: server/stories/meadow_folk.py
 msgid "麦子。"
@@ -545,12 +645,82 @@ msgstr "Hello, I’m..."
 #. said by 阿垛
 #: server/stories/meadow_folk.py
 msgid "踩着了。"
-msgstr "On it."
+msgstr "You’re standing on it."
 
 #. said by 旁白
 #: server/stories/meadow_folk.py
 msgid "你往旁边挪了一步。她点点头，接着割。"
 msgstr "You take a step to the side. She nods and goes on cutting."
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "她睡着了吧？"
+msgstr "I think she’s asleep."
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "啊，您好，我是……"
+msgstr "Oh, hello, I’m..."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "挡太阳了。"
+msgstr "You’re in my sun."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "小声。鸟睡了。"
+msgstr "Quiet. Birds asleep."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "坐。"
+msgstr "Sit."
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "谢谢，我是……"
+msgstr "Thank you, I’m..."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "坐刀上了。"
+msgstr "That’s my sickle."
+
+#. said by 旁白
+#: server/stories/meadow_folk.py
+msgid "你一下子弹了起来。她把镰刀往边上挪了挪。"
+msgstr "You shoot up again. She moves the sickle a little to the side."
+
+#. said by 旁白
+#: server/stories/meadow_folk.py
+msgid "她脚下没停，抬手在你肩上掸了掸，掸下来一根麦秆。"
+msgstr "Without stopping she brushes your shoulder, and a straw falls off."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "好了。"
+msgstr "There."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "下雨。"
+msgstr "Rain."
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "是啊，好大的……"
+msgstr "Yes, it’s really..."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "站过来。"
+msgstr "Come here."
+
+#. said by 旁白
+#: server/stories/meadow_folk.py
+msgid "她往你背后挪了一步，正好淋不着。"
+msgstr "She takes a step behind your back, where it’s dry."
 
 #. said by 麦粒
 #: server/stories/meadow_folk.py
@@ -567,9 +737,80 @@ msgstr "But they’re all eating right next to you..."
 msgid "我赶过了。它们说吃完就走。"
 msgstr "I did scare them. They said they’d leave after lunch."
 
+#. said by 麦粒
 #: server/stories/meadow_folk.py
-msgid "上午这阵风年轻，走路连蹦带跳。"
-msgstr "The morning wind is young. It skips when it walks."
+msgid "排队排队！一只一粒！"
+msgstr "Get in line, get in line! One grain each!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "你在喂鸟呀？"
+msgstr "You’re feeding the birds?"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "我是赶鸟的！喂饱了，它们才飞得动嘛。"
+msgstr "I’m the bird scarer! They need a full belly to fly away."
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "你看见我的鸟了吗？四十一只！我就是专门赶它们的！"
+msgstr "Have you seen my birds? Forty-one of them! I’m the one who scares them away!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "那它们走了，不是正好吗？"
+msgstr "So it’s good that they’re gone, isn’t it?"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "……对哦。可我想它们了。"
+msgstr "...Oh, right. But I miss them."
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "让一让！我上班要迟到了！"
+msgstr "Let me through! I’m late for work!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "你上什么班？"
+msgstr "What work?"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "赶鸟！它们每天都比我先到！"
+msgstr "Scaring birds! They get there before me every day!"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "下班啦！今天也没赶走！"
+msgstr "Work’s over! Didn’t scare them off today either!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "没赶走什么？"
+msgstr "Scare who off?"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "鸟呀！明天它们还来，我也还来！"
+msgstr "The birds! They’ll be back tomorrow, and so will I!"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "嘘！帽子里坐满了！"
+msgstr "Shh! My hat’s full!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "……谁坐满了？"
+msgstr "...Full of what?"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "鸟呀！我是赶它们的。下雨天不赶。"
+msgstr "Birds! I’m the one who scares them. Not when it rains."
 
 #: server/stories/meadow_folk.py
 msgid "老乔天天托海鸥问我，明天出不出得了船。出得了！就是颠。"
@@ -578,6 +819,14 @@ msgstr "Old Joe sends a seagull every day to ask if the boats can go out tomorro
 #: server/stories/meadow_folk.py
 msgid "毽子草往哪儿飘，信就往哪儿寄。上回那封，飘偏了二里地。"
 msgstr "Letters go where the Hoppip drift. The last one missed by half a mile."
+
+#: server/stories/meadow_folk.py
+msgid "上午这阵风年轻，走路连蹦带跳。"
+msgstr "The morning wind is young. It skips when it walks."
+
+#: server/stories/meadow_folk.py
+msgid "下午的风刚吃过饭，走得慢，正好跟它说说话。"
+msgstr "The afternoon wind has just had lunch. It walks slowly, so we can have a chat."
 
 #: server/stories/meadow_folk.py
 msgid "没睡。我在听。……呼。"
@@ -592,8 +841,20 @@ msgid "小穗的磨盘响，我就睡得着。它一停，我倒醒了。"
 msgstr "I sleep well while Millie’s millstone rumbles. When it stops, I wake up."
 
 #: server/stories/meadow_folk.py
+msgid "别停下来，一停，风就走远了。"
+msgstr "Don’t stop. If you stop, the wind gets away."
+
+#: server/stories/meadow_folk.py
+msgid "这双脚走了六十年，还是没追上过一回。"
+msgstr "Sixty years on these feet, and I’ve never caught up with it once."
+
+#: server/stories/meadow_folk.py
 msgid "雨是风背来的。背不动了，就撒手。"
 msgstr "The wind carries the rain here on its back. When it gets too heavy, it lets go."
+
+#: server/stories/meadow_folk.py
+msgid "伞？风又不打伞。"
+msgstr "Umbrella? The wind doesn’t carry one."
 
 #: server/stories/meadow_folk.py
 msgid "毽子草都收拢了。要下大的。"
@@ -604,7 +865,7 @@ msgid "左脚，右脚，一刀。"
 msgstr "Left foot, right foot, cut."
 
 #: server/stories/meadow_folk.py
-msgid "这捆给阿牧。这捆给老杜。这捆，我坐。"
+msgid "这捆阿牧。这捆老杜。这捆，我坐。"
 msgstr "This one’s for Shep. This one’s for Old Duke. This one, I sit on."
 
 #: server/stories/meadow_folk.py
@@ -616,16 +877,29 @@ msgid "草帽底下传来一句，「看得见你」。"
 msgstr "From under the straw hat comes: “I can see you.”"
 
 #: server/stories/meadow_folk.py
-msgid "小穗跑一天。我看她跑，都累。"
-msgstr "Millie runs all day. Watching her wears me out."
+msgid "小穗，跑一天。我看着，都累。"
+msgstr "Millie runs. All day. Makes me tired."
 
 #: server/stories/meadow_folk.py
-msgid "麦粒把鸟喂胖了。胖鸟，跑不动。也算赶了。"
-msgstr "Crumb fed the birds fat. Fat birds can’t raid. Job done."
+msgid "麦粒喂鸟。鸟胖了，跑不动。也算赶了。"
+msgstr "Crumb feeds birds. Fat birds. Can’t raid. Job done."
+
+#: server/stories/meadow_folk.py
+msgid "腿走着，说。"
+msgstr "Walk and talk."
+
+#. said by 腿走着，说。
+#: server/stories/meadow_folk.py
+msgid "刀饿了。磨刀去。"
+msgstr "Blade’s hungry. Off to sharpen it."
 
 #: server/stories/meadow_folk.py
 msgid "收了。早说要下。"
 msgstr "All in. Said it would rain."
+
+#: server/stories/meadow_folk.py
+msgid "麦子喝水。我歇着。"
+msgstr "Wheat drinks. I rest."
 
 #: server/stories/meadow_folk.py
 msgid "最胖的叫队长，它从来不飞，它走着来。"
@@ -652,8 +926,20 @@ msgid "今天赶走了……嗯……零只。明天努力！"
 msgstr "Birds scared away today: uh... zero. I’ll try harder tomorrow!"
 
 #: server/stories/meadow_folk.py
+msgid "队长说那边的更好吃，我得先去看看！"
+msgstr "Captain says the food’s better over there. I have to check first!"
+
+#: server/stories/meadow_folk.py
+msgid "困了困了。鸟也困了。一起下班！"
+msgstr "So sleepy. The birds are sleepy too. We all knock off together!"
+
+#: server/stories/meadow_folk.py
 msgid "它们都躲在我的帽子底下。别碰，满了。"
 msgstr "They’re all hiding under my hat. Don’t touch, it’s full."
+
+#: server/stories/meadow_folk.py
+msgid "下雨不扣面包！我问过了！"
+msgstr "I still get my loaves when it rains! I asked!"
 
 #: server/stories/meadow_folk.py
 msgid "那大家伙在打呼噜？难怪，我说今天的西风怎么一顿一顿的。我那支笛子要是还在……唉，丢磨坊那边了。"
@@ -672,23 +958,23 @@ msgid "你们跟它打了一架？草都知道了，趴了一片。"
 msgstr "You had a fight with it? The grass told me. It’s all lying down."
 
 #: server/stories/meadow_folk.py
-msgid "它从我跟前走过去，带着一身面包味。风都饿了。"
-msgstr "It walked past me smelling of bread. Even the wind got hungry."
+msgid "它走的时候带着一身面包味。我隔着半个草原都闻见了，风都饿了。"
+msgstr "It left smelling of bread. I could smell it across half the meadow. Even the wind got hungry."
 
 #: server/stories/meadow_folk.py
 msgid "刚才那支歌，把风也唱睡着了。……你脸上那个，挺精神。"
 msgstr "That song just now put the wind to sleep too. ...That thing on your face looks sharp."
 
 #: server/stories/meadow_folk.py
-msgid "它滚过来的。压了我三垄麦子。"
-msgstr "It rolled here. Over three rows of my wheat."
+msgid "它滚来的。压了三垄。麦子，疼。"
+msgstr "It rolled here. Three rows flat. Poor wheat."
 
 #: server/stories/meadow_folk.py
-msgid "回窝了。麦子扶起来了。"
-msgstr "Back in its nest. Wheat’s standing again."
+msgid "回窝了。麦子扶了。"
+msgstr "Back in its nest. Wheat’s up again."
 
 #: server/stories/meadow_folk.py
-msgid "打得好。麦子没踩着。"
+msgid "打得好。没踩麦子。"
 msgstr "Good fight. No wheat trampled."
 
 #: server/stories/meadow_folk.py
@@ -700,20 +986,20 @@ msgid "胡子。画歪了。"
 msgstr "Moustache. Crooked."
 
 #: server/stories/meadow_folk.py
-msgid "队长它们全去卡比兽肚子上了！那儿又软又暖和，我……我也想去。"
-msgstr "Captain and the others all moved to Snorlax’s belly! It’s soft and warm up there, and... I want to go too."
+msgid "有四只搬到卡比兽肚子上去了！那儿又软又暖和，我……我也想去。"
+msgstr "Four of them moved to Snorlax’s belly! It’s soft and warm up there, and... I want to go too."
 
 #: server/stories/meadow_folk.py
 msgid "它走路的时候，鸟全跟在后面！像游行！"
 msgstr "When it walked home, all the birds went after it! Like a parade!"
 
 #: server/stories/meadow_folk.py
-msgid "我看见了！砰！鸟都飞了！我赶了一早上都没赶动！"
-msgstr "I saw it! Boom! The birds all flew off! I’d been trying all morning!"
+msgid "我看见了！砰！鸟都飞了！我赶了那么久都没赶动！"
+msgstr "I saw it! Boom! The birds all flew off! And I’d been trying for so long!"
 
 #: server/stories/meadow_folk.py
-msgid "小穗姐现在天天喂它。那它算不算一只很大的鸟？"
-msgstr "Millie feeds it every day now. So does it count as a very big bird?"
+msgid "它跟着面包味就走了！鸟也是这样！那它算不算一只很大的鸟？"
+msgstr "It just went after the smell of bread! Birds do that too! So does it count as a very big bird?"
 
 #: server/stories/meadow_folk.py
 msgid "哈哈哈哈你的胡子！别擦！队长想看！"
@@ -748,7 +1034,7 @@ msgid "来了。"
 msgstr "Here it comes."
 
 #: server/stories/meadow_folk.py
-msgid "接住。……接住了一半。"
+msgid "接住。……接一半。"
 msgstr "Catch. ...Half caught."
 
 #: server/stories/meadow_folk.py
@@ -852,6 +1138,24 @@ msgstr "Tuff!!"
 msgid "……我脸上怎么凉凉的。"
 msgstr "...Why does my face feel cold?"
 
-#: server/stories/meadow_lullaby.py
-msgid "噗。你先别照镜子。"
-msgstr "Pfft. Don’t look in a mirror just yet."
+#: server/stories/meadow_words.py
+msgid "给它一份蜂蜜面包"
+msgstr "Give it a honey bread"
+
+#: server/stories/meadow_words.py
+msgid "吹响竹笛"
+msgstr "Play the bamboo flute"
+
+#: server/stories/meadow_words.py
+msgid "给它带了面包"
+msgstr "We brought you bread"
+
+#. said by 旁白
+#: server/stories/meadow_words.py
+msgid "十二袋面粉，到了十一袋半。漏的那半袋，从草原一直画到这里。"
+msgstr "Twelve sacks left, eleven and a half arrived. The other half is a white line all the way from the meadow."
+
+#. said by B
+#: server/stories/meadow_words.py
+msgid "有一只麻雀跟着来了。它现在是白的。"
+msgstr "A sparrow came along. It is a white one now."

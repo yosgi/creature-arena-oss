@@ -3,6 +3,9 @@ puts everybody to sleep except Snorlax, and is so offended that it draws on thei
 
 While Snorlax lies in the lane this is a way of waking it. Later, when it naps on the meadow, the
 partner can sing again; then only the faces are drawn on.
+
+Only a friend who stands near by with free hands falls asleep. Whoever is on another map, far away,
+in a battle, riding or reading goes on undisturbed and gets no moustache.
 """
 from math import dist
 
@@ -15,7 +18,7 @@ from world.regions import center, route
 SONG = 3.2  # seconds of singing before the first one falls asleep
 BEDS = ((50, 23), (52, 23))  # where the two lie: north of the road, all four in one picture
 SING = 'mead_sing'
-HAIR = 'mead_hair'  # '<morning until which it stays>:<how it is drawn>'
+HAIR = 'mead_hair'  # '<day it was drawn>:<how it is drawn>:<on whom, 0, 1 and x for Xiaosui>'
 DRAWN = {'small': 'whiskers', 'middle': 'moustache', 'big': 'curls'}
 SINGERS = eggs.family('igglybuff', *DRAWN)
 HOME = (9, 27)  # an Igglybuff hums among the tulips
@@ -24,13 +27,16 @@ HOME = (9, 27)  # an Igglybuff hums among the tulips
 def song(f, scene):
     f.mead_song = f.now
     f.mead_effect('song')
-    for i in f.mead_here():
+    scene['listeners'] = f.lullaby_ears(scene['by'])
+    for i in scene['listeners']:
         f.stop(i)
         f.egg_way_to_bed(i)
 
 
 def asleep(who, words):
     def fall(f, scene):
+        if who in (0, 1) and not f.falls_asleep(who, scene):
+            return
         f.sleep_down(who)
         if who in scene['cast']:
             scene['cast'][who].update(pose='sleep', pose_id=f.egg_next(), pose_until=f.now+60)
@@ -40,7 +46,7 @@ def asleep(who, words):
 
 
 def draw_faces(f, scene):
-    f.draw_faces(scene['take'])
+    f.draw_faces(scene['take'], [who for who in (0, 1) if f.dozing(who)]+['x'])
 
 
 def wake(f, scene):
@@ -93,26 +99,45 @@ class MeadowLullaby:
         self.mead_again_at = 0
         self.mead_hum = -1  # day on which the Igglybuff of the tulips came
 
+    def lullaby_on(self):
+        return bool(self.egg_scene and self.egg_scene['egg'].id == 'lullaby')
+
+    # ---- Who listens ----
+    def lullaby_ears(self, i):
+        """Trainer i and a friend close enough to hear it, without anything else to do."""
+        return [seat for seat in ((0, 1) if self.solo else self.witnesses(i)) if self.free_to_doze(seat)]
+
+    def free_to_doze(self, i):
+        p = self.players[i]
+        return bool(p['region'] == MEADOW and not self.offline[i] and not self.fights[i]
+                    and not self.results[i] and not p.get('ride') and not self.panel[i]
+                    and not self.life.talk[i])
+
+    def falls_asleep(self, i, scene):
+        """Asked when it is this trainer's turn: they may have left or begun something meanwhile."""
+        return (i in scene.get('listeners', ()) and self.free_to_doze(i)
+                and dist(self.players[i]['pos'], center(*BEDS[i])) < 8*24)
+
     # ---- Faces ----
     def hair_day(self):
         """Number of the day, counted from six in the morning."""
         return int((self.life.offset+self.now)/20-6)//24
 
-    def draw_faces(self, how):
-        self.flags[HAIR] = f'{self.hair_day()}:{DRAWN[how]}'
+    def draw_faces(self, how, whom):
+        on = {str(who) for who in whom} | {who for who in '01x' if self.hair(who)}
+        self.flags[HAIR] = f'{self.hair_day()}:{DRAWN[how]}:{"".join(sorted(on))}'
         self.want_save = True
         self.mead_effect('draw')
 
-    def hair(self):
-        """What is drawn on the faces, until the next morning."""
-        day, _, how = self.flags.get(HAIR, '').partition(':')
-        return how if day == str(self.hair_day()) else ''
+    def hair(self, who=None):
+        """What is drawn on this face (0, 1, 'x') or on any, until the next morning."""
+        day, how, on = (self.flags.get(HAIR, '')+'::').split(':')[:3]
+        return how if day == str(self.hair_day()) and (who is None or str(who) in on) else ''
 
     # ---- Sleep ----
     def egg_way_to_bed(self, i):
-        for seat in (0, 1) if self.solo else (i,):
-            self.paths[seat] = route(self.players[seat]['pos'], center(*BEDS[seat]), MEADOW,
-                                     blocked=self.walls(seat, MEADOW))
+        self.paths[i] = route(self.players[i]['pos'], center(*BEDS[i]), MEADOW,
+                              blocked=self.walls(i, MEADOW))
 
     def sleep_down(self, who):
         """Down they go; without a scene that wakes them they get up by themselves."""
@@ -121,13 +146,15 @@ class MeadowLullaby:
         if who in (0, 1) and self.players[who]['region'] == MEADOW:
             p = self.players[who]
             self.stop(who)
-            if self.road_asleep() and dist(p['pos'], center(*BEDS[who])) < 9*24:
+            if self.road_asleep() and dist(p['pos'], center(*BEDS[who])) < 30:
                 p['pos'] = center(*BEDS[who])
             p.update(face=0, moving=False)
             self.changes[who] += 1
 
     def dozing(self, who):
         since, until = self.mead_doze.get(who, (0, 0))
+        if who in (0, 1) and (self.players[who]['region'] != MEADOW or self.fights[who]):
+            return None
         return since if self.now < until else None
 
     def lullaby_wakes(self):
@@ -135,10 +162,14 @@ class MeadowLullaby:
         self.flags['road'] = '卡比兽醒了，让开了路。'
         self.flags['road_method'] = 'lullaby'
         self.want_save = True
-        move = self.start_road_move('lullaby', self.mead_here(), 'show')
+        slept = [i for i in self.tide_seats() if self.dozing(i)]
+        move = self.start_road_move('lullaby', slept or [self.egg_scene['by']], 'show')
         move['at'] = self.now
         self.mead_effect('show')
         self.mead_doze = {who: (since, self.now+2.6) for who, (since, _) in self.mead_doze.items()}
+
+    def road_way_now(self):
+        return self.road_move and self.road_move['method']
 
     def can_lull(self, i):
         """Whether the button of the lane begins the lullaby for this trainer."""
@@ -155,19 +186,26 @@ class MeadowLullaby:
         self.mead_song, self.mead_again_at = self.now, self.now+20
         self.mead_effect('song', i)
         self.mead_later = [(self.now+SONG+n*1.1, seat) for n, seat in enumerate(
-            (0, 1) if self.solo else self.witnesses(i))]
+            self.lullaby_ears(i))]
         self.mead_later.append((self.now+SONG+3.6, SINGERS[self.players[i]['lead']]))
 
     def tick_lullaby(self):
         for row in [r for r in self.mead_later if r[0] <= self.now]:
             self.mead_later.remove(row)
             if row[1] in DRAWN:
-                self.draw_faces(row[1])
+                slept = [seat for seat in (0, 1) if self.dozing(seat)]
+                if not slept:
+                    continue  # nobody is left to draw on
+                self.draw_faces(row[1], slept)
                 self.mead_doze = {k: (a, self.now+2) for k, (a, _) in self.mead_doze.items()}
-                self.mead_say('B', '……我脸上怎么凉凉的。', 2.6)
-                self.mead_say('A', '噗。你先别照镜子。', 4.6)
-            elif not self.fights[row[1]] and self.players[row[1]]['region'] == MEADOW:
+                self.mead_say('AB'[slept[-1]], '……我脸上怎么凉凉的。', 2.6)
+                if len(slept) == 2:
+                    self.mead_say('A', '噗。你先别照镜子。', 4.6)
+            elif self.free_to_doze(row[1]):
                 self.sleep_down(row[1])
+        if not self.mead_later and not self.lullaby_on() and self.road_way_now() != 'lullaby':
+            # The song was cut short: nobody has to lie there any longer.
+            self.mead_doze = {k: (a, min(b, self.now+2)) for k, (a, b) in self.mead_doze.items() if b > self.now}
         if self.mead_song and self.now-self.mead_song > 20:
             self.mead_song = None
         day = self.life.day(self.now)

@@ -12,7 +12,6 @@ from i18n import listing, say, segments, spoken
 from stories.dragon_photo import OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
 from stories.episode import COMMON, Episode
 from stories.lamplight import LAMP_KEY, LAMP_ROOMS
-from stories.meadow_data import RESULT
 from world.regions import OUTDOORS, ROOMS, TOWN, Z, center
 
 DRAGON = 'lamplight'  # the place where Ampharos sits
@@ -196,7 +195,7 @@ class TideStory(DragonPhoto):
             buttons = [['continue', '继续']]
         elif key == 'meadow_result':
             title = '通往牧场的路'
-            text = self.tide_lines(RESULT[self.road_way()])
+            text = self.tide_lines(self.result_rows())
             buttons = [['continue', '继续冒险']]
         elif key == 'tide_outcome':
             title = '电龙'

@@ -1,0 +1,520 @@
+"""Windmill Meadow when things do not go as planned: a friend who is elsewhere, fighting, riding or
+reading, a scene that ends at night, a restart in the middle, and words that must fit the picture."""
+import re
+import unittest
+from math import dist
+
+from reading import read_all
+from rooms.saves import REMODELED_REGIONS
+from stories import meadow_folk
+from stories.meadow_data import BODY, CART_CELLS, ENTRANCE, MEADOW, NAPS, RANCH, SIDE
+from stories.meadow_flour import FLOUR
+from stories.meadow_folk import DAYS, DUO, MAILI, NAMES, PU
+from test_meadow_story import clock, game, ids, lead, run, wake
+from world.regions import Z, cell, center, clear
+from world.sky import RAIN
+
+TIDE = Z('tide_town')
+
+
+def restart(f):
+    """What a server restart leaves: flags and the clock, but no scene."""
+    f.init_road()
+    f.init_eggs()
+    f.panel = [None, None]
+    f.load_meadow()
+
+
+def talk(f, i, key):
+    """The words of a new talk with this person."""
+    f.panel[i] = None
+    f.ticket += 1
+    f.panel[i] = (key, f.ticket)
+    text = str(f.actions(i)['text'])
+    f.panel[i] = None
+    return text
+
+
+def girl(f, i=0):
+    f.panel[i] = None
+    f.tide_talk(i, 5)
+    text = str(f.actions(i)['text'])
+    f.panel[i] = None
+    return text
+
+
+class SongWithoutTheFriend(unittest.TestCase):
+    def begin(self, friend, solo=False):
+        f = game(solo)
+        run(f, 9)
+        f.players[0].update(pos=center(52, 23))
+        friend(f)
+        lead(f, 'jigglypuff')
+        f.act(0, 'site', 'road')
+        self.assertTrue(run(f, 3, lambda: f.egg_scene))
+        return f
+
+    def to_the_end(self, f):
+        """The whole song. Returns everything written on the screen."""
+        said = set()
+        for _ in range(900):
+            f.tick(.1)
+            said |= {str(w['text']) for w in (f.egg_scene or {}).get('says', ()) if w.get('text')}
+            self.assertFalse(f.dozing(1), f.now)
+            if f.road_ready():
+                break
+        self.assertTrue(f.road_ready())
+        return said
+
+    def check(self, friend):
+        f = self.begin(friend)
+        said = self.to_the_end(f)
+        self.assertIn('甲睡着了。', said)
+        self.assertNotIn('乙也睡着了。', said)
+        worn = f.road_view(0, MEADOW)['mead']['worn']
+        self.assertEqual(['moustache', None], [w or None for w in worn])
+        return f
+
+    def test_a_friend_on_another_map_goes_on_playing(self):
+        f = self.check(lambda f: f.players[1].update(region=TIDE, pos=center(30, 30)))
+        self.assertEqual(TIDE, f.players[1]['region'])
+        self.assertIsNone(f.panel[1])
+        run(f, .2)
+        self.assertNotIn('你也有。」\n乙', str(f.actions(0)['text']))  # nobody answers from far away
+        self.assertNotIn('乙：', str(f.actions(0)['text']))
+
+    def test_a_friend_at_the_far_end_stays_awake(self):
+        self.check(lambda f: f.players[1].update(pos=center(12, 8)))
+
+    def test_a_friend_in_a_battle_keeps_every_input(self):
+        def fight(f):
+            f.players[1].update(pos=center(48, 26))
+        f = self.begin(fight)
+        m = next(iter(f.local[MEADOW].values()))
+        m['pos'] = center(48, 26)
+        f.act(1, 'challenge', m['id'])
+        battle, at, heard = f.fights[1], list(f.players[1]['pos']), []
+        self.assertTrue(battle)
+        act, battle.act = battle.act, lambda *a: heard.append(a)
+        for n in range(150):
+            f.act(1, 'attack', 1)
+            f.tick(.1)
+        self.assertIs(battle, f.fights[1])
+        self.assertEqual(150, len(heard))
+        self.assertEqual(at, f.players[1]['pos'])
+        self.assertFalse(f.dozing(1))
+
+    def test_a_friend_who_reads_keeps_the_page(self):
+        f = self.begin(lambda f: f.players[1].update(pos=center(48, 26)))
+        f.tell(1, (('旁白', '一页。'),), both=False)
+        f.tick(.05)
+        page = f.panel[1]
+        self.assertTrue(page)
+        run(f, 14)
+        self.assertEqual(page, f.panel[1])
+        self.assertFalse(f.dozing(1))
+
+    def test_a_friend_who_walked_away_is_left_alone(self):
+        f = self.begin(lambda f: f.players[1].update(pos=center(52, 24)))
+        run(f, 1)
+        f.players[1].update(pos=center(34, 30))
+        f.paths[1].clear()
+        self.to_the_end(f)
+
+    def test_nobody_offers_to_push_during_the_song(self):
+        f = self.begin(lambda f: f.players[1].update(pos=center(53, 24)))
+        for _ in range(100):
+            f.tick(.1)
+            self.assertNotIn('mead_push', ids(f, 1))
+
+    def test_a_song_that_is_cut_short_wakes_the_sleepers_at_once(self):
+        f = self.begin(lambda f: f.players[1].update(pos=center(52, 24)))
+        self.assertTrue(run(f, 25, lambda: f.dozing(1)))
+        f.egg_end()
+        self.assertTrue(run(f, 3, lambda: not (f.dozing(0) or f.dozing(1) or f.dozing('xiaosui'))))
+
+    def test_again_beside_the_napping_snorlax_only_the_listeners_are_drawn_on(self):
+        f = game()
+        f.flags.update(road='1', road_method='fight', mead_flour='0')
+        x, y = NAPS['fight']
+        f.players[0].update(pos=center(x-2, y+1))
+        f.players[1].update(region=TIDE, pos=center(30, 30))
+        lead(f, 'jigglypuff')
+        f.act(0, 'site', 'mead_sing')
+        said = set()
+        for _ in range(140):
+            f.tick(.1)
+            said |= {row[0] for row in f.mead_says}
+        self.assertEqual({'A'}, said & {'A', 'B'})
+        self.assertFalse(f.road_view(1, TIDE).get('mead', {}).get('worn', [0, 0])[1])
+
+
+class Push(unittest.TestCase):
+    def test_together_only_from_beside_the_lane(self):
+        for at in ((53, 14), (53, 33), (53, 40), (55, 36), (51, 43)):
+            f = game()
+            f.players[0].update(pos=center(53, 23))
+            f.players[1].update(pos=center(*at))
+            f.act(0, 'site', 'mead_push')
+            self.assertNotIn('mead_push', ids(f, 1), at)
+            f.act(1, 'site', 'mead_push')
+            f.tick(.05)
+            self.assertLess(dist(f.players[1]['pos'], center(*at)), 5, at)
+
+    def test_everybody_beside_the_lane_walks_there(self):
+        near = [(x, y) for x in range(48, 57) for y in range(18, 29)
+                if clear(center(x, y), MEADOW, set(BODY+CART_CELLS)) and dist((x, y), SIDE) < 5]
+        self.assertGreater(len(near), 20)
+        for at in near:
+            f = game()
+            f.players[0].update(pos=center(53, 23))
+            f.players[1].update(pos=center(*at))
+            f.act(0, 'site', 'mead_push')
+            run(f, .5)
+            self.assertIn('mead_push', ids(f, 1), at)
+            far, a = 0, list(f.players[1]['pos'])
+            f.act(1, 'site', 'mead_push')
+            for _ in range(200):
+                f.tick(.05)
+                far, a = max(far, dist(a, f.players[1]['pos'])), list(f.players[1]['pos'])
+                if f.mead_react:
+                    break
+            self.assertLess(far, 12, at)
+            self.assertEqual('roll', f.mead_react['kind'], at)
+
+    def test_the_answer_being_given_is_not_thrown_away(self):
+        f = game()
+        f.flags['meadow_met'] = '1'
+        f.players[0].update(pos=center(53, 24))
+        f.players[1].update(pos=center(40, 25))
+        f.act(0, 'site', 'road')
+        run(f, .3)
+        read_all(f)
+        f.listen, f.panel[1] = [None, None], None
+        f.players[1].update(pos=center(53, 23))
+        f.act(1, 'site', 'mead_push')
+        run(f, .5)
+        self.assertTrue(f.mead_shove[1])
+        f.act(0, 'resolve', [f.panel[0][1], 'fight'])
+        self.assertTrue(f.fights[0])
+        run(f, 3)
+        self.assertIsNone(f.mead_react)  # nobody rolls it over in the middle of a battle
+        self.assertFalse(f.held(1))
+
+    def test_bread_during_a_push(self):
+        f = game()
+        f.players[1].update(pos=center(53, 23))
+        f.act(1, 'site', 'mead_push')
+        wake(f, 'bread')
+        f.tick(.05)
+        self.assertFalse(any(f.mead_shove) or f.players[1]['moving'])
+
+    def test_not_while_the_friend_fights_it(self):
+        f = game()
+        f.begin_trial(1, 'road', False)
+        f.players[0].update(pos=center(53, 23))
+        self.assertNotIn('mead_push', ids(f, 0))
+        f.act(0, 'site', 'mead_push')
+        run(f, 3)
+        self.assertIsNone(f.mead_react)
+
+
+class NightAndRestart(unittest.TestCase):
+    def test_a_lane_opened_late_lets_the_flour_go_in_the_morning(self):
+        for hour in (17.2, 17.9, 20, 2):
+            with self.subTest(hour=hour):
+                f = game()
+                clock(f, hour)
+                f.tick(.05)
+                wake(f, 'flute')
+                self.assertTrue(run(f, 60, f.road_ready))
+                f.panel = [None, None]
+                run(f, 20)
+                self.assertNotIn(FLOUR, f.flags)
+                self.assertIn('cart', f.road_view(0, MEADOW)['mead'])
+                self.assertTrue(set(CART_CELLS) <= set(f.road_walls(MEADOW)))
+                self.assertNotIn('面粉车', ''.join(map(str, f.log[0])))
+                self.assertRegex(girl(f), '天一亮|明早')
+                clock(f, 6)
+                self.assertTrue(run(f, 60, lambda: f.mead_cart is not None))
+                self.assertNotIn('脸', str(f.mead_says))
+                self.assertTrue(run(f, 20, lambda: FLOUR in f.flags))
+                run(f, .5)
+                self.assertTrue(f.cart_today())
+                self.assertEqual(RANCH, f.life.residents[5].z)
+                self.assertIn('到了', girl(f))
+                self.assertIn('面粉车', ''.join(map(str, f.log[0])))
+
+    def test_nobody_on_the_meadow_in_the_morning(self):
+        f = game()
+        clock(f, 21)
+        wake(f, 'bread')
+        run(f, 60, f.road_ready)
+        for p in f.players:
+            p.update(region=TIDE, pos=center(30, 30))
+        clock(f, 8)
+        run(f, 2)
+        self.assertTrue(f.cart_today())
+
+    def test_the_cart_never_appears_or_goes_before_somebodys_eyes(self):
+        f = game()
+        clock(f, 21)
+        wake(f, 'bread')
+        run(f, 60, f.road_ready)
+        for p in f.players:
+            p.update(region=RANCH, pos=center(9, 25))
+        f.panel = [None, None]
+        clock(f, 8)
+        run(f, 2)
+        self.assertFalse(f.cart_today())
+        for p in f.players:
+            p['pos'] = center(35, 25)
+        run(f, 2)
+        self.assertTrue(f.cart_today())
+        f.players[0]['pos'] = center(9, 25)
+        run(f, 1)
+        clock(f, 19)
+        run(f, 1)
+        self.assertTrue(f.cart_today())  # still being looked at
+        f.players[0]['pos'] = center(35, 25)
+        run(f, 1)
+        self.assertFalse(f.cart_today())
+
+    def test_a_restart_in_the_middle_still_delivers_the_flour(self):
+        for way in ('bread', 'flute', 'fight'):
+            with self.subTest(way=way):
+                f = game()
+                wake(f, way)
+                run(f, 3)
+                restart(f)
+                self.assertTrue(run(f, 90, lambda: FLOUR in f.flags))
+                run(f, .5)
+                self.assertTrue(f.cart_today())
+                self.assertEqual(RANCH, f.life.residents[5].z)
+
+    def test_an_old_save_does_not_get_a_second_delivery(self):
+        f = game()
+        f.flags.update(road='卡比兽走到路边睡着了。', road_method='bread')
+        restart(f)
+        run(f, 5)
+        self.assertIsNone(f.mead_cart)
+        self.assertFalse(f.cart_today())
+        self.assertNotIn('cart', f.road_view(0, MEADOW)['mead'])
+
+    def test_the_lane_opens_as_soon_as_it_is_empty(self):
+        for way in ('fight', 'bread', 'flute', 'lullaby'):
+            f = game()
+            f.flags.update(road='1', road_method=way)
+            f.start_road_move(way, [0], 'show')
+            out = None
+            self.assertTrue(run(f, 12, lambda: f.mead_walk))
+            for _ in range(200):
+                f.tick(.05)
+                x, y = (f.mead_walk_point() or [center(*NAPS[way])])[0]
+                gone = x < center(ENTRANCE, 0)[0]-12 or abs(y-center(0, 24)[1]) > 48
+                out = out or gone and f.now
+                if f.road_ready():
+                    break
+            self.assertTrue(f.road_ready() and out, way)  # neither too early nor too late
+            self.assertLess(f.now-out, .6, way)
+
+    def test_wild_partners_of_old_saves_are_moved_to_free_ground(self):
+        self.assertIn(MEADOW, REMODELED_REGIONS)
+
+
+class Roles(unittest.TestCase):
+    def test_the_friend_takes_over_when_the_holder_leaves(self):
+        for way, verb in (('bread', '递近一点'), ('flute', '吹一声')):
+            f = game()
+            wake(f, way)
+            f.players[0].update(region=TIDE, pos=center(30, 30))
+            f.tick(.05)
+            hand = next(s for s in f.road_actions(1, MEADOW) if s['id'] == 'mead_hand')
+            self.assertEqual(verb, hand['verb'])
+            move = f.road_view(1, MEADOW)['mead']['move']
+            self.assertEqual((1, False), (move['lead'], move['both']))
+
+    def test_everybody_walks_to_the_front_row(self):
+        for at in ((47, 24), (52, 29), (49, 28)):
+            f = game()
+            f.players[0].update(pos=center(52, 24))
+            f.players[1].update(pos=center(*at))
+            wake(f, 'flute')
+            most = 0
+            for _ in range(500):
+                a = list(f.players[1]['pos'])
+                f.tick(.05)
+                most = max(most, dist(a, f.players[1]['pos']))
+                if f.road_move and f.road_move['phase'] == 'leave':
+                    break
+            self.assertLess(most, 12, at)
+            self.assertLess(dist(f.players[1]['pos'], center(52, 25)), 3)
+
+
+class Words(unittest.TestCase):
+    def meet(self, key, hour, sky=''):
+        f = game()
+        clock(f, hour)
+        for i in (0, 1):
+            f.players[i].update(region=TIDE, pos=center(30, 30))
+        run(f, 1)
+        f.sky = sky or f.sky
+        run(f, .2)
+        return f, talk(f, 0, key)
+
+    def test_the_first_meeting_fits_the_hour(self):
+        f, text = self.meet(DUO, 9)
+        self.assertIn('接着割', text)
+        for hour in (12.5, 19, 22):
+            f, text = self.meet(DUO, hour)
+            self.assertNotIn('割', text)
+        self.assertIn('赶鸟', self.meet(MAILI, 9)[1])
+        self.assertNotIn('站在你旁边吃', self.meet(MAILI, 19)[1])
+        self.assertNotIn('站那儿别动', self.meet(PU, 13)[1])
+        for key in DAYS:
+            seen = {self.meet(key, h)[1] for h in (9, 12.5, 19)}
+            self.assertEqual(3, len(seen), key)
+            self.assertNotEqual(self.meet(key, 9)[1], self.meet(key, 18.02)[1])
+
+    def lines(self, key, hour, sky='', n=8):
+        f, _ = self.meet(key, hour, sky)
+        return f, [talk(f, 0, key) for _ in range(n)]
+
+    def test_what_they_say_fits_the_hour_and_the_rain(self):
+        self.assertIn('上午', ''.join(self.lines(PU, 9)[1]))
+        self.assertNotIn('上午', ''.join(self.lines(PU, 15)[1]))
+        rain = sorted(RAIN)[0]
+        f, said = self.lines(DUO, 9, rain)
+        self.assertIn('收了', ''.join(said))
+        self.assertNotIn('一刀', ''.join(said))
+        self.assertNotEqual('cut', f.folk_point(dict(id=DUO))['doing'])
+        f, said = self.lines(MAILI, 9, rain)
+        self.assertIn('帽子底下', ''.join(said))
+        self.assertNotEqual('scare', f.folk_point(dict(id=MAILI))['doing'])
+
+    def test_on_the_way_they_do_not_talk_about_their_work(self):
+        f = game()
+        f.flags.update({'mead_met:'+k: '1' for k in DAYS})
+        clock(f, 17.9)
+        run(f, 1)
+        clock(f, 18.01)
+        run(f, .5)
+        for key in DAYS:
+            self.assertEqual('walk', f.folk_of(key)['doing'])
+            words = [line for rows in meadow_folk.LINES[key].values() if rows is not meadow_folk.LINES[key]['walk']
+                     for line in rows]
+            for _ in range(3):
+                said = talk(f, 0, key)
+                self.assertFalse([w for w in words if w in said], (key, said))
+
+    def test_a_duo_never_says_more_than_four_characters_at_once(self):
+        said = [w for rows in meadow_folk.LINES[DUO].values() for w in rows if '「' not in w]
+        said += list(meadow_folk.NEWS[DUO].values())
+        said += [w for rows in meadow_folk.MEET[DUO].values() for who, w in rows if who == NAMES[DUO]]
+        for line in said:
+            for part in filter(None, re.split('[，。！？……、]', line)):
+                self.assertLessEqual(len(part), 4, line)
+
+    def test_the_snack_remembers_a_promise_only_after_the_battle(self):
+        for way in NAPS:
+            f = game()
+            f.flags.update(road='1', road_method=way, mead_flour='-5')
+            f.life.bags[0]['bread'] = 1
+            f.road_snack(0, 'road')
+            f.tick(.05)
+            self.assertEqual(way == 'fight', '说好' in str(f.actions(0)['text']), way)
+
+    def test_the_flute_line_about_pushing_needs_a_push(self):
+        for push in (False, True):
+            f = game()
+            if push:
+                f.players[0].update(pos=center(53, 23))
+                f.act(0, 'site', 'mead_push')
+                run(f, 5)
+            wake(f, 'flute')
+            run(f, 60, f.road_ready)
+            self.assertEqual(push, '推了半天' in str(f.actions(0)['text']))
+
+    def test_xiaosui_tells_her_trouble_once(self):
+        f = game()
+        f.players[0].update(pos=center(53, 24))
+        f.players[1].update(pos=center(20, 30))
+        f.act(0, 'site', 'road')
+        run(f, .3)
+        self.assertIn('你们也过不去', str(f.actions(0)['text']))
+        f.panel = [None, None]
+        for i in (0, 1):
+            self.assertNotIn('你们也过不去', girl(f, i))
+        restart(f)
+        self.assertNotIn('你们也过不去', girl(f))
+        f = game()
+        self.assertIn('你们也过不去', girl(f))
+        self.assertNotIn('你们也过不去', girl(f, 1))
+
+    def test_an_old_save_that_heard_her_does_not_hear_it_again(self):
+        f = game()
+        f.flags['meadow_mill'] = '1'
+        restart(f)
+        self.assertNotIn('你们也过不去', girl(f))
+
+    def test_while_it_wakes_she_no_longer_counts_its_snores(self):
+        f = game()
+        girl(f)
+        wake(f, 'flute')
+        said = {girl(f) for _ in range(4)}
+        self.assertFalse([s for s in said if '呼噜' in s or '讲道理' in s or '奶酪' in s], said)
+
+    def test_the_tree_is_mentioned_once(self):
+        f = game()
+        f.flags.update(road='1', road_method='bread', mead_flour='-5', mead_told='1')
+        f.story_regions = lambda: {MEADOW, RANCH, TIDE, Z('mist_pines')}
+        self.assertEqual(1, sum('磨坊正南' in girl(f, i) for i in (0, 1, 0, 1)))
+
+    def test_what_one_reads_does_not_change_when_the_friend_opens_the_talk(self):
+        f = game()
+        f.flags['meadow_met'] = '1'
+        f.players[0].update(pos=center(53, 24))
+        for key in ('road', PU):
+            f.panel, f.mead_folk = [None, None], {}
+            f.ticket += 2
+            f.panel[0] = (key, f.ticket-1)
+            f.road_opened_panel(0, key)
+            before = str(f.actions(0)['text'])
+            f.panel[1] = (key, f.ticket)
+            f.players[1].update(pos=center(53, 23))
+            f.road_opened_panel(1, key)
+            for _ in range(3):
+                f.actions(1)
+                self.assertEqual(before, str(f.actions(0)['text']), key)
+
+
+class NobodyWalksThroughIt(unittest.TestCase):
+    def test_a_day_around_the_sleeping_snorlax(self):
+        for way in NAPS:
+            f = game()
+            f.players[0].update(pos=center(30, 24))
+            f.players[1].update(pos=center(31, 24))
+            f.flags.update(road='1', road_method=way, mead_flour='-5', mead_told='1')
+            f.make_room()
+            walls = set(f.nap_cells())
+            for _ in range(4800):
+                f.tick(.1)
+                inside = [k for k in DAYS if cell(f.folk_of(k)['pos']) in walls]
+                r = f.life.residents[5]
+                inside += ['xiaosui'] if r.z == MEADOW and cell(r.pos) in walls else []
+                inside += [m['key'] for m in f.local[MEADOW].values() if cell(m['pos']) in walls]
+                self.assertFalse(inside, (way, f.life.hour(f.now)))
+
+    def test_whoever_stands_where_it_lies_down_steps_aside(self):
+        f = game()
+        f.flags.update(road='1', road_method='bread', mead_flour='-5')
+        m = next(iter(f.local[MEADOW].values()))
+        m['pos'] = center(*NAPS['bread'])
+        f.folk_of(MAILI)['pos'] = center(*NAPS['bread'])
+        f.make_room()
+        self.assertNotIn(cell(m['pos']), f.nap_cells())
+        self.assertNotIn(cell(f.folk_of(MAILI)['pos']), f.nap_cells())
+
+
+if __name__ == '__main__':
+    unittest.main()
