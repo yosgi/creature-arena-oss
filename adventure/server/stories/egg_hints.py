@@ -35,7 +35,7 @@ class EggHints:
     def egg_again(self, egg, take):
         return self.egg_seen(egg.id, take) and (
             egg.again == 'always'
-            or egg.again == 'day' and self.egg_days.get(egg.id) != self.life.day(self.now))
+            or egg.again == 'day' and self.egg_days.get(egg.id) != self.egg_morning())
 
     def egg_open(self, egg):
         return not egg.when or bool(egg.when(self))

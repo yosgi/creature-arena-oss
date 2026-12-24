@@ -9,6 +9,7 @@
 from math import dist
 from random import SystemRandom
 
+from activities.life import HOUR
 from field.movement import direction
 from i18n import listing, say
 from stories import eggs
@@ -23,6 +24,7 @@ LEAVE = 10*TILE  # who walks further away than this has left
 STILL = 1  # seconds of standing still for start='near'
 HOME = 3.5  # seconds at most to run back to the trainer
 FLY = .7  # seconds to fly up or come down
+SUNRISE = 6  # o'clock
 
 
 def reading(text):
@@ -35,8 +37,8 @@ class Eggs(EggHints, EggCast):
 
     def init_eggs(self):
         self.egg_log = {}  # {egg: {take: {form, shiny, day}}}
-        self.egg_props = {}  # {'egg.prop': [state, last day or None]}
-        self.egg_days = {}  # {egg: day it was last seen}
+        self.egg_props = {}  # {'egg.prop': [state, egg_morning() of its only day or None]}
+        self.egg_days = {}  # {egg: egg_morning() when it was last seen}
         self.egg_scene = None
         self.egg_serial = SystemRandom().randrange(1 << 20)
         self.egg_hint = [None, None]  # egg the leading partner of each trainer looks at
@@ -52,6 +54,11 @@ class Eggs(EggHints, EggCast):
     def egg_seen(self, egg, take=None):
         rows = self.egg_log.get(egg, {})
         return take in rows if take else bool(rows)
+
+    def egg_morning(self):
+        """Number of the day as people live it: it changes at sunrise and not at midnight, while
+        somebody may stand there and look."""
+        return self.life.day(self.now-SUNRISE*HOUR)
 
     def egg_day(self, egg):
         """Day of the first time, or None."""
@@ -278,9 +285,9 @@ class Eggs(EggHints, EggCast):
         s['marked'] = True
         egg, take = s['egg'], s['egg'].takes[s['take']]
         today = self.life.day(self.now)
-        self.egg_days[egg.id] = today
+        self.egg_days[egg.id] = self.egg_morning()
         for name, state in take.stays.items():
-            self.egg_props[egg.id+'.'+name] = [state, today if take.until == 'day' else None]
+            self.egg_props[egg.id+'.'+name] = [state, self.egg_morning() if take.until == 'day' else None]
         if s['first'] and not self.egg_seen(egg.id, s['take']):
             a = s['cast'][PARTNER]
             self.egg_log.setdefault(egg.id, {})[s['take']] = dict(form=a['form'], shiny=a['shiny'], day=today)
@@ -383,7 +390,7 @@ class Eggs(EggHints, EggCast):
                 state, day = self.egg_props.get(egg.id+'.'+name, (None, None))
                 if s and s['egg'] is egg:
                     state, day = s['props'].get(name, state), None
-                if state and (day is None or day == self.life.day(self.now)):
+                if state and (day is None or day == self.egg_morning()):
                     props.append([egg.id+'.'+name, x, y, state, int(bool(flat))])
         offers = [] if self.solo and i else [
             [egg.key, *egg.at, self.egg_label(egg), *((egg.verb, 1) if offer == 'on' else ('看看', 0))]
