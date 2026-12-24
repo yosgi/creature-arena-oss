@@ -5,18 +5,20 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from activities.life import HOUR
 from reading import answer
 from rooms import saves
 from rooms.room import Room
+from stories import ranch_stage, scenes
 from stories.ranch_life import (
     CARDS,
     BLANKET, BOARD, COUNTED, DAIRYMAID, DOG, DOG_HOME, EWE, HEARD, KITE, KITE_KID, LETTER,
     DOG_POST, DOG_TIME, FLOWN, LOOKS, RANCH, REPLY, ROPE, SCENERY, SHEPHERD, STORY, WEAVER, WOOL,
 )
 from world.places import SPOTS
-from world.regions import MAPS, center, clear
+from world.regions import MAPS, TILE, center, clear
 
 
 class RanchLifeTests(unittest.TestCase):
@@ -134,6 +136,55 @@ class RanchLifeTests(unittest.TestCase):
         start()
         self.reload()
         self.assertFalse(self.f.egg_stage())
+
+    def test_only_those_near_the_scene_are_hushed(self):
+        """Near Damai as he runs, not near where he began; whoever gave the strap always is."""
+        f = self.f
+        far = center(58, 8)
+        x, y = center(*DOG_POST)
+        f.flags.update({HEARD: '1', ROPE: '1'})
+        self.talk(DOG, 'give')
+        self.close()
+        f.players[1].update(region=RANCH, pos=[x+2*TILE, y])
+        self.assertTrue(scenes.hushed(f, 1))
+        f.players[1]['pos'] = far
+        self.assertEqual('', scenes.hushed(f, 1))
+        self.assertEqual('', scenes.refuses(f, 1, 'throw', None))
+        f.now += DOG_TIME-.1
+        self.assertTrue(scenes.hushed(f, 0))  # he has left the one who gave it far behind
+        f.players[1]['pos'] = [x+2*TILE, y]
+        self.assertEqual('', scenes.hushed(f, 1))
+        f.players[1]['pos'] = center(*DOG_HOME)
+        self.assertTrue(scenes.hushed(f, 1))
+        f.players[1].update(region=SPOTS['bay']['z'])
+        self.assertEqual('', scenes.hushed(f, 1))
+        f.now += 2
+        self.assertEqual('', scenes.hushed(f, 0))
+
+    def test_the_short_acts_hush_only_those_near(self):
+        f = self.f
+        for name, place in ranch_stage.PLACES.items():
+            with self.subTest(name):
+                spot = SPOTS[place]
+                f.players[1].update(region=RANCH, pos=center(spot['x'], spot['y']+2))
+                f.players[0].update(region=RANCH, pos=center(4, 30))
+                f.ranch_acts = {}
+                ranch_stage.perform(f, name, **(dict(seats=[True, False]) if name in ('pay', 'refund') else dict(seat=0)))
+                self.assertTrue(scenes.hushed(f, 0))  # takes part
+                self.assertTrue(scenes.hushed(f, 1))
+                f.players[1]['pos'] = center(spot['x'], spot['y']+(-10 if spot['y'] > 20 else 10))
+                self.assertEqual('', scenes.hushed(f, 1))
+                f.now += ranch_stage.SHOWS[name]
+                self.assertEqual('', scenes.hushed(f, 0))
+
+    def test_only_an_egg_on_the_ranch_keeps_the_scene_quiet(self):
+        f = self.f
+        f.flags.update({HEARD: '1', ROPE: '1'})
+        self.talk(DOG, 'give')
+        self.close()
+        for z, playing in ((SPOTS['bay']['z'], (RANCH,)), (RANCH, ())):
+            with mock.patch.object(f, 'egg_scene', dict(egg=mock.Mock(z=z))):
+                self.assertEqual(playing, ranch_stage.playing(f))
 
     def hour(self, hour):
         life = self.f.life

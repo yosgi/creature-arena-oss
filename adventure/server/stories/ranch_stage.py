@@ -5,11 +5,13 @@ Nothing here is progress, so nothing here is saved.
 """
 from math import dist
 
+from world.places import SPOTS
 from world.regions import TILE, Z, cell, center, route
 
 RANCH = Z('ranch')
 LAKE_NET = 'lake_net'
 ROOMS = {RANCH, Z('room.wool_shed'), Z('room.dog_house'), Z('room.cheese_house')}
+NEAR = 9*TILE  # whoever is closer watches a scene; a friend further away goes on
 KEEP = 40  # seconds an act is still told to a page that comes later
 
 
@@ -27,25 +29,63 @@ def trail_time(path, speed):
     return sum(dist(a, b) for a, b in zip(path, path[1:]))*TILE/speed
 
 
+def walked(path, speed, age):
+    """The cell somebody has reached on a trail after this many seconds."""
+    left = max(0, age)*speed/TILE
+    for a, b in zip(path, path[1:]):
+        step = dist(a, b)
+        if left < step:
+            return a[0]+(b[0]-a[0])*left/step, a[1]+(b[1]-a[1])*left/step
+        left -= step
+    return path[-1]
+
+
 def perform(field, name, **data):
     field.ranch_acts[name] = dict(data, at=round(field.now, 2))
 
 
 # Seconds each act is worth watching (web/ranch_people.js); one along a path takes as long as the way.
 SHOWS = {'pay': 2.4, 'refund': 2.9, 'kite': 2.6, 'letter': 5.6}
+# Where an act is to be seen; the others move along their path.
+PLACES = {'pay': 'ranch_fraud', 'refund': 'ranch_fraud', 'kite': 'farm_kite', 'letter': 'farm_kid'}
+
+
+def scenes_on(field):
+    """What the ranch shows just now, as (cell, seats that take part). It goes by the clock and not
+    by progress, so it always ends."""
+    found = []
+    for name, act in field.ranch_acts.items():
+        age = field.now-act['at']
+        # Coins come from or go to several seats, everything else is done by one.
+        seats = [n for n, gave in enumerate(act['seats']) if gave] if 'seats' in act else [act['seat']]
+        if 'path' in act:
+            if age < act['wait']+trail_time(act['path'], act['speed'])+1:
+                found.append((walked(act['path'], act['speed'], age-act['wait']), seats))
+        elif age < SHOWS.get(name, 0):
+            spot = SPOTS[PLACES[name]]
+            found.append(((spot['x'], spot['y']), seats))
+    run = field.ranch_running()
+    if run:
+        found.append((walked(run['path'], run['speed'], run['age']-run['wait']), field.ranch_run.get('seats', ())))
+    return found
+
+
+def hush(field, i):
+    """Whoever takes part, and whoever is near what is shown at that moment (`hush` in episode.py)."""
+    p = field.players[i]
+    return p['region'] == RANCH and any(i in seats or dist(p['pos'], center(*at)) < NEAR
+                                        for at, seats in scenes_on(field))
 
 
 def playing(field):
     """(RANCH,) while the ranch shows something: nothing wild attacks and no news is told (`playing` in
-    episode.py). It goes by the clock and not by progress, so it always ends; and it needs somebody
-    on the ranch to see it. An easter egg has a word of its own: it would end if we spoke up."""
-    if field.egg_scene or not any(field.players[i]['region'] == RANCH and not field.offline[i]
+    episode.py). It needs somebody on the ranch to see it. An easter egg here has a word of its own:
+    it would end if we spoke up. One on another map does not matter."""
+    egg = field.egg_scene
+    if egg and egg['egg'].z == RANCH or not any(field.players[i]['region'] == RANCH and not field.offline[i]
                                   for i in field.team(0)):
         return ()
-    shows = field.ranch_running() or any(
-        field.now-a['at'] < (a['wait']+trail_time(a['path'], a['speed'])+1 if 'path' in a else SHOWS.get(k, 0))
-        for k, a in field.ranch_acts.items())
-    return (RANCH,) if shows else ()
+    return (RANCH,) if scenes_on(field) else ()
 
 
 def staged_panel(field, point, rows):

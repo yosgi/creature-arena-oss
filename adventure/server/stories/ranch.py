@@ -98,7 +98,7 @@ PAID_ROWS = (('旁白', '阿响收下金币，嘴上说着要去买药，脚却�
 
 class RanchStory:
     def init_ranch(self):
-        # after the win: {'start': time they ran, or None while a result is still open}
+        # after the win: {'start': time they ran, or None while a result is still open, 'seats': who won}
         self.ranch_run = None
         self.ranch_stay = False  # after the win: Xiaojuan and Amu are still where they were
         self.ranch_tale = None  # ticket of the talk about the parasol
@@ -389,7 +389,7 @@ class RanchStory:
         if FRAUD in self.flags or EVIDENCE not in self.flags:
             return
         self.flags[FRAUD] = '拆穿了假牧羊人，小卷回到阿牧身边。'
-        self.ranch_run, self.ranch_stay = dict(start=None), True
+        self.ranch_run, self.ranch_stay = dict(start=None, seats=tuple(seats)), True
         back = self.ranch_paid()
         for seat in ([0] if self.solo else [0, 1]):
             note, paid = '', back[seat]
@@ -531,6 +531,7 @@ EPISODE = Episode(
     opened=lambda f, i, key: f.ranch_met(i, key),
     view=lambda f, i, z: ranch_stage.view(f, z),
     playing=ranch_stage.playing,
+    hush=ranch_stage.hush,
     posts=lambda f, resident: f.ranch_herder_post(resident),
     escort=escort,
     goal=lambda f, i, home: f.ranch_goal(home),

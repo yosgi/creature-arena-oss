@@ -5,6 +5,7 @@ from pathlib import Path
 from reading import answer, read_all
 from rooms import saves
 from rooms.room import Room
+from stories import scenes
 from stories.ranch import (
     CALL, CHOICE, EVIDENCE, FRAUD, HERDER, HERDER_BESIDE, HERDER_LOOK, HERDER_OUTSIDE, HUT,
     PAID, RANCH, RETURN, RUN_PATH, RUN_TIME, SHEEP, SHEEP_HOME,
@@ -129,6 +130,13 @@ class RanchStoryTest(unittest.TestCase):
         field.ranch_flee()
         self.assertTrue(field.egg_stage())
         self.assertTrue(field.left_alone(0))
+        # Whoever won is part of it, the friend only close to where the two are at that moment.
+        field.players[0].update(region=RANCH, pos=center(58, 8))
+        field.players[1].update(region=RANCH, pos=center(33, 20))
+        self.assertTrue(scenes.hushed(field, 0))
+        self.assertEqual('', scenes.hushed(field, 1))
+        field.players[1]['pos'] = center(33, 30)
+        self.assertTrue(scenes.hushed(field, 1))
         field.offline = [True, True]
         self.assertFalse(field.egg_stage())
         field.offline = [False, False]
