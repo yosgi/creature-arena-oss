@@ -109,7 +109,7 @@ GIFT_WHILE = {PU: ('wind', 'pipe'), DUO: ('cut',), MAILI: ('scare', 'feed', 'res
 def register(places):
     for key, day in DAYS.items():
         places.spot(key, MEADOW, *day[0][1], NAMES[key], 'story', verb='对话')
-    places.spot(MAILI_BED, MILL, 9, 7, NAMES[MAILI], 'story', verb='对话')
+    places.spot(MAILI_BED, MILL, 9, 6, NAMES[MAILI], 'story', verb='对话')
 
 
 def plan(key, hour):

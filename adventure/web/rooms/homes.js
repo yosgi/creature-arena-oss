@@ -8,9 +8,8 @@ import { kit, since } from './kit.js'
 import { TOWN_HOMES } from './town_homes.js'
 import { BAY_HOMES } from './bay_homes.js'
 import { REMADE } from './remade.js'
-import { WINDMILL } from './windmill.js'
 
-const ALL={...TOWN_HOMES,...BAY_HOMES,...REMADE,...WINDMILL}, pieces=new Map(), clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+const ALL={...TOWN_HOMES,...BAY_HOMES,...REMADE}, pieces=new Map(), clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 export const isHome=id=>!!ALL[id]
 export const homeLights=id=>ALL[id]?.lights?.map(([x,y,r,color='#ffdf8a'])=>({x,y,r,color}))
 export function homeRoom(art,id,map) {

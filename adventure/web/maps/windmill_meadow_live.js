@@ -11,11 +11,12 @@ const tone = (hex, v) => `rgb(${K(hex)[v].map(Math.round).join()})`
 const pop = ago => ago < .35 ? 1 + Math.sin(ago / .35 * Math.PI) * .25 : 1
 const drawn = kind => ({ n: kind?.n || 0, ago: kind?.ago ?? 99 })
 
-function lantern({ art, t, dark, wet = 0 }, u, v, length = 7) {
+function lantern({ art, t, dark, wet = 0 }, u, v, length = 7, alone = false) {
   const a = Math.sin(t * 1.8 + u) * (.1 + wind(u, v, t, wet) * .3), x = u + Math.sin(a) * length, y = v + Math.cos(a) * length
   art.line(u, v, x, y, '#4a3028', 1)
   art.rect(x - 4, y, 8, 2, '#4a3a3a'); art.rect(x - 3, y + 2, 6, 7, dark > .1 ? '#ffd873' : '#cfe3e0'); art.rect(x - 1, y + 2, 1, 7, '#4a3a3a'); art.rect(x - 4, y + 9, 8, 2, '#4a3a3a')
-  if (dark > .1) art.glow(x, y + 5, 17 + Math.sin(t * 4 + u), '#ffcf7a77')
+  // The lamps of the map (`lamps` of the map file) give the light; one that is not among them glows itself.
+  if (alone && dark > .1) art.glow(x, y + 5, 17 + Math.sin(t * 4 + u), '#ffcf7a77')
 }
 // A big pinwheel with six frames to a sixth of a turn.
 const pinwheel = (color, f) => () => {
@@ -28,6 +29,13 @@ const pinwheel = (color, f) => () => {
 
 export const LIVE = {
   postlamp(E, u, v) { lantern(E, u + 14, v - 42) },
+  // The lamp somebody leaves on the cloth for the night.
+  picnic({ art, dark }, u, v) {
+    if (dark <= .1) return
+    const x = u - 13, y = v - 18
+    art.oval(x, y, 7, 2, '#2a203055'); art.rect(x - 2, y - 14, 5, 1, '#3a2f3c'); art.rect(x - 3, y - 13, 1, 3, '#3a2f3c'); art.rect(x + 3, y - 13, 1, 3, '#3a2f3c')
+    art.rect(x - 4, y - 10, 9, 2, '#4a3a3a'); art.rect(x - 3, y - 8, 7, 7, '#ffd873'); art.rect(x - 1, y - 6, 3, 4, '#fff6cf'); art.rect(x - 4, y - 1, 9, 2, '#4a3a3a')
+  },
   millrope({ art, t, row }, u, v) {
     const pull = Math.max(0, 1 - Math.abs((row('mead_rope')?.ago ?? 9) - 1) / 1.2) * 9, sway = Math.sin(t * 1.6) * (pull ? 0 : 1.5)
     art.line(u + 10, v - 53, u - 40, v - 66, '#cdb27c', 1); art.line(u + 10, v - 52, u + 10 + sway, v - 22 + pull, '#cdb27c', 1.5)
@@ -62,7 +70,6 @@ export const LIVE = {
   },
   honeycart({ art, t, dark }, u, v) {
     for (let i = 0; i < 4 && dark < .4; i++) { const a = t * (1.1 + i * .2) + i * 2, x = u + 14 + Math.cos(a) * (18 + i * 4), y = v - 34 + Math.sin(a * 1.6) * 10; art.rect(x, y, 3, 2, '#f2c33c'); art.rect(x + 1, y, 1, 2, '#3a2a20') }
-    if (dark > .1) art.glow(u + 14, v - 29, 26 + Math.sin(t * 3), '#ffcf7a66')
   },
   haybarn(E, u, v) { lantern(E, u + 40, v - 57, 4) },
   // Dressed by whoever comes by, one thing after the other; fresh again every morning.
@@ -79,7 +86,7 @@ export const LIVE = {
     if (has(3)) { const y = v - 33 - drop(3); for (let i = 0; i < 6; i++) art.rect(u - 8 + Math.cos(i) * 3, y + Math.sin(i) * 3, 3, 3, '#e2452f'); art.rect(u - 7, y + 1, 2, 2, '#3a2438') }
     if (has(4)) stamped(c, sprite('pin1' + pinFrame(t, u, 5), t, pinwheel(COLORS[1], pinFrame(t, u, 5))), u + 29, v - 30 - drop(4))
     if (has(5)) { const beat = Math.floor(t * 1.5) % 2; for (const s of [-1, 1]) { const x = u + s * 27; art.oval(x, v - 47 - drop(5), 5, 4, s < 0 ? '#8a5a3c' : '#6d8fc0'); art.oval(x + s * 3, v - 51 - beat * (s > 0) - drop(5), 3, 3, s < 0 ? '#a87850' : '#8fb0dc'); art.rect(x + s * 6, v - 51 - beat * (s > 0) - drop(5), 2, 1, '#f2b23c') } }
-    if (dark > .3 && k) lantern({ art, t, dark, wet }, u - 24, v - 38, 5)
+    if (dark > .3 && k) lantern({ art, t, dark, wet }, u - 24, v - 38, 5, true)
   },
   stook({ c, t, row, art }, u, v) {
     const { n, ago } = drawn(row('mead_sheaf')), places = [[-13, 0], [13, 1], [0, 4], [-7, -6], [8, -6], [0, -9]]

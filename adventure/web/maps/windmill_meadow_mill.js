@@ -102,7 +102,7 @@ function sails(c, t, u, v, a, size = 1, torn = 0) {
 // Pulling the rope brakes the sails; let go, they catch up with a cloud of flour. scene() of the
 // map notes the last pull here, because houses do not get the things to do.
 export const rope = { at: -99, pulled(ago, t) { this.at = t - ago }, ago(t) { return t < this.at ? 99 : t - this.at } }
-// One angle for the sails outside and the wheels inside (rooms/windmill.js), so that both go on
+// One angle for the sails outside and the wheels inside (rooms/windmill_meadow.js), so that both go on
 // together, also when the two of a shared screen are on either side of the door.
 const works = {}
 export function milling(t) {
@@ -127,7 +127,6 @@ export const MILL = {
     // A lantern swings from the gallery beside the door.
     const a = Math.sin(t * 1.9) * (.12 + wind(u, v, t) * .25), x = u - 24 + Math.sin(a) * 13, y = v - 50 + Math.cos(a) * 13
     art.line(u - 24, v - 51, x, y, '#4a3028', 1); art.rect(x - 3, y, 7, 8, '#4a3a3a'); art.rect(x - 2, y + 1, 5, 6, dark > .1 ? '#ffd873' : '#d9c79a')
-    if (dark > .1) art.glow(x + .5, y + 4, 17 + Math.sin(t * 5), '#ffcf7a88')
     // Flour drifts out of the door when the stones run fast.
     if (pull > 2.4 && pull < 8) for (let i = 0; i < 12; i++) { const k = (t * .55 + i / 12) % 1; art.oval(u - 4 + k * 46 + Math.sin(i * 3) * 6, v - 10 - k * 26 + Math.sin(i * 5) * 7, 3 + k * 6, 2 + k * 4, `rgba(255,250,236,${.5 * (1 - k)})`) }
   },

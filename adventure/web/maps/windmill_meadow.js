@@ -17,7 +17,7 @@ export default {
   // and its wheel, the hollow on top of the rick, the ropes of the swings, the bench with both.
   free: { strawman: [-36, -80, 44, -28], sluice: [-34, -62, 34, 16], rick: [-24, -86, 50, -34], oak: [-50, -72, 78, 2], kitebench: [-22, -40, 48, 2] },
   boulders: { 10: { size: ROLLER, around: 88, paint: roller } },
-  lamps: { postlamp: [14, -32, 66, '#ffd08a'], honeycart: [14, -28, 46, '#ffd08a'], haybarn: [40, -46, 54, '#ffd08a'] },
+  lamps: { postlamp: [14, -32, 66, '#ffd08a'], honeycart: [14, -28, 46, '#ffd08a'], haybarn: [40, -46, 54, '#ffd08a'], picnic: [-13, -23, 44, '#ffd08a'] },
   live: { ...LIVE, oldmill: oldmillLive, oldpump: oldpumpLive },
   critters: ({ family, still, drift, flock, crab }) => [
     drift(['skiploom', 'hoppip', 'hoppip', 'hoppip', 'jumpluff'], 15, 15),

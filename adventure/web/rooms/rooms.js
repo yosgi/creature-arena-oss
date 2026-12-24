@@ -21,8 +21,9 @@ import { skyNow, moment, paintPane, sunlight, shade, SCALE } from './daylight.js
 import { curtains, dust, wetGlass, at } from './alive.js'
 import { photoBench, ROOMS as TIDE_TOWN } from './tide_town.js'
 import { ROOMS as RANCH } from './ranch.js'
+import { ROOMS as WINDMILL_MEADOW } from './windmill_meadow.js'
 
-export const ROOMS = { ...TIDE_TOWN, ...RANCH }
+export const ROOMS = { ...TIDE_TOWN, ...RANCH, ...WINDMILL_MEADOW }
 export const ours = id => !!ROOMS[id]
 const SMALL = 44  // things lower than this never turn pale
 const ready = new Map(), pictures = new Map()

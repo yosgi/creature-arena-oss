@@ -115,27 +115,27 @@ msgstr "Sea chart"
 msgid "红线一直通到沉船湾。"
 msgstr "A red line runs all the way to Shipwreck Bay."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "磨盘"
 msgstr "Millstone"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "谷子从中间掉进去，面粉从边上跑出来。"
 msgstr "Grain goes in at the middle, flour comes out at the sides."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "谷仓"
 msgstr "Granary"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "袋口缝着面包房的名字。"
 msgstr "The bakery's name is stitched on the sacks."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "齿轮"
 msgstr "Gears"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "小齿轮一转，屋顶就吱呀一声。"
 msgstr "When the little gear turns, the roof gives a creak."
 
