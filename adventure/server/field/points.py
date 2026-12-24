@@ -26,20 +26,27 @@ class Points:
         """Whether this place is a clue that is done and gone. Shortcuts stay."""
         return s['id'] in self.flags and s['kind'] == 'clue' and s['id'] not in SKILLS
 
+    def place_now(self, s, z):
+        """An entry of SPOTS as it is now, or None when it is not in this zone or not there."""
+        k = s['id']
+        if (self.storm_zone if k == 'raikou' else s['z']) != z or not self.visible_spot(s):
+            return None
+        change = place_hook(k, 'point')
+        return change(self, dict(s)) if change else None if self.settled(s) else dict(s)
+
+    def guests(self, z):
+        """Places outside SPOTS, which come and go."""
+        return [point for extra in hooks('extra_points') for point in extra(self, z)]
+
     def locations(self, z):
         """The places of a zone as the browser gets them, for both trainers."""
-        out = []
-        for s in SPOTS.values():
-            k = s['id']
-            if (self.storm_zone if k == 'raikou' else s['z']) != z or not self.visible_spot(s):
-                continue
-            change = place_hook(k, 'point')
-            point = change(self, dict(s)) if change else None if self.settled(s) else dict(s)
-            if point:
-                out.append(point)
-        for extra in hooks('extra_points'):
-            out.extend(extra(self, z))
-        return out
+        return [*filter(None, (self.place_now(s, z) for s in SPOTS.values())), *self.guests(z)]
+
+    def location(self, key, z):
+        """One of them, without working out all the others, or None."""
+        if key in SPOTS:
+            return self.place_now(SPOTS[key], z)
+        return next((s for s in self.guests(z) if s['id'] == key), None)
 
     def spots_for(self, i, z):
         """The places of a zone for one trainer."""

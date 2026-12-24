@@ -76,7 +76,7 @@ class EggHints:
                 for seat in self.egg_seats(egg, i)]
         for suits in (self.egg_new, self.egg_again):
             for seat, take in rows:
-                if take and suits(egg, take) and self.egg_cast(egg, i, seat):
+                if take and suits(egg, take) and self.egg_here(egg, i, seat):
                     return seat, take
         return None
 
@@ -100,7 +100,7 @@ class EggHints:
             for egg in here:
                 take = self.egg_fits(egg, i, self.players[i]['slot'])
                 if (take and self.egg_new(egg, take) and (egg.both or not (self.solo and i))
-                    and self.egg_cast(egg, i)):
+                    and self.egg_here(egg, i, i)):
                     self.egg_hint[i] = egg
                     break
         for i in (0,) if self.solo else (0, 1):
@@ -111,7 +111,7 @@ class EggHints:
                     continue
                 slot = next((n for n in self.party[i][1:]
                              if (take := self.egg_fits(egg, i, n)) and self.egg_new(egg, take)), None)
-                if slot is not None and self.egg_cast(egg, i):
+                if slot is not None and self.egg_here(egg, i, i):
                     self.egg_ball[i] = (egg, slot)
                     break
         self.egg_listen(near)
@@ -138,7 +138,7 @@ class EggHints:
                 continue
             at = center(*egg.local_at)
             if (any(p['region'] == egg.z and dist(p['pos'], at) <= HEAR and self.egg_free(i)
-                    and not (self.solo and i) and self.egg_cast(egg, i)
+                    and not (self.solo and i) and self.egg_here(egg, i, i)
                     for i, p in enumerate(self.players))
                 and nobody(egg)):
                 self.egg_murmured[egg.id] = self.now
