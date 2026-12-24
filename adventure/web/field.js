@@ -360,7 +360,8 @@ export function update(s,me) {
   const preferred=near.filter(m=>front(m)===front(near[0]))
   const locked=near.find(m=>m[0]===selected)
   if(!a.wild.some(m=>m[0]===selected && dist(m)<260) || (target?.[0]===selected && !locked))select(null)
-  aim(preferred.includes(locked) ? locked : pickWild(preferred,target?.[0],dist))
+  // Nobody starts a battle while a song puts everybody to sleep (stories/meadow_lullaby.py).
+  aim(a.trip?.mead?.hush?.[me] ? null : preferred.includes(locked) ? locked : pickWild(preferred,target?.[0],dist))
   const can=!a.lines[me] && inReach(target) && !a.busy && performance.now()>=pendingUntil
   // The server switches to the next ball in stock by itself; keep label and count in step.
   const balls=shopUi.ballInfo(a,index)
