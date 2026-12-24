@@ -6,6 +6,7 @@
 // (public in town_train.py); trainAt / carAt are its translation.
 import { tr } from './i18n.js'
 import { above as aboveTail } from './world/labels.js'
+import { onTop } from './world/on_top.js'
 import {TOWN_KINDS,drawBuilding,buildingGlow,wheelAt,carouselAt} from './town_art.js'
 
 
@@ -214,12 +215,16 @@ function bubble(g,text,x,y,color='#5a2c26',size=9,key='') {
   g.font='bold '+size+'px system-ui'; g.textAlign='center'
   const rows=text.split('\n'), w=Math.max(...rows.map(r=>g.measureText(r).width))+12, h=rows.length*(size+3)+7
   let mid=x
+  // Placed now, written after the light with the names (world/on_top.js).
   if(key) { const at=aboveTail(key,x,y,w,h); mid=at[0]+w/2; y=at[1]+h; x=Math.max(at[0]+9,Math.min(at[0]+w-9,x)) }
-  g.fillStyle='#2c2233'; g.beginPath(); g.roundRect(mid-w/2-1,y-h-1,w+2,h+2,7); g.fill()
-  g.beginPath(); g.moveTo(x-5,y); g.lineTo(x,y+6); g.lineTo(x+5,y); g.fill()
-  g.fillStyle='#fffaf0'; g.beginPath(); g.roundRect(mid-w/2,y-h,w,h,6); g.fill()
-  g.beginPath(); g.moveTo(x-4,y-1); g.lineTo(x,y+4); g.lineTo(x+4,y-1); g.fill()
-  g.fillStyle=color; rows.forEach((r,n)=>g.fillText(r,mid,y-h+size+3+n*(size+3)))
+  onTop(g,()=>{
+    g.font='bold '+size+'px system-ui'; g.textAlign='center'
+    g.fillStyle='#2c2233'; g.beginPath(); g.roundRect(mid-w/2-1,y-h-1,w+2,h+2,7); g.fill()
+    g.beginPath(); g.moveTo(x-5,y); g.lineTo(x,y+6); g.lineTo(x+5,y); g.fill()
+    g.fillStyle='#fffaf0'; g.beginPath(); g.roundRect(mid-w/2,y-h,w,h,6); g.fill()
+    g.beginPath(); g.moveTo(x-4,y-1); g.lineTo(x,y+4); g.lineTo(x+4,y-1); g.fill()
+    g.fillStyle=color; rows.forEach((r,n)=>g.fillText(r,mid,y-h+size+3+n*(size+3)))
+  })
 }
 // Wrap long sentences to two or three lines, so bubbles do not cross half the screen.
 const CJK=/[\u3400-\u9fff]/
@@ -732,7 +737,7 @@ function raceScene(art,g,objects,play,s,now,t,ids) {
       if(boost && !rest) for(let m=0;m<3;m++) art.oval(x+Math.sin(a)*(9+m*7),y-Math.cos(a)*(9+m*7)*.6,3-m*.6,2,'#fff2cf99')
       if(box) art.sprite(id,x,y-hop,face,fun==='nap'&&art.imgs[id+'Sleep']?'Sleep':rest?'Idle':'Walk',size,t+n,!!shiny,true)
       if(fun==='nap') { g.fillStyle='#fff8cc'; g.font='bold 9px system-ui'; g.textAlign='left'; g.fillText('Z z',x+13,y-12) }
-      if(seat>=0) { g.font='bold 8px system-ui'; g.textAlign='center'; g.lineWidth=2; g.strokeStyle='#132d37'; g.strokeText(name,x,y-28); g.fillStyle=seat?'#9beaff':'#ffe58a'; g.fillText(name,x,y-28)
+      if(seat>=0) { onTop(g,()=>{ g.font='bold 8px system-ui'; g.textAlign='center'; g.lineWidth=2; g.strokeStyle='#132d37'; g.strokeText(name,x,y-28); g.fillStyle=seat?'#9beaff':'#ffe58a'; g.fillText(name,x,y-28) })
         if(fun) bubble(g,'！',x,y-38,'#c23a34',10) }
     }])
   })
