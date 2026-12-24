@@ -116,9 +116,15 @@ class Aside(unittest.TestCase):
             self.assertTrue(give_way(f, person))
             f.now += PATIENCE+.1
             self.assertFalse(give_way(f, person))
+            person.waypoints = [center(30, 29)]
+            self.assertTrue(give_way(f, person), 'their own place is taken')
+            person.waypoints = [center(32, 29)]
         f.players[0]['moving'] = f.players[1]['moving'] = True
         person.waits = None
         self.assertFalse(give_way(f, person))  # who walks on is no obstacle
+        f.players[0]['moving'] = False
+        person.waits, person.pos = None, [f.players[0]['pos'][0]+16, f.players[0]['pos'][1]]
+        self.assertFalse(give_way(f, person), 'nobody waits right on top of a trainer')
 
     def test_the_way_round_two_trainers_does_not_lead_through_ampharos(self):
         f = self.f

@@ -162,8 +162,9 @@ def give_way(f, person):
     if not person.waypoints or person.z >= OUTDOORS:
         return False
     still = [cell(p['pos']) for p in f.players if p['region'] == person.z and not p['moving'] and not p.get('ride')]
-    if not still:
-        return False
+    if not still or any(p['region'] == person.z and not p.get('ride') and dist(p['pos'], person.pos) < TILE
+                        for p in f.players):
+        return False  # nobody stops right on top of a trainer
     taken = set(still)
     if len(still) == 2 and max(abs(still[0][k]-still[1][k]) for k in (0, 1)) <= 2:
         taken.add(tuple((still[0][k]+still[1][k])//2 for k in (0, 1)))
@@ -185,6 +186,8 @@ def give_way(f, person):
     if around:
         person.waypoints = around
         return False
+    if cell(goal) in still:
+        return True  # a trainer has their place just now
     if getattr(person, 'waits', None) is None:
         person.waits = f.now
     return f.now-person.waits < PATIENCE
