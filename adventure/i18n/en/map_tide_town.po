@@ -6,3 +6,115 @@ msgstr ""
 #: server/world/maps/tide_town.py
 msgid "花边长椅"
 msgstr "Bench by the flowers"
+
+#: server/world/maps/tide_town.py
+msgid "灯塔下的长椅"
+msgstr "Bench under the lighthouse"
+
+#: server/world/maps/tide_town.py
+msgid "从这儿看，海一直连到天上。"
+msgstr "From here the sea goes all the way up to the sky."
+
+#: server/world/maps/tide_town.py
+msgid "光扫过去，海亮一下，又黑了。数一数，隔七下。"
+msgstr "The light sweeps by, the sea shines once and goes dark. Count along: every seven."
+
+#: server/world/maps/tide_town.py
+msgid "海和雨分不出来了。灯塔还是亮着。"
+msgstr "You can’t tell the sea from the rain. The lighthouse is still lit."
+
+#: server/world/maps/tide_town.py
+msgid "面包房的小桌"
+msgstr "Little table by the bakery"
+
+#: server/world/maps/tide_town.py
+msgid "桌布上有一圈杯子印。桌子底下还有几粒面包渣。"
+msgstr "A ring from a cup on the tablecloth. A few crumbs under the table."
+
+#: server/world/maps/tide_town.py
+msgid "面包房关门了，香味还没关。"
+msgstr "The bakery is closed. The smell isn’t."
+
+#: server/world/maps/tide_town.py
+msgid "伞够大，淋不着。水渠里的水声大了一点。"
+msgstr "The parasol is big enough to stay dry. The channel sounds a little louder."
+
+#: server/world/maps/tide_town.py
+msgid "坐上去"
+msgstr "Get on"
+
+#: server/world/maps/tide_town.py
+msgid "船板跷跷板"
+msgstr "Ship’s plank see-saw"
+
+#: server/world/maps/tide_town.py
+msgid "咯吱。这块板以前在海上，现在也还是一上一下的。"
+msgstr "Creak. This plank used to be at sea. It still goes up and down."
+
+#: server/world/maps/tide_town.py
+msgid "咯吱，咯吱。轻一点，隔壁睡了。"
+msgstr "Creak, creak. Gently, next door is asleep."
+
+#: server/world/maps/tide_town.py
+msgid "把脸伸进去"
+msgstr "Put your face in"
+
+#: server/world/maps/tide_town.py
+msgid "照相馆的立牌"
+msgstr "Photo studio cut-out"
+
+#: server/world/maps/tide_town.py
+msgid "洞刚好露出一张脸。弥生说，笑大一点。"
+msgstr "The hole fits one face. Yayoi says, bigger smile."
+
+#: server/world/maps/tide_town.py
+msgid "黑乎乎的，也得笑一个。"
+msgstr "Pitch dark. Smile anyway."
+
+#: server/world/maps/tide_town.py
+msgid "脸湿了，身子没湿。"
+msgstr "Wet face, dry body."
+
+#: server/world/maps/tide_town.py
+msgid "瞭望台的雾钟"
+msgstr "Fog bell at the lookout"
+
+#: server/world/maps/tide_town.py
+msgid "放纸船"
+msgstr "Launch a paper boat"
+
+#: server/world/maps/tide_town.py
+msgid "水渠"
+msgstr "Channel"
+
+#: server/world/maps/tide_town.py
+msgid "刷一刷"
+msgstr "Paint"
+
+#: server/world/maps/tide_town.py
+msgid "待修的小船"
+msgstr "Boat under repair"
+
+#: server/world/maps/tide_town.py
+msgid "摇绞盘"
+msgstr "Turn the winch"
+
+#: server/world/maps/tide_town.py
+msgid "蟹笼"
+msgstr "Crab pot"
+
+#: server/world/maps/tide_town.py
+msgid "称一称"
+msgstr "Weigh in"
+
+#: server/world/maps/tide_town.py
+msgid "鱼市的大秤"
+msgstr "Fish market scale"
+
+#: server/world/maps/tide_town.py
+msgid "打水漂"
+msgstr "Skip a stone"
+
+#: server/world/maps/tide_town.py
+msgid "扁石头"
+msgstr "Flat stones"

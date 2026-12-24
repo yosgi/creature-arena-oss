@@ -26,6 +26,9 @@ CATCH = ('三只大钳蟹，还有一只在跟你招手。', '一只旧靴子，
 # ---- Skipping stones ----
 SKIP_TIME = 2.4
 # ---- The scale ----
+WEIGHTS = ('{name}站上去，指针动都没动。鱼贩往上添了一条小鱼，平了。',
+           '{name}加上你，正好等于一筐鱼、半筐虾，再搭一只靴子。',
+           '{name}踩上去，指针转了一整圈，又回到零。鱼贩说，不收钱，快下来。')
 HEAVY = {'snorlax', 'onix', 'steelix', 'golem', 'graveler', 'lapras', 'gyarados', 'rhydon', 'rhyhorn', 'tyranitar',
          'dragonite', 'aggron', 'metagross', 'entei', 'raikou', 'suicune', 'venusaur', 'blastoise', 'mantine',
          'kangaskhan', 'ursaring', 'arcanine', 'charizard', 'salamence', 'swampert', 'machamp'}
@@ -173,9 +176,7 @@ def weigh(f, i, s):
     form, name = f.players[i].get('lead'), f.treat_name(i)
     size = 2 if form in HEAVY else 0 if form in LIGHT else 1
     f.toys[s['id']] = size
-    f.share(i, say(('{name}站上去，指针动都没动。鱼贩往上添了一条小鱼，平了。',
-                    '{name}加上你，正好等于一筐鱼、半筐虾，再搭一只靴子。',
-                    '{name}踩上去，指针转了一整圈，又回到零。鱼贩说，不收钱，快下来。')[size], name=name))
+    f.share(i, say(WEIGHTS[size], name=name))
 
 
 def view_scale(f, row, s):

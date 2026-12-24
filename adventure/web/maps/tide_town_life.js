@@ -168,12 +168,12 @@ function beam({ c, art, objects, t, dark }) {
   objects.push([9e5, () => {
     c.save(); c.globalCompositeOperation = 'lighter'
     for (const s of [0, Math.PI]) {
-      const a = t * .62 + s, dx = Math.cos(a), dy = Math.sin(a) * .42, near = Math.sin(a), len = 330 + near * 150, w = 15 + 22 * (near + 1), n = Math.hypot(dx, dy)
+      const a = t * .45 + s, dx = Math.cos(a), dy = Math.sin(a) * .42, near = Math.sin(a), len = 330 + near * 150, w = 15 + 22 * (near + 1), n = Math.hypot(dx, dy)
       const u = x + dx / n * len, v = y + dy / n * len * .9 + 40 * (near + 1), px = -dy / n * w, py = dx / n * w
       // Nested cones of different length: bright at the lamp, nothing at the end.
       for (let k = 1; k <= 7; k++) { const q = k / 7; c.fillStyle = `rgba(255,238,170,${(.05 + near * .014) * dark})`; c.beginPath(); c.moveTo(x, y - 3); c.lineTo(x + (u - x) * q - px * q, y + (v - y) * q - py * q); c.lineTo(x + (u - x) * q + px * q, y + (v - y) * q + py * q); c.lineTo(x, y + 3); c.fill() }
     }
-    c.restore(); art.glow(x, y, 30 + Math.max(0, Math.sin(t * .62)) * 14, '#fff0b0aa')
+    c.restore(); art.glow(x, y, 30 + Math.max(0, Math.sin(t * .45)) * 14, '#fff0b0aa')
   }])
 }
 export function scene(E) { sea(E); channel(E); if (seen(E, 948, 880)) pot(E); stones(E); if (seen(E, 756, 470, 130)) bunting(E); beam(E) }
