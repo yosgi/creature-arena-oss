@@ -25,6 +25,7 @@ export function flashSave() {
 export function toast(str) {
   hideToast()
   const el = $('toast')
+  el.classList.remove('low')
   el.textContent = str
   el.hidden = false
   // An open dialog covers normal layers, so the toast moves to the top layer (popover) while it

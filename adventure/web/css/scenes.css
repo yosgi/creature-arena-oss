@@ -81,6 +81,7 @@ html[data-couch="2"]:not([data-gamepad]) { --key-a:'K'; --key-b:'L' }
 #mapTag.out { animation:epTagOut .28s ease-in both }
 /* The toast normally sits where the title card is, so it moves down. */
 body[data-episode] #toast { top:56% }
+#toast.low { top:63% }
 @keyframes epIn { from { opacity:0; transform:translateY(-34px) scale(.9) rotate(2deg) } }
 @keyframes epOut { to { opacity:0; transform:translateY(-22px) scale(.96) } }
 @keyframes epChar { from { opacity:0; transform:translateY(-.5em) rotate(calc(var(--tilt)*-3)) scale(.6) } }
