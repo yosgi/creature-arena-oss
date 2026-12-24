@@ -323,7 +323,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby):
         point['mead'] = 'snorlax'
         if not self.tide_story['active'] and 'road' not in self.flags:
             return point
-        if self.road_move or self.mead_walk:
+        if self.road_move or self.mead_walk or any(self.mead_shove) or any(self.mead_slide):
+            # Nothing to talk to: the friend of someone who pushes only sees "push together".
             return dict(point, roadMoving=True)
         if 'road' in self.flags:
             if self.shared_story_claimed('road'):

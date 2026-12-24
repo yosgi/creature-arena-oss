@@ -180,7 +180,11 @@ class Push(unittest.TestCase):
             for i in range(2):
                 f.players[i].update(pos=center(53, 23+i))
             f.act(0, 'site', 'mead_push')
+            f.tick(.05)
+            lane = next(q for q in f.view(1)['trip']['spots'] if q['id'] == 'road')
+            self.assertTrue(lane['roadMoving'])
             if not solo:
+                self.assertEqual({'mead_push'}, ids(f, 1))
                 run(f, 2)  # time to read "push together" and press
                 f.act(1, 'site', 'mead_push')
             run(f, 1.8)
