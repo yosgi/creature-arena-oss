@@ -274,6 +274,12 @@ function person(art, c, objects, s, t, m, now) {
 }
 function sheafAt(c, x, y) { c.fillStyle = '#8a6420'; c.beginPath(); c.ellipse(x, y, 7, 3, 0, 0, 7); c.fill(); for (let k = -3; k <= 3; k++) { c.strokeStyle = k % 2 ? '#edc75c' : '#d2a23c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + k * 1.6, y); c.lineTo(x + k * 2.6, y - 18); c.stroke() } c.fillStyle = '#d2483f'; c.fillRect(x - 5, y - 9, 10, 2) }
 
+// The bread crumbs that lead to its mouth: single ones far away, more and bigger ones near it.
+const CRUMBS = Array.from({ length: 34 }, (_, k) => {
+  const near = 1 - (1 - k / 33) ** 2.2, r = frac(Math.sin(k * 12.9) * 43758.5), q = frac(Math.sin(k * 78.2) * 24634.6)
+  return [mix(px(45.5), px(53) + 4, near) + r * 9 - 4, px(24) + 5 + (q - .5) * (18 - near * 6), .8 + q * r * 1.6 + near * .7]
+})
+
 // ---- Called by world.js ----
 export const owns = spot => !!spot.mead && spot.mead !== 'flute'
 let last = null
@@ -287,7 +293,7 @@ export function draw(art, c, objects, trip, view, pos, t) {
   }
   if (!m || m.crumbs === undefined) return
   const now = clock(m, t), { dark, wet } = m
-  if (m.crumbs) for (let k = 0; k < 13; k++) { const u = px(46) + k * 11 + frac(k * .618) * 6, v = px(24) + 5 + Math.sin(k * 2.1) * 7; art.rect(u - 1, v - 1, 5, 4, '#6b4020'); art.rect(u, v, 3, 2, '#f0b860'); art.rect(u, v - 1, 2, 1, '#fff0c0') }
+  if (m.crumbs) for (const [u, v, r] of CRUMBS) { art.oval(u, v + 1, r + 1, r * .7 + 1, '#6b4020'); art.oval(u, v, r, r * .7, '#e0a04c'); if (r > 1.4) art.rect(u - 1, v - 1, 1.5, 1, '#fff0c0') }
   if (m.cart) {
     const [x, y, goes] = cartAt(m.cart, now)
     if (goes) trail(art, m.cart.way.map(q => q.map(px)), (now - m.cart.at) * m.cart.speed)
@@ -405,12 +411,20 @@ export function overlay(art, c, s, view, pos, t) {
     const spot = s.scene.trip.spots.find(p => p.id === who)
     const at = who === 'A' || who === 'B' ? pos[who === 'B' ? 1 : 0] : who === 'snorlax' ? last?.big && [last.big.x - 50, last.big.y - 34]
       : who === 'xiaosui' ? last?.cart?.[2] ? last.cart : walker && [px(walker[3]), px(walker[4])] : spot && [spot.px ?? px(spot.x), spot.py ?? px(spot.y)]
-    if (at && at[0] > view.x - 20 && at[0] < view.x + view.w + 20 && at[1] > view.y - 10 && at[1] < view.y + view.h + 40) say(c, at[0], at[1] - 34, text, view, big ? 12.5 : 9.5, age)
+    if (at && at[0] > view.x - 20 && at[0] < view.x + view.w + 20 && at[1] > view.y - 10 && at[1] < view.y + view.h + 40) say(c, at[0], at[1] - 34, text, view, big ? 12.5 : 9.5, age, who === 'snorlax' ? null : last?.big)
   }
 }
-function say(c, x, y, text, view, size, age) {
+// A bubble that would cover the face or the belly of Snorlax slides off to the side of its speaker.
+export function beside(left, top, w, h, x, big, view) {
+  if (!big) return left
+  const a = big.x - (big.lying ? 100 : 46), b = big.x + (big.lying ? 72 : 46), high = big.y - (big.lying ? 74 : 118)
+  if (left > b || left + w < a || top > big.y || top + h < high) return left
+  const to = x < big.x ? a - w - 5 : b + 5
+  return to < view.x + 4 || to + w > view.x + view.w - 4 ? left : to
+}
+function say(c, x, y, text, view, size, age, big) {
   const { rows, w: wide } = rowsOf(c, text, size, size * 13), step = Math.round(size * 1.35), w = Math.ceil(wide) + 14, h = rows.length * step + 8
-  const [left, top] = placeBubble(x, y, w, h, 0, view), tail = clamp(x, left + 9, left + w - 9), k = clamp(age / .14, .2, 1)
+  const [near, top] = placeBubble(x, y, w, h, 0, view), left = beside(near, top, w, h, x, big, view), tail = clamp(x, left + 9, left + w - 9), k = clamp(age / .14, .2, 1)
   c.save(); c.globalAlpha = k; c.fillStyle = INK
   c.beginPath(); c.roundRect(left - 1.3, top - 1.3, w + 2.6, h + 2.6, 7); c.fill(); c.beginPath(); c.moveTo(tail - 6, top + h); c.lineTo(tail + 6, top + h); c.lineTo(tail, top + h + 7.5); c.fill()
   c.fillStyle = '#fffaf0'; c.beginPath(); c.roundRect(left, top, w, h, 6); c.fill(); c.beginPath(); c.moveTo(tail - 4, top + h - 1); c.lineTo(tail + 4, top + h - 1); c.lineTo(tail, top + h + 5); c.fill()

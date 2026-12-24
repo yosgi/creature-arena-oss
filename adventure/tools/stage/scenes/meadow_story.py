@@ -1,7 +1,7 @@
 """The story of the windmill meadow at every step: Snorlax in the lane, the ways to wake it, the
 flour cart, and the people of the meadow at different hours."""
 from stories.meadow_data import MEADOW, NAPS
-from stories.meadow_flour import FLOUR
+from stories.meadow_flour import DUE, FLOUR
 from world.regions import center
 
 
@@ -100,6 +100,16 @@ def ranch(s):
     s.quiet()
 
 
+def cart_waits(hour):
+    """The lane was opened in the evening: the flour leaves in the morning."""
+    def play(s):
+        f = met(s, x=49, y=25, hour=hour)
+        f.flags.update({'road': '1', 'road_method': 'flute', DUE: '1'})
+        f.life.residents[5].z, f.life.residents[5].pos = MEADOW, center(46, 24)
+        s.quiet()
+    return play
+
+
 def found_flute(s):
     f = met(s)
     s.at('windmill_meadow', 33, 20)
@@ -163,9 +173,11 @@ SCENES = {
     'up_flute': later('flute', 17.4), 'after_night': later('bread', 22),
     'egg_lullaby': lullaby(), 'egg_lullaby_small': lullaby('igglybuff'),
     'egg_lullaby_big': lullaby('wigglytuff'), 'sing_again': sing_again,
-    'flour_ranch': ranch, 'found_flute': found_flute,
+    'flour_ranch': ranch, 'flour_evening': cart_waits(17.3), 'flour_night': cart_waits(21),
+    'flour_morning': cart_waits(7), 'found_flute': found_flute,
     'mill_day': mill, 'mill_night': lambda s: mill(s, 22, 7),
     'pu_day': folk(10, 9, 9), 'pu_noon': folk(22, 21, 13), 'pu_evening': folk(33, 20, 18.6),
     'duo_day': folk(48, 40, 9), 'duo_noon': folk(56, 37, 13), 'maili_day': folk(9, 19, 9),
-    'maili_noon': folk(21, 15, 12),
+    'maili_noon': folk(21, 15, 12), 'pu_rain': folk(22, 21, 13, '小雨'), 'duo_rain': folk(48, 40, 9, '小雨'),
+    'maili_rain': folk(9, 19, 9, '小雨'),
 }

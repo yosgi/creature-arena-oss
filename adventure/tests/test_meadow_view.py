@@ -49,6 +49,14 @@ class View(unittest.TestCase):
           console.log(JSON.stringify([birds('scare',null),birds('scare','bird'),birds('wet',null)]))''')
         self.assertEqual([5, 4, 2], got)  # in the rain two of them look out from under his hat
 
+    def test_bubbles_leave_the_face_and_the_belly_of_snorlax_free(self):
+        got = node('''
+          const at=(x,big)=>S.beside(x-60,500,120,30,x,big,view), lies={x:1370,y:595,lying:true}, sits={x:1340,y:595}
+          console.log(JSON.stringify([at(1270,lies)+120,at(1310,sits)+120,at(1100,lies),S.beside(1210,400,120,30,1270,lies,view)]))''')
+        self.assertLess(got[0], 1270)
+        self.assertLess(got[1], 1294)
+        self.assertEqual([1040, 1210], got[2:])  # far away or above it nothing changes
+
     def test_a_frame_makes_no_new_canvas_once_the_pictures_are_painted(self):
         got = node('''
           const states=[{crumbs:true},{crumbs:true,shove:[10,null]},{crumbs:true,move:{way:'bread',phase:'hands',at:10,n:2,lead:0,both:true}},
