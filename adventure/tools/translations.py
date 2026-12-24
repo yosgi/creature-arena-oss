@@ -38,6 +38,8 @@ EVERYDAY = {'伙伴', '薄荷', '面团', '屋里的人'}
 NAMELESS = {'{name}想让阿影{choice}。'}  # i18n: skip
 FIXED = {'、': 'between the items of a list', '，': 'between the parts of a list', '「{words}」': 'something said',
          '{speaker}：「{words}」': 'something said by someone'}
+# One person under several names in Chinese.
+SAME_PERSON = ({'绯', '绯姨', '绯婆婆'},)  # i18n: skip
 DATA_FILES = ('data/field_skills.json', 'data/progression.json')
 # Where a text may be continued with +: after a line or a sentence.
 JOINT = re.compile('[\n\u3000。！？」]')
@@ -399,6 +401,7 @@ def check(sources):
                           f'{e.text[:40]!r}')
         errors += glossary_mistakes(language, files)
         errors += name_mistakes(language, files)
+        errors += name_twins(language, files)
     return errors
 
 
@@ -442,6 +445,23 @@ def name_mistakes(language, files):
                         and wanted.split()[-1].lower() not in e.translation.lower()):
                     yield (f'i18n/{language}/{name}: {source!r} is called {wanted!r}, which is missing in '
                            f'{e.translation!r}')
+
+
+def name_twins(language, files, people=None):
+    """No two people share a name, and nobody has one of the names a trainer may get at the start."""
+    if people is None:
+        people = [(row['source'], row['translation']) for row in glossary(language)
+                  if row['note'] and row['translation'][:1].isupper()]
+    from creatures.roster import TRAINER_NAMES
+    texts = {e.text: e.translation for rows in files.values() for e in rows if not e.context}
+    owners = {}
+    for source, name in [*people, *((hero, texts.get(hero)) for pool in TRAINER_NAMES for hero in pool)]:
+        if name:  # Uncle Joe and Old Joe would be twins too
+            owners.setdefault(name.split()[-1].lower(), {})[source] = name
+    for twins in owners.values():
+        if len(twins) > 1 and not any(set(twins) <= same for same in SAME_PERSON):
+            yield f'i18n/{language}: one name for several people: '+', '.join(
+                f'{source} {name}' for source, name in twins.items())
 
 
 def status():
