@@ -8,16 +8,32 @@ msgid "铃野的烈焰马"
 msgstr "Bellamy's Rapidash"
 
 #: server/stories/reins.py
-msgid "铃野正在马场教人骑马，跑完这一圈就过来。"
-msgstr "Bellamy's giving a riding lesson in the yard. She'll come over after this lap."
-
-#: server/stories/reins.py
 msgid "铃野正从马场往这儿跑，马上就到。"
 msgstr "Bellamy's running over from the riding yard. She'll be here any moment."
 
 #: server/stories/reins.py
-msgid "有人上了道馆的擂台，铃野先跑过去了。"
-msgstr "Someone's up on the gym stage, so Bellamy has run over there."
+#, fuzzy
+#| msgid "铃野正在马场教人骑马，跑完这一圈就过来。"
+msgid "铃野正在马场教人骑马，跑完这一圈就过来，最多等一分半。"
+msgstr "Bellamy's giving a riding lesson in the yard. She'll come over after this lap, a minute and a half at most."
+
+#: server/stories/reins.py
+msgid "铃野刚回马场，跟那边说完话就过来。"
+msgstr "Bellamy's only just back in the yard. She'll come over once she's done there."
+
+#: server/stories/reins.py
+#, fuzzy
+#| msgid "有人上了道馆的擂台，铃野先跑过去了。"
+msgid "有人在道馆的擂台边找铃野，她先跑过去了。"
+msgstr "Someone's asking for Bellamy at the gym stage, so she's run over there."
+
+#: server/stories/reins.py
+msgid "道馆里有人在等铃野。再过一会儿，她就得先过去一趟。"
+msgstr "Someone's waiting for Bellamy in the gym. She'll have to run over there in a moment."
+
+#: server/stories/reins.py
+msgid "马场那边有人在等，铃野先回去了。想找她，再到擂台边喊一声。"
+msgstr "Someone's waiting in the yard, so Bellamy has gone back. Need her? Call from the stage again."
 
 #: server/stories/reins.py
 msgid "骑上去"
@@ -149,8 +165,8 @@ msgid "往回跑！到铃野跟前一松手，让它自己停。"
 msgstr "Head back! When you reach Bellamy, let go and it will stop by itself."
 
 #: server/stories/reins.py
-msgid "铃野还在道馆那边。等她回来，再到她跟前停一次。"
-msgstr "Bellamy's still over at the gym. Once she's back, stop in front of her again."
+msgid "铃野还在道馆那边，在这儿等一等，她忙完就回来。"
+msgstr "Bellamy's still over at the gym. Wait here, she'll be back when she's done."
 
 #: server/stories/reins.py
 msgid "收到了"

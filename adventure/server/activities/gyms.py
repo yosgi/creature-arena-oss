@@ -235,7 +235,7 @@ class Gyms():
         """The leader reacts once the player closes the result and is back in the room."""
         after, self.gym_after[i] = self.gym_after[i], None
         room = self.gym_room(i)
-        if after and room and room.leader == after[0]:
+        if after and room and room.leader == after[0] and room.ready():
             room.act_out(after[1], LINES[after[0]][after[1]])
 
     def tick_gyms(self):

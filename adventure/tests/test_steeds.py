@@ -827,6 +827,71 @@ class Lesson(unittest.TestCase):
         put(f, 1, RANCH, 24, 13)
         self.assertTrue(self.follow(f, 20, lambda: 'reins' in f.seen[0]))
 
+    def test_a_friend_who_idles_in_the_gym_does_not_keep_her(self):
+        for spot in ((12, 5), (12, 18)):
+            f = self.start(False)
+            put(f, 1, GYM, 12, 5)
+            self.assertTrue(self.follow(f, 12, lambda: self.places(f)[2]))
+            put(f, 1, GYM, *spot)
+            self.assertTrue(self.follow(f, 25, lambda: self.places(f)[0]))
+            self.assertIn('再到擂台边', f.notices[1][1])
+            self.assertFalse(self.follow(f, 60, lambda: not self.places(f)[0]))
+            put(f, 1, GYM, 12, 18)
+            f.tick(DT)
+            put(f, 1, GYM, 12, 5)  # steps up again
+            self.assertTrue(self.follow(f, 40, lambda: self.places(f)[2]))
+
+    def test_the_two_take_turns_with_her(self):
+        f = self.start(False)
+        put(f, 1, GYM, 12, 5)
+        self.assertTrue(self.follow(f, 12, lambda: self.places(f)[2]))
+        run(f, .5)
+        f.act(1, 'dismiss', None)  # what she says about the wind
+        self.assertTrue(self.follow(f, 25, lambda: self.places(f)[0]))
+        f.inspect(1, 'wind_rematch')  # at once again: the yard comes first
+        self.assertIn('刚回马场', f.notices[1][1])
+        self.assertFalse(self.follow(f, reins_story.TURN-2, lambda: not self.places(f)[0]))
+        self.assertTrue(self.follow(f, 15, lambda: self.places(f)[2]))
+        # An open challenge that nobody answers does not hold her either.
+        f.inspect(1, 'wind_rematch')
+        self.assertTrue(self.follow(f, reins_story.PATIENCE+15, lambda: self.places(f)[0]))
+        self.assertIsNone(f.panel[1])
+
+    def test_she_does_not_leave_her_own_battle(self):
+        f = self.start(False)
+        put(f, 1, GYM, 12, 5)
+        self.assertTrue(self.follow(f, 12, lambda: self.places(f)[2]))
+        f.inspect(1, 'wind_rematch')
+        f.resolve(1, [f.actions(1)['ticket'], 'fight'])
+        self.assertTrue(f.fights[1])
+        for off in (DT, 8):
+            f.offline[1] = True
+            self.assertFalse(self.follow(f, off, lambda: self.places(f)[0] or f.suzuno_way))
+            f.offline[1] = False
+            self.assertFalse(self.follow(f, 2, lambda: self.places(f)[0] or f.suzuno_way))
+        f.finish_trial(f.fights[1], 'A')
+        f.act(1, 'ok', None)
+        self.assertTrue(self.follow(f, 3, lambda: self.places(f)[2]))
+        self.assertTrue(self.follow(f, 40, lambda: self.places(f)[0]))
+
+    def test_both_sides_are_told_once(self):
+        f = self.start(False)
+        put(f, 1, RANCH, 40, 40)
+        self.talk(f)
+        run(f, 1.6)
+        put(f, 1, GYM, 12, 5)
+        heard, last = [[], []], list(f.notices)
+        def listens():
+            for i in (0, 1):
+                if f.notices[i] is not last[i]:
+                    last[i] = f.notices[i]
+                    heard[i].append(str(f.notices[i][1]))
+            return self.places(f)[2]
+        self.assertTrue(self.follow(f, reins_story.LESSON+20, listens))
+        self.assertEqual(['最多等一分半', '马上就到'], [next(k for k in ('最多等一分半', '马上就到') if k in t) for t in heard[1]])
+        self.assertEqual(1, sum('再过一会儿' in t for t in heard[0]))
+        self.assertEqual(1, sum('先跑过去' in t for t in heard[0]))
+
     def test_nobody_waits_when_nobody_sees_her_go(self):
         f = self.start()
         put(f, 0, GYM, 12, 5)

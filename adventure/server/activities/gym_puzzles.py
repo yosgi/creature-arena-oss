@@ -140,8 +140,10 @@ class Room:
 
     def visited(self):
         """Whether somebody stands before the leader's place."""
-        return any(self.f.players[i]['pos'][1] < center(0, self.deck+1)[1]-12 and not self.f.fights[i]
-                   for i in self.seats())
+        return any(self.reaches(i) for i in self.seats())
+
+    def reaches(self, i):
+        return self.f.players[i]['pos'][1] < center(0, self.deck+1)[1]-12 and not self.f.fights[i]
 
     def ready(self):
         """Whether the leader is in the house and can come on stage."""
