@@ -177,6 +177,34 @@ class Doorway(unittest.TestCase):
                     self.assertTrue(life.serving(n))
                     self.assertIsNone(owner.assistant.pos)
 
+    def test_in_a_doorway_the_key_leads_through_it_whoever_stands_there(self):
+        """Every door and way of every map, for both seats, with people, the shop's helper, the
+        friend and a wild partner in the same place, whatever the key said before."""
+        maps = [dict(rows=m['rows'], inspect=m.get('inspect'), gates=GATES[z], furniture=[], room=m.get('room'))
+                for z, m in enumerate(MAPS)]
+        code = """
+const [url,maps,outdoors]=[%s,JSON.parse((await import('node:fs')).readFileSync(0,'utf8')),%d]
+const W=await import(url+'world.js'), C=await import(url+'field/context.js'), n=await import(url+'field/nearby.js'), A=await import(url+'actions.js')
+W.initWorld({field:{tile:24,forms:{},zones:maps.slice(0,outdoors).map(()=>({name:'x'})),rooms:[],looks:[],items:{},regionIds:[]},partners:[]},{})
+const bad=[]; let asked=0
+maps.forEach((map,region)=>{ W.enterRegion(region,{...map,item:'x'})
+  map.gates.forEach((g,k)=>{ for(const [u,v] of [[0,0],[-9,-9],[9,8]]) for(const seat of [0,1]) for(let face=0;face<8;face++) {
+    const pos=[g.x*24+12+u,g.y*24+12+v], me={face,pos,region}, other={face:0,pos,region}, who=(a,b)=>[7,'甲',3,a,b,0,0,false]
+    const base={counter:true,lines:[null,null],signs:[],routes:[],glints:[],trip:null,people:[],keeper:null}
+    for(const more of [{people:[who(g.x,g.y)]},{people:[who(g.x,g.y-1),who(g.x+1,g.y),who(g.x,g.y+1)]},{keeper:['乙',1,'plain',g.x,g.y-.4,'']},{trip:{spots:[{id:'s',x:g.x,y:g.y,name:'丙',kind:'talk',trainer:1}]}}]) {
+      C.setState({players:seat?[other,me]:[me,other],scene:{...base,...more}},seat)
+      n.promptNear(...pos); n.promptNear(...pos)
+      const got=A.decide({interact:A.interactCandidate(n.interactPick),wild:{d:0,reach:true,front:true,down:9,rate:90},counter:n.deskNear?'near':false},'throw')
+      asked++
+      if(n.interact!==k||got.primary!=='interact')bad.push([region,k,seat,face,n.interact,got.primary])
+    } } }) })
+console.log(JSON.stringify([asked>9000,bad.length,bad.slice(0,5)]))
+""" % (json.dumps(WEB.as_uri()+'/'), OUTDOORS)
+        done = subprocess.run(['node', '--input-type=module', '-e', code], input=json.dumps(maps),
+                              capture_output=True, text=True, timeout=120)
+        self.assertEqual(0, done.returncode, done.stderr[-1500:])
+        self.assertEqual([True, 0, []], json.loads(done.stdout))
+
 
 if __name__ == '__main__':
     unittest.main()

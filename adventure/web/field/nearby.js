@@ -66,7 +66,7 @@ export function catchLabel(m,p) {
 }
 // Choosing what the interact key does: people, story spots and signs count as TALK_BONUS pixels
 // nearer, so doors, paths, glints, trees and rocks behind do not take over while standing beside a
-// person. Standing in a doorway, the door still wins, and passers-by cannot block it. prev is the
+// person. Standing in a doorway, the door always wins (see promptNear). prev is the
 // last choice (JSON key): it is kept while present and at most KEEP_INTERACT pixels worse than the
 // best, so the button does not flicker. Wild creatures and friends are ranked together with this
 // result in actions.pickAction.
@@ -226,9 +226,11 @@ export function promptNear(x,y) {
           kind==='R'?tr('石块'):kind==='~'&&look(region).lava?tr('熔岩'):'',false,INTERACTION_REACH.surface)
       }
   }
-  // A mount to get on or off also counts as something nearer, and so does a creature (actions.decide).
-  interactPick=pickNear(offers,mounts.offers(index,state.scene).some(o=>o.id!=='land')?[]:far,prevKey)
+  // In a doorway the key always leads through it: whoever else is there, one could not leave otherwise.
+  const door=offers.find(o=>o.kind==='door' && o.at[0]===Math.floor(x/tile) && o.at[1]===Math.floor(y/tile))
+  // Elsewhere a mount to get on or off also counts as something nearer, and so does a creature (actions.decide).
+  interactPick=door ? {...door,doorway:true} : pickNear(offers,mounts.offers(index,state.scene).some(o=>o.id!=='land')?[]:far,prevKey)
   // The shop's self-service counter is the table in its room (the inspect spot).
-  deskNear=offers.some(o=>o.kind==='inspect')
+  deskNear=!door && offers.some(o=>o.kind==='inspect')
   if(interactPick) interact=interactPick.id
 }

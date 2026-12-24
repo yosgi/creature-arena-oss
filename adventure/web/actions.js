@@ -71,6 +71,7 @@ export function peerAvailable({ couch, solo, trip, me, peer, region, busy, fishi
 export const SEAT_STEP = 36
 export function interactCandidate(pick) {
   if (!pick) return null
+  if (pick.doorway) return { act: 'interact', d: -99, front: true, tier: 0 }   // before everything, see promptNear
   const here = !!pick.id?.play && pick.d < SEAT_STEP
   return { act: 'interact', far: !!pick.far, d: here ? 0 : pick.d, front: pick.front || here, tier: here || pick.kind === 'talk' || pick.kind === 'sign' ? 0 : 1 }
 }
