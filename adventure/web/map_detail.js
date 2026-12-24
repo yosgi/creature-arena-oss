@@ -151,6 +151,8 @@ const TALL = { oak: [96, 150], bigmaple: [100, 190], treehouse: [66, 180], arch:
 Object.assign(TALL, all('tall'))
 // Half width and height of a tall thing, for its long shadow in the evening.
 export const heightOf = kind => TALL[kind]
+// A map's own gusts, if it has some, for wind.js.
+export const gustOf = id => MAPS[id]?.gust
 
 function flame(art, u, v, t) {
   for (let i = 0; i < 9; i++) { const k = (t * (1.1 + i * .07) + i * .37) % 1, x = u + Math.sin(i * 2.4 + t * 5) * (6 - k * 5) + (i % 3 - 1) * 3; art.rect(x - 2 * (1 - k), v - 4 - k * 19, Math.max(1, 5 * (1 - k)), Math.max(1, 6 * (1 - k)), k < .3 ? '#fff0a0' : k < .6 ? '#ffb13d' : '#e8542f') }

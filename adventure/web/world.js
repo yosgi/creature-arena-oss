@@ -532,7 +532,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     north.under(art,c,s.scene.trip,view,t,pos.filter((p,i)=>p&&s.players[i].region===region))
     weather.ground(c,map,look(region),view,env,{low:fx.quality==='low'})
     decorations(art,look(region),t,x,y,w,h,map.fences,env,north.blow(s.scene.trip))
-    wind.draw(c,map.rows,look(region),view,env,t,fx.quality==='low')
+    wind.draw(c,map.rows,look(region),view,env,t,fx.quality==='low',detail.gustOf(index.regionIds?.[region]))
     fixtures(art,objects,look(region).scenery,view,t)
     if(look(region).things) {
       const hour=(s.scene.minutes??720)/60, play=s.scene.play||[]
