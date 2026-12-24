@@ -215,6 +215,26 @@ class ActionButton(unittest.TestCase):
         """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
         self.assertEqual(['challenge', 'challenge', 'interact', 'interact', True, False, False, False], r)
 
+    def test_the_thing_one_faces_comes_before_the_friend(self):
+        """Two steps from the lamb's nest the button offers the nest; with one's back to it, or with a
+        wall in between, the friend. The server walks up to the thing."""
+        r = self.run_node("""
+          const W=await import(%s), C=await import(%s), n=await import(%s), m=await import(%s)
+          W.initWorld({field:{tile:24,forms:{},zones:[],rooms:[],looks:[],items:{}},partners:[]},{})
+          const main=(row,face,wall)=>{
+            const rows=['#######','#.....#',wall?'#####.#':'#.....#','#.....#','#.....#','#######']
+            W.enterRegion(0,{item:'x',rows,inspect:[5,4],gates:[],furniture:[['小羊的窝',2,1,1,1,'']]})
+            C.setState({players:[{face,pos:[60,row*24+12]},{pos:[84,row*24+12]}],scene:{lines:[null,null],people:[],signs:[],routes:[],glints:[],trip:null}},0)
+            n.promptNear(60,row*24+12)
+            const r=a.decide({interact:a.interactCandidate(n.interactPick),wild:null})
+            m.pickMate(r,{b:{near:true},me:0,name:'小薇'},1e6)
+            return [r.primary,n.interactPick?.id??null]
+          }
+          console.log(JSON.stringify([main(2,4),main(3,4),main(3,0),main(4,4),main(3,4,true)]))
+        """ % tuple(json.dumps((WEB / p).as_uri()) for p in ('world.js', 'field/context.js', 'field/nearby.js', 'field/mate.js')))
+        nest = ['interact', {'prop': 0}]
+        self.assertEqual([nest, nest, ['mate', None], ['mate', None], ['mate', None]], r)
+
     def test_nobody_is_called_through_a_fence(self):
         r = self.run_node("""
           const n=await import(%s), open=(rows)=>(i,j)=>rows[j]?.[i]==='.'

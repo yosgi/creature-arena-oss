@@ -27,8 +27,10 @@ export function inReach(m) {
 // 24). Further away, everything one passes would take the button, and there would be no free spot
 // to mount or dismount. The server's range (46) is wider, so a press never misses. Walking by
 // tapping the map uses its own entry.
-// somebody: a person or creature of a story straight ahead, when nothing else is in reach.
-export const INTERACTION_REACH={somebody:[56,0], outdoor:[38,26], indoor:[35,26], surface:[34,26], furniture:[33,33], wild:[52,38], sign:[44,44]}
+// somebody: a person or creature of a story straight ahead, when nothing else is in reach. ahead: the
+// same for furniture, whose pictures are larger than their cells; without it the button would turn to
+// the friend while one looks at the thing.
+export const INTERACTION_REACH={somebody:[56,0], ahead:[56,0], outdoor:[38,26], indoor:[35,26], surface:[34,26], furniture:[33,33], wild:[52,38], sign:[44,44]}
 export function withinInteraction(d, kind, inside=false, front=true) {
   const limit=INTERACTION_REACH[kind] ?? INTERACTION_REACH[inside?'indoor':'outdoor']
   return d<limit[front?0:1]
@@ -150,7 +152,7 @@ export function promptNear(x,y) {
     }
     const made=()=>({d,id,kind,talk,at:[a,b],front,...actions.offerText(detail,extra)})
     if(d<most) offers.push(made())
-    else if(extra?.live && limit===near && withinInteraction(d,'somebody',indoor,front) && straight(open,x,y,[a,b])) far.push({...made(),far:true})
+    else if((extra?.live && limit===near && withinInteraction(d,'somebody',indoor,front) || extra?.box && withinInteraction(d,'ahead',indoor,front)) && straight(open,x,y,[a,b])) far.push({...made(),far:true})
   }
   // Riders can talk, read signs and enter doors (the steed stops and lets them off), but trees,
   // rocks, shores and benches need dismounting first. No prompts at a gallop, or they would flicker
