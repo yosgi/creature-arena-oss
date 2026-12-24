@@ -3,7 +3,7 @@ import * as world from './world.js'
 import { drawGear, LIGHT_HEADS } from './gear_art.js'
 import { bakedTrainer, baker, measured } from './sprite_bakery.js'
 import { measureSheet } from './sprite_measure.js'
-import { CELL, SHEET, OUTFIT_LOOKS, PEOPLE, lookOf, paintSheet } from './trainer_art.js'
+import { CELL, SHEET, OUTFIT_LOOKS, PEOPLE, lookOf, paintSheet, paintReach } from './trainer_art.js'
 import { litBy, rim } from './lit_by.js'
 import { gap } from './world/arrival.js'
 import { addFire, formOf, nameForms } from './world/firelight.js'
@@ -237,15 +237,31 @@ function trainerHeadRow(id,col,walking) {
   }
   return trainerHeadRows.get(id)[col+(walking?24:0)]
 }
-function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1, lamp = null) {
+// People with their hands on something (paintReach), one picture per position of the hands.
+const reaching = new Map()
+function reachSheet(id, direction, hands) {
+  const key = [id, direction, ...hands.map(h => h ? Math.round(h[0]) + ',' + Math.round(h[1]) : '-')].join()
+  let sheet = reaching.get(key)
+  if (!sheet) {
+    sheet = document.createElement('canvas')
+    sheet.width = CELL; sheet.height = 32
+    paintReach(sheet.getContext('2d'), trainerSpecs[id], direction, hands)
+    if (reaching.size > 300) reaching.delete(reaching.keys().next().value)
+    reaching.set(key, sheet)
+  }
+  return sheet
+}
+// hands: see paintReach; only for somebody who stands.
+function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1, lamp = null, hands = null) {
   // Direction order in the sheets: right, up, left, down. Diagonals retain
   // sideways steps, while the room still accepts all eight movement directions.
   const direction = [3, 2, 2, 2, 1, 0, 0, 0][face]
   const costume=id
   if(typeof id==='object')id=id.id
   if(!trainerSheets[id])id=0 // somebody this page does not know yet, after an update
-  const frame = floor(phase ?? (time ? time * 4 + id * 1.5 : 0)) % framesPerDirection
+  const frame = hands ? 0 : floor(phase ?? (time ? time * 4 + id * 1.5 : 0)) % framesPerDirection
   const col = direction * framesPerDirection + frame
+  const sheet = hands ? reachSheet(id, direction, hands) : trainerSheets[id], from = hands ? 0 : col * CELL
   const w = CELL * scale,
     h = 32 * scale
   g.save()
@@ -257,8 +273,8 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1,
   costumeLayer(g,costume,direction,'back',bob,pose)
   g.restore()
   g.drawImage(
-    trainerSheets[id],
-    col * CELL,
+    sheet,
+    from,
     phase === null ? 0 : 32,
     CELL,
     32,
@@ -267,7 +283,7 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1,
     w,
     h,
   )
-  if (lamp) rim(g, trainerSheets[id], col * CELL, phase === null ? 0 : 32, CELL, 32, Math.round(x * 2) / 2 - w / 2, Math.round(y * 2) / 2 - h, w, h, lamp, lamplight.gain)
+  if (lamp) rim(g, sheet, from, phase === null ? 0 : 32, CELL, 32, Math.round(x * 2) / 2 - w / 2, Math.round(y * 2) / 2 - h, w, h, lamp, lamplight.gain)
   g.save()
   g.translate(Math.round(x*2)/2,Math.round(y*2)/2)
   g.scale(scale,scale)
@@ -275,12 +291,12 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1,
   g.restore()
 }
 
-function hero(id, x, y, face = 0, phase = null, scale = 1) {
+function hero(id, x, y, face = 0, phase = null, scale = 1, hands = null) {
   if (!silhouette) {
     oval(x, y, 6.5 * scale, 1.9 * scale, '#14263455')
     if (sunShade > .02) longShadow(x, y, 15 * scale, 34 * scale)
   }
-  trainerSprite(c, id, x, y, face, phase, c === ctx || c === screen || silhouette ? t : 0, scale, lampAt(x, y))
+  trainerSprite(c, id, x, y, face, phase, c === ctx || c === screen || silhouette ? t : 0, scale, lampAt(x, y), hands)
 }
 // For outlines: draw the same frame elsewhere to take its silhouette. Shadows are skipped (their
 // alpha would be outlined as an ellipse) and idle uses the same clock as the screen.
