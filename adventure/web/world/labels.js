@@ -125,11 +125,13 @@ export function settle(key, x, y, w, h, corners, spoils = null, rects = cur.rect
   }
   const stays = old && inside(...old, w, h) && !blocked(...old, w, h, rects) && !(spoils && (look || h0.more !== spoils.about) && spoils(old))
   // A partner who came to stand under it: aside, but only when it looks for its place again.
-  const onPet = stays && look && covers(...old, w, h, rects.filter(r => r[4] === PET)) > 0
+  const pets = rects.filter(r => r[4] === PET), onPet = stays && look && covers(...old, w, h, pets) > 0
   if (stays && !look) return place(old)
   const fit = ([u, v]) => [clamp(u, view.x + EDGE, Math.max(view.x + EDGE, view.x + view.w - w - EDGE)), clamp(v, view.y + EDGE, Math.max(view.y + EDGE, view.y + view.h - h - EDGE))]
   const at = clearest(w, h, corners.map(fit), rects, spoils)
-  return place(stays && !onPet && !nearer(at, old, corners[0], w, h, rects) ? old : at)
+  // Not to and fro when every place near by touches its face as well.
+  const off = onPet && !covers(...at, w, h, pets)
+  return place(stays && !off && !nearer(at, old, corners[0], w, h, rects) ? old : at)
 }
 
 // A speech bubble of a map with its tail at (x, y), just above a head: above, a little higher or to the
