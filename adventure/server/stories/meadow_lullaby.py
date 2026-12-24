@@ -52,7 +52,8 @@ def take(note, hum, sulk):
     steps = (
         eggs.go(p, 52, 25), eggs.face(p, 'east'), eggs.pose(p, 'puff', .8), eggs.run(song),
         eggs.line(p, hum), eggs.pose(p, 'lean', 1),
-        eggs.run(asleep('xiaosui', '小穗睡着了。')), eggs.pose(p, 'nod', 1.3), eggs.wait(.7),
+        eggs.run(asleep('xiaosui', '小穗睡着了。')), eggs.emote('xiaosui', 'sleep'),
+        eggs.pose(p, 'nod', 1.3), eggs.wait(.7),
         eggs.run(asleep(0, '{a}睡着了。')), eggs.pose(p, 'nod', 1.3), eggs.wait(.7),
         eggs.run(asleep(1, '{b}也睡着了。')), eggs.pose(p, 'lean', 1.4), eggs.wait(1),
         eggs.face(p, 'south'), eggs.emote(p, 'question'), eggs.wait(1.2),
@@ -73,7 +74,7 @@ def ready(f):
 EGGS = (Egg(
     'lullaby', '摇篮曲', 'windmill_meadow', at=(53, 24), place='road',
     who=SINGERS, when=ready, verb='唱首歌', grows=False,
-    local=('小穗', '哈——欠——。谁要是会唱歌就好了，我都两天没睡了。'), local_at=(50, 23),
+    local=('小穗', '哈——欠——。谁要是会唱歌就好了，我都两天没睡了。'), local_at=(48, 24),
     cast={'xiaosui': Cast(look=18, at=(48, 22))},
     takes={
         'small': take('宝宝丁唱到第二句，全场都睡着了。它给每人画了三根胡须。', '啦……啦啦……', '……哼！'),

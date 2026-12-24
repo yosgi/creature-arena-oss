@@ -119,11 +119,18 @@ def mill(s, hour=10, x=5):
     s.quiet()
 
 
+def sings(s, form):
+    """An Igglybuff leads, grown up to this form."""
+    f = s.f
+    slot = s.lead('igglybuff', 14)
+    f.books[0][slot]['form'] = f.players[0]['lead'] = form
+
+
 def lullaby(form='jigglypuff'):
     def play(s):
         f = met(s)
         stands(f)
-        s.lead(form, 14)
+        sings(s, form)
         f.gains = [None, None]
         s.quiet()
         # The title of the chapter and its news are over.
@@ -136,7 +143,7 @@ def sing_again(s):
     later('lullaby')(s)
     x, y = NAPS['lullaby']
     s.at('windmill_meadow', x-2, y+1)
-    s.lead('jigglypuff', 14)
+    sings(s, 'jigglypuff')
     s.f.gains = [None, None]
     s.quiet()
     s.f.act(0, 'site', 'mead_sing')
