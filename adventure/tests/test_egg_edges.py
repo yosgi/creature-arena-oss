@@ -64,6 +64,7 @@ class Hints(EggCase):
         self.friend_with_the_right_one(region=Z('ranch'))
         self.assertIn('murmur', self.view())
         self.f.players[1]['region'] = MEADOW
+        self.clear(self.f)  # a story of the ranch may have spoken to them
         self.calm(self.f, 1)
         self.assertNotIn('murmur', self.view())
         self.assertIn('ball', self.view())

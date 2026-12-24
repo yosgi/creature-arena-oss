@@ -124,22 +124,6 @@ msgid "夜光矿道"
 msgstr "Glowstone Mine"
 
 #: server/activities/life.py
-msgid "每次投球消耗 1 个，挣脱也会消耗。"
-msgstr "Each throw uses 1, even if the Pokémon breaks free."
-
-#: server/activities/life.py
-msgid "稀有收获更常见，咬钩多留一会儿，拉线时捕捉框更大。"
-msgstr "Rare catches show up more often, bites last longer, and the catch zone is bigger when you reel in."
-
-#: server/activities/life.py
-msgid "蜂蜜面包"
-msgstr "Honey Bread"
-
-#: server/activities/life.py
-msgid "步速 +50%，持续 90 秒。"
-msgstr "Walk 50% faster for 90 seconds."
-
-#: server/activities/life.py
 msgid "豆丁"
 msgstr "Bobby"
 
