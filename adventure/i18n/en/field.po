@@ -383,6 +383,38 @@ msgid "在潮汐镇领到了{mon}。"
 msgstr "Received {mon} in Tide Town."
 
 #: server/field/panels.py
+msgid "下雨了，等雨停了再来吧。"
+msgstr "It has started to rain. Come back when it stops."
+
+#: server/field/panels.py
+msgid "打雷了，等雷走了再来吧。"
+msgstr "Thunder! Come back when the storm has passed."
+
+#: server/field/panels.py
+msgid "雨停了，下次下雨再来吧。"
+msgstr "The rain has stopped. Come back next time it rains."
+
+#: server/field/panels.py
+msgid "雾散了，下次起雾再来吧。"
+msgstr "The mist has lifted. Come back next time it's misty."
+
+#: server/field/panels.py
+msgid "起雾了，等雾散了再来吧。"
+msgstr "The mist has come down. Come back when it lifts."
+
+#: server/field/panels.py
+msgid "时间过了，下次早一点来吧。"
+msgstr "Too late for that now. Come a little earlier next time."
+
+#: server/field/panels.py
+msgid "天黑了，等天亮了再来吧。"
+msgstr "It has got dark. Come back when it's light."
+
+#: server/field/panels.py
+msgid "天亮了，等天黑了再来吧。"
+msgstr "It's daylight now. Come back after dark."
+
+#: server/field/panels.py
 msgid "{name}正在这里对战，等这一场打完再来吧。"
 msgstr "{name} is battling here. Come back when it's over."
 
@@ -491,10 +523,6 @@ msgid "异色"
 msgstr "Shiny"
 
 #: server/field/party.py
-msgid "{mon}还在外面送信，明天早上才回来。"
-msgstr "{mon} is still out delivering a letter. It'll be back tomorrow morning."
-
-#: server/field/party.py
 msgid "队伍已满，先选一只换下来。"
 msgstr "Your team is full. Choose someone to swap out first."
 
@@ -537,10 +565,6 @@ msgstr "Your friend won at {name}. You get the {badge}, too."
 #: server/field/records.py
 msgid "好友赢下了{name}。"
 msgstr "Your friend won at {name}."
-
-#: server/field/release.py
-msgid "它还在外面送信，明天早上才回来。"
-msgstr "It is still out delivering a letter. It'll be back tomorrow morning."
 
 #: server/field/release.py
 msgid "初始伙伴会一直陪着你，不能放生。"
@@ -593,10 +617,6 @@ msgstr "You can release {n} at a time."
 #: server/field/release.py
 msgid "队伍刚刚变了，请重新选择。"
 msgstr "Your team has just changed. Please choose again."
-
-#: server/field/release.py
-msgid "{mon}：{why}"
-msgstr "{mon}: {why}"
 
 #: server/field/release.py
 msgid "队伍里至少要留一只伙伴。"
