@@ -20,7 +20,7 @@ import { ROOMS as TIDE_TOWN } from './tide_town.js'
 
 export const ROOMS = { ...TIDE_TOWN }
 export const ours = id => !!ROOMS[id]
-const SMALL = 40  // things lower than this never turn pale
+const SMALL = 44  // things lower than this never turn pale
 const ready = new Map(), pictures = new Map()
 
 const canvasOf = p => { const canvas = document.createElement('canvas'); canvas.width = p.w; canvas.height = p.h; canvas.getContext('2d').putImageData(new ImageData(p.data, p.w, p.h), 0, 0); return { canvas, ax: p.ax || 0, ay: p.ay || 0, w: p.w, h: p.h } }
@@ -50,9 +50,11 @@ export function prepare(id, map) {
   delete plan.p
   if (ready.size > 3) ready.delete(ready.keys().next().value)
   const empty = canvasOf(p)
-  ready.set(id, { plan, empty, things: things.map(q => ({ ...q, picture: canvasOf(q.picture), tall: q.picture.ay })), panes: null, step: null })
+  ready.set(id, { plan, empty, things: things.map(q => ({ ...q, picture: canvasOf(q.picture), tall: height(q.picture) })), panes: null, step: null })
   return empty.canvas
 }
+// How far a piece rises over its front edge.
+function height(p) { let n = 3; while (n < p.data.length && p.data[n] < 200) n += 4; return p.ay - Math.floor(n / 4 / p.w) }
 // Outside the walls there is nothing to darken, so the sign beside the door stays readable.
 function inside(dark, room) {
   const g = dark.canvas.getContext('2d')
@@ -94,7 +96,7 @@ export function draw(art, c, objects, { id, map, scene, env, people, t }) {
     const y = q.base ?? q.y, wide = q.picture.w / 2 - 12
     objects.push([q.up && !q.o?.size ? y + 30 : y, () => {
       // Whoever stands behind something high can still be seen.
-      const hidden = q.tall > SMALL && !q.up && people.some(([a, b]) => Math.abs(a - q.x) < wide && b < y - 6 && y - b < q.tall - 24)
+      const hidden = q.tall > SMALL && !q.up && people.some(([a, b]) => Math.abs(a - q.x) < wide && b < y - 6 && y - b < q.tall - 14)
       if (hidden) c.globalAlpha = .55
       thing(c, q)
       c.globalAlpha = 1
