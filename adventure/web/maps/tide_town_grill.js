@@ -1,34 +1,32 @@
 // The skewer stall of Tide Town in its easter egg (server/stories/tide_grill.py): charcoal, flames,
 // eight skewers, and the small apron. The stall itself is the prop tt_grill.
-import { drawnPartner } from '../tide.js'
+import { partner } from './tide_town_state.js'
 
 const TRAY = [12, -24] // middle of the charcoal, from the ground point of the stall
-const COLORS = { raw: '#e79a8e', first: '#dd8757', second: '#c46c34', done: '#9b4a22', lit: '#9b4a22', ash: '#241f26' }
+const COLORS = { cold: '#e79a8e', raw: '#e79a8e', first: '#dd8757', second: '#c46c34', done: '#9b4a22', lit: '#9b4a22', ash: '#241f26' }
 const since = { state: '', at: 0 }
 
 function skewer(c, x, y, color, green, flip) {
-  c.fillStyle = '#3a2a22'
-  c.fillRect(x - 1, y - 9 - flip, 3, 13)
   c.fillStyle = '#e8c68c'
-  c.fillRect(x, y - 10 - flip, 1, 15)
+  c.fillRect(x, y - 11 - flip, 1, 17)
   for (let n = 0; n < 3; n++) {
     c.fillStyle = '#2a1d1c'
-    c.fillRect(x - 2, y - 8 + n * 3 - flip, 5, 4)
+    c.fillRect(x - 1, y - 6 + n * 4 - flip, 3, 1)
     c.fillStyle = n === 1 ? green : color
-    c.fillRect(x - 1, y - 7 + n * 3 - flip, 3, 2)
+    c.fillRect(x - 1, y - 9 + n * 4 - flip, 3, 3)
   }
 }
 
 function grill({ art, c, t }, x, y, state) {
   if (since.state !== state) Object.assign(since, { state, at: t })
-  const age = t - since.at, u = x + TRAY[0], v = y + TRAY[1], burnt = state === 'ash', blaze = state === 'blaze'
+  const age = t - since.at, u = x + TRAY[0], v = y + TRAY[1], cold = state === 'cold', burnt = state === 'ash', blaze = state === 'blaze'
   // Glowing charcoal
   for (let n = 0; n < 11; n++) {
     const beat = Math.sin(t * 3 + n * 1.9)
-    c.fillStyle = burnt ? n % 3 ? '#8d8790' : '#5d5862' : beat > .2 ? '#ffb04a' : '#d8482c'
+    c.fillStyle = cold ? n % 3 ? '#4a4450' : '#6a6470' : burnt ? n % 3 ? '#8d8790' : '#5d5862' : beat > .2 ? '#ffb04a' : '#d8482c'
     c.fillRect(u - 16 + n * 3, v - 1 + n % 2 * 2, 2, 2)
   }
-  if (!burnt) art.glow(u, v - 4, blaze ? 60 : 26, blaze ? '#ffb04a' : '#ff8a3c66')
+  if (!burnt && !cold) art.glow(u, v - 4, blaze ? 60 : 26, blaze ? '#ffb04a' : '#ff8a3c66')
   if (blaze) {
     // One breath: a wall of flames that sinks again.
     const high = Math.max(.25, 1 - age * .55)
@@ -48,7 +46,7 @@ function grill({ art, c, t }, x, y, state) {
     const before = { first: 'raw', second: 'first', done: 'second' }[state]
     skewer(c, u - 15 + n * (count === 3 ? 12 : 4) + (count === 3 ? 3 : 0), v, COLORS[p > .8 || !before ? state : before], burnt ? '#38313a' : '#7fae4e', flip)
   }
-  const smoke = burnt ? 7 : 3
+  const smoke = cold ? 0 : burnt ? 7 : 3
   for (let n = 0; n < smoke; n++) {
     const k = (t * (burnt ? .45 : .3) + n / smoke) % 1, a = (1 - k) * (burnt ? .75 : .4)
     art.oval(u - 10 + n * 20 / smoke + Math.sin(t * 1.5 + n * 2 + k * 4) * 4, v - 12 - k * (burnt ? 44 : 30), 2 + k * 4, 2 + k * 3.4, (burnt ? 'rgba(60,54,64,' : 'rgba(255,255,255,') + a + ')')
@@ -73,7 +71,7 @@ function apron({ c, t }, x, y, state) {
     cloth(c, x + 28 + sway, y - 36)
     return
   }
-  const at = drawnPartner()
+  const at = partner.at
   if (at) cloth(c, at[0], at[1] - 15 + Math.sin(t * 3) * .4)
 }
 

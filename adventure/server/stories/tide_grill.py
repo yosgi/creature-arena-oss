@@ -9,7 +9,7 @@ from world.sky import RAIN
 
 COOK = 'tide_cook'
 EGG = 'skewers'
-REACH = 62  # pixels from the owner: the whole front of the stall
+REACH = 82  # pixels from the owner: the whole front of the stall
 STALL = (31, 34)  # the tray; the partner stands south of it, its owner on the left
 
 
@@ -22,7 +22,7 @@ UP = (go('partner', 31, 35), face('partner', 'north'))
 
 SMALL = Take(
     steps=(
-        *UP, emote('cook', 'question'), line('cook', '你想试试？'),
+        *UP, prop('grill', 'cold'), emote('cook', 'question'), line('cook', '你想试试？'),
         pose('partner', 'lean', 1.2), prop('grill', 'raw'), sound('confirm'),
         together(emote('cook', 'alert'), line('cook', '着了！')), mark(),
         turn('first'), turn('second'), turn('done'),
@@ -37,7 +37,7 @@ SMALL = Take(
 
 MIDDLE = Take(
     steps=(
-        *UP, prop('grill', 'raw'), line('cook', '八串，都等着呢。'),
+        *UP, prop('grill', 'cold'), line('cook', '八串，都等着呢。'),
         pose('partner', 'puff', .9), prop('grill', 'blaze'), sound('surge'), wait(.7),
         prop('grill', 'done'), together(emote('cook', 'alert'), line('cook', '八串，一起熟？！')), mark(),
         face('partner', 'south'), prop('apron', 'worn'), sound('itemGet'),
@@ -54,7 +54,7 @@ MIDDLE = Take(
 
 BIG = Take(
     steps=(
-        *UP, prop('grill', 'raw'), line('cook', '轻、轻一点啊。'),
+        *UP, prop('grill', 'cold'), line('cook', '轻、轻一点啊。'),
         pose('partner', 'puff', .8), prop('grill', 'blaze'), sound('beamFire'), wait(.9),
         prop('grill', 'ash'), line('', '炭没了，串没了，摊主的眉毛也没了。'),
         line('cook', '外焦。里也焦。'), mark(),
@@ -73,7 +73,7 @@ EGGS = (Egg(
     EGG, '海边烤串', 'tide_town', at=(31, 35), place=COOK,
     who=eggs.family('charmander', 'small', 'middle', 'big'),
     label='烤串摊', verb='借个火', reach=REACH+4,
-    local=('摊主', '谁能借个火？'), local_at=(30, 34),
+    local=('摊主', '谁能借个火？'), local_at=(29, 34),
     cast={'cook': Cast(spot=COOK, face='east')}, props={'grill': STALL, 'apron': (31, 35)},
     takes={'small': SMALL, 'middle': MIDDLE, 'big': BIG}, again='day'),)
 
@@ -106,7 +106,7 @@ def decorate(f, i, spots):
 
 EPISODE = Episode(
     'tide_grill',
-    register=lambda places: places.spot(COOK, Z('tide_town'), 30, 34, '摊主', 'story', trainer=6,
+    register=lambda places: places.spot(COOK, Z('tide_town'), 29, 34, '摊主', 'story', trainer=6,
                                         outfit='festival', reach=REACH),
     places=frozenset({COOK}), talks=frozenset({COOK}), panel=panel, decorate=decorate,
     resolve=lambda f, i, key, cmd: None, beside=True, eggs=EGGS)

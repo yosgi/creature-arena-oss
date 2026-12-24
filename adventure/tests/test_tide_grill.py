@@ -76,7 +76,7 @@ class Grill(EggCase):
         self.assertEqual(4, len(set(lines)), lines)
 
     def test_the_owner_stands_beside_the_stall(self):
-        self.assertEqual((TOWN, 30, 34), tuple(SPOTS[COOK][k] for k in 'zxy'))
+        self.assertEqual((TOWN, 29, 34), tuple(SPOTS[COOK][k] for k in 'zxy'))
 
     def test_repeats_are_short(self):
         for take in EGGS[0].takes.values():
