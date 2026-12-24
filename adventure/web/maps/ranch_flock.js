@@ -94,27 +94,87 @@ export default {
   },
 }
 
-// Three lambs in the wattle pen. They race, they mob whoever takes the bottle, and at night they
-// lie side by side in their shelter.
+// ---- The lambs and the bottle ----
+// Whoever feeds kneels beside the bottle rack and holds the bottle outwards, d: -1 to the left, 1 to
+// the right. The hands are in ranch_motion.js; both use these places, measured from the feet.
+export const TEAT = [27, -7]
+const SWAP = 3.5, FED = 6.2, FULL = 1.2  // seconds: the next lamb, the last sip, the first one
+// How much milk is left, 1 to 0.
+export const milk = s => 1 - clamp((s - FULL) / (FED - FULL - .3))
+const TILT = .26, RUN = 135
+// The body turned up about the hind feet: where its feet are when the mouth is on the teat, before
+// the turn, for a lamb of this size.
+const FEET = size => 6.6 * size + 0.5
+function drinking({ E, c, art }, u, v, d, size, t, i) {
+  const pull = Math.sin(t * 10 + i) * .035, wag = Math.sin(t * 24 + i) * .55, face = d < 0 ? 6 : 2, back = d * 9.5 * size
+  const body = () => E.wild('mareep', u, v, face, 'Idle', size, i)
+  art.oval(u, v, 7, 2.2, '#1b2a2c44')
+  c.save(); c.translate(u + back, v); c.rotate(d * (TILT + pull)); c.translate(-u - back, -v)
+  // The tail is drawn on its own, so that it can wag.
+  const x = u + d * 8.2 * size, y = v - 8.5 * size, tail = () => c.rect(Math.min(x, x + d * 12), y - 22, 12, 22)
+  c.save(); c.beginPath(); c.rect(u - 40, v - 50, 80, 60); tail(); c.clip('evenodd'); body(); c.restore()
+  c.save(); c.translate(x, y); c.rotate(wag); c.translate(-x, -y); c.beginPath(); tail(); c.clip(); body(); c.restore()
+  c.restore()
+}
+// Three lambs in the wattle pen. They race, they crowd round whoever takes the bottle, one after the
+// other drinks, and at night they lie side by side in their shelter.
 export const lambs = {
   forms: ['mareep'],
   draw(E) {
-    const { t, o, objects, view, people, art, dark } = E, dt = o.t === undefined ? 0 : clamp(t - o.t, 0, .1)
+    const { t, o, objects, view, people, art, dark, c } = E, dt = o.t === undefined ? 0 : clamp(t - o.t, 0, .1), first = o.t === undefined || t - o.t > .5
     o.t = t
     if (view.x > 50 * T || view.x + view.w < 34 * T || view.y + view.h < 30 * T || view.y > 45 * T) return
-    const call = E.row('ranch_bottle')?.ago ?? 99, who = near(people, U(45), V(36)), night = dark > .6
+    const row = E.row('ranch_bottle'), call = row?.ago ?? 99, night = dark > .6, rack = U(45), ground = 36 * T + 12
+    // Who feeds, from when on. The server counts in steps; in between the time runs on here.
+    const feed = o.feed ||= new Map(), by = night ? [] : (row?.by || [])
+    // Two bottles are never empty in the same moment: whoever is done first keeps the place till then.
+    if (!by.length) feed.clear()
+    if (by.length && !feed.size) o.turn = row.n || 0
+    for (const [, age, , , , side] of by) if (!(Math.abs(t - age - feed.get(side)) < .4)) feed.set(side, t - age)
+    const bottles = [...feed].sort((a, b) => a[1] - b[1] || a[0] - b[0]).map(([side, from]) => { const s = t - from; return { s, d: side ? 1 : -1, x: rack + (side ? 15 : -15) } })
+    if (bottles.length) o.fed = bottles.map(b => b.d)
+    const lamb = n => ((o.turn || 0) + n) % 3, who = near(people, rack, ground)
     for (let i = 0; i < 3; i++) {
+      const size = .62 + i * .04, me = (o.lambs ||= [])[i] ||= {}
       // A race round the hay, then a pause to get their breath back.
       const q = (t * .055 + i * .012) % 1, run = clamp(q / .55), a = soft(run) * Math.PI * 4 + i * .35 + 1, k = run < 1 && run > 0
-      let u = U(41) + Math.cos(a) * (64 + i * 7), v = V(38.4) + Math.sin(a) * (38 + i * 4), dx = -Math.sin(a), dy = Math.cos(a), walk = k, hop = k ? Math.abs(Math.sin(t * 9 + i * 1.3)) * 5 : 0
+      let u = U(41) + Math.cos(a) * (64 + i * 7), v = V(38.4) + Math.sin(a) * (38 + i * 4), dx = -Math.sin(a), dy = Math.cos(a), walk = k, hop = k ? Math.abs(Math.sin(t * 9 + i * 1.3)) * 5 : 0, sips = null, called = true
       if (night) { u = U(45.3) + [0, 15, 32][i]; v = V(40) + [3, 6, 4][i]; walk = false; hop = 0 }
-      else if (call < 30) {
-        const x = U(45) + [-19, 0, 20][i], y = V(36) + [14, 21, 13][i], come = soft(clamp((call - i * .12) / 1.3)), back = soft(clamp((call - 14) / 4)), c = come * (1 - back)
-        if (c > 0) { const moving = come < 1 || back > 0 && back < 1; dx = back ? u - x : x - u; dy = back ? v - y : y - v; u = mix(u, x, c); v = mix(v, y, c); if (moving) { walk = true; hop = Math.abs(Math.sin(t * 13 + i)) * 5 } else if (!back) { walk = false; dx = who[0] - u; dy = who[1] - v; u += Math.sin(t * 17 + i) * .8; hop = 0 } }
-      }
-      const seen = near(people, u, v), close = !walk && !night && call > 30 && Math.hypot(seen[0] - u, seen[1] - v) < 46
+      else if (bottles.length) {
+        const n = [0, 1, 2].find(n => lamb(n) === i), later = bottles.length < 2 && bottles[0].s > SWAP
+        const at = bottles[later ? 1 - n : n], b = at || bottles[0]
+        walk = false
+        if (at) { u = b.x + b.d * (TEAT[0] + FEET(size)); v = ground + 1; dx = -b.d; dy = 0; if (b.s < FED) sips = b }
+        // The third one cannot wait: between two bottles it runs in circles, at one it hops.
+        else if (bottles.length > 1) { const w = t * 5; u = rack + Math.cos(w) * 15; v = ground + 47 + Math.sin(w) * 9; dx = -Math.sin(w); dy = Math.cos(w); walk = true; hop = Math.abs(Math.sin(t * 11)) * 5 }
+        else { u = b.x + b.d * (n === 2 ? 47 : 58); v = ground + (n === 2 ? 17 : -9); dx = b.x + b.d * TEAT[0] - u; dy = ground - v; hop = Math.max(0, Math.sin(t * 9 + i * 2)) * 6 }
+      } else if (call < 11) {
+        // Full, and still not leaving: they nudge the hand.
+        // After two bottles each stays with its own trainer, on the outer side.
+        const two = o.fed?.length > 1, third = i === lamb(2), d = two ? o.fed[i === lamb(1) ? 1 : 0] : i === lamb(1) ? 1 : -1
+        const hand = two ? near(people, rack + (third ? 0 : d * 24), ground) : who, [x, y] = hand[0] > 0 ? hand : [rack, ground]
+        u = two && third ? rack : x + (third ? 6 : d * 21); v = (two ? ground : y) + (third ? two ? 5 : 21 : 3); dx = x - u; dy = y - v; walk = false; hop = 0
+        if (!third) u -= d * Math.max(0, Math.sin(t * 5 + i)) * 2.5
+      } else called = false
+      // They run to where they want to be; only the race itself is given by the clock.
+      const gap = me.u === undefined || first ? 0 : Math.hypot(u - me.u, v - me.v)
+      if (called) me.off = true
+      if (night || !me.off || !gap || gap > 260) { if (!called) me.off = false; if (!me.off || !gap || night || gap > 260) { me.u = u; me.v = v } }
+      else if (gap > (sips || !called ? .6 : 3)) {
+        const go = Math.min(gap, RUN * dt), x = u - me.u, y = v - me.v
+        me.u += x / gap * go; me.v += y / gap * go
+        if (gap > 5) { dx = x; dy = y; walk = true; hop = Math.abs(Math.sin(t * 13 + i)) * 5; sips = null }
+        else if (!called) me.off = false
+        u = me.u; v = me.v
+      } else { if (!called) me.off = false; me.u = u; me.v = v }
+      const seen = near(people, u, v), close = !walk && !night && !called && Math.hypot(seen[0] - u, seen[1] - v) < 46
       if (close) { dx = seen[0] - u; dy = seen[1] - v; hop = Math.max(0, Math.sin(t * 6 + i * 2)) * 6 }
-      objects.push([v, () => { if (hop) art.oval(u, v, 6, 2, '#1b2a2c33'); E.wild('mareep', u, v - hop, night ? [2, 6, 0][i] : FACE(dx, dy), night ? 'Sleep' : walk ? 'Walk' : 'Idle', .56 + i * .04, t * (night ? .5 : 1.6) + i) }])
+      const drinks = sips && sips.s > .7
+      objects.push([v, () => {
+        if (drinks) return drinking({ E, c, art }, u, v, sips.d, size, t, i)
+        if (hop) art.oval(u, v, 6, 2, '#1b2a2c33')
+        E.wild('mareep', u, v - hop, night ? [2, 6, 0][i] : FACE(dx, dy), night ? 'Sleep' : walk ? 'Walk' : 'Idle', size, t * (night ? .5 : 1.6) + i)
+      }])
     }
   },
 }

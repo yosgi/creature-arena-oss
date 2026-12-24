@@ -2,7 +2,7 @@
 import { gust } from './ranch_wind.js'
 import { river, WINDOWS } from './ranch_ground.js'
 import { h2 } from './ranch_houses.js'
-import flock, { lambs } from './ranch_flock.js'
+import flock, { lambs, milk, TEAT } from './ranch_flock.js'
 
 const T = 24, U = x => x * T + 12, V = y => y * T + 21
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -213,9 +213,23 @@ export const hands = {
     const d = way(side), near = clamp(s * 3 - .6) * clamp((1.6 - s) * 5), n = row.n || 0, sneeze = n % 3 === 2 && s > .95 && s < 1.3, u = x + d * 11, v = y - 9 - near * 3
     return { lean: sneeze ? [d * 3, 1] : [0, 0], hands: [[u, v], null], over() { bunchAt(art, u + d * 2, v - 3, n); if (sneeze) for (let i = 0; i < 6; i++) { const k = (s - .95) * 3; art.rect(x + d * (12 + k * (10 + i * 3)), y - 15 + (i - 2.5) * k * 4, 2, 2, '#ffffff') } } }
   },
-  ranch_bottle: ({ art }, x, y, s, side) => {
-    const gulp = s > 1.3 ? Math.round(Math.sin(s * 9)) : 0, d = way(side) * 2
-    return { hands: [[x - 3, y - 6], [x + 3, y - 6 + gulp]], over() { art.line(x, y - 7, x + d, y + 3, '#6b5a64', 6); art.line(x, y - 7, x + d, y + 1, '#fffaf0', 4); art.rect(x - 1 + d, y + 2, 3, 3, '#e8a06a') } }
+  // Down on one knee; the bottle points at the lamb with the teat (TEAT) and the milk sinks. The arms
+  // are drawn over it, so the hand lies round the glass.
+  ranch_bottle: ({ art, c, t }, x, y, s, side) => {
+    const d = side ? 1 : -1, rise = clamp(s * 3 - .3), full = milk(s), gulp = s > 1.2 && full > 0 ? Math.sin(t * 10) * .5 : 0, [tx, ty] = [x + d * TEAT[0], y + TEAT[1] - (1 - rise) * 6 + gulp]
+    return { face: d < 0 ? 2 : 6, low: 'crouch', hands: [[x + d * 13, y - 9 + gulp], [x + d * 11, y - 7 + gulp]], under() {
+      const r = (a, b, w, h, hue) => { c.fillStyle = hue; c.fillRect(a, b, w, h) }
+      c.save(); c.translate(tx, ty); c.scale(d, 1); c.rotate(.32)
+      // From the teat backwards: rubber, ring, neck, glass.
+      r(-4, -2, 5, 4, '#7a4632'); r(-4, -1, 4, 2, '#f0a070')
+      r(-7, -4, 4, 8, '#2f5874'); r(-6, -3, 2, 6, '#5fa3c0')
+      r(-19, -5, 13, 10, '#3f4a63'); r(-18, -4, 11, 8, '#d3ecf4')
+      const w = Math.round(11 * full); r(-7 - w, -4, w, 8, '#fffdf4'); r(-7 - w, 2, w, 2, '#e9dcc4')
+      r(-18, -3, 11, 1, '#ffffffcc')
+      for (const n of [-10, -13, -16]) r(n, 1, 1, 3, '#7f9fb4')
+      if (gulp && full < .95) { const k = (t * 2.2) % 1; r(-8 - Math.round(k * w), -1 - Math.round(k * 2), 2, 2, '#bfe3ee') }
+      c.restore()
+    } }
   },
   // Arm back, a flat swing, and the hand follows the stone.
   ranch_stones: ({ art }, x, y, s) => {
