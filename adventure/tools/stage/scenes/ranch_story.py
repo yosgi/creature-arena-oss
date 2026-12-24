@@ -29,7 +29,7 @@ def coming(s):
         row.pop('ranch_call', None)
 
 
-def room(name, flags=None, hour=10, x=3, y=7):
+def room(name, flags=None, hour=10, x=3, y=6):
     def play(s):
         ranch(10, 24, hour, flags)(s)
         s.at('room.'+name, x, y)
@@ -67,12 +67,12 @@ STRAP = {'farm_heard': '1', 'farm_rope': '1'}
 SCENES = {
     # 7, the lamb that will not wake
     'ranch-call': coming,
-    'ranch-lamb': ranch(31, 30),
+    'ranch-lamb': ranch(33, 30),
     'ranch-idle': ranch(28, 32),
     'ranch-paid': ranch(29, 33, flags={'ranch_choice': 'both', 'ranch_paid': '40,40'}),
     'ranch-hut': ranch(27, 22, flags={'ranch_choice': 'refused'}),
-    'ranch-expose': ranch(31, 30, flags=PAID),
-    'ranch-expose-refused': ranch(31, 30, flags=NOTE),
+    'ranch-expose': ranch(33, 30, flags=PAID),
+    'ranch-expose-refused': ranch(33, 30, flags=NOTE),
     'ranch-home': ranch(24, 24, flags=OVER),
     # 6, the old dog who counts sheep
     'ranch-dog': ranch(12, 27),
@@ -102,7 +102,7 @@ SCENES = {
     'ranch-shed-wool': room('wool_shed', {'farm_wool0': '1', 'farm_wool1': '1', 'farm_wool2': '1'}),
     'ranch-kennel': room('dog_house'),
     'ranch-dairy': room('cheese_house'),
-    'ranch-herder': room('herder_hut', {'ranch_choice': 'refused'}),
+    'ranch-herder': room('herder_hut', {'ranch_choice': 'refused'}, x=3, y=5),
     'ranch-herbs': room('herbalist'),
     'ranch-weaver': ranch(9, 22, flags={'farm_wool0': '1', 'farm_wool1': '1', 'farm_wool2': '1'}),
 }

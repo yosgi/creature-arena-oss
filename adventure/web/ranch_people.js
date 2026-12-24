@@ -229,7 +229,7 @@ function coins(art, objects, act, now, players, u, v, back) {
 // ---- Damai counts ----
 // One round: eleven nods, he stands up and looks down the road, he sits down again.
 const NOD = .9, COUNT = 11 * NOD, LOOK = COUNT + 1, SIT = LOOK + 4.4, REST = SIT + 5
-let camera_ = { k: 0, x: 0, y: 0, from: null, on: false, t: 0 }
+const cameras = [0, 1].map(() => ({ k: 0, x: 0, y: 0, from: null, on: false, t: 0 })) // one per seat: both share a page on the couch
 function head(art, c, key, u, v, face, scale, nod) {
   // The head is the upper part of the picture: it dips while the body stays.
   const cut = v - 13 * scale
@@ -345,7 +345,7 @@ function ewe(art, c, s, u, v, near, t, now, ids, run) {
 // The view goes along with him when he runs, for whoever stood beside him. A step of one's own
 // brings it back.
 export function camera(trip, me, cx, cy, pos, t) {
-  const run = trip?.ranch?.acts?.strap, C = camera_
+  const run = trip?.ranch?.acts?.strap, C = cameras[me] || cameras[0]
   let goal = null
   // Somebody waves from afar: look at him while he does.
   if (trip?.ranch && trip.point?.id === 'ranch_call') goal = at(32, 30)

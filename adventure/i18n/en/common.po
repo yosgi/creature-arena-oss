@@ -514,7 +514,7 @@ msgstr "Wind Chime Badge"
 msgid "小树"
 msgstr "Small tree"
 
-#: server/stories/homes.py server/stories/maple_town.py server/stories/ranch_life.py
+#: server/stories/homes.py server/stories/maple_town.py server/stories/ranch.py server/stories/ranch_life.py
 msgid "聊两句"
 msgstr "Have a chat"
 

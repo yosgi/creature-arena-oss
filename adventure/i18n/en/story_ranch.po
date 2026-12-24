@@ -324,6 +324,10 @@ msgstr "A thank-you from Shep: {gift}."
 msgid "阿牧的谢礼：{gift}"
 msgstr "A thank-you from Shep: {gift}"
 
+#: server/stories/ranch.py server/stories/ranch_life.py
+msgid "看看它"
+msgstr "Look closer"
+
 #: server/stories/ranch.py
 msgid "阿响和小芒头也不回地跑了。"
 msgstr "Jingle and Mango ran off without looking back."
@@ -449,8 +453,8 @@ msgid "让它去送"
 msgstr "Let it carry it"
 
 #: server/stories/ranch_life.py
-msgid "看看它"
-msgstr "Look closer"
+msgid "陪它坐坐"
+msgstr "Sit with him"
 
 #: server/stories/ranch_life.py
 msgid "够风筝"

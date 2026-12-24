@@ -358,6 +358,7 @@ class RanchStory:
         if key == SHEEP:
             point['blanket'] = self.flags.get('farm_blanket') == 'lamb'
             point['back'] = FRAUD in self.flags
+            point['verb'] = '看看它'
             if FRAUD in self.flags and not self.ranch_stay:
                 point.update(x=SHEEP_HOME[0], y=SHEEP_HOME[1])
             return None if self.settled(point) else point
@@ -365,6 +366,7 @@ class RanchStory:
         point.update(kind='story', form='', trainer=8,
                      call=FRAUD not in self.flags and
                      (CHOICE not in self.flags or EVIDENCE in self.flags))
+        point['verb'] = '聊两句'
         # For the client: what he does while nobody talks to him.
         point['mood'] = ('caught' if FRAUD in self.flags or EVIDENCE in self.flags else
                          'paid' if self.flags.get(CHOICE, 'refused') != 'refused' else

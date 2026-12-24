@@ -51,7 +51,7 @@ LOOKS = {WEAVER: (7, 'purple_dress'), SHEPHERD: (0, 'explorer'), DAIRYMAID: (3, 
 
 STORY = {WEAVER, SHEPHERD, DAIRYMAID, KITE_KID, DOG, EWE, KITE, BOARD, *WOOL, *SCENERY}
 
-VERBS = {EWE: '看看它', KITE: '够风筝', BOARD: '看告示'}
+VERBS = {DOG: '陪它坐坐', EWE: '看看它', KITE: '够风筝', BOARD: '看告示'}
 
 WOOL_LINES = {
     WOOL[0]: '一团白羊毛勾在树篱上，底下的草被踩出一条窄窄的小路。看来有只羊天天从这儿抄近道。',
