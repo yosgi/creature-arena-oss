@@ -307,7 +307,7 @@ class Talk(unittest.TestCase):
                     f = world(hour, sky, solo)
                     f.tide_story['active'] = True
                     if is_open:  # as in every save that has been there
-                        f.visited[0] = {*f.visited[0], Z('shipwreck_bay')}
+                        f.visited[0] = [*f.visited[0], Z('shipwreck_bay')]
                     self.assertEqual(is_open, f.gate_open(TOWN, Z('shipwreck_bay')))
                     skipper, said = next(p for p in folk(f) if p.folk.name == '老帆'), {}
                     said['skipper'] = [skipper.words(f, 0) for _ in skipper.folk.lines]
