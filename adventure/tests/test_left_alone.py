@@ -1,0 +1,106 @@
+"""Wild partners warn before they chase, turn back at quiet places and never disturb anybody who is
+doing something (field/wild_moves.py)."""
+import unittest
+from unittest import mock
+
+from activities.map_play import SPOTS
+from creatures.field_data import SKITTISH
+from creatures.temperament import TELEGRAPH
+from field import spacing, wild_moves
+from field.wild import Field
+from world import maps
+from world.regions import Z, cell, center
+
+RANCH = Z('ranch')
+
+
+class LeftAlone(unittest.TestCase):
+    def setUp(self):
+        self.f = f = Field([dict(partner=0), dict(partner=1)], False, seed=5)
+        f.sky = '晴'
+        f.grace, f.cooldown = [0, 0], [0, 0]
+        f.wild.clear()
+        for local in f.local:
+            local.clear()
+        f.players[1].update(region=RANCH, pos=center(3, 3))
+        self.addCleanup(spacing.quiet_cells.cache_clear)
+
+    def quiet(self, rule):
+        self.enterContext(mock.patch.object(maps, 'quiet', lambda name: rule if name == 'ranch' else None))
+        spacing.quiet_cells.cache_clear()
+
+    def open_row(self):
+        """Twelve open cells in a row."""
+        rows = spacing.MAPS[RANCH]['rows']
+        return next((x, y) for y, row in enumerate(rows) for x in range(len(row)-12)
+                    if 8 < y < len(rows)-8 and set(row[x:x+12]) <= set('.,'))
+
+    def hunter(self, x, y, key='kangaskhan'):
+        self.assertNotIn(key, SKITTISH)
+        m = self.f.spawn(RANCH, list(center(x, y)), key)
+        m.update(level=5, nature='', next=0)
+        return m
+
+    def play(self, seconds, m=None):
+        """Emotes seen and whether a battle began."""
+        seen = []
+        for _ in range(int(seconds*20)):
+            self.f.now += .05
+            for q in list(self.f.local[RANCH].values()):
+                near = self.f.players[0]
+                if not self.f.fights[0]:
+                    self.f.wander(q, near, .05)
+            if m:
+                seen.append((round(self.f.now, 2), m['emote'], tuple(m['pos'])))
+        return seen
+
+    def test_a_chase_begins_with_a_fair_warning(self):
+        for key in ('kangaskhan', 'scyther'):
+            with self.subTest(key):
+                self.setUp()
+                x, y = self.open_row()
+                self.f.players[0].update(region=RANCH, pos=list(center(x, y)))
+                m = self.hunter(x+3, y, key)
+                seen = self.play(4, m)
+                self.assertTrue(self.f.fights[0])
+                self.assertGreaterEqual(TELEGRAPH, .8)
+                start = tuple(center(x+3, y))
+                warned = next(t for t, emote, _ in seen if emote == 3)
+                moved = next(t for t, _, at in seen if at != start)
+                self.assertGreaterEqual(moved-warned+1e-6, TELEGRAPH)
+
+    def test_it_turns_back_at_a_quiet_place(self):
+        x, y = self.open_row()
+        self.quiet(lambda i, j: i < x+4)
+        for inside in (x+3, x+5):  # in the quiet place, and outside with it in between
+            with self.subTest(inside):
+                p = self.f.players[0]
+                p.update(region=RANCH, pos=list(center(inside, y)))
+                m = self.hunter(x+7, y)
+                if inside == x+5:
+                    self.play(1.0, m)  # it has started, then the trainer goes in
+                    p['pos'] = list(center(x+1, y))
+                for _, _, at in self.play(4, m):
+                    self.assertGreaterEqual(cell(at)[0], x+4)
+                self.assertFalse(self.f.fights[0])
+                self.f.wild.pop(m['id']), self.f.local[RANCH].pop(m['id'])
+
+    def test_hands_on_things_and_scenes_are_not_interrupted(self):
+        key, spot = next((k, s) for k, s in SPOTS.items() if s['do'] != 'seat')
+        f = self.f
+        f.players[0].update(region=spot['z'], pos=list(center(*spot['at'])))
+        self.assertFalse(f.left_alone(0))
+        f.play_at[key] = f.now
+        self.assertTrue(f.left_alone(0))
+        self.assertFalse(f.left_alone(1))  # far away
+        f.now += wild_moves.HANDS
+        self.assertFalse(f.left_alone(0))
+        with mock.patch.object(wild_moves, 'hooks', lambda name: (lambda f: True,)):
+            self.assertTrue(f.left_alone(0))
+            m = f.spawn(spot['z'], list(center(*spot['at'])), 'kangaskhan')
+            f.engage(0, m)
+            self.assertFalse(f.fights[0])
+
+
+if __name__ == '__main__':
+    unittest.main()

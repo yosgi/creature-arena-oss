@@ -167,13 +167,18 @@ def open_spot(z, others, rng, people=(), sites=None, tries=160):
                                             default=0)+rng.random()*TILE/2))
 
 
+def peaceful(z, spot):
+    """Whether this spot is on a quiet cell, where no trainer is chased or attacked."""
+    return z < OUTDOORS and cell(spot) in quiet_cells(z)
+
+
 def roomy(z, pos, dest, home, others, people=(), roam=ROAM):
     """Whether a wild partner may walk from pos to dest without crowding, entering a place or
     straying from home. Moving outwards or into the open is always allowed.
     """
     if math.dist(dest, home) > roam and math.dist(dest, home) > math.dist(pos, home):
         return False
-    if z < OUTDOORS and cell(dest) in quiet_cells(z) and cell(pos) not in quiet_cells(z):
+    if peaceful(z, dest) and not peaceful(z, pos):
         return False
     near = guard(z)
     # Entering KEEP_OUT from outside is refused. Partners that started inside, such as the
