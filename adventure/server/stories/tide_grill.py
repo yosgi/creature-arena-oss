@@ -88,7 +88,9 @@ EGGS = (Egg(
     label='烤串摊', verb='借个火', reach=REACH+4,
     local=('摊主', '谁能借个火？'), local_at=POST,
     cast={'cook': Cast(spot=COOK, face='east')}, props={'grill': STALL, 'apron': (31, 35)},
-    takes={'small': SMALL, 'middle': MIDDLE, 'big': BIG}, again='day'),)
+    takes={'small': SMALL, 'middle': MIDDLE, 'big': BIG}, again='day',
+    # Whoever watches from right in front would hide the fire and the claw.
+    front=(28.6, 33.6, 32.8, 35.6), sides=(((33, 35), (34.2, 35)), ((29, 36), (28, 35)))),)
 
 
 def words(f):

@@ -1,13 +1,15 @@
 """Easter egg 1, the skewer stall on the quay of Tide town (stories/tide_grill.py)."""
 import re
 import unittest
+from math import dist
 from pathlib import Path
+from unittest import mock
 
 from stories import eggs
 from stories.tide_grill import COOK, EGG, EGGS, STALL
 from test_eggs import EggCase
 from world.places import SPOTS
-from world.regions import TOWN, center, clear
+from world.regions import TILE, TOWN, center, clear
 
 
 # Where the page draws the skewers of the big one (web/maps/tide_town_grill.js).
@@ -101,6 +103,82 @@ class Grill(EggCase):
                     self.assertEqual(NEAR[turned], round(at*24+12)+14)
                     turned += 1
             self.assertEqual(3, turned)
+
+    def make_room(self, *cells):
+        """Both stand on these cells and the first one presses. Returns where they stand afterwards."""
+        f = self.f
+        f.egg_scene = None
+        self.give('charizard')
+        self.calm(f, 8)
+        for n, spot in enumerate(cells):
+            f.players[n].update(pos=center(*spot), face=4)
+            f.paths[n] = []
+        f.egg_log[EGG] = {}
+        f.egg_days.clear()
+        f.act(0, 'site', self.egg.key)
+        self.assertIsNotNone(f.egg_scene)
+        last = [p['pos'] for p in f.players]
+        for _ in range(60):
+            self.calm(f, .05)
+            now = [p['pos'] for p in f.players]
+            for a, b in zip(last, now):
+                self.assertLess(dist(a, b), 12, 'they walk')
+                self.assertTrue(clear(b, TOWN))
+            last = now
+        self.calm(f, 6)
+        self.assertEqual(last, [p['pos'] for p in f.players], 'they stay there')
+        return last
+
+    def assertRoom(self, places):
+        left, top, right, bottom = (v*TILE+TILE/2 for v in EGGS[0].front)
+        for x, y in places:
+            self.assertFalse(left <= x <= right and top <= y <= bottom, (x, y))
+        self.assertGreater(dist(*places), TILE, 'side by side')
+
+    def test_whoever_stands_in_front_steps_aside(self):
+        for cells in (((31, 35), (32, 35)), ((32, 35), (31, 35)), ((32, 35), (33, 35)), ((30, 35), (31, 35)),
+                      ((31, 35), (31, 35)), ((31, 35), (33, 35)), ((31, 35), (34, 35)), ((33, 35), (31, 35)),
+                      ((30, 34), (32, 35))):
+            with self.subTest(cells):
+                self.assertRoom(self.make_room(*cells))
+
+    def test_nobody_moves_who_is_not_in_the_way(self):
+        cells = (33, 35), (34.2, 35)
+        self.assertEqual([center(*q) for q in cells], self.make_room(*cells))
+
+    def test_a_closed_side_leaves_the_other(self):
+        shut = {(33, 35), (34, 35), (35, 35)}
+        with mock.patch.object(type(self.f), 'walls', lambda f, i, z: shut):
+            places = self.make_room((31, 35), (32, 35))
+        self.assertRoom(places)
+        self.assertLess(max(x for x, y in places), center(30, 35)[0])
+
+    def test_a_resident_on_one_side_sends_them_to_the_other(self):
+        resident = mock.Mock(z=TOWN, pos=center(34, 35))
+        with mock.patch.object(self.f.life, 'residents', [resident]), mock.patch.object(self.f.life, 'tick'):
+            self.f.players[0]['pos'], self.f.players[1]['pos'] = center(31, 35), center(32, 35)
+            self.give('charizard')
+            self.f.egg_begin(EGGS[0], 'big', 0, 0)
+        self.assertEqual({tuple(center(29, 36)), tuple(center(28, 35))},
+                         set(map(tuple, self.f.egg_scene['aside'].values())))
+
+    def test_with_no_room_at_all_the_scene_plays_anyway(self):
+        shut = {(33, 35), (28, 35), (29, 36)}
+        with mock.patch.object(type(self.f), 'walls', lambda f, i, z: shut):
+            self.make_room((31, 35), (32, 35))
+        self.play(45)
+        self.assertTrue(self.f.egg_seen(EGG, 'big'))
+
+    def test_steering_is_stronger_than_making_room(self):
+        self.give('charizard')
+        self.calm(self.f, 8)
+        self.f.players[0]['pos'] = center(31, 35)
+        self.f.act(0, 'site', self.egg.key)
+        for _ in range(8):
+            self.f.act(0, 'axis', [-1, 0])
+            self.calm(self.f, .1)
+        self.assertLess(self.f.players[0]['pos'][0], center(31, 35)[0])
+        self.assertNotIn(0, self.f.egg_scene['aside'])
 
     def test_repeats_are_short(self):
         for take in EGGS[0].takes.values():

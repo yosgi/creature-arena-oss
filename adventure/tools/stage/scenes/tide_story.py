@@ -142,8 +142,8 @@ SCENES = {
 def grill(form, again=False):
     def play(s):
         after(11)(s)
-        s.at('tide_town', 32, 35, 0)
-        s.at('tide_town', 33, 35, 1)
+        s.at('tide_town', 31, 35, 0)
+        s.at('tide_town', 32, 35, 1)
         if form:
             s.lead(form)
         if again:
