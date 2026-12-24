@@ -83,7 +83,7 @@ class Speaker(unittest.TestCase):
 
     def test_neighbours_are_told_apart(self):
         self.assertEqual([[60, 30], [85, 35], [85, 35], [60, 77]], js(CAST + """
-          w.art.hero(8,C(2),C(2));w.art.hero(9,C(2)+25,C(2)+5);w.art.sprite('wild_ampharos',C(2),C(4)+12,0,'Idle',1)
+          w.art.hero(8,C(2),C(2));w.art.hero(22,C(2)+25,C(2)+5);w.art.sprite('wild_ampharos',C(2),C(4)+12,0,'Idle',1)
           const s={trip:{spots:[S('ranch_fraud','阿响',2,2),S('lamplight','灯塔下的电龙',2,4,{form:'ampharos'})]}}
           return ['阿响','小芒','路过的旅人','电龙'].map(n=>at(n,s))"""))
 
@@ -97,7 +97,7 @@ class Speaker(unittest.TestCase):
         # A resident, Amu walking behind, a student coming over for a battle, and the fleeing
         # Xiaomang.
         self.assertEqual([[60, 19], [100, 170], None, [50, 4], [900, 870]], js(CAST + """
-          w.art.hero(9,900,900)
+          w.art.hero(22,900,900)
           const trip={escorts:[['@12',1]],spots:[S('ranch_fraud','阿响',2,2,{flee:{}})]}, escort=i=>i===1&&[100,200]
           return [at('渔夫',{people:[[1,'渔夫',10,2,2]]}),at('阿牧',{trip},{escort}),at('阿牧',{trip}),
             at('禾声',{gymStaff:[{name:'禾声',pos:[50,50],approach:true}]}),at('小芒',{trip})]"""))
