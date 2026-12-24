@@ -126,6 +126,8 @@ class Journey(unittest.TestCase):
         f.close_result(0)
         f.life.coins[0] = 79
         f.request(0, 'fog_gym', False)
+        self.assertTrue(f.view(0)['canRetreat'])  # nothing to see yet
+        f.fights[0].game.frames = [None, None]
         self.assertFalse(f.view(0)['canRetreat'])
         f.act(0, 'retreat', None)
         self.assertIsNone(f.fights[0].retreated)

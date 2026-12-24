@@ -286,7 +286,11 @@ class Match:
 
     async def first(self):
         self.write(self.spec)
-        return await self.ask(0)
+        return await self.ask(0, self.newcomer())
+
+    def newcomer(self):
+        """The party of the second trainer, until the engine has it."""
+        return None if self.joined else self.join_party
 
     async def ask(self, delta, join=None):
         """Send what the seats did and wait for the answer."""
@@ -311,13 +315,13 @@ class Match:
             if reply:
                 self.take(reply)
             return
-        adding = self.join_party is not None and not self.joined
+        adding = self.newcomer() is not None
         if not all(self.meta['mounted']) and not adding:
             return
         if self.meta['count'] > 0 and not adding:
             self.meta['count'] = max(0, round(self.meta['count']-.075, 3))
             return
-        self.take(await self.ask(0 if adding else .075, self.join_party if adding else None))
+        self.take(await self.ask(0 if adding else .075, self.newcomer()))
 
     def take(self, reply):
         if not self.frames:
