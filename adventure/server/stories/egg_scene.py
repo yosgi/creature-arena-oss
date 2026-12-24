@@ -75,7 +75,7 @@ class Eggs(EggHints):
             return None
         if self.egg_free(i) and self.egg_calm() and self.egg_actor(egg, i):
             return 'on'
-        return 'other' if egg.other and not self.egg_scene else None
+        return 'other' if egg.other and not self.egg_scene and self.egg_ready(i) else None
 
     def egg_act(self, i, action, value):
         if action == 'egg':
@@ -122,7 +122,7 @@ class Eggs(EggHints):
         if offer == 'on':
             seat, take = self.egg_actor(egg, i)
             self.egg_begin(egg, take, seat, i)
-        elif offer and not egg.place and self.egg_free(i):
+        elif offer and not egg.place:
             rows = egg.other(self, i) if callable(egg.other) else egg.other
             for seat in self.witnesses(i):
                 self.tell(seat, rows, self.egg_label(egg), both=False)
@@ -187,8 +187,8 @@ class Eggs(EggHints):
         s = self.egg_scene
         egg, p = s['egg'], self.players[s['seat']]
         if s['home'] is None:
-            if (p['region'] != egg.z or not self.egg_free(s['seat']) or self.egg_stage()
-                or p['slot'] != s['slot'] or self.solo and not self.egg_free(0)):
+            if (p['region'] != egg.z or not self.egg_ready(s['seat']) or self.egg_stage()
+                or p['slot'] != s['slot'] or self.solo and not self.egg_ready(0)):
                 return self.egg_end()
             if dist(p['pos'], center(*egg.at)) > LEAVE:
                 return self.egg_return()

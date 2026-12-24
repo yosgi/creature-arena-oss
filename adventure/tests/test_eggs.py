@@ -252,6 +252,20 @@ class Scene(EggCase):
         self.f.school_scene = dict(kind='x')
         self.assertTrue(self.f.egg_stage())
 
+    def test_a_present_from_the_story_does_not_cut_the_scene(self):
+        self.give('charmander')
+        gives = dataclasses.replace(SAMPLE.takes['small'], done=lambda f, seats: f.add_mon(
+            0, member('pichu', 5, MEADOW), card=True))
+        with mock.patch.dict(eggs.TABLE, {SAMPLE.id: dataclasses.replace(
+                SAMPLE, takes={**SAMPLE.takes, 'small': gives})}):
+            self.press()
+            while not self.f.egg_scene['marked']:
+                self.calm(self.f, .1)
+            self.assertIsNotNone(self.f.egg_scene)
+            self.assertTrue(self.f.gains[0])
+            self.calm(self.f, 1)
+            self.assertIsNotNone(self.f.egg_scene)
+
     def test_changing_the_leader_ends_it(self):
         self.give('charmander')
         self.press()
