@@ -245,6 +245,50 @@ class RanchLifeTests(unittest.TestCase):
             self.assertIn(words, f.notices[0][1])
             self.assertIn(CARRY, f.flags)
 
+    def test_nobody_waits_for_ever_for_the_blanket(self):
+        for seat in (0, 1):
+            for near in (False, True):  # somewhere on the ranch, or beside the sheep with a page open
+                self.setUp()
+                s = self.carry('ewe', seat)
+                f, other = self.f, 1-seat
+                if near:
+                    f.panel[seat] = (BOARD, 1)
+                else:
+                    f.players[seat]['pos'] = center(26, 33)
+                self.pass_time(70)
+                self.assertEqual(seat, f.farm_bearer())  # nobody has called yet
+                f.inspect(other, EWE)
+                self.pass_time(50)
+                f.inspect(other, EWE)  # another press does not start the wait anew
+                self.assertEqual(seat, f.farm_bearer())
+                f.panel[other] = None  # had listened to what the other one reads, and put it away
+                f.tick(.05)
+                f.notices[:] = [None, None]
+                self.pass_time(11)
+                self.assertEqual(other, f.farm_bearer())
+                self.assertIn('驮过来了', f.notices[other][1])
+                self.assertIn('送过去了', f.notices[seat][1])
+                f.notices[:] = [None, None]
+                f.tick(.05)
+                self.assertEqual([None, None], f.notices)  # said once
+                f.inspect(other, EWE)
+                self.assertEqual('ewe', f.flags[BLANKET])
+                self.assertTrue(s)
+
+    def test_the_wait_ends_when_one_leaves_or_the_other_comes(self):
+        for who, back in ((0, (43, 29)), (1, (26, 33))):
+            self.setUp()
+            s = self.carry('ewe')
+            f = self.f
+            f.players[0]['pos'] = center(26, 33)
+            f.inspect(1, EWE)
+            self.pass_time(50)
+            f.players[who]['pos'] = center(*back)
+            f.tick(.05)
+            f.players[0]['pos'], f.players[1]['pos'] = center(26, 33), center(s['x']+1, s['y'])
+            self.pass_time(30)
+            self.assertEqual(0, f.farm_bearer())
+
     def test_the_friend_goes_on_with_the_blanket(self):
         self.carry('ewe')
         f = self.f

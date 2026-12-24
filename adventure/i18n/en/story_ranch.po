@@ -1341,6 +1341,14 @@ msgid "{who}在{whose}身边等着，把毯子抱过去吧。"
 msgstr "{who} is waiting beside {whose}. Bring the blanket over!"
 
 #: server/stories/ranch_life.py
+msgid "{who}的伙伴把毯子驮过来了。{whose}等着呢，替它盖上吧。"
+msgstr "{who}'s partner has brought the blanket over. {whose} is waiting, so go ahead and lay it on."
+
+#: server/stories/ranch_life.py
+msgid "你的伙伴把毯子给{who}送过去了。忙完了，也来看看{whose}吧。"
+msgstr "Your partner took the blanket over to {who}. Come and see {whose} too when you have a moment."
+
+#: server/stories/ranch_life.py
 msgid "毯子轻轻盖在了小卷身上。它没醒，往里头拱了拱。"
 msgstr "We laid the blanket gently over Curly. It didn't wake, it just snuggled in."
 

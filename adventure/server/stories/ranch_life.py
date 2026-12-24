@@ -38,6 +38,7 @@ RUN = 'farm_run'
 CARRY = 'farm_carry'
 LAMB = 'ranch_sheep'  # drawn and told by ranch.py
 LETS_GO = 8  # pixels: a step away from the blanket, as walkedOff() in web/ranch_people.js
+PATIENCE = 60  # seconds one waits at the sheep before the blanket is sent over
 CALLS = 10  # seconds between two calls to the one with the blanket
 SLEEPERS = {LAMB: 'lamb', EWE: 'ewe'}
 COVERED = {'lamb': '小卷往毯子底下拱了拱，尾巴尖亮了一下，睡得更沉了。',
@@ -107,12 +108,14 @@ class RanchLife(RanchLetter):
         # What each has been told on the ranch about the blanket: (holds it, the sheep is awake), or None.
         self.farm_here = [None, None]
         self.farm_hands = {}  # seat -> where they stand, while they lay it on
+        self.farm_waiter = None  # [seat, since when] of whoever called from the sheep and still waits there
         self.farm_calls = 0  # when the one with the blanket was last called to the sheep
         self.farm_woven = None  # ticket of the talk right after the choice about the blanket
 
     def tick_farm(self):
         if RUN in self.flags and COUNTED not in self.flags and self.now >= self.farm_run_ends:
             self.farm_arrived()
+        self.tick_waiter()
         self.farm_reminds()
         self.tick_hands()
         self.tick_letter()
@@ -442,6 +445,8 @@ class RanchLife(RanchLetter):
 
     def farm_calls_over(self, i, bearer, s):
         """The blanket is not here yet: says so to both, so that nobody waits without knowing."""
+        if not self.farm_waiter or self.farm_waiter[0] != i:
+            self.farm_waiter = [i, self.now]
         who, whose = self.players[i]['name'], '小卷' if s['id'] == LAMB else '白糖'
         if self.farm_near(bearer, s):
             self.notice(i, scenes.BUSY)
@@ -455,6 +460,31 @@ class RanchLife(RanchLetter):
         if self.now >= self.farm_calls and not (self.fights[bearer] or self.results[bearer]):
             self.farm_calls = self.now+CALLS
             self.notice(bearer, line)
+
+    def tick_waiter(self):
+        """Nobody waits for ever for a friend who is away from the keys or does not come: their partner
+        brings the blanket over."""
+        if not self.farm_waiter:
+            return
+        i, since = self.farm_waiter
+        whom, bearer = self.farm_carried(), self.farm_bearer()
+        s = next((s for s in self.locations(RANCH) if SLEEPERS.get(s['id']) == whom), None) if whom else None
+        if (not s or s.get('awake') or bearer == i or not self.farm_near(i, s)
+                or self.farm_near(bearer, s) and self.farm_free(bearer)):
+            self.farm_waiter = None
+            return
+        if self.now-since < PATIENCE or not self.farm_free(i):
+            return
+        self.farm_waiter = None
+        self.flags[CARRY] = f'{whom}:{i}'
+        self.want_save = True
+        whose = '小卷' if whom == 'lamb' else '白糖'
+        self.notice(i, say('{who}的伙伴把毯子驮过来了。{whose}等着呢，替它盖上吧。',
+                           who=self.players[bearer]['name'], whose=whose))
+        self.notice(bearer, say('你的伙伴把毯子给{who}送过去了。忙完了，也来看看{whose}吧。',
+                                who=self.players[i]['name'], whose=whose))
+        # Both have just heard who has it.
+        self.farm_here = [(seat == i, False) for seat in (0, 1)]
 
     def farm_cover(self, i, key):
         """Laid over the sheep: no words, only the hands and the sheep. Either of the two begins it, but
