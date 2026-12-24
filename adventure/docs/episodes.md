@@ -177,6 +177,7 @@ talk. Two stories may not claim the same key in `places` or `talks`: the server 
 | `holds`, `seated`, `busy` (`f, i`) | The trainer can do nothing; can act but not walk; must not be interrupted. |
 | `playing` (`f`) | A scene is still being watched, the gaps between its parts included. The news of an open road waits for it. |
 | `posts(f, resident)` | `True` when the story places this resident itself. |
+| `away(f, i)` | Partners of trainer `i` on an errand, as indexes in the book: nobody can call, sort or release them until they are back. |
 | `calls_rain(f)` | The story wants rain where its trainers are. |
 
 **What the browser sees**

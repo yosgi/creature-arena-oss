@@ -96,7 +96,7 @@ class Eggs(EggHints, EggCast):
             or self.mate_fights(i)):
             return False
         for egg in eggs.TABLE.values():
-            if egg.key == value and self.players[i]['region'] == egg.z:
+            if egg.key == value and egg.start != 'told' and self.players[i]['region'] == egg.z:
                 offer = self.egg_offer(egg, i)
                 if offer == 'on' or offer and not egg.place:
                     self.egg_approach(egg, i)
@@ -133,6 +133,28 @@ class Eggs(EggHints, EggCast):
             rows = egg.other(self, i) if callable(egg.other) else egg.other
             for seat in self.witnesses(i):
                 self.tell(seat, rows, self.egg_label(egg), both=False)
+
+    def egg_tell(self, name, by, seat):
+        """A story begins its scene with the leading partner of `seat`, after both have chosen it.
+        False when something else goes on."""
+        egg = eggs.TABLE[name]
+        take = self.egg_fits(egg, seat, self.players[seat]['slot'])
+        if not (take and self.egg_open(egg) and self.egg_calm() and self.egg_ready(by)
+                and self.egg_ready(seat) and self.egg_cast(egg, by, seat)):
+            return False
+        self.egg_begin(egg, take, seat, by)
+        return True
+
+    def egg_sent(self):
+        """The partner of this scene has left on an errand: it does not come back with the others,
+        and the next one in the party walks along from now on (`away` in episode.py)."""
+        s = self.egg_scene
+        seat, a = s['seat'], s['cast'][PARTNER]
+        a.update(gone=True, seat=None, back=None)
+        self.party[seat].remove(s['slot'])
+        self.sync_lead(seat)
+        s['slot'] = self.players[seat]['slot']
+        self.changes[seat] += 1
 
     def egg_call(self, i, name):
         """One press on the wiggling ball: that partner comes to the front."""
@@ -308,7 +330,7 @@ class Eggs(EggHints, EggCast):
         s.update(home=self.now+HOME, says=[], wait=None, steps=[], at=0)
         for a in s['cast'].values():
             a.update(pose='', emote=0, up=False)
-            if a['air'] < 0:
+            if a['air'] < 0 and not a.get('gone'):
                 a.update(air=1, air_at=self.now)
 
     def egg_come_back(self):
@@ -454,7 +476,7 @@ class Eggs(EggHints, EggCast):
         if s and s['hides']:
             spots[:] = [q for q in spots if q['id'] not in s['hides']]
         for egg in eggs.TABLE.values():
-            if egg.place and egg.z == self.players[i]['region']:
+            if egg.place and egg.start != 'told' and egg.z == self.players[i]['region']:
                 spot = next((q for q in spots if q['id'] == egg.place), None)
                 if spot and self.egg_offer(egg, i) == 'on':
                     spot['verb'] = egg.verb

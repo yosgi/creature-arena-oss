@@ -49,7 +49,8 @@ DEFAULT_BASE = 50
 LOG_EACH = 3
 # Upper bound for fatigue when loading. decay^64 is far below the floor, so more is bad data.
 MAX_FATIGUE = 64
-LOCKED = {'starter': '初始伙伴会一直陪着你，不能放生。', 'released': '已经放生了。',
+LOCKED = {'away': '它还在外面送信，明天早上才回来。',
+          'starter': '初始伙伴会一直陪着你，不能放生。', 'released': '已经放生了。',
           'legend': '传说的伙伴不能放生。', 'bond': '结缘的伙伴不能放生。'}
 
 
@@ -182,8 +183,9 @@ class Release:
                 taken.add(k)
 
     def kept(self, i):
-        """Indexes of partners still here (not released), in book order."""
-        return [n for n, m in enumerate(self.books[i]) if not m.get('released')]
+        """Indexes of partners still here (not released, not on an errand), in book order."""
+        away = self.away(i)
+        return [n for n, m in enumerate(self.books[i]) if not m.get('released') and n not in away]
 
     def fatigue(self, i):
         stacks, at = self.release_fatigue[i]
@@ -204,6 +206,8 @@ class Release:
             return LOCKED['starter']
         if self.books[i][n].get('released'):
             return LOCKED['released']
+        if n in self.away(i):
+            return LOCKED['away']
         kind = self.bonded(i, n)
         return LOCKED[kind] if kind else ''
 
@@ -327,7 +331,7 @@ class Release:
         rules to confirm.
         """
         locked = {}
-        for n in self.kept(i):
+        for n in {*self.kept(i), *self.away(i)}:
             why = self.lock_reason(i, n)
             if why:
                 locked[str(n)] = why

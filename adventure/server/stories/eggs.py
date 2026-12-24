@@ -90,7 +90,7 @@ class Egg:
     local: tuple = ()  # (name, sentence)
     local_at: tuple = ()
     when: Optional[Callable] = None  # (field) -> bool
-    start: str = 'press'  # or 'near'
+    start: str = 'press'  # or 'near', or 'told': only its story begins it (egg_tell)
     again: str = ''
     grows: bool = True  # another take may come later
     cast: dict = default(default_factory=dict)
@@ -201,7 +201,7 @@ def check(egg):
     need(egg.takes and egg.who, 'needs who and takes')
     need(not set(egg.who)-set(FORMS), 'unknown forms', sorted(set(egg.who)-set(FORMS)))
     need(set(egg.who.values()) == set(egg.takes), 'who and takes name different takes')
-    need(egg.again in AGAIN and egg.start in ('press', 'near'), 'unknown again or start')
+    need(egg.again in AGAIN and egg.start in ('press', 'near', 'told'), 'unknown again or start')
     need(not egg.local or len(egg.local) == 2 and egg.local_at, 'local needs name, text and local_at')
     need(not {PARTNER, MATE, *TRAINERS} & set(egg.cast), 'a name of the cast is reserved')
     rows = MAPS[egg.z]['rows']
