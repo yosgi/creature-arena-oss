@@ -118,6 +118,24 @@ class RanchStoryTest(unittest.TestCase):
         self.choose(seat, 'fight')
         self.field.finish_trial(self.field.fights[seat], 'A')
 
+    def test_nothing_wild_comes_between_while_they_run_off(self):
+        """From the moment the result is closed until they are gone; never without a spectator."""
+        field = self.start()
+        self.choose(0, 'refuse', self.talk(0))
+        self.inspect_bell(0)
+        self.win(0)
+        self.assertFalse(field.egg_stage())
+        field.results = [None, None]
+        field.ranch_flee()
+        self.assertTrue(field.egg_stage())
+        self.assertTrue(field.left_alone(0))
+        field.offline = [True, True]
+        self.assertFalse(field.egg_stage())
+        field.offline = [False, False]
+        field.now += RUN_TIME+.1
+        field.tick_ranch()
+        self.assertFalse(field.egg_stage())
+
     def test_short_purse_loses_everything_and_gets_it_all_back(self):
         """With fewer than 80 coins Axiang takes everything. After he is exposed exactly the
         amount paid comes back, also after loading.

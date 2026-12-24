@@ -107,6 +107,34 @@ class RanchLifeTests(unittest.TestCase):
         self.assertIn('老杜的谢礼', self.f.notices[0][1])
         self.assertIn('老杜的谢礼', self.f.notices[1][1])
 
+    def test_nothing_wild_comes_between_while_he_runs(self):
+        """Until he is home; also when everybody leaves, goes offline or loads the game."""
+        def start():
+            self.setUp()
+            self.f.flags.update({HEARD: '1', ROPE: '1'})
+            self.assertFalse(self.f.left_alone(1))
+            self.talk(DOG, 'give')
+            self.close()
+            self.assertTrue(self.f.egg_stage())
+            self.assertTrue(self.f.left_alone(0))
+        start()
+        self.pass_time(DOG_TIME-1)
+        self.assertTrue(self.f.egg_stage())
+        self.pass_time(3)
+        self.assertFalse(self.f.egg_stage())
+        start()
+        for p in self.f.players:
+            p.update(region=SPOTS['bay']['z'], pos=[300, 300])
+        self.assertFalse(self.f.egg_stage())
+        start()
+        self.f.players[1].update(region=SPOTS['bay']['z'], pos=[300, 300])
+        self.assertTrue(self.f.egg_stage())
+        self.f.offline[0] = True
+        self.assertFalse(self.f.egg_stage())
+        start()
+        self.reload()
+        self.assertFalse(self.f.egg_stage())
+
     def hour(self, hour):
         life = self.f.life
         life.offset += (hour-life.hour(self.f.now)) % 24*HOUR

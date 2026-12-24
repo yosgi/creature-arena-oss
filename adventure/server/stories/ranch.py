@@ -530,6 +530,7 @@ EPISODE = Episode(
     opens=lambda f: OPENED if FRAUD in f.flags else set(),
     opened=lambda f, i, key: f.ranch_met(i, key),
     view=lambda f, i, z: ranch_stage.view(f, z),
+    playing=ranch_stage.playing,
     posts=lambda f, resident: f.ranch_herder_post(resident),
     escort=escort,
     goal=lambda f, i, home: f.ranch_goal(home),

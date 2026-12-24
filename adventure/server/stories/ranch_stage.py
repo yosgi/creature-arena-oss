@@ -31,6 +31,22 @@ def perform(field, name, **data):
     field.ranch_acts[name] = dict(data, at=round(field.now, 2))
 
 
+# Seconds each act is worth watching (web/ranch_people.js); one along a path takes as long as the way.
+SHOWS = {'pay': 2.4, 'refund': 2.9, 'kite': 2.6, 'letter': 5.6}
+
+
+def playing(field):
+    """While the ranch shows something, nothing wild attacks and no news is told (`playing` in
+    episode.py). It goes by the clock and not by progress, so it always ends; and it needs somebody
+    on the ranch to see it. An easter egg has a word of its own: it would end if we spoke up."""
+    if field.egg_scene or not any(field.players[i]['region'] == RANCH and not field.offline[i]
+                                  for i in field.team(0)):
+        return False
+    return bool(field.ranch_running()) or any(
+        field.now-a['at'] < (a['wait']+trail_time(a['path'], a['speed'])+1 if 'path' in a else SHOWS.get(k, 0))
+        for k, a in field.ranch_acts.items())
+
+
 def staged_panel(field, point, rows):
     """A panel whose rows are (speaker, line) or (speaker, line, act). An act names who does what
     while the line is on screen: 'axiang:wave lamb:wake'.
