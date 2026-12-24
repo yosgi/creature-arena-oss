@@ -526,7 +526,7 @@ msgstr "Big Telescope"
 msgid "看一看"
 msgstr "Look"
 
-#: server/stories/homes_data.py server/world/furniture.py
+#: server/stories/homes_data.py server/world/furniture.py server/world/rooms/tide_town.py
 msgid "渔网"
 msgstr "Fishing net"
 
@@ -546,7 +546,7 @@ msgstr "Say hello"
 msgid "复印机"
 msgstr "Copier"
 
-#: server/stories/homes_data.py server/world/maps/starfall_lake.py
+#: server/stories/homes_data.py server/world/maps/starfall_lake.py server/world/rooms/tide_town.py
 msgid "望远镜"
 msgstr "Telescope"
 
@@ -670,7 +670,7 @@ msgstr "The faded old road"
 msgid "楼层指引"
 msgstr "Floor Guide"
 
-#: server/world/furniture.py server/world/maps/white_sand.py
+#: server/world/furniture.py server/world/maps/white_sand.py server/world/rooms/tide_town.py
 msgid "吊床"
 msgstr "Hammock"
 

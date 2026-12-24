@@ -6,6 +6,7 @@
 // (public in town_train.py); trainAt / carAt are its translation.
 import { tr } from './i18n.js'
 import { above as aboveTail } from './world/labels.js'
+import { onTop } from './world/on_top.js'
 import {TOWN_KINDS,drawBuilding,buildingGlow,wheelAt,carouselAt} from './town_art.js'
 
 
@@ -214,12 +215,16 @@ function bubble(g,text,x,y,color='#5a2c26',size=9,key='') {
   g.font='bold '+size+'px system-ui'; g.textAlign='center'
   const rows=text.split('\n'), w=Math.max(...rows.map(r=>g.measureText(r).width))+12, h=rows.length*(size+3)+7
   let mid=x
+  // Placed now, written after the light with the names (world/on_top.js).
   if(key) { const at=aboveTail(key,x,y,w,h); mid=at[0]+w/2; y=at[1]+h; x=Math.max(at[0]+9,Math.min(at[0]+w-9,x)) }
-  g.fillStyle='#2c2233'; g.beginPath(); g.roundRect(mid-w/2-1,y-h-1,w+2,h+2,7); g.fill()
-  g.beginPath(); g.moveTo(x-5,y); g.lineTo(x,y+6); g.lineTo(x+5,y); g.fill()
-  g.fillStyle='#fffaf0'; g.beginPath(); g.roundRect(mid-w/2,y-h,w,h,6); g.fill()
-  g.beginPath(); g.moveTo(x-4,y-1); g.lineTo(x,y+4); g.lineTo(x+4,y-1); g.fill()
-  g.fillStyle=color; rows.forEach((r,n)=>g.fillText(r,mid,y-h+size+3+n*(size+3)))
+  onTop(g,()=>{
+    g.font='bold '+size+'px system-ui'; g.textAlign='center'
+    g.fillStyle='#2c2233'; g.beginPath(); g.roundRect(mid-w/2-1,y-h-1,w+2,h+2,7); g.fill()
+    g.beginPath(); g.moveTo(x-5,y); g.lineTo(x,y+6); g.lineTo(x+5,y); g.fill()
+    g.fillStyle='#fffaf0'; g.beginPath(); g.roundRect(mid-w/2,y-h,w,h,6); g.fill()
+    g.beginPath(); g.moveTo(x-4,y-1); g.lineTo(x,y+4); g.lineTo(x+4,y-1); g.fill()
+    g.fillStyle=color; rows.forEach((r,n)=>g.fillText(r,mid,y-h+size+3+n*(size+3)))
+  })
 }
 // Wrap long sentences to two or three lines, so bubbles do not cross half the screen.
 const CJK=/[\u3400-\u9fff]/
@@ -404,6 +409,11 @@ function groundTile(art,R,gx,gy) {
   })
 }
 const T_WOOD_ROW=30
+// Where rails and planks lie over water cells: the light on the water leaves these out.
+export function decks(z) {
+  if(isWood(z)) return [[0,T.train.wood[3]-13,64*TILE,27]]
+  return isTown(z) ? [[14*TILE-6,16*TILE-3,3*TILE+12,31],[14*TILE-6,32*TILE-3,3*TILE+12,31],[14*TILE-6,8*TILE-2,3*TILE+12,28]] : []
+}
 export function ground(art,c,R,view) {
   if(!T || !(isTown(R.z)||isWood(R.z))) return
   const {tiles}=R.town||={tiles:new Map(),calm:0}, size=AREA*TILE
@@ -727,7 +737,7 @@ function raceScene(art,g,objects,play,s,now,t,ids) {
       if(boost && !rest) for(let m=0;m<3;m++) art.oval(x+Math.sin(a)*(9+m*7),y-Math.cos(a)*(9+m*7)*.6,3-m*.6,2,'#fff2cf99')
       if(box) art.sprite(id,x,y-hop,face,fun==='nap'&&art.imgs[id+'Sleep']?'Sleep':rest?'Idle':'Walk',size,t+n,!!shiny,true)
       if(fun==='nap') { g.fillStyle='#fff8cc'; g.font='bold 9px system-ui'; g.textAlign='left'; g.fillText('Z z',x+13,y-12) }
-      if(seat>=0) { g.font='bold 8px system-ui'; g.textAlign='center'; g.lineWidth=2; g.strokeStyle='#132d37'; g.strokeText(name,x,y-28); g.fillStyle=seat?'#9beaff':'#ffe58a'; g.fillText(name,x,y-28)
+      if(seat>=0) { onTop(g,()=>{ g.font='bold 8px system-ui'; g.textAlign='center'; g.lineWidth=2; g.strokeStyle='#132d37'; g.strokeText(name,x,y-28); g.fillStyle=seat?'#9beaff':'#ffe58a'; g.fillText(name,x,y-28) })
         if(fun) bubble(g,'！',x,y-38,'#c23a34',10) }
     }])
   })
@@ -869,13 +879,13 @@ export function lights(R,trip,view,t) {
   if(!T || !trip?.town) return []
   const now=clock(trip,t), out=[]
   if(isTown(R.z)) {
-    for(const [x,y] of LAMPS) out.push({x:x*TILE+12,y:y*TILE-14,r:52,color:district(x,y)==='new'?'#b6ffe6':'#ffd890'})
-    for(const [x,y] of T.stalls) out.push({x:x*TILE+12,y:y*TILE-14,r:58,color:'#ffca78'})
+    for(const [x,y] of LAMPS) out.push({post:true,x:x*TILE+12,y:y*TILE-14,r:52,color:district(x,y)==='new'?'#b6ffe6':'#ffd890'})
+    for(const [x,y] of T.stalls) out.push({post:true,x:x*TILE+12,y:y*TILE-14,r:58,color:'#ffca78'})
     // Lights in the fountain and at the stops; evening shows bring their own warm glow.
-    out.push({x:T.fountain[0]*TILE+12,y:T.fountain[1]*TILE,r:84,color:'#ffe2a8'})
-    for(const s of T.train.stops) out.push({x:s.x*TILE+12,y:s.y*TILE,r:56,color:'#ffd890'})
+    out.push({post:true,x:T.fountain[0]*TILE+12,y:T.fountain[1]*TILE,r:84,color:'#ffe2a8'})
+    for(const s of T.train.stops) out.push({post:true,x:s.x*TILE+12,y:s.y*TILE,r:56,color:'#ffd890'})
     for(const s of trip.spots||[]) if(s.id.startsWith('event_')) out.push({x:s.x*TILE+12,y:s.y*TILE-6,r:s.id==='event_concert'?104:72,color:'#ffdb98'})
-    for(const [i,j,k] of R.map.buildings) if(ours(k)) out.push(...buildingGlow(k,i*TILE+12,j*TILE+21))
+    for(const [i,j,k] of R.map.buildings) if(ours(k)) for(const l of buildingGlow(k,i*TILE+12,j*TILE+21)) out.push({...l,post:true})
     for(let n=0;n<trip.town.cars;n++) { const [x,y,a]=carAt(now,n); out.push({x:x+(n?0:Math.cos(a)*24),y:y+(n?0:Math.sin(a)*24)-10,r:n?34:54,color:'#ffe2a0'}) }
   }
   for(const [id,kind,x,y,at] of trip.town.fx||[]) {

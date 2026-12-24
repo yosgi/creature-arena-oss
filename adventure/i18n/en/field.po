@@ -965,3 +965,7 @@ msgstr "A very strong partner might help"
 #: data/field_skills.json
 msgid "好像需要力气很大的伙伴：格斗属性，或者身子很重的伙伴都行。"
 msgstr "A very strong partner might help: a Fighting type, or a really heavy one."
+
+#: data/field_skills.json
+msgid "石碾"
+msgstr "stone roller"

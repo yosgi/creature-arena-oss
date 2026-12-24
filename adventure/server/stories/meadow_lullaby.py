@@ -20,6 +20,7 @@ BEDS = ((50, 23), (52, 23))  # where the two lie: north of the road, all four in
 STAGE = (52, 24)  # the middle of the scene in front of Snorlax
 TURNS = (0, .9, -.9, 1.7, -1.7)
 SING = 'mead_sing'
+SINGING = '嘘，正唱着呢。'  # to who wants something else meanwhile (scenes.py)
 HAIR = 'mead_hair'  # '<day it was drawn>:<how it is drawn>:<on whom, 0, 1 and x for Xiaosui>'
 DRAWN = {'small': 'whiskers', 'middle': 'moustache', 'big': 'curls'}
 SINGERS = eggs.family('igglybuff', *DRAWN)
@@ -84,7 +85,7 @@ def ready(f):
 
 EGGS = (Egg(
     'lullaby', '摇篮曲', 'windmill_meadow', at=(53, 24), place='road',
-    who=SINGERS, when=ready, verb='唱首歌', grows=False,
+    who=SINGERS, when=ready, verb='唱首歌', grows=False, hush=SINGING,
     local=('小穗', '哈——欠——。谁要是会唱歌就好了，我都两天没睡了。'), local_at=(48, 24),
     cast={'xiaosui': Cast(look=18, at=(48, 22))},
     takes={
@@ -107,13 +108,12 @@ class MeadowLullaby:
         return bool(self.egg_scene and self.egg_scene['egg'].id == 'lullaby')
 
     # ---- Who listens ----
-    def hushed(self, i):
-        """Whether this trainer sings, listens or sleeps: no wild battle and no ball then. A friend who
-        is somewhere else on the meadow goes on as usual."""
+    def mead_hushed(self, i):
+        """Whether this trainer sings, listens or sleeps while the song goes on after the egg or is
+        sung again. The egg speaks for itself (Egg.hush); a friend elsewhere on the meadow goes on."""
         p = self.players[i]
         return bool(p['region'] == MEADOW and (
-            self.lullaby_on() and dist(p['pos'], center(*STAGE)) < 9*24
-            or self.mead_later and dist(p['pos'], center(*NAPS[self.road_way()])) < 9*24 or self.dozing(i)))
+            self.mead_later and dist(p['pos'], center(*NAPS[self.road_way()])) < 9*24 or self.dozing(i)))
 
     def clear_stage(self):
         """Wild partners walk away from the singer and the sleepers, as far as their home allows."""

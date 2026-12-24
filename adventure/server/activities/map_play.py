@@ -23,6 +23,7 @@ for _p in SPOTS.values():
 REACH = 46
 BALL_HOME = (Z(map_detail.BALL[0]), center(*map_detail.BALL[1:]))
 FEED_TIME = 25
+SHOW = 3  # seconds a press at a thing is worth watching
 
 # What is said when sitting down, by time and weather; `day` is the default.
 SEAT_LINES = {
@@ -259,4 +260,9 @@ class MapPlay:
         return True
 
 
-EPISODE = Episode('map_play', tick=lambda f, dt: f.tick_play(dt))
+def hush(f, i):
+    """For the first moments a thing does what it does, and people look at it."""
+    return any(f.now-at < SHOW and f.play_near(i, key) for key, at in f.play_at.items())
+
+
+EPISODE = Episode('map_play', tick=lambda f, dt: f.tick_play(dt), hush=hush)

@@ -2,6 +2,7 @@
 // it, next to their name. Used by the story box, the card and the shared box of couch play. Some
 // decisions need both trainers (server/field/dialogue.py, JOINT): then both rings have to be full.
 import { tr } from './i18n.js'
+import { fingers } from './pad.js'
 
 export const HOLD = .55 // seconds for a choice of one's own
 export const BOTH = 1.1 // seconds for a decision of both, as HOLD on the server
@@ -108,5 +109,5 @@ export function jointHint(joint, holds, names) {
     : a && b && a.at !== b.at ? tr('你们选的不一样，再商量一下')
     : a && b ? tr('一起按住……')
     : a || b ? tr('等{name}也长按同一个', { name: names[a ? 1 : 0] })
-    : tr('两个人一起长按同一个按键')
+    : fingers() ? tr('两个人一起长按同一个') : tr('两个人一起长按同一个按键')
 }

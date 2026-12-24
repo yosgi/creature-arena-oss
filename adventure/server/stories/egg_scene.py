@@ -3,7 +3,7 @@
 - The server decides everything and tells both browsers the same, so both trainers see one scene.
 - egg_hints.py says who suits and shows the hints before; egg_cast.py gathers who takes part.
 - Nothing here holds a trainer. Walking away, a battle or a dialogue ends the scene; before its
-  mark() it can be tried again, afterwards it counts.
+  mark() it can be tried again, afterwards it counts. The friend cannot end it, and news waits.
 - An egg begins only while nothing else goes on, and the news of an open road waits for its end.
 """
 import logging
@@ -16,7 +16,7 @@ from i18n import listing, say
 from stories import eggs
 from stories.eggs import EMOTES, FACES, MATE, PARTNER, TRAINERS
 from stories.egg_cast import BEHIND, PACE, RUN, EggCast, egg_step, length
-from stories.egg_hints import EggHints, egg_playing
+from stories.egg_hints import EggHints, egg_hush, egg_playing
 from stories.episode import Episode
 from world.regions import TILE, cell, center, clear, neighbours, route
 
@@ -170,7 +170,8 @@ class Eggs(EggHints, EggCast):
         first = self.egg_new(egg, take)
         play = egg.takes[take]
         steps = play.steps if first or not play.short else play.short
-        self.stop(by)
+        for n in {by, seat}:
+            self.stop(n)  # who still walks up to something would end it on arrival
         self.egg_serial += 1
         used = {step[1] for step in eggs.flat(steps) if len(step) > 1 and isinstance(step[1], str)}
         if (MATE in used and 1-seat in self.egg_seats(egg, seat)
@@ -190,12 +191,12 @@ class Eggs(EggHints, EggCast):
         s = self.egg_scene
         egg, p = s['egg'], self.players[s['seat']]
         if s['home'] is None:
-            if (p['region'] != egg.z or not self.egg_ready(s['seat']) or self.egg_stage()
-                or p['slot'] != s['slot'] or self.solo and not self.egg_ready(0)):
+            if (p['region'] != egg.z or not self.egg_ready(s['seat'], True) or self.egg_stage(egg.z)
+                or p['slot'] != s['slot'] or self.solo and not self.egg_ready(0, True)):
                 return self.egg_end()
             if dist(p['pos'], center(*egg.at)) > LEAVE:
                 return self.egg_return()
-        elif p['region'] != egg.z or self.now > s['home'] or self.egg_stage():
+        elif p['region'] != egg.z or self.now > s['home'] or self.egg_stage(egg.z):
             return self.egg_end()
         for seat, q in enumerate(self.players):
             if q['region'] == egg.z:
@@ -509,6 +510,7 @@ EPISODE = Episode(
     tick=lambda f, dt: f.tick_eggs(dt),
     act=lambda f, i, action, value: f.egg_act(i, action, value),
     playing=egg_playing,
+    hush=egg_hush,
     view=lambda f, i, z: f.egg_view(i, z),
     decorate=lambda f, i, spots: f.egg_decorate(i, spots),
     save_key='eggs',

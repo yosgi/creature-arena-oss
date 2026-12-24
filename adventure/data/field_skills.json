@@ -1,5 +1,5 @@
 {
-  "_comment": "场景技能：谁能用（类型或白名单物种），以及每片野外的障碍。只挡支线：近路 shortcut、藏道具的角落 cache、稀有伙伴栖息地 habitat。",
+  "_comment": "场景技能：谁能用（类型或白名单物种），以及每片野外的障碍。只挡支线：近路 shortcut、藏道具的角落 cache、稀有伙伴栖息地 habitat。大石头在这张地图上是别的东西时，给它写 thing（名字，如「石碾」），句子里就用这个名字。",
   "regrow_days": 1,
   "reach": 40,
   "skills": {
@@ -24,7 +24,7 @@
     {"id": 7, "z": 3, "x": 10, "y": 29, "kind": "smash", "purpose": "cache", "inside": [10, 27], "reward": ["bait", 1]},
     {"id": 8, "z": 4, "x": 49, "y": 2, "kind": "cut", "purpose": "shortcut"},
     {"id": 9, "z": 4, "x": 28, "y": 40, "kind": "cut", "purpose": "cache", "inside": [28, 41], "reward": ["coins", 15]},
-    {"id": 10, "z": 5, "x": 52, "y": 32, "kind": "strength", "purpose": "shortcut", "to": [53, 32], "inside": [52, 32], "reward": ["snack", 2]},
+    {"id": 10, "z": 5, "x": 52, "y": 32, "kind": "strength", "thing": "石碾", "purpose": "shortcut", "to": [53, 32], "inside": [52, 32], "reward": ["snack", 2]},
     {"id": 11, "z": 5, "x": 2, "y": 4, "kind": "cut", "purpose": "cache", "inside": [3, 2], "reward": ["bread", 1]},
     {"id": 12, "z": 6, "x": 47, "y": 45, "kind": "strength", "purpose": "shortcut", "to": [46, 45]},
     {"id": 13, "z": 6, "x": 61, "y": 19, "kind": "cut", "purpose": "cache", "inside": [61, 21], "reward": ["balls", 2]},

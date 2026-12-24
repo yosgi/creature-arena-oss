@@ -8,8 +8,8 @@ from battle.bridge import PROJECT
 from battle.encounter import member, reward
 from creatures.field_data import FAMILY, FORMS, LINES, START_STAGE
 from creatures.growth import requirements
+from real_battle import started
 from rooms.room import Room
-from world.regions import HOME
 
 
 class Encounters(unittest.IsolatedAsyncioTestCase):
@@ -22,10 +22,8 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
             game.choose(i,[i])
         self.field = game.field
         self.ident = max(self.field.wild)-1
-        for ident, dx, dy, level in ((self.ident, 0, 48, 1), (self.ident-1, -48, -24, 2)):
-            self.field.wild[ident].update(pos=[HOME[0]+dx, HOME[1]+dy], level=level)  # next to the trainers: nothing wild lives on the square
         for p in self.field.players:
-            p['pos'] = HOME.copy()
+            p['pos'] = self.field.wild[self.ident]['pos'].copy()  # in reach of it
 
     def play(self,i,action,value=None):
         g = self.room.game
@@ -88,6 +86,7 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(f.wild[self.ident]['down_by'],0)
         self.assertEqual(f.books[0][1]['xp'],xp)
         self.play(0,'ok')
+        f.players[0]['pos']=f.wild[self.ident-1]['pos'].copy()
         self.play(0,'challenge',self.ident-1)
         self.assertEqual(f.fights[0].game.spec['field'][0]['stage'],2)
 
@@ -137,7 +136,7 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         match,seat=self.room.match(1)
         self.assertGreater(match.spec['field'][0]['mult'],1.25)
         self.play(1,'load')
-        await f.advance(1)
+        await started(self,f,1,match)
         frame=match.frame(seat)
         self.assertIsNotNone(frame)
         # Someone fighting alone has a hand too: cards and energy are drawn beside the enlarged
@@ -157,7 +156,7 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         self.play(1,'challenge',self.ident)
         match,seat=self.room.match(1)
         self.play(1,'load')
-        await f.advance(1)
+        await started(self,f,1,match)
         frame=match.frame(seat)
         unit=frame['state']['units']['player_0']
         self.assertEqual(unit['evolution_stage'],3)

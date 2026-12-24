@@ -104,6 +104,71 @@ class Shores(unittest.TestCase):
         for zone, left, right in r['walls']:
             self.assertEqual((1, 1), (len(left), len(right)), zone)
 
+    def test_single_cells_and_ends_of_strips_stay_whole(self):
+        r = self.run_node("""
+          const share=(f,min=0)=>f?f.reduce((n,v)=>n+(v>=min),0)/576:0
+          const pools=[], ends=[]
+          for(const z of zones){
+            const m=T.buildModel(z.rows,z.look), H=z.rows.length, W=z.rows[0].length
+            for(const [kinds,l,list] of [['~+',6,pools],['=+',4,ends]]) z.rows.forEach((row,j)=>[...row].forEach((k,i)=>{
+              if(k!==kinds[0] || !i || !j || i===W-1 || j===H-1) return
+              const near=[[0,-1],[1,0],[0,1],[-1,0]].filter(([a,b])=>kinds.includes(z.rows[j+b][i+a])).length
+              if(near<(l===6?1:2)) list.push([z.id,i,j,share(m.fields[l](i,j))])
+            }))
+          }
+          out({pools,ends})""")
+        self.assertIn(['rocky_shore', 4, 34], [p[:3] for p in r['pools']])
+        self.assertTrue({('north_wind', 41, 7), ('shipwreck_bay', 59, 35), ('elder_heart', 32, 16)}
+                        <= {tuple(e[:3]) for e in r['ends']})
+        for zone, x, y, share in r['pools'] + r['ends']:
+            self.assertGreater(share, .5, (zone, x, y))
+
+    def test_walls_named_in_the_looks_are_real(self):
+        # Each is a list of cells [x0, y0, x1, y1] inside the map, corners in order, with water in it.
+        for z in range(regions.OUTDOORS):
+            look, rows = regions.zone_look(z), regions.MAPS[z]['rows']
+            zone = regions.ZONES[z]['id']
+            self.assertIsInstance(look.get('straight', []), (list, tuple), zone)
+            for r in look.get('straight', []):
+                self.assertIsInstance(r, (list, tuple), zone)
+                self.assertEqual([int] * 4, [type(v) for v in r], (zone, r))
+                x0, y0, x1, y1 = r
+                self.assertTrue(0 <= x0 <= x1 < len(rows[0]) and 0 <= y0 <= y1 < len(rows), (zone, r))
+                self.assertTrue(any(c in '~+' for row in rows[y0:y1 + 1] for c in row[x0:x1 + 1]), (zone, r))
+
+    def test_a_slip_in_the_walls_does_not_stop_a_map(self):
+        r = self.run_node("""
+          const z=zones.find(z=>z.id==='fog_harbor'), good=z.look.straight
+          const draw=straight=>Buffer.from(T.renderChunk(T.buildModel(z.rows,{...z.look,straight}),16,30,6,6).data).toString('base64')
+          const none=draw(undefined), real=draw(good)
+          const bad=['18,6,19,36',{x:1},7,null,[null],['ab'],[[19,36,18,6]],[[18,6,19]],[[18,NaN,19,36]],[['18',6,19,36]]].map(b=>draw(b)===none)
+          out({bad,differ:real!==none,rest:draw([...good,[19,36,18,6],'x'])===real})""")
+        self.assertTrue(r['differ'])
+        self.assertEqual([True] * 10, r['bad'])
+        self.assertTrue(r['rest'], 'the good walls stay when another one is wrong')
+
+    def test_stone_rim_ends_with_its_wall(self):
+        r = self.run_node("""
+          const res=[]
+          for(const z of zones) for(const r of z.look.straight||[]) {
+            // Every pixel near the ends of the wall that would be stone, and how far past the wall it lies.
+            let past=0, stone=0
+            for(let y=(r[1]-1)*24;y<(r[3]+2)*24;y++) for(let x=(r[0]-1)*24;x<(r[2]+2)*24;x++) if(S.stoneAt([r],x,y)) {
+              stone++
+              past=Math.max(past,Math.min(Math.max(r[0]*24-x,x-(r[2]+1)*24+1,0),Math.max(r[1]*24-y,y-(r[3]+1)*24+1,0)))
+            }
+            res.push([z.id,stone>0,past])
+          }
+          // The sand beside the mouth of the canal, one cell below its end: beach, no paving stones.
+          const z=zones.find(z=>z.id==='fog_harbor'), m=T.buildModel(z.rows,z.look), [x0,,,y1]=z.look.straight[0]
+          const img=T.renderChunk(m,x0-1,y1+1,1,1), stones=new Set(m.pal.ramps.cobble.map(c=>[...c].slice(0,3).join()))
+          let grey=0
+          for(let k=0;k<img.data.length;k+=4) if(stones.has([img.data[k],img.data[k+1],img.data[k+2]].join())) grey++
+          out({res,grey})""")
+        for zone, stone, past in r['res']:
+            self.assertEqual((True, 0), (stone, past), zone)
+        self.assertEqual(0, r['grey'])
+
     def test_bridges_join_the_ground(self):
         # On land in front of a bridge there is neither water nor bank in the middle of the way.
         r = self.run_node("""

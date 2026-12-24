@@ -24,6 +24,8 @@
 
 **交互不突兀。** 走近了才出现提示，动词说清楚要做什么。一次只问一件事。小事做完就接着玩，不弹一堆框。不用读说明也知道怎么玩。
 
+**门口只管开门。** 站在开着的门或路口那一格上，按键总是进门、出门。所以任何东西、人和彩蛋，都要能从旁边的格子用到，不能只有站在门口才够得着。`tests/test_doorways.py` 会查每一张地图，并说出是哪张图的哪样东西、该挪开哪个门口。
+
 ## 一张地图归谁的文件
 
 同时做几张地图，靠的是各改各的文件。
@@ -72,6 +74,12 @@ cd adventure && python3 tools/walk_audit.py
 
 ```bash
 python3 tools/ci/check_docs.py
+```
+
+只查门口：
+
+```bash
+cd adventure && PYTHONPATH=server:tests:tools python3 -m unittest test_doorways
 ```
 
 电脑上走一圈不掉帧：东西再多，也只画屏幕里看得见的，大图交给后台线程先画好。

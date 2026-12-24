@@ -46,7 +46,7 @@ async function open() {
       await route.fulfill({ response: answer, body: text.replace(cover, 'if (false && !engine.loaded()') })
     })
   }
-  page.on('pageerror', e => problems.push('page error: ' + e.message))
+  page.on('pageerror', e => problems.push('page error: ' + (e.stack || e.message)))
   page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) problems.push('console: ' + m.text()) })
   await enter()
 }

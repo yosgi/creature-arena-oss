@@ -7,6 +7,7 @@ anyone who reconnects see the same moment.
 from collections import deque
 from math import dist
 
+from field.together import AWAY
 from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DAMAGE, DOWN, FAREWELL,
                               GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
                               INTRO, INTRO_BEAM, LANES, MET, PARTING, PIER_HEAD, PUSH_REST,
@@ -19,6 +20,16 @@ def off_lane(p, a, b):
     dx, dy = b[0]-a[0], b[1]-a[1]
     t = max(0, min(1, ((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy)))
     return dist(p, (a[0]+dx*t, a[1]+dy*t))
+
+
+def bay_hush(f, i):
+    """While a scene runs, and between two of them while somebody still reads the page about it.
+    Whoever is out on the water, or waits for a friend who has put the controller down, goes on."""
+    if i not in f.bay_here():
+        return False
+    return bool(f.bay_scene or not f.players[i].get('ride') and any(
+        f.panel[n] and f.panel[n][0] in (DOWN, RAINED, PARTING, FAREWELL) and f.now-f.pressed_at[n] < AWAY
+        for n in f.bay_here()))
 
 
 class BayScenes:

@@ -177,7 +177,9 @@ class Room:
         if not field or self.game.solo or all(self.connected()):
             return None
         duel = next((f for f in field.fights if isinstance(f, Trial) and f.duel), None)
-        if duel and all(not e or e.done() for e in self.encounters):
+        # A step ends by itself in a moment. An engine that is still starting may take a minute, and
+        # end_duel gives it up.
+        if duel and (not duel.game.frames or all(not e or e.done() for e in self.encounters)):
             return duel
         return None
 
@@ -209,8 +211,9 @@ class Room:
         self.change = True
 
     async def broadcast(self):
-        online = self.connected()
-        for i, c in enumerate(self.clients):
+        for i in range(len(self.clients)):
+            # Read for each seat: anybody may have left or come back while the last one was sent.
+            c, online = self.clients[i], self.connected()
             if online[i]:
                 try:
                     obj = dict(**self.game.view(i), online=online,

@@ -35,6 +35,7 @@ from field.settle import Settling
 from field.together import Together
 from field.walking import Walking
 from field.wild_moves import WildMoves
+from stories import scenes
 from stories.registry import RULES, hooks
 from world import titles
 from world.regions import (MAPS, ROADWORKS, SITES, START, TILE, TOWN, WIDTH, route)
@@ -130,7 +131,11 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             self.pressed_at[i] = self.now
         if action == 'here':
             return  # reading or in a menu
-        if self.held(i) or any(act(self, i, action, value) for act in hooks('act')):
+        if self.held(i):
+            return
+        if hush := scenes.refuses(self, i, action, value):
+            return self.notice(i, hush)
+        if any(act(self, i, action, value) for act in hooks('act')):
             return
         if action == 'run':
             # Always-run is a personal setting that also changes during a battle. A boolean sets

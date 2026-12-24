@@ -1,5 +1,6 @@
 // Shoals in the water: the server sends routes and species (swimmers.py), and they are drawn on the
 // local clock. Each fish is half under water, now and then dives to a shadow and comes up again.
+import {drawRim} from './moon_rim.js'
 const wanted=new Set()
 
 export function heading(dx,dy) {return (Math.round(Math.atan2(-dx,dy)*4/Math.PI)+8)%8}
@@ -12,7 +13,8 @@ export function place(school,k,t) {
     face:heading(-Math.sin(a)*school.rx*school.speed,Math.cos(a)*school.ry*school.speed)}
 }
 
-export function draw(art,c,schools,shown,view,t,ids) {
+// rim: how strong the moon draws the edge of a fish (moon_rim.js).
+export function draw(art,c,schools,shown,view,t,ids,rim=0) {
   if(!schools || !shown?.length) return
   const {sprite,oval}=art,{x,y,w,h}=view
   for(const n of shown) {
@@ -31,7 +33,12 @@ export function draw(art,c,schools,shown,view,t,ids) {
       c.save()
       c.globalAlpha*=.25+.75*up
       c.beginPath();c.rect(u-32,v-52,64,52);c.clip()
-      sprite(ids[s.form],u,v+4+(1-up)*8,p.face,'Walk',.72,t*.6+k*.3)
+      const key=ids[s.form]+'Walk', sheet=art.sheets[key], im=art.imgs[key], low=v+4+(1-up)*8, phase=t*.6+k*.3
+      if(rim && im?.bounds) {
+        const [w,h,n]=sheet, row=Math.min((8-p.face)%8,Math.floor(im.height/h)-1), {mid,bottom}=im.bounds
+        drawRim(art,c,key,rim,Math.floor(phase*10)%n*w,row*h,w,h,Math.round(u-mid*.72),Math.round(low-bottom*.72),Math.round(w*.72),Math.round(h*.72))
+      }
+      sprite(ids[s.form],u,low,p.face,'Walk',.72,phase)
       c.restore()
       // Waterline: a white ripple on both sides of the body.
       const ring=7+(t*1.3+k*.4)%1*7

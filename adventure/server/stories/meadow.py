@@ -18,7 +18,7 @@ from stories.meadow_flour import DUE, FLOUR, MeadowFlour, READING, TOLD, beside_
 from stories.meadow_folk import CARDS as FOLK_CARDS
 from stories.meadow_folk import FOLK, MeadowFolk
 from stories.meadow_folk import register as register_folk
-from stories.meadow_lullaby import EGGS, SING, MeadowLullaby
+from stories.meadow_lullaby import EGGS, SING, SINGING, MeadowLullaby
 from stories.meadow_play import MeadowPlay
 from stories.meadow_words import CART_SPOT, FED, MeadowWords
 from world.regions import REGION_IDS, cell, center, route
@@ -325,9 +325,6 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         """The buttons above. They need no walking: whoever sees one stands close enough."""
         if self.dozing(i) and not self.panel[i]:
             return True  # fast asleep
-        if action in ('challenge', 'throw') and self.hushed(i):
-            self.notice(i, '嘘，正唱着呢。')
-            return True
         if action != 'site' or value not in (PUSH, HAND, BELLY, SING):
             return False
         spot = next((s for s in self.road_actions(i, self.players[i]['region']) if s['id'] == value), None)
@@ -504,7 +501,6 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
                    fx=[f for f in self.mead_fx if self.now-f[2] < 5],
                    says=self.mead_says,
                    shove=[t(s) for s in self.mead_shove], song=t(self.mead_song), hair=girl,
-                   hush=[self.hushed(n) for n in (0, 1)],
                    doze=[t(self.dozing(who)) for who in (0, 1, 'xiaosui')], hop=[h and t(h[0]) for h in self.mead_hop],
                    crumbs='road' not in self.flags, dark=self.life.night(self.now), wet=self.sky in RAIN,
                    gone=self.shared_story_claimed('road'), trail=self.cart_today())
@@ -569,6 +565,7 @@ EPISODE = Episode(
     seated=lambda f, i: f.dozing(i),
     busy=lambda f, i: f.road_busy(i),
     playing=lambda f: f.road_playing(),
+    hush=lambda f, i: f.mead_hushed(i) and SINGING,
     posts=lambda f, person: f.road_post(person),
     visit=lambda f, i, key, s: f.road_visit(i, key, s),
     touch=lambda f, i, key: f.road_touch(key),

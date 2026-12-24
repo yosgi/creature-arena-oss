@@ -57,7 +57,7 @@ function gained(reward) {
   }
 }
 
-const label = () => document.documentElement.hasAttribute('data-touch') ? tr('点这里') : pad.battleKey('RB')
+const label = () => pad.fingers() ? tr('点这里') : pad.battleKey('RB')
 // For the arena: whose prompts this screen shows, with their buttons and the direction of their
 // hands. In couch play both players look at one picture, and each page knows its own button.
 export function keys(trainers) {

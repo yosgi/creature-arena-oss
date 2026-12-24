@@ -8,6 +8,7 @@ every room, but saves map ids back to the new index (see rooms/saves.py and test
 """
 from world import north_map, town_map
 from world.gym_plans import PLANS as GYM_PLANS
+from world.rooms import ROOMS as OWN_ROOMS
 
 TILE = 24
 WIDTH, HEIGHT = 64, 48
@@ -454,7 +455,7 @@ def gates():
                                        ferry=name in FERRIES))
     for i, (z, x, y, kind, name, *_) in enumerate(ROOMS):
         rid = REGION_IDS[OUTDOORS+i]
-        plan = (GYM_ROOMS | PLANS | HALLS).get(rid, {})
+        plan = (GYM_ROOMS | PLANS | HALLS | OWN_ROOMS).get(rid, {})
         entry_y, door = plan.get('entry', 7), plan.get('door', 5)
         if rid in UPSTAIRS:
             up, landing = UPSTAIRS[rid]

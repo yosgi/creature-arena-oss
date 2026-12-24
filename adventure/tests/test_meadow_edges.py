@@ -89,9 +89,9 @@ class SongWithoutTheFriend(unittest.TestCase):
 
     def test_a_friend_in_a_battle_keeps_every_input(self):
         # Out of hearing: beside the singer nobody can begin a battle (WhileSomebodySings).
-        f = self.begin(lambda f: f.players[1].update(pos=center(40, 26)))
+        f = self.begin(lambda f: f.players[1].update(pos=center(38, 24)))
         m = next(iter(f.local[MEADOW].values()))
-        m['pos'] = center(40, 26)
+        m['pos'] = center(38, 24)
         f.act(1, 'challenge', m['id'])
         battle, at, heard = f.fights[1], list(f.players[1]['pos']), []
         self.assertTrue(battle)
@@ -833,26 +833,41 @@ class WhileSomebodySings(unittest.TestCase):
             f = self.sing(solo)
             self.begin(f)
             for _ in range(400):
-                if not f.egg_scene:
-                    break
+                if f.egg_scene['home'] is not None:
+                    break  # Snorlax is up, and the singer turns to go
                 for i in (0,) if solo else (0, 1):
                     f.cooldown[i] = 0
                     balls = dict(f.life.bags[i])
-                    self.assertTrue(f.view(i)['trip']['mead']['hush'][i])
+                    self.assertTrue(f.view(i)['trip']['hush'][i])
                     for action in ('challenge', 'throw'):
                         f.act(i, action, self.beside(f, i)['id'])
                     self.assertEqual([None, None], f.fights)
                     self.assertEqual(balls, dict(f.life.bags[i]))
                 f.tick(.1)
             self.assertEqual('lullaby', f.flags.get('road_method'))
+            self.assertFalse(f.hushed(0))
 
     def test_a_friend_far_away_still_fights(self):
         f = self.sing(friend=(12, 30))
         self.begin(f)
-        self.assertEqual([True, False], f.view(1)['trip']['mead']['hush'])
+        self.assertEqual([True, False], f.view(0)['trip']['hush'])
         f.act(1, 'challenge', self.beside(f, 1)['id'])
         self.assertTrue(f.fights[1])
         self.assertTrue(f.egg_scene)
+
+    def test_a_duel_waits_for_the_end_of_the_song(self):
+        for i in (0, 1):  # the singer, and the friend who listens
+            f = self.sing()
+            self.begin(f)
+            for _ in range(8):
+                f.notices[i] = None
+                f.act(i, 'duel', None)
+                self.assertIn('正唱着', str(f.notices[i]))
+                run(f, 1)
+                self.assertTrue(f.egg_scene)
+            self.assertEqual([None, None], f.fights)
+            self.assertTrue(run(f, 60, f.road_ready))
+            self.assertEqual('lullaby', f.flags.get('road_method'))
 
     def test_wild_partners_leave_the_stage(self):
         f = self.sing()
