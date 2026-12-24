@@ -1,0 +1,56 @@
+"""Staging on the ranch: which gesture goes with which line, and short acts with a start time.
+
+The server only says what is done and since when; web/ranch_people.js moves the hands and faces.
+Nothing here is progress, so nothing here is saved.
+"""
+from math import dist
+
+from world.regions import TILE, Z, cell, center, route
+
+RANCH = Z('ranch')
+LAKE_NET = 'lake_net'
+KEEP = 40  # seconds an act is still told to a page that comes later
+
+
+def trail(start, end):
+    """The way between two cells, from the same path search that players use."""
+    path = [list(start)]
+    steps = route(center(*start), center(*end), RANCH, travel=True, blocked=set())
+    for point in reversed(steps):
+        if list(cell(point)) != path[-1]:
+            path.append(list(cell(point)))
+    return path
+
+
+def trail_time(path, speed):
+    return sum(dist(a, b) for a, b in zip(path, path[1:]))*TILE/speed
+
+
+def perform(field, name, **data):
+    field.ranch_acts[name] = dict(data, at=round(field.now, 2))
+
+
+def staged_panel(field, point, rows):
+    """A panel whose rows are (speaker, line) or (speaker, line, act). An act names who does what
+    while the line is on screen: 'axiang:wave lamb:wake'.
+    """
+    point = field.story_panel(dict(point, text=field.tide_lines([row[:2] for row in rows])))
+    if len(point['dialogue']) == len(rows):
+        for said, row in zip(point['dialogue'], rows):
+            if len(row) > 2:
+                said['act'] = row[2]
+    return point
+
+
+def lake_smells(field):
+    """Until the lake is well again two of the flock stop on the road there (scene 8)."""
+    return any(row.get('wind') == '胜利' for row in field.seen) and LAKE_NET not in field.flags
+
+
+def view(field, z):
+    """For the client: the clock, the hour, and the acts of the last while."""
+    if z != RANCH:
+        return {}
+    field.ranch_acts = {k: a for k, a in field.ranch_acts.items() if field.now-a['at'] < KEEP}
+    return dict(ranch=dict(t=round(field.now, 2), hour=round(field.life.hour(field.now), 2),
+                           uneasy=lake_smells(field), acts=field.ranch_acts))

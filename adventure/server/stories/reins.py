@@ -191,8 +191,8 @@ class Reins:
             elif (self.reins_won(i) and 'reins' not in self.seen[i]
                   and 'reins_call' not in self.seen[i] and not self.mount_busy(i)):
                 self.seen[i]['reins_call'] = '看见了'
-                self.notice(i, '铃野牵着一匹烈焰马，正在道馆外面朝你招手。')
-                self.record(i, '铃野牵着烈焰马在道馆外面等，好像想教我骑。')
+                self.notice(i, '铃野牵着一匹烈焰马，正在山坡下的马场朝你招手。')
+                self.record(i, '铃野牵着烈焰马在山坡下的马场等，好像想教我骑。')
                 self.want_save = True
 
     def reins_view(self, i):

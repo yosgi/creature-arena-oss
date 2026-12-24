@@ -169,6 +169,10 @@ class RanchStoryTest(unittest.TestCase):
         for seat in (0, 1):
             field.players[seat].update(region=Z('windmill_meadow'), pos=center(58, 24))
             field.cross(seat, gate)
+            field.tick(.05)
+            self.assertIsNone(field.panel[seat])  # nobody to be seen from the gate
+            field.players[seat]['pos'] = center(24, 26)
+            field.tick(.05)
             if seat == 0:
                 self.assertEqual(CALL, field.actions(seat)['id'])
                 field.act(seat, 'dismiss', None)
@@ -178,6 +182,8 @@ class RanchStoryTest(unittest.TestCase):
             self.assertTrue(field.nearest(seat, FRAUD)['call'])
             field.players[seat].update(region=Z('windmill_meadow'), pos=center(58, 24))
             field.cross(seat, gate)
+            field.players[seat]['pos'] = center(24, 26)
+            field.tick(.05)
             self.assertIsNone(field.panel[seat])
 
     def test_first_visit_scene_opens_for_a_friend_on_the_same_map(self):
@@ -185,7 +191,12 @@ class RanchStoryTest(unittest.TestCase):
         field.flags['road'] = '山路已经让开了。'
         field.players[1].update(region=RANCH, pos=center(30, 24))
         field.players[0].update(region=Z('windmill_meadow'), pos=center(58, 24))
+        field.seen[1][CALL] = 1  # 2P alone would hear it at once
         field.cross(0, dict(to=RANCH, landing=(4, 24)))
+        del field.seen[1][CALL]
+        field.players[1]['pos'] = center(50, 24)
+        field.players[0]['pos'] = center(24, 26)
+        field.tick(.05)
         self.assertEqual([CALL, CALL], [field.actions(i)['id'] for i in (0, 1)])
 
     def test_herder_walks_along_and_the_pair_run_off(self):

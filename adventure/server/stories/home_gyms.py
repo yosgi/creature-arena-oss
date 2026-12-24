@@ -1,5 +1,6 @@
 """The first three gyms: Tide, Wind and the twin gym of Maple Bridge."""
 from stories.episode import Episode
+from stories.ranch_stage import staged_panel
 from world.regions import GYM_ROOMS, REGION_INDEX, Z
 
 # The twin gym that closes chapter one. Suihe leads with Emberstag (Lv 12), Amai takes the second
@@ -71,4 +72,36 @@ def register(places):
           '我有个坏习惯，搭档说等一等，我就想抢先。今天改给你看。')])
 
 
-EPISODE = Episode('home_gyms', register=register)
+# After the badge Lingye mentions the wind from the lake: the way on, and a first hint of the smell.
+WIND_AFTER = 'wind_after'
+WIND_ROWS = (
+    ('铃野', '对了，这两天从湖那边吹来的风，味道不对。我的羊都不肯往东走。'),
+    ('B', '芦苇径那头？'),
+    ('A', '走走走，去看看！'))
+
+
+def after_battle(field, trial, outcome):
+    if trial.site['id'] != 'wind' or outcome != 'A' or WIND_AFTER in field.flags:
+        return
+    field.flags[WIND_AFTER] = '1'
+    for seat in ([0] if field.solo else [0, 1]):
+        field.record(seat, '铃野说，从湖那边吹来的风味道不对，羊都不肯往东走。')
+    for seat in trial.seats:
+        if field.results[seat]:
+            field.results[seat]['windStory'] = True
+    field.want_save = True
+
+
+def panel(field, i, key, ticket):
+    return staged_panel(field, dict(ticket=ticket, id=key, title='铃野', buttons=[], form='', level=0),
+                        WIND_ROWS)
+
+
+EPISODE = Episode(
+    'home_gyms',
+    register=register,
+    talks=frozenset({WIND_AFTER}),
+    panels={WIND_AFTER: Z('room.wind_gym')},
+    panel=panel,
+    after_battle=after_battle,
+    results={'windStory': lambda f, i, value: f.tide_open(i, WIND_AFTER)})

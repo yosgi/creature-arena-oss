@@ -1,0 +1,416 @@
+// The people and creatures of the ranch stories, with their hands and faces: Axiang and Xiaomang
+// around the sleeping lamb, old Damai who counts sheep, Baitang, Xiaodou and the kite.
+// The server says what happens and since when (stories/ranch_stage.py, trip.ranch); a line of a
+// dialogue may name gestures ("axiang:wave lamb:ear", art.acts). life.js calls draw, world.js camera.
+import { drawEmote, EMOTES } from './emotes.js'
+import { passing } from './maps/ranch_flock.js'
+
+const { sin, cos, abs, floor, min, max, hypot, PI } = Math
+const TILE = 24, INK = '#352536', SKIN = '#f0c3a0'
+const OWN = new Set(['ranch_fraud', 'ranch_sheep', 'farm_dog', 'farm_ewe', 'farm_kid', 'farm_kite'])
+export const owns = id => OWN.has(id)
+const at = (x, y) => [x * TILE + 12, y * TILE + 12]
+const clamp = (v, a = 0, b = 1) => max(a, min(b, v))
+const mix = (a, b, k) => a + (b - a) * k
+const soft = k => k * k * (3 - 2 * k)
+const toward = (u, v, x, y) => (8 + Math.round(Math.atan2(u - x, y - v) * 4 / PI)) % 8
+
+// ---- The server's clock on this page: snapshots nudge it, frames in between run on ----
+let offset = null, stamp = null
+function clock(trip, t) {
+  const now = trip.ranch.t
+  if (now !== stamp) {
+    const want = now - t
+    stamp = now
+    offset = offset === null || abs(want - offset) > .6 ? want : offset + (want - offset) * (want > offset ? .25 : .03)
+  }
+  return t + offset
+}
+
+// ---- Gestures of the line on screen ----
+// since: when a gesture was first seen, so that it starts from its beginning. A gesture that is
+// asked for by several lines in a row goes on.
+const gestures = new Map()
+function readActs(acts, t) {
+  const wanted = new Set((acts || []).flatMap(a => a.split(' ')))
+  for (const act of gestures.keys()) if (!wanted.has(act)) gestures.delete(act)
+  for (const act of wanted) if (!gestures.has(act)) gestures.set(act, t)
+}
+function gesture(who, t) {
+  for (const [act, since] of gestures) {
+    const [name, pose] = act.split(':')
+    if (name === who) return [pose, t - since]
+  }
+  return [null, 0]
+}
+
+// ---- Painting ----
+function callMark({ rect }, u, v, t) {
+  const y = v - 44 - abs(sin(t * 4)) * 5
+  rect(u - 4, y - 2, 8, 17, '#253342'); rect(u - 3, y - 1, 6, 15, '#ffda4a'); rect(u - 3, y + 8, 6, 2, '#253342')
+}
+function limb({ line, oval }, x, y, a, b, color) {
+  line(x, y, a, b, INK, 4.4); line(x, y, a, b, color, 2.8); oval(a, b, 2.2, 2.2, INK); oval(a, b, 1.5, 1.5, SKIN)
+}
+const drop = ({ oval, line }, x, y) => { line(x, y - 3, x, y, '#4d8fc0', 1.6); oval(x, y, 1.7, 2, '#8fd0f0') }
+// One person with a pose. sink: how far they sit in the grass; the hands are drawn over the sprite.
+function person(art, c, look, u, v, face, t, { pose = null, age = 9, step = null, scale = .95 } = {}) {
+  const sleeve = art.wearColors?.(look)?.shirt || '#8a6a48', beat = abs(sin(t * 7))
+  const lift = pose === 'cheer' || pose === 'jump' ? beat * 6 : pose === 'wave' ? beat * 2 : pose === 'shock' ? max(0, sin(min(1, age * 3) * PI)) * 7 : 0
+  const sink = pose === 'slump' ? 6 : pose === 'crouch' ? 5 : 0, x = u + (pose === 'block' ? sin(t * 16) * 1.2 : 0), y = v - lift
+  if (pose === 'show' || pose === 'point') face = 6
+  if (sink) {
+    art.oval(u, v, 8, 2.6, '#14263455')
+    c.save(); c.beginPath(); c.rect(u - 30, v - 60, 60, 60); c.clip()
+    art.hero(look, x, y + sink, face, null, scale); c.restore()
+  } else art.hero(look, x, y, face, step, scale)
+  const top = y + sink - 14 * scale
+  if (pose === 'wave') limb(art, x + 6, top, x + 11 + sin(t * 9) * 4, top - 12, sleeve)
+  if (pose === 'cheer' || pose === 'jump') for (const s of [-1, 1]) limb(art, x + s * 6, top, x + s * (10 + sin(t * 9) * 3), top - 12, sleeve)
+  if (pose === 'show') limb(art, x + 5, top, x + 14, top + 2 + sin(t * 4), sleeve)
+  if (pose === 'point') limb(art, x + 4, top, x + 14, top + 5, sleeve)
+  if (pose === 'beg') { const k = sin(t * 8) * 1.6; for (const s of [-1, 1]) limb(art, x + s * 6, top + 1, x + s * 1.4, top + 3 + k, sleeve) }
+  if (pose === 'block') { for (const s of [-1, 1]) limb(art, x + s * 6, top, x + s * 13, top - 2 + sin(t * 12 + s), sleeve); drop(art, x + 9, y - 24 + (t * 9) % 6) }
+  if (pose === 'clap') {
+    const gap = 1 + abs(sin(t * 11)) * 5
+    for (const s of [-1, 1]) limb(art, x + s * 6, top + 1, x + s * gap, top - 2, sleeve)
+    if (gap < 2.6) for (const s of [-1, 0, 1]) art.line(x + s * 4, top - 7, x + s * 7, top - 11, '#fff1ab', 1.3)
+  }
+  if (pose === 'crouch') limb(art, x - 4, top + 3, x - 11, top + 7 + sin(t * 5) * 1.5, sleeve)
+  if (pose === 'look') limb(art, x + 5, top, x + 5, top - 9, sleeve)
+  if (pose === 'slump' || pose === 'sigh') { drop(art, x + 9, y + sink - 22 + (t * 5) % 5); if (pose === 'sigh') art.oval(x - 11 - (t * 6) % 7, y - 17, 2.6, 1.8, '#ffffffaa') }
+  if (pose === 'away' && !art.talking || pose === 'away' && age < 2.5) drawEmote(c, EMOTES.note, x, y, t, 34)
+  if (pose === 'shock' && age < 1.4) drawEmote(c, EMOTES.alert, x, y, t, 34)
+}
+// A creature lying down: its lower part is under the grass line.
+function lying(art, c, key, u, v, face, scale, t, down = 5) {
+  art.oval(u, v, 12 * scale, 3.2 * scale, '#18273950')
+  c.save(); c.beginPath(); c.rect(u - 50, v - 70, 100, 70 + .5); c.clip()
+  art.sprite(key, u, v + down * scale - sin(t * 1.6) * .5, face, 'Idle', scale, 0, false, true)
+  c.restore()
+}
+const fit = (art, key, size, anim = 'Idle') => {
+  const b = art.imgs[key + anim]?.bounds
+  return b ? min(2, size / max(b.width, b.height)) : 1
+}
+function parasol({ line, oval, rect }, u, v, t) {
+  const a = sin(t * 1.3) * .8
+  line(u + 9, v + 3, u + 3 + a, v - 31, INK, 3); line(u + 9, v + 3, u + 3 + a, v - 31, '#b98452', 1.4)
+  oval(u + 1 + a, v - 29, 19, 7.5, INK); oval(u + 1 + a, v - 30, 18, 6.5, '#d9604a')
+  for (const [x, w] of [[-10, 3], [0, 4], [10, 3]]) oval(u + 1 + a + x, v - 30, w, 6, '#f6d9b0')
+  rect(u + a, v - 39, 3, 4, '#8f3427')
+}
+function blanket({ rect, oval }, u, v) {
+  oval(u + 1, v - 8, 11, 6, '#7b5a86'); oval(u + 1, v - 9, 10, 5, '#c59ad0')
+  for (const x of [-5, 0, 5]) rect(u + x, v - 13, 2, 8, '#fff1d0')
+}
+export function kite({ rect, line, oval }, x, y, t) {
+  for (let j = -9; j <= 9; j++) { const w = 9 - abs(j); if (w) rect(x - w * .8, y + j, w * 1.6, 1, j < 0 ? '#5fb2ee' : '#3f86cf') }
+  line(x, y - 9, x, y + 9, '#dcefff', 1); line(x - 7, y, x + 7, y, '#dcefff', 1)
+  for (let j = 0; j < 4; j++) oval(x + sin(t * 3 + j) * 2.5, y + 13 + j * 5, 1.8, 1.3, j % 2 ? '#ffda79' : '#f28a7a')
+}
+const letter = ({ rect, line }, x, y) => { rect(x - 4, y - 3, 9, 7, INK); rect(x - 3, y - 2, 7, 5, '#fff6dc'); line(x - 3, y - 2, x + .5, y + 1, '#c9a878', 1); line(x + 4, y - 2, x + .5, y + 1, '#c9a878', 1) }
+const strap = ({ rect, line, oval }, x, y) => { line(x - 5, y, x + 5, y - 1, INK, 3.4); line(x - 5, y, x + 5, y - 1, '#a8442f', 2); oval(x, y + 1, 1.6, 1.6, '#e8c069'); rect(x - 6, y - 1, 2, 2, '#e8c069') }
+const arc = (a, b, k, h) => [mix(a[0], b[0], k), mix(a[1], b[1], k) - sin(k * PI) * h]
+
+// ---- The lamb and the two who claim it ----
+function lamb(art, c, s, u, v, near, t, now, ids) {
+  const key = ids.mareep, scale = fit(art, key, 30), [act, age] = gesture('lamb', t)
+  if (!s.back && act !== 'wake') parasol(art, u, v, t)
+  if (act === 'wake') {
+    // It yawns, stands up and trots to whoever called it.
+    const goal = [near[0] + (near[0] < u ? 22 : -22), near[1] + 6], far = hypot(goal[0] - u, goal[1] - v), k = clamp((age - 1.3) * 70 / max(1, far))
+    parasol(art, u, v, t)
+    if (age < 1.3) return art.sprite(key, u + 12, v + 8, 7, 'Idle', scale * (1 + sin(clamp(age / 1.3) * PI) * .12), 0, false, true)
+    const x = mix(u + 12, goal[0], k), y = mix(v + 8, goal[1], k)
+    art.sprite(key, x + (k === 1 ? sin(t * 6) * 1.3 : 0), y, k < 1 ? toward(goal[0], goal[1], x, y) : 0, k < 1 ? 'Walk' : 'Idle', scale, t, false, true)
+    if (k === 1) drawEmote(c, EMOTES.heart, x, y, t, 27)
+    return
+  }
+  const ear = act === 'ear' && age < .5 || !act && now % 7 < .25
+  lying(art, c, key, u + (ear ? 1 : 0), v, 2, scale, t)
+  // The tip of its tail glows while it dreams.
+  if (sin(now * 2.2) > .55) art.glow(u + 12 * scale, v - 17 * scale, 9, '#ffe98a')
+  if (s.blanket) blanket(art, u, v + 3)
+  if (s.back) parasol(art, u, v, t)
+  if (act === 'ear' && age < 1.6) drawEmote(c, EMOTES.question, u, v, t, 25)
+  else if (hypot(u - near[0], v - near[1]) < 150) drawEmote(c, EMOTES.sleep, u - 24, v, t, 18)
+}
+// What the two do while nobody talks to them. Axiang tries everything to wake the lamb; whenever he
+// sits down exhausted, Xiaomang goes over and puts the parasol straight.
+const ROUND = 17
+function comedy(mood, now, near, u, v) {
+  const n = now % ROUND, close = hypot(near[0] - u, near[1] - v) < 230
+  // To whoever is near he waves first, then goes on trying.
+  if (mood === 'calling' && close && n < 4) return { man: ['wave', 9], mate: ['away', n], x: 0 }
+  if (mood === 'paid') {
+    // Tiptoeing towards the road, and back at once when somebody looks.
+    const watched = hypot(near[0] - u, near[1] - v) < 120, k = soft(clamp(n < 9 ? n / 9 : (11 - n) / 2))
+    return watched ? { man: ['away', n % 5], mate: ['sigh', 9], x: 0 } : { man: [n > 8.4 && n < 9.6 ? 'shock' : null, n - 8.4], mate: ['sigh', 9], x: k * 40, step: n < 8.4 ? now * 4 : n > 9.6 && n < 11 ? now * 12 : null, turn: n < 9.6 ? 6 : 2 }
+  }
+  if (mood === 'caught') return { man: ['block', 9], mate: ['sigh', 9], x: 0 }
+  if (n < 4) return { man: ['clap', 9], mate: ['away', n], x: 0 }
+  if (n < 7) return { man: ['jump', 9], mate: ['away', 9], x: 0 }
+  // 7 to 16: he sits; 8 to 15: Xiaomang walks to the lamb, crouches beside it and comes back.
+  const k = soft(clamp(n < 11 ? (n - 8) / 2 : (15 - n) / 2))
+  return { man: ['slump', 9], mate: [k === 1 ? 'crouch' : null, 9], x: 0, k, go: k > 0 && k < 1 ? now * 9 : null, love: k === 1, back: n > 11 }
+}
+function pair(art, c, objects, s, u, v, near, t, now) {
+  if (s.flee) return flight(art, c, objects, s.flee, now, t)
+  const face = (x, y) => toward(near[0], near[1], x, y), talking = art.talking && (gestures.size || hypot(near[0] - u, near[1] - v) < 60)
+  const play = talking ? { man: gesture('axiang', t), mate: gesture('xiaomang', t), x: 0 } : comedy(s.mood, now, near, u, v)
+  const x = u + play.x, home = [u + 25, v + 5], side = [u + 23, v + TILE * 3 + 2], k = play.k || 0
+  const [a, b] = [mix(home[0], side[0], k), mix(home[1], side[1], k)]
+  objects.push([v, () => {
+    person(art, c, s.trainer, x, v, play.turn ?? (play.man[0] === 'away' ? 4 : ['clap', 'jump', 'slump'].includes(play.man[0]) ? 0 : face(x, v)), t, { pose: play.man[0], age: play.man[1], step: play.step ?? null })
+    if (s.call && !art.talking) callMark(art, x, v - 4, t)
+  }])
+  objects.push([b, () => {
+    person(art, c, 9, a, b, play.love ? 2 : play.go ? (play.back ? 4 : 0) : play.mate[0] === 'away' ? 6 : face(a, b), t, { pose: play.mate[0], age: play.mate[1], step: play.go })
+    if (play.love) drawEmote(c, EMOTES.heart, a, b, t, 30)
+  }])
+}
+// They bow, give back what they took, and run down the lane. Xiaomang looks round once.
+function alongPath(path, left) {
+  for (let n = 1; n < path.length; n++) {
+    const [a, b] = path[n - 1], [p, q] = path[n], step = hypot(p - a, q - b)
+    if (left <= step) { const k = step ? left / step : 1; return { x: mix(a, p, k) * TILE + 12, y: mix(b, q, k) * TILE + 12, face: toward(p, q, a, b) } }
+    left -= step
+  }
+  return null
+}
+function flight(art, c, objects, flee, now, t) {
+  const age = now - flee.at - (flee.wait || 0)
+  for (const [look, late, dx, dy] of [[8, 0, 0, 0], [9, .35, 25, 5]]) {
+    // Halfway down Xiaomang stops for a moment and looks back at the lamb.
+    const own = age - late, run = look === 9 ? own < 1.1 ? own : max(1.1, own - .8) : own, f = alongPath(flee.path, max(0, run) * flee.speed / TILE)
+    if (!f) continue
+    const near = clamp(1 - max(0, own) * 2), a = f.x + dx * near, b = f.y + dy * near, looks = look === 9 && own > 1.1 && own < 1.9
+    objects.push([b, () => {
+      if (own <= 0) return person(art, c, look, a, b, 0, t, { pose: look === 8 ? 'beg' : 'show', age: 9 })
+      if (!looks) for (let n = 1; n < 4; n++) art.oval(a - sin(t * 9 + n) * 4, b + 1 - n * (f.face === 4 ? -4 : 4), 3 - n * .6, 2 - n * .3, '#e6d6aa88')
+      art.hero(look, a, b, looks ? 4 : f.face, looks ? null : t * 13, .95)
+      if (looks) drawEmote(c, EMOTES.heart, a, b, t, 32)
+    }])
+  }
+}
+function coins(art, objects, act, now, players, u, v, back) {
+  const age = now - act.at - (back ? .5 : 0)
+  if (age < 0 || age > 2.4) return
+  act.seats.forEach((gave, seat) => {
+    const p = players?.[seat]?.pos
+    if (!gave || !p) return
+    for (let n = 0; n < 7; n++) {
+      const k = clamp((age - n * .14) / .8)
+      if (k <= 0 || k >= 1) continue
+      const hand = [u, v - 14], own = [p[0], p[1] - 14], [x, y] = back ? arc(hand, own, k, 26) : arc(own, hand, k, 26)
+      objects.push([9000, () => { const w = 1 + abs(cos(age * 9 + n)) * 2.4; art.oval(x, y, w + 1, 4.2, '#7a4f1e'); art.oval(x, y, w, 3.2, '#ffd45e'); art.rect(x - .5, y - 2, 1, 3, '#fff3b8') }])
+    }
+  })
+}
+
+// ---- Damai counts ----
+// One round: eleven nods, he stands up and looks down the road, he sits down again.
+const NOD = .9, COUNT = 11 * NOD, LOOK = COUNT + 1, SIT = LOOK + 4.4, REST = SIT + 5
+let camera_ = { k: 0, x: 0, y: 0, from: null, on: false, t: 0 }
+function head(art, c, key, u, v, face, scale, nod) {
+  // The head is the upper part of the picture: it dips while the body stays.
+  const cut = v - 13 * scale
+  c.save(); c.beginPath(); c.rect(u - 40, cut, 80, 60); c.clip(); art.sprite(key, u, v, face, 'Idle', scale, 0, false, true); c.restore()
+  c.save(); c.beginPath(); c.rect(u - 40, cut - 60, 80, 60 + nod * 3); c.clip(); art.sprite(key, u + nod, v + nod * 3, face, 'Idle', scale, 0, false, true); c.restore()
+}
+// The thought over his head: one sheep and a number; the twelfth is only an outline.
+function thought(art, c, u, v, n, missing, k = 1) {
+  const { rect, oval } = art, x = u - 2, y = v - 47
+  c.save(); c.globalAlpha *= k
+  oval(u + 2, v - 28, 1.8, 1.5, INK); oval(u, v - 32, 2.8, 2.2, INK); oval(u + 2, v - 28, 1, .8, '#fffdf6'); oval(u, v - 32, 1.9, 1.4, '#fffdf6')
+  c.fillStyle = INK; c.beginPath(); c.roundRect(x - 19, y - 9, 38, 20, 7); c.fill()
+  c.fillStyle = '#fffdf6'; c.beginPath(); c.roundRect(x - 18, y - 8, 36, 18, 6); c.fill()
+  if (missing) {
+    c.strokeStyle = '#8b96a6'; c.lineWidth = 1; c.setLineDash([2, 2]); c.beginPath(); c.ellipse(x - 8, y + 1, 6.5, 4.5, 0, 0, 7); c.stroke(); c.setLineDash([])
+  } else {
+    for (const d of [-3, 0, 3]) oval(x - 9 + d, y, 3.2, 3.4, '#ecd9a8')
+    oval(x - 3.5, y + 1, 2.4, 2.6, '#3f86cf'); rect(x - 12, y + 4, 1.6, 3, INK); rect(x - 7, y + 4, 1.6, 3, INK)
+  }
+  c.fillStyle = missing ? '#8b96a6' : INK; c.font = 'bold 10px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'
+  c.fillText(String(n), x + 9, y + 1.5); c.restore()
+}
+function counting(art, c, s, u, v, near, t, now, key, scale, minutes) {
+  const d = hypot(near[0] - u, near[1] - v), shown = clamp((200 - d) / 50), talks = art.talking && d < 60
+  if (s.state === 'strap' && d < 90) {
+    // He has caught the smell: up on his feet, nose towards the bag.
+    art.sprite(key, u + sin(t * 14) * .7, v, toward(near[0], near[1], u, v), 'Walk', scale, 0, false, true)
+    if (!talks) callMark(art, u, v + 8, t)
+    return
+  }
+  // While the flock walks home (maps/ranch_flock.js) he nods at each sheep as it goes by.
+  const by = passing(minutes), walks = minutes > 1020 && minutes < 1080 && by < 11 || by === 11 && passing(minutes - 4) < 11
+  if (walks) {
+    const just = passing(minutes - 2.4) < by
+    head(art, c, key, u, v, 6, scale, just ? abs(sin(t * 5)) : 0)
+    if (by && shown) thought(art, c, u, v, by, false, shown)
+    return
+  }
+  // Right after the eleventh he gets up; at other hours he goes through them again and again.
+  const n = by === 11 && passing(minutes - 34) < 11 ? COUNT + now % (REST - COUNT) : now % REST
+  if (n < COUNT) {
+    const beat = n % NOD / NOD
+    head(art, c, key, u, v, 6, scale, soft(clamp(beat < .4 ? beat / .25 : (.8 - beat) / .3)))
+    if (shown) thought(art, c, u, v, floor(n / NOD) + 1, false, shown)
+  } else if (n < LOOK || n >= SIT) {
+    head(art, c, key, u, v, 6, scale, n >= SIT + .3 && n < SIT + 2.6 ? .8 : 0)
+    if (shown && n < SIT) thought(art, c, u, v, 11, false, shown)
+  } else {
+    // On his feet, looking up and down the road for the one that is missing.
+    art.sprite(key, u, v, (n - LOOK) % 2.8 < 1.5 ? 6 : 2, 'Walk', scale, 0, false, true)
+    if (shown) thought(art, c, u, v, 12, true, shown)
+  }
+}
+function dog(art, c, objects, s, u, v, near, t, now, ids, run, hour) {
+  const key = ids.growlithe, scale = fit(art, key, 30)
+  if (run && !alongPathDone(run, now)) return reunion(art, c, objects, run, near, t, now, key, scale)
+  if (s.state !== 'together') return objects.push([v, () => counting(art, c, s, u, v, near, t, now, key, scale, hour * 60)])
+  objects.push([v, () => {
+    // Beside Baitang: asleep, and in the evening he still counts, now to twelve.
+    const evening = hour >= 17 && hour < 18.5, n = now % 16
+    if (evening && n < 12 * NOD) {
+      const beat = n % NOD / NOD
+      head(art, c, key, u, v, 2, scale, soft(clamp(beat < .4 ? beat / .25 : (.8 - beat) / .3)))
+      return thought(art, c, u, v, floor(n / NOD) + 1, false)
+    }
+    art.sprite(key, u, v, 0, art.imgs[key + 'Sleep'] ? 'Sleep' : 'Idle', scale * 1.05, now, false, true)
+    if (!art.talking) drawEmote(c, EMOTES.sleep, u, v, t, 24)
+  }], [v + 9, () => {
+    // Two bowls: Old Du carries the food over here now.
+    for (const x of [u - 20, u - 32]) { art.oval(x, v + 8, 5.5, 2.8, INK); art.oval(x, v + 7, 4.6, 2, '#7f9fb8'); art.oval(x, v + 6.6, 3.2, 1.2, '#b9793f') }
+  }])
+}
+const lengthOf = path => path.slice(1).reduce((sum, p, n) => sum + hypot(p[0] - path[n][0], p[1] - path[n][1]), 0)
+const alongPathDone = (run, now) => now - run.at - run.wait > lengthOf(run.path) * TILE / run.speed
+// The strap lies in front of him. He smells it, stands still, hears an answer from far away, nods
+// for the twelfth time, and runs.
+function reunion(art, c, objects, run, near, t, now, key, scale) {
+  const age = now - run.at, [u, v] = at(...run.path[0])
+  if (age < 6.4) objects.push([v + 4, () => strap(art, u + 13, v + 3)])
+  if (age < run.wait) return objects.push([v, () => {
+    if (age < 2.2) { const k = soft(clamp(age / .6)); return head(art, c, key, u + k * 3 + (age > .7 ? sin(t * 17) * .5 : 0), v, 6, scale, k * 1.6) }
+    if (age < 4) {
+      art.sprite(key, u + 3, v, 6, 'Walk', scale, 0, false, true)
+      // An answer from over there.
+      if (age > 2.9) for (let n = 0; n < 3; n++) { const r = 9 + n * 6, k = clamp((age - 2.9) * 3 - n); c.save(); c.globalAlpha = k * (1 - clamp(age - 3.5) * 2 > 0 ? 1 - clamp((age - 3.5) * 2) : 0); c.strokeStyle = '#fff6dc'; c.lineWidth = 2; c.beginPath(); c.arc(u + 14, v - 14, r, -.6, .6); c.stroke(); c.restore() }
+      return
+    }
+    if (age < 5.6) { const k = age - 4.1; head(art, c, key, u + 3, v, 6, scale, soft(clamp(k < .5 ? k / .4 : (1.2 - k) / .4)) * 1.3); return thought(art, c, u + 3, v, 12, false) }
+    art.sprite(key, u + 3 + sin(t * 22), v, 6, 'Walk', scale, t, false, true)
+  }])
+  const f = alongPath(run.path, (age - run.wait) * run.speed / TILE)
+  if (f) objects.push([f.y, () => {
+    for (let n = 1; n < 4; n++) art.oval(f.x - cos((f.face - 2) * PI / 4) * -n * 5, f.y + 1, 3 - n * .6, 2 - n * .3, '#e6d6aa88')
+    art.sprite(key, f.x, f.y - abs(sin(t * 12)) * 3, f.face, 'Walk', scale, t * 1.7, false, true)
+  }])
+}
+function ewe(art, c, s, u, v, near, t, now, ids, run) {
+  const key = ids.mareep, scale = fit(art, key, 34), [act, age] = gesture('ewe', t), since = run ? now - run.at - run.wait : 99
+  const met = run ? now - run.at - run.wait - lengthOf(run.path) * TILE / run.speed : 99
+  // She rests on straw. Hearing his name, or seeing him come, she lifts her head.
+  art.oval(u, v + 1, 19, 6, '#a8893f'); art.oval(u - 1, v, 17, 5, '#d9b95c')
+  for (let n = 0; n < 7; n++) art.line(u - 15 + n * 5, v + 3, u - 12 + n * 5, v - 1, '#efd88a', 1)
+  const up = act === 'up' || act === 'rope' || since > -3.5 && met < 4
+  lying(art, c, key, u + (act === 'rope' ? sin(t * 9) * 1.2 : 0), v, s.state === 'together' && !up ? 0 : 2, scale, t, up ? 1.5 : 5)
+  // Qinghe's bandage, the blanket, and the strap until she gives it away.
+  if (up) art.rect(u + 6, v - 4, 4, 3, '#fff6e8')
+  if (s.blanket) blanket(art, u + 1, v + (up ? 0 : 3))
+  if (act === 'rope') { const [x, y] = arc([u - 9, v - 9], [mix(u, near[0], .6), mix(v, near[1], .6)], soft(clamp((age - .6) / .7)), 8); strap(art, x, y) }
+  else if (s.rope) strap(art, u - 9, v - 7)
+  if (act === 'up' && age < 2) drawEmote(c, EMOTES.alert, u, v, t, 30)
+  if (met > 0 && met < 6) drawEmote(c, EMOTES.heart, u, v, t, 30)
+}
+// The view goes along with him when he runs, for whoever stood beside him. A step of one's own
+// brings it back.
+export function camera(trip, me, cx, cy, pos, t) {
+  const run = trip?.ranch?.acts?.strap, C = camera_
+  let goal = null
+  // Somebody waves from afar: look at him while he does.
+  if (trip?.ranch && trip.point?.id === 'ranch_call') goal = at(32, 30)
+  if (run && pos) {
+    const now = clock(trip, t), age = now - run.at, end = run.wait + lengthOf(run.path) * TILE / run.speed
+    if (C.run !== run.at) { C.run = run.at; C.from = [...pos]; C.on = hypot(pos[0] - run.path[0][0] * TILE, pos[1] - run.path[0][1] * TILE) < 240 }
+    if (hypot(pos[0] - C.from[0], pos[1] - C.from[1]) > 14) C.on = false
+    if (C.on && age > run.wait && age < end + 3.4) { const f = alongPath(run.path, (age - run.wait) * run.speed / TILE), last = run.path.at(-1); goal = f ? [f.x, f.y] : at(...last) }
+  }
+  const dt = clamp(t - C.t, 0, .1)
+  C.t = t
+  if (goal) [C.x, C.y] = goal
+  C.k = clamp(C.k + (goal ? dt / .9 : -dt / .7))
+  const k = soft(C.k)
+  return k ? [mix(cx, C.x, k), mix(cy, C.y, k)] : [cx, cy]
+}
+
+// ---- Xiaodou and the kite ----
+function kid(art, c, objects, s, u, v, near, t, now, trip, players) {
+  const act = trip.ranch.acts.letter, age = act ? now - act.at : 99, hour = trip.ranch.hour, late = hour >= 18.5 || hour < 6.5
+  const look = art.dressed(s.trainer, s.outfit), [pose, since] = gesture('kid', t), talks = art.talking && hypot(near[0] - u, near[1] - v) < 60
+  objects.push([v, () => {
+    // Until the letter is on its way the child looks up at the sky, also at night with a lantern.
+    const waits = s.state === 'waiting' && !talks, glance = now % 9
+    person(art, c, look, u, v, pose === 'look' || waits && glance < 6 ? 4 : waits ? 6 : age < 4 ? 4 : toward(near[0], near[1], u, v), t, { pose: pose || (waits && glance > 6.5 ? 'jump' : s.kite && !talks && now % 12 < 3 ? 'wave' : null), age: since, scale: .82 })
+    if (late && s.state !== 'sent') {
+      art.rect(u - 6, v - 11, 12, 9, '#7a4d63'); art.rect(u - 5, v - 11, 10, 8, '#c98aa0'); art.rect(u - 5, v - 8, 10, 1, '#f3d5dc')
+      art.glow(u + 11, v - 6, 22, '#ffcf6a'); art.rect(u + 8, v - 9, 6, 8, INK); art.rect(u + 9, v - 8, 4, 6, '#ffe79a')
+    }
+    if (s.state === 'found' && !s.kite) kite(art, u - 13, v - 12, t)
+    if (s.call && !art.talking) callMark(art, u, v + 5, t)
+  }])
+  if (s.kite) {
+    // Fresh from the hand it climbs, and the letter follows up the string.
+    const k = soft(clamp(age / 3)), x = u + mix(8, 52, k) + sin(t * .8) * 7 * k, y = v + mix(-20, -72, k) + sin(t * 1.3) * 4 * k, up = clamp((age - 3) / 2.6)
+    objects.push([v + 1, () => {
+      c.save(); c.globalAlpha = .8; c.strokeStyle = '#f4f1e4'; c.lineWidth = 1; c.beginPath(); c.moveTo(u + 5, v - 14); c.quadraticCurveTo(u + 14, v - 40 * k - 14, x, y + 9); c.stroke(); c.restore()
+      kite(art, x, y, t)
+      if (age > 2.6 && up < 1) letter(art, mix(u + 5, x, up), mix(v - 14, y + 9, up))
+      else letter(art, x + 5, y + 21)
+    }])
+  } else if (act?.way === 'mail' && age < 1.4 && players?.[act.seat]) {
+    const p = players[act.seat].pos, [x, y] = arc([u, v - 12], [p[0], p[1] - 14], soft(clamp(age / 1.1)), 18)
+    objects.push([9000, () => letter(art, x, y)])
+  }
+}
+// Taken down from the tree, the kite sails into the hands of whoever reached for it.
+function kiteDown(art, objects, act, now, t, players) {
+  const age = now - act.at, p = players?.[act.seat]?.pos
+  if (age > 2.6 || !p) return
+  const [u, v] = act.from, k = soft(clamp(age / 1.7)), x = mix(u, p[0], k) + sin(k * PI * 2) * 13, y = mix(v, p[1] - 38, k)
+  objects.push([9000, () => { kite(art, x, y, t); letter(art, x + 5, y + 21) }])
+}
+// Two of the flock stop on the road to the lake and will go no further (scene 8).
+function uneasy(art, c, objects, near, t, now, ids) {
+  for (const [n, x, y] of [[0, 49, 24], [1, 48, 25]]) {
+    const [u, v] = at(x, y), k = (now + n * 1.7) % 7, step = k < 1.6 ? k / 1.6 : k < 2.2 ? 1 : k < 3 ? 1 - (k - 2.2) / .8 : 0
+    objects.push([v, () => {
+      art.sprite(ids.mareep, u + step * 15 + (k > 1.6 && k < 2.2 ? sin(t * 40) : 0), v, k < 3 ? 6 : 2, k < 1.6 || k > 2.2 && k < 3 ? 'Walk' : 'Idle', 1, t + n, false, true)
+      if (k > 1.6 && k < 3 && hypot(near[0] - u, near[1] - v) < 190) drawEmote(c, n ? EMOTES.question : EMOTES.alert, u + step * 15, v, t, 27)
+    }])
+  }
+}
+
+export function draw(art, c, objects, trip, view, me, t, ids, players) {
+  if (!trip.ranch) return
+  const now = clock(trip, t), acts = trip.ranch.acts, seen = (u, v, m = 90) => u > view.x - m && v > view.y - 30 && u < view.x + view.w + m && v < view.y + view.h + 110
+  readActs(art.acts, t)
+  for (const s of trip.spots) {
+    if (!OWN.has(s.id)) continue
+    const [u, v] = at(s.x, s.y)
+    if (s.id === 'farm_dog') { if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, me, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / 20); continue }
+    if (s.id === 'ranch_fraud' && s.flee) { pair(art, c, objects, s, u, v, me, t, now); continue }
+    if (!seen(u, v)) continue
+    if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, me, t, now)
+    else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, me, t, now, ids)])
+    else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, me, t, now, ids, acts.strap)])
+    else if (s.id === 'farm_kid') kid(art, c, objects, s, u, v, me, t, now, trip, players)
+    else objects.push([v, () => kite(art, u - 14, v - 46 + sin(t * 2) * 1.5, t)])
+  }
+  if (acts.pay) coins(art, objects, acts.pay, now, players, 33 * TILE + 12, 29 * TILE + 12, false)
+  if (acts.refund) coins(art, objects, acts.refund, now, players, 33 * TILE + 12, 29 * TILE + 12, true)
+  if (acts.kite) kiteDown(art, objects, { ...acts.kite, from: [57 * TILE - 2, 32 * TILE - 34] }, now, t, players)
+  if (trip.ranch.uneasy) uneasy(art, c, objects, me, t, now, ids)
+}
