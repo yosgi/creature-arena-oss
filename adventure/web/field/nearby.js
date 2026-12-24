@@ -92,6 +92,9 @@ export function pickInteract(offers, prev=null) {
   }
   return best
 }
+// Grade of the battle that a press at this place leads to. A verb from the server names what the press
+// does instead, such as singing to a boss.
+export const gradeOf=s=>s.verb?undefined:s.difficulty
 // Automatic target of battle and throw: the previous one is kept while in range and at most
 // KEEP_TARGET pixels further than the nearest, so two creatures close together do not swap. near is
 // already sorted (the friend's fainted ones last, then by distance).
@@ -129,7 +132,7 @@ export function promptNear(x,y) {
   const riding=state.players[seat].ride, mounted=mounts.onLand(state.players[seat])
   if(state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:near,
-    {home:s.home,live:livingSpot(s),difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
+    {home:s.home,live:livingSpot(s),difficulty:gradeOf(s),battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
   const post=!indoor && index.signs?.[region]
   // Easter eggs with a button of their own (stories/eggs.py). The server walks up to it.
   for(const [key,a,b,label,verb,on] of state.scene.trip?.eggs?.here||[]) offer(a,b,{site:key},'spot',label,!!on,on?74:near,{verb})
