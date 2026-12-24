@@ -10,7 +10,7 @@ HOURS = dict(day=11, evening=17.6, night=21)
 # Things to do, with the number of presses that shows them best.
 TOYS = dict(town_bench=1, tide_seat=1, tide_table=1, tide_saw=1, tide_board=1, tide_bell=1,
             tide_float=1, tide_paint=4, tide_pot=6, tide_scale=1, tide_skip=1, tide_kite=1, tide_home_stairs=1,
-            tide_home_attic=2, tide_home_farm=1)
+            tide_home_attic=2, tide_home_farm=1, tide_ferry=1)
 
 
 def weather(s, hour, wanted):

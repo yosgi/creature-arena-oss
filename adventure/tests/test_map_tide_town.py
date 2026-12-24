@@ -232,6 +232,10 @@ class Together(Base):
         self.wait(tide_play.ON_PLATE+.2)
         self.assertNotIn('on', self.row('tide_scale'))
 
+    def test_words_leave_what_moves_above_the_people_in_view(self):
+        self.assertEqual({'tide_scale', 'tide_bell', 'tide_kite'},
+                         {r['id'] for r in self.f.view(0)['play'] if r.get('low')})
+
     def test_the_result_of_the_race_is_seen(self):
         f = self.f
         self.go('tide_float', 1)
