@@ -10,7 +10,7 @@ from activities import map_play as P
 from test_map_detail import Playing
 from world import map_detail as D
 from world.maps import windmill_meadow as W
-from world.regions import GATES, MAPS, PASSABLE, Z
+from world.regions import GATES, MAPS, PASSABLE, Z, center
 
 WEB = Path(__file__).parents[1] / 'web'
 MEADOW = Z('windmill_meadow')
@@ -182,6 +182,16 @@ class Things(unittest.TestCase):
                 self.use(key, 0, (cell-x)*24)
                 self.f.rest[0] = None
                 self.assertIn(key, {r['id'] for r in self.f.play_view(0)['play']}, cell)
+
+    def test_an_old_save_never_starts_inside_something_new(self):
+        """Walls, water and vegetables stand where one could walk before the map was redrawn."""
+        for y, row in enumerate(ROWS):
+            for x, c in enumerate(row):
+                if 2 <= x < 62 and 2 <= y < 46 and c in '~#':
+                    self.f.players[0].update(region=MEADOW, pos=center(x, y))
+                    self.f.unstick()
+                    a, b = (int(v//24) for v in self.f.players[0]['pos'])
+                    self.assertIn(MAPS[self.f.players[0]['region']]['rows'][b][a], PASSABLE, (x, y))
 
 
 del Playing  # its own cases run in test_map_detail
