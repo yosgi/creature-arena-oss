@@ -132,8 +132,14 @@ class FieldSpread(unittest.TestCase):
             # The village lies round the square, the grass begins behind it: the first partner is a
             # short walk up the road, none is further than the edge of the meadow.
             far = [math.dist(m['home'], HOME)/TILE for m in starters]
-            self.assertLess(min(far), 18.5)
+            self.assertLess(min(far), 13)
             self.assertLess(max(far), 23)
+
+    def test_somebody_wild_is_a_few_steps_up_the_road(self):
+        # Not in the quiet town, but in view after a few steps north of the square, in every game.
+        for seed in range(20):
+            f = Field([dict(partner=0), dict(partner=1)], False, seed=seed)
+            self.assertLessEqual(min(math.dist(q, HOME) for q in self.homes(f, TOWN)), 12*TILE, seed)
 
     def test_nothing_wild_where_the_map_wants_quiet(self):
         quiet = lambda x, y: 14 <= x <= 53 and 12 <= y <= 38
