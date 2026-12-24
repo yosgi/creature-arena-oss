@@ -51,6 +51,22 @@ class Limits(unittest.IsolatedAsyncioTestCase):
         seat = await join(self.app, ws, dict(code=code, key=key), ip)
         return seat, ws.sent[0]
 
+    async def test_a_seat_that_leaves_during_a_broadcast_is_skipped(self):
+        first, _ = await self.open()
+        room = first.room
+        second, _ = await self.open(code=next(iter(self.rooms)))
+        self.assertEqual([True, True], room.connected())
+        ws, sent = room.clients[0], []
+
+        async def slow(data):
+            sent.append(data)
+            leave(second)
+        ws.send_json = slow
+        with self.assertNoLogs(level='ERROR'):
+            await room.broadcast()
+        await room.broadcast()
+        self.assertEqual([True, False], sent[-1]['online'])
+
     async def start(self, ip='198.51.100.1'):
         seat, hello = await self.open(ip)
         game = seat.room.game
