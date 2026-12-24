@@ -21,24 +21,25 @@ const mixed = (hex, k) => '#' + [1, 3, 5].map(i => {
 // ---- What everyone looks like ----
 // 0-7 are the players' choices (all with scarves), from 8 on residents.
 const WEAR = { boot: '#5b3b35', belt: '#4a3230', accent: '#fff1c6' }
-const someone = (style, hat, skin, hair, eye, top, bottom, extra = {}) => ({ ...WEAR, style, hat, skin, hair, eye, top, bottom, ...extra })
+// Faces: round, oval, heart (pointed chin), slim, firm (strong jaw); see FACES.
+const someone = (face, style, hat, skin, hair, eye, top, bottom, extra = {}) => ({ ...WEAR, face, style, hat, skin, hair, eye, top, bottom, ...extra })
 export const PEOPLE = [
-  someone('spiky', 'cap', '#ffd3ae', '#8a5446', '#7a4a2c', ['#a93a40', '#e2524a', '#ff8462'], ['#33406a', '#4a5d92'], { scarf: '#ffc94f' }),
-  someone('long', 'beret', '#d99a74', '#6d3f52', '#2f8f86', ['#1f7a7c', '#33aa9f', '#74dcc2'], ['#46527c', '#6374a6'], { scarf: '#ff8f6b' }),
-  someone('neat', 'phones', '#ffdcc0', '#3f5f9e', '#3b6fd0', ['#3459b0', '#4f83e2', '#8fc3ff'], ['#35384f', '#4d5270'], { scarf: '#f4f1e6' }),
-  someone('bob', 'bow', '#ffd9bd', '#f0985a', '#c25a7e', ['#a03f68', '#dc6390', '#ff9dbb'], ['#70405e', '#93557a'], { scarf: '#8fdcc0' }),
-  someone('spiky', null, '#ffd3ae', '#6f7d4a', '#5a7a3a', ['#6d5080', '#9a72ab', '#c39ccf'], ['#4b5338', '#6a7550'], { scarf: '#f3b04d' }),
-  someone('long', null, '#ffd3ae', '#b0784a', '#8a5a34', ['#96476c', '#c4648a', '#ea93ae'], ['#8a4c38', '#b9704e'], { scarf: '#7fc6d8' }),
-  someone('neat', null, '#f0bf98', '#4a4a5a', '#4a5a86', ['#59607e', '#a9a6c6', '#dcd8ea'], ['#383b4e', '#53586f'], { scarf: '#d8545c' }),
-  someone('bob', null, '#ffd9bd', '#9a5c40', '#8a4a3a', ['#8a2f42', '#bd4552', '#e27a78'], ['#4f566f', '#737f9c'], { scarf: '#f1e4c4' }),
-  someone('neat', 'glasses', '#ffdcc0', '#e6dccb', '#5a6a86', ['#b9c2b4', '#ecedd6', '#fffbea'], ['#5f6a78', '#828e9c']),
-  someone('neat', 'bun', '#ffd3ae', '#cbbfc6', '#5a5571', ['#346067', '#4f8a88', '#79b2aa'], ['#5a5571', '#77719a']),
-  someone('neat', 'conductor', '#ffd3ae', '#7d4038', '#5a3a34', ['#183e53', '#255875', '#3f7ea0'], ['#25334c', '#3a4c6c'], { accent: '#ffca59' }),
-  someone('bob', 'bow', '#ffd9bd', '#a8663e', '#5a7a4a', ['#315f43', '#4f9168', '#83c28e'], ['#315648', '#47745f']),
-  someone('spiky', 'mail', '#ffd3ae', '#7a8048', '#4a6a5a', ['#245f6f', '#3a8c9a', '#74bfc4'], ['#29505e', '#3f7280']),
-  someone('long', 'bun', '#ffd3ae', '#a97a50', '#7a4a5a', ['#744059', '#a4647f', '#cf93a6'], ['#7d4a3a', '#a86c50']),
-  someone('neat', 'glasses', '#eec3a0', '#2c2d3a', '#c8434a', ['#20212c', '#31323f', '#4b4c5e'], ['#1b1c26', '#2a2b38'], { accent: '#c8434a' }),
-  someone('neat', 'conductor', '#f0c6a6', '#4a3440', '#765f89', ['#201f2c', '#34324a', '#524f70'], ['#1a1a26', '#2a2938'], { accent: '#a58ac0' }),
+  someone('oval', 'spiky', 'cap', '#ffd3ae', '#8a5446', '#7a4a2c', ['#a93a40', '#e2524a', '#ff8462'], ['#33406a', '#4a5d92'], { scarf: '#ffc94f' }),
+  someone('heart', 'long', 'beret', '#d99a74', '#6d3f52', '#2f8f86', ['#1f7a7c', '#33aa9f', '#74dcc2'], ['#46527c', '#6374a6'], { scarf: '#ff8f6b' }),
+  someone('slim', 'neat', 'phones', '#ffdcc0', '#3f5f9e', '#3b6fd0', ['#3459b0', '#4f83e2', '#8fc3ff'], ['#35384f', '#4d5270'], { scarf: '#f4f1e6' }),
+  someone('round', 'bob', 'bow', '#ffd9bd', '#f0985a', '#c25a7e', ['#a03f68', '#dc6390', '#ff9dbb'], ['#70405e', '#93557a'], { scarf: '#8fdcc0' }),
+  someone('firm', 'spiky', null, '#ffd3ae', '#6f7d4a', '#5a7a3a', ['#6d5080', '#9a72ab', '#c39ccf'], ['#4b5338', '#6a7550'], { scarf: '#f3b04d' }),
+  someone('oval', 'long', null, '#ffd3ae', '#b0784a', '#8a5a34', ['#96476c', '#c4648a', '#ea93ae'], ['#8a4c38', '#b9704e'], { scarf: '#7fc6d8' }),
+  someone('slim', 'neat', null, '#f0bf98', '#4a4a5a', '#4a5a86', ['#59607e', '#a9a6c6', '#dcd8ea'], ['#383b4e', '#53586f'], { scarf: '#d8545c' }),
+  someone('heart', 'bob', null, '#ffd9bd', '#9a5c40', '#8a4a3a', ['#8a2f42', '#bd4552', '#e27a78'], ['#4f566f', '#737f9c'], { scarf: '#f1e4c4' }),
+  someone('firm', 'neat', 'glasses', '#ffdcc0', '#e6dccb', '#5a6a86', ['#b9c2b4', '#ecedd6', '#fffbea'], ['#5f6a78', '#828e9c']),
+  someone('round', 'neat', 'bun', '#ffd3ae', '#cbbfc6', '#5a5571', ['#346067', '#4f8a88', '#79b2aa'], ['#5a5571', '#77719a']),
+  someone('firm', 'neat', 'conductor', '#ffd3ae', '#7d4038', '#5a3a34', ['#183e53', '#255875', '#3f7ea0'], ['#25334c', '#3a4c6c'], { accent: '#ffca59' }),
+  someone('heart', 'bob', 'bow', '#ffd9bd', '#a8663e', '#5a7a4a', ['#315f43', '#4f9168', '#83c28e'], ['#315648', '#47745f']),
+  someone('round', 'spiky', 'mail', '#ffd3ae', '#7a8048', '#4a6a5a', ['#245f6f', '#3a8c9a', '#74bfc4'], ['#29505e', '#3f7280']),
+  someone('oval', 'long', 'bun', '#ffd3ae', '#a97a50', '#7a4a5a', ['#744059', '#a4647f', '#cf93a6'], ['#7d4a3a', '#a86c50']),
+  someone('slim', 'neat', 'glasses', '#eec3a0', '#2c2d3a', '#c8434a', ['#20212c', '#31323f', '#4b4c5e'], ['#1b1c26', '#2a2b38'], { accent: '#c8434a' }),
+  someone('heart', 'neat', 'conductor', '#f0c6a6', '#4a3440', '#765f89', ['#201f2c', '#34324a', '#524f70'], ['#1a1a26', '#2a2938'], { accent: '#a58ac0' }),
 ]
 // ---- Outfits ----
 // Keys match shop.OUTFITS on the server. Hats are drawn by drawHat in gear_art.js.
@@ -82,6 +83,7 @@ const WIDE = 48, TALL = 56, at = (x, y) => (y + 12) * WIDE + x + 24
 class Pixels {
   constructor() { this.dots = new Array(WIDE * TALL).fill('') }
   set(x, y, c) { this.dots[at(x, y)] = c }
+  is(x, y, c) { return this.dots[at(x, y)] === c }
   has(x, y) { return this.dots[at(x, y)] !== '' }
   // A part: a thick outline first, then the fill. Later parts cover earlier ones, which leaves a
   // line at the seam.
@@ -118,10 +120,27 @@ const HAIR = {
     back: ['.......h........', '...hhhhhhhhhh...', '.hhHHHHHhhhhhh..', '.hHHHHHhhhhhhhd.', 'hhHHHhhhhhhhhhdd', 'hhHhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'hhhhhhhhhhhhhhdd', 'dhhhhhhhhhhhhhdd', '.dhhhhhhhhhhhdd.', '..ddddddddddd...'],
   },
 }
-const SKULL = {
-  front: ['...ssssssss...', '.ssssssssssss.', ...Array(8).fill('ssssssssssssss'), '.ssssssssssst.', '..tsssssssst..'],
-  side: ['...ssssssss...', '.ssssssssssss.', ...Array(7).fill('ssssssssssssss'), 'ssssssssssssss', '.tssssssssss..', '...ttsssssst..'],
+// Face shapes, the lower six rows (7-12, eyes end at 8, the mouth is in 10). front: width of each
+// row; side: first and last x of each row, looking right. Both run in towards the chin, one step or
+// two at a time, and the back of the jaw towards the neck. The tip of the chin, row 12, lies over
+// the scarf, whose straight edge would cut the face off square.
+const FACES = {
+  round: { front: [14, 14, 14, 12, 10, 6], side: [[-7, 6], [-7, 6], [-7, 6], [-5, 5], [-3, 4], [1, 2]] },
+  oval: { front: [14, 14, 12, 12, 8, 4], side: [[-7, 6], [-7, 6], [-6, 5], [-4, 5], [-2, 4], [1, 3]] },
+  heart: { front: [14, 14, 12, 10, 6, 2], side: [[-7, 6], [-7, 6], [-6, 5], [-4, 4], [-1, 4], [2, 3]] },
+  slim: { front: [14, 12, 12, 10, 8, 4], side: [[-7, 6], [-7, 5], [-6, 5], [-4, 5], [-1, 4], [1, 3]] },
+  firm: { front: [14, 14, 12, 12, 10, 6], side: [[-7, 6], [-7, 6], [-6, 6], [-5, 5], [-2, 5], [1, 4]] },
 }
+const rowOf = (from, to) => Array.from({ length: 14 }, (_, n) => n < from + 7 || n > to + 7 ? '.' : 's').join('')
+const CROWN = ['...ssssssss...', '.ssssssssssss.', ...Array(5).fill('ssssssssssssss')]
+const SKULLS = Object.fromEntries(Object.entries(FACES).map(([name, { front, side }]) => {
+  const rows = { front: front.map(w => rowOf(-w / 2, w / 2 - 1)), side: side.map(([a, b]) => rowOf(a, b)) }
+  // Shade below, on the side away from the light: the back from the side, the right from the front.
+  for (const n of [3, 4]) rows.front[n] = rows.front[n].replace(/s(\.*)$/, 't$1')
+  rows.front[5] = rows.front[5].replace(/ss(\.*)$/, 'tt$1')
+  for (const n of [3, 4]) rows.side[n] = rows.side[n].replace(/^(\.*)ss/, '$1tt')
+  return [name, { front: [...CROWN, ...rows.front], side: [...CROWN, ...rows.side] }]
+}))
 // Helmets cover hair and ears and leave the face. L light, m middle, D dark, g gold trim, G its
 // shade, o visor slit, r/R plume.
 const HELM = {
@@ -129,25 +148,37 @@ const HELM = {
   side: ['..rrrRR.........', '.rrrrrRRR.......', 'rrRR.rrRRR......', 'rR..gggggggg....', '.LLLLLLmmmmmmD..', 'LLLLLLmmmmmmmmD.', 'LLLLmmmmmmmmmmDD', 'LLLmmmmmmmmmmmmD', 'gggggggggggggggG', 'LLmmmmmmoooooooo', 'LLmmgGmmo.......', 'LmmmGGmmL.......', 'LmmmmmmmL.......', 'DmmmmmmmmL......', '.DDmmmmmmmmL....', '...DDDDmmmmm....'],
   back: ['......RRr.......', '.....RRrrr......', '.....RRrrr......', '....ggRrrggg....', '..LLLLRrrmmmDD..', '.LLLLLRrrmmmmDD.', 'LLLLmmRrrmmmmmDD', 'LLLmmmRRrmmmmmDD', 'gggggggRgggggggG', 'LLmmmmmmmmmmmmDD', 'LLmmmmmmmmmmmmDD', 'LmmmmmmmmmmmmmDD', 'LmmmmmmmmmmmmDDD', 'DmmmmmmmmmmmmDDD', '.DmmDmmmDmmmDDD.', '..DDDDDDDDDDDD..'],
 }
+const onChin = (s, view, x) => (SKULLS[s.face] || SKULLS.oval)[view][12][x + 7] !== '.'
 function head(p, s, view, top) {
   const skin = { s: s.skin, t: shade(s.skin, -.16) }, hair = { H: shade(s.hair, .22), h: s.hair, d: shade(s.hair, -.28) }, helm = s.armor
   const metal = helm && { L: s.top[2], m: s.top[1], D: s.top[0], o: shade(s.top[0], -.45), g: helm.trim, G: shade(helm.trim, -.3), r: helm.plume, R: shade(helm.plume, -.28) }
   const cover = helm && !s.bare ? HELM[view] : null
   if (view === 'back') return p.part(cover ? grid(cover, -8, top - 4, metal) : grid(HAIR[s.style].back, -8, top - 1, hair))
-  p.part(grid(SKULL[view], -7, top, skin))
+  const face = FACES[s.face] || FACES.oval, wide = face.front[2] / 2
+  // A helmet closes under the mouth.
+  p.part(grid((SKULLS[s.face] || SKULLS.oval)[view].slice(0, cover ? 12 : 13), -7, top, skin))
   // Eyes are two wide and three high: a highlight above, the person's own eye colour below.
   const eye = (x, y) => { p.set(x, y, '#ffffff'); p.set(x + 1, y, INK); p.set(x, y + 1, INK); p.set(x + 1, y + 1, INK); p.set(x, y + 2, s.eye); p.set(x + 1, y + 2, INK) }
-  const blush = shade(s.skin, -.02).replace(/^#(..)(..)(..)$/, (_, r, g, b) => '#' + r + Math.round(parseInt(g, 16) * .82).toString(16).padStart(2, '0') + Math.round(parseInt(b, 16) * .82).toString(16).padStart(2, '0'))
+  const tint = (r, g, b) => '#' + [r, g, b].map((k, i) => Math.round(parseInt(s.skin.slice(1 + i * 2, 3 + i * 2), 16) * k).toString(16).padStart(2, '0')).join('')
+  const blush = tint(.98, .8, .8), lips = tint(.74, .52, .5)
   if (view === 'front') {
     eye(-4, top + 6); eye(2, top + 6)
-    for (const x of [-6, -5, 4, 5]) p.set(x, top + 9, blush)
-    p.set(-1, top + 10, shade(s.skin, -.32)); p.set(0, top + 10, shade(s.skin, -.32))
+    for (const x of [-wide + 1, -wide + 2, wide - 3, wide - 2]) p.set(x, top + 9, blush)
+    p.set(-1, top + 10, lips); p.set(0, top + 10, lips)
   } else {
     eye(3, top + 6)
-    p.set(1, top + 9, blush); p.set(2, top + 9, blush); p.set(5, top + 10, shade(s.skin, -.32))
+    p.set(1, top + 9, blush); p.set(2, top + 9, blush); p.set(face.side[3][1], top + 10, lips)
   }
   if (cover) p.part(grid(cover, -8, top - 4, metal))
-  else p.part(grid(HAIR[s.style][view], -8, top - 1, hair), null), rim(p, grid(HAIR[s.style][view], -8, top - 1, hair))
+  else {
+    const locks = grid(HAIR[s.style][view], -8, top - 1, hair)
+    p.part(locks, null); rim(p, locks)
+    // Between a chin and locks beside it lies the shadow of the hair, not the thick outline.
+    if (view === 'front') for (const [x, y] of locks) for (const way of [1, -1]) {
+      if (y < top + 8 || y > top + 11 || x * way > 0) continue
+      for (let i = x + way; i * way < 0 && p.is(i, y, INK); i += way) p.set(i, y, shade(s.hair, -.45))
+    }
+  }
 }
 // Hair is outlined only outside; locks over the face are not, which keeps the face clean.
 function rim(p, cells) {
@@ -203,7 +234,7 @@ function frame(spec, direction, walking, n) {
     if (!scarf || s.armor) return
     if (view === 'back') p.part([...box(-5, 20 + bob, 10, 2, (x, y) => y ? scarf.b : scarf.a), ...box(1 + (sway > 1), 22 + bob, 2, 4, (x, y) => y === 3 ? scarf.c : scarf.a), ...box(-2 + (sway > 0), 22 + bob, 2, 3, (x, y) => y === 2 ? scarf.c : scarf.b)])
     else {
-      const cells = box(view === 'side' ? -4 : -5, 21 + bob, view === 'side' ? 8 : 10, 2, (x, y) => y ? scarf.b : x < 5 ? scarf.c : scarf.a)
+      const cells = box(view === 'side' ? -4 : -5, 21 + bob, view === 'side' ? 8 : 10, 2, (x, y) => y ? scarf.b : x < 5 ? scarf.c : scarf.a).filter(([x, y]) => y > top + 12 || !onChin(s, view, x))
       p.part(cells, null); rim(p, cells)
       if (view === 'front') p.part(box(2, 23 + bob, 2, 3, (x, y) => y === 2 ? scarf.c : x ? scarf.b : scarf.a), s.line)
     }
@@ -240,7 +271,7 @@ function frame(spec, direction, walking, n) {
   return p
 }
 
-/* Every pixel of a sheet as dot(x, y, colour). s: { skin, hair, style, eye, top:[dark,middle,light],
+/* Every pixel of a sheet as dot(x, y, colour). s: { skin, face, hair, style, eye, top:[dark,middle,light],
    bottom:[dark,light], boot, belt, accent, scarf, skirt, armor:{trim,plume}, bare }. */
 function eachPixel(s, dot) {
   for (const walking of [false, true]) for (const direction of [RIGHT, UP, DOWN]) for (let n = 0; n < 6; n++) {
