@@ -69,7 +69,8 @@ The room server is one headless Godot process that keeps all rooms in memory.
 One adventure room is a shared open world for one or two players.
 
 - `adventure/server/rooms/room.py` owns the seats and the main loop. It advances the room and
-  broadcasts views.
+  broadcasts views. Where people play, `rewind.py` beside it keeps copies of the game in memory, so that
+  an error costs one action or a few seconds and not the room.
 - `adventure/server/field/wild.py` holds the world state (`Field`). It is assembled from modules for
   walking, wild partners, catching, signposts and so on. Clients request actions; they never send
   positions or claim a catch.

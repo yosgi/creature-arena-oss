@@ -122,6 +122,10 @@ space, but not within a minute after its players left. A room nobody is in leave
 before the departure and after 15 minutes later on; the adventure is saved and continues from disk. If the
 proxy does not pass the address on, the limits per address are off, so check for the event above.
 
+After an error in the game a room goes back to before it and goes on (`adventure/server/rooms/rewind.py`). The
+log has the full stack once a minute: `Action of seat N failed` or `Room tick failed`. Only
+`Room tick failed, closing the room` means that players lost their connection.
+
 `adventure/server/server.py`, the local server, listens only on this computer. If you put a proxy in front of
 it, the proxy must set or remove `CF-Connecting-IP` itself, because the server believes it.
 
