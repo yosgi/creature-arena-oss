@@ -7,6 +7,7 @@ import * as school from '../school.js'
 import * as townUi from '../town_games.js'
 import * as mounts from '../mounts.js'
 import { eggPage, eggKey } from './egg_page.js'
+import { heading } from '../world/boards.js'
 import { $, send, beep, portrait, state, seat, title, tags, esc } from './context.js'
 import { imageTag, fillIcons } from './creature_card.js'
 import { keepFocus, tabKeys } from './menu.js'
@@ -20,7 +21,9 @@ function journalHint(goal) {
   // A goal named like its own place needs no second mention of it.
   const destination=goal.z===region?tr('就在这一带。'):title(goal.z)===goal.name?'':tr('在{place}。', { place: title(goal.z) })
   // The old school's goal is a hint in itself and needs no "you could go to".
-  const way=gate?tr('可以从「{name}」过去。', { name: gate.name }):''
+  // On which side of the map the road leaves; a door has no side.
+  const side=gate?.kind==='gate'?[tr('北边'),tr('东边'),tr('南边'),tr('西边')][heading(gate,map.rows[0].length,map.rows.length)]:''
+  const way=!gate?'':side?tr('可以从{side}的「{name}」过去。', { side, name: gate.name }):tr('可以从「{name}」过去。', { name: gate.name })
   if(goal.id==='school')return joined(destination,way)
   return joined(gym?tr('可以去挑战{name}。', { name: goal.name }):tr('可以去看看{name}。', { name: goal.name }),destination,way)
 }

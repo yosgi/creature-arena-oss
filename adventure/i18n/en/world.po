@@ -1486,9 +1486,9 @@ msgstr "Hidden Tide Path"
 msgid "山脊石桥"
 msgstr "Ridge Stone Bridge"
 
-#: server/world/places.py
-msgid "牧场山径"
-msgstr "Ranch Hill Path"
+#: server/world/places.py server/world/zones.py
+msgid "麦田小径"
+msgstr "Wheatfield Path"
 
 #: server/world/places.py
 msgid "放学小路"
@@ -2563,10 +2563,6 @@ msgstr "Lava Tunnel"
 #: server/world/zones.py
 msgid "溪上桥"
 msgstr "Creek Bridge"
-
-#: server/world/zones.py
-msgid "麦田小径"
-msgstr "Wheatfield Path"
 
 #: server/world/zones.py
 msgid "芦苇径"

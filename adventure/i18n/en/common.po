@@ -174,7 +174,7 @@ msgstr "Evergreen Wood"
 msgid "风车草原"
 msgstr "Windmill Meadow"
 
-#: server/creatures/field_data.py server/stories/ranch.py server/world/zones.py
+#: server/creatures/field_data.py server/stories/meadow.py server/stories/ranch.py server/world/zones.py
 msgid "牧场"
 msgstr "The Ranch"
 

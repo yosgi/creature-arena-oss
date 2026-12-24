@@ -16,12 +16,14 @@ from stories.meadow_data import (ASIDE, BACK, BODY, CART_CELLS, CART_SPEED, CART
                                  SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, STEP_ASIDE, TOOTS, WALK_SPEED)
 from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, MeadowFlour, READING, TOLD, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
-from stories.meadow_folk import FOLK, MeadowFolk
+from stories.meadow_folk import FOLK, PU, MeadowFolk
 from stories.meadow_folk import register as register_folk
 from stories.meadow_lullaby import EGGS, SING, MeadowLullaby
 from stories.meadow_play import MeadowPlay
 from stories.meadow_words import CART_SPOT, FED, MeadowWords
-from world.regions import REGION_IDS, cell, center, route
+from stories.ranch import FRAUD
+from world.places import SPOTS
+from world.regions import REGION_IDS, TILE, cell, center, route
 from world.sky import RAIN
 
 # Bread or flute, when the team has both, is for both to decide.
@@ -36,7 +38,7 @@ ROAD_AWAKE = NAPS['fight']  # beside the mouth of the lane
 def register(places):
     places.spot('road', MEADOW, *ROAD, '挡路的卡比兽', 'boss', 'snorlax', 5, terrain='grass',
                 ally='teddiursa', power=1.4)
-    places.spot('flute', MEADOW, 33, 19, '草里的竹笛')
+    places.spot('flute', MEADOW, 33, 19, '蒲爷爷的笛子')
     places.spot(CART_SPOT, RANCH, *beside_gate(), '面粉车', 'story', verb='看看')
     places.STEPS['road'] = ['flute']
     places.DETAIL['road'] = '它把整条路都睡满了。'
@@ -380,7 +382,9 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         if point['id'] in FOLK:
             return self.folk_point(point)
         if point['id'] != 'road':
-            return None if self.settled(point) else dict(point, mead='flute')
+            # Nobody knows whose it is, or that it is a flute, before Grandpa Pu or the finder says so.
+            name = point['name'] if self.flute_told() else '草里一闪一闪的'
+            return None if self.settled(point) else dict(point, mead='flute', name=name)
         point['mead'] = 'snorlax'
         if not self.tide_story['active'] and 'road' not in self.flags:
             return point
@@ -497,10 +501,11 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         n = min(n, len(LOST))-1
         self.tell(i, self.mead_cast(i, LOST[n], LOST_ALONE[n]), '卡比兽', both=False)
 
-    def road_goal_location(self, key):
-        """Until Snorlax was seen, point at it and not yet at the flute."""
-        if key == 'road' and self.tide_story['active'] and 'meadow_met' not in self.flags:
-            return dict(id='road', name='去牧场的路', z=MEADOW, x=ROAD[0], y=ROAD[1], exact=True)
+    def road_goal(self, home):
+        """On the meadow the open road leads to the ranch, not yet to the gym in it: that comes after the
+        story there. In the ranch itself its own goals count."""
+        if home == MEADOW and self.tide_story['active'] and self.road_ready() and FRAUD not in self.flags:
+            return FRAUD
         return None
 
     # ---- Whoever comes sees a scene from its beginning ----
@@ -518,6 +523,22 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
 
         def held(start):
             return start is not None and (nobody or self.now-start < BEGUN)
+    def road_goal_location(self, i, key):
+        """Until somebody has heard of the flute, point at Snorlax itself. From outside, the ranch is
+        simply the ranch: nobody knows yet what waits there."""
+        if not self.tide_story['active']:
+            return None
+        if key == 'road' and 'flute' not in self.flags and not self.flute_told():
+            return dict(id='road', name=SPOTS['road']['name'] if 'meadow_met' in self.flags else '路上那座小山',
+                        z=MEADOW, x=ROAD[0], y=ROAD[1], exact=True)
+        if key == FRAUD and self.players[i]['region'] in (MEADOW, MILL):
+            return dict(id=FRAUD, name='牧场', z=RANCH, x=SPOTS[FRAUD]['x'], y=SPOTS[FRAUD]['y'])
+        return None
+
+    def flute_told(self):
+        """Whether Grandpa Pu has said that he lost his flute."""
+        return f'mead_news:{PU}:asleep' in self.flags
+
 
         move, walk = self.road_move, self.mead_walk
         if move and move['phase'] != 'leave' and held(move['at']):
@@ -673,7 +694,8 @@ EPISODE = Episode(
     wild_walls=lambda f, z: f.road_walls(z),
     decorate=lambda f, i, spots: f.road_decorate(i, spots),
     opens=lambda f: {MEADOW, RANCH} if f.road_ready() else set(),
-    goal_location=lambda f, i, key: f.road_goal_location(key),
+    goal=lambda f, i, home: f.road_goal(home),
+    goal_location=lambda f, i, key: f.road_goal_location(i, key),
     view=lambda f, i, z: f.road_view(i, z),
     cards=CARDS,
     eggs=EGGS)

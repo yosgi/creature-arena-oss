@@ -8,8 +8,8 @@ msgid "挡路的卡比兽"
 msgstr "Snorlax in the way"
 
 #: server/stories/meadow.py
-msgid "草里的竹笛"
-msgstr "Bamboo flute in the grass"
+msgid "蒲爷爷的笛子"
+msgstr "Grandpa Reed’s flute"
 
 #: server/stories/meadow.py server/stories/meadow_words.py
 msgid "面粉车"
@@ -52,6 +52,10 @@ msgid "唱首歌"
 msgstr "Sing"
 
 #: server/stories/meadow.py
+msgid "草里一闪一闪的"
+msgstr "Something glinting in the grass"
+
+#: server/stories/meadow.py
 msgid "它正在起床呢，再等等。"
 msgstr "It is just getting up. Give it a moment."
 
@@ -76,8 +80,8 @@ msgid "山路已经让开了。"
 msgstr "The hill path is clear now."
 
 #: server/stories/meadow.py
-msgid "去牧场的路"
-msgstr "The road to the ranch"
+msgid "路上那座小山"
+msgstr "the little hill on the road"
 
 #: server/stories/meadow.py
 msgid "一路漏着面粉冲进了牧场。十二袋，到了十一袋半。"
@@ -593,6 +597,30 @@ msgstr "...a bit to the left..."
 #: server/stories/meadow_data.py
 msgid "……呼……好吃……"
 msgstr "...zzz... yummy..."
+
+#: server/stories/meadow_data.py
+msgid "倒下的大树"
+msgstr "Fallen tree"
+
+#: server/stories/meadow_data.py
+msgid "树边插着块木牌，字很大：「在锯。」下面添了一行小的：「别催。」"
+msgstr "A sign stands beside the tree, in big letters: “Sawing.” Below, in small ones: “Don’t rush me.”"
+
+#: server/stories/meadow_data.py
+msgid "拆开的栈道"
+msgstr "Boardwalk in pieces"
+
+#: server/stories/meadow_data.py
+msgid "木牌上写着「板子叫风吹跑了三块，追回来再修」。"
+msgstr "The sign says “The wind ran off with three planks. Will fix once I catch them.”"
+
+#: server/stories/meadow_data.py
+msgid "空空的码头"
+msgstr "Empty pier"
+
+#: server/stories/meadow_data.py
+msgid "木牌上画着一条船，船底写着「我出门啦，回来再载你」。"
+msgstr "Someone drew a boat on the sign. Under its hull it says “I’m out! I’ll take you when I’m back.”"
 
 #: server/stories/meadow_data.py
 msgid "……唔……手，暖的……"
