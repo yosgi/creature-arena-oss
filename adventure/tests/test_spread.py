@@ -8,11 +8,14 @@ import subprocess
 import unittest
 from pathlib import Path
 from random import Random
+from unittest import mock
 
-from field import spacing
+from field import population, spacing
 from field.population import POPULATION
-from field.spacing import CLEAR, GAP, KEEP_OUT, ROAM, anchors, guard, open_sites, roomy, spread
+from field.spacing import (CLEAR, GAP, KEEP_OUT, ROAM, anchors, guard, lattice, open_sites, quiet_cells,
+                           roomy, spread)
 from field.wild import Field
+from world import maps
 from world.regions import HOME, OUTDOORS, SITES, TILE, TOWN, ZONES, cell, center
 
 WEB = Path(__file__).parents[1] / 'web'
@@ -111,21 +114,40 @@ class FieldSpread(unittest.TestCase):
                 homes = self.homes(f, z)
                 self.assertGreaterEqual(len(homes), ZONES[z].get('population', POPULATION))
                 self.assertGreater(nearest(homes), 40, (seed, z))
-                # The three beginner partners near the start are checked separately: at least two
-                # cells from people and places.
-                near = [q for q in homes if min(chebyshev(q, a) for a in anchors(z)) <= KEEP_OUT
-                        and not (z == TOWN and math.dist(q, HOME) < 80)]
+                near = [q for q in homes if min(chebyshev(q, a) for a in anchors(z)) <= KEEP_OUT]
                 self.assertEqual([], near, (seed, z))
 
-    def test_town_starters_keep_clear_of_people(self):
-        f = Field([dict(partner=0), dict(partner=1)], False, seed=1)
-        starters = [m for m in f.local[TOWN].values() if math.dist(m['home'], HOME) < 80]
-        self.assertEqual(3, len(starters))
-        for m in starters:
-            self.assertGreaterEqual(min(chebyshev(m['home'], a) for a in anchors(TOWN)), 2, m['key'])
-            for r in f.life.residents:
-                if r.z == TOWN:
-                    self.assertGreaterEqual(math.dist(r.pos, m['home']), 2*TILE, m['key'])
+    def starters(self, f):
+        return sorted(f.local[TOWN].values(), key=lambda m: m['id'])[-3:]
+
+    def test_town_starters_stand_on_the_grass_around_the_square(self):
+        for seed in range(8):
+            f = Field([dict(partner=0), dict(partner=1)], False, seed=seed)
+            starters = self.starters(f)
+            self.assertEqual([1, 2, 3], [m['level'] for m in starters])
+            for m in starters:
+                self.assertIn(tuple(m['home']), open_sites(TOWN))
+                self.assertGreater(math.dist(m['home'], HOME), 5.5*TILE)
+                self.assertLess(math.dist(m['home'], HOME), 14*TILE)
+
+    def test_nothing_wild_where_the_map_wants_quiet(self):
+        quiet = lambda x, y: 14 <= x <= 53 and 12 <= y <= 38
+        self.addCleanup(quiet_cells.cache_clear)
+        self.addCleanup(open_sites.cache_clear)
+        self.addCleanup(lattice.cache_clear)
+        calm = [q for q in SITES[TOWN] if not quiet(*cell(q))]
+        with mock.patch.object(maps, 'quiet', lambda name: quiet if name == 'tide_town' else None), \
+             mock.patch.object(spacing, 'SITES', [calm if z == TOWN else q for z, q in enumerate(SITES)]), \
+             mock.patch.object(population, 'SITES', [calm if z == TOWN else q for z, q in enumerate(SITES)]):
+            for cached in (quiet_cells, open_sites, lattice):
+                cached.cache_clear()
+            f = Field([dict(partner=0), dict(partner=1)], False, seed=3)
+            for m in f.local[TOWN].values():
+                self.assertFalse(quiet(*cell(m['home'])), m['key'])
+            self.assertEqual(3, len({tuple(m['home']) for m in self.starters(f)}))
+            edge, inside = center(13, 20), center(14, 20)
+            self.assertFalse(roomy(TOWN, edge, inside, edge, []))
+            self.assertTrue(roomy(TOWN, inside, center(15, 20), edge, []), 'whoever is inside may walk')
 
     def wander(self, f, z, seconds, seed):
         rng = Random(seed)
