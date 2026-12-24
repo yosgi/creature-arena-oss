@@ -1,0 +1,247 @@
+"""Three people who live from wind and grain on the windmill meadow, and what they do all day.
+
+Grandpa Pu reads the wind, A-Duo cuts and stacks the wheat, and little Maili is paid to scare the
+birds off it. Each walks from post to post with the hours; a walk waits while someone talks to them.
+Nothing here is needed for the main story.
+"""
+from math import atan2, dist, pi
+
+from stories.meadow_data import BIRD_TIME, MEADOW, MILL, STRAW_TIME
+from world.regions import cell, center
+
+PU, DUO, MAILI, MAILI_BED = 'mead_pu', 'mead_duo', 'mead_maili', 'mead_maili_bed'
+FOLK = {PU, DUO, MAILI, MAILI_BED}
+NAMES = {PU: '蒲爷爷', DUO: '阿垛', MAILI: '麦粒', MAILI_BED: '麦粒'}
+LOOKS = {PU: (0, 'grandpa'), DUO: (4, 'explorer'), MAILI: (2, 'fisher'), MAILI_BED: (2, 'fisher')}
+SPEED = 34
+# (from this hour, cell, what they do there). The browser draws the doing. The first entry also
+# holds for the hours before it.
+DAYS = {
+    PU: ((6, (13, 8), 'wind'), (12, (24, 20), 'nap'), (14, (13, 8), 'wind'), (18, (33, 18), 'pipe')),
+    DUO: ((6, (51, 39), 'cut'), (11, (58, 36), 'nap'), (14, (54, 35), 'cut'), (18, (29, 21), 'rest'),
+          (21, (58, 36), 'nap')),
+    MAILI: ((6, (12, 18), 'scare'), (11, (22, 13), 'feed'), (14, (12, 18), 'scare'), (18, (31, 20), 'rest'),
+            (21, (35, 21), 'home')),
+}
+MEET = {
+    PU: (('蒲爷爷', '站那儿别动。……你挡着东南风了。'), ('A', '啊？对不起。'),
+         ('蒲爷爷', '它说没关系。')),
+    DUO: (('阿垛', '麦子。'), ('B', '您好，我是……'), ('阿垛', '踩着了。'), ('旁白', '你往旁边挪了一步。她点点头，接着割。')),
+    MAILI: (('麦粒', '嘘！我在赶鸟！一天两个面包！'), ('B', '可它们都站在你旁边吃……'),
+            ('麦粒', '我赶过了。它们说吃完就走。')),
+}
+# By what they are doing: said in turn.
+LINES = {
+    PU: {
+        'wind': ('上午这阵风年轻，走路连蹦带跳。', '老乔天天托海鸥问我，明天出不出得了船。出得了！就是颠。',
+                 '毽子草往哪儿飘，信就往哪儿寄。小豆那封，飘偏了二里地。'),
+        'nap': ('没睡。我在听。……呼。',),
+        'pipe': ('晚上的风认得路，不用我看着。', '小穗的磨盘响，我就睡得着。它一停，我倒醒了。'),
+        'rain': '雨是风背来的。背不动了，就撒手。',
+        'gone': '毽子草都收拢了。要下大的。',
+    },
+    DUO: {
+        'cut': ('左脚，右脚，一刀。', '这捆给阿牧。这捆给老杜。这捆，我坐。', '手别伸。刀不认人。'),
+        'nap': ('草帽底下传来一句，「看得见你」。',),
+        'rest': ('小穗跑一天。我看她跑，都累。', '麦粒把鸟喂胖了。胖鸟，跑不动。也算赶了。'),
+        'rain': '收了。早说要下。',
+        'gone': '',
+    },
+    MAILI: {
+        'scare': ('最胖的叫队长，它从来不飞，它走着来。', '我姐是麦子！面包房那个！她烤糊的都归我，我再归它们。',
+                  '小豆写信说，他有风筝。我回信说，我有四十一只鸟！'),
+        'feed': ('中午不算上班，中午是请客。', '你别告诉阿垛姐！……她看见了？她什么都看得见！'),
+        'rest': ('今天赶走了……嗯……零只。明天努力！',),
+        'rain': '它们都躲在我的帽子底下。别碰，满了。',
+        'gone': '',
+    },
+}
+# About Snorlax, once each: while it lies in the lane, and afterwards by the way it was woken.
+NEWS = {
+    PU: dict(asleep='那大家伙在打呼噜？难怪，我说今天的西风怎么一顿一顿的。我那支笛子要是还在……唉，丢磨坊那边了。',
+             flute='是你们吹的？……我那笛子，见了你们倒是肯响。留着吧，跟着走路比跟着我强。',
+             fight='你们跟它打了一架？草都知道了，趴了一片。',
+             bread='它从我跟前走过去，带着一身面包味。风都饿了。',
+             lullaby='刚才那支歌，把风也唱睡着了。……你脸上那个，挺精神。'),
+    DUO: dict(asleep='它滚过来的。压了我三垄麦子。', flute='回窝了。麦子扶起来了。', fight='打得好。麦子没踩着。',
+              bread='吃得多。睡得香。像样。', lullaby='胡子。画歪了。'),
+    MAILI: dict(asleep='队长它们全去卡比兽肚子上了！那儿又软又暖和，我……我也想去。',
+                flute='它走路的时候，鸟全跟在后面！像游行！', fight='我看见了！砰！鸟都飞了！我赶了一早上都没赶动！',
+                bread='小穗姐现在天天喂它。那它算不算一只很大的鸟？', lullaby='哈哈哈哈你的胡子！别擦！队长想看！'),
+}
+BED = ('嘘——队长在我帽子里。它也睡了。', '小穗姐说，睡在面粉袋上，会梦见下雪。')
+GIFTS = {PU: ('wind', '跟他一起试风向'), DUO: ('straw', '帮她接一捆麦子'), MAILI: ('bird', '跟他学吹口哨')}
+
+
+def register(places):
+    for key, day in DAYS.items():
+        places.spot(key, MEADOW, *day[0][1], NAMES[key], 'story', verb='对话')
+    places.spot(MAILI_BED, MILL, 9, 7, NAMES[MAILI], 'story', verb='对话')
+
+
+def plan(key, hour):
+    """(cell, doing) of this person at this hour."""
+    day = DAYS[key]
+    return next((row[1:] for row in reversed(day) if hour >= row[0]), day[-1][1:])
+
+
+class MeadowFolk:
+    """Mixed into Field."""
+
+    def init_folk(self):
+        self.mead_folk = {}  # key -> dict(pos, goal, path, doing, face, moving)
+        self.mead_turn = {}  # (seat, key) -> lines heard, so that nobody repeats at once
+        self.mead_talk = {}  # key -> (ticket, rows): the words stay while the panel is open
+        self.mead_head = [None, None]  # [what sits on the head, until when]
+        self.mead_gust = -99
+
+    def folk_of(self, key):
+        hour = self.life.hour(self.now)
+        goal, doing = plan(key, hour)
+        if key not in self.mead_folk:
+            self.mead_folk[key] = dict(pos=center(*self.folk_cell(goal)), goal=goal, path=[], face=0,
+                                       doing=doing, moving=False)
+        return self.mead_folk[key]
+
+    def folk_cell(self, goal):
+        """The planned cell, or the nearest one people can stand on."""
+        from activities.life import rest_spot
+        return rest_spot(MEADOW, *goal)
+
+    def folk_held(self, key):
+        """Someone talks to this person or is on the way to them."""
+        return any(p and p[0] == key for p in self.panel) or any(
+            w and w[1] == ('spot', key) for w in self.walk_to)
+
+    def tick_folk(self, dt):
+        from activities.life import stroll_route
+        hour = self.life.hour(self.now)
+        seen = any(p['region'] == MEADOW and not self.offline[i] for i, p in enumerate(self.players))
+        for key in DAYS:
+            goal, doing = plan(key, hour)
+            who = self.folk_of(key)
+            who['moving'] = False
+            if goal != who['goal']:
+                who['goal'], who['path'] = goal, None
+            if who['path'] is None:
+                x, y = self.folk_cell(goal)
+                # With nobody on the map they are simply there.
+                who['path'] = stroll_route(who['pos'], x, y, MEADOW) if seen else []
+                if not who['path']:
+                    who['pos'] = center(x, y)
+            if not who['path']:
+                who['doing'] = doing
+                continue
+            who['doing'] = 'walk'
+            if self.folk_held(key):
+                continue
+            left = SPEED*dt
+            while who['path'] and left > 0:
+                u, v = who['path'][-1]
+                x, y = who['pos']
+                far = dist((x, y), (u, v))
+                if far:
+                    who['face'], who['moving'] = round(atan2(x-u, v-y)*4/pi) % 8, True
+                if far <= left:
+                    who['pos'] = who['path'].pop()
+                    left -= far
+                else:
+                    who['pos'] = [x+(u-x)*left/far, y+(v-y)*left/far]
+                    left = 0
+
+    def folk_visible(self, key):
+        away = self.folk_of(MAILI)['doing'] == 'home'
+        return key != MAILI or not away if key != MAILI_BED else away
+
+    def folk_point(self, point):
+        key = point['id']
+        look, outfit = LOOKS[key]
+        point.update(trainer=look, outfit=outfit, mead=key)
+        if key == MAILI_BED:
+            return dict(point, doing='bed')
+        who = self.folk_of(key)
+        x, y = cell(who['pos'])
+        point.update(x=x, y=y, px=round(who['pos'][0], 1), py=round(who['pos'][1], 1), face=who['face'],
+                     moving=who['moving'], doing=who['doing'])
+        return point
+
+    def folk_rows(self, i, key):
+        """What this person says now. The words are chosen once for each time someone comes."""
+        if key == MAILI_BED:
+            n = self.folk_next(i, key)
+            return ((NAMES[key], BED[n % len(BED)]),)
+        met = 'mead_met:'+key
+        if met not in self.flags:
+            self.flags[met] = '1'
+            self.want_save = True
+            return MEET[key]
+        now = 'asleep' if 'road' not in self.flags else self.road_way()
+        told = f'mead_news:{key}:{now}'
+        if self.tide_story['active'] and told not in self.flags and 'meadow_met' in self.flags:
+            self.flags[told] = '1'
+            self.want_save = True
+            return ((NAMES[key], NEWS[key][now]),)
+        words = LINES[key]
+        if self.sky in ('小雨', '阵雨', '雷雨') and self.folk_next(i, key+':rain') % 2 == 0:
+            return ((NAMES[key], words['gone'] if self.sky == '雷雨' and words['gone'] else words['rain']),)
+        doing = self.folk_of(key)['doing']
+        lines = words.get(doing) or next(iter(words.values()))
+        line = lines[self.folk_next(i, key) % len(lines)]
+        # What comes from under A-Duo's hat is told, not said.
+        return (('旁白' if key == DUO and doing == 'nap' else NAMES[key], line),)
+
+    def folk_next(self, i, key):
+        n = self.mead_turn.get((i, key), 0)
+        self.mead_turn[i, key] = n+1
+        return n
+
+    def folk_panel(self, i, key, ticket):
+        if self.mead_talk.get(key, (None,))[0] != ticket:
+            self.mead_talk[key] = (ticket, self.folk_rows(i, key))
+        buttons = []
+        if key in GIFTS and self.folk_of(key)['doing'] not in ('nap', 'walk'):
+            buttons = [['together', GIFTS[key][1]], ['bye', '不打扰了']]
+        return self.story_panel(dict(ticket=ticket, id=key, title=NAMES[key], buttons=buttons, form='', level=0,
+                                     text=self.tide_lines(self.mead_talk[key][1])))
+
+    def folk_resolve(self, i, key, cmd):
+        if cmd != 'together' or key not in GIFTS:
+            return
+        kind = GIFTS[key][0]
+        seats = [0, 1] if self.solo else self.witnesses(i)
+        flag = 'mead_did:'+kind
+        if flag not in self.flags:
+            self.flags[flag] = '1'
+            self.want_save = True
+        self.mead_effect(kind, i, key)
+        if kind == 'wind':
+            self.mead_gust = self.now
+            self.mead_say(key, '来了。')
+        elif kind == 'straw':
+            self.mead_wear(seats, 'straw', STRAW_TIME)
+            self.mead_say(key, '接住。……接住了一半。')
+        else:
+            self.mead_wear(seats, 'bird', BIRD_TIME)
+            self.mead_say(key, '哈哈！队长看上你的头发了！')
+
+    def mead_wear(self, seats, what, seconds):
+        for seat in seats:
+            if not (self.mead_head[seat] and self.mead_head[seat][0] == 'moustache'):
+                self.mead_head[seat] = [what, self.now+seconds]
+
+
+CARDS = {
+    PU: dict(name='蒲爷爷', look=LOOKS[PU], zone=MEADOW, line='你挡着东南风了。', moments=[
+        ('mead_met:'+PU, '在风向袋底下看风。他说每一阵风脾气都不一样。'),
+        ('mead_did:wind', '教我们舔湿手指试风向。风真的来了。'),
+        ('mead_news:%s:flute' % PU, '把刻着「蒲」字的竹笛送给了我们。'),
+    ]),
+    DUO: dict(name='阿垛', look=LOOKS[DUO], zone=MEADOW, line='踩着了。', moments=[
+        ('mead_met:'+DUO, '一个人割一整片麦子，一句话最多四个字。'),
+        ('mead_did:straw', '扔过来一捆麦子，我们接住了一半。'),
+    ]),
+    MAILI: dict(name='麦粒', look=LOOKS[MAILI], zone=MEADOW, line='它们说吃完就走。', moments=[
+        ('mead_met:'+MAILI, '麦子的弟弟，负责赶鸟，把鸟全喂胖了。'),
+        ('mead_did:bird', '教我们吹口哨。最胖的队长落在了头顶上。'),
+    ]),
+}

@@ -120,8 +120,8 @@ msgid "磨盘"
 msgstr "Millstone"
 
 #: server/world/furniture.py
-msgid "麦粒从中间落下，面粉从边上流出来。"
-msgstr "Grain drops in at the middle, and flour comes out at the edge."
+msgid "谷子从中间掉进去，面粉从边上跑出来。"
+msgstr "Grain goes in at the middle, flour comes out at the sides."
 
 #: server/world/furniture.py
 msgid "谷仓"

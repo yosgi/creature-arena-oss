@@ -121,6 +121,10 @@ msgid "喂它"
 msgstr "Feed it"
 
 #: server/stories/chapter2.py
+msgid "蜂蜜面包 ×1"
+msgstr "Honey Bread ×1"
+
+#: server/stories/chapter2.py
 msgid "早晨跟上来的栗子"
 msgstr "Chestnut, who followed you this morning"
 

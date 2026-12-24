@@ -1,0 +1,128 @@
+"""Places, times and words of the windmill meadow (stories/meadow.py, stories/meadow_folk.py)."""
+from world.regions import Z
+
+MEADOW, RANCH, MILL = Z('windmill_meadow'), Z('ranch'), Z('room.windmill')
+
+# ---- Snorlax ----
+# Its head, where one talks to it. The picture is five cells wide and fills the lane.
+ROAD = (54, 24)
+BODY = [(x, y) for x in range(54, 59) for y in (23, 24)]
+MIDDLE = (56, 24)
+SIDE = (54, 23)  # where one pushes
+ENTRANCE = 53  # column in front of its head
+# Where it sleeps afterwards, by the way it was woken. Saves without a way use 'fight'.
+NAPS = {'fight': (51, 28), 'bread': (28, 19), 'flute': (54, 13), 'lullaby': (9, 30)}
+WALK_SPEED = 58  # pixels a second
+
+# Ways with something to do first: how many presses, and what each of the two does.
+HANDS = 4
+HAND_VERBS = {'bread': ('递近一点', '扇扇香味'), 'flute': ('吹一声', '拍手打拍子')}
+HAND_AT = {'bread': (53, 24), 'flute': (52, 24)}
+HAND_GAP = .45  # seconds between two presses of one trainer
+HAND_WAIT = 5  # after this long without a press it goes on by itself
+# Seconds from the last press until it gets up and leaves.
+SHOW = {'bread': 9.2, 'flute': 9.4, 'fight': 7.6, 'lullaby': 7.0}
+
+# ---- Pushing ----
+SHOVE = 1.5
+SLIDE = .7
+REACT = 2.6
+ALONE_RESULTS = ('pat', 'boing', 'giggle')
+BOTH_RESULTS = ('roll', 'boing', 'pat', 'giggle')
+
+# ---- Its belly, once it sleeps somewhere else ----
+HOP = 3.0
+
+# ---- Flour ----
+CART = (51, 21)
+CART_CELLS = [(50, 21), (51, 21), (52, 21)]
+CART_WAY = [(51, 21), (51, 23), (59, 24)]
+CART_SPEED = 38
+PACE = ((49, 24), (52, 24))
+WAITS_AT = 5  # number of Xiaosui among the residents
+
+# What stays on a head: how long, in seconds. A moustache stays until the next morning.
+BIRD_TIME, STRAW_TIME = 45, 60
+
+SLEEPING = (('旁白', '一只卡比兽，把整条路都睡满了。'),)
+XIAOSUI = ('你们也过不去？那只卡比兽，平时睡草原上，这两天非要睡路中间！我推了，推不动。',
+           '牧场还等着我的面粉呢，再晚就吃不上面包了。帮帮忙帮帮忙！')
+THINK = (('A', '这么大一只宝可梦？正好检验一下我们最近的训练成果！'),
+         ('B', '可它又没有攻击我们。能不能想办法叫醒它？'))
+NOTE = (('旁白', '路边停着一车面粉，上面压着张纸条，「别偷吃。说的就是你，卡比兽。小穗」。'),)
+AGAIN = (
+    (('旁白', '呼——噜——。地上的小石子跟着跳了一下。'),),
+    (('B', '它嘴角有面包渣。'), ('A', '睡着了还在嚼？')),
+    (('A', '喂！起床啦！'), ('旁白', '呼——噜——。'), ('B', '它好像睡得更香了。')),
+)
+# With the flute in the bag, or bread.
+HINTS = {'flute': ('A', '要不……吹给它听听？'), 'bread': ('B', '你包里的面包，它的鼻子已经闻见了。')}
+LOST = (
+    (('旁白', '卡比兽翻了个身。就翻了一个身。'), ('A', '……它刚才是不是根本没醒？'), ('B', '还说梦话了。它说「再来一碗」。')),
+    (('A', '又是翻身！'), ('B', '这回是往左翻的。'), ('A', '……有进步。')),
+    (('B', '要不换个办法吧。它好像很喜欢吃。'), ('A', '那我也很喜欢吃啊，也没人让我睡马路。')),
+)
+FLUTE = (('旁白', '一支竹笛，吹口磨得发亮，尾巴上刻着一个「蒲」字。'),)
+# Bubbles over the heads after picking it up: seconds, who, words. The toots sound in between.
+FLUTE_TRY = ((.2, 'A', '我试试。噗——'), (2.4, 'B', '……你吹的是笛子吗？'), (4.8, 'A', '再来！噗、噗呜——'),
+             (7.4, 'B', '呼噜声停了一下。它听见了！'))
+TOOTS = (.9, 5.4)
+
+# Said once the road is free (panel meadow_result).
+RESULT = {
+    'fight': (('A', '让开了！小穗的面粉能过去了。'), ('B', '等一下，你听。它肚子在叫。'), ('A', '……下次路过，给它带点吃的吧。')),
+    'bread': (('B', '原来不是赖床，是饿得没力气了。'), ('A', '这么大个，一份面包也就塞个牙缝吧？'),
+              ('B', '你看，它闻着磨坊的味道，自己走了。')),
+    'flute': (('B', '它自己让开了！还是踩着拍子走的。'), ('A', '早知道吹一声就行，我刚才推它推了半天。')),
+    'lullaby': (('小穗', '谁画的！……画得还挺像。'), ('A', '噗。你别动，你也有。'), ('B', '你也有。')),
+}
+# What Xiaosui calls out while she gets the cart through.
+OFF = {'fight': '借过借过！面粉来啦！', 'bread': '原来它跟我一样，没吃早饭！', 'flute': '走咯！走咯！哒、哒、哒！',
+       'lullaby': '别看我的脸！看路！'}
+
+# ---- Xiaosui ----
+WAITING = (
+    ('我数过了，它一个呼噜，我能跑三个来回。',),
+    ('我跟它讲道理了。它放了个屁。',),
+    ('牧场的团嫂说，再没有面粉，今天就吃奶酪配奶酪。',),
+)
+WAITING_NIGHT = '面粉还在路口！我躺下也睡不着，一闭眼全是呼噜声。'
+WAITING_RAIN = '面粉盖好了，我没盖。没事，我不怕湿，它怕！'
+WAITING_FLUTE = '蒲爷爷的笛子？他一吹那个，连毽子草都停下来听！'
+ARRIVED = (
+    ('到了到了！团嫂说，再晚半个钟头，她就要拿奶酪和面了。', '袋子漏了个口，白了一路。……回去顺着走，倒是丢不了。'),
+    ('卸完这袋还有三袋！', '小豆非要帮忙。现在分不清哪个是小豆，哪个是面粉。'),
+)
+AFTER = {
+    'fight': ('它还睡路边？没事，路边不收钱！', '早上我看见它在做操，举了一下手，又躺下了。'),
+    'bread': ('它搬来跟我做邻居了！每炉的头一个归它，我都习惯了。', '有它在也好，面粉车陷进泥里，它拿一根手指就推出来了。'),
+    'flute': ('路上不堵了，傍晚还有歌听。它打呼噜都是那个调！', '蒲爷爷说它跑调。蒲爷爷自己才跑调！'),
+    'lullaby': ('我洗了三遍脸！三遍！', '它睡到花田里去了，肚皮上还开着花。'),
+}
+AFTER_NIGHT = '嘘。磨盘还在转，明早镇上等着这袋面粉呢。'
+AFTER_RAIN = '下雨天磨出来的面软！麦子说的，她是我最挑剔的主顾。'
+PINES = '对了对了，磨坊正南有棵树，老往外冒冷风！穿过去就是雾松林。'
+
+# ---- Snorlax afterwards ----
+NAPPING = {
+    'fight': (('旁白', '卡比兽在路边睡着。肚皮上落了一只胖胖的麻雀，跟着一上一下。'),),
+    'bread': (('旁白', '卡比兽睡在磨坊旁边。胸口放着一只空盘子，舔得比洗过的还干净。'),),
+    'flute': (('旁白', '卡比兽睡在自己的窝里。呼——噜——呼噜，是那支曲子的调子。'),),
+    'lullaby': (('旁白', '卡比兽睡在花田里。花从它的手指缝里钻出来，它一朵也没压坏。'),),
+}
+UP_LINES = {
+    'fight': (('旁白', '卡比兽在做早操。举手，放下。一次。今天的操做完了。'),),
+    'bread': (('旁白', '卡比兽坐得端端正正，望着磨坊的门。快到中午了。'),),
+    'flute': (('旁白', '太阳快下山了。卡比兽坐在窝里，左边晃一下，右边晃一下。'),),
+}
+# Hours when it is awake: morning exercise, lunch, evening song.
+AWAKE = {'fight': (6, 9), 'bread': (11, 14), 'flute': (17, 20)}
+SNACK = (('旁白', '卡比兽眼睛都没睁，一口吞了。过了一会儿，它伸出一根指头，在你手心里点了点。'),
+         ('B', '这是……盖章？'), ('A', '说好给你带吃的，就给你带。'))
+MUMBLES = ('……再来一碗……', '……那个也是我的……', '……左边一点……', '……呼……好吃……')
+
+# ---- Pushing, as Xiaosui sees it ----
+CHEERS = {'roll': '动了动了！……它怎么又翻回来了！', 'boing': '小心弹着——哎呀！', 'pat': '它拍你头呢！', 'giggle': '你挠着它痒痒了！'}
+
+# The first bundle of news about the cart in the journal.
+JOURNAL = dict(cart='小穗的面粉车过去了，一路漏到了牧场。', push='我们一起推了卡比兽。它翻过去，又翻了回来。')

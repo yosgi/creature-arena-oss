@@ -1,0 +1,240 @@
+"""Windmill Meadow: pushing Snorlax, the ways to wake it, where it goes, the flour and the people."""
+import unittest
+from math import dist
+
+from reading import read_all
+from rooms.session import Adventure
+from stories.meadow_data import BODY, CART_CELLS, HANDS, MEADOW, NAPS, RANCH, SHOW
+from stories.meadow_flour import FLOUR, beside_gate
+from stories.meadow_folk import DAYS, DUO, LINES, MAILI, MAILI_BED, PU
+from world.places import SPOTS
+from world.regions import cell, center, clear, route
+
+
+def game(solo=False):
+    g = Adventure()
+    g.players[0]['name'], g.players[1]['name'] = '甲', '乙'
+    g.solo = solo
+    g.open_picker()
+    for i in range(1 if solo else 2):
+        g.choose(i, [i])
+    f = g.field
+    f.panel = [None, None]
+    clock(f, 9)
+    for i in range(2):
+        f.players[i].update(region=MEADOW, pos=center(52, 23+i))
+    f.grace = [f.now+1e6]*2  # no wild partner interferes
+    f.tick(.05)
+    return f
+
+
+def clock(f, hour):
+    f.life.offset += (hour-f.life.hour(f.now)) % 24*20
+
+
+def run(f, seconds, until=None):
+    for _ in range(int(seconds/.1)):
+        f.tick(.1)
+        if until and until():
+            return True
+    return False
+
+
+def ids(f, i):
+    return {s['id'] for s in f.road_actions(i, f.players[i]['region'])}
+
+
+def wake(f, way):
+    """Everything from the choice to Snorlax's new place, as two people would play it."""
+    f.panel = [None, None]
+    if way == 'fight':
+        f.begin_trial(0, 'road', False)
+        f.finish_trial(f.fights[0], 'A')
+        for i in range(2):
+            if f.results[i]:
+                f.act(i, 'ok', None)
+        return
+    f.flags['flute'] = '1'
+    f.life.bags[0]['bread'] = 1
+    f.road_solve(0, 'road', 'snack' if way == 'bread' else 'help')
+
+
+class Road(unittest.TestCase):
+    def test_every_way_ends_with_snorlax_somewhere_else_and_flour_at_the_ranch(self):
+        for solo in (False, True):
+            for way in ('fight', 'bread', 'flute'):
+                with self.subTest(way=way, solo=solo):
+                    f = game(solo)
+                    wake(f, way)
+                    self.assertEqual(way, f.road_way())
+                    self.assertFalse(f.road_ready())
+                    self.assertTrue(set(BODY) <= set(f.walls(0, MEADOW)))
+                    self.assertTrue(run(f, 60, f.road_ready))
+                    self.assertIsNotNone(f.panel[0])
+                    self.assertFalse(set(BODY) & set(f.walls(0, MEADOW)))
+                    read_all(f)
+                    f.panel = [None, None]
+                    self.assertTrue(run(f, 60, lambda: f.mead_walk is None))
+                    spot = next(s for s in f.locations(MEADOW) if s['id'] == 'road')
+                    x, y = NAPS[way]
+                    self.assertEqual((x-1, y), (spot['x'], spot['y']))
+                    self.assertTrue(run(f, 60, lambda: FLOUR in f.flags))
+                    run(f, .5)
+                    self.assertEqual(RANCH, f.life.residents[5].z)
+                    self.assertIn('mead_cart', {s['id'] for s in f.locations(RANCH)})
+
+    def test_both_do_their_part_and_a_pause_does_not_stop_the_scene(self):
+        f = game()
+        wake(f, 'flute')
+        verbs = [next(s['verb'] for s in f.road_actions(i, MEADOW) if s['id'] == 'mead_hand') for i in (0, 1)]
+        self.assertNotEqual(*verbs)
+        self.assertEqual(1, f.road_move['n'])
+        run(f, 1)
+        f.act(1, 'site', 'mead_hand')
+        self.assertEqual(2, f.road_move['n'])
+        f.act(1, 'site', 'mead_hand')  # too fast
+        self.assertEqual(2, f.road_move['n'])
+        self.assertTrue(run(f, 40, lambda: f.road_move['phase'] == 'show'))
+        self.assertGreaterEqual(f.road_move['n'], HANDS)
+        self.assertTrue(f.held(0) and f.held(1))
+        run(f, SHOW['flute']+.3)
+        self.assertFalse(f.held(0) or f.held(1))
+
+    def test_leaving_during_the_scene_opens_the_road(self):
+        f = game()
+        wake(f, 'bread')
+        for p in f.players:
+            p.update(region=0, pos=center(30, 30))
+        run(f, 2)
+        self.assertTrue(f.road_ready())
+        self.assertIn(FLOUR, f.flags)
+
+    def test_a_save_in_the_middle_of_the_scene_has_an_open_road(self):
+        f = game()
+        wake(f, 'flute')
+        f.init_road()
+        self.assertTrue(f.road_ready())
+        self.assertEqual('flute', f.road_way())
+
+    def test_old_saves_without_a_way(self):
+        f = game()
+        f.flags['road'] = '1'
+        self.assertEqual('fight', f.road_way())
+        f.players[0]['pos'] = center(*NAPS['fight'])
+        f.load_meadow()
+        self.assertTrue(clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)))
+
+    def test_nobody_is_shut_in_by_snorlax_or_the_cart(self):
+        f = game()
+        for flags in ({}, *({'road': '1', 'road_method': way} for way in NAPS)):
+            f.flags.update(flags)
+            walls = f.road_walls(MEADOW)
+            for goal in ((5, 24), (32, 6), (32, 40), (47, 33)):
+                self.assertTrue(route(center(52, 24), center(*goal), MEADOW, travel=True, blocked=walls), (flags, goal))
+            way = route(center(52, 24), center(59, 24), MEADOW, travel=True, blocked=walls)
+            self.assertEqual('road' in f.flags, bool(way))
+
+    def test_lost_battle_changes_nothing_but_the_words(self):
+        f = game(True)
+        said = set()
+        for _ in range(3):
+            f.panel, f.words = [None, None], [[], []]
+            f.begin_trial(0, 'road', False)
+            f.finish_trial(f.fights[0], 'B')
+            f.close_result(0)
+            self.assertNotIn('road', f.flags)
+            said.add(str(f.words[0] or f.actions(0)))
+        self.assertGreater(len(said), 1)
+
+
+class Push(unittest.TestCase):
+    def test_pushing_never_works_and_is_different_each_time(self):
+        f = game()
+        seen = []
+        for _ in range(3):
+            f.players[0].update(pos=center(53, 23))
+            self.assertIn('mead_push', ids(f, 0))
+            f.act(0, 'site', 'mead_push')
+            self.assertTrue(f.held(0))
+            run(f, 2)
+            seen.append(f.mead_react['kind'])
+            run(f, 3)
+            self.assertFalse(f.held(0))
+        self.assertEqual(3, len(set(seen)))
+        self.assertNotIn('road', f.flags)
+
+    def test_together_it_rolls_over_and_back(self):
+        for solo in (False, True):
+            f = game(solo)
+            for i in range(1 if solo else 2):
+                f.players[i].update(pos=center(53, 23+i))
+                f.act(i, 'site', 'mead_push')
+            run(f, 2.2)
+            self.assertEqual('roll', f.mead_react['kind'])
+            self.assertIn('mead_pushed', f.flags)
+            run(f, 3)
+            for p in f.players:
+                self.assertTrue(clear(p['pos'], MEADOW, f.walls(0, MEADOW)))
+
+    def test_belly_as_a_trampoline(self):
+        f = game()
+        f.flags.update(road='1', road_method='bread', mead_flour='0')
+        x, y = NAPS['bread']
+        f.players[0].update(pos=center(x+1, y+1))
+        self.assertIn('mead_belly', ids(f, 0))
+        f.act(0, 'site', 'mead_belly')
+        self.assertTrue(f.held(0))
+        run(f, 4)
+        self.assertFalse(f.held(0))
+        self.assertTrue(clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)))
+
+
+class Folk(unittest.TestCase):
+    def test_everybody_reaches_every_post_of_the_day(self):
+        for key, day in DAYS.items():
+            for _, post, _ in day:
+                self.assertTrue(clear(center(*post), MEADOW), (key, post))
+        f = game()
+        for hour in range(24):
+            f.now += 20
+            run(f, 12)
+            for key in DAYS:
+                self.assertTrue(clear(f.folk_of(key)['pos'], MEADOW), (key, f.life.hour(f.now)))
+
+    def test_talks_differ_by_what_they_do_and_end_with_something_to_do(self):
+        f = game()
+        spot = next(s for s in f.locations(MEADOW) if s['id'] == PU)
+        f.players[0].update(pos=center(spot['x'], spot['y']+1))
+        f.act(0, 'site', PU)
+        f.tick(.05)
+        first = f.actions(0)
+        self.assertIn('东南风', str(first['text']))
+        self.assertEqual(['together', 'bye'], [k for k, _ in first['buttons']])
+        read_all(f)
+        f.act(0, 'resolve', [f.panel[0][1], 'together'])
+        self.assertIn('mead_did:wind', f.flags)
+
+    def test_the_boy_sleeps_in_the_mill(self):
+        f = game()
+        for hour, home in ((10, False), (21.2, True), (2, True)):
+            clock(f, hour)
+            run(f, 25)
+            self.assertEqual(home, f.folk_visible(MAILI_BED), hour)
+            self.assertEqual(not home, f.folk_visible(MAILI), hour)
+
+    def test_no_two_people_share_a_line(self):
+        lines = [line for who in (PU, DUO, MAILI) for v in LINES[who].values()
+                 for line in ([v] if isinstance(v, str) else v) if line]
+        self.assertEqual(len(lines), len(set(lines)))
+
+    def test_cart_stands_free_of_doors(self):
+        x, y = beside_gate()
+        self.assertTrue(all(clear(center(x+d, y), RANCH) for d in (-1, 0, 1)))
+        self.assertTrue(clear(center(x+1, y+1), RANCH))
+        self.assertTrue(all(clear(center(*q), MEADOW) for q in CART_CELLS))
+        self.assertLess(dist((x, y), (SPOTS['mead_cart']['x'], SPOTS['mead_cart']['y'])), 2)
+        self.assertEqual((x, y), cell(center(x, y)))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -8,7 +8,7 @@ from rooms import saves
 from rooms.room import Room
 from rooms.session import Adventure
 from world.places import SPOTS
-from world.regions import GATES, OUTDOORS, ROOMS, TOWN, Z, center, clear
+from world.regions import GATES, OUTDOORS, ROOMS, TOWN, Z, center, clear, route
 
 
 class TideStoryTest(unittest.TestCase):
@@ -467,9 +467,10 @@ class TideStoryTest(unittest.TestCase):
         meadow, ranch = Z('windmill_meadow'), Z('ranch')
         gate = next(g for g in GATES[meadow] if g['to'] == ranch)
         road = SPOTS['road']
-        self.assertEqual((road['x'], road['y']), (gate['x'], gate['y']))
-        f.players[0].update(region=meadow, pos=center(gate['x']-1, gate['y']))
-        self.assertFalse(clear(center(gate['x'], gate['y']), meadow, f.walls(0, meadow)))
+        f.players[0].update(region=meadow, pos=center(road['x']-1, road['y']))
+        # No way to the exit, neither through Snorlax nor around it.
+        self.assertFalse(route(center(road['x']-1, road['y']), center(gate['x'], gate['y']), meadow,
+                               travel=True, blocked=f.walls(0, meadow)))
         f.cross(0, gate)
         self.assertEqual(f.players[0]['region'], meadow)
         f.act(0, 'interact', GATES[meadow].index(gate))
@@ -480,23 +481,25 @@ class TideStoryTest(unittest.TestCase):
         self.look(0, 'road')
         self.resolve(0, 'help')
         self.assertEqual(f.flags['road_method'], 'flute')
-        from stories.meadow import ROAD_AWAKE, ROAD_WALK_TIME
+        from stories.meadow_data import NAPS
         self.assertFalse(f.open_track('road'))
-        self.assertFalse(clear(center(gate['x'], gate['y']), meadow, f.walls(1, meadow)))
-        # Both seats see the same intermediate walk coordinates and hidden exit.
-        f.now += ROAD_WALK_TIME/2
-        f.tick_road_move()
-        point = next(s for s in f.locations(meadow) if s['id'] == 'road')
-        self.assertTrue(point['roadWalking'])
-        self.assertAlmostEqual((road['x']+ROAD_AWAKE[0])/2, point['x'])
-        self.assertAlmostEqual((road['y']+ROAD_AWAKE[1])/2, point['y'])
-        self.assertFalse(f.open_track('road'))
-        f.now += ROAD_WALK_TIME/2+.01
-        f.tick_road_move()
-        point = next(s for s in f.locations(meadow) if s['id'] == 'road')
-        self.assertEqual(ROAD_AWAKE, (point['x'], point['y']))
-        self.assertNotIn('roadMoving', point)
+        # The two do their part, or it goes on by itself; the lane stays closed until it has left.
+        walking = False
+        for _ in range(900):
+            f.tick(.1)
+            point = next(s for s in f.locations(meadow) if s['id'] == 'road')
+            if f.road_ready():
+                break
+            self.assertTrue(point['roadMoving'])
+            self.assertFalse(clear(center(road['x']+2, road['y']), meadow, f.walls(1, meadow)))
+            self.assertFalse(f.open_track('road'))
+            walking = walking or bool(f.mead_walk)
+        self.assertTrue(walking)
         self.assertTrue(clear(center(gate['x'], gate['y']), meadow, f.walls(1, meadow)))
+        f.mead_walk = None
+        point = next(s for s in f.locations(meadow) if s['id'] == 'road')
+        self.assertEqual((NAPS['flute'][0]-1, NAPS['flute'][1]), (point['x'], point['y']))
+        self.assertNotIn('roadMoving', point)
         self.assertTrue(f.open_track('road'))
         self.assertEqual(f.actions(0)['id'], 'meadow_result')
         self.resolve(0, 'continue')
@@ -528,9 +531,10 @@ class TideStoryTest(unittest.TestCase):
         self.assertFalse(f.open_track('road'))
         f.close_result(0)
         self.assertIsNone(f.panel[0])
-        from stories.meadow import ROAD_WALK_TIME
-        f.now += ROAD_WALK_TIME+.01
-        f.tick_road_move()
+        for _ in range(300):
+            f.tick(.1)
+            if f.road_ready():
+                break
         self.assertEqual(f.actions(0)['id'], 'meadow_result')
         self.assertTrue(f.open_track('road'))
 

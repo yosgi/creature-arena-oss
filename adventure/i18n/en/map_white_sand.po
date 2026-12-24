@@ -24,10 +24,6 @@ msgid "瞭望椅"
 msgstr "Lookout chair"
 
 #: server/world/maps/white_sand.py
-msgid "听一听"
-msgstr "Listen"
-
-#: server/world/maps/white_sand.py
 msgid "大贝壳"
 msgstr "Big seashell"
 

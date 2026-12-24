@@ -899,10 +899,6 @@ msgstr "Go down"
 msgid "前面还在修路"
 msgstr "Road works ahead"
 
-#: web/field/nearby.js web/mounts.js
-msgid "看看"
-msgstr "Look"
-
 #: web/field/nearby.js
 msgid "亮光"
 msgstr "Glimmer"

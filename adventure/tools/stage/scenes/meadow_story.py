@@ -1,0 +1,131 @@
+"""The story of the windmill meadow at every step: Snorlax in the lane, the ways to wake it, the
+flour cart, and the people of the meadow at different hours."""
+from stories.meadow_data import MEADOW, NAPS, RANCH
+from stories.meadow_flour import FLOUR
+from world.regions import center
+
+
+def ready(s, x=51, y=23, hour=9, sky=None):
+    """Before Snorlax was seen for the first time."""
+    s.new(s.solo)
+    s.station(0)
+    f = s.f
+    f.flags.pop('road')
+    f.flags.pop('ranch_fraud', None)
+    f.grace = [f.now+1e6]*2
+    s.at('windmill_meadow', x, y)
+    s.clock(hour)
+    if sky:
+        f.sky = sky
+    s.quiet()
+    return f
+
+
+def met(s, **where):
+    f = ready(s, **where)
+    f.flags.update(meadow_met='1', meadow_mill='1')
+    return f
+
+
+def stands(f, x=53):
+    for i in (0, 1):
+        f.players[i].update(pos=center(x, 23+i), face=6)
+
+
+def push(kind, both=True):
+    def play(s):
+        f = met(s)
+        stands(f)
+        f.mead_pushes = [('pat', 'boing', 'giggle').index(kind) if not both else 0,
+                         ('roll', 'boing', 'pat', 'giggle').index(kind) if both else 0]
+        for i in (0, 1) if both else (0,):
+            f.road_push(i)
+    return play
+
+
+def way(method, phase='hands', after=0.):
+    """Snorlax being woken: from the first press, or `after` seconds into what follows."""
+    def play(s):
+        f = met(s)
+        stands(f, 52)
+        if method == 'fight':
+            f.begin_trial(0, 'road', not s.solo)
+            s.win('A')
+            if phase == 'result':
+                return
+            s.quiet()
+            f.start_road_move('fight', (0, 1), 'wait')
+        else:
+            f.flags['flute'] = '1'
+            f.life.bags[0]['bread'] = 3
+            f.road_solve(0, 'road', 'snack' if method == 'bread' else 'help')
+        if phase == 'show':
+            f.road_show()
+            f.road_move['at'] -= after
+    return play
+
+
+def later(method, hour=10, sky=None, dx=1):
+    def play(s):
+        f = met(s, hour=hour, sky=sky)
+        x, y = NAPS[method]
+        f.flags.update({'road': '1', 'road_method': method, FLOUR: '-1'})
+        s.at('windmill_meadow', x+dx, y+2)
+        s.quiet()
+    return play
+
+
+def folk(x, y, hour, sky=None, asleep=False):
+    def play(s):
+        f = met(s, x=x, y=y, hour=hour, sky=sky)
+        if not asleep:
+            f.flags.update({'road': '1', 'road_method': 'fight', FLOUR: '-1'})
+        s.quiet()
+    return play
+
+
+def ranch(s):
+    f = met(s)
+    f.flags.update({'road': '1', 'road_method': 'bread', FLOUR: str(f.life.day(f.now))})
+    s.at('ranch', 7, 24)
+    s.quiet()
+
+
+def found_flute(s):
+    f = met(s)
+    s.at('windmill_meadow', 33, 20)
+    f.road_solve(0, 'flute', 'help')
+
+
+def lost(s):
+    f = met(s)
+    stands(f)
+    f.begin_trial(0, 'road', False)
+    s.win('B')
+
+
+def mill(s, hour=10):
+    met(s, hour=hour)
+    s.at('room.windmill', 5, 6)
+    s.quiet()
+
+
+assert MEADOW != RANCH
+SCENES = {
+    'snorlax': ready, 'snorlax_met': met,
+    'snorlax_night': lambda s: met(s, hour=22), 'snorlax_rain': lambda s: met(s, sky='小雨'),
+    'snorlax_dusk': lambda s: met(s, hour=18.4),
+    'push_roll': push('roll'), 'push_boing': push('boing', False), 'push_pat': push('pat', False),
+    'push_giggle': push('giggle', False),
+    'wake_bread': way('bread'), 'wake_flute': way('flute'), 'wake_fight': way('fight', 'show'),
+    'wake_result': way('fight', 'result'), 'wake_lost': lost,
+    'show_bread': way('bread', 'show'), 'show_flute': way('flute', 'show'),
+    'after_fight': later('fight', 11), 'after_bread': later('bread'), 'after_flute': later('flute'),
+    'after_lullaby': later('lullaby'), 'up_fight': later('fight', 7), 'up_bread': later('bread', 12),
+    'up_flute': later('flute', 17.4), 'after_night': later('bread', 22),
+    'flour_ranch': ranch, 'found_flute': found_flute,
+    'mill_day': mill, 'mill_night': lambda s: mill(s, 22),
+    'pu_day': folk(12, 9, 9), 'pu_noon': folk(23, 21, 13), 'pu_evening': folk(32, 20, 18.6),
+    'duo_day': folk(50, 40, 9), 'duo_noon': folk(56, 37, 13), 'maili_day': folk(11, 19, 9),
+    'maili_noon': folk(21, 14, 12),
+}
