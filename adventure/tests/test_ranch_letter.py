@@ -293,6 +293,25 @@ class Letter(EggCase):
                 self.assertIn('还在小豆手里', f.notices[0][1])
                 self.assertEqual(op != 'walk', '走在最前面' in f.notices[0][1])
 
+    def test_whoever_stays_with_the_child_hears_that_it_did_not_go(self):
+        for how in ('leaves', 'offline'):
+            with self.subTest(how):
+                self.setUp()
+                f = self.f
+                self.give('pidgeot')
+                self.walk_up()
+                hold(f, 'bird')
+                self.calm(f, 1)
+                self.assertEqual((0, 0), (f.egg_scene['seat'], f.egg_scene['by']))
+                f.notices[1] = None
+                if how == 'leaves':
+                    f.players[0].update(region=SPOTS['bay']['z'], pos=[300, 300])
+                else:
+                    f.offline[0] = True
+                self.watch()
+                self.assertNotIn(LETTER, f.flags)
+                self.assertIn('还在小豆手里', f.notices[1][1])
+
     def test_an_offline_friend_does_not_keep_the_host_from_the_volunteer_battle(self):
         f = self.f
         f.books[1][0].update(form='charizard')

@@ -9,11 +9,14 @@ from math import dist
 
 from creatures.field_data import FORMS
 from field.dialogue import ALONE, JOINT
+from field.together import WITNESS
 from i18n import say
 from stories import ranch_lines
 from stories.egg_cast import CLOSE
 from stories.ranch_eggs import BIRD, BIRDS
 from stories.ranch_stage import perform
+from world.places import SPOTS
+from world.regions import center
 
 DAIRYMAID, KITE_KID, KITE = 'farm_dairy', 'farm_kid', 'farm_kite'
 # How the letter was sent ("way:morning"), and the answer.
@@ -36,6 +39,17 @@ def letter_open(f):
             and (LETTER not in f.flags or REPLY in f.flags and f.farm_letter()[0] != 'bird'))
 
 
+def letter_heard(f, words):
+    """The easter eggs tell the owner of the partner and whoever is near that trainer. The friend may
+    stay beside Xiaodou while the owner has left or gone offline, so everybody there is told."""
+    s = SPOTS[KITE_KID]
+    for seat in f.farm_seats():
+        p = f.players[seat]
+        if (p['region'] == s['z'] and dist(p['pos'], center(s['x'], s['y'])) <= WITNESS
+            and not (f.offline[seat] or f.fights[seat] or f.results[seat])):
+            f.notice(seat, words)
+
+
 def letter_turns_back(f, seat):
     """Asked once more when it is up: in the few seconds before, its trainer may have put every other
     partner into the box, or a thunderstorm may have come."""
@@ -48,8 +62,10 @@ def letter_turns_back(f, seat):
 
 
 def letter_broken_off(f, swapped):
-    return ('换了伙伴，信没送成，还在小豆手里。让会飞的伙伴走在最前面，再去找小豆吧。' if swapped else
-            '信没送成，还在小豆手里。想送的时候，再去找小豆吧。')
+    words = ('换了伙伴，信没送成，还在小豆手里。让会飞的伙伴走在最前面，再去找小豆吧。' if swapped else
+             '信没送成，还在小豆手里。想送的时候，再去找小豆吧。')
+    letter_heard(f, words)
+    return words
 
 
 def letter_sent(f, seats):
