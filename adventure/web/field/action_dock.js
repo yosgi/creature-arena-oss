@@ -51,7 +51,8 @@ export function layoutActions(s,me,x,y,dist,down,empty) {
     // spots rank with doors and items (12 px), so that a creature beside you comes before a story
     // item further away.
     interact:actions.interactCandidate(interactPick),
-    wild:target && {d:dist(target),front:facingTarget(s.players[me].face,target[2]-x,target[3]-y),reach:inReach(target),down,rate:target[7],reason:target[9],empty},
+    // No battle button for a trainer whom the lullaby put to sleep (stories/meadow_lullaby.py).
+    wild:target && typeof a.trip?.mead?.doze?.[me]!=='number' && {d:dist(target),front:facingTarget(s.players[me].face,target[2]-x,target[3]-y),reach:inReach(target),down,rate:target[7],reason:target[9],empty},
     peer:peer && {couch:document.documentElement.hasAttribute('data-couch'),solo:s.solo,trip:a.trip,me:s.players[me],peer,region,
       busy:a.busy,fishing,d:Math.hypot(peer.pos[0]-x,peer.pos[1]-y)},
     counter:a.counter && deskNear && interactPick?.kind==='inspect' ? 'near' : false,
