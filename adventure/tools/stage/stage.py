@@ -8,8 +8,8 @@
     python3 adventure/tools/stage/stage.py map tide_town    # one picture of the whole map
     python3 adventure/tools/stage/stage.py state | shots | log | close
 
-`do` only uses the keyboard and the mouse, like a player: walk, walk2 (second player), key, hold,
-release, type, click, wait, shot, film, text, size, reload, eval. In couch play the first player
+`do` only uses the keyboard, the mouse and a finger, like a player: walk, walk2 (second player), key, hold,
+release, type, click, press, wait, shot, film, text, size, reload, eval. In couch play the first player
 walks with WASD and confirms with f, the second with the arrows and k; alone, e confirms.
 `run` executes Python on the server with `s` (class Stage in server.py) and `f` (the Field).
 

@@ -86,6 +86,22 @@ async function step(words) {
   else if (cmd === 'click') {
     if (/^\d+$/.test(rest[0])) await page.mouse.click(Number(rest[0]), Number(rest[1]))
     else await page.locator(rest.join(' ')).first().click()
+  } else if (cmd === 'press') {
+    // press SECONDS SELECTOR: a finger (on a phone) or the mouse stays on it that long
+    const { x, y, width, height } = await page.locator(rest.slice(1).join(' ')).first().boundingBox()
+    const at = [x + width / 2, y + height / 2], ms = Number(rest[0]) * 1000
+    if (options.phone) {
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at[0], y: at[1] }] })
+      await sleep(ms)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await cdp.detach()
+    } else {
+      await page.mouse.move(...at)
+      await page.mouse.down()
+      await sleep(ms)
+      await page.mouse.up()
+    }
   } else if (cmd === 'wait') await sleep(Number(rest[0]) * 1000)
   else if (cmd === 'shot') await shot(rest[0])
   else if (cmd === 'film') {
