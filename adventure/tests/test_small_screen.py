@@ -1,9 +1,10 @@
 """The dialogue box, the text box and the split of a couch picture leave the trainers in sight
 (web/world/free_room.js, web/field/toast_place.js, web/world/camera.js), and the buttons of a phone
 stay small but wide enough for a finger (web/css/small_screen.css)."""
+import re
 import unittest
 
-from test_labels import node
+from test_labels import WEB, node
 
 
 class TalkCamera(unittest.TestCase):
@@ -60,6 +61,18 @@ class TextBox(unittest.TestCase):
           const top=T.bestTop([120,0,160,24],260,[...who,...T.hintsToCome(who)],50)
           out([hint[3]===mate[1],hit([120,top,280,top+24],hint)])""")
         self.assertEqual([True, False], got)
+
+
+class Phone(unittest.TestCase):
+    def test_folded_buttons_keep_their_names_and_a_fingers_width(self):
+        css = (WEB/'css/small_screen.css').read_text()
+        for name in ('#fieldMenu, #journalQuick', '.indoors #atlas'):
+            rule = re.search(re.escape(name)+r' \{([^}]*)\}', css)
+            self.assertIn('min-height:44px', rule.group(1))
+        page = (WEB/'field.js').read_text()
+        for name in ('fieldMenu', 'journalQuick', 'quickBall'):
+            self.assertRegex(page, r'<button id="%s"[^>]*?aria-label=' % name)
+        self.assertIn('css/small_screen.css', (WEB/'index.html').read_text())
 
 
 if __name__ == '__main__':

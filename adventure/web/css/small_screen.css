@@ -1,0 +1,43 @@
+/* A phone in the hand: over the field only a small map, two round keys and a line of numbers; in a
+   talk nothing but the box, which stays low. Buttons keep 44 px, a finger's width. */
+@media (max-width:450px), (max-height:500px) {
+  #fieldNav { grid-auto-flow:row; display:flex; flex-wrap:wrap; align-items:flex-start; gap:7px; max-width:calc(100*var(--vw) - 24px) }
+  #atlas { min-width:0; padding:3px; font-size:12px }
+  #atlas canvas { width:105px; height:63px }
+  #atlas span { left:5px; bottom:5px; padding:0 5px; font-size:11.5px; line-height:16px }
+  .indoors #atlas { min-height:44px; padding:0 10px }
+  .indoors #atlas span { padding:0; font-size:14px }
+  #fieldMenu, #journalQuick { min-width:44px; min-height:44px; padding:0 }
+  #fieldMenu svg, #journalQuick svg { width:20px; height:20px }
+  /* The words fold away; aria-label keeps them. */
+  :is(#fieldMenu,#journalQuick) .word, #fieldMoney > span, #quickBall .ballName { display:none }
+  #fieldWallet { display:flex; gap:0; min-height:44px; align-items:center }
+  #fieldMoney, #quickBall { min-height:32px; padding:3px 9px; font-size:13px }
+  #fieldMoney { border-right:0; border-radius:12px 0 0 12px }
+  #quickBall { gap:4px; border-left-color:#ffe5a540; border-radius:0 12px 12px 0 }
+  #quickBall::before { content:""; position:absolute; inset:-7px -6px -7px 0 }
+  html[data-couch="2"] body:not([data-half=left]) #fieldNav, html[data-couch] body[data-half=right] #fieldNav { flex-direction:row-reverse }
+  html[data-couch] body[data-half] #fieldNav { max-width:calc(50*var(--vw) - 24px) }
+  #ui:is(.story-talking,:has(dialog[open] .storyDialogue)) #fieldNav { opacity:0; visibility:hidden; transition:opacity .2s, visibility 0s .2s }
+}
+/* Lying on its side there is width to spare and no height: the key to go on stands beside the text. */
+@media (max-height:500px) {
+  #storyDialogue { bottom:max(8px,env(safe-area-inset-bottom)); width:min(calc(100% - 24px),680px); padding:8px 12px }
+  .storySpeaker { min-height:26px }
+  .storySpeaker canvas { width:34px; height:34px }
+  .storySpeaker strong { font-size:15px }
+  .storyText { margin:5px 0 7px; font-size:16px; line-height:1.5 }
+  #storyDialogue:has(#storyNext,.gold[data-resolve=dismiss]:first-child:nth-last-child(2)) { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:14px; align-items:end }
+  #storyDialogue:has(#storyNext,.gold[data-resolve=dismiss]:first-child:nth-last-child(2)) .storySpeaker { grid-column:1/-1 }
+  #storyDialogue:has(#storyNext,.gold[data-resolve=dismiss]:first-child:nth-last-child(2)) .storyText { margin:4px 0 2px; min-height:3em }
+  .storyDialogue:has(#storyNext:not([hidden])) { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:12px; align-items:end }
+  .storyDialogue:has(#storyNext:not([hidden])) header { grid-column:1/-1 }
+  #fieldSheet .storyDialogue:has(#storyNext:not([hidden])) .storyLine { margin:3px 0 }
+  .storyDialogue #storyNext, #storyDialogue .storyChoices button { min-height:44px }
+}
+@media (max-width:450px) {
+  #effectChips { top:calc(max(12px,env(safe-area-inset-top)) + 80px) }
+  .indoors #effectChips { top:calc(max(12px,env(safe-area-inset-top)) + 54px) }
+  /* A larger interface puts the numbers in a second row. */
+  html.sized #effectChips { top:calc(max(12px,env(safe-area-inset-top)) + 126px) }
+}
