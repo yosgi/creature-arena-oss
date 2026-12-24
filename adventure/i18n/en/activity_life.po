@@ -292,6 +292,10 @@ msgid "{mon}被拽上了岸！打倒它再投球。"
 msgstr "{mon} was pulled ashore! Beat it, then throw a ball."
 
 #: server/activities/life.py
+msgid "前面黑漆漆的，现在还过不去。以后再来看看吧。"
+msgstr "It's pitch dark ahead, and there's no way through yet. Come back another time."
+
+#: server/activities/life.py
 msgid "石缝里全是碎晶。等天黑再来看看吧。"
 msgstr "The crack is full of broken crystal. Come back when it's dark."
 

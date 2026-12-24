@@ -311,8 +311,8 @@ msgid "废网已经拖上岸，泉水重新流动了。"
 msgstr "The old net is on the shore, and the spring is flowing again."
 
 #: server/stories/lake.py
-msgid "黑衣人撤走了。湖边通往北边、南边和东边的路都开放了。"
-msgstr "The strangers in black have gone. The roads north, south and east of the lake are open."
+msgid "黑衣人撤走了，湖边安静了下来。"
+msgstr "The strangers in black have gone, and the lakeside grows quiet."
 
 #: server/stories/lake.py
 msgid "水君认可了你们。带着精灵球，就能邀请它同行。"

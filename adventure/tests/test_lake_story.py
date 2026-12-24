@@ -49,6 +49,7 @@ class Starfall(unittest.TestCase):
         f.players[0].update(region=ranch)
         from stories.ranch import FRAUD
         f.flags[FRAUD]='rescued'
+        f.seen[1]['wind']='胜利'
         f.cross(0,next(g for g in GATES[ranch] if g['to']==LAKE))
         self.assertEqual(FIRST,f.actions(0)['id'])
         for _ in range(2):
@@ -242,7 +243,7 @@ class Starfall(unittest.TestCase):
         optional, and the rain lasts until it joins.
         """
         f=self.f
-        north=Z('red_rock_valley')
+        woods=Z('fog_woods')
         for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
         f.flags.update({'ranch_fraud':'done',FIRST:'met'})
         f.tick(.05)
@@ -252,7 +253,7 @@ class Starfall(unittest.TestCase):
         f.tick(.05)
         self.assertEqual('小雨',f.sky)
         self.assertNotIn(f.goal(0)['id'],(SHORE,LEGEND))
-        self.assertIn(north,f.story_regions())
+        self.assertIn(woods,f.story_regions())
         # With nobody at the lake the normal weather returns, and it rains again on coming back.
         for p in f.players:p.update(region=Z('ranch'),pos=center(32,24))
         f.tick(.05)
@@ -268,7 +269,7 @@ class Starfall(unittest.TestCase):
         f.close_result(0)
         f.tick(.05)
         self.assertEqual('小雨',f.sky)
-        self.assertIn(north,f.story_regions())
+        self.assertIn(woods,f.story_regions())
         self.open(0,LEGEND)
         self.select(0,'befriend')
         f.tick(.05)
@@ -363,7 +364,8 @@ class Starfall(unittest.TestCase):
             if goal['z']==z:
                 key='village' if goal['id'] in VALLEY_STORY else 'bay' if goal['id']=='bay_aunt' else 'bridge' if goal['id'].startswith('north_') else next(k for k,steps in STEPS.items() if goal['id'] in (k,*steps))
                 order.append(key)
-                f.flags[key]='done'
+                f.flags[key]='散去幻境' if key=='village' else 'done'
+                if key=='bay':f.flags['bay_photo']='1'
                 if key=='school':f.flags['school_end']='stay'
                 continue
             gate=GATES[z][goal['via']]
@@ -383,23 +385,25 @@ class Starfall(unittest.TestCase):
         self.assertEqual(LEGEND,f.goal(0)['id'])
         self.assertNotIn(f.goal(1)['id'],(SHORE,LEGEND))
 
-    def test_rescuing_lapras_opens_the_roads_without_suicune(self):
+    def test_rescuing_lapras_opens_the_woods_without_suicune(self):
         """Suicune is a legend and never blocks the main story: driving the men in black away is
         enough, whether or not Lapras is invited or Suicune was seen.
         """
         f=self.f
         f.tide_story['active']=True
         f.flags.update({'ranch_fraud':'done',FIRST:'met'})
-        ways=[Z(k) for k in ('red_rock_valley','fog_woods','shipwreck_bay')]
+        woods=Z('fog_woods')
+        later=[Z(k) for k in ('red_rock_valley','shipwreck_bay')]
         for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
-        self.assertFalse(any(f.gate_open(LAKE,z) for z in ways))
+        self.assertFalse(any(f.gate_open(LAKE,z) for z in (woods,*later)))
         self.assertEqual(NET,f.goal(0)['id'])
         self.open(0,NET)
         self.select(0,'fight')
         f.finish_trial(f.fights[0],'A')
-        self.assertIn('都开放了',f.notices[0][1])
-        self.assertIn('都开放了',f.notices[1][1])
-        self.assertTrue(all(f.gate_open(LAKE,z) for z in ways))
+        self.assertIn('撤走了',f.notices[0][1])
+        self.assertIn('撤走了',f.notices[1][1])
+        self.assertTrue(f.gate_open(LAKE,woods))
+        self.assertFalse(any(f.gate_open(LAKE,z) for z in later),'the bay and the valley come later')
         self.assertFalse(f.lake_cleared())
         # Before Lapras is invited the signpost points at it, afterwards at the next part of the
         # main story.
@@ -408,10 +412,10 @@ class Starfall(unittest.TestCase):
         self.select(0,'join')
         self.assertNotIn(f.goal(0)['id'],(FIRST,NET,SHORE,LEGEND))
         read_all(f)
-        f.cross(0,next(g for g in GATES[LAKE] if g['to']==ways[0]))
-        self.assertEqual(ways[0],f.players[0]['region'])
-        # Far away, the roads farther out are revealed as well.
-        self.assertTrue(f.gate_open(ways[0],Z('moonview_cave')))
+        f.cross(0,next(g for g in GATES[LAKE] if g['to']==woods))
+        self.assertEqual(woods,f.players[0]['region'])
+        # Being there does not open the roads farther out.
+        self.assertFalse(any(f.gate_open(woods,g['to']) for g in GATES[woods] if g['to']!=LAKE))
 
     def test_suicune_visibility_after_reload(self):
         from tempfile import TemporaryDirectory

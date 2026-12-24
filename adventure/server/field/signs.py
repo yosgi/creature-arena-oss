@@ -230,7 +230,7 @@ class Signposts:
         out = dict(id=s['id'], name=s['name'], z=s['z'], x=s['x'], y=s['y'])
         z = self.players[i]['region']
         if z != s['z']:
-            out['via'] = next_gate(z, s['z'], self.road_ahead(revealed))
+            out['via'] = next_gate(z, s['z'], lambda a, b: self.gate_open(a, b, revealed))
         return out
 
     def chapter_goal(self, chapters, chapter):
@@ -260,9 +260,7 @@ class Signposts:
         if goal:
             dest = goal['z']
             home = dest if dest < OUTDOORS else ROOMS[dest-OUTDOORS][0]
-            # A zone that is not revealed yet but can be reached by open roads (after the lake
-            # opens) still gets a pointer.
-            if home not in revealed and not (self.lake_roads_open() and goal.get('via') in gates):
+            if home not in revealed:
                 goal = None
             elif goal.get('via') not in gates:
                 goal.pop('via', None)

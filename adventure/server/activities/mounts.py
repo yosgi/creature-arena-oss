@@ -680,7 +680,7 @@ class Mounts(SeaLife):
         if to is None:
             return False
         if not self.gate_open(z, to) or self.school_shut(i, to):
-            self.sea_say(i, 'shut', say('{name}停住了，不肯再往前。那边还没去过，先从岸上走一趟吧。', name=name), 9)
+            self.sea_say(i, 'shut', say('{name}停住了，不肯再往前。那边现在还去不了，以后再来吧。', name=name), 9)
             return False
         if to == BAY and not self.bay_calm():
             self.sea_say(i, 'shut', say('沉船湾那边翻着大浪，{name}往回退了退。先从断桅栈道走过去看看吧。', name=name), 9)

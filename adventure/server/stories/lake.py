@@ -5,11 +5,10 @@ from stories.episode import COMMON, Episode
 from stories.ranch import FRAUD, RANCH
 from world import swimmers
 from world.places import SPOTS
-from world.regions import GATES, LAKE_ISLAND, LAKE_SHORE, TILE, TOWN, Z, cell, center
+from world.regions import LAKE_ISLAND, LAKE_SHORE, TILE, TOWN, Z, cell, center
 from world.sky import RAIN
 
 LAKE = Z('starfall_lake')
-OPENING = {TOWN, *(Z(key) for key in ('windmill_meadow', 'ranch', 'starfall_lake'))}
 FIRST = 'lake_first'
 NET = 'lake_net'
 SHORE = 'lake_shore'
@@ -135,7 +134,8 @@ class LakeStory:
         return any(row.get(LEGEND) == '胜利' for row in self.seen)
 
     def lake_roads_open(self):
-        """Once Lapras is safe and the men in black are gone, the roads around the lake open.
+        """Once Lapras is safe and the men in black are gone, the story goes on past the lake
+        (stories/story_order.py).
         Suicune is a legend, so fighting it is optional and never blocks the story. Old saves
         that beat Suicune first count too.
         """
@@ -180,7 +180,7 @@ class LakeStory:
         someone already on the island.
         """
         if (home not in (LAKE, RANCH) or not self.tide_story['active'] or FRAUD not in self.flags
-            or self.lake_cleared()):
+            or self.lake_cleared() or home == RANCH and LAKE not in self.story_regions()):
             return None
         if home == LAKE and self.on_island(self.players[i]['pos']):
             return LEGEND  # already on the island, so point at Suicune
@@ -311,17 +311,6 @@ class LakeStory:
         elif cmd == 'ride' and (key == ISLAND or self.sky in RAIN):
             self.start_lake_ride(i, key == ISLAND)
 
-    def lake_opens(self):
-        """The lake, and beyond the opening maps the neighbours of every zone the two have
-        reached.
-        """
-        if not self.lake_roads_open():
-            return set()
-        zones = {LAKE}
-        for z in (self.reached_zones()-OPENING) | {LAKE}:
-            zones.update(g['to'] for g in GATES[z] if g['kind'] == 'gate')
-        return zones
-
     def lake_enter(self, i, origin, z):
         """Suicune blocks the way as soon as someone comes from the ranch."""
         if (origin == RANCH and z == LAKE and self.tide_story['active']
@@ -370,7 +359,7 @@ class LakeStory:
             self.flags['spring'] = '废网已经拖上岸，泉水重新流动了。'
             self.lake_record(self.flags[NET])
             if self.tide_story['active']:
-                self.big_all('黑衣人撤走了。湖边通往北边、南边和东边的路都开放了。')
+                self.big_all('黑衣人撤走了，湖边安静了下来。')
             for i in seats:
                 if self.results[i]:
                     self.results[i]['lakeStory'] = RESCUE
@@ -467,7 +456,6 @@ EPISODE = Episode(
     after_battle=lambda f, trial, outcome: f.lake_trial_result(trial.seats, trial.site['id'],
                                                                outcome),
     results={'lakeStory': lambda f, i, key: f.tide_open(i, key)},
-    opens=lambda f: f.lake_opens(),
     crossed=lambda f, i, origin, z: f.lake_enter(i, origin, z),
     holds=lambda f, i: bool(f.lake_rides[i]),
     calls_rain=lambda f: f.lake_waiting(),

@@ -170,6 +170,7 @@ class SignTest(unittest.TestCase):
             f.seen[0][k] = 'done' if k == 'lamplight' else '胜利'
         # The old school depends on the ending after class, not on a win (stories/school.py).
         f.flags['school_end'] = 'stay'
+        f.flags['bay'] = f.flags['bay_photo'] = '1'  # the bay also needs the old photo
         f.flags['village'] = '散去幻境'  # the red rock valley only depends on the final decision
         # All home goals are done: point on to the twin gym of Maple Bridge.
         self.assertEqual(f.view(0)['goal']['id'], 'maple')
@@ -185,7 +186,7 @@ class SignTest(unittest.TestCase):
         f.visited = [set(range(OUTDOORS))]*2
         for p in f.players: p.update(region=Z('fog_woods'), pos=center(30, 25))
         f.fog_goal = f.tide_goal = lambda i: None
-        f.flags.update(road='done')
+        f.flags.update(road='done', ranch_fraud='done', lake_net='free')
         f.seen[0]['tide'] = '胜利'
         order = []
         while (g := f.goal(0)) and len(order) < 9 and g['id'] != 'maple':
@@ -193,6 +194,7 @@ class SignTest(unittest.TestCase):
             order.append(k)
             f.seen[0][k] = '胜利'
             f.flags[k] = 'done'
+            if k == 'bay': f.flags['bay_photo'] = '1'
             f.flags['school_end'] = 'stay' if k == 'school' else f.flags.get('school_end')
             if f.flags['school_end'] is None: f.flags.pop('school_end')
         self.assertEqual(['wind', 'bay', 'village', 'school', 'bridge'], order)

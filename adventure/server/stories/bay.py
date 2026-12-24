@@ -79,6 +79,10 @@ class BayStory(BayScenes, BayTalks):
     def bay_calm(self):
         return GYARADOS in self.flags
 
+    def bay_over(self):
+        """The old photo in the wreck says where to go next, so the bay is not over without it."""
+        return self.bay_calm() and PHOTO in self.flags
+
     def bay_legacy(self):
         """A save solved under the older story: the village is simply repaired, and no scenes are
         replayed.
@@ -272,12 +276,14 @@ class BayStory(BayScenes, BayTalks):
 
     def bay_goal_here(self, home):
         """In the bay, while things are not settled, point at the next step here first."""
-        return GYARADOS if home == BAY and not self.bay_calm() else None
+        return GYARADOS if home == BAY and not self.bay_over() else None
 
     def bay_goal(self):
         """The aunt at the entrance before anyone asked, then the place still to rescue, then
-        Gyarados.
+        Gyarados, and at last the hold of the wreck.
         """
+        if self.bay_calm():
+            return dict(id=BOX, name='沉船底舱，看看黑衣人留下了什么')
         if (self.bay_phase() in ('before', 'burn') and TALK not in self.flags
             and not self.bay_rescued()):
             return dict(id=AUNT, name='着火的渔村')
@@ -394,6 +400,7 @@ EPISODE = Episode(
     bars=lambda f, i, gate: f.bay_bars(i, gate),
     holds=lambda f, i: f.bay_held(i),
     view=view,
+    goals_over={GYARADOS: lambda f, i: f.bay_over()},
     goal=lambda f, i, home: f.bay_goal_here(home),
     goal_location=goal_location,
     migrate=lambda f: f.migrate_bay(),

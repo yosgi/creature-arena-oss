@@ -36,17 +36,6 @@ class Roads:
             out.add(z if z < OUTDOORS else ROOMS[z-OUTDOORS][0])
         return out
 
-    def road_ahead(self, revealed):
-        """Roads for wayfinding: the open ones plus those that appear once you walk there (see the
-        lake_opens in stories/lake.py).
-        """
-        opening = {TOWN, *(Z(key) for key in ('windmill_meadow', 'ranch'))}
-        def passable(a, b):
-            if self.gate_open(a, b, revealed):
-                return True
-            return self.lake_roads_open() and a not in opening and not self.road_blocked(a, b)
-        return passable
-
     def gate_open(self, source, dest, revealed=None):
         if source >= OUTDOORS or dest >= OUTDOORS:
             return True

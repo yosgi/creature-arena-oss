@@ -281,6 +281,11 @@ class ValleyStory:
             out |= house_cells(n) if whole else ruin_cells(n)
         return out
 
+    def valley_parting(self):
+        """The old woman still wants to see the two off herself."""
+        return (self.valley_phase() == 'kept'
+                and any(SENT not in self.seen[i] for i in self.valley_here()))
+
     def valley_days(self):
         """Days since the ending: one more flower per day and one more bright tail per day. Old
         saves without the day count as long ago.

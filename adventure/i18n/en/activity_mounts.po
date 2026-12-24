@@ -72,8 +72,9 @@ msgid "再往外就是看不到边的深海了。{name}回头看看你，没有�
 msgstr "Beyond here there's only endless deep sea. {name} looks back at you and stays where it is."
 
 #: server/activities/mounts.py
-msgid "{name}停住了，不肯再往前。那边还没去过，先从岸上走一趟吧。"
-msgstr "{name} stopped and won't go any further. You haven't been over there yet. Go there on foot first."
+#| msgid "{name}停住了，不肯再往前。那边还没去过，先从岸上走一趟吧。"
+msgid "{name}停住了，不肯再往前。那边现在还去不了，以后再来吧。"
+msgstr "{name} stopped and won't go any further. You can't go over there yet. Come back another time."
 
 #: server/activities/mounts.py
 msgid "沉船湾那边翻着大浪，{name}往回退了退。先从断桅栈道走过去看看吧。"
