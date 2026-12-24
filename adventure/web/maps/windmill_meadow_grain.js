@@ -27,7 +27,7 @@ function atlas(crop, tuft) {
       const side = f === FLAT ? (n % 2 ? 1 : -1) : 1  // trodden stalks fall both ways
       const bend = k => side * lean * k ** 1.7
       for (let j = 0; j <= h; j++) p.set(x0 + bend(j / h), y0 - j, S[clamp((j < h * .2 ? 1 : j < h * .5 ? 2 : 3) - dark + (n % 3 === 0 ? 1 : 0), 0, 5)])
-      const tx = x0 + bend(1), ty = y0 - h, lit = (f > 3 && f < 7 ? 1 : 0) - dark
+      const tx = x0 + bend(1), ty = y0 - h, lit = (f < 7 && f > 1.5 + r(6) * 4.5 ? 1 : 0) - dark  // one ear after the other turns bright
       if (crop.bloom) {
         if (r(4) < .95) { const c = E[clamp(3 + lit, 1, 5)]; p.set(tx - 1, ty, c); p.set(tx + 1, ty, c); p.set(tx, ty - 1, E[clamp(4 + lit, 1, 5)]); p.set(tx, ty + 1, c); if (n % 2) for (const [a, b] of [[-4, 5], [-5, 6], [-3, 6], [-4, 7]]) p.set(tx + a, ty + b, E[4]); p.set(tx, ty, K(crop.bloom)[4]) } else p.set(tx, ty, S[4])
         continue
@@ -43,7 +43,7 @@ function atlas(crop, tuft) {
 }
 
 // What stands where, from back to front: rows [y, plants], a plant is [left, foot, crop, tuft?,
-// variation, half cell, strip]. Inside a field one picture fills half a row of a cell; along its
+// variation, half cell, strip, how much it bends more than the wind says]. Inside a field one picture fills half a row of a cell; along its
 // edge tufts follow the line, thinner and shorter towards the outside.
 let known = null
 const OPEN = '.,#'
@@ -56,12 +56,20 @@ function fields(look, rows) {
     if (kind < 0 || !OPEN.includes(rows[y][x])) continue
     for (const half of [0, 1]) {
       const line = y * 2 + half, v = line * 12 + 11
-      if (kind > 0) { add(v, [x * T - 4, v + Math.floor(hash3(x, line, 6) * 3) - 1, crop, false, Math.floor(hash3(x, line, 5) * KINDS), x * 2, line]); continue }
+      if (kind > 0) {
+        // Every other row stands half a cell further, and none exactly in line: otherwise the seams
+        // of the pictures lie one above the other and the field shows stripes and squares when it bends.
+        const plant = i => add(v, [i * 12 - 4 + Math.round((hash3(i, line, 26) - .5) * 5), v + Math.floor(hash3(i, line, 6) * 5) - 2, crop, false, Math.floor(hash3(i, line, 5) * KINDS), i, line, (hash3(i, line, 27) - .5) * 1.3])
+        const on = line % 2 && whole(x + 1, y) >= 0 ? 1 : 0
+        plant(x * 2 + on)
+        if (on && whole(x - 1, y) <= 0) plant(x * 2)
+        continue
+      }
       for (let i = 0; i < 4; i++) {
         const u = x * T + 3 + i * 6 + Math.round((hash3(x * 4 + i, line, 7) - .5) * 4), w = v + Math.round((hash3(x * 4 + i, line, 8) - .5) * 11), m = margin(u, w - 3)
         if (m < -5 || m < 0 && hash3(x * 4 + i, line, 9) < .72) continue
         const short = m < 4 ? hash3(x * 4 + i, line, 10) < .6 : m < 9 && hash3(x * 4 + i, line, 10) < .25
-        add(w, [u - 15, w, crop, true, (short ? 2 : 0) + (hash3(x * 4 + i, line, 11) < .5 ? 0 : 1), Math.floor(u / 12), line])
+        add(w, [u - 15, w, crop, true, (short ? 2 : 0) + (hash3(x * 4 + i, line, 11) < .5 ? 0 : 1), Math.floor(u / 12), line, (hash3(x * 4 + i, line, 12) - .5) * 1.6])
       }
     }
   }
@@ -87,11 +95,11 @@ export function grain(E) {
   for (const [v, plants] of list) {
     if (v < y - 4 || v > y + h + 24 || !plants.some(([u]) => u > x - BOX && u < x + w)) continue
     objects.push([v, () => {
-      for (const [u, foot, name, tuft, kind, i, line] of plants) {
+      for (const [u, foot, name, tuft, kind, i, line, more] of plants) {
         if (u < x - BOX || u > x + w) continue
         const p = sprite((tuft ? 'tuft' : 'grain') + name, t, () => atlas(CROPS[name], tuft))
         if (!p) continue
-        const a = since(i, line, t), b = tuft ? a : since(i + 1, line, t), lean = clamp(Math.round(wind(u + 4, foot, t, wet) * 6), 0, 6)
+        const a = since(i, line, t), b = tuft ? a : since(i + 1, line, t), lean = clamp(Math.round(wind(u + 4, foot, t, wet) * 6 + more), 0, 6)
         const put = (f, from, wide) => c.drawImage(p.canvas, f * BOX + from, kind * BOX, wide, BOX, u + from, foot - BASE, wide, BOX)
         // Next to somebody walking, the stalks lean away.
         if (a > RISEN && b > RISEN) put(since(i + 2, line, t) < 3 ? WEST : since(i - 1, line, t) < 3 ? 6 : lean, 0, BOX)

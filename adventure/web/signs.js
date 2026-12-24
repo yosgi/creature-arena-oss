@@ -5,16 +5,20 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const GOLD='#ffd76a', CYAN='#8fe6ff', ME='#ffe576'
 
 // ---- Field: signpost stones ----
-export function fieldSigns(art,objects,signs,region,unlocked,view,t) {
+// stone: the look of it on this map (maps/index.js), else the common one.
+export function fieldSigns(art,objects,signs,region,unlocked,view,t,stone=null,c=null) {
   const s=signs?.[region]
   if(!s) return
   const [,i,j]=s, u=i*24+12, v=j*24+18
   if(u<view.x-40||u>view.x+view.w+40||v<view.y-40||v>view.y+view.h+60) return
   const open=unlocked?.includes(region)
-  objects.push([v,()=>stele(art,u,v,open,t)])
+  objects.push([v,()=>stele(art,u,v,open,t,stone,c)])
 }
-function stele(art,u,v,open,t) {
+function stele(art,u,v,open,t,stone,c) {
   const {rect,oval,glow}=art
+  const ink=open?GOLD:'#565965'
+  if(stone) stone(art,c,u,v,ink,open,t)
+  else {
   oval(u,v+1,11,4,'#14334255')
   rect(u-9,v-4,18,5,'#5d5a63')
   rect(u-8,v-5,16,2,'#8d8a93')
@@ -23,8 +27,8 @@ function stele(art,u,v,open,t) {
   rect(u-4,v-29,8,2,open?'#9fa3ad':'#7d8089')
   rect(u-6,v-27,2,22,'#c4c8cf')
   // The engraving is gold once unlocked and dark before.
-  const ink=open?GOLD:'#565965'
   rect(u-3,v-23,6,1,ink); rect(u-3,v-19,6,1,ink); rect(u-3,v-15,4,1,ink); rect(u-3,v-11,6,1,ink)
+  }
   if(open){
     glow(u,v-18,12+Math.sin(t*2.4)*2,'#ffe07a55')
     rect(u-1,v-33-Math.sin(t*3)*1.5,2,2,'#fff6c4')

@@ -53,6 +53,11 @@ def run(f, seconds, until=None):
     return False
 
 
+def told(f, i=0):
+    """Until the page about the open lane comes: first everybody watches Snorlax go."""
+    return run(f, 12, lambda: bool(f.panel[i] and f.panel[i][0] == 'meadow_result'))
+
+
 def ids(f, i):
     return {s['id'] for s in f.road_actions(i, f.players[i]['region'])}
 
@@ -83,7 +88,7 @@ class Road(unittest.TestCase):
                     self.assertFalse(f.road_ready())
                     self.assertTrue(set(BODY) <= set(f.walls(0, MEADOW)))
                     self.assertTrue(run(f, 60, f.road_ready))
-                    self.assertIsNotNone(f.panel[0])
+                    self.assertTrue(told(f))
                     self.assertFalse(set(BODY) & set(f.walls(0, MEADOW)))
                     read_all(f)
                     f.panel = [None, None]
@@ -95,6 +100,33 @@ class Road(unittest.TestCase):
                     run(f, .5)
                     self.assertEqual(RANCH, f.life.residents[5].z)
                     self.assertIn('mead_cart', {s['id'] for s in f.locations(RANCH)})
+
+    def test_snorlax_walks_through_nobody_and_no_page_covers_it(self):
+        # Boxes of the pictures on the ground: x to both sides, above, below.
+        def box(pos, wide, high, low):
+            return pos[0]-wide, pos[1]-high, pos[0]+wide, pos[1]+low
+        for solo in (False, True):
+            for way in ('fight', 'bread', 'flute'):
+                with self.subTest(way=way, solo=solo):
+                    f = game(solo)
+                    run(f, 9)
+                    wake(f, way)
+                    self.assertTrue(run(f, 60, lambda: f.mead_walk))
+                    self.assertFalse(any(f.mead_go))  # they have already made room
+                    met = set()
+                    while f.mead_walk:
+                        f.tick(.05)
+                        self.assertFalse(f.panel[0] and f.snorlax_passes(0))
+                        at = f.mead_walk and f.mead_walk_point()
+                        if not at:
+                            continue
+                        a = box(at[0], 42, 100, 8)
+                        for name, pos in (('A', f.players[0]['pos']), ('B', f.players[1]['pos']),
+                                          ('xiaosui', f.life.residents[5].pos)):
+                            b = box(pos, 9, 33, 2)
+                            if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
+                                met.add(name)
+                    self.assertEqual(set(), met)
 
     def test_both_do_their_part_and_a_pause_does_not_stop_the_scene(self):
         f = game()
@@ -253,7 +285,7 @@ class Lullaby(unittest.TestCase):
                 self.assertTrue(f.dozing(0) and f.dozing(1))
                 self.assertEqual(hair, f.hair())
                 self.assertTrue(run(f, 40, f.road_ready))
-                self.assertTrue(run(f, 5, lambda: bool(f.panel[0] and f.panel[0][0] == 'meadow_result')))
+                self.assertTrue(told(f))
                 self.assertIn('谁画的', str(f.actions(0)['text']))
                 f.panel = [None, None]
                 self.assertTrue(run(f, 90, lambda: f.mead_walk is None and FLOUR in f.flags))

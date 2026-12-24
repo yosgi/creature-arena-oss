@@ -210,21 +210,4 @@ export const GROUND = {
       if (q.n(k + 60 + j) < (q.n(j + 90) < .3 ? .22 : .015)) { const a = x + (i > 0 ? 18 : i < 0 ? 4 : k), b = y + (j > 0 ? 20 : j < 0 ? 12 : k); for (let n = -1; n < 2; n++) { r(a + n * 3, b - 8 - (n ? 0 : 4), 1, 9 + (n ? 0 : 4), '#5f8a3e'); r(a + n * 3, b - 10 - (n ? 0 : 4), 2, 4, n ? '#8a5a35' : '#7a4a2a') } }
     }
   },
-  // Two ridges to a cell with cabbages, beets and carrots, a kind to each ridge.
-  beds(r, x, y, q) {
-    const LEAVES = [['#4f8f52', '#8cc678', '#d3ecae'], ['#5b8f3f', '#8dbb4c', '#c8506f'], ['#4c9a48', '#7cc65e', '#f0914a']]
-    r(x, y, 24, 24, '#8d6841')
-    for (let k = 0; k < 2; k++) {
-      const top = y + 3 + k * 12, kind = LEAVES[((q.y * 2 + k) * 2 + (q.x0 > 20 ? 1 : 0)) % 3]
-      r(x, top, 24, 8, '#a67c50'); r(x, top, 24, 1, '#c79c69'); r(x, top + 8, 24, 2, '#74522f')
-      for (let i = 0; i < 2; i++) {
-        const a = x + 1 + i * 12 + Math.round(q.n(k * 2 + i) * 2), b = top - 4 + Math.round(q.n(k * 2 + i + 9))
-        if (q.n(k * 2 + i + 20) < .1) { r(a + 3, b + 7, 4, 2, '#74522f'); continue }  // already picked
-        const [deep, mid, heart] = kind
-        r(a + 1, b + 9, 9, 1, '#5b3f2699'); r(a + 1, b + 2, 9, 6, deep); r(a + 2, b + 1, 7, 8, deep); r(a, b + 4, 11, 2, deep)
-        r(a + 2, b + 2, 3, 3, mid); r(a + 6, b + 2, 3, 3, mid); r(a + 1, b + 5, 3, 2, mid); r(a + 7, b + 5, 3, 2, mid); r(a + 4, b + 6, 3, 2, mid); r(a + 5, b + 1, 1, 7, deep)
-        r(a + 4, b + 4, 3, 2, heart)
-      }
-    }
-  },
 }

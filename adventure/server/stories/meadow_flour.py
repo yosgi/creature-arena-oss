@@ -10,7 +10,8 @@ from math import atan2, dist, pi
 from stories.meadow_data import (AFTER, AFTER_GONE, AFTER_NIGHT, AFTER_RAIN, ARRIVED, CART, CART_SPEED,
                                  CART_WAY, JOURNAL, MEADOW, MILL, OFF, OFF_LATER, PACE, PINES,
                                  RANCH, TOMORROW, TOMORROW_NIGHT, WAITING, WAITING_FLUTE,
-                                 WAITING_NIGHT, WAITING_RAIN, WAITS_AT, WAKING, WAY_FREE, XIAOSUI)
+                                 WAITING_NIGHT, WAITING_RAIN, WAITS_AT, WAKING, WAY_FREE, XIAOSUI,
+                                 XIAOSUI_ASIDE)
 from world.regions import GATES, TILE, Z, center
 from world.sky import RAIN
 
@@ -74,7 +75,7 @@ class MeadowFlour:
             elif not here:
                 if not self.beside_cart():
                     self.cart_arrives()  # nobody saw it on the way
-            elif self.now > self.mead_open+READING or not any(
+            elif self.now > self.mead_open+READING or not self.mead_result and not any(
                     self.panel[i] and self.panel[i][0] == 'meadow_result' for i in here):
                 girl = self.life.residents[WAITS_AT]
                 if girl.z == MEADOW and dist(girl.pos, center(*CART)) < 4*TILE:
@@ -150,6 +151,8 @@ class MeadowFlour:
         near = any(p['region'] == MEADOW and dist(p['pos'], person.pos) < 44 and
                    (self.panel[i] and (not busy or self.panel[i][0] == 'meadow_mill') or self.walk_to[i])
                    for i, p in enumerate(self.players))
+        if self.road_clears():
+            return self.pace_to(person, dt, XIAOSUI_ASIDE.get(self.road_way(), (48, 26)))
         yawns = self.egg_murmur and self.egg_murmur[0].id == 'lullaby'
         if near or yawns or any(w and w[1] == ('talk', WAITS_AT) for w in self.walk_to) or (
                 self.road_move and self.road_move['phase'] != 'wait'):
@@ -159,10 +162,31 @@ class MeadowFlour:
         if not person.waypoints:
             far = max(PACE, key=lambda q: dist(center(*q), person.pos))
             person.waypoints = stroll_route(person.pos, *far, MEADOW) or [center(*far)]
+        self.pace_on(person, dt, 40)
+
+    def road_clears(self):
+        """Whether Snorlax gets up or walks away through the lane."""
+        move, at = self.road_move, self.mead_walk and self.mead_walk_point()
+        return bool(move and move['phase'] in ('show', 'leave')
+                    or at and dist(at[0], center(*PACE[0])) < 7*TILE)
+
+    def pace_to(self, person, dt, goal):
+        """Xiaosui makes room for Snorlax and looks at it."""
+        from activities.life import stroll_route
+        if person.pos == center(*goal):
+            person.waypoints.clear()
+            person.direction = 6
+            return
+        if not person.waypoints or person.waypoints[0] != center(*goal):
+            person.waypoints = stroll_route(person.pos, *goal, MEADOW) or [center(*goal)]
+            person.waypoints[0] = center(*goal)
+        self.pace_on(person, dt, 70)
+
+    def pace_on(self, person, dt, speed):
         x, y = person.pos
         u, v = person.waypoints[-1]
         d = dist((x, y), (u, v))
-        step = 40*dt
+        step = speed*dt
         if d:
             person.moving = True
             person.direction = round(atan2(x-u, v-y)*4/pi) % 8

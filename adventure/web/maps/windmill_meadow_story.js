@@ -4,12 +4,12 @@
 // camera see the same moment. World coordinates, 24 px per cell.
 import { oneScreen, playsHere } from '../world/ear.js'
 import { bubble } from '../world/bond.js'
-import { keepFree } from '../world/labels.js'
+import { FACE, keepFree, person as figure } from '../world/labels.js'
 import { drawEmote, EMOTES } from '../emotes.js'
 import { tr } from '../i18n.js'
 import { markedLook } from '../face_marks.js'
 import { Pix, clamp } from './pix.js'
-import { LIE, UP, lie, up } from './windmill_meadow_snorlax.js'
+import { LIE, UP, lie, pat, up } from './windmill_meadow_snorlax.js'
 import { bird, bread, captain, flute, tarp } from './windmill_meadow_small.js'
 import { PROPS } from './windmill_meadow_props.js'
 
@@ -143,7 +143,19 @@ function walking(m, now) {
   return { img: upright({ turn, back, step: foot > .3 ? 1 : foot < -.3 ? -1 : 0, eyes: gay ? 'happy' : 'open' }), x: at[0], y: at[1] + 8 - Math.abs(foot) * 2,
     angle: foot * (gay ? .1 : .055), tune: gay, follow: gay && dx, walks: foot }
 }
-function pose(m, now) {
+// Which arm reaches the head of somebody beside it: [arm, x, y of the head], in steps so that few
+// pictures exist. Without anybody the near one pats the air.
+function patted(pos = []) {
+  const arms = []
+  for (const p of pos) {
+    if (!p) continue
+    const u = p[0] - LANE[0], v = p[1] - LANE[1], side = v < -18 ? 'far' : 'near'
+    if (u > -112 && u < -58 && v > -62 && v < 20 && !arms.some(q => q[0] === side)) arms.push([side, clamp(Math.round(u / 4) * 4, -104, -80), clamp(Math.round(v / 4) * 4, -56, 8) - 36])
+  }
+  return arms.length ? arms : [['near', -96, -31]]
+}
+const patting = (...q) => picture('pat' + q, () => pat(...q))
+function pose(m, now, pos) {
   if (m.walk) return walking(m, now)
   if (m.move) return awake(m, now)
   if (m.nap) {
@@ -164,7 +176,11 @@ function pose(m, now) {
   if (shove.length) return { ...out, img: lying({ breath: .25, dent: -26 }), x: x + Math.sin(now * 38) * .6, asleep: false }
   if (!m.react) return out
   const [kind, at] = m.react, a = now - at
-  if (kind === 'pat' && a < 2.2) return { ...out, img: lying({ breath: .3, eyes: a > .3 && a < 1.7 ? 'one' : 'shut' }), pat: a, asleep: false }
+  if (kind === 'pat' && a < 2.2) {
+    // An arm comes over to whoever pushed, the near one to seat 2 and the far one to seat 1.
+    const arms = patted(pos)
+    return { ...out, img: lying({ breath: .3, eyes: a > .3 && a < 1.7 ? 'one' : 'shut', arm: !arms.some(q => q[0] === 'near') }), pat: a, arms, asleep: false }
+  }
   if (kind === 'boing' && a < 1.3) return { ...out, img: lying({ breath: a < .12 ? .1 : 1 }), sy: 1 + Math.sin(a * 21) * .12 * Math.exp(-a * 3), sx: 1 - Math.sin(a * 21) * .05 * Math.exp(-a * 3), asleep: false }
   if (kind === 'giggle' && a < 2) return { ...out, img: lying({ breath: .5, eyes: 'happy', mouth: 'chew' }), angle: Math.sin(a * 26) * .018, asleep: false, laugh: a }
   if (kind === 'roll' && a < 2.4) {
@@ -187,12 +203,6 @@ function snorlax(c, art, m, o, now) {
   if (o.sniff) for (let k = 0; k < 2; k++) { const q = frac(now * 1.4 + k * .5); art.line(x - 82 - (1 - q) * 14, y - 24 + k * 5, x - 77 - (1 - q) * 14, y - 24 + k * 5, '#fff8e0cc', 1.5) }
   if (o.alert) drawEmote(c, EMOTES.alert, x, y, now, 104)
   if (o.ask) drawEmote(c, EMOTES.question, x, y, now, 104)
-  if (o.pat !== undefined) {
-    // The free arm comes over and pats the head of whoever pushed.
-    const beat = Math.abs(Math.sin(o.pat * 6)), k = Math.min(span(o.pat, 0, .35), 1 - span(o.pat, 1.8, 2.2)), u = mix(x - 30, x - 96, k), v = mix(y - 14, y - 40 + beat * 7, k)
-    art.line(x - 30, y - 22, u, v, '#2c5a66', 13); art.line(x - 30, y - 23, u, v - 1, '#3d7c88', 10); art.oval(u, v, 9, 7, '#2c5a66'); art.oval(u, v - 1, 8, 6, '#4b8d99')
-    for (const d of [-5, 0, 5]) art.rect(u - 7, v + d - 1, 3, 2, '#fbf4e0')
-  }
   if (o.thump > 0) dust(art, x, y, o.thump / .7, 9, 80)
   if (o.five > 0) for (let k = 0; k < 8 && o.five < .4; k++) { const a = k * .785; art.line(x - 66 + Math.cos(a) * 8, y - 44 + Math.sin(a) * 8, x - 66 + Math.cos(a) * (14 + o.five * 20), y - 44 + Math.sin(a) * (14 + o.five * 20), '#fff4b8', 2) }
 }
@@ -249,13 +259,30 @@ let objectsOf = []
 function person(art, c, objects, s, t, m, now) {
   const [x, y] = placeOf(s, t), look = art.dressed(s.trainer, s.outfit), doing = s.doing
   objectsOf = objects
+  // No key hint over them, least of all while they lie in the grass.
+  if (doing === 'nap' || doing === 'bed') keepFree([x - 25, y - 32, x + 16, y + 7, FACE]); else figure(x, y).forEach(keepFree)
   if (doing === 'scare' || doing === 'feed') flock(c, x, y, t, doing === 'feed' ? 6 : 5, doing === 'feed', (m?.worn || []).includes('bird'))
   if (doing === 'cut') { objects.push([y - 14, () => { for (let k = 0; k < 2; k++) sheafAt(c, x - 34 - k * 16, y - 4 + k * 5) }]) }
   objects.push([y, () => {
     if (doing === 'nap' || doing === 'bed') {
+      if (doing === 'bed') {
+        // Straw on the boards, and an empty flour sack for a pillow.
+        art.rect(x - 20, y - 11, 42, 16, '#a87c34'); art.rect(x - 19, y - 12, 40, 15, '#dcb458')
+        for (let k = 0; k < 13; k++) art.rect(x - 18 + k * 3, y - 11 + k * 5 % 12, 4, 1, k % 2 ? '#f0d182' : '#b98f3c')
+        art.rect(x - 21, y - 14, 12, 17, '#b5a07c'); art.rect(x - 21, y - 14, 11, 15, '#efe2c4'); art.rect(x - 19, y - 12, 7, 1, '#fffaf0')
+      }
       c.save(); c.translate(x + 12, y - 4); c.rotate(-Math.PI / 2); art.hero(look, 0, 0, 0, null, .95); c.restore()
-      if (doing === 'nap') { art.oval(x - 14, y - 7, 9, 6, '#c99a3e'); art.oval(x - 14, y - 9, 5, 4, '#e8c468') } else art.rect(x - 12, y - 8, 24, 9, '#7fa6c9')
-      return drawEmote(c, EMOTES.sleep, x - 12, y, t, 18)
+      // Closed eyes: the picture of a trainer only has open ones.
+      const { skin } = art.wearColors(look)
+      for (const v of [-7.4, -1.2]) { art.rect(x - 3.2, y + v, 3.6, 2.6, skin); art.rect(x - 1.7, y + v, 1, 2.6, '#352727') }
+      if (doing === 'nap') { art.oval(x - 14, y - 7, 9, 6, '#c99a3e'); art.oval(x - 14, y - 9, 5, 4, '#e8c468') } else {
+        // The blanket reaches to the chest: the whole face shows, and one hand lies on the hem.
+        const breath = Math.sin(t * 1.6) > 0 ? 1 : 0
+        art.rect(x + 4, y - 11 - breath, 16, 13 + breath, '#4f7494'); art.rect(x + 4, y - 11 - breath, 15, 12 + breath, '#7fa6c9'); art.rect(x + 7, y - 11 - breath, 12, 2, '#a5c6e0'); art.rect(x + 4, y - 11 - breath, 3, 12 + breath, '#f3ead6')
+        for (let k = 0; k < 3; k++) art.rect(x + 9 + k * 4, y - 7 - breath + k % 2 * 4, 2, 2, '#d9e8f2')
+        art.rect(x + 3, y - 4 - breath, 5, 4, '#6b4a3a'); art.rect(x + 3, y - 4 - breath, 4, 3, '#f0c49c')
+      }
+      return drawEmote(c, EMOTES.sleep, x - 14, y, t, doing === 'bed' ? 24 : 18)
     }
     // In the rain the birds sit under his hat: tails and beaks stick out on both sides.
     if (doing === 'wet' && s.id === 'mead_maili') for (const d of [-1, 1]) put(c, BIRD(frac(t * .4 + d * .2) < .2 ? 'peck' : 'sit'), x + d * 10, y - 19, { sx: -d * .8, sy: .8 })
@@ -312,7 +339,7 @@ export function draw(art, c, objects, trip, view, pos, t) {
     last = { ...last, cart: [x - 36, y + 7, goes] }
   } else if (m.trail) trail(art, [[51, 23], [59, 24]].map(q => q.map(px)))
   if (m.gone) return
-  const o = pose(m, now)
+  const o = pose(m, now, pos)
   last = { ...last, big: o, now, m }
   if (!near(o.x, o.y, 150)) return
   bodyOf(o).forEach(keepFree)
@@ -323,6 +350,13 @@ export function draw(art, c, objects, trip, view, pos, t) {
     if (!m.walk && !(m.nap && m.up)) belly(c, o, m, now, many)
     if (m.nap === 'bread' && !m.walk && !m.up) { art.oval(o.x + 10, o.y + topOf(breathing(now), 10) + 1, 11, 3.4, '#8f9aa0'); art.oval(o.x + 10, o.y + topOf(breathing(now), 10), 9, 2.4, '#f3f6f4') }
   }])
+  if (o.pat !== undefined) for (const [side, u, v] of o.arms) {
+    const k = steps(ease(Math.min(span(o.pat, 0, .4), 1 - span(o.pat, 1.75, 2.2)))), beat = k < 1 ? 0 : steps(Math.abs(Math.sin(o.pat * 6)), 4)
+    // The far arm comes from behind its head, the near one from under its chin; the paw lies on the hair.
+    objects.push([side === 'far' ? o.y - 9.5 : o.y - 8.5, () => put(c, patting(side, u, v, k, beat, 'arm'), o.x, o.y)])
+    objects.push([o.y + (side === 'far' ? -9.4 : 14), () => put(c, patting(side, u, v, k, beat, 'paw'), o.x, o.y)])
+    keepFree([o.x + u - 14, o.y + v - 20, o.x + u + 14, o.y + v + 14])
+  }
   // The sparrows hop after it in a row while it dances home.
   if (o.follow) for (let k = 0; k < 4; k++) { const u = o.x - Math.sign(o.follow) * (52 + k * 17), v = o.y + 2 - Math.abs(Math.sin(now * 6.2 + k)) * 6; objects.push([o.y - 1, () => put(c, k ? BIRD('sit') : CAPTAIN('sit'), u, v, { sx: Math.sign(o.follow) })]) }
   hands(art, c, objects, m, o, now, pos)
@@ -393,6 +427,8 @@ export function shake(trip, x, y, t) {
   const flop = (m.fx || []).findLast(f => f[1] === 'flop')
   return (1 - far / 300) * ((o.asleep ? thump((frac(now / SNORE) - .5) * SNORE, 1.3) : 0) + (o.thump !== undefined ? thump(o.thump, 4.5) : 0) + (o.walks !== undefined ? thump(frac(now * 1.97) * .5, 1.2) : 0) + (flop ? thump(now - flop[2], 4) : 0))
 }
+// The tail of a bubble stays this far from the edge, so that it has room beside the buttons there.
+const SIDE = 46
 // Bubbles and flying things over the night tint.
 export function overlay(art, c, s, view, pos, t) {
   const m = s.scene.trip?.mead
@@ -411,7 +447,7 @@ export function overlay(art, c, s, view, pos, t) {
     const spot = s.scene.trip.spots.find(p => p.id === who)
     const at = who === 'A' || who === 'B' ? pos[who === 'B' ? 1 : 0] : who === 'snorlax' ? last?.big && [last.big.x - 50, last.big.y - 34]
       : who === 'xiaosui' ? last?.cart?.[2] ? last.cart : walker && [px(walker[3]), px(walker[4])] : spot && [spot.px ?? px(spot.x), spot.py ?? px(spot.y)]
-    if (at && at[0] > view.x - 20 && at[0] < view.x + view.w + 20 && at[1] > view.y - 10 && at[1] < view.y + view.h + 40) bubble(c, at[0], at[1] - 34, text, 0, view, big ? 12.5 : 9.5, age, '#fffaf0', who === 'snorlax' ? undefined : at[1])
+    if (at && at[0] > view.x - 20 && at[0] < view.x + view.w + 20 && at[1] > view.y - 10 && at[1] < view.y + view.h + 40) bubble(c, clamp(at[0], view.x + SIDE, view.x + view.w - SIDE), at[1] - 34, text, 0, view, big ? 12.5 : 9.5, age, '#fffaf0', who === 'snorlax' ? undefined : at[1])
   }
 }
 

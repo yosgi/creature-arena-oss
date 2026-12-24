@@ -462,6 +462,13 @@ class TideStoryTest(unittest.TestCase):
                 f.act(0, 'dismiss', None)
         self.assertEqual('road', f.travel_view(0)['goal']['id'])
 
+    def look_after_it(self, f):
+        """The three speak a moment after Snorlax has gone past or lain down."""
+        for _ in range(300):
+            if f.panel[0]:
+                break
+            f.tick(.1)
+
     def test_snorlax_physically_blocks_gate_and_flute_opens_it(self):
         f = self.setup_game()
         meadow, ranch = Z('windmill_meadow'), Z('ranch')
@@ -501,6 +508,7 @@ class TideStoryTest(unittest.TestCase):
         self.assertEqual((NAPS['flute'][0]-1, NAPS['flute'][1]), (point['x'], point['y']))
         self.assertNotIn('roadMoving', point)
         self.assertTrue(f.open_track('road'))
+        self.look_after_it(f)
         self.assertEqual(f.actions(0)['id'], 'meadow_result')
         self.resolve(0, 'continue')
         f.cross(0, gate)
@@ -535,6 +543,7 @@ class TideStoryTest(unittest.TestCase):
             f.tick(.1)
             if f.road_ready():
                 break
+        self.look_after_it(f)
         self.assertEqual(f.actions(0)['id'], 'meadow_result')
         self.assertTrue(f.open_track('road'))
 

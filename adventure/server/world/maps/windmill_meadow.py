@@ -249,6 +249,8 @@ PROPS = [
     ('stook', 55, 39), ('oldpump', 47, 44),
     # Vegetables and pumpkins south of the brook
     ('beanpoles', 28, 43), ('strawman', 12, 43, 2),
+    # Somebody waters the Oddish that sleep among the carrots as if they grew there, too
+    ('wateringcan', 19, 43), ('vegbasket', 22, 42), ('gardenfork', 26, 43),
     *row('gardenfence', 14, 19, 44), *row('gardenfence', 22, 27, 44),
     *[('pumpkin', x, y) for x, y in ((6, 43), (8, 44), (9, 42), (10, 44))],
     # Low things a rider can jump
@@ -319,7 +321,7 @@ PLAY = [
          seats=[(-30, 2, 'lie', 0, 4), (6, 2, 'lie', 0, 4)],
          lines=dict(day='麦子压得平平的，还有点热。这么大一块，十个人躺着都不挤。', night='躺下来，四边都是麦子，中间是一整块星星。',
                     rain='麦秆底下还是干的。雨声沙沙的，越听越困。')),
-    dict(id='mead_sluice', at=(40, 13), do='look', verb='开水闸', name='小水闸', wide=(-1, 0),
+    dict(id='mead_sluice', at=(40, 13), do='look', verb='开水闸', name='小水闸', wide=(-2, 0),
          lines=dict(day='水哗啦一下进了水渠，草编的小船跟着跑了！', night='小船顺着水漂走了，只听见哗啦哗啦的。',
                     rain='水涨了，这一只跑得比谁都快！')),
     dict(id='mead_rope', at=(40, 18), do='look', verb='拉绳子', name='风帆绳', wide=(-1, 0),

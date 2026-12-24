@@ -3,13 +3,14 @@ import { MILL, oldmill, oldmillLive, oldpump, oldpumpLive } from './windmill_mea
 import { PROPS } from './windmill_meadow_props.js'
 import { lullabyPicture } from './windmill_meadow_snorlax.js'
 import { FARM, ROLLER, roller } from './windmill_meadow_farm.js'
+import { BEDS, GARDEN, milestone } from './windmill_meadow_garden.js'
 import { GROUND } from './windmill_meadow_ground.js'
 import { LIVE, oddishBed, scene } from './windmill_meadow_live.js'
 
 export default {
   houses: { meadow_mill: MILL },
-  props: { ...PROPS, ...FARM, oldmill, oldpump },
-  ground: GROUND, overRoad: ['land', 'ruts'], scene,
+  props: { ...PROPS, ...FARM, ...GARDEN, oldmill, oldpump },
+  ground: { ...GROUND, beds: BEDS }, stone: milestone, overRoad: ['land', 'ruts'], scene,
   flat: ['stile'],
   eggPictures: { 'lullaby.small': lullabyPicture, 'lullaby.middle': lullabyPicture, 'lullaby.big': lullabyPicture },
   front: { rick: ['rickfront', 3] },

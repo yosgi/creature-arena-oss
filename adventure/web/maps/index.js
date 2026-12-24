@@ -22,6 +22,8 @@
 //   eggs      { 'egg.prop': ({ art, c, t }, x, ground y, state) => draw a thing of an easter egg }
 //   eggPictures { 'egg.take': ({ art, c, t }, w, h) => draw the background of its journal picture }
 //   gust      (x, y, seconds) => 0-1: how hard it blows there, where the look has wind (wind.js)
+//   stone     (art, c, x, ground y, ink, open, seconds) => draw the stone for fast travel, whose
+//               engraving has the colour `ink`; its light and question mark are common to all
 //   scene     (environment) => draw anything else, every frame
 import evergreenWood from './evergreen_wood.js'
 import fogWoods from './fog_woods.js'

@@ -21,6 +21,14 @@ HAND_AT = {'bread': (53, 24), 'flute': (52, 24)}
 HAND_GAP = .45  # seconds between two presses of one trainer
 HAND_WAIT = 5  # after this long without a press it goes on by itself
 # Seconds from the last press until it gets up and leaves.
+# Where the two watch it get up. STEP_ASIDE seconds before it goes they step back, so that it passes
+# behind them; after a battle it lies down right there, and they make room to the west.
+FRONT = ((50, 25), (52, 25))
+BACK = ((50, 26), (52, 26))
+ASIDE = {'fight': ((47, 26), (47, 27))}
+STEP_ASIDE = 1.7
+XIAOSUI_ASIDE = {'fight': (48, 24)}  # and Xiaosui; else (48, 26)
+SETTLED = 1  # seconds after it lies down, or is far away, before anybody speaks
 SHOW = {'bread': 9.2, 'flute': 9.4, 'fight': 7.6, 'lullaby': 7.0}
 
 # ---- Pushing ----

@@ -9,10 +9,10 @@ from activities.map_play import SPOTS
 from reading import read_all
 from rooms.saves import REMODELED_REGIONS
 from stories import meadow_folk
-from stories.meadow_data import BODY, CART_CELLS, ENTRANCE, MEADOW, NAPS, RANCH, SIDE
+from stories.meadow_data import BACK, BODY, CART_CELLS, ENTRANCE, MEADOW, NAPS, RANCH, SIDE
 from stories.meadow_flour import FLOUR
 from stories.meadow_folk import DAYS, DUO, MAILI, NAMES, PU
-from test_meadow_story import clock, game, ids, lead, run, wake
+from test_meadow_story import clock, game, ids, lead, run, told, wake
 from world.regions import Z, cell, center, clear
 from world.sky import RAIN
 
@@ -81,7 +81,7 @@ class SongWithoutTheFriend(unittest.TestCase):
         f = self.check(lambda f: f.players[1].update(region=TIDE, pos=center(30, 30)))
         self.assertEqual(TIDE, f.players[1]['region'])
         self.assertIsNone(f.panel[1])
-        run(f, .2)
+        self.assertTrue(told(f))
         self.assertNotIn('你也有。」\n乙', str(f.actions(0)['text']))  # nobody answers from far away
         self.assertNotIn('乙：', str(f.actions(0)['text']))
 
@@ -349,7 +349,7 @@ class Roles(unittest.TestCase):
                 if f.road_move and f.road_move['phase'] == 'leave':
                     break
             self.assertLess(most, 12, at)
-            self.assertLess(dist(f.players[1]['pos'], center(52, 25)), 3)
+            self.assertLess(dist(f.players[1]['pos'], center(*BACK[1])), 3)
 
 
 def riding(f, i, at=(50, 25)):
@@ -516,6 +516,7 @@ class Words(unittest.TestCase):
                 run(f, 5)
             wake(f, 'flute')
             run(f, 60, f.road_ready)
+            self.assertTrue(told(f))
             self.assertEqual(push, '推了半天' in str(f.actions(0)['text']))
 
     def test_xiaosui_tells_her_trouble_once(self):
@@ -727,7 +728,7 @@ class WhoHearsAboutIt(unittest.TestCase):
         for _ in range(900):
             f.tick(.1)
             opened = [a or bool(p and p[0] == 'meadow_result') for a, p in zip(opened, f.panel)]
-            if f.road_ready() and f.now-f.mead_open > 2:
+            if f.road_ready() and not f.mead_result and f.now-f.mead_open > 2:
                 break
         return f, opened
 
@@ -754,7 +755,7 @@ class WhoHearsAboutIt(unittest.TestCase):
         page = f.panel[1] = (PU, f.ticket)
         f.offered[1] = f.passed[0] = f.ticket  # the friend does not listen in
         self.assertTrue(run(f, 60, f.road_ready))
-        run(f, 1)
+        run(f, 8)
         self.assertEqual(page, f.panel[1])
         f.panel[1] = None
         run(f, .3)
@@ -848,6 +849,14 @@ class WhileSomebodySings(unittest.TestCase):
             self.assertEqual('lullaby', f.flags.get('road_method'))
             self.assertTrue(run(f, 60, f.road_ready))
             self.assertFalse(f.hushed(0))
+
+    def test_the_two_wake_up_and_step_out_of_its_way(self):
+        for solo in (True, False):
+            f = self.sing(solo)
+            self.begin(f)
+            self.assertTrue(run(f, 60, lambda: f.mead_walk))
+            for i in (0, 1):
+                self.assertLess(dist(f.players[i]['pos'], center(*BACK[i])), 3)
 
     def test_a_friend_far_away_still_fights(self):
         f = self.sing(friend=(12, 30))

@@ -1,6 +1,7 @@
 // Snorlax as big as a hill, painted in code: asleep on its back, sitting, and on its feet.
 // windmill_meadow_story.js animates it. No document or window here, so it can be painted in node.
-import { K, Pix } from './pix.js'
+import { bayer } from '../terrain.js'
+import { K, Pix, clamp } from './pix.js'
 
 const FUR = '#3d7c88', CREAM = '#efdcae', CLAW = '#fbf4e0', SOLE = '#e2bd8a', INK = '#22303c', MOUTH = '#a83e46'
 const ink = K(INK)[1]
@@ -10,6 +11,19 @@ const claws = (p, x, y, dx, dy, n = 3) => { for (let i = 0; i < n; i++) p.poly([
 function foot(p, x, y, s = 1) {
   p.ball(x, y, 14 * s, 12 * s, FUR); p.ball(x, y + 1, 11 * s, 9.5 * s, CREAM, { flat: .35 }); p.ball(x, y + 3, 5.5 * s, 4.5 * s, SOLE, { flat: .5 })
   for (const d of [-7, 0, 7]) p.poly([[x + d * s - 2.4, y - 8 * s], [x + d * s + 2.4, y - 8 * s], [x + d * s, y - 14 * s]], CLAW, 4)
+}
+// A round limb along points [x, y, radius], shaded like the balls of the body.
+function limb(p, points) {
+  const R = K(FUR), box = [0, 1].map(n => [Math.min(...points.map(q => q[n] - q[2])), Math.max(...points.map(q => q[n] + q[2]))])
+  for (let y = Math.floor(box[1][0]); y <= box[1][1]; y++) for (let x = Math.floor(box[0][0]); x <= box[0][1]; x++) {
+    let best = 1, nx = 0, ny = 0
+    for (let i = 1; i < points.length; i++) {
+      const [a, b, q] = points[i - 1], [u, v, w] = points[i], k = clamp(((x - a) * (u - a) + (y - b) * (v - b)) / ((u - a) ** 2 + (v - b) ** 2 || 1), 0, 1)
+      const m = q + (w - q) * k, s = (x - a - (u - a) * k) / m, t = (y - b - (v - b) * k) / m, d = s * s + t * t
+      if (d < best) { best = d; nx = s; ny = t }
+    }
+    if (best < 1) p.set(x, y, R[clamp(Math.floor((-.5 * nx - .65 * ny + .58 * Math.sqrt(1 - best)) * 4.6 + 1.3 + (bayer(x & 1023, y & 1023) - .5) * .6), 1, 5)])
+  }
 }
 // The face around (x, y). turn moves it to the side it looks at.
 function face(p, x, y, { eyes = 'shut', mouth = 'smile', turn = 0, tilt = 0 } = {}) {
@@ -36,24 +50,49 @@ function face(p, x, y, { eyes = 'shut', mouth = 'smile', turn = 0, tilt = 0 } = 
 }
 const ear = (p, x, y, s) => { p.poly([[x - 7, y + 9], [x + 7, y + 9], [x + s * 4, y - 9]], FUR, (u, v) => u < x ? 4 : 2); p.poly([[x - 3, y + 8], [x + 3, y + 8], [x + s * 3, y - 2]], '#2c5a66', 2) }
 
+// Where hands press into the belly: dark towards the light, a bright rim on the other side.
+function hollow(p, cx, cy, rx, ry) {
+  const R = K(CREAM)
+  for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) {
+    const nx = x / rx, ny = y / ry, d = nx * nx + ny * ny
+    if (d <= 1) p.set(cx + x, cy + y, R[clamp(Math.floor(3.4 + (nx * .6 + ny * .8) * d * 2.4 - (1 - d) * 1.3 + (bayer(x & 7, y & 7) - .5) * .7), 1, 5)])
+  }
+}
+
 // On its back, head to the west, feet to the east. breath 0..1 lifts the belly; roll shifts it.
-export const LIE = [156, 104, 78, 94]
-export function lie(breath = 0, { eyes = 'shut', mouth = breath > .5 ? 'snore' : 'smile', roll = 0, dent = null } = {}) {
+export const LIE = [164, 104, 78, 94]
+export function lie(breath = 0, { eyes = 'shut', mouth = breath > .5 ? 'snore' : 'smile', roll = 0, dent = null, arm = true } = {}) {
   const p = new Pix(...LIE), up = breath * 9, x = roll * 5
   p.ball(6, -20, 58, 21, FUR)                              // the back on the ground
   p.ball(8 + x, -33 - up * .5, 46, 30 + up * .5, FUR)      // the belly's fur rim
   p.ball(9 + x, -36 - up * .55, 40, 28 + up * .55, CREAM, { noise: .1, lo: 2 })
-  if (dent) p.ball(9 + x + dent, -34, 9, 8, '#e3cb98', { flat: .4 })
+  if (dent) hollow(p, 9 + x + dent, -34, 11, 10)
   // A crease and the navel move with the breath.
   arc(p, 8 + x - 26, 8 + x + 26, q => -13 - ((q - 8 - x) / 26) ** 2 * 5, K(CREAM)[1])
   p.ball(10 + x, -27 - up * .7, 1.6, 1.2, SOLE, { lo: 1 })
-  foot(p, 60, -15); foot(p, 45, -11, 1.05)
+  foot(p, 60 + x * .3, -15 - Math.max(0, x) * .5); foot(p, 45 + x * .3, -11 - Math.max(0, x) * .25, 1.05)
   ear(p, -66, -47, -1); ear(p, -40, -52, 1)
   p.ball(-52, -26, 24, 23, FUR)
-  face(p, -52, -24, { eyes, mouth, tilt: -.12, turn: .2 })
+  face(p, -52, -24, { eyes, mouth, tilt: -.12 + roll * .05, turn: .2 + roll * .28 })
   // The near arm lies across the side of the belly.
-  p.ball(-19 + x * .4, -13 - up * .1, 20, 10, FUR); claws(p, -5 + x * .4, -13 - up * .1, 5, 1.6)
+  if (arm) { p.ball(-19 + x * .4, -13 - up * .1, 20, 10, FUR); claws(p, -5 + x * .4, -13 - up * .1, 5, 1.6) }
   return p.edge(.4).shadow(4, 0, 68, 9)
+}
+
+// An arm that pats a head while it lies there, a picture of its own in the place of lie(). The near
+// one comes from under the chin, the far one from behind the head: both leave the face free.
+// (tx, ty): where the head is, k: from the body (0) to over it (1), beat 0..1: how far the paw is up.
+// part: the arm is behind the trainer, the paw on top.
+export function pat(side, tx, ty, k, beat, part) {
+  const p = new Pix(124, 116, 118, 98), near = side === 'near'
+  const from = near ? [-30, -5] : [-36, -42], rest = near ? [-48, -2] : [-50, -50]
+  const x = rest[0] + (tx - rest[0]) * k, y = rest[1] + (ty - rest[1]) * k ** 1.5 - beat * 7
+  const bend = near ? [-50 + (tx + 1) * .5 * k, 9 + 6 * k] : [-48 - 14 * k, -50 - 42 * k], points = []
+  for (let n = 0; n <= 10; n++) { const q = n / 10, a = (1 - q) ** 2, b = 2 * q * (1 - q), c = q * q; points.push([from[0] * a + bend[0] * b + x * c, from[1] * a + bend[1] * b + y * c, 10 + Math.sin(q * 3.14) * 1.5]) }
+  if (part === 'arm') { limb(p, points); return p.edge(.4) }
+  p.ball(x, y, 12, 10, FUR)
+  for (const d of [-6, 0, 6]) p.poly([[x + d - 5, y + 5], [x + d - 1, y + 5], [x + d - 4, y + 12 - Math.abs(d) * .3]], CLAW, 4)
+  return p.edge(.4)
 }
 
 // Upright. sit: feet towards us; otherwise step -1, 0, 1 lifts the left or right foot.
