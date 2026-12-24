@@ -40,7 +40,7 @@ SHEEP_HOME = (24, 22)
 LEAD = 'ranch_lead'
 # After the exposure Xiaojuan goes on sleeping and Amu stays beside it. They return to the hut
 # once both players have left the ranch.
-HERDER_BESIDE = (34, 32)
+HERDER_BESIDE = (32, 31)  # in front of the parasol; ranch_people.js knows it too
 # A'Xiang and Xiaomang run off along the southern road.
 RUN_FROM, RUN_TO = (33, 29), (32, 41)
 RUN_SPEED = 130
@@ -81,6 +81,12 @@ EXPOSE = (
     ('小芒', '它认得他，不认得你。还给人家吧。', 'axiang:beg xiaomang:show lamb:wake'),
 )
 
+AGAIN = (
+    ('阿响', '还来？我刚才……那是让着你们！', 'axiang:block lamb:wake'),
+    ('小芒', '阿响，你腿在抖。', 'xiaomang:sigh lamb:wake'),
+    ('A', '小卷都站到阿牧身边了，你还拦？再来！', 'axiang:shock xiaomang:away lamb:wake'),
+)
+
 
 PAID_ROWS = (('旁白', '阿响收下金币，嘴上说着要去买药，脚却朝路口走。'),
              ('A', '药房在另一边。他这是要去哪儿？'), ('B', '趁他还在附近，我们先去牧人小屋。'))
@@ -91,6 +97,7 @@ class RanchStory:
         # after the win: {'start': time they ran, or None while a result is still open}
         self.ranch_run = None
         self.ranch_stay = False  # after the win: Xiaojuan and Amu are still where they were
+        self.ranch_lost = False  # he has won once: nobody tells it all from the beginning again
         self.ranch_tale = None
         self.ranch_acts = {}  # what is being done with the hands right now (ranch_stage.py)
 
@@ -262,6 +269,8 @@ class RanchStory:
                 )
                 rows = EXPOSE + dispute + (
                     ('A', '少来这套。打一场，输了就老实认账！', 'axiang:cheer xiaomang:sigh lamb:wake'),)
+                if self.ranch_lost:
+                    rows = AGAIN
                 if FRAUD not in self.busy_sites and FRAUD not in self.flags:
                     buttons = self.fight_buttons(i)
             elif CHOICE in self.flags:
@@ -368,6 +377,7 @@ class RanchStory:
         if key == SHEEP:
             point['blanket'] = self.flags.get('farm_blanket') == 'lamb'
             point['back'] = FRAUD in self.flags
+            point['awake'] = self.ranch_lost and FRAUD not in self.flags
             point['verb'] = '看看它'
             if FRAUD in self.flags and not self.ranch_stay:
                 point.update(x=SHEEP_HOME[0], y=SHEEP_HOME[1])
@@ -447,6 +457,8 @@ def register(places):
 def after_battle(field, trial, outcome):
     if trial.site['id'] == FRAUD and outcome == 'A':
         field.ranch_won(trial.seats)
+    elif trial.site['id'] == FRAUD and outcome in ('B', 'draw'):
+        field.ranch_lost = True
 
 
 def result_closed(field, i, value):

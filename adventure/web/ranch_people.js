@@ -143,17 +143,17 @@ function stepBack(id, u, v, players, z, t, right = 16) {
 // ---- The lamb and the two who claim it ----
 // aside: the parasol is stuck in the grass beside it, so that whoever stands behind can be seen.
 function lamb(art, c, s, u, v, near, t, now, ids, aside) {
-  const key = ids.mareep, scale = fit(art, key, 30), [act, age] = gesture('lamb', t)
+  const key = ids.mareep, scale = fit(art, key, 30), [act, since] = gesture('lamb', t), age = s.awake ? 99 : since
   const shade = u + (aside ? 34 : 0)
-  if (!s.back && act !== 'wake') parasol(art, shade, v, t)
-  if (act === 'wake') {
-    // It yawns, stands up and trots to whoever called it.
-    const goal = [near[0] + (near[0] < u ? 22 : -22), near[1] + 6], far = hypot(goal[0] - u, goal[1] - v), k = clamp((age - 1.3) * 70 / max(1, far))
+  if (!s.back && !s.awake && act !== 'wake') parasol(art, shade, v, t)
+  if (act === 'wake' || s.awake) {
+    // It yawns, stands up and trots to Amu, who called it.
+    const [hx, hy] = at(...BESIDE), goal = [hx + 13, hy + 18], far = hypot(goal[0] - u, goal[1] - v), k = clamp((age - 1.3) * 70 / max(1, far))
     parasol(art, shade, v, t)
     if (age < 1.3) return art.sprite(key, u + 12, v + 8, 7, 'Idle', scale * (1 + sin(clamp(age / 1.3) * PI) * .12), 0, false, true)
     const x = mix(u + 12, goal[0], k), y = mix(v + 8, goal[1], k)
     art.sprite(key, x + (k === 1 ? sin(t * 6) * 1.3 : 0), y, k < 1 ? toward(goal[0], goal[1], x, y) : 0, k < 1 ? 'Walk' : 'Idle', scale, t, false, true)
-    if (k === 1) drawEmote(c, EMOTES.heart, x, y, t, 27)
+    if (k === 1 && age < 8) drawEmote(c, EMOTES.heart, x, y, t, 27)
     return
   }
   const ear = act === 'ear' && age < .5 || !act && now % 7 < .25
@@ -377,6 +377,18 @@ export function camera(trip, me, cx, cy, pos, t, shared) {
   C.k = clamp(C.k + (goal ? dt / .9 : -dt / .7))
   const k = soft(C.k)
   return k ? [mix(cx, C.x, k), mix(cy, C.y, k)] : [cx, cy]
+}
+
+// ---- Amu calls his lamb ----
+// While the two are being shown up he leaves the trainer he followed and goes to the lamb. old: his
+// place in world.js, which draws him. Null while he simply follows.
+const BESIDE = [32, 31] // HERDER_BESIDE in ranch.py
+export function herder(trip, old, owner, dt) {
+  if (!trip?.ranch || !old) return null
+  // After a lost battle he stays with it, for it is wide awake now.
+  if (!trip.spots.some(s => s.id === 'ranch_sheep' && s.awake || trip.point?.id === 'ranch_fraud' && s.id === 'ranch_fraud' && s.mood === 'caught')) return null
+  const [x, y] = old.pos, [a, b] = at(...BESIDE), far = hypot(a - x, b - y), k = min(1, dt * 110 / max(1, far)), pos = [mix(x, a, k), mix(y, b, k)], moving = far > 1
+  return { ...old, pos, anchor: [...owner], trail: [[...owner]], length: hypot(pos[0] - owner[0], pos[1] - owner[1]), headingAt: pos, moving, face: moving ? toward(a, b, x, y) : 2 }
 }
 
 // ---- Xiaodou and the kite ----

@@ -86,7 +86,8 @@ class RanchStoryTest(unittest.TestCase):
         self.assertEqual(field.life.coins, [40, 60])
         self.assertNotIn(FRAUD, field.flags)
         field.act(1, 'ok', None)
-        self.talk(1)
+        self.assertIn('让着你们', self.talk(1)['text'])  # not everything from the beginning
+        self.assertTrue(field.nearest(1, SHEEP)['awake'])
         self.choose(1, 'fight')
         field.finish_trial(field.fights[1], 'A')
         self.assertEqual(field.life.coins, [80, 100])

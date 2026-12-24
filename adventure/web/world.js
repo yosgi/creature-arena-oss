@@ -10,7 +10,7 @@
 import { tr } from './i18n.js'
 import * as life from './life.js'
 import * as north from './north.js'
-import { camera as ranchCamera } from './ranch_people.js'
+import { camera as ranchCamera, herder as ranchHerder } from './ranch_people.js'
 import { drawEmote } from './emotes.js'
 import * as actions from './actions.js'
 import { roadworks } from './roadworks.js'
@@ -276,7 +276,9 @@ export function frame(t,list) {
     // Escort: behind the player it follows, on the other side (at most one per player).
     const trip=scene.trip
     const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
-    if(escortDrawn(escort)) trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene)
+    const calls=ranchHerder(trip,companions.get('escort'+i),placed[i],dt)
+    if(calls) companions.set('escort'+i,calls)
+    else if(escortDrawn(escort)) trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene)
     else companions.delete('escort'+i)
     // No dust while separated: both cameras share the particles, which would give the partner's
     // steps away.

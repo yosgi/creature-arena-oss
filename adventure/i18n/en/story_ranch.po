@@ -98,6 +98,18 @@ msgstr "Mango"
 msgid "它认得他，不认得你。还给人家吧。"
 msgstr "It knows him. It doesn't know you. Give it back."
 
+#: server/stories/ranch.py
+msgid "还来？我刚才……那是让着你们！"
+msgstr "Again? I was… I was going easy on you back there!"
+
+#: server/stories/ranch.py
+msgid "阿响，你腿在抖。"
+msgstr "Jingle, your legs are shaking."
+
+#: server/stories/ranch.py
+msgid "小卷都站到阿牧身边了，你还拦？再来！"
+msgstr "Curly’s already standing with Shep, and you’re still in the way? One more time!"
+
 #. said by 旁白
 #: server/stories/ranch.py
 msgid "阿响收下金币，嘴上说着要去买药，脚却朝路口走。"
