@@ -44,7 +44,7 @@ export function draw(c, rows, look, view, env, t, low = false, blow = gustAt) {
   c.fill()
   // Curls and leaves: at most one of each in a field of 340 x 260, at its own time.
   c.lineCap = 'round'; c.lineJoin = 'round'
-  for (let j = Math.floor((y - 60) / 260); j <= (y + h) / 260; j++) for (let i = Math.floor((x - 160) / 340); i <= (x + w) / 340; i++) {
+  for (let j = Math.floor((y - 60) / 260); j <= (y + h) / 260; j++) for (let i = Math.floor((x - 160) / 340); i <= (x + w + 60) / 340; i++) {
     const seed = i * 31 + j * 57, turn = t / 8.5 + hash(seed, 1) * 9, n = Math.floor(turn), q = (turn - n) / .3
     if (q < 1 && hash(seed, n) < .55) {
       const u = i * 340 + hash(seed + 3, n) * 210 + q * 34, v = j * 260 + 30 + hash(seed + 5, n) * 200
