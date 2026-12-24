@@ -107,7 +107,7 @@ class EggHints:
             for egg in sorted(near, key=lambda e: self.egg_far(e, i)):
                 if self.egg_far(egg, i) > egg.hint*TILE or not self.egg_free(i):
                     break
-                if self.egg_hint[i] or egg.both and self.egg_hint[1-i] is egg:
+                if self.egg_hint[i] or self.egg_hint[1-i] is egg and 1-i in self.egg_seats(egg, i):
                     continue
                 slot = next((n for n in self.party[i][1:]
                              if (take := self.egg_fits(egg, i, n)) and self.egg_new(egg, take)), None)
