@@ -101,9 +101,9 @@ class TextBox(unittest.TestCase):
 
     def test_a_new_box_leaves_the_place_of_the_hint_that_comes_back(self):
         got = node("""
-          const mate=L.partner(200,110), who=[...L.person(200,150), mate], [hint]=T.hintsToCome(who)
+          const mate=L.partner(200,110), who=[...L.person(200,150), ...mate], [hint]=T.hintsToCome(who)
           const top=T.bestTop([120,0,160,24],260,[...who,...T.hintsToCome(who)],50)
-          out([hint[3]===mate[1],hit([120,top,280,top+24],hint)])""")
+          out([hint[3]===mate[0][1],hit([120,top,280,top+24],hint)])""")
         self.assertEqual([True, False], got)
 
 

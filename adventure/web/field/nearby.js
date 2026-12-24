@@ -185,7 +185,7 @@ export function promptNear(x,y) {
   }
   // Walking away is allowed in any scene, so whoever watches still gets the door they stand in.
   if(watching(state.scene.trip?.eggs?.scene,x,y)) { gates(); enter(); return }
-  for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:near,
+  for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee&&!gyms.enters(state.scene,s.id))offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:near,
     {home:s.home,live:livingSpot(s),difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
   const post=!indoor && index.signs?.[region]
   // Easter eggs with a button of their own (stories/eggs.py). The server walks up to it.

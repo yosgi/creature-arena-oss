@@ -58,7 +58,7 @@ import { layersOf, groundShadows } from './world/light_layers.js'
 import { lampsOutside } from './world/lamplight.js'
 import { watchFire, firesSeen } from './world/firelight.js'
 import { moodAt, blank } from './daylight.js'
-import { splitCamera, halfPlane, clipTo, halves, seamShown, drawSeam } from './world/camera.js'
+import { splitCamera, halfPlane, clipTo, halves, gather, lookUp, seamShown, drawSeam } from './world/camera.js'
 import {
   frames, companions, smooth, escortLook, escortDrawn, trailCompanion
 } from './world/motion.js'
@@ -248,12 +248,10 @@ export function draw(c,s,me,w,h,t) {
   frame(t,[{s,me}])
   drawView(c,s,me,w,h,t)
 }
-// The room is still being painted under the dark of the door; its fade starts when it is done.
-function arriveNow(R) {
-  const now=performance.now()/1000
-  if(R===cur) arrivalAt=now
-  for(const [k,S] of seatRegion) if(S===R) arrivals.set(k,now)
-}
+// Both players share the view of a small room. When whoever sees a picture arrived: whoever enters
+// second causes no second fade.
+const sharing=(R,s,me,cam)=>R.indoor && !!cam?.split && !!s.players[1-me]?.pos
+const arrivedAt=(me,shared)=>shared ? Math.min(...[me,1-me].map(i=>arrivals.get(i) ?? Infinity)) : arrivals.get(me) ?? arrivalAt
 export function frame(t,list) {
   wakeBakery()
   const used=new Set()
@@ -263,15 +261,15 @@ export function frame(t,list) {
   }
   if(!used.size) return
   countFrame()
+  const alone=[...used].every(waits)
   for(const R of used) {
     R.seen=frameNo
     regions.delete(R.z); regions.set(R.z,R)
-    if(waits(R)) paintSoon(R,list.find(({s,me})=>regions.get(s.players[me].region)===R).s)
+    if(waits(R)) paintSoon(R,list.find(({s,me})=>regions.get(s.players[me].region)===R).s,alone)
     if(waits(R)) continue
     if(!R.shown) {
       const {s,me}=list.find(({s,me})=>regions.get(s.players[me].region)===R)
       show(R,s.players[me].pos)
-      if(R.late) arriveNow(R)
     }
     if(frameNo-lastGap>2) warm(R)
   }
@@ -295,11 +293,14 @@ export function frame(t,list) {
   })
   placedIn=who.map(({p})=>p.region)
   // A flight or a story can move somebody within a map: the ground there may be missing as well.
+  // Two who are moved together do not go equally far, but it is one move.
+  const far=[0,0]
   for(const {s,me} of list) {
     const z=s.players[me].region, was=stood[me], [a,b]=placed[me]
-    if(was?.[0]===z && Math.hypot(was[1]-a,was[2]-b)>200) jumps[me]=t
+    if(was?.[0]===z) far[me]=Math.hypot(was[1]-a,was[2]-b)
     stood[me]=[z,a,b]
   }
+  far.forEach((way,me)=>{ if(way>200 || way>120 && far[1-me]>200) jumps[me]=t })
   // What the camera looks at: normally the player; while the village in Red Rock Valley vanishes,
   // the camera moves by itself (valley.eye). Merged and split views centre on this.
   eyes=who.map(({p,s},i)=>valley.eye(regions.get(p.region)?.map,(list.find(q=>q.me===i)?.s||s).scene.trip,placed[i],t))
@@ -388,7 +389,11 @@ export function drawView(c,s,me,w,h,t,cam) {
   const co=cam||couch, target=cam ? cam.target??null : hooks.target()
   // Draw the region this seat is in, or only a background until it is ready.
   const R=regions.get(s.players[me].region)
-  if(!ready(R,me) || waits(R)) {
+  // A room that is not painted yet is lacking like missing ground: dark until it is there, or for as
+  // long as anybody waits (arrival.js); then it is finished at once.
+  const unpainted=ready(R,me) && waits(R)
+  if(unpainted) open=false
+  if(!ready(R,me) || unpainted && curtain(me,R,arrivedAt(me,sharing(R,s,me,cam)),jumps[me],true,t)===1) {
     if(!cam && couch?.top) return c.clearRect(0,0,w,h)
     c.save()
     let poly=null
@@ -446,10 +451,15 @@ export function drawView(c,s,me,w,h,t,cam) {
   const snap=v=>Math.round(v*2)/2
   // The buttons and cards of the page as rectangles on a view.
   const controls=v=>[...(cam ? cam.controls?.(v)||[] : hooks.edgeRoom(v)?.avoid||[])]
-  const inside=(u,v)=>[clamp(u-w/2,0,Math.max(0,width-w)),clamp(v-h/2,0,Math.max(0,height-h))]
-  const both=!!(cut||clip||cam?.split) && !!pos[1-me], P=cam?.pts||couch?.pts||looks
+  // A gym has a high wall above its plan (rooms/shell.js: head); the camera may look up there,
+  // and does so the nearer somebody is to the stage below it.
+  const head=indoor && R.room ? rooms.headOf(R.room) : 0, raise=v=>v-head*.95*clamp((250-v)/170,0,1)
+  const inside=(u,v)=>[clamp(u-w/2,0,Math.max(0,width-w)),clamp(raise(v)-h/2,-head,Math.max(-head,height-h))]
+  if(head) cy=raise(cy)
+  const both=!!(cut||clip||cam?.split) && !!pos[1-me], hall=!!head && both, P=hall ? gather(cam?.pts||looks,w,h) : cam?.pts||couch?.pts||looks
   // Each half of the screen has its own camera; together or apart: camera.js.
-  const parts=both?halves(P,w,h,inside):null
+  const parts=hall?lookUp(halves(P,w,h,inside),cam?.pts||looks,44):both?halves(P,w,h,inside):null
+  if(hall) [cx,cy]=[parts[me].at[0]+w/2,parts[me].at[1]+h/2]
   if(toward) { seam.shown=seamShown(parts); seam.ux=toward.ux; seam.uy=toward.uy }
   let other=parts?.[1-me].at, low=0
   // For a dialogue the camera also makes room for the friend beside this player and for whoever
@@ -471,12 +481,15 @@ export function drawView(c,s,me,w,h,t,cam) {
     cx=px+w/2-mx; cy=py+h/2-my; low=Math.max(0,-my)
     if(both) other=[other[0]-mx,other[1]-my]
   }
-  const corner=(u,v)=>[indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(u,0,width-w)),
+  // low: how far the camera goes down for a dialogue, beyond the edge if need be.
+  const edges=(u,v,height)=>[indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(u,0,width-w)),
     indoor && (height<=240 || height<=h)?snap((height-h)/2+low):snap(clamp(v,0,height-h+low))]
+  const corner=(u,v)=>{ const [a,b]=edges(u,v+head,height+head); return [a,b-head] }
   if(indoor) {
     const ats=both?parts.map(p=>corner(...p.at)):[corner(cx-w/2,cy-h/2)]
     low=Math.max(0,-shift('room'+(both?'':me),t,w,h,[],[],talkIn(ats))[1])
     cy+=low
+    if(both) other=[other[0],other[1]+low]
   }
   const [x,y]=corner(cx-w/2,cy-h/2), half=parts?.[me].half
   view=R.view=views[me]={x,y,w,h}
@@ -631,7 +644,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const rim=rimOf(sun) // 0 indoors; creatures in the water stand out by the light of the moon
   art.sunlight(sun.shade,sun.morning?-1:1)
   if (indoor) {
-    const home=index.regionIds?.[region], townHouse=R.room ? rooms.draw(art,c,objects,{id:R.room,map,scene:s.scene,env,t,people:pos.filter((_,i)=>s.players[i].region===region),others:[...s.scene.people||[],...[s.scene.keeper,s.scene.leaving].filter(Boolean)].map(q=>[q[3]*24+12,q[4]*24+12])}) : drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
+    const home=index.regionIds?.[region], townHouse=R.room ? rooms.draw(art,c,objects,{id:R.room,map,scene:s.scene,env,t,people:pos.filter((_,i)=>s.players[i].region===region),pets:[0,1].map(i=>s.players[i]?.region===region && companions.get('f'+i)?.pos).filter(Boolean),others:[...s.scene.people||[],...[s.scene.keeper,s.scene.leaving].filter(Boolean)].map(q=>[q[3]*24+12,q[4]*24+12])}) : drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
     weather.panes(c,windowPanes(region-index.zones.length,index.regionIds?.[region],map.gym||map.hall||townHouse),env)
     if(!map.plan && !townHouse) workshop(art,map.furniture,t)
     if(!map.gym && !map.plan && !map.hall && !townHouse) {
@@ -752,7 +765,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const follower=fresh[i] && !aboard && !mounts.hidesFollower(i,p) && !town.performing(s.scene.trip,i) && companions.get('f'+i)
     if(follower && !(R.gym && gyms.helping(s.scene,i)) && s.scene.trip?.north?.helper?.[0]!==i) { // a follower helping with a door or rope is drawn by north.js
       const [px,py]=follower.pos, part=egg.actorOf(s,i)
-      labels.keepFree(labels.partner(px,py))
+      labels.partner(px,py).forEach(labels.keepFree)
       const behind=!part && pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-px)<16 && Math.abs(v-py)<20)
       objects.push([behind ? -1 : py,()=>{
         c.save()
@@ -848,7 +861,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     }])
   })
   if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)
-  const together=indoor && !!cam?.split && !!pos[1-me]
+  const together=sharing(R,s,me,cam)
   life.residents(art,objects,s.scene.people,t,indoor?0:env.wet,name=>talkHop(o=>o.who===name),c)
   const keeper=indoor && s.scene.keeper, staff=keeper || indoor && s.scene.leaving
   if(staff)life.keeper(art,objects,staff,t,s.scene.gait||[])
@@ -938,9 +951,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     for(let n=0;n<6;n++) rect(x,height-4*n-4,w,4,'rgba(18,38,49,'+(.9-n*.15).toFixed(2)+')')
     rect(x,height,w,y+h-height,'#122631')
   }
-  // Both players share the view of a small room: whoever enters second causes no second fade.
-  const arrived=together ? Math.min(...[me,1-me].map(i=>arrivals.get(i) ?? Infinity)) : arrivals.get(me) ?? arrivalAt
-  const lacking=gapsNow()>lacked, dark=curtain(me,R,arrived,jumps[me],lacking,t)
+  const lacking=gapsNow()>lacked, dark=curtain(me,R,arrivedAt(me,together),jumps[me],lacking,t)
   // First what somebody waits for, then the place they may go to next, then the rest of the map.
   if(lacking) lastGap=frameNo
   else if(frameNo-lastGap>2 && !placeAhead(map,indoor,pos[me],w,h) && !indoor) prefetch(R)

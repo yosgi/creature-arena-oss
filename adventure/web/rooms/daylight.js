@@ -3,7 +3,7 @@
 // time (see `moment`) and kept until the next step. Pure code: the results are Pix pictures or plain
 // arrays, rooms.js puts them on the canvas.
 import { Pix, K, clamp, hash3, bayer } from '../maps/pix.js'
-import { paneAt, mod } from './shell.js'
+import { paneAt, mod, drain } from './shell.js'
 
 const mix = (a, b, k) => a.map((v, n) => v + (b[n] - v) * k)
 // hour, upper sky, sky at the horizon, sunlight, how strong it is
@@ -77,15 +77,17 @@ const range1 = (x, size, n) => { for (let k = 1; k < n; k++) if (Math.round(size
 // ---- Sun on the floor ----
 // Light of the windows on the floor (`floor`) and in the air above it (`air`), over the whole room.
 // A window may say how far its light reaches (`reach`), and `glow: 0` turns it off.
-export function sunlight(plan, windows, S) {
+export const sunlight = (plan, windows, S) => drain(sunSteps(plan, windows, S))
+export function* sunSteps(plan, windows, S) {
   const { W, H, floor, top, foot } = plan, ground = new Pix(W, H, 0, 0), air = new Pix(W, H, 0, 0)
   if (S.power < .04) return { ground, air }
   const c = S.sun
   for (const w of windows) {
     const mid = clamp(Math.round(w.x + w.w / 2), 0, W - 1), below = clamp(w.y + w.h + 4, 0, H - 1), base = w.base ?? (foot[below * W + mid] || w.y + w.h + 20), long = (w.reach ?? 46) * (1 + Math.abs(S.lean) * .35), slant = -S.lean * long * .75, first = base + (w.from ?? 7), power = S.power * (w.glow ?? 1)
     if (!power) continue
-    const [nx, ny] = w.bars || [2, 2]
+    const [nx, ny] = w.cast || w.bars || [2, 2]  // cast: other bars in the light than in the glass
     for (let j = 0; j < long; j++) {
+      if (j % 24 === 0) yield
       const k = j / long, y = Math.round(first + j), x0 = w.x + slant * (.2 + k), wide = w.w * (1 + k * .16)
       for (let i = -2; i < wide + 2; i++) {
         const x = Math.round(x0 + i), u = i / wide
@@ -96,8 +98,10 @@ export function sunlight(plan, windows, S) {
         ground.set(x, y, c, 118 * power * step)
       }
     }
-    // The shaft: from the glass down to the patch.
+    // The shaft: from the glass down to the patch. The light of a hatch far above has none.
+    if (w.shaft === false) continue
     for (let y = w.y + 2; y < first + long * .8; y++) {
+      if ((y - w.y) % 32 === 0) yield
       const k = (y - w.y) / (first + long * .8 - w.y), x0 = w.x + slant * 1.1 * k, wide = w.w * (1 + k * .16)
       for (let i = 0; i < wide; i++) { const x = Math.round(x0 + i); if (x >= 0 && x < W && y < H && (floor[y * W + x] || top[y * W + x]) && k * .8 + bayer(x & 3, y & 3) * .5 < 1) air.set(x, y, c, 30 * power * (1 - k * .55)) }
     }
@@ -109,13 +113,14 @@ export function sunlight(plan, windows, S) {
 // The colour the whole room is multiplied with, in pixels of `SCALE`. lamps: [{ x, y, r, color, power }]
 // with y a little above the floor. Null while daylight is enough.
 export const SCALE = 2
-export function shade(plan, lamps, S, { dim = 0 } = {}) {
+export const shade = (plan, lamps, S, spec) => drain(shadeSteps(plan, lamps, S, spec))
+export function* shadeSteps(plan, lamps, S, { dim = 0 } = {}) {
   const dark = clamp(Math.max(S.night, S.dusk * .42, S.after * .34) + dim, 0, 1)
   if (dark < .03) return null
   const W = Math.ceil(plan.W / SCALE), H = Math.ceil(plan.H / SCALE), data = new Uint8ClampedArray(W * H * 4)
   const base = mix([255, 255, 255], S.night > .3 ? [126, 122, 182] : S.dusk > .3 ? [214, 150, 140] : [150, 166, 196], dark)
   const list = lamps.map(q => ({ x: q.x / SCALE, y: q.y / SCALE, r: (q.r || 60) / SCALE, c: q.color || [255, 214, 150], k: (q.power ?? 1) * Math.min(1, dark * 1.6) }))
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  for (let y = 0; y < H; y++) { if (y % 20 === 19) yield; for (let x = 0; x < W; x++) {
     let r = base[0], g = base[1], b = base[2]
     for (const q of list) {
       const d = Math.hypot(x - q.x, (y - q.y) * 1.25) / q.r
@@ -126,7 +131,7 @@ export function shade(plan, lamps, S, { dim = 0 } = {}) {
     }
     const o = (y * W + x) * 4
     data[o] = r; data[o + 1] = g; data[o + 2] = b; data[o + 3] = 255
-  }
+  } }
   return { w: W, h: H, data, dark }
 }
 export { mix }

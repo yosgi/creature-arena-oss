@@ -22,7 +22,10 @@ export function curtain(seat, place, from, jumped, lacking, t) {
   if (!d || d.place !== place || d.from !== from) seats.set(seat, d = { place, from, jumped, since: t, open: lacking ? null : from })
   else if (d.jumped !== jumped) {
     d.jumped = jumped
-    if (lacking && d.open !== null) { d.since = t; d.open = null }
+    // Moved together, both halves turn dark, although the first one painted what the second needs.
+    const other = seats.get(1 - seat), pair = other?.place === place && other.jumped === jumped && t - other.seen < .5
+    if (d.open !== null && (lacking || pair && other.open === null)) { d.since = t; d.open = null }
+    if (pair && lacking && other.open !== null) { other.since = t; other.open = null }
   }
   d.lacking = lacking
   d.seen = t

@@ -100,6 +100,21 @@ class Ground(unittest.TestCase):
           speed=1; out(await play([[D.z,%s],[D.z,%s]],400))""" % (spot(12, 12), spot(13, 12), spot(52, 36), spot(53, 36)))
         self.assertEqual([0, 0], [seat['bare'] for seat in got])
 
+    def test_a_gym_opens_when_its_room_is_lit(self):
+        for zone in ('room.wind_gym', 'room.tide_gym'):
+            got = play("""
+              const X=await import(url+'rooms/rooms.js'), id=%s, rows=[]
+              for(let n=0;n<900;n++){
+                now+=1/60; W.frame(now,[0,1].map(me=>({me,s:D.view[me]})))
+                const lit=X.painted(id,regions.get(D.z).map)
+                for(const me of [0,1]) W.drawView(canvas(),D.view[me],me,450,270,now,{split:true,clip:me===1,defer:true,tags:['1P','2P'],focus:[null,null]})
+                rows.push([lit,W.openTo(0),W.openTo(1)])
+                if(lit && rows.length>5 && rows.at(-5)[0]) break
+              }
+              const from=rows.findIndex(q=>q[0])
+              out([from>0, rows.slice(0,from).some(q=>q[1]||q[2]), rows.at(-1)])""" % json.dumps(zone), zone, ((12, 19), (14, 19)))
+            self.assertEqual([True, False, [True, True, True]], got)
+
     def test_nobody_waits_longer_than_the_limit(self):
         # A painter that never answers: the rough ground of the map after four seconds.
         got = play('speed=0; out(await play([[D.z,%s],[D.z,%s]],280))' % (spot(20, 20), spot(21, 20)))
@@ -122,6 +137,13 @@ class Curtain(unittest.TestCase):
         self.assertAlmostEqual(.5, got[5], 2)
         # Running faster than the painter afterwards does not turn the picture dark.
         self.assertEqual([0, 0], got[6:])
+
+    def test_two_who_are_moved_together_see_the_same_dark(self):
+        for first in (0, 1):  # which half lacks something
+            got = self.ask("""const both=(t,jump,lack)=>[0,1].map(i=>A.curtain(i,'a',10,jump,lack===i,t))
+              both(10,0,-1); both(12,0,-1); both(13,13,%d)
+              console.log(JSON.stringify([both(13.02,13,-1),both(13.18,13,-1),both(14,13,-1),both(14.1,13,0)]))""" % first)
+            self.assertEqual([[1, 1], [.5, .5], [0, 0], [0, 0]], [[round(v, 2) for v in q] for q in got])
 
     def test_a_place_that_is_ready_fades_in_as_from_the_arrival(self):
         self.assertEqual([.5, 0], [round(v, 2) for v in self.ask(

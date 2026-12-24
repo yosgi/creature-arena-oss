@@ -49,7 +49,7 @@ export function placeToast(el, first = false) {
   const r = resting(el), { rects, seen } = takenNow()
   if (!r.width || !seen) return el.style.removeProperty('top')
   const k = innerWidth / seen.w, list = [...rects, ...(first ? hintsToCome(rects) : [])].map(([a, b, c, d, weight]) => [(a - seen.x) * k, (b - seen.y) * k, (c - seen.x) * k, (d - seen.y) * k, weight])
-  if (el.style.top && r.top >= 0 && r.bottom <= innerHeight && !covers(r.left, r.top, r.width, r.height, list.filter(q => q[4] !== LIGHT))) return
+  if (el.style.top && r.top >= 0 && r.bottom <= innerHeight && !covers(r.left, r.top, r.width, r.height, list.filter(q => !(q[4] < 1)))) return
   el.style.top = bestTop([r.left, 0, r.width, r.height], innerHeight, list) + 'px'
 }
 // A box that has just come: whoever uses the thing steps to it as the text appears, so look again in
