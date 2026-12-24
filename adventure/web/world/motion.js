@@ -106,11 +106,11 @@ export function trailCompanion(R,key,x,y,face,side,dt,scene) {
   if(old && g && shut(Math.floor(old[0]/tile),Math.floor(old[1]/tile)) && !shut(Math.floor(x/tile),Math.floor(y/tile))) companions.delete(key)
   const walkable=(a,b)=>{
     const u=Math.floor(a/tile), v=Math.floor(b/tile)
-    return '.,=+'.includes(map.rows[v]?.[u] || '#') && !shut(u,v) && !north.shut(scene.trip,u,v) &&
+    return '.,=+'.includes(map.rows[v]?.[u] || '#') && !north.shut(scene.trip,u,v) &&
       !(scene.obstacles||[]).some(o=>!o.open && o.x===u && o.y===v) && !valley.blocked(map,scene.trip,u,v)
   }
   const spacing=key.startsWith('escort')?(indoor?44:62):(indoor?30:44)
-  const next=companionStep(companions.get(key),x,y,face,side,spacing,dt,walkable)
+  const next=companionStep(companions.get(key),x,y,face,side,spacing,dt,(a,b)=>!shut(Math.floor(a/tile),Math.floor(b/tile)) && walkable(a,b))
   companions.set(key,next)
   return next
 }
