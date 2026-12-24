@@ -84,6 +84,8 @@ class TideScenes:
             return False
         if self.fights[n] or self.results[n] or p.get('battling') or self.life.lines[n] or self.lurk[n]:
             return False
+        if n in self.dragon_pats:
+            return False
         # A short news box counts as free: it comes back after the scene.
         waiting = self.panel[n] and self.panel[n][0] in PAGES
         return bool(own or waiting or not self.busy(n))
@@ -100,11 +102,11 @@ class TideScenes:
         out = {}
         for n, spot in goals.items():
             p, mate = self.players[n], self.solo and n == 1
-            out[n] = _way(p['pos'], center(*spot), self.walls(n, TOWN)) if p['region'] == TOWN else None
-            if mate and (not out[n] or _length(out[n]) > FAR*3):
+            out[n] = walk_way(p['pos'], center(*spot), self.walls(n, TOWN)) if p['region'] == TOWN else None
+            if mate and (not out[n] or length(out[n]) > FAR*3):
                 # The companion got lost on the way and comes from where the player stands.
-                out[n] = _way(self.players[0]['pos'], center(*spot), self.walls(n, TOWN))
-            if not out[n] or not mate and _length(out[n]) > FAR:
+                out[n] = walk_way(self.players[0]['pos'], center(*spot), self.walls(n, TOWN))
+            if not out[n] or not mate and length(out[n]) > FAR:
                 return None
         return out
 
@@ -123,8 +125,8 @@ class TideScenes:
         ways = self.tide_ways(seats) or {} if kind != 'sea' else {}
         if self.solo and 1 in ways:
             self.players[1]['region'] = TOWN  # never left behind on another map
-        pace = {n: max(PACE, _length(way)/HURRY) for n, way in ways.items()}
-        arrive = max((_length(way)/pace[n] for n, way in ways.items()), default=0)
+        pace = {n: max(PACE, length(way)/HURRY) for n, way in ways.items()}
+        arrive = max((length(way)/pace[n] for n, way in ways.items()), default=0)
         self.tide_scene = dict(kind=kind, go=self.now, at=self.now+max(0, arrive-WALK), seats=list(seats),
                                ways=ways, pace=pace)
         self.refresh = 0
@@ -137,9 +139,9 @@ class TideScenes:
             p = self.players[n]
             if p['region'] != TOWN:
                 continue
-            p['pos'], step = _along(way, (self.now-s['go'])*s['pace'][n])
+            p['pos'], step = along(way, (self.now-s['go'])*s['pace'][n])
             p['moving'] = step is not None
-            p['face'] = (_heading(*step) if step else
+            p['face'] = (heading(*step) if step else
                          self.tide_camera_side() if s['kind'] == 'shoot' else 0)  # else out to sea
         errand = self.tide_errand
         if (s['kind'] in ('shoot', 'write') and errand and errand['steps']
@@ -177,7 +179,7 @@ class TideScenes:
         self.refresh = 0
 
     def tide_held(self, i):
-        return bool(self.tide_scene and i in self.tide_scene['seats'])
+        return bool(self.tide_scene and i in self.tide_scene['seats'] or i in self.dragon_pats)
 
     # ---- Uncle Qiao runs ----
     def qiao_door(self):
@@ -249,7 +251,7 @@ class TideScenes:
             gap = dist(person.pos, q)
             if gap > .5:
                 person.moving = True
-                person.direction = _heading(q[0]-person.pos[0], q[1]-person.pos[1])
+                person.direction = heading(q[0]-person.pos[0], q[1]-person.pos[1])
             if gap <= left:
                 person.pos, left = list(q), left-gap
                 e['path'].pop()
@@ -265,14 +267,14 @@ class TideScenes:
     def qiao_face(self, person):
         """Towards Ampharos."""
         x, y = center(*self.dragon_cell())
-        return _heading(x-person.pos[0], y-person.pos[1])
+        return heading(x-person.pos[0], y-person.pos[1])
 
     def tide_tick(self, dt):
         """True while something moves here, so that the browsers get every step."""
         if self.tide_moment and self.now-self.tide_moment['at'] >= MOMENTS[self.tide_moment['kind']]:
             self.tide_moment = None
         self.tide_scene_step()
-        return bool(self.tide_scene or self.tide_moment or self.tide_errand and self.tide_errand['steps'])
+        return bool(self.tide_scene or self.tide_moment or self.dragon_pats or self.tide_errand and self.tide_errand['steps'])
 
     def tide_stage_view(self, z):
         """Scenes and gestures for the browser, in the clock of the server."""
@@ -282,10 +284,12 @@ class TideScenes:
                 out[name] = dict(kind=row['kind'], at=round(row['at'], 2), seats=row['seats'],
                                  span=spans[row['kind']])
                 out['now'] = round(self.now, 2)
+        if z == TOWN and self.dragon_pats:
+            out['petting'] = dict(seats=list(self.dragon_pats))
         return out
 
 
-def _way(start, goal, walls):
+def walk_way(start, goal, walls):
     """The points from start to goal in walking order, or None."""
     if dist(start, goal) < 1:
         return [list(start), list(goal)]
@@ -293,11 +297,11 @@ def _way(start, goal, walls):
     return [list(start), *(list(q) for q in reversed(way))] if way else None
 
 
-def _length(way):
+def length(way):
     return sum(dist(a, b) for a, b in zip(way, way[1:]))
 
 
-def _along(way, gone):
+def along(way, gone):
     """Where one is after so many pixels of this way, and the step being walked, None at the end."""
     for a, b in zip(way, way[1:]):
         gap = dist(a, b)
@@ -307,7 +311,7 @@ def _along(way, gone):
     return list(way[-1]), None
 
 
-def _heading(dx, dy):
+def heading(dx, dy):
     return round(atan2(-dx, dy)*4/pi) % 8
 
 

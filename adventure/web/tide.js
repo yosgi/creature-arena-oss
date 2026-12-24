@@ -4,10 +4,11 @@
 // World coordinates, 24 px per tile; a person's feet are at the middle of the cell.
 import { drawEmote, EMOTES } from './emotes.js'
 import { clock } from './bay.js'
+import { pat } from './dragon.js'
 import { oneScreen, playsHere, running } from './world/ear.js'
 import { folkAct, folkHop, folkLook, isFolk } from './tide_folk.js'
 import { partner } from './maps/tide_town_state.js'
-import { feed, show as holdUp, wave, write } from './gestures.js'
+import { feed, within, show as holdUp, wave, write } from './gestures.js'
 
 const T = 24, px = v => v * T + 12
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -193,7 +194,8 @@ export function drawAmpharos(art, c, x, y, t, scale, friend) {
 function poseOf(i) {
   const s = show
   if (!s || !s.players[i]) return null
-  const { scene } = s
+  const { scene } = s, hand = pat(s.spot?.act, i, s.t)
+  if (hand) return { kind: 'pat', ...hand }
   if (scene?.seats.includes(i)) {
     if (scene.age < 1.15) return null
     if (scene.kind === 'feed') return { kind: 'kneel', face: i ? 1 : 7 }
@@ -208,6 +210,8 @@ function poseOf(i) {
   const [x, y] = s.players[i], to = NEAR_DRAGON.has(s.key) ? s.dragon : s.players[1 - i]
   return to && Math.hypot(to[0] - x, to[1] - y) < 160 ? { kind: 'look', face: toward(to[0] - x, to[1] - y) } : null
 }
+// Whoever has a hand on Ampharos is drawn over it, though they stand a little further back.
+export const nearer = i => show?.players[i] && pat(show.spot?.act, i, show.t) ? 20 : 0
 const side = i => { const s = show, a = s.players[i], b = s.players[1 - i]; return a && b && a[0] > b[0] ? 1 : -1 }
 // Draw this trainer in the pose of the moment. False when they stand as usual.
 export function drawTrainer(art, c, i, look, x, y, face, t) {
@@ -219,6 +223,7 @@ export function drawTrainer(art, c, i, look, x, y, face, t) {
   if (kind === 'hop') return art.hero(look, x, y - Math.abs(Math.sin(Math.min(s.age, 1) * Math.PI * 2)) * 7, face, null, 1), true
   if (kind === 'yawn') { art.hero(look, x, y, 0, null, 1); drawEmote(c, EMOTES.sleep, x, y, t, 40); return true }
   const low = art.stowed(look), hold = (g, turn) => art.hero(low, x, y, turn, null, 1, g.hands, g.low)
+  if (kind === 'pat') return hold({ hands: pose.hand && [within(pose.hand), null], low: null }, pose.side < 0 ? 6 : 2), true
   if (kind === 'wave') { const up = wave(face, t); return art.hero(look, x, y, face, null, 1, up.hands), true }
   if (kind === 'sit') return hold({ hands: null, low: 'sit' }, 0), true
   if (kind === 'kneel') {

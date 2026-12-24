@@ -845,7 +845,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       if(at)labels.keepFree(detail.usedThing(index.regionIds?.[region],pick.id.play,look(region),at[0]*24+12,at[1]*24+21)?.free)
       if(!chair && !aboard && !p.ride)behind.push([a,b,me+':'+i])
     }
-    objects.push([aboard?b+40:chair?chair.sort:p.ride?b+4:b,()=>{
+    objects.push([aboard?b+40:chair?chair.sort:p.ride?b+4:b+tide.nearer(i),()=>{
       const b=aboard?pos[i][1]-14:chair?chair.y:pos[i][1]
       const tag=co?.tags?.[i]
       if (!aboard && !chair && !p.ride && (i===me || tag)) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')

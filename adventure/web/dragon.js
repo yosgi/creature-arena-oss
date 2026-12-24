@@ -2,21 +2,47 @@
 // start (dragon_photo.py) so both players see the same one; progress runs on the local clock, not
 // per snapshot.
 import {drawEmote, EMOTES} from './emotes.js'
-const LONG={greet:1.8,welcome:2.8,pet:2.8}
+const LONG={greet:1.8,welcome:2.8,pet:3.4}
 const NEED={greet:'Shoot',welcome:'Shoot',pet:'Sleep'}
 let started=null
 export function dragonMoment(act,t) {
   if(!act)return null
   if(started?.at!==act.at||started.kind!==act.kind||t<started.t)started={at:act.at,kind:act.kind,t:t-act.age}
   const p=t-started.t
-  return p>=0&&p<LONG[act.kind]?{kind:act.kind,p}:null
+  // Petting goes on as long as the server says: the friend may still be walking up.
+  return p>=0&&(p<LONG[act.kind]||act.pats?.length)?{kind:act.kind,p}:null
+}
+// ---- Petting ----
+// The hand and the head move by the same clock: the hand goes up, the head comes down to meet it, both
+// follow the strokes, and the head looks up again when the hands go. Seconds.
+const UP=.35, MEET=.6, STROKE=.95
+const petEnd=act=>act.end??Infinity
+const strokes=p=>Math.sin(Math.max(0,p-MEET)*Math.PI*2/STROKE)
+// The hand of a trainer from their feet, while they pet it: {side, hand}, or null.
+export function pat(act,seat,t) {
+  const now=dragonMoment(act,t), row=now?.kind==='pet'&&act.pats?.find(q=>q[0]===seat)
+  if(!row)return null
+  const [,at,side]=row, p=now.p-at, k=Math.min(1,Math.max(0,p/UP),Math.max(0,(petEnd(act)-now.p)/.3))
+  return {side,hand:k<=0?null:[-side*Math.round(8+5*k-(k===1&&p>MEET?1+strokes(now.p):0)),Math.round(-7-5*k+(k===1&&p>MEET?Math.max(0,strokes(now.p))*2:0))]}
 }
 // Returns true if drawn; false without an action or a loaded sheet, and the caller draws it as
 // usual. face points to the player, warm means the photo has been taken.
 export function drawDragon(art,c,act,x,y,t,face,scale,warm) {
   const now=dragonMoment(act,t)
-  if(!now||!art.imgs['lamp'+NEED[now.kind]])return false
+  if(!now||!art.imgs['lamp'+(now.kind==='pet'&&act.pats?.length?'Idle':NEED[now.kind])])return false
   const {kind,p}=now
+  if(kind==='pet'&&act.pats?.length){
+    // It turns to the hand and bows, or bows straight ahead to one on each side.
+    const [first,second]=act.pats, face=second?0:first[2]<0?2:6, low=p>=UP&&p<petEnd(act)-.35
+    const dip=low?1+Math.round(strokes(p)):0
+    art.sprite('lamp',x,y+(p>MEET?Math.max(0,dip):0),face,'Idle',scale,(low?.5:1.5)/6,false,true)
+    if(p>MEET)drawEmote(c,EMOTES.heart,x-(second?0:first[2]*16),y,t,60)
+    for(let n=0;n<3;n++){
+      const q=(p-.8-n*.7)
+      if(q>0&&q<1.1)heart(art.rect,x+[-17,16,-10][n]+Math.sin(q*5+n)*2,y-30-q*20,q>.8)
+    }
+    return true
+  }
   if(kind==='pet'){
     // Sits with eyes closed, swaying with the hand, hearts above.
     art.sprite('lamp',x+Math.round(Math.sin(p*4.5)*1.4),y,0,'Sleep',scale,p,false,true)

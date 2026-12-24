@@ -116,6 +116,31 @@ class TideViewTest(unittest.TestCase):
         f.results[0] = dict(kind='wildResult', result='victory')
         self.assertEqual([False, True], seen())
 
+    def test_the_hand_is_on_the_head_while_it_bows(self):
+        # Where the lowered head is, in pixels from its feet: to the right, and straight ahead.
+        for pats, head in (([[0, 0, -1]], (4, 20)), ([[0, 0, 1]], (4, 20)), ([[0, 0, -1], [1, .8, 1]], (0, 13))):
+            with self.subTest(pats):
+                rows = node('''
+                  const P=await import(%s), act={kind:'pet',at:5,age:0,pats:D,end:4.2}, drawn=[]
+                  const art={imgs:{lampIdle:1},rect(){},sprite:(...a)=>drawn.push(a)}, c=new Proxy({},{get:()=>()=>{},set:()=>true})
+                  const out=[]
+                  for(let t=0;t<4.2;t+=.1){drawn.length=0;P.drawDragon(art,c,act,0,0,t,0,1.6,true)
+                    out.push([t,drawn[0][3],Math.floor(drawn[0][6]*6),D.map(([seat])=>P.pat(act,seat,t)?.hand)])}
+                  console.log(JSON.stringify(out))''' % json.dumps((WEB/'dragon.js').as_uri()), pats)
+                held = [row for row in rows if 1.6 < row[0] < 3.7]
+                self.assertGreater(len(held), 15)
+                self.assertGreater(len({json.dumps(row[3]) for row in held}), 2, 'it strokes')
+                for t, face, frame, hands in held:
+                    self.assertEqual(0, frame, 'it bows')
+                    self.assertEqual({1: 2 if pats[0][2] < 0 else 6, 2: 0}[len(pats)], face)
+                    for (_, _, side), (x, y) in zip(pats, hands):
+                        # The hand is two pixels wide; the arm is no longer than 13.
+                        self.assertLessEqual(abs(x), 13)
+                        at = abs(side*(22 if len(pats) == 2 else 27)+x)
+                        self.assertTrue(head[0] <= at <= head[1], (t, x, at))
+                        self.assertTrue(20 <= 15-y <= 37, (t, y))
+                self.assertEqual(1, rows[1][2], 'the head comes down after the hand went up')
+
     def test_no_map_uses_the_lighthouse_of_long_ago(self):
         self.assertFalse([z for z, m in enumerate(MAPS) for b in m.get('buildings', ()) if b[2] == 'light'])
         for name in ('fx.js', 'life.js', 'world/props.js'):

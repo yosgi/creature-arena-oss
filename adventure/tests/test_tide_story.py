@@ -1,5 +1,6 @@
 import unittest
 from copy import deepcopy
+from math import dist
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -715,9 +716,68 @@ class TideStoryTest(unittest.TestCase):
         saved = deepcopy(f.tide_state())
         self.resolve(0, 'pet')
         self.assertIsNone(f.panel[0])
+        for _ in range(30):
+            f.tick(.05)
         self.assertEqual('pet', f.dragon_moment()['kind'])
         self.assertIn('电龙', f.notices[0][1])
         self.assertEqual(saved, f.tide_state())  # only a gesture, not saved
+
+    def pats(self, *cells, solo=False):
+        """Hands on Ampharos from these cells beside it. Yields the field at every tick."""
+        f = self.setup_game(solo=solo)
+        f.tide_story.update(accepted=True, met=True, heard=True, choice=['give', 'give'])
+        f.panel, f.dragon_armed = [None, None], [False, False]
+        x, y = f.dragon_cell()
+        for i in (0, 1):
+            a, b = cells[i] if i < len(cells) else (4, 0)
+            f.players[i].update(region=TOWN, pos=list(center(x+a, y+b)))
+        for i in range(len(cells)):
+            f.pet_dragon(i)
+        for _ in range(160):
+            f.tick(.05)
+            yield f
+
+    def test_a_hand_that_pets_is_beside_ampharos_and_never_inside_it(self):
+        x, y = center(*self.setup_game().dragon_cell())
+        for solo in (False, True):
+            for cell in ((-1, 0), (1, 0), (0, -1), (0, 1), (-2, 0), (2, 1), (0, 0)):
+                with self.subTest(cell=cell, solo=solo):
+                    touched, last = 0, None
+                    for f in self.pats(cell, solo=solo):
+                        pos, act = f.players[0]['pos'], f.dragon_moment()
+                        self.assertLess(dist(last or pos, pos), 12, 'walks there')
+                        last = list(pos)
+                        if act and act['kind'] == 'pet' and act['pats']:
+                            touched += 1
+                            self.assertTrue(f.held(0))
+                            self.assertEqual((27, -15), (round(abs(pos[0]-x)), round(pos[1]-y)))
+                            self.assertEqual(6 if pos[0] < x else 2, f.players[0]['face'], 'looks at it')
+                    self.assertGreater(touched, 60)
+                    self.assertFalse(f.held(0))
+                    self.assertIsNone(f.dragon_moment())
+
+    def test_two_pet_it_from_both_sides_and_let_go_together(self):
+        x, y = center(*self.setup_game().dragon_cell())
+        for cells in (((-1, 0), (2, 2)), ((0, 1), (0, -1)), ((-2, 0), (-1, 0)), ((1, 0), (2, 0))):
+            with self.subTest(cells):
+                together = 0
+                for f in self.pats(*cells):
+                    act = f.dragon_moment()
+                    if act and len(act.get('pats', ())) == 2:
+                        together += 1
+                        self.assertEqual({-1, 1}, {row[2] for row in act['pats']})
+                        self.assertTrue(f.held(0) and f.held(1))
+                self.assertGreater(together, 50)
+                a, b = (p['pos'] for p in f.players)
+                self.assertEqual({-22, 22}, {round(a[0]-x), round(b[0]-x)})
+                self.assertFalse(f.held(0) or f.held(1))
+
+    def test_whoever_leaves_or_is_cut_off_ends_the_petting(self):
+        for f in self.pats((-1, 0), (3, 1)):
+            if f.now > 2:
+                f.offline[1] = True
+        self.assertIsNone(f.dragon_moment())
+        self.assertFalse(f.dragon_pats)
 
     def test_shared_acceptance_rejects_stale_second_click(self):
         f = self.setup_game()

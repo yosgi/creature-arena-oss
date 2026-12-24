@@ -416,7 +416,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
           return
         }
         const boss=s.kind==='boss'||s.kind==='legend'
-        const scale=placeScale(k,s.kind,art.imgs[ids[s.form]+'Idle']?.bounds)
+        const scale=placeScale(k,s.kind,(art.imgs[ids[s.form]+'Idle']||k==='lamplight'&&art.imgs.lampIdle)?.bounds)
         const slide=s.kind==='elite'?Math.sin(t*1.5)*7:0
         if(boss)glow(u,v-12,32+3*bob,s.kind==='legend'?'#eebdff77':'#ffb05755')
         const px=u+slide, py=v+bob*2

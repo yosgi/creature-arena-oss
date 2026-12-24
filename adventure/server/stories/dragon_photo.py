@@ -9,8 +9,9 @@ picture.
 """
 from math import dist
 
+from stories.tide_scenes import along, heading, length, walk_way
 from world.places import SPOTS
-from world.regions import OUTDOORS, TOWN, center
+from world.regions import OUTDOORS, TOWN, center, clear
 
 PHOTO_FLAG = 'tide_photo'
 # The old photo found in the wreck (stories.bay.PHOTO, not imported here to avoid a cycle).
@@ -25,8 +26,13 @@ NEARBY = 200
 # Ampharos's gestures and their length in seconds (same as in web/dragon.js), how near counts as
 # meeting it, how far as leaving, and the pause between two greetings.
 GREET, WELCOME, PET = 'greet', 'welcome', 'pet'
-ACT_TIME = {GREET: 1.8, WELCOME: 2.8, PET: 2.8}
+ACT_TIME = {GREET: 1.8, WELCOME: 2.8, PET: 3.4}
 GREET_NEAR, GREET_FAR, GREET_REST = 110, 240, 60
+# An arm is 13 pixels long, so whoever pets it walks up to its left or right, as far from its feet as
+# this: alone, when it bows to the side, or two at once, when it bows straight ahead. A little further
+# back than its feet, which brings the hand to the height of its head.
+PET_SIDE, PET_PAIR, PET_BACK = 27, 22, 15
+PET_PACE = 95  # pixels per second
 
 LEAD_FED = (
     ('乔叔', '它肯吃东西了！都别动，我上楼拿相机。'),
@@ -171,6 +177,7 @@ class DragonPhoto:
     # dragon_moment (web/dragon.js).
     def init_dragon(self):
         self.dragon_act = None  # {'kind', 'at'}
+        self.dragon_pats = {}  # seat -> who walks up to pet it, and since when the hand is on its head
         self.dragon_armed = [True, True]  # someone went far away, so the next approach counts
         self.dragon_away = [False, False]  # left Tide town since the photo
         self.dragon_rest = 0  # no ordinary greeting before this time
@@ -181,12 +188,20 @@ class DragonPhoto:
 
     def dragon_moment(self):
         act = self.dragon_act
-        return (dict(kind=act['kind'], at=round(act['at'], 2), age=round(self.now-act['at'], 2))
-                if act else None)
+        if not act:
+            return None
+        out = dict(kind=act['kind'], at=round(act['at'], 2), age=round(self.now-act['at'], 2))
+        if act['kind'] == PET:
+            # [seat, seconds after the first hand, side (-1 left, 1 right)], and when all hands go down
+            out['pats'] = [[n, round(s['at']-act['at'], 2), s['side']]
+                           for n, s in self.dragon_pats.items() if s['at'] is not None]
+            out['end'] = round(self.pet_end()-act['at'], 2) if self.pet_end() else None
+        return out
 
     def tick_dragon(self):
+        self.pet_step()
         act = self.dragon_act
-        if act and self.now-act['at'] >= ACT_TIME[act['kind']]:
+        if act and not self.dragon_pats and self.now-act['at'] >= ACT_TIME[act['kind']]:
             self.dragon_act = act = None
         # Nobody has brought bread or sat with it yet: it only looks at the sea.
         if not self.tide_story['active'] or not any(self.tide_story['choice']):
@@ -209,7 +224,65 @@ class DragonPhoto:
                 if not self.dragon_act and (welcome or self.now >= self.dragon_rest):
                     self.dragon_play(WELCOME if welcome else GREET)
 
+    def pet_place(self, side, pair):
+        x, y = center(SPOTS['lamplight']['x'], SPOTS['lamplight']['y'])
+        return [x+side*(PET_PAIR if pair else PET_SIDE), y-PET_BACK]
+
+    def pet_side(self, i):
+        """(side, way) for this hand: the nearer side nobody stands on, or None when it cannot get there."""
+        p, other = self.players[i], self.players[1-i]
+        left = p['pos'][0] <= center(SPOTS['lamplight']['x'], 0)[0]
+        taken = {s['side'] for n, s in self.dragon_pats.items() if n != i}
+        out = []
+        for side in ((-1, 1) if left else (1, -1)):
+            spot = self.pet_place(side, bool(taken))
+            way = side not in taken and clear(spot, TOWN) and walk_way(p['pos'], spot, self.walls(i, TOWN) | {self.dragon_cell()})
+            if way:
+                near = other['region'] == TOWN and dist(other['pos'], spot) < 20
+                out.append((near, side, way))
+        return min(out, key=lambda row: row[0])[1:] if out else None
+
     def pet_dragon(self, i):
-        self.dragon_play(PET)
+        """Everybody who pets it gets a side of their own, and walks there first."""
+        place = self.pet_side(i) if not self.players[i].get('ride') else None
+        if not place:
+            if not self.dragon_pats:
+                self.dragon_play(PET)
+            return self.pet_words(i)
+        self.stop(i)
+        self.dragon_pats[i] = dict(side=place[0], way=place[1], go=self.now, at=None)
+        self.pet_step()
+
+    def pet_words(self, i):
         self.share(i, '电龙闭上眼睛，尾巴一下一下轻轻拍着地。' if self.dragon_photo() else
                    '电龙眯起眼睛，把头往你手心里蹭了蹭。')
+
+    def pet_end(self):
+        """When all of them take their hands away, or None while somebody is still on the way."""
+        times = [s['at'] for s in self.dragon_pats.values()]
+        return max(times)+ACT_TIME[PET] if times and None not in times else None
+
+    def pet_step(self):
+        for n, s in list(self.dragon_pats.items()):
+            p = self.players[n]
+            if p['region'] != TOWN or self.offline[n]:
+                del self.dragon_pats[n]
+                p['moving'] = False
+                continue
+            p['pos'], step = along(s['way'], (self.now-s['go'])*PET_PACE)
+            # The few pixels nearer when the friend joins are no steps: the hand stays where it is.
+            p['moving'] = step is not None and s['at'] is None
+            p['face'] = heading(*step) if p['moving'] else 6 if s['side'] < 0 else 2
+            if step is None and s['at'] is None:
+                s['at'] = self.now
+                if not self.dragon_act or self.dragon_act['kind'] != PET:
+                    self.dragon_play(PET)
+                self.pet_words(n)
+                if len(self.dragon_pats) == 2 and self.pet_end():
+                    for k, row in self.dragon_pats.items():
+                        row.update(way=[list(self.players[k]['pos']), self.pet_place(row['side'], True)], go=self.now)
+        end = self.pet_end()
+        if end and self.now >= end:
+            self.dragon_pats.clear()
+            self.dragon_act = None
+            self.refresh = 0

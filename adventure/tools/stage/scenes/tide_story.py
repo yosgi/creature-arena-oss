@@ -125,6 +125,22 @@ def after(hour, sky=''):
     return play
 
 
+def pet(*cells):
+    """Hands on Ampharos: from these cells beside it."""
+    def play(s):
+        after(10)(s)
+        f = s.f
+        f.offline = [False, False]  # both pages are only just loading
+        f.dragon_armed, f.dragon_away = [False, False], [False, False]
+        from world.places import SPOTS
+        p = SPOTS['lamplight']
+        for i, (x, y) in enumerate(cells):
+            s.at('tide_town', p['x']+x, p['y']+y, i)
+        for i in range(len(cells)):
+            f.pet_dragon(i)
+    return play
+
+
 def waiting(s):
     _team(s, accepted=False)
     _dragon(s, 3)
@@ -135,6 +151,8 @@ SCENES = {
     'tide-reveal': reveal, 'tide-back': back, 'tide-back-empty': lambda s: back(s, False),
     'tide-feed': choose('give_bread'), 'tide-sit': choose('keep_bread'), 'tide-photo': photo,
     'tide-shoot': shoot, 'tide-letter': letter, 'tide-write': write, 'tide-same': same,
+    'tide-pet-left': pet((-2, 0)), 'tide-pet-right': pet((2, 0)), 'tide-pet-above': pet((0, -1)),
+    'tide-pet-below': pet((0, 1)), 'tide-pet-two': pet((-1, 0), (5, 2)),
     'tide-morning': after(9), 'tide-evening': after(16.8), 'tide-night': after(21), 'tide-rain': after(11, '小雨'),
 }
 

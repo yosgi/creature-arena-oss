@@ -389,7 +389,7 @@ export function update(s,me) {
   // distance from the village. Cutscenes hide the buttons.
   bay.sounds(a.trip?.bay,performance.now()/1000,me,clamp(1-(Math.hypot(x-1220,y-840)-260)/700,0,1),(cue,volume)=>beep(cue,0,0,{volume}))
   tideSounds(s,performance.now()/1000,me,beep)
-  $('ui').classList.toggle('in-scene',!!(a.trip?.bay?.scene||a.trip?.tide?.scene)?.seats.includes(me))
+  $('ui').classList.toggle('in-scene',!!(a.trip?.bay?.scene||a.trip?.tide?.scene||a.trip?.tide?.petting)?.seats.includes(me))
   if(a.trip)tripUpdate(a.trip)
   school.sfx(a.trip?.school,beep)
   gymGreeting(a.gymGreeting)

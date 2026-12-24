@@ -696,6 +696,8 @@ def hush(f, i):
     scene, p, panel = f.tide_scene, f.players[i], f.panel[i]
     if panel and panel[0] in (LETTER, SAME, 'tide_outcome', *PHOTO_PANELS):
         return True
+    if i in f.dragon_pats:
+        return True
     if not scene:
         return False
     cast = [f.players[n]['pos'] for n in scene['seats'] if f.players[n]['region'] == TOWN]
