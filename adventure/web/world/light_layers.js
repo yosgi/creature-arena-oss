@@ -110,7 +110,7 @@ function shade(R) {
     }
     for (const [kind, i, j, v] of look(R.z).things || []) {
       const tall = heightOf(kind, v)
-      if (tall) round(i * T + 12, j * T + 20, Math.min(44, tall[0] * .5), tall[1])
+      if (tall) round(i * T + 12, j * T + 20, Math.min(66, tall[0] * .5), tall[1])
     }
     // On water a shadow is weak.
     if (R.light.water) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = .6; g.drawImage(R.light.water.image, 0, 0, W / SOFT, H / SOFT) }

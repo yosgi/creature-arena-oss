@@ -176,6 +176,34 @@ console.log(JSON.stringify(out))''')
         self.assertGreater(r['aside'], 1.7)  # its edges and dark open water at midnight; the face itself keeps 3
         self.assertGreater(r['text'], 3)
 
+    def test_blue_and_dark_bodies_are_found_on_the_water_at_night(self):
+        # Their own colours come close to the water, so the edge of moonlight (moon_rim.js) shows them.
+        rim = json.dumps((WEB/'moon_rim.js').as_uri())
+        r = self.node(f'const R=await import({rim})\n'+self.SEEN+'''
+const lin=v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4, lum=c=>.2126*lin(c[0])+.7152*lin(c[1])+.0722*lin(c[2])
+const ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)}
+const hex=[1,3,5].map(i=>parseInt(R.RIM.slice(i,i+2),16)), out={blue:99,dark:99,bare:99,night:99}
+for(let t=0;t<1440;t+=3){
+  const m=D.moodAt(t), k=R.rimOf(m), lit=c=>c.map((v,i)=>255-(255-v*m.land[i])*(1-m.moon[i]/255))
+  for(const base of [[49,124,175],[65,183,189],[61,111,127]]){
+    const [r,g,b,a]=L.waterFilm(m,0).match(/[\\d.]+/g).map(Number), film=base.map((v,i)=>v*(1-a)+[r,g,b][i]*a), water=lit(film)
+    const edge=lit(film.map((v,i)=>v*(1-k)+hex[i]*k)), line=lit([38,28,40])
+    for(const [name,body] of [['blue',[72,144,216]],['dark',[62,66,98]]]){
+      const own=Math.max(ratio(lit(body),water),ratio(line,water))
+      if(D.moonlight(m)===1)out.bare=Math.min(out.bare,own)
+      const best=Math.max(own,ratio(edge,water))
+      out[name]=Math.min(out[name],best)
+      if(D.moonlight(m)===1)out.night=Math.min(out.night,best)
+    }
+  }
+}
+const off=[720,1092].map(t=>R.rimOf(D.moodAt(t))), cave=R.rimOf(D.moodAt(1320,D.blank(),{look:{roof:true}})), lava=R.rimOf(D.moodAt(1320,D.blank(),{look:{lava:true}}))
+console.log(JSON.stringify({...out,off,cave,lava}))''')
+        self.assertLess(r['bare'], 2)  # why the edge is needed
+        self.assertGreater(r['night'], 2.2)
+        self.assertGreater(min(r['blue'], r['dark']), 1.95)  # the short dusk in between
+        self.assertEqual([[0, 0], 0, 0], [r['off'], r['cave'], r['lava']])
+
     def test_maps_are_painted_anew_when_the_view_grows_or_a_light_moves(self):
         r = self.node('''
 let fills=0
