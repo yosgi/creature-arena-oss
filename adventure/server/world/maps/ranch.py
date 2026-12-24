@@ -43,7 +43,8 @@ TREES = [
     (35, 31), (59, 29), (60, 27), (60, 33), (53, 37), (56, 39), (51, 41), (60, 41), (59, 37),
     (34, 43), (29, 44), (27, 43), (30, 44), (37, 17), (43, 19), (59, 18), (60, 19), (60, 20), (60, 21),
 ]
-ROCKS = [(28, 4), (29, 3), (35, 5), (34, 3), (29, 5), (30, 3), (36, 6), (16, 9), (61, 22)]
+ROCKS = [(28, 4), (29, 3), (35, 5), (34, 3), (29, 5), (30, 3), (36, 6), (16, 9), (61, 22),
+         (48, 36), (48, 38)]
 # Tall grass where no scythe and no sheep goes: centre and half axes.
 THICKETS = [(10, 12.5, 3.2, 1.6), (11.5, 5.5, 1.8, 1.8), (45, 6, 2, 1.6), (37, 19, 1.4, 1), (57, 36, 3, 2),
             (53, 42, 3, 1.4), (58, 26.5, 1.6, 1), (27, 6, 1.4, 1.4), (18, 6, 1.4, 1.6)]
@@ -159,8 +160,8 @@ PROPS = [
     ('hive', 37, 31, 0), ('hive', 42, 31, 1),
     # ---- Lambs ----
     *wall('wattle', 37, 48, 33), *upright('wattle', 36, 33, 35), *rail(36, 36),
-    *upright('wattle', 36, 41, 42), *wall('wattle', 36, 48, 43), *upright('wattle', 48, 34, 36, True),
-    *upright('wattle', 48, 38, 42),  # a boulder plugs the gap at 37 (field_skills 12)
+    *upright('wattle', 36, 41, 42), *wall('wattle', 36, 48, 43), *upright('wattle', 48, 34, 35, True),
+    *upright('wattle', 48, 39, 42),  # rocks and a boulder (field_skills 12) fill the hole
     ('bottles', 45, 35), ('trough', 38, 42), ('leanto', 45, 40),
     # ---- Herb garden and the straw bed of the old sheep ----
     *wall('wattle', 40, 47, 23), *upright('wattle', 48, 24, 26),
