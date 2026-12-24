@@ -101,13 +101,12 @@ function sails(c, t, u, v, a, size = 1, torn = 0) {
 
 // Pulling the rope brakes the sails; let go, they catch up with a cloud of flour. scene() of the
 // map notes the last pull here, because houses do not get the things to do.
-const clock = () => (globalThis.performance?.now() ?? 0) / 1000
-export const rope = { at: -99, pulled(ago) { this.at = clock() - ago }, get ago() { return clock() - this.at } }
+export const rope = { at: -99, pulled(ago, t) { this.at = t - ago }, ago(t) { return t < this.at ? 99 : t - this.at } }
 // One angle for the sails outside and the wheels inside (rooms/windmill.js), so that both go on
 // together, also when the two of a shared screen are on either side of the door.
 const works = {}
-export function milling() {
-  const t = clock(), dt = step(works, t), pull = rope.ago
+export function milling(t) {
+  const dt = step(works, t), pull = rope.ago(t)
   const goal = pull < 2.4 ? 0 : pull < 7 ? 2.6 : .5 + wind(876, 480, t) * .35
   works.speed = (works.speed ?? .6) + (goal - (works.speed ?? .6)) * Math.min(1, dt * (pull < 2.4 ? 3 : 1.4))
   milling.speed = works.speed
@@ -117,7 +116,7 @@ export const MILL = {
   paint: mill, tall: [44, 168], plate: [52, 'red'],
   lamps: [[-20, -30, 58, '#ffd08a'], [-17, -96, 40, LIT], [17, -84, 40, LIT], [-34, -29, 36, LIT], [34, -29, 36, LIT]],
   live({ art, c, t, dark }, u, v) {
-    const pull = rope.ago, turn = milling()
+    const pull = rope.ago(t), turn = milling(t)
     if (dark > .1) {
       c.save(); c.globalAlpha *= Math.min(1, dark * 1.4)
       for (const [x, y, w, h] of [[-23, -103, 11, 13], [11, -91, 11, 13], [-40, -36, 11, 14], [28, -36, 11, 14]]) { art.rect(u + x, v + y, w, h, LIT); art.rect(u + x + 5, v + y, 1, h, '#a8683a'); art.rect(u + x, v + y + (h >> 1), w, 1, '#a8683a') }

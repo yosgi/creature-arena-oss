@@ -32,7 +32,7 @@ def spread(start, chars, closed=()):
 class Shape(unittest.TestCase):
     def test_the_river_feeds_the_ditch_the_pond_and_the_brook(self):
         water = spread((44, 20), '~+')
-        for name, cell in dict(sluice=(40, 12), ditch=(15, 20), pond=(11, 38), brook=(30, 38)).items():
+        for name, cell in dict(sluice=(41, 12), ditch=(15, 20), pond=(11, 38), brook=(30, 38)).items():
             self.assertIn(cell, water, name)
 
     def test_the_boats_have_water_all_the_way(self):
@@ -87,7 +87,7 @@ class Shape(unittest.TestCase):
                     self.assertTrue(W.quiet(i, j), (spot['id'], i, j))
 
     def test_what_is_drawn_large_blocks_what_it_covers(self):
-        for cell in ((39, 12), (41, 12), (33, 36), (56, 34), (57, 34), (56, 33), (57, 33), (3, 35), (5, 35)):
+        for cell in ((40, 12), (42, 12), (33, 36), (56, 34), (57, 34), (56, 33), (57, 33), (3, 35), (5, 35)):
             self.assertNotIn(ROWS[cell[1]][cell[0]], PASSABLE, cell)
 
 

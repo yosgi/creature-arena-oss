@@ -41,7 +41,7 @@ PATHS = [
     # past the nest to the ruin; into the harvest; to the sluice; to the pier
     [(48, 24.4), (47.8, 20.6), (47.9, 16.4), (49.4, 13.6), (50.6, 11), (53.6, 9.6), (57, 9.2)],
     [(48.4, 25), (48.6, 28.6), (50.4, 31), (54, 32), (55, 35.6), (54.2, 37.6), (54.4, 41)],
-    [(33.2, 11), (35.6, 12.6), (39, 13)],
+    [(33.2, 11), (35.6, 12.6), (40, 13)],
     [(34, 28.6), (36, 30), (36.4, 33), (35.6, 36.6), (38.6, 37.4), (42, 38.6), (45, 38)],
 ]
 # Where Snorlax used to sleep, and how it rolled from there to the narrow lane.
@@ -116,7 +116,7 @@ def cells(line):
 
 
 # From the river through the sluice, behind the mill, around the oak and down to the pond.
-DITCH = cells(rounded([(45, 11), (40, 11), (40, 13.8), (37.6, 14.2), (34.6, 13.2), (31, 13.8), (28.4, 14.9), (25, 14.2),
+DITCH = cells(rounded([(45, 11), (41, 11), (41, 13.8), (37.6, 14.2), (34.6, 13.2), (31, 13.8), (28.4, 14.9), (25, 14.2),
                        (21, 14.3), (17.4, 14.6), (15.6, 16.6), (14.2, 19), (15, 22), (14.6, 25), (14, 28), (14.4, 31),
                        (15.2, 33.4), (14, 36), (12, 38)]))
 BROOK = cells(rounded([(12, 38.6), (15.6, 38.8), (18.4, 39.9), (21.6, 40), (24.4, 38.8), (27.6, 38.3), (30.6, 38.6),
@@ -224,13 +224,13 @@ PROPS = [
     # The mill and what belongs to its door
     ('millcart', 39, 22), ('sacks', 34, 21), ('millrope', 40, 17),
     *row('gardenfence', 34, 38, 16), ('beanpoles', 35, 15), ('sunflower', 39, 20, 1),
-    ('sluice', 40, 12), ('oldpump', 6, 39),
+    ('sluice', 41, 12), ('oldpump', 6, 39),
     # Kite hill
-    ('windsock', 11, 7), ('kitebench', 8, 8),
+    ('windsock', 12, 4), ('kitebench', 8, 8),
     ('strawman', 8, 17),
-    # The paddock of the oak: ditch on two sides, walls on the others, steps and a gap to come in
+    # The paddock of the oak: ditch on two sides and a wall with steps from its bank;
+    # open to the east, where Snorlax may sleep
     ('oak', 21, 18), *row('drywall', 16, 20, 21), ('stile', 21, 21), *row('drywall', 22, 25, 21),
-    ('sidewall', 25, 20), ('sidewall', 25, 19, 1), ('sidewall', 25, 16, 2),
     ('well', 28, 24),
     # Flowers, bees, pond
     *[('hive', x, 33, n) for n, x in enumerate((7, 9, 11))],
@@ -263,7 +263,7 @@ SOLID = {
     'sluice': [(-1, 0), (1, 0)], 'oldpump': [(0, 0)], 'strawman': [(0, 0)], 'drywall': [(0, 0)],
     'hedge': [(0, 0)], 'oldmill': [(-1, 0), (0, 0), (1, 0), (-1, -1), (0, -1), (1, -1)],
     'sheaves': [(0, 0)], 'stook': [(0, 0)], 'kitebench': [(0, 0), (1, 0)],
-    'sidewall': [(0, 0)], 'well': [(0, 0)], 'pinrow': [(0, 0)], 'honeycart': [(0, 0), (1, 0), (2, 0)],
+    'well': [(0, 0)], 'pinrow': [(0, 0)], 'honeycart': [(0, 0), (1, 0), (2, 0)],
     'rick': [(0, 0), (1, 0), (0, -1), (1, -1)], 'haybarn': [(x, y) for x in range(3) for y in (-1, 0)],
 }
 SIZE = {'meadow_mill': 2}
@@ -308,7 +308,7 @@ PLAY = [
     dict(id='mead_swing', at=(22, 20), do='seat', verb='荡秋千', name='大橡树', wide=(-3, 2),
          seats=[(-58, -61, 'swing', 0, -16), (34, -61, 'swing', 0, -16)]),
     dict(id='mead_hay', at=(56, 35), do='seat', verb='爬上去', name='干草堆', wide=(-1, 1),
-         seats=[(-1, -50, 'sit', 0, -14), (24, -50, 'sit', 0, -14)]),
+         seats=[(-1, -68, 'sit', 0, -14), (24, -68, 'sit', 0, -14)]),
     dict(id='mead_picnic', at=(17, 36), do='seat', verb='坐下', name='野餐垫',
          seats=[(-9, -24, 'sit', 0, -10), (36, -24, 'sit', 0, -10)]),
     dict(id='mead_kite', at=(8, 10), do='seat', verb='放风筝', name='风筝坡', wide=(-1, 2),
@@ -319,7 +319,7 @@ PLAY = [
          seats=[(-30, 2, 'lie', 0, 4), (6, 2, 'lie', 0, 4)],
          lines=dict(day='麦子压得平平的，还有点热。这么大一块，十个人躺着都不挤。', night='躺下来，四边都是麦子，中间是一整块星星。',
                     rain='麦秆底下还是干的。雨声沙沙的，越听越困。')),
-    dict(id='mead_sluice', at=(39, 13), do='look', verb='开水闸', name='小水闸', wide=(-1, 0),
+    dict(id='mead_sluice', at=(40, 13), do='look', verb='开水闸', name='小水闸', wide=(-1, 0),
          lines=dict(day='水哗啦一下进了水渠，草编的小船跟着跑了！', night='小船顺着水漂走了，只听见哗啦哗啦的。',
                     rain='水涨了，这一只跑得比谁都快！')),
     dict(id='mead_rope', at=(40, 18), do='look', verb='拉绳子', name='风帆绳', wide=(-1, 0),

@@ -54,7 +54,7 @@ export function drawHome(art,g,objects,id,region,s,pos,t,ids,view) {
   if(room.forms) art.loadWild(room.forms,['Walk','Idle'])
   // A creature with its feet at x, y.
   const pet=(kind,x,y,{face=0,scale=.8,walk=false,phase=now,lift=0,sort=y}={})=>{ if(ids[kind]!=null) objects.push([sort,()=>art.sprite(ids[kind],x,y-lift,face,walk?'Walk':'Idle',scale,phase,false,true)]) }
-  room.live?.({art,g,k:kit(art,g),objects,now,h,s,trip,ids,pet,put:(y,fn)=>objects.push([y,fn]),since:key=>since(h.acts,key,now),by:key=>h.acts[key]?.[2]||0,count:key=>h.acts[key]?.[0]||0,
+  room.live?.({art,g,k:kit(art,g),objects,now,t,h,s,trip,ids,pet,put:(y,fn)=>objects.push([y,fn]),since:key=>since(h.acts,key,now),by:key=>h.acts[key]?.[2]||0,count:key=>h.acts[key]?.[0]||0,
     people:pos.filter((p,i)=>p&&s.players[i].region===region)})
   const says=new Map(h.says)
   for(const q of trip?.spots||[]) if(q.home && q.outfit) {

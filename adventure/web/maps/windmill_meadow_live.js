@@ -114,9 +114,9 @@ function kites({ art, t, rest, objects, wet = 0, c }) {
     const color = r[0] > hands[1 - n]?.[0] || !hands[1 - n] && r[0] > 210 ? 1 : 0, together = hands.length > 1
     const [x, y] = [r[0] + (color ? 9 : -9), r[1] - 16], k = t * .8 + color * Math.PI
     // Two kites circle around each other; one alone draws slow eights.
-    const u = r[0] + 96 + (together ? Math.cos(k) * 32 : Math.sin(k) * 40), v = r[1] - 118 + (together ? Math.sin(k) * 17 : Math.sin(k * 2) * 12) + wet * 12
+    const u = r[0] + 122 + (together ? Math.cos(k) * 30 : Math.sin(k) * 40), v = r[1] - 50 + (together ? Math.sin(k) * 13 : Math.sin(k * 2) * 9) + wet * 12
     objects.push([1e5, () => {
-      c.save(); c.strokeStyle = '#fff8e6cc'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + (color ? 12 : -4), y - 84, u, v); c.stroke(); c.restore()
+      c.save(); c.strokeStyle = '#fff8e6cc'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + (color ? 14 : -2), y - 62, u, v); c.stroke(); c.restore()
       for (let i = 1; i < 9; i++) { const a = u - 4 - i * 4 + Math.sin(t * 5 - i * .7) * 3, b = v + 14 + i * 5; art.rect(a, b, 3, 3, '#fff3d8'); if (i % 2) art.rect(a - 3, b, 9, 3, color ? '#edb83c' : '#4faf8f') }
       kite(art, u, v, color, .5 + Math.sin(k) * .25)
       art.oval(u - 14, r[1] + 46, 8, 2.6, '#1b2a2c22')
@@ -210,12 +210,12 @@ function bees({ art, t, row, objects, look, dark, wet = 0 }) {
   const [u, v] = at(hives[1][1], hives[1][2]), s = clamp(Math.min(ago * .9, (9 - ago) * .9), 0, 1), gone = 1 - s * s * (3 - 2 * s)
   objects.push([1e5 - 2, () => { for (let i = 0; i < 44; i++) {
     const a = t * .7 + i / 44 * TAU, big = Math.cos(a) > 0 ? 17 : 14, home = hives[i % hives.length], [hu, hv] = at(home[1], home[2])
-    const x = u + 24 + Math.sin(a * 2) * big, y = v - 66 - Math.cos(a) * 25 + Math.sin(t * 9 + i) * .7, x1 = x + (hu - x) * gone, y1 = y + (hv - 18 - y) * gone
+    const x = u + 46 + Math.sin(a * 2) * big, y = v - 74 - Math.cos(a) * 25 + Math.sin(t * 9 + i) * .7, x1 = x + (hu - x) * gone, y1 = y + (hv - 18 - y) * gone
     art.rect(x1 - 1, y1 - 1, 5, 4, '#3a2a20'); art.rect(x1, y1, 3, 2, '#ffd23c'); art.rect(x1 + 1, y1, 1, 2, '#3a2a20'); art.rect(x1, y1 - 2, 3, 1, '#ffffffcc')
   } }])
 }
 
 export function scene(E) {
-  rope.pulled(E.row('mead_rope')?.ago ?? 99)
+  rope.pulled(E.row('mead_rope')?.ago ?? 99, E.t)
   grain(E); boats(E); pins(E); kites(E); bees(E); breeze(E)
 }

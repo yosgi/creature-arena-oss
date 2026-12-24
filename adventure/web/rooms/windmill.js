@@ -101,8 +101,8 @@ export const WINDMILL={
         r(142,y-51,80,9,DARK); r(143,y-50,78,6.4,OAK); r(143,y-50,78,1.6,PALE); l(155,y-38,161,y-44,DARK,4); l(207,y-38,201,y-44,DARK,4)
       }],
     ],
-    live({art,g,k,put,people}) {
-      const {r,o,l,poly}=k, t=performance.now()/1000, a=milling(t), fast=clamp(milling.speed||0,0,3)
+    live({art,g,k,t,put,people}) {
+      const {r,o,l,poly}=k, a=milling(t), fast=clamp(milling.speed||0,0,3)
       // Sails pass the window and their shadow runs over the floor.
       const [wx,wy,ww,wh]=window_, blade=n=>mod(a+n*PI/2,TAU), shade_=[0,1,2,3].some(n=>Math.abs(blade(n)-PI/2)<.2)
       put(-50,()=>{

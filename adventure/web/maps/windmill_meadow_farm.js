@@ -1,5 +1,4 @@
-// Windmill Meadow: the larger works of the farm, painted once each: sluice, well, walls that run
-// north, the beekeeper's wagon, the rick to climb, the hay barn, sheaves and the stone roller.
+// Windmill Meadow: the larger works of the farm, painted once each: sluice, well, the beekeeper's wagon, the rick to climb, the hay barn, sheaves and the stone roller.
 import { K, clamp, hash3, rock, rng, WOOD, DARK, STONE, CREAM, RED, BLUE, GOLD, STRAW, LEAF, IRON } from './pix.js'
 import { cartwheel, sheaf } from './windmill_meadow_props.js'
 
@@ -27,21 +26,6 @@ function hay(p, x0, y0, x1, y1, inside, seed = 3) {
 }
 function straws(p, n, seed, x0, x1, y0, y1) { const r = rng(seed); for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), y = y0 + r() * (y1 - y0); p.line(x, y, x + (r() - .5) * 9, y + 2 + r() * 3, STRAW, 2 + (r() * 4 | 0)) } }
 
-function sidewall(p, v) {
-  // Seen from above: both faces of the wall, capped with flat stones; v 1 north end, 2 a lone stump.
-  const from = v ? -21 : -30, seed = 11 + v * 5
-  for (let y = from - 18; y < -17; y++) for (let x = -8; x < 9; x++) {
-    const row = Math.floor((y + 80 + (x > 0 ? 3 : 0)) / 7), left = x < 0, edge = mod(y + 80 + (left ? 0 : 3), 7)
-    let l = (left ? 4 : 3) + (hash3(row, left ? 1 : 2, seed) - .5) * 1.4
-    if (edge === 0) l += .7
-    if (edge === 6 || x === 0) l = 1.4
-    if (x > 6) l -= 1.2
-    dab(p, x, y, hash3(row, left ? 4 : 3, seed) < .16 ? '#8ba05f' : WALL, l)
-  }
-  courses(p, -8, 9, -18, 1, WALL, seed, 5)
-  if (v) { rock(p, -11, -1, 5, 4, WALL, 3); rock(p, 12, -2, 4, 3, WALL, 6); p.leaves([[-9, -6, 5], [9, -4, 4]], LEAF, seed) }
-  p.edge().shadow(3, 0, 12, 3)
-}
 function sluice(p) {
   // Two stone piers of one cell each, the frame of the gate between them, a wheel on the left one.
   for (const [a, b, seed] of [[-36, -12, 3], [12, 36, 8]]) {
@@ -117,7 +101,7 @@ function sheaves(p, v) {
 }
 
 export const FARM = {
-  sluice: [82, 74, 41, 64, sluice], sidewall: [40, 60, 20, 52, sidewall], well: [54, 80, 27, 72, well],
+  sluice: [82, 74, 41, 64, sluice], well: [54, 80, 27, 72, well],
   honeycart: [108, 80, 32, 70, honeycart], rick: [116, 82, 44, 72, rick], rickfront: [116, 82, 44, 72, rickfront],
   haybarn: [116, 110, 34, 98, haybarn], sheaves: [66, 50, 30, 42, sheaves],
 }
