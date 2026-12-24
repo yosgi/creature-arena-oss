@@ -11,7 +11,8 @@ can be worked on at the same time. Its drawing is in web/maps/<zone>.js. Every n
 - DECALS are drawn on the ground: (kind, left, top, right, bottom[, variant]) and never affect
   walking.
 - PLAY lists small things to do; see map_detail.PLAY. An entry may bring its own words:
-  `lines` (day, night, rain) for do='seat' and 'look', `steps` and `full` for do='build'.
+  `lines` (day, night, rain) for do='seat' and 'look', `steps` and `full` for do='build', `turns`
+  (one after the other) and `pair` (both people at once) for do='try'.
 - SIZE is how many cells a new kind of building reaches to each side of its door. Give the
   building its kind in zones.ROOM_TABLE.
 - shape(rows, pave) lays out the whole ground, after the roads to the exits have been drawn and

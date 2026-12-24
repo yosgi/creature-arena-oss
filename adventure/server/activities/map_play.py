@@ -79,6 +79,8 @@ class MapPlay:
         self.rest = [None, None]
         self.play_at = {}
         self.rung = {}
+        self.play_by = {}  # who used a thing last, and when
+        self.play_pair = {}  # whether the last use was by both at once
         self.ball = dict(pos=list(BALL_HOME[1]), v=[0, 0], roll=0)
 
     def play_line(self, lines):
@@ -122,8 +124,10 @@ class MapPlay:
                 row['n'] = self.play_built(key)
             if self.now - self.play_at.get(key, -99) < 40:
                 row['ago'] = round(self.now - self.play_at[key], 2)
-            if s['do'] == 'ring':
+            if s['do'] in ('ring', 'try'):
                 row['n'] = self.rung.get(key, 0)
+            if self.play_pair.get(key):
+                row['two'] = 1
             rows.append(row)
         out = dict(play=rows, rest=[self.rest_view(n, z) for n in (0, 1)])
         if z == BALL_HOME[0]:
@@ -170,6 +174,14 @@ class MapPlay:
             self.rung[key] = self.rung.get(key, -1) + 1
             return self.share(i, ('叮。', '咚。', '叮咚。', '嗡……',
                                   '叮！整个山洞都跟着唱了一声。')[self.rung[key] % s['top']])
+        if do == 'try':
+            # Every press tells the next of `turns`; two people within four seconds get `pair`.
+            who, at = self.play_by.get(key, (i, -99))
+            both = who != i and self.now - at < 4
+            self.play_by[key] = i, self.now
+            self.play_pair[key] = both
+            self.rung[key] = self.rung.get(key, -1) + 1
+            return self.share(i, s['pair'] if both else s['turns'][self.rung[key] % len(s['turns'])])
         if do == 'feed':
             return self.share(i, '一把谷子撒下去，扑棱棱，都来了。' if not self.life.night(self.now)
                               else '鸟儿们都睡了。谷子留在台子上，明早它们会看见的。')
