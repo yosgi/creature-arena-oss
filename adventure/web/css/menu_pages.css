@@ -286,7 +286,7 @@ body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,
 #fieldSheet[data-room=low] #wardrobe.boutique .boutiqueBuy #purchase { min-height:32px; font-size:14px }
 #fieldSheet[data-flat] #wardrobe.boutique .boutiqueBuy #purchase { min-height:28px; padding-block:1px }
 #fieldSheet[data-flat]:has(.boutique) header.wallet { margin:0; font-size:13px }
-#fieldSheet[open] #wardrobe.boutique .boutiqueBuy #purchase { display:block; line-height:1.2 }
+#fieldSheet[open] #wardrobe.boutique .boutiqueBuy #purchase { display:flex; align-items:center; justify-content:center; line-height:1.2 }
 /* With room for it, the button sits under the figure and the clothes are larger */
 #fieldSheet:not([data-narrow],[data-room=low]) #wardrobe #wardrobePreview { width:min(100%,220px) }
 #fieldSheet[data-room=tall]:not([data-narrow]) #wardrobe #wardrobePreview { width:min(100%,280px) }
