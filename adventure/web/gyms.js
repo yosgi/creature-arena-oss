@@ -88,35 +88,6 @@ function tideHall({ rect: r, oval: o, line: l }, c) {
   o(-28, -12, 7, 7, '#e85d4a'); o(-28, -12, 3, 3, wall); r(-29, -19, 2, 4, foam); r(-29, -9, 2, 4, foam)
   r(27, -26, 5, 26, INK); r(28, -25, 3, 25, foam); for (let y = -23; y < 0; y += 4) r(28, y, y % 8 ? 2 : 3, 1, '#e85d4a')
 }
-function windBarn({ rect: r, oval: o, line: l }) {
-  const straw = '#d9ab4a', light = '#f2d27c', dark = '#8d6428', board = '#a9603c'
-  o(0, 2, 70, 8, '#183c3b70')
-  r(-58, -58, 116, 58, INK); r(-56, -58, 112, 56, board)
-  for (let x = -56; x < 56; x += 8) { r(x, -58, 1, 56, '#7d4128'); r(x + 1, -58, 2, 56, '#c07a4f') }
-  // A thick thatched roof in layers.
-  for (let j = 0; j < 56; j++) {
-    const y = -112 + j, w = j < 22 ? 16 + j * 1.5 : 49 + (j - 22) * .62
-    r(-w, y, w * 2, 1, j % 9 > 6 ? dark : j % 9 < 2 ? light : straw)
-  }
-  for (let i = 0; i < 70; i++) {
-    const j = (i * 37) % 54, w = j < 22 ? 14 + j * 1.5 : 47 + (j - 22) * .62, x = ((i * 53) % 100) / 50 - 1
-    l(x * w, -111 + j, x * w + x * 3, -106 + j, i % 3 ? '#b98a36' : light, 1)
-  }
-  for (let x = -70; x < 70; x += 5) l(x, -57, x + (x % 2 ? 2 : -1), -50 - x % 3, x % 3 ? straw : dark, 3)
-  r(-18, -115, 36, 6, dark); r(-16, -116, 32, 4, light)
-  // Hay bales bulging out of the loft.
-  r(-15, -88, 30, 22, INK); r(-13, -86, 26, 19, '#4a2c22'); o(-4, -71, 9, 7, straw); o(6, -70, 8, 6, light); r(-15, -67, 30, 3, WOOD)
-  // Barn doors with crossed planks.
-  r(-24, -44, 48, 44, INK); r(-22, -42, 44, 42, '#7f3f2c')
-  for (const x of [-22, 1]) {
-    r(x, -42, 21, 3, CREAM); r(x, -3, 21, 3, CREAM); r(x, -42, 2, 42, CREAM); r(x + 19, -42, 2, 42, CREAM)
-    l(x + 1, -40, x + 20, -3, CREAM, 2); l(x + 20, -40, x + 1, -3, CREAM, 2)
-  }
-  // Bales and fences on both sides and a crate of wind-chime parts.
-  for (const [x, w] of [[-46, 13], [42, 12]]) { o(x, -6, w, 9, dark); o(x, -7, w - 1, 8, straw); o(x, -7, 6, 5, light); o(x, -7, 3, 2.5, dark) }
-  for (const x of [-69, -62]) { r(x, -16, 4, 17, INK); r(x + 1, -15, 2, 15, CREAM) } r(-71, -11, 14, 3, CREAM)
-  for (const x of [58, 65]) { r(x, -16, 4, 17, INK); r(x + 1, -15, 2, 15, CREAM) } r(56, -11, 15, 3, CREAM)
-}
 function bentoShop({ rect: r, oval: o, line: l }) {
   const wall = '#f3dfb6', tile = '#b5443a', dark = '#7c2c2d'
   o(0, 2, 70, 8, '#183c3b70')
@@ -155,23 +126,19 @@ function leaf(l, o, x, y, n, col) {
   for (const a of [-2.5, -1.95, -1.57, -1.19, -.64]) l(x, y + n * .3, x + Math.cos(a) * n, y + n * .3 + Math.sin(a) * n, col, n * .42)
   l(x, y, x, y + n, col, 1)
 }
-const EXTERIORS = { gym_tide: tideHall, gym_wind: windBarn, gym_maple: bentoShop }
-// Returns true if drawn; prop() in world/props.js caches the result.
+const EXTERIORS = { gym_tide: tideHall, gym_maple: bentoShop }
+// The barn of the Wind gym is in maps/ranch_houses.js. Returns true if drawn; prop() in world/props.js caches the result.
 export function facade(art, c, kind) {
   const paint = EXTERIORS[kind]
   if (paint) paint(art, c)
   return !!paint
 }
-const CHIMES = [[-52, -47], [-34, -46], [34, -46], [52, -47]]
 // Moving parts of facades: sea spray, chimes and vanes, steam. (u, v) is the ground at the door.
 export function breathe(art, c, kind, u, v, t) {
   const { rect: r, oval: o, line: l } = art
   if (kind === 'gym_tide') {
     for (let i = 0; i < 4; i++) { const k = (t * .5 + i / 4) % 1; o(u + 62 + i * 2, v - 76 + k * 34, 2 - k, 2 - k, '#f4fffacc') }
     r(u - 26 + Math.sin(t * 1.4) * 18, v - 72, 14, 1, '#f4fffa99')
-  } else if (kind === 'gym_wind') {
-    for (const [x, y] of CHIMES) chime(art, u + x, v + y, Math.sin(t * 1.9 + x) * .22)
-    pinwheel(art, c, u - 60, v - 74, 11, t * 2.2); pinwheel(art, c, u + 60, v - 74, 11, t * 2.6 + 1); pinwheel(art, c, u, v - 121, 6, t * 3.1)
   } else if (kind === 'gym_maple') {
     steam(art, c, u + 50, v - 104, t, 6)
     for (const x of [-66, 66]) {
