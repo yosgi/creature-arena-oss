@@ -123,7 +123,7 @@ export function camera(me, cx, cy, t, merged) {
   if (near && s.scene?.kind === 'sea') {
     const n = Math.max(1, LOOK.findIndex(q => q[0] > s.scene.age)), a = LOOK[n - 1], b = LOOK[n]
     const k = ease(mix(a[1], b[1], (s.scene.age - a[0]) / (b[0] - a[0])))
-    x += 40 * k; y += 130 * k
+    x += 40 * k; y += 92 * k // Ampharos stays at the upper edge: it is about what it looks at
   }
   return [mix(cx, x, ease(l.k)), mix(cy, y, ease(l.k))]
 }
