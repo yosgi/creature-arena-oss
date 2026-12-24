@@ -139,12 +139,12 @@ GROUND = []
 
 PROPS = [
     # The mill and what belongs to its door
-    ('millcart', 39, 22), ('sacks', 34, 21), ('millrope', 40, 19), ('postlamp', 30, 22),
-    *row('gardenfence', 34, 38, 16), ('beanpoles', 37, 15), ('sunflower', 39, 17, 1),
+    ('millcart', 39, 22), ('sacks', 34, 21), ('millrope', 40, 17), ('postlamp', 30, 22),
+    *row('gardenfence', 34, 38, 16), ('beanpoles', 37, 15), ('sunflower', 39, 20, 1),
     # The sluice and its ditch
     ('sluice', 41, 13), ('oldpump', 7, 36),
     # Kite hill
-    ('windsock', 11, 7), ('kitebench', 8, 8),
+    ('windsock', 12, 5), ('kitebench', 8, 8),
     ('strawman', 8, 17), ('oak', 21, 18),
     # A wall along the west road; it has steps in the middle
     *row('drywall', 15, 20, 21), ('stile', 21, 21), *row('drywall', 22, 25, 21),
@@ -212,7 +212,7 @@ PLAY = [
     dict(id='mead_sluice', at=(40, 13), do='look', verb='开水闸', name='小水闸',
          lines=dict(day='水哗啦一下进了水渠，草编的小船跟着跑了！', night='小船顺着水漂走了，只听见哗啦哗啦的。',
                     rain='水涨了，这一只跑得比谁都快！')),
-    dict(id='mead_rope', at=(40, 21), do='look', verb='拉绳子', name='风帆绳',
+    dict(id='mead_rope', at=(40, 18), do='look', verb='拉绳子', name='风帆绳',
          lines=dict(day='拉住……拉住……松手！四片大帆呼地转了起来，门口飞出一团面粉。',
                     night='帆停了一会儿，又慢慢转起来。磨坊里有人打了个喷嚏。')),
     dict(id='mead_bees', at=(9, 34), do='look', verb='听一听', name='蜂箱',

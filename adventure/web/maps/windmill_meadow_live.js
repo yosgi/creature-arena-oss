@@ -100,9 +100,9 @@ function kites({ art, t, rest, objects, wet = 0, c }) {
     const color = r[0] > hands[1 - n]?.[0] || !hands[1 - n] && r[0] > 210 ? 1 : 0, together = hands.length > 1
     const [x, y] = [r[0] + 7, r[1] - 12], k = t * .8 + color * Math.PI
     // Two kites circle around each other; one alone draws slow eights.
-    const u = x + 78 + (together ? Math.cos(k) * 34 : Math.sin(k) * 40), v = Math.max(26, y - 104 + (together ? Math.sin(k) * 24 : Math.sin(k * 2) * 15) - wet * 6)
+    const u = x + 112 + (together ? Math.cos(k) * 36 : Math.sin(k) * 42), v = Math.max(26, y - 62 + (together ? Math.sin(k) * 20 : Math.sin(k * 2) * 13) + wet * 10)
     objects.push([1e5, () => {
-      c.save(); c.strokeStyle = '#fff8e6cc'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 46, y - 18, u, v); c.stroke(); c.restore()
+      c.save(); c.strokeStyle = '#fff8e6cc'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 66, y - 10, u, v); c.stroke(); c.restore()
       for (let i = 1; i < 9; i++) { const a = u - 4 - i * 4 + Math.sin(t * 5 - i * .7) * 3, b = v + 14 + i * 5; art.rect(a, b, 3, 3, '#fff3d8'); if (i % 2) art.rect(a - 3, b, 9, 3, color ? '#edb83c' : '#4faf8f') }
       kite(art, u, v, color, .5 + Math.sin(k) * .25)
       art.oval(u - 30, y + 60, 9, 3, '#1b2a2c22')
