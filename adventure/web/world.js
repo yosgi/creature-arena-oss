@@ -765,6 +765,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   hidden.add(c,objects,behind)
   objects.push([-2,()=>drawFocus(c,s,me,pos,t,R,co,target,true)])
   const big=document.documentElement.classList.contains('big-text')
+  for(const q of s.scene.people||[])labels.keepFree(labels.resident(q[3]*24+12,q[4]*24+12))
   const said=labels.placeHints(c,hints,big?12:9)
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
   mounts.drawDrops(c,region,t)

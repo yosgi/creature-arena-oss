@@ -4,7 +4,7 @@
 import { tr, language } from '../i18n.js'
 import { edgeArrow } from '../signs.js'
 
-import { clearest, covers, held, hold, keepFree, taken } from './labels.js'
+import { LIGHT, clearest, covers, held, hold, keepFree, taken } from './labels.js'
 
 const INK = '#253342', PAPER = '#fffaf0'
 const HEARTS = ['#ff6f8e', '#ff9db0']
@@ -67,7 +67,7 @@ export function placeBubble(x, y, w, h, side, view, feet, avoid = []) {
 // The place this bubble had, while nothing covers it and it is still on the picture.
 function again(key, x, y, w, h, view, avoid) {
   const p = held(key), left = p && x + p.dx, top = p && y + p.dy
-  const free = p && left >= view.x && left + w <= view.x + view.w && top >= view.y && top + h <= view.y + view.h && !covers(left, top, w, h, avoid)
+  const free = p && left >= view.x && left + w <= view.x + view.w && top >= view.y && top + h <= view.y + view.h && !covers(left, top, w, h, avoid.filter(r => r[4] !== LIGHT))
   return free ? [left, top, p.more] : null
 }
 // Returns the box it covers. It keeps its place while that stays free.

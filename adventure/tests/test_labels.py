@@ -77,6 +77,16 @@ class Labels(unittest.TestCase):
           out(bad)""")
         self.assertEqual([[False, False]]*8, got)
 
+    def test_whoever_walks_by_does_not_push_a_text_away(self):
+        got = node('''
+          const view={x:0,y:0,w:400,h:260}, at=passer=>{
+            L.begin(0,0,view,1,[...L.person(200,160)]); if(passer)L.keepFree(L.resident(...passer))
+            return B.bubble(c,200,126,'有朵云长得像呆呆兽。',0,view,9.5,1,'#fff',160)}
+          const first=at(null), kept=at([first[0]+20,first[3]]); L.begin(0,1,view,1,[])
+          const fresh=(L.begin(0,1,view,1,[...L.person(200,160),L.resident(first[0]+20,first[3])]),B.bubble(c,200,126,'有朵云长得像呆呆兽。',0,view,9.5,1,'#fff',160))
+          out([hit(first,kept)&&first[0]===kept[0]&&first[1]===kept[1],hit(fresh,L.resident(first[0]+20,first[3]))])''')
+        self.assertEqual([True, False], got)
+
     def test_the_text_box_goes_where_nobody_is(self):
         got = node("""
           const free=(top,rects)=>rects.every(r=>!hit([400,top,760,top+60],r)), people=[[560,60,620,260],[640,60,700,260]]

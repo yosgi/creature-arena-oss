@@ -6,7 +6,8 @@
 import * as actions from '../actions.js'
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
-const EDGE = 4, FACE = 3, LIGHT = .4 // px to the edge of the view; how much covering a face or a partner counts
+const EDGE = 4, FACE = 3 // px to the edge of the view; how much covering a face counts
+export const LIGHT = .4 // a partner or a townsperson
 export const HIGH = 14 // height of a key hint
 
 // ---- Geometry ----
@@ -51,7 +52,7 @@ const inside = (x, y, w, h) => x >= cur.view.x && y >= cur.view.y && x + w <= cu
 // preference, it may go up in steps.
 export function settle(key, x, y, w, h, corners) {
   const { view, rects } = cur, h0 = held(key)
-  // A partner walking by does not push a text away; it only counts when a place is chosen.
+  // Whoever walks by does not push a text away; it only counts when a place is chosen.
   if (h0 && inside(x + h0.dx, y + h0.dy, w, h) && !covers(x + h0.dx, y + h0.dy, w, h, rects.filter(r => r[4] !== LIGHT))) {
     hold(key, h0.dx, h0.dy)
     keepFree([x + h0.dx, y + h0.dy, x + h0.dx + w, y + h0.dy + h])
@@ -76,6 +77,7 @@ export function person(x, y, up = 0, tag = 0) {
 }
 
 export const partner = (x, y) => [x - 13, y - 26, x + 13, y + 2, LIGHT]
+export const resident = (x, y) => [x - 9, y - 40, x + 9, y + 2, LIGHT] // with the sign above the head
 
 // ---- Key hints ----
 // rows: { text ("F 起身\n小桌"), x, y (feet), up, tag (whether a name is above the head), color } by

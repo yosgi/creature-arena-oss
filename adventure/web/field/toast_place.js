@@ -2,7 +2,7 @@
 // nobody, no hint, no bubble and not the thing being used (world/labels.js). When both halves of a
 // couch picture say the same, one box in the middle says it once.
 import { takenNow } from '../world.js'
-import { covers } from '../world/labels.js'
+import { covers, LIGHT } from '../world/labels.js'
 
 const USUAL = .16, EDGE = 10, EVERY = 250
 // The best upper edge for a box [left, top, width, height]; free: rectangles to leave visible.
@@ -27,7 +27,7 @@ export function placeToast(el) {
   const r = el.getBoundingClientRect(), { rects, seen } = takenNow()
   if (!r.width || !seen) return el.style.removeProperty('top')
   const k = innerWidth / seen.w, list = rects.map(([a, b, c, d, weight]) => [(a - seen.x) * k, (b - seen.y) * k, (c - seen.x) * k, (d - seen.y) * k, weight])
-  if (el.style.top && r.top >= 0 && r.bottom <= innerHeight && !covers(r.left, r.top, r.width, r.height, list)) return
+  if (el.style.top && r.top >= 0 && r.bottom <= innerHeight && !covers(r.left, r.top, r.width, r.height, list.filter(q => q[4] !== LIGHT))) return
   el.style.top = bestTop([r.left, 0, r.width, r.height], innerHeight, list) + 'px'
 }
 // The page of the other seat while both lie over one picture.
