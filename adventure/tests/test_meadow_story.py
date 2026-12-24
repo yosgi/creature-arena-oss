@@ -38,6 +38,7 @@ def game(solo=False):
         f.players[i].update(region=MEADOW, pos=center(52, 23+i))
     f.grace = [f.now+1e6]*2  # no wild partner interferes
     f.tick(.05)
+    f.unseen = [0, 0]  # both see where they are
     return f
 
 
@@ -300,6 +301,101 @@ def lead(f, form, seat=0):
     f.books[seat][f.players[seat]['slot']]['form'] = form
 
 
+class Arrivals(unittest.TestCase):
+    """Whoever comes stands in the dark until the ground is painted. Scenes wait and start for them from
+    their beginning, but not for longer than eight seconds and never while somebody watches."""
+
+    def setUp(self):
+        self.f = game()
+
+    def come(self, *seats):
+        for i in seats:
+            self.f.arrival(i)
+
+    def see(self, *seats):
+        for i in seats:
+            self.f.act(i, 'here', ['seen', self.f.players[i]['region']])
+
+    def waking(self):
+        self.f.start_road_move('bread', (0, 1), 'show')
+        self.f.road_show()
+        return self.f.road_move
+
+    def age(self, start):
+        return self.f.now-start
+
+    def cart(self):
+        f = self.f
+        f.flags.update({'road': '1', 'road_method': 'bread', 'mead_due': '1'})
+        clock(f, 10)
+        girl = f.life.residents[WAITS_AT]
+        girl.z, girl.pos = MEADOW, center(50, 24)
+        girl.waypoints.clear()
+
+    def test_the_cart_leaves_when_it_is_seen(self):
+        for seats in ((0, 1), (1,)):
+            self.setUp()
+            self.cart()
+            self.come(*seats)
+            run(self.f, 4)
+            self.assertIsNone(self.f.mead_cart)
+            self.assertEqual([], [r for r in self.f.mead_says if r[0] == 'xiaosui'])
+            self.see(*seats)
+            self.assertTrue(run(self.f, 9, lambda: self.f.mead_cart))  # once she is back beside it
+            self.assertLessEqual(self.age(self.f.mead_cart), 0)
+
+    def test_a_page_that_never_reports_is_not_waited_for(self):
+        self.cart()
+        self.come(0, 1)
+        self.assertFalse(run(self.f, 7.8, lambda: self.f.mead_cart))
+        self.assertTrue(run(self.f, 9, lambda: self.f.mead_cart))
+        # A report from the place before counts for nothing.
+        self.come(0)
+        self.f.act(0, 'here', ['seen', RANCH])
+        self.f.act(0, 'here', None)
+        self.assertEqual([0], self.f.mead_dark())
+
+    def test_a_scene_nobody_sees_starts_again(self):
+        move = self.waking()
+        run(self.f, 5)
+        self.come(0, 1)
+        run(self.f, 5)
+        self.assertLess(self.age(move['at']), .2)
+        sound = next(q for q in self.f.mead_fx if q[1] == 'show')
+        self.assertGreater(sound[2], self.f.now)  # not yet
+        self.see(0, 1)
+        run(self.f, 3)
+        self.assertAlmostEqual(3, self.age(move['at']), delta=.3)
+        self.assertAlmostEqual(3, self.age(sound[2]), delta=.4)
+        # And on its way out of the lane.
+        run(self.f, 8, lambda: self.f.mead_walk)
+        run(self.f, 2)
+        self.come(0, 1)
+        run(self.f, .2)
+        self.assertLess(self.age(self.f.mead_walk['at']), .2)
+
+    def test_a_scene_somebody_watches_goes_on(self):
+        move = self.waking()
+        run(self.f, 3)
+        self.come(1)
+        run(self.f, 2)
+        self.assertAlmostEqual(5, self.age(move['at']), delta=.3)
+
+    def test_the_song_and_its_sleep_start_again_together(self):
+        f = self.f
+        f.mead_song, f.mead_later = f.now, [(f.now+3.2, 0), (f.now+4.3, 1), (f.now+6.8, 'pig')]
+        f.mead_effect('song', 0)
+        gaps = [t-f.mead_song for t, _ in f.mead_later]
+        run(f, 1.5)
+        self.come(0, 1)
+        run(f, 4)
+        self.assertLess(self.age(f.mead_song), .2)
+        self.assertEqual([round(q, 1) for q in gaps], [round(t-f.mead_song, 1) for t, _ in f.mead_later])
+        self.see(0, 1)
+        run(f, 1)
+        self.assertEqual(1, sum(q[1] == 'song' and q[2] <= f.now for q in f.mead_fx))
+
+
 class Lullaby(unittest.TestCase):
     def sung(self, solo, form):
         f = game(solo)
@@ -369,6 +465,8 @@ class Lullaby(unittest.TestCase):
             f.players[i].update(pos=center(x-2+i, y+1))
         self.assertNotIn('mead_sing', ids(f, 0))
         lead(f, 'jigglypuff')
+        run(f, .3)
+        f.unseen = [0, 0]  # they were moved here, and see it
         f.act(0, 'site', 'mead_sing')
         self.assertTrue(run(f, 9, lambda: bool(f.hair())))
         self.assertTrue(run(f, 6, lambda: not f.dozing(0)))

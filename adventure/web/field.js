@@ -103,6 +103,7 @@ export function drawInfo() {
 // still appear.
 let roomCode = null
 export function room(code) {
+  unsaid=true  // the server counts every connection as an arrival
   if(code===roomCode) return
   roomCode=code
   lastGain=null
@@ -130,6 +131,7 @@ export function reset() {
   pendingUntil = 0
   lastSigns = lastWarp = keptNotice = stood = null
   waiting = false
+  unsaid = true
   awaitSign(null)
 }
 const texts=placeTexts()
@@ -304,6 +306,8 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
 }
 // Set while an arrival is still dark: what the server said since, and where this player stood.
 let waiting=false, keptNotice=null, stood=null
+// Whether the server still has to hear that this player sees the place: its scenes wait for that.
+let unsaid=true
 // Every frame: shows what waited for the picture, from its beginning.
 export function resume(s,me) {
   if(waiting && !arriving()) update(s,me)
@@ -316,13 +320,14 @@ export function update(s,me) {
   if (p.region!==region) {
     titles.arrive(p.region,a.trip?.title)
     $('ui').classList.add('arriving')
+    unsaid=true
     if(requested!==p.region) changeRegion(p.region)
     return
   }
   $('ui').classList.toggle('indoors',indoor)
-  if(stood?.[0]===p.region && Math.hypot(stood[1]-x,stood[2]-y)>JUMP) shut()
+  if(stood?.[0]===p.region && Math.hypot(stood[1]-x,stood[2]-y)>JUMP) { shut(); unsaid=true }
   stood=[p.region,x,y]
-  if(lastWarp!==null && a.warped!==lastWarp) markArrival()
+  if(lastWarp!==null && a.warped!==lastWarp) { markArrival(); unsaid=true }
   lastWarp=a.warped
   const dark=arriving()
   $('ui').classList.toggle('arriving',dark)
@@ -332,9 +337,11 @@ export function update(s,me) {
     // A fresh page shows money and balls at once, not empty frames.
     if(a.bag && !$('quickBall').dataset.ball) updateFieldWallet(a)
     drawMap($('atlas').firstChild)
+    unsaid=true
     return
   }
   waiting=false
+  if(unsaid) { unsaid=false; send('here',['seen',p.region]) }
   const said=a.notice || keptNotice
   keptNotice=null
   // A newly unlocked signpost shows a small card; travelling fades in, also within a region.

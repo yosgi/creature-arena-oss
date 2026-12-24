@@ -2,6 +2,7 @@
 not on opening the page, by a door, by a flight, nor while two trainers are on two maps, and on a
 slow computer they wait in the dark only for a limited time."""
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -264,6 +265,16 @@ class Page(unittest.TestCase):
           out([dark,[el('storyDialogue').hidden,said,heard.length>0,el('ui').classList.contains('arriving')]])""")
         self.assertEqual([[True, 0, 0, True], [False, ['来到了'], True, False]], got)
 
+    def test_the_server_hears_once_that_the_place_is_seen(self):
+        got = page("""
+          const told=()=>sent.splice(0).filter(q=>q[0]==='here'&&q[1]).map(q=>q[1][0]+(q[1][1]===D.z))
+          show(false); told(); update(); update(); const dark=told()
+          show(true); update(); update(); const lit=told()
+          F.room('other'); update(); const again=told()
+          update(s=>{s.players[0].pos[0]+=400}); const jumped=told(); show(true); update(s=>{s.players[0].pos[0]+=400})
+          out([dark,lit,again,jumped,told()])""")
+        self.assertEqual([[], ['seentrue'], ['seentrue'], [], ['seentrue']], got)
+
     def test_what_waits_never_waits_longer_than_the_limit(self):
         got = page("""
           let now=performance.now(); performance.now=()=>now
@@ -308,6 +319,36 @@ class Attacks(unittest.TestCase):
         f.arrival(0)
         f.engage(0, m)
         self.assertEqual([], started)
+
+
+class Painters(unittest.TestCase):
+    """What paints beside the page (new Worker(..., { type: 'module' }))."""
+    IMPORT = re.compile(r"""^(?:import|export)\b[^'"();=]*['"](\.[^'"]+)['"]""", re.M)
+    WAITS = re.compile(r"^(?!.*\basync\b)\S.*\bawait\b|^await\b", re.M)
+
+    def test_no_painter_waits_while_it_loads(self):
+        """Requests sent to a module worker while it waits at its top level are lost: the ground was
+        not painted and every arrival after loading a game stayed dark for seconds."""
+        found = [(path.parent/name).resolve() for path in WEB.rglob('*.js') if 'arena' not in path.parts
+                 for name in re.findall(r"new Worker\(new URL\('([^']+)', ?import\.meta\.url\), ?\{ ?type", path.read_text(encoding='utf-8'))]
+        self.assertIn((WEB/'terrain_worker.js').resolve(), found)
+        self.assertTrue(self.WAITS.search((WEB/'i18n.js').read_text(encoding='utf-8')))
+        for worker in found:
+            by, todo = {worker: None}, [worker]
+            while todo:
+                path = todo.pop()
+                code = path.read_text(encoding='utf-8')
+                way = []
+                at = path
+                while at:
+                    way.append(at.name)
+                    at = by[at]
+                self.assertIsNone(self.WAITS.search(code), ' < '.join(way))
+                for name in self.IMPORT.findall(code):
+                    file = (path.parent/name).resolve()
+                    if file not in by:
+                        by[file] = path
+                        todo.append(file)
 
 
 if __name__ == '__main__':

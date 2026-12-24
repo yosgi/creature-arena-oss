@@ -19,6 +19,7 @@ NAP = (48, 22)  # where she sleeps during the lullaby
 FLOUR = 'mead_flour'  # day on which the flour reached the ranch
 DUE = 'mead_due'  # Snorlax woke in this version of the story, so the cart still has to go
 TOLD = 'mead_told'  # she has told her trouble, beside Snorlax or by herself
+CART_PAUSE = 1.2  # seconds between her words and the first turn of the wheels
 READING = 25  # seconds she waits while somebody reads what was said about the open lane
 LEAVES = (6, 16.5)  # hours between which she sets out; she unloads until the evening
 
@@ -75,11 +76,13 @@ class MeadowFlour:
             elif not here:
                 if not self.beside_cart():
                     self.cart_arrives()  # nobody saw it on the way
+            elif self.mead_dark():
+                pass  # whoever comes sees it start
             elif self.now > self.mead_open+READING or not self.mead_result and not any(
                     self.panel[i] and self.panel[i][0] == 'meadow_result' for i in here):
                 girl = self.life.residents[WAITS_AT]
                 if girl.z == MEADOW and dist(girl.pos, center(*CART)) < 4*TILE:
-                    self.mead_cart = self.now+1.2
+                    self.mead_cart = self.now+CART_PAUSE
                     way = self.road_way()
                     self.mead_say('xiaosui', OFF_LATER if self.mead_late or way == 'lullaby' and not self.hair('x')
                                   else OFF[way])

@@ -14,7 +14,7 @@ from stories.meadow_data import (ASIDE, BACK, BODY, CART_CELLS, CART_SPEED, CART
                                  FLUTE_HEARD, FLUTE_TRY, FRONT, HANDS, HAND_AT, HAND_GAP, HAND_VERBS,
                                  HAND_WAIT, LOST, MEADOW, MIDDLE, NAPS, RANCH, REACT, ROAD, SETTLED,
                                  SHOW, SIDE, SNACK, SNACK_ENDS, STEP_ASIDE, TOOTS, WALK_SPEED)
-from stories.meadow_flour import DUE, FLOUR, MeadowFlour, READING, TOLD, beside_gate
+from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, MeadowFlour, READING, TOLD, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
 from stories.meadow_folk import FOLK, MeadowFolk
 from stories.meadow_folk import register as register_folk
@@ -29,6 +29,7 @@ JOINT['road'] = ('snack', 'help')
 ALONE.add('road')
 # Actions beside Snorlax that are not places of their own: push, help to wake it, jump on its belly.
 PUSH, HAND, BELLY = 'mead_push', 'mead_hand', 'mead_belly'
+BEGUN = .5  # seconds in which a scene has only just begun, see hold_scenes
 ROAD_AWAKE = NAPS['fight']  # beside the mouth of the lane
 
 
@@ -488,8 +489,50 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             return dict(id='road', name='去牧场的路', z=MEADOW, x=ROAD[0], y=ROAD[1], exact=True)
         return None
 
+    # ---- Whoever comes sees a scene from its beginning ----
+    def mead_dark(self):
+        """Those on the meadow whose picture is still dark after they came (field/wild_moves.py)."""
+        return [i for i in self.mead_here() if self.unseen[i] > self.now]
+
+    def hold_scenes(self):
+        """Singing, waking and the cart wait: at their very beginning for anybody who is just coming, and
+        all the way through when nobody sees them. Then they start again from the beginning."""
+        dark = self.mead_dark()
+        if not dark:
+            return
+        nobody = len(dark) == len(self.mead_here())
+
+        def held(start):
+            return start is not None and (nobody or self.now-start < BEGUN)
+
+        move, walk = self.road_move, self.mead_walk
+        if move and move['phase'] != 'leave' and held(move['at']):
+            self.say_again(move['at'], 'show')
+            move['at'] = self.now
+        if walk and held(walk['at']):
+            walk['at'] = self.now
+        if held(self.mead_cart):
+            self.say_again(self.mead_cart-CART_PAUSE)
+            self.mead_cart = self.now+CART_PAUSE
+        if self.mead_later and held(self.mead_song):
+            late = self.now-self.mead_song
+            self.say_again(self.mead_song, 'song')
+            self.mead_song = self.now
+            self.mead_later = [(t+late, what) for t, what in self.mead_later]
+            self.mead_doze = {who: (since, until+late) for who, (since, until) in self.mead_doze.items()}
+
+    def say_again(self, start, kind=''):
+        """The words and the sound of a scene that began then come when it goes on."""
+        for row in self.mead_says:
+            if row[1] >= start-.05:
+                row[1] = round(self.now, 2)
+        for row in self.mead_fx:
+            if row[1] == kind and row[2] >= start-.05:
+                row[2] = round(self.now+.2, 2)  # still to come: the browser plays it once it is time
+
     # ---- Every step ----
     def tick_meadow(self, dt):
+        self.hold_scenes()
         # The wild partners of a new day are placed without a look at the closed cells. They would
         # come later in this tick; asked for now, nobody sees them inside Snorlax.
         if self.mead_here():

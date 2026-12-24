@@ -40,6 +40,8 @@ class WildMoves:
 
     def arrival(self, i):
         self.grace[i] = max(self.grace[i], self.now+ARRIVAL_GRACE)
+        # The page says when it sees the place (web/field.js); one that never does is not waited for.
+        self.unseen[i] = self.now+ARRIVAL_GRACE
 
     def notice_arrivals(self):
         """Doors, roads, stones, flights, boats and stories all move trainers in their own way; what

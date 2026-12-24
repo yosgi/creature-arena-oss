@@ -58,6 +58,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.events, self.cooldown = [None, None], [0, 0]
         # For a few seconds after a battle, aggressive wild partners do not attack.
         self.grace = [0, 0]
+        self.unseen = [0, 0]  # until when the picture of each may still be dark, see arrival
         self.last_seen = [None, None]  # region and place of each trainer, see notice_arrivals
         self.fights = [None, None]
         self.results = [None, None]
@@ -131,6 +132,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         if action not in ('run', 'timingMode') and value not in ([0, 0], [0, 0, 0]):
             self.pressed_at[i] = self.now
         if action == 'here':
+            if value == ['seen', self.players[i]['region']]:
+                self.unseen[i] = 0  # their picture has opened
             return  # reading or in a menu
         if self.held(i):
             return
