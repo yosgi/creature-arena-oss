@@ -48,6 +48,10 @@ msgid "唱首歌"
 msgstr "Sing"
 
 #: server/stories/meadow.py
+msgid "嘘，正唱着呢。"
+msgstr "Shh, somebody is singing."
+
+#: server/stories/meadow.py
 msgid "它正在起床呢，再等等。"
 msgstr "It is just getting up. Give it a moment."
 

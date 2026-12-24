@@ -71,6 +71,8 @@ class MeadowWords:
                 keep = ('snack', 'help', 'coop') if not self.solo and not self.offline[1-i] else (
                     'snack', 'help', 'coop', 'fight')
                 point['buttons'] = [b for b in point['buttons'] if b[0] in keep]
+            if self.lullaby_on():
+                point['buttons'] = []  # the song decides now: Snorlax is not woken twice
         elif key == 'road':
             way = self.road_way()
             point['text'] = self.tide_lines(self.page(

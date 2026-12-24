@@ -88,11 +88,10 @@ class SongWithoutTheFriend(unittest.TestCase):
         self.check(lambda f: f.players[1].update(pos=center(12, 8)))
 
     def test_a_friend_in_a_battle_keeps_every_input(self):
-        def fight(f):
-            f.players[1].update(pos=center(48, 26))
-        f = self.begin(fight)
+        # Out of hearing: beside the singer nobody can begin a battle (WhileSomebodySings).
+        f = self.begin(lambda f: f.players[1].update(pos=center(40, 26)))
         m = next(iter(f.local[MEADOW].values()))
-        m['pos'] = center(48, 26)
+        m['pos'] = center(40, 26)
         f.act(1, 'challenge', m['id'])
         battle, at, heard = f.fights[1], list(f.players[1]['pos']), []
         self.assertTrue(battle)
@@ -647,6 +646,30 @@ class ButtonsAndWords(unittest.TestCase):
                         who['doing'] = doing
         self.assertEqual(set(DAYS), offered)
 
+    def test_mailis_birds_sit_under_his_hat_in_the_evening_rain(self):
+        f = game()
+        f.players[0].update(region=TIDE, pos=center(30, 30))
+        f.players[1].update(region=TIDE, pos=center(30, 30))
+        for hour in (18.6, 19.5, 20.7):
+            clock(f, hour)
+            run(f, .1)
+            f.folk_of(MAILI)['doing'] = 'rest'
+            for sky in sorted(RAIN):
+                f.sky = sky
+                self.assertEqual('wet', f.folk_doing(MAILI))
+                f.flags.pop('mead_met:'+MAILI, None)
+                for _ in range(6):
+                    said = str(f.folk_rows(0, MAILI))
+                    self.assertNotRegex(said, '看见我的鸟|想它们了|赶走了')
+
+    def test_nobody_speaks_about_a_face_inside_a_helmet(self):
+        f = game()
+        f.flags.update({'road': '1', 'road_method': 'lullaby', 'mead_met:'+PU: '1', 'meadow_met': '1'})
+        f.draw_faces('middle', [0, 1])
+        f.players[0]['outfit'] = 'knight'
+        self.assertNotIn('脸上', str([f.folk_rows(0, PU) for _ in range(5)]))
+        self.assertIn('脸上', str(f.folk_rows(1, PU)))
+
     def test_a_shower_does_not_take_the_button_from_an_open_page(self):
         f = game()
         run(f, .3)
@@ -779,6 +802,129 @@ class WhoHearsAboutIt(unittest.TestCase):
             if len(seen) == 2:
                 break
         self.assertEqual([0, 1], sorted(seen))
+
+
+class WhileSomebodySings(unittest.TestCase):
+    """Nothing wild comes between the song and its end, and Snorlax wakes only once."""
+    def sing(self, solo=False, friend=(52, 24)):
+        f = game(solo=solo)
+        run(f, 9)
+        f.players[0].update(pos=center(52, 23))
+        f.players[1].update(pos=center(*friend))
+        lead(f, 'jigglypuff')
+        return f
+
+    def begin(self, f):
+        f.act(0, 'site', 'road')
+        self.assertTrue(run(f, 3, lambda: f.egg_scene))
+
+    def beside(self, f, i):
+        m = next(m for m in f.local[MEADOW].values() if not m.get('water'))
+        x, y = f.players[i]['pos']
+        m.update(down=0, wary=0)
+        for dx, dy in ((-24, 24), (24, 24), (-24, 0), (24, 0), (0, 24), (0, -24)):
+            m['pos'] = [x+dx, y+dy]
+            if f.capture(i, m):
+                return m
+        self.fail('no room beside the trainer')
+
+    def test_no_wild_battle_and_no_ball_during_the_song(self):
+        for solo in (True, False):
+            f = self.sing(solo)
+            self.begin(f)
+            for _ in range(400):
+                if not f.egg_scene:
+                    break
+                for i in (0,) if solo else (0, 1):
+                    f.cooldown[i] = 0
+                    balls = dict(f.life.bags[i])
+                    self.assertTrue(f.view(i)['trip']['mead']['hush'][i])
+                    for action in ('challenge', 'throw'):
+                        f.act(i, action, self.beside(f, i)['id'])
+                    self.assertEqual([None, None], f.fights)
+                    self.assertEqual(balls, dict(f.life.bags[i]))
+                f.tick(.1)
+            self.assertEqual('lullaby', f.flags.get('road_method'))
+
+    def test_a_friend_far_away_still_fights(self):
+        f = self.sing(friend=(12, 30))
+        self.begin(f)
+        self.assertEqual([True, False], f.view(1)['trip']['mead']['hush'])
+        f.act(1, 'challenge', self.beside(f, 1)['id'])
+        self.assertTrue(f.fights[1])
+        self.assertTrue(f.egg_scene)
+
+    def test_wild_partners_leave_the_stage(self):
+        f = self.sing()
+        self.begin(f)
+        m = self.beside(f, 0)
+        m.update(home=center(46, 27), pos=center(50, 26))
+        was = dist(m['pos'], center(52, 24))
+        run(f, 3)
+        self.assertGreater(dist(m['pos'], center(52, 24)), was+40)
+
+    def test_singing_again_is_left_in_peace_too(self):
+        f = game()
+        f.flags.update(road='1', road_method='lullaby', mead_flour='-5', mead_told='1')
+        for i in (0, 1):
+            f.players[i].update(pos=center(7+i, 32))
+        run(f, 9)
+        lead(f, 'jigglypuff')
+        f.sing(0)
+        self.assertTrue(f.mead_later)
+        self.assertTrue(f.left_alone(0))
+        for _ in range(60):
+            f.tick(.1)
+            f.cooldown[1] = 0
+            if f.mead_later:
+                f.act(1, 'challenge', self.beside(f, 1)['id'])
+                self.assertEqual([None, None], f.fights)
+        run(f, 20)
+        f.act(1, 'challenge', self.beside(f, 1)['id'])
+        self.assertTrue(f.fights[1])
+
+    def test_an_interrupted_song_is_offered_again(self):
+        for late in (1, 9, 15):
+            f = self.sing()
+            self.begin(f)
+            run(f, late)
+            f.players[0].update(pos=center(30, 24))  # walks away in the middle
+            self.assertTrue(run(f, 12, lambda: not f.egg_scene))
+            self.assertNotIn('road', f.flags)
+            f.players[0].update(pos=center(52, 23))
+            offered = lambda: any(str(s.get('verb')) == '唱首歌' for s in f.trip_view(0)['spots'] if s['id'] == 'road')
+            self.assertTrue(run(f, 12, offered), late)
+            self.begin(f)
+            self.assertTrue(run(f, 60, f.road_ready))
+            self.assertEqual('lullaby', f.flags['road_method'])
+
+    def test_the_friend_cannot_wake_it_a_second_time(self):
+        f = game()
+        run(f, 9)
+        f.life.bags[1]['bread'] = 1
+        f.players[1].update(pos=center(52, 24))
+        f.act(1, 'site', 'road')
+        run(f, .5)
+        self.assertTrue(f.actions(1)['buttons'])
+        f.panel[0] = None
+        f.players[0].update(pos=center(52, 23))
+        lead(f, 'jigglypuff')
+        self.begin(f)
+        ticket = f.panel[1][1]
+        self.assertEqual([], f.actions(1)['buttons'])
+        for cmd in ('fight', 'coop', 'snack', 'help'):
+            f.act(1, 'resolve', [ticket, cmd])
+        f.begin_trial(1, 'road', False)
+        self.assertEqual([None, None], f.fights)
+        self.assertIsNone(f.road_move)
+
+    def test_a_song_wakes_nobody_who_is_awake(self):
+        f = self.sing()
+        self.begin(f)
+        f.flags.update(road='1', road_method='fight')
+        f.lullaby_wakes()
+        self.assertEqual('fight', f.flags['road_method'])
+        self.assertIsNone(f.road_move)
 
 
 class NobodyWalksThroughIt(unittest.TestCase):

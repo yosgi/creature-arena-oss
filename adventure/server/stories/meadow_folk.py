@@ -102,6 +102,7 @@ NEWS = {
 BED = ('嘘——队长在我帽子里。它也睡了。', '小穗姐说，睡在面粉袋上，会梦见下雪。')
 # What the two can do with them: effect, button.
 GIFTS = {PU: ('wind', '跟他一起试风向'), DUO: ('straw', '帮她接一捆麦子'), MAILI: ('bird', '跟他学吹口哨')}
+CLOSED = ('knight', 'gold_armor')  # nobody sees a drawn face inside these helmets
 GIFT_WHILE = {PU: ('wind', 'pipe'), DUO: ('cut',), MAILI: ('scare', 'feed', 'rest')}
 
 
@@ -200,8 +201,9 @@ class MeadowFolk:
     def folk_doing(self, key):
         """What one sees this person do: by day the rain interrupts the work and the naps outside."""
         doing = self.folk_of(key)['doing']
-        wet = self.sky in RAIN and not self.life.night(self.now)
-        return 'wet' if wet and doing in ('cut', 'nap', 'scare', 'feed') else doing
+        # Maili's birds sit under his hat in the evening rain too.
+        wet = self.sky in RAIN and (not self.life.night(self.now) or key == MAILI and doing == 'rest')
+        return 'wet' if wet and doing in ('cut', 'nap', 'scare', 'feed', 'rest') else doing
 
     def folk_rows(self, i, key):
         """What this person says now. The words are chosen once for each time someone comes."""
@@ -220,7 +222,7 @@ class MeadowFolk:
             now = 'found'
         told = f'mead_news:{key}:{now}'
         # About the drawn faces only while they can still be seen.
-        fits = now != 'lullaby' or self.hair(i)
+        fits = now != 'lullaby' or self.hair(i) and self.players[i].get('outfit') not in CLOSED
         if self.tide_story['active'] and fits and told not in self.flags and 'meadow_met' in self.flags:
             self.flags[told] = '1'
             self.want_save = True

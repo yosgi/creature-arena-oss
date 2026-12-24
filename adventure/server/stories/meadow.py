@@ -325,6 +325,9 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         """The buttons above. They need no walking: whoever sees one stands close enough."""
         if self.dozing(i) and not self.panel[i]:
             return True  # fast asleep
+        if action in ('challenge', 'throw') and self.hushed(i):
+            self.notice(i, '嘘，正唱着呢。')
+            return True
         if action != 'site' or value not in (PUSH, HAND, BELLY, SING):
             return False
         spot = next((s for s in self.road_actions(i, self.players[i]['region']) if s['id'] == value), None)
@@ -485,7 +488,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
     def road_playing(self):
         # The lullaby is a scene of its own until its singer has gone back (egg_scene.py).
         return bool(not self.egg_scene and self.mead_here()
-                    and (self.road_move or self.mead_cart is not None))
+                    and (self.road_move or self.mead_cart is not None or self.mead_later)) and (MEADOW,)
 
     def road_view(self, i, z):
         """Everything the browser draws here, in server time."""
@@ -501,6 +504,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
                    fx=[f for f in self.mead_fx if self.now-f[2] < 5],
                    says=self.mead_says,
                    shove=[t(s) for s in self.mead_shove], song=t(self.mead_song), hair=girl,
+                   hush=[self.hushed(n) for n in (0, 1)],
                    doze=[t(self.dozing(who)) for who in (0, 1, 'xiaosui')], hop=[h and t(h[0]) for h in self.mead_hop],
                    crumbs='road' not in self.flags, dark=self.life.night(self.now), wet=self.sky in RAIN,
                    gone=self.shared_story_claimed('road'), trail=self.cart_today())
@@ -575,7 +579,7 @@ EPISODE = Episode(
     dress=lambda f, i, point: f.road_dress(i, point),
     solve=lambda f, i, key, cmd: f.road_solve(i, key, cmd),
     commands={'mead_snack': lambda f, i, key: f.road_snack(i, key)},
-    refuses=lambda f, i, key: key == 'road' and f.road_move is not None,
+    refuses=lambda f, i, key: key == 'road' and (f.road_move is not None or f.lullaby_on()),
     after_battle=lambda f, trial, outcome: f.road_after_trial(trial, outcome),
     results={'meadowStory': lambda f, i, value: f.close_road_result(i),
              'meadowLost': lambda f, i, n: f.road_lost(i, n)},

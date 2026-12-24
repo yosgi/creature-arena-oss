@@ -7,16 +7,18 @@ partner can sing again; then only the faces are drawn on.
 Only a friend who stands near by with free hands falls asleep. Whoever is on another map, far away,
 in a battle, riding or reading goes on undisturbed and gets no moustache.
 """
-from math import dist
+from math import atan2, cos, dist, sin
 
 from i18n import say
 from stories import eggs
 from stories.eggs import Cast, Egg, Picture, Take
-from stories.meadow_data import MEADOW
+from stories.meadow_data import MEADOW, NAPS
 from world.regions import center, route
 
 SONG = 3.2  # seconds of singing before the first one falls asleep
 BEDS = ((50, 23), (52, 23))  # where the two lie: north of the road, all four in one picture
+STAGE = (52, 24)  # the middle of the scene in front of Snorlax
+TURNS = (0, .9, -.9, 1.7, -1.7)
 SING = 'mead_sing'
 HAIR = 'mead_hair'  # '<day it was drawn>:<how it is drawn>:<on whom, 0, 1 and x for Xiaosui>'
 DRAWN = {'small': 'whiskers', 'middle': 'moustache', 'big': 'curls'}
@@ -75,7 +77,9 @@ def take(note, hum, sulk):
 
 
 def ready(f):
-    return f.road_asleep() and f.road_xiaosui_here() and not f.mead_react_now()
+    # After a song that was cut short they get up first; whoever sleeps presses in vain.
+    return (f.road_asleep() and f.road_xiaosui_here() and not f.mead_react_now()
+            and not f.dozing(0) and not f.dozing(1))
 
 
 EGGS = (Egg(
@@ -103,6 +107,28 @@ class MeadowLullaby:
         return bool(self.egg_scene and self.egg_scene['egg'].id == 'lullaby')
 
     # ---- Who listens ----
+    def hushed(self, i):
+        """Whether this trainer sings, listens or sleeps: no wild battle and no ball then. A friend who
+        is somewhere else on the meadow goes on as usual."""
+        p = self.players[i]
+        return bool(p['region'] == MEADOW and (
+            self.lullaby_on() and dist(p['pos'], center(*STAGE)) < 9*24
+            or self.mead_later and dist(p['pos'], center(*NAPS[self.road_way()])) < 9*24 or self.dozing(i)))
+
+    def clear_stage(self):
+        """Wild partners walk away from the singer and the sleepers, as far as their home allows."""
+        if not (self.lullaby_on() or self.mead_later):
+            return
+        x, y = center(*(STAGE if self.lullaby_on() else NAPS[self.road_way()]))
+        for m in self.local[MEADOW].values():
+            u, v = m['pos']
+            if dist((x, y), (u, v)) < 7*24 and m['down'] < self.now and not m.get('hooked') and not m.get('water'):
+                # Straight away, or round what stood in the way of the last step.
+                turn = m['song_turn'] = (m.get('song_turn', 0) + (not any(m['velocity']))) % len(TURNS)
+                a = atan2(v-y, u-x)+TURNS[turn]
+                self.run(m, cos(a), sin(a), 70)
+                m.update(emote=0, until=self.now+.5, next=self.now+.5)
+
     def lullaby_ears(self, i):
         """Trainer i and a friend close enough to hear it, without anything else to do."""
         return [seat for seat in ((0, 1) if self.solo else self.witnesses(i)) if self.free_to_doze(seat)]
@@ -159,6 +185,8 @@ class MeadowLullaby:
 
     def lullaby_wakes(self):
         """The only one awake is Snorlax. Everybody else gets up when it stands."""
+        if 'road' in self.flags or self.road_move:
+            return  # it was woken another way meanwhile
         self.flags['road'] = '卡比兽醒了，让开了路。'
         self.flags['road_method'] = 'lullaby'
         self.want_save = True
@@ -191,6 +219,7 @@ class MeadowLullaby:
         self.mead_later.append((self.now+SONG+3.6, SINGERS[self.players[i]['lead']]))
 
     def tick_lullaby(self):
+        self.clear_stage()
         for row in [r for r in self.mead_later if r[0] <= self.now]:
             self.mead_later.remove(row)
             if row[1] in DRAWN:
