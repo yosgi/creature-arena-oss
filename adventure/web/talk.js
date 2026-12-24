@@ -187,6 +187,8 @@ export function watchCast(art, talks = []) {
   const seen = []
   const lens = Object.create(art, {
     talking: { value: true },
+    // Gestures that belong to the line on screen (ranch_stage.py).
+    acts: { value: talks.map(talk => talk.act).filter(Boolean) },
     // Modules that draw people themselves (valley.js) report the name.
     cast: { value: (name, x, y, top) => { seen.push({ name, x, y, top }) } },
     hero: { value: (look, x, y, ...rest) => { seen.push({ look, x, y, top: y - 30 }); return art.hero(look, x, y - lift(talks, x, y - 30), ...rest) } },
