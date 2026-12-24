@@ -873,7 +873,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         const over=p.battling && other && Math.abs(other[0]-a)<50 && Math.abs(other[1]-b)<16 ? 11:0
         // Two on one mount share a spot, so their tags stand side by side.
         const q=s.players[1-i], pair=p.ride && q.ride && other && Math.hypot(other[0]-a,other[1]-b)<3
-        const x=pair ? a+(tag==='2P'?10:-10):a, y=b-28-over-(pair ? Math.max(up,mounts.lift(q,1-i)):up)
+        const x=pair ? a+mounts.tagSide(s.players,i,t)*10:a, y=b-28-over-(pair ? Math.max(up,mounts.lift(q,1-i)):up)
         c.strokeText(label,x,y)
         c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
         c.fillText(label,x,y)

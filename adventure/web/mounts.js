@@ -323,6 +323,13 @@ export function riderFeet(p,i,at,t) {
   const f=state[i]?.feet
   return p.ride.ph==='ride' && f?.[2]===t ? [f[0],f[1]] : [at[0],at[1]-lift(p,i)+4]
 }
+// On which side the name of a rider goes when two share a mount: that of their seat, -1 left. In line
+// with each other (going up or down) the first one is on the left.
+export function tagSide(players,i,t) {
+  const x=n=>state[n]?.feet?.[2]===t && players[n]?.ride?.ph==='ride' ? state[n].feet[0] : 0
+  const d=x(0) && x(1) ? x(i)-x(1-i) : 0
+  return Math.abs(d)>2 ? Math.sign(d) : i ? 1 : -1
+}
 function seatOffset(form,row,k,n,two) {
   const P=poseFor(form), [x,y]=seatAt(form,row,k,n,two)
   return [(x-P.mid)*SCALE,(y-P.wade)*SCALE+4]

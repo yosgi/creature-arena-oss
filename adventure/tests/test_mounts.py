@@ -1100,5 +1100,22 @@ class Saving(unittest.TestCase):
             self.assertNotIn('ride', f.players[0])
 
 
+class Names(unittest.TestCase):
+    def test_the_names_of_two_riders_are_over_their_own_seats(self):
+        import json
+        import re
+        import subprocess
+        from pathlib import Path
+        code = (Path(__file__).resolve().parents[1]/'web/mounts.js').read_text()
+        cut = re.search(r'export (function tagSide.*?\n})', code, re.S)[1]
+        out = subprocess.run(['node', '-e', """
+          const side=(a,b,t=5)=>{const state=[a&&{feet:[a,90,5]},b&&{feet:[b,90,5]}], ride={ph:'ride'}
+            const tagSide=new Function('state','return '+%s)(state)
+            return [0,1].map(i=>tagSide([{ride},{ride}],i,t))}
+          console.log(JSON.stringify([side(110,90),side(90,110),side(100,100.5),side(110,90,6),side(0,90)]))
+        """ % json.dumps(cut)], capture_output=True, text=True, check=True).stdout
+        self.assertEqual([[1, -1], [-1, 1], [-1, 1], [-1, 1], [-1, 1]], json.loads(out))
+
+
 if __name__ == '__main__':
     unittest.main()
