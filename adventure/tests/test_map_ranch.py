@@ -120,6 +120,22 @@ class Layout(unittest.TestCase):
                           'ranch_stones': None, 'ranch_reeds': 'reedbench', 'ranch_north': None,
                           'ranch_south': None}, got)
 
+    def test_the_number_damai_thinks_of_covers_nobody_behind_him(self):
+        """At his usual place while nobody is there, else beside his head."""
+        got = node(f'''
+          const L = await import({json.dumps((WEB / 'world/labels.js').as_uri())}), P = await import({json.dumps((WEB / 'ranch_people.js').as_uri())})
+          const c = new Proxy({{}}, {{ get: () => () => {{}}, set: () => true }}), art = {{ rect() {{}}, oval() {{}} }}, out = []
+          for (const [n, people] of [[], [[200, 178]], [[200, 178], [226, 200]]].entries()) {{
+            L.begin(0, 'both', {{ x: 0, y: 0, w: 400, h: 300 }}, 10 + n * 2, [])
+            const faces = people.flatMap(([x, y]) => L.person(x, y, 0, 14))
+            faces.forEach(L.keepFree)
+            P.thought(art, c, 200, 200, 5, false)
+            const box = L.taken().at(-1)
+            out.push([box[0] === 179 && box[1] === 144, L.covers(box[0], box[1], 38, 20, faces)])
+          }}
+          console.log(JSON.stringify(out))''')
+        self.assertEqual([[True, 0], [False, 0], [False, 0]], got)
+
     def test_corners_of_the_wattle_fences_meet(self):
         pieces = {(x, y): v-10 for k, x, y, v in (p for p in D.PROPS['ranch'] if p[0] == 'wattle')}
         for (x, y), mask in pieces.items():

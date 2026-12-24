@@ -4,6 +4,7 @@
 // dialogue may name gestures ("axiang:wave lamb:ear", art.acts). life.js calls draw, world.js camera.
 import { drawEmote, EMOTES } from './emotes.js'
 import { passing } from './maps/ranch_flock.js'
+import * as labels from './world/labels.js'
 
 const { sin, cos, abs, floor, min, max, hypot, PI } = Math
 const TILE = 24, INK = '#352536', SKIN = '#f0c3a0'
@@ -256,9 +257,11 @@ function head(art, c, key, u, v, face, scale, nod) {
 }
 // The thought over his head: one sheep and a number; the twelfth is only an outline.
 export function thought(art, c, u, v, n, missing, k = 1) {
-  const { rect, oval } = art, x = u - 2, y = v - 47
+  // Not over the face of somebody behind him: then beside his head, or higher (world/labels.js).
+  const { rect, oval } = art, [left, top] = labels.settle('damai', u, v, 38, 20, [[u - 21, v - 56], [u + 15, v - 40], [u - 53, v - 40], [u + 15, v - 20], [u - 53, v - 20], [u - 21, v - 88], [u - 21, v - 104]])
+  const x = left + 19, y = top + 9, a = max(left + 6, min(left + 32, u)), b = top > v - 50 ? y + 1 : top + 21
   c.save(); c.globalAlpha *= k
-  oval(u + 2, v - 28, 1.8, 1.5, INK); oval(u, v - 32, 2.8, 2.2, INK); oval(u + 2, v - 28, 1, .8, '#fffdf6'); oval(u, v - 32, 1.9, 1.4, '#fffdf6')
+  for (const [q, w, h] of [[.3, 1.8, 1.5], [.75, 2.8, 2.2]]) { const i = mix(u + (x > u + 8 ? 9 : x < u - 8 ? -9 : 2), a, q), j = mix(v - 26, b, q); oval(i, j, w, h, INK); oval(i, j, w - .8, h - .7, '#fffdf6') }
   c.fillStyle = INK; c.beginPath(); c.roundRect(x - 19, y - 9, 38, 20, 7); c.fill()
   c.fillStyle = '#fffdf6'; c.beginPath(); c.roundRect(x - 18, y - 8, 36, 18, 6); c.fill()
   if (missing) {
@@ -477,9 +480,10 @@ export function draw(art, c, objects, trip, view, me, t, ids, players) {
   for (const s of trip.spots) {
     if (!OWN.has(s.id)) continue
     const [u, w] = at(s.x, s.y), up = s.flee || s.state === 'together' || !STEPS.has(s.id) ? 0 : stepBack(s.id, u, w, players, s.z, t, s.id === 'ranch_fraud' ? 42 : 16), v = w - up
-    if (s.id === 'farm_dog') { if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, me, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / 20, acts.strap ? stepBack('dog_runs', ...at(...acts.strap.path[0]), players, s.z, t) : 0); continue }
+    if (s.id === 'farm_dog') { if (!acts.strap && seen(u, v)) labels.keepFree(labels.partner(u, v)); if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, me, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / 20, acts.strap ? stepBack('dog_runs', ...at(...acts.strap.path[0]), players, s.z, t) : 0); continue }
     if (s.id === 'ranch_fraud' && s.flee) { pair(art, c, objects, s, u, v, me, t, now); continue }
     if (!seen(u, v)) continue
+    if (s.id !== 'farm_kite') labels.keepFree(s.trainer != null ? labels.resident(u, v) : labels.partner(u, v))
     if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, nearest(players, s.z, u, v, me), t, now, up)
     else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, me, t, now, ids, caught)])
     else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, me, t, now, ids, acts.strap)])
