@@ -16,6 +16,8 @@
 //   overRoad  [names]: decals that also cover roads
 //   pixels    { name: ({ data, w, h }, first cell x, y, drawing, model) => paint }: decals painted straight into the
 //             baked terrain, water included, in the worker; for a map that paints its whole ground
+//   spots     { 'play id': { x, y, half, free } }: a thing to do that `scene` draws, in map pixels, as
+//             thingAt in map_detail.js returns it; without x the ring lies round the feet
 //   poses     { pose: (person, t) => [dx, dy] }: moves someone sitting in a pose of this map
 //   tools     { 'play id': (art, c, person, t) => draw what they hold while they work at it }
 //   critters  makers => [creatures that live here], see the makers in map_detail.js

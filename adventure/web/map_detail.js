@@ -146,6 +146,8 @@ export function thingAt(look, x, y) {
   }
   return best
 }
+// The same for one thing to do: a map draws some of them itself (its part `spots`).
+export const usedThing = (map, play, look, x, y) => MAPS[map]?.spots?.[play] || thingAt(look, x, y)
 export function drawHouse(E, kind, u, v) {
   put(E.c, pic(kind), u, v)
   HOUSES[kind].live?.(E, u, v, state(E.region, kind + u + ',' + v))

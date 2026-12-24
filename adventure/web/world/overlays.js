@@ -75,7 +75,7 @@ export function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,targe
   }
   // Round the thing itself; people stand in the cell below it. With nothing painted there (the sea to throw
   // stones into) round the feet.
-  if(thing) return ring(thing.x,thing.y-2,clamp(thing.half*.9,13,36),clamp(thing.half*.32,5,11))
+  if(thing?.x) return ring(thing.x,thing.y-2,clamp(thing.half*.9,13,36),clamp(thing.half*.32,5,11))
   if(pick.id?.play && pos[me]) return ring(pos[me][0],pos[me][1]+3,14,5)
   ring(u,v+6,16,6)
 }

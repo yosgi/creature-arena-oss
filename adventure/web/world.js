@@ -79,6 +79,7 @@ function talkLift(R,s,me,pos,looks,co,cam,both,middle,w,h,t) {
   }
   return lift(both?'both':me,t,h,feet.length?Math.min(...open.map(k=>k.top)):null,feet)
 }
+const ANSWERED=5 // seconds somebody looks out of a window after a knock
 let stepAt=[0,0]
 // State that field.js reads too (change it only through initWorld, requestRegion, enterRegion,
 // resetWorld, setMarker, addEffect). region / map / indoor / width / height / model mirror the
@@ -230,7 +231,7 @@ function drawFocus(c,s,me,pos,t,R,co,target,ground) {
   const own=co && co!==couch ? co.focus?.[me]||{} : hooks.focus()
   for(const [k,f] of focusPlan(s,me,own,co?.focus)) {
     const at=f?.pick?.id?.play && f.pick.at
-    drawFocusFor(c,s,k,pos,t,f,R,target,ground,at?detail.thingAt(look(R.z),at[0]*24+12,at[1]*24+21):null)
+    drawFocusFor(c,s,k,pos,t,f,R,target,ground,at?detail.usedThing(index.regionIds?.[R.z],f.pick.id.play,look(R.z),at[0]*24+12,at[1]*24+21):null)
   }
 }
 
@@ -746,10 +747,10 @@ export function drawView(c,s,me,w,h,t,cam) {
       const named=tag || (i!==me && !s.solo ? p.name : ''), size=named===tag?14:Math.min(90,String(named).length*7)
       labels.person(a,b,up,named?size:0).forEach(labels.keepFree)
       // While hands are at work, or something above the head shows the result, there is no hint.
-      const busy=s.scene.rest?.[i]?.[2]==='work' || s.scene.play?.some(q=>q.home?.length && Math.hypot(q.x*24+12-a,q.y*24+12-b)<64)
+      const busy=s.scene.rest?.[i]?.[2]==='work' || s.scene.play?.some(q=>(q.home?.length || q.door && q.ago<ANSWERED) && Math.hypot(q.x*24+12-a,q.y*24+12-b)<64)
       if(act && !busy && (i===me || !half && labels.sees(a,b)))hints[i]={text:act,x:a,y:b,up,tag:!!tag,color:tag==='2P'?'#9beaff':'#ffe58a'}
       const pick=(co && co!==couch ? co.focus?.[i] : i===me ? hooks.focus() : couch?.focus?.[i])?.pick, at=pick?.id?.play && pick.at
-      if(at)labels.keepFree(detail.thingAt(look(region),at[0]*24+12,at[1]*24+21)?.free)
+      if(at)labels.keepFree(detail.usedThing(index.regionIds?.[region],pick.id.play,look(region),at[0]*24+12,at[1]*24+21)?.free)
       if(!chair && !aboard && !p.ride)behind.push([a,b,me+':'+i])
     }
     objects.push([aboard?b+40:chair?chair.sort:p.ride?b+4:b,()=>{
