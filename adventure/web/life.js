@@ -48,20 +48,7 @@ export function light(art,c,a,z,map,view,me,t,opts={}) {
     for(const [i,j,kind] of map.buildings) {
       const u=i*24+12,v=j*24+21
       if(u<x-110||u>x+w+110||v<y-90||v>y+h+180) continue
-      if(kind==='light') {
-        const angle=Math.sin(t*.52)*.75-1.2
-        c.save()
-        c.translate(u,v-72)
-        c.rotate(angle)
-        const beam=c.createLinearGradient(0,0,230,0)
-        beam.addColorStop(0,'#ffee95ad')
-        beam.addColorStop(1,'#ffee9500')
-        c.fillStyle=beam
-        c.beginPath()
-        c.moveTo(0,0);c.lineTo(230,-41);c.lineTo(230,41);c.fill()
-        c.restore()
-        if(tint)glow(u,v-72,43,'#fff27dde')
-      } else if(!tint) {
+      if(!tint) {
         continue
       } else if(kind==='red'||kind==='blue') {
         for(const dx of [-27,27]) {

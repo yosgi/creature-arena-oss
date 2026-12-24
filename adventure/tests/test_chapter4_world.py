@@ -91,7 +91,7 @@ class Layout(unittest.TestCase):
                 continue
             self.assertFalse(lo <= g['x'] <= hi and g['y'] <= 6, g)
         for x, y, kind in MAPS[CLOCK]['buildings']:
-            size = 1 if kind in ('mill', 'light', 'signal', 'clocktower') else 3 if kind in ('station', 'elder_tree') else 2
+            size = 1 if kind in ('mill', 'signal', 'clocktower') else 3 if kind in ('station', 'elder_tree') else 2
             self.assertFalse(x + size >= lo and x - size <= hi and y - 2 <= 8, (x, y, kind))
         rows = MAPS[CLOCK]['rows']
         for y in range(0, 7):

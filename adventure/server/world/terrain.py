@@ -302,7 +302,7 @@ def landscape(z):
     own_sizes = maps.merged('SIZE')
     for x, y, k in buildings:
         size = (own_sizes[k] if k in own_sizes else town_map.SIZE[k] if k in town_map.SIZE else 4 if k == 'school' else 1
-                if k in ('mill', 'light', 'signal', 'clocktower') else 3 if k.startswith('gym_')
+                if k in ('mill', 'signal', 'clocktower') else 3 if k.startswith('gym_')
                 or k in ('station', 'elder_tree', 'city_hall', 'city_gym', 'city_exchange',
                          'city_market') else 2)
         if k == 'school':

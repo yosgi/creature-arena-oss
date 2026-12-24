@@ -52,8 +52,7 @@ export function buildingLights(buildings, tile = 24) {
   const out = []
   for (const [i, j, kind] of buildings || []) {
     const u = i * tile + 12, v = j * tile + 21
-    if (kind === 'light') out.push({ x: u, y: v - 72, r: 54, color: '#fff27d' })
-    else if (kind === 'red' || kind === 'blue') {
+    if (kind === 'red' || kind === 'blue') {
       out.push({ x: u - 27, y: v - 20, r: 30, color: '#ffbd52' }, { x: u + 27, y: v - 20, r: 30, color: '#ffbd52' })
       out.push({ x: u - 54, y: v - 23, r: 40, color: '#ffc768', flicker: true }) // street lamp by the door
     } else if (kind === 'clocktower') out.push({ x: u, y: v - 78, r: 26, color: '#f2ead8' }) // the stopped clock face glows in the fog

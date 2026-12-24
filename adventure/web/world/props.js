@@ -16,7 +16,7 @@ const houses = {
 const landscape = {
   oak:[0,0,418,388], ash:[424,0,408,386], maple:[833,0,421,389],
   fir:[53,389,314,388], rock:[419,410,397,347], cave:[830,394,424,379],
-  light:[54,777,281,477], mill:[416,772,313,482], station:[755,775,499,479]
+  mill:[416,772,313,482], station:[755,775,499,479]
 }
 const architecture = {
   gym_deepwood:'hall',gym_sandstone:'temple',
@@ -59,8 +59,8 @@ function scenery(c,kind,z,n) {
     if(room==='herder_hut'||thatch[room])name='herbalist'
     if(room==='shipwright')name='tackle_shop'
     if(name==='bakery')offset=-10
-  }else if(kind==='light'||kind==='mill'){
-    width=kind==='light'?69:79
+  }else if(kind==='mill'){
+    width=79
     height=124
   }else if(kind==='cave'){
     height=80
@@ -133,7 +133,7 @@ export function prop(R,kind,n) {
         if (L.persimmon) for (const [x,y] of [[-12,-40],[9,-48],[14,-32],[-4,-56],[-16,-28],[4,-36]].map(fit))
           { oval(x,y,3.5,3,'#e8742c'); rect(x-1,y-3,2,1,'#4f6b2a'); rect(x-2,y-1,1,1,'#ffd2a0') }
       }
-    } else if (kind==='light'||kind==='mill') tower(0,0,.94,kind==='light')
+    } else if (kind==='mill') tower(0,0,.94)
     else if (kind.startsWith('city_') || kind.startsWith('gym_')) cityFacade(art,kind)
     else if (kind==='cave') {
       for(let i=5;i>0;i--) oval(0,-i*5,23+i*7,24+i*4,'#534864')
