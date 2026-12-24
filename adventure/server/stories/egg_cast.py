@@ -25,7 +25,9 @@ class EggCast:
         for name, person in egg.cast.items():
             if person.bond and person.bond == self.books[seat][mine['slot']].get('bond'):
                 continue  # the scene is about this very partner
-            someone = self.egg_person(egg, person, by, [a['pos'] for a in cast.values()])
+            # The leader of the party is about to walk to the place.
+            taken = [center(*egg.at), *(a['pos'] for a in cast.values()), *(p['pos'] for p in self.players)]
+            someone = self.egg_person(egg, person, by, taken)
             if not someone:
                 return None
             cast[name] = someone
@@ -69,17 +71,18 @@ class EggCast:
         around = [(sin(angle), -cos(angle)), (1, 0), (-1, 0), (0, -1), (0, 1), (.8, .8), (-.8, .8), (.8, -.8), (-.8, -.8)]
         spots = [s for s in ([p['pos'][0]+a*BEHIND, p['pos'][1]+b*BEHIND] for a, b in around)
                  if clear(s, z, self.walls(seat, z))] or [list(p['pos'])]
-        pos = next((s for s in spots if all(dist(s, other) > 20 for other in taken)), spots[-1])
+        pos = next((s for s in spots if all(dist(s, other) > 26 for other in taken)),
+                   max(spots, key=lambda s: min((dist(s, other) for other in taken), default=0)))
         out = actor(pos, face, form=mon['form'], seat=seat if leads else None,
                     shiny=bool(mon.get('shiny')), scale=mon.get('size', 1))
-        out.update(back=seat, slot=slot)
+        out.update(back=seat, slot=slot, out=0 if leads else 1)
         return out
 
 
 def actor(pos, face, form='', look=None, outfit='', seat=None, **more):
     return dict(pos=list(pos), face=face, form=form, look=look, outfit=outfit, seat=seat, back=seat,
                 path=[], speed=PACE, moving=False, pose='', pose_id=0, pose_until=0, emote=0,
-                emote_until=0, air=0, air_at=0, up=False, **more)
+                emote_until=0, air=0, air_at=0, up=False, out=0, in_at=None, **more)
 
 
 def egg_step(a, dt):

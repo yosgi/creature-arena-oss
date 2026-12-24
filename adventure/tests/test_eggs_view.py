@@ -119,6 +119,12 @@ class View(unittest.TestCase):
         self.assertLess(low, .85)
         self.assertGreater(usual, .89)
 
+    def test_a_partner_grows_out_of_its_ball_and_shrinks_back(self):
+        got = node('''
+          let k=1;const c={translate(){},rotate(){},scale:x=>k=x}, at=(out,t)=>{k=1;E.stand(c,{key:'1dog',out,face:0},0,0,t);return +k.toFixed(2)}
+          console.log(JSON.stringify([at(1,1),at(1,2),at(-1,3),at(-1,4),at(0,5)]))''')
+        self.assertEqual([.05, 1, 1, .05, 1], got)
+
     def test_the_next_flight_starts_from_the_ground(self):
         got = node('''
           const y=[];const c={translate:(a,b)=>y.push(b),rotate(){},scale(){}}

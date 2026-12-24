@@ -83,12 +83,13 @@ export function step(list, dt) {
 
 // ---- Bodies ----
 // Applies pose and flight around the feet; the caller saves and restores the canvas. Returns the
-// animation to use. asleep: there is a sheet with closed eyes; otherwise it lies low and breathes.
+// animation to use. out: 1 comes out of its ball, -1 goes back. asleep: there is a sheet with closed eyes; otherwise it lies low and breathes.
 export function stand(c, a, x, y, t, asleep = false) {
   let dx = 0, dy = 0, turn = 0, sx = 1, sy = 1
   const rise = during('up' + (a.seat ?? '') + a.form + a.look, a.up, t)
   if (a.up) dy -= 13 * ease(clamp(rise / .25, 0, 1)) + Math.sin(t * 9) * 1.5
   if (a.air) { const k = ease(a.air); dy -= k * 74; dx += k * 26; c.globalAlpha *= 1 - k * k }
+  if (a.out) { const k = clamp(since('out' + a.key + a.out, t) / .3, 0, 1); sx = sy = Math.max(.05, a.out > 0 ? ease(k) + .15 * Math.sin(k * Math.PI) : 1 - ease(k)) }
   const [kind, id, left] = a.pose || []
   if (kind) {
     const p = since('pose' + id, t), fade = clamp(Math.min(p / .16, left === undefined ? 1 : left / .16 + .3), 0, 1)
@@ -124,6 +125,7 @@ export function objects(E, s) {
   }
   for (const [name, a] of Object.entries(eggs.scene?.cast || {})) {
     if (a.seat !== undefined || a.air >= 1) continue
+    a.key = eggs.scene.id + name
     const now = cast.get(name), [x, y] = now?.pos || a.at
     if (near(x, y)) out.push([y, () => {
       c.save()

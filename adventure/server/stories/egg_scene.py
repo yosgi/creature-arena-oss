@@ -23,6 +23,7 @@ LEAVE = 10*TILE  # who walks further away than this has left
 STILL = 1  # seconds of standing still for start='near'
 HOME = 3.5  # seconds at most to run back to the trainer
 FLY = .7  # seconds to fly up or come down
+BALL = .4  # seconds to go back into the ball
 SUNRISE = 6  # o'clock
 
 
@@ -319,8 +320,12 @@ class Eggs(EggHints, EggCast):
                 a['path'] = []
                 continue
             there = self.players[seat]['pos']
-            if dist(a['pos'], there) <= BEHIND+8:
+            if dist(a['pos'], there) <= BEHIND+8 or a['in_at']:
                 a.update(path=[], moving=False)
+                if a['seat'] is None:  # back into its ball
+                    a['in_at'] = a['in_at'] or self.now
+                    a['out'] = -1
+                    still = still or self.now < a['in_at']+BALL
                 continue
             still = True
             if self.now >= s['at']:
@@ -426,6 +431,8 @@ class Eggs(EggHints, EggCast):
             row.update({k: a[k] for k in ('form', 'look', 'outfit', 'seat', 'place') if a.get(k) not in (None, '')})
             if a.get('shiny'):
                 row['shiny'] = True
+            if a['out']:
+                row['out'] = a['out']
             if a.get('scale', 1) != 1:
                 row['scale'] = a['scale']
             if a['pose'] and self.now < a['pose_until']:

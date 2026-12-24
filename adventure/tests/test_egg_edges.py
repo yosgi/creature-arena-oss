@@ -146,6 +146,12 @@ class Travelling(EggCase):
         for name, other in cast.items():
             if name != 'dog':
                 self.assertGreater(math.dist(dog['pos'], other['pos']), 15, name)
+        self.assertEqual(1, self.view()['scene']['cast']['dog']['out'])  # out of its ball ...
+        while not self.f.egg_scene['home']:
+            self.calm(self.f, .1)
+        self.calm(self.f, .1)
+        self.assertEqual(-1, self.view()['scene']['cast']['dog']['out'])  # ... and back
+        self.play(3)
 
     def test_it_stays_away_while_it_is_in_the_box(self):
         self.give('charmander')
