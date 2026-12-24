@@ -714,7 +714,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // A player or resident who has just started speaking hops twice.
   const talkHop=test=>Math.max(0,...talks.filter(test).map(o=>speakerHop(o.since)))
   school.draw(cast?.art||art,c,objects,s,me,view,pos,t,ids,indoor,!indoor && !!(cam?cam.split:couch?.pts))
-  meadow.draw(cast?.art||art,c,objects,s.scene.trip,view,pos,t)
+  meadow.draw(cast?.art||art,c,objects,s.scene.trip,view,pos,t,front)
   if(s.scene.trip)life.landmarks(cast?.art||art,c,objects,s.scene.trip,view,pos[me],t,ids,s.players)
   // The fishing village in Shipwreck Bay (bay.js): houses, fire, Gyarados, the little Magikarp and
   // villagers.

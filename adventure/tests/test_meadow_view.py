@@ -143,6 +143,29 @@ class View(unittest.TestCase):
     def test_the_two_join_in_what_the_villagers_show_them(self):
         got = node('''
           Object.assign(art,{wearColors:()=>({skin:'#fff'})})
+    def test_whoever_walks_behind_the_sleeping_snorlax_shows_through(self):
+        got = node('''
+          const seen=[]
+          for(const nap of ['fight','bread','flute','lullaby']) { const o=[]
+            for(const [x,y] of [[1224,690],[684,475],[1308,331],[228,739]]) S.draw(art,c,o,{mead:mead(9,{nap})},{x:x-320,y:y-180,w:640,h:360},[[x,y],[x,y]],9,(...a)=>seen.push([nap,...a.slice(4)])) }
+          console.log(JSON.stringify(seen))''')
+        self.assertEqual({'fight', 'bread', 'flute', 'lullaby'}, {q[0] for q in got})
+        self.assertTrue(all(w > 60 and h > 40 for _, w, h in got), got)
+
+    def test_no_family_walks_on_the_water(self):
+        walks = node("""
+          const m=(await import(new URL('./windmill_meadow.js',%s))).default, out=[], no=()=>null
+          m.critters({family:(f,path)=>out.push([f,path]),still:no,drift:no,flock:no,crab:no})
+          console.log(JSON.stringify(out))""" % json.dumps(STORY.as_uri()))
+        rows = MAPS[MEADOW]['rows']
+        for form, path in walks:
+            if form == 'butterfree':
+                continue
+            for (a, b), (u, v) in zip(path, path[1:]):
+                for k in range(41):
+                    x, y = a+(u-a)*k/40, b+(v-b)*k/40
+                    self.assertNotEqual('~', rows[int(y+.7)][int(x+.5)], (form, x, y))
+
           const at=[[1200,590],[1224,590]], out={}
           for(const [kind,who] of [['wind','mead_pu'],['straw','mead_duo'],['bird','mead_maili'],['spin','road_trainer_xiaoshu']]) for(const a of [.1,.6,1.3,2,3.5]) {
             const worn=kind==='wind'||kind==='spin'?[null,null]:[kind,kind], t=100

@@ -449,7 +449,8 @@ let last = null
 // What no hint, bubble or text box may cover: its face and its belly.
 export const bodyOf = ({ x, y, lying }) => lying ? [[x - 100, y - 74, x - 42, y - 8, 3], [x - 42, y - 74, x + 72, y - 8]] : [[x - 34, y - 118, x + 34, y - 62, 3], [x - 46, y - 62, x + 46, y - 6]]
 // Everything on the ground. art marks the speaker while someone talks.
-export function draw(art, c, objects, trip, view, pos, t) {
+// front: reveal.js, so that whoever walks behind it still shows.
+export function draw(art, c, objects, trip, view, pos, t, front = null) {
   last = null
   const m = trip?.mead, spots = trip?.spots || [], near = (x, y, r = 110) => x > view.x - r && x < view.x + view.w + r && y > view.y - 40 && y < view.y + view.h + 130
   for (const s of spots) {
@@ -489,6 +490,10 @@ export function draw(art, c, objects, trip, view, pos, t) {
     objects.push([o.y - 8.5, () => put(c, patting(k, beat, 'arm'), o.x, o.y)])
     if (k > .9) objects.push([o.y + 14, () => put(c, patting(k, beat, 'paw'), o.x, o.y)]) // it rises behind the trainer and comes down on the hair
   }
+  if (front) { const img = o.lying ? lying({ breath: .5 }) : o.img; front(o.y - (o.lying ? 9 : 0), img, o.x - img.ax, o.y - img.ay, img.width, img.height) }
+  // Somebody shakes its hand: up and down with the whole belly, and a heart above the paw.
+  const paw = now - (m.fx?.findLast(f => f[1] === 'paw')?.[2] ?? -99), shaken = o.lying && paw >= 0 && paw < 2
+  if (shaken) o.sy = (o.sy ?? 1) + Math.sin(paw * 15) * .03 * Math.max(0, 1 - paw / 1.3)
   // The sparrows hop after it in a row while it dances home.
   if (o.follow) for (let k = 0; k < 4; k++) { const u = o.x - Math.sign(o.follow) * (52 + k * 17), v = o.y + 2 - Math.abs(Math.sin(now * 6.2 + k)) * 6; objects.push([o.y - 1, () => put(c, k ? BIRD('sit') : CAPTAIN('sit'), u, v, { sx: Math.sign(o.follow) })]) }
   hands(c, objects, m, o, now, pos)
