@@ -257,7 +257,9 @@ class MeadowFolk:
     def folk_gift(self, key):
         """Whether they can show the two something now. It has to fit what one sees and hears: no
         sheaf from somebody who has stopped cutting, no bird on a head while all hide under a hat."""
-        return self.folk_doing(key) in GIFT_WHILE.get(key, ()) and not (key == MAILI and self.sky in RAIN)
+        if key not in GIFT_WHILE:  # asleep in the mill
+            return False
+        return self.folk_doing(key) in GIFT_WHILE[key] and not (key == MAILI and self.sky in RAIN)
 
     def folk_panel(self, i, key, ticket):
         rows, gift = self.page(ticket, lambda: (self.folk_rows(i, key), self.folk_gift(key)))
