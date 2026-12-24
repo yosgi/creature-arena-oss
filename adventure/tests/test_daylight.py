@@ -79,6 +79,13 @@ console.log(JSON.stringify({light,skin,name}))''')
         self.assertGreater(low['skin'], 2.8)  # in pouring rain at midnight, away from every lamp
         self.assertGreater(low['name'], 3)
 
+    def test_the_orange_of_the_evening_stays_for_a_while(self):
+        orange, coloured = self.node("""
+const all=Array.from({length:1440},(_,t)=>D.moodAt(t)).filter(m=>!m.morning)
+console.log(JSON.stringify([all.filter(({land:[r,g,b]})=>r>.98&&g<.9&&b<.72).length,all.filter(({land:[r,g,b]})=>r>g*1.15&&r>.8).length]))""")
+        self.assertGreater(orange, 60)  # minutes of the game, each a third of a second
+        self.assertGreater(coloured, 115)
+
     def test_lamps_are_lit_one_after_the_other(self):
         r = self.node('''
 const all=Array.from({length:60},(_,i)=>[i*97%1500,i*61%1100]), lit=h=>all.filter(p=>D.lampAt(...p,h*60)>.5).length
