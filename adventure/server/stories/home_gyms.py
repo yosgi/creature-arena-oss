@@ -1,7 +1,9 @@
 """The first three gyms: Tide, Wind and the twin gym of Maple Bridge."""
+from math import dist
+
 from stories.episode import Episode
 from stories.ranch_stage import staged_panel
-from world.regions import GYM_ROOMS, REGION_INDEX, Z
+from world.regions import GYM_ROOMS, REGION_INDEX, TILE, Z, center
 
 # The twin gym that closes chapter one. Suihe leads with Emberstag (Lv 12), Amai takes the second
 # seat with a Maplebell. It is always a two-seat battle: in solo play the AI companion fills the
@@ -73,35 +75,50 @@ def register(places):
 
 
 # After the badge Lingye mentions the wind from the lake: the way on, and a first hint of the smell.
+# Told once to every trainer with the badge, as soon as they are free in the gym or pass its door, so
+# that neither a restart nor an absent friend loses it (seen[i][WIND_AFTER]).
 WIND_AFTER = 'wind_after'
+WIND_GYM = Z('room.wind_gym')
+RANCH, DOOR, CALLS = Z('ranch'), (23, 11), 6*TILE
+WIND_OUT = ('旁白', '大谷仓的门开着一条缝，铃野的声音从里头追了出来。')
 WIND_ROWS = (
     ('铃野', '对了，这两天从湖那边吹来的风，味道不对。我的羊都不肯往东走。'),
-    ('B', '芦苇径那头？'),
-    ('A', '走走走，去看看！'))
+    ('B', '芦苇径那头？'))
+WIND_GO = ('A', '走走走，去看看！')
+WIND_LATER = ('A', '先弄清楚南边草地上那只小羊是怎么回事，再去湖边看看！')
 
 
-def after_battle(field, trial, outcome):
-    if trial.site['id'] != 'wind' or outcome != 'A' or WIND_AFTER in field.flags:
-        return
-    field.flags[WIND_AFTER] = '1'
-    for seat in ([0] if field.solo else [0, 1]):
-        field.record(seat, '铃野说，从湖那边吹来的风味道不对，羊都不肯往东走。')
-    for seat in trial.seats:
-        if field.results[seat]:
-            field.results[seat]['windStory'] = True
-    field.want_save = True
+def wind_due(field, i):
+    p, seen = field.players[i], field.seen[i]
+    return (seen.get('wind') == '胜利' and WIND_AFTER not in seen and 'lake_net' not in field.flags
+            and (p['region'] == WIND_GYM or p['region'] == RANCH and dist(p['pos'], center(*DOOR)) < CALLS))
+
+
+def tick(field, dt):
+    for i in ([0] if field.solo else [0, 1]):
+        if not wind_due(field, i) or not field.bond_free(i):
+            continue
+        # The friend hears it in the same talk (field/dialogue.py).
+        for seat in [i]+[j for j in field.team(i)[1:] if wind_due(field, j) and field.can_listen(j, i)]:
+            field.seen[seat][WIND_AFTER] = 1
+            field.record(seat, '铃野说，从湖那边吹来的风味道不对，羊都不肯往东走。')
+        field.want_save = True
+        field.stop(i)
+        field.tide_open(i, WIND_AFTER)
 
 
 def panel(field, i, key, ticket):
+    rows = WIND_ROWS+(WIND_GO if 'ranch_fraud' in field.flags else WIND_LATER,)
+    if field.players[i]['region'] != WIND_GYM:
+        rows = (WIND_OUT,)+rows
     return staged_panel(field, dict(ticket=ticket, id=key, title='铃野', buttons=[], form='', level=0),
-                        WIND_ROWS)
+                        rows)
 
 
 EPISODE = Episode(
     'home_gyms',
     register=register,
     talks=frozenset({WIND_AFTER}),
-    panels={WIND_AFTER: Z('room.wind_gym')},
+    panels={WIND_AFTER: WIND_GYM},
     panel=panel,
-    after_battle=after_battle,
-    results={'windStory': lambda f, i, value: f.tide_open(i, WIND_AFTER)})
+    tick=tick)
