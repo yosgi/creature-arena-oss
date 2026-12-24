@@ -20,9 +20,10 @@ export function curlPoint(s) {
 }
 const PATH = Array.from({ length: 41 }, (_, i) => curlPoint(i / 40))
 
-export function draw(c, rows, look, view, env, t, low = false) {
+// Drawn where the look has spray or wind. blow: a map's own gusts in place of the ones above.
+export function draw(c, rows, look, view, env, t, low = false, blow = gustAt) {
   const calm = 1 - Math.min(1, (env?.wet || 0) * 3.4)
-  if (look.particles !== 'spray' || calm <= .02) return
+  if (look.particles !== 'spray' && !look.wind || calm <= .02) return
   const { x, y, w, h } = view, day = 1 - .55 * (env?.night || 0)
   c.save()
   // Grass: the tips of a few blades in every cell, leaning with the gust.
@@ -34,7 +35,7 @@ export function draw(c, rows, look, view, env, t, low = false) {
     if (k !== ',' && !(k === '.' && look.tufts)) continue
     const p = hash(i, j)
     if (p > (k === ',' ? .62 : .3)) continue
-    const u = i * 24 + 3 + Math.floor(p * 97 % 17), v = j * 24 + 6 + Math.floor(p * 313 % 15), g = gustAt(u, v, t)
+    const u = i * 24 + 3 + Math.floor(p * 97 % 17), v = j * 24 + 6 + Math.floor(p * 313 % 15), g = blow(u, v, t)
     if (g < .12) continue
     const lean = Math.round(g * 3)
     c.rect(u + lean, v - 3, 2, 1); c.rect(u + (lean >> 1), v - 2, 1, 1)
