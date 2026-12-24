@@ -135,12 +135,12 @@ function kite(art, x, y, n, tilt, s = 1) {
   for (let j = -15; j <= 18; j++) { const w = j < -3 ? (j + 15) * .92 : (18 - j) * .53; const a = q(-w, j), m = q(0, j), b = q(w, j); art.line(...a, ...m, light, 1.6); art.line(...m, ...b, deep, 1.6) }
   art.line(...q(0, -15), ...q(0, 18), '#fff3d8', 1); art.line(...q(-11, -3), ...q(11, -3), '#fff3d8', 1)
 }
-// The kites stand high in the wind. The strings leave the hands upwards, clear of both faces.
+// The kites stand high in the wind. The strings leave the raised hands (`held`) upwards, clear of both faces.
 function kites({ art, t, rest, objects, wet = 0, c, keep }) {
   const hands = rest.filter(r => r?.[5] === 'mead_kite')
   hands.forEach((r, n) => {
     const color = r[0] > hands[1 - n]?.[0] || !hands[1 - n] && r[0] > 210 ? 1 : 0, together = hands.length > 1
-    const [x, y] = [r[0] + (color ? 9 : -9), r[1] - 16], k = t * .8 + color * Math.PI
+    const [x, y] = [r[0] + (color ? 11 : -11), r[1] - 5 + Math.round(Math.sin(t * 3))], k = t * .8 + color * Math.PI
     // Two kites circle around each other; one alone draws slow eights. Both stay between the bench
     // and Grandpa Pu, who stands five cells to the right of it, with their tails clear of the faces.
     const mid = r[0] + (color ? 60 : 86), u = mid + (together ? Math.cos(k) : Math.sin(k)) * 24, v = r[1] - 50 + (together ? Math.sin(k) * 13 : Math.sin(k * 2) * 9) + wet * 12
@@ -170,7 +170,8 @@ function pins({ c, t, row, look, people, objects, view, art, keep, wet = 0 }) {
     const [hx, hy] = picking(ago), hand = who && [who.x + (who.face < 4 ? -1 : 1) * hx, who.y + hy + 26], from = hand || (barrel ? at(barrel[1], barrel[2]) : [x, y])
     const u = from[0] + (x - from[0]) * k, w = from[1] - 16 + (y - from[1] + 16) * k, lift = Math.sin(k * Math.PI) * 46
     if (ago < 6) keep?.([x - 14, y - 46, x + 14, y])  // everybody looks at the row now
-    objects.push([k < 1 ? 1e5 : y, () => { if (k < 1) art.oval(u, w, 5, 2, '#1b2a2c33'); stamped(c, sprite('pin' + i % 4 + f, t, pinwheel(COLORS[i % 4], f)), u, w - lift) }])
+    const held = hand && ago < TOSS  // behind the fingers
+    objects.push([held ? who.y + 2 : k < 1 ? 1e5 : y, () => { if (k < 1 && !held) art.oval(u, w, 5, 2, '#1b2a2c33'); stamped(c, sprite('pin' + i % 4 + f, t, pinwheel(COLORS[i % 4], f)), u, w - lift) }])
   })
 }
 
