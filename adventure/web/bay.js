@@ -824,7 +824,7 @@ const SHOTS = {
   sendoff: [[0, 0, 48.4, 39], [1.1, 1, 48.4, 39], [3.5, 1, 48.4, 39], [4.4, 0, 48.4, 39]],
 }
 // In a merged view both cameras must move together or the picture splits: if the other player is
-// not in this scene, neither moves.
+// not in this scene, neither moves. The third value: whether the story leads the camera now.
 const lean = [null, null]
 export function camera(trip, me, cx, cy, t, together) {
   const b = trip?.bay, s = b?.scene
@@ -835,11 +835,11 @@ export function camera(trip, me, cx, cy, t, together) {
     const dt = clamp(t - l.t, 0, .1); l.t = t; l.k = clamp(l.k + (want ? dt : -dt) * 1.2)
     cx = mix(cx, px(50), ease(l.k)); cy = mix(cy, px(37.2), ease(l.k))
   }
-  if (!s || !s.seats.includes(me) || together && s.seats.length < 2) return [cx, cy]
+  if (!s || !s.seats.includes(me) || together && s.seats.length < 2) return [cx, cy, l.k > .5]
   const age = clock(b, t) - s.at, keys = SHOTS[s.kind], n = keys.findIndex(k => k[0] > age)
-  if (age < 0 || n < 1) return [cx, cy]
+  if (age < 0 || n < 1) return [cx, cy, l.k > .5]
   const p = keys[n - 1], q = keys[n], k = ease((age - p[0]) / (q[0] - p[0])), far = mix(p[1], q[1], k)
-  return [mix(cx, px(mix(p[2], q[2], k)), far), mix(cy, px(mix(p[3], q[3], k)), far)]
+  return [mix(cx, px(mix(p[2], q[2], k)), far), mix(cy, px(mix(p[3], q[3], k)), far), far > .5 || l.k > .5]
 }
 
 // ---- Baking hut sprites ahead ----

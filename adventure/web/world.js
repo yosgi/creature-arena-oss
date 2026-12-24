@@ -411,9 +411,12 @@ export function drawView(c,s,me,w,h,t,cam) {
     cx=k.cx; cy=k.cy; apart=k.apart
     if(couch.top)cut=toward=k
   }
-  if(!indoor)[cx,cy]=bay.camera(s.scene.trip,me,cx,cy,t,joined)
-  if(!indoor)[cx,cy]=north.camera(s.scene.trip,me,co?[me,1-me].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[me]],cx,cy,w,h,t)
-  if(!indoor && !cut && !clip)[cx,cy]=asideCamera(s.scene.trip,me,cx,cy,t)
+  // A camera that a story leads shows what it wants to show; nothing lifts it for a dialogue.
+  let led=false
+  const lead=([u,v,on])=>{ cx=u; cy=v; led||=!!on }
+  if(!indoor)lead(bay.camera(s.scene.trip,me,cx,cy,t,joined))
+  if(!indoor)lead(north.camera(s.scene.trip,me,co?[me,1-me].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[me]],cx,cy,w,h,t))
+  if(!indoor && !cut && !clip)lead(asideCamera(s.scene.trip,me,cx,cy,t))
   // The canvas has 2 pixels per world pixel, so round the camera to half pixels for smoother
   // scrolling.
   const snap=v=>Math.round(v*2)/2
@@ -426,13 +429,14 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(toward) { seam.shown=seamShown(parts); seam.ux=toward.ux; seam.uy=toward.uy }
   let other=parts?.[1-me].at, low=0
   // For a dialogue the camera also makes room for the friend beside this player and for whoever
-  // speaks. The two layers of the older couch picture each know only their own box.
+  // speaks. In a view of one trainer the friend counts only in the same dialogue, or the picture would
+  // move whenever they walk by. The two layers of the older couch picture each know only their own box.
   const talkIn=ats=>{
-    const boxes=!talks.length || !cam && couch?.pts ? [] : cam ? cam.talkBoxes?.({x:0,y:0,w,h})||[] : hooks.edgeRoom({x:0,y:0,w,h})?.talk||[]
+    const boxes=led || !talks.length || !cam && couch?.pts ? [] : cam ? cam.talkBoxes?.({x:0,y:0,w,h})||[] : hooks.edgeRoom({x:0,y:0,w,h})?.talk||[]
     if(!boxes.length) return null
     // In the view of the first camera that shows them, so that both halves of a picture agree.
     const on=([a,b])=>ats.map(([u,v])=>[a-u,b-v]).find(([u,v])=>u>0 && u<w && v>0 && v<h+44)
-    const people=both ? pos.map((p,i)=>[p[0]-ats[i][0],p[1]-ats[i][1]]) : pos.filter((_,i)=>s.players[i]?.region===region).map(on).filter(Boolean)
+    const people=both ? pos.map((p,i)=>[p[0]-ats[i][0],p[1]-ats[i][1]]) : pos.filter((_,i)=>i===me || s.scene.trip?.point?.along && s.players[i]?.region===region).map(on).filter(Boolean)
     return {boxes,people,speaker:speakersSeen(talks).map(on).find(Boolean)}
   }
   if(!indoor) {

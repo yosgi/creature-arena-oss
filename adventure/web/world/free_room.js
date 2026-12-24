@@ -3,7 +3,8 @@
 // measured from the upper left of the view.
 const NEAR = { left: 40, right: 40, up: 78, down: 14 } // room around somebody for the things beside them
 const BODY = { left: 14, right: 14, up: 44, down: 8 }
-const SECONDS = .45, GAP = 4
+// Pull towards the place: about .35 s for most of the way, without ever going past it.
+const PULL = 13, AWAY = 1, GAP = 4
 const slots = {}
 
 const around = (people, m) => [Math.min(...people.map(p => p[0])) - m.left, Math.min(...people.map(p => p[1])) - m.up, Math.max(...people.map(p => p[0])) + m.right, Math.max(...people.map(p => p[1])) + m.down]
@@ -48,17 +49,25 @@ function heldBoxes(s, t, boxes) {
   } else if (!(t >= s.boxed && t - s.boxed < STAY)) s.boxes = null
   return s.boxes || []
 }
-// The eased value of a view. Both halves of one picture share a slot, so they never tear.
+// The eased value of a view. It keeps its speed when the place changes, so that it stays with somebody
+// who walks. Both halves of one picture share a slot, so they never tear.
 // talk: { people, speaker, boxes }, everybody and the boxes in the view, for `lift`.
 export function shift(slot, t, w, h, people, rects, talk = null) {
-  const s = slots[slot] ||= { t, now: [0, 0], from: [0, 0], to: [0, 0] }, to = wanted(w, h, people, rects)
+  const s = slots[slot] ||= { t, now: [0, 0], speed: [0, 0], to: [0, 0] }, to = wanted(w, h, people, rects)
   const boxes = heldBoxes(s, t, talk?.boxes || [])
   if (boxes.length) {
     const moved = p => p && [p[0] + to[0], p[1] + to[1]]
     to[1] -= lift((talk?.people || people).map(moved), moved(talk?.speaker), boxes)
   }
-  if (t < s.t || t - s.t > 8) s.t = t - 1 // after a longer pause, at once
-  if (Math.hypot(to[0] - s.to[0], to[1] - s.to[1]) > 3) Object.assign(s, { from: s.now, to, t })
-  const k = Math.max(0, Math.min(1, (t - s.t) / SECONDS)), e = k * k * (3 - 2 * k)
-  return s.now = s.from.map((v, i) => v + (s.to[i] - v) * e)
+  if (Math.hypot(to[0] - s.to[0], to[1] - s.to[1]) > 3 || !to[0] && !to[1]) s.to = to
+  const dt = t - s.t, away = dt < 0 || dt > AWAY // not drawn for a while: at once
+  const k = away ? 0 : Math.exp(-PULL * dt)
+  s.t = t
+  s.to.forEach((goal, i) => {
+    const d = s.now[i] - goal, run = s.speed[i] + PULL * d
+    s.now[i] = goal + (d + run * dt) * k
+    s.speed[i] = away ? 0 : (s.speed[i] - PULL * run * dt) * k
+    if (away || Math.abs(s.now[i] - goal) < .05 && Math.abs(s.speed[i]) < 1) { s.now[i] = goal; s.speed[i] = 0 }
+  })
+  return [...s.now]
 }

@@ -826,7 +826,7 @@ export function landmarks(art, c, objects, trip, view, t, ids, players = []) {
 }
 
 // While building or crossing, the camera leans to the middle of the bridge so that the far bank
-// shows, but keeps the player in view. Computed per seat.
+// shows, but keeps the player in view. Computed per seat. The third value: whether it leads now.
 const focus = new Map()
 // pts: people in this region, self first. When two share a picture both must get the same camera,
 // so sort by seat before clamping.
@@ -840,7 +840,7 @@ export function camera(trip, me, pts, cx, cy, w, h, t) {
   const e = k * k * (3 - 2 * k), order = pts.length > 1 ? [...me ? [pts[1], pts[0]] : pts, pts[0]] : pts
   let u = lerp(cx, DECK, e), v = lerp(cy, 300, e)
   for (const [px, py] of order) { u = clamp(u, px - w / 2 + 40, px + w / 2 - 40); v = clamp(v, py - h / 2 + 40, py + h / 2 - 50) }
-  return [u, v]
+  return [u, v, e > .5]
 }
 // Lit at night: stall lanterns, smithy fire, the long table on soup night.
 export function lights(trip) {

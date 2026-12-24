@@ -4,6 +4,7 @@ stay small but wide enough for a finger (web/css/small_screen.css)."""
 import re
 import unittest
 
+from picture import draw, game
 from test_labels import WEB, node
 
 
@@ -28,8 +29,51 @@ class TalkCamera(unittest.TestCase):
           for(let n=0;n<=40;n++) at.push(go(n*.05,[[60,n%%10<5?180:196,384,250]]))
           const held=at.slice(12), gap=[go(2.1,[]),go(2.2,[]),go(2.3,[[60,190,384,250]])]
           let last; for(let n=0;n<=40;n++) last=go(2.4+n*.05,[])
-          out([at[0]>-9,Math.max(...held)-Math.min(...held),gap.every(v=>v===held.at(-1)),held.at(-1)<-10,Math.abs(last)])""".replace('%%', '%'))
-        self.assertEqual([True, 0, True, True, 0], got)
+          out([at[0]>-9,Math.max(...held)-Math.min(...held)<.2,gap.every(v=>Math.abs(v-held.at(-1))<.2),held.at(-1)<-10,Math.abs(last)])""".replace('%%', '%'))
+        self.assertEqual([True, True, True, True, 0], got)
+
+    def test_it_keeps_its_speed_beside_a_walker_and_never_passes_the_place(self):
+        got = node("""
+          const go=(slot,t,y)=>F.shift(slot,t,444,260,[[222,y]],[],{people:[[222,y]],speaker:null,boxes:[[60,190,384,250]]})[1]
+          // 1P walks down behind the box at 90 px a second: how far the picture is behind, at worst
+          let worst=0; for(let n=0;n<=90;n++){ const y=Math.min(150+n*1.5,240), v=go('w',n/60,y); worst=Math.max(worst,y+v-178) }
+          // and stands still: every step on the way goes in one direction, the first one is gentle
+          go('s',0,150); const at=[0]; for(let n=1;n<=60;n++) at.push(go('s',n/60,215))
+          const steps=at.slice(1).map((v,n)=>at[n]-v)
+          // a pause of the page (another tab) goes to the place at once
+          out([worst<20,Math.min(...steps)>=0,steps[0]<2,Math.abs(at.at(-1)-at.at(-2))<.05,go('s',9,150)===0])""")
+        self.assertEqual([True]*5, got)
+
+
+class FriendBeside(unittest.TestCase):
+    # The top of the picture while the friend walks up and down through the lower edge, in my own view.
+    WALK = """
+      const me=0, s0=D.view[0], box=[[60,205,384,262]], talk={who:'某人',look:3,kind:'person',since:0,text:'x'}
+      const tops=(along,split=false,trip={})=>{const got=[]
+        now+=5
+        for(let n=0;n<300;n++){now+=1/60
+          const at=[[612,424],[640,424+(split?60:85)+40*Math.sin(n/25)]]
+          const s={...s0,players:s0.players.map((p,i)=>({...p,pos:at[i]})),scene:{...s0.scene,trip:{...s0.scene.trip,...trip,point:{id:'x',along}}}}
+          W.frame(now,[{me,s}]); W.drawView(canvas(),s,me,450,270,now,{split,pts:at,talks:[talk],talkBoxes:()=>box,tags:['1P','2P']})
+          if(n>90)got.push(W.viewOf(me).y)}
+        return [Math.max(...got)-Math.min(...got),got.at(-1)]}
+    """
+
+    def test_only_a_friend_in_the_same_talk_moves_the_picture_of_one_trainer(self):
+        got = draw(game('maple_bridge', ((3, 3), (3, 3))), self.WALK+"out([tops(false),tops(true),tops(false,true)].map(v=>v[0]))")
+        self.assertEqual(0, got[0])
+        self.assertGreater(got[1], 5)
+        self.assertGreater(got[2], 5)
+
+    def test_nothing_is_lifted_while_a_story_leads_the_camera(self):
+        got = draw(game('shipwreck_bay', ((50, 37), (52, 37))), """
+          const at=[[1212,900],[1260,900]], s0=D.view[0], talk={who:'某人',look:3,kind:'person',since:0,text:'x'}
+          const top=(bay,box)=>{now+=5; const s={...s0,players:s0.players.map((p,i)=>({...p,pos:at[i]})),scene:{...s0.scene,trip:{...s0.scene.trip,bay}}}
+            for(let n=0;n<120;n++){now+=1/60; W.frame(now,[{me:0,s}]); W.drawView(canvas(),s,0,450,270,now,{talks:[talk],talkBoxes:()=>box})}
+            return W.viewOf(0).y}
+          const bay={...s0.scene.trip.bay,phase:'rain',step:2,now:1}, box=[[60,100,384,262]]
+          out([top(s0.scene.trip.bay,box)-top(s0.scene.trip.bay,[])>5,top(bay,box)-top(bay,[])])""")
+        self.assertEqual([True, 0], got)
 
 
 class Seam(unittest.TestCase):

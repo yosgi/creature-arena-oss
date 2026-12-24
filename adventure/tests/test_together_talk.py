@@ -192,9 +192,11 @@ class Talks(unittest.TestCase):
         f = self.f
         self.open()
         f.point_of(1)
+        both = [f.trip_view(i)['point'].get('along') for i in (0, 1)]
         f.act(0, 'dismiss', None)
         f.tick(.05)
         self.assertIsNone(f.panel[0])
+        self.assertEqual([[True, True], False], [both, 'along' in f.trip_view(1)['point']])
         left = f.point_of(1)
         self.assertTrue(left['dialogue'])
         self.assertEqual([], left['buttons'])
