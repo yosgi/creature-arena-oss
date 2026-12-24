@@ -9,7 +9,6 @@
 from math import dist
 from random import SystemRandom
 
-from activities.life import HOUR
 from field.movement import direction
 from i18n import listing, say
 from stories import eggs
@@ -58,6 +57,7 @@ class Eggs(EggHints, EggCast):
     def egg_morning(self):
         """Number of the day as people live it: it changes at sunrise and not at midnight, while
         somebody may stand there and look."""
+        from activities.life import HOUR  # which imports the stories
         return self.life.day(self.now-SUNRISE*HOUR)
 
     def egg_day(self, egg):
