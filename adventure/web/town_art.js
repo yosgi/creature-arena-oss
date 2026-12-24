@@ -207,6 +207,17 @@ export function drawBuilding(art,g,kind,u,v,now,night,ids) {
   if(!moving) return
   g.save(); g.translate(u,v); moving(); g.restore()
 }
+// What hides somebody behind a building, once it is painted. The parts that turn are drawn by code:
+// they are added to a second picture as they stand at the start.
+const TURNING={town_wheel:(art,g)=>wheel(art,g,0,false),town_carousel:(art,g)=>carousel(art,g,0,{},false)}
+const whole=new Map()
+export function townPicture(art,kind) {
+  const b=cache.get(kind)
+  if(!b) return null
+  if(!TURNING[kind]) return [b.img,-b.w/2,14-b.h,b.w,b.h]
+  if(!whole.has(kind)) whole.set(kind,art.bake(400,380,g=>{ g.scale(2,2); g.translate(100,176); g.drawImage(b.img,-b.w/2,14-b.h,b.w,b.h); TURNING[kind](art,g) }))
+  return [whole.get(kind),-100,-176,200,190]
+}
 let minutes=720
 export const setMinutes=v=>{ minutes=v??720 }
 function hands(art) { const a=minutes/60*PI/6-PI/2, b=minutes/60*PI*2-PI/2; art.line(0,-131,Math.cos(a)*7,-131+Math.sin(a)*7,DARK,2.4); art.line(0,-131,Math.cos(b)*11,-131+Math.sin(b)*11,DARK,1.4); art.oval(0,-131,1.6,1.6,'#e2563f') }

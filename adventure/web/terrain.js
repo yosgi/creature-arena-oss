@@ -3,47 +3,26 @@
 // 2. Base: several 24x24 tiles of ramp indices per material (blades, grains, ripples, cracks),
 //    generated from the region seed. Large-scale shading is value noise in world coordinates with
 //    4x4 ordered (Bayer) dither, which hides seams and repeats.
-// 3. Transitions: 47-tile blob autotiling (8-neighbour bit mask, a corner counts only when both
+// 3. Edges of water, sand, roads and forest floor are curves in world pixels, see shores.js.
+//    Cliffs use 47-tile blob autotiling (8-neighbour bit mask, a corner counts only when both
 //    adjacent edges do). The 47 shapes are computed: the distance of each pixel to the outer edges
 //    and inner corners, minus a margin and some periodic noise. Neighbours in a layer use noise
 //    with the same 24 px period, so seams match exactly.
 // 4. Layers from low to high: ground, forest floor, shore, tall grass, road, cliff, water, deep
-//    water. A higher layer leaves a margin inside its own tile that shows the layers below, so
-//    shore transitions lie in water tiles, where nobody walks, and road edges in road tiles.
-// 5. Animation (glints on water, foam at the shore) goes into small atlases; field.js draws only
-//    visible water tiles each frame.
+//    water. The waterline lies mostly in water cells, where nobody walks, and leaves the edge of
+//    the cells by a few pixels only.
+// 5. Animation (glints on water, foam at the shore) goes into small atlases, see water_fx.js.
 //
 // The bit mask convention follows cr31's "Blob tileset" article and the edge mask idea TilePipe
 // (github.com/aleksandrbazhin/TilePipe, MIT). No code or images were copied.
 import { zonePalette, parseHex, ACCENTS } from './palette.js'
+import { hash3, rng, noise, BAYER4, bayer } from './grain.js'
+import { edges, bankFacing, walled, FULL_FIELD } from './shores.js'
+export * from './grain.js'
+export * from './water_fx.js'
 
 export const TILE = 24
 const T = TILE, N = T * T
-
-// ---- Deterministic random numbers ----
-export function hash3(x, y, s) {
-  let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(s | 0, 0x5bd1e995)
-  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
-  h = Math.imul(h ^ (h >>> 12), 0x297a2d39)
-  h ^= h >>> 15
-  return (h >>> 0) / 4294967296
-}
-export function rng(seed) {
-  let s = (Math.floor(hash3(seed, 7, 11) * 4294967295) >>> 0) || 1
-  return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296 }
-}
-// Value noise (bilinear with smoothstep). With period > 0 the lattice wraps, for seamless tiles.
-export function noise(seed, x, y, period = 0) {
-  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi
-  const w = v => period ? ((v % period) + period) % period : v
-  const a = hash3(w(xi), w(yi), seed), b = hash3(w(xi + 1), w(yi), seed)
-  const c = hash3(w(xi), w(yi + 1), seed), d = hash3(w(xi + 1), w(yi + 1), seed)
-  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy)
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
-}
-// 4x4 ordered dither thresholds (0-1).
-export const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16)
-export const bayer = (x, y) => BAYER4[(y & 3) * 4 + (x & 3)]
 
 // ---- 47-tile blob autotiling ----
 // Bits: N=1 NE=2 E=4 SE=8 S=16 SW=32 W=64 NW=128, clockwise from the top.
@@ -114,8 +93,9 @@ export function blobShape(index, margin, amp, seed) {
 // ---- Layers ----
 export const L = { GROUND: 0, FOREST: 1, SHORE: 2, TALL: 3, PATH: 4, CLIFF: 5, WATER: 6, DEEP: 7 }
 const LAYERS = 8
-// [margin, roughness]: the margin decides how deep the transition lies inside the tile.
-const SHAPE = { 1: [4, 3], 2: [1.5, 2], 3: [3, 3], 4: [2.5, 1.6], 5: [1, 1.2], 6: [3, 1.5], 7: [7, 4.5] }
+// [margin, roughness] of the layers cut along tiles: the margin decides how deep the transition
+// lies inside the tile.
+const SHAPE = { [L.CLIFF]: [1, 1.2] }
 const isWater = k => k === '~' || k === '+'
 const PASS = '.=+,'
 
@@ -301,7 +281,7 @@ export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
   const kindAt = (x, y) => rows[Math.max(0, Math.min(H - 1, y))][Math.max(0, Math.min(W - 1, x))]
   // Chebyshev distance to the nearest water tile (up to 3), for beaches.
   const wd = new Uint8Array(W * H).fill(9)
-  if (!pal.lava) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (isWater(rows[y][x])) {
+  if (!pal.lava) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (isWater(rows[y][x]) && !walled(look.straight, x, y)) {
     for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
       const u = x + i, v = y + j
       if (u >= 0 && v >= 0 && u < W && v < H) wd[v * W + u] = Math.min(wd[v * W + u], Math.max(Math.abs(i), Math.abs(j)))
@@ -317,10 +297,12 @@ export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
     if (isWater(k)) {
       member[L.WATER][c] = 1
       member[L.SHORE][c] = 1
-      // Deep water: two rings of water all around, so narrow rivers stay shallow.
-      let all = true
-      for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (!isWater(kindAt(x + i, y + j))) all = false
-      if (all) member[L.DEEP][c] = 1
+      // Deep water starts two to three cells from land, now nearer, now further, so the shelf
+      // follows the coast without copying its corners. Narrow rivers stay shallow.
+      let land = 99
+      for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (!isWater(kindAt(x + i, y + j))) land = Math.min(land, i * i + j * j)
+      const shelf = 2.7 + (noise(seed + 311, x / 4.5, y / 4.5) - .5) * 2.2
+      if (Math.sqrt(land) > Math.max(2.05, shelf)) member[L.DEEP][c] = 1
     } else if (pal.beach && '.,=TF'.includes(k) && wd[c] <= pal.beach &&
       (pal.beach > 1 || hash3(x, y, seed + 5) < .75)) member[L.SHORE][c] = 1
     if (k === 'R') {
@@ -333,7 +315,7 @@ export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
   // The 8 neighbours N NE E SE S SW W NW map to bits 1..128. Outside the map counts as the same
   // layer, so no false shoreline appears at the border.
   const DIRS = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]]
-  for (let l = 1; l < LAYERS; l++) {
+  for (const l of [L.CLIFF]) {
     const mem = member[l]
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const c = y * W + x
@@ -353,7 +335,7 @@ export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
   const lavaShore = pal.lava
   // Material of base tile and ramp for each layer.
   const layerMat = [
-    [groundMat, R.ground], ['forest', R.forest], [pal.beach ? 'sand' : lavaShore ? 'soil' : 'dirt', R.shore],
+    [groundMat, R.ground], ['forest', R.forest], [pal.beach || pal.ground === 'sand' ? 'sand' : lavaShore ? 'soil' : 'dirt', R.shore],
     ['tall', R.lush], [pal.path === 'packed' ? 'sand' : pal.path, R[pal.path]], ['cliff', R.cliff],
     [pal.lava ? 'lava' : 'water', R.shallow], [pal.lava ? 'lava' : 'deep', R.deep],
   ]
@@ -382,19 +364,15 @@ export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
     across.push(x1 - x0 >= y1 - y0)
   }
   const bridgeAcross = (x, y) => across[bridge[y * W + x]] ?? true
-  // Soft layers: lush grass, and packed sand paths in sand regions, which are too faint to be cut
-  // along tiles.
-  const soft = []
-  soft[L.TALL] = true
-  if (pal.path === 'packed') soft[L.PATH] = true
+  // Lush grass has a soft edge of its own, see softField.
   const near = []
-  for (let l = 1; l < LAYERS; l++) {
-    if (!soft[l]) continue
+  for (const l of [L.TALL]) {
     near[l] = new Uint8Array(W * H)
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      let any = 0
-      for (let j = -1; j <= 1 && !any; j++) for (let i = -1; i <= 1; i++) if (member[l][Math.max(0, Math.min(H - 1, y + j)) * W + Math.max(0, Math.min(W - 1, x + i))]) { any = 1; break }
-      near[l][y * W + x] = any
+      // 0: none around, 1: an edge may cross this tile, 2: nothing else around.
+      let n = 0
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) n += member[l][Math.max(0, Math.min(H - 1, y + j)) * W + Math.max(0, Math.min(W - 1, x + i))]
+      near[l][y * W + x] = n === 9 ? 2 : n ? 1 : 0
     }
   }
   // Three flower colours per region, picked from the accents by seed; flowery regions get more.
@@ -403,14 +381,13 @@ export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
   const flowerRate = look.detail === 'daisies' ? .2 : look.soil ? 0 : .15
   // Ramp between shallow and deep water.
   const deepMid = R.shallow.map((c, i) => c.map((v, n) => (v + R.deep[i][n]) >> 1))
-  return { rows, W, H, look, seed, pal, member, blob, shape, tiles, variants, layerMat, kindAt, deepMid, bridgeAcross, soft, near, flowers, flowerRate,
-    // For field.js: blob index of a tile in a layer, -1 when it is not in it.
-    blobAt: (l, x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : blob[l][y * W + x] }
+  const fields = edges({ W, H, L, rows, member, seed, beach: pal.beach, straight: look.straight, paved: pal.path === 'cobble', crust: pal.lava })
+  return { rows, W, H, look, seed, pal, member, blob, shape, fields, water: fields[L.WATER], tiles, variants, layerMat, kindAt, deepMid, bridgeAcross, near, flowers, flowerRate }
 }
 
 // ---- Compose a chunk (cw x ch tiles from tile (cx0, cy0)) into RGBA pixels ----
 export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
-  const { W, H, member, blob, shape, layerMat, seed, rows } = model
+  const { W, H, member, blob, shape, layerMat, seed, rows, look } = model
   const pw = cw * T, ph = ch * T
   const out = new Uint8ClampedArray(pw * ph * 4)
   const ramps = layerMat.map(m => m[1])
@@ -435,6 +412,10 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
     if (i < 0) i = 0; else if (i >= W) i = W - 1
     if (j < 0) j = 0; else if (j >= H) j = H - 1
     const c = j * W + i
+    if (l !== L.CLIFF) {
+      const f = model.fields[l](i, j)
+      return f ? f[(((y % T) + T) % T) * T + (((x % T) + T) % T)] : -99
+    }
     if (!member[l][c]) return -99
     return shape(l, blob[l][c])[(((y % T) + T) % T) * T + (((x % T) + T) % T)]
   }
@@ -458,9 +439,8 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
     return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
   }
   const tone = (px, py) => lerpGrid(grid, px, py)
-  // Soft layers are not cut along tiles: membership is interpolated between tile centres, noise is
-  // added and the 0.5 contour is the border, which gives rounded outlines. > 0.5 is inside.
-  const soft = model.soft
+  // Lush grass has a loose edge: membership is interpolated between tile centres, noise is added
+  // and the 0.5 contour is the border, which gives rounded outlines. > 0.5 is inside.
   const softField = (l, x, y) => {
     const u = x / T - .5, v = y / T - .5, i0 = Math.floor(u), j0 = Math.floor(v)
     let fx = u - i0, fy = v - j0
@@ -475,30 +455,39 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
     const f = a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
     return f + (lerpGrid(grid2, x - ox, y - oy) - .5) * .7
   }
-  const topBuf = new Uint8Array(pw * ph)
+  const topBuf = new Uint8Array(pw * ph), sandy = !!model.pal.beach || model.pal.ground === 'sand'
+  // How strongly large-scale shading shows: weaker still on water, sand and roads.
+  const gains = ramps.map((_, l) => l >= L.WATER && !model.pal.lava ? 2 : l === L.PATH || model.pal.ground === 'sand' ? 1.9 : 2.4)
   // Look up layers, shapes and base tiles once per tile.
   const tl = model.tiles, variants = model.variants
-  const cellShapes = new Array(LAYERS)
+  const cellShapes = new Array(LAYERS).fill(null)
   for (let j = cy0; j < cy0 + ch; j++) for (let i = cx0; i < cx0 + cw; i++) {
     const c = Math.min(H - 1, j) * W + Math.min(W - 1, i), variant = variants[c]
-    let any = 0
-    for (let l = 1; l < LAYERS; l++) {
-      cellShapes[l] = !soft[l] && member[l][c] ? shape(l, blob[l][c]) : null
-      if (cellShapes[l] || (soft[l] && model.near[l][c])) any = 1
+    const wall = walled(look.straight, i, j)
+    // The layers of this tile from the top down to the first that covers it all.
+    const ci = Math.min(W - 1, i), cj = Math.min(H - 1, j), stack = []
+    let full = false
+    for (let l = LAYERS - 1; l > 0; l--) {
+      const f = cellShapes[l] = full ? null : l === L.CLIFF ? member[l][c] ? shape(l, blob[l][c]) : null : l === L.TALL ? null : model.fields[l](ci, cj)
+      if (f || (l === L.TALL && !full && model.near[l][c])) stack.push(l)
+      if (f === FULL_FIELD || (l === L.TALL && model.near[l][c] === 2)) full = true
     }
+    const lush = model.near[L.TALL][c], cliffs = member[L.CLIFF][c] || (j > 0 && member[L.CLIFF][c - W])
     for (let ly = 0; ly < T; ly++) for (let lx = 0; lx < T; lx++) {
       const x = i * T + lx, y = j * T + ly, px = x - ox, py = y - oy, k = ly * T + lx
       // The topmost layer covering this pixel.
       let top = 0, d = 99
-      if (any) for (let l = LAYERS - 1; l > 0; l--) {
-        if (soft[l]) {
-          if (!model.near[l][c]) continue
+      for (let n = 0; n < stack.length; n++) {
+        const l = stack[n]
+        if (l === L.TALL) {
+          if (lush === 2) { top = l; break }
+          if (wall && cellShapes[L.WATER]?.[k] > -4) continue
           const f = softField(l, x, y)
           if (f > .5) { top = l; d = (f - .5) * 16; break }
           continue
         }
         const sh = cellShapes[l]
-        if (sh && sh[k] >= 0) { top = l; d = sh[k]; break }
+        if (sh[k] >= 0) { top = l; d = sh[k]; break }
       }
       topBuf[py * pw + px] = top
       let code = tl[top][variant][k], ramp = ramps[top], dx = 0
@@ -507,8 +496,7 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
       // soft patches from afar, not a screen full of dots.
       let half = 0
       if (code < 16) {
-        // Weaker still on water, sand and roads.
-        const gain = top >= L.WATER && !model.pal.lava ? 2 : top === L.PATH || model.pal.ground === 'sand' ? 1.9 : 2.4
+        const gain = gains[top]
         const s = (tone(px, py) - .5) * gain, e = (b - .5) * .16
         half = s > .56 + e ? 1 : s < -.44 + e ? -1 : 0
       }
@@ -520,9 +508,25 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
         // own joints.
         if (d < 1.4 && code < 16 && model.pal.path === 'dirt') half = -1
       } else if (top === L.SHORE) {
-        // A narrow strip of wet sand or mud at the water.
-        const w = dAt(L.WATER, x, y)
-        if (w > -99 && w > -2.6 + b) dx -= 1
+        const wet = cellShapes[L.WATER], w = wet ? wet[k] : -99
+        if (w > -12) {
+          if (wall && w > -5) {
+            // A rim of cut stone: a lit edge, joints every 12 px, dark at the water.
+            ramp = model.pal.ramps.cobble
+            code = d < 1 ? 4 : w > -1 ? 1 : (x + y) % 12 ? 3 : 2
+            half = 0
+          } else if (sandy) {
+            // Wet sand in two bands along the waterline, dithered into the dry sand.
+            if (w > -7 + b * 3.5) { ramp = model.pal.ramps.wet; if (w > -2.6 + b * 1.4) dx = -1 }
+          } else {
+            // A bank of earth: where it faces the viewer one sees a lit lip above a dark face with
+            // streaks, elsewhere only a rim that is wet at the water.
+            const face = bankFacing(wet, k)
+            if (face > .35) {
+              code = d < 1.1 ? 4 : w > -1 ? 1 : (x + (hash3(x >> 1, y >> 3, seed) * 2 | 0)) % 4 || w > -2.5 ? 2 : 1
+            } else if (w > -1.4 + b * .8) dx = -1
+          }
+        }
       } else if (top === L.CLIFF && !(blob[L.CLIFF][c] === FULL && ly >= 2 && ly < 16 && lx > 0 && lx < 23)) {
         // Cliff: the southern 7 px are the face (vertical streaks, darker downwards), with a bright
         // upper edge and outlined sides. The middle of enclosed tiles cannot touch an edge and
@@ -541,19 +545,20 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
         // Shore: one pixel of foam outside, then two lighter dithered pixels.
         if (d < 1) { code = 5; dx = 0 }
         else if (d < 3 && b < .6) { code = Math.max(code, 4); dx = 0 }
+        else if (d < 6.5 && !half && b > (d - 3) / 3.5) half = 1
       } else if (top === L.DEEP) {
-        // A dithered gradient of 9 px between shallow and deep water.
-        const t = d / 9 + (b - .5) * .1
+        // A dithered gradient of 14 px between shallow and deep water.
+        const t = d / 14 + (b - .5) * .3
         if (t < .34) { code = tl[L.WATER][variant][k]; ramp = ramps[L.WATER] }
         else if (t < .67) { code = tl[L.WATER][variant][k]; ramp = model.deepMid }
       }
       // Shadows: 3 px south of cliffs, 1 px south of tall grass. Only possible when this tile or
       // the one above belongs to the layer, which rules out most pixels.
       const up = j > 0 && ly < 3 ? c - W : c
-      if (top < L.CLIFF && (member[L.CLIFF][c] || member[L.CLIFF][up])) {
+      if (cliffs && top < L.CLIFF && (member[L.CLIFF][c] || member[L.CLIFF][up])) {
         if (dAt(L.CLIFF, x, y - 1) >= 0 || (dAt(L.CLIFF, x, y - 2) >= 0) || (dAt(L.CLIFF, x, y - 3) >= 0 && b < .5)) dx -= 2
       }
-      if (top < L.TALL && model.near[L.TALL][c] && softField(L.TALL, x, y - 1) > .5) half = -1
+      if (top < L.TALL && lush === 1 && softField(L.TALL, x, y - 1) > .5) half = -1
       let rgb
       if (code >= 16) rgb = accents[code - 16]
       else {
@@ -630,61 +635,4 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
     }
   }
   return { data: out, w: pw, h: ph }
-}
-
-// ---- Animation atlases ----
-export const SHIMMER_FRAMES = 8, FOAM_FRAMES = 6
-// Glints on water: VARIANTS columns x 8 frames of 24x24, mostly transparent; short bright lines
-// appear, slide and vanish.
-export function shimmerAtlas(model) {
-  const w = VARIANTS * T, h = SHIMMER_FRAMES * T, out = new Uint8ClampedArray(w * h * 4)
-  const R = model.pal.ramps.shallow, hi = R[5], mid = R[4]
-  for (let v = 0; v < VARIANTS; v++) {
-    const r = rng(model.seed * 13 + v + 500)
-    const dashes = Array.from({ length: 3 }, () => ({ x: r() * 18 | 0, y: 2 + (r() * 20 | 0), w: 2 + (r() * 4 | 0), p: r() * SHIMMER_FRAMES | 0 }))
-    for (let f = 0; f < SHIMMER_FRAMES; f++) for (const s of dashes) {
-      const age = (f + s.p) % SHIMMER_FRAMES
-      if (age > 4) continue
-      const len = age < 2 ? s.w - 1 + age : s.w + 1 - (age - 2)
-      for (let k = 0; k < len; k++) {
-        const x = (s.x + age + k) % T, y = f * T + s.y, o = (y * w + v * T + x) * 4
-        const c = age === 2 ? hi : mid
-        out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; out[o + 3] = model.pal.lava ? 200 : 150
-      }
-    }
-  }
-  return { data: out, w, h }
-}
-// Shore foam: 47 columns (one per shore shape) x 6 frames; the band swells and shrinks with loose
-// bubbles outside. from / to generate only shapes from..to-1, in a strip starting at x = from*24,
-// so that the client can build the atlas in several idle periods.
-export function foamAtlas(model, from = 0, to = BLOB_MASKS.length) {
-  const w = (to - from) * T, h = FOAM_FRAMES * T, out = new Uint8ClampedArray(w * h * 4)
-  const R = model.pal.ramps.shallow, foam = model.pal.lava ? parseHex('#ffe68a') : R[5].map(v => v + (250 - v) * .6)
-  const seed = model.seed
-  // One foam noise table per frame, shared by the 47 shapes.
-  const tables = Array.from({ length: FOAM_FRAMES }, (_, f) => {
-    const t = new Float32Array(N)
-    for (let py = 0; py < T; py++) for (let px = 0; px < T; px++) t[py * T + px] = noise(seed + 77, (px + f * 1.5) / 4, py / 4, 6)
-    return t
-  })
-  for (let idx = from; idx < to; idx++) {
-    if (idx === FULL) continue
-    const d = model.shape(L.WATER, idx)
-    for (let f = 0; f < FOAM_FRAMES; f++) {
-      const swell = 1.2 + 1.3 * (.5 + .5 * Math.sin(f / FOAM_FRAMES * Math.PI * 2))
-      for (let py = 0; py < T; py++) for (let px = 0; px < T; px++) {
-        const v = d[py * T + px]
-        if (v < 0) continue
-        const n = tables[f][py * T + px]
-        let a = 0
-        if (v < swell) a = 230
-        else if (v < swell + 2.2 && n > .62) a = 170
-        if (!a) continue
-        const o = ((f * T + py) * w + (idx - from) * T + px) * 4
-        out[o] = foam[0]; out[o + 1] = foam[1]; out[o + 2] = foam[2]; out[o + 3] = a
-      }
-    }
-  }
-  return { data: out, w, h }
 }

@@ -15,14 +15,14 @@ TTTTTTTT,T..,.TTTTTT..,.......TdddTT.........,....TTTT,T,.,...TT
 TTTTT......,...TTT.........,...dddTTT,,.......,TTTTTTT....TT..TT
 TTTTT...,...TTTTTTT.,....T.....ddd..............TTTT,,..,,....TT
 TTTTT,,.......TTTT.....T.......ddd.,,,,.,,......T....,,,......TT
-TTTTT...,,,,.T...T....T........ddd..........,,,,T..T....,,,,..TT
-TT..,,,,.......,..............ddd...,,,.,,,,....TTTT.T,,......TT
-TT...,..,,.......,............ddd.....,,,...,...,.....,ppppp..TT
+TTTTT...,,,,.T...T....T...,....ddd..........,,,,T..T....,,,,..TT
+TT..,,,,.......,.....,......,.ddd...,,,.,,,,....TTTT.T,,......TT
+TT...,..,,.......,.......,....ddd.....,,,...,...,.....,ppppp..TT
 TTT,...,...,,................ddddddd,,....,,..,..,,,,..ppppp.TTT
-TT...,,..,........T..........ddd...ddddd,,..,...,...dddddd,.,.TT
+TT...,,..,........T..........ddd.,.ddddd,,..,...,...dddddd,.,.TT
 TT.,.,.,..,.................dddd....,..dddddd,...dddd.,.,..,,TTT
 TT....,....,...,...ddd..dddddddd...,.,,..,..dddddddd.,........TT
-TT.,.,d...,...,..T.dddddddddddd.....,..,,..,.,..ddddvvv....,,TTT
+TT.,.,d...,...,..T.dddddddddddd..,..,..,,..,.,..ddddvvv....,,TTT
 TT.,.,ddddddddddddddddd.....dddd...,.,.WWWWWWWW..,ddvvv....,,.TT
 TT..,.,...dd.....................WWWWWWW......WWWWSSWVWWWW....TT
 TTT.......dd....WWWWWWWWWWWWWSSSWW................dd.v...WWWWWTT
@@ -183,7 +183,7 @@ PLAY = [
     dict(id='tide_board', at=(42, 23), do='seat', verb='把脸伸进去', name='照相馆的立牌',
          seats=[(2, -42, 'peek', 0, -18), (24, -42, 'peek', 0, -18)],
          lines=dict(day='洞刚好露出一张脸。弥生说，笑大一点。', night='黑乎乎的，也得笑一个。', rain='脸湿了，身子没湿。')),
-    dict(id='tide_bell', at=(58, 10), do='bell', verb='敲钟', low=1, name='瞭望台的雾钟',
+    dict(id='tide_bell', at=(58, 10), do='bell', verb='敲钟', name='瞭望台的雾钟',
          stand=((-12, -2, 4), (13, -2, 4))),
     dict(id='tide_float', at=(52, 20), do='float', verb='放纸船', name='水渠',
          aim=(1, 0), stand=((0, -9, 6), (0, 11, 6))),
@@ -191,11 +191,11 @@ PLAY = [
          stand=((-15, -2, 4), (17, -2, 4))),
     dict(id='tide_pot', at=(40, 35), do='pot', verb='摇绞盘', name='蟹笼',
          aim=(-1, 0), stand=((0, 0, 2), (-22, -22, 0))),
-    dict(id='tide_scale', at=(34, 33), do='weigh', verb='称一称', low=1, name='鱼市的大秤',
+    dict(id='tide_scale', at=(34, 33), do='weigh', verb='称一称', name='鱼市的大秤',
          stand=((-17, 0, 4), (19, 0, 4))),
     dict(id='tide_skip', at=(56, 38), do='skip', verb='打水漂', name='扁石头',
          aim=(0, 1), stand=((-10, 0, 0), (13, 0, 0))),
-    dict(id='tide_kite', at=(41, 8), do='kite', verb='放风筝', low=1, name='风筝架',
+    dict(id='tide_kite', at=(41, 8), do='kite', verb='放风筝', name='风筝架',
          aim=(0, -1), stand=((-8, 2, 4), (22, 2, 4))),
     # Roads that are not open yet: a fence, and what lies about there.
     dict(id='tide_west_shut', at=(7, 24), do='look', verb='看看', name='拦路的围栏', shut='rocky_shore',
@@ -210,10 +210,10 @@ PLAY = [
          lines=dict(day='船靠着没走。窗上贴着张纸条：「对岸的码头在修，修好就开」。',
                     night='船靠着没走，在黑地里轻轻晃。窗上贴着张纸条：「对岸的码头在修，修好就开」。',
                     rain='船靠着没走，雨篷嗒嗒响。窗上贴着张纸条：「对岸的码头在修，修好就开」。')),
-    dict(id='tide_home_farm', at=(6, 14), do='knock', low=1, verb='敲门', name='果园人家'),
-    dict(id='tide_home_stairs', at=(15, 23), do='knock', low=1, verb='敲门', name='蓝墙人家'),
-    dict(id='tide_home_balcony', at=(21, 23), do='knock', low=1, verb='敲门', name='阳台人家'),
-    dict(id='tide_home_boat', at=(24, 29), do='knock', low=1, verb='敲门', name='船底屋'),
-    dict(id='tide_home_attic', at=(39, 21), do='knock', low=1, verb='敲门', name='阁楼人家'),
-    dict(id='tide_home_pink', at=(57, 29), do='knock', low=1, verb='敲门', name='粉墙人家'),
+    dict(id='tide_home_farm', at=(6, 14), do='knock', verb='敲门', name='果园人家'),
+    dict(id='tide_home_stairs', at=(15, 23), do='knock', verb='敲门', name='蓝墙人家'),
+    dict(id='tide_home_balcony', at=(21, 23), do='knock', verb='敲门', name='阳台人家'),
+    dict(id='tide_home_boat', at=(24, 29), do='knock', verb='敲门', name='船底屋'),
+    dict(id='tide_home_attic', at=(39, 21), do='knock', verb='敲门', name='阁楼人家'),
+    dict(id='tide_home_pink', at=(57, 29), do='knock', verb='敲门', name='粉墙人家'),
 ]

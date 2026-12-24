@@ -15,6 +15,8 @@ from world.zones import ZONES
 # scenery  permanent scenery (web/fog_art.js): bridge railing (left, right, top, bottom in cells),
 # ditch, roots
 # mist     mist on the ground; detail small things on the ground; pond small things on the water
+# straight cells [x0, y0, x1, y1] (ends included) where a wall holds the water: canals and quays
+#          keep a straight stone rim there, all other shores are curves (web/shores.js)
 # music    family and variant of the generated music (STYLES and VARIANTS in audio.js)
 LOOKS = {
     'mist_pines': dict(land='#60947a', rock='#777075', boulder='#75676b', pine=True, maple='some',
@@ -40,7 +42,8 @@ LOOKS = {
     'rocky_shore': dict(land='#b2a074', particles='spray', detail='pebbles',
                         music=dict(family='sea')),
     'tide_town': dict(land='#9cc76e', particles='spray', tufts=True, decor='tide',
-                      music=dict(family='town')),
+                      # The quay with its piers and the deck of the gym; rock and beach are curves.
+                      straight=[(30, 31, 50, 40)], music=dict(family='town')),
     'white_sand': dict(land='#efd08b', water='#41b7bd', particles='spray', detail='shells',
                        music=dict(family='sea')),
     'shipwreck_bay': dict(land='#dda96b', water='#226480', particles='spray', detail='driftwood',
@@ -52,7 +55,7 @@ LOOKS = {
     'orchard_slope': dict(land='#a9d26a', fruit=True, particles='petals', detail='fruit',
                           music=dict(family='forest', variant='bright')),
     'maple_bridge': dict(land='#b9b47c', maple='some', particles='leaves', tufts=True,
-                         decor='station',
+                         decor='station', straight=[(14, 0, 16, 35)],
                          music=dict(family='town', variant='station')),
     # Chapter two: a lane at dusk and a gravel waste beside the railway.
     # rails  map rows with railway tracks, where the client draws sleepers and rails
@@ -84,6 +87,7 @@ LOOKS = {
     'fog_harbor': dict(land='#8fa89a', water='#3d6f7f', rock='#6f7a7c', boulder='#7c8584',
                        particles='spray', tufts=True,
                        mist=True, fog=True, decor='canals', detail='pebbles',
+                       straight=[(18, 6, 19, 36), (44, 6, 45, 37)],
                        music=dict(family='town', variant='harbor')),
     'clock_district': dict(land='#a39e94', rock='#6e6a66', boulder='#7d7770', mist=True, fog=True,
                            decor='belfry',

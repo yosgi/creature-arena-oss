@@ -644,11 +644,14 @@ class Mounts(SeaLife):
         for a, b in ((dx, 0), (0, dy)) if abs(dx) > abs(dy) else ((0, dy), (dx, 0)):
             if (abs(a) > .01 or abs(b) > .01) and free(x+a, y+b):
                 r['at'] = [round(x+a, 2), round(y+b, 2)]
+                r['round'] = (math.copysign(1, a or b), self.now+.5)
                 # Scraping along the shore leaves only the speed parallel to it.
                 part = (abs(a)+abs(b))/max(.01, math.hypot(dx, dy))
                 return min(v, max(v*.965, v*part))
-        slip = self.round_shore(free, x, y, dx, dy) if pushing else 0
+        last, until = r.get('round') or (0, 0)
+        slip = self.round_shore(free, x, y, dx, dy, last if self.now <= until else 0) if pushing else 0
         if slip:
+            r['round'] = (math.copysign(1, slip), self.now+.5)
             r['at'] = ([round(x, 2), round(y+slip, 2)] if abs(dx) > abs(dy)
                        else [round(x+slip, 2), round(y, 2)])
             return max(min(v, 60), 40)
@@ -657,17 +660,18 @@ class Mounts(SeaLife):
         return v*.35 if v > 60 else 0
 
     @staticmethod
-    def round_shore(free, x, y, dx, dy):
+    def round_shore(free, x, y, dx, dy, last=0):
         """Pushing straight at a corner or an islet slides round it when open water is close; a
-        straight shore stops the mount.
+        straight shore stops the mount. last: the side (1 or -1) it is already going round, which it
+        keeps, or a stick that is not quite steady would send it to and fro in front of the islet.
         """
         side = abs(dx) > abs(dy)
         ahead = math.copysign(14, dx if side else dy)
-        for k in range(4, 57, 4):
-            for sign in (1, -1):
-                at = (lambda go, off: (x+go, y+off)) if side else (lambda go, off: (x+off, y+go))
-                if free(*at(ahead, sign*k)) and all(free(*at(0, sign*n)) for n in range(4, k+1, 4)):
-                    return sign*min(k, max(1.5, math.hypot(dx, dy)))
+        at = (lambda go, off: (x+go, y+off)) if side else (lambda go, off: (x+off, y+go))
+        ways = [(sign, k) for k in range(4, 57, 4) for sign in (1, -1)]
+        for sign, k in sorted(ways, key=lambda w: w[0] != last) if last else ways:
+            if free(*at(ahead, sign*k)) and all(free(*at(0, sign*n)) for n in range(4, k+1, 4)):
+                return sign*min(k, max(1.5, math.hypot(dx, dy)))
         return 0
 
     def sea_cross(self, i, r, side):

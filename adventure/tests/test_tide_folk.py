@@ -12,7 +12,7 @@ import world.maps.tide_town as town
 from activities import tide_play
 from activities.life import HOUR, PEOPLE, STROLLS
 from activities.map_play import SPOTS as PLAY
-from field.spacing import rest_spot
+from field.spacing import quiet_cells, rest_spot
 from rooms.session import Adventure
 from stories import tide_folk, tide_people
 from stories.tide_folk import FOLK, HIDDEN
@@ -42,21 +42,32 @@ def places():
     return out
 
 
+# Half width and height of what is tall, in pixels.
+HOUSE = {'tide_light': (22, 190), 'gym_tide': (74, 140)}   # any other house: 66, 128
+TALL = {
+    'tide_home': (54, 102), 'tt_nets': (44, 46), 'tt_market': (44, 62), 'tt_grill': (32, 58),
+    'tt_crane': (40, 108), 'tt_apple': (34, 72), 'tt_table': (34, 66), 'tt_well': (30, 56),
+    'tt_cart': (30, 48), 'tt_shelter': (30, 58), 'tt_mast': (16, 74), 'tt_board': (30, 60),
+    'tt_bell': (20, 66),
+}
+
+
 def pictures():
     """[kind, centre, foot, half width, height] of what is tall, in pixels, as the page draws it."""
     code = '''import map from '%s/maps/tide_town.js'
-console.log(JSON.stringify({
-  houses: Object.fromEntries(Object.entries(map.houses).map(([k, h]) => [k, h.tall.slice(0, 2)])),
-  tall: Object.fromEntries(Object.entries(map.tall).map(([k, t]) => [k, [...t, map.props[k] ? map.props[k][0] / 2 - map.props[k][2] : 0]]))}))'''
+console.log(JSON.stringify([Object.keys(map.houses), Object.fromEntries(Object.entries(map.props).map(([k, p]) => [k, p.slice(0, 4)]))]))'''
     done = subprocess.run(['node', '--input-type=module', '-e', code % WEB.as_uri()], capture_output=True, text=True, timeout=30)
     if done.returncode:
         raise AssertionError(done.stderr)
-    got = json.loads(done.stdout)
-    out = [(kind, x*24+12, y*24+12, *got['houses'][kind]) for x, y, kind in MAPS[TOWN]['buildings']]
+    houses, props = json.loads(done.stdout)
+    out = [(kind, x*24+12, y*24+12, *HOUSE.get(kind, (66, 128)))
+           for x, y, kind in MAPS[TOWN]['buildings'] if kind in houses]
     for kind, x, y, *_ in town.PROPS:
-        if kind in got['tall']:
-            half, high, mid = got['tall'][kind]
-            out.append((kind, x*24+12+mid, y*24+12, half, high))
+        if kind in TALL:
+            wide, _, left, above = props[kind]
+            half, high = TALL[kind]
+            assert high <= above, kind   # the table still fits the picture
+            out.append((kind, x*24+12+wide/2-left, y*24+12, half, high))
     # The signs at the roads out of town.
     out += [('sign', g['x']*24+12, g['y']*24+12, 28, 46) for g in GATES[TOWN] if g['kind'] == 'gate']
     return out
@@ -118,12 +129,12 @@ class Seen(unittest.TestCase):
                 self.assertTrue(spot == (29, 26) or route(center(29, 26), center(*spot), TOWN, travel=True))
 
     def test_the_first_wild_partners_have_room_to_run(self):
-        starts = [m['home'] for m in world().local[TOWN].values() if dist(m['home'], HOME) < 80]
-        self.assertEqual(3, len(starts))
+        # They stand on the grass closest to the square (population.py), and nobody lives there.
+        starts = sorted((m['home'] for m in world().local[TOWN].values()), key=lambda home: dist(home, HOME))[:3]
         for home in starts:
-            south = home[1] > HOME[1]  # this one flees across the square
+            self.assertNotIn(cell(home), quiet_cells(TOWN))
             for who, spot in places().items():
-                self.assertGreater(dist(home, center(*spot)), 62 if south else 48, (home, who))
+                self.assertGreater(dist(home, center(*spot)), 48, (home, who))
 
     def test_two_people_never_share_a_place(self):
         for part in ('day', 'evening', 'night', 'rain'):

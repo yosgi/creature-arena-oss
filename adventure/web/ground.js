@@ -8,6 +8,6 @@ const PIXELS = all('pixels')
 // Like renderChunk; look.decals names the paintings and carries their drawings.
 export function groundChunk(model, look, x, y, w, h) {
   const chunk = renderChunk(model, x, y, w, h)
-  for (const [name, , , , , drawing] of look.decals || []) PIXELS[name]?.(chunk, x, y, drawing)
+  for (const [name, , , , , drawing] of look.decals || []) PIXELS[name]?.(chunk, x, y, drawing, model)
   return chunk
 }

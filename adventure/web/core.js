@@ -10,6 +10,7 @@ import * as world from './world.js'
 import { sync as syncLine } from './fishing.js'
 import * as skills from './skills.js'
 import * as north from './north.js'
+import { takenIn } from './world/labels.js'
 
 let zones = 0, ready = false
 export async function init() {
@@ -89,7 +90,7 @@ const board = document.getElementById('world')
 let blank = true, lastAt = 0
 // seats: per seat { ss, rect, cam } or null. ss is the seat's seatState(), rect defaults to the
 // whole canvas, cam goes to world.drawView. keep: seats not drawn now whose region must stay
-// loaded, such as those in battle; other undrawn seats release theirs. Returns { view, pos, z } per
+// loaded, such as those in battle; other undrawn seats release theirs. Returns { view, pos, z, taken } per
 // seat for the seat page: null when not drawn, view null while the region or this module is not
 // ready.
 export function render(seats, keep = []) {
@@ -126,6 +127,7 @@ export function render(seats, keep = []) {
   return seats.map(v => {
     if (!v) return null
     const me = v.ss.me, view = world.viewOf(pair ? shown.ss.me : me)
-    return { view: entered.has(me) ? view : null, pos: world.couchPos, z: entered.get(me) ?? -1 }
+    const seat = pair ? shown.ss.me : me
+    return { taken: takenIn(seat), view: entered.has(me) ? view : null, pos: world.couchPos, z: entered.get(me) ?? -1 }
   })
 }

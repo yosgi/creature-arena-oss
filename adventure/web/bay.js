@@ -134,23 +134,25 @@ function heat(b, now, n) {
   const s = b.scene
   return s?.kind === 'rain' ? 1 - clamp((now - s.at - 3.2 - DRENCH[n]) / 1.6) : 1
 }
-function house(art, c, b, now, t, n, x, y, dim) {
+// The hut as it looks now, or a similar one while prepare() bakes it.
+function hutState(b, now, n) {
+  // Switch to the soaked look as each fire dies, or the whole row would change when the rain ends.
+  const state = FIRES[b.houses[n]] && heat(b, now, n) < .35 ? 'out' : b.houses[n]
+  return A.hasHut(n, state) ? state : ['burning', 'collapsed', 'charred', 'out', 'mend', 'fixed', 'whole'].find(k => A.hasHut(n, k))
+}
+export function hutPicture(b, now, n) {
+  const state = hutState(b, now, n), im = state && A.hut(null, n, state)
+  return im ? [im, -A.HUT.x / 2, 4 - A.HUT.y / 2, im.width / 2, im.height / 2] : null
+}
+function house(art, c, b, now, t, n, x, y) {
   const sheet = art.imgs['world-houses']
   if (!sheet) return
-  let state = b.houses[n]
-  const age = now - b.houseAt[n], hit = b.houseAt[n] > 0 && age >= 0 && age < 1.6 && FIRES[state]
+  const state = hutState(b, now, n)
+  if (!state) return // nothing under the entry fade
+  const age = now - b.houseAt[n], hit = b.houseAt[n] > 0 && age >= 0 && age < 1.6 && FIRES[b.houses[n]]
   const fire = heat(b, now, n)
-  // Switch to the soaked look as each fire dies, or the whole row would change when the rain ends.
-  if (FIRES[state] && fire < .35) state = 'out'
-  if (!A.hasHut(n, state)) {
-    // prepare() has it baked. Until then show a similar one, or nothing under the entry fade.
-    const spare = ['burning', 'collapsed', 'charred', 'out', 'mend', 'fixed', 'whole'].find(k => A.hasHut(n, k))
-    if (!spare) return
-    state = spare
-  }
   const im = A.hut(sheet, n, state), k = .5, shake = hit ? Math.sin(age * 60) * 2.4 * (1 - age / 1.6) : 0
   const before = c.globalAlpha
-  if (dim) c.globalAlpha = .45
   c.drawImage(im, x - A.HUT.x * k + shake, y + 4 - A.HUT.y * k, im.width * k, im.height * k)
   if (fire > .02) {
     const [puffs, dark] = SMOKE[b.houses[n]]
@@ -711,7 +713,7 @@ function campfire(art, c, objects, b, now, t, people) {
 // ---- Frame entry points ----
 // people: player positions in this region. Returns Gyarados as of now, for overlay and lights.
 let wanted = false
-export function stage(art, c, objects, trip, view, people, t, minutes) {
+export function stage(art, c, objects, trip, view, people, t, minutes, front) {
   const b = trip.bay
   if (!b) return null
   if (b.phase === undefined) { hold(art, c, objects, b, t); return null }
@@ -722,7 +724,10 @@ export function stage(art, c, objects, trip, view, people, t, minutes) {
   if (b.beam && !b.scene || b.scene?.kind === 'intro' && b.beam) objects.push([-1e6, () => telegraph(art, c, b.beam, now)])
   HUTS.forEach(([i, j], n) => {
     const u = i * T + 12, v = j * T + 21
-    if (seen(u, v)) objects.push([v, () => house(art, c, b, now, t, n, u, v, people.some(([a, q]) => Math.abs(a - u) < 60 && q < v && v - q < 100))])
+    if (!seen(u, v)) return
+    const p = hutPicture(b, now, n)
+    if (p) front?.(v, p[0], u + p[1], v + p[2], p[3], p[4])
+    objects.push([v, () => house(art, c, b, now, t, n, u, v)])
   })
   if (seen(px(51), px(32))) { objects.push([px(32) + 4, () => c.drawImage(A.well(), px(51) - 24, px(32) - 42, 48, 54)]); objects.push([px(33) + 6, () => c.drawImage(A.rack(), px(54.5) - 28, px(33) - 34, 56, 46)]) }
   campfire(art, c, objects, b, now, t, people)

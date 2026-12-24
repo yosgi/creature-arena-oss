@@ -29,7 +29,7 @@ export function show(R) {
       .map(([[x,y],r])=>({x:x*tile+12,y:y*tile+4,r,color:'#fff1bb'}))
   } else {
     R.lights=homeLights(index.regionIds?.[z])||(map.plan?[]:indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:[...buildingLights(map.buildings,tile),...detail.lights(look(z),map.buildings)])
-    if(!indoor) detail.prepare(look(z),bakery(),map.buildings)
+    if(!indoor) { detail.useWorker(bakery()); R.unprepared=true }
     const live=indoor?[]:detail.forms(index.regionIds?.[z])
     if(live.length) art.loadWild(live).catch(()=>{})
   }
@@ -38,7 +38,7 @@ export function warm(R) {
   if(!R.model) return
   // The water atlases are built when idle; on entering only terrain is drawn, and the animation
   // appears once they are ready.
-  if(!R.water && R.foamAt<47) {
+  if(!R.water && R.foamAt<Infinity) {
     R.water=true
     if(R.waterFx) idleWork(()=>foamStep(R))
     else idle(()=>{ if(!live(R)) return R.water=false; buildWaterFx(R) })

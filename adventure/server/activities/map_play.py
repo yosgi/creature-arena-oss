@@ -137,8 +137,6 @@ class MapPlay:
                        name=s['name'])
             if 'aim' in s:  # comes before the water or the trees around it
                 row['first'] = 1
-            if s.get('low'):  # it shows something above the people: its words go below them
-                row['low'] = 1
             # Swings and benches have two seats: standing before either one counts.
             if s.get('seats'):
                 span = [int((12+q[0])//24) for q in s['seats']]

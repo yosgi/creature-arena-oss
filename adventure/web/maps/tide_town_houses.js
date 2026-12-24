@@ -295,7 +295,7 @@ HOUSES.tide_light = { size: [120, 214, 58, 200], panes: [[-4, -66, 8, 11], [-4, 
 // foam on the crest, light water below it, dark streaks that run up into the curl.
 const SEA = '#3f9dbb', FOAM = '#eefaf6'
 const crest = x => x > 30 ? crest(30) + (x - 30) ** 1.5 * .32 : -78 - 7 * Math.sin((x + 78) / 15) - Math.max(0, x + 22) ** 1.45 * .11
-HOUSES.gym_tide = { size: [196, 172, 92, 160], tall: [74, 140], plate: [62, 'blue'], lamps: [[-47, -34, 34, '#ffd58a'], [47, -34, 34, '#ffd58a'], [0, -34, 30, '#9fe6ee']], panes: [], paint: p => {
+HOUSES.gym_tide = { size: [196, 172, 92, 160], plate: [62, 'blue'], lamps: [[-47, -34, 34, '#ffd58a'], [47, -34, 34, '#ffd58a'], [0, -34, 30, '#9fe6ee']], panes: [], paint: p => {
   const S = K(SEA), W = K(FOAM)
   boards(p, -64, -62, 128, 62, '#e6e8da', { step: 6, seed: 12 }); boards(p, -64, -26, 128, 18, '#4f9fb0', { upright: true, step: 7, seed: 5 })
   p.fill(-64, -28, 128, 2, CREAM, 5); p.fill(-64, -26, 128, 1, '#4f9fb0', 0); footing(p, -65, 65, 8, '#8f9a9c')

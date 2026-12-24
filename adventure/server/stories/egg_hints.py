@@ -3,6 +3,7 @@
 A leading partner who suits notices the place itself; one further back in the party makes its ball
 wiggle; when nobody suits, a local says something to themselves. Mixed into Eggs (egg_scene.py).
 """
+import logging
 from math import dist
 
 from stories import eggs
@@ -38,7 +39,18 @@ class EggHints:
             or egg.again == 'day' and self.egg_days.get(egg.id) != self.egg_morning())
 
     def egg_open(self, egg):
-        return not egg.when or bool(egg.when(self))
+        return not egg.when or bool(self.egg_ask(egg, 'when', False, self))
+
+    def egg_ask(self, egg, part, otherwise, *args):
+        """Call a function of the record. It is asked several times a second and outside a scene, so a
+        mistake in it is logged once and must not reach the room."""
+        try:
+            return getattr(egg, part)(*args)
+        except Exception:
+            if (egg.id, part) not in self.egg_faults:
+                self.egg_faults.add((egg.id, part))
+                logging.exception('Easter egg %s: %s failed', egg.id, part)
+            return otherwise
 
     def egg_ready(self, i):
         """On foot, without a battle, a dialogue or a story scene. A scene goes on meanwhile, also
@@ -76,7 +88,7 @@ class EggHints:
                 for seat in self.egg_seats(egg, i)]
         for suits in (self.egg_new, self.egg_again):
             for seat, take in rows:
-                if take and suits(egg, take) and self.egg_cast(egg, i, seat):
+                if take and suits(egg, take) and self.egg_here(egg, i, seat):
                     return seat, take
         return None
 
@@ -100,7 +112,7 @@ class EggHints:
             for egg in here:
                 take = self.egg_fits(egg, i, self.players[i]['slot'])
                 if (take and self.egg_new(egg, take) and (egg.both or not (self.solo and i))
-                    and self.egg_cast(egg, i)):
+                    and self.egg_here(egg, i, i)):
                     self.egg_hint[i] = egg
                     break
         for i in (0,) if self.solo else (0, 1):
@@ -111,7 +123,7 @@ class EggHints:
                     continue
                 slot = next((n for n in self.party[i][1:]
                              if (take := self.egg_fits(egg, i, n)) and self.egg_new(egg, take)), None)
-                if slot is not None and self.egg_cast(egg, i):
+                if slot is not None and self.egg_here(egg, i, i):
                     self.egg_ball[i] = (egg, slot)
                     break
         self.egg_listen(near)
@@ -138,7 +150,7 @@ class EggHints:
                 continue
             at = center(*egg.local_at)
             if (any(p['region'] == egg.z and dist(p['pos'], at) <= HEAR and self.egg_free(i)
-                    and not (self.solo and i) and self.egg_cast(egg, i)
+                    and not (self.solo and i) and self.egg_here(egg, i, i)
                     for i, p in enumerate(self.players))
                 and nobody(egg)):
                 self.egg_murmured[egg.id] = self.now

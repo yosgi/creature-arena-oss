@@ -47,7 +47,7 @@ ZONES = [
     dict(id='rocky_shore', name='岩岸', seed=8, density=2.1, stone=True, coast=True, shape='pond',
          wild=(2, 5), sign=(32, 21)),
     dict(id='tide_town', name='潮汐镇', seed=9, density=2.38, coast=True,
-         wild=(1, 4), sign=(33, 21), rain_pichu=(30, 25)),
+         wild=(1, 4), sign=(33, 21), rain_pichu=(35, 5)),
     dict(id='white_sand', name='白沙滩', seed=10, density=3.4, stone=True, coast=True,
          wild=(2, 5), sign=(32, 21)),
     dict(id='shipwreck_bay', name='沉船湾', seed=11, density=2.77, stone=True, coast=True,
