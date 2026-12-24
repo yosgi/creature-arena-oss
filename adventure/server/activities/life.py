@@ -238,9 +238,10 @@ class Life:
                                   else f.town_words(i, n) or PEOPLE[n][4+self.night(f.now)]),
                             offers=shop.offers(self, f, i, n, GOODS[n]) if n in GOODS else None,
                             message='')
-        # A friend beside hears it too, once for the same words. A shop opens for one of them, and
+        # A friend beside hears it too, once for the same words; people with several things to say
+        # stop the friend once in each part of the day. A shop opens for one of them, and
         # the other only gets the greeting.
-        words = ('talk', n, self.talk[i]['text'])
+        words = ('talk', n, f.town_moment(i, n, self.talk[i]['text']))
         if counter or words in f.heard:
             return
         for j in f.witnesses(i)[1:]:

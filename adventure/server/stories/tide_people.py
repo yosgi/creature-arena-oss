@@ -106,6 +106,12 @@ def words(f, i, n):
     return fitting[turn % len(fitting)]
 
 
+def moment(f, i, n, text):
+    """The part of the day for what a resident usually says, or any other text itself."""
+    from activities.life import PEOPLE
+    own = n < 5 and (text in PEOPLE[n][4:6] or any(text == line for _, line in LINES[n]))
+    return f.tide_said[i, n][0] if own and (i, n) in f.tide_said else text
+
 def place(f, person):
     """Before the common walk: choose the places of the hour and stay long enough to be seen."""
     from activities.life import PEOPLE, STROLLS

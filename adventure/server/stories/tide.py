@@ -447,6 +447,10 @@ class TideStory(TideScenes, DragonPhoto):
     def town_words(self, i, n):
         return tide_people.words(self, i, n) if n < 5 else None
 
+    def town_moment(self, i, n, text):
+        """What counts as the same words for the friend beside."""
+        return tide_people.moment(self, i, n, text)
+
     def tide_errand_words(self):
         return '「'+tide_people.BUYING+'」'
 
