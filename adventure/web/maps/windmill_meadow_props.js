@@ -63,7 +63,7 @@ function hedge(p, v) {
   p.edge(); p.shadow(1, 1, 14, 3)
 }
 
-export const STRAWMEN = [BLUE, '#8f5a9e']
+export const STRAWMEN = [BLUE, '#8f5a9e', '#5d8f4a']
 export const PROPS = {
   sacks: [46, 40, 20, 33, p => { sack(p, 9, -3, .85, BLUE); sack(p, -6, 0, 1); sack(p, 13, 2, .8, GOLD); p.edge().shadow(3, 1, 19, 5) }],
   millcart: [86, 48, 30, 40, p => {
@@ -124,7 +124,7 @@ export const PROPS = {
     p.ball(44, -4, 4, 4, RED); p.fill(41, -5, 7, 2, CREAM, 4); p.edge().shadow(13, 1, 29, 4)
   }],
   strawman: [68, 82, 34, 75, (p, v) => {
-    const coat = STRAWMEN[v % 2]
+    const coat = STRAWMEN[v % 3]
     p.post(-2, -50, 4, 51, WOOD); p.line(-25, -38, 25, -40, WOOD, 3, 3)
     p.poly([[-11, -42], [11, -42], [15, -14], [-15, -14]], coat, (x, y) => (x < -3 ? 4 : x < 7 ? 3 : 2) - (y > -17 ? 1 : 0)); p.poly([[-24, -43], [-9, -43], [-9, -33], [-23, -34]], coat, 4); p.poly([[9, -43], [24, -45], [23, -35], [9, -33]], coat, 2)
     for (let i = 0; i < 9; i++) p.line(-14 + i * 3.4, -15, -16 + i * 3.8, -7 - (i % 3), STRAW, i % 2 ? 5 : 3, 2)

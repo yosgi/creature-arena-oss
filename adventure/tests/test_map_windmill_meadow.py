@@ -1,0 +1,130 @@
+"""The windmill meadow: water runs through it, the lane to the ranch is the only way, grain opens
+where somebody walks and rises again, and the small things work for one and for two.
+"""
+import json
+import subprocess
+import unittest
+from pathlib import Path
+
+from activities import map_play as P
+from test_map_detail import Playing
+from world import map_detail as D
+from world.maps import windmill_meadow as W
+from world.regions import GATES, MAPS, PASSABLE, Z
+
+WEB = Path(__file__).parents[1] / 'web'
+MEADOW = Z('windmill_meadow')
+ROWS = MAPS[MEADOW]['rows']
+
+
+def spread(start, chars, closed=()):
+    """Every cell of these kinds that can be reached from start in straight steps."""
+    seen, todo = {start}, [start]
+    while todo:
+        x, y = todo.pop()
+        for q in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
+            if q not in seen and q not in closed and ROWS[q[1]][q[0]] in chars:
+                seen.add(q)
+                todo.append(q)
+    return seen
+
+
+class Shape(unittest.TestCase):
+    def test_the_river_feeds_the_ditch_the_pond_and_the_brook(self):
+        water = spread((44, 20), '~+')
+        for name, cell in dict(sluice=(42, 14), ditch=(13, 20), pond=(11, 38), brook=(30, 39)).items():
+            self.assertIn(cell, water, name)
+
+    def test_the_boats_have_water_all_the_way(self):
+        path = next(d[5] for d in W.DECALS if d[0] == 'flow')
+        for (a, b), (c, d) in zip(path, path[1:]):
+            for n in range(41):
+                x, y = round(a+(c-a)*n/40), round(b+(d-b)*n/40)
+                self.assertIn(ROWS[y][x], '~+', (x, y))
+
+    def test_the_lane_is_the_only_way_to_the_ranch(self):
+        ranch = max(GATES[MEADOW], key=lambda g: g['x'])
+        goal = (ranch['x'], ranch['y'])
+        self.assertIn(goal, spread((40, 25), PASSABLE))
+        for x in (56, 57):  # closed by two cells anywhere between the wall and the hedge
+            self.assertNotIn(goal, spread((40, 25), PASSABLE, {(x, 23), (x, 24)}), x)
+
+    def test_all_grain_can_be_walked_through(self):
+        land = spread((32, 24), PASSABLE)
+        grain = {(x, y) for y, row in enumerate(ROWS) for x, c in enumerate(row) if c == ','}
+        self.assertGreater(len(grain), 400)
+        self.assertEqual(set(), grain - land)
+
+    def test_every_field_says_what_grows_there(self):
+        crops = [d for d in W.DECALS if d[0] == 'grain']
+        for y, row in enumerate(ROWS):
+            for x, c in enumerate(row):
+                if c == ',':
+                    self.assertEqual(1, sum(a <= x <= e and b <= y <= f for _, a, b, e, f, _ in crops), (x, y))
+
+
+class Grain(unittest.TestCase):
+    def test_it_opens_behind_people_and_rises_again(self):
+        js = f'''import {{grain}} from {json.dumps((WEB / 'maps/windmill_meadow_grain.js').as_uri())}
+          globalThis.ImageData=class{{}}
+          globalThis.document={{createElement:()=>({{getContext:()=>({{putImageData(){{}}}})}})}}
+          const look={json.dumps(D.look('windmill_meadow'))}, rows={json.dumps(ROWS)}
+          let list=[]
+          const c={{drawImage:(p,sx,sy,w,h,x,y)=>list.push([Math.floor(sx/32),x,y])}}
+          const frame=(t,people,wet=0)=>{{list=[];const objects=[];grain({{look,rows,view:{{x:480,y:120,w:300,h:200}},t,c,objects,people,wet}});objects.forEach(o=>o[1]());return JSON.stringify(list)}}
+          const count=n=>list.filter(p=>p[0]===n).length, lean=()=>list.reduce((s,p)=>s+p[0],0)/list.length
+          frame(100,[]);const before=[count(8),count(9)]
+          const a=frame(101,[[540,260]]), same=a===frame(101,[[540,260]]);const under=count(8)
+          frame(106,[]);const kept=count(8)
+          frame(113,[]);const rising=[count(8),count(9)]
+          frame(120,[]);const after=[count(8),count(9)], dry=lean()
+          frame(120,[],1)
+          console.log(JSON.stringify({{before,same,under,kept,rising,after,rain:lean()>dry+.5}}))'''
+        out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', out.stderr)
+        got = json.loads(out.stdout)
+        self.assertEqual([0, 0], got['before'])
+        self.assertTrue(got['same'], 'two cameras see the same grain')
+        self.assertGreater(got['under'], 1)
+        self.assertEqual(got['under'], got['kept'])
+        self.assertEqual(0, got['rising'][0])
+        self.assertGreater(got['rising'][1], 1)
+        self.assertEqual([0, 0], got['after'])
+        self.assertTrue(got['rain'], 'rain bends it')
+
+
+class Things(unittest.TestCase):
+    solo, setUp, hour, go, use = False, Playing.setUp, Playing.hour, Playing.go, Playing.use
+    MINE = [s['id'] for s in W.PLAY]
+
+    def test_everything_answers(self):
+        self.assertGreaterEqual(len(self.MINE), 10)
+        for key in self.MINE:
+            self.hour(12)
+            self.use(key)
+            self.f.rest[0] = None
+            self.assertIn(key, {r['id'] for r in self.f.play_view(0)['play']})
+
+    def test_two_can_fly_kites_and_lie_in_the_nest(self):
+        for key in ('mead_kite', 'mead_nest', 'mead_picnic'):
+            self.use(key, 0, -10)
+            self.use(key, 1, 20)
+            self.assertEqual([key, key], [r['id'] for r in self.f.rest], key)
+            self.assertNotEqual(self.f.rest[0]['seat'], self.f.rest[1]['seat'])
+            self.f.rest = [None, None]
+
+    def test_the_pinwheels_are_planted_together_and_fresh_the_next_day(self):
+        top = P.SPOTS['mead_pins']['top']
+        for n in range(top):
+            self.use('mead_pins', n % 2)
+        self.assertEqual(top, self.f.play_built('mead_pins'))
+        self.use('mead_pins')
+        self.assertEqual(top, self.f.play_built('mead_pins'))
+        self.hour(11)
+        self.assertEqual(0, self.f.play_built('mead_pins'))
+
+
+del Playing  # its own cases run in test_map_detail
+
+if __name__ == '__main__':
+    unittest.main()

@@ -44,6 +44,11 @@ export const LIVE = {
   strawman({ art, c, t, row, dark, wet = 0 }, u, v, o, k) {
     const { n, ago } = drawn(k ? null : row('mead_crow')), blow = wind(u, v, t, wet), has = i => k ? i < 2 : n >= i
     const drop = i => !k && n === i ? Math.max(0, 1 - ago * 3) * 16 : 0
+    if (k === 2) {  // the one in the vegetables wears a pot, with a spoon to frighten the birds
+      art.rect(u - 10, v - 63, 20, 9, '#6d7884'); art.rect(u - 10, v - 63, 20, 2, '#b5c0c8'); art.rect(u - 12, v - 55, 24, 2, '#4f5863'); art.rect(u + 10, v - 61, 8, 3, '#4f5863')
+      const a = Math.sin(t * 2) * blow * .8; art.line(u + 28, v - 38, u + 28 + Math.sin(a) * 14, v - 38 + Math.cos(a) * 14, '#8d99a4', 2); art.oval(u + 28 + Math.sin(a) * 16, v - 38 + Math.cos(a) * 16, 3, 4, '#b5c0c8')
+      return
+    }
     if (has(1)) { const y = v - 63 - drop(1); art.oval(u, y + 5, 15, 4, '#b98a3a'); art.oval(u, y + 4, 14, 3, '#eec75f'); art.oval(u, y, 8, 6, '#e0b74e'); art.rect(u - 8, y + 1, 16, 3, '#c8453c') }
     if (has(2) && !k || k) { const y = v - 44 - drop(2); art.rect(u - 9, y, 18, 5, '#4faf8f'); art.rect(u - 9, y, 18, 1, '#9fe0c8'); for (let i = 0; i < 6; i++) art.rect(u + 6 + i * 4, y + 3 - blow * i * 1.4 + Math.sin(t * 6 - i) * blow * 2, 5, 5, i % 2 ? '#4faf8f' : '#f6efd9') }
     if (has(3)) { const y = v - 33 - drop(3); for (let i = 0; i < 6; i++) art.rect(u - 8 + Math.cos(i) * 3, y + Math.sin(i) * 3, 3, 3, '#e2452f'); art.rect(u - 7, y + 1, 2, 2, '#3a2438') }

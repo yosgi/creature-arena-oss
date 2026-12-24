@@ -18,3 +18,203 @@ msgstr "Haystack"
 #: server/world/maps/windmill_meadow.py
 msgid "野餐垫"
 msgstr "Picnic blanket"
+
+#: server/world/maps/windmill_meadow.py
+msgid "放风筝"
+msgstr "Fly a kite"
+
+#: server/world/maps/windmill_meadow.py
+msgid "风筝坡"
+msgstr "Kite Hill"
+
+#: server/world/maps/windmill_meadow.py
+msgid "线一松，它就自己爬上去了。手里轻轻的，像牵着一小块风。"
+msgstr "Let out some string and it climbs all by itself. It tugs ever so lightly, like holding a little piece of wind."
+
+#: server/world/maps/windmill_meadow.py
+msgid "风筝看不见了，线还在手里一跳一跳的。"
+msgstr "You can't see the kite any more, but the string is still hopping in your hand."
+
+#: server/world/maps/windmill_meadow.py
+msgid "风筝淋湿了，飞得慢吞吞的，还是不肯下来。"
+msgstr "The kite is soaked and slow, and still won't come down."
+
+#: server/world/maps/windmill_meadow.py
+msgid "躺进去"
+msgstr "Lie down"
+
+#: server/world/maps/windmill_meadow.py
+msgid "好大的窝"
+msgstr "Enormous Nest"
+
+#: server/world/maps/windmill_meadow.py
+msgid "麦子压得平平的，还有点热。谁睡在这儿啊，这么大一块。"
+msgstr "The wheat is pressed quite flat, and still a bit warm. Who sleeps here? It's huge."
+
+#: server/world/maps/windmill_meadow.py
+msgid "躺下来，四边都是麦子，中间是一整块星星。"
+msgstr "Lying down, there is wheat on every side and one big piece of stars in the middle."
+
+#: server/world/maps/windmill_meadow.py
+msgid "麦秆底下还是干的。雨声沙沙的，越听越困。"
+msgstr "It's still dry under the stalks. The rain rustles on and on, and you get sleepier and sleepier."
+
+#: server/world/maps/windmill_meadow.py
+msgid "开水闸"
+msgstr "Open the sluice"
+
+#: server/world/maps/windmill_meadow.py
+msgid "小水闸"
+msgstr "Little Sluice"
+
+#: server/world/maps/windmill_meadow.py
+msgid "水哗啦一下进了水渠，草编的小船跟着跑了！"
+msgstr "The water rushes into the ditch, and off goes the little straw boat!"
+
+#: server/world/maps/windmill_meadow.py
+msgid "小船顺着水漂走了，只听见哗啦哗啦的。"
+msgstr "The little boat drifts off into the dark. You can only hear the water splashing."
+
+#: server/world/maps/windmill_meadow.py
+msgid "水涨了，这一只跑得比谁都快！"
+msgstr "The water is high. This one is faster than all the others!"
+
+#: server/world/maps/windmill_meadow.py
+msgid "拉绳子"
+msgstr "Pull the rope"
+
+#: server/world/maps/windmill_meadow.py
+msgid "风帆绳"
+msgstr "Sail Rope"
+
+#: server/world/maps/windmill_meadow.py
+msgid "拉住……拉住……松手！四片大帆呼地转了起来，门口飞出一团面粉。"
+msgstr "Hold it... hold it... let go! The four big sails whirl round, and a cloud of flour puffs out of the door."
+
+#: server/world/maps/windmill_meadow.py
+msgid "帆停了一会儿，又慢慢转起来。磨坊里有人打了个喷嚏。"
+msgstr "The sails stop for a moment, then slowly turn again. Somebody inside the mill sneezes."
+
+#: server/world/maps/windmill_meadow.py
+msgid "蜂箱"
+msgstr "Beehives"
+
+#: server/world/maps/windmill_meadow.py
+msgid "嗡——它们排成一队，在头顶上写了个「8」。"
+msgstr "Bzzz! They line up and write an “8” above your head."
+
+#: server/world/maps/windmill_meadow.py
+msgid "耳朵贴上去，里面小声地哼着歌。"
+msgstr "With an ear against the box you can hear them humming a song, very softly."
+
+#: server/world/maps/windmill_meadow.py
+msgid "都躲在家里呢，挤得暖暖的。"
+msgstr "They are all at home, snug and warm together."
+
+#: server/world/maps/windmill_meadow.py
+msgid "打扮它"
+msgstr "Dress it up"
+
+#: server/world/maps/windmill_meadow.py
+msgid "草帽戴上了。有点歪，歪着好看。"
+msgstr "The straw hat is on. A bit crooked, but crooked suits it."
+
+#: server/world/maps/windmill_meadow.py
+msgid "围巾系好啦，风一吹就飘起来。"
+msgstr "The scarf is tied. It flies whenever the wind blows."
+
+#: server/world/maps/windmill_meadow.py
+msgid "胸口别了一朵虞美人。"
+msgstr "You pin a poppy to its chest."
+
+#: server/world/maps/windmill_meadow.py
+msgid "给它一只风车拿着，这下不无聊了。"
+msgstr "You give it a pinwheel to hold. Now it won't be bored."
+
+#: server/world/maps/windmill_meadow.py
+msgid "两只小鸟落在它胳膊上，不走了！"
+msgstr "Two little birds land on its arms and won't leave!"
+
+#: server/world/maps/windmill_meadow.py
+msgid "它今天已经够神气了。明早风一吹，又得重新打扮。"
+msgstr "It looks splendid enough for today. The morning wind will undo it all, and you can start again."
+
+#: server/world/maps/windmill_meadow.py
+msgid "插风车"
+msgstr "Plant a pinwheel"
+
+#: server/world/maps/windmill_meadow.py
+msgid "一桶风车"
+msgstr "Bucket of Pinwheels"
+
+#: server/world/maps/windmill_meadow.py
+msgid "第一只，插在路边。"
+msgstr "The first one, right by the road."
+
+#: server/world/maps/windmill_meadow.py
+msgid "第二只，转得比第一只快。"
+msgstr "The second one spins faster than the first."
+
+#: server/world/maps/windmill_meadow.py
+msgid "第三只！"
+msgstr "Number three!"
+
+#: server/world/maps/windmill_meadow.py
+msgid "第四只，风从这头跑到那头。"
+msgstr "Number four. The wind runs from one end to the other."
+
+#: server/world/maps/windmill_meadow.py
+msgid "第五只，换个颜色。"
+msgstr "Number five, in another colour."
+
+#: server/world/maps/windmill_meadow.py
+msgid "第六只，还差一点点。"
+msgstr "Number six. Nearly there."
+
+#: server/world/maps/windmill_meadow.py
+msgid "第七只！"
+msgstr "Number seven!"
+
+#: server/world/maps/windmill_meadow.py
+msgid "第八只！一整排都转起来了，呼啦啦的。"
+msgstr "Number eight! The whole row starts whirring."
+
+#: server/world/maps/windmill_meadow.py
+msgid "路边插满啦。跑过去试试，它们会一只接一只地转。"
+msgstr "The roadside is full. Try running past: they spin one after the other."
+
+#: server/world/maps/windmill_meadow.py
+msgid "捆麦子"
+msgstr "Tie a sheaf"
+
+#: server/world/maps/windmill_meadow.py
+msgid "麦捆"
+msgstr "Sheaves"
+
+#: server/world/maps/windmill_meadow.py
+msgid "抱一把麦子，绕一圈绳子，拉紧。"
+msgstr "An armful of wheat, once around with the string, and pull it tight."
+
+#: server/world/maps/windmill_meadow.py
+msgid "第二捆，靠着第一捆站住了。"
+msgstr "The second one leans on the first and stays up."
+
+#: server/world/maps/windmill_meadow.py
+msgid "第三捆，扎得圆滚滚的。"
+msgstr "The third one is nice and round."
+
+#: server/world/maps/windmill_meadow.py
+msgid "第四捆，袖子里全是麦芒。"
+msgstr "The fourth one. Your sleeves are full of prickly bits."
+
+#: server/world/maps/windmill_meadow.py
+msgid "第五捆，一个扶着，一个绑。"
+msgstr "The fifth one: one of you holds, the other ties."
+
+#: server/world/maps/windmill_meadow.py
+msgid "第六捆！顶上系一条红带子，收工！"
+msgstr "Number six! A red ribbon on top, and the work is done!"
+
+#: server/world/maps/windmill_meadow.py
+msgid "这一堆够磨一整袋面粉了。"
+msgstr "This is enough for a whole sack of flour."

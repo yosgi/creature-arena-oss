@@ -108,7 +108,7 @@ export const GROUND = {
       const press = (m, n) => Math.min(...SHAPE.map(([s, t, p, o]) => Math.hypot((u + m - s) / p, (v + n - t) / o))) < 1
       const lay = hash3(a >> 2, b >> 1, 22), here = press(0, 0)
       let c = lay < .3 ? '#d4ab52' : lay < .75 ? '#e2bd64' : '#f0d182'
-      if (e < 1.02) { if (here) c = !press(0, -4) ? '#77552a' : !press(0, 4) ? '#c99c50' : lay < .3 ? '#96703a' : '#a47c41'; else if (press(0, -4)) c = '#fbe8a8' }
+      if (e < 1.02) { if (here) { const turn = Math.sin(Math.atan2(v - 8, u) * 3 + Math.hypot(u, v) * .11); c = !press(0, -4) ? '#7d5524' : !press(0, 4) ? '#dcae5a' : turn + lay > 1.1 ? '#c6984a' : turn + lay < -.1 ? '#a5762f' : '#b68739' }; else if (press(0, -4)) c = '#fbe8a8' }
       else if (way > 19) c = lay < .5 ? '#c39a48' : '#d4ab52'
       else if ((l + (d * d) / 40) % 30 < 4) c = '#b48a40'  // every turn left a dent
       r(x + i, y + j, 2, 2, c)
@@ -141,12 +141,15 @@ export const GROUND = {
     const LEAVES = [['#4f8f52', '#8cc678', '#d3ecae'], ['#5b8f3f', '#8dbb4c', '#c8506f'], ['#4c9a48', '#7cc65e', '#f0914a']]
     r(x, y, 24, 24, '#8d6841')
     for (let k = 0; k < 2; k++) {
-      const top = y + 2 + k * 12, kind = LEAVES[((q.y * 2 + k) * 2 + (q.x0 > 20 ? 1 : 0)) % 3]
+      const top = y + 3 + k * 12, kind = LEAVES[((q.y * 2 + k) * 2 + (q.x0 > 20 ? 1 : 0)) % 3]
       r(x, top, 24, 8, '#a67c50'); r(x, top, 24, 1, '#c79c69'); r(x, top + 8, 24, 2, '#74522f')
       for (let i = 0; i < 2; i++) {
-        const a = x + 2 + i * 12 + Math.round(q.n(k * 2 + i) * 2), b = top - 3 + Math.round(q.n(k * 2 + i + 9))
-        if (q.n(k * 2 + i + 20) < .1) { r(a + 3, b + 6, 3, 2, '#74522f'); continue }  // already picked
-        r(a, b + 3, 9, 5, kind[0]); r(a + 1, b + 1, 7, 6, kind[1]); r(a + 2, b, 2, 2, kind[1]); r(a + 6, b, 2, 2, kind[1]); r(a + 3, b + 3, 3, 3, kind[2]); r(a + 1, b + 9, 8, 1, '#5b3f2699')
+        const a = x + 1 + i * 12 + Math.round(q.n(k * 2 + i) * 2), b = top - 4 + Math.round(q.n(k * 2 + i + 9))
+        if (q.n(k * 2 + i + 20) < .1) { r(a + 3, b + 7, 4, 2, '#74522f'); continue }  // already picked
+        const [deep, mid, heart] = kind
+        r(a + 1, b + 9, 9, 1, '#5b3f2699'); r(a + 1, b + 2, 9, 6, deep); r(a + 2, b + 1, 7, 8, deep); r(a, b + 4, 11, 2, deep)
+        r(a + 2, b + 2, 3, 3, mid); r(a + 6, b + 2, 3, 3, mid); r(a + 1, b + 5, 3, 2, mid); r(a + 7, b + 5, 3, 2, mid); r(a + 4, b + 6, 3, 2, mid); r(a + 5, b + 1, 1, 7, deep)
+        r(a + 4, b + 4, 3, 2, heart)
       }
     }
   },
