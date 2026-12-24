@@ -2,11 +2,13 @@
 // to do (server/activities/tide_play.py says how far each has got). Everything follows from the
 // time, so two cameras in one frame agree.
 import { HOUSES, homePanes } from './tide_town_houses.js'
+import { crank, feed, haul, reach } from '../gestures.js'
 
 const T = 24, TAU = Math.PI * 2, U = x => x * T + 12, V = y => y * T + 21
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hash = (n, k = 1) => { const s = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
 const seen = ({ view: { x, y, w, h } }, u, v, m = 90) => u > x - m && u < x + w + m && v > y - m && v < y + h + m
 const PLAYER = ['#e8b33c', '#4f9fd0']
+const WINCH = [39 * T + 25, V(35) - 17, 5]   // the axle of its handle, and how far the handle goes round
 
 function smoke({ art, t }, u, v, seed, k = 1) {
   for (let i = 0; i < 4; i++) { const q = (t * .16 + i / 4 + seed * .37) % 1; art.oval(u + Math.sin(q * 4 + seed) * 5 * q + q * 13, v - q * 34, 3 + q * 7 * k, 2.4 + q * 5 * k, `rgba(240,238,232,${.42 * (1 - q)})`) }
@@ -101,7 +103,7 @@ export const live = {
     else if (coat !== 6560) E.sprite('tt_slip', coat, u, v)
     if (q?.ago < 2.4) { const done = [...Array(8)].filter((_, k) => Math.floor(n / 3 ** k) % 3 < 2).length, x = u - 29 + (done - 1) * 7.2; E.art.glow(x + 4, v - 27, 12 * (1 - q.ago / 2.4) + 4, '#ffffff66'); for (let i = 0; i < 3; i++) E.art.rect(x + i * 3, v - 24 + Math.min(20, q.ago * 24 + i * 3), 2, 3, PLAYER[Math.floor(n / 3 ** (done - 1)) % 3] || '#fff') }
   },
-  tt_winch({ art, row, t }, u, v) { const q = row('tide_pot'), a = crank(q, t); art.line(u + 13, v - 17, u + 13 + Math.cos(a) * 8, v - 17 + Math.sin(a) * 8, '#8f97a4', 2) },
+  tt_winch({ art, row, t }) { const [u, v, r] = WINCH, a = turned(row('tide_pot'), t), x = u + Math.cos(a) * r, y = v + Math.sin(a) * r; art.line(u, v, x, y, '#2a2030', 4); art.line(u, v, x, y, '#aeb6c2', 2); art.rect(x - 2, y - 3, 5, 6, '#2a2030'); art.rect(x - 1, y - 2, 3, 4, '#b9854f') },
 }
 
 let coat = 6560
@@ -205,16 +207,24 @@ function glance({ art, c, t, row }, u, v, k) {
   for (const s of [0, 1]) art.rect(s ? u + x + w - 3 : u + x, v + y, 3, h, '#d98a7a')
   c.restore(); art.glow(a, v + y + h / 2, 15, '#ffd98a55')
 }
-// ---- What people hold while they work, see `tools` in index.js ----
-const SKIN = '#f1c9a2'
-const pull = Object.assign((art, c, p, t) => { const b = Math.abs(Math.sin(t * 5)) * 4; art.line(58 * T + 13, V(9) - 30, p.x, p.y - 36 + b, '#d9c49a', 1.5); for (const s of [-3, 3]) { art.rect(p.x + s - 1, p.y - 38 + b, 3, 14, '#2a2030'); art.rect(p.x + s - .5, p.y - 37 + b, 2, 13, SKIN) } }, { lift: (p, t) => Math.abs(Math.cos(t * 5)) * 3 })
-const knocking = (art, c, p, t) => { const k = t * 5 % 1; for (const [a, b] of [[-15, -30], [-18, -24], [15, -30], [18, -24]]) if (k < .5) art.line(p.x + a * .8, p.y + b, p.x + a * (1 + k * .4), p.y + b - 2, '#fff7d8', 1.5) }
+// ---- What people do with their hands while they work, see `tools` in index.js ----
+// The hands of the gesture g, in the world.
+const at = (p, g) => ({ ...g, hands: g.hands.map(h => h && [p.x + h[0], p.y + h[1]]) })
+const pull = (art, c, p, t) => {
+  const b = Math.abs(Math.sin(t * 5)) * 5, x = 58 * T + 13, lift = Math.abs(Math.cos(t * 5)) * 3
+  return { ...at(p, reach(4, x - p.x, -22 + b)), lift, under() { art.line(x, V(9) - 30, x, p.y - 9 + b, '#d9c49a', 1.5) } }
+}
+const knocking = (art, c, p, t) => { const k = t * 5 % 1; return { ...at(p, reach(4, p.n ? -9 : 9, -17 - (k < .5 ? 2 : 0))), over() { for (const [a, b] of [[-15, -30], [-18, -24], [15, -30], [18, -24]]) if (k < .5) art.line(p.x + a * .8, p.y + b, p.x + a * (1 + k * .4), p.y + b - 2, '#fff7d8', 1.5) } } }
 export const tools = {
   tide_bell: pull,
-  tide_paint(art, c, p, t) { const s = Math.sin(t * 9), x = p.x + (p.n ? -11 : 11), y = p.y - 17 + s * 6; art.line(p.x + (p.n ? -5 : 5), p.y - 12, x, y, '#2a2030', 4); art.line(p.x + (p.n ? -5 : 5), p.y - 12, x, y, SKIN, 2.4); art.rect(x - 1.5, y - 8, 3, 9, '#7d5238'); art.rect(x - 3, y - 13, 7, 6, '#2a2030'); art.rect(x - 2, y - 12, 5, 5, PLAYER[p.n]) },
-  tide_pot(art, c, p, t) { const a = t * 7, x = 39 * T + 25 + Math.cos(a) * 8, y = V(35) - 17 + Math.sin(a) * 8; for (const s of [-2, 2]) { art.line(p.x + (p.n ? s * 2 : -4), p.y - 12 + (p.n ? 0 : s), x, y, '#2a2030', 4); art.line(p.x + (p.n ? s * 2 : -4), p.y - 12 + (p.n ? 0 : s), x, y, SKIN, 2.4) } },
-  tide_skip(art, c, p) { const k = clamp(p.age * 3, 0, 1), a = -2.4 + k * 2.6, s = p.n ? 1 : -1, x = p.x + s * (6 + Math.cos(a) * 8), y = p.y - 13 + Math.sin(a) * 9; art.line(p.x + s * 6, p.y - 13, x, y, '#2a2030', 4); art.line(p.x + s * 6, p.y - 13, x, y, SKIN, 2.4) },
-  tide_float(art, c, p, t) { if (p.age < .5) paper(art, p.x + 11, p.y - 9 + p.age * 8, p.n) },
+  tide_paint(art, c, p, t) {
+    const own = at(p, reach(4, p.n ? -11 : 11, -14 + Math.sin(t * 9) * 5)), [x, y] = own.hands[p.n ? 0 : 1]
+    return { ...own, over() { art.rect(x - 1.5, y - 9, 3, 9, '#7d5238'); art.rect(x - 3, y - 14, 7, 6, '#2a2030'); art.rect(x - 2, y - 13, 5, 5, PLAYER[p.n]) } }
+  },
+  // One turns the handle, the other hauls at the drum behind it.
+  tide_pot: (art, c, p, t) => at(p, p.n ? haul(t * 7) : crank(2, WINCH[0] - p.x, WINCH[1] - p.y, t * 7, WINCH[2])),
+  tide_skip(art, c, p) { const a = -2.4 + clamp(p.age * 3, 0, 1) * 2.6, s = p.n ? 1 : -1; return at(p, reach(0, s * (8 + Math.cos(a) * 5), -13 + Math.sin(a) * 9)) },
+  tide_float(art, c, p) { const k = clamp(p.age * 3, 0, 1); return { ...at(p, feed(6, k)), over() { if (p.age < .5) paper(art, p.x + 6 + 6 * k, p.y - 8 + p.age * 6, p.n) } } },
   ...Object.fromEntries(HOMES.map(id => [id, knocking])),
 }
 // ---- Roads that are not open yet: a fence of odd posts, a lantern, and what lies about ----
@@ -234,7 +244,7 @@ function shut(E) {
 }
 // ---- The crab pot on its rope ----
 // It comes up over the edge to the left of the winch and is set down on the stones beside whoever turns.
-const crank = (q, t) => (q?.ago < 1.4 && q.got === undefined ? t * 7 : (q?.n || 0) * 1.1)
+const turned = (q, t) => (q?.ago < 1.4 && q.got === undefined ? t * 7 : (q?.n || 0) * 1.1)
 function pot({ art, objects, t, row, wild }) {
   const q = row('tide_pot'), n = q?.n || 0, got = q?.got, x = 38 * T + 10, edge = 36 * T - 6, land = got === undefined ? 0 : clamp(Math.min(q.ago * 3, (5 - q.ago) * 3), 0, 1)
   const y = (edge + 36 - n * 6.5 + Math.sin(t * 1.2)) * (1 - land) + (edge - 3) * land - Math.sin(land * Math.PI) * 12

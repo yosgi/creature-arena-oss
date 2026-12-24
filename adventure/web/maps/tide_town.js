@@ -17,7 +17,7 @@ export default {
     family('mareep', [[42, 11], [46, 10], [41, 7]], [.62, .5], { speed: 11 }),
     family('marill', [[56, 34], [59, 35], [57, 36]], [.62, .5, .44], { speed: 14 }),
     crab(4, 36), crab(11, 34), crab(55, 35), flock('pidgey', 38, 34, 4), flock('pidgey', 13, 14, 3),
-    tailFisher(8, 36), starryShore([[4, 36], [12, 35], [55, 37], [59, 36]]),
+    tailFisher(8.15, 37, 10), starryShore([[4, 36], [12, 35], [55, 37], [59, 36]]),
     still('squirtle', 15, 36, { bob: 1, scale: .55 }), still('lapras', 11, 43, { bob: 1.4, scale: 1, nap: false }),
   ],
 }

@@ -139,7 +139,7 @@ class MapPlay:
             if s.get('walls'):  # the partners that follow stay out too, see trailCompanion
                 row['walls'] = s['walls']
             if 'aim' in s:  # comes before the water or the trees around it
-                row['first'] = 1
+                row['first'], row['post'] = 1, list(s['at'])  # where one stands to use it
             # Swings and benches have two seats: standing before either one counts.
             if s.get('seats'):
                 span = [int((12+q[0])//24) for q in s['seats']]

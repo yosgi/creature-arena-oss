@@ -411,13 +411,13 @@ const crab = (x, y, form = 'krabby') => ({ forms: [form], draw(E) {
 } })
 // Stays in place. when: only during day or night; bob: floating in water; act: extra motion to
 // draw.
-const still = (form, x, y, { face = 0, scale = .72, when, bob = 0, nap = true, emote, act, dy = 0 } = {}) => ({ forms: [form], draw(E) {
+const still = (form, x, y, { face = 0, scale = .72, when, bob = 0, nap = true, emote, act, dy = 0, turns = true } = {}) => ({ forms: [form], draw(E) {
   const { t, dark, objects, people, c } = E, u = U(x) + (bob ? Math.sin(t * .5 + x) * bob * 3 : 0), v = V(y) - 4 + dy + Math.sin(t * 1.6 + y) * bob, night = dark > .5
   if (when && (when === 'night') !== night || !inView(E, u, v)) return
   const sleep = night && nap && when !== 'night', d = near(people, u, v)
   objects.push([V(y) - 4, () => {
     if (bob) E.art.oval(u, v + 2, 13 * scale / .72, 4, '#e8fbff66')
-    E.wild(form, u, v, sleep ? face : d < 60 ? FACE(people[0][0] - u, people[0][1] - v) : face, sleep ? 'Sleep' : 'Idle', scale, t + x)
+    E.wild(form, u, v, sleep || !turns ? face : d < 60 ? FACE(people[0][0] - u, people[0][1] - v) : face, sleep ? 'Sleep' : 'Idle', scale, t + x)
     if (sleep && d < 130) drawEmote(c, EMOTES.sleep, u, v, t, 24)
     else if (!sleep && d < 46) drawEmote(c, emote || EMOTES.heart, u, v, t, 30)
     act?.(E, u, v, sleep)
@@ -471,11 +471,12 @@ const perch = (form, x, y, dx, dy, scale) => ({ forms: [form], draw(E) {
   const { t, dark, objects, c } = E, u = U(x) + dx, v = V(y) + dy, ago = E.row('orch_crow')?.ago ?? 99, hop = ago < .9 ? Math.abs(Math.sin(ago * 7)) * 10 : 0
   if (inView(E, u, v)) objects.push([V(y) + .5, () => { E.wild(form, u, v - hop, 7, dark > .5 ? 'Sleep' : 'Idle', scale, t); if (ago < 2.5) drawEmote(c, dark > .5 ? EMOTES.sleep : EMOTES.note, u, v, t, 24) }])
 } })
-// Slowpoke fishing with its tail, which dips now and then.
+// Slowpoke fishing with its tail, which dips now and then: it sits at the very edge (dy) with its back
+// to the water, whoever comes.
 // The tail belongs to its own picture; only the rings around the tip and the bite are added.
-const tailFisher = (x, y) => still('slowpoke', x, y, { face: 4, scale: .8, emote: EMOTES.question, act({ art, t, c }, u, v, sleep) {
+const tailFisher = (x, y, dy = 0) => still('slowpoke', x, y, { face: 4, turns: false, dy, scale: .8, emote: EMOTES.question, act({ art, t, c }, u, v, sleep) {
   const k = t % 13, tug = !sleep && k > 11
-  for (let i = 0; i < 2; i++) { const r = ((t * (tug ? 1.6 : .6) + i / 2) % 1); art.oval(u + 1, v + 9, 4 + r * 9, 1.5 + r * 3, `rgba(235,252,255,${.45 * (1 - r)})`) }
+  for (let i = 0; i < 2; i++) { const r = ((t * (tug ? 1.6 : .6) + i / 2) % 1); art.oval(u + 1, v + 6, 4 + r * 9, 1.5 + r * 3, `rgba(235,252,255,${.45 * (1 - r)})`) }
   if (tug && k < 12.4) drawEmote(c, EMOTES.alert, u, v, t, 32)
 } })
 // Staryu blinking on the shore at night.
@@ -532,10 +533,11 @@ export function seated(art, c, p, who, t, pants = '#3f4a66') {
   if (pose === 'jump' || pose === 'recline') return who(x, y, 0)
   if (pose === 'work') {
     if (p.walk) return who(x, y, face, t * 9)
-    const tool = TOOLS[p.id], back = face === 4   // seen from behind, the arms are beyond the body
-    if (back) tool?.(art, c, p, t)
-    who(x, y - (tool?.lift?.(p, t) || 0), face)
-    return back || tool?.(art, c, p, t)
+    // { hands, low, lift, under, over }: hands in the world, what is drawn before and after her.
+    const own = TOOLS[p.id]?.(art, c, p, t) || {}, v = y - (own.lift || 0)
+    own.under?.()
+    who(x, v, face, null, own.hands?.map(h => h && [h[0] - x, h[1] - v]), own.low)
+    return own.over?.()
   }
   if (pose === 'stomp') return who(x, y - Math.abs(Math.sin(t * 5 + p.n * 1.6)) * 6, 0)
   if (pose === 'lie') { c.save(); c.translate(x + 14, y - 5 + Math.sin(t * 1.4) * 1.2); c.rotate(-Math.PI / 2); who(0, 0, 0); return c.restore() }

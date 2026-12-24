@@ -113,9 +113,11 @@ export function straight(open, x, y, [i,j], whole=false) {
 // aside for the other one or a step back would turn the key over to the friend. null: out of reach.
 export function playReach(open, x, y, face, p) {
   const [from,to]=p.wide||[0,0], i=clamp(Math.floor(x/24),p.x+from,p.x+to), limit=INTERACTION_REACH.outdoor
-  const at=j=>[i*24+12-x,j*24+12-y], thing=at(p.y), stand=at(p.y+1), d=Math.hypot(...thing), near=Math.hypot(...stand)
+  // post: the place to stand, when it is not in front of the thing. Beside it the key belongs to the
+  // thing and not to the water behind.
+  const [u,v]=p.post||[i,p.y+1], at=(a,b)=>[a*24+12-x,b*24+12-y], thing=at(i,p.y), stand=at(u,v), d=Math.hypot(...thing), near=Math.hypot(...stand)
   const front=facingTarget(face,...thing)
-  if(near<limit[0] && straight(open,x,y,[i,p.y+1],true)) return {at:[i,p.y],d:Math.min(d,near),front:front || !!p.first || near<36}
+  if(near<limit[0] && straight(open,x,y,[u,v],true)) return {at:[i,p.y],d:Math.min(d,near),front:front || !!p.first || near<36}
   return d<limit[front?0:1]+standOff(open,i,p.y) ? {at:[i,p.y],d,front} : null
 }
 // Whoever stands in the middle of an easter egg's scene watches: no prompts over the actors until

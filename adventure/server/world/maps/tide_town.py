@@ -190,7 +190,7 @@ PLAY = [
     dict(id='tide_paint', at=(9, 34), do='paint', verb='刷一刷', name='待修的小船',
          stand=((-15, -2, 4), (17, -2, 4))),
     dict(id='tide_pot', at=(40, 35), do='pot', verb='摇绞盘', name='蟹笼',
-         aim=(-1, 0), stand=((0, 0, 2), (-22, -22, 0))),
+         aim=(-1, 0), stand=((0, 0, 2), (-24, -13, 0))),
     dict(id='tide_scale', at=(34, 33), do='weigh', verb='称一称', name='鱼市的大秤',
          stand=((-17, 0, 4), (19, 0, 4))),
     dict(id='tide_skip', at=(56, 38), do='skip', verb='打水漂', name='扁石头',

@@ -7,6 +7,7 @@ import { clock } from './bay.js'
 import { oneScreen, playsHere, running } from './world/ear.js'
 import { folkAct, folkHop, folkLook, isFolk } from './tide_folk.js'
 import { partner } from './maps/tide_town_state.js'
+import { feed, show as holdUp, wave, write } from './gestures.js'
 
 const T = 24, px = v => v * T + 12
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -215,49 +216,52 @@ export function drawTrainer(art, c, i, look, x, y, face, t) {
   if (kind === 'jog') return art.hero(look, x, y, other && s.key !== 'tide_opening' ? face : 6, t * 11, 1), true
   if (kind === 'hop') return art.hero(look, x, y - Math.abs(Math.sin(Math.min(s.age, 1) * Math.PI * 2)) * 7, face, null, 1), true
   if (kind === 'yawn') { art.hero(look, x, y, 0, null, 1); drawEmote(c, EMOTES.sleep, x, y, t, 40); return true }
-  const wear = art.wearColors(look)
-  if (kind === 'wave') {
-    art.hero(look, x, y, face, null, 1)
-    const up = Math.sin(t * 9) * 2
-    c.fillStyle = INK.k; c.fillRect(Math.round(x + 6 + up / 2), y - 23, 5, 8)
-    c.fillStyle = wear.shirt; c.fillRect(Math.round(x + 7 + up / 2), y - 19, 3, 4)
-    c.fillStyle = wear.skin; c.fillRect(Math.round(x + 7 + up / 2), y - 22, 3, 3)
+  const low = art.stowed(look), hold = (g, turn) => art.hero(low, x, y, turn, null, 1, g.hands, g.low)
+  if (kind === 'wave') { const up = wave(face, t); return art.hero(look, x, y, face, null, 1, up.hands), true }
+  if (kind === 'sit') return hold({ hands: null, low: 'sit' }, 0), true
+  if (kind === 'kneel') {
+    // On one knee beside Ampharos; the first loaf is held out to it.
+    const turn = pose.face ?? (s.dragon ? toward(s.dragon[0] - x, s.dragon[1] - y) : 0), age = s.scene?.kind === 'feed' ? s.scene.age : 99
+    const g = feed(turn, age < 90 ? ease((age - 1.2) * 2) : .55 + .12 * Math.sin(t * 1.6 + i))
+    hold(g, turn)
+    if (i && age < 2.5 && g.hands[0]) put(c, 'loaf', x + g.hands[0][0] * 1.25, y + g.hands[0][1])
     return true
   }
-  // Low on the ground: the body down to the belt, and folded legs in front of it.
-  const down = kind === 'tie' || kind === 'kneel' ? 6 : 7, turned = pose.face ?? (kind === 'kneel' && s.dragon ? toward(s.dragon[0] - x, s.dragon[1] - y) : 0)
-  let peek = 0
-  if (pose.busy && i === 1 && s.scene.age > 3.2 && s.scene.age < 4.6) peek = side(1) // B looks over
-  art.oval(x, y, 9, 3, '#14263466')
-  c.save()
-  c.beginPath(); c.rect(x - 40, y - 60, 80, 56); c.clip()
-  art.hero(look, x - peek * 2, y + down, peek ? (peek > 0 ? 2 : 6) : turned, null, 1)
-  c.restore()
-  for (const d of [-1, 1]) {
-    c.fillStyle = INK.k; c.fillRect(x + (d < 0 ? -8 : 1), y - 5, 7, 6)
-    c.fillStyle = wear.pants; c.fillRect(x + (d < 0 ? -7 : 2), y - 4, 5, 3)
-    c.fillStyle = '#5b3b35'; c.fillRect(x + (d < 0 ? -7 : 2), y - 1, 5, 1)
-  }
   if (kind === 'tie') {
-    const pull = Math.sin(t * 8) * 1.5
-    c.strokeStyle = '#fffdf4'; c.lineWidth = 1
-    c.beginPath(); c.moveTo(x + 4, y - 2); c.lineTo(x + 1 - pull, y - 7); c.moveTo(x + 4, y - 2); c.lineTo(x + 8 + pull, y - 7); c.stroke()
-  }
-  if (kind === 'page') {
-    // The other one covers the page as soon as somebody peeks. The page itself stays blank here.
-    const hidden = pose.busy && i === 0 && s.scene.age > 3.5 && s.scene.age < 4.8
-    put(c, 'page', x, y - 3)
-    if (hidden) { c.fillStyle = INK.k; c.fillRect(x - 5, y - 10, 10, 5); c.fillStyle = wear.shirt; c.fillRect(x - 4, y - 9, 8, 3) }
-    else if (pose.busy && !peek) {
-      const a = Math.sin(t * 13 + i * 2) * 2, b = (s.scene.age * 1.1 + i) % 4
-      c.strokeStyle = INK.k; c.lineWidth = 2; c.beginPath(); c.moveTo(x + a, y - 9 + b); c.lineTo(x + a + 4, y - 14 + b); c.stroke()
-      c.strokeStyle = INK.y; c.lineWidth = 1; c.beginPath(); c.moveTo(x + a + 1, y - 10 + b); c.lineTo(x + a + 4, y - 14 + b); c.stroke()
-    }
-    if (hidden) drawEmote(c, EMOTES.alert, x, y, t, 34)
-    if (peek) drawEmote(c, EMOTES.question, x, y, t, 34)
+    // Both hands at the laces of the boot in front.
+    const pull = Math.round(Math.sin(t * 8))
+    hold({ hands: [[-6, -3], [-1, -3]], low: 'crouch' }, 0)
+    c.fillStyle = '#fffdf4'
+    for (const d of [-1, 1]) { c.fillRect(x - 4 + d * 2, y - 3, 1, 2); c.fillRect(x - 4 + d * (4 + pull), y - 5, 1, 2); c.fillRect(x - 4 + d * 3, y - 4, 1, 1) }
+    return true
   }
   // Held up for the other to read: the player only sees the back of the sheet.
-  if (kind === 'show') put(c, 'page', x - side(i) * 8, y - 11 + Math.sin(t * 3 + i))
+  if (kind === 'show') {
+    const to = -side(i), g = holdUp(to, t + i), hand = g.hands[to < 0 ? 0 : 1]
+    hold(g, 0); put(c, 'page', x + hand[0] + to, y + hand[1] + 1)
+    return true
+  }
+  // Writing with the sheet in the lap; it stays blank here. The other one covers it as soon as
+  // somebody peeks.
+  const age = pose.busy ? s.scene.age : 0, peek = i === 1 && age > 3.2 && age < 4.6 ? side(1) : 0, hidden = i === 0 && age > 3.5 && age < 4.8
+  if (peek) {
+    art.hero(low, x - peek * 2, y, peek > 0 ? 2 : 6, null, 1, [[-peek * 6, -5], null], 'sit')
+    put(c, 'page', x + peek * 3, y - 1)
+    drawEmote(c, EMOTES.question, x, y, t, 34)
+    return true
+  }
+  const g = hidden ? { hands: [[2, -6], [-3, -5]], low: 'write' } : write(0, t + i * 2, !!pose.busy)
+  hold(g, 0)
+  if (hidden) {
+    c.save(); c.beginPath(); c.rect(x - 9, y - 3, 18, 5); c.clip(); put(c, 'page', x, y + 1); c.restore()
+    drawEmote(c, EMOTES.alert, x, y, t, 34)
+    return true
+  }
+  put(c, 'page', x + 2, y)
+  const [a, b] = g.hands[0], skin = art.wearColors(look).skin
+  c.fillStyle = INK.k; c.fillRect(x + a, y + b - 5, 3, 6)
+  c.fillStyle = INK.y; c.fillRect(x + a + 1, y + b - 4, 1, 5)
+  c.fillStyle = skin; c.fillRect(x + a, y + b, 2, 2)
   return true
 }
 

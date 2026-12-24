@@ -111,7 +111,7 @@ export const PROPS = {
   }],
   tt_bollard: [26, 24, 12, 18, p => { p.fill(-6, -4, 12, 4, IRON, 2); p.post(-4, -11, 8, 8, IRON, .05); p.ball(0, -12, 6, 3, IRON); range(3, k => p.line(-5, -7 + k * 2, 5, -6 + k * 2, TAN, 4 - k)); p.line(4, -3, 11, 4, TAN, 3, 2); p.edge().shadow(2, 0, 8, 3) }],
   tt_pots: [48, 44, 16, 38, p => { const pot = (x, y) => { p.ball(x, y - 6, 10, 9, '#8a6a48', { flat: 1, lo: 1 }); for (let j = 0; j < 14; j++) for (let i = -9; i <= 9; i++) if (Math.hypot(i / 10, (13 - j - 6) / 9) < 1 && ((i + j) % 4 === 0 || (i - j + 40) % 4 === 0)) p.set(x + i, y - 13 + j, K(NET)[4]); p.fill(x - 10, y - 2, 21, 2, WOOD, 3) }; pot(0, 0); pot(19, 0); pot(10, -13); float(p, -7, -3, 3, RED); p.edge().shadow(9, 0, 22, 4) }],
-  tt_winch: [44, 50, 18, 42, p => { for (const x of [-11, 9]) { p.line(x, 0, x + 1, -20, DARK, 3, 3) } p.ball(0, -17, 9, 7, TAN); range(4, k => p.line(-6 + k * 3, -23, -7 + k * 3, -11, TAN, 1)); p.line(12, -17, 19, -24, IRON, 4, 2); p.fill(18, -29, 3, 7, WOOD, 4); p.edge().shadow(1, 0, 15, 4) }],
+  tt_winch: [44, 50, 18, 42, p => { for (const x of [-11, 9]) { p.line(x, 0, x + 1, -20, DARK, 3, 3) } p.ball(0, -17, 9, 7, TAN); range(4, k => p.line(-6 + k * 3, -23, -7 + k * 3, -11, TAN, 1)); p.fill(8, -18, 5, 3, IRON, 3); p.edge().shadow(1, 0, 15, 4) }],
   tt_slip: [86, 58, 42, 48, (p, v) => { // the boat being repaired, on its trestles; v: which boards are painted
     for (const x of [-24, 10]) { p.line(x, 0, x + 6, -16, DARK, 3, 3); p.line(x + 14, 0, x + 8, -16, DARK, 2, 3); p.fill(x - 1, -17, 17, 3, WOOD, 4) }
     painted(p, v, -30, -17); p.post(30, -8, 8, 8, IRON); p.fill(31, -10, 6, 2, PAINT[0], 4); p.post(-39, -7, 7, 7, IRON); p.fill(-38, -9, 5, 2, PAINT[1], 4); p.line(33, -10, 37, -17, WOOD, 4, 2)

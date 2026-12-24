@@ -5,16 +5,19 @@ import json
 import shutil
 import subprocess
 import unittest
+from math import dist
 from pathlib import Path
+from unittest.mock import patch
 
 from activities import map_play, tide_play
-from activities.life import HOUR
+from activities.life import HOUR, PATIENCE, PEOPLE, STROLLS, give_way
 from activities.map_play import SPOTS as PLAY
+from field.spacing import rest_spot, stroll_route
 from test_map_detail import Playing as Base
 from world import map_detail, seas
 from world.maps import tide_town as town
 from world.places import SPOTS
-from world.regions import GATES, MAPS, PASSABLE, TOWN, center, clear, route
+from world.regions import GATES, MAPS, PASSABLE, TOWN, cell, center, clear, route
 
 ROWS = MAPS[TOWN]['rows']
 
@@ -62,6 +65,94 @@ class Ground(unittest.TestCase):
         door = next(g for g in GATES[TOWN] if g['name'] == '旧灯塔')
         way = route(center(SPOTS['lamplight']['x']-1, SPOTS['lamplight']['y']), center(door['x'], door['y']), TOWN, travel=True)
         self.assertLessEqual(len(way), 9)
+
+
+class Aside(unittest.TestCase):
+    """Residents go round Ampharos and the two trainers."""
+    solo, setUp, hour = False, Base.setUp, Base.hour
+
+    def walk(self, person, seconds=60):
+        """How near somebody comes to the two while they walk."""
+        f, near = self.f, 999
+        for _ in range(int(seconds/.075)):
+            f.now += .075
+            f.life.tick(f, .075)
+            if person.moving:
+                near = min(near, *(dist(person.pos, p['pos']) for p in f.players))
+        return near
+
+    def test_nobody_walks_through_the_two_or_between_them(self):
+        f = self.f
+        self.hour(10)
+        walked = 0
+        for person in f.life.residents[:len(PEOPLE)]:
+            if person.z != TOWN:
+                continue
+            for goal in (STROLLS[person.n], PEOPLE[person.n][3][1:]):
+                person.walk(*goal)
+                way = [person.pos, *person.waypoints[::-1]]
+                if len(way) < 2 or dist(way[0], way[-1]) < 6*24:
+                    person.pos, person.waypoints = center(*rest_spot(TOWN, *goal)), []
+                    continue
+                x, y = cell([(way[0][k]+way[1][k])/2 for k in (0, 1)] if len(way) == 2 else way[len(way)//2])
+                pair = next((q for q in (((x, y), (x+1, y)), ((x, y), (x, y+1))) if all(clear(center(*c), TOWN) for c in q)), None)
+                if not pair:
+                    continue
+                for p, c in zip(f.players, pair):
+                    p.update(region=TOWN, pos=center(*c), moving=False)
+                near = self.walk(person)
+                walked += near < 999
+                self.assertGreater(near, 14, (person.shown[0], goal, pair))
+        self.assertGreater(walked, 2)
+
+    def test_one_who_cannot_pass_waits_a_little_and_goes_on(self):
+        f = self.f
+        person = f.life.residents[4]
+        person.z, person.pos, person.waypoints = TOWN, center(28, 29), [center(32, 29)]
+        with patch('activities.life.route', return_value=[]):
+            for p, c in zip(f.players, ((30, 29), (30, 30))):
+                p.update(region=TOWN, pos=center(*c), moving=False)
+            self.assertTrue(give_way(f, person))
+            f.now += PATIENCE+.1
+            self.assertFalse(give_way(f, person))
+        f.players[0]['moving'] = f.players[1]['moving'] = True
+        person.waits = None
+        self.assertFalse(give_way(f, person))  # who walks on is no obstacle
+
+    def test_the_way_of_uncle_qiao_does_not_lead_through_ampharos(self):
+        s = SPOTS['lamplight']
+        for a, b in (((19, 37), (28, 29)), ((28, 29), (19, 37)), ((25, 37), (19, 37))):
+            path = [center(*a), *stroll_route(center(*a), *b, TOWN)[::-1]]
+            for p, q in zip(path, path[1:]):
+                n = max(1, int(dist(p, q)/4))
+                for k in range(n+1):
+                    at = [p[i]+(q[i]-p[i])*k/n for i in (0, 1)]
+                    self.assertGreater(dist(at, center(s['x'], s['y'])), 23, (a, b, at))
+
+    def test_the_crab_pot_has_the_key_from_every_side_of_the_winch(self):
+        self.f.players[0]['region'] = TOWN
+        row = next(r for r in self.f.play_view(0)['play'] if r['id'] == 'tide_pot')
+        self.assertEqual([], node_pot(row, MAPS[TOWN]['rows']))
+
+
+def node_pot(row, rows):
+    """Cells beside the winch and directions in which its key would go to the water instead."""
+    code = """
+const src=%s, rows=%s, p=%s, NL=String.fromCharCode(10)
+const cut=name=>{ const i=src.indexOf('export function '+name), j=src.indexOf(NL+'}',i); return src.slice(i+7,j+2) }
+const limits=src.match(/export (const INTERACTION_REACH=.*)/)[1], clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+const reach=new Function('clamp',[limits,...['standOff','facingTarget','straight','playReach'].map(cut),'return playReach'].join(NL))(clamp)
+const open=(i,j)=>'.=+,'.includes(rows[j]?.[i]??'T'), bad=[]
+let seen=0
+for(const [i,j] of [[40,35],[41,35],[40,34],[41,34],[39,34]])for(const face of [0,2,4,6]) if(open(i,j)) {
+  seen++
+  if(!reach(open,i*24+12,j*24+12,face,p)?.front) bad.push([i,j,face])
+}
+console.log(JSON.stringify(seen>11 ? bad : 'nothing to stand on'))""" % (json.dumps((Path(__file__).parents[1]/'web'/'field'/'nearby.js').read_text()), json.dumps(rows), json.dumps(row))
+    done = subprocess.run([shutil.which('node'), '-e', code], capture_output=True, text=True, timeout=30)
+    if done.returncode:
+        raise AssertionError(done.stderr[-1500:])
+    return json.loads(done.stdout)
 
 
 class Together(Base):
