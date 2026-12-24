@@ -135,7 +135,7 @@ class View(unittest.TestCase):
           B.bubble(g,150,40,%s,0,view,12.5,1,'#fff',75)
           console.log(JSON.stringify([top,!!below,usual,boxes.every(([a])=>a>75)]))''' % json.dumps(text), 'B=world/bond.js')
         self.assertGreater(got[0], 75)
-        self.assertEqual([True, [50, 64, False], True], got[1:])
+        self.assertEqual([True, [50, 64], True], got[1:])
 
     def test_an_invitation_of_the_friend_keeps_the_small_key(self):
         got = node('''
@@ -157,6 +157,13 @@ class Sheets(unittest.TestCase):
             bad = dataclasses.replace(SAMPLE.takes['big'], steps=(eggs.pose(who, 'sleep'),))
             with self.assertRaises(ValueError):
                 eggs.check(dataclasses.replace(SAMPLE, takes={**SAMPLE.takes, 'big': bad}))
+
+
+class Release(unittest.TestCase):
+    def test_a_release_runs_the_tests_of_the_eggs(self):
+        script = (WEB.parents[1] / 'tools/cloudflare/build.sh').read_text(encoding='utf-8')
+        for path in Path(__file__).parent.glob('test_egg*.py'):
+            self.assertRegex(script, r'\b%s\b' % path.stem)
 
 
 if __name__ == '__main__':

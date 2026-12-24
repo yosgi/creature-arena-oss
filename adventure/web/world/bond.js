@@ -46,11 +46,11 @@ function age(key, t) {
 }
 // side: -1 the box lies to the left of the tail, 1 to the right, 0 in the middle, so that the
 // bubbles of two trainers beside each other never overlap. feet: where the speaker stands; when
-// there is no room above their head, the bubble goes below them and the last value is true.
+// there is no room above their head, the bubble goes below them and a third value is true.
 export function placeBubble(x, y, w, h, side, view, feet) {
   const lean = side < 0 ? w - 13 : side > 0 ? 13 : w / 2, left = clamp(x - lean, view.x + 4, Math.max(view.x + 4, view.x + view.w - w - 4))
   const below = feet !== undefined && y - h - 6 < view.y + 4 && feet + h + 14 < view.y + view.h
-  return [left, below ? feet + 10 : Math.max(view.y + 4, y - h - 6), below]
+  return below ? [left, feet + 10, true] : [left, Math.max(view.y + 4, y - h - 6)]
 }
 export function bubble(c, x, y, text, side, view, size, since, tint, feet) {
   const { rows, w: wide } = rowsOf(c, text, size, size * (WIDE.test(text) ? 11.5 : 16))
