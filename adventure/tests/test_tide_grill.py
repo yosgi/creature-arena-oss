@@ -83,6 +83,17 @@ class Grill(EggCase):
         self.assertEqual((x+.5, y), tuple(self.spot()['mark']), 'the outline lies on the grill')
         self.assertTrue(clear(center(x-1, y), TOWN))
 
+    def test_charizard_turns_the_skewers_sideways(self):
+        """From behind its wings hide the claws."""
+        for steps in (EGGS[0].takes['big'].steps, EGGS[0].takes['big'].short):
+            faces, turned = '', 0
+            for step in eggs.flat(steps):
+                faces = step[2] if step[:2] == ('face', 'partner') else faces
+                if step[0] == 'prop' and step[2] in ('first', 'second', 'done'):
+                    self.assertEqual('east', faces)
+                    turned += 1
+            self.assertEqual(3, turned)
+
     def test_repeats_are_short(self):
         for take in EGGS[0].takes.values():
             self.assertLess(len(list(eggs.flat(take.short))), len(list(eggs.flat(take.steps))))

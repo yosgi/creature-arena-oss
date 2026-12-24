@@ -101,7 +101,9 @@ export function begin(trip, talks, players, t) {
   if (key === 'lamplight') key = tide?.heard ? spot && !spot.done ? 'back' : key : tide && !tide.met ? 'meet' : key
   const line = talk?.line ?? -1
   if (now.key !== key || now.line !== line) Object.assign(now, { key, line, since: t })
-  partner.at = trip?.eggs?.scene?.cast.partner?.at || null
+  const cook = trip?.eggs?.scene?.cast.partner
+  partner.at = cook?.at || null
+  partner.big = cook?.form === 'charizard'
   if (!tide && !key) return show = null
   const at = tide?.scene || tide?.moment ? clock(tide, t) : 0
   const scene = tide?.scene && { ...tide.scene, age: Math.max(0, at - tide.scene.at) }

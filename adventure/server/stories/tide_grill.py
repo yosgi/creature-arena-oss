@@ -21,6 +21,8 @@ def turn(state):
 
 
 UP = (go('partner', 31, 35), face('partner', 'north'))
+# From behind the wings of Charizard hide what its claws do, so it turns the skewers standing sideways.
+SIDEWAYS = (go('partner', 31, 35), face('partner', 'east'))
 
 SMALL = Take(
     steps=(
@@ -61,10 +63,10 @@ BIG = Take(
         prop('grill', 'ash'), line('', '炭没了，串没了，摊主的眉毛也没了。'),
         line('cook', '外焦。里也焦。'), mark(),
         line('A', '它小时候烤得挺好的！'), pose('partner', 'sit', 1.4),
-        prop('grill', 'raw'), turn('first'), turn('second'), turn('done'),
+        face('partner', 'east'), prop('grill', 'raw'), turn('first'), turn('second'), turn('done'),
         line('', '它伸出爪子尖，学小时候那样，一串一串地翻。'),
         line('cook', '……这串能吃。'), emote('partner', 'heart'), prop('grill', 'lit')),
-    short=(*UP, prop('grill', 'raw'), turn('first'), turn('second'), turn('done'),
+    short=(*SIDEWAYS, prop('grill', 'raw'), turn('first'), turn('second'), turn('done'),
            line('cook', '外焦，里嫩。火候回来了。'), emote('partner', 'heart'), prop('grill', 'lit')),
     note='轻轻哈了一口气，全没了。后来它伸出爪子尖，又一串一串地翻。',
     stays={'grill': 'lit'}, gift=(('skewer', 1),),

@@ -58,6 +58,20 @@ function breath(art, u, v, t, age, long, big) {
   }
 }
 
+// The big one stands sideways, so that its claws are seen: they pick up one skewer after the other.
+const TURNS = ['first', 'second', 'done']
+function claw(c, [x, y], [u, v]) {
+  const n = Math.max(Math.abs(u - x), Math.abs(v - y), 1)
+  for (const [color, r] of [['#2a1d1c', 4], ['#d8481c', 3], ['#f08038', 2]]) {
+    c.fillStyle = color
+    for (let k = 0; k <= n; k++) c.fillRect(Math.round(x + (u - x) * k / n - r / 2), Math.round(y + (v - y) * k / n + Math.sin(k / n * Math.PI) * 3 - r / 2), r, r)
+  }
+  const box = (color, a, b, w, h) => { c.fillStyle = color; c.fillRect(Math.round(u) + a, Math.round(v) + b, w, h) }
+  for (const d of [-3, 0, 3]) box('#2a1d1c', d - 1, -5, 3, 4)
+  box('#2a1d1c', -3, -2, 7, 5); box('#2a1d1c', -4, -1, 9, 2); box('#d8481c', -2, -1, 5, 3); box('#f08038', -3, -1, 7, 1); box('#f08038', -2, 0, 5, 1)
+  for (const d of [-3, 0, 3]) box('#fff6e2', d, -4, 1, 3)
+}
+
 // Height of the flames by what stands on the fire.
 const LOW = { raw: 20, first: 19, second: 17, done: 15, lit: 11 }
 function grill({ art, c, t }, x, y, state) {
@@ -76,10 +90,10 @@ function grill({ art, c, t }, x, y, state) {
     const run = state === 'raw' ? age * 1.3 : 1
     flames(c, u, v + 1, t, 17, LOW[state] + (state === 'raw' ? 16 * Math.max(0, 1 - age * .8) : 0), .5 - run / 2, .5 + run / 2)
   }
-  const count = state === 'lit' ? 3 : 8
+  const count = state === 'lit' ? 3 : 8, turning = TURNS.includes(state), far = turning && partner.big
   for (let n = 0; n < count; n++) {
     // Turned one after the other, from left to right.
-    const p = age * 9 - n, flip = ['first', 'second', 'done'].includes(state) && p > 0 && p < 1.6 ? Math.sin(p / 1.6 * Math.PI) * 6 : 0
+    const p = age * (far ? 6 : 9) - n, flip = turning && p > 0 && p < 1.6 ? Math.sin(p / 1.6 * Math.PI) * 6 : 0
     const before = { first: 'raw', second: 'first', done: 'second' }[state]
     skewer(c, u - 15 + n * (count === 3 ? 12 : 4) + (count === 3 ? 3 : 0), v, COLORS[p > .8 || !before ? state : before], burnt ? '#38313a' : '#7fae4e', flip)
   }
@@ -91,6 +105,7 @@ function grill({ art, c, t }, x, y, state) {
     breath(art, u, v, t, age, roar ? .75 : .5, roar)
     return
   }
+  if (far && age * 6 < 8) { const p = age * 6, up = Math.abs(Math.sin(p * Math.PI)) * 5; claw(c, [partner.at[0] + 7, partner.at[1] - 15], [u - 14 + p * 4, v + 8 - up]) }
   if (!cold && !burnt) sparks(c, u, v, t, state === 'lit' ? 2 : 4, 20)
   const smoke = cold ? 0 : burnt ? 7 : 3
   for (let n = 0; n < smoke; n++) {
