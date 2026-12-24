@@ -3,6 +3,8 @@
 // runs once per frame and cameras only draw. Strides follow the distance covered, not time, so
 // hooves do not slide.
 import { rider, faceOf, hearts, ease, passing, scale2x } from './mounts.js'
+import { addLamp } from './world/firelight.js'
+import { joinedPicture } from './world/watcher.js'
 
 const TILE=24, SCALE=2, UP=4, TOP=208
 const FORMS=new Set(['rapidash'])
@@ -319,6 +321,8 @@ function people(s,i,looks) {
   if(q && q.seat===1 && q.form===s.players[i].ride.form && o.region===s.players[i].region) list.push({i:1-i,seat:1,look:looks[1-i]})
   return list
 }
+// At night its fire is a lamp, brighter the faster it runs, and the riders sit in its light.
+const shine=(c,x,y,heat,t)=>addLamp(c,x,y-34,58+heat*30+Math.sin(t*11)*3,'#ffb45c')
 export function drawRide(art,c,ids,s,driver,pos,t,looks) {
   const p=s.players[driver], r=p.ride, S=state[driver]
   if(!r || r.seat || !S) return
@@ -334,6 +338,7 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
       else { flash=Math.max(0,1-(k-.2)/.3); grow=ease(Math.min(1,(k-.2)/.2)); ring(c,x,y,(k-.2)/.3) }
     }else alpha=Math.min(1,S.k/.12)
   }
+  if(alpha) shine(c,x,y,S.heat||0,t+driver)
   // Its back dips when someone jumps on or off.
   for(const q of riders) {
     const Q=state[q.i]
@@ -449,6 +454,7 @@ export function drawMoor(art,c,ids,M,t,target) {
   }else face=target?faceOf(Math.atan2(target[1]-y,target[0]-x)):M.look
   let alpha=1, flash=0, grow=1
   if(M.gone!=null) { const q=(t-M.gone)/.8; if(q>=1) return; flash=Math.min(1,q*2.4); grow=1-ease(Math.max(0,q-.25)/.75); ring(c,x,y,q) }
+  if(M.gone==null) shine(c,x,y,0,t+x)
   if(petted<1.6) { pitch=-Math.sin(petted*7)*.06; heat=.6 }
   else if(!fast) { const q=(t+M.at[0])%7; if(q<.8) { pitch=-Math.sin(q/.8*Math.PI)*.08; heat=.5 } else if(q>4&&q<4.6) k=Math.floor(q*7)%2 }
   const row=rowOf(face), dir=flipped(row)?-1:1, up=row===0||row===4
@@ -495,26 +501,16 @@ export function drawAir(c,z,t) {
   }
   c.restore()
 }
-// At night it is a lamp, brighter the faster it runs.
-export function lights(s,region,pos,moors,t) {
-  const out=[]
-  s.players.forEach((p,i)=>{
-    if(p.region!==region) return
-    const r=p.ride, S=state[i], M=moors[i], flick=Math.sin(t*11+i)*3
-    if(r && !r.seat && isLand(r.form) && S) { const at=r.ph==='ride'?pos[i]:arrive(r,S.k||0); out.push({x:at[0],y:at[1]-34,r:58+(S.heat||0)*30+flick,color:'#ffb45c'}) }
-    else if(M && M.gone==null && isLand(M.form) && !M.way) out.push({x:M.at[0],y:M.at[1]-34,r:58+flick,color:'#ffb45c'})
-  })
-  return out
-}
 // The riding lesson: two flags, the next one waving, arrows at your feet.
 export function lesson(art,c,index,s,region,me,pos,view,t) {
   const L=index.mounts?.lesson
   if(!L || L.z!==region) return []
-  // Each sees their own course; whoever is not riding sees the friend's.
+  // Each sees their own course; whoever is not riding sees the friend's. A shared picture shows both:
+  // the flags wave for the one who is further behind, and either has an arrow.
   const learns=p=>p.region===region && p.ride?.lent>0 && p.ride.lent<4
-  const who=learns(s.players[me]) ? s.players[me] : s.players.find(learns)
-  const step=who?.ride.lent||0
-  if(!step || step>3) return []
+  const all=s.players.filter(learns), riders=joinedPicture() ? all : all.includes(s.players[me]) ? [s.players[me]] : all.slice(0,1)
+  const step=Math.min(...riders.map(p=>p.ride.lent))
+  if(!riders.length) return []
   return L.flags.map(([x,y],n)=>[y,()=>{
     const next=step===n+1, done=step>n+1, wave=t*(next?7:3)+n
     c.save()
@@ -524,14 +520,14 @@ export function lesson(art,c,index,s,region,me,pos,view,t) {
     for(let j=0;j<20;j+=2) { const o=Math.sin(wave-j*.32)*(j*.13), h=15-j*.45; art.rect(x+2+j,y-44+o,2,h,done?'#3f7fd0':'#d8453a'); art.rect(x+2+j,y-44+o+h*.4,2,h*.22,'#fff2d0') }
     if(done) { c.strokeStyle='#fff'; c.lineWidth=2; c.beginPath(); c.moveTo(x-5,y-58); c.lineTo(x-1,y-54); c.lineTo(x+7,y-64); c.stroke() }
     c.restore()
-  }]).concat([[1e6,()=>{
-    const i=s.players.indexOf(who), goal=step<3?L.flags[step-1]:L.home, [x,y]=pos[i], d=Math.hypot(goal[0]-x,goal[1]-y)
+  }]).concat(riders.map(who=>[1e6,()=>{
+    const i=s.players.indexOf(who), lent=who.ride.lent, goal=lent<3?L.flags[lent-1]:L.home, [x,y]=pos[i], d=Math.hypot(goal[0]-x,goal[1]-y)
     if(who.ride.ph!=='ride' || d<70) return
     const a=Math.atan2(goal[1]-y,goal[0]-x), k=46+Math.sin(t*6)*4
     c.save(); c.translate(x+Math.cos(a)*k,y-8+Math.sin(a)*k*.72); c.rotate(Math.atan2(Math.sin(a)*.72,Math.cos(a)))
     c.fillStyle='#3a2418'; c.beginPath(); c.moveTo(13,0); c.lineTo(-7,-10); c.lineTo(-3,0); c.lineTo(-7,10); c.fill()
     c.fillStyle='#ffd65a'; c.beginPath(); c.moveTo(10,0); c.lineTo(-4,-7); c.lineTo(-1,0); c.lineTo(-4,7); c.fill(); c.restore()
-  }]])
+  }]))
 }
 
 // ---- Sound ----

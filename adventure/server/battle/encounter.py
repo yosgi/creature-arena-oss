@@ -130,6 +130,17 @@ class Encounter:
         self.game.meta['mounted'][1] = ai
         self.game.assist[1] = ai
 
+    def alone_again(self):
+        """The joining of the second trainer was taken back (rooms/rewind.py). An engine that has
+        their party already plays it by itself.
+        """
+        game = self.game
+        if len(self.seats) > 1 or game.join_party is None:
+            return
+        game.assist[1] = game.joined or game.lock
+        game.meta['loaded'][1] = game.meta['mounted'][1] = True
+        game.join_party = None
+
     def meta(self, seat):
         meta = self.game.meta.copy()
         if self.host == 1:

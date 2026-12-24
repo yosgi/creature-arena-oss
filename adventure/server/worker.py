@@ -31,7 +31,7 @@ class Socket:
             emit(self.peer, 'close', code)
 
 
-async def serve(reader):
+async def serve(reader, forgiving=False):
     last_count = 0
 
     def report(count):
@@ -43,7 +43,7 @@ async def serve(reader):
     # build: online it comes from .deploy_commit, written by the deployment, and goes to the
     # client when it joins.
     app = dict(rooms={}, creates=Counter(), lan=None, direct=None, report=report,
-               build=server_build(FILES))
+               forgiving=forgiving, build=server_build(FILES))
     seats = {}
     task = asyncio.create_task(loop(app))
     try:
@@ -81,7 +81,7 @@ async def main():
     transport, _ = await asyncio.get_running_loop().connect_read_pipe(
         lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
     try:
-        await serve(reader)
+        await serve(reader, forgiving=True)
     finally:
         transport.close()
 

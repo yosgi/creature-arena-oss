@@ -23,7 +23,7 @@ const icon = id => '<svg aria-hidden="true" viewBox="0 0 24 24" stroke="#17282e"
 // ---- The action button ----
 let stoodAt = 0, was = ''
 // Fills what is free on the action keys: {primary, chip} as decided so far, changed in place. An
-// invitation of the friend may take the small button; the general offer only an empty main button.
+// invitation of the friend may take the small button, except from a throw or the way out of a doorway; the general offer only an empty main button.
 // Returns {label, quiet, offer} or null.
 export function pickMate(r, o, t = now()) {
   const { b, me, moving, busy } = o
@@ -32,7 +32,7 @@ export function pickMate(r, o, t = now()) {
   const offer = b.offer
   if (offer && offer.by !== me) {
     if (!r.primary) r.primary = 'mate'
-    else if (r.chip !== 'throw') r.chip = 'mate'
+    else if (r.chip !== 'throw' && !r.door) r.chip = 'mate'
     else return null
     return { offer: offer.id, kind: offer.kind, label: ANSWER[offer.kind], quiet: false }
   }

@@ -8,6 +8,7 @@ import { kit, since } from './kit.js'
 import { TOWN_HOMES } from './town_homes.js'
 import { BAY_HOMES } from './bay_homes.js'
 import { REMADE } from './remade.js'
+import { nearBy } from '../world/watcher.js'
 
 const ALL={...TOWN_HOMES,...BAY_HOMES,...REMADE}, pieces=new Map(), clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 export const isHome=id=>!!ALL[id]
@@ -57,7 +58,7 @@ export function drawHome(art,g,objects,id,region,s,pos,t,ids,view) {
     people:pos.filter((p,i)=>p&&s.players[i].region===region)})
   const says=new Map(h.says)
   for(const q of trip?.spots||[]) if(q.home && q.outfit) {
-    const x=q.x*24+12, y=q.y*24+12, near=pos.find((p,i)=>p&&s.players[i].region===region&&Math.hypot(p[0]-x,p[1]-y)<60)
+    const x=q.x*24+12, y=q.y*24+12, near=nearBy(pos.filter((p,i)=>p&&s.players[i].region===region),x,y,60)
     const face=near ? (8+Math.round(Math.atan2(x-near[0],near[1]-y)*4/Math.PI))%8 : 0, hop=says.has(q.id)?Math.abs(Math.sin(now*7))*1.6:0
     objects.push([y,()=>art.hero(art.dressed(q.trainer,q.outfit),x,y-hop,face,null,.95)])
   }

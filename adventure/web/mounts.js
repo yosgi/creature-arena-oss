@@ -672,7 +672,6 @@ export function addObjects(art,c,objects,ids,index,z,rows,s,me,pos,looks,view,t,
     objects.push([y,()=>drawFind(art,c,look,x,y,rows[j][i]==='~',t)])
   }
 }
-export const lights=(s,z,pos,t)=>steeds.lights(s,z,pos,moors,t)
 export function drawDrops(c,z,t) {
   steeds.drawAir(c,z,t)
   c.save()
@@ -830,7 +829,8 @@ export function pickRide(r,list,kind,occupied=false,now=performance.now()) {
   if(occupied || !list.some(land)) landAt=now
   if(!r.primary && now-landAt<450) list=list.filter(o=>!land(o))
   const out=[], left=list.map(o=>({...o,icon:o.steed&&STEED_ICONS[o.what]||ICONS[o.what]}))
-  if(!left.length) return out
+  // In a doorway the small key is the way out (actions.decide). The door lets a rider off as well.
+  if(!left.length || r.door) return out
   if((!r.primary || r.primary==='interact' && kind==='fish' && left[0].what!=='pet' && !land(left[0]))) {
     const had=r.primary
     r.primary='ride'

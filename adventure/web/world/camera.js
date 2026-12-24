@@ -11,6 +11,17 @@ export function splitCamera(a, b, w, h) {
   if (d / 2 <= reach) return { cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2, ux, uy, apart: d / 2 - reach }
   return { cx: a[0] + ux * reach, cy: a[1] + uy * reach, ux, uy, apart: d / 2 - reach }
 }
+// In a hall the picture stays whole for as long as both trainers fit in it, so that no seam runs through
+// whoever stands between them: their points move towards each other until one view holds both. From
+// WHOLE of a view on they part, at APART they are where they are.
+const WHOLE = .74, APART = .92
+export function gather([a, b], w, h) {
+  const q = Math.max(Math.abs(b[0] - a[0]) / w, Math.abs(b[1] - a[1]) / h)
+  if (q <= .5 || q >= APART) return [a, b]
+  const want = q <= WHOLE ? .499 : .5 + (q - WHOLE) / (APART - WHOLE) * (APART - .5), k = (1 - want / q) / 2
+  const to = (p, o) => [p[0] + (o[0] - p[0]) * k, p[1] + (o[1] - p[1]) * k]
+  return [to(a, b), to(b, a)]
+}
 // The half of a screen rectangle where (p - centre)·u >= 0.
 export function halfPlane(w, h, ux, uy) {
   const corners = [[0, 0], [w, 0], [w, h], [0, h]], out = []
@@ -33,6 +44,14 @@ export function halves(P, w, h, inside) {
   const same = Math.abs(at[0][0] - at[1][0]) < .01 && Math.abs(at[0][1] - at[1][1]) < .01
   return cams.map((k, i) => ({ at: at[i], half: same ? null : halfPlane(w, h, -k.ux, -k.uy) }))
 }
+// In two halves, whoever stands before the stage of a hall (y above NEAR) also sees who is on it: their
+// camera goes up to `top`, by LIFT at most and little by little as the two pictures part.
+const NEAR = 236, LIFT = 64
+export function lookUp(parts, P, top) {
+  const [a, b] = parts.map(q => q.at), k = clamp01(Math.hypot(a[0] - b[0], a[1] - b[1]) / 60)
+  return parts.map(({ at: [x, y], half }, i) => ({ half, at: [x, y - clamp01((NEAR - P[i][1]) / 40) * k * Math.min(LIFT, Math.max(0, y - top))] }))
+}
+const clamp01 = v => Math.max(0, Math.min(1, v))
 // With several cameras, clips to this one's part: a polygon in world pixels from the camera's upper
 // left corner.
 export function clipTo(c,poly) {
@@ -40,4 +59,30 @@ export function clipTo(c,poly) {
   poly.forEach(([u,v],i)=>i?c.lineTo(u,v):c.moveTo(u,v))
   c.closePath()
   c.clip()
+}
+// How visible the line between the halves is: it comes and goes as the two cameras part and meet.
+const PARTED = 40 // world pixels between them for the full line
+export function seamShown(parts) {
+  if (!parts?.[0].half) return 0
+  const [a, b] = parts, k = Math.min(1, Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) / PARTED)
+  return k * k * (3 - 2 * k)
+}
+// The line itself through the middle, across the direction (ux, uy) from one player to the other: a
+// thin golden thread, like the frames of the cards, between two dark edges.
+const THREAD = [[6, '#10262c', .22], [3, '#173238', .8], [1, '#ffe5a5', .62]]
+export function drawSeam(c, w, h, ux, uy, shown) {
+  if (!shown) return
+  const far = Math.hypot(w, h) / 2 + 4
+  c.save()
+  c.lineCap = 'butt'
+  for (const [wide, color, alpha] of THREAD) {
+    c.globalAlpha = alpha * shown
+    c.strokeStyle = color
+    c.lineWidth = wide
+    c.beginPath()
+    c.moveTo(w / 2 - uy * far, h / 2 + ux * far)
+    c.lineTo(w / 2 + uy * far, h / 2 - ux * far)
+    c.stroke()
+  }
+  c.restore()
 }

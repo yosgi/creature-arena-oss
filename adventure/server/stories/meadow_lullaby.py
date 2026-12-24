@@ -7,13 +7,13 @@ partner can sing again; then only the faces are drawn on.
 Only a friend who stands near by with free hands falls asleep. Whoever is on another map, far away,
 in a battle, riding or reading goes on undisturbed and gets no moustache.
 """
-from math import atan2, cos, dist, sin
+from math import atan2, cos, dist, inf, sin
 
 from i18n import say
 from stories import eggs
-from stories.egg_hints import WATCH
 from stories.eggs import Cast, Egg, Picture, Take
 from stories.meadow_data import MEADOW, MIDDLE, NAPS
+from stories.scenes import watches
 from world.regions import center, route
 
 SONG = 3.2  # seconds of singing before the first one falls asleep
@@ -118,14 +118,19 @@ class MeadowLullaby:
         they are by now: the singer beside the napping Snorlax, Snorlax being woken and leaving the
         lane, the cart. The egg speaks for itself (Egg.hush); a friend elsewhere goes on."""
         p = self.players[i]
-        if p['region'] != MEADOW:
-            return False
+        here = p['region'] == MEADOW and not self.offline[i]
 
-        def near(at):
-            return at is not None and dist(p['pos'], at) < WATCH
-        if self.dozing(i) or self.mead_later and near(center(*NAPS[self.road_way()])):
+        def near(name, start, at):
+            far = dist(p['pos'], at) if here and at is not None else inf
+            return watches(self, 'meadow:'+name, start, i, far)
+        # Asks about every scene, as each remembers who watches it.
+        song = near('song', self.mead_later and self.mead_later[-1][0],
+                    center(*NAPS[self.road_way()]) if self.mead_later else None)
+        waking = near('waking', self.road_move and self.road_move['start'], self.mead_waking())
+        cart = near('cart', self.mead_cart, self.cart_point())
+        if here and (self.dozing(i) or song):
             return SINGING
-        return near(self.mead_waking()) or near(self.cart_point())
+        return waking or cart
 
     def mead_waking(self):
         """Where Snorlax is while it is woken and leaves the lane, or None. The result of a battle, still

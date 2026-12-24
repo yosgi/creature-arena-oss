@@ -387,7 +387,7 @@ export function asideCamera(trip, me, cx, cy, t) {
   if (a.at !== a.next && t - a.since >= COVER) { a.at = a.next; a.since = t; }
   a.k = a.at === a.next ? Math.max(0, 1 - (t - a.since) / .7) : Math.min(1, (t - a.since) / COVER)
   if (!a.at && !a.next && !a.k) { asides.delete(me); return [cx, cy] }
-  return a.at ? [a.at[0] * 24 + 26, a.at[1] * 24 + 34] : [cx, cy]
+  return a.at ? [a.at[0] * 24 + 26, a.at[1] * 24 + 34, true] : [cx, cy] // true: the story leads the camera
 }
 // The separated partner is masked in this state; show them standing there, listening.
 export function asidePartner(art, objects, me, look, t) {

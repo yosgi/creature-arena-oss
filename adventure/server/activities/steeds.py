@@ -119,11 +119,13 @@ class Steeds:
             a = n*math.pi/8
             c, s = math.cos(a), math.sin(a)
             run = 0
-            while run < GLIDE and clear([at[0]+c*(run+12), at[1]+s*(run+12)], z, walls):
+            def spot(run):
+                return [round(at[0]+c*run, 1), round(at[1]+s*run, 1)]
+            while run < GLIDE and clear(spot(run+12), z, walls):
                 run += 12
             score = run*(.6+.4*abs(c))
             if run >= GLIDE_MIN and (best is None or score > best[0]):
-                best = score, [round(at[0]+c*run, 1), round(at[1]+s*run, 1)]
+                best = score, spot(run)
         return best and best[1]
 
     def steed_up(self, i):
@@ -501,8 +503,8 @@ class Steeds:
         dx, dy = math.cos(a)*v*dt, math.sin(a)*v*dt
         if want and v > 95 and self.steed_jump(i, r, a, v, 27):
             return v
-        slip = round_corner(x, y, dx, dy, z, walls) if want else 0
-        u, w = step_player(x, y, dx, dy, z, walls, slip, True)
+        slip = round_corner(x, y, dx, dy, z, walls, 2) if want else 0
+        u, w = step_player(x, y, dx, dy, z, walls, slip, True, 2)
         r['at'] = [round(u, 2), round(w, 2)]
         gone, full = math.hypot(u-x, w-y), math.hypot(dx, dy)
         self.steed_walked(i, r, gone)

@@ -122,7 +122,7 @@ export function playReach(open, x, y, face, p) {
   return d<limit[front?0:1]+standOff(open,i,p.y) ? {at:[i,p.y],d,front} : null
 }
 // Whoever stands in the middle of an easter egg's scene watches: no prompts over the actors until
-// they turn to go home.
+// they turn to go home. Only a doorway still lets them through (promptNear).
 export const watching=(scene,x,y)=>!!scene && !scene.home && Object.values(scene.cast||{}).some(a=>Math.hypot(a.at[0]-x,a.at[1]-y)<100)
 // Automatic target of battle and throw: the previous one is kept while in range and at most
 // KEEP_TARGET pixels further than the nearest, so two creatures close together do not swap. near is
@@ -177,8 +177,18 @@ export function promptNear(x,y) {
   // rocks, shores and benches need dismounting first. No prompts at a gallop, or they would flicker
   // all the way.
   const riding=state.players[seat].ride, mounted=mounts.onLand(state.players[seat])
-  if(state.scene.lines[seat] || watching(state.scene.trip?.eggs?.scene,x,y) || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
-  for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:near,
+  if(state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
+  const gates=()=>map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:g.sign||'',false,near,
+    {verb:g.stairs?g.stairs==='up'?tr('上楼'):tr('下楼'):g.kind==='gate'?tr('前往'):g.kind==='door'?tr('进门'):tr('出门')}))
+  // In a doorway the key always leads through it: whoever else is there, one could not leave otherwise.
+  const enter=()=>{
+    const door=offers.find(o=>o.kind==='door' && o.at[0]===Math.floor(x/tile) && o.at[1]===Math.floor(y/tile))
+    if(door) { interactPick={...door,doorway:true}; interact=door.id }
+    return !!door
+  }
+  // Walking away is allowed in any scene, so whoever watches still gets the door they stand in.
+  if(watching(state.scene.trip?.eggs?.scene,x,y)) { gates(); enter(); return }
+  for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee&&!gyms.enters(state.scene,s.id))offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:near,
     {home:s.home,live:livingSpot(s),difficulty:gradeOf(s),battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
   const post=!indoor && index.signs?.[region]
   // Easter eggs with a button of their own (stories/eggs.py). The server walks up to it.
@@ -192,8 +202,7 @@ export function promptNear(x,y) {
   // Nobody buys from behind the counter.
   const behind=map.room?.keeper && map.inspect && y<map.inspect[1]*tile
   if(indoor && !behind) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
-  map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:g.sign||'',false,near,
-    {verb:g.stairs?g.stairs==='up'?tr('上楼'):tr('下楼'):g.kind==='gate'?tr('前往'):g.kind==='door'?tr('进门'):tr('出门')}))
+  gates()
   for(const i of state.scene.roadworks||[]) offer(map.gates[i].x,map.gates[i].y,i,'sign',tr('前面还在修路'),false,58,{verb:tr('看看')})
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint',tr('亮光'))
@@ -232,11 +241,10 @@ export function promptNear(x,y) {
           kind==='R'?tr('石块'):kind==='~'&&look(region).lava?tr('熔岩'):'',false,INTERACTION_REACH.surface)
       }
   }
-  // In a doorway the key always leads through it: whoever else is there, one could not leave otherwise.
-  const door=offers.find(o=>o.kind==='door' && o.at[0]===Math.floor(x/tile) && o.at[1]===Math.floor(y/tile))
+  if(enter()) return
   // Elsewhere a mount to get on or off also counts as something nearer, and so does a creature (actions.decide).
-  interactPick=door ? {...door,doorway:true} : pickNear(offers,mounts.offers(index,state.scene).some(o=>o.id!=='land')?[]:far,prevKey)
+  interactPick=pickNear(offers,mounts.offers(index,state.scene).some(o=>o.id!=='land')?[]:far,prevKey)
   // The shop's self-service counter is the table in its room (the inspect spot).
-  deskNear=!door && offers.some(o=>o.kind==='inspect')
+  deskNear=offers.some(o=>o.kind==='inspect')
   if(interactPick) interact=interactPick.id
 }

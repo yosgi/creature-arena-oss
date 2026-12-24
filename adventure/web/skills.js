@@ -4,6 +4,7 @@
 import { tr } from './i18n.js'
 import { all } from './maps/index.js'
 import { Pix } from './maps/pix.js'
+import { watcher } from './world/watcher.js'
 const started = new Map()   // event key -> local start time in seconds
 const LENGTH = 1.1
 let ctx = null              // current canvas, set by draw()
@@ -182,7 +183,7 @@ function partner(art, ids, form, u, v, k, face) {
   c.restore()
 }
 
-export function draw(art, c, objects, scene, view, t, ids, me) {
+export function draw(art, c, objects, scene, view, t, ids) {
   ctx = c
   const { x, y, w, h } = view
   for (const o of scene.obstacles || []) {
@@ -205,8 +206,8 @@ export function draw(art, c, objects, scene, view, t, ids, me) {
     const [e, age] = live, k = age / LENGTH
     const [, , kind, form, ox, oy, tx, ty] = e
     const bu = ox * 24 + 12, bv = oy * 24 + 20
-    // It stands on the side near you.
-    const dx = me ? Math.sign(me[0] - bu) || 1 : 1
+    // It stands on the side near you, or near whoever is closer in a shared picture.
+    const dx = Math.sign(watcher(bu, bv)[0] - bu) || 1
     const pu = bu + dx * 8, pv = bv + 15
     const face = dx > 0 ? 6 : 2
     // Obstacles sort by y; partner and effects are on top, never hidden by trees in front.

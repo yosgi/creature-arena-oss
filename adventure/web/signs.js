@@ -146,6 +146,8 @@ export function minimap(canvas,o) {
   g.imageSmoothingEnabled=false
   g.drawImage(terrain,-ox*s+dx,-oy*s+dy,mw*s,mh*s)
   g.fillStyle='#0b1d2330'; g.fillRect(0,0,W,H)
+  // The light of the hour on the land only: marks and dots stay as clear as by day.
+  if(o.light) { g.globalCompositeOperation='multiply'; g.fillStyle=o.light; g.fillRect(0,0,W,H); g.globalCompositeOperation='source-over' }
   // The frame of what is visible now.
   if(view && !indoor){
     g.strokeStyle='#fff7d8cc'; g.lineWidth=1

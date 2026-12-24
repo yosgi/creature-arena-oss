@@ -1,47 +1,23 @@
 // Maps and travel: the minimap, the region map and signposts. Drawing the maps is in signs.js.
 import { tr } from '../i18n.js'
 import {
-  map, art, tile, width, height, index, region, indoor, view, model, couchPos, landOf
+  map, tile, index, region, indoor, view, model, couchPos
 } from '../world.js'
-import { L as LAYER } from '../terrain.js'
+import { coarse } from '../world/coarse.js'
+import { cur } from '../world/regions.js'
 import { minimap, regionMap } from '../signs.js'
 import * as pad from '../pad.js'
+import { mapLight } from '../daylight.js'
 import { $, send, state, seat, title } from './context.js'
 import { gateShown, withinInteraction } from './nearby.js'
 
 // The signpost just touched, until the server confirms that it is unlocked.
 export let waitingSign=null
 export function awaitSign(z) { waitingSign=z }
-// The minimap's terrain, drawn once per region.
-let terrain
-export function forgetTerrain() { terrain=null }
-// Colour of each minimap tile: the middle step of the terrain's ramp.
-function ground(x,y,swatch) {
-  const p = model?.pal
-  if(!p) return landOf(region)
-  switch(map.rows[y]?.[x]) {
-    case '~': return swatch('shallow')
-    case '+': return swatch('wood')
-    case '=': return swatch(p.path)
-    case 'T': return swatch('forest')
-    case 'R': return swatch('cliff')
-    // Buildings are roof red; things placed by map_detail.py (palms, benches, crystals) a darker
-    // green, to tell them apart.
-    case '#': return map.buildings.some(([i,j])=>Math.abs(i-x)<4&&y<=j&&y>j-3) ? '#884837' : swatch('forest')
-    case 'V': return '#2f4a63'
-    default: return model.member[LAYER.SHORE][y*model.W+x] ? swatch('shore') : swatch('ground')
-  }
-}
 export function drawMap(canvas) {
-  if(!terrain) {
-    // A dozen colours for some 3000 tiles; working one out takes longer than drawing it.
-    const known=new Map(), swatch=name=>{ if(!known.has(name)) known.set(name,model.pal.swatch(name)); return known.get(name) }
-    terrain=art.bake(width/tile,height/tile,()=>{
-      map.rows.forEach((row,y)=>{for(let x=0;x<row.length;x++)art.rect(x,y,1,1,ground(x,y,swatch))})
-    })
-  }
-  minimap(canvas,{terrain,rows:map.rows,gates:map.gates.filter((g,i)=>gateShown(i)),tile,region,indoor,players:state.players,seat,
-    pos:couchPos,view,signs:index.signs,unlocked:state.scene.signs,solo:state.solo})
+  minimap(canvas,{terrain:coarse(cur),rows:map.rows,gates:map.gates.filter((g,i)=>gateShown(i)),tile,region,indoor,players:state.players,seat,
+    pos:couchPos,view,signs:index.signs,unlocked:state.scene.signs,solo:state.solo,
+    light:indoor?null:mapLight(state.scene.minutes,model?.look)})
 }
 export function regionMapKey(a) {
   return JSON.stringify([a.revealedRegions,a.revealedLinks,a.signs,a.trip?.visited,region,a.canFly])

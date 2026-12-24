@@ -193,13 +193,19 @@ maps.forEach((map,region)=>{ W.enterRegion(region,{...map,item:'x'})
   map.gates.forEach((g,k)=>{ for(const [u,v] of [[0,0],[-9,-9],[9,8]]) for(const seat of [0,1]) for(let face=0;face<8;face++) {
     const pos=[g.x*24+12+u,g.y*24+12+v], me={face,pos,region}, other={face:0,pos,region}, who=(a,b)=>[7,'甲',3,a,b,0,0,false]
     const base={counter:true,lines:[null,null],signs:[],routes:[],glints:[],trip:null,people:[],keeper:null}
-    for(const more of [{people:[who(g.x,g.y)]},{people:[who(g.x,g.y-1),who(g.x+1,g.y),who(g.x,g.y+1)]},{keeper:['乙',1,'plain',g.x,g.y-.4,'']},{trip:{spots:[{id:'s',x:g.x,y:g.y,name:'丙',kind:'talk',trainer:1}]}}]) {
+    for(const more of [{people:[who(g.x,g.y)]},{people:[who(g.x,g.y-1),who(g.x+1,g.y),who(g.x,g.y+1)]},{keeper:['乙',1,'plain',g.x,g.y-.4,'']},{trip:{spots:[{id:'s',x:g.x,y:g.y,name:'丙',kind:'talk',trainer:1}]}},{people:[who(g.x+1,g.y)],trip:{eggs:{scene:{cast:{x:{at:pos}}}}}}]) {
       C.setState({players:seat?[other,me]:[me,other],scene:{...base,...more}},seat)
       n.promptNear(...pos); n.promptNear(...pos)
       const got=A.decide({interact:A.interactCandidate(n.interactPick),wild:{d:0,reach:true,...WILD[asked%%3]},counter:n.deskNear?'near':false},'throw')
       asked++
       if(n.interact!==k||got.primary!=='interact')bad.push([region,k,seat,face,n.interact,got.primary])
     } } }) })
+// One step aside whoever watches a scene is offered nothing, not even the door.
+W.enterRegion(0,{...maps[0],item:'x'})
+const g=maps[0].gates[0], pos=[g.x*24-12,g.y*24+12], watcher={face:6,pos,region:0}
+C.setState({players:[watcher,watcher],scene:{counter:false,lines:[null,null],signs:[],routes:[],glints:[],people:[],trip:{eggs:{scene:{cast:{x:{at:pos}}}}}}},0)
+n.promptNear(...pos)
+if(n.interact!==null||n.interactPick)bad.push('beside')
 console.log(JSON.stringify([asked>9000,bad.length,bad.slice(0,5)]))
 """ % (json.dumps(WEB.as_uri()+'/'), OUTDOORS)
         done = subprocess.run(['node', '--input-type=module', '-e', code], input=json.dumps(maps),
@@ -209,17 +215,29 @@ console.log(JSON.stringify([asked>9000,bad.length,bad.slice(0,5)]))
 
     def test_a_catch_in_front_of_a_doorway_is_not_lost_to_the_door(self):
         """Knocked down it lies there for a few seconds: the throw keeps the large key, whatever the
-        key said before, and the way out stays on the small one."""
+        key said before, and the way out stays on the small one, also when the friend
+        invites, a partner wants out of its ball or one sits on a mount."""
         code = """
-const A=await import(%s+'actions.js'), out=new Set()
+const url=%s, A=await import(url+'actions.js'), M=await import(url+'mounts.js'), {pickMate}=await import(url+'field/mate.js'), out=new Set()
 for(const prev of [null,'interact','throw','challenge']) for(const d of [0,6,16]) for(const wd of [4,16,40,90]) for(const front of [true,false]) {
   const got=A.decide({interact:A.interactCandidate({kind:'door',id:0,d,front,doorway:true}),wild:{d:wd,front:true,reach:true,down:9,rate:90}},prev)
-  out.add(got.primary+' '+got.chip) }
+  const kept=[got.door===true]
+  for(const offer of [null,{by:1,id:4,kind:'five'}]) for(const ball of [null,['a','pichu',false]]) for(const ride of [[],[['off','','land'],['pet','','rapidash']],[['on','land','rapidash']]]) {
+    const r={...got}, rides=M.pickRide(r,M.offers({forms:{rapidash:['x']}},{trip:{mount:{do:ride}}}),'door',true)
+    const mate=pickMate(r,{b:{near:true,offer},me:0,name:'x',busy:true})
+    A.ballChip(r,{ball})
+    kept.push(!rides.length&&!mate&&r.primary===got.primary&&r.chip===got.chip) }
+  out.add([got.primary,got.chip,kept.every(Boolean)].join(' ')) }
+// Everywhere else they get the small key as before.
+const plain=()=>({primary:'throw',chip:'interact'}), a=plain(), b=plain(), d=plain()
+pickMate(a,{b:{near:true,offer:{by:1,id:4,kind:'five'}},me:0,name:'x'}); A.ballChip(b,{ball:['a','pichu',false]})
+M.pickRide(d,M.offers({forms:{rapidash:['x']}},{trip:{mount:{do:[['off','','land']]}}}),'door',true)
+out.add([a.chip,b.chip,d.chip].join(' '))
 console.log(JSON.stringify([...out]))
 """ % json.dumps(WEB.as_uri()+'/')
         done = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, timeout=60)
         self.assertEqual(0, done.returncode, done.stderr[-1500:])
-        self.assertEqual(['throw interact'], json.loads(done.stdout))
+        self.assertEqual(['throw interact true', 'mate ball rideSide'], json.loads(done.stdout))
 
 
 if __name__ == '__main__':
