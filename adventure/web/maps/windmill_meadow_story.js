@@ -243,7 +243,7 @@ function flock(c, x, y, t, n, near) {
 }
 let objectsOf = []
 function person(art, c, objects, s, t, m, now) {
-  const [x, y] = placeOf(s, t), look = [s.trainer, s.outfit], doing = s.doing
+  const [x, y] = placeOf(s, t), look = art.dressed(s.trainer, s.outfit), doing = s.doing
   objectsOf = objects
   if (doing === 'scare' || doing === 'feed') flock(c, x, y, t, doing === 'feed' ? 6 : 5, doing === 'feed')
   if (doing === 'cut') { objects.push([y - 14, () => { for (let k = 0; k < 2; k++) sheafAt(c, x - 34 - k * 16, y - 4 + k * 5) }]) }
