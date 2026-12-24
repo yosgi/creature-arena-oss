@@ -428,7 +428,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       else rect(i*pixels,j*pixels,pixels,pixels,landOf(region))
     }
   if(!indoor) prefetch(R)
-  const objects=[], hidden=coverings(view,t), front=hidden.front
+  const objects=[], tour=s.scene.trip?.town, hidden=coverings(view,t), front=hidden.front
   for(const {x:u,y:v,face,look:trainer,form} of R.gymAudience){
     if(u<x-28||u>x+w+28||v<y-12||v>y+h+36)continue
     objects.push([v,()=>{
@@ -660,6 +660,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const follower=fresh[i] && !aboard && !mounts.hidesFollower(i,p) && !town.performing(s.scene.trip,i) && companions.get('f'+i)
     if(follower && !(R.gym && gyms.helping(s.scene,i)) && s.scene.trip?.north?.helper?.[0]!==i) { // a follower helping with a door or rope is drawn by north.js
       const [px,py]=follower.pos, part=egg.actorOf(s,i)
+      labels.keepFree(labels.partner(px,py))
       const behind=!part && pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-px)<16 && Math.abs(v-py)<20)
       objects.push([behind ? -1 : py,()=>{
         c.save()

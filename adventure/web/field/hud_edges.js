@@ -13,7 +13,7 @@ function hudLayout() {
   const box=r=>[r.left,r.top,r.right,r.bottom]
   const area=$('ui')?.getBoundingClientRect()
   const avoid=[]
-  for(const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #requestBar, #nav button, #episodeCard .epPaper, #mapTag')){
+  for(const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #requestBar, #nav button, #episodeCard .epPaper, #mapTag, #photoButton')){
     if(el.closest('dialog') || el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility==='hidden') continue
     const r=el.getBoundingClientRect()
     if(r.width && r.height) avoid.push(box(r))
