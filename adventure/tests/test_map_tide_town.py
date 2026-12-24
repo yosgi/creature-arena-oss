@@ -550,7 +550,7 @@ class Together(Base):
         walls = f.walls(0, TOWN)
         for key, gate, behind in (('tide_west_shut', (4, 24), [*town.block(2, 24, 4, 26)]),
                                   ('tide_east_shut', (59, 24), town.block(59, 22, 61, 24)),
-                                  ('tide_north_shut', (32, 5), town.block(30, 3, 34, 5))):
+                                  ('tide_north_shut', (32, 5), town.block(31, 3, 33, 5))):
             front, fence = PLAY[key]['at'], set(walls)-set(behind)
             self.assertLessEqual(set(behind), set(walls))
             seen, todo = {gate}, [gate]  # everywhere one gets from the exit without crossing the fence

@@ -234,7 +234,8 @@ class TideStoryTest(unittest.TestCase):
                     lead = f.actions(0)
                     self.assertEqual('dragon_photo', lead['id'])
                     self.assertEqual(give, '它肯吃东西了' in lead['text'])
-                    self.assertIn('乙', {r['speaker'] for r in lead['dialogue']})
+                    # In another town the friend says nothing here.
+                    self.assertEqual(solo, '乙' in {r['speaker'] for r in lead['dialogue']})
                     self.assertIsNone(f.trip_view(0)['dragonPhoto'])
                     f.want_save = False
                     self.resolve(0, 'shoot')
@@ -717,7 +718,8 @@ class TideStoryTest(unittest.TestCase):
                         self.assertEqual(said, {d['speaker'] for d in f.tide_point(reader, key, ticket)['dialogue']})
                         f.tide_open(reader, key)
                         said = {d['speaker'] for d in f.tide_point(reader, key, f.panel[reader][1])['dialogue']}
-                        self.assertLessEqual({name, other}, said)
+                        kept_lead = key == 'dragon_photo' and state['choice'][0] == 'keep'  # one line, 2P's
+                        self.assertLessEqual({'乙'} if kept_lead else {name, other}, said)
         for both, alone in ((tide.RETURN, tide.RETURN_ALONE), (dragon_photo.LEAD_FED, dragon_photo.LEAD_FED_ALONE),
                             (dragon_photo.LEAD_KEPT, dragon_photo.LEAD_KEPT_ALONE)):
             self.assertEqual(len(both), len(alone), 'web/tide.js turns its head at one of these lines')

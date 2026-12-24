@@ -220,8 +220,8 @@ PLAY = [
                     night='围栏上挂着一盏灯。树锯了一半，留了张纸条：「明天接着锯」。',
                     rain='木牌上写着「大风刮倒了一棵树，锯开了再走」。锯末泡了雨，软乎乎的，像一碗燕麦粥。')),
     # North, until Ampharos is looked after: the note is Uncle Qiao's.
-    dict(id='tide_north_shut', at=(32, 6), do='look', verb='看看', name='拦路的围栏', shut='windmill_meadow',
-         aim=(0, -1), walls=tuple(block(30, 3, 34, 5)),
+    dict(id='tide_north_shut', at=(32, 7), do='look', verb='看看', name='拦路的围栏', shut='windmill_meadow',
+         aim=(0, -1), walls=tuple(block(30, 3, 34, 6)),
          lines=dict(day='木牌上贴着张纸条：「去风车草原的，先到灯塔下来找我一趟。乔叔」。',
                     night='围栏上挂着一盏灯，照着一张纸条：「去风车草原的，先到灯塔下来找我一趟。乔叔」。')),
     # The ferry: before the bay is part of the story it waits here. The same waves took the boards of the boardwalk.

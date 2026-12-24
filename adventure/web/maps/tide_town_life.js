@@ -120,7 +120,7 @@ const FLEET = [318, 948], FERRY = [970, 962]   // the boat painted yesterday lie
 const cellOf = (x, y) => [(x - 12) / T, (y - 21) / T]
 export const moving = [
   ...BOATS.map(([v, x, y]) => ['tt_boat', ...cellOf(x, y), v]), ['tt_boat', ...cellOf(180, 1096), 2], ['tt_ferry', ...cellOf(...FERRY), 0],
-  ['tt_shut', 5, 24, 0], ['tt_shut', 58, 23, 1], ['tt_shut', 20, 13, 2], ['tt_shut', 3, 23, 3], ['tt_shut', 60, 22, 3], ['tt_shut', 32, 5, 4],
+  ['tt_shut', 5, 24, 0], ['tt_shut', 58, 23, 1], ['tt_shut', 20, 13, 2], ['tt_shut', 3, 23, 3], ['tt_shut', 60, 22, 3], ['tt_shut', 32, 6, 4],
 ]
 function ripple(art, u, v, w, t) { for (let i = 0; i < 2; i++) { const k = (t * .35 + i / 2) % 1; art.oval(u, v + 2, w * (.8 + k * .3), 3 + k * 4, `rgba(226,248,250,${.34 * (1 - k)})`) } }
 function boat(E, kind, v, x, y, phase, w) {
@@ -239,7 +239,7 @@ export const tools = {
 }
 // ---- Roads that are not open yet: a fence of odd posts, a lantern, and what lies about ----
 const TRAIL = [492, 330] // the trestles across the forest path
-const NORTH = [780, 142] // and across the road to the meadow
+const NORTH = [780, 166] // and across the road to the meadow
 function shut(E) {
   for (const g of E.shut || []) {
     if (g.x === 19 && g.y === 13 && seen(E, TRAIL[0], TRAIL[1])) {

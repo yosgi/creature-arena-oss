@@ -70,7 +70,8 @@ PRINT_LINES = (
 PRINT_ALONE = (
     PRINT_LINES[0],
     ('*', '哎，我没看镜头。……是它的尾巴太亮了。'),
-    *PRINT_LINES[3:],
+    PRINT_LINES[3],
+    ('*', PRINT_LINES[4][1]),
 )
 OLD_LINES = (
     ('旁白', '小桌上立着一张旧照片，边角都磨白了。一个人站在灯塔下，背对着镜头，怀里抱着一只小小的咩利羊。'),

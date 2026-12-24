@@ -92,7 +92,7 @@ RETURN = (
 RETURN_ALONE = (  # as many lines: it turns its head at the fourth
     ('*', '电龙，我知道你在等谁了。'),
     ('*', '我正好要出远门。路上见到他，我第一个告诉你。'),
-    RETURN[2],
+    ('*', RETURN[2][1]),
     ('旁白', '电龙终于转过头，看向你，轻轻叫了一声。'),
 )
 GIVEN = (('B', '吃了吃了！你看，它在嚼！'), ('A', '慢点吃，没人跟你抢。'))
