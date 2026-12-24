@@ -4,7 +4,7 @@
 // that leads to the current goal.
 import { HOUSES } from '../maps/index.js'
 import { tr } from '../i18n.js'
-import { keepFree } from './labels.js'
+import { FACE, keepFree } from './labels.js'
 
 const T=24, SHARP=4, DARK='#2c2233', CREAM='#fff6dc'
 const RED={back:'#8a4632',light:'#c67a4e',deep:'#5b2b28',ink:CREAM}
@@ -122,6 +122,12 @@ export function boardOf(g,map,nameOf) {
   const way=heading(g,cols,rows), [u,v]=postOf(g,way)
   return {kind:'gate',text:nameOf(g.to),way,x:u,y:v-31,foot:v}
 }
+const sizeOf=big=>big?12:9.5, keyOf=(b,size)=>b.kind+size+b.text+(b.way??'')+(b.look?.back||'')
+// The name over the door of gate i, as a box that no hint may cover (labels.js), or null.
+export function doorSign(map,nameOf,i,big) {
+  const b=layout(map,nameOf)[i], p=b?.kind==='door' && b.text && baked.get(keyOf(b,sizeOf(big)))
+  return p ? [b.x-p.w/2,b.y-p.h/2,b.x+p.w/2,b.y+p.h/2,FACE] : null
+}
 const layouts=new WeakMap()
 function layout(map,nameOf) {
   if(!layouts.has(map)) layouts.set(map,map.gates.map(g=>boardOf(g,map,nameOf)))
@@ -132,10 +138,10 @@ function layout(map,nameOf) {
 // the trainers here. A board sorts behind trainers close to it, so it never covers them or the hint
 // over their heads, and it turns pale while someone walks behind the house.
 export function draw(art,c,objects,{map,nameOf,shown,goal,region,people,view,t,big}) {
-  const size=big?12:9.5, exits=map.gates[0]?.kind==='exit'
+  const size=sizeOf(big), exits=map.gates[0]?.kind==='exit'
   layout(map,nameOf).forEach((b,i)=>{
     if(b.x<view.x-90||b.x>view.x+view.w+90||b.y<view.y-50||b.y>view.y+view.h+60||!shown(i)) return
-    const key=b.kind+size+b.text+(b.way??'')+(b.look?.back||'')
+    const key=keyOf(b,size)
     let picture=b.text&&baked.get(key)
     if(b.text&&!picture) {
       if(!art.mayBake()) return

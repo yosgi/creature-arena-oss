@@ -36,7 +36,10 @@ export function clearest(w, h, corners, rects, spoils = null) {
 }
 
 // ---- The places taken in this view ----
-let cur = { group: 0, t: 0, view: { x: 0, y: 0, w: 1e6, h: 1e6 }, rects: [], half: null, other: null, about: [] }
+let cur = { group: 0, t: 0, view: { x: 0, y: 0, w: 1e6, h: 1e6 }, rects: [], half: null, other: null, about: [], still: [] }
+// The face of somebody who stands still. Only a hint under the feet of a trainer asks for these: there it
+// has other places to go, while elsewhere a townsperson does not push a text away.
+export const standing = (x, y) => cur.still.push([x - 10, y - 40, x + 10, y - 12, FACE])
 const byView = new Map(), last = new Map()
 // seat: whose camera; group: 'both' when the two halves of a picture show the very same view, so
 // that they agree about every place, else the seat: a place in one camera says nothing about the
@@ -45,7 +48,7 @@ const byView = new Map(), last = new Map()
 export function begin(seat, group, view, t, rects, half = null, other = null) {
   if (group === 'both' && cur.group === 'both' && cur.t === t && (cur.view.x !== view.x || cur.view.y !== view.y)) group = seat
   if (half) group = seat
-  cur = { group, t, view, rects, half, other, about: [] }
+  cur = { group, t, view, rects, half, other, about: [], still: [] }
   if (half) rects.push(...beyond(half, view))
   byView.set(seat, cur)
   if (last.size > 80) last.clear()
@@ -112,8 +115,8 @@ const inside = (x, y, w, h) => x >= cur.view.x && y >= cur.view.y && x + w <= cu
 // preference, it may go up in steps.
 // spoils(place): what else a place there would cover, 0 for nothing; spoils.about: for whom. While
 // that stays the same, a kept place is only asked about twice a second.
-export function settle(key, x, y, w, h, corners, spoils = null) {
-  const { view, rects } = cur, h0 = held(key), old = h0 && [x + h0.dx, y + h0.dy], look = due(key)
+export function settle(key, x, y, w, h, corners, spoils = null, rects = cur.rects) {
+  const { view } = cur, h0 = held(key), old = h0 && [x + h0.dx, y + h0.dy], look = due(key)
   const place = at => {
     hold(key, at[0] - x, at[1] - y, spoils?.about, look)
     keepFree([at[0], at[1], at[0] + w, at[1] + h])
@@ -158,6 +161,9 @@ export function sameHint(a, b) {
   if (a.id !== undefined && b.id !== undefined && JSON.stringify(a.id) !== JSON.stringify(b.id)) return false
   return rest(a) === rest(b) && Math.abs(a.x - b.x) < 130 && Math.abs(a.y - b.y) < 44
 }
+// Places under the feet as [aside, lines lower], ring by ring outwards.
+const sides = n => [[-n, 0], [n, 0]]
+const UNDER = [[[0, 0], ...sides(14), [0, 1], ...sides(28), [-28, 1], [28, 1]], [...sides(44), [-44, 1], [44, 1], [0, 2]], [...sides(60), [-28, 2], [28, 2], [-60, 1], [60, 1]], [...sides(78), [0, 3], [-44, 3], [44, 3], [0, 4]]]
 export function placeHints(c, rows, size) {
   const both = sameHint(rows[0], rows[1]), out = []
   const list = both ? [{ ...rows[0], x: (rows[0].x + rows[1].x) / 2, y: Math.min(rows[0].y, rows[1].y), up: Math.max(rows[0].up, rows[1].up), low: Math.max(rows[0].y, rows[1].y),
@@ -168,12 +174,14 @@ export function placeHints(c, rows, size) {
     const w = actions.overheadWidth(c, r.text, size, r.second?.key), left = r.x - w / 2, top = r.y - (r.tag ? 59 : 47) - r.up, low = (r.low ?? r.y) + 8
     // Close to the trainer first: over the head, under the feet, beside them; further off only then.
     const line = n => n * (HIGH + 3), beside = v => [[r.x + 16, v], [r.x - 16 - w, v]]
-    // With below, a partner who has just walked up behind does not send it to the roof: it stays down there
-    // as long as nothing solid is in the way, and comes back as soon as that is gone.
-    const near = r.below ? [[left, low], [left - 14, low], [left + 14, low], [left, low + line(1)]].filter(([u, v]) => inside(u, v, w, HIGH) && !blocked(u, v, w, HIGH, cur.rects)) : []
+    // With below, a partner who has just walked up behind does not send it to the roof: it stays down there,
+    // further aside or lower when the friend or the face of somebody is in the way. A place is kept as
+    // long as it is free, so it does not go to and fro.
+    const solid = r.below && cur.still.length ? [...cur.rects, ...cur.still] : cur.rects
+    const near = !r.below ? [] : UNDER.map(ring => ring.map(([u, n]) => [left + u, low + line(n)]).filter(([u, v]) => inside(u, v, w, HIGH) && !blocked(u, v, w, HIGH, solid))).find(ring => ring.length) || []
     const corners = near.length ? near : [[left, top], [left, top - line(1)], [left, low], ...beside(top), ...beside(top + 14), ...beside(r.y - 22),
       [left - 14, low], [left + 14, low], [left - 28, low], [left + 28, low], [left, top - line(2)], [left, low + line(1)], [left, top - line(3)], [left, low + line(2)]]
-    const [u, v] = settle('hint' + (both ? 'both' : rows.indexOf(r)) + (near.length ? 'below' : ''), r.x, r.y, w, HIGH, corners, spoils)
+    const [u, v] = settle('hint' + (both ? 'both' : rows.indexOf(r)) + (near.length ? 'below' : ''), r.x, r.y, w, HIGH, corners, spoils, near.length ? solid : cur.rects)
     out.push({ ...r, x: u + w / 2, y: v + 9 })
   }
   return out

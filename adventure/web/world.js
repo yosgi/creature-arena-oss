@@ -630,7 +630,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   }
   if(!indoor) roomAhead(map,pos[me],s.scene.minutes,env)
   // The names over doors and at exits, and the marker on the way to the goal.
-  boards.draw(art,c,objects,{map,region,view,t,goal:s.scene.goal,nameOf:z=>index.zones[z]||index.rooms[z-index.zones.length]||'',
+  const nameOf=z=>index.zones[z]||index.rooms[z-index.zones.length]||''
+  boards.draw(art,c,objects,{map,region,view,t,goal:s.scene.goal,nameOf,
     people:pos.filter((p,i)=>p&&s.players[i].region===region),big:document.documentElement.classList.contains('big-text'),
     shown:i=>!s.scene.openGates || s.scene.openGates.includes(i)})
   // With several cameras each seat has its marker; a single seat draws only the one in its current
@@ -784,7 +785,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         hints[i].id=fishing?'fish':pick.id
         const door=pick.kind==='door' && !indoor && labels.houseFront(pick.at,b)
         hints[i].below=fishing ? pick.at[1]*24+12>b+4 : !!door
-        if(door)labels.keepFree(door)
+        if(door){ labels.keepFree(door); labels.keepFree(boards.doorSign(map,nameOf,pick.id,document.documentElement.classList.contains('big-text'))) }
         // Whoever the hint is about stays in view, large ones too (Ampharos below the lighthouse).
         if(pick.kind==='spot' && pick.id?.site){ const [u,v]=pick.at.map(n=>n*24+12); hints[i].below=v<=b+4; labels.keepFree([u-15,v-40,u+15,v+4]) }
       }
@@ -852,7 +853,10 @@ export function drawView(c,s,me,w,h,t,cam) {
   const faces=[s.scene.keeper,s.scene.leaving].filter(q=>indoor && q)
   for(const q of s.scene.people||[]) {
     if(indoor && (!q[7] || s.scene.gait?.[2])) faces.push(q)
-    else labels.keepFree(labels.resident(q[3]*24+12,q[4]*24+12))
+    else {
+      labels.keepFree(labels.resident(q[3]*24+12,q[4]*24+12))
+      if(!q[7])labels.standing(q[3]*24+12,q[4]*24+12)
+    }
   }
   for(const q of faces)labels.person(q[3]*24+12,q[4]*24+12).forEach(labels.keepFree)
   const talk={me,pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big,names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),lift:s.players.map((p,i)=>mounts.lift(p,i))}

@@ -101,6 +101,41 @@ class Labels(unittest.TestCase):
           out(tops)""")
         self.assertEqual([True]*8+[False, True], got)
 
+    DOOR = """
+      const feet=150, sign=[104,feet-70,160,feet-54,L.FACE]
+      let t=performance.now()
+      // The box of the hint at a door for somebody at (132, feet); still: who stands there, by their feet.
+      const at=(boxes=[],still=[])=>{ L.begin(0,0,{x:0,y:0,w:400,h:260},t+=.1,[]); L.person(132,feet,0,14).forEach(L.keepFree)
+        L.keepFree(L.houseFront([5,5],feet)); L.keepFree(sign); boxes.forEach(L.keepFree); still.forEach(p=>L.standing(...p))
+        L.placeHints(c,[{text:'F 进门\\n潮汐道馆',x:132,y:feet,up:0,tag:true,id:1,below:true},null],9); return L.taken().at(-1) }
+      const moves=list=>list.filter((q,i)=>i&&(q[0]!==list[i-1][0]||q[1]!==list[i-1][1])).length
+    """
+
+    def test_the_hint_at_a_door_leaves_the_face_of_a_resident_free(self):
+        """Somebody stands at the lower left, the partner right behind. One step aside is enough, and the
+        hint stays there when they walk on."""
+        got = node(self.DOOR+"""
+          const behind=[L.partner(132,feet+42)], who=[107,feet+33], face=[97,feet-7,117,feet+21]
+          at(behind); const list=[]
+          for(let n=0;n<40;n++) list.push(at(behind,[who]))
+          const after=[]; for(let n=0;n<40;n++) after.push(at([...behind,L.resident(107-n,feet+33)]))
+          out([list.some(q=>hit(q,face)),list[0][1]>feet,moves([...list,...after]),Math.abs(list[0][0]+list[0][2]-264)/2<40])""")
+        self.assertEqual([False, True, 0, True], got)
+
+    def test_a_friend_behind_does_not_send_the_hint_at_a_door_over_the_sign(self):
+        """Wherever the friend stands behind, moving a little or not, the hint is under the feet of the first,
+        off both of them and off the name of the house."""
+        got = node(self.DOOR+"""
+          const bad=[]; let most=0
+          for(let dx=-48;dx<=48;dx+=6) for(let dy=20;dy<=60;dy+=5) {
+            t+=2; const list=[]
+            for(let n=0;n<40;n++) { const x=132+dx+(n%2), friend=L.person(x,feet+dy,0,14), q=at([...friend,L.partner(x-16,feet+dy)]); list.push(q)
+              if(q[1]<feet||hit(q,sign)||friend.some(f=>hit(q,f))) bad.push([dx,dy,q]) }
+            most=Math.max(most,moves(list)) }
+          out([bad.slice(0,5),most])""")
+        self.assertEqual([], got[0])
+        self.assertLessEqual(got[1], 1)
+
     def test_two_things_with_one_name_keep_their_own_hints(self):
         got = node("""
           const row=(x,id)=>({text:'F 查看\\n花圃',x,y:100,id})
