@@ -14,6 +14,7 @@ from i18n import say
 from stories.episode import Episode
 from world import map_detail
 from world.regions import OUTDOORS, Z, center, clear
+from world.sky import RAIN
 
 SPOTS = {p['id']: dict(p, z=Z(name)) for name, rows in map_detail.PLAY.items() for p in rows}
 HERE = {}
@@ -96,8 +97,11 @@ class MapPlay:
         return 'until' not in s or not self.gate_open(s['z'], Z(s['until']))
 
     def play_hour(self, s):
-        """Its own words for this part of the day, or None: rows (from, to, words) in `hours`."""
+        """Its own words for this part of the day, or None: rows (from, to, words) in `hours`, or
+        `words`, which gets the minute of the day."""
         now = self.life.hour(self.now)
+        if 'words' in s:
+            return s['words'](now*60)
         return next((words for a, b, words in s.get('hours', ())
                      if (a <= now < b if a < b else now >= a or now < b)), None)
 
@@ -209,7 +213,7 @@ class MapPlay:
         if do == 'build':
             n = self.play_built(key)
             if n >= s['top']:
-                return self.notice(i, BUILD_FULL[key])
+                return self.notice(i, s['full_rain'] if 'full_rain' in s and self.sky in RAIN else BUILD_FULL[key])
             self.flags[key] = f'{self.life.day(self.now)}:{n+1}'
             self.want_save = True
             return self.share(i, BUILD_LINES[key][n])

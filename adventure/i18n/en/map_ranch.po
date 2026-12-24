@@ -4,6 +4,30 @@ msgstr ""
 "Language: en\n"
 
 #: server/world/maps/ranch.py
+msgid "哗啦。{n} 只羊跑了过来，别的已经走在回家的路上了。"
+msgstr "Rattle. Out of the flock, {n} came running. The others are already on their way home."
+
+#: server/world/maps/ranch.py
+msgid "哗啦。{n} 只羊跑了过来，别的还在来的路上。"
+msgstr "Rattle. Out of the flock, {n} came running. The others are still on their way here."
+
+#: server/world/maps/ranch.py
+msgid "哗啦。羊回头看了看，接着往家走。"
+msgstr "Rattle. The sheep look back, then carry on home."
+
+#: server/world/maps/ranch.py
+msgid "哗啦。羊刚出圈，还没走到呢。再等一等。"
+msgstr "Rattle. The sheep have only just left the fold. Give them a moment."
+
+#: server/world/maps/ranch.py
+msgid "哗啦。羊都回家了，只有风来听。"
+msgstr "Rattle. The sheep have all gone home. Only the wind comes to listen."
+
+#: server/world/maps/ranch.py
+msgid "桶底还有几颗豆子，留给明早第一只。"
+msgstr "A few beans are left at the bottom. They are for whoever comes first tomorrow."
+
+#: server/world/maps/ranch.py
 msgid "矮墙"
 msgstr "Low Wall"
 
@@ -84,6 +108,10 @@ msgid "绳子挂满了。摸一摸，靠边那团已经干了。"
 msgstr "The line is full. You feel the one at the end: dry already."
 
 #: server/world/maps/ranch.py
+msgid "绳子挂满了，一团一团都在滴水。没关系，雨停了接着晒。"
+msgstr "The line is full, and every tuft is dripping. Never mind. They'll dry once the rain stops."
+
+#: server/world/maps/ranch.py
 msgid "摇一摇"
 msgstr "Rattle it"
 
@@ -106,14 +134,6 @@ msgstr "There is only a handful left, and they all came anyway."
 #: server/world/maps/ranch.py
 msgid "一人摇桶，一人撒豆子。羊把你们围在了中间。"
 msgstr "One rattles, one scatters the beans. The sheep close in all around you."
-
-#: server/world/maps/ranch.py
-msgid "哗啦。羊都回家了，只有风来听。"
-msgstr "Rattle. The sheep have all gone home. Only the wind comes to listen."
-
-#: server/world/maps/ranch.py
-msgid "桶底还有几颗豆子，留给明早第一只。"
-msgstr "A few beans are left at the bottom. They are for whoever comes first tomorrow."
 
 #: server/world/maps/ranch.py
 msgid "拨一下"

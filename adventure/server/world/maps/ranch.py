@@ -9,6 +9,8 @@ grazing paddock (8..18, 30..42), riding paddock (20..29, 31..42), lambs (37..48,
 """
 from math import hypot, sin
 
+from i18n import say
+from world import ranch_flock
 from world.zones import HEIGHT, WIDTH
 
 
@@ -258,6 +260,19 @@ DECALS = [
 
 # `work` is where the hands are while something is done: pixels from the middle of `at`, and the way to
 # look, for each of the two; ranch_motion.js draws the arms. `hours` are words for a part of the day.
+def bucket_words(minutes):
+    """The bucket speaks by the sheep that can hear it; None (`turns`) when all eleven come."""
+    n, evening = ranch_flock.grazing(minutes), minutes > 720
+    if n == ranch_flock.COUNT:
+        return None
+    if n:
+        return (say('哗啦。{n} 只羊跑了过来，别的已经走在回家的路上了。' if evening else
+                    '哗啦。{n} 只羊跑了过来，别的还在来的路上。', n=n),)
+    if ranch_flock.on_the_way(minutes):
+        return ('哗啦。羊回头看了看，接着往家走。' if evening else '哗啦。羊刚出圈，还没走到呢。再等一等。',)
+    return '哗啦。羊都回家了，只有风来听。', '桶底还有几颗豆子，留给明早第一只。'
+
+
 PLAY = [
     dict(id='ranch_wall', at=(12, 28), do='seat', verb='坐下', name='矮墙',
          seats=[(-12, 14, 'sit', 0, 36), (12, 14, 'sit', 0, 36)],
@@ -274,12 +289,13 @@ PLAY = [
          work=[(-14, -13, 4), (22, -13, 4)],
          steps=('挂上一团。风一吹，它自己转了个圈。', '第二团，夹紧一点。', '第三团。衣服上也沾了一团。',
                 '第四团，滴了你一鞋水。', '挂满了！一整排小云，全往东边飘。'),
-         full='绳子挂满了。摸一摸，靠边那团已经干了。'),
+         full='绳子挂满了。摸一摸，靠边那团已经干了。',
+         full_rain='绳子挂满了，一团一团都在滴水。没关系，雨停了接着晒。'),
     dict(id='ranch_bucket', at=(17, 32), wide=(-1, 1), do='try', verb='摇一摇', name='食桶',
          work=[(36, -4, 4), (8, 2, 6)], first=True,
          turns=('哗啦哗啦。十一只羊同时抬起了头。', '哗啦。来了来了，全来了！', '桶里就剩一把了，它们还是都来了。'),
          pair='一人摇桶，一人撒豆子。羊把你们围在了中间。',
-         hours=[(17, 7.3, ('哗啦。羊都回家了，只有风来听。', '桶底还有几颗豆子，留给明早第一只。'))]),
+         words=bucket_words),
     dict(id='ranch_harp', at=(27, 14), wide=(0, 1), do='try', verb='拨一下', name='风琴架',
          work=[(-4, -10, 4), (26, -10, 4)],
          turns=('嗡……风接着往下弹。', '叮。这一声让风拖得好长。', '你弹一下，风回一下。'),

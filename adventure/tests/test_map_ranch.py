@@ -167,7 +167,7 @@ class Play(unittest.TestCase):
             with self.subTest(key, hour=hour):
                 self.at_hour(hour)
                 self.f.now += 9
-                words = HERE[key]['hours'][0][2]
+                words = HERE[key]['words'](hour*60) if key == 'ranch_bucket' else HERE[key]['hours'][0][2]
                 self.assertIn(self.use(key, 0), words)
                 self.f.now += 1
                 self.assertIn(self.use(key, 1), words)  # nor for two
