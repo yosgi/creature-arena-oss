@@ -27,6 +27,9 @@ SCENES = {
 MOMENTS = {'coins': 2.2, 'eat': 16, 'tin': 3.2}
 # Where the trainers go, in cells from Ampharos: the first free pair counts.
 BESIDE = (((-1, 0), (1, 0)), ((-2, 0), (2, 0)), ((-1, 1), (1, 1)), ((-1, -1), (1, -1)))
+# While it eats and looks at them it stands sideways, its tail to the left: pixels further out for the one
+# on the left and the one on the right. For a picture they stay close together.
+OUT, NARROW = {-1: -15, 1: 6}, ('shoot',)
 FRONT = ((0, 3), (0, 2), (1, 2), (-1, 2), (2, 1), (-2, 1), (3, 0), (-3, 0), (2, -1), (-2, -1))
 # Uncle Qiao with something in his arms, beside them and not in front.
 ASIDE = ((2, -1), (-2, -1), (2, 1), (-2, 1), (3, 0), (-3, 0), (0, 2))
@@ -90,22 +93,28 @@ class TideScenes:
         waiting = self.panel[n] and self.panel[n][0] in PAGES
         return bool(own or waiting or not self.busy(n))
 
-    def tide_ways(self, seats):
+    def tide_ways(self, seats, kind=''):
         """{seat: [points to walk through]} to the places beside Ampharos, or None when it is too far."""
         cells = self.tide_marks()
         order = sorted(seats, key=lambda n: self.players[n]['pos'][0])
         if len(order) == 1 and self.players[order[0]]['pos'][0] > center(*self.dragon_cell())[0]:
             cells = cells[::-1]
-        return self.tide_paths(dict(zip(order, cells)))
+        x, y = self.dragon_cell()
+        spots = {}
+        for n, spot in zip(order, cells):
+            u, v = center(*spot)
+            out = [u+(OUT.get(spot[0]-x, 0) if spot[1] == y and kind not in NARROW else 0), v]
+            spots[n] = out if clear(out, TOWN, self.walls(n, TOWN)) else [u, v]
+        return self.tide_paths(spots)
 
     def tide_paths(self, goals):
         out = {}
         for n, spot in goals.items():
             p, mate = self.players[n], self.solo and n == 1
-            out[n] = walk_way(p['pos'], center(*spot), self.walls(n, TOWN)) if p['region'] == TOWN else None
+            out[n] = walk_way(p['pos'], spot, self.walls(n, TOWN)) if p['region'] == TOWN else None
             if mate and (not out[n] or length(out[n]) > FAR*3):
                 # The companion got lost on the way and comes from where the player stands.
-                out[n] = walk_way(self.players[0]['pos'], center(*spot), self.walls(n, TOWN))
+                out[n] = walk_way(self.players[0]['pos'], spot, self.walls(n, TOWN))
             if not out[n] or not mate and length(out[n]) > FAR:
                 return None
         return out
@@ -122,7 +131,7 @@ class TideScenes:
             self.stop(seat)
             self.play_stand(seat)
             self.changes[seat] += 1
-        ways = self.tide_ways(seats) or {} if kind != 'sea' else {}
+        ways = self.tide_ways(seats, kind) or {} if kind != 'sea' else {}
         if self.solo and 1 in ways:
             self.players[1]['region'] = TOWN  # never left behind on another map
         pace = {n: max(PACE, length(way)/HURRY) for n, way in ways.items()}

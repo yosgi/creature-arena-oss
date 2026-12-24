@@ -756,6 +756,24 @@ class TideStoryTest(unittest.TestCase):
                     self.assertFalse(f.held(0))
                     self.assertIsNone(f.dragon_moment())
 
+    def test_the_tail_touches_nobody_while_it_eats(self):
+        """It turns to the bread on its right: the light of the tail is 25 pixels to its left."""
+        x, y = center(*self.setup_game().dragon_cell())
+        for kind, near in (('feed', 36), ('sit', 36), ('shoot', 24)):
+            with self.subTest(kind):
+                f = self.setup_game()
+                f.tide_story.update(accepted=True, met=True, heard=True)
+                for i, dx in ((0, -3), (1, 3)):
+                    f.players[i].update(region=TOWN, pos=[x+dx*24, y])
+                f.tide_play(kind, [0, 1])
+                for _ in range(60):
+                    f.tick(.05)
+                a, b = (p['pos'] for p in f.players)
+                self.assertGreaterEqual(x-a[0], near)
+                self.assertLess(x-a[0], 42)
+                self.assertTrue(24 <= b[0]-x <= 32)
+                self.assertEqual([y, y], [a[1], b[1]])
+
     def test_two_pet_it_from_both_sides_and_let_go_together(self):
         x, y = center(*self.setup_game().dragon_cell())
         for cells in (((-1, 0), (2, 2)), ((0, 1), (0, -1)), ((-2, 0), (-1, 0)), ((1, 0), (2, 0))):
