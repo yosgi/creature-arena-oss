@@ -18,11 +18,19 @@ export function bestTop([left, , width, height], screen, rects, usual = Math.rou
   }
   return best
 }
-let timer = 0, page = null
+let timer = 0, first = 0, page = null
+// A new text waits for the picture that belongs to it: the same message from the server moves people
+// to the thing they use, and the box would lie over their faces for a moment.
 export function placeToast(el) {
+  clearTimeout(first)
+  el.style.visibility = takenNow().seen && !el.hasAttribute('popover') ? 'hidden' : ''
+  place(el)
+  first = setTimeout(() => { place(el); el.style.visibility = '' }, 70)
+}
+function place(el) {
   clearTimeout(timer)
   if (el.hidden) return
-  timer = setTimeout(() => placeToast(el), EVERY)
+  timer = setTimeout(() => place(el), EVERY)
   if (el.hasAttribute('popover') || document.querySelector('#townPlay.show')) return el.style.removeProperty('top')
   const r = el.getBoundingClientRect(), { rects, seen } = takenNow()
   if (!r.width || !seen) return el.style.removeProperty('top')
