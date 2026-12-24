@@ -6,7 +6,7 @@ import unittest
 from creatures.field_data import FORMS
 from stories import people
 from stories.lake import NET
-from stories.ranch import CHOICE, FRAUD
+from stories.ranch import CHOICE, FRAUD, TOGETHER
 from transport.resources import WORLD
 from world.regions import OUTDOORS, Z
 
@@ -54,8 +54,10 @@ class PeopleTests(unittest.TestCase):
         f.flags.update({CHOICE: 'refused', FRAUD: 'x', 'farm_letter': 'mail:3'})
         self.assertEqual(2, len(self.texts(f, 'axiang')))
         self.assertIn('没骗成', self.texts(f, 'axiang')[0])
-        f.flags[CHOICE] = '1'
-        self.assertIn('拿走了', self.texts(f, 'axiang')[0])
+        for payer in ('0', '1', TOGETHER):
+            f.flags[CHOICE] = payer
+            for i in (0, 1):
+                self.assertIn('拿走了', self.texts(f, 'axiang', i)[0])
         self.assertEqual(['帮我们把小豆的信捎上了邮船。'], self.texts(f, 'qiao'))
         f.tide_story['choice'] = ['keep', 'give']
         self.assertEqual(2, len(self.texts(f, 'ampharos', 1)))

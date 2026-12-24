@@ -477,7 +477,7 @@ CARDS = {
         ('farm_blanket', 'lamb', '盖上了棉婆婆用十二团毛织的毯子。'),
     ]),
     'axiang': dict(name='阿响', look=8, zone=RANCH, line='不够也行，身上有多少先给我多少。', moments=[
-        (CHOICE, ('0', '1'), '拿走了我们的“药钱”。'),
+        (CHOICE, ('0', '1', TOGETHER), '拿走了我们的“药钱”。'),
         (CHOICE, 'refused', '想骗我们的“药钱”，没骗成。'),
         (FRAUD, '被我们拆穿，头也不回地跑出了牧场。'),
     ]),
