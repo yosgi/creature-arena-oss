@@ -385,7 +385,8 @@ class Eggs(EggHints):
                 self.egg_near[i] = None
             for hint in self.egg_hint:
                 if (hint and hint.start == 'near' and hint is not self.egg_near[i]
-                    and self.now-self.egg_still[i] >= STILL and self.egg_far(hint, i) <= hint.reach):
+                    and self.now-self.egg_still[i] >= STILL and self.egg_far(hint, i) <= hint.reach
+                    and self.egg_offer(hint, i) == 'on'):
                     return self.egg_press(hint, i)
 
     # ---- What the browser sees ----
