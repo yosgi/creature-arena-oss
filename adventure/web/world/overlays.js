@@ -70,6 +70,8 @@ export function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,targe
     const [fa,fb,fw,fh]=pick.box
     return ring((fa+fw/2)*24,(fb+fh)*24-3,Math.max(9,fw*10),6)
   }
+  // A thing to do stands one step away, at the height of the head: the ring goes round the feet.
+  if(pick.id?.play && pos[me]) return ring(pos[me][0],pos[me][1]+3,14,5)
   ring(u,v+6,16,6)
 }
 export function throwEffect(c,f,t) {

@@ -20,7 +20,7 @@ from world.regions import GATES, MAPS, SIGNS, Z, center, clear, neighbours
 
 WEB = Path(__file__).parents[1] / 'web'
 # The shared ones, then those that Tide Town brings (web/maps/tide_town_life.js)
-POSES = ('sit', 'recline', 'lie', 'swing', 'stomp', 'high', 'seesaw', 'peek')
+POSES = ('sit', 'recline', 'lie', 'swing', 'stomp', 'high', 'seesaw', 'peek', 'work')
 
 
 class Tables(unittest.TestCase):

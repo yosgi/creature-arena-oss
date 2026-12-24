@@ -437,10 +437,10 @@ const perch = (form, x, y, dx, dy, scale) => ({ forms: [form], draw(E) {
   if (inView(E, u, v)) objects.push([V(y) + .5, () => { E.wild(form, u, v - hop, 7, dark > .5 ? 'Sleep' : 'Idle', scale, t); if (ago < 2.5) drawEmote(c, dark > .5 ? EMOTES.sleep : EMOTES.note, u, v, t, 24) }])
 } })
 // Slowpoke fishing with its tail, which dips now and then.
+// The tail belongs to its own picture; only the rings around the tip and the bite are added.
 const tailFisher = (x, y) => still('slowpoke', x, y, { face: 4, scale: .8, emote: EMOTES.question, act({ art, t, c }, u, v, sleep) {
   const k = t % 13, tug = !sleep && k > 11
-  art.line(u + 2, v + 1, u + 6, v + 20 + (tug ? 4 : 0), '#e58aa0', 4); art.rect(u + 4, v + 17 + (tug ? 4 : 0), 5, 4, '#f7ead0')
-  for (let i = 0; i < 2; i++) { const r = ((t * .6 + i / 2) % 1); art.oval(u + 6, v + 24, 4 + r * 9, 1.5 + r * 3, `rgba(235,252,255,${.45 * (1 - r)})`) }
+  for (let i = 0; i < 2; i++) { const r = ((t * (tug ? 1.6 : .6) + i / 2) % 1); art.oval(u + 1, v + 9, 4 + r * 9, 1.5 + r * 3, `rgba(235,252,255,${.45 * (1 - r)})`) }
   if (tug && k < 12.4) drawEmote(c, EMOTES.alert, u, v, t, 32)
 } })
 // Staryu blinking on the shore at night.
@@ -471,20 +471,37 @@ export const forms = id => [...new Set((CRITTERS[id] || []).flatMap(q => q.forms
 const eased = new Map()
 // Where a person is drawn now: on the seat, gliding there and back. Null when not sitting.
 export function sit(rest, n, a, b, t) {
-  const r = rest?.[n], o = eased.get(n) || { k: 0, t }
-  o.k = clamp(o.k + (r ? 1 : -1) * clamp(t - o.t, 0, .1) * 6, 0, 1); o.t = t
+  const r = rest?.[n], o = eased.get(n) || { k: 0, t }, far = o.r?.[2] === 'work' ? Math.max(1, Math.hypot(o.r[0] - a, o.r[1] - b) / 20) : 1
+  o.k = clamp(o.k + (r ? 1 : -1) * clamp(t - o.t, 0, .1) * 6 / far, 0, 1); o.t = t
   if (r) o.r = r
   eased.set(n, o)
   if (!o.r || !o.k) return null
   const e = o.k * o.k * (3 - 2 * o.k), [x, y, pose, face, sort] = o.r
   if (Math.hypot(x - a, y - b) > 170) return null
+  // Standing at work: she walks there, and the map file puts the tool in the hands.
+  if (pose === 'work') {
+    if (!r) o.at = 0; else o.at ||= t
+    const walk = o.k < 1 && Math.hypot(x - a, y - b) > 9, s = r ? 1 : -1, v = b + (y - b) * o.k
+    return { x: a + (x - a) * o.k, y: v, pose, id: o.r[5], age: o.at ? t - o.at : 9, walk, face: walk ? FACE((x - a) * s, (y - b) * s) : face, sort: v, n }
+  }
   return { x: a + (x - a) * e, y: b + (y + (pose === 'recline' || pose === 'stomp' ? 0 : 9) - b) * e - Math.sin(e * Math.PI) * 9, pose: o.k > .8 ? pose : 'jump', rest, face, sort: o.k > .5 ? sort : b, n }
 }
+// Some maps draw the boat of their landing stage themselves.
+export const ownFerry = id => !!MAPS[id]?.ferry
 // Poses of one map: (person, t) => how far they are moved now.
-const POSES = all('poses')
+const POSES = all('poses'), TOOLS = all('tools')
+// The partner of this seat stands on a thing of the map and does not follow meanwhile.
+export const borrowed = (scene, seat) => !!scene.play?.some(p => p.on?.[0] === seat)
 export function seated(art, c, p, who, t, pants = '#3f4a66') {
   const { x, y, pose, face } = p, legs = seat => { for (const s of [-4, 1]) { art.rect(x + s - 1, seat, 5, 8, '#2a2338'); art.rect(x + s, seat, 3, 5, pants); art.rect(x + s, seat + 5, 3, 2, '#5b3b35') } }
   if (pose === 'jump' || pose === 'recline') return who(x, y, 0)
+  if (pose === 'work') {
+    if (p.walk) return who(x, y, face, t * 9)
+    const tool = TOOLS[p.id], back = face === 4   // seen from behind, the arms are beyond the body
+    if (back) tool?.(art, c, p, t)
+    who(x, y - (tool?.lift?.(p, t) || 0), face)
+    return back || tool?.(art, c, p, t)
+  }
   if (pose === 'stomp') return who(x, y - Math.abs(Math.sin(t * 5 + p.n * 1.6)) * 6, 0)
   if (pose === 'lie') { c.save(); c.translate(x + 14, y - 5 + Math.sin(t * 1.4) * 1.2); c.rotate(-Math.PI / 2); who(0, 0, 0); return c.restore() }
   let u = x, v = y - 9

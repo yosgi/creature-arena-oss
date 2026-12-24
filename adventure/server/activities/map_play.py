@@ -23,6 +23,8 @@ for _p in SPOTS.values():
 REACH = 46
 BALL_HOME = (Z(map_detail.BALL[0]), center(*map_detail.BALL[1:]))
 FEED_TIME = 25
+# After using something with a `stand`, a person is drawn there at work for so many seconds.
+WORK = 1.8
 
 # What is said when sitting down, by time and weather; `day` is the default.
 SEAT_LINES = {
@@ -82,6 +84,7 @@ class MapPlay:
     def init_play(self):
         self.toys = {}  # state of those things; nothing in it is saved
         self.rest = [None, None]
+        self.hands = [None, None]  # (thing, when) somebody last worked at
         self.play_at = {}
         self.rung = {}
         self.ball = dict(pos=list(BALL_HOME[1]), v=[0, 0], roll=0)
@@ -96,9 +99,13 @@ class MapPlay:
         day, _, n = str(self.flags.get(key, '')).partition(':')
         return int(n) if day == str(self.life.day(self.now)) and n.isdigit() else 0
 
+    def play_there(self, s):
+        """A fence across a road is there only until the road opens (`shut`: the zone behind)."""
+        return 'shut' not in s or not self.gate_open(s['z'], Z(s['shut']))
+
     def play_near(self, i, key):
         p, s = self.players[i], SPOTS.get(key)
-        if not s or p['region'] != s['z']:
+        if not s or not self.play_there(s) or p['region'] != s['z']:
             return None
         # With several seats, any of them counts, and the nearest one is taken.
         x, y = center(*s['at'])
@@ -113,11 +120,16 @@ class MapPlay:
             return {}
         rows = []
         for s in HERE[z]:
+            if not self.play_there(s):
+                continue
             key, up = s['id'], self.rest[i] and self.rest[i]['id'] == s['id']
             # The button points at the thing itself, which is one cell north of where people
             # stand.
-            row = dict(id=key, x=s['at'][0], y=s['at'][1]-1, verb='起身' if up else s['verb'],
+            dx, dy = s.get('aim', (0, -1))
+            row = dict(id=key, x=s['at'][0]+dx, y=s['at'][1]+dy, verb='起身' if up else s['verb'],
                        name=s['name'])
+            if 'aim' in s:  # comes before the water or the trees around it
+                row['first'] = 1
             # Swings and benches have two seats: standing before either one counts.
             if s.get('seats'):
                 span = [int((12+q[0])//24) for q in s['seats']]
@@ -140,6 +152,12 @@ class MapPlay:
 
     def rest_view(self, n, z):
         r = self.rest[n]
+        if not r and self.hands[n]:
+            key, since = self.hands[n]
+            s = SPOTS[key]
+            if self.now-since < WORK and s['z'] == z == self.players[n]['region']:
+                (dx, dy, face), (x, y) = s['stand'][n], center(*s['at'])
+                return [x+dx, y+dy, 'work', face, y+dy, key]
         if not r or SPOTS[r['id']]['z'] != z or self.players[n]['region'] != z:
             return None
         s = SPOTS[r['id']]
@@ -165,6 +183,12 @@ class MapPlay:
         if do == 'seat':
             return self.play_sit(i, s)
         self.players[i]['face'] = 4
+        if 'stand' in s:
+            dx, dy, self.players[i]['face'] = s['stand'][i]
+            self.hands[i] = key, self.now
+            if clear([x+dx, y+dy], s['z'], self.walls(i, s['z'])):
+                self.stop(i)
+                self.players[i]['pos'] = [x+dx, y+dy]
         if do in HANDLERS:
             return HANDLERS[do](self, i, s)
         self.play_at[key] = self.now
@@ -214,12 +238,19 @@ class MapPlay:
             self.stop(1)
             self.rest[1] = dict(id=s['id'], seat=rest[0], at=self.now)
 
+    def walking(self, i):
+        axis = self.axis[i]
+        return bool(self.paths[i] or axis and axis[2] > self.now and hypot(*axis[:2]) > .2)
+
     def play_stand(self, i):
         self.rest[i] = None
         if self.solo and i == 0:
             self.rest[1] = None
 
     def tick_play(self, dt):
+        for i, hand in enumerate(self.hands):
+            if hand and (self.now-hand[1] > WORK or (self.walking(i) if not (self.solo and i) else not self.hands[0])):
+                self.hands[i] = None
         for i, r in enumerate(self.rest):
             if not r:
                 continue
@@ -228,8 +259,7 @@ class MapPlay:
                 if not self.rest[0]:
                     self.rest[1] = None
                 continue
-            axis = self.axis[i] and self.axis[i][2] > self.now and hypot(*self.axis[i][:2]) > .2
-            if (axis or self.paths[i] or self.fights[i] or self.results[i] or self.panel[i]
+            if (self.walking(i) or self.fights[i] or self.results[i] or self.panel[i]
                 or self.players[i].get('ride') or not self.play_near(i, r['id'])):
                 self.play_stand(i)
         for step in TICKS:
@@ -268,4 +298,8 @@ class MapPlay:
         return True
 
 
-EPISODE = Episode('map_play', tick=lambda f, dt: f.tick_play(dt))
+def fences(f, z):
+    return [cell for s in HERE.get(z, ()) if 'shut' in s and f.play_there(s) for cell in s['walls']]
+
+
+EPISODE = Episode('map_play', walls=fences, tick=lambda f, dt: f.tick_play(dt))

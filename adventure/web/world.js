@@ -477,6 +477,14 @@ export function drawView(c,s,me,w,h,t,cam) {
     objects.push([v,()=>{
       const fade=pos.some(([a,b],k)=>s.players[k].region===region && !tour?.rides?.[k] && Math.abs(a-u)<wide && b<v && v-b<high) || (target && Math.abs(target[2]-u)<22 && target[3]<v && v-target[3]<46)
       if(fade) c.globalAlpha=.45
+      // A tower keeps its foot and its top and is pale only around whoever is behind it.
+      const slim=fade && own?.tall?.[2] && pos.find(([a,b],k)=>s.players[k].region===region && Math.abs(a-u)<wide && b<v && v-b<high)
+      if(slim) {
+        c.globalAlpha=1
+        c.save(); c.beginPath(); c.rect(u-90,v-300,180,300-(v-slim[1])-46); c.rect(u-90,slim[1]+7,180,v-slim[1]+40); c.clip()
+        detail.drawHouse({art,c,t,region,dark:clamp((Math.abs((s.scene.minutes??720)/60-12)-5)/2,0,1),people:[]},kind,u,v)
+        c.restore(); c.save(); c.beginPath(); c.rect(u-90,slim[1]-46,180,53); c.clip(); c.globalAlpha=.4
+      }
       const shake=s.scene.shakes.some(([a,b])=>a===i&&b===j)
       // New tree and rock sprites share this frame's budget; those not reached are skipped (mostly
       // still under the fade).
@@ -498,6 +506,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         }
         c.restore()
       }
+      if(slim) c.restore()
       c.globalAlpha=1
     }])
   }
@@ -547,16 +556,16 @@ export function drawView(c,s,me,w,h,t,cam) {
     weather.ground(c,map,look(region),view,env,{low:fx.quality==='low'})
     decorations(art,look(region),t,x,y,w,h,map.fences,env,north.blow(s.scene.trip))
     fixtures(art,objects,look(region).scenery,view,t)
-    if(look(region).things) {
-      const hour=(s.scene.minutes??720)/60, play=s.scene.play||[]
-      detail.things({art,c,objects,view,t,look:look(region),region,id:index.regionIds?.[region],rows:map.rows,rest:s.scene.rest||[],ball:s.scene.beachBall,
-        people:pos.filter((_,i)=>s.players[i].region===region), row:id=>play.find(p=>p.id===id), dark:clamp((Math.abs(hour-12)-5)/2,0,1),
-        wild:(form,u,v,face,anim,scale,phase)=>sprite(ids[form],u,v,face,art.imgs[ids[form]+anim]?anim:'Idle',scale,phase,false,true)})
-    }
     // The host page has no field.js: decide from this seat's state whether a door is open (same
     // rule as gateShown there).
     const shown=cam ? i=>!s.scene.openGates || s.scene.openGates.includes(i) : hooks.gateShown
-    for(const [i,g] of map.gates.entries()) if(g.ferry&&shown(i)) ferryBoat(art,g,t)
+    if(look(region).things) {
+      const hour=(s.scene.minutes??720)/60, play=s.scene.play||[]
+      detail.things({art,c,objects,view,t,look:look(region),region,id:index.regionIds?.[region],rows:map.rows,rest:s.scene.rest||[],ball:s.scene.beachBall,
+        people:pos.filter((_,i)=>s.players[i].region===region), trainers:pos.map((p,i)=>s.players[i].region===region?p:null), wet:env.wet, trip:s.scene.trip, shut:map.gates.filter((_,i)=>!shown(i)), row:id=>play.find(p=>p.id===id), dark:clamp((Math.abs(hour-12)-5)/2,0,1),
+        wild:(form,u,v,face,anim,scale,phase)=>sprite(ids[form],u,v,face,art.imgs[ids[form]+anim]?anim:'Idle',scale,phase,false,true)})
+    }
+    for(const [i,g] of map.gates.entries()) if(g.ferry&&shown(i)&&!detail.ownFerry(index.regionIds?.[region])) ferryBoat(art,g,t)
     for(const i of s.scene.roadworks||[]) roadworks(c,objects,map.gates[i],t)
   }
   // The names over doors and at exits, and the marker on the way to the goal.
@@ -652,7 +661,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     // Followers were moved in frame and are only drawn here. People and creatures on the train are
     // drawn with its carriages (town.js); only names and key hints remain here.
     const aboard=!!tour?.rides?.[i]
-    const follower=fresh[i] && !aboard && !mounts.hidesFollower(i,p) && !town.performing(s.scene.trip,i) && companions.get('f'+i)
+    const follower=fresh[i] && !aboard && !mounts.hidesFollower(i,p) && !town.performing(s.scene.trip,i) && !detail.borrowed(s.scene,i) && companions.get('f'+i)
     if(follower && !(R.gym && gyms.helping(s.scene,i)) && s.scene.trip?.north?.helper?.[0]!==i) { // a follower helping with a door or rope is drawn by north.js
       const [px,py]=follower.pos, part=egg.actorOf(s,i)
       const behind=!part && pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-px)<16 && Math.abs(v-py)<20)
@@ -705,7 +714,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         const [start,,end]=rides[i], facing=end>start?6:2
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
-      }else if(chair) detail.seated(art,c,chair,(u,v,face)=>hero((['jump','stomp'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
+      }else if(chair) detail.seated(art,c,chair,(u,v,face,step=null)=>hero((['jump','stomp','work'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,step,1),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
       else if(!p.moving && tide.drawTrainer(art,c,i,art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,t));
       else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
