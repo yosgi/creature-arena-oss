@@ -6,9 +6,9 @@ wiggle; when nobody suits, a local says something to themselves. Mixed into Eggs
 from math import dist
 
 from stories import eggs
+from stories.egg_cast import CLOSE
 from world.regions import TILE, center
 
-CLOSE = 10*TILE  # how near the friend must be for their partner to count
 HEAR = 5*TILE  # how near the murmur of a local is heard
 MURMUR = (5, 45)  # seconds it stays, and before it comes back
 
@@ -76,7 +76,7 @@ class EggHints:
                 for seat in self.egg_seats(egg, i)]
         for suits in (self.egg_new, self.egg_again):
             for seat, take in rows:
-                if take and suits(egg, take):
+                if take and suits(egg, take) and self.egg_cast(egg, i, seat):
                     return seat, take
         return None
 
@@ -99,7 +99,8 @@ class EggHints:
                 continue
             for egg in here:
                 take = self.egg_fits(egg, i, self.players[i]['slot'])
-                if take and self.egg_new(egg, take) and (egg.both or not (self.solo and i)):
+                if (take and self.egg_new(egg, take) and (egg.both or not (self.solo and i))
+                    and self.egg_cast(egg, i)):
                     self.egg_hint[i] = egg
                     break
         for i in (0,) if self.solo else (0, 1):
@@ -110,7 +111,7 @@ class EggHints:
                     continue
                 slot = next((n for n in self.party[i][1:]
                              if (take := self.egg_fits(egg, i, n)) and self.egg_new(egg, take)), None)
-                if slot is not None:
+                if slot is not None and self.egg_cast(egg, i):
                     self.egg_ball[i] = (egg, slot)
                     break
         self.egg_listen(near)
@@ -133,7 +134,8 @@ class EggHints:
                 continue
             at = center(*egg.local_at)
             if (any(p['region'] == egg.z and dist(p['pos'], at) <= HEAR and self.egg_free(i)
-                    and not (self.solo and i) for i, p in enumerate(self.players))
+                    and not (self.solo and i) and self.egg_cast(egg, i)
+                    for i, p in enumerate(self.players))
                 and nobody(egg)):
                 self.egg_murmured[egg.id] = self.now
                 self.egg_murmur = (egg, self.now+MURMUR[0])

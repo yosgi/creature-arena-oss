@@ -1,11 +1,14 @@
 """Easter eggs in unusual situations: who stands where, who is missing, damaged or future saves."""
 import dataclasses
+import math
 import unittest
 from unittest import mock
 
 from sample_egg import SAMPLE
 from stories import eggs
+from stories.eggs import Cast
 from test_eggs import MEADOW, X, Y, EggCase
+from world.places import SPOTS
 from world.regions import Z, center
 
 
@@ -47,6 +50,89 @@ class ByItself(EggCase):
         self.calm(self.f, 4)
         self.assertIsNone(self.f.egg_scene)
         self.assertIsNone(self.f.point_of(0))
+
+
+class Travelling(EggCase):
+    """The old Growlithe of the scene is a partner of the story and has joined the team."""
+
+    def dog(self, seat=1, lead=False, **more):
+        return self.give('arcanine', seat=seat, lead=lead, bond='sample_dog', **more)
+
+    def test_the_friend_leads_it_so_that_very_partner_plays_its_part(self):
+        self.dog(lead=True)
+        self.give('charmander')
+        self.press()
+        scene = self.f.egg_scene
+        self.assertEqual((1, 'arcanine'), (scene['cast']['dog']['seat'], scene['cast']['dog']['form']))
+        seats = [a['seat'] for a in scene['cast'].values() if a['seat'] is not None]
+        self.assertEqual([0, 1], sorted(seats))  # no second copy
+        self.play()
+        self.assertTrue(self.f.egg_seen('sample_fire'))
+
+    def test_it_goes_on_when_the_friend_changes_partners_or_leaves(self):
+        self.dog(lead=True)
+        self.give('charmander')
+        self.press()
+        self.f.manage(1, ['lead', 0])
+        self.calm(self.f, .1)
+        self.assertNotIn('seat', self.view()['scene']['cast']['dog'])
+        self.play()
+        self.assertTrue(self.f.egg_seen('sample_fire'))
+
+    def test_it_is_not_here_while_the_friend_leads_it_far_away(self):
+        self.dog(lead=True)
+        self.give('charmander')
+        for spot in (dict(pos=center(X, Y+14)), dict(region=Z('ranch'))):
+            self.f.players[1].update(spot)
+            self.calm(self.f, .5)
+            self.assertNotIn('hint', self.view())
+            self.assertEqual('other', self.f.egg_offer(SAMPLE, 0))
+
+    def test_it_walks_out_of_the_party_as_it_is_now(self):
+        self.give('charmander')
+        self.dog(seat=0, shiny=True, size=1.2)
+        self.press()
+        cast = self.f.egg_scene['cast']
+        dog = cast['dog']
+        self.assertEqual(('arcanine', True, 1.2, None, 0),
+                         (dog['form'], dog['shiny'], dog['scale'], dog['seat'], dog['back']))
+        for name, other in cast.items():
+            if name != 'dog':
+                self.assertGreater(math.dist(dog['pos'], other['pos']), 15, name)
+
+    def test_it_stays_away_while_it_is_in_the_box(self):
+        self.give('charmander')
+        n = self.dog(seat=0)
+        self.assertIn('hint', self.view())
+        self.f.manage(0, ['box', n])
+        self.calm(self.f, .5)
+        self.assertNotIn('hint', self.view())
+        self.press()
+        self.assertIsNone(self.f.egg_scene)
+
+    def test_an_egg_written_for_it_never_shows_it_twice(self):
+        own = dataclasses.replace(SAMPLE, own=True, who={**SAMPLE.who, 'arcanine': 'small'})
+        with mock.patch.dict(eggs.TABLE, {SAMPLE.id: own}):
+            self.dog(seat=0, lead=True)
+            self.press()
+            self.assertEqual({'partner', 'keeper'}, set(self.f.egg_scene['cast']))
+            self.play()
+
+
+class Missing(EggCase):
+    egg = dataclasses.replace(SAMPLE, cast={**SAMPLE.cast, 'dog': Cast(spot='nobody_there')})
+
+    def test_nothing_begins_while_somebody_of_the_scene_is_not_there(self):
+        self.give('charmander')
+        self.assertNotIn('hint', self.view())
+        self.assertEqual('看看', self.view()['here'][0][4])
+        self.press()
+        self.assertIsNone(self.f.egg_scene)
+
+    def test_a_place_without_a_body_is_nobody(self):
+        thing = dataclasses.replace(SAMPLE, cast={**SAMPLE.cast, 'dog': Cast(spot='farm_board')})
+        with mock.patch.object(self.f, 'locations', lambda z: [dict(SPOTS['farm_board'], trainer=None, form='')]):
+            self.assertIsNone(self.f.egg_cast(thing, 0))
 
 
 if __name__ == '__main__':

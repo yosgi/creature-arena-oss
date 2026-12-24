@@ -1,18 +1,19 @@
 """Plays the easter eggs of the stories (eggs.py): the scene, what is kept, what the browser gets.
 
 - The server decides everything and tells both browsers the same, so both trainers see one scene.
-- egg_hints.py says who suits and shows the hints before.
+- egg_hints.py says who suits and shows the hints before; egg_cast.py gathers who takes part.
 - Nothing here holds a trainer. Walking away, a battle or a dialogue ends the scene; before its
   mark() it can be tried again, afterwards it counts.
 - An egg begins only while nothing else goes on, and the news of an open road waits for its end.
 """
-from math import cos, dist, hypot, pi, sin
+from math import dist
 from random import SystemRandom
 
 from field.movement import direction
 from i18n import listing, say
 from stories import eggs
 from stories.eggs import EMOTES, FACES, MATE, PARTNER, TRAINERS
+from stories.egg_cast import BEHIND, PACE, RUN, EggCast, egg_step, length
 from stories.egg_hints import EggHints, egg_playing
 from stories.episode import Episode
 from world.regions import TILE, cell, center, clear, neighbours, route
@@ -20,9 +21,7 @@ from world.regions import TILE, cell, center, clear, neighbours, route
 LOOK = .25  # seconds between two looks around for hints
 LEAVE = 10*TILE  # who walks further away than this has left
 STILL = 1  # seconds of standing still for start='near'
-PACE, RUN = 78, 135  # pixels per second
 HOME = 3.5  # seconds at most to run back to the trainer
-BEHIND = 34
 FLY = .7  # seconds to fly up or come down
 
 
@@ -31,7 +30,7 @@ def reading(text):
     return min(5.5, 1.5+.14*len(text))
 
 
-class Eggs(EggHints):
+class Eggs(EggHints, EggCast):
     """Mixed into Field."""
 
     def init_eggs(self):
@@ -138,29 +137,17 @@ class Eggs(EggHints):
         self.notice(i, say('{mon}走到了前面。', mon=eggs.FORMS[self.players[i]['lead']]), 'confirm')
 
     # ---- The scene ----
-    def egg_partner(self, seat):
-        p = self.players[seat]
-        face = p.get('face', 0)  # nothing before the first step
-        angle = face*pi/4
-        spots = [[p['pos'][0]+a*BEHIND, p['pos'][1]+b*BEHIND] for a, b in (
-            (sin(angle), -cos(angle)), (1, 0), (-1, 0), (0, -1), (0, 1))]
-        z = p['region']
-        pos = next((s for s in spots if clear(s, z, self.walls(seat, z))), list(p['pos']))
-        return actor(pos, face, form=p['lead'], seat=seat, shiny=bool(p.get('shiny')),
-                     scale=p.get('scale', 1))
-
     def egg_begin(self, egg, take, seat, by):
+        cast = self.egg_cast(egg, by, seat)
         first = self.egg_new(egg, take)
         play = egg.takes[take]
         steps = play.steps if first or not play.short else play.short
         self.stop(by)
         self.egg_serial += 1
-        cast = {PARTNER: self.egg_partner(seat)}
         used = {step[1] for step in eggs.flat(steps) if len(step) > 1 and isinstance(step[1], str)}
-        if MATE in used and 1-seat in self.egg_seats(egg, seat):
-            cast[MATE] = self.egg_partner(1-seat)
-        for name, person in egg.cast.items():
-            cast[name] = self.egg_person(egg, person, by)
+        if (MATE in used and 1-seat in self.egg_seats(egg, seat)
+            and not any(a['seat'] == 1-seat for a in cast.values())):
+            cast[MATE] = self.egg_follower(1-seat, self.players[1-seat]['slot'])
         self.banter, self.speech = [], [None, None]
         self.bond_drop()
         self.egg_murmur, self.egg_hint, self.egg_ball = None, [None, None], [None, None]
@@ -170,19 +157,6 @@ class Eggs(EggHints):
             first=first, marked=False, cast=cast, props={}, says=[], sounds=[], steps=list(steps),
             wait=None, home=None, gift='', hides={c.spot for c in egg.cast.values() if c.spot})
         self.tick_egg_scene(0)
-
-    def egg_person(self, egg, person, by):
-        """Somebody of the cast where they stand, or, when they travel along, beside the trainer."""
-        spot = person.spot and next((s for s in self.locations(egg.z) if s['id'] == person.spot), None)
-        at = person.at or spot and (spot['x'], spot['y']) or egg.at
-        form, look, outfit = person.form, person.look, person.outfit
-        if spot and not form and look is None:
-            form, look, outfit = spot.get('form', ''), spot.get('trainer'), spot.get('outfit', '')
-        out = actor(center(*at), FACES[person.face], form=form, look=look, outfit=outfit)
-        if person.bond and self.shared_story_claimed(person.bond):
-            here = self.egg_partner(by)
-            out.update(pos=here['pos'], face=here['face'], back=by)
-        return out
 
     def tick_egg_scene(self, dt):
         s = self.egg_scene
@@ -201,6 +175,10 @@ class Eggs(EggHints):
                 # Nothing wild jumps at people who are watching.
                 self.grace[seat] = max(self.grace[seat], self.now+1.5)
         for a in s['cast'].values():
+            # The friend has gone or leads another partner now: this one goes on by itself.
+            q = a['seat'] is not None and a['seat'] != s['seat'] and self.players[a['seat']]
+            if q and (q['region'] != egg.z or q['slot'] != a['slot']):
+                a['seat'] = None
             egg_step(a, dt)
         s['says'] = [w for w in s['says'] if self.now < w['until']]
         if s['home'] is not None:
@@ -485,37 +463,6 @@ class Eggs(EggHints):
         self.egg_props = {k: list(v) for k, v in table('props') if isinstance(v, list) and len(v) == 2
                           and isinstance(v[0], str) and (v[1] is None or type(v[1]) is int)}
         self.egg_days = {k: v for k, v in table('days') if type(v) is int}
-
-
-def actor(pos, face, form='', look=None, outfit='', seat=None, **more):
-    return dict(pos=list(pos), face=face, form=form, look=look, outfit=outfit, seat=seat, back=seat,
-                path=[], speed=PACE, moving=False, pose='', pose_id=0, pose_until=0, emote=0,
-                emote_until=0, air=0, air_at=0, up=False, **more)
-
-
-def egg_step(a, dt):
-    """Walk along the path; its next point is the last entry."""
-    left = a['speed']*dt
-    a['moving'] = bool(a['path'])
-    while a['path'] and left > 0:
-        (x, y), (u, v) = a['pos'], a['path'][-1]
-        far = hypot(u-x, v-y)
-        if far > .5:
-            a['face'] = direction(u-x, v-y)
-        if far <= left:
-            a['pos'] = [u, v]
-            a['path'].pop()
-            left -= far
-        else:
-            a['pos'] = [x+(u-x)*left/far, y+(v-y)*left/far]
-            left = 0
-
-
-def length(pos, path):
-    total = 0
-    for spot in reversed(path):
-        total, pos = total+dist(pos, spot), spot
-    return total
 
 
 EPISODE = Episode(
