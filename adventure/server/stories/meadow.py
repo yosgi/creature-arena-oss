@@ -14,7 +14,7 @@ from stories.meadow_data import (BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANC
                                  HANDS, HAND_AT, HAND_GAP, HAND_VERBS, HAND_WAIT, LOST, MEADOW,
                                  MIDDLE, NAPS, RANCH, REACT, ROAD, SHOW, SIDE, SNACK, SNACK_ENDS,
                                  TOOTS, WALK_SPEED)
-from stories.meadow_flour import DUE, FLOUR, TOLD, MeadowFlour, beside_gate
+from stories.meadow_flour import DUE, FLOUR, MeadowFlour, READING, TOLD, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
 from stories.meadow_folk import FOLK, MeadowFolk
 from stories.meadow_folk import register as register_folk
@@ -62,6 +62,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.mead_hop = [None, None]  # on its belly: (at, from, to)
         self.mead_cart = None  # when the cart started
         self.mead_open = -99  # when the lane opened
+        self.mead_result = []  # who still has to hear what the three say about it
+        self.mead_notices = [None, None]  # text and sound, kept back by hold_notice
         self.mead_late = False  # the cart could not leave on the evening the lane opened
         self.mead_linger = False  # somebody still looks at the cart at the ranch
         self.mead_way_seen = None  # Xiaosui's way that was checked last (keep_clear)
@@ -234,9 +236,37 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.want_save = True
         for i in [0, 1]:
             self.changes[i] += 1
-        for i in move['seats']:
-            if self.players[i]['region'] == MEADOW and not self.fights[i] and not self.results[i]:
+        # What the three say about it is for those who watched and still stand there.
+        self.mead_result = [i for i in move['seats'] if self.road_watching(i)]
+        self.tick_result()
+        for i, held in enumerate(self.mead_notices):
+            if held:
+                self.notice(i, *held)
+        self.mead_notices = [None, None]
+
+    def tick_result(self):
+        for i in self.mead_result[:]:
+            if self.now-self.mead_open > READING or not self.road_watching(i):
+                self.mead_result.remove(i)
+            elif not self.panel[i]:  # nobody loses a page they are reading
+                self.mead_result.remove(i)
                 self.tide_open(i, 'meadow_result')
+                # Everybody it concerns gets a page of their own; the others do not listen in.
+                self.offered[i] = self.passed[1-i] = self.panel[i][1]
+
+    def road_journal(self):
+        """The open road is news for both, wherever the other one is."""
+        for seat in self.tide_seats():
+            self.record(seat, self.flags['road'])
+            # A thought about a lost battle that nobody has read yet: now it is no longer true.
+            self.words[seat] = [w for w in self.words[seat] if w[1] not in LOST]
+
+    def hold_notice(self, i):
+        """While Snorlax gets up, the note about a new page in the journal would cover its face,
+        above all on a phone. It comes when the lane is open."""
+        note = self.notices[i]
+        if self.road_move and note and len(note) == 3 and note[2] == 'pageTurn' and self.road_watching(i):
+            self.mead_notices[i], self.notices[i] = note[1:], None
 
     def tick_road_move(self):
         move = self.road_move
@@ -256,6 +286,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             self.mead_walk = None
             self.mead_effect('flop')
             self.make_room()
+        self.tick_result()
         self.tick_cart()
 
     # ---- What can be done here ----
@@ -379,7 +410,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.flags['road'] = '卡比兽醒了，让开了路。'
         self.flags['road_method'] = 'bread' if cmd == 'snack' else 'flute'
         self.want_save = True
-        self.record(i, self.flags['road'])
+        self.road_journal()
         self.start_road_move(self.flags['road_method'], [i, *(j for j in self.team(i) if j != i and j in self.mead_here())])
         self.road_hand(i)
         return True
@@ -409,6 +440,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             return
         self.flags['road_method'] = 'fight'
         self.want_save = True
+        self.road_journal()
         self.start_road_move('fight', phase='wait')
         for seat in trial.seats:
             if self.results[seat]:
@@ -454,6 +486,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         """Everything the browser draws here, in server time."""
         worn = [self.hair(n) or w and w[0] for n, w in enumerate(self.mead_head)]
         girl = self.hair('x')
+        self.hold_notice(i)
         if z != MEADOW:
             return dict(mead=dict(now=round(self.now, 2), worn=worn, hair=girl)) if any(worn) or girl else {}
         def t(v):

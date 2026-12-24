@@ -614,6 +614,154 @@ class Words(unittest.TestCase):
                 self.assertEqual(before, str(f.actions(0)['text']), key)
 
 
+class ButtonsAndWords(unittest.TestCase):
+    """What somebody says, does and offers never contradict each other."""
+    SHOWN = {PU: ('wind', 'pipe'), DUO: ('cut',), MAILI: ('scare', 'feed', 'rest')}
+    REFUSED = '收了|歇着|别碰|坐满了|不赶|下雨|睡着|草帽底下'
+
+    def test_every_person_at_every_hour_in_every_weather(self):
+        f = game()
+        f.players[0].update(region=TIDE, pos=center(30, 30))
+        f.players[1].update(region=TIDE, pos=center(30, 30))
+        offered = set()
+        for n in range(48):
+            clock(f, n/2+.02)
+            f.tick(.05)
+            for sky in ('晴', '薄雾', *sorted(RAIN)):
+                f.sky = sky
+                for key in DAYS:
+                    for walks in (False, True):
+                        who = f.folk_of(key)
+                        doing, who['doing'] = who['doing'], 'walk' if walks else who['doing']
+                        f.flags.pop('mead_met:'+key, None)
+                        for _ in range(5):
+                            f.ticket += 1
+                            f.panel[0] = (key, f.ticket)
+                            view = f.actions(0)
+                            if any(cmd == 'together' for cmd, _ in view['buttons']):
+                                at = (key, n/2, sky, str(view['text']))
+                                offered.add(key)
+                                self.assertIn(f.folk_doing(key), self.SHOWN[key], at)
+                                self.assertNotRegex(str(view['text']), self.REFUSED if key != PU else '睡着', at)
+                            f.panel[0] = None
+                        who['doing'] = doing
+        self.assertEqual(set(DAYS), offered)
+
+    def test_a_shower_does_not_take_the_button_from_an_open_page(self):
+        f = game()
+        run(f, .3)
+        f.sky = '晴'
+        f.ticket += 1
+        f.panel[0] = (MAILI, f.ticket)
+        before = f.actions(0)['buttons']
+        f.sky = sorted(RAIN)[0]
+        self.assertEqual(before, f.actions(0)['buttons'])
+        self.assertTrue(before)
+
+    def test_maili_is_late_for_lunch_and_not_for_work_at_eleven(self):
+        f = game()
+        clock(f, 10.9)
+        run(f, 1)
+        clock(f, 11.02)
+        run(f, .3)
+        self.assertEqual('walk', f.folk_doing(MAILI))
+        self.assertIn('开饭', talk(f, 0, MAILI))
+        clock(f, 14.02)
+        f.flags.pop('mead_met:'+MAILI)
+        run(f, .3)
+        self.assertIn('上班', talk(f, 0, MAILI))
+
+    def test_a_page_stays_while_the_friend_talks_to_everybody(self):
+        f = game()
+        f.flags.update({'mead_met:'+k: '1' for k in DAYS})
+        f.ticket += 1
+        f.panel[0] = (MAILI, f.ticket)
+        before = str(f.actions(0)['text'])
+        for _ in range(12):
+            f.ticket += 1
+            f.panel[1] = (PU, f.ticket)
+            f.actions(1)
+        self.assertEqual(before, str(f.actions(0)['text']))
+        self.assertLess(len(f.mead_pages), 12)
+
+
+class WhoHearsAboutIt(unittest.TestCase):
+    """The page after the scene is for those who watched, the journal for both."""
+    def play(self, way, friend):
+        f = game()
+        f.flags['flute'] = '1'
+        friend(f)
+        if way == 'lullaby':
+            run(f, 9)
+            f.players[0].update(pos=center(52, 23))
+            lead(f, 'jigglypuff')
+            f.act(0, 'site', 'road')
+            self.assertTrue(run(f, 3, lambda: f.egg_scene))
+        else:
+            wake(f, way)
+        opened = [False, False]
+        for _ in range(900):
+            f.tick(.1)
+            opened = [a or bool(p and p[0] == 'meadow_result') for a, p in zip(opened, f.panel)]
+            if f.road_ready() and f.now-f.mead_open > 2:
+                break
+        return f, opened
+
+    def test_a_friend_elsewhere_or_far_away_only_gets_the_journal(self):
+        for way in ('bread', 'flute', 'fight', 'lullaby'):
+            for where in (dict(region=TIDE, pos=center(30, 30)), dict(pos=center(20, 24))):
+                f, opened = self.play(way, lambda f: f.players[1].update(where))
+                self.assertEqual([True, False], opened, way)
+                for i in (0, 1):
+                    self.assertIn(f.flags['road'], [str(line) for line in f.log[i]], (way, i))
+
+    def test_nobody_gets_off_a_horse_for_it(self):
+        def friend(f):
+            riding(f, 1, (50, 25))
+        f, opened = self.play('flute', friend)
+        self.assertEqual([True, False], opened)
+        self.assertEqual('ride', f.players[1]['ride']['ph'])
+
+    def test_whoever_reads_hears_it_afterwards(self):
+        f = game()
+        wake(f, 'flute')
+        self.assertTrue(run(f, 60, lambda: f.road_move['phase'] == 'leave'))
+        f.ticket += 1
+        page = f.panel[1] = (PU, f.ticket)
+        f.offered[1] = f.passed[0] = f.ticket  # the friend does not listen in
+        self.assertTrue(run(f, 60, f.road_ready))
+        run(f, 1)
+        self.assertEqual(page, f.panel[1])
+        f.panel[1] = None
+        run(f, .3)
+        self.assertEqual('meadow_result', f.panel[1][0])
+
+    def test_a_lost_battle_is_forgotten_once_it_has_woken(self):
+        f = game(solo=True)
+        f.road_lost(0, 0)
+        f.panel[0] = None
+        wake(f, 'fight')
+        self.assertEqual([], f.words[0])
+
+    def test_the_note_about_the_journal_waits_until_it_has_left(self):
+        f = game()
+        run(f, 9)
+        lead(f, 'jigglypuff')
+        f.act(0, 'site', 'road')
+        self.assertTrue(run(f, 3, lambda: f.egg_scene))
+        seen = []
+        for _ in range(1200):
+            f.tick(.1)
+            for i in (0, 1):
+                note = f.view(i).get('notice')
+                if note and '路上的事' in str(note[1]) and i not in seen:
+                    self.assertTrue(f.road_ready())
+                    seen.append(i)
+            if len(seen) == 2:
+                break
+        self.assertEqual([0, 1], sorted(seen))
+
+
 class NobodyWalksThroughIt(unittest.TestCase):
     def test_a_day_around_the_sleeping_snorlax(self):
         for way in NAPS:
@@ -623,8 +771,14 @@ class NobodyWalksThroughIt(unittest.TestCase):
             f.flags.update(road='1', road_method=way, mead_flour='-5', mead_told='1')
             f.make_room()
             walls = set(f.nap_cells())
-            for _ in range(4800):
-                f.tick(.1)
+            day = None
+            for _ in range(1920):
+                f.tick(.25)  # nobody crosses a cell in this time
+                if day != (day := f.wild_days['windmill_meadow']):
+                    # Wild partners stay near home; those who live far away only cost time.
+                    for m in [m for m in f.local[MEADOW].values() if dist(m['home'], center(*NAPS[way])) > 9*24]:
+                        f.take(m)
+                    self.assertTrue(f.local[MEADOW], way)
                 inside = [k for k in DAYS if cell(f.folk_of(k)['pos']) in walls]
                 r = f.life.residents[5]
                 inside += ['xiaosui'] if r.z == MEADOW and cell(r.pos) in walls else []

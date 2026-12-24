@@ -796,6 +796,21 @@ msgstr "Scaring birds! They get there before me every day!"
 
 #. said by 麦粒
 #: server/stories/meadow_folk.py
+msgid "让一让！开饭要迟到了！"
+msgstr "Make way! I’m late for lunch!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "你饿坏了吧？"
+msgstr "You must be starving."
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "鸟饿坏了！我请客！一只一粒！"
+msgstr "The birds are starving! My treat! One grain each!"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
 msgid "下班啦！今天也没赶走！"
 msgstr "Work’s over! Didn’t scare them off today either!"
 
@@ -1164,7 +1179,7 @@ msgstr "...Why does my face feel cold?"
 
 #: server/stories/meadow_words.py
 msgid "给它一份蜂蜜面包"
-msgstr "Give it a honey bread"
+msgstr "Give it some honey bread"
 
 #: server/stories/meadow_words.py
 msgid "吹响竹笛"

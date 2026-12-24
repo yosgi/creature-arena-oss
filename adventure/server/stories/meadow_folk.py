@@ -48,6 +48,7 @@ MEET = {
         'feed': (('麦粒', '排队排队！一只一粒！'), ('B', '你在喂鸟呀？'), ('麦粒', '我是赶鸟的！喂饱了，它们才飞得动嘛。')),
         'rest': (('麦粒', '你看见我的鸟了吗？四十一只！我就是专门赶它们的！'), ('B', '那它们走了，不是正好吗？'), ('麦粒', '……对哦。可我想它们了。')),
         'walk': (('麦粒', '让一让！我上班要迟到了！'), ('B', '你上什么班？'), ('麦粒', '赶鸟！它们每天都比我先到！')),
+        'lunch': (('麦粒', '让一让！开饭要迟到了！'), ('B', '你饿坏了吧？'), ('麦粒', '鸟饿坏了！我请客！一只一粒！')),
         'home': (('麦粒', '下班啦！今天也没赶走！'), ('B', '没赶走什么？'), ('麦粒', '鸟呀！明天它们还来，我也还来！')),
         'wet': (('麦粒', '嘘！帽子里坐满了！'), ('B', '……谁坐满了？'), ('麦粒', '鸟呀！我是赶它们的。下雨天不赶。')),
     },
@@ -99,7 +100,9 @@ NEWS = {
                 gone='它跟你们走了？那鸟以后睡哪儿呀？……我的帽子够不够大？'),
 }
 BED = ('嘘——队长在我帽子里。它也睡了。', '小穗姐说，睡在面粉袋上，会梦见下雪。')
+# What the two can do with them: effect, button.
 GIFTS = {PU: ('wind', '跟他一起试风向'), DUO: ('straw', '帮她接一捆麦子'), MAILI: ('bird', '跟他学吹口哨')}
+GIFT_WHILE = {PU: ('wind', 'pipe'), DUO: ('cut',), MAILI: ('scare', 'feed', 'rest')}
 
 
 def register(places):
@@ -239,7 +242,8 @@ class MeadowFolk:
         doing = self.folk_doing(key)
         # From 18:00 on every walk leads away from the work.
         off = doing == 'walk' and plan(key, self.life.hour(self.now))[1] in ('home', 'rest')
-        special = 'home' if off else (
+        lunch = doing == 'walk' and plan(key, self.life.hour(self.now))[1] == 'feed'
+        special = 'home' if off else 'lunch' if lunch else (
             'dark' if doing == 'nap' and self.life.night(self.now) else doing)
         return special if special in words else doing
 
@@ -248,11 +252,14 @@ class MeadowFolk:
         self.mead_turn[i, key] = n+1
         return n
 
+    def folk_gift(self, key):
+        """Whether they can show the two something now. It has to fit what one sees and hears: no
+        sheaf from somebody who has stopped cutting, no bird on a head while all hide under a hat."""
+        return self.folk_doing(key) in GIFT_WHILE.get(key, ()) and not (key == MAILI and self.sky in RAIN)
+
     def folk_panel(self, i, key, ticket):
-        rows = self.page(ticket, lambda: self.folk_rows(i, key))
-        buttons = []
-        if key in GIFTS and self.folk_of(key)['doing'] not in ('nap', 'walk'):
-            buttons = [['together', GIFTS[key][1]], ['bye', '不打扰了']]
+        rows, gift = self.page(ticket, lambda: (self.folk_rows(i, key), self.folk_gift(key)))
+        buttons = [['together', GIFTS[key][1]], ['bye', '不打扰了']] if gift else []
         return self.story_panel(dict(ticket=ticket, id=key, title=NAMES[key], buttons=buttons, form='', level=0,
                                      text=self.tide_lines(rows)))
 

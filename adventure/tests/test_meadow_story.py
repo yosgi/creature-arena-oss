@@ -1,7 +1,9 @@
 """Windmill Meadow: pushing Snorlax, the ways to wake it, where it goes, the flour and the people."""
 import unittest
 from math import dist
+from unittest.mock import patch
 
+from field import population, spacing
 from reading import read_all
 from rooms.session import Adventure
 from stories.meadow_data import BODY, CART_CELLS, HANDS, MEADOW, NAPS, RANCH, SHOW
@@ -11,13 +13,24 @@ from world.places import SPOTS
 from world.regions import cell, center, clear, route
 
 
+def spread_once(z, n, rng, rows={}):
+    """The places of the wild partners. Only those of the meadow differ from game to game here: to lay
+    out the other 26 maps took nearly all the time of these tests."""
+    if z == MEADOW:
+        return spacing.spread(z, n, rng)
+    if (z, n) not in rows:
+        rows[z, n] = spacing.spread(z, n, rng)
+    return [list(at) for at in rows[z, n]]
+
+
 def game(solo=False):
     g = Adventure()
     g.players[0]['name'], g.players[1]['name'] = '甲', '乙'
     g.solo = solo
     g.open_picker()
-    for i in range(1 if solo else 2):
-        g.choose(i, [i])
+    with patch.object(population, 'spread', spread_once):
+        for i in range(1 if solo else 2):
+            g.choose(i, [i])
     f = g.field
     f.panel = [None, None]
     clock(f, 9)

@@ -24,7 +24,11 @@ class MeadowWords:
         """The words of this talk, chosen when it is read for the first time."""
         if ticket not in self.mead_pages:
             rows = choose()
-            self.mead_pages = dict([*self.mead_pages.items()][-7:]+[(ticket, rows)])
+            # A few more than the open ones, since a friend may still turn to a page just closed.
+            reading = {p[1] for p in self.panel if p}
+            old = [t for t in self.mead_pages if t not in reading][:-7]
+            self.mead_pages = {t: page for t, page in self.mead_pages.items() if t not in old}
+            self.mead_pages[ticket] = rows
         return self.mead_pages[ticket]
 
     def road_xiaosui_here(self):

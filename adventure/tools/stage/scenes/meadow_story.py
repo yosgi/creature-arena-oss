@@ -2,6 +2,7 @@
 flour cart, and the people of the meadow at different hours."""
 from stories.meadow_data import MEADOW, NAPS
 from stories.meadow_flour import DUE, FLOUR
+from stories.meadow_lullaby import HAIR
 from world.regions import center
 
 
@@ -149,6 +150,26 @@ def lullaby(form='jigglypuff'):
     return play
 
 
+def drawn(kind, faces=(0, 6)):
+    """Both trainers and Xiaosui with what Jigglypuff has drawn, looking these ways."""
+    def play(s):
+        later('lullaby', 9)(s)
+        f = s.f
+        f.flags[HAIR] = f'{f.hair_day()}:{kind}:01x'
+        s.at('windmill_meadow', 50, 25)
+        for i, face in enumerate(faces):
+            f.players[i].update(pos=center(50+2*i, 25), face=face)
+    return play
+
+
+def sing_button(s):
+    """A singer in front of a trainer beside sleeping Snorlax: what does the button say?"""
+    stands(met(s), 53)
+    sings(s, 'jigglypuff')
+    s.f.gains = [None, None]
+    s.quiet()
+
+
 def sing_again(s):
     later('lullaby')(s)
     x, y = NAPS['lullaby']
@@ -173,6 +194,8 @@ SCENES = {
     'up_flute': later('flute', 17.4), 'after_night': later('bread', 22),
     'egg_lullaby': lullaby(), 'egg_lullaby_small': lullaby('igglybuff'),
     'egg_lullaby_big': lullaby('wigglytuff'), 'sing_again': sing_again,
+    'sing_button': sing_button, 'drawn_curls': drawn('curls'), 'drawn_moustache': drawn('moustache'),
+    'drawn_whiskers': drawn('whiskers'), 'drawn_back': drawn('curls', (4, 2)),
     'flour_ranch': ranch, 'flour_evening': cart_waits(17.3), 'flour_night': cart_waits(21),
     'flour_morning': cart_waits(7), 'found_flute': found_flute,
     'mill_day': mill, 'mill_night': lambda s: mill(s, 22, 7),

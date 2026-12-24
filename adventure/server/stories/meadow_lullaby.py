@@ -162,6 +162,7 @@ class MeadowLullaby:
         self.flags['road'] = '卡比兽醒了，让开了路。'
         self.flags['road_method'] = 'lullaby'
         self.want_save = True
+        self.road_journal()
         slept = [i for i in self.tide_seats() if self.dozing(i)]
         move = self.start_road_move('lullaby', slept or [self.egg_scene['by']], 'show')
         move['at'] = self.now

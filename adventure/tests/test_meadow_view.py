@@ -35,6 +35,42 @@ class View(unittest.TestCase):
           console.log(JSON.stringify(out))''')
         self.assertEqual([1]*5+[0]+[1]*3, got)  # the same sound twice stays silent
 
+    def test_the_button_says_sing_and_not_boss(self):
+        from test_meadow_story import game, lead, run
+        f = game()
+        run(f, 9)
+        spot = lambda: next(s for s in f.trip_view(0)['spots'] if s['id'] == 'road')
+        boss = spot()
+        lead(f, 'jigglypuff')
+        run(f, .3)
+        song = spot()
+        self.assertEqual('唱首歌', str(song['verb']))
+        self.assertTrue(boss['difficulty'] and song['difficulty'])
+        out = subprocess.run(['node', '--input-type=module', '-e', '''
+          globalThis.document={documentElement:{lang:'zh',classList:{contains:()=>false},hasAttribute:()=>false},querySelector:()=>null,getElementById:()=>null}
+          globalThis.localStorage={getItem:()=>null};globalThis.location={search:''}
+          const n=await import(%s);console.log(JSON.stringify([%s].map(d=>n.gradeOf(d)??null)))''' % (
+              json.dumps((STORY.parents[1] / 'field/nearby.js').as_uri()),
+              ','.join(json.dumps(dict(verb=str(s.get('verb') or ''), difficulty=s['difficulty'])) for s in (boss, song)))],
+            capture_output=True, text=True, check=True)
+        self.assertEqual([boss['difficulty'], None], json.loads(out.stdout))
+
+    def test_sounds_fade_with_the_distance(self):
+        got = node('''
+          let n=0, t=10; const at={near:[1300,600],away:[1000,600],far:[300,190]}
+          const loud=(kind,me,mine,other,couch=false,seat=0,z=5)=>{t+=5; document.documentElement.hasAttribute=()=>couch
+            const s={solo:false,players:[],scene:{trip:{mead:{now:t,fx:[[++n,kind,t,seat,'']]}}}}
+            s.players[me]={pos:at[mine],region:5}; s.players[1-me]={pos:at[other],region:z}
+            return S.sounds(s,me).map(q=>q[1].volume)[0]??0}
+          console.log(JSON.stringify([loud('roll',0,'near','far'),loud('roll',1,'away','near'),loud('roll',1,'far','near'),
+            loud('roll',0,'far','near',true),loud('bird',0,'far','near',false,0),loud('bird',1,'near','far',false,0)]))''')
+        near, away, far, couch, own, others = got
+        self.assertEqual(1, near)
+        self.assertTrue(0 < away < 1)
+        self.assertEqual(0, far)
+        self.assertEqual(1, couch)  # one screen for two: the closer one counts
+        self.assertEqual([1, 0], [own, others])  # a whistle comes from whoever whistles
+
     def test_no_hands_clap_for_a_friend_who_is_elsewhere(self):
         got = node('''
           const at=both=>{ovals.length=0;const m=mead(10,{move:{way:'flute',phase:'hands',at:9.6,n:2,lead:0,both}})
