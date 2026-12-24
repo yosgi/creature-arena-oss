@@ -6,7 +6,8 @@ from math import dist
 from field.movement import direction
 
 from stories.meadow_data import (ALONE_RESULTS, AWAKE, BODY, BOTH_RESULTS, CHEERS, ENTRANCE, HOP,
-                                 JOURNAL, MEADOW, MUMBLES, NAPS, ROAD, SHOVE, SIDE, SLIDE, WAITS_AT)
+                                 JOURNAL, MEADOW, MUMBLES, NAPS, PAT, PAT_AT, PAT_LEAVE, ROAD, SHOVE, SIDE,
+                                 SLIDE, WAITS_AT)
 from world.regions import TILE, cell, center, clear, route
 
 STEP = 118  # pixels a second on the way to one's place
@@ -115,10 +116,11 @@ class MeadowPlay:
                 and dist(p['pos'], center(*SIDE)) < 6*TILE)
 
     def mead_react_now(self):
-        return any(self.mead_shove) or bool(self.mead_react and self.now-self.mead_react['at'] < 2.6)
+        return bool(any(self.mead_shove) or self.mead_pat
+                    or self.mead_react and self.now-self.mead_react['at'] < 2.6)
 
     def road_push(self, i):
-        if not self.road_asleep() or self.mead_react and self.now-self.mead_react['at'] < 1.2:
+        if not self.road_asleep() or self.mead_pat or self.mead_react and self.now-self.mead_react['at'] < 1.2:
             return
         for seat in [0, 1] if self.solo else [i]:
             if self.held(seat) or self.players[seat]['region'] != MEADOW:
@@ -131,13 +133,63 @@ class MeadowPlay:
 
     def stop_pushing(self):
         """It woke up, or a battle with it began."""
+        self.mead_pat = None
         for i in range(2):
             if self.pushing(i):
                 self.mead_shove[i] = self.mead_go[i] = None
                 self.players[i]['moving'] = False
                 self.changes[i] += 1
 
+    # ---- A pat on the head ----
+    def pat_next(self):
+        """The next in the row steps under the paw."""
+        while self.mead_pat:
+            i = self.mead_pat['seats'][0]
+            p = self.players[i]
+            if (p['region'] == MEADOW and not self.offline[i] and not self.fights[i] and not p.get('ride')
+                    and self.scene_walk(i, PAT_AT, 0)):
+                self.mead_pat['at'] = None
+                return
+            self.pat_done()
+
+    def pat_done(self):
+        self.changes[self.mead_pat['seats'].pop(0)] += 1
+        if not self.mead_pat['seats']:
+            self.mead_pat = None
+
+    def tick_pat(self):
+        pat = self.mead_pat
+        if not pat:
+            return
+        i = pat['seats'][0]
+        if not self.road_asleep():
+            for seat in pat['seats']:
+                self.mead_go[seat] = None
+                self.players[seat]['moving'] = False
+                self.changes[seat] += 1
+            self.mead_pat = None
+        elif self.players[i]['region'] != MEADOW or self.offline[i] or self.fights[i]:
+            self.pat_done()
+            self.pat_next()
+        elif pat['at'] is None:
+            if self.mead_go[i]:
+                return
+            if dist(self.players[i]['pos'], PAT_AT) > 2:  # did not get there
+                self.pat_done()
+                return self.pat_next()
+            pat['at'] = self.mead_react['at'] = self.now
+            self.mead_effect('pat', i)
+            if not pat['said'] and self.life.residents[WAITS_AT].z == MEADOW:
+                self.mead_say('xiaosui', CHEERS['pat'])
+            pat['said'] = True
+        elif self.now-pat['at'] >= PAT:
+            self.pat_done()
+            if self.mead_pat:
+                self.scene_walk(i, center(*PAT_LEAVE), 6)
+                self.pat_next()
+
     def tick_push(self):
+        self.tick_pat()
         if any(self.mead_shove) and not self.road_asleep():
             self.stop_pushing()
         for i, at in enumerate(self.mead_shove):
@@ -155,13 +207,14 @@ class MeadowPlay:
             kinds = BOTH_RESULTS if both else ALONE_RESULTS
             kind = kinds[n % len(kinds)]
             self.mead_react = dict(kind=kind, at=self.now, seats=busy)
-            self.mead_effect(kind, busy[0])
+            if kind != 'pat':
+                self.mead_effect(kind, busy[0])
             if both and 'mead_pushed' not in self.flags:
                 self.flags['mead_pushed'] = '1'
                 self.want_save = True
                 for i in self.tide_seats():
                     self.record(i, JOURNAL['push'])
-            if self.life.residents[WAITS_AT].z == MEADOW:
+            if kind != 'pat' and self.life.residents[WAITS_AT].z == MEADOW:
                 self.mead_say('xiaosui', CHEERS[kind])
             for i in busy:
                 self.mead_shove[i] = None
@@ -170,6 +223,9 @@ class MeadowPlay:
                     a = list(self.players[i]['pos'])
                     self.mead_slide[i] = (self.now+(.5 if kind == 'roll' else 0), a, center(50, SIDE[1]+i))
                 self.changes[i] += 1
+            if kind == 'pat':  # the nearer one first
+                self.mead_pat = dict(seats=busy[::-1], at=None, said=False)
+                self.pat_next()
         for i, slide in enumerate(self.mead_slide):
             if slide:
                 at, a, b = slide

@@ -389,7 +389,9 @@ const family = (form, path, scales, { speed = 16, gap = 17, nap = true, night = 
   const { t, dark, objects, people, o, c } = E, pts = px(path), dt = tick(o, t)
   if (!inView(E, (pts[0][0] + pts.at(-1)[0]) / 2, (pts[0][1] + pts.at(-1)[1]) / 2, 260)) return
   if (nap && dark > .5 && !night) return scales.forEach((s, n) => { const u = pts[0][0] + n * 13 - 10, v = pts[0][1] + (n % 2) * 6; objects.push([v, () => { E.wild(form, u, v, n % 2 ? 1 : 7, 'Sleep', s, t * .5 + n); if (!n) drawEmote(c, EMOTES.sleep, u, v, t, 24) }]) })
-  const head = stroll(pts, o.clock || 0, speed), d = near(people, head.u, head.v), stop = d < 44
+  const head = stroll(pts, o.clock || 0, speed), d = near(people, head.u, head.v)
+  // Decided once for a moment, or the second camera would see it stop a step earlier.
+  const stop = o.stop = dt || o.stop === undefined ? d < 44 : o.stop
   o.clock = (o.clock || 0) + (stop ? 0 : dt)
   scales.forEach((s, n) => { const q = stroll(pts, o.clock - n * gap / speed, speed), look = stop && people.reduce((a, b) => Math.hypot(b[0] - q.u, b[1] - q.v) < Math.hypot(a[0] - q.u, a[1] - q.v) ? b : a); objects.push([q.v + n * .01, () => { E.wild(form, q.u, q.v, stop ? FACE(look[0] - q.u, look[1] - q.v) : q.face, q.walk && !stop ? 'Walk' : 'Idle', s, t + n * .4); if (stop && !n) drawEmote(c, EMOTES.heart, q.u, q.v, t, 26) }]) })
 } })

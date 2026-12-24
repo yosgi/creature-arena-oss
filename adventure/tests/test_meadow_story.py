@@ -6,7 +6,7 @@ from unittest.mock import patch
 from field import population, spacing
 from reading import read_all
 from rooms.session import Adventure
-from stories.meadow_data import BODY, CART_CELLS, HANDS, MEADOW, NAPS, RANCH, SHOW, WAITS_AT
+from stories.meadow_data import BODY, BOTH_RESULTS, CART_CELLS, HANDS, MEADOW, NAPS, PAT_AT, RANCH, SHOW, WAITS_AT
 from stories.meadow_flour import FLOUR, beside_gate
 from stories.meadow_folk import DAYS, DUO, LINES, MAILI, MAILI_BED, PU
 from world.places import SPOTS
@@ -205,7 +205,7 @@ class Push(unittest.TestCase):
             self.assertTrue(f.held(0))  # a friend is near and may still join in
             run(f, 1.6)  # the few steps to its side included
             seen.append(f.mead_react['kind'])
-            run(f, 3)
+            run(f, 4)  # a few steps under the paw and a pat take longest
             self.assertTrue(clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)))
             self.assertFalse(f.held(0))
         self.assertEqual(3, len(set(seen)))
@@ -218,6 +218,49 @@ class Push(unittest.TestCase):
         f.act(0, 'site', 'mead_push')
         run(f, 2)
         self.assertIsNotNone(f.mead_react)
+
+    def test_a_pat_goes_to_one_after_the_other_right_under_the_paw(self):
+        for solo in (False, True):
+            f = game(solo)
+            for i in range(2):
+                f.players[i].update(pos=center(53, 23+i))
+            f.mead_pushes = [0, BOTH_RESULTS.index('pat')]
+            f.act(0, 'site', 'mead_push')
+            f.act(1, 'site', 'mead_push')
+            self.assertTrue(run(f, 6, lambda: f.mead_pat))
+            order = []
+            for _ in range(200):
+                f.tick(.05)
+                if not f.mead_pat:
+                    break
+                kind, at, seat = f.road_view(0, MEADOW)['mead']['react']
+                self.assertEqual(('pat', f.mead_pat['seats'][0]), (kind, seat))
+                self.assertFalse({'mead_push'} & ids(f, 0))
+                self.assertTrue(f.held(seat))
+                if at:  # False on the way there
+                    self.assertLess(dist(f.players[seat]['pos'], PAT_AT), 2)
+                    self.assertGreater(dist(f.players[1-seat]['pos'], PAT_AT), 30)  # nobody in between
+                    if seat not in order:
+                        order.append(seat)
+            self.assertEqual([1, 0], order)
+            self.assertFalse(f.held(0) or f.held(1))
+            for p in f.players:
+                self.assertTrue(clear(p['pos'], MEADOW, f.walls(0, MEADOW)))
+
+    def test_a_pat_ends_when_somebody_leaves_or_it_wakes_up(self):
+        for leave in (lambda f: f.offline.__setitem__(1, True), lambda f: f.players[1].update(region=RANCH),
+                      lambda f: f.road_solve(0, 'road', 'help')):
+            f = game()
+            f.flags['flute'] = '1'
+            for i in range(2):
+                f.players[i].update(pos=center(53, 23+i))
+            f.mead_pushes = [0, BOTH_RESULTS.index('pat')]
+            f.act(0, 'site', 'mead_push')
+            f.act(1, 'site', 'mead_push')
+            self.assertTrue(run(f, 6, lambda: f.mead_pat))
+            leave(f)
+            self.assertTrue(run(f, 5, lambda: not f.mead_pat))
+            self.assertFalse(f.pushing(0) or f.pushing(1))
 
     def test_together_it_rolls_over_and_back(self):
         for solo in (False, True):

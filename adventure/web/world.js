@@ -748,7 +748,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     // The hint for A floats above each head, gold for 1P and blue for 2P. In a merged view both
     // layers draw both hints, so none is cut at the seam.
     if(p.region===region) {
-      const high=chair ? 0 : meadow.lift(s,i,t) // in the air, or on Snorlax
+      const high=chair ? 0 : meadow.nameLift(s,i,t) // in the air, or on Snorlax
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : '', tag=co?.tags?.[i]
       const named=tag || (i!==me && !s.solo ? p.name : ''), size=named===tag?14:Math.min(90,String(named).length*7)
       labels.person(a,b,up+high,named?size:0).forEach(labels.keepFree)
@@ -779,12 +779,13 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.textAlign='center'
         c.strokeStyle='#132d37'
         c.lineWidth=2
+        c.lineJoin='round' // no spikes at the corners of a letter
         // Close together, the longer label of the one who is in a battle moves up a line.
         const label=p.battling?tag + ' · '+tr('对战中'):tag, other=pos[1-i]
         const over=p.battling && other && Math.abs(other[0]-a)<50 && Math.abs(other[1]-b)<16 ? 11:0
         // Two on one mount share a spot, so their tags stand side by side.
         const q=s.players[1-i], pair=p.ride && q.ride && other && Math.hypot(other[0]-a,other[1]-b)<3
-        const x=pair ? a+(tag==='2P'?10:-10):a, y=b-28-over-(pair ? Math.max(up,mounts.lift(q,1-i)):up)-(chair ? 0 : meadow.lift(s,i,t))
+        const x=pair ? a+(tag==='2P'?10:-10):a, y=b-28-over-(pair ? Math.max(up,mounts.lift(q,1-i)):up)-(chair ? 0 : meadow.nameLift(s,i,t))
         c.strokeText(label,x,y)
         c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
         c.fillText(label,x,y)
@@ -795,7 +796,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.strokeStyle='#132d37'
         c.lineWidth=2
         const label=p.battling?tr('{name} · 对战中', { name: p.name }):p.name
-        const y=b-28-up-(chair ? 0 : meadow.lift(s,i,t))
+        const y=b-28-up-(chair ? 0 : meadow.nameLift(s,i,t))
         c.strokeText(label,a,y)
         c.fillStyle='#c3fff2'
         c.fillText(label,a,y)

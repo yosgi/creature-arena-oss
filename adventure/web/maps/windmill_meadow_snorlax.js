@@ -36,11 +36,17 @@ function face(p, x, y, { eyes = 'shut', mouth = 'smile', turn = 0, tilt = 0 } = 
     if (eyes === 'shut') arc(p, a - 5, a + 5, q => b + 1 + ((q - a) / 5) ** 2 * -1.6, ink, 2)
     else if (eyes === 'happy') arc(p, a - 5, a + 5, q => b - 2 + ((q - a) / 5) ** 2 * 3.4, ink, 2)
     else if (eyes === 'dizzy') for (let k = -3; k <= 3; k++) { p.set(a + k, b + k, ink); p.set(a + k, b - k, ink); p.set(a + k + 1, b + k, ink); p.set(a + k + 1, b - k, ink) }
-    else if (eyes === 'one' && s < 0) arc(p, a - 5, a + 5, q => b + 1 + ((q - a) / 5) ** 2 * -1.6, ink, 2)
-    else { p.ball(a, b, 4.2, 4.6, '#fffdf4', { flat: 1, lo: 4 }); p.ball(a + turn * 1.5, b + .6, 2.6, 3, INK, { flat: 0, lo: 0 }); p.set(a - 1 + turn, b - 1, [255, 255, 255]); if (eyes === 'half') for (let q = -5; q <= 5; q++) for (let k = -5; k < 0; k++) p.set(a + q, b + k, K(CREAM)[3]) }
+    else if (eyes === 'peek' && s < 0) arc(p, a - 5, a + 5, q => b + 1 + ((q - a) / 5) ** 2 * -1.6, ink, 2)
+    else { p.ball(a, b, 4.2, 4.6, '#fffdf4', { flat: 1, lo: 4 }); p.ball(a + turn * 1.5, b + .6, 2.6, 3, INK, { flat: 0, lo: 0 }); p.set(a - 1 + turn, b - 1, [255, 255, 255]); if (eyes === 'peek') for (let q = -5; q <= 5; q++) { const lid = Math.round(-3 + q * q * .1); for (let k = -5; k < lid; k++) if (q * q / 18 + k * k / 22 < 1.1) p.set(a + q, b + k, K(CREAM)[4]); p.set(a + q, b + lid, ink); p.set(a + q, b + lid + 1, ink) } if (eyes === 'half') for (let q = -5; q <= 5; q++) for (let k = -5; k < 0; k++) p.set(a + q, b + k, K(CREAM)[3]) }
   }
   const m = x + u, n = y + 7
-  if (mouth === 'smile') { arc(p, m - 9, m + 9, q => n + 1.6 - ((q - m) / 9) ** 2 * 2); for (const s of [-6, 6]) p.poly([[m + s - 2, n + 1], [m + s + 2, n + 1], [m + s, n - 4]], CLAW, 5) }
+  if (mouth === 'smile' || mouth === 'soft') {
+    // soft: the corner towards the lifted paw goes up.
+    const line = q => n + 1.6 - ((q - m) / 9) ** 2 * (mouth === 'soft' && q > m ? 3.6 : 2)
+    arc(p, m - 9, m + 9, line)
+    for (const s of [-6, 6]) p.poly([[m + s - 2, n + 1], [m + s + 2, n + 1], [m + s, n - 4]], CLAW, 5)
+    if (mouth === 'soft') arc(p, m + 4, m + 9, line)
+  }
   else {
     const h = mouth === 'wide' ? 9 : mouth === 'snore' ? 5 : 3.4, w = mouth === 'wide' ? 12 : mouth === 'snore' ? 7 : 8
     p.ball(m, n + 1, w + 1, h + 1, INK, { flat: 1, lo: 0 }); p.ball(m, n + 1, w, h, MOUTH, { flat: .4 })
@@ -79,20 +85,20 @@ export function lie(breath = 0, { eyes = 'shut', mouth = breath > .5 ? 'snore' :
   return p.edge(.4).shadow(4, 0, 68, 9)
 }
 
-// An arm that pats a head while it lies there, a picture of its own in the place of lie(). The near
-// one comes from under the chin, the far one from behind the head: both leave the face free.
-// (tx, ty): where the head is, k: from the body (0) to over it (1), beat 0..1: how far the paw is up.
+// The same arm lifted to pat the head of whoever stands beside its cheek (PAT_AT in meadow_data.py).
+// k: from its side (0) to over the head (1), up 0..1: how far it is off the hair.
 // part: the arm is behind the trainer, the paw on top.
-export function pat(side, tx, ty, k, beat, part) {
-  const p = new Pix(124, 116, 118, 98), near = side === 'near'
-  const from = near ? [-30, -5] : [-36, -42], rest = near ? [-48, -2] : [-50, -50]
-  const x = rest[0] + (tx - rest[0]) * k, y = rest[1] + (ty - rest[1]) * k ** 1.5 - beat * 7
-  const bend = near ? [-50 + (tx + 1) * .5 * k, 9 + 6 * k] : [-48 - 14 * k, -50 - 42 * k], points = []
-  for (let n = 0; n <= 10; n++) { const q = n / 10, a = (1 - q) ** 2, b = 2 * q * (1 - q), c = q * q; points.push([from[0] * a + bend[0] * b + x * c, from[1] * a + bend[1] * b + y * c, 10 + Math.sin(q * 3.14) * 1.5]) }
-  if (part === 'arm') { limb(p, points); return p.edge(.4) }
-  p.ball(x, y, 12, 10, FUR)
-  for (const d of [-6, 0, 6]) p.poly([[x + d - 5, y + 5], [x + d - 1, y + 5], [x + d - 4, y + 12 - Math.abs(d) * .3]], CLAW, 4)
-  return p.edge(.4)
+export function pat(k, up, part) {
+  const p = new Pix(84, 78, 64, 64), a = -.81 * k, dx = Math.cos(a), dy = Math.sin(a), x0 = -29, y0 = -13 - up * 3
+  const x = x0 + dx * 20, y = y0 + dy * 20
+  limb(p, [[x0, y0, 9], [(x0 + x) / 2, (y0 + y) / 2, 10], [x, y, 9.5]])
+  p.edge(.4)
+  // The paw is the front end of the same picture.
+  if (part === 'paw') for (let v = 0; v < p.h; v++) for (let u = 0; u < p.w; u++) if ((u - p.ax - x) * dx + (v - p.ay - y) * dy < -4) p.cut(u - p.ax, v - p.ay)
+  // The claws lie on the belly at rest and bend down over the hair.
+  if (k > .5) for (const d of [-5, 0, 5]) p.poly([[x + d - 1, y + 5], [x + d + 3, y + 5], [x + d + 1, y + 11 - Math.abs(d) * .3]], CLAW, 4)
+  else claws(p, x + 3, y, 5, 1.6)
+  return p
 }
 
 // Upright. sit: feet towards us; otherwise step -1, 0, 1 lifts the left or right foot.

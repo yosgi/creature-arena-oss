@@ -143,19 +143,10 @@ function walking(m, now) {
   return { img: upright({ turn, back, step: foot > .3 ? 1 : foot < -.3 ? -1 : 0, eyes: gay ? 'happy' : 'open' }), x: at[0], y: at[1] + 8 - Math.abs(foot) * 2,
     angle: foot * (gay ? .1 : .055), tune: gay, follow: gay && dx, walks: foot }
 }
-// Which arm reaches the head of somebody beside it: [arm, x, y of the head], in steps so that few
-// pictures exist. Without anybody the near one pats the air.
-function patted(pos = []) {
-  const arms = []
-  for (const p of pos) {
-    if (!p) continue
-    const u = p[0] - LANE[0], v = p[1] - LANE[1], side = v < -18 ? 'far' : 'near'
-    if (u > -112 && u < -58 && v > -62 && v < 20 && !arms.some(q => q[0] === side)) arms.push([side, clamp(Math.round(u / 4) * 4, -104, -80), clamp(Math.round(v / 4) * 4, -56, 8) - 36])
-  }
-  return arms.length ? arms : [['near', -96, -31]]
-}
+// How far the arm is up, a seconds into the pat.
+const raised = a => steps(ease(Math.min(span(a, 0, .4), 1 - span(a, 1.8, 2.2))))
 const patting = (...q) => picture('pat' + q, () => pat(...q))
-function pose(m, now, pos) {
+function pose(m, now) {
   if (m.walk) return walking(m, now)
   if (m.move) return awake(m, now)
   if (m.nap) {
@@ -176,10 +167,10 @@ function pose(m, now, pos) {
   if (shove.length) return { ...out, img: lying({ breath: .25, dent: -26 }), x: x + Math.sin(now * 38) * .6, asleep: false }
   if (!m.react) return out
   const [kind, at] = m.react, a = now - at
-  if (kind === 'pat' && a < 2.2) {
-    // An arm comes over to whoever pushed, the near one to seat 2 and the far one to seat 1.
-    const arms = patted(pos)
-    return { ...out, img: lying({ breath: .3, eyes: a > .3 && a < 1.7 ? 'one' : 'shut', arm: !arms.some(q => q[0] === 'near') }), pat: a, arms, asleep: false }
+  if (kind === 'pat') {
+    // One eye half open: somebody steps under its paw, and gets a pat.
+    const on = typeof at === 'number' && a < 2.2
+    return { ...out, img: lying({ breath: .3, eyes: !at || a < 1.9 ? 'peek' : 'shut', mouth: on && a > .4 && a < 1.9 ? 'soft' : 'smile', arm: !on }), pat: on ? a : undefined, asleep: false }
   }
   if (kind === 'boing' && a < 1.3) return { ...out, img: lying({ breath: a < .12 ? .1 : 1 }), sy: 1 + Math.sin(a * 21) * .12 * Math.exp(-a * 3), sx: 1 - Math.sin(a * 21) * .05 * Math.exp(-a * 3), asleep: false }
   if (kind === 'giggle' && a < 2) return { ...out, img: lying({ breath: .5, eyes: 'happy', mouth: 'chew' }), angle: Math.sin(a * 26) * .018, asleep: false, laugh: a }
@@ -339,7 +330,7 @@ export function draw(art, c, objects, trip, view, pos, t) {
     last = { ...last, cart: [x - 36, y + 7, goes] }
   } else if (m.trail) trail(art, [[51, 23], [59, 24]].map(q => q.map(px)))
   if (m.gone) return
-  const o = pose(m, now, pos)
+  const o = pose(m, now)
   last = { ...last, big: o, now, m }
   if (!near(o.x, o.y, 150)) return
   bodyOf(o).forEach(keepFree)
@@ -350,12 +341,10 @@ export function draw(art, c, objects, trip, view, pos, t) {
     if (!m.walk && !(m.nap && m.up)) belly(c, o, m, now, many)
     if (m.nap === 'bread' && !m.walk && !m.up) { art.oval(o.x + 10, o.y + topOf(breathing(now), 10) + 1, 11, 3.4, '#8f9aa0'); art.oval(o.x + 10, o.y + topOf(breathing(now), 10), 9, 2.4, '#f3f6f4') }
   }])
-  if (o.pat !== undefined) for (const [side, u, v] of o.arms) {
-    const k = steps(ease(Math.min(span(o.pat, 0, .4), 1 - span(o.pat, 1.75, 2.2)))), beat = k < 1 ? 0 : steps(Math.abs(Math.sin(o.pat * 6)), 4)
-    // The far arm comes from behind its head, the near one from under its chin; the paw lies on the hair.
-    objects.push([side === 'far' ? o.y - 9.5 : o.y - 8.5, () => put(c, patting(side, u, v, k, beat, 'arm'), o.x, o.y)])
-    objects.push([o.y + (side === 'far' ? -9.4 : 14), () => put(c, patting(side, u, v, k, beat, 'paw'), o.x, o.y)])
-    keepFree([o.x + u - 14, o.y + v - 20, o.x + u + 14, o.y + v + 14])
+  if (o.pat !== undefined) {
+    const k = raised(o.pat), beat = k < 1 ? 0 : steps(Math.abs(Math.sin((o.pat - .4) * 7)), 4)
+    objects.push([o.y - 8.5, () => put(c, patting(k, beat, 'arm'), o.x, o.y)])
+    if (k > .9) objects.push([o.y + 14, () => put(c, patting(k, beat, 'paw'), o.x, o.y)]) // it rises behind the trainer and comes down on the hair
   }
   // The sparrows hop after it in a row while it dances home.
   if (o.follow) for (let k = 0; k < 4; k++) { const u = o.x - Math.sign(o.follow) * (52 + k * 17), v = o.y + 2 - Math.abs(Math.sin(now * 6.2 + k)) * 6; objects.push([o.y - 1, () => put(c, k ? BIRD('sit') : CAPTAIN('sit'), u, v, { sx: Math.sign(o.follow) })]) }
@@ -397,6 +386,11 @@ export function lift(s, i, t) {
     if (m.move.way === 'bread' && a > 5 && a < 6.2) return Math.abs(Math.sin((a - 5) * 7.8)) * 6
   }
   return 0
+}
+// The name moves up to make room for the paw on the head.
+export function nameLift(s, i, t) {
+  const m = s.scene.trip?.mead, [kind, at, seat] = m?.react || []
+  return lift(s, i, t) + (kind === 'pat' && seat === i && at ? raised(clock(m, t) - at) * 22 : 0)
 }
 // A trainer whom the lullaby put to sleep. paint(x, y) draws them standing.
 export function dozing(s, i, t) {

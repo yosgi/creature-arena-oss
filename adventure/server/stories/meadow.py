@@ -56,6 +56,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.mead_wild_day = None  # the day whose wild partners have made room for it
         self.mead_shove = [None, None]  # when this trainer began to push
         self.mead_react = None  # what the push did: dict(kind, at, seats)
+        self.mead_pat = None  # a pat on the head: dict(seats still to come, at, said)
         self.mead_slide = [None, None]  # being thrown back: (at, from, to)
         self.mead_pushes = [0, 0]  # alone, together
         self.mead_go = [None, None]  # led to a place in a scene: dict(path, face, push)
@@ -178,6 +179,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
     def road_holds(self, i):
         move = self.road_move
         return bool(self.mead_shove[i] or self.mead_slide[i] or self.mead_hop[i] or self.mead_go[i]
+                    or self.mead_pat and i in self.mead_pat['seats']
                     or move and move['phase'] == 'show' and not self.mead_egg()
                     and self.road_watching(i)
                     or self.sees_it_lie_down(i))
@@ -327,7 +329,9 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
                             reach=reach, quiet=True, mead=key))
         move = self.road_move
         if self.road_asleep():
-            if self.can_lull(i) or self.lullaby_on():
+            if self.mead_pat:
+                pass  # a paw is on its way to somebody's head
+            elif self.can_lull(i) or self.lullaby_on():
                 pass  # the button of the lane says "sing"; pushing would hide it
             elif self.pushing(1-i) and not self.solo:
                 # The friend is pushing: this counts more than the talk next to it.
@@ -384,7 +388,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         """While someone pushes, the friend only sees "push together", and during the song nobody is
         offered a battle. This is about buttons on the screen: whoever is reading beside Snorlax can
         still answer."""
-        if any(map(self.pushing, (0, 1))) or any(self.mead_slide) or self.mead_egg() and self.road_asleep():
+        if any(map(self.pushing, (0, 1))) or self.mead_pat or any(self.mead_slide) or self.mead_egg() and self.road_asleep():
             for s in spots:
                 if s['id'] == 'road':
                     s['roadMoving'] = True
@@ -504,7 +508,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
                 self.mead_head[i] = None
         self.mead_says = [row for row in self.mead_says if self.now-row[1] < 6]
         return bool(self.mead_here() and (self.road_move or self.mead_walk or any(self.mead_shove)
-                                          or any(self.mead_slide) or any(self.mead_hop) or any(self.mead_go)
+                                          or self.mead_pat or any(self.mead_slide) or any(self.mead_hop) or any(self.mead_go)
                                           or self.mead_cart is not None))
 
     def road_playing(self):
@@ -538,7 +542,9 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
                                    both=self.solo or len(self.mead_here()) == 2)
             if walk:
                 out['walk'] = dict(at=t(walk['at']), speed=WALK_SPEED, path=walk['path'])
-            if self.mead_react and self.now-self.mead_react['at'] < REACT:
+            if self.mead_pat:
+                out['react'] = ['pat', t(self.mead_pat['at']), self.mead_pat['seats'][0]]
+            elif self.mead_react and self.mead_react['kind'] != 'pat' and self.now-self.mead_react['at'] < REACT:
                 out['react'] = [self.mead_react['kind'], t(self.mead_react['at'])]
             if FLOUR not in self.flags and (not self.road_ready() or cart is not None or self.cart_waits()):
                 out['cart'] = dict(at=t(cart), way=CART_WAY, speed=CART_SPEED)

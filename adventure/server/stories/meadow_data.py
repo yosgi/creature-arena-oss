@@ -35,6 +35,10 @@ SHOW = {'bread': 9.2, 'flute': 9.4, 'fight': 7.6, 'lullaby': 7.0}
 SHOVE = 1.5
 SLIDE = .7
 REACT = 2.6
+# Patting a head: the trainer steps under the paw, one after the other when both pushed.
+PAT = 2.2
+PAT_AT = (1356, 601)  # under the raised paw, beside its cheek (pat() in windmill_meadow_snorlax.js)
+PAT_LEAVE = (54, 26)  # and out of the way of the next one
 ALONE_RESULTS = ('pat', 'boing', 'giggle')
 BOTH_RESULTS = ('roll', 'boing', 'pat', 'giggle')
 

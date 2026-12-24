@@ -240,7 +240,7 @@ PROPS = [
     *[('pinwheel', x, y, n % 4) for n, (x, y) in enumerate([(28, 8), (32, 11), (28, 20), (5, 22)])],
     ('postlamp', 30, 24), ('postlamp', 40, 23), ('postlamp', 46, 22), ('postlamp', 19, 25),
     # The lane where Snorlax lies
-    *row('drywall', 56, 61, 22), *row('hedge', 56, 57, 25), *row('hedge', 57, 61, 26),
+    *row('drywall', 56, 61, 22), *row('hedge', 57, 57, 25), *row('hedge', 57, 61, 26),
     ('oldmill', 57, 7), ('strawman', 60, 15, 1),
     # The mown field: a rick, a barn, a wagon being loaded, sheaves set up in rows
     ('rick', 56, 34), ('haybarn', 58, 31), ('haywagon', 58, 41), ('hayroll', 59, 37),
