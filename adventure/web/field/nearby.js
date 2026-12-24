@@ -97,6 +97,12 @@ export function pickInteract(offers, prev=null) {
 }
 // far: people just out of reach but in front. They count only when nothing nearer does; without them
 // the button would turn to the friend two steps away from somebody one walks up to.
+// Right beside a creature or person of the story the key is theirs, not that of a bench next to them,
+// unless one stands exactly where the bench is used from. Changes the offers.
+export function yieldToStory(offers) {
+  if(offers.some(o=>o.live && o.id?.site && o.d<=30)) for(const o of offers) if(o.id?.play && !o.exact) o.front=false
+  return offers
+}
 export const pickNear=(offers, far, prev=null)=>pickInteract(offers.length ? offers : far, prev)
 // Whether one can walk straight from pixel (x,y) to the cell [i,j]: only open cells in between. The
 // last cell counts only with whole, since people and things stand on theirs.
@@ -117,7 +123,7 @@ export function playReach(open, x, y, face, p) {
   const [a,v]=p.post||[p.x,p.y+1], [from,to]=p.wide||[0,0], k=clamp(Math.floor(x/24)-a,from,to), i=p.x+k, u=a+k
   const limit=INTERACTION_REACH.outdoor, at=(a,b)=>[a*24+12-x,b*24+12-y], thing=at(i,p.y), stand=at(u,v), d=Math.hypot(...thing), near=Math.hypot(...stand)
   const front=facingTarget(face,...thing)
-  if(near<limit[0] && straight(open,x,y,[u,v],true)) return {at:[i,p.y],d:Math.min(d,near),front:front || !!p.first || near<36}
+  if(near<limit[0] && straight(open,x,y,[u,v],true)) return {at:[i,p.y],d:Math.min(d,near),front:front || !!p.first || near<36,exact:near<14}
   return d<limit[front?0:1]+standOff(open,i,p.y) ? {at:[i,p.y],d,front} : null
 }
 // Whoever stands in the middle of an easter egg's scene watches: no prompts over the actors until
@@ -243,7 +249,7 @@ export function promptNear(x,y) {
   }
   if(enter()) return
   // Elsewhere a mount to get on or off also counts as something nearer, and so does a creature (actions.decide).
-  interactPick=pickNear(offers,mounts.offers(index,state.scene).some(o=>o.id!=='land')?[]:far,prevKey)
+  interactPick=pickNear(yieldToStory(offers),mounts.offers(index,state.scene).some(o=>o.id!=='land')?[]:far,prevKey)
   // The shop's self-service counter is the table in its room (the inspect spot).
   deskNear=offers.some(o=>o.kind==='inspect')
   if(interactPick) interact=interactPick.id

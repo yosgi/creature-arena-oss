@@ -204,6 +204,14 @@ class ActionButton(unittest.TestCase):
         """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
         self.assertEqual([True, False, False, {'site': 'kid'}, 3, None], r)
 
+    def test_right_beside_a_creature_of_the_story_the_bench_waits(self):
+        r = self.run_node("""
+          const n=await import(%s), bench=o=>({id:{play:'bench'},d:24,front:true,...o})
+          const near=(d,o,id={site:'lamplight'})=>n.pickNear(n.yieldToStory([bench(o),{id,d,talk:true,live:true,front:false}]),[]).id
+          console.log(JSON.stringify([near(24),near(24,{exact:true}),near(48),near(24,{},{talk:3})]))
+        """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
+        self.assertEqual([{'site': 'lamplight'}, {'play': 'bench'}, {'play': 'bench'}, {'play': 'bench'}], r)
+
     def test_a_creature_in_reach_comes_before_somebody_out_of_reach(self):
         r = self.run_node("""
           const n=await import(%s), who=far=>a.interactCandidate({id:{site:'kid'},kind:'spot',d:48,front:true,far})
