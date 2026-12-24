@@ -8,7 +8,7 @@ from stories.meadow_folk import BED, BED_CELL, DUO, MAILI, MAILI_BED, PU
 from test_meadow_story import clock, game, run
 from world.regions import cell, center, clear
 
-LATER = dict(mead_flour='-5', mead_told='1')
+LATER = dict(mead_flour='-5')
 STATES = {
     'asleep': {},
     'fight': dict(road='1', road_method='fight'),
@@ -72,7 +72,7 @@ class Bed(unittest.TestCase):
                         f.act(i, 'site', MAILI_BED)
                         self.assertTrue(run(f, 4, lambda: f.panel[i]))
                         panel = f.view(i)['trip']['point']
-                        self.assertIn(BED[0], str(panel))
+                        self.assertIn(BED[MAILI_BED][0], str(panel))
                         self.assertEqual([], panel['buttons'])
                         f.view(1-i)
 
@@ -81,7 +81,7 @@ class Bed(unittest.TestCase):
         self.assertIn(BED_CELL, f.walls(0, MILL))
         for x in range(3, 11):
             for y in range(4, 10):
-                if (x, y) == BED_CELL or not clear(center(x, y), MILL):
+                if (x, y) in f.walls(0, MILL) or not clear(center(x, y), MILL):
                     continue
                 with self.subTest(start=(x, y)):
                     f.stop(0)
