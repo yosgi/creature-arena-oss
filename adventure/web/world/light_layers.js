@@ -75,6 +75,12 @@ const CROWN = [22, 60]
 // One picture for each side: the evening sun throws shadows to the right, the morning sun to the
 // left, both a little towards the viewer. Everything is one flat colour, so overlaps do not add up.
 function shade(R) {
+  // Houses and things are painted in the background: wait for their pictures, but not for ever.
+  const bare = [...(R.map.buildings || []).map(([, , kind]) => [kind, 0]).filter(([kind]) => house(kind)), ...(R.look?.things || []).map(([kind, , , v]) => [kind, v])]
+  if ((R.light.tries = (R.light.tries || 0) + 1) < 25 && bare.some(([kind, v]) => heightOf(kind, v) === undefined)) {
+    setTimeout(() => idleWork(() => live(R) && R.light ? shade(R) : R.light = null), 400)
+    return
+  }
   const { map, model } = R, rows = map.rows, W = rows[0].length * T, H = rows.length * T, look = R.look || {}
   for (const morning of [0, 1]) {
     const image = makeCanvas(Math.ceil(W / SOFT), Math.ceil(H / SOFT)), g = image.getContext('2d'), s = morning ? -1 : 1
@@ -95,11 +101,11 @@ function shade(R) {
       else if (row[i] === 'R' && drawsBoulder(model, i, j)) round(i * T + 12, j * T + 18, CROWN[0] * .8, 34)
     } })
     for (const [i, j, kind] of map.buildings || []) {
-      const [wide, high] = house(kind)?.tall || [kind === 'light' ? 18 : 48, kind === 'light' ? 150 : 90]
+      const [wide, high] = (house(kind) && heightOf(kind)) || [kind === 'light' ? 18 : 48, kind === 'light' ? 150 : 90]
       ;(high > wide * 2.4 ? round : block)(i * T + 12, j * T + 20, high > wide * 2.4 ? wide * .8 : wide, high)
     }
-    for (const [kind, i, j] of look.things || []) {
-      const tall = heightOf(kind)
+    for (const [kind, i, j, v] of look.things || []) {
+      const tall = heightOf(kind, v)
       if (tall) round(i * T + 12, j * T + 20, Math.min(44, tall[0] * .5), tall[1])
     }
     // On water a shadow is weak.

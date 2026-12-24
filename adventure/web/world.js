@@ -556,6 +556,9 @@ export function drawView(c,s,me,w,h,t,cam) {
     else if(k!=='bay_hut' && Math.abs(i*tile-x-w/2)<w/2+110 && Math.abs(j*tile-y-h/2)<h/2+(TALL[k]||detail.house(k)?210:140)) add(i,j,k)
   // The low sun: long shadows below everything that stands, and at the feet of everyone (art.js).
   const sun=moodAt(clockNow,lowSun,{sky:dusk.sky,clear:env.fair,rain:env.wet,look:look(region),indoor})
+  // The light on the water comes before everything that swims, sails or stands above it.
+  const light={own:!!R.room,minutes:s.scene.minutes,rain:env.wet,clear:env.fair,indoor,t,sky:dusk.sky,look:look(region),layers,slot:me,fixed:R.lights,lights:town.lights(R,s.scene.trip,view,t)}
+  fx.lighting.water(c,view,light)
   if(!indoor) groundShadows(c,R,view,sun)
   art.sunlight(sun.shade,sun.morning?-1:1)
   if (indoor) {
@@ -795,8 +798,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // life.light only the lighthouse and fireflies.
   const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:52,color:'#ffcf94',hand:true}))
   art.sunlight(0)
-  fx.lighting(c,view,{own:!!R.room,minutes:s.scene.minutes,rain:env.wet,clear:env.fair,indoor,t,sky:dusk.sky,look:look(region),layers,slot:me,
-    fixed:R.lights,lights:[...lamps,...north.lights(s.scene.trip),...bay.lights(bayNow),...egg.lights(s),...town.lights(R,s.scene.trip,view,t),...(indoor?[]:mounts.lights(s,region,pos,t))]})
+  fx.lighting(c,view,{...light,lights:[...lamps,...north.lights(s.scene.trip),...bay.lights(bayNow),...egg.lights(s),...light.lights,...(indoor?[]:mounts.lights(s,region,pos,t))]})
   if(map.village)valley.glows(art,c,s.scene.trip,map,view,dusk.k,t)
   life.light(c,art.rnd,region,map,view,s.scene.minutes??720,t,env.snow?0:1-env.wet)
   life.details(art,c,s.scene,region,pos.map((q,i)=>s.players[i].ride?[q[0],q[1]-mounts.lift(s.players[i],i)-6]:q),t)

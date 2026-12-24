@@ -94,40 +94,88 @@ console.log(JSON.stringify({noon:lit(12),five:lit(17),half:lit(17.8),night:lit(1
         r = self.node('''
 const layers={water:{image:new OffscreenCanvas(9,9),w:1536,h:1152},glints:Float32Array.from({length:300},(_,i)=>i%3===0?300+i*2:i%3===1?210+i:i),mirror:l=>({x:l.x,y:l.y+20,h:60,k:.8})}
 const lamps=[{x:500,y:300,r:50,color:'#ffd08a'},{x:640,y:330,r:40,color:'#ffbd52'}], me=[{x:600,y:380,r:50,color:'#ffcf94',hand:true}]
-const film=low=>{const log=[],c=context(log),paint=L.createLighting(()=>low);for(let i=0;i<90;i++)paint(c,{...view,x:300+i%40},{minutes:300+i*13,t:i/60,fixed:lamps,lights:me,layers});return log}
+const both=(f,c,v,o)=>{f.water(c,v,o);f(c,v,o)}
+const film=low=>{const log=[],c=context(log),paint=L.createLighting(()=>low);for(let i=0;i<90;i++)both(paint,c,{...view,x:300+i%40},{minutes:300+i*13,t:i/60,fixed:lamps,lights:me,layers});return log}
 const a=film(false),b=film(false),slow=film(true)
-const paint=L.createLighting(()=>false),c=context([]),go=i=>paint(c,{...view,x:300+i},{minutes:1200,t:i/60,fixed:lamps,lights:me,layers})
+const paint=L.createLighting(()=>false),c=context([]),go=i=>both(paint,c,{...view,x:300+i},{minutes:1200,t:i/60,fixed:lamps,lights:me,layers})
 go(0);const before=made;for(let i=1;i<200;i++)go(i);const added=made-before
-const day=[];L.createLighting()(context(day),view,{minutes:720,fixed:lamps,lights:me,layers})
-const large=[];for(const m of [360,1040,1092,1320]){const log=[];L.createLighting()(context(log),view,{minutes:m,fixed:lamps,lights:me,layers});large.push(log.filter(q=>q[0]==='drawImage'&&q.at(-2)===view.w).length)}
+const day=[];both(L.createLighting(),context(day),view,{minutes:720,fixed:lamps,lights:me,layers})
+const large=[];for(const m of [360,1040,1092,1320]){const log=[];both(L.createLighting(),context(log),view,{minutes:m,fixed:lamps,lights:me,layers});large.push(log.filter(q=>q[0]==='drawImage'&&q.at(-2)===view.w).length)}
 console.log(JSON.stringify({same:JSON.stringify(a)===JSON.stringify(b),n:a.length,slow:slow.length,made:added,day:day.length,large}))''')
         self.assertTrue(r['same'])
         self.assertGreater(r['n'], 200)
         self.assertLess(r['slow'], r['n'])
         self.assertEqual(0, r['day'])  # plain daylight costs nothing
         self.assertEqual(0, r['made'])
-        self.assertEqual([2, 2, 2, 2], r['large'])  # never more than two large pictures
+        self.assertEqual([3, 3, 3, 3], r['large'])  # the water, the hour's colour and what shines
 
     def test_a_room_with_its_own_light_gets_nothing_here(self):
         # The rooms of web/rooms light themselves (R.room); painted here as well they would be twice as dark.
         r = self.node('''
-const lamps=[{x:500,y:300,r:50,color:'#ffd08a'}], run=own=>{const log=[],from=made;for(const m of [360,1060,1320])L.createLighting()(context(log),view,{own,minutes:m,indoor:true,fixed:lamps,lights:lamps,sky:{k:1,twilight:1,night:1}});return [log.length,made-from]}
+const lamps=[{x:500,y:300,r:50,color:'#ffd08a'}], run=own=>{const log=[],from=made;for(const m of [360,1060,1320]){const f=L.createLighting(),o={own,minutes:m,indoor:true,fixed:lamps,lights:lamps,sky:{k:1,twilight:1,night:1}};f.water(context(log),view,o);f(context(log),view,o)}return [log.length,made-from]}
 console.log(JSON.stringify({own:run(true),old:run(false)}))''')
         self.assertEqual([0, 0], r['own'])
         self.assertGreater(r['old'][0], 0)
-        self.assertIn('fx.lighting(c,view,{own:!!R.room,', (WEB/'world.js').read_text())
+        self.assertIn('light={own:!!R.room,', (WEB/'world.js').read_text())
+
+    # Water as it is seen in the end: the film of light, then the colour of the hour over everything.
+    SEEN = """
+const seen=(m,base,near)=>{const [r,g,b,a]=L.waterFilm(m,near).match(/[\\d.]+/g).map(Number), film=[r,g,b]
+  return base.map((v,i)=>255-(255-(v*(1-a)+film[i]*a)*m.land[i])*(1-m.moon[i]/255))}
+"""
 
     def test_water_at_night_is_dark_and_silver_not_electric(self):
-        night = self.node('console.log(JSON.stringify(D.moodAt(1320)))')
-        for water in ((49, 124, 175), (65, 183, 189), (61, 111, 127)):
-            seen = []
-            for c, m, sky, moon in zip(water, night['water'], night['shine'], night['moon']):
-                add = min(255, moon+sky*night['shine'][3])
-                seen.append(255-(255-c*m)*(1-add/255))
-            self.assertLess((max(seen)-min(seen))/max(seen), .75, water)
-            self.assertGreater(max(seen), 80)  # still readable for fishing
-            self.assertEqual(max(seen), seen[2])
-        self.assertLess((night['band'][2]-night['band'][0])/255, .12)  # ripples are silver
+        waters = self.node(self.SEEN+'''const m=D.moodAt(1320)
+console.log(JSON.stringify([[49,124,175],[65,183,189],[61,111,127]].map(w=>seen(m,w,0))))''')
+        for water in waters:
+            self.assertLess((max(water)-min(water))/max(water), .75, water)
+            self.assertGreater(max(water), 80)  # still readable for fishing
+            self.assertEqual(max(water), water[2])
+
+    def test_only_the_water_shines_not_what_is_in_front_of_it(self):
+        r = self.node(self.SEEN+'''
+const mask=new OffscreenCanvas(9,9), layers={water:{image:mask,w:1536,h:1152},glints:new Float32Array(0),mirror:()=>null}, touched=[]
+const real=OffscreenCanvas.prototype.getContext
+OffscreenCanvas.prototype.getContext=function(){const c=real.call(this);return new Proxy(c,{get:(o,k)=>k==='drawImage'?(im,...a)=>{if(im===mask)touched.push(1);return o.drawImage(im,...a)}:o[k],set:(o,k,v)=>{o[k]=v;return true}})}
+const f=L.createLighting(), counts=[]
+for(const m of [375,1044,1092,1320]){touched.length=0;f(context([]),view,{minutes:m,layers});const after=touched.length;f.water(context([]),view,{minutes:m,layers});counts.push([after,touched.length-after])}
+touched.length=0;L.createLighting()(context([]),view,{minutes:1320,layers,look:{lava:true}});const lava=touched.length
+// The film is steady over the day, and near and far from the path of the sun.
+let worst=0;for(const near of [0,.5,1]){let last=null;for(let t=0;t<1440;t++){const now=seen(D.moodAt(t),[56,128,168],near);if(last)now.forEach((v,i)=>{worst=Math.max(worst,Math.abs(v-last[i]))});last=now}}
+const rose=D.moodAt(1092),glow=seen(rose,[56,128,168],1),away=seen(rose,[56,128,168],0)
+console.log(JSON.stringify({counts,lava,worst,glow,away}))''')
+        self.assertEqual([[0, 1]]*4, r['counts'])
+        self.assertEqual(1, r['lava'])  # molten rock keeps its own colour over the finished picture
+        self.assertLess(r['worst'], 6)
+        self.assertGreater(sum(r['glow']), sum(r['away'])*1.15)  # the path of the sun is still there
+        world = (WEB/'world.js').read_text()
+        order = [world.index(k) for k in ('fx.lighting.water(', 'groundShadows(c,', 'objects.sort((a,b)', 'fx.lighting(c,view', 'paintTop(c)', 'actions.drawOverhead(c,o.text')]
+        self.assertEqual(sorted(order), order)
+
+    def test_people_stay_readable_in_the_low_sun_over_water(self):
+        # Between bright water and the brightest edge of the sun's glow, a person keeps its outline.
+        low = self.node(self.SEEN+'''
+const lin=v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4, lum=c=>.2126*lin(c[0])+.7152*lin(c[1])+.0722*lin(c[2])
+const ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)}
+let skin=99,edge=99
+for(let t=0;t<1440;t+=3){const m=D.moodAt(t), sun=v=>v.map((c,i)=>255-(255-c)*(1-m.sun[i]*m.sun[3]/255)), lit=c=>sun(c.map((v,i)=>255-(255-v*m.land[i])*(1-m.moon[i]/255)))
+  skin=Math.min(skin,ratio(lit([236,188,150]),lit([38,28,40])))
+  for(const near of [0,.5,1])edge=Math.min(edge,ratio(sun(seen(m,[56,128,168],near)),lit([38,28,40])))}
+console.log(JSON.stringify({skin,edge}))''')
+        self.assertGreater(low['skin'], 2.8)
+        self.assertGreater(low['edge'], 1.5)
+
+    def test_maps_are_painted_anew_when_the_view_grows_or_a_light_moves(self):
+        r = self.node('''
+let fills=0
+OffscreenCanvas.prototype.getContext=function(){return this.c||=new Proxy(context([]),{get:(o,k)=>k==='fillRect'?()=>{fills++}:o[k],set:(o,k,v)=>{o[k]=v;return true}})}
+const f=L.createLighting(), o={minutes:1320}, run=(v,lights=[])=>{const before=fills;f(context([]),v,{...o,lights});return fills>before}
+const first=run(view), still=run(view), grown=run({...view,w:view.w*1.08,h:view.h*1.08}), again=run({...view,w:view.w*1.08,h:view.h*1.08})
+const count=move=>{const g=L.createLighting();let n=0;for(let i=0;i<60;i++){const b=fills;g(context([]),view,{...o,lights:[{x:400+(move?i:0),y:300,r:40,strength:1}]});if(fills>b)n++}return n}
+console.log(JSON.stringify({first,still,grown,again,rest:count(false),drive:count(true)}))''')
+        self.assertEqual([True, False, True, False], [r[k] for k in ('first', 'still', 'grown', 'again')])
+        self.assertLessEqual(r['rest'], 11)
+        self.assertGreaterEqual(r['drive'], 20)
 
     def test_a_lamp_warms_the_ground_and_is_mirrored_only_in_water_below_it(self):
         r = self.node('''
