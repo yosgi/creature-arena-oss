@@ -55,6 +55,7 @@ SOLID = maps.merged('SOLID', SOLID)
 # `stand`: for things one works at, where player 1 and 2 stand: (dx, dy, facing); the map's `tools`
 # draw what they hold. `aim`: the cell the thing is in, from `at`; the default is the one above.
 # `shut`: there only while the road to that zone is closed, with the cells it blocks in `walls`.
+# `closed`: (zone, lines), other words while the road to that zone is closed.
 # Poses: sit, recline (deck chair), lie (sideways), swing, stomp (treading fruit), high (behind a
 # railing). `pair` replaces the positions while both trainers are there: they sit side by side in
 # the hammock instead of lying.
