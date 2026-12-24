@@ -12,41 +12,40 @@ TOYS = dict(town_bench=1, tide_seat=1, tide_table=1, tide_saw=1, tide_board=1, t
             tide_float=1, tide_paint=4, tide_pot=6, tide_scale=1, tide_skip=1)
 
 
-def view(x, y, hour):
+def weather(s, hour, wanted):
+    """The next time near this hour with one of these skies; the weather runs on its own clock."""
+    from activities.life import HOUR
+    s.clock(hour-.8)
+    for _ in range(4000):
+        s.f.start_weather()
+        if s.f.sky in wanted and abs(s.f.life.hour(s.f.now)-hour) < 1:
+            return
+        s.f.life.offset += HOUR/5
+
+
+def view(x, y, hour, wanted=('晴',)):
     def play(s):
         if not getattr(s, 'tide_ready', False):
             s.new(s.solo)
             s.station(1)
             s.tide_ready = True
         s.at('tide_town', x, y)
-        s.clock(hour)
+        weather(s, hour, wanted)
         s.quiet()
     return play
 
 
-def rain(x, y):
-    def play(s):
-        from activities.life import HOUR
-        view(x, y, 15)(s)
-        for _ in range(200):
-            s.f.start_weather()
-            if s.f.sky in RAIN and 9 < s.f.life.hour(s.f.now) < 16:
-                break
-            s.f.life.offset += HOUR/4
-    return play
-
-
 def toy(key, presses):
-    """Both trainers at one of the things to do, right after they used it."""
+    """Both trainers at one of the things to do, right after they used it. Alone, the companion joins in."""
     def play(s):
         from activities.map_play import SPOTS
         x, y = SPOTS[key]['at']
         view(x, y, 11)(s)
         for n in range(presses):
-            for i in (0, 1):
-                s.f.play_at.pop(key, None)
-                if n < 1 or i == 0:
-                    s.f.interact(i, {'play': key})
+            s.f.play_at.pop(key, None)
+            s.f.interact(0, {'play': key})
+        if not s.solo:
+            s.f.interact(1, {'play': key})
     return play
 
 
@@ -58,6 +57,6 @@ def launched(s):
 
 SCENES = {'tide_%s_%s' % (name, when): view(x, y, hour)
           for name, (x, y) in VIEWS.items() for when, hour in HOURS.items()}
-SCENES.update({'tide_%s_rain' % name: rain(x, y) for name, (x, y) in VIEWS.items()})
+SCENES.update({'tide_%s_rain' % name: view(x, y, 14, RAIN) for name, (x, y) in VIEWS.items()})
 SCENES.update({key: toy(key, n) for key, n in TOYS.items()})
 SCENES['tide_launched'] = launched

@@ -131,7 +131,7 @@ PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(co
     # The quay
     ('tt_market', 35, 32), ('tt_scale', 34, 32), ('tt_crane', 40, 32), ('tt_stack', 38, 32, 2),
     ('tt_grill', 31, 34), ('tt_winch', 40, 35), ('tt_pots', 40, 33), ('tt_bollard', 41, 35),
-    ('tt_bollard', 37, 35), ('tt_lamp', 30, 32),
+    ('tt_bollard', 37, 35), ('tt_lamp', 30, 32), ('tt_lamp', 36, 35),
     # Foot of the lighthouse
     ('tt_chess', 19, 35), ('bench', 24, 35), ('tt_lamp', 26, 34),
     # The two beaches
