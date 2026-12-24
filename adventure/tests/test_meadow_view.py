@@ -55,6 +55,34 @@ class View(unittest.TestCase):
             capture_output=True, text=True, check=True)
         self.assertEqual([boss['difficulty'], None], json.loads(out.stdout))
 
+    def test_the_second_seat_hears_its_scene_while_the_first_is_busy(self):
+        got = node('''
+          let n=0, t=10; document.documentElement.hasAttribute=()=>true
+          const play=(me,first)=>{t+=5; const s={solo:false,players:[{pos:[1300,600],region:5,onMap:true,...first},{pos:[1300,600],region:5,onMap:true}],
+            scene:{trip:{mead:{now:t,fx:[[++n,'roll',t,0,'']]}}}}; return [S.sounds(s,me).length,s]}
+          const busy={onMap:false}, out=[play(0,{})[0],play(1,{})[0],play(1,busy)[0],play(1,{region:4})[0],play(1,{offline:true})[0]]
+          const [,s]=play(1,{}); s.players[0].onMap=false; out.push(S.sounds(s,1).length)
+          const far=play(1,{onMap:false,pos:[1300,600]})[1]; far.players[1].pos=[300,190]; far.scene.trip.mead.fx=[[++n,'roll',t,0,'']]
+          out.push(S.sounds(far,1).length); console.log(JSON.stringify(out))''')
+        # One page at a time; what it kept silent about does not sound late; busy ears do not count.
+        self.assertEqual([1, 0, 1, 1, 1, 0, 0], got)
+
+    def test_the_server_says_who_is_on_the_map(self):
+        from rooms.session import Adventure
+        from test_meadow_story import game
+        room = Adventure()
+        room.field = f = game()
+        room.players, room.kind = f.players, 'field'
+        on_map = lambda: [p['onMap'] for p in room.view(1)['players']]
+        self.assertEqual([True, True], on_map())
+        f.players[1]['pos'] = [300, 190]
+        f.begin_trial(0, 'road', False)
+        self.assertEqual([False, True], on_map())
+        f.finish_trial(f.fights[0], 'B')  # reading the result
+        self.assertEqual([False, True], on_map())
+        f.close_result(0)
+        self.assertEqual([True, True], on_map())
+
     def test_sounds_fade_with_the_distance(self):
         got = node('''
           let n=0, t=10; const at={near:[1300,600],away:[1000,600],far:[300,190]}

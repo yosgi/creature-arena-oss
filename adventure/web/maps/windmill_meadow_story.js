@@ -2,6 +2,7 @@
 // the flour cart, and the three who live from wind and grain. Everything comes from trip.mead and
 // the spots with `mead` (server/stories/meadow.py) in server time, so both trainers and every
 // camera see the same moment. World coordinates, 24 px per cell.
+import { oneScreen, playsHere } from '../world/ear.js'
 import { placeBubble, rowsOf } from '../world/bond.js'
 import { drawEmote, EMOTES } from '../emotes.js'
 import { tr } from '../i18n.js'
@@ -439,21 +440,20 @@ export function sounds(state, me) {
   if (!m?.fx) { heard.clear(); return out }
   const mine = state.players[me], other = !state.solo && state.players[1 - me]
   const gap = (p, [x, y] = LANE) => Math.hypot(p.pos[0] - x, p.pos[1] - y)
-  // Online and in couch play both hear it, but on one screen only one seat plays it.
-  const couch = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-couch')
-  if (couch && other && other.region === mine.region && me !== 0) return out
+  // The silent page of a shared screen keeps count too: it may have to go on in the middle.
+  const couch = oneScreen(), plays = playsHere(state, me, couch)
   // On one screen the sound belongs to whoever is closer; online everybody hears it from where they are.
-  const ears = couch && other && other.region === mine.region ? [mine, other] : [mine]
+  const ears = couch && other && other.region === mine.region && other.onMap !== false && !other.offline ? [mine, other] : [mine]
   for (const [id, kind, at, seat, extra] of m.fx) {
     if (heard.get(id) === at || m.now < at) continue
     heard.set(id, at)
-    if (m.now - at > 1.2 || !CUES[kind]) continue
+    if (!plays || m.now - at > 1.2 || !CUES[kind]) continue
     const [cue, pitch] = kind === 'hand' && extra === 'flute' ? ['whistle', [0, 4, 7, 12][(m.move?.n || 1) - 1 & 3]] : kind === 'help' && extra === 'bread' ? ['rustle', 6] : CUES[kind]
     const by = OWN_SOUNDS.has(kind) && state.players[seat], from = by && by.region === mine.region ? by.pos : ['hop', 'flop', 'boing'].includes(kind) && m.nap ? [px(NAPS[m.nap][0]), px(NAPS[m.nap][1])] : LANE
     const volume = clamp(1.25 - Math.min(...ears.map(p => gap(p, from))) / 400, 0, 1)
     if (volume > .03) out.push([cue, { pitch, volume }])
   }
   const n = Math.floor(m.now / SNORE - .1)
-  if (n !== breaths) { breaths = n; const far = gap(mine); if (m.crumbs && !m.move && far < 260 && !state.scene.conversation) out.push(['dragonPurr', { pitch: -4, volume: .3 * (1 - far / 260) }]) }
+  if (n !== breaths) { breaths = n; const far = gap(mine); if (plays && m.crumbs && !m.move && far < 260 && !state.scene.conversation) out.push(['dragonPurr', { pitch: -4, volume: .3 * (1 - far / 260) }]) }
   return out
 }
