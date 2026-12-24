@@ -11,9 +11,9 @@ from world import map_detail, maps, north_map, town_map
 from world.zones import (GATES, HEIGHT, OUTDOORS, PASSABLE, REGION_IDS, ROOMS, TOWN, UPSTAIRS, WIDTH,
                          ZONES, center, neighbours)
 
-# Leave (39,31) free in front of the Tide gym; the fence goes on beside it.
-FENCES = [(24, 25, 5), (36, 25, 5), (26, 18, 4), (35, 18, 4), (22, 31, 4), (41, 31, 3)]
-# The grass north of Tide town where a new journey starts.
+# Tide Town's low fences, which a Rapidash rider can jump
+FENCES = maps.fences('tide_town')
+# The grass north of Tide town where a new journey starts; its map file keeps it open.
 MEADOW_COLUMNS = range(35, 51)
 MEADOW_ROWS = range(5, 18)
 
@@ -280,44 +280,6 @@ def landscape(z):
     own_shape = maps.shape(ZONES[z]['id'])
     if own_shape:
         own_shape(rows, pave)
-    elif z == TOWN:
-        for y in range(17, 34):
-            for x in range(21, 44):
-                rows[y][x] = '=' if y == 24 or x == 32 or (y == 30 and 28 <= x <= 32) else '.'
-        for x, y in [(25, 22), (49, 21), (26, 26), (38, 26), (29, 28), (23, 19), (41, 19)]:
-            rows[y][x] = 'T'
-        for col, row, count in FENCES:
-            for x in range(col, col+count):
-                rows[row][x] = 'F'
-        # Shops stand on different stretches of road, and short branches connect their doors.
-        for x, y0, y1 in ((17, 24, 29), (46, 22, 24), (49, 24, 29)):
-            for y in range(y0, y1+1):
-                pave(x, y)
-        for x in range(26, 32):
-            pave(x, 13)
-        # A new journey starts on the grass north of town; the dirt road joins the main road
-        # there.
-        for y in MEADOW_ROWS:
-            for x in MEADOW_COLUMNS:
-                if rows[y][x] in 'TR':
-                    rows[y][x] = '.'
-        for x in range(32, 44):
-            y = 16-(x-32)//4
-            pave(x, y)
-            if x in (36, 40):
-                pave(x, y+1)
-        for y in range(13, 15):
-            pave(43, y)
-        for y in range(30, 39):
-            pave(35, y)
-        # The road to the Tide gym joins the main road by the lighthouse and the path to the
-        # ferry.
-        for x in range(32, 40):
-            pave(x, 30)
-        for x in range(28, 33):
-            pave(x, 32)
-    if own_shape:
-        pass
     elif ZONES[z].get('layout') == 'maple_town':
         town_map.layout(rows)
     elif ZONES[z].get('layout') == 'lane':
@@ -386,4 +348,4 @@ def landscape(z):
                     continue
                 sites.append(center(x, y))
     return dict(rows=[''.join(r) for r in rows], buildings=buildings, gates=GATES[z],
-                fences=maps.fences(ZONES[z]['id']) if own_shape else FENCES if z == TOWN else []), sites
+                fences=maps.fences(ZONES[z]['id'])), sites

@@ -853,7 +853,7 @@ function prepare(art, b) {
 // ---- Tide Town: once Ampharos has the old photo, a light on the steps points north at night ----
 export function northLight(art, c, buildings, minutes, t) {
   const night = clamp((Math.abs(minutes / 60 - 12) - 5) / 2)
-  const tower = night > 0 && buildings.find(([, , kind]) => kind === 'light')
+  const tower = night > 0 && buildings.find(([, , kind]) => kind === 'tide_light')
   if (!tower) return
   const x = tower[0] * T + 30, y = tower[1] * T + 24, sway = Math.sin(t * .4) * 3
   const ramp = c.createLinearGradient(0, y, 0, y - 250)
