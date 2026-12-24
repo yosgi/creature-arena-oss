@@ -72,7 +72,7 @@ def letter(sent):
         picture=Picture(ground='grass', cast=(('kid', 56, 80, 'east'),), partner=(104, 44, 'east')))
 
 
-def ranch_eggs(dog, ewe, kid, dog_home, open_, sent):
+def ranch_eggs(dog, ewe, kid, dog_home, open_, sent, turns_back):
     """The records; keys of the places and what decides come from ranch_life.py. open_: egg -> a
     condition on the field.
     """
@@ -85,5 +85,5 @@ def ranch_eggs(dog, ewe, kid, dog_home, open_, sent):
             cast={'dog': Cast(spot=dog, face='west'), 'ewe': Cast(spot=ewe, face='west')},
             props={'count': dog_home}, takes={'any': together(False)}),
         Egg(BIRD, '送信的鸟', 'ranch', at=(39, 17), who=BIRDS, place=kid, verb='让它去送',
-            start='told', when=open_(BIRD), grows=False, cast={'kid': Cast(spot=kid, face='east')},
+            start='told', when=open_(BIRD), turns_back=turns_back, grows=False, cast={'kid': Cast(spot=kid, face='east')},
             takes={'any': letter(sent)}))

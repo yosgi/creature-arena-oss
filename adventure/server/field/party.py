@@ -115,6 +115,10 @@ class Party(Release):
         """
         return set().union(*(gone(self, i) for gone in hooks('away')))
 
+    def away_why(self, i, n):
+        """What the partner on its errand is doing just now, in a sentence of its story, or ''."""
+        return next((gone(self, i)[n] for gone in hooks('away') if n in gone(self, i)), '')
+
     def manage(self, i, v):
         """Arrange the team. v is [op, index..., (team as the client saw it)], or ['auto'] /
         ['auto', team].
@@ -144,7 +148,7 @@ class Party(Release):
         if len(v) == size+2 and v[-1] != team:
             return
         for n in self.away(i).intersection(ids):
-            return self.notice(i, say('{mon}还在外面送信，明天早上才回来。', mon=FORMS[book[n]['form']]))
+            return self.notice(i, say('{mon}：{why}', mon=FORMS[book[n]['form']], why=self.away_why(i, n)))
         if op == 'auto':
             ordered = sorted(self.kept(i),
                              key=lambda n: (book[n]['level'], sum(CATALOG[book[n]['form']][3:6])),
@@ -180,9 +184,11 @@ class Party(Release):
 
     def sync_lead(self, i):
         """The first partner in the team is the one that walks along and opens a battle; both read
-        `slot`.
+        `slot`. There is always one: an empty team would stop the whole room.
         """
         team = self.party[i]
+        if not team:
+            team[:] = self.kept(i)[:1] or [0]
         mon = self.books[i][team[0]]
         self.players[i].update(slot=team[0], lead=mon['form'], shiny=mon.get('shiny', False),
                                scale=mon.get('size', 1))

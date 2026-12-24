@@ -80,7 +80,7 @@ class Episode:
     # (field) -> True from the first to the last moment of a scene that people are watching, the gaps
     # between its parts included. What can wait, such as news of an open road, waits for it.
     playing: Hook = None
-    away: Hook = None  # (field, i) -> set of partners (indexes in the book) on an errand
+    away: Hook = None  # (field, i) -> {index in the book: where it is} of partners on an errand
     posts: Hook = None  # (field, resident) -> True when the story places this resident
 
     calls_rain: Hook = None  # (field) -> True while the story wants rain where its trainers are

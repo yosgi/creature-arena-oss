@@ -512,8 +512,28 @@ msgid "让它去送"
 msgstr "Let it carry it"
 
 #: server/stories/ranch_letter.py
+msgid "{mon}又飞回来了。它不放心留你一个人。"
+msgstr "{mon} came flying back. It didn't want to leave you all alone."
+
+#: server/stories/ranch_letter.py
+msgid "打雷了，{mon}又飞回来了。"
+msgstr "Thunder! {mon} came flying back."
+
+#: server/stories/ranch_letter.py
 msgid "它叼着小豆的信，往海那边飞走了。"
 msgstr "It flew off towards the sea with Bean's letter."
+
+#: server/stories/ranch_letter.py
+msgid "它送完信回来了，正在奶酪窖门口睡觉。睡醒就回队伍。"
+msgstr "It's back from its delivery and asleep by the cheese cellar door. It'll join you when it wakes up."
+
+#: server/stories/ranch_letter.py
+msgid "它还在外面送信，天一亮就回来。"
+msgstr "It is still out delivering a letter. It'll be back when the sun comes up."
+
+#: server/stories/ranch_letter.py
+msgid "它还在外面送信，明天早上才回来。"
+msgstr "It is still out delivering a letter. It'll be back tomorrow morning."
 
 #: server/stories/ranch_letter.py
 msgid "{mon}睡醒了，回到了队伍里。"
@@ -548,8 +568,12 @@ msgid "{mon}会飞！！……不行不行，它走了就没人陪你啦。"
 msgstr "{mon} can fly!! …No, no. If it goes, you've got nobody with you."
 
 #: server/stories/ranch_letter.py
-msgid "{mon}会飞！！可是现在看不清路，等天亮了、不打雷了再问它。"
-msgstr "{mon} can fly!! But it can't see the way now. Ask it when it's light and there's no thunder."
+msgid "{mon}会飞！！可是天上在打雷。等雷走了再问它。"
+msgstr "{mon} can fly!! But there's thunder up there. Ask it when the storm's gone."
+
+#: server/stories/ranch_letter.py
+msgid "{mon}会飞！！可是天黑了看不清路，等天亮了再问它。"
+msgstr "{mon} can fly!! But it's dark and it can't see the way. Ask it when it's light."
 
 #: server/stories/ranch_letter.py
 msgid "咦，{mon}会飞！！它能一直飞到海上吗？"
@@ -657,7 +681,7 @@ msgstr "There's a letter for Dad on its tail. The string went snap yesterday and
 #. said by B
 #: server/stories/ranch_letter.py
 msgid "东南边有几棵树，树底下淋不着。我们去看看。"
-msgstr "There are some trees to the southeast. It'd be dry under those. We'll go and look."
+msgstr "There are some trees to the south-east. It'd be dry under those. We'll go and look."
 
 #. said by 小豆
 #: server/stories/ranch_letter.py
@@ -675,7 +699,7 @@ msgstr "Mum says kites sleep at night too. So where is it sleeping?"
 #. said by B
 #: server/stories/ranch_letter.py
 msgid "蓝色的，尾巴上绑着信，对吧？东南边有几棵树，我们去看看。"
-msgstr "A blue one with a letter on its tail, right? There are some trees to the southeast. We'll take a look."
+msgstr "A blue one with a letter on its tail, right? There are some trees to the south-east. We'll take a look."
 
 #: server/stories/ranch_letter.py
 msgid "找到了要叫我！我没睡！我就是闭一下眼睛！"
@@ -1260,8 +1284,8 @@ msgid "跟我们讲了大麦每天在路口等谁。"
 msgstr "Told us who Barley waits for at the crossroads every day."
 
 #: server/stories/ranch_life.py
-msgid "大麦终于肯回家吃饭了，老杜也睡了个好觉。"
-msgstr "Barley finally comes home for dinner, and Old Duke gets a good night's sleep."
+msgid "嘴上说那条狗真傻，转身就翻出两只碗，给它和白糖送饭去了。"
+msgstr "Called him a daft old dog, then dug out two bowls and took supper over to him and Sugar."
 
 #: server/stories/ranch_life.py
 msgid "（点一下头，数一只羊）"

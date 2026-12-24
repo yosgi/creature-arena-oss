@@ -16,7 +16,7 @@ from stories.episode import Episode
 from stories import ranch_lines
 from stories.ranch_eggs import BIRD, COUNT_HOME, DOGS, ranch_eggs
 from stories.ranch_letter import (DAIRYMAID, FLOWN, KITE, KITE_KID, LETTER, REPLY, RanchLetter,
-                                  letter_open, letter_sent)
+                                  letter_open, letter_sent, letter_turns_back)
 from stories.ranch_stage import perform, staged_panel, trail, trail_time
 from world.places import SPOTS
 from world.regions import Z, center
@@ -159,6 +159,8 @@ class RanchLife(RanchLetter):
         home = COUNTED in self.flags or RUN in self.flags  # the client shows the run itself
         if k == DOG and home:
             point.update(x=DOG_HOME[0], y=DOG_HOME[1], name='趴着的大麦')
+            if COUNTED not in self.flags:
+                point['flee'] = True  # on the run: nothing to press until he lies there
         if k in (DOG, KITE_KID):
             point['rain'] = ranch_lines.rains(self)  # somebody has put up an umbrella
         if k == EWE:
@@ -391,7 +393,7 @@ def egg_open(egg):
     return letter_open if egg == BIRD else count
 
 
-EGGS = ranch_eggs(DOG, EWE, KITE_KID, DOG_HOME, egg_open, letter_sent)
+EGGS = ranch_eggs(DOG, EWE, KITE_KID, DOG_HOME, egg_open, letter_sent, letter_turns_back)
 
 # Character cards (format in people.py).
 CARDS = {
@@ -401,7 +403,7 @@ CARDS = {
     ]),
     SHEPHERD: dict(name='老杜', look=LOOKS[SHEPHERD], zone=RANCH, line='话它听不懂，味道它认得。', moments=[
         (HEARD, '跟我们讲了大麦每天在路口等谁。'),
-        (COUNTED, '大麦终于肯回家吃饭了，老杜也睡了个好觉。'),
+        (COUNTED, '嘴上说那条狗真傻，转身就翻出两只碗，给它和白糖送饭去了。'),
     ]),
     DOG: dict(name='大麦', look='growlithe', zone=RANCH, line='（点一下头，数一只羊）', moments=[
         (HEARD, '每天数到第十一只就停下，坐在路口等。'),

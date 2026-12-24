@@ -11,6 +11,7 @@ from reading import answer
 from rooms import saves
 from rooms.room import Room
 from stories.ranch_life import (
+    CARDS,
     BLANKET, BOARD, COUNTED, DAIRYMAID, DOG, DOG_HOME, EWE, HEARD, KITE, KITE_KID, LETTER,
     DOG_POST, DOG_TIME, FLOWN, LOOKS, RANCH, REPLY, ROPE, SCENERY, SHEPHERD, STORY, WEAVER, WOOL,
 )
@@ -135,11 +136,14 @@ class RanchLifeTests(unittest.TestCase):
         self.assertNotIn('蹭一蹭', self.talk(EWE, i=1)['text'])  # he is still on his way
         self.close()
         self.f.players[0].update(region=RANCH, pos=center(DOG_HOME[0], DOG_HOME[1]+1))
+        self.assertTrue(self.spot(DOG).get('flee'))  # no prompt from somebody who is not there yet
         self.f.act(0, 'site', DOG)
         self.assertIsNone(self.f.panel[0])
         self.assertEqual(0, sum('跑到白糖' in str(row) for row in self.f.log[0]))
         self.pass_time(DOG_TIME+2)
         self.assertIn(COUNTED, self.f.flags)
+        self.assertNotIn('flee', self.spot(DOG))
+        self.assertEqual('陪它坐坐', self.spot(DOG)['verb'])
         # The neighbours know on the next morning.
         self.assertIn('窗口', self.talk(SHEPHERD)['text'])
         self.close()
@@ -164,6 +168,14 @@ class RanchLifeTests(unittest.TestCase):
         self.assertIn('老杜的谢礼', self.f.notices[0][1])
         self.f.tick(.05)
         self.assertEqual([n+1 for n in charm], [b.get('charm', 0) for b in self.f.life.bags])
+
+    def test_the_card_of_old_du_agrees_with_him(self):
+        """He says himself that Damai does not come home any more."""
+        self.f.flags[COUNTED] = '1'
+        self.assertIn('家也不回了', self.talk(SHEPHERD)['text'])
+        card = ' '.join(row[-1] for row in CARDS[SHEPHERD]['moments'])
+        self.assertNotIn('回家吃饭', card)
+        self.assertIn('两只碗', card)
 
     def test_old_du_tells_it_once(self):
         self.hour(10)

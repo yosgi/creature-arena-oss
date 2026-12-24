@@ -334,6 +334,10 @@ msgstr "your friend"
 msgid "好友"
 msgstr "Friend"
 
+#: server/field/party.py server/field/release.py server/stories/chapter4.py
+msgid "{mon}：{why}"
+msgstr "{mon}: {why}"
+
 #: server/field/release.py web/field/crew.js
 msgid "{count} 只伙伴回到了原野。"
 msgstr "{count} {count|partner|partners} returned to the wild."

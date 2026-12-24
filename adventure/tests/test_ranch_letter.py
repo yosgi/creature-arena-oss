@@ -2,6 +2,7 @@
 until the next morning, in the party, in battles and in saves.
 """
 import unittest
+from unittest import mock
 
 from activities.life import HOUR
 from battle.trials import active_slots
@@ -10,6 +11,7 @@ from reading import hold
 from rooms import saves
 from rooms.room import Room
 from stories import eggs
+from stories.chapter4 import SWARM
 from stories.ranch_eggs import BIRD
 from stories.ranch_life import EGGS, RANCH
 from stories.ranch_letter import DAIRYMAID, KITE, KITE_KID, LETTER, REPLY
@@ -216,6 +218,115 @@ class Letter(EggCase):
         self.assertIsNone(self.f.egg_scene)
         self.assertIn(n, self.f.party[0])
         self.assertNotIn(LETTER, self.f.flags)
+
+    def until_up(self):
+        """The last moment before it counts."""
+        for _ in range(1200):
+            s = self.f.egg_scene
+            if s['cast']['partner']['air'] < 0:
+                return
+            self.calm(self.f, .05)
+        self.fail('It never flies up')
+
+    def test_the_others_go_into_the_box_before_it_is_up(self):
+        """Trainers may sort their team while the scene plays: the room must not stop, and nobody is
+        left alone."""
+        for op in ('box', 'release'):
+            with self.subTest(op):
+                self.setUp()
+                f, n = self.f, self.give('pidgeot')
+                other = 0
+                if op == 'release':
+                    other = self.give('squirtle', lead=False)
+                    f.manage(0, ['box', 0])
+                self.walk_up()
+                hold(f, 'bird')
+                self.calm(f, 1)
+                f.act(0, 'team', ['box', other, f.party[0].copy()] if op == 'box' else
+                      ['release', [other], f.party[0].copy()])
+                self.assertEqual([n], f.party[0])
+                _, said = self.watch()
+                self.assertEqual([n], f.party[0])
+                self.assertEqual(n, f.players[0]['slot'])
+                self.assertNotIn(LETTER, f.flags)
+                self.assertFalse(f.away(0))
+                self.assertFalse(f.egg_seen(BIRD))
+                self.assertIn('不放心', f.notices[0][1])
+                self.assertFalse(any('看不见了' in line for line in said))
+                f.view(0)
+                saves.checkpoint(self.room)
+                if op == 'box':  # with somebody else along, it can be asked again
+                    f.manage(0, ['in', 0])
+                    self.send()
+                    self.assertTrue(f.flags[LETTER].startswith('bird:'))
+
+    def test_a_thunderstorm_comes_before_it_is_up(self):
+        n = self.give('pidgeot')
+        self.walk_up()
+        hold(self.f, 'bird')
+        self.until_up()
+        with mock.patch.object(type(self.f), 'start_weather', lambda f: setattr(f, 'sky', '雷雨')):
+            self.watch()
+        self.assertIn(n, self.f.party[0])
+        self.assertNotIn(LETTER, self.f.flags)
+
+    def test_an_empty_team_never_stops_the_room(self):
+        self.f.party[0][:] = []
+        self.f.sync_lead(0)
+        self.assertEqual([0], self.f.party[0])
+
+    def test_the_team_screen_says_where_it_is(self):
+        f, n = self.f, self.give('pidgeot')
+        self.send()
+        def told():
+            f.manage(0, ['in', n])
+            self.assertIn(f.release_view(0)['locked'][str(n)], f.notices[0][1])
+            return f.notices[0][1]
+        self.assertIn('明天早上才回来', told())
+        self.hour(3)
+        self.assertIn('天一亮就回来', told())
+        self.hour(8)
+        self.assertEqual('pidgeot', f.letter_sleeper())
+        self.assertIn('窖门口睡觉', told())
+        self.assertNotIn('外面', told())
+
+    def test_the_starter_does_not_fight_while_it_is_away(self):
+        """The volunteer battle of chapter four takes the starters only."""
+        f = self.f
+        f.books[0][0].update(form='charizard')
+        f.sync_lead(0)
+        self.give('squirtle', lead=False)
+        for i in (0, 1):
+            f.ch4['hold'][i].update(state='chasing', until=f.now+9999, marks=list(f.ch4_marks(i)))
+        self.assertTrue(f.ch4_team_ok(1, SWARM, 0))
+        self.send()
+        self.assertIn(0, f.away(0))
+        f.request(0, SWARM, True)
+        self.assertIsNone(f.invite)
+        self.assertIsNone(f.fights[0])
+        self.assertIn('送信', f.notices[0][1])
+        f.request(1, SWARM, True)
+        self.assertIsNone(f.invite)
+        self.assertIn('初始伙伴', f.notices[1][1])
+        self.hour(8)
+        self.hour(12.1)
+        self.assertTrue(f.ch4_team_ok(0, SWARM, 1))
+
+    def test_thunder_at_noon_is_not_the_night(self):
+        self.give('pidgeot')
+        s = SPOTS[KITE_KID]
+        self.f.players[0].update(region=RANCH, pos=center(s['x'], s['y']+1))
+        self.f.sky = '雷雨'
+        self.f.inspect(0, KITE_KID)
+        text = self.f.actions(0)['text']
+        self.assertIn('打雷', text)
+        self.assertNotIn('天亮', text)
+        self.close()
+        self.f.sky = '晴'
+        self.hour(23)
+        text = self.walk_up()['text']
+        self.assertIn('天亮', text)
+        self.assertNotIn('雷', text)
 
     def test_a_partner_with_a_name_everybody_knows(self):
         self.give('charizard')

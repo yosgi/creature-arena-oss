@@ -92,6 +92,9 @@ class Egg:
     when: Optional[Callable] = None  # (field) -> bool
     start: str = 'press'  # or 'near', or 'told': only its story begins it (egg_tell)
     again: str = ''
+    # (field) -> words when the scene can no longer count, asked at its mark(): what was true when it
+    # was chosen may have changed. The partner then simply comes back, and nothing is kept.
+    turns_back: Optional[Callable] = None
     grows: bool = True  # another take may come later
     cast: dict = default(default_factory=dict)
     own: bool = False  # written for the person of the story itself

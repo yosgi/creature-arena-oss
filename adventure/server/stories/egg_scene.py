@@ -221,8 +221,8 @@ class Eggs(EggHints, EggCast):
                 return self.egg_return()
             step = s['steps'].pop(0)
             s['wait'] = self.egg_do(step)
-            if self.egg_scene is not s:
-                return  # a step of the story ended it
+            if self.egg_scene is not s or s['home'] is not None:
+                return  # a step of the story ended it, or it could not count
 
     def egg_do(self, step):
         """Begin a step. Return a function that tells when it is over, or None at once."""
@@ -305,6 +305,11 @@ class Eggs(EggHints, EggCast):
         s = self.egg_scene
         if s['marked']:
             return
+        back = s['egg'].turns_back and s['egg'].turns_back(self)
+        if back:
+            for seat in self.witnesses(s['seat']):
+                self.notice(seat, back)
+            return self.egg_return()
         s['marked'] = True
         egg, take = s['egg'], s['egg'].takes[s['take']]
         today = self.life.day(self.now)

@@ -22,6 +22,7 @@ FLOWN = 'farm_bird'  # form of the partner that carried it
 # "seat:index in the book" of that partner, then 'home'. Saves from before it never left the party
 # have no such entry.
 AWAY = 'farm_bird_from'
+SUNRISE = 6  # when egg_morning() changes
 NOON = 12  # it sleeps until then, unless the two have heard the answer before
 # How the letter travels is decided by both; a later letter only waits for a partner that flies.
 JOINT[KITE_KID] = (('bird', 'fly', 'mail'), ('fly', 'mail'), ('bird', 'later'))
@@ -33,6 +34,16 @@ def letter_open(f):
     After the kite or the boat has brought an answer there is a next letter."""
     return (KITE in f.flags and f.farm_time() != 'night' and f.sky != '雷雨' and not f.egg_seen(BIRD)
             and (LETTER not in f.flags or REPLY in f.flags and f.farm_letter()[0] != 'bird'))
+
+
+def letter_turns_back(f):
+    """Asked once more when it is up: in the few seconds before, its trainer may have put every other
+    partner into the box, or a thunderstorm may have come."""
+    s = f.egg_scene
+    mon = FORMS[s['cast']['partner']['form']]
+    if not any(n != s['slot'] for n in f.party[s['seat']]):
+        return say('{mon}又飞回来了。它不放心留你一个人。', mon=mon)
+    return say('打雷了，{mon}又飞回来了。', mon=mon) if f.sky == '雷雨' else ''
 
 
 def letter_sent(f, seats):
@@ -63,8 +74,13 @@ class RanchLetter:
 
     # ---- The partner on its way ----
     def letter_away(self, i):
+        """{index in the book: where it is} of the partner that carries the letter."""
         seat, _, slot = str(self.flags.get(AWAY, '')).partition(':')
-        return {int(slot)} if seat == str(i) and slot.isdigit() and int(slot) < len(self.books[i]) else set()
+        if seat != str(i) or not slot.isdigit() or int(slot) >= len(self.books[i]):
+            return {}
+        return {int(slot): '它送完信回来了，正在奶酪窖门口睡觉。睡醒就回队伍。' if self.farm_replied() else
+                '它还在外面送信，天一亮就回来。' if self.life.hour(self.now) < SUNRISE else
+                '它还在外面送信，明天早上才回来。'}
 
     def letter_sleeper(self):
         """Form of the partner asleep at the cellar door, or None."""
@@ -148,7 +164,8 @@ class RanchLetter:
         if why == 'alone':
             return (('小豆', say('{mon}会飞！！……不行不行，它走了就没人陪你啦。', mon=mon)),), []
         if why == 'sky':
-            return (('小豆', say('{mon}会飞！！可是现在看不清路，等天亮了、不打雷了再问它。', mon=mon)),), []
+            return (('小豆', say('{mon}会飞！！可是天上在打雷。等雷走了再问它。' if self.sky == '雷雨' else
+                               '{mon}会飞！！可是天黑了看不清路，等天亮了再问它。', mon=mon)),), []
         return (('小豆', say('咦，{mon}会飞！！它能一直飞到海上吗？', mon=mon), 'kid:jump'),), [
             ['bird', say('请{mon}叼着信飞过去', mon=mon)]]
 

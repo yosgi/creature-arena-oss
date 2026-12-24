@@ -49,8 +49,7 @@ DEFAULT_BASE = 50
 LOG_EACH = 3
 # Upper bound for fatigue when loading. decay^64 is far below the floor, so more is bad data.
 MAX_FATIGUE = 64
-LOCKED = {'away': '它还在外面送信，明天早上才回来。',
-          'starter': '初始伙伴会一直陪着你，不能放生。', 'released': '已经放生了。',
+LOCKED = {'starter': '初始伙伴会一直陪着你，不能放生。', 'released': '已经放生了。',
           'legend': '传说的伙伴不能放生。', 'bond': '结缘的伙伴不能放生。'}
 
 
@@ -207,7 +206,7 @@ class Release:
         if self.books[i][n].get('released'):
             return LOCKED['released']
         if n in self.away(i):
-            return LOCKED['away']
+            return self.away_why(i, n)
         kind = self.bonded(i, n)
         return LOCKED[kind] if kind else ''
 
