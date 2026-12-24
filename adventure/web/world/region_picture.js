@@ -3,7 +3,7 @@
 import { buildingLights } from '../fx.js'
 import * as gyms from '../gyms.js'
 import * as detail from '../map_detail.js'
-import { interior, gymStands, gymPracticeAreas } from '../places.js'
+import { BRIDGE_LAMPS, interior, gymStands, gymPracticeAreas } from '../places.js'
 import { homeLights, homeRoom } from '../rooms/homes.js'
 import { townRoom } from '../town_rooms.js'
 import { index, art, tile, look } from './catalog.js'
@@ -28,7 +28,7 @@ export function show(R) {
     R.lights=[[[5,entry-1],90],[stage,116],...checkpoints.map(p=>[p,84])]
       .map(([[x,y],r])=>({x:x*tile+12,y:y*tile+4,r,color:'#fff1bb'}))
   } else {
-    R.lights=homeLights(index.regionIds?.[z])||(map.plan?[]:indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:[...buildingLights(map.buildings,tile),...detail.lights(look(z),map.buildings)])
+    R.lights=homeLights(index.regionIds?.[z])||(map.plan?[]:indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:[...buildingLights(map.buildings,tile),...detail.lights(look(z),map.buildings),...(look(z).decor==='canals'?BRIDGE_LAMPS:[])])
     if(!indoor) detail.prepare(look(z),bakery(),map.buildings)
     const live=indoor?[]:detail.forms(index.regionIds?.[z])
     if(live.length) art.loadWild(live).catch(()=>{})

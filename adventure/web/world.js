@@ -31,6 +31,7 @@ import {
 import * as detail from './map_detail.js'
 import { windowPanes, workshop, decorations, ferryBoat, gymSign } from './places.js'
 import * as weather from './weather.js'
+import * as wind from './wind.js'
 import * as town from './town.js'
 import { TALL, setMinutes } from './town_art.js'
 import { drawHome } from './rooms/homes.js'
@@ -46,6 +47,8 @@ import {
 import { prop } from './world/props.js'
 import { side, chunkStep, bakery, askChunk, prefetch, wakeBakery } from './world/terrain_chunks.js'
 import { show, warm } from './world/region_picture.js'
+import { layersOf, groundShadows } from './world/light_layers.js'
+import { moodAt, blank } from './daylight.js'
 import { splitCamera, halfPlane, clipTo } from './world/camera.js'
 import {
   frames, companions, smooth, escortLook, escortDrawn, trailCompanion
@@ -58,6 +61,7 @@ export { companionStep } from './world/motion.js'
 export { focusPlan } from './world/overlays.js'
 
 let stepAt=[0,0]
+const lowSun=blank()
 // State that field.js reads too (change it only through initWorld, requestRegion, enterRegion,
 // resetWorld, setMarker, addEffect). region / map / indoor / width / height / model mirror the
 // current seat's Region (cur). view is the camera drawn last (your own on a single-seat page);
@@ -352,18 +356,18 @@ export function drawView(c,s,me,w,h,t,cam) {
   const fresh=s.players.map((p,i)=>!!placed[i] && placedIn[i]===p.region)
   const pos=s.players.map((p,i)=>fresh[i] ? placed[i] : rides[i]?[rides[i][0]+(rides[i][2]-rides[i][0])*rides[i][4],rides[i][1]+(rides[i][3]-rides[i][1])*rides[i][4]]:p.pos)
   const looks=pos.map((p,i)=>fresh[i] ? eyes[i] : p)
-  let cx=looks[me][0], cy=looks[me][1]+h*.02, cut=null, clip=null
+  let cx=looks[me][0], cy=looks[me][1]+h*.02, cut=null, clip=null, apart=0
   if(cam) {
     if(cam.center) [cx,cy]=cam.center
     else if(cam.split && pos[1-me]) {
       const P=cam.pts||looks, k=splitCamera(P[me],P[1-me],w,h)
-      cx=k.cx; cy=k.cy
+      cx=k.cx; cy=k.cy; apart=k.apart
       if(cam.clip===true) clip=halfPlane(w,h,-k.ux,-k.uy)
     }
     if(Array.isArray(cam.clip)) clip=cam.clip
   } else if(couch?.pts && !indoor){
     const k=splitCamera(couch.pts[me],couch.pts[1-me],w,h)
-    cx=k.cx; cy=k.cy
+    cx=k.cx; cy=k.cy; apart=k.apart
     if(couch.top)cut=k
   }
   if(!indoor)[cx,cy]=bay.camera(s.scene.trip,me,cx,cy,t,!!(cut||clip))
@@ -401,7 +405,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       else rect(i*pixels,j*pixels,pixels,pixels,landOf(region))
     }
   if(!indoor) prefetch(R)
-  const objects=[], tour=s.scene.trip?.town
+  const objects=[], tour=s.scene.trip?.town, layers=indoor?null:layersOf(R)
   for(const {x:u,y:v,face,look:trainer,form} of R.gymAudience){
     if(u<x-28||u>x+w+28||v<y-12||v>y+h+36)continue
     objects.push([v,()=>{
@@ -458,7 +462,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       // New tree and rock sprites share this frame's budget; those not reached are skipped (mostly
       // still under the fade).
       const key=kind+'-'+z+'-'+n
-      if(own) detail.drawHouse({art,c,t,region,dark:clamp((Math.abs((s.scene.minutes??720)/60-12)-5)/2,0,1),people:pos.filter((_,k)=>s.players[k].region===region)},kind,u,v)
+      if(own) detail.drawHouse({art,c,t,region,minutes:s.scene.minutes??720,dark:clamp((Math.abs((s.scene.minutes??720)/60-12)-5)/2,0,1),people:pos.filter((_,k)=>s.players[k].region===region)},kind,u,v)
       else if(town.ours(kind)) town.drawBuilding(art,c,kind,u,v,town.clock(s.scene.trip,t),lateHour,ids)
       else if(R.props.has(key) || budget()) c.drawImage(prop(R,kind,n),u-72+(shake?Math.sin(t*48)*3:0),v-128,144,140)
       if(kind==='city_gym'||kind.startsWith('gym_')) { gyms.breathe(art,c,kind,u,v,t); if(!gyms.drawsSpot(kind.slice(4))) gymSign(c,u-48,v-28) } // redone gyms have their own sign
@@ -484,7 +488,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const trip=s.scene.trip
   // In Red Rock Valley's old village it is always evening: the nearer the camera, the more the sky
   // turns to evening and the weaker rain and fog.
-  const dusk=valley.mood(map,trip,[x+w/2,y+h/2],s.scene.minutes)
+  const dusk=valley.mood(map,trip,[x+w/2,y+h/2])
   const env=weather.sense(me,{sky:trip?.sky||'',brief:!!trip?.lakeRain,look:look(region),indoor,minutes:s.scene.minutes,quiet:trip?.fog===2,strength:1-dusk.k,
     near:!!trip?.spots?.some(q=>q.id==='raikou')},t)
   const clockNow=s.scene.minutes??720, lateHour=clockNow<360 || clockNow>=1056
@@ -513,6 +517,10 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor) town.ground(art,c,R,view)
   for (const [i,j,k] of map.buildings) if(k==='school') school.building(art,c,objects,i,j,s.scene.trip,view,pos,t)
     else if(k!=='bay_hut' && Math.abs(i*tile-x-w/2)<w/2+110 && Math.abs(j*tile-y-h/2)<h/2+(TALL[k]||detail.house(k)?210:140)) add(i,j,k)
+  // The low sun: long shadows below everything that stands, and at the feet of everyone (art.js).
+  const sun=moodAt(clockNow,lowSun,{sky:dusk.sky,clear:env.fair,rain:env.wet,look:look(region),indoor})
+  if(!indoor) groundShadows(c,R,view,sun)
+  art.sunlight(sun.shade,sun.morning?-1:1)
   if (indoor) {
     const home=index.regionIds?.[region], townHouse=drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
     weather.panes(c,windowPanes(region-index.zones.length,index.regionIds?.[region],map.gym||map.hall||townHouse),env)
@@ -524,11 +532,12 @@ export function drawView(c,s,me,w,h,t,cam) {
     north.under(art,c,s.scene.trip,view,t,pos.filter((p,i)=>p&&s.players[i].region===region))
     weather.ground(c,map,look(region),view,env,{low:fx.quality==='low'})
     decorations(art,look(region),t,x,y,w,h,map.fences,env,north.blow(s.scene.trip))
+    wind.draw(c,map.rows,look(region),view,env,t,fx.quality==='low')
     fixtures(art,objects,look(region).scenery,view,t)
     if(look(region).things) {
       const hour=(s.scene.minutes??720)/60, play=s.scene.play||[]
       detail.things({art,c,objects,view,t,look:look(region),region,id:index.regionIds?.[region],rows:map.rows,rest:s.scene.rest||[],ball:s.scene.beachBall,
-        people:pos.filter((_,i)=>s.players[i].region===region), row:id=>play.find(p=>p.id===id), dark:clamp((Math.abs(hour-12)-5)/2,0,1),
+        people:pos.filter((_,i)=>s.players[i].region===region), row:id=>play.find(p=>p.id===id), minutes:s.scene.minutes??720, dark:clamp((Math.abs(hour-12)-5)/2,0,1),
         wild:(form,u,v,face,anim,scale,phase)=>sprite(ids[form],u,v,face,art.imgs[ids[form]+anim]?anim:'Idle',scale,phase,false,true)})
     }
     // The host page has no field.js: decide from this seat's state whether a door is open (same
@@ -741,17 +750,18 @@ export function drawView(c,s,me,w,h,t,cam) {
   for (const f of effects) if((f.z==null || f.z===region) && !s.players[f.seat]?.apart) throwEffect(c,f,t)
   // With several cameras draw only this region's particles.
   fx.draw(c,view,cam?region:undefined)
-  // fx.lighting draws dusk, night and warm light (windows, lamps, lighthouse, the players'
-  // lanterns); life.light only the lighthouse beam and fireflies.
-  const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:46,color:'#fff8a3'}))
-  fx.lighting(c,view,{minutes:s.scene.minutes,rain:env.wet,indoor,t,sky:dusk.sky,
-    lights:[...R.lights,...lamps,...north.lights(s.scene.trip),...bay.lights(bayNow),...egg.lights(s),...town.lights(R,s.scene.trip,view,t),...(indoor?[]:mounts.lights(s,region,pos,t))]})
+  // fx.lighting draws the light of the hour and of windows, lamps and the players' lanterns;
+  // life.light only the lighthouse and fireflies.
+  const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:52,color:'#ffcf94',hand:true}))
+  art.sunlight(0)
+  fx.lighting(c,view,{minutes:s.scene.minutes,rain:env.wet,clear:env.fair,indoor,t,sky:dusk.sky,look:look(region),layers,slot:me,
+    fixed:R.lights,lights:[...lamps,...north.lights(s.scene.trip),...bay.lights(bayNow),...egg.lights(s),...town.lights(R,s.scene.trip,view,t),...(indoor?[]:mounts.lights(s,region,pos,t))]})
   if(map.village)valley.glows(art,c,s.scene.trip,map,view,dusk.k,t)
-  life.light(art,c,s.scene,region,map,view,[],t,{tint:false,calm:env.snow?0:1-env.wet})
+  life.light(c,art.rnd,region,map,view,s.scene.minutes??720,t,env.snow?0:1-env.wet)
   life.details(art,c,s.scene,region,pos.map((q,i)=>s.players[i].ride?[q[0],q[1]-mounts.lift(s.players[i],i)-6]:q),t)
   school.overlay(art,c,s,me,view,pos,t,indoor,i=>fresh[i] && s.players[i].region===region && companions.get('f'+i)?.pos)
   if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{slot:me,strength:1-dusk.k})
-  weather.air(c,map,look(region),view,env,{low:fx.quality==='low'})
+  weather.air(c,map,look(region),view,env,{low:fx.quality==='low',apart})
   if(bayNow)bay.overlay(art,c,bayNow,view,pos.map((p,i)=>s.players[i].region===region ? p : null),me,t)
   if(s.scene.trip?.lampNorth)bay.northLight(art,c,map.buildings,s.scene.minutes,t)
   bay.bars(art,bayNow,view,me)

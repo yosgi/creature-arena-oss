@@ -84,7 +84,10 @@ function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny =
   const row=Math.min(mod(8-face,8),Math.floor(im.height/h)-1)
   const {bottom,mid}=stable&&anchorsOf(im,meta.sprites[key])[row*n+k]||im.bounds
   const {width}=im.bounds
-  if (!silhouette) oval(x, y, Math.min(10, width * 0.42) * scale, 2.4 * scale, '#18273950')
+  if (!silhouette) {
+    oval(x, y, Math.min(10, width * 0.42) * scale, 2.4 * scale, '#18273950')
+    if (sunShade > .02) longShadow(x, y, Math.min(26, width) * scale, Math.min(44, im.bounds.height) * scale)
+  }
   c.drawImage(
     im,
     k * w,
@@ -96,6 +99,30 @@ function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny =
     Math.round(w * scale),
     Math.round(h * scale),
   )
+}
+// The long soft shadow of everyone while the sun is low (world.js sets it for each picture): k its
+// strength, to 1 for a shadow to the right, -1 to the left.
+let sunShade = 0, sunSide = 1
+const sunlight = (k, to = 1) => { sunShade = k; sunSide = to }
+const streaks = {}
+function longShadow(x, y, wide, high) {
+  if (!streaks[sunSide]) {
+    const im = streaks[sunSide] = document.createElement('canvas')
+    im.width = 64; im.height = 28
+    const g = im.getContext('2d')
+    if (sunSide < 0) { g.translate(64, 0); g.scale(-1, 1) }
+    // Dark at the feet, wide and faint at the head.
+    for (let i = 0; i < 26; i++) {
+      const k = i / 25, q = 2.5 + 5.5 * Math.sin(Math.min(1, k * 1.25) * Math.PI * .8), u = 6 + k * 48, v = 9 + k * 10
+      const e = g.createRadialGradient(u, v, 0, u, v, q)
+      e.addColorStop(0, `rgba(36,28,76,${.3 * (1 - k * .55)})`); e.addColorStop(1, 'rgba(36,28,76,0)')
+      g.fillStyle = e; g.fillRect(u - q, v - q, q * 2, q * 2)
+    }
+  }
+  const w = high * 1.5, h = wide * 1.35, before = c.globalAlpha
+  c.globalAlpha = before * Math.min(1, sunShade * 2.6)
+  c.drawImage(streaks[sunSide], sunSide > 0 ? x - w * .1 : x - w * .9, y - h * .32, w, h)
+  c.globalAlpha = before
 }
 // Trainers are drawn in trainer_art.js: 6 frames per direction, second row walking.
 const framesPerDirection = 6
@@ -237,7 +264,10 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1)
 }
 
 function hero(id, x, y, face = 0, phase = null, scale = 1) {
-  if (!silhouette) oval(x, y, 6.5 * scale, 1.9 * scale, '#14263455')
+  if (!silhouette) {
+    oval(x, y, 6.5 * scale, 1.9 * scale, '#14263455')
+    if (sunShade > .02) longShadow(x, y, 15 * scale, 34 * scale)
+  }
   trainerSprite(c, id, x, y, face, phase, c === ctx || c === screen || silhouette ? t : 0, scale)
 }
 // For outlines: draw the same frame elsewhere to take its silhouette. Shadows are skipped (their
@@ -694,7 +724,7 @@ function bake(width, height, fn, options) {
 }
 export async function init(data) {
   meta = data
-  world.initWorld(data, {sprite, hero, dressed, stowed, wearColors, mayBake, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild, sheets: data.sprites})
+  world.initWorld(data, {sprite, hero, dressed, stowed, wearColors, mayBake, previewTrainer, tree, house, tower, streetLight, sunlight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild, sheets: data.sprites})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
     ...['world-houses','world-landscape'].map(key=>loadSheet(key).catch(()=>console.warn('Using fallback scenery',key))),
     ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])

@@ -400,6 +400,11 @@ function groundTile(art,R,gx,gy) {
   })
 }
 const T_WOOD_ROW=30
+// Where rails and planks lie over water cells: the light on the water leaves these out.
+export function decks(z) {
+  if(isWood(z)) return [[0,T.train.wood[3]-13,64*TILE,27]]
+  return isTown(z) ? [[14*TILE-6,16*TILE-3,3*TILE+12,31],[14*TILE-6,32*TILE-3,3*TILE+12,31],[14*TILE-6,8*TILE-2,3*TILE+12,28]] : []
+}
 export function ground(art,c,R,view) {
   if(!T || !(isTown(R.z)||isWood(R.z))) return
   const {tiles}=R.town||={tiles:new Map(),calm:0}, size=AREA*TILE
@@ -865,13 +870,13 @@ export function lights(R,trip,view,t) {
   if(!T || !trip?.town) return []
   const now=clock(trip,t), out=[]
   if(isTown(R.z)) {
-    for(const [x,y] of LAMPS) out.push({x:x*TILE+12,y:y*TILE-14,r:52,color:district(x,y)==='new'?'#b6ffe6':'#ffd890'})
-    for(const [x,y] of T.stalls) out.push({x:x*TILE+12,y:y*TILE-14,r:58,color:'#ffca78'})
+    for(const [x,y] of LAMPS) out.push({post:true,x:x*TILE+12,y:y*TILE-14,r:52,color:district(x,y)==='new'?'#b6ffe6':'#ffd890'})
+    for(const [x,y] of T.stalls) out.push({post:true,x:x*TILE+12,y:y*TILE-14,r:58,color:'#ffca78'})
     // Lights in the fountain and at the stops; evening shows bring their own warm glow.
-    out.push({x:T.fountain[0]*TILE+12,y:T.fountain[1]*TILE,r:84,color:'#ffe2a8'})
-    for(const s of T.train.stops) out.push({x:s.x*TILE+12,y:s.y*TILE,r:56,color:'#ffd890'})
+    out.push({post:true,x:T.fountain[0]*TILE+12,y:T.fountain[1]*TILE,r:84,color:'#ffe2a8'})
+    for(const s of T.train.stops) out.push({post:true,x:s.x*TILE+12,y:s.y*TILE,r:56,color:'#ffd890'})
     for(const s of trip.spots||[]) if(s.id.startsWith('event_')) out.push({x:s.x*TILE+12,y:s.y*TILE-6,r:s.id==='event_concert'?104:72,color:'#ffdb98'})
-    for(const [i,j,k] of R.map.buildings) if(ours(k)) out.push(...buildingGlow(k,i*TILE+12,j*TILE+21))
+    for(const [i,j,k] of R.map.buildings) if(ours(k)) for(const l of buildingGlow(k,i*TILE+12,j*TILE+21)) out.push({...l,post:true})
     for(let n=0;n<trip.town.cars;n++) { const [x,y,a]=carAt(now,n); out.push({x:x+(n?0:Math.cos(a)*24),y:y+(n?0:Math.sin(a)*24)-10,r:n?34:54,color:'#ffe2a0'}) }
   }
   for(const [id,kind,x,y,at] of trip.town.fx||[]) {

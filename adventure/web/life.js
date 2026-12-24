@@ -7,6 +7,9 @@ import {drawDragon} from './dragon.js'
 import {owns as ownsBay} from './bay.js'
 import * as north from './north.js'
 import * as valley from './valley.js'
+import {house} from './map_detail.js'
+import {gleam,lighthouse} from './lighting.js'
+import {lampAt,skyAt} from './daylight.js'
 import {drawTeacher} from './steeds.js'
 import {umbrella} from './weather.js'
 import {placeScale, personScale} from './world/place_size.js'
@@ -19,65 +22,25 @@ export function configure(field) {
 const outdoors=z=>z>=0&&z<world.zones
 const look=z=>world.looks[z]||{}
 
-// The room clock drives both the scenery and the characters on duty. With opts.tint=false, dusk,
-// night and window lights are left to fx.lighting and only the lighthouse beam and fireflies are
-// drawn here.
-export function light(art,c,a,z,map,view,me,t,opts={}) {
-  const {rect,glow,oval,rnd}=art
-  const {x,y,w,h}=view
-  const tint=opts.tint!==false
-  const hour=a.minutes/60
-  const twilight=Math.max(0,1-Math.min(Math.abs(hour-6),Math.abs(hour-18))/2)
-  const night=Math.min(1,Math.max(0,(Math.abs(hour-12)-5)/2))
-  if(!twilight && !night) return
+// The light of lighthouses and fireflies; everything else is painted by fx.lighting. calm: 0-1,
+// fireflies stay away in rain and snow.
+export function light(c,rnd,z,map,view,minutes,t,calm=1) {
+  const {x,y,w,h}=view, {night}=skyAt(minutes)
+  if(!night || !outdoors(z)) return
   c.save()
-  if(tint){
-    c.globalAlpha=twilight*(outdoors(z)?.23:.08)
-    rect(x,y,w,h,'#fa8151')
-    c.globalAlpha=night*(outdoors(z)?.51:.22)
-    rect(x,y,w,h,'#141344')
+  for(const [i,j,kind] of map.buildings) {
+    const lens=kind==='light' ? [0,-72] : house(kind)?.lens
+    if(!lens) continue
+    const u=i*24+12+lens[0],v=j*24+21+lens[1]
+    if(u<x-330||u>x+w+330||v<y-200||v>y+h+200) continue
+    lighthouse(c,u,v,t,lampAt(u,v,minutes))
   }
-  c.globalAlpha=night
-  if(!outdoors(z)) {
-    if(!tint){c.restore();return}
-    for(const u of [20,244]) for(const v of [110,179]) glow(u,v,48,'#ffb947b0')
-    glow(130,55,65,'#ffe19d77')
-  } else {
-    for(const p of me)glow(...p,67,'#fff8a347')
-    for(const [i,j,kind] of map.buildings) {
-      const u=i*24+12,v=j*24+21
-      if(u<x-110||u>x+w+110||v<y-90||v>y+h+180) continue
-      if(kind==='light') {
-        const angle=Math.sin(t*.52)*.75-1.2
-        c.save()
-        c.translate(u,v-72)
-        c.rotate(angle)
-        const beam=c.createLinearGradient(0,0,230,0)
-        beam.addColorStop(0,'#ffee95ad')
-        beam.addColorStop(1,'#ffee9500')
-        c.fillStyle=beam
-        c.beginPath()
-        c.moveTo(0,0);c.lineTo(230,-41);c.lineTo(230,41);c.fill()
-        c.restore()
-        if(tint)glow(u,v-72,43,'#fff27dde')
-      } else if(!tint) {
-        continue
-      } else if(kind==='red'||kind==='blue') {
-        for(const dx of [-27,27]) {
-          glow(u+dx,v-20,29,'#ffbd528f')
-          for(const b of [-4,1]) rect(u+dx+b,v-24,3,7,'#ffe594')
-        }
-      }
-      if(tint)glow(u,v,36,'#ffb24b55')
-    }
-    // Fireflies stay away in rain and snow.
-    const calm=opts.calm??1
-    if(calm>.05)for(let i=0;i<52;i++){
-      const u=rnd(i*16+4)*1536+Math.sin(t+i)*8,v=rnd(i*13+5)*1152+Math.cos(t*.55+i)*6
-      if(u<x||u>x+w||v<y||v>y+h) continue
-      c.globalAlpha=night*calm*(.6+.4*Math.sin(i+t*2))
-      glow(u,v,8,'#eafa6999');oval(u,v,1,1,'#fffca0')
-    }
+  if(calm>.05)for(let i=0;i<52;i++){
+    const u=rnd(i*16+4)*1536+Math.sin(t+i)*8,v=rnd(i*13+5)*1152+Math.cos(t*.55+i)*6
+    if(u<x||u>x+w||v<y||v>y+h) continue
+    c.globalAlpha=night*calm*(.6+.4*Math.sin(i+t*2))
+    gleam(c,u,v,11,'#eafa69')
+    c.fillStyle='#fffca0';c.fillRect(Math.round(u)-1,Math.round(v)-1,2,2)
   }
   c.restore()
 }

@@ -7,6 +7,7 @@
 import { KINDS, propSprite, shades, TULIP, CHIMES } from './map_props.js'
 import { drawEmote, EMOTES } from './emotes.js'
 import { HOUSES, MAPS, all } from './maps/index.js'
+import { lampAt } from './daylight.js'
 
 const T = 24, U = x => x * T + 12, V = y => y * T + 21
 const TAU = Math.PI * 2, hash = (n, k = 1) => { const s = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
@@ -129,6 +130,8 @@ export function ground(art, look, rows, i, j, x, y, noise) {
 export const house = kind => HOUSES[kind]
 export function drawHouse(E, kind, u, v) {
   put(E.c, pic(kind), u, v)
+  const l = HOUSES[kind].lamps && lampsOf(kind, u, v)[0]
+  if (l) E.dark = lampAt(l.x, l.y, E.minutes)
   HOUSES[kind].live?.(E, u, v, state(E.region, kind + u + ',' + v))
 }
 
@@ -146,6 +149,8 @@ const LEAFS = ['#c9532a', '#e39a35', '#a8382a', '#e6b94a']
 // Tall things fade while someone is behind them.
 const TALL = { oak: [96, 150], bigmaple: [100, 190], treehouse: [66, 180], arch: [84, 130], palm: [30, 74], hut: [30, 56], lookout: [18, 80], hammock: [60, 60], stall: [44, 58], haystack: [34, 44], windpine: [44, 66], beacon: [14, 60], bigcrystal: [36, 76], umbrella: [26, 52], barrels: [26, 40], boat: [44, 26], nets: [44, 40] }
 Object.assign(TALL, all('tall'))
+// Half width and height of a tall thing, for its long shadow in the evening.
+export const heightOf = kind => TALL[kind]
 
 function flame(art, u, v, t) {
   for (let i = 0; i < 9; i++) { const k = (t * (1.1 + i * .07) + i * .37) % 1, x = u + Math.sin(i * 2.4 + t * 5) * (6 - k * 5) + (i % 3 - 1) * 3; art.rect(x - 2 * (1 - k), v - 4 - k * 19, Math.max(1, 5 * (1 - k)), Math.max(1, 6 * (1 - k)), k < .3 ? '#fff0a0' : k < .6 ? '#ffb13d' : '#e8542f') }
@@ -215,7 +220,13 @@ export function things(E) {
       if (hide) c.globalAlpha = .45
       const lift = kind === 'castle' || kind === 'cairn' ? Math.max(0, 1 - (E.row(kind === 'castle' ? 'sand_castle' : 'rock_cairn')?.ago ?? 9) * 4) : 0
       put(c, p, u, v - (k && kind === 'cairn' ? 0 : lift * 3))
-      LIVE[kind]?.(E, u, v, state(region, n), k)
+      if (LIVE[kind]) {
+        // Every lamp is lit at its own minute, together with the light it throws (daylight.js).
+        const all = E.dark
+        if (LAMPS[kind]) { const [l] = lampsOf(kind, u, v); E.dark = lampAt(l.x, l.y, E.minutes) }
+        LIVE[kind](E, u, v, state(region, n), k)
+        E.dark = all
+      }
       c.globalAlpha = 1
     }])
     if (FRONT[kind] && E.rest.some(r => r && Math.abs(r[0] - u) < 70 && Math.abs(r[1] - v) < 110)) { const f = pic(FRONT[kind][0]); objects.push([v + FRONT[kind][1], () => put(c, f, u, v)]) }

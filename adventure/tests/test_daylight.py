@@ -1,0 +1,119 @@
+"""The light of the hour (web/daylight.js, web/lighting.js): four moods without jumps, people stay
+readable at every hour, and lamps are lit in the evening one after the other."""
+import json
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+WEB = Path(__file__).parents[1]/'web'
+# A canvas that records what is painted on the picture itself.
+FAKE = '''
+globalThis.made=0
+const context=log=>new Proxy({},{get:(o,k)=>k in o?o[k]:/Gradient$/.test(k)?()=>({addColorStop(at,c){if(/NaN|undefined/.test(at+c))throw Error('bad stop '+c)}}):
+  (...a)=>{for(const v of a)if(typeof v==='number'&&!Number.isFinite(v))throw Error(k+' '+a);log.push([k,o.globalCompositeOperation,o.globalAlpha,...a.map(v=>typeof v==='object'?'image':v)])},set:(o,k,v)=>{o[k]=v;return true}})
+globalThis.OffscreenCanvas=class{constructor(w,h){if(!(w>0&&h>0))throw Error('empty canvas');made++;this.width=w;this.height=h}getContext(){return this.c||=context([])}}
+const view={x:300,y:200,w:640,h:360}
+'''
+
+
+@unittest.skipUnless(shutil.which('node'), 'node not installed')
+class DaylightTests(unittest.TestCase):
+    def node(self, body):
+        script = (f"import * as D from {json.dumps((WEB/'daylight.js').as_uri())}\n"
+                  f"import * as L from {json.dumps((WEB/'lighting.js').as_uri())}\n{FAKE}\n{body}")
+        run = subprocess.run(['nice', 'node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
+        self.assertEqual(0, run.returncode, run.stderr[-1500:])
+        return json.loads(run.stdout)
+
+    def test_the_day_has_four_moods(self):
+        dawn, noon, gold, rose, night = self.node('''
+console.log(JSON.stringify([6,12,17,18.2,23].map(h=>{const m=D.moodAt(h*60);return {...m,plain:D.plain(m)}})))''')
+        self.assertTrue(noon['plain'])
+        self.assertEqual([1, 1, 1], noon['land'])
+        for m in (dawn, gold, rose, night):
+            self.assertFalse(m['plain'])
+        # Dawn is cool, the evening first golden and then rosy, the night blue.
+        self.assertGreater(dawn['land'][2], dawn['land'][0])
+        self.assertGreater(gold['land'][0], gold['land'][1])
+        self.assertGreater(gold['land'][1], gold['land'][2])
+        self.assertGreater(rose['land'][2], rose['land'][1])
+        self.assertGreater(night['land'][2], 1.5*night['land'][1])
+        # Long shadows fall to the other side in the morning, and there are none at noon or night.
+        self.assertTrue(dawn['morning'] and dawn['shade'] > .1 and not gold['morning'] and gold['shade'] > .2)
+        self.assertEqual([0, 0], [noon['shade'], night['shade']])
+        # The sea carries the sunset.
+        self.assertGreater(gold['band'][3]+gold['shine'][3], .7)
+
+    def test_nothing_jumps_within_a_day(self):
+        worst = self.node('''
+const flat=m=>[...m.land,...m.water,...['shine','band','sun'].flatMap(k=>[m[k][3],...m[k].slice(0,3).map(v=>v/255*m[k][3])]),m.shade]
+let worst=0
+for(const o of [{}, {clear:0}, {rain:1,clear:0}, {look:{lava:true}}, {look:{particles:'snow'}}, {look:{fog:true}}, {look:{roof:true}}, {indoor:true}, {sky:{k:.5,twilight:1,night:.24}}]) {
+  let last=null
+  // Past midnight too; one step is one minute of the game, a third of a second.
+  for(let t=0;t<=1441;t++){const now=flat(D.moodAt(t%1440,D.blank(),o)); if(last)now.forEach((v,i)=>{worst=Math.max(worst,Math.abs(v-last[i]))}); last=now}
+}
+// A story's own evening comes with the distance.
+let last=null
+for(let k=0;k<=1.0001;k+=.02){const now=flat(D.moodAt(720,D.blank(),{sky:{k,twilight:1,night:.24}})); if(last)now.forEach((v,i)=>{worst=Math.max(worst,Math.abs(v-last[i]))}); last=now}
+console.log(worst)''')
+        self.assertLess(worst, .025)
+
+    def test_people_and_texts_stay_readable_at_every_hour(self):
+        low = self.node('''
+// Skin, a dark outline and the colour of names, seen in the light of the hour without any lamp.
+const lin=v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4, lum=c=>.2126*lin(c[0])+.7152*lin(c[1])+.0722*lin(c[2])
+const ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)}
+let light=9,skin=9,name=9
+for(const o of [{}, {clear:0,rain:1}, {look:{lava:true}}, {look:{particles:'snow'}}, {look:{fog:true},clear:.4}, {look:{roof:true}}, {indoor:true}])
+  for(let t=0;t<1440;t+=5){const m=D.moodAt(t,D.blank(),o).land, seen=c=>c.map((v,i)=>v*m[i])
+    light=Math.min(light,m[0]*.3+m[1]*.59+m[2]*.11); skin=Math.min(skin,ratio(seen([236,188,150]),seen([38,28,40]))); name=Math.min(name,ratio(seen([255,229,138]),seen([19,45,55])))}
+console.log(JSON.stringify({light,skin,name}))''')
+        self.assertGreater(low['light'], .38)
+        self.assertGreater(low['skin'], 2.8)  # in pouring rain at midnight, away from every lamp
+        self.assertGreater(low['name'], 3)
+
+    def test_lamps_are_lit_one_after_the_other(self):
+        r = self.node('''
+const all=Array.from({length:60},(_,i)=>[i*97%1500,i*61%1100]), lit=h=>all.filter(p=>D.lampAt(...p,h*60)>.5).length
+const own=all.map(p=>{let n=0;for(let t=720;t<1440;t++)if(D.lampAt(...p,t)>.5){n=t;break}return n})
+console.log(JSON.stringify({noon:lit(12),five:lit(17),half:lit(17.8),night:lit(19),late:lit(3),early:lit(5.2),dawn:lit(6),day:lit(6.9),minutes:new Set(own).size,
+  same:all.every(p=>D.lampAt(...p,1070)===D.lampAt(...p,1070)),back:all.every(p=>{let last=-1;for(let t=720;t<1440;t++){const v=D.lampAt(...p,t);if(v<last)return false;last=v}return true})}))''')
+        self.assertEqual([0, 0, 60, 60, 60, 0], [r[k] for k in ('noon', 'five', 'night', 'late', 'early', 'day')])
+        self.assertTrue(15 < r['half'] < 45 and 5 < r['dawn'] < 55, r)
+        self.assertGreater(r['minutes'], 25)
+        self.assertTrue(r['same'] and r['back'])  # never out again before the morning
+
+    def test_painting_is_the_same_twice_and_makes_nothing_per_frame(self):
+        r = self.node('''
+const layers={water:{image:new OffscreenCanvas(9,9),w:1536,h:1152},glints:Float32Array.from({length:300},(_,i)=>i%3===0?300+i*2:i%3===1?210+i:i),mirror:l=>({x:l.x,y:l.y+20,h:60,k:.8})}
+const lamps=[{x:500,y:300,r:50,color:'#ffd08a'},{x:640,y:330,r:40,color:'#ffbd52'}], me=[{x:600,y:380,r:50,color:'#ffcf94',hand:true}]
+const film=low=>{const log=[],c=context(log),paint=L.createLighting(()=>low);for(let i=0;i<90;i++)paint(c,{...view,x:300+i%40},{minutes:300+i*13,t:i/60,fixed:lamps,lights:me,layers});return log}
+const a=film(false),b=film(false),slow=film(true)
+const paint=L.createLighting(()=>false),c=context([]),go=i=>paint(c,{...view,x:300+i},{minutes:1200,t:i/60,fixed:lamps,lights:me,layers})
+go(0);const before=made;for(let i=1;i<200;i++)go(i);const added=made-before
+const day=[];L.createLighting()(context(day),view,{minutes:720,fixed:lamps,lights:me,layers})
+const large=[];for(const m of [360,1040,1092,1320]){const log=[];L.createLighting()(context(log),view,{minutes:m,fixed:lamps,lights:me,layers});large.push(log.filter(q=>q[0]==='drawImage'&&q.at(-2)===view.w).length)}
+console.log(JSON.stringify({same:JSON.stringify(a)===JSON.stringify(b),n:a.length,slow:slow.length,made:added,day:day.length,large}))''')
+        self.assertTrue(r['same'])
+        self.assertGreater(r['n'], 200)
+        self.assertLess(r['slow'], r['n'])
+        self.assertEqual(0, r['day'])  # plain daylight costs nothing
+        self.assertEqual(0, r['made'])
+        self.assertEqual([2, 2, 2, 2], r['large'])  # never more than two large pictures
+
+    def test_a_lamp_warms_the_ground_and_is_mirrored_only_in_water_below_it(self):
+        r = self.node('''
+globalThis.document={createElement:()=>new OffscreenCanvas(1,1)}
+const {mirrorIn}=await import(%s)
+const rows=['....','....','~~..','~~..','~~..','....']
+console.log(JSON.stringify([mirrorIn(rows,{x:12,y:20,r:40}),mirrorIn(rows,{x:60,y:20,r:40}),mirrorIn(rows,{x:12,y:125,r:40})]))''' % json.dumps((WEB/'world/light_layers.js').as_uri()))
+        lie, dry, below = r
+        self.assertTrue(lie['x'] == 12 and 48 <= lie['y'] < 72 and lie['y']+lie['h'] <= 120, lie)
+        self.assertIsNone(dry)
+        self.assertIsNone(below)
+
+
+if __name__ == '__main__':
+    unittest.main()
