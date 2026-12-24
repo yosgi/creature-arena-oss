@@ -143,6 +143,20 @@ class Windows(unittest.TestCase):
         self.assertGreaterEqual(got, 38)
 
 
+    def test_the_line_does_not_swing_round_when_they_pass_level(self):
+        """The turn has one direction from its start. right: 1, so the first trainer goes from the right to the left."""
+        got = node(ARRANGE+"""
+          const res=[]
+          for(const start of [0,.1,.2,.3,.4,.5]) for(const more of [{},{right:null}]) { let old=null, most=0; t+=5
+            for(let n=0;n<240;n++){ const s=n/60, open=s>.4&&s<2.5
+              const o=look([800,600],[600,600+(s-start-.6)*100],{right:1,...more,windows:open?[{seat:0,rect:[4,60,236,200]}]:[]},1)
+              if(old&&o.shown>.2) most=Math.max(most,Math.acos(clamp(o.u[0]*old.u[0]+o.u[1]*old.u[1],-1,1))*180/Math.PI)
+              old=o }
+            res.push(most) }
+          out(res)""")
+        self.assertLess(max(got), 10)  # degrees in one frame
+
+
 class Company(unittest.TestCase):
     """Whoever or whatever a trainer talks to or handles stays whole in the same half."""
     MORE = ARRANGE+"""

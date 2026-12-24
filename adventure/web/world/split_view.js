@@ -62,7 +62,7 @@ export function lineOffset(bodies, ux, uy, w, h) {
 
 // While a box or a window lies where one of the trainers would be, the halves stand upright beside each
 // other, on the sides of the players' panels. They stay so until it is closed.
-const upright = { k: 0, on: false, t: -1e9, hit: null, open: -1e9 }, lying = {}
+const upright = { k: 0, on: false, t: -1e9, hit: null, open: -1e9, left: null, way: null }, lying = {}
 function turned(t, open, hit) {
   const u = upright, dt = t - u.t, away = dt < 0 || dt > 1
   u.t = t
@@ -72,7 +72,17 @@ function turned(t, open, hit) {
   if (hit) { u.hit ??= t; if (away || t - u.hit >= WAIT) u.on = true }
   else u.hit = null
   u.k = away ? +u.on : clamp(u.k + (u.on ? dt : -dt) / TURN, 0, 1)
+  if (!u.k && !u.on) u.left = u.way = null
   return ease(u.k)
+}
+// The way the line turns, chosen when it starts: whoever is on the left then stays there, and it goes on in
+// the same direction when the two pass each other meanwhile.
+function turnTo(from, left, e) {
+  const u = upright, round = 2 * Math.PI
+  u.left ??= left
+  const to = u.left ? Math.PI : 0, near = e < 1 && u.way !== null ? u.way : 0
+  u.way = to - from - round * Math.round((to - from - near) / round)
+  return u.way
 }
 
 // parts: the natural halves; people: by seat { at, up, wide }, where they are drawn in the world;
@@ -114,10 +124,8 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   if (push.some(p => p[0] || p[1])) out = seats.map(i => corner(out[i][0] + push[i][0], out[i][1] + push[i][1], h))
   let stand = plan ? plan.at : goal, level = plan?.level || [0, 0], turn = [ux, uy]
   if (e || crowded) {
-    const left = right === null ? +(ux < 0) : 1 - right, sides = seats.map(i => beside(i, i === left ? 0 : 1))
-    const from = Math.atan2(uy, ux), to = left ? Math.PI : 0
-    let way = to - from
-    if (way > Math.PI) way -= 2 * Math.PI
+    const from = Math.atan2(uy, ux), way = turnTo(from, right === null ? +(ux < 0) : 1 - right, e), left = upright.left, to = left ? Math.PI : 0
+    const sides = seats.map(i => beside(i, i === left ? 0 : 1))
     out = mix2(out, sides, e)
     ux = Math.cos(from + way * e); uy = Math.sin(from + way * e)
     if (upright.on) { stand = sides; level = seats.map(i => +!fitsBeside(group(i, 0), topBeside(i === left ? 0 : 1))); turn = [Math.cos(to), 0] }
