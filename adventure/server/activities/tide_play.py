@@ -26,9 +26,9 @@ CATCH = ('三只大钳蟹，还有一只在跟你招手。', '一只旧靴子，
 # ---- Skipping stones ----
 SKIP_TIME = 2.4
 # ---- The scale ----
-WEIGHTS = ('{name}站上去，指针动都没动。鱼贩往上添了一条小鱼，平了。',
+WEIGHTS = ('{name}站上去，指针动都没动。旁边添上一条小鱼，平了。',
            '{name}加上你，正好等于一筐鱼、半筐虾，再搭一只靴子。',
-           '{name}踩上去，指针转了一整圈，又回到零。鱼贩说，不收钱，快下来。')
+           '{name}踩上去，指针转了一整圈，又回到零。秤吱了一声，像在叹气。')
 HEAVY = {'snorlax', 'onix', 'steelix', 'golem', 'graveler', 'lapras', 'gyarados', 'rhydon', 'rhyhorn', 'tyranitar',
          'dragonite', 'aggron', 'metagross', 'entei', 'raikou', 'suicune', 'venusaur', 'blastoise', 'mantine',
          'kangaskhan', 'ursaring', 'arcanine', 'charizard', 'salamence', 'swampert', 'machamp'}
@@ -105,7 +105,11 @@ def paint(f, i, s):
     done += fresh
     f.flags.update(tide_paint=f'{f.life.day(f.now)}:{done}', tide_fleet=fleet)
     f.want_save = True
-    f.share(i, PAINT_LINES[len(done)-1])
+    line = PAINT_LINES[len(done)-1]
+    # Laoting walks by only while he is out in the town.
+    if len(done) == 5 and next(r for r in f.life.residents if r.n == 2).z != s['z']:
+        line = '第五块。刷子快秃了，还能撑。'
+    f.share(i, line)
 
 
 def code(boards):

@@ -12,7 +12,6 @@ from world.regions import (OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, REGION_IDS
                            clear, neighbours)
 
 # What the first of them says by day while the way to the lake is still closed.
-RIBBON = '我在照相馆右边那棵树上系了条丝带。那条小路通到湖边，这阵子还过不去。'
 # Name, portrait, indoor post, daytime post, two lines of dialogue.
 PEOPLE = [
     ('阿澄', 8, (Z('room.lab'), 3, 4), (Z('tide_town'), 26, 16),
@@ -230,14 +229,13 @@ class Life:
         self.talk[i] = dict(id=self.ticket, n=n, counter=counter,
                             name=keeper[0] if keeper else "自助柜台" if counter else PEOPLE[n][0],
                             shop_name=shop.LABELS.get(n),
-                            text=(f.tide_errand_words() if n == 3 and f.tide_story['active']
-                                  and f.tide_story['accepted'] and not any(f.tide_story['choice'])
-                                  else keeper[4] if keeper else "把零钱放进木盒里。" if counter
-                                  else RIBBON if n == 0 and not self.night(f.now)
-                                  and Z('starfall_lake') not in f.story_regions()
-                                  else f.town_words(i, n) or PEOPLE[n][4+self.night(f.now)]),
+                            text=(n == 3 and f.tide_errand_words()
+                                  or (keeper[4] if keeper else "把零钱放进木盒里。" if counter
+                                      else f.town_words(i, n)) or PEOPLE[n][4+self.night(f.now)]),
                             offers=shop.offers(self, f, i, n, GOODS[n]) if n in GOODS else None,
                             message='')
+        if not counter and f.town_treat(i, n, self.talk[i]['text']):
+            self.talk[i]['offers'] = None  # a present is not sold in the same breath
         # A friend beside hears it too, once for the same words; people with several things to say
         # stop the friend once in each part of the day. A shop opens for one of them, and
         # the other only gets the greeting.

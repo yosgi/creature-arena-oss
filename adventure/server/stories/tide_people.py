@@ -2,8 +2,9 @@
 
 They know each other. Laoting and Uncle Qiao have been playing the same board game for years, Acheng
 owes Maizi for buns, Yayoi sees everything as a picture, and Haiyin learned the sea from Laoting.
-Each says the most fitting line first and goes on to the next when asked again. web/tide.js draws the
-gestures named here.
+Each says the most fitting line first and goes on to the next when asked again. A line speaks of what
+can be seen right now, and old news moves behind the everyday lines. web/tide.js draws the gestures
+named here.
 """
 from world.regions import OUTDOORS, TOWN, Z
 
@@ -26,6 +27,8 @@ ACTS = {
 CHESS = {LAOTING: 2, QIAO: 6}
 
 # (condition, line), the most fitting first. Conditions are names in facts(); '' is always true.
+# News is told first for this many days, then last.
+NEWS, FRESH = {'give', 'slept', 'keep', 'photo', 'letters', 'heard', 'badge'}, 2
 LINES = {
     ACHENG: (
         ('evening', '我来还麦子面包钱。……钱包落在研究所了。'),
@@ -38,8 +41,8 @@ LINES = {
         ('night', '仪器都睡了，就我没睡。你们也早点睡。'),
     ),
     YAYOI: (
-        ('evening', '灯塔、落日、电龙。这个角度，我拍了好几天了。'),
         ('rain', '下雨好。人都躲起来了，街上干干净净的。'),
+        ('evening', '灯塔、落日、电龙。这个角度，我拍了好几天了。'),
         ('photo', '你们那张合照是我洗的。三个里头，电龙最会看镜头。'),
         ('', None),
         ('day', '别动。……好了，动吧。刚才那道光正好。'),
@@ -72,26 +75,35 @@ LINES = {
         ('board', '来得正好，替我看着老汀，他趁我倒茶挪了个子儿。'),
         ('rain', '我这膝盖比天气预报还准。昨晚就说要下雨。'),
         ('letters', '信在饼干盒里，我没偷看。……就数了数，还是两张。'),
-        ('give', '它昨晚坐着就睡着了，头一点一点的。好几天没见它睡啦。'),
+        ('fed', '看它吃得那么香，我也跟着饿了。'),
+        ('slept', '它昨晚坐着就睡着了，头一点一点的。好几天没见它睡啦。'),
         ('keep', '又来看它啦？你们一来，它坐得都直一点。'),
         ('idle', None),
         ('', '灯我天天擦。擦亮一点，船上的人就早看见一点。'),
         ('', '老汀说他赢了三百多盘？那是他把悔的棋也算上了。'),
     ),
 }
+RIBBON = '我在照相馆右边那棵树上系了条丝带。那条小路通到湖边，这阵子还过不去。'  # Acheng
 BUYING = '是给电龙买的吧？乔叔一早来闻了半天，又空着手走了。蜂蜜的三份，我给你们挑大的。'
 
 
-def facts(f):
-    """What the lines depend on. Only what has really happened."""
-    story, hour = f.tide_story, f.life.hour(f.now)
+def facts(f, i, n):
+    """What the lines depend on. Only what has really happened, or what resident n is doing now."""
+    story, hour, today = f.tide_story, f.life.hour(f.now), f.life.day(f.now)
     seats = f.seen[:1 if f.solo else 2]
-    active = story['active']
+    active, day, person = story['active'], 6 <= hour < 18, f.life.residents[n]
+    given = active and 'give' in story['choice']
+    doing = acts(f, TOWN).get(NAMES[n], [''])[0]
+    evening = EVENING <= hour < 18 and person.z == TOWN
+    if n == ACHENG:
+        evening = evening and doing == 'bun'  # he has reached her stall
+    elif n == MAIZI:
+        evening = evening and treat_ready(f, i)
     return dict(
-        idle=not active, day=6 <= hour < 18, night=not 6 <= hour < 18, evening=EVENING <= hour < 18,
-        board=BOARD <= hour < 18,
-        rain=f.sky in ('小雨', '雷雨'), heard=active and story['heard'],
-        give=active and 'give' in story['choice'], keep=active and 'keep' in story['choice'],
+        idle=not active, day=day, night=not day and person.z != TOWN, evening=evening, board=doing == 'chess',
+        rain=f.sky in ('小雨', '雷雨'), heard=active and story['heard'], give=given,
+        fed=given and story['since'] == today, slept=given and story['since'] != today,
+        keep=active and 'keep' in story['choice'],
         photo=active and bool(f.dragon_photo()), letters=active and bool(story['letters'] and story['letters']['told']),
         badge=any(row.get('tide') == '胜利' for row in seats),
         home=any(row.get('maple') == '胜利' for row in seats))
@@ -99,19 +111,51 @@ def facts(f):
 
 def words(f, i, n):
     """What resident n says to trainer i now; None for the common line in life.PEOPLE."""
-    now = facts(f)
-    fitting = [line for key, line in LINES[n] if not key or now[key]]
+    now, today = facts(f, i, n), f.life.day(f.now)
+    since = f.tide_story['since']
+    old = NEWS if since is None or today-since >= FRESH else ()
+    lines = [(key in old, line) for key, line in LINES[n] if not key or now[key]]
+    fitting = [line for late in (False, True) for old_news, line in lines if old_news == late]
+    if n == ACHENG and now['day'] and Z('starfall_lake') not in f.story_regions():
+        # Where the ribbon leads is worth knowing: first the first time, then among the other lines.
+        fitting = [line for line in fitting if line]  # the common line has the path open already
+        fitting.insert(0 if (i, RIBBON) not in f.tide_said else len(fitting), RIBBON)
     at, turn = f.tide_said.get((i, n), (None, 0))
-    now_at = (f.life.day(f.now), now['night'], now['evening'], now['board'], now['rain'])
+    now_at = (today, now['day'], now['night'], now['evening'], now['board'], now['rain'])
     turn = turn+1 if at == now_at else 0  # another time of the day: start with what fits best
     f.tide_said[i, n] = (now_at, turn)
-    return fitting[turn % len(fitting)]
+    line = fitting[turn % len(fitting)]
+    if (line, now['day']) == f.tide_last.get((i, n)) and len(fitting) > 1:
+        f.tide_said[i, n] = (now_at, turn+1)  # never the same words twice in a row
+        line = fitting[(turn+1) % len(fitting)]
+    f.tide_last[i, n] = (line, now['day'])  # the common line is another one at night
+    if line == RIBBON:
+        f.tide_said[i, RIBBON] = (now_at, 0)
+    return line
+
+
+def treat_ready(f, i):
+    """In the evening Maizi gives one of the last buns to each of them, once a day."""
+    from activities.life import ITEMS
+    return (EVENING <= f.life.hour(f.now) < 18 and f.life.residents[MAIZI].z == TOWN
+            and f.tide_story['treat'][i] != f.life.day(f.now) and f.life.bags[i]['bread'] < ITEMS['bread'][1])
+
+
+def treat(f, i, text):
+    """Hand it over together with her words. True when she did, and then she sells nothing."""
+    if text != LINES[MAIZI][0][1] or not treat_ready(f, i):
+        return False
+    f.life.bags[i]['bread'] += 1
+    f.tide_story['treat'][i] = f.life.day(f.now)
+    f.want_save = True
+    f.notice(i, '麦子塞给你一个蜂蜜面包。', 'itemGet')
+    return True
 
 
 def moment(f, i, n, text):
     """The part of the day for what a resident usually says, or any other text itself."""
     from activities.life import PEOPLE
-    own = n < 5 and (text in PEOPLE[n][4:6] or any(text == line for _, line in LINES[n]))
+    own = n < 5 and (text in PEOPLE[n][4:6] or text == RIBBON or any(text == line for _, line in LINES[n]))
     return f.tide_said[i, n][0] if own and (i, n) in f.tide_said else text
 
 
@@ -132,6 +176,7 @@ def place(f, person):
     else:
         spots = [PEOPLE[n][3][1:], STROLLS[n]]
     person.outside = (TOWN, *spots[0])
+    person.bound = getattr(person, 'bound', None) if late else None
     if person.z != TOWN:
         return
     if person.waypoints or person.moving:
@@ -141,9 +186,11 @@ def place(f, person):
         person.next = max(person.next, f.now+STAY+n*3)
     if spots[0] == spots[1]:  # nowhere else to go now
         here = _at(person, spots[0])
-        if late and len(late) == 2 and not here and not person.waypoints:
-            # Residents stop two cells before the lighthouse door, but the stool stands closer.
+        if late and len(late) == 2 and not here and (not person.waypoints or person.bound != late):
+            # He turns round if the hour finds him on a stroll. Residents stop two cells before the
+            # lighthouse door, but the stool stands closer.
             person.walk(*late, stop=False)
+            person.bound = late
         person.to_work, person.next = True, f.now+1 if here else min(person.next, f.now)
 
 
@@ -156,6 +203,12 @@ def _at(person, spot):
     from world.regions import cell
     here = tuple(cell(person.pos))
     return here == tuple(spot if tuple(spot) in LATE.values() else rest_spot(TOWN, *spot))
+
+
+def _in_place(person):
+    """At the evening place, not at the post, where a thunderstorm keeps them."""
+    from activities.life import PEOPLE
+    return tuple(person.outside[1:]) != tuple(PEOPLE[person.n][3][1:])
 
 
 def _near(x, y):
@@ -178,9 +231,8 @@ def acts(f, z):
             out[NAMES[n]] = [errand['act'], person.direction]
         elif z >= OUTDOORS:
             out[NAMES[n]] = [kinds[3], None]
-        elif _late(n, hour) and (n not in LATE or _at(person, person.outside[1:])):
-            both = all(_at(r, r.outside[1:]) and not r.waypoints for r in f.life.residents[:5]
-                       if r.n in CHESS)
+        elif _late(n, hour) and (n not in LATE or _at(person, person.outside[1:]) and _in_place(person)):
+            both = all(_at(r, LATE[r.n]) and not r.waypoints for r in f.life.residents[:5] if r.n in CHESS)
             act = kinds[2] if n not in CHESS or both else kinds[0]
             out[NAMES[n]] = [act, CHESS.get(n) if act == 'chess' else None]
         else:

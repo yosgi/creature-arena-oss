@@ -445,12 +445,16 @@ msgid "陪电龙坐一会儿"
 msgstr "Sit with Ampharos for a while"
 
 #: server/stories/tide.py
+msgid "电龙正在灯塔旁吃面包。乔叔还在附近。"
+msgstr "Ampharos is eating bread by the lighthouse. Uncle Joe is still nearby."
+
+#: server/stories/tide.py
 msgid "一只电龙坐在灯塔下面，望着海。旁边的乔叔直叹气，好像正想找人帮忙。"
 msgstr "An Ampharos sits below the lighthouse, watching the sea. Beside it, Uncle Joe keeps sighing. He looks like he could use some help."
 
 #: server/stories/tide.py
-msgid "电龙正在灯塔旁吃面包。乔叔还在附近。"
-msgstr "Ampharos is eating bread by the lighthouse. Uncle Joe is still nearby."
+msgid "一只电龙坐在灯塔下面，望着海。灯塔的窗子亮着，里面有人在叹气。"
+msgstr "An Ampharos sits below the lighthouse, watching the sea. The lighthouse windows are lit, and somebody inside is sighing."
 
 #: server/stories/tide.py
 msgid "去问海音"
@@ -781,12 +785,12 @@ msgid "仪器都睡了，就我没睡。你们也早点睡。"
 msgstr "All my instruments are asleep. Only I’m not. Get some sleep, you two."
 
 #: server/stories/tide_people.py
-msgid "灯塔、落日、电龙。这个角度，我拍了好几天了。"
-msgstr "Lighthouse, sunset, Ampharos. I’ve been taking this same shot for days."
-
-#: server/stories/tide_people.py
 msgid "下雨好。人都躲起来了，街上干干净净的。"
 msgstr "I like rain. Everyone hides, and the street is wiped clean."
+
+#: server/stories/tide_people.py
+msgid "灯塔、落日、电龙。这个角度，我拍了好几天了。"
+msgstr "Lighthouse, sunset, Ampharos. I’ve been taking this same shot for days."
 
 #: server/stories/tide_people.py
 msgid "你们那张合照是我洗的。三个里头，电龙最会看镜头。"
@@ -881,6 +885,10 @@ msgid "信在饼干盒里，我没偷看。……就数了数，还是两张。"
 msgstr "Your letters are in the biscuit tin. I haven’t peeked. ...I only counted them. Still two."
 
 #: server/stories/tide_people.py
+msgid "看它吃得那么香，我也跟着饿了。"
+msgstr "Watching it eat like that made me hungry, too."
+
+#: server/stories/tide_people.py
 msgid "它昨晚坐着就睡着了，头一点一点的。好几天没见它睡啦。"
 msgstr "It fell asleep sitting up last night, nodding away. I hadn’t seen it sleep for days."
 
@@ -893,5 +901,13 @@ msgid "老汀说他赢了三百多盘？那是他把悔的棋也算上了。"
 msgstr "Barney says he’s won three hundred games? He’s counting the ones where he took his moves back."
 
 #: server/stories/tide_people.py
+msgid "我在照相馆右边那棵树上系了条丝带。那条小路通到湖边，这阵子还过不去。"
+msgstr "I tied a ribbon to the tree on the right of the photo studio. The path there leads to the lake, but there's no way through these days."
+
+#: server/stories/tide_people.py
 msgid "是给电龙买的吧？乔叔一早来闻了半天，又空着手走了。蜂蜜的三份，我给你们挑大的。"
 msgstr "For Ampharos, isn’t it? Uncle Joe stood here sniffing all morning and left empty-handed. Three with honey. I’ll pick you the big ones."
+
+#: server/stories/tide_people.py
+msgid "麦子塞给你一个蜂蜜面包。"
+msgstr "Ollie presses a loaf of Honey Bread into your hands."

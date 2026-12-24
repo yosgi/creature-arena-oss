@@ -159,7 +159,7 @@ PLAY = [
                     rain='海和雨分不出来了。灯塔还是亮着。')),
     dict(id='tide_table', at=(47, 28), do='seat', verb='坐下', name='面包房的小桌',
          seats=[(-14, -20, 'sit', 6, 2), (38, -20, 'sit', 2, 2)],
-         lines=dict(day='桌布上有一圈杯子印。桌子底下还有几粒面包渣。', night='面包房关门了，香味还没关。',
+         lines=dict(day='桌布上有一圈杯子印。桌子底下还有几粒面包渣。', night='面包房开着门，香味飘了一街。',
                     rain='伞够大，淋不着。水渠里的水声大了一点。')),
     dict(id='tide_saw', at=(36, 28), do='seat', verb='坐上去', name='船板跷跷板',
          seats=[(-32, -31, 'seesaw', 6, -10), (32, -31, 'seesaw', 2, -10)],

@@ -534,36 +534,140 @@ class TideStoryTest(unittest.TestCase):
         from stories import tide_people
         f = self.setup_game(solo=True)
         f.sky = '晴'
-        first = {n: tide_people.words(f, 0, n) for n in range(5)}
-        self.assertIsNone(first[0])
+        self.assertIsNone(tide_people.words(f, 0, 1))  # the common line of life.PEOPLE
         self.assertNotIn('缆绳', str([tide_people.words(f, 0, 2) for _ in range(6)]))
-        f.tide_story.update(met=True, heard=True, choice=['give', 'give'])
+        f.tide_story.update(met=True, heard=True, choice=['give', 'give'], since=f.life.day(f.now))
         f.tide_said = {}
         said = [tide_people.words(f, 0, 3) for _ in range(3)]
         self.assertIn('三份都吃完了', said[0])
         self.assertEqual(3, len(set(said)))
-        for n in range(5):
-            for hour in (9, 17, 21):
-                f.life.offset += (hour-f.life.hour(f.now)) % 24*20
-                self.assertTrue(tide_people.words(f, 0, n) or n < 4)
+
+    def at(self, hour, sky='晴', solo=True, **story):
+        """A town at this hour with everybody where they belong."""
+        f = self.setup_game(solo)
+        f.panel = [None, None]
+        f.life.offset += (hour-1.2-f.life.hour(f.now)) % 24*20
+        f.tide_story.update(**story)
+        while not hour <= f.life.hour(f.now) < hour+1:
+            f.sky = sky
+            f.tick(.05)
+        f.sky = sky
+        return f
+
+    def test_everybody_has_something_to_say_at_every_hour_and_never_twice_in_a_row(self):
+        from activities.life import PEOPLE
+        from stories import tide_people
+        for sky in ('晴', '小雨', '雷雨'):
+            for hour in (7, 10, 13, 17, 20, 23):
+                f = self.at(hour, sky, met=True, heard=True, accepted=True, choice=['give', 'give'], since=0)
+                f.life.day = lambda now: 1
+                for n in range(5):
+                    lines = [tide_people.words(f, 0, n) or PEOPLE[n][4+f.life.night(f.now)] for _ in range(12)]
+                    with self.subTest(sky=sky, hour=hour, n=n):
+                        self.assertTrue(all(isinstance(line, str) and line for line in lines))
+                        self.assertGreaterEqual(len(set(lines)), 2)
+                        self.assertFalse([a for a, b in zip(lines, lines[1:]) if a == b])
+
+    def test_what_they_say_fits_what_they_are_doing(self):
+        """Checked every second from noon to the evening, in each kind of weather."""
+        from stories import tide_people
+        for sky in ('晴', '小雨', '雷雨'):
+            f = self.at(11, sky, met=True, heard=True, accepted=True, choice=['give', 'give'], since=0)
+            seen = set()
+            while 11 <= f.life.hour(f.now) < 18:
+                for _ in range(20):
+                    f.tick(.05)
+                    f.sky = sky
+                acts = tide_people.acts(f, TOWN)
+                for n, key in ((2, '悔棋'), (4, '替我看着老汀'), (0, '面包钱')):
+                    f.tide_said, f.tide_last = {(0, tide_people.RIBBON): 0}, {}
+                    if key in (tide_people.words(f, 0, n) or ''):
+                        seen.add(key)
+                        self.assertEqual('bun' if n == 0 else 'chess', acts[tide_people.NAMES[n]][0], (sky, key))
+            self.assertEqual(sky != '雷雨', '悔棋' in seen, sky)
+            self.assertEqual(sky != '雷雨', '面包钱' in seen, sky)
+
+    def test_uncle_qiao_speaks_of_last_night_only_after_a_night(self):
+        from stories import tide_people
+        f = self.at(9)
+        f.tide_story.update(met=True, heard=True, choice=['give', 'give'], since=f.life.day(f.now))
+        self.assertNotIn('昨晚', str([tide_people.words(f, 0, 4) for _ in range(6)]))
+        f.life.offset += 480
+        self.assertIn('昨晚', tide_people.words(f, 0, 4))
+        f.life.offset += 480*2  # days later it is no longer the news of the day
+        self.assertNotIn('昨晚', tide_people.words(f, 0, 4))
+        self.assertIn('昨晚', str([tide_people.words(f, 0, 4) for _ in range(4)]))
+        self.assertNotIn('三份', str(tide_people.words(f, 0, 3)))
+
+    def test_acheng_has_more_to_say_than_where_his_ribbon_is(self):
+        f = self.at(9, met=True, heard=True, accepted=True, choice=['give', 'give'], since=0)
+        self.assertNotIn(Z('starfall_lake'), f.story_regions())
+        said = []
+        for _ in range(7):
+            f.life.talk[0] = None
+            f.life.speak(f, 0, 0, False)
+            said.append(f.life.talk[0]['text'])
+        self.assertIn('丝带', said[0])
+        self.assertIn('掐过表', str(said))
+        self.assertNotIn('穿过去就到', str(said))  # not open yet
+        self.assertGreaterEqual(len(set(said)), 4)
+
+    def test_maizi_really_gives_her_last_buns_away(self):
+        f = self.at(17, solo=False, met=True, heard=True, choice=['give', 'give'], since=0)
+        for i in (0, 1):
+            f.life.speak(f, i, 3, False)
+            self.assertIn('拿着吃', f.life.talk[i]['text'])
+            self.assertIsNone(f.life.talk[i]['offers'])
+            self.assertEqual(1, f.life.bags[i]['bread'])
+            f.life.talk[:] = [None, None]
+        f.life.speak(f, 0, 3, False)  # one a day; now she sells again
+        self.assertNotIn('拿着吃', f.life.talk[0]['text'])
+        self.assertTrue(f.life.talk[0]['offers'])
+        self.assertEqual(1, f.life.bags[0]['bread'])
+        f.load_tide_story(f.tide_state())
+        f.life.speak(f, 0, 3, False)
+        self.assertEqual(1, f.life.bags[0]['bread'])
+        # No room in the bag: nothing is promised.
+        f.life.offset += 480
+        f.life.bags[0]['bread'] = 3
+        f.life.speak(f, 0, 3, False)
+        self.assertNotIn('拿着吃', f.life.talk[0]['text'])
+
+    def test_maizi_sees_that_the_bread_is_already_in_the_bag(self):
+        f = self.at(9, accepted=True)
+        f.life.speak(f, 0, 3, False)
+        self.assertIn('给电龙买的', f.life.talk[0]['text'])
+        f.life.bags[0]['bread'] = 3
+        f.life.speak(f, 0, 3, False)
+        self.assertNotIn('给电龙买的', f.life.talk[0]['text'])
+
+    def test_the_first_look_at_ampharos_at_night_does_not_show_uncle_qiao(self):
+        for hour, beside in ((10, True), (21, False)):
+            f = self.at(hour)
+            self.assertEqual(beside, '旁边的乔叔' in self.look(0, 'lamplight')['text'], hour)
+
+    def test_coins_change_hands_inside_the_lighthouse_too(self):
+        f = self.at(21)
+        self.accept(0)
+        self.assertEqual('coins', f.trip_view(0)['tide']['moment']['kind'])
 
     def test_the_two_old_men_meet_over_their_board_from_noon(self):
-        f = self.setup_game(solo=True)
-        f.sky = '晴'
-        f.life.offset += (11.6-f.life.hour(f.now)) % 24*20
-        seen, ticks = {}, 0
-        for _ in range(3000):
-            f.tick(.05)
-            f.sky = '晴'
-            if f.life.hour(f.now) >= 18:
-                break
-            playing = {k: v for k, v in f.trip_view(0)['tide']['acts'].items() if v[0] == 'chess'}
-            if playing:  # on their stools, not somewhere near
-                self.assertEqual([(20, 35), (18, 35)], [cell(f.life.residents[n].pos) for n in (2, 4)])
-            seen.update(playing)
-            ticks += len(playing) == 2
-        self.assertEqual({'老汀', '乔叔'}, set(seen))
-        self.assertGreater(ticks*.05, 90)  # long enough to be met by somebody not looking for it
+        """Whatever the weather brings, as long as it does not thunder."""
+        for sky in ('晴', '小雨', '雷雨'):
+            with self.subTest(sky=sky):
+                f = self.at(11, sky)
+                seen, ticks = {}, 0
+                while 11 <= f.life.hour(f.now) < 18:
+                    f.tick(.05)
+                    f.sky = sky
+                    playing = {k: v for k, v in f.trip_view(0)['tide']['acts'].items() if v[0] == 'chess'}
+                    if playing:  # on their stools, not somewhere near
+                        self.assertEqual([(20, 35), (18, 35)], [cell(f.life.residents[n].pos) for n in (2, 4)])
+                    seen.update(playing)
+                    ticks += len(playing) == 2
+                self.assertEqual(set() if sky == '雷雨' else {'老汀', '乔叔'}, set(seen))
+                if sky != '雷雨':
+                    self.assertGreater(ticks*.05, 90)  # long enough to be met by chance
 
     def test_uncle_qiao_stops_the_friend_beside_once_in_a_part_of_the_day(self):
         f = self.setup_game()
@@ -576,7 +680,7 @@ class TideStoryTest(unittest.TestCase):
             f.players[i].update(region=z, pos=center(x+i, y+1))
         said, friend = [], []
         f.life.offset += (9-f.life.hour(f.now)) % 24*20+1
-        for hours in (0, 0, 0, 4):
+        for hours in (0, 0, 0, 10):
             f.life.offset += hours*20
             f.panel[:] = [None, None]
             f.life.speak(f, 0, 4, False)
@@ -584,7 +688,7 @@ class TideStoryTest(unittest.TestCase):
             said.append(f.actions(0)['text'])
             friend.append(f.panel[1] is not None)
         self.assertEqual([True, False, False, True], friend)
-        self.assertEqual(4, len(set(said)))
+        self.assertEqual(3, len(set(said[:3])))
 
     def test_petting(self):
         f = self.to_outcome(solo=True)

@@ -172,7 +172,8 @@ class TideScenes:
                 self.tide_open(seat, follow)
 
     def tide_gesture(self, kind, seats, at=None):
-        self.tide_moment = dict(kind=kind, at=self.now if at is None else at, seats=list(seats))
+        self.tide_moment = dict(kind=kind, at=self.now if at is None else at, seats=list(seats),
+                                z=self.players[seats[0]]['region'])
         self.refresh = 0
 
     def tide_held(self, i):
@@ -277,7 +278,7 @@ class TideScenes:
         """Scenes and gestures for the browser, in the clock of the server."""
         out = {}
         for name, row, spans in (('scene', self.tide_scene, SCENES), ('moment', self.tide_moment, MOMENTS)):
-            if row and z == TOWN:
+            if row and z == row.get('z', TOWN):  # coins also change hands inside the lighthouse
                 out[name] = dict(kind=row['kind'], at=round(row['at'], 2), seats=row['seats'],
                                  span=spans[row['kind']])
                 out['now'] = round(self.now, 2)

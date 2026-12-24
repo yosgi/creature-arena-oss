@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from activities.life import PASSAGES, RIBBON
+from activities.life import PASSAGES
 from field.wild import Field
 from rooms import saves
 from rooms.room import Room
@@ -12,6 +12,7 @@ from stories.bay_data import BOX, GYARADOS, HOLD, PHOTO
 from stories.fog import END as FOG_END
 from stories.lake import FIRST, LAPRAS, NET
 from stories.north_data import MACHAMP
+from stories.tide_people import RIBBON
 from stories.ranch import FRAUD
 from stories.school import END as SCHOOL_END
 from stories.story_order import STAGES

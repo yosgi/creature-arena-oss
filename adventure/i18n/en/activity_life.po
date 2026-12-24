@@ -4,10 +4,6 @@ msgstr ""
 "Language: en\n"
 
 #: server/activities/life.py
-msgid "我在照相馆右边那棵树上系了条丝带。那条小路通到湖边，这阵子还过不去。"
-msgstr "I tied a ribbon to the tree on the right of the photo studio. The path there leads to the lake, but there's no way through these days."
-
-#: server/activities/life.py
 msgid "我在照相馆右边那棵树上系了条丝带。穿过去就到星落湖南岸了。"
 msgstr "I tied a ribbon to the tree on the right of the photo studio. Go through there and you're on the south shore of Starfall Lake."
 

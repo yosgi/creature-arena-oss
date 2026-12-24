@@ -111,8 +111,10 @@ class TideStory(TideScenes, DragonPhoto):
     def init_tide_story(self):
         self.tide_story = dict(active=False, met=False, heard=False, accepted=False,
                                deferred=[False, False], choice=[None, None], opening=[False, False],
-                               departure=[False, False], photo=None, letters=None, asked=None)
+                               departure=[False, False], photo=None, letters=None, asked=None,
+                               since=None, treat=[None, None])  # days: of the choice, of Maizi's last bun
         self.tide_said = {}  # (trainer, resident) -> (part of the day, how often asked)
+        self.tide_last = {}  # (trainer, resident) -> the last line
         self.qiao_word = [None, None]  # what Uncle Qiao is saying to each of them
         self.qiao_reminded = {}  # (trainer, what about) -> the day he said so
         self.init_dragon()
@@ -148,8 +150,12 @@ class TideStory(TideScenes, DragonPhoto):
                                               told=letters.get('told') is True)
         elif LETTERS_FLAG in self.flags:
             self.tide_story['letters'] = dict(day=0, shown=False, told=False)
-        if type(value.get('asked')) is int:
-            self.tide_story['asked'] = value['asked']
+        for k in ('asked', 'since'):
+            if type(value.get(k)) is int:
+                self.tide_story[k] = value[k]
+        treat = value.get('treat')
+        if isinstance(treat, list) and len(treat) == 2:
+            self.tide_story['treat'] = [v if type(v) is int else None for v in treat]
         self.tide_unify()
         # opening the game again after a while also counts as coming back to see it
         self.dragon_away = [True, True]
@@ -305,8 +311,10 @@ class TideStory(TideScenes, DragonPhoto):
                 if self.tide_badge_ready(i):
                     buttons.append(['stay', '陪电龙坐一会儿'])
             elif not story['accepted']:
-                text = ('一只电龙坐在灯塔下面，望着海。旁边的乔叔直叹气，好像正想找人帮忙。' if not fed else
-                        '电龙正在灯塔旁吃面包。乔叔还在附近。')
+                text = ('电龙正在灯塔旁吃面包。乔叔还在附近。' if fed else
+                        '一只电龙坐在灯塔下面，望着海。旁边的乔叔直叹气，好像正想找人帮忙。'
+                        if self.life.residents[4].z == TOWN else
+                        '一只电龙坐在灯塔下面，望着海。灯塔的窗子亮着，里面有人在叹气。')
             elif not story['heard']:
                 if not story['met']:
                     text = self.tide_lines(MEET if count else MEET_EMPTY)
@@ -415,6 +423,7 @@ class TideStory(TideScenes, DragonPhoto):
                 else:
                     self.tide_choose('keep')
                     text = KEEP
+                story['since'] = self.life.day(self.now)
                 for seat in self.team(i):
                     self.record(seat, text)
                 # A friend standing there takes part; what is said follows the scene.
@@ -504,7 +513,14 @@ class TideStory(TideScenes, DragonPhoto):
         return tide_people.moment(self, i, n, text)
 
     def tide_errand_words(self):
-        return '「'+tide_people.BUYING+'」'
+        """What Maizi says to somebody buying for Ampharos, or None."""
+        story = self.tide_story
+        if (story['active'] and story['accepted'] and not any(story['choice'])
+                and self.team_has(0, 'bread') < AMOUNT):
+            return '「'+tide_people.BUYING+'」'
+
+    def town_treat(self, i, n, text):
+        return n == tide_people.MAIZI and tide_people.treat(self, i, text)
 
     def tide_dismiss(self, i):
         panel = self.panel[i]
