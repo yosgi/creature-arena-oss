@@ -53,7 +53,7 @@ import { side, chunkStep, bakery, askChunk, prefetch, wakeBakery } from './world
 // The painter of ground and houses needs a while to start: a page that draws asks for it at once.
 export { bakery as startPainter } from './world/terrain_chunks.js'
 import { show, warm, roomAhead, placeAhead, waits, paintSoon } from './world/region_picture.js'
-import { gap, gapsNow, curtain, forgetArrivals } from './world/arrival.js'
+import { JUMP, gap, gapsNow, curtain, openedAt, forgetArrivals } from './world/arrival.js'
 import { coarse } from './world/coarse.js'
 import { layersOf, groundShadows } from './world/light_layers.js'
 import { lampsOutside } from './world/lamplight.js'
@@ -117,6 +117,8 @@ let lastGap=-9
 // a map waits for it. When the host draws the field it says so (hostView).
 let open=true
 export const opened=()=>open
+// Somebody was just moved: nothing counts as seen until the next picture is drawn.
+export const shut=()=>{open=false}
 // Leaving a region or returning to the lobby drops camera, interpolation, followers and effects.
 function forget() {
   view=marker=null
@@ -166,7 +168,7 @@ export function setMarker(m,seat,z) {
 // Fade-in after travelling, also within a region; with seat only that seat's camera.
 export function markArrival(seat) {
   if(seat!=null) arrivals.set(seat,performance.now()/1000)
-  else { arrivalAt=performance.now()/1000; fwd?.('arrival') }
+  else { arrivalAt=performance.now()/1000; open=false; fwd?.('arrival') }
 }
 // Sprites needed by story spots and little followers, used by seat pages and the couch host when
 // loading.
@@ -189,7 +191,7 @@ export function addEffect(seat,event,z) {
 // positions every frame, so that tapping the map, the minimap's frame and couchInfo in field.js can
 // keep reading view / couchPos. frame does not run here, so the life of throws advances here.
 export function hostView(v,pos,z,taken,seen=true) {
-  open=seen
+  open=!!v && seen
   view=v && z===region ? v : null
   hostTaken=taken
   couchPos=pos || null
@@ -249,6 +251,9 @@ export function draw(c,s,me,w,h,t) {
   frame(t,[{s,me}])
   drawView(c,s,me,w,h,t)
 }
+export const DARK='#132b33'
+// A keeper greets whoever comes in when they see the room, not while it is still dark.
+const greetFrom=i=>Math.max(arrivals.get(i) ?? arrivalAt,openedAt(i))
 // Both players share the view of a small room. When whoever sees a picture arrived: whoever enters
 // second causes no second fade.
 const sharing=(R,s,me,cam)=>R.indoor && !!cam?.split && !!s.players[1-me]?.pos
@@ -303,7 +308,7 @@ export function frame(t,list) {
     if(was?.[0]===z) far[me]=Math.hypot(was[1]-a,was[2]-b)
     stood[me]=[z,a,b]
   }
-  far.forEach((way,me)=>{ if(way>200 || way>120 && far[1-me]>200) jumps[me]=t })
+  far.forEach((way,me)=>{ if(way>JUMP || way>120 && far[1-me]>JUMP) jumps[me]=t })
   // What the camera looks at: normally the player; while the village in Red Rock Valley vanishes,
   // the camera moves by itself (valley.eye). Merged and split views centre on this.
   eyes=who.map(({p,s},i)=>valley.eye(regions.get(p.region)?.map,(list.find(q=>q.me===i)?.s||s).scene.trip,placed[i],t))
@@ -956,7 +961,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     followers:pos.map((_,i)=>fresh[i]&&s.players[i].region===region&&!mounts.hidesFollower(i,s.players[i])?companions.get('f'+i)?.pos:null),
     heads:talk.names.map((named,i)=>(named?41:34)+talk.lift[i])})
   // For a few seconds after entering, the shop's helper greets, unless the owner is there too.
-  if(keeper && !s.scene.gait?.[2] && !s.scene.conversation && t-(together ? Math.max(...[0,1].map(i=>arrivals.get(i) ?? 0)) : arrivals.get(me) ?? arrivalAt)<4)gyms.bubble(c,keeper[3]*24+12,keeper[4]*24-22,keeper[5],view)
+  if(keeper && !s.scene.gait?.[2] && !s.scene.conversation && t-(together ? Math.max(greetFrom(0),greetFrom(1)) : greetFrom(me))<4)gyms.bubble(c,keeper[3]*24+12,keeper[4]*24-22,keeper[5],view)
   // The reflection in the well and Ninetales' memory cover everything.
   if(map.village)valley.overlay(art,c,s.scene.trip,map,view,t,ids)
   for(const o of said)actions.drawOverhead(c,o.text,o.x,o.y,o.color,big?12:9,o.second)
@@ -984,7 +989,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   open=dark<1
   if(dark>0) {
     c.globalAlpha=dark
-    rect(x,y,w,h,'#132b33')
+    rect(x,y,w,h,DARK)
   }
   c.restore()
   if(clip && !cam.defer) { c.restore(); seamOver(c,w,h) }

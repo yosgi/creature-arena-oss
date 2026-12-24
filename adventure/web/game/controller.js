@@ -11,7 +11,7 @@ import { couchSeat, $, ui, pause } from './page.js'
 import { state, me, send, present } from './session.js'
 import { enabled, soundRunning, unlockSound, beep } from './sound.js'
 import { toast } from './panels.js'
-import { steer, setStick } from './walking.js'
+import { steer, setStick, inTheDark } from './walking.js'
 import * as timing from './timing.js'
 import { takePhoto } from './photo.js'
 import { turnAlbum } from './album.js'
@@ -289,6 +289,13 @@ export function padInput(p) {
   if (!state) {
     const root = [...ui.querySelectorAll('dialog[open]')].pop() || ui
     return padMenu(root, p)
+  }
+  if (pause.hidden && !ui.querySelector('dialog[open]') && inTheDark()) {
+    if (padWalking) { padWalking = false; setStick(null); steer() }
+    if (!p.held?.lb) padSneakOff()
+    watchPadMenu(null)
+    padBadges(false)
+    return padHint('')
   }
   if (p.press.a && state.scene.kind === 'field' && pause.hidden &&
       !ui.querySelector('dialog[open]') && (field.dismissReward(false) || field.titleSkip())) return

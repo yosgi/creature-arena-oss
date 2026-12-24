@@ -18,6 +18,7 @@ export function draw(now = 0) {
   const low = field.fx.quality === 'low'
   const gap = state?.scene.kind === 'field' ? (low ? 30 : 0) : 30
   updateHosted(!!couchSeat && fieldWorld())
+  if (state?.scene.kind === 'field' && !state.fight) field.resume(state, me)
   if (couchSeat || now - lastDraw >= gap || !now) {
     const began = performance.now()
     if (!hosted && (!state?.fight || (!engine.controlOnly && !engine.frame?.classList.contains('active')))) art.draw(pictured(), me)

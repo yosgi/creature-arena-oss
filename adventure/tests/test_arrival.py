@@ -3,10 +3,12 @@ not on opening the page, by a door, by a flight, nor while two trainers are on t
 slow computer they wait in the dark only for a limited time."""
 import json
 import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
 from picture import WEB, draw, game
-from transport.static_data import DATA
+from transport.static_data import DATA, INFO
 from world.regions import GATES, Z, center
 
 # A painter that finishes `speed` jobs per frame, and what each seat saw in every frame.
@@ -115,6 +117,22 @@ class Ground(unittest.TestCase):
               out([from>0, rows.slice(0,from).some(q=>q[1]||q[2]), rows.at(-1)])""" % json.dumps(zone), zone, ((12, 19), (14, 19)))
             self.assertEqual([True, False, [True, True, True]], got)
 
+    def test_a_keeper_greets_when_the_room_is_seen(self):
+        got = play("""
+          for(const v of D.view)v.scene.keeper=['x','馆主',0,12,14,'欢迎光临']
+          let opened=0, before=0, first=0, last=0
+          for(let n=1;n<1200;n++){
+            now+=1/60; W.frame(now,[0,1].map(me=>({me,s:D.view[me]}))); texts.length=0
+            for(const me of [0,1]) W.drawView(canvas(),D.view[me],me,450,270,now,{split:true,clip:me===1,defer:true,tags:['1P','2P'],focus:[null,null]})
+            if(!opened && W.openTo(0)) opened=n
+            if(texts.some(q=>q[0].includes('欢迎'))) { if(opened) { first||=n; last=n } else before++ }
+            if(opened && n>opened+300) break
+          }
+          out([opened>1,first-opened,last-opened])""", 'room.tide_gym', ((12, 19), (14, 19)))
+        self.assertTrue(got[0])
+        self.assertLessEqual(got[1], 2)
+        self.assertAlmostEqual(240, got[2], delta=3)
+
     def test_nobody_waits_longer_than_the_limit(self):
         # A painter that never answers: the rough ground of the map after four seconds.
         got = play('speed=0; out(await play([[D.z,%s],[D.z,%s]],280))' % (spot(20, 20), spot(21, 20)))
@@ -148,6 +166,148 @@ class Curtain(unittest.TestCase):
     def test_a_place_that_is_ready_fades_in_as_from_the_arrival(self):
         self.assertEqual([.5, 0], [round(v, 2) for v in self.ask(
             "console.log(JSON.stringify([10.16,11].map(t=>A.curtain(0,'a',10,0,false,t))))")])
+
+    def test_no_half_shows_for_a_frame_what_the_other_turns_dark(self):
+        # Moved together, and only the half drawn second lacks ground.
+        got = self.ask("""const views=[{me:0},{me:1}], shown=[]
+          const frame=(t,jump,lack)=>{const now=[0,0]
+            A.inTurn(views,v=>{now[v.me]=A.curtain(v.me,'a',10,jump,v.me===lack,t)},v=>{now[v.me]=1});shown.push(now)}
+          frame(12,0,-1);for(let n=0;n<3;n++)frame(13+n/60,13,1);frame(13.05,13,-1);frame(14,13,-1)
+          console.log(JSON.stringify(shown))""")
+        self.assertEqual([[0, 0], [1, 1], [1, 1], [1, 1], [1, 1], [0, 0]], got)
+
+    def test_a_way_through_several_places_shares_one_limit(self):
+        # Door after door while the painter never answers, with half a second in each place.
+        got = self.ask("""let t=10,dark=0,first=null
+          for(let n=0;n<16;n++){for(let k=0;k<30;k++,t+=1/60){const v=A.curtain(0,'p'+n,n,0,true,t);if(v===1)dark+=1/60}}
+          t+=5;let later=0;for(let k=0;k<600;k++,t+=1/60)if(A.curtain(0,'z',99,0,true,t)===1)later+=1/60
+          console.log(JSON.stringify([dark,later]))""")
+        self.assertAlmostEqual(4, got[0], delta=.4)
+        self.assertAlmostEqual(4, got[1], delta=.1)  # after a rest the next arrival has its own
+
+
+# The interface of one page: a map, its state, and whether the picture is open.
+PAGE = """
+  import {el,slots,press,letGo,read} from %s
+  const url=%s, D=read(%s), sent=[], said=[], heard=[]
+  const {updateSession}=await import(url+'game/session.js')
+  const kb=await import(url+'game/keyboard.js'), walk=await import(url+'game/walking.js'), pads=await import(url+'game/controller.js')
+  const F=await import(url+'field.js'), W=await import(url+'world.js')
+  const none=()=>{}, art=new Proxy({imgs:{},bake:()=>({}),rnd:()=>.5,loadWild:async()=>{}},{get:(o,k)=>k in o?o[k]:none})
+  W.initWorld(D.info,art)
+  globalThis.WebSocket={OPEN:1}
+  const show=on=>W.hostView({x:0,y:0,w:450,h:270},[[600,400],[624,400]],D.z,null,on)
+  const state=change=>{const s=structuredClone(D.view);change?.(s);updateSession({state:s,me:0});return s}
+  updateSession({ws:{readyState:1,send:m=>{const {action,value}=JSON.parse(m);sent.push([action,value])}},state:D.view,me:0})
+  F.mount(el('ui'),(a,v)=>sent.push([a,v]),m=>said.push(m),(c)=>heard.push(c),none,async()=>{},none)
+  el('pause').hidden=el('storyDialogue').hidden=el('reel').hidden=true
+  globalThis.fetch=async()=>({ok:true,json:async()=>structuredClone(D.map)})
+  const update=change=>F.update(state(change),0)
+  update(); await new Promise(d=>setTimeout(d,30))
+  const out=v=>{console.log(JSON.stringify(v));process.exit(0)}
+"""
+
+
+def page(body, zone='starfall_lake', change=None):
+    g = game(zone, ((20, 20), (21, 20)))
+    z = g.players[0]['region']
+    data = json.loads(json.dumps(dict(info=INFO['info.json'], map=DATA['region-%d.json' % z], z=z, view=g.view(0))))
+    data['view']['ready'] = [False, False]
+    data['view']['scene']['trip'].update(title=[1, 0], point=None)  # the title card and the opening are over
+    if change:
+        change(data)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp)/'data.json'
+        path.write_text(json.dumps(data))
+        js = PAGE % (json.dumps((Path(__file__).parent/'fake_page.js').as_uri()), json.dumps(WEB.as_uri()+'/'), json.dumps(str(path)))+body
+        got = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=60)
+    if got.returncode or got.stderr:
+        raise AssertionError(got.stderr[-3000:])
+    return json.loads(got.stdout)
+
+
+class Page(unittest.TestCase):
+    def test_no_key_tap_or_pad_acts_in_the_dark(self):
+        got = page("""
+          const button=el('inspectPlace');slots.primary=slots.chip=button
+          const ids=['inspectPlace','sneak','quickBall','joinWild','acceptTrip','journalQuick','fieldMenu']
+          const count=()=>ids.map(id=>el(id).clicked||0).reduce((a,b)=>a+b)
+          const all=(pad=['a','x','y','rb'])=>{const before=count(), n=sent.length
+            for(const k of ['e',' ','enter','f','q','r','y'])press(k)
+            for(const k of pad)pads.padInput({x:0,y:0,held:{},press:{[k]:true}})
+            F.tap({clientX:300,clientY:300})
+            return [count()-before,sent.slice(n).filter(q=>q[0]!=='here').length]}
+          show(false); const dark=all(['a','x','y','rb','l3','start']); show(true); update(); const lit=all()
+          out([dark,lit[0]>0,lit[1]>0])""")
+        self.assertEqual([[0, 0], True, True], got)
+
+    def test_a_held_direction_rests_in_the_dark_and_goes_on_afterwards(self):
+        got = page("""
+          const axis=()=>sent.splice(0).filter(q=>q[0]==='axis').map(q=>q[1])
+          show(true); update(); axis(); press('d'); const before=axis()
+          show(false); walk.steer(); walk.steer(); const dark=axis()
+          show(true); walk.steer(); const after=axis()
+          show(false); walk.steer(); axis(); letGo('d'); press('w'); letGo('w'); show(true); walk.steer(); walk.steer()
+          out([before,dark,after,axis()])""")
+        self.assertEqual([[[1, 0]], [[0, 0]], [[1, 0]], []], got)
+
+    def test_dialogue_notices_and_sounds_wait_for_the_picture(self):
+        got = page("""
+          const talk={ticket:7,id:'x',dialogue:[{speaker:'旁白',text:'一'},{speaker:'旁白',text:'二'}],buttons:[]}
+          show(false); heard.length=0
+          const arrive=s=>{s.scene.trip.point=talk;s.scene.notice=[1,'来到了','notice']}
+          update(arrive); press('e'); F.resume(D.view,0)
+          const dark=[el('storyDialogue').hidden,said.length,heard.length,el('ui').classList.contains('arriving')]
+          // The notice is no longer sent when the picture opens.
+          const later=state(s=>{s.scene.trip.point=talk})
+          F.update(later,0); show(true); F.resume(later,0)
+          out([dark,[el('storyDialogue').hidden,said,heard.length>0,el('ui').classList.contains('arriving')]])""")
+        self.assertEqual([[True, 0, 0, True], [False, ['来到了'], True, False]], got)
+
+    def test_what_waits_never_waits_longer_than_the_limit(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now
+          show(false); update(s=>{s.scene.notice=[1,'来到了','notice']})
+          const s=state(), at=[]
+          for(let n=0;n<70;n++){now+=100;F.resume(s,0);at.push(said.length)}
+          out(at.indexOf(1))""")
+        self.assertTrue(40 <= got <= 52, got)
+
+
+class Attacks(unittest.TestCase):
+    ABSENT = 4+1  # the longest dark and a moment more
+
+    def setUp(self):
+        self.f = game('ranch', ((26, 34), (27, 34))).field
+        self.f.tick_wild(0)
+        self.f.grace[:] = [0, 0]
+        self.f.now += 100
+
+    def safe(self, i=0):
+        self.f.notice_arrivals()
+        return self.f.grace[i]-self.f.now
+
+    def test_no_arrival_is_attacked_before_it_is_seen(self):
+        f = self.f
+        moves = dict(road=lambda: f.players[0].update(region=Z('starfall_lake'), pos=list(center(20, 20))),
+                     flight=lambda: f.players[0].update(pos=list(center(45, 20))))
+        for name, move in moves.items():
+            f.now += 100
+            move()
+            self.assertGreater(self.safe(), self.ABSENT, name)
+
+    def test_walking_on_is_no_arrival(self):
+        self.f.players[0]['pos'][0] += 60
+        self.assertLess(self.safe(), 0)
+
+    def test_an_attack_in_that_time_is_refused(self):
+        f = self.f
+        m = dict(id=990, region=f.players[0]['region'], pos=list(f.players[0]['pos']))
+        started = []
+        f.start = lambda i, m: started.append(i)
+        f.arrival(0)
+        f.engage(0, m)
+        self.assertEqual([], started)
 
 
 if __name__ == '__main__':

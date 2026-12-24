@@ -6,6 +6,7 @@ import * as actions from '../actions.js'
 import * as mounts from '../mounts.js'
 import { pickMate } from './mate.js'
 import { storyActive } from './dialogue.js'
+import { arriving } from './arriving.js'
 import { formName } from './creature_card.js'
 import { $, send, DIFFICULTY_LABEL } from './context.js'
 import { target, inReach, facingTarget, interactPick, deskNear } from './nearby.js'
@@ -99,7 +100,8 @@ export function ownFocus() {
   return { primary: actionNow.primary?.startsWith('ride') || actionNow.primary==='mate' ? null : actionNow.primary, pick: interactPick, wild: target?.[0] ?? null, difficulty: target?.[18] }
 }
 // Finds the button for controller and keyboard: 'primary' or 'chip', only if visible.
+// None while an arrival is dark.
 export function actionButton(slot) {
   const el=document.querySelector('#actionDock [data-slot="'+slot+'"]')
-  return el && !el.hidden ? el : null
+  return el && !el.hidden && !arriving() ? el : null
 }

@@ -52,7 +52,7 @@
 }
 .actionGrid > button { pointer-events:auto; touch-action:manipulation; white-space:nowrap }
 .actionGrid > button[hidden] { display:none }
-.arriving #actionDock { visibility:hidden }
+.arriving :is(#actionDock,#wildJoinBar,#requestBar,#storyDialogue) { visibility:hidden }
 .catchControls .actionGrid #sneak { grid-area:sneak; justify-self:start; min-height:38px; padding:4px 12px; font-size:13px }
 .catchControls .actionGrid [data-slot=chip] {
   grid-area:chip; justify-self:end; display:flex; align-items:center; gap:5px;
