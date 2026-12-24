@@ -157,6 +157,19 @@ class Aside(unittest.TestCase):
                 if away:
                     self.assertEqual((list(spot), 4, None), (list(fisher.pos), fisher.direction, fisher.aside))
 
+    def test_whoever_stands_before_an_angler_steps_aside(self):
+        f = self.f
+        self.hour(10)
+        fisher = tide_folk.of(f)[0]
+        fisher.z, fisher.pos, fisher.waypoints, fisher.next = TOWN, list(center(35, 38)), [], f.now+999
+        f.players[0].update(region=TOWN, pos=center(35, 37), moving=False)
+        f.players[1].update(region=TOWN, pos=center(3, 14))
+        self.assertIsNone(elbow_room.place_of(f, 0))
+        f.life.cast(f, 0, TOWN, 36, 37)
+        self.assertTrue(elbow_room.place_of(f, 0))
+        self.watch(fisher, 3)
+        self.assertFalse(self.covers(fisher))
+
     def test_the_fishmonger_makes_room_at_the_scale(self):
         f = self.f
         self.hour(10)

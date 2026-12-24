@@ -1,4 +1,5 @@
-"""Residents keep out of the picture of a trainer who is busy: sitting, working at something, in a scene.
+"""Residents keep out of the picture of a trainer who is busy: sitting, working at something, fishing,
+in a scene.
 
 The map is seen from the south, so whoever stands just south of a trainer covers them. Nobody walks
 there or stops there meanwhile, and whoever already stands there steps aside and comes back later.
@@ -23,7 +24,7 @@ def place_of(f, i):
     drawn = f.rest_view(i, z)
     if drawn:
         return z, drawn[0], drawn[1], drawn[3]
-    if not p['moving'] and (f.held(i) or any(at_it(f, i) for at_it in registry.hooks('engaged'))):
+    if not p['moving'] and (f.held(i) or f.life.lines[i] or any(at_it(f, i) for at_it in registry.hooks('engaged'))):
         return z, *p['pos'], p.get('face', 0)
     return None
 
