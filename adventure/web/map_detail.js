@@ -126,6 +126,8 @@ export function ground(art, look, rows, i, j, x, y, noise) {
 }
 
 // ---- Buildings painted in the map files ----
+// One picture without its moving parts, for places that belong to a story.
+export const picture = (c, kind, u, v, shape = 0) => put(c, pic(kind, shape), u, v)
 export const house = kind => HOUSES[kind]
 export function drawHouse(E, kind, u, v) {
   put(E.c, pic(kind), u, v)
