@@ -6,7 +6,7 @@ from unittest.mock import patch
 from field import population, spacing
 from reading import read_all
 from rooms.session import Adventure
-from stories.meadow_data import BODY, CART_CELLS, HANDS, MEADOW, NAPS, RANCH, SHOW
+from stories.meadow_data import BODY, CART_CELLS, HANDS, MEADOW, NAPS, RANCH, SHOW, WAITS_AT
 from stories.meadow_flour import FLOUR, beside_gate
 from stories.meadow_folk import DAYS, DUO, LINES, MAILI, MAILI_BED, PU
 from world.places import SPOTS
@@ -264,6 +264,18 @@ class Lullaby(unittest.TestCase):
                 self.assertEqual(hair, f.hair())
                 clock(f, 7)
                 self.assertEqual('', f.hair())
+
+    def test_xiaosui_yawns_where_she_stands(self):
+        f = game()
+        girl = f.life.residents[WAITS_AT]
+        self.assertFalse(run(f, 5, lambda: f.egg_murmur))  # she is still at the mill
+        f.tide_story['active'] = True
+        self.assertTrue(run(f, 60, lambda: f.egg_murmur))
+        said = f.view(0)['trip']['eggs']['murmur']
+        self.assertEqual([*girl.pos, '哈——欠——。谁要是会唱歌就好了，我都两天没睡了。', 'lullaby'], said)
+        run(f, 2)
+        self.assertEqual(said, f.view(0)['trip']['eggs']['murmur'])  # she does not walk off meanwhile
+        self.assertTrue(run(f, 10, lambda: not f.egg_murmur and girl.moving))
 
     def test_leaving_before_the_end_wakes_everybody(self):
         f = self.sung(False, 'jigglypuff')

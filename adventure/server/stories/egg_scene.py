@@ -431,9 +431,10 @@ class Eggs(EggHints, EggCast):
                            for egg in self.egg_hint]
         if any(ball and ball[0].z == z for ball in self.egg_ball):
             out['ball'] = [self.egg_ball_view(seat, z) for seat in (0, 1)]
-        if self.egg_murmur and self.egg_murmur[0].z == z and self.egg_free(i):
+        if self.egg_murmur and self.egg_murmur[0].z == z and self.egg_free(i) and (
+                at := self.egg_speaker(self.egg_murmur[0])):
             egg = self.egg_murmur[0]
-            out['murmur'] = [*center(*egg.local_at), egg.local[1], egg.id]
+            out['murmur'] = [*at, egg.local[1], egg.id]
         if s:
             with self.egg_guard(s['egg']):
                 out['scene'] = self.egg_picture(s)

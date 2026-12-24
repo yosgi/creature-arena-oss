@@ -137,7 +137,8 @@ class MeadowFlour:
         near = any(p['region'] == MEADOW and dist(p['pos'], person.pos) < 44 and
                    (self.panel[i] and (not busy or self.panel[i][0] == 'meadow_mill') or self.walk_to[i])
                    for i, p in enumerate(self.players))
-        if near or any(w and w[1] == ('talk', WAITS_AT) for w in self.walk_to) or (
+        yawns = self.egg_murmur and self.egg_murmur[0].id == 'lullaby'
+        if near or yawns or any(w and w[1] == ('talk', WAITS_AT) for w in self.walk_to) or (
                 self.road_move and self.road_move['phase'] != 'wait'):
             if self.road_move:
                 person.direction = 6

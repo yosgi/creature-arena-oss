@@ -133,6 +133,16 @@ class EggHints:
         p = self.players[i]
         return dist(p['pos'], center(*egg.at)) if p['region'] == egg.z else float('inf')
 
+    def egg_speaker(self, egg):
+        """Where the murmur is heard: over the resident of that name, or None while they are not near
+        the place. Anybody else stands at local_at."""
+        from activities.life import PEOPLE  # life imports the stories
+        at = center(*egg.local_at)
+        for person in self.life.residents:
+            if PEOPLE[person.n][0] == egg.local[0]:
+                return person.pos if person.z == egg.z and dist(person.pos, at) <= HEAR else None
+        return at
+
     def egg_listen(self, near):
         """A local says something to themselves when nobody gets another hint: no partner suits in
         the party of a trainer who is here. The companion of somebody who plays alone never
@@ -148,8 +158,8 @@ class EggHints:
             if (not egg.local or self.egg_seen(egg.id)
                 or self.now-self.egg_murmured.get(egg.id, -99) < sum(MURMUR)):
                 continue
-            at = center(*egg.local_at)
-            if (any(p['region'] == egg.z and dist(p['pos'], at) <= HEAR and self.egg_free(i)
+            at = self.egg_speaker(egg)
+            if (at and any(p['region'] == egg.z and dist(p['pos'], at) <= HEAR and self.egg_free(i)
                     and not (self.solo and i) and self.egg_here(egg, i, i)
                     for i, p in enumerate(self.players))
                 and nobody(egg)):
