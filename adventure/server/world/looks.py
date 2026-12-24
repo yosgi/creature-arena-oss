@@ -34,7 +34,7 @@ LOOKS = {
                            music=dict(family='forest')),
     'windmill_meadow': dict(land='#acce65', particles='fireflies', detail='wheat',
                             music=dict(family='meadow')),
-    'ranch': dict(land='#93bc61', maple='some', detail='daisies', music=dict(family='meadow')),
+    'ranch': dict(land='#93bc61', maple='some', music=dict(family='meadow')),
     'starfall_lake': dict(land='#76b88a', water='#317caf', particles='fireflies', pond='lily',
                           music=dict(family='sea')),
     'rocky_shore': dict(land='#b2a074', particles='spray', detail='pebbles',
