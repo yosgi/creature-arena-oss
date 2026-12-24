@@ -111,7 +111,7 @@ export function boardOf(g,map,nameOf) {
   const cols=map.rows[0].length, rows=map.rows.length, x=g.x*T+12
   if(g.kind==='stairs') return {kind:'stairs',x,y:14,foot:70}  // its sign is part of the room
   if(g.kind==='exit') return {kind:'exit',text:g.sign||nameOf(g.to),x,
-    y:rows>12?g.y*T-21:g.y*T+13,foot:-1}  // in tall rooms the buttons of the page cover the step below the door
+    y:rows>12?g.y*T-21:g.y*T+34,foot:-1}  // below the step, where nobody stands; in tall rooms the buttons of the page would cover it
   if(g.kind==='door') {
     const [,,look]=map.buildings.find(b=>b[0]===g.x&&b[1]===g.y-1)||[], p=plateOf(look), v=g.y*T-3
     return {kind:'door',text:p&&g.name,x,y:v-(p?p[0]:46),foot:v+.5,look:p&&PLAQUES[p[1]]}
