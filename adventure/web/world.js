@@ -261,12 +261,14 @@ export function frame(t,list) {
   }
   if(!used.size) return
   countFrame()
-  const alone=[...used].every(waits)
+  for(const R of used) R.unpainted=waits(R)
+  const alone=[...used].every(R=>R.unpainted)
   for(const R of used) {
     R.seen=frameNo
     regions.delete(R.z); regions.set(R.z,R)
-    if(waits(R)) paintSoon(R,list.find(({s,me})=>regions.get(s.players[me].region)===R).s,alone)
-    if(waits(R)) continue
+    // Shown from the next frame on: the first picture is work enough for one.
+    if(R.unpainted) paintSoon(R,list.find(({s,me})=>regions.get(s.players[me].region)===R).s,alone)
+    if(R.unpainted) continue
     if(!R.shown) {
       const {s,me}=list.find(({s,me})=>regions.get(s.players[me].region)===R)
       show(R,s.players[me].pos)
@@ -391,7 +393,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const R=regions.get(s.players[me].region)
   // A room that is not painted yet is lacking like missing ground: dark until it is there, or for as
   // long as anybody waits (arrival.js); then it is finished at once.
-  const unpainted=ready(R,me) && waits(R)
+  const unpainted=ready(R,me) && R.unpainted && !R.shown
   if(unpainted) open=false
   if(!ready(R,me) || unpainted && curtain(me,R,arrivedAt(me,sharing(R,s,me,cam)),jumps[me],true,t)===1) {
     if(!cam && couch?.top) return c.clearRect(0,0,w,h)

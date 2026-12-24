@@ -106,9 +106,9 @@ export function roomAhead(map,[x,y],minutes,env) {
 // the screen is still dark, instead of in one long frame. That is one more thing an arrival can lack
 // (arrival.js), so the same curtain opens on it.
 export const waits=R=>!R.shown && R.indoor && !!rooms.planOf(index.regionIds?.[R.z],R.map) && !rooms.painted(index.regionIds[R.z],R.map)
-// alone: nobody sees anything else meanwhile, so most of each frame may go into it.
+// alone: nobody sees anything else meanwhile, so most of two screen frames may go into it.
 export function paintSoon(R,s,alone) {
-  rooms.ahead(index.regionIds[R.z],R.map,{minutes:s.scene.minutes??720,wet:RAIN[s.scene.trip?.sky]||0},alone?40:12)
+  rooms.ahead(index.regionIds[R.z],R.map,{minutes:s.scene.minutes??720,wet:RAIN[s.scene.trip?.sky]||0},alone?28:12)
 }
 export function warm(R) {
   if(!R.model) return
