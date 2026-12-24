@@ -86,6 +86,8 @@ class Episode:
     # runs by itself or watches it from near: no wild battle and no ball then. Without this hook it is
     # everybody in the regions of `playing`.
     hush: Hook = None
+    # (field, i) -> words while this trainer has both hands full and can do nothing but walk away.
+    hands: Hook = None
     posts: Hook = None  # (field, resident) -> True when the story places this resident
 
     calls_rain: Hook = None  # (field) -> True while the story wants rain where its trainers are

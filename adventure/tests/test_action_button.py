@@ -258,6 +258,20 @@ class ActionButton(unittest.TestCase):
         nest = ['interact', {'prop': 0}]
         self.assertEqual([nest, nest, ['mate', None], ['mate', None], ['mate', None]], r)
 
+    def test_full_hands_have_no_buttons(self):
+        r = self.run_node("""
+          const W=await import(%s), C=await import(%s), n=await import(%s)
+          W.initWorld({field:{tile:24,forms:{},zones:[],rooms:[],looks:[],items:{}},partners:[]},{})
+          W.enterRegion(0,{item:'x',rows:['#####','#...#','#...#','#...#','#####'],inspect:[3,3],gates:[],furniture:[['小羊的窝',2,1,1,1,'']]})
+          const pick=hands=>{
+            C.setState({players:[{face:4,pos:[60,60]},{pos:[84,60]}],scene:{lines:[null,null],people:[],signs:[],routes:[],glints:[],trip:{hands,spots:[]}}},0)
+            n.promptNear(60,60)
+            return [n.interactPick?.id??null,n.interact??null]
+          }
+          console.log(JSON.stringify([pick(false),pick(true)]))
+        """ % tuple(json.dumps((WEB / p).as_uri()) for p in ('world.js', 'field/context.js', 'field/nearby.js')))
+        self.assertEqual([[{'prop': 0}, {'prop': 0}], [None, None]], r)
+
     def test_the_friend_on_the_way_to_a_thing_comes_first(self):
         r = self.run_node("""
           const n=await import(%s)

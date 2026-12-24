@@ -156,6 +156,92 @@ class RanchLifeTests(unittest.TestCase):
         self.assertIn('醒着', f.actions(0)['text'])
         self.assertIn(CARRY, f.flags)
 
+    def test_nothing_else_is_done_with_both_hands_at_the_blanket(self):
+        s = self.carry('ewe')
+        f = self.f
+        f.inspect(0, EWE)
+        tries = [('site', KITE_KID), ('interact', dict(play='ranch_stones')), ('interact', dict(ride='on')),
+                 ('interact', dict(talk=0)), ('interact', dict(skill='x')), ('rest', 20), ('buy', ['bread', 1]),
+                 ('skill', 'x'), ('use', 'bread'), ('sign', 1), ('search', None), ('fish', [1, 1]),
+                 ('bond', ['poke']), ('bond', ['five']), ('egg', ['ball', 1]), ('duel', None), ('throw', None)]
+        for i in (0, 1):
+            self.assertTrue(f.trip_view(i)['hands'])
+            for action, value in tries:
+                f.notices[i] = None
+                f.act(i, action, value)
+                self.assertEqual('嘘，先等它睡稳。', f.notices[i] and f.notices[i][1], (i, action, value))
+                self.assertIsNone(f.panel[i])
+                self.assertIsNone(f.rest[i])
+        # A step away lets go, for that one alone.
+        self.assertEqual('', scenes.refuses(f, 0, 'axis', [1, 0]))
+        f.players[0]['pos'][0] += 12
+        f.tick(.05)
+        self.assertEqual([False, True], [f.trip_view(i)['hands'] for i in (0, 1)])
+        self.assertEqual('', scenes.refuses(f, 0, 'interact', dict(play='ranch_stones')))
+        self.assertEqual(scenes.BUSY, scenes.refuses(f, 0, 'rest', 20))  # the hour would change for both
+        self.pass_time(7)
+        self.assertFalse(f.trip_view(1)['hands'])
+        self.assertEqual('', scenes.refuses(f, 1, 'site', KITE_KID))
+        self.assertTrue(s)
+
+    def test_the_blanket_has_to_be_brought_to_the_sheep(self):
+        for seat in (0, 1):
+            self.setUp()
+            s = self.carry('ewe', seat)
+            f, other = self.f, 1-seat
+            self.assertIn('抱好了', f.notices[seat][1])
+            self.assertIn('怀里', f.notices[other][1])
+            f.players[seat]['pos'] = center(26, 33)
+            f.tick(.05)
+            verb = lambda i: next(p for p in f.trip_view(i)['spots'] if p['id'] == EWE)['verb']
+            self.assertEqual(('盖上毯子', '等好友抱毯子来'), (verb(seat), verb(other)))
+            f.notices[:] = [None, None]
+            f.inspect(other, EWE)
+            self.assertIn(CARRY, f.flags)
+            self.assertIsNone(f.panel[other])
+            self.assertIn('抱过来', f.notices[other][1])
+            self.assertIn('白糖身边等着', f.notices[seat][1])
+            f.notices[seat] = None
+            f.inspect(other, EWE)
+            self.assertIsNone(f.notices[seat])  # not at every press
+            # In the shed it is on its way as well.
+            f.players[seat]['region'] = SPOTS[WEAVER]['z']
+            f.inspect(other, EWE)
+            self.assertIn(CARRY, f.flags)
+            # Beside the sheep, but in a talk.
+            f.players[seat].update(region=RANCH, pos=center(s['x'], s['y']))
+            f.panel[seat] = (BOARD, 1)
+            f.inspect(other, EWE)
+            self.assertEqual(scenes.BUSY, f.notices[other][1])
+            f.panel[seat] = None
+            self.assertEqual('盖上毯子', verb(other))
+            f.inspect(other, EWE)
+            self.assertEqual([True, True], f.ranch_acts['blanket']['seats'])
+
+    def test_the_friend_goes_on_with_the_blanket(self):
+        self.carry('ewe')
+        f = self.f
+        f.offline[0] = True
+        f.notices[1] = None
+        f.tick(.05)
+        self.assertIn('抱好了', f.notices[1][1])
+        f.inspect(1, EWE)
+        self.assertEqual([False, True], f.ranch_acts['blanket']['seats'])
+
+    def test_the_weaver_knows_which_sheep_and_whether_it_sleeps(self):
+        for whom, lost, words, wrong in (('ewe', False, '白糖总在', '小卷'), ('lamb', False, '小卷睡得沉', '醒着'),
+                                         ('lamb', True, '小卷这会儿醒着', '打盹，'), ('ewe', True, '白糖总在', '小卷')):
+            self.setUp()
+            self.carry(whom)
+            if lost:
+                self.f.flags[LOST] = 'lost'
+                self.f.notices[0] = None
+                self.f.tick(.05)
+                self.assertEqual(whom == 'lamb', bool(self.f.notices[0]))
+            text = self.talk(WEAVER)['text']
+            self.assertIn(words, text)
+            self.assertNotIn(wrong, text)
+
     def test_a_blanket_from_before_lies_there_already(self):
         self.f.flags[BLANKET] = 'lamb'
         self.assertTrue(self.spot(SHEEP)['blanket'])
