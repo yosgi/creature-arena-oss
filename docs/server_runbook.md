@@ -125,6 +125,8 @@ proxy does not pass the address on, the limits per address are off, so check for
 After an error in the game a room goes back to before it and goes on (`adventure/server/rooms/rewind.py`). The
 log has the full stack once a minute: `Action of seat N failed` or `Room tick failed`. Only
 `Room tick failed, closing the room` means that players lost their connection.
+`Rooms went back after an error: N actions, M steps in the last minute` counts all of them, so an error that
+players hardly notice still shows.
 
 `adventure/server/server.py`, the local server, listens only on this computer. If you put a proxy in front of
 it, the proxy must set or remove `CF-Connecting-IP` itself, because the server believes it.
