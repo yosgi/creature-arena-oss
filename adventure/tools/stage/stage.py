@@ -17,8 +17,10 @@ STAGE_NAME keeps several stages apart. At most STAGE_LIMIT (3) browsers are open
 waits for a free place. Needs Node, playwright-core (STAGE_PLAYWRIGHT) and Pillow for `sheet`.
 """
 import argparse
+import fcntl
 import json
 import os
+import secrets
 import shutil
 import signal
 import socket
@@ -44,16 +46,54 @@ def alive(pid):
         return False
 
 
-def info(home=HOME):
+def info(home=None):
     try:
-        return json.loads((home/'stage.json').read_text())
+        return json.loads(((home or HOME)/'stage.json').read_text())
     except (OSError, ValueError):
         return None
 
 
+def save(now):
+    """Only this user may read it: the secret lets one run code on the stage."""
+    path = HOME/'stage.json'
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as out:
+        json.dump(now, out)
+    path.chmod(0o600)
+
+
+def child(pid, now):
+    """Whether pid still is the server or the browser of this stage. The number of a process that
+    has ended may belong to any other program by now."""
+    words = command(pid).split()
+    return (str(now.get('game')) in words
+            and any(Path(w).name in ('server.py', 'browser.cjs') for w in words))
+
+
+def command(pid):
+    if not alive(pid):
+        return ''
+    return subprocess.run(['ps', '-p', str(pid), '-o', 'command='], capture_output=True,
+                          text=True).stdout
+
+
 def running():
-    return [p.parent.name for p in BASE.glob('*/stage.json')
-            if any(alive(pid) for pid in (info(p.parent) or {}).get('pids', []))]
+    """Stages that are open or just opening."""
+    rows = [(p.parent.name, info(p.parent) or {}) for p in BASE.glob('*/stage.json')]
+    return [name for name, now in rows
+            if any(child(pid, now) or 'stage.py' in command(pid) for pid in now.get('pids', []))]
+
+
+def reserve(ports):
+    """Take a place, or return False. Counting and taking are one step for all callers."""
+    BASE.mkdir(parents=True, exist_ok=True)
+    with (BASE/'places.lock').open('w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if len(running()) >= LIMIT:
+            return False
+        shutil.rmtree(HOME, ignore_errors=True)
+        (HOME/'shots').mkdir(parents=True)
+        save(dict(ports, pids=[os.getpid()]))
+        return True
 
 
 def free_port():
@@ -63,15 +103,16 @@ def free_port():
 
 
 def post(port, path, body, timeout=600):
+    secret = (info() or {}).get('secret', '')
     request = urllib.request.Request('http://127.0.0.1:%d%s' % (port, path), body.encode(),
-                                     {'X-Stage': '1', 'Content-Type': 'text/plain'})
+                                     {'X-Stage': secret, 'Content-Type': 'text/plain'})
     with urllib.request.urlopen(request, timeout=timeout) as answer:
         return json.load(answer)
 
 
 def stage():
     now = info()
-    if not now or not any(alive(pid) for pid in now['pids']):
+    if not now or not any(child(pid, now) for pid in now['pids']):
         sys.exit('No stage "%s" is open.' % NAME)
     return now
 
@@ -97,23 +138,23 @@ def wait_for(call, seconds, what):
 
 def open_stage(args):
     close()
-    HOME.mkdir(parents=True, exist_ok=True)
     end = time.monotonic()+args.patience
-    while len(running()) >= LIMIT:
+    game, control = free_port(), free_port()
+    now = dict(game=game, control=control, secret=secrets.token_hex(24))
+    while not reserve(now):
         if time.monotonic() > end:
             sys.exit('All %d places are taken: %s' % (LIMIT, ', '.join(running())))
         time.sleep(3)
-    shutil.rmtree(HOME, ignore_errors=True)
-    (HOME/'shots').mkdir(parents=True)
-    game, control = free_port(), free_port()
     pids = []
 
-    def start(command, log):
+    def start(line, log):
         with (HOME/log).open('wb') as out:
-            process = subprocess.Popen(command, stdout=out, stderr=out, stdin=subprocess.DEVNULL,
-                                       start_new_session=True)
+            process = subprocess.Popen(line, stdout=out, stderr=out, stdin=subprocess.DEVNULL,
+                                       start_new_session=True,
+                                       env=dict(os.environ, STAGE_SECRET=now['secret']))
         pids.append(process.pid)
-        (HOME/'stage.json').write_text(json.dumps(dict(pids=pids, game=game, control=control)))
+        # This process keeps the place until both are up.
+        save(dict(now, pids=[os.getpid(), *pids]))
     start([sys.executable, str(HERE/'server.py'), '--port', str(game), '--data', str(HOME/'saves')],
           'server.log')
     room = wait_for(lambda: post(game, '/stage', 's.new(solo=%r)' % args.solo), 40, 'The server')
@@ -122,14 +163,22 @@ def open_stage(args):
                    lang=args.lang, phone=args.phone, battles=args.battles)
     start(['node', str(HERE/'browser.cjs'), str(control), str(game), str(HOME/'shots'),
            json.dumps(options)], 'browser.log')
-    show(wait_for(lambda: post(control, '/', '[]'), 60, 'The browser'))
+    answer = wait_for(lambda: post(control, '/', '[]'), 60, 'The browser')
+    save(dict(now, pids=pids))
+    show(answer)
     print('Open: http://127.0.0.1:%d/  pictures: %s' % (game, HOME/'shots'))
 
 
 def close(*_):
-    for pid in (info() or {}).get('pids', []):
-        if alive(pid):
-            os.kill(pid, signal.SIGTERM)
+    now = info() or {}
+    pids = [pid for pid in now.get('pids', []) if child(pid, now)]
+    for sign, seconds in ((signal.SIGTERM, 4), (signal.SIGKILL, 1)):
+        for pid in pids:
+            if child(pid, now):
+                os.kill(pid, sign)
+        end = time.monotonic()+seconds
+        while any(child(pid, now) for pid in pids) and time.monotonic() < end:
+            time.sleep(.1)
     (HOME/'stage.json').unlink(missing_ok=True)
 
 

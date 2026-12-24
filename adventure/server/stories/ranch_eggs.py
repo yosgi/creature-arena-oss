@@ -93,5 +93,5 @@ def ranch_eggs(dog, ewe, kid, dog_home, open_, sent):
             cast={'dog': Cast(spot=dog, face='west'), 'ewe': Cast(spot=ewe, face='west')},
             props={'count': dog_home}, takes={'any': together(False)}),
         Egg(BIRD, '送信的鸟', 'ranch', at=(39, 17), who=BIRDS, place=kid, verb='让它去送',
-            when=open_(BIRD), grows=False, cast={'kid': Cast(spot=kid, face='east', scale=.86)},
+            when=open_(BIRD), grows=False, cast={'kid': Cast(spot=kid, face='east')},
             takes={'any': letter(sent)}))

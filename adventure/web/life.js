@@ -11,6 +11,7 @@ import {picture} from './map_detail.js'
 import * as ranch from './ranch_people.js'
 import {drawTeacher} from './steeds.js'
 import {umbrella} from './weather.js'
+import {placeScale, personScale} from './world/place_size.js'
 import {spot as townSpot, orangeTag} from './town.js'
 // Number of outdoor regions and their looks, passed in by configure once info.json has loaded.
 let world={zones:12,looks:[]}
@@ -401,8 +402,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
           return
         }
         const boss=s.kind==='boss'||s.kind==='legend'
-        const size=art.imgs[ids[s.form]+'Idle']?.bounds
-        const scale=size?Math.min(2,(boss?50:34)/Math.max(size.width,size.height)):1
+        const scale=placeScale(k,s.kind,art.imgs[ids[s.form]+'Idle']?.bounds)
         const slide=s.kind==='elite'?Math.sin(t*1.5)*7:0
         if(boss)glow(u,v-12,32+3*bob,s.kind==='legend'?'#eebdff77':'#ffb05755')
         const px=u+slide, py=v+bob*2
@@ -445,7 +445,7 @@ function farm(art,c,s,u,v,t,ids,face) {
   if(k.startsWith('farm_wool'))picture(c,'farmwool',u,v+4,+k.at(-1))
   else if(FARM.has(k))picture(c,k.replace('_',''),u,v+4)
   else if(s.trainer!=null){
-    art.hero(art.dressed(s.trainer,s.outfit),u,v,face,null,.95)
+    art.hero(art.dressed(s.trainer,s.outfit),u,v,face,null,personScale(k))
     if(s.call&&!art.talking){
       const y=v-44+Math.abs(Math.sin(t*4))*-5
       rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a');rect(u-3,y+8,6,2,'#253342')

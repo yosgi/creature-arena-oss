@@ -9,6 +9,7 @@ from dataclasses import dataclass, field as default
 from typing import Callable, Optional
 
 from creatures.field_data import CATALOG, FORMS, LINES, ROOT
+from world.places import SPOTS
 from world.regions import MAPS, Z
 
 FACES = {'south': 0, 'west': 2, 'north': 4, 'east': 6}
@@ -46,7 +47,7 @@ class Cast:
     at: tuple = ()
     face: str = 'south'
     bond: str = ''
-    scale: float = 1  # a child is smaller
+    scale: float = 1  # a child is smaller; somebody of a place keeps the size it has there
 
 
 @dataclass(frozen=True, eq=False)
@@ -170,6 +171,22 @@ def flat(steps):
             yield step
 
 
+def sleepers(table):
+    """Forms that sleep in these eggs; the browser gets their sleeping animation as well."""
+    out = set()
+    for egg in table:
+        for name, take in egg.takes.items():
+            for step in flat(take.steps+take.short):
+                if step[0] == 'pose' and step[2] == 'sleep':
+                    person = egg.cast.get(step[1])
+                    if person:  # a partner of the story may have grown meanwhile
+                        form = person.form or SPOTS.get(person.spot, {}).get('form')
+                        out |= {form, *(LINES[ROOT[form]] if person.bond and form in ROOT else ())}
+                    else:
+                        out |= {form for form, does in egg.who.items() if does == name}
+    return out-{'', None}
+
+
 # ---- All eggs ----
 TABLE = {}  # id -> Egg, filled by the registry
 
@@ -203,6 +220,10 @@ def check(egg):
                                    set(TRAINERS) if kind == 'emote' else set())
                 need(args[0] in allowed, name, 'unknown', kind, args[0])
             need(kind != 'pose' or args[1] in POSES, name, step)
+            person = egg.cast.get(args[0]) if args else None
+            need(kind != 'pose' or args[1] != 'sleep' or args[0] == PARTNER
+                 or person and person.look is None and (person.form or person.spot),
+                 name, 'only a known partner can sleep', step)
             need(kind != 'emote' or args[1] in EMOTES, name, step)
             need(kind != 'face' or args[1] in FACES or args[1] in names | set(TRAINERS), name, step)
             need(kind != 'prop' or args[0] in egg.props, name, step)

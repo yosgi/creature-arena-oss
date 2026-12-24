@@ -7,6 +7,7 @@ import { drawEmote, EMOTES } from '../emotes.js'
 import { single, lampsAt } from '../map_detail.js'
 import { all } from '../maps/index.js'
 import { bubble, rowsOf } from './bond.js'
+import { placeScale, personScale } from './place_size.js'
 
 const INK = '#253342', PAPER = '#fffaf0'
 const THINGS = all('eggs')
@@ -82,11 +83,13 @@ export function step(list, dt) {
 
 // ---- Bodies ----
 // Applies pose and flight around the feet; the caller saves and restores the canvas. Returns the
-// animation to use.
-export function stand(c, a, x, y, t) {
+// animation to use. out: 1 comes out of its ball, -1 goes back. asleep: there is a sheet with closed eyes; otherwise it lies low and breathes.
+export function stand(c, a, x, y, t, asleep = false) {
   let dx = 0, dy = 0, turn = 0, sx = 1, sy = 1
-  if (a.up) dy -= 13 * ease(clamp(since('up' + a.form, t) / .25, .5, 1)) + Math.sin(t * 9) * 1.5
+  const rise = during('up' + (a.seat ?? '') + a.form + a.look, a.up, t)
+  if (a.up) dy -= 13 * ease(clamp(rise / .25, 0, 1)) + Math.sin(t * 9) * 1.5
   if (a.air) { const k = ease(a.air); dy -= k * 74; dx += k * 26; c.globalAlpha *= 1 - k * k }
+  if (a.out) { const k = clamp(since('out' + a.key + a.out, t) / .3, 0, 1); sx = sy = Math.max(.05, a.out > 0 ? ease(k) + .15 * Math.sin(k * Math.PI) : 1 - ease(k)) }
   const [kind, id, left] = a.pose || []
   if (kind) {
     const p = since('pose' + id, t), fade = clamp(Math.min(p / .16, left === undefined ? 1 : left / .16 + .3), 0, 1)
@@ -94,6 +97,7 @@ export function stand(c, a, x, y, t) {
     else if (kind === 'nod') { sy = 1 - Math.max(0, Math.sin(p * 9)) * .1; dy += Math.max(0, Math.sin(p * 9)) }
     else if (kind === 'shake') dx += Math.sin(p * 27) * 1.8
     else if (kind === 'lean') { const k = [0, .7, 1, .7, 0, -.7, -1, -.7][a.face] || 0; turn = k * .2 * fade; dx += k * 3 * fade; if (!k) { sy = 1 - .08 * fade; dy += (a.face === 4 ? -3 : 2) * fade } }
+    else if (kind === 'sleep') { const b = asleep ? 0 : 1; sy = 1 - b * (.24 * fade - Math.sin(p * 2.2) * .025); sx = 1 + b * .1 * fade }
     else if (kind === 'sit') { sy = 1 - .14 * fade; sx = 1 + .06 * fade }
     else if (kind === 'puff') { const k = Math.sin(clamp(p / .5, 0, 1) * Math.PI / 2) * fade; sx = 1 + .16 * k; sy = 1 + .12 * k + Math.sin(p * 20) * .015 }
   }
@@ -107,7 +111,8 @@ export function faceOf(a, t) {
   return a.pose?.[0] === 'spin' ? Math.floor(since('pose' + a.pose[1], t) * 11 + a.face) % 8 : a.face
 }
 const bodySize = (art, id) => { const b = art.imgs[id + 'Idle']?.bounds; return b ? clamp(34 / Math.max(b.width, b.height), .72, .95) : .9 }
-const tallness = (art, id) => { const b = art.imgs[id + 'Idle']?.bounds; return b ? b.height * bodySize(art, id) : 28 }
+const scaleOf = (art, id, a) => (a.place ? placeScale(...a.place, art.imgs[id + 'Idle']?.bounds) : bodySize(art, id) * (a.scale || 1))
+const tallness = (art, id, a = {}) => { const b = art.imgs[id + 'Idle']?.bounds; return b ? b.height * scaleOf(art, id, a) : 28 }
 
 // ---- Things and people, sorted with everything else ----
 export function objects(E, s) {
@@ -120,12 +125,13 @@ export function objects(E, s) {
   }
   for (const [name, a] of Object.entries(eggs.scene?.cast || {})) {
     if (a.seat !== undefined || a.air >= 1) continue
+    a.key = eggs.scene.id + name
     const now = cast.get(name), [x, y] = now?.pos || a.at
     if (near(x, y)) out.push([y, () => {
       c.save()
-      const anim = stand(c, a, x, y, t), face = faceOf(a, t)
-      if (a.form) art.sprite(ids[a.form], x, y, face, art.imgs[ids[a.form] + anim] ? anim : 'Idle', bodySize(art, ids[a.form]) * (a.scale || 1), now?.phase || 0, !!a.shiny, true)
-      else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : a.look, x, y, face, a.walk ? t * 8 : null, .95 * (a.scale || 1))
+      const anim = stand(c, a, x, y, t, !!art.imgs[ids[a.form] + 'Sleep']), face = faceOf(a, t)
+      if (a.form) art.sprite(ids[a.form], x, y, face, art.imgs[ids[a.form] + anim] ? anim : 'Idle', scaleOf(art, ids[a.form], a), now?.phase || 0, !!a.shiny, true)
+      else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : a.look, x, y, face, a.walk ? t * 8 : null, a.place ? personScale(a.place[0]) : .95 * (a.scale || 1))
       c.restore()
     }])
   }
@@ -221,12 +227,12 @@ export function draw(art, c, s, o) {
     if (row && pos[i]) ball(art, c, ids, row, pos[i], pos[1 - i] && pos[1 - i][0] > pos[i][0] ? -1 : 1, rolled, t)
   }
   const said = during('murmur' + o.me, eggs.murmur, t)
-  if (eggs.murmur) bubble(c, eggs.murmur[0], eggs.murmur[1] - 35, eggs.murmur[2], 0, view, size, said, PAPER)
+  if (eggs.murmur) bubble(c, eggs.murmur[0], eggs.murmur[1] - 35, eggs.murmur[2], 0, view, size, said, PAPER, eggs.murmur[1])
   if (!scene) return
   const spots = {}
   for (const [name, a] of Object.entries(scene.cast)) {
     const at = a.seat !== undefined ? followers[a.seat] : cast.get(name)?.pos || a.at
-    if (at && !(a.air > .5)) spots[name] = [at[0], at[1], a.form ? tallness(art, ids[a.form]) * (a.scale || 1) + 5 : 35]
+    if (at && !(a.air > .5)) spots[name] = [at[0], at[1], a.form ? tallness(art, ids[a.form], a) + 5 : 35]
   }
   'AB'.split('').forEach((name, i) => { if (pos[i]) spots[name] = [pos[i][0], pos[i][1], o.heads[i]] })
   for (const [name, a] of Object.entries(scene.cast)) if (a.emote && spots[name]) emote(c, a.emote, spots[name], t)
@@ -237,7 +243,7 @@ export function draw(art, c, s, o) {
     if (!who) { caption(c, text, scene, view, size, since('say' + id, t)); continue }
     if (!at) continue
     const other = talking.find(p => p !== at && Math.abs(p[0] - at[0]) < 150 && Math.abs(p[1] - at[1]) < 50)
-    bubble(c, at[0], at[1] - at[2], text, !other ? 0 : at[0] < other[0] ? -1 : 1, view, size, since('say' + id, t), PAPER)
+    bubble(c, at[0], at[1] - at[2], text, !other ? 0 : at[0] < other[0] ? -1 : 1, view, size, since('say' + id, t), PAPER, at[1])
   }
 }
 // The usual "!" flashes like an alarm; here it is the calm one.
