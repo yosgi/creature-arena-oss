@@ -15,7 +15,7 @@ from world.places import SPOTS
 from world.regions import MAPS, Z
 
 FACES = {'south': 0, 'west': 2, 'north': 4, 'east': 6}
-POSES = ('hop', 'nod', 'shake', 'lean', 'sit', 'sleep', 'spin', 'puff')
+POSES = ('hop', 'nod', 'shake', 'lean', 'sit', 'sleep', 'spin', 'puff', 'gaze')
 EMOTES = {'heart': 1, 'question': 2, 'alert': 3, 'sleep': 4, 'note': 5}  # codes of web/emotes.js
 AGAIN = ('', 'day', 'always')
 SKIES = ('day', 'dusk', 'night')  # of a picture, as in web/field/egg_page.js

@@ -332,6 +332,8 @@ export function frame(t,list) {
     const lure=scene.trip?.school?.lure, part=egg.actorOf({scene},i), led=part ? egg.lead(companions.get('f'+i),part,placed[i],dt) : lure?.[0]===i && school.lure(companions.get('f'+i),lure,placed[i],dt)
     if(led) companions.set('f'+i,led)
     else {
+      // The one that played left on an errand: the next in line comes out at its trainer, not over there.
+      if(egg.replaced(companions.get('f'+i),p.lead)) companions.delete('f'+i)
       trailCompanion(R,'f'+i,a,b,p.face,i?18:-18,dt,scene)
       const friend=who[1-i]?.p.region===p.region ? placed[1-i] : null
       companions.set('f'+i,egg.notice({scene,players:{[i]:p}},i,companions.get('f'+i),placed[i],friend,R.map.rows,dt))
@@ -450,7 +452,8 @@ export function drawView(c,s,me,w,h,t,cam) {
     cx=k.cx; cy=k.cy; apart=k.apart
     if(couch.top)cut=toward=k
   }
-  // A camera that a story leads shows what it wants to show; nothing lifts it for a dialogue.
+  // A camera that a story leads shows what it wants to show; nothing lifts it for a dialogue,
+  // and it does not make room for a trainer under the buttons of a phone.
   let led=false
   const lead=([u,v,on])=>{ cx=u; cy=v; led||=!!on }
   if(!indoor)lead(bay.camera(s.scene.trip,me,cx,cy,t,joined))
@@ -491,7 +494,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const [px,py]=inside(cx,cy)
     // Both halves look at the same two places on the screen and move alike.
     const seen=(both?[0,1]:[me]).map(i=>{ const [u,v]=both?parts[i].at:[px,py]; return [pos[i][0]-u,pos[i][1]-v] })
-    const [mx,my]=shift(both?'both':me,t,w,h,seen,controls({x:0,y:0,w,h}),talkIn(both?parts.map(p=>p.at):[[px,py]]))
+    const [mx,my]=shift(both?'both':me,t,w,h,seen,led?[]:controls({x:0,y:0,w,h}),talkIn(both?parts.map(p=>p.at):[[px,py]]))
     cx=px+w/2-mx; cy=py+h/2-my; low=Math.max(0,-my)
     if(both) other=[other[0]-mx,other[1]-my]
   }
@@ -723,7 +726,9 @@ export function drawView(c,s,me,w,h,t,cam) {
       objects.push([v,()=>mounts.drawSwimmer(art,c,ids,m,u,v,t,hooked?0:near,s.scene.minutes<360||s.scene.minutes>=1080,dt,rim)])
       continue
     }
+    const plain=down?1:egg.clearOf(s,id,u,v,dt)
     objects.push([v,()=>{
+      if(plain<1){ c.save(); c.globalAlpha*=plain }
       const hidden=(key==='ditto'||key==='scyther') && !down && Math.hypot(u-watcher(u,v)[0],v-watcher(u,v)[1])>90
       if(hidden){
         if(key==='ditto'){oval(u,v-5,9,8,'#817f85');oval(u-3,v-9,4,3,'#b7b0b5');rect(u+2,v-6,2,2,'#321d3c')}
@@ -764,6 +769,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         // Temperament: heart affectionate, ? curious, ! about to attack, Zz asleep, note playful.
         if(emote && !hidden) drawEmote(c,emote,u,v,t,25*(size||1)+4)
       }
+      if(plain<1) c.restore()
     }])
   }
   s.players.forEach((p,i)=>{
