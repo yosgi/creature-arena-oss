@@ -164,6 +164,11 @@ class Sheets(unittest.TestCase):
             with self.assertRaises(ValueError):
                 eggs.check(dataclasses.replace(SAMPLE, takes={**SAMPLE.takes, 'big': bad}))
 
+    def test_the_english_name_of_the_page_fits_its_tab_on_a_phone(self):
+        words = (WEB.parent / 'i18n/en/interface.po').read_text(encoding='utf-8')
+        name = re.search(r'msgid "路上的事"\nmsgstr "(.*)"', words)[1]
+        self.assertLessEqual(len(name), len('Friends'))
+
 
 class Release(unittest.TestCase):
     def test_a_release_runs_the_tests_of_the_eggs(self):
