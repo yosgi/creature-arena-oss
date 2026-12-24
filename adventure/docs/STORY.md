@@ -2,7 +2,7 @@
 
 > **Summary.** The outline of the whole story, with spoilers. The first half describes what is in the game, from Tide Town to Maple Town. The later chapters are planned; the game still contains older versions of some of them. Other pages in this directory cover single places.
 
-玩法和操作见[冒险部分的说明](../README.md)，怎样加一段故事见[写一段剧情](episodes.md)。新档在选择初始伙伴后直接进入潮汐镇。下面先写**游戏里现在就有的剧情**，再写**还没做的构想**。只有开头四段（潮汐镇、风车草原、牧场、星落湖）按顺序开路，手记接着指向城外雾林；之后地图放开，各章可以按任何顺序玩，没有哪一段挡路。
+玩法和操作见[冒险部分的说明](../README.md)，怎样加一段故事见[写一段剧情](episodes.md)。新档在选择初始伙伴后直接进入潮汐镇。**想从第一句话读到最后一句话，看[完整剧本](story_script.md)。**下面先写**游戏里现在就有的剧情**，再写**还没做的构想**。只有开头四段（潮汐镇、风车草原、牧场、星落湖）按顺序开路，手记接着指向城外雾林；之后到枫桥镇为止地图放开，想先去哪儿都行。第二章起（还没做）按固定顺序走，一章接一章。
 
 两人从小一起长大，彼此最想打败，也最怕失去。开场让玩家想拿冠军，散场时让他们舍不得这段旅程。计划用八座道馆和冠军赛串起旅程（游戏里现在有七座），十年前的沿海灾难藏在旅程背后。第一部目标为 40～50 场主线战斗。以下包含后续剧透，仅供创作时核对。
 
@@ -72,7 +72,7 @@
 北风山以后的旧剧情（旧第一章到第五章）已经作废，**不要再拿来当依据**。第二章到第五章的旧内容还留在代码里（`server/stories/chapter2.py` 到 `chapter5.py`），它们的地图用路障关着，列在 `server/world/zones.py` 的 `ROADWORKS`。等新的做好再换掉。
 
 - 第一章从枫树林进枫桥镇《红叶列车》：一座以玩为主的大城镇，小火车满镇跑，没有主线剧情。已经在游戏里，见[枫桥镇](story_maple_town.md)。旧第一章的人和剧情已经从游戏里撤掉。
-- 第二章到终章的剧本写好了，还没做：[第二章《一夜长大》](story_hat_village.md)、[第三章《停住的钟》](story_fog_harbor.md)、[第四章《看得见灯的地方》](story_night_train.md)、[第五章《晨芽》](story_dawnbud.md)、[终章《回家》](story_homecoming.md)。三条线怎么汇合、线索什么时候能说破，见[主线骨架](story_main_line.md)。
+- 第二章到终章的剧本写好了，还没做，按这个顺序走：[第二章《一夜长大》](story_hat_village.md)、[第三章《停住的钟》](story_fog_harbor.md)、[第四章《看得见灯的地方》](story_night_train.md)、[第五章《晨芽》](story_dawnbud.md)、[终章《回家》](story_homecoming.md)。三条线怎么汇合、线索什么时候能说破，见[主线骨架](story_main_line.md)。
 
 ## 终幕（计划）
 
