@@ -99,7 +99,7 @@ class MapPlay:
             return None
         # With several seats, any of them counts, and the nearest one is taken.
         x, y = center(*s['at'])
-        side = [0, *(q[0] for q in s.get('seats', ()))]
+        side = [0, *(q[0] for q in s.get('seats', ())), *(24*n for n in s.get('wide', ()))]
         near = min(max(p['pos'][0], x+min(side)), x+max(side))
         return s if dist(p['pos'], [near, y]) <= REACH else None
 
@@ -120,6 +120,8 @@ class MapPlay:
                 span = [int((12+q[0])//24) for q in s['seats']]
                 if min(span) < 0 or max(span) > 0:
                     row['wide'] = [min(0, *span), max(0, *span)]
+            if 'wide' in s:
+                row['wide'] = list(s['wide'])
             if s['do'] == 'build':
                 row['n'] = self.play_built(key)
             if self.now - self.play_at.get(key, -99) < 40:
