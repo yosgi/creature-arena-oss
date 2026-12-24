@@ -44,6 +44,13 @@ enters a practice battle and saves screenshots:
 bash tools/macos/check.sh build/macos/<build folder>/Rumblefield-macOS-universal.zip
 ```
 
+This switches between the home page and the arena in a copy of the app with its own identifier and
+save folders, and checks that nothing keeps running afterwards:
+
+```sh
+bash tools/macos/check_arena.sh "build/macos/<build folder>/Pokémon Rumblefield.app"
+```
+
 This checks the online adventure's home page with isolated web storage, without joining a room:
 
 ```sh

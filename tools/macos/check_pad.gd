@@ -120,4 +120,10 @@ func run():
 	check(app.settings_panel != null,"battle options")
 	await tap(JOY_BUTTON_B)
 	check(app.settings_panel == null,"back to battle")
-	quit(1 if failed else 0)
+	if failed:
+		quit(1)
+		return
+	# Ends the program with the code that brings the home window back; check.sh expects it.
+	app.show_menu()
+	await settle()
+	root.find_child("BackHome", true, false).pressed.emit()

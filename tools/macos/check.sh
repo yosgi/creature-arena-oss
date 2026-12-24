@@ -18,6 +18,8 @@ export RUMBLEFIELD_SHOTS="$shots"
 # shipped PCK with the matching editor after booting the actual app above.
 godot --audio-driver Dummy --main-pack "$arena/Resources/Arena.pck" --script "$PWD/tools/macos/smoke.gd" --quit-after 600 --log-file "$shots/training.log"
 test -s "$shots/training.png"
-godot --audio-driver Dummy --main-pack "$arena/Resources/Arena.pck" --script "$PWD/tools/macos/check_pad.gd" --quit-after 1200 --log-file "$shots/pad.log"
+code=0
+godot --audio-driver Dummy --main-pack "$arena/Resources/Arena.pck" --script "$PWD/tools/macos/check_pad.gd" --quit-after 1200 --log-file "$shots/pad.log" || code=$?
+test "$code" -eq 10 || { echo "Gamepad check or Back to Home failed: $code" >&2; exit 1; }
 grep -q "PASS back to battle" "$shots/pad.log"
 if grep -E '^(SCRIPT )?ERROR:' "$shots/launch.log" "$shots/training.log" "$shots/pad.log"; then exit 1; fi
