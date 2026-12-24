@@ -509,8 +509,10 @@ class TideStory(TideScenes, DragonPhoto):
         return tide_people.words(self, i, n) if n < 5 else None
 
     def town_overheard(self, j, i, n):
-        """Trainer j beside has just heard this too, and gets another line when asking next."""
-        if (i, n) in self.tide_last:
+        """Trainer j beside has just heard this too, and gets another line when asking next.
+        Maizi's last bun comes with its line, so whoever has none yet still hears that one."""
+        bun = n == tide_people.MAIZI and tide_people.treat_ready(self, j)
+        if (i, n) in self.tide_last and not bun:
             self.tide_last[j, n] = self.tide_last[i, n]
 
     def town_moment(self, i, n, text):
