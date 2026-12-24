@@ -73,9 +73,14 @@ for _id, _s in SPOTS.items():  # words kept in the map's own file
     if 'steps' in _s:
         BUILD_LINES[_id], BUILD_FULL[_id] = _s['steps'], _s['full']
 
+# Kinds of things that a map brings itself, by their `do`: HANDLERS[do](field, seat, spot) when used,
+# VIEWS[do](field, row, spot) adds what the drawing needs, TICKS run every step.
+HANDLERS, VIEWS, TICKS = {}, {}, []
+
 
 class MapPlay:
     def init_play(self):
+        self.toys = {}  # state of those things; nothing in it is saved
         self.rest = [None, None]
         self.play_at = {}
         self.rung = {}
@@ -124,6 +129,8 @@ class MapPlay:
                 row['ago'] = round(self.now - self.play_at[key], 2)
             if s['do'] == 'ring':
                 row['n'] = self.rung.get(key, 0)
+            if s['do'] in VIEWS:
+                VIEWS[s['do']](self, row, s)
             rows.append(row)
         out = dict(play=rows, rest=[self.rest_view(n, z) for n in (0, 1)])
         if z == BALL_HOME[0]:
@@ -158,6 +165,8 @@ class MapPlay:
         if do == 'seat':
             return self.play_sit(i, s)
         self.players[i]['face'] = 4
+        if do in HANDLERS:
+            return HANDLERS[do](self, i, s)
         self.play_at[key] = self.now
         if do == 'build':
             n = self.play_built(key)
@@ -223,6 +232,8 @@ class MapPlay:
             if (axis or self.paths[i] or self.fights[i] or self.results[i] or self.panel[i]
                 or self.players[i].get('ride') or not self.play_near(i, r['id'])):
                 self.play_stand(i)
+        for step in TICKS:
+            step(self)
         return self.roll_ball(dt)
 
     def roll_ball(self, dt):

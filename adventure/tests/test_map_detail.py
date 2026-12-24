@@ -18,6 +18,8 @@ from world.places import SPOTS
 from world.regions import GATES, MAPS, SIGNS, Z, center, clear, neighbours
 
 WEB = Path(__file__).parents[1] / 'web'
+# The shared ones, then those that Tide Town brings (web/maps/tide_town_life.js)
+POSES = ('sit', 'recline', 'lie', 'swing', 'stomp', 'high', 'seesaw', 'peek')
 
 
 class Tables(unittest.TestCase):
@@ -43,7 +45,7 @@ class Tables(unittest.TestCase):
             if s['do'] == 'seat':
                 self.assertIn(key, P.SEAT_LINES)
                 for dx, dy, pose, face, sort in s['seats']:
-                    self.assertIn(pose, ('sit', 'recline', 'lie', 'swing', 'stomp', 'high'))
+                    self.assertIn(pose, POSES)
             elif s['do'] == 'look':
                 self.assertIn(key, P.LOOK_LINES)
             elif s['do'] == 'build':
@@ -87,7 +89,7 @@ class Tables(unittest.TestCase):
               if(n>60&&a!==b) throw Error('两个镜头不一样 '+id+' '+n)
             }}
           }}
-          for(const pose of ['sit','recline','lie','swing','stomp','high']) for(let n=0;n<20;n++) {{const p=M.sit([[100,100,pose,0,90,'x'],null],0,110,120,5000+n*.05);if(p)M.seated(art,c,p,note('who'),n*.05)}}
+          for(const pose of {json.dumps(POSES)}) for(let n=0;n<20;n++) {{const p=M.sit([[100,100,pose,0,90,'x'],null],0,110,120,5000+n*.05);if(p)M.seated(art,c,p,note('who'),n*.05)}}
           console.log('ok')'''
         out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=120)
         self.assertEqual(('ok', ''), (out.stdout.strip(), out.stderr[-1500:]))

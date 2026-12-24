@@ -197,6 +197,7 @@ const FLAT = new Set(['picnic', 'pavilion', ...Object.values(MAPS).flatMap(m => 
 
 export function things(E) {
   const { look, view, t, art, c, objects, region } = E
+  E.sprite = (kind, v, a, b) => put(c, pic(kind, v), a, b)   // for what a map file moves about itself
   if (stamp !== t) { stamp = t; spent = 0; bits = bits.filter(b => t - b.t < b.life) }
   const { x, y, w, h } = view, people = E.people
   ;(look.things || []).forEach(([kind, i, j, k = 0], n) => {
@@ -465,8 +466,10 @@ export function sit(rest, n, a, b, t) {
   if (!o.r || !o.k) return null
   const e = o.k * o.k * (3 - 2 * o.k), [x, y, pose, face, sort] = o.r
   if (Math.hypot(x - a, y - b) > 170) return null
-  return { x: a + (x - a) * e, y: b + (y + (pose === 'recline' || pose === 'stomp' ? 0 : 9) - b) * e - Math.sin(e * Math.PI) * 9, pose: o.k > .8 ? pose : 'jump', face, sort: o.k > .5 ? sort : b, n }
+  return { x: a + (x - a) * e, y: b + (y + (pose === 'recline' || pose === 'stomp' ? 0 : 9) - b) * e - Math.sin(e * Math.PI) * 9, pose: o.k > .8 ? pose : 'jump', rest, face, sort: o.k > .5 ? sort : b, n }
 }
+// Poses of one map: (person, t) => how far they are moved now.
+const POSES = all('poses')
 export function seated(art, c, p, who, t, pants = '#3f4a66') {
   const { x, y, pose, face } = p, legs = seat => { for (const s of [-4, 1]) { art.rect(x + s - 1, seat, 5, 8, '#2a2338'); art.rect(x + s, seat, 3, 5, pants); art.rect(x + s, seat + 5, 3, 2, '#5b3b35') } }
   if (pose === 'jump' || pose === 'recline') return who(x, y, 0)
@@ -474,6 +477,7 @@ export function seated(art, c, p, who, t, pants = '#3f4a66') {
   if (pose === 'lie') { c.save(); c.translate(x + 14, y - 5 + Math.sin(t * 1.4) * 1.2); c.rotate(-Math.PI / 2); who(0, 0, 0); return c.restore() }
   let u = x, v = y - 9
   if (pose === 'swing') { const a = swingAngle(t, true, x > 530 ? 1 : 0); u += Math.sin(a) * 46; v -= (1 - Math.cos(a)) * 46 }
+  if (POSES[pose]) { const [du, dv] = POSES[pose](p, t); u += du; v += dv }
   c.save()
   // Seated: the body down to the belt (row 27 of 32), with the lower legs drawn separately below
   // the seat.
