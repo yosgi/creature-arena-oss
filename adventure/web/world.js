@@ -721,7 +721,9 @@ export function drawView(c,s,me,w,h,t,cam) {
       // The hint for A floats above each head, gold for 1P and blue for 2P. In a merged view both
       // layers draw both hints, so none is cut at the seam.
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : ''
-      if (act) {
+      // While hands are at work, or something above the head shows the result, no hint covers it.
+      const busy=s.scene.rest?.[i]?.[2]==='work' || s.scene.play?.some(q=>(q.low && q.ago<4 || q.home?.length) && Math.hypot(q.x*24+12-a,q.y*24+12-b)<64)
+      if (act && !busy) {
         const big=document.documentElement.classList.contains('big-text')?12:9
         let y=b-(tag?50:38)-up
         // Where the two hints would cover each other, 2P's goes above 1P's.
