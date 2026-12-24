@@ -3,6 +3,7 @@
 A leading partner who suits notices the place itself; one further back in the party makes its ball
 wiggle; when nobody suits, a local says something to themselves. Mixed into Eggs (egg_scene.py).
 """
+import logging
 from math import dist
 
 from stories import eggs
@@ -38,7 +39,18 @@ class EggHints:
             or egg.again == 'day' and self.egg_days.get(egg.id) != self.egg_morning())
 
     def egg_open(self, egg):
-        return not egg.when or bool(egg.when(self))
+        return not egg.when or bool(self.egg_ask(egg, 'when', False, self))
+
+    def egg_ask(self, egg, part, otherwise, *args):
+        """Call a function of the record. It is asked several times a second and outside a scene, so a
+        mistake in it is logged once and must not reach the room."""
+        try:
+            return getattr(egg, part)(*args)
+        except Exception:
+            if (egg.id, part) not in self.egg_faults:
+                self.egg_faults.add((egg.id, part))
+                logging.exception('Easter egg %s: %s failed', egg.id, part)
+            return otherwise
 
     def egg_ready(self, i):
         """On foot, without a battle, a dialogue or a story scene. A scene goes on meanwhile, also

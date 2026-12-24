@@ -24,9 +24,9 @@ def source(*names):
 
 @lru_cache(None)
 def looks():
-    """How many people there are to choose from."""
-    table = re.search(r'PEOPLE = \[(.*?)^\]', source('trainer_art.js'), re.S | re.M)[1]
-    return len(re.findall(r'^ *someone\(', table, re.M))
+    """How many people there are to choose from, or None when the table is written differently."""
+    table = re.search(r'PEOPLE = \[(.*?)^\]', source('trainer_art.js'), re.S | re.M)
+    return len(re.findall(r'^ *someone\(', table[1], re.M)) or None if table else None
 
 
 @lru_cache(None)

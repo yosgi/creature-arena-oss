@@ -634,9 +634,9 @@ function coreFrame(apis, ss, merged, shared, tags) {
   const draw = [0, 1].map(i => (!shared && ss[i]?.world ? ss[i] : null))
   if (draw[0] && draw[1] && (draw[0].code !== draw[1].code || draw[0].me === draw[1].me)) draw[1] = null
   const both = (k, none) => ({ [ss[0]?.me]: ss[0]?.[k] || none, [ss[1]?.me]: ss[1]?.[k] || none })
-  // Asked only while somebody of an easter egg speaks, since it measures the page. Merged, both
-  // seats' pages lie over the same picture.
+  // Measured at most four times a second. Merged, both seats' pages lie over the same picture.
   const buttonsOf = (list, width) => view => list.flatMap(x => x && guard(() => x.hud()) || [])
+    .filter(r => !r[4]) // the text box makes way itself (field/toast_place.js)
     .map(([l, t, w, h]) => [view.x + l * view.w / width, view.y + t * view.w / width, view.x + (l + w) * view.w / width, view.y + (t + h) * view.w / width])
   const seats = draw.map((s, i) => {
     if (!s) return null

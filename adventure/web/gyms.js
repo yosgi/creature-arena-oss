@@ -5,6 +5,7 @@
 // once (facade, interior); each frame draws only moving parts inside the camera. To add a gym, add
 // an entry to EXTERIORS and to ROOMS ({ paint, live, leader }); world.js needs no change.
 import { tr } from './i18n.js'
+import { above } from './world/labels.js'
 
 const T = 24
 const INK = '#352536', WOOD = '#985337', CREAM = '#ffe9b8'
@@ -240,9 +241,10 @@ function lines(text, n = 13) {
   wrapped.set(text, out)
   return out
 }
-export function bubble(c, x, y, text, view, tint = '#fffaf0') {
+export function bubble(c, x, y, text, _view, tint = '#fffaf0') {
   const rows = lines(text), w = Math.max(...rows.map(r => r.length)) * 9 + 12, h = rows.length * 12 + 8
-  const left = clamp(x - w / 2, view.x + 3, Math.max(view.x + 3, view.x + view.w - w - 3)), top = Math.max(view.y + 3, y - h - 6)
+  const [left, top] = above('room' + text, x, y - 6, w, h)
+  x = clamp(x, left + 9, left + w - 9)
   c.save()
   c.fillStyle = '#253342'; c.beginPath(); c.roundRect(left - 1.5, top - 1.5, w + 3, h + 3, 6); c.fill()
   c.beginPath(); c.moveTo(x - 6, top + h); c.lineTo(x + 6, top + h); c.lineTo(x, top + h + 8); c.fill()
