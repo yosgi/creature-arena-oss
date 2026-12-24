@@ -3,7 +3,7 @@
 // edge and the pool of light always agree; lanterns that people carry light nobody's side.
 import { lampAt, moodAt, blank } from '../daylight.js'
 
-const colors = new Map(), mood = blank(), list = [], now = { lamps: list, dark: 0, gain: 1.35 }
+const colors = new Map(), mood = blank(), list = [], now = { lamps: list, dark: 0, gain: 1.6 }
 const rgb = hex => {
   if (!colors.has(hex)) colors.set(hex, [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)))
   return colors.get(hex)
@@ -21,7 +21,7 @@ export function lampsOutside(light, lights, view) {
     if (L.hand || L.x < view.x - r || L.x > view.x + view.w + r || L.y < view.y - r || L.y > view.y + view.h + r) continue
     const on = (L.strength ?? 1) * (group === light.fixed || L.post ? Math.max(lampAt(L.x, L.y, light.minutes), light.sky?.k || 0) : 1)
     // The light hangs above the ground on which people stand.
-    if (on > .05) list.push({ x: L.x, y: L.y + 14, r: r * 1.15, color: rgb(L.color || '#ffb947'), power: on })
+    if (on > .05) list.push({ x: L.x, y: L.y + 24, r: r * 1.5, color: rgb(L.color || '#ffb947'), power: on })
   }
   return list.length ? now : null
 }

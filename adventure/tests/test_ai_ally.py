@@ -37,7 +37,7 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
             # result of the battle unpredictable.
             f.wild[ident].update(key='sentret', level=2, rank=2)
         for p in f.players:
-            p['pos'] = HOME.copy()
+            p['pos'] = f.wild[self.ident]['pos'].copy()  # beside the one it challenges
         self.room.presence()
         return f
 

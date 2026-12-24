@@ -39,7 +39,7 @@ const view = {x: 0, y: 0, w: 400, h: 300}
 const fixed = [{x: 100, y: 100, r: 50, color: '#ff8000'}, {x: 900, y: 100, r: 50}]
 const moving = [{x: 300, y: 100, r: 40}, {x: 200, y: 100, r: 50, hand: true}, {x: 250, y: 200, r: 50, strength: 0}]
 const at = (minutes, more = {}) => { const q = lampsOutside({minutes, fixed, ...more}, moving, view); return q && {dark: q.dark, lamps: q.lamps.map(l => [l.x, l.power, ...l.color])} }
-const night = lampsOutside({minutes: 1320, fixed}, moving, view), one = litBy(night.lamps, 80, 118, night.dark)
+const night = lampsOutside({minutes: 1320, fixed}, moving, view), one = litBy(night.lamps, 80, 128, night.dark)
 console.log(JSON.stringify({noon: at(720), evening: at(1010), night: at(1320), room: at(1320, {own: true}), cave: at(1320, {look: {roof: true}}), side: one.dx}))
 ''' % tuple((URL.rsplit('/', 1)[0]+'/'+name) for name in ('world/lamplight.js', 'lit_by.js', 'daylight.js'))
         done = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, timeout=60)
