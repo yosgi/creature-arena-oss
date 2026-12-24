@@ -368,7 +368,8 @@ class ActionButton(unittest.TestCase):
         english = {}
         for file in (Path(__file__).parents[1]/'i18n/en').glob('*.po'):
             english.update(re.findall(r'^msgid "(.+)"\nmsgstr "(.+)"$', file.read_text(), re.M))
-        names = sorted({s['name'] for s in SPOTS.values()})
+        from world.regions import ROOMS
+        names = sorted({s['name'] for s in SPOTS.values()} | {r[4] for r in ROOMS})  # and the doors
         self.assertFalse([n for n in names if n not in english])
         got = self.run_node('console.log(JSON.stringify(%s.map(n=>a.overhead("F","Look",n))))'
                             % json.dumps([english[n] for n in names]))
