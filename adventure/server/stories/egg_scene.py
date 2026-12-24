@@ -424,8 +424,8 @@ class Eggs(EggHints, EggCast):
                 row['pose'] = [a['pose'], a['pose_id'], round(a['pose_until']-self.now, 2)]
             if a['emote'] and self.now < a['emote_until']:
                 row['emote'] = a['emote']
-            if a['air']:
-                k = min(1, (self.now-a['air_at'])/FLY)
+            k = min(1, (self.now-a['air_at'])/FLY)
+            if a['air'] < 0 or a['air'] and k < 1:
                 row['air'] = round(k if a['air'] < 0 else 1-k, 2)
             elif a['up'] and a['moving']:
                 row['up'] = 1

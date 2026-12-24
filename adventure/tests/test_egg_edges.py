@@ -4,6 +4,7 @@ import math
 import unittest
 from unittest import mock
 
+from activities.life import HOUR
 from sample_egg import SAMPLE
 from stories import eggs
 from stories.eggs import Cast
@@ -179,6 +180,69 @@ class Missing(EggCase):
         thing = dataclasses.replace(SAMPLE, cast={**SAMPLE.cast, 'dog': Cast(spot='farm_board')})
         with mock.patch.object(self.f, 'locations', lambda z: [dict(SPOTS['farm_board'], trainer=None, form='')]):
             self.assertIsNone(self.f.egg_cast(thing, 0))
+
+
+class Later(EggCase):
+    def with_steps(self, *steps, **more):
+        take = dataclasses.replace(SAMPLE.takes['small'], steps=steps, **more)
+        egg = dataclasses.replace(SAMPLE, takes={**SAMPLE.takes, 'small': take})
+        self.enterContext(mock.patch.dict(eggs.TABLE, {SAMPLE.id: egg}))
+        self.give('charmander')
+        self.press()
+
+    def test_who_came_back_down_can_fly_again(self):
+        self.with_steps(eggs.hide('dog'), eggs.show('dog', 28, 25), eggs.go('dog', 34, 25, straight=True))
+        self.calm(self.f, 1)
+        self.assertGreaterEqual(self.view()['scene']['cast']['dog']['air'], .3)
+        self.calm(self.f, 1.2)
+        dog = self.view()['scene']['cast']['dog']
+        self.assertNotIn('air', dog)
+        self.assertEqual(1, dog['up'])
+
+    def test_what_stays_for_a_day_stays_until_the_morning(self):
+        self.f.life.offset = 22*HOUR-self.f.now
+        self.give('charizard')
+        self.press()
+        self.play()
+        for hour, there in ((23, True), (25, True), (29.9, True), (30.1, False)):
+            self.f.life.offset = hour*HOUR-self.f.now
+            self.assertEqual(there, 'props' in self.view(), hour)
+
+    def test_a_night_is_one_day_for_a_repeat(self):
+        self.f.life.offset = 23*HOUR-self.f.now
+        self.give('charmander')
+        self.press()
+        self.play()
+        self.f.life.offset = 25*HOUR-self.f.now
+        self.assertIsNone(self.f.egg_actor(SAMPLE, 0))
+        self.f.life.offset = 31*HOUR-self.f.now
+        self.assertEqual((0, 'small'), self.f.egg_actor(SAMPLE, 0))
+
+    def test_a_story_scene_ends_the_way_home_at_once(self):
+        self.give('charmander')
+        self.press()
+        self.f.egg_mark()
+        self.f.egg_scene['cast']['partner']['pos'] = center(X, Y-6)
+        self.f.egg_return()
+        self.calm(self.f, .1)
+        self.assertIsNotNone(self.f.egg_scene)
+        with mock.patch.object(self.f, 'egg_stage', lambda: True):
+            self.calm(self.f, .1)
+        self.assertIsNone(self.f.egg_scene)
+
+
+class Saves(EggCase):
+    def test_damaged_rows_do_no_harm(self):
+        for bad in ([], {}, None, 3):
+            self.f.egg_log = {}
+            self.f.load_eggs(dict(seen={'sample_fire': {'small': dict(form=bad, day=1), 'big': dict(form='charizard', day=1)}}))
+            self.assertEqual({'big'}, set(self.f.egg_log['sample_fire']))
+
+    def test_a_partner_of_a_later_version_still_counts(self):
+        self.f.load_eggs(dict(seen={'sample_fire': {'small': dict(form='newcomer', shiny=True, day=1)}}))
+        self.assertEqual([], self.view()['found'])  # it cannot be drawn
+        self.assertTrue(self.f.egg_seen('sample_fire', 'small'))  # so no second present
+        self.assertEqual('newcomer', self.f.save_eggs()['seen']['sample_fire']['small']['form'])
 
 
 if __name__ == '__main__':
