@@ -706,6 +706,12 @@ async function loadSheet(key) {
   }
   imgs[key] = im
 }
+// The big sheets of houses and scenery stay unpacked. A browser may drop the pixels of a picture it
+// has decoded; the first house of a town then waited for the whole sheet, 30 ms in one frame.
+async function unpacked(key) {
+  const flat = await globalThis.createImageBitmap?.(imgs[key]).catch(() => null)
+  if (flat) imgs[key] = flat
+}
 const pendingSheets = new Map()
 export function loadWild(keys, animations=['Walk','Idle','Sleep']) {
   const sheets = []
@@ -735,7 +741,7 @@ export async function init(data) {
   meta = data
   world.initWorld(data, {sprite, hero, lampsOnPeople, dressed, stowed, wearColors, mayBake, previewTrainer, tree, house, tower, streetLight, sunlight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild, sheets: data.sprites})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
-    ...['world-houses','world-landscape'].map(key=>loadSheet(key).catch(()=>console.warn('Using fallback scenery',key))),
+    ...['world-houses','world-landscape'].map(key=>loadSheet(key).then(()=>unpacked(key)).catch(()=>console.warn('Using fallback scenery',key))),
     ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])
   tiles = imgs.tiles
 }
