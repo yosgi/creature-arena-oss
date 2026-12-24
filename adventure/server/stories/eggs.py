@@ -75,7 +75,7 @@ class Take:
 @dataclass(frozen=True, eq=False)
 class Egg:
     id: str  # in saves; never rename it
-    title: str  # in the journal
+    name: str  # in the journal
     zone: str
     at: tuple
     who: dict  # {form: name of the take}
@@ -225,6 +225,6 @@ def public():
                 for who, x, y, to in p.cast]
         return dict(note=take.note, ground=p.ground, sky=p.sky, things=[list(t) for t in p.things],
                     cast=cast, partner=p.partner and [*p.partner[:2], FACES[p.partner[2]]])
-    return {egg.id: dict(title=egg.title, z=egg.z,
+    return {egg.id: dict(title=egg.name, z=egg.z,
                          takes={name: view(egg, take) for name, take in egg.takes.items()})
             for egg in TABLE.values()}

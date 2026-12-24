@@ -153,7 +153,7 @@ class Hints(EggCase):
         view = self.f.view(0)
         rest = dict(view, trip={k: v for k, v in view['trip'].items() if k != 'eggs'})
         text = json.dumps(rest, ensure_ascii=False, default=str)
-        for word in (SAMPLE.title, SAMPLE.label, 'sample_fire'):
+        for word in (SAMPLE.name, SAMPLE.label, 'sample_fire'):
             self.assertNotIn(word, text)
         self.assertEqual([], view['trip']['eggs']['found'])
 

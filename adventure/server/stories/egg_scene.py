@@ -122,7 +122,7 @@ class Eggs(EggHints):
         elif offer and not egg.place and self.egg_free(i):
             rows = egg.other(self, i) if callable(egg.other) else egg.other
             for seat in self.witnesses(i):
-                self.tell(seat, rows, egg.label or egg.title, both=False)
+                self.tell(seat, rows, egg.label or egg.name, both=False)
 
     def egg_call(self, i, name):
         """One press on the wiggling ball: that partner comes to the front."""
@@ -403,7 +403,7 @@ class Eggs(EggHints):
                 if state and (day is None or day == self.life.day(self.now)):
                     props.append([egg.id+'.'+name, x, y, state, int(bool(flat))])
         offers = [] if self.solo and i else [
-            [egg.key, *egg.at, egg.label or egg.title, egg.verb if offer == 'on' else '看看']
+            [egg.key, *egg.at, egg.label or egg.name, egg.verb if offer == 'on' else '看看']
             for egg in here if not egg.place and self.egg_far(egg, i) < 4*TILE
             and (offer := self.egg_offer(egg, i))]
         for key, rows in (('props', props), ('here', offers)):
