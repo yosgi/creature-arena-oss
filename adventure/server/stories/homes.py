@@ -24,7 +24,7 @@ CLOSE = 6  # two uses by different people within this many seconds count as toge
 def register(places):
     for key, (room, x, y, name, look, outfit, *_) in HOSTS.items():
         places.spot(key, Z(room), x, y, name, 'story', trainer=look, outfit=outfit, home=True,
-                    verb='聊两句')
+                    verb='对话')
     for key, (room, x, y, name, verb, _) in THINGS.items():
         places.spot(key, Z(room), x, y, name, 'story', home=True, verb=verb)
 
