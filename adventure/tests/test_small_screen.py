@@ -115,6 +115,7 @@ class Phone(unittest.TestCase):
             self.assertIn('min-height:44px', rule.group(1))
         self.assertRegex(css, r'body:has\(#ui\.story-talking\) #photoButton[^}]*visibility:hidden')
         self.assertRegex(css, r'#atlas span \{[^}]*white-space:nowrap')
+        self.assertRegex((WEB/'css/scenes.css').read_text(), r'html #mapTag \{[^}]*max-width:calc\(\(100\*var\(--vw\) - 24px\)/var\(--ui\)\); flex-wrap:wrap')
         page = (WEB/'field.js').read_text()
         for name in ('fieldMenu', 'journalQuick', 'quickBall'):
             self.assertRegex(page, r'<button id="%s"[^>]*?aria-label=' % name)

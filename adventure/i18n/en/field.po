@@ -902,6 +902,14 @@ msgstr "The line broke, and it swam away."
 msgid "{mon}扑了过来！"
 msgstr "{mon} is charging at you!"
 
+#: server/rooms/rewind.py
+msgid "咦，刚才那一下没成。先试试别的吧。"
+msgstr "Hm, that didn't work. Let's try something else first."
+
+#: server/rooms/rewind.py
+msgid "刚才卡了一下，退回去几步，接着走吧。"
+msgstr "That was a little hiccup. We're a few steps back, so let's go on."
+
 #: server/rooms/room.py
 msgid "约战已取消，好友断线了。"
 msgstr "The battle was cancelled because your friend lost connection."

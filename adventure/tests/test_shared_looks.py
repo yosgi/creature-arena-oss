@@ -86,6 +86,14 @@ class Watcher(unittest.TestCase):
         self.assertEqual(0, turns)
         self.assertEqual([1, 0], far)
 
+    def test_somebody_in_reach_is_noticed_although_the_other_one_is_watched(self):
+        # The first trainer was nearest and is held; now both are as far, but only the second in reach.
+        self.assertEqual([[2, 2], [6, 6], [[139, 100]]*2, None], self.ask("""
+          const at=(a,b,t,ask)=>[0,1].map(me=>{W.watch([a,b],me,{joined:true,t});return ask()})
+          const near=at([61,100],[150,100],1,()=>W.faceNear(100,100,40))
+          const other=at([59,100],[139,100],2,()=>W.faceNear(100,100,40))
+          out([near,other,at([59,100],[139,100],3,()=>W.nearBy([],100,100,40)),at([59,100],[141,100],4,()=>W.nearBy([],100,100,40))[1]])"""))
+
     def test_two_separate_pictures_each_look_at_their_own_trainer(self):
         self.assertEqual([0, 1, 1], self.ask("""
           const who=(points,me,joined)=>{W.watch(points,me,{joined,t:Math.random()});return W.seatFor(100,100)}
