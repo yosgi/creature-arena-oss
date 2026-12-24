@@ -407,6 +407,16 @@ function person(art, c, objects, s, t, m, now) {
     // In the rain the birds sit under his hat: tails and beaks stick out on both sides.
     if (doing === 'wet' && s.id === 'mead_maili') for (const d of [-1, 1]) put(c, BIRD(frac(t * .4 + d * .2) < .2 ? 'peck' : 'sit'), x + d * 10, y - 19, { sx: -d * .8, sy: .8 })
     // Their own hands hold what they work with.
+    // A-Duo sits down in the evening, on a sheaf laid across; her sickle lies beside her on it.
+    if (doing === 'rest' && s.id === TEACHER.straw && !s.moving) {
+      art.oval(x + 5, y + 1, 22, 4, '#1426344d')
+      for (let k = 0; k < 6; k++) art.rect(x - 15 + (k === 0 || k === 5 ? 1 : 0), y - 10 + k * 2, 39 - (k === 0 || k === 5 ? 2 : 0), 2, ['#f3d67c', '#e6bf5a', '#edc75c', '#d2a23c', '#c08f33', '#8a6420'][k])
+      for (let k = 0; k < 9; k++) art.rect(x - 14 + k * 4 + k % 2, y - 8 + k * 3 % 7, 3, 1, k % 2 ? '#fbe8a4' : '#b98a30')
+      for (const u of [-9, 17]) art.rect(x + u, y - 10, 2, 11, '#d2483f')
+      c.save(); c.beginPath(); c.rect(x - 40, y - 82, 80, 72); c.clip(); art.hero(look, x - 3, y - 4, 0, null, .97); c.restore()
+      for (const u of [-7, -2]) { art.rect(x + u - 1, y - 10, 5, 9, '#2a2338'); art.rect(x + u, y - 10, 3, 6, '#5d6d4c'); art.rect(x + u, y - 4, 3, 2, '#5b3b35') }
+      return sickle(art, c, x + 11, y - 9, -.25)
+    }
     // Whoever spins does it in turns: round, and then a while until the ground stands still again.
     const asked = m?.fx?.findLast(f => f[1] === 'spin'), since = asked && s.id === TEACHER.spin ? now - asked[2] : 99, { stop, last } = JOINT.spin
     const lap = doing !== 'spin' && doing !== 'old' ? 9 : since >= 0 && since < 6 ? since : frac(t / 6.4) * 6.4, spins = !s.moving && lap < stop, reels = !s.moving && lap >= stop && lap < last
@@ -419,11 +429,7 @@ function person(art, c, objects, s, t, m, now) {
     art.hero(look, x + (reels ? Math.round(Math.sin(t * 6) * 2) : 0), y - (shoo ? Math.abs(Math.sin(t * 13)) * 3 : 0), face, s.moving ? t * 8 : null, s.id === 'mead_maili' ? .82 : .97, own)
     if (reels) dizzy(art, x, y, t)
     if (doing === 'cut' && !s.moving) {
-      // The sickle: a short handle out of the hand, and the blade in an arc.
-      const u = x + grip[0], v = y + grip[1], q = swing * .8
-      art.line(u, v, u + Math.cos(q) * 5, v + Math.sin(q) * 5, '#7d5238', 2.4)
-      c.strokeStyle = '#4d5a66'; c.lineWidth = 3.4; c.beginPath(); c.arc(u + Math.cos(q) * 5 + Math.cos(q - 1.57) * 7, v + Math.sin(q) * 5 + Math.sin(q - 1.57) * 7, 7, q - .4, q + 1.57); c.stroke()
-      c.strokeStyle = '#e8eef0'; c.lineWidth = 1.8; c.stroke()
+      sickle(art, c, x + grip[0], y + grip[1], swing * .8)
       if (k > .3 && k < .7) for (let n = 0; n < 5; n++) art.rect(x + 16 + n * 4 + (k - .3) * 20, y - 8 - Math.sin((k - .3) * 7.8) * (9 + n * 3), 3, 1, '#edc75c')
     }
     if (doing === 'wind' && !s.moving) {
@@ -434,6 +440,12 @@ function person(art, c, objects, s, t, m, now) {
     }
     if (doing === 'pipe') { art.rect(x + 8, y - 12, 5, 4, '#f6efe0'); for (let n = 0; n < 2; n++) { const k = frac(t * .4 + n * .5); art.oval(x + 10 + Math.sin(k * 7) * 2, y - 14 - k * 12, 1.6, 2.4, `rgba(255,255,255,${.6 * (1 - k)})`) } }
   }])
+}
+// A short handle out of the hand, and the blade in an arc.
+function sickle(art, c, u, v, q) {
+  art.line(u, v, u + Math.cos(q) * 5, v + Math.sin(q) * 5, '#7d5238', 2.4)
+  c.strokeStyle = '#4d5a66'; c.lineWidth = 3.4; c.beginPath(); c.arc(u + Math.cos(q) * 5 + Math.cos(q - 1.57) * 7, v + Math.sin(q) * 5 + Math.sin(q - 1.57) * 7, 7, q - .4, q + 1.57); c.stroke()
+  c.strokeStyle = '#e8eef0'; c.lineWidth = 1.8; c.stroke()
 }
 function sheafAt(c, x, y) { c.fillStyle = '#8a6420'; c.beginPath(); c.ellipse(x, y, 7, 3, 0, 0, 7); c.fill(); for (let k = -3; k <= 3; k++) { c.strokeStyle = k % 2 ? '#edc75c' : '#d2a23c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x + k * 1.6, y); c.lineTo(x + k * 2.6, y - 18); c.stroke() } c.fillStyle = '#d2483f'; c.fillRect(x - 5, y - 9, 10, 2) }
 
