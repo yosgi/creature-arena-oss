@@ -6,3 +6,7 @@ msgstr ""
 #: server/stories/scenes.py
 msgid "嘘，先把这会儿看完。"
 msgstr "Shh, let's see how this ends first."
+
+#: server/stories/scenes.py
+msgid "好友那边正忙着。"
+msgstr "Your friend is in the middle of something."

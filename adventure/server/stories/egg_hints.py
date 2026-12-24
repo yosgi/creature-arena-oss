@@ -6,7 +6,7 @@ wiggle; when nobody suits, a local says something to themselves. Mixed into Eggs
 import logging
 from math import dist
 
-from stories import eggs
+from stories import eggs, scenes
 from stories.egg_cast import CLOSE
 from world.regions import TILE, center
 
@@ -64,7 +64,8 @@ class EggHints:
 
     def egg_ready(self, i, going=False):
         """On foot, without a battle, a dialogue or a story scene. A scene goes on meanwhile, also
-        when it hands over a present. going: an invitation from before it waits."""
+        when it hands over a present. going: an invitation from before it waits, and so does news for
+        this trainer (tick_words)."""
         return bool(self.bond_free(i, invited=going) and not self.players[i].get('ride'))
 
     def egg_free(self, i):
@@ -72,10 +73,9 @@ class EggHints:
         return bool(self.egg_ready(i) and not self.bond_choosing(i) and not self.cards_due[i]
                     and self.now-(self.gains[i] or (0, -9))[1] >= 8)
 
-    def egg_stage(self):
-        """Another story is showing something."""
-        from stories import scenes  # whose registry imports this module
-        return scenes.showing(self, but='eggs')
+    def egg_stage(self, z=None):
+        """Another story is showing something, on this map or anywhere."""
+        return scenes.showing(self, but='eggs') if z is None else z in scenes.playing(self, but='eggs')
 
     def egg_calm(self):
         """Whether an egg may begin: news and scenes of the stories come first."""

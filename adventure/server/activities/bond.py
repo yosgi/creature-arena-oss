@@ -92,10 +92,11 @@ class Bond:
         return self.bond_free(i) and not self.bond_choosing(i)
 
     def bond_free(self, i, invited=False):
-        """The same, but the gift panel may be open. invited: an open invitation does not count."""
+        """The same, but the gift panel may be open. invited: an open invitation and news that waits do
+        not count."""
         p = self.players[i]
         return not (self.fights[i] or self.results[i] or p.get('battling') or self.panel[i]
-                    or self.words[i] or self.life.talk[i] or self.life.lines[i] or self.lurk[i]
+                    or self.words[i] and not invited or self.life.talk[i] or self.life.lines[i] or self.lurk[i]
                     or self.invite and not invited or self.staff_approach[i] or self.offline[i]
                     or self.title_until[i] > self.now
                     or (p.get('ride') or {}).get('ph') in ('on', 'off')

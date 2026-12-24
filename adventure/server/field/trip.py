@@ -8,7 +8,7 @@ from battle.trials import POWER, difficulty
 from creatures.field_data import FORMS, POOLS
 from field.challenges import DUEL_COOLDOWN, plain_duel
 from i18n import say
-from stories import people
+from stories import people, scenes
 from stories.fog import FAR
 from stories.lake import DRAGON as LAKE_DRAGON
 from stories.registry import hooks
@@ -176,7 +176,8 @@ class Trip:
                                              coop=bool(s.get('duo') or s.get('coop_only')))
                 s['coopDifficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
                                                  coop=True)
-        hush = [bool(self.held(n) or self.hushed(n)) for n in (0, 1)]
+        # This trainer's own scene, and whether the friend is in one that a battle would end.
+        hush = [bool(self.held(i) or self.hushed(i)), bool(scenes.cuts(self, i))][::-1 if i else 1]
         invitation = None if hush[i] else self.invite  # it waits, or lapses quietly
         if invitation:
             invitation = dict(invitation, left=max(0, round(invitation['until']-self.now)))

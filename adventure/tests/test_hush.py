@@ -6,14 +6,18 @@ import re
 import subprocess
 import unittest
 from pathlib import Path
+from random import Random
 from unittest import mock
 
+from activities import fishing
 from activities.map_play import SPOTS as THINGS
 from battle.encounter import member
 from field.wild import Field
 from sample_egg import SAMPLE
-from stories import eggs, registry, scenes
+from stories import bay, eggs, registry, scenes
+from stories.bay_data import DOWN
 from stories.registry import EPISODES
+from world.places import SPOTS
 from world.regions import MAPS, OUTDOORS, center
 
 WEB = Path(__file__).resolve().parents[1]/'web'
@@ -204,7 +208,7 @@ class Hush(Case):
                 f.egg_begin(egg, 'small', 0, 0)
                 self.assertTrue(f.hushed(0))
                 change()
-                f.tick_egg_scene(.05)
+                f.tick(.05)
                 self.assertEqual('', f.hushed(0))
                 f.egg_scene = None
 
@@ -266,7 +270,7 @@ class Actions(Case):
 
     VALUES = dict(
         reply=[None, True], bond=['five'], town=['join', 1], interact='pier', duel=None, fish=[1, 1],
-        site='duel_spot', sign=1, search=None, rest=1, buy=['bread', 1])
+        site='duel_spot', sign=1, search=None, rest=20, buy=['bread', 1])
 
     def egg(self, friend, seat=0):
         f = self.f
@@ -282,15 +286,18 @@ class Actions(Case):
             self.stand(1-seat, SAMPLE.z, SAMPLE.at[0]+2, SAMPLE.at[1])
         else:
             self.far(1-seat, SAMPLE.z, *SAMPLE.at)
+        f.egg_scene = None
+        f.tick(.05)  # they have arrived: the name of the map, and news
+        f.panel, f.title_until, f.words = [None, None], [0, 0], [[], []]
         f.egg_begin(SAMPLE, 'small', seat, seat)
-        f.tick_egg_scene(.05)
+        f.tick(.05)
         self.assertTrue(f.egg_scene)
 
-    def on(self):
-        """The scene is still going on a moment later."""
+    def on(self, ticks=3):
+        """The scene is still going on a moment later, with everything else that happens in it."""
         f = self.f
-        f.now += .05
-        f.tick_egg_scene(.05)
+        for _ in range(ticks):
+            f.tick(.05)
         return bool(f.egg_scene and f.egg_scene['home'] is None)
 
     def test_no_press_of_anybody_ends_an_egg(self):
@@ -310,12 +317,132 @@ class Actions(Case):
                                     value = self.wild(i)['id']
                                     f.cooldown = [0, 0]
                                 f.act(i, action, value)
+                                said = f.notices[i] and str(f.notices[i][1])
                                 self.assertTrue(self.on())
                                 self.assertFalse(f.fights[star])
                                 if i == star or friend == 'near':
-                                    kinds = scenes.WAITS | scenes.TALKS
-                                    self.assertEqual(action in kinds | {'reply', 'bond', 'town', 'interact'},
-                                                     bool(f.notices[i] and str(f.notices[i][1]) == scenes.HUSH))
+                                    kinds = scenes.WAITS | scenes.TALKS | {'reply', 'bond', 'interact'}
+                                    if i == star:
+                                        kinds = kinds | {'town'}  # a game of the friend
+                                    self.assertEqual(action in kinds, said == scenes.HUSH)
+                                elif action in ('duel', 'reply', 'bond', 'rest'):
+                                    self.assertEqual(scenes.BUSY, said)
+
+    def test_a_talk_of_a_far_friend_stays_theirs(self):
+        f = self.f
+        with mock.patch.dict(eggs.TABLE, {SAMPLE.id: SAMPLE}):
+            for walked in (False, True):
+                with self.subTest(walked=walked):
+                    self.egg('far')
+                    f.heard.clear()
+                    s = SPOTS['road']
+                    self.stand(1, s['z'], s['x'], s['y'])
+                    if walked:  # pressed before the scene, and there now
+                        f.walk_to[1] = (list(f.players[1]['pos']), ('spot', 'road'))
+                    else:
+                        f.act(1, 'site', 'road')
+                    self.assertTrue(self.on())
+                    self.assertEqual('road', f.panel[1][0])
+                    self.assertIsNone(f.panel[0])
+            # Without a scene both hear it.
+            f.egg_scene = None
+            f.panel = [None, None]
+            f.heard.clear()
+            self.stand(0, s['z'], s['x']+3, s['y'])
+            self.stand(1, s['z'], s['x'], s['y'])
+            f.act(1, 'site', 'road')
+            f.tick(.05)
+            self.assertEqual(f.panel[1], f.panel[0])
+
+    def test_news_waits_for_the_end_of_an_egg(self):
+        f = self.f
+        with mock.patch.dict(eggs.TABLE, {SAMPLE.id: SAMPLE}):
+            self.egg('far')
+            f.tell(1, (('旁白', '一句话。'),))
+            self.assertTrue(self.on())
+            self.assertIsNone(f.panel[0])
+            self.assertTrue(f.panel[1])
+            f.egg_scene = None
+            f.tick(.05)
+            self.assertTrue(f.panel[0])
+
+    def test_reeling_in_goes_on_beside_a_scene(self):
+        f = self.f
+        kind = next(k for k, v in fishing.TABLE['reel'].items() if isinstance(v, dict))
+        with mock.patch.dict(eggs.TABLE, {SAMPLE.id: SAMPLE}):
+            for friend in ('near', 'far'):
+                with self.subTest(friend):
+                    self.egg(friend)
+                    sim = fishing.Reel(Random(1), kind, False, f.now)
+                    f.life.lines[1] = dict(id=7, z=SAMPLE.z, x=0, y=0, cast=f.now, nibbles=[], bite=f.now, end=f.now+99,
+                                           bait=False, night=False, phase='fight', catch=('loot', 'coins', 1), sim=sim)
+                    for _ in range(60):
+                        if sim.result:
+                            break
+                        f.act(1, 'fish', [7, sim.turn, sim.key])
+                        f.tick(.1)
+                    self.assertEqual('win', sim.result)
+
+    def test_what_has_begun_can_be_answered(self):
+        # A scene of any story is around both; none of these may be refused.
+        f = self.f
+        with self.with_hooks('school', playing=lambda f: (5,), hush=None):
+            self.stand(0, 5, 20, 20)
+            self.stand(1, 5, 21, 20)
+            for action, value in (
+                    ('fish', [1, 1, 'a']), ('reel', None), ('reel', 'cut'), ('resolve', [1, 'coop']), ('dismiss', 1),
+                    ('pledge', [1, 'sleep']), ('bye', None), ('gymReady', 'x'), ('reply', [1, False]),
+                    ('bond', ['yes', 1]), ('bond', ['give', 1, 'bread', 1]), ('town', ['join', 1]), ('town', ['a']),
+                    ('town', ['hit', 'left']), ('interact', dict(ride='off')), ('interact', dict(ride='swap'))):
+                with self.subTest(action, value=value):
+                    self.assertEqual('', scenes.refuses(f, 0, action, value))
+            for action, value in (('bond', ['five']), ('interact', dict(ride='fish')), ('interact', 'pier'), ('duel', None)):
+                with self.subTest(action, value=value):
+                    self.assertTrue(scenes.refuses(f, 0, action, value))
+
+    def test_a_scene_on_another_map_leaves_the_egg_alone(self):
+        f = self.f
+        with mock.patch.dict(eggs.TABLE, {SAMPLE.id: SAMPLE}):
+            for z, goes_on in ((SAMPLE.z+1, True), (SAMPLE.z, False)):
+                self.egg('far')
+                with self.with_hooks('school', playing=lambda f, z=z: (z,), hush=lambda f, i: False):
+                    self.assertTrue(f.egg_stage())
+                    self.assertEqual(goes_on, self.on())
+
+    def test_a_bell_of_the_friend_holds_nobody_up(self):
+        f = self.f
+        key, s = next((k, s) for k, s in THINGS.items() if s['do'] == 'ring')
+        self.stand(0, s['z'], *s['at'])
+        self.stand(1, s['z'], s['at'][0]+4, s['at'][1])
+        f.tick(.05)
+        f.words, f.panel, f.title_until = [[], []], [None, None], [0, 0]
+        f.play_use(0, key)
+        self.assertTrue(f.hushed(0))
+        self.assertEqual('', scenes.cuts(f, 1))
+        self.assertEqual([True, False], f.trip_view(0)['hush'])
+        self.assertEqual([False, False], f.trip_view(1)['hush'])
+        self.assertEqual([1, 0], f.leaving(1))
+        f.act(1, 'duel', None)
+        self.assertTrue(f.invite)
+
+    def test_the_bay_waits_only_while_something_is_shown(self):
+        f = self.f
+        f.flags.update({bay.MET: '1', bay.GYARADOS: 'x', bay.DAY: '0', bay.RAIN: 'x'})
+        self.assertEqual('rain', f.bay_phase())
+        for i in (0, 1):
+            self.stand(i, bay.BAY, 24, 20)
+        self.assertTrue(f.left_alone(0))
+        self.assertEqual('', f.hushed(0))
+        f.panel[1], f.pressed_at[1] = (DOWN, 3), f.now
+        self.assertTrue(f.hushed(0))
+        f.players[0]['ride'] = dict(ph='ride')
+        self.assertEqual('', f.hushed(0))
+        f.bay_scene = dict(kind='rain', at=f.now, seats=[1])
+        self.assertTrue(f.hushed(0))
+        f.players[0].pop('ride')
+        f.bay_scene = None
+        f.now += 60  # the friend has put the controller down
+        self.assertEqual('', f.hushed(0))
 
     def test_a_duel_waits_for_both(self):
         f = self.f
@@ -324,7 +451,7 @@ class Actions(Case):
                 self.egg('far')
                 f.act(i, 'duel', None)
                 self.assertIsNone(f.invite)
-                self.assertEqual(scenes.HUSH, str(f.notices[i][1]))
+                self.assertEqual(scenes.BUSY if i else scenes.HUSH, str(f.notices[i][1]))
                 # Any other invitation that a friend sends from elsewhere waits as well.
                 f.request(1, 'duel')
                 self.assertIsNone(f.invite)
