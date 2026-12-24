@@ -82,6 +82,44 @@ class KeyCaps(unittest.TestCase):
         self.assertEqual('方向移动，A 下网。X 换成木勺。', node('data-touch', 'data-gamepad', body=rule))
         self.assertEqual('方向移动，E 下网。F 换成木勺。', node(body=rule))
 
+    def reel(self, *attributes, then=''):
+        """The words and buttons while reeling in, on this device; then: what happens meanwhile."""
+        body = """await (async()=>{
+          const F=await import(%s), look=()=>[prompt.textContent,...buttons.map(b=>b.textContent)]
+          const el=()=>({dataset:{},style:{},textContent:'',classList:{add(){},remove(){},toggle(){},contains:()=>false}})
+          const prompt=el(), others={}, buttons=['a','b','x','y'].map(k=>Object.assign(el(),{dataset:{fishKey:k}}))
+          const box=Object.assign(el(),{setAttribute(){},querySelectorAll:()=>buttons,querySelector:s=>s==='.rg-prompt'?prompt:others[s]||=el()})
+          let made=null
+          document.createElement=()=>box; document.body={appendChild(){made=box}}
+          document.getElementById=id=>id==='reelGame'?made:null
+          globalThis.requestAnimationFrame=()=>1; Object.defineProperty(globalThis,'navigator',{value:{},configurable:true})
+          const sent=[]; F.mount((...a)=>sent.push(a),()=>{},{})
+          F.update({id:7,bite:3,nib:[],t:4,phase:'fight',game:{key:'x',turn:0,done:0,total:4,left:2,window:2}},null)
+          const out=[look()]; %s
+          return out})()""" % (json.dumps((WEB/'fishing.js').as_uri()), then)
+        return node(*attributes, body=body)
+
+    def test_reeling_names_the_keys_of_the_device_in_hand(self):
+        self.assertEqual([['按 F', 'E', 'Q', 'F', 'R']], self.reel())
+        self.assertEqual([['按 X', 'A', 'B', 'X', 'Y']], self.reel('data-gamepad'))
+        # Each couch seat has a page of its own, so the friend's controller changes nothing here.
+        self.assertEqual([['按 I', 'K', 'L', 'I', 'O']], self.reel('data-couch'))
+        self.assertEqual([['按 X', 'A', 'B', 'X', 'Y']], self.reel('data-couch', 'data-gamepad'))
+        self.assertEqual('●', self.reel('data-touch')[0][1])
+
+    def test_another_device_in_the_middle_of_a_beat(self):
+        out = self.reel('data-gamepad', then="at.delete('data-gamepad'); F.keysChanged(); out.push(look()); at.add('data-gamepad'); F.keysChanged(); out.push(look())")
+        self.assertEqual(['按 X', '按 F', '按 X'], [row[0] for row in out])
+        self.assertIn('fishing.keysChanged()', (WEB/'field/menu.js').read_text(encoding='utf-8'))
+
+    def test_the_keys_it_names_are_the_ones_that_count(self):
+        keys = node(body="Object.fromEntries(['A','B','X','Y'].map(k=>[k.toLowerCase(),P.BATTLE_KEYS[P.battleKey(k).toLowerCase()]]))")
+        self.assertEqual({k: k for k in 'abxy'}, keys)
+        keyboard = (WEB/'game/keyboard.js').read_text(encoding='utf-8')
+        reeling = keyboard[keyboard.index('if (field.reelActive())'):][:500]
+        self.assertIn('pad.BATTLE_KEYS[k]', reeling)
+        self.assertIn('field.reelTap(key)', reeling)
+
     def test_every_key_a_script_writes_is_a_cap_or_asks_for_fingers(self):
         # Modules that write key names into text. A new one belongs here once it asks fingers() or
         # puts the name into a <kbd>, data-pad or data-shoulder.

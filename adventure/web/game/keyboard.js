@@ -137,11 +137,13 @@ window.onkeydown = (e) => {
     if (key && !directions.includes(k) || field.townPlaying() && !directions.includes(k)) return
   }
   if (field.reelActive()) {
-    if (['a','b','x','y','escape'].includes(k)) {
+    // The four keys around the walking hand, as in a battle.
+    const key = pad.BATTLE_KEYS[k]
+    if (['a','b','x','y'].includes(key) || k === 'escape') {
       e.preventDefault()
       if (!e.repeat) {
         if (k === 'escape') tapIf('cutLine')
-        else field.reelTap(k)
+        else field.reelTap(key)
       }
       return
     }
