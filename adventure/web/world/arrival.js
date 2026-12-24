@@ -53,5 +53,13 @@ export function curtain(seat, place, from, jumped, lacking, t) {
   }
   return Math.max(0, Math.min(1, 1 - (t - d.open) / FADE))
 }
+/* Draws the views one after the other. A later half can find ground missing for both (moved together):
+   then the ones already drawn as open are covered within the same frame. */
+export function inTurn(views, draw, cover) {
+  const seen = views.map((v, n) => { draw(v, n); return opened(v.me) })
+  views.forEach((v, n) => { if (seen[n] && !opened(v.me)) cover(v) })
+}
+/* When the picture of this seat opened, 0 while it is dark. */
+export const openedAt = seat => seats.get(seat)?.open ?? 0
 /* Whether this seat sees its place: false while it is dark. */
 export const opened = seat => seats.get(seat)?.open !== null

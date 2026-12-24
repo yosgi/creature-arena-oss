@@ -5,7 +5,7 @@ import { bakedTrainer, baker, measured } from './sprite_bakery.js'
 import { measureSheet } from './sprite_measure.js'
 import { CELL, SHEET, OUTFIT_LOOKS, PEOPLE, lookOf, paintSheet } from './trainer_art.js'
 import { litBy, rim } from './lit_by.js'
-import { gap } from './world/arrival.js'
+import { gap, inTurn } from './world/arrival.js'
 import { addFire, formOf, nameForms } from './world/firelight.js'
 const RESOLUTION = 2
 // Native pixel coordinates. Faces use the project's eight-row animation layout.
@@ -808,10 +808,11 @@ export function drawViews(list, now = performance.now() / 1000) {
     ctx.clearRect(0, 0, bw, bh)
     ctx.imageSmoothingEnabled = false
     world.frame(t, views.some(v => v.at != null) ? [...views].sort((a, b) => (a.at ?? 0) - (b.at ?? 0)) : views)
-    views.forEach((v, n) => {
+    inTurn(views, (v, n) => {
       // Round the camera to canvas pixels so terrain chunks meet without seams.
       const ox = Math.round(v.x * k), oy = Math.round(v.y * k), s = k * v.z
       const vw = Math.ceil(v.vw / v.z), vh = Math.ceil(v.vh / v.z)
+      let line = null // the line between two halves lies over both
       ctx.save()
       try {
         ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -850,8 +851,16 @@ export function drawViews(list, now = performance.now() / 1000) {
           }
           if (sharp) ctx.drawImage(off, ox, oy)
           else ctx.drawImage(off, ox, oy, vw * v.z * k, vh * v.z * k)
+          line = poly
         }
       } finally { ctx.restore() }
+      if (!line) return
+      ctx.setTransform(s, 0, 0, s, ox, oy)
+      world.seamOver(ctx, vw, vh)
+    }, v => {
+      ctx.setTransform(k, 0, 0, k, 0, 0)
+      ctx.fillStyle = world.DARK
+      ctx.fillRect(v.x, v.y, v.vw, v.vh)
     })
   } finally { onStage = false; ctx.restore() }
 }

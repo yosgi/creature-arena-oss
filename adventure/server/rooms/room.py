@@ -3,11 +3,12 @@ import asyncio
 import ipaddress
 import logging
 import secrets
+import sys
 import time
 
 from battle.trials import Trial
 from i18n.catalog import SOURCE, languages, pick, translate
-from rooms import saves
+from rooms import rewind, saves
 from rooms.session import Adventure
 from transport.direct import Seat
 
@@ -45,6 +46,7 @@ class Room:
         self.game = Adventure()
         self.tokens = [None, None]
         self.clients = [None, None]
+        self._view_errors = {}  # when each error was last logged, see complain()
         self.last = time.monotonic()
         self.change = True
         self.latest = [None, None]
@@ -60,6 +62,8 @@ class Room:
         self.save_tick = 0
         self.moment = None
         self.clock = time.monotonic
+        self.rewind = None  # rooms/rewind.py, only where people play
+        self.waiting = set()  # steps of battles that a rewind left behind
 
     def save(self, noted=False):
         try:
@@ -73,16 +77,26 @@ class Room:
             logging.exception('Checkpoint failed')
             self.save_error = True
         self.saved_at = self.clock()
+        if self.rewind:
+            self.rewind.touched |= self.gained()
         if self.game.field:
             self.game.field.want_save = False
 
     def key_moment(self):
         """A longer partner book or a trainer in another region counts as a key moment."""
-        f = self.game.field
-        now = (tuple(len(b) for b in f.books), tuple(p['region'] for p in f.players))
+        now = self.standing()
         changed = self.moment is not None and now != self.moment
         self.moment = now
         return changed
+
+    def standing(self):
+        f = self.game.field
+        return tuple(len(b) for b in f.books), tuple(p['region'] for p in f.players)
+
+    def gained(self):
+        """Whether something happened that is or will be saved at once."""
+        f = self.game.field
+        return bool(f and (f.want_save or self.moment not in (None, self.standing())))
 
     def autosave(self, now=None):
         """Called once per main loop step. Return whether it saved."""
@@ -163,6 +177,10 @@ class Room:
 
     def step_field(self, active):
         field = self.game.field
+        for i, step in enumerate(self.encounters):
+            if step and step.done() and not step.cancelled() and step.exception():
+                self.encounters[i] = None
+                raise step.exception()
         for i, f in enumerate(field.fights):
             if not f or f.host != i or (self.encounters[i] and not self.encounters[i].done()):
                 continue
@@ -191,9 +209,26 @@ class Room:
         self.absent = None
         self.change = True
 
+    def forget_step(self, step):
+        self.waiting.discard(step)
+        if not step.cancelled():
+            step.exception()
+
     def act(self, i, action):
+        """An action of a seat. An error in it costs this action where the room forgives."""
         if not isinstance(action, dict):
             return
+        if not self.rewind:
+            return self.perform(i, action)
+        self.rewind.before(action.get('action'))
+        try:
+            self.perform(i, action)
+        except Exception:
+            self.complain('act', 'Action of seat %d failed', i)
+            if not self.rewind.undo(i):
+                raise
+
+    def perform(self, i, action):
         name = action.get('action')
         duel = self.paused_duel()
         if duel and name == 'retreat' and i in duel.seats:
@@ -236,26 +271,27 @@ class Room:
                         await c.close()
                 except asyncio.CancelledError:
                     raise
-                except Exception as e:
+                except Exception:
                     # One seat's broken view must not stop the other seat's updates (or later
                     # broadcasts).
-                    # Log the full stack of the same error once a minute per seat. Errors are told
-                    # apart by seat, type and innermost file:line rather than by message, so that
-                    # ids in a message do not flood the log.
-                    tb = e.__traceback__
-                    while tb and tb.tb_next:
-                        tb = tb.tb_next
-                    where = (tb.tb_frame.f_code.co_filename, tb.tb_lineno) if tb else None
-                    key = (i, type(e).__name__, where)
-                    seen = getattr(self, '_view_errors', None)
-                    if seen is None:
-                        seen = self._view_errors = {}
-                    now = time.monotonic()
-                    for k in [k for k, t in seen.items() if now-t >= VIEW_ERROR_EVERY]:
-                        del seen[k]
-                    if key not in seen and len(seen) < VIEW_ERROR_KEYS:
-                        seen[key] = now
-                        logging.exception('Broadcast to seat %d failed', i)
+                    self.complain(i, 'Broadcast to seat %d failed', i)
+
+    def complain(self, kind, message, *args):
+        """Log the error being handled, with the full stack of the same error once a minute. Errors
+        are told apart by kind, type and innermost file:line rather than by message, so that ids in
+        a message do not flood the log.
+        """
+        e = sys.exc_info()[1]
+        tb = e.__traceback__
+        while tb and tb.tb_next:
+            tb = tb.tb_next
+        key = (kind, type(e).__name__, (tb.tb_frame.f_code.co_filename, tb.tb_lineno) if tb else None)
+        now, seen = time.monotonic(), self._view_errors
+        for k in [k for k, t in seen.items() if now-t >= VIEW_ERROR_EVERY]:
+            del seen[k]
+        if key not in seen and len(seen) < VIEW_ERROR_KEYS:
+            seen[key] = now
+            logging.exception(message, *args)
 
 
 # Shortest time in seconds between two full stacks of the same error for the same seat.
@@ -306,6 +342,7 @@ async def loop(app):
         counter += 1
         if counter%(800*substeps) == 0:
             forget(app['creates'], day=counter%(800*60*24*substeps) == 0)
+            rewind.report()
         sends = []
         for code, r in list(rooms.items()):
             try:
@@ -326,6 +363,8 @@ async def loop(app):
                         r.saved_at = now
                 if r.running():
                     r.absent = None
+                    if r.rewind:
+                        r.rewind.step()
                     r.change |= r.game.tick(dt if fast else .075)
                     if r.game.field and counter%substeps == 0:
                         r.step_field(True)
@@ -341,9 +380,16 @@ async def loop(app):
                     r.change = False
                     sends.append(r.broadcast())
             except Exception:
-                # A failing tick must not stop the main loop: log the stack and close only this
-                # room. Do not save, because the state may be broken; players return to the last
-                # autosave.
+                # A failing tick must not stop the main loop. The room goes back to before it, or
+                # else only this room closes. Do not save, because the state may be broken; players
+                # return to the last autosave.
+                if r.rewind:
+                    r.complain('tick', 'Room tick failed')
+                    try:
+                        if r.rewind.back():
+                            continue
+                    except Exception:
+                        r.complain('rewind', 'The room cannot go back')
                 logging.exception('Room tick failed, closing the room')
                 sends.extend(drop_room(rooms, code, r))
         if app.get('report'):
@@ -450,6 +496,8 @@ async def join(app, ws, data, ip):
                 and not (saves.directory(bool(app.get('lan')))/(code+'.gz')).exists()):
                 break
         rooms[code] = Room()
+        if app.get('forgiving'):
+            rewind.forgive(rooms[code])
         rooms[code].holder = who
         rooms[code].path = saves.directory(bool(app.get('lan')))/(code+'.gz')
     if (type(code) != str
@@ -476,6 +524,8 @@ async def join(app, ws, data, ip):
         # missing save.
         if not admit(rooms, who):
             return await error('busy')
+        if app.get('forgiving'):
+            rewind.forgive(room)
         rooms[code] = room
     r = rooms[code]
     key = data.get('key')
@@ -529,3 +579,5 @@ def leave(seat):
         r.presence()
         if r.game.field:
             r.save()
+        if r.rewind and not any(r.clients):
+            rewind.forgive(r)  # nobody plays: the copies only take memory

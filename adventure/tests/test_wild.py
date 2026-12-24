@@ -473,6 +473,7 @@ class FieldTest(unittest.TestCase):
             m.update(key='mankey', level=1, rank=0, temper_state={}, next=0, until=0, down=0)
             self.a.update(region=z, pos=[m['pos'][0]+70, m['pos'][1]], sneak=False, moving=True)
             m['home'] = m['pos'].copy()
+            f.notice_arrivals()  # long since here
             f.grace[0] = f.cooldown[0] = 0
             if not visible(m['pos'], self.a['pos'], z):
                 self.skipTest('spawn has no line of sight')

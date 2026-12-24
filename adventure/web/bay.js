@@ -9,6 +9,7 @@ import { drawEmote, EMOTES } from './emotes.js'
 import { orangeTag } from './town.js'
 import { beam } from './lighting.js'
 import { onTop } from './world/on_top.js'
+import { nearBy } from './world/watcher.js'
 
 const T = 24, px = v => v * T + 12
 const mix = (a, b, k) => a + (b - a) * k
@@ -558,7 +559,7 @@ const EXIT = {
 }
 const DOOR = [[38.5, 36.3], [37, 37.2], [35.7, 35.9], [33.6, 33.6], [32.6, 30.6], [30, 28.4], [27.6, 25], [27.6, 17]]
 const BOAT = [[56.6, 39.3], [56.5, 41], [54.4, 44.4], [54.2, 49]]
-const reach = (people, x, y, d) => people.reduce((a, p) => { const q = Math.hypot(p[0] - x, p[1] - y); return q < a[0] ? [q, p] : a }, [d, null])[1]
+const reach = nearBy
 const toward = (p, x, y) => heading(p[0] - x, p[1] - y)
 function grunt(art, c, objects, b, key, now, t, people) {
   const site = b.sites[key], look = GRUNTS[key], [x, y] = { [WEST]: [px(19), px(33)], [MAST]: [px(39.6), px(39)], [EAST]: [px(58.8), px(38)] }[key]
@@ -787,9 +788,11 @@ export function overlay(art, c, stageNow, view, at, me, t) {
   }
 }
 // Letterbox bars, drawn above the rain.
-export function bars(art, stageNow, view, me) {
+// together: both halves of a shared picture. As with the camera, the scene of only one trainer then
+// changes nothing.
+export function bars(art, stageNow, view, me, together) {
   const s = stageNow?.b.scene
-  if (!s || !s.seats.includes(me)) return
+  if (!s || !s.seats.includes(me) || together && s.seats.length < 2) return
   const { x, y, w, h } = view, age = stageNow.now - s.at, k = ease(Math.min(age / .5, (s.span - age) / .5)), bar = Math.round(h * .07 * k)
   if (bar > 0) { art.rect(x, y, w, bar, '#0b1418'); art.rect(x, y + h - bar, w, bar, '#0b1418') }
 }
@@ -821,7 +824,7 @@ const SHOTS = {
   sendoff: [[0, 0, 48.4, 39], [1.1, 1, 48.4, 39], [3.5, 1, 48.4, 39], [4.4, 0, 48.4, 39]],
 }
 // In a merged view both cameras must move together or the picture splits: if the other player is
-// not in this scene, neither moves.
+// not in this scene, neither moves. The third value: whether the story leads the camera now.
 const lean = [null, null]
 export function camera(trip, me, cx, cy, t, together) {
   const b = trip?.bay, s = b?.scene
@@ -832,11 +835,11 @@ export function camera(trip, me, cx, cy, t, together) {
     const dt = clamp(t - l.t, 0, .1); l.t = t; l.k = clamp(l.k + (want ? dt : -dt) * 1.2)
     cx = mix(cx, px(50), ease(l.k)); cy = mix(cy, px(37.2), ease(l.k))
   }
-  if (!s || !s.seats.includes(me) || together && s.seats.length < 2) return [cx, cy]
+  if (!s || !s.seats.includes(me) || together && s.seats.length < 2) return [cx, cy, l.k > .5]
   const age = clock(b, t) - s.at, keys = SHOTS[s.kind], n = keys.findIndex(k => k[0] > age)
-  if (age < 0 || n < 1) return [cx, cy]
+  if (age < 0 || n < 1) return [cx, cy, l.k > .5]
   const p = keys[n - 1], q = keys[n], k = ease((age - p[0]) / (q[0] - p[0])), far = mix(p[1], q[1], k)
-  return [mix(cx, px(mix(p[2], q[2], k)), far), mix(cy, px(mix(p[3], q[3], k)), far)]
+  return [mix(cx, px(mix(p[2], q[2], k)), far), mix(cy, px(mix(p[3], q[3], k)), far), far > .5 || l.k > .5]
 }
 
 // ---- Baking hut sprites ahead ----

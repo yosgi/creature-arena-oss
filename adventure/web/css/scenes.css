@@ -93,7 +93,8 @@ body[data-episode] #toast { top:56% }
   #episodeCard { --e0:.8; top:24dvh }
   .epPaper { flex-direction:column; gap:8px; padding:14px 18px }
   .epText { justify-items:center; text-align:center }
-  #mapTag { margin:0 12px 0 auto }
+  /* On a narrow phone the name and the title take two lines. */
+  html #mapTag { box-sizing:border-box; margin:0 12px 0 auto; max-width:calc((100*var(--vw) - 24px)/var(--ui)); flex-wrap:wrap; text-align:center; transform-origin:100% 0 }
 }
 /* A fixed split leaves each title half the width. */
 html[data-couch] body:not([data-half]) #episodeCard { --ep:calc(var(--e0)*min(var(--ui),1.1)) }
