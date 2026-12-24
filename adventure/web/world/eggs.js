@@ -8,7 +8,7 @@ import { drawEmote, EMOTES } from '../emotes.js'
 import { single, lampsAt } from '../map_detail.js'
 import { all } from '../maps/index.js'
 import { bubble, rowsOf } from './bond.js'
-import { clearest, keepFree, sees, settle, split, taken } from './labels.js'
+import { clearest, elsewhere, keepFree, sees, settle, taken } from './labels.js'
 import { placeScale, personScale } from './place_size.js'
 
 const INK = '#253342', PAPER = '#fffaf0'
@@ -250,7 +250,7 @@ export function draw(art, c, s, o) {
   for (const [id, who, text, code] of scene.says) {
     const at = spots[who]
     if (code) { if (at) emote(c, code, at, t); continue }
-    if (at && !sees(at[0], at[1]) && split()) continue // in the other half
+    if (at && !sees(at[0], at[1]) && elsewhere(at[0], at[1])) continue // the other half shows it
     if (!who || at && !sees(at[0], at[1])) { caption(c, text, scene, view, size, since('say' + id, t)); continue }
     if (!at) continue
     const other = talking.find(p => p !== at && Math.abs(p[0] - at[0]) < 150 && Math.abs(p[1] - at[1]) < 50)

@@ -4,7 +4,6 @@
 import { tr, language } from '../i18n.js'
 import { edgeArrow } from '../signs.js'
 import { oneScreen, playsHere } from './ear.js'
-
 import { LIGHT, due, nearer, sees, split, clearest, covers, held, hold, keepFree, taken } from './labels.js'
 
 const INK = '#253342', PAPER = '#fffaf0'
@@ -71,10 +70,13 @@ function again(key, x, y, w, h, view, avoid) {
   const free = p && left >= view.x && left + w <= view.x + view.w && top >= view.y && top + h <= view.y + view.h && !covers(left, top, w, h, avoid.filter(r => r[4] !== LIGHT))
   return free ? [left, top, p.more] : null
 }
+function boxOf(c, text, size) {
+  const { rows, w } = rowsOf(c, text, size, size * (WIDE.test(text) ? 11.5 : 16)), step = Math.round(size * 1.35)
+  return { rows, step, w: Math.ceil(w) + 14, h: rows.length * step + 8 }
+}
 // Returns the box it covers. It keeps its place while that stays free.
 export function bubble(c, x, y, text, side, view, size, since, tint, feet, avoid = taken()) {
-  const { rows, w: wide } = rowsOf(c, text, size, size * (WIDE.test(text) ? 11.5 : 16))
-  const step = Math.round(size * 1.35), w = Math.ceil(wide) + 14, h = rows.length * step + 8
+  const { rows, step, w, h } = boxOf(c, text, size)
   const key = 'say' + text, look = due(key), old = again(key, x, y, w, h, view, avoid), fresh = !old || look ? placeBubble(x, y, w, h, side, view, feet, avoid) : null
   const back = old && fresh && nearer(fresh, old, [x - w / 2, y - h - 6], w, h, avoid)
   const [left, top, below] = old && !back ? old : fresh, edge = below ? top : top + h, d = below ? -1 : 1
@@ -212,16 +214,30 @@ export function draw(art, c, s, o) {
     const n = wait > 0 ? String(Math.ceil(wait)) : gone < .8 ? tr('跑！') : ''
     if (n) pos.forEach((p, i) => p && shout(c, n, p[0], p[1] - 52 - (o.lift?.[i] || 0), wait > 0 ? Math.ceil(wait) - wait : gone))
   }
-  const size = big ? 12.5 : 9.5
-  const [p, q] = pos, near = p && q && Math.abs(p[0] - q[0]) < 190 && Math.abs(p[1] - q[1]) < 60
-  pos.forEach((at, i) => {
-    if (!at) return
-    const line = b.say?.[i], text = line ? line[0] : b.choosing?.[i] ? '…' : ''
-    if (!text || (split() ? i !== o.me : !sees(at[0], at[1]))) return
-    const other = pos[1 - i], side = !near ? 0 : at[0] < other[0] || at[0] === other[0] && i === 0 ? -1 : 1
-    const up = (o.names?.[i] ? 41 : 34) + (big ? 4 : 0) + (o.lift?.[i] || 0)
-    bubble(c, at[0], at[1] - up, text, side, view, language === 'zh' ? size : size - .5, line ? age('say' + line[1], t) : 1, line?.[2] === 'ask' ? '#fff0bd' : PAPER, at[1])
-  })
+  for (const i of [0, 1]) {
+    const q = lineOf(b, o, i), line = b.say?.[i]
+    if (q) bubble(c, q.x, q.y, q.text, q.side, view, q.size, line ? age('say' + line[1], t) : 1, line?.[2] === 'ask' ? '#fff0bd' : PAPER, q.feet)
+  }
+}
+// What trainer i is saying in this view and where the tail of the bubble is, or null.
+function lineOf(b, { me, pos, big, names, lift }, i) {
+  const at = pos[i], text = b.say?.[i] ? b.say[i][0] : b.choosing?.[i] ? '…' : ''
+  if (!at || !text || (split() ? i !== me : !sees(at[0], at[1]))) return null
+  const other = pos[1 - i], near = other && Math.abs(at[0] - other[0]) < 190 && Math.abs(at[1] - other[1]) < 60
+  const side = !near ? 0 : at[0] < other[0] || at[0] === other[0] && i === 0 ? -1 : 1
+  const up = (names?.[i] ? 41 : 34) + (big ? 4 : 0) + (lift?.[i] || 0)
+  return { x: at[0], y: at[1] - up, text, side, size: (big ? 12.5 : 9.5) - (language === 'zh' ? 0 : .5), feet: at[1] }
+}
+// Hints are placed before the bubbles. For trainer i, a function that tells how much their bubble
+// would cover with a hint in this box, or null while they say nothing.
+export function crowding(c, s, o, i) {
+  const b = bondOf(s), q = b && lineOf(b, o, i)
+  if (!q) return null
+  const { w, h } = boxOf(c, q.text, q.size)
+  return box => {
+    const all = [...taken(), box], [left, top] = placeBubble(q.x, q.y, w, h, q.side, o.view, q.feet, all)
+    return covers(left, top, w, h, all)
+  }
 }
 function shout(c, text, x, y, k) {
   c.save()

@@ -47,7 +47,7 @@ import { prop } from './world/props.js'
 import { coverOf } from './world/covers.js'
 import { side, chunkStep, bakery, askChunk, prefetch, wakeBakery } from './world/terrain_chunks.js'
 import { show, warm } from './world/region_picture.js'
-import { splitCamera, halfPlane, clipTo } from './world/camera.js'
+import { splitCamera, halfPlane, clipTo, halves } from './world/camera.js'
 import {
   frames, companions, smooth, escortLook, escortDrawn, trailCompanion
 } from './world/motion.js'
@@ -388,28 +388,25 @@ export function drawView(c,s,me,w,h,t,cam) {
   const controls=v=>[...(cam ? cam.controls?.(v)||[] : hooks.edgeRoom(v)?.avoid||[])]
   const inside=(u,v)=>[clamp(u-w/2,0,Math.max(0,width-w)),clamp(v-h/2,0,Math.max(0,height-h))]
   const both=!!(cut||clip||cam?.split) && !!pos[1-me], P=cam?.pts||couch?.pts||looks
-  // Far from each other the two halves show different places; `half` is then this one's part.
-  let half=null
-  if(both) {
-    const [a,b]=[splitCamera(P[me],P[1-me],w,h),splitCamera(P[1-me],P[me],w,h)], [u,v]=inside(a.cx,a.cy), [p,q]=inside(b.cx,b.cy)
-    if(Math.abs(u-p)>.01 || Math.abs(v-q)>.01) half=halfPlane(w,h,-a.ux,-a.uy)
-  }
+  // Each half of the screen has its own camera; together or apart: camera.js.
+  const parts=both?halves(P,w,h,inside):null
+  let other=parts?.[1-me].at
   if(!indoor) {
     const [px,py]=inside(cx,cy)
-    // Each half has its own camera, so both halves look at the same two places on the screen.
-    const seen=(both?[0,1]:[me]).map(i=>{
-      const k=both && splitCamera(P[i],P[1-i],w,h), [u,v]=k ? inside(k.cx,k.cy) : [px,py]
-      return [pos[i][0]-u,pos[i][1]-v]
-    })
+    // Both halves look at the same two places on the screen and move alike.
+    const seen=(both?[0,1]:[me]).map(i=>{ const [u,v]=both?parts[i].at:[px,py]; return [pos[i][0]-u,pos[i][1]-v] })
     const [mx,my]=shift(both?'both':me,t,w,h,seen,controls({x:0,y:0,w,h}))
     cx=px+w/2-mx; cy=py+h/2-my
+    if(both) other=[other[0]-mx,other[1]-my]
   }
-  const x=indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(cx-w/2,0,width-w))
-  const y=indoor && (height<=240 || height<=h)?snap((height-h)/2):snap(clamp(cy-h/2,0,height-h))
+  const corner=(u,v)=>[indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(u,0,width-w)),
+    indoor && (height<=240 || height<=h)?snap((height-h)/2):snap(clamp(v,0,height-h))]
+  const [x,y]=corner(cx-w/2,cy-h/2), half=parts?.[me].half
   view=R.view=views[me]={x,y,w,h}
   const hints=[null,null], behind=[]
   if(!cam)hostTaken=null
-  labels.begin(me,both&&!half?'both':me,view,t,controls(view),half)
+  if(half) { const [u,v]=corner(...other); other={view:{x:u,y:v,w,h},half:parts[1-me].half} }
+  labels.begin(me,both?'both':me,view,t,controls(view),half,half?other:null)
   const pixels=side*tile
   if(cut){
     c.clearRect(0,0,w,h)
@@ -776,6 +773,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   objects.push([-2,()=>drawFocus(c,s,me,pos,t,R,co,target,true)])
   const big=document.documentElement.classList.contains('big-text')
   for(const q of s.scene.people||[])labels.keepFree(labels.resident(q[3]*24+12,q[4]*24+12))
+  const talk={me,pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big,names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),lift:s.players.map((p,i)=>mounts.lift(p,i))}
+  hints.forEach((q,i)=>{ if(q)q.crowds=bond.crowding(c,s,talk,i) })
   const said=labels.placeHints(c,hints,big?12:9)
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
   mounts.drawDrops(c,region,t)
@@ -804,13 +803,10 @@ export function drawView(c,s,me,w,h,t,cam) {
     // A player's mark floats above their name (1P / 2P).
     player:i=>s.players[i]?.region===region && pos[i] ? [pos[i][0],pos[i][1]-42] : null})
   words?.()
-  bond.draw(art,c,s,{me,pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big:document.documentElement.classList.contains('big-text'),
-    names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),
-    lift:s.players.map((p,i)=>mounts.lift(p,i)),room:cam||!bond.bondOf(s)?.race?null:hooks.edgeRoom(view)})
-  if(egg.eggsOf(s))egg.draw(art,c,s,{me,ids,view,t,big:document.documentElement.classList.contains('big-text'),leads:s.players.map(p=>ids[p.lead]),
-    pos:pos.map((q,i)=>s.players[i].region===region?q:null),
+  bond.draw(art,c,s,{...talk,room:cam||!bond.bondOf(s)?.race?null:hooks.edgeRoom(view)})
+  if(egg.eggsOf(s))egg.draw(art,c,s,{...talk,ids,leads:s.players.map(p=>ids[p.lead]),
     followers:pos.map((_,i)=>fresh[i]&&s.players[i].region===region&&!mounts.hidesFollower(i,s.players[i])?companions.get('f'+i)?.pos:null),
-    heads:s.players.map((p,i)=>(co?.tags?.[i]||i!==me&&!s.solo?41:34)+mounts.lift(p,i))})
+    heads:talk.names.map((named,i)=>(named?41:34)+talk.lift[i])})
   // For a few seconds after entering, the shop's helper greets.
   if(keeper && !s.scene.conversation && t-(together ? Math.max(...[0,1].map(i=>arrivals.get(i) ?? 0)) : arrivals.get(me) ?? arrivalAt)<4)gyms.bubble(c,keeper[3]*24+12,keeper[4]*24-22,keeper[5],view)
   // Action targets come after the night tint, to be just as clear at night.

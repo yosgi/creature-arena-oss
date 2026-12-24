@@ -17,10 +17,10 @@ export function covers(x, y, w, h, rects) {
   return sum
 }
 // The first of these corners where a box covers nothing, or the one where it covers least.
-export function clearest(w, h, corners, rects) {
+export function clearest(w, h, corners, rects, spoils = null) {
   let best = corners[0], least = Infinity
   for (const at of corners) {
-    const sum = covers(at[0], at[1], w, h, rects)
+    const sum = covers(at[0], at[1], w, h, rects) + (spoils?.(at) || 0)
     if (sum < least) { best = at; least = sum }
     if (!sum) break
   }
@@ -28,14 +28,16 @@ export function clearest(w, h, corners, rects) {
 }
 
 // ---- The places taken in this view ----
-let cur = { group: 0, t: 0, view: { x: 0, y: 0, w: 1e6, h: 1e6 }, rects: [], half: null }
+let cur = { group: 0, t: 0, view: { x: 0, y: 0, w: 1e6, h: 1e6 }, rects: [], half: null, other: null }
 const byView = new Map(), last = new Map()
 // seat: whose camera; group: 'both' when the two halves of a picture show the very same view, so
 // that they agree about every place, else the seat: a place in one camera says nothing about the
 // other. half: the part of the view that is on the screen, a polygon from its upper left corner.
-export function begin(seat, group, view, t, rects, half = null) {
+// other: { view, half } of the other seat, when each has a half of the screen.
+export function begin(seat, group, view, t, rects, half = null, other = null) {
   if (group === 'both' && cur.group === 'both' && cur.t === t && (cur.view.x !== view.x || cur.view.y !== view.y)) group = seat
-  cur = { group, t, view, rects, half }
+  if (half) group = seat
+  cur = { group, t, view, rects, half, other }
   if (half) rects.push(...beyond(half, view))
   byView.set(seat, rects)
   if (last.size > 80) last.clear()
@@ -61,8 +63,11 @@ function beyond(half, { x, y, w, h }) {
 }
 // Whether somebody with their feet at (x, y) is on this part of the screen: nothing is written for
 // anybody else.
-export function sees(x, y) {
-  const { view: v, half } = cur, a = x - v.x, b = y - 16 - v.y
+export const sees = (x, y) => shows(cur, x, y)
+// Whether the other half of the screen shows them.
+export const elsewhere = (x, y) => !!cur.other && shows(cur.other, x, y)
+function shows({ view: v, half }, x, y) {
+  const a = x - v.x, b = y - 16 - v.y
   if (a < -12 || a > v.w + 12 || b < -12 || b > v.h + 24) return false
   const r = half && row(half, clamp(b, 1, v.h - 1))
   return !half || !!r && a >= r[0] - 2 && a <= r[1] + 2
@@ -92,7 +97,8 @@ const inside = (x, y, w, h) => x >= cur.view.x && y >= cur.view.y && x + w <= cu
 
 // The nearest free place for a box that belongs to the point (x, y). Beyond `corners`, in order of
 // preference, it may go up in steps.
-export function settle(key, x, y, w, h, corners) {
+// spoils(place): what else a place there would cover, 0 for nothing.
+export function settle(key, x, y, w, h, corners, spoils = null) {
   const { view, rects } = cur, h0 = held(key), old = h0 && [x + h0.dx, y + h0.dy], look = due(key)
   const place = at => {
     hold(key, at[0] - x, at[1] - y, undefined, look)
@@ -100,10 +106,10 @@ export function settle(key, x, y, w, h, corners) {
     return at
   }
   // Whoever walks by does not push a text away; it only counts when a place is chosen.
-  const stays = old && inside(...old, w, h) && !covers(...old, w, h, rects.filter(r => r[4] !== LIGHT))
+  const stays = old && inside(...old, w, h) && !covers(...old, w, h, rects.filter(r => r[4] !== LIGHT)) && !spoils?.(old)
   if (stays && !look) return place(old)
   const fit = ([u, v]) => [clamp(u, view.x + EDGE, Math.max(view.x + EDGE, view.x + view.w - w - EDGE)), clamp(v, view.y + EDGE, Math.max(view.y + EDGE, view.y + view.h - h - EDGE))]
-  const at = clearest(w, h, corners.map(fit), rects)
+  const at = clearest(w, h, corners.map(fit), rects, spoils)
   return place(stays && !nearer(at, old, corners[0], w, h, rects) ? old : at)
 }
 
@@ -123,7 +129,9 @@ export const resident = (x, y) => [x - 9, y - 40, x + 9, y + 2, LIGHT] // with t
 
 // ---- Key hints ----
 // rows: { text ("F 起身\n小桌"), x, y (feet), up, tag (whether a name is above the head), color } by
-// seat, or null. Two who can do the same thing next to each other get one hint with both keys.
+// seat, or null. crowds(box): how much of the trainer's own bubble would have no place left with a
+// hint there, or null (bond.js). Two who can do the same thing next to each other get one hint with
+// both keys.
 export function sameHint(a, b) {
   if (!a || !b) return false
   const rest = r => r.text.slice(r.text.indexOf(' '))
@@ -132,12 +140,12 @@ export function sameHint(a, b) {
 export function placeHints(c, rows, size) {
   const both = sameHint(rows[0], rows[1]), out = []
   const list = both ? [{ ...rows[0], x: (rows[0].x + rows[1].x) / 2, y: Math.min(rows[0].y, rows[1].y), up: Math.max(rows[0].up, rows[1].up), low: Math.max(rows[0].y, rows[1].y),
-    second: { key: rows[1].text.slice(0, rows[1].text.indexOf(' ')), color: rows[1].color } }] : rows.filter(Boolean)
+    crowds: rows.some(r => r.crowds) ? box => rows.reduce((n, r) => n + (r.crowds?.(box) || 0), 0) : null, second: { key: rows[1].text.slice(0, rows[1].text.indexOf(' ')), color: rows[1].color } }] : rows.filter(Boolean)
   for (const r of list) {
     const w = actions.overheadWidth(c, r.text, size, r.second?.key), left = r.x - w / 2, top = r.y - (r.tag ? 59 : 47) - r.up, low = (r.low ?? r.y) + 8
     const corners = [[left, top], ...[1, 2, 3].map(n => [left, top - n * (HIGH + 3)]), [left, low], ...[1, -1].flatMap(d => [0, 14].map(n => [d > 0 ? r.x + 16 : r.x - 16 - w, top + n])),
       ...[1, 2].map(n => [left, low + n * (HIGH + 3)]), [r.x + 16, r.y - 22], [r.x - 16 - w, r.y - 22]]
-    const [u, v] = settle('hint' + (both ? 'both' : rows.indexOf(r)), r.x, r.y, w, HIGH, corners)
+    const [u, v] = settle('hint' + (both ? 'both' : rows.indexOf(r)), r.x, r.y, w, HIGH, corners, r.crowds && (at => r.crowds([at[0], at[1], at[0] + w, at[1] + HIGH])))
     out.push({ ...r, x: u + w / 2, y: v + 9 })
   }
   return out
