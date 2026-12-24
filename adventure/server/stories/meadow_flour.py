@@ -35,6 +35,19 @@ class MeadowFlour:
     def cart_time(self):
         return sum(dist(a, b)*24 for a, b in zip(CART_WAY, CART_WAY[1:]))/CART_SPEED
 
+    def cart_point(self):
+        """Where the rolling cart is now, or None."""
+        if self.mead_cart is None or self.now < self.mead_cart:
+            return None
+        way = [center(*q) for q in CART_WAY]
+        left = (self.now-self.mead_cart)*CART_SPEED
+        for a, b in zip(way, way[1:]):
+            far = dist(a, b)
+            if left <= far:
+                return [a[0]+(b[0]-a[0])*left/far, a[1]+(b[1]-a[1])*left/far]
+            left -= far
+        return way[-1]
+
     def cart_waits(self):
         """The lane is free, and the cart still stands beside it."""
         return (self.tide_story['active'] and DUE in self.flags and FLOUR not in self.flags

@@ -11,8 +11,9 @@ from math import atan2, cos, dist, sin
 
 from i18n import say
 from stories import eggs
+from stories.egg_hints import WATCH
 from stories.eggs import Cast, Egg, Picture, Take
-from stories.meadow_data import MEADOW, NAPS
+from stories.meadow_data import MEADOW, MIDDLE, NAPS
 from world.regions import center, route
 
 SONG = 3.2  # seconds of singing before the first one falls asleep
@@ -107,13 +108,32 @@ class MeadowLullaby:
     def lullaby_on(self):
         return bool(self.egg_scene and self.egg_scene['egg'].id == 'lullaby')
 
+    def mead_egg(self):
+        """Whether an easter egg goes on here. One on another map changes nothing on the meadow."""
+        return bool(self.egg_scene and self.egg_scene['egg'].z == MEADOW)
+
     # ---- Who listens ----
     def mead_hushed(self, i):
-        """Whether this trainer sings, listens or sleeps while the song goes on after the egg or is
-        sung again. The egg speaks for itself (Egg.hush); a friend elsewhere on the meadow goes on."""
+        """Whether this trainer sleeps, or stands near those a scene of the meadow is about, wherever
+        they are by now: the singer beside the napping Snorlax, Snorlax being woken and leaving the
+        lane, the cart. The egg speaks for itself (Egg.hush); a friend elsewhere goes on."""
         p = self.players[i]
-        return bool(p['region'] == MEADOW and (
-            self.mead_later and dist(p['pos'], center(*NAPS[self.road_way()])) < 9*24 or self.dozing(i)))
+        if p['region'] != MEADOW:
+            return False
+
+        def near(at):
+            return at is not None and dist(p['pos'], at) < WATCH
+        if self.dozing(i) or self.mead_later and near(center(*NAPS[self.road_way()])):
+            return SINGING
+        return near(self.mead_waking()) or near(self.cart_point())
+
+    def mead_waking(self):
+        """Where Snorlax is while it is woken and leaves the lane, or None. The result of a battle, still
+        open, is no scene yet."""
+        if not self.road_move or self.road_move['phase'] == 'wait':
+            return None
+        at = self.mead_walk and self.mead_walk_point()
+        return at[0] if at else center(*MIDDLE)
 
     def clear_stage(self):
         """Wild partners walk away from the singer and the sleepers, as far as their home allows."""
@@ -207,7 +227,7 @@ class MeadowLullaby:
     # ---- Singing again beside the napping Snorlax ----
     def can_sing(self, i):
         return (self.road_napping() and SINGERS.get(self.players[i]['lead'])
-                and not self.egg_scene and self.mead_again_at < self.now)
+                and not self.mead_egg() and self.mead_again_at < self.now)
 
     def sing(self, i):
         if not self.can_sing(i):

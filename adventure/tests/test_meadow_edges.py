@@ -3,6 +3,7 @@ reading, a scene that ends at night, a restart in the middle, and words that mus
 import re
 import unittest
 from math import dist
+from unittest import mock
 
 from activities.map_play import SPOTS
 from reading import read_all
@@ -845,6 +846,7 @@ class WhileSomebodySings(unittest.TestCase):
                     self.assertEqual(balls, dict(f.life.bags[i]))
                 f.tick(.1)
             self.assertEqual('lullaby', f.flags.get('road_method'))
+            self.assertTrue(run(f, 60, f.road_ready))
             self.assertFalse(f.hushed(0))
 
     def test_a_friend_far_away_still_fights(self):
@@ -868,6 +870,48 @@ class WhileSomebodySings(unittest.TestCase):
             self.assertEqual([None, None], f.fights)
             self.assertTrue(run(f, 60, f.road_ready))
             self.assertEqual('lullaby', f.flags.get('road_method'))
+
+    def test_waking_snorlax_is_a_scene_for_those_near_it(self):
+        f = game()
+        run(f, 9)
+        f.players[0].update(pos=center(50, 24))
+        f.players[1].update(pos=center(12, 30))
+        f.flags.update(road='1', road_method='bread')
+        f.start_road_move('bread', [0])
+        self.assertIn(MEADOW, f.road_playing())
+        self.assertEqual([True, False], [bool(f.hushed(i)) for i in (0, 1)])
+        f.act(1, 'challenge', self.beside(f, 1)['id'])
+        self.assertTrue(f.fights[1])  # far away one goes on
+        # It counts from where Snorlax is now, not from where it lay.
+        f.road_move['phase'] = 'leave'
+        f.mead_walk = dict(at=f.now, path=[center(14, 30), center(16, 30)], long=48)
+        f.fights[1] = None
+        self.assertEqual([False, True], [bool(f.mead_hushed(i)) for i in (0, 1)])
+        # The result of the battle is still being read.
+        f.mead_walk, f.road_move['phase'] = None, 'wait'
+        self.assertFalse(f.mead_hushed(0))
+
+    def test_the_cart_is_a_scene_where_it_rolls(self):
+        f = game()
+        f.players[0].update(pos=center(50, 24))
+        f.players[1].update(pos=center(38, 24))
+        self.assertIsNone(f.cart_point())
+        f.mead_cart = f.now
+        self.assertEqual([True, False], [bool(f.mead_hushed(i)) for i in (0, 1)])
+        f.mead_cart = f.now-f.cart_time()+.1
+        self.assertLess(dist(f.cart_point(), center(59, 24)), 24)
+        f.players[0].update(pos=center(48, 24))
+        self.assertFalse(f.mead_hushed(0))
+
+    def test_an_egg_on_another_map_changes_nothing_here(self):
+        f = game()
+        f.start_road_move('bread', [0], 'show')
+        f.players[0].update(pos=center(50, 24))
+        for zone, here in ((TIDE, False), (MEADOW, True)):
+            f.egg_scene = dict(egg=mock.Mock(z=zone, id='other', hush=''), home=None, seat=1, cast={})
+            self.assertEqual(here, f.mead_egg())
+            self.assertEqual(not here, bool(f.road_playing()))
+            self.assertEqual(not here, f.road_holds(0))
 
     def test_wild_partners_leave_the_stage(self):
         f = self.sing()

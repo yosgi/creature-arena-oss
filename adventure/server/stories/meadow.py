@@ -18,7 +18,7 @@ from stories.meadow_flour import DUE, FLOUR, MeadowFlour, READING, TOLD, beside_
 from stories.meadow_folk import CARDS as FOLK_CARDS
 from stories.meadow_folk import FOLK, MeadowFolk
 from stories.meadow_folk import register as register_folk
-from stories.meadow_lullaby import EGGS, SING, SINGING, MeadowLullaby
+from stories.meadow_lullaby import EGGS, SING, MeadowLullaby
 from stories.meadow_play import MeadowPlay
 from stories.meadow_words import CART_SPOT, FED, MeadowWords
 from world.regions import REGION_IDS, cell, center, route
@@ -163,7 +163,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
     def road_holds(self, i):
         move = self.road_move
         return bool(self.mead_shove[i] or self.mead_slide[i] or self.mead_hop[i] or self.mead_go[i]
-                    or move and move['phase'] == 'show' and not self.egg_scene
+                    or move and move['phase'] == 'show' and not self.mead_egg()
                     and self.road_watching(i))
 
     def road_busy(self, i):
@@ -360,7 +360,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         """While someone pushes, the friend only sees "push together", and during the song nobody is
         offered a battle. This is about buttons on the screen: whoever is reading beside Snorlax can
         still answer."""
-        if any(map(self.pushing, (0, 1))) or any(self.mead_slide) or self.egg_scene and self.road_asleep():
+        if any(map(self.pushing, (0, 1))) or any(self.mead_slide) or self.mead_egg() and self.road_asleep():
             for s in spots:
                 if s['id'] == 'road':
                     s['roadMoving'] = True
@@ -484,7 +484,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
 
     def road_playing(self):
         # The lullaby is a scene of its own until its singer has gone back (egg_scene.py).
-        return bool(not self.egg_scene and self.mead_here()
+        return bool(not self.mead_egg() and self.mead_here()
                     and (self.road_move or self.mead_cart is not None or self.mead_later)) and (MEADOW,)
 
     def road_view(self, i, z):
@@ -565,7 +565,7 @@ EPISODE = Episode(
     seated=lambda f, i: f.dozing(i),
     busy=lambda f, i: f.road_busy(i),
     playing=lambda f: f.road_playing(),
-    hush=lambda f, i: f.mead_hushed(i) and SINGING,
+    hush=lambda f, i: f.mead_hushed(i),
     posts=lambda f, person: f.road_post(person),
     visit=lambda f, i, key, s: f.road_visit(i, key, s),
     touch=lambda f, i, key: f.road_touch(key),
