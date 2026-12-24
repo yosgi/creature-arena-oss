@@ -186,6 +186,20 @@ class Company(unittest.TestCase):
                 self.assertGreater(clean, 3)
                 self.assertLess(under, 4)
 
+    def test_a_thing_between_two_who_have_just_parted(self):
+        got = node(self.MORE+"""
+          const bad=[]; let step=0
+          for(const [dx,dy] of [[0,1],[.25,.97],[-.25,.97]]) { let old=null; t+=5
+            for(let far=120;far<=230;far+=.5) { const q=[700+dx*far,600+dy*far], box=[707,616,763,688], things=[[{box}],[]]
+              const o=look([700,600],q,{things},old?1:60), room=q[1]-44-688
+              if(old) step=Math.max(step,...o.at.map((a,i)=>Math.hypot(a[0]-old.at[i][0],a[1]-old.at[i][1])))
+              // From where the two pictures are apart by more than a hair, and the thing is above the other one.
+              if(o.shown>.1&&room>8&&seen(o,0,box)>=1) bad.push([dx,far,seen(o,0,box)|0,room|0])
+              old=o } }
+          out([bad.slice(0,9),bad.length,step])""")
+        self.assertEqual([], got[0], got[1])
+        self.assertLess(got[2], 4)
+
     def test_at_the_edges_of_a_map(self):
         got = node(self.MORE+"""
           let worst=0, clean=99, bad=[]

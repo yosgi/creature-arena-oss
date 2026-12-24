@@ -22,6 +22,7 @@ export const bodyAt = ([x, y], { up = 0, wide = 0 } = {}) => [x - BODY.left - wi
 export const overlap = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
 
 const moved = (b, [dx, dy]) => [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy]
+const JUST = 8 // px between the two cameras once they are two
 const EDGE = 2 // px between a group and the edge of the screen
 // The way into the frame; what is larger keeps its upper left part.
 const into = (b, f) => [0, 1].map(n => b[n] < f[n] || b[n + 2] - b[n] > f[n + 2] - f[n] ? f[n] - b[n] : Math.min(0, f[n + 2] - b[n + 2]))
@@ -94,6 +95,8 @@ function turnTo(from, left, e) {
 // Returns { at, u: [ux, uy], off, half, shown }; half is null while both see the same.
 export function arrange({ t, w, h, parts, people, corner, controls = [], boxes = [], windows = [], speakers = [], right = null, can = true, bodies = true, things = [[], []] }) {
   const at = parts.map(p => p.at), k = parted(parts), seats = [0, 1]
+  // Two pictures already, however close to each other: from here on the company needs its room.
+  const two = clamp(Math.hypot(at[0][0] - at[1][0], at[0][1] - at[1][1]) / JUST, 0, 1)
   const seen = i => [people[i].at[0] - at[i][0], people[i].at[1] - at[i][1]]
   const onScreen = (q, i) => q && [q[0] - at[i][0], q[1] - at[i][1]]
   const inView = q => q && q[0] > 0 && q[0] < w && q[1] > 0 && q[1] < h + 44 ? q : null
@@ -117,10 +120,10 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   const group = (i, main) => union([bodyAt(people[i].at, people[i]), ...things[i].map(q => (main ? mainPart(q, people[i].at) : q.box))])
   const groups = level => seats.map(i => group(i, level[i]))
   const floor = b => Math.min(h, ...boxes.filter(q => q[2] > b[0] && q[0] < b[2] && q[1] > h * .25).map(q => q[1]))
-  const plan = company && k ? makeRoom({ at: goal, groups, ux, uy, w, h, floor, corner, low: boxes.length ? h : 0 }) : null
-  const crowded = plan && open && k > .5 && !(plan.fits && !plan.level[0] && !plan.level[1])
+  const plan = company && two ? makeRoom({ at: goal, groups, ux, uy, w, h, floor, corner, low: boxes.length ? h : 0 }) : null
+  const crowded = plan && open && two === 1 && !(plan.fits && !plan.level[0] && !plan.level[1])
   const e = turned(t, open, hit || crowded)
-  const push = seats.map(i => glide('push' + i, t, plan ? plan.at[i].map((v, n) => (v - goal[i][n]) * k) : [0, 0]))
+  const push = seats.map(i => glide('push' + i, t, plan ? plan.at[i].map((v, n) => (v - goal[i][n]) * two) : [0, 0]))
   if (push.some(p => p[0] || p[1])) out = seats.map(i => corner(out[i][0] + push[i][0], out[i][1] + push[i][1], h))
   let stand = plan ? plan.at : goal, level = plan?.level || [0, 0], turn = [ux, uy]
   if (e || crowded) {
@@ -156,7 +159,7 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   const same = Math.hypot(out[0][0] - out[1][0], out[0][1] - out[1][1]) < .01
   // The line leaves the company alone too; it glides there when a talk begins, always between the trainers.
   const boxAt = (ats, main) => seats.map(i => moved(group(i, main[i]), [-ats[i][0], -ats[i][1]])), plain = (ats, u) => lineOffset(seats.map(i => body(ats, i)), ...u, w, h)
-  const aside = company && k ? lineOffset(boxAt(stand, level), ...turn, w, h).off - plain(stand, turn).off : 0
+  const aside = company && two ? lineOffset(boxAt(stand, level), ...turn, w, h).off - plain(stand, turn).off : 0
   const [bend] = glide('line', t, [aside, 0])
   let off = 0
   if (!same && bodies) {
