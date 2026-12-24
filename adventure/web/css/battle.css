@@ -102,7 +102,6 @@ body[data-battle=stack] #sharedControls > .shared-roster { grid-area:3/1/4/3; gr
 body[data-battle=stack] #sharedControls .shared-mon { grid-template-columns:36px minmax(0,1fr); column-gap:8px; align-items:center }
 body[data-battle=stack] #sharedControls .shared-mon .shared-avatar { grid-row:1/4 }
 body[data-battle=stack] #sharedControls:has(> .shared-hand-hint) > .shared-roster { grid-column:1/2 }
-html[data-touch]:not([data-couch],[data-gamepad]) #sharedControls .shared-key { display:none }
 #encounterBar {
   position:absolute; left:50%; top:env(safe-area-inset-top); transform:translateX(-50%);
   width:min(100%,480px); height:62px; padding:6px 12px;

@@ -188,7 +188,7 @@ body[data-half] #townBar { bottom:max(98px,env(safe-area-inset-bottom)); max-wid
 #townBar.show { display:flex }
 #townBar canvas { width:26px; height:26px; flex:none }
 #townBar footer button { min-height:34px; padding:2px 11px; font-size:13px }
-@media (pointer:coarse) { #townPlay kbd, #townBar kbd { display:none } #townBar, #townPlay[data-shape=small] { bottom:max(128px,env(safe-area-inset-bottom)) } }
+@media (pointer:coarse) { #townBar, #townPlay[data-shape=small] { bottom:max(128px,env(safe-area-inset-bottom)) } }
 body[data-half=left] :is(#townPlay,#townBar) { left:25% }
 body[data-half=right] :is(#townPlay,#townBar) { left:75% }
 body[data-half] #townPlay { width:min(45*var(--vw),560px,calc((100*var(--vh) - 170px)*1.74)) }

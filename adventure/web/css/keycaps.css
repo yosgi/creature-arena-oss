@@ -1,0 +1,5 @@
+/* Fingers press no keys: whoever plays by touch sees no key cap anywhere, by the rule of fingers() in
+   pad.js. Caps are <kbd>, .shared-key or an attribute shown by ::before and ::after. */
+html[data-touch]:not([data-couch],[data-gamepad]) :is(kbd, .pickKeys, .shared-key) { display:none !important }
+html[data-touch]:not([data-couch],[data-gamepad]) [data-shoulder]::before,
+html[data-touch]:not([data-couch],[data-gamepad]) [data-pad]::after { content:none !important }
