@@ -23,6 +23,7 @@ export function show(R) {
   // Rooms with a plan of their own (rooms/rooms.js) bring their light with them.
   const own=indoor && rooms.prepare(index.regionIds?.[z],map)
   R.room=own ? index.regionIds[z] : null
+  gyms.enter(index.regionIds?.[z],R)
   R.roomImage=own || gyms.interior(art,index.regionIds?.[z],map,R) || (indoor?homeRoom(art,index.regionIds?.[z],map)||townRoom(art,index.regionIds?.[z],map)||interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null)
   // The tree and rock sprites (4 of each) are baked one by one when idle, so that none pops in
   // after the fade.
@@ -54,11 +55,11 @@ export function roomAhead(map,[x,y],minutes,env) {
   if(data) return rooms.ahead(id,data,{minutes:minutes??720,wet:env.wet||0,snow:!!env.snow})
   if(performance.now()-asked<1000) return  // offline, ask again a little later
   asked=performance.now()
-  loadArea(door.to).then(got=>{ if(got.room) plans.set(id,{room:got.room}) }).catch(()=>{})
+  loadArea(door.to).then(got=>{ const plan=rooms.planOf(id,got); if(plan) plans.set(id,plan) }).catch(()=>{})
 }
 // A room entered before it was painted ahead (a load, a friend's door): it is painted in slices while
 // the screen is still dark, instead of in one long frame.
-export const waits=R=>!R.shown && R.indoor && !!R.map.room && rooms.ours(index.regionIds?.[R.z]) && !rooms.painted(index.regionIds[R.z],R.map)
+export const waits=R=>!R.shown && R.indoor && !!rooms.planOf(index.regionIds?.[R.z],R.map) && !rooms.painted(index.regionIds[R.z],R.map)
 export function paintSoon(R,s) {
   R.late=true
   rooms.ahead(index.regionIds[R.z],R.map,{minutes:s.scene.minutes??720,wet:RAIN[s.scene.trip?.sky]||0},24)

@@ -96,7 +96,8 @@ export function sunlight(plan, windows, S) {
         ground.set(x, y, c, 118 * power * step)
       }
     }
-    // The shaft: from the glass down to the patch.
+    // The shaft: from the glass down to the patch. The light of a hatch far above has none.
+    if (w.shaft === false) continue
     for (let y = w.y + 2; y < first + long * .8; y++) {
       const k = (y - w.y) / (first + long * .8 - w.y), x0 = w.x + slant * 1.1 * k, wide = w.w * (1 + k * .16)
       for (let i = 0; i < wide; i++) { const x = Math.round(x0 + i); if (x >= 0 && x < W && y < H && (floor[y * W + x] || top[y * W + x]) && k * .8 + bayer(x & 3, y & 3) * .5 < 1) air.set(x, y, c, 30 * power * (1 - k * .55)) }

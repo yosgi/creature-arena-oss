@@ -12,9 +12,14 @@
 //   cap     colour of the cut walls, seen from above
 //   inside  (x, y) => true for floor: a shape of its own (a round tower) instead of the cells
 //   sill    colour of the doorstep
+//   gym     the rows are the plan of a gym (server/world/gym_plans.py): every cell inside is floor, and
+//           the material of the floor paints water, grass and boards by the letters
+//   head    pixels of wall above the plan, for a high room. All coordinates of the spec stay those of
+//           the map, so what hangs up there has a negative y
 import { Pix, K, clamp, hash3, bayer } from '../maps/pix.js'
 
 export const T = 24, HIGH = 62, REACH = 9, CAP = 7
+const FIRST = 3  // rows of wall above the floor in the plan of a gym
 const INK = [34, 26, 42]
 const mod = (a, n) => ((a % n) + n) % n
 export const steps = K
@@ -46,25 +51,26 @@ export const FLOORS = {
 // Where floor and walls are. floor[y * W + x] is 1 on the floor; top[y * W + x] is the height above
 // the floor on a wall face, 0 elsewhere; foot[...] the row where that wall stands.
 export function outline(rows, spec = {}) {
-  const W = rows[0].length * T, H = rows.length * T, last = rows.length - 2, door = rows[last].indexOf('.'), high = spec.wall?.high || HIGH, highAt = typeof high === 'function' ? high : () => high
+  const head = spec.head || 0, inner = spec.gym ? (i, j) => j >= FIRST && j < rows.length - 2 && i > 0 && i < rows[0].length - 1 : (i, j) => rows[j][i] === '.'
+  const W = rows[0].length * T, H = rows.length * T + head, last = rows.length - 2, door = rows[last].indexOf('.'), high = spec.wall?.high || HIGH, highAt = typeof high === 'function' ? high : () => high
   const floor = new Uint8Array(W * H), top = new Uint8Array(W * H), foot = new Int16Array(W * H)
-  if (spec.inside) { for (let y = 0; y < last * T + 3; y++) for (let x = 0; x < W; x++) if (spec.inside(x + .5, y + .5)) floor[y * W + x] = 1 }
-  else for (let j = 0; j < last; j++) for (let i = 0; i < rows[0].length; i++) if (rows[j][i] === '.')
-    for (let y = j * T; y < (j + 1) * T + (rows[j + 1][i] === '.' ? 0 : 3); y++) for (let x = i * T - REACH; x < (i + 1) * T + REACH; x++) floor[y * W + x] = 1
+  if (spec.inside) { for (let y = 0; y < last * T + 3; y++) for (let x = 0; x < W; x++) if (spec.inside(x + .5, y + .5)) floor[(y + head) * W + x] = 1 }
+  else for (let j = 0; j < last; j++) for (let i = 0; i < rows[0].length; i++) if (inner(i, j))
+    for (let y = j * T; y < (j + 1) * T + (inner(i, j + 1) ? 0 : 3); y++) for (let x = i * T - REACH; x < (i + 1) * T + REACH; x++) floor[(y + head) * W + x] = 1
   for (let x = 0; x < W; x++) for (let y = 1; y < H; y++) if (floor[y * W + x] && !floor[(y - 1) * W + x])
     for (let v = 1; v <= highAt(x) && y - v >= 0; v++) {
       // A wall between two rooms ends below the floor behind it.
       if (floor[(y - v) * W + x] || y - v - CAP >= 0 && floor[(y - v - CAP) * W + x]) break
       top[(y - v) * W + x] = v; foot[(y - v) * W + x] = y
     }
-  return { W, H, floor, top, foot, door, out: last, highAt }
+  return { W, H, head, floor, top, foot, door, out: last, highAt }
 }
 
 // A generator, so that a room can be painted over many frames; paintShell does it all at once.
 export function* shellSteps(rows, spec) {
   const plan = outline(rows, spec)
   yield
-  const { W, H, floor, top, foot, door, out, highAt } = plan, pause = n => n % 16 === 15
+  const { W, H, head, floor, top, foot, door, out, highAt } = plan, pause = n => n % 16 === 15
   const p = new Pix(W, H, 0, 0), at = (x, y) => x >= 0 && y >= 0 && x < W && y < H ? y * W + x : -1
   const solid = (x, y) => { const n = at(x, y); return n >= 0 && (floor[n] || top[n]) }
   // The cut walls, seen from above: a band around everything, with a dark line on both sides.
@@ -81,10 +87,10 @@ export function* shellSteps(rows, spec) {
     p.set(x, y, d >= CAP || d === 1 ? INK : cap[clamp((d === CAP - 1 ? 4 : d === 2 ? 2 : 3) - (hash3(x >> 3, y >> 1, 3) < .14 ? 1 : 0) + (hash3(x >> 4, y >> 4, 9) < .16 ? 1 : 0), 0, 5)])
   }
   // Floor, darker along the walls.
-  const F = spec.floor || { mat: 'boards', hex: '#b98355' }, lay = FLOORS[F.mat], base = K(F.hex)
+  const F = spec.floor || { mat: 'boards', hex: '#b98355' }, lay = typeof F.mat === 'function' ? F.mat : FLOORS[F.mat], base = K(F.hex)
   for (let y = 0; y < H; y++) { if (pause(y)) yield; for (let x = 0; x < W; x++) if (floor[y * W + x]) {
-    const other = spec.floors?.find(([a, b, c, d]) => x >= a && y >= b && x < c && y < d), sill = other && (x === other[0] || x === other[2] - 1 || y === other[1] || y === other[3] - 1)
-    let v = other ? FLOORS[other[4].mat](x, y, other[4]) : lay(x, y, F), R = other ? K(other[4].hex) : base
+    const other = spec.floors?.find(([a, b, c, d]) => x >= a && y - head >= b && x < c && y - head < d), sill = other && (x === other[0] || x === other[2] - 1 || y - head === other[1] || y - head === other[3] - 1)
+    let v = other ? FLOORS[other[4].mat](x, y - head, other[4]) : lay(x, y - head, F, rows), R = other ? K(other[4].hex) : base
     if (sill) { v = 1 }
     if (Array.isArray(v)) { R = K(v[1]); v = v[0] }
     let up = 0, left = 0
@@ -92,7 +98,7 @@ export function* shellSteps(rows, spec) {
     while (left < 6 && x - left > 0 && floor[y * W + x - left - 1]) left++
     const dim = Math.max((9 - up) / 6, (6 - left) / 7), grain = bayer(x & 3, y & 3)
     v -= Math.floor(dim + grain * .9)
-    p.set(x, y, R[clamp(v, 0, 5)])
+    p.set(x, y, R[clamp(Math.round(v), 0, 5)])
   } }
   // Wall faces. u runs along the wall, so that boards and bricks bend with it.
   let u = 0, before = null
@@ -137,13 +143,14 @@ export function* shellSteps(rows, spec) {
     if (true) { const o = (n + (c ? 1 : -2)) * 4; for (let q = 0; q < 3; q++) p.data[o + q] = Math.min(255, p.data[o + q] * 1.16) }
   }
   // The way out: a gap in the front wall with a step of stone outside.
-  const S = K(spec.sill || '#b9ac98'), x0 = door * T - 3, x1 = (door + 1) * T + 3, y0 = out * T + 2, B = K(w0(spec).beam || spec.cap || '#8a5a3c')
+  const S = K(spec.sill || '#b9ac98'), x0 = door * T - 3, x1 = (door + 1) * T + 3, y0 = out * T + head + 2, B = K(w0(spec).beam || spec.cap || '#8a5a3c')
   for (let y = y0 - 1; y < y0 + 17; y++) for (let x = x0 - 5; x < x1 + 5; x++) {
     const inner = x >= x0 && x < x1
     if (!inner) { if (y < y0 + 9) p.set(x, y, x === x0 - 5 || x === x1 + 4 || y === y0 + 8 || y < y0 + 1 ? INK : B[x < x0 ? (x === x0 - 4 ? 5 : x === x0 - 1 ? 2 : 3) : (x === x1 ? 4 : x === x1 + 3 ? 1 : 3)]); continue }
     const b = y - y0
     p.set(x, y, b === 16 || b > 9 && (x === x0 || x === x1 - 1) ? INK : S[clamp(b < 0 ? 1 : b < 9 ? (b === 0 ? 5 : b === 8 ? 1 : 4) - (hash3(x >> 2, y >> 1, 7) < .15 ? 1 : 0) : b === 9 ? 4 : b === 15 ? 1 : 3, 0, 5)])
   }
+  p.ay = head
   return { ...plan, p }
 }
 export const drain = steps => { for (;;) { const q = steps.next(); if (q.done) return q.value } }

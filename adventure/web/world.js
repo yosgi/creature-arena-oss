@@ -406,7 +406,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   const snap=v=>Math.round(v*2)/2
   // The buttons and cards of the page as rectangles on a view.
   const controls=v=>[...(cam ? cam.controls?.(v)||[] : hooks.edgeRoom(v)?.avoid||[])]
-  const inside=(u,v)=>[clamp(u-w/2,0,Math.max(0,width-w)),clamp(v-h/2,0,Math.max(0,height-h))]
+  // A gym has a high wall above its plan (rooms/shell.js: head); the camera may look up there.
+  const head=indoor && R.room ? rooms.headOf(R.room) : 0
+  const inside=(u,v)=>[clamp(u-w/2,0,Math.max(0,width-w)),clamp(v-h/2,-head,Math.max(-head,height-h))]
   const both=!!(cut||clip||cam?.split) && !!pos[1-me], P=cam?.pts||couch?.pts||looks
   // Each half of the screen has its own camera; together or apart: camera.js.
   const parts=both?halves(P,w,h,inside):null
@@ -419,7 +421,8 @@ export function drawView(c,s,me,w,h,t,cam) {
     cx=px+w/2-mx; cy=py+h/2-my
     if(both) other=[other[0]-mx,other[1]-my]
   }
-  const corner=(u,v)=>[indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(u,0,width-w)),
+  const corner=(u,v)=>{ const [a,b]=edges(u,v+head,height+head); return [a,b-head] }
+  const edges=(u,v,height)=>[indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(u,0,width-w)),
     indoor && (height<=240 || height<=h)?snap((height-h)/2):snap(clamp(v,0,height-h))]
   const [x,y]=corner(cx-w/2,cy-h/2), half=parts?.[me].half
   view=R.view=views[me]={x,y,w,h}
