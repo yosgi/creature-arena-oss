@@ -10,19 +10,19 @@ The whole ground is one drawing. Its letters say both what a cell is (LAND) and 
 GROUND_PLAN = '''
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
-TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
-TTTTTTTT,T.TTTTTTTTTTTT.TTTTTTTdddTTT.T.T.T.T.TTTTTTTT,T,,TTTTTT
-TTTTTTTT...,TTTTTTTTTTT.TTTTT.TdddTTT,,.......,TTTTTTT....TTTTTT
-TTTTT...,...TTTTTTTTTTT..T.....ddd..............TTTT,,..,,...TTT
-TTTTT,,.......TTTT..TTTT.......ddd.,,,,.,,......T....,,,......TT
-TTTTT...,,,,.TTTTT....T........ddd..........,,,,T..T....,,,,.TTT
-TT..,,,,......TTTT............ddd...,,,.,,,,....TTTT.T,,......TT
-TT...,..,,....TTTT............ddd.....,,,...,...,.....,ppppp,.TT
-TTT,...,...,,..TTT...........ddddddd,,....,,..,..,,,,..ppppp.TTT
-TT...,,..,.....TTTT..........ddd...ddddd,,..,...,...dddddd,.,.TT
+TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT...,.......TTTTTTTTTTTTTTTT
+TTTTTTTT,T..,.TTTTTT..,.......TdddTT.........,....TTTT,T,.,...TT
+TTTTT......,...TTT.........,...dddTTT,,.......,TTTTTTT....TT..TT
+TTTTT...,...TTTTTTT.,....T.....ddd..............TTTT,,..,,....TT
+TTTTT,,.......TTTT.....T.......ddd.,,,,.,,......T....,,,......TT
+TTTTT...,,,,.T...T....T........ddd..........,,,,T..T....,,,,..TT
+TT..,,,,.......,..............ddd...,,,.,,,,....TTTT.T,,......TT
+TT...,..,,.......,............ddd.....,,,...,...,.....,ppppp..TT
+TTT,...,...,,................ddddddd,,....,,..,..,,,,..ppppp.TTT
+TT...,,..,........T..........ddd...ddddd,,..,...,...dddddd,.,.TT
 TT.,.,.,..,.................dddd....,..dddddd,...dddd.,.,..,,TTT
-TTT...,....,...,...ddd..dddddddd...,.,,..,..dddddddd.,........TT
-TTT,.,d...,...,..T.dddddddddddd.....,..,,..,.,..ddddvvv....,,TTT
+TT....,....,...,...ddd..dddddddd...,.,,..,..dddddddd.,........TT
+TT.,.,d...,...,..T.dddddddddddd.....,..,,..,.,..ddddvvv....,,TTT
 TT.,.,ddddddddddddddddd.....dddd...,.,.,,....,...,ddvvv....,,.TT
 TT..,.,...dddd,.,............ddd....,.WWWWWWWWWWWWSSWVWWWWWWW.TT
 TTT.......dd.WWWWWWWWWWWWWWWWSSSWWWWWWW...........dd.v.......TTT
@@ -67,6 +67,7 @@ def shape(rows, pave):
             kind = LAND.get(letter, letter)
             # Things stand on open ground only, so clear the paving under them; it is still drawn.
             rows[y][x] = '.' if kind == '=' and (x, y) in paved else kind
+    rows[SIGN[1]][SIGN[0]] = '.'  # the signpost stands on open ground too
     for col, row, count in FENCES:
         rows[row][col:col+count] = 'F'*count
 
@@ -77,8 +78,9 @@ def footprint(kind, x, y):
 
 
 def quiet(x, y):
-    """No wild creature between the houses, on the quay or on the headland."""
-    return 17 <= y <= 34 and not (y >= 32 and (x < 12 or x > 54)) or 35 <= x <= 50 and 5 <= y <= 17
+    """No wild creature between the houses, on the quay or on the headland. The yards west and east
+    of the houses, the beaches and the north are theirs."""
+    return 17 <= y <= 38 and 14 <= x <= 53 or 40 <= x <= 47 and 9 <= y <= 13
 
 
 def row_of(n):
@@ -98,6 +100,7 @@ SOLID = {
     'tt_rock': row_of(1),
 }
 # Low garden fences a Rapidash rider can jump: (column, row, number of cells).
+SIGN = (33, 21)  # as in zones.py
 FENCES = [(3, 16, 4), (55, 19, 4)]
 PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(count)] + [
     # Homes: the big blue family house, the timber house, the one under a turned boat, the net
@@ -124,7 +127,7 @@ PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(co
     ('tt_tub', 28, 26, 0), ('tt_tub', 36, 25, 2),
     # The sweet side: photo studio, tables, a flower garden behind the spring
     ('tt_board', 42, 22), ('tt_ribbon', 49, 21), ('tt_table', 47, 27, 0), ('tt_table', 50, 27, 1),
-    ('tt_saw', 36, 27),
+    ('tt_saw', 35, 27),
     ('tt_flowers', 56, 20, 0), ('tt_flowers', 57, 20, 1),
     ('tt_flowers', 58, 20, 2), ('tt_flowers', 59, 21, 3),
     ('tt_apple', 60, 19, 1), ('tt_flowers', 43, 18, 1),
@@ -158,7 +161,7 @@ PLAY = [
          seats=[(-14, -20, 'sit', 6, 2), (38, -20, 'sit', 2, 2)],
          lines=dict(day='桌布上有一圈杯子印。桌子底下还有几粒面包渣。', night='面包房关门了，香味还没关。',
                     rain='伞够大，淋不着。水渠里的水声大了一点。')),
-    dict(id='tide_saw', at=(37, 28), do='seat', verb='坐上去', name='船板跷跷板',
+    dict(id='tide_saw', at=(36, 28), do='seat', verb='坐上去', name='船板跷跷板',
          seats=[(-32, -31, 'seesaw', 6, -10), (32, -31, 'seesaw', 2, -10)],
          lines=dict(day='咯吱。这块板以前在海上，现在也还是一上一下的。', night='咯吱，咯吱。轻一点，隔壁睡了。')),
     dict(id='tide_board', at=(42, 23), do='seat', verb='把脸伸进去', name='照相馆的立牌',
