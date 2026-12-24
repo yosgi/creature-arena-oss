@@ -15,6 +15,8 @@
 //   critters  makers => [creatures that live here], see the makers in map_detail.js
 //   eggs      { 'egg.prop': ({ art, c, t }, x, ground y, state) => draw a thing of an easter egg }
 //   eggPictures { 'egg.take': ({ art, c, t }, w, h) => draw the background of its journal picture }
+//   hands     { id in PLAY: ({ art, c, t }, x, y, seconds, side, row) => { lean: [dx, dy], hands:
+//               [[x, y], ...], over() } }: arms of somebody at work there, see `work` in PLAY
 //   scene     (environment) => draw anything else, every frame
 import evergreenWood from './evergreen_wood.js'
 import fogWoods from './fog_woods.js'

@@ -470,6 +470,40 @@ export const forms = id => [...new Set((CRITTERS[id] || []).flatMap(q => q.forms
 // ---- Sitting ----
 const eased = new Map()
 // Where a person is drawn now: on the seat, gliding there and back. Null when not sitting.
+// Hands on a thing (`work` in PLAY): for a moment the person n steps to it and the arms drawn here
+// reach it. a, b: where the person stands. Null while there is nothing to do.
+const HANDS = all('hands')
+export function busy(play, n, a, b, t) {
+  for (const row of play || []) {
+    const by = HANDS[row.id] && row.by?.find(q => q[0] === n)
+    if (!by) continue
+    const key = 'hands' + n, o = eased.get(key) || {}, [, age, dx, dy, face, side] = by
+    // The server counts in steps; between them the time runs on here.
+    if (o.id !== row.id || Math.abs(t - o.start - age) > .4) { o.id = row.id; o.start = t - age }
+    eased.set(key, o)
+    const s = Math.max(0, t - o.start), k = clamp(s * 6, 0, 1) * clamp(((row.hold || 1.7) - s) * 6, 0, 1), e = k * k * (3 - 2 * k), x = row.x * T + 12 + dx, y = (row.y + 1) * T + 12 + dy
+    if (!k || Math.hypot(x - a, y - b) > 90) return null
+    return { x: a + (x - a) * e, y: b + (y - b) * e, face, s, k, side, row, id: row.id }
+  }
+  return null
+}
+export function working(E, p, who, { skin, shirt }) {
+  const { art } = E, own = HANDS[p.id](E, p.x, p.y, p.s, p.side, p.row), [lx, ly] = own.lean || [0, 0], x = p.x + lx * p.k, y = p.y + ly * p.k, ways = { 4: [-7, 7], 0: [-6, 6], 6: [1, 4], 2: [-1, -4] }[p.face]
+  who(x, y, p.face)
+  if (p.k < .5) return
+  own.hands.forEach(([u, v], i) => { const a = x + ways[i % 2], b = y - 12; art.line(a, b, u, v, '#2a2338', 5); art.line(a, b, u, v, shirt, 3); art.oval(u, v, 2.8, 2.6, '#2a2338'); art.oval(u, v, 1.9, 1.8, skin) })
+  own.over?.()
+}
+// The camera of seat me while it looks at a far place (`eye` in PLAY). shared: both seats are in one
+// picture, which only turns when both look.
+const gazes = [{ k: 0, t: 0 }, { k: 0, t: 0 }]
+export function gaze(play, me, cx, cy, t, shared) {
+  const g = gazes[me] || gazes[0], row = (play || []).find(r => r.eye && r.by?.some(q => q[0] === me)), go = row && (!shared || row.by.length > 1)
+  if (go) g.eye = [U(row.eye[0]), V(row.eye[1])]
+  g.k = clamp(g.k + clamp(t - g.t, 0, .1) * (go ? .8 : -1.2), 0, 1); g.t = t
+  const k = g.k * g.k * (3 - 2 * g.k)
+  return k ? [cx + (g.eye[0] - cx) * k, cy + (g.eye[1] - cy) * k] : [cx, cy]
+}
 export function sit(rest, n, a, b, t) {
   const r = rest?.[n], o = eased.get(n) || { k: 0, t }
   o.k = clamp(o.k + (r ? 1 : -1) * clamp(t - o.t, 0, .1) * 6, 0, 1); o.t = t

@@ -14,6 +14,10 @@ can be worked on at the same time. Its drawing is in web/maps/<zone>.js. Every n
   `lines` (day, night, rain) for do='seat' and 'look', `steps` and `full` for do='build', `turns`
   (one after the other) and `pair` (both people at once) for do='try'.
   `wide` (first, last column beside `at`) lets two people stand side by side.
+  `hours` lists (from, to, words) for parts of the day, `face` is where people look (4 is up),
+  `eye` is a cell the camera turns to for a `look`, `work` lists (dx, dy, face) from the middle of
+  `at` for whoever has their hands on it for `hold` seconds (drawn by `hands` in web/maps/), and `until` names the
+  zone behind a road: the thing is only there while that road is closed.
 - SIZE is how many cells a new kind of building reaches to each side of its door. Give the
   building its kind in zones.ROOM_TABLE.
 - shape(rows, pave) lays out the whole ground, after the roads to the exits have been drawn and

@@ -374,6 +374,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor && !cut && !clip)[cx,cy]=asideCamera(s.scene.trip,me,cx,cy,t)
   // On the couch the second player's half is clipped (cam.clip) and has to look the same way.
   if(!indoor && !cut && (!clip || cam?.clip===true))[cx,cy]=ranchCamera(s.scene.trip,me,cx,cy,pos[me],t,!!cam?.split)
+  // Somebody looks at something far away: the picture moves there with them.
+  if(!indoor && !cut && (!clip || cam?.clip===true))[cx,cy]=detail.gaze(s.scene.play,me,cx,cy,t,!!cam?.split)
   // The canvas has 2 pixels per world pixel, so round the camera to half pixels for smoother
   // scrolling.
   const snap=v=>Math.round(v*2)/2
@@ -677,9 +679,11 @@ export function drawView(c,s,me,w,h,t,cam) {
     // People on benches and swings are drawn on the seat (map_play.py).
     const up=mounts.lift(p,i)
     const chair=!indoor && !aboard && !p.ride && fresh[i] && detail.sit(bond.bondOf(s)?.eat?{[i]:bond.mealSeat(s,i)}:s.scene.rest,i,a,b,t)
+    const work=!chair && !indoor && !aboard && !p.ride && !p.moving && fresh[i] ? detail.busy(s.scene.play,i,a,b,t) : null
     if(chair) [a,b]=[chair.x,chair.y]
-    objects.push([aboard?b+40:chair?chair.sort:p.ride?b+4:b,()=>{
-      const b=aboard?pos[i][1]-14:chair?chair.y:pos[i][1]
+    if(work) [a,b]=[work.x,work.y]
+    objects.push([aboard?b+40:chair?chair.sort:work?b+3:p.ride?b+4:b,()=>{
+      const b=aboard?pos[i][1]-14:chair?chair.y:work?work.y:pos[i][1]
       const tag=co?.tags?.[i]
       if (!aboard && !chair && !p.ride && (i===me || tag)) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
       if(aboard || p.ride){
@@ -689,6 +693,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
       }else if(chair) detail.seated(art,c,chair,(u,v,face)=>hero((['jump','stomp'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
+      else if(work) detail.working({art,c,t},work,(u,v,face)=>hero(art.stowed(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1),art.wearColors(art.dressed(p.look,p.outfit,p.accessories)))
       else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
       // The hint for A floats above each head, gold for 1P and blue for 2P. In a merged view both
