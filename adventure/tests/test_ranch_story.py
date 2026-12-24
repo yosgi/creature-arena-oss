@@ -199,6 +199,19 @@ class RanchStoryTest(unittest.TestCase):
         field.tick(.05)
         self.assertEqual([CALL, CALL], [field.actions(i)['id'] for i in (0, 1)])
 
+    def test_a_parasol_that_is_not_amus(self):
+        """Xiaomang leaves it over the lamb; Amu wonders about it once."""
+        field = self.start(solo=True)
+        field.flags.update({CHOICE: 'refused', EVIDENCE: '1', FRAUD: '1'})
+        field.players[0].update(region=RANCH, pos=center(SHEEP_HOME[0], SHEEP_HOME[1]+1))
+        field.inspect(0, SHEEP)
+        first = field.actions(0)['text']
+        self.assertIn('纸伞', first)
+        self.assertEqual(first, field.actions(0)['text'])
+        field.act(0, 'dismiss', None)
+        field.inspect(0, SHEEP)
+        self.assertNotIn('纸伞', field.actions(0)['text'])
+
     def test_herder_walks_along_and_the_pair_run_off(self):
         field = self.start()
         herder = field.life.residents[HERDER]

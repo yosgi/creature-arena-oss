@@ -29,6 +29,35 @@ def coming(s):
         row.pop('ranch_call', None)
 
 
+def room(name, flags=None, hour=10, x=3, y=7):
+    def play(s):
+        ranch(10, 24, hour, flags)(s)
+        s.at('room.'+name, x, y)
+    return play
+
+
+def counting(lead, flags=None, hour=10):
+    """Easter egg 3 with this partner in front."""
+    def play(s):
+        ranch(*((43, 32) if flags else (12, 27)), hour, flags)(s)
+        s.lead(lead)
+        s.quiet()
+    return play
+
+
+def bird(form, more=None):
+    """Easter egg 4."""
+    def play(s):
+        ranch(39, 19, flags=dict({'farm_kite': '1'}, **more or {}))(s)
+        if more:
+            from activities.life import HOUR
+            s.f.life.offset += 24*HOUR  # the next morning
+        else:
+            s.lead(form)
+        s.quiet()
+    return play
+
+
 NOTE = {'ranch_choice': 'refused', 'ranch_evidence': '1', 'ranch_lead': '0'}
 PAID = {'ranch_choice': 'both', 'ranch_paid': '40,40', 'ranch_evidence': '1', 'ranch_lead': '0'}
 OVER = {'ranch_fraud': '1', 'ranch_choice': 'refused'}
@@ -61,5 +90,18 @@ SCENES = {
     'ranch-kid-night': ranch(39, 18, hour=21),
     'ranch-kite': ranch(57, 33),
     'ranch-letter': ranch(39, 18, flags={'farm_kite': '1'}),
+    # Easter eggs
+    'egg-sheep': counting('growlithe'),
+    'egg-sheep-big': counting('arcanine', hour=17),
+    'egg-sheep-home': counting('growlithe', flags=dict(STRAP, farm_counted='1')),
+    'egg-letter': bird('pidgeot'),
+    'egg-letter-back': bird('', {'farm_letter': 'bird:0', 'farm_bird': 'pidgeot'}),
+    # At home
+    'ranch-shed': room('wool_shed'),
+    'ranch-shed-wool': room('wool_shed', {'farm_wool0': '1', 'farm_wool1': '1', 'farm_wool2': '1'}),
+    'ranch-kennel': room('dog_house'),
+    'ranch-dairy': room('cheese_house'),
+    'ranch-herder': room('herder_hut', {'ranch_choice': 'refused'}),
+    'ranch-herbs': room('herbalist'),
     'ranch-weaver': ranch(9, 22, flags={'farm_wool0': '1', 'farm_wool1': '1', 'farm_wool2': '1'}),
 }

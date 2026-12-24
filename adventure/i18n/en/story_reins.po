@@ -153,9 +153,9 @@ msgid "看见了"
 msgstr "I see her"
 
 #: server/stories/reins.py
-msgid "铃野牵着一匹烈焰马，正在道馆外面朝你招手。"
-msgstr "Bellamy is outside the gym with a Rapidash, waving at you."
+msgid "铃野牵着一匹烈焰马，正在山坡下的马场朝你招手。"
+msgstr "Bellamy is waving from the riding paddock below the hill, holding a Rapidash by the reins."
 
 #: server/stories/reins.py
-msgid "铃野牵着烈焰马在道馆外面等，好像想教我骑。"
-msgstr "Bellamy is waiting outside the gym with Rapidash. It looks like she wants to teach me to ride."
+msgid "铃野牵着烈焰马在山坡下的马场等，好像想教我骑。"
+msgstr "Bellamy is waiting with a Rapidash in the paddock below the hill. I think I’m getting a riding lesson."

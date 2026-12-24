@@ -7,7 +7,6 @@ msgstr ""
 msgid "阿响"
 msgstr "Jingle"
 
-#. said by 阿响
 #: server/stories/ranch.py
 msgid "哎哟，两位可算来了！瞧瞧，我自家养的羊，毛一闪一闪的，怎么叫都叫不醒。"
 msgstr "Oh, thank goodness you two are here! Look at this. It's my own sheep, raised it myself. Its wool keeps flickering, and it just won't wake up."
@@ -25,27 +24,22 @@ msgstr "There's electricity stuck in its wool, that's what! The herbalist has me
 msgid "路过的旅人"
 msgstr "Passing traveller"
 
-#. said by 路过的旅人
 #: server/stories/ranch.py
 msgid "我刚经过草药房，青禾还在。再晚点就说不准了。"
 msgstr "I've just come past the herbalist's. Olive's still there, but I can't say for how much longer."
 
-#. said by B
 #: server/stories/ranch.py
 msgid "就那边的牧人小屋？我跑得快，帮你拿去。"
 msgstr "The Shepherd's Hut, over there? I'm a fast runner, I'll get it for you."
 
-#. said by 阿响
 #: server/stories/ranch.py
 msgid "别别别，门锁着呢！你们先垫上，羊要紧。不够也行，身上有多少先给我多少。"
 msgstr "No, no, no, it's locked! You pay for now, the sheep comes first. Not enough? Never mind, just give me whatever you've got."
 
-#. said by 旁白
 #: server/stories/ranch.py
-msgid "牧场中间有个人朝你们使劲招手，脚边趴着一只小羊，一动不动。"
-msgstr "In the middle of the Ranch, someone is waving at you with both arms. At their feet lies a little sheep, not moving at all."
+msgid "前面有个人朝你们使劲招手，脚边趴着一只小羊，一动不动。"
+msgstr "Up ahead somebody waves at you with all their might. A lamb lies at their feet, not moving."
 
-#. said by 阿响
 #: server/stories/ranch.py
 msgid "喂！那边的训练家！快过来看看这只羊！"
 msgstr "Hey! You trainers over there! Come and look at this sheep, quick!"
@@ -80,22 +74,18 @@ msgstr "Yes. There's a man outside who says it's his sheep. He told us this plac
 msgid "不急，我把梳子放下。它睡得可香了，走，看看去。"
 msgstr "No hurry. Let me just put the brush down. It does sleep so nicely. Come on, let's go and have a look."
 
-#. said by 阿响
 #: server/stories/ranch.py
 msgid "你们回来得正好。它刚才还……"
 msgstr "Ah, you're back, perfect timing. It was only just..."
 
-#. said by 阿牧
 #: server/stories/ranch.py
 msgid "小卷，起来吃草了。"
 msgstr "Curly, up you get. Time for some grass."
 
-#. said by 旁白
 #: server/stories/ranch.py
 msgid "咩利羊打了个哈欠，站起来，蹭了蹭阿牧的腿。"
 msgstr "Mareep yawns, gets up and rubs against Shep's leg."
 
-#. said by B
 #: server/stories/ranch.py
 msgid "咦，一叫就起来了。你不是说，怎么叫都叫不醒吗？"
 msgstr "Oh, one word and it's up. Didn't you say it just wouldn't wake up?"
@@ -104,7 +94,6 @@ msgstr "Oh, one word and it's up. Didn't you say it just wouldn't wake up?"
 msgid "小芒"
 msgstr "Mango"
 
-#. said by 小芒
 #: server/stories/ranch.py
 msgid "它认得他，不认得你。还给人家吧。"
 msgstr "It knows him. It doesn't know you. Give it back."
@@ -125,8 +114,12 @@ msgid "趁他还在附近，我们先去牧人小屋。"
 msgstr "Let's get to the Shepherd's Hut while he's still around."
 
 #: server/stories/ranch.py
-msgid "牧场中间有人招手，脚边趴着一只叫不醒的小羊。"
-msgstr "Someone in the middle of the Ranch is waving. A little sheep lies at their feet and won't wake up."
+msgid "有人在牧场里使劲招手，脚边趴着一只叫不醒的小羊。"
+msgstr "Somebody on the ranch is waving hard, beside a lamb that will not wake."
+
+#: server/stories/ranch.py
+msgid "小卷头顶撑着一把小纸伞。阿牧说不是他的。"
+msgstr "A little paper parasol shades Curly. Shep says it is not his."
 
 #. said by 阿响
 #: server/stories/ranch.py
@@ -161,22 +154,18 @@ msgstr "We found a note with the sheep bell in the Shepherd's Hut. Shep says Cur
 msgid "等等。羊回去了，买药的 {paid} 金币也该还了。"
 msgstr "Hang on. The sheep's going home, so we'll have the {paid} {paid|coin|coins} for the medicine back too."
 
-#. said by 阿响
 #: server/stories/ranch.py
 msgid "话不能这么说！我在太阳底下守了半天，辛苦费总得有吧？"
 msgstr "Now, let's not be hasty! I stood guard in the hot sun for ages. Surely that's worth a little something?"
 
-#. said by A
 #: server/stories/ranch.py
 msgid "把路让开，让阿牧带它回家。"
 msgstr "Get out of the way and let Shep take it home."
 
-#. said by 阿响
 #: server/stories/ranch.py
 msgid "我、我那是替他看羊！看羊懂不懂？"
 msgstr "I... I was minding it for him! Sheep-minding, ever heard of it?"
 
-#. said by A
 #: server/stories/ranch.py
 msgid "少来这套。打一场，输了就老实认账！"
 msgstr "Oh, stop it. Let's battle, and if you lose, you own up!"
@@ -277,15 +266,43 @@ msgstr "Someone's shouting at the Ranch"
 msgid "小卷"
 msgstr "Curly"
 
-#. said by 旁白
 #: server/stories/ranch.py
-msgid "咩利羊趴在草里打盹，尾巴尖轻轻一闪。"
-msgstr "Mareep is dozing in the grass. The tip of its tail flickers softly."
+msgid "咩利羊趴在草里打盹，尾巴尖轻轻一闪。头顶斜斜地撑着一把小纸伞，正好挡住太阳。"
+msgstr "The Mareep naps in the grass, the tip of its tail glowing now and then. A little paper parasol leans over it, just where the sun would be."
 
 #. said by 阿牧
 #: server/stories/ranch.py
 msgid "它又睡着了。你看，尾巴是不是在抖？"
 msgstr "It's asleep again. Look, see its tail twitching?"
+
+#. said by 阿牧
+#: server/stories/ranch.py
+msgid "这把小纸伞不是我的。那天太阳大，也不知道是谁给它撑上的。"
+msgstr "That little parasol isn’t mine. The sun was fierce that day. No idea who put it up."
+
+#. said by B
+#: server/stories/ranch.py
+msgid "……那两个人里，有一个好像怕它晒着。"
+msgstr "…One of those two was worried it would get sunburnt, I think."
+
+#: server/stories/ranch.py
+msgid "小卷翻了个身，把半张脸埋进草里。"
+msgstr "Curly rolls over and buries half its face in the grass."
+
+#. said by 阿牧
+#: server/stories/ranch.py
+msgid "梳好的毛，一觉又睡乱了。没事，明天接着梳。"
+msgstr "All that combing, and one nap ruins it. Never mind. More tomorrow."
+
+#. said by 阿牧
+#: server/stories/ranch.py
+msgid "嘘。它梦里也在嚼草，你听。"
+msgstr "Shh. It’s chewing grass in its sleep. Listen."
+
+#. said by 阿牧
+#: server/stories/ranch.py
+msgid "叫别的都不醒，叫吃草就醒。随我。"
+msgstr "Won’t wake for anything but food. Takes after me."
 
 #: server/stories/ranch.py
 msgid "拆穿了假牧羊人，小卷回到阿牧身边。"
@@ -366,6 +383,82 @@ msgstr "That's enough, Jingle."
 #: server/stories/ranch.py
 msgid "人家主人来了，是小芒先开口，让阿响把小羊还回去。"
 msgstr "When the real shepherd came, Mango was the first to speak up and tell Jingle to give the lamb back."
+
+#: server/stories/ranch.py
+msgid "小卷头顶那把小纸伞，大概是小芒撑的。伞留下了。"
+msgstr "The little parasol over Curly was probably Mango’s. It stayed behind."
+
+#: server/stories/ranch_eggs.py
+msgid "它比大麦高出一大截，就趴了下来，把头放得跟他一样低。"
+msgstr "It is so much taller than Barley that it lies down, until its head is as low as his."
+
+#: server/stories/ranch_eggs.py
+msgid "……十二。"
+msgstr "…Twelve."
+
+#: server/stories/ranch_eggs.py
+msgid "它趴得很低，好让大麦不用抬头。"
+msgstr "It lay down low, so Barley would not have to look up."
+
+#: server/stories/ranch_eggs.py
+msgid "十一只，它多点了一下头。"
+msgstr "Eleven sheep. It nodded one more time."
+
+#: server/stories/ranch_eggs.py
+msgid "十二只，一只不少。"
+msgstr "Twelve. All here."
+
+#: server/stories/ranch_eggs.py
+msgid "三只挨在一起，从一数到十二。"
+msgstr "Three friends side by side, counting from one to twelve."
+
+#: server/stories/ranch_eggs.py
+msgid "它叼起那封信，看看小豆，又看看海的方向。"
+msgstr "It picks up the letter, looks at Bean, then off towards the sea."
+
+#: server/stories/ranch_eggs.py
+msgid "你认识我爸爸吗？！他很高！！声音很大！！"
+msgstr "Do you know my dad?! He’s really tall!! And really loud!!"
+
+#: server/stories/ranch_eggs.py
+msgid "它越飞越高，越飞越小，看不见了。"
+msgstr "Higher and higher, smaller and smaller, and then it is gone."
+
+#: server/stories/ranch_eggs.py
+msgid "它叼着小豆的信，往海上飞去了。"
+msgstr "It flew off to sea with Bean’s letter."
+
+#: server/stories/ranch_eggs.py
+msgid "一起数羊"
+msgstr "Counting Sheep Together"
+
+#: server/stories/ranch_eggs.py
+msgid "一起数"
+msgstr "Count along"
+
+#: server/stories/ranch_eggs.py
+msgid "十二只，一只不少"
+msgstr "Twelve, and Not One Missing"
+
+#: server/stories/ranch_eggs.py
+msgid "送信的鸟"
+msgstr "The Letter Bird"
+
+#: server/stories/ranch_eggs.py
+msgid "让它去送"
+msgstr "Let it carry it"
+
+#: server/stories/ranch_life.py
+msgid "看看它"
+msgstr "Look closer"
+
+#: server/stories/ranch_life.py
+msgid "够风筝"
+msgstr "Reach for it"
+
+#: server/stories/ranch_life.py
+msgid "看告示"
+msgstr "Read"
 
 #: server/stories/ranch_life.py
 msgid "一团白羊毛勾在树篱上，底下的草被踩出一条窄窄的小路。看来有只羊天天从这儿抄近道。"
@@ -586,13 +679,18 @@ msgstr "I won't shear them. They'll rub it off by themselves. The hedge in the n
 
 #. said by 老杜
 #: server/stories/ranch_life.py
-msgid "哼，昨晚回来吃了两碗饭，倒头就睡，呼噜打得我一宿没合眼。……三个月了，头一回。"
-msgstr "Hmph. Came home last night, ate two bowls of dinner, dropped off and snored so loud I didn't sleep a wink. ...First time in three months."
+msgid "哼。路口不坐了，家也不回了。"
+msgstr "Hmph. Done sitting at the crossing, and now he won’t come home either."
 
 #. said by 老杜
 #: server/stories/ranch_life.py
-msgid "一早又不见了。我可没担心啊，就是顺路看了一眼。趴在白糖旁边呢。"
-msgstr "Gone again first thing this morning. Not that I was worried. I just happened to be passing. He's lying there next to Sugar."
+msgid "……饭我端过去了。两只碗。那只老羊看着它吃，它才肯吃。"
+msgstr "…I took his dinner over. Two bowls. He only eats if that old sheep is watching."
+
+#. said by 老杜
+#: server/stories/ranch_life.py
+msgid "呼噜还是那么响。隔着半个牧场，我都听得见。……睡得着，挺好。"
+msgstr "Snores as loud as ever. I hear him halfway across the ranch. …Good that he can sleep."
 
 #. said by 老杜
 #: server/stories/ranch_life.py
@@ -656,10 +754,17 @@ msgstr "Barley is still sitting at the crossroads. As you come closer, his nose 
 msgid "把铃绳给它闻闻"
 msgstr "Let him sniff the bell cord"
 
-#. said by 旁白
 #: server/stories/ranch_life.py
 msgid "一只老卡蒂狗坐在路口，看着羊群往回走。每过去一只，它就点一下头。"
 msgstr "An old Growlithe sits at the crossroads, watching the flock come home. Each time a sheep goes by, he gives a nod."
+
+#: server/stories/ranch_life.py
+msgid "一只老卡蒂狗坐在路口，望着坡下吃草的羊。望一只，点一下头。"
+msgstr "An old Growlithe sits at the crossing, watching the sheep graze down the slope. One look, one nod."
+
+#: server/stories/ranch_life.py
+msgid "羊都进圈睡了。老卡蒂狗还坐在路口，对着羊圈，一下一下地点头。"
+msgstr "The sheep are asleep in the fold. The old Growlithe still sits at the crossing, facing them, nodding once for each."
 
 #. said by 旁白
 #: server/stories/ranch_life.py
@@ -702,14 +807,27 @@ msgstr "There's an old bell cord around her neck. The bell itself fell off long 
 msgid "你就是白糖吧？大麦还在路口等你呢。"
 msgstr "You must be Sugar. Barley's still waiting for you at the crossroads."
 
-#. said by 旁白
 #: server/stories/ranch_life.py
-msgid "听见「大麦」两个字，它一下抬起了头。它低头蹭了又蹭，把脖子上的旧铃绳蹭了下来，推到你脚边。"
-msgstr "At the word “Barley”, her head comes straight up. She ducks and rubs, and rubs again, until the old bell cord slips off her neck. Then she pushes it over to your feet."
+msgid "听见「大麦」两个字，它一下抬起了头。"
+msgstr "At the name “Barley” she lifts her head at once."
+
+#: server/stories/ranch_life.py
+msgid "它低头蹭了又蹭，把脖子上的旧铃绳蹭了下来，推到你脚边。"
+msgstr "She rubs and rubs until the old bell strap slips off her neck, then nudges it to your feet."
 
 #: server/stories/ranch_life.py
 msgid "收下铃绳，带给大麦"
 msgstr "Take the cord to Barley"
+
+#. said by 团嫂
+#: server/stories/ranch_life.py
+msgid "小豆让我把那颗扣子缝在他袖子上。左边，跟他爸爸少的那颗一边。"
+msgstr "Bean had me sew that button on. Left sleeve, the same side as Dad’s missing one."
+
+#. said by 团嫂
+#: server/stories/ranch_life.py
+msgid "门口那只飞累的，我给它盖了块擦奶酪的布。锅里有热牛奶，你们也喝。"
+msgstr "That tired flyer at the door got a cheesecloth for a blanket. There’s hot milk in the pot for you too."
 
 #. said by 团嫂
 #: server/stories/ranch_life.py
@@ -740,6 +858,23 @@ msgstr "That's my Bean by the door. Dad's away at sea, so every time the wind's 
 #: server/stories/ranch_life.py
 msgid "昨天线断了，风筝往东南飞了。他站在那儿等它自己飞回来，怎么叫都不进屋。"
 msgstr "Yesterday the string broke, and the kite blew off to the south-east. And there my Bean stands, waiting for it to fly home, and won't come in however much I call."
+
+#: server/stories/ranch_life.py
+msgid "它飞得比风筝还高！！它认得路的，我看出来了！"
+msgstr "It flew higher than the kite!! It knows the way, I could tell!"
+
+#. said by 旁白
+#: server/stories/ranch_life.py
+msgid "奶酪坊门口，它累得睡着了。脚上系着一颗船员的扣子。"
+msgstr "At the dairy door it has fallen asleep, worn out. A sailor’s button is tied to its foot."
+
+#: server/stories/ranch_life.py
+msgid "是爸爸的！！他左边袖子老是少一颗！！"
+msgstr "It’s Dad’s!! His left sleeve is always missing one!!"
+
+#: server/stories/ranch_life.py
+msgid "扣子缝在我袖子上啦！等爸爸回来，我还给他。"
+msgstr "The button’s on my sleeve now! Dad gets it back when he’s home."
 
 #. said by 小豆
 #: server/stories/ranch_life.py
@@ -776,7 +911,6 @@ msgstr "Shh! It's going up! Just a teeny bit higher, and Daddy can see it!"
 msgid "乔叔说晚班船会带上我的信。那爸爸明天就能看到啦！"
 msgstr "Uncle Joe says the evening boat's taking my letter! So Daddy can read it tomorrow!"
 
-#. said by 小豆
 #: server/stories/ranch_life.py
 msgid "我的风筝！你们在哪儿找到的？"
 msgstr "My kite! Where did you find it?"
@@ -786,7 +920,6 @@ msgstr "My kite! Where did you find it?"
 msgid "东南边的树上。信也在，一个字都没湿。"
 msgstr "In a tree, over to the south-east. The letter's there too, and not one word got wet."
 
-#. said by 小豆
 #: server/stories/ranch_life.py
 msgid "线太短了，它飞不到海上。你们说，怎么才能让爸爸看见呀？"
 msgstr "The string's too short! It'll never reach the sea! How can we make Daddy see it?"
@@ -799,7 +932,23 @@ msgstr "Add more string and fly it really high"
 msgid "把信交给灯塔的乔叔"
 msgstr "Take the letter to Uncle Joe at the lighthouse"
 
-#. said by 小豆
+#: server/stories/ranch_life.py
+msgid "小豆披着毯子，提着一盏小灯，还仰着头。"
+msgstr "Wrapped in a blanket, with a little lantern, Bean is still looking up."
+
+#: server/stories/ranch_life.py
+msgid "妈妈说风筝晚上也要睡觉。那它睡在哪儿呀？"
+msgstr "Mum says kites sleep at night too. So where is it sleeping?"
+
+#. said by B
+#: server/stories/ranch_life.py
+msgid "蓝色的，尾巴上绑着信，对吧？东南边有几棵树，我们去看看。"
+msgstr "A blue one with a letter on its tail, right? There are some trees to the southeast. We’ll take a look."
+
+#: server/stories/ranch_life.py
+msgid "找到了要叫我！我没睡！我就是闭一下眼睛！"
+msgstr "Tell me when you find it! I’m not asleep! I’m only closing my eyes!"
+
 #: server/stories/ranch_life.py
 msgid "你们看见一只蓝色的风筝没有？尾巴上绑着信的！"
 msgstr "Have you seen a kite? A blue one! With a letter on its tail!"
@@ -809,7 +958,6 @@ msgstr "Have you seen a kite? A blue one! With a letter on its tail!"
 msgid "昨天刮大风，线「啪」地断了，它往那边飞走了。"
 msgstr "It was really windy yesterday, and the string went snap! And it flew away over there!"
 
-#. said by 旁白
 #: server/stories/ranch_life.py
 msgid "小豆伸手指了指东南边。"
 msgstr "Bean points to the south-east."
@@ -856,14 +1004,6 @@ msgid "大麦闻了铃绳，数到了第十二下。它去找白糖了。"
 msgstr "Barley sniffed the bell cord and counted to twelve. Then he went to find Sugar."
 
 #: server/stories/ranch_life.py
-msgid "大麦朝草药房叫了一声，那边也应了一声。"
-msgstr "Barley barks towards the herbalist's, and something bleats back."
-
-#: server/stories/ranch_life.py
-msgid "它点了第十二下头，小跑着去找白糖了。"
-msgstr "He gives his twelfth nod and trots off to find Sugar."
-
-#: server/stories/ranch_life.py
 msgid "在东南边的树上找到了小豆的风筝，信还绑在上面。"
 msgstr "We found Bean's kite in a tree to the south-east, with the letter still tied to it."
 
@@ -886,6 +1026,18 @@ msgstr "Old Duke says Barley is waiting for Sugar, the old sheep. She's resting 
 #: server/stories/ranch_life.py
 msgid "小豆收到爸爸的回音了。"
 msgstr "Bean got an answer from Daddy."
+
+#: server/stories/ranch_life.py
+msgid "白糖今天自己走了七步。七步！昨天才五步呢。"
+msgstr "Sugar took seven steps by herself today. Seven! Yesterday it was five."
+
+#: server/stories/ranch_life.py
+msgid "大麦在前头走两步，回头等一等，再走两步。我那些药，还没它管用。"
+msgstr "Barley goes two steps ahead, looks back, waits, then two more. He works better than all my herbs."
+
+#: server/stories/ranch_life.py
+msgid "它叼着小豆的信飞走了，天黑也没回来。"
+msgstr "It flew off with Bean’s letter. Dark now, and still not back."
 
 #: server/stories/ranch_life.py
 msgid "不剪。它们自己会蹭掉的。"
@@ -954,6 +1106,10 @@ msgstr "Added more string with us and sent the letter up into the sky."
 #: server/stories/ranch_life.py
 msgid "把信交给我们，托乔叔捎上了船。"
 msgstr "Gave us the letter, and Uncle Joe put it on the boat."
+
+#: server/stories/ranch_life.py
+msgid "问我们会飞的伙伴认不认识他爸爸，把信交给了它。"
+msgstr "Asked our flying partner whether it knew Dad, and trusted it with the letter."
 
 #: server/stories/ranch_life.py
 msgid "收到了爸爸的回音。"

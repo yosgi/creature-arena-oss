@@ -12,7 +12,7 @@ from rooms import saves
 from rooms.room import Room
 from stories.ranch_life import (
     BLANKET, BOARD, COUNTED, DAIRYMAID, DOG, DOG_HOME, EWE, HEARD, KITE, KITE_KID, LETTER,
-    LOOKS, RANCH, REPLY, ROPE, SCENERY, SHEPHERD, STORY, WEAVER, WOOL,
+    DOG_POST, DOG_TIME, FLOWN, LOOKS, RANCH, REPLY, ROPE, SCENERY, SHEPHERD, STORY, WEAVER, WOOL,
 )
 from world.places import SPOTS
 from world.regions import MAPS, center, clear
@@ -85,6 +85,50 @@ class RanchLifeTests(unittest.TestCase):
         self.assertEqual(DOG_HOME, (dog['x'], dog['y']))
         self.assertTrue(clear(center(*DOG_HOME), RANCH))
         self.assertEqual([], self.talk(DOG)['buttons'])  # can still be visited after it moved
+
+    def test_the_strap_needs_no_words(self):
+        """He sniffs, nods and runs: no panel, and the thanks wait until he has arrived."""
+        self.f.flags.update({HEARD: '1', ROPE: '1'})
+        self.talk(DOG, 'give')
+        self.f.tick(.05)
+        self.assertEqual([None, None], self.f.panel)
+        run = self.f.trip_story(0)['ranch']['acts']['strap']
+        self.assertEqual([list(DOG_POST), list(DOG_HOME)], [run['path'][0], run['path'][-1]])
+        for a, b in zip(run['path'], run['path'][1:]):
+            self.assertLessEqual(max(abs(a[0]-b[0]), abs(a[1]-b[1])), 40)
+        self.assertFalse(self.f.notices[0] and '老杜' in self.f.notices[0][1])
+        self.f.now += DOG_TIME+4
+        self.f.tick(.05)
+        self.assertIn('老杜的谢礼', self.f.notices[0][1])
+        self.assertIn('老杜的谢礼', self.f.notices[1][1])
+
+    def test_the_dog_and_the_child_know_the_time_of_day(self):
+        said = {}
+        for hour in (10, 17.5, 22):
+            now = (self.f.life.offset+self.f.now)/HOUR
+            self.f.life.offset += ((hour-now) % 24)*HOUR
+            said[hour] = (self.talk(DOG)['text'], self.talk(KITE_KID)['text'])
+        self.assertEqual(3, len({dog for dog, _ in said.values()}))
+        self.assertNotEqual(said[10][1], said[22][1])
+        self.assertIn('蓝色', said[22][1])  # at night too one learns what to look for, and where
+        self.assertIn('东南边', said[22][1])
+
+    def test_gestures_go_with_their_line(self):
+        point = self.talk(KITE_KID)
+        self.assertEqual('kid:point', next(r['act'] for r in point['dialogue'] if '东南' in r['text']))
+
+    def test_an_answer_carried_by_a_partner(self):
+        """Easter egg 4: asleep at the dairy in the morning, and a button from a sailor's coat."""
+        self.f.flags.update({KITE: '1', LETTER: 'bird:%d' % self.f.life.day(self.f.now), FLOWN: 'pidgeot'})
+        self.assertIn('认得路', self.talk(KITE_KID)['text'])
+        self.assertNotIn('bird', self.spot(KITE_KID))
+        self.f.life.offset += 24*HOUR
+        self.assertEqual('pidgeot', self.spot(KITE_KID)['bird'])
+        self.assertIn('左边袖子', self.talk(KITE_KID)['text'])
+        kid = self.spot(KITE_KID)
+        self.assertTrue(kid['button'])
+        self.assertNotIn('bird', kid)
+        self.assertIn('缝在', self.talk(KITE_KID)['text'])
 
     def test_kite_letter_is_answered_the_next_day(self):
         for how in ('fly', 'mail'):

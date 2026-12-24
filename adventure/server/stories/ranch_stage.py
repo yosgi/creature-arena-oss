@@ -9,6 +9,7 @@ from world.regions import TILE, Z, cell, center, route
 
 RANCH = Z('ranch')
 LAKE_NET = 'lake_net'
+ROOMS = {RANCH, Z('room.wool_shed'), Z('room.dog_house'), Z('room.cheese_house')}
 KEEP = 40  # seconds an act is still told to a page that comes later
 
 
@@ -49,7 +50,7 @@ def lake_smells(field):
 
 def view(field, z):
     """For the client: the clock, the hour, and the acts of the last while."""
-    if z != RANCH:
+    if z not in ROOMS:
         return {}
     field.ranch_acts = {k: a for k, a in field.ranch_acts.items() if field.now-a['at'] < KEEP}
     return dict(ranch=dict(t=round(field.now, 2), hour=round(field.life.hour(field.now), 2),

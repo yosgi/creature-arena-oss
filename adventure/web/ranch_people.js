@@ -7,7 +7,7 @@ import { passing } from './maps/ranch_flock.js'
 
 const { sin, cos, abs, floor, min, max, hypot, PI } = Math
 const TILE = 24, INK = '#352536', SKIN = '#f0c3a0'
-const OWN = new Set(['ranch_fraud', 'ranch_sheep', 'farm_dog', 'farm_ewe', 'farm_kid', 'farm_kite'])
+const OWN = new Set(['ranch_fraud', 'ranch_sheep', 'farm_dog', 'farm_ewe', 'farm_kid', 'farm_kite', 'farm_weaver', 'farm_shepherd', 'farm_dairy'])
 export const owns = id => OWN.has(id)
 const at = (x, y) => [x * TILE + 12, y * TILE + 12]
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v))
@@ -77,6 +77,23 @@ function person(art, c, look, u, v, face, t, { pose = null, age = 9, step = null
     if (gap < 2.6) for (const s of [-1, 0, 1]) art.line(x + s * 4, top - 7, x + s * 7, top - 11, '#fff1ab', 1.3)
   }
   if (pose === 'crouch') limb(art, x - 4, top + 3, x - 11, top + 7 + sin(t * 5) * 1.5, sleeve)
+  // Work at the bench: the shuttle, the rag on an old medal, the spoon in the milk.
+  if (pose === 'weave') {
+    const k = sin(t * 3.2) * 8
+    for (const s of [-1, 1]) limb(art, x + s * 6, top + 1, x + k + s * 3, top + 5, sleeve)
+    art.line(x - 12, top + 7, x + 12, top + 7, '#c59ad0', 1.6); art.rect(x + k - 3, top + 5, 7, 3, '#a56f43')
+  }
+  if (pose === 'polish') {
+    const a = t * 7
+    art.oval(x, top + 4, 4.6, 4.6, '#7a4f1e'); art.oval(x, top + 4, 3.6, 3.6, '#d9dfe4'); limb(art, x - 6, top + 1, x - 4, top + 5, sleeve)
+    limb(art, x + 6, top + 1, x + cos(a) * 2.4, top + 4 + sin(a) * 2, sleeve); if (sin(t * 2) > .8) art.rect(x + 2, top, 2, 2, '#ffffff')
+  }
+  if (pose === 'stir') {
+    const a = t * 3, px = x + cos(a) * 4
+    limb(art, x + 6, top + 1, px + 3, top + 1 + sin(a) * 1.5, sleeve); art.line(px + 3, top + 1, px, top + 9, '#b98452', 1.8)
+    art.oval(x, top + 11, 9, 3.6, INK); art.rect(x - 9, top + 11, 18, 5, INK); art.oval(x, top + 10.5, 7.8, 2.6, '#fff6e0')
+    for (let n = 0; n < 3; n++) { const q = (t * .5 + n / 3) % 1; c.save(); c.globalAlpha *= .5 * (1 - q); art.oval(x - 5 + n * 5 + sin(t * 2 + n) * 2, top + 6 - q * 20, 2.2 + q * 2, 2 + q * 2, '#ffffff'); c.restore() }
+  }
   if (pose === 'look') limb(art, x + 5, top, x + 5, top - 9, sleeve)
   if (pose === 'slump' || pose === 'sigh') { drop(art, x + 9, y + sink - 22 + (t * 5) % 5); if (pose === 'sigh') art.oval(x - 11 - (t * 6) % 7, y - 17, 2.6, 1.8, '#ffffffaa') }
   if (pose === 'away' && !art.talking || pose === 'away' && age < 2.5) drawEmote(c, EMOTES.note, x, y, t, 34)
@@ -220,7 +237,7 @@ function head(art, c, key, u, v, face, scale, nod) {
   c.save(); c.beginPath(); c.rect(u - 40, cut - 60, 80, 60 + nod * 3); c.clip(); art.sprite(key, u + nod, v + nod * 3, face, 'Idle', scale, 0, false, true); c.restore()
 }
 // The thought over his head: one sheep and a number; the twelfth is only an outline.
-function thought(art, c, u, v, n, missing, k = 1) {
+export function thought(art, c, u, v, n, missing, k = 1) {
   const { rect, oval } = art, x = u - 2, y = v - 47
   c.save(); c.globalAlpha *= k
   oval(u + 2, v - 28, 1.8, 1.5, INK); oval(u, v - 32, 2.8, 2.2, INK); oval(u + 2, v - 28, 1, .8, '#fffdf6'); oval(u, v - 32, 1.9, 1.4, '#fffdf6')
@@ -358,6 +375,7 @@ function kid(art, c, objects, s, u, v, near, t, now, trip, players) {
       art.rect(u - 6, v - 11, 12, 9, '#7a4d63'); art.rect(u - 5, v - 11, 10, 8, '#c98aa0'); art.rect(u - 5, v - 8, 10, 1, '#f3d5dc')
       art.glow(u + 11, v - 6, 22, '#ffcf6a'); art.rect(u + 8, v - 9, 6, 8, INK); art.rect(u + 9, v - 8, 4, 6, '#ffe79a')
     }
+    if (s.button) button(art, u + 6, v - 8)
     if (s.state === 'found' && !s.kite) kite(art, u - 13, v - 12, t)
     if (s.call && !art.talking) callMark(art, u, v + 5, t)
   }])
@@ -375,12 +393,31 @@ function kid(art, c, objects, s, u, v, near, t, now, trip, players) {
     objects.push([9000, () => letter(art, x, y)])
   }
 }
+// It flew all night with the letter: asleep at the dairy's door, a sailor's button at its foot.
+const asked = new Set()
+function tiredBird(art, c, objects, form, t, ids) {
+  const [u, v] = at(44, 13), key = ids[form]
+  if (!asked.has(form)) { asked.add(form); art.loadWild?.([form]).catch(() => asked.delete(form)) }
+  if (!art.imgs[key + 'Idle']?.bounds) return
+  objects.push([v, () => {
+    lying(art, c, key, u, v, 0, fit(art, key, 30), t, 5)
+    button(art, u + 13, v + 3); drawEmote(c, EMOTES.sleep, u, v, t, 24)
+  }])
+}
+const button = ({ oval, rect }, x, y) => { oval(x, y, 3.2, 3, INK); oval(x, y, 2.3, 2.1, '#ffd45e'); rect(x - 1, y - .5, .8, .8, INK); rect(x + .5, y - .5, .8, .8, INK) }
 // Taken down from the tree, the kite sails into the hands of whoever reached for it.
 function kiteDown(art, objects, act, now, t, players) {
   const age = now - act.at, p = players?.[act.seat]?.pos
   if (age > 2.6 || !p) return
   const [u, v] = act.from, k = soft(clamp(age / 1.7)), x = mix(u, p[0], k) + sin(k * PI * 2) * 13, y = mix(v, p[1] - 38, k)
   objects.push([9000, () => { kite(art, x, y, t); letter(art, x + 5, y + 21) }])
+}
+// At home: everybody goes on with their work and looks up when somebody comes close.
+const WORK = { farm_weaver: 'weave', farm_shepherd: 'polish', farm_dairy: 'stir' }
+function atWork(art, c, s, u, v, near, t) {
+  const close = hypot(near[0] - u, near[1] - v) < 62, busy = !art.talking || t % 7 < 3
+  person(art, c, art.dressed(s.trainer, s.outfit), u, v, close ? toward(near[0], near[1], u, v) : 0, t, { pose: busy && (!close || toward(near[0], near[1], u, v) < 2) ? WORK[s.id] : null })
+  if (s.call && !art.talking) callMark(art, u, v, t)
 }
 // Two of the flock stop on the road to the lake and will go no further (scene 8).
 function uneasy(art, c, objects, near, t, now, ids) {
@@ -406,9 +443,12 @@ export function draw(art, c, objects, trip, view, me, t, ids, players) {
     if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, me, t, now)
     else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, me, t, now, ids)])
     else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, me, t, now, ids, acts.strap)])
+    else if (WORK[s.id]) objects.push([v, () => atWork(art, c, s, u, v, me, t)])
     else if (s.id === 'farm_kid') kid(art, c, objects, s, u, v, me, t, now, trip, players)
     else objects.push([v, () => kite(art, u - 14, v - 46 + sin(t * 2) * 1.5, t)])
   }
+  const child = trip.spots.find(s => s.id === 'farm_kid')
+  if (child?.bird && seen(...at(44, 13))) tiredBird(art, c, objects, child.bird, t, ids)
   if (acts.pay) coins(art, objects, acts.pay, now, players, 33 * TILE + 12, 29 * TILE + 12, false)
   if (acts.refund) coins(art, objects, acts.refund, now, players, 33 * TILE + 12, 29 * TILE + 12, true)
   if (acts.kite) kiteDown(art, objects, { ...acts.kite, from: [57 * TILE - 2, 32 * TILE - 34] }, now, t, players)

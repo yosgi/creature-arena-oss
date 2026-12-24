@@ -14,6 +14,7 @@ from math import dist
 from i18n import listing, say
 from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
+from stories.ranch_eggs import BIRD, COUNT_HOME, DOGS, ranch_eggs
 from stories.ranch_stage import perform, staged_panel, trail, trail_time
 from world.places import SPOTS
 from world.regions import Z, center
@@ -31,6 +32,7 @@ SCENERY = ('farm_well', 'farm_hay', 'farm_trough', 'farm_scarecrow')
 # letter was sent ("way:day"), and the answer.
 BLANKET, HEARD, ROPE, COUNTED = 'farm_blanket', 'farm_heard', 'farm_rope', 'farm_counted'
 LETTER, REPLY = 'farm_letter', 'farm_reply'
+FLOWN = 'farm_bird'  # form of the partner that carried the letter
 # Who gets the blanket and how the letter travels are decided by both.
 JOINT.update({WEAVER: ('lamb', 'ewe'), KITE_KID: ('fly', 'mail')})
 ALONE.update((WEAVER, KITE_KID))
@@ -49,7 +51,7 @@ LOOKS = {WEAVER: (7, 'purple_dress'), SHEPHERD: (0, 'explorer'), DAIRYMAID: (3, 
 
 STORY = {WEAVER, SHEPHERD, DAIRYMAID, KITE_KID, DOG, EWE, KITE, BOARD, *WOOL, *SCENERY}
 
-VERBS = {DOG: '陪它坐坐', EWE: '看看它', KITE: '够风筝', BOARD: '看告示'}
+VERBS = {EWE: '看看它', KITE: '够风筝', BOARD: '看告示'}
 
 WOOL_LINES = {
     WOOL[0]: '一团白羊毛勾在树篱上，底下的草被踩出一条窄窄的小路。看来有只羊天天从这儿抄近道。',
@@ -89,6 +91,7 @@ def said(*rows):
 
 class RanchLife:
     def init_farm(self):
+        self.farm_tale = None
         self.farm_later = []  # [time, seat, line]: thanks that wait until a scene is over
 
     def tick_farm(self):
@@ -156,6 +159,12 @@ class RanchLife:
         if k == KITE_KID:
             how = self.farm_letter()[0]
             point['kite'] = how == 'fly' and not self.farm_replied()
+            if how == 'bird':
+                point['button'] = REPLY in self.flags
+                form = self.flags.get(FLOWN)
+                if (self.farm_replied() and REPLY not in self.flags
+                    and form not in [p.get('lead') for p in self.players]):
+                    point['bird'] = form
             # Waiting for the kite, holding it, or done with it.
             point['state'] = 'sent' if how else 'found' if KITE in self.flags else 'waiting'
         return point
@@ -208,7 +217,7 @@ class RanchLife:
         elif key == DAIRYMAID:
             rows = self.farm_dairy()
         else:
-            rows, buttons = self.farm_kid()
+            rows, buttons = self.farm_kid(ticket)
         # The registered name of the place is descriptive; the panel uses the plain name.
         title = {DOG: '大麦', EWE: '白糖'}.get(key, name)
         return staged_panel(self, dict(ticket=ticket, id=key, title=title, buttons=buttons,
@@ -294,6 +303,9 @@ class RanchLife:
 
     def farm_dairy(self):
         how, _ = self.farm_letter()
+        if how == 'bird' and self.farm_replied():
+            return said(('团嫂', '小豆让我把那颗扣子缝在他袖子上。左边，跟他爸爸少的那颗一边。'),
+                        ('团嫂', '门口那只飞累的，我给它盖了块擦奶酪的布。锅里有热牛奶，你们也喝。'))
         if self.farm_replied():
             return said(('团嫂', '小豆今天多吃了一碗饭。说要快点长高，下次自己爬树取风筝。'),
                         ('团嫂', '锅里有热牛奶，自己倒。杯子在架子上，别用最小的那只，那是小豆的。'))
@@ -303,8 +315,15 @@ class RanchLife:
                     ('团嫂', '门口那个是我家小豆。他爸爸跟船出海了，他一刮南风就写信，绑在风筝上。'),
                     ('团嫂', '昨天线断了，风筝往东南飞了。他站在那儿等它自己飞回来，怎么叫都不进屋。'))
 
-    def farm_kid(self):
+    def farm_kid(self, ticket):
         how, _ = self.farm_letter()
+        if how == 'bird':
+            if not self.farm_replied():
+                return said(('小豆', '它飞得比风筝还高！！它认得路的，我看出来了！', 'kid:look')), []
+            if ticket == self.farm_tale:
+                return said(('旁白', '奶酪坊门口，它累得睡着了。脚上系着一颗船员的扣子。'),
+                            ('小豆', '是爸爸的！！他左边袖子老是少一颗！！', 'kid:jump')), []
+            return said(('小豆', '扣子缝在我袖子上啦！等爸爸回来，我还给他。', 'kid:point')), []
         if how and self.farm_replied():
             if how == 'fly':
                 return said(('小豆', '昨天晚上海那边有盏灯，亮了三下！妈妈说是船灯。'),
@@ -378,6 +397,7 @@ class RanchLife:
             self.farm_note('老杜说，大麦在等老羊白糖。白糖在草药房旁边养腿。')
         elif key == KITE_KID and self.farm_replied() and REPLY not in self.flags:
             self.flags[REPLY] = '1'
+            self.farm_tale = self.ticket  # this one talk is about the answer
             self.farm_note('小豆收到爸爸的回音了。')
 
     def farm_talk(self, i, resident):
@@ -390,6 +410,33 @@ class RanchLife:
                       (QINGHE, '大麦在前头走两步，回头等一等，再走两步。我那些药，还没它管用。')), QINGHE, both=False)
         return True
 
+
+def egg_open(egg):
+    """When an easter egg may begin. The counting comes back every evening once it has been seen."""
+    def bird(f):
+        return KITE in f.flags and LETTER not in f.flags
+
+    def count(f):
+        # With the strap in the bag, giving it to him comes first.
+        home = COUNTED in f.flags
+        if home != (egg == COUNT_HOME) or not home and ROPE in f.flags:
+            return False
+        takes = {'any'} if home else {DOGS[p['lead']] for p in f.players if p['lead'] in DOGS}
+        fresh = not f.egg_seen(egg) or any(not f.egg_seen(egg, take) for take in takes)
+        return fresh or f.farm_time() == 'home'
+    return bird if egg == BIRD else count
+
+
+def letter_sent(f, seats):
+    """A partner carries the letter: the same step as the kite or the boat."""
+    if LETTER in f.flags:
+        return
+    f.flags[LETTER] = f'bird:{f.life.day(f.now)}'
+    f.flags[FLOWN] = f.egg_scene['cast']['partner']['form']
+    f.farm_note('它叼着小豆的信飞走了，天黑也没回来。')
+
+
+EGGS = ranch_eggs(DOG, EWE, KITE_KID, DOG_HOME, egg_open, letter_sent)
 
 # Character cards (format in people.py).
 CARDS = {
@@ -414,6 +461,7 @@ CARDS = {
         (KITE, '写给爸爸的信飞上了树，我们帮忙取了下来。'),
         (LETTER, 'fly', '和我们一起接上长线，把信放上了天。'),
         (LETTER, 'mail', '把信交给我们，托乔叔捎上了船。'),
+        (LETTER, 'bird', '问我们会飞的伙伴认不认识他爸爸，把信交给了它。'),
         (REPLY, '收到了爸爸的回音。'),
     ]),
     DAIRYMAID: dict(name='团嫂', look=LOOKS[DAIRYMAID], zone=RANCH, line='杯子在架子上，别用最小的那只。', moments=[
@@ -435,4 +483,5 @@ EPISODE = Episode(
     opened=lambda f, i, key: f.farm_met(i, key),
     panel=lambda f, i, key, ticket: f.farm_panel(i, key, ticket),
     resolve=lambda f, i, key, cmd: f.farm_resolve(i, key, cmd),
+    eggs=EGGS,
     cards=CARDS)
