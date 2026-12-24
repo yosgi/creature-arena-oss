@@ -250,12 +250,16 @@ function footprints(art,c,s,u,v,opacity,tracked,actors=[]) {
   c.save()
   c.globalAlpha*=opacity
   for(let j=0;j<4;j++){
-    const along=j*9-12, side=j%2?3:-3
+    const along=j*11-16, side=j%2?4:-4
     const x=u+ca*along-sa*side, y=v+sa*along+ca*side
     if(actors.some(([a,b])=>Math.abs(x-a)<12 && y>b-30 && y<b+3))continue
-    if(tracked)art.oval(x,y,3.6,4,'#fff1b4')
-    art.oval(x,y,2.4,3,tracked?'#533720':'#654e35')
-    art.oval(x+ca*3,y+sa*3,1.2,1.2,tracked?'#fff1b4':'#654e35')
+    // A paw: the pad and four toes in front of it.
+    const paw=(grow,color)=>{
+      art.oval(x,y,3+grow,2.6+grow,color)
+      for(const a of [-.95,-.32,.32,.95]){const b=angle+a;art.oval(x+Math.cos(b)*5,y+Math.sin(b)*5,1.25+grow,1.25+grow,color)}
+    }
+    if(tracked)paw(1.1,'#fff1b4')
+    paw(0,tracked?'#533720':'#5b422b')
   }
   c.restore()
 }

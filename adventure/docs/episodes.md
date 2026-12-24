@@ -177,6 +177,7 @@ talk. Two stories may not claim the same key in `places` or `talks`: the server 
 | `holds`, `seated`, `busy` (`f, i`) | The trainer can do nothing; can act but not walk; must not be interrupted. |
 | `playing` (`f`) | A scene is still being watched, the gaps between its parts included. The news of an open road waits for it. |
 | `posts(f, resident)` | `True` when the story places this resident itself. |
+| `folk(first, hour, sky)` | More people for the map, numbered from `first`: objects like `Resident` in `activities/life.py` with `shown`, `z`, `pos`, `step(f, dt, held)` and `words(f, i)`. See `tide_folk.py`. |
 | `calls_rain(f)` | The story wants rain where its trainers are. |
 
 **What the browser sees**
