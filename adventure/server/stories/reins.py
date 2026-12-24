@@ -153,6 +153,9 @@ class Reins:
         the other."""
         self.suzuno_steps()
         room = self.gym_rooms.get(GYM)
+        if (room and room.stage['state'] != 'away' and not self.reins_seats(GYM)
+                and not self.suzuno_fights()):
+            room.act_out('away', '')  # nobody is there to see her: whoever comes back meets her anew
         if not self.suzuno_teaches():
             # At home, she comes on stage by herself (Room.tick).
             stage = room and room.seats() and room.stage['state'] != 'away'

@@ -667,6 +667,27 @@ class Lesson(unittest.TestCase):
         run(f, 3)
         self.assertTrue(f.players[1]['ride']['lent'])
 
+    def test_whoever_comes_back_to_an_empty_stage_meets_her_anew(self):
+        # Only the second trainer has won: while offline there is nobody she has a reason to wait for.
+        f = self.start(solo=False, won=(1,))
+        put(f, 1, GYM, 12, 5)
+        run(f, 12)
+        f.panel[1] = None
+        self.assertNotEqual('away', f.gym_rooms[GYM].stage['state'])
+        put(f, 1, GYM, 12, 18)
+        f.offline[1] = True
+        run(f, 3)
+        self.assertEqual('away', f.gym_rooms[GYM].stage['state'])
+        f.offline[1] = False
+        run(f, 1)
+        put(f, 1, GYM, 12, 5)
+        run(f, 20)
+        self.assertEqual('gym', f.suzuno)
+        f.panel[1] = None
+        put(f, 1, GYM, 12, 4)
+        f.inspect(1, 'wind_rematch')
+        self.assertTrue(f.panel[1])
+
     def test_only_after_the_badge(self):
         f = self.start(won=())
         self.assertEqual(set(), self.ids(f))
