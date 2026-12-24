@@ -1,5 +1,6 @@
 """A mistake in the game costs one action or a moment, not the room (server/rooms/rewind.py)."""
 import asyncio
+import dataclasses
 import json
 import tempfile
 import unittest
@@ -7,14 +8,21 @@ from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
 
+from battle.encounter import member
 from battle.trials import Trial
 from field.wild import Field
 from rooms import rewind
 from rooms.room import Room, join, loop
+from sample_egg import SAMPLE
+from stories import eggs
 from stories.lake import NET
+from test_eggs import EggCase
 from test_growth import Peer
+from world.places import SPOTS
+from world.regions import center, clear
 
 ROOT = Path(__file__).resolve().parents[1]
+EGGS = tuple(eggs.TABLE.values())  # test_eggs.py empties the table while it runs
 
 
 def play(room, solo=False):
@@ -52,7 +60,7 @@ class Rooms(unittest.IsolatedAsyncioTestCase):
         seats = [await join(self.app, peers[0], dict(code=''), 'a')]
         room = seats[0].room
         if not solo:
-            code = next(iter(self.app['rooms']))
+            code = next(reversed(self.app['rooms']))
             peers.append(Peer())
             seats.append(await join(self.app, peers[1], dict(code=code), 'b'))
         play(room, solo)
@@ -112,6 +120,71 @@ class Actions(Rooms):
         with patch.object(Field, 'stroll', lambda *a: 1/0), self.assertLogs(level='ERROR'):
             self.send(room, 0, 'axis', [1, 0])
         self.assertTrue(room.game.field.players[1]['sneak'])
+
+    async def test_what_was_won_in_a_step_is_not_undone_by_walking(self):
+        for what in ('partner', 'coins', 'saved'):
+            with self.subTest(what):
+                room, _, _ = await self.open()
+                self.send(room, 1, 'axis', [1, 0])
+                room.game.tick(.075)
+                f = room.game.field
+                if what == 'partner':
+                    f.books[0].append(dict(f.books[0][0]))
+                elif what == 'coins':
+                    f.life.coins[0] += 100
+                else:
+                    f.flags['won'] = '1'
+                    f.want_save = True
+                    room.save()
+                before = state(room)
+                with patch.object(Field, 'stroll', lambda *a: 1/0), self.assertLogs(level='ERROR'):
+                    self.send(room, 1, 'axis', [1, 0])
+                self.assertEqual(before[:4], state(room)[:4])
+                self.assertEqual(before[4], state(room)[4])
+
+    async def test_a_shared_copy_is_never_older_than_a_payment(self):
+        room, _, _ = await self.open()
+        room.game.field.life.coins[:] = [500, 500]
+        for _ in range(rewind.BUDGET+3):
+            self.send(room, 0, 'sneak')
+
+        def pay(field, i, value):
+            field.life.coins[i] -= 100
+        with patch.object(Field, 'interact', pay):
+            self.send(room, 1, 'interact', 'inspect')
+            self.send(room, 0, 'interact', 'inspect')
+        with patch.object(Field, 'interact', pays_and_breaks), self.assertLogs(level='ERROR'):
+            self.send(room, 0, 'interact', 'inspect')
+        self.assertEqual([400, 400], room.game.field.life.coins)
+
+    async def test_numbers_that_a_page_remembers_do_not_come_twice(self):
+        room, _, _ = await self.open()
+        room.rewind.take()
+
+        def numbers(f):
+            return [getattr(getattr(f, part) if part else f, name)
+                    for part, names in rewind.SERIALS.items() for name in names]+f.bond_ticket
+        f = room.game.field
+        for part, names in rewind.SERIALS.items():
+            for name in names:
+                holder = getattr(f, part) if part else f
+                setattr(holder, name, getattr(holder, name)+3)
+        f.bond_ticket[1] += 2
+        late = numbers(f)
+        room.rewind.back()
+        self.assertEqual(late, numbers(room.game.field))
+
+    async def test_how_often_rooms_went_back_is_told_once_a_minute(self):
+        rewind.COUNT.clear()
+        room, _, _ = await self.open()
+        with patch.object(Field, 'interact', pays_and_breaks), self.assertLogs(level='ERROR'):
+            for _ in range(3):
+                self.send(room, 0, 'interact', 'inspect')
+        with self.assertLogs(level='WARNING') as logs:
+            rewind.report()
+        self.assertIn('3 actions, 0 steps', logs.output[0])
+        with self.assertNoLogs():
+            rewind.report()
 
     async def test_a_page_that_only_fails_loses_its_connection_and_never_the_game(self):
         room, _, seats = await self.open()
@@ -192,19 +265,16 @@ class Steps(Rooms):
     async def test_the_same_moment_that_fails_again_goes_further_back_and_then_closes_unsaved(self):
         room, peers, _ = await self.open()
         guard, times = room.rewind, []
-        for _ in range(4):  # copies five seconds apart
+        for _ in range(4):
             guard.step()
             room.game.field.now += rewind.STEP
-        wall, put = room.game.field.now-1, guard.put
+        put = guard.put
         guard.put = lambda copy: (times.append(copy.at), put(copy))
-        with self.broken(lambda f: f.now >= wall or times), self.assertLogs(level='ERROR') as logs, \
-                patch.object(room, 'save') as save:
+        with self.broken(lambda f: True), self.assertLogs(level='ERROR') as logs, patch.object(room, 'save') as save:
             self.assertTrue(await self.run_for(lambda: not self.app['rooms']))
             save.assert_not_called()
-        self.assertEqual(sorted(times, reverse=True), times)
-        self.assertEqual(len(set(times)), len(times))
-        self.assertLessEqual(len(times), rewind.LADDER+1)
-        self.assertGreaterEqual(len(times), 3)
+        self.assertEqual(2, len(times))
+        self.assertGreater(times[0], times[1])
         self.assertTrue(all(p.closed for p in peers))
         self.assertTrue(any('closing the room' in line for line in logs.output))
 
@@ -218,7 +288,7 @@ class Steps(Rooms):
                 return True
         with self.broken(once), self.assertLogs(level='ERROR'):
             self.assertTrue(await self.run_for(lambda: failed and room.game.field.now > failed[0]+1.3))
-        self.assertIsNone(room.rewind.used)
+        self.assertEqual(0, room.rewind.tries)
 
     async def test_other_rooms_go_on(self):
         room, _, _ = await self.open()
@@ -310,6 +380,84 @@ class Battles(Rooms):
         self.assertTrue(room.rewind.back())
         self.assertTrue(match.closed)
         self.assertEqual([None, None], room.game.field.fights)
+
+    async def test_a_friend_whose_joining_is_undone_does_not_hold_up_the_battle(self):
+        from field.encounters import active_slots
+        for known in (False, True):  # whether the engine has the second party already
+            with self.subTest(known=known):
+                room, _, _ = await self.open()
+                f = room.game.field
+                mon = next(iter(f.wild.values()))
+                for p in f.players:
+                    p.update(region=mon['region'], pos=list(mon['pos']))
+                f.start(0, mon)
+                match = f.fights[0].game
+                match.meta.update(loaded=[True, True], mounted=[True, True], count=0)
+                room.rewind.take()
+                f.enter_wild(1, f.fights[0])
+                self.assertEqual([True, False], match.meta['mounted'])
+                self.assertTrue(active_slots(f, 1))
+                match.joined = known
+                self.assertTrue(room.rewind.back())
+                self.assertIs(match, room.game.field.fights[0].game)
+                self.assertIsNone(room.game.field.fights[1])
+                self.assertIsNone(match.newcomer())
+                self.assertEqual([True, True], match.meta['mounted'])
+                self.assertEqual([False, known], match.assist)
+
+
+class EveryEgg(EggCase):
+    """An easter egg can be copied at every step, and the copy plays on to the same end."""
+
+    def test_the_copy_of_a_scene_plays_on(self):
+        # Those of the stories, whatever they are, and the one of the tests.
+        for egg in (*EGGS, SAMPLE):
+            if getattr(egg, 'turns_back', None):
+                egg = dataclasses.replace(egg, turns_back=None)  # the story would not let it count yet
+            for take in egg.takes:
+                with self.subTest(egg=egg.id, take=take), patch.dict(eggs.TABLE, {egg.id: egg}), self.assertNoLogs(level='ERROR'):
+                    self.setUpScene(egg, take)
+                    steps, scene = len(egg.takes[take].steps), self.f.egg_scene
+                    reached = 0
+                    for _ in range(3000):
+                        if not self.f.egg_scene:
+                            break
+                        scene = self.f.egg_scene
+                        reached = max(reached, scene['next'])
+                        self.room.game = rewind.Copy(self.room.game).game()
+                        self.f = self.room.game.field
+                        self.f.tick(.05)
+                        json.dumps([self.f.view(i) for i in (0, 1)], default=str)
+                    self.assertIsNone(self.f.egg_scene)
+                    self.assertEqual(steps, reached)
+                    self.assertTrue(self.f.egg_seen(egg.id, take))
+
+    def setUpScene(self, egg, take):
+        self.room.game = Room().game
+        game = self.room.game
+        game.open_picker()
+        for i in (0, 1):
+            game.choose(i, [0])
+        self.f = f = game.field
+        self.settle(f)
+        form = next(form for form, name in egg.who.items() if name == take)
+        f.books[0][0].update(member(form, 8, egg.z), form=form)
+        f.sync_lead(0)
+        f.wild.clear()
+        for i, p in enumerate(f.players):
+            beside = [center(egg.at[0]+x, egg.at[1]+y) for x, y in ((0, 1), (1, 1), (-1, 1), (0, 2), (1, 0), (-1, 0), (0, -1))]
+            p.update(region=egg.z, pos=[at for at in beside if clear(at, egg.z, ())][i], slot=0)
+        self.calm(f, .1)
+        # Somebody of a story who is only there at a certain point of it.
+        real = f.location
+
+        def location(key, z=None):
+            spot = SPOTS[key]
+            return real(key, z) or dict(spot, id=key, kind=spot.get('kind', 'story'), trainer=spot.get('trainer', 3))
+        with patch.object(f, 'location', location):
+            f.egg_begin(egg, take, 0, 0)
+        vars(f).pop('location', None)
+        self.assertTrue(f.egg_scene)
 
 
 class Scenes(Rooms):

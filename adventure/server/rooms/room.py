@@ -77,16 +77,26 @@ class Room:
             logging.exception('Checkpoint failed')
             self.save_error = True
         self.saved_at = self.clock()
+        if self.rewind:
+            self.rewind.touched |= self.gained()
         if self.game.field:
             self.game.field.want_save = False
 
     def key_moment(self):
         """A longer partner book or a trainer in another region counts as a key moment."""
-        f = self.game.field
-        now = (tuple(len(b) for b in f.books), tuple(p['region'] for p in f.players))
+        now = self.standing()
         changed = self.moment is not None and now != self.moment
         self.moment = now
         return changed
+
+    def standing(self):
+        f = self.game.field
+        return tuple(len(b) for b in f.books), tuple(p['region'] for p in f.players)
+
+    def gained(self):
+        """Whether something happened that is or will be saved at once."""
+        f = self.game.field
+        return bool(f and (f.want_save or self.moment not in (None, self.standing())))
 
     def autosave(self, now=None):
         """Called once per main loop step. Return whether it saved."""
@@ -332,6 +342,7 @@ async def loop(app):
         counter += 1
         if counter%(800*substeps) == 0:
             forget(app['creates'], day=counter%(800*60*24*substeps) == 0)
+            rewind.report()
         sends = []
         for code, r in list(rooms.items()):
             try:
