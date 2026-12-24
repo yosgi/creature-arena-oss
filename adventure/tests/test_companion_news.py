@@ -120,6 +120,25 @@ class Told(unittest.TestCase):
         f.mate_grew('wartortle', 'blastoise')
         self.assertEqual([['grew', 'squirtle', 'blastoise']], [row[:3] for row in f.mate_news])
 
+    def test_a_new_partner_that_evolves_at_once_is_one_piece_of_news(self):
+        f = solo()
+        self.news(f, 'caught', 'psyduck', 'psyduck', age=0)
+        f.mate_grew('psyduck', 'golduck')
+        self.assertEqual([['caught', 'psyduck', 'golduck']], [row[:3] for row in f.mate_news])
+        heard = listen(f, NEWS_AGE+30)
+        self.assertEqual(3, len(heard))
+        self.assertIn(FORMS['golduck'], str(heard[0][2]))
+        self.assertNotIn(FORMS['psyduck'], str(heard[0][2]))
+
+    def test_one_that_evolves_while_she_tells_about_it_is_told_too(self):
+        f = solo()
+        self.news(f, 'caught', 'psyduck', 'psyduck')
+        while not any(f.speech):
+            f.tick(.1)
+        f.mate_grew('psyduck', 'golduck')
+        listen(f, 20)
+        self.assertEqual([['grew', 'psyduck', 'golduck']], [row[:3] for row in f.mate_news])
+
     def test_a_real_evolution_is_told(self):
         f = solo()
         partners(f, 8, 'pichu', 'mareep')

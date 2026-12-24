@@ -297,12 +297,17 @@ class Bond:
 
     # ---- What the solo companion has to tell ----
     def mate_grew(self, old, new):
-        """One of her partners evolved. Everybody sees it walking there, so she tells it soon."""
+        """One of her partners evolved. Everybody sees it walking there, so she tells it soon. Of one
+        she has not even told about she only says what it is now."""
         for row in self.mate_news:
-            if row[0] == 'grew' and row[2] == old:
-                old = row[1]
-                self.mate_news.remove(row)
-                break
+            if row[2] != old or self.telling and self.telling[0] is row:
+                continue
+            if row[0] == 'caught':
+                row[2] = new
+                return
+            old = row[1]
+            self.mate_news.remove(row)
+            break
         self.mate_news.append(['grew', old, new, self.now])
         del self.mate_news[:-NEWS_KEPT]
 
