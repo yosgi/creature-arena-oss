@@ -66,7 +66,7 @@ export function catchLabel(m,p) {
 }
 // Choosing what the interact key does: people, story spots and signs count as TALK_BONUS pixels
 // nearer, so doors, paths, glints, trees and rocks behind do not take over while standing beside a
-// person. Standing in a doorway, the door always wins (see promptNear). prev is the
+// person. Standing in a doorway, the door always wins (see promptNear and actions.decide). prev is the
 // last choice (JSON key): it is kept while present and at most KEEP_INTERACT pixels worse than the
 // best, so the button does not flicker. Wild creatures and friends are ranked together with this
 // result in actions.pickAction.

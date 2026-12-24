@@ -187,6 +187,8 @@ const [url,maps,outdoors]=[%s,JSON.parse((await import('node:fs')).readFileSync(
 const W=await import(url+'world.js'), C=await import(url+'field/context.js'), n=await import(url+'field/nearby.js'), A=await import(url+'actions.js')
 W.initWorld({field:{tile:24,forms:{},zones:maps.slice(0,outdoors).map(()=>({name:'x'})),rooms:[],looks:[],items:{},regionIds:[]},partners:[]},{})
 const bad=[]; let asked=0
+// standing in front, knocked down behind, knocked down in front with no ball left
+const WILD=[{front:true,rate:90},{front:false,down:9,rate:90},{front:true,down:9,rate:90,empty:true}]
 maps.forEach((map,region)=>{ W.enterRegion(region,{...map,item:'x'})
   map.gates.forEach((g,k)=>{ for(const [u,v] of [[0,0],[-9,-9],[9,8]]) for(const seat of [0,1]) for(let face=0;face<8;face++) {
     const pos=[g.x*24+12+u,g.y*24+12+v], me={face,pos,region}, other={face:0,pos,region}, who=(a,b)=>[7,'甲',3,a,b,0,0,false]
@@ -194,7 +196,7 @@ maps.forEach((map,region)=>{ W.enterRegion(region,{...map,item:'x'})
     for(const more of [{people:[who(g.x,g.y)]},{people:[who(g.x,g.y-1),who(g.x+1,g.y),who(g.x,g.y+1)]},{keeper:['乙',1,'plain',g.x,g.y-.4,'']},{trip:{spots:[{id:'s',x:g.x,y:g.y,name:'丙',kind:'talk',trainer:1}]}}]) {
       C.setState({players:seat?[other,me]:[me,other],scene:{...base,...more}},seat)
       n.promptNear(...pos); n.promptNear(...pos)
-      const got=A.decide({interact:A.interactCandidate(n.interactPick),wild:{d:0,reach:true,front:true,down:9,rate:90},counter:n.deskNear?'near':false},'throw')
+      const got=A.decide({interact:A.interactCandidate(n.interactPick),wild:{d:0,reach:true,...WILD[asked%%3]},counter:n.deskNear?'near':false},'throw')
       asked++
       if(n.interact!==k||got.primary!=='interact')bad.push([region,k,seat,face,n.interact,got.primary])
     } } }) })
@@ -204,6 +206,20 @@ console.log(JSON.stringify([asked>9000,bad.length,bad.slice(0,5)]))
                               capture_output=True, text=True, timeout=120)
         self.assertEqual(0, done.returncode, done.stderr[-1500:])
         self.assertEqual([True, 0, []], json.loads(done.stdout))
+
+    def test_a_catch_in_front_of_a_doorway_is_not_lost_to_the_door(self):
+        """Knocked down it lies there for a few seconds: the throw keeps the large key, whatever the
+        key said before, and the way out stays on the small one."""
+        code = """
+const A=await import(%s+'actions.js'), out=new Set()
+for(const prev of [null,'interact','throw','challenge']) for(const d of [0,6,16]) for(const wd of [4,16,40,90]) for(const front of [true,false]) {
+  const got=A.decide({interact:A.interactCandidate({kind:'door',id:0,d,front,doorway:true}),wild:{d:wd,front:true,reach:true,down:9,rate:90}},prev)
+  out.add(got.primary+' '+got.chip) }
+console.log(JSON.stringify([...out]))
+""" % json.dumps(WEB.as_uri()+'/')
+        done = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, timeout=60)
+        self.assertEqual(0, done.returncode, done.stderr[-1500:])
+        self.assertEqual(['throw interact'], json.loads(done.stdout))
 
 
 if __name__ == '__main__':

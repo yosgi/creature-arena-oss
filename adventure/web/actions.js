@@ -57,8 +57,9 @@ export function pickAction(cands, prev = null, counter = false, peer = false) {
 }
 
 // Whether "challenge your friend" may use the chip. Not in couch play (the journal still offers
-// it), nor with an AI partner, an offline friend, a pending invitation, during a scene of either, during the 30 s cooldown
-// (also enforced by the server), in a battle, while fishing, or too far away.
+// it), nor with an AI partner, an offline friend, a pending invitation, during a scene of
+// either, during the 30 s cooldown (also enforced by the server), in a battle, while fishing, or too
+// far away.
 export const PEER_REACH = 48
 export function peerAvailable({ couch, solo, trip, me, peer, region, busy, fishing, d }) {
   if (couch || solo || fishing || busy || !trip || trip.bot || trip.invited || trip.duelWait > 0 || trip.hush?.some(Boolean)) return false
@@ -71,7 +72,7 @@ export function peerAvailable({ couch, solo, trip, me, peer, region, busy, fishi
 export const SEAT_STEP = 36
 export function interactCandidate(pick) {
   if (!pick) return null
-  if (pick.doorway) return { act: 'interact', d: -99, front: true, tier: 0 }   // before everything, see promptNear
+  if (pick.doorway) return { act: 'interact', d: -99, front: true, tier: 0, doorway: true }   // before everything, see promptNear
   const here = !!pick.id?.play && pick.d < SEAT_STEP
   return { act: 'interact', far: !!pick.far, d: here ? 0 : pick.d, front: pick.front || here, tier: here || pick.kind === 'talk' || pick.kind === 'sign' ? 0 : 1 }
 }
@@ -91,7 +92,11 @@ export function wildCandidate(t) {
 //   o.fishing   while fishing the area belongs to the reel / release buttons
 export function decide(o, prev = null) {
   if (o.fishing) return { primary: null, chip: null }
-  const cands = [o.interact, wildCandidate(o.wild)].filter(Boolean)
+  // A creature knocked down in front of somebody in a doorway is there for a few seconds only: the
+  // throw keeps the large key and the way through is on the small one. Then it is up again, so
+  // nobody is locked in.
+  const wild = wildCandidate(o.wild), last = o.interact?.doorway && wild?.closest && wild.front
+  const cands = [last ? { ...o.interact, d: wild.d + 1, front: false } : o.interact, wild].filter(Boolean)
   return pickAction(cands, prev, o.counter || false, !!o.peer && peerAvailable(o.peer))
 }
 
