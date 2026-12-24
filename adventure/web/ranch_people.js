@@ -394,7 +394,9 @@ export function herder(trip, old, owner, dt) {
   if (!trip?.ranch || !old) return null
   // After a lost battle he stays with it, for it is wide awake now.
   if (!trip.spots.some(s => s.id === 'ranch_sheep' && s.awake || trip.point?.id === 'ranch_fraud' && s.id === 'ranch_fraud' && s.mood === 'caught')) return null
-  const [x, y] = old.pos, [a, b] = at(...BESIDE), far = hypot(a - x, b - y), k = min(1, dt * 110 / max(1, far)), pos = [mix(x, a, k), mix(y, b, k)], moving = far > 1
+  const [x, y] = old.pos, [a, b] = at(...BESIDE), far = hypot(a - x, b - y),
+    // Over the lawn he walks. Whoever comes back from elsewhere finds him there: no way through walls.
+    k = far > 200 ? 1 : min(1, dt * 110 / max(1, far)), pos = [mix(x, a, k), mix(y, b, k)], moving = far > 1
   return { ...old, pos, anchor: [...owner], trail: [[...owner]], length: hypot(pos[0] - owner[0], pos[1] - owner[1]), headingAt: pos, moving, face: moving ? toward(a, b, x, y) : 7 }
 }
 

@@ -42,6 +42,16 @@ class ActionButton(unittest.TestCase):
         self.assertEqual('', out.stderr)
         self.assertEqual([[300, 300], [300, 300], [7, 8], False, True, True], json.loads(out.stdout))
 
+    def test_amu_does_not_walk_through_walls_to_his_lamb(self):
+        out = subprocess.run(['node', '--input-type=module', '-e', """
+          const r = await import(%s)
+          const trip = { ranch: {}, spots: [{ id: 'ranch_sheep', awake: true }] }
+          const from = pos => r.herder(trip, { pos }, [0, 0], .1).pos
+          console.log(JSON.stringify([from([200, 500]), from([800, 700])[0] > 780]))
+        """ % json.dumps((WEB / 'ranch_people.js').as_uri())], capture_output=True, text=True, timeout=30)
+        self.assertEqual('', out.stderr)
+        self.assertEqual([[32*24+12, 31*24+12], True], json.loads(out.stdout))
+
     def test_offer_text_never_repeats_the_verb(self):
         r = self.run_node("""
           console.log(JSON.stringify([a.offerText('阿牧'), a.offerText('抛绳',{verb:'抛绳'}), a.offerText('鸟窝',{verb:'查看',front:1}),
