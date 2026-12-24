@@ -744,7 +744,8 @@ export function drawSwimmer(art,c,ids,row,u,v,t,near,night,dt,rim=0) {
   if(k>0) {
     // Surfaced: the lower 30 % stays under water.
     const depth=(1-k)*bounds.height*.8*up, line=v+2, base=v+5+bob+depth, src=shiny?null:art.imgs[name]
-    const draw=alpha=>{ c.globalAlpha*=alpha; if(src) c.drawImage(src,f*w,r*h,w,h,Math.round(u-bounds.mid*up),Math.round(base-bounds.bottom*up),Math.round(w*up),Math.round(h*up)); else art.sprite(ids[key],u,base,face,walk?'Walk':'Idle',up,t+id*.42,true) }
+    // A shiny one is drawn by art.sprite, which has a pace of its own: ask it for this very frame.
+    const draw=alpha=>{ c.globalAlpha*=alpha; if(src) c.drawImage(src,f*w,r*h,w,h,Math.round(u-bounds.mid*up),Math.round(base-bounds.bottom*up),Math.round(w*up),Math.round(h*up)); else art.sprite(ids[key],u,base,face,walk?'Walk':'Idle',up,(f+.5)/(walk?10:6),true) }
     c.save(); c.globalAlpha=k; c.beginPath(); c.rect(u-60,line,120,40); c.clip(); draw(.35); c.restore()
     c.save(); c.globalAlpha=k; c.beginPath(); c.rect(u-60,v-110,120,line-v+110); c.clip()
     drawRim(art,c,name,rim,f*w,r*h,w,h,Math.round(u-bounds.mid*up),Math.round(base-bounds.bottom*up),Math.round(w*up),Math.round(h*up))

@@ -197,12 +197,71 @@ for(let t=0;t<1440;t+=3){
     }
   }
 }
-const off=[720,1092].map(t=>R.rimOf(D.moodAt(t))), cave=R.rimOf(D.moodAt(1320,D.blank(),{look:{roof:true}})), lava=R.rimOf(D.moodAt(1320,D.blank(),{look:{lava:true}}))
-console.log(JSON.stringify({...out,off,cave,lava}))''')
+const off=[720,1092].map(t=>R.rimOf(D.moodAt(t))), cave=R.rimOf(D.moodAt(1320,D.blank(),{look:{roof:true}})), room=R.rimOf(D.moodAt(1320,D.blank(),{indoor:true})), lava=R.rimOf(D.moodAt(1320,D.blank(),{look:{lava:true}}))
+console.log(JSON.stringify({...out,off,cave,room,lava}))''')
         self.assertLess(r['bare'], 2)  # why the edge is needed
         self.assertGreater(r['night'], 2.2)
         self.assertGreater(min(r['blue'], r['dark']), 1.95)  # the short dusk in between
-        self.assertEqual([[0, 0], 0, 0], [r['off'], r['cave'], r['lava']])
+        self.assertEqual([[0, 0], 0, 0, 0], [r['off'], r['cave'], r['room'], r['lava']])
+
+    # A canvas with real pixels: drawImage without smoothing, scale, alpha and the ways to compose
+    # that moon_rim.js uses. Colours are left out: a pixel is [pale?, alpha].
+    PIXELS = """
+class Pic{constructor(w=9,h=9){this.size(w,h)}size(w,h){this.w=w;this.h=h;this.a=new Float32Array(w*h)}
+  get width(){return this.w}set width(v){this.size(v,this.h)}get height(){return this.h}set height(v){this.size(this.w,v)}
+  getContext(){return this.c||=new Pen(this)}}
+class Pen{constructor(p){Object.assign(this,{canvas:p,globalAlpha:1,globalCompositeOperation:'source-over',k:1})}
+  setTransform(a){this.k=a}getTransform(){return {a:this.k}}
+  clearRect(x,y,w,h){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)this.canvas.a[j*this.canvas.w+i]=0}
+  fillRect(){if(this.globalCompositeOperation!=='source-in')throw Error('fill')}
+  drawImage(im,...q){if(q.length===2)q=[0,0,im.w,im.h,...q,im.w,im.h]
+    const [sx,sy,sw,sh,x,y,w,h]=q, k=this.k, p=this.canvas
+    for(let j=Math.round(y*k);j<Math.round((y+h)*k);j++)for(let i=Math.round(x*k);i<Math.round((x+w)*k);i++){
+      if(i<0||j<0||i>=p.w||j>=p.h)continue
+      const s=im.a[Math.floor(sy+((j+.5)/k-y)*sh/h)*im.w+Math.floor(sx+((i+.5)/k-x)*sw/w)]*this.globalAlpha, n=j*p.w+i
+      p.a[n]=this.globalCompositeOperation==='destination-out'?p.a[n]*(1-s):s+p.a[n]*(1-s)}}}
+globalThis.document={createElement:()=>new Pic()}
+"""
+
+    def test_the_edge_of_moonlight_never_lies_under_the_body(self):
+        # Whoever comes up from below is half transparent: a pale copy behind them bleached them.
+        rim = json.dumps((WEB/'moon_rim.js').as_uri())
+        got = self.node(self.PIXELS+f"const R=await import({rim})"+"""
+const out=[], src=new Pic(16,16); src.bounds={}
+for(let j=4;j<13;j++)for(let i=3;i<12;i++)src.a[j*16+i]=1
+for(const fine of [1,1.5,2,3]){
+  const pic=new Pic(120,120), body=new Pic(120,120), c=pic.getContext(), b=body.getContext()
+  c.k=b.k=fine; c.globalAlpha=.4
+  R.drawRim({imgs:{fish:src}},c,'fish',.85,0,0,16,16,10,10,13,13)
+  b.drawImage(src,0,0,16,16,10,10,13,13)
+  let under=0,beside=0,most=0
+  pic.a.forEach((v,n)=>{if(v>.01){body.a[n]?under++:beside++;most=Math.max(most,v)}})
+  out.push([under,beside>0,Math.round(most*100),c.globalAlpha])
+}
+console.log(JSON.stringify(out))""")
+        for fine, (under, beside, most, alpha) in zip((1, 1.5, 2, 3), got):
+            with self.subTest(fine):
+                # Half pixels may round to the wrong side of the outline, never further in.
+                self.assertLessEqual(under, 0 if fine != 1.5 else 20)
+                self.assertEqual([True, 34, .4], [beside, most, alpha])
+
+    def test_the_edge_of_a_shiny_one_belongs_to_the_same_moment_of_its_walk(self):
+        # art.sprite has a pace of its own (6 or 10 pictures a second).
+        mounts = json.dumps((WEB/'mounts.js').as_uri())
+        got = self.node(self.PIXELS+"globalThis.document.documentElement={lang:'zh'}\n"+f"const M=await import({mounts})"+"""
+const bad=[], none=()=>{}, im=new Pic(320,64); im.bounds={mid:16,bottom:30,width:20,height:20}
+let edge, shown
+const c=new Proxy({globalAlpha:1,drawImage:(p,...q)=>{if(p.edged)edge=p.edged}},{get:(o,k)=>k in o?o[k]:k==='getTransform'?()=>({a:1}):none,set:(o,k,v)=>(o[k]=v,true)})
+const real=Pen.prototype.drawImage
+Pen.prototype.drawImage=function(p,...q){if(q.length===8)this.canvas.edged=[q[0]/32];return real.call(this,p,...q)}
+for(const walk of [0,1])for(let n=0;n<60;n++){
+  const art={imgs:{fishIdle:im,fishWalk:im},sheets:{fishIdle:[32,32,10],fishWalk:[32,32,10]},oval:none,glow:none,
+    sprite:(id,x,y,face,anim,up,phase)=>{shown=Math.floor(phase*(anim==='Idle'?6:10))%10}}
+  M.drawSwimmer(art,c,{k:'fish'},[n,'k',0,0,0,walk,0,0,0,0,0,0,0,1,true],0,0,n*.173,0,true,.02,.8)
+  if(edge?.[0]!==shown)bad.push([walk,n,edge,shown])
+}
+console.log(JSON.stringify(bad))""")
+        self.assertEqual([], got)
 
     def test_maps_are_painted_anew_when_the_view_grows_or_a_light_moves(self):
         r = self.node('''

@@ -22,14 +22,29 @@ export function tinted(art, key, color) {
 // How strong the edge is in this mood: 0 by day, in caves and beside lava. It comes early in the dusk,
 // when outlines already sink into the water.
 export const rimOf = mood => .85 * Math.sqrt(moonlight(mood))
-/* The edge, before the body itself is drawn at the same place: (sx, sy, w, h) in the sheet, (x, y, dw, dh)
-   on the picture. It shows one pixel above and beside the body. */
+/* The edge around a body drawn at the same place: (sx, sy, w, h) in the sheet, (x, y, dw, dh) on the
+   picture. One pixel above and beside the body and nothing where the body is: whoever comes up from
+   below is half transparent, and a pale copy behind them would bleach them. */
+let edge = null
 export function drawRim(art, c, key, k, sx, sy, w, h, x, y, dw, dh) {
   const im = k > .02 && tinted(art, key, RIM)
   if (!im) return
+  // One small canvas for all of them, as fine as the picture; it only grows.
+  const fine = Math.min(4, Math.max(1, Math.ceil(Math.abs(c.getTransform().a)))), W = Math.ceil((dw + 2) * fine), H = Math.ceil((dh + 1) * fine)
+  edge ||= document.createElement('canvas').getContext('2d')
+  const g = edge, room = g.canvas
+  if (room.width < W || room.height < H) { room.width = Math.max(room.width, W); room.height = Math.max(room.height, H) }
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.globalCompositeOperation = 'source-over'
+  g.clearRect(0, 0, W, H)
+  g.imageSmoothingEnabled = false
+  g.setTransform(fine, 0, 0, fine, 0, 0)
+  g.drawImage(im, sx, sy, w, h, 0, 0, dw, dh)
+  g.drawImage(im, sx, sy, w, h, 2, 0, dw, dh)
+  g.globalCompositeOperation = 'destination-out'
+  g.drawImage(im, sx, sy, w, h, 1, 1, dw, dh)
   const before = c.globalAlpha
   c.globalAlpha = before * k
-  c.drawImage(im, sx, sy, w, h, x - 1, y - 1, dw, dh)
-  c.drawImage(im, sx, sy, w, h, x + 1, y - 1, dw, dh)
+  c.drawImage(room, 0, 0, W, H, x - 1, y - 1, W / fine, H / fine)
   c.globalAlpha = before
 }
