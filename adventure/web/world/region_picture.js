@@ -38,7 +38,7 @@ export function warm(R) {
   if(!R.model) return
   // The water atlases are built when idle; on entering only terrain is drawn, and the animation
   // appears once they are ready.
-  if(!R.water && R.foamAt<47) {
+  if(!R.water && R.foamAt<Infinity) {
     R.water=true
     if(R.waterFx) idleWork(()=>foamStep(R))
     else idle(()=>{ if(!live(R)) return R.water=false; buildWaterFx(R) })

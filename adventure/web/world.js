@@ -36,7 +36,7 @@ import { TALL, setMinutes } from './town_art.js'
 import { drawHome } from './rooms/homes.js'
 import { drawTownRoom } from './town_rooms.js'
 import {
-  drawsBoulder, hash3, L as LAYER, FULL, VARIANTS, SHIMMER_FRAMES, FOAM_FRAMES
+  drawsBoulder, hash3, VARIANTS, SHIMMER_FRAMES, FOAM_FRAMES, FOAM_COLUMNS
 } from './terrain.js'
 import { fx, index, tile, art, ids, setCatalog, look, landOf, clamp } from './world/catalog.js'
 import * as boards from './world/boards.js'
@@ -496,16 +496,17 @@ export function drawView(c,s,me,w,h,t,cam) {
       // Rock enclosed on all sides is already cliff terrain and gets no boulder; all other rock
       // does.
       if(kind==='T'||(kind==='R' && model && drawsBoulder(model,i,j))) add(i,j,kind)
+      // Foam along the drawn shore, which here and there reaches into a land cell.
+      const foam=R.waterFx?.at?.[j*map.rows[0].length+i]??-1
+      if(foam>=0) {
+        const g=(Math.floor(t*3.2+(i+j)*.35))%FOAM_FRAMES
+        c.drawImage(R.waterFx.foam,foam%FOAM_COLUMNS*tile,((foam/FOAM_COLUMNS|0)*FOAM_FRAMES+g)*tile,tile,tile,i*tile,j*tile,tile,tile)
+      }
       if(kind==='~' && R.waterFx) {
-        // Animation: one glint per tile with staggered phases, plus foam in the shape of the shore.
+        // Glints: one per tile with staggered phases.
         const h=hash3(i,j,77), u=i*tile, v=j*tile
         const f=(Math.floor(t*5+h*SHIMMER_FRAMES))%SHIMMER_FRAMES
         c.drawImage(R.waterFx.shimmer,(h*VARIANTS|0)*tile,f*tile,tile,tile,u,v,tile,tile)
-        const b=model.blobAt(LAYER.WATER,i,j)
-        if(b>=0 && b!==FULL){
-          const g=(Math.floor(t*3.2+(i+j)*.35))%FOAM_FRAMES
-          c.drawImage(R.waterFx.foam,b*tile,g*tile,tile,tile,u,v,tile,tile)
-        }
         if(lava && h<.12 && Math.sin(t*1.8+i*5+j*3)>.6) art.glow(u+12,v+12,14,'#ffac3d66')
       }
     }
