@@ -21,9 +21,9 @@ PEOPLE = [
      '衣服在铺子里随便试，不买也行。要拍灯塔，等窗子亮起来再去。', '底片还没干。你看，角上那两个人又没站好。'),
     ('老汀', 10, (Z('room.tackle_shop'), 3, 4), (Z('tide_town'), 15, 25),
      '浮漂轻轻点两下，别理它。等它猛地一沉，再提竿！白天有杰尼龟，夜里碰得上化石盔。', '夜钓啊？带几粒香饵。咬了钩，它肯多等你一会儿。'),
-    ('麦子', 11, (Z('room.bakery'), 7, 4), (Z('tide_town'), 51, 25),
+    ('麦子', 11, (Z('room.bakery'), 7, 4), (Z('tide_town'), 44, 29),
      '刚出炉。别把两块都吃了，给同行的那位也留一块吧。', '明早的面团醒着呢，我倒是困了。'),
-    ('乔叔', 10, (Z('room.lighthouse'), 3, 5), (Z('tide_town'), 32, 31),
+    ('乔叔', 10, (Z('room.lighthouse'), 3, 5), (Z('tide_town'), 19, 37),
      '有条小路连着沉船湾和月见洞。天一黑，湾里断船北边的石头就会发亮。', '看见海上那两个小点没？最后两条船也回来了。'),
     ('小穗', 9, (Z('room.windmill'), 7, 4), (Z('windmill_meadow'), 32, 15),
      '磨坊正南，路边有棵树一直往外吹冷风。穿过去就是雾松林。', '听，磨盘还在转。明早镇上等着这袋面粉呢。'),
@@ -45,7 +45,7 @@ PASSAGES = [
 # One convenient cast per region. Any accessible shoreline works.
 PIERS = {Z(k): v for k, v in [('mist_pines', (28, 30)), ('evergreen_wood', (27, 29)),
                               ('windmill_meadow', (45, 38)), ('starfall_lake', (33, 34)),
-                              ('rocky_shore', (36, 41)), ('tide_town', (35, 41)),
+                              ('rocky_shore', (36, 41)), ('tide_town', (33, 40)),
                               ('white_sand', (34, 41)), ('shipwreck_bay', (34, 41))]}
 # The field, the referee and the fishing pier spend from the same per-seat bag.
 ITEMS = {
@@ -84,7 +84,7 @@ HOUR = 20
 
 
 # Residents take a short walk between two stops, then walk home at dusk.
-STROLLS = [(29, 15), (45, 26), (14, 31), (51, 32), (32, 38),
+STROLLS = [(29, 15), (43, 24), (14, 31), (51, 29), (24, 29),
            (28, 13), (33, 19), (38, 31), (35, 31), (41, 25)]
 
 
