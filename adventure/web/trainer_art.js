@@ -226,9 +226,25 @@ function arm(p, s, from, hand, back = false) {
   // Bare arms show skin; wide sleeves open towards the hand.
   const [dark, mid, light] = s.bareArms ? [shade(s.skin, -.2), shade(s.skin, -.12), s.skin] : s.top, col = back ? dark : mid, lit = back ? dark : light
   for (let k = 0; k < n; k++) { const x = lerp(x0, x1, k / n); cells.push([x, y0 + k, lit], [x + 1, y0 + k, col]); if (s.wideSleeves && k > 0) cells.push([x - 1, y0 + k, k === n - 1 ? s.wideSleeves : col], [x + 2, y0 + k, k === n - 1 ? s.wideSleeves : dark]) }
+  hold(p, s, cells, x1, y1, back)
+}
+function hold(p, s, cells, x, y, back) {
   const glove = s.armor || s.metal ? s.top[2] : s.skin
-  cells.push(...box(x1, y1, 2, 2, (u, v) => v || back ? shade(glove, -.14) : glove))
+  cells.push(...box(x, y, 2, 2, (u, v) => v || back ? shade(glove, -.14) : glove))
   p.part(cells, s.line)
+}
+// An arm that reaches for something: the same two pixels wide, bent at the elbow. A hand above the
+// shoulder goes past the face, never across it: first out, then up.
+function reachArm(p, s, [x0, y0], [x1, y1], back = false) {
+  const [dark, mid, light] = s.bareArms ? [shade(s.skin, -.2), shade(s.skin, -.12), s.skin] : s.top, cells = [], up = y1 < y0
+  const elbow = up ? [x1, y0 + 1] : [lerp(x0, x1, .5), Math.min(26, Math.max(y0, y1) + 1)]
+  const joint = (x, y, q) => cells.push(...box(x, y, 2, 2, (u, v) => back ? dark : u + v === 0 || !q && !v ? light : u + v === 2 ? dark : mid))
+  for (const [[a, b], [c, d]] of [[[x0, y0], elbow], [elbow, [x1, y1]]]) {
+    const n = Math.max(1, Math.abs(c - a), Math.abs(d - b))
+    for (let k = 0; k < n; k++) joint(lerp(a, c, k / n), lerp(b, d, k / n), Math.abs(d - b) > Math.abs(c - a))
+  }
+  if (s.wideSleeves) for (const [x, y] of [[x1 - (x1 > x0 ? 1 : -1), y1 + (up ? 3 : 0)]]) cells.push(...box(x, y, 2, 2, s.wideSleeves))
+  hold(p, s, cells, x1, y1, back)
 }
 function leg(p, s, x, lift, dx, w = 2, back = false) {
   const c = back ? s.bottom[0] : s.bottom[1], boot = s.armor ? s.top[1] : s.boot
@@ -237,12 +253,14 @@ function leg(p, s, x, lift, dx, w = 2, back = false) {
 // Steps: in frames 0 and 1 the left foot (the near one from the side) is in front, in 3 and 4 the
 // right, in 2 and 5 they are together.
 const STEP = [1, 1, 0, -1, -1, 0]
-function frame(spec, direction, walking, n) {
+// reach: { right, left }: where a hand is, in pixels of the frame, instead of beside the body.
+function frame(spec, direction, walking, n, reach = null) {
   // Lines inside arms and clothes use a dark shade of the clothes; only the outermost ring is ink.
   const s = { ...spec, line: shade(spec.top[0], -.42) }
   const p = new Pixels(), view = direction === DOWN ? 'front' : direction === UP ? 'back' : 'side'
   const lifted = walking ? n % 3 === 1 : n === 2 || n === 3, bob = lifted ? -1 : 0, step = walking ? STEP[n] : 0
-  const hand = who => { const [x, y] = handAt(direction === LEFT ? RIGHT : direction, walking, n, who); return [x - 8, y] }
+  const hand = who => { if (reach?.[who]) return reach[who]; const [x, y] = handAt(direction === LEFT ? RIGHT : direction, walking, n, who); return [x - 8, y] }
+  const limb = (from, who, back) => (reach?.[who] ? reachArm : arm)(p, s, from, hand(who), back)
   const top = 9 + bob, sway = walking ? [0, 1, 2, 1, 0, 1][n] : [0, 0, 1, 1, 0, 0][n]
   const air = walking ? +(n % 3 !== 0) : 0
   const [d, m, l] = s.top, dress = s.skirt
@@ -327,16 +345,16 @@ function frame(spec, direction, walking, n) {
   if (view === 'side') {
     const near = -step, far = step
     leg(p, s, -1 + far, 0, far * 2, 3, true)
-    arm(p, s, [1, 22 + bob], hand('left'), true)
+    limb([1, 22 + bob], 'left', true)
     leg(p, s, -2 + near, lifted && walking ? 1 : 0, near * 2)
     tail(); body(6); skirt(); gown()
     head(p, s, view, top, air); wrap()
-    arm(p, s, [-1, 22 + bob], hand('right')); mantle(); pauldron(-3)
+    limb([-1, 22 + bob], 'right'); mantle(); pauldron(-3)
   } else {
     leg(p, s, -3, step > 0 && lifted ? 1 : 0, 0); leg(p, s, 1, step < 0 && lifted ? 1 : 0, 0)
     const [a, b] = view === 'front' ? ['right', 'left'] : ['left', 'right']
     body(6)
-    arm(p, s, [-5, 22 + bob], hand(a)); arm(p, s, [3, 22 + bob], hand(b))
+    limb([-5, 22 + bob], a); limb([3, 22 + bob], b)
     skirt(); gown(); mantle(); pauldron(-7); pauldron(3)
     if (view === 'back') wrap()
     head(p, s, view, top, air)
@@ -377,6 +395,19 @@ export function trainerPixels(s) {
     bytes[o] = rgb[0]; bytes[o + 1] = rgb[1]; bytes[o + 2] = rgb[2]; bytes[o + 3] = 255
   })
   return bytes
+}
+// One standing frame with the hands at `hands`, pixels from the feet: [near, far] seen from the side,
+// [left, right] on the picture otherwise; null for a hand that hangs down. Painted into one cell of a sheet.
+export function paintReach(g, spec, direction, hands) {
+  const flip = direction === LEFT, names = direction === UP ? ['left', 'right'] : ['right', 'left']
+  const reach = Object.fromEntries(hands.flatMap((h, i) => h ? [[names[i], [Math.round(flip ? -h[0] : h[0]) - 1, Math.round(h[1]) + 31]]] : []))
+  const { dots } = frame(spec, flip ? RIGHT : direction, false, 0, reach)
+  for (let y = 0; y < 32; y++) for (let x = -CELL / 2; x < CELL / 2; x++) {
+    const c = dots[at(x, y)]
+    if (c) { g.fillStyle = c; g.fillRect(CELL / 2 + (flip ? -1 - x : x), y, 1, 1) }
+  }
+  if (!spec.hat || spec.armor) return
+  g.save(); g.translate(CELL / 2, 6); drawHat(g, spec.hat, direction); g.restore()
 }
 // A finished sheet, hat included.
 export function paintSheet(g, spec) {
