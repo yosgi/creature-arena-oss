@@ -41,6 +41,11 @@ export function folkAct(art, c, kind, u, v, t) {
       break
     case 'carry': box(-8, -24, 16, 10, '#c08a55', '#e0b070'); r(-8, -20, 16, 1, '#7d5238'); r(-1, -24, 1, 10, '#7d5238'); break
     case 'skewer': bar(4, -10, 12, -16, '#d9b27a'); for (const n of [0, 1, 2]) { art.oval(u + 6 + n * 2.6, v - 12 - n * 2, 2.4, 2.2, K); art.oval(u + 6 + n * 2.6, v - 12 - n * 2, 1.6, 1.4, n % 2 ? '#e2524a' : '#a5622f') } break
+    case 'hungry': { // no fire, no skewer: a rumbling belly
+      const k = (t + u) % 3.2
+      if (k < 1.5) for (const n of [0, 1, 2]) { const x = 9 + n * 4 + k * 3, y = -10 + Math.sin(t * 22 + n * 2); c.globalAlpha *= 1 - k / 1.6; line(x, y - 3, x + 2, y, '#fff8e6', 2); line(x + 2, y, x, y + 3, '#fff8e6', 2); c.globalAlpha /= 1 - k / 1.6 }
+      bar(-6, -13, 0, -8 + s, '#a5744f'); break
+    }
     case 'net': {
       for (let n = -3; n <= 3; n++) { line(n * 3, -9, n * 5 + 3, 2, '#e9dcb8'); line(n * 3, -9, n * 5 - 3, 2, '#e9dcb8') }
       const k = Math.sin(t * 3); line(k * 7, -8, k * 7 + 5, -12 - Math.abs(k) * 5, '#f0b92f', 2)

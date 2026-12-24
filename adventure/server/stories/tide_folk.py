@@ -7,11 +7,13 @@ Juju have the farm in the north-west, Auntie Indigo is the mother of Pitter and 
 Woolsey has given up the sea for wool, Penny brings the post and Uncle Dowell builds boats.
 
 They are residents like those of activities/life.py and follow the hour, the weather and what has
-happened; web/tide_folk.js draws their looks and what their hands do. Nothing here is saved.
+happened; web/tide_folk.js draws their looks and what their hands do: only what goes with the sky, the
+fire of the skewer stall and the boat on the beach (Folk.act). Nothing here is saved.
 """
 from math import atan2, dist, pi
 
 from stories.episode import Episode
+from stories.tide_people import old_news
 from world.regions import TOWN, center, route
 from world.sky import RAIN
 
@@ -29,7 +31,8 @@ class Person:
         self.rounds = dict(day=day, evening=evening, rain=rain, night=night)
 
 
-# (condition, line), the most fitting first, as in tide_people.py. Conditions are names in facts().
+# (condition, line), the most fitting first, as in tide_people.py. Conditions are names in facts(); old
+# news comes after the everyday lines. The ferry sails at every hour and in every weather.
 FOLK = (
     Person('石花', (21, 23), [(36, 33, 'fish', 0), (36, 33, 'fish', 0), (33, 33, 'weigh', 0)], [(42, 29, 'basket', 0)],
            [(36, 33, 'fish', 0)], lines=(
@@ -59,9 +62,9 @@ FOLK = (
     Person('老帆', (35, 37), [(35, 38, 'rope', 0), (35, 36, 'look', 0)], [(35, 37, 'lantern', 0)], [(35, 37, 'look', 0)],
            [(35, 38, 'lantern', 0)], stay=30, lines=(
         ('night', '夜里我把灯挂出来。灯塔照远的，我照近的。'),
-        ('rain', '雨天不开船。站着听听雨，也算出了趟海。'),
-        ('evening', '最后一班靠岸了。一个不少，我点过了。'),
-        ('', '下一班？等浪点头。'),
+        ('rain', '下雨照开。船有雨篷，我有帽子，海本来就是湿的。'),
+        ('evening', '天晚了也照开。落下一个人，我这觉就睡不踏实。'),
+        ('', '下一班？人齐就开。……齐了，上来吧。'),
         ('', '我这船慢。慢有慢的好，海鸥也能搭一段。'),
         ('', '老乔守灯塔，我守码头。三十年了，还没凑齐过一顿晚饭。'))),
     Person('禾伯', (6, 14), [(13, 14, 'hoe', 4), (15, 13, 'water', 4), (15, 16, 'hoe', 4)], [(8, 14, 'look', 0)],
@@ -102,7 +105,7 @@ FOLK = (
         ('', '出远门，袜子带够了没？路上什么都买得到，就是买不到干袜子。'))),
     Person('绒爷爷', (57, 29), [(58, 30, 'knit', 0)], [(29, 26, 'knit', 6)], [(56, 30, 'knit', 0)], lines=(
         ('rain', '雨天的线听话，不乱跑。'),
-        ('evening', '阿笺吹的这首，我们船上也唱。词我全忘了，调子没忘。'),
+        ('tune', '阿笺吹的这首，我们船上也唱。词我全忘了，调子没忘。'),
         ('', '掌舵四十年。织了毛衣才发现，我最会的是打结。'),
         ('', '这条围巾是给老帆的。他天天站在风里，还嘴硬。'),
         ('', '阿笺是我孙女。她送信，比我当年开船还准时。'))),
@@ -115,12 +118,13 @@ FOLK = (
         ('letters', '乔叔叫我别惦记那个饼干盒。我就问了一句。……三句。'),
         ('', '信不重。重的是有人在门口等。'),
         ('', '梭婆婆的信，都是她寄给自己的。她说，拆信高兴。'))),
-    Person('刨子叔', (24, 29), [(11, 33, 'hammer', 2), (11, 34, 'plane', 2)], [(29, 33, 'look', 6)], [(11, 34, 'look', 0)], lines=(
+    Person('刨子叔', (24, 29), [(11, 33, 'hammer', 2), (11, 34, 'plane', 2)], [(29, 33, 'skewer', 6)], [(11, 34, 'look', 0)], lines=(
         ('rain', '下雨正好，看看哪儿漏。'),
         ('feast', '阿夯吃三串，我吃一串，账我们对半分。……好像哪里不对。'),
         ('hungry', '闻不着香味。看来今天这火又没着。'),
+        ('wet', '漆还没干，我只看，不碰。明天一早就下水。'),
         ('', '船是一刀一刀，慢慢想出来的。'),
-        ('', '这船要下水，还差层漆。刷子在那边，颜色随你们。'),
+        ('bare', '这船要下水，还差层漆。刷子在那边，颜色随你们。'),
         ('', '我家屋顶就是条旧船。下雨的时候，睡着睡着就出海了。'))),
 )
 SHIFT = .13  # hours between two of them, so that they do not all leave at once
@@ -139,7 +143,8 @@ class Folk:
         who, h = self.folk, (hour-self.k*SHIFT) % 24
         if DAY <= h < NIGHT:
             return 'rain' if sky in RAIN else 'day' if h < EVENING else 'evening'
-        return 'home' if who.late and not NIGHT <= h < who.late else 'night'
+        # Nobody plays outside in the rain at night; the lantern of the ferry hangs there in all weathers.
+        return 'home' if who.late and (sky in RAIN or not NIGHT <= h < who.late) else 'night'
 
     def place(self):
         """The place to be at now, None for home."""
@@ -201,18 +206,26 @@ class Folk:
         goal = center(*(spot[:2] if spot else self.folk.home))
         self.waypoints = [] if dist(self.pos, goal) < 1 else route(self.pos, goal, TOWN, travel=True)
 
-    def act(self):
+    def act(self, f):
         """[gesture, direction] or None. A crate is carried on the way to the landing, not back."""
         spot = self.place()
         if self.z != TOWN or not spot:
             return None
         if self.moving or self.waypoints:
             return ['carry', None] if spot[2] == 'crate' and self.turn % 2 else None
-        return [spot[2], spot[3]]
+        gesture = spot[2]
+        if gesture == 'skewer' and not fire(f):
+            gesture = 'hungry'
+        elif gesture in ('hammer', 'plane') and (boards := painted(f)):
+            # No plane on fresh paint, and no tool at all on the finished boat.
+            gesture = 'look' if boards == 'all' else 'hammer'
+        return [gesture, spot[3]]
 
     def words(self, f, i):
         now = facts(f, self)
-        fitting = [line for key, line in self.folk.lines if not key or now[key]]
+        old = old_news(f)
+        lines = [(key in old, line) for key, line in self.folk.lines if not key or now[key]]
+        fitting = [line for late in (False, True) for old_line, line in lines if old_line == late]
         at, turn = f.tide_said.get((i, self.n), (None, 0))
         part = (f.life.day(f.now), self.part)
         turn = turn+1 if at == part else 0
@@ -223,13 +236,30 @@ class Folk:
         return line
 
 
+def fire(f):
+    """Whether skewers come off the grill now, as the page shows it: during a scene of the stall the
+    fire is out for a moment, and the first time nothing is done before the end."""
+    s = f.egg_scene
+    if s and s['egg'].id == 'skewers' and (grill := s['props'].get('grill')):
+        return grill in ('done', 'lit')
+    return f.egg_props.get('skewers.grill', [None])[0] == 'lit'
+
+
+def painted(f):
+    """'some' or 'all' boards of the boat on the beach, or None."""
+    from activities.tide_play import BOARDS, coats  # which imports the stories
+    done = len(coats(f)[0])
+    return 'all' if done >= BOARDS else 'some' if done else None
+
+
 def facts(f, person):
     """Only what has happened and what can be seen now."""
     story, active, eating = f.tide_story, f.tide_story['active'], person.part == 'evening'
-    given, lit = active and 'give' in story['choice'], f.egg_seen('skewers')
+    given, lit = active and 'give' in story['choice'], fire(f)
     return dict(
         rain=f.sky in RAIN, evening=eating, night=person.part == 'night', work=person.part == 'day',
-        feast=eating and lit, hungry=eating and not lit, give=given,
+        tune=(acts(f, TOWN).get('阿笺') or [''])[0] == 'harmonica', wet=painted(f) == 'all',
+        bare=painted(f) != 'all', feast=eating and lit, hungry=eating and not lit, give=given,
         slept=given and story['since'] is not None and story['since'] < f.life.day(f.now),
         heard=active and story['heard'], photo=active and bool(f.dragon_photo()),
         letters=active and bool(story['letters'] and story['letters']['told']),
@@ -246,7 +276,7 @@ def of(f):
 
 
 def acts(f, z):
-    return {p.folk.name: act for p in of(f) for act in [p.act()] if act} if z == TOWN else {}
+    return {p.folk.name: act for p in of(f) for act in [p.act(f)] if act} if z == TOWN else {}
 
 
 def stall_open(f):

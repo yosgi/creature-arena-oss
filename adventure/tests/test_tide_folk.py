@@ -6,6 +6,7 @@ import subprocess
 import unittest
 from math import dist
 from pathlib import Path
+from types import SimpleNamespace
 
 import world.maps.tide_town as town
 from activities import tide_play
@@ -142,7 +143,7 @@ class Days(unittest.TestCase):
                 for p in folk(f):
                     with self.subTest(hour=hour, sky=sky, who=p.folk.name):
                         self.assertIn(p.z, (TOWN, HIDDEN))
-                        self.assertTrue(p.z == HIDDEN or p.act())
+                        self.assertTrue(p.z == HIDDEN or p.act(f))
                         self.assertTrue(p.words(f, 0))
                 if 9 <= hour < 20:
                     self.assertEqual(len(FOLK), len(out), hour)
@@ -190,6 +191,80 @@ class Days(unittest.TestCase):
         self.assertLessEqual(sum(p.z == TOWN for p in folk(f)), 2)
 
 
+def does(f, name):
+    return (tide_folk.acts(f, TOWN).get(name) or [None])[0]
+
+
+class Hands(unittest.TestCase):
+    """What they hold goes with the fire, the paint, the sky and the others."""
+
+    def test_skewers_only_from_a_burning_grill(self):
+        f = world(18.5)
+        eaters = [next(p for p in folk(f) if p.folk.name == name) for name in ('阿夯', '刨子叔')]
+        def eating():
+            for p in eaters:
+                line = p.words(f, 0)
+                held = does(f, p.folk.name)
+                self.assertIn(held, ('skewer', 'hungry'))
+                self.assertNotIn('没着' if held == 'skewer' else '来一串', line)
+            return [does(f, p.folk.name) == 'skewer' for p in eaters]
+        self.assertEqual([False]*2, eating())
+        scene = f.egg_scene = dict(egg=SimpleNamespace(id='skewers'), props={})
+        for state in ('cold', 'raw', 'first', 'ash', 'blaze'):
+            scene['props'] = dict(grill=state)
+            self.assertEqual([False]*2, eating(), state)
+        f.egg_props['skewers.grill'] = ['lit', None]  # from the mark on, while the ash still smokes
+        scene['props'] = dict(grill='ash')
+        self.assertEqual([False]*2, eating())
+        f.egg_scene = None
+        self.assertEqual([True]*2, eating())
+
+    def test_no_tool_on_wet_paint(self):
+        f = world(10)
+        today = f.life.day(f.now)
+        def seen():
+            out = set()
+            f.life.offset = 10*HOUR-f.now
+            for _ in range(60):
+                run(f, 1)
+                out.add(does(f, '刨子叔'))
+            return out-{None}
+        self.assertEqual({'hammer', 'plane'}, seen())
+        f.flags['tide_paint'] = f'{today}:01'
+        self.assertEqual({'hammer'}, seen())
+        f.flags['tide_paint'] = f'{today}:{"01"*4}'
+        self.assertEqual({'look'}, seen())
+        f.life.offset = 10*HOUR-f.now
+        run(f, 1)
+        boat = folk(f)[-1]
+        said = [boat.words(f, 0) for _ in range(6)]
+        self.assertIn('漆还没干', said[0])
+        self.assertNotIn('还差层漆', str(said))
+
+    def test_the_captain_hears_the_tune_only_while_it_is_played(self):
+        f = world(16)
+        run(f, 3)
+        captain = next(p for p in folk(f) if p.folk.name == '绒爷爷')
+        heard = 0
+        for _ in range(200):
+            run(f, .4)
+            if any('阿笺吹的这首' in captain.words(f, 0) for _ in captain.folk.lines):
+                heard += 1
+                self.assertEqual('harmonica', does(f, '阿笺'))
+        self.assertGreater(heard, 10)
+
+    def test_no_music_outside_on_a_rainy_night(self):
+        self.assertEqual('harmonica', does(world(22.2), '阿笺'))
+        self.assertIsNone(does(world(22.2, RAIN), '阿笺'))
+        self.assertEqual('lantern', does(world(22.2, RAIN), '老帆'))
+
+    def test_every_gesture_can_be_drawn(self):
+        source = (WEB/'tide_folk.js').read_text(encoding='utf-8')
+        kinds = {spot[2] for p in FOLK for row in p.rounds.values() for spot in row if spot} | {'carry', 'hungry'}
+        for kind in kinds-{'look'}:
+            self.assertIn(f"case '{kind}'", source)
+
+
 class Talk(unittest.TestCase):
     def test_each_has_a_voice_and_knows_somebody(self):
         known = {p.name for p in FOLK} | {row[0] for row in PEOPLE[:5]} | {'电龙', '海音', '老乔', '妈妈', '我姐'}
@@ -209,6 +284,31 @@ class Talk(unittest.TestCase):
                     self.assertTrue(all(a != b for a, b in zip(said, said[1:])), said)
                     old = {line for key, line in p.folk.lines if key in ('give', 'slept', 'heard', 'photo', 'letters', 'badge', 'feast')}
                     self.assertFalse(old & set(said), 'nothing has happened yet')
+
+    def test_the_ferry_sails_in_every_weather_and_at_every_hour(self):
+        skipper = next(p for p in FOLK if p.name == '老帆')
+        shelter = next(s for s in town.PLAY if s['id'] == 'tide_ferry')
+        for line in [line for _, line in skipper.lines]+list(shelter['lines'].values()):
+            for stop in ('不开船', '最后一班', '靠岸了', '等雨停', '等浪', '停航', '明早'):
+                self.assertNotIn(stop, line)
+
+    def test_news_moves_behind_the_everyday_lines_after_two_days(self):
+        news = {line for p in FOLK for key, line in p.lines if key in tide_people.NEWS}
+        self.assertGreater(len(news), 5)
+        for days, first in ((0, True), (1, True), (2, False), (30, False)):
+            f = world(10)
+            f.life.offset += 40*24*HOUR
+            f.tide_story.update(active=True, accepted=True, heard=True, choice=['give', 'give'],
+                                since=f.life.day(f.now)-days, letters=dict(day=1, shown=True, told=True))
+            f.flags['tide_photo'] = 'x'
+            f.seen[0]['tide'] = '胜利'
+            told = 0
+            for p in folk(f):
+                said = [p.words(f, 0) for _ in p.folk.lines]
+                if news & set(said):
+                    told += 1
+                    self.assertEqual(first, said[0] in news, (p.folk.name, days, said))
+            self.assertGreaterEqual(told, 4 if days == 0 else 5)
 
     def test_talking_opens_no_shop_whatever_the_number(self):
         f = world(9)

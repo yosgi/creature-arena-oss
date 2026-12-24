@@ -109,11 +109,18 @@ def facts(f, i, n):
         home=any(row.get('maple') == '胜利' for row in seats))
 
 
+def old_news(f):
+    """The conditions whose lines come after the everyday ones now."""
+    since = f.tide_story['since']
+    if since is None:  # an old save does not know the day; before the choice everything is new
+        return NEWS if any(f.tide_story['choice']) else ()
+    return NEWS if f.life.day(f.now)-since >= FRESH else ()
+
+
 def words(f, i, n):
     """What resident n says to trainer i now; None for the common line in life.PEOPLE."""
     now, today = facts(f, i, n), f.life.day(f.now)
-    since = f.tide_story['since']
-    old = NEWS if since is None or today-since >= FRESH else ()
+    old = old_news(f)
     lines = [(key in old, line) for key, line in LINES[n] if not key or now[key]]
     fitting = [line for late in (False, True) for old_news, line in lines if old_news == late]
     if n == ACHENG and now['day'] and Z('starfall_lake') not in f.story_regions():

@@ -79,6 +79,8 @@ LETTER_ASK = (
     ('乔叔', '出远门的人，给自己写句话吧。我替你们收着，到时候寄给你们。'),
 )
 LETTER_AGAIN = (('乔叔', '信纸我还留着呢，两张。现在写？'),)
+# Closed without an answer, perhaps by mistake: he can be asked again at once.
+LETTER_CLOSED = '乔叔：「纸我先揣着。想写了，再叫我一声。」'
 LETTER_LATER = (('乔叔', '不急。纸又不会跑。明天我再问你们。'),)
 # Said once a day; after that he talks about other things.
 LETTER_WAIT = '「信纸有两张呢。等你们俩都得空，到灯塔下来找我。」'
@@ -535,8 +537,9 @@ class TideStory(TideScenes, DragonPhoto):
             return
         if panel[0] in ('tide_opening', 'tide_departure'):
             self.tide_resolve(i, panel[0], 'continue')
-        elif panel[0] == LETTER:  # closed without an answer: not again today
-            self.tide_story['asked'] = self.life.day(self.now)
+        elif panel[0] == LETTER:  # he does not begin again by himself, but whoever talks to him is asked
+            self.tide_story['asked'] = self.life.day(self.now)-1
+            self.notice(i, LETTER_CLOSED)
             self.want_save = True
 
     def tide_goal_location(self, key):

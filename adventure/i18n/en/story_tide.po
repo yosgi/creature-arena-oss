@@ -183,6 +183,11 @@ msgstr "I still have the paper. Two sheets. Want to write now?"
 
 #. said by 乔叔
 #: server/stories/tide.py
+msgid "纸我先揣着。想写了，再叫我一声。"
+msgstr "I’ll keep the paper in my pocket. Give me a shout when you feel like writing."
+
+#. said by 乔叔
+#: server/stories/tide.py
 msgid "不急。纸又不会跑。明天我再问你们。"
 msgstr "No hurry. Paper doesn’t run away. I’ll ask you again tomorrow."
 
@@ -724,16 +729,16 @@ msgid "夜里我把灯挂出来。灯塔照远的，我照近的。"
 msgstr "I hang out my lamp at night. The lighthouse is for far away, and mine is for close by."
 
 #: server/stories/tide_folk.py
-msgid "雨天不开船。站着听听雨，也算出了趟海。"
-msgstr "No ferry in the rain. I stand and listen to it. That’s nearly as good as a trip."
+msgid "下雨照开。船有雨篷，我有帽子，海本来就是湿的。"
+msgstr "We sail in the rain. The boat has an awning, I have a hat, and the sea was wet to begin with."
 
 #: server/stories/tide_folk.py
-msgid "最后一班靠岸了。一个不少，我点过了。"
-msgstr "The last ferry’s in. Everybody’s back. I counted."
+msgid "天晚了也照开。落下一个人，我这觉就睡不踏实。"
+msgstr "We sail in the evening too. If I left anybody behind, I wouldn’t sleep a wink."
 
 #: server/stories/tide_folk.py
-msgid "下一班？等浪点头。"
-msgstr "The next ferry? When the waves say so."
+msgid "下一班？人齐就开。……齐了，上来吧。"
+msgstr "The next ferry? We leave when everybody’s here. … That’s everybody. Hop on."
 
 #: server/stories/tide_folk.py
 msgid "我这船慢。慢有慢的好，海鸥也能搭一段。"
@@ -745,7 +750,7 @@ msgstr "Joe minds the lighthouse, and I mind the dock. Thirty years, and we’ve
 
 #: server/stories/tide_folk.py
 msgid "禾伯"
-msgstr "Grandpa Reed"
+msgstr "Grandpa Thatch"
 
 #: server/stories/tide_folk.py
 msgid "下吧下吧，省我三桶水！"
@@ -789,11 +794,11 @@ msgstr "Catch! … Oops, I forgot you don’t have a basket."
 
 #: server/stories/tide_folk.py
 msgid "禾伯说我摘一个吃一个。才没有。是摘两个，吃一个。"
-msgstr "Grandpa Reed says I eat one for every one I pick. I do not! It’s one for every two."
+msgstr "Grandpa Thatch says I eat one for every one I pick. I do not! It’s one for every two."
 
 #: server/stories/tide_folk.py
 msgid "那边的菜地，我也帮忙浇过一回。就一回，禾伯说够了。"
-msgstr "I helped water the vegetables once. Just once. Grandpa Reed said that was enough."
+msgstr "I helped water the vegetables once. Just once. Grandpa Thatch said that was enough."
 
 #: server/stories/tide_folk.py
 msgid "滴滴"
@@ -917,7 +922,7 @@ msgstr "Uncle Joe told me to forget about that biscuit tin. I only asked once. �
 
 #: server/stories/tide_folk.py
 msgid "信不重。重的是有人在门口等。"
-msgstr "Letters aren’t heavy. It’s the people waiting at the door that weigh on me."
+msgstr "Letters aren’t heavy. What’s heavy is knowing somebody is waiting at the door."
 
 #: server/stories/tide_folk.py
 msgid "梭婆婆的信，都是她寄给自己的。她说，拆信高兴。"
@@ -938,6 +943,10 @@ msgstr "Hank eats three, I eat one, and we split the bill. … Something’s not
 #: server/stories/tide_folk.py
 msgid "闻不着香味。看来今天这火又没着。"
 msgstr "I can’t smell anything. I suppose the fire’s out again."
+
+#: server/stories/tide_folk.py
+msgid "漆还没干，我只看，不碰。明天一早就下水。"
+msgstr "The paint’s still wet. I’m only looking, not touching. She goes in the water first thing tomorrow."
 
 #: server/stories/tide_folk.py
 msgid "船是一刀一刀，慢慢想出来的。"

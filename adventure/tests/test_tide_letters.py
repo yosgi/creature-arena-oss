@@ -138,6 +138,24 @@ class TideLettersTest(unittest.TestCase):
         self.assertEqual('tide_letter', again['id'])
         self.assertIn('信纸我还留着', again['text'])
 
+    def test_a_panel_closed_by_mistake_can_be_opened_again(self):
+        for solo in (True, False):
+            with self.subTest(solo=solo):
+                f = self.ready(solo)
+                self.assertEqual('tide_letter', self.qiao()['id'])
+                f.act(0, 'dismiss', f.panel[0][1])
+                self.assertIsNone(f.panel[0])
+                self.assertIn('再叫我一声', f.notices[0][1])
+                f.offer_letters(0)
+                self.seconds(3)
+                self.assertIsNone(f.panel[0], 'he does not insist')
+                again = self.qiao()
+                self.assertEqual('tide_letter', again['id'])
+                self.assertIn('信纸我还留着', again['text'])
+                self.resolve(0, 'later')  # an answer: not again today
+                f.words, f.panel = [[], []], [None, None]
+                self.assertEqual('tide_quest', self.qiao()['id'])
+
     def test_a_restart_in_the_middle_loses_nothing(self):
         for solo in (True, False):
             with self.subTest(solo=solo):
