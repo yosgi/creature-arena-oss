@@ -196,7 +196,7 @@ const FLAT = new Set(['picnic', 'pavilion', ...Object.values(MAPS).flatMap(m => 
 
 export function things(E) {
   const { look, view, t, art, c, objects, region } = E
-  E.sprite = (kind, v, a, b) => put(c, pic(kind, v), a, b)   // for what a map file moves about itself
+  E.sprite = (kind, v, a, b) => { const p = pic(kind, v); put(c, p, a, b); return !!p }   // for what a map file moves about itself
   if (stamp !== t) { stamp = t; spent = 0; bits = bits.filter(b => t - b.t < b.life) }
   const { x, y, w, h } = view, people = E.people
   ;(look.things || []).forEach(([kind, i, j, k = 0], n) => {
