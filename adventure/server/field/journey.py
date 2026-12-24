@@ -36,7 +36,7 @@ class Expedition(Weather, Trails, Points, Panels, Challenges, GymStaff, Rewards,
         # hides the action button by the same value (duelWait).
         self.duel_cool = 0
         self.markers = [None, None]
-        self.next_ai = 48
+        self.next_ai = 120
         self.init_weather(seed)
         self.visited = [[9], [9]]
         self.busy_sites = set()

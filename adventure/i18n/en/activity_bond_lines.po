@@ -1508,3 +1508,78 @@ msgstr "You can have this. Put it to use."
 #: server/activities/bond_lines.py
 msgid "来，分你一些。"
 msgstr "Here, some of mine for you."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我新交了个伙伴，是{mon}！"
+msgstr "I made a new friend. It's {mon}!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "什么时候的事？"
+msgstr "When did that happen?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你看风景看得入迷的时候。"
+msgstr "While you were lost in the view."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "悄悄告诉你，我收服了{mon}。"
+msgstr "Just between us, I caught {mon}."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "怎么不早说！"
+msgstr "Why didn't you say so!"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "它有点怕生，我想等它先睡一觉。"
+msgstr "It's a bit shy. I wanted to let it sleep first."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我包里的球刚才动了一下。是{mon}，我前阵子收服的。"
+msgstr "A ball in my bag just moved. That's {mon}. I caught it a while ago."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "我还以为是你肚子在叫。"
+msgstr "I thought that was your stomach."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "……那个也叫了。"
+msgstr "...That too."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你看，我的{old}长大了，现在是{mon}！"
+msgstr "Look, my {old} has grown up. It's {mon} now!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "怪不得，我就觉得哪里不一样。"
+msgstr "So that's it. I thought something was different."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "它自己好像还没发现呢。"
+msgstr "I don't think it has noticed yet."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "{old}进化成{mon}了！我差点认不出来。"
+msgstr "{old} evolved into {mon}! I hardly recognised it."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "它还认得你就行。"
+msgstr "As long as it still knows you."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "认得，刚才还踩了我一脚。"
+msgstr "It does. It just stepped on my foot."

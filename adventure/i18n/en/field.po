@@ -191,8 +191,8 @@ msgid "自己上"
 msgstr "Go in alone"
 
 #: server/field/challenges.py
-msgid "劲敌去峡谷练习了，过一阵才回来。"
-msgstr "Your rival went to train in the gorge and will be back in a while."
+msgid "{name}去峡谷练习了，过一阵才回来。"
+msgstr "{name} went to train in the gorge and will be back in a while."
 
 #: server/field/challenges.py
 msgid "同伴还没结束对战。"
@@ -857,10 +857,6 @@ msgstr "Something has left tracks not far to the {direction}."
 #: server/field/trip.py
 msgid "有什么东西留下了足迹，在{direction}边。"
 msgstr "Something has left tracks to the {direction}."
-
-#: server/field/trip.py
-msgid "同行的劲敌收服了{mon}。"
-msgstr "Your rival caught {mon}."
 
 #: server/field/trip.py
 msgid "刚约过劲敌战，过一会儿再邀请吧。"
