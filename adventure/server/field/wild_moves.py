@@ -14,6 +14,11 @@ from world.regions import OUTDOORS, TOWN, ZONES, cell, center, clear, visible
 from world.sky import RAIN
 
 
+# Whoever has just come somewhere is not attacked for this many seconds. Their picture can stay dark
+# for up to four while the ground is painted (web/world/arrival.js), after the map has loaded, and
+# then they need a moment to look around.
+ARRIVAL_GRACE = 8
+ARRIVAL_JUMP = 200  # world pixels: moved farther than this at once is an arrival as well
 HANDS = 8  # seconds after a press at a thing to do in which nothing attacks
 
 
@@ -33,7 +38,20 @@ class WildMoves:
         """What to say when this trainer wants a wild battle in the middle of a scene, else ''."""
         return scenes.hushed(self, i)
 
+    def arrival(self, i):
+        self.grace[i] = max(self.grace[i], self.now+ARRIVAL_GRACE)
+
+    def notice_arrivals(self):
+        """Doors, roads, stones, flights, boats and stories all move trainers in their own way; what
+        counts is that they now stand somewhere else.
+        """
+        for i, p in enumerate(self.players):
+            was, self.last_seen[i] = self.last_seen[i], (p['region'], *p['pos'])
+            if was and (was[0] != p['region'] or math.dist(was[1:], p['pos']) > ARRIVAL_JUMP):
+                self.arrival(i)
+
     def tick_wild(self, step):
+        self.notice_arrivals()
         self.get_up()
         self.tick_hooked()
         for z in {p['region'] for p in self.players}:

@@ -495,6 +495,8 @@ async def join(app, ws, data, ip):
     seat = r.clients[i] = Seat(ws, app['direct'], r, i, language)
     r.latest[i] = None
     r.presence()
+    if r.game.field:
+        r.game.field.arrival(i)  # their picture starts in the dark, as after a door
     match, side = r.match(i)
     if match:
         match.meta['loaded'][side] = False

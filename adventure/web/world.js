@@ -52,7 +52,7 @@ import { side, chunkStep, bakery, askChunk, prefetch, wakeBakery } from './world
 // The painter of ground and houses needs a while to start: a page that draws asks for it at once.
 export { bakery as startPainter } from './world/terrain_chunks.js'
 import { show, warm, roomAhead, placeAhead, waits, paintSoon } from './world/region_picture.js'
-import { gap, gapsNow, curtain, forgetArrivals } from './world/arrival.js'
+import { JUMP, gap, gapsNow, curtain, forgetArrivals } from './world/arrival.js'
 import { coarse } from './world/coarse.js'
 import { layersOf, groundShadows } from './world/light_layers.js'
 import { lampsOutside } from './world/lamplight.js'
@@ -115,6 +115,8 @@ let lastGap=-9
 // a map waits for it. When the host draws the field it says so (hostView).
 let open=true
 export const opened=()=>open
+// Somebody was just moved: nothing counts as seen until the next picture is drawn.
+export const shut=()=>{open=false}
 // Leaving a region or returning to the lobby drops camera, interpolation, followers and effects.
 function forget() {
   view=marker=null
@@ -164,7 +166,7 @@ export function setMarker(m,seat,z) {
 // Fade-in after travelling, also within a region; with seat only that seat's camera.
 export function markArrival(seat) {
   if(seat!=null) arrivals.set(seat,performance.now()/1000)
-  else { arrivalAt=performance.now()/1000; fwd?.('arrival') }
+  else { arrivalAt=performance.now()/1000; open=false; fwd?.('arrival') }
 }
 // Sprites needed by story spots and little followers, used by seat pages and the couch host when
 // loading.
@@ -187,7 +189,7 @@ export function addEffect(seat,event,z) {
 // positions every frame, so that tapping the map, the minimap's frame and couchInfo in field.js can
 // keep reading view / couchPos. frame does not run here, so the life of throws advances here.
 export function hostView(v,pos,z,taken,seen=true) {
-  open=seen
+  open=!!v && seen
   view=v && z===region ? v : null
   hostTaken=taken
   couchPos=pos || null
@@ -296,7 +298,7 @@ export function frame(t,list) {
   // A flight or a story can move somebody within a map: the ground there may be missing as well.
   for(const {s,me} of list) {
     const z=s.players[me].region, was=stood[me], [a,b]=placed[me]
-    if(was?.[0]===z && Math.hypot(was[1]-a,was[2]-b)>200) jumps[me]=t
+    if(was?.[0]===z && Math.hypot(was[1]-a,was[2]-b)>JUMP) jumps[me]=t
     stood[me]=[z,a,b]
   }
   // What the camera looks at: normally the player; while the village in Red Rock Valley vanishes,
