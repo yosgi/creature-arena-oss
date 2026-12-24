@@ -52,9 +52,9 @@ def perform(field, name, **data):
 
 
 # Seconds each act is worth watching (web/ranch_people.js); one along a path takes as long as the way.
-SHOWS = {'pay': 2.4, 'refund': 2.9, 'kite': 2.6, 'letter': 5.6, 'blanket': 6}
+SHOWS = {'pay': 2.4, 'refund': 2.9, 'kite': 2.6, 'letter': 5.6, 'blanket': 6, 'bird': 9.6}
 # Where an act is to be seen; the others move along their path.
-PLACES = {'pay': 'ranch_fraud', 'refund': 'ranch_fraud', 'kite': 'farm_kite', 'letter': 'farm_kid'}  # an act with a spot of its own has it as `spot`
+PLACES = {'pay': 'ranch_fraud', 'refund': 'ranch_fraud', 'kite': 'farm_kite', 'letter': 'farm_kid', 'bird': 'farm_kid'}  # an act with a spot of its own has it as `spot`
 
 
 def scenes_on(field):

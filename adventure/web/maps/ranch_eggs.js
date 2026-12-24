@@ -5,4 +5,5 @@
 // dark for seconds. ranch_people.js puts its drawing here instead.
 export const page = { thought: null }
 const count = ({ art, c }, x, y, state) => page.thought?.(art, c, x + 1, y - 6, +state, false)
-export default { 'count_sheep.count': count, 'count_sheep_home.count': count }
+// The letter goes from hand to beak: ranch_bird.js draws it with the two who hold it.
+export default { 'count_sheep.count': count, 'count_sheep_home.count': count, 'letter_bird.letter': () => {} }

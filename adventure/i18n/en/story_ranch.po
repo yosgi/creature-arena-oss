@@ -564,16 +564,20 @@ msgid "三只挨在一起，从一数到十二。"
 msgstr "Three friends side by side, counting from one to twelve."
 
 #: server/stories/ranch_eggs.py
-msgid "它叼起那封信，看看小豆，又看看海的方向。"
-msgstr "It picks up the letter, looks at Bean, then off towards the sea."
-
-#: server/stories/ranch_eggs.py
 msgid "你认识我爸爸吗？！他很高！！声音很大！！"
 msgstr "Do you know my dad?! He's really tall!! And really loud!!"
 
 #: server/stories/ranch_eggs.py
-msgid "它越飞越高，越飞越小，看不见了。"
-msgstr "Higher and higher, smaller and smaller, and then it is gone."
+msgid "它叼起那封信，看看小豆，又看看海的方向。"
+msgstr "It picks up the letter, looks at Bean, then off towards the sea."
+
+#: server/stories/ranch_eggs.py
+msgid "它越飞越高，越飞越小……"
+msgstr "Higher and higher, smaller and smaller..."
+
+#: server/stories/ranch_eggs.py
+msgid "看不见了。"
+msgstr "Out of sight."
 
 #: server/stories/ranch_eggs.py
 msgid "它叼着小豆的信，往海上飞去了。"

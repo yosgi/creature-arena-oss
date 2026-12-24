@@ -3,6 +3,7 @@
 // The server says what happens and since when (stories/ranch_stage.py, trip.ranch); a line of a
 // dialogue may name gestures ("axiang:wave lamb:ear", art.acts). life.js calls draw, world.js camera.
 import { drawEmote, EMOTES } from './emotes.js'
+import * as bird from './maps/ranch_bird.js'
 import { page } from './maps/ranch_eggs.js'
 import { passing } from './maps/ranch_flock.js'
 import { LAY, SETTLED, carrying, kneeling, laying, layingHands, lowering, snuggle } from './ranch_blanket.js'
@@ -471,9 +472,17 @@ export function camera(trip, me, cx, cy, pos, t, shared) {
     if (hypot(pos[0] - C.from[0], pos[1] - C.from[1]) > 14) C.on = false
     if (C.on && age > run.wait && age < end + 3.4) { const f = alongPath(run.path, (age - run.wait) * run.speed / TILE), last = run.path.at(-1); goal = f ? [f.x, f.y] : at(...last) }
   }
-  // Two halves of one picture turn away together or not at all.
-  C.wants = !!goal
-  if (shared && !cameras[1 - me]?.wants) goal = null
+  const sky = trip?.ranch ? bird.gaze(trip, clock(trip, t)) : null // every map asks here
+  if (sky && pos) {
+    if (!C.bird) C.bird = { from: [...pos], on: hypot(pos[0] - sky[0], pos[1] - sky[1]) < 240 }
+    if (hypot(pos[0] - C.bird.from[0], pos[1] - C.bird.from[1]) > 14) C.bird.on = false
+    if (C.bird.on) goal = sky
+  } else C.bird = null
+  // Two halves of one picture turn away together or not at all. They are drawn one after the other,
+  // so both go by what both wanted in the picture before: a frame apart, the picture would tear.
+  const other = cameras[1 - me]
+  C.before = C.wants; C.wants = !!goal
+  if (shared && !(C.before && other && (other.t === t ? other.before : other.wants))) goal = null
   const dt = clamp(t - C.t, 0, .1)
   C.t = t
   if (goal) [C.x, C.y] = goal
@@ -604,6 +613,8 @@ export function draw(art, c, objects, trip, view, t, ids, players) {
   }
   const child = trip.spots.find(s => s.id === 'farm_kid')
   if (child?.bird && seen(...at(44, 16))) tiredBird(art, c, objects, child.bird, t, ids)
+  bird.handing(art, c, objects, trip, ids, t)
+  if (acts.bird) bird.flight(art, c, objects, acts.bird, now, t, ids, trip.eggs?.scene?.cast)
   if (acts.suzuno) crossing(art, objects, acts.suzuno, now, t)
   if (acts.pay) coins(art, objects, acts.pay, now, players, 33 * TILE + 12, 29 * TILE + 12, false)
   if (acts.refund) coins(art, objects, acts.refund, now, players, 33 * TILE + 12, 29 * TILE + 12, true)

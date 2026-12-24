@@ -4,6 +4,7 @@ when they may begin.
 """
 from stories import eggs
 from stories.eggs import Cast, Egg, Picture, Take
+from stories.ranch_stage import perform
 
 COUNT, COUNT_HOME, BIRD = 'count_sheep', 'count_sheep_home', 'letter_bird'
 DOGS = eggs.family('growlithe', 'small', 'big')
@@ -60,14 +61,40 @@ def together(big):
                                 partner=(110, 74, 'west')))
 
 
+def meanwhile(text):
+    """A quiet line that the scene does not wait for."""
+    return eggs.run(lambda f, scene: f.egg_say('', text))
+
+
+def takes_off(f, scene):
+    """The page shows the flight itself (web/maps/ranch_bird.js); the partner of the scene is gone from
+    this moment, and only comes back if the letter cannot be sent."""
+    a = scene['cast'][eggs.PARTNER]
+    a.update(air=-1, air_at=f.now-9)
+    perform(f, 'bird', form=a['form'], shiny=a['shiny'], size=a.get('scale', 1), seat=scene['seat'],
+            spot=[round(v, 1) for v in a['pos']])
+
+
 def letter(sent):
+    """On the open lawn east of Xiaodou, clear of the two trainers. While the partner flies once round
+    the child, the child turns with it, and in the end looks after it for a long moment."""
     return Take(
-        steps=(eggs.go('partner', 41, 16), eggs.face('partner', 'kid'), eggs.pose('partner', 'lean', 1),
-               eggs.line('', '它叼起那封信，看看小豆，又看看海的方向。'),
+        steps=(eggs.together(eggs.go(eggs.MATE, 41, 16), eggs.go('kid', 42, 17, run=True),
+                             eggs.go('partner', 44, 17)),
+               eggs.face('kid', 'partner'), eggs.face('partner', 'kid'), eggs.face(eggs.MATE, 'kid'),
+               eggs.prop('letter', 'hand'),
                eggs.together(eggs.pose('kid', 'hop', 1.4),
                              eggs.line('kid', '你认识我爸爸吗？！他很高！！声音很大！！')),
-               eggs.pose('partner', 'nod', .8), eggs.sound('confirm'), eggs.hide('partner'), eggs.mark(),
-               eggs.pose('kid', 'hop', 1.2), eggs.line('', '它越飞越高，越飞越小，看不见了。')),
+               eggs.go('partner', 43, 17), eggs.face('partner', 'kid'), eggs.pose('partner', 'nod', .8),
+               meanwhile('它叼起那封信，看看小豆，又看看海的方向。'), eggs.prop('letter', 'beak'),
+               eggs.wait(2), eggs.face('partner', 'east'), eggs.wait(1.5), eggs.face('partner', 'kid'),
+               eggs.pose('partner', 'nod', .8), eggs.wait(.4), eggs.sound('confirm'),
+               eggs.run(takes_off), eggs.face(eggs.MATE, 'east'), eggs.wait(.7), eggs.mark(),
+               eggs.face('kid', 'north'), eggs.wait(.8), eggs.face('kid', 'west'), eggs.wait(.7),
+               eggs.face('kid', 'south'), eggs.wait(.5), eggs.face('kid', 'east'),
+               meanwhile('它越飞越高，越飞越小……'), eggs.pose('kid', 'gaze', 3.6),
+               meanwhile('看不见了。'), eggs.pose('kid', 'gaze', 3.3), eggs.emote('kid', 'heart'),
+               eggs.pose('kid', 'hop', 1.2), eggs.go('kid', 39, 17)),
         note='它叼着小豆的信，往海上飞去了。', gift=(('bait', 3),), done=sent,
         picture=Picture(ground='grass', cast=(('kid', 56, 80, 'east'),), partner=(104, 44, 'east')))
 
@@ -86,5 +113,5 @@ def ranch_eggs(dog, ewe, kid, dog_home, open_, sent, turns_back, broken_off):
             props={'count': dog_home}, takes={'any': together(False)}),
         Egg(BIRD, '送信的鸟', 'ranch', at=(39, 17), who=BIRDS, place=kid, verb='让它去送',
             start='told', when=open_(BIRD), turns_back=turns_back,
-            broken_off=broken_off, grows=False, cast={'kid': Cast(spot=kid, face='east')},
+            broken_off=broken_off, grows=False, cast={'kid': Cast(spot=kid, face='east')}, props={'letter': (42, 17)},
             takes={'any': letter(sent)}))
