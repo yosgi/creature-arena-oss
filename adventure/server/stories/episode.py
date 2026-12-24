@@ -55,6 +55,7 @@ class Episode:
     partners: dict = default(default_factory=dict)
     search: Hook = None  # (field, i, room) -> True when searching this room was handled here
     talk: Hook = None  # (field, i, resident) -> True when the story speaks for this resident
+    line: Hook = None  # (field, name, usual) -> other words for a resident or shop assistant
 
     # --- Time ---
     start: Hook = None  # (field): state of a new game

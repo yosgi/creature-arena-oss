@@ -240,7 +240,10 @@ class Life:
                             message='')
         # A friend beside hears it too, once for the same words. A shop opens for one of them, and
         # the other only gets the greeting.
-        words = ('talk', n, self.talk[i]['text'])
+        said = self.talk[i]
+        said['text'] = next((words for line in registry.hooks('line')
+                             if (words := line(f, said['name'], said['text']))), said['text'])
+        words = ('talk', n, said['text'])
         if counter or words in f.heard:
             return
         for j in f.witnesses(i)[1:]:
