@@ -41,7 +41,7 @@ TREES = [
     (49, 14), (48, 4), (48, 6), (47, 7), (48, 9), (49, 8), (48, 11), (35, 4), (36, 4), (40, 5),
     # between yard and lambs, by the pond and along the southern edge
     (35, 31), (59, 29), (60, 27), (60, 33), (53, 37), (56, 39), (51, 41), (60, 41), (59, 37),
-    (34, 43), (29, 44), (27, 43), (30, 44), (37, 17), (43, 19), (59, 18), (60, 20),
+    (34, 43), (29, 44), (27, 43), (30, 44), (37, 17), (43, 19), (59, 18), (60, 19), (60, 20), (60, 21),
 ]
 ROCKS = [(28, 4), (29, 3), (35, 5), (34, 3), (29, 5), (30, 3), (36, 6), (16, 9), (61, 22)]
 # Tall grass where no scythe and no sheep goes: centre and half axes.
@@ -97,10 +97,11 @@ def shape(rows, pave):
 
 
 def quiet(x, y):
-    """No wild creatures in the yard, at the crossing, among the sheep, in the pens and gardens, before the gym."""
+    """No wild creatures where people and sheep are, nor on the last stretch of the road east."""
     return (20 <= x <= 47 and 19 <= y <= 33 or 11 <= x <= 20 and 15 <= y <= 30
             or 16 <= x <= 30 and 7 <= y <= 15 or 36 <= x <= 49 and 33 <= y <= 43
-            or 5 <= x <= 19 and 27 <= y <= 43 or 40 <= x <= 48 and 9 <= y <= 17)
+            or 5 <= x <= 19 and 27 <= y <= 43 or 40 <= x <= 48 and 9 <= y <= 17
+            or x >= 50 and 21 <= y <= 28)
 
 
 def wall(kind, x0, x1, y):
@@ -158,7 +159,8 @@ PROPS = [
     ('hive', 37, 31, 0), ('hive', 42, 31, 1),
     # ---- Lambs ----
     *wall('wattle', 37, 48, 33), *upright('wattle', 36, 33, 35), *rail(36, 36),
-    *upright('wattle', 36, 41, 42), *wall('wattle', 36, 48, 43), *upright('wattle', 48, 34, 42, True),
+    *upright('wattle', 36, 41, 42), *wall('wattle', 36, 48, 43), *upright('wattle', 48, 34, 36, True),
+    *upright('wattle', 48, 38, 42),  # a boulder plugs the gap at 37 (field_skills 12)
     ('bottles', 45, 35), ('trough', 38, 42), ('leanto', 45, 40),
     # ---- Herb garden and the straw bed of the old sheep ----
     *wall('wattle', 40, 47, 23), *upright('wattle', 48, 24, 26),
@@ -220,7 +222,7 @@ PLAY = [
          steps=('咕咚。里头全是水声。', '咕咚咕咚。胳膊有点酸。', '变稠了！换只手。', '沉甸甸的，快好了。',
                 '好了！一块圆圆的黄油，团嫂准你先舔勺子。'),
          full='今天的黄油做好了，盖着布呢。明天再来捣。'),
-    dict(id='ranch_cheese', at=(44, 16), wide=(-1, 0), do='try', verb='敲一敲', name='奶酪窖',
+    dict(id='ranch_cheese', at=(43, 16), wide=(-1, 0), do='try', verb='敲一敲', name='奶酪窖',
          turns=('咚。声音闷闷的，还没熟。', '咚咚。这块也没熟。', '噔！脆的。这块可以吃了。', '……里面也敲了两下？'),
          pair='你敲一下，对面敲一下。窖里嗡嗡响了好一会儿。'),
     dict(id='ranch_herbs', at=(41, 28), wide=(-1, 1), do='try', verb='闻一闻', name='草药架',
