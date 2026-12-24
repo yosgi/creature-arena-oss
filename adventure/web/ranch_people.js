@@ -14,7 +14,8 @@ const at = (x, y) => [x * TILE + 12, y * TILE + 12]
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v))
 const mix = (a, b, k) => a + (b - a) * k
 const soft = k => k * k * (3 - 2 * k)
-const toward = (u, v, x, y) => (8 + Math.round(Math.atan2(u - x, y - v) * 4 / PI)) % 8
+// Which way somebody at (x, y) looks to see (u, v): 0 down, 2 left, 4 up, 6 right, as field/movement.py.
+export const toward = (u, v, x, y) => (8 + Math.round(Math.atan2(x - u, v - y) * 4 / PI)) % 8
 
 // ---- The server's clock on this page: snapshots nudge it, frames in between run on ----
 let offset = null, stamp = null
@@ -161,7 +162,7 @@ function lamb(art, c, s, u, v, near, t, now, ids, aside) {
   // The tip of its tail glows while it dreams.
   if (sin(now * 2.2) > .55) art.glow(u + 12 * scale, v - 17 * scale, 9, '#ffe98a')
   if (s.blanket) blanket(art, u, v + 3)
-  if (s.back) parasol(art, u, v, t)
+  if (s.back) parasol(art, shade, v, t)
   if (act === 'ear' && age < 1.6) drawEmote(c, EMOTES.question, u, v, t, 25)
   else if (hypot(u - near[0], v - near[1]) < 150) drawEmote(c, EMOTES.sleep, u - 24, v, t, 18)
 }
@@ -295,9 +296,9 @@ function counting(art, c, s, u, v, near, t, now, key, scale, minutes) {
     if (shown) thought(art, c, u, v, 12, true, shown)
   }
 }
-function dog(art, c, objects, s, u, v, near, t, now, ids, run, hour) {
+function dog(art, c, objects, s, u, v, near, t, now, ids, run, hour, up) {
   const key = ids.growlithe, scale = fit(art, key, 30)
-  if (run && !alongPathDone(run, now)) return reunion(art, c, objects, run, near, t, now, key, scale)
+  if (run && !alongPathDone(run, now)) return reunion(art, c, objects, run, near, t, now, key, scale, up)
   if (s.state !== 'together' && s.rain) objects.push([v - .5, () => parasol(art, u + 3, v - 4, t, '#5d8a5a', '#cfdcae')])
   if (s.state !== 'together') return objects.push([v, () => counting(art, c, s, u, v, near, t, now, key, scale, hour * 60)])
   objects.push([v, () => {
@@ -319,8 +320,8 @@ const lengthOf = path => path.slice(1).reduce((sum, p, n) => sum + hypot(p[0] - 
 const alongPathDone = (run, now) => now - run.at - run.wait > lengthOf(run.path) * TILE / run.speed
 // The strap lies in front of him. He smells it, stands still, hears an answer from far away, nods
 // for the twelfth time, and runs.
-function reunion(art, c, objects, run, near, t, now, key, scale) {
-  const age = now - run.at, [u, v] = at(...run.path[0])
+function reunion(art, c, objects, run, near, t, now, key, scale, up) {
+  const age = now - run.at, [u, w] = at(...run.path[0]), v = w - up
   if (age < 6.4) objects.push([v + 4, () => strap(art, u + 13, v + 3)])
   if (age < run.wait) return objects.push([v, () => {
     if (age < 2.2) { const k = soft(clamp(age / .6)); return head(art, c, key, u + k * 3 + (age > .7 ? sin(t * 17) * .5 : 0), v, 6, scale, k * 1.6) }
@@ -334,6 +335,7 @@ function reunion(art, c, objects, run, near, t, now, key, scale) {
     art.sprite(key, u + 3 + sin(t * 22), v, 6, 'Walk', scale, t, false, true)
   }])
   const f = alongPath(run.path, (age - run.wait) * run.speed / TILE)
+  if (f) f.y -= up * clamp(1 - (age - run.wait) * 2)
   if (f) objects.push([f.y, () => {
     for (let n = 1; n < 4; n++) art.oval(f.x - cos((f.face - 2) * PI / 4) * -n * 5, f.y + 1, 3 - n * .6, 2 - n * .3, '#e6d6aa88')
     art.sprite(key, f.x, f.y - abs(sin(t * 12)) * 3, f.face, 'Walk', scale, t * 1.7, false, true)
@@ -388,7 +390,7 @@ export function herder(trip, old, owner, dt) {
   // After a lost battle he stays with it, for it is wide awake now.
   if (!trip.spots.some(s => s.id === 'ranch_sheep' && s.awake || trip.point?.id === 'ranch_fraud' && s.id === 'ranch_fraud' && s.mood === 'caught')) return null
   const [x, y] = old.pos, [a, b] = at(...BESIDE), far = hypot(a - x, b - y), k = min(1, dt * 110 / max(1, far)), pos = [mix(x, a, k), mix(y, b, k)], moving = far > 1
-  return { ...old, pos, anchor: [...owner], trail: [[...owner]], length: hypot(pos[0] - owner[0], pos[1] - owner[1]), headingAt: pos, moving, face: moving ? toward(a, b, x, y) : 2 }
+  return { ...old, pos, anchor: [...owner], trail: [[...owner]], length: hypot(pos[0] - owner[0], pos[1] - owner[1]), headingAt: pos, moving, face: moving ? toward(a, b, x, y) : 7 }
 }
 
 // ---- Xiaodou and the kite ----
@@ -399,7 +401,7 @@ function kid(art, c, objects, s, u, v, near, t, now, trip, players) {
   objects.push([v, () => {
     // Until the letter is on its way the child looks up at the sky, also at night with a lantern.
     const waits = s.state === 'waiting' && !talks, glance = now % 9
-    person(art, c, look, u, v, pose === 'look' || waits && glance < 6 ? 4 : waits ? 6 : age < 4 ? 4 : toward(near[0], near[1], u, v), t, { pose: pose || (waits && glance > 6.5 ? 'jump' : s.kite && !talks && now % 12 < 3 ? 'wave' : null), age: since, scale: .82 })
+    person(art, c, look, u, v, pose === 'look' || waits && glance < 6 ? 4 : waits ? 6 : age < 4 && act?.way !== 'mail' ? 4 : toward(near[0], near[1], u, v), t, { pose: pose || (waits && glance > 6.5 ? 'jump' : s.kite && !talks && now % 12 < 3 ? 'wave' : null), age: since, scale: .82 })
     if (late && s.state !== 'sent') {
       art.rect(u - 6, v - 11, 12, 9, '#7a4d63'); art.rect(u - 5, v - 11, 10, 8, '#c98aa0'); art.rect(u - 5, v - 8, 10, 1, '#f3d5dc')
       art.glow(u + 11, v - 6, 22, '#ffcf6a'); art.rect(u + 8, v - 9, 6, 8, INK); art.rect(u + 9, v - 8, 4, 6, '#ffe79a')
@@ -429,7 +431,8 @@ function tiredBird(art, c, objects, form, t, ids) {
   if (!asked.has(form)) { asked.add(form); art.loadWild?.([form]).catch(() => asked.delete(form)) }
   if (!art.imgs[key + 'Idle']?.bounds) return
   objects.push([v, () => {
-    lying(art, c, key, u, v, 0, fit(art, key, 30), t, 5)
+    if (art.imgs[key + 'Sleep']) art.sprite(key, u, v, 0, 'Sleep', fit(art, key, 30), t * .5, false, true)
+    else lying(art, c, key, u, v, 0, fit(art, key, 30), t, 5)
     button(art, u + 13, v + 3); drawEmote(c, EMOTES.sleep, u, v, t, 24)
   }])
 }
@@ -467,7 +470,7 @@ export function draw(art, c, objects, trip, view, me, t, ids, players) {
   for (const s of trip.spots) {
     if (!OWN.has(s.id)) continue
     const [u, w] = at(s.x, s.y), up = s.flee || s.state === 'together' || !STEPS.has(s.id) ? 0 : stepBack(s.id, u, w, players, s.z, t, s.id === 'ranch_fraud' ? 42 : 16), v = w - up
-    if (s.id === 'farm_dog') { if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, me, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / 20); continue }
+    if (s.id === 'farm_dog') { if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, me, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / 20, acts.strap ? stepBack('dog_runs', ...at(...acts.strap.path[0]), players, s.z, t) : 0); continue }
     if (s.id === 'ranch_fraud' && s.flee) { pair(art, c, objects, s, u, v, me, t, now); continue }
     if (!seen(u, v)) continue
     if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, me, t, now, up)

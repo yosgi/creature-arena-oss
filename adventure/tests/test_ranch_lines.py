@@ -1,9 +1,13 @@
 """Amu, Qinghe and Bohe have words for the hour, the rain and what the players did; the story people
 of the ranch have some for the rain (stories/ranch_lines.py).
 """
+import json
+import subprocess
 import unittest
+from pathlib import Path
 
 from activities.life import HOUR, PEOPLE
+from field.movement import direction
 from field.wild import Field
 from stories import ranch_lines
 from stories.ranch import FRAUD
@@ -11,7 +15,7 @@ from stories.ranch_life import BLANKET, COUNTED, DAIRYMAID, DOG, KITE_KID, SHEPH
 from world.places import SPOTS
 from world.regions import center
 
-USUAL = {name: (day, night) for name, _, _, _, day, night in PEOPLE}
+WEB = Path(__file__).resolve().parents[1]/'web'
 
 
 class RanchLines(unittest.TestCase):
@@ -60,6 +64,15 @@ class RanchLines(unittest.TestCase):
         self.f.life.speak(self.f, 0, n, False)
         self.assertIn('老杜一个', self.f.life.talk[0]['text'])
         self.assertTrue(self.f.life.talk[0]['offers'])
+
+    def test_people_look_at_who_talks_to_them(self):
+        """The picture counts directions like the server."""
+        code = (f"const {{toward}} = await import({json.dumps((WEB/'ranch_people.js').as_uri())});"
+                'console.log(JSON.stringify([[0,24],[-24,0],[0,-24],[24,0],[24,24]].map(([u,v]) => toward(u,v,0,0))))')
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True,
+                             check=True).stdout
+        self.assertEqual([direction(x, y) for x, y in ((0, 24), (-24, 0), (0, -24), (24, 0), (24, 24))],
+                         json.loads(out))
 
     def test_story_people_notice_the_rain(self):
         for key in (WEAVER, SHEPHERD, DAIRYMAID, DOG, KITE_KID):
