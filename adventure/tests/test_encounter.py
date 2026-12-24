@@ -24,6 +24,8 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         self.ident = max(self.field.wild)-1
         for p in self.field.players:
             p['pos'] = HOME.copy()
+        for n in (-1, 0, 1):  # within reach; the grass itself is further away
+            self.field.wild[self.ident+n]['pos'] = [HOME[0]+24*n, HOME[1]+48]
 
     def play(self,i,action,value=None):
         g = self.room.game

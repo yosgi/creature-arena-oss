@@ -24,6 +24,8 @@ class ResultGrowth(unittest.TestCase):
         self.ident = max(self.f.wild) - 1
         for p in self.f.players:
             p['pos'] = HOME.copy()
+        for n in (-1, 0, 1):  # within reach; the grass itself is further away
+            self.f.wild[self.ident+n]['pos'] = [HOME[0]+24*n, HOME[1]+48]
 
     def wild_win(self, i=0):
         f = self.f

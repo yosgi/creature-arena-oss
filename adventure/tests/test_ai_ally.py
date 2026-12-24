@@ -35,7 +35,7 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         for ident in (self.ident, self.ident-1):
             # Fixed opponents: a random high-level one with sleep or poison makes length and
             # result of the battle unpredictable.
-            f.wild[ident].update(key='sentret', level=2, rank=2)
+            f.wild[ident].update(key='sentret', level=2, rank=2, pos=[HOME[0], HOME[1]+48])
         for p in f.players:
             p['pos'] = HOME.copy()
         self.room.presence()
