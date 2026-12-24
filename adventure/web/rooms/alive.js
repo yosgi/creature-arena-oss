@@ -87,6 +87,23 @@ export function cat(E, x, y, { y: sort = y, of, hex = '#8c8a92', belly = '#f4e6c
     if (!awake) { const q = wrap(E.t * .3); E.c.globalAlpha = Math.sin(q * Math.PI) * .8; const u = x - 14 - q * 5, v = y - 14 - q * 9; E.rect(u, v, 3, 1, '#fffaf0'); E.rect(u + 1, v + 1, 1, 1, '#fffaf0'); E.rect(u, v + 2, 3, 1, '#fffaf0'); E.c.globalAlpha = 1 }
   })
 }
+// Fish between x0 and x1; `quick` when somebody taps the glass.
+export function swim(E, x0, x1, y0, y1, sort, { n = 4, hues = ['#f08a4a', '#f4c64a', '#e2697a', '#5fb7d8'], of } = {}) {
+  const quick = of != null && E.since(of) < 2.5 ? E.since(of) : 0
+  E.put(sort + .2, () => {
+    for (let k = 0; k < n; k++) {
+      const long = x1 - x0 - 8, q = wrap(E.t * (.03 + k * .009) + quick * .22 + hash3(k, 2, 5)) * 2, back = q > 1, u = Math.round(x0 + 4 + (back ? 2 - q : q) * long), v = Math.round(y0 + 3 + hash3(k, 4, 1) * (y1 - y0 - 6) + Math.sin(E.t * 1.4 + k * 2) * 1.5), d = back ? -1 : 1, hue = hues[k % hues.length]
+      E.rect(u - 2, v - 1, 5, 3, hue); E.rect(u - 1, v - 2, 3, 1, hue); E.rect(u - d * 3 - (d < 0 ? 0 : 0), v - (Math.floor(E.t * 6 + k) % 2 ? 2 : 1), 1, 3, hue); E.rect(u + d * 2, v - 1, 1, 1, '#2b2333')
+    }
+    for (let k = 0; k < 3; k++) { const q = wrap(E.t * .35 + k / 3); E.c.globalAlpha = .7; E.rect(x1 - 9 + Math.sin(q * 9 + k) * 1.5, y1 - q * (y1 - y0), 1, 1, '#e8fbff') }
+    E.c.globalAlpha = 1
+  })
+}
+// Small tones that rise from something that rings.
+export function notes(E, x, y, age, hue = '#ffe48a') {
+  if (age > 2.6) return
+  E.put(9980, () => { for (let k = 0; k < 3; k++) { const q = (age - k * .3) / 2; if (q < 0 || q > 1) continue; const u = Math.round(x + (k - 1) * 9 + Math.sin(q * 6 + k) * 3), v = Math.round(y - q * 22); E.c.globalAlpha = 1 - q; E.rect(u, v, 3, 2, hue); E.rect(u + 2, v - 5, 1, 6, hue); E.rect(u + 3, v - 5, 2, 1, hue) } E.c.globalAlpha = 1 })
+}
 // Rain that runs down the glass, and the flash of lightning.
 export function wetGlass(E, w) {
   const { wet, snow } = E.S

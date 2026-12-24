@@ -4,6 +4,7 @@ import { drawGear, LIGHT_HEADS } from './gear_art.js'
 import { bakedTrainer, baker, measured } from './sprite_bakery.js'
 import { measureSheet } from './sprite_measure.js'
 import { CELL, SHEET, OUTFIT_LOOKS, PEOPLE, lookOf, paintSheet } from './trainer_art.js'
+import { litBy, rim } from './lit_by.js'
 const RESOLUTION = 2
 // Native pixel coordinates. Faces use the project's eight-row animation layout.
 const board = document.querySelector('#world'),
@@ -75,6 +76,10 @@ function shinySheet(key) {
   shinyCache.set(key, im)
   return im
 }
+// Lamps that light the figures drawn from now on: { lamps, dark, gain }, or null. See lit_by.js.
+let lamplight = null
+export function lampsOnPeople(on) { lamplight = on }
+const lampAt = (x, y) => lamplight && !silhouette ? litBy(lamplight.lamps, x, y, lamplight.dark) : null
 function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny = false, stable = false) {
   const key = id + anim,
     im = shiny ? shinySheet(key) : imgs[key]
@@ -96,6 +101,8 @@ function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny =
     Math.round(w * scale),
     Math.round(h * scale),
   )
+  const lamp = lampAt(x, y)
+  if (lamp) rim(c, im, k * w, row * h, w, h, Math.round(x - mid * scale), Math.round(y - bottom * scale), Math.round(w * scale), Math.round(h * scale), lamp, lamplight.gain)
 }
 // Trainers are drawn in trainer_art.js: 6 frames per direction, second row walking.
 const framesPerDirection = 6
@@ -200,7 +207,7 @@ function trainerHeadRow(id,col,walking) {
   }
   return trainerHeadRows.get(id)[col+(walking?24:0)]
 }
-function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1) {
+function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1, lamp = null) {
   // Direction order in the sheets: right, up, left, down. Diagonals retain
   // sideways steps, while the room still accepts all eight movement directions.
   const direction = [3, 2, 2, 2, 1, 0, 0, 0][face]
@@ -229,6 +236,7 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1)
     w,
     h,
   )
+  if (lamp) rim(g, trainerSheets[id], col * CELL, phase === null ? 0 : 32, CELL, 32, Math.round(x * 2) / 2 - w / 2, Math.round(y * 2) / 2 - h, w, h, lamp, lamplight.gain)
   g.save()
   g.translate(Math.round(x*2)/2,Math.round(y*2)/2)
   g.scale(scale,scale)
@@ -238,7 +246,7 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1)
 
 function hero(id, x, y, face = 0, phase = null, scale = 1) {
   if (!silhouette) oval(x, y, 6.5 * scale, 1.9 * scale, '#14263455')
-  trainerSprite(c, id, x, y, face, phase, c === ctx || c === screen || silhouette ? t : 0, scale)
+  trainerSprite(c, id, x, y, face, phase, c === ctx || c === screen || silhouette ? t : 0, scale, lampAt(x, y))
 }
 // For outlines: draw the same frame elsewhere to take its silhouette. Shadows are skipped (their
 // alpha would be outlined as an ellipse) and idle uses the same clock as the screen.
@@ -694,7 +702,7 @@ function bake(width, height, fn, options) {
 }
 export async function init(data) {
   meta = data
-  world.initWorld(data, {sprite, hero, dressed, stowed, wearColors, mayBake, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild, sheets: data.sprites})
+  world.initWorld(data, {sprite, hero, lampsOnPeople, dressed, stowed, wearColors, mayBake, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild, sheets: data.sprites})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
     ...['world-houses','world-landscape'].map(key=>loadSheet(key).catch(()=>console.warn('Using fallback scenery',key))),
     ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])

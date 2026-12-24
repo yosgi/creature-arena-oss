@@ -6,7 +6,9 @@
 //
 //   wall    { mat, hex, high, low: { mat, hex, h }, rail, beam, posts: [x, ...], skirt } materials in
 //           WALLS; `walls: [[from x, to x, wall], ...]` gives parts of the wall another one
-//   floor   { mat, hex, ... } materials in FLOORS
+//           high may be a function of x, for a gable
+//   floor   { mat, hex, ... } materials in FLOORS; `floors: [[x0, y0, x1, y1, floor], ...]` gives parts
+//           of the floor another one, with a sill between them
 //   cap     colour of the cut walls, seen from above
 //   inside  (x, y) => true for floor: a shape of its own (a round tower) instead of the cells
 //   sill    colour of the doorstep
@@ -44,22 +46,22 @@ export const FLOORS = {
 // Where floor and walls are. floor[y * W + x] is 1 on the floor; top[y * W + x] is the height above
 // the floor on a wall face, 0 elsewhere; foot[...] the row where that wall stands.
 export function outline(rows, spec = {}) {
-  const W = rows[0].length * T, H = rows.length * T, last = rows.length - 2, door = rows[last].indexOf('.'), high = spec.wall?.high || HIGH
+  const W = rows[0].length * T, H = rows.length * T, last = rows.length - 2, door = rows[last].indexOf('.'), high = spec.wall?.high || HIGH, highAt = typeof high === 'function' ? high : () => high
   const floor = new Uint8Array(W * H), top = new Uint8Array(W * H), foot = new Int16Array(W * H)
   if (spec.inside) { for (let y = 0; y < last * T + 3; y++) for (let x = 0; x < W; x++) if (spec.inside(x + .5, y + .5)) floor[y * W + x] = 1 }
   else for (let j = 0; j < last; j++) for (let i = 0; i < rows[0].length; i++) if (rows[j][i] === '.')
     for (let y = j * T; y < (j + 1) * T + (rows[j + 1][i] === '.' ? 0 : 3); y++) for (let x = i * T - REACH; x < (i + 1) * T + REACH; x++) floor[y * W + x] = 1
   for (let x = 0; x < W; x++) for (let y = 1; y < H; y++) if (floor[y * W + x] && !floor[(y - 1) * W + x])
-    for (let v = 1; v <= high && y - v >= 0; v++) {
+    for (let v = 1; v <= highAt(x) && y - v >= 0; v++) {
       // A wall between two rooms ends below the floor behind it.
       if (floor[(y - v) * W + x] || y - v - CAP >= 0 && floor[(y - v - CAP) * W + x]) break
       top[(y - v) * W + x] = v; foot[(y - v) * W + x] = y
     }
-  return { W, H, floor, top, foot, door, out: last, high }
+  return { W, H, floor, top, foot, door, out: last, highAt }
 }
 
 export function paintShell(rows, spec) {
-  const plan = outline(rows, spec), { W, H, floor, top, foot, door, out, high } = plan
+  const plan = outline(rows, spec), { W, H, floor, top, foot, door, out, highAt } = plan
   const p = new Pix(W, H, 0, 0), at = (x, y) => x >= 0 && y >= 0 && x < W && y < H ? y * W + x : -1
   const solid = (x, y) => { const n = at(x, y); return n >= 0 && (floor[n] || top[n]) }
   // The cut walls, seen from above: a band around everything, with a dark line on both sides.
@@ -77,7 +79,9 @@ export function paintShell(rows, spec) {
   // Floor, darker along the walls.
   const F = spec.floor || { mat: 'boards', hex: '#b98355' }, lay = FLOORS[F.mat], base = K(F.hex)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (floor[y * W + x]) {
-    let v = lay(x, y, F), R = base
+    const other = spec.floors?.find(([a, b, c, d]) => x >= a && y >= b && x < c && y < d), sill = other && (x === other[0] || x === other[2] - 1 || y === other[1] || y === other[3] - 1)
+    let v = other ? FLOORS[other[4].mat](x, y, other[4]) : lay(x, y, F), R = other ? K(other[4].hex) : base
+    if (sill) { v = 1 }
     if (Array.isArray(v)) { R = K(v[1]); v = v[0] }
     let up = 0, left = 0
     while (up < 9 && y - up > 0 && floor[(y - up - 1) * W + x]) up++
@@ -99,7 +103,7 @@ export function paintShell(rows, spec) {
     for (let y = 0; y < H; y++) {
       const v = top[y * W + x]
       if (!v) continue
-      const h = Math.min(high, foot[y * W + x]), post = w.posts?.find(q => x >= q - 3 && x <= q + 3)
+      const h = Math.min(Math.round(highAt(x)), foot[y * W + x]), post = w.posts?.find(q => x >= q - 3 && x <= q + 3)
       let c
       if (v > h - 5) c = beam[clamp((v === h ? 5 : v === h - 4 ? 1 : 3) - (hash3(x >> 3, v, 5) < .15 ? 1 : 0), 0, 5)]
       else if (post != null) c = beam[clamp((x === post - 3 ? 1 : x === post - 2 ? 5 : x >= post + 2 ? 1 : 3) - (hash3(x, v >> 3, 6) < .2 ? 1 : 0) - (v > h - 8 ? 1 : 0), 0, 5)]

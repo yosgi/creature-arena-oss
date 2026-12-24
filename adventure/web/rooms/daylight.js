@@ -120,7 +120,8 @@ export function shade(plan, lamps, S, { dim = 0 } = {}) {
     for (const q of list) {
       const d = Math.hypot(x - q.x, (y - q.y) * 1.25) / q.r
       if (d >= 1) continue
-      const k = q.k * (1 - d) ** 1.25 * 1.25, f = Math.min(1, Math.round(k * 9 + (bayer(x & 3, y & 3) - .5) * .9) / 9)
+      // Smooth: a dither would show as a net over the dark floor.
+      const f = Math.min(1, q.k * (1 - d) ** 1.25 * 1.25)
       r += (q.c[0] - r) * f; g += (q.c[1] - g) * f; b += (q.c[2] - b) * f
     }
     const o = (y * W + x) * 4

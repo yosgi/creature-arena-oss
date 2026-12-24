@@ -47,6 +47,15 @@ export function bricks(p, x, y, w, h, hex, seed = 1, test) {
     p.set(x + i, y + j, R[clamp(v, 0, 5)])
   }
 }
+// Field stones of different sizes, laid without order.
+export function rubble(p, x, y, w, h, hex, seed = 1, test) {
+  const R = K(hex)
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (test && !test(x + i, y + j)) continue
+    const row = Math.floor((y + j + 400) / 7), a = x + i + 400 + hash3(row, seed, 2) * 9, n = Math.floor(a / 11 + hash3(row, Math.floor(a / 11), seed) * .5), e = (a % 11), tone = hash3(n, row, seed), b = (y + j + 400) % 7
+    p.set(x + i, y + j, R[clamp(b === 0 || e < 1 ? 1 : (b === 1 || e < 2 ? 4 : 3) + (tone < .28 ? -1 : tone > .76 ? 1 : 0) + (i < 2 ? 1 : i > w - 5 ? -1 : 0), 0, 5)])
+  }
+}
 export function loaf(p, x, y, w = 11, h = 6, hex = CRUST, kind = 0) {
   if (kind === 2) { p.ball(x, y - 3, 4, 3.4, hex); p.ball(x, y - 3, 1.6, 1.2, DARK, { flat: 1 }); return }      // a ring
   p.ball(x, y - h / 2, w / 2, h / 2, hex)
@@ -76,6 +85,10 @@ export const ON = {
   jars: (p, x, y, n) => jar(p, x, y, ['#c9503f', '#d99a3a', '#7a9a4a', '#8a5a86', '#d8b45a'][n % 5], 8 + n % 3, 7),
   books: (p, x, y, n) => books(p, x - 7, y, 14, n + 3),
   baskets: (p, x, y) => { p.ball(x, y - 4, 7, 4, TAN); for (let i = -6; i <= 6; i += 3) p.line(x + i, y - 6, x + i, y - 1, TAN, 1) },
+  lures: (p, x, y, n) => { const hex = [RED, '#4fa3a0', GOLD, '#7a5a92'][n % 4]; p.fill(x - 5, y - 3, 11, 3, CREAM, 4); p.ball(x, y - 6, 3, 3, hex); p.fill(x - 2, y - 6, 5, 1, CREAM, 5); p.line(x, y - 9, x + 3, y - 12, IRON, 4) },
+  balls: (p, x, y, n) => { p.ball(x, y - 5, 5, 5, n % 3 === 1 ? '#5b6fa8' : RED); for (let i = -5; i <= 5; i++) for (let j = 0; j <= 5; j++) if (i * i + j * j <= 25) p.set(x + i, y - 5 + j, K(CREAM)[j === 0 ? 0 : i > 2 ? 3 : 5]); p.ball(x, y - 5, 1.4, 1.4, CREAM) },
+  glass: (p, x, y, n) => { const h = [12, 9, 7, 10, 5][n % 5], w = h > 8 ? 7 : 5, R = K('#bfe0dc'); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) p.set(x - (w >> 1) + i, y - 1 - j, R[i === 0 ? 5 : i === w - 1 ? 2 : j < 2 ? 3 : 4]); p.fill(x - (w >> 1), y - h - 2, w, 2, TAN, 3); if (n % 3 === 0) p.fill(x - 1, y - 5, 3, 2, CREAM, 5) },
+  wheels: (p, x, y, n) => { const hex = ['#eab84a', '#e0913c', '#f3e2b0'][n % 3], w = 7; for (let j = 0; j < 9; j++) for (let i = -w; i <= w; i++) p.set(x + i, y - 1 - j, K(hex)[j > 6 ? 5 : j === 0 ? 1 : i < -3 ? 4 : i > 4 ? 2 : 3]); p.line(x + 3, y - 9, x + 3, y - 15, DARK, 3); p.fill(x + 4, y - 15, 4, 3, [RED, BLUE, LEAF][n % 3], 4) },
   boxes: (p, x, y, n) => { const h = 6 + n % 3 * 2; board(p, x - 6, y - h, 12, h, ['#c79a5c', '#a8784a', '#8fa3a8'][n % 3], { along: true, step: 4 }); p.fill(x - 2, y - h + 2, 4, 3, CREAM, 4) },
 }
 
@@ -186,6 +199,66 @@ export const PIECES = {
     if (flower) range(5, k => { const x = (hash3(k, 1, 2) - .5) * h, y = -14 - hash3(k, 2, 3) * h * .7; p.ball(x, y, 1.6, 1.6, flower) })
     p.edge().shadow(0, 0, 10, 3)
   },
+  // An open fireplace of field stones; fire() goes behind its bars.
+  hearth(p, { w = 56, hex = '#a59c90', beam = DARK, pipe = 96, on } = {}) {
+    const x = -w >> 1
+    rubble(p, x + 9, -pipe, w - 18, pipe - 48, hex, 3); for (let k = 0; k < 8; k++) rubble(p, x + 9 - k, -56 + k, w - 18 + k * 2, 1, hex, 3)
+    rubble(p, x, -48, w, 48, hex, 5)
+    for (let j = -27; j < 0; j++) { const q = j < -18 ? w * .3 - (-18 - j) ** 2 * .1 : w * .3; for (let i = -q; i <= q; i++) p.set(i, j, [[38, 24, 28], [58, 34, 34], [84, 48, 42]][Math.abs(i) > q - 3 || j < -22 ? 0 : j > -8 ? 2 : 1]) }
+    p.plank(x - 3, -43, w + 6, 6, beam, 4); p.fill(x - 3, -38, w + 6, 1, beam, 1)
+    p.fill(x - 3, -3, w + 6, 4, hex, 4); p.fill(x - 3, 0, w + 6, 1, hex, 1)
+    p.edge(); on?.(p, -43, w); if (on) p.edge()
+    p.shadow(0, 0, w / 2 + 6, 5)
+  },
+  bench(p, { w = 60, hex = WOOD, cushion } = {}) {
+    const x = -w >> 1
+    for (const u of [x + 3, x + w - 7]) p.post(u, -9, 4, 9, hex)
+    p.plank(x + 5, -6, w - 10, 2, hex, 1); board(p, x, -17, w, 8, hex, { v: 4, step: 4 }); p.fill(x, -9, w, 2, hex, 2)
+    if (cushion) for (const u of [x + 4, x + w / 2 + 1]) { for (let j = 0; j < 7; j++) for (let i = 0; i < w / 2 - 6; i++) p.set(u + i, -18 + j, K(cushion)[j === 0 ? 5 : j > 4 ? 2 : (i + j) % 6 === 0 ? 3 : 4]) }
+    p.edge().shadow(0, -1, w / 2 + 3, 3)
+  },
+  ladder(p, { h = 70, hex = WOOD, lean = 7 } = {}) {
+    for (let y = 0; y < h; y++) for (const u of [-9, 7]) for (let i = 0; i < 3; i++) p.set(u + i + lean * y / h, -y, K(hex)[i === 0 ? 5 : i === 1 ? 3 : 1])
+    for (let y = 7; y < h - 2; y += 9) { p.fill(Math.round(-6 + lean * y / h), -y, 13, 3, hex, 4); p.fill(Math.round(-6 + lean * y / h), -y + 2, 13, 1, hex, 1) }
+    p.edge().shadow(0, 0, 13, 3)
+  },
+  // A tank on a stand. The fish are painted by swim() of alive.js.
+  tank(p, { w = 88, h = 26, foot = 14, hex = WOOD, water = '#4fa3b8' } = {}) {
+    const x = -w >> 1, y = -foot
+    block(p, x, 0, w, foot, 3, hex); panels(p, x + 2, -foot + 3, w - 4, foot - 5, Math.max(2, Math.round(w / 24)), hex)
+    for (let j = 0; j < h; j++) for (let i = 1; i < w - 1; i++) p.set(x + i, y - 3 - j, j < 4 ? K('#d8c08a')[hash3(i >> 1, j, 4) < .3 ? 2 : 4] : K(water)[clamp(1 + Math.floor(j / h * 3.4 + bayer(i & 3, j & 3) * .7), 0, 4)])
+    for (let k = 0; k < w / 11; k++) { const u = x + 5 + k * 11 + hash3(k, 2, 2) * 5, n = 6 + hash3(k, 3, 3) * 9; for (let j = 0; j < n; j++) p.set(u + Math.sin(j * .7 + k) * 1.4, y - 6 - j, K(k % 3 ? '#5f9e6a' : '#d8705a')[j % 3 ? 3 : 4]) }
+    p.ball(x + w * .7, y - 8, 7, 4, '#9a8f8a'); p.set(x + w * .7 - 1, y - 7, K(DARK)[0]); p.set(x + w * .7, y - 7, K(DARK)[0])
+    for (let i = 0; i < w; i++) { p.set(x + i, y - 3 - h, K('#cfe9ea')[5]); p.set(x + i, y - 4 - h, K('#9aa7a8')[3]) } p.fill(x, y - 5 - h, w, 1, '#9aa7a8', 5)
+    for (const u of [x, x + w - 1]) p.fill(u, y - 3 - h, 1, h, '#9aa7a8', 4)
+    p.edge().shadow(0, -1, w / 2 + 3, 4)
+  },
+  // A chest of many small drawers.
+  drawers(p, { w = 64, h = 46, hex = WOOD, cols = 6, rows = 4, knob = GOLD, on } = {}) {
+    const x = -w >> 1
+    block(p, x, 0, w, h, 6, hex); const q = (h - 8) / rows
+    range(rows, r => panels(p, x + 2, Math.round(-h + 3 + r * q), w - 4, Math.floor(q), cols, hash3(r, 1, 1) < .5 ? hex : hex, knob))
+    p.fill(x + 1, -3, w - 2, 2, hex, 1); p.edge(); on?.(p, -h - 2, w); if (on) p.edge()
+    p.shadow(0, -1, w / 2 + 3, 4)
+  },
+  bed(p, { w = 42, deep = 34, hex = WOOD, quilt = RED, trim = CREAM, wool } = {}) {
+    const x = -w >> 1
+    p.plank(x, -deep - 20, w, 18, hex, 3); p.fill(x, -deep - 20, w, 2, hex, 5); for (const u of [x - 2, x + w - 2]) p.post(u, -deep - 23, 4, 23, hex)
+    for (let j = 0; j < deep; j++) for (let i = 0; i < w; i++) { const y = -deep - 6 + j; p.set(x + i, y, j < 11 ? K('#f6efe2')[j < 1 ? 5 : i > w - 5 ? 3 : 4] : K((i / 7 + 40 | 0) % 2 === ((j - 11) / 7 | 0) % 2 ? quilt : trim)[j === 11 ? 5 : i > w - 5 ? 2 : i < 3 ? 4 : 3]) }
+    p.ball(0, -deep - 1, w * .34, 5, '#fffaf0')
+    if (wool) for (let i = -w / 2; i < w / 2; i += 6) p.ball(i + 3, -deep + 7, 4, 3, '#f6efe2')
+    for (let j = 0; j < 7; j++) for (let i = 0; i < w; i++) p.set(x + i, -6 + j, K(hex)[j === 0 ? 5 : j > 4 ? 1 : 3]); for (const u of [x - 2, x + w - 2]) p.post(u, -11, 4, 11, hex)
+    p.edge().shadow(0, 0, w / 2 + 4, 4)
+  },
+  // A bed of earth between boards, with plants: rows of [hex of the leaves, hex of the flowers].
+  planter(p, { w = 48, h = 12, deep = 14, hex = WOOD, plants = [[LEAF, RED], ['#7fae4c', CREAM]], seed = 1 } = {}) {
+    const x = -w >> 1
+    block(p, x, 0, w, h, deep, hex); for (let j = 2; j < deep - 2; j++) for (let i = 1; i < w - 1; i++) p.set(x + i, -h - deep + j, K('#7a5a44')[hash3(i, j, seed) < .2 ? 1 : hash3(i, j, seed) > .9 ? 4 : 2])
+    p.edge()
+    const n = Math.round(w / 11)
+    range(n, k => { const [leaf, flower] = plants[k % plants.length], u = x + (k + .5) * w / n, y = -h - 6 - k % 2 * 4, q = 5 + hash3(k, seed, 4) * 3; p.leaves([[u, y - q, q], [u - 3, y - q * .5, q * .6], [u + 3, y - q * .5, q * .6]], leaf, k + seed); if (flower) range(4, m => p.ball(u + (hash3(k, m, 6) - .5) * q * 1.8, y - q - (hash3(k, m, 7) - .3) * q * 1.2, 1.5, 1.5, flower)) })
+    p.edge().shadow(0, -1, w / 2 + 3, 4)
+  },
   // Iron stairs that wind up around a pole and leave through the ceiling.
   spiral(p, { r = 25, h = 104, hex = '#4f7f86', tread = '#8fb3b0', turn = .52, start = 2.5 } = {}) {
     const n = Math.floor(h / 8), R = K(hex), S = K(tread), rail = []
@@ -235,7 +308,7 @@ export const PIECES = {
   },
 }
 // Paper for a piece: [width, height, x of the origin, y of the origin].
-export const SIZE = { oven: [120, 130, 60, 120], spiral: [80, 150, 40, 134], lens: [60, 90, 30, 80], stove: [44, 120, 22, 112], hanging: [40, 110, 20, 98] }
+export const SIZE = { hearth: [96, 124, 48, 114], ladder: [60, 110, 26, 102], tank: [130, 64, 65, 56], bed: [70, 76, 35, 68], oven: [120, 130, 60, 120], spiral: [80, 150, 40, 134], lens: [60, 90, 30, 80], stove: [44, 120, 22, 112], hanging: [40, 110, 20, 98] }
 export function piece(kind, o = {}) {
   const make = typeof kind === 'function' ? kind : PIECES[kind]
   if (!make) throw new Error('no piece ' + kind)

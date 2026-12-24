@@ -737,7 +737,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   bond.raceFlag(art,objects,s,t)
   egg.objects({art,c,objects,view,t,ids,look:look(region),region,dark:clamp((Math.abs((s.scene.minutes??720)/60-12)-5)/2,0,1),people},s)
   if(!indoor)asidePartner(art,objects,me,worn[1-me],t)
+  if(R.room) art.lampsOnPeople(rooms.lampsNow(R.room))
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
+  art.lampsOnPeople(null)
   mounts.drawDrops(c,region,t)
   for (const f of effects) if((f.z==null || f.z===region) && !s.players[f.seat]?.apart) throwEffect(c,f,t)
   // With several cameras draw only this region's particles.

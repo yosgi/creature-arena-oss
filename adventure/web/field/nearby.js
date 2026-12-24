@@ -139,7 +139,9 @@ export function promptNear(x,y) {
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true,across(a,b),{live:true})
   if(state.scene.keeper) offer(state.scene.keeper[3],state.scene.keeper[4],'counter','talk',state.scene.keeper[0],true,across(state.scene.keeper[3],state.scene.keeper[4]),{live:true,verb:tr('买东西')})
   for(const [a,b,id,kind,detail,talk,limit,verb] of gyms.offers(state.scene,[x,y])) offer(a,b,id,kind,detail,talk,limit,{verb})
-  if(indoor) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
+  // Nobody buys from behind the counter.
+  const behind=map.room?.keeper && map.inspect && y<map.inspect[1]*tile
+  if(indoor && !behind) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
   map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:g.sign||'',false,near,
     {verb:g.stairs?g.stairs==='up'?tr('上楼'):tr('下楼'):g.kind==='gate'?tr('前往'):g.kind==='door'?tr('进门'):tr('出门')}))
   for(const i of state.scene.roadworks||[]) offer(map.gates[i].x,map.gates[i].y,i,'sign',tr('前面还在修路'),false,58,{verb:tr('看看')})

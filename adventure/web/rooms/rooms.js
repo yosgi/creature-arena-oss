@@ -3,6 +3,7 @@
 //   wall, walls, floor, cap, inside, sill   the empty room, see shell.js
 //   windows  [{ x, y, w, h, shape, view, bars, frame, cloth, reach, glow }] glass on a wall; the hour
 //            and the weather show in it and its light falls on the floor (daylight.js)
+//   skylights  [{ x, y, w, h, base, reach }] openings in the roof: only their light is seen
 //   things   [{ kind, x, y, of, o, key, base, up, flat }] pieces of pieces.js, or a function (p, o)
 //            that paints one. x, y is the middle of the front edge on the floor; people whose feet are
 //            above y pass behind it. of: number of the furniture it shows, for the outline and for
@@ -13,12 +14,13 @@
 //   live     (E) => what moves, see alive.js
 // Everything that stands still is painted once when the room is entered.
 import { paintShell, paintFrame } from './shell.js'
-import { piece } from './pieces.js'
+import { Pix, piece } from './pieces.js'
 import { skyNow, moment, paintPane, sunlight, shade, SCALE } from './daylight.js'
 import { curtains, dust, wetGlass, at } from './alive.js'
-import { ROOMS as TIDE_TOWN } from './tide_town.js'
+import { photoBench, ROOMS as TIDE_TOWN } from './tide_town.js'
+import { ROOMS as RANCH } from './ranch.js'
 
-export const ROOMS = { ...TIDE_TOWN }
+export const ROOMS = { ...TIDE_TOWN, ...RANCH }
 export const ours = id => !!ROOMS[id]
 const SMALL = 44  // things lower than this never turn pale
 const ready = new Map(), pictures = new Map()
@@ -70,7 +72,7 @@ function light(id, minutes, wet, snow) {
     // One picture in each frame, shown together when all are done; at the door all at once.
     R.todo = [
       ...windows.map((w, n) => () => { next.panes[n] = canvasOf(paintPane(w, S, n + 1)) }),
-      () => { const sun = sunlight(R.plan, windows, S); next.ground = canvasOf(sun.ground); next.air = canvasOf(sun.air) },
+      () => { const sun = sunlight(R.plan, [...windows, ...spec.skylights || []], S); next.ground = canvasOf(sun.ground); next.air = canvasOf(sun.air) },
       () => { const dark = shade(R.plan, spec.lamps || [], S, spec); next.dark = dark && { ...inside(canvasOf(dark), R.empty), k: dark.dark } },
       () => Object.assign(R, next, { S }),
     ]
@@ -88,7 +90,7 @@ export function draw(art, c, objects, { id, map, scene, env, people, t }) {
   const spec = ROOMS[id], out = env.outside || env, R = light(id, scene.minutes ?? 720, out.wet || 0, !!out.snow), touched = new Map((scene.touched || []).map(q => [q[0], q]))
   const used = R.used ||= new Map()
   for (const [k, [, count, age]] of touched) { const old = used.get(k); if (!old || old.count !== count) used.set(k, { count, from: t - age }) }
-  const E = { c, t, minutes: scene.minutes ?? 720, S: R.S, flash: env.flash || 0, people, image, rect: art.rect, art, put: (y, fn) => objects.push([y, fn]), since: of => used.has(of) ? t - used.get(of).from : 999, count: of => used.get(of)?.count || 0 }
+  const E = { c, t, minutes: scene.minutes ?? 720, S: R.S, flash: env.flash || 0, people, image, Pix, at: (picture, x, y) => at({ c }, picture, x, y), rect: art.rect, art, put: (y, fn) => objects.push([y, fn]), since: of => used.has(of) ? t - used.get(of).from : 999, count: of => used.get(of)?.count || 0 }
   R.E = E
   for (const [n, w] of (spec.windows || []).entries()) { c.drawImage(R.panes[n].canvas, w.x, w.y); wetGlass(E, w); if (w.cloth) curtains(E, w) }
   c.save(); c.globalCompositeOperation = 'screen'; c.drawImage(R.ground.canvas, 0, 0); c.restore()
@@ -105,6 +107,17 @@ export function draw(art, c, objects, { id, map, scene, env, people, t }) {
   spec.live?.(E)
   for (const w of spec.windows || []) dust(E, w.x, w.y + w.h, w.w + 6, 74, -R.S.lean * 30)
   return true
+}
+// The lamps for lit_by.js, or null while they are off.
+export function lampsNow(id) {
+  const R = ready.get(id), dark = R?.dark?.k || 0
+  return dark ? { lamps: ROOMS[id].lamps || [], dark, gain: 1.1 } : null
+}
+// Things of the story that stand in a room, painted like its furniture: name, options.
+const PROPS = { photo_bench: photoBench }
+export function prop(c, name, x, y, o = {}) {
+  const q = image(name + JSON.stringify(o), () => piece(PROPS[name], { size: [44, 42, 22, 34], ...o }))
+  c.drawImage(q.canvas, Math.round(x) - q.ax, Math.round(y) - q.ay)
 }
 // Light over the finished picture, in place of fx.lighting.
 export function lighting(c, id) {
