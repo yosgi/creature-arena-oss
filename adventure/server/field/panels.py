@@ -20,8 +20,26 @@ from world.places import (CLUES, DETAIL, GYM_DIALOGUE, GYM_STAFF, LEGENDS, SETTL
 class Panels:
     """Mixed into Expedition. A panel is (key, ticket); the ticket makes each button work once."""
 
+    opened = (None, None)  # by seat: (ticket, clock and sky when that panel was first read)
+
     def actions(self, i):
-        """The panel in front of this trainer: text and buttons."""
+        """The panel in front of this trainer: text and buttons.
+
+        Many stories choose their words by the hour and the weather. The words must not change under
+        somebody who is reading them, so a panel keeps the hour and the sky it was opened with.
+        """
+        ticket, life, now, sky = self.panel[i][1], self.life, self.life.offset, self.sky
+        if not self.opened[i] or self.opened[i][0] != ticket:
+            mine = (ticket, now+self.now, sky)
+            self.opened = (mine, self.opened[1]) if i == 0 else (self.opened[0], mine)
+        _, then, self.sky = self.opened[i]
+        life.offset = then-self.now
+        try:
+            return self.panel_now(i)
+        finally:
+            life.offset, self.sky = now, sky
+
+    def panel_now(self, i):
         key, ticket = self.panel[i]
         if key == WORD:
             return self.word_panel(i, ticket)
