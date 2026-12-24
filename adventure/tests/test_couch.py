@@ -110,6 +110,27 @@ class SplitCamera(unittest.TestCase):
         self.assertLess(r['jump'], 1e-5)  # between merged and split the camera moves without a jump
         self.assertAlmostEqual(225 / 4, r['vertical'])
 
+    def test_a_hall_stays_whole_while_both_fit_and_parts_without_a_jump(self):
+        r = self.run_node("""
+          const C=await import(%s), W=400, H=225, inside=(u,v)=>[u-W/2,v-H/2]
+          const at=(a,b)=>C.lookUp(C.halves(C.gather([a,b],W,H),W,H,inside),[a,b],44)
+          const out={whole:[],jump:0,off:0}
+          for(const [dx,dy] of [[1,0],[0,1],[.8,.6]]) for(const top of [150,215,400]) {
+            let old=null
+            for(let d=1;d<600;d++) {
+              const a=[300,top], b=[300+dx*d,top+dy*d], parts=at(a,b), q=Math.max(dx*d/W,dy*d/H)
+              if(q<.73) out.whole.push(parts.every(p=>!p.half))
+              parts.forEach((p,i)=>{ const [x,y]=[a,b][i], u=x-p.at[0], v=y-p.at[1]; if(u<30||u>W-30||v<20||v>H-8) out.off++ })
+              if(old) parts.forEach((p,i)=>{ out.jump=Math.max(out.jump,Math.hypot(p.at[0]-old[i].at[0],p.at[1]-old[i].at[1])) })
+              old=parts
+            }
+          }
+          console.log(JSON.stringify({...out,whole:out.whole.every(Boolean)}))
+        """ % json.dumps((WEB / 'world/camera.js').as_uri()))
+        self.assertTrue(r['whole'])
+        self.assertEqual(0, r['off'])  # both trainers stay in the picture
+        self.assertLess(r['jump'], 8)  # for a step of one pixel
+
 
     def test_a_rebuilt_page_reads_on_from_the_same_line(self):
         """A refresh from the server rebuilds the page: a talk read up to its third line stays

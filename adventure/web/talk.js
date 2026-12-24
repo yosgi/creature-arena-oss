@@ -177,8 +177,8 @@ const HERDER = ['阿牧', '@12'] // i18n: skip, the herder following a player (t
 // here. Whoever starts speaking hops twice: last frame's position (lastAt) tells who it is, and the
 // noted height excludes the hop.
 const lastAt = new Map()
-// Where the head of somebody who has just spoken was, or null.
-export const spokenAt = who => { const at = lastAt.get(who); return at && !Number.isNaN(at[0]) ? at : null }
+// Where those who speak stood in the last frame: [x, y] of the feet.
+export const speakersSeen = talks => talks.map(o => o.who && lastAt.get(o.who)).filter(at => at && !Number.isNaN(at[0])).map(([x, top]) => [x, top + 30])
 const lift = (talks, x, top) => {
   for (const talk of talks) {
     const at = talk.who && lastAt.get(talk.who)

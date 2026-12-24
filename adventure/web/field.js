@@ -6,7 +6,7 @@
 import { tr, idOf } from './i18n.js'
 import * as life from './life.js'
 import {
-  map, art, tile, index, region, requested, indoor, view, effects, ids, couchPos, couchAct, look,
+  map, art, tile, index, region, requested, indoor, view, effects, ids, couchPos, couchAct, look, opened,
   resetWorld, requestRegion, loadArea, enterRegion, setMarker, markArrival, addEffect, bindField
 } from './world.js'
 import { signCard } from './signs.js'
@@ -38,7 +38,7 @@ import {
   talkNow
 } from './field/dialogue.js'
 import {
-  waitingSign, awaitSign, forgetTerrain, drawMap, regionMapKey, drawRegionMap, openMap,
+  waitingSign, awaitSign, drawMap, regionMapKey, drawRegionMap, openMap,
   openSignTravel, openSignUnlock, interactSign
 } from './field/minimap.js'
 import {
@@ -88,7 +88,7 @@ const outdoorTitle=z=>title(z)
 outdoorTitle.outdoors=()=>index?.zones.length??0
 const titles=createTitles({send:(...a)=>send?.(...a), beep:cue=>beep?.(cue), talking:storyActive,
   blocked:()=>document.hidden||state?.scene.kind!=='field'||!!state.fight||storyActive()||!!document.querySelector(overlays)||rewardOpen()||titleGate.blocked(),
-  drawn:()=>!!view, names:outdoorTitle, table:()=>index?.titles, ids:()=>index.regionIds, host:()=>titleGate.host(), seat:()=>titleGate.seat, place:placeCard})
+  drawn:()=>!!view && opened(), names:outdoorTitle, table:()=>index?.titles, ids:()=>index.regionIds, host:()=>titleGate.host(), seat:()=>titleGate.seat, place:placeCard})
 // The confirm key puts the title card away first. Next to something to interact with it returns
 // false, so the same press also does what the button says. With only a wild creature near, the
 // press just closes the title, so that skipping it never starts a battle.
@@ -145,7 +145,6 @@ function changeRegion(z) {
   $('ui').classList.toggle('indoors',z>=index.zones.length)
   loadArea(z).then(data=>{
     if(requested!==z || !$('atlas')) return
-    forgetTerrain()
     enterRegion(z,data)
     $('atlas').disabled=$('fieldMenu').disabled=false
     update(state,seat)
@@ -236,10 +235,10 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
     toast:message,hideToast:hush,beep:sound,portrait:icon,evolve:evolving})
   keepReading()
   ui.classList.remove('story-talking')
-  ui.innerHTML='<div id="fieldNav"><button id="atlas"><canvas width="150" height="90"></canvas><span></span></button><button id="fieldMenu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>' +
-    tr('菜单') + '</button><button id="journalQuick" aria-haspopup="dialog" title="' + tr('手记（J）') +
-    '" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 3 5 3 2 4v14c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' +
-    tr('手记') + '</button><div id="fieldWallet"><div id="fieldMoney"><span>' + tr('金币') +
+  ui.innerHTML='<div id="fieldNav"><button id="atlas"><canvas width="150" height="90"></canvas><span></span></button><button id="fieldMenu" aria-haspopup="dialog" aria-label="' + tr('菜单') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span class="word">' +
+    tr('菜单') + '</span></button><button id="journalQuick" aria-haspopup="dialog" title="' + tr('手记（J）') +
+    '" aria-label="' + tr('手记') + '" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 3 5 3 2 4v14c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="word">' +
+    tr('手记') + '</span></button><div id="fieldWallet"><div id="fieldMoney"><span>' + tr('金币') +
     '</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e8b447" stroke="#ffe4a0" stroke-width="2"/><path d="M12 6l4 6-4 6-4-6Z" fill="#fff1b2"/></svg><strong></strong></div><button id="quickBall" aria-label="' +
     tr('切换球') + '"></button></div></div><section id="requestBar" hidden><span id="requestText"></span><button class="gold" id="acceptTrip">' + tr('接受') +
     '<small class="keyHint">Y</small></button><button id="declineTrip">' + tr('婉拒') +
@@ -309,6 +308,8 @@ export function update(s,me) {
     return
   }
   $('ui').classList.toggle('indoors',indoor)
+  // Nothing to use while an arrival is still dark.
+  $('ui').classList.toggle('arriving',!opened())
   // A newly unlocked signpost shows a small card; travelling fades in, also within a region.
   const signKey=seat+':'+(a.signs||[]).join(',')
   if(lastSigns && lastSigns.split(':')[0]===String(seat)) {

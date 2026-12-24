@@ -192,14 +192,28 @@ class Talks(unittest.TestCase):
         f = self.f
         self.open()
         f.point_of(1)
+        both = [f.trip_view(i)['point'].get('along') for i in (0, 1)]
         f.act(0, 'dismiss', None)
         f.tick(.05)
         self.assertIsNone(f.panel[0])
+        self.assertEqual([[True, True], False], [both, 'along' in f.trip_view(1)['point']])
         left = f.point_of(1)
         self.assertTrue(left['dialogue'])
         self.assertEqual([], left['buttons'])
         f.act(1, 'dismiss', None)
         self.assertIsNone(f.panel[1])
+
+    def test_two_stories_told_at_the_same_time_are_not_one_talk(self):
+        f = self.f
+        f.panel, f.words = [None, None], [[], []]
+        for theirs, along in ((('旁白', '风停了。'), True), (('小豆', '风停了。'), False), (('旁白', '下雨了。'), False)):
+            f.words = [[], []]
+            f.tell(0, (('旁白', '风停了。'),), '旁白', both=False)
+            f.tell(1, (theirs,), theirs[0], both=False)
+            f.panel = [('word', 1), ('word', 2)]
+            self.assertEqual([along]*2, [f.reads_along(i) for i in (0, 1)])
+        f.panel = [('help_friend', 3), ('help_friend', 4)]  # each of them thinks for themselves
+        self.assertFalse(f.reads_along(0))
 
     def test_the_same_words_do_not_stop_the_friend_twice(self):
         f = self.f

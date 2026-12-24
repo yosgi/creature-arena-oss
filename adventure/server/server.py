@@ -107,12 +107,14 @@ async def static(request):
                                      'Content-Security-Policy': "default-src 'self'; connect-src 'self' wss: ws:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'"})
 
 
-def make_app(network=None, *, direct=False):
+def make_app(network=None, *, direct=False, forgiving=False):
+    # forgiving: a mistake in the game costs a moment and not the room (rooms/rewind.py).
     instance = web.Application(client_max_size=2048,
                                middlewares=[lan.local_only] if network else [])
     instance['lan'] = network
     instance['direct'] = DirectHost() if direct and not network else None
     instance['rooms'] = {}
+    instance['forgiving'] = forgiving
     instance['build'] = server_build(FILES)
     instance['creates'] = Counter()
     instance.cleanup_ctx.append(run)
@@ -144,6 +146,7 @@ if __name__ == '__main__':
         host = network.hosts
         app = make_app(network)
         print(f'Devices in the same Wi-Fi can open {network.origin}/ . Press Ctrl+C to stop.')
+    app['forgiving'] = True
     if notice := art_notice():
         print(notice)
     web.run_app(app, host=host, port=port, access_log=None, handle_signals=True)

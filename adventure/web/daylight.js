@@ -31,11 +31,14 @@ const KEYS = [
   [6.3, { land: [.94, .85, .95], water: [.84, .78, .94], shine: [255, 182, 200, .34], band: [255, 226, 214, .34], sun: [255, 184, 196, .24], shade: .24 }],
   [7.3, { land: [1, .97, .95], water: [.97, .95, .98], shine: [255, 214, 196, .12], band: [255, 238, 214, .16], sun: [255, 224, 176, .16], shade: .2 }],
   [8.6, DAY], [15.2, DAY],
-  [16.4, { land: [1, .93, .78], water: [.98, .87, .8], shine: [255, 176, 110, .2], band: [255, 206, 110, .44], sun: [255, 198, 96, .26], shade: .26 }],
-  [17.4, { land: [1, .86, .67], water: [.88, .74, .76], shine: [255, 130, 98, .24], band: [255, 178, 64, .58], sun: [255, 160, 78, .3], shade: .34 }],
+  [16.1, { land: [1, .93, .78], water: [.98, .87, .8], shine: [255, 176, 110, .2], band: [255, 206, 110, .44], sun: [255, 198, 96, .26], shade: .26 }],
+  // Gold deepens to orange and stays for a while: an hour of the game is only twenty seconds.
+  [16.9, { land: [1, .87, .68], water: [.9, .76, .76], shine: [255, 136, 98, .24], band: [255, 182, 70, .56], sun: [255, 166, 80, .3], shade: .32 }],
+  [17.8, { land: [1, .81, .65], water: [.86, .69, .74], shine: [255, 124, 100, .27], band: [255, 174, 66, .58], sun: [255, 150, 78, .31], shade: .34 }],
   [18.2, ROSE],
-  [18.9, { land: [.66, .58, .86], water: [.54, .44, .72], shine: [206, 112, 172, .3], band: [255, 170, 160, .22], sun: [214, 110, 160, .08], shade: .06 }],
-  [19.8, NIGHT], [24, NIGHT],
+  [18.75, { land: [.9, .67, .75], water: [.72, .5, .71], shine: [240, 108, 140, .35], band: [255, 160, 118, .42], sun: [244, 116, 124, .19], shade: .2 }],
+  [19.25, { land: [.66, .58, .86], water: [.54, .44, .72], shine: [206, 112, 172, .3], band: [255, 170, 160, .22], sun: [214, 110, 160, .08], shade: .06 }],
+  [20, NIGHT], [24, NIGHT],
 ]
 const FIELDS = ['land', 'water', 'shine', 'band', 'sun']
 export const blank = () => ({ land: [1, 1, 1], water: [1, 1, 1], shine: [0, 0, 0, 0], band: [0, 0, 0, 0], sun: [0, 0, 0, 0], shade: 0, moon: [0, 0, 0], morning: false, night: 0 })
@@ -102,6 +105,14 @@ export function moodAt(minutes, out = blank(), { sky = null, clear = 1, rain = 0
 export const moonlight = m => clamp(m.moon[2] / NIGHT.moon[2])
 /* Nothing to paint: plain daylight. */
 export const plain = m => m.shade < .004 && m.shine[3] < .004 && m.sun[3] < .004 && m.land[0] + m.land[1] + m.land[2] > 2.99
+
+/* The colour laid over the small map at this minute: a light touch of the hour, null by day. Caves
+   only get darker at night. The weather does not matter here. */
+const hour = blank()
+export function mapLight(minutes, look = null) {
+  const { land } = moodAt(minutes, hour, { look }), [r, g, b] = land.map(v => Math.round(255 * (1 - (1 - v) * .62)))
+  return r + g + b > 760 ? null : `rgb(${r},${g},${b})`
+}
 
 // ---- Lamps and windows ----
 // Everybody lights the lamp when they notice the dusk: each has its own minute between 17:00 and

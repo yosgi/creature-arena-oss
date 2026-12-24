@@ -10,7 +10,7 @@ from math import dist
 from field.dialogue import ALONE, JOINT, SPENDING
 from i18n import listing, say, segments, spoken
 from stories.dragon_photo import OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
-from stories import tide_folk, tide_people
+from stories import scenes, tide_folk, tide_people
 from stories.episode import COMMON, Episode
 from stories.lamplight import LAMP_KEY, LAMP_ROOMS
 from stories.tide_scenes import TideScenes
@@ -699,8 +699,8 @@ def hush(f, i):
     if not scene:
         return False
     cast = [f.players[n]['pos'] for n in scene['seats'] if f.players[n]['region'] == TOWN]
-    return i in scene['seats'] or p['region'] == TOWN and any(
-        dist(p['pos'], at) < 9*TILE for at in (center(*f.dragon_cell()), *cast))
+    return i in scene['seats'] or p['region'] == TOWN and scenes.watches(
+        f, 'tide', scene['go'], i, min(dist(p['pos'], at) for at in (center(*f.dragon_cell()), *cast)))
 
 
 EPISODE = Episode(

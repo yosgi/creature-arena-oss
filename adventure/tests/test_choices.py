@@ -43,18 +43,6 @@ console.log(JSON.stringify([h({},[]),h({},[{seat:0,at:0}]),h({},[{seat:1,at:0}])
         from field.dialogue import HOLD
         self.assertIn(f'BOTH = {HOLD} ', (WEB/'choices.js').read_text())
 
-    def test_the_picture_moves_up_only_as_far_as_the_box_needs(self):
-        code = '''
-const { needed, lift } = await import('./world/talk_room.js')
-const first=lift(0,0,300,.5,[40])
-console.log(JSON.stringify([needed(300,null,[0]),needed(300,.8,[10,20]),needed(300,.5,[40]),needed(300,.3,[-60,60]),
-  first,lift(0,.2,300,.5,[40]),lift(0,1,300,.5,[40]),lift(0,1.2,300,null,[]),lift(0,3,300,null,[])]))'''
-        closed, free, covered, crowded, start, during, there, leaving, back = node(code)
-        self.assertEqual([0, 0, 48], [closed, free, covered])
-        self.assertEqual(46, crowded)  # not everything fits: the highest head stays in the picture
-        self.assertEqual([0, 48, 0], [start, there, back])
-        self.assertTrue(0 < during < 48 and 0 < leaving <= 48)
-
 
 if __name__ == '__main__':
     unittest.main()

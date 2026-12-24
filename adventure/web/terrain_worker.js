@@ -10,7 +10,7 @@ const models=new Map()
 onmessage=({data:{prop,v,id,rows,look,seed,x,y,side,foam}})=>{
   if(prop) {
     const sprite=propSprite(prop,v)
-    if(!sprite) return // from a newer version than this page
+    if(!sprite) return postMessage({prop:prop+':'+v}) // from a newer version than this page
     const {data,w,h,ax,ay}=sprite
     return postMessage({prop:prop+':'+v,data,w,h,ax,ay},[data.buffer])
   }

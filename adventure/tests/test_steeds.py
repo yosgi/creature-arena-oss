@@ -3,6 +3,7 @@ riders down, two riders, Suzuno's lesson, and saves.
 """
 import json
 import math
+import random
 import subprocess
 import tempfile
 import unittest
@@ -16,7 +17,7 @@ from stories import reins as reins_story
 from stories.reins import FLAGS, RANCH, STEED, TEACHER
 from world.places import TRACKS
 from world.regions import (
-    FENCES, GATES, MAPS, OUTDOORS, PASSABLE, REGION_IDS, TOWN, Z, cell, center, clear,
+    FENCES, GATES, MAPS, OUTDOORS, PASSABLE, REGION_IDS, TILE, TOWN, Z, cell, center, clear,
     sign_landing,
 )
 
@@ -130,6 +131,44 @@ class Riding(unittest.TestCase):
         run(f, .2, axis=(1, 0))
         self.assertGreater(road, TOP*.97)
         self.assertLess(f.players[0]['ride']['v'], TOP*.88)
+
+    def test_no_step_ends_on_the_border_of_a_blocked_cell(self):
+        f, rng = horse(), random.Random(7)
+        r, walls = up(f), f.walls(0, RANCH)
+        rows = MAPS[RANCH]['rows']
+        free = [(x, y) for y in range(1, len(rows)-1) for x in range(1, len(rows[0])-1)
+                if clear(center(x, y), RANCH, walls)
+                and any(not clear(center(x+n, y+m), RANCH, walls)
+                        for n, m in ((1, 0), (0, 1), (-1, 0), (0, -1)))]
+        f.steed_jump = lambda *a: False
+        for dt in (.075, 1/30, .025):
+            with self.subTest(dt=dt):
+                bad = []
+                for n in range(4000):
+                    v, turn = rng.uniform(20, TOP), rng.randrange(16)*math.pi/8+rng.uniform(-.1, .1)
+                    x, y = rng.choice(free)
+                    for sign in (1, -1):  # so that the plain step ends just short of a border
+                        ax, ay = math.cos(turn)*v*dt, math.sin(turn)*v*dt
+                        edge = (x+(sign > 0))*TILE, (y+(sign > 0))*TILE
+                        r['at'] = [min(max(round(e-d-sign*.004, 2), c*TILE), (c+1)*TILE-.01)
+                                   for e, d, c in zip(edge, (ax, ay), (x, y))]
+                        if clear(r['at'], RANCH, walls):
+                            at = list(r['at'])
+                            f.steed_step(0, r, turn, v, walls, dt, (ax, ay))
+                            if not clear(r['at'], RANCH, walls):
+                                bad.append((at, turn, v, r['at']))
+                self.assertEqual([], bad[:3], len(bad))
+
+    def test_running_along_a_wall_keeps_its_speed(self):
+        f = horse()
+        r, walls = up(f), {(20, 33), (21, 33), (22, 33), (23, 33), (24, 33), (25, 33)}
+        for dt in (.075, 1/30, .025):
+            r['at'] = [20*TILE+2., 34*TILE+.0]
+            x = r['at'][0]
+            for n in range(10):
+                f.steed_step(0, r, -.3, 100, walls, dt, (1, -.3))
+            self.assertAlmostEqual(x+10*100*dt*math.cos(.3), r['at'][0], delta=.06)
+            self.assertEqual(34*TILE, r['at'][1])
 
     def test_turning_right_round_takes_a_moment(self):
         f = horse(at=(28, 37))

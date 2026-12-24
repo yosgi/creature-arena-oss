@@ -18,6 +18,7 @@ import {placeScale, personScale} from './world/place_size.js'
 import {spot as townSpot, orangeTag} from './town.js'
 import {prop} from './rooms/rooms.js'
 import {onTop} from './world/on_top.js'
+import {watcher,faceNear} from './world/watcher.js'
 // Number of outdoor regions and their looks, passed in by configure once info.json has loaded.
 let world={zones:12,looks:[]}
 export function configure(field) {
@@ -107,12 +108,11 @@ export function details(art,c,scene,z,positions,t) {
 }
 
 // wet is the strength of the rain; people open umbrellas in heavy rain. hop(name) lifts a person
-// who just started speaking (speakers.js). near lists the viewers' positions, both when two share
-// the picture, and residents face the closest.
-export function residents(art,objects,people,near,t,wet=0,hop=()=>0,c=null) {
+// who just started speaking (speakers.js).
+export function residents(art,objects,people,t,wet=0,hop=()=>0,c=null) {
   for(const [n,shown,look,i,j,shop,direction,moving,name=shown] of people) {
-    const u=i*24+12,v=j*24+12, me=near.reduce((a,b)=>Math.hypot(b[0]-u,b[1]-v)<Math.hypot(a[0]-u,a[1]-v)?b:a)
-    const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
+    const u=i*24+12,v=j*24+12, me=watcher(u,v)
+    const face=moving ? direction : faceNear(u,v,65) ?? 0
     const busy=moving||Math.hypot(me[0]-u,me[1]-v)<40?null:residentFace(name)
     objects.push([v,()=>{
       const folk=isFolk(name), size=folkSize(name)
@@ -138,11 +138,10 @@ export function residents(art,objects,people,near,t,wet=0,hop=()=>0,c=null) {
 
 // Shopkeepers (life.KEEPERS) stand by the counter and greet you on entering. gait: how they walk at a
 // change of shift.
-export function keeper(art,objects,who,near,t,[direction,moving]=[]) {
+export function keeper(art,objects,who,t,[direction,moving]=[]) {
   const [,look,outfit,i,j]=who, u=i*24+12, v=j*24+12
-  const me=near.reduce((a,b)=>Math.hypot(b[0]-u,b[1]-v)<Math.hypot(a[0]-u,a[1]-v)?b:a)
   // They face someone close by, otherwise the door.
-  const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
+  const face=moving ? direction : faceNear(u,v,65) ?? 0
   objects.push([v,()=>art.hero(art.dressed(look,outfit),u,v,face,moving?t*6:null,.95)])
 }
 
@@ -287,8 +286,8 @@ export function dockBowAlpha(near,t) {
   return Math.max(0,Math.min(1,age/rise,(rise+hold+fade-age)/fade))
 }
 // From the boardwalk to the island. The pier is at cell (33,29) of the lake.
-function lakeBow(c,bow,{x,y,w,h},me,t) {
-  const u=33*24+12,v=29*24+12
+function lakeBow(c,bow,{x,y,w,h},t) {
+  const u=33*24+12,v=29*24+12, me=watcher(u,v)
   if(!bow || u<x-160||v<y-45||u>x+w+60||v>y+h+80)return
   const alpha=dockBowAlpha(Math.hypot(u-me[0],v-me[1])<DOCK_BOW.near && bow!=='wait',t)
   if(alpha<=0)return
@@ -304,11 +303,12 @@ function lakeBow(c,bow,{x,y,w,h},me,t) {
   }
   c.restore()
 }
+// me: this camera's trainer. A single place asks watcher() instead.
 export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
   const {rect,line,oval,glow,sprite}=art
   const {x,y,w,h}=view
-  north.landmarks(art,c,objects,trip,view,me,t,ids,players)
-  lakeBow(c,trip.lakeBow,view,me,t)
+  north.landmarks(art,c,objects,trip,view,t,ids,players)
+  lakeBow(c,trip.lakeBow,view,t)
   for(const s of trip.spots){
     if(s.id.startsWith('school'))continue // everything at the old school is drawn by school.js
     if(trip.bay && ownsBay(s.id))continue
@@ -330,7 +330,8 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
     }
     const u=s.x*24+12,v=s.y*24+12
     if(u<x-60||v<y-45||u>x+w+60||v>y+h+80)continue
-    const d=Math.hypot(u-me[0],v-me[1])
+    // Whom it turns to and reacts to: the same trainer in both halves of a shared picture.
+    const me=watcher(u,v), d=Math.hypot(u-me[0],v-me[1])
     // Leaders of gyms in gyms.js are drawn there, with entrance and reactions.
     if(drawsSpot(s.id))continue
     const k=s.id, bob=Math.sin(t*2+u)

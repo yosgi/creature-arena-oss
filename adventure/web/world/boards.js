@@ -4,6 +4,7 @@
 // that leads to the current goal.
 import { HOUSES } from '../maps/index.js'
 import { tr } from '../i18n.js'
+import { painted } from '../map_detail.js'
 import { FACE, keepFree } from './labels.js'
 
 const T=24, SHARP=4, DARK='#2c2233', CREAM='#fff6dc'
@@ -117,7 +118,7 @@ export function boardOf(g,map,nameOf) {
     y:rows>12?g.y*T-21:g.y*T+13,foot:-1}  // in tall rooms the buttons of the page cover the step below the door
   if(g.kind==='door') {
     const [,,look]=map.buildings.find(b=>b[0]===g.x&&b[1]===g.y-1)||[], p=plateOf(look), v=g.y*T-3
-    return {kind:'door',text:p&&g.name,x,y:v-(p?p[0]:46),foot:v+.5,look:p&&PLAQUES[p[1]]}
+    return {kind:'door',text:p&&g.name,x,y:v-(p?p[0]:46),foot:v+.5,look:p&&PLAQUES[p[1]],house:look}
   }
   const way=heading(g,cols,rows), [u,v]=postOf(g,way)
   return {kind:'gate',text:nameOf(g.to),way,x:u,y:v-31,foot:v}
@@ -140,7 +141,7 @@ function layout(map,nameOf) {
 export function draw(art,c,objects,{map,nameOf,shown,goal,region,people,view,t,big}) {
   const size=sizeOf(big), exits=map.gates[0]?.kind==='exit'
   layout(map,nameOf).forEach((b,i)=>{
-    if(b.x<view.x-90||b.x>view.x+view.w+90||b.y<view.y-50||b.y>view.y+view.h+60||!shown(i)) return
+    if(b.x<view.x-90||b.x>view.x+view.w+90||b.y<view.y-50||b.y>view.y+view.h+60||!shown(i)||b.house&&!painted(b.house)) return
     const key=keyOf(b,size)
     let picture=b.text&&baked.get(key)
     if(b.text&&!picture) {
@@ -154,6 +155,8 @@ export function draw(art,c,objects,{map,nameOf,shown,goal,region,people,view,t,b
       if(picture) keepFree([u-picture.w/2,b.y-picture.h/2,u+picture.w/2,b.y+picture.h/2])
       if(ours) keepFree([b.x-10,b.y-36,b.x+10,b.y-9])
     }
+    // The name over a door stays readable as well: hints go under the feet there.
+    if(b.kind==='door'&&picture) keepFree([b.x-picture.w/2,b.y-picture.h/2+5,b.x+picture.w/2,b.y+picture.h/2])
     const near=people.filter(([x,y])=>Math.abs(x-b.x)<74&&y>b.foot-60&&y<b.foot+70)
     const sort=exits?-1:Math.min(b.foot,...near.map(([,y])=>y-.5))
     const hidden=b.kind==='door'&&people.some(([x,y])=>Math.abs(x-b.x)<50&&y<b.foot-8&&b.foot-y<74)

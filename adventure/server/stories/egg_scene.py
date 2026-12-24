@@ -185,7 +185,8 @@ class Eggs(EggHints, EggCast):
         self.egg_walk = [None, None]
         self.egg_scene = dict(
             id=self.egg_serial, egg=egg, take=take, seat=seat, by=by, slot=self.players[seat]['slot'],
-            first=first, marked=False, cast=cast, props={}, says=[], sounds=[], steps=list(steps),
+            first=first, marked=False, cast=cast, props={}, says=[], sounds=[],
+            script='steps' if steps is play.steps else 'short', next=0,
             wait=None, home=None, gift='', hides={c.spot for c in egg.cast.values() if c.spot}, aside={})
         self.egg_make_room()
         self.tick_egg_scene(0)
@@ -213,18 +214,21 @@ class Eggs(EggHints, EggCast):
             self.paths[n], s['aside'][n] = way, way[0]
         for n in here:
             s['aside'].setdefault(n, self.players[n]['pos'].copy())  # stays
-        s['room'], there = self.now+ASIDE_TIME, center(*egg.at)
+        s['room'], s['moved'] = self.now+ASIDE_TIME, list(ways)
+        s['wait'] = ('room',)
 
-        def made():
-            for n, spot in list(s['aside'].items()):
-                p = self.players[n]
-                if self.egg_steered(n):
-                    del s['aside'][n]  # goes where it likes
-                    self.paths[n].clear()
-                elif n in ways and dist(p['pos'], spot) < 2:
-                    p['face'] = direction(there[0]-p['pos'][0], there[1]-p['pos'][1])
-            return self.now > s['room'] or not any(self.paths[n] for n in s['aside'])
-        s['wait'] = made
+    def egg_room_made(self):
+        """Whether all of them have arrived; they turn towards it."""
+        s = self.egg_scene
+        there = center(*s['egg'].at)
+        for n, spot in list(s['aside'].items()):
+            p = self.players[n]
+            if self.egg_steered(n):
+                del s['aside'][n]  # goes where it likes
+                self.paths[n].clear()
+            elif n in s['moved'] and dist(p['pos'], spot) < 2:
+                p['face'] = direction(there[0]-p['pos'][0], there[1]-p['pos'][1])
+        return self.now > s['room'] or not any(self.paths[n] for n in s['aside'])
 
     def egg_may_step(self, n):
         return self.egg_ready(n, True) and not self.panel[n] and not self.egg_steered(n)
@@ -280,25 +284,28 @@ class Eggs(EggHints, EggCast):
         if s['home'] is not None:
             return self.egg_come_back()
         for _ in range(40):  # steps without a duration follow each other at once
-            if s['wait'] and not s['wait']():
+            if s['wait'] and not self.egg_waited(s['wait']):
                 return
-            if not s['steps']:
+            steps = getattr(egg.takes[s['take']], s['script'])
+            if s['next'] >= len(steps):
                 self.egg_mark()
                 return self.egg_return()
-            step = s['steps'].pop(0)
+            step = steps[s['next']]
+            s['next'] += 1
             s['wait'] = self.egg_do(step)
             if self.egg_scene is not s:
                 return  # a step of the story ended it
 
     def egg_do(self, step):
-        """Begin a step. Return a function that tells when it is over, or None at once."""
+        """Begin a step. Return what it waits for (egg_waited), or None at once. The scene holds
+        only data and never a function: the game is copied while it plays (rooms/rewind.py)."""
         s, (kind, *args) = self.egg_scene, step
         cast, now = s['cast'], self.now
         def after(seconds):
-            return lambda: self.now >= now+seconds
+            return 'until', now+seconds
         if kind == 'together':
             waits = [w for w in map(self.egg_do, args) if w]
-            return lambda: all(w() for w in waits)
+            return 'all', waits
         if kind == 'wait':
             return after(args[0])
         if kind == 'mark':
@@ -346,12 +353,23 @@ class Eggs(EggHints, EggCast):
             a['path'] = ([] if straight else route(a['pos'], dest, z, True, self.walls(s['seat'], z))) or [dest]
             a.update(speed=RUN if fast else PACE, up=straight)
             late = now+2+length(a['pos'], a['path'])/a['speed']*1.5
-            def arrived():
-                if a['path'] and self.now > late:
-                    a.update(pos=dest, path=[], moving=False)
-                return not a['path']
-            return arrived
+            return 'arrive', who, dest, late
         return None
+
+    def egg_waited(self, wait):
+        """Whether a step is over."""
+        kind, *args = wait
+        if kind == 'all':
+            return all(map(self.egg_waited, args[0]))
+        if kind == 'until':
+            return self.now >= args[0]
+        if kind == 'room':
+            return self.egg_room_made()
+        who, dest, late = args
+        a = self.egg_scene['cast'][who]
+        if a['path'] and self.now > late:
+            a.update(pos=dest, path=[], moving=False)
+        return not a['path']
 
     def egg_next(self):
         self.egg_serial += 1
@@ -393,7 +411,7 @@ class Eggs(EggHints, EggCast):
     def egg_return(self):
         """The partners run back to their trainers; then the scene is over."""
         s = self.egg_scene
-        s.update(home=self.now+HOME, says=[], wait=None, steps=[], at=0)
+        s.update(home=self.now+HOME, says=[], wait=None, at=0)
         for a in s['cast'].values():
             a.update(pose='', emote=0, up=False)
             if a['air'] < 0:

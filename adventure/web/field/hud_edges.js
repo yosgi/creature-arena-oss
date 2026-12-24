@@ -1,5 +1,6 @@
 // Where the partner arrow may appear: the page area without the controls on it.
 import { $ } from './context.js'
+import { talkBox } from './talk_box.js'
 
 // The area for the partner arrow and the HUD parts it avoids: stick, action buttons, minimap, top
 // bar. Measured from the DOM, so desktop, phone, TV and half screens need no layout of their own;
@@ -23,5 +24,5 @@ function hudLayout() {
 export function edgeRoom(view) {
   const {safe,avoid}=hudLayout(), k=view.w/innerWidth
   const world=([l,t,r,b])=>[view.x+l*k,view.y+t*k,view.x+r*k,view.y+b*k]
-  return {safe:world(safe),avoid:avoid.map(world)}
+  return {safe:world(safe),avoid:avoid.map(world),talk:talkBox().map(world)}
 }

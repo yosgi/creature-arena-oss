@@ -258,8 +258,8 @@ class Unknown(unittest.TestCase):
 
     def test_the_worker_goes_on_after_a_sprite_it_does_not_know(self):
         script = """
-          const said=[];globalThis.onmessage=null;globalThis.postMessage=m=>said.push(m.prop);await import(%s)
+          const said=[];globalThis.onmessage=null;globalThis.postMessage=m=>said.push([m.prop,!!m.data]);await import(%s)
           onmessage({data:{prop:'not_known_yet',v:0}});onmessage({data:{prop:'bench',v:0}});console.log(JSON.stringify(said))
         """ % json.dumps((WEB/'terrain_worker.js').as_uri())
         got = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
-        self.assertEqual(['bench:0'], json.loads(got.stdout or got.stderr))
+        self.assertEqual([['not_known_yet:0', False], ['bench:0', True]], json.loads(got.stdout or got.stderr))

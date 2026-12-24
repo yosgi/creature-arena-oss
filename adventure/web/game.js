@@ -6,6 +6,7 @@ import { CODE } from './modes.js'
 import { exitCopy } from './popup.js'
 import * as field from './field.js'
 import * as art from './art.js'
+import { startPainter } from './world.js'
 import * as ceremony from './ceremony.js'
 import { couchSeat, couchHost, ui, pause, $, safeGet } from './game/page.js'
 import './ui_size.js'
@@ -74,6 +75,7 @@ field.bindTitles({
 translatePage()
 async function boot() {
   try {
+    if (!couchSeat) startPainter()
     const data = await (await fetch(localized('./info.json'))).json()
     let direct
     if (data.direct && !data.lanOrigin) {

@@ -13,6 +13,7 @@ import { fieldWorld, pictured, sharedHand, shapeChanges, engine, warmEngine } fr
 import { recheckMenu, padInput } from './controller.js'
 import { reset, connect } from './connection.js'
 import { photoPage } from './photo.js'
+import { talkBox } from '../field/talk_box.js'
 
 let hudCache = [], hudAt = 0
 let slotCache = null
@@ -145,6 +146,7 @@ window.couchApi = {
     }
     return out
   },
+  talkBox,
   camera(c) {
     field.couchCamera(c)
   },

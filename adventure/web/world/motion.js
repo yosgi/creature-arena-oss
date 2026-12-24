@@ -98,7 +98,12 @@ export function companionStep(previous,x,y,face,side,spacing,dt,walkable) {
 export const escortLook=key=>key[0]==='@'?Number(key.slice(1)):null
 export const escortDrawn=e=>!!e && (escortLook(e[0])!==null || !!ids[e[0]])
 export function trailCompanion(R,key,x,y,face,side,dt,scene) {
-  const {map,indoor}=R
+  const {map,indoor}=R, g=scene.gym
+  // A way of a gym that is closed now (gyms.js): nobody follows there, and whoever is caught on it comes
+  // ashore with their trainer.
+  const shut=(u,v)=>{ const k=g && !g.open && g.id!=='maple' && map.rows[v]?.[u]; return k==='=' ? !g.low : k==='+' && !!g.low }
+  const old=companions.get(key)?.pos
+  if(old && g && shut(Math.floor(old[0]/tile),Math.floor(old[1]/tile)) && !shut(Math.floor(x/tile),Math.floor(y/tile))) companions.delete(key)
   const walkable=(a,b)=>{
     const u=Math.floor(a/tile), v=Math.floor(b/tile)
     return '.,=+'.includes(map.rows[v]?.[u] || '#') && !north.shut(scene.trip,u,v) &&
@@ -106,7 +111,7 @@ export function trailCompanion(R,key,x,y,face,side,dt,scene) {
       !(scene.play||[]).some(q=>q.walls?.some(w=>w[0]===u && w[1]===v)) && !valley.blocked(map,scene.trip,u,v)
   }
   const spacing=key.startsWith('escort')?(indoor?44:62):(indoor?30:44)
-  const next=companionStep(companions.get(key),x,y,face,side,spacing,dt,walkable)
+  const next=companionStep(companions.get(key),x,y,face,side,spacing,dt,(a,b)=>!shut(Math.floor(a/tile),Math.floor(b/tile)) && walkable(a,b))
   companions.set(key,next)
   return next
 }

@@ -5,6 +5,8 @@ import { bakedTrainer, baker, measured } from './sprite_bakery.js'
 import { measureSheet } from './sprite_measure.js'
 import { CELL, LOW, SHEET, OUTFIT_LOOKS, PEOPLE, lookOf, paintSheet, paintReach } from './trainer_art.js'
 import { litBy, rim } from './lit_by.js'
+import { gap } from './world/arrival.js'
+import { addFire, formOf, nameForms } from './world/firelight.js'
 const RESOLUTION = 2
 // Native pixel coordinates. Faces use the project's eight-row animation layout.
 const board = document.querySelector('#world'),
@@ -106,6 +108,7 @@ function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny =
   )
   const lamp = lampAt(x, y)
   if (lamp) rim(c, im, k * w, row * h, w, h, Math.round(x - mid * scale), Math.round(y - bottom * scale), Math.round(w * scale), Math.round(h * scale), lamp, lamplight.gain)
+  if (!silhouette) addFire(c, formOf(id), x, y, row, scale)
 }
 // The long soft shadow of everyone while the sun is low (world.js sets it for each picture): k its
 // strength, to 1 for a shadow to the right, -1 to the left.
@@ -160,7 +163,7 @@ export function wearColors(look) {
 // frame's first 6 ms; the entry fade hides it. Menu portraits skip this limit and are right the
 // first time.
 let onStage = false, baking = 0, stagedAt = 0
-export const mayBake = () => !onStage || !baking++ || (baking <= 6 && performance.now() - stagedAt < 6)
+export const mayBake = () => !onStage || !baking++ || (baking <= 6 && performance.now() - stagedAt < 6) || (gap(), false)
 const setStage = () => {
   // The page that draws has the worker measure the sheets loaded at the start as well.
   if (!stagedAt) for (const [key, im] of Object.entries(imgs)) if (im.bounds && !im.anchors) measured(key, ...meta.sprites[key]).then(got => { im.anchors ||= got?.anchors })
@@ -757,6 +760,7 @@ function bake(width, height, fn, options) {
 }
 export async function init(data) {
   meta = data
+  nameForms(data.partners)
   world.initWorld(data, {sprite, hero, lampsOnPeople, dressed, stowed, wearColors, mayBake, previewTrainer, tree, house, tower, streetLight, sunlight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild, sheets: data.sprites})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
     ...['world-houses','world-landscape'].map(key=>loadSheet(key).then(()=>unpacked(key)).catch(()=>console.warn('Using fallback scenery',key))),
@@ -826,6 +830,7 @@ export function drawViews(list, now = performance.now() / 1000) {
       // Round the camera to canvas pixels so terrain chunks meet without seams.
       const ox = Math.round(v.x * k), oy = Math.round(v.y * k), s = k * v.z
       const vw = Math.ceil(v.vw / v.z), vh = Math.ceil(v.vh / v.z)
+      let line = null // the line between two halves lies over both
       ctx.save()
       try {
         ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -864,8 +869,12 @@ export function drawViews(list, now = performance.now() / 1000) {
           }
           if (sharp) ctx.drawImage(off, ox, oy)
           else ctx.drawImage(off, ox, oy, vw * v.z * k, vh * v.z * k)
+          line = poly
         }
       } finally { ctx.restore() }
+      if (!line) return
+      ctx.setTransform(s, 0, 0, s, ox, oy)
+      world.seamOver(ctx, vw, vh)
     })
   } finally { onStage = false; ctx.restore() }
 }

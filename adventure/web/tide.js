@@ -117,7 +117,7 @@ export function begin(trip, talks, players, t) {
 
 // ---- The camera ----
 // Scenes at the lighthouse are about Ampharos and the sea in front of it: the view moves there, low
-// enough that the dialogue box covers only water. In a merged view (merged) both cameras move alike.
+// enough that the dialogue box covers only water. The third value says that they lead it. In a merged view (merged) both cameras move alike.
 const lean = {}
 const LOOK = [[0, 0], [1.5, 0], [2.7, 1], [3.7, 1], [4.8, 0]]
 export function camera(me, cx, cy, t, merged) {
@@ -128,7 +128,7 @@ export function camera(me, cx, cy, t, merged) {
   const want = near && (s.scene || NEAR_DRAGON.has(s.key))
   if (s?.dragon) l.at = s.dragon
   l.k = clamp(l.k + (want ? dt : -dt) * 1.3)
-  if (!l.k || !l.at) return [cx, cy]
+  if (!l.k || !l.at) return [cx, cy, false]
   let [x, y] = l.at
   y += 30
   if (near && s.scene?.kind === 'sea') {
@@ -136,7 +136,7 @@ export function camera(me, cx, cy, t, merged) {
     const k = ease(mix(a[1], b[1], (s.scene.age - a[0]) / (b[0] - a[0])))
     x += 40 * k; y += 20 * k // Ampharos stays at the upper edge: it is about what it looks at
   }
-  return [mix(cx, x, ease(l.k)), mix(cy, y, ease(l.k))]
+  return [mix(cx, x, ease(l.k)), mix(cy, y, ease(l.k)), l.k > .5]
 }
 
 // ---- Ampharos ----

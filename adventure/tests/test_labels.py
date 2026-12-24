@@ -51,6 +51,28 @@ class Labels(unittest.TestCase):
           out(all)""")
         self.assertEqual([[2, False, False]]*12, got)
 
+    def test_a_bubble_at_the_edge_of_a_view_lies_beside_or_below_but_never_over_the_face(self):
+        got = node("""
+          const view={x:0,y:0,w:400,h:260}, seen=[]
+          for(const half of [null,[[0,0],[400,0],[400,60],[0,200]]]) for(let y=36;y<130;y+=7) for(const x of [30,120,200,300,372]) {
+            const face=L.person(x,y); if(half && y>150-x*.35) continue
+            L.begin(0,0,view,seen.length*9,[],half); face.forEach(L.keepFree)
+            const [u,v]=L.above('leader',x,y-40,120,32), box=[u,v,u+120,v+32]
+            seen.push(face.some(k=>hit(box,k)) || u<0 || v<0 || u+120>400)
+          }
+          out([seen.length>60,seen.filter(Boolean).length])""")
+        self.assertEqual([True, 0], got)
+
+    def test_a_hint_leaves_the_face_of_a_partner(self):
+        got = node("""
+          const view={x:0,y:0,w:400,h:260}, out1=[]
+          const run=(t,px,py)=>{ L.begin(0,0,view,t,[]); L.person(200,150).forEach(L.keepFree); const pet=L.partner(px,py); pet.forEach(L.keepFree)
+            L.placeHints(c,[{text:'F 挑战\\n风铃',x:200,y:150,up:0},null],9); return hit(L.taken().at(-1),pet[1]) }
+          for(const [x,y] of [[200,118],[200,176],[225,130],[172,150]]) out1.push(run(1+out1.length*9,x,y))
+          let t=60; run(t,300,150); for(let n=1;n<60;n++) out1[4]=run(t+n/60,200,118)
+          out(out1)""")
+        self.assertEqual([False]*5, got)
+
     def test_a_kept_hint_asks_about_the_speech_only_now_and_then_but_at_once_for_new_words(self):
         got = node("""
           let asked=0; const about=text=>text&&Object.assign(()=>{asked++;return 0},{about:text})
@@ -115,7 +137,7 @@ class Labels(unittest.TestCase):
         """Somebody stands at the lower left, the partner right behind. One step aside is enough, and the
         hint stays there when they walk on."""
         got = node(self.DOOR+"""
-          const behind=[L.partner(132,feet+42)], who=[107,feet+33], face=[97,feet-7,117,feet+21]
+          const behind=L.partner(132,feet+42), who=[107,feet+33], face=[97,feet-7,117,feet+21]
           at(behind); const list=[]
           for(let n=0;n<40;n++) list.push(at(behind,[who]))
           const after=[]; for(let n=0;n<40;n++) after.push(at([...behind,L.resident(107-n,feet+33)]))
@@ -129,7 +151,7 @@ class Labels(unittest.TestCase):
           const bad=[]; let most=0
           for(let dx=-48;dx<=48;dx+=6) for(let dy=20;dy<=60;dy+=5) {
             t+=2; const list=[]
-            for(let n=0;n<40;n++) { const x=132+dx+(n%2), friend=L.person(x,feet+dy,0,14), q=at([...friend,L.partner(x-16,feet+dy)]); list.push(q)
+            for(let n=0;n<40;n++) { const x=132+dx+(n%2), friend=L.person(x,feet+dy,0,14), q=at([...friend,...L.partner(x-16,feet+dy)]); list.push(q)
               if(q[1]<feet||hit(q,sign)||friend.some(f=>hit(q,f))) bad.push([dx,dy,q]) }
             most=Math.max(most,moves(list)) }
           out([bad.slice(0,5),most])""")

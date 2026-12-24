@@ -23,6 +23,9 @@ EASE_LINE = '对方也累了，再来一次会容易一点。'
 DUEL = dict(id='duel', kind='duel', name='劲敌对战')
 DUELS = {'duel': DUEL}
 DUEL_COOLDOWN = 30
+OPEN = 35  # seconds an invitation stays open
+AGAIN = 15  # at least this many are left when it shows again after a scene
+HIDDEN = 120  # seconds that scenes can add to it in all
 
 
 def plain_duel(invite):
@@ -56,7 +59,7 @@ class Challenges:
         j = 1-i
         if (self.solo or self.offline[j] or self.invite or any(self.fights) or any(self.results)
             or self.players[j]['region'] != self.players[i]['region']
-            or self.players[j].get('ride')):
+            or self.players[j].get('ride') or scenes.cuts(self, i)):
             return False
         panel = self.panel[j]
         if panel and panel[0] != key:
@@ -92,6 +95,9 @@ class Challenges:
         """
         cmds = [cmd for cmd, _ in point['buttons']]
         host = i if self.listen[i] is None else self.listen[i]
+        if 'fight' in cmds and 'coop' in cmds and scenes.cuts(self, host) and not self.joint(i):
+            # The friend is in a scene of their own: only the way that goes now.
+            return dict(point, buttons=[row for row in point['buttons'] if row[0] != 'coop'])
         if ('fight' not in cmds or 'coop' not in cmds or not self.panel[host]
             or not self.side_by_side(host, self.panel[host][0])
             or SPOTS.get(self.panel[host][0], {}).get('code')
@@ -150,7 +156,7 @@ class Challenges:
                 return self.reply(i, [v['ticket'], True])
             return self.notice(i, '还有邀请在等待回应。')
         self.ticket += 1
-        self.invite = dict(host=i, id=key, ticket=self.ticket, until=self.now+35, rival2=rival2,
+        self.invite = dict(host=i, id=key, ticket=self.ticket, until=self.now+OPEN, rival2=rival2,
                            rival3=rival3, name=DUELS[key]['name'] if duel
                            else say('共同挑战 · {name}', name=SPOTS[key]['name']))
         self.notice(i, '邀请已送到。')
@@ -167,6 +173,37 @@ class Challenges:
             # the button name of that player's device.
             self.notice(j, say('同伴邀请你：{name}。按 Y 接受。', name=self.invite['name']),
                         cue='invitation')
+
+    def in_scene(self, i):
+        """Whether this trainer sees no invitation now: a scene is going on around them. A bell just
+        rung is none; it can be answered meanwhile."""
+        return bool(self.held(i) or scenes.scene_of(self, i, but='map_play')[1])
+
+    def tick_invite(self):
+        """An invitation lapses after a while. Its clock stands still while a scene hides it from
+        the friend, but for HIDDEN seconds of its whole life at most, since nothing else begins
+        while one is open.
+        """
+        v = self.invite
+        if not v:
+            return
+        step, v['at'] = self.now-v.get('at', self.now), self.now
+        name = self.players[1-v['host']].get('name')
+        if self.in_scene(1-v['host']):
+            until = max(v['until']+step, self.now+AGAIN)
+            v['more'] = v.get('more', 0)+until-v['until']
+            v['until'] = until
+            if v['more'] < HIDDEN:
+                return
+            text = say('{name}那边还没忙完，过一会儿再邀请吧。', name=name) if name else '好友那边还没忙完，过一会儿再邀请吧。'
+        else:
+            if v['until'] > self.now:
+                return
+            text = say('{name}没有回应，过一会儿再邀请吧。', name=name) if name else '好友没有回应，过一会儿再邀请吧。'
+            if plain_duel(v):
+                self.duel_cool = self.now+DUEL_COOLDOWN
+        self.invite = None
+        self.notice(v['host'], text)
 
     def reply(self, i, value):
         v = self.invite
@@ -251,6 +288,8 @@ class Challenges:
             if was and not gone:
                 self.pressed_at[i] = self.now  # just back
         self.offline = offline[:]
+        if any(offline):
+            self.invite = None  # nobody there to ask, or to fight
         for i, f in enumerate(self.fights):
             if (not f or getattr(f, 'duel', False)
                 or (not isinstance(f, Trial) and len(f.seats) < 2)):
