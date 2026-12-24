@@ -9,28 +9,28 @@ const ink = ramp => ramp.map(c => `rgb(${c.map(Math.round).join()})`)
 const { dirt, ground } = zonePalette({ land: LAND }).ramps, DIRT = ink(dirt), GRASS = ink(ground)
 const rough = (x, y, s) => hash3(x >> 1, y >> 1, s) - .5
 const grown = (q, i, j) => q.rows[q.y + j]?.[q.x + i] === ','
-// Distance in pixels from a point to a line of cells, and how far along it.
-function along(line, a, b) {
-  let best = [1e9, 0], run = 0
-  for (let n = 0; n + 1 < line.length; n++) {
-    const [x0, y0] = line[n].map(v => v * T + 12), [x1, y1] = line[n + 1].map(v => v * T + 12), u = x1 - x0, w = y1 - y0, len = Math.hypot(u, w) || 1
-    const k = Math.max(0, Math.min(1, ((a - x0) * u + (b - y0) * w) / (len * len))), d = Math.hypot(a - x0 - u * k, b - y0 - w * k)
-    if (d < best[0]) best = [d, run + k * len]
-    run += len
-  }
-  return best
-}
-// Corners of the tracks rounded twice, so that the ruts bend like a cart does.
-const rounded = new Map()
+// Corners of the tracks rounded twice, so that the ruts bend like a cart does; then cut into pieces
+// [x, y, dx, dy, length, how far along the line] in pixels.
+const pieces = new WeakMap()
 function smooth(line) {
-  const key = JSON.stringify(line)
-  if (!rounded.has(key)) {
-    let out = line
+  if (!pieces.has(line)) {
+    let out = line, run = 0
     for (let n = 0; n < 2; n++) out = [out[0], ...out.slice(0, -1).flatMap(([a, b], i) => { const [c, d] = out[i + 1]; return [[a * .75 + c * .25, b * .75 + d * .25], [a * .25 + c * .75, b * .25 + d * .75]] }), out.at(-1)]
-    rounded.set(key, out)
+    pieces.set(line, out.slice(1).map(([c, d], i) => { const [a, b] = out[i], u = (c - a) * T, w = (d - b) * T, len = Math.hypot(u, w) || 1; run += len; return [a * T + 12, b * T + 12, u, w, len, run - len] }))
   }
-  return rounded.get(key)
+  return pieces.get(line)
 }
+// Distance in pixels from a point to these pieces, and how far along the line.
+function along(list, a, b) {
+  let best = 1e9, run = 0
+  for (const [x, y, u, w, len, from] of list) {
+    const k = Math.max(0, Math.min(1, ((a - x) * u + (b - y) * w) / (len * len))), d = Math.hypot(a - x - u * k, b - y - w * k)
+    if (d < best) { best = d; run = from + k * len }
+  }
+  return [best, run]
+}
+// Only the pieces that come within reach of a cell: a cell far from any road costs nothing.
+const beside = (line, x, y, reach) => smooth(line).filter(p => along([p], x * T + 12, y * T + 12)[0] < reach + 17)
 function flower(r, a, b, petal, heart, big = 0) {
   r(a, b + 2, 1, 4, '#5b8a3c'); r(a - 1 - big, b, 3 + big * 2, 2, petal); r(a, b - 1, 1 + big, 4, petal); r(a, b, 1, 1, heart)
 }
@@ -40,7 +40,7 @@ export const GROUND = {
   // The tracks as people see them: smooth curves with grassy verges, two ruts and a strip of grass
   // between them. It repaints the square cells of the road; narrow paths have no ruts.
   ruts(r, x, y, q) {
-    const near = q.v.filter(([, line]) => line.some(([a, b], n) => n && Math.min(a, line[n - 1][0]) < q.x + 3 && Math.max(a, line[n - 1][0]) > q.x - 3 && Math.min(b, line[n - 1][1]) < q.y + 3 && Math.max(b, line[n - 1][1]) > q.y - 3)).map(([half, line]) => [half > 1, smooth(line)])
+    const near = q.v.map(([half, line]) => [half > 1, beside(line, q.x, q.y, 42)]).filter(([, list]) => list.length)
     if (!near.length) return
     const road = q.rows[q.y][q.x] === '='
     for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) {
@@ -100,10 +100,10 @@ export const GROUND = {
   // pressed into the grain. A swathe shows how it rolled down to the road.
   flattened(r, x, y, q) {
     if ('=~'.includes(q.rows[q.y][q.x])) return
-    const [[cx, cy], line] = q.v, u0 = cx * T + 12, v0 = cy * T + 12
+    const [[cx, cy], line] = q.v, u0 = cx * T + 12, v0 = cy * T + 12, list = beside(line, q.x, q.y, 30)
     const SHAPE = [[0, 10, 39, 33], [0, -28, 24, 17], [-17, -42, 7, 10], [17, -42, 7, 10], [-42, -4, 14, 9], [42, -4, 14, 9], [-21, 43, 12, 9], [21, 43, 12, 9]]
     for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) {
-      const a = q.x * T + i, b = q.y * T + j, u = a - u0, v = b - v0, e = Math.hypot(u / 72, v / 66), [d, l] = along(line, a, b), way = d + rough(a, b, 21) * 7
+      const a = q.x * T + i, b = q.y * T + j, u = a - u0, v = b - v0, e = Math.hypot(u / 72, v / 66), [d, l] = along(list, a, b), way = d + rough(a, b, 21) * 7
       if (e > 1 + rough(a, b, 20) * .08 && way > 23) continue
       const press = (m, n) => Math.min(...SHAPE.map(([s, t, p, o]) => Math.hypot((u + m - s) / p, (v + n - t) / o))) < 1
       const lay = hash3(a >> 2, b >> 1, 22), here = press(0, 0)
@@ -117,8 +117,10 @@ export const GROUND = {
   // Narrow footpaths through the grain and over the grass, given as lines.
   footpath(r, x, y, q) {
     if ('=~+'.includes(q.rows[q.y][q.x])) return
+    const near = q.v.flatMap(line => beside(line, q.x, q.y, 14))
+    if (!near.length) return
     for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) {
-      const a = q.x * T + i, b = q.y * T + j, d = Math.min(...q.v.map(line => along(smooth(line), a, b)[0])) + rough(a, b, 44) * 3 + (hash3(a >> 3, b >> 3, 45) - .5) * 4
+      const a = q.x * T + i, b = q.y * T + j, d = along(near, a, b)[0] + rough(a, b, 44) * 3 + (hash3(a >> 3, b >> 3, 45) - .5) * 4
       if (d < 8) r(x + i, y + j, 2, 2, d > 6 ? '#b9a45c' : hash3(a, b, 46) < .15 ? '#c89a5c' : hash3(a, b, 47) < .1 ? '#efd29a' : '#ddb67c')
     }
   },

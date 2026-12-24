@@ -93,6 +93,21 @@ class Grain(unittest.TestCase):
         self.assertTrue(got['rain'], 'rain bends it')
 
 
+class Ground(unittest.TestCase):
+    def test_painting_it_does_not_hold_up_the_game(self):
+        """The ground is baked while people walk. All of it takes under a second; distances to every
+        piece of every road for every pixel took half a minute. Processor time, so that a busy
+        computer does not matter much.
+        """
+        js = f'''import {{ground}} from {json.dumps((WEB / 'map_detail.js').as_uri())}
+          const look={json.dumps(D.look('windmill_meadow'))}, rows={json.dumps(ROWS)}, f=()=>{{}}, from=process.cpuUsage().user
+          for(let y=0;y<rows.length;y++) for(let x=0;x<rows[0].length;x++) ground({{rect:f,oval:f,line:f,glow:f}},look,rows,x,y,x*24,y*24,()=>.5)
+          console.log((process.cpuUsage().user-from)/1e6)'''
+        out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=120)
+        self.assertEqual('', out.stderr)
+        self.assertLess(float(out.stdout), 6)
+
+
 class Things(unittest.TestCase):
     solo, setUp, hour, go, use = False, Playing.setUp, Playing.hour, Playing.go, Playing.use
     MINE = [s['id'] for s in W.PLAY]
