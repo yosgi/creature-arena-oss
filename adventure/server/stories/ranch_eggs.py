@@ -39,8 +39,8 @@ def twelfth():
 
 def counting(big):
     note = ('它趴得很低，好让大麦不用抬头。' if big else '十一只，它多点了一下头。')
-    return Take(steps=beside(13, 24, big)+nods(1, 11)+twelfth(),
-                short=beside(13, 24, False)[:2]+nods(9, 11)+(eggs.pose('partner', 'nod', .7),
+    return Take(steps=beside(11 if big else 12, 25, big)+nods(1, 11)+twelfth(),
+                short=beside(11 if big else 12, 25, False)[:2]+nods(9, 11)+(eggs.pose('partner', 'nod', .7),
                                                              eggs.prop('count', '12'), eggs.wait(1)),
                 note=note, gift=(('snack', 1),),
                 picture=Picture(ground='grass', sky='dusk', cast=(('dog', 84, 74, 'east'),),
@@ -70,7 +70,7 @@ def fly_off(field, scene):
 
 def letter(sent):
     return Take(
-        steps=(eggs.go('partner', 40, 18), eggs.face('partner', 'kid'), eggs.pose('partner', 'lean', 1),
+        steps=(eggs.go('partner', 41, 16), eggs.face('partner', 'kid'), eggs.pose('partner', 'lean', 1),
                eggs.line('', '它叼起那封信，看看小豆，又看看海的方向。'),
                eggs.together(eggs.pose('kid', 'hop', 1.4),
                              eggs.line('kid', '你认识我爸爸吗？！他很高！！声音很大！！')),
@@ -93,5 +93,5 @@ def ranch_eggs(dog, ewe, kid, dog_home, open_, sent):
             cast={'dog': Cast(spot=dog, face='west'), 'ewe': Cast(spot=ewe, face='west')},
             props={'count': dog_home}, takes={'any': together(False)}),
         Egg(BIRD, '送信的鸟', 'ranch', at=(39, 17), who=BIRDS, place=kid, verb='让它去送',
-            when=open_(BIRD), grows=False, cast={'kid': Cast(spot=kid, face='east')},
+            when=open_(BIRD), grows=False, cast={'kid': Cast(spot=kid, face='east', scale=.86)},
             takes={'any': letter(sent)}))

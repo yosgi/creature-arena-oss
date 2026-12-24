@@ -261,7 +261,7 @@ function counting(art, c, s, u, v, near, t, now, key, scale, minutes) {
     return
   }
   // While the flock walks home (maps/ranch_flock.js) he nods at each sheep as it goes by.
-  const by = passing(minutes), walks = minutes > 1020 && minutes < 1080 && by < 11 || by === 11 && passing(minutes - 4) < 11
+  const by = passing(minutes), walks = minutes > 1020 && by < 11 || by === 11 && passing(minutes - 4) < 11
   if (walks) {
     const just = passing(minutes - 2.4) < by
     head(art, c, key, u, v, 6, scale, just ? abs(sin(t * 5)) : 0)
@@ -393,10 +393,10 @@ function kid(art, c, objects, s, u, v, near, t, now, trip, players) {
     objects.push([9000, () => letter(art, x, y)])
   }
 }
-// It flew all night with the letter: asleep at the dairy's door, a sailor's button at its foot.
+// It flew all night with the letter: asleep at the door of the cheese cellar, a sailor's button at its foot.
 const asked = new Set()
 function tiredBird(art, c, objects, form, t, ids) {
-  const [u, v] = at(44, 13), key = ids[form]
+  const [u, v] = at(44, 16), key = ids[form]
   if (!asked.has(form)) { asked.add(form); art.loadWild?.([form]).catch(() => asked.delete(form)) }
   if (!art.imgs[key + 'Idle']?.bounds) return
   objects.push([v, () => {
@@ -448,7 +448,7 @@ export function draw(art, c, objects, trip, view, me, t, ids, players) {
     else objects.push([v, () => kite(art, u - 14, v - 46 + sin(t * 2) * 1.5, t)])
   }
   const child = trip.spots.find(s => s.id === 'farm_kid')
-  if (child?.bird && seen(...at(44, 13))) tiredBird(art, c, objects, child.bird, t, ids)
+  if (child?.bird && seen(...at(44, 16))) tiredBird(art, c, objects, child.bird, t, ids)
   if (acts.pay) coins(art, objects, acts.pay, now, players, 33 * TILE + 12, 29 * TILE + 12, false)
   if (acts.refund) coins(art, objects, acts.refund, now, players, 33 * TILE + 12, 29 * TILE + 12, true)
   if (acts.kite) kiteDown(art, objects, { ...acts.kite, from: [57 * TILE - 2, 32 * TILE - 34] }, now, t, players)

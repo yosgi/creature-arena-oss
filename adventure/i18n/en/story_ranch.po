@@ -821,23 +821,23 @@ msgstr "Take the cord to Barley"
 
 #. said by 团嫂
 #: server/stories/ranch_life.py
+msgid "窖门口那只飞累的，我给它盖了块擦奶酪的布。脚上系着东西呢，快叫小豆去看。"
+msgstr "Some tired flyer is asleep at the cellar door. I tucked a cheesecloth round it. There’s something tied to its foot. Go and fetch Bean!"
+
+#. said by 团嫂
+#: server/stories/ranch_life.py
 msgid "小豆让我把那颗扣子缝在他袖子上。左边，跟他爸爸少的那颗一边。"
 msgstr "Bean had me sew that button on. Left sleeve, the same side as Dad’s missing one."
 
 #. said by 团嫂
 #: server/stories/ranch_life.py
-msgid "门口那只飞累的，我给它盖了块擦奶酪的布。锅里有热牛奶，你们也喝。"
-msgstr "That tired flyer at the door got a cheesecloth for a blanket. There’s hot milk in the pot for you too."
+msgid "锅里有热牛奶，自己倒。杯子在架子上，别用最小的那只，那是小豆的。"
+msgstr "There's hot milk in the pot, help yourselves. Cups are on the shelf. Not the smallest one, mind, that's Bean's."
 
 #. said by 团嫂
 #: server/stories/ranch_life.py
 msgid "小豆今天多吃了一碗饭。说要快点长高，下次自己爬树取风筝。"
 msgstr "Bean had a second helping today. Says it's to grow faster and climb the tree for that kite next time."
-
-#. said by 团嫂
-#: server/stories/ranch_life.py
-msgid "锅里有热牛奶，自己倒。杯子在架子上，别用最小的那只，那是小豆的。"
-msgstr "There's hot milk in the pot, help yourselves. Cups are on the shelf. Not the smallest one, mind, that's Bean's."
 
 #. said by 团嫂
 #: server/stories/ranch_life.py
@@ -865,8 +865,8 @@ msgstr "It flew higher than the kite!! It knows the way, I could tell!"
 
 #. said by 旁白
 #: server/stories/ranch_life.py
-msgid "奶酪坊门口，它累得睡着了。脚上系着一颗船员的扣子。"
-msgstr "At the dairy door it has fallen asleep, worn out. A sailor’s button is tied to its foot."
+msgid "奶酪窖门口，它累得睡着了。脚上系着一颗船员的扣子。"
+msgstr "At the cellar door it has fallen asleep, worn out. A sailor’s button is tied to its foot."
 
 #: server/stories/ranch_life.py
 msgid "是爸爸的！！他左边袖子老是少一颗！！"

@@ -39,8 +39,9 @@ def room(name, flags=None, hour=10, x=3, y=7):
 def counting(lead, flags=None, hour=10):
     """Easter egg 3 with this partner in front."""
     def play(s):
-        ranch(*((43, 32) if flags else (12, 27)), hour, flags)(s)
+        ranch(*((45, 32) if flags else (13, 26)), hour, flags)(s)
         s.lead(lead)
+        s.f.players[0]['face'] = 4  # towards the dog
         s.quiet()
     return play
 
@@ -48,7 +49,7 @@ def counting(lead, flags=None, hour=10):
 def bird(form, more=None):
     """Easter egg 4."""
     def play(s):
-        ranch(39, 19, flags=dict({'farm_kite': '1'}, **more or {}))(s)
+        ranch(39, 18, flags=dict({'farm_kite': '1'}, **more or {}))(s)
         if more:
             from activities.life import HOUR
             s.f.life.offset += 24*HOUR  # the next morning

@@ -304,8 +304,10 @@ class RanchLife:
     def farm_dairy(self):
         how, _ = self.farm_letter()
         if how == 'bird' and self.farm_replied():
+            if REPLY not in self.flags:
+                return said(('团嫂', '窖门口那只飞累的，我给它盖了块擦奶酪的布。脚上系着东西呢，快叫小豆去看。'))
             return said(('团嫂', '小豆让我把那颗扣子缝在他袖子上。左边，跟他爸爸少的那颗一边。'),
-                        ('团嫂', '门口那只飞累的，我给它盖了块擦奶酪的布。锅里有热牛奶，你们也喝。'))
+                        ('团嫂', '锅里有热牛奶，自己倒。杯子在架子上，别用最小的那只，那是小豆的。'))
         if self.farm_replied():
             return said(('团嫂', '小豆今天多吃了一碗饭。说要快点长高，下次自己爬树取风筝。'),
                         ('团嫂', '锅里有热牛奶，自己倒。杯子在架子上，别用最小的那只，那是小豆的。'))
@@ -321,7 +323,7 @@ class RanchLife:
             if not self.farm_replied():
                 return said(('小豆', '它飞得比风筝还高！！它认得路的，我看出来了！', 'kid:look')), []
             if ticket == self.farm_tale:
-                return said(('旁白', '奶酪坊门口，它累得睡着了。脚上系着一颗船员的扣子。'),
+                return said(('旁白', '奶酪窖门口，它累得睡着了。脚上系着一颗船员的扣子。'),
                             ('小豆', '是爸爸的！！他左边袖子老是少一颗！！', 'kid:jump')), []
             return said(('小豆', '扣子缝在我袖子上啦！等爸爸回来，我还给他。', 'kid:point')), []
         if how and self.farm_replied():
