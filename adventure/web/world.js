@@ -17,6 +17,7 @@ import * as skills from './skills.js'
 import * as swimmers from './swimmers.js'
 import * as school from './school.js'
 import * as bay from './bay.js'
+import * as tide from './tide.js'
 import * as mounts from './mounts.js'
 import * as valley from './valley.js'
 import { watchCast, speakerMarks } from './talk.js'
@@ -359,6 +360,9 @@ export function drawView(c,s,me,w,h,t,cam) {
     cx=k.cx; cy=k.cy
     if(couch.top)cut=k
   }
+  // Tide Town's scenes follow the line on screen, so the dialogue is known before the camera.
+  tide.begin(s.scene.trip,(co?.talks||[hooks.talk?.()]).filter(Boolean),pos.map((p,i)=>s.players[i].region===region?p:null),t)
+  if(!indoor)[cx,cy]=tide.camera(me,cx,cy,t,!!(cut||clip))
   if(!indoor)[cx,cy]=bay.camera(s.scene.trip,me,cx,cy,t,!!(cut||clip))
   if(!indoor)[cx,cy]=north.camera(s.scene.trip,me,co?[me,1-me].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[me]],cx,cy,w,h,t)
   if(!indoor && !cut && !clip)[cx,cy]=asideCamera(s.scene.trip,me,cx,cy,t)
@@ -675,6 +679,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
       }else if(chair) detail.seated(art,c,chair,(u,v,face)=>hero((['jump','stomp'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
+      else if(!p.moving && tide.drawTrainer(art,c,i,art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,t));
       else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
       // The hint for A floats above each head, gold for 1P and blue for 2P. In a merged view both
@@ -720,7 +725,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   })
   if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)
   const together=indoor && !!cam?.split && !!pos[1-me]
-  life.residents(art,objects,s.scene.people,together?[pos[me],pos[1-me]]:[pos[me]],t,indoor?0:env.wet,name=>talkHop(o=>o.who===name))
+  life.residents(art,objects,s.scene.people,together?[pos[me],pos[1-me]]:[pos[me]],t,indoor?0:env.wet,name=>talkHop(o=>o.who===name),c)
+  tide.things(art,c,objects,s.scene.people,view,t)
   const keeper=indoor && s.scene.keeper
   if(keeper)life.keeper(art,objects,keeper,together?[pos[me],pos[1-me]]:[pos[me]],t)
   if(!indoor)bond.mealMat(art,objects,s)
@@ -745,6 +751,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(bayNow)bay.overlay(art,c,bayNow,view,pos.map((p,i)=>s.players[i].region===region ? p : null),me,t)
   if(s.scene.trip?.lampNorth)bay.northLight(art,c,map.buildings,s.scene.minutes,t)
   bay.bars(art,bayNow,view,me)
+  tide.above(art,c,view,s.scene.people,{haiyin:s.scene.trip?.spots?.filter(q=>q.id==='tide').map(q=>[q.x*24+12,q.y*24+12])[0]},t)
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
   town.above(art,c,R,s,s.scene.trip,view,pos,t)
   north.overlay(art,c,s.scene.trip,view,pos[me],t,ids)

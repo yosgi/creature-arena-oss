@@ -456,10 +456,11 @@ export function talkNow() {
   return now
 }
 function speakingNow() {
-  let who='', spot='', title='', shown=''
+  let who='', spot='', title='', shown='', line=0
   if(storyActive()&&storyPoint){
     [who,title,shown]=lineSpeaker(storyPoint)
     spot=storyPoint.id
+    line=storyLine
   }else{
     const t=sheetTalk
     if(!t||!$('fieldSheet')?.open||!t.box.isConnected)return null
@@ -469,5 +470,6 @@ function speakingNow() {
   // since: when this person started speaking, for the small hop on the map (hop in speakers.js);
   // comparable across pages.
   if(spokenBy.who!==who)spokenBy={who,since:performance.timeOrigin+performance.now()}
-  return {spot,who:now.kind==='person'?who:'',seat:now.seat,color:talking?now.color:'',since:spokenBy.since}
+  // line: number of the line on screen, for gestures that belong to it (tide.js).
+  return {spot,line,who:now.kind==='person'?who:'',seat:now.seat,color:talking?now.color:'',since:spokenBy.since}
 }

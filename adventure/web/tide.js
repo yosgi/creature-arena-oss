@@ -1,0 +1,397 @@
+// Tide Town on the map: Ampharos looking out to sea, what the five residents do with their hands, and
+// the staging of scenes 1 to 4. The server says which scene runs (trip.tide, stories/tide_scenes.py)
+// and this page plays it on the server's clock; gestures during a dialogue follow the line on screen.
+// World coordinates, 24 px per tile; a person's feet are at the middle of the cell.
+import { drawEmote, EMOTES } from './emotes.js'
+import { clock } from './bay.js'
+
+const T = 24, px = v => v * T + 12
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+const ease = k => { k = clamp(k); return k * k * (3 - 2 * k) }
+const mix = (a, b, k) => a + (b - a) * k
+const toward = (dx, dy) => (Math.round(Math.atan2(-dx, dy) * 4 / Math.PI) + 8) % 8
+
+// ---- Small pictures, drawn once from letters ----
+const INK = { k: '#2a2030', b: '#a5622f', B: '#d9924a', h: '#f6d08c', w: '#fff8e6', W: '#dccba6', r: '#d8503f', R: '#f58a6b', y: '#f0b92f', Y: '#ffe58a',
+  g: '#7f8896', G: '#c3c9d3', n: '#3c4a63', m: '#3f7fa6', M: '#8cc8de', l: '#7d5238', L: '#c08a55', s: '#f1c9a2', e: '#4f9a5c' }
+const PICTURES = {
+  loaf: ['..kkkkkkk..', '.kBhhBhhBk.', 'kBBhBBhBBBk', 'kBBBBBBBBBk', 'kbBBBBBBBbk', '.kbbbbbbbk.', '..kkkkkkk..'],
+  half: ['..kkkk.....', '.kBhhk.....', 'kBBhBwk....', 'kBBBBBwk...', 'kbBBBwk....', '.kbbbbk....', '..kkkk.....'],
+  crumb: ['..........', 'b..h...b..', '..b...h...'],
+  bun: ['.kkkk.', 'kBhhBk', 'kBBBBk', '.kkkk.'],
+  camera: ['...kkk....', 'kkkkGkkkkk', 'knnnnnnnyk', 'kGGkkkGGGk', 'kGkMMwkGGk', 'knkMMMknnk', 'knnkkknnnk', 'kkkkkkkkkk'],
+  page: ['kkkkkkk', 'kwwwwwk', 'kwwwwwk', 'kwwwwwk', 'kwwwwwk', 'kwwwwWk', 'kwwwWWk', 'kkkkkkk'],
+  fold: ['kkkkkkkk', 'kwWwwWwk', 'kwwWWwwk', 'kwwwwwwk', 'kkkkkkkk'],
+  tin: ['.kkkkkkkkkkkk.', 'kMMMMMMMMMMMMk', 'kmmmmmmmmmmmmk', 'kkkkkkkkkkkkkk', 'kmmmmYYYYmmmmk', 'kmMmYBhBBYmmmk', 'kmmmYBBhBYmmmk', 'kmmmmYYYYmmmmk', 'kkkkkkkkkkkkkk'],
+  coat: ['..kkkkkk..', '.kYyyyyYk.', 'kYyyyyyyyk', 'kyykyykyyk', 'kyyyyyyyyk', 'kYyyyyyyyk', '.kyyyyyyk.', '..kkkkkk..'],
+  notes: ['kkkkkkkk', 'kwwwkwwk', 'kwgwkwgk', 'kwwwkwwk', 'kwgwkwgk', 'kkkkkkkk'],
+  boat: ['......k......', '.....kwk.....', '.....kwwk....', '....kwkwwk...', '....kwkwwwk..', '...kwwkwwwwk.', '..kkkkkkkkkk.', 'kkkkkkkkkkkkk', 'krrrrrrrrrrrk', '.kRrrrrrrrrk.', '..kkkkkkkkk..'],
+  medal: ['.kk.kk.', '.krkrk.', '..kkk..', '.kYYyk.', 'kYyyyyk', 'kYyyyyk', '.kyyyk.', '..kkk..'],
+  cup: ['kkkkkkkkk', 'kyYYyyyyk', '.kYyyyyk.', '.kYyyyyk.', '..kyyyk..', '...kyk...', '..kkkkk..', '..kyyyk..', '..kkkkk..'],
+  moon: ['..kkkk..', '.kYYk...', 'kYYk....', 'kYYk....', 'kYYYk..k', '.kYYYkYk', '..kkkkk.'],
+  sea: ['...kkk...', '..kMMMk..', '.kMMkkMk.', 'kMMk..kk.', 'kMMk....k', 'kMMMkkkMk', 'kmmmmmmmk', 'kkkkkkkkk'],
+  milk: ['..kkk..', '..kGk..', '.kwwwk.', 'kwwwwwk', 'kwMMMwk', 'kwwwwwk', 'kwwwwwk', 'kkkkkkk'],
+  coin: ['.kkk.', 'kYyyk', 'kYyyk', 'kyyyk', '.kkk.'],
+  lamb: ['k.....k', 'kykkkyk', '.kyyyk.', 'kykykyk', 'kyyyyyk', '.kyryk.', '..kkk..'],
+  crate: ['kkkkkkkkkkkkkkkkkkkk', 'kwLwLwLwLwLwLwLwLwLk', 'kLwLwLwLwLwLwLwLwLwk', 'kkkkkkkkkkkkkkkkkkkk', 'kLLLlLLLLlLLLLlLLLLk', 'kLLLlLLLLlLLLLlLLLLk', 'kllllllllllllllllllk', 'kLLLlLLLLlLLLLlLLLLk', 'kkkkkkkkkkkkkkkkkkkk'],
+}
+const baked = new Map()
+function picture(name) {
+  if (baked.has(name)) return baked.get(name)
+  const rows = PICTURES[name], canvas = document.createElement('canvas')
+  canvas.width = rows[0].length; canvas.height = rows.length
+  const g = canvas.getContext('2d')
+  rows.forEach((row, y) => [...row].forEach((k, x) => { if (INK[k]) { g.fillStyle = INK[k]; g.fillRect(x, y, 1, 1) } }))
+  baked.set(name, canvas)
+  return canvas
+}
+// The middle of the lower edge is at x, y.
+const put = (c, name, x, y) => { const p = picture(name); c.drawImage(p, Math.round(x - p.width / 2), Math.round(y - p.height)) }
+
+// A thought: a white bubble with one picture.
+function thought(c, name, x, y, since) {
+  const p = picture(name), w = p.width + 10, h = p.height + 8, k = ease(since * 6)
+  if (k <= 0) return
+  c.save()
+  c.translate(Math.round(x + 15), Math.round(y - 47 + Math.sin(since * 2) * 1.2))
+  c.scale(k, k)
+  const box = (a, b, m, n, color) => { c.fillStyle = color; c.fillRect(a, b, m, n) }
+  box(-3, -h + 1, w + 2, h - 2, INK.k); box(-1, -h - 1, w - 2, h + 2, INK.k); box(-2, -h, w, h, INK.k)
+  box(-1, -h, w - 2, h, '#fffdf4'); box(-2, -h + 2, w, h - 4, '#fffdf4')
+  for (const [a, b, r] of [[-4, 4, 4], [-9, 9, 3]]) { box(a - 1, b - 1, r + 2, r + 2, INK.k); box(a, b, r, r, '#fffdf4') }
+  c.drawImage(p, 3, -h + 4)
+  c.restore()
+}
+
+// ---- What the line on screen asks for ----
+// {line: {A, B: pose or thought of the two, who: thought over the speaker}}. A thought is a picture.
+const POSES = new Set(['tie', 'jog', 'hop', 'wave', 'yawn', 'kneel', 'page', 'show'])
+const CUES = {
+  tide_opening: [{ B: 'tie' }, { A: ['jog', 'medal'], B: 'tie' }, { B: 'moon' }, { A: 'yawn' }, { B: 'cup' }, { A: 'hop' }, { B: 'hop' }, { A: ['jog', 'sea'], B: 'jog' }],
+  tide_quest: [{ who: 'loaf' }, { who: 'loaf' }],
+  meet: [{ B: 'kneel' }, { B: 'kneel' }, { A: 'wave', B: 'kneel' }, {}, { A: ['hop', 'sea'] }, { B: 'hop' }],
+  tide_reveal: [{ who: 'medal' }, { A: ['hop', 'medal'] }, { B: 'lamb' }, { who: 'boat' }, { who: 'lamb' }, { A: 'boat' }, { B: 'loaf' }, {}],
+  back: [{ B: 'kneel' }, { A: 'boat', B: 'kneel' }, { B: ['kneel', 'loaf'] }, {}],
+  tide_outcome: [{ B: 'kneel' }, { B: 'kneel' }, { A: 'loaf', B: 'kneel' }, {}],
+  dragon_photo: [{ who: 'camera' }, {}, {}, {}, {}],
+  dragon_print: [{}, {}, {}, {}, { A: 'boat' }],
+  tide_letter: [{}, { who: 'page' }, { who: 'page' }],
+  tide_letter_same: [{ A: 'page', B: 'page' }, { A: 'page', B: 'page' }, { A: 'show', B: 'show' }, { A: 'show', B: 'show' }, { A: ['show', 'hop'], B: 'show' }, { A: 'show', B: 'show' }, {}],
+  tide_departure: [{ A: 'medal' }, { B: 'medal' }, { B: 'milk' }, { A: 'jog' }],
+}
+const NEAR_DRAGON = new Set(['meet', 'back', 'lamplight', 'tide_outcome', 'dragon_photo', 'dragon_print', 'tide_letter', 'tide_letter_same'])
+const now = { key: '', line: -1, since: 0 }
+let show = null // what this frame shows, set by begin()
+
+// Once per camera, before anything is drawn. players: [x, y] of each trainer here, or null.
+export function begin(trip, talks, players, t) {
+  const tide = trip?.tide
+  const spot = trip?.spots?.find(s => s.id === 'lamplight')
+  const talk = talks.find(o => o.spot === 'lamplight' || CUES[o.spot])
+  let key = talk?.spot || ''
+  if (key === 'lamplight') key = tide?.heard ? spot && !spot.done ? 'back' : key : tide && !tide.met ? 'meet' : key
+  const line = talk?.line ?? -1
+  if (now.key !== key || now.line !== line) Object.assign(now, { key, line, since: t })
+  if (!tide && !key) return show = null
+  const at = tide?.scene || tide?.moment ? clock(tide, t) : 0
+  const scene = tide?.scene && { ...tide.scene, age: Math.max(0, at - tide.scene.at) }
+  const moment = tide?.moment && { ...tide.moment, age: Math.max(0, at - tide.moment.at) }
+  show = { tide: tide || {}, scene, moment, key, line, age: t - now.since, cue: !scene && CUES[key]?.[line] || {}, players, t, talk,
+    dragon: spot && [px(spot.x), px(spot.y)], spot, acts: tide?.acts || {} }
+  // While the bread is being eaten the words are already on screen.
+  show.eating = scene?.kind === 'feed' ? scene.age : moment?.kind === 'eat' ? moment.age : null
+  return show
+}
+
+// ---- The camera ----
+// Scenes at the lighthouse are about Ampharos and the sea in front of it: the view moves there, low
+// enough that the dialogue box covers only water. In a merged view (merged) both cameras move alike.
+const lean = {}
+const LOOK = [[0, 0], [1.5, 0], [2.7, 1], [3.7, 1], [4.8, 0]]
+export function camera(me, cx, cy, t, merged) {
+  const s = show, slot = merged ? 'both' : me, l = lean[slot] ||= { k: 0, t, at: null }
+  const dt = clamp(t - l.t, 0, .1)
+  l.t = t
+  const near = s?.dragon && (merged ? [0, 1] : [me]).every(i => s.players[i] && Math.hypot(s.players[i][0] - s.dragon[0], s.players[i][1] - s.dragon[1]) < 300)
+  const want = near && (s.scene || NEAR_DRAGON.has(s.key))
+  if (s?.dragon) l.at = s.dragon
+  l.k = clamp(l.k + (want ? dt : -dt) * 1.3)
+  if (!l.k || !l.at) return [cx, cy]
+  let [x, y] = l.at
+  y += 30
+  if (near && s.scene?.kind === 'sea') {
+    const n = Math.max(1, LOOK.findIndex(q => q[0] > s.scene.age)), a = LOOK[n - 1], b = LOOK[n]
+    const k = ease(mix(a[1], b[1], (s.scene.age - a[0]) / (b[0] - a[0])))
+    x += 40 * k; y += 130 * k
+  }
+  return [mix(cx, x, ease(l.k)), mix(cy, y, ease(l.k))]
+}
+
+// ---- Ampharos ----
+// The frames of its sheets: 0 sits with its head low, 1 stands up, 2 looks up high.
+const SEA = 7
+const PASS = { every: 46, across: 20 }
+// A sail far out, now and then: it gets up, follows it, and sits down again when it was the wrong one.
+const passing = t => { const k = (t % PASS.every) / PASS.across; return k < 1 ? k : null }
+const sailAt = k => [px(4 + 40 * k), px(42.6)]
+export function drawAmpharos(art, c, x, y, t, scale, friend) {
+  const s = show
+  if (!s || !art.imgs.lampIdle) return false
+  y = Math.round(y)
+  let face = SEA, frame = 0, glow = .45 + .15 * Math.sin(t * 1.3), dip = 0, emote = 0
+  const scene = s.scene, age = scene?.age ?? 0, still = !scene && s.eating === null
+  if (s.eating !== null) {
+    if (s.eating < 1.3) frame = 0
+    else if (s.eating < 2.4) { face = 6; frame = 1; glow = .8 }
+    else if (s.eating < 14) { face = 6; dip = Math.sin(s.eating * 9) > .2 ? 1 : 0; glow = .9 }
+    else { face = 0; frame = 1; glow = 1; emote = EMOTES.heart }
+  } else if (scene?.kind === 'sit') {
+    if (age > 2.4 && age < 4.4) { face = 6; frame = 1; glow = 1 }
+  } else if (scene?.kind === 'shoot') {
+    frame = age > 3.3 && age < 4 ? 2 : 1; glow = 1
+    face = age < 1.1 ? 6 : 0
+  } else if (scene?.kind === 'write') {
+    frame = 1; glow = .9
+    face = age < 1.4 ? SEA : Math.floor(age / 1.6) % 2 ? 6 : 2
+  } else if (s.key === 'back' && s.line >= 3) {
+    face = s.age < .5 ? SEA : s.age < .9 ? 6 : 5; frame = 1; glow = 1
+    if (s.age > 1) emote = EMOTES.note
+  } else if (['dragon_photo', 'dragon_print', 'tide_letter', 'tide_letter_same'].includes(s.key)) {
+    frame = 1; face = s.key === 'dragon_photo' && s.line >= 3 ? 0 : 7; glow = .9
+  } else if (friend !== null) { face = friend; frame = 1; glow = .9 }
+  if (still && friend === null && !s.key) {
+    const k = passing(t)
+    if (k !== null && k > .2) {
+      const [bx] = sailAt(k)
+      frame = 1; face = bx < x - 60 ? 1 : bx > x + 60 ? 7 : 0
+      glow = Math.sin(t * 6) > 0 ? 1 : .3  // the light on its tail calls the boat
+    } else if (t % PASS.every < PASS.across + 2.4) { dip = 1; glow = .15 }
+  }
+  const [dx, dy] = { 0: [0, -8], 1: [9, -12], 2: [13, -12], 5: [9, -7], 6: [-13, -12], 7: [-9, -12] }[face] || [0, -8]
+  c.save()
+  c.globalAlpha *= glow
+  art.glow(x + dx * scale, y + dy * scale, 24, '#ffd77acc')
+  c.restore()
+  art.sprite('lamp', x, y + dip, face, 'Idle', scale, (frame + .5) / 6, false, true)
+  if (emote) drawEmote(c, emote, x, y, t, 52)
+  return true
+}
+
+// ---- The two trainers ----
+function poseOf(i) {
+  const s = show
+  if (!s || !s.players[i]) return null
+  const { scene } = s
+  if (scene?.seats.includes(i)) {
+    if (scene.age < 1.15) return null
+    if (scene.kind === 'feed') return { kind: 'kneel', face: i ? 1 : 7 }
+    if (scene.kind === 'sit') return { kind: 'sit', face: 0 }
+    if (scene.kind === 'write') return { kind: scene.age > 6.4 ? 'show' : 'page', face: 0, busy: true }
+    return null
+  }
+  const own = [s.cue[i ? 'B' : 'A']].flat().find(k => POSES.has(k))
+  return own ? { kind: own } : null
+}
+const side = i => { const s = show, a = s.players[i], b = s.players[1 - i]; return a && b && a[0] > b[0] ? 1 : -1 }
+// Draw this trainer in the pose of the moment. False when they stand as usual.
+export function drawTrainer(art, c, i, look, x, y, face, t) {
+  const pose = poseOf(i)
+  if (!pose) return false
+  const s = show, { kind } = pose, other = s.players[1 - i]
+  if (kind === 'jog') return art.hero(look, x, y, other && s.key !== 'tide_opening' ? face : 6, t * 11, 1), true
+  if (kind === 'hop') return art.hero(look, x, y - Math.abs(Math.sin(Math.min(s.age, 1) * Math.PI * 2)) * 7, face, null, 1), true
+  if (kind === 'yawn') { art.hero(look, x, y, 0, null, 1); drawEmote(c, EMOTES.sleep, x, y, t, 40); return true }
+  const wear = art.wearColors(look)
+  if (kind === 'wave') {
+    art.hero(look, x, y, face, null, 1)
+    const up = Math.sin(t * 9) * 2
+    c.fillStyle = INK.k; c.fillRect(Math.round(x + 6 + up / 2), y - 23, 5, 8)
+    c.fillStyle = wear.shirt; c.fillRect(Math.round(x + 7 + up / 2), y - 19, 3, 4)
+    c.fillStyle = wear.skin; c.fillRect(Math.round(x + 7 + up / 2), y - 22, 3, 3)
+    return true
+  }
+  // Low on the ground: the body down to the belt, and folded legs in front of it.
+  const down = kind === 'tie' || kind === 'kneel' ? 6 : 7, turned = pose.face ?? (kind === 'kneel' && s.dragon ? toward(s.dragon[0] - x, s.dragon[1] - y) : 0)
+  let peek = 0
+  if (pose.busy && i === 1 && s.scene.age > 3.2 && s.scene.age < 4.6) peek = side(1) // B looks over
+  art.oval(x, y, 9, 3, '#14263466')
+  c.save()
+  c.beginPath(); c.rect(x - 40, y - 60, 80, 56); c.clip()
+  art.hero(look, x - peek * 2, y + down, peek ? (peek > 0 ? 2 : 6) : turned, null, 1)
+  c.restore()
+  for (const d of [-1, 1]) {
+    c.fillStyle = INK.k; c.fillRect(x + (d < 0 ? -8 : 1), y - 5, 7, 6)
+    c.fillStyle = wear.pants; c.fillRect(x + (d < 0 ? -7 : 2), y - 4, 5, 3)
+    c.fillStyle = '#5b3b35'; c.fillRect(x + (d < 0 ? -7 : 2), y - 1, 5, 1)
+  }
+  if (kind === 'tie') {
+    const pull = Math.sin(t * 8) * 1.5
+    c.strokeStyle = '#fffdf4'; c.lineWidth = 1
+    c.beginPath(); c.moveTo(x + 4, y - 2); c.lineTo(x + 1 - pull, y - 7); c.moveTo(x + 4, y - 2); c.lineTo(x + 8 + pull, y - 7); c.stroke()
+  }
+  if (kind === 'page') {
+    // The other one covers the page as soon as somebody peeks. The page itself stays blank here.
+    const hidden = pose.busy && i === 0 && s.scene.age > 3.5 && s.scene.age < 4.8
+    put(c, 'page', x, y - 3)
+    if (hidden) { c.fillStyle = INK.k; c.fillRect(x - 5, y - 10, 10, 5); c.fillStyle = wear.shirt; c.fillRect(x - 4, y - 9, 8, 3) }
+    else if (pose.busy && !peek) {
+      const a = Math.sin(t * 13 + i * 2) * 2, b = (s.scene.age * 1.1 + i) % 4
+      c.strokeStyle = INK.k; c.lineWidth = 2; c.beginPath(); c.moveTo(x + a, y - 9 + b); c.lineTo(x + a + 4, y - 14 + b); c.stroke()
+      c.strokeStyle = INK.y; c.lineWidth = 1; c.beginPath(); c.moveTo(x + a + 1, y - 10 + b); c.lineTo(x + a + 4, y - 14 + b); c.stroke()
+    }
+    if (hidden) drawEmote(c, EMOTES.alert, x, y, t, 34)
+    if (peek) drawEmote(c, EMOTES.question, x, y, t, 34)
+  }
+  // Held up for the other to read: the player only sees the back of the sheet.
+  if (kind === 'show') put(c, 'page', x - side(i) * 8, y - 11 + Math.sin(t * 3 + i))
+  return true
+}
+
+// ---- Residents ----
+export const LOOKS = { 弥生: [9, 'grandpa'], 老汀: [20, 'fisher'], 麦子: [11, 'baker'] }
+const PLAYERS = ['乔叔', '老汀'], LEADER = '海音' // i18n: skip, ids of people
+const act = name => show?.acts[name]
+export const residentLook = (art, name, look) => LOOKS[name] ? art.dressed(...LOOKS[name]) : look
+// The direction somebody keeps while working; null: as usual (they look up when you come close).
+export const residentFace = name => act(name)?.[1] ?? null
+export function residentAct(art, c, name, u, v, t) {
+  const kind = act(name)?.[0]
+  if (!kind) return
+  const line = (a, b, d, e, color, w = 1) => { c.strokeStyle = color; c.lineWidth = w; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke() }
+  const beat = (every, long) => { const k = (t + u) % every; return k < long ? k / long : -1 }
+  if (kind === 'notes') {
+    put(c, 'notes', u + 1, v - 7)
+    const a = Math.sin(t * 9) * 1.5
+    if (t % 5 < 3.4) line(u + 3 + a, v - 9, u + 7 + a, v - 15, INK.y, 1.5)
+  } else if (kind === 'measure') {
+    // Little cups turning in the wind.
+    line(u + 8, v - 9, u + 8, v - 33, INK.k, 3); line(u + 8, v - 9, u + 8, v - 33, INK.G, 1)
+    for (let n = 0; n < 3; n++) { const a = t * 5 + n * 2.1, x = u + 8 + Math.cos(a) * 7, y = v - 33 + Math.sin(a) * 2; line(u + 8, v - 33, x, y, INK.k); art.oval(x, y, 2.4, 2, INK.r) }
+  } else if (kind === 'bun') {
+    const k = beat(3, .7)
+    put(c, 'bun', u + 3, v - 9 - (k >= 0 ? Math.sin(k * Math.PI) * 5 : 0))
+  } else if (kind === 'camera') {
+    const up = (t + u) % 9 > 5
+    put(c, 'camera', u, up ? v - 14 : v - 7)
+    const k = beat(9, .25)
+    if (up && t % 9 > 8.6 || k >= 0 && k < .5) art.glow(u, v - 18, 26, '#fffbe6cc')
+  } else if (kind === 'frame') {
+    const x = u + Math.sin(t * .8) * 4, y = v - 20
+    for (const d of [-1, 1]) { line(x + d * 8, y - 5, x + d * 8, y + 4, INK.k, 3); line(x + d * 8, y + d * 4, x + d * 3, y + d * 4, INK.k, 3); line(x + d * 8, y - 4, x + d * 8, y + 3, INK.s, 1); line(x + d * 8, y + d * 4, x + d * 4, y + d * 4, INK.s, 1) }
+  } else if (kind === 'hang') {
+    line(u - 18, v - 32, u + 18, v - 30, INK.k)
+    for (let n = 0; n < 4; n++) { c.fillStyle = INK.k; c.fillRect(u - 15 + n * 8, v - 31 + Math.sin(t * 2 + n), 6, 8); c.fillStyle = n % 2 ? INK.M : INK.h; c.fillRect(u - 14 + n * 8, v - 30 + Math.sin(t * 2 + n), 4, 5) }
+  } else if (kind === 'net') {
+    c.strokeStyle = '#e9dcb8'; c.lineWidth = 1
+    c.beginPath()
+    for (let n = -3; n <= 3; n++) { c.moveTo(u + n * 3, v - 10); c.lineTo(u + n * 4 + 3, v + 1); c.moveTo(u + n * 3, v - 10); c.lineTo(u + n * 4 - 3, v + 1) }
+    c.stroke()
+    const k = Math.sin(t * 3)
+    line(u + k * 7, v - 8, u + k * 7 + 5, v - 12 - Math.abs(k) * 4, INK.L, 2)
+  } else if (kind === 'rod') {
+    const tug = beat(11, .9), bend = tug >= 0 ? Math.sin(tug * Math.PI * 3) * 3 : 0
+    line(u - 5, v - 10, u - 24, v - 26 + bend, INK.k, 3); line(u - 5, v - 10, u - 24, v - 26 + bend, INK.L, 1)
+    line(u - 24, v - 26 + bend, u - 30, v + 12 + bend, '#ffffff99')
+    art.oval(u - 30, v + 13 + bend + Math.sin(t * 3), 2, 2, INK.r)
+  } else if (kind === 'chess') {
+    const mine = name === PLAYERS[1], turn = Math.floor(t / 4) % 2 === (mine ? 0 : 1), k = (t % 4) / 4
+    if (turn && k > .4 && k < .7) line(u + (mine ? -5 : 5), v - 11, u + (mine ? -12 : 12), v - 9, INK.s, 3)
+    if (!mine && Math.floor(t / 4) % 6 === 1 && k > .7) drawEmote(c, EMOTES.question, u, v, t, 36) // takes a move back
+  } else if (kind === 'tray') {
+    c.fillStyle = INK.k; c.fillRect(u - 10, v - 9, 21, 4); c.fillStyle = INK.L; c.fillRect(u - 9, v - 8, 19, 2)
+    for (const d of [-6, 1, 8]) put(c, 'bun', u + d - .5, v - 8)
+    c.globalAlpha *= .5
+    for (let n = 0; n < 2; n++) { const q = (t * .6 + n / 2) % 1; art.oval(u - 4 + n * 8 + Math.sin(t * 3 + n) * 2, v - 14 - q * 10, 1.5, 2, `rgba(255,255,255,${1 - q})`) }
+    c.globalAlpha /= .5
+  } else if (kind === 'sweep') {
+    const a = Math.sin(t * 3.4) * 7
+    line(u + 5, v - 18, u + 8 + a, v - 1, INK.k, 3); line(u + 5, v - 18, u + 8 + a, v - 1, INK.L, 1)
+    line(u + 5 + a, v, u + 12 + a, v, INK.y, 4)
+    if (Math.cos(t * 3.4) > .3) art.oval(u + 15 + a, v - 2, 3, 2, '#d8c9a266')
+  } else if (kind === 'knead') {
+    const k = Math.abs(Math.sin(t * 2.6))
+    art.oval(u, v - 6, 8 + k * 2, 5 - k * 1.5, INK.k); art.oval(u, v - 6, 7 + k * 2, 4 - k * 1.5, INK.w)
+  } else if (kind === 'watch') {
+    // Hand above the eyes; now and then he looks at Ampharos and sighs.
+    if (t % 9 < 6) { line(u + 6, v - 13, u + 7, v - 21, INK.k, 3); line(u + 1, v - 22, u + 8, v - 22, INK.k, 3); line(u + 1, v - 22, u + 7, v - 22, INK.s, 1) }
+    else art.oval(u + 8 + (t % 9 - 6) * 4, v - 16, 2, 1.5, `rgba(255,255,255,${.8 - (t % 9 - 6) * .25})`)
+  } else if (kind === 'polish') {
+    art.oval(u + 6 + Math.cos(t * 5) * 3, v - 13 + Math.sin(t * 5) * 3, 3, 2.5, INK.w)
+    if (t % 3 < .5) art.glow(u + 9, v - 17, 10, '#fff3b0')
+  } else if (kind === 'coat') put(c, 'coat', u, v - 6)
+  else if (kind === 'paper') { put(c, 'fold', u - 2, v - 7); put(c, 'fold', u + 2, v - 9) }
+  else if (kind === 'tin') { put(c, 'tin', u, v - 5); if (show.moment?.kind === 'tin' && show.moment.age < 1.4) put(c, 'fold', u, v - 12 - (1.4 - show.moment.age) * 6) }
+}
+
+// ---- Things on the ground ----
+export function things(art, c, objects, people, view, t) {
+  const s = show
+  if (!s?.dragon) return
+  const [x, y] = s.dragon
+  // The board of the two old men stands on a crate between them.
+  const two = PLAYERS.map(name => people?.find(p => (p[8] ?? p[1]) === name))
+  if (two.every(Boolean) && PLAYERS.every(name => act(name)?.[0] === 'chess')) {
+    const u = (px(two[0][3]) + px(two[1][3])) / 2, v = (px(two[0][4]) + px(two[1][4])) / 2
+    objects.push([v + 1, () => {
+      put(c, 'crate', u, v + 4)
+      for (let n = 0; n < 5; n++) { const a = (Math.floor(t / 4) * (n + 3)) % 8; c.fillStyle = n % 2 ? INK.r : INK.k; c.fillRect(u - 7 + a * 2, v - 5 + n % 2, 2, 2) }
+    }])
+  }
+  if (x < view.x - 420 || x > view.x + view.w + 420) return
+  const loaves = s.eating !== null ? 3 - Math.floor(clamp((s.eating - 3) / 3.6, 0, 3))
+    : s.key === 'meet' && s.tide.bread || s.scene?.kind === 'sea' && s.tide.bread ? 3 : 0
+  if (loaves || s.eating !== null) objects.push([y + 6, () => {
+    for (let n = 0; n < 3; n++) {
+      const u = x + 21 + n * 10, v = y + 6 + n % 2 * 3
+      if (n >= 3 - loaves) put(c, s.eating > 3 && n === 3 - loaves && (s.eating - 3) % 3.6 > 1.6 ? 'half' : 'loaf', u, v)
+      else put(c, 'crumb', u, v)
+    }
+    if (s.eating > 2.4 && s.eating < 14 && Math.sin(s.eating * 9) > .6) for (let n = 0; n < 3; n++) { c.fillStyle = INK.h; c.fillRect(x + 12 + n * 4, y - 5 - (s.eating * 20 + n * 5) % 7, 1, 1) }
+  }])
+  const k = passing(t)
+  if (k !== null && !s.scene && !s.key) {
+    const [u, v] = sailAt(k)
+    objects.push([v, () => {
+      c.globalAlpha = clamp(Math.min(k, 1 - k) * 8)
+      c.fillStyle = '#dff6ff88'; c.fillRect(u - 22, v, 14, 1); c.fillRect(u - 16, v + 2, 22, 1)
+      put(c, 'boat', u, v + Math.sin(t * 1.7) * 1.4)
+      c.globalAlpha = 1
+    }])
+  }
+}
+
+// ---- Above everything: thoughts, coins in the air, the countdown and the flash ----
+export function above(art, c, view, people, seats, t) {
+  const s = show
+  if (!s) return
+  const picked = v => [v].flat().find(k => PICTURES[k] && !POSES.has(k))
+  for (const i of [0, 1]) {
+    const at = s.players[i], name = picked(s.cue[i ? 'B' : 'A'])
+    if (at && name) thought(c, name, at[0], at[1], s.age)
+  }
+  const find = name => { const p = people?.find(q => (q[8] ?? q[1]) === name); return p && [px(p[3]), px(p[4])] }
+  const said = picked(s.cue.who)
+  if (said && s.talk?.who) {
+    const gym = s.talk.who === LEADER && seats.haiyin, at = find(s.talk.who) || gym
+    if (at) thought(c, said, at[0], at[1], s.age)
+  }
+  const qiao = find(PLAYERS[0])
+  if (s.moment?.kind === 'coins' && qiao) for (const i of s.moment.seats) for (let n = 0; n < 3; n++) {
+    const k = clamp((s.moment.age - .2 - n * .22 - i * .1) / .7), to = s.players[i]
+    if (to && k > 0 && k < 1) put(c, 'coin', mix(qiao[0], to[0], k), mix(qiao[1], to[1], k) - 12 - Math.sin(k * Math.PI) * 26)
+  }
+  if (s.scene?.kind === 'shoot') {
+    const left = Math.floor(s.scene.age - 1.1), at = qiao || s.dragon
+    if (left >= 0 && left < 3 && s.scene.age < 3.6) {
+      c.save()
+      c.font = 'bold 20px system-ui'; c.textAlign = 'center'; c.lineWidth = 4
+      c.strokeStyle = INK.k; c.fillStyle = INK.Y
+      c.strokeText(3 - left, at[0], at[1] - 42); c.fillText(3 - left, at[0], at[1] - 42)
+      c.restore()
+    }
+    const f = s.scene.age - 3.7
+    if (f > 0 && f < .8) { c.save(); c.globalAlpha = f < .08 ? .95 : .95 * (1 - (f - .08) / .72); c.fillStyle = '#fffdf2'; c.fillRect(view.x, view.y, view.w, view.h); c.restore() }
+  }
+  // The same words on both sheets: a surprise over each head, never the words.
+  if (s.key === 'tide_letter_same' && (s.line === 2 || s.line === 3)) for (const at of s.players) if (at) drawEmote(c, EMOTES.alert, at[0], at[1], t, 42)
+}

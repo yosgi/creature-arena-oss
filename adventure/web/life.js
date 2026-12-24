@@ -5,6 +5,7 @@ import {drawEmote, EMOTES} from './emotes.js'
 import {landmark as fogLandmark,callMark} from './fog_art.js'
 import {drawDragon} from './dragon.js'
 import {owns as ownsBay} from './bay.js'
+import {drawAmpharos, residentAct, residentFace, residentLook} from './tide.js'
 import * as north from './north.js'
 import * as valley from './valley.js'
 import {drawTeacher} from './steeds.js'
@@ -141,12 +142,14 @@ export function details(art,c,scene,z,positions,t) {
 // wet is the strength of the rain; people open umbrellas in heavy rain. hop(name) lifts a person
 // who just started speaking (speakers.js). near lists the viewers' positions, both when two share
 // the picture, and residents face the closest.
-export function residents(art,objects,people,near,t,wet=0,hop=()=>0) {
+export function residents(art,objects,people,near,t,wet=0,hop=()=>0,c=null) {
   for(const [n,shown,look,i,j,shop,direction,moving,name=shown] of people) {
     const u=i*24+12,v=j*24+12, me=near.reduce((a,b)=>Math.hypot(b[0]-u,b[1]-v)<Math.hypot(a[0]-u,a[1]-v)?b:a)
     const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
+    const busy=moving||Math.hypot(me[0]-u,me[1]-v)<40?null:residentFace(name)
     objects.push([v,()=>{
-      art.hero(look,u,v-hop(name),face,moving?t*6:null,1)
+      art.hero(residentLook(art,name,look),u,v-hop(name),busy??face,moving?t*6:null,1)
+      if(c)residentAct(art,c,name,u,v,t)
       if(wet>.12)umbrella(art,u,v,n)
       const y=v-(wet>.12?50:33)+Math.sin(t*2+n)
       art.oval(u,y,7,5,'#253342')
@@ -445,9 +448,11 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
         if(boss)glow(u,v-12,32+3*bob,s.kind==='legend'?'#eebdff77':'#ffb05755')
         const px=u+slide, py=v+bob*2
         const greeting=k==='lamplight'&&drawDragon(art,c,s.act,px,py,t,face(px,py),scale,s.photo)
-        if(!greeting)sprite(ids[s.form],px,py,s.kind==='gym'||k==='lamplight'&&(s.fed||s.photo)?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
+        // Until somebody comes close it looks at the sea (tide.js).
+        const waits=!greeting&&k==='lamplight'&&drawAmpharos(art,c,u,v,t,scale,(s.fed||s.photo)&&d<100?face(u,v):null)
+        if(!greeting&&!waits)sprite(ids[s.form],px,py,s.kind==='gym'||k==='lamplight'&&(s.fed||s.photo)?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
         if(k==='ranch_sheep' && d<115)drawEmote(c,EMOTES.sleep,px,py,t,25)
-        if(k==='lamplight' && s.fed && !greeting && d<105)drawEmote(c,EMOTES.heart,px,py,t,56)
+        if(k==='lamplight' && s.fed && !greeting && !waits && d<105)drawEmote(c,EMOTES.heart,px,py,t,56)
         for(const [i,look] of (s.trainers||[]).entries()){
           const x=u+29+i*29,y=v-6
           art.hero(look,x,y,face(x,y),null,.95)

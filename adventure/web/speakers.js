@@ -12,6 +12,9 @@ export const INK = '#10242b'
 export const PLAYER_COLORS = ['#ffe58a', '#9beaff']
 export const SPEAKERS = {
   乔叔: { color: '#f7a476', look: 10 },
+  老汀: { color: '#b9c98a', look: [20, 'fisher'] },
+  麦子: { color: '#f2c27a', look: [11, 'baker'] },
+  弥生: { color: '#cdb0f0', look: [9, 'grandpa'] },
   海音: { color: '#68ffed', look: 16 },
   小穗: { color: '#ffa9c6', look: 18 },
   阿牧: { color: '#bfd75a', look: 12 },

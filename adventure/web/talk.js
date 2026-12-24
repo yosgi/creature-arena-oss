@@ -35,6 +35,7 @@ const TOGETHER = {
   // Misty Pines: the way to take, tracks and the Hazefox concern both.
   'fog_bridge:straight': 'close', 'fog_bridge:detour': 'close', 'fog_lead:straight': 'close', 'fog_lead:detour': 'close',
   'fog_print0:follow': 'close', 'fog_print1:follow': 'close',
+  'tide_letter:write': 'close', 'tide_letter:later': 'close',
   'dragon_photo:shoot': 'same', 'lamplight:photo': 'same', 'lamplight:pet': 'close',
 }
 // All answers in the columns that the hidden pages use too, so that a cursor moves as it is seen.

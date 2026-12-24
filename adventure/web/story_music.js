@@ -46,7 +46,7 @@ export const STORY_TRIGGERS = [
   { id: 'tide_reveal', chapter: 0, when: { point: ['tide_reveal'] }, mood: 'sad' }, // Haiyin: Ampharos' trainer never came back from the sea
   { id: 'lamplight_night', chapter: 0, when: { point: ['lamplight'], night: true }, mood: 'night' }, // sitting with Ampharos at night
   { id: 'lamplight', chapter: 0, when: { point: ['lamplight', 'old_photo'] }, mood: 'warm' }, // with Ampharos at the lighthouse, looking at the old photo of it and its trainer
-  { id: 'tide_outcome', chapter: 0, when: { point: ['tide_outcome', 'dragon_photo', 'dragon_print'] }, mood: 'warm' }, // the talk after sharing the bread or not, and the photo that follows
+  { id: 'tide_outcome', chapter: 0, when: { point: ['tide_outcome', 'dragon_photo', 'dragon_print', 'tide_letter', 'tide_letter_same'] }, mood: 'warm' }, // the talk after sharing the bread or not, and the photo that follows
   { id: 'tide_departure', chapter: 0, when: { point: ['tide_departure'] }, mood: 'heroic' }, // leaving Tide Town for Windmill Meadow
   // ---- Home: Windmill Meadow, the ranch, Starfall Lake ----
   { id: 'road_snorlax', chapter: 0, when: { point: ['road'] }, mood: 'playful' }, // a snoring Snorlax blocks the mountain road
