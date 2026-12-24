@@ -36,8 +36,8 @@ msgid "船灯一红一绿，倒在水里，一晃一晃的。"
 msgstr "The ferry’s lamps, one red, one green, sway in the water."
 
 #: server/world/maps/tide_town.py
-msgid "雨打在顶棚上。船也在等雨停，缆绳吱呀，吱呀。"
-msgstr "Rain drums on the roof. The boat is waiting it out too. Creak, creak go the ropes."
+msgid "雨打在顶棚上，嗒嗒嗒。船照样开，船上那片条纹雨篷也跟着嗒嗒响。"
+msgstr "Rain taps on the roof, tap tap tap. The ferry sails all the same, its striped awning tapping along."
 
 #: server/world/maps/tide_town.py
 msgid "面包房的小桌"
