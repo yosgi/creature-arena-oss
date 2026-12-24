@@ -12,7 +12,7 @@ NAMES = ('阿澄', '弥生', '老汀', '麦子', '乔叔')
 EVENING = 16  # the last two hours of the working day, before everybody goes home
 STAY = 24  # seconds at one place, so that one can see what they are doing
 # Evening places as (cell, or an offset from the post of another resident).
-LATE = {LAOTING: (QIAO, 2, 0), ACHENG: (MAIZI, 1, 1)}
+LATE = {LAOTING: (20, 35), QIAO: (18, 35), ACHENG: (MAIZI, 1, 1)}  # a cell, or cells from somebody's place
 # Gestures: at the post, at the other end of the stroll, in the evening, at home.
 ACTS = {
     ACHENG: ('notes', 'measure', 'bun', 'notes'),
@@ -112,10 +112,13 @@ def place(f, person):
     hour, n = f.life.hour(f.now), person.n
     late = LATE.get(n) if EVENING <= hour < 18 and f.sky not in ('雷雨',) else None
     if late:
-        other, dx, dy = late
-        _, x, y = PEOPLE[other][3]
-        spots = [_near(x+dx, y+dy)]*2
-    elif n in LATE.values() or n in {row[0] for row in LATE.values()} and EVENING <= hour < 18:
+        if len(late) == 2:
+            spots = [late]*2
+        else:
+            other, dx, dy = late
+            _, x, y = PEOPLE[other][3]
+            spots = [_near(x+dx, y+dy)]*2
+    elif n in {row[0] for row in LATE.values()} and EVENING <= hour < 18:
         spots = [PEOPLE[n][3][1:]]*2
     else:
         spots = [PEOPLE[n][3][1:], STROLLS[n]]

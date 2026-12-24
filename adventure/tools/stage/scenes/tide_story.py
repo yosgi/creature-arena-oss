@@ -12,8 +12,8 @@ def _team(s, **story):
 def _dragon(s, dx=-1):
     from world.places import SPOTS
     p = SPOTS['lamplight']
-    for seat, x in ((0, p['x']+dx), (1, p['x']+dx+1)):
-        s.at('tide_town', x-seat, p['y']-1, seat)
+    s.at('tide_town', p['x']+dx, p['y'], 0)
+    s.at('tide_town', p['x']+dx+(2 if dx < 0 else 1), p['y'], 1)
 
 
 def _bread(s):
@@ -49,9 +49,10 @@ def reveal(s):
     _team(s, met=True, heard=True)
     from world.places import SPOTS
     p = SPOTS['tide']
-    s.at('room.tide_gym', p['x']-1, p['y']+1)
+    s.at('room.tide_gym', p['x']-1, p['y']+3)
     for row in s.f.seen:
         row['tide'] = '胜利'
+    s.f.gym_room(0).act_out('won', '')  # she has just lost the battle
     for i in s.f.tide_seats():
         s.f.tide_open(i, 'tide_reveal')
 
@@ -134,5 +135,5 @@ SCENES = {
     'tide-reveal': reveal, 'tide-back': back, 'tide-back-empty': lambda s: back(s, False),
     'tide-feed': choose('give_bread'), 'tide-sit': choose('keep_bread'), 'tide-photo': photo,
     'tide-shoot': shoot, 'tide-letter': letter, 'tide-write': write, 'tide-same': same,
-    'tide-morning': after(9), 'tide-evening': after(16.8), 'tide-night': after(21),
+    'tide-morning': after(9), 'tide-evening': after(16.8), 'tide-night': after(21), 'tide-rain': after(11, '小雨'),
 }

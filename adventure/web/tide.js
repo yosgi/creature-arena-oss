@@ -33,7 +33,6 @@ const PICTURES = {
   milk: ['..kkk..', '..kGk..', '.kwwwk.', 'kwwwwwk', 'kwMMMwk', 'kwwwwwk', 'kwwwwwk', 'kkkkkkk'],
   coin: ['.kkk.', 'kYyyk', 'kYyyk', 'kyyyk', '.kkk.'],
   lamb: ['k.....k', 'kykkkyk', '.kyyyk.', 'kykykyk', 'kyyyyyk', '.kyryk.', '..kkk..'],
-  crate: ['kkkkkkkkkkkkkkkkkkkk', 'kwLwLwLwLwLwLwLwLwLk', 'kLwLwLwLwLwLwLwLwLwk', 'kkkkkkkkkkkkkkkkkkkk', 'kLLLlLLLLlLLLLlLLLLk', 'kLLLlLLLLlLLLLlLLLLk', 'kllllllllllllllllllk', 'kLLLlLLLLlLLLLlLLLLk', 'kkkkkkkkkkkkkkkkkkkk'],
 }
 const baked = new Map()
 function picture(name) {
@@ -190,7 +189,11 @@ function poseOf(i) {
     return null
   }
   const own = [s.cue[i ? 'B' : 'A']].flat().find(k => POSES.has(k))
-  return own ? { kind: own } : null
+  if (own) return { kind: own }
+  // While they talk they look at each other, or at Ampharos when it is about it.
+  if (!CUES[s.key] || s.scene) return null
+  const [x, y] = s.players[i], to = NEAR_DRAGON.has(s.key) ? s.dragon : s.players[1 - i]
+  return to && Math.hypot(to[0] - x, to[1] - y) < 160 ? { kind: 'look', face: toward(to[0] - x, to[1] - y) } : null
 }
 const side = i => { const s = show, a = s.players[i], b = s.players[1 - i]; return a && b && a[0] > b[0] ? 1 : -1 }
 // Draw this trainer in the pose of the moment. False when they stand as usual.
@@ -198,6 +201,7 @@ export function drawTrainer(art, c, i, look, x, y, face, t) {
   const pose = poseOf(i)
   if (!pose) return false
   const s = show, { kind } = pose, other = s.players[1 - i]
+  if (kind === 'look') return art.hero(look, x, y, pose.face, null, 1), true
   if (kind === 'jog') return art.hero(look, x, y, other && s.key !== 'tide_opening' ? face : 6, t * 11, 1), true
   if (kind === 'hop') return art.hero(look, x, y - Math.abs(Math.sin(Math.min(s.age, 1) * Math.PI * 2)) * 7, face, null, 1), true
   if (kind === 'yawn') { art.hero(look, x, y, 0, null, 1); drawEmote(c, EMOTES.sleep, x, y, t, 40); return true }
@@ -328,12 +332,11 @@ export function things(art, c, objects, people, view, t) {
   const s = show
   if (!s?.dragon) return
   const [x, y] = s.dragon
-  // The board of the two old men stands on a crate between them.
+  // The pieces move on the board of the two old men (the table belongs to the map).
   const two = PLAYERS.map(name => people?.find(p => (p[8] ?? p[1]) === name))
   if (two.every(Boolean) && PLAYERS.every(name => act(name)?.[0] === 'chess')) {
     const u = (px(two[0][3]) + px(two[1][3])) / 2, v = (px(two[0][4]) + px(two[1][4])) / 2
     objects.push([v + 1, () => {
-      put(c, 'crate', u, v + 4)
       for (let n = 0; n < 5; n++) { const a = (Math.floor(t / 4) * (n + 3)) % 8; c.fillStyle = n % 2 ? INK.r : INK.k; c.fillRect(u - 7 + a * 2, v - 5 + n % 2, 2, 2) }
     }])
   }
@@ -394,4 +397,26 @@ export function above(art, c, view, people, seats, t) {
   }
   // The same words on both sheets: a surprise over each head, never the words.
   if (s.key === 'tide_letter_same' && (s.line === 2 || s.line === 3)) for (const at of s.players) if (at) drawEmote(c, EMOTES.alert, at[0], at[1], t, 42)
+}
+
+// ---- Sounds of the scenes ----
+// [seconds after the start, cue, options], played once by the page of the first trainer in it.
+const NOISE = {
+  shoot: [[1.1, 'ui'], [2.1, 'ui'], [3.1, 'ui'], [3.7, 'shutter']],
+  feed: [[2.6, 'step', { surface: 'sand', volume: .8 }]],
+  eat: [4.2, 5.4, 7.6, 9, 11.2, 12.6].map(at => [at, 'step', { surface: 'sand', volume: .8 }]),
+  write: [1.6, 2.1, 2.8, 3.3, 5, 5.5, 6].map(at => [at, 'step', { surface: 'sand', volume: .5 }]).concat([[6.4, 'pageTurn']]),
+  coins: [[.9, 'coin'], [1.15, 'coin'], [1.4, 'coin']],
+  tin: [[1.4, 'confirm']],
+}
+const heard = {}
+export function sounds(tide, t, me, beep) {
+  for (const slot of ['scene', 'moment']) {
+    const row = tide?.[slot]
+    if (!row || row.seats[0] !== me) continue
+    const id = row.kind + row.at, age = clock(tide, t) - row.at
+    const last = heard[slot]?.id === id ? heard[slot].age : Math.min(age, .1)
+    for (const [at, cue, options] of NOISE[row.kind] || []) if (at > last && at <= age) beep(cue, 0, 0, options || {})
+    heard[slot] = { id, age }
+  }
 }
