@@ -398,7 +398,7 @@ const c = new Proxy({measureText: () => ({width: 9})}, {get: (o, k) => o[k] ?? (
 const art = {rnd: n => Math.abs(Math.sin(n)) %% 1, imgs: new Proxy({}, {get: () => ({bounds: {width: 20, height: 24}})}), bake: (w, h, f) => { f(c); return {} }}
 for (const k of ['rect', 'oval', 'line', 'glow', 'hero', 'sprite']) art[k] = (...a) => check(a)
 const ids = new Proxy({}, {get: (o, k) => k}), view = {x: 0, y: 0, w: 700, h: 700}, beeps = []
-for (const k of ['gym_tide', 'gym_wind', 'gym_maple']) { if (!g.facade(art, c, k)) throw Error(k); g.breathe(art, c, k, 100, 100, 1.5) }
+for (const k of ['gym_wind', 'gym_maple']) { if (!g.facade(art, c, k)) throw Error(k); g.breathe(art, c, k, 100, 100, 1.5) }
 if (g.facade(art, c, 'gym_fog')) throw Error('not ours')
 let t = 1, words = 0
 const R = {}

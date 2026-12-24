@@ -273,6 +273,67 @@ HOUSES.tide_light = { size: [120, 214, 58, 200], panes: [[-4, -66, 8, 11], [-4, 
   p.edge().shadow(6, 1, 46, 10)
 } }
 
+// The Tide gym: a white boathouse under a breaking wave. The wave is painted along its own curves:
+// foam on the crest, light water below it, dark streaks that run up into the curl.
+const SEA = '#3f9dbb', FOAM = '#eefaf6'
+const crest = x => x > 30 ? crest(30) + (x - 30) ** 1.5 * .32 : -78 - 7 * Math.sin((x + 78) / 15) - Math.max(0, x + 22) ** 1.45 * .11
+HOUSES.gym_tide = { size: [196, 172, 92, 160], tall: [74, 140], plate: [62, 'blue'], lamps: [[-47, -34, 34, '#ffd58a'], [47, -34, 34, '#ffd58a'], [0, -34, 30, '#9fe6ee']], panes: [], paint: p => {
+  const S = K(SEA), W = K(FOAM)
+  boards(p, -64, -62, 128, 62, '#e6e8da', { step: 6, seed: 12 }); boards(p, -64, -26, 128, 18, '#4f9fb0', { upright: true, step: 7, seed: 5 })
+  p.fill(-64, -28, 128, 2, CREAM, 5); p.fill(-64, -26, 128, 1, '#4f9fb0', 0); footing(p, -65, 65, 8, '#8f9a9c')
+  for (const x of [-66, -27, 24, 62]) beam(p, x, -62, 5, 56, '#5d7f92')
+  // Portholes half under water, with a small fish in one of them.
+  for (const x of [-45, 45]) {
+    p.ball(x, -44, 13, 13, GOLD, { flat: .5 }); p.ball(x, -44, 10.5, 10.5, '#2c6f8c', { flat: 1 })
+    for (let j = -10; j <= 10; j++) for (let i = -10; i <= 10; i++) { if (i * i + j * j > 98) continue; const top = -1 + Math.sin(i * .7 + x) * 1.2; p.set(x + i, -44 + j, j < top ? K('#a9dfe6')[i + j < -7 ? 5 : 4] : j < top + 1 ? W[5] : S[j > 5 ? 1 : 2]) }
+    range(6, k => { const a = k * Math.PI / 3 + .5; p.set(x + Math.cos(a) * 11.8, -44 + Math.sin(a) * 11.8, K(GOLD)[1]) })
+  }
+  p.ball(-43, -39, 3, 2, '#f08a4a', { lo: 3 }); p.poly([[-47, -41], [-45, -39], [-47, -37]], '#f08a4a', 3); p.fill(49, -40, 1, 4, LEAF, 3); p.fill(51, -41, 1, 6, LEAF, 2)
+  // Doors with round windows under a scallop shell.
+  p.fill(-20, -42, 41, 42, INK, 1); for (const x of [-18, 1]) { boards(p, x, -40, 18, 40, '#2f7f98', { upright: true, step: 6, seed: x + 30 }); p.ball(x + 8.5, -25, 5, 5, GOLD); p.ball(x + 8.5, -25, 3.6, 3.6, '#bfeff0', { lo: 4 }); p.fill(x + 1, -8, 16, 5, GOLD, 3); p.fill(x + 1, -8, 16, 1, GOLD, 5) }
+  p.fill(-3, -20, 2, 7, GOLD, 4); p.fill(2, -20, 2, 7, GOLD, 4)
+  for (let y = -64; y <= -38; y++) for (let x = -25; x <= 25; x++) {
+    const a = Math.atan2(-37 - y, x), d = Math.hypot(x, (y + 37) * .98), k = a / Math.PI * 9, e = Math.abs(k - Math.floor(k) - .5), edge = 24.5 - e * e * 9
+    if (d > edge || y > -39 && Math.abs(x) > 24) continue
+    p.set(x, y, K('#f2a48e')[clamp(Math.round(4.6 - e * 5.2 - (d < 8 ? .8 : 0) + (d > edge - 3 ? 1 : 0) - (Math.round(d) % 7 === 0 ? .7 : 0) - x / 40), 0, 5)])
+  }
+  p.ball(0, -39, 5, 4, '#f7d9c2')
+  // The body of the wave.
+  const cx = 53, cy = -104
+  for (let x = -75; x <= 64; x++) for (let y = Math.floor(crest(x)); y <= -58; y++) {
+    const top = y - crest(x), q = top / (-58 - crest(x)), d = Math.hypot(x - cx, y - cy), back = 47 + Math.sin(clamp((y + 104) / 46, 0, 1) * 1.7) * 17
+    if (x > back || x < -71 && y > -61 || x > 30 && d < 10) continue
+    const flow = Math.sin(top * .52 - x * .035 + Math.sin(x / 13) * 1.2 + hash3(x >> 3, 3, 8) * .6)
+    let v = 4.3 - q * 3 + (flow > .72 ? 1.3 : flow < -.8 ? -.9 : 0) + (bayer(x + 100, y + 200) - .5) * .7
+    // The curl grows out of the body: its streaks run on for a while.
+    const u = (27 - d) / 19, turn = Math.atan2(y - cy, cx - x)
+    if (y >= cy && x > 20 && u > .06 && turn < 1.15) v += clamp((1.15 - turn) * 3, 0, 1) * (4.4 - u * 3.4 + (Math.sin(u * 13 - turn * .8) > .7 ? 1 : 0) - v)
+    if (x > back - 3) v += 1.4
+    p.set(x, y, x < 31 && top < 2.4 + hash3(x >> 1, 2, 4) * 2.2 ? W[top < 1 ? 5 : 4] : S[clamp(Math.round(v), 0, 5)])
+  }
+  // Its curl: a ring that narrows to a foaming tip.
+  for (let y = -34; y <= 34; y++) for (let x = -34; x <= 34; x++) {
+    const d = Math.hypot(x, y); let a = Math.atan2(y, x) + Math.PI   // 0 at the left, clockwise over the top
+    const k = a / (Math.PI * 1.62); if (k > 1) continue
+    const out = 27 - k * k * 7 + (hash3(Math.floor(a * 9), 1, 6) - .5) * 1.6, thick = 19 - k * 12, inn = out - thick
+    if (d > out || d < inn) continue
+    const u = (out - d) / thick, streak = Math.sin(u * 13 + a * .8)
+    const v = u < .2 ? null : 4.4 - u * 3.4 + (streak > .7 ? 1 : streak < -.8 ? -.8 : 0) + (bayer(x + 100, y + 200) - .5) * .6
+    p.set(cx + x, cy + y, v === null || k > .9 ? W[k > .9 && hash3(x >> 1, y >> 1, 3) < .3 ? 3 : u < .1 ? 5 : 4] : S[clamp(Math.round(v), 0, 5)])
+  }
+  for (const [x, y, r] of [[66, -86, 4], [60, -83, 4.4], [70, -92, 3.4], [55, -87, 3], [73, -84, 2], [66, -78, 2], [58, -76, 1.6]]) p.ball(x, y, r, r, FOAM, { lo: 3 })
+  // Gutter of rope, lamps, lifebuoy, tide gauge, a starfish and rocks with weed.
+  for (let x = -73; x < 68; x++) { p.set(x, -59, K('#d9bd86')[x % 4 < 2 ? 4 : 2]); p.set(x, -58, K('#d9bd86')[x % 4 < 2 ? 3 : 1]) }
+  p.fill(-72, -57, 140, 2, '#5d7f92', 0)
+  for (const x of [-26, 26]) { p.fill(x - 1, -38, 2, 3, IRON, 1); p.fill(x - 3, -36, 6, 7, IRON, 2); p.fill(x - 2, -35, 4, 5, '#ffe08a', 4) }
+  for (let a = 0; a < 6.28; a += .09) p.ball(-45 + Math.cos(a) * 6.5, -15 + Math.sin(a) * 6.5, 1.9, 1.9, Math.floor(a / .785) % 2 ? CREAM : RED)
+  p.fill(34, -33, 7, 32, CREAM, 4); p.fill(40, -33, 1, 32, CREAM, 2); range(7, k => p.fill(34, -31 + k * 4, k % 2 ? 3 : 5, 1, RED, 3)); p.fill(34, -12, 7, 11, SEA, 3); p.fill(34, -12, 7, 1, FOAM, 5)
+  range(5, k => p.line(57, -15, 57 + Math.cos(k * 1.257 - 1.57) * 5, -15 + Math.sin(k * 1.257 - 1.57) * 5, '#f0a04b', k % 2 ? 3 : 4, 2))
+  for (const [x, w, k] of [[-62, 9, 1], [-50, 7, 2], [-33, 6, 3], [30, 6, 4], [49, 8, 5], [63, 9, 6]]) rock(p, x, 1, w, 6, '#85919a', k)
+  for (const x of [-57, -30, 54]) range(3, k => p.line(x + k * 2, 1, x + k * 2 - 1 + k % 2, -5 - k, LEAF, 2 + k % 2))
+  p.edge().shadow(2, 2, 72, 8)
+} }
+
 // ---- Homes nobody enters ----
 // v: 0 a tall blue house of a big family, 1 the house under a turned-over boat, 2 timber frame with
 // a balcony, 3 the narrow stone house of a net maker, 4 the pink house on the east shore, 5 the farm.

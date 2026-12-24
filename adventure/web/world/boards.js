@@ -17,7 +17,7 @@ const NAMED=new Set(['town_inn','town_bread','town_tea','town_candy','town_post'
 // Look of the building -> [height of the plate's middle over the doorstep, plaque].
 const DOORS={mill:[44,'red'],light:[44,'red'],cave:[42,'slate'],wreck:[42,'slate'],station:[52,'blue'],signal:[44,'slate'],school:[40,'green'],
   town_clock:[46,'red'],town_flats:[46,'red'],bay_hut:[42,'blue'],blue:[42,'blue'],red:[42,'red'],city_gym:[54,'blue'],city_hall:[54,'blue'],
-  gym_tide:[58,'blue'],gym_wind:[58,'blue'],gym_maple:[58,'red']}
+  gym_wind:[58,'blue'],gym_maple:[58,'red']}
 
 export const plateOf=kind=>HOUSES[kind]?HOUSES[kind].plate:NAMED.has(kind)?null:DOORS[kind]||(kind?.startsWith('gym_')?[56,'red']:[42,'red'])
 // The side of the map a road leaves by: 0 up, 1 right, 2 down, 3 left. A road in the middle of a map

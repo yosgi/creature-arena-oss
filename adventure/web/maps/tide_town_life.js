@@ -26,6 +26,12 @@ function lit({ art, c, t, dark }, u, v, panes, seed) {
 }
 const HOUSE_LIVE = {
   tide_lab(E, u, v) { for (let i = 0; i < 3; i++) { const a = E.t * 3.1 + i * TAU / 3, x = u - 40 + Math.cos(a) * 8, y = v - 123 + Math.sin(a) * 2.4; E.art.line(u - 40, v - 123, x, y, '#5a6270', 1); E.art.oval(x, y, 2.2, 2, Math.sin(a) > 0 ? '#f4efe0' : '#c9c2b0') } },
+  // Drops fall from the curl of the wave and foam runs along its crest; the portholes glow at night.
+  gym_tide(E, u, v) {
+    for (let i = 0; i < 5; i++) { const k = (E.t * .55 + i * .37) % 1; E.art.oval(u + 57 + i * 4 + k * 3, v - 80 + k * k * 74, 1.8 - k, 2.2 - k, '#eefaf6cc') }
+    for (let i = 0; i < 3; i++) { const k = (E.t * .16 + i / 3) % 1, x = -70 + k * 74; E.art.rect(u + x, v - 72 - 7 * Math.sin((x + 78) / 15), 9, 1, '#eefaf6aa') }
+    if (E.dark > .05) for (const x of [-45, 45]) E.art.glow(u + x, v - 44, 22, '#8fe0ee66')
+  },
   tide_photo(E, u, v) { smoke(E, u + 43, v - 110, 2, .7); const k = (E.t + 3) % 17; if (k < .22) { E.art.glow(u + 18, v - 53, 34, '#ffffffcc'); E.art.rect(u + 15, v - 56, 7, 6, '#ffffff') } },
   tide_tackle(E, u, v) { smoke(E, u - 37, v - 108, 5, .8); const s = Math.sin(E.t * 1.7) * 1.5; E.art.rect(u - 65 + s, v - 29, 1, 3, '#6d7480') },
   tide_bakery(E, u, v) { smoke(E, u + 55, v - 123, 1, 1.5); smoke(E, u + 55, v - 123, 1.5, 1.2); E.art.glow(u + 56, v - 10, 13 + Math.sin(E.t * 7) * 2, '#ff9a4a66') },
