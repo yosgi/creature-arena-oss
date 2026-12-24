@@ -343,7 +343,19 @@ const FLOWERS = ['daisies', 'wheat', 'fruit', 'lily']
 const WINGS = ['#fff3b0', '#ffffff', '#ffb86b', '#9fd4ff', '#ffc2dd']
 const FLUFF = ['wheat', 'daisies']
 const woods = look => look.music?.family === 'forest' || look.pine
-function flutter(c, look, view, e) {
+// A gull gliding in a wide circle, its shadow far below on the water.
+function gull(c, u, v, t, s, day) {
+  const a = t * (.24 + pick(s, 96) * .12) + s, x = Math.round(u + Math.cos(a) * 78), y = Math.round(v + Math.sin(a) * 34), way = Math.sin(a) > 0 ? -1 : 1
+  const flap = Math.sin(t * .5 + s) > .3 ? Math.round(Math.sin(t * 9 + s) * 3) : -1
+  c.globalAlpha = .16 * day; c.fillStyle = '#0f3040'; c.fillRect(x - 5, y + 34, 10, 2)
+  c.globalAlpha = day
+  for (let k = 0; k < 9; k++) for (const side of [-1, 1]) {
+    c.fillStyle = k > 6 ? '#4a5560' : k > 3 ? '#cfd8dc' : '#ffffff'
+    c.fillRect(x + side * k + (side < 0 ? -1 : 0), y - Math.round(Math.sin(k / 8 * 2.4) * 3) + (k > 3 ? Math.round(flap * (k - 3) / 5) : 0), 1, k > 6 ? 1 : 2)
+  }
+  c.fillStyle = '#ffffff'; c.fillRect(x - 3, y, 6, 3); c.fillRect(x + way * 4 - 1, y - 1, 3, 3); c.fillStyle = '#f0a83c'; c.fillRect(x + way * 6, y, 2, 1)
+}
+function flutter(c, map, look, view, e) {
   const { x, y, w, h } = view, { t } = e
   const day = e.clear * (1 - e.night)
   if (day > .1 && (FLOWERS.includes(look.detail) || look.tufts)) {
@@ -351,10 +363,12 @@ function flutter(c, look, view, e) {
     for (let j = Math.floor((y - 40) / 300); j <= (y + h + 40) / 300; j++) for (let i = Math.floor((x - 40) / 300); i <= (x + w + 40) / 300; i++) {
       const s = i * 17 + j * 59
       if (pick(s, 91) > .6) continue
+      const mu = i * 300 + 60 + pick(s, 93) * 180, mv = j * 300 + 60 + pick(s, 94) * 180, wet = (a, b) => map.rows[Math.floor(b / 24)]?.[Math.floor(a / 24)] === '~'
+      if (wet(mu, mv)) { if (wet(mu - 90, mv) && wet(mu + 90, mv)) gull(c, mu, mv - 20, t, s, day); continue }
       const k = t * .22 + pick(s, 92) * 20, rest = Math.sin(k * .9) > .75
       const u = Math.round(i * 300 + 60 + pick(s, 93) * 180 + Math.sin(k) * 46 + Math.sin(k * 2.7) * 14)
       const v = Math.round(j * 300 + 60 + pick(s, 94) * 180 + Math.cos(k * .8) * 30 + (rest ? 0 : Math.sin(t * 5 + s) * 3))
-      if (!inside(view, u, v, 6)) continue
+      if (!inside(view, u, v, 6) || wet(u, v)) continue
       const wing = Math.abs(Math.sin(t * (rest ? 2 : 13) + s)) > .45 ? 3 : 1
       c.globalAlpha = .16 * day; c.fillStyle = '#1d2b22'; c.fillRect(u - 2, v + 9, 5, 1)
       c.globalAlpha = day; c.fillStyle = WINGS[Math.floor(pick(s, 95) * WINGS.length)]
@@ -431,7 +445,7 @@ export function air(c, map, look, view, e, { low = false } = {}) {
       c.drawImage(s, u, v, 150 * k, 210 * k)
     }
   }
-  if (!low) flutter(c, look, view, e)
+  if (!low) flutter(c, map, look, view, e)
   // Leaves drip for a while after the rain.
   if (e.drip > .05 && !low) {
     c.fillStyle = '#dff3ff'; c.globalAlpha = .85 * e.drip
