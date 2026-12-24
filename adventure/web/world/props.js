@@ -133,7 +133,7 @@ export function prop(R,kind,n) {
         if (L.persimmon) for (const [x,y] of [[-12,-40],[9,-48],[14,-32],[-4,-56],[-16,-28],[4,-36]].map(fit))
           { oval(x,y,3.5,3,'#e8742c'); rect(x-1,y-3,2,1,'#4f6b2a'); rect(x-2,y-1,1,1,'#ffd2a0') }
       }
-    } else if (kind==='mill') tower(0,0,.94)
+    } else if (kind==='mill') tower(0,0,.94,false)
     else if (kind.startsWith('city_') || kind.startsWith('gym_')) cityFacade(art,kind)
     else if (kind==='cave') {
       for(let i=5;i>0;i--) oval(0,-i*5,23+i*7,24+i*4,'#534864')
