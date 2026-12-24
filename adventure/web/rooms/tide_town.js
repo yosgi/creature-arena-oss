@@ -56,6 +56,7 @@ export const ROOMS = {
       for (let y = -11; y <= 11; y++) for (let x = -11; x <= 11; x++) { const r = Math.hypot(x, y), a = Math.atan2(y, x) + 6.7; if (r > 4 && r < 11) p.set(109 + x, 37 + y, r < 5 || r > 10 ? [34, 26, 42] : K((a * 1.273 | 0) % 2 ? RED : CREAM)[y < -2 ? 5 : y > 4 ? 2 : 4]) }
     },
     lamps: [{ x: 168, y: 86, r: 104, color: [255, 232, 168] }, { x: 64, y: 176, r: 96 }, { x: 204, y: 112, r: 72, color: [255, 170, 96], always: .3, flicker: true }],
+    moves: { 1: [30, 28, 236, 110] },
     live(E) { steam(E, 213, 80, { rise: 16, y: 120 }); rainbow(E); boats(E, 190, 193) },
   },
   // Grey boards over the water.
@@ -83,6 +84,7 @@ export const ROOMS = {
       woodFish(p, 236, 24)
     },
     lamps: [{ x: 96, y: 126, r: 108 }, { x: 200, y: 142, r: 122 }, { x: 240, y: 72, r: 50, color: [150, 226, 236], always: .25 }],
+    moves: { 5: [220, 118, 285, 160] },
     live(E) { swim(E, 197, 283, 53, 77, 95, { of: 1 }); waves(E, 252, 157) },
   },
   // Under a turned boat: ribs, one brass porthole, everything a little low.
@@ -142,6 +144,7 @@ range(9, n => p.set(172 + n * 2, 50 - (n % 4 === 1 || n % 4 === 2 ? 1 : 0), K(CR
       roundel(p, 184, 158)
     },
     lamps: [{ x: 76, y: 150, r: 110 }, { x: 214, y: 146, r: 110 }, { x: 324, y: 130, r: 70, color: [214, 246, 190], power: .7 }],
+    moves: { 4: [120, 10, 168, 56], 5: [288, 78, 360, 124] },
     live(E) { swim(E, 28, 66, 81, 103, 119, { n: 3, of: 0 }); star(E, 124, 13, 40, 40); if (E.S.night < .5) flutter(E, 324, 82, E.since(5) < 6 ? 5 : 2) },
   },
   // Plum walls, and in the back a stage with light from the roof.
@@ -165,6 +168,7 @@ range(9, n => p.set(172 + n * 2, 50 - (n % 4 === 1 || n % 4 === 2 ? 1 : 0), K(CR
     ],
     decor(p) { for (const [x, y, n] of [[16, 60, 1], [110, 74, 3], [124, 72, 0], [280, 68, 2], [310, 64, 4]]) photo(p, x, y, n) },
     lamps: [{ x: 84, y: 164, r: 108 }, { x: 204, y: 112, r: 100, color: [255, 236, 200] }, { x: 284, y: 150, r: 66 }, { x: 60, y: 90, r: 34, color: [255, 90, 80], always: .4 }],
+    moves: { 1: [188, 80, 220, 122], 3: [144, 28, 264, 98] },
     live(E) { backdrop(E, 204, 95); flash(E, 204, 124) },
   },
 }

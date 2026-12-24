@@ -131,6 +131,16 @@ class Pictures(unittest.TestCase):
                     self.assertTrue(a*24 <= x <= (a+w)*24, name)
                     self.assertTrue((b+h)*24-14 <= y <= (b+h)*24+1, name)
 
+    def test_what_moves_belongs_to_a_piece_and_lies_in_the_room(self):
+        code = "const {ROOMS}=await import(%s); console.log(JSON.stringify(Object.entries(ROOMS).map(([id,r])=>[id,r.moves||{}])))" % json.dumps(WEB+'/rooms.js')
+        done = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, timeout=60)
+        self.assertEqual(0, done.returncode, done.stderr[-800:])
+        for room, moves in json.loads(done.stdout):
+            plan = ROOMS[room]['plan']
+            for of, (x0, y0, x1, y1) in moves.items():
+                self.assertLess(int(of), len(ROOMS[room]['furniture']), room)
+                self.assertTrue(0 <= x0 < x1 <= len(plan[0])*24 and 0 <= y0 < y1 <= len(plan)*24, (room, of))
+
     def test_light(self):
         for rid in ROOMS:
             with self.subTest(rid):

@@ -11,6 +11,8 @@
 //            flat: a rug. An `o` with functions needs a `key`.
 //   decor    (p) => paint on the wall or the floor
 //   lamps    [{ x, y, r, color, power, always, flicker }] light after dark; always: also by day
+//   moves    { of: [x0, y0, x1, y1] } where something stirs away from a piece when it is touched, so
+//            that the text about it lies elsewhere
 //   live     (E) => what moves, see alive.js
 // Everything that stands still is painted once when the room is entered.
 import { shellSteps, drain, paintFrame } from './shell.js'
@@ -201,6 +203,16 @@ function solid(from) {
   const { w, h, ax, ay } = from, { data } = from.canvas.getContext('2d').getImageData(0, 0, w, h)
   for (let n = 3; n < data.length; n += 4) if (data[n] < 200) data[n] = 0
   return canvasOf({ w, h, ax, ay, data })
+}
+// What a text about a piece of furniture must not cover, as [x0, y0, x1, y1]: the piece and, by the
+// `moves` of its room, what stirs elsewhere when it is touched. TALK: seconds the text stays.
+export const TALK = 3
+export function about(id, of) {
+  const R = ready.get(id)
+  if (!R) return []
+  const known = R.about ||= new Map()
+  if (!known.has(of)) { const own = shapeOf(id, of), more = ROOMS[id].moves?.[of]; known.set(of, [...own ? [own[0]] : [], ...more ? [more] : []]) }
+  return known.get(of)
 }
 // The picture of a piece of furniture for its outline: [box, paint], or null when it has none.
 export function shapeOf(id, of) {

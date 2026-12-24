@@ -51,6 +51,19 @@ class Labels(unittest.TestCase):
           out(all)""")
         self.assertEqual([[2, False, False]]*12, got)
 
+    def test_the_text_box_keeps_clear_of_what_it_talks_about(self):
+        """The flap at the wall moves while the text about the dog's bed is read (rooms.js, moves). Hints
+        may still lie there."""
+        got = node("""
+          const view={x:0,y:0,w:400,h:260}, flap=[104,46,142,86]
+          L.begin(0,0,view,1,[...L.person(180,170)])
+          L.talkedAbout(flap)
+          const top=T.bestTop([90,0,200,30],260,L.takenIn(0)), before=T.bestTop([90,0,200,30],260,L.taken())
+          const all=L.takenByPage().length-L.taken().length
+          L.begin(0,0,view,2,[])
+          out([hit([90,top,290,top+30],flap),hit([90,before,290,before+30],flap),all,L.takenIn(0).length])""")
+        self.assertEqual([False, True, 1, 0], got)
+
     def test_the_same_thing_for_both_is_said_once_with_both_keys(self):
         got = node(self.PAIR+"""
           const near=scene(['F 起身\\n跷跷板','K 起身\\n跷跷板'],[180,244],null,9), far=scene(['F 起身\\n跷跷板','K 起身\\n跷跷板'],[60,320],null,9)

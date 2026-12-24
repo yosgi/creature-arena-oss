@@ -174,7 +174,7 @@ export function hostView(v,pos,z,taken) {
 }
 // What must stay visible in this page's picture: rectangles in the world and the view they lie on.
 let hostTaken=null
-export const takenNow=()=>({rects:hostTaken||labels.taken(),seen:view})
+export const takenNow=()=>({rects:hostTaken||labels.takenByPage(),seen:view})
 // Region data arrived: switch to its Region, reusing the cached one with its chunks and sprites if
 // the data is the same. Without seat, a single-seat page: the exports of the current seat follow.
 // With seat, only record it as the region this seat has entered. What only the picture needs is
@@ -724,6 +724,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       labels.person(a,b,up,named?size:0).forEach(labels.keepFree)
       if(act && (i===me || !half && labels.sees(a,b)))hints[i]={text:act,x:a,y:b,up,tag:!!tag,color:tag==='2P'?'#9beaff':'#ffe58a'}
       const pick=(co && co!==couch ? co.focus?.[i] : i===me ? hooks.focus() : couch?.focus?.[i])?.pick, at=pick?.id?.play && pick.at
+      if(R.room && Number.isInteger(pick?.id?.prop))rooms.about(R.room,pick.id.prop).forEach(labels.talkedAbout)
       if(at)labels.keepFree(detail.thingAt(look(region),at[0]*24+12,at[1]*24+21)?.free)
       if(!chair && !aboard && !p.ride)behind.push([a,b,me+':'+i])
     }
@@ -782,6 +783,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   const big=document.documentElement.classList.contains('big-text')
   for(const q of s.scene.people||[])labels.keepFree(labels.resident(q[3]*24+12,q[4]*24+12))
   const said=labels.placeHints(c,hints,big?12:9)
+  // What has just been touched, also by the friend and after stepping aside.
+  if(R.room) for(const [n,,age] of s.scene.touched||[]) if(age<rooms.TALK) rooms.about(R.room,n).forEach(labels.talkedAbout)
   if(R.room) art.lampsOnPeople(rooms.lampsNow(R.room))
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
   art.lampsOnPeople(null)

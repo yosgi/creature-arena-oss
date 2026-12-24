@@ -28,6 +28,7 @@ export const ROOMS = {
       p.line(76, 85, 82, 40, TAN, 4, 2); p.ball(79, 38, 4, 3, TAN); p.ball(79, 39, 2, 1, '#c8ac7a')
     },
     lamps: [{ x: 88, y: 132, r: 128 }, { x: 211, y: 100, r: 104, color: [255, 172, 92], always: .5, flicker: true }],
+    moves: { 4: [98, 24, 184, 86] },
     live(E) { fire(E, 211, 91, 22, 18, 94.2); bells(E, 128, 26); notes(E, 168, 80, E.since(4)) },
   },
   // Whitewash, soft corners, green everywhere and a pot that thinks about its colour.
@@ -49,6 +50,7 @@ export const ROOMS = {
       { kind: 'hanging', x: 184, y: 196, up: 116, o: { hex: '#8a6a44' } },
     ],
     lamps: [{ x: 174, y: 150, r: 128 }, { x: 230, y: 138, r: 78 }, { x: 72, y: 98, r: 74, color: [255, 184, 100], always: .4, flicker: true }],
+    moves: { 0: [114, 38, 182, 78] },
     live(E) { brew(E, 72, 95); ladybird(E, 144, 72) },
   },
   // A tall dark barn. The loft keeps the wool; everything pale shines in it.
@@ -68,6 +70,7 @@ export const ROOMS = {
       { kind: basketOfWool, x: 24, y: 214, o: { size: [40, 40, 20, 32] } },
     ],
     lamps: [{ x: 108, y: 146, r: 124 }, { x: 212, y: 152, r: 124 }],
+    moves: { 3: [96, 48, 170, 146] },
     live(E) { snow(E, 134, 50); sparks(E, 252, 215); cat(E, 86, 52, { y: 97.5, of: 3, hex: '#8a8f9c' }) },
   },
   // Stone up to the gable, a round window, medals in a row and a chair by the fire.
@@ -90,6 +93,7 @@ export const ROOMS = {
       range(5, n => { const x = 110 + n * 11, hue = [RED, BLUE, RED, '#7a5a92', BLUE][n]; p.poly([[x - 3, 40], [x + 3, 40], [x + 2, 47], [x - 2, 47]], hue, 4); p.ball(x, 49, 3.6, 3.6, n === 2 ? '#c8ced2' : GOLD); p.set(x, 49, K(n === 2 ? '#c8ced2' : GOLD)[1]) })
     },
     lamps: [{ x: 140, y: 144, r: 122 }, { x: 204, y: 104, r: 112, color: [255, 172, 92], always: .5, flicker: true }],
+    moves: { 0: [104, 46, 142, 86] },
     live(E) { fire(E, 204, 92, 28, 20, 95.2); bellAndFlap(E) },
   },
   // Cool stone on the working side, boards and a table on the family's side.
