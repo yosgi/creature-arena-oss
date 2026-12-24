@@ -175,7 +175,7 @@ talk. Two stories may not claim the same key in `places` or `talks`: the server 
 | `crossed(f, i, origin, z)` | The trainer entered another zone. |
 | `act(f, i, action, value)` | `True` when the story used up an input. |
 | `holds`, `seated`, `busy` (`f, i`) | The trainer can do nothing; can act but not walk; must not be interrupted. |
-| `playing` (`f`) | A scene is still being watched, the gaps between its parts included. The news of an open road waits for it. |
+| `playing` (`f`) | The regions, in a tuple, where a scene is still being watched, the gaps between its parts included; else something false. The news of an open road waits for it, and nothing wild attacks there. |
 | `posts(f, resident)` | `True` when the story places this resident itself. |
 | `calls_rain(f)` | The story wants rain where its trainers are. |
 

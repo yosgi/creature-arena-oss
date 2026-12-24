@@ -252,7 +252,7 @@ class Scene(EggCase):
         self.f.order_told = 0
         self.press()
         self.assertTrue(any(playing(self.f) for playing in hooks('playing')))  # so the news waits
-        self.f.school_scene = dict(kind='x')
+        self.f.school_scene = dict(kind='x', z=0)
         self.assertTrue(self.f.egg_stage())
 
     def test_a_present_from_the_story_does_not_cut_the_scene(self):

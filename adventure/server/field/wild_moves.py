@@ -21,10 +21,11 @@ class WildMoves:
 
     def left_alone(self, i):
         """Whether nothing wild may chase or attack this trainer now: busy with something, sitting,
-        doing something with their hands, on a quiet cell, or while a story shows something."""
+        doing something with their hands, on a quiet cell, or while a story shows something in
+        their region."""
         p = self.players[i]
         return bool(self.busy(i) or self.rest[i] or peaceful(p['region'], p['pos'])
-                    or any(playing(self) for playing in hooks('playing'))
+                    or any(p['region'] in (playing(self) or ()) for playing in hooks('playing'))
                     or any(self.now-at < HANDS and self.play_near(i, key) for key, at in self.play_at.items()))
 
     def tick_wild(self, step):
@@ -122,9 +123,16 @@ class WildMoves:
         z = m['region']
         if m.get('temper_state', {}).get('mode') == 'charge':
             return not peaceful(z, dest) or peaceful(z, m['pos'])
-        return roomy(z, m['pos'], dest, m['home'],
+        shelter = self.sheltering(m)
+        return roomy(z, m['pos'], dest, dest if shelter else m['home'],
                      [o['pos'] for o in self.local[z].values() if o is not m],
-                     [r.pos for r in self.life.residents if r.z == z])
+                     [r.pos for r in self.life.residents if r.z == z], quiet=not shelter)
+
+    def sheltering(self, m):
+        """Whether this one is a Pichu on its way to the shelter of its zone in the rain, which may lie
+        among the houses."""
+        return (m['key'] == 'pichu' and self.sky in RAIN and m['region'] < OUTDOORS
+                and bool(ZONES[m['region']].get('rain_pichu')))
 
     def wander(self, m, near, dt):
         if m['down'] > self.now or m.get('hooked'):
@@ -143,8 +151,7 @@ class WildMoves:
             seat = next((n for n, p in enumerate(self.players) if p is near), None)
             if m['key'] == 'weedle' and self.ambush.get(m['region'], 0) > self.now and d < 240:
                 self.run(m, -dx, -dy, min(72, d))
-            elif (m['key'] == 'pichu' and self.sky in RAIN and m['region'] < OUTDOORS
-                  and ZONES[m['region']].get('rain_pichu')):
+            elif self.sheltering(m):
                 u, v = center(*ZONES[m['region']]['rain_pichu'])
                 self.run(m, u-x, v-y, min(65, math.hypot(u-x, v-y)))
             elif seat is not None:

@@ -76,8 +76,9 @@ class Episode:
     holds: Hook = None  # (field, i) -> True while the trainer can neither act nor walk
     seated: Hook = None  # (field, i) -> True while the trainer can act but not walk
     busy: Hook = None  # (field, i) -> True while nothing else may start with this trainer
-    # (field) -> True from the first to the last moment of a scene that people are watching, the gaps
-    # between its parts included. What can wait, such as news of an open road, waits for it.
+    # (field) -> the regions, in a tuple, where people are watching a scene, from its first to its last
+    # moment and the gaps between its parts included; else something false. What can wait, such as
+    # news of an open road, waits for it, and nothing wild attacks there.
     playing: Hook = None
     posts: Hook = None  # (field, resident) -> True when the story places this resident
 

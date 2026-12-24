@@ -15,7 +15,7 @@ MURMUR = (5, 45)  # seconds it stays, and before it comes back
 
 
 def egg_playing(f):
-    return bool(f.egg_scene)
+    return f.egg_scene and (f.egg_scene['egg'].z,)
 
 
 class EggHints:
