@@ -101,16 +101,19 @@ export const WINDMILL={
         r(142,y-51,80,9,DARK); r(143,y-50,78,6.4,OAK); r(143,y-50,78,1.6,PALE); l(155,y-38,161,y-44,DARK,4); l(207,y-38,201,y-44,DARK,4)
       }],
     ],
-    live({art,g,k,t,put,people}) {
+    live({art,g,k,t,s,put,people}) {
       const {r,o,l,poly}=k, a=milling(t), fast=clamp(milling.speed||0,0,3)
       // Sails pass the window and their shadow runs over the floor.
       const [wx,wy,ww,wh]=window_, blade=n=>mod(a+n*PI/2,TAU), shade_=[0,1,2,3].some(n=>Math.abs(blade(n)-PI/2)<.2)
+      // As dark outside as on the map: a night sky with stars, and moonlight on the floor.
+      const dark=clamp((Math.abs((s?.scene?.minutes??720)/60-12)-5)/2,0,1), beam=dark>.5?'#9fb4ff':'#ffe9a8'
       put(-50,()=>{
         g.save(); g.beginPath(); g.rect(wx,wy,ww,wh); g.clip()
         o(wx+mod(t*1.6,40)-6,wy+8,8,3,'#ffffffcc'); o(wx+mod(t*1.6+18,44)-8,wy+15,6,2,'#ffffffaa'); o(wx+4,wy+wh+3,17,9,'#e0b84f'); o(wx+22,wy+wh+2,13,7,'#8fbf5a')
         for(let n=0;n<4;n++) { const q=blade(n), c=Math.cos(q), s=Math.sin(q), at=(d,e)=>[wx+12+c*d-s*e,wy-34+s*d+c*e]; poly([at(10,0),at(78,0),at(78,15),at(10,15)],'#f7ead0'); poly([at(4,-2),at(80,-2),at(80,1.4),at(4,1.4)],'#7a4a34'); for(let d=16;d<78;d+=9) poly([at(d,0),at(d+1.4,0),at(d+1.4,15),at(d,15)],'#a5673c') }
+        if(dark) { g.globalAlpha=dark*.72; r(wx,wy,ww,wh,'#141c48'); g.globalAlpha=dark; for(const [u,v] of [[4,5],[10,12],[19,7],[15,18]]) r(wx+u,wy+v,1,1,'#fff6d8'); g.globalAlpha=1 }
         g.restore(); r(wx+ww/2-1,wy,2,wh,OAK); r(wx,wy+wh*.45,ww,2,OAK)
-        poly([[wx,74],[wx+ww,74],[wx+ww+34,132],[wx+16,132]],shade_?'#ffe9a80c':'#ffe9a830')
+        poly([[wx,74],[wx+ww,74],[wx+ww+34,132],[wx+16,132]],beam+(shade_?'0c':dark>.5?'1c':'30'))
       })
       // The shaft from the cap with the great wheel, seen a little from below; over it a small one.
       const rim=(x,y,rx,ry,teeth,turn,h,c)=>{
