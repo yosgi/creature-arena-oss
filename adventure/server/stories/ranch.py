@@ -10,7 +10,7 @@ from world.regions import MAPS, ROOMS, OUTDOORS, Z, TILE, center, cell, route
 RANCH = Z('ranch')
 HUT = Z('room.herder_hut')
 # Zones on the map once the fraud is exposed.
-OPENED = {Z('windmill_meadow'), RANCH, Z('starfall_lake')}
+OPENED = {Z('windmill_meadow'), RANCH}
 FRAUD = 'ranch_fraud'
 SHEEP = 'ranch_sheep'
 EVIDENCE = 'ranch_evidence'
@@ -272,7 +272,8 @@ class RanchStory:
                 ('阿牧', '这只香囊也拿着。小卷睡觉时我就挂在它旁边，好斗的伙伴闻到了，就不会扑过来。'),
                 ('旁白', '阿牧送来蜂蜜面包和驱兽香囊。'),
                 ('A', '下次再碰到他们，我得先问一句，药叫什么。'),
-                ('B', '我会先问羊叫什么。对了，去星落湖的话，往东走芦苇径。'),
+                ('B', '我会先问羊叫什么。对了，去星落湖的话，往东走芦苇径。') if self.order_badge('wind') else
+                ('B', '我会先问羊叫什么。对了，屋顶转着风车的那座大谷仓，就是牧风道馆。'),
             )
         elif key == CALL:
             title, rows = '牧场里的喊声', CALLING

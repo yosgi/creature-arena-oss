@@ -175,6 +175,7 @@ talk. Two stories may not claim the same key in `places` or `talks`: the server 
 | `crossed(f, i, origin, z)` | The trainer entered another zone. |
 | `act(f, i, action, value)` | `True` when the story used up an input. |
 | `holds`, `seated`, `busy` (`f, i`) | The trainer can do nothing; can act but not walk; must not be interrupted. |
+| `playing` (`f`) | A scene is still being watched, the gaps between its parts included. The news of an open road waits for it. |
 | `posts(f, resident)` | `True` when the story places this resident itself. |
 | `calls_rain(f)` | The story wants rain where its trainers are. |
 
@@ -237,6 +238,7 @@ call them directly:
 | Roads at the lake (`lake_roads_open`) and past Snorlax (`road_ready`, `road_blocked`) | `field/roads.py`, `field/signs.py`, `field/trip.py` | The road rules depend on both at once. |
 | Riding order (`tick_steeds`, `tick_reins`) | `activities/mounts.py` | They have to run inside the step of the mounts. |
 | Opening of a new journey (`start_tide_story`) | `rooms/session.py` | Runs when the partner is chosen, not when the field is created. |
+| Order of the main story after the lake (`STAGES` in `stories/story_order.py`) | `field/roads.py` through `opens` | One table says what must be over before the next zones open. A new main story adds its zones there. |
 | Fixed goals of the main road (`GOALS`) | `field/signs.py` | One list keeps the order of the story readable. |
 
 The browser side of a story (drawings, sounds, small scenes) lives in `web/` and is not part of this

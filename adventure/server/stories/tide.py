@@ -194,7 +194,8 @@ class TideStory(DragonPhoto):
             text = ('「路通了！太好了太好了，我这就走。牧场那边的烤炉都等凉了！」'
                     if 'road' in self.flags else
                     '「你们也过不去？那只卡比兽，平时睡草原上，这两天非要睡路中间！我推了，推不动。牧场还等着我的面粉呢，再晚就吃不上面包了。帮帮忙帮帮忙！」')
-            text += '\n小穗：「对了对了，磨坊正南有棵树，老往外冒冷风！穿过去就是雾松林。」'
+            if Z('mist_pines') in self.story_regions():
+                text += '\n小穗：「对了对了，磨坊正南有棵树，老往外冒冷风！穿过去就是雾松林。」'
             buttons = [['continue', '继续']]
         elif key == 'meadow_result':
             title = '通往牧场的路'

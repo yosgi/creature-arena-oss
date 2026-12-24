@@ -566,6 +566,8 @@ class TideStoryTest(unittest.TestCase):
         f.cross(0, gate(meadow, ranch))
         self.assertFalse(f.gate_open(ranch, lake))
         f.flags[FRAUD] = 'rescued'
+        self.assertFalse(f.gate_open(ranch, lake), 'the ranch gym comes first')
+        f.seen[1]['wind'] = '胜利'
         self.assertTrue(f.gate_open(ranch, lake))
         f.panel[:] = [None, None]
         f.cross(0, gate(ranch, lake))

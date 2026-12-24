@@ -894,6 +894,7 @@ EPISODE = Episode(
     tick=lambda f, dt: f.tick_school(),
     after_battle=lambda f, trial, outcome: f.school_after_trial(trial, outcome),
     results={'schoolStory': lambda f, i, value: f.school_result_closed(i)},
+    playing=lambda f: bool(f.school_scene),
     walls=lambda f, z: f.school_walls(z),
     bars=bars,
     view=lambda f, i, z: f.school_view(i),

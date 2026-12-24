@@ -264,6 +264,11 @@ msgstr "Next time we run into those two, the first thing I'll ask is what the me
 msgid "我会先问羊叫什么。对了，去星落湖的话，往东走芦苇径。"
 msgstr "I'll ask what the sheep's called. Oh, and for Starfall Lake, we take the Reed Trail east."
 
+#. said by B
+#: server/stories/ranch.py
+msgid "我会先问羊叫什么。对了，屋顶转着风车的那座大谷仓，就是牧风道馆。"
+msgstr "I'll ask what the sheep is called first. By the way, that big barn with the windmill on its roof is the Pasture Wind Gym."
+
 #: server/stories/ranch.py
 msgid "牧场里的喊声"
 msgstr "Someone's shouting at the Ranch"

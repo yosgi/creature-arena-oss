@@ -495,8 +495,8 @@ msgid "山脊石桥搭好了，往赤岩谷的路也通了。"
 msgstr "The Ridge Stone Bridge is finished, and the way to Red Rock Valley is open."
 
 #: server/stories/north_games.py
-msgid "桥通了，去赤岩谷的山脊石桥也能走了。暖婆婆的茶棚里煮好了热汤，去坐坐吧。"
-msgstr "The bridge is open, and you can cross the Ridge Stone Bridge to Red Rock Valley. There's hot soup waiting in Granny Hearth's tea shed. Go and sit down for a bit."
+msgid "木伯自己走过来了。暖婆婆的茶棚里煮好了热汤，去坐坐吧。"
+msgstr "Old Woody walked across all by himself. There's hot soup waiting in Granny Hearth's tea shed. Go and sit down for a bit."
 
 #: server/stories/north_talks.py
 msgid "暖婆婆的茶棚"

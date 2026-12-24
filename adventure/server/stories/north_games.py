@@ -484,4 +484,4 @@ class NorthGames:
         self.north_go('soup')
         self.north_record(LOGS['walk'])
         for i in self.north_seats():
-            self.big(i, '桥通了，去赤岩谷的山脊石桥也能走了。暖婆婆的茶棚里煮好了热汤，去坐坐吧。')
+            self.big(i, '木伯自己走过来了。暖婆婆的茶棚里煮好了热汤，去坐坐吧。')

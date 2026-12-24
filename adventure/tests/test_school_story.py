@@ -13,6 +13,7 @@ from stories.school import (
     FRAME_X, GHOST, HAUNT, HOME_TALK, KEEPER, LIGHT, PHOTO, PLAYED, SCHOOL, SHUT, SPOT_KEYS,
     START, STAY, STOLEN_TALK, SWING, TOGETHER, TREE,
 )
+from test_story_order import hear
 from world.places import SPOTS, TRACKS
 from world.regions import GATES, Z, center, route
 
@@ -556,6 +557,30 @@ class Data(Helpers):
             json.dumps(self.f.view(i))
         self.put(0, (30, 24), ELSEWHERE)
         self.assertEqual(set(self.view(0)), {'stolen', 'page'})
+
+
+class NewsOfTheRoad(Helpers):
+    def test_the_open_road_waits_until_gengar_has_said_goodbye(self):
+        for solo in (True, False):
+            with self.subTest(solo=solo):
+                self.g = self.game(solo)
+                self.f = f = self.g.field
+                for p in f.players:
+                    p['region'] = FOREST
+                f.tide_story['active'] = True
+                self.finds()
+                self.duel()
+                self.count()
+                told = hear(f)
+                for i in self.seats():
+                    self.pick(i, TOGETHER)
+                while f.school_scene:
+                    f.tick(.05)
+                    self.assertFalse(f.school_scene and told)
+                for _ in range(300):
+                    f.tick(.05)
+                    self.shut()
+                self.assertEqual(1, len(told))
 
 
 if __name__ == '__main__':

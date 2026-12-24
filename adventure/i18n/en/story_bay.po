@@ -60,6 +60,10 @@ msgid "暴鲤龙安静下来了，小鲤鱼王都回到了它身边。"
 msgstr "Gyarados has calmed down, and all the little Magikarp are back at its side."
 
 #: server/stories/bay.py
+msgid "沉船底舱，看看黑衣人留下了什么"
+msgstr "Look in the hold of the wreck for what the strangers in black left behind"
+
+#: server/stories/bay.py
 msgid "着火的渔村"
 msgstr "The village on fire"
 

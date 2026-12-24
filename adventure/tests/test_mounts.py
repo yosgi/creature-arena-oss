@@ -393,7 +393,7 @@ class Crossing(unittest.TestCase):
         afloat(f, TOWN, 58, 43)
         run(f, 6, axis=(1, 0))
         self.assertEqual(TOWN, f.players[0]['region'])
-        self.assertIn('岸上', f.notices[0][1])
+        self.assertIn('还去不了', f.notices[0][1])
         f = field()
         f.flags.pop(GYARADOS)
         afloat(f, SAND, 58, 43)

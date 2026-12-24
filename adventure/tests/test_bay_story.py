@@ -14,6 +14,7 @@ from stories.bay_data import (
     HOMECOMING, HOUSES, INTRO, JOINED, LANES, MAST, PARTING, RAINED, SITES, TUGS, WEST, WON,
 )
 from stories.bay_scenes import off_lane
+from test_story_order import PARTS, hear
 from world.places import SPOTS
 from world.regions import GATES, MAPS, PASSABLE, TILE, TOWN, VILLAGE_PIER, center, clear, route
 
@@ -781,6 +782,39 @@ class ServedFilesTest(unittest.TestCase):
             self.assertTrue(Path(resources.FILES[path]).is_file(), path)
         for form in ('gyarados', 'magikarp'):
             self.assertLessEqual({'Attack', 'Hurt', 'Sleep'}, set(resources.STORY_ANIMS[form]), form)
+
+
+class NewsOfTheRoad(BayStoryTest):
+    def test_the_open_road_waits_for_the_farewell(self):
+        """The old photo is already found when Gyarados is beaten."""
+        for solo in (False, True):
+            with self.subTest(solo=solo):
+                self.start(solo)
+                f = self.f
+                for row in f.seen:
+                    row.update(tide='胜利', wind='胜利')
+                f.flags['road'] = '1'
+                for part in PARTS[:3]:
+                    f.flags.update(part)
+                self.enter(*(0,) if solo else (0, 1))
+                for key in SITES:
+                    self.rescue(0, key)
+                f.flags[bay_data.PHOTO] = '1'
+                self.put(0, 50, 33)
+                self.put(1, 50, 34)
+                f.tide_story['active'] = True
+                self.run_for(1)
+                told = hear(f)
+                self.beat(0, GYARADOS)
+                for i in f.bay_seats():
+                    if f.results[i]:
+                        f.close_result(i)
+                self.finish()
+                self.assertEqual([], told)
+                for i in f.bay_seats():
+                    f.act(i, 'dismiss', None)
+                self.run_for(12)
+                self.assertEqual(1, len(told))
 
 
 if __name__ == '__main__':
