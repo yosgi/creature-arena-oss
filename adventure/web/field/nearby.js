@@ -134,8 +134,9 @@ export function pickWild(near, prev, dist) {
 // behind the counter. The counter in front of them is no thing of its own: its button is the shop.
 export function shopkeeper(scene, room) {
   if(!room?.keeper) return null
+  if(scene.keeper) return ['counter',scene.keeper[0],{live:true,verb:tr('买东西')}]
   const [a,b]=room.keeper, owner=scene.people.find(q=>Math.abs(q[3]-a)<.3 && Math.abs(q[4]-b)<.3)
-  return owner ? [{talk:owner[0]},owner[1],{live:true}] : scene.keeper ? ['counter',scene.keeper[0],{live:true,verb:tr('买东西')}] : null
+  return owner ? [{talk:owner[0]},owner[1],{live:true}] : null
 }
 // Whether the friend stands on the way from (x, y) to a thing at (u, v).
 export function between([a,b], x, y, u, v) {

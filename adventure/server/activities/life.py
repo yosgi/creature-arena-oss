@@ -10,7 +10,7 @@ from i18n import say
 from stories import registry
 from world import swimmers
 from world.regions import (GATES, OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, REGION_IDS, cell,
-                           center, clear, counter_cell, keeper_cell, neighbours)
+                           center, clear, counter_cell, keeper_cell, neighbours, route)
 from world.rooms import ROOMS as OWN_ROOMS
 
 # What the first of them says by day while the way to the lake is still closed.
@@ -65,8 +65,8 @@ GOODS = {
 # Two self-service counters in the harbour. Extra goods and daily offers of each shop are in
 # shop.EXTRA and shop.SPECIALS.
 GOODS.update(shop.COUNTER_POS)
-# Shop assistants serve while the owner walks outside by day and leave when the owner is back in
-# the evening. The Maple bakery has no resident, so its assistant is always there.
+# Shop assistants serve while the owner walks outside by day and leave when the owner is behind the
+# counter in the evening. The Maple bakery has no resident, so its assistant is always there.
 # (name, look, outfit, greeting, line when buying)
 KEEPERS = {ROOM_POS[k]: v for k, v in {
     'room.lab': ('豆丁', 2, 'labcoat', '欢迎！阿澄在外面呢，球找我拿。', '每一颗我都擦过，丢出去可漂亮了。'),
@@ -95,6 +95,63 @@ def stroll_route(pos, x, y, z):
     return stroll_route(pos, x, y, z)
 
 
+class Assistant:
+    """Who minds a shop while its owner is out. At a change of shift both are in the room for a
+    moment: the assistant stands aside (rooms: aside), the owner waits (rooms: wait), and one follows
+    the other behind the counter. They come and go by the door."""
+    SPEED = 30
+
+    def __init__(self, n, night):
+        z = n+OUTDOORS
+        self.z, (aside, wait) = z, (center(*OWN_ROOMS[REGION_IDS[z]][k]) for k in ('aside', 'wait'))
+        self.desk, self.aside, self.wait = center(*keeper_cell(z)), aside, wait
+        self.door = center(*(GATES[z][0][k] for k in 'xy'))
+        self.pos = None if night else self.desk  # None: not in the room
+        self.goal, self.waypoints, self.direction, self.moving = None, [], 0, False
+        self.yields = night  # the way behind the counter belongs to the owner
+
+    def clear_of_desk(self):
+        return self.pos in (None, self.aside)
+
+    def step(self, dt, owner, night):
+        self.moving = False
+        away = dist(owner.pos, self.desk) if owner.z == self.z else None
+        # From the moment the owner waits until they stand there, and in the morning until they are
+        # past the place to wait. Their way to the door may come close to the counter again.
+        if away is None or not night and away > dist(self.wait, self.desk)+1:
+            self.yields = False
+        elif away < 1 or night and owner.pos == self.wait:
+            self.yields = True
+        goal = None if night and away is not None and away < 1 else self.aside if self.yields else self.desk
+        if self.pos is None:
+            if goal is None:
+                return
+            self.pos, self.goal = self.door, None
+        to = goal or self.door
+        if self.goal != to:
+            self.goal = to
+            self.waypoints = [] if self.pos == to else route(self.pos, to, self.z, travel=True)
+        if self.waypoints:
+            go(self, dt*self.SPEED)
+        if goal is None and self.pos == self.door:
+            self.pos = None
+
+
+def go(person, far):
+    """One step along the waypoints. Whether the next one was reached."""
+    x, y = person.pos
+    u, v = person.waypoints[-1]
+    d = dist(person.pos, (u, v))
+    if d:
+        person.moving = True
+        person.direction = round(atan2(x-u, v-y)*4/pi)%8
+    if d <= far:
+        person.pos = person.waypoints.pop()
+        return True
+    person.pos = [x+(u-x)*far/d, y+(v-y)*far/d]
+    return False
+
+
 class Resident:
     def __init__(self, n, now, night):
         self.n = n
@@ -106,6 +163,8 @@ class Resident:
         self.direction = 0
         self.moving = False
         self.to_work = False
+        self.assistant = (Assistant(n, night) if n in KEEPERS and self.inside[0] == n+OUTDOORS
+                          and 'aside' in OWN_ROOMS.get(REGION_IDS[n+OUTDOORS], {}) else None)
 
     def walk(self, x, y, stop=True):
         # A stop (post or stroll) too close to a battle place or a door moves to the nearest free
@@ -119,6 +178,13 @@ class Resident:
         if held:
             return
         indoors = self.z >= OUTDOORS
+        # The counter is handed over: nobody leaves it before the other is there, and nobody steps
+        # behind it before the other is out of the way.
+        shift = self.assistant if indoors else None
+        if shift and not night and self.pos == shift.desk and shift.pos != shift.aside:
+            return
+        if shift and night and self.pos == shift.wait and not self.waypoints and shift.clear_of_desk():
+            self.walk(*self.inside[1:])
         if indoors != night:
             # Finish the walk to the nearest door before changing maps.
             x, y = ROOMS[self.n][1:3]
@@ -127,7 +193,10 @@ class Resident:
             if self.pos == center(*door):
                 self.z = self.inside[0] if night else self.outside[0]
                 self.pos = center(out['x'], out['y']-1) if night else center(x, y+1)
-                self.walk(*(self.inside if night else self.outside)[1:])
+                if night and self.assistant:
+                    self.walk(*cell(self.assistant.wait), stop=False)
+                else:
+                    self.walk(*(self.inside if night else self.outside)[1:])
                 self.to_work = False
             elif not self.waypoints or self.waypoints[0] != center(*door):
                 self.walk(*door, stop=False)
@@ -136,17 +205,8 @@ class Resident:
             self.to_work = not self.to_work
         if not self.waypoints:
             return
-        x, y = self.pos
-        u, v = self.waypoints[-1]
-        d = dist(self.pos, (u, v))
-        if d:
-            self.moving = True
-            self.direction = round(atan2(x-u, v-y)*4/pi)%8
-        if d <= dt*26:
-            self.pos = self.waypoints.pop()
+        if go(self, dt*26):
             self.next = now+5+self.n%4
-        else:
-            self.pos = [x+(u-x)*dt*26/d, y+(v-y)*dt*26/d]
 
 
 class Life:
@@ -194,7 +254,7 @@ class Life:
         """Whether this resident stands behind the counter of their own shop."""
         return (n in GOODS and n < len(PEOPLE) and self.residents[n].z == n+OUTDOORS
                 and 'keeper' in OWN_ROOMS.get(REGION_IDS[n+OUTDOORS], {})
-                and self.post(n)[1:] == keeper_cell(n+OUTDOORS))
+                and dist(self.residents[n].pos, center(*keeper_cell(n+OUTDOORS))) < 7)
 
     def post(self, n):
         person = self.residents[n]
@@ -226,13 +286,30 @@ class Life:
             f.notice(j, '天亮了。' if hour == 8 else '镇上的灯亮了。')
 
     def keeper(self, n):
-        """The assistant now serving in this shop, or None while the owner is in."""
-        if n in KEEPERS and not any(r.z == n+OUTDOORS for r in self.residents):
+        """The assistant now serving in this shop, or None while the owner is behind the counter.
+        One of the two serves at every moment, a change of shift included."""
+        if n in KEEPERS and not self.serving(n) and self.assistant_at(n):
             return KEEPERS[n]
 
+    def assistant_at(self, n):
+        """Where the assistant of this shop is in the room, in cells, or None."""
+        a = self.residents[n].assistant if n < len(PEOPLE) else None
+        if not a:
+            return keeper_cell(n+OUTDOORS) if n in KEEPERS and not any(r.z == n+OUTDOORS for r in self.residents) else None
+        return a.pos and tuple(round(v/TILE-.5, 2) for v in a.pos)
+
     def keeper_view(self, n):
-        k = self.keeper(n)
-        return [*k[:3], *keeper_cell(n+OUTDOORS), k[3]] if k else None
+        """Fields of the scene: keeper serves, leaving is an assistant who no longer does, or not
+        yet; gait is how they walk: [direction, moving, whether the owner is in the room]."""
+        at = self.assistant_at(n) if n in KEEPERS else None
+        if not at:
+            return dict(keeper=None)
+        k = KEEPERS[n]
+        out = {'keeper': None, 'keeper' if self.keeper(n) else 'leaving': [*k[:3], *at, k[3]]}
+        a = self.residents[n].assistant if n < len(PEOPLE) else None
+        if a and (a.moving or self.residents[n].z == a.z):
+            out['gait'] = [a.direction, a.moving, self.residents[n].z == a.z]
+        return out
 
     def speak(self, f, i, n, counter):
         if not counter and any(talk(f, i, n) for talk in registry.hooks('talk')):
@@ -493,6 +570,9 @@ class Life:
             if any(post(f, person) for post in registry.hooks('posts')):
                 continue
             person.step(f.now, dt, self.night(f.now), person.n in held)
+        for person in self.residents:
+            if person.assistant:
+                person.assistant.step(dt, person, self.night(f.now))
         for i, line in enumerate(self.lines):
             if not line:
                 continue
@@ -560,7 +640,7 @@ class Life:
                                     people=residents, conversation=self.talk[i], haul=haul,
                                     routes=routes, glints=glints, pier=PIERS.get(z),
                                     counter=z-OUTDOORS in GOODS,
-                                    keeper=self.keeper_view(z-OUTDOORS),
+                                    **self.keeper_view(z-OUTDOORS),
                                     shopName=shop.LABELS.get(z-OUTDOORS),
                                     **({'touched': [[k, count, round(f.now-t, 2)]
                                                     for (r, k), (count, t) in self.touched.items()

@@ -12,6 +12,8 @@ How a room looks is in web/rooms/<zone>.js. A room is a dict:
   (first) or by night, for whatever shows the sky.
 - inspect: the cell of the thing named in zones.ROOM_TABLE. It blocks; one stands below it.
 - counter: in a shop, the cell where one stands to buy. keeper: the cell of whoever serves.
+- aside, wait: at a change of shift, where the assistant of a shop stands aside and where its owner
+  waits, each at least a cell away from the other's way.
 - post: the cell where the resident stands in the evening, when life.PEOPLE has another.
 """
 import logging
@@ -62,7 +64,7 @@ def problems(room):
         wrong.append('other speaks of a piece or a time that does not exist')
     if 'inspect' not in room:
         wrong.append('there is nothing to inspect')
-    for key in ('counter', 'keeper', 'post'):
+    for key in ('counter', 'keeper', 'post', 'aside', 'wait'):
         if key in room and not free(key):
             wrong.append(f'nobody can stand at the {key}')
     if ('counter' in room) != ('keeper' in room):
@@ -71,6 +73,8 @@ def problems(room):
         (a, b), (x, y) = room['counter'], room['keeper']
         if a != x or b-y != 2 or (a, b-1) not in taken:
             wrong.append('keeper and customer face each other over one row of furniture')
+        if 'aside' not in room or 'wait' not in room:
+            wrong.append('a shop needs cells to stand aside and to wait in')
         if 'post' not in room:
             wrong.append('a shop needs the post of its owner')
     return wrong
