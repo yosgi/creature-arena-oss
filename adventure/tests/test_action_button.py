@@ -235,6 +235,13 @@ class ActionButton(unittest.TestCase):
         nest = ['interact', {'prop': 0}]
         self.assertEqual([nest, nest, ['mate', None], ['mate', None], ['mate', None]], r)
 
+    def test_the_friend_on_the_way_to_a_thing_comes_first(self):
+        r = self.run_node("""
+          const n=await import(%s)
+          console.log(JSON.stringify([n.between([60,80],60,100,60,50),n.between([84,80],60,100,60,50),n.between([60,120],60,100,60,50),n.between([60,30],60,100,60,50)]))
+        """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
+        self.assertEqual([True, False, False, False], r)
+
     def test_nobody_is_called_through_a_fence(self):
         r = self.run_node("""
           const n=await import(%s), open=(rows)=>(i,j)=>rows[j]?.[i]==='.'
