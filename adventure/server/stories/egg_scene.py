@@ -177,7 +177,8 @@ class Eggs(EggHints):
         form, look, outfit = person.form, person.look, person.outfit
         if spot and not form and look is None:
             form, look, outfit = spot.get('form', ''), spot.get('trainer'), spot.get('outfit', '')
-        out = actor(center(*at), FACES[person.face], form=form, look=look, outfit=outfit)
+        out = actor(center(*at), FACES[person.face], form=form, look=look, outfit=outfit,
+                    scale=person.scale)
         if person.bond and self.shared_story_claimed(person.bond):
             here = self.egg_partner(by)
             out.update(pos=here['pos'], face=here['face'], back=by)

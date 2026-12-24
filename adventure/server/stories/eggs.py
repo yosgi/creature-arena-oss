@@ -46,6 +46,7 @@ class Cast:
     at: tuple = ()
     face: str = 'south'
     bond: str = ''
+    scale: float = 1  # a child is smaller
 
 
 @dataclass(frozen=True, eq=False)

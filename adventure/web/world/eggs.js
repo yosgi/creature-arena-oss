@@ -125,7 +125,7 @@ export function objects(E, s) {
       c.save()
       const anim = stand(c, a, x, y, t), face = faceOf(a, t)
       if (a.form) art.sprite(ids[a.form], x, y, face, art.imgs[ids[a.form] + anim] ? anim : 'Idle', bodySize(art, ids[a.form]) * (a.scale || 1), now?.phase || 0, !!a.shiny, true)
-      else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : a.look, x, y, face, a.walk ? t * 8 : null, .95)
+      else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : a.look, x, y, face, a.walk ? t * 8 : null, .95 * (a.scale || 1))
       c.restore()
     }])
   }
