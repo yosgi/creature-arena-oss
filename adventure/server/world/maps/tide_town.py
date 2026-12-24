@@ -192,7 +192,7 @@ PLAY = [
     dict(id='tide_skip', at=(56, 38), do='skip', verb='打水漂', name='扁石头',
          aim=(0, 1), stand=((-10, 0, 0), (13, 0, 0))),
     dict(id='tide_kite', at=(41, 8), do='kite', verb='放风筝', low=1, name='风筝架',
-         aim=(0, -1), stand=((-8, 2, 0), (28, 2, 0))),
+         aim=(0, -1), stand=((-8, 2, 4), (22, 2, 4))),
     # Roads that are not open yet: a fence, and what lies about there.
     dict(id='tide_west_shut', at=(7, 24), do='look', verb='看看', name='拦路的围栏', shut='rocky_shore',
          aim=(-1, 0), walls=((5, 24), (5, 25), (5, 23)),
