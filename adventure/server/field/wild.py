@@ -58,6 +58,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.events, self.cooldown = [None, None], [0, 0]
         # For a few seconds after a battle, aggressive wild partners do not attack.
         self.grace = [0, 0]
+        self.last_seen = [None, None]  # region and place of each trainer, see notice_arrivals
         self.fights = [None, None]
         self.results = [None, None]
         self.changes = [0, 0]

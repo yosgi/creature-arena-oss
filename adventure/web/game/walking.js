@@ -9,6 +9,9 @@ export let pressed = {}
 let stick = null
 export let stepAt = 0
 let walking = false
+// Whether this player has arrived somewhere and does not see it yet: until then nothing they press
+// acts. Held directions are remembered and go on when the picture opens.
+export const inTheDark = () => state?.scene.kind === 'field' && !state.fight && field.arriving()
 export function bindStick() {
   const pad = $('stick')
   function drag(e) {
@@ -40,7 +43,7 @@ export function bindStick() {
 // field_hud.css).
 watchTouch()
 $('world').onpointerdown = (e) => {
-  if(field.storyActive())return
+  if (field.storyActive() || inTheDark()) return
   if ($('throwBall') && pause.hidden) return field.tap(e)
 }
 export function steer() {
@@ -51,7 +54,7 @@ export function steer() {
     down('s', 'arrowdown') - down('w', 'arrowup'),
   ]
   // Some minigames take every push of a direction as one key press instead (town_games.js).
-  if (field.townSteer(dx, dy)) dx = dy = 0
+  if (inTheDark() || field.townSteer(dx, dy)) dx = dy = 0
   if (dx || dy || walking) {
     send('axis', [dx, dy])
     walking = !!(dx || dy)
