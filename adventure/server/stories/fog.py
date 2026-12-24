@@ -421,7 +421,7 @@ class FogStory:
         if not self.fog_apart():
             return scene
         j = 1-i
-        for key in ('events', 'lines'):
+        for key in ('events', 'lines', 'attend'):
             scene[key] = [None if n == j else v for n, v in enumerate(scene[key])]
         scene['trip']['marks'] = [None if n == j else v
                                   for n, v in enumerate(scene['trip']['marks'])]

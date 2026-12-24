@@ -450,7 +450,7 @@ class MapleTown:
             walls = self.walls(i, z)
             beside = [center(*q) for q in neighbours(*goal) if clear(center(*q), z, walls)]
             if beside:
-                self.paths[i] = route(pos, min(beside, key=lambda q: dist(q, pos)), z, travel=True,
+                self.paths[i] = route(pos, self.own_place(i, [center(*goal)], beside), z, travel=True,
                                       blocked=walls)
 
     def town_parcel(self, i):

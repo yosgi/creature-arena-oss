@@ -13,7 +13,7 @@ from math import dist, hypot
 from i18n import say
 from stories.episode import Episode
 from world import map_detail
-from world.regions import OUTDOORS, Z, center, clear
+from world.regions import OUTDOORS, TILE, Z, center, clear
 
 SPOTS = {p['id']: dict(p, z=Z(name)) for name, rows in map_detail.PLAY.items() for p in rows}
 HERE = {}
@@ -147,8 +147,12 @@ class MapPlay:
         s = SPOTS.get(key) if isinstance(key, str) else None
         if not s or self.players[i]['region'] != s['z']:
             return None
-        dest = center(*s['at'])
-        return (list(self.players[i]['pos']) if self.play_near(i, key) else dest), ('play', key)
+        x, y = center(*s['at'])
+        # Whoever keeps their hands on a thing (`work`) goes to a place of their own first: stepping
+        # aside afterwards would take the hands off again.
+        if self.play_near(i, key) and not ('work' in s and not self.solo and self.crowded(i)):
+            return list(self.players[i]['pos']), ('play', key)
+        return self.own_place(i, [[x, y-TILE]], [[x, y]]), ('play', key)
 
     def play_use(self, i, key):
         s = self.play_near(i, key)

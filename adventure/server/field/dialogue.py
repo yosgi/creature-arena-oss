@@ -131,9 +131,10 @@ class Dialogue:
                 continue
             j = 1-i
             if self.can_listen(j, i):
-                self.stop(j)
+                way = self.halt(j)
                 self.listen[j], self.mirror[j], self.leftover[j] = i, panel, None
                 self.panel[j] = panel
+                self.finish_step(j, way)
                 self.changes[j] += 1
             if self.panel[j] and self.panel[j][0] == panel[0]:
                 self.heard.add(words)

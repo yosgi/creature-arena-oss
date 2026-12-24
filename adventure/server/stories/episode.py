@@ -84,6 +84,9 @@ class Episode:
     # runs by itself or watches it from near: no wild battle and no ball then. Without this hook it is
     # everybody in the regions of `playing`.
     hush: Hook = None
+    # (field, i) -> the point [x, y] in pixels this trainer handles, talks to or watches in a scene, or
+    # None: their partner steps out of the way of it. Talks, eggs and things of map_detail.PLAY are known.
+    attends: Hook = None
     posts: Hook = None  # (field, resident) -> True when the story places this resident
 
     calls_rain: Hook = None  # (field) -> True while the story wants rain where its trainers are

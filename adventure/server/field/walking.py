@@ -11,6 +11,7 @@ from world.regions import GATES, OUTDOORS, TILE, center, route, visible
 # Pixels from the middle of an exit: the road there is about two cells wide.
 EXIT_REACH = 27
 EXIT_CLEAR = 46
+ABSENT_GAP = 56  # how far an absent friend stays behind
 EXIT_REST = 1.2  # seconds in which no exit counts for a friend who was brought along
 # Exits whose road runs along the edge of the map; elsewhere only a step outwards leaves.
 ALONGSIDE = {'雾林小火车', '旧电缆沟'}
@@ -46,6 +47,7 @@ class Walking:
             walls = self.walls(i, z)
             if self.walk_to[i] and not self.paths[i]:
                 self.arrive(i)
+                self.make_room(i)
                 continue
             # The solo companion follows the player's run setting, so that she is not left behind.
             run = (p.get('run', False) or self.dash[i]
@@ -78,7 +80,10 @@ class Walking:
                   and self.now >= self.brain):
                 self.brain = self.now+.5
                 partner = self.players[1-i]
-                if z == partner['region'] and math.dist(p['pos'], partner['pos']) > 56:
+                near = math.dist(p['pos'], partner['pos']) <= ABSENT_GAP and visible(p['pos'], partner['pos'], z, walls)
+                if near:
+                    path.clear()  # behind them, not in the very same place
+                elif z == partner['region']:
                     self.paths[i] = path = route(p['pos'], partner['pos'].copy(), z, True, walls)
             steering = bool(self.axis[i] and self.axis[i][2] > self.now
                             and self.now >= self.back_until[i])

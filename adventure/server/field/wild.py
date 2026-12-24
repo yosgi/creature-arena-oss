@@ -31,6 +31,7 @@ from field.roads import Roads
 from field.signs import Signposts
 from field.story_partners import StoryPartners
 from field.dialogue import Dialogue
+from field.placing import Placing
 from field.settle import Settling
 from field.together import Together
 from field.walking import Walking
@@ -43,7 +44,7 @@ from world.regions import (MAPS, ROADWORKS, SITES, START, TILE, TOWN, WIDTH, rou
 
 # Gyms and Roads come before the classes whose methods they extend.
 class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMoves, Captures,
-            Encounters, Interactions, Records, StoryPartners, Dialogue, Settling, Together, Walking,
+            Encounters, Interactions, Records, StoryPartners, Dialogue, Settling, Together, Placing, Walking,
             MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
     # Places that are not open yet (regions.ROADWORKS). Tests of the older chapters replace this
     # with an empty set.
@@ -98,6 +99,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.brain = self.refresh = self.last_refresh = 0
         self.tracking = [None, None]
         self.init_skills()
+        self.init_placing()
         self.init_play()
         for i, p in enumerate(players):
             starter = PARTNERS[p['partner']]['id']
@@ -256,6 +258,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.tick_skills()
         rolling = any([step(self, dt) for step in hooks('tick')])
         self.tick_players(dt)
+        self.tick_placing()
         self.tick_dialogue()
         self.tick_cards()
         # At rest avoid streaming the whole landscape at LAN movement rates.
@@ -324,5 +327,6 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                                      notice=self.notices[i] if self.notices[i]
                                      and self.now-self.notices[i][0] < 4 else None,
                                      busy=self.now < self.cooldown[i], **self.life.view(self, i),
+                                     attend=self.attend_view(z),
                                      **self.travel_view(i), **self.skills_view(i),
                                      **self.play_view(i)))

@@ -24,6 +24,7 @@ import { watchCast, speakerMarks, speakersSeen } from './talk.js'
 import * as gyms from './gyms.js'
 import * as bond from './world/bond.js'
 import * as egg from './world/eggs.js'
+import * as outOfWay from './world/aside.js'
 import { hop as speakerHop } from './speakers.js'
 import { fieldSigns, edgeArrow } from './signs.js'
 import {
@@ -60,7 +61,7 @@ import { watchFire, firesSeen } from './world/firelight.js'
 import { moodAt, blank } from './daylight.js'
 import { splitCamera, halfPlane, clipTo, halves, gather, lookUp, seamShown, drawSeam } from './world/camera.js'
 import {
-  frames, companions, smooth, escortLook, escortDrawn, trailCompanion
+  frames, companions, smooth, escortLook, escortDrawn, trailCompanion, ground
 } from './world/motion.js'
 import { focusPlan, drawFocusFor, throwEffect } from './world/overlays.js'
 import * as labels from './world/labels.js'
@@ -168,6 +169,20 @@ export function setMarker(m,seat,z) {
 export function markArrival(seat) {
   if(seat!=null) arrivals.set(seat,performance.now()/1000)
   else { arrivalAt=performance.now()/1000; open=false; fwd?.('arrival') }
+}
+// Partners with a part of their own where they are now: at a door or a rope of the story.
+const stands=(scene,i,R)=>R.gym && gyms.helping(scene,i) || scene.trip?.north?.helper?.[0]===i || town.performing(scene.trip,i)
+// The partner of a trainer who is busy keeps out of the picture (aside.js).
+function partnerAside(R,scene,who,i,dt) {
+  const at=scene.attend?.[i], p=who[i].p, j=1-i, other=who[j]?.p
+  if(!at) return outOfWay.step(i)
+  const friend=other?.region===p.region && placed[j] && !scene.trip?.apart
+  const look=friend && !other.moving ? [outOfWay.body(j,placed[j])] : []
+  const near=[...(scene.people||[]).map(q=>[q[3]*24+12,q[4]*24+12]),
+    ...(scene.trip?.spots||[]).filter(q=>q.form && q.x!==undefined).map(q=>[q.x*24+12,q.y*24+12]),
+    ...[friend && companions.get('f'+j)].filter(f=>f && !f.moving).map(f=>f.pos)]
+    .filter(q=>Math.abs(q[0]-placed[i][0])<90 && Math.abs(q[1]-placed[i][1])<90 && Math.hypot(q[0]-at[0],q[1]-at[1])>6)
+  return outOfWay.step(i,at,placed[i],p.moving,companions.get('f'+i),look,near,ground(R,scene).walkable,dt)
 }
 // Sprites needed by story spots and little followers, used by seat pages and the couch host when
 // loading.
@@ -329,7 +344,8 @@ export function frame(t,list) {
     // While riding, the follower is put away and escorts wait on the shore.
     if(mounts.leftBehind(i,p,companions)) return
     const lure=scene.trip?.school?.lure, part=egg.actorOf({scene},i), led=part ? egg.lead(companions.get('f'+i),part,placed[i],dt) : lure?.[0]===i && school.lure(companions.get('f'+i),lure,placed[i],dt)
-    if(led) companions.set('f'+i,led)
+    const busy=!led && !stands(scene,i,R) && partnerAside(R,scene,who,i,dt)
+    if(led || busy) companions.set('f'+i,led || busy)
     else {
       trailCompanion(R,'f'+i,a,b,p.face,i?18:-18,dt,scene)
       const friend=who[1-i]?.p.region===p.region ? placed[1-i] : null
@@ -817,6 +833,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     // The hint for A floats above each head, gold for 1P and blue for 2P. In a merged view both
     // layers draw both hints, so none is cut at the seam.
     if(p.region===region) {
+      outOfWay.bodyAt(i,pos[i],[a,b])
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : '', tag=co?.tags?.[i]
       const named=tag || (i!==me && !s.solo ? p.name : ''), size=named===tag?14:Math.min(90,String(named).length*7)
       labels.person(a,b,up,named?size:0).forEach(labels.keepFree)
