@@ -553,8 +553,8 @@ msgid "替我们收着两张信纸，说到时候寄给我们。"
 msgstr "Keeps two sheets of paper for us and says he’ll send them when the time comes."
 
 #: server/stories/tide.py
-msgid "帮我们把小豆的信捎上了晚班船。"
-msgstr "Put Bean's letter on the evening boat for us."
+msgid "帮我们把小豆的信捎上了邮船。"
+msgstr "Put Bean's letter on the mail boat for us."
 
 #: server/stories/tide.py
 msgid "（尾巴上的灯，亮了两下）"

@@ -585,7 +585,7 @@ CARDS = {
         ('tide:give', '看见电龙肯吃东西，高兴得送了我们一件赶海雨衣。'),
         (PHOTO_FLAG, '跑上楼拿相机，给我们和电龙拍了合照。'),
         (LETTERS_FLAG, '替我们收着两张信纸，说到时候寄给我们。'),
-        ('farm_letter', 'mail', '帮我们把小豆的信捎上了晚班船。'),
+        ('farm_letter', 'mail', '帮我们把小豆的信捎上了邮船。'),
     ]),
     'ampharos': dict(name='电龙', look='ampharos', zone=TOWN, line='（尾巴上的灯，亮了两下）', moments=[
         ('tide:met', '它一直望着海，头也没回。'),
