@@ -98,7 +98,7 @@ export default {
 // Whoever feeds kneels beside the bottle rack and holds the bottle outwards, d: -1 to the left, 1 to
 // the right. The hands are in ranch_motion.js; both use these places, measured from the feet.
 export const TEAT = [27, -7]
-const SWAP = 3.5, FED = 6.2, FULL = 1.2  // seconds: the next lamb, the last sip, the first one
+const SWAP = 3.2, FED = 5.5, FULL = 1  // seconds: the next lamb, the last sip, the first one
 // How much milk is left, 1 to 0.
 export const milk = s => 1 - clamp((s - FULL) / (FED - FULL - .3))
 const TILT = .26, RUN = 135

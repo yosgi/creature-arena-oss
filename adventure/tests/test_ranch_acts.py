@@ -48,7 +48,7 @@ class Bottle(unittest.TestCase):
 
     def test_the_mouth_is_on_the_teat(self):
         frames, teat, sides, ground = self.play([1, 1])
-        for frame in frames[round(3.2*50):round(6.5*50)]:
+        for frame in frames[round(3.2*50):round(6.3*50)]:
             drinking = [lamb for lamb in frame if lamb[5]]
             self.assertEqual(2, len(drinking))
             for u, v, size, face, _, turn in drinking:
