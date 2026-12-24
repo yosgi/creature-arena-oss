@@ -18,7 +18,7 @@ SPEED = 34
 # (from this hour, cell, what they do there). The browser draws the doing. The first entry also
 # holds for the hours before it.
 DAYS = {
-    PU: ((6, (13, 8), 'wind'), (12, (24, 20), 'nap'), (14, (13, 8), 'wind'), (18, (33, 18), 'pipe')),
+    PU: ((6, (13, 8), 'wind'), (12, (18, 20), 'nap'), (14, (13, 8), 'wind'), (18, (33, 18), 'pipe')),
     DUO: ((6, (51, 39), 'cut'), (11, (58, 36), 'nap'), (14, (53, 40), 'cut'), (18, (29, 21), 'rest'),
           (21, (58, 36), 'nap')),
     MAILI: ((6, (12, 18), 'scare'), (11, (22, 13), 'feed'), (14, (12, 18), 'scare'), (18, (31, 20), 'rest'),

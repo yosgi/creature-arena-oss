@@ -4,6 +4,7 @@ import re
 import unittest
 from math import dist
 
+from activities.map_play import SPOTS
 from reading import read_all
 from rooms.saves import REMODELED_REGIONS
 from stories import meadow_folk
@@ -643,6 +644,14 @@ class NobodyWalksThroughIt(unittest.TestCase):
             self.assertTrue(f.local[MEADOW])
             inside = [m['key'] for m in f.local[MEADOW].values() if cell(m['pos']) in f.nap_cells()]
             self.assertFalse(inside, way)
+
+    def test_nobody_has_a_post_where_others_use_the_swings(self):
+        swing = SPOTS['mead_swing']
+        (sx, sy), (left, right) = swing['at'], swing['wide']
+        for key, day in DAYS.items():
+            for hour, (x, y), _ in day:
+                self.assertFalse(sx+left <= x <= sx+right and abs(y-sy) <= 1, (key, hour, x, y))
+                self.assertTrue(clear(center(x, y), MEADOW), (key, hour, x, y))
 
     def test_whoever_stands_where_it_lies_down_steps_aside(self):
         f = game()

@@ -176,8 +176,8 @@ SCENES = {
     'flour_ranch': ranch, 'flour_evening': cart_waits(17.3), 'flour_night': cart_waits(21),
     'flour_morning': cart_waits(7), 'found_flute': found_flute,
     'mill_day': mill, 'mill_night': lambda s: mill(s, 22, 7),
-    'pu_day': folk(10, 9, 9), 'pu_noon': folk(22, 21, 13), 'pu_evening': folk(33, 20, 18.6),
+    'pu_day': folk(10, 9, 9), 'pu_noon': folk(18, 19, 13), 'pu_evening': folk(33, 20, 18.6),
     'duo_day': folk(48, 40, 9), 'duo_noon': folk(56, 37, 13), 'maili_day': folk(9, 19, 9),
-    'maili_noon': folk(21, 15, 12), 'pu_rain': folk(22, 21, 13, '小雨'), 'duo_rain': folk(48, 40, 9, '小雨'),
+    'maili_noon': folk(21, 15, 12), 'pu_rain': folk(18, 19, 13, '小雨'), 'duo_rain': folk(48, 40, 9, '小雨'),
     'maili_rain': folk(9, 19, 9, '小雨'),
 }
