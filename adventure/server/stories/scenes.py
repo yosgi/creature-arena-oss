@@ -88,6 +88,12 @@ def scene_of(field, i, but=''):
     return '', ''
 
 
+def engaged(field, i):
+    """Whether this trainer is in a scene, a talk, a battle or anything else that news without hurry
+    should not run into."""
+    return bool(not field.bond_free(i) or field.bond_choosing(i) or star(field, i) or scene_of(field, i)[0])
+
+
 def hushed(field, i):
     """What a trainer in the middle of a scene hears who wants something else, or ''."""
     return scene_of(field, i)[1]

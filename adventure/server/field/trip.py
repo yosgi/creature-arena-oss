@@ -20,6 +20,7 @@ NEW_TRACE = ('隐约有新的痕迹，就在附近。', '隐约有新的痕迹�
              '隐约有新的痕迹，在{direction}边。')
 FOOTPRINTS = ('有什么东西留下了足迹，就在附近。', '有什么东西留下了足迹，在{direction}边不远处。',
               '有什么东西留下了足迹，在{direction}边。')
+AFTER_SCENE = 6  # seconds of quiet between a scene or a talk and what the companion caught
 
 
 class Trip:
@@ -46,8 +47,11 @@ class Trip:
     def tick_companion(self):
         """In solo play the companion catches and trains a little by herself."""
         # While the rival is away in chapter three she does not catch or train beside you.
-        if (self.solo and self.now >= self.next_ai and not self.fights[1]
-            and not self.ch3_rival_away()):
+        if not self.solo or self.now < self.next_ai-AFTER_SCENE:
+            return
+        if scenes.engaged(self, 0):  # the news of it waits, and a moment longer
+            self.next_ai = max(self.next_ai, self.now+AFTER_SCENE)
+        elif self.now >= self.next_ai and not self.fights[1] and not self.ch3_rival_away():
             self.next_ai = self.now+60
             z = self.players[0]['region']
             if z >= OUTDOORS:
