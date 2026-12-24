@@ -82,8 +82,12 @@ func verifyArena(_ app: Adventure) {
                                         pass("full screen carries over")
                                         // An ordinary quit of the arena ends the app: check_arena.sh looks at the exit code.
                                         pass("quitting the arena")
-                                        NSRunningApplication(processIdentifier: app.arena!.processIdentifier)?.terminate()
-                                        DispatchQueue.main.asyncAfter(deadline: .now()+15) { fail("the app ends with the arena") }
+                                        // Godot drops a quit request that arrives while it is still loading.
+                                        DispatchQueue.main.asyncAfter(deadline: .now()+4) {
+                                            guard let arena = app.arena else { fail("arena still open") }
+                                            NSRunningApplication(processIdentifier: arena.processIdentifier)?.terminate()
+                                        }
+                                        DispatchQueue.main.asyncAfter(deadline: .now()+15) { fail("the app ends with the arena; arena still running: \(app.arena?.isRunning ?? false)") }
                                     }
                                 } }
                             }
