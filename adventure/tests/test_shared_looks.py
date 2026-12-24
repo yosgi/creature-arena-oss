@@ -28,9 +28,8 @@ const strokes=(at,cam={},frames=2)=>{
   return out}
 const apart=(p,q)=>{const left=[...q], out=[];for(const x of p){const n=left.indexOf(x);if(n<0)out.push(x);else left.splice(n,1)}return [...out,...left]}
 // Pictures that are only painted when they first come into view give strokes in one half alone, but
-// never in several frames in a row. On a busy computer one half can also count as just arrived and
-// fade in alone (world/arrival.js), for up to 20 frames.
-const lasting=at=>{let odd=[];for(let n=0;n<36;n++){odd=apart(...strokes(at,{},n?1:2));if(!odd.length)break}return odd}
+// never in several frames in a row.
+const lasting=at=>{let odd=[];for(let n=0;n<12;n++){odd=apart(...strokes(at,{},n?1:2));if(!odd.length)break}return odd}
 """
 
 
