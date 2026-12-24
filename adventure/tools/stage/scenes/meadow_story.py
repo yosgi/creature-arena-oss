@@ -113,9 +113,9 @@ def lost(s):
     s.win('B')
 
 
-def mill(s, hour=10):
+def mill(s, hour=10, x=5):
     met(s, hour=hour)
-    s.at('room.windmill', 5, 6)
+    s.at('room.windmill', x, 5)
     s.quiet()
 
 
@@ -157,8 +157,8 @@ SCENES = {
     'egg_lullaby': lullaby(), 'egg_lullaby_small': lullaby('igglybuff'),
     'egg_lullaby_big': lullaby('wigglytuff'), 'sing_again': sing_again,
     'flour_ranch': ranch, 'found_flute': found_flute,
-    'mill_day': mill, 'mill_night': lambda s: mill(s, 22),
-    'pu_day': folk(12, 9, 9), 'pu_noon': folk(23, 21, 13), 'pu_evening': folk(32, 20, 18.6),
-    'duo_day': folk(50, 40, 9), 'duo_noon': folk(56, 37, 13), 'maili_day': folk(11, 19, 9),
-    'maili_noon': folk(21, 14, 12),
+    'mill_day': mill, 'mill_night': lambda s: mill(s, 22, 7),
+    'pu_day': folk(10, 9, 9), 'pu_noon': folk(22, 21, 13), 'pu_evening': folk(33, 20, 18.6),
+    'duo_day': folk(48, 40, 9), 'duo_noon': folk(56, 37, 13), 'maili_day': folk(9, 19, 9),
+    'maili_noon': folk(21, 15, 12),
 }
