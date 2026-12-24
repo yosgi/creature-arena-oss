@@ -57,6 +57,40 @@ class SamePicture(unittest.TestCase):
             with self.subTest(zone=REGION_IDS[zone], places=got[0]):
                 self.assertEqual([[], 0], got[1:])
 
+    def test_a_scene_that_goes_on_looks_alike_in_both_halves(self):
+        """A stroller beside somebody of the scene fades by the clock, not by the number of halves; the
+        letter bird, the child with its hands and the view that goes along are the same in both."""
+        got = draw(game('ranch', ((3, 3), (3, 3))), STROKES.replace(
+            'set:(o,k,v)=>{o[k]=v;', "set:(o,k,v)=>{o[k]=v;if(k==='globalAlpha')drawn.push('alpha '+v.toFixed(3));")+"""
+          const [x,y]=[1032,420], at=[[x-30,y+20],[x+30,y+26]], bad=[]
+          for(const v of D.view){v.scene.wild=[[901,'pidgey',x+8,y+2,4,0,0,0,0,'',0,0,0,1,0,0,0,0]]; v.scene.trip.spots=[]; v.scene.people=[]}
+          const T=now
+          for(let i=0;i<240;i++){
+            const on=i>10&&i<200
+            for(const v of D.view){const t=v.scene.trip
+              t.eggs=on?{scene:{id:1,cast:{kid:{at:[x-12,y],face:i%4*2,look:3,walk:0}},says:[],sounds:[],home:0},props:[['letter_bird.letter',42,17,'hand']]}:{}
+              t.ranch.t=T+i/60; t.ranch.acts=on&&i>60?{bird:{at:T+1,spot:[x+12,y],form:'pidgeot',seat:0}}:{}}
+            const odd=apart(...strokes(at,{},1)); if(odd.length)bad.push([i,odd.length,odd.slice(0,4)])}
+          out(bad.map(b=>b[0]).filter((n,i,all)=>all[i+1]===n+1).length?bad.slice(0,8):[])""")
+        self.assertEqual([], got)
+
+    def test_two_halves_that_have_parted_look_where_their_own_trainer_looks(self):
+        got = draw(game('ranch', ((3, 3), (3, 3))), STROKES+"""
+          const [x,y]=[1032,420], T=now, views=[]
+          for(const v of D.view){v.scene.wild=[]; v.scene.trip.spots=[]; v.scene.people=[]}
+          for(const far of [40,500]){ const at=[[x-30,y+20],[x-30+far,y+20+far]]
+            for(let i=0;i<330;i++){
+              for(const v of D.view){const t=v.scene.trip
+                t.eggs={scene:{id:far,cast:{kid:{at:[x-12,y],face:6,look:3,walk:0}},says:[],sounds:[],home:0}}
+                t.ranch.t=now; t.ranch.acts=i>20?{bird:{at:(t.start=i===21?now:t.start),spot:[x+12,y],form:'pidgeot',seat:0}}:{}}
+              strokes(at,{},1)}
+            views.push([0,1].map(me=>{const v=W.viewOf(me);return [Math.round(v.x),Math.round(v.y)]})); now+=30 }
+          out(views)""")
+        (near, mate), (own, other) = got
+        self.assertEqual(near, mate)
+        self.assertLess(abs(own[1]-near[1]), 40)  # up in the clouds with the bird, as when both watched
+        self.assertGreater(other[1], own[1]+250)  # while the friend's half stays with the friend
+
     def test_somebody_who_is_talked_to_keeps_looking_at_that_trainer(self):
         # A resident between the two; the second trainer, further away, is the one in a talk.
         got = draw(game('maple_bridge', ((3, 3), (3, 3))), STROKES+"""

@@ -376,7 +376,7 @@ export function frame(t,list) {
   built=0
 }
 // The line between the halves, by whoever puts the second one on the screen, after that.
-const seam={shown:0,ux:1,uy:0}
+const seam={shown:0,ux:1,uy:0}, aims=[null,null]
 export const seamOver=(c,w,h)=>drawSeam(c,w,h,seam.ux,seam.uy,seam.shown)
 // Draws one camera; call frame first. c is scaled, with its origin at the camera's upper left; w x
 // h is the camera's size in world pixels. Without cam: a single seat, or couch play with two iframe
@@ -460,9 +460,12 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor)lead(north.camera(s.scene.trip,me,co?[me,1-me].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[me]],cx,cy,w,h,t))
   if(!indoor && !cut && !clip)lead(asideCamera(s.scene.trip,me,cx,cy,t))
   // On the couch the second player's half is clipped (cam.clip) and has to look the same way.
-  if(!indoor && !cut && (!clip || cam?.clip===true))lead(ranchCamera(s.scene.trip,me,cx,cy,pos[me],t,!!cam?.split))
+  // One picture turns away for both or not at all; two halves that have parted each follow their own.
+  const onMap=(u,v)=>[clamp(u-w/2,0,Math.max(0,width-w)),clamp(v-h/2,0,Math.max(0,height-h))]
+  const whole=!!cam?.split && !(!indoor && pos[1-me] && halves(cam.pts||looks,w,h,onMap)[me].half)
+  if(!indoor && !cut && (!clip || cam?.clip===true))lead(ranchCamera(s.scene.trip,me,cx,cy,pos[me],t,whole))
   // Somebody looks at something far away: the picture moves there with them.
-  if(!indoor && !cut && (!clip || cam?.clip===true))lead(detail.gaze(s.scene.play,me,cx,cy,t,!!cam?.split))
+  if(!indoor && !cut && (!clip || cam?.clip===true))lead(detail.gaze(s.scene.play,me,cx,cy,t,whole))
   // The canvas has 2 pixels per world pixel, so round the camera to half pixels for smoother
   // scrolling.
   const snap=v=>Math.round(v*2)/2
@@ -477,7 +480,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   // Each half of the screen has its own camera; together or apart: camera.js.
   const parts=hall?lookUp(halves(P,w,h,inside),cam?.pts||looks,44):both?halves(P,w,h,inside):null
   if(hall) [cx,cy]=[parts[me].at[0]+w/2,parts[me].at[1]+h/2]
-  if(toward) { seam.shown=seamShown(parts); seam.ux=toward.ux; seam.uy=toward.uy }
+  // Where a story leads one half away, the line between them shows as if they had walked there.
+  aims[me]={at:inside(cx,cy),half:1,led}
+  if(toward) { seam.shown=seamShown(aims[0] && aims.some(q=>q.led)?aims:parts); seam.ux=toward.ux; seam.uy=toward.uy }
   let other=parts?.[1-me].at, low=0
   // For a dialogue the camera also makes room for the friend beside this player and for whoever
   // speaks. In a view of one trainer the friend counts only in the same dialogue, or the picture would
@@ -726,7 +731,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       objects.push([v,()=>mounts.drawSwimmer(art,c,ids,m,u,v,t,hooked?0:near,s.scene.minutes<360||s.scene.minutes>=1080,dt,rim)])
       continue
     }
-    const plain=down?1:egg.clearOf(s,id,u,v,dt)
+    const plain=down?1:egg.clearOf(s,id,u,v,dt,t)
     objects.push([v,()=>{
       if(plain<1){ c.save(); c.globalAlpha*=plain }
       const hidden=(key==='ditto'||key==='scyther') && !down && Math.hypot(u-watcher(u,v)[0],v-watcher(u,v)[1])>90

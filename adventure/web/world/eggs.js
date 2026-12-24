@@ -86,13 +86,16 @@ export function step(list, dt) {
 }
 
 // Wild creatures that stroll through a scene fade while they are close to those who play it: how
-// clearly creature id at (u, v) is seen. A trace stays, since it can still be met.
+// clearly creature id at (u, v) is seen. A trace stays, since it can still be met. t: both halves of a
+// couch picture ask at the same time and get the same answer.
 const strollers = new Map()
-export function clearOf(s, id, u, v, dt) {
+export function clearOf(s, id, u, v, dt, t) {
   const on = eggsOf(s)?.scene
   if (!on && !strollers.size) return 1
-  const close = on && Object.values(on.cast).some(a => Math.hypot(a.at[0] - u, a.at[1] - v) < 44), k = clamp((strollers.get(id) ?? 1) + (close ? -dt : dt) * 2.5, 0, 1)
-  if (k < 1) strollers.set(id, k); else strollers.delete(id)
+  const old = strollers.get(id)
+  if (old?.t === t) return .2 + old.k * .8
+  const close = on && Object.values(on.cast).some(a => Math.hypot(a.at[0] - u, a.at[1] - v) < 44), k = clamp((old?.k ?? 1) + (close ? -dt : dt) * 2.5, 0, 1)
+  if (k < 1 || old && old.k < 1) strollers.set(id, { k, t }); else strollers.delete(id)
   return .2 + k * .8
 }
 
@@ -147,7 +150,7 @@ export function objects(E, s) {
       c.save()
       const anim = stand(c, a, x, y, t, !!art.imgs[ids[a.form] + 'Sleep']), face = faceOf(a, t)
       if (a.form) art.sprite(ids[a.form], x, y, face, art.imgs[ids[a.form] + anim] ? anim : 'Idle', scaleOf(art, ids[a.form], a), now?.phase || 0, !!a.shiny, true)
-      else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : a.look, x, y, face, a.walk ? t * 8 : null, a.place ? personScale(a.place[0]) : .95 * (a.scale || 1))
+      else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : a.look, x, y, face, a.walk ? t * 8 : null, a.place ? personScale(a.place[0]) : .95 * (a.scale || 1), a.walk ? null : a.hands)
       c.restore()
     }])
   }
