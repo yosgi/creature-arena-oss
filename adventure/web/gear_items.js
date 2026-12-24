@@ -152,4 +152,4 @@ export const HEADS_SIDE = {
 // Sits in the hair or above it, so hair and hat stay as they are.
 export const LIGHT_HEADS = new Set(['heart_glasses', 'fox_ears', 'angel_halo', 'star_pins'])
 // Rows from the feet for things placed by the face, not by the top of the head. Hidden from behind.
-export const ON_FACE = { __proto__: null, heart_glasses: -18, star_pins: -23 }
+export const ON_FACE = { __proto__: null, heart_glasses: -17, star_pins: -23 }

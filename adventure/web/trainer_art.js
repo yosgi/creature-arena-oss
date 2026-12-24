@@ -115,25 +115,26 @@ const grid = (rows, x0, y0, colors) => rows.flatMap((row, y) => [...row].flatMap
 const box = (x, y, w, h, c) => Array.from({ length: w * h }, (_, n) => [x + n % w, y + (n / w | 0), typeof c === 'function' ? c(n % w, n / w | 0) : c])
 
 // ---- Head ----
-// Face shapes, the lower six rows (7-12, eyes end at 8, the mouth is in 10). front: width of each
-// row; side: first and last x of each row, looking right. Both run in towards the chin, one step or
-// two at a time, and the back of the jaw towards the neck. The tip of the chin, row 12, lies over
-// the scarf, whose straight edge would cut the face off square.
+// Face shapes, the lower six rows (7-12): eyes to row 9, the mouth in 10, the tip of the chin in 12.
+// front: width of each row, a curve that closes faster towards the chin. side: first and last x of
+// each row, looking right: brow, eyes, the tip of the nose in row 9, lips, chin. Behind the jaw the
+// neck is part of the picture (NECK), in shade, so that the jaw has a line of its own.
 export const FACES = {
-  round: { front: [14, 14, 14, 12, 10, 6], side: [[-7, 6], [-7, 6], [-7, 6], [-5, 5], [-3, 4], [1, 2]] },
-  oval: { front: [14, 14, 12, 12, 8, 4], side: [[-7, 6], [-7, 6], [-6, 5], [-4, 5], [-2, 4], [1, 3]] },
-  heart: { front: [14, 14, 12, 10, 6, 2], side: [[-7, 6], [-7, 6], [-6, 5], [-4, 4], [-1, 4], [2, 3]] },
-  slim: { front: [14, 12, 12, 10, 8, 4], side: [[-7, 6], [-7, 5], [-6, 5], [-4, 5], [-1, 4], [1, 3]] },
-  firm: { front: [14, 14, 12, 12, 10, 6], side: [[-7, 6], [-7, 6], [-6, 6], [-5, 5], [-2, 5], [1, 4]] },
+  round: { front: [14, 14, 14, 12, 10, 6], side: [[-7, 5], [-6, 5], [-4, 6], [-4, 5], [-4, 5], [-3, 3]] },
+  oval: { front: [14, 14, 14, 12, 8, 4], side: [[-7, 5], [-6, 5], [-4, 6], [-4, 5], [-4, 5], [-3, 4]] },
+  heart: { front: [14, 14, 12, 10, 8, 4], side: [[-7, 5], [-6, 5], [-4, 6], [-4, 5], [-3, 4], [-3, 3]] },
+  slim: { front: [14, 12, 12, 12, 10, 4], side: [[-7, 5], [-6, 5], [-4, 6], [-4, 5], [-3, 4], [-2, 4]] },
+  firm: { front: [14, 14, 12, 10, 10, 6], side: [[-7, 5], [-6, 6], [-4, 6], [-4, 5], [-4, 5], [-3, 5]] },
 }
+const NECK = { 10: -3, 11: -2, 12: -1 }  // the last x of the neck in the rows of the jaw, from the side
 const rowOf = (from, to) => Array.from({ length: 14 }, (_, n) => n < from + 7 || n > to + 7 ? '.' : 's').join('')
 const CROWN = ['...ssssssss...', '.ssssssssssss.', ...Array(5).fill('ssssssssssssss')]
 const SKULLS = Object.fromEntries(Object.entries(FACES).map(([name, { front, side }]) => {
   const rows = { front: front.map(w => rowOf(-w / 2, w / 2 - 1)), side: side.map(([a, b]) => rowOf(a, b)) }
   // Shade below, on the side away from the light: the back from the side, the right from the front.
   for (const n of [3, 4]) rows.front[n] = rows.front[n].replace(/s(\.*)$/, 't$1')
-  rows.front[5] = rows.front[5].replace(/ss(\.*)$/, 'tt$1')
-  for (const n of [3, 4]) rows.side[n] = rows.side[n].replace(/^(\.*)ss/, '$1tt')
+  rows.front[5] = rows.front[5].replace(/s(\.*)$/, 't$1')
+  for (const n in NECK) rows.side[n - 7] = [...rows.side[n - 7]].map((c, x) => c === 's' && x - 7 <= NECK[n] ? 'n' : c).join('')
   return [name, { front: [...CROWN, ...rows.front], side: [...CROWN, ...rows.side] }]
 }))
 // Helmets cover hair and ears and leave the face. L light, m middle, D dark, g gold trim, G its
@@ -170,31 +171,38 @@ function bitsOf(p, s, view, top, over, sway, walking) {
   if (!s.armor && !s.hood || s.bare) draw(HAIR[s.style].bits, hairColors(s))
   draw(s.bits, { ...hairColors(s), ...s.pal, s: s.skin, t: shade(s.skin, -.16), T: shade(s.skin, -.45) })
 }
-const onChin = (s, view, x) => (SKULLS[s.face] || SKULLS.oval)[view][12][x + 7] !== '.'
+const onChin = (s, view, x) => !['.', undefined].includes((SKULLS[s.face] || SKULLS.oval)[view][12][x + 7])
 function head(p, s, view, top, air) {
-  const skin = { s: s.skin, t: shade(s.skin, -.16) }, hair = hairColors(s), helm = s.armor
+  const skin = { s: s.skin, t: shade(s.skin, -.16), n: shade(s.skin, -.24) }, hair = hairColors(s), helm = s.armor
   const metal = helm && { L: s.top[2], m: s.top[1], D: s.top[0], o: shade(s.top[0], -.45), g: helm.trim, G: shade(helm.trim, -.3), r: helm.plume, R: shade(helm.plume, -.28) }
   const hood = s.hood && !s.bare && HOODS[s.hood]
   const cover = s.bare ? null : helm ? HELM[view] : hood?.[view]
   const plate = helm ? metal : hood && { ...hair, ...s.pal, L: s.hoodPal[0], m: s.hoodPal[1], D: s.hoodPal[2], g: s.hoodPal[3] }, lift = helm ? 4 : 2
   if (view === 'back') return p.part(cover ? grid(cover, -8, top - lift, plate) : locksOf(s, view, top, hair, air))
   // Every helmet has the same opening, cut for the round face, and closes under the mouth.
-  const name = cover ? 'round' : FACES[s.face] ? s.face : 'oval', face = FACES[name], wide = face.front[2] / 2
+  const name = cover ? 'round' : FACES[s.face] ? s.face : 'oval', face = FACES[name], wide = face.front[3] / 2
   p.part(grid(SKULLS[name][view].slice(0, cover ? 12 : 13), -7, top, skin))
   // Eyes are two wide and three high: a dark lid, then the person's own colour with a highlight.
   const eye = (x, y) => { p.set(x, y, INK); p.set(x + 1, y, INK); p.set(x, y + 1, '#ffffff'); p.set(x + 1, y + 1, shade(s.eye, -.45)); p.set(x, y + 2, shade(s.eye, -.12)); p.set(x + 1, y + 2, shade(s.eye, .18)) }
   const tint = (r, g, b) => '#' + [r, g, b].map((k, i) => Math.round(parseInt(s.skin.slice(1 + i * 2, 3 + i * 2), 16) * k).toString(16).padStart(2, '0')).join('')
   const blush = tint(.98, .8, .8), lips = tint(.74, .52, .5)
   if (view === 'front') {
-    eye(-4, top + 6); eye(2, top + 6)
-    for (const x of [-wide + 1, -wide + 2, wide - 3, wide - 2]) p.set(x, top + 9, blush)
+    eye(-4, top + 7); eye(2, top + 7)
+    for (const x of [-wide + 1, -wide + 2, wide - 3, wide - 2]) p.set(x, top + 10, blush)
     p.set(-1, top + 10, lips); p.set(0, top + 10, lips)
   } else {
-    eye(3, top + 6)
-    p.set(1, top + 9, blush); p.set(2, top + 9, blush); p.set(face.side[3][1], top + 10, lips)
+    eye(3, top + 7)
+    p.set(1, top + 10, blush); p.set(2, top + 10, blush); p.set(face.side[3][1], top + 10, lips)
+    // The ear; long hair covers it.
+    p.set(-2, top + 8, skin.t); p.set(-3, top + 8, skin.t); p.set(-3, top + 9, skin.t); p.set(-2, top + 9, skin.n); p.set(-3, top + 10, skin.n)
   }
-  if (s.mask) for (let y = top + 9; y < top + 13; y++) for (let x = -7; x < 7; x++) if (p.has(x, y) && !p.is(x, y, INK)) p.set(x, y, s.mask[y === top + 9 ? 0 : x > 2 ? 1 : 0])
-  if (cover) p.part(grid(cover, -8, top - lift, plate))
+  if (s.mask) for (let y = top + 10; y < top + 13; y++) for (let x = -7; x < 7; x++) if (p.has(x, y) && !p.is(x, y, INK)) p.set(x, y, s.mask[y === top + 10 ? 0 : x > 2 ? 1 : 0])
+  if (cover) {
+    const shell = grid(cover, -8, top - lift, plate)
+    // A hood has its own light edge: no thick outline over the face.
+    p.part(shell, helm ? INK : null)
+    if (!helm) rim(p, shell)
+  }
   else {
     const locks = locksOf(s, view, top, hair, air)
     p.part(locks, null); rim(p, locks)
@@ -295,6 +303,8 @@ function frame(spec, direction, walking, n) {
     else {
       const cells = box(view === 'side' ? -4 : -5, 21 + bob, view === 'side' ? 8 : 10, 2, (x, y) => y ? scarf.b : x < 5 ? scarf.c : scarf.a).filter(([x, y]) => y > top + 12 || !onChin(s, view, x))
       p.part(cells, null); rim(p, cells)
+      // A line under the chin keeps the face apart from the scarf.
+      for (const [x, y] of cells) if (onChin(s, view, x) && y === top + 13 || y === top + 12 && (onChin(s, view, x - 1) || onChin(s, view, x + 1))) p.set(x, y, shade(s.scarf, -.5))
       if (view === 'front') p.part(loose(1, 23, 4), s.line)
     }
   }

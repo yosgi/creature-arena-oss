@@ -239,17 +239,18 @@ function drawTiles(box, art, tiles) {
   requestAnimationFrame(next)
 }
 // Clothes shop: laid out like the wardrobe. Choosing a piece tries it on, a separate button buys it.
-const browsing = { slot: 'outfit', key: '' }
+const browsing = { slot: 'outfit', key: '', had: [] }
 function boutique(a, panel, { send, beep, index, art, look, again }) {
   const badges = a.badges || 0, owned = a.wardrobe || [], slots = index.accessorySlots || {}, equipment = a.accessories || {}
   const slotOf = key => slots[key] || 'outfit'
   // Today's offer takes the place of the normal row of the same piece.
   const rows = new Map(panel.offers.flatMap(([key, , cost, tag, need], n) => index.outfits[key] ? [[key, { n, cost, need: need || 0, special: tag === 'special' }]] : []))
-  if (!panel.message) Object.assign(browsing, { slot: 'outfit', key: '' })
+  if (!panel.message) Object.assign(browsing, { slot: 'outfit', key: '', had: owned })
   const groups = KINDS.filter(([slot]) => [...rows.keys()].some(key => slotOf(key) === slot))
   const slot = groups.some(([id]) => id === browsing.slot) ? browsing.slot : groups[0][0]
-  // The offer first, then by price; pieces already owned last.
-  const keys = [...rows.keys()].filter(key => slotOf(key) === slot).map(key => [key, owned.includes(key) ? 1e6 : rows.get(key).special ? -1 : rows.get(key).cost])
+  // The offer first, then by price; pieces owned on entering last. The order
+  // stays during a visit, so that what was just bought keeps its place.
+  const keys = [...rows.keys()].filter(key => slotOf(key) === slot).map(key => [key, browsing.had.includes(key) ? 1e6 : rows.get(key).special ? -1 : rows.get(key).cost])
     .sort((x, y) => x[1] - y[1] || rows.get(x[0]).cost - rows.get(y[0]).cost).map(([key]) => key)
   if (!keys.includes(browsing.key)) browsing.key = keys[0]
   browsing.slot = slot

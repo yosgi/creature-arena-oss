@@ -44,7 +44,7 @@ console.log(JSON.stringify([...Array(8).keys()].map(n=>[...cell({...T.lookOf(n),
 
     def test_blades_are_straight(self):
         """A blade lies along one line: its outline is the same on both sides of it, all the way
-        to the tip. On the slant the line is x = -y, from the side it is level.
+        to the tip. On the slant the line is x = -y; from the side the middle stays level.
         """
         out = node("""
 const out={}
@@ -54,7 +54,10 @@ console.log(JSON.stringify(out))""")
             slanted, level = ({(x, y) for x, y in cells} for cells in (slanted, level))
             self.assertGreater(len(slanted), 30, key)
             self.assertEqual(slanted, {(-y, -x) for x, y in slanted}, key)
-            self.assertEqual(level, {(x, -y) for x, y in level}, key)
+            blade = {(x, y) for x, y in level if x > 5}
+            self.assertGreater(len(blade), 12, key)
+            middles = [min(ys)+max(ys) for ys in ([y for x, y in blade if x == at] for at in {x for x, _ in blade})]
+            self.assertEqual(1, len(set(middles)), key)
 
     def test_the_scarf_hangs_at_rest_and_moves_when_walking(self):
         still, walk = node("""

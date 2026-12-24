@@ -16,7 +16,7 @@ const pair = (x, y, rows, extra = {}) => [{ x, y, rows, ...extra }, { x: -x - ro
 
 // Two rows above the crown down to the chin, 16 wide. L light, m middle, D dark, g rim, h hair.
 const HOOD = {
-  front: ['....LLLLmmmm....', '..LLLLLmmmmmmm..', '.LLLLmmmmmmmmmD.', '.LLLmmmmmmmmmmD.', 'LLLmmmmmmmmmmmDD', 'LLmmmggggggmmmDD', 'LLmgghhhhhhggmDD', 'LLghhhhhhhhhhgDD', 'LLgh..hhhh..hgDD', 'LLg..........gDD', 'LLg..........gDD', 'LLmg........gmDD', '.LLmg......gmDD.', '..LmmggggggmDD..'],
+  front: ['....LLLLmmmm....', '..LLLLLmmmmmmm..', '.LLLLmmmmmmmmmD.', '.LLLmmmmmmmmmmD.', 'LLLmmmmmmmmmmmDD', 'LLmmmggggggmmmDD', 'LLmghhhhhhhhgmDD', 'LLghhhhhhhhhhgDD', 'LLghhh.hh.hhhgDD', 'LLg..........gDD', 'LLg..........gDD', 'LLg..........gDD', 'LLmg........gmDD', '.LmmggggggggmDD.'],
   side: ['...LLLLLmmmm....', '..LLLLmmmmmmmm..', '.LLLmmmmmmmmmmm.', 'LLLmmmmmmmmmmmg.', 'LLmmmmmmmmmmmggh', 'LLmmmmmmmmmgghhh', 'LmmmmmmmmmghhhhH', 'Lmmmmmmmmghhhhh.', 'Lmmmmmmmgh...h..', 'Dmmmmmmmg.......', 'Dmmmmmmmg.......', 'DDmmmmmmmg......', '.DDmmmmmmmg.....', '..DDmmmmmmmgg...'],
   back: ['....LLLLmmmm....', '..LLLLLmmmmmmm..', '.LLLLmmmmmmmmmD.', '.LLLmmmmmmmmmmD.', 'LLLmmmmmmmmmmmDD', 'LLmmmmmmmmmmmmDD', 'LLmmmmmmmmmmmmDD', 'LLmmmmmmmmmmmmDD', 'LLmmmmmmmmmmmmDD', 'LmmmmmmmmmmmmmDD', 'LmmmmmmmmmmmmDDD', 'LmmmmmmmmmmmmDDD', '.DmmmmmmmmmmDDD.', '..DDmmmmmmDDDD..'],
 }
@@ -24,7 +24,7 @@ export const HOODS = {
   hood: HOOD,
   // A pointed hood that hangs over the forehead.
   cowl: {
-    front: ['......LLmm......', '....LLLmmmmm....', '..LLLLmmmmmmmm..', '.LLLmmmmmmmmmmD.', 'LLLmmmmmmmmmmmDD', 'LLmmmmmggmmmmmDD', 'LLmmmggDDggmmmDD', 'LLmggDDDDDDggmDD', 'LLgD..DDDD..DgDD', 'LLg..........gDD', 'LLg..........gDD', 'LLmg........gmDD', '.LLmg......gmDD.', '..LmmggggggmDD..'],
+    front: ['......LLmm......', '....LLLmmmmm....', '..LLLLmmmmmmmm..', '.LLLmmmmmmmmmmD.', 'LLLmmmmmmmmmmmDD', 'LLmmmmmggmmmmmDD', 'LLmmmggDDggmmmDD', 'LLmggDDDDDDggmDD', 'LLgDDD.DD.DDDgDD', 'LLg..........gDD', 'LLg..........gDD', 'LLg..........gDD', 'LLmg........gmDD', '.LmmggggggggmDD.'],
     side: ['.LLLLLLmmm......', 'LLLLLmmmmmmmm...', 'LLLLmmmmmmmmmm..', 'LLLmmmmmmmmmmmm.', 'LLmmmmmmmmmmmmmg', 'LLmmmmmmmmmmmggg', 'LmmmmmmmmmmggDDD', 'LmmmmmmmmmgDDDD.', 'LmmmmmmmgD...D..', 'Dmmmmmmmg.......', 'Dmmmmmmmg.......', 'DDmmmmmmmg......', '.DDmmmmmmmg.....', '..DDmmmmmmmgg...'],
     back: HOOD.back,
   },

@@ -32,7 +32,7 @@ class PeopleTests(unittest.TestCase):
                 self.assertTrue(0 <= c['zone'] < OUTDOORS)
                 look = c['look']
                 self.assertTrue(look in FORMS or look[0] == '@' if isinstance(look, str) else
-                                0 <= (look if type(look) is int else look[0]) < 16)
+                                0 <= (look if type(look) is int else look[0]) < 21)
                 self.assertLessEqual(len(c['line']), 20)
                 self.assertTrue(c['moments'])
                 for m in c['moments']:
