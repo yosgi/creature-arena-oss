@@ -145,17 +145,23 @@ function stepBack(id, u, v, players, z, t, right = 16) {
   return Math.round(soft(s.k) * 15)
 }
 // And sideways for a trainer who walks right onto them, or two heads would sit on one body. bodies: how
-// far to the right the people of this place stand, and how far they all move, left or right (0: 20, to
-// the free side).
-const BODIES = { farm_kid: [[0, 0]], ranch_fraud: [[0, -44], [25, 45]] }, asides = new Map()
+// far to the right the people of this place stand; from, to: how far they can all move on open ground.
+// They take the nearest place where every one of them is clear of both trainers.
+export const ROOM = { farm_kid: { bodies: [0], from: -28, to: 48 }, ranch_fraud: { bodies: [0, 25], from: -76, to: 76 } }
+const TOUCH = 13, CLEAR = 18, asides = new Map() // pixels: they move when closer than TOUCH, to CLEAR
 export function stepAside(id, u, v, players, z, t) {
-  if (!BODIES[id]) return 0
+  const own = ROOM[id]
+  if (!own) return 0
   const o = asides.get(id) || { x: 0, to: 0, t }, here = (players || []).filter(p => p?.pos && p.region === z && !p.ride && abs(p.pos[1] - v) < 14)
-  const on = (x, reach) => BODIES[id].flatMap(([a, way]) => here.filter(p => abs(p.pos[0] - u - a - x) < reach).map(p => way || (p.pos[0] > u + a ? -20 : 20)))
-  if (!o.to || on(o.to, 10).length) {
-    const [way] = on(0, 13)
-    o.to = !way ? 0 : on(way, 10).length && !BODIES[id][0][1] ? -way : way
-  } else if (!on(0, 18).length) o.to = 0
+  const gap = x => min(99, ...here.flatMap(p => own.bodies.map(a => abs(p.pos[0] - u - a - x))))
+  if (o.to && gap(0) >= CLEAR) o.to = 0
+  else if (gap(o.to) < TOUCH) {
+    let best = -1
+    for (let n = 0; n <= max(-own.from, own.to) && best < CLEAR; n++) for (const x of [-n, n]) {
+      const free = min(CLEAR, gap(x))
+      if (x >= own.from && x <= own.to && free > best) { best = free; o.to = x }
+    }
+  }
   const far = clamp(t - o.t, 0, .1) * max(90, abs(o.to) * 4)
   o.x += clamp(o.to - o.x, -far, far); o.t = t; asides.set(id, o)
   return Math.round(o.x)

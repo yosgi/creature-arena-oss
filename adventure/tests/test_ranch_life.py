@@ -670,18 +670,28 @@ class RanchLifeTests(unittest.TestCase):
             self.assertRegex(source,r"%s: \{[^}]*look: \[%d, '%s'\]" % (SPOTS[key]['name'],look,outfit))
 
     def test_nobody_stands_in_a_trainer_who_walks_right_onto_them(self):
+        """Every place of one trainer and of two, beside and between them."""
         out = subprocess.run(['node', '--input-type=module', '-e', f'''
-          const R = await import({json.dumps((WEB / 'ranch_people.js').as_uri())}), out = []
+          const R = await import({json.dumps((WEB / 'ranch_people.js').as_uri())}), near = [], shake = [], away = []
           let t = 0
-          const after = (id, ...at) => {{ let x; for (let n = 0; n < 40; n++) x = R.stepAside(id, 500, 300, at.map(pos => ({{ pos, region: 6 }})), 6, t += .02); return x }}
-          for (const x of [488, 496, 500, 505, 512]) {{ out.push(Math.abs(500 + after('farm_kid', [x, 300]) - x)); after('farm_kid') }}
-          out.push(after('farm_kid', [500, 300], [519, 300]), after('farm_kid', [500, 330]), after('farm_kid'))
-          out.push(after('ranch_fraud', [502, 300]), after('ranch_fraud'), after('ranch_fraud', [527, 303]), after('ranch_fraud'), after('farm_dog', [500, 300]))
-          console.log(JSON.stringify(out))'''], capture_output=True, text=True, timeout=30)
+          const put = (id, y, ...at) => {{ const seen = []; for (let n = 0; n < 75; n++) {{ const x = R.stepAside(id, 500, 300, at.map(a => ({{ pos: [500 + a, y], region: 6 }})), 6, t += .02); if (n > 60) seen.push(x) }}
+            if (new Set(seen).size > 1) shake.push([id, at]); return seen.at(-1) }}
+          for (const [id, room] of Object.entries(R.ROOM)) {{
+            const look = (...at) => {{ if (put(id, 300) !== 0) away.push([id, at]); const x = put(id, 300, ...at)
+              if (x < room.from || x > room.to) away.push([id, at, x])
+              if (Math.min(...at.flatMap(p => room.bodies.map(a => Math.abs(a + x - p)))) < 13) near.push([id, at, x]) }}
+            for (let p = -60; p <= 90; p++) look(p)
+            for (let p = -60; p <= 90; p += 3) for (let q = p; q <= 90; q += 3) look(p, q)
+          }}
+          const below = [put('farm_kid', 330, 0), put('farm_dog', 300, 0)]
+          console.log(JSON.stringify([near, shake, away, below, R.ROOM]))'''], capture_output=True, text=True, timeout=60)
         self.assertEqual('', out.stderr)
-        *free, between, below, gone, axiang, _, xiaomang, back, dog = json.loads(out.stdout)
-        self.assertGreaterEqual(min(free), 18)
-        self.assertEqual([-20, 0, 0, -44, 45, 0, 0], [between, below, gone, axiang, xiaomang, back, dog])
+        near, shake, away, below, room = json.loads(out.stdout)
+        self.assertEqual([[], [], [], [0, 0]], [near[:5], shake[:5], away[:5], below])
+        for key, own in room.items():
+            s = SPOTS[key]
+            for x in range(own['from']-8, own['to']+max(own['bodies'])+9):
+                self.assertIn(MAPS[RANCH]['rows'][s['y']][int((center(s['x'], s['y'])[0]+x)//TILE)], '.=+,', (key, x))
 
 
 if __name__ == '__main__':
