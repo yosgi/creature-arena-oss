@@ -8,6 +8,8 @@
 //   live      { kind: (environment, x, ground y, state, variant) => draw what moves on the prop }
 //   tall      { kind: [half width, height] }: fades while someone is behind it
 //   front     { kind: [other prop, how much later it is drawn] }: covers someone sitting in it
+//   boulders  { obstacle id: { size: [width, height, origin x, origin y], around, paint: (p, turn) => … }:
+//             what a boulder to push looks like here; `around` pixels are one turn (0 to 1)
 //   flat      [kinds]: lie on the ground, people always walk on top
 //   lamps     { kind: [dx, dy, radius, colour] or a list of these }: light at night
 //   ground    { name: (rect, x, y, cell) => draw }: decals, see GROUND in map_detail.js
