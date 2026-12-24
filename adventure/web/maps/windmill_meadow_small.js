@@ -1,4 +1,4 @@
-// Small things of the meadow's story, painted in code: sparrows, bread, flute, moustache, tarpaulin.
+// Small things of the meadow's story, painted in code: sparrows, bread, flute, tarpaulin.
 import { K, WOOD } from './pix.js'
 
 function sparrow(p, pose, s, cap) {
@@ -22,13 +22,6 @@ export function bread(p) {
 }
 export function flute(p) {
   p.plank(0, -3, 17, 3, '#9dbb54', 3); for (const x of [4, 7, 10, 13]) p.set(x, -2, K('#3e5226')[1]); p.fill(15, -3, 1, 3, '#d2483f', 3); p.edge(.4)
-}
-// Drawn on the faces by an offended Jigglypuff, or one of its family.
-export function moustache(p, kind = 'moustache') {
-  const ink = K('#2a2230')[1]
-  if (kind === 'whiskers') { for (const s of [-1, 1]) for (let r = 0; r < 3; r++) for (let k = 3; k < 7; k++) p.set(s * k, -2 + r * 2 + Math.round((r - 1) * (k - 3) * .3), ink); p.set(0, -2, ink); return }
-  if (kind === 'curls') { for (const s of [-1, 1]) for (const [x, y] of [[0, 0], [1, 0], [2, 1], [3, 1], [4, 1], [5, 1], [6, 0], [7, -1], [7, -2], [6, -3], [5, -2], [1, 1], [2, 0]]) p.set(s * x, y, ink); p.fill(0, 3, 1, 2, '#2a2230', 1); return }
-  for (const s of [-1, 1]) for (let k = 0; k <= 6; k++) { const y = -1 + Math.sin(k * .6) * 1.4 - (k > 4 ? (k - 4) * 1.4 : 0); for (let n = 0; n < (k < 4 ? 2 : 1); n++) p.set(s * k, y + n, ink) }
 }
 // Over the sacks of the flour cart, for the night and the rain.
 export function tarp(p) {

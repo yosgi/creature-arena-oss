@@ -8,6 +8,7 @@ import { single, lampsAt } from '../map_detail.js'
 import { all } from '../maps/index.js'
 import { bubble, rowsOf } from './bond.js'
 import { placeScale, personScale } from './place_size.js'
+import { markedLook } from '../face_marks.js'
 
 const INK = '#253342', PAPER = '#fffaf0'
 const THINGS = all('eggs')
@@ -132,7 +133,7 @@ export function objects(E, s) {
       c.save()
       const anim = stand(c, a, x, y, t, !!art.imgs[ids[a.form] + 'Sleep']), face = faceOf(a, t)
       if (a.form) art.sprite(ids[a.form], x, y, face, art.imgs[ids[a.form] + anim] ? anim : 'Idle', scaleOf(art, ids[a.form], a), now?.phase || 0, !!a.shiny, true)
-      else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : a.look, x, y, face, a.walk ? t * 8 : null, a.place ? personScale(a.place[0]) : .95)
+      else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : markedLook(a.look), x, y, face, a.walk ? t * 8 : null, a.place ? personScale(a.place[0]) : .95)
       c.restore()
     }])
   }

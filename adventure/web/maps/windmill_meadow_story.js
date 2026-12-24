@@ -5,9 +5,10 @@
 import { placeBubble, rowsOf } from '../world/bond.js'
 import { drawEmote, EMOTES } from '../emotes.js'
 import { tr } from '../i18n.js'
+import { markedLook } from '../face_marks.js'
 import { Pix, clamp } from './pix.js'
 import { LIE, UP, lie, up } from './windmill_meadow_snorlax.js'
-import { bird, bread, captain, flute, moustache, tarp } from './windmill_meadow_small.js'
+import { bird, bread, captain, flute, tarp } from './windmill_meadow_small.js'
 import { PROPS } from './windmill_meadow_props.js'
 
 const T = 24, INK = '#253342', mix = (a, b, k) => a + (b - a) * k, frac = v => v - Math.floor(v)
@@ -52,7 +53,7 @@ const upright = o => picture('up' + JSON.stringify(o), () => up(o))
 const small = (name, paint, w, h, ax, ay) => picture(name, () => { const p = new Pix(w, h, ax, ay); paint(p); return p })
 const BIRD = pose => small('bird' + pose, p => bird(p, pose), 22, 20, 11, 17)
 const CAPTAIN = pose => small('captain' + pose, p => captain(p, pose), 30, 28, 15, 24)
-const LOAF = () => small('loaf', bread, 22, 16, 11, 12), PIPE = () => small('flute', flute, 22, 8, 3, 5), HAIR = kind => small('hair' + kind, p => moustache(p, kind), 17, 12, 8, 5)
+const LOAF = () => small('loaf', bread, 22, 16, 11, 12), PIPE = () => small('flute', flute, 22, 8, 3, 5)
 const WAGON = () => { const [w, h, ax, ay, paint] = PROPS.flourcart; return small('wagon', paint, w, h, ax, ay) }
 const COVER = () => { const [w, h, ax, ay, paint] = PROPS.flourcart; return small('wagonCover', p => { paint(p); tarp(p) }, w, h, ax, ay) }
 
@@ -299,7 +300,7 @@ export function draw(art, c, objects, trip, view, pos, t) {
     if (goes) trail(art, m.cart.way.map(q => q.map(px)), (now - m.cart.at) * m.cart.speed)
     if (near(x, y)) objects.push([y + 6, () => {
       const bob = goes ? Math.abs(Math.sin(now * 9)) * 1.2 : 0
-      if (goes) art.hero(18, x - 36, y + 7, 6, t * 11, 1)
+      if (goes) art.hero(markedLook(18), x - 36, y + 7, 6, t * 11, 1)
       put(c, goes || !(dark || wet) ? WAGON() : COVER(), x + (goes ? 0 : 8), y + 8 - bob)
       if (goes) for (let k = 0; k < 4; k++) { const q = frac(now * 1.7 + k / 4); art.oval(x - 26 - q * 12, y - 12 - q * 10, 3 * (1 - q) + 1, 2.4 * (1 - q) + 1, '#fffdf4b0') }
       else if (dark) { art.rect(x + 4, y - 24, 13, 9, '#fffaf0'); art.rect(x + 6, y - 21, 9, 1, '#7a6a58'); art.rect(x + 6, y - 18, 6, 1, '#7a6a58') }
@@ -358,7 +359,6 @@ export function lift(s, i, t) {
   }
   return 0
 }
-const KINDS = ['whiskers', 'moustache', 'curls']
 // A trainer whom the lullaby put to sleep. paint(x, y) draws them standing.
 export function dozing(s, i, t) {
   const m = s.scene.trip?.mead, at = m?.doze?.[i]
@@ -367,14 +367,12 @@ export function dozing(s, i, t) {
 export function doze(art, c, s, i, x, y, t, paint) {
   const m = s.scene.trip.mead, k = ease(span(clock(m, t) - m.doze[i], 0, .5)), side = i ? 1 : -1
   c.save(); c.translate(x - side * 12 * k, y - 4 * k); c.rotate(side * k * 1.5); paint(0, 0)
-  if (KINDS.includes(m.worn?.[i])) put(c, HAIR(m.worn[i]), 0, -15.5)
   c.restore()
   if (k === 1) drawEmote(c, EMOTES.sleep, x + side * 10, y, t, 18)
 }
 // What sits on a head for a while, and the sweat of pushing. (x, y) is the ground point.
 export function wear(art, c, s, i, x, y, face, t) {
   const m = s.scene.trip?.mead, what = m?.worn?.[i]
-  if (KINDS.includes(what) && face !== 4 && face !== 3 && face !== 5) put(c, HAIR(what), x + (face === 6 ? 4 : face === 2 ? -4 : 0), y - 15.5, { sx: face === 6 || face === 2 ? .75 : 1 })
   if (what === 'bird') put(c, CAPTAIN(frac(t * .3) < .1 ? 'peck' : 'sit'), x, y - 31 - (frac(t * .7) > .9 ? 3 : 0), { sx: face >= 5 ? -1 : 1 })
   if (what === 'straw') for (let k = 0; k < 6; k++) { const a = -2.5 + k * .37; art.line(x + (k - 2.5) * 2, y - 28, x + (k - 2.5) * 2 + Math.cos(a) * 6, y - 28 + Math.sin(a) * 6, k % 2 ? '#edc75c' : '#c9972f', 1.6) }
   const at = m?.shove?.[i]
@@ -393,9 +391,6 @@ export function shake(trip, x, y, t) {
 // Bubbles and flying things over the night tint.
 export function overlay(art, c, s, view, pos, t) {
   const m = s.scene.trip?.mead
-  if (m?.hair) for (const p of s.scene.people || []) if (p[2] === 18 || p[0] === 5) wear(art, c, { scene: { trip: { mead: { worn: [m.hair] } } } }, 0, px(p[3]), px(p[4]), p[5] || 0, t)
-  const girl = m?.hair && s.scene.trip.eggs?.scene?.cast?.xiaosui
-  if (girl && girl.pose?.[0] !== 'sleep') wear(art, c, { scene: { trip: { mead: { worn: [m.hair] } } } }, 0, girl.at[0], girl.at[1], girl.face || 0, t)
   if (!m || m.crumbs === undefined) return
   const now = clock(m, t), big = document.documentElement.classList.contains('big-text')
   const gust = now - m.gust
@@ -434,6 +429,8 @@ function say(c, x, y, text, view, size, age, big) {
 
 // ---- Sounds: short existing cues, only for the nearest seat ----
 const CUES = { song: ['heal', -3], doze: ['ui', -7], draw: ['pageTurn', 3], hand: ['rustle', 0], help: ['clap', 0], show: ['jump', -5], pat: ['bump', 5], boing: ['jump', -3], giggle: ['talk', -5], roll: ['stoneShift', -2], hop: ['jump', 0], toot: ['whistle', -7], flop: ['houseFall', -3], gulp: ['bump', 7], wind: ['rustle', -5], straw: ['rustle', 4], bird: ['whistle', 3] }
+// These come from the trainer who makes them, the others from Snorlax.
+const OWN_SOUNDS = new Set(['gulp', 'wind', 'straw', 'bird', 'toot'])
 // Number of a sound -> its time. A restarted server counts from the beginning, at other times.
 const heard = new Map()
 let breaths = -1
@@ -441,16 +438,20 @@ export function sounds(state, me) {
   const m = state.scene.trip?.mead, out = []
   if (!m?.fx) { heard.clear(); return out }
   const mine = state.players[me], other = !state.solo && state.players[1 - me]
-  const gap = p => Math.hypot(p.pos[0] - LANE[0], p.pos[1] - LANE[1])
+  const gap = (p, [x, y] = LANE) => Math.hypot(p.pos[0] - x, p.pos[1] - y)
   // Online and in couch play both hear it, but on one screen only one seat plays it.
   const couch = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-couch')
   if (couch && other && other.region === mine.region && me !== 0) return out
-  for (const [id, kind, at, , extra] of m.fx) {
+  // On one screen the sound belongs to whoever is closer; online everybody hears it from where they are.
+  const ears = couch && other && other.region === mine.region ? [mine, other] : [mine]
+  for (const [id, kind, at, seat, extra] of m.fx) {
     if (heard.get(id) === at || m.now < at) continue
     heard.set(id, at)
     if (m.now - at > 1.2 || !CUES[kind]) continue
     const [cue, pitch] = kind === 'hand' && extra === 'flute' ? ['whistle', [0, 4, 7, 12][(m.move?.n || 1) - 1 & 3]] : kind === 'help' && extra === 'bread' ? ['rustle', 6] : CUES[kind]
-    out.push([cue, { pitch }])
+    const by = OWN_SOUNDS.has(kind) && state.players[seat], from = by && by.region === mine.region ? by.pos : ['hop', 'flop', 'boing'].includes(kind) && m.nap ? [px(NAPS[m.nap][0]), px(NAPS[m.nap][1])] : LANE
+    const volume = clamp(1.25 - Math.min(...ears.map(p => gap(p, from))) / 400, 0, 1)
+    if (volume > .03) out.push([cue, { pitch, volume }])
   }
   const n = Math.floor(m.now / SNORE - .1)
   if (n !== breaths) { breaths = n; const far = gap(mine); if (m.crumbs && !m.move && far < 260 && !state.scene.conversation) out.push(['dragonPurr', { pitch: -4, volume: .3 * (1 - far / 260) }]) }

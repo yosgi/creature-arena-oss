@@ -4,6 +4,7 @@
 // the arms. The sword stays in the right hand and the shield in the left in every direction: facing
 // the camera both are in front, sword on the left of the picture; from behind the shield is mostly
 // hidden; facing right the sword is on the near side, facing left the shield is.
+import { drawMark } from './face_marks.js'
 import { ART, BEHIND, CAPES, HEADS, HEADS_SIDE, LIGHT_HEADS, ON_FACE, PACKS, TWO_SIDED, WINGS, grid, outline, paint } from './gear_items.js'
 
 export { LIGHT_HEADS }
@@ -104,6 +105,7 @@ export function drawGear(g, a, { direction, layer, walking, frame, time = 0, hea
   const beat = walking ? [0, 1, 2, 2, 1, 0][frame] : [1, 1, 2, 1, 1, 0][Math.floor(time * 2.2) % 6]
   const behind = front === (direction === UP)      // back items are in front when seen from behind
   const view = side ? 'side' : direction === UP ? 'back' : 'front'
+  if (front && a.drawn) drawMark(g, a.drawn, view, bob)
   if (CAPES[a.back]) {
     if (behind) put(g, stamp(a.back + ':' + view + beat, () => cape(a.back, view, beat)), 0, bob)
     if (front && direction === DOWN) put(g, stamp('clasp:' + a.back, () => clasp(a.back)), 0, bob)

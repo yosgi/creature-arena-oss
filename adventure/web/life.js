@@ -10,6 +10,7 @@ import {owns as ownsMeadow} from './maps/windmill_meadow_story.js'
 import * as valley from './valley.js'
 import {drawTeacher} from './steeds.js'
 import {umbrella} from './weather.js'
+import {markedLook} from './face_marks.js'
 import {placeScale, personScale} from './world/place_size.js'
 import {spot as townSpot, orangeTag} from './town.js'
 // Number of outdoor regions and their looks, passed in by configure once info.json has loaded.
@@ -148,7 +149,7 @@ export function residents(art,objects,people,near,t,wet=0,hop=()=>0) {
     const u=i*24+12,v=j*24+12, me=near.reduce((a,b)=>Math.hypot(b[0]-u,b[1]-v)<Math.hypot(a[0]-u,a[1]-v)?b:a)
     const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
     objects.push([v,()=>{
-      art.hero(look,u,v-hop(name),face,moving?t*6:null,1)
+      art.hero(markedLook(look),u,v-hop(name),face,moving?t*6:null,1)
       if(wet>.12)umbrella(art,u,v,n)
       const y=v-(wet>.12?50:33)+Math.sin(t*2+n)
       art.oval(u,y,7,5,'#253342')

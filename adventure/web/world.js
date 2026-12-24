@@ -11,6 +11,7 @@ import { tr } from './i18n.js'
 import * as life from './life.js'
 import * as north from './north.js'
 import * as meadow from './maps/windmill_meadow_story.js'
+import { markFaces } from './face_marks.js'
 import { drawEmote } from './emotes.js'
 import * as actions from './actions.js'
 import { roadworks } from './roadworks.js'
@@ -346,6 +347,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // of the current seat.
   const {z:region,map,indoor,width,height,model}=R
   const rides=s.scene.trip?.lakeRides||[]
+  markFaces(s)
   // Positions come interpolated from frame. If this state's region differs from the one frame used
   // (an older state, the player has just passed a door), or frame does not know the player, use the
   // state as it is instead of coordinates from another region. Followers are drawn only when
