@@ -257,19 +257,33 @@ export const nearest = (players, z, u, v, me) => (players || []).filter(p => p?.
   .reduce((best, p) => hypot(p[0] - u, p[1] - v) < hypot(best[0] - u, best[1] - v) - .01 ? p : best, me)
 // Whether the line on screen is about these two. Other talks have gestures as well.
 export const theirTalk = (acts, close) => acts.length ? acts.some(a => /^(axiang|xiaomang|lamb):/.test(a)) : close
-function pair(art, c, objects, s, u, v, near, t, now, up = 0, moved = 0) { // up, moved: how far they have made room
+// Xiaomang leaves the place beside the lamb to whoever comes to it: she steps behind the parasol and
+// watches from there, over the top of it, and comes back when they have left.
+// While they lay the blanket she stays, or comes over to see it.
+const besideLamb = { k: 1, come: 0, t: 0 }
+function leaves(taken, blanket, t) {
+  const o = besideLamb, dt = clamp(t - o.t, 0, .1)
+  o.t = t; o.k = clamp(o.k + (taken ? -dt : dt) * 1.4); o.come = clamp(o.come + (blanket ? dt : -dt) * .7)
+  return [o.k, soft(o.come)]
+}
+const NEAR_LAMB = 66, BEHIND = [10, -35]
+// up, moved: how far they have made room; taken: somebody is at the lamb.
+export function pair(art, c, objects, s, u, v, near, t, now, up = 0, moved = 0, taken = false, blanket = false) {
   if (s.flee) return flight(art, c, objects, s.flee, now, t)
   const face = (x, y) => toward(near[0], near[1], x, y), talking = art.talking && theirTalk([...gestures.keys()], hypot(near[0] - u, near[1] - v) < 60)
   const play = talking ? { man: gesture('axiang', t), mate: gesture('xiaomang', t), x: 0 } : comedy(s.mood, now, near, u, v)
-  const x = u + play.x, home = [u + 25, v + 5], side = [u - moved + 23, v + up + TILE * 3 + 2], k = play.k || 0
-  const [a, b] = [mix(home[0], side[0], k), mix(home[1], side[1], k)]
+  const x = u + play.x, home = [u + 25, v + 5], lamb = [u - moved, v + up + TILE * 3], [room, come] = leaves(taken, blanket, t), k = max(play.k || 0, come), called = come > (play.k || 0) && come < 1
+  const aside = 1 - soft(room), there = [mix(lamb[0] + 23, lamb[0] + BEHIND[0], aside), mix(lamb[1] + 2, lamb[1] + BEHIND[1], aside)]
+  const [a, b] = [mix(home[0], there[0], k), mix(home[1], there[1], k)], steps = room > 0 && room < 1 && k > .1, walks = play.go && k < 1 || steps || called
+  const watches = k > 0 && aside > .5, love = play.love && !aside
   objects.push([v, () => {
     person(art, c, s.trainer, x, v, play.turn ?? (play.man[0] === 'away' ? 4 : ['clap', 'jump', 'slump'].includes(play.man[0]) ? 0 : face(x, v)), t, { pose: play.man[0], age: play.man[1], step: play.step ?? null })
     if (s.call && !art.talking) onTop(c, () => callMark(art, x, v - 4, t))
   }])
   objects.push([b, () => {
-    person(art, c, MATE, a, b, play.love ? 2 : play.go ? (play.back ? 4 : 0) : play.mate[0] === 'away' ? 6 : face(a, b), t, { pose: play.mate[0], age: play.mate[1], step: play.go })
-    if (play.love) drawEmote(c, EMOTES.heart, a, b, t, 30)
+    const turn = love ? 2 : steps ? (taken ? 4 : 0) : blanket ? 0 : called ? 4 : play.go && k < 1 ? (play.back ? 4 : 0) : play.mate[0] === 'away' ? 6 : watches ? 0 : face(a, b)
+    person(art, c, MATE, a, b, turn, t, { pose: aside ? null : play.mate[0], age: play.mate[1], step: walks ? now * 9 : null })
+    if (love) drawEmote(c, EMOTES.heart, a, b, t, 30)
   }])
 }
 // They bow, give back what they took, and run down the lane. Xiaomang looks round once.
@@ -561,6 +575,10 @@ function uneasy(art, c, objects, t, now, ids) {
 
 // The old dog and the ewe are what one came for: no hint lies on them, while others may be covered a little.
 const whole = (u, v) => [u - 17, v - 30, u + 17, v + 3]
+const atLamb = (trip, players, z) => {
+  const s = trip.spots.find(q => q.id === 'ranch_sheep'), [u, v] = s ? at(s.x, s.y) : [0, 0]
+  return !!s && (players || []).some(p => p?.pos && p.region === z && hypot(p.pos[0] - u, p.pos[1] - v) < NEAR_LAMB)
+}
 export function draw(art, c, objects, trip, view, t, ids, players) {
   if (!trip.ranch) return
   const now = clock(trip, t), acts = trip.ranch.acts, seen = (u, v, m = 90) => u > view.x - m && v > view.y - 30 && u < view.x + view.w + m && v < view.y + view.h + 110
@@ -575,7 +593,7 @@ export function draw(art, c, objects, trip, view, t, ids, players) {
     if (!seen(u, v)) continue
     if (s.id === 'ranch_sheep') labels.partner(u, v).forEach(labels.keepFree)
     else if (s.id !== 'farm_kite') labels.keepFree(s.id === 'farm_ewe' ? whole(u, v) : labels.resident(u, v))
-    if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, nearest(players, s.z, u, v, near), t, now, up, u - q)
+    if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, nearest(players, s.z, u, v, near), t, now, up, u - q, atLamb(trip, players, s.z), layingNow(trip, t)?.id === 'ranch_sheep')
     else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, near, t, now, ids, caught, onto(s))])
     else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, near, t, now, ids, acts.strap, onto(s))])
     else if (WORK[s.id]) objects.push([v, () => atWork(art, c, s, u, v, near, t)])
