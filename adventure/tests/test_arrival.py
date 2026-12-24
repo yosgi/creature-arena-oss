@@ -291,6 +291,28 @@ class Page(unittest.TestCase):
         self.assertEqual(3, len(got[3]))
         self.assertTrue(all(b-a >= 24 for a, b in zip(got[3], got[3][1:])), got[3])
 
+    def test_a_notice_out_of_the_dark_is_not_pushed_away_by_the_next(self):
+        # Twenty states a second. One notice at 0, one `gap` seconds later; the picture opens at `dark`.
+        table = {2.5: ((0, 0, 2.5), (.5, .5, 2.9), (1, 1, 3.4), (1.5, 1.5, 3.9), (2, 2, 4.4), (2.4, 2.4, 4.8),
+                       (2.6, 2.6, 5), (3.5, 3.5, 5.9), (4, 4, 6.4)),
+                 6: ((0, 0, 6), (2.6, 2.6, 6), (3.5, 3.5, 6), (4, 4, 6.4)),
+                 # Without a dark the next one takes the place at once, as ever.
+                 1: ((0, 0, 1),)}
+        for gap, rows in table.items():
+            for dark, first, second in rows:
+                with self.subTest(gap=gap, dark=dark):
+                    got = page("""
+                      let now=performance.now(); performance.now=()=>now
+                      const t0=now, DARK=%f, GAP=%f, at=[]; show(DARK===0)
+                      for(let n=0;n<160;n++){const t=n*.05, had=said.length; now=t0+t*1000
+                        if(DARK && t>=DARK)show(true)
+                        update(s=>{s.scene.notice=t<GAP?[1,'一','a']:[2,'二','b']}); F.resume(state(),0)
+                        for(const text of said.slice(had))at.push([text,t])}
+                      out(at)""" % (dark, gap))
+                    self.assertEqual(['一', '二'], [q[0] for q in got])
+                    for want, q in zip((first, second), got):
+                        self.assertAlmostEqual(want, q[1], delta=.06)
+
     def test_waiting_notices_stay_behind_on_a_change_of_map_but_a_gain_comes_along(self):
         got = page("""
           const R=await import(url+'field/reward.js'), gain=[7,0,'pikachu',5,0,1,0,2,'gift',0,'normal']
