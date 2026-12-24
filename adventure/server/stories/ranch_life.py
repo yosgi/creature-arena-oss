@@ -417,7 +417,8 @@ class RanchLife:
 def egg_open(egg):
     """When an easter egg may begin. The counting comes back every evening once it has been seen."""
     def bird(f):
-        return KITE in f.flags and LETTER not in f.flags
+        # Bean goes on writing: once the kite or the boat has brought an answer, there is a next letter.
+        return KITE in f.flags and (LETTER not in f.flags or REPLY in f.flags and f.farm_letter()[0] != 'bird')
 
     def count(f):
         # With the strap in the bag, giving it to him comes first.
@@ -432,8 +433,9 @@ def egg_open(egg):
 
 def letter_sent(f, seats):
     """A partner carries the letter: the same step as the kite or the boat."""
-    if LETTER in f.flags:
+    if f.farm_letter()[0] == 'bird':
         return
+    f.flags.pop(REPLY, None)  # the answer to this letter is still to come
     f.flags[LETTER] = f'bird:{f.life.day(f.now)}'
     f.flags[FLOWN] = f.egg_scene['cast']['partner']['form']
     f.farm_note('它叼着小豆的信飞走了，天黑也没回来。')

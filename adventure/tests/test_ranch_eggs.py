@@ -4,7 +4,7 @@ import unittest
 from activities.life import HOUR
 from stories import eggs
 from stories.ranch_life import (COUNTED, DOG, DOG_HOME, EGGS, EWE, FLOWN, KITE, KITE_KID, LETTER,
-                                RANCH, ROPE)
+                                RANCH, REPLY, ROPE)
 from test_eggs import EggCase
 from world.places import SPOTS
 from world.regions import center
@@ -82,6 +82,17 @@ class RanchEggs(EggCase):
         self.assertEqual('pidgeot', self.f.flags[FLOWN])
         # It is away: somebody else walks in front.
         self.assertNotEqual('pidgeot', self.f.players[0]['lead'])
+
+    def test_a_later_letter_can_still_fly(self):
+        self.give('pidgeot')
+        self.f.flags.update({KITE: '1', LETTER: 'mail:%d' % self.f.life.day(self.f.now)})
+        self.stand(39, 17)
+        self.assertFalse(self.f.egg_open(eggs.TABLE['letter_bird']))  # the first is still on its way
+        self.f.flags[REPLY] = '1'
+        self.scene(KITE_KID)
+        self.assertTrue(self.f.flags[LETTER].startswith('bird:'))
+        self.assertNotIn(REPLY, self.f.flags)
+        self.assertFalse(self.f.egg_open(eggs.TABLE['letter_bird']))
 
     def test_who_only_swims_or_runs_cannot_carry_it(self):
         who = eggs.TABLE['letter_bird'].who
