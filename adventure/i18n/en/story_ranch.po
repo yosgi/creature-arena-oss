@@ -293,7 +293,7 @@ msgstr "I'll ask what the sheep is called first. By the way, that big barn with 
 msgid "牧场里的喊声"
 msgstr "Someone's shouting at the Ranch"
 
-#: server/stories/ranch.py server/stories/ranch_life.py
+#: server/stories/ranch.py server/stories/ranch_blanket.py server/stories/ranch_life.py
 msgid "小卷"
 msgstr "Curly"
 
@@ -450,6 +450,94 @@ msgstr "When the real shepherd came, Mango was the first to speak up and tell Ji
 #: server/stories/ranch.py
 msgid "小卷头顶那把小纸伞，大概是小芒撑的。伞留下了。"
 msgstr "The little parasol over Curly was probably Mango's. It stayed behind."
+
+#: server/stories/ranch_blanket.py
+msgid "小卷往毯子底下拱了拱，尾巴尖亮了一下，睡得更沉了。"
+msgstr "Curly snuggled under the blanket. The tip of its tail lit up once, and it slept even deeper."
+
+#: server/stories/ranch_blanket.py
+msgid "白糖低头闻了闻毯子，把下巴搁在上面，慢慢闭上了眼睛。"
+msgstr "Sugar sniffed at the blanket, laid her chin on it and slowly closed her eyes."
+
+#: server/stories/ranch_blanket.py
+msgid "白糖在草药房后头，躺在干草上的那只就是。"
+msgstr "Sugar's behind the herbalist's, the one lying on the straw."
+
+#: server/stories/ranch_blanket.py
+msgid "小卷这会儿醒着呢。等阿牧领它回了家，它打起盹来，再替它盖上。"
+msgstr "Curly's awake just now. Lay it on once Shep has brought the little one home for a nap."
+
+#: server/stories/ranch_blanket.py
+msgid "小卷在牧人小屋边上打盹，跟着阿牧就找着了。"
+msgstr "Curly's napping by the herder's hut. Find Shep and you've found it."
+
+#: server/stories/ranch_blanket.py
+msgid "小卷在南边草地上打盹，头顶撑着小纸伞的那只就是。"
+msgstr "Curly's napping on the south meadow, the one under the little paper parasol."
+
+#: server/stories/ranch_blanket.py
+msgid "盖上毯子"
+msgstr "Lay the blanket on"
+
+#: server/stories/ranch_blanket.py
+msgid "等好友抱毯子来"
+msgstr "Wait for the blanket"
+
+#: server/stories/ranch_blanket.py server/stories/ranch_life.py
+msgid "白糖"
+msgstr "Sugar"
+
+#: server/stories/ranch_blanket.py
+msgid "{who}在等你呢。下马来，一起盖上吧。"
+msgstr "{who} is waiting for you. Hop off, and lay the blanket on together."
+
+#: server/stories/ranch_blanket.py
+msgid "{who}在等你呢。收了鱼竿，一起盖上吧。"
+msgstr "{who} is waiting for you. Reel in, and lay the blanket on together."
+
+#: server/stories/ranch_blanket.py
+msgid "{who}在等你呢。起来吧，一起把毯子盖上。"
+msgstr "{who} is waiting for you. Up you get, and lay the blanket on together."
+
+#: server/stories/ranch_blanket.py
+msgid "{who}在等你呢。这边说完了，就一起盖上吧。"
+msgstr "{who} is waiting for you. Finish up here, then lay the blanket on together."
+
+#: server/stories/ranch_blanket.py
+msgid "毯子在{who}怀里呢。等{who}抱过来，再一起盖上。"
+msgstr "{who} has the blanket. Wait for {who} to bring it over, then lay it on together."
+
+#: server/stories/ranch_blanket.py
+msgid "{who}在{whose}身边等着，把毯子抱过去吧。"
+msgstr "{who} is waiting beside {whose}. Bring the blanket over!"
+
+#: server/stories/ranch_blanket.py
+msgid "{who}的伙伴把毯子驮过来了。{whose}等着呢，替它盖上吧。"
+msgstr "{who}'s partner has brought the blanket over. {whose} is waiting, so go ahead and lay it on."
+
+#: server/stories/ranch_blanket.py
+msgid "你的伙伴把毯子给{who}送过去了。忙完了，也来看看{whose}吧。"
+msgstr "Your partner took the blanket over to {who}. Come and see {whose} too when you have a moment."
+
+#: server/stories/ranch_blanket.py
+msgid "毯子轻轻盖在了小卷身上。它没醒，往里头拱了拱。"
+msgstr "We laid the blanket gently over Curly. It didn't wake, it just snuggled in."
+
+#: server/stories/ranch_blanket.py
+msgid "毯子轻轻盖在了白糖身上。它闻了闻，把下巴搁了上去。"
+msgstr "We laid the blanket gently over Sugar. She sniffed at it and laid her chin on it."
+
+#: server/stories/ranch_blanket.py
+msgid "嘘，先等它睡稳。"
+msgstr "Shh, let it settle first."
+
+#: server/stories/ranch_blanket.py
+msgid "毯子抱好了。"
+msgstr "You have the blanket. "
+
+#: server/stories/ranch_blanket.py
+msgid "毯子在{who}怀里。"
+msgstr "{who} has the blanket."
 
 #: server/stories/ranch_eggs.py
 msgid "它比大麦高出一大截，就趴了下来，把头放得跟它一样低。"
@@ -793,14 +881,6 @@ msgid "昨天线断了，风筝往东南飞了。他站在那儿等它自己飞�
 msgstr "Yesterday the string broke, and the kite blew off to the south-east. And there my Bean stands, waiting for it to fly home, and won't come in however much I call."
 
 #: server/stories/ranch_life.py
-msgid "小卷往毯子底下拱了拱，尾巴尖亮了一下，睡得更沉了。"
-msgstr "Curly snuggled under the blanket. The tip of its tail lit up once, and it slept even deeper."
-
-#: server/stories/ranch_life.py
-msgid "白糖低头闻了闻毯子，把下巴搁在上面，慢慢闭上了眼睛。"
-msgstr "Sugar sniffed at the blanket, laid her chin on it and slowly closed her eyes."
-
-#: server/stories/ranch_life.py
 msgid "陪它坐坐"
 msgstr "Sit with him"
 
@@ -930,10 +1010,6 @@ msgstr "Take down the kite"
 #: server/stories/ranch_life.py
 msgid "大麦"
 msgstr "Barley"
-
-#: server/stories/ranch_life.py
-msgid "白糖"
-msgstr "Sugar"
 
 #. said by 旁白
 #: server/stories/ranch_life.py
@@ -1291,82 +1367,6 @@ msgstr "You took down Bean's kite"
 #: server/stories/ranch_life.py
 msgid "老杜说，大麦在等老羊白糖。白糖在草药房旁边养腿。"
 msgstr "Old Duke says Barley is waiting for Sugar, the old sheep. She's resting her legs beside the herbalist's."
-
-#: server/stories/ranch_life.py
-msgid "白糖在草药房后头，躺在干草上的那只就是。"
-msgstr "Sugar's behind the herbalist's, the one lying on the straw."
-
-#: server/stories/ranch_life.py
-msgid "小卷这会儿醒着呢。等阿牧领它回了家，它打起盹来，再替它盖上。"
-msgstr "Curly's awake just now. Lay it on once Shep has brought the little one home for a nap."
-
-#: server/stories/ranch_life.py
-msgid "小卷在牧人小屋边上打盹，跟着阿牧就找着了。"
-msgstr "Curly's napping by the herder's hut. Find Shep and you've found it."
-
-#: server/stories/ranch_life.py
-msgid "小卷在南边草地上打盹，头顶撑着小纸伞的那只就是。"
-msgstr "Curly's napping on the south meadow, the one under the little paper parasol."
-
-#: server/stories/ranch_life.py
-msgid "盖上毯子"
-msgstr "Lay the blanket on"
-
-#: server/stories/ranch_life.py
-msgid "等好友抱毯子来"
-msgstr "Wait for the blanket"
-
-#: server/stories/ranch_life.py
-msgid "{who}在等你呢。下马来，一起盖上吧。"
-msgstr "{who} is waiting for you. Hop off, and lay the blanket on together."
-
-#: server/stories/ranch_life.py
-msgid "{who}在等你呢。收了鱼竿，一起盖上吧。"
-msgstr "{who} is waiting for you. Reel in, and lay the blanket on together."
-
-#: server/stories/ranch_life.py
-msgid "{who}在等你呢。起来吧，一起把毯子盖上。"
-msgstr "{who} is waiting for you. Up you get, and lay the blanket on together."
-
-#: server/stories/ranch_life.py
-msgid "{who}在等你呢。这边说完了，就一起盖上吧。"
-msgstr "{who} is waiting for you. Finish up here, then lay the blanket on together."
-
-#: server/stories/ranch_life.py
-msgid "毯子在{who}怀里呢。等{who}抱过来，再一起盖上。"
-msgstr "{who} has the blanket. Wait for {who} to bring it over, then lay it on together."
-
-#: server/stories/ranch_life.py
-msgid "{who}在{whose}身边等着，把毯子抱过去吧。"
-msgstr "{who} is waiting beside {whose}. Bring the blanket over!"
-
-#: server/stories/ranch_life.py
-msgid "{who}的伙伴把毯子驮过来了。{whose}等着呢，替它盖上吧。"
-msgstr "{who}'s partner has brought the blanket over. {whose} is waiting, so go ahead and lay it on."
-
-#: server/stories/ranch_life.py
-msgid "你的伙伴把毯子给{who}送过去了。忙完了，也来看看{whose}吧。"
-msgstr "Your partner took the blanket over to {who}. Come and see {whose} too when you have a moment."
-
-#: server/stories/ranch_life.py
-msgid "毯子轻轻盖在了小卷身上。它没醒，往里头拱了拱。"
-msgstr "We laid the blanket gently over Curly. It didn't wake, it just snuggled in."
-
-#: server/stories/ranch_life.py
-msgid "毯子轻轻盖在了白糖身上。它闻了闻，把下巴搁了上去。"
-msgstr "We laid the blanket gently over Sugar. She sniffed at it and laid her chin on it."
-
-#: server/stories/ranch_life.py
-msgid "嘘，先等它睡稳。"
-msgstr "Shh, let it settle first."
-
-#: server/stories/ranch_life.py
-msgid "毯子抱好了。"
-msgstr "You have the blanket. "
-
-#: server/stories/ranch_life.py
-msgid "毯子在{who}怀里。"
-msgstr "{who} has the blanket."
 
 #: server/stories/ranch_life.py
 msgid "大麦跑起来了！"

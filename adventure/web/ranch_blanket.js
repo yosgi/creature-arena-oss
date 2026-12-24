@@ -1,4 +1,4 @@
-// Granny Mian's blanket on its way to the sheep (server/stories/ranch_life.py): folded in the arms of
+// Granny Mian's blanket on its way to the sheep (server/stories/ranch_blanket.py): folded in the arms of
 // one trainer, or between the two when they walk side by side, and then laid over the sheep.
 
 const { abs, max, min, sin, PI } = Math
