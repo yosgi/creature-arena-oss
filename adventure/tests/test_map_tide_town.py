@@ -390,6 +390,31 @@ class Together(Base):
             self.assertNotIn(key, {r['id'] for r in f.view(0)['play']})
             f.gate_open = opened
 
+    def test_there_is_no_way_round_a_closed_road(self):
+        """Nobody gets behind the fence on foot, and an older save that stands there is let out."""
+        f = self.f
+        f.gate_open = lambda a, b, revealed=None: False
+        walls = f.walls(0, TOWN)
+        for key, gate, behind in (('tide_west_shut', (4, 24), [*town.block(2, 24, 4, 26), (5, 26)]),
+                                  ('tide_east_shut', (59, 24), town.block(59, 22, 61, 24))):
+            front, fence = PLAY[key]['at'], set(walls)-set(behind)
+            self.assertLessEqual(set(behind), set(walls))
+            seen, todo = {gate}, [gate]  # everywhere one gets from the exit without crossing the fence
+            while todo:
+                x, y = todo.pop()
+                for q in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
+                    if q not in seen and MAPS[TOWN]['rows'][q[1]][q[0]] in PASSABLE and q not in fence:
+                        seen.add(q)
+                        todo.append(q)
+            self.assertLessEqual(seen, set(behind), key)
+            f.players[0].update(region=TOWN, pos=center(*gate))
+            map_play.let_out(f)
+            self.assertEqual(front, tuple(cell(f.players[0]['pos'])))
+        f.gate_open = lambda a, b, revealed=None: True
+        f.players[0]['pos'] = center(4, 24)
+        map_play.let_out(f)
+        self.assertEqual((4, 24), tuple(cell(f.players[0]['pos'])))
+
     @unittest.skipUnless(shutil.which('node'), 'node not installed')
     def test_a_partner_that_appears_beside_a_fence_is_not_in_it(self):
         # After loading or a warp the follower gets a place of its own beside its trainer.

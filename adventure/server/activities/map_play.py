@@ -13,7 +13,7 @@ from math import dist, hypot
 from i18n import say
 from stories.episode import Episode
 from world import map_detail
-from world.regions import OUTDOORS, Z, center, clear
+from world.regions import OUTDOORS, Z, cell, center, clear
 
 SPOTS = {p['id']: dict(p, z=Z(name)) for name, rows in map_detail.PLAY.items() for p in rows}
 HERE = {}
@@ -272,6 +272,7 @@ class MapPlay:
             if (self.walking(i) or self.fights[i] or self.results[i] or self.panel[i]
                 or self.players[i].get('ride') or not self.play_near(i, r['id'])):
                 self.play_stand(i)
+        let_out(self)
         for step in TICKS:
             step(self)
         return self.roll_ball(dt)
@@ -310,6 +311,15 @@ class MapPlay:
 
 def fences(f, z):
     return [cell for s in HERE.get(z, ()) if 'shut' in s and f.play_there(s) for cell in s['walls']]
+
+
+def let_out(f):
+    """Whoever is on the ground behind a fence (an older save, a jump) steps out in front of it."""
+    for i, p in enumerate(f.players):
+        for s in HERE.get(p['region'], ()):
+            if 'shut' in s and cell(p['pos']) in s['walls'] and f.play_there(s):
+                f.stop(i)
+                p['pos'] = center(*s['at'])
 
 
 def hush(f, i):

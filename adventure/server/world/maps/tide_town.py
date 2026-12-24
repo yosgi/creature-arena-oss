@@ -83,6 +83,11 @@ def quiet(x, y):
     return 17 <= y <= 38 and 14 <= x <= 53 or 40 <= x <= 47 and 9 <= y <= 13
 
 
+def block(x0, y0, x1, y1):
+    """All cells of a rectangle: the ground behind a fence, where nobody stands while it is there."""
+    return [(x, y) for y in range(y0, y1+1) for x in range(x0, x1+1)]
+
+
 def row_of(n):
     return [(k, 0) for k in range(n)]
 
@@ -199,10 +204,10 @@ PLAY = [
          aim=(0, -1), stand=((-8, 2, 4), (22, 2, 4))),
     # Roads that are not open yet: a fence, and what lies about there.
     dict(id='tide_west_shut', at=(7, 24), do='look', verb='看看', name='拦路的围栏', shut='rocky_shore',
-         aim=(-1, 0), walls=((5, 24), (5, 25), (5, 23)),
+         aim=(-1, 0), walls=((5, 24), (5, 25), (5, 23), (2, 23), (3, 23), (4, 23), (6, 26), *block(2, 24, 4, 26), (5, 26)),
          lines=dict(day='木牌上写着「浪把栈道的板子卷走了，修好再走」。旁边堆着新锯的木板。', night='围栏上挂着一盏灯。那头黑乎乎的，浪声很近。')),
     dict(id='tide_east_shut', at=(56, 24), do='look', verb='看看', name='拦路的围栏', shut='white_sand',
-         aim=(1, 0), walls=((58, 22), (58, 23), (58, 24)),
+         aim=(1, 0), walls=((58, 22), (58, 23), (58, 24), (60, 21), (59, 25), (60, 25), *block(59, 22, 61, 24)),
          lines=dict(day='木牌上写着「沙子把路埋了，正在挖」。桶里还插着一把铲子。', night='围栏上挂着一盏灯。今天挖到这里，沙堆又高了一点。')),
     dict(id='tide_trail_shut', at=(20, 14), do='look', verb='看看', name='拦路的围栏', shut='evergreen_wood',
          walls=((18, 13), (19, 13), (20, 13), (21, 13)),

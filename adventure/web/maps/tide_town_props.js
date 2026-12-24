@@ -177,7 +177,7 @@ export const PROPS = {
     if (v === 2) { p.ball(9, -1, 3.4, 2.4, '#f3dcc8'); p.line(9, -3, 9, 0, '#c98a7a', 3) }
     p.edge(.5).shadow(0, 1, 18, 3)
   }],
-  tt_shut: [92, 92, 46, 70, (p, v) => { // a closed road: three trestles across it, a board with a picture, tools
+  tt_shut: [92, 92, 46, 70, (p, v) => { // a closed road: three trestles across it, a board with a picture, tools; 3: one trestle for the grass beside it
     if (v === 2) { // the forest path: a tree lies across, half sawn through
       p.shadow(0, -8, 40, 5)
       for (let i = -38; i < 39; i++) for (let j = -8; j < 8; j++) if (Math.abs(i + 3) > 1 || j > 2) p.set(i, -14 + j + Math.round(i * .08), K(WOOD)[j < -5 ? 5 : j < -1 ? 4 : j < 3 ? 3 : j < 6 ? 2 : 1])
@@ -185,7 +185,8 @@ export const PROPS = {
       for (const [x, y] of [[-37, -24], [-28, -30], [-42, -14], [-20, -25]]) p.ball(x, y, 9, 7, LEAF, { noise: .3 })
       p.line(-3, -13, 8, -34, IRON, 4, 2); p.line(8, -34, 13, -36, WOOD, 4, 3); p.ball(4, 0, 8, 3, TAN, { noise: .2 })
     }
-    for (const [x, y] of v === 2 ? [[-21, 16], [21, 16]] : [[-14, -22], [-4, 2], [6, 20]]) { for (const s of [-15, 13]) { p.line(x + s, y, x + s + 2, y - 17, WOOD, 3, 3); p.line(x + s + 5, y, x + s + 3, y - 17, DARK, 3, 3) } for (let i = -19; i < 22; i++) for (let j = 0; j < 6; j++) p.set(x + i, y - 18 + j, K(Math.floor((i + 40 + j) / 7) % 2 ? CREAM : RED)[j === 0 ? 5 : j === 5 ? 1 : 3]) }
+    for (const [x, y] of v === 3 ? [[0, 0]] : v === 2 ? [[-21, 16], [21, 16]] : [[-14, -22], [-4, 2], [6, 20]]) { for (const s of [-15, 13]) { p.line(x + s, y, x + s + 2, y - 17, WOOD, 3, 3); p.line(x + s + 5, y, x + s + 3, y - 17, DARK, 3, 3) } for (let i = -19; i < 22; i++) for (let j = 0; j < 6; j++) p.set(x + i, y - 18 + j, K(Math.floor((i + 40 + j) / 7) % 2 ? CREAM : RED)[j === 0 ? 5 : j === 5 ? 1 : 3]) }
+    if (v === 3) return p.edge().shadow(1, 0, 20, 3)
     const s = v === 2 ? 1 : v ? -11 : 11; p.post(s - 1, -44, 3, v === 2 ? 58 : 40, DARK); p.fill(s - 4, -42, 8, 9, IRON, 2); p.fill(s - 3, -41, 6, 7, '#ffe9a8', 5); p.fill(s - 5, -44, 10, 2, IRON, 4)
     if (v === 2) { /* everything of it lies behind the trestles */ }
     else if (v) { p.ball(-24, 9, 14, 7, '#e3c98f', { noise: .2 }); p.line(-26, 6, -30, -14, WOOD, 4, 2); p.fill(-34, -20, 8, 7, IRON, 4); p.post(-13, 3, 9, 9, BLUE, 0); p.fill(-14, 3, 11, 1, BLUE, 5); p.ball(-9, 3, 4, 2, '#e3c98f') }

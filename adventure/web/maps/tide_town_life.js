@@ -239,6 +239,8 @@ function shut(E) {
     if (!west && !(g.x === 59 && g.y === 24) || !seen(E, U(side), V(24))) continue
     const { art, objects, t, dark } = E
     E.objects.push([V(25) - 14 + low, () => E.sprite('tt_shut', west ? 0 : 1, U(side), V(24) + low)])
+    // Beside it the way round is closed as well, on both sides of the road.
+    for (const [x, y] of west ? [[42, V(23)], [80, V(23) + 1], [U(6) - 2, V(26) - 4]] : [[U(60) + 4, V(21)], [U(59) + 14, V(25) - 4]]) objects.push([y, () => E.sprite('tt_shut', 3, x, y)])
     objects.push([V(25) - 13 + low, () => { if (dark > .1) art.glow(U(side) + (west ? 11 : -11), V(24) - 42 + low, 20 + Math.sin(t * 3) * 2, '#ffcf7a99') }])
   }
 }
