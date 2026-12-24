@@ -6,8 +6,8 @@ mounts and bond) use the same record because they run between the stories in eve
 from functools import lru_cache
 
 from activities import bond, gyms, map_play, mounts, tide_play  # noqa: F401, tide_play adds to map_play
-from stories import (bay, chapter1, chapter2, chapter3, chapter4, chapter5, elites, fog, home_gyms,
-                     homeland, homes, lake, lamplight, maple_town, meadow, north, ranch, ranch_life,
+from stories import (bay, chapter1, chapter2, chapter3, chapter4, chapter5, egg_scene, eggs, elites, fog,
+                     home_gyms, homeland, homes, lake, lamplight, maple_town, meadow, north, ranch, ranch_life,
                      reins, school, sprout, story_order, tide, valley)
 from world import places
 
@@ -17,7 +17,7 @@ from world import places
 EPISODES = tuple(module.EPISODE for module in (
     gyms, bay, tide, meadow, home_gyms, ranch, lake, elites, lamplight, homeland, chapter1,
     chapter3, chapter4, chapter5, fog, school, north, valley, chapter2, ranch_life, reins, map_play,
-    maple_town, mounts, homes, sprout, bond, story_order))
+    maple_town, mounts, homes, sprout, bond, story_order, egg_scene))
 
 # The older stories run in this order in every step. They share random numbers and flags, so do
 # not reorder them. Stories that are not listed run afterwards, in the order of EPISODES.
@@ -27,6 +27,8 @@ TICK_ORDER = ('chapter2', 'chapter3', 'chapter4', 'chapter5', 'north', 'lake', '
 for _episode in EPISODES:
     if _episode.register:
         _episode.register(places)
+for _episode in EPISODES:
+    eggs.install(_episode.eggs)
 
 
 def _owners(field):

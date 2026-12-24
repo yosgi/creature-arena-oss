@@ -1,8 +1,8 @@
 # 彩蛋
 
-> **Summary.** **Planned.** 25 small optional scenes that happen when a certain partner walks in front: Charmander lights a grill, Water types save houses from a fire, Celebi gives a fox one last evening with its trainer. Rules first, then the full list. The scenes themselves are in the script.
+> **Summary.** **Planned; the shared part is built** (`server/stories/eggs.py`). 25 small optional scenes that happen when a certain partner walks in front: Charmander lights a grill, Water types save houses from a fire, Celebi gives a fox one last evening with its trainer. Rules first, then the full list. The scenes themselves are in the script.
 
-状态：都是计划，还没做（只有沉船湾路口的草垛，现在就能让水系伙伴浇灭）。每一段的台词写在[剧本](story_script.md)对应的那一场后面。
+状态：大家共用的部分做好了（暗示、演出、存档、手记那一页，见 `server/stories/eggs.py`），每个彩蛋本身还是计划，还没做（只有沉船湾路口的草垛，现在就能让水系伙伴浇灭）。每一段的台词写在[剧本](story_script.md)对应的那一场后面。
 
 ## 规矩
 

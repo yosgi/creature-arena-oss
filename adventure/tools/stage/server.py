@@ -203,6 +203,10 @@ def main():
     args = parser.parse_args()
     os.environ['PROLOGUE_DATA'] = args.data
     # Real battles need Godot; without a build of the arena, `win` ends them.
+    # The easter egg of the tests, for looking at the parts that all eggs share (scenes/eggs.py).
+    sys.path.append(str(HERE.parents[1]/'tests'))
+    import sample_egg
+    sample_egg.install()
     import server
     app = server.make_app()
     app['stage'] = Stage(app)

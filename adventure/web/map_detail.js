@@ -231,6 +231,17 @@ export function things(E) {
   MAPS[E.id]?.scene?.({ ...E, o: state(region, 'scene') })
   if (bits.length) objects.push([1e6, () => { for (const b of bits) { const k = (t - b.t) / b.life; art.rect(b.u + b.a * k, b.v + b.b * k - Math.sin(Math.min(1, k * 1.1) * Math.PI) * b.h * .6 - 2, 3, 2, b.c) } }])
 }
+// One prop by itself, for things that come and go (world/eggs.js) and for pictures. False while its
+// sprite is still being baked. An unknown kind draws nothing.
+export function single(E, kind, u, v, shape = 0) {
+  if (stamp !== E.t) spent = 0
+  const p = pic(kind, shape)
+  if (!p) return false
+  put(E.c, p, u, v)
+  LIVE[kind]?.({ row: () => null, people: [[u, v]], rest: [], dark: 0, ...E }, u, v, {}, shape)
+  return true
+}
+export const lampsAt = (kind, u, v) => lampsOf(kind, u, v)
 // Round stones along the edge of a pool, larger at corners to hide the grid. Baked once per pool.
 const STONES = [['#55504a', '#8e877b', '#c6bead'], ['#38335a', '#6a6290', '#b1a9d6'], ['#94683c', '#cba063', '#f8e2b0']]
 function rimOf(rows, [, x0, y0, x1, y1, v = 0]) {

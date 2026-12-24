@@ -91,7 +91,7 @@ function fieldUnits(root) {
   if (root.id === 'guideBody') {
     // Lists inside the journal break between their entries; the description below the portraits
     // stays on every page.
-    const parts = [...root.children].flatMap(el => el.matches('#personInfo') ? [] : el.matches('.peopleGrid, #discoveries, .rideCards, .photoWall, .keepsakes, .travelNotes') ? [...el.children] : [el])
+    const parts = [...root.children].flatMap(el => el.matches('#personInfo') ? [] : el.matches('.peopleGrid, #discoveries, .rideCards, .photoWall, .eggWall, .keepsakes, .travelNotes') ? [...el.children] : [el])
     // A heading goes with what follows it.
     return parts.reduce((units, el, n) => {
       if (n && parts[n - 1].matches('.guideHead')) units.at(-1).push(el)

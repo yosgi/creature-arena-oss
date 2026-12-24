@@ -1,0 +1,140 @@
+"""Who suits an easter egg (eggs.py), when one may begin, and the hints before it.
+
+A leading partner who suits notices the place itself; one further back in the party makes its ball
+wiggle; when nobody suits, a local says something to themselves. Mixed into Eggs (egg_scene.py).
+"""
+from math import dist
+
+from stories import eggs
+from world.regions import TILE, center
+
+CLOSE = 10*TILE  # how near the friend must be for their partner to count
+HEAR = 5*TILE  # how near the murmur of a local is heard
+MURMUR = (5, 45)  # seconds it stays, and before it comes back
+
+
+def egg_playing(f):
+    return bool(f.egg_scene)
+
+
+class EggHints:
+    # ---- Who suits ----
+    def egg_fits(self, egg, seat, slot):
+        """The take this partner brings, or None. Nobody meets itself."""
+        mon = self.books[seat][slot]
+        take = None if mon.get('released') else egg.who.get(mon['form'])
+        bond = mon.get('bond')
+        if take and bond and not egg.own and any(c.bond == bond for c in egg.cast.values()):
+            return None
+        return take
+
+    def egg_new(self, egg, take):
+        seen = self.egg_log.get(egg.id, {})
+        return take not in seen and (egg.grows or not seen)
+
+    def egg_again(self, egg, take):
+        return self.egg_seen(egg.id, take) and (
+            egg.again == 'always'
+            or egg.again == 'day' and self.egg_days.get(egg.id) != self.life.day(self.now))
+
+    def egg_open(self, egg):
+        return not egg.when or bool(egg.when(self))
+
+    def egg_ready(self, i):
+        """On foot, without a battle, a dialogue or a story scene. A scene goes on meanwhile, also
+        when it hands over a present."""
+        return bool(self.bond_free(i) and not self.players[i].get('ride'))
+
+    def egg_free(self, i):
+        """Whether nothing at all goes on with this trainer."""
+        return bool(self.egg_ready(i) and not self.bond_choosing(i) and not self.cards_due[i]
+                    and self.now-(self.gains[i] or (0, -9))[1] >= 8)
+
+    def egg_stage(self):
+        """Another story is showing something."""
+        from stories.registry import hooks  # which imports this module
+        return any(playing(self) for playing in hooks('playing') if playing is not egg_playing)
+
+    def egg_calm(self):
+        """Whether an egg may begin: news and scenes of the stories come first."""
+        news = self.order_told is not None and self.order_stage() > self.order_told
+        return not (self.egg_scene or self.egg_stage() or self.fog_apart() or news
+                    or self.meal or self.five or self.race)
+
+    def egg_seats(self, egg, i):
+        """Seats whose leading partner counts when trainer i stands at the place, i first."""
+        j = 1-i
+        a, b = self.players[i], self.players[j]
+        if (egg.both and a['region'] == b['region'] and dist(a['pos'], b['pos']) <= CLOSE
+            and self.egg_free(j)):
+            return [i, j]
+        return [i]
+
+    def egg_actor(self, egg, i):
+        """(seat, take) of the partner who does it when trainer i begins, or None."""
+        rows = [(seat, self.egg_fits(egg, seat, self.players[seat]['slot']))
+                for seat in self.egg_seats(egg, i)]
+        for suits in (self.egg_new, self.egg_again):
+            for seat, take in rows:
+                if take and suits(egg, take):
+                    return seat, take
+        return None
+
+    # ---- Hints ----
+    def egg_look_around(self):
+        self.egg_hint, self.egg_ball = [None, None], [None, None]
+        if self.egg_scene or not eggs.TABLE:
+            self.egg_murmur = None
+            return
+        regions = {p['region'] for p in self.players}
+        near = [egg for egg in eggs.TABLE.values() if egg.z in regions and self.egg_open(egg)
+                and any(self.egg_far(egg, i) <= max(egg.hint*TILE, HEAR)*2 for i in (0, 1))]
+        if not near or not self.egg_calm():
+            self.egg_murmur = None
+            return
+        for i in (0, 1):
+            here = sorted((e for e in near if self.egg_far(e, i) <= e.hint*TILE),
+                          key=lambda e: self.egg_far(e, i))
+            if not here or not self.egg_free(i):
+                continue
+            for egg in here:
+                take = self.egg_fits(egg, i, self.players[i]['slot'])
+                if take and self.egg_new(egg, take) and (egg.both or not (self.solo and i)):
+                    self.egg_hint[i] = egg
+                    break
+        for i in (0,) if self.solo else (0, 1):
+            for egg in sorted(near, key=lambda e: self.egg_far(e, i)):
+                if self.egg_far(egg, i) > egg.hint*TILE or not self.egg_free(i):
+                    break
+                if self.egg_hint[i] or egg.both and self.egg_hint[1-i] is egg:
+                    continue
+                slot = next((n for n in self.party[i][1:]
+                             if (take := self.egg_fits(egg, i, n)) and self.egg_new(egg, take)), None)
+                if slot is not None:
+                    self.egg_ball[i] = (egg, slot)
+                    break
+        self.egg_listen(near)
+
+    def egg_far(self, egg, i):
+        """Pixels from this trainer to the egg."""
+        p = self.players[i]
+        return dist(p['pos'], center(*egg.at)) if p['region'] == egg.z else float('inf')
+
+    def egg_listen(self, near):
+        """A local says something to themselves when nobody in either party suits."""
+        def nobody(egg):
+            return not any(self.egg_fits(egg, i, n) for i in (0, 1) for n in self.party[i])
+        if self.egg_murmur and self.now < self.egg_murmur[1] and nobody(self.egg_murmur[0]):
+            return
+        self.egg_murmur = None
+        for egg in near:
+            if (not egg.local or self.egg_seen(egg.id)
+                or self.now-self.egg_murmured.get(egg.id, -99) < sum(MURMUR)):
+                continue
+            at = center(*egg.local_at)
+            if (any(p['region'] == egg.z and dist(p['pos'], at) <= HEAR and self.egg_free(i)
+                    and not (self.solo and i) for i, p in enumerate(self.players))
+                and nobody(egg)):
+                self.egg_murmured[egg.id] = self.now
+                self.egg_murmur = (egg, self.now+MURMUR[0])
+                return
