@@ -50,6 +50,14 @@ msgstr "Maisie"
 msgid "阿麦"
 msgstr "Rye"
 
+#: server/activities/items.py web/shop.js
+msgid "精灵球"
+msgstr "Poké Ball"
+
+#: server/activities/items.py web/fishing.js
+msgid "香饵"
+msgstr "Bait"
+
 #: server/activities/life.py server/stories/dragon_photo.py server/stories/tide.py
 msgid "乔叔"
 msgstr "Uncle Joe"
@@ -69,14 +77,6 @@ msgstr "Olive"
 #: server/activities/life.py server/stories/bay_talks.py
 msgid "砾子"
 msgstr "Pebble"
-
-#: server/activities/life.py web/shop.js
-msgid "精灵球"
-msgstr "Poké Ball"
-
-#: server/activities/life.py web/fishing.js
-msgid "香饵"
-msgstr "Bait"
 
 #: server/activities/life.py web/field/bag.js
 msgid "自助柜台"

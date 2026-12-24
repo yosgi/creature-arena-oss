@@ -33,12 +33,28 @@ class EggCast:
             cast[name] = someone
         return cast
 
+    def egg_here(self, egg, by, seat):
+        """Whether everybody of egg_cast is there. Asked for every egg in every view, so it does not
+        look for places to stand."""
+        bond = self.books[seat][self.players[seat]['slot']].get('bond')
+        return all(person.bond and person.bond == bond or self.egg_present(egg, person, by)
+                   for person in egg.cast.values())
+
+    def egg_present(self, egg, person, by):
+        if person.bond and self.shared_story_claimed(person.bond):
+            return bool(self.egg_party_place(person.bond, by))
+        looks = person.form or person.look is not None
+        if person.at and looks:
+            return True
+        spot = person.spot and self.location(person.spot, egg.z)
+        return bool(spot and (looks or spot.get('form') or spot.get('trainer') is not None))
+
     def egg_person(self, egg, person, by, taken=()):
         """Somebody of the cast where they stand, or from the party, or None."""
         if person.bond and self.shared_story_claimed(person.bond):
             at = self.egg_party_place(person.bond, by)
             return at and self.egg_follower(*at, taken=taken)
-        spot = person.spot and next((s for s in self.locations(egg.z) if s['id'] == person.spot), None)
+        spot = person.spot and self.location(person.spot, egg.z)
         form, look, outfit = person.form, person.look, person.outfit
         if spot and not form and look is None:
             form, look, outfit = spot.get('form', ''), spot.get('trainer'), spot.get('outfit', '')
@@ -69,8 +85,9 @@ class EggCast:
         face, z, leads = p.get('face', 0), p['region'], slot == p['slot']  # no face before the first step
         angle = face*pi/4
         around = [(sin(angle), -cos(angle)), (1, 0), (-1, 0), (0, -1), (0, 1), (.8, .8), (-.8, .8), (.8, -.8), (-.8, -.8)]
+        walls = self.walls(seat, z)
         spots = [s for s in ([p['pos'][0]+a*BEHIND, p['pos'][1]+b*BEHIND] for a, b in around)
-                 if clear(s, z, self.walls(seat, z))] or [list(p['pos'])]
+                 if clear(s, z, walls)] or [list(p['pos'])]
         pos = next((s for s in spots if all(dist(s, other) > 26 for other in taken)),
                    max(spots, key=lambda s: min((dist(s, other) for other in taken), default=0)))
         out = actor(pos, face, form=mon['form'], seat=seat if leads else None,

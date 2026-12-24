@@ -77,18 +77,31 @@ class Layout(unittest.TestCase):
                 self.assertGreater(y*24+21-(up[kind] if kind == 'willow' else 44), 24.5*24, (kind, x, y))
 
     def test_whoever_stands_behind_a_tall_picture_can_be_seen(self):
-        """`tall` has to reach as far as the picture does, or a person at its rim is gone."""
-        size, tall = node(f'''
-          import props, {{ tall }} from {json.dumps((WEB / 'maps/ranch_things.js').as_uri())}
-          console.log(JSON.stringify([Object.fromEntries(Object.entries(props).map(([k, p]) => [k, p.slice(0, 4)])), tall]))''')
-        low = {'stonewall', 'wattle', 'bank', 'jumprail', 'jumpside', 'fieldgate', 'windbird', 'chimepost',
-               'linepost', 'milestone', 'cellar'}  # thin, or nobody can stand right behind it
-        for kind in {p[0] for p in D.PROPS['ranch']} & set(size) - low:
-            w, h, ax, ay = size[kind]
-            if ay >= 50:
-                with self.subTest(kind):
-                    self.assertGreaterEqual(tall.get(kind, [0, 0])[0], w/2-6)
-                    self.assertGreaterEqual(tall[kind][1], ay-8)
+        """Every picture somebody can disappear behind is handed over whole to world/reveal.js."""
+        rows = [list(p) for p in D.PROPS['ranch']]
+        size, front, drawn = node(f'''
+          globalThis.ImageData = class {{}}
+          globalThis.document = {{ createElement: () => ({{ getContext: () => ({{ putImageData() {{}} }}) }}) }}
+          const props = (await import({json.dumps((WEB / 'maps/ranch_things.js').as_uri())})).default
+          const detail = await import({json.dumps((WEB / 'map_detail.js').as_uri())})
+          const things = {json.dumps(rows)}, front = []
+          let objects
+          // One frame paints only a few pictures.
+          for (let t = 0; t < 400; t++) {{
+            front.length = 0; objects = []
+            detail.things({{ t, objects, look: {{ things }}, view: {{ x: 0, y: 0, w: 1536, h: 1152 }}, region: 0, id: '', rest: [], people: [], row: () => null,
+              front: (v, img, left, top, w, h) => front.push([v, left, top, w, h]) }})
+            if (objects.length >= things.length) break
+          }}
+          const size = Object.fromEntries(Object.entries(props).map(([k, p]) => [k, p.slice(0, 4)]))
+          console.log(JSON.stringify([size, front, objects.length]))''')
+        self.assertGreaterEqual(drawn, len(rows))
+        given = {tuple(q) for q in front}
+        for kind, x, y, *_ in rows:
+            w, h, ax, ay = size.get(kind, (0, 0, 0, 0))
+            if ay >= 30 and kind != 'valleylights':  # those are far down in the valley
+                with self.subTest(kind, x=x, y=y):
+                    self.assertIn((y*24+21, x*24+12-ax, y*24+21-ay, w, h), given)
 
     def test_corners_of_the_wattle_fences_meet(self):
         pieces = {(x, y): v-10 for k, x, y, v in (p for p in D.PROPS['ranch'] if p[0] == 'wattle')}

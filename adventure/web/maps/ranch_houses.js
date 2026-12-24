@@ -162,7 +162,7 @@ export default {
       p.ball(41, -4, 8, 5, TAN, { noise: .7 }); p.ball(41, -8, 7, 3.4, '#fbf6ea', { noise: .5 }); p.fill(35, -6, 13, 1, DARK, 2)
       p.edge().shadow(3, 0, 62, 9)
     }],
-    tall: [58, 104], plate: [42, 'red'],
+    plate: [42, 'red'],
     lamps: [[-40, -44, 46, '#ffd08a'], [41, -44, 46, '#ffd08a'], [22, -26, 40, '#ffdf9a']],
     live(E, u, v) { lit(E, u, v, [[-47, -52, 14, 13], [34, -52, 14, 13], [-7, -71, 14, 9]]); smoke(E, u + 36, v - 126) },
   },
@@ -190,7 +190,7 @@ export default {
       for (const [x, w] of [[-43, 9], [-27, 7]]) { p.ball(x, -4, w, 5, TAN, { noise: .6 }); [dye[0], dye[2], dye[1]].forEach((c, i) => p.ball(x - w * .5 + i * w * .5, -9 - (i & 1) * 2, 3.4, 3.4, c)) ; p.fill(x - w, -6, w * 2, 1, DARK, 2) }
       p.edge().shadow(3, 0, 64, 9)
     }],
-    tall: [58, 114], plate: [43, 'blue'],
+    plate: [43, 'blue'],
     lamps: [[-38, -42, 44, '#ffd08a'], [38, -42, 44, '#ffd08a']],
     live(E, u, v) { lit(E, u, v, [[-45, -49, 13, 14], [32, -49, 13, 14]]); const s = sway(u, E.t); E.art.line(u, v - 84, u + s, v - 77, '#caa878', 1); E.art.oval(u + s, v - 75, 4, 3.4, '#f6efe0'); if (gust(u, E.t) > .55) for (let i = 0; i < 3; i++) { const k = (E.t * .5 + i / 3) % 1; E.art.oval(u + 16 + k * 60, v - 74 - Math.sin(k * 5 + i) * 7 + k * 20, 1.6, 1.3, '#fffaf0cc') } },
   },
@@ -216,7 +216,7 @@ export default {
       p.post(19, -10, 10, 7, GREY, .3); p.fill(18, -11, 12, 2, GREY, 5); p.fill(21, -4, 6, 4, GREY, 3); p.line(25, -11, 30, -19, WOOD, 4, 2)
       p.edge().shadow(3, 0, 56, 9)
     }],
-    tall: [54, 104], plate: [41, 'green'],
+    plate: [41, 'green'],
     lamps: [[-32, -40, 42, '#ffd08a'], [30, -38, 48, '#ffe0a0']],
     live(E, u, v) { lit(E, u, v, [[-39, -46, 14, 14], [23, -44, 15, 13]]); smoke(E, u - 36, v - 113, '#dfeed2', 5) },
   },
@@ -246,7 +246,7 @@ export default {
       p.leaves([[-53, -4, 6], [-48, -2, 5], [52, -4, 6]], LEAF, 8); for (const x of [-55, -50, 51, 54]) p.ball(x, -8, 1.7, 1.7, GOLD)
       p.edge().shadow(3, 0, 62, 9)
     }],
-    tall: [58, 104], plate: [40, 'red'],
+    plate: [40, 'red'],
     lamps: [[-34, -34, 44, '#ffd08a'], [36, -34, 44, '#ffd08a'], [0, -70, 26, '#ffd08a']],
     live(E, u, v) { lit(E, u, v, [[-42, -41, 15, 13], [29, -41, 15, 13], [-4, -75, 8, 10]]); smoke(E, u + 33, v - 116) },
   },
@@ -275,7 +275,7 @@ export default {
       for (const [x, s] of [[27, 1], [40, 1.15]]) { p.post(x - 5 * s, -12 * s, 10 * s, 12 * s, '#aeb6c0', 0); p.fill(x - 3 * s, -16 * s, 6 * s, 4 * s, '#aeb6c0', 3); p.ball(x, -17 * s, 4 * s, 1.6, '#aeb6c0'); p.fill(x - 5 * s, -9 * s, 10 * s, 1, '#aeb6c0', 1) }
       p.edge().shadow(3, 0, 64, 9)
     }],
-    tall: [62, 100], plate: [42, 'blue'],
+    plate: [42, 'blue'],
     lamps: [[-37, -36, 48, '#ffd08a'], [37, -36, 48, '#ffd08a']],
     live(E, u, v) { lit(E, u, v, [[-46, -43, 17, 15], [29, -43, 17, 15]]); smoke(E, u - 29, v - 129) },
   },
@@ -307,7 +307,7 @@ export default {
       p.post(-2, -196, 4, 24, '#c9b48e', .05); p.plank(-88, -80, 176, 3, WOOD, 4)
       p.edge().shadow(4, 1, 116, 12)
     }],
-    tall: [104, 176], plate: [66, 'blue'],
+    plate: [66, 'blue'],
     lamps: [[-72, -46, 50, '#ffd08a'], [72, -46, 50, '#ffd08a'], [0, -112, 56, '#ffd9a0'], [-29, -46, 30, '#ffd08a'], [29, -46, 30, '#ffd08a']],
     live(E, u, v, o) {
       const { t, art } = E, blow = gust(u, t)

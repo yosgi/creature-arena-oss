@@ -96,6 +96,29 @@ export function pickInteract(offers, prev=null) {
 // far: people just out of reach but in front. They count only when nothing nearer does; without them
 // the button would turn to the friend two steps away from somebody one walks up to.
 export const pickNear=(offers, far, prev=null)=>pickInteract(offers.length ? offers : far, prev)
+// Whether one can walk straight from pixel (x,y) to the cell [i,j]: only open cells in between. The
+// last cell counts only with whole, since people and things stand on theirs.
+export function straight(open, x, y, [i,j], whole=false) {
+  const u=i*24+12, v=j*24+12, steps=Math.ceil(Math.hypot(u-x,v-y)/6)
+  for(let n=1;n<=steps;n++) {
+    const a=Math.floor((x+(u-x)*n/steps)/24), b=Math.floor((y+(v-y)*n/steps)/24)
+    if((whole || a!==i || b!==j) && !open(a,b)) return false
+  }
+  return true
+}
+// Something to do beside the trainer (map_play.py): distance and direction to the thing itself or to
+// the row below it, where people stand to use it, whichever is closer. Without this, stepping
+// aside for the other one or a step back would turn the key over to the friend. null: out of reach.
+export function playReach(open, x, y, face, p) {
+  const [from,to]=p.wide||[0,0], i=clamp(Math.floor(x/24),p.x+from,p.x+to), limit=INTERACTION_REACH.outdoor
+  const at=j=>[i*24+12-x,j*24+12-y], thing=at(p.y), stand=at(p.y+1), d=Math.hypot(...thing), near=Math.hypot(...stand)
+  const front=facingTarget(face,...thing)
+  if(near<limit[0] && straight(open,x,y,[i,p.y+1],true)) return {at:[i,p.y],d:Math.min(d,near),front:front || !!p.first || near<36}
+  return d<limit[front?0:1]+standOff(open,i,p.y) ? {at:[i,p.y],d,front} : null
+}
+// Whoever stands in the middle of an easter egg's scene watches: no prompts over the actors until
+// they turn to go home.
+export const watching=(scene,x,y)=>!!scene && !scene.home && Object.values(scene.cast||{}).some(a=>Math.hypot(a.at[0]-x,a.at[1]-y)<100)
 // Automatic target of battle and throw: the previous one is kept while in range and at most
 // KEEP_TARGET pixels further than the nearest, so two creatures close together do not swap. near is
 // already sorted (the friend's fainted ones last, then by distance).
@@ -127,15 +150,13 @@ export function promptNear(x,y) {
     }
     const made=()=>({d,id,kind,talk,at:[a,b],front,...actions.offerText(detail,extra)})
     if(d<most) offers.push(made())
-    else if(extra?.live && limit===near && withinInteraction(d,'somebody',indoor,front)) far.push(made())
+    else if(extra?.live && limit===near && withinInteraction(d,'somebody',indoor,front) && straight(open,x,y,[a,b])) far.push({...made(),far:true})
   }
   // Riders can talk, read signs and enter doors (the steed stops and lets them off), but trees,
   // rocks, shores and benches need dismounting first. No prompts at a gallop, or they would flicker
   // all the way.
   const riding=state.players[seat].ride, mounted=mounts.onLand(state.players[seat])
-  // Whoever stands in the middle of an easter egg's scene watches: no prompts over the actors.
-  const watching=Object.values(state.scene.trip?.eggs?.scene?.cast||{}).some(a=>Math.hypot(a.at[0]-x,a.at[1]-y)<100)
-  if(state.scene.lines[seat] || watching || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
+  if(state.scene.lines[seat] || watching(state.scene.trip?.eggs?.scene,x,y) || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:near,
     {home:s.home,live:livingSpot(s),difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
   const post=!indoor && index.signs?.[region]
@@ -152,7 +173,10 @@ export function promptNear(x,y) {
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint',tr('亮光'))
   // Small things such as sitting, swinging and sand castles (map_play.py).
-  if(!indoor && !mounted) for(const p of state.scene.play||[]) offer(p.wide?clamp(Math.floor(x/tile),p.x+p.wide[0],p.x+p.wide[1]):p.x,p.y,{play:p.id},'spot',p.name,false,near,{verb:p.verb})
+  if(!indoor && !mounted) for(const p of state.scene.play||[]) {
+    const r=playReach(open,x,y,face,p)
+    if(r) offers.push({...r,id:{play:p.id},kind:'spot',talk:false,...actions.offerText(p.name,{verb:p.verb})})
+  }
   if(!indoor) for(const o of skills.offers(state.scene)) offer(o.x,o.y,{skill:o.id},'skill','',false,near,{verb:skills.label(o),obstacle:o})
   if(indoor) {
     map.furniture.forEach((f,prop)=>{
@@ -179,7 +203,8 @@ export function promptNear(x,y) {
           kind==='R'?tr('石块'):kind==='~'&&look(region).lava?tr('熔岩'):'',false,INTERACTION_REACH.surface)
       }
   }
-  interactPick=pickNear(offers,far,prevKey)
+  // A mount to get on or off also counts as something nearer, and so does a creature (actions.decide).
+  interactPick=pickNear(offers,mounts.offers(index,state.scene).some(o=>o.id!=='land')?[]:far,prevKey)
   // The shop's self-service counter is the table in its room (the inspect spot).
   deskNear=offers.some(o=>o.kind==='inspect')
   if(interactPick) interact=interactPick.id

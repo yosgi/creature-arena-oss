@@ -129,6 +129,23 @@ export function ground(art, look, rows, i, j, x, y, noise) {
 // One picture without its moving parts, for places that belong to a story.
 export const picture = (c, kind, u, v, shape = 0) => put(c, pic(kind, shape), u, v)
 export const house = kind => HOUSES[kind]
+export const houseSprite = kind => pic(kind)
+// The thing somebody at the pixel (x, y) uses: { x (middle), y (ground), half (width), free (the part
+// that must stay visible: `free` of the map file, else all of a small thing) }, or null.
+export function thingAt(look, x, y) {
+  let best = null, least = 40
+  for (const [kind, i, j, v = 0] of look.things || []) {
+    if (Math.abs(U(i) - x) > 160 || Math.abs(V(j) - y) > 60 || FLAT.has(kind)) continue
+    const p = pics.get(kind + ':' + v) || pics.get(kind + ':0')
+    if (!p) continue
+    const u = U(i), g = V(j), mid = u - p.ax + p.w / 2, far = Math.hypot(Math.max(0, Math.abs(mid - x) - p.w * .4), g - y)
+    if (far >= least) continue
+    least = far
+    const f = FREE[kind] || (p.w <= 76 && p.h <= 92 ? [-p.ax, -p.ay, p.w - p.ax, 0] : null)
+    best = { x: mid, y: g, half: p.w / 2, free: f && [u + f[0], g + f[1], u + f[2], g + f[3]] }
+  }
+  return best
+}
 export function drawHouse(E, kind, u, v) {
   put(E.c, pic(kind), u, v)
   HOUSES[kind].live?.(E, u, v, state(E.region, kind + u + ',' + v))
@@ -145,9 +162,8 @@ const ease = (o, k, to, dt, speed = 6) => (o[k] = (o[k] ?? to) + (to - (o[k] ?? 
 let bits = []
 function fling(u, v, n, colors, t, power = 1) { for (let i = 0; i < n && bits.length < 160; i++) { const a = hash(i, t) * TAU, s = (14 + hash(i, t + 1) * 30) * power; bits.push({ u, v, a: Math.cos(a) * s, b: Math.sin(a) * s * .45, h: 34 + hash(i, t + 2) * 40 * power, c: colors[i % colors.length], t, life: 1 + hash(i, t + 3) * .7 }) } }
 const LEAFS = ['#c9532a', '#e39a35', '#a8382a', '#e6b94a']
-// Tall things fade while someone is behind them.
-const TALL = { oak: [96, 150], bigmaple: [100, 190], treehouse: [66, 180], arch: [84, 130], palm: [30, 74], hut: [30, 56], lookout: [18, 80], hammock: [60, 60], stall: [44, 58], haystack: [34, 44], windpine: [44, 66], beacon: [14, 60], bigcrystal: [36, 76], umbrella: [26, 52], barrels: [26, 40], boat: [44, 26], nets: [44, 40] }
-Object.assign(TALL, all('tall'))
+// What labels must not cover on a thing in use: [left, top, right, bottom] around its ground point.
+const FREE = all('free')
 
 function flame(art, u, v, t) {
   for (let i = 0; i < 9; i++) { const k = (t * (1.1 + i * .07) + i * .37) % 1, x = u + Math.sin(i * 2.4 + t * 5) * (6 - k * 5) + (i % 3 - 1) * 3; art.rect(x - 2 * (1 - k), v - 4 - k * 19, Math.max(1, 5 * (1 - k)), Math.max(1, 6 * (1 - k)), k < .3 ? '#fff0a0' : k < .6 ? '#ffb13d' : '#e8542f') }
@@ -210,15 +226,11 @@ export function things(E) {
     if (kind === 'cairn') shape = k ? 4 + k : E.row('rock_cairn')?.n || 0
     const p = pic(kind, shape)
     if (!p || u + p.w < x || u - p.ax > x + w || v - p.ay > y + h || v + p.h - p.ay < y) return
-    const tall = TALL[kind]
+    if (!FLAT.has(kind) && p.h > 24) E.front?.(v, p.canvas, u - p.ax, v - p.ay, p.w, p.h)
     objects.push([FLAT.has(kind) ? -3 : v, () => {
-      // Fade when someone is behind; the horizontal range is around the object's centre line.
-      const mid = u - p.ax + p.w / 2, hide = tall && people.some(([a, b]) => Math.abs(a - mid) < tall[0] && b < v && v - b < tall[1])
-      if (hide) c.globalAlpha = .45
       const lift = kind === 'castle' || kind === 'cairn' ? Math.max(0, 1 - (E.row(kind === 'castle' ? 'sand_castle' : 'rock_cairn')?.ago ?? 9) * 4) : 0
       put(c, p, u, v - (k && kind === 'cairn' ? 0 : lift * 3))
       LIVE[kind]?.(E, u, v, state(region, n), k)
-      c.globalAlpha = 1
     }])
     if (FRONT[kind] && E.rest.some(r => r && Math.abs(r[0] - u) < 70 && Math.abs(r[1] - v) < 110)) { const f = pic(FRONT[kind][0]); objects.push([v + FRONT[kind][1], () => put(c, f, u, v)]) }
     if (kind === 'pavilion') roof(E, u, v, state(region, n))

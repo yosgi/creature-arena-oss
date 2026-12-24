@@ -20,6 +20,7 @@ WEB_FILES = (
     'emotes.js', 'audio.js', 'story_music.js', 'battle_intro.js', 'modes.js', 'talk.js',
     'roadworks.js', 'warmup.js', 'fx.js', 'skills.js', 'shop.js', 'fishing.js', 'swimmers.js',
     'fog_art.js', 'map_detail.js', 'map_props.js', 'actions.js', 'palette.js', 'terrain.js',
+    'grain.js', 'shores.js', 'water_fx.js',
     'terrain_worker.js', 'flora.js', 'dragon.js', 'people.js', 'titles.js', 'bay.js', 'bay_art.js',
     'ui_size.js', 'weather.js', 'town.js', 'town_art.js', 'town_rooms.js', 'town_games.js', 'gyms.js',
     'speakers.js', 'town_shared.js', 'town_pixels.js', 'town_props.js', 'town_scenes.js',

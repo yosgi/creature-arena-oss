@@ -141,7 +141,7 @@ class Aggressive(unittest.TestCase):
         m = mon('rhyhorn')
         p = player(180, 100)
         decide(m, p, ctx(now=10))
-        self.assertEqual(decide(m, p, ctx(now=10.6)).kind, 'charge')
+        self.assertEqual(decide(m, p, ctx(now=10 + TELEGRAPH)).kind, 'charge')
         self.assertNotIn(decide(m, player(180, 100, sneak=True), ctx(now=10.8)).kind,
                          ('charge', 'engage'))
         self.assertEqual(m['temper_state']['mode'], 'cool')
@@ -154,7 +154,7 @@ class Aggressive(unittest.TestCase):
         # Charging but not close: keep charging.
         m = mon('sableye')
         decide(m, player(180, 100), ctx(now=10))
-        self.assertEqual(decide(m, player(180, 100), ctx(now=10.6)).kind, 'charge')
+        self.assertEqual(decide(m, player(180, 100), ctx(now=10 + TELEGRAPH)).kind, 'charge')
         m['pos'] = [100 + 180 - 100 - ENGAGE_RANGE - 5, 100]
         self.assertEqual(decide(m, player(180, 100), ctx(now=10.8)).kind, 'charge')
         m['pos'] = [180 - ENGAGE_RANGE, 100]
@@ -167,14 +167,14 @@ class Aggressive(unittest.TestCase):
         m = mon('skarmory')
         p = player(200, 100)
         decide(m, p, ctx(now=10))
-        decide(m, p, ctx(now=10.6))
-        late = decide(m, p, ctx(now=10.6 + CHARGE_MAX + .01))
+        decide(m, p, ctx(now=10 + TELEGRAPH))
+        late = decide(m, p, ctx(now=10 + TELEGRAPH + CHARGE_MAX + .01))
         self.assertNotIn(late.kind, ('charge', 'engage'))
         self.assertEqual(m['temper_state']['mode'], 'cool')
         # After chasing too far it gives up and walks home.
         m = mon('skarmory')
         decide(m, p, ctx(now=10))
-        decide(m, p, ctx(now=10.6))
+        decide(m, p, ctx(now=10 + TELEGRAPH))
         m['pos'] = [400, 100]
         back = decide(m, player(430, 100), ctx(now=10.8))
         self.assertEqual(back.kind, 'wander')

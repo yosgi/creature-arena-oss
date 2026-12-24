@@ -271,7 +271,3 @@ const props = {
   }],
 }
 export default props
-// People behind any of these stay visible: as wide as the picture (the crown of the oak to its last leaf) and up to its top, so nobody can
-// disappear at the rim. Which kinds, and how far the top of the picture is empty.
-const FADES = { loneoak: 6, stable: 8, kitetree: 6, willow: 8, reeds: 8, stook: 4, duckhouse: 4, sheepwash: 6, windpump: 4, appletree: 6, haycart: 4, hayrack: 4, leanto: 4, windharp: 4, cheeserack: 2, yardlamp: 2, ringpole: 2, churn: 2, herbtable: 4, hurdles: 6, clamp: 6, punt: 4, reedbench: 4, woolheap: 6, fleeces: 4, shearing: 6 }
-export const tall = Object.fromEntries(Object.entries(FADES).map(([k, gap]) => [k, [props[k][0] / 2 - (k === 'loneoak' ? 0 : 6), props[k][3] - gap]]))

@@ -7,7 +7,7 @@ import {drawDragon} from './dragon.js'
 import {owns as ownsBay} from './bay.js'
 import * as north from './north.js'
 import * as valley from './valley.js'
-import {picture} from './map_detail.js'
+import {houseSprite, picture} from './map_detail.js'
 import * as ranch from './ranch_people.js'
 import {drawTeacher} from './steeds.js'
 import {umbrella} from './weather.js'
@@ -309,7 +309,7 @@ function lakeBow(c,bow,{x,y,w,h},me,t) {
   }
   c.restore()
 }
-export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
+export function landmarks(art,c,objects,trip,view,me,t,ids,players,front) {
   const {rect,line,oval,glow,sprite}=art
   const {x,y,w,h}=view
   north.landmarks(art,c,objects,trip,view,me,t,ids,players)
@@ -330,6 +330,9 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
     if(s.home)continue // people and things in houses are drawn by rooms/homes.js and rooms/sprout.js
     if(s.town){ townSpot(art,c,objects,s,trip,me,t,ids); continue }
     const face=(x,y)=>(Math.round(Math.atan2(x-me[0],me[1]-y)*4/Math.PI)+8)%8
+    // Whoever stands behind a scarecrow or a notice board shows through it (world/reveal.js).
+    const pic=FARM.has(k) && houseSprite(k.replace('_',''))
+    if(pic) front?.(v,pic.canvas,u-pic.ax,v+4-pic.ay,pic.w,pic.h)
     objects.push([v,()=>{
       // ---- Chapter two ----
       if(k==='lake_shore'||k==='lake_island'){
@@ -357,7 +360,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
         art.hero(15,u+61,v+9,face(u+61,v+9),null,.95)
         return
       }
-      if(k.startsWith('farm_')&&farm(art,c,s,u,v,t,ids,face(u,v),(players||[]).filter(p=>p.region===s.z).map(p=>p.pos)))return
+      if(k.startsWith('farm_')&&farm(art,c,s,u,v,t,ids,face(u,v)))return
       // The two tracks in Misty Pines look like those at home.
       if(k.startsWith('fog_print')){pawPrints(art,u,v,s.angle);if(s.call&&!art.talking)callMark(art,u,v-26,t);return}
       // Granny Qi, the Hazefox, Weezing and its young (fog_art.js).
@@ -439,16 +442,11 @@ function pawPrints({oval},u,v,a=0) {
 // Everyday things on the ranch (ranch_life.py): wool, notice board, well, hay. The people of its
 // stories are in ranch_people.js. True means it was drawn here.
 const FARM=new Set(['farm_board','farm_well','farm_hay','farm_trough','farm_scarecrow'])
-function farm(art,c,s,u,v,t,ids,face,people) {
+function farm(art,c,s,u,v,t,ids,face) {
   const {rect}=art, k=s.id
   // The pictures are in maps/ranch_things.js.
   if(k.startsWith('farm_wool'))picture(c,'farmwool',u,v+4,+k.at(-1))
-  else if(FARM.has(k)){
-    // Whoever stands behind it stays visible.
-    if(people.some(([a,b])=>Math.abs(a-u)<34 && b<v+4 && v-b<62))c.globalAlpha=.45
-    picture(c,k.replace('_',''),u,v+4)
-    c.globalAlpha=1
-  }
+  else if(FARM.has(k))picture(c,k.replace('_',''),u,v+4)
   else if(s.trainer!=null){
     art.hero(art.dressed(s.trainer,s.outfit),u,v,face,null,personScale(k))
     if(s.call&&!art.talking){

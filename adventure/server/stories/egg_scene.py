@@ -6,6 +6,8 @@
   mark() it can be tried again, afterwards it counts.
 - An egg begins only while nothing else goes on, and the news of an open road waits for its end.
 """
+import logging
+from contextlib import contextmanager
 from math import dist
 from random import SystemRandom
 
@@ -46,6 +48,7 @@ class Eggs(EggHints, EggCast):
         self.egg_murmur = None  # (egg, until)
         self.egg_murmured = {}
         self.egg_look = 0
+        self.egg_faults = set()  # (egg, function) already in the log
         self.egg_walk = [None, None]  # egg this trainer walks to
         self.egg_still = [0, 0]  # since when each trainer stands still
         self.egg_near = [None, None]  # egg that began by itself and waits until they have left
@@ -74,7 +77,8 @@ class Eggs(EggHints, EggCast):
         return center(spot['x'], spot['y']) if spot else None
 
     def egg_label(self, egg):
-        return (egg.label(self) if callable(egg.label) else egg.label) or egg.name
+        label = self.egg_ask(egg, 'label', '', self) if callable(egg.label) else egg.label
+        return label if label and isinstance(label, str) else egg.name
 
     def egg_offer(self, egg, i):
         """'on' when it can begin now, 'other' for the ordinary reaction, or None."""
@@ -128,11 +132,14 @@ class Eggs(EggHints, EggCast):
         p['face'] = direction(there[0]-p['pos'][0], there[1]-p['pos'][1])
         if offer == 'on':
             seat, take = self.egg_actor(egg, i)
-            self.egg_begin(egg, take, seat, i)
+            with self.egg_guard(egg):
+                self.egg_begin(egg, take, seat, i)
         elif offer and not egg.place:
-            rows = egg.other(self, i) if callable(egg.other) else egg.other
-            for seat in self.witnesses(i):
-                self.tell(seat, rows, self.egg_label(egg), both=False)
+            rows = self.egg_ask(egg, 'other', None, self, i) if callable(egg.other) else egg.other
+            if rows:
+                with self.egg_guard(egg):
+                    for seat in self.witnesses(i):
+                        self.tell(seat, rows, self.egg_label(egg), both=False)
 
     def egg_tell(self, name, by, seat):
         """A story begins its scene with the leading partner of `seat`, after both have chosen it.
@@ -167,6 +174,19 @@ class Eggs(EggHints, EggCast):
         self.notice(i, say('{mon}走到了前面。', mon=eggs.FORMS[self.players[i]['lead']]), 'confirm')
 
     # ---- The scene ----
+    @contextmanager
+    def egg_guard(self, egg):
+        """A mistake in an egg ends its scene; the room and everything else in it go on."""
+        try:
+            yield
+        except Exception:
+            logging.exception('Easter egg %s failed', egg.id)
+            s, self.egg_scene = self.egg_scene, None
+            self.want_save = self.want_save or bool(s and s['marked'])
+            self.egg_look, self.egg_near = self.now+1, [egg, egg]
+            for seat in (0, 1):
+                self.changes[seat] += 1
+
     def egg_begin(self, egg, take, seat, by):
         cast = self.egg_cast(egg, by, seat)
         first = self.egg_new(egg, take)
@@ -382,7 +402,8 @@ class Eggs(EggHints, EggCast):
     # ---- Every step ----
     def tick_eggs(self, dt):
         if self.egg_scene:
-            self.tick_egg_scene(dt)
+            with self.egg_guard(self.egg_scene['egg']):
+                self.tick_egg_scene(dt)
             return True
         for i, p in enumerate(self.players):
             if p.get('moving') or self.paths[i]:
@@ -445,7 +466,8 @@ class Eggs(EggHints, EggCast):
             egg = self.egg_murmur[0]
             out['murmur'] = [*center(*egg.local_at), egg.local[1], egg.id]
         if s:
-            out['scene'] = self.egg_picture(s)
+            with self.egg_guard(s['egg']):
+                out['scene'] = self.egg_picture(s)
         return dict(eggs=out)
 
     def egg_ball_view(self, seat, z):
