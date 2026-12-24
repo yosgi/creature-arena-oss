@@ -45,7 +45,8 @@
   gap:9px;
   width:max-content; min-width:170px; max-width:min(58*var(--vw),270px);
 }
-.catchControls [data-slot=primary] > span { overflow:hidden; text-overflow:ellipsis; max-width:10em }
+.catchControls [data-slot=primary] > :is(span,small) { white-space:normal; text-wrap:balance }  /* two lines rather than dots */
+.catchControls [data-slot=primary] > span { max-width:10em }
 .catchControls .row { gap:6px }
 .catchControls button { border-radius:24px; padding:6px 8px; font-size:15px; min-height:42px }
 #sneak[aria-pressed=true] { background:#30795a; color:#c6ffba; border-color:#b5eeac }
@@ -57,7 +58,7 @@
 }
 .actionGrid > button { pointer-events:auto; touch-action:manipulation; white-space:nowrap }
 .actionGrid > button[hidden] { display:none }
-.arriving :is(#actionDock,#wildJoinBar,#requestBar,#storyDialogue) { visibility:hidden }
+.arriving :is(#actionDock,#requestBar,#storyDialogue) { visibility:hidden }
 .catchControls .actionGrid #sneak { grid-area:sneak; justify-self:start; min-height:38px; padding:4px 12px; font-size:13px }
 .catchControls .actionGrid [data-slot=chip] {
   grid-area:chip; justify-self:end; display:flex; align-items:center; gap:5px;
@@ -74,11 +75,11 @@
 }
 [data-slot=primary] > i { grid-area:icon }
 [data-slot=primary] > span { grid-area:verb }
-[data-slot=primary] > small { grid-area:detail; font-size:12px; font-weight:700; color:#6b4317; max-width:9.5em; overflow:hidden; text-overflow:ellipsis }
+[data-slot=primary] > small { grid-area:detail; font-size:12px; font-weight:700; color:#6b4317; max-width:14em }
 [data-slot=primary]:has(> small) > span { align-self:end }
 .catchControls .actionGrid [data-slot=primary]:not(:has(> small)) { grid-template-areas:"icon verb" }
 [data-slot=chip] > small { display:none }
-#challenge[data-slot=primary] { background:linear-gradient(#ffb48a,#ec7443); border-color:#ffe0c8; box-shadow:inset 0 2px #ffd9c2,0 4px #8a3a22,0 0 22px #ff8a4a55 }
+:is(#challenge,#joinWild)[data-slot=primary] { background:linear-gradient(#ffb48a,#ec7443); border-color:#ffe0c8; box-shadow:inset 0 2px #ffd9c2,0 4px #8a3a22,0 0 22px #ff8a4a55 }
 .catchControls .actionGrid button:disabled { opacity:.6; box-shadow:none; filter:saturate(.5) }
 /* Icons: the ball is drawn, the others are a glyph on a disc. */
 #throwBall i, #challenge i, .actIcon { flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:13px; font-weight:800 }

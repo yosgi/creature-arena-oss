@@ -13,8 +13,8 @@ import { target, inReach, facingTarget, interactPick, deskNear } from './nearby.
 
 // actions.decide chooses primary and secondary action among interaction target, wild creature,
 // friend and counter; this places their buttons at the lower right. The button ids (#inspectPlace,
-// #counter, #peerDuel, #challenge, #throwBall) are used by keyboard, controller and tests.
-const ACTION_IDS={interact:'inspectPlace',counter:'counter',duel:'peerDuel',challenge:'challenge',throw:'throwBall',ride:'rideMain',rideSide:'rideSide',mate:'mateButton',ball:'eggBall'}
+// #counter, #peerDuel, #challenge, #throwBall, #joinWild) are used by keyboard, controller and tests.
+const ACTION_IDS={join:'joinWild',interact:'inspectPlace',counter:'counter',duel:'peerDuel',challenge:'challenge',throw:'throwBall',ride:'rideMain',rideSide:'rideSide',mate:'mateButton',ball:'eggBall'}
 const BATTLE_LABEL={gym:tr('道馆对手'),boss:tr('首领'),elite:tr('精英'),legend:tr('传说宝可梦')}
 function battleLabel(button,kind,difficulty,detail='') {
   const label=DIFFICULTY_LABEL[difficulty]
@@ -43,7 +43,8 @@ function setLabel(el,icon,verb,detail) {
     el.append(small)
   }
 }
-export function layoutActions(s,me,x,y,dist,down,empty) {
+// joining: the friend's battle that this trainer may join now, or nothing.
+export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   const a=s.scene, peer=s.players[1-me]
   const fishing=!!a.lines[me]
   const r=actions.decide({
@@ -62,6 +63,7 @@ export function layoutActions(s,me,x,y,dist,down,empty) {
   mateNow=fishing?null:pickMate(r,{b:a.trip?.bond,me,name:peer?.name||tr('好友'),moving:s.players[me].moving||peer?.moving,busy:!!target||!!a.joinWild||storyActive()||!!a.trip?.eggs?.hint?.[me]||!!a.trip?.eggs?.scene})
   const ball=a.trip?.eggs?.ball?.[me]
   actions.ballChip(r,{ball,quiet:fishing||storyActive()})
+  actions.joinFirst(r,!!joining && !fishing)
   actionNow=r
   for(const [act,id] of Object.entries(ACTION_IDS)) {
     const el=$(id), slot=r.primary===act?'primary':r.chip===act?'chip':''
@@ -72,6 +74,10 @@ export function layoutActions(s,me,x,y,dist,down,empty) {
     el.hidden=!slot
   }
   for(const [id,o] of rides) { $(id).dataset.quiet=o.quiet?'1':''; setLabel($(id),o.icon,o.label,''); $(id).onclick=()=>send('interact',o.value) }
+  if(r.primary==='join') {
+    setLabel($('joinWild'),'duel',tr('一起打'),peer.name+' · '+joining.name)
+    $('joinWild').onclick=()=>send('joinWild',joining.id)
+  }
   if(mateNow) {
     $('mateButton').dataset.quiet=mateNow.quiet?'1':''
     $('mateButton').classList.toggle('asked',!!mateNow.offer)
@@ -97,7 +103,7 @@ export function layoutActions(s,me,x,y,dist,down,empty) {
 // Target of the primary key: people and creatures get an outline, objects a ring at their feet.
 // couch.js takes it every frame for the other layer (drawFocusFor in world/overlays.js).
 export function ownFocus() {
-  return { primary: actionNow.primary?.startsWith('ride') || actionNow.primary==='mate' ? null : actionNow.primary, pick: interactPick, wild: target?.[0] ?? null, difficulty: target?.[18] }
+  return { primary: actionNow.primary?.startsWith('ride') || ['mate','join'].includes(actionNow.primary) ? null : actionNow.primary, pick: actionNow.primary==='join' ? null : interactPick, wild: target?.[0] ?? null, difficulty: target?.[18] }
 }
 // Finds the button for controller and keyboard: 'primary' or 'chip', only if visible.
 // None while an arrival is dark.

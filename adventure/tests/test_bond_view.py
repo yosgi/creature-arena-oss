@@ -47,6 +47,22 @@ class BondView(unittest.TestCase):
         for x, y in boxes:
             self.assertTrue(4 <= x <= 516 and y >= 4)
 
+    def test_one_bubble_over_one_head(self):
+        got = self.run_node('''
+          const L=await import(%s)
+          const c=new Proxy({},{get:(o,k)=>k==='measureText'?t=>({width:t.length*9}):o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
+          const view={x:0,y:0,w:640,h:400}, says=[], s={scene:{trip:{bond:{say:[['这里的风好大！',1,'say'],['是啊！',2,'say']]}}}}
+          c.fillText=t=>says.push(t)
+          // the story speaks from the head of the trainer at (x, 200)
+          const frame=(t,story)=>{ says.length=0; L.begin(0,0,view,t,[]); if(story) b.bubble(c,story[0],story[1],'它听见了！',0,view,9.5,1,'#fff',200)
+            b.draw({},c,s,{pos:[[200,200],[212,200]],me:0,names:[true,true],lift:[0,0],view,t,big:false}); return says.join('') }
+          out([frame(1),frame(2,[200,164]),frame(3,[400,164]),frame(4)])''' % json.dumps((WEB / 'world/labels.js').as_uri()))
+        both = '这里的风好大！是啊！'  # two trainers close together never silence each other
+        self.assertEqual([both, '它听见了！是啊！', '它听见了！'+both, both], got)
+        world = (WEB / 'world.js').read_text(encoding='utf-8')
+        self.assertLess(world.index('words?.()'), world.index('bond.draw('))
+        self.assertLess(world.index('egg.draw('), world.index('bond.draw('))
+
     def test_long_lines_are_broken_without_losing_text(self):
         rows = self.run_node("""
           const c={measureText:t=>({width:[...t].reduce((n,x)=>n+(x>'\\u2fff'?10:5),0)})}
