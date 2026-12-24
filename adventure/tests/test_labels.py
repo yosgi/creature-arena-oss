@@ -69,6 +69,17 @@ class Labels(unittest.TestCase):
           out(L.taken().slice(-2).map(box=>hit(box,keeper[0])))""")
         self.assertEqual([False, False], got)
 
+    def test_a_hint_below_leaves_what_stands_above_free(self):
+        """A door above, water below or a large creature at hand: under the feet first, and still there
+        when somebody else's hint has taken that place."""
+        got = node("""
+          const row=(x,below,key='F')=>({text:key+' 查看\\n灯塔下的电龙',x,y:150,up:0,tag:true,id:key,below}), boxes=(...rows)=>{
+            L.begin(0,0,{x:0,y:0,w:400,h:260},performance.now()+boxes.n++*9,[]); L.placeHints(c,rows,9); return L.taken() }
+          boxes.n=1
+          const [free]=boxes(row(200,false),null), [under]=boxes(row(200,true),null), two=boxes(row(200,true),row(224,true,'K'))
+          out([free[3]<150,under[1]>150,two.every(b=>b[1]>150),hit(...two)])""")
+        self.assertEqual([True, True, True, False], got)
+
     def test_two_things_with_one_name_keep_their_own_hints(self):
         got = node("""
           const row=(x,id)=>({text:'F 查看\\n花圃',x,y:100,id})
