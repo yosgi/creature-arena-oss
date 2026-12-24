@@ -4,29 +4,55 @@ import { map } from '../world.js'
 import * as pad from '../pad.js'
 import { $ } from './context.js'
 
+// The button may be pressed again after a moment, in case the first press got lost.
+const AGAIN=1500 // ms
+let pressed=-AGAIN
+const resting=()=>performance.now()-pressed<AGAIN
+function leaving(transmit) {
+  const button=$('retreat')
+  if(!button) return
+  button.onclick=()=>{
+    pressed=performance.now(); button.disabled=true; transmit('retreat')
+    setTimeout(()=>{ if(!('over' in button.dataset)) button.disabled=false },AGAIN)
+  }
+}
+const rule=()=>'<small class="gymMatchRule">' + tr('馆主战 · 无法撤退') + '</small>'
+const button=()=>'<button id="retreat" data-pad="' + pad.keyName('Start') + '" aria-label="' + tr('撤退（{key}）', { key: pad.keyName('Start')==='Start'?tr('手柄 Start'):pad.keyName('Start') }) + '">' + tr('撤退') + '</button>'
+let send=null
 export function battleUI(ui,a,transmit) {
+  send=transmit; pressed=-AGAIN
   if(a.trial){
-    const control=a.canRetreat===false?'<small class="gymMatchRule">' + tr('馆主战 · 无法撤退') + '</small>':
-      '<button id="retreat" data-pad="' + pad.keyName('Start') + '" aria-label="' + tr('撤退（{key}）', { key: pad.keyName('Start')==='Start'?tr('手柄 Start'):pad.keyName('Start') }) + '">' + tr('撤退') + '</button>'
+    // The leader's match may be left until it begins, that is, until the first picture is there.
+    const control=a.canRetreat===false?rule():button()
     ui.insertAdjacentHTML('beforeend','<section id="encounterBar"><div><strong>'+a.trial+'</strong><small id="trialPhase"></small><small id="battleMoney"></small></div>'+control+'</section>')
-    if($('retreat')) $('retreat').onclick=()=>{ $('retreat').disabled=true; transmit('retreat') }
+    leaving(transmit)
     return
   }
   ui.insertAdjacentHTML('beforeend',
     '<section id="encounterBar"><div><strong>' + map.forms[a.key] + '</strong><span class="foeLevel">Lv.' + a.level +
-      '</span><small id="wildHp"></small><small id="battleMoney"></small></div><button id="retreat" data-pad="' + pad.keyName('Start') + '" aria-label="' +
-      tr('撤退（{key}）', { key: pad.keyName('Start')==='Start'?tr('手柄 Start'):pad.keyName('Start') }) + '">' + tr('撤退') + '</button></section>')
-  $('retreat').onclick=()=>{ $('retreat').disabled=true; transmit('retreat') }
+      '</span><small id="wildHp"></small><small id="battleMoney"></small></div>' + button() + '</section>')
+  leaving(transmit)
 }
 export function updateBattle(a) {
   if($('battleMoney') && a.wallet!=null) $('battleMoney').textContent=tr('{wallet} 金币', { wallet: a.wallet })
   if(a.trial && $('trialPhase')){
     $('trialPhase').textContent=a.phase?tr('第二阶段 · 护盾与绝招'):a.duel?'':a.coop?tr('双人协作'):tr('独自挑战')
     $('encounterBar').classList.toggle('opening',!!a.phase)
+    if((a.canRetreat===false)===!!$('retreat')) {
+      $('encounterBar').lastElementChild.outerHTML=a.canRetreat===false?rule():button()
+      leaving(send)
+    }
+    over(a)
     return
   }
   if (!$('wildHp')) return
   // Full health says nothing, least of all while the battle is still loading.
   $('wildHp').textContent=[a.hp<100?tr('体力 {hp}%', { hp: a.hp }):'', a.coop?tr('双人协作'):''].filter(Boolean).join(' · ')
-  $('retreat').disabled=!!a.ending
+  over(a)
+}
+function over(a) {
+  const b=$('retreat')
+  if(!b) return
+  if(a.ending) b.dataset.over=''
+  b.disabled=!!a.ending||resting()
 }
