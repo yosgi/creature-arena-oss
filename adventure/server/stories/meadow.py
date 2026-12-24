@@ -175,7 +175,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby):
 
     def road_busy(self, i):
         """No wild partner attacks and no invitation comes while Snorlax is being woken."""
-        return self.road_holds(i) or self.road_move is not None and self.road_watching(i)
+        return (self.road_holds(i) or bool(self.dozing(i))
+                or self.road_move is not None and self.road_watching(i))
 
     def road_hand(self, i):
         """One press: a note, a clap, the bread a little nearer."""

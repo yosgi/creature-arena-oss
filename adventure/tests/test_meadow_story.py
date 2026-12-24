@@ -161,6 +161,7 @@ class Push(unittest.TestCase):
             run(f, 1.2)
             seen.append(f.mead_react['kind'])
             run(f, 3)
+            self.assertTrue(clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)))
             self.assertFalse(f.held(0))
         self.assertEqual(3, len(set(seen)))
         self.assertNotIn('road', f.flags)
@@ -228,6 +229,7 @@ class Lullaby(unittest.TestCase):
                 self.assertTrue(run(f, 25, lambda: all(f.dozing(w) for w in (0, 1, 'xiaosui'))))
                 f.act(0, 'move', center(40, 25))
                 self.assertFalse(f.paths[0])
+                self.assertTrue(f.busy(0))  # nothing attacks and no button to fight
                 self.assertTrue(run(f, 25, lambda: 'road' in f.flags))
                 self.assertEqual('lullaby', f.road_way())
                 self.assertEqual(hair, f.hair())

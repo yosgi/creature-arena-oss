@@ -13,7 +13,7 @@ from stories.meadow_data import MEADOW
 from world.regions import center, route
 
 SONG = 3.2  # seconds of singing before the first one falls asleep
-BEDS = ((49, 27), (51, 27))  # where the two lie, beside the road and out of Snorlax's way
+BEDS = ((47, 22), (49, 22))  # where the two lie: north of the road, all four in one picture
 SING = 'mead_sing'
 HAIR = 'mead_hair'  # '<morning until which it stays>:<how it is drawn>'
 DRAWN = {'small': 'whiskers', 'middle': 'moustache', 'big': 'curls'}
@@ -57,9 +57,9 @@ def take(note, hum, sulk):
         eggs.run(asleep(1, '{b}也睡着了。')), eggs.pose(p, 'lean', 1.4), eggs.wait(1),
         eggs.face(p, 'south'), eggs.emote(p, 'question'), eggs.wait(1.2),
         eggs.pose(p, 'puff', 1.1), eggs.line(p, sulk),
-        eggs.go(p, 50, 27, run=True), eggs.pose(p, 'shake', .9), eggs.run(draw_faces),
+        eggs.go(p, 48, 22, run=True), eggs.pose(p, 'shake', .9), eggs.run(draw_faces),
         eggs.sound('pageTurn'), eggs.pose(p, 'hop', .7),
-        eggs.go(p, 50, 28, run=True), eggs.face(p, 'east'), eggs.mark(), eggs.run(wake),
+        eggs.go(p, 50, 26, run=True), eggs.face(p, 'east'), eggs.mark(), eggs.run(wake),
         eggs.line('', '卡比兽醒了。'), eggs.pose(p, 'puff', 2), eggs.emote(p, 'note'),
         eggs.wait(1.5))
     return Take(steps, note, picture=Picture(
@@ -74,7 +74,7 @@ EGGS = (Egg(
     'lullaby', '摇篮曲', 'windmill_meadow', at=(53, 24), place='road',
     who=SINGERS, when=ready, verb='唱首歌', grows=False,
     local=('小穗', '哈——欠——。谁要是会唱歌就好了，我都两天没睡了。'), local_at=(50, 23),
-    cast={'xiaosui': Cast(look=18, at=(49, 22))},
+    cast={'xiaosui': Cast(look=18, at=(48, 20))},
     takes={
         'small': take('宝宝丁唱到第二句，全场都睡着了。它给每人画了三根胡须。', '啦……啦啦……', '……哼！'),
         'middle': take('胖丁唱完了，没有一个人在听。它掏出了笔。', '噗噜噜……噗噜……', '噗！'),

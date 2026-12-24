@@ -39,7 +39,7 @@ class MeadowPlay:
                 continue
             row = SIDE[1]+seat
             self.stop(seat)
-            self.players[seat].update(pos=[center(ENTRANCE, 0)[0]-9, center(0, row)[1]], face=6, moving=True)
+            self.players[seat].update(pos=[center(ENTRANCE, 0)[0]-9, center(0, row)[1]+(12 if seat else -8)], face=6, moving=True)
             self.mead_shove[seat] = self.now+(.3 if self.solo and seat else 0)
             self.changes[seat] += 1
 

@@ -284,7 +284,7 @@ export function draw(art, c, objects, trip, view, pos, t) {
   }
   if (!m || m.crumbs === undefined) return
   const now = clock(m, t), { dark, wet } = m
-  if (m.crumbs) for (let k = 0; k < 13; k++) { const u = px(46) + k * 11 + frac(k * .618) * 6, v = px(24) + 5 + Math.sin(k * 2.1) * 7; art.rect(u, v, 3, 2, '#b9793a'); art.rect(u, v - 1, 2, 1, '#efc27c') }
+  if (m.crumbs) for (let k = 0; k < 13; k++) { const u = px(46) + k * 11 + frac(k * .618) * 6, v = px(24) + 5 + Math.sin(k * 2.1) * 7; art.rect(u - 1, v - 1, 5, 4, '#6b4020'); art.rect(u, v, 3, 2, '#f0b860'); art.rect(u, v - 1, 2, 1, '#fff0c0') }
   if (m.cart) {
     const [x, y, goes] = cartAt(m.cart, now)
     if (goes) trail(art, m.cart.way.map(q => q.map(px)), (now - m.cart.at) * m.cart.speed)

@@ -9,7 +9,7 @@ from stories.meadow_data import (AFTER, AFTER_NIGHT, AFTER_RAIN, ARRIVED, CART, 
 from world.regions import GATES, Z, center
 from world.sky import RAIN
 
-NAP = (49, 22)  # where she sleeps during the lullaby
+NAP = (48, 20)  # where she sleeps during the lullaby
 FLOUR = 'mead_flour'  # day on which the flour reached the ranch
 
 
