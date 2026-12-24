@@ -952,7 +952,7 @@ console.log(JSON.stringify(out))""" % json.dumps((self.WEB/'trainer_art.js').as_
         instead of floating.
         """
         source = (self.WEB/'art.js').read_text(encoding='utf-8')+(self.WEB/'trainer_art.js').read_text(encoding='utf-8')
-        hats = sorted(set(re.findall(r"hat: ?'(\w+)'", source)+re.findall(r"someone\('\w+', '(\w+)'", source))-{'none'})
+        hats = sorted(set(re.findall(r"hat: ?'(\w+)'", source)+re.findall(r"someone\('\w+', '\w+', '(\w+)'", source))-{'none'})
         self.assertIn('wizard', hats)
         out = self.node("""
 const out={}
