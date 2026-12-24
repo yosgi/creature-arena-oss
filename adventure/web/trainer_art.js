@@ -103,15 +103,16 @@ export function lookOf(look, outfit = null, bare = false) {
 // speed: entering Maple Bridge paints many outfits at once.
 const WIDE = 48, TALL = 56, at = (x, y) => (y + 12) * WIDE + x + 24
 class Pixels {
-  constructor() { this.dots = new Array(WIDE * TALL).fill('') }
-  set(x, y, c) { this.dots[at(x, y)] = c }
-  is(x, y, c) { return this.dots[at(x, y)] === c }
-  has(x, y) { return this.dots[at(x, y)] !== '' }
+  // down: how much lower everything is painted from now on (see LOW).
+  constructor() { this.dots = new Array(WIDE * TALL).fill(''); this.down = 0 }
+  set(x, y, c) { this.dots[at(x, y + this.down)] = c }
+  is(x, y, c) { return this.dots[at(x, y + this.down)] === c }
+  has(x, y) { return this.dots[at(x, y + this.down)] !== '' }
   // A part: a thick outline first, then the fill. Later parts cover earlier ones, which leaves a
   // line at the seam.
   part(cells, ink = INK) {
-    if (ink) for (const [x, y] of cells) { const n = at(x, y); this.dots[n + 1] = this.dots[n - 1] = this.dots[n + WIDE] = this.dots[n - WIDE] = ink }
-    for (const [x, y, c] of cells) this.dots[at(x, y)] = c
+    if (ink) for (const [x, y] of cells) { const n = at(x, y + this.down); this.dots[n + 1] = this.dots[n - 1] = this.dots[n + WIDE] = this.dots[n - WIDE] = ink }
+    for (const [x, y, c] of cells) this.dots[at(x, y + this.down)] = c
   }
 }
 const grid = (rows, x0, y0, colors) => rows.flatMap((row, y) => [...row].flatMap((n, x) => n === '.' ? [] : [[x + x0, y + y0, colors[n] || n]]))
@@ -175,7 +176,7 @@ function bitsOf(p, s, view, top, over, sway, walking) {
   draw(s.bits, { ...hairColors(s), ...s.pal, s: s.skin, t: shade(s.skin, -.16), T: shade(s.skin, -.45) })
 }
 const onChin = (s, view, x) => !['.', undefined].includes((SKULLS[s.face] || SKULLS.oval)[view][12][x + 7])
-function head(p, s, view, top, air) {
+function head(p, s, view, top, air, bow = false) {
   const skin = { s: s.skin, t: shade(s.skin, -.16), n: shade(s.skin, -.24) }, hair = hairColors(s), helm = s.armor
   const metal = helm && { L: s.top[2], m: s.top[1], D: s.top[0], o: shade(s.top[0], -.45), g: helm.trim, G: shade(helm.trim, -.3), r: helm.plume, R: shade(helm.plume, -.28) }
   const hood = s.hood && !s.bare && HOODS[s.hood]
@@ -186,7 +187,9 @@ function head(p, s, view, top, air) {
   const name = cover ? 'round' : FACES[s.face] ? s.face : 'oval', face = FACES[name], wide = face.front[3] / 2
   p.part(grid(SKULLS[name][view].slice(0, cover ? 12 : 13), -7, top, skin))
   // Eyes are two wide and three high: a dark lid, then the person's own colour with a highlight.
-  const eye = (x, y) => { p.set(x, y, INK); p.set(x + 1, y, INK); p.set(x, y + 1, '#ffffff'); p.set(x + 1, y + 1, shade(s.eye, -.45)); p.set(x, y + 2, shade(s.eye, -.12)); p.set(x + 1, y + 2, shade(s.eye, .18)) }
+  // Bowed over something: the lids are down, and only a line of the eye shows.
+  const eye = bow ? (x, y) => { p.set(x, y + 1, skin.t); p.set(x + 1, y + 1, skin.t); p.set(x, y + 2, INK); p.set(x + 1, y + 2, INK) }
+    : (x, y) => { p.set(x, y, INK); p.set(x + 1, y, INK); p.set(x, y + 1, '#ffffff'); p.set(x + 1, y + 1, shade(s.eye, -.45)); p.set(x, y + 2, shade(s.eye, -.12)); p.set(x + 1, y + 2, shade(s.eye, .18)) }
   const tint = (r, g, b) => '#' + [r, g, b].map((k, i) => Math.round(parseInt(s.skin.slice(1 + i * 2, 3 + i * 2), 16) * k).toString(16).padStart(2, '0')).join('')
   const blush = tint(.98, .8, .8), lips = tint(.74, .52, .5)
   if (view === 'front') {
@@ -252,18 +255,44 @@ function leg(p, s, x, lift, dx, w = 2, back = false) {
   const c = back ? s.bottom[0] : s.bottom[1], boot = s.armor ? s.top[1] : s.boot
   p.part([...box(x + (dx >> 1), 27, w, 2, c), ...box(x + dx, 29 - lift, w + (dx > 0 ? 1 : 0), 2, (u, v) => v ? shade(boot, -.25) : boot)])
 }
+// Low on the ground: the whole upper body sinks by `down`, and the folded legs lie in front of it.
+// crouch: on one knee; sit: legs crossed, or stretched out seen from the side; write: sitting with the
+// head bowed over what lies in the lap.
+export const LOW = { crouch: { down: 3 }, sit: { down: 3 }, write: { down: 3, bow: 1 } }
+function lap(p, s, view, low, back) {
+  const down = p.down, [dark, pants] = s.bottom, boot = s.armor ? s.top[1] : s.boot, shoe = (x, y, w, h = 2) => box(x, y, w, h, (u, v) => v === h - 1 ? shade(boot, -.25) : boot)
+  p.down = 0
+  if (view === 'side') {
+    if (low === 'crouch') p.part(back ? [...box(-4, 28, 4, 2, dark), ...shoe(-6, 29, 3)] : [...box(-2, 27, 6, 2, pants), ...box(2, 29, 2, 1, dark), ...shoe(1, 30, 5)])
+    else p.part(back ? [...box(-1, 27, 8, 2, dark), ...shoe(7, 26, 2, 3)] : [...box(-3, 28, 8, 3, (u, v) => v > 1 ? dark : pants), ...shoe(5, 27, 3, 4)])
+  } else if (view === 'back') {
+    p.part(low === 'crouch' ? [...box(-4, 28, 8, 2, (u, v) => u === 4 || v ? dark : pants), ...shoe(-4, 30, 3), ...shoe(1, 30, 3)]
+      : [...shoe(-7, 29, 2), ...shoe(5, 29, 2), ...box(-5, 28, 10, 3, (u, v) => v > 1 ? dark : pants)])
+  } else if (low === 'crouch') {
+    // One knee up in front, the other on the ground beside it.
+    p.part([...box(1, 28, 6, 2, (u, v) => v ? dark : pants), ...shoe(4, 30, 3)])
+    p.part([...box(-6, 26, 4, 3, (u, v) => u === 3 ? dark : pants), ...box(-5, 29, 3, 1, dark), ...shoe(-6, 30, 4)])
+  } else for (const d of [-1, 1]) {
+    // Crossed legs: the knees point outwards, the boots meet in the middle.
+    p.part([...box(d < 0 ? -9 : 2, 28, 7, 1, pants), ...box(d < 0 ? -9 : 1, 29, 8, 2, (u, v) => v ? dark : pants)])
+    p.part(shoe(d < 0 ? -4 : 0, 30, 4))
+  }
+  p.down = down
+}
 // Steps: in frames 0 and 1 the left foot (the near one from the side) is in front, in 3 and 4 the
 // right, in 2 and 5 they are together.
 const STEP = [1, 1, 0, -1, -1, 0]
 // reach: { right, left }: where a hand is, in pixels of the frame, instead of beside the body.
-function frame(spec, direction, walking, n, reach = null) {
+// low: see LOW.
+function frame(spec, direction, walking, n, reach = null, low = null) {
   // Lines inside arms and clothes use a dark shade of the clothes; only the outermost ring is ink.
   const s = { ...spec, line: shade(spec.top[0], -.42) }
   const p = new Pixels(), view = direction === DOWN ? 'front' : direction === UP ? 'back' : 'side'
-  const lifted = walking ? n % 3 === 1 : n === 2 || n === 3, bob = lifted ? -1 : 0, step = walking ? STEP[n] : 0
-  const hand = who => { if (reach?.[who]) return reach[who]; const [x, y] = handAt(direction === LEFT ? RIGHT : direction, walking, n, who); return [x - 8, y] }
+  const { down = 0, bow = 0 } = LOW[low] || {}
+  const lifted = low ? false : walking ? n % 3 === 1 : n === 2 || n === 3, bob = lifted ? -1 : 0, step = walking ? STEP[n] : 0
+  const hand = who => { if (reach?.[who]) return [reach[who][0], reach[who][1] - down]; const [x, y] = handAt(direction === LEFT ? RIGHT : direction, walking, n, who); return [x - 8, y] }
   const limb = (from, who, back) => (reach?.[who] ? reachArm : arm)(p, s, from, hand(who), back)
-  const top = 9 + bob, sway = walking ? [0, 1, 2, 1, 0, 1][n] : [0, 0, 1, 1, 0, 0][n]
+  const top = 9 + bob + bow, sway = walking ? [0, 1, 2, 1, 0, 1][n] : [0, 0, 1, 1, 0, 0][n]
   const air = walking ? +(n % 3 !== 0) : 0
   const [d, m, l] = s.top, dress = s.skirt
   const cloth = x => x < 2 ? l : x > 5 ? d : m
@@ -280,6 +309,8 @@ function frame(spec, direction, walking, n, reach = null) {
     } else if (picture) for (const [x, y, c] of grid(picture, -3, 21 + bob, { ...s.pal, s: s.skin })) p.set(x, y, c)
     else if (view === 'front' && !dress && !s.chest) { p.set(-1, 23 + bob, s.accent); p.set(0, 23 + bob, s.accent); p.set(0, 24 + bob, shade(s.accent, -.2)) }
   }
+  // Low on the ground a skirt lies over the knees, and the tips of the boots look out below.
+  const hem = draw => { p.down = Math.min(down, 1); draw(); p.down = down }
   const skirt = () => {
     if (!dress) return
     const cells = []
@@ -343,23 +374,27 @@ function frame(spec, direction, walking, n, reach = null) {
     }
     p.part(cells)
   }
+  p.down = down
   bitsOf(p, s, view, top, false, sway - 1, walking)
   if (view === 'side') {
     const near = -step, far = step
-    leg(p, s, -1 + far, 0, far * 2, 3, true)
+    if (low) lap(p, s, view, low, true); else leg(p, s, -1 + far, 0, far * 2, 3, true)
     limb([1, 22 + bob], 'left', true)
-    leg(p, s, -2 + near, lifted && walking ? 1 : 0, near * 2)
-    tail(); body(6); skirt(); gown()
-    head(p, s, view, top, air); wrap()
+    if (!low) leg(p, s, -2 + near, lifted && walking ? 1 : 0, near * 2)
+    tail(); body(6); if (low) lap(p, s, view, low)
+    hem(skirt); hem(gown)
+    head(p, s, view, top, air, !!bow); wrap()
     limb([-1, 22 + bob], 'right'); mantle(); pauldron(-3)
   } else {
-    leg(p, s, -3, step > 0 && lifted ? 1 : 0, 0); leg(p, s, 1, step < 0 && lifted ? 1 : 0, 0)
+    if (!low) { leg(p, s, -3, step > 0 && lifted ? 1 : 0, 0); leg(p, s, 1, step < 0 && lifted ? 1 : 0, 0) }
     const [a, b] = view === 'front' ? ['right', 'left'] : ['left', 'right']
     body(6)
+    if (low) { lap(p, s, view, low); hem(skirt); hem(gown) }
     limb([-5, 22 + bob], a); limb([3, 22 + bob], b)
-    skirt(); gown(); mantle(); pauldron(-7); pauldron(3)
+    if (!low) { skirt(); gown() }
+    mantle(); pauldron(-7); pauldron(3)
     if (view === 'back') wrap()
-    head(p, s, view, top, air)
+    head(p, s, view, top, air, !!bow)
     if (view === 'front') {
       wrap()
       // A hand swung to the front covers the scarf.
@@ -400,17 +435,17 @@ export function trainerPixels(s) {
 }
 // One frame with the hands at `hands`, pixels from the feet: [near, far] seen from the side,
 // [left, right] on the picture otherwise; null for a hand that hangs down. step: the frame while walking, null for standing.
-// Painted into one cell of a sheet.
-export function paintReach(g, spec, direction, hands, step = null) {
+// low: on the ground, see LOW. Painted into one cell of a sheet.
+export function paintReach(g, spec, direction, hands, step = null, low = null) {
   const flip = direction === LEFT, names = direction === UP ? ['left', 'right'] : ['right', 'left']
-  const reach = Object.fromEntries(hands.flatMap((h, i) => h ? [[names[i], [Math.round(flip ? -h[0] : h[0]) - 1, Math.round(h[1]) + 31]]] : []))
-  const { dots } = frame(spec, flip ? RIGHT : direction, step !== null, step ?? 0, reach)
+  const reach = Object.fromEntries((hands || []).flatMap((h, i) => h ? [[names[i], [Math.round(flip ? -h[0] : h[0]) - 1, Math.round(h[1]) + 31]]] : []))
+  const { dots } = frame(spec, flip ? RIGHT : direction, step !== null, step ?? 0, reach, low)
   for (let y = 0; y < 32; y++) for (let x = -CELL / 2; x < CELL / 2; x++) {
     const c = dots[at(x, y)]
     if (c) { g.fillStyle = c; g.fillRect(CELL / 2 + (flip ? -1 - x : x), y, 1, 1) }
   }
   if (!spec.hat || spec.armor) return
-  g.save(); g.translate(CELL / 2, 6); drawHat(g, spec.hat, direction); g.restore()
+  g.save(); g.translate(CELL / 2, 6 + (LOW[low]?.down || 0) + (LOW[low]?.bow || 0)); drawHat(g, spec.hat, direction); g.restore()
 }
 // A finished sheet, hat included.
 export function paintSheet(g, spec) {
