@@ -563,6 +563,25 @@ class TideStoryTest(unittest.TestCase):
         self.assertEqual({'老汀', '乔叔'}, set(seen))
         self.assertGreater(ticks*.05, 90)  # long enough to be met by somebody not looking for it
 
+    def test_uncle_qiao_stops_the_friend_beside_once_in_a_part_of_the_day(self):
+        f = self.setup_game()
+        f.tide_story.update(accepted=True, met=True, heard=True, choice=['give', 'give'])
+        f.letters_open = lambda: False
+        z, x, y = f.life.post(4)
+        for i in (0, 1):
+            f.players[i].update(region=z, pos=center(x+i, y+1))
+        said, friend = [], []
+        f.life.offset += (9-f.life.hour(f.now)) % 24*20+1
+        for hours in (0, 0, 0, 4):
+            f.life.offset += hours*20
+            f.panel[:] = [None, None]
+            f.life.speak(f, 0, 4, False)
+            f.tick_dialogue()
+            said.append(f.actions(0)['text'])
+            friend.append(f.panel[1] is not None)
+        self.assertEqual([True, False, False, True], friend)
+        self.assertEqual(4, len(set(said)))
+
     def test_petting(self):
         f = self.to_outcome(solo=True)
         f.panel[0] = None

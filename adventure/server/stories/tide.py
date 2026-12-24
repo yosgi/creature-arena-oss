@@ -318,6 +318,9 @@ class TideStory(TideScenes, DragonPhoto):
                      level=0)
         if photo:
             point['photo'] = photo
+        if key == 'tide_quest' and choice and self.qiao_word[i] not in (None, LETTER_WAIT):
+            # Several things to say: the friend beside is stopped once in each part of the day.
+            point['news'] = str(self.tide_said[i, 4][0])
         return self.story_panel(point)
 
     def story_panel(self, point):
