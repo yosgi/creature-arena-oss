@@ -33,7 +33,7 @@ def asleep(who, words):
     def fall(f, scene):
         f.sleep_down(who)
         if who in scene['cast']:
-            scene['cast'][who].update(pose='sleep', pose_id=f.egg_next(), pose_until=f.now+13)
+            scene['cast'][who].update(pose='sleep', pose_id=f.egg_next(), pose_until=f.now+60)
         names = {k: f.players[i]['name'] for i, k in enumerate('ab')}
         f.egg_say('', say(words, **{k: v for k, v in names.items() if '{%s}' % k in words}))
     return fall
@@ -45,6 +45,7 @@ def draw_faces(f, scene):
 
 def wake(f, scene):
     f.lullaby_wakes()
+    scene['cast']['xiaosui']['pose_until'] = f.now+2.6  # together with the two
 
 
 def take(note, hum, sulk):
@@ -115,7 +116,7 @@ class MeadowLullaby:
 
     def sleep_down(self, who):
         """Down they go; without a scene that wakes them they get up by themselves."""
-        self.mead_doze[who] = (self.now, self.now+16)
+        self.mead_doze[who] = (self.now, self.now+20)
         self.mead_effect('doze', who if who in (0, 1) else 0)
         if who in (0, 1) and self.players[who]['region'] == MEADOW:
             p = self.players[who]

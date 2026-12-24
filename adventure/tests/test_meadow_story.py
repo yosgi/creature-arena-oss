@@ -236,6 +236,8 @@ class Lullaby(unittest.TestCase):
                 self.assertTrue(f.busy(0))  # nothing attacks and no button to fight
                 self.assertTrue(run(f, 25, lambda: 'road' in f.flags))
                 self.assertEqual('lullaby', f.road_way())
+                self.assertEqual('sleep', f.egg_scene['cast']['xiaosui']['pose'])  # only Snorlax is awake
+                self.assertTrue(f.dozing(0) and f.dozing(1))
                 self.assertEqual(hair, f.hair())
                 self.assertTrue(run(f, 40, f.road_ready))
                 self.assertTrue(run(f, 5, lambda: bool(f.panel[0] and f.panel[0][0] == 'meadow_result')))

@@ -385,6 +385,8 @@ export function shake(trip, x, y, t) {
 export function overlay(art, c, s, view, pos, t) {
   const m = s.scene.trip?.mead
   if (m?.hair) for (const p of s.scene.people || []) if (p[2] === 18 || p[0] === 5) wear(art, c, { scene: { trip: { mead: { worn: [m.hair] } } } }, 0, px(p[3]), px(p[4]), p[5] || 0, t)
+  const girl = m?.hair && s.scene.trip.eggs?.scene?.cast?.xiaosui
+  if (girl && girl.pose?.[0] !== 'sleep') wear(art, c, { scene: { trip: { mead: { worn: [m.hair] } } } }, 0, girl.at[0], girl.at[1], girl.face || 0, t)
   if (!m || m.crumbs === undefined) return
   const now = clock(m, t), big = document.documentElement.classList.contains('big-text')
   const gust = now - m.gust
