@@ -28,7 +28,7 @@ export default {
     family('ledyba', [[5, 32.4], [12.4, 32.6]], [.6, .45, .45]),  // back and forth between tulips and bees
     family('mareep', [[17, 17.4], [19, 19.4], [24, 17]], [.75, .52]),  // in the paddock of the oak
     family('caterpie', [[8, 43.2], [11, 42.8]], [.5, .42]), oddishBed(16.4, 43),
-    family('sentret', [[53.4, 37.6], [50.6, 34.4], [50.8, 32]], [.6, .45]),
+    family('sentret', [[52.4, 38.2], [54.4, 37], [54.4, 33.4], [52.6, 32.4]], [.6, .45]),
     still('sunflora', 38, 42, { scale: .62, bob: .6 }), flock('pidgey', 27, 25, 4), flock('spearow', 59, 40, 3),
     still('pidgey', 45.6, 11, { scale: .5 }), family('butterfree', [[36, 40.4], [40.6, 42.2], [36.4, 42.6]], [.55]),
   ],

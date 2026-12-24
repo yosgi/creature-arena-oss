@@ -4,6 +4,9 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from stories.meadow_data import MEADOW
+from world.regions import MAPS
+
 CAMERA = (Path(__file__).resolve().parents[1] / 'web/world/camera.js').as_uri()
 STORY = Path(__file__).resolve().parents[1] / 'web/maps/windmill_meadow_story.js'
 # A canvas that counts pictures and new canvases. `drawn` lists the heroes and pictures of a frame.
@@ -140,9 +143,6 @@ class View(unittest.TestCase):
           console.log(JSON.stringify(out))''')
         self.assertEqual([True, False, True, False, True, False, False, False, True, True], got)
 
-    def test_the_two_join_in_what_the_villagers_show_them(self):
-        got = node('''
-          Object.assign(art,{wearColors:()=>({skin:'#fff'})})
     def test_whoever_walks_behind_the_sleeping_snorlax_shows_through(self):
         got = node('''
           const seen=[]
@@ -166,6 +166,9 @@ class View(unittest.TestCase):
                     x, y = a+(u-a)*k/40, b+(v-b)*k/40
                     self.assertNotEqual('~', rows[int(y+.7)][int(x+.5)], (form, x, y))
 
+    def test_the_two_join_in_what_the_villagers_show_them(self):
+        got = node('''
+          Object.assign(art,{wearColors:()=>({skin:'#fff'})})
           const at=[[1200,590],[1224,590]], out={}
           for(const [kind,who] of [['wind','mead_pu'],['straw','mead_duo'],['bird','mead_maili'],['spin','road_trainer_xiaoshu']]) for(const a of [.1,.6,1.3,2,3.5]) {
             const worn=kind==='wind'||kind==='spin'?[null,null]:[kind,kind], t=100
