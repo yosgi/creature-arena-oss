@@ -112,7 +112,7 @@ export function holdView() {
   return rows
 }
 export const holdHint=(holds,both='')=>picks?.joint?jointHint(picks.joint,holds,trainers())
-  :!holds.length&&performance.now()-shortAt<1600?tr('按住不放，等圆圈转满'):both||tr('长按按键来选')
+  :!holds.length&&performance.now()-shortAt<1600?tr('按住不放，等圆圈转满'):both||(pad.fingers()?tr('长按一个来选'):tr('长按按键来选'))
 export const holdNames=()=>state?.solo?null:trainers()
 const trainers=()=>[0,1].map(n=>state.players?.[n]?.name||(n+1)+'P')
 export function updatePledges(next) {

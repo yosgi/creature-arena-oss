@@ -124,6 +124,10 @@ msgid "等{name}也长按同一个"
 msgstr "Waiting for {name} to hold the same one"
 
 #: web/choices.js
+msgid "两个人一起长按同一个"
+msgstr "Hold the same one together"
+
+#: web/choices.js
 msgid "两个人一起长按同一个按键"
 msgstr "Both hold the same button"
 
@@ -554,6 +558,10 @@ msgstr "Back"
 #: web/field/dialogue.js
 msgid "按住不放，等圆圈转满"
 msgstr "Keep holding until the ring is full"
+
+#: web/field/dialogue.js
+msgid "长按一个来选"
+msgstr "Hold one to choose"
 
 #: web/field/dialogue.js
 msgid "长按按键来选"

@@ -3,3 +3,4 @@
 html[data-touch]:not([data-couch],[data-gamepad]) :is(kbd, .pickKeys, .shared-key) { display:none !important }
 html[data-touch]:not([data-couch],[data-gamepad]) [data-shoulder]::before,
 html[data-touch]:not([data-couch],[data-gamepad]) [data-pad]::after { content:none !important }
+html[data-touch]:not([data-couch],[data-gamepad]) :is(#ui,#sharedTalk) :is(.pick,.pickLeave) { padding-left:14px }
