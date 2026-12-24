@@ -56,6 +56,7 @@ for ext in ['html', 'js', 'wasm', 'pck', 'audio.worklet.js', 'audio.position.wor
 STORY_ANIMS = {'ninetales': ('HitGround',), 'gengar': ('Pain', 'HitGround'), 'snorlax': ('Sleep',),
                'gyarados': ('Attack', 'Hurt', 'Sleep'), 'magikarp': ('Attack', 'Hurt', 'Sleep'),
                'rapidash': ('Attack',)}
+SLEEPERS = eggs.sleepers(eggs.TABLE.values())
 species_by_id = {i: p['id'] for i, p in enumerate(PARTNERS)}
 species_by_id.update(lamp='ampharos', marill='marill')
 # The story aliases above (lamp, marill) are separate keys. The open world always asks for
@@ -70,7 +71,8 @@ def animations_of(ident, species):
     """What the client may ask for. Ampharos's tail swing (Shoot) and closed eyes (Sleep) are only
     for the one at the lighthouse (web/dragon.js)."""
     lighthouse = ('Shoot', 'Sleep') if ident == 'lamp' else ()
-    return {'Walk', 'Idle', *STORY_ANIMS.get(species, ()), *lighthouse}
+    sleep = ('Sleep',) if species in SLEEPERS else ()
+    return {'Walk', 'Idle', *STORY_ANIMS.get(species, ()), *lighthouse, *sleep}
 
 
 def load_sprites(folder):

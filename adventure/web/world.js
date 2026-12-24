@@ -637,7 +637,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.save()
         if(behind)c.globalAlpha*=.5
         actions.focusRing(c,px,py+2,13,4,'#929a9a',.82)
-        const pose=part && egg.stand(c,part,px,py,t), anim=pose && art.imgs[id+pose] ? pose : follower.moving?'Walk':'Idle'
+        const pose=part && egg.stand(c,part,px,py,t,!!art.imgs[id+'Sleep']), anim=pose && art.imgs[id+pose] ? pose : follower.moving?'Walk':'Idle'
         // After the rain it shakes the water off.
         const dry=env.shake*Math.sin(t*46+i)*1.8
         if(env.shake)for(let k=0;k<4;k++)rect(px+(k-1.5)*7*(2-env.shake),py-14-Math.sin((1-env.shake)*Math.PI)*9+k%2*5,1,2,'#dff3ff')

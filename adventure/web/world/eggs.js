@@ -82,10 +82,11 @@ export function step(list, dt) {
 
 // ---- Bodies ----
 // Applies pose and flight around the feet; the caller saves and restores the canvas. Returns the
-// animation to use.
-export function stand(c, a, x, y, t) {
+// animation to use. asleep: there is a sheet with closed eyes; otherwise it lies low and breathes.
+export function stand(c, a, x, y, t, asleep = false) {
   let dx = 0, dy = 0, turn = 0, sx = 1, sy = 1
-  if (a.up) dy -= 13 * ease(clamp(since('up' + a.form, t) / .25, .5, 1)) + Math.sin(t * 9) * 1.5
+  const rise = during('up' + (a.seat ?? '') + a.form + a.look, a.up, t)
+  if (a.up) dy -= 13 * ease(clamp(rise / .25, 0, 1)) + Math.sin(t * 9) * 1.5
   if (a.air) { const k = ease(a.air); dy -= k * 74; dx += k * 26; c.globalAlpha *= 1 - k * k }
   const [kind, id, left] = a.pose || []
   if (kind) {
@@ -94,6 +95,7 @@ export function stand(c, a, x, y, t) {
     else if (kind === 'nod') { sy = 1 - Math.max(0, Math.sin(p * 9)) * .1; dy += Math.max(0, Math.sin(p * 9)) }
     else if (kind === 'shake') dx += Math.sin(p * 27) * 1.8
     else if (kind === 'lean') { const k = [0, .7, 1, .7, 0, -.7, -1, -.7][a.face] || 0; turn = k * .2 * fade; dx += k * 3 * fade; if (!k) { sy = 1 - .08 * fade; dy += (a.face === 4 ? -3 : 2) * fade } }
+    else if (kind === 'sleep') { const b = asleep ? 0 : 1; sy = 1 - b * (.24 * fade - Math.sin(p * 2.2) * .025); sx = 1 + b * .1 * fade }
     else if (kind === 'sit') { sy = 1 - .14 * fade; sx = 1 + .06 * fade }
     else if (kind === 'puff') { const k = Math.sin(clamp(p / .5, 0, 1) * Math.PI / 2) * fade; sx = 1 + .16 * k; sy = 1 + .12 * k + Math.sin(p * 20) * .015 }
   }
@@ -123,7 +125,7 @@ export function objects(E, s) {
     const now = cast.get(name), [x, y] = now?.pos || a.at
     if (near(x, y)) out.push([y, () => {
       c.save()
-      const anim = stand(c, a, x, y, t), face = faceOf(a, t)
+      const anim = stand(c, a, x, y, t, !!art.imgs[ids[a.form] + 'Sleep']), face = faceOf(a, t)
       if (a.form) art.sprite(ids[a.form], x, y, face, art.imgs[ids[a.form] + anim] ? anim : 'Idle', bodySize(art, ids[a.form]) * (a.scale || 1), now?.phase || 0, !!a.shiny, true)
       else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : a.look, x, y, face, a.walk ? t * 8 : null, .95)
       c.restore()
