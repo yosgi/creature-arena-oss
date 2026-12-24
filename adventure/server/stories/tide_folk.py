@@ -205,6 +205,8 @@ class Folk:
             return
         spot = self.place()
         if not spot:
+            if getattr(self, 'aside', None):
+                return  # beside the door for a moment
             if self.z == TOWN:
                 self.enter()
             else:
@@ -242,8 +244,8 @@ class Folk:
     def act(self, f):
         """[gesture, direction] or None. A crate is carried on the way to the landing, not back."""
         spot = self.place()
-        if self.z != TOWN or not spot:
-            return None
+        if self.z != TOWN or not spot or getattr(self, 'aside', None) and not self.waypoints:
+            return None  # nor beside their work, while a trainer needs the room
         if self.moving or self.waypoints:
             return ['carry', None] if spot[2] == 'crate' and self.turn % 2 else None
         gesture = spot[2]

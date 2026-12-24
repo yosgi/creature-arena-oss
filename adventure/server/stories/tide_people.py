@@ -231,7 +231,7 @@ def acts(f, z):
     from activities.life import PEOPLE
     out, hour = {}, f.life.hour(f.now)
     for person in f.life.residents[:5]:
-        if person.z != z or person.moving or person.waypoints:
+        if person.z != z or person.moving or person.waypoints or getattr(person, 'aside', None):
             continue
         kinds, n = ACTS[person.n], person.n
         errand = n == QIAO and f.tide_errand

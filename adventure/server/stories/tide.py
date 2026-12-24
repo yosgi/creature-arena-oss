@@ -724,6 +724,7 @@ EPISODE = Episode(
     tick=lambda f, dt: f.tide_tick(dt),
     posts=posts,
     holds=lambda f, i: f.tide_held(i),
+    engaged=lambda f, i: f.tide_engaged(i),
     playing=lambda f: (TOWN,) if f.tide_scene else (),
     hush=hush,
     later_goal=lambda f, i: f.tide_goal(i),

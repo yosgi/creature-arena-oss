@@ -9,7 +9,7 @@ from math import dist
 from pathlib import Path
 from unittest.mock import patch
 
-from activities import map_play, tide_play
+from activities import elbow_room, map_play, tide_play
 from activities.life import HOUR, PATIENCE, PEOPLE, STROLLS, give_way, go
 from activities.map_play import SPOTS as PLAY
 from field.spacing import rest_spot, stroll_route
@@ -105,6 +105,101 @@ class Aside(unittest.TestCase):
                 walked += near < 999
                 self.assertGreater(near, 14, (person.shown[0], goal, pair))
         self.assertGreater(walked, 2)
+
+    def covers(self, person, i=0):
+        """Whether somebody is drawn over trainer i, who is busy."""
+        place = elbow_room.place_of(self.f, i)
+        return bool(place and person.z == place[0]
+                    and abs(person.pos[0]-place[1]) < 16 and -4 < person.pos[1]-place[2] < 28)
+
+    def watch(self, person, seconds, keep=lambda: None):
+        """(seconds in front of somebody busy, how often they set out)."""
+        f, bad, starts, was = self.f, 0, 0, person.moving
+        for _ in range(int(seconds/.05)):
+            keep()
+            f.now += .05
+            f.life.tick(f, .05)
+            bad += .05*any(self.covers(person, i) for i in (0, 1))
+            starts += person.moving and not was
+            was = person.moving
+        return bad, starts
+
+    def sit(self, key='tide_seat', i=0):
+        s = PLAY[key]
+        self.f.stop(i)
+        self.f.players[i].update(region=TOWN, pos=center(*s['at']), moving=False)
+        self.f.play_use(i, key)
+        return s
+
+    def test_whoever_stands_before_a_seat_steps_aside_once_and_comes_back(self):
+        f = self.f
+        self.hour(10)
+        seats = [key for key, s in PLAY.items() if s['z'] == TOWN and s['do'] == 'seat']
+        self.assertGreater(len(seats), 3)
+        fisher = tide_folk.of(f)[0]
+        for key in seats:
+            with self.subTest(key):
+                f.rest = [None, None]
+                f.players[1].update(region=TOWN, pos=center(3, 14))
+                s = PLAY[key]
+                spot = center(*s['at'])
+                fisher.z, fisher.pos, fisher.waypoints, fisher.next = TOWN, list(spot), [], f.now+999
+                fisher.direction, fisher.aside, f.life.engaged = 4, None, [None, None]
+                self.sit(key)
+                bad, starts = self.watch(fisher, 12)
+                self.assertLess(bad, 3)
+                self.assertLessEqual(starts, 1, 'no going to and fro')
+                self.assertFalse(self.covers(fisher))
+                away = fisher.aside
+                f.play_stand(0)
+                f.players[0].update(pos=center(3, 15))
+                self.watch(fisher, 12)
+                if away:
+                    self.assertEqual((list(spot), 4, None), (list(fisher.pos), fisher.direction, fisher.aside))
+
+    def test_the_fishmonger_makes_room_at_the_scale(self):
+        f = self.f
+        self.hour(10)
+        fisher = tide_folk.of(f)[0]
+        home = center(33, 33)
+        fisher.z, fisher.pos, fisher.waypoints, fisher.next = TOWN, list(home), [], f.now+999
+        self.sit('tide_scale')
+        bad, starts = self.watch(fisher, 1.7)
+        self.assertLess(bad, 1.5)
+        self.assertGreater(dist(fisher.pos, f.players[0]['pos']), 20)
+        self.assertIsNone(fisher.act(f), 'no work beside her place')
+        for _ in range(3):  # weighing again and again
+            self.sit('tide_scale')
+            starts += self.watch(fisher, 3)[1]
+        self.assertLessEqual(starts, 1)
+        f.players[0]['pos'] = center(30, 30)
+        self.watch(fisher, 8)
+        self.assertEqual(list(home), list(fisher.pos))
+
+    def test_nobody_walks_or_stops_before_somebody_who_sits(self):
+        f = self.f
+        self.hour(10)
+        x, y = self.sit('tide_table')['at']
+        qiao = f.life.residents[4]
+        for a, b in (((x-3, y), (x+4, y)), ((x+4, y), (x-3, y)), ((x-3, y+1), (x, y)), ((x+4, y), (x-1, y))):
+            with self.subTest(goal=b):
+                qiao.z, qiao.pos, qiao.waits, qiao.aside = TOWN, center(*a), None, None
+                way = route(qiao.pos, center(*b), TOWN, travel=True)
+                self.assertTrue(way, (a, b))
+                qiao.waypoints = way
+                with patch('stories.tide_people.place'):
+                    bad, starts = self.watch(qiao, 14, lambda: setattr(qiao, 'next', f.now+99))
+                self.assertLess(bad, .3)
+                self.assertLessEqual(starts, 2)
+
+    def test_whoever_is_spoken_to_stays(self):
+        f = self.f
+        self.hour(10)
+        self.sit()
+        qiao = f.life.residents[4]
+        qiao.z, qiao.pos, qiao.waypoints = TOWN, center(*PLAY['tide_seat']['at']), []
+        f.life.talk[1] = dict(n=4, counter=False, text='', id=1)
+        self.assertEqual(0, self.watch(qiao, 3)[1])
 
     def test_one_who_cannot_pass_waits_a_little_and_goes_on(self):
         f = self.f

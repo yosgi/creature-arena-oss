@@ -181,6 +181,12 @@ class TideScenes:
     def tide_held(self, i):
         return bool(self.tide_scene and i in self.tide_scene['seats'] or i in self.dragon_pats)
 
+    def tide_engaged(self, i):
+        """Whether a small gesture of theirs is going on."""
+        m = self.tide_moment
+        return bool(m and i in m['seats'] and m['z'] == self.players[i]['region']
+                    and self.now-m['at'] < MOMENTS[m['kind']])
+
     # ---- Uncle Qiao runs ----
     def qiao_door(self):
         x, y = ROOMS[QIAO][1:3]
