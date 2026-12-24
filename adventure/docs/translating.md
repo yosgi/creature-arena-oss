@@ -28,7 +28,7 @@ are notes: who says it, and where it is used. The order of the entries follows t
   translated as it says there. For a new name, add a row.
 - **Pokémon, moves and types** are already translated in `data/i18n` for the battles and are not in
   these files.
-- **`#, fuzzy`** means that the Chinese changed after it was translated. The old Chinese is
+- **`#, fuzzy`** means that the Chinese changed after it was translated; `check` fails while one is left. The old Chinese is
   shown as `#| msgid`. Correct the translation and delete the line with `fuzzy`. Until then,
   players see the Chinese.
 - **`msgctxt`** tells two meanings of one word apart.

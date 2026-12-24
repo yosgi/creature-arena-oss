@@ -12,8 +12,6 @@ msgid "铃野正从马场往这儿跑，马上就到。"
 msgstr "Bellamy's running over from the riding yard. She'll be here any moment."
 
 #: server/stories/reins.py
-#, fuzzy
-#| msgid "铃野正在马场教人骑马，跑完这一圈就过来。"
 msgid "铃野正在马场教人骑马，跑完这一圈就过来，最多等一分半。"
 msgstr "Bellamy's giving a riding lesson in the yard. She'll come over after this lap, a minute and a half at most."
 
@@ -22,8 +20,6 @@ msgid "铃野刚回马场，跟那边说完话就过来。"
 msgstr "Bellamy's only just back in the yard. She'll come over once she's done there."
 
 #: server/stories/reins.py
-#, fuzzy
-#| msgid "有人上了道馆的擂台，铃野先跑过去了。"
 msgid "有人在道馆的擂台边找铃野，她先跑过去了。"
 msgstr "Someone's asking for Bellamy at the gym stage, so she's run over there."
 
