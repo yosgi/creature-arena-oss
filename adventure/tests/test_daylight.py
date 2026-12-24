@@ -152,18 +152,29 @@ console.log(JSON.stringify({counts,lava,worst,glow,away}))''')
         order = [world.index(k) for k in ('fx.lighting.water(', 'groundShadows(c,', 'objects.sort((a,b)', 'fx.lighting(c,view', 'paintTop(c)', 'actions.drawOverhead(c,o.text')]
         self.assertEqual(sorted(order), order)
 
-    def test_people_stay_readable_in_the_low_sun_over_water(self):
-        # Between bright water and the brightest edge of the sun's glow, a person keeps its outline.
-        low = self.node(self.SEEN+'''
+    def test_people_and_texts_stay_readable_over_water_in_the_path_of_the_sun(self):
+        r = self.node(self.SEEN+'''
 const lin=v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4, lum=c=>.2126*lin(c[0])+.7152*lin(c[1])+.0722*lin(c[2])
 const ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05)}
-let skin=99,edge=99
-for(let t=0;t<1440;t+=3){const m=D.moodAt(t), sun=v=>v.map((c,i)=>255-(255-c)*(1-m.sun[i]*m.sun[3]/255)), lit=c=>sun(c.map((v,i)=>255-(255-v*m.land[i])*(1-m.moon[i]/255)))
-  skin=Math.min(skin,ratio(lit([236,188,150]),lit([38,28,40])))
-  for(const near of [0,.5,1])edge=Math.min(edge,ratio(sun(seen(m,[56,128,168],near)),lit([38,28,40])))}
-console.log(JSON.stringify({skin,edge}))''')
-        self.assertGreater(low['skin'], 2.8)
-        self.assertGreater(low['edge'], 1.5)
+const out={face:99,path:99,aside:99,text:99}
+for(let t=0;t<1440;t+=3){
+  // The brightest corner of the sun's glow lies over people and water, never over texts.
+  const m=D.moodAt(t), sun=v=>v.map((c,i)=>255-(255-c)*(1-m.sun[i]*m.sun[3]/255)), lit=c=>sun(c.map((v,i)=>255-(255-v*m.land[i])*(1-m.moon[i]/255)))
+  const skin=lit([236,188,150]), line=lit([38,28,40])
+  out.face=Math.min(out.face,ratio(skin,line))
+  for(const base of [[49,124,175],[65,183,189],[61,111,127]])for(const near of [0,.5,1]){
+    const water=sun(seen(m,base,near))
+    // By day the dark edge stands out from the water, at night the light part does.
+    const where=near?'path':'aside'
+    out[where]=Math.min(out[where],Math.max(ratio(skin,water),ratio(line,water)))
+    for(const letter of [[255,229,138],[155,234,255]])out.text=Math.min(out.text,Math.max(ratio(letter,water),ratio([19,45,55],water)))
+  }
+}
+console.log(JSON.stringify(out))''')
+        self.assertGreater(r['face'], 3)
+        self.assertGreater(r['path'], 2.3)  # as on grass at night
+        self.assertGreater(r['aside'], 1.7)  # dark open water at midnight; the face itself keeps 3
+        self.assertGreater(r['text'], 3)
 
     def test_maps_are_painted_anew_when_the_view_grows_or_a_light_moves(self):
         r = self.node('''
