@@ -47,8 +47,15 @@ export function active() {
 export function helping() {
   return !!game && helper
 }
+// Right after the bite the key that pulled the rod up may still be going up and down: E, A, or X on a
+// controller. Where it is not the answer it does not count then; a quick right answer does.
+const HASTY = 0.5
+let pull = 'a'
+export function pulled(key) { pull = key }
+export function hasty() { return !!game && now() - game.since < HASTY }
 export function tap(key) {
   if (!game || game.pending || !KEYS.includes(key)) return
+  if (key !== game.key && (key === 'a' || key === pull) && hasty()) return
   game.pending = true
   const correct = key === game.key
   $('reelGame').querySelector('.rg-feedback').textContent = correct ? tr('拉住了！') : tr('按错了')
@@ -157,7 +164,7 @@ export function update(mine, haul, assist = false) {
     const deadline=now()+cue.left
     if (!game || game.id!==id || cue.turn>game.turn) {
       const first=!game || game.id!==id
-      game={...cue,id,deadline,pending:false}
+      game={...cue,id,deadline,pending:false,since:first?now():game.since}
       const box=buildUi()
       showCue(box)
       box.classList.add('show')

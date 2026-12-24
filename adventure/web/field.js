@@ -265,7 +265,8 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   $('quickBall').onclick=cycleBall
   for(const tab of $('fieldMenuTabs').children) tab.onclick=()=>openMenu(tab.dataset.menuPage)
   $('reel').onclick=()=>send('reel')
-  $('cutLine').onclick=()=>send('reel','cut')
+  // On a phone it lies where the rod button was a moment ago.
+  $('cutLine').onclick=()=>{ if(!fishing.hasty()) send('reel','cut') }
   townUi.mount(send,beep,art,ids)
   fishing.mount(send,beep,new Proxy({},{get:(_,k)=>map?.forms?.[k]||map?.names?.[k]}))
   const dialog=$('fieldSheet')
@@ -590,6 +591,7 @@ function tripUpdate(a){
 export function reelActive() { return fishing.active() }
 export function reelHelping() { return fishing.helping() }
 export function reelTap(key) { fishing.tap(key) }
+export function reelPulled(key) { fishing.pulled(key) }
 // In a Maple Bridge minigame or on the train, keys go there first. Leaving the field (battle,
 // results) hides the minigame, or its panel would cover the battle and keep taking the confirm key;
 // the next field snapshot reopens it.

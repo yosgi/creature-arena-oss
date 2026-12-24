@@ -94,7 +94,9 @@ class KeyCaps(unittest.TestCase):
           document.getElementById=id=>id==='reelGame'?made:null
           globalThis.requestAnimationFrame=()=>1; Object.defineProperty(globalThis,'navigator',{value:{},configurable:true})
           const sent=[]; F.mount((...a)=>sent.push(a),()=>{},{})
-          F.update({id:7,bite:3,nib:[],t:4,phase:'fight',game:{key:'x',turn:0,done:0,total:4,left:2,window:2}},null)
+          let clock=5000; Object.defineProperty(globalThis,'performance',{value:{now:()=>clock},configurable:true})
+          const beat=(key,turn=0)=>F.update({id:7,bite:3,nib:[],t:4,phase:'fight',game:{key,turn,done:turn,total:4,left:2,window:2}},null)
+          beat('x')
           const out=[look()]; %s
           return out})()""" % (json.dumps((WEB/'fishing.js').as_uri()), then)
         return node(*attributes, body=body)
@@ -106,6 +108,27 @@ class KeyCaps(unittest.TestCase):
         self.assertEqual([['按 I', 'K', 'L', 'I', 'O']], self.reel('data-couch'))
         self.assertEqual([['按 X', 'A', 'B', 'X', 'Y']], self.reel('data-couch', 'data-gamepad'))
         self.assertEqual('●', self.reel('data-touch')[0][1])
+
+    def test_a_hasty_second_press_of_the_rod_key_costs_nothing(self):
+        """E or A pulls the rod up, and whoever is excited presses it twice."""
+        tapped = "out[0]=sent.filter(a=>a[0]==='fish').map(a=>a[1][2]).join('')"
+        for device in ((), ('data-gamepad',), ('data-couch',), ('data-touch',)):
+            with self.subTest(device):
+                self.assertEqual([''], self.reel(*device, then="clock+=140; F.tap('a'); clock+=140; F.tap('a'); " + tapped))
+                # Afterwards, and with any other key, a mistake is one.
+                self.assertEqual(['a'], self.reel(*device, then="clock+=520; F.tap('a'); " + tapped))
+                self.assertEqual(['b'], self.reel(*device, then="clock+=100; F.tap('b'); " + tapped))
+                # The right answer always counts, however quick, and a third press after it does not.
+                self.assertEqual(['x'], self.reel(*device, then="clock+=60; F.tap('x'); " + tapped))
+        quick = "F.update(null,null); beat('a'); clock+=100; F.tap('a'); beat('b',1); clock+=140; F.tap('a'); clock+=300; F.tap('a'); "
+        self.assertEqual(['aa'], self.reel(then=quick + tapped))
+        # X pulls the rod up too on a controller.
+        self.assertEqual(['x'], self.reel('data-gamepad', then="F.update(null,null); beat('b'); clock+=100; F.tap('x'); " + tapped))
+        self.assertEqual([''], self.reel('data-gamepad', then="F.pulled('x'); F.update(null,null); beat('b'); clock+=100; F.tap('x'); " + tapped))
+
+    def test_a_second_tap_on_a_phone_does_not_cut_the_line(self):
+        self.assertEqual([True, False], self.reel('data-touch', then="out[0]=F.hasty(); clock+=600; out.push(F.hasty())"))
+        self.assertIn("if(!fishing.hasty()) send('reel','cut')", (WEB/'field.js').read_text(encoding='utf-8'))
 
     def test_another_device_in_the_middle_of_a_beat(self):
         out = self.reel('data-gamepad', then="at.delete('data-gamepad'); F.keysChanged(); out.push(look()); at.add('data-gamepad'); F.keysChanged(); out.push(look())")

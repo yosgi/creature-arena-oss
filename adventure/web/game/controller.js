@@ -161,6 +161,7 @@ function padField(p) {
     }
     return
   }
+  if (e.a || e.x) field.reelPulled(e.a ? 'a' : 'x')
   if (e.a) tapIf('reel') || tapIf('joinWild') || tapIf('joinTown') || tapIf('primary') || tapIf('go') || tapIf('ok')
   if (e.b) tapIf('declineTrip') || tapIf('passTown')
   if (e.x) tapIf('reel') || tapIf('chip')
