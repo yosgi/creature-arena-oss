@@ -184,7 +184,7 @@ func _ready() -> void:
 	coop_notice_label = UiStyle.make_label("", 26, UiStyle.GOLD)
 	coop_notice_label.name = "CoopNotice"
 	coop_notice_label.visible = false
-	col.add_child(coop_notice_label)
+	more.add_child(coop_notice_label)
 	var help_row := UiStyle.make_hbox(12)
 	more.add_child(help_row)
 	guide_button = UiStyle.make_button("", UiStyle.GOLD, 30, 80.0)

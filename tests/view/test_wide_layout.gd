@@ -10,6 +10,21 @@ class KeyHud extends "res://scripts/ui/pad_battle_hud.gd":
 		event.pressed = true
 		_unhandled_key_input(event)
 
+class SupportScreen extends "res://scripts/app/battle_screen.gd":
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	func _process(_delta: float) -> void:
+		pass
+
+class SupportSession extends RefCounted:
+	var sim = null
+	func is_supporting() -> bool: return true
+	func get_support_state() -> Dictionary: return {"pokeballs": 3, "max": 5}
+	func can_send_support(_kind: String, _unit := "") -> Dictionary: return {"ok": true}
+	func roster_text(ids: Array) -> String: return str(ids[0])
+	func get_support_guests() -> Array:
+		return range(3).map(func(i): return {"unit_id": "u%d" % i, "creature_id": "bulbasaur", "alive": true, "on_field": false, "cooldown": 0.0})
+
 const MockSim := preload("res://tests/support/ui_mock_sim.gd")
 const ArenaView := preload("res://scripts/view/arena_view.gd")
 const UiStyle := preload("res://scripts/app/ui_style.gd")
@@ -78,11 +93,35 @@ func _run() -> void:
 	_check(menu.settings_button.get_global_rect().end.x <= 720.0, "menu fits a phone")
 	_check(not UiStyle.is_wide(Vector2(720, 1280)) and not UiStyle.is_wide(Vector2(1200, 1280)), "portrait is not wide")
 
+	await _check_support(vp)
+
 	for f in failures:
 		printerr("FAIL: ", f)
 	if failures.is_empty():
 		print("PASS test_wide_layout")
 	quit(1 if not failures.is_empty() else 0)
+
+
+# The buttons of the support panel must keep room for a name and a state in the card column.
+func _check_support(vp: SubViewport) -> void:
+	for view in [Vector2i(1782, 1280), Vector2i(720, 1280)]:
+		vp.size = view
+		var screen := SupportScreen.new()
+		vp.add_child(screen)
+		await process_frame
+		screen.hud = KeyHud.new()
+		screen.add_child(screen.hud)
+		screen.session = SupportSession.new()
+		screen.hud.setup(MockSim.new(1, 0.0, {}, {}), "player")
+		screen._build_support_panel()
+		screen._update_support_panel(1.0)
+		for i in 3:
+			await process_frame
+		_check(screen.support_guest_buttons.size() == 3, "three partners to send")
+		for b in screen.support_guest_buttons:
+			_check(b.size.x >= 150.0, "support button %.0f wide at %s" % [b.size.x, view])
+			_check(Rect2(Vector2.ZERO, view).encloses(b.get_global_rect()), "support button on screen at %s" % view)
+		screen.free()
 
 
 func _check_wide(hud: Control, view: Vector2i) -> void:

@@ -81,7 +81,7 @@ var _seen_inbox_imported := 0
 var _reclaim_timer := 0.0
 var _web_diag_timer := 0.0
 const RECLAIM_RETRY_SECONDS := 120.0
-# Tells the Mac app's home window to show itself again (tools/macos/Adventure.swift). Any other end closes the whole app.
+# Tells the Mac app's home window to show itself again (tools/macos/Adventure.swift, which also passes --home-pid).
 const HOME_EXIT := 10
 
 
@@ -201,6 +201,19 @@ func _progress_is_writer() -> bool:
 	return progress != null and (progress as Object).has_method("is_writer") and bool((progress as Object).call("is_writer"))
 
 
+# The Mac app's home window waits hidden for HOME_EXIT. When it is gone, or the arena was opened by itself, start the app
+# that contains this one.
+func _back_home() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--home-pid=") and OS.execute("/bin/kill", ["-0", arg.trim_prefix("--home-pid=")]) == 0:
+			get_tree().quit(HOME_EXIT)
+			return
+	var outer := OS.get_executable_path().get_base_dir().path_join("../../../../..").simplify_path()
+	if outer.ends_with(".app"):
+		OS.create_process("/usr/bin/open", ["-n", outer])
+	get_tree().quit()
+
+
 # A portrait window shows the 720x1280 canvas as on a phone. A landscape window keeps the height and adds width, which the
 # screens use for more columns (UiStyle.is_wide).
 func _fit_window() -> void:
@@ -257,7 +270,7 @@ func show_menu() -> void:
 	menu.eggs_requested.connect(show_eggs_home)
 	menu.saves_requested.connect(show_save_management)
 	menu.settings_requested.connect(open_settings)
-	menu.home_requested.connect(func() -> void: get_tree().quit(HOME_EXIT))
+	menu.home_requested.connect(_back_home)
 	menu.ui_sound.connect(_on_ui_sound)
 	_set_screen(menu)
 	menu.set_resume_available(not developer_mode and not AppSettings.load_resume_ticket(bridge, _now_unix()).is_empty())

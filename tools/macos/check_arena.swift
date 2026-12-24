@@ -40,6 +40,8 @@ func verifyArena(_ app: Adventure) {
 
     DispatchQueue.main.asyncAfter(deadline: .now()+2) { openFromHome {
         let before = app.window.frame
+        app.playLocal()   // ignored while the arena starts
+        if app.window.title != "正在打开对战竞技场…" { fail("the menu waits for the arena") }
         wait("the arena takes the window's place", 30, hidden) {
             guard let seen = arenaBounds() else { fail("arena window on screen") }
             let top = NSScreen.screens[0].frame.maxY - before.maxY
@@ -71,14 +73,19 @@ func verifyArena(_ app: Adventure) {
                             wait("Back to Home", 5, atHome) {
                                 if app.window.attachedSheet != nil { fail("no message after a normal return") }
                                 pass("Back to Home returns to the title page")
-                                openFromHome {
-                                    wait("the arena opens a third time", 30, hidden) {
+                                app.window.toggleFullScreen(nil)
+                                DispatchQueue.main.asyncAfter(deadline: .now()+2) { openFromHome {
+                                    wait("the arena opens from full screen", 30, hidden) {
+                                        guard let full = arenaBounds(), full.size == NSScreen.screens[0].frame.size else {
+                                            fail("the arena is full screen as well: \(String(describing: arenaBounds()))")
+                                        }
+                                        pass("full screen carries over")
                                         // An ordinary quit of the arena ends the app: check_arena.sh looks at the exit code.
                                         pass("quitting the arena")
                                         NSRunningApplication(processIdentifier: app.arena!.processIdentifier)?.terminate()
                                         DispatchQueue.main.asyncAfter(deadline: .now()+15) { fail("the app ends with the arena") }
                                     }
-                                }
+                                } }
                             }
                         }
                     }

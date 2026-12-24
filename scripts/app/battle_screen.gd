@@ -48,6 +48,7 @@ var coop_strip: Label = null
 # Deciding battle, eliminated player only: balls, shield and own creatures as partners.
 var support_panel: PanelContainer = null
 var support_balls_label: Label = null
+var support_row: BoxContainer = null
 var support_shield_button: Button = null
 var support_guest_buttons: Array[Button] = []
 var _support_guest_ids: Array[String] = []
@@ -470,13 +471,14 @@ func _build_support_panel() -> void:
 	support_panel.add_child(v)
 	support_balls_label = UiStyle.make_label("", 22, UiStyle.GOLD)
 	v.add_child(support_balls_label)
-	var row := UiStyle.make_hbox(8)
-	v.add_child(row)
+	support_row = BoxContainer.new()
+	support_row.add_theme_constant_override("separation", 8)
+	v.add_child(support_row)
 	support_shield_button = UiStyle.make_button("", UiStyle.GOLD, 22, 72.0)
 	support_shield_button.name = "SupportShield"
 	support_shield_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	support_shield_button.pressed.connect(func() -> void: session.send_support("shield"))
-	row.add_child(support_shield_button)
+	support_row.add_child(support_shield_button)
 	support_guest_buttons.clear()
 	for i in 3:
 		var b := UiStyle.make_button("", UiStyle.GREEN, 22, 72.0)
@@ -484,7 +486,7 @@ func _build_support_panel() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.clip_text = true
 		b.pressed.connect(_on_support_guest_pressed.bind(i))
-		row.add_child(b)
+		support_row.add_child(b)
 		support_guest_buttons.append(b)
 
 
@@ -529,6 +531,8 @@ func _update_support_panel(delta: float) -> void:
 	var s := maxf(0.5, minf(size.x / 720.0, size.y / 1280.0)) if size.x > 0.0 else 1.0
 	var pad := 16.0 * s
 	var hand: Rect2 = hud.get_hand_area() if hud != null and hud.has_method("get_hand_area") else Rect2(Vector2.ZERO, size)
+	# Below each other in the narrow card column of a wide window.
+	support_row.vertical = hand.size.y > hand.size.x
 	support_panel.size = Vector2(maxf(100.0, hand.size.x - pad * 2.0), 0)
 	support_panel.custom_minimum_size = support_panel.size
 	var top: float = float(hud.get_bottom_free_top()) if hud != null and hud.has_method("get_bottom_free_top") else field.end.y + 8.0 * s

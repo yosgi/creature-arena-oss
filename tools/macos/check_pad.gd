@@ -71,7 +71,8 @@ func run():
 		quit(1)
 		return
 	check(pad.selected.name=="ChoosePlayer","training")
-	await tap(JOY_BUTTON_DPAD_RIGHT)
+	# Below each other in the app's wide window.
+	await tap(JOY_BUTTON_DPAD_DOWN)
 	check(pad.selected.name=="ChooseOpponent","choose opponent")
 	await tap(JOY_BUTTON_A)
 	await settle()
