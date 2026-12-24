@@ -14,7 +14,7 @@ from math import atan2, dist, pi
 
 from stories.episode import Episode
 from stories.tide_people import old_news
-from world.regions import GATES, REGION_IDS, TOWN, Z, center, route
+from world.regions import GATES, REGION_IDS, TOWN, Z, cell, center, route
 from world.rooms import ROOMS as OWN_ROOMS
 from world.sky import RAIN
 
@@ -222,8 +222,9 @@ class Folk:
             elif self.z != HIDDEN:
                 self.waypoints = route(self.pos, self.door() if spot else self.indoors(), self.z, travel=True)
             return
+        from activities.life import stroll_route  # imports the stories itself
         goal = center(*(spot[:2] if spot else self.folk.home))
-        self.waypoints = [] if dist(self.pos, goal) < 1 else route(self.pos, goal, TOWN, travel=True)
+        self.waypoints = [] if dist(self.pos, goal) < 1 else stroll_route(self.pos, *cell(goal), TOWN)
 
     def door(self):
         return center(*(GATES[self.folk.room][0][k] for k in 'xy'))

@@ -289,14 +289,20 @@ def _walls(fights, ends, near):
     return out
 
 
+@lru_cache(None)
+def beasts(z):
+    """Cells of the large creatures of a story that stay where they are."""
+    return frozenset((s['x'], s['y']) for s in SPOTS.values() if s['z'] == z and s.get('stays'))
+
+
 def stroll_route(pos, x, y, z):
-    """Walk a resident around battle places, as a soft rule: first avoid the full REST ring, then
+    """Walk a resident around battle places and those who stay, as a soft rule: first avoid the full REST ring, then
     a one-cell ring near the start and end, then only the place itself. If all fail or the
     detour exceeds DETOUR plus 4 cells, take the normal route.
     """
     dest = center(x, y)
     plain = route(pos, dest, z, travel=True)
-    fights = battle_cells(z)
+    fights = battle_cells(z) | beasts(z)
     if not plain or not fights:
         return plain
     ends = {cell(pos), (x, y)}

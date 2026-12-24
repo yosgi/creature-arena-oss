@@ -23,7 +23,7 @@ LAMP_END = ('远处的海面上，好像有一点光回应了一下。也许只�
 
 
 def register(places):
-    places.spot('lamplight', Z('tide_town'), 22, 37, '灯塔下的电龙', 'story', 'ampharos')
+    places.spot('lamplight', Z('tide_town'), 22, 37, '灯塔下的电龙', 'story', 'ampharos', stays=True)
     places.spot('old_photo', Z('room.lighthouse'), 9, 6, '小桌上的旧照片', 'story')
 
 

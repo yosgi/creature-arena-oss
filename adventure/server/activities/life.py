@@ -10,7 +10,7 @@ from i18n import say
 from stories import registry
 from world import swimmers
 from world.regions import (GATES, OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, REGION_IDS, cell,
-                           center, clear, counter_cell, keeper_cell, neighbours, route)
+                           center, clear, counter_cell, keeper_cell, neighbours, route, visible)
 from world.rooms import ROOMS as OWN_ROOMS
 
 # What the first of them says by day while the way to the lake is still closed.
@@ -149,6 +149,42 @@ def go(person, far):
         return True
     person.pos = [x+(u-x)*far/d, y+(v-y)*far/d]
     return False
+
+
+PATIENCE = 6  # seconds somebody waits when there is no way round
+AHEAD = 58  # pixels they look ahead
+
+
+def give_way(f, person):
+    """Residents walk round the trainers who stand still, and not between the two. True while one waits."""
+    if not person.waypoints or person.z >= OUTDOORS:
+        return False
+    still = [cell(p['pos']) for p in f.players if p['region'] == person.z and not p['moving'] and not p.get('ride')]
+    if not still:
+        return False
+    taken = set(still)
+    if len(still) == 2 and max(abs(still[0][k]-still[1][k]) for k in (0, 1)) <= 2:
+        taken.add(tuple((still[0][k]+still[1][k])//2 for k in (0, 1)))
+    taken.discard(cell(person.pos))
+    # The next steps, a little more than two cells.
+    at, free = person.pos, True
+    for q in person.waypoints[:-3:-1]:
+        far = dist(at, q)
+        q = q if far <= AHEAD else [a+(b-a)*AHEAD/far for a, b in zip(at, q)]
+        free, at = free and visible(at, q, person.z, taken), q
+        if far > AHEAD:
+            break
+    if free:
+        person.waits = None
+        return False
+    goal = person.waypoints[0]
+    around = None if cell(goal) in taken else route(person.pos, goal, person.z, travel=True, blocked=taken)
+    if around:
+        person.waypoints = around
+        return False
+    if getattr(person, 'waits', None) is None:
+        person.waits = f.now
+    return f.now-person.waits < PATIENCE
 
 
 class Resident:
@@ -582,10 +618,11 @@ class Life:
         for person in self.residents:
             if any(post(f, person) for post in registry.hooks('posts')):
                 continue
+            waits = person.n in held or give_way(f, person)
             if person.n >= len(PEOPLE):
-                person.step(f, dt, person.n in held)
+                person.step(f, dt, waits)
             else:
-                person.step(f.now, dt, self.night(f.now), person.n in held)
+                person.step(f.now, dt, self.night(f.now), waits)
         for person in self.residents[:len(PEOPLE)]:
             if person.assistant:
                 person.assistant.step(dt, person, self.night(f.now))
