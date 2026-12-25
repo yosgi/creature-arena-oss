@@ -780,6 +780,23 @@ class Registered(unittest.TestCase):
                 source = story_talks.Source('stories/new.py', ast.parse(code), dict(KEY=key))
                 self.assertIn(key, self.missing([source]))
 
+    def test_a_mark_whose_value_is_no_talk(self):
+        """results[seat][mark] = number: the hook of the mark opens its talk by name."""
+        code = ('def after(field, i):\n    n = field.tries.get("road", 1)-1\n    field.results[i]["lost"] = n+1\n\n\n'
+                'def lost(field, i, n):\n    %s\n\n\n'
+                'EPISODE = Episode(name="new", results={"lost": lambda f, i, n: lost(f, i, n)})\n')
+        for body, key in (('field.tell(i, LOST[n])', None), ('field.tide_open(i, KEY)', 'suicune')):
+            source = story_talks.Source('stories/new.py', ast.parse(code % body), dict(KEY='suicune', LOST=[]))
+            found = story_talks.opened([source], set(registry.TALK_OWNERS), {'lost'})
+            self.assertEqual({key} - {None}, set(found), body)
+        # A hook that opens the talk named by the mark: the value has to be a key that can be told.
+        source = story_talks.Source('stories/new.py', ast.parse(code % 'field.tide_open(i, n)'), {})
+        self.assertIn('road', story_talks.opened([source], {'road'}, {'lost'}))
+        code = code.replace('field.tries.get("road", 1)-1', '3')
+        with self.assertRaises(story_talks.Unclear):
+            story_talks.opened([story_talks.Source('stories/new.py', ast.parse(code % 'field.tide_open(i, n)'), {})],
+                               {'road'}, {'lost'})
+
     def test_a_key_that_cannot_be_told_is_no_silence(self):
         code = 'def told(field, i):\n    field.tide_open(i, field.pick())\n'
         with self.assertRaises(story_talks.Unclear):
