@@ -1,6 +1,8 @@
 """Both trainers stay on one map and hear the story together."""
 import pickle
 import unittest
+from math import dist
+from unittest import mock
 
 from field.roads import inward
 from field.signs import SIGN_REACH, sign_center
@@ -186,6 +188,53 @@ class OneMap(unittest.TestCase):
                 x, y = cell(spot)
                 ahead = (x-door['landing'][0])*way[0]+(y-door['landing'][1])*way[1]
                 self.assertGreater(ahead, 0, (z, door['to']))
+
+    def apart(self):
+        """The friend lost the connection, and trainer 0 went on to the lake."""
+        f = self.start(30)
+        f.set_presence([False, True])
+        f.cross(0, gate(RANCH, LAKE))
+        self.assertEqual([LAKE, RANCH], [p['region'] for p in f.players])
+        return f
+
+    def test_a_friend_who_comes_back_is_brought_to_the_other_map(self):
+        f = self.apart()
+        run(f, 5)
+        self.assertEqual(RANCH, f.players[1]['region'])  # nobody there to bring
+        f.set_presence([False, False])
+        run(f, .1)
+        self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players])
+        self.assertLess(dist(f.players[0]['pos'], f.players[1]['pos']), 6*24)
+        self.assertIn('你回到了甲身边', f.notices[1][1])
+        self.assertIn('乙回来了', f.notices[0][1])
+        run(f, 3)
+        self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players])
+
+    def test_who_is_busy_is_not_disturbed_by_the_one_who_comes_back(self):
+        for busy in (0, 1):
+            f = self.apart()
+            free = Field.busy
+            with mock.patch.object(Field, 'busy', lambda f, i, *a, **k: i == busy or free(f, i, *a, **k)):
+                f.set_presence([False, False])
+                f = pickle.loads(pickle.dumps(f))
+                run(f, 1)
+                self.assertEqual([LAKE, RANCH], [p['region'] for p in f.players])
+                self.assertIn('等忙完就接你过去', f.notices[1][1])
+                f.notices[1] = None
+                run(f, 1)
+                self.assertIsNone(f.notices[1])  # once
+            run(f, .1)
+            self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players])
+
+    def test_the_one_who_is_there_leaves_as_well_and_the_last_to_come_back_is_brought(self):
+        f = self.apart()
+        f.set_presence([True, True])
+        f.set_presence([True, False])
+        run(f, 1)
+        self.assertEqual([LAKE, RANCH], [p['region'] for p in f.players])
+        f.set_presence([False, False])
+        run(f, .1)
+        self.assertEqual([RANCH, RANCH], [p['region'] for p in f.players])
 
     def test_fast_travel_takes_both_once_the_friend_agrees(self):
         f = self.at_sign()

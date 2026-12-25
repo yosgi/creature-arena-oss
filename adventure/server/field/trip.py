@@ -32,6 +32,7 @@ class Trip:
             step(self)
         self.tick_invite()
         self.tick_departing()
+        self.tick_returning()
         self.tick_lurk()
         for i, p in enumerate(self.players):
             if self.offline[i] and self.results[i]:

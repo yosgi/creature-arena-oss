@@ -28,6 +28,8 @@ BACK_TIME = .9  # how long a trainer walks back on their own from an exit
 class Together:
     """Mixed into Field."""
     following = None  # the trainer whose friend has just agreed to come along
+    returning = None  # who came back last after a lost connection, until both are on one map
+    promised = False  # whether that trainer has read that it takes a moment
     fetched = None  # a friend who is taken along asleep, so to speak
 
     def init_together(self):
@@ -176,6 +178,48 @@ class Together:
         if j is not None and j in seats and j != i:
             self.notice(j, say('{name}带着你来到了{place}。', name=self.partner_name(j),
                                place=place_name(self.players[j]['region'])))
+
+    def came_back(self, i):
+        """The page of trainer i is there again (set_presence)."""
+        self.returning, self.promised = i, False
+
+    def tick_returning(self):
+        """Two trainers are never on two maps for long: while one had no connection the friend may
+        have gone on. The one who is back is brought to the friend as soon as neither is busy.
+        """
+        i = self.returning
+        if i is None or any(self.offline):
+            return
+        j = 1-i
+        z = self.players[j]['region']
+        if self.solo or self.players[i]['region'] == z:
+            self.returning = None
+            return
+        ride = self.players[j].get('ride')
+        afloat = ride and not self.steed_kind(ride)
+        if afloat and ride['seat'] or any(self.busy(n, include_walk=False) or self.held(n) or self.mount_busy(n) or scenes.cuts(self, n)
+               for n in (0, 1)):
+            if not self.promised and not self.panel[i]:
+                self.promised = True
+                self.notice(i, say('{name}在{place}，等忙完就接你过去。', name=self.partner_name(i), place=place_name(z)))
+            return
+        self.returning = None
+        if afloat:
+            self.take_behind(j, i)
+        else:
+            self.stop(i)
+            self.get_off(i)
+            self.players[i].update(region=z, pos=self.companion_landing(self.players[j]['pos'], z, i), moving=False)
+            self.set_apart(i)
+        self.arrival(i)
+        self.arrived[i], self.stood_clear[i] = self.now, False  # not out again by a door right there
+        self.departing = [None, None]
+        self.events[i] = None
+        self.changes[i] += 1
+        self.reach(i, z)
+        self.want_save = True
+        self.notice(i, say('你回到了{name}身边，这里是{place}。', name=self.partner_name(i), place=place_name(z)))
+        self.notice(j, say('{name}回来了，就在你身边。', name=self.partner_name(j)))
 
     def wake(self, j):
         """Whether a friend who has put the controller down comes along whatever they had open."""

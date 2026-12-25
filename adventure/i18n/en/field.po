@@ -775,6 +775,18 @@ msgid "{name}带着你来到了{place}。"
 msgstr "{name} brought you along to {place}."
 
 #: server/field/together.py
+msgid "{name}在{place}，等忙完就接你过去。"
+msgstr "{name} is in {place} and will bring you over in a moment."
+
+#: server/field/together.py
+msgid "你回到了{name}身边，这里是{place}。"
+msgstr "You are back with {name}. This is {place}."
+
+#: server/field/together.py
+msgid "{name}回来了，就在你身边。"
+msgstr "{name} is back, right beside you."
+
+#: server/field/together.py
 msgid "{name}还在战斗呢，我去帮忙吧！"
 msgstr "{name} is still battling. I'll go and help!"
 

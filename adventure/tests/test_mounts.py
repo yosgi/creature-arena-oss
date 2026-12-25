@@ -401,6 +401,16 @@ class Crossing(unittest.TestCase):
         self.assertEqual(SAND, f.players[1]['region'])
         self.assertEqual(1, f.players[1]['ride']['seat'])
 
+    def test_who_comes_back_while_the_friend_is_at_sea_sits_behind_them(self):
+        f = field()
+        afloat(f, SAND, 30, 43)
+        put(f, 1, TOWN, 34, 36)
+        f.set_presence([False, True])
+        f.set_presence([False, False])
+        run(f, .1)
+        self.assertEqual([SAND, SAND], [p['region'] for p in f.players])
+        self.assertEqual([0, 1], [p['ride']['seat'] for p in f.players])
+
     def test_a_closed_story_stays_closed(self):
         f = field()
         f.tide_story['active'] = True

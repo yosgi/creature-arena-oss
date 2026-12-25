@@ -287,6 +287,7 @@ class Challenges:
         for i, (was, gone) in enumerate(zip(self.offline, offline)):
             if was and not gone:
                 self.pressed_at[i] = self.now  # just back
+                self.came_back(i)
         self.offline = offline[:]
         if any(offline):
             self.invite = None  # nobody there to ask, or to fight
