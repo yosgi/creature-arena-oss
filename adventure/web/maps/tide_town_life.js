@@ -2,7 +2,7 @@
 // to do (server/activities/tide_play.py says how far each has got). Everything follows from the
 // time, so two cameras in one frame agree.
 import { HOUSES, homePanes } from './tide_town_houses.js'
-import { crank, feed, haul, reach } from '../gestures.js'
+import { crank, haul } from '../gestures.js'
 
 const T = 24, TAU = Math.PI * 2, U = x => x * T + 12, V = y => y * T + 21
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hash = (n, k = 1) => { const s = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
@@ -220,21 +220,22 @@ function glance({ art, c, t, row }, u, v, k) {
 // ---- What people do with their hands while they work, see `tools` in index.js ----
 // The hands of the gesture g, in the world.
 const at = (p, g) => ({ ...g, hands: g.hands.map(h => h && [p.x + h[0], p.y + h[1]]) })
+// Few arms (brief of 2026-12-25): a small hop, the thing itself, and the noise it makes.
 const pull = (art, c, p, t) => {
-  const b = Math.abs(Math.sin(t * 5)) * 5, x = 58 * T + 13, lift = Math.abs(Math.cos(t * 5)) * 3
-  return { ...at(p, reach(4, x - p.x, -22 + b)), lift, under() { art.line(x, V(9) - 30, x, p.y - 9 + b, '#d9c49a', 1.5) } }
+  const b = Math.abs(Math.sin(t * 5)) * 5, x = 58 * T + 13
+  return { lift: Math.abs(Math.cos(t * 5)) * 3, under() { art.line(x, V(9) - 30, x, p.y - 9 + b, '#d9c49a', 1.5) } }
 }
-const knocking = (art, c, p, t) => { const k = t * 5 % 1; return { ...at(p, reach(4, p.n ? -9 : 9, -17 - (k < .5 ? 2 : 0))), over() { for (const [a, b] of [[-15, -30], [-18, -24], [15, -30], [18, -24]]) if (k < .5) art.line(p.x + a * .8, p.y + b, p.x + a * (1 + k * .4), p.y + b - 2, '#fff7d8', 1.5) } } }
+const knocking = (art, c, p, t) => { const k = t * 5 % 1; return { over() { for (const [a, b] of [[-15, -30], [-18, -24], [15, -30], [18, -24]]) if (k < .5) art.line(p.x + a * .8, p.y + b, p.x + a * (1 + k * .4), p.y + b - 2, '#fff7d8', 1.5) } } }
 export const tools = {
   tide_bell: pull,
   tide_paint(art, c, p, t) {
-    const own = at(p, reach(4, p.n ? -11 : 11, -14 + Math.sin(t * 9) * 5)), [x, y] = own.hands[p.n ? 0 : 1]
-    return { ...own, over() { art.rect(x - 1.5, y - 9, 3, 9, '#7d5238'); art.rect(x - 3, y - 14, 7, 6, '#2a2030'); art.rect(x - 2, y - 13, 5, 5, PLAYER[p.n]) } }
+    const x = p.x + (p.n ? -11 : 11), y = p.y - 33 + Math.sin(t * 9) * 4
+    return { under() { art.rect(x - 1.5, y, 3, 9, '#7d5238'); art.rect(x - 3, y - 5, 7, 6, '#2a2030'); art.rect(x - 2, y - 4, 5, 5, PLAYER[p.n]) } }
   },
   // One turns the handle, the other hauls at the drum behind it.
   tide_pot: (art, c, p, t) => at(p, p.n ? haul(t * 7) : crank(2, WINCH[0] - p.x, WINCH[1] - p.y, t * 7, WINCH[2])),
-  tide_skip(art, c, p) { const a = -2.4 + clamp(p.age * 3, 0, 1) * 2.6, s = p.n ? 1 : -1; return at(p, reach(0, s * (8 + Math.cos(a) * 5), -13 + Math.sin(a) * 9)) },
-  tide_float(art, c, p) { const k = clamp(p.age * 3, 0, 1); return { ...at(p, feed(6, k)), over() { if (p.age < .5) paper(art, p.x + 6 + 6 * k, p.y - 8 + p.age * 6, p.n) } } },
+  tide_skip: (art, c, p) => ({ lift: p.age < .4 ? Math.sin(p.age / .4 * Math.PI) * 5 : 0 }),
+  tide_float: (art, c, p) => ({ low: 'crouch', over() { if (p.age < .5) paper(art, p.x + 10 + 6 * p.age, p.y - 8 + p.age * 12, p.n) } }),
   ...Object.fromEntries(HOMES.map(id => [id, knocking])),
 }
 // ---- Roads that are not open yet: a fence of odd posts, a lantern, and what lies about ----

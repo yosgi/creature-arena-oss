@@ -658,10 +658,6 @@ msgstr "Old Schoolhouse"
 msgid "数到十"
 msgstr "Count to ten"
 
-#: server/stories/school.py server/stories/tide.py
-msgid "摸摸头"
-msgstr "Pat its head"
-
 #: server/stories/sprout.py server/world/furniture.py
 msgid "铁皮柜"
 msgstr "Iron Cabinet"

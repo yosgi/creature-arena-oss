@@ -484,6 +484,10 @@ msgid "阿影倒挂在门框上，一看见你就咧开嘴。"
 msgstr "Shade is hanging upside down from the door frame. It grins the moment it sees you."
 
 #: server/stories/school.py
+msgid "摸摸头"
+msgstr "Pat its head"
+
+#: server/stories/school.py
 msgid "再玩一局捉迷藏"
 msgstr "Play hide-and-seek again"
 

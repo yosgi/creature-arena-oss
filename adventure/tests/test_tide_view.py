@@ -117,34 +117,24 @@ class TideViewTest(unittest.TestCase):
         f.results[0] = dict(kind='wildResult', result='victory')
         self.assertEqual([False, True], seen())
 
-    def test_the_hand_is_on_the_head_while_it_bows_with_its_eyes_shut(self):
-        # Where the lowered head is, in pixels from its feet: to the right, and straight ahead.
-        for pats, head in (([[0, 0, -1]], (13, 24)), ([[0, 0, 1]], (13, 24)), ([[0, 0, -1], [1, .8, 1]], (6, 14))):
+    def test_it_bows_to_those_who_stand_with_it_and_nuzzles_with_its_eyes_shut(self):
+        for pats in ([[0, 0, -1]], [[0, 0, 1]], [[0, 0, -1], [1, .8, 1]]):
             with self.subTest(pats):
                 rows = node('''
                   const P=await import(%s), act={kind:'pet',at:5,age:0,pats:D,end:4.7}, drawn=[]
                   const art={imgs:{lampIdle:1,lampPet:1},rect(){},sprite:(...a)=>drawn.push(a)}, c=new Proxy({},{get:()=>()=>{},set:()=>true})
                   const out=[]
                   for(let t=0;t<4.7;t+=.1){drawn.length=0;P.drawDragon(art,c,act,0,0,t,0,1.6,true)
-                    out.push([t,drawn[0][3],Math.floor(drawn[0][6]*10),D.map(([seat])=>P.pat(act,seat,t)?.hand)])}
+                    out.push([t,drawn[0][3],Math.floor(drawn[0][6]*10),drawn[0][2],D.map(([seat])=>P.petSide(act,seat,t))])}
                   console.log(JSON.stringify(out))''' % json.dumps((WEB/'dragon.js').as_uri()), pats)
                 held = [row for row in rows if 1.6 < row[0] < 3.5]
                 self.assertGreater(len(held), 15)
-                self.assertGreater(len({json.dumps(row[3]) for row in held}), 2, 'it strokes')
-                for t, face, frame, hands in held:
+                self.assertGreater(len({row[3] for row in held}), 1, 'it nuzzles')
+                for t, face, frame, _, sides in held:
                     self.assertEqual(1, frame, 'it bows and shuts its eyes')
                     self.assertEqual({1: 2 if pats[0][2] < 0 else 6, 2: 0}[len(pats)], face)
-                    for (_, _, side), (x, y) in zip(pats, hands):
-                        # The hand is two pixels wide; the arm is no longer than 13.
-                        self.assertLessEqual(abs(x), 13)
-                        at = abs(side*(22 if len(pats) == 2 else 33)+x)
-                        self.assertTrue(head[0] <= at <= head[1], (t, x, at))
-                        self.assertTrue(20 <= 15-y <= 37, (t, y))
-                self.assertEqual(0, rows[1][2], 'the head comes down after the hand went up')
+                    self.assertEqual([p[2] for p in pats], sides)
                 self.assertEqual([0, 1, 2, 0], [row[2] for n, row in enumerate(rows) if not n or rows[n-1][2] != row[2]])
-                for row in rows:
-                    if row[2] == 2:
-                        self.assertFalse(any(row[3]), 'it looks at them when the hands have gone')
 
     def test_it_looks_at_every_loaf_before_it_shuts_its_eyes_and_bites(self):
         steps = node("""

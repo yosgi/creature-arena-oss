@@ -8,8 +8,8 @@ msgid "乔叔在灯塔下给我们和电龙拍了一张合照。"
 msgstr "Uncle Joe took a photo of us with Ampharos under the lighthouse."
 
 #: server/stories/dragon_photo.py
-msgid "电龙眯起眼睛，把头往手心里蹭了蹭。"
-msgstr "Ampharos half closes its eyes and nuzzles the hand on its head."
+msgid "电龙眯起眼睛，往你身边蹭了蹭。"
+msgstr "Ampharos half closes its eyes and snuggles up to you."
 
 #: server/stories/dragon_photo.py
 msgid "电龙闭上眼睛，喉咙里轻轻咕噜了一声。"

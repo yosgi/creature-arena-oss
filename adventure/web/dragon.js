@@ -14,18 +14,15 @@ export function dragonMoment(act,t) {
   return p>=0&&(p<LONG[act.kind]||act.pats?.length)?{kind:act.kind,p}:null
 }
 // ---- Petting ----
-// The hand and the head move by the same clock: the hand goes up, the head comes down to meet it, both
-// follow the strokes with its eyes shut. The hands go, it opens its eyes and looks at them, and only then
-// the head comes up again. Seconds; LEAVE and RISE count back from the end.
+// Whoever comes close only stands there. It lowers its head to them and nuzzles with its eyes shut, opens
+// them for a look, and then the head comes up again. Seconds; LEAVE and RISE count back from the end.
 const UP=.35, MEET=.6, STROKE=.95, LEAVE=1.2, RISE=.3
 const petEnd=act=>act.end??Infinity
 const strokes=p=>Math.sin(Math.max(0,p-MEET)*Math.PI*2/STROKE)
-// The hand of a trainer from their feet, while they pet it: {side, hand}, or null.
-export function pat(act,seat,t) {
+// The side on which this trainer stands with it (-1 left, 1 right), or null.
+export function petSide(act,seat,t) {
   const now=dragonMoment(act,t), row=now?.kind==='pet'&&act.pats?.find(q=>q[0]===seat)
-  if(!row)return null
-  const [,at,side]=row, p=now.p-at, k=Math.min(1,Math.max(0,p/UP),Math.max(0,(petEnd(act)-LEAVE+.3-now.p)/.3))
-  return {side,hand:k<=0?null:[-side*Math.round(8+5*k-(k===1&&p>MEET?1+strokes(now.p):0)),Math.round(-8-6*k+(k===1&&p>MEET?Math.max(0,strokes(now.p))*2:0))]}
+  return row?row[2]:null
 }
 // Returns true if drawn; false without an action or a loaded sheet, and the caller draws it as
 // usual. face points to the player, warm means the photo has been taken.
@@ -34,7 +31,7 @@ export function drawDragon(art,c,act,x,y,t,face,scale,warm) {
   if(!now||!art.imgs['lamp'+(now.kind==='pet'&&act.pats?.length?'Idle':NEED[now.kind])])return false
   const {kind,p}=now
   if(kind==='pet'&&act.pats?.length){
-    // It turns to the hand and bows, or bows straight ahead to one on each side.
+    // It turns to them and bows, or bows straight ahead to one on each side.
     const [first,second]=act.pats, face=second?0:first[2]<0?2:6, end=petEnd(act), low=p>=UP&&p<end-RISE, held=p<end-LEAVE+.3
     const dip=low&&held?1+Math.round(strokes(p)):0
     const drop=y+(p>MEET?Math.max(0,dip):0)
@@ -48,7 +45,7 @@ export function drawDragon(art,c,act,x,y,t,face,scale,warm) {
     return true
   }
   if(kind==='pet'){
-    // Sits with eyes closed, swaying with the hand, hearts above.
+    // Sits with eyes closed, swaying, hearts above.
     art.sprite('lamp',x+Math.round(Math.sin(p*4.5)*1.4),y,0,'Sleep',scale,p,false,true)
     if(p>.3)drawEmote(c,EMOTES.heart,x,y,t,52)
     for(let n=0;n<3;n++){

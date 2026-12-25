@@ -157,7 +157,7 @@ def treat(f, i, text):
     f.life.bags[i]['bread'] += 1
     f.tide_story['treat'][i] = f.life.day(f.now)
     f.want_save = True
-    f.notice(i, '麦子塞给你一个蜂蜜面包。', 'itemGet')
+    f.notice(i, '麦子送给你一个蜂蜜面包。', 'itemGet')
     return True
 
 

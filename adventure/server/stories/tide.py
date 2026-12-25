@@ -111,7 +111,7 @@ KEEP_ALONE = '你陪电龙坐了一会儿。电龙轻轻叫了一声，又转过
 # journey (docs/story_homecoming.md); until then nothing may show or hint at the words.
 LETTER_ASK = (
     ('乔叔', '等等，还有一样东西。'),
-    ('旁白', '乔叔从口袋里摸出两张信纸，角都压弯了。'),
+    ('旁白', '乔叔带来两张信纸，角都压弯了。'),
     ('乔叔', '出远门的人，给自己写句话吧。我替你们收着，到时候寄给你们。'),
 )
 LETTER_AGAIN = (('乔叔', '信纸我还留着呢，两张。现在写？'),)
@@ -394,7 +394,7 @@ class TideStory(TideScenes, DragonPhoto):
                     buttons.append(['photo', '和电龙拍张合照'])
                 if not self.tide_told(i, 'reveal'):
                     text = CLUE[1] + '\n' + text
-                buttons.append(['pet', '摸摸头'])
+                buttons.append(['pet', '陪它待一会儿'])
                 # Keep this clue about the rescue on its own; the harbour story continues from it.
                 if self.tide_badge_ready(i):
                     buttons.append(['stay', '陪电龙坐一会儿'])
@@ -494,7 +494,7 @@ class TideStory(TideScenes, DragonPhoto):
                 for seat in self.tide_seats():
                     self.record(seat, '接受乔叔的委托：买三份蜂蜜面包。')
                     self.tell(seat, (('乔叔', '那就拜托你们啦！买面包的钱我先垫上，可别饿着自己。'),
-                                     ('旁白', '乔叔塞给每人 30 金币。委托已写进手记。')), '乔叔', both=False, cue='questAccept')
+                                     ('旁白', '乔叔给了每人 30 金币。委托已写进手记。')), '乔叔', both=False, cue='questAccept')
             elif cmd == 'later' and not story['accepted']:
                 for seat in self.tide_seats():
                     story['deferred'][seat] = True
@@ -693,7 +693,7 @@ CARDS = {
         (PHOTO_FLAG, '它挤到我们中间，一起拍了合照。'),
     ]),
     'haiyin': dict(name='海音', look=16, zone=TOWN, line='听，潮水在往回涨。', moments=[
-        ('seen:tide', '胜利', '输给我们，把浪花徽章放进我们手心。'),
+        ('seen:tide', '胜利', '输给我们，把浪花徽章交给了我们。'),
         ('tide:heard', '告诉我们，电龙在等一个出海的人。'),
     ]),
     'xiaosui': dict(name='小穗', look=18, zone=MEADOW, line='面粉可不等人！', moments=[

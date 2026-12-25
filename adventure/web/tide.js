@@ -4,12 +4,12 @@
 // World coordinates, 24 px per tile; a person's feet are at the middle of the cell.
 import { drawEmote, EMOTES } from './emotes.js'
 import { clock } from './bay.js'
-import { pat } from './dragon.js'
+import { petSide } from './dragon.js'
 import { BITE, OPEN, SHUT, petSheet } from './dragon_head.js'
 import { oneScreen, playsHere, running } from './world/ear.js'
 import { folkAct, folkHop, folkLook, isFolk } from './tide_folk.js'
 import { partner } from './maps/tide_town_state.js'
-import { feed, within, show as holdUp, wave, write } from './gestures.js'
+import { write } from './gestures.js'
 
 const T = 24, px = v => v * T + 12
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -71,12 +71,12 @@ function thought(c, name, x, y, since) {
 // ---- What the line on screen asks for ----
 // {line: {A, B: pose or thought of the two, who: thought over the speaker}}. A thought is a picture and
 // belongs to whoever speaks. A panel with other words in another situation has a row of its own (rows()).
-const POSES = new Set(['tie', 'jog', 'hop', 'wave', 'yawn', 'kneel', 'page', 'show'])
+const POSES = new Set(['tie', 'jog', 'hop', 'yawn', 'kneel', 'page', 'show'])
 const CUES = {
   tide_opening: [{ B: 'tie' }, { A: ['jog', 'medal'], B: 'tie' }, { B: 'moon' }, { A: 'yawn' }, { B: 'cup' }, { A: 'hop' }, { B: 'hop' }, { A: ['jog', 'sea'], B: 'jog' }],
   tide_quest: [],
   tide_quest_ask: [{ who: 'loaf' }, { who: 'loaf' }],
-  meet: [{ B: 'kneel' }, { B: 'kneel' }, { A: 'wave', B: 'kneel' }, {}, { A: ['hop', 'sea'] }, { B: 'hop' }],
+  meet: [{ B: 'kneel' }, { B: 'kneel' }, { A: 'hop', B: 'kneel' }, {}, { A: ['hop', 'sea'] }, { B: 'hop' }],
   tide_reveal: [{ who: 'medal' }, { A: ['hop', 'medal'] }, { B: 'lamb' }, { who: 'boat' }, { who: 'lamb' }, { A: 'boat' }, { B: 'loaf' }, {}],
   back: [{ B: 'kneel' }, { A: 'boat', B: 'kneel' }, { B: ['kneel', 'loaf'] }, {}],
   tide_outcome: [{ B: 'kneel' }, { B: 'kneel' }, { A: 'loaf', B: 'kneel' }, {}],
@@ -244,8 +244,8 @@ export function drawAmpharos(art, c, x, y, t, scale, friend) {
 function poseOf(i) {
   const s = show
   if (!s || !s.players[i]) return null
-  const { scene } = s, hand = pat(s.spot?.act, i, s.t)
-  if (hand) return { kind: 'pat', ...hand }
+  const { scene } = s, beside = petSide(s.spot?.act, i, s.t)
+  if (beside) return { kind: 'look', face: beside < 0 ? 6 : 2 }
   if (scene?.seats.includes(i)) {
     if (scene.age < 1.15) return null
     if (scene.kind === 'feed') return { kind: 'kneel', face: i ? 1 : 7 }
@@ -260,8 +260,8 @@ function poseOf(i) {
   const [x, y] = s.players[i], to = NEAR_DRAGON.has(s.key) ? s.dragon : s.players[1 - i]
   return to && Math.hypot(to[0] - x, to[1] - y) < 160 ? { kind: 'look', face: toward(to[0] - x, to[1] - y) } : null
 }
-// Whoever has a hand on Ampharos is drawn over it, though they stand a little further back.
-export const nearer = i => show?.players[i] && pat(show.spot?.act, i, show.t) ? 20 : 0
+// Whoever stands with Ampharos is drawn over it, though they stand a little further back.
+export const nearer = i => show?.players[i] && petSide(show.spot?.act, i, show.t) ? 20 : 0
 const side = i => { const s = show, a = s.players[i], b = s.players[1 - i]; return a && b && a[0] > b[0] ? 1 : -1 }
 // Draw this trainer in the pose of the moment. False when they stand as usual.
 export function drawTrainer(art, c, i, look, x, y, face, t) {
@@ -273,36 +273,29 @@ export function drawTrainer(art, c, i, look, x, y, face, t) {
   if (kind === 'hop') return art.hero(look, x, y - Math.abs(Math.sin(Math.min(s.age, 1) * Math.PI * 2)) * 7, face, null, 1), true
   if (kind === 'yawn') { art.hero(look, x, y, 0, null, 1); drawEmote(c, EMOTES.sleep, x, y, t, 40); return true }
   const low = art.stowed(look), hold = (g, turn) => art.hero(low, x, y, turn, null, 1, g.hands, g.low)
-  if (kind === 'pat') return hold({ hands: pose.hand && [within(pose.hand), null], low: null }, pose.side < 0 ? 6 : 2), true
-  if (kind === 'wave') { const up = wave(face, t); return art.hero(look, x, y, face, null, 1, up.hands), true }
   if (kind === 'sit') return hold({ hands: null, low: 'sit' }, 0), true
   if (kind === 'kneel') {
-    // On one knee beside Ampharos; the first loaf is held out to it.
-    const turn = pose.face ?? (s.dragon ? toward(s.dragon[0] - x, s.dragon[1] - y) : 0), age = s.scene?.kind === 'feed' ? s.scene.age : 99
-    const g = feed(turn, age < 90 ? ease((age - 1.2) * 2) : .55 + .12 * Math.sin(t * 1.6 + i))
-    hold(g, turn)
-    if (i && age < 2.5 && g.hands[0]) put(c, 'loaf', x + g.hands[0][0] * 1.25, y + g.hands[0][1])
-    return true
+    // Down beside Ampharos; the bread lies on the ground before it.
+    return hold({ hands: null, low: 'crouch' }, pose.face ?? (s.dragon ? toward(s.dragon[0] - x, s.dragon[1] - y) : 0)), true
   }
   if (kind === 'tie') {
-    // Both hands at the laces of the boot in front.
+    // Bent down to the boot in front; the laces move.
     const pull = Math.round(Math.sin(t * 8))
-    hold({ hands: [[-6, -3], [-1, -3]], low: 'crouch' }, 0)
+    hold({ hands: null, low: 'crouch' }, 0)
     c.fillStyle = '#fffdf4'
     for (const d of [-1, 1]) { c.fillRect(x - 4 + d * 2, y - 3, 1, 2); c.fillRect(x - 4 + d * (4 + pull), y - 5, 1, 2); c.fillRect(x - 4 + d * 3, y - 4, 1, 1) }
     return true
   }
-  // Held up for the other to read: the player only sees the back of the sheet.
+  // Turned round for the other to read: the player only sees the back of the sheet.
   if (kind === 'show') {
-    const to = -side(i), g = holdUp(to, t + i), hand = g.hands[to < 0 ? 0 : 1]
-    hold(g, 0); put(c, 'page', x + hand[0] + to, y + hand[1] + 1)
+    hold({ hands: null, low: 'sit' }, 0); put(c, 'page', x - side(i) * 3, y - 1 + Math.round(Math.sin(t * 3 + i) * .6))
     return true
   }
   // Writing with the sheet in the lap; it stays blank here. The other one covers it as soon as
   // somebody peeks.
   const age = pose.busy ? s.scene.age : 0, peek = i === 1 && age > 3.2 && age < 4.6 ? side(1) : 0, hidden = i === 0 && age > 3.5 && age < 4.8
   if (peek) {
-    art.hero(low, x - peek * 2, y, peek > 0 ? 2 : 6, null, 1, [[-peek * 6, -5], null], 'sit')
+    art.hero(low, x - peek * 2, y, peek > 0 ? 2 : 6, null, 1, null, 'sit')
     put(c, 'page', x + peek * 3, y - 1)
     drawEmote(c, EMOTES.question, x, y, t, 34)
     return true
@@ -349,13 +342,12 @@ export function residentAct(art, c, name, u, v, t) {
     const k = beat(3, .7)
     put(c, 'bun', u + 3, v - 9 - (k >= 0 ? Math.sin(k * Math.PI) * 5 : 0))
   } else if (kind === 'camera') {
-    const up = (t + u) % 9 > 5
-    put(c, 'camera', u, up ? v - 14 : v - 7)
+    put(c, 'camera', u, v - 7)
     const k = beat(9, .25)
-    if (up && t % 9 > 8.6 || k >= 0 && k < .5) art.glow(u, v - 18, 26, '#fffbe6cc')
+    if (k >= 0 && k < .5) art.glow(u, v - 11, 26, '#fffbe6cc')
   } else if (kind === 'frame') {
-    const x = u + Math.sin(t * .8) * 4, y = v - 20
-    for (const d of [-1, 1]) { line(x + d * 8, y - 5, x + d * 8, y + 4, INK.k, 3); line(x + d * 8, y + d * 4, x + d * 3, y + d * 4, INK.k, 3); line(x + d * 8, y - 4, x + d * 8, y + 3, INK.s, 1); line(x + d * 8, y + d * 4, x + d * 4, y + d * 4, INK.s, 1) }
+    // Looking for the best place for a picture.
+    put(c, 'camera', u, v - 7)
   } else if (kind === 'hang') {
     line(u - 18, v - 32, u + 18, v - 30, INK.k)
     for (let n = 0; n < 4; n++) { c.fillStyle = INK.k; c.fillRect(u - 15 + n * 8, v - 31 + Math.sin(t * 2 + n), 6, 8); c.fillStyle = n % 2 ? INK.M : INK.h; c.fillRect(u - 14 + n * 8, v - 30 + Math.sin(t * 2 + n), 4, 5) }
@@ -372,8 +364,7 @@ export function residentAct(art, c, name, u, v, t) {
     line(u - 24, v - 26 + bend, u - 30, v + 12 + bend, '#ffffff99')
     art.oval(u - 30, v + 13 + bend + Math.sin(t * 3), 2, 2, INK.r)
   } else if (kind === 'chess') {
-    const mine = name === PLAYERS[1], turn = Math.floor(t / 4) % 2 === (mine ? 0 : 1), k = (t % 4) / 4
-    if (turn && k > .4 && k < .7) line(u + (mine ? -5 : 5), v - 11, u + (mine ? -13 : 13), v - 9, INK.s, 3)
+    const mine = name === PLAYERS[1], k = (t % 4) / 4
     if (!mine && Math.floor(t / 4) % 6 === 1 && k > .7) drawEmote(c, EMOTES.question, u, v, t, 36) // takes a move back
   } else if (kind === 'tray') {
     c.fillStyle = INK.k; c.fillRect(u - 10, v - 9, 21, 4); c.fillStyle = INK.L; c.fillRect(u - 9, v - 8, 19, 2)
@@ -390,9 +381,8 @@ export function residentAct(art, c, name, u, v, t) {
     const k = Math.abs(Math.sin(t * 2.6))
     art.oval(u, v - 6, 8 + k * 2, 5 - k * 1.5, INK.k); art.oval(u, v - 6, 7 + k * 2, 4 - k * 1.5, INK.w)
   } else if (kind === 'watch') {
-    // Hand above the eyes; now and then he looks at Ampharos and sighs.
-    if (t % 9 < 6) { line(u + 6, v - 13, u + 7, v - 21, INK.k, 3); line(u + 1, v - 22, u + 8, v - 22, INK.k, 3); line(u + 1, v - 22, u + 7, v - 22, INK.s, 1) }
-    else art.oval(u + 8 + (t % 9 - 6) * 4, v - 16, 2, 1.5, `rgba(255,255,255,${.8 - (t % 9 - 6) * .25})`)
+    // Now and then he looks at Ampharos and sighs.
+    if (t % 9 >= 6) art.oval(u + 8 + (t % 9 - 6) * 4, v - 16, 2, 1.5, `rgba(255,255,255,${.8 - (t % 9 - 6) * .25})`)
   } else if (kind === 'polish') {
     art.oval(u + 6 + Math.cos(t * 5) * 3, v - 13 + Math.sin(t * 5) * 3, 3, 2.5, INK.w)
     if (t % 3 < .5) art.glow(u + 9, v - 17, 10, '#fff3b0')
@@ -428,7 +418,7 @@ export function things(art, c, objects, people, view, t) {
   else if (eats || (s.key === 'meet' || s.scene?.kind === 'sea') && s.tide.bread) objects.push([y + 6, () => {
     for (let n = 0; n < 3; n++) {
       const u = x + 21 + n * 10, v = y + 6 + n % 2 * 3
-      if (!n && eats && s.eating < LOAF.from) continue // still in a hand
+      if (eats && s.eating < 1.15) continue // they are still coming with it
       if (n < left) put(c, 'crumb', u, v)
       else if (n > left || !now) put(c, 'loaf', u, v)
       else {
