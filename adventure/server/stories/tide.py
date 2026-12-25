@@ -7,7 +7,6 @@ lighthouse is decided for both. Saves still hold one entry per trainer.
 from copy import deepcopy
 from math import dist
 
-from battle.trials import active_slots
 from field.dialogue import ALONE, JOINT, SPENDING
 from field.movement import direction
 from field.together import WITNESS
@@ -41,9 +40,8 @@ OPENING = (
     ('B', '急什么！先去草丛里练一场。打不过馆主，哭的就是你。'),
 )
 PRACTICE, GRASS = 'tide_practice', (33, 15)  # goal: the grass on the road north, where the first ones stand
-TRAIN = 'tide_train'  # goal after a defeat in the gym, until the teams are up to it
-# Levels of the three who fight, together. Measured: Lv 5 with two Lv 4 from the grass wins 94 percent alone,
-# Lv 4 with two Lv 3 wins 71, one Lv 2 none.
+# Levels of a trainer's best three, together: below it the journal advises more partners after a defeat.
+# Measured: Lv 5 with two Lv 4 from the grass wins 94 percent alone, Lv 4 with two Lv 3 wins 71, one Lv 2 none.
 TRAINED = 13
 PRACTISED_NOTE = '在草丛里赢下了第一场。'
 PRACTISED = 'tide_practised'  # flag: they have won a battle, so the gym is not the first one of their lives
@@ -190,9 +188,12 @@ class TideStory(TideScenes, DragonPhoto):
         self.tide_story = dict(active=False, met=False, heard=False, accepted=False,
                                deferred=[False, False], choice=[None, None], opening=[False, False],
                                departure=[False, False], photo=None, letters=None, asked=None,
-                               since=None, treat=[None, None])  # days: of the choice, of Maizi's last bun
+                               since=None, treat=[None, None],  # days: of the choice, of Maizi's last bun
+                               lost=[None, None],  # how many partners each had when beaten in the gym
+                               advised=[False, False])  # Coraline gave her advice on that
         self.tide_said = {}  # (trainer, resident) -> (part of the day, how often asked)
         self.tide_last = {}  # (trainer, resident) -> the last line
+        self.tide_advised = [None, None]  # ticket of the page with that advice
         self.qiao_word = [None, None]  # what Uncle Qiao is saying to each of them
         self.tide_cheer = True  # the friend says something about their first victory
         self.qiao_reminded = {}  # (trainer, what about) -> the day he said so
@@ -219,7 +220,7 @@ class TideStory(TideScenes, DragonPhoto):
         self.tide_story['active'] = True
         for k in ('met', 'heard', 'accepted'):
             self.tide_story[k] = value.get(k) is True
-        for k in ('deferred', 'opening', 'departure', 'choice'):
+        for k in ('deferred', 'opening', 'departure', 'advised', 'choice'):
             vals = value.get(k)
             if not isinstance(vals, list) or len(vals) != 2:
                 continue
@@ -240,6 +241,9 @@ class TideStory(TideScenes, DragonPhoto):
         treat = value.get('treat')
         if isinstance(treat, list) and len(treat) == 2:
             self.tide_story['treat'] = [v if type(v) is int else None for v in treat]
+        lost = value.get('lost')
+        if isinstance(lost, list) and len(lost) == 2:
+            self.tide_story['lost'] = [v if type(v) is int else None for v in lost]
         self.tide_unify()
         # opening the game again after a while also counts as coming back to see it
         self.dragon_away = [True, True]
@@ -684,12 +688,20 @@ class TideStory(TideScenes, DragonPhoto):
         return bool(PRACTISED in self.flags or self.tide_seen_gym()
                     or any(m['xp'] > 0 for i in self.tide_seats() for m in self.books[i]))
 
-    def tide_untrained(self):
-        """After a defeat in the gym: whether somebody's team is still too small or too weak for it."""
-        if not self.tries.get('tide') or self.tide_seen_gym():
-            return False
-        return any(sum(self.books[i][n]['level'] for n in active_slots(self, i)) < TRAINED
-                   for i in self.tide_seats())
+    def tide_untrained(self, i):
+        """Whether to remind trainer i, beaten in the gym, of the wild ones: until they catch another
+        partner or their own best three are up to it. Only a reminder, whatever the friend's team is."""
+        lost = self.tide_story['lost'][i]
+        return (lost is not None and not self.tide_seen_gym() and len(self.books[i]) <= lost
+                and sum(sorted((self.books[i][n]['level'] for n in self.party[i]), reverse=True)[:3]) < TRAINED)
+
+    def tide_advice(self, i, ticket):
+        """Coraline's advice after a defeat, on one page only; that page keeps it while it is open."""
+        if not self.tide_story['advised'][i]:
+            self.tide_story['advised'][i] = True
+            self.tide_advised[i] = ticket
+            self.want_save = True
+        return [CORALINE_TRAIN] if self.tide_advised[i] == ticket else []
 
     def tide_practice_step(self):
         """The first victory: a word of the friend, and the goal goes on to the gym or Uncle Qiao."""
@@ -710,22 +722,22 @@ class TideStory(TideScenes, DragonPhoto):
             return WON_GYM
         return WON_CALLED if self.life.post(4)[0] == TOWN else WON  # at night he is at home
 
-    def tide_goal_location(self, key):
+    def tide_goal_location(self, i, key):
         story, qiao = self.tide_story, self.life.post(4)
         if key == PRACTICE:
             return dict(id=key, name='去草丛里练一场', z=TOWN, x=GRASS[0], y=GRASS[1],
                         next='镇子北边的草丛里有野生宝可梦。走近一只，按下对战，赢一场再去道馆。')
-        if key == TRAIN:
-            return dict(id=key, name='去草丛里抓几个伙伴', z=TOWN, x=GRASS[0], y=GRASS[1],
-                        next='镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。')
         if key == LETTER:
             return dict(id=key, name='乔叔的信纸', talk=4, **dict(zip('zxy', qiao)),
                         next='信还没翻开。等两个人都在，去找乔叔一起翻。')
         if key in ('tide', 'tide_rematch') and story['met'] and not story['heard']:
             s = SPOTS[key]
             return dict(id=key, name='问问馆主海音', z=s['z'], x=s['x'], y=s['y'],
-                        next='她知道电龙在等谁。去潮汐道馆问她。' if key == 'tide_rematch' else
+                        next='她知道电龙在等谁。先去镇子北边的草丛里抓几个伙伴，练一练，再去道馆问她。'
+                        if self.tide_untrained(i) else '她知道电龙在等谁。去潮汐道馆问她。' if key == 'tide_rematch' else
                         '她知道电龙在等谁。去潮汐道馆，先和她打一场。')
+        if key == 'tide' and self.tide_untrained(i):
+            return dict(SPOTS[key], next='镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。')
         if key == DRAGON:
             s = SPOTS[key]
             return dict(id=key, name='灯塔下的电龙', z=s['z'], x=s['x'], y=s['y'],
@@ -748,8 +760,6 @@ class TideStory(TideScenes, DragonPhoto):
         if story['choice'][i]:
             letters = story['letters']
             return LETTER if letters and not letters['told'] and self.tide_in_town(i) else None
-        if self.tide_untrained():
-            return TRAIN if self.tide_in_town(i) else None
         # The first thing on the road, and before the leader in any case.
         if not self.tide_practised() and (not story['accepted'] or story['met'] and not story['heard']):
             return PRACTICE if self.tide_in_town(i) else None
@@ -824,17 +834,21 @@ def ask_gate(field, i, key, ticket):
 
 def leader_words(field, i, point):
     """What Coraline adds before the first battle: that she knows whom Ampharos waits for, or that a
-    partner without a single battle should practise outside first, or after a defeat catch some more."""
+    partner without a single battle should practise outside first, or, once after a defeat, catch some more."""
     story = field.tide_story
     if not story['active'] or point['id'] != 'tide' or not any(cmd == 'fight' for cmd, _ in point['buttons']):
         return point
     more = ([CORALINE_KNOWS] if story['met'] and not story['heard'] else []) + (
-        [CORALINE_TRAIN] if field.tide_untrained() else [CORALINE_WAITS] if not field.tide_practised() else [])
+        field.tide_advice(i, point['ticket']) if field.tide_untrained(i) else [CORALINE_WAITS] if not field.tide_practised() else [])
     return dict(point, text=listing([point['text'], field.tide_lines(more)], '\n')) if more else point
 
 
 def after_battle(field, trial, outcome):
     story = field.tide_story
+    if story['active'] and trial.site['id'] == 'tide' and outcome == 'B':
+        for seat in trial.seats:
+            story['lost'][seat] = len(field.books[seat])
+        field.want_save = True
     if (not story['active'] or trial.site['id'] != 'tide' or outcome != 'A' or not story['met']
         or story['heard']):
         return
@@ -950,7 +964,7 @@ EPISODE = Episode(
     playing=lambda f: (TOWN,) if f.tide_scene else (),
     hush=hush,
     later_goal=lambda f, i: f.tide_goal(i),
-    goal_location=lambda f, i, key: f.tide_goal_location(key),
+    goal_location=lambda f, i, key: f.tide_goal_location(i, key),
     save_key='tideStory',
     save=lambda f: f.tide_state(),
     load=load,

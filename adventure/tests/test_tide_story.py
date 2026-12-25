@@ -1092,22 +1092,69 @@ class TideStoryTest(unittest.TestCase):
         # Coraline, her bubble after the battle and the journal say the same.
         self.assertIn('去草丛里抓几个伙伴', again['text'])
         self.assertIn('去草丛里抓几个伙伴', LINES['tide']['won'])
-        f.players[0].update(region=TOWN, pos=center(24, 31))
-        for story in ({}, dict(accepted=True), dict(accepted=True, met=True)):
-            f.tide_story.update(story)
-            goal = f.travel_view(0)['goal']
-            self.assertEqual('tide_train', goal['id'])
-            self.assertIn('抓几个伙伴', goal['hint'])
-            self.assertTrue(clear(center(goal['x'], goal['y']), TOWN))
-        near = [m for m in f.local[TOWN].values() if dist(m['pos'], center(goal['x'], goal['y'])) < 8*24]
-        self.assertGreaterEqual(len(near), 2, 'wild ones live there')
-        # A trained team: on to the gym, without that advice.
-        for key in ('meowth', 'pichu'):
-            self.assertEqual('tide_train', f.travel_view(0)['goal']['id'])
-            f.add_mon(0, member(key, 4, TOWN))
-        f.books[0][0] = member('charmander', 5, TOWN)
-        self.assertEqual('tide', f.travel_view(0)['goal']['id'])
+        self.assertIn('还差一点', f.actions(0)['text'], 'an open page keeps its words')
+        self.assertNotIn('还差一点', self.look(0, 'tide')['text'], 'she says it once')
+        f.load_tide_story(deepcopy(f.tide_state()))
         self.assertNotIn('还差一点', self.look(0, 'tide')['text'])
+        # The journal knows it too, once the gym is next: here Uncle Qiao was told "not now".
+        f.flags[PRACTISED] = 'x'
+        f.tide_story['deferred'][0] = True
+        self.assertEqual('tide', self.beaten_goal(0)['id'])
+        self.assertIn('抓几个伙伴', self.beaten_goal(0)['hint'])
+
+    def beaten(self, mine, theirs):
+        """Both lost in the gym, with teams of these levels, and the gym is the next step."""
+        f = self.setup_game()
+        f.flags[PRACTISED] = 'x'
+        f.tide_story.update(accepted=True, met=True)
+        f.life.bags[0]['bread'] = 3
+        for seat, levels in enumerate((mine, theirs)):
+            f.books[seat][0] = member('charmander', levels[0], TOWN)
+            for level in levels[1:]:
+                f.add_mon(seat, member('pichu', level, TOWN))
+        f.begin_trial(0, 'tide', True)
+        f.finish_trial(f.fights[0], 'B')
+        f.results = [None, None]
+        return f
+
+    def beaten_goal(self, i):
+        self.f.panel = [None, None]
+        self.f.players[i].update(region=TOWN, pos=center(24, 31))
+        return self.f.travel_view(i)['goal']
+
+    def test_after_a_defeat_each_is_reminded_by_their_own_team(self):
+        for away in (False, True):
+            f = self.beaten((6, 5, 5), (2,))
+            f.offline = [False, away]
+            with self.subTest(away=away):
+                self.assertNotIn('抓几个伙伴', self.beaten_goal(0)['hint'])
+                self.assertNotIn('还差一点', self.look(0, 'tide')['text'])
+        f = self.beaten((6, 5, 5), (2,))
+        self.assertIn('抓几个伙伴', self.beaten_goal(1)['hint'])
+        self.assertIn('还差一点', self.look(1, 'tide')['text'])
+
+    def test_after_a_defeat_the_best_three_count(self):
+        self.beaten((3, 3, 3, 6, 6), (2,))
+        self.assertNotIn('抓几个伙伴', self.beaten_goal(0)['hint'])
+        self.assertNotIn('还差一点', self.look(0, 'tide')['text'])
+
+    def test_the_reminder_never_hides_the_story_and_ends_with_a_catch(self):
+        f = self.beaten((2,), (2,))
+        self.assertEqual('tide', self.beaten_goal(0)['id'])
+        self.assertIn('抓几个伙伴', self.beaten_goal(0)['hint'])
+        for story, bread, goal in ((dict(accepted=False, met=False), 0, 'tide_quest'),
+                                   (dict(accepted=True), 0, 'tide_bakery'),
+                                   (dict(met=True, heard=True), 0, 'tide_bakery'),
+                                   (dict(met=True, heard=True), 3, 'lamplight')):
+            f.tide_story.update(story)
+            f.life.bags[0]['bread'] = bread
+            with self.subTest(goal=goal, story=story):
+                self.assertEqual(goal, self.beaten_goal(0)['id'])
+                self.assertNotIn('抓几个伙伴', self.beaten_goal(0)['hint'])
+        f.tide_story.update(heard=False)
+        f.add_mon(0, member('pichu', 2, TOWN))
+        self.assertNotIn('抓几个伙伴', self.beaten_goal(0)['hint'], 'a new partner is enough')
+        self.assertIn('抓几个伙伴', self.beaten_goal(1)['hint'])
 
     def test_the_winner_is_not_asked_again_on_the_spot(self):
         f = self.setup_game(solo=True)

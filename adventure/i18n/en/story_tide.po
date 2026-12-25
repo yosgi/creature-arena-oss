@@ -686,14 +686,6 @@ msgid "镇子北边的草丛里有野生宝可梦。走近一只，按下对战�
 msgstr "Wild Pokémon live in the grass north of town. Walk up to one, press Battle, and win once before you go to the gym."
 
 #: server/stories/tide.py
-msgid "去草丛里抓几个伙伴"
-msgstr "Catch some partners in the grass"
-
-#: server/stories/tide.py
-msgid "镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。"
-msgstr "Wild Pokémon live in the grass north of town. Catch some partners, train a little, then go to the gym."
-
-#: server/stories/tide.py
 msgid "乔叔的信纸"
 msgstr "Uncle Joe’s letter paper"
 
@@ -706,12 +698,20 @@ msgid "问问馆主海音"
 msgstr "Ask Coraline, the gym leader"
 
 #: server/stories/tide.py
+msgid "她知道电龙在等谁。先去镇子北边的草丛里抓几个伙伴，练一练，再去道馆问她。"
+msgstr "She knows who Ampharos is waiting for. First catch some partners in the grass north of town and train a little, then ask her at the gym."
+
+#: server/stories/tide.py
 msgid "她知道电龙在等谁。去潮汐道馆问她。"
 msgstr "She knows who Ampharos is waiting for. Ask her at the Tide Gym."
 
 #: server/stories/tide.py
 msgid "她知道电龙在等谁。去潮汐道馆，先和她打一场。"
 msgstr "She knows who Ampharos is waiting for. Go to the Tide Gym and battle her first."
+
+#: server/stories/tide.py
+msgid "镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。"
+msgstr "Wild Pokémon live in the grass north of town. Catch some partners, train a little, then go to the gym."
 
 #: server/stories/tide.py
 msgid "它在等一个出海的人。把三份蜂蜜面包拿去给它。"
