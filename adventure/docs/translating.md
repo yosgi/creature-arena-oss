@@ -25,7 +25,8 @@ are notes: who says it, and where it is used. The order of the entries follows t
   and put it wherever your sentence needs it.
 - **Plurals.** `{n} {n|coin|coins}` writes "1 coin" and "3 coins".
 - **Names.** `glossary.csv` holds the agreed names of people, places and items. A name must be
-  translated as it says there. For a new name, add a row.
+  translated as it says there. For a new name, add a row. No two people may share an English name, and
+  nobody may have one that a trainer can get at the start (`creatures/roster.py`).
 - **Pokémon, moves and types** are already translated in `data/i18n` for the battles and are not in
   these files.
 - **`#, fuzzy`** means that the Chinese changed after it was translated; `check` fails while one is left. The old Chinese is

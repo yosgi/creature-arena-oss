@@ -20,10 +20,6 @@ msgid "野餐垫"
 msgstr "Picnic blanket"
 
 #: server/world/maps/windmill_meadow.py
-msgid "放风筝"
-msgstr "Fly a kite"
-
-#: server/world/maps/windmill_meadow.py
 msgid "风筝坡"
 msgstr "Kite Hill"
 

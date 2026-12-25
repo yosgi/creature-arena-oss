@@ -341,6 +341,14 @@ class ActionButton(unittest.TestCase):
         """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
         self.assertEqual([True, False, False, {'site': 'kid'}, 3, None], r)
 
+    def test_right_beside_a_creature_of_the_story_the_bench_waits(self):
+        r = self.run_node("""
+          const n=await import(%s), bench=o=>({id:{play:'bench'},d:24,front:true,...o})
+          const near=(d,o,id={site:'lamplight'})=>n.pickNear(n.yieldToStory([bench(o),{id,d,talk:true,live:true,front:false}]),[]).id
+          console.log(JSON.stringify([near(24),near(24,{exact:true}),near(48),near(24,{},{talk:3})]))
+        """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
+        self.assertEqual([{'site': 'lamplight'}, {'play': 'bench'}, {'play': 'bench'}, {'play': 'bench'}], r)
+
     def test_a_creature_in_reach_comes_before_somebody_out_of_reach(self):
         r = self.run_node("""
           const n=await import(%s), who=far=>a.interactCandidate({id:{site:'kid'},kind:'spot',d:48,front:true,far})
@@ -520,11 +528,12 @@ class ActionButton(unittest.TestCase):
         english = {}
         for file in (Path(__file__).parents[1]/'i18n/en').glob('*.po'):
             english.update(re.findall(r'^msgid "(.+)"\nmsgstr "(.+)"$', file.read_text(), re.M))
-        names = sorted({s['name'] for s in SPOTS.values()})
+        from world.regions import ROOMS
+        names = sorted({s['name'] for s in SPOTS.values()} | {r[4] for r in ROOMS})  # and the doors
         self.assertFalse([n for n in names if n not in english])
         got = self.run_node('console.log(JSON.stringify(%s.map(n=>a.overhead("F","Look",n))))'
                             % json.dumps([english[n] for n in names]))
-        self.assertFalse([text for text in got if '…' in text])
+        self.assertFalse([n for n, text in zip(names, got) if english[n] not in text], 'too long to be shown')
 
     def test_joining_a_battle_takes_the_large_key(self):
         r = self.run_node('''

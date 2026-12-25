@@ -153,7 +153,8 @@ export const tide = {
     const v = y + 1 - Math.sin(k * Math.PI) * 14, f = k < 1 ? 6 : face(u, v, ...me)
     objects.push([v, () => {
       if (k < 1) { put(c, WAVES[Math.floor(t * 9) % 4], u + 4, v + 6) }
-      mon(art, ids, spot?.form || 'wartortle', u - 30, v + (k < 1 ? 4 : 2) - hop * .6, f, 34, t, k < 1 ? 'Walk' : 'Idle', 1.3)
+      // on the side away from the trainers, who come up from the left and from below
+      mon(art, ids, spot?.form || 'squirtle', u + 30, v + (k < 1 ? 4 : -4) - hop * .6, f, 34, t, k < 1 ? 'Walk' : 'Idle', 1.3)
       art.hero(16, u, v - hop, f, k < 1 ? null : hop ? t * 9 : null, .95)
       // Listening: rings of sound at the ear.
       if (k === 1 && s.state === 'idle' && t % 5 < 1.8) for (let i = 0; i < 2; i++) { c.strokeStyle = '#ffffffb0'; c.lineWidth = 1; c.beginPath(); c.arc(u + 8, v - 20, 4 + i * 4 + t % 5 * 2, -.9, .9); c.stroke() }

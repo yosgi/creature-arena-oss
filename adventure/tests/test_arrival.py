@@ -188,6 +188,24 @@ class Curtain(unittest.TestCase):
               console.log(JSON.stringify([odd.slice(0,3),faded>20]))""" % lack)
             self.assertEqual([[], True], got)
 
+    def test_two_who_come_through_a_door_a_moment_apart_share_one_fade(self):
+        # Each seat hears of the new place by itself; the late one is seat 0 or 1, and ground may be missing.
+        for late in (0, 1):
+            for lack in (-1, 0, 1):
+                with self.subTest(late=late, lack=lack):
+                    got = self.ask("""const views=[{me:0},{me:1}], odd=[]; let t=12, faded=0
+                      for(let n=0;n<60;n++,t+=1/60){const now=[0,0], from=i=>12+(i===%d?.027:0)
+                        A.inTurn(views,v=>{now[v.me]=A.curtain(v.me,n<2&&v.me===%d?'room':'town',n<2&&v.me===%d?3:from(v.me),0,v.me===%d&&n<9,t)},v=>{now[v.me]=1})
+                        if(n>=2&&now[0]!==now[1])odd.push([n,now]); if(now[0]>0&&now[0]<1)faded++}
+                      console.log(JSON.stringify([odd.slice(0,3),faded>12,A.opened(0)&&A.opened(1)]))""" % (late, late, late, lack))
+                    self.assertEqual([[], True, True], got)
+
+    def test_who_comes_later_does_not_darken_the_other(self):
+        got = self.ask("""const at=(i,from,lack,t)=>A.curtain(i,'town',from,0,lack,t)
+          at(0,10,false,10); at(0,10,false,14)
+          console.log(JSON.stringify([at(1,14,true,14),at(0,10,false,14.02),at(1,14,false,14.1),at(0,10,false,14.1)]))""")
+        self.assertEqual([1, 0, 1, 0], got)
+
     def test_a_way_through_several_places_shares_one_limit(self):
         # Door after door while the painter never answers, with half a second in each place.
         got = self.ask("""let t=10,dark=0,first=null

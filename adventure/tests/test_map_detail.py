@@ -3,6 +3,7 @@ be left again, both trainers can use them, and loading never leaves anyone stuck
 """
 import json
 import math
+import re
 import subprocess
 import tempfile
 import unittest
@@ -20,6 +21,8 @@ from world.places import SPOTS
 from world.regions import GATES, MAPS, SIGNS, Z, center, clear, neighbours
 
 WEB = Path(__file__).parents[1] / 'web'
+# The shared ones, then those that Tide Town brings (web/maps/tide_town_life.js)
+POSES = ('sit', 'recline', 'lie', 'swing', 'stomp', 'high', 'seesaw', 'peek', 'work')
 
 
 class Tables(unittest.TestCase):
@@ -31,7 +34,10 @@ class Tables(unittest.TestCase):
             points = [(s['x'], s['y']) for s in SPOTS.values() if s['z'] == z] + [SIGNS[z][1:3]] + [(o['x'], o['y']) for o in BY_ZONE[z]]
             points += [(g['x'], g['y']) for g in GATES[z]] + [p[3][1:] for p in PEOPLE if p[3][0] == z] + [q for w, q in PIERS.items() if w == z]
             for a, b in points:
-                self.assertGreater(min(max(abs(a - x), abs(b - y)) for x, y in solid), 1, (name, a, b))
+                # Whoever works at a thing stands beside it: this one thing may be near, others not.
+                own = {('tide_town', 30, 34): D.footprint('tt_grill', 31, 34)}.get((name, a, b), ())
+                self.assertNotIn((a, b), solid)
+                self.assertGreater(min(max(abs(a - x), abs(b - y)) for x, y in solid - set(own)), 1, (name, a, b))
 
     def test_small_things_can_be_reached_and_do_not_crowd_each_other(self):
         self.assertEqual(len(P.SPOTS), sum(len(v) for v in D.PLAY.values()))
@@ -45,7 +51,7 @@ class Tables(unittest.TestCase):
             if s['do'] == 'seat':
                 self.assertIn(key, P.SEAT_LINES)
                 for dx, dy, pose, face, sort in s['seats']:
-                    self.assertIn(pose, ('sit', 'recline', 'lie', 'swing', 'stomp', 'high'))
+                    self.assertIn(pose, POSES)
             elif s['do'] == 'look':
                 self.assertIn(key, P.LOOK_LINES)
             elif s['do'] == 'build':
@@ -56,13 +62,28 @@ class Tables(unittest.TestCase):
         grounds = sorted({d[0] for v in D.DECALS.values() for d in v})
         js = f'''import {{KINDS,propSprite}} from {json.dumps((WEB / 'map_props.js').as_uri())}
           import {{GROUND}} from {json.dumps((WEB / 'map_detail.js').as_uri())}
+          import {{all}} from {json.dumps((WEB / 'maps/index.js').as_uri())}
+          const PIXELS=all('pixels')
           const bare={json.dumps(kinds)}.filter(k=>{{const p=propSprite(k,0);return !p||!p.data.some((v,n)=>n%4===3&&v===255)}})
-          const flat={json.dumps(grounds)}.filter(k=>!GROUND[k])
+          const flat={json.dumps(grounds)}.filter(k=>!GROUND[k]&&!PIXELS[k])
           console.log(JSON.stringify([bare,flat]))'''
         out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=60)
         self.assertEqual('', out.stderr)
         self.assertEqual([[], []], json.loads(out.stdout))
 
+
+    def test_the_terrain_worker_answers_its_first_request(self):
+        """A module that awaits while loading delays the worker's handler, and requests sent before are lost."""
+        seen, todo = set(), [WEB / 'terrain_worker.js']
+        while todo:
+            path = todo.pop().resolve()
+            if path in seen:
+                continue
+            seen.add(path)
+            text = path.read_text()
+            self.assertNotRegex(text, r'(?m)^(const \w+ = )?await ', path.name + ' waits while the worker loads')
+            todo += [path.parent / name for name in re.findall(r"from '(\.\.?/[\w./]+)'", text)]
+        self.assertIn('pix.js', {p.name for p in seen})
 
     def test_every_map_draws_by_day_and_night_with_people_walking_about(self):
         """Draw every map from end to end on a fake canvas: no errors, two cameras at the same
@@ -89,7 +110,7 @@ class Tables(unittest.TestCase):
               if(n>60&&a!==b) throw Error('两个镜头不一样 '+id+' '+n)
             }}
           }}
-          for(const pose of ['sit','recline','lie','swing','stomp','high']) for(let n=0;n<20;n++) {{const p=M.sit([[100,100,pose,0,90,'x'],null],0,110,120,5000+n*.05);if(p)M.seated(art,c,p,note('who'),n*.05)}}
+          for(const pose of {json.dumps(POSES)}) for(let n=0;n<20;n++) {{const p=M.sit([[100,100,pose,0,90,'x'],null],0,110,120,5000+n*.05);if(p)M.seated(art,c,p,note('who'),n*.05)}}
           console.log('ok')'''
         out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, timeout=120)
         self.assertEqual(('ok', ''), (out.stdout.strip(), out.stderr[-1500:]))
@@ -187,7 +208,7 @@ class Playing(unittest.TestCase):
                 self.assertEqual(key, f.rest[0]['id'])
                 view = f.view(0)
                 self.assertEqual(5 + 1, len(view['rest'][0]))
-                self.assertEqual('起身', next(p for p in view['play'] if p['id'] == key)['verb'])
+                self.assertEqual(s.get('leave', '起身'), next(p for p in view['play'] if p['id'] == key)['verb'])
                 before = list(f.players[0]['pos'])
                 f.tick(.05)
                 self.assertEqual(before, f.players[0]['pos'])

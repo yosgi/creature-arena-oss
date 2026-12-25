@@ -5,7 +5,7 @@ import {
 } from '../world.js'
 import { coarse } from '../world/coarse.js'
 import { cur } from '../world/regions.js'
-import { minimap, regionMap } from '../signs.js'
+import { goalHere, minimap, regionMap } from '../signs.js'
 import * as pad from '../pad.js'
 import { mapLight } from '../daylight.js'
 import { $, send, state, seat, title } from './context.js'
@@ -18,6 +18,12 @@ export function drawMap(canvas) {
   minimap(canvas,{terrain:coarse(cur),rows:map.rows,gates:map.gates.filter((g,i)=>gateShown(i)),tile,region,indoor,players:state.players,seat,
     pos:couchPos,view,signs:index.signs,unlocked:state.scene.signs,solo:state.solo,
     light:indoor?null:mapLight(state.scene.minutes,model?.look)})
+}
+// The whole region with the names of its doors and roads, for the map page.
+function localMap(canvas) {
+  const gates=map.gates.filter((g,i)=>gateShown(i)&&(g.kind==='door'||g.kind==='gate'))
+  minimap(canvas,{terrain:coarse(cur),rows:map.rows,gates,tile,region,indoor,players:state.players,seat,pos:couchPos,view:null,signs:index.signs,
+    unlocked:state.scene.signs,solo:state.solo,light:null,goal:goalHere(state.scene.goal,region,gates),names:g=>g.kind==='door'?g.name:title(g.to)})
 }
 export function regionMapKey(a) {
   return JSON.stringify([a.revealedRegions,a.revealedLinks,a.signs,a.trip?.visited,region,a.canFly])
@@ -32,9 +38,12 @@ export function drawRegionMap(container,travel=false,flying=false) {
 }
 export function openMap() {
   const flying=state.scene.canFly&&!indoor
-  $('sheetBody').innerHTML='<section id="fullMap"><header class="mapHeading"><h3>' + tr('区域地图') + '</h3><small>' + tr('当前位置 · {place}', { place: title(region) }) +
-    '</small></header>' + (flying?'<p class="mapFlyHint">' + tr('白羽翅膀 · 选择已解锁地点飞行') + '</p>':'') + '<div id="mapRegions"></div></section>'
+  // Where to go in this region; for somebody who can fly the places far away come first.
+  const here=indoor?'':'<canvas id="localMap" width="'+map.rows[0].length*9+'" height="'+map.rows.length*9+'" aria-label="'+title(region)+'"></canvas>'
+  $('sheetBody').innerHTML='<section id="fullMap">'+(flying?'':here)+'<header class="mapHeading"><h3>' + tr('区域地图') + '</h3><small>' + tr('当前位置 · {place}', { place: title(region) }) +
+    '</small></header>' + (flying?'<p class="mapFlyHint">' + tr('白羽翅膀 · 选择已解锁地点飞行') + '</p>':'') + '<div id="mapRegions"></div>'+(flying?here:'')+'</section>'
   drawRegionMap($('mapRegions'),flying,flying)
+  if($('localMap'))localMap($('localMap'))
 }
 // Fast travel opens only from a signpost the player really touched.
 function warpTo(z,flying=false) {

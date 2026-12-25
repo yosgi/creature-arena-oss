@@ -23,15 +23,16 @@ export function mainPart({ box, face = 0, thing = false }, [x, y]) {
   return [mid - half, b, mid + half, Math.min(d, b + FACE)]
 }
 // What trainer i is doing something with now. focus: what their button is about; at: where they are;
-// thrown: their throws; rows: the cells of the map.
-export function handled(scene, i, { focus, at, look, room, rows, thrown = [] }) {
+// thrown: their throws; rows: the cells of the map; map: its name.
+export function handled(scene, i, { focus, at, look, map, room, rows, thrown = [] }) {
   const id = focus?.pick?.id, out = [], thing = box => box && out.push({ box, thing: true })
   const pressed = id?.play !== undefined && (scene.rest?.[i]?.[5] === id.play || (scene.play?.find(p => p.id === id.play)?.ago ?? 99) < HANDS)
   // Whoever still has their hands on it has no button for it meanwhile. A view into the distance (eye) is no thing.
   const work = pressed ? null : scene.play?.find(p => !p.eye && p.by?.some(q => q[0] === i))
   if (pressed || work) {
     const [u, v] = pressed ? focus.pick.at : [work.x, work.y]
-    thing(detail.thingAt(look, px(u), v * 24 + 21)?.box || [px(u) - 14, px(v) - 16, px(u) + 14, px(v) + 12])
+    const used = detail.usedThing(map, id?.play ?? work.id, look, px(u), v * 24 + 21)
+    thing(used?.box || used?.free || [px(u) - 14, px(v) - 16, px(u) + 14, px(v) + 12])
   }
   if (room && Number.isInteger(id?.prop) && scene.touched?.some(([n, , age]) => n === id.prop && age < rooms.TALK)) rooms.about(room, id.prop).forEach(thing)
   // The float of their line, and the tree or stone they shake.

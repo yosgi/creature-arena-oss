@@ -244,7 +244,8 @@ export function wrap(text,n=13) {
     }
     while(rest.length>n+2) {
       let cut=n
-      for(let k=n+1;k>n-5;k--) if('，。！？、…」'.includes(rest[k-1])) { cut=k; break }
+      for(let k=n+1;k>n-5;k--) if('，。；：！？、…」'.includes(rest[k-1])) { cut=k; break }
+      while(cut>2&&'，。；：！？、…～」』）'.includes(rest[cut]))cut-- // no line starts with a closing mark
       out.push(rest.slice(0,cut)); rest=rest.slice(cut)
     }
     out.push(rest)

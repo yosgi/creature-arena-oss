@@ -8,7 +8,7 @@ from unittest import mock
 
 from activities import bond
 from activities.bond_lines import EXCHANGES
-from activities.life import ITEMS
+from activities.life import HOUR, ITEMS
 from field.wild import Field
 from rooms.session import Adventure
 from stories import registry
@@ -309,7 +309,7 @@ class Meals(unittest.TestCase):
         self.assertEqual(2, f.life.bags[0]['bread'])
         f.life.rest(f, 0, 8, agreed=True)  # sleeping is no new day for this
         self.assertEqual(0, f.meals_left())
-        f.now += 24*20
+        f.now += 24*HOUR
         self.assertEqual(2, f.meals_left())
 
     def test_bread_gone_before_the_answer(self):
@@ -439,6 +439,8 @@ class Playful(unittest.TestCase):
         f.players[1]['pos'] = [x, y]
         run(f, .1)
         self.assertEqual(['race', 1], [look(f)['fx'][0], look(f)['fx'][4]])
+        for note in f.notices:
+            self.assertIn('先到终点', str(note))
         self.assertIsNone(f.race)
         self.assertEqual([30, 30], f.life.coins)
 
@@ -446,8 +448,10 @@ class Playful(unittest.TestCase):
         f = field()
         act(f, 0, 'race')
         act(f, 1, 'yes', f.offer['id'])
-        run(f, bond.READY+bond.RACE_TIME+1)
+        run(f, bond.READY+bond.RACE_TIME+.2)
         self.assertIsNone(f.race)
+        for note in f.notices:
+            self.assertIn('平手', str(note))
 
     def test_nobody_races_indoors(self):
         f = field()

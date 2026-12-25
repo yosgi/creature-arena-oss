@@ -35,6 +35,7 @@ const TOGETHER = {
   // Misty Pines: the way to take, tracks and the Hazefox concern both.
   'fog_bridge:straight': 'close', 'fog_bridge:detour': 'close', 'fog_lead:straight': 'close', 'fog_lead:detour': 'close',
   'fog_print0:follow': 'close', 'fog_print1:follow': 'close',
+  'tide_letter:write': 'close', 'tide_letter:later': 'close',
   'dragon_photo:shoot': 'same', 'lamplight:photo': 'same', 'lamplight:pet': 'close',
 }
 // All answers in the columns that the hidden pages use too, so that a cursor moves as it is seen.
@@ -100,8 +101,8 @@ export function createTalk(press, seats = () => []) {
     show(a, b) {
       // With two controllers both seats read A / B, also before the second one was first pressed.
       if (gamepads().filter(pad => pad?.connected).length > 1) {
-        const own = { a: 'A', b: 'B', y: 'Y', x: 'X', leave: 'X', start: 'Start' }
-        ;[a, b] = [a, b].map(one => ({ ...one, pad: true, picks: one.picks && { ...one.picks, keys: own } }))
+        const own = { a: 'A', b: 'B', y: 'Y', x: 'X', start: 'Start' }
+        ;[a, b] = [a, b].map(one => ({ ...one, pad: true, picks: one.picks && { ...one.picks, keys: { ...own, leave: one.picks.out === 'start' ? 'Start' : 'X' } } }))
       }
       const at = Math.min(a.stage, a.rows.length - 1), [who, ...text] = a.rows[at].split('\n')
       const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.pad, b.pad, a.mirror, b.mirror, a.picks, b.picks, a.focus, b.focus, !!a.face, a.speaker])

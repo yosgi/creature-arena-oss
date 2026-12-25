@@ -171,10 +171,6 @@ msgid "{name}收服了{mon}。"
 msgstr "{name} caught {mon}."
 
 #: server/field/challenges.py
-msgid "对方也累了，再来一次会容易一点。"
-msgstr "They're tired too. The next try will be a little easier."
-
-#: server/field/challenges.py
 msgid "劲敌对战"
 msgstr "Rival battle"
 
@@ -455,8 +451,16 @@ msgid "只剩几根芦苇。"
 msgstr "Only a few reeds are left."
 
 #: server/field/panels.py
-msgid "这里能用上「{tag}」。随行伙伴擅长{own}。"
-msgstr "“{tag}” would help here. The partner walking with you is good at {own}."
+msgid "{mon}擅长「{tag}」，正好能帮上忙。"
+msgstr "{mon} is good at {tag}. Just the help this needs."
+
+#: server/field/panels.py
+msgid "这儿得擅长「{tag}」的伙伴来。让{mon}走在最前面，再来试试。"
+msgstr "This needs a partner good at {tag}. Put {mon} in front and try again."
+
+#: server/field/panels.py
+msgid "这儿得擅长「{tag}」的伙伴来。队伍里还没有，先记着，以后再来。"
+msgstr "This needs a partner good at {tag}. Nobody on the team is yet, so remember this place for later."
 
 #: server/field/panels.py
 msgid "仔细查看"
@@ -549,6 +553,10 @@ msgstr "The tracks are to the {bearing}. Look around once you're close."
 #: server/field/points.py
 msgid "这里已经没有动静了。"
 msgstr "There's nothing here any more."
+
+#: server/field/points.py
+msgid "第一次走进{place}"
+msgstr "First visit to {place}"
 
 #: server/field/points.py
 msgid "在{place}发现了{what}"

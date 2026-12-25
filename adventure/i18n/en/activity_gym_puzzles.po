@@ -16,8 +16,8 @@ msgid "好漂亮的一浪！你听见潮水往回走的声音了。"
 msgstr "What a beautiful wave! You heard the water turn back."
 
 #: server/activities/gym_puzzles.py
-msgid "别泄气。潮水退了，还会再涨回来的。"
-msgstr "Don't lose heart. The tide goes out, and it always comes in again."
+msgid "别泄气。去草丛里抓几个伙伴，练一练再来。"
+msgstr "Don’t lose heart. Catch some partners in the grass, train a little and come back."
 
 #: server/activities/gym_puzzles.py
 msgid "接住我——哈，站稳啦！风正好！"

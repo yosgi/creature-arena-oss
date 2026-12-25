@@ -501,6 +501,12 @@ class Dialogue:
                 self.passed[i] = self.panel[i][1]
                 self.hush(i)
             elif not self.leftover[i] and self.panel[host] == self.mirror[i]:
+                # Only what this page still shows: a late press may neither close the speaker's page
+                # nor choose something for them that the listener never saw.
+                shown = self.one_way(i, self.point_of(i))
+                if (not isinstance(value, list) or len(value) != 2 or value[0] != self.panel[i][1]
+                    or not any(cmd == value[1] for cmd, _ in shown['buttons'])):
+                    return True
                 self.answered[host] = True
                 self.pressing = i
                 try:

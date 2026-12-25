@@ -37,17 +37,17 @@ export function nextExpected(previous, measured) {
   return Math.round(Math.max(600, Math.min(12000, v)))
 }
 // Region look to scenery set.
-export function sceneryFor(look = {}, indoor = false) {
+export function sceneryFor(look = {}, indoor = false, beach = false) {
   if (indoor) return 'indoor'
   if (look.frost || look.detail === 'snow') return 'snow'
   if (look.music?.family === 'cave' || look.crystal) return 'cave'
-  if (look.detail === 'shells' || look.detail === 'driftwood' || look.detail === 'pebbles') return 'sand'
+  if (look.detail === 'shells' || look.detail === 'driftwood' || look.detail === 'pebbles' || beach) return 'sand'
   return 'grass'
 }
 // The line shown while waiting, picked by fight id so that both seats show the same one.
 export function introLine(id, { mine, foe, trial }) {
   const lines = trial
-    ? [tr('前面就是{trial}……', { trial }), tr('{mine}深吸了一口气！', { mine }), tr('{mine}摩拳擦掌……', { mine })]
+    ? [tr('{mine}往前站了一步！', { mine }), tr('{mine}深吸了一口气！', { mine }), tr('{mine}摩拳擦掌……', { mine })]
     : [tr('草丛里好像有什么……'), tr('{mine}摩拳擦掌……', { mine }), tr('{mine}竖起了耳朵！', { mine }), tr('{foe}在偷偷看这边……', { foe })]
   let h = 0
   for (const ch of String(id || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0
@@ -229,13 +229,13 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     loops.forEach(a => a.cancel()); loops = []
     parts.scene?.remove(); parts.foe = null
     built = w + 'x' + h
-    const { look, indoor, minutes, weather, team, foe, side } = opts
-    const W = side ? w * 2 : w, kind = sceneryFor(look, indoor)
+    const { look, indoor, beach, minutes, weather, team, foe, side } = opts
+    const W = side ? w * 2 : w, kind = sceneryFor(look, indoor, beach)
     const unit = Math.max(2, Math.min(5, Math.round(h / 210)))
     const uw = Math.ceil(W / unit), uh = Math.ceil(h / unit), horizon = Math.round(uh * .56)
     const open = !indoor && kind !== 'cave' && !look.roof, over = open ? skyOver(minutes, weather, look) : null
     const lit = hex => ramp(over ? tinted(hex, over.tint) : hex)
-    const land = lit(indoor ? '#a9774f' : look.land || '#9cc76e')
+    const land = lit(indoor ? '#a9774f' : beach ? '#e6cd92' : look.land || '#9cc76e')
     const far = lit(kind === 'cave' ? '#5a5275' : indoor ? '#7d6880' : '#86bfa0')
     const scene = parts.scene = box('biScene')
     parts.stage.prepend(scene) // text and footprints stay on top

@@ -1,5 +1,6 @@
 import gzip
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -274,6 +275,42 @@ class SaveTest(unittest.TestCase):
             ff = back.game.field
             self.assertEqual(ff.signs, [{TOWN, 2, 5, 6}]*2)
             self.assertIn('goal', back.game.view(0)['scene'])
+
+
+class RegionMapNames(unittest.TestCase):
+    """The names of doors on the map of a whole region (web/signs.js)."""
+    SCRIPT = """
+      const {writeNames,goalHere}=await import(%s), {gates,names,cells,w,h}=JSON.parse(process.argv[1])
+      const hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1], bad=[]
+      let boxes=[]
+      const g={measureText:s=>({width:[...s].reduce((n,x)=>n+(x>'\\u2fff'?16:9),0)}),beginPath(){},fill(){},fillText(){},
+        roundRect(x,y,w,h){boxes.push([x,y,x+w,y+h])}}
+      for(const [i,j] of cells){
+        const me=[i*9-1.5,j*9-1.5,i*9+10.5,j*9+10.5]
+        boxes=[]
+        writeNames(g,w*9,h*9,gates.map((q,n)=>[q.x*9+4.5,q.y*9+4.5,names[n]]),[me])
+        if(boxes.length!==gates.length||boxes.some((a,n)=>hit(a,me)||boxes.some((b,m)=>m>n&&hit(a,b))))bad.push([i,j])
+      }
+      const house=gates.find(q=>q.kind==='door')
+      console.log(JSON.stringify({bad,goals:[goalHere({z:house.to,x:4,y:4},0,gates),goalHere({z:0,x:7,y:8},0,gates),
+        goalHere({z:9999,x:1,y:1},0,gates),goalHere(null,0,gates)],house}))
+    """
+
+    def test_names_cover_neither_the_trainer_nor_each_other(self):
+        rows = MAPS[TOWN]['rows']
+        gates = [dict(kind='door', to=g['to'], x=g['x'], y=g['y']) for g in GATES[TOWN] if g['kind'] == 'door']
+        cells = [(x, y) for y, row in enumerate(rows) for x in range(len(row)) if clear(center(x, y), TOWN)]
+        doors = [g['name'] for g in GATES[TOWN] if g['kind'] == 'door']
+        for names in (doors, ['The Old Lighthouse']*len(doors)):
+            data = dict(gates=gates, names=names, cells=cells, w=len(rows[0]), h=len(rows))
+            url = json.dumps((Path(__file__).parents[1]/'web'/'signs.js').as_uri())
+            run = subprocess.run(['node', '--input-type=module', '-e', self.SCRIPT % url, json.dumps(data)],
+                                 capture_output=True, text=True, timeout=60)
+            self.assertEqual('', run.stderr)
+            got = json.loads(run.stdout)
+            self.assertEqual([], got['bad'])
+            # A goal in a house is marked on its door; one on another map not at all.
+            self.assertEqual([got['house'], dict(z=0, x=7, y=8), None, None], got['goals'])
 
 
 if __name__ == '__main__':

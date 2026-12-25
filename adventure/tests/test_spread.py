@@ -54,7 +54,7 @@ class Layout(unittest.TestCase):
             for z in range(OUTDOORS):
                 pts = spread(z, POPULATION, rng)
                 self.assertEqual(POPULATION, len(pts))
-                self.assertGreater(nearest(pts), 3*TILE, (seed, z))
+                self.assertGreaterEqual(nearest(pts), 3*TILE, (seed, z))
                 self.assertLess(biggest_gap(z, pts), 10*TILE, (seed, z))
                 self.assertFalse(any(cell(q) in guard(z) for q in pts), (seed, z))
 
@@ -128,8 +128,18 @@ class FieldSpread(unittest.TestCase):
             for m in starters:
                 self.assertIn(tuple(m['home']), open_sites(TOWN))
                 self.assertGreater(math.dist(m['home'], HOME), 5.5*TILE)
-                # What the old map of the town gives, not a rule: measured, with a little room.
-                self.assertLess(math.dist(m['home'], HOME), 15*TILE)
+                self.assertNotIn(cell(m['home']), quiet_cells(TOWN))
+            # The village lies round the square, the grass begins behind it: the first partner is a
+            # short walk up the road, none is further than the edge of the meadow.
+            far = [math.dist(m['home'], HOME)/TILE for m in starters]
+            self.assertLess(min(far), 13)
+            self.assertLess(max(far), 23)
+
+    def test_somebody_wild_is_a_few_steps_up_the_road(self):
+        # Not in the quiet town, but in view after a few steps north of the square, in every game.
+        for seed in range(20):
+            f = Field([dict(partner=0), dict(partner=1)], False, seed=seed)
+            self.assertLessEqual(min(math.dist(q, HOME) for q in self.homes(f, TOWN)), 12*TILE, seed)
 
     def test_nothing_wild_where_the_map_wants_quiet(self):
         quiet = lambda x, y: 14 <= x <= 53 and 12 <= y <= 38

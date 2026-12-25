@@ -43,8 +43,8 @@ export function createCouchCamera({ pads = () => false, frames, api, shells, sou
   }
   // Only the page on the left can cover the button, with a menu, a result or an evolution.
   const covered = () => frames.some((frame, i) => {
-    const half = frame.contentDocument?.body?.dataset.half
-    return (half ? half === 'left' : i === 0) && !!frame.contentWindow?.couchApi?.windows().length
+    const doc = frame.contentDocument, half = doc?.body?.dataset.half
+    return (half ? half === 'left' : i === 0) && (!!frame.contentWindow?.couchApi?.windows().length || !!doc?.querySelector('.talk-over'))
   })
   return createCamera({ covered, parent: document.body, ready: () => pages().some(Boolean), look, sound, keys: () => pads() ? PAD_KEY : '1 · 0' })
 }

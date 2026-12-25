@@ -44,7 +44,8 @@ LOOKS = {
     'rocky_shore': dict(land='#b2a074', particles='spray', detail='pebbles',
                         music=dict(family='sea')),
     'tide_town': dict(land='#9cc76e', particles='spray', tufts=True, decor='tide',
-                      music=dict(family='town')),
+                      # The quay with its piers and the deck of the gym; rock and beach are curves.
+                      straight=[(30, 31, 50, 40)], music=dict(family='town')),
     'white_sand': dict(land='#efd08b', water='#41b7bd', particles='spray', detail='shells',
                        music=dict(family='sea')),
     'shipwreck_bay': dict(land='#dda96b', water='#226480', particles='spray', detail='driftwood',

@@ -48,7 +48,7 @@ export function startIntro(a, arena) {
   const region = mine.region ?? 9
   intro.start({
     id, side, team, foe, width: w, height: $('game').clientHeight, expected, shot: fieldShot(),
-    look: world.look(region), indoor: region >= outdoorCount, minutes: fieldMinutes, weather: fieldWeather,
+    look: world.look(region), indoor: region >= outdoorCount, beach: world.onBeach(region, mine.pos), minutes: fieldMinutes, weather: fieldWeather,
     line: introLine(id, { mine: field.formName((side ? state.players[0] : mine).lead), foe: foeKey ? field.formName(foeKey) : tr('对手'), trial: a.duel ? '' : a.trial }),
   })
   if (team.some(m => !m.sheet) || !foe.sheet) {

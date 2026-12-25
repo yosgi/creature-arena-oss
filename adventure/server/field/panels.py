@@ -16,7 +16,7 @@ from stories import scenes
 from stories.chapter4 import HOLDING, NO_CATCH
 from stories.episode import COMMON
 from stories.registry import COMMANDS, TALK_OWNERS, hooks, place_hook
-from world.places import (CLUES, DETAIL, GYM_DIALOGUE, GYM_STAFF, LEGENDS, SETTLED, SKILLS, SPOTS,
+from world.places import (CLUES, DETAIL, GYM_AGAIN, GYM_DIALOGUE, GYM_STAFF, LEGENDS, SETTLED, SKILLS, SPOTS,
                           STEPS, VERBS)
 from world.sky import RAIN
 
@@ -165,8 +165,11 @@ class Panels:
             if key in self.flags:
                 return '路已经通了。' if key != 'reed' else '只剩几根芦苇。', []
             tag, own = SKILLS[key], ability(self.players[i]['lead'])
-            return (say('这里能用上「{tag}」。随行伙伴擅长{own}。', tag=tag, own=own),
-                    [['help', tag]] if tag == own else [])
+            if tag == own:
+                return say('{mon}擅长「{tag}」，正好能帮上忙。', mon=FORMS[self.players[i]['lead']], tag=tag), [['help', tag]]
+            other = next((self.books[i][n] for n in self.party[i] if ability(self.books[i][n]['form']) == tag), None)
+            return (say('这儿得擅长「{tag}」的伙伴来。让{mon}走在最前面，再来试试。', tag=tag, mon=FORMS[other['form']]) if other else
+                    say('这儿得擅长「{tag}」的伙伴来。队伍里还没有，先记着，以后再来。', tag=tag)), []
         if key in self.flags and key in SETTLED:
             # Used up but still in sight, such as the nest while its swarm is out.
             return SETTLED[key], []
@@ -193,7 +196,9 @@ class Panels:
             fights = self.battle_buttons(i, s)
             buttons += fights
             if key in GYM_DIALOGUE and fights:
-                text = self.tide_lines(GYM_DIALOGUE[key])
+                # The leader told about themselves before the first try; after a loss a word is enough.
+                again = GYM_AGAIN.get(key) if self.tries.get(key) else None
+                text = self.tide_lines((again,) if again else GYM_DIALOGUE[key])
         won, claimed = self.seen[i].get(key) == '胜利', self.shared_story_claimed(key)
         if won:
             text += '　已战胜'
@@ -206,8 +211,6 @@ class Panels:
 
     def battle_buttons(self, i, s):
         key, buttons = s['id'], []
-        if len(self.kept(i)) > 1 and self.party[i] != self.suggested(i, key):
-            buttons.append(['recommend', '推荐编队'])
         alone = self.solo or self.offline[1-i]
         beside = self.side_by_side(i, key)
         if s.get('duo'):
@@ -226,6 +229,9 @@ class Panels:
             buttons += ways
         if s.get('feed') and key not in self.flags and self.team_has(i, 'bread') >= 1:
             buttons.append(['feed', s['feed']])
+        # Last, for it is not always there: the other answers keep their keys (web/choices.js).
+        if len(self.kept(i)) > 1 and self.party[i] != self.suggested(i, key):
+            buttons.append(['recommend', '推荐编队'])
         return buttons
 
     def resolve(self, i, value):

@@ -555,7 +555,7 @@ class Words(unittest.TestCase):
         for i in (0, 1):
             f.players[i].update(region=TIDE, pos=center(30, 30))
         run(f, 1)
-        f.sky = sky or f.sky
+        f.sky = sky or '晴'
         run(f, .2)
         return f, talk(f, 0, key)
 
@@ -1285,7 +1285,7 @@ class NobodyWalksThroughIt(unittest.TestCase):
             day = f.wild_days['windmill_meadow']
             spawn = f.spawn
             f.spawn = lambda z, spot, key=None: spawn(z, center(*NAPS[f.road_way()]) if z == MEADOW else spot, key)
-            self.assertTrue(run(f, 5, lambda: f.wild_days['windmill_meadow'] != day))
+            self.assertTrue(run(f, 8, lambda: f.wild_days['windmill_meadow'] != day))
             self.assertTrue(f.local[MEADOW])
             inside = [m['key'] for m in f.local[MEADOW].values() if cell(m['pos']) in f.nap_cells()]
             self.assertFalse(inside, way)

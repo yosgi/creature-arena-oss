@@ -15,7 +15,7 @@ from field.movement import direction
 from i18n import say
 from stories.episode import Episode
 from world import map_detail
-from world.regions import OUTDOORS, TILE, Z, center, clear
+from world.regions import OUTDOORS, TILE, Z, cell, center, clear
 from world.sky import RAIN
 
 SPOTS = {p['id']: dict(p, z=Z(name)) for name, rows in map_detail.PLAY.items() for p in rows}
@@ -28,6 +28,8 @@ BALL_HOME = (Z(map_detail.BALL[0]), center(*map_detail.BALL[1:]))
 FEED_TIME = 25
 # How long hands stay on a thing, and how long somebody looks into the distance (`work` and `eye`).
 WORK_TIME, GAZE_TIME = 1.7, 7
+# After using something with a `stand`, a person is drawn there at work for so many seconds.
+WORK = 1.8
 SHOW = 3  # seconds a press at a thing is worth watching
 BEFORE = 14  # pixels from the place before a seat at which one simply sits down
 MATE_WALK = 8  # seconds the companion has to get to her seat
@@ -81,11 +83,17 @@ for _id, _s in SPOTS.items():  # words kept in the map's own file
     if 'steps' in _s:
         BUILD_LINES[_id], BUILD_FULL[_id] = _s['steps'], _s['full']
 
+# Kinds of things that a map brings itself, by their `do`: HANDLERS[do](field, seat, spot) when used,
+# VIEWS[do](field, row, spot) adds what the drawing needs, TICKS run every step.
+HANDLERS, VIEWS, TICKS = {}, {}, []
+
 
 class MapPlay:
     def init_play(self):
+        self.toys = {}  # state of those things; nothing in it is saved
         self.rest = [None, None]
         self.mate_seat = None  # the seat the solo companion walks to: (id, seat, until when)
+        self.hands = [None, None]  # (thing, when) somebody last worked at
         self.play_at = {}
         self.rung = {}
         self.play_by = {}  # who used a thing last, and when
@@ -94,14 +102,17 @@ class MapPlay:
         self.play_pair = {}  # whether the last use was by both at once
         self.ball = dict(pos=list(BALL_HOME[1]), v=[0, 0], roll=0)
 
+    def play_look(self, s):
+        """What one sees at a thing to look at or to sit on, by weather, hour and open road."""
+        zone, lines = s.get('closed', (None, None))
+        if not zone or self.gate_open(s['z'], Z(zone)):
+            lines = (SEAT_LINES if s['do'] == 'seat' else LOOK_LINES)[s['id']]
+        return self.play_line(lines)
+
     def play_line(self, lines):
         if self.sky != '晴' and self.sky != '薄雾' and 'rain' in lines:
             return lines['rain']
         return lines.get('night', lines['day']) if self.life.night(self.now) else lines['day']
-
-    def play_open(self, s):
-        """Things at a closed road (`until` names where it leads) are gone once it is open."""
-        return 'until' not in s or not self.gate_open(s['z'], Z(s['until']))
 
     def play_hour(self, s):
         """Its own words for this part of the day, or None: rows (from, to, words) in `hours`, or
@@ -126,9 +137,15 @@ class MapPlay:
         day, _, n = str(self.flags.get(key, '')).partition(':')
         return int(n) if day == str(self.life.day(self.now)) and n.isdigit() else 0
 
+    def play_there(self, s, revealed=None):
+        """What stands at a closed road is gone once that is open. `until` and `shut` name the zone behind
+        it; with `shut` it is a fence nobody passes."""
+        zone = s.get('shut') or s.get('until')
+        return not zone or not self.gate_open(s['z'], Z(zone), revealed)
+
     def play_near(self, i, key):
         p, s = self.players[i], SPOTS.get(key)
-        return s if s and p['region'] == s['z'] and self.play_open(s) and self.play_from(s, p['pos']) else None
+        return s if s and p['region'] == s['z'] and self.play_there(s) and self.play_from(s, p['pos']) else None
 
     @staticmethod
     def play_from(s, pos):
@@ -146,15 +163,22 @@ class MapPlay:
             return {}
         rows = []
         for s in HERE[z]:
-            if not self.play_open(s):
+            if not self.play_there(s):
                 continue
             key, up = s['id'], self.rest[i] and self.rest[i]['id'] == s['id']
             # The button points at the thing itself, which is one cell north of where people
             # stand.
             # At an hour with nothing to do there is still something to look at.
-            verb = '起身' if up else '看看' if s.get('still') and self.play_hour(s) else s['verb']
-            row = dict(id=key, x=s['at'][0], y=s['at'][1]-1, verb=verb,
+            dx, dy = s.get('aim', (0, -1))
+            verb = s.get('leave', '起身') if up else '看看' if s.get('still') and self.play_hour(s) else s['verb']
+            row = dict(id=key, x=s['at'][0]+dx, y=s['at'][1]+dy, verb=verb,
                        name=s['name'])
+            if s.get('walls'):  # the partners that follow stay out too, see trailCompanion
+                row['walls'] = s['walls']
+            if 'aim' in s:  # comes before the water or the trees around it
+                row['first'], row['post'] = 1, list(s['at'])  # where one stands to use it
+            if s.get('water'):  # done at the water: comes before fishing there
+                row['water'] = 1
             # Swings and benches have two seats: standing before either one counts.
             if s.get('seats'):
                 span = [int((12+q[0])//24) for q in s['seats']]
@@ -178,6 +202,8 @@ class MapPlay:
                     row['eye'] = list(s['eye'])
             if self.play_pair.get(key):
                 row['two'] = 1
+            if s['do'] in VIEWS:
+                VIEWS[s['do']](self, row, s)
             rows.append(row)
         out = dict(play=rows, rest=[self.rest_view(n, z) for n in (0, 1)])
         if z == BALL_HOME[0]:
@@ -187,6 +213,12 @@ class MapPlay:
 
     def rest_view(self, n, z):
         r = self.rest[n]
+        if not r and self.hands[n]:
+            key, since = self.hands[n]
+            s = SPOTS[key]
+            if self.now-since < WORK and s['z'] == z == self.players[n]['region']:
+                (dx, dy, face), (x, y) = s['stand'][n], center(*s['at'])
+                return [x+dx, y+dy, 'work', face, y+dy, key]
         if not r or SPOTS[r['id']]['z'] != z or self.players[n]['region'] != z:
             return None
         s = SPOTS[r['id']]
@@ -260,6 +292,14 @@ class MapPlay:
             # Nothing to do at this hour: only words, no hands and nothing that starts to move.
             self.rung[key] = self.rung.get(key, -1) + 1
             return self.share(i, words[self.rung[key] % len(words)])
+        if 'stand' in s:
+            dx, dy, self.players[i]['face'] = s['stand'][i]
+            self.hands[i] = key, self.now
+            if clear([x+dx, y+dy], s['z'], self.walls(i, s['z'])):
+                self.stop(i)
+                self.players[i]['pos'] = [x+dx, y+dy]
+        if do in HANDLERS:
+            return HANDLERS[do](self, i, s)
         self.play_at[key] = self.now
         if 'work' in s or 'eye' in s:
             # Each takes the nearer side, unless the other one works or stands there; with `first` the
@@ -305,7 +345,7 @@ class MapPlay:
         if do == 'treat':
             name = self.treat_name(i)
             return self.share(i, say('牌子上写着「一人一个，不用给钱」。{name}咬了一大口，汁水都流到下巴上了。', name=name))
-        self.share(i, self.play_hour(s) or self.play_line(LOOK_LINES[key]))
+        self.share(i, self.play_hour(s) or self.play_look(s))
 
     def play_crowded(self, i, s, side):
         """Whether trainer i stands where somebody working on this side would be drawn."""
@@ -328,7 +368,7 @@ class MapPlay:
         self.stop(i)
         self.rest[i] = dict(id=s['id'], seat=seat, at=self.now)
         self.players[i]['face'] = 0
-        self.notice(i, self.play_hour(s) or self.play_line(SEAT_LINES[s['id']]))
+        self.notice(i, self.play_hour(s) or self.play_look(s))
         # In solo play the companion comes to a free seat when she is near.
         mate = self.players[1]
         rest = [n for n in free if n != seat]
@@ -357,6 +397,10 @@ class MapPlay:
         else:
             self.paths[1].clear()
 
+    def walking(self, i):
+        axis = self.axis[i]
+        return bool(self.paths[i] or axis and axis[2] > self.now and hypot(*axis[:2]) > .2)
+
     def play_stand(self, i):
         self.rest[i] = None
         if self.solo and i == 0:
@@ -364,6 +408,9 @@ class MapPlay:
 
     def tick_play(self, dt):
         self.tick_mate_seat()
+        for i, hand in enumerate(self.hands):
+            if hand and (self.now-hand[1] > WORK or (self.walking(i) if not (self.solo and i) else not self.hands[0])):
+                self.hands[i] = None
         for i, r in enumerate(self.rest):
             if not r:
                 continue
@@ -372,11 +419,13 @@ class MapPlay:
                 if not self.rest[0]:
                     self.rest[1] = None
                 continue
-            axis = self.axis[i] and self.axis[i][2] > self.now and hypot(*self.axis[i][:2]) > .2
-            if (axis or self.paths[i] or self.fights[i] or self.results[i] or self.panel[i]
+            if (self.walking(i) or self.fights[i] or self.results[i] or self.panel[i]
                 or self.players[i].get('ride') or not self.play_near(i, r['id'])):
                 self.play_stand(i)
         self.play_say(self.now)
+        let_out(self)
+        for step in TICKS:
+            step(self)
         return self.roll_ball(dt)
 
     def play_say(self, now):
@@ -421,6 +470,23 @@ class MapPlay:
         return True
 
 
+def fences(f, z):
+    shut = [s for s in HERE.get(z, ()) if 'shut' in s]
+    if not shut:
+        return []
+    revealed = f.story_regions()  # once for all: every step of every wild partner asks
+    return [cell for s in shut if f.play_there(s, revealed) for cell in s['walls']]
+
+
+def let_out(f):
+    """Whoever is on the ground behind a fence (an older save, a jump) steps out in front of it."""
+    for i, p in enumerate(f.players):
+        for s in HERE.get(p['region'], ()):
+            if 'shut' in s and cell(p['pos']) in s['walls'] and f.play_there(s):
+                f.stop(i)
+                p['pos'] = center(*s['at'])
+
+
 def hush(f, i):
     """For the first moments a thing does what it does, and people look at it; whoever has their
     hands on it is busy until it is done."""
@@ -430,4 +496,4 @@ def hush(f, i):
     return any(f.now-at < SHOW and f.play_near(i, key) for key, at in f.play_at.items())
 
 
-EPISODE = Episode('map_play', tick=lambda f, dt: f.tick_play(dt), hush=hush)
+EPISODE = Episode('map_play', walls=fences, wild_walls=fences, tick=lambda f, dt: f.tick_play(dt), hush=hush)

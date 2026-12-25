@@ -21,7 +21,8 @@ export function focusPlan(s,me,own,shared) {
 export function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,target,ground,thing) {
   const spec=actions.focusFor(primary,pick,difficulty)
   // Already seated: the button is "stand up", so the seat needs no outline.
-  if(!spec || !art.drawOn || spec.shape==='ring' && s.scene.rest?.[me]) return
+  const tide=s.scene.trip?.tide // no outline over the scenes at the lighthouse
+  if(!spec || !art.drawOn || tide && (tide.scene || s.scene.trip.point) || spec.shape==='ring' && s.scene.rest?.[me]) return
   if(pick?.id?.play && inUse(s.scene,pick.id.play)) return
   const col=spec.color, alpha=actions.pulse(t)
   const trace=(box,paint)=>ground || actions.traceOutline(c,art.drawOn,box,col,paint,alpha)
@@ -76,8 +77,10 @@ export function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,targe
     const [fa,fb,fw,fh]=pick.box
     return ring((fa+fw/2)*24,(fb+fh)*24-3,Math.max(9,fw*10),6)
   }
-  // Round the thing itself; people stand in the cell below it.
-  if(thing) return ring(thing.x,thing.y-2,clamp(thing.half*.9,13,36),clamp(thing.half*.32,5,11))
+  // Round the thing itself; people stand in the cell below it. With nothing painted there (the sea to throw
+  // stones into) round the feet.
+  if(thing?.x) return ring(thing.x,thing.y-2,clamp(thing.half*.9,13,36),clamp(thing.half*.32,5,11))
+  if(pick.id?.play && pos[me]) return ring(pos[me][0],pos[me][1]+3,14,5)
   ring(u,v+6,16,6)
 }
 // Somebody sits on it, or has just pressed the button.

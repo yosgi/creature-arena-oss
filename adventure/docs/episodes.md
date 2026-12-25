@@ -264,6 +264,7 @@ browser does: `f.act(i, 'heard', ticket)` before the button.
 | `people` (`f, z`) | The points `[x, y]` in pixels of the people, or sleeping creatures, that this story draws itself and that stand, sit or sleep right now. Trainers walk round them and never stop inside them, unless that would close a way. Residents and places with a `trainer` look are known already. |
 | `posts(f, resident)` | `True` when the story places this resident itself. |
 | `away(f, i)` | Partners of trainer `i` on an errand, as indexes in the book: nobody can call, sort or release them until they are back. |
+| `folk(first, hour, sky)` | More people for the map, numbered from `first`: objects like `Resident` in `activities/life.py` with `shown`, `z`, `pos`, `step(f, dt, held)` and `words(f, i)`. See `tide_folk.py`. |
 | `calls_rain(f)` | The story wants rain where its trainers are. |
 
 **What the browser sees**

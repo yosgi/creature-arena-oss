@@ -76,8 +76,13 @@
 }
 [data-slot=primary] > i { grid-area:icon }
 [data-slot=primary] > span { grid-area:verb }
-[data-slot=primary] > small { grid-area:detail; font-size:12px; font-weight:700; color:#6b4317; max-width:14em }
+/* A long name (English ones often are) takes a second line; the key keeps its height. */
+[data-slot=primary] > small {
+  grid-area:detail; font-size:12px; font-weight:700; color:#6b4317; max-width:14em; line-height:1.1;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; white-space:normal; text-wrap:balance;
+}
 [data-slot=primary]:has(> small) > span { align-self:end }
+.catchControls .actionGrid [data-slot=primary]:has(> small) { padding-block:5px }
 .catchControls .actionGrid [data-slot=primary]:not(:has(> small)) { grid-template-areas:"icon verb" }
 :is([data-slot=chip],[data-slot=extra]) > small { display:none }
 :is(#challenge,#joinWild)[data-slot=primary] { background:linear-gradient(#ffb48a,#ec7443); border-color:#ffe0c8; box-shadow:inset 0 2px #ffd9c2,0 4px #8a3a22,0 0 22px #ff8a4a55 }

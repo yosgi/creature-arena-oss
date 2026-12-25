@@ -48,7 +48,7 @@ ZONES = [
     dict(id='rocky_shore', name='岩岸', seed=8, density=2.1, stone=True, coast=True, shape='pond',
          wild=(2, 5), sign=(32, 21)),
     dict(id='tide_town', name='潮汐镇', seed=9, density=2.38, coast=True,
-         wild=(1, 4), sign=(33, 21), rain_pichu=(29, 28)),
+         wild=(1, 4), sign=(33, 21), rain_pichu=(35, 5)),
     dict(id='white_sand', name='白沙滩', seed=10, density=3.4, stone=True, coast=True,
          wild=(2, 5), sign=(32, 21)),
     dict(id='shipwreck_bay', name='沉船湾', seed=11, density=2.77, stone=True, coast=True,
@@ -145,11 +145,11 @@ OUTDOORS = len(ZONES)
 # Rooms: id, id of the zone outside, door column, door row, look, name, search spot, text. Append
 # only.
 ROOM_TABLE = [
-    ('room.lab', 'tide_town', 26, 12, 'red', '海风研究所', '观察手册', '咩利羊喜欢树下的甜果。它吃东西时，你可以再走近一点。'),
-    ('room.photo_studio', 'tide_town', 46, 21, 'blue', '旧照相馆', '底片', '照片上有两个小孩，把脸贴在灯塔的窗户上。'),
-    ('room.tackle_shop', 'tide_town', 17, 28, 'blue', '渔具铺', '潮汐表', '退潮后，灯塔东边的栈桥通往沉船湾。'),
-    ('room.bakery', 'tide_town', 49, 28, 'red', '面包房', '纸袋', '袋子上写着「给电龙的，别放葡萄干」。'),
-    ('room.lighthouse', 'tide_town', 28, 31, 'light', '旧灯塔', '救援日志', '最后一页只有一行字。\n「灯还亮着，船就找得到家。」'),
+    ('room.lab', 'tide_town', 26, 12, 'tide_lab', '海风研究所', '观察手册', '咩利羊喜欢树下的甜果。它吃东西时，你可以再走近一点。'),
+    ('room.photo_studio', 'tide_town', 46, 21, 'tide_photo', '旧照相馆', '底片', '照片上有两个小孩，把脸贴在灯塔的窗户上。'),
+    ('room.tackle_shop', 'tide_town', 17, 28, 'tide_tackle', '渔具铺', '潮汐表', '涨潮那一栏画着一条笑的鱼，退潮那一栏画着一条发愁的。'),
+    ('room.bakery', 'tide_town', 41, 28, 'tide_bakery', '面包房', '纸袋', '袋子上写着「给电龙的，别放葡萄干」。'),
+    ('room.lighthouse', 'tide_town', 21, 33, 'tide_light', '旧灯塔', '救援日志', '最后一页只有一行字。\n「灯还亮着，船就找得到家。」'),
     ('room.windmill', 'windmill_meadow', 36, 19, 'meadow_mill', '风车磨坊', '磨坊账本', '十年前的秋天，磨坊给海边送了整整六车面粉。'),
     ('room.herder_hut', 'ranch', 27, 20, 'ranch_herder', '牧人小屋', '羊铃', '铃铛里塞了棉花，旁边的纸条写着「小家伙刚睡着」。'),
     ('room.herbalist', 'ranch', 37, 27, 'ranch_herbs', '草药房', '压花簿', '夹着一片来自雾松林的叶子。翻面能看见小小的脚印。'),
@@ -195,7 +195,7 @@ ROOM_TABLE = [
     ('room.cheese_house', 'ranch', 42, 12, 'ranch_cheese', '奶酪坊', '身高刻度',
      '门框上一道一道的刻痕，最高的那道旁边写着：「爸爸，出海前量的。」'),
     # The Tide gym hall, east of the lighthouse (gym_plans.py).
-    ('room.tide_gym', 'tide_town', 39, 29, 'gym_tide', '潮汐道馆', '潮位表',
+    ('room.tide_gym', 'tide_town', 46, 36, 'gym_tide', '潮汐道馆', '潮位表',
      '表上每一格都圈着时间。最下面一行写着：「退潮走石头路，涨潮坐木筏。急的人等水，不急的人听水。」'),
     # The old school in the misty pines (stories/school.py); its floor plan is in PLANS.
     ('room.old_school', 'mist_pines', 32, 16, 'school', '旧校舍', '值日表',
@@ -254,6 +254,8 @@ ROOM_TABLE = [
      '一位伙伴一个号码。名字那一栏全空着，只有 0417 旁边，有人用铅笔写了「小圆」。'),
     ('room.sprout_roof', 'maple_bridge', 50, 20, 'sprout_floor', '七楼屋顶花园', '风向标',
      '箭头指着湖的方向。底座上刻着一行小字：「顺着风，就能找到这里。」'),
+    # The house of Uncle Dowell under a turned boat (stories/tide_folk.py).
+    ('room.boat_home', 'tide_town', 24, 28, 'tide_boat', '船底屋', '铜舷窗', '玻璃上贴着一只纸剪的小船。从屋里看，它正好漂在海面上。'),
 ]
 # The floors of Sprout Biotech from the ground up. One staircase joins each floor with the next:
 # up through the doorway beside the lift, down through the exit in the lower wall. Upper floors have
@@ -370,7 +372,7 @@ LINKS = [(Z(a), Z(b), name, *ends) for a, b, name, *ends in [
     ('evergreen_wood', 'rocky_shore', '树根阶梯', SOUTH),
     ('windmill_meadow', 'tide_town', '风车路', SOUTH),
     ('ranch', 'white_sand', '牧羊道', SOUTH), ('starfall_lake', 'shipwreck_bay', '泄洪渠', SOUTH),
-    ('tide_town', 'shipwreck_bay', '潮汐渡口', (35, 37), (25, 37)),
+    ('tide_town', 'shipwreck_bay', '潮汐渡口', (37, 39), (25, 37)),
     ('tide_town', 'evergreen_wood', '护林小径', (19, 13), (48, 35)),
     ('mist_pines', 'moonview_cave', '旧矿道', (45, 12), (17, 12)),
     ('windmill_meadow', 'starfall_lake', '湖上渡船', (47, 33), (16, 34)),

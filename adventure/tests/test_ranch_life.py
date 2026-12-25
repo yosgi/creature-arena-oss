@@ -411,11 +411,11 @@ class RanchLifeTests(unittest.TestCase):
         def start():
             self.setUp()
             self.f.flags.update({HEARD: '1', ROPE: '1'})
-            self.assertFalse(self.f.left_alone(1))
+            self.assertFalse(self.f.occupied(1))
             self.talk(DOG, 'give')
             self.close()
             self.assertTrue(self.f.egg_stage())
-            self.assertTrue(self.f.left_alone(0))
+            self.assertTrue(self.f.occupied(0))
         start()
         self.pass_time(DOG_TIME+2)  # the view stays with the two for a moment
         self.assertTrue(self.f.egg_stage())

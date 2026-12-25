@@ -2,7 +2,7 @@
 import math
 
 from activities import casting
-from activities.life import GOODS, PASSAGES, PEOPLE, PIERS
+from activities.life import GOODS, PASSAGES, PIERS
 from creatures.field_data import FORMS
 from field.movement import direction
 from field.together import WAITING_KINDS
@@ -66,7 +66,7 @@ class Interactions:
             target = ('counter', z-OUTDOORS)
         elif isinstance(value, dict) and type(value.get('talk')) is int:
             n = value['talk']
-            if not 0 <= n < len(PEOPLE):
+            if not 0 <= n < len(self.life.residents):
                 return
             r, x, y = self.life.post(n)
             if r != z:

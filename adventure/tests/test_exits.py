@@ -7,7 +7,7 @@ from math import dist
 from activities.mount_rules import SHORE
 from field.roads import inward
 from field.wild import Field
-from field.walking import EXIT_CLEAR
+from field.walking import ALONGSIDE, EXIT_CLEAR
 from stories.lake import CROSSED, LAPRAS
 from test_mounts import give, put, ride, run
 from test_steeds import horse, up
@@ -91,6 +91,27 @@ class Exits(unittest.TestCase):
             f.act(0, 'axis', [-1, 0])
             self.assertEqual(n*.05 < .59, bool(f.walk_to[0]), n)
         self.assertIsNotNone(f.axis[0])
+    def test_the_edge_of_a_road_leads_out_as_well(self):
+        """A road is three cells wide; beside its middle one walked past the exit and into the trees."""
+        walked = 0
+        for z in range(OUTDOORS):
+            for g in GATES[z]:
+                step = inward(z, (g['x'], g['y']))
+                if g['kind'] != 'gate' or g['ferry'] or g['name'] in ALONGSIDE or step == (0, 0) or z in Field.roadworks or g['to'] in Field.roadworks:
+                    continue
+                for off in (-32, 32):
+                    f = game()
+                    f.gate_open, f.road_blocked = lambda *a: True, lambda *a: False
+                    x, y = center(g['x'], g['y'])
+                    at = [x+step[0]*72+step[1]*off, y+step[1]*72+step[0]*off]
+                    ground = [clear([at[0]-step[0]*n, at[1]-step[1]*n], z, f.walls(0, z)) for n in range(0, 97, 8)]
+                    if not all(ground):
+                        continue
+                    for i in (0, 1):
+                        f.players[i].update(region=z, pos=list(at))
+                    walked += 1
+                    self.assertTrue(run(f, 3, axis=(-step[0], -step[1]), until=lambda: f.players[0]['region'] == g['to']), (g, off))
+        self.assertGreater(walked, 20)
 
     def test_turning_back_at_once_works(self):
         f = game()

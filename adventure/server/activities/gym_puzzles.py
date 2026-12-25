@@ -9,7 +9,7 @@ from random import Random
 
 from i18n import listing, say
 from world.gym_plans import GATED, PLANS, cells
-from world.regions import Z, cell, center
+from world.regions import GYM_ROOMS, Z, cell, center
 
 HINT_AFTER = 3
 IDLE_HINT = 75  # also give a hint after this long without progress
@@ -25,7 +25,7 @@ FROM = {'tide': 'tide', 'tide_rematch': 'tide', 'wind': 'wind', 'wind_rematch': 
 # Lines of the leader: entrance, entrance for a rematch, the challenger won, the challenger lost.
 LINES = {
     'tide': dict(enter='听见铃了吧？潮水把你们送来了。', again='又是涨潮的日子。我就知道你会来。',
-                 lost='好漂亮的一浪！你听见潮水往回走的声音了。', won='别泄气。潮水退了，还会再涨回来的。'),
+                 lost='好漂亮的一浪！你听见潮水往回走的声音了。', won='别泄气。去草丛里抓几个伙伴，练一练再来。'),
     'wind': dict(enter='接住我——哈，站稳啦！风正好！', again='风铃挂高了一格，你听出来没有？',
                  lost='哎呀，风跟着你跑了！我服气。', won='嘿嘿，这阵风是我的。歇一歇，换个方向再来！'),
     'maple': dict(enter='便当好了！——两份！', again='今天多放了一片胡萝卜！',
@@ -42,6 +42,7 @@ GUIDES = {
 class Room:
     leader = ''
     deck = 0  # this row or further north counts as standing before the leader
+    crowd = (0,)  # columns the leader and the creature beside them take up, from the stage
 
     def __init__(self, f, z):
         self.f, self.z = f, z
@@ -178,6 +179,13 @@ class Room:
         if self.said and self.f.now-self.said['at'] > SAY:
             self.said = None
 
+    def leader_cells(self):
+        """Where the leader stands once they have come in; nobody else does."""
+        if self.stage['state'] == 'away':
+            return []
+        x, y = GYM_ROOMS['room.%s_gym' % self.leader]['stage']
+        return [(x+dx, y) for dx in self.crowd]
+
     def act_out(self, state, line):
         self.stage = dict(state=state, at=self.f.now, line=line)
 
@@ -201,6 +209,7 @@ class Tide(Room):
     """
     leader = 'tide'
     deck = 6
+    crowd = (-1, 0, 1)  # web/rooms/gym_tide.js draws both beside the middle
     TURN = 1.3  # from the bell to the change of the water
     MATE = 12  # how long a partner can hold the wheel
     MATE_MAX = 22  # it holds on a little longer while someone is still on the stones

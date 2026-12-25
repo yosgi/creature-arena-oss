@@ -185,7 +185,8 @@ class MeadowLullaby:
     # ---- Faces ----
     def hair_day(self):
         """Number of the day, counted from six in the morning."""
-        return int((self.life.offset+self.now)/20-6)//24
+        from activities.life import HOUR  # life imports the stories
+        return int((self.life.offset+self.now)/HOUR-6)//24
 
     def draw_faces(self, how, whom):
         on = {str(who) for who in whom} | {who for who in '01x' if self.hair(who)}

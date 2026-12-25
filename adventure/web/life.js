@@ -1,10 +1,12 @@
 import { tr } from './i18n.js'
 import {drawsSpot} from './gyms.js'
 import {bobber} from './fishing.js'
+import {drawRod,floatAt,rodOf} from './rod.js'
 import {drawEmote, EMOTES} from './emotes.js'
 import {landmark as fogLandmark,callMark} from './fog_art.js'
 import {drawDragon} from './dragon.js'
 import {owns as ownsBay} from './bay.js'
+import {drawAmpharos, residentAct, residentDoes, residentFace, residentHop, residentLook} from './tide.js'
 import * as north from './north.js'
 import {owns as ownsMeadow} from './maps/windmill_meadow_story.js'
 import * as valley from './valley.js'
@@ -15,6 +17,7 @@ import {lampAt,skyAt} from './daylight.js'
 import {drawTeacher} from './steeds.js'
 import {umbrella} from './weather.js'
 import {markedLook} from './face_marks.js'
+import {folkAct,folkSize,holdsUmbrella,isFolk} from './tide_folk.js'
 import {placeScale, personScale} from './world/place_size.js'
 import {spot as townSpot, orangeTag} from './town.js'
 import {prop} from './rooms/rooms.js'
@@ -35,7 +38,7 @@ export function light(c,rnd,z,map,view,minutes,t,calm=1) {
   if(!night || !outdoors(z)) return
   c.save()
   for(const [i,j,kind] of map.buildings) {
-    const lens=kind==='light' ? [0,-72] : house(kind)?.lens
+    const lens=house(kind)?.lens
     if(!lens) continue
     const u=i*24+12+lens[0],v=j*24+21+lens[1]
     if(u<x-330||u>x+w+330||v<y-200||v>y+h+200) continue
@@ -51,7 +54,9 @@ export function light(c,rnd,z,map,view,minutes,t,calm=1) {
   c.restore()
 }
 
-export function details(art,c,scene,z,positions,t) {
+// positions: the feet of both trainers, or where their feet would be while they ride; skins: their hands.
+// riding: whether each sits on a mount.
+export function details(art,c,scene,z,positions,t,skins=[],riding=[]) {
   const {rect,oval,line,glow}=art
   // Mark only nearby undiscovered entrances. A found path stays marked.
   for(const [i,j] of [...scene.glints,...scene.routes.filter(r=>r[1]===z).map(r=>r.slice(2,4))]) {
@@ -72,33 +77,41 @@ export function details(art,c,scene,z,positions,t) {
   }
   scene.lines.forEach((cast,i)=>{
     if(!cast) return
-    // The float follows the local clock: a nibble taps it with a small ripple, a bite pulls it
-    // under with a big splash and an exclamation mark, and during the fight the line is taut and
-    // swings.
-    const {mode,k}=bobber(cast),[x,y]=positions[i]
-    const fight=mode==='fight', bite=mode==='bite'
+    // The float follows the local clock: it flies out from the rod, a nibble taps it with a small ripple,
+    // a bite pulls it under with a big splash and an exclamation mark, and during the fight the line is
+    // taut and swings.
+    const {mode,k}=bobber(cast),[x,y]=positions[i], rod=rodOf(cast,x,y,t,riding[i])
+    const fight=mode==='fight', bite=mode==='bite', flies=rod.fly<1
     const dip=mode==='nibble'?Math.sin(k*Math.PI)*3:bite?6*k:fight?4+Math.sin(t*23)*3:0
-    const u=cast.x*24+12+(fight?Math.sin(t*9)*5:0),v=cast.y*24+12+Math.sin(t*3)*1+dip
-    const dx=(u-x)*.55,dy=(v-y)*.5-(fight?8:18)
-    line(x,y-6,x+dx,y+dy,'#422e2d',2)
-    line(x,y-7,x+dx,y+dy-1,'#f5c673')
-    line(x+dx,y+dy,u,v,fight?'#fffef0':'#fff4d6ae')
-    c.beginPath()
-    const ring=mode==='nibble'?(1-k)*8+4:bite||fight?10+(t*16)%12:6+(t*6)%6
-    c.ellipse(u,v-dip,ring,ring/3,0,0,7)
-    c.lineWidth=bite||fight?2:1
-    c.strokeStyle='#d0faff'
-    c.stroke()
+    const [fu,fv]=floatAt(cast,x,y), tx=x+rod.tip[0], ty=y+rod.tip[1]
+    const lands=[fu+(fight?Math.sin(t*9)*5:0),fv+Math.sin(t*3)+dip]
+    const u=flies?tx+(lands[0]-tx)*rod.fly:lands[0], v=flies?ty+(lands[1]-ty)*rod.fly-Math.sin(rod.fly*Math.PI)*14+(rod.fly?0:5):lands[1]
+    drawRod(c,rod,x,y,skins[i])
+    c.beginPath();c.moveTo(tx,ty)
+    c.quadraticCurveTo((tx+u)/2,(ty+v)/2+(bite||fight||flies?0:6),u,v)
+    c.lineWidth=1;c.strokeStyle=fight?'#fffef0':'#fff4d6cc';c.stroke()
+    if(!flies) {
+      c.beginPath()
+      const ring=mode==='nibble'?(1-k)*8+4:bite||fight?10+(t*16)%12:6+(t*6)%6
+      c.ellipse(u,v-dip,ring,ring/3,0,0,7)
+      c.lineWidth=bite||fight?2:1
+      c.strokeStyle='#d0faff'
+      c.stroke()
+    }
     if(bite||fight) {
       // Bite: the float is under, two large rings and spray.
+      const ring=10+(t*16)%12
       c.beginPath()
       c.ellipse(u,v-dip,ring*1.7,ring*.55,0,0,7)
       c.strokeStyle='#d0faff88'
       c.stroke()
-      for(let n=0;n<8;n++) oval(u+Math.sin(t*11+n*1.3)*12,v-dip-3-Math.abs(Math.sin(t*13+n))*11,2,2,'#e8fdff')
+      for(let n=0;n<8;n++) oval(u+Math.sin(t*11+n*1.3)*12,v-dip-3-Math.abs(Math.sin(t*13+n))*(rod.face?11:5),2,2,'#e8fdff')
       if(bite) {
-        glow(u,v-26,24,'#fff186d0')
-        rect(u-2,v-40,5,12,'#fff395');rect(u-2,v-25,5,4,'#fff395')
+        // Beside the float when it lies right before the feet, so that it covers nobody.
+        const a=u+(rod.face===0?-20:rod.face===2?-7:rod.face===6?7:0), b=rod.face===0?fv+4:fv-14
+        glow(a,b-8,20,'#fff186b0')
+        rect(a-3,b-21,7,14,'#3b2430');rect(a-3,b-6,7,6,'#3b2430')
+        rect(a-2,b-20,5,12,'#fff395');rect(a-2,b-5,5,4,'#fff395')
       }
     } else {
       if(mode==='nibble') oval(u+5,v-6,1.5,1.5,'#e8fdff')
@@ -113,13 +126,19 @@ export function details(art,c,scene,z,positions,t) {
 // aside: how far somebody has made room for a trainer who walks right onto them.
 export function residents(art,objects,people,t,wet=0,hop=()=>0,c=null,aside=()=>0) {
   for(const [n,shown,look,i,j,shop,direction,moving,name=shown] of people) {
-    const v=j*24+12, u=i*24+12+(moving?0:aside(name,i*24+12,v))
+    const v=j*24+12, u=i*24+12+(moving?0:aside(name,i*24+12,v)), me=watcher(u,v)
     const face=moving ? direction : faceNear(u,v,65) ?? 0
+    const busy=moving||Math.hypot(me[0]-u,me[1]-v)<40?null:residentFace(name)
     objects.push([v,()=>{
-      art.hero(markedLook(look),u,v-hop(name),face,moving?t*6:null,1)
-      if(wet>.12)umbrella(art,u,v,n)
+      const folk=isFolk(name), size=folkSize(name)
+      art.hero(residentLook(art,name,markedLook(look)),u,v-hop(name)-(moving?0:residentHop(name,u,t)),busy??face,moving?t*6:null,size)
+      if(c)residentAct(art,c,name,u,v,t)
+      const under=wet>.12&&(!folk||holdsUmbrella(residentDoes(name)))
+      if(under)umbrella(art,u,v,n)
+      // So many of them would fill the square with bubbles: theirs shows when somebody is near.
+      if(folk&&Math.hypot(me[0]-u,me[1]-v)>90)return
       onTop(c,()=>{
-        const y=v-(wet>.12?50:33)+Math.sin(t*2+n)
+        const y=v-(under?50:33*size)+Math.sin(t*2+n)
         art.oval(u,y,7,5,'#253342')
         art.oval(u,y-1,6,4,shop?'#ffda79':'#fff4d6')
         art.rect(u-3,y+2,2,3,shop?'#ffda79':'#fff4d6')
@@ -226,12 +245,16 @@ function footprints(art,c,s,u,v,opacity,tracked,actors=[]) {
   c.save()
   c.globalAlpha*=opacity
   for(let j=0;j<4;j++){
-    const along=j*9-12, side=j%2?3:-3
+    const along=j*11-16, side=j%2?4:-4
     const x=u+ca*along-sa*side, y=v+sa*along+ca*side
     if(actors.some(([a,b])=>Math.abs(x-a)<12 && y>b-30 && y<b+3))continue
-    if(tracked)art.oval(x,y,3.6,4,'#fff1b4')
-    art.oval(x,y,2.4,3,tracked?'#533720':'#654e35')
-    art.oval(x+ca*3,y+sa*3,1.2,1.2,tracked?'#fff1b4':'#654e35')
+    // A paw: the pad and four toes in front of it.
+    const paw=(grow,color)=>{
+      art.oval(x,y,3+grow,2.6+grow,color)
+      for(const a of [-.95,-.32,.32,.95]){const b=angle+a;art.oval(x+Math.cos(b)*5,y+Math.sin(b)*5,1.25+grow,1.25+grow,color)}
+    }
+    if(tracked)paw(1.1,'#fff1b4')
+    paw(0,tracked?'#533720':'#5b422b')
   }
   c.restore()
 }
@@ -337,6 +360,10 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players,front) {
       if(k.startsWith('fog_print')){pawPrints(art,u,v,s.angle);if(s.call&&!art.talking)onTop(c,()=>callMark(art,u,v-26,t));return}
       // Granny Qi, the Hazefox, Weezing and its young (fog_art.js).
       if((k.startsWith('fog_')||k==='hall_keeper')&&fogLandmark(art,c,s,u,v,me,t,ids))return
+      if(k==='tide_cook'){ // he looks after his fire until somebody comes close
+        art.hero(art.dressed(s.trainer,s.outfit),u,v,d<40?face(u,v):6,null,.95)
+        return folkAct(art,c,'fan',u,v,t)
+      }
       if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);return}
       if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);return}
       if(k==='old_photo'){
@@ -373,13 +400,15 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players,front) {
           return
         }
         const boss=s.kind==='boss'||s.kind==='legend'
-        const scale=placeScale(k,s.kind,art.imgs[ids[s.form]+'Idle']?.bounds)
+        const scale=placeScale(k,s.kind,(art.imgs[ids[s.form]+'Idle']||k==='lamplight'&&art.imgs.lampIdle)?.bounds)
         const slide=s.kind==='elite'?Math.sin(t*1.5)*7:0
         if(boss)glow(u,v-12,32+3*bob,s.kind==='legend'?'#eebdff77':'#ffb05755')
         const px=u+slide, py=v+bob*2
         const greeting=k==='lamplight'&&drawDragon(art,c,s.act,px,py,t,face(px,py),scale,s.photo)
-        if(!greeting)sprite(ids[s.form],px,py,s.kind==='gym'||k==='lamplight'&&(s.fed||s.photo)?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
-        if(k==='lamplight' && s.fed && !greeting && d<105)drawEmote(c,EMOTES.heart,px,py,t,56)
+        // Until somebody comes close it looks at the sea (tide.js).
+        const waits=!greeting&&k==='lamplight'&&drawAmpharos(art,c,u,v,t,scale,(s.fed||s.photo)&&d<100?face(u,v):null)
+        if(!greeting&&!waits)sprite(ids[s.form],px,py,s.kind==='gym'||k==='lamplight'&&(s.fed||s.photo)?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
+        if(k==='lamplight' && s.fed && !greeting && !waits && d<105)drawEmote(c,EMOTES.heart,px,py,t,56)
         for(const [i,look] of (s.trainers||[]).entries()){
           const x=u+29+i*29,y=v-6
           art.hero(look,x,y,face(x,y),null,.95)
@@ -393,6 +422,12 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players,front) {
         rect(u-12,v-6,25,6,'#916440');rect(u-10,v-6,21,2,'#eec988')
       }else if(k==='spring'||k==='ford'){
         oval(u,v-3,15,8,'#5d5557');oval(u,v-4,12,6,s.lakeSpring==='dark'?'#30384c':'#82cbd7')
+      }else if(k==='reed'){
+        // A small parcel in brown paper, tied with blue string.
+        oval(u,v+1,14,4,'#00000030');rect(u-11,v-13,22,14,'#3a2734');rect(u-10,v-12,20,12,'#b9793f');rect(u-10,v-12,20,4,'#e0ab68')
+        rect(u-1,v-12,3,12,'#3f7fc4');rect(u-10,v-7,20,2,'#3f7fc4')
+        for(const x of [-4,4]){oval(u+x+.5,v-15,4,3,'#3a2734');oval(u+x+.5,v-15,3,2,'#8cc8ff')}
+        rect(u+5,v-11,4,3,'#fff6dc')
       }else{
         rect(u-6,v-8,12,9,'#80503a');rect(u-5,v-9,10,6,'#f5dca1')
       }

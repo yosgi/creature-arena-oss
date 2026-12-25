@@ -64,6 +64,14 @@ function* parts(kind, v = 0) {
   if (FRONT[kind]) yield [FRONT[kind][0], 0]
 }
 const standing = (look, buildings) => [...buildings.filter(b => HOUSES[b[2]]).map(([i, j, kind]) => [kind, i, j, 0]), ...look.things || []]
+// The look of a region with what its map file moves about itself (its part `moving`), for the painting ahead.
+const whole = new WeakMap()
+export function lookOf(id, look) {
+  const more = MAPS[id]?.moving
+  if (!more) return look
+  if (!whole.has(look)) whole.set(look, { ...look, things: [...look.things || [], ...more] })
+  return whole.get(look)
+}
 // On entering a region, queue all its sprites, those nearest to `at` (pixels) first, so that they
 // are ready when you get there.
 export function prepare(look, worker, buildings = [], at = null) {
@@ -75,6 +83,11 @@ export function prepare(look, worker, buildings = [], at = null) {
 }
 // Whether the picture of a building of a map module is painted; true for all others.
 export const painted = kind => !HOUSES[kind] || !known.has(kind) || pics.has(kind + ':0') || failed.has(kind + ':0')
+// Where the houses stand in the picture: [x0, y0, x1, y1].
+export const houseBoxes = buildings => buildings.map(([i, j, kind]) => {
+  const [wide, high] = HOUSES[kind] && heightOf(kind) || [kind === 'light' ? 18 : 48, kind === 'light' ? 150 : 90]
+  return [U(i) - wide, V(j) - high * .85, U(i) + wide, V(j)] // only the point of the roof is higher
+})
 // Whether everything around `at` is painted; what is missing there is asked for, before
 // everything else when `first`.
 export function paintedAround(look, buildings, [x, y], w = 360, h = 230, first = true) {
@@ -148,9 +161,10 @@ const OVER_ROAD = new Set(['planks', 'rails', ...Object.values(MAPS).flatMap(m =
 // Added on top of a baked terrain chunk, called once per tile.
 export function ground(art, look, rows, i, j, x, y, noise) {
   const kind = rows[j][i]
-  if (!look.decals || !'.,=#'.includes(kind)) return   // # is a tile with an object on it; the ground below is still ground
+  const land = '.,=#'.includes(kind)
+  if (!look.decals) return   // # is a tile with an object on it; the ground below is still ground
   for (const [name, x0, y0, x1, y1, v] of look.decals) {
-    if (i < x0 || i > x1 || j < y0 || j > y1 || kind === '=' && !OVER_ROAD.has(name)) continue
+    if (i < x0 || i > x1 || j < y0 || j > y1 || kind === '=' && !OVER_ROAD.has(name) || !land) continue
     // k thins the pattern towards the edges so no rectangle shows.
     const k = 1 - clamp(Math.hypot((i - (x0 + x1) / 2) / Math.max(1, (x1 - x0 + 1) / 2), (j - (y0 + y1) / 2) / Math.max(1, (y1 - y0 + 1) / 2)) - .35, 0, .9)
     GROUND[name]?.(art.rect, x, y, { x: i, y: j, x0, y0, x1, y1, v, k, rows, n: n => noise(n * 7 + 301 + name.length * 13) })
@@ -178,6 +192,8 @@ export function thingAt(look, x, y) {
   }
   return best
 }
+// The same for one thing to do: a map draws some of them itself (its part `spots`).
+export const usedThing = (map, play, look, x, y) => MAPS[map]?.spots?.[play] || thingAt(look, x, y)
 export function drawHouse(E, kind, u, v) {
   put(E.c, pic(kind), u, v)
   const l = HOUSES[kind].lamps && lampsOf(kind, u, v)[0]
@@ -256,6 +272,7 @@ const FLAT = new Set(['picnic', 'pavilion', ...Object.values(MAPS).flatMap(m => 
 
 export function things(E) {
   const { look, view, t, art, c, objects, region } = E
+  E.sprite = (kind, v, a, b) => { const p = pic(kind, v); put(c, p, a, b); return !!p }   // for what a map file moves about itself
   if (stamp !== t) { stamp = t; spent = 0; bits = bits.filter(b => t - b.t < b.life) }
   const { x, y, w, h } = view, people = E.people
   ;(look.things || []).forEach(([kind, i, j, k = 0], n) => {
@@ -439,13 +456,13 @@ const crab = (x, y, form = 'krabby') => ({ forms: [form], draw(E) {
 } })
 // Stays in place. when: only during day or night; bob: floating in water; act: extra motion to
 // draw.
-const still = (form, x, y, { face = 0, scale = .72, when, bob = 0, nap = true, emote, act, dy = 0 } = {}) => ({ forms: [form], draw(E) {
+const still = (form, x, y, { face = 0, scale = .72, when, bob = 0, nap = true, emote, act, dy = 0, turns = true } = {}) => ({ forms: [form], draw(E) {
   const { t, dark, objects, people, c } = E, u = U(x) + (bob ? Math.sin(t * .5 + x) * bob * 3 : 0), v = V(y) - 4 + dy + Math.sin(t * 1.6 + y) * bob, night = dark > .5
   if (when && (when === 'night') !== night || !inView(E, u, v)) return
   const sleep = night && nap && when !== 'night', d = near(people, u, v)
   objects.push([V(y) - 4, () => {
     if (bob) E.art.oval(u, v + 2, 13 * scale / .72, 4, '#e8fbff66')
-    E.wild(form, u, v, sleep ? face : d < 60 ? FACE(people[0][0] - u, people[0][1] - v) : face, sleep ? 'Sleep' : 'Idle', scale, t + x)
+    E.wild(form, u, v, sleep || !turns ? face : d < 60 ? FACE(people[0][0] - u, people[0][1] - v) : face, sleep ? 'Sleep' : 'Idle', scale, t + x)
     if (sleep && d < 130) drawEmote(c, EMOTES.sleep, u, v, t, 24)
     else if (!sleep && d < 46) drawEmote(c, emote || EMOTES.heart, u, v, t, 30)
     act?.(E, u, v, sleep)
@@ -499,11 +516,12 @@ const perch = (form, x, y, dx, dy, scale) => ({ forms: [form], draw(E) {
   const { t, dark, objects, c } = E, u = U(x) + dx, v = V(y) + dy, ago = E.row('orch_crow')?.ago ?? 99, hop = ago < .9 ? Math.abs(Math.sin(ago * 7)) * 10 : 0
   if (inView(E, u, v)) objects.push([V(y) + .5, () => { E.wild(form, u, v - hop, 7, dark > .5 ? 'Sleep' : 'Idle', scale, t); if (ago < 2.5) drawEmote(c, dark > .5 ? EMOTES.sleep : EMOTES.note, u, v, t, 24) }])
 } })
-// Slowpoke fishing with its tail, which dips now and then.
-const tailFisher = (x, y) => still('slowpoke', x, y, { face: 4, scale: .8, emote: EMOTES.question, act({ art, t, c }, u, v, sleep) {
+// Slowpoke fishing with its tail, which dips now and then: it sits at the very edge (dy) with its back
+// to the water, whoever comes.
+// The tail belongs to its own picture; only the rings around the tip and the bite are added.
+const tailFisher = (x, y, dy = 0) => still('slowpoke', x, y, { face: 4, turns: false, dy, scale: .8, emote: EMOTES.question, act({ art, t, c }, u, v, sleep) {
   const k = t % 13, tug = !sleep && k > 11
-  art.line(u + 2, v + 1, u + 6, v + 20 + (tug ? 4 : 0), '#e58aa0', 4); art.rect(u + 4, v + 17 + (tug ? 4 : 0), 5, 4, '#f7ead0')
-  for (let i = 0; i < 2; i++) { const r = ((t * .6 + i / 2) % 1); art.oval(u + 6, v + 24, 4 + r * 9, 1.5 + r * 3, `rgba(235,252,255,${.45 * (1 - r)})`) }
+  for (let i = 0; i < 2; i++) { const r = ((t * (tug ? 1.6 : .6) + i / 2) % 1); art.oval(u + 1, v + 6, 4 + r * 9, 1.5 + r * 3, `rgba(235,252,255,${.45 * (1 - r)})`) }
   if (tug && k < 12.4) drawEmote(c, EMOTES.alert, u, v, t, 32)
 } })
 // Staryu blinking on the shore at night.
@@ -585,24 +603,45 @@ export function gaze(play, me, cx, cy, t, shared) {
   return k ? [cx + (g.eye[0] - cx) * k, cy + (g.eye[1] - cy) * k, k > .5] : [cx, cy]
 }
 export function sit(rest, n, a, b, t) {
-  const r = rest?.[n], o = eased.get(n) || { k: 0, t }
-  o.k = clamp(o.k + (r ? 1 : -1) * clamp(t - o.t, 0, .1) * 6, 0, 1); o.t = t
+  const r = rest?.[n], o = eased.get(n) || { k: 0, t }, far = o.r?.[2] === 'work' ? Math.max(1, Math.hypot(o.r[0] - a, o.r[1] - b) / 20) : 1
+  o.k = clamp(o.k + (r ? 1 : -1) * clamp(t - o.t, 0, .1) * 6 / far, 0, 1); o.t = t
   if (r) o.r = r
   eased.set(n, o)
   if (!o.r || !o.k) return null
   const e = o.k * o.k * (3 - 2 * o.k), [x, y, pose, face, sort] = o.r
   if (Math.hypot(x - a, y - b) > 170) return null
-  return { x: a + (x - a) * e, y: b + (y + (pose === 'recline' || pose === 'stomp' ? 0 : 9) - b) * e - Math.sin(e * Math.PI) * 9, pose: o.k > .8 ? pose : 'jump', face, sort: o.k > .5 ? sort : b, n, id: o.r[5] }
+  // Standing at work: she walks there, and the map file puts the tool in the hands.
+  if (pose === 'work') {
+    if (!r) o.at = 0; else o.at ||= t
+    const walk = o.k < 1 && Math.hypot(x - a, y - b) > 9, s = r ? 1 : -1, v = b + (y - b) * o.k
+    return { x: a + (x - a) * o.k, y: v, pose, id: o.r[5], age: o.at ? t - o.at : 9, walk, face: walk ? FACE((x - a) * s, (y - b) * s) : face, sort: v, n }
+  }
+  return { x: a + (x - a) * e, y: b + (y + (pose === 'recline' || pose === 'stomp' ? 0 : 9) - b) * e - Math.sin(e * Math.PI) * 9, pose: o.k > .8 ? pose : 'jump', rest, face, sort: o.k > .5 ? sort : b, n, id: o.r[5] }
 }
+// Some maps draw the boat of their landing stage themselves.
+export const ownFerry = id => !!MAPS[id]?.ferry
+// Poses of one map: (person, t) => how far they are moved now.
+const POSES = all('poses'), TOOLS = all('tools')
+// The partner of this seat stands on a thing of the map and does not follow meanwhile.
+export const borrowed = (scene, seat) => !!scene.play?.some(p => p.on?.[0] === seat)
 // What somebody on a seat has in the hands: (person, t) => hands as in gestures.js.
 const HELD = all('held')
 export function seated(art, c, p, who, t, pants = '#3f4a66') {
   const { x, y, pose, face } = p, legs = seat => { for (const s of [-4, 1]) { art.rect(x + s - 1, seat, 5, 8, '#2a2338'); art.rect(x + s, seat, 3, 5, pants); art.rect(x + s, seat + 5, 3, 2, '#5b3b35') } }
   if (pose === 'jump' || pose === 'recline') return who(x, y, 0)
+  if (pose === 'work') {
+    if (p.walk) return who(x, y, face, t * 9)
+    // { hands, low, lift, under, over }: hands in the world, what is drawn before and after her.
+    const own = TOOLS[p.id]?.(art, c, p, t) || {}, v = y - (own.lift || 0)
+    own.under?.()
+    who(x, v, face, null, own.hands?.map(h => h && [h[0] - x, h[1] - v]), own.low)
+    return own.over?.()
+  }
   if (pose === 'stomp') return who(x, y - Math.abs(Math.sin(t * 5 + p.n * 1.6)) * 6, 0)
   if (pose === 'lie') { c.save(); c.translate(x + 14, y - 5 + Math.sin(t * 1.4) * 1.2); c.rotate(-Math.PI / 2); who(0, 0, 0); return c.restore() }
   let u = x, v = y - 9
   if (pose === 'swing') { const a = swingAngle(t, true, x > 530 ? 1 : 0); u += Math.sin(a) * 46; v -= (1 - Math.cos(a)) * 46 }
+  if (POSES[pose]) { const [du, dv] = POSES[pose](p, t); u += du; v += dv }
   c.save()
   // Seated: the body down to the belt (row 27 of 32), with the lower legs drawn separately below
   // the seat.

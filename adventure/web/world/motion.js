@@ -133,7 +133,8 @@ export function ground(R,scene) {
   const walkable=(a,b)=>{
     const u=Math.floor(a/tile), v=Math.floor(b/tile)
     return '.,=+'.includes(map.rows[v]?.[u] || '#') && !shut(u,v) && !closed.has(u+','+v) && !north.shut(scene.trip,u,v) &&
-      !(scene.obstacles||[]).some(o=>!o.open && o.x===u && o.y===v) && !valley.blocked(map,scene.trip,u,v)
+      !(scene.obstacles||[]).some(o=>!o.open && o.x===u && o.y===v) &&
+      !(scene.play||[]).some(q=>q.walls?.some(w=>w[0]===u && w[1]===v)) && !valley.blocked(map,scene.trip,u,v)
   }
   return {shut,walkable}
 }

@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import translations
+from creatures.roster import TRAINER_NAMES
 from i18n import po
 from i18n.catalog import (CJK, LONGEST, SOURCE, Catalog, battle_names, languages, pick, read, recall,
                           translate)
@@ -85,6 +86,26 @@ class Files(unittest.TestCase):
         self.assertTrue(found('{n}个', '{n} {n|ball'))
         self.assertFalse(found('{n}个', '{n} {n|ball|balls}'))
         self.assertFalse(found('{who}来了', ''))
+
+    def test_people_keep_their_one_name(self):
+        def found(text, translation):
+            return list(translations.name_mistakes('en', {'x.po': [po.Entry(text, translation)]}))
+        self.assertTrue(found('老汀路过，点了点头。', 'Laoting walks past and nods.'))
+        self.assertTrue(found('弥生说，笑大一点。', 'Yayoi says, bigger smile.'))
+        self.assertFalse(found('老汀路过，点了点头。', 'Old Barney walks past and nods.'))
+        self.assertFalse(found('红的是草莓，绿的是薄荷。', 'Red is strawberry, green is mint.'))
+
+    def test_nobody_shares_a_name_with_somebody_or_with_a_trainer(self):
+        files = translations.read('en')
+        self.assertEqual([], list(translations.name_twins('en', files)))
+        found = list(translations.name_twins('en', files, [('禾伯', 'Grandpa Reed'), ('石伯', 'Old Joe'),
+                                                          ('乔叔', 'Uncle Joe'), ('绯姨', 'Auntie Fei')]))
+        self.assertEqual(2, len(found))
+        self.assertIn('阿澈', found[1]+found[0])
+        for pool in TRAINER_NAMES:  # each of them, for both trainers
+            for hero in pool:
+                name = next(e.translation for rows in files.values() for e in rows if e.text == hero)
+                self.assertTrue(list(translations.name_twins('en', files, [('某人', 'Old '+name)])), hero)
 
     def test_a_changed_text_keeps_its_translation_for_the_translator_only(self):
         old = [po.Entry('灯塔的灯亮了。', 'The lighthouse is lit.')]

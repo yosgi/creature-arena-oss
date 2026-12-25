@@ -100,6 +100,8 @@ class GearEffects(unittest.TestCase):
         self.assertEqual(obstacle['z'],f.players[0]['region'])
         self.equip(f,'back','angel_wings')
         self.assertTrue(f.view(0)['canFly'])
+        # A friend further off on the same map is called first (together.leaving); this one is away.
+        f.offline[1]=True
         f.act(0,'fly',Z('ranch'))
         f.act(1,'along',[f.departing_view(1)['ticket'],True])  # the friend is asked first
         self.assertEqual([Z('ranch')]*2,[p['region'] for p in f.players])
@@ -142,13 +144,13 @@ class Catalogue(unittest.TestCase):
         sold = {row[0] for rows in shop.EXTRA.values() for row in rows}
         sold |= {row[0] for rows in shop.SPECIALS.values() for row in rows}
         # Only given, never sold: the potions of the Sprout Biotech check-up and the headwear of
-        # the stamp card.
-        self.assertFalse({'salve', 'maple_crown'} & sold)
-        sold |= {'salve', 'maple_crown'}
+        # the stamp card. The skewer comes from the stall of Tide Town.
+        self.assertFalse({'salve', 'maple_crown', 'skewer'} & sold)
+        sold |= {'salve', 'maple_crown', 'skewer'}
         for key in shop.SHOP_ITEMS:
             self.assertIn(key, ITEMS)
             self.assertIn(key, sold)
-            self.assertIn(key, set(shop.BALL_KINDS) | set(shop.DURATION) | {'snack'})
+            self.assertIn(key, set(shop.BALL_KINDS) | set(shop.DURATION) | {'snack', 'skewer'})
         for key in shop.OUTFITS:
             self.assertIn(key, sold)
         self.assertEqual(shop.OUTFITS, WORLD['outfits'])
@@ -179,6 +181,21 @@ class Catalogue(unittest.TestCase):
             self.assertEqual([list(r)+['', 0] for r in rows], offers[:len(rows)])
             self.assertEqual('special', offers[-1][3])
 
+    def test_nothing_is_listed_at_two_prices(self):
+        f = field()
+        for n, rows in GOODS.items():
+            for day in range(12):
+                f.now = day*24*HOUR  # the shops count from here
+                shelf = [tuple(r[:2]) for r in shop.offers(f.life, f, 0, n, rows)]
+                extra = {row[:2] for row in shop.EXTRA.get(shop.REGION_IDS[shop.OUTDOORS+n], ())}
+                self.assertFalse([one for one in extra if shelf.count(one) > 1])
+        # Once the cheap one is sold, it is there at the usual price.
+        n = ROOM_POS['room.tackle_shop']
+        while shop.offers(f.life, f, 0, n, GOODS[n])[-1][0] != 'compass':
+            f.now += 24*HOUR
+        f.life.deals[0]['room.tackle_shop'] = shop.day(f.life, f.now)
+        self.assertEqual(['', 'special'], [r[3] for r in shop.offers(f.life, f, 0, n, GOODS[n]) if r[0] == 'compass'])
+
     def test_new_counters_are_in_rooms_without_residents(self):
         for room in shop.COUNTERS:
             self.assertIn(ROOM_POS[room], GOODS)
@@ -208,12 +225,11 @@ class Keepers(unittest.TestCase):
         self.assertTrue(panel['counter'] and panel['offers'])
 
     def test_the_helper_goes_home_when_the_owner_is_back(self):
-        from activities.life import Resident
         f = field()
         n = ROOM_POS['room.lab']
         f.players[0].update(region=n+OUTDOORS, pos=center(5, 7))
         self.assertEqual('豆丁', f.life.view(f, 0)['keeper'][0])
-        f.life.residents = [Resident(k, f.now, True) for k in range(len(f.life.residents))]
+        f.life.gather(f.now, True)
         self.assertIsNone(f.life.view(f, 0)['keeper'])
         self.assertEqual('枫婆婆', f.life.keeper(ROOM_POS['room.maple_bakery'])[0])
 
@@ -487,6 +503,17 @@ class Effects(unittest.TestCase):
         m = target(f)
         f.start(0, m)
         self.assertFalse(getattr(f.fights[0], 'tonic', False))
+
+    def test_a_skewer_is_shared_and_makes_quick(self):
+        f = field()
+        self.assertNotIn('skewer', f.life.bags[0])  # an older save has none
+        f.act(0, 'use', ['use', 'skewer'])
+        self.assertEqual([0, 0], f.life.sprint)
+        f.life.bags[0]['skewer'] = 2
+        f.act(0, 'use', ['use', 'skewer'])
+        self.assertEqual([shop.SKEWER+f.now]*2, f.life.sprint)
+        f.act(0, 'use', ['use', 'skewer'])  # not while it still works
+        self.assertEqual(1, f.life.bags[0]['skewer'])
 
     def test_snack_gives_xp_up_to_one_level_and_respects_the_cap(self):
         f = field()

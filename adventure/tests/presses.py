@@ -16,7 +16,7 @@ from collections import Counter
 from math import dist
 
 from activities.map_play import HERE
-from activities.life import GOODS, PASSAGES, PIERS
+from activities.life import HOUR, GOODS, PASSAGES, PIERS
 from activities.mount_rules import NEED
 from activities.skills import BY_ZONE
 from battle.encounter import member
@@ -53,7 +53,7 @@ class Log(logging.Handler):
 
 
 def set_hour(f, hour):
-    f.life.offset += (hour-f.life.hour(f.now)) % 24*20
+    f.life.offset += (hour-f.life.hour(f.now)) % 24*HOUR
 
 
 def standing(f, i, z, x, y):

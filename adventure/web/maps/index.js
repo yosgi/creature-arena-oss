@@ -20,19 +20,26 @@
 //               lit at its own minute of the evening; `dark` in live follows the first of them
 //   ground    { name: (rect, x, y, cell) => draw }: decals, see GROUND in map_detail.js
 //   overRoad  [names]: decals that also cover roads
+//   pixels    { name: ({ data, w, h }, first cell x, y, drawing, model) => paint }: decals painted straight into the
+//             baked terrain, water included, in the worker; for a map that paints its whole ground
+//   spots     { 'play id': { x, y, half, free } }: a thing to do that `scene` draws, in map pixels, as
+//             thingAt in map_detail.js returns it; without x the ring lies round the feet
+//   poses     { pose: (person, t) => [dx, dy] }: moves someone sitting in a pose of this map
+//   tools     { 'play id': (art, c, person, t) => draw what they hold while they work at it }
 //   critters  makers => [creatures that live here], see the makers in map_detail.js
 //   eggs      { 'egg.prop': ({ art, c, t }, x, ground y, state) => draw a thing of an easter egg }
 //   eggPictures { 'egg.take': ({ art, c, t }, w, h) => draw the background of its journal picture }
 //   hands     { id in PLAY: ({ art, c, t }, x, y, seconds, side, row) => { lean: [dx, dy], hands:
 //               [[x, y], ...], over() } }: arms of somebody at work there, see `work` in PLAY
+//   held      { id in PLAY: (person, seconds) => hands as in gestures.js }: what somebody on a seat holds
 //   places    { id in PLAY: (side, row) => x of the feet }: where one stands beside a thing that
 //               grows, instead of the place in `work`
 //   gust      (x, y, seconds) => 0-1: how hard it blows there, where the look has wind (wind.js)
 //   stone     (art, c, x, ground y, ink, open, seconds) => draw the stone for fast travel, whose
 //               engraving has the colour `ink`; its light and question mark are common to all
-//   hands     { id in PLAY: ({ art, c, t }, x, y, seconds, side, row) => { lean: [dx, dy], hands:
-//               [[x, y], ...], over() } }: arms of somebody at work there, see `work` in PLAY
-//   held      { id in PLAY: (person, seconds) => hands as in gestures.js }: what somebody on a seat holds
+//   ferry     true: `scene` draws the boat at the landing stage, places.js does not
+//   moving    [[prop, cell x, cell y, variant]]: pictures that `scene` and `live` draw with E.sprite, so that
+//             they are painted before somebody arrives, like the things of the map
 //   scene     (environment) => draw anything else, every frame
 import evergreenWood from './evergreen_wood.js'
 import fogWoods from './fog_woods.js'

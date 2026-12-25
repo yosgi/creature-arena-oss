@@ -4,6 +4,7 @@ level 10, tiers of legends, and display names.
 import unittest
 from unittest.mock import patch
 
+from activities.life import HOUR
 from battle.encounter import capped, curve, member, reward
 from creatures import display_names, field_data, growth
 from creatures.field_data import FORMS, LINES, unit
@@ -195,7 +196,7 @@ class Legends(unittest.TestCase):
         win_badges(f, 0, 'tide', 'wind')
         f.flags['school'] = 'x'
         f.now = 0
-        f.life.offset = 22*20  # Mew only appears at night
+        f.life.offset = 22*HOUR  # Mew only appears at night
         f.players[0].update(region=SPOTS['mew']['z'])
         spots = {s['id']: s for s in f.spots_for(0, SPOTS['mew']['z'])}
         self.assertEqual(14, spots['mew']['level'])

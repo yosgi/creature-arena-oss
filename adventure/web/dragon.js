@@ -2,23 +2,50 @@
 // start (dragon_photo.py) so both players see the same one; progress runs on the local clock, not
 // per snapshot.
 import {drawEmote, EMOTES} from './emotes.js'
-const LONG={greet:1.8,welcome:2.8,pet:2.8}
+import {OPEN, SHUT, UPRIGHT, petSheet} from './dragon_head.js'
+const LONG={greet:1.8,welcome:2.8,pet:3.9}
 const NEED={greet:'Shoot',welcome:'Shoot',pet:'Sleep'}
 let started=null
 export function dragonMoment(act,t) {
   if(!act)return null
   if(started?.at!==act.at||started.kind!==act.kind||t<started.t)started={at:act.at,kind:act.kind,t:t-act.age}
   const p=t-started.t
-  return p>=0&&p<LONG[act.kind]?{kind:act.kind,p}:null
+  // Petting goes on as long as the server says: the friend may still be walking up.
+  return p>=0&&(p<LONG[act.kind]||act.pats?.length)?{kind:act.kind,p}:null
+}
+// ---- Petting ----
+// Whoever comes close only stands there. It lowers its head to them and nuzzles with its eyes shut, opens
+// them for a look, and then the head comes up again. Seconds; LEAVE and RISE count back from the end.
+const UP=.35, MEET=.6, STROKE=.95, LEAVE=1.2, RISE=.3
+const petEnd=act=>act.end??Infinity
+const strokes=p=>Math.sin(Math.max(0,p-MEET)*Math.PI*2/STROKE)
+// The side on which this trainer stands with it (-1 left, 1 right), or null.
+export function petSide(act,seat,t) {
+  const now=dragonMoment(act,t), row=now?.kind==='pet'&&act.pats?.find(q=>q[0]===seat)
+  return row?row[2]:null
 }
 // Returns true if drawn; false without an action or a loaded sheet, and the caller draws it as
 // usual. face points to the player, warm means the photo has been taken.
 export function drawDragon(art,c,act,x,y,t,face,scale,warm) {
   const now=dragonMoment(act,t)
-  if(!now||!art.imgs['lamp'+NEED[now.kind]])return false
+  if(!now||!art.imgs['lamp'+(now.kind==='pet'&&act.pats?.length?'Idle':NEED[now.kind])])return false
   const {kind,p}=now
+  if(kind==='pet'&&act.pats?.length){
+    // It turns to them and bows, or bows straight ahead to one on each side.
+    const [first,second]=act.pats, face=second?0:first[2]<0?2:6, end=petEnd(act), low=p>=UP&&p<end-RISE, held=p<end-LEAVE+.3
+    const dip=low&&held?1+Math.round(strokes(p)):0
+    const drop=y+(p>MEET?Math.max(0,dip):0)
+    if(petSheet(art))art.sprite('lamp',x,drop,face,'Pet',scale,((!low?UPRIGHT:held?SHUT:OPEN)+.5)/10,false,true)
+    else art.sprite('lamp',x,drop,face,'Idle',scale,(low?.5:1.5)/6,false,true)
+    if(p>MEET)drawEmote(c,EMOTES.heart,x-(second?0:first[2]*16),y,t,60)
+    for(let n=0;n<3;n++){
+      const q=(p-.8-n*.7)
+      if(q>0&&q<1.1)heart(art.rect,x+[-17,16,-10][n]+Math.sin(q*5+n)*2,y-30-q*20,q>.8)
+    }
+    return true
+  }
   if(kind==='pet'){
-    // Sits with eyes closed, swaying with the hand, hearts above.
+    // Sits with eyes closed, swaying, hearts above.
     art.sprite('lamp',x+Math.round(Math.sin(p*4.5)*1.4),y,0,'Sleep',scale,p,false,true)
     if(p>.3)drawEmote(c,EMOTES.heart,x,y,t,52)
     for(let n=0;n<3;n++){

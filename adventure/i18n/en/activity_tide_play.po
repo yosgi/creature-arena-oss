@@ -1,0 +1,245 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/activities/tide_play.py
+msgid "第一块板子。刷子一抹，木头就醒了。"
+msgstr "First board. One stroke and the wood wakes up."
+
+#: server/activities/tide_play.py
+msgid "第二块。颜料滴到鞋上了，没关系。"
+msgstr "Second. Some paint on your shoe. Never mind."
+
+#: server/activities/tide_play.py
+msgid "第三块，越刷越直。"
+msgstr "Third. Your lines are getting straighter."
+
+#: server/activities/tide_play.py
+msgid "刷了一半了！"
+msgstr "Halfway there!"
+
+#: server/activities/tide_play.py
+msgid "第五块。颜色越拼越热闹了。"
+msgstr "Fifth plank. It’s getting more colourful all the time."
+
+#: server/activities/tide_play.py
+msgid "第六块。有点像一条真的船了。"
+msgstr "Sixth. It starts to look like a real boat."
+
+#: server/activities/tide_play.py
+msgid "还差最后一块！"
+msgstr "Just one more!"
+
+#: server/activities/tide_play.py
+msgid "刷完啦！等漆干透，明天就下水。"
+msgstr "All done! Once the paint is dry, she goes in the water tomorrow."
+
+#: server/activities/tide_play.py
+msgid "三只大钳蟹，还有一只在跟你招手。"
+msgstr "Three Krabby, and one of them is waving at you."
+
+#: server/activities/tide_play.py
+msgid "一只旧靴子，里面住着一只小螃蟹。它不肯搬家。"
+msgstr "An old boot with a little crab living in it. It refuses to move out."
+
+#: server/activities/tide_play.py
+msgid "一颗海星，粘在笼子上当装饰。"
+msgstr "A Staryu, stuck to the pot as decoration."
+
+#: server/activities/tide_play.py
+msgid "满满一笼海带。大钳蟹藏在最底下，以为你看不见。"
+msgstr "A pot full of kelp. A Krabby hides at the bottom and thinks you can’t see it."
+
+#: server/activities/tide_play.py
+msgid "一只玻璃瓶，里面装着半瓶海。"
+msgstr "A glass bottle, half full of sea."
+
+#: server/activities/tide_play.py
+msgid "来啦来啦——哎，锅要糊了，你等等！"
+msgstr "Coming, coming— oh, the pot’s burning! Hang on!"
+
+#: server/activities/tide_play.py
+msgid "苹果还没熟透呢，过两天再来。"
+msgstr "The apples aren’t quite ripe yet. Come back in a day or two."
+
+#: server/activities/tide_play.py
+msgid "门后面一阵小跑。有人小声说"
+msgstr "Little running steps behind the door. Someone whispers"
+
+#. said by 门后面一阵小跑。有人小声说
+#: server/activities/tide_play.py
+msgid "是客人，快藏好！"
+msgstr "It’s a visitor! Quick, hide!"
+
+#: server/activities/tide_play.py
+msgid "睡啦。明早鸡一叫就开门。"
+msgstr "We’re asleep. We open at first light."
+
+#: server/activities/tide_play.py
+msgid "楼上有人喊：「谁呀——」等走到楼下，已经忘了要干什么。"
+msgstr "Someone calls from upstairs, “Who is it?” By the bottom step, they’ve forgotten why they came down."
+
+#: server/activities/tide_play.py
+msgid "楼梯刚拖过，别进来，滑！"
+msgstr "I’ve just mopped the stairs. Stay out, it’s slippery!"
+
+#: server/activities/tide_play.py
+msgid "窗户开了一条缝，飘出来一段走调的歌。"
+msgstr "The window opens a crack, and a song drifts out, a little off key."
+
+#: server/activities/tide_play.py
+msgid "嘘。小的刚睡着。"
+msgstr "Shh. The little one has only just dropped off."
+
+#: server/activities/tide_play.py
+msgid "衣服晾在阳台上，要是掉你头上了，帮我扔回来！"
+msgstr "The washing’s on the balcony. If any lands on your head, throw it back up!"
+
+#: server/activities/tide_play.py
+msgid "门没锁，门卡住了。往外拉，不对，往里……算了。"
+msgstr "It’s not locked, it’s stuck. Pull. No, push… Never mind."
+
+#: server/activities/tide_play.py
+msgid "里面咚的一声，又一声。「没事！在挪柜子！」"
+msgstr "A thump inside, then another. “It’s fine! Just moving a cupboard!”"
+
+#: server/activities/tide_play.py
+msgid "灯晃了一下。「风真大。……原来是敲门啊。」"
+msgstr "The lamp sways. “What a wind… Oh. It was a knock.”"
+
+#: server/activities/tide_play.py
+msgid "别动！我在数船。……你不是船。那你可以动了。"
+msgstr "Don’t move! I’m counting ships. …You’re not a ship. You can move."
+
+#: server/activities/tide_play.py
+msgid "今天看见三条船！你是第四个。"
+msgstr "Three ships today! You make four."
+
+#: server/activities/tide_play.py
+msgid "等我数完这一片海鸥，十一，十二……哎呀，又飞了。"
+msgstr "Let me finish counting these gulls. Eleven, twelve… oh, there they go again."
+
+#: server/activities/tide_play.py
+msgid "阁楼上还亮着。「有一颗星星动了。……哦，是渔船。」"
+msgstr "There’s still light in the attic. “One of the stars moved! …Oh. A fishing boat.”"
+
+#: server/activities/tide_play.py
+msgid "门口的花随便闻，别摘，它们认得我。"
+msgstr "Smell the flowers all you like, but don’t pick them. They know me."
+
+#: server/activities/tide_play.py
+msgid "「汪！」……「不是狗，是我学的。像不像？」"
+msgstr "“Woof!” … “Not a dog. That was me. Any good?”"
+
+#: server/activities/tide_play.py
+msgid "「正好！汤咸不咸？」……「算了，我自己尝。……咸。」"
+msgstr "“Just in time! Is the soup too salty?” … “Never mind, I’ll taste it. …Salty.”"
+
+#: server/activities/tide_play.py
+msgid "「晚安——」屋里一共有三个声音。"
+msgstr "“Good night!” There are three voices in there."
+
+#: server/activities/tide_play.py
+msgid "{name}站上去，指针动都没动。旁边添上一条小鱼，平了。"
+msgstr "{name} steps on, and the needle doesn’t move at all. Add one small fish, and it’s even."
+
+#: server/activities/tide_play.py
+msgid "{name}加上你，正好等于一筐鱼、半筐虾，再搭一只靴子。"
+msgstr "{name} plus you make exactly one crate of fish, half a crate of shrimp and one boot."
+
+#: server/activities/tide_play.py
+msgid "{name}踩上去，指针转了一整圈，又回到零。秤吱了一声，像在叹气。"
+msgstr "{name} steps on. The needle goes all the way around and back to zero. The scale creaks, as if it were sighing."
+
+#: server/activities/tide_play.py
+msgid "{name}站上去，指针动都没动。石花往旁边添了条小鱼，平了。"
+msgstr "{name} steps on, and the needle doesn’t move at all. Shelly adds one small fish, and it’s even."
+
+#: server/activities/tide_play.py
+msgid "{name}踩上去，指针转了一整圈，又回到零。石花拍拍秤，说它尽力了。"
+msgstr "{name} steps on. The needle goes all the way around and back to zero. Shelly pats the scale and says it did its best."
+
+#: server/activities/tide_play.py
+msgid "你的纸船还在路上呢，跟着它跑！"
+msgstr "Your paper boat is still on its way. Run along with it!"
+
+#: server/activities/tide_play.py
+msgid "两只纸船都下水了。看谁先冲到海里！"
+msgstr "Both paper boats are off. First one to the sea wins!"
+
+#: server/activities/tide_play.py
+msgid "纸船晃了一下，站稳了。跟上它！"
+msgstr "The paper boat wobbles and steadies. Follow it!"
+
+#: server/activities/tide_play.py
+msgid "两只一起冲下去的！谁也没输。"
+msgstr "Both went over together! Nobody lost."
+
+#: server/activities/tide_play.py
+msgid "你的纸船先到海里！"
+msgstr "Your paper boat reached the sea first!"
+
+#: server/activities/tide_play.py
+msgid "你的纸船也到海里了，就慢了一点点。"
+msgstr "Your paper boat made it to the sea too, just a little later."
+
+#: server/activities/tide_play.py
+msgid "纸船冲下水坝，漂进海里了。"
+msgstr "The paper boat shoots over the fall and floats out to sea."
+
+#: server/activities/tide_play.py
+msgid "漆还没干，手别乱摸。明天就下水了。"
+msgstr "Wet paint, hands off. She goes in the water tomorrow."
+
+#: server/activities/tide_play.py
+msgid "第五块。刷子快秃了，还能撑。"
+msgstr "Fifth. The brush is nearly bald, but it’ll do."
+
+#: server/activities/tide_play.py
+msgid "两个人一起，轻多了！"
+msgstr "Much lighter with two!"
+
+#: server/activities/tide_play.py
+msgid "嘿——咻！别停，绳子会滑回去。"
+msgstr "Heave, ho! Don’t stop, or the rope slips back."
+
+#: server/activities/tide_play.py
+msgid "石头还在跳，先数着。"
+msgstr "The stone is still skipping. Keep counting."
+
+#: server/activities/tide_play.py
+msgid "扑通。……这颗太圆了。"
+msgstr "Plop. ...That one was too round."
+
+#: server/activities/tide_play.py
+msgid "跳了{n}下！今天最远的一颗。"
+msgstr "{n} skips! The best one today."
+
+#: server/activities/tide_play.py
+msgid "跳了{n}下。今天最多的是{best}下。"
+msgstr "{n} skips. Today’s best is {best}."
+
+#: server/activities/tide_play.py
+msgid "当——。海上亮起一盏灯，闪了两下。有船听见了。"
+msgstr "Dong. A light comes on out at sea and blinks twice. A ship has heard you."
+
+#: server/activities/tide_play.py
+msgid "当——。码头的船都回了一声：嘟——。"
+msgstr "Dong. Every boat in the harbour answers: toot."
+
+#: server/activities/tide_play.py
+msgid "线收回来了。风筝拍了拍灰，挂回架子上。"
+msgstr "You wind in the line, dust the kite off and hang it back on the rack."
+
+#: server/activities/tide_play.py
+msgid "两只风筝都上去了！跑起来，看谁的高。"
+msgstr "Both kites are up! Run, and see whose goes higher."
+
+#: server/activities/tide_play.py
+msgid "风一托，风筝就上去了。跑起来，它会飞得更高。"
+msgstr "The wind takes it, and up it goes. Run, and it will climb higher."
+
+#: server/activities/tide_play.py
+msgid "风歇了，风筝晃晃悠悠地落下来，自己挂回了架子上。"
+msgstr "The wind drops. The kite comes swaying down and hooks itself back on the rack."

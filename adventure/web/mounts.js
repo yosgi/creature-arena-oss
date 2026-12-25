@@ -311,6 +311,18 @@ export function lift(p,i) {
   const k=r.ph==='ride'?1:r.ph==='on'?Math.max(0,((state[i]?.k||0)-.52)/.48):1-(state[i]?.k||0)
   return (Math.max(0,-h)+(r.seat?12:0))*k
 }
+// Where the feet of rider i would be if it stood: its drawn body in this frame, for what it holds. at: the mount.
+export function riderFeet(p,i,at,t) {
+  const f=state[i]?.feet
+  return p.ride.ph==='ride' && f?.[2]===t ? [f[0],f[1]] : [at[0],at[1]-lift(p,i)+4]
+}
+// On which side the name of a rider goes when two share a mount: that of their seat, -1 left. In line
+// with each other (going up or down) the first one is on the left.
+export function tagSide(players,i,t) {
+  const x=n=>state[n]?.feet?.[2]===t && players[n]?.ride?.ph==='ride' ? state[n].feet[0] : 0
+  const d=x(0) && x(1) ? x(i)-x(1-i) : 0
+  return Math.abs(d)>2 ? Math.sign(d) : i ? 1 : -1
+}
 function seatOffset(form,row,k,n,two) {
   const P=poseFor(form), [x,y]=seatAt(form,row,k,n,two)
   return [(x-P.mid)*SCALE,(y-P.wade)*SCALE+4]
@@ -420,7 +432,8 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
   }else if(r.ph==='off') face=faceOf(r.a)
   // After standing for a while it turns a little and looks back at its riders.
   const idle=t-S.still
-  if(r.ph==='ride' && idle>3.2) {
+  // Not while somebody fishes from its back: the rod points ahead.
+  if(r.ph==='ride' && idle>3.2 && !people.some(q=>s.scene?.lines?.[q.i])) {
     const beat=(idle-3.2)%7
     if(beat<1.7) face=(face+(face===0||face>4?1:7))%8
   }
@@ -442,6 +455,7 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
     const [u,v]=passing(Q,t,two,n=>seatOffset(form,row,k,n,two),q.seat)
     const turn=q.seat && Q.actKind==='wave' && t-Q.actAt<1.7 ? 0 : face
     drawRider(art,c,q.look,turn,poseOf(Q,t),x+u,y+v+Math.min(dip,14)-greeting(Q,t))
+    Q.feet=[x+u,y+v+Math.min(dip,14)+4,t]
   }
   const list=fronts(form,row,k)
   if(list.length) drawBody(art,c,ids,form,r.shiny,face,k,x,y,dip,1,list)

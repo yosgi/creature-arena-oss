@@ -122,7 +122,7 @@ function offerChoices(box,buttons,{joint=null,leave,inSheet=false}) {
 export function choiceCaps() {
   if(!choosing())return
   const {box,rows,way,out,leave}=picks
-  drawChoices(box,rows,slot=>[pad.choiceKey(slot===out?'leave':slot)],holdChoice,way?[way,()=>leaveChoices(),out]:null)
+  drawChoices(box,rows,slot=>[pad.choiceKey(slot===out&&out!=='start'?'leave':slot)],holdChoice,way?[way,()=>leaveChoices(),out]:null)
 }
 export function leaveChoices(from=picks) {
   if(from&&choosing()===from&&!pressedEarly(()=>leaveChoices(from)))from.leave()
@@ -175,7 +175,22 @@ export function updatePledges(next) {
   pledges=next||[null,null]
   pledgesAt=performance.now()
 }
+// Whether the box being read reaches the buttons of the field, which then give way (body.talk-over):
+// nothing there can be pressed during a talk anyway.
+let measuredAt=0
+function giveWay() {
+  const now=performance.now()
+  if(now-measuredAt<90)return
+  measuredAt=now
+  let box=storyActive()&&storyPoint?$('storyDialogue'):sheetTalk?.box.isConnected&&$('fieldSheet')?.open?$('fieldSheet'):null
+  // The host's box for both is on the same screen as this page.
+  if(box&&document.body.dataset.talk==='shared')try{box=parent.document.getElementById('sharedTalk')||box}catch{}
+  const r=box?.getBoundingClientRect()
+  const reaches=id=>{const b=$(id)?.getBoundingClientRect();return !!b?.width&&r.left<b.right+6&&r.top<b.bottom+6}
+  document.body.classList.toggle('talk-over',!!r?.height&&(innerHeight<=500||reaches('fieldNav')||reaches('photoButton')))
+}
 globalThis.requestAnimationFrame?.(function draw(){
+  giveWay()
   if(choosing()){
     if(pointed&&holding)holdRow(holding.at) // a resting finger sends no events of its own
     const {box,buttons}=picks, holds=holdView()
@@ -338,7 +353,7 @@ function talkButtons(root) {
   const buttons=root?[...root.querySelectorAll('button:not(.answers button)')]:[]
   const at=pad.marked(), now=root&&choosing()
   // pad: a controller is in use here; back: index of the button for B; onBack: the cursor is on it.
-  return {picks:now&&{rows:now.rows,joint:now.joint,way:now.way,out:now.out,keys:Object.fromEntries([...SLOTS,'leave'].map(k=>[k,pad.choiceKey(k)]))},choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(at),
+  return {picks:now&&{rows:now.rows,joint:now.joint,way:now.way,out:now.out,keys:Object.fromEntries([...SLOTS,'leave'].map(k=>[k,pad.choiceKey(k==='leave'&&now.out==='start'?'start':k)]))},choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(at),
     pad:document.documentElement.hasAttribute('data-gamepad'),back:buttons.findIndex(b=>b.matches('.talkBack')),onBack:!!at?.matches('.talkBack')}
 }
 // The host says whether the dialogues are merged; while they are, hide this page's box. It
@@ -525,10 +540,11 @@ export function talkNow() {
   return now
 }
 function speakingNow() {
-  let who='', spot='', title='', shown='', act
+  let who='', spot='', title='', shown='', line=0, act
   if(storyActive()&&storyPoint){
     [who,title,shown]=lineSpeaker(storyPoint)
     spot=storyPoint.id
+    line=storyLine
     act=storyPoint.dialogue[storyLine]?.act
   }else{
     const t=sheetTalk
@@ -539,5 +555,6 @@ function speakingNow() {
   // since: when this person started speaking, for the small hop on the map (hop in speakers.js);
   // comparable across pages.
   if(spokenBy.who!==who)spokenBy={who,since:performance.timeOrigin+performance.now()}
-  return {spot,who:now.kind==='person'?who:'',seat:now.seat,color:talking?now.color:'',since:spokenBy.since,...act&&{act}}
+  // line: number of the line on screen, for gestures that belong to it (tide.js).
+  return {spot,line,who:now.kind==='person'?who:'',seat:now.seat,color:talking?now.color:'',since:spokenBy.since,...act&&{act}}
 }

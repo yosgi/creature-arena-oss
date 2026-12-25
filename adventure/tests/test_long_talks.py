@@ -150,7 +150,8 @@ class LostConnections(Talks):
         old = Field.tide_point
 
         def point(f, i, key, ticket):
-            page = old(f, i, key, ticket)
+            with patch.object(Field, 'told_long', lambda *names: False):  # only the words below count here
+                page = old(f, i, key, ticket)
             if key in (KEY, 'tide_quest', ELSEWHERE):
                 name = KEY if key == ELSEWHERE else key
                 page['text'] = '旁白：很长。\n旁白：真的很长。' if f.told_long(i, name, ticket) else '旁白：短。'

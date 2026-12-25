@@ -4,6 +4,7 @@ from math import dist
 from unittest import mock
 from unittest.mock import patch
 
+from activities.life import HOUR
 from field import population, spacing
 from reading import read_all
 from rooms.session import Adventure
@@ -47,7 +48,7 @@ def game(solo=False):
 
 
 def clock(f, hour):
-    f.life.offset += (hour-f.life.hour(f.now)) % 24*20
+    f.life.offset += (hour-f.life.hour(f.now)) % 24*HOUR
 
 
 def run(f, seconds, until=None):
@@ -670,8 +671,8 @@ class FriendFarAway(unittest.TestCase):
                 self.assertEqual(['卡比兽', '卡比兽'], [row[0] for row in stories])  # both at the same time
                 self.assertTrue(f.reads_along(0))
                 payer = giver if bags[giver] else 1-giver
-                self.assertEqual(payer != giver, len(stories[payer]) == 2)
-                self.assertEqual(1, len(stories[1-payer]))
+                self.assertEqual([1, 1], [len(rows) for rows in stories])
+                self.assertEqual(payer != giver, '好友用了' in str(f.notices[payer]))
                 self.assertEqual(bags[payer]-1, f.life.bags[payer]['bread'])
 
 

@@ -236,6 +236,10 @@ class Signposts:
         out = dict(id=s['id'], name=s['name'], z=s['z'], x=s['x'], y=s['y'])
         if s.get('note'):
             out['note'] = s['note']  # what a story says about it, instead of the usual sentence
+        if s.get('next'):
+            out['hint'] = s['next']  # the next step in the words of the story, for the journal
+        if type(s.get('talk')) is int:
+            out['talk'] = s['talk']  # a resident, who may be anywhere on their round
         z = self.players[i]['region']
         if z != s['z']:
             out['via'] = next_gate(z, s['z'], lambda a, b: self.gate_open(a, b, revealed))

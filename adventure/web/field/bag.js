@@ -16,7 +16,7 @@ function travelButton(label,sub,value,go=()=>send('interact',value)) {
   return b
 }
 export function stopKey(a) {
-  return a.people.map(p=>p[0]).join(',')+'-'+a.routes.length+'-'+canMate()
+  return (a.met||[]).join(',')+'-'+a.routes.length+'-'+canMate()
 }
 export function localStops(a) {
   $('exits').dataset.stops=stopKey(a)
@@ -29,7 +29,8 @@ export function localStops(a) {
     if(door>=0) travelButton(index.shopLabels?.[map.gates[door].to]||tr('商店'),map.gates[door].name,door)
   }
   if(a.pier) travelButton(tr('去钓鱼'),tr('水边抛竿'),'pier')
-  for(const [n,name,,,,shop] of a.people) travelButton(name,shop?tr('商店'):tr('对话'),{talk:n})
+  // Only whom this trainer has talked to: names nobody has told are no places to go.
+  for(const [n,name,,,,shop] of a.people) if(a.met?.includes(n)) travelButton(name,shop?tr('商店'):tr('对话'),{talk:n})
   for(const [name,z,,,to,n] of a.routes) if(z===region) travelButton(title(to),name,{route:n})
 }
 export function inventory(a) {

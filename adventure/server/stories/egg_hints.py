@@ -147,10 +147,9 @@ class EggHints:
     def egg_speaker(self, egg):
         """Where the murmur is heard: over the resident of that name, or None while they are not near
         the place. Anybody else stands at local_at."""
-        from activities.life import PEOPLE  # life imports the stories
         at = center(*egg.local_at)
         for person in self.life.residents:
-            if PEOPLE[person.n][0] == egg.local[0]:
+            if person.shown[0] == egg.local[0]:
                 return person.pos if person.z == egg.z and dist(person.pos, at) <= HEAR else None
         return at
 

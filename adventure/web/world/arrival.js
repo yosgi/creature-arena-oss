@@ -14,6 +14,9 @@ const REST = 3
 // World pixels: moved farther than this at once is an arrival as well.
 export const JUMP = 200
 
+// Seconds between the arrivals of two who go through one door together: each seat hears of it by itself.
+const TOGETHER = .5
+
 let gaps = 0
 export const gap = () => { gaps++ }
 export const gapsNow = () => gaps
@@ -33,8 +36,11 @@ function begin(d, t) {
 export function curtain(seat, place, from, jumped, lacking, t) {
   let d = seats.get(seat)
   if (!d || d.place !== place || d.from !== from) {
-    const since = begin(d, t)
-    seats.set(seat, d = { place, from, jumped, since, open: lacking ? null : from, shown: t })
+    const since = begin(d, t), other = seats.get(1 - seat)
+    // Who comes a moment after the other joins in its fade, or in its dark.
+    const pair = other?.place === place && Math.abs(other.from - from) < TOGETHER && t - other.seen < .5
+    seats.set(seat, d = { place, from, jumped, since, open: lacking ? null : pair ? other.open : from, shown: t })
+    if (pair && lacking && other.open !== null && t - other.open < FADE) other.open = null
   }
   else if (d.jumped !== jumped) {
     d.jumped = jumped

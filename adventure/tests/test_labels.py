@@ -91,6 +91,88 @@ class Labels(unittest.TestCase):
           out(L.taken().slice(-2).map(box=>hit(box,keeper[0])))""")
         self.assertEqual([False, False], got)
 
+    def test_a_hint_below_leaves_what_stands_above_free(self):
+        """A door above, water below or a large creature at hand: under the feet first, and still there
+        when somebody else's hint has taken that place."""
+        got = node("""
+          const row=(x,below,key='F')=>({text:key+' 查看\\n灯塔下的电龙',x,y:150,up:0,tag:true,id:key,below}), boxes=(...rows)=>{
+            L.begin(0,0,{x:0,y:0,w:400,h:260},performance.now()+boxes.n++*9,[]); L.placeHints(c,rows,9); return L.taken() }
+          boxes.n=1
+          const [free]=boxes(row(200,false),null), [under]=boxes(row(200,true),null), two=boxes(row(200,true),row(224,true,'K'))
+          out([free[3]<150,under[1]>150,two.every(b=>b[1]>150),hit(...two)])""")
+        self.assertEqual([True, True, True, False], got)
+
+    def test_a_hint_keeps_off_a_house_and_a_bubble_does_not(self):
+        """Before a house: under the feet, also when one walks up to it; over the head again behind it."""
+        got = node("""
+          let t=performance.now()
+          const at=(feet,more=[])=>{ L.begin(0,0,{x:0,y:0,w:400,h:300},t+=.6,[]); L.person(132,feet,0,14).forEach(L.keepFree); more.forEach(L.keepFree); L.building([80,40,190,140])
+            L.placeHints(c,[{text:'F 对话\\n石花',x:132,y:feet,up:0,tag:true,id:1},null],9); return L.taken().at(-1) }
+          const free=q=>!hit(q,[80,40,190,140]), out1=[]
+          for(const feet of [260,240,220,190,170,150,146]) out1.push(free(at(feet)))
+          const over=at(260)[3]<260, wall=at(150,[[0,154,400,300]])
+          const two=[150,150].map(feet=>{ L.begin(0,0,{x:0,y:0,w:400,h:300},t+=.6,[]); L.person(132,feet,0,14).forEach(L.keepFree); L.building([80,40,190,140]); L.building([60,168,200,290])
+            L.placeHints(c,[{text:'F 对话\\n石花',x:132,y:feet,up:0,tag:true,id:1},null],9); return L.taken().at(-1)[1]>feet })
+          L.begin(0,0,{x:0,y:0,w:400,h:300},t+=9,[]); L.building([80,40,190,140]); const bubble=L.above('b',132,120,60,20)
+          out([out1,over,wall[3]<150,bubble[1],two])""")
+        self.assertEqual([[True]*7, True, True, 100, [True, True]], got)
+
+    def test_the_hint_at_a_door_is_under_the_feet_wherever_one_stops(self):
+        """Walking up to the house one stops above the middle of the door cell (5,4) or below it."""
+        got = node("""
+          const at=feet=>{ const front=L.houseFront([5,4],feet); if(!front) return null
+            L.begin(0,0,{x:0,y:0,w:400,h:260},performance.now()+feet*9,[]); L.keepFree(front)
+            L.placeHints(c,[{text:'E 进门\\n船底屋',x:132,y:feet,up:0,tag:true,id:1,below:true},null],9)
+            return L.taken().at(-1)[1]>feet }
+          out([90,97,101,108,115,126].map(at))""")
+        self.assertEqual([None, True, True, True, True, True], got)
+
+    def test_a_partner_behind_does_not_send_the_hint_at_a_door_to_the_roof(self):
+        """It walks up right behind and stops, near or not so near; and a friend who passes below."""
+        got = node("""
+          let t=performance.now(); const feet=150, tops=[]
+          const show=(...boxes)=>{ L.begin(0,0,{x:0,y:0,w:400,h:260},t+=.1,[]); L.person(132,feet,0,14).forEach(L.keepFree); L.keepFree(L.houseFront([5,5],feet)); boxes.forEach(L.keepFree)
+            L.placeHints(c,[{text:'E 进门\\n船底屋',x:132,y:feet,up:0,tag:true,id:1,below:true},null],9); return L.taken().at(-1)[1]>feet }
+          for(const gap of [70,50,40,26,12,26,40,50]) tops.push(show(L.partner(132,feet+gap)))
+          const wall=[0,feet+4,400,260]; tops.push(show(wall),show())
+          out(tops)""")
+        self.assertEqual([True]*8+[False, True], got)
+
+    DOOR = """
+      const feet=150, sign=[104,feet-70,160,feet-54,L.FACE]
+      let t=performance.now()
+      // The box of the hint at a door for somebody at (132, feet); still: who stands there, by their feet.
+      const at=(boxes=[],still=[])=>{ L.begin(0,0,{x:0,y:0,w:400,h:260},t+=.1,[]); L.person(132,feet,0,14).forEach(L.keepFree)
+        L.keepFree(L.houseFront([5,5],feet)); L.keepFree(sign); boxes.forEach(L.keepFree); still.forEach(p=>L.standing(...p))
+        L.placeHints(c,[{text:'F 进门\\n潮汐道馆',x:132,y:feet,up:0,tag:true,id:1,below:true},null],9); return L.taken().at(-1) }
+      const moves=list=>list.filter((q,i)=>i&&(q[0]!==list[i-1][0]||q[1]!==list[i-1][1])).length
+    """
+
+    def test_the_hint_at_a_door_leaves_the_face_of_a_resident_free(self):
+        """Somebody stands at the lower left, the partner right behind. One step aside is enough, and the
+        hint stays there when they walk on."""
+        got = node(self.DOOR+"""
+          const behind=L.partner(132,feet+42), who=[107,feet+33], face=[97,feet-7,117,feet+21]
+          at(behind); const list=[]
+          for(let n=0;n<40;n++) list.push(at(behind,[who]))
+          const after=[]; for(let n=0;n<40;n++) after.push(at([...behind,L.resident(107-n,feet+33)]))
+          out([list.some(q=>hit(q,face)),list[0][1]>feet,moves([...list,...after]),Math.abs(list[0][0]+list[0][2]-264)/2<40])""")
+        self.assertEqual([False, True, 0, True], got)
+
+    def test_a_friend_behind_does_not_send_the_hint_at_a_door_over_the_sign(self):
+        """Wherever the friend stands behind, moving a little or not, the hint is under the feet of the first,
+        off both of them and off the name of the house."""
+        got = node(self.DOOR+"""
+          const bad=[]; let most=0
+          for(let dx=-48;dx<=48;dx+=6) for(let dy=20;dy<=60;dy+=5) {
+            t+=2; const list=[]
+            for(let n=0;n<40;n++) { const x=132+dx+(n%2), friend=L.person(x,feet+dy,0,14), q=at([...friend,...L.partner(x-16,feet+dy)]); list.push(q)
+              if(q[1]<feet||hit(q,sign)||friend.some(f=>hit(q,f))) bad.push([dx,dy,q]) }
+            most=Math.max(most,moves(list)) }
+          out([bad.slice(0,5),most])""")
+        self.assertEqual([], got[0])
+        self.assertLessEqual(got[1], 1)
+
     def test_two_things_with_one_name_keep_their_own_hints(self):
         got = node("""
           const row=(x,id)=>({text:'F 查看\\n花圃',x,y:100,id})

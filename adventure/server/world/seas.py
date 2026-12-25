@@ -47,6 +47,10 @@ ARCHES = {
                       (43, 22, 4, 5, 'y')],
 }
 
+# Moored boats, swum around: (x, y of the waterline in pixels, half the width, half the depth). The
+# ferry's row takes in the basin behind it, a narrow dead end between the landing stage and the gym.
+MOORED = {'tide_town': [(1286, 974, 50, 12), (704, 950, 28, 9), (943, 920, 79, 56), (318, 950, 28, 9), (1262, 922, 28, 9)]}
+
 # Things to find in the water and on islets. Found once, and both players receive the item.
 # id, zone, cell, look, item, count, text, keepsake title (none: only the item)
 FINDS = [dict(zip(('id', 'zone', 'x', 'y', 'look', 'item', 'count', 'text', 'page'), row))
@@ -182,6 +186,8 @@ def floats(z, pos):
         return False
     if x < 2*TILE+HALF and side_of(z, -1) is None or x > 62*TILE-HALF and side_of(z, 1) is None:
         return False
+    if any(abs(x-u) < w+HALF and abs(y-v) < h for u, v, w, h in MOORED.get(_ids.get(z), ())):
+        return False
     # Some water is needed behind it too, so that near a north shore the ripples and the body are
     # not drawn on the sand.
     return all(water(z, max(0, min(WIDTH-1, int((x+dx)//TILE))), j)
@@ -244,6 +250,12 @@ def nodes(z):
                 keep = group
         _cache[z] = keep
     return _cache[z]
+
+
+def nearest(z, pos, wild=False):
+    """The nearest place on the sea of this map, for a mount that is not on the water."""
+    spots = [p for p in map(node_pos, sorted(nodes(z))) if wild or not rough(z, p)]
+    return min(spots, key=lambda p: dist(p, pos), default=list(pos))
 
 
 def open_water(z, pos):

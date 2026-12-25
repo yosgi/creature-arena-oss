@@ -182,10 +182,21 @@ class Shores(unittest.TestCase):
         for off in r['off']:
             # The corners of the cells lie 8.5 px off that diagonal.
             self.assertLess(off, 4.5)
-        self.assertEqual(['maple_bridge', 'fog_harbor', 'fog_harbor'], [w[0] for w in r['walls']])
-        for zone, left, right in r['walls']:
+        self.assertEqual(['tide_town', 'maple_bridge', 'fog_harbor', 'fog_harbor'], [w[0] for w in r['walls']])
+        # A quay runs from west to east: test_a_quay_is_straight.
+        for zone, left, right in r['walls'][1:]:
             self.assertEqual((1, 1), (len(left), len(right)), zone)
 
+    def test_a_quay_is_straight(self):
+        # Tide Town: the same row of pixels all along the foot of the quay and beside the gym.
+        r = self.run_node("""
+          const z=zones.find(z=>z.id==='tide_town'), m=T.buildModel(z.rows,z.look), foot=new Set(), side=new Set()
+          let cells=0
+          for(let x=37;x<=39;x++) if(z.rows[35][x]!=='~' && z.rows[36][x]==='~') { cells++; for(let p=0;p<24;p++) { let k=0; while(m.water(x,36)[k*24+p]<0) k++; foot.add(k) } }
+          for(let y=35;y<=36;y++) if(z.rows[y][50]!=='+' || z.rows[y][51]==='~') { cells++; for(let p=0;p<24;p++) side.add(m.water(51,y).subarray(p*24,p*24+24).findIndex(v=>v>=0)) }
+          out({cells,foot:[...foot],side:[...side]})""")
+        self.assertEqual(5, r['cells'])
+        self.assertEqual((1, 1), (len(r['foot']), len(r['side'])), r)
     def test_single_cells_and_ends_of_strips_stay_whole(self):
         r = self.run_node("""
           const share=(f,min=0)=>f?f.reduce((n,v)=>n+(v>=min),0)/576:0

@@ -96,12 +96,21 @@ class TownTest(unittest.TestCase):
             self.life.offset = (19 if night else 8)*HOUR-self.f.now
             for _ in range(300):
                 self.f.tick(.075)
-                for r in self.life.residents:
+                for r in self.life.residents[:len(PEOPLE)]:
                     self.assertTrue(clear(r.pos, r.z), (r.n, r.z, r.pos))
-            for r in self.life.residents:
+            for r in self.life.residents[:len(PEOPLE)]:  # test_tide_folk.py follows the others
                 self.assertEqual(r.z, (r.inside if night else r.outside)[0])
                 if night:
                     self.assertEqual(r.pos, center(*r.inside[1:]))
+
+    def test_the_list_of_people_holds_only_whom_one_has_talked_to(self):
+        self.b.update(region=1)
+        met = lambda i: self.f.view(i)['met']
+        self.assertEqual([[], []], [met(0), met(1)])
+        self.use(dict(talk=0))
+        self.assertEqual([[0], []], [met(0), met(1)])
+        self.life.speak(self.f, 0, 4, False)  # also one with a part in the story
+        self.assertEqual([0, 4], met(0))
 
     def test_shop_and_replay(self):
         for key in ('lab', 'tackle_shop', 'bakery'):
@@ -201,9 +210,10 @@ class TownTest(unittest.TestCase):
         self.assertEqual(len(self.f.books[1]), 1)
 
     def test_misses_and_cancel(self):
-        self.a.update(pos=center(35, 40))
+        x, y = PIERS[REGION_INDEX['tide_town']]
+        self.a.update(pos=center(x, y-1))
         self.life.bags[0]['bait'] = 1
-        self.use([35, 41])
+        self.use([x, y])
         line = self.life.lines[0]
         self.assertAlmostEqual(line['end']-line['bite'], FISHING['window_bait']+FISHING['grace'])
         self.assertEqual(self.life.bags[0]['bait'], 0)

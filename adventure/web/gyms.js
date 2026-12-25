@@ -28,42 +28,6 @@ function since(key, value, t) {
 
 // ---- Facades ----
 // Origin: ground in the middle of the door. The canvas spans 72 to each side and 128 up.
-function tideHall({ rect: r, oval: o, line: l }, c) {
-  const deep = '#1f5f7a', wall = '#e9efe2', trim = '#2f86a0', foam = '#f4fffa'
-  o(0, 2, 70, 8, '#183c3b70')
-  // White wall with a blue band, on a row of rocks.
-  r(-62, -66, 124, 66, deep); r(-60, -66, 120, 63, wall)
-  for (let y = -58; y < -6; y += 7) r(-60, y, 120, 1, '#c5d6cd')
-  r(-60, -30, 120, 5, trim); r(-60, -26, 120, 1, '#8fd0d8')
-  for (let i = 0; i < 9; i++) o(-60 + i * 15, 0, 9, 5 + i % 3, ['#6d7f86', '#82949a', '#596c74'][i % 3])
-  // Water behind the round windows.
-  for (const x of [-44, 44]) {
-    o(x, -45, 12, 12, INK); o(x, -45, 10, 10, '#f0c777'); o(x, -45, 8, 8, '#246f8e')
-    r(x - 6, -43, 12, 5, '#4fa9c0'); r(x - 5, -44, 5, 1, foam); r(x + 2, -41, 4, 1, foam)
-    r(x - 1, -53, 2, 16, '#f0c77788')
-  }
-  // Shell-shaped canopy and double doors.
-  r(-20, -44, 40, 44, INK); r(-18, -42, 36, 42, '#3f8ea6'); r(-1, -42, 2, 42, INK)
-  for (const x of [-10, 10]) { o(x, -25, 5, 6, '#bdeef0'); r(x + (x < 0 ? 6 : -8), -18, 2, 6, '#f0c777') }
-  for (let i = -3; i <= 3; i++) l(0, -40, i * 7, -57 + Math.abs(i) * 2, i % 2 ? '#ffd9c4' : '#f7a98c', 6)
-  o(0, -42, 6, 4, '#f7a98c')
-  // The roof is a breaking wave, curling over on the right.
-  const crest = x => -74 - 10 * Math.sin((x + 72) / 17) - Math.max(0, x + 10) * .36
-  for (let x = -70; x < 56; x += 2) {
-    const y = crest(x)
-    r(x, y, 2, -60 - y, '#1c5d7d'); r(x, y + 2, 2, (-60 - y) * .72, '#2b83a3'); r(x, y + 4, 2, (-60 - y) * .4, '#4fb0c6')
-    r(x, y, 2, 3, foam)
-    if (x % 8 === 0) r(x, y + 9, 5, 1, '#a6e4e6')
-  }
-  c.strokeStyle = '#1c5d7d'; c.lineWidth = 15; c.beginPath(); c.arc(50, -89, 15, Math.PI * .95, Math.PI * 2.35); c.stroke()
-  c.strokeStyle = '#4fb0c6'; c.lineWidth = 9; c.beginPath(); c.arc(50, -89, 15, Math.PI * .95, Math.PI * 2.3); c.stroke()
-  c.strokeStyle = foam; c.lineWidth = 3; c.beginPath(); c.arc(50, -89, 21, Math.PI * 1.02, Math.PI * 2.3); c.stroke()
-  for (const [x, y, n] of [[62, -76, 4], [56, -71, 3], [66, -84, 3], [48, -73, 2]]) o(x, y, n, n, foam)
-  r(-70, -62, 134, 4, deep); r(-70, -63, 134, 2, foam)
-  // A lifebuoy and a tide gauge beside the door.
-  o(-28, -12, 7, 7, '#e85d4a'); o(-28, -12, 3, 3, wall); r(-29, -19, 2, 4, foam); r(-29, -9, 2, 4, foam)
-  r(27, -26, 5, 26, INK); r(28, -25, 3, 25, foam); for (let y = -23; y < 0; y += 4) r(28, y, y % 8 ? 2 : 3, 1, '#e85d4a')
-}
 function bentoShop({ rect: r, oval: o, line: l }) {
   const wall = '#f3dfb6', tile = '#b5443a', dark = '#7c2c2d'
   o(0, 2, 70, 8, '#183c3b70')
@@ -102,42 +66,23 @@ function leaf(l, o, x, y, n, col) {
   for (const a of [-2.5, -1.95, -1.57, -1.19, -.64]) l(x, y + n * .3, x + Math.cos(a) * n, y + n * .3 + Math.sin(a) * n, col, n * .42)
   l(x, y, x, y + n, col, 1)
 }
-const EXTERIORS = { gym_tide: tideHall, gym_maple: bentoShop }
-// The barn of the Wind gym is in maps/ranch_houses.js. Returns true if drawn; prop() in world/props.js caches the result.
+const EXTERIORS = { gym_maple: bentoShop }
+// Those of the Tide and the Wind gym are in maps/. Returns true if drawn; prop() in world/props.js caches the result.
 export function facade(art, c, kind) {
   const paint = EXTERIORS[kind]
   if (paint) paint(art, c)
   return !!paint
 }
-// Moving parts of facades: sea spray, chimes and vanes, steam. (u, v) is the ground at the door.
+// Moving parts of facades: steam. (u, v) is the ground at the door.
 export function breathe(art, c, kind, u, v, t) {
   const { rect: r, oval: o, line: l } = art
-  if (kind === 'gym_tide') {
-    for (let i = 0; i < 4; i++) { const k = (t * .5 + i / 4) % 1; o(u + 62 + i * 2, v - 76 + k * 34, 2 - k, 2 - k, '#f4fffacc') }
-    r(u - 26 + Math.sin(t * 1.4) * 18, v - 72, 14, 1, '#f4fffa99')
-  } else if (kind === 'gym_maple') {
+  if (kind === 'gym_maple') {
     steam(art, c, u + 50, v - 104, t, 6)
     for (const x of [-66, 66]) {
       const s = Math.sin(t * 1.3 + x) * 1.2
       l(u + x, v - 56, u + x + s, v - 50, INK, 1); o(u + x + s, v - 43, 5, 7, '#d8403a'); r(u + x + s - 5, v - 44, 10, 1, '#ffb08a'); r(u + x + s - 2, v - 37, 4, 2, '#ffd98a')
     }
   }
-}
-function pinwheel({ oval: o, line: l }, c, x, y, n, a) {
-  l(x, y, x, y + n * 2, WOOD, 2)
-  c.save(); c.translate(x, y); c.rotate(a)
-  for (let i = 0; i < 4; i++) {
-    c.rotate(Math.PI / 2)
-    c.fillStyle = i % 2 ? '#ef6a4c' : '#fff1c4'
-    c.beginPath(); c.moveTo(0, 0); c.lineTo(n, -n * .55); c.lineTo(n * .85, 0); c.closePath(); c.fill()
-  }
-  c.restore(); o(x, y, 1.6, 1.6, '#e0a83a')
-}
-function chime({ oval: o, line: l }, x, y, a) {
-  const u = x + Math.sin(a) * 8, v = y + Math.cos(a) * 8
-  l(x, y, u, v, '#fff4cf', 1); o(u, v, 4, 3.4, '#6fc3cf'); o(u - 1, v - 1, 1.6, 1.2, '#dffcff')
-  const p = u + Math.sin(a * 1.8) * 9, q = v + Math.cos(a * 1.8) * 9
-  l(u, v + 2, p, q, '#fff4cf', 1); l(p, q - 2, p + Math.sin(a * 2.4) * 5, q + 5, '#ef6a4c', 3)
 }
 function steam({ oval: o }, c, x, y, t, n = 5, size = 1) {
   c.save()

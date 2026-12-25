@@ -78,8 +78,8 @@ class Walking:
                 elif not self.paths[i]:
                     self.tracking[i] = None
             path = self.paths[i]
-            if self.turn[i]:
-                pass  # one step to the side, field/placing.py
+            if self.turn[i] or self.egg_aside(i):
+                pass  # one step to the side, field/placing.py, or room for a scene, stories/egg_scene.py
             elif self.follows(i) and self.waiting(i):
                 path.clear()  # they stepped aside and wait there
             elif self.solo and i and (self.bond_goal() or self.mate_seat):

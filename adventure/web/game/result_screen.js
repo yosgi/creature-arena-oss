@@ -28,7 +28,7 @@ function growthRows(a) {
     bar: [b.xp, b.floor ?? b.xp, b.next, f.xp, f.floor ?? f.xp, f.next] }]
 }
 // One line after another, as read out by a screen reader.
-const sentences = rows => language === SOURCE ? rows.join('。')
+const sentences = rows => language === SOURCE ? rows.map((row, i) => i < rows.length - 1 && !/[。！？…]$/.test(row) ? row + '。' : row).join('')
   : rows.map(row => /[.!?…]$/.test(row) ? row : row + '.').join(' ')
 function growthRow(r, i) {
   const name = field.formName(r.old)

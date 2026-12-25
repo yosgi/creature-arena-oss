@@ -14,7 +14,7 @@ from world.places import AFTER, SPOTS
 # Entries of `seen` that stay with one trainer: their own partners, talks, tips and presents.
 PERSONAL = {'firstDuel', 'evolution', 'shared', 'chestnut', 'north_more', 'north_ball',
             'valley_flower'}
-PERSONAL_KINDS = ('caught:', 'card:', 'skilltip:', 'evidence:', 'sea:', 'told:')
+PERSONAL_KINDS = ('caught:', 'card:', 'skilltip:', 'evidence:', 'sea:', 'told:', 'met:')
 WON = '胜利'
 
 
@@ -80,9 +80,9 @@ class Records:
             if used:
                 self.life.bags[seat][item] -= used
                 count -= used
-                if seat != i:
-                    self.big(seat, say('好友用了你背包里的{item} ×{qty}。', item=ITEMS[item][0],
-                                          qty=used))
+                if seat != i:  # whoever stands beside sees it; the others have to be told
+                    tell = self.notice if seat in self.witnesses(i) else self.big
+                    tell(seat, say('好友用了你背包里的{item} ×{qty}。', item=ITEMS[item][0], qty=used))
         self.want_save = True
         return True
 

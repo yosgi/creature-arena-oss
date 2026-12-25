@@ -12,7 +12,6 @@ from unittest.mock import patch
 
 from activities import casting, fishing
 from activities.fishing import HOOK_STAY, KEYS, Reel, outcome, schedule, tap_ok
-from activities.life import PIERS
 from field.wild import Field
 from world.regions import MAPS, OUTDOORS, ZONES, Z, cell, center, clear
 
@@ -192,7 +191,7 @@ class FishingField(unittest.TestCase):
         self.f = Field([dict(partner=0), dict(partner=1)], False, seed=42)
         self.life = self.f.life
         self.z = 9
-        self.x, self.y = PIERS[self.z]
+        self.x, self.y = 43, 39  # the wide dock: room for two, too far apart to help each other
         for i, p in enumerate(self.f.players):
             p.update(region=self.z, pos=center(self.x + i * 3, self.y - 1))
 

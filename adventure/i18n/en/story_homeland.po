@@ -69,8 +69,8 @@ msgstr "A rainbow in the morning light"
 
 #. said by 晨光里的彩虹
 #: server/stories/homeland.py
-msgid "天边划过一道彩虹。凤王落在灯塔旁，羽毛把晨光染成了金色。"
-msgstr "A rainbow streaks across the sky. Ho-Oh lands by the lighthouse, and its feathers turn the morning to gold."
+msgid "天边划过一道彩虹。凤王落在东边的沙滩上，羽毛把晨光染成了金色。"
+msgstr "A rainbow crosses the sky. Ho-Oh lands on the eastern beach, and its feathers turn the morning light to gold."
 
 #: server/stories/homeland.py
 msgid "阿砚"

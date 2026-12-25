@@ -21,7 +21,7 @@ can be worked on at the same time. Its drawing is in web/maps/<zone>.js. Every n
   `eye` is a cell the camera turns to for a `look`, `work` lists (dx, dy, face) from the middle of
   `at` for whoever has their hands on it for `hold` seconds (drawn by `hands` in web/maps/), and `until` names the
   zone behind a road: the thing is only there while that road is closed. With `first` the first one
-  has the main job.
+  has the main job. `water` marks what is done at the water, which comes before fishing there.
 - SIZE is how many cells a new kind of building reaches to each side of its door. Give the
   building its kind in zones.ROOM_TABLE.
 - shape(rows, pave) lays out the whole ground, after the roads to the exits have been drawn and

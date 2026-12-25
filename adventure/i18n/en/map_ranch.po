@@ -272,10 +272,6 @@ msgid "嘘。最小的那只在梦里咂了咂嘴。"
 msgstr "Shh. The smallest one is smacking its lips in a dream."
 
 #: server/world/maps/ranch.py
-msgid "打水漂"
-msgstr "Skip a stone"
-
-#: server/world/maps/ranch.py
 msgid "小石片"
 msgstr "Flat Stones"
 

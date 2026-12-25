@@ -372,6 +372,6 @@ function backdrop(E, x, y) {
 // The flash of the camera, and a fresh print that floats up.
 function flash(E, x, y) {
   const a = E.since(1)
-  if (a < .45) E.put(9999, () => { E.c.globalAlpha = .85 * (1 - a / .45); E.rect(14, 10, 308, 206, '#ffffff'); E.c.globalAlpha = 1 })
+  if (a < .45) E.put(9999, () => { const light = E.c.createRadialGradient(x, y - 20, 0, x, y - 20, 130); light.addColorStop(0, '#ffffff'); light.addColorStop(.45, '#ffffffd0'); light.addColorStop(1, '#ffffff00'); E.c.globalAlpha = .9 * (1 - a / .45); E.rect(x - 130, y - 150, 260, 260, light); E.c.globalAlpha = 1 })
   if (a > .4 && a < 3.4) E.put(9981, () => { const q = (a - .4) / 3, u = Math.round(x + Math.sin(q * 9) * 5), v = Math.round(y - 14 - q * 20); E.c.globalAlpha = Math.min(1, (1 - q) * 3); E.rect(u - 7, v - 8, 14, 17, '#4a3a4a'); E.rect(u - 6, v - 7, 12, 15, '#fffaf0'); E.rect(u - 5, v - 6, 10, 9, q < .3 ? '#6a6470' : '#8fc4d8'); if (q >= .3) { E.rect(u - 3, v - 3, 3, 6, '#d8605a'); E.rect(u + 1, v - 2, 3, 5, '#f0c04a') } E.c.globalAlpha = 1 })
 }

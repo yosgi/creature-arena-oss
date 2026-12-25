@@ -4,48 +4,28 @@ msgstr ""
 "Language: en\n"
 
 #: server/activities/life.py
-msgid "我在照相馆右边那棵树上系了条丝带。那条小路通到湖边，这阵子还过不去。"
-msgstr "I tied a ribbon to the tree on the right of the photo studio. The path there leads to the lake, but there's no way through these days."
-
-#: server/activities/life.py
-msgid "阿澄"
-msgstr "Pippa"
-
-#: server/activities/life.py
 msgid "我在照相馆右边那棵树上系了条丝带。穿过去就到星落湖南岸了。"
 msgstr "I tied a ribbon to the tree on the right of the photo studio. Go through there and you're on the south shore of Starfall Lake."
 
 #: server/activities/life.py
-msgid "湖边过来的？你鞋上还粘着芦苇呢。"
-msgstr "You came from the lake? You've still got reeds on your shoes."
+msgid "嘘，我在听风。……没事了，是我肚子在叫。"
+msgstr "Shh, I’m listening to the wind. ...Never mind. It was my stomach."
 
 #: server/activities/life.py
-msgid "弥生"
-msgstr "Flora"
-
-#: server/activities/life.py
-msgid "这几件衣服都能试穿。要拍灯塔的话，等窗子亮起来再去。"
-msgstr "You can try on any of these. If you want to photograph the lighthouse, wait until its windows light up."
+msgid "衣服在铺子里随便试，不买也行。要拍灯塔，等窗子亮起来再去。"
+msgstr "Try on anything in the shop, no need to buy. For a picture of the lighthouse, wait until its windows light up."
 
 #: server/activities/life.py
 msgid "底片还没干。你看，角上那两个人又没站好。"
 msgstr "The negatives aren't dry yet. Look, those two in the corner wouldn't stand still again."
 
 #: server/activities/life.py
-msgid "老汀"
-msgstr "Old Barney"
+msgid "浮漂轻轻点两下，别理它。等它猛地一沉，再提竿！白天有杰尼龟，夜里碰得上化石盔。"
+msgstr "Two little nods of the float? Ignore them. When it plunges, pull! Squirtle by day, and Kabuto at night if you’re lucky."
 
 #: server/activities/life.py
-msgid "小竿子也能钓。浮漂轻轻点两下别急，等它猛地一沉再提竿！白天有机会钓到杰尼龟，夜里这片海偶尔会出现化石盔。"
-msgstr "A little rod will do fine. If the float gives a few small bobs, don't rush. Pull when it really goes under! By day you might catch a Squirtle, and at night Kabuto sometimes turn up in these waters."
-
-#: server/activities/life.py
-msgid "夜钓啊？带几粒香饵吧。咬了钩能多等你一会儿，收线也稳当些。"
-msgstr "Fishing at night? Take some bait. The fish stay on the hook longer and it's easier to reel them in."
-
-#: server/activities/life.py
-msgid "麦子"
-msgstr "Ollie"
+msgid "夜钓啊？带几粒香饵。咬了钩，它肯多等你一会儿。"
+msgstr "Night fishing? Bring some bait. Once it bites, it’ll wait for you a little longer."
 
 #: server/activities/life.py
 msgid "刚出炉。别把两块都吃了，给同行的那位也留一块吧。"
@@ -210,10 +190,6 @@ msgstr "It's morning."
 #: server/activities/life.py
 msgid "镇上的灯亮了。"
 msgstr "The lights in town have come on."
-
-#: server/activities/life.py
-msgid "欢迎！今天的蜂蜜面包刚出炉。是给灯塔下的电龙买的吗？"
-msgstr "Welcome! Today's Honey Bread is just out of the oven. Is it for the Ampharos under the lighthouse?"
 
 #: server/activities/life.py
 msgid "把零钱放进木盒里。"

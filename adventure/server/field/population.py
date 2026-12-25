@@ -10,7 +10,7 @@ from creatures.field_data import (CHAPTER1_SPECIES, FORMS, GATE_CLEARANCE, POOLS
 from field.movement import direction
 from field.spacing import battle_cells, near_grass, open_sites, open_spot, spread
 from i18n import say
-from world.regions import (HOME, OUTDOORS, REGION_IDS, SITES, TOWN, ZONES, Z, cell, center, clear,
+from world.regions import (HOME, OUTDOORS, REGION_IDS, SITES, TILE, TOWN, ZONES, Z, cell, center, clear,
                            near_gate)
 from world.sky import RAIN
 
@@ -46,7 +46,9 @@ class Population:
             # Retain three accessible encounters near the laboratory, with random species.
             # They stand on the grass closest to the square, never on it.
             homes = [m['home'] for m in self.local[z].values()]
-            for spot, level in zip(near_grass(z, HOME, 3, homes), (1, 2, 3)):
+            # The first stands as near as can be: a few steps up the road bring it into view.
+            first = near_grass(z, HOME, 1, homes, 1.5*TILE)
+            for spot, level in zip(first+near_grass(z, HOME, 2, homes+first), (1, 2, 3)):
                 m = self.spawn(z, spot)
                 m.update(level=level, face=direction(HOME[0]-spot[0], HOME[1]-spot[1]), next=self.now+5)
         self.wild_days[REGION_IDS[z]] = self.life.day(self.now)

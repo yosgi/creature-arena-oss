@@ -14,8 +14,8 @@ from stories import egg_names
 from world.places import SPOTS
 from world.regions import MAPS, Z
 
-FACES = {'south': 0, 'west': 2, 'north': 4, 'east': 6}
-POSES = ('hop', 'nod', 'shake', 'lean', 'sit', 'sleep', 'spin', 'puff', 'gaze')
+FACES = {'south': 0, 'west': 2, 'north': 4, 'northeast': 5, 'east': 6}
+POSES = ('hop', 'nod', 'shake', 'lean', 'sit', 'sleep', 'spin', 'puff', 'gaze', 'hold')
 EMOTES = {'heart': 1, 'question': 2, 'alert': 3, 'sleep': 4, 'note': 5}  # codes of web/emotes.js
 AGAIN = ('', 'day', 'always')
 SKIES = ('day', 'dusk', 'night')  # of a picture, as in web/field/egg_page.js
@@ -109,6 +109,10 @@ class Egg:
     props: dict = default(default_factory=dict)  # {name: (x, y[, 'flat'])}
     hint: int = 7  # cells
     reach: int = 46  # pixels
+    # Trainers inside this box (left, top, right, bottom; cells) step aside when the scene begins, to
+    # the first of the sides where all of them find a way: each side is a row of places, nearest first.
+    front: tuple = ()
+    sides: tuple = ()
 
     @property
     def z(self):
