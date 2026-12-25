@@ -65,6 +65,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.last_seen = [None, None]  # region and place of each trainer, see notice_arrivals
         self.fights = [None, None]
         self.results = [None, None]
+        self.closed = [None, None]  # a result closed before the friend's, see go_on_after_battle
         self.changes = [0, 0]
         self.books = []
         self.wild = {}

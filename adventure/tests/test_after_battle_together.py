@@ -1,0 +1,149 @@
+"""What the story does after a battle fought together begins when both have closed the result, also
+while a partner of one of them still evolves (go_on_after_battle in field/encounters.py)."""
+import unittest
+from unittest import mock
+
+from activities.gym_puzzles import LINES
+from field.together import AWAY
+from field.wild import Field
+from stories import lake, ranch, registry
+from test_gyms import field as gym_field
+from world.regions import TOWN, Z, center
+
+RANCH = Z('ranch')
+TALKS = {'tideStory': (True, 'tide_reveal'), 'meadowStory': (True, 'meadow_result'),
+         'lakeStory': (lake.AFTERMATH, lake.AFTERMATH)}
+
+
+def result(**marks):
+    return dict(kind='wildResult', result='victory', **marks)
+
+
+class Together(unittest.TestCase):
+    def setUp(self, solo=False):
+        self.f = f = Field([dict(partner=0, name='甲'), dict(partner=1, name='乙')], solo, seed=5)
+        f.tide_story['active'] = True
+        f.tide_story['opening'] = [True, True]
+        f.sky, f.start_weather, f.grace = '晴', lambda: None, [1e9, 1e9]
+        for i, p in enumerate(f.players):
+            p.update(region=TOWN, pos=center(30+i, 22))
+        f.last_seen = [None, None]
+        self.steps(.2)
+        f.panel, f.listen = [None, None], [None, None]
+
+    def steps(self, seconds):
+        for _ in range(int(seconds/.075)+1):
+            self.f.tick(.075)
+
+    def won(self, **marks):
+        self.f.results = [result(**marks), result(**marks)]
+        self.f.pressed_at = [self.f.now]*2
+
+    def keys(self):
+        return [p and p[0] for p in self.f.panel]
+
+    def heard_by_both(self, key):
+        """One has it, and the other reads along from the same page."""
+        f = self.f
+        self.assertEqual([key, None], self.keys())
+        f.tick(.075)
+        self.assertEqual(0, f.listen[1])
+
+    def test_the_talk_waits_for_whoever_still_looks_at_the_result(self):
+        for first in (0, 1):
+            for mark, (value, key) in TALKS.items():
+                with self.subTest(mark, first=first):
+                    self.setUp()
+                    f = self.f
+                    self.won(**{mark: value})
+                    f.close_result(first)
+                    self.steps(5)
+                    self.assertEqual([None, None], self.keys())
+                    f.close_result(1-first)
+                    self.heard_by_both(key)
+
+    def test_axiang_leaves_when_both_look(self):
+        f = self.f
+        f.flags.update({'road': '1', ranch.CHOICE: 'refused', ranch.EVIDENCE: '1', ranch.LEAD: '0'})
+        for i, p in enumerate(f.players):
+            p.update(region=RANCH, pos=center(31+i, 27))
+            f.seen[i][ranch.CALL] = 1
+        self.won()
+        f.ranch_won((0, 1))
+        f.close_result(1)
+        self.steps(5)
+        self.assertEqual([None, None], self.keys())
+        self.assertIsNone(f.ranch_run['start'])
+        self.assertTrue(f.ranch_winning())
+        f.close_result(0)
+        self.heard_by_both(ranch.RETURN)
+
+    def test_the_leader_speaks_when_both_are_back_in_the_room(self):
+        for after in ('lost', 'won'):
+            with self.subTest(after):
+                f, room = gym_field('tide', solo=False)
+                f.gym_after = [('tide', after)]*2
+                f.results = [result(), result()]
+                f.pressed_at = [f.now]*2
+                f.close_result(0)
+                f.tick(.05)
+                self.assertNotEqual(after, room.stage['state'])
+                f.close_result(1)
+                self.assertEqual(after, room.stage['state'])
+                self.assertEqual(LINES['tide'][after], room.stage['line'])
+
+    def test_nobody_waits_for_somebody_who_is_gone(self):
+        f = self.f
+        for gone in ('offline', 'away', 'another battle'):
+            with self.subTest(gone):
+                self.setUp()
+                f = self.f
+                self.won(tideStory=True)
+                if gone == 'offline':
+                    f.offline[1] = True
+                elif gone == 'another battle':
+                    f.results[1] = result()
+                f.close_result(0)
+                if gone == 'away':
+                    self.steps(AWAY-3)
+                    self.assertEqual([None, None], self.keys())
+                    self.steps(5)
+                self.assertEqual('tide_reveal', f.panel[0][0])
+
+    def test_whoever_plays_alone_never_waits(self):
+        self.setUp(solo=True)
+        f = self.f
+        f.results[0] = result(tideStory=True)
+        f.close_result(0)
+        self.assertEqual('tide_reveal', f.panel[0][0])
+
+    def test_a_break_while_waiting_loses_nothing(self):
+        f = self.f
+        self.won(tideStory=True)
+        f.close_result(0)
+        self.assertEqual([[('tide_reveal', TOWN, 0)]]*2, f.unread_talks())
+
+    def test_the_next_battle_does_not_forget_the_talk(self):
+        f = self.f
+        self.won(tideStory=True)
+        f.close_result(0)
+        f.results[0] = result()
+        f.close_result(0)
+        self.assertTrue(f.closed[0]['tideStory'])
+
+    def test_every_story_with_a_mark_waits(self):
+        for mark in registry.RESULTS:
+            with self.subTest(mark):
+                self.setUp()
+                told = []
+                with mock.patch.dict(registry.RESULTS, {mark: lambda f, i, value: told.append((i, value))}):
+                    self.won(**{mark: 1})
+                    self.f.close_result(1)
+                    self.steps(1)
+                    self.assertEqual([], told)
+                    self.f.close_result(0)
+                self.assertEqual([(0, 1), (1, 1)], told)
+
+
+if __name__ == '__main__':
+    unittest.main()

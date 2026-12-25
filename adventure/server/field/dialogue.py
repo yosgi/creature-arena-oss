@@ -336,7 +336,7 @@ class Dialogue:
         to the end, with the one that is open and the one that follows the result on the screen."""
         out = []
         for i in range(2):
-            z, done = self.players[i]['region'], self.results[i] or {}
+            z, done = self.players[i]['region'], self.results[i] or self.closed[i] or {}
             row = {key: at for key, at, _ in self.unread[i]}
             row.update({key: z for key in [self.open_once(i)] if key})
             row.update({key: z for key, once in once_talks().items()
@@ -359,6 +359,19 @@ class Dialogue:
                     self.returned[i][key] = times
 
     # ---- Listening ----
+    def share_talk(self):
+        """The same talk has just opened for both of them: the second reads along from the first page
+        instead of turning pages of their own."""
+        i, j = 0, 1
+        if not self.panel[i] or not self.panel[j] or self.panel[i][0] != self.panel[j][0]:
+            return
+        own, self.panel[j] = self.panel[j], None
+        if not self.can_listen(j, i):
+            self.panel[j] = own
+            return
+        point = self.actions(i)
+        self.heard.discard((self.panel[i][0], str(point.get('news', point.get('text')))))
+
     def can_listen(self, j, i):
         """Whether the friend j can hear or decide something with i now. Whoever is in a scene of
         their own stays in it, and the talk stays with i."""
