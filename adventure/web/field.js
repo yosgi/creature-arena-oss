@@ -26,7 +26,7 @@ import {
 } from './field/context.js'
 import { fillIcons } from './field/creature_card.js'
 import {
-  target, selected, select, interact, interactMessage, forgetInteract, gateShown, inReach, reachableWild,
+  target, selected, aim, select, interact, interactMessage, forgetInteract, gateShown, inReach, reachableWild,
   aimNear, catchLabel, promptNear
 } from './field/nearby.js'
 import { dismissReward, reward, rewardOpen } from './field/reward.js'
