@@ -3,6 +3,7 @@ person and thing of every map, from every side, at the same moment and one after
 import itertools
 import json
 import math
+import random
 import subprocess
 import sys
 import tempfile
@@ -615,6 +616,45 @@ class WayTest(unittest.TestCase):
                 self.stops_at(f, z, center(x+6, y))
                 self.assertLess(self.run_until(f, step), .2, (step, late))
                 self.assertLess(math.dist(f.players[0]['pos'], goal), 3)
+
+    def test_a_line_that_grazes_a_corner(self):
+        """With nobody near: a slanted line can pass a corner at which the steps hang."""
+        f, used = field(), 0
+        for r in f.life.residents:
+            r.z = -1
+        f.stepped_out = lambda *a: None
+        f.players[1].update(region=-1, pos=center(5, 5))
+        z = Z('tide_town')
+        cases = [(z, center(26, 37), [825, 848]), (z, [766.166, 864.188], [825, 848])]
+        rnd = random.Random(3)
+        for _ in range(400):
+            z = rnd.randrange(OUTDOORS)
+            walls = f.walls(0, z)
+            x, y = rnd.randrange(4, 60), rnd.randrange(4, 44)
+            a = center(x, y)
+            b = [v+rnd.uniform(-11, 11) for v in center(x+rnd.randint(-7, 7), y+rnd.randint(-7, 7))]
+            if clear(a, z, walls) and clear(b, z, walls):
+                cases.append((z, a, [round(v) for v in b]))
+        for z, a, b in cases:
+            if not clear(a, z, f.walls(0, z)) or not clear(b, z, f.walls(0, z)):
+                continue
+            f.stop(0)
+            f.players[0].update(region=z, pos=list(a))
+            f.act(0, 'move', list(b))
+            if f.paths[0]:
+                used += 1
+                self.assertLess(self.run_until(f, STEP, 40), .3, (z, a, b))
+                self.assertLess(math.dist(f.players[0]['pos'], b), 3, (z, a, b))
+        self.assertGreater(used, 80)
+
+    def test_a_way_that_is_shut_meanwhile(self):
+        f, z, x, y = self.start()
+        f.act(0, 'move', [round(v) for v in center(x+11, y)])
+        shut, walls = {(x+6, n) for n in range(60)}, f.walls
+        f.walls = lambda i, zone: walls(i, zone) | shut
+        self.assertLess(self.run_until(f, .075), .2)
+        self.assertEqual([], f.paths[0])
+        self.assertFalse(f.players[0]['moving'])
 
     def test_somebody_on_the_very_goal(self):
         f, z, x, y = self.start()
