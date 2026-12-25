@@ -193,6 +193,9 @@ class Dialogue:
 
     def tick_words(self):
         for i in range(2):
+            # Not into what a resident says, and what follows a battle comes before its gifts.
+            if self.life.talk[i] or self.closed[i] is not None:
+                continue
             if self.words[i] and not self.unread[i] and self.can_read(i):
                 self.stop(i)
                 self.ticket += 1

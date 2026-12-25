@@ -4,6 +4,7 @@ import unittest
 from unittest import mock
 
 from activities.gym_puzzles import LINES
+from field.dialogue import WORD
 from field.together import AWAY
 from field.wild import Field
 from stories import lake, ranch, registry
@@ -63,7 +64,31 @@ class Together(unittest.TestCase):
                     f.close_result(1-first)
                     self.heard_by_both(key)
 
-    def test_axiang_leaves_when_both_look(self):
+    def test_the_gift_comes_after_the_thanks_and_not_into_a_talk(self):
+        f = self.f
+        self.on_the_ranch()
+        f.close_result(0)
+        f.life.talk[0] = own = dict(name='x')
+        with mock.patch.object(f.life, 'tick'):
+            self.steps(.5)
+            f.close_result(1)
+            self.steps(2)
+        self.assertEqual(own, f.life.talk[0])
+        self.assertIsNone(f.panel[0])
+        self.assertTrue(f.words[0])
+        f.life.talk[0] = None
+        seen = []
+        for _ in range(60):
+            f.tick(.075)
+            for i in (0, 1):
+                if f.panel[i] and f.listen[i] is None:
+                    if i == 0:
+                        seen.append(f.panel[0][0])
+                    f.act(i, 'dismiss', None)
+        self.assertEqual([ranch.RETURN, WORD], seen[:2])
+        self.assertEqual([], list(f.words[0]))
+
+    def on_the_ranch(self):
         f = self.f
         f.flags.update({'road': '1', ranch.CHOICE: 'refused', ranch.EVIDENCE: '1', ranch.LEAD: '0'})
         for i, p in enumerate(f.players):
@@ -71,6 +96,10 @@ class Together(unittest.TestCase):
             f.seen[i][ranch.CALL] = 1
         self.won()
         f.ranch_won((0, 1))
+
+    def test_axiang_leaves_when_both_look(self):
+        f = self.f
+        self.on_the_ranch()
         f.close_result(1)
         self.steps(5)
         self.assertEqual([None, None], self.keys())
