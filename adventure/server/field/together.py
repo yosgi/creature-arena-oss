@@ -185,7 +185,8 @@ class Together:
 
     def tick_returning(self):
         """Two trainers are never on two maps for long: while one had no connection the friend may
-        have gone on. The one who is back is brought to the friend as soon as neither is busy.
+        have gone on. The one who is back first reads what is told only once (talk_back), which is lost
+        on another map, and is brought to the friend as soon as neither is busy.
         """
         i = self.returning
         if i is None or any(self.offline):
@@ -197,8 +198,9 @@ class Together:
             return
         ride = self.players[j].get('ride')
         afloat = ride and not self.steed_kind(ride)
-        if afloat and ride['seat'] or any(self.busy(n, include_walk=False) or self.held(n) or self.mount_busy(n) or scenes.cuts(self, n)
-               for n in (0, 1)):
+        if self.unread[i] or afloat and ride['seat'] or any(
+                self.busy(n, include_walk=False) or self.held(n) or self.mount_busy(n) or scenes.cuts(self, n)
+                for n in (0, 1)):
             if not self.promised and not self.panel[i]:
                 self.promised = True
                 self.notice(i, say('{name}在{place}，等忙完就接你过去。', name=self.partner_name(i), place=place_name(z)))

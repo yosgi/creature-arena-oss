@@ -10,7 +10,7 @@ from field.together import AWAY
 from field.wild import Field
 from reading import hold
 from stories.lake import NET
-from stories.ranch import CHOICE, FRAUD
+from stories.ranch import CALL, CHOICE, EVIDENCE, FRAUD
 from test_exits import LAKE, MEADOW, RANCH, gate
 from test_mounts import put, run
 from world.places import SPOTS
@@ -225,6 +225,36 @@ class OneMap(unittest.TestCase):
                 self.assertIsNone(f.notices[1])  # once
             run(f, .1)
             self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players])
+
+    def test_what_is_told_only_once_is_read_before_going_to_the_friend(self):
+        for owed in ((CALL,), (CALL, EVIDENCE)):
+            for fighting in (False, True):
+                f = self.start(30)
+                f.tide_story['active'] = True
+                f.panel, f.listen, f.unread = [None, None], [None, None], [[], []]
+                for n, key in enumerate(owed):
+                    f.owe_talk(1, key, n+1)
+                f.set_presence([False, True])
+                with mock.patch.object(Field, 'gate_open', lambda *a: True):
+                    f.cross(0, gate(RANCH, LAKE))
+                f.panel[0] = None
+                f.players[0]['battling'] = fighting
+                f.set_presence([False, False])
+                if fighting:
+                    with mock.patch.object(Field, 'mate_fights', lambda f, i: i == 1):
+                        run(f, .5)
+                    self.assertIsNone(f.panel[1])
+                f.players[0]['battling'] = False
+                read = []
+                for _ in owed:
+                    run(f, .2)
+                    self.assertEqual([LAKE, RANCH], [p['region'] for p in f.players], (owed, fighting))
+                    read.append(f.panel[1] and f.panel[1][0])
+                    f.panel[1] = None
+                self.assertEqual(list(owed), read)
+                run(f, .2)
+                self.assertEqual([[], []], f.unread)
+                self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players], (owed, fighting))
 
     def test_the_one_who_is_there_leaves_as_well_and_the_last_to_come_back_is_brought(self):
         f = self.apart()

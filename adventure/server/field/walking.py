@@ -123,7 +123,8 @@ class Walking:
 
     def push_out(self, i, z, pos):
         """In a room, walking on outwards over the door mat leads out as the button does. Once for each
-        push: after a refusal the trainer is set back into the room and has to step onto it again."""
+        push: after a refusal the trainer is set back into the room and has to step onto it again. A friend
+        who was just brought in with the stick still held does not go straight out again."""
         stick = self.axis[i]
         mat = next((g for g in GATES[z] if g['kind'] == 'exit'), None)
         if not mat or not stick or stick[2] <= self.now or stick[1] < .5 or abs(stick[0]) > stick[1]:
@@ -134,7 +135,8 @@ class Walking:
             self.mat_tried[i] = False
             return
         if (self.mat_tried[i] or self.solo and i or self.offline[i] or self.turn[i] or self.panel[i]
-                or self.now < self.back_until[i] or not self.gate_open(z, mat['to'])):
+                or self.now < self.back_until[i] or self.now-self.arrived[i] <= EXIT_REST
+                or not self.gate_open(z, mat['to'])):
             return
         self.mat_tried[i] = True
         if self.cross(i, mat) is False:

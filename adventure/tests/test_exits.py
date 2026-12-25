@@ -209,6 +209,30 @@ class Mats(unittest.TestCase):
                 seen.append(f.players[0]['region'])
         self.assertEqual([Z('room.bakery'), g['to']], seen)
 
+    def test_a_friend_brought_in_with_the_stick_held_stays_inside(self):
+        seen = []
+        for z in range(OUTDOORS, len(GATES)):
+            g = next(g for g in GATES[z] if g['kind'] == 'exit')
+            if g['to'] >= OUTDOORS:
+                continue
+            f = game()
+            f.gate_open = lambda *a: True
+            door = next(d for d in GATES[g['to']] if d['to'] == z)
+            put(f, 0, g['to'], door['x'], door['y'])
+            put(f, 1, g['to'], door['x'], door['y'])
+            f.cross(0, door)
+            if f.players[0]['region'] != z:
+                continue  # the story still keeps this door shut
+            seen.append(z)
+            f.players[1]['pos'] = center(g['x'], g['y'])  # as in a narrow room
+            run(f, 1.1, 1, axis=(0, 1))
+            self.assertEqual([z, z], [p['region'] for p in f.players], z)
+            f.players[1]['pos'] = center(g['x'], g['y'])
+            run(f, 1, 1, axis=(0, 0))
+            self.assertTrue(run(f, 2, 1, axis=(0, 1), until=lambda: f.players[1]['region'] == g['to']), z)
+        self.assertIn(52, seen)
+        self.assertGreater(len(seen), 10)
+
     def test_a_friend_far_away_in_the_room_is_asked_first(self):
         z = Z('room.sprout_lobby')
         f, g = self.inside(z, gap=0)
