@@ -128,9 +128,11 @@ export function ground(R,scene) {
   // A way of a gym that is closed now (gyms.js): nobody follows there, and whoever is caught on it comes
   // ashore with their trainer.
   const shut=(u,v)=>{ const k=g && !g.open && g.id!=='maple' && map.rows[v]?.[u]; return k==='=' ? !g.low : k==='+' && !!g.low }
+  // Cells that a story closes for a while, like those under the sleeping Snorlax.
+  const closed=new Set((scene.trip?.mead?.walls||[]).map(([u,v])=>u+','+v))
   const walkable=(a,b)=>{
     const u=Math.floor(a/tile), v=Math.floor(b/tile)
-    return '.,=+'.includes(map.rows[v]?.[u] || '#') && !shut(u,v) && !north.shut(scene.trip,u,v) &&
+    return '.,=+'.includes(map.rows[v]?.[u] || '#') && !shut(u,v) && !closed.has(u+','+v) && !north.shut(scene.trip,u,v) &&
       !(scene.obstacles||[]).some(o=>!o.open && o.x===u && o.y===v) && !valley.blocked(map,scene.trip,u,v)
   }
   return {shut,walkable}
