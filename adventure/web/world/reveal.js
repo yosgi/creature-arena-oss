@@ -55,8 +55,8 @@ function soft() {
   g.fillStyle = r; g.fillRect(-1, -1, 2, 2)
   return stamp = g.canvas
 }
-function take(c, n, x, y) {
-  const m = c.getTransform(), g = pads[n] ||= document.createElement('canvas').getContext('2d'), w = Math.round(W * m.a), h = Math.round(H * m.d)
+function take(c, n, x, y, big) {
+  const m = c.getTransform(), g = pads[n] ||= document.createElement('canvas').getContext('2d'), w = Math.round(W * big * m.a), h = Math.round(H * big * m.d)
   if (g.canvas.width < w || g.canvas.height < h) { g.canvas.width = w; g.canvas.height = h }
   const px = Math.round(x * m.a + m.e), py = Math.round(y * m.d + m.f), l = Math.max(0, px), t = Math.max(0, py), r = Math.min(c.canvas.width, px + w), b = Math.min(c.canvas.height, py + h)
   g.globalCompositeOperation = 'source-over'
@@ -68,7 +68,8 @@ function take(c, n, x, y) {
   return [g.canvas, w, h, px, py]
 }
 // Per view. front(v, img, left, top, w, h) for every sprite somebody may stand behind (img null: a
-// full rectangle); then add(c, objects, people): people are [x, y feet, key].
+// full rectangle); then add(c, objects, people): people are [x, y feet, key, big];
+// big: how many times the room of a trainer on foot they take, such as on a horse.
 export function begin(view, t) {
   const list = []
   return {
@@ -76,10 +77,10 @@ export function begin(view, t) {
       if (left < view.x + view.w && left + w > view.x && top < view.y + view.h && top + h > view.y) list.push({ v, img, left, top, w, h })
     },
     add(c, objects, people) {
-      people.forEach(([x, y, key], n) => {
+      people.forEach(([x, y, key, big = 1], n) => {
         const near = list.filter(q => q.v > y && Math.abs(q.left + q.w / 2 - x) < q.w / 2 + 8 && q.top < y)
         for (const q of near) if (q.img) q.mask ||= maskOf(q.img, q.w, q.h)
-        const s = states.get(key) || { k: 0, t, on: false }, is = covered(x, y, near)
+        const s = states.get(key) || { k: 0, t, on: false }, is = covered(x, y, near, 24 * big)
         const dt = Math.max(0, Math.min(.1, t - s.t))
         s.on = is.share >= (s.on ? STAY : OPEN)
         s.k = Math.max(0, Math.min(1, s.k + (s.on ? dt : -dt) / .18))
@@ -87,7 +88,7 @@ export function begin(view, t) {
         states.set(key, s)
         if (!s.k || !is.share) return
         let shot = null
-        objects.push([is.first - .01, () => { shot = take(c, n, x - W / 2, y - FEET) }], [is.last + .01, () => {
+        objects.push([is.first - .01, () => { shot = take(c, n, x - W * big / 2, y - FEET * big, big) }], [is.last + .01, () => {
           if (!shot) return
           const [img, w, h, px, py] = shot
           c.save()
