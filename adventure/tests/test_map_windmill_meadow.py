@@ -146,12 +146,13 @@ class Ground(unittest.TestCase):
 
 
 class Things(unittest.TestCase):
-    solo, setUp, hour, go, press = False, Playing.setUp, Playing.hour, Playing.go, Playing.use
+    solo, setUp, hour, go, press = False, Playing.setUp, Playing.hour, Playing.go, Playing.press
     MINE = [s['id'] for s in W.PLAY]
 
     def use(self, key, i=0, dx=0):
         """Presses there; where the friend stands already, one walks to a place beside them first."""
-        self.press(key, i, dx)
+        self.go(key, i, dx)
+        self.press(key, i)
         for _ in range(40):
             if not self.f.walk_to[i]:
                 break

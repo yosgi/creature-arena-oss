@@ -26,8 +26,8 @@ import {
 } from './field/context.js'
 import { fillIcons } from './field/creature_card.js'
 import {
-  target, selected, aim, select, interact, forgetInteract, gateShown, inReach, reachableWild,
-  aimWild, catchLabel, facingTarget, onCourse, promptNear
+  target, selected, aim, select, interact, interactMessage, forgetInteract, gateShown, inReach, reachableWild,
+  aimNear, catchLabel, onCourse, promptNear
 } from './field/nearby.js'
 import { dismissReward, reward, rewardOpen } from './field/reward.js'
 import { placeTexts } from './field/place_texts.js'
@@ -49,7 +49,7 @@ import {
 } from './field/bag.js'
 import { openBook, ask, dropCrewHold, crewSync, crewPress, crewBack } from './field/crew.js'
 import { guide, guideKey } from './field/guide.js'
-import { actionNow, layoutActions, mateNow, ownFocus, tooEarly } from './field/action_dock.js'
+import { actionNow, forgetPress, layoutActions, mateNow, ownFocus, tooEarly } from './field/action_dock.js'
 import * as mate from './field/mate.js'
 import * as bond from './world/bond.js'
 import * as egg from './world/eggs.js'
@@ -250,6 +250,7 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   bindPage({send:(action,value)=>{ if(action==='site'||action==='interact')titles.skip(); return transmit(action,value) },
     toast:message,hideToast:hush,beep:sound,portrait:icon,evolve:evolving})
   keepReading()
+  forgetPress()
   ui.classList.remove('story-talking')
   ui.innerHTML='<div id="fieldNav"><button id="atlas"><canvas width="150" height="90"></canvas><span></span></button><button id="fieldMenu" aria-haspopup="dialog" aria-label="' + tr('菜单') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span class="word">' +
     tr('菜单') + '</span></button><button id="journalQuick" aria-haspopup="dialog" title="' + tr('手记（J）') +
@@ -294,7 +295,7 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   $('atlas').onclick=()=>openMenu('map')
   // Long-distance platform of the central station: opens the map to travel to any unlocked
   // signpost.
-  $('inspectPlace').onclick=()=>{if(interact?.gym)send('gym',interact.gym);else if(interact?.site==='long_train')openSignTravel();else if(interact?.site)send('site',interact.site);else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send('interact',interact)}
+  $('inspectPlace').onclick=()=>{if(interact?.site==='long_train')openSignTravel();else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send(...interactMessage(interact))}
   $('closeSheet').onclick=()=>{ if(!crewBack()) dialog.close() }
   dialog.addEventListener('cancel',e=>{ if(crewBack())e.preventDefault() })
   dialog.addEventListener('click',e=>{
@@ -426,12 +427,7 @@ export function update(s,me) {
   promptNear(x,y)
   showNotices()
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)
-  const front=m=>facingTarget(p.face,m[2]-x,m[3]-y)
-  const near=a.wild.filter(m=>reachableWild(m,x,y)).sort((a,b)=>Number(front(b))-Number(front(a)) || dist(a)-dist(b))
-  const preferred=near.filter(m=>front(m)===front(near[0]))
-  const locked=near.find(m=>m[0]===selected)
-  if(!a.wild.some(m=>m[0]===selected && dist(m)<260) || (target?.[0]===selected && !locked))select(null)
-  aim(aimWild(hush,preferred,locked,target?.[0],dist))
+  aimNear(x,y)
   const can=!a.lines[me] && inReach(target) && !a.busy && performance.now()>=pendingUntil
   // The server switches to the next ball in stock by itself; keep label and count in step.
   const balls=shopUi.ballInfo(a,index)

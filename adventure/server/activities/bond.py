@@ -25,6 +25,7 @@ from world.sky import RAIN
 # ---- Speech ----
 HEAR = 130  # pixels between two trainers who chat
 CALM = 4  # seconds without anything else before somebody starts
+AFTER = 2.5  # seconds after a scene of a story in which the key is not for the friend yet
 SETTLE = 12  # and after coming to another map
 GAP = (75, 150)  # seconds between two exchanges
 AGAIN = 90*60  # before the same exchange may come back
@@ -88,6 +89,7 @@ class Bond:
         self.bond_ticket = [SystemRandom().randrange(1<<20) for _ in range(2)]
         self.choosing = [0, 0]
         self.offer = None
+        self.scene_until = 0
         self.offer_id = 0
         self.poked = [[], []]
         self.meals = [-1, 0]
@@ -147,6 +149,14 @@ class Bond:
         """The same, also while one of them has the gift panel open."""
         return bool(self.bond_free(0) and self.bond_free(1) and self.bond_near()
                     and not self.meal and not self.five and not self.race)
+
+    def bond_scene(self):
+        """Whether a story shows something around one of them, or did a moment ago. Whoever presses the
+        key then is reading on or looking, and does not mean the friend."""
+        shown = [scenes.scene_of(self, i, but='map_play')[0] for i in range(1 if self.solo else 2)]
+        if any(name and name != 'bond' for name in shown):
+            self.scene_until = self.now+AFTER
+        return self.now < self.scene_until
 
     def together(self, i):
         return self.bond_idle() and self.at_ease(i) and self.at_ease(1-i)
@@ -666,7 +676,8 @@ class Bond:
             if self.offer and self.offer['id'] == due:
                 self.bond_accept(1)
         if (self.offer or self.banter or any(self.speech) or self.now < self.treat[1]
-            or self.now-self.calm < CALM or not self.together(0) or self.bond_hush()):
+            or self.now-self.calm < CALM or not self.together(0) or self.bond_hush()
+            or self.bond_scene()):
             return
         self.treat[1] = self.now+20
         mine, hers = self.life.bags
@@ -694,7 +705,7 @@ class Bond:
             self.bond_look = self.now+.25
             self.bond_watch()
         offer = self.offer
-        if offer and (self.now >= offer['until'] or not self.bond_near() or not self.at_ease(0)
+        if offer and (self.now >= offer['until'] or self.bond_scene() or not self.bond_near() or not self.at_ease(0)
                       or not self.at_ease(1)):
             self.bond_drop()
         if self.solo:
@@ -712,7 +723,7 @@ class Bond:
         here = [p['region'] == z for p in self.players]
         out = dict(say=[s and here[n] and [s[0], s[1], s[3]] or None
                         for n, s in enumerate(self.speech)])
-        if self.bond_idle() and not (self.solo and i):
+        if not (self.solo and i) and self.bond_idle() and not self.bond_scene():
             from activities.life import ITEMS
             out.update(near=True, ticket=self.bond_ticket[i],
                        meals=self.meals_left(), bread=self.bread_from(i) is not None,

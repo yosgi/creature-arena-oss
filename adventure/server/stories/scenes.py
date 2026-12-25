@@ -180,7 +180,7 @@ def part(field, i, action, value):
         return WAITS if value['ride'] == 'fish' else TALKS if value['ride'] in ('on', 'join') else GOES_ON
     if type(value) is int or isinstance(value, dict) and ('play' in value or 'skill' in value):
         return GOES_ON  # a door, a thing for the hands, a tree or a rock in the way
-    return WAITS if value == 'pier' or isinstance(value, list) and water(field, i, value) else TALKS
+    return WAITS if value in ('pier', 'cast') or isinstance(value, list) and water(field, i, value) else TALKS
 
 
 def water(field, i, spot):

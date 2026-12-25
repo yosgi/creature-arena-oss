@@ -2,6 +2,7 @@
 import math
 
 from activities import shop
+from activities.map_play import HERE as PLAY
 from creatures.field_data import FORMS, ROAMING_AGGRESSIVE, SKITTISH
 from creatures.temperament import EMOTE_CODES, Ctx, decide, temper
 from field import spacing
@@ -10,7 +11,7 @@ from field.population import calm_spot
 from field.spacing import peaceful, roomy
 from i18n import say
 from stories import scenes
-from world.regions import OUTDOORS, TOWN, ZONES, cell, center, clear, visible
+from world.regions import OUTDOORS, TILE, TOWN, ZONES, cell, center, clear, visible
 from world.sky import RAIN
 
 
@@ -19,10 +20,12 @@ from world.sky import RAIN
 # the title card tells where they are, and then they need a moment to look around.
 ARRIVAL_GRACE = 20
 DARK = 8  # seconds a scene waits for a picture that is still dark after an arrival
-BATTLE_GRACE = 60  # the same for both trainers after a battle or a retreat of either
+BATTLE_GRACE = 150  # the same for both trainers after a battle or a retreat of either
 KIND_REST = 180  # a species that has attacked leaves everybody in peace for longer
 KIND_TURN = 900  # and as long as another aggressive one lives on the map, that one is next
 ARRIVAL_JUMP = 200  # world pixels: moved farther than this at once is an arrival as well
+STANDS = 1.2  # seconds after which somebody who does not walk is left in peace: they read, look or wait
+TURNED = 52  # pixels to somebody or something in front that a trainer is turned to
 WIDE_BERTH = 120  # how far wild ones keep from whoever rides Suzuno's course
 HANDS = 8  # seconds after a press at a thing to do in which nothing attacks
 
@@ -43,6 +46,19 @@ class WildMoves:
         p = self.players[i]
         return bool(self.occupied(i) or peaceful(p['region'], p['pos'])
                     or not self.solo and not self.offline[1-i] and self.occupied(1-i))
+
+    def at_rest(self, i):
+        """Whether this trainer stands still, as with the journal or the map open, or has turned to somebody
+        or something close by. Nothing starts a chase then, and one that has begun is given up."""
+        p, (at, since) = self.players[i], self.stood[i]
+        if at == p['pos'] and self.now-since >= STANDS:
+            return True
+        z, (x, y), turn = p['region'], p['pos'], p.get('face', 0)*math.pi/4
+        points = [r.pos for r in self.life.residents if r.z == z]
+        points += [center(s['x'], s['y']) for s in self.spots_for(i, z)]
+        points += [[u, v-TILE] for u, v in (center(*s['at']) for s in PLAY.get(z, ()))]
+        return any(0 < math.dist(q, (x, y)) <= TURNED and
+                   (y-q[1])*-math.cos(turn)-(q[0]-x)*math.sin(turn) >= .64*math.dist(q, (x, y)) for q in points)
 
     def after_battle(self):
         """A battle is over, or its result closed: a long quiet time for both."""
@@ -111,7 +127,8 @@ class WildMoves:
                                 or (z < OUTDOORS and bool(ZONES[z].get('town'))),
                                 indoor=z >= OUTDOORS,
                                 player_busy=self.left_alone(i) or not self.its_turn(m),
-                                grace_until=max(self.grace[i], self.cooldown[i]),
+                                grace_until=math.inf if temper(m['key']) == 'aggressive' and self.at_rest(i)
+                                else max(self.grace[i], self.cooldown[i]),
                                 lead_level=self.books[i][near['slot']]['level'],
                                 has_line_of_sight=visible(m['pos'], near['pos'], z)))
         m['emote'] = EMOTE_CODES.get(a.emote, 0)
@@ -130,7 +147,7 @@ class WildMoves:
 
     def engage(self, i, m):
         """An aggressive wild partner reached a trainer: start a battle as if they had chosen it."""
-        if self.left_alone(i) or self.now < max(self.grace[i], self.cooldown[i]):
+        if self.left_alone(i) or self.at_rest(i) or self.now < max(self.grace[i], self.cooldown[i]):
             return
         # A repel sachet keeps aggressive partners from attacking.
         if shop.repelled(self, i):

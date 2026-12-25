@@ -161,7 +161,7 @@ class Resident:
         self.waypoints = []
         self.next = now+8+n*.8
         self.direction = 0
-        self.moving = False
+        self.moving = self.met = False
         self.to_work = False
         self.assistant = (Assistant(n, night) if n in KEEPERS and self.inside[0] == n+OUTDOORS
                           and 'aside' in OWN_ROOMS.get(REGION_IDS[n+OUTDOORS], {}) else None)
@@ -584,10 +584,13 @@ class Life:
         held = {panel['n'] for panel in self.talk if panel and not panel['counter']}
         held.update(w[1][1] for w in f.walk_to if w and w[1][0] == 'talk')
         held.update(self.teller(f, i) for i in (0, 1))
+        from field.give_way import follow, give_way  # field.spacing imports this module
+        follow(f)
         for person in self.residents:
             if any(post(f, person) for post in registry.hooks('posts')):
                 continue
-            person.step(f.now, dt, self.night(f.now), person.n in held)
+            person.step(f.now, dt, self.night(f.now), person.n in held or give_way(f, person))
+        f.stepped = [list(p['pos']) for p in f.players]
         for person in self.residents:
             if person.assistant:
                 person.assistant.step(dt, person, self.night(f.now))
@@ -632,6 +635,17 @@ class Life:
             out['game'] = self.game_view(f, i)
         return out
 
+    def cast_view(self, f, i):
+        """The cell where the float would land if this trainer fished now, or None."""
+        from activities.casting import landing
+        return None if self.lines[i] or f.solo and i else landing(f, i)
+
+    def spent_view(self, f, i):
+        """The trees and rocks beside this trainer that were searched a moment ago."""
+        z, pos = f.players[i]['region'], f.players[i]['pos']
+        return [[x, y] for (r, x, y), until in f.harvest.items()
+                if r == z and until > f.now and dist(center(x, y), pos) < 3*TILE]
+
     def view(self, f, i):
         p = f.players[i]
         z = p['region']
@@ -656,7 +670,8 @@ class Life:
                                     coins=self.coins[i], bag=self.bags[i].copy(),
                                     sprint=max(0, round(self.sprint[i]-f.now)), lines=lines,
                                     people=residents, conversation=self.talk[i], haul=haul,
-                                    routes=routes, glints=glints, pier=PIERS.get(z),
+                                    routes=routes, glints=glints, pier=PIERS.get(z), cast=self.cast_view(f, i),
+                                    aside=f.moved[i], spent=self.spent_view(f, i),
                                     counter=z-OUTDOORS in GOODS,
                                     **self.keeper_view(z-OUTDOORS),
                                     shopName=shop.LABELS.get(z-OUTDOORS),

@@ -1,6 +1,7 @@
 """Walking up to something and using it: doors, people, furniture, water, trees and rocks."""
 import math
 
+from activities import casting
 from activities.life import GOODS, PASSAGES, PEOPLE, PIERS
 from creatures.field_data import FORMS
 from field.movement import direction
@@ -90,6 +91,13 @@ class Interactions:
             things = [center(a, b) for a in range(x, x+w) for b in range(y, y+h)]
             dest = self.own_place(i, things, choices)
             target = ('prop', (n, name+' · '+note))
+        elif value == 'cast':
+            # The button to fish: from where one stands, or not at all.
+            spot = casting.landing(self, i)
+            if spot:
+                self.stop(i)
+                self.throw_line(i, z, *spot)
+            return
         elif value == 'pier' and z in PIERS:
             x, y = PIERS[z]
             dest = self.own_place(i, [center(x, y)], [center(x, y-1)])
@@ -121,6 +129,11 @@ class Interactions:
         if self.paths[i]:
             self.errand[i] = (self.interact, value)
             self.walk_to[i] = (dest, target)
+
+    def throw_line(self, i, z, x, y):
+        p, (u, v) = self.players[i], center(x, y)
+        p['face'] = direction(u-p['pos'][0], v-p['pos'][1])
+        self.life.cast(self, i, z, x, y)
 
     def find_clue(self, i, room, note, clue):
         """Two trainers each hold half of the evidence, and one of them finds it for both. In the
@@ -195,7 +208,8 @@ class Interactions:
         if self.life.passage(self, i, obj):
             return
         if kind == '~' and not ZONES[z].get('lava'):
-            return self.life.cast(self, i, z, x, y)
+            spot = casting.landing(self, i, (x, y))
+            return self.throw_line(i, z, *spot) if spot else self.notice(i, '从边上靠近试试')
         self.shakes[obj] = self.now
         if self.harvest.get(obj, 0) > self.now:
             return self.notice(i, '刚刚找过了')

@@ -465,8 +465,8 @@ class FieldTest(unittest.TestCase):
         self.assertFalse(f.downed)
 
     def test_aggressive_charges_and_engages(self):
-        # Aggressive wild partners show an exclamation mark, then charge, and start a battle on
-        # contact; not in towns.
+        # Aggressive wild partners show an exclamation mark, then charge at whoever walks by, and
+        # start a battle on contact; not in towns.
         f = self.field
         f.solo = True
         for town in (True, False):
@@ -480,7 +480,9 @@ class FieldTest(unittest.TestCase):
             if not visible(m['pos'], self.a['pos'], z):
                 self.skipTest('spawn has no line of sight')
             emotes = set()
-            for _ in range(80):
+            for n in range(80):
+                # Walks up and down: whoever stands still is left in peace (test_left_alone.py).
+                f.axis[0] = (0, (1, -1)[n//4 % 2], f.now+1)
                 f.tick(.075)
                 row = [w for w in f.view(0).get('wild', []) if w[0] == m['id']]
                 if row:

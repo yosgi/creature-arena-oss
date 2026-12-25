@@ -85,8 +85,9 @@ if (!couchSeat) {
 }
 let padWalking = false, padSentAt = 0, padArenaHint = '', padSneak = false
 // 'primary' / 'chip' / 'extra' are the current keys of the action area (field.actionButton); others are
-// button ids.
-const padEl = (id) => (['primary', 'chip', 'extra'].includes(id) ? field.actionButton(id) : $(id))
+// button ids. Joining a battle comes before everything else only while it has the large key.
+const padEl = (id) => (['primary', 'chip', 'extra'].includes(id) ? field.actionButton(id)
+  : id === 'joinWild' && $(id)?.dataset.slot !== 'primary' ? null : $(id))
 export function tapIf(id, ignorePress = false) {
   const el = padEl(id)
   if (!el || !pad.visible(el)) {
@@ -128,10 +129,10 @@ function padBadges(on) {
     }
   // What A does is also shown above the player's head, so nobody has to look into a corner of a
   // split screen.
-  const act = [...next].find(([, key]) => key === 'A')?.[0]
+  const [act, main] = [...next].find(([, key]) => key === 'A') || []
   // Things to do while riding along (fishing, petting) stay on the button only.
   const label = act?.querySelector(':scope > span')
-  field.couchPrompt(!act || act.dataset.quiet==='1' ? '' : overhead(pad.keyName('A'), bare(label || act), label ? act.querySelector(':scope > small')?.textContent : ''))
+  field.couchPrompt(!act || act.dataset.quiet==='1' ? '' : overhead(pad.keyName(main), bare(label || act), label ? act.querySelector(':scope > small')?.textContent : ''))
   for (const el of badged) if (!next.has(el)) delete el.dataset.pad
   for (const [el, button] of next) {
     const key = pad.keyName(button)

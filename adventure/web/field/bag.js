@@ -5,19 +5,24 @@ import { map, art, index, region } from '../world.js'
 import * as pad from '../pad.js'
 import * as shopUi from '../shop.js'
 import { $, send, beep, state, seat, title } from './context.js'
+import { canMate, openMate } from './mate.js'
 
-function travelButton(label,sub,value) {
+function travelButton(label,sub,value,go=()=>send('interact',value)) {
   const b=document.createElement('button')
   b.className='localStop'
   b.innerHTML='<strong>'+label+'</strong><small>'+sub+'</small>'
-  b.onclick=()=>{ $('fieldSheet').close(); send('interact',value) }
+  b.onclick=()=>{ $('fieldSheet').close(); go() }
   $('exits').appendChild(b)
+  return b
 }
 export function stopKey(a) {
-  return a.people.map(p=>p[0]).join(',')+'-'+a.routes.length
+  return a.people.map(p=>p[0]).join(',')+'-'+a.routes.length+'-'+canMate()
 }
 export function localStops(a) {
   $('exits').dataset.stops=stopKey(a)
+  // The companion walks behind the player, so looking at her takes a moment; here she is always found.
+  const mate=state.solo && a.trip?.bond && state.players[1-seat]
+  if(mate) travelButton(tr('找{name}', { name: mate.name }),canMate()?tr('一起做点什么'):tr('现在不方便'),null,openMate).disabled=!canMate()
   if(a.counter) travelButton(a.keeper?.[0]||tr('自助柜台'),a.shopName||tr('购物'),'counter')
   if($('inventory') && !a.counter && !a.people.some(p=>p[5])) {
     const door=map.gates.findIndex(g=>index.shops.includes(g.to))

@@ -52,6 +52,13 @@ class ActionButton(unittest.TestCase):
         self.assertEqual('', out.stderr)
         self.assertEqual([[32*24+12, 31*24+12], True], json.loads(out.stdout))
 
+    def test_a_door_rests_for_whoever_has_just_come_through_it(self):
+        r = self.run_node("""
+          const n=await import(%s), came={x:100,y:100,t:5000}
+          console.log(JSON.stringify([n.justCameIn(came,5100,100,100),n.justCameIn(came,6100,100,100),n.justCameIn(came,5100,112,100),n.justCameIn(null,5100,100,100)]))
+        """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
+        self.assertEqual([True, False, False, False], r)
+
     def test_offer_text_never_repeats_the_verb(self):
         r = self.run_node("""
           console.log(JSON.stringify([a.offerText('阿牧'), a.offerText('抛绳',{verb:'抛绳'}), a.offerText('鸟窝',{verb:'查看',front:1}),
@@ -68,48 +75,36 @@ class ActionButton(unittest.TestCase):
             P([talk(40),wild(20,{alt:'throw'})]), P([door(60),wild(15,{alt:'throw'})]),
             P([talk(10),wild(30,{alt:'throw'})]), P([{act:'interact',d:70,tier:0},wild(29)]), P([door(67),wild(48)])])
         """)
-        # a tier is only a limited bonus: a person at 60 pixels loses to a partner at 30
-        self.assertEqual({'primary': 'challenge', 'chip': 'interact'}, r[0])
-        # only a little farther: the person wins
+        # people and things come before a wild partner, whatever the distances
+        self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[0])
         self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[1])
-        # a partner right beside wins over a distant door
-        self.assertEqual({'primary': 'challenge', 'chip': 'interact'}, r[2])
-        # the door is a little nearer (plus 12): the door
+        self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[2])
         self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[3])
-        # the partner lying down is nearest: throw
-        self.assertEqual({'primary': 'throw', 'chip': 'interact'}, r[4])
-        # not the nearest, so it does not take over
-        self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[5])
-        self.assertEqual('throw', r[6]['primary'])
+        # throwing at a beaten one always has the large key, near or far, whatever else is there
+        for n in (4, 5, 6):
+            self.assertEqual({'primary': 'throw', 'chip': 'interact'}, r[n])
         self.assertEqual({'primary': 'challenge', 'chip': None}, r[7])
         self.assertEqual({'primary': 'throw', 'chip': None}, r[8])
         self.assertEqual({'primary': None, 'chip': None}, r[9])
         # a sneak throw is possible: battle plus the small second key for the ball
         self.assertEqual({'primary': 'challenge', 'chip': 'throw'}, r[10])
-        # a person at 40 (counts as 16) is nearer than a partner at 20; the sneak throw stays on
-        # the second key
         self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[11])
         # a sneak throw works beside a door too
-        self.assertEqual({'primary': 'challenge', 'chip': 'throw'}, r[12])
+        self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[12])
         # when the partner is not on the main key, the second key throws instead of starting a
         # battle
         self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[13])
-        # a partner at 29 pixels wins over a place at 70
-        self.assertEqual('challenge', r[14]['primary'])
-        # measured at the start of a game: a place (tier 1) at 67 pixels, a partner at 48
-        self.assertEqual('challenge', r[15]['primary'])
+        self.assertEqual('interact', r[14]['primary'])
+        self.assertEqual('interact', r[15]['primary'])
 
     def test_spot_still_reachable(self):
-        # Walking to a story place: the partner stays 25 pixels away while the place comes from 90
-        # to 10, and the place has to become the main key on the way.
+        # Walking to a story place with a wild partner at the heels: the key is the place's all along.
         r = self.run_node(self.PRELUDE + """
           let prev=null; const seq=[]
           for(const ds of [90,70,50,40,30,20,10]) { const x=P([door(ds),wild(25)],prev); prev=x.primary; seq.push(prev) }
           out(seq)
         """)
-        self.assertEqual('challenge', r[0])
-        self.assertEqual('interact', r[-1])
-        self.assertIn('interact', r[3:6])
+        self.assertEqual(['interact']*7, r)
 
     def test_partner(self):
         r = self.run_node(self.PRELUDE + """
@@ -141,8 +136,9 @@ class ActionButton(unittest.TestCase):
         # changes when the difference is large enough.
         r = self.run_node(self.PRELUDE + """
           let prev=null; const seq=[]
-          for(const [dd,dw] of [[30,20],[34,20],[30,22],[36,20],[40,20],[48,20]]) {
-            const x=P([door(dd),wild(dw)],prev); prev=x.primary; seq.push(prev)
+          const other=d=>({...door(d),act:'other'})
+          for(const [dd,dw] of [[30,31],[34,30],[30,22],[36,25],[40,30],[48,20]]) {
+            const x=P([door(dd),other(dw)],prev); prev=x.primary; seq.push(prev)
           }
           let prev2=null; const seq2=[]
           for(const [dt,dd] of [[30,40],[33,30],[30,34],[38,30]]) {
@@ -150,8 +146,8 @@ class ActionButton(unittest.TestCase):
           }
           out([seq,seq2,a.KEEP_ACTION])
         """)
-        self.assertEqual(['interact'] * 5 + ['challenge'], r[0])
-        self.assertEqual(['interact', 'interact', 'interact', 'interact'], r[1])
+        self.assertEqual(['interact'] * 5 + ['other'], r[0])
+        self.assertEqual(['throw'] * 4, r[1])  # twenty seconds on the large key
         self.assertEqual(12, r[2])
 
     def test_decide(self):
@@ -173,7 +169,7 @@ class ActionButton(unittest.TestCase):
             D({wild:{...wildT,down:17,rate:64}}), D({wild:{...wildT,down:17,rate:64,empty:true}}),
             D({wild:{...wildT,rate:40,empty:true}}), D({wild:{...wildT,rate:0,reason:'先对战'}})]))
         """)
-        self.assertEqual({'primary': 'challenge', 'chip': 'throw'}, r[0])   # A1 + A2
+        self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[0])
         self.assertEqual(r[0], r[1])  # an invitation does not take the action area
         self.assertEqual({'primary': 'interact', 'chip': 'duel'}, r[2])
         # already invited: no second invitation is offered
@@ -214,6 +210,124 @@ class ActionButton(unittest.TestCase):
           ]))
         """)
         self.assertEqual([True,False,True,False,True,False,True,False,None],r)
+
+    def test_story_people_and_things_then_water_then_creatures(self):
+        """The one order for the large key: first what one faces, then by class, never by distance."""
+        r = self.run_node("""
+          const up=(d,front=true)=>({d,front,reach:true,down:0,rate:0,reason:'',empty:false})
+          const D=(kind,d,front,w,more={})=>a.decide({interact:a.interactCandidate({id:1,kind,d,front,...more}),wild:w}).primary
+          console.log(JSON.stringify([
+            ['talk','sign','spot','door','prop','glint','skill','fish'].map(k=>D(k,37,true,up(5))),
+            D('talk',30,false,up(8)),D('talk',18,false,up(8)),D('fish',18,false,up(20)),D('tree',18,false,up(20)),
+            D('talk',50,true,up(20),{far:true}),D('spot',30,true,up(8),{id:{play:'skip'},water:true}),
+            D('tree',30,true,up(8)),D('rock',10,true,up(30))]))
+        """)
+        self.assertEqual([['interact']*8, 'challenge', 'interact', 'challenge', 'challenge', 'challenge', 'interact',
+                          'challenge', 'interact'], r)
+
+    def test_stopping_a_mount_beside_a_creature_starts_no_battle(self):
+        r = self.run_node("""
+          const up={d:12,front:true,reach:true,down:0,rate:40,reason:'',empty:false}, talk={act:'interact',d:20,tier:0,front:true}
+          console.log(JSON.stringify([a.decide({wild:up,riding:'land'}),a.decide({wild:{...up,down:9},riding:'land'}),
+            a.decide({wild:up,riding:'water'}),a.decide({wild:up,riding:'land',interact:talk}),a.decide({wild:up})]))
+        """)
+        self.assertEqual([[None, None], ['throw', None], [None, 'challenge'], ['interact', None],
+                          ['challenge', 'throw']], [[k['primary'], k['chip']] for k in r])
+
+    def test_things_before_trees_and_no_tree_twice(self):
+        """Wool on a hedge has the key from every side, and a tree searched just now leaves it free."""
+        r = self.run_node("""
+          const url=%s, I=p=>import(url+p)
+          const [W,C,n]=await Promise.all(['world.js','field/context.js','field/nearby.js'].map(I))
+          W.initWorld({field:{tile:24,forms:{},zones:[{name:'x'}],rooms:[],looks:[{}],items:{},regionIds:[]},partners:[]},{})
+          const rows=Array.from({length:12},(_,j)=>j===4?'......TTTT..........':'.'.repeat(20))
+          W.enterRegion(0,{rows,gates:[],furniture:[]})
+          const at=(x,y,face,scene)=>{
+            C.setState({players:[{face,pos:[x,y],region:0},{pos:[0,0],region:1}],scene:{lines:[null,null],people:[],signs:[],routes:[],glints:[],trip:null,...scene}},0)
+            n.promptNear(x,y)
+            return n.interactPick && (n.interactPick.id.site || n.interactPick.kind)
+          }
+          const wool={trip:{spots:[{id:'wool',x:8,y:4,label:'w'}]}}
+          console.log(JSON.stringify([at(204,134,4,wool),at(192,134,4,wool),at(222,134,2,wool),at(204,134,3,wool),
+            at(204,134,4,{}),at(204,134,4,{spent:[[8,4],[7,4],[9,4]]})]))
+        """ % json.dumps(WEB.as_uri()+'/'))
+        self.assertEqual(['wool']*4+['tree', None], r)
+
+    def test_a_button_nobody_has_read_yet_waits(self):
+        """One thing took the place of another: a press just then was for the old one. A button that
+        appears in an empty place answers at once, and so does whoever one walks to past the trees."""
+        r = self.run_node("""
+          let k=null; const at=(key,now,plain)=>{ k=a.follow(k,key,now,plain); return !!k && now-k.since<a.UNREAD }
+          console.log(JSON.stringify([at('a',1000),at('a',1016),at('b',1033),at('b',1200),at('b',1400),
+            at(null,1410),at('c',1500),at('c',1900),at(null,1950),at('d',2500),
+            at('tree',2600,true),at('tree',3000,true),at('person',3010),at('tree',3020,true)]))
+        """)
+        self.assertEqual([False, False, True, True, False, False, True, False, False, False,
+                          True, False, False, True], r)  # past a tree to somebody: at once
+
+    def test_a_thing_is_offered_only_within_a_few_steps_of_its_place(self):
+        """The large tree with two swings: below them and at the side, not from four cells away, not
+        from behind and not through a wall."""
+        r = self.run_node("""
+          const n=await import(%s), p={id:'mead_swing',x:22,y:18,wide:[-2,1]}
+          const solid=(i,j)=>j<=18&&j>=14&&i>=20&&i<=24, open=(i,j)=>!solid(i,j), fence=(i,j)=>open(i,j)&&j!==20
+          const at=(o,i,j,face)=>!!n.playReach(o,i*24+12,j*24+12,face,p)
+          console.log(JSON.stringify([at(open,20,19,4),at(open,23,20,4),at(open,24,19,2),at(open,19,18,6),
+            at(open,16,19,6),at(open,22,23,4),at(open,26,19,2),at(open,22,13,0),at(fence,22,21,4)]))
+        """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
+        self.assertEqual([True]*4+[False]*5, r)
+
+    def test_half_steps_and_a_turn_of_the_head_keep_the_key(self):
+        """Between two things the first one keeps the key while one shifts or turns a little, and also a
+        few pixels beyond the reach of a newcomer."""
+        r = self.run_node("""
+          const url=%s, I=p=>import(url+p)
+          const [W,C,n]=await Promise.all(['world.js','field/context.js','field/nearby.js'].map(I))
+          W.initWorld({field:{tile:24,forms:{},zones:[{name:'x'}],rooms:[],looks:[{}],items:{},regionIds:[]},partners:[]},{})
+          const rows=Array.from({length:12},()=>'.'.repeat(20))
+          W.enterRegion(0,{rows,gates:[],furniture:[]})
+          const spots=[{id:'push',x:9,y:5,label:'a'},{id:'road',x:9,y:4,label:'b'}], play=[{id:'orch_tub',x:8,y:4,verb:'v',name:'n'}]
+          const at=(x,y,face,scene)=>{
+            C.setState({players:[{face,pos:[x,y],region:0},{pos:[0,0],region:1}],scene:{lines:[null,null],people:[],signs:[],routes:[],glints:[],trip:null,...scene}},0)
+            n.promptNear(x,y)
+            return n.interactPick && (n.interactPick.id.site || n.interactPick.id.play)
+          }
+          const seen=new Set()
+          for(let k=0;k<80;k++) seen.add(at(200+Math.sin(k*1.7)*5,124+Math.cos(k*2.3)*5,k%%7?6:5,{trip:{spots}}))
+          const fresh=at(204,150,2,{}), walk=[]
+          for(const y of [150,168,174,182]) walk.push(at(204,y,4,{play}))
+          at(0,0,0,{})
+          console.log(JSON.stringify([[...seen],fresh,walk,at(204,174,4,{play})]))
+        """ % json.dumps(WEB.as_uri()+'/'))
+        self.assertEqual([['road'], None, ['orch_tub', 'orch_tub', 'orch_tub', None], None], r)
+
+    def test_the_key_is_the_friends_only_when_one_turns_to_them(self):
+        """On an open map, both seats alike: the friend beside, and things or people a step out of reach."""
+        r = self.run_node("""
+          const url=%s, I=p=>import(url+p)
+          const [W,C,n,m]=await Promise.all(['world.js','field/context.js','field/nearby.js','field/mate.js'].map(I))
+          W.initWorld({field:{tile:24,forms:{},zones:[{name:'x'}],rooms:[],looks:[{}],items:{},regionIds:[]},partners:[]},{})
+          const rows=Array.from({length:12},()=>'.'.repeat(20)), out=[]; let t=1e6
+          W.enterRegion(0,{rows,gates:[],furniture:[]})
+          const who=(i,j)=>({people:[[7,'x',3,i,j,0,0,false]]}), tub={play:[{id:'orch_tub',x:8,y:4,verb:'v',name:'n'}]}
+          for(const seat of [0,1]) {
+            const at=(y,face,scene={},side=40)=>{
+              const x=204, mine={face,pos:[x,y],region:0}, other={face:0,pos:[x+side,y],region:0}
+              C.setState({players:seat?[other,mine]:[mine,other],scene:{lines:[null,null],people:[],signs:[],routes:[],glints:[],trip:null,...scene}},seat)
+              n.promptNear(x,y)
+              const r=a.decide({interact:a.interactCandidate(n.interactPick)})
+              const o={b:{near:true},me:seat,name:'x',facing:n.facingTarget(face,side,0),around:n.crowded}
+              m.pickMate(r,o,t+=1e5); m.pickMate(r,o,t+=3000)
+              return r.primary
+            }
+            out.push([at(150,6),at(150,2),at(150,0),at(150,6,who(8,4)),at(190,4,tub),at(190,6,tub),
+              at(150,6,who(10,5),30),at(150,6,who(10,6))])
+          }
+          console.log(JSON.stringify(out))
+        """ % json.dumps(WEB.as_uri()+'/'))
+        # (somebody two steps straight ahead is already offered a talk)
+        self.assertEqual(['mate', None, None, None, None, 'mate', 'interact', 'interact'], r[0])
+        self.assertEqual(r[0], r[1])
 
     def test_somebody_straight_ahead_comes_before_nothing(self):
         """Two steps away the button already talks, but whatever is in reach still wins."""
@@ -414,12 +528,14 @@ class ActionButton(unittest.TestCase):
 
     def test_joining_a_battle_takes_the_large_key(self):
         r = self.run_node('''
-          const by=(r,asked,door)=>{ if(door) r.door=true; a.joinFirst(r,asked); return [r.primary,r.chip,r.extra??null] }
+          const by=(r,asked)=>{ a.joinFirst(r,asked); return [r.primary,r.chip,r.extra??null] }
           console.log(JSON.stringify([by({primary:'interact',chip:'throw'},true),by({primary:null,chip:null},true),
-            by({primary:'interact',chip:null},true,true),by({primary:'interact',chip:'throw'},false),
-            by({primary:'throw',chip:'interact'},true,true)]))''')
-        self.assertEqual([['join', 'interact', 'throw'], ['join', None, None], ['join', None, 'interact'],
-                          ['interact', 'throw', None], ['join', 'interact', 'throw']], r)
+            by({primary:'interact',chip:null},true),by({primary:'interact',chip:'throw'},false),
+            by({primary:null,chip:'throw'},true),by({primary:'interact',chip:'challenge'},true),
+            by({primary:'throw',chip:'interact'},true),by({primary:'throw',chip:null},true)]))''')
+        self.assertEqual([['join', 'throw', 'interact'], ['join', None, None], ['join', 'interact', None],
+                          ['interact', 'throw', None], ['join', 'throw', None],
+                          ['join', 'interact', 'challenge'], ['throw', 'join', 'interact'], ['throw', 'join', None]], r)
         # One source for the words: the hint above the head is read from the button.
         dock = (WEB / 'field/action_dock.js').read_text(encoding='utf-8')
         self.assertIn("join:'joinWild'", dock)

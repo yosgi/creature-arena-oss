@@ -14,13 +14,14 @@ import math
 
 from activities.life import PASSAGES, PEOPLE, PIERS, STROLLS
 from activities.skills import BY_ZONE
+from field.give_way import past_corners
 from field.trails import TRAILS
 from stories.homeland import STORM_SPOT
 from stories.meadow import ROAD_AWAKE
 from world import maps, north_map
 from world.places import SPOTS
 from world.regions import (SITES, GATES, MAPS, SIGNS, OUTDOORS, STORM_ZONES, TILE, TOWN, ZONES, cell,
-                           center, clear, neighbours, route)
+                           center, clear, neighbours, route, route_by_cells)
 from world.terrain import in_square
 
 # Cells (Chebyshev, as in regions.near_gate) kept free of spawns around these places.
@@ -292,8 +293,14 @@ def _walls(fights, ends, near):
 def stroll_route(pos, x, y, z):
     """Walk a resident around battle places, as a soft rule: first avoid the full REST ring, then
     a one-cell ring near the start and end, then only the place itself. If all fail or the
-    detour exceeds DETOUR plus 4 cells, take the normal route.
+    detour exceeds DETOUR plus 4 cells, take the normal route. Where a straight line would graze the
+    corner of a wall, they go from cell to cell instead.
     """
+    way = _stroll(pos, x, y, z)
+    return way if past_corners(pos, z, way) else route_by_cells(pos, center(x, y), z) or way
+
+
+def _stroll(pos, x, y, z):
     dest = center(x, y)
     plain = route(pos, dest, z, travel=True)
     fights = battle_cells(z)

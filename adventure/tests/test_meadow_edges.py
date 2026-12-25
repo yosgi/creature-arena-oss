@@ -1547,7 +1547,7 @@ class OtherWays(unittest.TestCase):
             for i in (0, 1):
                 f.players[i]['pos'] = center(54-i, 15)
                 f.act(i, 'interact', {'play': 'mead_nest'})
-            run(f, .3)
+            run(f, 1.5)  # they walk to the place before it first
             rows = {f.rest_view(i, MEADOW)[1] for i in (0, 1)}
             self.assertEqual({374 if way == 'flute' else 318}, rows, way)
 

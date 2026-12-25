@@ -179,14 +179,16 @@ class Doorway(unittest.TestCase):
 
     def test_in_a_doorway_the_key_leads_through_it_whoever_stands_there(self):
         """Every door and way of every map, for both seats, with people, the shop's helper, the
-        friend and a wild partner in the same place, whatever the key said before."""
+        friend and a wild partner in the same place, whatever the key said before. While a beaten one can
+        be caught, the way out is on the small key."""
         maps = [dict(rows=m['rows'], inspect=m.get('inspect'), gates=GATES[z], furniture=[], room=m.get('room'))
                 for z, m in enumerate(MAPS)]
         code = """
 const [url,maps,outdoors]=[%s,JSON.parse((await import('node:fs')).readFileSync(0,'utf8')),%d]
 const W=await import(url+'world.js'), C=await import(url+'field/context.js'), n=await import(url+'field/nearby.js'), A=await import(url+'actions.js')
 W.initWorld({field:{tile:24,forms:{},zones:maps.slice(0,outdoors).map(()=>({name:'x'})),rooms:[],looks:[],items:{},regionIds:[]},partners:[]},{})
-const bad=[]; let asked=0
+const bad=[], clock=performance.now.bind(performance); let asked=0, later=0
+performance.now=()=>clock()+later   // the key rests for a second after coming in
 // standing in front, knocked down behind, knocked down in front with no ball left
 const WILD=[{front:true,rate:90},{front:false,down:9,rate:90},{front:true,down:9,rate:90,empty:true}]
 maps.forEach((map,region)=>{ W.enterRegion(region,{...map,item:'x'})
@@ -195,10 +197,12 @@ maps.forEach((map,region)=>{ W.enterRegion(region,{...map,item:'x'})
     const base={counter:true,lines:[null,null],signs:[],routes:[],glints:[],trip:null,people:[],keeper:null}
     for(const more of [{people:[who(g.x,g.y)]},{people:[who(g.x,g.y-1),who(g.x+1,g.y),who(g.x,g.y+1)]},{keeper:['乙',1,'plain',g.x,g.y-.4,'']},{trip:{spots:[{id:'s',x:g.x,y:g.y,name:'丙',kind:'talk',trainer:1}]}},{people:[who(g.x+1,g.y)],trip:{eggs:{scene:{cast:{x:{at:pos}}}}}}]) {
       C.setState({players:seat?[other,me]:[me,other],scene:{...base,...more}},seat)
-      n.promptNear(...pos); n.promptNear(...pos)
+      n.promptNear(...pos)
+      if(n.interact===null) { later+=1100; n.promptNear(...pos) }
+      n.promptNear(...pos)
       const got=A.decide({interact:A.interactCandidate(n.interactPick),wild:{d:0,reach:true,...WILD[asked%%3]},counter:n.deskNear?'near':false},'throw')
-      asked++
-      if(n.interact!==k||got.primary!=='interact')bad.push([region,k,seat,face,n.interact,got.primary])
+      const door=asked++%%3===1?got.primary==='throw'&&got.chip==='interact':got.primary==='interact'
+      if(n.interact!==k||!door)bad.push([region,k,seat,face,n.interact,got.primary])
     } } }) })
 // One step aside whoever watches a scene is offered nothing, not even the door.
 W.enterRegion(0,{...maps[0],item:'x'})
@@ -214,21 +218,20 @@ console.log(JSON.stringify([asked>9000,bad.length,bad.slice(0,5)]))
         self.assertEqual([True, 0, []], json.loads(done.stdout))
 
     def test_a_catch_in_front_of_a_doorway_is_not_lost_to_the_door(self):
-        """Knocked down it lies there for a few seconds: the throw keeps the large key, whatever the
-        key said before, and the way out stays on the small one, also when the friend
-        invites, a partner wants out of its ball or one sits on a mount."""
+        """The throw has the large key and the door the small one, whatever the key said before, also
+        when the friend invites, a partner wants out of its ball or one sits on a mount: getting off is on the third."""
         code = """
 const url=%s, A=await import(url+'actions.js'), M=await import(url+'mounts.js'), {pickMate}=await import(url+'field/mate.js'), out=new Set()
 for(const prev of [null,'interact','throw','challenge']) for(const d of [0,6,16]) for(const wd of [4,16,40,90]) for(const front of [true,false]) {
   const got=A.decide({interact:A.interactCandidate({kind:'door',id:0,d,front,doorway:true}),wild:{d:wd,front:true,reach:true,down:9,rate:90}},prev)
-  const kept=[got.door===true]
+  const kept=[]
   for(const offer of [null,{by:1,id:4,kind:'five'}]) for(const ball of [null,['a','pichu',false]]) for(const ride of [[],[['off','','land'],['pet','','rapidash']],[['on','land','rapidash']]]) {
     const r={...got}, rides=M.pickRide(r,M.offers({forms:{rapidash:['x']}},{trip:{mount:{do:ride}}}),'door',true)
     const mate=pickMate(r,{b:{near:true,offer},me:0,name:'x',busy:true})
     A.ballChip(r,{ball})
-    kept.push(!rides.length&&!mate&&r.primary===got.primary&&r.chip===got.chip) }
+    kept.push(rides.length===(ride[0]?.[0]==='off'?1:0)&&(r.extra==='rideSide')===!!rides.length&&!mate&&r.primary===got.primary&&r.chip===got.chip) }
   out.add([got.primary,got.chip,kept.every(Boolean)].join(' ')) }
-// Everywhere else they get the small key as before.
+// The same with anything else beside the creature.
 const plain=()=>({primary:'throw',chip:'interact'}), a=plain(), b=plain(), d=plain()
 pickMate(a,{b:{near:true,offer:{by:1,id:4,kind:'five'}},me:0,name:'x'}); A.ballChip(b,{ball:['a','pichu',false]})
 M.pickRide(d,M.offers({forms:{rapidash:['x']}},{trip:{mount:{do:[['off','','land']]}}}),'door',true)
@@ -237,7 +240,7 @@ console.log(JSON.stringify([...out]))
 """ % json.dumps(WEB.as_uri()+'/')
         done = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, timeout=60)
         self.assertEqual(0, done.returncode, done.stderr[-1500:])
-        self.assertEqual(['throw interact true', 'mate ball rideSide'], json.loads(done.stdout))
+        self.assertEqual(['throw interact true', 'interact interact interact'], json.loads(done.stdout))
 
 
 if __name__ == '__main__':

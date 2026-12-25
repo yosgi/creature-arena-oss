@@ -23,6 +23,7 @@ EXIT = 46  # pixels around a road that leads away
 PATIENCE = .8  # seconds two stand still in one place before one steps to the side
 DETOUR = TILE*5  # pixels somebody walks further for a place beside the friend
 BEHIND = 32  # pixels along a lane of one cell in which one can only stand behind the other
+THROW = 102  # pixels a ball can be thrown (capture.py)
 SHOWS = 4  # seconds in which somebody looks at what they have just done
 
 
@@ -68,6 +69,9 @@ class Placing:
 
     def init_placing(self):
         self.turn = [None, None]  # (where, what to look at or None) of a trainer who steps aside
+        # For give_way.py: the way each came, on which map, and where they were a moment ago.
+        self.heels, self.heels_in, self.stepped = [[], []], [None, None], [None, None]
+        self.moved = [False, False]  # whether a trainer has not walked themselves since stepping aside
         self.stood = [([0, 0], 0), ([0, 0], 0)]  # where each trainer is, and since when
         self.yielded = [None, None]  # where the other one stood when a follower had to step aside
         self.errand = [None, None]  # what a trainer walks to: how to ask for it again
@@ -200,7 +204,7 @@ class Placing:
             self.turn_aside(i, way, at)
 
     def turn_aside(self, i, way, at):
-        self.paths[i], self.turn[i] = way, (way[0], at)
+        self.paths[i], self.turn[i], self.moved[i] = way, (way[0], at), True
         self.stood[i] = (list(self.players[i]['pos']), self.now)  # a step that gets nowhere ends (tick_placing)
 
         if self.follows(i):
@@ -336,8 +340,16 @@ class Placing:
         return (z not in HALLS and self.idle(i)
                 and not any(z in (playing(self) or ()) for playing in hooks('playing')))
 
+    def eyes(self, i, pos):
+        """Where a trainer who steps aside looks meanwhile: at what they are busy with, else where they
+        looked before. Nobody walks off, so the action key stays with the same thing."""
+        at, face = self.turn[i][1], self.players[i].get('face', 0)
+        return direction(at[0]-pos[0], at[1]-pos[1]) if at and dist(at, pos) > 2 else face
+
     def step_out(self, i, at=None):
         p, z, spot = self.players[i], self.players[i]['region'], self.side_step(i)
+        if self.inside(i):  # out of somebody: that is who they came to
+            at = at or min(self.people(z), key=lambda q: dist(q, p['pos']))
         way = way_to(p['pos'], spot, z, self.walls(i, z)) if spot else []
         if way:
             self.turn_aside(i, way, at)
@@ -406,8 +418,14 @@ class Placing:
                 return [x, y-TILE]
         return None
 
+    def beaten(self, i):
+        """Where a partner lies that this trainer can throw a ball at, or None."""
+        p = self.players[i]
+        lying = (m['pos'] for m in self.local[p['region']].values() if m['down'] > self.now)
+        return min((q for q in lying if dist(q, p['pos']) <= THROW), key=lambda q: dist(q, p['pos']), default=None)
+
     def attend_view(self, z):
-        here = [p['region'] == z and self.attention(n) for n, p in enumerate(self.players)]
+        here = [p['region'] == z and (self.attention(n) or self.beaten(n)) for n, p in enumerate(self.players)]
         return [[round(v) for v in at] if at else None for at in here]
 
     @staticmethod
