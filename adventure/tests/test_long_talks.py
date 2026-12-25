@@ -138,6 +138,7 @@ class LongTalks(unittest.TestCase):
 
 
 KEY = 'tide_reveal'  # said only once, and told in full here
+ELSEWHERE = 'dragon_print'  # another place that tells KEY to whoever has missed it
 
 
 class LostConnections(Talks):
@@ -150,8 +151,11 @@ class LostConnections(Talks):
 
         def point(f, i, key, ticket):
             page = old(f, i, key, ticket)
-            if key in (KEY, 'tide_quest'):
-                page['text'] = '旁白：很长。\n旁白：真的很长。' if f.told_long(i, key, ticket) else '旁白：短。'
+            if key in (KEY, 'tide_quest', ELSEWHERE):
+                name = KEY if key == ELSEWHERE else key
+                page['text'] = '旁白：很长。\n旁白：真的很长。' if f.told_long(i, name, ticket) else '旁白：短。'
+                if key == ELSEWHERE:
+                    page['text'] += '\n旁白：这里是另一处。'
             return page
         change = patch.object(Field, 'tide_point', point)
         change.start()
@@ -306,6 +310,44 @@ class LostConnections(Talks):
                     self.steps(.2)
                     f.tide_open(1-reads, KEY)
                     self.assertTrue(self.long(1-reads))  # who did not finish it still gets all of it
+
+    async def told_elsewhere(self, reads):
+        """Seat 0 speaks and seat 1 listens; only `reads` gets to the end. Then `reads` opens the other
+        place with the friend beside."""
+        f = await self.beside()
+        missed = 1-reads
+        self.assertTrue(self.long(0) and self.long(1))
+        self.end(reads)
+        self.press('dismiss', f.panel[missed][1], missed)
+        self.press('dismiss', f.panel[reads][1], reads)
+        self.steps(.2)
+        self.assertEqual([None, None], f.panel)
+        self.assertEqual([reads == 0, reads == 1], [self.knows(0), self.knows(1)])
+        f.tide_open(reads, KEY)  # the same place stays short
+        self.steps(.2)
+        self.assertFalse(self.long(reads))
+        for i in (0, 1):
+            if f.panel[i]:
+                self.press('dismiss', f.panel[i][1], i)
+        self.steps(.2)
+        f.tide_open(reads, ELSEWHERE)
+        self.steps(.2)
+        self.assertEqual(reads, f.listen[missed])
+        self.assertTrue(self.long(reads) and self.long(missed))
+        self.end(missed)
+        self.press('dismiss', f.panel[missed][1], missed)
+        self.press('dismiss', f.panel[reads][1], reads)
+        self.steps(.2)
+        self.assertTrue(self.knows(missed))
+        f.tide_open(reads, ELSEWHERE)
+        self.steps(.2)
+        self.assertFalse(self.long(reads))
+
+    async def test_another_place_tells_it_to_a_speaker_who_did_not_finish(self):
+        await self.told_elsewhere(1)
+
+    async def test_another_place_tells_it_to_a_listener_who_did_not_finish(self):
+        await self.told_elsewhere(0)
 
     async def test_a_friend_who_comes_while_the_short_words_are_read(self):
         f = await self.start()
