@@ -277,7 +277,8 @@ def fire(f):
     s = f.egg_scene
     if s and s['egg'].id == 'skewers' and (grill := s['props'].get('grill')):
         return grill in ('done', 'lit')
-    return f.egg_props.get('skewers.grill', [None])[0] == 'lit'
+    state, day = f.egg_props.get('skewers.grill', (None, None))
+    return state == 'lit' and (day is None or day == f.egg_morning())
 
 
 def painted(f):

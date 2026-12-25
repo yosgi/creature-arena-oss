@@ -21,8 +21,8 @@ msgstr "Ampharos's head is warm and smells a little of sunshine."
 
 #. said by 乔叔
 #: server/stories/dragon_photo.py
-msgid "它肯吃东西了！都别动，我上楼拿相机。"
-msgstr "It's eating! Nobody move, I'll run up and get my camera."
+msgid "都别动，就这样！我上楼拿相机。"
+msgstr "Nobody move, just like that! I’ll run up and get my camera."
 
 #. said by A
 #: server/stories/dragon_photo.py

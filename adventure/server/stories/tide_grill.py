@@ -1,15 +1,20 @@
 """The skewer stall on the quay of Tide town and its easter egg (story_script.md, 彩蛋 1): the sea
 wind blows the charcoal out until Charmander, Charmeleon or Charizard walks in front."""
+from activities.items import ITEMS
+from creatures.field_data import CATALOG, FORMS
+from i18n import say
 from stories import eggs
 from stories.eggs import (Cast, Egg, Picture, Take, emote, face, go, line, mark, pose, prop, sound,
                           together, wait)
 from stories.episode import Episode
+from stories.tide_folk import fire
 from world.regions import Z
 from world.sky import RAIN
 
 COOK = 'tide_cook'
 EGG = 'skewers'
-REACH = 82  # pixels from the owner: the whole front of the stall
+REACH = 60  # pixels from the owner for a talk
+FRONT = 86  # the whole front of the stall, for whoever brings the fire
 STALL = (31, 34)  # the tray; the partner stands south of it, its owner at the fire
 POST = (30, 34)
 MARK = (31.5, 34)  # what the page outlines: the fire, not the man beside it
@@ -85,7 +90,7 @@ BIG = Take(
 EGGS = (Egg(
     EGG, '海边烤串', 'tide_town', at=(31, 35), place=COOK,
     who=eggs.family('charmander', 'small', 'middle', 'big'),
-    label='烤串摊', verb='借个火', reach=REACH+4,
+    label='烤串摊', verb='借个火', reach=FRONT,
     local=('摊主', '谁能借个火？'), local_at=POST,
     cast={'cook': Cast(spot=COOK, face='east')}, props={'grill': STALL, 'apron': (31, 35)},
     takes={'small': SMALL, 'middle': MIDDLE, 'big': BIG}, again='day',
@@ -93,11 +98,33 @@ EGGS = (Egg(
     front=(28.6, 33.6, 32.8, 35.6), sides=(((33, 35), (34.2, 35)), ((29, 36), (28, 35)))),)
 
 
+def can_light(f, i):
+    """Any other fire Pokemon in front can light the charcoal for a day; in the rain nobody can."""
+    p = f.players[i]
+    form = f.books[i][p['slot']]['form']
+    return 'fire' in (CATALOG[form][0], CATALOG[form][6]) and not f.egg_seen(EGG) and not fire(f) and f.sky not in RAIN
+
+
+def light(f, i):
+    if not can_light(f, i):
+        return
+    f.egg_props[EGG+'.grill'] = ['lit', f.egg_morning()]
+    who = f.books[i][f.players[i]['slot']]['form']
+    rows = [('旁白', say('{mon}对着炭轻轻吹了一口。', mon=FORMS[who])), ('摊主', '着了！着了着了！……哎，今天总算能开张。')]
+    if f.life.bags[i].get('skewer', 0) < ITEMS['skewer'][1]:
+        f.life.bags[i]['skewer'] = f.life.bags[i].get('skewer', 0)+1
+        rows.append(('摊主', '头一串，归它。拿着！'))
+    f.want_save = True
+    f.tell(i, rows, '烤串摊', cue='surge')
+
+
 def words(f):
     """What the owner says to everybody else, by what happened at the stall."""
+    if not f.egg_seen(EGG) and fire(f):
+        return '今天火旺着呢。就是不知道明天的风答不答应。'
     if not f.egg_seen(EGG):
         return ('下雨好。下雨天，谁家的火都点不着。' if f.sky in RAIN else
-                '收摊？火都没点着，收什么摊。' if f.life.night(f.now) else '这风！今天算是白串了。')
+                '收摊？火都没点着，收什么摊。' if f.life.night(f.now) else '这风！一点就灭。……你们有没有自己会冒火的伙伴？借我一口。')
     if f.egg_seen(EGG, 'big'):
         day = f.egg_log[EGG]['big']['day']
         return ('眉毛会长回来的。……会的吧？' if day == f.life.day(f.now) else
@@ -108,7 +135,8 @@ def words(f):
 
 
 def panel(f, i, key, ticket):
-    return f.story_panel(dict(ticket=ticket, id=key, title='摊主', text='「'+words(f)+'」', buttons=[],
+    return f.story_panel(dict(ticket=ticket, id=key, title='摊主', text='「'+words(f)+'」',
+                              buttons=[['light', '让伙伴点上']] if can_light(f, i) else [],
                               form='', level=0))
 
 
@@ -125,4 +153,4 @@ EPISODE = Episode(
     register=lambda places: places.spot(COOK, Z('tide_town'), *POST, '摊主', 'story', trainer=6,
                                         outfit='tide_cook', reach=REACH),
     places=frozenset({COOK}), talks=frozenset({COOK}), panel=panel, decorate=decorate,
-    resolve=lambda f, i, key, cmd: None, beside=True, eggs=EGGS)
+    resolve=lambda f, i, key, cmd: light(f, i) if cmd == 'light' else None, beside=True, eggs=EGGS)

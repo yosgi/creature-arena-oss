@@ -32,8 +32,8 @@ msgid "钓鱼"
 msgstr "Fish"
 
 #: web/battle_intro.js
-msgid "前面就是{trial}……"
-msgstr "{trial} awaits..."
+msgid "{mine}往前站了一步！"
+msgstr "{mine} takes a step forward!"
 
 #: web/battle_intro.js
 msgid "{mine}深吸了一口气！"
@@ -596,8 +596,12 @@ msgid "在{place}。"
 msgstr "It's in {place}."
 
 #: web/field/guide.js
-msgid "可以从「{name}」过去。"
-msgstr "You can get there by way of {name}."
+msgid "走「{name}」过去。"
+msgstr "Take the way to {name}."
+
+#: web/field/guide.js
+msgid "先出门。"
+msgstr "Go outside first."
 
 #: web/field/guide.js
 msgid "可以去挑战{name}。"
@@ -630,6 +634,10 @@ msgstr "People"
 #: web/field/guide.js
 msgid "路上的事"
 msgstr "Stories"
+
+#: web/field/guide.js
+msgid "现在就去"
+msgstr "Go there now"
 
 #: web/field/guide.js
 msgid "这段旅程先走到这里。前面的路还在修，修好以前，可以坐小火车、钓鱼、骑伙伴出海，或者去看看认识的人。"

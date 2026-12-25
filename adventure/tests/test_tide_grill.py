@@ -5,7 +5,9 @@ from math import dist
 from pathlib import Path
 from unittest import mock
 
+from activities.life import HOUR
 from stories import eggs
+from stories.tide_folk import fire
 from stories.tide_grill import COOK, EGG, EGGS, STALL
 from test_eggs import EggCase
 from world.places import SPOTS
@@ -72,6 +74,7 @@ class Grill(EggCase):
             self.calm(self.f, .2)
             self.f.party[0] = [0]
             self.f.sync_lead(0)
+            self.f.players[0]['pos'] = center(31, 35)  # they step aside to watch; now up to the owner again
             self.press()
             words = self.f.actions(0)['dialogue'][0]['text']
             self.clear(self.f)
@@ -82,6 +85,35 @@ class Grill(EggCase):
             self.play(45)
             lines.append(said())
         self.assertEqual(4, len(set(lines)), lines)
+
+    def test_any_other_fire_partner_can_light_it_for_the_day(self):
+        f = self.f
+        f.players[0]['pos'] = center(31, 35)
+        lit = lambda: ['light', '让伙伴点上'] in f.actions(0)['buttons']
+        self.press()
+        self.assertFalse(lit())  # Squirtle and the like only hear the complaint
+        self.clear(f)
+        self.give('growlithe')
+        f.sky = '小雨'
+        self.press()
+        f.sky = '小雨'
+        self.assertFalse(lit())
+        self.clear(f)
+        f.sky = '晴'
+        self.press()
+        f.sky = '晴'
+        self.assertTrue(lit())
+        had = f.life.bags[0].get('skewer', 0)
+        f.act(0, 'resolve', [f.panel[0][1], 'light'])
+        self.assertTrue(fire(f))
+        self.assertEqual(had+1, f.life.bags[0]['skewer'])
+        self.assertFalse(f.egg_seen(EGG), 'the scene with Charmander is still to come')
+        self.clear(f)
+        self.press()
+        self.assertFalse(lit())
+        self.assertIn('火旺着', f.actions(0)['dialogue'][0]['text'])
+        f.life.offset += 24*HOUR
+        self.assertFalse(fire(f), 'the wind of the next day')
 
     def test_the_owner_stands_at_the_fire(self):
         x, y = STALL

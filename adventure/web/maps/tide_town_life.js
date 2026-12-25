@@ -54,8 +54,16 @@ const tilt = (t, rest) => {
 export const poses = { seesaw: (p, t) => { const a = tilt(t, p.rest); return [0, (p.x < 36 * T + 12 ? -1 : 1) * Math.sin(a) * 32] }, peek: () => [0, 0] }
 
 const CLOTH = [['#f4ead6', '#e8a35c', '#7fb0c8'], ['#e58fa8', '#f4ead6', '#8fbf9a'], ['#b79cf0', '#f2d06a', '#f4ead6']]
+// The washing over the rail of the balcony: taken in for the night and in the rain, like that on the lines.
+const RAIL = [[-36, 13, 15, '#e8a35c', '#c47f3c'], [6, 10, 12, '#7fb0c8', '#5a8aa4'], [18, 14, 17, '#f1e2c2', '#cdbb95']]
+function rail({ art, t }, u, v) {
+  for (const [x, w, h, color, fold] of RAIL) {
+    for (let i = 0; i < w; i++) art.rect(u + x + i, v - 63, 1, h + Math.sin(t * 2.1 - i * .5 + x) * .8, i % 5 === 4 ? fold : color)
+    art.rect(u + x, v - 63, w, 1, '#fff4dc')
+  }
+}
 export const live = {
-  tide_home(E, u, v, o, k) { lit(E, u, v, homePanes[k], k * 11 + 40); glance(E, u, v, k); const [x, y] = CHIMNEY[k]; if (k !== 0) smoke(E, u + x, v + y, k + 7, .8) },
+  tide_home(E, u, v, o, k) { if (k === 1 && !(E.dark > .6 || E.wet > .15)) rail(E, u, v); lit(E, u, v, homePanes[k], k * 11 + 40); glance(E, u, v, k); const [x, y] = CHIMNEY[k]; if (k !== 0) smoke(E, u + x, v + y, k + 7, .8) },
   tt_lamp({ art, t, dark }, u, v) { if (dark > .1) { art.rect(u + 8, v - 41, 5, 7, '#fff2b8'); art.glow(u + 10, v - 37, 17 + Math.sin(t * 3 + u) * 1.5, '#ffd58a77') } },
   tt_line({ art, t, dark, wet }, u, v, o, k) {
     art.line(u, v - 38, u + 24, v - 35, '#e9e0cc', 1); art.line(u + 24, v - 35, u + 48, v - 38, '#e9e0cc', 1)
@@ -240,7 +248,7 @@ export const tools = {
 }
 // ---- Roads that are not open yet: a fence of odd posts, a lantern, and what lies about ----
 const TRAIL = [492, 330] // the trestles across the forest path
-const NORTH = [780, 166] // and across the road to the meadow
+const NORTH = [780, 138] // and across the road to the meadow
 function shut(E) {
   for (const g of E.shut || []) {
     if (g.x === 19 && g.y === 13 && seen(E, TRAIL[0], TRAIL[1])) {

@@ -92,6 +92,10 @@ msgid "把脸伸进去"
 msgstr "Put your face in"
 
 #: server/world/maps/tide_town.py
+msgid "不照了"
+msgstr "Step back out"
+
+#: server/world/maps/tide_town.py
 msgid "照相馆的立牌"
 msgstr "Photo studio cut-out"
 

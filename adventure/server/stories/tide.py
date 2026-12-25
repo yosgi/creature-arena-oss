@@ -8,6 +8,7 @@ from copy import deepcopy
 from math import dist
 
 from field.dialogue import ALONE, JOINT, SPENDING
+from field.movement import direction
 from field.together import WITNESS
 from i18n import listing, say, segments, spoken
 from stories.dragon_photo import LEAD, OLD, PHOTO_FLAG, PHOTO_PANELS, PRINT, DragonPhoto
@@ -169,6 +170,7 @@ STORY_SPOTS = {'tide_opening', 'tide_quest', 'tide_bakery', 'tide_reveal', 'tide
 QUEST_LATE = (('乔叔', '你们俩有一个答应帮我跑一趟了。灯塔下面那只电龙，好几天没正经吃东西了，愁得我也吃不下。'),)
 REWARD = 'fisher'
 AMOUNT = 3
+BESIDE_IT = 110  # pixels: a friend further off is not in the picture beside it, and says nothing
 
 
 class TideStory(TideScenes, DragonPhoto):
@@ -188,6 +190,11 @@ class TideStory(TideScenes, DragonPhoto):
         self.tide_story['active'] = True
         for i in ([0] if self.solo else [0, 1]):
             self.tide_open(i, 'tide_opening')
+        # They look at each other: a partner stands behind its trainer, and above them the marks of the talk
+        # would lie on it.
+        a, b = self.players
+        a['face'], b['face'] = (direction(b['pos'][0]-a['pos'][0], b['pos'][1]-a['pos'][1]),
+                                direction(a['pos'][0]-b['pos'][0], a['pos'][1]-b['pos'][1]))
 
     def tide_state(self):
         return deepcopy(self.tide_story)
@@ -264,11 +271,19 @@ class TideStory(TideScenes, DragonPhoto):
         kept = self.__dict__.setdefault('tide_pairs', {})  # rooms from before have none
         if ticket not in kept:
             j = self.company(i)
-            near = j is not None and dist(self.players[i]['pos'], self.players[j]['pos']) <= WITNESS
+            near = j is not None and dist(self.players[i]['pos'], self.players[j]['pos']) <= (
+                BESIDE_IT if self.players[i]['region'] == TOWN else WITNESS)
             for old in [t for t in kept if t < ticket-8]:
                 del kept[old]
             kept[ticket] = near
         return kept[ticket]
+
+    def qiao_beside(self, ticket):
+        """Where Uncle Qiao was when this page was opened: he walks on, but what is being read stays."""
+        if self.__dict__.get('qiao_seen', (None,))[0] != ticket:
+            qiao = self.life.residents[4]
+            self.qiao_seen = (ticket, 'near' if self.near_dragon_stands(qiao) else 'town' if qiao.z == TOWN else 'home')
+        return self.qiao_seen[1]
 
     def tide_cast_lines(self, i, rows, alone):
         """rows with the friend beside, else what this trainer says alone."""
@@ -391,6 +406,7 @@ class TideStory(TideScenes, DragonPhoto):
             title, text, buttons, photo = self.photo_panel(i, key)
         elif key == DRAGON:
             title, form = '电龙', 'ampharos'
+            qiao = self.qiao_beside(ticket)
             if choice:
                 if self.dragon_photo():
                     text = self.dragon_greeting()
@@ -407,8 +423,8 @@ class TideStory(TideScenes, DragonPhoto):
             elif not story['accepted']:
                 text = ('电龙正在灯塔旁吃面包。乔叔还在附近。' if fed else
                         '一只电龙坐在灯塔下面，望着海。旁边的乔叔直叹气，好像正想找人帮忙。'
-                        if self.near_dragon_stands(self.life.residents[4]) else
-                        '一只电龙坐在灯塔下面，望着海，一动也不动。' if self.life.residents[4].z == TOWN else
+                        if qiao == 'near' else
+                        '一只电龙坐在灯塔下面，望着海，一动也不动。' if qiao == 'town' else
                         '一只电龙坐在灯塔下面，望着海。灯塔的窗子亮着，里面有人在叹气。')
             elif not story['heard']:
                 if self.told_long(i, MEET_TALK, ticket) or not story['met']:

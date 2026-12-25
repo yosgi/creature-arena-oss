@@ -14,13 +14,13 @@ TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT...,.......TTTTTTTTTTTTTTTT
 TTTTTTTT,T..,.TTTTTT..,.......TdddTT.........,....TTTT,T,.,...TT
 TTTTT......,...TTT.........,...dddTTT,,.......,TTTTTTT....TT..TT
 TTTTT...,...TTTTTTT.,....T.....ddd..............TTTT,,..,,....TT
-TTTTT,,.......TTTT.....T.......ddd.,,,,.,,......T....,,,......TT
-TTTTT...,,,,.T...T....T...,....ddd..........,,,,T..T....,,,,..TT
-TT..,,,,.......,.....,......,.ddd...,,,.,,,,....TTTT.T,,......TT
-TT...,..,,.......,.......,....ddd.....,,,...,...,.....,ppppp..TT
-TTT,...,...,,................ddddddd,,....,,..,..,,,,..ppppp.TTT
-TT...,,..,........T..........ddd.,.ddddd,,..,...,...dddddd,.,.TT
-TT.,.,.,..,.................dddd....,..dddddd,...dddd.,.,..,,TTT
+TTTTT,,.......TTTTd....T.......ddd.,,,,.,,......T....,,,......TT
+TTTTT...,,,,.T...Td...T...,....ddd..........,,,,T..T....,,,,..TT
+TT..,,,,.......,..d..,......,.ddd...,,,.,,,,....TTTT.T,,......TT
+TT...,..,,.......,dd.....,....ddd.....,,,...,...,.....,ppppp..TT
+TTT,...,...,,......d.........ddddddd,,....,,..,..,,,,..ppppp.TTT
+TT...,,..,........Td.........ddd.,.ddddd,,..,...,...dddddd,.,.TT
+TT.,.,.,..,........d........dddd....,..dddddd,...dddd.,.,..,,TTT
 TT....,....,...,...ddd..dddddddd...,.,,..,..dddddddd.,........TT
 TT.,.,d...,...,..T.dddddddddddd..,..,..,,..,.,..ddddvvv....,,TTT
 TT.,.,ddddddddddddddddd.....dddd...,.,.WWWWWWWW..,ddvvv....,,.TT
@@ -40,8 +40,8 @@ TTT..........c.......c......cccccccc.......ccccccccccv.......TTT
 TT..sppppppppccccccccccccccccccccccccccccccccccccccccBcccccc..TT
 TT..sppppppppppcccccccccccccccccccccccccccWWWWWWWWWWcBcccccc..TT
 TTTWWWWSSWWWsssssWWWWWWtttWWWWWSSSWWWWWWWWW~~~~~~~~WWVWWccc...TT
-TTsssssssssssssssKhhhhtKSShKssqqqqqqqqqqqq~~~~~~~~~~~~WWWSSWWWTT
-TTssssssssssssss~KhhhhhhSSKKssqqqqqqqqqqqq~~~~~~~~~~~sssssssssTT
+TTsssssssssssssssKhhhhtKSShKqqqqqqqqqqqqqq~~~~~~~~~~~~WWWSSWWWTT
+TTssssssssssssss~KhhhhhhSSKKqqqqqqqqqqqqqq~~~~~~~~~~~sssssssssTT
 TTssssssssssss~~~KKttttttttKssqqqqqqqqqqqq++ggggg+~~~sssssssssTT
 TTsssssssssss~~~KKttttttttKKssqqqqqqqqqqqq++ggggg+~~~sssssssssTT
 TTssssssssss~~~~KKttttttttK~~s~~~+++~~~~~+++ggggg+~~~~ssssssssTT
@@ -220,8 +220,8 @@ PLAY = [
                     night='围栏上挂着一盏灯。树锯了一半，留了张纸条：「明天接着锯」。',
                     rain='木牌上写着「大风刮倒了一棵树，锯开了再走」。锯末泡了雨，软乎乎的，像一碗燕麦粥。')),
     # North, until Ampharos is looked after: the note is Uncle Qiao's.
-    dict(id='tide_north_shut', at=(32, 7), do='look', verb='看看', name='拦路的围栏', shut='windmill_meadow',
-         aim=(0, -1), walls=tuple(block(30, 3, 34, 6)),
+    dict(id='tide_north_shut', at=(32, 6), do='look', verb='看看', name='拦路的围栏', shut='windmill_meadow',
+         aim=(0, -1), walls=tuple(block(30, 3, 34, 5)),
          lines=dict(day='木牌上贴着张纸条：「去风车草原的，先到灯塔下来找我一趟。乔叔」。',
                     night='围栏上挂着一盏灯，照着一张纸条：「去风车草原的，先到灯塔下来找我一趟。乔叔」。')),
     # The ferry: before the bay is part of the story it waits here. The same waves took the boards of the boardwalk.

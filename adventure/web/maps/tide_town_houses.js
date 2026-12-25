@@ -385,9 +385,8 @@ const HOMES = [
     for (const [a, b] of [[-46, -20], [48, 20]]) p.line(a, -46, b, -10, DARK, 2, 3)
     longRoof(p, -42, 42, -118, -60, 60, -80, '#5b7a5a', { tile: 'scale', seed: 14, curl: 4, moss: .15 }); chimney(p, -34, -128, 10, 20)
     pane(p, -34, -72, 12, 13); pane(p, 20, -72, 12, 13); door(p, -7, -76, 14, 26, '#7f9a6a', { window: true }); p.fill(-20, -50, 40, 4, DARK, 2)
-    // A balcony with washing over the rail.
+    // A balcony; tide_town_life.js hangs the washing over the rail when it is dry.
     p.plank(-46, -50, 92, 4, WOOD, 4); for (let x = -45; x < 46; x += 6) p.fill(x, -62, 2, 12, WOOD, x < 0 ? 4 : 3); p.plank(-46, -63, 92, 3, WOOD, 4)
-    for (const [x, w, h, c] of [[-36, 13, 15, '#e8a35c'], [6, 10, 12, '#7fb0c8'], [18, 14, 17, CREAM]]) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) p.set(x + i, -63 + j, K(c)[j < 1 ? 5 : i % 5 === 4 ? 2 : j > h - 3 ? 3 : 4])
     pane(p, -44, -32, 14, 13, { frame: DARK }); pane(p, 26, -32, 14, 13, { frame: DARK }); flowerbox(p, -47, -14, 20, ['#e58fa8', CREAM], 4); door(p, -8, -28, 16, 28, '#8c4a3c', { window: 'half', arch: true, trim: TAN })
     crate(p, 24, 1, 16, 10); crate(p, 27, -9, 12, 9, BLEACH); bush(p, -36, 1, 6, 3)
   } },
