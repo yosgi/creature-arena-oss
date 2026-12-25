@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from stories.meadow_data import MEADOW
-from world.regions import MAPS
+from world.regions import MAPS, center
 
 CAMERA = (Path(__file__).resolve().parents[1] / 'web/world/camera.js').as_uri()
 STORY = Path(__file__).resolve().parents[1] / 'web/maps/windmill_meadow_story.js'
@@ -118,6 +118,33 @@ class View(unittest.TestCase):
         self.assertLessEqual(got[0][0], -72, got)  # as wide as the buttons at the side
         self.assertGreaterEqual(got[0][1], 100)  # and the two are not under those on the left
         self.assertGreaterEqual(got[1][1], 60)
+
+    def test_near_each_other_they_wake_it_in_one_picture(self):
+        """Wherever the two stand in front of the lane: one Snorlax, its face and both of them in the picture."""
+        from picture import draw, game  # they start a whole server
+        from stories.meadow_data import ASIDE, BACK, FRONT
+        g = game('windmill_meadow', ((50, 24), (52, 24)))
+        g.field.flags['meadow_met'] = '1'
+        g.field.tide_story['active'] = True
+        led = [pair for places in (FRONT, BACK, ASIDE['fight']) for pair in (places, places[::-1])]
+        free = [((52, 24), (55, 26)), ((55, 26), (50, 24)), ((51, 29), (55, 26)), ((50, 20), (51, 27)), ((47, 24), (52, 22))]
+        points = [[center(*c) for c in pair] for pair in led+free]
+        got = draw(g, 'const PAIRS=%s, LED=%d;' % (json.dumps(points), len(led))+"""
+          const M=await import(url+'maps/windmill_meadow_story.js'), base=D.view[0].scene.trip.mead, bad=[]
+          const move=(way,phase,at,walk)=>({move:{way,phase,at,n:4,lead:0,both:true},...walk&&{walk:{at:0,speed:0,path:[[1300,596],walk]}}})
+          const stages=[move('flute','hands',-1),move('bread','hands',-1),...['flute','bread','fight','lullaby'].map(q=>move(q,'show',-3)),
+            move('flute','show',-7.5),move('flute','leave',-1,[1290,560]),move('fight','leave',-1,[1270,640])]
+          for(const size of [[450,270],[640,360]]) for(const stage of stages) for(const at of PAIRS) {
+            if(stage.move.phase!=='hands' && PAIRS.indexOf(at)>=LED) continue
+            now+=30
+            for(let n=0;n<60;n++) {
+              for(const v of D.view) v.scene.trip.mead={...base,now,move:{...stage.move,at:now+stage.move.at},...stage.walk&&{walk:{...stage.walk,at:now}}}
+              couch(at,{size},1) }
+            const [a,b]=[0,1].map(i=>({...W.viewOf(i)})), [u,v]=M.faceNow(D.view[0].scene.trip.mead,now)
+            const holds=([x0,y0,x1,y1])=>x0>=a.x&&y0>=a.y&&x1<=a.x+a.w&&y1<=a.y+a.h
+            if(a.x!==b.x||a.y!==b.y||!holds([u-24,v-26,u+24,v+18])||!at.every(([x,y])=>holds([x-14,y-44,x+14,y+8]))) bad.push([size[0],stage.move,at,a,b]) }
+          out(bad)""")
+        self.assertEqual([], got)
 
     def test_who_wakes_it_alone_sees_it_in_their_half(self):
         got = node('''

@@ -516,7 +516,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(!indoor)to(tide.camera(k,u,v,t,joined))
     if(!indoor)to(bay.camera(s.scene.trip,k,u,v,t,joined))
     if(!indoor)to(north.camera(s.scene.trip,k,co?[k,1-k].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[k]],u,v,w,h,t))
-    if(!indoor)to(meadow.camera(s.scene.trip,k,u,v,w,h,t,pos.filter((p,i)=>p && s.players[i].region===region && (i===k || Math.hypot(p[0]-u,p[1]-v)<h/2)),lone===null?null:[...pos[k],lone]))
+    if(!indoor)to(meadow.camera(s.scene.trip,k,u,v,w,h,t,pos.filter((p,i)=>p && s.players[i].region===region && (i===k || split && lone===null || Math.hypot(p[0]-u,p[1]-v)<h/2)),lone===null?null:[...pos[k],lone]))
     if(!indoor && aside)to(asideCamera(s.scene.trip,k,u,v,t))
     if(!indoor)to(ranchCamera(s.scene.trip,k,u,v,pos[k],t,whole,split && !whole))
     // Somebody looks at something far away: the picture moves there with them.
@@ -546,9 +546,10 @@ export function drawView(c,s,me,w,h,t,cam) {
   })
   if(split) {
     // Each half of the screen has its own camera; together or apart: world/camera.js.
-    const P=cam?.pts||couch?.pts||looks, hall=!!head, points=hall?gather(P,w,h):P
+    const P=cam?.pts||couch?.pts||looks, hall=!!head, close=hall||indoor?0:meadow.together(s.scene.trip,pos.map((p,i)=>s.players[i].region===region?p:null),t)
+    const near=hall||close?gather(P,w,h):P, points=close?P.map((p,i)=>p.map((v,n)=>v+(near[i][n]-v)*close)):near
     const cams=[0,1].map(i=>splitCamera(points[i],points[1-i],w,h))
-    if(cams[me].apart && s.players[1-me].region===region) lone=Math.abs(looks[0][0]-looks[1][0])/(Math.hypot(looks[0][0]-looks[1][0],looks[0][1]-looks[1][1])||1)
+    if(cams[me].apart>0 && s.players[1-me].region===region) lone=Math.abs(looks[0][0]-looks[1][0])/(Math.hypot(looks[0][0]-looks[1][0],looks[0][1]-looks[1][1])||1)
     // One picture turns away for both or not at all; two halves that have parted each follow their own.
     const usual=halves(points,w,h,inside)
     whole=!usual[me].half
