@@ -282,6 +282,31 @@ class LostConnections(Talks):
         self.steps(.2)
         self.assertFalse(self.long(0))
 
+    async def test_each_had_it_open_alone_and_one_did_not_finish(self):
+        """Later the one who knows it is told the short words, since the friend beside does not listen."""
+        for reads in (0, 1):
+            for first in (0, 1):
+                with self.subTest(reads=reads, first=first):
+                    f = await self.start()
+                    f.players[1].update(region=f.players[0]['region'])
+                    f.tide_open(first, KEY)
+                    f.tide_open(1-first, KEY)
+                    self.steps(.2)
+                    self.assertEqual([None, None], f.listen)
+                    self.assertTrue(self.long(0) and self.long(1))
+                    self.press('dismiss', f.panel[1-reads][1], 1-reads)
+                    self.end(reads)
+                    self.read(reads)
+                    self.steps(.2)
+                    self.assertEqual([None, None], f.panel)
+                    f.tide_open(reads, KEY)
+                    self.steps(.2)
+                    self.assertFalse(self.long(reads))
+                    self.press('dismiss', f.panel[reads][1], reads)
+                    self.steps(.2)
+                    f.tide_open(1-reads, KEY)
+                    self.assertTrue(self.long(1-reads))  # who did not finish it still gets all of it
+
     async def test_a_friend_who_comes_while_the_short_words_are_read(self):
         f = await self.start()
         f.players[1].update(region=RANCH)
