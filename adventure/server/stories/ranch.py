@@ -34,7 +34,7 @@ PAID = 'ranch_paid'  # the amount, or "a,b" by seat when they paid together
 GIFT = (('bread', 2), ('charm', 1))
 HERDER = 6
 HERDER_LOOK = 12
-HERDER_OUTSIDE = (25, 22)
+HERDER_OUTSIDE = (26, 22)  # with room for whoever stands beside the lamb
 SHEEP_HOME = (24, 22)
 # How a first battle with him ended, 'lost' or 'left': nobody tells it all from the beginning again,
 # and Xiaojuan stays awake.
@@ -88,9 +88,11 @@ CLUE = (
 )
 EXPOSE = (
     ('阿响', '你们回来得正好。它刚才还……', 'axiang:show xiaomang:sigh'),
-    ('阿牧', '小卷，起来吃草了。', 'axiang:shock lamb:ear'),
-    ('旁白', '咩利羊打了个哈欠，站起来，蹭了蹭阿牧的腿。', 'axiang:shock lamb:wake'),
+    ('阿牧', '小卷，起来吃草了。', 'axiang:shock lamb:ear look:lamb'),
+    ('旁白', '咩利羊打了个哈欠，站起来，蹭了蹭阿牧的腿。', 'axiang:shock lamb:wake look:lamb'),
     ('B', '咦，一叫就起来了。你不是说，怎么叫都叫不醒吗？', 'axiang:block lamb:wake'),
+    ('阿响', '小芒！你别光站着，倒是帮我说句话呀！', 'axiang:beg xiaomang:sigh lamb:wake'),
+    ('A', '原来你们俩认识？', 'axiang:shock xiaomang:sigh lamb:wake'),
     ('小芒', '它认得他，不认得你。还给人家吧。', 'axiang:beg xiaomang:show lamb:wake'),
 )
 # The same for a friend who was not there before the battle was lost: the lamb is on its feet by now.
@@ -158,7 +160,8 @@ class RanchStory:
     def ranch_winning(self):
         """Whether somebody still looks at the result of the battle: the two run away after it, and Amu
         gives his thanks after that."""
-        return any(r and 'ranchStory' in r and not self.offline[n] for n, r in enumerate(self.results))
+        return any(r and 'ranchStory' in r and not self.offline[n]
+                   for row in (self.results, self.closed) for n, r in enumerate(row))
 
     def ranch_told(self, i):
         """Amu's thanks, after the result or whenever this trainer is back."""
@@ -167,6 +170,7 @@ class RanchStory:
             self.seen[seat][RETURN] = 1
         self.want_save = True
         self.tide_open(i, RETURN)
+        self.mate_joins(self.players[0]['pos'], center(*self.ranch_beside))
         if not friend:
             self.offered[i] = self.ticket  # the friend has heard it, or gets it in their own time
 
@@ -221,12 +225,14 @@ class RanchStory:
                     self.record(seat, '有人在牧场里着急地喊人，脚边趴着一只叫不醒的小羊。')
                 self.want_save = True
                 self.tide_open(i, CALL)
+                self.mate_joins(p['pos'], center(*RUN_FROM))
                 self.offered[i] = self.ticket
 
     def ranch_met(self, i, key):
         """Whoever walked straight up to him needs no waving."""
         if key == FRAUD:
             self.seen[i][CALL] = 1
+            self.mate_joins(center(*RUN_FROM))
             self.ranch_room()
         elif key == SHEEP and FRAUD in self.flags and PARASOL not in self.flags:
             self.flags[PARASOL] = '1'
@@ -369,13 +375,13 @@ class RanchStory:
             paid = self.flags[CHOICE] != 'refused'
             rows = (
                 ('小芒', '够了，阿响。把钱还给人家。' if paid else '够了，阿响。咱们走吧。',
-                 'xiaomang:show axiang:beg'),
-                ('旁白', '阿响退回金币，和小芒一道离开牧场。' if paid else '阿响收起精灵球，和小芒一道离开牧场。'),
-                ('阿牧', '你看，它又睡着了。打了一架，它也没觉得怎么样。'),
+                 'xiaomang:show axiang:beg lamb:up'),
+                ('旁白', '阿响退回金币，和小芒一道离开牧场。' if paid else '阿响收起精灵球，和小芒一道离开牧场。',
+                 'lamb:up'),
+                ('阿牧', '你看，它又睡着了。打了一架，它也没觉得怎么样。', 'lamb:rest look:lamb'),
                 ('阿牧', '小穗的面粉总算送到了。听说是你们让卡比兽挪开的？我刚烤好面包，带上几块。' if 'road' in self.flags else
                          '多亏你们跟我跑这一趟。我刚烤好面包，带上几块。'),
                 ('阿牧', '这只香囊也拿着。小卷睡觉时我就挂在它旁边，好斗的伙伴闻到了，就不会扑过来。'),
-                ('旁白', '阿牧送来蜂蜜面包和驱兽香囊。'),
                 ('A', '下次再碰到他们，我得先问一句，药叫什么。'),
                 ('B', '还有，羊叫什么。'),
                 ('B', '对了，去星落湖的话，往东走芦苇径。' if self.order_badge('wind') else
@@ -462,7 +468,8 @@ class RanchStory:
         if key == SHEEP:
             point['blanket'] = self.flags.get('farm_blanket') == 'lamb'
             point['back'] = FRAUD in self.flags
-            point['awake'] = LOST in self.flags and FRAUD not in self.flags
+            # Also right after the battle, until Amu says that it fell asleep again (lamb:rest).
+            point['awake'] = LOST in self.flags and FRAUD not in self.flags or self.ranch_winning()
             point['verb'] = '看看它'
             self.farm_waits(point)
             if FRAUD in self.flags and not self.ranch_stay:
@@ -473,6 +480,7 @@ class RanchStory:
                      call=FRAUD not in self.flags and
                      (CHOICE not in self.flags or EVIDENCE in self.flags))
         point['verb'] = '对话'
+        point['before'] = True  # nobody walks behind him, where his head hides them
         # For the client: what he does while nobody talks to him.
         point['mood'] = ('caught' if FRAUD in self.flags or EVIDENCE in self.flags else
                          'paid' if self.flags.get(CHOICE, 'refused') != 'refused' else
@@ -498,18 +506,34 @@ class RanchStory:
         return True
 
     def ranch_goal(self, home):
-        if home != RANCH or not self.ranch_visible(FRAUD):
+        if home != RANCH:
+            return None
+        if CHOICE not in self.flags or FRAUD in self.flags:  # not in the middle of the other matter
+            wool = self.farm_goal()
+            if wool:
+                return wool
+        if not self.ranch_visible(FRAUD):
             return None
         return EVIDENCE if CHOICE in self.flags and EVIDENCE not in self.flags else FRAUD
 
-    def ranch_goal_location(self, key):
+    def ranch_goal_location(self, i, key):
+        """The journal says no more than this trainer knows by now."""
         if key == EVIDENCE:
             x, y = MAPS[HUT]['inspect']
-            return dict(id=EVIDENCE, name='牧人小屋里的羊铃', z=HUT, x=x, y=y)
+            inside = self.players[i]['region'] == HUT
+            return dict(id=EVIDENCE, name='牧人小屋', z=HUT, x=x, y=y,
+                        next='门没锁。架子上挂着一只羊铃，铃里好像塞着什么。过去看看。' if inside else
+                        '阿响说小屋的门锁着，羊也叫不醒。去看看是不是真的。')
         if key == FRAUD:
-            spot = SPOTS[FRAUD]
-            return dict(id=FRAUD, name='守着小羊的阿响' if EVIDENCE in self.flags else '叫不醒的小羊',
-                        z=RANCH, x=spot['x'], y=spot['y'])
+            if EVIDENCE in self.flags:
+                name, hint = '守着小羊的阿响', '阿牧说小卷只是在打盹。带他回草地上，找阿响当面问清楚。'
+            elif FRAUD in self.seen[i] or CHOICE in self.flags:
+                name, hint = '叫不醒的小羊', '小羊还趴在草里。阿响等着你们回话。'
+            elif CALL in self.seen[i]:
+                name, hint = '有人在喊', '草地上有人守着一只小羊，喊得很急。过去看看。'
+            else:
+                name, hint = '牧场', '第一次来牧场。沿着路往里走走，看看这儿都有谁。'
+            return dict(id=FRAUD, name=name, z=RANCH, x=SPOTS[FRAUD]['x'], y=SPOTS[FRAUD]['y'], next=hint)
         return None
 
 
@@ -554,7 +578,8 @@ def after_battle(field, trial, outcome):
 
 def result_closed(field, i, value):
     field.ranch_flee()
-    field.ranch_told(i)
+    if field.seen[i].get(RETURN) != 1:  # or they hear it together with the friend
+        field.ranch_told(i)
 
 
 def escort(field):
@@ -615,5 +640,5 @@ EPISODE = Episode(
     posts=lambda f, resident: f.ranch_herder_post(resident),
     escort=escort,
     goal=lambda f, i, home: f.ranch_goal(home),
-    goal_location=lambda f, i, key: f.ranch_goal_location(key),
+    goal_location=lambda f, i, key: f.ranch_goal_location(i, key),
     cards=CARDS)

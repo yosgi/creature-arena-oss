@@ -90,6 +90,7 @@ class RanchLifeTests(unittest.TestCase):
 
     def test_every_panel_opens_with_a_line_and_known_speakers(self):
         speakers = {'旁白', '棉婆婆', '老杜', '团嫂', '小豆', *(p.get('name') for p in self.f.players), '主角 A', '主角 B'}
+        self.f.seen[0]['wind'] = '胜利'  # from then on two of the flock stop on the road to the lake
         for key in STORY:
             point = self.talk(key)
             self.assertTrue(point['dialogue'], key)

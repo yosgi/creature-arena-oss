@@ -217,10 +217,11 @@ export function talkSubject(trip, spot) {
 }
 // aside: the parasol is stuck in the grass beside it, so that whoever stands behind can be seen.
 function lamb(art, c, s, u, v, near, t, now, ids, aside, laid, beside = BESIDE) {
-  const key = ids.mareep, scale = fit(art, key, 30), [act, since] = gesture('lamb', t), age = s.awake ? 99 : since
-  const shade = u + (aside ? 34 : 0)
-  if (!s.back && !s.awake && act !== 'wake') parasol(art, shade, v, t)
-  if (act === 'wake' || s.awake) {
+  const key = ids.mareep, scale = fit(art, key, 30), [act, since] = gesture('lamb', t), up = act === 'up' || s.awake && act !== 'wake', age = up ? 99 : since
+  // At home it stands behind the lamb, so that the blanket and whoever lays it there are to be seen.
+  const shade = u + (aside ? 34 : s.back ? 8 : 0), pole = s.back ? v - 9 : v
+  if (!up && act !== 'wake') parasol(art, shade, pole, t)
+  if (act === 'wake' || up) {
     // It yawns, stands up and trots to Amu, who called it.
     const [hx, hy] = at(...beside), goal = [hx + 13, hy + 18], far = hypot(goal[0] - u, goal[1] - v), k = clamp((age - 1.3) * 70 / max(1, far))
     parasol(art, shade, v, t)
@@ -230,6 +231,11 @@ function lamb(art, c, s, u, v, near, t, now, ids, aside, laid, beside = BESIDE) 
     if (k === 1 && age < 8) drawEmote(c, EMOTES.heart, x, y, t, 27)
     return
   }
+  const back = act === 'rest' ? clamp(since / .7) : 1
+  if (back < 1) { // from Amu's feet to its place in the grass
+    const [hx, hy] = at(...beside)
+    return art.sprite(key, mix(hx + 13, u, back), mix(hy + 18, v, back), toward(u, v, hx + 13, hy + 18), 'Walk', scale, t, false, true)
+  }
   const warm = laid ? now - laid.at : 99, [dx, dy] = snuggle(warm)
   const ear = act === 'ear' && age < .5 || !act && now % 7 < .25
   lying(art, c, key, u + (ear ? 1 : 0) + dx, v + dy, 2, scale, t)
@@ -237,7 +243,6 @@ function lamb(art, c, s, u, v, near, t, now, ids, aside, laid, beside = BESIDE) 
   if (sin(now * 2.2) > .55 || warm > 2.2 && warm < 4.4) art.glow(u + 12 * scale, v - 17 * scale, 9, '#ffe98a')
   if (s.blanket) warm < LAY ? lowering(art, u, v, warm, laid.seats, PLACES.ranch_sheep) : blanket(art, u + dx, v + 3 + dy)
   if (s.call && !art.talking) onTop(c, () => callMark(art, u - 20, v + 4, t))
-  if (s.back) parasol(art, shade, v, t)
   if (act === 'ear' && age < 1.6) drawEmote(c, EMOTES.question, u, v, t, 25)
   else if (warm > 2.6 && warm < 5.6) drawEmote(c, EMOTES.heart, u, v, t, 27)
   else if (hypot(u - near[0], v - near[1]) < 150) drawEmote(c, EMOTES.sleep, u - 24, v, t, 18)
@@ -406,7 +411,7 @@ function counting(art, c, s, u, v, near, t, now, key, scale, minutes) {
 function dog(art, c, objects, s, u, v, near, t, now, ids, run, hour, up) {
   const key = ids.growlithe, scale = fit(art, key, 30)
   if (run && !alongPathDone(run, now)) return reunion(art, c, objects, run, near, t, now, key, scale, up)
-  if (s.state !== 'together' && s.rain) objects.push([v - .5, () => parasol(art, u + 3, v - 4, t, '#5d8a5a', '#cfdcae')])
+  if (s.rain) objects.push([v - .5, () => parasol(art, u + (s.state === 'together' ? -5 : 3), v - 4, t, '#5d8a5a', '#cfdcae')])
   if (s.state !== 'together') return objects.push([v, () => counting(art, c, s, u, v, near, t, now, key, scale, sheepTime(hour * 60))])
   objects.push([v, () => {
     // Beside Baitang: asleep, and in the evening he still counts, now to twelve.
@@ -483,6 +488,9 @@ export function camera(trip, me, cx, cy, pos, t, shared, parted = false) {
     if (hypot(pos[0] - C.from[0], pos[1] - C.from[1]) > 14) C.on = false
     if (C.on && age > run.wait && age < end + 3.4) { const f = alongPath(run.path, (age - run.wait) * run.speed / TILE), last = run.path.at(-1); goal = f ? [f.x, f.y] : at(...last) }
   }
+  // What the lamb does is told on this page ('look:lamb'): it stands clear above the dialogue box.
+  const told = trip?.ranch && gesture('look', t)[0] === 'lamb' && trip.spots.find(s => s.id === 'ranch_sheep')
+  if (told && pos) { const [u, v] = at(told.x, told.y); if (hypot(pos[0] - u, pos[1] - v) < 240) goal = [u, v + 44] }
   const sky = trip?.ranch ? bird.gaze(trip, clock(trip, t)) : null // every map asks here
   if (sky && pos) {
     if (!C.bird) C.bird = { from: [...pos], on: hypot(pos[0] - sky[0], pos[1] - sky[1]) < 240 }
@@ -624,7 +632,7 @@ function uneasy(art, c, objects, t, now, ids) {
     const [u, v] = at(x, y), near = watcher(u, v), k = (now + n * 1.7) % 7, step = k < 1.6 ? k / 1.6 : k < 2.2 ? 1 : k < 3 ? 1 - (k - 2.2) / .8 : 0
     objects.push([v, () => {
       art.sprite(ids.mareep, u + step * 15 + (k > 1.6 && k < 2.2 ? sin(t * 40) : 0), v, k < 3 ? 6 : 2, k < 1.6 || k > 2.2 && k < 3 ? 'Walk' : 'Idle', 1, t + n, false, true)
-      if (k > 1.6 && k < 3 && hypot(near[0] - u, near[1] - v) < 190) drawEmote(c, n ? EMOTES.question : EMOTES.alert, u + step * 15, v, t, 27)
+      if (n && k > 1.6 && k < 3 && hypot(near[0] - u, near[1] - v) < 190) drawEmote(c, EMOTES.question, u + step * 15, v, t, 27)
     }])
   }
 }
@@ -645,7 +653,9 @@ export function draw(art, c, objects, trip, view, t, ids, players) {
     // Suzuno waits in the rain with an umbrella; she herself is drawn like any other trainer.
     if (s.id === 'farm_reins' && s.rain) { const [u, v] = at(s.x, s.y); if (seen(u, v)) objects.push([v + .5, () => parasol(art, u - 2, v + 3, t, '#7a9a56', '#f1ead0')]) }
     if (!OWN.has(s.id)) continue
-    const [q, w] = at(s.x, s.y), u = q + (s.flee ? 0 : stepAside(s.id, q, w, players, s.z, t)), up = s.flee || s.state === 'together' || !STEPS.has(s.id) ? 0 : stepBack(s.id, u, w, players, s.z, t, s.id === 'ranch_fraud' ? 42 : 16), v = w - up, near = watcher(u, v)
+    const [q, w] = at(s.x, s.y), u = q + (s.flee ? 0 : stepAside(s.id, q, w, players, s.z, t)), up = s.flee || s.state === 'together' || !STEPS.has(s.id) ? 0 : stepBack(s.id, u, w, players, s.z, t, s.id === 'ranch_fraud' ? 42 : 16)
+    // In the rain the old ewe lies under the roof of the shed behind her.
+    const dry = s.rain && s.id === 'farm_ewe' ? 20 : 0, v = w - up - dry, near = watcher(u, v)
     if (s.id === 'farm_dog') { if (!acts.strap && seen(u, v)) labels.keepFree(whole(u, v)); if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, near, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / HOUR, acts.strap ? stepBack('dog_runs', ...at(...acts.strap.path[0]), players, s.z, t) : 0); continue }
     if (s.id === 'ranch_fraud' && s.flee) { pair(art, c, objects, s, u, v, near, t, now); continue }
     if (!seen(u, v)) continue

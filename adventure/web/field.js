@@ -251,7 +251,7 @@ bindMenu([
 ])
 export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   // Interacting with someone or something dismisses the title card.
-  bindPage({send:(action,value)=>{ if(action==='site'||action==='interact')titles.skip(); return transmit(action,value) },
+  bindPage({send:(action,value)=>{ if(['site','interact','goal'].includes(action))titles.skip(); return transmit(action,value) },
     toast:message,hideToast:hush,beep:sound,portrait:icon,evolve:evolving})
   keepReading()
   forgetPress()

@@ -786,7 +786,7 @@ export function albumMark(index,name) {
 const STATUS=(q,mon,need)=>q.ready ? '' : tr('再一起走 {n} 步，它就肯让你骑了', { n: Math.max(1,need-(mon.walked||0)) })
 export function ridesKey(index,book,trip) {
   const M=index?.mounts
-  return M ? book.filter(m=>M.rides[m.form]).map(m=>m.form+(m.ridden||0)+(m.released?'r':'')+(rideInfo(index,m).ready?'':m.walked||0)).join()+!!trip.reins : ''
+  return M ? book.filter(m=>M.rides[m.form]).map(m=>m.form+(m.ridden||0)+(m.released?'r':'')+(rideInfo(index,m).ready?'':m.walked||0)).join()+(trip.reins||false) : ''
 }
 export function ridesPage(body,index,book,trip,picture) {
   const M=index.mounts
@@ -800,7 +800,7 @@ export function ridesPage(body,index,book,trip,picture) {
       tr('可骑乘 · {kind}', { kind: KIND[ride.kind] }) + '</small><p>' + (best&&!ready?STATUS(rideInfo(index,best),best,M.need):ride.text) + '</p><b>' +
       (far?tr('一起跑过 {far} 步', { far }):ready?tr('还没有骑过，去试试吧'):'') + '</b></div></article>'
   }).join('')
-  body.innerHTML='<div class="rideCards">' + rows + (trip.reins?'<p class="rideNote">' + tr('铃野的缰绳挂在背包上，结是她爷爷打的。') + '</p>':'') + '<p class="rideNote">' +
+  body.innerHTML='<div class="rideCards">' + rows + (trip.reins?'<p class="rideNote">' + (trip.reins==='own'?tr('铃野的缰绳挂在背包上，结是她自己打的。'):tr('铃野的缰绳挂在背包上，结是她爷爷打的。')) + '</p>':'') + '<p class="rideNote">' +
     tr('能骑的伙伴在队伍里时，空地上、水边的动作键会变成「骑上」。再按一次就下来。') + '</p></div>'
 }
 export function rideLine(index,mon) {

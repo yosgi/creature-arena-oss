@@ -56,6 +56,9 @@ PATHS = [
 ]
 YARD = (28, 24, 7.6, 3.4)  # centre and half axes
 COURT = (23, 11, 3.9, .9)
+# Behind a house the row that its roof covers is closed too: (y, x, x). See SOLID for the sheds.
+ROOFS = [(17, 7, 11), (17, 25, 29), (9, 40, 44), (17, 53, 55), (24, 35, 39),
+         (27, 20, 20), (27, 22, 25)]  # the stable; a post stands between
 VIEW = (0, 29, 6, 47)  # left, top, right, bottom
 POND = (52.4, 31.4, 4.3, 2.7)
 YARD_ROSE = (29.2, 24.7, 1.9)  # laid into the cobbles: centre and radius
@@ -128,6 +131,8 @@ def shape(rows, pave):
     # The barn of the gym is higher than its cells: nobody walks about behind its roof.
     for y in (5, 6, 7):
         rows[y][20:27] = '#'*7
+    for y, x0, x1 in ROOFS:
+        rows[y][x0:x1+1] = '#'*(x1-x0+1)
     # In the south-west the hill drops to the windmill meadow: a view, not ground to walk on.
     for y in range(VIEW[1], VIEW[3]+1):
         rows[y][VIEW[0]:VIEW[2]+1] = '#'*(VIEW[2]-VIEW[0]+1)
@@ -177,15 +182,16 @@ def rail(x, y, n=3):
 
 
 # What one cell of a wall blocks; it stops horses as well. Only the wooden rails can be jumped.
+# Behind a shed the cells its roof covers are closed too, or somebody would seem to stand on the shingles.
 SOLID = {
     'stonewall': [(0, 0)], 'wattle': [(0, 0)], 'bank': [(0, 0)],
     'jumprail': [(0, 0), (1, 0), (2, 0)], 'jumpside': [(0, 0)], 'ringpole': [(0, 0)],
-    'loneoak': [(0, 0), (1, 0)], 'stable': [(x, y) for x in range(6) for y in (-1, 0)],
+    'loneoak': [(0, 0), (1, 0)], 'stable': [(x, y) for x in range(6) for y in (-2, -1, 0)],
     'fieldgate': [(0, 0)], 'windbird': [(0, 0)], 'woolheap': [(0, 0), (1, 0)], 'shearing': [(0, 0), (1, 0)],
     'linepost': [(0, 0)], 'milkcans': [(0, 0), (1, 0)], 'yardlamp': [(0, 0)], 'haycart': [(0, 0), (1, 0), (2, 0)],
     'windharp': [(0, 0), (1, 0)], 'feedpost': [(0, 0)], 'churn': [(0, 0)], 'cheeserack': [(0, 0), (1, 0)],
     'cellar': [(0, 0), (1, 0)], 'hayrack': [(0, 0), (1, 0)], 'appletree': [(0, 0)], 'herbbed': [(0, 0), (1, 0)],
-    'herbtable': [(0, 0)], 'leanto': [(0, 0), (1, 0), (2, 0)], 'bedshed': [(0, 0), (1, 0), (2, 0)], 'bottles': [(0, 0)], 'kitetree': [(0, 0)],
+    'herbtable': [(0, 0)], 'leanto': [(x, y) for x in range(3) for y in (-1, 0)], 'bedshed': [(x, y) for x in range(3) for y in (-1, 0)], 'bottles': [(0, 0)], 'kitetree': [(0, 0)],
     'kennel': [(0, 0)], 'milestone': [(0, 0)], 'trough': [(0, 0), (1, 0)], 'vegetables': [(0, 0), (1, 0)],
     'willow': [(0, 0)], 'reeds': [(0, 0)], 'sheepwash': [(0, 0), (1, 0), (0, -1), (1, -1)],
     'clamp': [(0, 0), (1, 0)], 'hurdles': [(0, 0)], 'reedbench': [(0, 0), (1, 0)], 'stook': [(0, 0)],

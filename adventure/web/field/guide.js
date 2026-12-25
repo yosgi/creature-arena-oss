@@ -26,20 +26,19 @@ function journalHint(goal) {
   const stairs=gate?.kind==='stairs'||gate?.name===tr('楼梯')
   const way=!gate?'':side?tr('可以从{side}的「{name}」过去。', { side, name: gate.name }):stairs?tr('先走楼梯。'):gate.kind==='exit'?tr('先从门口出去。'):tr('可以从「{name}」过去。', { name: gate.name })
   if(goal.note)return joined(goal.note,goal.z===region?'':destination,way)
-  // The story says itself what to do next.
-  if(goal.hint)return joined(goal.hint,way)
+  // The story says itself what to do next. A goal called like the door needs no second mention of it.
+  if(goal.hint)return joined(goal.hint,gate?.name===goal.name?'':way)
   if(goal.id==='school')return joined(destination,way)
   return joined(gym?tr('可以去挑战{name}。', { name: goal.name }):tr('可以去看看{name}。', { name: goal.name }),destination,way)
 }
-// What the button below the next step does: [action, value], or null where walking there needs more than that.
-export function wayTo(goal, spots, pos) {
-  if(goal.via!=null)return ['interact',goal.via]
-  if(goal.z!==region)return null
-  if(goal.talk!=null)return ['interact',{talk:goal.talk}]
-  if(spots.some(s=>s.id===goal.id))return ['site',goal.id]
-  const at=[goal.x*24+12,goal.y*24+12]
-  return Math.hypot(at[0]-pos[0],at[1]-pos[1])<640?['move',at]:null
+// The few places around here worth a look: what is new comes first, and the nearest of it. The map has all of them.
+const NEARBY=4
+export const nearest=(spots,[x,y])=>{
+  const far=s=>Math.hypot(x-s.x*24-12,y-s.y*24-12)
+  return spots.filter(s=>!s.hidden).sort((l,r)=>Number(!!l.done)-Number(!!r.done)||far(l)-far(r)).slice(0,NEARBY)
 }
+// Whether there is a way from here to the next step; the server knows which (goal_way in server/field/signs.py).
+export const reachable=goal=>goal.via!=null||goal.z===region
 // A single entry longer than the screen: up and down scroll it first and move the cursor at the end.
 // next is the control the cursor would move to.
 export function scrollGuide(dir,next){
@@ -74,14 +73,14 @@ function drawGuide(tab){
   $('guide').dataset.signature=guideKey(a)
   const body=$('guideBody')
   if(tab==='next'){
-    const goal=state.scene.goal, go=goal&&wayTo(goal,a.spots,state.players[seat].pos)
+    const goal=state.scene.goal, go=goal&&reachable(goal)
     body.innerHTML=(a.school?.stolen?school.COVER:'')+'<section class="journalHint">'+(goal?
       '<h4>'+esc(goal.name)+'</h4><p>'+esc(journalHint(goal))+'</p>'+(go?'<button class="gold" id="goGoal">'+tr('现在就去')+' ›</button>':''):
       '<p>' + tr('这段旅程先走到这里。前面的路还在修，修好以前，可以坐小火车、钓鱼、骑伙伴出海，或者去看看认识的人。') + '</p>')+'</section>'
-    if(go)$('goGoal').onclick=()=>{ $('fieldSheet').close();send(...go) }
+    if(go)$('goGoal').onclick=()=>{ $('fieldSheet').close();send('goal') }
     // What there is around here follows on the same page.
     const p=state.players[seat].pos
-    const entries=a.spots.filter(s=>!s.hidden).sort((l,r)=>Number(l.done)-Number(r.done))
+    const entries=nearest(a.spots,p)
     const trails=a.spots.filter(s=>s.hidden && s.stage>0)
     body.insertAdjacentHTML('beforeend','<h4 class="guideHead">' + tr('附近') + '</h4><div class="paths"></div><div id="discoveries"></div>')
     for(const n of a.roads){

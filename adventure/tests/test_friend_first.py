@@ -16,7 +16,7 @@ RANCH = Z('ranch')
 def game():
     f = Field([dict(partner=0, name='甲'), dict(partner=1, name='乙')], False, seed=5)
     put(f, 0, RANCH, 30, 24)
-    put(f, 1, RANCH, 34, 24)
+    put(f, 1, RANCH, 32, 24)  # with open ground beside each of them (meet)
     f.tick(.05)
     return f
 

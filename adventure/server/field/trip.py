@@ -41,6 +41,7 @@ class Trip:
                 self.reach(i, p['region'])
             self.tick_title(i)
             self.tick_gym_staff(i, p)
+        self.go_on_after_battle()
         self.tick_companion()
 
     def tick_companion(self):

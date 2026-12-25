@@ -8,8 +8,8 @@ from creatures.field_data import POOLS, CRUSH_GAP
 from i18n import listing, say
 from stories.registry import CHAPTERS, GOALS_OVER, hooks
 from world.places import SPOTS, STEPS, heading
-from world.regions import (GATES, NAMES, OUTDOORS, ROOMS, SIGNS, TOWN, ZONES, center, next_gate,
-                           route, sign_landing)
+from world.regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, SIGNS, TOWN, ZONES, center,
+                           next_gate, route, sign_landing)
 
 # Within this many pixels a signpost can be read directly; otherwise the trainer walks there
 # first.
@@ -244,6 +244,33 @@ class Signposts:
         if z != s['z']:
             out['via'] = next_gate(z, s['z'], lambda a, b: self.gate_open(a, b, revealed))
         return out
+
+    def goal_way(self, i):
+        """The action that takes trainer i to the next goal, or on the way out of this map, or None.
+        What it names may be a thing on the wall that nobody can walk into, or no place of the map at
+        all: then they go up to it.
+        """
+        p, goal = self.players[i], self.travel_view(i)['goal']
+        z = p['region']
+        if not goal:
+            return None
+        if goal.get('via') is not None:
+            return 'interact', goal['via']
+        if goal['z'] != z:
+            return None
+        if 'talk' in goal:
+            return 'interact', {'talk': goal['talk']}
+        if self.nearest(i, goal['id']):
+            return 'site', goal['id']
+        x, y = goal['x'], goal['y']
+        if z >= OUTDOORS and [x, y] == list(MAPS[z]['inspect']):
+            return 'interact', 'inspect'
+        walls = self.walls(i, z)
+        near = [(x+a, y+b) for a in range(-2, 3) for b in range(-2, 3)]
+        for q in sorted(near, key=lambda q: (dist(q, (x, y)), -q[1])):
+            if route(p['pos'], center(*q), z, travel=True, blocked=walls):
+                return 'move', center(*q)
+        return None
 
     def chapter_goal(self, chapters, chapter):
         """The first open goal of the chapter the trainer is in. Its zones also lead back to

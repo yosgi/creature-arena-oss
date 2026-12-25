@@ -193,6 +193,9 @@ class Dialogue:
 
     def tick_words(self):
         for i in range(2):
+            # Not into what a resident says, and what follows a battle comes before its gifts.
+            if self.life.talk[i] or self.closed[i] is not None:
+                continue
             if self.words[i] and not self.unread[i] and self.can_read(i):
                 self.stop(i)
                 self.ticket += 1
@@ -336,7 +339,7 @@ class Dialogue:
         to the end, with the one that is open and the one that follows the result on the screen."""
         out = []
         for i in range(2):
-            z, done = self.players[i]['region'], self.results[i] or {}
+            z, done = self.players[i]['region'], self.results[i] or self.closed[i] or {}
             row = {key: at for key, at, _ in self.unread[i]}
             row.update({key: z for key in [self.open_once(i)] if key})
             row.update({key: z for key, once in once_talks().items()
@@ -359,13 +362,28 @@ class Dialogue:
                     self.returned[i][key] = times
 
     # ---- Listening ----
+    def share_talk(self):
+        """The same talk has just opened for both of them: the second reads along from the first page
+        instead of turning pages of their own."""
+        i, j = 0, 1
+        if not self.panel[i] or not self.panel[j] or self.panel[i][0] != self.panel[j][0]:
+            return
+        own, self.panel[j] = self.panel[j], None
+        if not self.can_listen(j, i):
+            self.panel[j] = own
+            return
+        point = self.actions(i)
+        self.heard.discard((self.panel[i][0], str(point.get('news', point.get('text')))))
+
     def can_listen(self, j, i):
         """Whether the friend j can hear or decide something with i now. Whoever is in a scene of
-        their own stays in it, and the talk stays with i."""
+        their own stays in it, and the talk stays with i. So does whoever has yet to hear what follows
+        their battle (go_on_after_battle): they get it from the first page."""
         p = self.players[j]
         if (p.get('ride') or {}).get('lent') in (1, 2, 3):
             return False  # in the riding lesson: a talk would let them down
         return bool(self.company(i) == j and not self.panel[j] and not self.fights[j]
+                    and self.closed[j] is None
                     and not self.results[j] and not p.get('battling') and not self.invite
                     and (p.get('ride') or {}).get('ph') not in ('on', 'off')
                     and not self.held(j) and not self.town_busy(j) and not self.fog_apart()

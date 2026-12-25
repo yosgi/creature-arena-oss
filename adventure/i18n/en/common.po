@@ -198,7 +198,7 @@ msgstr "Windmill Meadow"
 msgid "牧场"
 msgstr "The Ranch"
 
-#: server/creatures/field_data.py server/world/zones.py web/town_games.js
+#: server/creatures/field_data.py server/stories/lake.py server/world/zones.py web/town_games.js
 msgid "星落湖"
 msgstr "Starfall Lake"
 
@@ -657,6 +657,10 @@ msgstr "Sheep bell"
 #: server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py
 msgid "看看它"
 msgstr "Look closer"
+
+#: server/stories/ranch.py server/world/zones.py
+msgid "牧人小屋"
+msgstr "Shepherd's Hut"
 
 #: server/stories/ranch.py server/world/titles.py
 msgid "叫不醒的小羊"

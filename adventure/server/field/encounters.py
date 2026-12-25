@@ -9,6 +9,7 @@ from battle.trials import Trial, active_slots, set_parties
 from creatures.field_data import DOWN_HOLD, DOWN_SECONDS, FORMS, unit
 from field.movement import direction
 from field.rewards import NO_XP, share_rule
+from field.together import AWAY, HELP
 from i18n import say
 from stories.registry import RESULTS
 from world.regions import TILE, center, clear, visible
@@ -180,15 +181,40 @@ class Encounters:
         self.after_battle()
         self.changes[i] += 1
         self.results[i] = None
-        self.gym_result(i)
         if done and done.get('joinedCard'):
             # The card for a partner won in this battle waits until the result is closed.
             self.gains[i] = done['joinedCard']
             self.gains[i][1] = self.now
-        if done:
+        # One that still waits, because its trainer went straight into the next battle, is not lost.
+        self.closed[i] = {**(self.closed[i] or {}), **(done or {})}
+        self.go_on_after_battle()
+
+    def looks_at_result(self, j, i):
+        """Whether the friend j still looks at the result, or at a partner evolving, of the battle
+        whose result i has closed."""
+        mine, theirs = self.closed[i], self.results[j]
+        return bool(theirs and not self.solo and not self.offline[j] and not self.offline[i]
+                    and self.now-self.pressed_at[j] < AWAY
+                    and (self.gym_after[i] and self.gym_after[j] and self.gym_after[i][0] == self.gym_after[j][0]
+                         or any(mine.get(mark) and theirs.get(mark) for mark in RESULTS)))
+
+    def go_on_after_battle(self):
+        """What the story does after a battle, when nobody misses the beginning of it: one of the two
+        may close the result while the other still watches a partner evolve. A talk one of them has
+        opened meanwhile is read to its end first."""
+        ready = [i for i in range(2) if self.closed[i] is not None and not self.fights[i]
+                 and not self.results[i] and not self.life.talk[i]
+                 and (not self.panel[i] or self.panel[i][0] == HELP) and not self.looks_at_result(1-i, i)]
+        due = [self.closed[i] for i in ready]
+        for i in ready:
+            self.closed[i] = None  # all of them first: from now on they can hear each other's talk
+        for i, done in zip(ready, due):
+            self.gym_result(i)
             for mark, closed in RESULTS.items():
                 if done.get(mark):
                     closed(self, i, done[mark])
+        if len(ready) == 2:
+            self.share_talk()
 
     def finish(self, i, outcome):
         fight = self.fights[i]

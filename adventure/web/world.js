@@ -84,6 +84,7 @@ export { splitCamera, clipTo } from './world/camera.js'
 export { companionStep } from './world/motion.js'
 export { focusPlan } from './world/overlays.js'
 
+const RIDER=1.7 // room a trainer on a horse takes behind a tree, in trainers on foot (world/reveal.js)
 const ANSWERED=5 // seconds somebody looks out of a window after a knock
 let stepAt=[0,0]
 const lowSun=blank()
@@ -963,7 +964,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       }
       if(R.room && Number.isInteger(pick?.id?.prop))rooms.about(R.room,pick.id.prop).forEach(labels.talkedAbout)
       if(at)labels.keepFree(detail.usedThing(index.regionIds?.[region],pick.id.play,look(region),at[0]*24+12,at[1]*24+21)?.free)
-      if(!chair && !aboard && !p.ride)behind.push([a,work?b+3:b,me+':'+i])
+      if(!chair && !aboard)behind.push(p.ride?[a,b+4,me+':'+i,RIDER]:[a,work?b+3:b,me+':'+i])
     }
     objects.push([aboard?b+40:chair?chair.sort:work?b+3:p.ride?b+4:b+tide.nearer(i),()=>{
       const b=aboard?pos[i][1]-14:chair?chair.y:work?work.y:aside?aside[1]:pos[i][1]

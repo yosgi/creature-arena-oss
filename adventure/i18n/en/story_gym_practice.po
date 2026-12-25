@@ -1,0 +1,32 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/gym_practice.py
+msgid "带上毽子草，在谷仓后面的草地上练一练，再去找铃野。"
+msgstr "Take Hoppip along, train in the grass behind the barn, then go back to Bellamy."
+
+#: server/stories/gym_practice.py
+msgid "铃野的伙伴全靠电，毽子草不怎么怕。去风车草原上抓一只。"
+msgstr "Bellamy's team is all Electric, and Hoppip hardly minds it. Catch one on Windmill Meadow."
+
+#: server/stories/gym_practice.py
+msgid "上场能带三只伙伴。再抓一只带上，练一练再去。"
+msgstr "You can bring three partners to a battle. Catch one more, train a bit, then go back."
+
+#: server/stories/gym_practice.py
+msgid "上场能带三只伙伴。再带上一只，练一练再去。"
+msgstr "You can bring three partners to a battle. Take one more along, train a bit, then go back."
+
+#: server/stories/gym_practice.py
+msgid "挑战时选「邀请同伴」，{name}就一起上。"
+msgstr "Choose “Invite your AI friend” for the battle, and {name} joins in. "
+
+#: server/stories/gym_practice.py
+msgid "下回叫上我嘛，我们一起上！"
+msgstr "Call me next time! We'll take her on together!"
+
+#: server/stories/gym_practice.py
+msgid "两个人一起，总比一个人强。下回带上我！"
+msgstr "Two are better than one. Take me along next time!"

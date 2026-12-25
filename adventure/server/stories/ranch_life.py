@@ -15,11 +15,13 @@ from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
 from stories import ranch_lines
 from stories.ranch import FRAUD
-from stories.ranch_blanket import BLANKET, CARRY, EWE, LAMB, RANCH, SHED, SLEEPERS, RanchBlanket
+from stories.ranch_blanket import (BLANKET, CARRY, DOG, EWE, LAMB, RANCH, SHED, SLEEPERS, STRANGERS,
+                                   RanchBlanket)
+from stories.ranch_dusk import RanchDusk
 from stories.ranch_eggs import BIRD, COUNT_HOME, DOGS, ranch_eggs
 from stories.ranch_letter import (DAIRYMAID, FLOWN, KITE, KITE_KID, LETTER, REPLY, RanchLetter,
                                   letter_broken_off, letter_open, letter_sent, letter_turns_back)
-from stories.ranch_stage import perform, staged_panel, trail, trail_time
+from stories.ranch_stage import lake_smells, perform, staged_panel, trail, trail_time
 from world import ranch_flock
 from world.places import SPOTS
 from world.regions import Z, center
@@ -28,12 +30,14 @@ KENNEL = Z('room.dog_house')
 DAIRY = Z('room.cheese_house')
 
 WEAVER, SHEPHERD = 'farm_weaver', 'farm_shepherd'
-DOG, BOARD = 'farm_dog', 'farm_board'
+BOARD = 'farm_board'
 WOOL = ('farm_wool0', 'farm_wool1', 'farm_wool2')
 KITE_REACH = 70  # pixels: the kite hangs over their heads, from below and from every side
 SCENERY = ('farm_well', 'farm_hay', 'farm_trough', 'farm_scarecrow')
 # Progress: the shepherd's story, the bell rope, he is on his way, and the
 # full count ("day:morning" on which he arrived; '1' in older saves).
+# Two of the flock on the road to the lake, until the lake is well again (lake_smells).
+UNEASY = 'farm_uneasy'
 HEARD, ROPE, COUNTED = 'farm_heard', 'farm_rope', 'farm_counted'
 RUN = 'farm_run'
 # Who gets the blanket is decided by both.
@@ -52,9 +56,9 @@ QINGHE = '青禾'
 LOOKS = {WEAVER: (3, 'granny'), SHEPHERD: (0, 'explorer'), DAIRYMAID: (3, 'baker'),
          KITE_KID: (5, 'fisher')}
 
-STORY = {WEAVER, SHEPHERD, DAIRYMAID, KITE_KID, DOG, EWE, KITE, BOARD, *WOOL, *SCENERY}
+STORY = {WEAVER, SHEPHERD, DAIRYMAID, KITE_KID, DOG, EWE, KITE, BOARD, UNEASY, *WOOL, *SCENERY}
 
-VERBS = {DOG: '陪它坐坐', EWE: '看看它', KITE: '够风筝', BOARD: '看告示'}
+VERBS = {DOG: '陪它坐坐', EWE: '看看它', KITE: '够风筝', BOARD: '看告示', UNEASY: '看看它们'}
 
 WOOL_LINES = {
     WOOL[0]: '一团白羊毛勾在树篱上，底下的草被踩出一条窄窄的小路。看来有只羊天天从这儿抄近道。',
@@ -67,6 +71,33 @@ SCENERY_LINES = {
     'farm_trough': '水槽边的泥地上全是小蹄印。有一排蹄印旁边，跟着一排大大的狗爪印，一步也没落下。',
     'farm_scarecrow': '稻草人披着一件旧雨衣，胸口的口袋里插着一朵刚摘的花。看样子天天有人来换。',
 }
+
+
+UNEASY_ROWS = (
+    (('旁白', '两只咩利羊走到这儿，就不肯再往前了。一只朝东边闻了闻，打了个喷嚏。'),
+     ('B', '铃野说的就是这股风吧。湖那边怎么了？')),
+    (('旁白', '一只往前迈了两步，又退了回来，挨着另一只站好。'), ('A', '别怕，我们去看看。')),
+)
+# What Damai does for whoever comes again while he is still waiting.
+DOG_AGAIN = (
+    (('旁白', '老狗看了你一眼，往旁边挪了半步，给你腾出一块地方。'),
+     ('旁白', '它又从头数起。一下，两下……到第十一下，还是停住了。')),
+    (('旁白', '老狗把鼻子凑到你鞋上，闻了又闻。'), ('旁白', '不是它等的那个味道。它抬起头，接着望那条路。')),
+)
+TOGETHER_AGAIN = (
+    (('旁白', '大麦睁开一只眼看看你，尾巴在干草上拍了两下。'),),
+    (('旁白', '白糖往大麦那边又靠了靠。大麦打起了呼噜。'),),
+)
+# Auntie Dolly, once she has said what there is to say.
+DAIRY_WAITS = (
+    (('团嫂', '牛奶喝完了？锅里还有，杯子放着我来洗。'),
+     ('团嫂', '你们要是往东南边走，替小豆抬头看看树上，好不好？')),
+    (('团嫂', '小豆一有风就抬头看天。这孩子，脖子都该酸了。'),),
+)
+DAIRY_CHAT = (
+    (('团嫂', '这一排奶酪每天翻一回面，再等两个月。急不来的。'),),
+    (('团嫂', '跑一天了吧？坐一会儿再走，锅里的奶还热着。'),),
+)
 
 
 def register(places):
@@ -86,19 +117,24 @@ def register(places):
     spot('farm_hay', RANCH, 41, 37, '干草垛', 'story')
     spot('farm_trough', RANCH, 10, 35, '饮水槽', 'story')
     spot('farm_scarecrow', RANCH, 56, 10, '稻草人', 'story')
+    spot(UNEASY, RANCH, 53, 24, '停在路口的羊', 'story', transient=True)
 
 
 def said(*rows):
     return tuple(rows)
 
 
-class RanchLife(RanchBlanket, RanchLetter):
+class RanchLife(RanchBlanket, RanchLetter, RanchDusk):
     def init_farm(self):
+        self.init_dusk()
+        self.farm_visits = {}  # {key: (what it is about now, how many talks about that before this one)}
+        self.lines_said = {}  # {resident: (day, how many lines they said before)}, for ranch_lines.py
         self.init_letter()
         self.init_blanket()
         self.farm_run_ends = 0  # not saved: after a restart he has arrived
 
-    def tick_farm(self):
+    def tick_farm(self, dt):
+        self.tick_dusk(dt)
         if RUN in self.flags and COUNTED not in self.flags and self.now >= self.farm_run_ends:
             self.farm_arrived()
         self.tick_letter()
@@ -129,6 +165,8 @@ class RanchLife(RanchBlanket, RanchLetter):
             return key not in self.flags and BLANKET not in self.flags and CARRY not in self.flags
         if key == KITE:
             return KITE not in self.flags
+        if key == UNEASY:
+            return lake_smells(self)
         return True
 
     def farm_calling(self, key):
@@ -170,6 +208,7 @@ class RanchLife(RanchBlanket, RanchLetter):
             point['rain'] = ranch_lines.rains(self)  # somebody has put up an umbrella
         if k == EWE:
             self.farm_waits(point)
+            point['rain'] = ranch_lines.rains(self)  # she has moved under the roof
             point['blanket'] = self.flags.get(BLANKET) == 'ewe'
             point['rope'] = ROPE not in self.flags
         if k in (DOG, EWE):
@@ -201,6 +240,8 @@ class RanchLife(RanchBlanket, RanchLetter):
             rows, buttons = said(('旁白', WOOL_LINES[key])), [['take', '把羊毛收好']]
         elif key in SCENERY_LINES:
             rows = said(('旁白', SCENERY_LINES[key]))
+        elif key == UNEASY:
+            rows = UNEASY_ROWS[self.farm_again(key) % len(UNEASY_ROWS)]
         elif key == BOARD:
             rows = self.farm_board()
         elif key == WEAVER:
@@ -217,13 +258,27 @@ class RanchLife(RanchBlanket, RanchLetter):
                         ('B', '是写给爸爸的信。它本来要飞去哪儿呢？'))
             buttons = [['take', '把风筝取下来']]
         elif key == DAIRYMAID:
-            rows = self.farm_dairy()
+            n = self.farm_again(key)
+            rows = (self.farm_dairy() if not n else DAIRY_WAITS[(n-1) % 2] if KITE not in self.flags and LETTER not in self.flags
+                    else DAIRY_CHAT[(n-1) % 2])
         else:
             rows, buttons = self.farm_kid(i, ticket)
         # The registered name of the place is descriptive; the panel uses the plain name.
-        title = {DOG: '大麦', EWE: '白糖'}.get(key, name)
+        title = {DOG: '大麦', EWE: '白糖'}.get(key, name) if HEARD in self.flags else STRANGERS.get(key, name)
         return staged_panel(self, i, dict(ticket=ticket, id=key, title=title, buttons=buttons,
                                        form=SPOTS[key]['form'], level=0), rows)
+
+    def farm_goal(self):
+        """With all the wool in the bag, the journal knows whom it is for."""
+        return WEAVER if (all(k in self.flags for k in WOOL) and BLANKET not in self.flags
+                          and CARRY not in self.flags) else None
+
+    def farm_goal_location(self, key):
+        if key != WEAVER:
+            return None
+        s = SPOTS[WEAVER]
+        return dict(id=WEAVER, name='去找棉婆婆', z=s['z'], x=s['x'], y=s['y'],
+                    next='三团羊毛都齐了。牧场西边的羊毛棚里，棉婆婆正等着织毯子。')
 
     def farm_board(self):
         rows = []
@@ -292,6 +347,8 @@ class RanchLife(RanchBlanket, RanchLetter):
                         ('老杜', '话它听不懂，味道它认得。快拿去给大麦闻闻。'))
         if not self.told_long(i, SHEPHERD, ticket):
             return said(('老杜', '还能怎么样。它坐它的路口，白糖在草药房后头养它的腿。'),
+                        ('老杜', '听青禾说，那只老羊盖上新毯子了？……我就问问，没别的。')
+                        if self.flags.get(BLANKET) == 'ewe' else
                         ('老杜', '你们要是过去，替我看看那只老羊。……我就问问，没别的。'))
         if ranch_lines.rains(self):
             return said(('老杜', '这么大的雨，它还坐在路口数羊？……数得完才怪，白糖在草药房养腿呢，回不来的。'),
@@ -307,6 +364,11 @@ class RanchLife(RanchBlanket, RanchLetter):
                     ('老杜', '……去去去，小孩子懂什么。你们要是路过草药房，替我看看那只老羊。'))
 
     def farm_dog(self):
+        n = self.farm_again(DOG)
+        if n and COUNTED in self.flags:
+            return TOGETHER_AGAIN[(n-1) % 2], []
+        if n and ROPE not in self.flags:
+            return DOG_AGAIN[(n-1) % 2], []
         if COUNTED in self.flags:
             extra = '毯子的一角搭在大麦背上。' if self.flags.get(BLANKET) == 'ewe' else ''
             return said(('旁白', listing(['大麦趴在白糖旁边，下巴搁在爪子上。', extra], '')),
@@ -329,6 +391,19 @@ class RanchLife(RanchBlanket, RanchLetter):
         return said(('旁白', first[self.farm_time()]),
                     ('旁白', '点到第十一下，它停住了，站起来朝路上望了望，又坐下。'),
                     ('B', '它在数羊。还差一只没回来。')), []
+
+    def farm_about(self, key):
+        """What a talk is about: as long as it stays the same, whoever comes again hears something else."""
+        if key == DAIRYMAID:
+            return (KITE in self.flags, LETTER in self.flags, self.farm_replied(), REPLY in self.flags,
+                    bool(self.letter_sleeper()))
+        minutes = self.life.hour(self.now)*60
+        return (ROPE in self.flags, COUNTED in self.flags, self.farm_time(), ranch_lines.rains(self),
+                minutes >= ranch_flock.PASSED, minutes >= ranch_flock.HOME)
+
+    def farm_again(self, key):
+        """How many talks about the same thing went before the one that is open."""
+        return self.farm_visits.get(key, (None, 0))[1]
 
     def farm_ewe(self):
         if COUNTED in self.flags:
@@ -384,6 +459,9 @@ class RanchLife(RanchBlanket, RanchLetter):
 
     def farm_met(self, i, key):
         """Progress recorded when a panel opens."""
+        if key in (DOG, DAIRYMAID, UNEASY):
+            about, was = self.farm_about(key), self.farm_visits.get(key)
+            self.farm_visits[key] = about, was[1]+1 if was and was[0] == about else 0
         if key == SHEPHERD and HEARD not in self.flags:
             self.flags[HEARD] = '1'
             self.farm_note('老杜说，大麦在等老羊白糖。白糖在草药房旁边养腿。')
@@ -478,9 +556,10 @@ def people_here(field, z):
 EPISODE = Episode(
     'ranch_life', RanchLife,
     start=lambda f: f.init_farm(),
-    tick=lambda f, dt: f.tick_farm(),
+    tick=lambda f, dt: f.tick_farm(dt),
     talk=lambda f, i, resident: f.farm_talk(i, resident),
     line=ranch_lines.line,
+    goal_location=lambda f, i, key: f.farm_goal_location(key),
     register=register,
     places=frozenset(STORY),
     talks=frozenset(STORY),

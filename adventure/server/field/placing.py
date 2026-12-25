@@ -210,6 +210,25 @@ class Placing:
         if self.follows(i):
             self.yielded[i] = list(self.players[1-i]['pos'])
 
+    def mate_joins(self, at, look=None):
+        """The solo companion has something to say in a talk that begins: she walks to a place of her own
+        beside at, and looks there (or at look). Following, she would stop some cells behind, often
+        outside the picture. She stays until the player walks on."""
+        i, p, z = 1, self.players[1], self.players[0]['region']
+        if (not self.solo or p['region'] != z or p.get('ride') or p.get('battling') or self.fights[i]
+            or self.held(i) or self.bond_goal() or self.mate_seat):
+            return
+        walls, (x, y) = self.walls(i, z), cell(at)
+        around = [center(*q) for q in neighbours(x, y) if clear(center(*q), z, walls)]
+        if not around:
+            return
+        self.paths[i] = []
+        # Not behind them, where a head covers her.
+        spot = self.own_place(i, [at], around, lambda q: dist(q, p['pos'])+TILE*3*(q[1] < at[1]-6))
+        way = way_to(p['pos'], spot, z, walls)
+        if way:
+            self.turn_aside(i, way, look or at)
+
     # ---- Followers and ways ----
     def follows(self, i):
         return bool(self.solo and i or self.offline[i])

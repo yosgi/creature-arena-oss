@@ -65,6 +65,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.last_seen = [None, None]  # region and place of each trainer, see notice_arrivals
         self.fights = [None, None]
         self.results = [None, None]
+        self.closed = [None, None]  # a result closed before the friend's, see go_on_after_battle
         self.changes = [0, 0]
         self.books = []
         self.wild = {}
@@ -140,6 +141,12 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return
         if action == 'title':
             return self.title_report(i, value)
+        goal = action == 'goal'
+        if goal:  # "go now" in the journal: from here on the same as pressing it on the map
+            way = self.goal_way(i)
+            if not way:
+                return
+            action, value = way
         if action == 'heard':
             return self.heard_out(i, value)  # sent by the page itself, also by the one that follows along
         # The client sends its settings and an idle stick by itself.
@@ -239,7 +246,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             if (isinstance(value, list) and len(value) == 2
                 and all(type(n) is int and 0 <= n < WIDTH*TILE for n in value)):
                 self.stroll(i)
-                self.paths[i] = route(p['pos'], self.beside_somebody(i, value), z,
+                self.paths[i] = route(p['pos'], self.beside_somebody(i, value), z, travel=goal,
                                       blocked=self.walls(i, z))
         elif action == 'approach' and type(value) is int:
             m = self.local[z].get(value)

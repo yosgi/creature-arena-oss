@@ -1972,10 +1972,6 @@ msgid "十年前的秋天，磨坊给海边送了整整六车面粉。"
 msgstr "One autumn ten years ago, the mill sent six whole carts of flour to the coast."
 
 #: server/world/zones.py
-msgid "牧人小屋"
-msgstr "Shepherd's Hut"
-
-#: server/world/zones.py
 msgid "铃铛里塞了棉花，旁边的纸条写着「小家伙刚睡着」。"
 msgstr "The bells are stuffed with cotton. The note next to them says “The little ones have just gone to sleep”."
 

@@ -12,7 +12,7 @@ from activities import map_play as P
 from activities import steeds
 from activities.life import HOUR
 from world import map_detail as D
-from world.regions import GATES, MAPS, PASSABLE, Z, center, neighbours
+from world.regions import GATES, MAPS, OUTDOORS, PASSABLE, Z, center, clear, neighbours
 
 from picture import draw, game
 from test_mounts import field
@@ -72,6 +72,17 @@ class Layout(unittest.TestCase):
         rows = MAPS[RANCH]['rows']
         for y in range(20, 34):
             self.assertIn(rows[y][15], '.=,', y)
+
+    def test_nobody_walks_onto_a_roof(self):
+        for kind, cells in {'stable': [(20+x, y) for x in range(6) for y in (27, 28)], 'leanto': [(45+x, 39) for x in range(3)],
+                            'bedshed': [(43+x, 26) for x in range(3)]}.items():
+            for x, y in cells:
+                self.assertFalse(clear(center(x, y), RANCH, ()), (kind, x, y))
+        houses = [g for g in GATES[RANCH] if g['to'] >= OUTDOORS]
+        self.assertEqual(6, len(houses))
+        for g in houses:  # the row above the walls: feet there would stand in the middle of the roof
+            for x in (g['x']-1, g['x'], g['x']+1):
+                self.assertFalse(clear(center(x, g['y']-4), RANCH, ()), (x, g['y']-4))
 
     def test_nothing_tall_covers_the_wall_and_the_gate_at_the_crossing_or_the_road_east(self):
         """How far a picture reaches up is the fourth number of its row in ranch_things.js."""
