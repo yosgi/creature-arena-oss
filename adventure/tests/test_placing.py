@@ -948,6 +948,20 @@ console.log(JSON.stringify([behind, open, A.body(0, own), A.body(0, [400, 100]),
         self.assertEqual(0, out.returncode, out.stderr[-1500:])
         self.assertEqual([45, 0, [126, 100], [400, 100], True, 'eevee', None], json.loads(out.stdout))
 
+    def test_it_does_not_stand_in_a_broad_creature(self):
+        """One that lies beside the thing its trainer uses is wider than a person."""
+        code = '''
+const A = await import('%s'), all = () => true, own = [100, 100], at = [100, 76], out = []
+for (const wide of [0, 10]) for (const x of [140, 150, 160]) {
+  const p = A.choose(at, own, [128, 100], [], [[x, 96, wide]], all) || [128, 100]
+  out.push(Math.abs(p[0] - x) >= 24 + wide || Math.abs(p[1] - 96) >= 30)
+}
+console.log(JSON.stringify([out, A.cost([130, 100], at, own, [], [[160, 100, 10]], all) > A.cost([130, 100], at, own, [], [[160, 100]], all)]))
+''' % (WEB/'world/aside.js').as_uri()
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr[-1500:])
+        self.assertEqual([[True]*6, True], json.loads(out.stdout))
+
     def test_it_stands_clear_at_every_place(self):
         g, cases = Ground(), []
         for k, s in SPOTS.items():

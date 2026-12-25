@@ -182,14 +182,20 @@ export function markArrival(seat) {
 }
 // Partners with a part of their own where they are now: at a door or a rope of the story.
 const stands=(scene,i,R)=>R.gym && gyms.helping(scene,i) || scene.trip?.north?.helper?.[0]===i || town.performing(scene.trip,i)
+const TALK_NEAR=170 // pixels around somebody who reads: people in there belong to the scene and do not chat
+const WIDE=10 // pixels by which a creature of a story is wider than a person, to each side
+const BESIDE=56 // pixels from a trainer to such a creature: their partner does not stand in it
 // The partner of a trainer who is busy keeps out of the picture (aside.js).
 function partnerAside(R,scene,who,i,dt) {
-  const at=scene.attend?.[i], p=who[i].p, j=1-i, other=who[j]?.p
+  const p=who[i].p, j=1-i, other=who[j]?.p
+  const creatures=(scene.trip?.spots||[]).filter(q=>q.form && q.x!==undefined).map(q=>[q.x*24+12,q.y*24+12,WIDE])
+  const busy=scene.attend?.[i], at=busy ? creatures.find(q=>Math.hypot(q[0]-busy[0],q[1]-busy[1])<6)||busy
+    : !p.moving && creatures.find(q=>Math.hypot(q[0]-placed[i][0],q[1]-placed[i][1])<BESIDE)
   if(!at) return outOfWay.step(i)
   const friend=other?.region===p.region && placed[j] && !scene.trip?.apart
   const look=friend && !other.moving ? [outOfWay.body(j,placed[j])] : []
   const near=[...(scene.people||[]).map(q=>[q[3]*24+12,q[4]*24+12]),
-    ...(scene.trip?.spots||[]).filter(q=>q.form && q.x!==undefined).map(q=>[q.x*24+12,q.y*24+12]),
+    ...creatures,
     ...R.gym && gyms.besideLeader(R,scene) || [],
     ...[friend && companions.get('f'+j)].filter(f=>f && !f.moving).map(f=>f.pos)]
     .filter(q=>Math.abs(q[0]-placed[i][0])<90 && Math.abs(q[1]-placed[i][1])<90 && Math.hypot(q[0]-at[0],q[1]-at[1])>6)
@@ -491,18 +497,20 @@ export function drawView(c,s,me,w,h,t,cam) {
   // A camera that a story leads shows what it wants to show; nothing lifts it for a dialogue.
   // turned: it has at least begun to move away from the trainers, or is not quite back.
   let led=false, turned=false, whole=false
+  // left: by seat, how far a camera has gone away from its trainer to somebody who calls only them, 0-1.
+  const left=[0,0]
   // lone: in two halves, how far beside each other the two are, 0-1; null in one picture.
   let lone=null
   // Tide Town's scenes follow the line on screen, so the dialogue is known before the camera.
   tide.begin(s.scene.trip,talks,pos.map((p,i)=>s.players[i].region===region?p:null),t)
   const lead=(k,u,v,aside=false)=>{
-    const to=([a,b,on])=>{ turned||=a!==u||b!==v; u=a; v=b; led||=!!on }
+    const to=([a,b,on,off])=>{ turned||=a!==u||b!==v; u=a; v=b; led||=!!on; if(off)left[k]=off }
     if(!indoor)to(tide.camera(k,u,v,t,joined))
     if(!indoor)to(bay.camera(s.scene.trip,k,u,v,t,joined))
     if(!indoor)to(north.camera(s.scene.trip,k,co?[k,1-k].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[k]],u,v,w,h,t))
     if(!indoor)to(meadow.camera(s.scene.trip,k,u,v,w,h,t,pos.filter((p,i)=>p && s.players[i].region===region && (i===k || Math.hypot(p[0]-u,p[1]-v)<h/2)),lone===null?null:[...pos[k],lone]))
     if(!indoor && aside)to(asideCamera(s.scene.trip,k,u,v,t))
-    if(!indoor)to(ranchCamera(s.scene.trip,k,u,v,pos[k],t,whole))
+    if(!indoor)to(ranchCamera(s.scene.trip,k,u,v,pos[k],t,whole,split && !whole))
     // Somebody looks at something far away: the picture moves there with them.
     if(!indoor)to(detail.gaze(s.scene.play,k,u,v,t,whole))
     return [u,v]
@@ -534,7 +542,8 @@ export function drawView(c,s,me,w,h,t,cam) {
     const cams=[0,1].map(i=>splitCamera(points[i],points[1-i],w,h))
     if(cams[me].apart && s.players[1-me].region===region) lone=Math.abs(looks[0][0]-looks[1][0])/(Math.hypot(looks[0][0]-looks[1][0],looks[0][1]-looks[1][1])||1)
     // One picture turns away for both or not at all; two halves that have parted each follow their own.
-    whole=!halves(points,w,h,inside)[me].half
+    const usual=halves(points,w,h,inside)
+    whole=!usual[me].half
     const natural=halves(points,w,h,inside,cams.map((k,i)=>lead(i,k.cx,k.cy)))
     const parts=hall?lookUp(natural,P,44):natural
     apart=cams[me].apart
@@ -544,7 +553,9 @@ export function drawView(c,s,me,w,h,t,cam) {
     things=led?indoor||lone===null?[[],[]]:meadow.faceBoxes(s.scene.trip,pos.map((p,i)=>s.players[i].region===region?p:null),t):shareOut([0,1].map(i=>[...subjectsOf(co?.talkers?.[i]),...lamb(i),
       ...handled(s.scene,i,{focus:co?.focus?.[i],at:stand[i].at,look:look(region),map:index.regionIds?.[region],room:R.room,rows:map.rows,
         thrown:effects.filter(f=>f.seat===i && (f.z==null || f.z===region)).map(f=>f.event)})]),stand.map(q=>q.at))
-    const V=arrange({t,things,w,h,parts,people:stand,corner,controls:indoor||led?[]:controls(screen),boxes:boxes(),windows:led?[]:cam?.windows?.(screen)||[],
+    // The line stays where it was while one of them looks at somebody far away.
+    const people=stand.map((q,i)=>left[i] ? {...q,at:q.at.map((v,n)=>v+(natural[i].at[n]-usual[i].at[n])*left[i])} : q)
+    const V=arrange({t,things,w,h,parts,people,corner,controls:indoor||led?[]:controls(screen),boxes:boxes(),windows:led?[]:cam?.windows?.(screen)||[],
       oneTalk:!led && !!cam?.oneTalk,speakers:talkers.some(Boolean)?talkers:[speakersSeen(talks)[0]],right:cam?.right??null,can:!led && !!cam && !(indoor && wholeRoom(region)),
       // The village of the valley shows its past while they stand somewhere else.
       bodies:P.every((p,i)=>Math.hypot(p[0]-stand[i].at[0],p[1]-stand[i].at[1])<60)})
@@ -1003,8 +1014,10 @@ export function drawView(c,s,me,w,h,t,cam) {
   })
   if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)
   const together=sharing(R,s,me,cam)
+  const reading=[0,1].filter(i=>(co?.talkers ? co.talkers[i] : i===me && talks.length) && s.players[i]?.region===region && pos[i])
   life.residents(art,objects,s.scene.people,t,indoor?0:env.wet,name=>talkHop(o=>o.who===name),c,
-    s.scene.trip?.ranch && !indoor ? (name,u,v)=>residentAside(name,u,v,s.players,region,t) : undefined)
+    s.scene.trip?.ranch && !indoor ? (name,u,v)=>residentAside(name,u,v,s.players,region,t) : undefined,
+    (u,v)=>reading.some(i=>Math.hypot(pos[i][0]-u,pos[i][1]-v)<TALK_NEAR))
   tide.things(art,c,objects,s.scene.people,view,t)
   const keeper=indoor && s.scene.keeper, staff=keeper || indoor && s.scene.leaving
   if(staff)life.keeper(art,objects,staff,t,s.scene.gait||[])

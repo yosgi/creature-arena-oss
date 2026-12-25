@@ -69,6 +69,19 @@ class OnTop(unittest.TestCase):
           out(order.filter((q,n)=>q!==order[n-1]))""")
         self.assertEqual(['person', 'lamp', 'sign'], got)
 
+    def test_nobody_chats_where_a_scene_goes_on(self):
+        got = node("""
+          const L=await import(url+'life.js'), signs=[]
+          let who=''
+          const art={hero:(look)=>{ who=look },oval:()=>signs.push(who),rect:()=>{}}
+          const objects=[]
+          L.residents(art,objects,[[1,'x',8,3,3,false,0,false],[2,'y',9,30,3,true,0,false]],0,0,()=>0,c,()=>0,(u)=>u<200)
+          objects.forEach(o=>o[1]())
+          out(new Set(signs).size)""")
+        self.assertEqual(1, got)
+        view = (WEB/'world.js').read_text(encoding='utf-8')
+        self.assertIn('(u,v)=>reading.some(', view)
+
     def test_the_view_paints_them_after_the_light_and_before_the_speech(self):
         view = (WEB/'world.js').read_text(encoding='utf-8')
         view = view[view.index('export function drawView('):]

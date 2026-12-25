@@ -124,7 +124,8 @@ export function details(art,c,scene,z,positions,t,skins=[],riding=[]) {
 // wet is the strength of the rain; people open umbrellas in heavy rain. hop(name) lifts a person
 // who just started speaking (speakers.js).
 // aside: how far somebody has made room for a trainer who walks right onto them.
-export function residents(art,objects,people,t,wet=0,hop=()=>0,c=null,aside=()=>0) {
+// quiet(u, v): whether a scene goes on there.
+export function residents(art,objects,people,t,wet=0,hop=()=>0,c=null,aside=()=>0,quiet=()=>false) {
   for(const [n,shown,look,i,j,shop,direction,moving,name=shown] of people) {
     const v=j*24+12, u=i*24+12+(moving?0:aside(name,i*24+12,v)), me=watcher(u,v)
     const face=moving ? direction : faceNear(u,v,65) ?? 0
@@ -135,6 +136,8 @@ export function residents(art,objects,people,t,wet=0,hop=()=>0,c=null,aside=()=>
       if(c)residentAct(art,c,name,u,v,t)
       const under=wet>.12&&(!folk||holdsUmbrella(residentDoes(name)))
       if(under)umbrella(art,u,v,n)
+      // Nobody chats while a scene goes on: the bubble would lie over a face or beside the mark of the speaker.
+      if(quiet(u,v))return
       // So many of them would fill the square with bubbles: theirs shows when somebody is near.
       if(folk&&Math.hypot(me[0]-u,me[1]-v)>90)return
       onTop(c,()=>{
@@ -315,7 +318,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players,front) {
     if(s.north)continue // people and things on North Wind mountain are drawn by north.js
     if(valley.owns(s.id))continue  // the old village in Red Rock Valley is drawn by valley.js
     if(ranch.owns(s.id))continue // the flock's people at the ranch are drawn by ranch_people.js
-    const u=s.x*24+12,v=s.y*24+12
+    const v=s.y*24+12, u=s.x*24+12+(s.id==='lake_first'?ranch.broadAside(s.id,s.x*24+12,v,players,s.z,t):0)
     if(u<x-60||v<y-45||u>x+w+60||v>y+h+80)continue
     // Whom it turns to and reacts to: the same trainer in both halves of a shared picture.
     const me=watcher(u,v), d=Math.hypot(u-me[0],v-me[1])
