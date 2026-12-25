@@ -7,7 +7,7 @@ so closing the game half way loses nothing but the picture. Nothing here is save
 Who takes part is decided by tide_cast(): only somebody who is free, on foot and a short walk away.
 They walk there on the paths everybody uses, and the scene begins when they have arrived.
 """
-from math import atan2, dist, pi
+from math import atan2, dist, inf, pi
 
 from field.dialogue import WORD
 from world.places import SPOTS
@@ -25,6 +25,7 @@ SCENES = {
 }
 # Small gestures that hold nobody.
 MOMENTS = {'coins': 2.2, 'eat': 16, 'tin': 3.2}
+RISE = 1.0  # called away while eating it gulps the rest down and sits up (rise() in web/tide.js)
 # Where the trainers go, in cells from Ampharos: the first free pair counts.
 BESIDE = (((-1, 0), (1, 0)), ((-2, 0), (2, 0)), ((-1, 1), (1, 1)), ((-1, -1), (1, -1)))
 # While it eats and looks at them it stands sideways, its tail to the left: pixels further out for the one
@@ -48,7 +49,7 @@ class TideScenes:
 
     def init_tide_scenes(self):
         self.tide_scene = None  # dict(kind, at, seats, start, marks)
-        self.tide_moment = None  # dict(kind, at, seats)
+        self.tide_moment = None  # dict(kind, at, seats), and until when eating was cut short
         self.tide_errand = None  # what Uncle Qiao is running for: dict(steps, act, wait)
 
     def dragon_cell(self):
@@ -127,6 +128,7 @@ class TideScenes:
     def tide_play(self, kind, seats):
         if self.tide_scene:
             self.tide_end()  # the friend's own scene: what belongs to it still comes
+        self.tide_stop_eating()
         for seat in seats:
             self.stop(seat)
             self.play_stand(seat)
@@ -187,6 +189,19 @@ class TideScenes:
                                 z=self.players[seats[0]]['region'])
         self.refresh = 0
 
+    def tide_eating(self):
+        return bool(self.tide_moment and self.tide_moment['kind'] == 'eat')
+
+    def tide_stop_eating(self):
+        """Something else needs Ampharos now. It does not go on eating afterwards."""
+        if self.tide_eating() and 'until' not in self.tide_moment:
+            self.tide_moment['until'] = self.now
+            self.refresh = 0
+
+    def tide_moment_over(self):
+        m = self.tide_moment
+        return self.now >= min(m['at']+MOMENTS[m['kind']], m.get('until', inf)+RISE)
+
     def tide_held(self, i):
         return bool(self.tide_scene and i in self.tide_scene['seats'] or i in self.dragon_pats)
 
@@ -194,7 +209,7 @@ class TideScenes:
         """Whether a small gesture of theirs is going on."""
         m = self.tide_moment
         return bool(m and i in m['seats'] and m['z'] == self.players[i]['region']
-                    and self.now-m['at'] < MOMENTS[m['kind']])
+                    and not self.tide_moment_over())
 
     # ---- Uncle Qiao runs ----
     def qiao_door(self):
@@ -286,7 +301,7 @@ class TideScenes:
 
     def tide_tick(self, dt):
         """True while something moves here, so that the browsers get every step."""
-        if self.tide_moment and self.now-self.tide_moment['at'] >= MOMENTS[self.tide_moment['kind']]:
+        if self.tide_moment and self.tide_moment_over():
             self.tide_moment = None
         self.tide_scene_step()
         return bool(self.tide_scene or self.tide_moment or self.dragon_pats or self.tide_errand and self.tide_errand['steps'])
@@ -298,6 +313,8 @@ class TideScenes:
             if row and z == row.get('z', TOWN):  # coins also change hands inside the lighthouse
                 out[name] = dict(kind=row['kind'], at=round(row['at'], 2), seats=row['seats'],
                                  span=spans[row['kind']])
+                if 'until' in row:
+                    out[name]['until'] = round(row['until'], 2)
                 out['now'] = round(self.now, 2)
         if z == TOWN and self.dragon_pats:
             out['petting'] = dict(seats=list(self.dragon_pats))

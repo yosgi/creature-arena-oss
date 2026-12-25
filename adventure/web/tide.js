@@ -115,7 +115,11 @@ export function begin(trip, talks, players, t) {
   show = { tide: tide || {}, scene, moment, key, line, age: t - now.since, cue: !scene && !apart(players) && rows(key, tide)?.[line] || {}, players, t, talk,
     dragon: spot && [px(spot.x), px(spot.y)], spot, acts: tide?.acts || {} }
   // While the bread is being eaten the words are already on screen.
-  show.eating = scene?.kind === 'feed' ? scene.age : moment?.kind === 'eat' ? moment.age : null
+  // Called away in the middle (until), it stops where it was, sits up, and does not go on afterwards.
+  const eat = scene?.kind === 'feed' ? scene : moment?.kind === 'eat' ? moment : null
+  const since = eat?.until === undefined ? -1 : at - eat.until
+  show.eating = !eat || since >= RISE ? null : since >= 0 ? Math.max(0, eat.until - eat.at) : eat.age
+  show.rise = show.eating !== null && since >= 0 ? since : null
   return show
 }
 
@@ -160,13 +164,26 @@ export function bite(eating) {
   return { n, frame: k < 1.1 ? OPEN : bites ? BITE : SHUT, dip: chews && Math.sin(k * 14) > 0 ? 1 : 0,
     up: ease((k - .75) * 2.6), whole: k < 1.45, gone: k > 2.65, chews }
 }
+// Somebody takes a picture, writes, or wants to pet it: the rest goes down in one gulp, then the head
+// comes up. What the scene wants of it comes after that. The same second as RISE in tide_scenes.py.
+export const RISE = 1
+// How far loaf n is on its way to the mouth, since seconds after it was called; 1: swallowed.
+export function gulp(eating, n, since) {
+  const now = eating >= LOAF.from ? bite(eating) : { n: 0, up: .4 }
+  if (n < now.n || eating >= 14 || n === now.n && now.gone) return 1
+  return mix(n === now.n ? now.up : 0, 1, ease((since - (n - now.n) * .1) / .3))
+}
 export function drawAmpharos(art, c, x, y, t, scale, friend) {
   const s = show
   if (!s || !art.imgs.lampIdle) return false
   y = Math.round(y)
   let face = SEA, frame = 0, glow = .45 + .15 * Math.sin(t * 1.3), dip = 0, emote = 0, bowed = null // bowed: the face of the lowered head (dragon_head.js)
   const scene = s.scene, age = scene?.age ?? 0, still = !scene && s.eating === null
-  if (s.eating !== null) {
+  if (s.rise !== null) {
+    face = 6; frame = 1; glow = .9
+    if (s.eating >= 14) face = s.rise < .25 ? 7 : 6
+    else if (s.rise < .7) { bowed = s.rise < .5 ? OPEN : SHUT; dip = s.rise > .58 ? 1 : 0 }
+  } else if (s.eating !== null) {
     if (s.eating < 1.3) frame = 0
     else if (s.eating < 2.4) { face = 6; frame = 1; glow = .8 }
     else if (s.eating < 14) { const now = bite(s.eating); face = 6; bowed = now.frame; dip = now.dip; glow = .9 }
@@ -389,7 +406,15 @@ export function things(art, c, objects, people, view, t) {
   if (x < view.x - 420 || x > view.x + view.w + 420) return
   const eats = s.eating !== null, now = eats && s.eating >= LOAF.from && s.eating < 14 ? bite(s.eating) : null
   const left = eats ? now ? now.n : s.eating < 14 ? 0 : 3 : 0
-  if (eats || (s.key === 'meet' || s.scene?.kind === 'sea') && s.tide.bread) objects.push([y + 6, () => {
+  if (s.rise !== null) objects.push([y + 6, () => {
+    const crumbs = s.eating >= 14 ? 3 : s.eating < LOAF.from ? 0 : now.n + (now.up > .5 ? 1 : 0)
+    for (let n = 0; n < 3; n++) {
+      const u = x + 21 + n * 10, v = y + 6 + n % 2 * 3, up = gulp(s.eating, n, s.rise)
+      if (n < crumbs) { c.save(); c.globalAlpha *= 1 - clamp(s.rise / RISE); put(c, 'crumb', u, v); c.restore() }
+      if (up < 1) put(c, now?.n === n && !now.whole ? 'half' : 'loaf', mix(u, x + MOUTH[0], up), mix(v, y + MOUTH[1], up) - Math.sin(up * Math.PI) * 6)
+    }
+  }])
+  else if (eats || (s.key === 'meet' || s.scene?.kind === 'sea') && s.tide.bread) objects.push([y + 6, () => {
     for (let n = 0; n < 3; n++) {
       const u = x + 21 + n * 10, v = y + 6 + n % 2 * 3
       if (!n && eats && s.eating < LOAF.from) continue // still in a hand
@@ -468,7 +493,7 @@ export function sounds(s, t, me, beep, couch = oneScreen()) {
   for (const slot of ['scene', 'moment']) {
     const row = tide?.[slot]
     if (!row) continue
-    const id = row.kind + row.at, age = clock(tide, t) - row.at
+    const id = row.kind + row.at, age = Math.min(clock(tide, t), row.until ?? Infinity) - row.at
     // Kept up to date by the silent page too, which may have to go on in the middle. Whoever comes
     // late or slept for a while does not hear at once what has passed (ear.js).
     const last = !follows ? age : heard[slot]?.id === id ? heard[slot].age : -1

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import test_tide_story as story
 from test_arrival import page
 from rooms.session import Adventure
-from world.regions import MAPS
+from world.regions import MAPS, TOWN, center
 
 WEB = Path(__file__).resolve().parents[1]/'web'
 
@@ -169,6 +169,103 @@ class TideViewTest(unittest.TestCase):
         low = [f[1] for f in frames if f[0] == 'Pet']
         self.assertEqual([2, 1], [n for k, n in enumerate(low) if not k or low[k-1] != n], 'it looks first, then shuts its eyes')
         self.assertEqual('Idle', frames[-1][0])
+
+    def eaten(self, wait, then, ticks=150):
+        """Fed, and after so many seconds something else begins. What every tick shows, each drawn as if the
+        page had just been loaded: [seconds since then, scene, its age, moment, sheet, face, frame, loaves]."""
+        f = self.setup_game()
+        f.tide_story.update(accepted=True, met=True, heard=True, choice=['give', 'give'])
+        f.panel, f.dragon_armed = [None, None], [False, False]
+        x, y = center(*f.dragon_cell())
+        for i, dx in ((0, -1), (1, 1)):
+            f.players[i].update(region=TOWN, pos=[x+dx*36, y])
+        f.tide_play('feed', [0, 1])
+        fed = f.tide_scene['at']
+        while f.now < fed+wait:
+            f.tick(.05)
+        f.panel = [None, None]
+        begun, rows = f.now, []
+        then(f)
+        for _ in range(ticks):
+            rows.append([round(f.now-begun, 2), f.tide_stage_view(TOWN), f.dragon_moment(), [list(q['pos']) for q in f.players]])
+            f.tick(.05)
+        spot = dict(id='lamplight', x=f.dragon_cell()[0], y=f.dragon_cell()[1])
+        return node("""
+          const R=await import(%s), out=[]
+          globalThis.document={createElement:()=>({getContext:()=>({fillRect(){}})})}
+          let sprite=null, pictures=[]
+          const art={imgs:{lampIdle:1,lampPet:1,lampShoot:1,lampSleep:1},glow(){},rect(){},oval(){},line(){},hero(){},sprite:(...a)=>{sprite=a}}
+          const c=new Proxy({},{get:(o,k)=>k==='drawImage'?p=>pictures.push([p.width,p.height].join()):k==='globalAlpha'?1:()=>{},set:()=>true})
+          let t=1000
+          for(const [since,tide,act,at] of D.rows){
+            t+=100 // the clock of the page is set anew
+            const x=D.spot.x*24+12,y=D.spot.y*24+12,objects=[]
+            const s=T.begin({tide,spots:[{...D.spot,act}]},[],at,t)
+            sprite=null;pictures=[]
+            if(!R.drawDragon(art,c,act,x,y,t,0,1.6,false))T.drawAmpharos(art,c,x,y,t,1.6,null)
+            T.things(art,c,objects,[],{x:x-400,y:y-300,w:800,h:600},t)
+            for(const o of objects)o[1]()
+            const q=sprite, n=q[4]==='Pet'||q[4]==='Shoot'?10:6
+            out.push([since,tide.scene?.kind??null,s.scene?.age??null,s.eating,q[4],q[3],Math.floor(q[6]*n),pictures.filter(p=>p==='11,7'||p==='10,7').length])
+          }
+          console.log(JSON.stringify(out))""" % json.dumps((WEB/"dragon.js").as_uri()),
+            dict(rows=rows, spot=spot))
+
+    def test_it_sits_up_with_no_bread_left_when_something_else_begins(self):
+        """Whoever reads fast is at the picture while it still eats: one gulp, the head up, then the camera."""
+        for kind in ('shoot', 'write', 'sit', 'sea'):
+            for wait in (3.9, 5, 6.3, 8.5, 11, 13.5, 15):
+                with self.subTest(kind, wait=wait):
+                    rows = self.eaten(wait, lambda f: f.tide_play(kind, [0, 1]))
+                    self.assertTrue(any(r[1] == kind for r in rows))
+                    late = [r for r in rows if r[0] > 1.05]
+                    self.assertEqual({None}, {r[3] for r in late}, 'it does not go on eating afterwards either')
+                    if kind != 'sea':
+                        self.assertEqual({0}, {r[7] for r in late}, 'no loaf left')
+                    if wait < 13:
+                        self.assertEqual(('Pet', 6), tuple(rows[0][4:6]), 'the head is still down')
+                    up = next(r for r in rows if r[4] == 'Idle')
+                    self.assertLess(.2 if wait < 13.9 else -1, up[0])
+                    self.assertEqual(1, up[6], 'upright, and only then does it turn')
+                    self.assertIn(up[5], (6, 7))
+                    if kind == 'shoot':
+                        count = [r for r in rows if r[1] == 'shoot' and r[2] >= 1.1]
+                        self.assertGreater(len(count), 60)
+                        self.assertEqual({('Idle', 0)}, {tuple(r[4:6]) for r in count}, 'looks into the camera')
+                        self.assertEqual({1, 2}, {r[6] for r in count})
+
+    def test_the_hand_waits_until_the_mouth_is_empty(self):
+        for wait in (5, 8.5, 12):
+            with self.subTest(wait):
+                rows = self.eaten(wait, lambda f: f.pet_dragon(0))
+                gone = next(n for n, r in enumerate(rows) if r[3] is None)
+                self.assertEqual(('Idle', 1), (rows[gone-1][4], rows[gone-1][6]), 'it sat up first')
+                self.assertEqual({0}, {r[7] for r in rows[gone:]})
+                self.assertEqual({None}, {r[3] for r in rows[gone:]})
+
+    def test_it_greets_nobody_with_its_mouth_full(self):
+        """Somebody rides past on Lapras, or comes back, while it eats: it goes on, and greets them later."""
+        def ride(f):
+            f.dragon_armed, f.dragon_rest = [True, True], 0
+        rows = self.eaten(6, ride, 240)
+        eating = [r for r in rows if r[3] is not None]
+        self.assertGreater(eating[-1][0], 9, 'it eats up')
+        self.assertNotIn('Shoot', {r[4] for r in eating})
+        self.assertIn('Shoot', {r[4] for r in rows}, 'and then says hello')
+
+    def test_the_rest_of_the_bread_goes_to_the_mouth_without_a_jump(self):
+        paths = node("""
+          const out=[]
+          for(let eating=2.5;eating<13.9;eating+=.3)for(let n=0;n<3;n++){const row=[];for(let s=0;s<=.6;s+=1/60)row.push(T.gulp(eating,n,s));out.push([T.bite(eating),n,row])}
+          console.log(JSON.stringify(out))""")
+        for now, n, row in paths:
+            self.assertEqual(sorted(row), row)
+            self.assertEqual(1, row[-1])
+            if n == now['n'] and not now['gone']:
+                self.assertAlmostEqual(now['up'], row[0], 6)
+            if n > now['n']:
+                self.assertEqual(0, row[0])
+            self.assertLess(max((b-a for a, b in zip(row, row[1:])), default=0), .1)
 
     def test_the_lowered_head_has_a_face(self):
         heads = node('''

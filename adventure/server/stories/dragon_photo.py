@@ -239,7 +239,8 @@ class DragonPhoto:
             return
         seats = [0] if self.solo else [0, 1]
         # Someone nearby is reading a dialogue: do not greet, and stop a greeting that is running.
-        talking = bool(self.tide_scene) or any(self.panel[i] and self.near_dragon(i, GREET_FAR) for i in seats)
+        # With its mouth full it greets nobody either; whoever is still there is greeted afterwards.
+        talking = bool(self.tide_scene) or self.tide_eating() or any(self.panel[i] and self.near_dragon(i, GREET_FAR) for i in seats)
         if talking and act and act['kind'] != PET:
             self.dragon_act = act = None
         for i in seats:
@@ -277,10 +278,11 @@ class DragonPhoto:
         """Everybody who pets it gets a side of their own, and walks there first."""
         place = self.pet_side(i) if not self.players[i].get('ride') else None
         if not place:
-            if not self.dragon_pats:
+            if not self.dragon_pats and not self.tide_eating():
                 self.dragon_play(PET)
             return self.pet_words(i)
         self.stop(i)
+        self.tide_stop_eating()
         self.dragon_pats[i] = dict(side=place[0], way=place[1], go=self.now, at=None)
         self.pet_step()
 
@@ -304,7 +306,7 @@ class DragonPhoto:
             # The few pixels nearer when the friend joins are no steps: the hand stays where it is.
             p['moving'] = step is not None and s['at'] is None
             p['face'] = heading(*step) if p['moving'] else 6 if s['side'] < 0 else 2
-            if step is None and s['at'] is None:
+            if step is None and s['at'] is None and not self.tide_eating():  # the hand waits until it sits up
                 s['at'] = self.now
                 if not self.dragon_act or self.dragon_act['kind'] != PET:
                     self.dragon_play(PET)
