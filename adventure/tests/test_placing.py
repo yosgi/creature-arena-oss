@@ -687,6 +687,71 @@ class WayTest(unittest.TestCase):
             self.assertLess(self.run_until(f, .075, 40), .2)
             self.assertEqual([GATES[z][gate]], crossed[:1])
 
+    def test_somebody_on_the_only_place(self):
+        """The woodpile of the bakery can be reached from one cell: taken before the tap, on the way
+        and as the last thing before arriving."""
+        z = Z('room.bakery')
+        n = next(k for k, row in enumerate(FURNITURE[z-OUTDOORS])
+                 if [(a, b) for u in range(row[1], row[1]+row[3]) for v in range(row[2], row[2]+row[4])
+                     for a, b in neighbours(u, v) if clear(center(a, b), z)] == [(4, 4)])
+        for before in (True, False):
+            for steps in (0, 3, 9):
+                f = field()
+                for r in f.life.residents:
+                    r.z = -1
+                f.players[1].update(region=0, pos=center(5, 5))
+                f.players[0].update(region=z, pos=center(4, 7))
+                if before:
+                    self.stops_at(f, z, center(4, 4))
+                f.interact(0, {'prop': n})
+                self.assertEqual(before, not f.paths[0])
+                for _ in range(steps):
+                    f.now += STEP
+                    f.tick_players(STEP)
+                self.stops_at(f, z, center(4, 4))
+                self.assertLess(self.run_until(f, STEP), .2)
+                self.assertFalse(f.inside(0))
+                self.assertEqual((None, []), (f.walk_to[0], f.paths[0]))
+
+    def test_every_thing_with_every_place_taken(self):
+        """Nothing fails when people stand all around it, asked for or walked to."""
+        f, used = field(), 0
+        f.gate_open, f.stepped_out = lambda *a, **k: True, lambda *a: None
+        f.cross = lambda *a: None
+        nearest = f.nearest
+        f.nearest = lambda i, key: nearest(i, key) or f.location(key, f.players[i]['region'])
+        for z in range(len(MAPS)):
+            if z in HALLS:
+                continue
+            free = [(x, y) for y, row in enumerate(MAPS[z]['rows']) for x in range(len(row))
+                    if clear(center(x, y), z, f.walls(0, z))]
+            asks = [(f.interact, v) for v in (*range(len(GATES[z])), 'inspect', 'counter', 'pier')]
+            asks += [(f.interact, {'talk': r.n}) for r in f.life.residents if r.z == z]
+            asks += [(f.interact, {'play': k}) for k, s in PLAY.items() if s['z'] == z]
+            asks += [(f.visit, k) for k, s in SPOTS.items() if s['z'] == z and f.location(k, z)]
+            if z < OUTDOORS:
+                asks += [(f.walk_sign, z)]
+                asks += [(f.interact, [x, y]) for y, row in enumerate(MAPS[z]['rows'])
+                         for x, kind in enumerate(row) if kind in 'TR~'][::60]
+            else:
+                asks += [(f.interact, {'prop': n}) for n in range(len(FURNITURE[z-OUTDOORS]))]
+            for ask, what in asks:
+                for late in (False, True):
+                    f.players[1].update(region=0 if z else 1, pos=center(5, 5))
+                    f.stop(0)
+                    f.players[0].update(region=z, pos=center(*free[len(free)//2]))
+                    everybody = frozenset(free)
+                    if late:
+                        ask(0, what)
+                    with mock.patch.object(f, 'people_cells', lambda zone: everybody):
+                        if not late:
+                            ask(0, what)
+                        for _ in range(4):
+                            f.now += STEP
+                            f.tick_players(STEP)
+                    used += 1
+        self.assertGreater(used, 1000)
+
     def test_without_a_way_round_they_stop(self):
         f, z, x, y = self.start()
         f.act(0, 'move', [round(v) for v in center(x+11, y)])
