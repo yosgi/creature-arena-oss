@@ -12,7 +12,7 @@ from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
 from stories.meadow_data import (ASIDE, BACK, BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANCE, FLUTE,
                                  FLUTE_HEARD, FLUTE_TRY, FRONT, HANDS, HAND_AT, HAND_GAP, HAND_VERBS,
-                                 HAND_WAIT, LOST, LOST_ALONE, MEADOW, MIDDLE, MILL, NAPS, PAW_AT, RANCH, REACT, ROAD, SETTLED, SHUT, SHUT_CELLS,
+                                 HAND_WAIT, LOST, LOST_ALONE, MEADOW, MIDDLE, MILL, NAPS, PAW_REACH, RANCH, REACT, ROAD, SETTLED, SHUT, SHUT_CELLS,
                                  SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, STEP_ASIDE, TOOTS, WALK_SPEED)
 from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, MeadowFlour, SLEEPS, SLEEPS_HER, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
@@ -58,7 +58,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.mead_walk = None  # its way to the new place: dict(at, path, long)
         self.mead_wild_day = None  # the day whose wild partners have made room for it
         self.mead_shove = [None, None]  # when this trainer began to push
-        self.mead_paw = (-99, 0)  # when somebody shook its hand, and how often
+        self.mead_paw, self.mead_shakes = None, 0  # who shakes its hand: dict(seat, at), and how often it was shaken
         self.mead_react = None  # what the push did: dict(kind, at, seats)
         self.mead_pat = None  # a pat on the head: dict(seats still to come, at, said)
         self.mead_slide = [None, None]  # being thrown back: (at, from, to)
@@ -339,11 +339,17 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
     # ---- What can be done here ----
     def road_actions(self, i, z):
         out = []
-        if z != MEADOW or not self.tide_story['active'] or self.road_holds(i):
+        if z != MEADOW or not self.tide_story['active']:
             return out
-        def offer(key, x, y, name, verb, reach):
+        def offer(key, x, y, name, verb, reach, **more):
             out.append(dict(id=key, z=z, x=x, y=y, name=name, kind='story', form='', level=0, verb=verb,
-                            reach=reach, quiet=True, mead=key))
+                            reach=reach, quiet=True, mead=key, **more))
+        if self.hand_free(i) and self.at_paw(i):
+            # Also while it is shaken: whoever presses once more must not start a battle with it.
+            x, y = self.paw_place()
+            offer(PAW, (x-TILE/2)/TILE, (y-TILE/2)/TILE, '大手掌', '握握手', PAW_REACH+4, first=True)
+        if self.road_holds(i):
+            return out
         for way in self.shut_roads():
             _, x, y, name, _ = SHUT[way]
             if dist(self.players[i]['pos'], center(x, y)) < 5*TILE:
@@ -360,17 +366,21 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
                     offer(PUSH, ENTRANCE, cell(self.players[i]['pos'])[1], '卡比兽', '一起推', 110)
             else:
                 offer(PUSH, *SIDE, '卡比兽', '推推看', 38)
-                offer(PAW, *PAW_AT, '大手掌', '握握手', 22)
         elif move and move['phase'] == 'hands' and move['method'] in HAND_VERBS:
             lead = not move['seats'] or i == move['seats'][0]
             offer(HAND, *HAND_AT[move['method']], '卡比兽', HAND_VERBS[move['method']][not lead], 110)
         elif self.road_napping():
             x, y = NAPS[self.road_way()]
             offer(BELLY, x+1, y, '软软的肚子', '跳上去', 46)
-            offer(PAW, x-1, y+1, '大手掌', '握握手', 22)
             if self.can_sing(i):
                 offer(SING, x-2, y, '摇篮曲', '唱首歌', 46)
         return out
+
+    def hand_free(self, i):
+        """Whether it sleeps with a hand on its belly that somebody could take."""
+        if self.road_asleep():
+            return not (self.mead_pat or self.can_lull(i) or self.lullaby_on() or any(map(self.pushing, (0, 1))))
+        return self.road_napping()
 
     def road_act(self, i, action, value):
         """The buttons above. They need no walking: whoever sees one stands close enough."""
@@ -590,6 +600,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.tick_scene_walk(dt)
         self.tick_push()
         self.tick_hops()
+        self.tick_paw()
         self.tick_lullaby()
         self.tick_folk(dt)
         self.clear_bed()

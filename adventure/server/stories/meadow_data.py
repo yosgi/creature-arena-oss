@@ -37,7 +37,11 @@ SLIDE = .7
 REACT = 2.6
 # Patting a head: the trainer steps under the paw, one after the other when both pushed.
 PAT = 2.2
-PAW_AT = (56, 25)  # below its hand in the lane
+# Where one stands to shake its hand, from the ground point of the sleeping Snorlax, and the way one
+# looks: east of the hand, in the lane west of it, since the cart stands on the other side.
+PAW_AT, PAW_LANE = (15, 8, 2), (-25, 15, 6)
+PAW_REACH, SHAKE = 26, 2.4  # how near its hand comes first of all buttons; seconds it is shaken
+LANE_AT = (1372, 595)  # that ground point in the lane (LANE in windmill_meadow_story.js)
 PAT_AT = (1356, 601)  # under the raised paw, beside its cheek (pat() in windmill_meadow_snorlax.js)
 PAT_LEAVE = (54, 26)  # and out of the way of the next one
 ALONE_RESULTS = ('pat', 'boing', 'giggle')

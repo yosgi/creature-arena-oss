@@ -101,6 +101,17 @@ export function pat(k, up, part) {
   return p
 }
 
+// The same arm with its paw held out to somebody who shakes it (paw_place in meadow_play.py); low: how far
+// down, 7 to a hand beside its belly, 15 to somebody in front of it in the lane.
+// k: from its side (0) to their hand (1), dy: up and down with it.
+export function clasp(k, dy, low = 7) {
+  const p = new Pix(84, 78, 64, 64), x0 = -29, y0 = -13, x = -9 + 2 * k, y = -13 + low * k + dy
+  limb(p, [[x0, y0, 9.5], [(x0 + x) / 2, (y0 + y) / 2 - 1, 10], [x, y, 8.5]])
+  p.edge(.4)
+  claws(p, x + 3, y, 5, 1.6)
+  return p
+}
+
 // Upright. sit: feet towards us; otherwise step -1, 0, 1 lifts the left or right foot.
 // arms: down, belly, up, out, reach (towards the side it faces).
 export const UP = [128, 128, 64, 118]

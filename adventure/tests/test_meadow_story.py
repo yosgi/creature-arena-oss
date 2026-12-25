@@ -7,7 +7,7 @@ from unittest.mock import patch
 from field import population, spacing
 from reading import read_all
 from rooms.session import Adventure
-from stories.meadow_data import BODY, BOTH_RESULTS, CART_CELLS, HANDS, MEADOW, NAPS, PAT_AT, PAW_AT, RANCH, SHOW, SHUT, \
+from stories.meadow_data import BODY, BOTH_RESULTS, CART_CELLS, HANDS, MEADOW, NAPS, PAT_AT, RANCH, SHOW, SHUT, \
     SHUT_CELLS, WAITS_AT
 from stories.meadow_flour import FLOUR, beside_gate
 from stories.meadow_folk import DAYS, DUO, LINES, MAILI, MAILI_BED, PU, SHU, SHU_MILL
@@ -339,22 +339,43 @@ class Push(unittest.TestCase):
         f.players[0].update(region=MEADOW, pos=center(40, 24))
         self.assertEqual('wind', goal()[0])
 
+    def test_its_hand_is_reached_from_every_side_in_every_nap(self):
+        for way in (None, *NAPS):
+            f = game()
+            f.flags['meadow_met'] = '1'
+            if way:
+                f.flags.update(road='1', road_method=way, mead_flour='0')
+            place, walls = f.paw_place(), f.walls(0, MEADOW)
+            self.assertTrue(clear(place, MEADOW, walls), way)
+            for dx, dy in ((-20, 6), (15, 6), (0, 14), (0, 0)):
+                f.players[0]['pos'] = [place[0]+dx, place[1]+dy]
+                self.assertTrue(clear(f.players[0]['pos'], MEADOW, walls), (way, dx, dy))
+                self.assertEqual('mead_paw', f.road_actions(0, MEADOW)[0]['id'])
+                f.act(0, 'site', 'mead_paw')
+                self.assertTrue(run(f, 2, lambda: f.mead_paw['at']), (way, dx, dy))
+                self.assertEqual(2 if way else 6, f.players[0]['face'])
+                run(f, 3)
+
     def test_its_hand_can_be_shaken(self):
         for woken in (False, True):
             f = game()
             f.flags['meadow_met'] = '1'
             if woken:
                 f.flags.update(road='1', road_method='bread', mead_flour='0')
-            x, y = NAPS['bread'] if woken else PAW_AT
-            f.players[0]['pos'] = center(x-1, y+1) if woken else center(x, y)
+            place = f.paw_place()
+            f.players[0]['pos'] = [place[0]-10, place[1]+4]
             self.assertTrue(clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)))
             self.assertIn('mead_paw', ids(f, 0))
             said = set()
             for _ in range(3):
                 f.act(0, 'site', 'mead_paw')
                 f.act(0, 'site', 'mead_paw')  # twice at once is once
+                self.assertTrue(run(f, 2, lambda: f.mead_paw['at']))
+                self.assertLess(dist(place, f.players[0]['pos']), 1)
+                self.assertEqual(['mead_paw'], [s['id'] for s in f.road_actions(0, MEADOW) if s.get('first')])
                 said.add(f.mead_says[-1][2])
-                run(f, 3)
+                self.assertTrue(run(f, 3, lambda: not f.mead_paw))
+                self.assertIn('mead_paw', ids(f, 0))  # never a battle under the same key
             self.assertEqual(3, len(said))
             self.assertEqual(woken, 'road' in f.flags)
 

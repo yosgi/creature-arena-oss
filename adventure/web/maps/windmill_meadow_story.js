@@ -10,7 +10,7 @@ import { tr } from '../i18n.js'
 import { markedLook } from '../face_marks.js'
 import { carry, push, reach } from '../gestures.js'
 import { Pix, clamp } from './pix.js'
-import { LIE, UP, lie, pat, up } from './windmill_meadow_snorlax.js'
+import { LIE, UP, clasp, lie, pat, up } from './windmill_meadow_snorlax.js'
 import { bird, bread, captain, flute, tarp } from './windmill_meadow_small.js'
 import { PROPS } from './windmill_meadow_props.js'
 import { shutRoads } from './windmill_meadow_shut.js'
@@ -148,6 +148,16 @@ function walking(m, now) {
 }
 // How far the arm is up, a seconds into the pat.
 const raised = a => steps(ease(Math.min(span(a, 0, .4), 1 - span(a, 1.8, 2.2))))
+const clasping = (...q) => picture('clasp' + q, () => clasp(...q))
+// Two hands shaken: how far they are out (0-1) and how high they are now, a seconds after they met.
+const SHAKEN = 2.4, shaking = a => ({ k: steps(ease(Math.min(span(a, 0, .3), 1 - span(a, SHAKEN - .35, SHAKEN))), 4), dy: a > .3 && a < SHAKEN - .35 ? Math.round(Math.sin((a - .3) * 12) * 3) : 0 })
+// Where they stand, seen from its ground point: PAW_AT and PAW_LANE in server/stories/meadow_data.py.
+const byHand = m => m.nap ? { x: 15, y: 8, way: -1, low: 7 } : { x: -25, y: 15, way: 1, low: 15 }
+// [seconds, seat] while somebody stands there and shakes its hand, or null.
+function shaker(m, o, now, pos) {
+  const f = m.fx?.findLast(q => q[1] === 'paw'), a = f ? now - f[2] : -1, p = f && pos[f[3]]
+  return o.lying && o.asleep && p && a >= 0 && a < SHAKEN && Math.hypot(p[0] - o.x - byHand(m).x, p[1] - o.y - byHand(m).y) < 9 ? [a, f[3]] : null
+}
 const patting = (...q) => picture('pat' + q, () => pat(...q))
 function pose(m, now) {
   if (m.walk) return walking(m, now)
@@ -493,13 +503,13 @@ export function draw(art, c, objects, trip, view, pos, t, front = null) {
   if (!near(o.x, o.y, 150)) return
   bodyOf(o).forEach(keepFree)
   if (front) { const img = o.lying ? lying({ breath: .5 }) : o.img; front(o.y - (o.lying ? 9 : 0), img, o.x - img.ax, o.y - img.ay, img.width, img.height) }
-  // Somebody shakes its hand: up and down with the whole belly, and a heart above the paw.
-  const paw = now - (m.fx?.findLast(f => f[1] === 'paw')?.[2] ?? -99), shaken = o.lying && paw >= 0 && paw < 2
-  if (shaken) o.sy = (o.sy ?? 1) + Math.sin(paw * 15) * .03 * Math.max(0, 1 - paw / 1.3)
+  // Somebody shakes its hand: both go up and down together, and a heart rises.
+  const shaken = shaker(m, o, now, pos)
+  if (shaken) o.img = lying({ breath: steps(breathing(now)), arm: false })
   objects.push([o.y - (o.lying ? 9 : 0), () => {
     if (o.asleep && m.nap === 'lullaby') for (let k = 0; k < 6; k++) flower(art, o.x - 40 + k * 17, o.y - 20 - k % 2 * 14)
     snorlax(c, art, m, o, now)
-    if (shaken) drawHeart(c, o.x - 5, o.y - 26 - paw * 16)
+    if (shaken) { const { k, dy } = shaking(shaken[0]); put(c, clasping(k, dy, byHand(m).low), o.x, o.y); drawHeart(c, o.x - 8, o.y - 26 - shaken[0] * 14) }
     const many = m.nap ? { fight: 1, bread: 0, flute: 3, lullaby: 1 }[m.nap] : 4
     if (!m.walk && !(m.nap && m.up)) belly(c, o, m, now, many)
     if (m.nap === 'bread' && !m.walk && !m.up) { art.oval(o.x + 10, o.y + topOf(breathing(now), 10) + 1, 11, 3.4, '#8f9aa0'); art.oval(o.x + 10, o.y + topOf(breathing(now), 10), 9, 2.4, '#f3f6f4') }
@@ -535,6 +545,8 @@ export function holds(art, c, s, i, pos, face, step, t) {
   if (own) return own
   if (!m || m.crumbs === undefined || m.gone) { g.d = 0; return null }
   const now = clock(m, t), mv = m.move, a = mv ? now - mv.at : 0, show = mv?.phase === 'show', p = pos[i]
+  const paw = step === null && shaker(m, pose(m, now), now, pos)
+  if (paw?.[1] === i) { const { k, dy } = shaking(paw[0]); const { way } = byHand(m); return { x: p[0], face: way < 0 ? 2 : 6, hands: [k > .5 ? [way * 12, -13 + dy] : null, null] } }
   const pushing = typeof m.shove?.[i] === 'number', near = Math.hypot(p[0] - CLOSE, p[1] - LANE[1]) < 170
   const acts = !!mv && near && (mv.phase === 'hands' || show) && (mv.lead === i || mv.both !== false), lead = acts && mv.lead === i
   let goal = 0

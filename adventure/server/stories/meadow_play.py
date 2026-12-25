@@ -6,8 +6,8 @@ from math import dist
 from field.movement import direction
 
 from stories.meadow_data import (ALONE_RESULTS, AWAKE, BODY, BOTH_RESULTS, CHEERS, ENTRANCE, HOP,
-                                 JOURNAL, MEADOW, MUMBLES, NAPS, PAT, PAT_AT, PAT_LEAVE, PAWS, ROAD, SHOVE, SIDE,
-                                 SLIDE, WAITS_AT)
+                                 JOURNAL, MEADOW, MUMBLES, NAPS, PAT, PAT_AT, PAT_LEAVE, PAWS, PAW_AT, PAW_LANE,
+                                 PAW_REACH, LANE_AT, ROAD, SHAKE, SHOVE, SIDE, SLIDE, WAITS_AT)
 from world.regions import TILE, cell, center, clear, route
 
 STEP = 118  # pixels a second on the way to one's place
@@ -267,14 +267,41 @@ class MeadowPlay:
 
     def road_paw(self, i):
         """Shake hands with it. It holds on for a moment and says something in its sleep."""
-        at, n = self.mead_paw
-        if self.now < at+2.5:
+        if self.mead_paw is None and self.scene_walk(i, self.paw_place(), self.paw_face()):
+            self.mead_paw = dict(seat=i, at=None)
+
+    def paw_place(self):
+        """The exact place beside its hand."""
+        if self.road_napping():
+            x, y = center(*NAPS[self.road_way()])
+            return [x+PAW_AT[0], y+7+PAW_AT[1]]
+        return [LANE_AT[0]+PAW_LANE[0], LANE_AT[1]+PAW_LANE[1]]
+
+    def paw_face(self):
+        return (PAW_AT if self.road_napping() else PAW_LANE)[2]
+
+    def at_paw(self, i):
+        """Whether its hand is right in front of this trainer: that comes before all else one could do."""
+        return (self.mead_paw is not None and self.mead_paw['seat'] == i
+                or dist(self.players[i]['pos'], self.paw_place()) < PAW_REACH)
+
+    def tick_paw(self):
+        paw = self.mead_paw
+        if not paw:
             return
-        self.mead_paw = (self.now, n+1)
-        self.stop(i)
-        self.players[i]['face'] = 4
-        self.mead_effect('paw', i)
-        self.mead_say('snorlax', PAWS[n % len(PAWS)], .5)
+        i = paw['seat']
+        if paw['at'] is None:
+            if self.mead_go[i]:
+                return
+            if dist(self.players[i]['pos'], self.paw_place()) > 3 or self.road_move:
+                self.mead_paw = None  # held up on the way
+                return
+            paw['at'], self.mead_shakes = self.now, self.mead_shakes+1
+            self.players[i]['face'] = self.paw_face()
+            self.mead_effect('paw', i)
+            self.mead_say('snorlax', PAWS[self.mead_shakes % len(PAWS)], .5)
+        elif self.now > paw['at']+SHAKE or dist(self.players[i]['pos'], self.paw_place()) > 6:
+            self.mead_paw = None
 
     def tick_hops(self):
         for i, hop in enumerate(self.mead_hop):

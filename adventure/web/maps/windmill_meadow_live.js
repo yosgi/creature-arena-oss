@@ -1,9 +1,9 @@
 // Windmill Meadow: what moves. LIVE is drawn on the props; scene() draws everything between them:
 // grain, straw boats on the ditch, kites, and the wind itself.
 import { Pix, K, clamp, CREAM, RED, BLUE, GOLD } from './pix.js'
-import { sheaf } from './windmill_meadow_props.js'
+import { sheaf, strawArm } from './windmill_meadow_props.js'
 import { rope } from './windmill_meadow_mill.js'
-import { TIED, TOSS, hands as HANDS, picking, pulling, tossing, wheel, worker } from './windmill_meadow_hands.js'
+import { TIED, TOSS, hands as HANDS, picking, pulling, shaken, tossing, wheel, worker } from './windmill_meadow_hands.js'
 import { grain } from './windmill_meadow_grain.js'
 import { T, TAU, at, inside, jitter, nearest, sprite, stamped, step, wind } from './windmill_meadow_art.js'
 
@@ -94,9 +94,10 @@ export const LIVE = {
     const who = k ? null : worker(row('mead_crow')), fly = clamp((ago - TOSS) / .32, 0, 1), [hx, hy] = who ? gift(who, TOSS) : [0, 0]
     const gap = (i, x, y) => k || n !== i || ago > 2 ? [0, 0] : who ? [(hx - x) * (1 - fly), (hy - y) * (1 - fly) - Math.sin(fly * Math.PI) * 9] : [0, -Math.max(0, 1 - ago * 3) * 16]
     const put = (i, x, y) => { if (who && n === i && ago < TOSS) return; const [a, b] = gap(i, x, y); GIFTS[i]({ art, c, t, u }, Math.round(x + a), Math.round(y + b), blow) }
-    if (k === 2) {  // the one in the vegetables wears a pot, with a spoon to frighten the birds
+    if (k === 2) {
+      for (const s of [-1, 1]) { const [x, y] = shaken(s, t); stamped(c, sprite('strawarm' + [s, x, y], t, strawArm(s, x, y)), u, v) }  // the one in the vegetables wears a pot, with a spoon on its handle to frighten the birds
       art.rect(u - 10, v - 63, 20, 9, '#6d7884'); art.rect(u - 10, v - 63, 20, 2, '#b5c0c8'); art.rect(u - 12, v - 55, 24, 2, '#4f5863'); art.rect(u + 10, v - 61, 8, 3, '#4f5863')
-      const a = Math.sin(t * 2) * blow * .8; art.line(u + 28, v - 38, u + 28 + Math.sin(a) * 14, v - 38 + Math.cos(a) * 14, '#8d99a4', 2); art.oval(u + 28 + Math.sin(a) * 16, v - 38 + Math.cos(a) * 16, 3, 4, '#b5c0c8')
+      const a = Math.sin(t * 2) * blow * .8; art.line(u + 16, v - 59, u + 16 + Math.sin(a) * 9, v - 59 + Math.cos(a) * 9, '#8d99a4', 2); art.oval(u + 16 + Math.sin(a) * 11, v - 59 + Math.cos(a) * 11, 3, 4, '#b5c0c8')
       return
     }
     if (has(1)) put(1, u, v - 63)

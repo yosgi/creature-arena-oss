@@ -22,6 +22,15 @@ export const tossing = s => s < .3 ? [10, -8 - s * 8] : s < TOSS ? [10 - Math.si
 // Down into the barrel, and up with a pinwheel.
 export const picking = s => [11, s < .25 ? -12 - s * 8 : -14 - clamp((s - .25) / .3, 0, 1) * 5]
 
+// Hand in hand with the green scarecrow: where its mitten is, in pixels from its foot. It comes down to whoever stands
+// there and goes up and down with their hand. at: what the hands below were asked last, by side.
+const at = {}, SHAKEN = 2.4, down = s => Math.round(clamp(Math.min(s / .3, (SHAKEN - .15 - s) / .3), 0, 1) * 4) / 4
+const beat = s => s > .3 && s < SHAKEN - .45 ? Math.round(Math.sin((s - .3) * 12) * 3) : 0
+export const shaken = (way, t) => {
+  const q = at[way], s = q && t - q.t < .2 ? q.s : 0, k = down(s)
+  return [way * Math.round(30 - 5 * k), Math.round(-39 + 27 * k) + beat(s)]
+}
+
 const both = ([dx, dy], d) => ({ hands: [[d * dx, dy], [d * (dx - 1), dy + 3]] })
 export const hands = {
   // At both the second one stands behind the first, with the hands on their back.
@@ -33,6 +42,11 @@ export const hands = {
   },
   mead_crow: (E, x, y, s, side, row) => { const d = way(worker(row)?.face ?? 6), done = s > TOSS + .3; return done ? { hands: [[x + d * 8, y - 8], null] } : { hands: world(both(tossing(s), d), x, y) } },
   mead_pins: (E, x, y, s, side, row) => { const d = side ? -1 : 1, [dx, dy] = picking(s); return { hands: s < TOSS + .25 ? [[x + d * dx, y + dy], s < TOSS ? [x + d * 9, y - 9] : null] : [[x + d * 8, y - 8], null] } },
+  mead_green: (E, x, y, s, side) => {
+    const d = side ? -1 : 1, k = down(s)
+    at[-d] = { s, t: E.t }
+    return { hands: [k < .5 ? null : [x + d * 12, y - 13 + beat(s)], null] }
+  },
   // Arms round the straw, the twine twice about it, and over to the others.
   mead_sheaf: (E, x, y, s, side) => {
     const d = side ? -1 : 1, up = s > TIED ? 3 : 0, a = s < TIED ? Math.sin(s * 13) * 2 : 0
