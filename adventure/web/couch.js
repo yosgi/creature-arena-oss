@@ -7,6 +7,7 @@ import { createSides } from './world/couch_sides.js'
 import { createTownBox, samePlay } from './town_shared.js'
 import { createWarmup, pairWarmup } from './warmup.js'
 import { createCouchCamera } from './photo/couch_camera.js'
+import { keepCore } from './couch_core.js'
 import { createSeeThrough, inPixels } from './field/see_through.js'
 import './ui_size.js'
 
@@ -22,37 +23,25 @@ const api = i => {
 // Host rendering (default): one canvas here draws the field for both players (core.js) and the
 // iframes are only interface. With ?core=0 each iframe draws its own field.
 const coreMode = new URLSearchParams(location.search).get('core') !== '0'
-let hostCore = null
+let hostCore = null, hosting = null
 if (coreMode) {
   const canvas = document.createElement('canvas')
   canvas.id = 'world'
   canvas.setAttribute('aria-hidden', 'true')
   document.body.prepend(canvas)
-  // If the host renderer fails to load, the seats draw for themselves: they see no couchHost.core
-  // and receive no camera.
-  import('./core.js').then(m => {
-    hostCore = m
-    window.couchHost.core = m.events
-    // Assets that neither load nor fail must not leave the seats transparent forever: fall back
-    // after 15 s.
-    setTimeout(() => { if (hostCore === m && !m.isReady()) dropCore('host init timed out') }, 15000)
-    return m.init()
-  }).catch(e => dropCore(e))
+  // The canvas is hidden while the seats draw for themselves: they see no couchHost.core then and receive no
+  // camera (couch_core.js).
+  hosting = keepCore({
+    load: () => import('./core.js'),
+    up(m) { hostCore = m; window.couchHost.core = m.events; canvas.hidden = false },
+    down(why) { console.error('couch host renderer rests:', why); hostCore = window.couchHost.core = null; canvas.hidden = true },
+  })
 }
-// Fall back to seats drawing for themselves: load failure, init timeout, or repeated errors.
-function dropCore(why) {
-  console.error('couch host renderer off:', why)
-  if (!hostCore) return
-  hostCore = window.couchHost.core = null
-  const canvas = document.getElementById('world')
-  if (canvas) canvas.hidden = true
-}
-let coreFails = 0
 
 // Sound in host mode (null with ?core=0): one AudioContext here plays both seats' effects and 1P's
 // music. The rules for what to play stay in 1P's page (sound.js), including 2P's battle track; 2P
 // never touches music. Effects are panned per seat, use that seat's volume and throttle separately;
-// 2P's do not duck the music. dropCore only gives up rendering: sound and arenas stay here, so
+// 2P's do not duck the music. Without the host's picture sound and arenas stay here, so
 // music can never play twice.
 const sound = coreMode ? (() => {
   const audio = createAudio({ stereo: false, prefix: 'couch.host.audio.', maxSfx: 24 })
@@ -659,12 +648,9 @@ function coreFrame(apis, ss, merged, shared, tags, right) {
   let views = null
   try {
     views = hostCore.render(seats, keep)
-    coreFails = 0
+    hosting.drew()
   } catch (e) {
-    // A single failed frame falls back to the seats; 30 in a row (about half a second) turn the
-    // host renderer off instead of logging every frame.
-    if (++coreFails === 1) console.error(e)
-    if (coreFails >= 30) dropCore(e)
+    hosting.missed(e)
     views = [null, null]
   }
   // This page has only the camera button over the picture; the seats see to their own panels.
