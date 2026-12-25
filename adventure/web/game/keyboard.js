@@ -137,11 +137,13 @@ window.onkeydown = (e) => {
     if (key && !directions.includes(k) || field.townPlaying() && !directions.includes(k)) return
   }
   if (field.reelActive()) {
-    if (['a','b','x','y','escape'].includes(k)) {
+    // The four keys around the walking hand, as in a battle.
+    const key = field.reelLate(k) || pad.BATTLE_KEYS[k]
+    if (['a','b','x','y'].includes(key) || k === 'escape') {
       e.preventDefault()
       if (!e.repeat) {
         if (k === 'escape') tapIf('cutLine')
-        else field.reelTap(k)
+        else field.reelTap(key)
       }
       return
     }
@@ -173,7 +175,11 @@ window.onkeydown = (e) => {
     if (k === 'y') tapIf('acceptTrip') || tapIf('journalQuick')
     else if (k !== 'f' && !$('reel').hidden) $('reel').click()
     else if (k !== 'f' && (tapIf('joinWild') || tapIf('joinTown'))) return
-    else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
+    else {
+      const button = field.actionButton(k === 'f' ? 'chip' : 'primary')
+      if (button) button.click()
+      else if (k !== 'f') field.actionMissed()
+    }
     return
   }
   // The third action key, while a friend's battle holds the large one.

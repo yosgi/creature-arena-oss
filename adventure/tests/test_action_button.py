@@ -221,13 +221,14 @@ class ActionButton(unittest.TestCase):
         r = self.run_node("""
           const W=await import(%s), C=await import(%s), n=await import(%s), m=await import(%s)
           W.initWorld({field:{tile:24,forms:{},zones:[],rooms:[],looks:[],items:{}},partners:[]},{})
+          let t=0
           const main=(row,face,wall)=>{
             const rows=['#######','#.....#',wall?'#####.#':'#.....#','#.....#','#.....#','#######']
             W.enterRegion(0,{item:'x',rows,inspect:[5,4],gates:[],furniture:[['小羊的窝',2,1,1,1,'']]})
             C.setState({players:[{face,pos:[60,row*24+12]},{pos:[84,row*24+12]}],scene:{lines:[null,null],people:[],signs:[],routes:[],glints:[],trip:null}},0)
             n.promptNear(60,row*24+12)
             const r=a.decide({interact:a.interactCandidate(n.interactPick),wild:null})
-            m.pickMate(r,{b:{near:true},me:0,name:'小薇'},1e6)
+            m.pickMate(r,{b:{near:true},me:0,name:'小薇'},t+=1e6)
             return [r.primary,n.interactPick?.id??null]
           }
           console.log(JSON.stringify([main(2,4),main(3,4),main(3,0),main(4,4),main(3,4,true)]))

@@ -82,7 +82,10 @@ let padWalking = false, padSentAt = 0, padArenaHint = '', padSneak = false
 const padEl = (id) => (['primary', 'chip', 'extra'].includes(id) ? field.actionButton(id) : $(id))
 export function tapIf(id, ignorePress = false) {
   const el = padEl(id)
-  if (!el || !pad.visible(el)) return false
+  if (!el || !pad.visible(el)) {
+    if (id === 'primary') field.actionMissed()
+    return false
+  }
   if (!ignorePress) el.click()
   return true
 }
@@ -158,6 +161,7 @@ function padField(p) {
     }
     return
   }
+  if (e.a || e.x) field.reelPulled(e.a ? 'a' : 'x')
   if (e.a) tapIf('reel') || tapIf('joinWild') || tapIf('joinTown') || tapIf('primary') || tapIf('go') || tapIf('ok')
   if (e.b) tapIf('declineTrip') || tapIf('passTown') || tapIf('extra')
   if (e.x) tapIf('reel') || tapIf('chip')
