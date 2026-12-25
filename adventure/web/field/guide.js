@@ -20,9 +20,20 @@ function journalHint(goal) {
   // A goal named like its own place needs no second mention of it.
   const destination=goal.z===region?tr('就在这一带。'):title(goal.z)===goal.name?'':tr('在{place}。', { place: title(goal.z) })
   // The old school's goal is a hint in itself and needs no "you could go to".
-  const way=gate?tr('可以从「{name}」过去。', { name: gate.name }):''
+  const way=!gate?'':gate.kind==='gate'?tr('走「{name}」过去。', { name: title(gate.to) }):region>=index.zones.length?tr('先出门。'):''
+  // The story says itself what to do next.
+  if(goal.hint)return joined(goal.hint,way)
   if(goal.id==='school')return joined(destination,way)
   return joined(gym?tr('可以去挑战{name}。', { name: goal.name }):tr('可以去看看{name}。', { name: goal.name }),destination,way)
+}
+// What the button below the next step does: [action, value], or null where walking there needs more than that.
+export function wayTo(goal, spots, pos) {
+  if(goal.via!=null)return ['interact',goal.via]
+  if(goal.z!==region)return null
+  if(goal.talk!=null)return ['interact',{talk:goal.talk}]
+  if(spots.some(s=>s.id===goal.id))return ['site',goal.id]
+  const at=[goal.x*24+12,goal.y*24+12]
+  return Math.hypot(at[0]-pos[0],at[1]-pos[1])<640?['move',at]:null
 }
 // A single entry longer than the screen: up and down scroll it first and move the cursor at the end.
 // next is the control the cursor would move to.
@@ -58,10 +69,11 @@ function drawGuide(tab){
   $('guide').dataset.signature=guideKey(a)
   const body=$('guideBody')
   if(tab==='next'){
-    const goal=state.scene.goal
+    const goal=state.scene.goal, go=goal&&wayTo(goal,a.spots,state.players[seat].pos)
     body.innerHTML=(a.school?.stolen?school.COVER:'')+'<section class="journalHint">'+(goal?
-      '<h4>'+esc(goal.name)+'</h4><p>'+esc(journalHint(goal))+'</p>':
+      '<h4>'+esc(goal.name)+'</h4><p>'+esc(journalHint(goal))+'</p>'+(go?'<button class="gold" id="goGoal">'+tr('现在就去')+' ›</button>':''):
       '<p>' + tr('这段旅程先走到这里。前面的路还在修，修好以前，可以坐小火车、钓鱼、骑伙伴出海，或者去看看认识的人。') + '</p>')+'</section>'
+    if(go)$('goGoal').onclick=()=>{ $('fieldSheet').close();send(...go) }
     // What there is around here follows on the same page.
     const p=state.players[seat].pos
     const entries=a.spots.filter(s=>!s.hidden).sort((l,r)=>Number(l.done)-Number(r.done))
@@ -146,6 +158,8 @@ function drawGuide(tab){
     body.querySelectorAll('.townSnap').forEach((c,n)=>townUi.snapshot(c,snaps[n].snap,art))
   }
   school.paintPages(body)
+  // The cursor starts on the next step of the story, not on whatever happens to be near.
+  if($('goGoal')&&!body.closest('dialog')?.open)requestAnimationFrame(()=>{ if($('goGoal')&&$('fieldSheet').open)$('goGoal').focus({preventScroll:true}) })
 }
 export function guideKey(a){
   return [JSON.stringify(state.scene.goal),eggKey(a),mounts.ridesKey(index,state.scene.book,a),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,!!a.hush?.some(Boolean),a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,!!a.bayPhoto,!!a.school?.stolen,!!a.school?.page,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')

@@ -306,3 +306,4 @@ body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,
 #fieldSheet[data-flat][data-room][open] #wardrobe.boutique { grid-template-rows:auto auto 1fr }
 #fieldSheet[data-flat][data-room] #wardrobe.boutique #outfitInfo { grid-row:2 }
 #fieldSheet[data-flat][data-room] #wardrobe.boutique .boutiqueBuy { grid-column:1; grid-row:3; align-self:start; flex-wrap:wrap }
+.journalHint #goGoal { margin-top:10px }
