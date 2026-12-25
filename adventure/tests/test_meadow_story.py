@@ -7,7 +7,7 @@ from unittest.mock import patch
 from field import population, spacing
 from reading import read_all
 from rooms.session import Adventure
-from stories.meadow_data import BODY, AWAKE, BOTH_RESULTS, CART_CELLS, HANDS, HELLO, MEADOW, NAPS, PAT_AT, RANCH, SHOW, SHUT, \
+from stories.meadow_data import BODY, AWAKE, BOTH_RESULTS, CART_CELLS, HANDS, HELLO, LEFT_ALONE, MEADOW, NAPS, PAT_AT, RANCH, SHOW, SHUT, \
     SHUT_CELLS, WAITS_AT
 from stories.meadow_flour import FLOUR, beside_gate
 from stories.meadow_folk import DAYS, DUO, LINES, MAILI, MAILI_BED, PU, SHU, SHU_MILL
@@ -349,7 +349,10 @@ class Push(unittest.TestCase):
             run(f, 8)
             self.assertIn('卡比兽', str(f.notices[0]))
             self.assertEqual('hands', f.road_move['phase'])
+            f.notices = [None, None]
             self.assertTrue(run(f, 90, f.road_ready))
+            for i in (0, 1):  # nobody saw it leave, so they are told
+                self.assertEqual(LEFT_ALONE, f.notices[i][1], way)
             # Whoever comes back in time still sees it.
             f = game()
             wake(f, way)
@@ -360,6 +363,9 @@ class Push(unittest.TestCase):
             for p, pos in zip(f.players, before):
                 p['pos'] = pos
             self.assertTrue(run(f, 40, lambda: f.road_move['phase'] == 'show'))
+            f.notices = [None, None]
+            run(f, 60, f.road_ready)
+            self.assertNotIn(LEFT_ALONE, str(f.notices))
 
     def test_small_talk_is_silent_while_the_story_speaks(self):
         f = game()
