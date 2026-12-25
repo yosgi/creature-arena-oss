@@ -10,6 +10,7 @@ Ampharos (tide_untrained in tide.py).
 from collections import namedtuple
 from math import dist
 
+from battle.trials import active_slots
 from i18n import say
 from stories.episode import Episode
 from world.places import SPOTS
@@ -18,13 +19,15 @@ from world.regions import Z, cell
 # trained: levels of a trainer's best three, together, from which on the reminder stops;
 # grass: where the wild ones are, (zone, x, y); hint: the words of the journal.
 # helper: a wild partner that does well against this leader, or '' where any new partner ends the
-# reminder; helped: what the best three need with the helper among them; home: where it lives, and
-# find: the words of the journal until it is caught.
+# reminder; helped: the levels of the three who fight, together, with a helper of at least level GROWN
+# among them; home: where it lives, and find: the words of the journal until it is caught.
 Practice = namedtuple('Practice', 'trained grass hint helper helped home find', defaults=('', 0, None, ''))
 # Bellamy has nothing but Electric partners at level 9, and no Ground type can be reached before her. Won
 # alone, from the balance report: with three of any kind 9 of 48 at 16 together, 15 of 32 at 27 and 24 of
-# 32 at 30; with a Hoppip among the three 65 of 96 at 21 and 85 of 96 at 24. With the companion and a
+# 32 at 30; with a Hoppip among the three 65 of 96 at 21 and 85 of 96 at 24. At 21 with an untrained one
+# (level 9, 8 and Hoppip 4) 5 of 48, but 34 of 48 with Hoppip at 5. With the companion and a
 # Hoppip at 21: 24 of 24.
+GROWN = 5
 PLACES = {
     'wind': Practice(30, (Z('ranch'), 27, 4), '带上毽子草，在谷仓后面的草地上练一练，再去找铃野。',
                      'hoppip', 21, (Z('windmill_meadow'), 49, 27),
@@ -35,10 +38,14 @@ OFFERS = ('下回叫上我嘛，我们一起上！', '两个人一起，总比�
 OFFER_AFTER = 4.5  # seconds after the result is closed: the leader speaks first
 
 
-def fighters(field, i):
-    """The best three of the team of trainer i."""
-    team = [field.books[i][n] for n in field.party[i]]
-    return sorted(team, key=lambda m: m['level'], reverse=True)[:3]
+def trained(field, i, place):
+    """Whether the team of trainer i is up to the leader."""
+    levels = sorted((field.books[i][n]['level'] for n in field.party[i]), reverse=True)
+    if sum(levels[:3]) >= place.trained:
+        return True
+    three = [field.books[i][n] for n in active_slots(field, i)]
+    return (any(m['key'] == place.helper and m['level'] >= GROWN for m in three)
+            and sum(m['level'] for m in three) >= place.helped)
 
 
 def untrained(field, i, gym):
@@ -46,11 +53,10 @@ def untrained(field, i, gym):
     lost = field.gym_defeats[i].get(gym)
     if gym not in PLACES or lost is None or field.seen[i].get(gym) == '胜利':
         return False
-    place, best = PLACES[gym], fighters(field, i)
+    place = PLACES[gym]
     if not place.helper and len(field.books[i]) > lost:
         return False
-    helped = place.helper and any(m['key'] == place.helper for m in best)
-    return sum(m['level'] for m in best) < (place.helped if helped else place.trained)
+    return not trained(field, i, place)
 
 
 def helper_place(field, i, place):

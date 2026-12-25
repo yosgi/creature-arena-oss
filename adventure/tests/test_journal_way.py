@@ -338,6 +338,14 @@ class Defeat(Journal):
                     self.assertTrue(gym_practice.untrained(f, 0, 'wind'))
                     self.train(total//3, total//3, total-total//3*2)
                 self.assertFalse(gym_practice.untrained(f, 0, 'wind'))
+                if end == 'helped':  # one just caught would lose, and so would one left on the bench
+                    self.train(9, 4, 8)
+                    self.assertTrue(gym_practice.untrained(f, 0, 'wind'))
+                    self.train(9, 5, 7)
+                    self.assertFalse(gym_practice.untrained(f, 0, 'wind'))
+                    self.catch('sentret', 3)
+                    f.party[0][1], f.party[0][3] = f.party[0][3], f.party[0][1]
+                    self.assertTrue(gym_practice.untrained(f, 0, 'wind'))
 
     def test_only_a_defeat_counts_and_the_save_keeps_it(self):
         f = self.f
