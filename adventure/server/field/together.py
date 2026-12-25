@@ -175,7 +175,7 @@ class Together:
         if not self.unanswered(asked):
             return dict(text=say('等{name}回应……', name=name))
         way, *values = asked['go']
-        if way == 'cross' and values[-1]['kind'] == 'gate':
+        if way == 'cross' and values[-1].get('kind') == 'gate':
             return dict(ready=True, text=say('{name}没有回应。再往前走，就一起出发。', name=name))
         return dict(ready=True, text=say('{name}没有回应。再按一次，就一起走。', name=name))
 

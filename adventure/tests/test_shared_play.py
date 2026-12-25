@@ -113,6 +113,18 @@ class Arriving(unittest.TestCase):
                     self.assertEqual([to, to], [p['region'] for p in f.players], (z, g['name'], who))
         self.assertGreater(tried, 60)
 
+    def test_the_friend_is_also_called_to_a_hidden_path(self):
+        """Paths and shortcuts are no gates; the words for the caller know them too."""
+        f = game()
+        put(f, 0, RANCH, 20, 24)
+        put(f, 1, RANCH, 50, 24)
+        f.busy = lambda *a, **k: False
+        self.assertIs(False, f.cross(0, dict(to=MEADOW, landing=(32, 24))))
+        f.departing[0]['shown'] = SILENT
+        self.assertIn('再按一次', f.waiting_view(0)['text'])
+        f.cross(0, dict(to=MEADOW, landing=(32, 24)))
+        self.assertEqual([MEADOW, MEADOW], [p['region'] for p in f.players])
+
     def test_the_stick_kept_on_arriving_never_leads_back(self):
         f, g = game(), gate(MEADOW, RANCH)
         f.gate_open, f.road_blocked, f.grace = lambda *a: True, lambda *a: False, [1e9, 1e9]

@@ -157,7 +157,7 @@ class Roads:
             self.stop(i)
             return False
         origin = self.players[i]['region']
-        place = (self.arrival_place(z, i, obj['landing']) if obj['kind'] == 'gate' and z < OUTDOORS
+        place = (self.arrival_place(z, i, obj['landing']) if obj.get('kind') == 'gate' and z < OUTDOORS
                  else center(*obj['landing']))
         pillion = self.rider_mate(i)  # on the same mount, which goes on (steed_carry)
         for seat in seats:
@@ -171,7 +171,7 @@ class Roads:
                 a['pos'] = self.companion_landing(a['pos'], z, seat, inward(z, obj['landing']))
             self.set_apart(seat)  # the friend or a resident may stand there already
             self.brought_from[seat] = origin  # back there only once the stick was let go (walking.py)
-            if obj['kind'] == 'gate':
+            if obj.get('kind') == 'gate':
                 self.held_in[seat], self.held_way[seat] = z, self.stick[seat]
             self.arrived[seat] = self.now if follows else -9
             self.stood_clear[seat] = False

@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from activities import casting, fishing
 from activities.fishing import HOOK_STAY, KEYS, Reel, outcome, schedule, tap_ok
+from field.capture import BALL_RESTS
 from field.wild import Field
 from world.regions import MAPS, OUTDOORS, ZONES, Z, cell, center, clear
 
@@ -567,6 +568,8 @@ class FishingField(unittest.TestCase):
             f.act(1, 'throw', m['id'])
         self.assertEqual([2, 1], [len(b) for b in f.books])
         self.assertEqual([4, 5], [self.life.bags[i]['balls'] for i in (0, 1)])
+        f.now += BALL_RESTS  # told once the ball lies still
+        f.tick_caught()
         self.assertIn('收服了', f.notices[1][1])
 
     def test_two_reel_in_together_and_both_get_a_share(self):
