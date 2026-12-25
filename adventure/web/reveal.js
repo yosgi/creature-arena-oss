@@ -1,5 +1,5 @@
-// Dialogue lines appear phrase by phrase, and a new line cannot be pressed away before there was
-// time to read it. A line heard before shows at once.
+// Dialogue lines appear phrase by phrase; a press before the end shows the rest (field/dialogue.js). A
+// line heard before shows at once.
 const STEP = 42, REST = 450, SHORTEST = 1000, LONGEST = 2800
 const heard = new Set()
 
@@ -30,6 +30,11 @@ export function reveal(el, text, known = heard.has(text)) {
 }
 export const forgetHeard = () => heard.clear()
 
+// All of the line at once, and its buttons lit: it was pressed before the end.
+export function finish(root) {
+  for (const span of root.querySelectorAll('.phrase')) span.style.animation = 'none'
+  root.classList.remove('unread')
+}
 // Buttons under a line stay dim until it may be left.
 export function dim(root, hold) {
   root.classList.toggle('unread', hold > 0)

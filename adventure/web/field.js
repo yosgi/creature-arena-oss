@@ -65,7 +65,7 @@ export {
 export { dismissReward, rewardOpen } from './field/reward.js'
 export { menuPage, openMenu, keysChanged, turnMenu } from './field/menu.js'
 export {
-  readOn, readsOn, lineHeld, choosing, choiceKeys, holdChoice, holdView, holdHint, holdNames, storyActive, talkInfo, talkTogether, talkHeld, talkGo, talkPartner, talkPress, storyKey,
+  readOn, readsOn, lineHeld, choosing, choiceKeys, holdChoice, holdView, holdHint, holdNames, storyActive, talkInfo, talkTogether, talkHeld, talkGo, talkShown, talkPartner, talkPress, storyKey,
   talkNext
 } from './field/dialogue.js'
 export { freedLine, duplicates, quoteMatches, askNonceNow, crewShortcut } from './field/crew.js'

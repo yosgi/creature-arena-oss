@@ -74,6 +74,7 @@ window.couchApi = {
   // evolution or others cover it.
   talk: () => (ws && state?.scene.kind === 'field' && pause.hidden && !ceremony.active() && !inTheDark() ? field.talkInfo() : null),
   talkTogether: picked => field.talkTogether(picked),
+  talkShown: () => field.talkShown(),
   talkGo: stage => field.talkGo(stage),
   talkPartner: (id, cmd) => field.talkPartner(id, cmd),
   talkPress: i => field.talkPress(i),

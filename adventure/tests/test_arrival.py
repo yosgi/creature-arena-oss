@@ -259,6 +259,25 @@ class Page(unittest.TestCase):
           out([dark,lit[0]>0,lit[1]>0])""")
         self.assertEqual([[0, 0], True, True], got)
 
+    def test_no_press_in_a_talk_is_lost_and_none_skips_a_line(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now
+          const T=await import(url+'field/dialogue.js'), box=el('storyDialogue'), at=()=>box.querySelector('small').textContent
+          const long='今天的风从海那边来，带着一点点盐的味道，还有谁家刚出炉的面包。', point=(id,n)=>({ticket:id,id:'t'+id,title:'甲',buttons:[],dialogue:Array.from({length:n},(_,k)=>({speaker:'甲',text:id+long+k}))})
+          const tap=()=>{box.querySelector('p').onclick(); return [at(),T.lineHeld()]}, res=[]
+          T.updateStory(point(1,3)); now+=200
+          res.push(tap())            // still the press that opened it
+          now+=300; res.push(tap())  // shows the rest
+          now+=130; res.push(tap())  // turns the page
+          now+=50; res.push(tap()); now+=130; res.push(tap())
+          // Read to its end: one press.
+          T.updateStory(point(2,3)); now+=3000; res.push(tap())
+          // The friend pressed: the whole line is there for both.
+          T.updateStory(point(3,3)); now+=600; const before=T.talkInfo().early; T.talkShown(); const after=T.talkInfo().early; now+=130; res.push(tap())
+          out([res,before,after])""")
+        self.assertEqual([[['1 / 3', True], ['1 / 3', True], ['2 / 3', True], ['2 / 3', True], ['3 / 3', True],
+                           ['2 / 3', True], ['2 / 3', True]], False, True], got)
+
     def test_a_region_that_arrives_during_a_battle_is_entered_afterwards(self):
         """The buttons of the field are gone then; the answer used to be lost, and the player stood in the dark for good."""
         got = page("""

@@ -451,6 +451,8 @@ function shareTalk(a, b, one, two) {
   oneTalk = stage >= 0
   if (stage < 0) return talkBox.hide()
   for (const seat of [a, b]) if (seat.talk().stage < stage) seat.talkGo(stage)
+  // One press shows the rest of the line to both.
+  if (a.talk().early || b.talk().early) for (const seat of [a, b]) seat.talkShown()
   talkBox.show(a.talk(), b.talk())
 }
 
