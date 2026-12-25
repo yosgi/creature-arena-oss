@@ -512,7 +512,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       ...handled(s.scene,i,{focus:co?.focus?.[i],at:stand[i].at,look:look(region),map:index.regionIds?.[region],room:R.room,rows:map.rows,
         thrown:effects.filter(f=>f.seat===i && (f.z==null || f.z===region)).map(f=>f.event)})]),stand.map(q=>q.at))
     const V=arrange({t,things,w,h,parts,people:stand,corner,controls:indoor||led?[]:controls(screen),boxes:boxes(),windows:led?[]:cam?.windows?.(screen)||[],
-      speakers:talkers.some(Boolean)?talkers:[speakersSeen(talks)[0]],right:cam?.right??null,can:!led && !!cam && !(indoor && wholeRoom(region)),
+      oneTalk:!led && !!cam?.oneTalk,speakers:talkers.some(Boolean)?talkers:[speakersSeen(talks)[0]],right:cam?.right??null,can:!led && !!cam && !(indoor && wholeRoom(region)),
       // The village of the valley shows its past while they stand somewhere else.
       bodies:P.every((p,i)=>Math.hypot(p[0]-stand[i].at[0],p[1]-stand[i].at[1])<60)})
     ;[x,y]=V.at[me].map(snap)

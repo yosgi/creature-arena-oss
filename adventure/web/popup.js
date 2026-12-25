@@ -52,7 +52,7 @@ export function exitCopy(dialog) {
   while (copy.firstChild) face.append(copy.firstChild)
   ghost.append(face)
   document.body.append(ghost)
-  const fromRight = document.documentElement.dataset.couch === '2'
+  const fromRight = document.documentElement.dataset.side === 'right'
   const animation = ghost.animate([
     { transform: 'translateX(0)', opacity: 1 },
     { transform: 'translateX(' + (fromRight ? 105 : -105) + '%)', opacity: 0 },

@@ -9,6 +9,8 @@ export let pressed = {}
 let stick = null
 export let stepAt = 0
 let walking = false
+// The server believes the stick is held although nobody walks: it has yet to hear that it was let go.
+let waits = false
 // Whether this player has arrived somewhere and does not see it yet: until then nothing they press
 // acts. Held directions are remembered and go on when the picture opens.
 export const inTheDark = () => state?.scene.kind === 'field' && !state.fight && field.arriving()
@@ -54,10 +56,13 @@ export function steer() {
     down('s', 'arrowdown') - down('w', 'arrowup'),
   ]
   // Some minigames take every push of a direction as one key press instead (town_games.js).
-  if (inTheDark() || field.townSteer(dx, dy)) dx = dy = 0
-  if (dx || dy || walking) {
-    send('axis', [dx, dy])
+  const dark = inTheDark(), held = dark && !!(dx || dy)
+  if (dark || field.townSteer(dx, dy)) dx = dy = 0
+  if (dx || dy || walking || (waits && !held)) {
+    // The third number: still held, only the picture is not there yet (feel_stick in walking.py).
+    send('axis', held ? [0, 0, 1] : [dx, dy])
     walking = !!(dx || dy)
+    waits = held
   }
 }
 // Forgets held keys and stick without sending a stop.
@@ -73,6 +78,7 @@ export function setStick(next) {
 export function resetSteps(walkOn) {
   if (!walkOn) {
     pressed = {}
+    waits ||= walking
     walking = false
   }
   stick = null

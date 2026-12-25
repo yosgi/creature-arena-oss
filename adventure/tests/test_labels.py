@@ -179,6 +179,19 @@ class Labels(unittest.TestCase):
           out([L.sameHint(row(0,{prop:0}),row(30,{prop:0})),L.sameHint(row(0,{prop:0}),row(30,{prop:1})),L.sameHint(row(0),row(30))])""")
         self.assertEqual([True, False, True], got)
 
+    def test_a_short_text_stays_long_enough_to_be_read(self):
+        got = node("""
+          const zh='阁楼上还亮着。「有一颗星星动了。……哦，是渔船。」', en='The attic light is still on. “One of the stars just moved. ...Oh, it is a fishing boat.”'
+          out([T.readingTime('笃笃笃。'),T.readingTime(zh),T.readingTime(en),T.readingTime(zh+zh+zh+zh)])""")
+        self.assertEqual(3500, got[0])
+        self.assertTrue(all(4500 < ms < 7000 for ms in got[1:3]), got)
+        self.assertEqual(9000, got[3])
+
+    def test_the_text_box_rather_covers_a_house_than_a_trainer(self):
+        self.assertTrue(node("""
+          const house=[0,0,300,150,1], faces=[[100,160,120,181,18],[96,155,124,167,18]]
+          const top=T.bestTop([60,0,120,24],200,[house,[0,184,300,200,1],...faces]); out(top+24<=155)"""))
+
     def test_words_are_never_broken(self):
         got = node("""
           out([B.rowsOf(c,'“Welcome! The wool is drying outside, mind your head.”',9,117).rows,B.rowsOf(c,'欢迎！今天的Marill面包刚刚出炉，还热着呢，快来看看吧。',9,60).rows])""")

@@ -7,7 +7,7 @@
 // the Tide and the Wind gym are rooms of rooms/ (tide_gym.js, ranch_gym.js) with their own light; what
 // moves in them is in rooms/gym_tide.js and gym_wind.js. New gyms should be made like those.
 import { tr } from './i18n.js'
-import { above, person, partner, keepFree } from './world/labels.js'
+import { above, person, partner, keepFree, mine } from './world/labels.js'
 import { watcher } from './world/watcher.js'
 import { rowsOf } from './world/bond.js'
 import { T, INK, CREAM, mid, clamp, smooth, seen, face, each, toward, sparkle, burst, badge, mon } from './rooms/gym_play.js'
@@ -163,6 +163,7 @@ export const FOOD = {
   acorn({ rect: r, oval: o }, x, y) { o(x, y, 4, 5, '#a8702f'); o(x, y - 3, 5, 3, '#6d4524'); r(x, y - 8, 1, 3, '#6d4524') },
 }
 export function bubble(c, x, y, text, _view, tint = '#fffaf0') {
+  if (!mine('room' + text, x, y + 26)) return
   // Lines break between words (world/bond.js).
   const said = rowsOf(c, text, 9, 117), { rows } = said, w = Math.ceil(said.w) + 12, h = rows.length * 12 + 8
   const [left, top] = above('room' + text, x, y - 6, w, h)

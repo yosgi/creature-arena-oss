@@ -21,6 +21,7 @@ REACH = 42  # pixels from the thing; places accept 46
 BODY = 18  # pixels around somebody who stands there
 EXIT = 46  # pixels around a road that leads away
 PATIENCE = .8  # seconds two stand still in one place before one steps to the side
+DETOUR = TILE*5  # pixels somebody walks further for a place beside the friend
 BEHIND = 32  # pixels along a lane of one cell in which one can only stand behind the other
 SHOWS = 4  # seconds in which somebody looks at what they have just done
 
@@ -108,19 +109,37 @@ class Placing:
         # Something right beside a road is used from there, but nobody is sent nearer to the exit for it.
         exits = [(q, min(EXIT, dist(q, best)-.5)) for q in exits]
         folk = self.bodies(i, things)
+        # Beside a choice is near enough, but not too far away to use the thing after all.
+        most = reach+4 if min(dist(best, t) for t in things) <= reach else math.inf
 
         def stands(q, room=True):
             return (clear(q, z, walls) and min(dist(q, t) for t in things) > 12
-                    and (min(dist(q, t) for t in things) <= reach or min(dist(q, c) for c in choices) <= TILE+2)
+                    and (min(dist(q, t) for t in things) <= reach or min(dist(q, t) for t in things) <= most
+                         and min(dist(q, c) for c in choices) <= TILE+2)
                     and all(dist(q, e) > far for e, far in exits) and all(dist(q, d) > 14 for d in doors)
                     and any(q == c or visible(q, c, z, walls) for c in choices)
                     and not self.hides(q, z, walking) and (not room or all(dist(q, b) >= BODY for b in folk)))
+
+        here = list(p['pos'])
+
+        def walk(q):
+            """Pixels to q, endless when it cannot be reached."""
+            way = [here] if q == here else way_to(here, q, z, walls)
+            return length(here, way) if way else math.inf
+
+        # Nobody goes a long way round for a better place: they use it from where they stand, or from
+        # the nearest place.
+        at_hand = stands(here, False)
+        plain = here if at_hand else best
+        limit = walk(plain)+DETOUR
 
         # Rather beside the friend than on the other side, and rather before the thing than behind it.
         def rank(q):
             return key(q)+14*bool(friend and abs(q[1]-friend[1]) > 14)+10*(q[1] < min(t[1] for t in things)-6)
         spots = [[t[0]+dx*TILE, t[1]+dy*TILE] for t in things for dx, dy in RING]
         spots += [[q[0]+dx, q[1]] for q in (*choices, friend or best) for dx in (-TILE, TILE)]
+        spots += [[friend[0]+dx, friend[1]] for dx in (-APART, APART) if friend]
+        around = None  # the best of those that are a long way round
         for room in (True, False):
             free = [q for q in [*choices, *spots]
                     if stands(q, room) and not (friend and clash(q, friend, same))]
@@ -129,20 +148,29 @@ class Placing:
             for q in sorted(free, key=rank):
                 if rank(q) >= cost:
                     break
-                way = [p['pos']] if q == p['pos'] else way_to(p['pos'], q, z, walls)
-                if way:
-                    longer = rank(q)+length(p['pos'], way)-dist(p['pos'], q)
-                    if longer < cost:
-                        found, cost = q, longer
+                far = walk(q)
+                if limit < far < math.inf:
+                    around = around or q
+                elif rank(q)+far-dist(here, q) < cost:
+                    found, cost = q, rank(q)+far-dist(here, q)
             if found:
                 return list(found)
         if not friend:
-            return best
+            return list(plain if at_hand else around or best)
         # No place at the side, as on a jetty: as far apart as it goes.
         rest = [[c[0]+u, c[1]+v] for c in choices for u in range(-24, 25, 6) for v in range(-24, 25, 6)]
-        rest = [q for q in rest if stands(q, False)]
-        far = max(rest, key=lambda q: (min(APART, abs(q[0]-friend[0])), dist(q, friend)), default=best)
-        return far if dist(far, friend) > dist(best, friend) else best
+        rest = [q for q in rest if stands(q, False) and dist(q, friend) > dist(plain, friend)]
+        rest.sort(key=lambda q: (min(APART, abs(q[0]-friend[0])), dist(q, friend)), reverse=True)
+        near = {}  # whether a cell can be reached: its points lie together
+        for q in rest:
+            if cell(q) not in near:
+                far = walk(q)
+                near[cell(q)] = far < math.inf and far <= limit
+            if near[cell(q)]:
+                plain = q
+                break
+        # Rather a long way than in the very place of the friend.
+        return list(around if around and not at_hand and dist(plain, friend) < BODY else plain)
 
     def crowded(self, i):
         """Whether this trainer and the friend hide each other where they stand."""

@@ -13,6 +13,7 @@ from activities import tide_play
 from activities.life import HOUR, PEOPLE, STROLLS
 from activities.map_play import SPOTS as PLAY
 from field.spacing import quiet_cells, rest_spot
+from field.together import IDLE
 from rooms.session import Adventure
 from stories import tide_folk, tide_people
 from stories.tide_folk import FOLK, HIDDEN
@@ -436,7 +437,9 @@ class Talk(unittest.TestCase):
         for n in (0, 3, *(p.n for p in folk(f))):
             for q in f.players:
                 q['pos'] = list(f.life.residents[n].pos)
+            f.now += IDLE  # the friend stands there with nothing to do (together.beside_chat)
             f.life.speak(f, 0, n, False)
+            self.assertTrue(f.life.talk[1] or f.notices[1], n)
             first = f.life.talk[0]['text']
             f.life.talk = [None, None]
             f.life.speak(f, 1, n, False)

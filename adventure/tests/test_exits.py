@@ -1,5 +1,7 @@
 """Walking or riding across a signpost changes the map; no button is needed."""
+import pickle
 import unittest
+from itertools import product
 
 from activities.mount_rules import SHORE
 from field.roads import inward
@@ -187,6 +189,220 @@ class Exits(unittest.TestCase):
                 self.assertIsNone(f.stepped_out(0, g['to'], center(*g['landing'])))
                 x, y = center(*g['landing'])
                 self.assertIsNone(f.stepped_out(0, g['to'], (x, y+EXIT_CLEAR-1)))
+
+
+class Brought(unittest.TestCase):
+    """A friend who is taken along and keeps the stick held does not take both back."""
+    def test_every_exit_waits_until_the_friend_lets_go(self):
+        tried, start = 0, pickle.dumps(game())
+        for z in range(OUTDOORS):
+            for g in GATES[z]:
+                if g['kind'] != 'gate' or g['ferry']:
+                    continue
+                for who, how in ((0, 'stop'), (0, 'turn'), (1, 'stop')):
+                    f = pickle.loads(start)
+                    f.gate_open = lambda *a: True
+                    f.grace[:] = [f.now+9999]*2
+                    friend, to = 1-who, g['to']
+                    for i in (0, 1):
+                        put(f, i, z, g['x'], g['y'])
+                    back = next(q for q in GATES[to] if q['to'] == z)
+                    x, y = center(back['x'], back['y'])
+                    dx, dy = inward(to, (back['x'], back['y'])) if back['kind'] == 'gate' else (0, 0)
+                    if not (dx or dy):
+                        continue  # a path in the middle of the map has no side
+                    f.act(friend, 'axis', [-dx, -dy])
+                    f.cross(who, g)
+                    if [p['region'] for p in f.players] != [to, to] or back['ferry']:
+                        continue
+                    tried += 1
+                    f.act(friend, 'axis', [0, 0, 1])
+                    run(f, .5)
+                    clear_of = [x+dx*(EXIT_CLEAR+20), y+dy*(EXIT_CLEAR+20)]
+                    for _ in range(3):
+                        f.players[friend]['pos'] = clear_of[:]
+                        run(f, .6, friend, axis=(-dx, -dy))
+                    f.players[friend]['pos'] = [x, y]
+                    run(f, .1, friend, axis=(-dx, -dy))
+                    self.assertEqual([to, to], [p['region'] for p in f.players], (z, to, how))
+                    f.panel = [None, None]  # a story that begins here
+                    f.act(friend, 'axis', [0, 0] if how == 'stop' else [dy, dx])
+                    f.players[friend]['pos'] = clear_of[:]
+                    run(f, .1)
+                    f.act(friend, 'axis', [-dx, -dy])
+                    run(f, .1)
+                    f.players[friend]['pos'] = [x, y]
+                    run(f, .1, friend, axis=(-dx, -dy))
+                    self.assertEqual(z, f.players[friend]['region'], (z, to, how))
+        self.assertGreater(tried, 20)
+
+    def at_the_lake_road(self):
+        """Both stand at the way from the ranch to the lake."""
+        f, g = game(), gate(RANCH, LAKE)
+        f.gate_open = lambda *a: True
+        f.grace[:] = [f.now+9999]*2
+        for i in (0, 1):
+            put(f, i, RANCH, g['x'], g['y'])
+        return f, g
+
+    def test_another_exit_opens_with_the_stick_held(self):
+        for g in GATES[LAKE]:
+            dx, dy = inward(LAKE, (g['x'], g['y'])) if g['kind'] == 'gate' and not g['ferry'] else (0, 0)
+            if not (dx or dy):
+                continue
+            f, way = self.at_the_lake_road()
+            f.act(1, 'axis', [-dx, -dy])
+            f.cross(0, way)
+            f.act(1, 'axis', [0, 0, 1])
+            run(f, 1.5)
+            f.panel = [None, None]
+            x, y = center(g['x'], g['y'])
+            f.players[1]['pos'] = [x+dx*(EXIT_CLEAR+20), y+dy*(EXIT_CLEAR+20)]
+            f.players[0]['pos'] = f.players[1]['pos'][:]
+            left = run(f, 3, 1, axis=(-dx, -dy), until=lambda: f.players[1]['region'] != LAKE)
+            self.assertEqual(g['to'] != RANCH, left, g['to'])
+
+    def test_a_journey_by_signpost_or_lift_is_ones_own(self):
+        for go in (lambda f: f.warp_go(1, RANCH), lambda f: f.town_lift(1, 1)):
+            f, way = self.at_the_lake_road()
+            f.cross(0, way)
+            self.assertTrue(f.was_brought(1, RANCH))
+            go(f)
+            self.assertNotEqual(LAKE, f.players[1]['region'])
+            self.assertEqual([None, None], f.brought_from)
+
+    def test_odd_numbers_of_the_stick_are_dropped(self):
+        f, _ = self.at_the_lake_road()
+        f.act(0, 'axis', [.5, .5])
+        for odd in ([float('inf'), 0], [float('nan'), 0], [10**400, 0], [2, 0], [True, 0], ['1', 0], [1], None, {}):
+            f.act(0, 'axis', odd)
+            f.tick(.05)
+            self.assertEqual([.5, .5], f.stick[0], odd)
+
+    def test_who_crossed_by_themselves_may_turn_round_with_the_stick_held(self):
+        f, g = game(), gate(RANCH, LAKE)
+        f.gate_open = lambda *a: True
+        back = gate(LAKE, RANCH)
+        dx, dy = inward(LAKE, (back['x'], back['y']))
+        put(f, 0, RANCH, g['x'], g['y'])
+        put(f, 1, RANCH, g['x'], g['y'])
+        f.act(0, 'axis', [dx, dy])
+        f.cross(0, g)
+        x, y = center(back['x'], back['y'])
+        f.players[0]['pos'] = [x+dx*(EXIT_CLEAR+4), y+dy*(EXIT_CLEAR+4)]
+        run(f, .1, axis=(dx, dy))
+        self.assertTrue(run(f, 3, axis=(-dx, -dy), until=lambda: f.players[0]['region'] == RANCH))
+
+
+class Mats(unittest.TestCase):
+    """The way out of a house: over the mat and on, or with the button as before."""
+    def inside(self, z, solo=False, gap=0):
+        f, g = game(solo), next(g for g in GATES[z] if g['kind'] == 'exit')
+        f.gate_open = lambda *a: True
+        put(f, 0, z, g['x'], g['y']-1)
+        put(f, 1, z, g['x'], g['y']-1-gap)
+        run(f, .1)
+        return f, g
+
+    def test_every_room_is_left_by_walking_on_over_its_mat(self):
+        for z in range(OUTDOORS, len(GATES)):
+            for solo in (False, True):
+                f, g = self.inside(z, solo)
+                self.assertTrue(run(f, 1.5, axis=(0, 1), until=lambda: f.players[0]['region'] == g['to']), (z, solo))
+                self.assertEqual([g['to']]*2, [p['region'] for p in f.players], z)
+                if g['to'] < OUTDOORS:  # and the stick, still held, leads nowhere else
+                    run(f, .5, axis=(0, 1))
+                    self.assertEqual(g['to'], f.players[0]['region'], z)
+
+    def test_standing_on_the_mat_or_walking_along_the_wall_leads_nowhere(self):
+        f, g = self.inside(Z('room.bakery'))
+        f.players[0]['pos'] = center(g['x'], g['y'])
+        run(f, 1)
+        for axis in ((.9, .5), (-1, 0), (0, -1)):
+            f.players[0]['pos'] = [center(g['x'], g['y'])[0], center(g['x'], g['y'])[1]+7]
+            run(f, .4, axis=axis)
+            self.assertEqual(Z('room.bakery'), f.players[0]['region'], axis)
+
+    def test_who_turns_round_on_the_way_in_or_out_is_let_through_once(self):
+        f, g = self.inside(Z('room.bakery'))
+        door = next(d for d in GATES[g['to']] if d['to'] == Z('room.bakery'))
+        f.cross(0, g)
+        f.cross(0, door)
+        run(f, .1)
+        seen = [f.players[0]['region']]
+        for _ in range(60):  # three seconds with the stick held
+            run(f, .05, axis=(0, 1))
+            if f.players[0]['region'] != seen[-1]:
+                seen.append(f.players[0]['region'])
+        self.assertEqual([Z('room.bakery'), g['to']], seen)
+
+    def test_a_friend_brought_in_with_the_stick_held_stays_inside(self):
+        seen = []
+        for z in range(OUTDOORS, len(GATES)):
+            g = next(g for g in GATES[z] if g['kind'] == 'exit')
+            if g['to'] >= OUTDOORS:
+                continue
+            f = game()
+            f.gate_open = lambda *a: True
+            door = next(d for d in GATES[g['to']] if d['to'] == z)
+            put(f, 0, g['to'], door['x'], door['y'])
+            put(f, 1, g['to'], door['x'], door['y'])
+            f.cross(0, door)
+            if f.players[0]['region'] != z:
+                continue  # the story still keeps this door shut
+            seen.append(z)
+            f.players[1]['pos'] = center(g['x'], g['y'])  # as in a narrow room
+            run(f, .3, 1, axis=(0, 1))
+            f.act(1, 'axis', [0, 0, 1])  # the picture is dark, the key still down
+            run(f, .5)
+            for _ in range(4):
+                run(f, .5, 1, axis=(0, 1))
+                self.assertEqual([z, z], [p['region'] for p in f.players], z)
+                f.players[1]['pos'] = center(g['x'], g['y'])
+            f.players[1]['pos'] = center(g['x'], g['y'])
+            run(f, 1, 1, axis=(0, 0))
+            self.assertTrue(run(f, 2, 1, axis=(0, 1), until=lambda: f.players[1]['region'] == g['to']), z)
+        self.assertIn(52, seen)
+        self.assertGreater(len(seen), 10)
+
+    def test_who_walks_in_with_the_stick_held_lets_go_of_it_once(self):
+        for z, solo, how in product((Z('room.bakery'), 52), (False, True), ('stop', 'turn', 'gone')):
+            f, g = self.inside(z, solo)
+            out = next(d for d in GATES[g['to']] if d['to'] == z)
+            f.cross(0, g)
+            run(f, .5, axis=(0, 1))
+            f.cross(0, out)
+            del f.gate_open
+            f = pickle.loads(pickle.dumps(f))
+            f.gate_open = lambda *a: True
+            run(f, 3, axis=(0, 1))
+            self.assertEqual(z, f.players[0]['region'], (z, solo, how))
+            if how == 'stop':
+                f.act(0, 'axis', [0, 0])
+            elif how == 'turn':
+                run(f, .2, axis=(-1, 0))  # another key of the four
+            else:
+                f.set_presence([True, False])
+                f.set_presence([False, False])
+            f.players[0]['pos'] = center(g['x'], g['y'])
+            run(f, .1)
+            self.assertTrue(run(f, 1, axis=(0, 1), until=lambda: f.players[0]['region'] == g['to']), (z, solo, how))
+
+    def test_a_friend_far_away_in_the_room_is_asked_first(self):
+        z = Z('room.sprout_lobby')
+        f, g = self.inside(z, gap=0)
+        f.players[1]['pos'] = [f.players[0]['pos'][0], f.players[0]['pos'][1]-7*24]
+        f.pressed_at = [f.now, f.now]
+        asked = []
+        for _ in range(100):
+            run(f, .05, axis=(0, 1))
+            told = f.departing_view(1)
+            if told and told['ticket'] not in asked:
+                asked.append(told['ticket'])
+        self.assertEqual([z, z], [p['region'] for p in f.players])
+        self.assertEqual(1, len(asked))
+        f.act(1, 'along', [asked[0], True])
+        self.assertEqual([g['to']]*2, [p['region'] for p in f.players])
 
 
 class Island(unittest.TestCase):

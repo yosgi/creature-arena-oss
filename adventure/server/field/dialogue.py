@@ -51,7 +51,6 @@ class Dialogue:
         self.listen = [None, None]  # seat whose talk this trainer listens to
         self.mirror = [None, None]  # the panel copied from there
         self.leftover = [None, None]  # last page set, when the speaker closed the talk first
-        self.along = [None, None]  # the speaker's scene (words) that this listener is reading
         self.offered = [None, None]  # ticket of the last talk offered to the friend
         self.passed = [None, None]  # ticket of the talk this listener walked out of
         self.answered = [False, False]
@@ -67,6 +66,7 @@ class Dialogue:
         self.words = [[], []]  # scenes that wait until the trainer is free
         # Talks said only once whose reader lost the connection: [key, region, ticket], oldest first.
         self.unread = [[], []]
+        self.at_sea = [False, False]  # was on the water with such a talk unread
         self.returned = [{}, {}]  # talk said only once -> how often it came back and was not closed
         self.counted = [None, None]  # ticket of the open panel that number belongs to
         self.read = [{}, {}]  # talk said only once -> ticket of the panel the trainer closed
@@ -182,10 +182,13 @@ class Dialogue:
     def can_read(self, i):
         """Whether nothing else is going on with this trainer, so that a page may open by itself."""
         p = self.players[i]
+        return self.may_read(i) and not (p.get('ride') or p.get('moving'))
+
+    def may_read(self, i):
+        """The same for a trainer who may still be riding or walking."""
         return not (self.talk_coming(i) or self.panel[i] or self.fights[i] or self.results[i]
-                    or p.get('battling') or self.held(i) or self.offline[i] or self.town_busy(i)
-                    or self.mate_fights(i) or self.bond_choosing(i) or scenes.star(self, i)
-                    or p.get('ride') or p.get('moving'))
+                    or self.players[i].get('battling') or self.held(i) or self.offline[i] or self.town_busy(i)
+                    or self.mate_fights(i) or self.bond_choosing(i) or scenes.star(self, i))
 
     def tick_words(self):
         for i in range(2):
@@ -252,6 +255,7 @@ class Dialogue:
         """This trainer is connected again. The talk opens before the story takes its next step."""
         talks = once_talks()
         still = lambda key: not talks[key].still or asked(talks[key].still, self, i)
+        self.keep_afloat(i)
         # Not on another map, not when the story went on, and not twice when it opened it again.
         waiting = [row[0] for row in self.unread[i]]
         self.unread[i] = [row for row in self.unread[i] if row[1] == self.players[i]['region']
@@ -259,7 +263,11 @@ class Dialogue:
         for key in waiting:
             if not self.reads(i, key):
                 self.returned[i].pop(key, None)
-        if self.unread[i] and asked(self.can_read, i):
+        if self.unread[i] and self.steed_mine(i):
+            # Off the horse to read; one that gallops stops first.
+            if self.players[i]['ride']['ph'] == 'ride' and asked(self.may_read, i):
+                self.mount_off(i)
+        elif self.unread[i] and asked(self.can_read, i):
             key = self.unread[i].pop(0)[0]
             self.stop(i)
             self.ticket += 1
@@ -276,6 +284,18 @@ class Dialogue:
                 self.drop_talk(i, key)
             else:
                 self.make_room(i)  # both may come back to the very same place
+
+    def afloat(self, i):
+        ride = self.players[i].get('ride')
+        return bool(ride and not self.steed_kind(ride))
+
+    def keep_afloat(self, i):
+        """Nobody can read on the water, so what is unread goes along to the shore, on whichever map."""
+        sea = bool(self.unread[i]) and self.afloat(i)
+        if sea or self.at_sea[i]:
+            for row in self.unread[i]:
+                row[1] = self.players[i]['region']
+        self.at_sea[i] = sea
 
     def reads(self, i, key):
         """Whether this trainer has the talk open or still has to read it."""
@@ -355,6 +375,8 @@ class Dialogue:
         for i in range(2):
             if self.unread[i] and not self.offline[i]:
                 self.talk_back(i)
+            else:
+                self.keep_afloat(i)
         self.tick_words()
         self.tick_settle()
         self.drop_questions()
@@ -406,18 +428,16 @@ class Dialogue:
             self.listen[j] = self.mirror[j] = self.leftover[j] = None
         elif self.leftover[j]:
             pass  # reading the end alone
-        elif self.panel[i]:
+        elif self.panel[i] and (self.panel[i] == self.mirror[j] or self.panel[i][0] not in (WORD, HELP)):
             if self.panel[i] != self.mirror[j]:
                 self.mirror[j] = self.panel[j] = self.panel[i]
                 self.offered[i] = self.panel[i][1]
-                self.read_along(j)
-                if self.panel[i][0] == WORD:
-                    self.along[j] = self.words[i][0]
                 self.changes[j] += 1
         elif self.answered[i] or self.fights[j]:
             self.hush(j)
         else:
-            # The speaker closed it first: the listener finishes reading, without choices.
+            # The speaker closed it first: the listener finishes reading, without choices. A short
+            # word the speaker has next is theirs; what concerns both waits for each of them (tell).
             # With the ticket of now, or the page could not be closed.
             last = self.last_point[j]
             self.leftover[j] = last and dict(last, ticket=self.panel[j][1])
@@ -425,12 +445,6 @@ class Dialogue:
                 self.hush(j)
 
     last_point = (None, None)
-
-    def read_along(self, j):
-        """The listener is through with a scene of the speaker's: the same one does not open for them again."""
-        if self.along[j] in self.words[j]:
-            self.words[j].remove(self.along[j])
-        self.along[j] = None
 
     def hush(self, j):
         self.talk_read(j, self.panel[j])
@@ -484,7 +498,6 @@ class Dialogue:
         if host is not None and self.panel[i] == self.mirror[i]:
             if action == 'dismiss':
                 self.passed[i] = self.panel[i][1]
-                self.read_along(i)
                 self.hush(i)
             elif not self.leftover[i] and self.panel[host] == self.mirror[i]:
                 self.answered[host] = True

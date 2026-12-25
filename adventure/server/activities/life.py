@@ -425,24 +425,25 @@ class Life:
                             message='')
         if not counter and f.town_treat(i, n, self.talk[i]['text']):
             self.talk[i]['offers'] = None  # a present is not sold in the same breath
-        # A friend beside hears it too, once for the same words; people with several things to say
-        # stop the friend once in each part of the day. A shop opens for one of them, and
+        # A friend who stands beside them hears it too, once for the same words; people with several things
+        # to say stop the friend once in each part of the day. A shop opens for one of them, and
         # the other only gets the greeting.
         words = ('talk', n, f.town_moment(i, n, self.talk[i]['text']))
         if counter or words in f.heard:
             return
-        for j in f.witnesses(i)[1:]:
-            if f.can_listen(j, i) and not f.busy(j, include_walk=False):
-                f.heard.add(words)
-                f.town_overheard(j, i, n)
-                if goods is not None:
-                    f.notice(j, self.talk[i]['text'])
-                    continue
-                way = f.halt(j)
-                self.ticket += 1
-                self.talk[j] = dict(self.talk[i], id=self.ticket)
-                f.finish_step(j, way)
-                f.changes[j] += 1
+        # The greeting of a shop stops nobody, so everybody near gets it.
+        j = next(iter(f.witnesses(i)[1:]), None) if goods is not None else f.beside_chat(i)
+        if j is None or not f.can_listen(j, i) or f.busy(j, include_walk=False):
+            return
+        f.heard.add(words)
+        f.town_overheard(j, i, n)
+        if goods is not None:
+            return f.notice(j, self.talk[i]['text'])
+        way = f.halt(j)
+        self.ticket += 1
+        self.talk[j] = dict(self.talk[i], id=self.ticket)
+        f.finish_step(j, way)
+        f.changes[j] += 1
 
     def buy(self, f, i, request):
         panel = self.talk[i]

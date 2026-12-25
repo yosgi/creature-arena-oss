@@ -29,7 +29,7 @@ are notes: who says it, and where it is used. The order of the entries follows t
   nobody may have one that a trainer can get at the start (`creatures/roster.py`).
 - **Pokémon, moves and types** are already translated in `data/i18n` for the battles and are not in
   these files.
-- **`#, fuzzy`** means that the Chinese changed after it was translated. The old Chinese is
+- **`#, fuzzy`** means that the Chinese changed after it was translated; `check` fails while one is left. The old Chinese is
   shown as `#| msgid`. Correct the translation and delete the line with `fuzzy`. Until then,
   players see the Chinese.
 - **`msgctxt`** tells two meanings of one word apart.
@@ -62,7 +62,9 @@ self.notice(i, say('{name}听到了动静！', name=FORMS[key]))
 ```
 
 Then run `python3 adventure/tools/translations.py sync`, which adds the new texts to the catalogues,
-and commit the files it changed. That is all; the English can come later from someone else.
+and commit the files it changed. That is all; the English can come later from someone else. Where `sync` marked
+an old translation `fuzzy` and you cannot correct it, delete that mark with its `#| msgid` line and empty
+the `msgstr`: the entry counts as open again.
 
 - Do not build sentences from pieces with `+` or f-strings, because other languages order them
   differently. Whole sentences, and lines separated by a line break, may be joined with `+`.

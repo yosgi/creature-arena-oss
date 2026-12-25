@@ -102,10 +102,6 @@ msgstr "+{qty} {qty|coin|coins}"
 msgid "伙伴"
 msgstr "Partner"
 
-#: server/activities/mounts.py server/field/together.py
-msgid "{name}还在那边等我，回去叫上再一起走。"
-msgstr "{name} is still waiting for me back there. Let's go together."
-
 #: server/activities/shop.py web/shop.js
 msgid "月光香"
 msgstr "Moonlight Incense"

@@ -688,24 +688,33 @@ class TideStoryTest(unittest.TestCase):
             f = self.at(hour)
             self.assertEqual(beside, '旁边的乔叔' in self.look(0, 'lamplight')['text'], hour)
 
-    def test_who_reads_the_errand_along_does_not_get_its_pages_again(self):
-        f = self.setup_game(False)
-        self.look(0, 'tide_quest')
-        f.players[1].update(region=f.players[0]['region'], pos=[f.players[0]['pos'][0]+40, f.players[0]['pos'][1]])
-        f.tick(.05)
-        self.assertEqual([None, 0], f.listen)
-        answer(f, 0, 'accept')
-        f.tick(.05)
-        self.assertEqual(f.panel[0], f.panel[1])
-        text = f.point_of(1)['text']  # the page has shown it
-        f.act(0, 'dismiss', f.panel[0][1])
-        for _ in range(5):
-            f.tick(.05)
-        self.assertIn('30 金币', f.point_of(1)['text'])  # still finishing it at their own pace
-        f.act(1, 'dismiss', f.panel[1][1])
-        for _ in range(60):
-            f.tick(.05)
-            self.assertFalse(f.panel[1] and f.actions(1).get('text') == text)
+    def test_both_read_the_accepted_errand_once_each(self):
+        """Whoever closes it first, and at whatever pace: each gets every page of it one time."""
+        for first in (0, 1):
+            with self.subTest(first=first):
+                f = self.setup_game(False)
+                self.look(0, 'tide_quest')
+                p = f.players[0]
+                f.players[1].update(region=p['region'], pos=[p['pos'][0]+40, p['pos'][1]])
+                f.tick(.05)
+                self.assertEqual([None, 0], f.listen)
+                answer(f, 0, 'accept')
+                read, open_page = [[], []], [None, None]
+                for step in range(400):
+                    f.tick(.05)
+                    for i in (0, 1):
+                        page = f.point_of(i) if f.panel[i] else None  # the browser shows it
+                        text = page and page['text']
+                        if text and text != open_page[i]:
+                            read[i].append(text)
+                        open_page[i] = text
+                        if text and step % 20 == (5 if i == first else 15):
+                            f.act(i, 'dismiss', f.panel[i][1])
+                            open_page[i] = None
+                for i in (0, 1):
+                    errand = [t for t in read[i] if '30 金币' in t]
+                    self.assertEqual(1, len(errand), (i, read[i]))
+                    self.assertEqual(len(set(read[i])), len(read[i]), (i, read[i]))
 
     def test_coins_change_hands_inside_the_lighthouse_too(self):
         f = self.at(21)

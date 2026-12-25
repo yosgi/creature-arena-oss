@@ -14,7 +14,7 @@ from unittest import mock
 
 from activities.life import PEOPLE, PIERS
 from activities.map_play import SPOTS as PLAY
-from field.placing import APART, EXIT, HALLS, clash
+from field.placing import APART, DETOUR, EXIT, HALLS, clash, length
 from field.wild import Field
 from rooms.saves import checkpoint
 from stories.registry import ONCE
@@ -42,7 +42,8 @@ class Ground:
         self.f = f = field()
         self.reached = []
         f.nearest = lambda i, key: dict(SPOTS[key])
-        f.inspect = lambda i, key: self.reached.append(i)
+        self.away = set()
+        f.inspect = self.inspect
         f.share = lambda i, *a, **k: self.reached.append(i)
         f.notice = lambda *a, **k: None
         f.life.speak = lambda f, i, n, counter: self.reached.append(i)
@@ -51,6 +52,12 @@ class Ground:
         f.use_skill = f.read_sign = lambda i, key: self.reached.append(i)
         self.f.life.cast = lambda f, i, *a: self.reached.append(i)
         self.f.life.passage = lambda *a: False
+
+    def inspect(self, i, key):
+        s = SPOTS[key]
+        self.reached.append(i)
+        if math.dist(center(s['x'], s['y']), self.f.players[i]['pos']) > s.get('reach', 46):
+            self.away.add(key)  # Points.inspect would say that nothing is there
 
     def starts(self, z, x, y):
         """Open cells some steps away in the four directions from which one can walk there."""
@@ -119,6 +126,7 @@ class EverywhereTest(unittest.TestCase):
         used = sum(self.check('spot', k, s['z'], s['x'], s['y'], lambda i, k=k: f.visit(i, k))
                    for k, s in SPOTS.items() if s['kind'] != 'elite')
         self.assertGreater(used, 7000)
+        self.assertEqual(set(), self.g.away)
 
     def test_people(self):
         f = self.g.f
@@ -299,6 +307,42 @@ class BesideAnExit(unittest.TestCase):
         self.assertGreater(seen, 10)
 
 
+class ReachableTest(unittest.TestCase):
+    def test_everything_works_beside_a_friend(self):
+        """Tree or stone, friend at any side of it: there is a way, and never a long one round."""
+        f, seen = field(), 0
+        for z in range(OUTDOORS):
+            walls = f.walls(0, z)
+            for y, row in enumerate(MAPS[z]['rows']):
+                for x, kind in enumerate(row):
+                    choices = [center(*q) for q in neighbours(x, y) if clear(center(*q), z, walls)
+                               ] if kind in 'TR' else []
+                    for a, b in itertools.permutations(choices, 2):
+                        f.players[0].update(region=z, pos=list(a))
+                        f.players[1].update(region=z, pos=list(b))
+                        way = route(a, f.own_place(0, [center(x, y)], choices), z, True, walls)
+                        seen += 1
+                        self.assertTrue(way, (z, x, y, a, b))
+                        self.assertLessEqual(length(a, way), DETOUR, (z, x, y, a, b))
+        self.assertGreater(seen, 1000)
+
+    def test_used_from_where_they_stand(self):
+        """No place beside the friend can be reached, or only by a long way round."""
+        for rid, thing, mine, theirs in (('moonview_cave', [33, 43], [804, 1020], [804, 1068]),
+                                         ('ranch', [61, 22], [1476, 516], [1476, 564]),
+                                         ('ranch', [57, 21], [1380, 468], [1380, 540])):
+            f, z = field(), Z(rid)
+            f.players[0].update(region=z, pos=list(mine))
+            f.players[1].update(region=z, pos=list(theirs))
+            f.interact(0, thing)
+            for _ in range(20):
+                f.now += STEP
+                f.tick_players(STEP)
+            self.assertIn((z, *thing), f.shakes, (rid, thing))
+            self.assertLess(math.dist(f.players[0]['pos'], mine), 2*TILE)
+            self.assertGreater(math.dist(f.players[0]['pos'], theirs), TILE)
+
+
 class ImportTest(unittest.TestCase):
     def test_the_modules_load_from_every_side(self):
         """The server loads them in another order than the tests; a circle only shows there."""
@@ -412,7 +456,7 @@ class StandingTest(unittest.TestCase):
         there = center(*gate['landing'])
         self.put(center(32, 18), there)
         f.players[1]['region'] = gate['to']
-        f.leaving = lambda i, far=False: [i]
+        f.leaving = lambda i, to, go, far=False: [i]
         f.cross(0, gate)
         self.assertEqual(gate['to'], f.players[0]['region'])
         self.assertGreaterEqual(self.gap(), APART-.6)

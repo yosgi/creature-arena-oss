@@ -16,6 +16,7 @@ ABSENT_GAP = 56  # how far an absent friend stays behind
 EXIT_REST = 1.2  # seconds in which no exit counts for a friend who was brought along
 # Exits whose road runs along the edge of the map; elsewhere only a step outwards leaves.
 ALONGSIDE = {'雾林小火车', '旧电缆沟'}
+MAT = 5  # pixels past the middle of a door mat; its wall stops a trainer after 7
 
 
 class Walking:
@@ -41,6 +42,7 @@ class Walking:
 
     def tick_players(self, dt):
         for i, p in enumerate(self.players):
+            self.watch_stick(i, p['region'])
             if self.held(i) or any(sits(self, i) for sits in hooks('seated')) or p.get('ride'):
                 continue
             x, y = p['pos']
@@ -104,7 +106,7 @@ class Walking:
                 if scale == 1:
                     path.pop()
             else:
-                p['moving'] = False
+                p['moving'] = self.mat_tried[i] = False
                 continue
             slip = round_corner(x, y, dx, dy, z, walls) if steering else 0
             x, y = step_player(x, y, dx, dy, z, walls, slip, steering)
@@ -114,9 +116,59 @@ class Walking:
                     p['moving'] = False
                     continue
             p.update(pos=[x, y], face=direction(dx, dy), moving=True)
+            if z >= OUTDOORS:
+                self.push_out(i, z, p['pos'])
+                continue
             exit_ = self.stepped_out(i, z, p['pos'])
             if exit_ and self.cross(i, exit_) is False:
                 self.turn_back(i)
+
+    # ---- A stick that is still held from the last map ----
+    def feel_stick(self, i, value):
+        """What the page says about the stick, also when it does not walk now. [0, 0, 1]: it stands still
+        because the picture is dark, but the stick is held as before (web/game/walking.js)."""
+        if (isinstance(value, list) and len(value) in (2, 3) and value != [0, 0, 1]
+                and all(type(n) in (int, float) and -1 <= n <= 1 for n in value)):
+            self.stick[i] = value[:2] if any(value[:2]) else None
+
+    def watch_stick(self, i, z):
+        """Remembers the direction held on coming to this map until it was let go or turned aside."""
+        if self.held_in[i] != z:
+            self.held_in[i], self.held_way[i] = z, self.stick[i]
+        now, way = self.stick[i], self.held_way[i]
+        if way and (not now or now[0]*way[0]+now[1]*way[1] < .01):
+            self.held_way[i] = None
+
+    def still_holds(self, i):
+        """Whether the direction held on coming here was never let go: it leads out of no door or exit."""
+        return self.held_way[i] is not None
+
+    def was_brought(self, i, z):
+        """Whether the friend brought this trainer here from map z; who came by themselves may turn round."""
+        return self.brought_from[i] == z
+
+    def push_out(self, i, z, pos):
+        """In a room, walking on outwards over the door mat leads out as the button does. Once for each
+        push: after a refusal the trainer is set back into the room and has to step onto it again. Who came
+        in with the stick held stays until it was let go (watch_stick), a friend brought in also rests."""
+        stick = self.axis[i]
+        mat = next((g for g in GATES[z] if g['kind'] == 'exit'), None)
+        if not mat or not stick or stick[2] <= self.now or stick[1] < .5 or abs(stick[0]) > stick[1]:
+            self.mat_tried[i] = False
+            return
+        x, y = center(mat['x'], mat['y'])
+        if abs(pos[0]-x) > 12 or pos[1] < y+MAT:
+            self.mat_tried[i] = False
+            return
+        if (self.mat_tried[i] or self.still_holds(i) or self.solo and i or self.offline[i]
+                or self.turn[i] or self.panel[i]
+                or self.now < self.back_until[i] or self.now-self.arrived[i] <= EXIT_REST
+                or not self.gate_open(z, mat['to'])):
+            return
+        self.mat_tried[i] = True
+        if self.cross(i, mat) is False:
+            self.exit_from[i] = center(mat['x'], mat['y']-1)
+            self.turn_back(i)
 
     def stepped_out(self, i, z, pos):
         """The map exit this trainer just walked across, or None. Walking past its signpost is
@@ -130,6 +182,8 @@ class Walking:
                    key=lambda g: math.dist(center(g['x'], g['y']), pos), default=None)
         if not near:
             return None
+        if self.was_brought(i, near['to']) and self.still_holds(i):
+            return None  # it would take both straight back
         spot = center(near['x'], near['y'])
         gap = math.dist(spot, pos)
         if self.exit_used[i] != z:

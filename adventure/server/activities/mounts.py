@@ -790,20 +790,14 @@ class Mounts(SeaLife):
         mate = self.rider_mate(i)
         friend = self.company(i)
         if mate is None and friend is not None:
-            # On a mount of their own beside this one, the friend swims along; otherwise wait.
+            # On a mount of their own beside this one, the friend swims along.
             o = self.players[friend].get('ride')
             if not (o and o['ph'] == 'ride' and not self.steed_kind(o)
                     and math.dist(o['at'], r['at']) < 10*TILE and not self.mount_busy(friend)):
-                if self.wake(friend) and r['seat'] == 0:
-                    # Nobody holds that controller: the friend is picked up and rides behind.
-                    q = self.players[friend]
-                    self.stop(friend)
-                    self.get_off(friend)
-                    q['ride'] = dict(self.seat(q, r['form'], None, 1, r['at'], r['a']), ph='ride')
-                    return self.sea_cross(i, r, side)
-                self.sea_say(i, 'wait', say('{name}还在那边等我，回去叫上再一起走。',
-                                            name=self.partner_name(i)), 5)
-                return False
+                # The rule of every exit (Together.leaving); who comes along rides behind.
+                if self.leaving(i, to, ('sea_set_out', i, side)) is None:
+                    return False
+                self.take_behind(i, friend)
             mate = friend
         for seat in [i]+([mate] if mate is not None else []):
             q = self.players[seat]
@@ -816,9 +810,25 @@ class Mounts(SeaLife):
             self.changes[seat] += 1
             self.reach(seat, to)
         r['at'] = [x, r['at'][1]]
+        self.set_out(i, [i]+([mate] if mate is not None else []))
         self.ensure_wild_day(to)
         self.want_save = True
         return True
+
+    def sea_set_out(self, i, side):
+        """The friend has agreed to come along into the next sea."""
+        r = self.players[i].get('ride')
+        if r and r['ph'] == 'ride' and not self.steed_kind(r):
+            self.sea_cross(i, r, side)
+
+    def take_behind(self, i, friend):
+        """The friend, wherever they are, sits behind trainer i on the water."""
+        r, q = self.players[i]['ride'], self.players[friend]
+        self.stop(friend)
+        self.get_off(friend)
+        q.pop('moor', None)
+        q.update(sneak=False, region=r['z'], pos=list(r['at']), moving=False)
+        q['ride'] = dict(self.seat(q, r['form'], None, 1, r['at'], r['a']), ph='ride', shiny=r['shiny'])
 
     def load_mounts(self):
         """On loading, continue the ride if it still fits (standing still on the water); otherwise

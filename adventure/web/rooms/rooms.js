@@ -281,8 +281,9 @@ function solid(from) {
   return canvasOf({ w, h, ax, ay, data })
 }
 // What a text about a piece of furniture must not cover, as [x0, y0, x1, y1]: the piece and, by the
-// `moves` of its room, what stirs elsewhere when it is touched. TALK: seconds the text stays.
-export const TALK = 3
+// `moves` of its room, what stirs elsewhere when it is touched. TALK: seconds the piece
+// stays free of that text.
+export const TALK = 5
 export function about(id, of) {
   const R = ready.get(id)
   if (!R) return []

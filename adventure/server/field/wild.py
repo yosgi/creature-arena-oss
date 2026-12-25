@@ -76,7 +76,12 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.init_settle()
         self.exit_used = [None, None]  # map whose exits this trainer can walk across
         self.arrived = [-9, -9]  # when this trainer was last brought along to another map
+        self.brought_from = [None, None]  # the map the friend brought this trainer from
         self.stood_clear = [False, False]  # has been away from the exits since then
+        self.mat_tried = [False, False]  # already asked the door by walking against it
+        self.stick = [None, None]  # direction in which the page says the stick is held
+        self.held_in = [None, None]  # map this trainer was last seen on
+        self.held_way = [None, None]  # direction held since they came there
         self.exit_from = [None, None]  # last place clear of an exit
         self.pressed_at = [0, 0]  # last time this trainer did anything
         self.back_until = [0, 0]  # turning back from an exit until then
@@ -135,8 +140,10 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         if action == 'heard':
             return self.heard_out(i, value)  # sent by the page itself, also by the one that follows along
         # The client sends its settings and an idle stick by itself.
-        if action not in ('run', 'timingMode') and value not in ([0, 0], [0, 0, 0]):
+        if action not in ('run', 'timingMode') and value not in ([0, 0], [0, 0, 0], [0, 0, 1]):
             self.pressed_at[i] = self.now
+        if action == 'axis':
+            self.feel_stick(i, value)
         if action == 'here':
             return  # reading or in a menu
         if self.held(i):

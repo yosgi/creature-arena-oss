@@ -195,6 +195,8 @@ class LostConnections(Talks):
             self.steps(1)
             self.assertIsNone(self.key())
             self.assertEqual([[], []], f.unread)
+            # The friend has not heard it, and who comes back is brought beside them.
+            f.players[1]['region'] = RANCH if f.players[0]['region'] != RANCH else RANCH+1
             f.tide_open(0, KEY)
             self.assertFalse(self.long())
 

@@ -17,7 +17,7 @@
   #fieldMoney { border-right:0; border-radius:12px 0 0 12px }
   #quickBall { gap:4px; border-left-color:#ffe5a540; border-radius:0 12px 12px 0 }
   #quickBall::before { content:""; position:absolute; inset:-7px -6px -7px 0 }
-  html[data-couch="2"] body:not([data-half=left]) #fieldNav, html[data-couch] body[data-half=right] #fieldNav { flex-direction:row-reverse }
+  html[data-side=right] #fieldNav { flex-direction:row-reverse }
   html[data-couch] body[data-half] #fieldNav { max-width:calc(50*var(--vw) - 24px) }
   #ui:is(.story-talking,:has(dialog[open] .storyDialogue)) #fieldNav { opacity:0; visibility:hidden; transition:opacity .2s, visibility 0s .2s }
   body:has(#ui.story-talking) #photoButton, body:has(#ui dialog[open] .storyDialogue) #photoButton { visibility:hidden }

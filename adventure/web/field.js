@@ -66,7 +66,7 @@ export {
 export { dismissReward, rewardOpen } from './field/reward.js'
 export { menuPage, openMenu, keysChanged, turnMenu } from './field/menu.js'
 export {
-  readOn, readsOn, lineHeld, choosing, choiceKeys, holdChoice, holdView, holdHint, holdNames, storyActive, talkInfo, talkTogether, talkHeld, talkGo, talkPartner, talkPress, storyKey,
+  readOn, readsOn, lineHeld, choosing, choiceKeys, holdChoice, holdView, holdHint, holdNames, storyActive, talkInfo, talkTogether, talkHeld, talkGo, talkShown, talkComing, leaveChoices, talkPartner, talkPress, storyKey,
   talkNext
 } from './field/dialogue.js'
 export { freedLine, duplicates, quoteMatches, askNonceNow, crewShortcut } from './field/crew.js'
@@ -97,6 +97,8 @@ const titles=createTitles({send:(...a)=>send?.(...a), beep:cue=>beep?.(cue), tal
 // false, so the same press also does what the button says. With only a wild creature near, the
 // press just closes the title, so that skipping it never starts a battle.
 export const titleSkip=()=>titles.skip() && actionNow.primary!=='interact'
+// A line in the water, or a beaten creature waiting for the ball: the hands know where the keys are.
+export const occupied=()=>!!state?.scene.lines?.[seat] || !!target?.[8]
 export function drawInfo() {
   return { act: couchAct, focus: ownFocus(), target, talk: talkNow() }
 }
@@ -320,7 +322,7 @@ let place=null
 // that arrival: it gets its full time once the picture is open, and stays behind when the map changes
 // first. Any other shows at once in place of the last one, or as soon as those had their time.
 let notices=[], noticeAt=0
-const NOTICE_MS=2400
+const NOTICE_MS=2400 // while another one waits; the last one stays until it is read (readingTime)
 function dropNotices() { notices=[]; noticeAt=0 }
 function hearNotice(message,dark) {
   if(texts.fresh(message)) notices.push({message,dark,full:dark})
@@ -564,6 +566,7 @@ export function turnTab(dir){
   return true
 }
 
+let departed=0 // the last time the friend was about to leave
 function tripUpdate(a){
   // An opening dialogue waits until the title card is gone.
   if(titles.update(region,a.title,a.point))a.point=null
@@ -582,6 +585,17 @@ function tripUpdate(a){
     $('requestText').textContent=(incoming?tr('邀请'):tr('等待回应'))+' · '+v.name+' '+v.left+'s'
     $('acceptTrip').onclick=()=>send('reply',[v.ticket,true])
     $('declineTrip').onclick=()=>send('reply',[v.ticket,false])
+    $('acceptTrip').firstChild.data=tr('接受')
+  } else if(a.departing) {
+    // The friend stands at an exit: one press, and both are there.
+    bar.hidden=false
+    $('acceptTrip').hidden=false
+    $('declineTrip').classList.remove('cancel')
+    $('acceptTrip').firstChild.data=tr('跟上')
+    $('declineTrip').textContent=tr('等一下')
+    $('requestText').textContent=a.departing.text
+    for(const [id,yes] of [['acceptTrip',true],['declineTrip',false]])$(id).onclick=()=>send('along',[a.departing.ticket,yes])
+    if(departed!==a.departing.ticket) { departed=a.departing.ticket; beep('notice') }
   }
 }
 

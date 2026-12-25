@@ -53,7 +53,7 @@ const byView = new Map(), last = new Map()
 export function begin(seat, group, view, t, rects, half = null, other = null) {
   if (group === 'both' && cur.group === 'both' && cur.t === t && (cur.view.x !== view.x || cur.view.y !== view.y)) group = seat
   if (half) group = seat
-  cur = { group, t, view, rects, half, other, about: [], still: [], houses: [], heads: [] }
+  cur = { seat, group, t, view, rects, half, other, about: [], still: [], houses: [], heads: [] }
   if (half) rects.push(...beyond(half, view))
   byView.set(seat, cur)
   if (last.size > 80) last.clear()
@@ -82,6 +82,20 @@ function beyond(half, { x, y, w, h }) {
 export const sees = (x, y) => shows(cur, x, y)
 // Whether the other half of the screen shows them.
 export const elsewhere = (x, y) => !!cur.other && shows(cur.other, x, y)
+// Two halves often show the same person: what they say is written once, in the half where they stand nearer
+// the middle, and stays there until they are clearly nearer the middle of the other one. (x, y): the feet.
+const written = new Map(), CLEAR = 30
+export function mine(key, x, y) {
+  if (!cur.half || !cur.other) return true
+  if (!elsewhere(x, y)) return true
+  if (!sees(x, y)) return false
+  const far = ({ view, half }) => { const [a, b] = [0, 1].map(i => half.reduce((n, p) => n + p[i], 0) / half.length); return Math.hypot(x - view.x - a, y - 16 - view.y - b) }
+  const own = far(cur), theirs = far(cur.other), was = written.get(key)
+  const here = was === undefined || cur.t - was.t > 1 || cur.t < was.t ? own < theirs || own === theirs && !cur.seat : was.seat === cur.seat ? own < theirs + CLEAR : own + CLEAR < theirs
+  if (written.size > 80) written.clear()
+  if (here) written.set(key, { seat: cur.seat, t: cur.t })
+  return here
+}
 function shows({ view: v, half }, x, y) {
   const a = x - v.x, b = y - 16 - v.y
   if (a < -12 || a > v.w + 12 || b < -12 || b > v.h + 24) return false
