@@ -120,16 +120,23 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
     setLabel($('mateButton'),'mate',mateNow.label,'')
   }
   if([r.chip,r.extra].includes('ball')) setLabel($('eggBall'),'ball',tr('让{name}出来', { name: formName(ball[1]) }),'')
+  // While the friend fights no other battle begins: the key says what it does instead (Together.waits).
+  const mate=a.trip?.mateFight, elsewhere=button=>{
+    delete button.dataset.difficulty
+    if(mate==='help') setLabel(button,'duel',tr('去帮忙'),peer?.name||'')
+    else setLabel(button,'duel',tr('等一等'),tr('{name}还在战斗', { name: peer?.name||tr('好友') }))
+  }
   if(interactPick) {
     const k=actions.OFFER_KINDS[interactPick.kind]
     const button=$('inspectPlace')
-    if(interactPick.difficulty) battleLabel(button,BATTLE_LABEL[interactPick.battleKind]||tr('对手'),interactPick.difficulty,interactPick.detail)
+    if(interactPick.difficulty && mate) elsewhere(button)
+    else if(interactPick.difficulty) battleLabel(button,BATTLE_LABEL[interactPick.battleKind]||tr('对手'),interactPick.difficulty,interactPick.detail)
     else {
       delete button.dataset.difficulty
       setLabel(button,interactPick.icon||k.icon,interactPick.verb||k.verb,interactPick.detail||'')
     }
   }
-  if(target) battleLabel($('challenge'),tr('野生宝可梦'),target[18])
+  if(target) mate?elsewhere($('challenge')):battleLabel($('challenge'),tr('野生宝可梦'),target[18])
   if(a.counter) setLabel($('counter'),'shop',r.primary==='counter'?(a.shopName||tr('商店')):tr('商店'),'')
   if([r.chip,r.extra].includes('duel')) setLabel($('peerDuel'),'duel',tr('邀请对战'),peer.name||'')
   // Name, level and catch rate of the wild creature show only while it holds one of the two keys,

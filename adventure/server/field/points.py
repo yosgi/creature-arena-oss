@@ -89,10 +89,11 @@ class Points:
         return next((s for s in self.spots_for(i, p['region']) if s['id'] == key), None)
 
     def beside(self, i, key):
-        """The place when this trainer stands next to it and it stands still, or None."""
+        """The place when this trainer stands next to it and it stands still, or None. A place that opens
+        from further away (reach, see visit) can be answered from there too."""
         s = self.nearest(i, key)
         if (not s or s.get('roadMoving')
-            or dist(center(s['x'], s['y']), self.players[i]['pos']) > 46):
+            or dist(center(s['x'], s['y']), self.players[i]['pos']) > max(46, s.get('reach', 46))):
             return None
         return s
 

@@ -247,9 +247,18 @@ class Trial:
     def scene(self, i):
         foe = self.challenger if self.duel and i != self.host else self.foe
         return dict(kind='wildFight', trial=self.site['name'], site=self.site.get('id'),
-                    key=foe['form'], duel=self.duel,
+                    key=foe['form'], duel=self.duel, met=self.met(),
                     phase=self.game.phase, coop=self.coop, ending=self.outcome,
                     canRetreat=self.may_leave())
+
+    def met(self):
+        """Who stands on the other side, for the opening picture (introLine in web/battle_intro.js):
+        nobody in a trial hides in the grass like a wild partner."""
+        if self.duel:
+            return 'duel'
+        if self.locked_gym:
+            return 'gym'
+        return 'person' if self.site['kind'] == 'gym_staff' or self.foes else 'story'
 
     def may_leave(self):
         """A gym match has to be finished, but it only begins with the first picture."""

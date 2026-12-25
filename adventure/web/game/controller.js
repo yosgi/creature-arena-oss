@@ -227,6 +227,12 @@ export function recheckMenu() {
   menuDirty = true
 }
 addEventListener('resize', recheckMenu)
+// Whether Y answers a friend's question that lies in the open menu. The pages of the team and the clothes
+// use Y themselves: there the cursor goes to it.
+export function tripKey() {
+  const accept = $('acceptTrip')
+  return !!accept?.closest('dialog[open]') && pad.visible(accept) && field.menuPage() !== 'team' && !$('wardrobeLeft')
+}
 function padMenu(root, p) {
   watchPadMenu(root)
   if (!menuDirty && !p.nav && !Object.values(p.press).some(Boolean)) return
@@ -265,12 +271,14 @@ function padMenu(root, p) {
     field.turnMenu(e.rb ? 1 : -1)
     return beep(640, 0.04, 0, 0.04)
   }
+  const answers = tripKey()
+  if (e.y && answers) return tapIf('acceptTrip')
   if (inFieldMenu==='team' && (e.x || e.y) && field.crewShortcut(e.x ? 'x' : 'y')) return beep(640, 0.04, 0, 0.04)
   if (dlg && $('wardrobeLeft') && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
   padBadges(false)
   const k = pad.keyName
   // No help line at the bottom of panels either: the keys are on their buttons.
-  if (dlg && !talk) for (const [id, key] of [['closeSheet', 'B'], ['lanClose', 'B'], ['wardrobeLeft', 'X'], ['wardrobeRight', 'Y'], ['bulkRelease', 'X'], ['bulkTwins', 'X'], ['bulkGo', 'Y']]) {
+  if (dlg && !talk) for (const [id, key] of [['closeSheet', 'B'], ['lanClose', 'B'], ['wardrobeLeft', 'X'], ['wardrobeRight', 'Y'], ['bulkRelease', 'X'], ['bulkTwins', 'X'], ['bulkGo', 'Y'], ...(answers ? [['acceptTrip', 'Y']] : [])]) {
     const el = $(id)
     if (!el || el.dataset.pad === k(key)) continue
     el.dataset.pad = k(key)

@@ -119,8 +119,7 @@ class OneMap(unittest.TestCase):
     def test_a_friend_who_does_not_answer_keeps_nobody_at_the_exit(self):
         f = self.start(30)
         run(f, 1, axis=(1, 0))
-        f.pressed_at[1] = f.departing[0]['since']-1
-        f.now += 13
+        run(f, 13)
         f.cross(0, gate(RANCH, LAKE))
         self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players])
         self.assertIn('带着你来到了', f.notices[1][1])

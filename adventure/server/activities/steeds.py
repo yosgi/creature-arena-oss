@@ -437,7 +437,7 @@ class Steeds:
             return
         z = p['region']
         door = next((g for g in GATES[z] if g['to'] == old
-                     and math.dist(center(g['x'], g['y']), p['pos']) < 90), None)
+                     and math.dist(center(g['x'], g['y']), p['pos']) < 130), None)
         a = (math.atan2(p['pos'][1]-center(0, door['y'])[1], p['pos'][0]-center(door['x'], 0)[0])
              if door else r['a'])
         r.update(z=z, at=list(p['pos']), a=round(a, 3))

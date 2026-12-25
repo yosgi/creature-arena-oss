@@ -209,6 +209,7 @@ class Exits(unittest.TestCase):
                 f.gate_open, f.road_blocked, f.grace = lambda *a: True, lambda *a: False, [1e9, 1e9]
                 for i in (0, 1):
                     put(f, i, z, g['x'], g['y'])
+                f.act(0, 'axis', [-v for v in step])
                 f.cross(0, g)
                 run(f, 2, axis=[-v for v in step])
                 self.assertEqual(g['to'], f.players[0]['region'], (z, g['name']))

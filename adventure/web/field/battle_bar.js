@@ -17,13 +17,17 @@ function leaving(transmit) {
   }
 }
 const rule=()=>'<small class="gymMatchRule">' + tr('馆主战 · 无法撤退') + '</small>'
-const button=()=>'<button id="retreat" data-pad="' + pad.keyName('Start') + '" aria-label="' + tr('撤退（{key}）', { key: pad.keyName('Start')==='Start'?tr('手柄 Start'):pad.keyName('Start') }) + '">' + tr('撤退') + '</button>'
+// early: the leader's match, which can only be left before it begins. That is no retreat, and it says so.
+const button=early=>{
+  const key=pad.keyName('Start')==='Start'?tr('手柄 Start'):pad.keyName('Start')
+  return '<button id="retreat" data-pad="' + pad.keyName('Start') + '" aria-label="' + (early?tr('先不打了（{key}）', { key }):tr('撤退（{key}）', { key })) + '">' + (early?tr('先不打了'):tr('撤退')) + '</button>'
+}
 let send=null
 export function battleUI(ui,a,transmit) {
   send=transmit; pressed=-AGAIN
   if(a.trial){
     // The leader's match may be left until it begins, that is, until the first picture is there.
-    const control=a.canRetreat===false?rule():button()
+    const control=a.canRetreat===false?rule():button(a.met==='gym')
     ui.insertAdjacentHTML('beforeend','<section id="encounterBar"><div><strong>'+a.trial+'</strong><small id="trialPhase"></small><small id="battleMoney"></small></div>'+control+'</section>')
     leaving(transmit)
     return
@@ -39,7 +43,7 @@ export function updateBattle(a) {
     $('trialPhase').textContent=a.phase?tr('第二阶段 · 护盾与绝招'):a.duel?'':a.coop?tr('双人协作'):tr('独自挑战')
     $('encounterBar').classList.toggle('opening',!!a.phase)
     if((a.canRetreat===false)===!!$('retreat')) {
-      $('encounterBar').lastElementChild.outerHTML=a.canRetreat===false?rule():button()
+      $('encounterBar').lastElementChild.outerHTML=a.canRetreat===false?rule():button(a.met==='gym')
       leaving(send)
     }
     over(a)

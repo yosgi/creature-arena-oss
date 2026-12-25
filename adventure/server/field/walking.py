@@ -42,10 +42,10 @@ class Walking:
         self.players[i]['moving'] = False
 
     def last_step(self, i):
-        """Whether this trainer is a step away from what the button was pressed for: that counts more than
+        """Whether this trainer is a step or two away from what the button was pressed for: that counts more than
         a stick still held, but only for a moment, or it would do nothing while the way is blocked."""
-        if not (self.walk_to[i] and len(self.paths[i]) <= 2
-                and math.dist(self.players[i]['pos'], self.walk_to[i][0]) <= TILE):
+        if not (self.walk_to[i] and len(self.paths[i]) <= 3
+                and math.dist(self.players[i]['pos'], self.walk_to[i][0]) <= 1.6*TILE):
             return False
         what, since, last = self.finishing[i] or (None, 0, 0)
         if what != self.walk_to[i][1] or self.now-last > LAST_STEP:
@@ -158,7 +158,7 @@ class Walking:
         return self.held_way[i] is not None
 
     def was_brought(self, i, z):
-        """Whether the friend brought this trainer here from map z; who came by themselves may turn round."""
+        """Whether this trainer came here from map z, by themselves or with the friend."""
         return self.brought_from[i] == z
 
     def push_out(self, i, z, pos):

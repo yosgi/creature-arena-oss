@@ -231,13 +231,16 @@ function updateLife(a) {
       tr('剩余 {coins} 金币　{message}', { coins: a.coins, message: panel.message }) + '</small><button class="gold" id="purchase">' +
       (a.coins<cost?tr('零钱不足'):tr('购买 · {cost} 金币', { cost })) + '</button></div>')
     $('purchase').disabled=a.coins<cost
-    $('purchase').onclick=()=>{ $('purchase').disabled=true; send('buy',panel.id) }
+    $('purchase').onclick=()=>{ if(shopUi.buyRests()) return; $('purchase').disabled=true; send('buy',panel.id) }
   }
   if(!sheet.open){
     sheet.showModal()
-    // The browser would focus the first "buy", or only the panel; stay on "back", so that one press too many does not
-    // spend money.
-    if(!document.activeElement?.matches('#sheetBody button:not([data-buy], #purchase)')) $('closeSheet').focus({preventScroll:true})
+    // On the first thing one can buy: "back" would close the shop with one press too many.
+    shopUi.shopOpens(sheet)
+    const ware=sheet.querySelector('#sheetBody :is([data-buy],#purchase):not(:disabled)')
+    if($('sheetBody').querySelector('.boutique')) {
+      if(!document.activeElement?.matches('#sheetBody button:not(#purchase)')) $('closeSheet').focus({preventScroll:true})
+    } else (ware||$('closeSheet')).focus({preventScroll:true})
   }
 }
 // Interaction state the picture needs (bindField in world.js).
@@ -252,6 +255,7 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
     toast:message,hideToast:hush,beep:sound,portrait:icon,evolve:evolving})
   keepReading()
   forgetPress()
+  inMenu=false
   ui.classList.remove('story-talking')
   ui.innerHTML='<div id="fieldNav"><button id="atlas"><canvas width="150" height="90"></canvas><span></span></button><button id="fieldMenu" aria-haspopup="dialog" aria-label="' + tr('菜单') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span class="word">' +
     tr('菜单') + '</span></button><button id="journalQuick" aria-haspopup="dialog" title="' + tr('手记（J）') +
@@ -571,6 +575,16 @@ export function turnTab(dir){
 }
 
 let departed=0 // the last time the friend was about to leave
+let called=false // whether the friend had their time to answer
+let inMenu=false // where the bar is now
+// The menu lies over everything else on the page and takes the keys, so a friend's question moves into it.
+function placeRequest(bar,sheet) {
+  const inside=!!sheet.open && !sheet.querySelector('.storyDialogue')
+  if(inside===inMenu) return
+  inMenu=inside
+  if(inside) sheet.insertBefore(bar,$('sheetBody'))
+  else $('reel').before(bar)
+}
 function tripUpdate(a){
   // An opening dialogue waits until the title card is gone.
   if(titles.update(region,a.title,a.point))a.point=null
@@ -580,7 +594,10 @@ function tripUpdate(a){
   updatePledges(a.pledges)
   updateStory(point)
   const bar=$('requestBar')
+  placeRequest(bar,sheet)
   bar.hidden=!v
+  bar.classList.remove('told')
+  $('declineTrip').hidden=false
   if(v){
     const incoming=v.host!==seat
     $('acceptTrip').hidden=!incoming
@@ -598,9 +615,21 @@ function tripUpdate(a){
     $('acceptTrip').firstChild.data=tr('跟上')
     $('declineTrip').textContent=tr('等一下')
     $('requestText').textContent=a.departing.text
-    for(const [id,yes] of [['acceptTrip',true],['declineTrip',false]])$(id).onclick=()=>send('along',[a.departing.ticket,yes])
+    for(const [id,yes] of [['acceptTrip',true],['declineTrip',false]])$(id).onclick=()=>{
+      send('along',[a.departing.ticket,yes])
+      if(yes && inMenu) sheet.close()
+    }
     if(departed!==a.departing.ticket) { departed=a.departing.ticket; beep('notice') }
+  } else if(a.waiting) {
+    // Whoever called the friend always reads how it stands, and when the next press takes both along.
+    bar.hidden=false
+    bar.classList.add('told')
+    $('acceptTrip').hidden=$('declineTrip').hidden=true
+    $('requestText').textContent=a.waiting.text
   }
+  const calls=!!a.waiting?.ready
+  if(calls && !called) beep('notice')
+  called=calls
 }
 
 // Reeling with controller or keyboard uses the same entry as the touch button.

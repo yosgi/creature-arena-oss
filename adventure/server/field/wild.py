@@ -104,6 +104,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         # The latest partner each seat received (catch, befriend...); the client shows the reward
         # from it.
         self.gains = [None, None]
+        self.caught_news = [None, None]
         self.gain_serial = Random().randrange(1<<20)
         self.brain = self.refresh = self.last_refresh = 0
         self.tracking = [None, None]
@@ -222,6 +223,9 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                 dx, dy = value[:2]
                 if self.life.lines[i] and not (dx or dy):
                     return
+                if not (dx or dy) and self.walk_to[i] and math.dist(self.walk_to[i][0], p['pos']) <= 3*TILE:
+                    self.axis[i] = None  # letting go of the stick does not take back what was just pressed
+                    return
                 if self.last_step(i):
                     return  # the button was pressed at the door with the stick still held
                 self.stroll(i)
@@ -287,6 +291,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.tick_placing()
         self.tick_dialogue()
         self.tick_cards()
+        self.tick_caught()
         # At rest avoid streaming the whole landscape at LAN movement rates.
         if self.now < self.refresh and not rolling and not any(p['moving'] for p in self.players):
             return False

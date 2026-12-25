@@ -8,7 +8,7 @@ import { state, present } from './session.js'
 import { beep } from './sound.js'
 import { pressed, stepAt, steer, inTheDark } from './walking.js'
 import { battleKeyDown } from './arena.js'
-import { tapIf, turnPage, sideways } from './controller.js'
+import { tapIf, tripKey, turnPage, sideways } from './controller.js'
 import { takePhoto } from './photo.js'
 
 const directions = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']
@@ -199,6 +199,7 @@ window.onkeydown = (e) => {
     if (!e.repeat) tapIf(k === 'q' ? 'sneak' : 'quickBall')
     return
   }
+  if (k === 'y' && !e.repeat && tripKey() && tapIf('acceptTrip')) return e.preventDefault()
   const pageRoot = [...ui.querySelectorAll('dialog[open]')].pop() || ui
   const turn = { pageup: -1, z: -1, pagedown: 1, c: 1 }[k]
   if (turn && turnPage(pageRoot, turn)) {

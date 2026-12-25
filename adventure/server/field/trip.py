@@ -206,6 +206,7 @@ class Trip:
             badges=[s['badge'] for k, s in SPOTS.items() if s.get('badge')
                     and self.seen[i].get(k) == '胜利'],
             people=people.met(self, i), invited=invitation, departing=self.departing_view(i),
+            waiting=self.waiting_view(i), mateFight=self.mate_fight_view(i),
             duelWait=max(0, round(getattr(self, 'duel_cool', 0)-self.now)),
             clue=self.last_clue(i), visited=self.visited[i], title=self.title_view(i),
             story={k: self.flags[k] for k in STEPS if k in self.flags},

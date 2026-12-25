@@ -45,11 +45,11 @@ export function startIntro(a, arena) {
   introKey = 'intro.ms.' + (arena.loaded ? 'warm' : 'cold')
   let expected = NaN
   try { expected = +localStorage.getItem(storePrefix + introKey) } catch {}
-  const region = mine.region ?? 9
+  const region = mine.region ?? 9, kind = a.met || 'wild'
   intro.start({
-    id, side, team, foe, width: w, height: $('game').clientHeight, expected, shot: fieldShot(),
+    id, side, team, foe, kind, width: w, height: $('game').clientHeight, expected, shot: fieldShot(),
     look: world.look(region), indoor: region >= outdoorCount, beach: world.onBeach(region, mine.pos), minutes: fieldMinutes, weather: fieldWeather,
-    line: introLine(id, { mine: field.formName((side ? state.players[0] : mine).lead), foe: foeKey ? field.formName(foeKey) : tr('对手'), trial: a.duel ? '' : a.trial }),
+    line: introLine(id, { mine: field.formName((side ? state.players[0] : mine).lead), foe: foeKey ? field.formName(foeKey) : tr('对手'), kind }),
   })
   if (team.some(m => !m.sheet) || !foe.sheet) {
     art.loadWild([...pals.map(p => p.lead), foeKey].filter(Boolean), ['Walk', 'Idle'])

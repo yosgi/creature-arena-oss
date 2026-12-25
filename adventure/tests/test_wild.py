@@ -172,7 +172,9 @@ class FieldTest(unittest.TestCase):
                     self.assertIn('修路', f.notices[0][1])
                     continue
                 self.assertEqual(self.a['region'], gate['to'], gate)
-                self.assertEqual(self.a['pos'], center(*gate['landing']))
+                # a road ends some steps inside, a door right at it
+                self.assertEqual(self.a['pos'], f.arrival_place(gate['to'], 0, gate['landing'])
+                                 if gate['kind'] == 'gate' and gate['to'] < OUTDOORS else center(*gate['landing']))
                 self.assertEqual(self.b['region'], TOWN)
                 if gate['kind'] == 'door':
                     self.assertEqual([], f.view(0)['wild'])

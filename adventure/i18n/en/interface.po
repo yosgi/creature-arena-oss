@@ -44,6 +44,34 @@ msgid "{mine}摩拳擦掌……"
 msgstr "{mine} can't wait to start..."
 
 #: web/battle_intro.js
+msgid "{mine}和{foe}面对面站好了！"
+msgstr "{mine} and {foe} stand face to face!"
+
+#: web/battle_intro.js
+msgid "谁也不让谁，开始吧！"
+msgstr "Neither gives way. Here we go!"
+
+#: web/battle_intro.js
+msgid "{mine}朝{foe}点了点头。"
+msgstr "{mine} nods to {foe}."
+
+#: web/battle_intro.js
+msgid "馆主战，开始了！"
+msgstr "The leader match begins!"
+
+#: web/battle_intro.js
+msgid "{foe}来到了对面！"
+msgstr "{foe} steps up on the other side!"
+
+#: web/battle_intro.js
+msgid "{foe}就在眼前……"
+msgstr "{foe} is right there…"
+
+#: web/battle_intro.js
+msgid "{foe}看了过来！"
+msgstr "{foe} looks this way!"
+
+#: web/battle_intro.js
 msgid "草丛里好像有什么……"
 msgstr "Something's moving in the grass..."
 
@@ -183,6 +211,14 @@ msgstr "Fight together"
 msgid "让{name}出来"
 msgstr "Go, {name}!"
 
+#: web/field/action_dock.js
+msgid "等一等"
+msgstr "Wait"
+
+#: web/field/action_dock.js
+msgid "{name}还在战斗"
+msgstr "{name} is still battling"
+
 #: web/field/action_dock.js web/game/battle_start.js web/shared-hand.js
 msgid "对手"
 msgstr "Opponent"
@@ -264,12 +300,20 @@ msgid "无法撤退"
 msgstr "No retreat"
 
 #: web/field/battle_bar.js
+msgid "手柄 Start"
+msgstr "Start button"
+
+#: web/field/battle_bar.js
+msgid "先不打了（{key}）"
+msgstr "Not now ({key})"
+
+#: web/field/battle_bar.js
 msgid "撤退（{key}）"
 msgstr "Retreat ({key})"
 
 #: web/field/battle_bar.js
-msgid "手柄 Start"
-msgstr "Start button"
+msgid "先不打了"
+msgstr "Not now"
 
 #: web/field/battle_bar.js
 msgid "撤退"
