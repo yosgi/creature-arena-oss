@@ -34,7 +34,7 @@ PAID = 'ranch_paid'  # the amount, or "a,b" by seat when they paid together
 GIFT = (('bread', 2), ('charm', 1))
 HERDER = 6
 HERDER_LOOK = 12
-HERDER_OUTSIDE = (25, 22)
+HERDER_OUTSIDE = (26, 22)  # with room for whoever stands beside the lamb
 SHEEP_HOME = (24, 22)
 # How a first battle with him ended, 'lost' or 'left': nobody tells it all from the beginning again,
 # and Xiaojuan stays awake.
@@ -88,8 +88,8 @@ CLUE = (
 )
 EXPOSE = (
     ('阿响', '你们回来得正好。它刚才还……', 'axiang:show xiaomang:sigh'),
-    ('阿牧', '小卷，起来吃草了。', 'axiang:shock lamb:ear'),
-    ('旁白', '咩利羊打了个哈欠，站起来，蹭了蹭阿牧的腿。', 'axiang:shock lamb:wake'),
+    ('阿牧', '小卷，起来吃草了。', 'axiang:shock lamb:ear look:lamb'),
+    ('旁白', '咩利羊打了个哈欠，站起来，蹭了蹭阿牧的腿。', 'axiang:shock lamb:wake look:lamb'),
     ('B', '咦，一叫就起来了。你不是说，怎么叫都叫不醒吗？', 'axiang:block lamb:wake'),
     ('阿响', '小芒！你别光站着，倒是帮我说句话呀！', 'axiang:beg xiaomang:sigh lamb:wake'),
     ('A', '原来你们俩认识？', 'axiang:shock xiaomang:sigh lamb:wake'),
@@ -160,7 +160,8 @@ class RanchStory:
     def ranch_winning(self):
         """Whether somebody still looks at the result of the battle: the two run away after it, and Amu
         gives his thanks after that."""
-        return any(r and 'ranchStory' in r and not self.offline[n] for n, r in enumerate(self.results))
+        return any(r and 'ranchStory' in r and not self.offline[n]
+                   for row in (self.results, self.closed) for n, r in enumerate(row))
 
     def ranch_told(self, i):
         """Amu's thanks, after the result or whenever this trainer is back."""
@@ -374,9 +375,10 @@ class RanchStory:
             paid = self.flags[CHOICE] != 'refused'
             rows = (
                 ('小芒', '够了，阿响。把钱还给人家。' if paid else '够了，阿响。咱们走吧。',
-                 'xiaomang:show axiang:beg'),
-                ('旁白', '阿响退回金币，和小芒一道离开牧场。' if paid else '阿响收起精灵球，和小芒一道离开牧场。'),
-                ('阿牧', '你看，它又睡着了。打了一架，它也没觉得怎么样。'),
+                 'xiaomang:show axiang:beg lamb:up look:lamb'),
+                ('旁白', '阿响退回金币，和小芒一道离开牧场。' if paid else '阿响收起精灵球，和小芒一道离开牧场。',
+                 'lamb:up look:lamb'),
+                ('阿牧', '你看，它又睡着了。打了一架，它也没觉得怎么样。', 'lamb:rest look:lamb'),
                 ('阿牧', '小穗的面粉总算送到了。听说是你们让卡比兽挪开的？我刚烤好面包，带上几块。' if 'road' in self.flags else
                          '多亏你们跟我跑这一趟。我刚烤好面包，带上几块。'),
                 ('阿牧', '这只香囊也拿着。小卷睡觉时我就挂在它旁边，好斗的伙伴闻到了，就不会扑过来。'),
@@ -466,7 +468,8 @@ class RanchStory:
         if key == SHEEP:
             point['blanket'] = self.flags.get('farm_blanket') == 'lamb'
             point['back'] = FRAUD in self.flags
-            point['awake'] = LOST in self.flags and FRAUD not in self.flags
+            # Also right after the battle, until Amu says that it fell asleep again (lamb:rest).
+            point['awake'] = LOST in self.flags and FRAUD not in self.flags or self.ranch_winning()
             point['verb'] = '看看它'
             self.farm_waits(point)
             if FRAUD in self.flags and not self.ranch_stay:
@@ -575,7 +578,8 @@ def after_battle(field, trial, outcome):
 
 def result_closed(field, i, value):
     field.ranch_flee()
-    field.ranch_told(i)
+    if field.seen[i].get(RETURN) != 1:  # or they hear it together with the friend
+        field.ranch_told(i)
 
 
 def escort(field):

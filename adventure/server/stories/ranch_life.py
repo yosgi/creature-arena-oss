@@ -208,6 +208,7 @@ class RanchLife(RanchBlanket, RanchLetter, RanchDusk):
             point['rain'] = ranch_lines.rains(self)  # somebody has put up an umbrella
         if k == EWE:
             self.farm_waits(point)
+            point['rain'] = ranch_lines.rains(self)  # she has moved under the roof
             point['blanket'] = self.flags.get(BLANKET) == 'ewe'
             point['rope'] = ROPE not in self.flags
         if k in (DOG, EWE):

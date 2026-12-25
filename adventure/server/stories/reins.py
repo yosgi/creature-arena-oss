@@ -40,6 +40,8 @@ FIGHTS = ('wind', 'wind_rematch')
 TALKS = (*FIGHTS, 'wind_after')
 
 STORY = {TEACHER, STEED}
+# What seen['reins'] says of the trainer who was second: there is only one set of her grandfather's.
+SECOND = 'second'
 
 
 def register(places):
@@ -268,8 +270,16 @@ class Reins:
             if not got:
                 buttons = []
         elif self.reins_stay[i] and got:
-            rows = (('铃野', '哈！停下来那一下，它连蹄子都扬起来了。它可不是跟谁都这样。' if self.reins_reared[i]
-                     else '停得真稳。它肯让你坐到现在，就是认你了。'), ('铃野', '这副缰绳给你。绳子上的结是我爷爷打的，我学骑马那年，握的就是它。'),
+            second = self.seen[i]['reins'] == SECOND
+            if not self.reins_reared[i]:
+                stop = '停得真稳。它肯让你坐到现在，就是认你了。'
+            elif second and self.reins_reared[1-i]:
+                stop = '哈！它也扬蹄子了！你们俩是商量好的吧？'
+            else:
+                stop = '哈！停下来那一下，它连蹄子都扬起来了。它可不是跟谁都这样。'
+            rows = (('铃野', stop),
+                    ('铃野', '这副缰绳是我自己打的，头一副敢送人。结打得比爷爷那副丑，可一样结实。给你！' if second else
+                     '这副缰绳给你。绳子上的结是我爷爷打的，我学骑马那年，握的就是它。'),
                     ('铃野', '你那匹烈焰马，多陪它走走，它自己会蹲下来等你。' if own else '风车草原上有小火马。等它跟着你长大了，就给它套上。'),
                     ('铃野', '到时候回来，跟我赛一圈！'))
             buttons = []
@@ -384,11 +394,14 @@ class Reins:
     def reins_give(self, i, reared=False):
         if 'reins' in self.seen[i]:
             return
-        self.seen[i]['reins'] = '收到了'
+        second = not self.solo and 'reins' in self.seen[1-i]
+        self.seen[i]['reins'] = SECOND if second else '收到了'
         self.reins_stay[i] = True
         self.reins_reared[i] = reared
-        self.record(i, '铃野教我骑了第一圈，把她爷爷打的缰绳送给了我。')
-        self.keep(i, 'reins', '铃野的缰绳', '绳结打得很紧，握的地方磨得发亮。她说第一次骑马，握的就是这一副。')
+        self.record(i, '铃野教我骑了第一圈，把她自己打的第一副缰绳送给了我。' if second else
+                    '铃野教我骑了第一圈，把她爷爷打的缰绳送给了我。')
+        self.keep(i, 'reins', '铃野的缰绳', '绳结有点歪，拉起来却很结实。是她自己打的头一副。' if second else
+                  '绳结打得很紧，握的地方磨得发亮。她说第一次骑马，握的就是这一副。')
         # Opening the panel makes it let the rider down (steeds.tick_steed).
         self.tide_open(i, TEACHER)
         self.want_save = True

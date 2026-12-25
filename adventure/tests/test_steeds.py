@@ -787,6 +787,13 @@ class Lesson(unittest.TestCase):
                 self.assertEqual(TEACHER, point['id'])
                 self.assertIn('缰绳', point['text'])
                 self.assertTrue(f.keepsake(i, 'reins'))
+            if not solo:
+                # There is one set of her grandfather's; whoever comes second gets one she made.
+                first, second = f.reins_panel(0, TEACHER, 1)['text'], f.reins_panel(1, TEACHER, 1)['text']
+                self.assertIn('我爷爷打的', first)
+                self.assertIn('我自己打的', second)
+                self.assertNotIn('我爷爷打的', second)
+                self.assertNotEqual(*(f.seen[i]['reins'] for i in (0, 1)))
             f.panel[:] = [None, None]
             f.reins_give(0)
             self.assertIsNone(f.panel[0])  # only once

@@ -278,7 +278,6 @@ msgstr "Jingle hands back the coins and leaves the Ranch with Mango."
 msgid "阿响收起精灵球，和小芒一道离开牧场。"
 msgstr "Jingle puts away his Poké Ball and leaves the Ranch with Mango."
 
-#. said by 阿牧
 #: server/stories/ranch.py
 msgid "你看，它又睡着了。打了一架，它也没觉得怎么样。"
 msgstr "Look, asleep again. A whole battle, and it couldn't care less."
