@@ -85,6 +85,8 @@ class Interactions:
             note = words(REGION_IDS[z], n, note, self.sky, self.life.night(self.now))
             choices = [center(*pt) for a in range(x, x+w) for b in range(y, y+h)
                        for pt in neighbours(a, b) if clear(center(*pt), z, walls)]
+            if not choices:
+                return  # somebody stands on the only place
             things = [center(a, b) for a in range(x, x+w) for b in range(y, y+h)]
             dest = self.own_place(i, things, choices)
             target = ('prop', (n, name+' · '+note))
