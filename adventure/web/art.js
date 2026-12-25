@@ -409,41 +409,49 @@ function tower(x, y, k = 1, on = true) {
   }
   c.restore()
 }
+// The bay behind the title and the photos: sky and water from top to bottom, then sun or moon.
+const BAY = {
+  evening: { sky: ['#344f89', '#eb8986', '#ffd287', '#fbd38f', '#6798af', '#356484', '#153550'], glow: '#ffe19e', disc: '#fff5bc', size: 18, high: 26, cloud: '#ffe6ae44', hills: ['#9e7690', '#665b7d'], path: '#ffdc93aa' },
+  day: { sky: ['#3f86c9', '#7fbbe3', '#cfeaf0', '#e2f3ee', '#5fb0c4', '#357f9e', '#1d5673'], glow: '#fff6cf', disc: '#fffbe2', size: 10, high: 84, cloud: '#ffffff70', hills: ['#86a9b5', '#5d8796'], path: '#f2fbf2aa' },
+  night: { sky: ['#0d1838', '#1b2c57', '#334a78', '#3d5583', '#223f62', '#152d4b', '#0a1a30'], glow: '#9db4e0', disc: '#f1f3e2', size: 9, high: 78, cloud: '#9fb2d826', hills: ['#2b3a60', '#1d2a4a'], path: '#cfdcf099' },
+  rain: { sky: ['#5a6b7d', '#7d8d99', '#a3afb4', '#adb8ba', '#64818d', '#466570', '#2b4552'], glow: '#c9d3d4', disc: '#c9d3d4', size: 0, high: 70, cloud: '#e3e9ea38', hills: ['#7d8c96', '#5f707b'], path: '#c9d8dc66' },
+}
+// How a photo looks that was taken at this time of day and in this weather.
+export function photoMood(shot) {
+  if (shot.minutes == null) return 'evening'  // from an older save
+  const hour = shot.minutes / 60
+  if (hour < 5.5 || hour >= 19.25) return 'night'
+  return shot.wet ? 'rain' : hour < 7.3 || hour >= 16.5 ? 'evening' : 'day'
+}
 function bay(w, h, photo = false) {
   const s = h * (w < h * 0.8 ? 0.48 : 0.61),
     x = w * (photo.at || (photo ? 0.76 : w < 330 ? 0.77 : 0.745)),
     k = photo.k || Math.min(w / 310, h / 248) * 1.08
-  const sky = c.createLinearGradient(0, 0, 0, h)
-  for (let [p, col] of [
-    [0, '#344f89'],
-    [0.29, '#eb8986'],
-    [s / h - 0.06, '#ffd287'],
-    [s / h, '#fbd38f'],
-    [s / h + 0.002, '#6798af'],
-    [0.85, '#356484'],
-    [1, '#153550'],
-  ])
-    sky.addColorStop(p, col)
+  const sky = c.createLinearGradient(0, 0, 0, h), mood = BAY[photo.mood] || BAY.evening
+  const at = [0, 0.29, s / h - 0.06, s / h, s / h + 0.002, 0.85, 1]
+  mood.sky.forEach((col, i) => sky.addColorStop(at[i], col))
   rect(0, 0, w, h, sky)
-  const sun = w * 0.55
-  glow(sun, s - 26, 78, '#ffe19e')
-  oval(sun, s - 26, 18, 18, '#fff5bc')
+  const sun = w * 0.55, high = s - mood.high
+  if (!photo.wet) {
+    glow(sun, high, 78, mood.glow)
+    oval(sun, high, mood.size, mood.size, mood.disc)
+  }
   for (let i = 0; i < 45; i++) {
     const a = mod(w * rnd(i) + t * ((i % 3) + 1) * 0.4, w + 100) - 60,
       b = s * rnd(i + 56) * 0.87
     for (let j = 0; j < 6; j++)
-      rect(a + j * 6, b - rnd(i + j) * 3, 12 + rnd(j) * 12, 1 + rnd(i) * 4, '#ffe6ae44')
+      rect(a + j * 6, b - rnd(i + j) * 3, 12 + rnd(j) * 12, 1 + rnd(i) * 4, mood.cloud)
   }
   for (let i = 0; i < w; i += 2) {
     const y =
       4 + Math.abs(i - sun) * 0.09 * (0.6 + sin(i * 0.046) * 0.34 + sin(i * 0.1) * 0.15 + rnd(i) * 0.09)
-    rect(i, s - y, 2, y + 1, '#9e7690')
-    rect(i, s - y * 0.42, 2, y * 0.42 + 1, '#665b7d')
+    rect(i, s - y, 2, y + 1, mood.hills[0])
+    rect(i, s - y * 0.42, 2, y * 0.42 + 1, mood.hills[1])
   }
   for (let i = 0; i < w * 1.35; i++) {
     const a = mod(rnd(i + 10) * w + sin(i + t) * 1.7, w),
       b = rnd(i + 56) * (h - s)
-    rect(a, s + b, rnd(i + 15) * 11 + 1, 1, Math.abs(a - sun) < 13 + b * 0.75 ? '#ffdc93aa' : '#9bd8e34d')
+    rect(a, s + b, rnd(i + 15) * 11 + 1, 1, !photo.wet && Math.abs(a - sun) < 13 + b * 0.75 ? mood.path : '#9bd8e34d')
   }
   for (let i = 0; i < 8; i++) {
     const a = mod(t * 4 + w * 0.42 + i * 9, w),
@@ -531,13 +539,15 @@ function lawn(top, colors) {
 // Group photo: shot = { looks: both players at that time, fed: whether it was given bread }.
 export function dragonPhoto(canvas, shot) {
   snapshot(canvas, () => {
-    bay(320, 174, { at: 0.5, k: 1.22 })
-    lawn(134, ['#4c6b58', '#83a56d', '#b9cc86'])
+    const mood = photoMood(shot), night = mood === 'night'
+    bay(320, 174, { at: 0.5, k: 1.22, mood, wet: shot.wet })
+    lawn(134, night ? ['#1f3a44', '#36575a', '#54787a'] : ['#4c6b58', '#83a56d', '#b9cc86'])
     // The tail lamp throws a circle of light behind it.
-    glow(160, 122, 46, '#ffd36a')
+    glow(160, 122, night ? 78 : 46, '#ffd36a')
+    if (night) glow(160, 140, 60, '#ffd36a')
     const [a, b] = shot.looks.map(p => dressed(p.look, p.outfit, p.accessories))
     sprite('lamp', 160, 159, 0, 'Idle', 2.3, 0)
-    hero(a, 108, 161, 0, null, 2)
+    hero(a, 108, 161, 6, null, 2)  // looks at the bright tail instead of the camera
     hero(b, 212, 161, 0, null, 2)
     if (shot.fed) {
       rect(180, 159, 13, 9, '#5b3b2a')
@@ -545,6 +555,10 @@ export function dragonPhoto(canvas, shot) {
       rect(182, 158, 9, 3, '#f0bd74')
       rect(184, 158, 1, 3, '#a96a38')
       rect(188, 158, 1, 3, '#a96a38')
+    }
+    if (shot.wet) for (let i = 0; i < 90; i++) {
+      const x = rnd(i) * 330, y = rnd(i + 90) * 174
+      line(x, y, x - 3, y + 9, night ? '#b9cdea70' : '#eef6f890', 1)
     }
   })
 }

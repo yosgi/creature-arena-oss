@@ -464,11 +464,20 @@ export function above(art, c, view, people, seats, t) {
       c.strokeText(3 - left, at[0], at[1] - 42); c.fillText(3 - left, at[0], at[1] - 42)
       c.restore()
     }
-    const f = s.scene.age - 3.7
-    if (f > 0 && f < .8) { c.save(); c.globalAlpha = f < .08 ? .95 : .95 * (1 - (f - .08) / .72); c.fillStyle = '#fffdf2'; c.fillRect(view.x, view.y, view.w, view.h); c.restore() }
   }
   // The same words on both sheets: a surprise over each head, never the words.
   if (s.key === 'tide_letter_same' && (s.line === 2 || s.line === 3)) for (const at of s.players) if (at) drawEmote(c, EMOTES.alert, at[0], at[1], t, 42)
+}
+
+// The flash of the camera covers the picture with all that is written on it.
+export function flash(c, view) {
+  const f = show?.scene?.kind === 'shoot' ? show.scene.age - 3.7 : 0
+  if (f <= 0 || f >= .8) return
+  c.save()
+  c.globalAlpha = f < .08 ? .95 : .95 * (1 - (f - .08) / .72)
+  c.fillStyle = '#fffdf2'
+  c.fillRect(view.x, view.y, view.w, view.h)
+  c.restore()
 }
 
 // ---- Sounds of the scenes ----

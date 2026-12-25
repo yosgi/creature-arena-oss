@@ -12,6 +12,7 @@ from math import dist
 from stories.tide_scenes import along, heading, length, walk_way
 from world.places import SPOTS
 from world.regions import OUTDOORS, TOWN, center, clear
+from world.sky import RAIN
 
 PHOTO_FLAG = 'tide_photo'
 # The old photo found in the wreck (stories.bay.PHOTO, not imported here to avoid a cycle).
@@ -106,7 +107,11 @@ def clean_photo(raw):
                         else '', accessories={k: v for k, v in (worn if isinstance(worn, dict)
                                                                 else {}).items()
                                               if isinstance(k, str) and isinstance(v, str)}))
-    return dict(looks=out, fed=raw.get('fed') is True)
+    shot = dict(looks=out, fed=raw.get('fed') is True)
+    # The light it was taken in. Pictures of older saves have none and keep their evening sky.
+    if type(raw.get('minutes')) is int and 0 <= raw['minutes'] < 1440:
+        shot.update(minutes=raw['minutes'], wet=raw.get('wet') is True)
+    return shot
 
 
 class DragonPhoto:
@@ -183,7 +188,9 @@ class DragonPhoto:
                 looks=[dict(look=p.get('look', n), outfit=p.get('outfit'),
                             accessories=p.get('accessories'))
                        for n, p in enumerate(self.players[:2])],
-                fed='give' in self.tide_story['choice']))
+                fed='give' in self.tide_story['choice'],
+                minutes=int(self.life.hour(self.now)*60) % 1440,
+                wet=self.sky in RAIN))
             for seat in ([0] if self.solo else [0, 1]):
                 self.record(seat, NOTE)
             if BAY_PHOTO in self.flags:

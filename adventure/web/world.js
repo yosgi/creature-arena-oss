@@ -1020,6 +1020,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const meters=Math.round(Math.hypot(a-x-w/2,b-y-h/2)/16)
     edgeArrow(c,view,a,b,'#8fe6ff',(p.name||tr('队友'))+' '+meters+'m',t,big,room)
   })
+  tide.flash(c,view)
   if(!indoor)asideMist(c,me,view,t)
   // Raised for a dialogue at the lower edge of a map, the picture ends in the dark behind the box.
   if(!indoor && low && y+h>height+.5) {

@@ -186,7 +186,7 @@ PLAY = [
     dict(id='tide_saw', at=(36, 28), do='seat', verb='坐上去', name='船板跷跷板',
          seats=[(-32, -31, 'seesaw', 6, -10), (32, -31, 'seesaw', 2, -10)],
          lines=dict(day='咯吱。这块板以前在海上，现在也还是一上一下的。', night='咯吱，咯吱。轻一点，隔壁睡了。', rain='板子湿漉漉的，咯吱变成了咕叽。')),
-    dict(id='tide_board', at=(42, 23), do='seat', verb='把脸伸进去', name='照相馆的立牌',
+    dict(id='tide_board', at=(42, 23), do='seat', verb='把脸伸进去', leave='不照了', name='照相馆的立牌',
          seats=[(2, -42, 'peek', 0, -18), (24, -42, 'peek', 0, -18)],
          lines=dict(day='洞刚好露出一张脸。弥生说，笑大一点。', night='黑乎乎的，也得笑一个。', rain='脸湿了，身子没湿。')),
     dict(id='tide_bell', at=(58, 10), do='bell', verb='敲钟', name='瞭望台的雾钟',

@@ -134,7 +134,7 @@ class MapPlay:
             # The button points at the thing itself, which is one cell north of where people
             # stand.
             dx, dy = s.get('aim', (0, -1))
-            row = dict(id=key, x=s['at'][0]+dx, y=s['at'][1]+dy, verb='起身' if up else s['verb'],
+            row = dict(id=key, x=s['at'][0]+dx, y=s['at'][1]+dy, verb=s.get('leave', '起身') if up else s['verb'],
                        name=s['name'])
             if s.get('walls'):  # the partners that follow stay out too, see trailCompanion
                 row['walls'] = s['walls']
