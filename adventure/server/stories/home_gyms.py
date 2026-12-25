@@ -16,7 +16,9 @@ MAPLE_PLACES = {'maple': ('room.maple_gym', *GYM_ROOMS['room.maple_gym']['stage'
 # The first gym of all is met with one partner at Lv 2, after a single practice battle
 # (tide.PRACTISED). Every starter has to have a fair chance, also those weak against water: with
 # 'wartortle' at Lv 5 and a reserve nobody won before their partner evolved.
-FIRST_GYM = dict(power=.45, strength=.72, coop_health=.65, coop_strength=.95)
+# For two, measured with 16 battles each at Lv 2: the six pairs most afraid of water win 62 to 94 percent of
+# their first battles (Growlithe with Larvitar least), and all of them after two losses (coop_ease).
+FIRST_GYM = dict(power=.45, strength=.72, coop_health=.55, coop_strength=.8, coop_ease=.88)
 
 
 def install_maple(places, rooms=None):
@@ -68,7 +70,7 @@ def register(places):
     places.gym_staff('tide', 'room.tide_gym', 'water', [
          ('汐汐', 'krabby', 2,
           '别急着往水里冲。先看钟，再听铃，水会告诉你走哪边。',
-          dict(power=.5, strength=.8, coop_health=.8, coop_strength=1.0))])
+          dict(power=.5, strength=.8, coop_health=.8, coop_strength=1.0, coop_ease=.88))])
     places.gym_staff('wind', 'room.wind_gym', 'electric', [
          ('禾声', 'mareep', 7,
           '我的羊听得出哪只风铃松了。你可别让它听出你在紧张。'),

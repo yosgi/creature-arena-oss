@@ -501,6 +501,11 @@ class Dialogue:
                 self.hush(i)
             elif not self.leftover[i] and self.panel[host] == self.mirror[i]:
                 self.answered[host] = True
+                key = self.panel[host][0]
+                if isinstance(value, list) and value[1:] == ['fight'] and self.own_badge(key) and self.beside(i, key):
+                    # Alone means whoever pressed it, not the one who began to talk.
+                    self.panel[host] = self.listen[i] = self.mirror[i] = self.leftover[i] = None
+                    host = i
                 self.resolve(host, value)
                 self.tick_dialogue()
             return True

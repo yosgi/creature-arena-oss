@@ -13,8 +13,11 @@ import unittest
 
 from battle.bridge import PROJECT
 from battle.encounter import member
+from battle.formation import effect, types
 from battle.trials import COOP_HEALTH, COOP_STRENGTH, COOP_TUNING, POWER, TWINS, coop_budget
+from creatures.roster import PARTNERS
 from field.wild import Field
+from rooms.session import companion_pick
 from world.places import SPOTS
 
 
@@ -177,7 +180,7 @@ class CoopBoss(unittest.TestCase):
                 s = SPOTS[k]
                 power = s.get('power', POWER[s['kind']])*(.75 if f.helped(k) else 1)
                 boss = spec['parties'][2][0]
-                self.assertAlmostEqual(coop_budget(s, power)*COOP_TUNING.get(k, COOP_HEALTH),
+                self.assertAlmostEqual(coop_budget(s, power)*s.get('coop_health', COOP_TUNING.get(k, COOP_HEALTH)),
                                        boss['health'], msg=k)
                 self.assertGreater(boss['health'], power, k)
                 self.assertAlmostEqual(s.get('coop_strength', COOP_STRENGTH), boss['strength'],
@@ -192,6 +195,28 @@ class CoopBoss(unittest.TestCase):
             if (s['kind'] in ('boss', 'legend', 'gym') and k not in ('bench_duel', 'fog_lead')
                 and not s.get('stand')):
                 self.assertIn(k, COOP_TUNING, k)
+
+    def test_the_first_gym_eases_for_two_in_health_and_attack(self):
+        for key in ('tide', 'gym_staff:tide:0'):
+            f, seen = game(), []
+            for losses in range(6):
+                f.tries[key] = losses
+                f.begin_trial(0, key, True)
+                boss = f.fights[0].game.spec['parties'][2][0]
+                seen.append((boss['health'], boss['strength']))
+                f.finish_trial(f.fights[0], 'retreat')
+                f.results = [None, None]
+            for n in (0, 1):
+                self.assertLess(seen[2][n], .8*seen[0][n], (key, n))
+                self.assertLess(seen[1][n], seen[0][n])
+                self.assertGreater(seen[5][n], .3*seen[0][n], 'never a walkover')
+
+    def test_the_solo_companion_does_not_fear_water(self):
+        """The first gym is met with these two first partners."""
+        for n in range(len(PARTNERS)):
+            other = companion_pick(n)
+            self.assertNotEqual(n, other)
+            self.assertLessEqual(effect('water', types(PARTNERS[other]['id'])), 1)
 
     def test_solo_trials_are_unchanged(self):
         # Alone: 1v1 against the boss and the reserves of the place, with the usual factors and
@@ -212,7 +237,9 @@ class CoopBoss(unittest.TestCase):
             foes = spec['parties'][1]
             self.assertEqual(1+len(s.get('bench', [])), len(foes), k)
             self.assertAlmostEqual(s.get('power', POWER[s['kind']]), foes[0]['health'], msg=k)
-            self.assertNotIn('strength', foes[0])
+            # Only the first gym has an attack of its own (home_gyms.FIRST_GYM).
+            self.assertEqual(s.get('strength'), foes[0].get('strength'), k)
+            self.assertEqual(k == 'tide', 'strength' in foes[0], k)
             self.assertNotIn('partner_cards', spec)
             self.assertTrue(spec['solo'])
             self.assertFalse(spec['coop'])

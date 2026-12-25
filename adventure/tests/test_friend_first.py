@@ -7,6 +7,7 @@ from field.together import HELP
 from field.wild import Field
 from stories.ranch import CHOICE
 from test_mounts import put, run
+from world.places import SPOTS
 from world.regions import Z, center
 
 RANCH = Z('ranch')
@@ -98,6 +99,31 @@ class FriendFirst(unittest.TestCase):
         self.assertEqual(['coop', 'later'], [b[0] for b in f.one_way(0, point)['buttons']])
         f.offline[1] = True
         self.assertEqual(3, len(f.one_way(0, point)['buttons']))
+
+    def test_a_gym_can_be_tried_alone_beside_the_friend(self):
+        f = game()
+        point = dict(buttons=[['coop', ''], ['fight', '']])
+        for key in ('tide', 'wind', 'gym_staff:tide:0'):
+            f.panel[0] = (key, 1)
+            self.assertTrue(f.side_by_side(0, key))
+            self.assertEqual(point, f.one_way(0, point), key)
+
+    def test_whoever_chooses_alone_at_a_gym_fights_alone(self):
+        s = SPOTS['tide']
+        for chooser in (0, 1):
+            f = game()
+            for i in (0, 1):
+                f.players[i].update(region=s['z'], pos=[center(s['x'], s['y'])[0]+20*i, center(s['x'], s['y'])[1]+24])
+            f.inspect(0, 'tide')
+            f.tick_dialogue()
+            self.assertEqual([None, 0], f.listen)
+            f.act(chooser, 'resolve', [f.panel[chooser][1], 'fight'])
+            self.assertTrue(f.fights[chooser])
+            self.assertIsNone(f.fights[1-chooser])
+            self.assertEqual([None, None], f.panel)
+            f.tick(.05)
+            self.assertEqual([None, None], f.listen)
+            f.fights[chooser].game.close()
 
     def test_an_absent_friend_holds_nobody_up(self):
         f = self.fight()

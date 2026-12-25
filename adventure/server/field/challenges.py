@@ -18,6 +18,7 @@ from world.regions import center
 # attempts get through. A win resets the count, which is not saved. A story can set its own rule
 # (Episode.foes).
 EASE, EASE_FLOOR = .88, .55
+COOP_EASINGS = 3  # losses after which coop_ease of a place goes no further
 EASE_LINE = '对方也累了，再来一次会容易一点。'
 
 DUEL = dict(id='duel', kind='duel', name='劲敌对战')
@@ -37,6 +38,10 @@ def plain_duel(invite):
 class Challenges:
     """Mixed into Expedition."""
 
+    def own_badge(self, key):
+        """A gym, where each trainer has a badge of their own to win: also alone beside the friend."""
+        return key in GYM_STAFF or SPOTS.get(key, {}).get('kind') == 'gym'
+
     def eases(self, site):
         return (site.get('kind') in ('boss', 'gym', 'gym_staff') and not site.get('stand')
                 and site.get('id') not in FOES)
@@ -45,8 +50,15 @@ class Challenges:
         n = self.tries.get(site.get('id'), 0)
         if not n or not self.eases(site):
             return site
-        return dict(
+        out = dict(
             site, power=round(site.get('power', POWER[site['kind']])*max(EASE_FLOOR, EASE**n), 3))
+        if 'coop_ease' in site:
+            # power is a small part of the health of a boss against two (trials.coop_budget): what
+            # they face together eases by a factor of its own, in health and in attack.
+            ease = site['coop_ease']**min(n, COOP_EASINGS)
+            out.update(coop_health=round(site['coop_health']*ease, 3),
+                       coop_strength=round(site['coop_strength']*ease, 3))
+        return out
 
     def helped(self, key):
         """Whether the clues of this challenge were settled, which makes its arena calmer."""
@@ -91,7 +103,7 @@ class Challenges:
 
     def one_way(self, i, point):
         """With a friend at hand a story battle shows only the shared way: nobody is left outside,
-        waiting for it to end.
+        waiting for it to end. A gym keeps both: each trainer has a badge of their own to win.
         """
         cmds = [cmd for cmd, _ in point['buttons']]
         host = i if self.listen[i] is None else self.listen[i]
@@ -99,6 +111,7 @@ class Challenges:
             # The friend is in a scene of their own: only the way that goes now.
             return dict(point, buttons=[row for row in point['buttons'] if row[0] != 'coop'])
         if ('fight' not in cmds or 'coop' not in cmds or not self.panel[host]
+            or self.own_badge(self.panel[host][0])
             or not self.side_by_side(host, self.panel[host][0])
             or SPOTS.get(self.panel[host][0], {}).get('code')
             and not self.solo and not self.ch4_code_ok(1-host)):
