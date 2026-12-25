@@ -10,7 +10,7 @@ import { animatePreview } from './lobby.js'
 import { standingNow } from '../world.js'
 import { createSeeThrough, inPixels } from '../field/see_through.js'
 
-const letThrough = createSeeThrough([['#fieldNav', '#fieldNav > button, #fieldMoney, #quickBall'], ['#actionDock', '#actionDock button, #wildFocus:not(:empty)'],
+const letThrough = createSeeThrough([['#fieldNav', '#fieldNav > button, #fieldMoney, #quickBall'], ['#actionDock', '#actionDock button'], ['#wildFocus', '#wildFocus:not(:empty)'],
   ['#photoButton', '#photoButton']])
 
 let lastDraw = 0, lastNow = 0

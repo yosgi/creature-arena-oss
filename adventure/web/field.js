@@ -48,7 +48,7 @@ import {
 } from './field/bag.js'
 import { openBook, ask, dropCrewHold, crewSync, crewPress, crewBack } from './field/crew.js'
 import { guide, guideKey } from './field/guide.js'
-import { actionNow, layoutActions, mateNow, ownFocus } from './field/action_dock.js'
+import { actionNow, layoutActions, mateNow, ownFocus, tooEarly } from './field/action_dock.js'
 import * as mate from './field/mate.js'
 import * as bond from './world/bond.js'
 import * as egg from './world/eggs.js'
@@ -268,6 +268,7 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   $('journalQuick').onclick=()=>openMenu('journal')
   $('quickBall').onclick=cycleBall
   for(const tab of $('fieldMenuTabs').children) tab.onclick=()=>openMenu(tab.dataset.menuPage)
+  $('actionDock').addEventListener('click',tooEarly,true)
   $('reel').onclick=pullUp
   // On a phone it lies where the rod button was a moment ago.
   $('cutLine').onclick=()=>{ if(!fishing.hasty()) send('reel','cut') }

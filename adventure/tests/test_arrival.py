@@ -199,7 +199,7 @@ class Curtain(unittest.TestCase):
 
 # The interface of one page: a map, its state, and whether the picture is open.
 PAGE = """
-  import {el,slots,press,letGo,read} from %s
+  import {el,slots,frame,press,letGo,read} from %s
   const url=%s, D=read(%s), sent=[], said=[], heard=[]
   const {updateSession}=await import(url+'game/session.js')
   const kb=await import(url+'game/keyboard.js'), walk=await import(url+'game/walking.js'), pads=await import(url+'game/controller.js')
@@ -215,6 +215,13 @@ PAGE = """
   globalThis.fetch=async()=>({ok:true,json:async()=>structuredClone(D.map)})
   const update=change=>F.update(state(change),0)
   update(); await new Promise(d=>setTimeout(d,30))
+  // A click on a key of the dock, by key or finger: true if it got through.
+  const click=id=>{
+    const b=el(id); let through=true
+    const target={closest:q=>q==='#'+id||q==='[data-slot='+b.dataset.slot+']'?b:null}
+    el('actionDock').on.click.forEach(f=>f({target,stopImmediatePropagation(){through=false},preventDefault:none}))
+    if(through)b.onclick?.({})
+    return through}
   const out=v=>{console.log(JSON.stringify(v));process.exit(0)}
 """
 
@@ -274,12 +281,62 @@ class Page(unittest.TestCase):
         got = page("""
           let now=performance.now(); performance.now=()=>now; show(true); update()
           const joined=()=>sent.splice(0).filter(q=>q[0]==='joinWild').map(q=>q[1]), res=[]
-          const near=id=>s=>{s.scene.joinWild={id,name:'毽子草'}}, tap=()=>{el('joinWild').onclick(); return joined()}
+          const near=id=>s=>{s.scene.joinWild={id,name:'毽子草'}}, tap=()=>{click('joinWild'); return joined()}
           update(near('a')); res.push(tap()); now+=450; update(near('a')); res.push(tap()); now+=60; update(near('a')); res.push(tap())
           // Another battle, or the same one after it was gone, waits again.
           update(near('b')); res.push(tap()); now+=510; res.push(tap()); update(); update(near('b')); res.push(tap())
           out(res)""")
         self.assertEqual([[], [], ['a'], [], ['b'], []], got)
+
+    def test_the_third_key_works_a_moment_after_it_came(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now; show(true); update()
+          const res=[]
+          const near=s=>{s.scene.joinWild={id:'a',name:'毽子草'};s.scene.counter=null
+            const [x,y]=s.players[0].pos; s.scene.wild=[[901,'ampharos',x+20,y,6,0,5,.5,0,'',0,0,0,1,0,0,0,0,'weak',0]]
+            s.scene.trip.spots=[{id:'q',x:x/24-.5,y:y/24-1.5,name:'长椅',label:'看看长椅',kind:'story',form:''}]}
+          const ids={extra:'throwBall',chip:'inspectPlace'}, tap=slot=>!click(ids[slot])
+          update(near); const third=['throwBall','inspectPlace','joinWild'].map(id=>el(id).dataset.slot)
+          res.push(tap('extra'),tap('chip')); now+=450; update(near); res.push(tap('extra')); now+=60; update(near); res.push(tap('extra'))
+          update(); update(near); res.push(tap('extra'))
+          out([third,res])""")
+        self.assertEqual([['extra', 'chip', 'primary'], [True, False, True, False, True]], got)
+
+    def test_the_press_that_closes_something_does_not_reach_the_keys_below(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now; show(true)
+          globalThis.matchMedia=()=>({matches:true}) // no exit animation
+          const ask=document.querySelector.bind(document), shown=new Set()
+          // The fake page has no styles or selectors: what is open is looked up by its part of the list.
+          document.querySelector=q=>q.includes(',')?q.split(',').find(k=>k==='dialog[open]'?el('fieldSheet').open:shown.has(k))||null:ask(q)
+          const find=document.getElementById; document.getElementById=id=>['gymGreeting','mapRegions','signposts'].includes(id)?null:find(id)
+          const near=s=>{s.scene.joinWild={id:'a',name:'毽子草'};s.scene.counter=null
+            const [x,y]=s.players[0].pos; s.scene.wild=[[901,'ampharos',x+20,y,6,0,5,.5,0,'',0,0,0,1,0,0,0,0,'weak',0]]
+            s.scene.trip.spots=[{id:'q',x:x/24-.5,y:y/24-1.5,name:'长椅',label:'看看长椅',kind:'story',form:''}]}
+          const talk={ticket:7,id:'x',dialogue:[{speaker:'旁白',text:'一'}],buttons:[]}
+          const card=q=>[()=>{shown.add(q)},()=>{shown.delete(q)}]
+          const things={
+            menu:[()=>F.openMenu('settings'),()=>el('closeSheet').onclick()],
+            sheet:[()=>el('fieldSheet').showModal(),()=>el('fieldSheet').close()],
+            shop:[()=>update(s=>{near(s);s.scene.conversation={id:3,name:'小店',text:'看看吧',goods:['竹蜻蜓',30,'会飞']}}),()=>update(near)],
+            talk:[()=>update(s=>{near(s);s.scene.trip.point=talk}),()=>update(near)],
+            result:card('.battle-result'), pause:card('#pause:not([hidden])'), evolution:card('#evoCeremony.open'),
+            game:card('#townPlay.show')}
+          const keys=()=>['throwBall','joinWild','inspectPlace'].map(id=>click(id)), res={}
+          update(near); now+=600; frame(); const free=keys()
+          for(const [name,[open,close]] of Object.entries(things)){
+            open(); for(let n=0;n<72;n++){now+=16;frame()}
+            const during=keys().slice(0,2); close(); update(near); const row=[]
+            for(const ms of [60,90,250,120]){now+=ms;frame();update(near);row.push(keys())} // 60, 150, 400 and 520 ms later
+            res[name]=[during,...row]}
+          out([free,res])""")
+        free, res = got
+        self.assertEqual([True]*3, free)
+        rest = [False, False, True]
+        self.assertEqual(8, len(res))
+        for name, row in res.items():
+            with self.subTest(name):
+                self.assertEqual([[False, False], rest, rest, rest, [True]*3], row)
 
     def test_a_held_direction_rests_in_the_dark_and_goes_on_afterwards(self):
         got = page("""

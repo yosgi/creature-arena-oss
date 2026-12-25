@@ -318,6 +318,13 @@ class Panels(unittest.TestCase):
           out(seen)""")
         self.assertEqual([False, True, True, True, False, False], got)
 
+    def test_the_line_above_the_keys_fades_by_itself(self):
+        """Somebody beside or behind the name of the creature does not turn the keys to glass."""
+        frame = (WEB/'game/frame.js').read_text(encoding='utf-8')
+        self.assertIn("['#actionDock', '#actionDock button'], ['#wildFocus', '#wildFocus:not(:empty)']", frame)
+        css = (WEB/'css/field_hud.css').read_text(encoding='utf-8')
+        self.assertIn('html.big-text #actionDock:has([data-slot=extra]) > #wildFocus { display:none }', css)
+
     def test_no_flicker_at_its_edge(self):
         got = node(self.RUN+"""
           let last=at(70,0), swaps=0
