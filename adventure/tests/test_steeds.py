@@ -1023,5 +1023,47 @@ class Saves(unittest.TestCase):
         self.assertIn('reins', new.seen[0])
 
 
+class PutElsewhere(unittest.TestCase):
+    """Whatever moves a trainer moves the mount: it would carry them back (set_place)."""
+
+    def test_the_little_train_pushes_a_rider_aside(self):
+        from stories.maple_town import TOWN as MAPLE, WOOD
+        from world import town_train
+        for z in (MAPLE, WOOD):
+            f = field()
+            up_at(f, 0, z, [0, 0])
+            car = lambda: (town_train.car(f.now, 0) if z == MAPLE else town_train.wood_cars(f.now)[0])[:2]
+            f.now += 2
+            f.players[0]['pos'] = f.players[0]['ride']['at'] = list(car())
+            f.now -= 2
+            near = 1e9
+            for _ in range(80):
+                f.tick(.05)
+                near = min(near, math.dist(car(), f.players[0]['pos']))
+            self.assertEqual('ride', f.players[0]['ride']['ph'])
+            self.assertGreater(near, 10, z)
+
+    def test_a_rider_makes_room_for_a_person_and_stays_there(self):
+        f = field()
+        girl = f.life.residents[5]
+        girl.z = MEADOW
+        girl.pos = center(46, 24)
+        up_at(f, 0, MEADOW, girl.pos)
+        f.set_apart(0)
+        self.assertGreater(math.dist(girl.pos, f.players[0]['pos']), 14)
+        girl_at = list(girl.pos)
+        f.tick(.05)
+        self.assertGreater(math.dist(girl_at, f.players[0]['pos']), 14)
+
+
+def up_at(f, i, z, pos):
+    """This trainer rides, at this place."""
+    put(f, i, MEADOW, 50, 25)
+    steed(f, i)
+    up(f, i)
+    f.players[i].update(region=z, pos=list(pos))
+    f.players[i]['ride'].update(z=z, at=list(pos))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -276,7 +276,7 @@ class Placing:
         from residents who pass by, for they may stop right there."""
         spot = self.side_step(i, walking=True)
         if spot:
-            self.players[i]['pos'] = spot
+            self.set_place(i, spot)
 
     def idle(self, i):
         """Whether this trainer only stands there: no key, no page, nothing that needs their place."""

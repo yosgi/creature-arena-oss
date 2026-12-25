@@ -75,6 +75,26 @@ class Steeds:
         self.steed_parked = [False, False]  # it has already looked for its place at this stop
         self.steed_far = {}  # (seat, index) -> cells ridden but not yet written to the book
 
+    def set_place(self, i, pos):
+        """Put a trainer somewhere on the same map, with the mount and whoever else sits on it: a ride
+        keeps its own place and would carry them back. Also for a save that was not checked yet."""
+        rides = [p['ride'] if isinstance(p.get('ride'), dict) else {} for p in self.players]
+        same = [r and p['region'] == r.get('z') for p, r in zip(self.players, rides)]
+        both = all(same) and (rides[0].get('form') == rides[1].get('form')
+                              and rides[0].get('seat') != rides[1].get('seat'))
+        for k in (0, 1) if both else (i,):
+            self.players[k]['pos'] = list(pos)
+            if same[k]:
+                rides[k].update({key: list(pos) for key in ('from', 'at', 'to') if key in rides[k]}, v=0)
+                rides[k].pop('hop', None)
+
+    def stands_on(self, i):
+        """The cells where a trainer is and comes down: a rider who gets on or off or jumps, too."""
+        p = self.players[i]
+        r = p['ride'] if isinstance(p.get('ride'), dict) else {}
+        points = [p['pos'], r.get('at'), r.get('to'), (r.get('hop') or [])[3:5]]
+        return [cell(q) for q in points if q]
+
     def steed_country(self, i, z):
         """Whether this place suits riding: not indoors, and not while a story here needs
         darkness, careful steps or herding.

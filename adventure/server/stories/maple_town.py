@@ -803,7 +803,7 @@ class MapleTown:
                 walls = self.walls(i, z)
                 to = town_train.nudge(p['pos'], cars, lambda q: clear(q, z, walls), 260*dt)
                 if to:
-                    p['pos'] = to
+                    self.set_place(i, to)
                     self.refresh = 0
                     if self.now-self.town_push[i] > 6 and not self.town_play[i]:
                         self.notice(i, '呜——车头轻轻把你让到了一边。')
