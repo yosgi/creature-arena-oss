@@ -186,7 +186,8 @@ class Doorway(unittest.TestCase):
 const [url,maps,outdoors]=[%s,JSON.parse((await import('node:fs')).readFileSync(0,'utf8')),%d]
 const W=await import(url+'world.js'), C=await import(url+'field/context.js'), n=await import(url+'field/nearby.js'), A=await import(url+'actions.js')
 W.initWorld({field:{tile:24,forms:{},zones:maps.slice(0,outdoors).map(()=>({name:'x'})),rooms:[],looks:[],items:{},regionIds:[]},partners:[]},{})
-const bad=[]; let asked=0
+const bad=[], clock=performance.now.bind(performance); let asked=0, later=0
+performance.now=()=>clock()+later   // the key rests for a second after coming in
 // standing in front, knocked down behind, knocked down in front with no ball left
 const WILD=[{front:true,rate:90},{front:false,down:9,rate:90},{front:true,down:9,rate:90,empty:true}]
 maps.forEach((map,region)=>{ W.enterRegion(region,{...map,item:'x'})
@@ -195,7 +196,9 @@ maps.forEach((map,region)=>{ W.enterRegion(region,{...map,item:'x'})
     const base={counter:true,lines:[null,null],signs:[],routes:[],glints:[],trip:null,people:[],keeper:null}
     for(const more of [{people:[who(g.x,g.y)]},{people:[who(g.x,g.y-1),who(g.x+1,g.y),who(g.x,g.y+1)]},{keeper:['乙',1,'plain',g.x,g.y-.4,'']},{trip:{spots:[{id:'s',x:g.x,y:g.y,name:'丙',kind:'talk',trainer:1}]}},{people:[who(g.x+1,g.y)],trip:{eggs:{scene:{cast:{x:{at:pos}}}}}}]) {
       C.setState({players:seat?[other,me]:[me,other],scene:{...base,...more}},seat)
-      n.promptNear(...pos); n.promptNear(...pos)
+      n.promptNear(...pos)
+      if(n.interact===null) { later+=1100; n.promptNear(...pos) }
+      n.promptNear(...pos)
       const got=A.decide({interact:A.interactCandidate(n.interactPick),wild:{d:0,reach:true,...WILD[asked%%3]},counter:n.deskNear?'near':false},'throw')
       asked++
       if(n.interact!==k||got.primary!=='interact')bad.push([region,k,seat,face,n.interact,got.primary])

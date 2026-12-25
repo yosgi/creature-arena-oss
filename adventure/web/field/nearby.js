@@ -157,7 +157,13 @@ export const aimWild=(hush, preferred, locked, prev, dist)=>hush ? null : prefer
 // not in reach; trees, rocks and water do not count. Then the button is not for the friend.
 export const NEAR_SOMEBODY=60
 export let interactPick=null, deskNear=false, somebodyNear=false, crowded=false
+// Whoever has just come through a door stands in it: a second press would lead straight back. The
+// key rests, for everything, until they take a step or a moment has passed.
+export const DOOR_REST=1000
+let cameIn=null
+export const justCameIn=(came,now,x,y)=>!!came && now-came.t<DOOR_REST && Math.hypot(came.x-x,came.y-y)<10
 export function promptNear(x,y) {
+  if(cameIn?.region!==region)cameIn={region,x,y,t:cameIn?performance.now():-1e9}
   const near=INTERACTION_REACH[indoor?'indoor':'outdoor'], open=(i,j)=>'.=+,'.includes(map.rows[j]?.[i]??'T')   // walkable tiles, same as PASSABLE in regions.py
   const offers=[], far=[], peer=state.players[1-seat], friend=peer?.region===state.players[seat].region && peer?.pos, serves=indoor ? shopkeeper(state.scene,map.room) : null
   const face=state.players[seat].face
@@ -187,6 +193,7 @@ export function promptNear(x,y) {
   if(state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
   const gates=()=>map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:g.sign||'',false,near,
     {verb:g.stairs?g.stairs==='up'?tr('上楼'):tr('下楼'):g.kind==='gate'?tr('前往'):g.kind==='door'?tr('进门'):tr('出门')}))
+  if(justCameIn(cameIn,performance.now(),x,y) && map.gates.some(g=>g.kind!=='gate' && Math.hypot(g.x*24+12-x,g.y*24+12-y)<near[0])) { crowded=true; return }
   // In a doorway the key always leads through it: whoever else is there, one could not leave otherwise.
   const enter=()=>{
     const door=offers.find(o=>o.kind==='door' && o.at[0]===Math.floor(x/tile) && o.at[1]===Math.floor(y/tile))
