@@ -520,10 +520,13 @@ export function lesson(art,c,index,s,region,me,pos,view,t) {
     if(done) { c.strokeStyle='#fff'; c.lineWidth=2; c.beginPath(); c.moveTo(x-5,y-58); c.lineTo(x-1,y-54); c.lineTo(x+7,y-64); c.stroke() }
     c.restore()
   }]).concat(riders.map(who=>[1e6,()=>{
-    const i=s.players.indexOf(who), lent=who.ride.lent, goal=lent<3?L.flags[lent-1]:L.home, [x,y]=pos[i], d=Math.hypot(goal[0]-x,goal[1]-y)
+    const i=s.players.indexOf(who), lent=who.ride.lent, end=lent<3?L.flags[lent-1]:L.home, [x,y]=pos[i], d=Math.hypot(end[0]-x,end[1]-y)
+    // Over the low rail and through the gap: never into the stone wall between.
+    const goal=lent===1 && x>L.wall ? L.over : lent===2 && x<L.wall ? L.round : end
     if(who.ride.ph!=='ride' || d<70) return
-    const a=Math.atan2(goal[1]-y,goal[0]-x), k=46+Math.sin(t*6)*4
-    c.save(); c.translate(x+Math.cos(a)*k,y-8+Math.sin(a)*k*.72); c.rotate(Math.atan2(Math.sin(a)*.72,Math.cos(a)))
+    const a=Math.atan2(goal[1]-y,goal[0]-x), k=Math.sin(t*6)*4
+    // Round horse and rider together, so that it never lies on a face.
+    c.save(); c.translate(x+Math.cos(a)*(56+k),y-24+Math.sin(a)*(52+k)); c.rotate(Math.atan2(Math.sin(a)*.72,Math.cos(a)))
     c.fillStyle='#3a2418'; c.beginPath(); c.moveTo(13,0); c.lineTo(-7,-10); c.lineTo(-3,0); c.lineTo(-7,10); c.fill()
     c.fillStyle='#ffd65a'; c.beginPath(); c.moveTo(10,0); c.lineTo(-4,-7); c.lineTo(-1,0); c.lineTo(-4,7); c.fill(); c.restore()
   }]))

@@ -22,6 +22,7 @@ BATTLE_GRACE = 60  # the same for both trainers after a battle or a retreat of e
 KIND_REST = 180  # a species that has attacked leaves everybody in peace for longer
 KIND_TURN = 900  # and as long as another aggressive one lives on the map, that one is next
 ARRIVAL_JUMP = 200  # world pixels: moved farther than this at once is an arrival as well
+WIDE_BERTH = 120  # how far wild ones keep from whoever rides Suzuno's course
 HANDS = 8  # seconds after a press at a thing to do in which nothing attacks
 
 
@@ -31,7 +32,7 @@ class WildMoves:
     def occupied(self, i):
         """Whether this trainer is busy with something, sits, does something with their hands, or a
         story shows something in their region."""
-        return bool(self.busy(i) or self.rest[i] or self.players[i]['region'] in scenes.playing(self)
+        return bool(self.busy(i) or self.rest[i] or self.reins_course(i) or self.players[i]['region'] in scenes.playing(self)
                     or any(self.now-at < HANDS and self.play_near(i, key) for key, at in self.play_at.items()))
 
     def left_alone(self, i):
@@ -200,7 +201,13 @@ class WildMoves:
         if m.get('water'):
             return self.swim(m, near, dt)
         x, y = m['pos']
-        if m['next'] <= self.now:
+        rider = next((p['pos'] for n, p in enumerate(self.players) if p['region'] == m['region']
+                      and self.reins_course(n) and math.dist(p['pos'], m['pos']) < WIDE_BERTH), None)
+        if rider:
+            # Out of the way of the horse.
+            self.run(m, x-rider[0], y-rider[1], 90)
+            m.update(emote=0, until=self.now+.4, next=self.now+.4)
+        elif m['next'] <= self.now:
             dx, dy = x-near['pos'][0], y-near['pos'][1]
             d = math.hypot(dx, dy)
             if m['key'] == 'ditto' and d > 90:

@@ -12,6 +12,8 @@ import { clamp, state, seat, title } from './context.js'
 export let target, selected
 export function aim(m) { target=m }
 export function select(id) { selected=id }
+// Whoever rides Suzuno's course (server/stories/reins.py) has only the horse and the flags to mind.
+export const onCourse=p=>p?.ride?.lent>0 && p.ride.lent<4
 // Value the interact key sends.
 export let interact
 export function forgetInteract() { interact=null }
@@ -178,6 +180,7 @@ export function promptNear(x,y) {
   const riding=state.players[seat].ride, mounted=mounts.onLand(state.players[seat])
   // (hands: they hold something and can only walk away, stories/scenes.py)
   if(state.scene.trip?.hands || state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
+  if(onCourse(state.players[seat])) return
   // The hands are on something: nothing more is offered until it is done (map_play.py).
   if(busyHands(state.scene.play,seat)) return
   const gates=()=>map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:g.sign||'',false,near,

@@ -27,7 +27,7 @@ import {
 import { fillIcons } from './field/creature_card.js'
 import {
   target, selected, aim, select, interact, forgetInteract, gateShown, inReach, reachableWild,
-  aimWild, catchLabel, facingTarget, promptNear
+  aimWild, catchLabel, facingTarget, onCourse, promptNear
 } from './field/nearby.js'
 import { dismissReward, reward, rewardOpen } from './field/reward.js'
 import { placeTexts } from './field/place_texts.js'
@@ -411,7 +411,8 @@ export function update(s,me) {
   if(a.trip)tripUpdate(a.trip)
   school.sfx(a.trip?.school,beep)
   gymGreeting(a.gymGreeting)
-  const nearbyBattle=!a.trip?.hush?.[me] && a.joinWild
+  const hush=a.trip?.hush?.[me] || onCourse(p)
+  const nearbyBattle=!hush && a.joinWild
   promptNear(x,y)
   showNotices()
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)
@@ -420,7 +421,7 @@ export function update(s,me) {
   const preferred=near.filter(m=>front(m)===front(near[0]))
   const locked=near.find(m=>m[0]===selected)
   if(!a.wild.some(m=>m[0]===selected && dist(m)<260) || (target?.[0]===selected && !locked))select(null)
-  aim(aimWild(a.trip?.hush?.[me],preferred,locked,target?.[0],dist))
+  aim(aimWild(hush,preferred,locked,target?.[0],dist))
   const can=!a.lines[me] && inReach(target) && !a.busy && performance.now()>=pendingUntil
   // The server switches to the next ball in stock by itself; keep label and count in step.
   const balls=shopUi.ballInfo(a,index)

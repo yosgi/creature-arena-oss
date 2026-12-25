@@ -637,8 +637,9 @@ class Buttons(unittest.TestCase):
         got = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
         self.assertEqual([[[8], [8]], [[8], [8]], [None, None]], json.loads(got.stdout or got.stderr))
         page = (WEB/'field.js').read_text(encoding='utf-8')
-        self.assertIn('aim(aimWild(a.trip?.hush?.[me],', page)
-        self.assertIn('nearbyBattle=!a.trip?.hush?.[me] && a.joinWild', page)
+        self.assertIn('hush=a.trip?.hush?.[me] ||', page)
+        self.assertIn('aim(aimWild(hush,', page)
+        self.assertIn('nearbyBattle=!hush && a.joinWild', page)
 
 
 if __name__ == '__main__':

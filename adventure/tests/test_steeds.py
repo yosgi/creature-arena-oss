@@ -414,7 +414,7 @@ class ByItself(unittest.TestCase):
     def test_a_road_out_is_ridden_through(self):
         f = horse(at=(30, 39))
         r = up(f)
-        gate = next(n for n, g in enumerate(GATES[RANCH]) if (g['x'], g['y']) == (32, 41))
+        gate = next(n for n, g in enumerate(GATES[RANCH]) if (g['x'], g['y']) == (32, 43))
         to = GATES[RANCH][gate]['to']
         f.act(0, 'interact', gate)
         self.assertTrue(run(f, 8, until=lambda: f.players[0]['region'] == to))
@@ -625,7 +625,7 @@ class Together(unittest.TestCase):
 
     def test_the_friend_rides_through_the_road_too(self):
         f, r = self.pair()
-        gate = next(n for n, g in enumerate(GATES[RANCH]) if (g['x'], g['y']) == (32, 41))
+        gate = next(n for n, g in enumerate(GATES[RANCH]) if (g['x'], g['y']) == (32, 43))
         to = GATES[RANCH][gate]['to']
         f.act(0, 'interact', gate)
         run(f, 8, until=lambda: f.players[0]['region'] == to)
@@ -792,11 +792,76 @@ class Lesson(unittest.TestCase):
         run(f, 1.6)
         self.assertEqual(1, f.players[0]['ride']['lent'])
 
+    def test_on_the_course_only_the_horse_counts(self):
+        f = self.start(solo=False)
+        self.talk(f)
+        run(f, 1.6)
+        r = f.players[0]['ride']
+        door = next(n for n, g in enumerate(GATES[RANCH]) if g['kind'] != 'gate')
+        for act in (('interact', door), ('interact', [20, 32]), ('site', 'farm_wool2'), ('sign', RANCH),
+                    ('challenge', 1), ('throw', 1), ('approach', 1), ('interact', {'play': 'ranch_wall'})):
+            f.act(0, *act)
+            run(f, .3)
+            self.assertEqual(('ride', RANCH, 1), (r['ph'], f.players[0]['region'], f.players[0]['ride']['lent']), act)
+            self.assertFalse(f.fights[0] or f.panel[0] or f.paths[0], act)
+        self.assertIn('跑完这一圈', ''.join(n[1] for n in f.notices if n))
+        self.assertTrue(f.left_alone(0) and f.left_alone(1))
+        off(f)
+        self.assertFalse(f.players[0].get('ride'))
+
+    def test_wild_ones_make_way_for_the_course(self):
+        f = self.start()
+        self.talk(f)
+        run(f, 1.6)
+        at = f.players[0]['ride']['at'] = f.players[0]['pos'] = center(14, 32)  # out on the grass
+        m = next(m for m in f.local[RANCH].values() if not m.get('water'))
+        m['pos'] = [at[0]-40, at[1]]
+        m['home'] = list(m['pos'])
+        m.update(next=f.now+9, until=0, down=0)
+        far = math.dist(m['pos'], at)
+        run(f, .6)
+        self.assertGreater(math.dist(m['pos'], at), far+20)
+
+    def test_a_broken_round_is_named_and_the_next_talk_is_short(self):
+        f = self.start()
+        first = self.talk(f)
+        run(f, 1.6)
+        f.notices[0] = None
+        off(f)
+        run(f, 1)
+        self.assertIn('没跑完', f.notices[0][1])
+        self.assertNotIn('reins', f.seen[0])
+        run(f, 25)
+        put(f, 0, RANCH, 27, 32)
+        again = self.talk(f)
+        self.assertNotEqual(first['text'], again['text'])
+        self.assertIn('再来一圈', again['text'])
+        run(f, 1.6)
+        self.assertEqual(1, f.players[0]['ride']['lent'])
+
+    def test_a_flag_counts_when_galloping_past(self):
+        f = self.start()
+        self.talk(f)
+        run(f, 1.6)
+        r = f.players[0]['ride']
+        x, y = center(*FLAGS[0])
+        r['at'], f.players[0]['pos'] = [x+36, y-36], [x+36, y-36]  # a cell and a half to the side
+        run(f, .1)
+        self.assertEqual(2, r['lent'])
+
+    def test_the_arrow_never_points_into_the_wall(self):
+        way = reins_story.public()
+        for a, b in ((reins_story.HOME, way['over']), (FLAGS[0], way['round']), (way['round'], FLAGS[1])):
+            a, b = (center(*p) if max(p) < 64 else p for p in (a, b))
+            for k in range(41):
+                x, y = (int((a[n]+(b[n]-a[n])*k/40)//24) for n in (0, 1))
+                self.assertTrue(MAPS[RANCH]['rows'][y][x] in PASSABLE or (x, y) in JUMPS[RANCH], (x, y))
+
     def test_the_borrowed_horse_stays_on_the_ranch(self):
         f = self.start()
         self.talk(f)
         run(f, 1.6)
-        gate = next(n for n, g in enumerate(GATES[RANCH]) if (g['x'], g['y']) == (32, 41))
+        gate = next(n for n, g in enumerate(GATES[RANCH]) if (g['x'], g['y']) == (32, 43))
         f.act(0, 'interact', gate)
         run(f, 5)
         self.assertEqual(RANCH, f.players[0]['region'])

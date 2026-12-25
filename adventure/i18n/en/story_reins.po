@@ -85,6 +85,15 @@ msgstr "Watch the flag! Don't be scared once you're running. It's steadier than 
 
 #. said by 铃野
 #: server/stories/reins.py
+msgid "再来一圈？还是那两面旗子，回到我跟前一松手。"
+msgstr "Another lap? The same two flags, then let go right in front of me."
+
+#: server/stories/reins.py
+msgid "等一下再来"
+msgstr "Come back later"
+
+#. said by 铃野
+#: server/stories/reins.py
 msgid "你那位好友已经跑出去啦！别急，我还有一匹。"
 msgstr "Your friend's already off! Don't worry, I've got another one."
 
@@ -101,10 +110,6 @@ msgstr "Two flags, one lap, then let go right in front of me. After them!"
 #: server/stories/reins.py
 msgid "骑上去追"
 msgstr "Mount up and catch up"
-
-#: server/stories/reins.py
-msgid "等一下再来"
-msgstr "Come back later"
 
 #. said by 铃野
 #: server/stories/reins.py
@@ -149,6 +154,10 @@ msgid "朝西边的旗子跑！"
 msgstr "Ride to the west flag!"
 
 #: server/stories/reins.py
+msgid "这一圈没跑完，烈焰马自己回去了。想再跑，去找铃野。"
+msgstr "You didn't finish the lap, and Rapidash went home by itself. Talk to Bellamy to try again."
+
+#: server/stories/reins.py
 msgid "跳得漂亮！再去南边那面旗子。"
 msgstr "Beautiful jump! Now the south flag."
 
@@ -185,9 +194,9 @@ msgid "看见了"
 msgstr "I see her"
 
 #: server/stories/reins.py
-msgid "铃野牵着一匹烈焰马，正在山坡下的马场等你。"
-msgstr "Bellamy is waiting for you at the riding paddock below the hill, with a Rapidash on the reins."
+msgid "铃野牵着一匹烈焰马，在道馆南边的马场等你。"
+msgstr "Bellamy is waiting for you with a Rapidash at the riding ground south of the gym."
 
 #: server/stories/reins.py
-msgid "铃野牵着烈焰马在山坡下的马场等，好像想教我骑。"
-msgstr "Bellamy is waiting with a Rapidash in the paddock below the hill. I think I'm getting a riding lesson."
+msgid "铃野牵着烈焰马在道馆南边的马场等，好像想教我骑。"
+msgstr "Bellamy is waiting with Rapidash at the riding ground south of the gym. I think she wants to teach me to ride."

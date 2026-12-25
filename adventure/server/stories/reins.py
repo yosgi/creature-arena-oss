@@ -14,6 +14,7 @@ import math
 from functools import lru_cache
 
 from stories.episode import Episode, Once
+from stories.ranch_lines import rains
 from stories.ranch_stage import perform, trail, trail_time
 from world.places import SPOTS
 from world.regions import Z, center
@@ -23,7 +24,11 @@ TEACHER, STEED = 'farm_reins', 'farm_steed'
 FORM = 'rapidash'
 FLAGS = [(12, 34), (23, 41)]  # first and second flag
 HOME = (23, 32)  # where the horse stands
-FLAG_NEAR, BACK_NEAR = 46, 74
+# A flag counts from three cells away: whoever gallops past it has passed it.
+FLAG_NEAR, BACK_NEAR = 72, 74
+# The stone wall between the horse and the first flag, from the edge of its cells, and where to cross it: at
+# the low rail on the way out, through the gap on the way to the second flag. For the arrow at the rider.
+WALL_X, OVER, ROUND = 20*24, (18, 34), (20, 40)
 GYM, DOOR = Z('room.wind_gym'), (23, 11)
 WALK = 150  # pixels per second on her way between the yard and the gym
 LESSON = 90  # seconds a visitor of the gym waits at most for the end of a lesson
@@ -45,7 +50,8 @@ def register(places):
 def public():
     """For the client: where the flags are."""
     return dict(z=RANCH, flags=[center(*f) for f in FLAGS],
-                home=center(SPOTS[TEACHER]['x'], SPOTS[TEACHER]['y']))
+                home=center(SPOTS[TEACHER]['x'], SPOTS[TEACHER]['y']),
+                wall=WALL_X, over=center(*OVER), round=center(*ROUND))
 
 
 @lru_cache(None)
@@ -68,6 +74,8 @@ class Reins:
         self.reins_reared = [False, False]
         # just received the reins, and she has not gone back into the gym yet
         self.reins_stay = [False, False]
+        # on the course at the last look, and a round broken off of which nothing was said yet
+        self.reins_on, self.reins_broken = [False, False], [False, False]
 
     # ---- In the yard or in the gym ----
     def suzuno_teaches(self):
@@ -240,6 +248,7 @@ class Reins:
     def reins_point(self, point):
         if point['id'] == TEACHER:
             point.update(trainer=9, outfit=None, verb='对话')
+            point['rain'] = rains(self)
             if any(self.reins_won(i) and 'reins' not in self.seen[i] for i in self.reins_seats()):
                 point['call'] = True
         else:
@@ -268,6 +277,9 @@ class Reins:
             buttons = []
         elif busy:
             rows, buttons = (('铃野', '看旗子！跑起来就别怕，它比你稳。'),), []
+        elif 'reins_heard' in self.seen[i] and self.reins_pupil(i) is None:
+            rows = (('铃野', '再来一圈？还是那两面旗子，回到我跟前一松手。'),)
+            buttons = [['ride', '骑上去'], ['later', '等一下再来']]
         elif self.reins_out():
             rows = (('铃野', '你那位好友已经跑出去啦！别急，我还有一匹。'),
                     ('旁白', '她吹了声口哨。另一匹烈焰马从草坡那头跑过来，绕着你转了半圈。'),
@@ -324,11 +336,29 @@ class Reins:
                          4 if free else 1)
         if free:
             return
+        self.seen[i]['reins_heard'] = 1
         self.notice(i, '朝西边的旗子跑！')
         if second is not None:
             self.hush(second)
+            self.seen[second]['reins_heard'] = 1
             self.steed_mount(second, FORM, None, None, self.steed_beside(second, home, far=40), 1)
             self.notice(second, '朝西边的旗子跑！')
+
+    def reins_course(self, i):
+        """Whether this trainer rides the course now: only the horse and the flags count."""
+        return (self.players[i].get('ride') or {}).get('lent') in (1, 2, 3)
+
+    def reins_broke_off(self, i):
+        """Says it once when a round ended before its end, as soon as there is time to read it."""
+        on = self.reins_course(i)
+        if self.reins_on[i] and not on and 'reins' not in self.seen[i]:
+            self.reins_broken[i] = True
+        self.reins_on[i] = on
+        if on or 'reins' in self.seen[i]:
+            self.reins_broken[i] = False
+        elif self.reins_broken[i] and not self.mount_busy(i) and not self.offline[i]:
+            self.reins_broken[i] = False
+            self.notice(i, '这一圈没跑完，烈焰马自己回去了。想再跑，去找铃野。')
 
     def reins_tick(self, i, r):
         """On the borrowed horse: each flag leads to the next one, and stopping in front of Suzuno
@@ -367,14 +397,15 @@ class Reins:
         self.tick_suzuno()
         for i in ([0] if self.solo else [0, 1]):
             here = self.players[i]['region'] == RANCH
+            self.reins_broke_off(i)
             if not here:
                 self.reins_stay[i] = False
             elif (self.reins_won(i) and 'reins' not in self.seen[i]
                   and 'reins_call' not in self.seen[i] and not self.mount_busy(i)
                   and self.reins_visible(TEACHER)):
                 self.seen[i]['reins_call'] = '看见了'
-                self.notice(i, '铃野牵着一匹烈焰马，正在山坡下的马场等你。')
-                self.record(i, '铃野牵着烈焰马在山坡下的马场等，好像想教我骑。')
+                self.notice(i, '铃野牵着一匹烈焰马，在道馆南边的马场等你。')
+                self.record(i, '铃野牵着烈焰马在道馆南边的马场等，好像想教我骑。')
                 self.want_save = True
 
     def reins_view(self, i):
