@@ -263,7 +263,8 @@ class Actions(Case):
 
     def test_every_action_has_been_decided_on(self):
         # Before the journey and in battles nothing of the map can be going on.
-        elsewhere = {'cancel', 'solo', 'card', 'timing', 'load', 'mount', 'retreat'}
+        # 'goal' becomes the action it stands for before anything is asked (Field.act), see below.
+        elsewhere = {'cancel', 'solo', 'card', 'timing', 'load', 'mount', 'retreat', 'goal'}
         known = self.known()
         self.assertLessEqual({'throw', 'duel', 'reply', 'fish', 'town', 'bond', 'pledge'}, known)
         self.assertEqual(set(), known-elsewhere-set().union(*self.SETS))
@@ -341,6 +342,21 @@ class Actions(Case):
                                     self.assertEqual(action in kinds, said == scenes.HUSH)
                                 elif action in ('duel', 'reply', 'bond', 'rest'):
                                     self.assertEqual(scenes.BUSY, said)
+
+    def test_the_button_of_the_journal_is_refused_like_what_it_stands_for(self):
+        f = self.f
+        with mock.patch.dict(eggs.TABLE, {SAMPLE.id: SAMPLE}):
+            for way, refused in ((('site', 'duel_spot'), True), (('interact', dict(talk=0)), True),
+                                 (('interact', 0), False)):
+                with self.subTest(way):
+                    self.egg('near')
+                    f.notices[0] = None
+                    with mock.patch.object(f, 'goal_way', return_value=way):
+                        f.act(0, 'goal', None)
+                    said = f.notices[0] and str(f.notices[0][1])
+                    self.assertEqual(refused, said == scenes.HUSH)
+                    if refused:
+                        self.assertTrue(self.on())
 
     def test_a_talk_of_a_far_friend_stays_theirs(self):
         f = self.f
