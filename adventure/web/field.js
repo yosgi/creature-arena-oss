@@ -96,6 +96,8 @@ const titles=createTitles({send:(...a)=>send?.(...a), beep:cue=>beep?.(cue), tal
 // false, so the same press also does what the button says. With only a wild creature near, the
 // press just closes the title, so that skipping it never starts a battle.
 export const titleSkip=()=>titles.skip() && actionNow.primary!=='interact'
+// A line in the water, or a beaten creature waiting for the ball: the hands know where the keys are.
+export const occupied=()=>!!state?.scene.lines?.[seat] || !!target?.[8]
 export function drawInfo() {
   return { act: couchAct, focus: ownFocus(), target, talk: talkNow() }
 }

@@ -15,6 +15,8 @@
       body.fixed #p1 { left:0; width:50% }
       body.fixed #p2 { left:50%; width:50% }
       body.fixed::after { content:""; position:fixed; inset:0 auto 0 50%; width:4px; transform:translateX(-50%); z-index:8; pointer-events:none; background:#dfd2a1; box-shadow:0 0 0 1px #10272c,0 0 8px #142b35 }
+      body.fixed[data-swapped] #p1 { left:50% }
+      body.fixed[data-swapped] #p2 { left:0 }
       body.title #p1 { left:0; width:100% }
       body.title #p2 { left:0; width:100%; visibility:hidden }
       body.merged #p1, body.merged #p2 { left:0; width:100% }
@@ -22,6 +24,8 @@
       body.shared-battle { --arenaWidth: min(50vw, calc((100dvh - 16px) * 720 / 878)); --seatWidth: calc((100vw - var(--arenaWidth)) / 2); background: #132b33 }
       body.shared-battle #p1 { left:0; width:var(--seatWidth) }
       body.shared-battle #p2 { right:0; width:var(--seatWidth) }
+      body.shared-battle[data-swapped] #p1 { left:auto; right:0 }
+      body.shared-battle[data-swapped] #p2 { left:0; right:auto }
       #sharedArena { position:fixed; left:50%; top:8px; transform:translateX(-50%); width: var(--arenaWidth); height:auto; max-height:calc(100dvh - 16px); image-rendering:pixelated; z-index:3; pointer-events:none }
       /* Arena shells in host mode (opened and placed every frame by couch.js). #sharedSlot is the
          middle cell of a shared merged battle, with the position and ratio of #sharedArena. */

@@ -11,6 +11,7 @@ import { mainPart, union } from './subjects.js'
 const PAD = 7 // world pixels between a trainer and the line
 const TURN = .5, STAY = .35, WAIT = .2 // seconds
 const SIDE = 34 // how far a trainer stays from the edge of an upright half
+const CROSSED = .25 // how far the line has turned to the wrong side for the panels
 const BESIDE = 40 // room a trainer keeps beside the window of the other one, for their hint and partner
 const ease = k => k * k * (3 - 2 * k)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -72,9 +73,10 @@ export function lineOffset(bodies, ux, uy, w, h) {
   return { off: to - from < 2 * PAD ? (from + to) / 2 : clamp(0, from + PAD, to - PAD), room: to - from, from, to }
 }
 
-// While a box or a window lies where one of the trainers would be, the halves stand upright beside each
-// other, on the sides of the players' panels. They stay so until it is closed.
-const upright = { k: 0, on: false, t: -1e9, hit: null, open: -1e9, left: null, way: null }, lying = {}
+// While a box or a window lies where one of the trainers would be, or the two stand the other way round
+// than their panels, the halves stand upright beside each other, on the sides of the players' panels. They
+// stay so until that is over.
+const upright = { k: 0, on: false, crossed: false, t: -1e9, hit: null, open: -1e9, left: null, way: null }, lying = {}
 function turned(t, open, hit) {
   const u = upright, dt = t - u.t, away = dt < 0 || dt > 1
   u.t = t
@@ -121,9 +123,12 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   let [ux, uy] = parts.u
   const goal = seats.map(i => place(i, mix(aimed('both'), aimed('half' + i), k)))
   const body = (ats, i) => bodyAt([people[i].at[0] - ats[i][0], people[i].at[1] - ats[i][1]], people[i])
-  const open = can && bodies && (boxes.length || windows.length)
-  const hit = open && seats.some(i => boxes.some(b => overlap(body(goal, i), b)) || windows.some(q => q.seat !== i && overlap(body(goal, i), [q.rect[0] - BESIDE, q.rect[1], q.rect[2] + BESIDE, q.rect[3]]))
-    || k > .5 && lineOffset(seats.map(n => body(goal, n)), ux, uy, w, h).room < 2 * PAD)
+  // The two stand the other way round than their panels: the halves keep to the panels until these change.
+  const wrong = right === null ? 0 : right ? -ux : ux
+  const crossed = upright.crossed = can && bodies && k > (upright.crossed ? 0 : .3) && wrong > (upright.crossed ? 0 : CROSSED)
+  const open = can && bodies && (boxes.length || windows.length || crossed)
+  const hit = open && (crossed || seats.some(i => boxes.some(b => overlap(body(goal, i), b)) || windows.some(q => q.seat !== i && overlap(body(goal, i), [q.rect[0] - BESIDE, q.rect[1], q.rect[2] + BESIDE, q.rect[3]]))
+    || k > .5 && lineOffset(seats.map(n => body(goal, n)), ux, uy, w, h).room < 2 * PAD))
   // The next line may be shorter or come a moment later: the upright halves keep to the box as it was.
   const over = heldBoxes(lying, t, boxes)
   const company = things.some(q => q.length) && bodies

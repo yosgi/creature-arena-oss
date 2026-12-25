@@ -33,7 +33,7 @@ export function startIntro(a, arena) {
   const mine = state.players[me], other = state.players[1 - me], together = !!(a.coop || a.joining)
   // Only one picture when the other seat really shows the other half, or the opponent would be
   // missing.
-  const side = couchSeat && a.trial && a.coop && !a.joining && !a.duel && !state.solo && couchHost()?.paired?.() ? (couchSeat === 1 ? 'left' : 'right') : ''
+  const side = couchSeat && a.trial && a.coop && !a.joining && !a.duel && !state.solo && couchHost()?.paired?.() ? document.documentElement.dataset.side : ''
   const pals = side ? state.players : together && other ? [mine, other] : [mine]
   const foeKey = a.key
   const cast = () => [pals.map(p => ({ sheet: art.walkStrip(world.ids[p.lead], 6, 'Walk', p.shiny) })),

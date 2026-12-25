@@ -6,6 +6,8 @@
 export const couchSeat = Number(new URL(location.href).searchParams.get('couch')) || 0
 export const couchHost = () => (couchSeat && window.parent !== window ? window.parent.couchHost : null)
 if (couchSeat) document.documentElement.dataset.couch = couchSeat
+// The side of the screen this seat has now (couch_api.js: half).
+if (couchSeat) document.documentElement.dataset.side = couchSeat === 2 ? 'right' : 'left'
 // Couch host picture (default in couch.html, off with ?core=0): the host draws both players' fields
 // on one canvas, and this page keeps connection, interface and sound. While the host exists
 // (couchHost().core), tap markers, travel fades and throws are passed on for it to draw, and it

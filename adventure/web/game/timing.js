@@ -73,7 +73,7 @@ export function keys(trainers) {
   return Object.fromEntries(Object.entries(trainers || {}).flatMap(([side, t]) => {
     if (t.player == null || state.solo && t.player !== me) return []
     const seat = t.player === me ? couchSeat : 3 - couchSeat
-    return [[side, { key: known[seat] || (own === 'RB' ? own : pad.COUCH_KEYS[seat].RB), x: seat === 1 ? .1 : .9, y: 1 }]]
+    return [[side, { key: known[seat] || (own === 'RB' ? own : pad.COUCH_KEYS[seat].RB), x: (document.documentElement.dataset.side === 'right') === (seat === couchSeat) ? .9 : .1, y: 1 }]]
   }))
 }
 
