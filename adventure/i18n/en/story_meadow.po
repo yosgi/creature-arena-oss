@@ -215,6 +215,10 @@ msgid "捡到的竹笛上刻着一个「蒲」字。是蒲爷爷的吧？去问�
 msgstr "The flute we found has “Pu” carved into it. It must be Grandpa Pu's. Let's ask him."
 
 #: server/stories/meadow_data.py
+msgid "蒲爷爷的笛子还在包里。在它耳朵边吹一声，会怎么样？"
+msgstr "Grandpa Pu's flute is still in the bag. What if somebody played it right by Snorlax's ear?"
+
+#: server/stories/meadow_data.py
 msgid "蒲爷爷说，卡比兽小时候就听这支笛子睡，也听它醒。去吹给它听听！"
 msgstr "Grandpa Pu says that Snorlax has fallen asleep and woken up to this flute since it was little. Let's play it!"
 
@@ -286,8 +290,8 @@ msgstr "It rolled over again!"
 
 #. said by B
 #: server/stories/meadow_data.py
-msgid "这回是往左翻的。"
-msgstr "To the left this time."
+msgid "这回是往右翻的。"
+msgstr "To the right this time."
 
 #. said by A
 #: server/stories/meadow_data.py
@@ -309,8 +313,8 @@ msgid "……它刚才是不是根本没醒？还说梦话，「再来一碗」�
 msgstr "...Did it even wake up? It was talking in its sleep: “One more bowl.”"
 
 #: server/stories/meadow_data.py
-msgid "又是翻身！这回是往左翻的。……有进步。"
-msgstr "It just rolled over again! To the left this time. ...That’s progress."
+msgid "又是翻身！这回是往右翻的。……有进步。"
+msgstr "It just rolled over again! To the right this time. ...That’s progress."
 
 #. said by 旁白
 #: server/stories/meadow_data.py
@@ -1306,8 +1310,16 @@ msgid "小穗的汤里有面疙瘩。她说那是磨盘的心意。"
 msgstr "Millie’s soup has dumplings in it. She says they’re a present from the millstone."
 
 #: server/stories/meadow_folk.py
+msgid "我那支笛子，还带着吧？吹给那大家伙听听。它小时候就听这个睡，也听这个醒。"
+msgstr "Still got my flute with you? Play it for the big fellow. It fell asleep to it when it was little, and woke up to it, too."
+
+#: server/stories/meadow_folk.py
 msgid "那大家伙在打呼噜？难怪，我说今天的西风怎么一顿一顿的。我那支笛子要是还在……唉，丢磨坊那边了。"
 msgstr "So the big one is snoring? No wonder the west wind keeps stuttering today. If only I had my flute... Ah well, I lost it over by the mill."
+
+#: server/stories/meadow_folk.py
+msgid "尾巴上那个「蒲」字，是我刻的。找了好几天，原来它跟你们玩去了。……先替我带着吧，它喜欢走路。"
+msgstr "That “Pu” on its end? I carved it. I looked for it for days, and there it was, out playing with you. ...Carry it for me a while. It likes a walk."
 
 #: server/stories/meadow_folk.py
 msgid "你兜里那支，刻着「蒲」字吧？吹给那大家伙听听。它小时候就听这个睡，也听这个醒。"

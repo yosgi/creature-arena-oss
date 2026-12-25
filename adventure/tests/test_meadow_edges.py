@@ -1434,6 +1434,39 @@ class OtherWays(unittest.TestCase):
         f.flags['road'] = '1'
         self.assertIsNone((f.goal(0) or {}).get('note'))
 
+    def test_grandpa_pu_knows_his_flute_before_anybody_met_snorlax(self):
+        f = self.ready()
+        f.flags.update({'flute': '1', 'mead_met:'+PU: '1'})
+        for seen in f.seen:
+            seen['told:mead_meet:'+PU] = '1'
+        clock(f, 9)
+        self.assertEqual(PU, f.goal(0)['id'])
+        x, y = f.folk_of(PU)['pos']
+        f.players[0]['pos'] = [x-30, y]
+        f.act(0, 'site', PU)
+        run(f, .3)
+        text = f.actions(0)['text']
+        self.assertIn('是我刻的', text)
+        self.assertNotIn('大家伙', text)
+        goal = f.goal(0)
+        self.assertEqual('road', goal['id'])
+        self.assertNotIn('note', goal)
+        f.flags['meadow_met'] = '1'
+        self.assertIn('笛子', f.goal(0)['note'])
+        self.assertEqual('road', f.goal(0)['id'])
+        # He tells what it is good for, without finding out about his flute a second time.
+        words = f.folk_rows(0, PU, 'news', f.folk_news(0, PU))[0][1]
+        self.assertIn('大家伙', words)
+        self.assertNotIn('刻着', words)
+        self.assertIn('听它醒', f.goal(0)['note'])
+
+    def test_followers_on_the_ranch_know_of_the_flour_cart(self):
+        f = self.ready()
+        f.cart_today = lambda: False
+        self.assertFalse(f.road_view(0, RANCH))
+        f.cart_today = lambda: True
+        self.assertEqual(3, len(f.road_view(0, RANCH)['mead']['walls']))
+
     def test_thinking_of_something_else(self):
         f, said = self.ready(), []
         for _ in range(2):

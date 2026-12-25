@@ -659,7 +659,9 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         girl = self.hair('x')
         self.hold_notice(i)
         if z != MEADOW:
-            return dict(mead=dict(now=round(self.now, 2), worn=worn, hair=girl)) if any(worn) or girl else {}
+            walls = self.road_walls(z)  # the flour cart on the ranch
+            return (dict(mead=dict(now=round(self.now, 2), worn=worn, hair=girl, walls=walls))
+                    if any(worn) or girl or walls else {})
         def t(v):
             return v is not None and round(v, 2)
         move, walk, cart = self.road_move, self.mead_walk, self.mead_cart

@@ -110,9 +110,11 @@ LINES = {
         'mill': ('磨盘只往一边转，从来不回头。这就是诀窍？', '小穗的汤里有面疙瘩。她说那是磨盘的心意。'),
     },
 }
+FOUND_AGAIN = '我那支笛子，还带着吧？吹给那大家伙听听。它小时候就听这个睡，也听这个醒。'  # after his
 # About Snorlax, once each: while it lies in the lane, and afterwards by the way it was woken.
 NEWS = {
     PU: dict(asleep='那大家伙在打呼噜？难怪，我说今天的西风怎么一顿一顿的。我那支笛子要是还在……唉，丢磨坊那边了。',
+             his='尾巴上那个「蒲」字，是我刻的。找了好几天，原来它跟你们玩去了。……先替我带着吧，它喜欢走路。',
              found='你兜里那支，刻着「蒲」字吧？吹给那大家伙听听。它小时候就听这个睡，也听这个醒。',
              flute='是你们吹的？……我那笛子，见了你们倒是肯响。留着吧，跟着走路比跟着我强。',
              fight='你们跟它打了一架？草都知道了，趴了一片。',
@@ -328,10 +330,11 @@ class MeadowFolk:
         if self.shared_story_claimed('road'):
             now = 'gone'  # it travels with the team
         if key == PU and now == 'asleep' and 'flute' in self.flags:
-            now = 'found'
+            # He knows his own flute, also before anybody has met Snorlax.
+            now = 'found' if 'meadow_met' in self.flags else 'his'
         # About the drawn faces only while they can still be seen.
         fits = now != 'lullaby' or self.hair(i) and self.players[i].get('outfit') not in CLOSED
-        return now if self.tide_story['active'] and fits and 'meadow_met' in self.flags else ''
+        return now if self.tide_story['active'] and fits and ('meadow_met' in self.flags or now == 'his') else ''
 
     def folk_flag(self, flag):
         """For the cards and the journal of the two."""
@@ -350,6 +353,8 @@ class MeadowFolk:
             return self.mead_cast(i, MEET[key]['mill' if inside else self.folk_moment(key, MEET[key])])
         if part == 'news':
             self.folk_flag(f'mead_news:{key}:{now}')
+            if now == 'found' and f'mead_news:{key}:his' in self.flags:
+                return ((NAMES[key], FOUND_AGAIN),)
             return ((NAMES[key], NEWS[key][now]),)
         words, doing = LINES[key], 'mill' if inside else self.folk_moment(key, LINES[key])
         lines = words[doing]

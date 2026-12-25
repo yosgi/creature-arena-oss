@@ -100,7 +100,11 @@ class MeadowWords:
         """How much the two know about waking it (STEPS), or None before they have met it."""
         flags = self.flags
         if 'flute' in flags:
-            return 'play' if f'mead_news:{PU}:found' in flags else 'his' if self.pu_known() else 'whose'
+            if f'mead_news:{PU}:found' in flags:
+                return 'play'
+            if f'mead_news:{PU}:his' in flags:  # he knew it before they had met Snorlax
+                return 'try' if 'meadow_met' in flags else None
+            return 'his' if self.pu_known() else 'whose'
         if self.flute_told():
             return 'told'
         if 'meadow_met' not in flags:
