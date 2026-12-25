@@ -175,8 +175,13 @@ class Panels:
         return point
 
     def battle_advice(self, i, s, buttons):
-        text = say('对手是 Lv.{level} 的{foe}。{advice}', foe=FORMS[s['form']],
-                   level=self.spot_level(i, s), advice=advice(self.players[i]['lead'], s['form']))
+        """The opponent, and how the partner in front stands against it. With the friend beside: of both,
+        in the same order for both, for they may be reading it together."""
+        first, *rest = dict.fromkeys(self.players[n]['lead'] for n in sorted(self.witnesses(i)))
+        text = say('对手是 Lv.{level} 的{foe}。{advice}', foe=FORMS[s['form']], level=self.spot_level(i, s),
+                   advice=advice(first, s['form']))
+        for lead in rest:
+            text += '\n'+advice(lead, s['form'])
         if s['kind'] == 'gym' and any(cmd in ('fight', 'coop') for cmd, _ in buttons):
             text += '\n馆主战无法撤退。落败会扣除一半金币。'
         return text
