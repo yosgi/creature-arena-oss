@@ -12,9 +12,19 @@ const walk = p => { for (let y = 0; y < 192; y++) for (let x = 0; x < 48; x++) {
 const roll = p => { for (let y = -13; y <= 0; y++) for (let x = -26; x < 26; x++) p.set(x, y, step(K('#c98f56'), 4.4 - Math.abs(y + 9) * .36 - (x % 8 === 0 ? 1.4 : 0))); for (const u of [-14, 12]) p.fill(u, -13, 2, 14, ROPE, 4); p.edge().shadow(0, 1, 28, 3) }
 const chime = (hex, tail) => (p, a) => { const s = Math.sin(a), k = Math.cos(a), at = (d, e = a) => [Math.sin(e) * d, Math.cos(e) * d]; p.line(0, 0, s * 5, k * 5, ROPE, 4); const [u, v] = at(9); p.ball(u, v, 4, 3.6, hex); p.set(u - 1, v - 2, [255, 255, 255]); const [e, f] = at(14); p.line(u, v + 3, e, f, ROPE, 4); const lean = a * 1.7; range(7, j => p.fill(Math.round(e + Math.sin(lean) * j) - 1, Math.round(f + j * Math.cos(lean * .6)), 3, 1, tail, j < 1 ? 5 : 3)); p.edge() }
 const sled = p => {
-  for (const y of [5, -3]) { p.fill(-18, y, 35, 2, '#7a4a34', 3); p.line(-18, y, -22, y - 5, '#7a4a34', 4, 2) }
-  range(5, k => p.plank(-16, -7 + k * 3, 32, 3, '#c98f56', 4)); for (const u of [-13, 11]) p.fill(u, -7, 2, 15, ROPE, 4)
-  range(16, k => p.line(-14 + k * 1.9, 1 + k % 3, -12 + k * 1.9, -8 - k % 3 * 2, STRAW, 3 + k % 3)); p.edge().shadow(0, 7, 21, 4)
+  // Seen from the side, nose to the right: two red runners that curl up in front, boards on struts,
+  // a back rest, a cushion of hay to sit on and the rope to hold on to.
+  for (const [y, v] of [[-3, 2], [6, 4]]) {
+    p.fill(-24, y, 42, 3, RED, v); p.fill(-24, y, 42, 1, RED, v + 1)
+    for (let a = 0; a < 4.2; a += .06) for (const d of [7, 8, 9]) p.set(18 + Math.sin(a) * d, y - 7 + Math.cos(a) * d, K(RED)[d === 7 ? v + 1 : v])
+    for (const x of [-18, -2, 12]) p.fill(x, y - 6, 3, 6, WOOD, 3)
+  }
+  range(4, k => p.plank(-22, -11 + k * 3, 38, 3, '#e0a868', 4 + k % 2))
+  p.fill(-24, -24, 4, 17, WOOD, 4); p.plank(-25, -25, 6, 4, '#e0a868', 5)
+  for (let j = 0; j < 9; j++) for (let i = 0; i < 26; i++) if (hash3(i, j, 8) < .94 && (i > 0 && i < 25 || j > 2)) p.set(-19 + i, -17 + j, K(STRAW)[2 + Math.floor(hash3(i >> 1, j, 3) * 3)])
+  range(9, k => p.line(-18 + k * 3, -16, -19 + k * 3 + k % 3, -20 - k % 2, STRAW, 4 + k % 2))
+  for (const x of [-12, 0]) p.fill(x, -17, 2, 9, RED, 4)
+  p.line(26, -9, 14, -14, ROPE, 5); p.line(14, -14, 6, -12, ROPE, 5); p.edge().shadow(0, 8, 25, 4)
 }
 const post = p => {   // the vane: a post with a wheel to turn and a dial below the rooster
   p.post(-2, -34, 5, 34, WOOD, .1); p.fill(-9, -8, 19, 8, '#9b8f84', 3); p.fill(-9, -8, 19, 2, '#9b8f84', 5); p.edge()
@@ -34,7 +44,7 @@ const pinwheel = hex => (p, a) => { blades(p, { r: 10, a, cloth: [hex, '#fff1d0'
 const CORNERS = [[20, 346, 0], [44, 306, 1], [22, 236, 2], [566, 250, 0], [566, 330, 2], [492, 226, 3]]
 
 const P = parts(), { still, turning, swinging } = P
-const WALK = still('gym:walk', [48, 192, 0, 0], walk), ROLL = still('gym:roll', [62, 24, 30, 18], roll), SLED = still('gym:sled', [54, 34, 27, 20], sled), POST = still('gym:post', [44, 54, 20, 44], post)
+const WALK = still('gym:walk', [48, 192, 0, 0], walk), ROLL = still('gym:roll', [62, 24, 30, 18], roll), SLED = still('gym:sled', [64, 46, 30, 32], sled), POST = still('gym:post', [44, 54, 20, 44], post)
 const SHUT = still('gym:shut', [66, 32, 9, 26], p => { ropes(p, { at: [0, 48], post: '#e8604a' }); range(4, k => { for (let j = 0; j < 6; j++) for (let i = j >> 1; i < 7 - (j >> 1); i++) p.set(5 + k * 11 + i, -10 + j + (k === 1 || k === 2 ? 1 : 0), K(k % 2 ? '#fff1d0' : '#e8604a')[4]) }) })
 const SHADE = turning('gym:shade', 24, QUARTER, [150, 150, 75, 75], (p, a) => blades(p, { r: 70, a, dark: [24, 44, 30] }))
 const GREAT = turning('gym:great', 24, QUARTER, [66, 66, 33, 33], (p, a) => blades(p, { r: 28, a, cloth: ['#e8604a', '#fff1d0'] }))

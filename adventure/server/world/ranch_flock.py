@@ -49,6 +49,21 @@ PASSED = max(a+_to_dog(way)/PACE for a, way in zip(LEAVES, WAYS))  # the last on
 HOME = max(a+far/PACE for a, far in zip(LEAVES, LENGTHS))  # all are in the fold
 
 
+LAST = max(range(COUNT), key=lambda i: LEAVES[i]+LENGTHS[i]/PACE)  # who comes in last
+
+
+def tail(minutes):
+    """Where the last sheep walks on the way home, in pixels, or None while it does not."""
+    left = (minutes-LEAVES[LAST])*PACE
+    if not 0 < left < LENGTHS[LAST]:
+        return None
+    for a, b in zip(WAYS[LAST], WAYS[LAST][1:]):
+        d = dist(a, b)
+        if left <= d:
+            return a[0]+(b[0]-a[0])*left/d, a[1]+(b[1]-a[1])*left/d
+        left -= d
+
+
 def grazing(minutes):
     """Sheep that hear the bucket and come: whoever is on the way out or home does not turn back."""
     return sum(a <= minutes <= b for a, b in zip(ARRIVES, LEAVES))

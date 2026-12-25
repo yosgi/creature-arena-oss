@@ -30,8 +30,8 @@ def amu_says(f, when, usual):
                 '铃铛一沾水就哑了。我听脚步，也认得出是哪一只。']
     if when == 'home':
         if f.farm_settled():
-            return ['大麦搬去草药房后头了。傍晚我替它数，数到十一，总想再找一只。']
-        return ['羊不用我数。大麦在路口点着头呢，它比我准。']
+            return ['大麦搬去草药房后头了。傍晚我替它数，数到十一，总想再找一只。', '傍晚最好听。铃铛一路响过来，每只都不一样。']
+        return ['羊不用我数。大麦在路口点着头呢，它比我准。', '傍晚最好听。铃铛一路响过来，每只都不一样。']
     if when == 'night':
         return [usual, '小声点。最边上那只耳朵灵，它一醒，全醒。']
     out = [usual, '刚梳完一只，还有十只排着队。都装没看见我。']
@@ -80,4 +80,7 @@ def line(f, name, usual):
     if name not in LINES or not f.tide_story['active']:
         return None
     rows = LINES[name](f, f.farm_time(), usual)
-    return rows[f.life.day(f.now) % len(rows)]
+    today, (day, said) = f.life.day(f.now), f.lines_said.get(name, (None, 0))
+    said = said+1 if day == today else 0  # whoever asks again hears the next one
+    f.lines_said[name] = today, said
+    return rows[(today+said) % len(rows)]

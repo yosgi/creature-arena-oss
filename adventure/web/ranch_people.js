@@ -624,7 +624,7 @@ function uneasy(art, c, objects, t, now, ids) {
     const [u, v] = at(x, y), near = watcher(u, v), k = (now + n * 1.7) % 7, step = k < 1.6 ? k / 1.6 : k < 2.2 ? 1 : k < 3 ? 1 - (k - 2.2) / .8 : 0
     objects.push([v, () => {
       art.sprite(ids.mareep, u + step * 15 + (k > 1.6 && k < 2.2 ? sin(t * 40) : 0), v, k < 3 ? 6 : 2, k < 1.6 || k > 2.2 && k < 3 ? 'Walk' : 'Idle', 1, t + n, false, true)
-      if (k > 1.6 && k < 3 && hypot(near[0] - u, near[1] - v) < 190) drawEmote(c, n ? EMOTES.question : EMOTES.alert, u + step * 15, v, t, 27)
+      if (n && k > 1.6 && k < 3 && hypot(near[0] - u, near[1] - v) < 190) drawEmote(c, EMOTES.question, u + step * 15, v, t, 27)
     }])
   }
 }

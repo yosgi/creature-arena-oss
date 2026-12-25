@@ -332,7 +332,7 @@ class RanchStoryTest(unittest.TestCase):
                 field.act(seat, 'dismiss', None)
             # Whoever follows later is not told the same again.
             self.assertIsNone(field.panel[seat])
-            self.assertEqual('叫不醒的小羊', field.goal(seat)['name'])
+            self.assertEqual('有人在喊', field.goal(seat)['name'])
             self.assertTrue(field.nearest(seat, FRAUD)['call'])
             field.players[seat].update(region=Z('windmill_meadow'), pos=center(58, 24))
             field.cross(seat, gate)
@@ -393,7 +393,7 @@ class RanchStoryTest(unittest.TestCase):
             field = self.start(solo=True)
             self.choose(0, 'refuse', self.talk(0))
             self.inspect_bell(0)
-            self.assertEqual(8, len(self.talk(0)['dialogue']))
+            self.assertEqual(10, len(self.talk(0)['dialogue']))
             field.act(0, 'dismiss', None)
             self.lose(0, outcome)
             field = self.restore()

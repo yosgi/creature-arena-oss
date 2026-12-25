@@ -38,6 +38,8 @@ function along(path, s) {
 const sets = lengths.map((_, i) => OUT + (COUNT - 1 - i) * HURRY), arrives = sets.map((m, i) => m + lengths[i] / PACE)
 // How many have walked past the dog this evening, and the minute of the last one.
 export const LAST = Math.max(...leaves.map((m, i) => m + toDog[i] / PACE))
+// Who comes in last, and looks round at whoever walks along.
+const TAIL = leaves.map((m, i) => m + lengths[i] / PACE).reduce((b, m, i, all) => m > all[b] ? i : b, 0)
 export const passing = minutes => leaves.filter((m, i) => minutes >= m + toDog[i] / PACE).length
 // How far sheep i is on its way home, in pixels: 0 on the pasture.
 function way(i, m) {
@@ -96,7 +98,8 @@ export default {
       u += give[0]; v += give[1]
       ;[u, v] = keep(u, v)
       if (u < view.x - 40 || u > view.x + view.w + 40 || v < view.y - 10 || v > view.y + view.h + 60) continue
-      const face = push > 6 ? FACE(p[0] - u, p[1] - v) : FACE(dx, dy), size = .86 + rnd(i, 3) * .2
+      const back = i === TAIL && walk && m > leaves[i] && d < 90 && (t + 1) % 4 < .7
+      const face = push > 6 || back ? FACE(p[0] - u, p[1] - v) : FACE(dx, dy), size = .86 + rnd(i, 3) * .2
       objects.push([v, () => {
         E.wild('mareep', u, v, sleeps ? [1, 7, 2, 6][i % 4] : face, sleeps ? 'Sleep' : walk ? 'Walk' : 'Idle', size, t * (sleeps ? .5 : 1) + i * .7)
         // A blade of grass in the mouth of those who chew.

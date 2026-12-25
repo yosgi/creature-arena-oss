@@ -22,6 +22,9 @@ CALLS = 10  # seconds between two calls to the one with the blanket
 # Seconds after another notice: only the last one is sent, and each can be read for 2.4 (NOTICE_MS in
 # web/field.js).
 NEXT = 2.5
+# What they are called before anybody has told their names (Old Du does).
+DOG = 'farm_dog'
+STRANGERS = {DOG: '坐在路口的老狗', EWE: '卧在干草上的老羊'}
 SLEEPERS = {LAMB: 'lamb', EWE: 'ewe'}
 COVERED = {'lamb': '小卷往毯子底下拱了拱，尾巴尖亮了一下，睡得更沉了。',
            'ewe': '白糖低头闻了闻毯子，把下巴搁在上面，慢慢闭上了眼睛。'}
@@ -76,9 +79,22 @@ class RanchBlanket:
         """Whoever stands at the sheep without the blanket reads what is missing."""
         bearer = self.farm_bearer()
         for s in spots:
+            name = self.farm_unknown(i, s['id'])
+            if name:
+                s['name'] = name
             if (bearer not in (None, i) and SLEEPERS.get(s['id']) == self.farm_carried() and not s.get('awake')
                     and not self.farm_near(bearer, s)):
                 s['verb'] = '等好友抱毯子来'
+
+    def farm_unknown(self, i, key):
+        """What trainer i calls somebody whose name nobody has said yet, or None."""
+        if key in STRANGERS:
+            return None if 'farm_heard' in self.flags else STRANGERS[key]
+        if key == 'ranch_fraud':
+            return None if key in self.seen[i] or {'ranch_choice', key} & self.flags.keys() else '喊人的陌生人'
+        if key == LAMB:
+            return None if {'ranch_evidence', 'ranch_fraud'} & self.flags.keys() else '打盹的小羊'
+        return None
 
     def farm_near(self, seat, s):
         p = self.players[seat]

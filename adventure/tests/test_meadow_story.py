@@ -335,7 +335,7 @@ class Push(unittest.TestCase):
         self.assertEqual((FRAUD, '牧场', RANCH), goal())
         self.assertEqual('麦田小径', GATES[MEADOW][f.view(0)['goal']['via']]['name'])
         f.players[0].update(region=RANCH, pos=center(5, 24))
-        self.assertEqual((FRAUD, '叫不醒的小羊', RANCH), goal())
+        self.assertEqual((FRAUD, '牧场', RANCH), goal())
         f.flags[FRAUD] = '1'
         f.players[0].update(region=MEADOW, pos=center(40, 24))
         self.assertEqual('wind', goal()[0])
