@@ -203,6 +203,23 @@ class Company(unittest.TestCase):
                 self.assertGreater(clean, 3)
                 self.assertLess(under, 4)
 
+    def test_below_a_tall_one_with_the_box_at_the_bottom(self):
+        """1P under Ampharos in Tide Town: the box used to lie over half of the trainer."""
+        got = node(self.MORE+"""
+          const box=[[45,174,435,264]], bad=[]
+          for(const seat of [0,1]) for(const right of [0,1]) for(const at of [[700,600],[700,1190],[60,1190],[1440,700]]) for(const dx of [-30,30]) for(const [tall,dy] of [[64,24],[64,44],[90,30]]) for(let n=0;n<16;n+=2) for(const far of [170,420]) {
+            const friend=[at[0]+far*Math.cos(n*Math.PI/8),at[1]+far*Math.sin(n*Math.PI/8)]
+            if(friend[0]<20||friend[0]>W-20||friend[1]<60||friend[1]>H-8) continue
+            const thing={box:[at[0]+dx-22,at[1]-dy-tall,at[0]+dx+22,at[1]-dy+2],face:0}, things=[[],[]]; things[seat]=[thing]
+            const P=seat?[friend,at]:[at,friend]; t+=5
+            const o=look(...P,{things,boxes:box,right}), own=o.bodies[seat]
+            const covered=o.bodies.some(b=>S.overlap(b,box[0])||b[1]<-1||b[0]<-1||b[2]>w+1)
+            // Trainer and creature together are higher than the free part in the last case: then its head and face.
+            const part=tall===90?M.mainPart(thing,at):thing.box
+            if(covered||Math.min(...clear(o)||[9])<3||seen(o,seat,part)>=1) bad.push([seat,right,at,dx,tall,n,far,own.map(Math.round),seen(o,seat,part)|0]) }
+          out([bad.length,bad.slice(0,6)])""")
+        self.assertEqual(0, got[0], got[1])
+
     def test_a_thing_between_two_who_have_just_parted(self):
         got = node(self.MORE+"""
           const bad=[]; let step=0

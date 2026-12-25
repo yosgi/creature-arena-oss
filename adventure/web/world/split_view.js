@@ -53,6 +53,17 @@ function makeRoom({ at, groups, ux, uy, w, h, floor, corner, low }) {
   return { ...first, level: [1, 1] }
 }
 
+// The same while both share one picture: it moves as a whole until all of them are in it, or at least the
+// main parts (fits: all of them).
+function makeWhole({ at, groups, w, h, floor, corner, low }) {
+  for (const level of [LEVELS[0], LEVELS[3]]) {
+    const all = union(groups(level)), on = p => moved(all, [-p[0], -p[1]]), start = on(at[0])
+    const frame = [EDGE, EDGE, w - EDGE, floor(start) - EDGE], [dx, dy] = into(start, frame), to = corner(at[0][0] - dx, at[0][1] - dy, low), b = on(to)
+    if (b[0] > frame[0] - 1 && b[1] > frame[1] - 1 && b[2] < frame[2] + 1 && b[3] < frame[3] + 1) return { at: [to, to], fits: !level[0] }
+  }
+  return { at, fits: false }
+}
+
 // How far the line has to leave the middle of the picture, along the direction from the first trainer to
 // the second, to be clear of both bodies. room: what is left between them.
 export function lineOffset(bodies, ux, uy, w, h) {
@@ -121,9 +132,10 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   const groups = level => seats.map(i => group(i, level[i]))
   const floor = b => Math.min(h, ...boxes.filter(q => q[2] > b[0] && q[0] < b[2] && q[1] > h * .25).map(q => q[1]))
   const plan = company && two ? makeRoom({ at: goal, groups, ux, uy, w, h, floor, corner, low: boxes.length ? h : 0 }) : null
-  const crowded = plan && open && two === 1 && !(plan.fits && !plan.level[0] && !plan.level[1])
+  const whole = company && two < 1 ? makeWhole({ at: goal, groups, w, h, floor, corner, low: boxes.length ? h : 0 }) : null
+  const crowded = open && company && !(two < .5 ? whole.fits : plan.fits && !plan.level[0] && !plan.level[1])
   const e = turned(t, open, hit || crowded)
-  const push = seats.map(i => glide('push' + i, t, plan ? plan.at[i].map((v, n) => (v - goal[i][n]) * two) : [0, 0]))
+  const push = seats.map(i => glide('push' + i, t, [0, 1].map(n => (plan ? (plan.at[i][n] - goal[i][n]) * two : 0) + (whole ? (whole.at[i][n] - goal[i][n]) * (1 - two) : 0))))
   if (push.some(p => p[0] || p[1])) out = seats.map(i => corner(out[i][0] + push[i][0], out[i][1] + push[i][1], h))
   let stand = plan ? plan.at : goal, level = plan?.level || [0, 0], turn = [ux, uy]
   if (e || crowded) {
@@ -142,13 +154,17 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   function beside(i, side) {
     const l = side * w / 2, r = l + w / 2, [x, y] = people[i].at
     const [u, v] = glide('side' + i, t, open ? placeBeside(i, side) : aimed('side' + i)), [a, b] = corner(x - u, y - v, h)
-    return [clamp(a, x - r + SIDE, x - l - SIDE), b]
+    // At the edge of the map the half looks past it rather than cut anybody off.
+    const g = around(i, side), [before, after] = glide('margin' + i, t, open ? [Math.max(SIDE, PAD - g[0]), Math.max(SIDE, PAD + g[2])] : aimed('margin' + i))
+    return [clamp(a, x - r + after, x - l - before), b]
   }
+  // The trainer and what the half has to show, measured from the feet.
+  function around(i, side) { return moved(group(i, +!fitsBeside(group(i, 0), topBeside(side))), people[i].at.map(v => -v)) }
   function placeBeside(i, side) {
     const l = side * w / 2, r = l + w / 2, [x, y] = people[i].at, up = BODY.up + (people[i].up || 0)
     const top = topBeside(side)
     if (company && things[i].length) {
-      const full = group(i, 0), g = moved(fitsBeside(full, top) ? full : group(i, 1), [-x, -y])
+      const g = around(i, side)
       return [clamp((l + r - g[0] - g[2]) / 2, l + SIDE, r - SIDE), Math.max(up + GAP, Math.min(Math.max(h * .55, GAP - g[1]), top - GAP - g[3]))]
     }
     const q = speakers[i], near = q && Math.abs(q[0] - x) < w / 4 && Math.abs(q[1] - y) < 80 ? q : null
