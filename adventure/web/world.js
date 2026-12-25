@@ -967,8 +967,8 @@ export function drawView(c,s,me,w,h,t,cam) {
       }
       else if(meadow.dozing(s,i,t))meadow.doze(art,c,s,i,a,b,t,(u,v)=>hero(art.dressed(p.look,p.outfit,p.accessories),u,v,0,null,1))
       else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t)-meadow.lift(s,i,t),face,step,p.sneak?.92:1)
-      if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
-      if(!chair && !p.ride && !aboard && !meadow.dozing(s,i,t))meadow.wear(art,c,s,i,a,b-meadow.lift(s,i,t),p.face,t)
+      if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,held?.face??face,p.sneak?.92:1)
+      if(!chair && !p.ride && !aboard && !meadow.dozing(s,i,t))meadow.wear(art,c,s,i,a,b-meadow.lift(s,i,t),held?.face??face,t)
       const full=c.globalAlpha
       c.globalAlpha=full*egg.tagAlpha(i)
       if (tag) onTop(c,()=>{

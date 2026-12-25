@@ -252,6 +252,17 @@ class RealTalkTest(unittest.TestCase):
                 if spot:
                     self.assertEqual([center(*spot)]*2, [f.attention(i) for i in (0, 1)])
 
+    def test_a_thing_lies_where_it_says(self):
+        """Partners keep out of the way of the thing itself, also when it lies beside or in front."""
+        for key, s in PLAY.items():
+            if s['do'] == 'seat':
+                continue
+            f = self.f = field()
+            (x, y), (dx, dy) = center(*s['at']), s.get('aim', (0, -1))
+            f.players[0].update(region=s['z'], pos=[x, y])
+            f.play_at = {key: f.now}
+            self.assertEqual([x+dx*TILE, y+dy*TILE], f.attention(0), key)
+
     def test_hands_on_a_thing_keep_their_place(self):
         """Things with `work` let go of whoever moves: a place of their own comes first there, and
         elsewhere the press counts at once."""

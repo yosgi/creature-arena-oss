@@ -20,6 +20,7 @@ from stories.ranch_eggs import BIRD, COUNT_HOME, DOGS, ranch_eggs
 from stories.ranch_letter import (DAIRYMAID, FLOWN, KITE, KITE_KID, LETTER, REPLY, RanchLetter,
                                   letter_broken_off, letter_open, letter_sent, letter_turns_back)
 from stories.ranch_stage import perform, staged_panel, trail, trail_time
+from world import ranch_flock
 from world.places import SPOTS
 from world.regions import Z, center
 
@@ -320,8 +321,11 @@ class RanchLife(RanchBlanket, RanchLetter):
         first = {'home': '一只老卡蒂狗坐在路口，看着羊群往回走。每过去一只，它就点一下头。',
                  'day': '一只老卡蒂狗坐在路口，望着坡下吃草的羊。望一只，点一下头。',
                  'night': '圈里的羊都睡了，野地里还有几只在溜达。老卡蒂狗坐在路口，只对着羊圈，一下一下地点头。'}
-        if 18.5 <= self.life.hour(self.now) < 19:  # the last ones are still on their way (ranch_flock.js)
-            first['night'] = '最后几只羊正往圈里走。老卡蒂狗坐在路口，望着它们的背影，一下一下地点头。'
+        minutes = self.life.hour(self.now)*60
+        if minutes >= ranch_flock.HOME:
+            first['home'] = '羊都进圈了。老卡蒂狗还坐在路口，对着羊圈，一下一下地点头。'
+        elif minutes >= ranch_flock.PASSED:  # the last ones are still on their way
+            first['home'] = '最后几只羊正往圈里走。老卡蒂狗坐在路口，望着它们的背影，一下一下地点头。'
         return said(('旁白', first[self.farm_time()]),
                     ('旁白', '点到第十一下，它停住了，站起来朝路上望了望，又坐下。'),
                     ('B', '它在数羊。还差一只没回来。')), []

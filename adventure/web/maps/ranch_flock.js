@@ -1,12 +1,15 @@
 // The eleven sheep of the ranch. By day they graze under the oak, from 17:00 they walk home in
 // single file past old Damai, sleep in the fold and go out again at 6:30. Where a sheep is follows
 // from the clock alone; only small things (making way, seeking shelter) are remembered.
+import { inMinutes } from '../world/day.js'
 const T = 24, U = x => x * T + 12, V = y => y * T + 21
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k)
 const rnd = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s) }
 const FACE = (dx, dy) => (Math.round(Math.atan2(-dx, dy) * 4 / Math.PI) + 8) % 8
 export const COUNT = 11
-const LEAVE = 1020, GAP = 7, OUT = 390, PACE = 13.5  // minutes of the day; pixels per minute
+const LEAVE = 1020, OUT = 390  // minutes of the day
+// Real seconds, however long an hour of the game is (server/world/ranch_flock.py has the same).
+const SECOND = inMinutes(1), PACE = 40.5 / SECOND, GAP = 4 * SECOND, HURRY = 4 / 3 * SECOND  // pixels per minute; minutes
 const DOG_ROW = V(25)
 // Grazing places in the paddock and sleeping places in the fold.
 const GRASS = [[9, 38.4], [10.4, 32.2], [13, 36], [16.6, 36.4], [8.9, 33.4], [11.6, 38.6], [13.4, 40.2], [17.6, 38], [10.8, 40.4], [12.8, 33.2], [16.8, 33.8]]
@@ -32,11 +35,13 @@ function along(path, s) {
   for (let n = 1; n < path.length; n++) { const [a, b] = path[n - 1], [x, y] = path[n], d = Math.hypot(x - a, y - b); if (s <= d) return [a + (x - a) * s / d, b + (y - b) * s / d, x - a, y - b]; s -= d }
   return [...path.at(-1), 0, 1]
 }
-// How many have walked past the dog this evening.
+const sets = lengths.map((_, i) => OUT + (COUNT - 1 - i) * HURRY), arrives = sets.map((m, i) => m + lengths[i] / PACE)
+// How many have walked past the dog this evening, and the minute of the last one.
+export const LAST = Math.max(...leaves.map((m, i) => m + toDog[i] / PACE))
 export const passing = minutes => leaves.filter((m, i) => minutes >= m + toDog[i] / PACE).length
 // How far sheep i is on its way home, in pixels: 0 on the pasture.
 function way(i, m) {
-  const out = OUT + (COUNT - 1 - i) * 4
+  const out = sets[i]
   if (m < out) return lengths[i]
   if (m < leaves[i]) return clamp(lengths[i] - (m - out) * PACE, 0, lengths[i])
   return Math.min(lengths[i], (m - leaves[i]) * PACE)
@@ -46,12 +51,19 @@ function browse(i, t, span = 34) {
   const q = t / (11 + i % 4) + i * .37, n = Math.floor(q), k = soft(clamp((q - n) * 4)), at = m => [(rnd(i, m) - .5) * span * 2, (rnd(i, m + 50) - .5) * span], a = at(n), b = at(n + 1)
   return { x: mix(a[0], b[0], k), y: mix(a[1], b[1], k), dx: b[0] - a[0], dy: b[1] - a[1], walk: k > 0 && k < 1 }
 }
-// The clock of the game runs in whole minutes, three to a second; in between it is smoothed here.
+// The page gets whole minutes; in between the clock runs on here at its own even pace. It is put right
+// only when it leaves the minute that it should be in, or every step of a minute would be a jerk.
 export function clock(o, minutes, dt) {
-  if (o.m === undefined || Math.abs(minutes - o.m) > 6) o.m = minutes
-  else if (dt) o.m += dt * 3 + (minutes + .5 - o.m - dt * 3) * Math.min(1, dt * .6)
+  if (o.m === undefined || Math.abs(minutes + .5 - o.m) > .5 + 3 * SECOND) o.m = minutes
+  else if (dt) {
+    const slack = .25 * SECOND, off = Math.min(0, minutes + 1 + slack - o.m) + Math.max(0, minutes - slack - o.m)
+    o.m += dt * SECOND + off * Math.min(1, dt * .5)
+  }
   return o.m
 }
+// The minute at which the sheep are drawn, for the dog who counts them.
+let shown = {}
+export const sheepTime = minutes => Math.abs(shown.m - minutes) < 1 + 3 * SECOND ? shown.m : minutes
 const near = (people, u, v) => people.reduce((b, p) => Math.hypot(p[0] - u, p[1] - v) < Math.hypot(b[0] - u, b[1] - v) ? p : b, [-9999, -9999])
 
 export default {
@@ -60,14 +72,15 @@ export default {
     const { t, o, objects, people, view, art } = E, dt = o.t === undefined ? 0 : clamp(t - o.t, 0, .1)
     o.t = t
     const m = clock(o, E.minutes ?? 720, dt)
+    shown = o
     if (view.x > 24 * T || view.y > 45 * T || view.y + view.h < 13 * T) return
     o.wet = clamp((o.wet ?? ((E.wet || 0) > .3 ? 1 : 0)) + ((E.wet || 0) > .3 ? dt : -dt) * .16)
     const call = E.row('ranch_bucket')?.ago ?? 99, caller = near(people, U(17), V(32))
     for (let i = 0; i < COUNT; i++) {
       const w = way(i, m), q = browse(i, t), home = w >= lengths[i], grazing = w <= 0
-      let [u, v, dx, dy] = along(paths[i], w), walk = !home && !grazing, sleeps = home && (m > 1140 || m < 380)
-      if (m < leaves[i] - 1 && !grazing) { dx = -dx; dy = -dy }
-      const free = clamp((Math.min(leaves[i] - m, m - 460) / 12)) * (grazing ? 1 : 0)
+      let [u, v, dx, dy] = along(paths[i], w), walk = !home && !grazing, sleeps = home && (m > 1110 || m < 380)
+      if (m < leaves[i] - SECOND / 3 && !grazing) { dx = -dx; dy = -dy }
+      const free = clamp((Math.min(leaves[i] - m, m - arrives[i]) / (4 * SECOND))) * (grazing ? 1 : 0)
       if (grazing) { u += q.x * free; v += q.y * free; dx = q.dx; dy = q.dy; walk = q.walk && free > .5 }
       // In the rain they stand together under the oak.
       if (grazing && o.wet) { const a = i * 2.4, k = soft(o.wet), x = U(10.2 + i % 6 * .72), y = V(41.05 + (i / 6 | 0) * .85) + Math.sin(a) * 3; if (k < 1) { dx = x - u; dy = y - v; walk = true } else walk = false; u = mix(u, x, k); v = mix(v, y, k) }

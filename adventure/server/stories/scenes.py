@@ -88,22 +88,6 @@ def scene_of(field, i, but=''):
     return '', ''
 
 
-ENTER, LEAVE = 9*TILE, 11*TILE  # whoever comes this near watches a scene, until they are so far away
-
-
-def watches(field, name, start, i, far):
-    """For the hook `hush`: whether a trainer this many pixels away watches a scene. The edge is
-    wider on the way out, so that no button flickers. start: when the scene began; a new one is
-    judged anew. Nothing here is saved."""
-    seen = field.__dict__.setdefault('scene_watchers', {})
-    near = far < (LEAVE if seen.get((name, i)) == start else ENTER)
-    if near:
-        seen[name, i] = start
-    else:
-        seen.pop((name, i), None)
-    return near
-
-
 def hushed(field, i):
     """What a trainer in the middle of a scene hears who wants something else, or ''."""
     return scene_of(field, i)[1]

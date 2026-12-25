@@ -9,6 +9,7 @@ from creatures.field_data import FORMS, partner_rarity
 from i18n import say
 from stories import registry
 from world import swimmers
+from world.day import HOUR
 from world.regions import (GATES, OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, REGION_IDS, cell,
                            center, clear, counter_cell, keeper_cell, neighbours, route)
 from world.rooms import ROOMS as OWN_ROOMS
@@ -75,7 +76,6 @@ KEEPERS = {ROOM_POS[k]: v for k, v in {
     'room.herbalist': ('薄荷', 7, 'green_dress', '闻到了吗？今天晒的是甜树果。', '出远门的话，多带几颗球准没错。'),
     'room.maple_bakery': ('枫婆婆', 4, 'granny', '来得正好，枫糖卷还热着。', '不着急，慢慢挑。试吃的那块不算钱。'),
 }.items()}
-HOUR = 60  # real seconds: a day is 24 minutes, ten of them until it gets dark on the first one
 
 
 # Residents take a short walk between two stops, then walk home at dusk.
