@@ -32,8 +32,8 @@ msgid "哎呀，风跟着你跑了！我服气。"
 msgstr "Oh no, the wind ran off with you! I give in."
 
 #: server/activities/gym_puzzles.py
-msgid "嘿嘿，这阵风是我的！去草地上抓几个伙伴，练一练再来。"
-msgstr "Hehe, this wind is mine! Catch a few partners in the grass, train a bit, and come back."
+msgid "我的伙伴全靠电。草原上的毽子草不怎么怕，抓一只练练再来！"
+msgstr "My whole team runs on electricity. The Hoppip on the meadow hardly mind it. Catch one, train up and come back!"
 
 #: server/activities/gym_puzzles.py
 msgid "便当好了！——两份！"

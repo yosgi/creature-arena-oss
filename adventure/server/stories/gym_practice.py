@@ -1,42 +1,78 @@
 """After a defeat in a gym somebody says what helps, and the journal leads to the wild ones.
 
-The leader says it in the room (LINES in activities/gym_puzzles.py). From then on the goal of the
-journal is the grass nearby, until this trainer has caught another partner or their best three are up
-to it. It is only a reminder: the gym stays open, and it is as hard as before.
+The leader says it in the room (LINES in activities/gym_puzzles.py), and in solo play the companion
+offers to come along. From then on the goal of the journal is the grass nearby, until the team of this
+trainer is up to it. It is only a reminder: the gym stays open, and it is as hard as before.
 
 A new gym needs one entry in PLACES. The Tide gym has a reminder of its own, woven into the story of
 Ampharos (tide_untrained in tide.py).
 """
 from collections import namedtuple
+from math import dist
 
+from i18n import say
 from stories.episode import Episode
 from world.places import SPOTS
-from world.regions import Z
+from world.regions import Z, cell
 
 # trained: levels of a trainer's best three, together, from which on the reminder stops;
 # grass: where the wild ones are, (zone, x, y); hint: the words of the journal.
-Practice = namedtuple('Practice', 'trained grass hint')
+# helper: a wild partner that does well against this leader, or '' where any new partner ends the
+# reminder; helped: what the best three need with the helper among them; home: where it lives, and
+# find: the words of the journal until it is caught.
+Practice = namedtuple('Practice', 'trained grass hint helper helped home find', defaults=('', 0, None, ''))
+# Bellamy has nothing but Electric partners at level 9, and no Ground type can be reached before her. Won
+# alone, from the balance report: with three of any kind 9 of 48 at 16 together, 15 of 32 at 27 and 24 of
+# 32 at 30; with a Hoppip among the three 65 of 96 at 21 and 85 of 96 at 24. With the companion and a
+# Hoppip at 21: 24 of 24.
 PLACES = {
-    # Measured alone, a starter with Sentret and Mareep (simulated, 32 to 48 fights each): three of
-    # Lv 8 or 9 (25 together) win 35 percent, 27 or 28 together 44 to 47, three of Lv 10, the cap here, 75.
-    'wind': Practice(27, (Z('ranch'), 27, 4), '谷仓后面的草地上有野生宝可梦。抓几个伙伴，练一练，再去找铃野。'),
+    'wind': Practice(30, (Z('ranch'), 27, 4), '带上毽子草，在谷仓后面的草地上练一练，再去找铃野。',
+                     'hoppip', 21, (Z('windmill_meadow'), 49, 27),
+                     '铃野的伙伴全靠电，毽子草不怎么怕。去风车草原上抓一只。'),
 }
+WITH_MATE = '挑战时选「邀请同伴」，{name}就一起上。'
+OFFERS = ('下回叫上我嘛，我们一起上！', '两个人一起，总比一个人强。下回带上我！')
+OFFER_AFTER = 4.5  # seconds after the result is closed: the leader speaks first
+
+
+def fighters(field, i):
+    """The best three of the team of trainer i."""
+    team = [field.books[i][n] for n in field.party[i]]
+    return sorted(team, key=lambda m: m['level'], reverse=True)[:3]
 
 
 def untrained(field, i, gym):
     """Whether to remind trainer i, beaten in this gym."""
     lost = field.gym_defeats[i].get(gym)
-    if gym not in PLACES or lost is None or field.seen[i].get(gym) == '胜利' or len(field.books[i]) > lost:
+    if gym not in PLACES or lost is None or field.seen[i].get(gym) == '胜利':
         return False
-    best = sorted((field.books[i][n]['level'] for n in field.party[i]), reverse=True)[:3]
-    return sum(best) < PLACES[gym].trained
+    place, best = PLACES[gym], fighters(field, i)
+    if not place.helper and len(field.books[i]) > lost:
+        return False
+    helped = place.helper and any(m['key'] == place.helper for m in best)
+    return sum(m['level'] for m in best) < (place.helped if helped else place.trained)
+
+
+def helper_place(field, i, place):
+    """Where the helper lives: beside the nearest one that is about today."""
+    z, x, y = place.home
+    wild = [m['home'] for m in field.local[z].values() if m['key'] == place.helper]
+    p = field.players[i]
+    if wild:
+        at = p['pos'] if p['region'] == z else wild[0]
+        x, y = cell(min(wild, key=lambda q: dist(q, at)))
+    return z, x, y
 
 
 def goal_location(field, i, key):
     if not untrained(field, i, key):
         return None
     place = PLACES[key]
-    return dict(SPOTS[key], **dict(zip('zxy', place.grass)), next=place.hint)
+    finds = place.helper and all(m['key'] != place.helper for m in field.books[i])
+    at, hint = (helper_place(field, i, place), place.find) if finds else (place.grass, place.hint)
+    if field.solo:
+        hint = say('{mate}{hint}', hint=say(hint), mate=say(WITH_MATE, name=field.partner_name(i)))
+    return dict(SPOTS[key], **dict(zip('zxy', at)), next=hint)
 
 
 def after_battle(field, trial, outcome):
@@ -44,10 +80,27 @@ def after_battle(field, trial, outcome):
     if gym in PLACES and outcome == 'B':
         for seat in trial.seats:
             field.gym_defeats[seat][gym] = len(field.books[seat])
+        if field.solo and not trial.coop:
+            field.gym_offer = [gym, None]
         field.want_save = True
 
 
+def tick(field, dt):
+    """In solo play the companion watched it and would have liked to help."""
+    offer = field.gym_offer
+    if not offer or field.fights[0] or field.results[0]:
+        return
+    gym, at = offer
+    if at is None:
+        offer[1] = field.now+OFFER_AFTER
+    elif field.now >= at:
+        field.gym_offer = None
+        if field.players[0]['region'] == field.players[1]['region'] == SPOTS[gym]['z'] and not field.panel[0]:
+            field.speak_up(1, OFFERS[field.tries.get(gym, 1) % len(OFFERS)])
+
+
 def start(field):
+    field.gym_offer = None  # [gym, when the companion says that she would come along]
     field.gym_defeats = [{}, {}]  # by seat: {gym: how many partners they had when they lost there}
 
 
@@ -60,6 +113,7 @@ def load(field, value):
 EPISODE = Episode(
     'gym_practice',
     start=start,
+    tick=tick,
     goal_location=goal_location,
     after_battle=after_battle,
     save_key='gymPractice',

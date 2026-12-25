@@ -8,6 +8,7 @@ from math import dist
 from pathlib import Path
 from unittest import mock
 
+from battle.encounter import member
 from field.interact import GOODS
 from rooms.room import Room
 from stories import gym_practice
@@ -16,7 +17,7 @@ from stories.lake import FIRST
 from stories.ranch import CALL, CHOICE, EVIDENCE, FRAUD, HUT, RANCH
 from stories.ranch_life import WEAVER, WOOL
 from world.places import GYM_STAFF, SPOTS
-from world.regions import GATES, MAPS, OUTDOORS, REGION_IDS, cell, center, clear, counter_cell, route
+from world.regions import GATES, MAPS, OUTDOORS, REGION_IDS, Z, cell, center, clear, counter_cell, route
 
 
 class Journal(unittest.TestCase):
@@ -241,8 +242,15 @@ class Defeat(Journal):
         self.assertNotIn('hint', self.goal())
         self.lose()
         goal = self.goal()
-        self.assertEqual(('wind', RANCH), (goal['id'], goal['z']))
-        self.assertIn('抓几个伙伴', goal['hint'])
+        self.assertEqual('wind', goal['id'])
+        self.assertIn('毽子草', goal['hint'])
+        # Without one that does well against her it leads to the meadow, to one that is about today.
+        x, y = goal['x'], goal['y']
+        self.assertEqual(Z('windmill_meadow'), goal['z'])
+        self.assertIn((x, y), {cell(m['home']) for m in f.local[goal['z']].values() if m['key'] == 'hoppip'})
+        self.catch('hoppip', 4)
+        goal = self.goal()
+        self.assertEqual((RANCH, *PLACES['wind'].grass[1:]), (goal['z'], goal['x'], goal['y']))
         f.act(0, 'goal', None)
         self.assertTrue(self.walk(lambda: f.players[0]['region'] == RANCH))
         self.walk(lambda: False, 1)
@@ -253,12 +261,64 @@ class Defeat(Journal):
             x, y = PLACES['wind'].grass[1:]
             self.assertTrue(self.walk(lambda: dist(f.players[0]['pos'], center(x, y)) < 30, 60))
 
+    def catch(self, key, level):
+        self.f.add_mon(0, member(key, level, 9))
+
+    def train(self, *levels):
+        f = self.f
+        for n, level in zip(f.party[0], levels):
+            f.books[0][n]['level'] = level
+
+    def test_without_one_about_it_leads_to_where_they_live(self):
+        f = self.f
+        z = Z('windmill_meadow')
+        f.local[z] = {k: m for k, m in f.local[z].items() if m['key'] != 'hoppip'}
+        self.stand(RANCH, 30, 26)
+        self.lose()
+        goal = self.goal()
+        self.assertEqual(PLACES['wind'].home, (goal['z'], goal['x'], goal['y']))
+
+    def test_a_new_partner_is_enough_where_no_helper_is_named(self):
+        f, plain = self.f, gym_practice.Practice(13, PLACES['wind'].grass, 'x')
+        with mock.patch.dict(PLACES, wind=plain):
+            self.stand(RANCH, 30, 26)
+            self.lose()
+            self.assertTrue(gym_practice.untrained(f, 0, 'wind'))
+            self.assertEqual(plain.grass, tuple(self.goal()[k] for k in 'zxy'))
+            self.catch('sentret', 3)
+            self.assertFalse(gym_practice.untrained(f, 0, 'wind'))
+
+    def test_the_companion_offers_to_come_along(self):
+        for coop, played in ((False, True), (True, False)):
+            with self.subTest(coop=coop):
+                self.setUp()
+                f, z = self.f, SPOTS['wind']['z']
+                f.solo = True
+                self.stand(z, 12, 6)
+                f.players[1].update(region=z, pos=center(13, 6))
+                trial = mock.Mock(site=SPOTS['wind'], seats=[0], duel=False, coop=coop)
+                with mock.patch.object(f, 'speak_up') as said:
+                    gym_practice.after_battle(f, trial, 'B')
+                    f.results[0] = {'result': 'defeat'}
+                    gym_practice.tick(f, .1)
+                    f.now += 20
+                    gym_practice.tick(f, .1)
+                    said.assert_not_called()  # the result is still on the screen
+                    f.results[0] = None
+                    gym_practice.tick(f, .1)
+                    f.now += gym_practice.OFFER_AFTER
+                    for _ in range(3):
+                        gym_practice.tick(f, .1)
+                    self.assertEqual(played, said.called)
+                    self.assertLessEqual(said.call_count, 1)
+                self.assertIn(f.partner_name(0), self.goal()['hint'])
+
     def goal(self):
         return self.f.goal(0)
 
-    def test_it_ends_with_a_new_partner_a_strong_team_or_the_badge(self):
-        f = self.f
-        for end in ('partner', 'level', 'badge'):
+    def test_it_ends_with_a_trained_team_or_the_badge(self):
+        place = PLACES['wind']
+        for end in ('helped', 'level', 'badge'):
             with self.subTest(end):
                 self.setUp()
                 f = self.f
@@ -266,12 +326,17 @@ class Defeat(Journal):
                 self.lose()
                 self.assertTrue(gym_practice.untrained(f, 0, 'wind'))
                 self.assertFalse(gym_practice.untrained(f, 1, 'wind'))
-                if end == 'partner':
-                    f.books[0].append(dict(f.books[0][0]))
-                elif end == 'level':
-                    f.books[0][0]['level'] = PLACES['wind'].trained
-                else:
+                self.catch('sentret' if end != 'helped' else 'hoppip', 3)
+                self.catch('sentret', 3)
+                self.train(3, 3, 3)
+                self.assertTrue(gym_practice.untrained(f, 0, 'wind'))  # just any partner is no answer
+                if end == 'badge':
                     f.seen[0]['wind'] = '胜利'
+                else:
+                    total = place.helped if end == 'helped' else place.trained
+                    self.train(total//3, total//3, total-total//3*2-1)
+                    self.assertTrue(gym_practice.untrained(f, 0, 'wind'))
+                    self.train(total//3, total//3, total-total//3*2)
                 self.assertFalse(gym_practice.untrained(f, 0, 'wind'))
 
     def test_only_a_defeat_counts_and_the_save_keeps_it(self):
