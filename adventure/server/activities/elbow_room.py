@@ -1,11 +1,12 @@
 """Residents keep out of the picture of a trainer who is busy: sitting, working at something, fishing,
-in a scene.
+in a scene, on the starting line of a race.
 
 The map is seen from the south, so whoever stands just south of a trainer covers them. Nobody walks
 there or stops there meanwhile, and whoever already stands there steps aside and comes back later.
 """
 from math import dist
 
+from field.movement import direction
 from stories import registry
 from world.regions import OUTDOORS, TILE, cell, center, clear, route
 
@@ -54,6 +55,11 @@ def kept(f):
     scene = getattr(f, 'egg_scene', None)
     if scene and scene.get('aside'):  # where they stepped aside to watch, or are walking to
         out.setdefault(scene['egg'].z, set()).update(cell(spot) for spot in scene['aside'].values())
+    race = getattr(f, 'race', None)
+    if race and f.now < race['go']:  # nobody walks into the count, nor to the line while the two do
+        for x, y in race['starts']:
+            face = direction(race['goal'][0]-x, race['goal'][1]-y)
+            out.setdefault(race['z'], set()).update(covering(x, y, face))
     return out
 
 

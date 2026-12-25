@@ -8,7 +8,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 from unittest import mock
 
-from activities import bond
+from activities import bond, elbow_room
 from activities.bond_lines import EXCHANGES
 from activities.life import HOUR, ITEMS
 from field.wild import Field
@@ -492,6 +492,44 @@ class Playful(unittest.TestCase):
         self.assertIsNotNone(back(f).race)  # it begins
         run(f, .2)
         self.assertIsNotNone(back(f).race)
+
+    def test_nobody_is_moved_aside_in_a_race(self):
+        """Right behind one another at the line, one who is late does not win a step by it."""
+        f = self.race()
+        self.to_the_word(f)
+        run(f, .2)
+        x, y = f.race['starts'][0]
+        f.players[0]['pos'], f.players[1]['pos'] = [x, y], [x, y+10]
+        self.assertTrue(f.crowded(0))
+        run(f, 3)
+        self.assertIsNotNone(f.race)
+        self.assertEqual([[x, y], [x, y+10]], [p['pos'] for p in f.players])
+        f.race = None
+        run(f, 3)
+        self.assertNotEqual([[x, y], [x, y+10]], [p['pos'] for p in f.players])  # as always
+
+    def test_residents_stay_off_the_starting_line_during_the_count(self):
+        f = field()
+        for i, p in enumerate(f.players):
+            p.update(region=Z('tide_town'), pos=center(32+i, 30))
+        act(f, 0, 'race')
+        act(f, 1, 'yes', f.offer['id'])
+        self.agreed(f)
+        z, starts, go = f.race['z'], f.race['starts'], f.race['go']
+        folk = [r for r in f.life.residents if r.z == z][:2]
+        # One stands in front of a starter, the other walks right through the two.
+        folk[0].pos, folk[0].waypoints = [starts[0][0], starts[0][1]+TILE], []
+        way = route(center(26, 30), starts[1], z)
+        folk[1].pos, folk[1].waypoints = center(26, 30), way
+        while f.now < go-.1:
+            run(f, .05)
+            for r in folk:
+                if f.now > go-1:
+                    self.assertFalse(any(abs(r.pos[0]-x) <= 20 and -8 <= r.pos[1]-y <= 36 for x, y in starts),
+                                     (r.pos, starts))
+        self.assertTrue(elbow_room.kept(f)[z])
+        run(f, .3)
+        self.assertFalse(elbow_room.kept(f).get(z))  # free again after the word
 
     def test_an_invitation_without_a_place_to_run_is_withdrawn(self):
         f = field()

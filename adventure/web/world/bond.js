@@ -229,7 +229,7 @@ export function draw(art, c, s, o) {
     const q = lines[i], line = b.say?.[i]
     if (q && mine('bond' + i, q.x, q.feet)) bubble(c, q.x, q.y, q.text, q.side, view, q.size, line ? age('say' + line[1], t) : 1, line?.[2] === 'ask' ? '#fff0bd' : PAPER, q.feet)
   }
-  if (b.race) countdown(c, b.race, pos, big, t) // over everything that is said
+  if (b.race) countdown(c, b.race, pos, view, big, t) // over everything that is said
 }
 // What trainer i is saying in this view and where the tail of the bubble is, or null.
 function lineOf(b, { me, pos, big, names, lift }, i) {
@@ -255,7 +255,7 @@ export function crowding(c, s, o, i) {
 }
 // Above the two the count and "go", below them the rule, until then. While they still walk to the line
 // nothing is counted.
-function countdown(c, [x, y, wait], pos, big, t) {
+function countdown(c, [x, y, wait], pos, view, big, t) {
   const gone = age('race' + x + ',' + y + (wait > 0 ? 'a' : 'b'), t), [p, q] = pos
   const n = wait > 3 ? '' : wait > 0 ? String(Math.ceil(wait)) : gone < .8 ? tr('跑！') : ''
   // Side by side they share one, so that it is over nobody's face.
@@ -263,7 +263,7 @@ function countdown(c, [x, y, wait], pos, big, t) {
   const over = both ? [[(p[0] + q[0]) / 2, Math.min(p[1], q[1]), Math.max(p[1], q[1])]] : pos.filter(Boolean).map(([u, v]) => [u, v, v])
   for (const [u, v, low] of over) {
     if (wait > 0) rule(c, tr('听到「跑！」再出发，先到终点的赢。抢跑的要慢半拍。'), u, low + 26, big ? 12 : 10)
-    if (n) shout(c, n, u, v - 58, wait > 0 ? Math.ceil(wait) - wait : gone)
+    if (n) shout(c, n, u, Math.max(v - 58, view.y + 34), wait > 0 ? Math.ceil(wait) - wait : gone)
   }
 }
 function rule(c, text, x, y, size) {

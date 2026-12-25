@@ -79,6 +79,18 @@ class BondView(unittest.TestCase):
         for x, y in boxes:
             self.assertTrue(4 <= x <= 516 and y >= 4)
 
+    def test_the_count_of_a_race_keeps_off_the_upper_edge(self):
+        got = self.run_node('''
+          const c=new Proxy({},{get:(o,k)=>k==='measureText'?t=>({width:t.length*9}):o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
+          const view={x:0,y:100,w:640,h:400}, ys=[]
+          let y=0
+          c.translate=(u,v)=>{y=v}
+          c.strokeText=t=>{if(t==='2'||t==='跑！')ys.push([t,y])}
+          const frame=(feet,wait)=>b.draw({},c,{scene:{trip:{bond:{race:[300,300,wait]}}}},{pos:[[200,feet],[224,feet]],me:0,names:[true,true],view,t:1,big:false,room:null})
+          frame(300,1.5); frame(130,1.5); frame(130,-.1)
+          out(ys)''')
+        self.assertEqual([['2', 242], ['2', 134], ['跑！', 134]], got)
+
     def test_one_bubble_over_one_head(self):
         got = self.run_node('''
           const L=await import(%s)
