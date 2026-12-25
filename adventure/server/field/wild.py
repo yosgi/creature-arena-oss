@@ -76,6 +76,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.init_settle()
         self.exit_used = [None, None]  # map whose exits this trainer can walk across
         self.arrived = [-9, -9]  # when this trainer was last brought along to another map
+        self.brought_from = [None, None]  # the map the friend brought this trainer from
         self.stood_clear = [False, False]  # has been away from the exits since then
         self.mat_tried = [False, False]  # already asked the door by walking against it
         self.stick = [None, None]  # direction in which the page says the stick is held

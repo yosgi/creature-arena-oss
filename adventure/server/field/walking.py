@@ -127,7 +127,7 @@ class Walking:
         """What the page says about the stick, also when it does not walk now. [0, 0, 1]: it stands still
         because the picture is dark, but the stick is held as before (web/game/walking.js)."""
         if (isinstance(value, list) and len(value) in (2, 3) and value != [0, 0, 1]
-                and all(type(n) in (int, float) for n in value)):
+                and all(type(n) in (int, float) and -1 <= n <= 1 for n in value)):
             self.stick[i] = value[:2] if any(value[:2]) else None
 
     def watch_stick(self, i, z):
@@ -142,9 +142,9 @@ class Walking:
         """Whether the direction held on coming here was never let go: it leads out of no door or exit."""
         return self.held_way[i] is not None
 
-    def was_brought(self, i):
-        """Whether the friend brought this trainer to this map; who came by themselves may turn round."""
-        return self.arrived[i] >= 0
+    def was_brought(self, i, z):
+        """Whether the friend brought this trainer here from map z; who came by themselves may turn round."""
+        return self.brought_from[i] == z
 
     def push_out(self, i, z, pos):
         """In a room, walking on outwards over the door mat leads out as the button does. Once for each
@@ -177,12 +177,12 @@ class Walking:
         if (z >= OUTDOORS or self.solo and i or self.offline[i] or self.now < self.back_until[i]
             or self.turn[i]):  # nobody leaves by stepping aside
             return None
-        if self.was_brought(i) and self.still_holds(i):
-            return None  # it would take both straight back
         near = min((g for g in GATES[z] if g['kind'] == 'gate' and not g['ferry']),
                    key=lambda g: math.dist(center(g['x'], g['y']), pos), default=None)
         if not near:
             return None
+        if self.was_brought(i, near['to']) and self.still_holds(i):
+            return None  # it would take both straight back
         spot = center(near['x'], near['y'])
         gap = math.dist(spot, pos)
         if self.exit_used[i] != z:

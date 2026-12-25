@@ -207,6 +207,7 @@ class Together:
                 self.notice(i, say('{name}在{place}，等忙完就接你过去。', name=self.partner_name(i), place=place_name(z)))
             return
         self.returning = None
+        self.brought_from[i] = self.players[i]['region']
         self.keep_afloat(i)
         if afloat:
             self.take_behind(j, i)

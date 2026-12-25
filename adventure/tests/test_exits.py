@@ -214,6 +214,49 @@ class Brought(unittest.TestCase):
                     self.assertEqual(z, f.players[friend]['region'], (z, to, how))
         self.assertGreater(tried, 20)
 
+    def at_the_lake_road(self):
+        """Both stand at the way from the ranch to the lake."""
+        f, g = game(), gate(RANCH, LAKE)
+        f.gate_open = lambda *a: True
+        f.grace[:] = [f.now+9999]*2
+        for i in (0, 1):
+            put(f, i, RANCH, g['x'], g['y'])
+        return f, g
+
+    def test_another_exit_opens_with_the_stick_held(self):
+        for g in GATES[LAKE]:
+            dx, dy = inward(LAKE, (g['x'], g['y'])) if g['kind'] == 'gate' and not g['ferry'] else (0, 0)
+            if not (dx or dy):
+                continue
+            f, way = self.at_the_lake_road()
+            f.act(1, 'axis', [-dx, -dy])
+            f.cross(0, way)
+            f.act(1, 'axis', [0, 0, 1])
+            run(f, 1.5)
+            f.panel = [None, None]
+            x, y = center(g['x'], g['y'])
+            f.players[1]['pos'] = [x+dx*(EXIT_CLEAR+20), y+dy*(EXIT_CLEAR+20)]
+            f.players[0]['pos'] = f.players[1]['pos'][:]
+            left = run(f, 3, 1, axis=(-dx, -dy), until=lambda: f.players[1]['region'] != LAKE)
+            self.assertEqual(g['to'] != RANCH, left, g['to'])
+
+    def test_a_journey_by_signpost_or_lift_is_ones_own(self):
+        for go in (lambda f: f.warp_go(1, RANCH), lambda f: f.town_lift(1, 1)):
+            f, way = self.at_the_lake_road()
+            f.cross(0, way)
+            self.assertTrue(f.was_brought(1, RANCH))
+            go(f)
+            self.assertNotEqual(LAKE, f.players[1]['region'])
+            self.assertEqual([None, None], f.brought_from)
+
+    def test_odd_numbers_of_the_stick_are_dropped(self):
+        f, _ = self.at_the_lake_road()
+        f.act(0, 'axis', [.5, .5])
+        for odd in ([float('inf'), 0], [float('nan'), 0], [10**400, 0], [2, 0], [True, 0], ['1', 0], [1], None, {}):
+            f.act(0, 'axis', odd)
+            f.tick(.05)
+            self.assertEqual([.5, .5], f.stick[0], odd)
+
     def test_who_crossed_by_themselves_may_turn_round_with_the_stick_held(self):
         f, g = game(), gate(RANCH, LAKE)
         f.gate_open = lambda *a: True

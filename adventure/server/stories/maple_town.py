@@ -366,6 +366,7 @@ class MapleTown:
             pos = center(x, y+1)
             self.players[seat].update(region=z, pos=self.companion_landing(pos, z, seat)
                                       if seat != i else pos, face=0, moving=False)
+            self.arrived[seat], self.brought_from[seat] = -9, None
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1
             self.reach(seat, z)
