@@ -3,83 +3,1622 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: en\n"
 
-#. said by A
 #: server/stories/meadow.py
-msgid "穿过这片草原，应该就能到下一座道馆了。"
-msgstr "Once we're across this meadow, we should be at the next gym."
-
-#. said by B
-#: server/stories/meadow.py
-msgid "等等，前面好像有什么东西。"
-msgstr "Wait, there's something up ahead."
-
-#. said by 旁白
-#: server/stories/meadow.py
-msgid "一只卡比兽躺在麦田小径的入口，呼呼大睡。"
-msgstr "A Snorlax is lying at the start of the Wheatfield Path, fast asleep."
-
-#. said by A
-#: server/stories/meadow.py
-msgid "这么大一只宝可梦？正好检验一下我们最近的训练成果！"
-msgstr "Such a big Pokémon? Just what we need to see how much we've learned!"
-
-#. said by B
-#: server/stories/meadow.py
-msgid "可它又没有攻击我们。能不能想办法叫醒它？"
-msgstr "But it hasn't attacked us. Isn't there some way to wake it up?"
+msgid "挡路的卡比兽"
+msgstr "Snorlax in the way"
 
 #: server/stories/meadow.py
-msgid "山路上的鼾声"
-msgstr "Snoring on the hill path"
+msgid "蒲爷爷的笛子"
+msgstr "Grandpa Reed’s flute"
+
+#: server/stories/meadow.py server/stories/meadow_words.py
+msgid "面粉车"
+msgstr "Flour cart"
 
 #: server/stories/meadow.py
-msgid "磨坊外的竹笛"
-msgstr "The bamboo flute outside the mill"
+msgid "它把整条路都睡满了。"
+msgstr "It is asleep on all of the road at once."
 
 #: server/stories/meadow.py
-msgid "它在山口睡熟了。磨坊方向传来一声短笛。"
-msgstr "It's sound asleep at the pass. A short note from a flute drifts over from the mill."
+msgid "捡起来吹吹看"
+msgstr "Pick it up and try"
 
 #: server/stories/meadow.py
-msgid "吹一下，山路那边的鼾声就停一阵。"
-msgstr "Blow it once, and the snoring on the hill path stops for a moment."
+msgid "一起推"
+msgstr "Push together"
 
 #: server/stories/meadow.py
-msgid "拾起竹笛"
-msgstr "Pick up the flute"
+msgid "推推看"
+msgstr "Push it"
 
 #: server/stories/meadow.py
-msgid "卡比兽走到路边睡着了。"
-msgstr "Snorlax walked to the side of the road and fell asleep."
+msgid "软软的肚子"
+msgstr "Soft belly"
 
 #: server/stories/meadow.py
-msgid "卡比兽在路边睡着了，通往牧场的道路开放了。"
-msgstr "Snorlax is asleep by the side of the road. The way to the Ranch is open."
+msgid "跳上去"
+msgstr "Jump on"
+
+#: server/stories/meadow.py server/stories/meadow_lullaby.py
+msgid "摇篮曲"
+msgstr "Lullaby"
+
+#: server/stories/meadow.py server/stories/meadow_lullaby.py
+msgid "唱首歌"
+msgstr "Sing"
 
 #: server/stories/meadow.py
-msgid "卡比兽正在让开道路。"
-msgstr "Snorlax is making way."
+msgid "草里一闪一闪的"
+msgstr "Something glinting in the grass"
+
+#: server/stories/meadow.py
+msgid "它正在起床呢，再等等。"
+msgstr "It is just getting up. Give it a moment."
 
 #: server/stories/meadow.py
 msgid "发现卡比兽挡住去牧场的路。"
 msgstr "Snorlax is blocking the way to the Ranch."
 
 #: server/stories/meadow.py
-msgid "引开它"
-msgstr "Lure it away"
-
-#: server/stories/meadow.py
-msgid "吹响竹笛"
-msgstr "Play the bamboo flute"
+msgid "捡到一支刻着「蒲」字的竹笛。"
+msgstr "Found a bamboo flute with the name “Reed” carved on it."
 
 #: server/stories/meadow.py
 msgid "它翻了个身，挪到路边睡着了。"
 msgstr "It rolled over, shuffled to the side of the road and fell asleep."
 
-#: server/stories/meadow.py
-msgid "卡比兽慢慢站起身，开始往路边走。"
-msgstr "Snorlax slowly gets up and starts walking to the side of the road."
+#: server/stories/meadow.py server/stories/meadow_lullaby.py
+msgid "卡比兽醒了，让开了路。"
+msgstr "Snorlax woke up and cleared the road."
 
 #: server/stories/meadow.py
 msgid "山路已经让开了。"
 msgstr "The hill path is clear now."
+
+#: server/stories/meadow.py
+msgid "路上那座小山"
+msgstr "the little hill on the road"
+
+#: server/stories/meadow.py
+msgid "一路漏着面粉冲进了牧场。十二袋，到了十一袋半。"
+msgstr "Raced to the ranch, leaking flour all the way. Of twelve sacks, eleven and a half arrived."
+
+#: server/stories/meadow.py
+msgid "我们俩一起推，它翻过去，又翻了回来。"
+msgstr "The two of us pushed together. It rolled over, and then it rolled back."
+
+#: server/stories/meadow.py
+msgid "听了一支摇篮曲。全场都睡着了，只有它醒了。"
+msgstr "Heard a lullaby. Everybody fell asleep, and only Snorlax woke up."
+
+#: server/stories/meadow.py
+msgid "吞下我们带来的面包，抬起爪子朝我们点了一下。"
+msgstr "Gulped down the bread we brought and tapped a paw in our direction."
+
+#: server/stories/meadow_data.py
+msgid "递近一点"
+msgstr "Hold it closer"
+
+#. said by 递近一点
+#: server/stories/meadow_data.py
+msgid "喊它起来"
+msgstr "Call it"
+
+#: server/stories/meadow_data.py
+msgid "吹一声"
+msgstr "Play a note"
+
+#. said by 吹一声
+#: server/stories/meadow_data.py
+msgid "跟着跳一跳"
+msgstr "Hop along"
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "一只卡比兽，把整条路都睡满了。"
+msgstr "A Snorlax, asleep on every inch of the road."
+
+#: server/stories/meadow_data.py
+msgid "你们也过不去？那只卡比兽，平时睡草原上，这两天非要睡路中间！我推了，推不动。"
+msgstr "You can’t get past either? That Snorlax always sleeps in the meadow, but these days it has to be the middle of the road! I pushed. It doesn’t budge."
+
+#: server/stories/meadow_data.py
+msgid "牧场还等着我的面粉呢，再晚就吃不上面包了。帮帮忙帮帮忙！"
+msgstr "The ranch is waiting for my flour, and if it gets any later there won’t be bread. Help me out, please please please!"
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "这么大一只宝可梦？正好检验一下我们最近的训练成果！"
+msgstr "Such a big Pokémon? Just what we need to see how much we've learned!"
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "可它又没有攻击我们。能不能想办法叫醒它？"
+msgstr "But it hasn't attacked us. Isn't there some way to wake it up?"
+
+#: server/stories/meadow_data.py
+msgid "这么大一只，打一场？可它又没惹我们。"
+msgstr "It’s huge. Do we battle it? But it hasn’t done anything to us."
+
+#: server/stories/meadow_data.py
+msgid "先想想，有没有办法叫醒它。"
+msgstr "Let me think. There must be some way to wake it up."
+
+#: server/stories/meadow_data.py
+msgid "喂——！你那边怎么打雷啦——？"
+msgstr "Heeey! Why is it thundering over there?"
+
+#: server/stories/meadow_data.py
+msgid "不是打雷——！是呼噜——！"
+msgstr "It’s not thunder! It’s snoring!"
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "路边停着一车面粉，上面压着张纸条，「别偷吃。说的就是你，卡比兽。小穗」。"
+msgstr "A cart of flour stands by the road with a note on it: “Hands off. Yes, you, Snorlax. Millie.”"
+
+#: server/stories/meadow_data.py
+msgid "就是它！我刚才又喊了三声，它回了我三声呼噜。"
+msgstr "That's the one! I shouted at it three more times, and got three snores back."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "蒲爷爷的笛子不是丢在磨坊那边了吗？先去草里找找。"
+msgstr "Didn't Grandpa Pu lose his flute over by the mill? Let's look in the grass first."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "草原上的人天天听它打呼噜，肯定有谁知道它怎么醒。"
+msgstr "The people here listen to it snore every day. Somebody must know how it wakes up."
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "有道理。先去问问。"
+msgstr "Good point. Let's ask around."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "你看，它嘴角有面包渣。要是闻见镇上的蜂蜜面包，它会不会自己爬起来？"
+msgstr "Look, crumbs around its mouth. If it smelled the honey bread from town, would it get up by itself?"
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "换成我，我会。"
+msgstr "I would."
+
+#: server/stories/meadow_data.py
+msgid "草原上的人天天听它打呼噜，肯定有谁知道它怎么醒。先去问问。"
+msgstr "The people here listen to it snore every day. Somebody must know how it wakes up. I'll ask around."
+
+#: server/stories/meadow_data.py
+msgid "它嘴角有面包渣。要是闻见镇上的蜂蜜面包，它会不会自己爬起来？"
+msgstr "There are crumbs around its mouth. If it smelled the honey bread from town, would it get up by itself?"
+
+#: server/stories/meadow_data.py
+msgid "它睡得真沉。草原上的人天天听它打呼噜，说不定有谁知道它怎么醒。"
+msgstr "It sleeps like a log. The people of the meadow hear it snore every day. Maybe somebody knows how it wakes up."
+
+#: server/stories/meadow_data.py
+msgid "它嘴角沾着面包渣。包里正好有蜂蜜面包，拿过去让它闻闻？"
+msgstr "There are crumbs around its mouth, and there is honey bread in the bag. Let it have a sniff?"
+
+#: server/stories/meadow_data.py
+msgid "蒲爷爷的笛子丢在磨坊那边了。去草里找找看。"
+msgstr "Grandpa Pu lost his flute over by the mill. Have a look in the grass."
+
+#: server/stories/meadow_data.py
+msgid "捡到一支竹笛，尾巴上刻着一个「蒲」字。草原上有谁姓蒲呢？"
+msgstr "We found a bamboo flute with the name “Pu” carved into its end. Who on the meadow is called Pu?"
+
+#: server/stories/meadow_data.py
+msgid "捡到的竹笛上刻着一个「蒲」字。是蒲爷爷的吧？去问问他。"
+msgstr "The flute we found has “Pu” carved into it. It must be Grandpa Pu's. Let's ask him."
+
+#: server/stories/meadow_data.py
+msgid "蒲爷爷的笛子还在包里。在它耳朵边吹一声，会怎么样？"
+msgstr "Grandpa Pu's flute is still in the bag. What if somebody played it right by Snorlax's ear?"
+
+#: server/stories/meadow_data.py
+msgid "蒲爷爷说，卡比兽小时候就听这支笛子睡，也听它醒。去吹给它听听！"
+msgstr "Grandpa Pu says that Snorlax has fallen asleep and woken up to this flute since it was little. Let's play it!"
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "呼——噜——。地上的小石子跟着跳了一下。"
+msgstr "Snooore. The pebbles on the ground give a little hop."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "它嘴角有面包渣。"
+msgstr "There are bread crumbs on its mouth."
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "睡着了还在嚼？"
+msgstr "It chews in its sleep?"
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "喂！起床啦！"
+msgstr "Hey! Wake up!"
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "呼——噜——。"
+msgstr "Snooore."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "它好像睡得更香了。"
+msgstr "I think it’s sleeping even better now."
+
+#: server/stories/meadow_data.py
+msgid "它嘴角有面包渣。睡着了还在嚼？"
+msgstr "There are bread crumbs at the corner of its mouth. Is it chewing in its sleep?"
+
+#: server/stories/meadow_data.py
+msgid "要不……吹给它听听？"
+msgstr "What if we play it something?"
+
+#: server/stories/meadow_data.py
+msgid "你包里的面包，它的鼻子已经闻见了。"
+msgstr "Its nose has already found the bread in your bag."
+
+#: server/stories/meadow_data.py
+msgid "它的鼻子在动。闻见我包里的面包了？"
+msgstr "Its nose is twitching. Can it smell the bread in my bag?"
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "卡比兽翻了个身。就翻了一个身。"
+msgstr "Snorlax rolled over. That was all it did."
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "……它刚才是不是根本没醒？"
+msgstr "...Was it even awake just now?"
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "还说梦话了。它说「再来一碗」。"
+msgstr "It talked in its sleep, too. It said “one more bowl”."
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "又是翻身！"
+msgstr "It rolled over again!"
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "这回是往右翻的。"
+msgstr "To the right this time."
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "……有进步。"
+msgstr "...That’s progress."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "要不换个办法吧。它好像很喜欢吃。"
+msgstr "Maybe I should try something else. It seems to love eating."
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "那我也很喜欢吃啊，也没人让我睡马路。"
+msgstr "I like food too, and nobody lets me sleep on the road."
+
+#: server/stories/meadow_data.py
+msgid "……它刚才是不是根本没醒？还说梦话，「再来一碗」。"
+msgstr "...Did it even wake up? It was talking in its sleep: “One more bowl.”"
+
+#: server/stories/meadow_data.py
+msgid "又是翻身！这回是往右翻的。……有进步。"
+msgstr "It just rolled over again! To the right this time. ...That’s progress."
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "一支竹笛，吹口磨得发亮，尾巴上刻着一个「蒲」字。"
+msgstr "A bamboo flute, its mouthpiece worn shiny. The name “Reed” is carved at the end."
+
+#: server/stories/meadow_data.py
+msgid "我试试。噗——"
+msgstr "Let me try. Pffft..."
+
+#: server/stories/meadow_data.py
+msgid "……你吹的是笛子吗？"
+msgstr "...Is that the flute?"
+
+#: server/stories/meadow_data.py
+msgid "再来！噗、噗呜——"
+msgstr "Again! Pff, pffwoo..."
+
+#: server/stories/meadow_data.py
+msgid "呼噜声停了一下。它听见了！"
+msgstr "The snoring stopped for a second. It heard us!"
+
+#: server/stories/meadow_data.py
+msgid "听，远处有谁跟着哼了一声。"
+msgstr "Listen, somebody far away hummed along."
+
+#: server/stories/meadow_data.py
+msgid "早知道吹一声就行，我刚才推它推了半天。"
+msgstr "If I'd known a little tune would do it! I spent ages pushing."
+
+#: server/stories/meadow_data.py
+msgid "就这么简单？我还以为要打一架呢。"
+msgstr "That was all? I thought we’d have to fight it."
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "让开了！小穗的面粉能过去了。"
+msgstr "It moved! Millie's flour can get through now."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "等一下，你听。它肚子在叫。"
+msgstr "Wait, listen. Its tummy is rumbling."
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "……下次路过，给它带点吃的吧。"
+msgstr "...Next time we pass by, let's bring it something to eat."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "原来不是赖床，是饿得没力气了。"
+msgstr "So it wasn't being lazy. It was too hungry to move."
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "这么大个，一份面包也就塞个牙缝吧？"
+msgstr "It's so big. One loaf is barely a nibble, isn't it?"
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "你看，它闻着磨坊的味道，自己走了。"
+msgstr "Look, it’s following its nose to the mill."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "它自己让开了！还是踩着拍子走的。"
+msgstr "It moved by itself! And in time with the music."
+
+#. said by 小穗
+#: server/stories/meadow_data.py
+msgid "谁画的！……画得还挺像。"
+msgstr "Who drew this?! ...It’s pretty good, actually."
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "噗。你别动，你也有。"
+msgstr "Pfft. Hold still, you’ve got one too."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "你也有。"
+msgstr "So do you."
+
+#: server/stories/meadow_data.py
+msgid "等一下，它肚子在叫。……下次路过，给它带点吃的吧。"
+msgstr "Wait, its stomach is rumbling. ...Next time I come by, I’ll bring it something to eat."
+
+#: server/stories/meadow_data.py
+msgid "你看它，闻着磨坊的味道，自己走了。"
+msgstr "Look at it, off on its own, just following the smell of the mill."
+
+#: server/stories/meadow_data.py
+msgid "这一段，回头我得学给{mate}看。"
+msgstr "I’ll have to act this one out for {mate} later."
+
+#: server/stories/meadow_data.py server/stories/meadow_lullaby.py
+msgid "噗。你先别照镜子。"
+msgstr "Pfft. Don’t look in a mirror just yet."
+
+#. said by 小穗
+#: server/stories/meadow_data.py
+msgid "你也别照。"
+msgstr "Neither should you."
+
+#: server/stories/meadow_data.py
+msgid "借过借过！面粉来啦！"
+msgstr "Coming through! Flour coming through!"
+
+#: server/stories/meadow_data.py
+msgid "原来它跟我一样，没吃早饭！"
+msgstr "No breakfast, just like me!"
+
+#: server/stories/meadow_data.py
+msgid "走咯！走咯！哒、哒、哒！"
+msgstr "Off we go! Ta, ta, ta!"
+
+#: server/stories/meadow_data.py
+msgid "别看我的脸！看路！"
+msgstr "Don’t look at my face! Look at the road!"
+
+#: server/stories/meadow_data.py
+msgid "让一让！头一趟！面粉来啦！"
+msgstr "Make way! First run of the day! Flour coming through!"
+
+#: server/stories/meadow_data.py
+msgid "我数过了，它一个呼噜，我能跑三个来回。"
+msgstr "I counted. I can run there and back three times in one snore."
+
+#: server/stories/meadow_data.py
+msgid "我跟它讲道理了。它放了个屁。"
+msgstr "I tried reasoning with it. It farted."
+
+#: server/stories/meadow_data.py
+msgid "牧场的团嫂说，再没有面粉，今天就吃奶酪配奶酪。"
+msgstr "Auntie Dolly at the ranch says without flour it’s cheese with cheese today."
+
+#: server/stories/meadow_data.py
+msgid "面粉还在路口！我躺下也睡不着，一闭眼全是呼噜声。"
+msgstr "The flour’s still out there! I can’t sleep. I close my eyes and hear snoring."
+
+#: server/stories/meadow_data.py
+msgid "面粉盖好了，我也打着伞。其实伞也是给它打的！"
+msgstr "The flour’s covered, and I’ve got my umbrella. Actually, the umbrella’s for the flour, too!"
+
+#: server/stories/meadow_data.py
+msgid "蒲爷爷的笛子？他一吹那个，连毽子草都停下来听！"
+msgstr "Grandpa Reed’s flute? When he plays it, even the Hoppip stop to listen!"
+
+#: server/stories/meadow_data.py
+msgid "嘘——！它动了！它真的动了！"
+msgstr "Shhh! It moved! It really moved!"
+
+#: server/stories/meadow_data.py
+msgid "别停别停！它睁眼了没有？我不敢看！"
+msgstr "Don’t stop, don’t stop! Are its eyes open? I can’t look!"
+
+#: server/stories/meadow_data.py
+msgid "路通了路通了！等我把车把扶稳，这就走！"
+msgstr "It’s clear, it’s clear! Let me get a good grip and I’m off!"
+
+#: server/stories/meadow_data.py
+msgid "路通了！可是天快黑了，我怕把面粉推进沟里。明早头一趟就走！"
+msgstr "It’s clear! But it’s getting dark, and I’d push the flour into a ditch. First thing in the morning, I’m off!"
+
+#: server/stories/meadow_data.py
+msgid "路通了，我听说了！天一亮就走。你看，我鞋都没脱。"
+msgstr "I heard, the road is clear! I leave at first light. Look, I kept my shoes on."
+
+#: server/stories/meadow_data.py
+msgid "到了到了！团嫂说，再晚半个钟头，她就要拿奶酪和面了。"
+msgstr "Made it, made it! Auntie Dolly says half an hour more and she’d have been kneading cheese."
+
+#: server/stories/meadow_data.py
+msgid "袋子漏了个口，白了一路。……回去顺着走，倒是丢不了。"
+msgstr "One sack had a hole. White all the way here. ...Well, I won’t get lost going home."
+
+#: server/stories/meadow_data.py
+msgid "卸完这袋还有三袋！"
+msgstr "Three more after this one!"
+
+#: server/stories/meadow_data.py
+msgid "小豆非要帮忙。现在分不清哪个是小豆，哪个是面粉。"
+msgstr "Bean insisted on helping. Now I can’t tell which one is Bean and which one is flour."
+
+#: server/stories/meadow_data.py
+msgid "它还睡路边？没事，路边不收钱！"
+msgstr "Still sleeping by the road? That’s fine, the roadside is free!"
+
+#: server/stories/meadow_data.py
+msgid "早上我看见它在做操，举了一下手，又躺下了。"
+msgstr "I saw it exercise this morning. It raised its arms once and lay down again."
+
+#: server/stories/meadow_data.py
+msgid "它搬来跟我做邻居了！每炉的头一个归它，我都习惯了。"
+msgstr "It moved in next door! The first loaf of every batch is for it. I’m used to it by now."
+
+#: server/stories/meadow_data.py
+msgid "有它在也好，面粉车陷进泥里，它拿一根手指就推出来了。"
+msgstr "It’s handy, too. The cart got stuck in the mud, and it pushed it out with one finger."
+
+#: server/stories/meadow_data.py
+msgid "路上不堵了，傍晚还有歌听。它打呼噜都是那个调！"
+msgstr "The road’s clear, and there’s music in the evening. It even snores that tune!"
+
+#: server/stories/meadow_data.py
+msgid "蒲爷爷说它跑调。蒲爷爷自己才跑调！"
+msgstr "Grandpa Reed says it’s off-key. Grandpa Reed is off-key!"
+
+#: server/stories/meadow_data.py
+msgid "我洗了三遍脸！三遍！"
+msgstr "I washed my face three times! Three!"
+
+#: server/stories/meadow_data.py
+msgid "它睡到花田里去了，肚皮上还开着花。"
+msgstr "It went to sleep among the flowers. There are some growing on its belly."
+
+#: server/stories/meadow_data.py
+msgid "它跟你们走了？！那路边空出来好大一块，我都不习惯了！"
+msgstr "It went with you?! There’s a huge empty spot by the road now. I can’t get used to it!"
+
+#: server/stories/meadow_data.py
+msgid "你们带够面包没有？它一顿能吃我半车面粉！"
+msgstr "Did you pack enough bread? One meal of its takes half a cart of my flour!"
+
+#: server/stories/meadow_data.py
+msgid "嘘。磨盘还在转，明早镇上等着这袋面粉呢。"
+msgstr "Shh. The millstone is still turning. The town needs this sack in the morning."
+
+#: server/stories/meadow_data.py
+msgid "下雨天磨出来的面软！麦子说的，她是我最挑剔的主顾。"
+msgstr "Flour ground in the rain comes out soft! Says Ollie, and nobody is pickier than her."
+
+#: server/stories/meadow_data.py
+msgid "对了对了，磨坊正南有棵树，老往外冒冷风！穿过去就是雾松林。"
+msgstr "Oh, and another thing! Straight south of the mill there's a tree with cold air blowing out of it. Go through there and you're in Misty Pines."
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "卡比兽在路边睡着。肚皮上落了一只胖胖的麻雀，跟着一上一下。"
+msgstr "Snorlax sleeps by the road. A fat sparrow sits on its belly, going up and down with it."
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "卡比兽睡在磨坊旁边。胸口放着一只空盘子，舔得比洗过的还干净。"
+msgstr "Snorlax sleeps beside the mill. The empty plate on its chest is licked cleaner than washed."
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "卡比兽睡在自己的窝里。呼——噜——呼噜，是那支曲子的调子。"
+msgstr "Snorlax sleeps in its own nest. Snooore, snore-snore. It’s the tune from the flute."
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "卡比兽睡在花田里。花从它的手指缝里钻出来，它一朵也没压坏。"
+msgstr "Snorlax sleeps among the flowers. They peek out between its claws. It hasn’t crushed a single one."
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "卡比兽在做早操。举手，放下。一次。今天的操做完了。"
+msgstr "Snorlax does its morning exercise. Arms up, arms down. Once. That’s it for today."
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "卡比兽坐得端端正正，望着磨坊的门。快到中午了。"
+msgstr "Snorlax sits up very straight and watches the door of the mill. It’s nearly noon."
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "太阳快下山了。卡比兽坐在窝里，左边晃一下，右边晃一下。"
+msgstr "The sun is going down. Snorlax sits in its nest and sways, a little left, a little right."
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "卡比兽眼睛都没睁，一口吞了。过了一会儿，它抬起一只爪子，朝你点了点。"
+msgstr "Snorlax gulps it down without opening its eyes. After a moment it lifts a paw and taps the air in your direction."
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "卡比兽张大嘴，一口吞了。过了一会儿，它伸出一只爪子，朝你点了点。"
+msgstr "Snorlax opens wide and gulps it down. After a moment it holds out a paw and taps the air in your direction."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "这是……盖章？"
+msgstr "Is that... a stamp?"
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "说好给你带吃的，就给你带。"
+msgstr "We said we’d bring you food, so we did."
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "老主顾的章。再攒九个，说不定能换它抱一下。"
+msgstr "A stamp for regulars. Nine more and maybe we get a hug."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "它在打拍子！"
+msgstr "It’s tapping the beat!"
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "还是那支曲子。它连吃东西都没忘。"
+msgstr "Still that tune. It even eats to it."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "等等，它是不是想给我画胡子？"
+msgstr "Wait, does it want to draw a moustache on me?"
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "没画。它可比那个唱歌的客气。"
+msgstr "No, it doesn’t. It has better manners than the singer."
+
+#: server/stories/meadow_data.py
+msgid "这是……盖章？说好给你带吃的，就给你带。"
+msgstr "Is that... a stamp? I said I’d bring you food, and here it is."
+
+#: server/stories/meadow_data.py
+msgid "这是……盖章？再攒九个，说不定能换它抱一下。"
+msgstr "Is that... a stamp? Nine more and maybe I can trade them for a hug."
+
+#: server/stories/meadow_data.py
+msgid "它在打拍子！还是那支曲子，吃东西都没忘。"
+msgstr "It’s tapping the beat! Still the same tune, even while eating."
+
+#: server/stories/meadow_data.py
+msgid "等等，你是不是想给我画胡子？"
+msgstr "Wait, do you want to draw a moustache on me?"
+
+#: server/stories/meadow_data.py
+msgid "卡比兽的鼻子还在动，它等着那块面包呢。"
+msgstr "Snorlax is still sniffing. It’s waiting for that bread."
+
+#: server/stories/meadow_data.py
+msgid "卡比兽竖着耳朵，等着听后半首呢。"
+msgstr "Snorlax is all ears. It’s waiting for the rest of the song."
+
+#: server/stories/meadow_data.py
+msgid "卡比兽等不到你们，自己起来走了。去牧场的路开了。"
+msgstr "Snorlax got tired of waiting, stood up and left by itself. The road to the ranch is open."
+
+#: server/stories/meadow_data.py
+msgid "卡比兽自己起来走了。去牧场的路开了。"
+msgstr "Snorlax stood up and left by itself. The road to the ranch is open."
+
+#: server/stories/meadow_data.py
+msgid "……再来一碗……"
+msgstr "...one more bowl..."
+
+#: server/stories/meadow_data.py
+msgid "……那个也是我的……"
+msgstr "...that one’s mine too..."
+
+#: server/stories/meadow_data.py
+msgid "……左边一点……"
+msgstr "...a bit to the left..."
+
+#: server/stories/meadow_data.py
+msgid "……呼……好吃……"
+msgstr "...zzz... yummy..."
+
+#: server/stories/meadow_data.py
+msgid "倒下的大树"
+msgstr "Fallen tree"
+
+#: server/stories/meadow_data.py
+msgid "树边插着块木牌，字很大：「在锯。」下面添了一行小的：「别催。」"
+msgstr "A sign stands beside the tree, in big letters: “Sawing.” Below, in small ones: “Don’t rush me.”"
+
+#: server/stories/meadow_data.py
+msgid "拆开的栈道"
+msgstr "Boardwalk in pieces"
+
+#: server/stories/meadow_data.py
+msgid "木牌上写着「板子叫风吹跑了三块，追回来再修」。"
+msgstr "The sign says “The wind ran off with three planks. Will fix once I catch them.”"
+
+#: server/stories/meadow_data.py
+msgid "空空的码头"
+msgstr "Empty pier"
+
+#: server/stories/meadow_data.py
+msgid "木牌上画着一条船，船底写着「我出门啦，回来再载你」。"
+msgstr "Someone drew a boat on the sign. Under its hull it says “I’m out! I’ll take you when I’m back.”"
+
+#: server/stories/meadow_data.py
+msgid "……唔……谁呀……"
+msgstr "...mm... who is it..."
+
+#: server/stories/meadow_data.py
+msgid "……不给……这块是我的……"
+msgstr "...No... this piece is mine..."
+
+#: server/stories/meadow_data.py
+msgid "……呼……起风了……"
+msgstr "...zzz... the wind is up..."
+
+#: server/stories/meadow_data.py
+msgid "动了动了！……它怎么又翻回来了！"
+msgstr "It moved, it moved! ...Why is it rolling back?!"
+
+#: server/stories/meadow_data.py
+msgid "小心弹着——哎呀！"
+msgstr "Careful, it’s bounc... oh dear!"
+
+#: server/stories/meadow_data.py
+msgid "它拍你头呢！"
+msgstr "It’s patting your head!"
+
+#: server/stories/meadow_data.py
+msgid "你挠着它痒痒了！"
+msgstr "You’re tickling it!"
+
+#: server/stories/meadow_data.py
+msgid "小穗的面粉车过去了，一路漏到了牧场。"
+msgstr "Millie’s flour cart got through and leaked all the way to the ranch."
+
+#: server/stories/meadow_data.py
+msgid "我们一起推了卡比兽。它翻过去，又翻了回来。"
+msgstr "We pushed Snorlax together. It rolled over, and then it rolled back."
+
+#: server/stories/meadow_folk.py
+msgid "蒲爷爷"
+msgstr "Grandpa Reed"
+
+#: server/stories/meadow_folk.py
+msgid "阿垛"
+msgstr "Hayley"
+
+#: server/stories/meadow_folk.py
+msgid "麦粒"
+msgstr "Crumb"
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "站那儿别动。……你挡着东南风了。"
+msgstr "Stay right there. ...You’re blocking the southeast wind."
+
+#. said by A
+#: server/stories/meadow_folk.py
+msgid "啊？对不起。"
+msgstr "Huh? Sorry."
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "它说没关系。"
+msgstr "It says never mind."
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "嘘，这位爷爷睡着了。"
+msgstr "Shh, the old man is asleep."
+
+#. said by 蒲爷爷
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "没睡。"
+msgstr "Not asleep."
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "那您闭着眼睛干什么？"
+msgstr "Then why are your eyes closed?"
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "睁着眼，就听不清风了。"
+msgstr "With my eyes open I can’t hear the wind."
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "坐。……别坐那儿，那儿有风坐着。"
+msgstr "Sit down. ...Not there, the wind is sitting there."
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "它说它站会儿。"
+msgstr "It says it doesn’t mind standing."
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "小点儿声，我跟着一阵风呢。"
+msgstr "Quiet now, I’m following a wind."
+
+#. said by A
+#: server/stories/meadow_folk.py
+msgid "它要去哪儿？"
+msgstr "Where is it going?"
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "它没说。我也没好意思问。"
+msgstr "It didn’t say. I didn’t like to ask."
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "大雨点站左边，小雨点站右边。"
+msgstr "Big drops to the left, small drops to the right."
+
+#. said by A
+#: server/stories/meadow_folk.py
+msgid "……它们听您的吗？"
+msgstr "...Do they listen to you?"
+
+#. said by 蒲爷爷
+#: server/stories/meadow_folk.py
+msgid "不听。"
+msgstr "No."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "麦子。"
+msgstr "Wheat."
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "您好，我是……"
+msgstr "Hello, I’m..."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "踩着了。"
+msgstr "You’re standing on it."
+
+#. said by 旁白
+#: server/stories/meadow_folk.py
+msgid "你往旁边挪了一步。她点点头，接着割。"
+msgstr "You take a step to the side. She nods and goes on cutting."
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "她睡着了吧？"
+msgstr "I think she’s asleep."
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "啊，您好，我是……"
+msgstr "Oh, hello, I’m..."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "挡太阳了。"
+msgstr "You’re in my sun."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "小声。鸟睡了。"
+msgstr "Quiet. Birds asleep."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "坐。"
+msgstr "Sit."
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "谢谢，我是……"
+msgstr "Thank you, I’m..."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "有刀。"
+msgstr "Sickle."
+
+#. said by 旁白
+#: server/stories/meadow_folk.py
+msgid "你刚要往下坐，低头一看，身边果然横着一把镰刀。"
+msgstr "You’re about to sit down when you look, and sure enough, there’s a sickle lying right there."
+
+#. said by 旁白
+#: server/stories/meadow_folk.py
+msgid "她脚下没停，抬手在你肩上掸了掸，掸下来一根麦秆。"
+msgstr "Without stopping she brushes your shoulder, and a straw falls off."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "好了。"
+msgstr "There."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "下雨。"
+msgstr "Rain."
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "是啊，好大的……"
+msgstr "Yes, it’s really..."
+
+#. said by 阿垛
+#: server/stories/meadow_folk.py
+msgid "站过来。"
+msgstr "Come here."
+
+#. said by 旁白
+#: server/stories/meadow_folk.py
+msgid "她往你背后挪了一步，正好淋不着。"
+msgstr "She takes a step behind your back, where it’s dry."
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "嘘！我在赶鸟！一天两个面包！"
+msgstr "Shh! I’m scaring the birds away! Two loaves a day!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "可它们都站在你旁边吃……"
+msgstr "But they’re all eating right next to you..."
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "我赶过了。它们说吃完就走。"
+msgstr "I did scare them. They said they’d leave after lunch."
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "排队排队！一只一粒！"
+msgstr "Get in line, get in line! One grain each!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "你在喂鸟呀？"
+msgstr "You’re feeding the birds?"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "我是赶鸟的！喂饱了，它们才飞得动嘛。"
+msgstr "I’m the bird scarer! They need a full belly to fly away."
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "你看见我的鸟了吗？四十一只！我就是专门赶它们的！"
+msgstr "Have you seen my birds? Forty-one of them! I’m the one who scares them away!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "那它们走了，不是正好吗？"
+msgstr "So it’s good that they’re gone, isn’t it?"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "……对哦。可我想它们了。"
+msgstr "...Oh, right. But I miss them."
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "让一让！我上班要迟到了！"
+msgstr "Let me through! I’m late for work!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "你上什么班？"
+msgstr "What work?"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "赶鸟！它们每天都比我先到！"
+msgstr "Scaring birds! They get there before me every day!"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "让一让！开饭要迟到了！"
+msgstr "Make way! I’m late for lunch!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "你饿坏了吧？"
+msgstr "You must be starving."
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "鸟饿坏了！我请客！一只一粒！"
+msgstr "The birds are starving! My treat! One grain each!"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "下班啦！今天也没赶走！"
+msgstr "Work’s over! Didn’t scare them off today either!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "没赶走什么？"
+msgstr "Scare who off?"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "鸟呀！明天它们还来，我也还来！"
+msgstr "The birds! They’ll be back tomorrow, and so will I!"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "嘘！帽子里坐满了！"
+msgstr "Shh! My hat’s full!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "……谁坐满了？"
+msgstr "...Full of what?"
+
+#. said by 麦粒
+#: server/stories/meadow_folk.py
+msgid "鸟呀！我是赶它们的。下雨天不赶。"
+msgstr "Birds! I’m the one who scares them. Not when it rains."
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "八，九，十……停！现在是你在转，还是我在转？"
+msgstr "Eight, nine, ten... stop! Is it you who’s spinning now, or me?"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "……是你。"
+msgstr "...You are."
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "哦。那又是风车赢了。"
+msgstr "Oh. Then the windmill won again."
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "嘘，别告诉大的那只。这只，我赢了。"
+msgstr "Shh, don’t tell the big one. This one, I beat."
+
+#. said by A
+#: server/stories/meadow_folk.py
+msgid "它是不是很久不转了？"
+msgstr "Hasn’t it stopped turning ages ago?"
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "赢了就是赢了。"
+msgstr "A win is a win."
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "先赢这些小的，再去赢大的。"
+msgstr "First I beat the little ones, then the big one."
+
+#. said by A
+#: server/stories/meadow_folk.py
+msgid "赢了几只啦？"
+msgstr "How many have you beaten?"
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "小的都赢了我一遍。"
+msgstr "The little ones have each beaten me once."
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "你看，我走的是直线吧？"
+msgstr "Look, I’m walking in a straight line, right?"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "……不太是。"
+msgstr "...Not quite."
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "那是路在转。"
+msgstr "Then it’s the road that’s spinning."
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "让让，让让，地还在晃！"
+msgstr "Coming through! The ground’s still wobbling!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "你要去哪儿？"
+msgstr "Where are you going?"
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "磨坊。小穗说，转晕了的人得吃口热的。"
+msgstr "The mill. Millie says dizzy people need something hot to eat."
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "下雨它也转！"
+msgstr "It spins in the rain, too!"
+
+#. said by B
+#: server/stories/meadow_folk.py
+msgid "你怎么不躲躲呀？"
+msgstr "Why don’t you take shelter?"
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "它不躲，我也不躲。……阿嚏！"
+msgstr "It doesn’t, so I don’t either. ...Achoo!"
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "你看这块磨盘。它转了一整天，一点儿都不晕。"
+msgstr "Look at this millstone. It’s been turning all day and it isn’t dizzy at all."
+
+#. said by A
+#: server/stories/meadow_folk.py
+msgid "你在跟它学吗？"
+msgstr "Are you learning from it?"
+
+#. said by 小树
+#: server/stories/meadow_folk.py
+msgid "嘘，我在找它的诀窍。"
+msgstr "Shh, I’m working out its secret."
+
+#: server/stories/meadow_folk.py
+msgid "老乔天天托海鸥问我，明天出不出得了船。出得了！就是颠。"
+msgstr "Old Joe sends a seagull every day to ask if the boats can go out tomorrow. They can! It’ll be bumpy."
+
+#: server/stories/meadow_folk.py
+msgid "毽子草往哪儿飘，信就往哪儿寄。上回那封，飘偏了二里地。"
+msgstr "Letters go where the Hoppip drift. The last one missed by half a mile."
+
+#: server/stories/meadow_folk.py
+msgid "上午这阵风年轻，走路连蹦带跳。"
+msgstr "The morning wind is young. It skips when it walks."
+
+#: server/stories/meadow_folk.py
+msgid "下午的风刚吃过饭，走得慢，正好跟它说说话。"
+msgstr "The afternoon wind has just had lunch. It walks slowly, so we can have a chat."
+
+#: server/stories/meadow_folk.py
+msgid "没睡。我在听。……呼。"
+msgstr "I’m not asleep. I’m listening. ...Zzz."
+
+#: server/stories/meadow_folk.py
+msgid "晚上的风认得路，不用我看着。"
+msgstr "The night wind knows its way. I don’t have to watch it."
+
+#: server/stories/meadow_folk.py
+msgid "小穗的磨盘响，我就睡得着。它一停，我倒醒了。"
+msgstr "I sleep well while Millie’s millstone rumbles. When it stops, I wake up."
+
+#: server/stories/meadow_folk.py
+msgid "别停下来，一停，风就走远了。"
+msgstr "Don’t stop. If you stop, the wind gets away."
+
+#: server/stories/meadow_folk.py
+msgid "这双脚走了六十年，还是没追上过一回。"
+msgstr "Sixty years on these feet, and I’ve never caught up with it once."
+
+#: server/stories/meadow_folk.py
+msgid "雨是风背来的。背不动了，就撒手。"
+msgstr "The wind carries the rain here on its back. When it gets too heavy, it lets go."
+
+#: server/stories/meadow_folk.py
+msgid "伞？风又不打伞。"
+msgstr "Umbrella? The wind doesn’t carry one."
+
+#: server/stories/meadow_folk.py
+msgid "毽子草都收拢了。要下大的。"
+msgstr "The Hoppip have folded up. A big one is coming."
+
+#: server/stories/meadow_folk.py
+msgid "左脚，右脚，一刀。"
+msgstr "Left foot, right foot, cut."
+
+#: server/stories/meadow_folk.py
+msgid "这捆阿牧。这捆老杜。这捆，我坐。"
+msgstr "This one’s for Shep. This one’s for Old Duke. This one, I sit on."
+
+#: server/stories/meadow_folk.py
+msgid "手别伸。刀不认人。"
+msgstr "Hands back. The blade can’t tell."
+
+#: server/stories/meadow_folk.py
+msgid "草帽底下传来一句，「看得见你」。"
+msgstr "From under the straw hat comes: “I can see you.”"
+
+#: server/stories/meadow_folk.py
+msgid "小穗，跑一天。我看着，都累。"
+msgstr "Millie runs. All day. Makes me tired."
+
+#: server/stories/meadow_folk.py
+msgid "麦粒喂鸟。鸟胖了，跑不动。也算赶了。"
+msgstr "Crumb feeds birds. Fat birds. Can’t raid. Job done."
+
+#: server/stories/meadow_folk.py
+msgid "腿走着，说。"
+msgstr "Walk and talk."
+
+#. said by 腿走着，说。
+#: server/stories/meadow_folk.py
+msgid "刀饿了。磨刀去。"
+msgstr "Blade’s hungry. Off to sharpen it."
+
+#: server/stories/meadow_folk.py
+msgid "收了。早说要下。"
+msgstr "All in. Said it would rain."
+
+#: server/stories/meadow_folk.py
+msgid "麦子喝水。我歇着。"
+msgstr "Wheat drinks. I rest."
+
+#: server/stories/meadow_folk.py
+msgid "最胖的叫队长，它从来不飞，它走着来。"
+msgstr "The fattest one is Captain. It never flies here, it walks."
+
+#: server/stories/meadow_folk.py
+msgid "我姐是麦子！面包房那个！她烤糊的都归我，我再归它们。"
+msgstr "Ollie from the bakery is my sister! I get everything she burns, and then they get it from me."
+
+#: server/stories/meadow_folk.py
+msgid "小豆写信说，他有风筝。我回信说，我有四十一只鸟！"
+msgstr "Bean wrote that he has a kite. I wrote back that I have forty-one birds!"
+
+#: server/stories/meadow_folk.py
+msgid "中午不算上班，中午是请客。"
+msgstr "Noon isn’t work. At noon they’re my guests."
+
+#: server/stories/meadow_folk.py
+msgid "你别告诉阿垛姐！……她看见了？她什么都看得见！"
+msgstr "Don’t tell Hayley! ...She saw? She sees everything!"
+
+#: server/stories/meadow_folk.py
+msgid "今天赶走了……嗯……零只。明天努力！"
+msgstr "Birds scared away today: uh... zero. I’ll try harder tomorrow!"
+
+#: server/stories/meadow_folk.py
+msgid "队长说那边的更好吃，我得先去看看！"
+msgstr "Captain says the food’s better over there. I have to check first!"
+
+#: server/stories/meadow_folk.py
+msgid "困了困了。鸟也困了。一起下班！"
+msgstr "So sleepy. The birds are sleepy too. We all knock off together!"
+
+#: server/stories/meadow_folk.py
+msgid "它们都躲在我的帽子底下。别碰，满了。"
+msgstr "They’re all hiding under my hat. Don’t touch, it’s full."
+
+#: server/stories/meadow_folk.py
+msgid "下雨不扣面包！我问过了！"
+msgstr "I still get my loaves when it rains! I asked!"
+
+#: server/stories/meadow_folk.py
+msgid "我跟风车比谁先转晕。输了三次，还是没学会它那招。"
+msgstr "I raced the windmill to see who'd get dizzy first. I lost three times, and I still can't do its trick."
+
+#: server/stories/meadow_folk.py
+msgid "它有四片帆，我才两只胳膊。这不公平，对吧？"
+msgstr "It has four sails and I only have two arms. That’s not fair, is it?"
+
+#: server/stories/meadow_folk.py
+msgid "左转十圈，右转十圈，就不晕了。……谁教的？我刚想的。"
+msgstr "Ten turns left, ten turns right, and you’re not dizzy anymore. ...Who taught me? I just thought of it."
+
+#: server/stories/meadow_folk.py
+msgid "我转给它看。它以前，肯定也转得可快了。"
+msgstr "I’m spinning for it to see. I bet it used to be really fast, too."
+
+#: server/stories/meadow_folk.py
+msgid "有一回刮大风，它吱呀了一声。我就当它想再比一场。"
+msgstr "Once, in a big wind, it creaked. I took that as asking for a rematch."
+
+#: server/stories/meadow_folk.py
+msgid "小风车起得最快，停得也最快。跟我一样。"
+msgstr "Little pinwheels are the quickest to start and the quickest to stop. Just like me."
+
+#: server/stories/meadow_folk.py
+msgid "大的那只，晚上也不歇。它都不用吃晚饭的吗？"
+msgstr "The big one doesn’t even rest in the evening. Doesn’t it need dinner?"
+
+#: server/stories/meadow_folk.py
+msgid "等会儿再说，地还没停。"
+msgstr "Tell me later, the ground hasn’t stopped yet."
+
+#: server/stories/meadow_folk.py
+msgid "小穗管饭！她说，转晕的人得坐下吃。"
+msgstr "Millie’s feeding me! She says dizzy people have to sit down to eat."
+
+#: server/stories/meadow_folk.py
+msgid "下雨天风大，它今天厉害。我让它一天。"
+msgstr "It’s windy when it rains, so it’s strong today. I’ll let it have this one."
+
+#: server/stories/meadow_folk.py
+msgid "我转起来，雨就甩出去了！……都甩你身上了？"
+msgstr "When I spin, the rain flies right off! ...Oh. All onto you?"
+
+#: server/stories/meadow_folk.py
+msgid "磨盘只往一边转，从来不回头。这就是诀窍？"
+msgstr "A millstone only turns one way and never looks back. Is that the secret?"
+
+#: server/stories/meadow_folk.py
+msgid "小穗的汤里有面疙瘩。她说那是磨盘的心意。"
+msgstr "Millie’s soup has dumplings in it. She says they’re a present from the millstone."
+
+#: server/stories/meadow_folk.py
+msgid "我那支笛子，还带着吧？吹给那大家伙听听。它小时候就听这个睡，也听这个醒。"
+msgstr "Still got my flute with you? Play it for the big fellow. It fell asleep to it when it was little, and woke up to it, too."
+
+#: server/stories/meadow_folk.py
+msgid "那大家伙在打呼噜？难怪，我说今天的西风怎么一顿一顿的。我那支笛子要是还在……唉，丢磨坊那边了。"
+msgstr "So the big one is snoring? No wonder the west wind keeps stuttering today. If only I had my flute... Ah well, I lost it over by the mill."
+
+#: server/stories/meadow_folk.py
+msgid "尾巴上那个「蒲」字，是我刻的。找了好几天，原来它跟你们玩去了。……先替我带着吧，它喜欢走路。"
+msgstr "That “Pu” on its end? I carved it. I looked for it for days, and there it was, out playing with you. ...Carry it for me a while. It likes a walk."
+
+#: server/stories/meadow_folk.py
+msgid "你兜里那支，刻着「蒲」字吧？吹给那大家伙听听。它小时候就听这个睡，也听这个醒。"
+msgstr "That one in your pocket says “Reed”, doesn’t it? Play it for the big one. As a little one it fell asleep to that tune, and woke up to it."
+
+#: server/stories/meadow_folk.py
+msgid "是你们吹的？……我那笛子，见了你们倒是肯响。留着吧，跟着走路比跟着我强。"
+msgstr "That was you? ...My flute likes you. Keep it. It’ll see more with you than with me."
+
+#: server/stories/meadow_folk.py
+msgid "你们跟它打了一架？草都知道了，趴了一片。"
+msgstr "You had a fight with it? The grass told me. It’s all lying down."
+
+#: server/stories/meadow_folk.py
+msgid "它走的时候带着一身面包味。我隔着半个草原都闻见了，风都饿了。"
+msgstr "It left smelling of bread. I could smell it across half the meadow. Even the wind got hungry."
+
+#: server/stories/meadow_folk.py
+msgid "刚才那支歌，把风也唱睡着了。……你脸上那个，挺精神。"
+msgstr "That song just now put the wind to sleep too. ...That thing on your face looks sharp."
+
+#: server/stories/meadow_folk.py
+msgid "它跟你们走了？好。睡了那么久，也该去看看别处的风。"
+msgstr "It went with you? Good. After all that sleep it should see some wind elsewhere."
+
+#: server/stories/meadow_folk.py
+msgid "它滚来的。压了三垄。麦子，疼。"
+msgstr "It rolled here. Three rows flat. Poor wheat."
+
+#: server/stories/meadow_folk.py
+msgid "回窝了。麦子扶了。"
+msgstr "Back in its nest. Wheat’s up again."
+
+#: server/stories/meadow_folk.py
+msgid "打得好。没踩麦子。"
+msgstr "Good fight. No wheat trampled."
+
+#: server/stories/meadow_folk.py
+msgid "吃得多。睡得香。像样。"
+msgstr "Eats a lot. Sleeps well. Respect."
+
+#: server/stories/meadow_folk.py
+msgid "胡子。画歪了。"
+msgstr "Moustache. Crooked."
+
+#: server/stories/meadow_folk.py
+msgid "带走了？喂饱它。"
+msgstr "Took it along? Feed it well."
+
+#: server/stories/meadow_folk.py
+msgid "有四只搬到卡比兽肚子上去了！那儿又软又暖和，我……我也想去。"
+msgstr "Four of them moved to Snorlax’s belly! It’s soft and warm up there, and... I want to go too."
+
+#: server/stories/meadow_folk.py
+msgid "它走路的时候，鸟全跟在后面！像游行！"
+msgstr "When it walked home, all the birds went after it! Like a parade!"
+
+#: server/stories/meadow_folk.py
+msgid "我看见了！砰！鸟都飞了！我赶了那么久都没赶动！"
+msgstr "I saw it! Boom! The birds all flew off! And I’d been trying for so long!"
+
+#: server/stories/meadow_folk.py
+msgid "它跟着面包味就走了！鸟也是这样！那它算不算一只很大的鸟？"
+msgstr "It just went after the smell of bread! Birds do that too! So does it count as a very big bird?"
+
+#: server/stories/meadow_folk.py
+msgid "哈哈哈哈你的胡子！别擦！队长想看！"
+msgstr "Hahaha, your moustache! Don’t wipe it off! Captain wants to see!"
+
+#: server/stories/meadow_folk.py
+msgid "它跟你们走了？那鸟以后睡哪儿呀？……我的帽子够不够大？"
+msgstr "It went with you? Then where will the birds sleep? ...Is my hat big enough?"
+
+#: server/stories/meadow_folk.py
+msgid "路上那只，我请它跟我比转圈，它躺着不动。……它是不是早就转晕了？"
+msgstr "I asked the one on the road to a spinning contest, but it just lies there. ...Maybe it’s already too dizzy?"
+
+#: server/stories/meadow_folk.py
+msgid "笛子一响，它摇摇晃晃就起来了！那个走法我熟，那是刚转完！"
+msgstr "The flute played and up it got, all wobbly! I know that walk. That’s how you walk after spinning!"
+
+#: server/stories/meadow_folk.py
+msgid "你们打的那场我数了，它转了半圈！半圈也算！"
+msgstr "I counted during your battle: it did half a turn! Half a turn counts!"
+
+#: server/stories/meadow_folk.py
+msgid "它闻着面包就走了？……等等，我也闻见了。"
+msgstr "It just followed the smell of bread? ...Wait, I can smell it, too."
+
+#: server/stories/meadow_folk.py
+msgid "那支歌我听到一半，站着就睡着了。头一回没转也晕。"
+msgstr "Halfway through that song I fell asleep standing up. First time I’ve been dizzy without spinning."
+
+#: server/stories/meadow_folk.py
+msgid "它跟你们走了？帮我问问，它会不会转圈。"
+msgstr "It went with you? Ask it for me if it can spin."
+
+#: server/stories/meadow_folk.py
+msgid "嘘——队长在我帽子里。它也睡了。"
+msgstr "Shh... Captain’s in my hat. It’s asleep too."
+
+#: server/stories/meadow_folk.py
+msgid "小穗姐说，睡在面粉袋上，会梦见下雪。"
+msgstr "Millie says if you sleep on flour sacks, you dream of snow."
+
+#: server/stories/meadow_folk.py
+msgid "……十一，十二……我在梦里赢了……"
+msgstr "...eleven, twelve... I’m winning in my dream..."
+
+#: server/stories/meadow_folk.py
+msgid "别关磨盘……它一停，我就醒……"
+msgstr "Don’t stop the millstone... I’ll wake up if it stops..."
+
+#: server/stories/meadow_folk.py
+msgid "跟他一起试风向"
+msgstr "Test the wind with him"
+
+#: server/stories/meadow_folk.py
+msgid "让她扔一捆过来"
+msgstr "Have a sheaf thrown over"
+
+#: server/stories/meadow_folk.py
+msgid "跟他学吹口哨"
+msgstr "Learn to whistle"
+
+#: server/stories/meadow_folk.py
+msgid "跟他一起转"
+msgstr "Spin with him"
+
+#: server/stories/meadow_folk.py
+msgid "不打扰了"
+msgstr "See you"
+
+#: server/stories/meadow_folk.py
+msgid "来了。"
+msgstr "Here it comes."
+
+#: server/stories/meadow_folk.py
+msgid "预备……转！"
+msgstr "Ready... spin!"
+
+#: server/stories/meadow_folk.py
+msgid "停！……谁在动？地在动！"
+msgstr "Stop! ...Who’s moving? The ground is!"
+
+#: server/stories/meadow_folk.py
+msgid "来了。……洒了一半。"
+msgstr "Here it comes. ...Half of it spilled."
+
+#: server/stories/meadow_folk.py
+msgid "哈哈！队长看上你的头发了！"
+msgstr "Haha! Captain likes your hair!"
+
+#: server/stories/meadow_folk.py
+msgid "你挡着东南风了。"
+msgstr "You’re blocking the southeast wind."
+
+#: server/stories/meadow_folk.py
+msgid "在风向袋底下看风。他说每一阵风脾气都不一样。"
+msgstr "Watches the wind under the windsock. He says no two winds have the same temper."
+
+#: server/stories/meadow_folk.py
+msgid "教我们站着不动，等风。风真的来了。"
+msgstr "Taught us to stand still and wait for the wind. And the wind really came."
+
+#: server/stories/meadow_folk.py
+msgid "把刻着「蒲」字的竹笛送给了我们。"
+msgstr "Let us keep the bamboo flute with “Reed” carved on it."
+
+#: server/stories/meadow_folk.py
+msgid "一个人割一整片麦子，一句话最多四个字。"
+msgstr "Cuts a whole field alone and never uses more than a few words."
+
+#: server/stories/meadow_folk.py
+msgid "扔过来一捆麦子，一半洒在了我们头上。"
+msgstr "Threw us a sheaf of wheat. Half of it landed on our heads."
+
+#: server/stories/meadow_folk.py
+msgid "它们说吃完就走。"
+msgstr "They said they’d leave after lunch."
+
+#: server/stories/meadow_folk.py
+msgid "麦子的弟弟，负责赶鸟，把鸟全喂胖了。"
+msgstr "Ollie’s little brother. He is paid to scare the birds, and has fed them all fat."
+
+#: server/stories/meadow_folk.py
+msgid "教我们吹口哨。最胖的队长落在了头顶上。"
+msgstr "Taught us to whistle. Captain, the fattest of them, landed on our heads."
+
+#: server/stories/meadow_folk.py
+msgid "它有四片帆，我才两只胳膊。"
+msgstr "It has four sails, and I only have two arms."
+
+#: server/stories/meadow_folk.py
+msgid "天天跟风车比谁先转晕，一次也没赢过。"
+msgstr "Has a contest with the windmill every day to see who gets dizzy first. Has never won."
+
+#: server/stories/meadow_folk.py
+msgid "带我们一起转圈。转完了，地还在动。"
+msgstr "Had us spin along. When we stopped, the ground kept going."
+
+#: server/stories/meadow_lullaby.py
+msgid "嘘，正唱着呢。"
+msgstr "Shh, somebody is singing."
+
+#: server/stories/meadow_lullaby.py
+msgid "小穗睡着了。"
+msgstr "Millie fell asleep."
+
+#: server/stories/meadow_lullaby.py
+msgid "{a}睡着了。"
+msgstr "{a} fell asleep."
+
+#: server/stories/meadow_lullaby.py
+msgid "{b}也睡着了。"
+msgstr "{b} fell asleep too."
+
+#: server/stories/meadow_lullaby.py
+msgid "卡比兽醒了。"
+msgstr "Snorlax woke up."
+
+#: server/stories/meadow_lullaby.py
+msgid "哈——欠——。谁要是会唱歌就好了，我都两天没睡了。"
+msgstr "Yaaawn. If only somebody could sing. I haven’t slept for two days."
+
+#: server/stories/meadow_lullaby.py
+msgid "我数到第九百个呼噜了。它都不累的吗？"
+msgstr "I’m up to snore number nine hundred. Doesn’t it ever get tired?"
+
+#: server/stories/meadow_lullaby.py
+msgid "我给它唱过一段。它翻了个身，鸟全跑了。"
+msgstr "I tried singing to it. It rolled over, and all the birds left."
+
+#: server/stories/meadow_lullaby.py
+msgid "要是来只嗓子好的宝可梦……哈——欠——。"
+msgstr "If only a Pokémon with a nice voice came by... *yawn*"
+
+#: server/stories/meadow_lullaby.py
+msgid "宝宝丁唱到第二句，全场都睡着了。它给每人画了三根胡须。"
+msgstr "Igglybuff got as far as the second line. Then everybody was asleep, and everybody got whiskers."
+
+#: server/stories/meadow_lullaby.py
+msgid "啦……啦啦……"
+msgstr "La... la-la..."
+
+#: server/stories/meadow_lullaby.py
+msgid "……哼！"
+msgstr "...Hmph!"
+
+#: server/stories/meadow_lullaby.py
+msgid "胖丁唱完了，没有一个人在听。它掏出了笔。"
+msgstr "Jigglypuff finished its song, and nobody was listening. So it took out a pen."
+
+#: server/stories/meadow_lullaby.py
+msgid "噗噜噜……噗噜……"
+msgstr "Puuu-ruu-ruu... puu..."
+
+#: server/stories/meadow_lullaby.py
+msgid "噗！"
+msgstr "Puff!"
+
+#: server/stories/meadow_lullaby.py
+msgid "胖可丁唱得最好听，所以它最生气。胡子也画得最好看。"
+msgstr "Wigglytuff sings best of all, so it was the angriest of all. Its moustaches are the finest, too."
+
+#: server/stories/meadow_lullaby.py
+msgid "胖噜……胖噜噜……"
+msgstr "Wiggly... wiggly-luu..."
+
+#: server/stories/meadow_lullaby.py
+msgid "胖！！"
+msgstr "Tuff!!"
+
+#: server/stories/meadow_lullaby.py
+msgid "……我脸上怎么凉凉的。"
+msgstr "...Why does my face feel cold?"
+
+#: server/stories/meadow_words.py
+msgid "给它一份蜂蜜面包"
+msgstr "Give it some honey bread"
+
+#: server/stories/meadow_words.py
+msgid "吹响竹笛"
+msgstr "Play the bamboo flute"
+
+#: server/stories/meadow_words.py
+msgid "先想想别的办法"
+msgstr "Think of something else first"
+
+#: server/stories/meadow_words.py
+msgid "给它带了面包"
+msgstr "We brought you bread"
+
+#. said by 旁白
+#: server/stories/meadow_words.py
+msgid "十二袋面粉，到了十一袋半。漏的那半袋，从草原一直画到这里。"
+msgstr "Twelve sacks left, eleven and a half arrived. The other half is a white line all the way from the meadow."
+
+#. said by B
+#: server/stories/meadow_words.py
+msgid "有一只麻雀跟着来了。它现在是白的。"
+msgstr "A sparrow came along. It is a white one now."

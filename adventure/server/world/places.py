@@ -28,7 +28,7 @@ SKILLS = {'rock': '碎岩', 'lamp': '照明', 'ford': '渡水', 'reed': '寻物'
 TRACKS = [[key, name, Z(a), Z(b)] for key, name, a, b in [
     ['bay', '潮汐暗道', 'shipwreck_bay', 'starfall_lake'],
     ['bridge', '山脊石桥', 'north_wind', 'red_rock_valley'],
-    ['road', '牧场山径', 'windmill_meadow', 'ranch'],
+    ['road', '麦田小径', 'windmill_meadow', 'ranch'],
     ['village', '褪色的古道', 'red_rock_valley', 'mist_pines'],
     ['school', '放学小路', 'mist_pines', 'windmill_meadow'],
     ['rock', '穿岩隧道', 'rocky_shore', 'moonview_cave'],

@@ -608,12 +608,7 @@ export function details(art,look,kind,x,y,noise) {
     return
   }
   if(!'.,'.includes(kind)) return
-  if(d==='wheat' && kind===',') {
-    for(let n=0;n<13;n++) {
-      const u=x+noise(12+n)*21,v=y+6+noise(44+n)*18
-      r(u,v-4,1,5,'#827437');r(u+1,v-6,2,5,'#e9b23e');r(u+2,v-7,1,3,'#fff6ae')
-    }
-  } else if(d==='snow') {
+  if(d==='snow') {
     o(a,b,6,3,'#d7eaec');o(a-2,b-1,5,2,'#f8ffff')
   } else if(d==='crystal' && noise(5)<.32) {
     o(a,b,5,2,'#392b49')

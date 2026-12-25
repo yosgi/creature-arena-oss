@@ -2,7 +2,7 @@
 import * as actions from '../actions.js'
 import * as mounts from '../mounts.js'
 import { fx, art, tile, ids, clamp } from './catalog.js'
-import { frames } from './motion.js'
+import { wildAt } from './motion.js'
 import { shapeOf } from '../rooms/rooms.js'
 import { faceNear } from './watcher.js'
 
@@ -27,7 +27,7 @@ export function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,targe
   const trace=(box,paint)=>ground || actions.traceOutline(c,art.drawOn,box,col,paint,alpha)
   const ring=(x,y,w,h)=>ground && actions.focusRing(c,x,y,w,h,col,alpha)
   if(spec.shape==='wild') {
-    const m=wild==null ? null : wild===target?.[0] ? target : s.scene.wild.find(q=>q[0]===wild), pt=m && frames.get(m[0])
+    const m=wild==null ? null : wild===target?.[0] ? target : s.scene.wild.find(q=>q[0]===wild), pt=m && wildAt.get(m[0])
     if(!pt) return
     const [id,key,,,face,walk,,,down,,,,,size,shiny]=m, [u,v]=pt
     if(m[19] && !down) return ring(u,v+3,19,7)

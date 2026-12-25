@@ -52,7 +52,7 @@ html[data-couch="2"]:not([data-gamepad]) { --key-a:'K'; --key-b:'L' }
 /* Titles on entering a map (titles.js): a card on the first visit, a small tag later. Neither
    blocks clicks or walking. */
 #episodeCard, #mapTag { position:absolute; left:0; right:0; z-index:35; display:grid; justify-items:center; pointer-events:none; user-select:none; -webkit-user-select:none }
-#episodeCard { --e0:1; --ep:calc(var(--e0)*min(var(--ui),1.45)); top:clamp(12px,9dvh,110px); padding:0 12px; transition:top .3s ease }
+#episodeCard { --e0:1; --ep:calc(var(--e0)*min(var(--ui),1.45)); top:clamp(12px,9dvh,110px); padding:0 12px }
 .epPaper {
   display:flex; align-items:center; gap:calc(20px*var(--ep)); box-sizing:border-box; max-width:min(100%,calc(680px*var(--ep)));
   padding:calc(14px*var(--ep)) calc(30px*var(--ep)) calc(14px*var(--ep)) calc(18px*var(--ep)); color:#4a3328; background:#fff6dc;

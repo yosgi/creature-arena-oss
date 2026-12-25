@@ -219,70 +219,8 @@ msgid "下一站"
 msgstr "Next stop"
 
 #: server/stories/tide.py
-msgid "路通了！太好了太好了，我这就走。牧场那边的烤炉都等凉了！"
-msgstr "The road's open! Oh, wonderful, wonderful, I'm off! The ovens at the Ranch must have gone cold waiting for me!"
-
-#: server/stories/tide.py
-msgid "你们也过不去？那只卡比兽，平时睡草原上，这两天非要睡路中间！我推了，推不动。牧场还等着我的面粉呢，再晚就吃不上面包了。帮帮忙帮帮忙！"
-msgstr "You can't get through either? That Snorlax! It always sleeps out on the meadow, but these last two days it just had to pick the middle of the road. I pushed it. It didn't budge. The Ranch is waiting for my flour, and if I'm any later there'll be no bread. Please help, please, please!"
-
-#. said by 小穗
-#: server/stories/tide.py
-msgid "对了对了，磨坊正南有棵树，老往外冒冷风！穿过去就是雾松林。"
-msgstr "Oh, and another thing! Straight south of the mill there's a tree with cold air blowing out of it. Go through there and you're in Misty Pines."
-
-#: server/stories/tide.py
 msgid "通往牧场的路"
 msgstr "The road to the Ranch"
-
-#. said by A
-#: server/stories/tide.py
-msgid "让开了！小穗的面粉能过去了。"
-msgstr "It moved! Millie's flour can get through now."
-
-#. said by B
-#: server/stories/tide.py
-msgid "等一下，你听。它肚子在叫。"
-msgstr "Wait, listen. Its tummy is rumbling."
-
-#. said by A
-#: server/stories/tide.py
-msgid "……下次路过，给它带点吃的吧。"
-msgstr "...Next time we pass by, let's bring it something to eat."
-
-#. said by 旁白
-#: server/stories/tide.py
-msgid "卡比兽闻到面包的香味，慢慢站起来。"
-msgstr "Snorlax smells the bread and slowly gets to its feet."
-
-#. said by B
-#: server/stories/tide.py
-msgid "原来不是赖床，是饿得没力气了。"
-msgstr "So it wasn't being lazy. It was too hungry to move."
-
-#. said by A
-#: server/stories/tide.py
-msgid "这么大个，一份面包也就塞个牙缝吧？"
-msgstr "It's so big. One loaf is barely a nibble, isn't it?"
-
-#. said by 旁白
-#: server/stories/tide.py
-msgid "卡比兽慢慢睁开眼睛，伸了个懒腰，挪到路边继续睡觉。"
-msgstr "Snorlax slowly opens its eyes, has a good stretch, shuffles to the side of the road and goes back to sleep."
-
-#. said by B
-#: server/stories/tide.py
-msgid "它自己让开了！还给我们留了条道。"
-msgstr "It moved all by itself! And it even left us room to pass."
-
-#. said by A
-#: server/stories/tide.py
-msgid "早知道吹一声就行，我刚才推它推了半天。"
-msgstr "If I'd known a little tune would do it! I spent ages pushing."
-
-#: server/stories/tide.py
-msgid "通往牧场的麦田小径和牧场山径开放了。"
-msgstr "The Wheatfield Path and the Ranch Hill Path to the Ranch are open."
 
 #. said by B
 #: server/stories/tide.py
@@ -457,36 +395,28 @@ msgid "告诉我们，电龙在等一个出海的人。"
 msgstr "Told us that Ampharos is waiting for someone who went to sea."
 
 #: server/stories/tide.py
-msgid "面粉可不等人！"
-msgstr "Flour waits for nobody!"
+msgid "守着一车面粉，在路口急得来回转。"
+msgstr "Paced up and down beside a cart full of flour."
 
 #: server/stories/tide.py
-msgid "面粉送不出去，急得在磨坊门口等人帮忙。"
-msgstr "Couldn't deliver her flour and waited anxiously by the mill for help."
-
-#: server/stories/tide.py
-msgid "路一通，就把面粉送到了牧场。"
-msgstr "As soon as the road opened, she took the flour to the Ranch."
-
-#: server/stories/tide.py
-msgid "呼……呼噜……"
-msgstr "Zzz... snoore..."
+msgid "路一通，推起车就跑，头都没回。"
+msgstr "The moment the road was clear, she ran off with the cart and never looked back."
 
 #: server/stories/tide.py
 msgid "躺在麦田小径上，把整条路都挡住了。"
 msgstr "Lay down on the Wheatfield Path and blocked the whole road."
 
 #: server/stories/tide.py
-msgid "跟我们打了一场，挪到路边接着睡。"
-msgstr "Battled us, then shuffled to the side of the road and went on sleeping."
+msgid "跟我们打了一场，还击了个掌，倒在路边又睡了。"
+msgstr "Fought us, gave us a high five and fell asleep again by the road."
 
 #: server/stories/tide.py
-msgid "闻着面包香醒过来，让开了路。"
-msgstr "Woke up to the smell of bread and made way for us."
+msgid "闻着面包香醒过来，搬去磨坊旁边住了。"
+msgstr "Woke to the smell of bread and moved in next to the mill."
 
 #: server/stories/tide.py
-msgid "听见竹笛，伸了个懒腰，自己让开了。"
-msgstr "Heard the bamboo flute, had a good stretch and moved aside by itself."
+msgid "听着竹笛醒过来，踩着拍子走回了自己的窝。"
+msgstr "Woke to the flute and danced back to its own nest."
 
 #: server/stories/tide.py
 msgid "馆主海音"

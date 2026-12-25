@@ -90,7 +90,7 @@ class Egg:
     verb: str = '去看看'
     both: bool = True  # the leading partner of either trainer counts
     other: object = None  # rows, or (field, i) -> rows: the ordinary reaction
-    local: tuple = ()  # (name, sentence)
+    local: tuple = ()  # (name, sentence, more sentences said in turn)
     local_at: tuple = ()
     when: Optional[Callable] = None  # (field) -> bool
     start: str = 'press'  # or 'near'
@@ -212,7 +212,7 @@ def check(egg, undrawn=refuse):
     need(not set(egg.who)-set(FORMS), 'unknown forms', sorted(set(egg.who)-set(FORMS)))
     need(set(egg.who.values()) == set(egg.takes), 'who and takes name different takes')
     need(egg.again in AGAIN and egg.start in ('press', 'near'), 'unknown again or start')
-    need(not egg.local or len(egg.local) == 2 and egg.local_at, 'local needs name, text and local_at')
+    need(not egg.local or len(egg.local) >= 2 and egg.local_at, 'local needs name, text and local_at')
     need(not {PARTNER, MATE, *TRAINERS} & set(egg.cast), 'a name of the cast is reserved')
     rows = MAPS[egg.z]['rows']
     for at in (egg.at, egg.local_at, *egg.props.values()):

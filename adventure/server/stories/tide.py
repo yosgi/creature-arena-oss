@@ -165,6 +165,7 @@ class TideStory(DragonPhoto):
                 self.flags['meadow_mill'] = '小穗说，卡比兽挡住了去牧场送面粉的道路。'
                 self.record(i, self.flags['meadow_mill'])
                 self.want_save = True
+            self.mill_talk(i)
             self.tide_open(i, 'meadow_mill')
             return True
         return False
@@ -194,25 +195,11 @@ class TideStory(DragonPhoto):
             title, text = '下一站 · 风车草原', self.tide_lines(LEAVE)
             buttons = [['continue', '继续冒险']]
         elif key == 'meadow_mill':
-            title = '小穗'
-            text = ('「路通了！太好了太好了，我这就走。牧场那边的烤炉都等凉了！」'
-                    if 'road' in self.flags else
-                    '「你们也过不去？那只卡比兽，平时睡草原上，这两天非要睡路中间！我推了，推不动。牧场还等着我的面粉呢，再晚就吃不上面包了。帮帮忙帮帮忙！」')
-            if Z('mist_pines') in self.story_regions():
-                text += '\n小穗：「对了对了，磨坊正南有棵树，老往外冒冷风！穿过去就是雾松林。」'
+            title, text = '小穗', self.tide_lines(self.mill_words(i))
             buttons = [['continue', '继续']]
         elif key == 'meadow_result':
             title = '通往牧场的路'
-            method = self.flags.get('road_method')
-            if method == 'fight':
-                rows = (('A', '让开了！小穗的面粉能过去了。'), ('B', '等一下，你听。它肚子在叫。'), ('A', '……下次路过，给它带点吃的吧。'))
-            elif method == 'bread':
-                rows = (('旁白', '卡比兽闻到面包的香味，慢慢站起来。'), ('B', '原来不是赖床，是饿得没力气了。'),
-                        ('A', '这么大个，一份面包也就塞个牙缝吧？'))
-            else:
-                rows = (('旁白', '卡比兽慢慢睁开眼睛，伸了个懒腰，挪到路边继续睡觉。'), ('B', '它自己让开了！还给我们留了条道。'),
-                        ('A', '早知道吹一声就行，我刚才推它推了半天。'))
-            text = self.tide_lines(rows) + '\n通往牧场的麦田小径和牧场山径开放了。'
+            text = self.tide_lines(self.result_rows(i))
             buttons = [['continue', '继续冒险']]
         elif key == 'tide_outcome':
             title = '电龙'
@@ -407,14 +394,14 @@ CARDS = {
         ('tide:heard', '告诉我们，电龙在等一个出海的人。'),
     ]),
     'xiaosui': dict(name='小穗', look=18, zone=MEADOW, line='面粉可不等人！', moments=[
-        ('meadow_mill', '面粉送不出去，急得在磨坊门口等人帮忙。'),
-        ('road', '路一通，就把面粉送到了牧场。'),
+        ('meadow_mill', '守着一车面粉，在路口急得来回转。'),
+        ('road', '路一通，推起车就跑，头都没回。'),
     ]),
     'snorlax': dict(name='卡比兽', look='snorlax', zone=MEADOW, line='呼……呼噜……', moments=[
         ('meadow_met', '躺在麦田小径上，把整条路都挡住了。'),
-        ('road_method', 'fight', '跟我们打了一场，挪到路边接着睡。'),
-        ('road_method', 'bread', '闻着面包香醒过来，让开了路。'),
-        ('road_method', 'flute', '听见竹笛，伸了个懒腰，自己让开了。'),
+        ('road_method', 'fight', '跟我们打了一场，还击了个掌，倒在路边又睡了。'),
+        ('road_method', 'bread', '闻着面包香醒过来，搬去磨坊旁边住了。'),
+        ('road_method', 'flute', '听着竹笛醒过来，踩着拍子走回了自己的窝。'),
     ]),
 }
 

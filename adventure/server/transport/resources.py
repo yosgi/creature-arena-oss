@@ -25,7 +25,7 @@ WEB_FILES = (
     'ui_size.js', 'weather.js', 'town.js', 'town_art.js', 'town_rooms.js', 'town_games.js', 'gyms.js',
     'speakers.js', 'town_shared.js', 'town_pixels.js', 'town_props.js', 'town_scenes.js',
     'town_painter.js', 'speakers.css', 'mounts.js', 'gear_art.js', 'trainer_art.js', 'gestures.js', 'steeds.js',
-    'i18n.js', 'reveal.js', 'choices.js',
+    'face_marks.js', 'i18n.js', 'reveal.js', 'choices.js',
     'battle_rehearsal.json', 'sprite_worker.js', 'sprite_bakery.js', 'sprite_measure.js', 'lit_by.js', 'hair_art.js', 'outfit_art.js', 'gear_items.js',
     'town_houses.js',
 )

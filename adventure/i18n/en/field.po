@@ -747,6 +747,10 @@ msgid "来到了{sign}"
 msgstr "Arrived at {sign}"
 
 #: server/field/together.py
+msgid "{name}在钓鱼呢，等收了竿再一起走吧。"
+msgstr "{name} is fishing. Leave together once the line is in."
+
+#: server/field/together.py
 msgid "{name}还在忙，等等再一起走吧。"
 msgstr "{name} is still busy. Wait a moment and leave together."
 
@@ -1013,3 +1017,7 @@ msgstr "A very strong partner might help"
 #: data/field_skills.json
 msgid "好像需要力气很大的伙伴：格斗属性，或者身子很重的伙伴都行。"
 msgstr "A very strong partner might help: a Fighting type, or a really heavy one."
+
+#: data/field_skills.json
+msgid "石碾"
+msgstr "stone roller"

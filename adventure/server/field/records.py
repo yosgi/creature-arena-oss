@@ -73,6 +73,8 @@ class Records:
         """
         if self.team_has(i, item) < count:
             return False
+        if self.pressing is not None and not self.solo:
+            i = self.pressing  # who gives it, in a talk that the friend began
         for seat in self.team(i):
             used = min(count, self.life.bags[seat].get(item, 0))
             if used:

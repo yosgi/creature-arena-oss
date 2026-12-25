@@ -136,6 +136,20 @@ class Hints(EggCase):
         self.calm(self.f, 60)
         self.assertNotIn('murmur', self.view())
 
+    def test_the_murmur_changes_and_gets_rarer(self):
+        egg = dataclasses.replace(SAMPLE, local=('看火的人', '一', '二'))
+        heard = []
+        with mock.patch.dict(eggs.TABLE, {SAMPLE.id: egg}):
+            self.f.egg_murmur, self.f.egg_murmured = None, {}
+            for _ in range(1200):
+                self.calm(self.f, .5)
+                said = self.view().get('murmur')
+                if said and (not heard or self.f.now-heard[-1][0] > 6):
+                    heard.append((self.f.now, said[2]))
+        self.assertEqual(['一', '二', '一', '二'], [line for _, line in heard][:4])
+        gaps = [b[0]-a[0] for a, b in zip(heard, heard[1:])]
+        self.assertTrue(45 < gaps[0] < 60 and gaps[1] > gaps[0]+30 and gaps[2] > gaps[1]+30, gaps)
+
     def test_nothing_far_away_or_at_the_wrong_time(self):
         self.give('charmander')
         for i in (0, 1):
@@ -288,6 +302,11 @@ class Scene(EggCase):
         self.assertEqual('炭还是黑的。风一吹，灰就飞起来。', self.f.point_of(0)['text'])
         self.assertIsNone(self.f.egg_scene)
         self.assertEqual([], self.view()['found'])
+
+    def test_a_thing_that_has_changed_is_described_as_it_is(self):
+        self.f.egg_log['sample_fire'] = {'small': 1}
+        self.press()
+        self.assertIn('火烧得正好', self.f.point_of(0)['text'])
 
 
 class Later(EggCase):

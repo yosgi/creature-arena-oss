@@ -60,6 +60,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.events, self.cooldown = [None, None], [0, 0]
         # Until then aggressive wild partners do not attack (field/wild_moves.py).
         self.grace = [0, 0]
+        self.unseen = [0, 0]  # until when the picture of each may still be dark, see arrival
         self.attacked = {}  # region: the species that attacked there last, and when
         self.last_seen = [None, None]  # region and place of each trainer, see notice_arrivals
         self.fights = [None, None]
@@ -69,6 +70,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.wild = {}
         self.local = [dict() for _ in MAPS]
         self.walk_to = [None, None]
+        self.finishing = [None, None]  # (what for, since when, last asked), see last_step
         # A touch stick pushed all the way runs, only for that movement.
         self.dash = [False, False]
         self.init_dialogue()
@@ -145,6 +147,9 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         if action == 'axis':
             self.feel_stick(i, value)
         if action == 'here':
+            self.notice_arrivals()  # or the next step would count this arrival after the report
+            if value == ['seen', self.players[i]['region']]:
+                self.unseen[i] = 0  # their picture has opened
             return  # reading or in a menu
         if self.held(i):
             return
@@ -217,6 +222,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                 dx, dy = value[:2]
                 if self.life.lines[i] and not (dx or dy):
                     return
+                if self.last_step(i):
+                    return  # the button was pressed at the door with the stick still held
                 self.stroll(i)
                 length = max(1, math.hypot(dx, dy))
                 if dx or dy:

@@ -304,7 +304,7 @@ class Rules(unittest.TestCase):
             f.tick_skills()
             self.assertEqual([n+qty for n in before], [bag[item] for bag in f.life.bags])
             self.assertEqual([None, None], [shown(0), shown(1)])
-        self.assertIn('在大石头下面找到了', f.notices[1][1])
+        self.assertIn('在石碾下面找到了', f.notices[1][1])
         self.assertIn('也分给你', f.notices[0][1])
 
     def test_overflow_becomes_coins_instead_of_vanishing(self):
@@ -620,7 +620,10 @@ class OwnThing(unittest.TestCase):
                 spot = next(q for q in neighbours(x, y) if q != tuple(o['to']) and clear(center(*q), o['z']))
                 f.players[0].update(region=o['z'], pos=list(center(*spot)))
                 f.players[1].update(region=o['z'], pos=list(center(*o['to'])))
-                with mock.patch.dict(o, {'thing': thing} if thing else {}):
+                with mock.patch.dict(o):
+                    o.pop('thing', None)
+                    if thing:
+                        o['thing'] = thing
                     f._use_skill(0, o['id'])
                     self.assertIn('石头那边' if not thing else '石碾那边', f.notices[0][1])
                     f.players[1].update(pos=list(center(4, 4)))

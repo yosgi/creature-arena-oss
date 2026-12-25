@@ -153,6 +153,12 @@ class OneMap(unittest.TestCase):
         f.panel[1] = None
         self.assertIsNotNone(self.bar(f, 1))
 
+    def test_a_friend_who_fishes_is_named_as_the_reason(self):
+        f = self.start(6)
+        f.life.lines[1] = dict(phase='wait', at=f.now)
+        self.assertIsNone(f.leaving(0, LAKE, ('cross', 0, gate(RANCH, LAKE))))
+        self.assertIn('在钓鱼', str(f.notices[0]))
+
     def test_absent_or_separated_friends_hold_nobody_up(self):
         f = self.start(30)
         f.offline[1] = True

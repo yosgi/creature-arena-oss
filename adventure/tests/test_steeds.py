@@ -1026,6 +1026,14 @@ class Saves(unittest.TestCase):
             self.assertIsNone(new.players[0].get('ride'), change.__name__)
             self.assertTrue(clear(new.players[0]['pos'], RANCH), change.__name__)
 
+    def test_no_damaged_ride_keeps_the_room_from_opening(self):
+        for key in ('hop', 'at', 'to', 'v', 'z', 'seat', 'form', 'n', 'of'):
+            for bad in (7, 'x', True, {'a': 1}, [1], [None, 4], [1, 2, 3, 'x', 5, 6], 1e300, None):
+                _, new = self.reload(lambda f: f.players[0]['ride'].update({key: bad}))
+                p = new.players[0]
+                self.assertTrue(clear(p['pos'], RANCH), (key, bad))
+                run(new, .3, axis=(0, 1))
+
     def test_distance_and_reins_are_kept(self):
         def far(f):
             f.books[0][f.players[0]['ride']['n']]['ridden'] = 90
@@ -1033,6 +1041,55 @@ class Saves(unittest.TestCase):
         _, new = self.reload(far)
         self.assertEqual(90, new.books[0][new.players[0]['ride']['n']]['ridden'])
         self.assertIn('reins', new.seen[0])
+
+
+class PutElsewhere(unittest.TestCase):
+    """Whatever moves a trainer moves the mount: it would carry them back (set_place)."""
+
+    def test_the_little_train_pushes_a_rider_aside(self):
+        from stories.maple_town import TOWN as MAPLE, WOOD
+        from world import town_train
+        for z in (MAPLE, WOOD):
+            f = field()
+            up_at(f, 0, z, [0, 0])
+            car = lambda: (town_train.car(f.now, 0) if z == MAPLE else town_train.wood_cars(f.now)[0])[:2]
+            f.now += 2
+            f.players[0]['pos'] = f.players[0]['ride']['at'] = list(car())
+            f.now -= 2
+            near = 1e9
+            for _ in range(80):
+                f.tick(.05)
+                near = min(near, math.dist(car(), f.players[0]['pos']))
+            self.assertEqual('ride', f.players[0]['ride']['ph'])
+            self.assertGreater(near, 10, z)
+
+    def test_a_horse_is_not_put_where_it_cannot_be(self):
+        f = field()
+        up_at(f, 0, MEADOW, center(50, 25))
+        wall = next(center(x, 0) for x in range(64) if not clear(center(x, 0), MEADOW))
+        self.assertIs(False, f.set_place(0, wall))
+        self.assertEqual([center(50, 25)]*2, [f.players[0]['pos'], f.players[0]['ride']['at']])
+
+    def test_a_rider_makes_room_for_a_person_and_stays_there(self):
+        f = field()
+        girl = f.life.residents[5]
+        girl.z = MEADOW
+        girl.pos = center(46, 24)
+        up_at(f, 0, MEADOW, girl.pos)
+        f.set_apart(0)
+        self.assertGreater(math.dist(girl.pos, f.players[0]['pos']), 14)
+        girl_at = list(girl.pos)
+        f.tick(.05)
+        self.assertGreater(math.dist(girl_at, f.players[0]['pos']), 14)
+
+
+def up_at(f, i, z, pos):
+    """This trainer rides, at this place."""
+    put(f, i, MEADOW, 50, 25)
+    steed(f, i)
+    up(f, i)
+    f.players[i].update(region=z, pos=list(pos))
+    f.players[i]['ride'].update(z=z, at=list(pos))
 
 
 if __name__ == '__main__':

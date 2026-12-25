@@ -865,6 +865,48 @@ class Saving(unittest.TestCase):
             saves.checkpoint(back)
             return f, restored(r.path).game.field
 
+    def test_a_mount_at_the_shore_stays_in_the_water(self):
+        """The friend stands right beside it on the shore: opening the save makes room for nobody on the
+        water, for all the room is on land."""
+        from activities.mounts import SHORE
+        from world import seas
+        for form in WATER:
+            shores = 0
+            for z in SHORE:
+                f = field(form=form)
+                here = [(a, b, a+dx, b+dy) for a in range(2, 62) for b in range(2, 46) for dx, dy in ((0, -1), (0, 1))
+                        if seas.open_water(z, center(a, b)) and clear(center(a+dx, b+dy), z, f.walls(1, z))
+                        and (a+dx, b+dy) in f.dry_land(1, z)]
+                for a, b, u, v in here[::max(1, len(here)//4)]:
+                    with tempfile.TemporaryDirectory() as folder:
+                        r = saved_room(folder)
+                        f = r.game.field
+                        f.tide_story['active'] = False
+                        f.flags[GYARADOS] = '试过'
+                        f.panel[:] = [None, None]
+                        give(f, 0, form)
+                        afloat(f, z, a, b)
+                        f.offline[1] = False
+                        put(f, 1, z, u, v)
+                        f.players[1]['pos'][1] -= (v-b)*8
+                        r.save()
+                        g = restored(r.path).game.field
+                    where, p = (form, z, a, b), g.players[0]
+                    self.assertTrue(p.get('ride'), where)
+                    self.assertTrue(seas.open_water(z, p['ride']['at']), where)
+                    self.assertLess(math.dist(p['pos'], center(a, b)), 1, where)
+                    if not seas.open_water(z, center(u, v)):  # some of the shore is shallow water
+                        self.assertIs(False, g.set_place(0, center(u, v)), where)
+                        self.assertLess(math.dist(p['pos'], center(a, b)), 1, where)
+                    g.grace[:], g.panel[:] = [g.now+9999]*2, [None, None]
+                    far, start = 0, list(p['pos'])
+                    for axis in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        run(g, 1, axis=axis)
+                        far = max(far, math.dist(start, p['pos']))
+                    self.assertGreater(far, 20, where)
+                    shores += 1
+            self.assertGreater(shores, 12, form)
+
     def test_a_real_save_file_keeps_the_ride_the_walks_and_the_finds(self):
         def prepare(f):
             f.players[0]['ride']['v'] = 90

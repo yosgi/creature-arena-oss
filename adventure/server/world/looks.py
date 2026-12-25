@@ -36,6 +36,7 @@ LOOKS = {
     'evergreen_wood': dict(land='#75ae5c', particles='fireflies', detail='mushroom-red',
                            music=dict(family='forest')),
     'windmill_meadow': dict(land='#acce65', particles='fireflies', detail='wheat',
+                            straight=[(41, 12, 41, 13)],  # below the gate of the sluice
                             music=dict(family='meadow')),
     'ranch': dict(land='#93bc61', maple='some', detail='daisies', music=dict(family='meadow')),
     'starfall_lake': dict(land='#76b88a', water='#317caf', particles='fireflies', pond='lily',

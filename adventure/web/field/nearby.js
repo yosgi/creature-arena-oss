@@ -72,6 +72,9 @@ export function catchLabel(m,p) {
 // result in actions.pickAction.
 export const TALK_BONUS=24
 export const KEEP_INTERACT=10
+// Grade of the battle that a press at this place leads to. A verb from the server names what the press
+// does instead, such as singing to a boss.
+export const gradeOf=s=>s.verb?undefined:s.difficulty
 // Story spots with a person or creature (rather than tracks or crates). An elite not tracked down
 // yet has only traces.
 export const livingSpot=s=>(s.kind!=='elite' || s.stage>=4) && !!(s.form || s.trainer!=null)
@@ -186,7 +189,10 @@ export function promptNear(x,y) {
   // Walking away is allowed in any scene, so whoever watches still gets the door they stand in.
   if(watching(state.scene.trip?.eggs?.scene,x,y)) { gates(); enter(); return }
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee&&!gyms.enters(state.scene,s.id))offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:near,
-    {home:s.home,live:livingSpot(s),difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
+    {home:s.home,live:livingSpot(s),difficulty:gradeOf(s),battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
+  // What lies right in front of the hands comes before whatever else is around: s.first, set only close by.
+  const first=(state.scene.trip?.spots||[]).find(s=>s.first), held=first && offers.find(o=>o.id.site===first.id)
+  if(held) { interactPick={...held,d:0,front:true}; interact=held.id; return }
   const post=!indoor && index.signs?.[region]
   // Easter eggs with a button of their own (stories/eggs.py). The server walks up to it.
   for(const [key,a,b,label,verb,on] of state.scene.trip?.eggs?.here||[]) offer(a,b,{site:key},'spot',label,!!on,on?74:near,{verb})

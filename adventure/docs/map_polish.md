@@ -36,7 +36,7 @@
 | 这张图自己的画、房子、灯、会动的东西、住在这儿的伙伴 | `web/maps/<地图>.js`，太长就拆成 `web/maps/<地图>_*.js` |
 | 故事和台词 | `server/stories/` 里这张图自己的模块 |
 | 摆景 | `tools/stage/scenes/<地图>.py` |
-| 测试 | `tests/test_map_<地图>.py`，和这张图原来的测试 |
+| 测试 | `tests/test_map_<地图>.py`、`tests/test_<地图>_presses.py`，和这张图原来的测试 |
 
 公用的文件（`map_detail`、`map_props`、`zones.py`、`life.py`、`places.py`、`world.js` 这些）能不动就不动。非动不可，就只加几行，单独提交，说明里写清楚为什么。英文翻译按文件自动分开存，`common.po` 的冲突在合并时重新生成。
 
@@ -81,6 +81,41 @@ python3 tools/ci/check_docs.py
 ```bash
 cd adventure && PYTHONPATH=server:tests:tools python3 -m unittest test_doorways
 ```
+
+## 把能按的都按一遍
+
+`tests/presses.py` 替你把一张图里能按的全按一遍：每个人、每样东西，一天 24 小时，四种天气，一个人玩、两个人玩（左右两个座位都试，朋友在身边和不在身边都试）。打开的页面，每个按钮都按，一层一层走到底；对战打赢、打输各一次；最后再看几秒，等后面的事发生。出错的，连同钟点、天气、按过的顺序一起报出来。服务器自己吞掉、只写进日志的错，也算。
+
+新地图这样用，照着 `tests/test_meadow_presses.py` 写一个 `tests/test_<地图>_presses.py`：
+
+```python
+def make(solo):
+    f = game(solo)             # 一局新游戏
+    f.flags.update(road='1')   # 放到要查的那一段剧情
+    return f
+
+opened = press_all(self, make, (这张图, 图里的房间))
+self.assertTrue(opened['某个人'])   # 该说话的人真的说了话
+```
+
+剧情走到不同的地方，话就不一样，所以每一段剧情各调用一次。`make` 会被调用两次，一次单人，一次双人。
+
+| 档 | 怎么跑 | 查多少 |
+| --- | --- | --- |
+| 平时 | `tools/ci/test_adventure.sh test_meadow_presses` | 每个钟点换一种天气、换一种玩法，几十秒 |
+| 合并前 | `PRESSES=full tools/ci/test_adventure.sh test_meadow_presses` | 钟点、天气、玩法全部配一遍，要很多分钟 |
+
+剧情多的地图，平时那一档只给一段剧情跑 24 小时，其余的用 `tour=(4, 8, 12, …)`，人的作息每变一次取一个钟点。
+
+已经包括：人、故事里的东西、家具、柜台买东西、路牌、门、小玩意、砍树碎石推石头、骑马下水、钓鱼、树和石头、野外对战和丢球、约战、一起休息、彩蛋（自动换上对的伙伴）。
+
+**按不到的，还要另外写测试或者真的去玩：**
+
+- 对战里面出牌。这里只有开打、赢、输。
+- 一边走一边碰上的事：走到跟前自己发生的彩蛋和剧情、赶羊、推石头的路线、骑马跳栏。
+- 两个人不在同一步上：一个人按到一半，另一个走开、掉线、存档再读。
+- 菜单里的事：换队伍、换衣服、放生、飞到别处。道具只吃了面包。
+- 画面和声音。这里只看服务器有没有出错，不看话说得对不对、画得好不好。
 
 电脑上走一圈不掉帧：东西再多，也只画屏幕里看得见的，大图交给后台线程先画好。
 

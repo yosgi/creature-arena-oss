@@ -596,6 +596,26 @@ msgid "在{place}。"
 msgstr "It's in {place}."
 
 #: web/field/guide.js
+msgid "北边"
+msgstr "north"
+
+#: web/field/guide.js
+msgid "东边"
+msgstr "east"
+
+#: web/field/guide.js
+msgid "南边"
+msgstr "south"
+
+#: web/field/guide.js
+msgid "西边"
+msgstr "west"
+
+#: web/field/guide.js
+msgid "可以从{side}的「{name}」过去。"
+msgstr "You can get there by {name}, on the {side} side."
+
+#: web/field/guide.js
 msgid "可以从「{name}」过去。"
 msgstr "You can get there by way of {name}."
 

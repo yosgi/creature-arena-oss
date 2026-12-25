@@ -199,6 +199,13 @@ class View(unittest.TestCase):
         self.assertLess(low, .85)
         self.assertGreater(usual, .89)
 
+    def test_a_person_sleeps_lying_down(self):
+        person, creature = node('''
+          const run=who=>{const k=[0];const c={translate(){},rotate:r=>k.push(r),scale(){}};const a={...who,pose:['sleep',who.look??who.form,9],face:0};E.stand(c,a,0,0,1);E.stand(c,a,0,0,3);return k.at(-1)}
+          console.log(JSON.stringify([run({look:18}),run({form:'growlithe'})]))''')
+        self.assertLess(person, -1.4)
+        self.assertEqual(0, creature)
+
     def test_a_partner_grows_out_of_its_ball_and_shrinks_back(self):
         got = node('''
           let k=1;const c={translate(){},rotate(){},scale:x=>k=x}, at=(out,t)=>{k=1;E.stand(c,{key:'1dog',out,face:0},0,0,t);return +k.toFixed(2)}

@@ -33,6 +33,7 @@ import { dismissReward, reward, rewardOpen } from './field/reward.js'
 import { placeTexts } from './field/place_texts.js'
 import { arriving } from './field/arriving.js'
 import { JUMP } from './world/arrival.js'
+import { drawnAt, wildUnder } from './world/motion.js'
 import { settings, MENU_PAGES, bindMenu, keepFocus, openMenu, subTabs } from './field/menu.js'
 import {
   forgetStory, updatePledges, keepReading, storyDialogue, gymGreeting, storyActive, talkDone, updateStory,
@@ -106,6 +107,7 @@ export function drawInfo() {
 // still appear.
 let roomCode = null
 export function room(code) {
+  unsaid=true  // the server counts every connection as an arrival
   if(code===roomCode) return
   roomCode=code
   lastGain=keptGain=null
@@ -135,6 +137,7 @@ export function reset() {
   pendingUntil = 0
   lastSigns = lastWarp = stood = place = null
   waiting = false
+  unsaid = true
   awaitSign(null)
 }
 const texts=placeTexts()
@@ -315,6 +318,8 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
 }
 // waiting: an arrival is still dark. stood: where this player was in the last state.
 let waiting=false, stood=null
+// Whether the server still has to hear that this player sees the place: its scenes wait for that.
+let unsaid=true
 // The map of the last state, although perhaps not loaded yet.
 let place=null
 // Notices of the server still to be shown: { message, dark, full }. One heard in the dark belongs to
@@ -363,13 +368,14 @@ export function update(s,me) {
     keepGain(a)
     titles.arrive(p.region,a.trip?.title)
     $('ui').classList.add('arriving')
+    unsaid=true
     if(requested!==p.region || missed===p.region) changeRegion(p.region)
     return
   }
   $('ui').classList.toggle('indoors',indoor)
-  if(stood?.[0]===p.region && Math.hypot(stood[1]-x,stood[2]-y)>JUMP) shut()
+  if(stood?.[0]===p.region && Math.hypot(stood[1]-x,stood[2]-y)>JUMP) { shut(); unsaid=true }
   stood=[p.region,x,y]
-  if(lastWarp!==null && a.warped!==lastWarp) markArrival()
+  if(lastWarp!==null && a.warped!==lastWarp) { markArrival(); unsaid=true }
   lastWarp=a.warped
   const dark=arriving()
   $('ui').classList.toggle('arriving',dark)
@@ -381,9 +387,11 @@ export function update(s,me) {
     // A fresh page shows money and balls at once, not empty frames.
     if(a.bag && !$('quickBall').dataset.ball) updateFieldWallet(a)
     drawMap($('atlas').firstChild)
+    unsaid=true
     return
   }
   waiting=false
+  if(unsaid) { unsaid=false; send('here',['seen',p.region]) }
   hearNotice(a.notice,false)
   // A newly unlocked signpost shows a small card; travelling fades in, also within a region.
   const signKey=seat+':'+(a.signs||[]).join(',')
@@ -506,7 +514,7 @@ export function tap(e) {
   }
   if(state.players[seat].ride && !mounts.onLand(state.players[seat])) {
     // While riding on water a tap on it swims there, and a tap on a creature in it approaches.
-    const m=state.scene.wild.find(q=>q[19] && Math.hypot(q[2]-x,q[3]-y)<26)
+    const m=wildUnder(state.scene.wild.filter(q=>q[19]),x,y,26)
     if(m) { select(m[0]); return send('approach',m[0]) }
     setMarker([x,y,performance.now()/1000])
     return send('move',[x,y])
@@ -538,8 +546,7 @@ export function tap(e) {
     return Math.abs(dx)<19 && dy>=-26 && dy<=14
   })
   if(door>=0) return send('interact',door)
-  const distance = m=>Math.hypot(m[2]-x,m[3]-y-9)
-  const m=state.scene.wild.filter(m=>distance(m)<17).sort((a,b)=>distance(a)-distance(b))[0]
+  const m=wildUnder(state.scene.wild,x,y,17,9)
   if(!indoor && !m) {
     const hit=map.rows[j]?.[i]
     if(hit && 'TR~'.includes(hit)) return send('interact',[i,j])
@@ -549,7 +556,7 @@ export function tap(e) {
   if (reachableWild(m,...state.players[seat].pos)) return send('axis',[0,0])
   const dest=m?[m[2],m[3]]:[x,y]
   if(!'.,=+'.includes(map.rows[Math.floor(dest[1]/tile)]?.[Math.floor(dest[0]/tile)])) return
-  setMarker([...dest,performance.now()/1000])
+  setMarker([...(m ? drawnAt(m) : dest),performance.now()/1000])
   if (m) send('approach',m[0])
   else send('move',dest)
 }

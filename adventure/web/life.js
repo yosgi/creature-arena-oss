@@ -6,12 +6,14 @@ import {landmark as fogLandmark,callMark} from './fog_art.js'
 import {drawDragon} from './dragon.js'
 import {owns as ownsBay} from './bay.js'
 import * as north from './north.js'
+import {owns as ownsMeadow} from './maps/windmill_meadow_story.js'
 import * as valley from './valley.js'
 import {house} from './map_detail.js'
 import {gleam,lighthouse} from './lighting.js'
 import {lampAt,skyAt} from './daylight.js'
 import {drawTeacher} from './steeds.js'
 import {umbrella} from './weather.js'
+import {markedLook} from './face_marks.js'
 import {placeScale, personScale} from './world/place_size.js'
 import {spot as townSpot, orangeTag} from './town.js'
 import {prop} from './rooms/rooms.js'
@@ -112,7 +114,7 @@ export function residents(art,objects,people,t,wet=0,hop=()=>0,c=null) {
     const u=i*24+12,v=j*24+12
     const face=moving ? direction : faceNear(u,v,65) ?? 0
     objects.push([v,()=>{
-      art.hero(look,u,v-hop(name),face,moving?t*6:null,1)
+      art.hero(markedLook(look),u,v-hop(name),face,moving?t*6:null,1)
       if(wet>.12)umbrella(art,u,v,n)
       onTop(c,()=>{
         const y=v-(wet>.12?50:33)+Math.sin(t*2+n)
@@ -300,6 +302,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
   for(const s of trip.spots){
     if(s.id.startsWith('school'))continue // everything at the old school is drawn by school.js
     if(trip.bay && ownsBay(s.id))continue
+    if(ownsMeadow(s))continue // Snorlax, the flour cart and the people of the meadow
     if(s.north)continue // people and things on North Wind mountain are drawn by north.js
     if(valley.owns(s.id))continue  // the old village in Red Rock Valley is drawn by valley.js
     if(s.flee){

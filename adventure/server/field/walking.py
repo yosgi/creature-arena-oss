@@ -11,6 +11,7 @@ from world.regions import GATES, OUTDOORS, TILE, center, route, visible
 # Pixels from the middle of an exit: the road there is about two cells wide.
 EXIT_REACH = 27
 EXIT_CLEAR = 46
+LAST_STEP = .6  # seconds the button counts more than the stick
 ABSENT_GAP = 56  # how far an absent friend stays behind
 EXIT_REST = 1.2  # seconds in which no exit counts for a friend who was brought along
 # Exits whose road runs along the edge of the map; elsewhere only a step outwards leaves.
@@ -37,7 +38,20 @@ class Walking:
         self.axis[i] = None
         self.dash[i] = False
         self.paths[i].clear()
+        self.finishing[i] = None
         self.players[i]['moving'] = False
+
+    def last_step(self, i):
+        """Whether this trainer is a step away from what the button was pressed for: that counts more than
+        a stick still held, but only for a moment, or it would do nothing while the way is blocked."""
+        if not (self.walk_to[i] and len(self.paths[i]) <= 2
+                and math.dist(self.players[i]['pos'], self.walk_to[i][0]) <= TILE):
+            return False
+        what, since, last = self.finishing[i] or (None, 0, 0)
+        if what != self.walk_to[i][1] or self.now-last > LAST_STEP:
+            what, since = self.walk_to[i][1], self.now
+        self.finishing[i] = what, since, self.now
+        return self.now-since < LAST_STEP
 
     def tick_players(self, dt):
         for i, p in enumerate(self.players):
@@ -185,7 +199,18 @@ class Walking:
             return None  # it would take both straight back
         spot = center(near['x'], near['y'])
         gap = math.dist(spot, pos)
-        if self.exit_used[i] != z:
+        path, steering = self.paths[i], self.axis[i] and self.axis[i][2] > self.now
+        out = (0, 0) if near['name'] in ALONGSIDE else inward(z, (near['x'], near['y']))
+        # Whoever turns round on arriving and goes on past the exit leaves by it, armed or not, also a
+        # little beside it: a mount needs a curve to turn round. Away from the signpost only a stick held
+        # nearly straight outwards counts, or strolling along the trees at the edge would lead away.
+        beyond = -(pos[0]-spot[0])*out[0]-(pos[1]-spot[1])*out[1]
+        beside = abs((pos[0]-spot[0])*out[1])+abs((pos[1]-spot[1])*out[0])
+        outwards = -self.axis[i][0]*out[0]-self.axis[i][1]*out[1] if steering else 0
+        past = (steering and self.now-self.arrived[i] > EXIT_REST and beside < EXIT_CLEAR
+                and 6 < beyond < 3*TILE and outwards > .3
+                and (gap <= EXIT_REACH or outwards >= .8*math.hypot(*self.axis[i][:2])))
+        if self.exit_used[i] != z and not past:
             # Newly on this map (door, exit, fast travel, loading): only armed when standing clear.
             # A friend is set down beside the exit, so a first sidestep must not lead back either.
             if gap > EXIT_CLEAR:
@@ -195,14 +220,12 @@ class Walking:
                 self.stood_clear[i] = False  # used up, or a refused exit would try again at once
                 return self.stepped_out(i, z, pos)
             return None
-        if gap > EXIT_REACH:
+        if gap > EXIT_REACH and not past:
             if gap > EXIT_CLEAR:
                 self.exit_from[i] = list(pos)
             return None
-        path, steering = self.paths[i], self.axis[i] and self.axis[i][2] > self.now
         if not steering and path and math.dist(path[0], spot) > EXIT_REACH:
             return None  # a clicked route that only passes by
-        out = (0, 0) if near['name'] in ALONGSIDE else inward(z, (near['x'], near['y']))
         if steering and out != (0, 0) and self.axis[i][0]*out[0]+self.axis[i][1]*out[1] > -.3:
             return None  # walking along the edge or back into the map
         if not (self.gate_open(z, near['to']) or self.road_blocked(z, near['to'])):

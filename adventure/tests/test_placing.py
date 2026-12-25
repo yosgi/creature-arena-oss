@@ -386,6 +386,7 @@ class StandingTest(unittest.TestCase):
         f, used = self.f, 0
         f.cross = lambda i, gate: self.fail(('left the map', gate))
         f.gate_open = lambda *a: True
+        f.story_regions = lambda: set(range(OUTDOORS))  # what lies on a closed road (SHUT_CELLS) is gone
         for z in range(OUTDOORS):
             for g in GATES[z]:
                 near = [center(g['x']+dx, g['y']+dy) for dx in range(-2, 3) for dy in range(-2, 3)]

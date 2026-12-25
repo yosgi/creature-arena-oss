@@ -741,8 +741,9 @@ class Mounts(SeaLife):
             if r is None:
                 p.pop('ride', None)
                 continue
-            land = isinstance(r, dict) and r.get('form') in RIDES and self.steed_kind(r)
-            good = (isinstance(r, dict) and r.get('form') in RIDES
+            known = self.known_ride(p)
+            land = known and self.steed_kind(r)
+            good = (known
                     and (land or p['region'] in SHORE) and r.get('seat') in (0, 1)
                     and isinstance(r.get('at'), list) and len(r['at']) == 2
                     and all(map(number, r['at'])) and number(r.get('a'))

@@ -91,7 +91,7 @@ msgstr "Long table"
 msgid "面粉里留着一个歪歪的小掌印。"
 msgstr "There's a crooked little handprint in the flour."
 
-#: server/world/furniture.py server/world/rooms/tide_town.py server/world/zones.py
+#: server/world/furniture.py server/world/rooms/tide_town.py server/world/rooms/windmill_meadow.py server/world/zones.py
 msgid "楼梯"
 msgstr "Stairs"
 
@@ -115,27 +115,27 @@ msgstr "Sea chart"
 msgid "红线一直通到沉船湾。"
 msgstr "A red line runs all the way to Shipwreck Bay."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "磨盘"
 msgstr "Millstone"
 
-#: server/world/furniture.py
-msgid "麦粒从中间落下，面粉从边上流出来。"
-msgstr "Grain drops in at the middle, and flour comes out at the edge."
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
+msgid "谷子从中间掉进去，面粉从边上跑出来。"
+msgstr "Grain goes in at the middle, flour comes out at the sides."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "谷仓"
 msgstr "Granary"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "袋口缝着面包房的名字。"
 msgstr "The bakery's name is stitched on the sacks."
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "齿轮"
 msgstr "Gears"
 
-#: server/world/furniture.py
+#: server/world/furniture.py server/world/rooms/windmill_meadow.py
 msgid "小齿轮一转，屋顶就吱呀一声。"
 msgstr "When the little gear turns, the roof gives a creak."
 
@@ -1486,9 +1486,9 @@ msgstr "Hidden Tide Path"
 msgid "山脊石桥"
 msgstr "Ridge Stone Bridge"
 
-#: server/world/places.py
-msgid "牧场山径"
-msgstr "Ranch Hill Path"
+#: server/world/places.py server/world/zones.py
+msgid "麦田小径"
+msgstr "Wheatfield Path"
 
 #: server/world/places.py
 msgid "放学小路"
@@ -1761,6 +1761,10 @@ msgstr "The hanger of the smallest one says “for partners”."
 #: server/world/rooms/tide_town.py
 msgid "一摞相框，每一格都空着，等人住进去。"
 msgstr "A pile of frames, all empty, waiting for somebody to move in."
+
+#: server/world/rooms/windmill_meadow.py
+msgid "台阶上全是面粉脚印，只有上去的，没有下来的。……哦，扶手擦得可亮了。"
+msgstr "The steps are covered in floury footprints, all going up and none coming down. ...Oh, the banister is polished to a shine."
 
 #: server/world/seas.py
 msgid "漂流瓶里卷着一张画：两个小人坐在一只大大的伙伴背上。背面写着「等我们长大，也要这样出海」。"
@@ -2559,10 +2563,6 @@ msgstr "Lava Tunnel"
 #: server/world/zones.py
 msgid "溪上桥"
 msgstr "Creek Bridge"
-
-#: server/world/zones.py
-msgid "麦田小径"
-msgstr "Wheatfield Path"
 
 #: server/world/zones.py
 msgid "芦苇径"

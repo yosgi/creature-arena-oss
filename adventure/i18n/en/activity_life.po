@@ -225,7 +225,7 @@ msgstr "Put your coins in the wooden box."
 
 #: server/activities/life.py
 msgid "{name}分给你半个蜂蜜面包，脚步轻快了。"
-msgstr "{name} shares half a honey bread with you. Your steps feel lighter."
+msgstr "{name} shares half a loaf of honey bread with you. Your steps feel lighter."
 
 #: server/activities/life.py
 msgid "你剪断了线。"

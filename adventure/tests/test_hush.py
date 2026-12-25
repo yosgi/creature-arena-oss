@@ -121,7 +121,8 @@ class Hush(Case):
         def fail(*_):
             raise KeyError('oops')
         f = self.f
-        self.stand(0, 5, 20, 20)
+        self.stand(0, 5, 36, 27)  # not on a quiet cell, where nobody asks the stories
+        self.assertFalse(f.left_alone(0))
         for name in {e.name for e in EPISODES if e.playing or e.hush}:
             with self.subTest(name), self.with_hooks(name, playing=fail, hush=fail):
                 scenes.told.clear()

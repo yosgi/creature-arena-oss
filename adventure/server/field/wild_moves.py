@@ -18,6 +18,7 @@ from world.sky import RAIN
 # for up to four while the ground is painted (web/world/arrival.js), after the map has loaded, then
 # the title card tells where they are, and then they need a moment to look around.
 ARRIVAL_GRACE = 20
+DARK = 8  # seconds a scene waits for a picture that is still dark after an arrival
 BATTLE_GRACE = 60  # the same for both trainers after a battle or a retreat of either
 KIND_REST = 180  # a species that has attacked leaves everybody in peace for longer
 KIND_TURN = 900  # and as long as another aggressive one lives on the map, that one is next
@@ -61,6 +62,8 @@ class WildMoves:
 
     def arrival(self, i):
         self.grace[i] = max(self.grace[i], self.now+ARRIVAL_GRACE)
+        # The page says when it sees the place (web/field.js); one that never does is not waited for.
+        self.unseen[i] = self.now+DARK
 
     def notice_arrivals(self):
         """Doors, roads, stones, flights, boats and stories all move trainers in their own way; what

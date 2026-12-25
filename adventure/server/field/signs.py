@@ -234,6 +234,8 @@ class Signposts:
             and not s.get('exact')):
             s = SPOTS[step]
         out = dict(id=s['id'], name=s['name'], z=s['z'], x=s['x'], y=s['y'])
+        if s.get('note'):
+            out['note'] = s['note']  # what a story says about it, instead of the usual sentence
         z = self.players[i]['region']
         if z != s['z']:
             out['via'] = next_gate(z, s['z'], lambda a, b: self.gate_open(a, b, revealed))

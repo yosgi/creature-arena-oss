@@ -10,6 +10,7 @@ next day it is gone.
 """
 from math import dist, hypot
 
+from field.movement import direction
 from i18n import say
 from stories.episode import Episode
 from world import map_detail
@@ -23,6 +24,8 @@ for _p in SPOTS.values():
 REACH = 46
 BALL_HOME = (Z(map_detail.BALL[0]), center(*map_detail.BALL[1:]))
 FEED_TIME = 25
+# How long hands stay on a thing, and how long somebody looks into the distance (`work` and `eye`).
+WORK_TIME, GAZE_TIME = 1.7, 7
 SHOW = 3  # seconds a press at a thing is worth watching
 
 # What is said when sitting down, by time and weather; `day` is the default.
@@ -80,12 +83,22 @@ class MapPlay:
         self.rest = [None, None]
         self.play_at = {}
         self.rung = {}
+        self.play_hands = {}  # thing -> {trainer: (when, position, which side)}
         self.ball = dict(pos=list(BALL_HOME[1]), v=[0, 0], roll=0)
 
     def play_line(self, lines):
         if self.sky != '晴' and self.sky != '薄雾' and 'rain' in lines:
             return lines['rain']
         return lines.get('night', lines['day']) if self.life.night(self.now) else lines['day']
+
+    def play_busy(self, s):
+        """Who has their hands on it or is looking: [trainer, seconds, dx, dy, face, side] each."""
+        out, last = [], s.get('hold', WORK_TIME) if 'work' in s else GAZE_TIME
+        for n, (at, pos, side) in self.play_hands.get(s['id'], {}).items():
+            p = self.players[n]
+            if self.now-at < last and p['region'] == s['z'] and dist(p['pos'], pos) < 6:
+                out.append([n, round(self.now-at, 2), *(s['work'][side] if 'work' in s else (0, 0, 0)), side])
+        return out
 
     def play_built(self, key):
         """Today's height; yesterday's has been washed away."""
@@ -98,7 +111,7 @@ class MapPlay:
             return None
         # With several seats, any of them counts, and the nearest one is taken.
         x, y = center(*s['at'])
-        side = [0, *(q[0] for q in s.get('seats', ()))]
+        side = [0, *(q[0] for q in s.get('seats', ())), *(24*n for n in s.get('wide', ()))]
         near = min(max(p['pos'][0], x+min(side)), x+max(side))
         return s if dist(p['pos'], [near, y]) <= REACH else None
 
@@ -119,12 +132,22 @@ class MapPlay:
                 span = [int((12+q[0])//24) for q in s['seats']]
                 if min(span) < 0 or max(span) > 0:
                     row['wide'] = [min(0, *span), max(0, *span)]
+            if 'wide' in s:
+                row['wide'] = list(s['wide'])
             if s['do'] == 'build':
                 row['n'] = self.play_built(key)
             if self.now - self.play_at.get(key, -99) < 40:
                 row['ago'] = round(self.now - self.play_at[key], 2)
             if s['do'] == 'ring':
                 row['n'] = self.rung.get(key, 0)
+            if 'work' in s or 'eye' in s:
+                busy = self.play_busy(s)
+                if busy:
+                    row['by'] = busy
+                if 'hold' in s:
+                    row['hold'] = s['hold']
+                if 'eye' in s:
+                    row['eye'] = list(s['eye'])
             rows.append(row)
         out = dict(play=rows, rest=[self.rest_view(n, z) for n in (0, 1)])
         if z == BALL_HOME[0]:
@@ -140,6 +163,10 @@ class MapPlay:
         x, y = center(*s['at'])
         both = all(q and q['id'] == r['id'] for q in self.rest)
         dx, dy, pose, face, sort = s['pair' if both and 'pair' in s else 'seats'][r['seat']]
+        # A seat that is further up while a story says so: (pixels, method of the field).
+        up, when = s.get('lift', (0, ''))
+        if up and getattr(self, when)():
+            dy -= up  # still drawn before the partners who stand around it
         return [x + dx, y + dy, pose, face, y + sort, r['id']]
 
     def play_part(self, i, key):
@@ -169,8 +196,19 @@ class MapPlay:
         do = s['do']
         if do == 'seat':
             return self.play_sit(i, s)
-        self.players[i]['face'] = 4
+        me = self.players[i]
+        me['face'] = s.get('face', 4) or direction(x-me['pos'][0], y-me['pos'][1])  # 0: towards it
         self.play_at[key] = self.now
+        if 'work' in s or 'eye' in s:
+            # Each takes the nearer side, unless the other one works or stands there; with `first` the
+            # first one has the main job.
+            taken = [self.play_hands[key][n][2] for n, *_ in self.play_busy(s) if n != i]
+            sides = [n for n in range(len(s.get('work', '1'))) if n not in taken] or [0]
+            side = sides[0]
+            if 'work' in s and not s.get('first'):
+                side = min(sides, key=lambda n: (self.play_crowded(1-i, s, n),
+                                                 abs(x+s['work'][n][0]-self.players[i]['pos'][0])))
+            self.play_hands.setdefault(key, {})[i] = self.now, tuple(self.players[i]['pos']), side
         if do == 'build':
             n = self.play_built(key)
             if n >= s['top']:
@@ -189,6 +227,12 @@ class MapPlay:
             name = self.treat_name(i)
             return self.share(i, say('牌子上写着「一人一个，不用给钱」。{name}咬了一大口，汁水都流到下巴上了。', name=name))
         self.share(i, self.play_line(LOOK_LINES[key]))
+
+    def play_crowded(self, i, s, side):
+        """Whether trainer i stands where somebody working on this side would be drawn."""
+        p, (x, y) = self.players[i], center(*s['at'])
+        dx, dy = p['pos'][0]-x-s['work'][side][0], p['pos'][1]-y-s['work'][side][1]
+        return p['region'] == s['z'] and abs(dx) < 24 and -20 < dy < 36
 
     def treat_name(self, i):
         from creatures.field_data import FORMS

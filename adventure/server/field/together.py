@@ -110,7 +110,8 @@ class Together:
         self.departing[i] = dict(asked, go=go, at=list(self.players[i]['pos']),
                                  said=asked['said'] if again else self.now)
         if not again:
-            self.notice(i, say('{name}还在忙，等等再一起走吧。' if busy or waits else '已经喊了{name}，跟上来就一起走。', name=name))
+            self.notice(i, say('{name}在钓鱼呢，等收了竿再一起走吧。' if self.life.lines[j] else
+                               '{name}还在忙，等等再一起走吧。' if busy or waits else '已经喊了{name}，跟上来就一起走。', name=name))
         return None
 
     def tick_departing(self):
@@ -218,6 +219,7 @@ class Together:
             self.set_apart(i)
         self.arrival(i)
         self.arrived[i], self.stood_clear[i] = self.now, False  # not out again by a door right there
+        self.exit_from[i] = list(self.players[i]['pos'])  # a refused exit leads back here
         self.departing = [None, None]
         self.events[i] = None
         self.changes[i] += 1
