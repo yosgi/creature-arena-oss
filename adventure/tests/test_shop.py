@@ -99,6 +99,8 @@ class GearEffects(unittest.TestCase):
         self.assertEqual(obstacle['z'],f.players[0]['region'])
         self.equip(f,'back','angel_wings')
         self.assertTrue(f.view(0)['canFly'])
+        # A friend further off on the same map is called first (together.leaving); this one is away.
+        f.offline[1]=True
         f.act(0,'fly',Z('ranch'))
         self.assertEqual(Z('ranch'),f.players[0]['region'])
         f.act(0,'use',['accessory','back',''])
