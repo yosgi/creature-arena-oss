@@ -1,7 +1,7 @@
 """The skewer stall on the quay of Tide town and its easter egg (story_script.md, 彩蛋 1): the sea
 wind blows the charcoal out until Charmander, Charmeleon or Charizard walks in front."""
 from activities.items import ITEMS
-from creatures.field_data import CATALOG, FORMS
+from creatures.field_data import CATALOG, FORMS, LINES
 from i18n import say
 from stories import eggs
 from stories.eggs import (Cast, Egg, Picture, Take, emote, face, go, line, mark, pose, prop, sound,
@@ -99,10 +99,11 @@ EGGS = (Egg(
 
 
 def can_light(f, i):
-    """Any other fire Pokemon in front can light the charcoal for a day; in the rain nobody can."""
+    """Any other fire Pokemon in front can light the charcoal for a day; in the rain nobody can. A
+    Charmander does more than that: the scene of the egg is its own."""
     p = f.players[i]
     form = f.books[i][p['slot']]['form']
-    return 'fire' in (CATALOG[form][0], CATALOG[form][6]) and not f.egg_seen(EGG) and not fire(f) and f.sky not in RAIN
+    return form not in LINES['charmander'] and 'fire' in (CATALOG[form][0], CATALOG[form][6]) and not f.egg_seen(EGG) and not fire(f) and f.sky not in RAIN
 
 
 def light(f, i):

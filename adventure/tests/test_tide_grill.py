@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest import mock
 
 from activities.life import HOUR
-from stories import eggs
+from stories import eggs, tide_grill
 from stories.tide_folk import fire
 from stories.tide_grill import COOK, EGG, EGGS, STALL
 from test_eggs import EggCase
@@ -114,6 +114,16 @@ class Grill(EggCase):
         self.assertIn('火旺着', f.actions(0)['dialogue'][0]['text'])
         f.life.offset += 24*HOUR
         self.assertFalse(fire(f), 'the wind of the next day')
+
+    def test_a_charmander_is_not_asked_to_light_it_only(self):
+        """The scene at the grill is its own: the button would only get in the way of it."""
+        for form in ('charmander', 'charmeleon', 'charizard'):
+            self.give('growlithe')
+            f = self.f
+            f.books[0][f.players[0]['slot']]['form'] = 'growlithe'
+            self.assertTrue(tide_grill.can_light(f, 0))
+            f.books[0][f.players[0]['slot']]['form'] = form
+            self.assertFalse(tide_grill.can_light(f, 0), form)
 
     def test_the_owner_stands_at_the_fire(self):
         x, y = STALL
