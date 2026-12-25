@@ -321,7 +321,7 @@ let place=null
 // that arrival: it gets its full time once the picture is open, and stays behind when the map changes
 // first. Any other shows at once in place of the last one, or as soon as those had their time.
 let notices=[], noticeAt=0
-const NOTICE_MS=2400
+const NOTICE_MS=2400 // while another one waits; the last one stays until it is read (readingTime)
 function dropNotices() { notices=[]; noticeAt=0 }
 function hearNotice(message,dark) {
   if(texts.fresh(message)) notices.push({message,dark,full:dark})
