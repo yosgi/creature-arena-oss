@@ -208,10 +208,6 @@ msgid "水边抛竿"
 msgstr "Cast a line"
 
 #: web/field/bag.js
-msgid "聊聊"
-msgstr "Chat"
-
-#: web/field/bag.js
 msgid "道具背包"
 msgstr "Bag of items"
 
