@@ -24,6 +24,7 @@ function journalHint(goal) {
   // On which side of the map the road leaves; a door has no side.
   const side=gate?.kind==='gate'?[tr('北边'),tr('东边'),tr('南边'),tr('西边')][heading(gate,map.rows[0].length,map.rows.length)]:''
   const way=!gate?'':side?tr('可以从{side}的「{name}」过去。', { side, name: gate.name }):tr('可以从「{name}」过去。', { name: gate.name })
+  if(goal.note)return joined(goal.note,goal.z===region?'':destination,way)
   if(goal.id==='school')return joined(destination,way)
   return joined(gym?tr('可以去挑战{name}。', { name: goal.name }):tr('可以去看看{name}。', { name: goal.name }),destination,way)
 }
