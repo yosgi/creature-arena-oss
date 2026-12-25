@@ -23,7 +23,7 @@ HANDS = 4
 HAND_VERBS = {'bread': ('递近一点', '喊它起来'), 'flute': ('吹一声', '跟着跳一跳')}
 HAND_AT = {'bread': (53, 24), 'flute': (52, 24)}
 HAND_GAP = .45  # seconds between two presses of one trainer
-HAND_WAIT = 5  # after this long without a press it goes on by itself
+HAND_WAIT = (3.5, 2)  # after so long without a press it goes on by itself; the first time they read the button
 # Seconds from the last press until it gets up and leaves.
 # Where the two watch it get up. STEP_ASIDE seconds before it goes they step back, so that it passes
 # behind them; after a battle it lies down right there, and they make room to the west.
@@ -32,6 +32,9 @@ BACK = ((50, 26), (52, 26))
 ASIDE = {'fight': ((47, 26), (47, 27))}
 STEP_ASIDE = 1.7
 XIAOSUI_ASIDE = {'fight': (48, 24)}  # and Xiaosui; else (48, 26)
+CROWD = 12*24  # how near one stands to belong to the scene, in pixels: one picture can hold them all (FAR in the browser)
+MEETS = (300, 240)  # a friend who comes as near as this to the one who watches: their halves are about to become one picture
+CROWD_TIME = 30  # seconds after which everybody may walk again in any case; the longest scene takes about 24 when nobody presses
 SETTLED = 1  # seconds after it lies down, or is far away, before anybody speaks
 SHOW = {'bread': 9.2, 'flute': 9.4, 'fight': 7.6, 'lullaby': 7.0}
 

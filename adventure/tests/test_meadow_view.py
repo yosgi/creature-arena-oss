@@ -138,7 +138,7 @@ class View(unittest.TestCase):
             if(stage.move.phase!=='hands' && PAIRS.indexOf(at)>=LED) continue
             now+=30
             for(let n=0;n<90;n++) {
-              for(const v of D.view) v.scene.trip.mead={...base,now,move:{...stage.move,at:now+stage.move.at},...stage.walk&&{walk:{...stage.walk,at:now}}}
+              for(const v of D.view) v.scene.trip.mead={...base,now,crowd:[0,1],move:{...stage.move,at:now+stage.move.at},...stage.walk&&{walk:{...stage.walk,at:now}}}
               couch(at,{size},1) }
             const [a,b]=[0,1].map(i=>({...W.viewOf(i)})), [u,v]=M.faceNow(D.view[0].scene.trip.mead,now)
             const holds=([x0,y0,x1,y1])=>x0>=a.x&&y0>=a.y&&x1<=a.x+a.w&&y1<=a.y+a.h
@@ -177,7 +177,7 @@ class View(unittest.TestCase):
             frames.slice(0,-1).forEach(([mead,from],k)=>{ for(const v of D.view) v.scene.trip.mead=structuredClone(mead)
               for(let q=0;q<3;q++) {
                 const at=from.map((p,i)=>p.map((v,j)=>v+(frames[k+1][1][i][j]-v)*q/3)); now+=1/60; couch(at,{size},1); now+=1/60
-                if(k<14 || name==="below" && !mead.move && !mead.walk) continue  // asleep again it is an ordinary picture
+                if(k<14 || !mead.crowd && (name==="below" || name==="right")) continue  // afterwards it is an ordinary picture
                 const v=[0,1].map(i=>({...W.viewOf(i)})), m=D.view[0].scene.trip.mead, [x,y]=M.faceNow(m,now), s={scene:{trip:{mead:m}},players:[{},{}]}
                 const holds=(v,[a,b,c,d])=>a>=v.x&&b>=v.y&&c<=v.x+v.w&&d<=v.y+v.h
                 n.frames++; n.two+=v[0].x!==v[1].x||v[0].y!==v[1].y; n.face+=holds(v[0],[x-24,y-26,x+24,y+18])
@@ -204,7 +204,7 @@ class View(unittest.TestCase):
         def change(data):
             data.update(at=at, ranch=[there.view(i) for i in (0, 1)], zone=RANCH, ground=DATA['region-%d.json' % RANCH])
         got = draw(g, """
-          const at=D.at, mead={...D.view[0].scene.trip.mead,move:{way:'bread',phase:'leave',at:now-2,n:4,lead:0,both:true},walk:{at:now,speed:58,path:[[1300,596],[1000,560]]}}
+          const at=D.at, mead={...D.view[0].scene.trip.mead,crowd:[0,1],move:{way:'bread',phase:'leave',at:now-2,n:4,lead:0,both:true},walk:{at:now,speed:58,path:[[1300,596],[1000,560]]}}
           for(const v of D.view) v.scene.trip.mead={...mead,now}
           couch(at[0],{},60)
           const one=W.viewOf(0).x===W.viewOf(1).x, before=W.viewOf(0).x
@@ -220,9 +220,9 @@ class View(unittest.TestCase):
 
     def test_the_one_picture_ends_at_once_with_a_battle_or_without_the_friend(self):
         got = node("""
-          const start=t=>{ S.noPicture(); let far; for(let k=0;k<150;k++) far=S.step({mead:mead(t+k/50,{move:{way:'fight',phase:'show',at:t-1,n:4,lead:0,both:true}})},[[1212,600],[1300,850]],[[1212,600],[1300,850]],450,253,t+k/50,false); return [far>1.1,S.onePicture()?.k] }
+          const start=t=>{ S.noPicture(); let far; for(let k=0;k<150;k++) far=S.step({mead:mead(t+k/50,{crowd:[0,1],move:{way:'fight',phase:'show',at:t-1,n:4,lead:0,both:true}})},[[1212,600],[1300,850]],[[1212,600],[1300,850]],450,253,t+k/50); return [far>1.1,S.onePicture()?.k] }
           const out=[start(100)]; S.noPicture(); out.push(S.onePicture())
-          out.push(start(200)); S.step({mead:null},[[1212,600],[1300,850]],[[1212,600],[1300,850]],450,253,203,false); out.push(S.onePicture())
+          out.push(start(200)); S.step({mead:null},[[1212,600],[1300,850]],[[1212,600],[1300,850]],450,253,203); out.push(S.onePicture())
           console.log(JSON.stringify(out))""")
         self.assertEqual([[True, 1], None, [True, 1], None], got)
 

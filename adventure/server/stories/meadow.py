@@ -10,8 +10,8 @@ from math import atan2, dist, pi
 
 from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
-from stories.meadow_data import (ASIDE, AWAKE, AWAY, BACK, BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANCE, FLUTE,
-                                 FLUTE_HEARD, FLUTE_TRY, FRONT, HANDS, HAND_AT, HAND_GAP, HAND_VERBS,
+from stories.meadow_data import (ASIDE, AWAKE, AWAY, BACK, BODY, CART_CELLS, CART_SPEED, CART_WAY, CROWD, CROWD_TIME, MEETS,
+                                 ENTRANCE, FLUTE, FLUTE_HEARD, FLUTE_TRY, FRONT, HANDS, HAND_AT, HAND_GAP, HAND_VERBS,
                                  HAND_WAIT, LEFT_ALONE, LEFT_AT_ONCE, LOST, LOST_ALONE, MEADOW, MIDDLE, MILL, NAPS, NAP_BODY,
                                  NAP_HEAD, PAW_CHEEK, PAW_REACH, RANCH, REACT, ROAD, SETTLED, SHUT, SHUT_CELLS,
                                  SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, SNACK_UP, STEPS, STEP_ASIDE, TOOTS, WAITS, WAITS_AFTER, WALK_SPEED,
@@ -34,6 +34,7 @@ ALONE.add('road')
 # Actions beside Snorlax that are not places of their own: push, help to wake it, jump on its belly.
 PUSH, HAND, BELLY, PAW = 'mead_push', 'mead_hand', 'mead_belly', 'mead_paw'
 WALKED_TO = {PUSH, BELLY, SING}  # the journal offers these from anywhere on the meadow
+IN_SIGHT = ('fight', 'flute')  # then it lies down before them, and is in the picture while they read about it
 BEGUN = .5  # seconds in which a scene has only just begun, see hold_scenes
 ROAD_AWAKE = NAPS['fight']  # beside the mouth of the lane
 
@@ -59,6 +60,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         # 'show' until it leaves, 'leave' until it is out of the lane.
         self.road_move = None
         self.mead_walk = None  # its way to the new place: dict(at, path, long)
+        self.mead_crowd = None  # who stands and watches it wake up: dict(seats, at), see road_gather
         self.mead_wild_day = None  # the day whose wild partners have made room for it
         self.mead_shove = [None, None]  # when this trainer began to push
         self.mead_paw, self.mead_hellos = None, 0  # who says hello to it: dict(seat, at), and how often somebody did
@@ -148,6 +150,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
                                   n=0, last=[-9, -9])
         move = self.road_move
         move['seats'] += [i for i in seats if i not in move['seats']]
+        if phase != 'wait':
+            self.road_gather()
         return move
 
     def close_road_result(self, i):
@@ -157,19 +161,62 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             return self.tide_open(i, 'meadow_result')
         if i not in move['seats']:
             move['seats'].append(i)
-        if move['phase'] == 'wait':
-            self.road_show()
+        if move['phase'] == 'wait' and not any(self.results[j] for j in self.mead_here()):
+            self.road_show()  # the friend from the same battle sees it from the beginning, too
 
     def road_show(self):
         move = self.road_move
         move.update(phase='show', at=self.now)
         self.mead_effect('show')
+        self.road_gather()
+
+    def road_gather(self):
+        """Whoever is near when it is woken belongs to the scene: they stand and watch in one picture until it
+        lies down or is far away."""
+        if self.mead_crowd:
+            return
+        self.mead_crowd = dict(at=self.now, seats=[])
         for i in [0, 1] if self.solo else self.mead_here():
-            if self.road_watching(i):
-                if i not in move['seats'] and not (self.solo and i):
-                    move['seats'].append(i)
-                self.stop(i)
-                self.changes[i] += 1
+            if self.road_free(i) and dist(self.players[i]['pos'], center(*HAND_AT['bread'])) < CROWD:
+                self.join_crowd(i)
+
+    def join_crowd(self, i):
+        self.mead_crowd['seats'].append(i)
+        if self.road_move and i not in self.road_move['seats'] and not (self.solo and i):
+            self.road_move['seats'].append(i)
+        if not self.mead_egg():
+            page = self.panel[i]
+            self.stop(i)
+            self.panel[i] = page  # nobody loses a page they are reading
+        self.changes[i] += 1
+
+    def in_crowd(self, i):
+        return bool(self.mead_crowd and i in self.mead_crowd['seats'])
+
+    def crowd_watches(self):
+        """Whether the scene still goes on: they stand until then."""
+        return bool(self.mead_crowd and (self.road_move or any(not self.panel[i] for i in self.mead_result)))
+
+    def tick_crowd(self):
+        """The scene is over once it has happened and somebody has read what is said about it, or when it has
+        taken too long, whatever the reason."""
+        crowd = self.mead_crowd
+        if not crowd:
+            return
+        seats = crowd['seats'] = [i for i in crowd['seats'] if self.road_free(i) and not self.offline[i]]
+        reads = all((self.panel[i] or [''])[0] == 'meadow_result' for i in seats)
+        if not seats or self.now-crowd['at'] > CROWD_TIME or not (self.crowd_watches() or reads):
+            self.mead_crowd = None
+        elif len(seats) == 1 and self.now-crowd['at'] < CROWD_TIME-1 and self.snorlax_passes(seats[0]):
+            # A friend who comes so near that the two halves become one picture watches the rest as well.
+            i, (x, y) = 1-seats[0], self.players[seats[0]]['pos']
+            u, v = self.players[i]['pos']
+            if i in self.mead_here() and self.road_free(i) and abs(u-x) < MEETS[0] and abs(v-y) < MEETS[1]:
+                self.join_crowd(i)
+                if not self.road_move:
+                    self.mead_result.append(i)
+                if not self.road_move or self.road_move['phase'] == 'leave':  # else take_places does it
+                    self.scene_walk(i, center(*ASIDE.get(self.road_way(), BACK)[i]), 6, far=3*CROWD)
 
     def take_places(self):
         """Two places in the front row, south of Snorlax's way out; and whoever stands where it wants
@@ -184,22 +231,25 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             return
         move.update(places=places, led=self.now)
         for i in [0, 1] if self.solo else self.mead_here():
-            if self.road_watching(i) and not self.mead_go[i] and dist(self.players[i]['pos'], center(*places[i])) > 2:
-                self.scene_walk(i, center(*places[i]), 6)
+            if ((i in move['seats'] or self.solo) and self.road_watching(i) and not self.mead_go[i]
+                    and dist(self.players[i]['pos'], center(*places[i])) > 2):
+                self.scene_walk(i, center(*places[i]), 6, far=3*CROWD)
+
+    def road_free(self, i):
+        """On the meadow, with free hands."""
+        p = self.players[i]
+        return p['region'] == MEADOW and not p.get('ride') and not self.fights[i] and not self.results[i]
 
     def road_watching(self, i):
-        """In front of the lane, with free hands."""
-        p = self.players[i]
-        return (p['region'] == MEADOW and not p.get('ride') and not self.fights[i] and not self.results[i]
-                and dist(p['pos'], center(*HAND_AT['bread'])) < 7*24)
+        """In front of the lane, or watching from the beginning."""
+        return self.road_free(i) and (
+            self.in_crowd(i) or dist(self.players[i]['pos'], center(*HAND_AT['bread'])) < 7*24)
 
     def road_holds(self, i):
-        move = self.road_move
         return bool(self.mead_shove[i] or self.mead_slide[i] or self.mead_hop[i] or self.mead_go[i]
                     or self.mead_pat and i in self.mead_pat['seats']
-                    or move and move['phase'] == 'show' and not self.mead_egg()
-                    and self.road_watching(i)
-                    or self.sees_it_lie_down(i))
+                    or self.in_crowd(i) and self.crowd_watches() and (self.road_move or {}).get('phase') != 'hands'
+                    and not self.panel[i] and not self.mead_egg())
 
     def road_attends(self, i):
         """What this trainer looks at here, so that their partner keeps out of the way of it."""
@@ -212,11 +262,6 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             return center(54, 15)  # where the two lie: their partners wait at the rim
         at = center(*MIDDLE) if self.mead_shove[i] else self.mead_waking() or self.cart_point()
         return at if at and dist(at, self.players[i]['pos']) < 7*TILE else None
-
-    def sees_it_lie_down(self, i):
-        """After a battle it lies down in front of the two; until somebody speaks they only look."""
-        going = self.road_move and self.road_move['phase'] == 'leave' or i in self.mead_result
-        return bool(going and self.road_way() in ASIDE and not self.panel[i] and self.road_watching(i))
 
     def road_busy(self, i):
         """No wild partner attacks and no invitation comes while Snorlax is being woken."""
@@ -262,7 +307,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         # Alone, the companion does the other half right after.
         if self.solo and .75 < self.now-move['last'][0] < 2 and move['last'][1] < move['last'][0]:
             return self.road_hand(1)
-        if self.now-move['at'] > HAND_WAIT and not any(self.panel[i] for i in near):
+        if self.now-move['at'] > HAND_WAIT[move['n'] > 1] and not any(self.panel[i] for i in near):
             self.road_hand(lead)
 
     def road_leave(self):
@@ -308,12 +353,11 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.tick_result()
 
     def tick_result(self):
+        self.mead_result = [i for i in self.mead_result if self.road_watching(i)]
+        if any(map(self.snorlax_passes, self.mead_result)):
+            self.mead_seen = self.now  # a page would cover it: first everybody looks
         for i in self.mead_result[:]:
-            if not self.road_watching(i):
-                self.mead_result.remove(i)
-            elif self.snorlax_passes(i):
-                self.mead_seen = self.now  # a page would cover it: first everybody looks
-            elif not self.panel[i] and self.now >= self.mead_seen+SETTLED:  # nobody loses a page they are reading
+            if not self.panel[i] and self.now >= self.mead_seen+SETTLED:  # nobody loses a page they are reading
                 self.mead_result.remove(i)
                 self.tide_open(i, 'meadow_result')
                 # Everybody it concerns gets a page of their own; the others do not listen in.
@@ -338,8 +382,10 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
 
     def snorlax_passes(self, i):
         at = self.mead_walk and self.mead_walk_point()
+        # Where it lies down close by they see that as well.
         return bool(self.road_move and self.road_watching(i) or at and self.players[i]['region'] == MEADOW
-                    and dist(at[0], self.players[i]['pos']) < 9*24)
+                    and (dist(at[0], self.players[i]['pos']) < 9*24
+                         or self.in_crowd(i) and self.road_way() in IN_SIGHT))
 
     def tick_road_move(self):
         move = self.road_move
@@ -361,12 +407,13 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             self.mead_effect('flop')
             self.mead_make_room()
         self.tick_result()
+        self.tick_crowd()
         self.tick_cart()
 
     # ---- What can be done here ----
     def road_actions(self, i, z):
         out = []
-        if z != MEADOW or not self.tide_story['active']:
+        if z != MEADOW or not self.tide_story['active'] or self.in_crowd(i) and self.road_holds(i):
             return out
         def offer(key, x, y, name, verb, reach, **more):
             out.append(dict(id=key, z=z, x=x, y=y, name=name, kind='story', form='', level=0, verb=verb,
@@ -417,6 +464,12 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         there first."""
         if self.dozing(i) and not self.panel[i]:
             return True  # fast asleep
+        if self.in_crowd(i) and (
+                action in ('axis', 'move', 'approach') and (self.panel[i] or self.crowd_watches())
+                or not self.panel[i] and self.crowd_watches() and value != HAND and action not in ('run', 'timingMode')):
+            # They stand, and the button is only for their part of the scene. A stick still held does not
+            # close the page about it.
+            return True
         if action != 'site' or value not in (PUSH, HAND, BELLY, PAW, SING, *SHUT):
             return False
         spot = next((s for s in self.road_actions(i, self.players[i]['region']) if s['id'] == value), None)
@@ -621,6 +674,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             return start is not None and (nobody or self.now-start < BEGUN)
 
         move, walk = self.road_move, self.mead_walk
+        if nobody and self.mead_crowd:
+            self.mead_crowd['at'] = self.now
         if move and move['phase'] != 'leave' and held(move['at']):
             self.say_again(move['at'], 'show')
             move['at'] = self.now
@@ -704,6 +759,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
                 out['move'] = dict(way=move['method'], phase=move['phase'], at=t(move['at']), n=move['n'],
                                    lead=move['seats'][0] if move['seats'] else 0,
                                    both=self.solo or len(self.mead_here()) == 2)
+            if self.mead_crowd and (self.crowd_watches() or self.road_way() in IN_SIGHT):
+                out['crowd'] = self.mead_crowd['seats']
             if walk:
                 out['walk'] = dict(at=t(walk['at']), speed=WALK_SPEED, path=walk['path'])
             if self.mead_pat:

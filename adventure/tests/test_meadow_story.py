@@ -8,7 +8,7 @@ from activities.life import HOUR
 from field import population, spacing
 from reading import read_all
 from rooms.session import Adventure
-from stories.meadow_data import BODY, AWAKE, BOTH_RESULTS, CART_CELLS, HANDS, HELLO, LEFT_ALONE, LEFT_AT_ONCE, MEADOW, NAPS, PAT_AT, RANCH, SHOW, SHUT, \
+from stories.meadow_data import BODY, AWAKE, BOTH_RESULTS, CART_CELLS, CROWD_TIME, HANDS, HELLO, LEFT_ALONE, LEFT_AT_ONCE, MEADOW, NAPS, PAT_AT, RANCH, SHOW, SHUT, \
     SHUT_CELLS, WAITS_AT
 from stories.meadow_flour import FLOUR, beside_gate
 from stories.meadow_folk import DAYS, DUO, LINES, MAILI, MAILI_BED, PU, SHU, SHU_MILL
@@ -83,6 +83,14 @@ def wake(f, way):
     f.road_solve(0, 'road', 'snack' if way == 'bread' else 'help')
 
 
+def let_go(f):
+    """Both lose their connection for a moment, one after the other: the scene no longer keeps them there."""
+    for i in range(2):
+        f.offline[i] = True
+        f.tick(.05)
+        f.offline[i] = False
+
+
 class Road(unittest.TestCase):
     def test_every_way_ends_with_snorlax_somewhere_else_and_flour_at_the_ranch(self):
         for solo in (False, True):
@@ -149,7 +157,9 @@ class Road(unittest.TestCase):
         self.assertGreaterEqual(f.road_move['n'], HANDS)
         self.assertTrue(f.held(0) and f.held(1))
         run(f, SHOW['flute']+.3)
-        self.assertFalse(f.held(0) or f.held(1))
+        self.assertTrue(f.held(0) and f.held(1))  # they look until it lies down
+        self.assertTrue(run(f, 9, lambda: not f.held(0) and not f.held(1)))
+        self.assertIsNone(f.mead_walk)
 
     def test_leaving_during_the_scene_opens_the_road(self):
         f = game()
@@ -196,6 +206,101 @@ class Road(unittest.TestCase):
             self.assertNotIn('road', f.flags)
             said.add(str(f.words[0] or f.actions(0)))
         self.assertGreater(len(said), 1)
+
+
+class Crowd(unittest.TestCase):
+    """Whoever is there when Snorlax is woken stands and watches until the scene is over."""
+    def scene(self, way, friend=(50, 26)):
+        f = game()
+        f.players[0]['pos'], f.players[1]['pos'] = center(52, 23), center(*friend)
+        self.sees(f)
+        wake(f, way)
+        return f
+
+    def sees(self, f):
+        """The pictures of both are open where they are now."""
+        run(f, .2)
+        f.unseen = [0, 0]
+
+    def pushes(self, f, i, stick=(-1, 0)):
+        """Whether this trainer gets anywhere with the stick or a place on the map."""
+        led, before = f.mead_go[i], list(f.players[i]['pos'])
+        f.act(i, 'move', [int(v) for v in center(45, 26)])
+        f.act(i, 'axis', list(stick))
+        run(f, .15)
+        return dist(before, f.players[i]['pos']) > 1 and not (led or f.mead_go[i])  # led to their place
+
+    def test_both_stand_until_it_is_over_and_walk_at_once_after_it(self):
+        for way in ('fight', 'bread', 'flute'):
+            f = self.scene(way)
+            begin = f.now
+            self.assertEqual([0, 1], f.mead_crowd['seats'])
+            while f.crowd_watches():
+                offered = {s['id'] for i in (0, 1) for s in f.road_actions(i, MEADOW)}
+                self.assertLessEqual(offered, {'mead_hand'}, way)
+                walked = self.pushes(f, 0) or self.pushes(f, 1)
+                self.assertFalse(walked and f.crowd_watches(), (way, f.road_move))
+            # With nobody pressing anything: seven seconds more than the scene itself.
+            self.assertLess(f.now-begin, 26, way)
+            self.assertEqual(['meadow_result']*2, [p[0] for p in f.panel], way)
+            pos = [list(p['pos']) for p in f.players]
+            f.tick(.5)
+            self.assertEqual(pos, [p['pos'] for p in f.players])  # nothing they pressed comes afterwards
+            f.panel = [None, None]
+            f.tick(.05)
+            self.assertIsNone(f.mead_crowd)
+            f.act(0, 'axis', [-1, 0])
+            f.tick(.1)
+            self.assertGreater(dist(pos[0], f.players[0]['pos']), 3, way)
+
+    def test_it_lets_go_in_any_case(self):
+        f = self.scene('flute')
+        while f.now-f.road_move['start'] < 40 and f.mead_crowd:
+            f.road_move['at'] = f.now  # it never gets any further
+            f.tick(.1)
+        self.assertLess(f.now-f.road_move['start'], CROWD_TIME+1)
+        self.assertTrue(self.pushes(f, 1))
+
+    def test_who_loses_the_connection_leaves_and_the_other_one_goes_on(self):
+        f = self.scene('bread')
+        run(f, 2)
+        f.offline[1] = True
+        f.tick(.1)
+        self.assertEqual([0], f.view(0)['trip']['mead']['crowd'])
+        self.assertFalse(self.pushes(f, 0))
+        self.assertTrue(run(f, 60, lambda: not f.crowd_watches()))
+
+    def test_a_friend_far_away_walks_and_whoever_comes_near_stays(self):
+        f = self.scene('flute', (34, 26))
+        self.assertEqual([0], f.mead_crowd['seats'])
+        self.assertTrue(self.pushes(f, 1))
+        self.assertFalse(self.pushes(f, 0))
+        f.players[1]['pos'] = center(44, 26)
+        self.sees(f)
+        run(f, .2)
+        self.assertEqual([0, 1], f.mead_crowd['seats'])
+        self.assertFalse(self.pushes(f, 1))
+        self.assertTrue(run(f, 40, lambda: f.panel[0] and f.panel[1]))
+
+    def test_nobody_joins_in_the_last_second(self):
+        f = self.scene('flute', (34, 26))
+        f.panel = [None, None]
+        self.assertTrue(run(f, 60, lambda: f.road_lies()))
+        self.assertTrue(f.crowd_watches())
+        f.players[1]['pos'] = center(48, 26)
+        self.sees(f)
+        self.assertEqual([0], f.mead_crowd['seats'])
+        self.assertTrue(self.pushes(f, 1))
+
+    def test_nobody_loses_the_page_they_read(self):
+        f = game()
+        f.players[0]['pos'], f.players[1]['pos'] = center(52, 23), center(50, 26)
+        page = f.tide_open(1, 'flute') or f.panel[1]
+        f.flags['flute'] = '1'
+        f.road_solve(0, 'road', 'help')
+        self.assertTrue(page)
+        self.assertEqual(page, f.panel[1])
+        self.assertFalse(self.pushes(f, 1))
 
 
 class Push(unittest.TestCase):
@@ -347,6 +452,7 @@ class Push(unittest.TestCase):
             f = game()
             wake(f, way)
             self.assertEqual('hands', f.road_move['phase'])
+            let_go(f)
             for p in f.players:
                 p['pos'] = center(20, 30)
             run(f, 8)
@@ -359,6 +465,7 @@ class Push(unittest.TestCase):
             # Whoever comes back in time still sees it.
             f = game()
             wake(f, way)
+            let_go(f)
             before = [p['pos'] for p in f.players]
             for p in f.players:
                 p['pos'] = center(20, 30)
@@ -377,6 +484,7 @@ class Push(unittest.TestCase):
                 wake(f, way)
                 self.assertEqual('hands', f.road_move['phase'])
                 if stay:  # first out of sight in the meadow, then to another map
+                    let_go(f)
                     for p in f.players:
                         p['pos'] = center(20, 30)
                     run(f, stay)

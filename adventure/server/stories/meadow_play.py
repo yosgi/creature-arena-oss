@@ -25,13 +25,13 @@ class MeadowPlay:
     """Mixed into Field."""
 
     # ---- To one's place in a scene ----
-    def scene_walk(self, i, goal, face, push=False):
+    def scene_walk(self, i, goal, face, push=False, far=FAR):
         """Lead a trainer to an exact place on foot, never by a jump. False when the way is long."""
         p = self.players[i]
         x, y = cell(goal)
         path = route(p['pos'], center(x, y), MEADOW, travel=True, blocked=self.walls(i, MEADOW))
         way = [p['pos'], *reversed(path)]
-        if not path or sum(dist(a, b) for a, b in zip(way, way[1:])) > FAR:
+        if not path or sum(dist(a, b) for a, b in zip(way, way[1:])) > far:
             return False
         path[0] = list(goal)  # route() lists the destination first
         self.stop(i)

@@ -291,8 +291,8 @@ function drawFocus(c,s,me,pos,t,R,co,target,ground) {
 export function farther(views,w,h,t) {
   const [a,b]=views, z=a?.s.players[a.me].region, at=[placed[0],placed[1]]
   if(views.length!==2 || !a.cam?.split || !b.cam?.split || index.regionIds?.[z]!=='windmill_meadow' || [0,1].some(i=>!at[i] || placedIn[i]!==z || a.s.players[i]?.region!==z)) { meadow.noPicture(); return 1 }
-  const P=a.cam.pts||at, cams=[splitCamera(P[0],P[1],w,h),splitCamera(P[1],P[0],w,h)]
-  return meadow.step(a.s.scene.trip,at.map(p=>[...p]),cams.map(k=>[k.cx,k.cy]),w,h,t,cams[0].apart<=0)
+  const P=a.cam.pts||at, cams=[0,1].map(i=>splitCamera(P[i],P[1-i],w,h))
+  return meadow.step(a.s.scene.trip,at.map(p=>[...p]),cams.map(k=>[k.cx,k.cy]),w,h,t)
 }
 
 // Single seat: advance a frame, then draw this seat's camera (also for couch play with two iframe
@@ -525,7 +525,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(!indoor)to(tide.camera(k,u,v,t,joined))
     if(!indoor)to(bay.camera(s.scene.trip,k,u,v,t,joined))
     if(!indoor)to(north.camera(s.scene.trip,k,co?[k,1-k].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[k]],u,v,w,h,t))
-    if(!indoor)to(meadow.camera(s.scene.trip,k,u,v,w,h,t,pos.filter((p,i)=>p && s.players[i].region===region && (i===k || split && lone===null || Math.hypot(p[0]-u,p[1]-v)<h/2)),lone===null?null:[...pos[k],lone],split && lone===null))
+    if(!indoor)to(meadow.camera(s.scene.trip,k,u,v,w,h,t,pos.filter((p,i)=>p && s.players[i].region===region && (i===k || split && lone===null || Math.hypot(p[0]-u,p[1]-v)<h/2)),lone===null?null:[...pos[k],lone]))
     if(!indoor && aside)to(asideCamera(s.scene.trip,k,u,v,t))
     if(!indoor)to(ranchCamera(s.scene.trip,k,u,v,pos[k],t,whole,split && !whole))
     // Somebody looks at something far away: the picture moves there with them.
