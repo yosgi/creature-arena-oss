@@ -33,8 +33,9 @@ const couch=(at,cam={},frames=2)=>{
   const states=[0,1].map(me=>({me,s:{...D.view[me],players:D.view[me].players.map((p,i)=>({...p,pos:at[i]}))}}))
   for(let n=0;n<frames;n++){
     now+=1/60; W.frame(now,states)
+    const far=W.farther(states.map(q=>({...q,cam:{split:true,pts:at,...cam}})),w,h,now)
     out=states.map(({s,me})=>{texts.length=0
-      W.drawView(canvas(),s,me,w,h,now,{split:true,clip:me===1,defer:true,pts:at,tags:['1P','2P'],focus:[null,null],...cam})
+      W.drawView(canvas(),s,me,Math.ceil(w*far),Math.ceil(h*far),now,{split:true,clip:me===1,defer:true,pts:at,tags:['1P','2P'],focus:[null,null],...cam})
       return texts.slice()})
   }
   return out

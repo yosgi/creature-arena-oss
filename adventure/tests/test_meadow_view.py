@@ -137,7 +137,7 @@ class View(unittest.TestCase):
           for(const size of [[450,270],[640,360]]) for(const stage of stages) for(const at of PAIRS) {
             if(stage.move.phase!=='hands' && PAIRS.indexOf(at)>=LED) continue
             now+=30
-            for(let n=0;n<60;n++) {
+            for(let n=0;n<90;n++) {
               for(const v of D.view) v.scene.trip.mead={...base,now,move:{...stage.move,at:now+stage.move.at},...stage.walk&&{walk:{...stage.walk,at:now}}}
               couch(at,{size},1) }
             const [a,b]=[0,1].map(i=>({...W.viewOf(i)})), [u,v]=M.faceNow(D.view[0].scene.trip.mead,now)
@@ -146,9 +146,9 @@ class View(unittest.TestCase):
           out(bad)""")
         self.assertEqual([], got)
 
-    def test_played_on_small_screens_it_stays_one_picture_or_two(self):
-        """After a battle the friend stands to the right: one picture to the end. Eight cells below: two of them,
-        for the picture cannot hold both and its face. And whoever jumps on the belly stays in it."""
+    def test_played_on_small_screens_it_stays_one_picture(self):
+        """After a battle the friend stands to the right or eight cells below: one picture to the end, from further
+        away. And whoever jumps on the belly stays in it."""
         from picture import draw, game  # they start a whole server
         from test_meadow_story import game as meadow, wake
 
@@ -177,7 +177,7 @@ class View(unittest.TestCase):
             frames.slice(0,-1).forEach(([mead,from],k)=>{ for(const v of D.view) v.scene.trip.mead=structuredClone(mead)
               for(let q=0;q<3;q++) {
                 const at=from.map((p,i)=>p.map((v,j)=>v+(frames[k+1][1][i][j]-v)*q/3)); now+=1/60; couch(at,{size},1); now+=1/60
-                if(k<8 || name==="below" && !mead.move && !mead.walk) continue  // asleep again it is an ordinary picture
+                if(k<14 || name==="below" && !mead.move && !mead.walk) continue  // asleep again it is an ordinary picture
                 const v=[0,1].map(i=>({...W.viewOf(i)})), m=D.view[0].scene.trip.mead, [x,y]=M.faceNow(m,now), s={scene:{trip:{mead:m}},players:[{},{}]}
                 const holds=(v,[a,b,c,d])=>a>=v.x&&b>=v.y&&c<=v.x+v.w&&d<=v.y+v.h
                 n.frames++; n.two+=v[0].x!==v[1].x||v[0].y!==v[1].y; n.face+=holds(v[0],[x-24,y-26,x+24,y+18])
@@ -187,8 +187,7 @@ class View(unittest.TestCase):
         for size in ('450', '360'):
             right, below, jump, beside = (got[k+size] for k in ('right', 'below', 'jump', 'beside'))
             self.assertEqual([0, right['frames'], 0], [right['two'], right['face'], right['out']], got)
-            self.assertEqual([below['frames']]*2, [below['two'], below['face']], got)
-            self.assertLess(below['out'], 15, got)
+            self.assertEqual([0, below['frames'], 0], [below['two'], below['face'], below['out']], got)
             self.assertLess(jump['out'], 5, got)
             self.assertEqual([0, 0], [beside['two'], beside['out']], got)
 
@@ -218,6 +217,14 @@ class View(unittest.TestCase):
         self.assertTrue(got[0])
         self.assertGreater(got[1], 600)
         self.assertEqual([[0, 0]]*40, got[2])
+
+    def test_the_one_picture_ends_at_once_with_a_battle_or_without_the_friend(self):
+        got = node("""
+          const start=t=>{ S.noPicture(); let far; for(let k=0;k<150;k++) far=S.step({mead:mead(t+k/50,{move:{way:'fight',phase:'show',at:t-1,n:4,lead:0,both:true}})},[[1212,600],[1300,850]],[[1212,600],[1300,850]],450,253,t+k/50,false); return [far>1.1,S.onePicture()?.k] }
+          const out=[start(100)]; S.noPicture(); out.push(S.onePicture())
+          out.push(start(200)); S.step({mead:null},[[1212,600],[1300,850]],[[1212,600],[1300,850]],450,253,203,false); out.push(S.onePicture())
+          console.log(JSON.stringify(out))""")
+        self.assertEqual([[True, 1], None, [True, 1], None], got)
 
     def test_who_wakes_it_alone_sees_it_in_their_half(self):
         got = node('''
@@ -260,9 +267,9 @@ class View(unittest.TestCase):
     def test_its_face_stays_with_whoever_wakes_it(self):
         """The friend may be nearer for a moment: the line would jump to the other side and back."""
         got = node('''
-          const out=[], at=[[1212,636],[1380,420]], move=lead=>({mead:mead(9,{move:{way:'bread',phase:'show',at:8,n:4,lead,both:true}})})
-          for(const lead of [0,1]) for(const P of [at,[at[1],at[0]],[lead?at[0]:null,lead?null:at[0]],[[200,200],[200,200]]]) out.push(S.faceBoxes(move(lead),P,9).map(q=>q.length))
-          out.push(S.faceBoxes({mead:mead(9)},at,9).map(q=>q.length))
+          const out=[], at=[[1212,636],[1380,420]], move=lead=>({mead:mead(t,{move:{way:'bread',phase:'show',at:t-1,n:4,lead,both:true}})}); let t=9
+          for(const lead of [0,1]) for(const P of [at,[at[1],at[0]],[lead?at[0]:null,lead?null:at[0]],[[200,200],[200,200]]]) t+=2, out.push(S.faceBoxes(move(lead),P,t).map(q=>q.length))
+          out.push(S.faceBoxes({mead:mead(t)},at,t).map(q=>q.length))
           console.log(JSON.stringify(out))''')
         self.assertEqual([[1, 0], [1, 0], [0, 1], [0, 0], [0, 1], [0, 1], [1, 0], [0, 0], [0, 0]], got)
 

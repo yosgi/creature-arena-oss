@@ -286,6 +286,15 @@ function drawFocus(c,s,me,pos,t,R,co,target,ground) {
   }
 }
 
+// Before the views of a frame are drawn: how many times more of the world each shows than usual, for a story
+// that both watch from afar. views: as for drawViews in art.js; w, h: the usual size of a view.
+export function farther(views,w,h,t) {
+  const [a,b]=views, z=a?.s.players[a.me].region, at=[placed[0],placed[1]]
+  if(views.length!==2 || !a.cam?.split || !b.cam?.split || index.regionIds?.[z]!=='windmill_meadow' || [0,1].some(i=>!at[i] || placedIn[i]!==z || a.s.players[i]?.region!==z)) { meadow.noPicture(); return 1 }
+  const P=a.cam.pts||at, cams=[splitCamera(P[0],P[1],w,h),splitCamera(P[1],P[0],w,h)]
+  return meadow.step(a.s.scene.trip,at.map(p=>[...p]),cams.map(k=>[k.cx,k.cy]),w,h,t,cams[0].apart<=0)
+}
+
 // Single seat: advance a frame, then draw this seat's camera (also for couch play with two iframe
 // layers, where couchCamera sets camera and clipping).
 export function draw(c,s,me,w,h,t) {
@@ -516,7 +525,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(!indoor)to(tide.camera(k,u,v,t,joined))
     if(!indoor)to(bay.camera(s.scene.trip,k,u,v,t,joined))
     if(!indoor)to(north.camera(s.scene.trip,k,co?[k,1-k].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[k]],u,v,w,h,t))
-    if(!indoor)to(meadow.camera(s.scene.trip,k,u,v,w,h,t,pos.filter((p,i)=>p && s.players[i].region===region && (i===k || split && lone===null || Math.hypot(p[0]-u,p[1]-v)<h/2)),lone===null?null:[...pos[k],lone]))
+    if(!indoor)to(meadow.camera(s.scene.trip,k,u,v,w,h,t,pos.filter((p,i)=>p && s.players[i].region===region && (i===k || split && lone===null || Math.hypot(p[0]-u,p[1]-v)<h/2)),lone===null?null:[...pos[k],lone],split && lone===null))
     if(!indoor && aside)to(asideCamera(s.scene.trip,k,u,v,t))
     if(!indoor)to(ranchCamera(s.scene.trip,k,u,v,pos[k],t,whole,split && !whole))
     // Somebody looks at something far away: the picture moves there with them.
@@ -551,10 +560,10 @@ export function drawView(c,s,me,w,h,t,cam) {
     // One picture turns away for both or not at all; two halves that have parted each follow their own.
     const usual=halves(points,w,h,inside)
     whole=!usual[me].half
-    // Before Snorlax getting up they come together, or stay two, for as long as it takes.
-    const one=index.regionIds?.[region]!=='windmill_meadow'?null:meadow.onePicture(s.scene.trip,pos.map((p,i)=>s.players[i].region===region?p:null),[(cams[0].cx+cams[1].cx)/2,(cams[0].cy+cams[1].cy)/2],w,h,t,cams[me].apart<=0)
+    // While Snorlax wakes up before both they share one picture (farther).
+    const one=index.regionIds?.[region]==='windmill_meadow' && cam?.split ? meadow.onePicture() : null
     whole||=one?.k===1; led||=!!one?.led
-    if((cams[me].apart>0 || one?.two) && one?.k!==1 && s.players[1-me].region===region) lone=Math.abs(looks[0][0]-looks[1][0])/(Math.hypot(looks[0][0]-looks[1][0],looks[0][1]-looks[1][1])||1)
+    if(cams[me].apart>0 && one?.k!==1 && s.players[1-me].region===region) lone=Math.abs(looks[0][0]-looks[1][0])/(Math.hypot(looks[0][0]-looks[1][0],looks[0][1]-looks[1][1])||1)
     const natural=halves(points,w,h,inside,cams.map((k,i)=>lead(i,k.cx,k.cy).map((v,n)=>one?v+(one.at[n]-v)*one.k:v)))
     const parts=hall?lookUp(natural,P,44):natural
     apart=one?.k===1?Math.min(0,cams[me].apart):cams[me].apart
@@ -566,7 +575,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         thrown:effects.filter(f=>f.seat===i && (f.z==null || f.z===region)).map(f=>f.event)})]),stand.map(q=>q.at))
     // The line stays where it was while one of them looks at somebody far away.
     const people=stand.map((q,i)=>left[i] ? {...q,at:q.at.map((v,n)=>v+(natural[i].at[n]-usual[i].at[n])*left[i])} : q)
-    const V=arrange({t,things,w,h,parts,people,corner,controls:indoor||led?[]:controls(screen),boxes:boxes(),windows:led?[]:cam?.windows?.(screen)||[],
+    const V=arrange({t,things,w,h,parts,people,corner,controls:indoor||led||one?[]:controls(screen),boxes:boxes(),windows:led?[]:cam?.windows?.(screen)||[],
       oneTalk:!led && !!cam?.oneTalk,speakers:talkers.some(Boolean)?talkers:[speakersSeen(talks)[0]],right:cam?.right??null,can:!led && !!cam && !(indoor && wholeRoom(region)),
       // The village of the valley shows its past while they stand somewhere else.
       bodies:P.every((p,i)=>Math.hypot(p[0]-stand[i].at[0],p[1]-stand[i].at[1])<60)})
