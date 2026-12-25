@@ -2,6 +2,7 @@ import unittest
 from copy import deepcopy
 from math import dist
 from pathlib import Path
+from random import Random
 from tempfile import TemporaryDirectory
 
 from reading import answer
@@ -248,7 +249,7 @@ class TideStoryTest(unittest.TestCase):
                     self.resolve(0, 'continue')
                     lead = f.actions(0)
                     self.assertEqual('dragon_photo', lead['id'])
-                    self.assertEqual(give, '它肯吃东西了' in lead['text'])
+                    self.assertEqual(give, '都别动' in lead['text'])
                     # In another town the friend says nothing here.
                     self.assertEqual(solo, '乙' in {r['speaker'] for r in lead['dialogue']})
                     self.assertIsNone(f.trip_view(0)['dragonPhoto'])
@@ -978,11 +979,106 @@ class TideStoryTest(unittest.TestCase):
         self.assertEqual(f.goal(0)['id'], 'tide_bakery')
         self.assertEqual(f.goal(1)['id'], 'tide_bakery')
 
+    # What can be done before its turn: the practice battle, the errand, the bread, a look at Ampharos,
+    # the gym, and asking Coraline. Whatever comes first, the goal, the journal and the people agree.
+    EARLY = ('practise', 'accept', 'later', 'buy', 'look', 'win', 'ask')
+
+    def do(self, step):
+        f = self.f
+        for seat in (0, 1):
+            f.panel[seat] = None
+        f.words, f.notices = [[], []], [None, None]
+        if step == 'practise':
+            f.books[0][0]['xp'] = max(5, f.books[0][0]['xp'])
+        elif step in ('accept', 'later'):
+            if step in [k for k, _ in self.look(0, 'tide_quest')['buttons']]:
+                self.resolve(0, step)
+        elif step == 'buy':
+            f.life.bags[0]['bread'] = 3
+        elif step == 'look':
+            panel = self.look(0, 'lamplight')
+            for cmd in ('meet_dragon', 'give_bread'):
+                if cmd in [k for k, _ in panel['buttons']]:
+                    return self.resolve(0, cmd)
+        elif step == 'win':
+            f.seen[0]['tide'] = f.seen[1]['tide'] = '胜利'
+            if f.tide_story['met']:
+                f.tide_reveal(0)
+        elif step == 'ask' and f.tide_story['met'] and f.tide_seen_gym() and not f.tide_story['heard']:
+            f.tide_reveal(0)
+        self.watch()
+
+    def test_every_order_leads_on_and_all_say_the_same(self):
+        NEXT = {'tide_practice': ('practise',), 'tide_quest': ('accept',), 'tide_bakery': ('buy',),
+                'lamplight': ('look',), 'tide': ('win',), 'tide_rematch': ('ask',)}
+        SAYS = {'tide_bakery': '面包', 'lamplight': '给它', 'tide': '海音', 'tide_rematch': '海音'}
+        rng = Random(4)
+        for n in range(120):
+            order = [rng.choice(self.EARLY) for _ in range(rng.randrange(7))]
+            with self.subTest(order=order, solo=bool(n % 2)):
+                f = self.setup_game(solo=bool(n % 2))
+                for step in order:
+                    self.do(step)
+                for _ in range(9):
+                    if f.tide_story['choice'][0]:
+                        break
+                    f.players[0].update(region=TOWN, pos=center(24, 31))
+                    goal = f.travel_view(0)['goal']
+                    self.assertIn(goal['id'], NEXT)
+                    if f.tide_story['accepted'] or goal['id'] in ('tide_practice', 'tide_quest'):
+                        self.assertTrue(goal.get('hint'), goal)
+                    if f.tide_story['accepted'] and goal['id'] in SAYS:
+                        f.panel = [None, None]
+                        self.assertIn(SAYS[goal['id']], self.look(0, 'tide_quest')['text'], goal['id'])
+                        if goal['id'] in ('tide', 'tide_rematch'):
+                            f.panel = [None, None]
+                            self.assertIn('海音', self.look(0, 'lamplight')['text'])
+                    self.do(NEXT[goal['id']][0])
+                self.assertEqual('give', f.tide_story['choice'][0])
+
+    def test_coraline_knows_before_the_battle_and_sends_newcomers_to_practise(self):
+        f = self.setup_game(solo=True)
+        self.assertIn('先练一场', self.look(0, 'tide')['text'])
+        f.books[0][0]['xp'] = 5
+        self.assertNotIn('先练一场', self.look(0, 'tide')['text'])
+        f.tide_story.update(accepted=True, met=True)
+        self.assertIn('我知道它在等谁', self.look(0, 'tide')['text'])
+
+    def test_a_defeat_in_the_first_gym_is_free_and_told_shortly(self):
+        f = self.setup_game(solo=True)
+        first = self.look(0, 'tide')
+        self.assertIn('码头替船家看潮', first['text'])
+        self.assertEqual(['fight', 'coop'], [k for k, _ in first['buttons']][:2])
+        self.resolve(0, 'fight')
+        coins = f.life.coins[0]
+        f.finish_trial(f.fights[0], 'B')
+        self.assertEqual(coins, f.life.coins[0])
+        self.assertIsNone(f.results[0]['coinsLost'])
+        f.results[0] = None
+        again = self.look(0, 'tide')
+        self.assertNotIn('码头替船家看潮', again['text'])
+        self.assertIn('又来啦', again['text'])
+
+    def test_the_winner_is_not_asked_again_on_the_spot(self):
+        f = self.setup_game(solo=True)
+        self.look(0, 'tide')
+        self.resolve(0, 'fight')
+        f.finish_trial(f.fights[0], 'A')
+        f.results[0] = None
+        z = f.players[0]['region']
+        mine = lambda: next(s for s in f.spots_for(0, z) if s['id'] == 'tide_rematch')
+        self.assertTrue(mine().get('wonNow'))
+        f.players[0]['pos'][1] += 40
+        self.assertFalse(mine().get('wonNow'))
+        f.players[0]['pos'][1] -= 40
+        self.assertFalse(mine().get('wonNow'), 'coming back they can ask at once')
+
     def test_the_first_goal_stays_on_uncle_qiao_indoors(self):
         """Uncle Qiao is indoors in the evening. After following the goal inside, it stays on him
         instead of jumping to the gym and back.
         """
         f = self.setup_game()
+        f.books[1][0]['xp'] = 5  # one of them has won a battle
         self.assertEqual('tide_quest', f.goal(0)['id'])
         for z in range(OUTDOORS, OUTDOORS+len(ROOMS)):
             if ROOMS[z-OUTDOORS][0] == TOWN:
@@ -996,6 +1092,10 @@ class TideStoryTest(unittest.TestCase):
         f = self.setup_game(solo=True)
         panel = self.look(0, 'tide_quest')
         f.act(0, 'resolve', [panel['ticket'], 'later'])
+        self.assertIn('不急', f.actions(0)['text'], 'he answers')
+        f.act(0, 'dismiss', None)
+        self.assertEqual('tide_practice', f.goal(0)['id'])
+        f.books[0][0]['xp'] = 5
         self.assertEqual('tide', f.goal(0)['id'])
         f.seen[0]['tide'] = '胜利'
         self.assertEqual('tide_quest', f.travel_view(0)['goal']['id'])

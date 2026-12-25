@@ -15,6 +15,7 @@ from stories import scenes, tide_folk, tide_people
 from stories.episode import COMMON, Episode, Once
 from stories.lamplight import LAMP_KEY, LAMP_ROOMS
 from stories.tide_scenes import TideScenes
+from world.places import SPOTS
 from world.regions import OUTDOORS, ROOMS, TILE, TOWN, Z, center, counter_cell
 
 DRAGON = 'lamplight'  # the place where Ampharos sits
@@ -35,7 +36,11 @@ OPENING = (
     ('A', '行啊。到时候别哭鼻子。'),
     ('B', '谁哭还不一定呢！'),
     ('A', '先去潮汐道馆，比谁先到！'),
+    ('B', '急什么！先去草丛里练一场。打不过馆主，哭的就是你。'),
 )
+PRACTICE, GRASS = 'tide_practice', (33, 15)  # goal: the grass on the road north, where the first ones stand
+PRACTISED = 'tide_practised'  # flag: they have won a battle, so the gym is not the first one of their lives
+PRACTISED_LINE = '赢了！……咦，灯塔那边，乔叔好像在叫我们。'
 QUEST = '乔叔：「哎，你们俩来得正好！灯塔下面那只电龙，好几天没正经吃东西了，愁得我也吃不下。」\n乔叔：「我这老腿今天得守着灯塔。帮我跑一趟面包房，买三份蜂蜜面包行不行？每人三十金币，剩下的当跑腿费。」'
 MEET = (
     ('B', '电龙，吃饭啦！刚出炉的，还烫手呢。'),
@@ -97,6 +102,22 @@ RETURN_ALONE = (  # as many lines: it turns its head at the fourth
 )
 # For whoever was not there when Coraline told it, or closed it half way: in place of the first line.
 CLUE = ('旁白', '海音说，它在等它的训练家。那个人一周前出的海，到现在还没回来。')
+# Back with the bread before anyone knows whom it waits for: it is hungry, but that is not what it wants.
+EARLY = (
+    ('旁白', '面包还热着。电龙的鼻子动了动，又转回去望着海。'),
+    ('A', '闻到了！它明明饿了嘛。'),
+    ('B', '它心里有事，吃不下。得先知道它在等谁。去潮汐道馆，问问海音。'),
+)
+EARLY_ALONE = (
+    EARLY[0],
+    ('*', '闻到了，还是不吃……它心里有事。得先知道它在等谁。去潮汐道馆，问问海音。'),
+)
+# Uncle Qiao then. The bread keeps: whoever bought it early has done nothing wrong.
+QIAO_EARLY = '「面包先揣好，放一会儿也好吃。它不是不饿，是心里有事。你去潮汐道馆问问海音，它在等谁。」'
+QIAO_ASK = '「它还是不理人？海音天天看海，这种事问她准没错。她在潮汐道馆，码头东边。」'
+# Coraline knows, and says so before the battle.
+CORALINE_KNOWS = ('海音', '灯塔下那只电龙？我知道它在等谁。先陪我打完这一场，我慢慢跟你说。')
+CORALINE_WAITS = ('海音', '伙伴还没怎么打过架吧？门外草丛里先练一场，我不急。')
 # Told in full to each trainer until they have heard it (field/dialogue.py, long talks).
 QUEST_TALK, MEET_TALK, CLUE_TALK = 'tide_quest', 'tide_meet', 'tide_clue'
 GIVEN = (('B', '吃了吃了！你看，它在嚼！'), ('A', '慢点吃，没人跟你抢。'))
@@ -311,8 +332,9 @@ class TideStory(TideScenes, DragonPhoto):
                 text = self.qiao_word[i] or '「又来看它啦？你们一来，它坐得都直一点。」'
             elif story['accepted']:
                 text = ('「香味都飘到我这儿了。快去吧，趁热给它。」' if count >= AMOUNT and not story['met'] else
-                        '「它还是不理人？海音天天看海，这种事问她准没错。」' if story['met'] and not story['heard'] else
-                        '「是在等人啊……怪不得。那更得让它吃点。」' if story['heard'] else
+                        (QIAO_EARLY if count >= AMOUNT else QIAO_ASK) if story['met'] and not story['heard'] else
+                        '「是在等人啊……怪不得。面包拿去给它，这回它肯吃。」' if story['heard'] and count >= AMOUNT else
+                        '「是在等人啊……怪不得。那更得让它吃点。面包房在镇子东边，蜂蜜的，三份。」' if story['heard'] else
                         '「面包房在镇子东边，闻着香味走就到。蜂蜜的，三份，别买成咸的啊。」')
                 if not story['heard'] and self.told_long(i, QUEST_TALK, ticket):
                     text = self.tide_lines(QUEST_LATE) + '\n' + text
@@ -392,10 +414,10 @@ class TideStory(TideScenes, DragonPhoto):
                 if self.told_long(i, MEET_TALK, ticket) or not story['met']:
                     text = self.tide_cast_lines(i, *((MEET, MEET_ALONE) if count else (MEET_EMPTY, MEET_EMPTY_ALONE)))
                     buttons = [['meet_dragon', '去问海音']]
-                elif self.tide_seen_gym():
-                    text = '电龙一直望着海面。海音就在道馆里，去问问她吧。'
+                elif count >= AMOUNT:
+                    text = self.tide_cast_lines(i, EARLY, EARLY_ALONE)
                 else:
-                    text = '电龙一直望着海面。你站到它旁边，它没有躲开，眼睛也没离开海。'
+                    text = '电龙一直望着海面。你站到它旁边，它没有躲开，眼睛也没离开海。\n它在等谁呢？去潮汐道馆问问海音吧。'
             else:
                 late = self.told_long(i, CLUE_TALK, ticket)
                 text = self.tide_cast_lines(i, *((CLUE, *rows[1:]) if late else rows for rows in (RETURN, RETURN_ALONE))) + (
@@ -476,6 +498,7 @@ class TideStory(TideScenes, DragonPhoto):
             elif cmd == 'later' and not story['accepted']:
                 for seat in self.tide_seats():
                     story['deferred'][seat] = True
+                self.tell(i, (('乔叔', '不急，不急。你先忙你的，得空了再来。我和它都在这儿。'),), '乔叔')
         elif key == DRAGON:
             if cmd == 'photo' and story['choice'][i]:
                 self.offer_photo(i)
@@ -505,8 +528,9 @@ class TideStory(TideScenes, DragonPhoto):
                 if cmd == 'give_bread':
                     self.qiao_for_coat()
                     self.team_take(i, 'bread', AMOUNT)
-                    for seat in self.team(i):
-                        self.big(seat, '乔叔送的赶海雨衣，已经挂进衣柜了。')
+                    for seat in self.team(i):  # he hands it to those who are there (tide_outcome)
+                        if seat not in self.tide_scene['seats']:
+                            self.big(seat, '乔叔送的赶海雨衣，已经挂进衣柜了。')
         self.want_save = True
 
     # ---- The letters ----
@@ -618,12 +642,49 @@ class TideStory(TideScenes, DragonPhoto):
             self.notice(i, LETTER_CLOSED)
             self.want_save = True
 
+    def tide_in_town(self, i):
+        z = self.players[i]['region']
+        return (z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]) == TOWN
+
+    def tide_practised(self):
+        """Whether they have won a battle: before that the first gym would only be a defeat."""
+        return bool(PRACTISED in self.flags or self.tide_seen_gym()
+                    or any(m['xp'] > 0 for i in self.tide_seats() for m in self.books[i]))
+
+    def tide_practice_step(self):
+        """The first victory: a word of the friend, and the goal goes on to the gym or Uncle Qiao."""
+        if (self.tide_story['active'] and PRACTISED not in self.flags and self.tide_practised()
+            and not any(self.fights) and not any(self.results)):
+            self.flags[PRACTISED] = '在草丛里赢下了第一场。'
+            self.want_save = True
+            if not self.tide_seen_gym() and self.players[0]['region'] == self.players[1]['region'] == TOWN:
+                self.speak_up(1, PRACTISED_LINE)
+
     def tide_goal_location(self, key):
+        story, qiao = self.tide_story, self.life.post(4)
+        if key == PRACTICE:
+            return dict(id=key, name='去草丛里练一场', z=TOWN, x=GRASS[0], y=GRASS[1],
+                        next='镇子北边的草丛里有野生宝可梦。走近一只，按下对战，赢一场再去道馆。')
+        if key == LETTER:
+            return dict(id=key, name='乔叔的信纸', talk=4, **dict(zip('zxy', qiao)),
+                        next='信写好了，还没一起翻开。去找乔叔。')
+        if key in ('tide', 'tide_rematch') and story['met'] and not story['heard']:
+            s = SPOTS[key]
+            return dict(id=key, name='问问馆主海音', z=s['z'], x=s['x'], y=s['y'],
+                        next='她知道电龙在等谁。去潮汐道馆问她。' if key == 'tide_rematch' else
+                        '她知道电龙在等谁。去潮汐道馆，先和她打一场。')
+        if key == DRAGON:
+            s = SPOTS[key]
+            return dict(id=key, name='灯塔下的电龙', z=s['z'], x=s['x'], y=s['y'],
+                        next='它在等一个出海的人。把三份蜂蜜面包拿去给它。' if story['heard'] else
+                        '三份面包买齐了。拿去灯塔下给电龙。')
         if key == 'tide_quest':
             z, x, y = self.life.post(4)
-            return dict(id=key, name='乔叔的委托', z=z, x=x, y=y)
+            return dict(id=key, name='乔叔的委托', talk=4, z=z, x=x, y=y,
+                        next='灯塔下的乔叔好像有事要拜托你们。')
         if key == 'tide_bakery':
             return dict(id=key, name='购买蜂蜜面包', z=Z('room.bakery'),
+                        next=say('去镇子东边的面包房。蜂蜜面包：{n} / 3', n=self.team_has(0, 'bread')),
                         **dict(zip('xy', counter_cell(Z('room.bakery')))))
         return None
 
@@ -632,7 +693,11 @@ class TideStory(TideScenes, DragonPhoto):
         if not story['active']:
             return None
         if story['choice'][i]:
-            return None
+            letters = story['letters']
+            return LETTER if letters and not letters['told'] and self.tide_in_town(i) else None
+        # The first thing on the road, and before the leader in any case.
+        if not self.tide_practised() and (not story['accepted'] or story['met'] and not story['heard']):
+            return PRACTICE if self.tide_in_town(i) else None
         # After "not now" nobody insists. But once the gym is won, the road to the meadow only
         # opens after Ampharos's story is settled, so point back to Uncle Qiao.
         if (story['deferred'][i] and not story['accepted']
@@ -641,11 +706,10 @@ class TideStory(TideScenes, DragonPhoto):
         if not story['accepted']:
             # In the evening Uncle Qiao is in his house by the pier. Keep pointing at him indoors,
             # or the goal would jump between inside and outside.
-            z = self.players[i]['region']
-            return 'tide_quest' if (z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]) == TOWN else None
+            return 'tide_quest' if self.tide_in_town(i) else None
         if not story['met']:
             return 'tide_bakery' if self.team_has(i, 'bread') < AMOUNT else DRAGON
-        if not story['heard']:
+        if not story['heard']:  # the bread can be bought before or after
             return 'tide_rematch' if self.seen[i].get('tide') == '胜利' else 'tide'
         return 'tide_bakery' if self.team_has(i, 'bread') < AMOUNT else 'lamplight'
 
@@ -701,6 +765,17 @@ def ask_gate(field, i, key, ticket):
         return None
     return dict(ticket=ticket, id=key, title='馆主海音', text='「你们想问灯塔下的电龙吧？」',
                 buttons=[['ask_dragon', '打听电龙的事情']], form='', level=0)
+
+
+def leader_words(field, i, point):
+    """What Coraline adds before the first battle: that she knows whom Ampharos waits for, or that a
+    partner without a single battle should practise outside first."""
+    story = field.tide_story
+    if not story['active'] or point['id'] != 'tide' or not any(cmd == 'fight' for cmd, _ in point['buttons']):
+        return point
+    more = ([CORALINE_KNOWS] if story['met'] and not story['heard'] else []) + (
+        [CORALINE_WAITS] if not field.tide_practised() else [])
+    return dict(point, text=listing([point['text'], field.tide_lines(more)], '\n')) if more else point
 
 
 def after_battle(field, trial, outcome):
@@ -778,6 +853,7 @@ def hush(f, i):
 EPISODE = Episode(
     'tide', TideStory,
     talks=frozenset(STORY_SPOTS),
+    places=frozenset({'tide'}), dress=leader_words,  # the gym leader before the first battle
     once={
         'tide_opening': Once(),
         'tide_reveal': Once(still=lambda f, i: not f.tide_story['choice'][i],

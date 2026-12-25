@@ -78,9 +78,9 @@ class Records:
             if used:
                 self.life.bags[seat][item] -= used
                 count -= used
-                if seat != i:
-                    self.big(seat, say('好友用了你背包里的{item} ×{qty}。', item=ITEMS[item][0],
-                                          qty=used))
+                if seat != i:  # whoever stands beside sees it; the others have to be told
+                    tell = self.notice if seat in self.witnesses(i) else self.big
+                    tell(seat, say('好友用了你背包里的{item} ×{qty}。', item=ITEMS[item][0], qty=used))
         self.want_save = True
         return True
 

@@ -72,7 +72,7 @@ function thought(c, name, x, y, since) {
 // belongs to whoever speaks. A panel with other words in another situation has a row of its own (rows()).
 const POSES = new Set(['tie', 'jog', 'hop', 'yawn', 'kneel', 'page', 'show'])
 const CUES = {
-  tide_opening: [{ B: 'tie' }, { A: ['jog', 'medal'], B: 'tie' }, { B: 'moon' }, { A: 'yawn' }, { B: 'cup' }, { A: 'hop' }, { B: 'hop' }, { A: ['jog', 'sea'], B: 'jog' }],
+  tide_opening: [{ B: 'tie' }, { A: ['jog', 'medal'], B: 'tie' }, { B: 'moon' }, { A: 'yawn' }, { B: 'cup' }, { A: 'hop' }, { B: 'hop' }, { A: ['jog', 'sea'], B: 'jog' }, {}],
   tide_quest: [],
   tide_quest_ask: [{ who: 'loaf' }, { who: 'loaf' }],
   meet: [{ B: 'kneel' }, { B: 'kneel' }, { A: 'hop', B: 'kneel' }, {}, { A: ['hop', 'sea'] }, { B: 'hop' }],

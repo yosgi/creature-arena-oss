@@ -51,6 +51,7 @@ class TideScenes:
         self.tide_scene = None  # dict(kind, at, seats, start, marks)
         self.tide_moment = None  # dict(kind, at, seats), and until when eating was cut short
         self.tide_errand = None  # what Uncle Qiao is running for: dict(steps, act, wait)
+        self.tide_away = True  # a trainer was gone, or the save was just opened: tide_resume()
 
     def dragon_cell(self):
         s = SPOTS['lamplight']
@@ -314,7 +315,29 @@ class TideScenes:
         if self.tide_moment and self.tide_moment_over():
             self.tide_moment = None
         self.tide_scene_step()
+        self.tide_practice_step()
+        self.tide_resume()
         return bool(self.tide_scene or self.tide_moment or self.dragon_pats or self.tide_errand and self.tide_errand['steps'])
+
+    def tide_resume(self):
+        """The letters were interrupted by a closed page: they go on by themselves once both are back
+        beside Ampharos, before any other news."""
+        if any(self.offline[n] for n in self.tide_seats()):
+            self.tide_away = True
+        if not self.tide_away or self.offline[0] or not self.tide_story['active']:
+            return
+        letters = self.tide_story['letters']
+        open_ = letters and not letters['told'] or (
+            self.letters_open() and self.tide_story['asked'] is None and not self.life.night(self.now))
+        if not open_:
+            self.tide_away = False
+        elif (not self.tide_scene and not self.tide_moment and all(self.near_dragon(n, 200) for n in self.tide_seats())
+              and not any(self.panel) and not any(self.unread) and self.tide_cast(0)):
+            self.tide_away = False
+            if letters:
+                self.qiao_errand(0)
+            else:
+                self.offer_letters(0)
 
     def tide_stage_view(self, z):
         """Scenes and gestures for the browser, in the clock of the server."""

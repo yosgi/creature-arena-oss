@@ -177,7 +177,7 @@ class Gyms():
         if room and not room.open:
             text += '\n'+GUIDES[staff['leader']]
             buttons.append(['hint', '具体怎么走？'])
-            text += '\n和我打一场，赢了也放行。'
+            text += '\n「和我打一场，赢了也放行。」'
             buttons += self.fight_buttons(i)
         elif not beaten:
             buttons += self.fight_buttons(i)
@@ -201,8 +201,7 @@ class Gyms():
         if not room or dist(center(staff['x'], staff['y']), self.players[i]['pos']) > REACH:
             return
         if value[1] == 'hint':
-            room.said = dict(key=key, text=room.hint(), at=self.now)
-            self.notice(i, staff['name']+'：「'+room.hint()+'」')
+            room.said = dict(key=key, text=room.hint(), at=self.now)  # their bubble: once is enough
         elif (value[1] in ('fight', 'coop') and key not in self.busy_sites
               and not self.busy(i, include_walk=False)):
             team = value[1] == 'coop'
