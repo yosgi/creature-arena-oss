@@ -939,8 +939,8 @@ msgstr "Come here."
 
 #. said by 旁白
 #: server/stories/meadow_folk.py
-msgid "她往你背后挪了一步，正好淋不着。"
-msgstr "She takes a step behind your back, where it’s dry."
+msgid "伞底下刚好站得下两个人。"
+msgstr "There is just room for two under the umbrella."
 
 #. said by 麦粒
 #: server/stories/meadow_folk.py
