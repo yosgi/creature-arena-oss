@@ -1,15 +1,16 @@
-"""The host of couch play never gives up drawing for good (web/couch_core.js), and a picture that fails to
+"""The host of couch play never gives up drawing for good (web/world/couch_core.js), and a picture that fails to
 decode once is asked for again (web/art.js)."""
 import json
 import unittest
 from pathlib import Path
 
 from test_labels import node
+from transport.resources import FILES
 
 WEB = Path(__file__).resolve().parents[1]/'web'
 
 HOST = """
-  const {keepCore}=await import(url+'couch_core.js'), log=[], timers=[]
+  const {keepCore}=await import(url+'world/couch_core.js'), log=[], timers=[]
   let time=0, drawing=false; console.error=()=>{}
   const later=(f,ms)=>timers.push([time+ms,f])
   const settle=()=>new Promise(d=>setTimeout(d,0))
@@ -50,6 +51,7 @@ class Host(unittest.TestCase):
 
     def test_couch_page_uses_it(self):
         page = (WEB/'couch.js').read_text(encoding='utf-8')
+        self.assertIn('/world/couch_core.js', FILES)
         self.assertIn('hosting.missed(e)', page)
         self.assertIn('hosting.drew()', page)
         self.assertEqual(1, page.count('hostCore = window.couchHost.core = null'))

@@ -758,7 +758,7 @@ export async function init(data) {
   meta = data
   nameForms(data.partners)
   world.initWorld(data, {sprite, hero, lampsOnPeople, dressed, stowed, wearColors, mayBake, previewTrainer, tree, house, tower, streetLight, sunlight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild, sheets: data.sprites})
-  // A second attempt (couch_core.js) only asks for what is missing.
+  // A second attempt (world/couch_core.js) only asks for what is missing.
   const sheet = async key => imgs[key] || loadSheet(key)
   await Promise.all([loadTrainers(), sheet('tiles'),
     ...['world-houses','world-landscape'].map(key=>sheet(key).then(()=>unpacked(key)).catch(()=>console.warn('Using fallback scenery',key))),

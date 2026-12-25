@@ -7,7 +7,7 @@ import { createSides } from './world/couch_sides.js'
 import { createTownBox, samePlay } from './town_shared.js'
 import { createWarmup, pairWarmup } from './warmup.js'
 import { createCouchCamera } from './photo/couch_camera.js'
-import { keepCore } from './couch_core.js'
+import { keepCore } from './world/couch_core.js'
 import { createSeeThrough, inPixels } from './field/see_through.js'
 import './ui_size.js'
 
@@ -30,7 +30,7 @@ if (coreMode) {
   canvas.setAttribute('aria-hidden', 'true')
   document.body.prepend(canvas)
   // The canvas is hidden while the seats draw for themselves: they see no couchHost.core then and receive no
-  // camera (couch_core.js).
+  // camera (world/couch_core.js).
   hosting = keepCore({
     load: () => import('./core.js'),
     up(m) { hostCore = m; window.couchHost.core = m.events; canvas.hidden = false },
