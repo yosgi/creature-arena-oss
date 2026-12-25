@@ -357,7 +357,7 @@ class Page(unittest.TestCase):
 
     def test_a_notice_that_waits_behind_the_arrival_is_not_lost_at_the_next_door(self):
         got = page("""
-          let now=performance.now(); performance.now=()=>now; const t0=now, next=D.z+1, at=[]
+          let now=Math.ceil(performance.now()); performance.now=()=>now; const t0=now, next=D.z+1, at=[]
           show(false); update(s=>{s.scene.notice=[1,'来到了','a']})
           for(let n=0;n<200;n++){const t=n*.05, had=said.length, out=t>=2, z=out?next:D.z; now=t0+t*1000
             if(t>=2.2)W.enterRegion(next,D.map)
