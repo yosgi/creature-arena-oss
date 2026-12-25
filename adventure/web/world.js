@@ -472,9 +472,10 @@ export function drawView(c,s,me,w,h,t,cam) {
   watch(pos.map((p,i)=>s.players[i].region===region ? p : null),me,{
     joined,zone:region,t,speakers:[0,1].map(i=>co?.talkers?.[i] ? speakersSeen([co.talkers[i]])[0] : null)})
   // A camera that a story leads shows what it wants to show; nothing lifts it for a dialogue.
-  let led=false, whole=false
+  // turned: it has at least begun to move away from the trainers, or is not quite back.
+  let led=false, turned=false, whole=false
   const lead=(k,u,v,aside=false)=>{
-    const to=([a,b,on])=>{ u=a; v=b; led||=!!on }
+    const to=([a,b,on])=>{ turned||=a!==u||b!==v; u=a; v=b; led||=!!on }
     if(!indoor)to(bay.camera(s.scene.trip,k,u,v,t,joined))
     if(!indoor)to(north.camera(s.scene.trip,k,co?[k,1-k].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[k]],u,v,w,h,t))
     if(!indoor && aside)to(asideCamera(s.scene.trip,k,u,v,t))
@@ -884,7 +885,8 @@ export function drawView(c,s,me,w,h,t,cam) {
       const named=tag || (i!==me && !s.solo ? p.name : ''), size=named===tag?14:Math.min(90,String(named).length*7)
       labels.person(a,b,up,named?size:0).forEach(labels.keepFree)
       if(work)labels.person(...work.to).forEach(labels.keepFree)  // where they are on the way to
-      if(act && (i===me || !half && labels.sees(a,b)))hints[i]={text:act,x:a,y:b,up,tag:!!tag,color:tag==='2P'?'#9beaff':'#ffe58a'}
+      // Where a story leads the view away from a trainer, their hint goes with them and does not stick to the edge.
+      if(act && (i===me ? !turned || labels.sees(a,b) : !half && labels.sees(a,b)))hints[i]={text:act,x:a,y:b,up,tag:!!tag,color:tag==='2P'?'#9beaff':'#ffe58a'}
       const pick=(co && co!==couch ? co.focus?.[i] : i===me ? hooks.focus() : couch?.focus?.[i])?.pick, at=pick?.id?.play && pick.at
       if(hints[i] && pick)hints[i].id=pick.id
       if(R.room && Number.isInteger(pick?.id?.prop))rooms.about(R.room,pick.id.prop).forEach(labels.talkedAbout)
