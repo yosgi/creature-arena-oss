@@ -26,15 +26,18 @@ const NAPS = { fight: [51, 28], bread: [28, 19], flute: [54, 13], lullaby: [9, 3
 const CART = [51, 21], SNORE = 4
 
 // ---- Clock: server seconds from the newest state, carried on smoothly ----
-let offset = null
+// One frame has one time: a newer state counts from the next frame on, or the two halves would differ.
+let offset = null, frame = null, used = 0
 const known = new WeakSet()
 function clock(m, t) {
+  if (t !== frame) { frame = t; used = offset }
   if (!known.has(m)) {
     known.add(m)
     const d = t - m.now
     offset = offset === null || Math.abs(d - offset) > .6 ? d : mix(offset, d, .15)
+    if (used === null || Math.abs(used - offset) > .5) used = offset
   }
-  return t - offset
+  return t - used
 }
 
 // ---- Pictures, painted once each ----
@@ -374,7 +377,7 @@ export { stepping } from './windmill_meadow_room.js'
 // other (1) rather than above (0). It turns to the middle between the
 // two, wherever that trainer walks, so that nobody misses the great moment because the friend is away.
 const TALL = 134, LOW = 84, FLOOR = 26, FACE_ROOM = 118, BELLY_ROOM = 60, looks = new Map()
-const ASIDE = [118, 70], FOLLOWS = 300
+const ASIDE = [118, 70], FOLLOWS = 300, ABOVE = 210 // so far its face can be in one half with the trainer
 const faceOf = o => o.lying ? [o.x - 70, o.y - 40] : [o.x, o.y - 90]
 export const faceNow = (m, t) => faceOf(pose(m, clock(m, t)))
 // What the slanting line between two halves must not run through while it gets up: its face, by seat.
@@ -385,21 +388,67 @@ export function faceBoxes(trip, at, t) {
   const m = trip?.mead, out = [[], []]
   if (!m || m.crumbs === undefined || m.gone || !(m.walk || m.move)) return out
   const [u, v] = faceNow(m, t), far = at.map(p => p ? Math.hypot(u - p[0], v - p[1] + 16) : 1e9), lead = +!!m.move?.lead, i = far[lead] < FOLLOWS ? lead : 1 - lead
-  if (far[i] < FOLLOWS) out[i].push({ box: [u - 30, v - 34, u + 30, v + 18] })
+  if (far[i] < FOLLOWS - 25 && Math.abs(v - at[i][1] + 16) < ABOVE - 25) out[i].push({ box: [u - 30, v - 34, u + 30, v + 18] })
   return out
 }
-// While it wakes up and walks away before both of them, the great moment is one picture for as long as both
-// fit in it (gather in world/camera.js): 0-1, how far the two halves have come together for it.
-const meets = { k: 0, t: 0 }
-export function together(trip, at, t) {
-  const m = trip?.mead, g = meets, dt = clamp(t - g.t, 0, .1)
-  let on = false
-  if (m && m.crumbs !== undefined && !m.gone && (m.walk || m.move)) {
-    const o = pose(m, clock(m, t))
-    on = at.every(p => p && Math.hypot(p[0] - o.x, p[1] - o.y) < FOLLOWS)
+// While it wakes up and walks away before both of them, the great moment is one picture. Whether both and its
+// face fit in it is settled when it begins; two halves then stay two, and one picture stays one, also while it
+// falls asleep and until somebody walks on. at: their ground points, or null; [cx, cy]: the middle of the usual
+// picture, whole: whether that is one anyway. Returns { k, at, two, led }: how far the halves have come together
+// and where, and whether they stay two now however near the trainers come; or null.
+const one = { k: 0, on: false, key: null, at: null, t: -1e9, stood: null }
+const roomFor = p => [p[0] - 16, p[1] - 46, p[0] + 16, p[1] + 10], roomOf = ([u, v]) => [u - 26, v - 28, u + 26, v + 20]
+const around = list => [0, 1, 2, 3].map(n => Math[n < 2 ? 'min' : 'max'](...list.map(b => b[n])))
+export function onePicture(trip, at, [cx, cy], w, h, t, whole) {
+  const m = trip?.mead, g = one, dt = t - g.t, size = [w, h], awake = !!(m && m.crumbs !== undefined && !m.gone && (m.walk || m.move))
+  g.t = t
+  if (dt < 0 || dt > 1) Object.assign(g, { k: 0, on: false, key: null, at: null })
+  const there = at.every(Boolean) && m && m.crumbs !== undefined && !m.gone
+  const o = there && pose(m, clock(m, t)), face = o && faceOf(o), bodies = there && around(at.map(roomFor))
+  const holds = b => b[2] - b[0] <= w - 4 && b[3] - b[1] <= h - 4
+  if (!awake) g.key = null
+  if (!there || !holds(bodies)) g.on = false
+  else if (awake) {
+    g.stood = at
+    const near = at.every(p => Math.hypot(p[0] - o.x, p[1] - o.y) < w), way = m.move?.way || m.nap, begins = g.key !== way
+    const first = begins || m.move?.phase === 'hands'
+    if (!g.on && near && (whole || first)) {
+      // Sitting and standing it is higher; after the battle they step aside, and it lies down in front of them.
+      const all = [bodies, roomOf([LANE[0] - 70, LANE[1] - 40]), roomOf([LANE[0] - 28, LANE[1] - 90])]
+      if (way === 'fight') all.push(roomOf(faceOf({ x: px(NAPS.fight[0]), y: NAPS.fight[1] * T + 19, lying: true })), ...at.filter(p => Math.hypot(p[0] - CLOSE, p[1] - LANE[1]) < 168).map(() => roomFor([px(47), px(27)])))
+      g.on = whole && first || holds(around(all))
+      if (g.on && whole && first && !g.k) { g.k = 1; g.at = [cx, cy] }
+    }
+    g.key = way
+  } else if (g.on && at.some((p, i) => Math.hypot(p[0] - g.stood[i][0], p[1] - g.stood[i][1]) > 24)) g.on = false
+  const step = clamp(dt, 0, .1)
+  if (g.on) {
+    const head = roomOf(face), all = around([bodies, head]), sees = [0, 1].every(n => all[n + 2] - all[n] < size[n] * 1.25)
+    const goal = [cx, cy].map((v, n) => {
+      const fits = sees && all[n + 2] - all[n] <= size[n], b = fits ? all : bodies, pad = Math.min([64, 14][n], (size[n] - b[n + 2] + b[n]) / 2)
+      return clamp(sees && !fits ? face[n] : v, b[n + 2] + pad - size[n] / 2, b[n] - pad + size[n] / 2)
+    })
+    g.at = g.at ? g.at.map((v, n) => v + (goal[n] - v) * (1 - Math.exp(-step * 3.5))) : goal
+    // However fast they walk, both stay in it.
+    g.at = g.at.map((v, n) => clamp(v, bodies[n + 2] - size[n] / 2, bodies[n] + size[n] / 2))
   }
-  g.t = t; g.k = clamp(g.k + (on ? dt : -dt) / .6, 0, 1)
-  return ease(g.k)
+  g.k = clamp(g.k + (g.on ? step : -step) / .6, 0, 1)
+  if (!g.k) g.at = null
+  if (!g.k && !(awake && there)) return null
+  return { k: ease(g.k), at: g.at || [cx, cy], two: !!(awake && there && !g.on), led: g.on && awake && m.move?.phase !== 'hands' }
+}
+// Room over whoever jumps on the belly, 0-1 of the highest jump.
+const JUMP = 96
+const jumping = (m, i, t) => { const at = m?.hop?.[i], a = typeof at === 'number' ? clock(m, t) - at : -1; return a > 0 && a < 3 ? ease(Math.min(1, a / .5, (3 - a) / .5)) : 0 }
+export const jumpRoom = (s, i, t) => JUMP * jumping(s.scene.trip?.mead, i, t)
+// How far the camera of this seat goes up for it. The friend beside looks up as well as long as their feet stay
+// in the picture; where it cannot hold both, it parts.
+function lookUpTo(m, me, cy, h, t, feet, mine) {
+  const k = [0, 1].map(i => jumping(m, i, t)), most = Math.max(...k)
+  if (!most || !NAPS[m.nap]) return 0
+  const top = NAPS[m.nap][1] * T + 13 - JUMP - 50, up = Math.min(0, top + h / 2 - cy)
+  if (k[me]) return up * k[me]
+  return mine ? 0 : up * most * clamp((h - Math.max(...feet.map(q => q[1])) - 10 + top) / 16, 0, 1)
 }
 export function camera(trip, me, cx, cy, w, h, t, feet, mine = null) {
   const m = trip?.mead, g = looks.get(me) || { d: 0, u: 0, t }, dt = clamp(t - g.t, 0, .1)
@@ -416,6 +465,8 @@ export function camera(trip, me, cx, cy, w, h, t, feet, mine = null) {
         side = clamp(dx / 2 + (tall ? Math.sign(dx) * 24 : 0), -ASIDE[0], ASIDE[0])
         goal = tall ? clamp(dy, -96, 40) : clamp(dy / 2 - (o.lying ? 0 : 22), -ASIDE[1], ASIDE[1])
         goal = Math.max(goal, Math.min(0, mine[1] + 14 - h / 2 - cy)) // the feet stay in the picture
+        const k = clamp(Math.min(FOLLOWS - Math.hypot(dx, dy), ABOVE - Math.abs(dy)) / 40, 0, 1) // it turns back little by little
+        side *= k; goal *= k
       }
     } else if (Math.abs(o.x - cx) < w / 2 + 50 && level(o))
       goal = Math.min(0, Math.max(o.y - (o.lying ? LOW : TALL) + h / 2, Math.max(...feet.map(q => q[1])) + FLOOR - h / 2) - cy)
@@ -428,7 +479,7 @@ export function camera(trip, me, cx, cy, w, h, t, feet, mine = null) {
   if (!side && Math.abs(g.u) < .3) g.u = 0
   looks.set(me, g)
   // While the two still have their buttons, what lies over the page counts as well.
-  return [cx + g.u, cy + g.d, (mine || m?.move?.phase !== 'hands') && (Math.abs(goal) > 2 || Math.abs(side) > 2)]
+  return [cx + g.u, cy + g.d + (m && !m.gone ? lookUpTo(m, me, cy + g.d, h, t, feet, mine) : 0), (mine || m?.move?.phase !== 'hands') && (Math.abs(goal) > 2 || Math.abs(side) > 2)]
 }
 function person(art, c, objects, s, t, m, now) {
   const [x, y] = placeOf(s, t), look = art.dressed(s.trainer, s.outfit), doing = s.doing

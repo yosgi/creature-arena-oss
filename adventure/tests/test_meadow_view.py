@@ -146,6 +146,52 @@ class View(unittest.TestCase):
           out(bad)""")
         self.assertEqual([], got)
 
+    def test_played_on_small_screens_it_stays_one_picture_or_two(self):
+        """After a battle the friend stands to the right: one picture to the end. Eight cells below: two of them,
+        for the picture cannot hold both and its face. And whoever jumps on the belly stays in it."""
+        from picture import draw, game  # they start a whole server
+        from test_meadow_story import game as meadow, wake
+
+        def play(friend, jump=False):
+            f, frames = meadow(), []
+            f.flags['meadow_met'] = '1'
+            f.players[0]['pos'], f.players[1]['pos'] = center(30, 22) if jump else center(52, 23), center(*friend)
+            if jump:
+                f.flags.update(road='1', road_method='bread', mead_flour='0')
+                f.act(0, 'site', 'mead_belly')
+            else:
+                wake(f, 'fight')
+            for _ in range(40 if jump else 130):
+                f.tick(.1)
+                f.unseen, f.panel = [0, 0], [None, None]
+                frames.append([f.view(0)['trip']['mead'], [list(p['pos']) for p in f.players]])
+            return frames
+        plays = dict(right=play((60, 25)), below=play((53, 31)), jump=play((33, 25), True), beside=play((31, 22), True))
+        g = game('windmill_meadow', ((50, 24), (52, 24)))
+        g.field.flags['meadow_met'] = '1'
+        g.field.tide_story['active'] = True
+        got = draw(g, """
+          const M=await import(url+'maps/windmill_meadow_story.js'), res={}
+          for(const [name,frames] of Object.entries(D.plays)) for(const size of [[450,253],[360,270]]) {
+            now+=30; const n={frames:0,two:0,face:0,out:0}
+            frames.slice(0,-1).forEach(([mead,from],k)=>{ for(const v of D.view) v.scene.trip.mead=structuredClone(mead)
+              for(let q=0;q<3;q++) {
+                const at=from.map((p,i)=>p.map((v,j)=>v+(frames[k+1][1][i][j]-v)*q/3)); now+=1/60; couch(at,{size},1); now+=1/60
+                if(k<8 || name==="below" && !mead.move && !mead.walk) continue  // asleep again it is an ordinary picture
+                const v=[0,1].map(i=>({...W.viewOf(i)})), m=D.view[0].scene.trip.mead, [x,y]=M.faceNow(m,now), s={scene:{trip:{mead:m}},players:[{},{}]}
+                const holds=(v,[a,b,c,d])=>a>=v.x&&b>=v.y&&c<=v.x+v.w&&d<=v.y+v.h
+                n.frames++; n.two+=v[0].x!==v[1].x||v[0].y!==v[1].y; n.face+=holds(v[0],[x-24,y-26,x+24,y+18])
+                n.out+=!at.every(([a,b],i)=>{ const h=b-(name==='right'||name==='below'?0:M.lift(s,i,now)); return holds(v[i],[a-10,h-40,a+10,h]) }) } })
+            res[name+size[0]]=n }
+          out(res)""", lambda data: data.update(plays=plays))
+        for size in ('450', '360'):
+            right, below, jump, beside = (got[k+size] for k in ('right', 'below', 'jump', 'beside'))
+            self.assertEqual([0, right['frames'], 0], [right['two'], right['face'], right['out']], got)
+            self.assertEqual([below['frames']]*2, [below['two'], below['face']], got)
+            self.assertLess(below['out'], 15, got)
+            self.assertLess(jump['out'], 5, got)
+            self.assertEqual([0, 0], [beside['two'], beside['out']], got)
+
     def test_who_wakes_it_alone_sees_it_in_their_half(self):
         got = node('''
           const {halves,splitCamera}=await import(URL_CAMERA), out=[]; let t=100

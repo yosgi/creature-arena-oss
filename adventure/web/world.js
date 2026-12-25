@@ -542,20 +542,22 @@ export function drawView(c,s,me,w,h,t,cam) {
   // Where somebody is drawn: on their seat, and higher on a mount (world/split_view.js).
   const stand=pos.map((p,i)=>{
     const chair=fresh[i] && !indoor && seatOf(s,i,...p,t), work=!chair && fresh[i] && !indoor && workOf(s,i,...p,t), on=chair||work
-    return {at:on?[on.x,on.y]:p,up:mounts.lift(s.players[i],i),wide:chair?.pose==='swing'?16:0}
+    return {at:on?[on.x,on.y]:p,up:mounts.lift(s.players[i],i)+meadow.jumpRoom(s,i,t),wide:chair?.pose==='swing'?16:0}
   })
   if(split) {
     // Each half of the screen has its own camera; together or apart: world/camera.js.
-    const P=cam?.pts||couch?.pts||looks, hall=!!head, close=hall||indoor?0:meadow.together(s.scene.trip,pos.map((p,i)=>s.players[i].region===region?p:null),t)
-    const near=hall||close?gather(P,w,h):P, points=close?P.map((p,i)=>p.map((v,n)=>v+(near[i][n]-v)*close)):near
+    const P=cam?.pts||couch?.pts||looks, hall=!!head, points=hall?gather(P,w,h):P
     const cams=[0,1].map(i=>splitCamera(points[i],points[1-i],w,h))
-    if(cams[me].apart>0 && s.players[1-me].region===region) lone=Math.abs(looks[0][0]-looks[1][0])/(Math.hypot(looks[0][0]-looks[1][0],looks[0][1]-looks[1][1])||1)
     // One picture turns away for both or not at all; two halves that have parted each follow their own.
     const usual=halves(points,w,h,inside)
     whole=!usual[me].half
-    const natural=halves(points,w,h,inside,cams.map((k,i)=>lead(i,k.cx,k.cy)))
+    // Before Snorlax getting up they come together, or stay two, for as long as it takes.
+    const one=indoor?null:meadow.onePicture(s.scene.trip,pos.map((p,i)=>s.players[i].region===region?p:null),[(cams[0].cx+cams[1].cx)/2,(cams[0].cy+cams[1].cy)/2],w,h,t,cams[me].apart<=0)
+    whole||=one?.k===1; led||=!!one?.led
+    if((cams[me].apart>0 || one?.two) && one?.k!==1 && s.players[1-me].region===region) lone=Math.abs(looks[0][0]-looks[1][0])/(Math.hypot(looks[0][0]-looks[1][0],looks[0][1]-looks[1][1])||1)
+    const natural=halves(points,w,h,inside,cams.map((k,i)=>lead(i,k.cx,k.cy).map((v,n)=>one?v+(one.at[n]-v)*one.k:v)))
     const parts=hall?lookUp(natural,P,44):natural
-    apart=cams[me].apart
+    apart=one?.k===1?Math.min(0,cams[me].apart):cams[me].apart
     const talkers=led?[]:[0,1].map(i=>co?.talkers?.[i] ? speakersSeen([co.talkers[i]])[0] : null)
     const lamb=i=>{ const q=talkSubject(s.scene.trip,co?.talkers?.[i]?.spot); return q ? [{box:[q[0]-18,q[1]-28,q[0]+18,q[1]+4]}] : [] }
     // A story leads the cameras: then only what it shows counts.
