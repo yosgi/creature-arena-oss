@@ -13,8 +13,11 @@ import { forgetSpeaker, whoIs, speakerNow, showSpeaker, talkFace } from './speak
 let storyPoint=null, storyLine=0
 // What was being read (dialogue and line) before the page was rebuilt, to continue there.
 let reading=null
+// How far the last talk was read before it was closed. After a change of the team in the middle (point.on)
+// the same talk goes on there. opened: the line with which this one began.
+let left=null, opened=0
 export function forgetStory() {
-  reading=null
+  reading=left=null
   storyPoint=null
   storyLine=0
 }
@@ -312,7 +315,9 @@ export function gymGreeting(greeting) {
 export function storyActive() {
   return !!$('storyDialogue') && !$('storyDialogue').hidden
 }
+const leaveOff=()=>{if(storyPoint)left={id:storyPoint.id,first:storyPoint.dialogue[0].text,line:storyLine}}
 function closeStory() {
+  leaveOff()
   storyPoint=null
   storyLine=0
   kept=null
@@ -444,7 +449,7 @@ function paintStory(quiet=false) {
   const [speaker,title,shown]=lineSpeaker(point)
   showSpeaker(box,'strong',speaker,title,null,shown)
   box.querySelector('small').textContent=(storyLine+1)+' / '+point.dialogue.length
-  sayLine(box,box.querySelector('p'),row.text,!storyLine)
+  sayLine(box,box.querySelector('p'),row.text,storyLine===opened)
   if(!quiet)beep('talk',0,0,{voice:talkVoice(row.speaker&&speaker,map.formNames||map.names)})
   box.querySelector('p').onclick=last?()=>pressedEarly():advanceStory
   const choices=box.querySelector('.storyChoices')
@@ -491,7 +496,11 @@ export function updateStory(point) {
   if(resumed){storyPoint=resumed.point;storyLine=resumed.line}
   reading=null
   if(!resumed && storyPoint?.ticket===point.ticket && JSON.stringify(storyPoint)===JSON.stringify(point))return
-  if(storyPoint?.ticket!==point.ticket){storyLine=0;heardOut=null}
+  if(storyPoint?.ticket!==point.ticket){
+    leaveOff()
+    storyLine=opened=point.on&&left?.id===point.id&&left.first===point.dialogue[0].text?left.line:0
+    heardOut=null
+  }
   // The dialogue changed (the partner has just decided for both, for example): go back to the first
   // changed line instead of skipping it.
   if(storyPoint?.ticket===point.ticket){

@@ -34,12 +34,15 @@ def sky_turned(old, new):
 # Places that are about the battle itself. Everywhere else a story is told, and numbers and types
 # would talk into it.
 ADVISED = {'gym', 'elite', 'legend'}
+GOES_ON = 600  # seconds for which a talk left to change the team is still remembered
 
 
 class Panels:
     """Mixed into Expedition. A panel is (key, ticket); the ticket makes each button work once."""
 
     opened = (None, None)  # by seat: (ticket, clock and sky when that panel was first read)
+    # By seat, the last talk: (ticket, place, region, team, when, whether only the team changed since it was left).
+    page_team = (None, None)
 
     def actions(self, i):
         """The panel in front of this trainer: text and buttons.
@@ -54,8 +57,25 @@ class Panels:
         with self.as_of(*self.opened[i][1:]):
             self.long_page = False
             point = self.panel_now(i)
+        if self.goes_on(i):
+            point = dict(point, on=True)
         # The client reports the last page of a long talk (heard_out in dialogue.py).
         return dict(point, long=True) if self.long_page else point
+
+    def goes_on(self, i):
+        """Whether this is the talk from before, left only to change the team: the page then goes on where
+        it was read (web/field/dialogue.js) instead of telling everything again."""
+        key, ticket = self.panel[i]
+        was = self.page_team[i]
+        if not was or was[0] != ticket:
+            team, z = (self.players[i]['slot'], *self.party[i]), self.players[i]['region']
+            on = bool(was and was[1:3] == (key, z) and was[3] != team and self.now-was[4] < GOES_ON)
+            self.keep_talk(i, (ticket, key, z, team, self.now, on))
+        return self.page_team[i][5]
+
+    def keep_talk(self, i, talk):
+        """Remember the talk this trainer reads; None once it has led to a battle."""
+        self.page_team = (talk, self.page_team[1]) if i == 0 else (self.page_team[0], talk)
 
     @contextmanager
     def as_of(self, clock, sky):

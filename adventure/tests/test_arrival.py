@@ -309,6 +309,19 @@ class Page(unittest.TestCase):
           const next=()=>button(0).onclick(), res=[]
     """
 
+    def test_a_talk_left_to_change_the_team_goes_on_where_it_was(self):
+        got = page(self.TALK+"""
+          const talk=(ticket,on,first='x')=>({...point(1,5),id:'gym',ticket,on,dialogue:point(1,5).dialogue.map((r,k)=>k?r:{...r,text:first+r.text})})
+          const open=p=>{T.updateStory(p); res.push(at())}
+          open(talk(1)); T.talkGo(4)
+          open(talk(2,true))          // the recommended team, straight from her page
+          T.updateStory(null); open(talk(3))        // came back with the same team
+          T.talkGo(2); T.updateStory(null); open(talk(4,true))
+          T.updateStory(null); open(talk(5,true,'y')) // she begins differently now
+          T.talkGo(3); T.updateStory(null); open({...talk(6,true,'y'),id:'other'})
+          out(res)""")
+        self.assertEqual(['1 / 5', '5 / 5', '1 / 5', '3 / 5', '1 / 5', '1 / 5'], got)
+
     def test_two_who_read_together_both_get_the_time_to_read(self):
         got = page(self.TALK+"""
           // Whoever shows the line, a press of the friend is kept and turns one page when both had time.

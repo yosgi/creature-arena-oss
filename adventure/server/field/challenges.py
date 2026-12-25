@@ -275,6 +275,7 @@ class Challenges:
         for n in trial.seats:
             self.stop(n)
             self.fights[n] = trial
+            self.keep_talk(n, None)
             self.players[n]['battling'] = True
             self.changes[n] += 1
             self.staff_approach[n] = None
