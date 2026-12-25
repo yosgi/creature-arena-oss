@@ -1951,6 +1951,14 @@ msgstr "Join room"
 msgid "请填写 8 位邀请码"
 msgstr "Please enter the 8-character invite code"
 
+#: web/game/walk_hint.js
+msgid "{keys} 走动"
+msgstr "{keys} Walk"
+
+#: web/game/walk_hint.js
+msgid "左摇杆"
+msgstr "Left stick"
+
 #: web/game.js
 msgid "野外对战"
 msgstr "Wild battle"

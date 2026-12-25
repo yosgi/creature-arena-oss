@@ -63,12 +63,18 @@ html[data-couch] .actionGrid [data-slot=extra][data-pad]::after { left:auto; rig
 html:is([data-couch],[data-gamepad]) #retreat[data-pad]::after { position:static; padding:0 6px }
 html[data-couch="2"] [data-pad]::after { background:#8fe6ff; color:#08222c }
 html:is([data-couch],[data-gamepad]) [data-pad] { overflow:visible }
-#padHint {
+#padHint, #walkHint {
   position:fixed; left:50%; bottom:46px; transform:translateX(-50%); z-index:40; pointer-events:none;
   background:#122b41ee; border:1px solid #ffe27a66; color:#fff3c8; border-radius:14px; padding:4px 14px;
   font-size:12px; white-space:nowrap
 }
-html[data-couch="2"] #padHint { border-color:#8fe6ff66 }
-body[data-half=left] #padHint { left:25% }
-body[data-half=right] #padHint { left:75% }
+html[data-couch="2"] :is(#padHint,#walkHint) { border-color:#8fe6ff66 }
+body[data-half=left] :is(#padHint,#walkHint) { left:25% }
+body[data-half=right] :is(#padHint,#walkHint) { left:75% }
+#walkHint { bottom:84px; padding:7px 16px; font-size:15px; animation:walkHintIn .3s ease-out }
+#walkHint :is(kbd,b) { margin-right:3px; color:#ffe58a; font:inherit; font-weight:700 }
+#walkHint kbd { display:inline-block; min-width:1.5em; padding:1px 3px; border-radius:5px; background:#25455c; text-align:center }
+#walkHint :is(kbd,b):last-of-type { margin-right:9px }
+html[data-couch="2"] #walkHint :is(kbd,b) { color:#8fe6ff }
+@keyframes walkHintIn { from { opacity:0 } }
 .battle-result .downHint { margin:6px 0 2px; color:#a8ffc8; font-weight:700 }

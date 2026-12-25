@@ -41,8 +41,8 @@ html.sized body[data-half]:not([data-battle]) .catchCard:not(:modal) { inset:0 }
 #sharedTown, #townPlay { --ui-all:var(--ui-size); --ui:var(--ui-play); --vw:calc(1vw/var(--ui)); --vh:calc(1dvh/var(--ui)) }
 
 /* ---------- Notices outside #ui ---------- */
-html.sized :is(#toast, #signCard, #haulCard, #reelGame, .couchNote, #padHint) { transform:translateX(-50%) scale(var(--ui)); transform-origin:50% 0 }
-html.sized :is(#reelGame, .couchNote, #padHint) { transform-origin:50% 100% }
+html.sized :is(#toast, #signCard, #haulCard, #reelGame, .couchNote, #padHint, #walkHint) { transform:translateX(-50%) scale(var(--ui)); transform-origin:50% 0 }
+html.sized :is(#reelGame, .couchNote, #padHint, #walkHint) { transform-origin:50% 100% }
 html.sized #saveFlash { scale:var(--ui); transform-origin:100% 50% }
 html.sized[data-couch] #saveFlash { transform-origin:50% 0 }
 #mapTag { transform:scale(var(--ui)); transform-origin:50% 0 }

@@ -12,6 +12,7 @@ import { state, me, send, present } from './session.js'
 import { enabled, soundRunning, unlockSound, beep } from './sound.js'
 import { toast } from './panels.js'
 import { steer, setStick, inTheDark } from './walking.js'
+import { walkHint } from './walk_hint.js'
 import * as timing from './timing.js'
 import { takePhoto } from './photo.js'
 import { turnAlbum } from './album.js'
@@ -279,6 +280,7 @@ function padMenu(root, p) {
 
 }
 export function padInput(p) {
+  walkHint()
   if (p.nav || Object.values(p.press || {}).some(Boolean)) present()
   // Couch: a confirm just after the partner paged or closed the dialogue does not count, or it
   // would skip a line or start talking again.
