@@ -9,7 +9,7 @@ import { storyActive } from './dialogue.js'
 import { arriving } from './arriving.js'
 import { formName } from './creature_card.js'
 import { $, send, DIFFICULTY_LABEL } from './context.js'
-import { target, inReach, facingTarget, interactPick, deskNear, crowded } from './nearby.js'
+import { target, inReach, facingTarget, interactPick, deskNear, crowded, FRONT_KEEP } from './nearby.js'
 
 // actions.decide chooses primary and secondary action among interaction target, wild creature,
 // friend and counter; this places their buttons at the lower right. The button ids (#inspectPlace,
@@ -26,6 +26,7 @@ function battleLabel(button,kind,difficulty,detail='') {
 export let mateNow=null
 let joinId=null, joinAt=0 // the battle on the large key, and since when
 let extra=null, extraAt=0 // the same for the third key
+let large=null // what the large key stands for (actions.follow)
 // What hides the keys until it is closed: menu, sheet, shop, talk, result, town game. When a frame last saw one.
 const COVERS='dialog[open],.battle-result,#pause:not([hidden]),#evoCeremony.open,#townPlay.show,#reelGame.show:not(.helping)'
 let coveredAt=-Infinity, resting=false
@@ -69,7 +70,7 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   const r=actions.decide({
     fishing,
     interact:actions.interactCandidate(interactPick),
-    wild:target && {d:dist(target),front:facingTarget(s.players[me].face,target[2]-x,target[3]-y),reach:inReach(target),down,rate:target[7],reason:target[9],empty},
+    wild:target && {d:dist(target),front:facingTarget(s.players[me].face,target[2]-x,target[3]-y,actionPrev==='challenge'?FRONT_KEEP:undefined),reach:inReach(target),down,rate:target[7],reason:target[9],empty},
     peer:peer && {couch:document.documentElement.hasAttribute('data-couch'),solo:s.solo,trip:a.trip,me:s.players[me],peer,region,
       busy:a.busy,fishing,d:Math.hypot(peer.pos[0]-x,peer.pos[1]-y)},
     counter:a.counter && deskNear && interactPick?.kind==='inspect' ? 'near' : false,
@@ -82,6 +83,7 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   actions.ballChip(r,{ball,quiet:fishing||storyActive()})
   actions.joinFirst(r,!!joining && !fishing)
   actionNow=r
+  large=actions.follow(large,r.primary && [region,r.primary,r.primary==='interact'?JSON.stringify(interactPick.id)+(interactPick.verb||''):r.primary==='challenge'?target[0]:r.primary==='ride'?rides[0]?.[1].label:''].join(' '),performance.now())
   if(extra!==(r.extra||null)) { extra=r.extra||null; extraAt=performance.now() }
   for(const [act,id] of Object.entries(ACTION_IDS)) {
     const el=$(id), slot=r.primary===act?'primary':r.chip===act?'chip':r.extra===act?'extra':''
@@ -122,11 +124,12 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
 // Before any click in the dock, by key or finger: the third key does nothing either while it is new, for it
 // comes with "join" and lies where something else was. After something that covered them closed, these two
 // rest as well, and so do throwing and battling on the large key: the last press was meant for "back" or
-// "continue". Talking, looking and doors answer at once.
+// "continue". Talking, looking and doors answer at once, but nothing answers in place of what stood on
+// the large key a moment ago.
 export function tooEarly(e) {
   const key=e.target.closest?.('[data-slot]'), slot=key?.dataset.slot, now=performance.now()
   const since=slot==='extra'?extraAt:key?.id==='joinWild'?joinAt:key?.id==='throwBall' || slot==='primary'&&key.id==='challenge'?-Infinity:null
-  if(since===null || now-Math.max(coveredAt,since)>=actions.JOIN_AFTER) return
+  if(!(slot==='primary' && large && now-large.since<actions.UNREAD) && (since===null || now-Math.max(coveredAt,since)>=actions.JOIN_AFTER)) return
   e.stopImmediatePropagation()
   e.preventDefault()
 }

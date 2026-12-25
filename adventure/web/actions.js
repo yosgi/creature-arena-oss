@@ -111,6 +111,14 @@ export function joinFirst(r, asked) {
 }
 // Somebody who is just pressing the large key means what was on it: joining works a moment later.
 export const JOIN_AFTER = 500 // ms
+// Nobody has read a button that is this new in place of another one: the press was meant for the old one.
+export const UNREAD = 250 // ms
+// What the large key stands for: { key, seen: when it was last there, since: when it took another's place }.
+export function follow(was, key, now) {
+  if (!key) return was
+  const swapped = was && was.key !== key && now - was.seen < UNREAD
+  return { key, seen: now, since: swapped ? now : was?.key === key ? was.since : -Infinity }
+}
 
 // Extra details and small print for an interaction. People, glints and boats have none, and an
 // action that already explains itself (throw a rope, open the door) is not repeated.

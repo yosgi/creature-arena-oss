@@ -50,7 +50,7 @@ export function reachableWild(m,x,y) {
   // Creatures in the water are within reach only while riding on it, from a little further since
   // mounts are large.
   if(m[19]) return !!state.players[seat].ride && !mounts.onLand(state.players[seat]) && inReach(m) && Math.hypot(m[2]-x,m[3]-y)<98
-  return inReach(m) && withinInteraction(Math.hypot(m[2]-x,m[3]-y),'wild',false,facingTarget(state.players[seat].face,m[2]-x,m[3]-y))
+  return inReach(m) && withinInteraction(Math.hypot(m[2]-x,m[3]-y)-(m[0]===target?.[0]?REACH_KEEP:0),'wild',false,facingTarget(state.players[seat].face,m[2]-x,m[3]-y))
 }
 export function catchLabel(m,p) {
   if (!m) return ''
@@ -72,14 +72,17 @@ export function catchLabel(m,p) {
 // result in actions.pickAction.
 export const TALK_BONUS=24
 export const KEEP_INTERACT=10
+export const REACH_KEEP=8 // pixels further away at which the button still is for the same thing
 // Story spots with a person or creature (rather than tracks or crates). An elite not tracked down
 // yet has only traces.
 export const livingSpot=s=>(s.kind!=='elite' || s.stage>=4) && !!(s.form || s.trainer!=null)
 // Facing: 0 south, 2 west, 4 north, 6 east. A front sector of about 100 degrees takes precedence.
-export function facingTarget(face,dx,dy) {
+// min: how well it has to be faced; what the button is for already needs less (FRONT_KEEP).
+export const FRONT_KEEP=.3
+export function facingTarget(face,dx,dy,min=.64) {
   const distance=Math.hypot(dx,dy)
   const angle=face*Math.PI/4
-  return distance>2 && (-Math.sin(angle)*dx+Math.cos(angle)*dy)/distance>=.64
+  return distance>2 && (-Math.sin(angle)*dx+Math.cos(angle)*dy)/distance>=min
 }
 export function pickInteract(offers, prev=null) {
   let best=null, score=Infinity
@@ -111,10 +114,11 @@ export function straight(open, x, y, [i,j], whole=false) {
 // Something to do beside the trainer (map_play.py): distance and direction to the thing itself or to
 // the row below it, where people stand to use it, whichever is closer. Without this, stepping
 // aside for the other one or a step back would turn the key over to the friend. null: out of reach.
-export function playReach(open, x, y, face, p) {
-  const [from,to]=p.wide||[0,0], i=clamp(Math.floor(x/24),p.x+from,p.x+to), limit=INTERACTION_REACH.outdoor
+// held: it has the button already.
+export function playReach(open, x, y, face, p, held=false) {
+  const [from,to]=p.wide||[0,0], i=clamp(Math.floor(x/24),p.x+from,p.x+to), limit=INTERACTION_REACH.outdoor.map(n=>n+held*REACH_KEEP)
   const at=j=>[i*24+12-x,j*24+12-y], thing=at(p.y), stand=at(p.y+1), d=Math.hypot(...thing), near=Math.hypot(...stand)
-  const front=facingTarget(face,...thing)
+  const front=facingTarget(face,...thing,held?FRONT_KEEP:undefined)
   if(near<limit[0] && straight(open,x,y,[i,p.y+1],true)) return {at:[i,p.y],d:Math.min(d,near),front:front || !!p.first || near<36}
   return d<limit[front?0:1]+standOff(open,i,p.y) ? {at:[i,p.y],d,front} : null
 }
@@ -165,12 +169,13 @@ export function promptNear(x,y) {
     if(d<(live || front && !(friend && between(friend,x,y,u,v)) ? NEAR_SOMEBODY : near[0])) crowded=true
   }
   const offer=(a,b,id,kind,detail,talk=false,limit=near,extra)=>{
-    const d=Math.hypot(a*24+12-x,b*24+12-y), front=facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y) || !!extra?.home&&d<20
+    const held=JSON.stringify(id)===prevKey
+    const d=Math.hypot(a*24+12-x,b*24+12-y), front=facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y,held?FRONT_KEEP:undefined) || !!extra?.home&&d<20
     if(!actions.PLAIN.includes(kind)) notice(d,front,extra?.live,a*24+12,b*24+12)
     // (standing on the mark of a thing in a house counts as facing it, not the furniture behind)
     // a number is the spot's own range (large scenes with several people), regardless of facing
     if(Array.isArray(limit) && d>=limit[0]+24) return
-    const most=(Array.isArray(limit) ? limit[front?0:1]+standOff(open,a,b) : limit)+(JSON.stringify(id)===prevKey?4:0)
+    const most=(Array.isArray(limit) ? limit[front?0:1]+standOff(open,a,b) : limit)+held*REACH_KEEP
     const made=()=>({d,id,kind,talk,at:[a,b],front,...actions.offerText(detail,extra)})
     if(d<most) offers.push(made())
     else if((extra?.live && limit===near && withinInteraction(d,'somebody',indoor,front) || extra?.box && withinInteraction(d,'ahead',indoor,front) && !(friend && between(friend,x,y,a*24+12,b*24+12))) && straight(open,x,y,[a,b])) far.push({...made(),far:true})
@@ -210,7 +215,7 @@ export function promptNear(x,y) {
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint',tr('亮光'))
   // Small things such as sitting, swinging and sand castles (map_play.py).
   if(!indoor && !mounted) for(const p of state.scene.play||[]) {
-    const r=playReach(open,x,y,face,p), [u,v]=[p.x*24+12,p.y*24+12]
+    const r=playReach(open,x,y,face,p,prevKey===JSON.stringify({play:p.id})), [u,v]=[p.x*24+12,p.y*24+12]
     if(!p.water) notice(Math.hypot(u-x,v-y),facingTarget(face,u-x,v-y),false,u,v)
     if(r) offers.push({...r,id:{play:p.id},kind:'spot',talk:false,water:!!p.water,...actions.offerText(p.name,{verb:p.verb})})
   }

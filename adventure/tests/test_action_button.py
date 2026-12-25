@@ -195,6 +195,40 @@ class ActionButton(unittest.TestCase):
         self.assertEqual([['interact']*8, 'challenge', 'interact', 'challenge', 'challenge', 'challenge', 'interact',
                           'challenge', 'interact'], r)
 
+    def test_a_button_nobody_has_read_yet_does_nothing(self):
+        """One thing took the place of another: a press just then was for the old one. A button that
+        appears in an empty place answers at once."""
+        r = self.run_node("""
+          let k=null; const at=(key,now)=>{ k=a.follow(k,key,now); return !!k && now-k.since<a.UNREAD }
+          console.log(JSON.stringify([at('a',1000),at('a',1016),at('b',1033),at('b',1200),at('b',1300),
+            at(null,1310),at('c',1400),at('c',1700),at(null,1800),at('d',2500)]))
+        """)
+        self.assertEqual([False, False, True, True, False, False, True, False, False, False], r)
+
+    def test_half_steps_and_a_turn_of_the_head_keep_the_key(self):
+        """Between two things the first one keeps the key while one shifts or turns a little, and also a
+        few pixels beyond the reach of a newcomer."""
+        r = self.run_node("""
+          const url=%s, I=p=>import(url+p)
+          const [W,C,n]=await Promise.all(['world.js','field/context.js','field/nearby.js'].map(I))
+          W.initWorld({field:{tile:24,forms:{},zones:[{name:'x'}],rooms:[],looks:[{}],items:{},regionIds:[]},partners:[]},{})
+          const rows=Array.from({length:12},()=>'.'.repeat(20))
+          W.enterRegion(0,{rows,gates:[],furniture:[]})
+          const spots=[{id:'push',x:9,y:5,label:'a'},{id:'road',x:9,y:4,label:'b'}], play=[{id:'orch_tub',x:8,y:4,verb:'v',name:'n'}]
+          const at=(x,y,face,scene)=>{
+            C.setState({players:[{face,pos:[x,y],region:0},{pos:[0,0],region:1}],scene:{lines:[null,null],people:[],signs:[],routes:[],glints:[],trip:null,...scene}},0)
+            n.promptNear(x,y)
+            return n.interactPick && (n.interactPick.id.site || n.interactPick.id.play)
+          }
+          const seen=new Set()
+          for(let k=0;k<80;k++) seen.add(at(200+Math.sin(k*1.7)*5,124+Math.cos(k*2.3)*5,k%%7?6:5,{trip:{spots}}))
+          const fresh=at(204,150,2,{}), walk=[]
+          for(const y of [150,168,174,182]) walk.push(at(204,y,4,{play}))
+          at(0,0,0,{})
+          console.log(JSON.stringify([[...seen],fresh,walk,at(204,174,4,{play})]))
+        """ % json.dumps(WEB.as_uri()+'/'))
+        self.assertEqual([['road'], None, ['orch_tub', 'orch_tub', 'orch_tub', None], None], r)
+
     def test_the_key_is_the_friends_only_when_one_turns_to_them(self):
         """On an open map, both seats alike: the friend beside, and things or people a step out of reach."""
         r = self.run_node("""
@@ -202,7 +236,7 @@ class ActionButton(unittest.TestCase):
           const [W,C,n,m]=await Promise.all(['world.js','field/context.js','field/nearby.js','field/mate.js'].map(I))
           W.initWorld({field:{tile:24,forms:{},zones:[{name:'x'}],rooms:[],looks:[{}],items:{},regionIds:[]},partners:[]},{})
           const rows=Array.from({length:12},()=>'.'.repeat(20)), out=[]; let t=1e6
-          W.enterRegion(0,{item:'x',rows,gates:[],furniture:[]})
+          W.enterRegion(0,{rows,gates:[],furniture:[]})
           const who=(i,j)=>({people:[[7,'x',3,i,j,0,0,false]]}), tub={play:[{id:'orch_tub',x:8,y:4,verb:'v',name:'n'}]}
           for(const seat of [0,1]) {
             const at=(y,face,scene={},side=40)=>{
@@ -214,7 +248,7 @@ class ActionButton(unittest.TestCase):
               m.pickMate(r,o,t+=1e5); m.pickMate(r,o,t+=3000)
               return r.primary
             }
-            out.push([at(150,6),at(150,2),at(150,0),at(150,6,who(8,4)),at(168,4,tub),at(168,6,tub),
+            out.push([at(150,6),at(150,2),at(150,0),at(150,6,who(8,4)),at(190,4,tub),at(190,6,tub),
               at(150,6,who(10,5),30),at(150,6,who(10,6))])
           }
           console.log(JSON.stringify(out))
@@ -255,7 +289,7 @@ class ActionButton(unittest.TestCase):
           let t=0
           const main=(row,face,wall)=>{
             const rows=['#######','#.....#',wall?'#####.#':'#.....#','#.....#','#.....#','#######']
-            W.enterRegion(0,{item:'x',rows,inspect:[5,4],gates:[],furniture:[['小羊的窝',2,1,1,1,'']]})
+            W.enterRegion(0,{rows,inspect:[5,4],gates:[],furniture:[['小羊的窝',2,1,1,1,'']]})
             C.setState({players:[{face,pos:[60,row*24+12]},{pos:[84,row*24+12]}],scene:{lines:[null,null],people:[],signs:[],routes:[],glints:[],trip:null}},0)
             n.promptNear(60,row*24+12)
             const r=a.decide({interact:a.interactCandidate(n.interactPick),wild:null})
