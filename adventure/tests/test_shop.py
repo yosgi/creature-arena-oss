@@ -89,7 +89,7 @@ class GearEffects(unittest.TestCase):
         f=field()
         obstacle=BY_ID[18]
         f.players[0].update(region=obstacle['z'],pos=center(52,6))
-        f.players[1].update(region=obstacle['z'],pos=center(53,6))  # a friend further away is asked first
+        f.players[1].update(region=obstacle['z'],pos=center(53,6))  # beside them: comes along
         f.books[0][0]=member('squirtle',1,obstacle['z'])
         self.assertIsNone(f.skill_user(0,'cut'))
         self.equip(f,'hand','silver_sword')
@@ -100,8 +100,6 @@ class GearEffects(unittest.TestCase):
         self.assertEqual(obstacle['z'],f.players[0]['region'])
         self.equip(f,'back','angel_wings')
         self.assertTrue(f.view(0)['canFly'])
-        # A friend further off on the same map is called first (together.leaving); this one is away.
-        f.offline[1]=True
         f.act(0,'fly',Z('ranch'))
         self.assertEqual([Z('ranch')]*2,[p['region'] for p in f.players])
         f.act(0,'use',['accessory','back',''])
