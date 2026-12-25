@@ -33,6 +33,14 @@ class CouchFiles(unittest.TestCase):
         out = subprocess.run([node, '-e', code], capture_output=True, text=True, timeout=20)
         self.assertEqual([72, 72, 42, 42, 42, 42, 34], json.loads(out.stdout), out.stderr)
 
+    def test_the_walking_keys_stand_clear_of_the_large_button(self):
+        js = (WEB / 'game/walk_hint.js').read_text()
+        start = js.index('export function clearOf')
+        code = js[start:js.index('\n}\n', start)+3].replace('export ', '')+'''
+          console.log(JSON.stringify([clearOf([18,188],176,320,1280),clearOf([23,244],232,320,1280),clearOf([1036,1257],232,960,1280),clearOf([0,0],232,320,1280)]))'''
+        out = subprocess.run(['node', '-e', code], capture_output=True, text=True, timeout=20)
+        self.assertEqual([320, 370, 910, 320], json.loads(out.stdout), out.stderr)
+
     def test_same_origin_frames_allowed(self):
         server = (Path(__file__).parents[1] / 'server/server.py').read_text()
         self.assertIn("frame-ancestors 'self'", server)

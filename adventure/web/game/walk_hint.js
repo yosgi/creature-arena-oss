@@ -36,6 +36,23 @@ export function walkHint() {
   if (!left) remember('walked.' + code, '1')
   at = now
   show(on && left ? words(document.documentElement.hasAttribute('data-gamepad')) : '')
+  if (shown) keepClear()
+}
+// The middle of the bar, moved towards the middle of the screen as far as the dock [left, right] needs.
+export function clearOf(dock, width, middle, screen, gap = 10) {
+  if (dock[1] <= dock[0]) return middle
+  return dock[0] + dock[1] < screen ? Math.max(middle, dock[1] + gap + width / 2) : Math.min(middle, dock[0] - gap - width / 2)
+}
+// Long words on the large button, and a large interface.
+let placed = ''
+function keepClear() {
+  const half = document.body.dataset.half, dock = document.getElementById('actionDock')?.getBoundingClientRect()
+  if (!half || !dock) {
+    if (placed) bar.style.left = placed = ''
+    return
+  }
+  const at = Math.round(clearOf([dock.left, dock.right], bar.getBoundingClientRect().width, innerWidth * (half === 'left' ? .25 : .75), innerWidth))
+  if (at !== placed) bar.style.left = (placed = at) + 'px'
 }
 function show(html) {
   if (html === shown) return

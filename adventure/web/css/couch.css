@@ -63,6 +63,10 @@ html[data-couch] .actionGrid [data-slot=extra][data-pad]::after { left:auto; rig
 html:is([data-couch],[data-gamepad]) #retreat[data-pad]::after { position:static; padding:0 6px }
 html[data-couch="2"] [data-pad]::after { background:#8fe6ff; color:#08222c }
 html:is([data-couch],[data-gamepad]) [data-pad] { overflow:visible }
+/* The request bar stands beside the column of menu, journal and balls, not on it. */
+body[data-half] #requestBar { transform:none; width:max-content; max-width:min(410px,calc(100% - 188px)) }
+html[data-side=left] body[data-half] #requestBar { left:178px; right:auto }
+html[data-side=right] body[data-half] #requestBar { left:auto; right:178px }
 #padHint, #walkHint {
   position:fixed; left:50%; bottom:46px; transform:translateX(-50%); z-index:40; pointer-events:none;
   background:#122b41ee; border:1px solid #ffe27a66; color:#fff3c8; border-radius:14px; padding:4px 14px;
