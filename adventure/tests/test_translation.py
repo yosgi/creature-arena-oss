@@ -10,6 +10,7 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 import translations
 from i18n import po
@@ -93,6 +94,20 @@ class Files(unittest.TestCase):
         again = po.parse(po.write([entry], 'en'))[0]
         self.assertEqual((again.fuzzy, again.translation), (True, 'The lighthouse is lit.'))
         self.assertEqual(Catalog('en', [again]).render('灯塔的灯又亮了。'), '灯塔的灯又亮了。')
+
+    def test_a_translation_nobody_has_looked_at_again_fails_the_check(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)/'i18n'
+            shutil.copytree(translations.FOLDER, folder)
+            file = folder/'en/story_ranch.po'
+            text = file.read_text(encoding='utf-8')
+            entry = 'msgid "捡到一团羊毛。"'
+            self.assertIn(entry, text)
+            file.write_text(text.replace(entry, '#, fuzzy\n#| msgid "捡到羊毛。"\n'+entry), encoding='utf-8')
+            with mock.patch.object(translations, 'FOLDER', folder), mock.patch('i18n.catalog.FOLDER', folder):
+                errors = translations.check(translations.Sources().scan())
+        self.assertEqual(1, len(errors), errors)
+        self.assertIn('fuzzy', errors[0])
 
     def test_a_text_outside_the_catalogue_is_reported(self):
         with tempfile.TemporaryDirectory() as folder:

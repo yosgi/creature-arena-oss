@@ -751,8 +751,6 @@ msgid "{name}还在忙，等等再一起走吧。"
 msgstr "{name} is still busy. Wait a moment and leave together."
 
 #: server/field/together.py
-#, fuzzy
-#| msgid "{name}在出口等你，一起走吧。"
 msgid "已经喊了{name}，跟上来就一起走。"
 msgstr "You called {name}. Once {name} catches up, you leave together."
 

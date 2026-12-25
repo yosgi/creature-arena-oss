@@ -392,8 +392,9 @@ def check(sources):
             for e in rows:
                 errors += [f'i18n/{language}/{name}: {e.text[:40]!r} {m}' for m in mistakes(e)]
                 if e.fuzzy:
-                    print(f'changed: i18n/{language}/{name}: {e.previous[:40]!r} is now '
-                          f'{e.text[:40]!r}')
+                    # Players would read the source text until somebody has looked at it.
+                    errors.append(f'i18n/{language}/{name}: {e.previous[:40]!r} is now '
+                                  f'{e.text[:40]!r}: correct the translation and delete the line with fuzzy')
         errors += glossary_mistakes(language, files)
     return errors
 
