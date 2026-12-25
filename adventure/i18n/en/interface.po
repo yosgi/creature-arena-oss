@@ -1408,8 +1408,8 @@ msgid "距 Lv.{level} 还差 {next} EXP"
 msgstr "{next} EXP to Lv. {level}"
 
 #: web/game/companions.js web/game/title.js
-msgid "伙伴册"
-msgstr "Partner book"
+msgid "首发伙伴"
+msgstr "First partners"
 
 #: web/game/companions.js
 msgid "还没有同行过的伙伴"

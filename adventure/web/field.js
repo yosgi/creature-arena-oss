@@ -532,6 +532,9 @@ export function tap(e) {
   if(indoor) {
     const prop=map.furniture.findIndex(([,u,v,w,h])=>i>=u && i<u+w && j>=v && j<v+h)
     if(prop>=0) return send('interact',{prop})
+    // The pictures are taller than their cells: a tap on the upper part means the thing as well.
+    const tall=map.rows[j]?.[i]==='#'?map.furniture.findIndex(([,u,v,w])=>i>=u && i<u+w && j<v && j>=v-2):-1
+    if(tall>=0) return send('interact',{prop:tall})
   }
   const [inspectX,inspectY]=map.inspect||[5,2]
   if (indoor && j>=Math.max(0,inspectY-2) && j<=inspectY && Math.abs(i-inspectX)<3) return send('interact','inspect')
