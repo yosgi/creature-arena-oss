@@ -4,11 +4,13 @@ from math import dist
 from pathlib import Path
 from random import Random
 from tempfile import TemporaryDirectory
+from unittest import mock
 
 from activities.gym_puzzles import LINES
 from activities import shop
 from activities.life import HOUR
 from battle.encounter import member
+from creatures.field_data import FORMS
 from reading import answer
 from rooms import saves
 from rooms.room import Room
@@ -334,6 +336,54 @@ class TideStoryTest(unittest.TestCase):
         # No second picture, and no second round of bread.
         f.panel = [None, None]
         self.assertEqual(['pet'], [k for k, _ in self.look(1, 'lamplight')['buttons']])
+
+    def test_nobody_stands_before_the_camera(self):
+        """One left the talk about the photo and went to Uncle Qiao: right in front of Ampharos."""
+        for seat in (0, 1):
+            for reading in (False, True):
+                f = self.to_outcome()
+                x, y = center(*f.dragon_cell())
+                f.players[1-seat].update(region=TOWN, pos=[x+24*(2*(1-seat)-1), y])
+                f.players[seat].update(region=TOWN, pos=[x, y+30])
+                f.panel = [None, None]
+                f.tide_open(1-seat, 'dragon_photo')
+                if reading:
+                    f.tide_open(seat, 'dragon_photo')
+                for _ in range(60):
+                    f.tick(.05)
+                u, v = f.players[seat]['pos']
+                self.assertTrue(abs(u-x) > 16 or v <= y, (u-x, v-y))
+                self.assertGreater(dist((u, v), f.players[1-seat]['pos']), 20)
+                self.assertEqual('dragon_photo', f.panel[1-seat][0])
+                if reading:
+                    self.assertEqual('dragon_photo', f.panel[seat][0])
+
+    def test_bread_from_the_friends_bag_is_told_warmly(self):
+        f = self.setup_game()
+        f.tide_story.update(accepted=True, met=True, heard=True)
+        f.life.bags[0]['bread'], f.life.bags[1]['bread'] = 0, 3
+        self.look(1, 'lamplight')
+        self.look(0, 'lamplight')
+        with mock.patch.object(f, 'notice') as notice, mock.patch.object(f, 'big') as big:
+            self.resolve(0, 'give_bread')
+        self.assertEqual(0, f.life.bags[1]['bread'])
+        told = [str(c.args[1]) for c in (*notice.mock_calls, *big.mock_calls) if c.args[0] == 1]
+        self.assertTrue(any('电龙，它吃得很香' in line for line in told), told)
+        self.assertFalse(any('好友用了' in line for line in told), told)
+
+    def test_before_the_gym_both_partners_are_weighed(self):
+        f = self.setup_game()
+        s = SPOTS['tide']
+        for i in (0, 1):
+            f.players[i].update(region=s['z'], pos=[center(s['x'], s['y'])[0]+26*i, center(s['x'], s['y'])[1]])
+        f.act(0, 'site', 'tide')
+        text = str(f.actions(0)['text'])
+        for p in f.players:
+            self.assertIn(str(FORMS[p['lead']]), text)
+        f.act(1, 'site', 'tide')
+        self.assertEqual(text, str(f.actions(1)['text']))
+        f.players[1]['region'] = TOWN
+        self.assertNotIn(str(FORMS[f.players[1]['lead']]), str(f.actions(0)['text']))
 
     def test_photo_does_not_interrupt_a_busy_or_distant_friend(self):
         for setup in (lambda f: f.players[1].update(region=Z('ranch')),

@@ -164,6 +164,7 @@ LETTER_SAME = (
     ('B', '……你抄我的。'),
     ('A', '我先写完的！'),
     ('乔叔', '哟。一个字都不差。'),
+    ('乔叔', '写了什么，咱们先都不说。等哪天信寄到你们手里，再打开看。'),
     ('旁白', '乔叔把两张信纸叠在一起，放进饼干盒，盖子按了两下。'),
 )
 LETTER_NOTE = '我们各写了一句话，乔叔收在饼干盒里。两张纸上，写的是同一句。'
@@ -549,7 +550,7 @@ class TideStory(TideScenes, DragonPhoto):
                 self.tide_play('feed' if cmd == 'give_bread' else 'sit', self.tide_near_seats(i))
                 if cmd == 'give_bread':
                     self.qiao_for_coat()
-                    self.team_take(i, 'bread', AMOUNT)
+                    self.team_take(i, 'bread', AMOUNT, '你背包里的蜂蜜面包也分给了电龙，它吃得很香。')
                     for seat in self.team(i):  # he hands it to those who are there (tide_outcome)
                         if seat not in self.tide_scene['seats']:
                             self.big(seat, '乔叔送的赶海雨衣，已经挂进衣柜了。')

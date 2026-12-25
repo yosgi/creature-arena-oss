@@ -84,7 +84,7 @@ const CUES = {
   dragon_print: [{}, {}, {}, {}, { A: 'boat' }],
   tide_letter: [{}, {}, { who: 'page' }],
   tide_letter_again: [{ who: 'page' }],
-  tide_letter_same: [{ A: 'page', B: 'page' }, { A: 'page', B: 'page' }, { A: 'show', B: 'show' }, { A: 'show', B: 'show' }, { A: ['show', 'hop'], B: 'show' }, { A: 'show', B: 'show' }, {}],
+  tide_letter_same: [{ A: 'page', B: 'page' }, { A: 'page', B: 'page' }, { A: 'show', B: 'show' }, { A: 'show', B: 'show' }, { A: ['show', 'hop'], B: 'show' }, { A: 'show', B: 'show' }, { A: 'show', B: 'show' }, {}],
   tide_departure: [{ A: 'medal' }, { B: 'medal' }, { B: 'milk' }, { A: 'jog' }],
 }
 const rows = (key, tide) => CUES[key === 'tide_quest' && tide?.asks ? 'tide_quest_ask'

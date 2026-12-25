@@ -385,6 +385,11 @@ msgstr "I finished first!"
 msgid "哟。一个字都不差。"
 msgstr "Well, well. The same, word for word."
 
+#. said by 乔叔
+#: server/stories/tide.py
+msgid "写了什么，咱们先都不说。等哪天信寄到你们手里，再打开看。"
+msgstr "What it says, we’ll keep to ourselves for now. Open it the day the letters reach you."
+
 #. said by 旁白
 #: server/stories/tide.py
 msgid "乔叔把两张信纸叠在一起，放进饼干盒，盖子按了两下。"
@@ -615,6 +620,10 @@ msgstr "Ampharos keeps watching the sea and doesn't answer."
 #: server/stories/tide.py
 msgid "太好了！这件赶海雨衣送给你们。以后出去旅行，也能用得上。"
 msgstr "Oh, that's wonderful! This Beachcomber Raincoat is for you. It'll be handy on your travels too."
+
+#: server/stories/tide.py
+msgid "你背包里的蜂蜜面包也分给了电龙，它吃得很香。"
+msgstr "Ampharos got the honey bread from your bag too, and loved every bite."
 
 #: server/stories/tide.py
 msgid "乔叔送的赶海雨衣，已经挂进衣柜了。"

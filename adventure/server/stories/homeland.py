@@ -69,6 +69,8 @@ def point(field, point):
     key = point['id']
     if key == 'raikou' and field.storm_zone != point['z']:
         point.update(x=STORM_SPOT[0], y=STORM_SPOT[1], z=field.storm_zone)
+    if key == 'reed' and key in field.flags:
+        point.update(name='芦苇丛')  # the bag is gone (web/life.js)
     # A nest that was touched stays in sight while its swarm is out.
     swarm = key == 'nest' and field.ambush.get(point['z'], 0) > field.now
     return None if field.settled(point) and not swarm else point

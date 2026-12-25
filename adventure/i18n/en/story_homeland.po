@@ -129,6 +129,10 @@ msgid "凤王展开双翼，一根闪着虹光的羽毛飘落下来。"
 msgstr "Ho-Oh spreads its wings, and a feather with a rainbow shimmer drifts down."
 
 #: server/stories/homeland.py
+msgid "芦苇丛"
+msgstr "The reeds"
+
+#: server/stories/homeland.py
 msgid "芦苇里捡到 3 个精灵球。"
 msgstr "You found 3 Poké Balls in the reeds."
 
