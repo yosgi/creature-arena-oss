@@ -313,6 +313,70 @@ class Defeat(Journal):
                     self.assertLessEqual(said.call_count, 1)
                 self.assertIn(f.partner_name(0), self.goal()['hint'])
 
+    def test_the_offer_is_dropped_by_the_next_battle(self):
+        f, z = self.f, SPOTS['wind']['z']
+        f.solo = True
+        self.stand(z, 12, 6)
+        trial = mock.Mock(site=SPOTS['wind'], seats=[0], duel=False, coop=False)
+        for how in ('starts', 'won'):
+            with self.subTest(how), mock.patch.object(f, 'speak_up') as said:
+                gym_practice.after_battle(f, trial, 'B')
+                gym_practice.tick(f, .1)
+                if how == 'won':
+                    gym_practice.after_battle(f, trial, 'A')
+                else:
+                    f.fights[0] = trial
+                    gym_practice.tick(f, .1)
+                    f.fights[0] = None
+                f.now += 20
+                gym_practice.tick(f, .1)
+                gym_practice.tick(f, .1)
+                said.assert_not_called()
+
+    def test_a_released_helper_is_no_helper(self):
+        self.stand(RANCH, 30, 26)
+        self.lose()
+        self.catch('hoppip', 5)
+        self.assertEqual(RANCH, self.goal()['z'])
+        n = len(self.f.books[0])-1
+        self.f.books[0][n]['released'] = True
+        self.f.party[0].remove(n)
+        self.assertEqual(Z('windmill_meadow'), self.goal()['z'])
+
+    def test_fewer_than_three_hear_of_one_more(self):
+        self.stand(RANCH, 30, 26)
+        self.lose()
+        self.catch('hoppip', 10)
+        self.train(10, 10)
+        self.assertTrue(gym_practice.untrained(self.f, 0, 'wind'))
+        self.assertIn('再抓一只', self.goal()['hint'])
+        self.catch('sentret', 3)
+        self.assertFalse(gym_practice.untrained(self.f, 0, 'wind'))
+
+    def test_losing_again_with_a_trained_team_brings_it_back(self):
+        f = self.f
+        self.stand(RANCH, 30, 26)
+        self.catch('hoppip', 7)
+        self.catch('sentret', 7)
+        self.train(7, 7, 7)
+        for total in (21, 24, 27):
+            self.lose()
+            self.assertTrue(gym_practice.untrained(f, 0, 'wind'), total)
+            kept = gym_practice.EPISODE.save(f)
+            gym_practice.load(f, json.loads(json.dumps(kept)))
+            self.train(*[total//3+1]*3)
+            self.assertFalse(gym_practice.untrained(f, 0, 'wind'), total)
+        # At the level cap nothing is left to train, with the helper; without, there is still the helper.
+        self.assertEqual(30, 3*f.level_cap(0))
+        self.lose()
+        self.assertFalse(gym_practice.untrained(f, 0, 'wind'))
+        f.gym_defeats[0].clear()
+        hoppip = f.books[0][f.party[0][1]]
+        hoppip['key'] = hoppip['form'] = 'sentret'
+        self.lose()
+        self.assertTrue(gym_practice.untrained(f, 0, 'wind'))
+        self.assertEqual(Z('windmill_meadow'), self.goal()['z'])
+
     def goal(self):
         return self.f.goal(0)
 

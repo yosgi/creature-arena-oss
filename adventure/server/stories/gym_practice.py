@@ -10,7 +10,7 @@ Ampharos (tide_untrained in tide.py).
 from collections import namedtuple
 from math import dist
 
-from battle.trials import active_slots
+from battle.trials import BATTLE_SIZE, active_slots
 from i18n import say
 from stories.episode import Episode
 from world.places import SPOTS
@@ -33,30 +33,51 @@ PLACES = {
                      'hoppip', 21, (Z('windmill_meadow'), 49, 27),
                      '铃野的伙伴全靠电，毽子草不怎么怕。去风车草原上抓一只。'),
 }
+FEW = '上场能带三只伙伴。再抓一只带上，练一练再去。'
+MORE = 3  # levels together a team that was up to it and lost anyway trains before the reminder ends again
 WITH_MATE = '挑战时选「邀请同伴」，{name}就一起上。'
 OFFERS = ('下回叫上我嘛，我们一起上！', '两个人一起，总比一个人强。下回带上我！')
 OFFER_AFTER = 4.5  # seconds after the result is closed: the leader speaks first
 
 
-def trained(field, i, place):
-    """Whether the team of trainer i is up to the leader."""
+def strength(field, i, place):
+    """Levels of the best three together, and of the three who fight if the helper is among them."""
     levels = sorted((field.books[i][n]['level'] for n in field.party[i]), reverse=True)
-    if sum(levels[:3]) >= place.trained:
-        return True
     three = [field.books[i][n] for n in active_slots(field, i)]
-    return (any(m['key'] == place.helper and m['level'] >= GROWN for m in three)
-            and sum(m['level'] for m in three) >= place.helped)
+    helped = any(m['key'] == place.helper and m['level'] >= GROWN for m in three)
+    return sum(levels[:3]), sum(m['level'] for m in three) if helped else 0
+
+
+def trained(field, i, gym):
+    """Whether the team of trainer i is up to the leader."""
+    best, helped = strength(field, i, PLACES[gym])
+    _, need, with_helper = field.gym_defeats[i][gym]
+    return best >= need or bool(helped) and helped >= with_helper
+
+
+def defeat(field, i, gym):
+    """What is kept of a defeat: how many partners there were, and what the team needs from now on.
+    Whoever was up to it and lost anyway is reminded again. With the helper nothing is asked beyond
+    the level cap; without, the helper is still the way."""
+    place = PLACES[gym]
+    best, helped = strength(field, i, place)
+    _, need, with_helper = field.gym_defeats[i].get(gym) or (0, place.trained, place.helped)
+    if best >= need:
+        need = best+MORE
+    if helped and helped >= with_helper:
+        with_helper = min(helped+MORE, 3*field.level_cap(i))
+    return [len(field.books[i]), need, with_helper]
 
 
 def untrained(field, i, gym):
     """Whether to remind trainer i, beaten in this gym."""
     lost = field.gym_defeats[i].get(gym)
-    if gym not in PLACES or lost is None or field.seen[i].get(gym) == '胜利':
+    if gym not in PLACES or not lost or field.seen[i].get(gym) == '胜利':
         return False
     place = PLACES[gym]
-    if not place.helper and len(field.books[i]) > lost:
+    if not place.helper and len(field.books[i]) > lost[0]:
         return False
-    return not trained(field, i, place)
+    return not trained(field, i, gym)
 
 
 def helper_place(field, i, place):
@@ -74,8 +95,10 @@ def goal_location(field, i, key):
     if not untrained(field, i, key):
         return None
     place = PLACES[key]
-    finds = place.helper and all(m['key'] != place.helper for m in field.books[i])
+    finds = place.helper and all(m['key'] != place.helper or m.get('released') for m in field.books[i])
     at, hint = (helper_place(field, i, place), place.find) if finds else (place.grass, place.hint)
+    if not finds and len(field.party[i]) < BATTLE_SIZE:
+        hint = FEW
     if field.solo:
         hint = say('{mate}{hint}', hint=say(hint), mate=say(WITH_MATE, name=field.partner_name(i)))
     return dict(SPOTS[key], **dict(zip('zxy', at)), next=hint)
@@ -83,9 +106,10 @@ def goal_location(field, i, key):
 
 def after_battle(field, trial, outcome):
     gym = trial.site['id']
+    field.gym_offer = None
     if gym in PLACES and outcome == 'B':
         for seat in trial.seats:
-            field.gym_defeats[seat][gym] = len(field.books[seat])
+            field.gym_defeats[seat][gym] = defeat(field, seat, gym)
         if field.solo and not trial.coop:
             field.gym_offer = [gym, None]
         field.want_save = True
@@ -94,7 +118,10 @@ def after_battle(field, trial, outcome):
 def tick(field, dt):
     """In solo play the companion watched it and would have liked to help."""
     offer = field.gym_offer
-    if not offer or field.fights[0] or field.results[0]:
+    if field.fights[0]:
+        field.gym_offer = None  # straight into the next battle: too late for "next time"
+        return
+    if not offer or field.results[0]:
         return
     gym, at = offer
     if at is None:
@@ -107,12 +134,14 @@ def tick(field, dt):
 
 def start(field):
     field.gym_offer = None  # [gym, when the companion says that she would come along]
-    field.gym_defeats = [{}, {}]  # by seat: {gym: how many partners they had when they lost there}
+    field.gym_defeats = [{}, {}]  # by seat: {gym: [partners at that time, levels needed, levels needed with the helper]}
 
 
 def load(field, value):
     rows = value if isinstance(value, list) and len(value) == 2 else [{}, {}]
-    field.gym_defeats = [{gym: n for gym, n in row.items() if gym in PLACES and type(n) is int}
+    field.gym_defeats = [{gym: kept for gym, kept in row.items()
+                          if gym in PLACES and isinstance(kept, list) and len(kept) == 3
+                          and all(type(n) is int for n in kept)}
                          if isinstance(row, dict) else {} for row in rows]
 
 
