@@ -206,7 +206,10 @@ export function drawAmpharos(art, c, x, y, t, scale, friend) {
     frame = 1; glow = .9
     face = age < 1.4 ? SEA : Math.floor(age / 1.6) % 2 ? 6 : 2
   } else if (s.key === 'back' && s.line >= 3) {
-    face = s.age < .5 ? SEA : s.age < .9 ? 6 : 5; frame = 1; glow = 1
+    // To whoever stands nearest; from the side when they are behind it, so that its face stays in sight.
+    const [u, v] = s.players.filter(Boolean).sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0] || [x + 24, y + 24]
+    const to = toward(u - x, v - y), seen = to > 2 && to < 6 ? (u < x ? 2 : 6) : to
+    face = s.age < .5 ? SEA : seen; frame = 1; glow = 1
     if (s.age > 1) emote = EMOTES.note
   } else if (['dragon_photo', 'dragon_print', 'tide_letter', 'tide_letter_same'].includes(s.key)) {
     frame = 1; face = upright(s.key, s.line) ? 0 : 7; glow = .9

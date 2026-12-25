@@ -1122,6 +1122,54 @@ class TideStoryTest(unittest.TestCase):
         f.tide_story.update(accepted=True, met=True)
         self.assertIn('我知道它在等谁', self.look(0, 'tide')['text'])
 
+    def test_a_talk_left_to_change_the_team_goes_on(self):
+        f = self.setup_game(solo=True)
+        for form in ('pidgey', 'sentret'):
+            f.add_mon(0, member(form, 9, f.players[0]['region']))
+
+        def again(key='tide'):
+            f.panel[0] = None
+            return bool(self.look(0, key).get('on'))
+        f.party[0][:] = [0]
+        self.assertFalse(again())
+        self.assertFalse(again())  # nothing changed: she tells it again
+        f.party[0][:] = [0, 1]
+        self.assertTrue(again())
+        self.assertTrue(f.actions(0)['on'])  # the same page, read again
+        self.assertFalse(again())
+        f.party[0][:] = [1, 0]
+        self.assertFalse(again('lamplight'))  # another talk came between
+        self.assertFalse(again())
+        f.party[0][:] = [0, 2]
+        f.now += 601
+        self.assertFalse(again())
+        # The button in her talk leads straight on.
+        self.assertIn('recommend', [k for k, _ in f.actions(0)['buttons']])
+        self.resolve(0, 'recommend')
+        self.assertEqual('tide', f.panel[0][0])
+        self.assertTrue(f.actions(0)['on'])
+        # A battle ends the talk.
+        self.resolve(0, 'fight')
+        self.assertTrue(f.fights[0])
+        self.assertIsNone(f.page_team[0])
+
+    def test_the_bread_stays_in_view_while_they_ask_coraline(self):
+        f = self.setup_game(solo=True)
+        f.tide_story.update(accepted=True, met=True)
+        f.books[0][0]['xp'] = 5
+        for bread in range(4):
+            f.life.bags[0]['bread'] = bread
+            hint = f.travel_view(0)['goal']['hint']
+            self.assertIn('潮汐道馆', hint)
+            self.assertEqual(bread < 3, '蜂蜜面包：%d / 3' % bread in hint, hint)
+
+    def test_nobody_stands_half_behind_ampharos(self):
+        f = self.setup_game()
+        x, y = center(*f.dragon_cell())
+        for dx, dy, hidden in ((24, 0, True), (-24, 0, True), (24, 24, False), (-24, 24, False), (0, 48, False),
+                               (48, 0, False), (22, -15, False), (33, -15, False)):
+            self.assertEqual(hidden, f.hides([x+dx, y+dy], TOWN), (dx, dy))
+
     def test_a_defeat_in_the_first_gym_sends_them_to_the_grass(self):
         f = self.setup_game(solo=True)
         first = self.look(0, 'tide')

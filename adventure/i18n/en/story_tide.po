@@ -76,8 +76,8 @@ msgstr "Ah, you two, just in time! That Ampharos under the lighthouse hasn’t e
 
 #. said by 乔叔
 #: server/stories/tide.py
-msgid "我这老腿今天得守着灯塔。帮我跑一趟面包房，买三份蜂蜜面包行不行？每人三十金币，剩下的当跑腿费。"
-msgstr "I have to mind the light today, and these old legs won’t take me far. Could you run to the bakery for me and buy three loaves of Honey Bread? Here’s thirty coins each. Keep the change for your trouble."
+msgid "我今天得守着灯塔，走不开。帮我跑一趟面包房，买三份蜂蜜面包行不行？每人三十金币，剩下的当跑腿费。"
+msgstr "I can’t leave the lighthouse today. Could you run to the bakery for me and buy three Honey Breads? Thirty coins each, and what’s left is for your trouble."
 
 #. said by B
 #: server/stories/tide.py
@@ -637,10 +637,6 @@ msgid "信还没翻开。等两个人都在，去找乔叔一起翻。"
 msgstr "The letters are still face down. When you’re both here, go to Uncle Joe and turn them over together."
 
 #: server/stories/tide.py
-msgid "问问馆主海音"
-msgstr "Ask Coraline, the gym leader"
-
-#: server/stories/tide.py
 msgid "她知道电龙在等谁。先去镇子北边的草丛里抓几个伙伴，练一练，再去道馆问她。"
 msgstr "She knows who Ampharos is waiting for. First catch some partners in the grass north of town and train a little, then ask her at the gym."
 
@@ -651,6 +647,14 @@ msgstr "She knows who Ampharos is waiting for. Ask her at the Tide Gym."
 #: server/stories/tide.py
 msgid "她知道电龙在等谁。去潮汐道馆，先和她打一场。"
 msgstr "She knows who Ampharos is waiting for. Go to the Tide Gym and battle her first."
+
+#: server/stories/tide.py
+msgid "乔叔要的蜂蜜面包：{n} / 3，在镇子东边的面包房。"
+msgstr "Honey Bread for Uncle Joe: {n} / 3, from the bakery in the east of town."
+
+#: server/stories/tide.py
+msgid "问问馆主海音"
+msgstr "Ask Coraline, the gym leader"
 
 #: server/stories/tide.py
 msgid "镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。"

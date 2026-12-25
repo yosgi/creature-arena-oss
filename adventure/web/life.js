@@ -426,11 +426,14 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players,front) {
       }else if(k==='spring'||k==='ford'){
         oval(u,v-3,15,8,'#5d5557');oval(u,v-4,12,6,s.lakeSpring==='dark'?'#30384c':'#82cbd7')
       }else if(k==='reed'){
-        // A small parcel in brown paper, tied with blue string.
-        oval(u,v+1,14,4,'#00000030');rect(u-11,v-13,22,14,'#3a2734');rect(u-10,v-12,20,12,'#b9793f');rect(u-10,v-12,20,4,'#e0ab68')
-        rect(u-1,v-12,3,12,'#3f7fc4');rect(u-10,v-7,20,2,'#3f7fc4')
-        for(const x of [-4,4]){oval(u+x+.5,v-15,4,3,'#3a2734');oval(u+x+.5,v-15,3,2,'#8cc8ff')}
-        rect(u+5,v-11,4,3,'#fff6dc')
+        // A small cloth pouch between the reeds, the string round its neck; afterwards only the reeds.
+        const reed=(x,h,lean)=>{const w=lean+Math.sin(t*1.4+x)*1.2;line(u+x,v+2,u+x+w*.4,v-h*.6,'#7f9a58',2);line(u+x+w*.4,v-h*.6,u+x+w,v-h,'#9dae68',1.5);oval(u+x+w,v-h-2,1.4,3.4,'#8a5b38')}
+        for(const [x,h,lean] of [[-10,25,-3],[-5,30,-1],[1,27,2],[6,31,1],[11,24,4]])reed(x,h,lean)
+        if(!s.done){
+          oval(u,v+1,8,2.5,'#00000030');oval(u,v-4,6.5,5.5,'#3a2734');oval(u,v-4,5.5,4.5,'#b9793f');oval(u-1.5,v-5,2.5,2,'#e0ab68')
+          rect(u-3,v-11,6,3,'#3a2734');rect(u-2,v-11,4,2,'#e0ab68');rect(u-3,v-8,6,1.5,'#3f7fc4')
+        }
+        for(const [x,h,lean] of [[-8,13,-3],[8,15,3]])reed(x,h,lean)
       }else{
         rect(u-6,v-8,12,9,'#80503a');rect(u-5,v-9,10,6,'#f5dca1')
       }

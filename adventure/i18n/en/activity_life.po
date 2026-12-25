@@ -252,8 +252,8 @@ msgid "{mon}被拽上了岸！打倒它再投球。"
 msgstr "{mon} was pulled ashore! Beat it, then throw a ball."
 
 #: server/activities/life.py
-msgid "前面现在还过不去。以后再来看看吧。"
-msgstr "There's no way through here yet. Come back another time."
+msgid "这条小路现在还走不通，过阵子再来看看吧。"
+msgstr "This path isn’t open yet. Come back in a while."
 
 #: server/activities/life.py
 msgid "石缝里全是碎晶。等天黑再来看看吧。"

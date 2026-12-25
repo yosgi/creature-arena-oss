@@ -49,7 +49,7 @@ PRACTISED = 'tide_practised'  # flag: they have won a battle, so the gym is not 
 # What the friend says then. Uncle Qiao calls only while nobody has spoken to him yet.
 WON, WON_CALLED = '赢了！', '赢了！……咦，灯塔那边，乔叔好像在叫我们。'
 WON_ASK, WON_GYM = '赢了！走，去道馆问问海音。', '赢了！走，去道馆！'
-QUEST = '乔叔：「哎，你们俩来得正好！灯塔下面那只电龙，好几天没正经吃东西了，愁得我也吃不下。」\n乔叔：「我这老腿今天得守着灯塔。帮我跑一趟面包房，买三份蜂蜜面包行不行？每人三十金币，剩下的当跑腿费。」'
+QUEST = '乔叔：「哎，你们俩来得正好！灯塔下面那只电龙，好几天没正经吃东西了，愁得我也吃不下。」\n乔叔：「我今天得守着灯塔，走不开。帮我跑一趟面包房，买三份蜂蜜面包行不行？每人三十金币，剩下的当跑腿费。」'
 MEET = (
     ('B', '电龙，吃饭啦！刚出炉的，还烫手呢。'),
     ('旁白', '电龙没有回头，一直望着海面。'),
@@ -741,10 +741,13 @@ class TideStory(TideScenes, DragonPhoto):
                         next='信还没翻开。等两个人都在，去找乔叔一起翻。')
         if key in ('tide', 'tide_rematch') and story['met'] and not story['heard']:
             s = dict(z=TOWN, x=GRASS[0], y=GRASS[1]) if self.tide_untrained(i) else SPOTS[key]
-            return dict(id=key, name='问问馆主海音', z=s['z'], x=s['x'], y=s['y'],
-                        next='她知道电龙在等谁。先去镇子北边的草丛里抓几个伙伴，练一练，再去道馆问她。'
-                        if self.tide_untrained(i) else '她知道电龙在等谁。去潮汐道馆问她。' if key == 'tide_rematch' else
-                        '她知道电龙在等谁。去潮汐道馆，先和她打一场。')
+            step = ('她知道电龙在等谁。先去镇子北边的草丛里抓几个伙伴，练一练，再去道馆问她。'
+                    if self.tide_untrained(i) else '她知道电龙在等谁。去潮汐道馆问她。' if key == 'tide_rematch' else
+                    '她知道电龙在等谁。去潮汐道馆，先和她打一场。')
+            count = self.team_has(0, 'bread')
+            if story['accepted'] and count < AMOUNT:  # that errand goes on, before or after
+                step = listing([step, say('乔叔要的蜂蜜面包：{n} / 3，在镇子东边的面包房。', n=count)], '\n')
+            return dict(id=key, name='问问馆主海音', z=s['z'], x=s['x'], y=s['y'], next=step)
         if key == 'tide' and self.tide_untrained(i):
             return dict(SPOTS[key], z=TOWN, x=GRASS[0], y=GRASS[1], next='镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。')
         if key == DRAGON:
