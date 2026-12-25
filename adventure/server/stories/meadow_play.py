@@ -77,14 +77,16 @@ class MeadowPlay:
 
     def mead_make_room(self):
         """Nobody lies under Snorlax or the cart: whoever stands there steps aside."""
-        for p in self.players:
-            x, y = cell(p['pos'])
-            if (x, y) not in self.road_walls(p['region']):
+        for i, p in enumerate(self.players):
+            closed = self.road_walls(p['region'])
+            inside = [c for c in self.stands_on(i) if c in closed]
+            if not inside:
                 continue
+            x, y = inside[0]
             if (x, y) in BODY and p['region'] == MEADOW and not self.road_ready():
-                p['pos'] = center(ENTRANCE-1, ROAD[1])
+                self.set_place(i, center(ENTRANCE-1, ROAD[1]))
             else:
-                p['pos'] = center(*rest_cell(x, y+1, p['region'], self.road_walls(p['region'])))
+                self.set_place(i, center(*rest_cell(x, y+1, p['region'], closed)))
         walls = self.road_walls(MEADOW)
         girl = self.life.residents[WAITS_AT]
         for who in (*self.local[MEADOW].values(), *self.mead_folk.values(),

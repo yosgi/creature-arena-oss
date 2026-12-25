@@ -431,24 +431,68 @@ class Riders(unittest.TestCase):
         f.act(1, 'site', 'mead_hand')
         self.assertTrue(run(f, 4, lambda: f.road_move['n'] > n and f.road_move['last'][1] > 0))
 
+    def lies_down(self, way, at, phase='ride'):
+        """The friend rides, or gets off, where it lies down."""
+        f = game()
+        f.grace = [1e9, 1e9]
+        f.players[0].update(pos=center(20, 24))
+        riding(f, 1)
+        p, (x, y) = f.players[1], center(*at)
+        p['pos'], p['ride']['at'] = [x, y], [x, y]
+        if phase == 'off':
+            f.act(1, 'interact', {'ride': 'off'})
+            f.tick(.05)
+        elif phase == 'hop':  # still in the air, on the way into it
+            p['pos'], p['ride']['at'] = [x, y+60], [x, y+60]
+            p['ride']['hop'], f.steed_hop_at[1] = [1, x, y+60, x, y, .5], f.now
+        f.flags.update(road='1', road_method=way, mead_flour='-5')
+        f.mead_make_room()
+        return f, p
+
     def test_it_lies_down_where_a_rider_waits(self):
         for way in NAPS:
-            f = game()
-            f.players[0].update(pos=center(20, 24))
-            f.players[1].update(pos=center(*NAPS[way]))
-            riding(f, 1)
-            p = f.players[1]
-            x, y = NAPS[way]
-            p['pos'] = p['ride']['at'] = center(x, y)
-            f.flags.update(road='1', road_method=way, mead_flour='-5')
-            f.mead_make_room()
-            self.assertTrue(clear(p['pos'], MEADOW, f.walls(1, MEADOW)))
-            at = list(p['pos'])
-            for _ in range(20):
-                f.act(1, 'axis', [0, 1])
-                f.tick(.05)
+            for d in range(-3, 3):
+                at = NAPS[way][0]+d, NAPS[way][1]
+                if not clear(center(*at), MEADOW):
+                    continue
+                gone = 0
+                for axis in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    f, p = self.lies_down(way, at)
+                    start = list(p['pos'])
+                    for _ in range(30):
+                        f.act(1, 'axis', list(axis))
+                        f.tick(.05)
+                        self.assertTrue(clear(p['pos'], MEADOW, f.walls(1, MEADOW)), (way, d, axis))
+                    self.assertEqual('ride', p['ride']['ph'])
+                    self.assertLess(dist(p['pos'], p['ride']['at']), 1)
+                    gone += dist(start, p['pos']) > 40
+                self.assertGreaterEqual(gone, 2, (way, d))  # its body is on one side
+
+    def test_it_lies_down_where_a_rider_gets_off_or_lands(self):
+        for way in NAPS:
+            for phase in ('off', 'hop'):
+                f, p = self.lies_down(way, NAPS[way], phase)
+                run(f, 2)
+                self.assertTrue(clear(p['pos'], MEADOW, f.walls(1, MEADOW)), (way, phase))
+                self.assertEqual(phase == 'hop', bool(p.get('ride')), way)
+
+    def test_two_on_one_horse_make_room_together(self):
+        f = game()
+        f.grace = [1e9, 1e9]
+        riding(f, 0)
+        f.players[1]['pos'] = list(f.players[0]['pos'])
+        f.act(1, 'interact', {'ride': 'join'})
+        run(f, 2)
+        self.assertEqual(1, f.rider_mate(0), f.notices)
+        f.flags.update(road='1', road_method='bread', mead_flour='-5')
+        for p in f.players:
+            p['pos'], p['ride']['at'] = center(*NAPS['bread']), center(*NAPS['bread'])
+        f.mead_make_room()
+        self.assertEqual(f.players[0]['pos'], f.players[1]['pos'])
+        run(f, .5)
+        for p in f.players:
             self.assertEqual('ride', p['ride']['ph'])
-            self.assertGreater(dist(at, p['pos']), 20, way)
+            self.assertTrue(clear(p['pos'], MEADOW, f.walls(0, MEADOW)))
 
 
 class NobodyInside(unittest.TestCase):

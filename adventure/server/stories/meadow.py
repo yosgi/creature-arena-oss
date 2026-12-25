@@ -678,10 +678,10 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         """Nobody wakes up inside Snorlax, whose picture has grown, or behind it."""
         if 'road' in self.flags and DUE not in self.flags:
             self.flags.setdefault(FLOUR, '-1')  # older than the cart: the flour got there long ago
-        for p in self.players:
+        for i, p in enumerate(self.players):
             x, y = cell(p['pos'])
             if p['region'] == MEADOW and not self.road_ready() and x > ENTRANCE and 22 < y < 26:
-                p['pos'] = center(ENTRANCE-1, ROAD[1])
+                self.set_place(i, center(ENTRANCE-1, ROAD[1]))
         self.mead_make_room()
 
 
