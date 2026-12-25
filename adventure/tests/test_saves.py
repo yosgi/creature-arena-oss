@@ -363,9 +363,15 @@ class LongerDays(unittest.TestCase):
             v = json.loads(gzip.decompress(r.path.read_bytes()))
             del v['hour']
             v['life']['offset'] = (3*24+15)*20-v['data']['now']
+            v['life']['deals'] = [{'room.bakery': 1}, {}]  # a day counted the short way
             r.path.write_bytes(gzip.compress(json.dumps(v).encode()))
             g = restored(r.path).game.field
             self.assertEqual((3, 15), (g.life.day(g.now), round(g.life.hour(g.now), 3)))
+            self.assertEqual([{}, {}], g.life.deals)
+            g.life.deals[0]['room.bakery'] = 7
+            r.game.field = g
+            r.save()
+            self.assertEqual(7, restored(r.path).game.field.life.deals[0]['room.bakery'], 'a new save keeps it')
 
 
 class Tries(unittest.TestCase):

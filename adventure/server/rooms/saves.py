@@ -323,6 +323,7 @@ def restore(r, key):
     length = v.get('hour', 20)
     if type(length) in (int, float) and length > 0 and length != HOUR:
         f.life.offset = (f.life.offset+f.now)*HOUR/length-f.now
+        f.life.deals = [{}, {}]  # the days of the shops have other numbers now
     f.life.found = set(v['found'])
     f.finds = list(map(set, v['finds']))
     f.harvest = {tuple(k): t for k, t in v['harvest']}
