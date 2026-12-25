@@ -552,7 +552,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const usual=halves(points,w,h,inside)
     whole=!usual[me].half
     // Before Snorlax getting up they come together, or stay two, for as long as it takes.
-    const one=indoor?null:meadow.onePicture(s.scene.trip,pos.map((p,i)=>s.players[i].region===region?p:null),[(cams[0].cx+cams[1].cx)/2,(cams[0].cy+cams[1].cy)/2],w,h,t,cams[me].apart<=0)
+    const one=index.regionIds?.[region]!=='windmill_meadow'?null:meadow.onePicture(s.scene.trip,pos.map((p,i)=>s.players[i].region===region?p:null),[(cams[0].cx+cams[1].cx)/2,(cams[0].cy+cams[1].cy)/2],w,h,t,cams[me].apart<=0)
     whole||=one?.k===1; led||=!!one?.led
     if((cams[me].apart>0 || one?.two) && one?.k!==1 && s.players[1-me].region===region) lone=Math.abs(looks[0][0]-looks[1][0])/(Math.hypot(looks[0][0]-looks[1][0],looks[0][1]-looks[1][1])||1)
     const natural=halves(points,w,h,inside,cams.map((k,i)=>lead(i,k.cx,k.cy).map((v,n)=>one?v+(one.at[n]-v)*one.k:v)))

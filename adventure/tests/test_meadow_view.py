@@ -192,6 +192,33 @@ class View(unittest.TestCase):
             self.assertLess(jump['out'], 5, got)
             self.assertEqual([0, 0], [beside['two'], beside['out']], got)
 
+    def test_who_runs_on_to_the_ranch_leaves_the_picture_of_the_meadow_behind(self):
+        """Snorlax still walks when both go through the gate: the next map begins where they stand."""
+        from picture import draw, game  # they start a whole server
+        from stories.meadow_data import RANCH
+        from transport.static_data import DATA
+        g, there = game('windmill_meadow', ((50, 24), (52, 24))), game('ranch', ((5, 20), (7, 20)))
+        g.field.flags['meadow_met'] = '1'
+        g.field.tide_story['active'] = True
+        at = [[list(center(x, y)) for x, y in pair] for pair in (((61, 24), (62, 25)), ((5, 20), (7, 20)))]
+
+        def change(data):
+            data.update(at=at, ranch=[there.view(i) for i in (0, 1)], zone=RANCH, ground=DATA['region-%d.json' % RANCH])
+        got = draw(g, """
+          const at=D.at, mead={...D.view[0].scene.trip.mead,move:{way:'bread',phase:'leave',at:now-2,n:4,lead:0,both:true},walk:{at:now,speed:58,path:[[1300,596],[1000,560]]}}
+          for(const v of D.view) v.scene.trip.mead={...mead,now}
+          couch(at[0],{},60)
+          const one=W.viewOf(0).x===W.viewOf(1).x, before=W.viewOf(0).x
+          for(const i of [0,1]) W.enterRegion(D.zone,D.ground,i)
+          D.view=D.ranch
+          for(const v of D.view) v.scene.trip={...v.scene.trip,mead:{...mead,now}}
+          const views=[]
+          for(let n=0;n<40;n++) { couch(at[1],{},1); views.push([0,1].map(i=>W.viewOf(i).x)) }
+          out([one,before,views])""", change)
+        self.assertTrue(got[0])
+        self.assertGreater(got[1], 600)
+        self.assertEqual([[0, 0]]*40, got[2])
+
     def test_who_wakes_it_alone_sees_it_in_their_half(self):
         got = node('''
           const {halves,splitCamera}=await import(URL_CAMERA), out=[]; let t=100
