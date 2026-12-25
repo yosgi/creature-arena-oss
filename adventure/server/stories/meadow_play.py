@@ -94,6 +94,8 @@ class MeadowPlay:
             x, y = cell(who['pos'])
             if (x, y) in walls:
                 who['pos'] = center(*rest_cell(x, y+1, MEADOW, walls))
+                if cell(who.get('home', who['pos'])) in walls:
+                    who['home'] = list(who['pos'])  # a wild one would try to go back for ever
                 if 'girl' in who:
                     girl.pos = who['pos']
         # Ways that were planned before lead through it now.

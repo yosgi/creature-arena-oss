@@ -1350,6 +1350,8 @@ class NobodyWalksThroughIt(unittest.TestCase):
                     belly = -37-35*max(0, 1-((u-8)/46)**2)**.5 if abs(u-8) < 46 else 0
                     head = -26-23*max(0, 1-((u+52)/24)**2)**.5 if abs(u+52) < 24 else 0
                     self.assertLess(v-min(belly, head) if v < 0 else 0, 18, (way, a, b, u, v))
+                    # Sitting up it is 118 high, with a head some 30 wide to each side.
+                    self.assertFalse(way != 'lullaby' and abs(u) < 26 and -90 < v < 0, (way, a, b, u, v))
 
     def test_followers_keep_out_of_its_body(self):
         """The creatures that follow walk on the same ground as the trainers (web/world/motion.js)."""
@@ -1379,7 +1381,7 @@ console.log(JSON.stringify([on(walls), on([])]))
             f.flags.update(road='1', road_method=way, mead_flour='-5')
             clock(f, 21)
             x, y = NAPS[way]
-            for dx, dy in ((0, 1), (1, 1), (4, 0), (1, -3), (-1, -3)):
+            for dx, dy in ((0, 1), (1, 1), (4, 0), (1, -4), (-1, -4), (2, -3)):
                 f.players[0]['pos'] = center(x+dx, y+dy)
                 if clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)):
                     spot = next(s for s in f.road_actions(0, MEADOW) if s['id'] == 'mead_belly')

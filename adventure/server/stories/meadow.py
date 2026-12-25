@@ -10,9 +10,10 @@ from math import atan2, dist, pi
 
 from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
-from stories.meadow_data import (ASIDE, AWAY, BACK, BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANCE, FLUTE,
+from stories.meadow_data import (ASIDE, AWAKE, AWAY, BACK, BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANCE, FLUTE,
                                  FLUTE_HEARD, FLUTE_TRY, FRONT, HANDS, HAND_AT, HAND_GAP, HAND_VERBS,
-                                 HAND_WAIT, LEFT_ALONE, LEFT_AT_ONCE, LOST, LOST_ALONE, MEADOW, MIDDLE, MILL, NAPS, NAP_BODY, PAW_CHEEK, PAW_REACH, RANCH, REACT, ROAD, SETTLED, SHUT, SHUT_CELLS,
+                                 HAND_WAIT, LEFT_ALONE, LEFT_AT_ONCE, LOST, LOST_ALONE, MEADOW, MIDDLE, MILL, NAPS, NAP_BODY,
+                                 NAP_HEAD, PAW_CHEEK, PAW_REACH, RANCH, REACT, ROAD, SETTLED, SHUT, SHUT_CELLS,
                                  SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, SNACK_UP, STEPS, STEP_ASIDE, TOOTS, WAITS, WAITS_AFTER, WALK_SPEED)
 from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, PINES_TOLD, MeadowFlour, SLEEPS, SLEEPS_HER, TROUBLE, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
@@ -128,7 +129,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
 
     def nap_cells(self):
         x, y = NAPS[self.road_way()]
-        return [(x+dx, y+dy) for dx, dy in NAP_BODY]
+        return [(x+dx, y+dy) for dx, dy in NAP_BODY+NAP_HEAD*(self.road_way() in AWAKE)]
 
     def road_way(self):
         """How Snorlax was woken; old saves do not know."""
@@ -394,7 +395,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             x, y = NAPS[self.road_way()]
             # From every side: the button belongs to the part of it that is nearest.
             u, v = cell(self.players[i]['pos'])
-            offer(BELLY, min(max(u, x-1), x+3), min(max(v, y-1), y), '软软的肚子', '跳上去', 54 if v < y else 44)
+            offer(BELLY, min(max(u, x-1), x+3), min(max(v, y-2), y), '软软的肚子', '跳上去',
+                  54 if v < y else 44)
             if self.can_sing(i):
                 offer(SING, x-2, y, '摇篮曲', '唱首歌', 46)
         return out

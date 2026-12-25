@@ -13,8 +13,9 @@ ENTRANCE = 53  # column in front of its head
 # Where it sleeps afterwards, by the way it was woken. Saves without a way use 'fight'.
 NAPS = {'fight': (51, 28), 'bread': (28, 19), 'flute': (54, 13), 'lullaby': (9, 30)}
 # What its picture covers there, in cells from that place: rows above it and columns. Whoever stood on
-# them would stand inside its body; one row further up only its belly hides their feet.
+# them would stand inside its body. NAP_HEAD: the row of its head where it also sits up (AWAKE).
 NAP_BODY = [(dx, dy) for dy, columns in ((0, range(-3, 4)), (-1, range(-3, 3)), (-2, range(-1, 3))) for dx in columns]
+NAP_HEAD = [(dx, -3) for dx in (-1, 0, 1)]
 WALK_SPEED = 58  # pixels a second
 
 # Ways with something to do first: how many presses, and what each of the two does.
