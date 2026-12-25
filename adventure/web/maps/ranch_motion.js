@@ -268,7 +268,7 @@ export const hands = {
 // The thing to look at is only in `play` while the road is closed (`until` in ranch.py).
 function gates(E) {
   const { art, t, objects, row, view: { x, y, w, h } } = E
-  for (const [id, v, sort] of [['ranch_north', 3 * T + 14, 3 * T + 30], ['ranch_south', 43 * T + 16, 46 * T]]) {
+  for (const [id, v, sort] of [['ranch_north', 3 * T + 14, 3 * T + 14], ['ranch_south', 43 * T + 16, 46 * T]]) {
     const u = U(32)
     if (!row(id) || u < x - 40 || u > x + w + 40 || v < y - 10 || v > y + h + 50) continue
     objects.push([sort, () => {
