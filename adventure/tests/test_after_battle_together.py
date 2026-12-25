@@ -5,12 +5,13 @@ from unittest import mock
 
 from activities.gym_puzzles import LINES
 from field.dialogue import WORD
+from field.roads import inward
 from field.together import AWAY
 from field.wild import Field
 from stories import lake, ranch, registry
 from test_gyms import field as gym_field
 from world.places import SPOTS
-from world.regions import TOWN, Z, center
+from world.regions import GATES, TOWN, Z, center
 
 RANCH = Z('ranch')
 TALKS = {'tideStory': (True, 'tide_reveal'), 'meadowStory': (True, 'meadow_result'),
@@ -63,6 +64,67 @@ class Together(unittest.TestCase):
                     self.assertEqual([None, None], self.keys())
                     f.close_result(1-first)
                     self.heard_by_both(key)
+
+    def test_nobody_walks_out_of_the_talk(self):
+        """The first to close the result goes on to an exit or a door. The page draws the talk a moment after
+        it began, so the stick comes in a little longer."""
+        for first, late, card in ((0, 0, 0), (0, .2, 0), (1, .2, 0), (0, .2, 1e9)):
+            for kind in ('gate', 'door', 'open ground'):
+                for mark, (value, key) in TALKS.items():
+                    with self.subTest(kind, mark=mark, first=first, late=late, card=card):
+                        self.setUp()
+                        f = self.f
+                        f.gate_open, f.road_blocked = lambda *a: True, lambda *a: False
+                        f.title_until = [card, card]
+                        n, g = next((n, g) for n, g in enumerate(GATES[TOWN])
+                                    if g['kind'] == ('door' if kind == 'door' else 'gate') and not g.get('ferry'))
+                        dx, dy = inward(TOWN, (g['x'], g['y'])) if kind == 'gate' else (0, 1)
+                        if kind != 'open ground':
+                            f.players[first]['pos'] = center(g['x']+2*dx, g['y']+2*dy)
+                        self.won(**{mark: value})
+                        f.close_result(first)
+                        push = lambda: f.act(first, 'axis', [-dx, -dy])
+                        for step in range(12):
+                            if kind != 'door':
+                                push()
+                            elif step == 11:
+                                f.act(first, 'interact', n)
+                            f.tick(.05)
+                        f.close_result(1-first)
+                        for step in range(30):
+                            if kind != 'door' and step*.05 < late:
+                                push()
+                            f.tick(.05)
+                        self.assertEqual([key, key], self.keys())
+                        self.assertEqual([TOWN, TOWN], [p['region'] for p in f.players])
+                        self.assertIsNone(f.walk_to[first])
+
+    def test_nobody_leaves_a_room_in_the_middle_of_a_talk(self):
+        f = self.f
+        room = next(g['to'] for g in GATES[TOWN] if g['kind'] == 'door')
+        mat = next(g for g in GATES[room] if g['kind'] == 'exit')
+        f.gate_open = lambda *a: True
+        x, y = center(mat['x'], mat['y'])
+        for talk in (False, True):
+            f.players[0].update(region=room, pos=[x, y+6])
+            f.arrived[0], f.held_in[0], f.held_way[0], f.mat_tried[0] = -9, room, None, False
+            f.axis[0] = (0, 1, f.now+1)
+            f.panel[0] = None
+            f.life.talk[0] = dict(name='x') if talk else None
+            with mock.patch.object(f, 'cross') as cross:
+                f.push_out(0, room, f.players[0]['pos'])
+            self.assertEqual(not talk, cross.called)
+
+    def test_a_new_push_still_leaves_a_talk(self):
+        f = self.f
+        f.title_until = [0, 0]
+        f.act(0, 'axis', [0, 0])
+        self.won(tideStory=True)
+        f.close_result(0)
+        f.close_result(1)
+        f.tick(.05)
+        f.act(0, 'axis', [1, 0])
+        self.assertIsNone(f.panel[0])
 
     def test_the_gift_comes_after_the_thanks_and_not_into_a_talk(self):
         f = self.f

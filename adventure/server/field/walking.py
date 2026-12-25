@@ -57,6 +57,7 @@ class Walking:
     def tick_players(self, dt):
         for i, p in enumerate(self.players):
             self.watch_stick(i, p['region'])
+            self.read_first(i)
             if self.held(i) or any(sits(self, i) for sits in hooks('seated')) or p.get('ride'):
                 continue
             x, y = p['pos']
@@ -150,7 +151,15 @@ class Walking:
         because the picture is dark, but the stick is held as before (web/game/walking.js)."""
         if (isinstance(value, list) and len(value) in (2, 3) and value != [0, 0, 1]
                 and all(type(n) in (int, float) and -1 <= n <= 1 for n in value)):
+            if not self.stick[i]:
+                self.push_ticket[i] = self.ticket
             self.stick[i] = value[:2] if any(value[:2]) else None
+
+    def read_first(self, i):
+        """A talk began by itself: whoever was on the way to something reads it first."""
+        if self.panel[i] and (self.walk_to[i] or self.tracking[i] is not None):
+            self.walk_to[i] = self.errand[i] = self.tracking[i] = None
+            self.paths[i].clear()
 
     def watch_stick(self, i, z):
         """Remembers the direction held on coming to this map until it was let go or turned aside."""
@@ -182,7 +191,7 @@ class Walking:
             self.mat_tried[i] = False
             return
         if (self.mat_tried[i] or self.still_holds(i) or self.solo and i or self.offline[i]
-                or self.turn[i] or self.panel[i]
+                or self.turn[i] or self.panel[i] or self.life.talk[i]
                 or self.now < self.back_until[i] or self.now-self.arrived[i] <= EXIT_REST
                 or not self.gate_open(z, mat['to'])):
             return
@@ -194,8 +203,11 @@ class Walking:
     def stepped_out(self, i, z, pos):
         """The map exit this trainer just walked across, or None. Walking past its signpost is
         enough; boats still wait to be boarded. An exit counts once: people arrive on the exit
-        that leads back, so they have to step away from it first.
+        that leads back, so they have to step away from it first. Nobody leaves in the middle of a talk:
+        it would be gone for both.
         """
+        if self.panel[i] or self.life.talk[i]:
+            return None
         if (z >= OUTDOORS or self.solo and i or self.offline[i] or self.now < self.back_until[i]
             or self.turn[i]):  # nobody leaves by stepping aside
             return None

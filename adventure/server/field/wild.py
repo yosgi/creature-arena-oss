@@ -83,6 +83,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.stood_clear = [False, False]  # has been away from the exits since then
         self.mat_tried = [False, False]  # already asked the door by walking against it
         self.stick = [None, None]  # direction in which the page says the stick is held
+        self.push_ticket = [0, 0]  # the last ticket when they began to push it
         self.held_in = [None, None]  # map this trainer was last seen on
         self.held_way = [None, None]  # direction held since they came there
         self.exit_from = [None, None]  # last place clear of an exit
@@ -230,6 +231,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                 dx, dy = value[:2]
                 if self.life.lines[i] and not (dx or dy):
                     return
+                if (dx or dy) and self.panel[i] and self.panel[i][1] > self.push_ticket[i]:
+                    return  # a talk began while they walked: their page has yet to show it
                 stop = len(value) == 3 and value[2] < 0
                 if (not (dx or dy) and not stop and self.walk_to[i]
                         and math.dist(self.walk_to[i][0], p['pos']) <= 3*TILE):
