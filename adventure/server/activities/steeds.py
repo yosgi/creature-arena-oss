@@ -14,7 +14,7 @@ from collections import deque
 import math
 
 from field.movement import round_corner, step_player
-from world import map_detail
+from world import map_detail, seas
 from world.regions import (FENCES, GATES, HEIGHT, MAPS, OUTDOORS, SIGNS, TILE, TOWN, WIDTH, Z,
                            center, cell, clear, route, visible)
 
@@ -77,25 +77,45 @@ class Steeds:
 
     def set_place(self, i, pos):
         """Put a trainer somewhere on the same map, with the mount and whoever else sits on it: a ride
-        keeps its own place and would carry them back. Also for a save that was not checked yet."""
-        rides = [p['ride'] if isinstance(p.get('ride'), dict) else {} for p in self.players]
+        keeps its own place and would carry them back. Where the mount cannot be, a swimmer on land or a
+        horse in the water or in a wall, nobody is moved, and the answer is False. Also for a save that was
+        not checked yet: a ride that cannot be right does not count, load_mounts takes it away."""
+        from activities.mount_rules import RIDES
+        rides = [p['ride'] if self.known_ride(p) else {} for p in self.players]
         same = [r and p['region'] == r.get('z') for p, r in zip(self.players, rides)]
         both = all(same) and (rides[0].get('form') == rides[1].get('form')
                               and rides[0].get('seat') != rides[1].get('seat'))
+        if same[i]:
+            z = self.players[i]['region']
+            if not (clear(pos, z) if RIDES[rides[i]['form']]['kind'] == 'land' else seas.open_water(z, pos)):
+                return False
         for k in (0, 1) if both else (i,):
             self.players[k]['pos'] = list(pos)
             if same[k]:
                 rides[k].update({key: list(pos) for key in ('from', 'at', 'to') if key in rides[k]}, v=0)
                 rides[k].pop('hop', None)
+        return True
+
+    def known_ride(self, p):
+        """Whether the ride of this trainer, perhaps from a damaged save, is one at all."""
+        from activities.mount_rules import RIDES
+        r = p.get('ride')
+        return isinstance(r, dict) and isinstance(r.get('form'), str) and r['form'] in RIDES
+
+    def swims(self, i):
+        """Whether this trainer sits on a mount in the water."""
+        p = self.players[i]
+        return self.known_ride(p) and not self.steed_kind(p['ride'])
 
     def stands_on(self, i):
         """The cells where a trainer is and comes down: a rider who gets on or off or jumps, too."""
         p = self.players[i]
         r = p['ride'] if isinstance(p.get('ride'), dict) else {}
         # A save is asked about before load_mounts has checked the ride: broken points do not count.
-        points = [p['pos'], r.get('at'), r.get('to'), (r.get('hop') or [])[3:5]]
+        hop = r.get('hop')
+        points = [p['pos'], r.get('at'), r.get('to'), hop[3:5] if isinstance(hop, list) else None]
         return [cell(q) for q in points
-                if q and len(q) == 2 and all(type(v) in (int, float) and math.isfinite(v) for v in q)]
+                if isinstance(q, (list, tuple)) and len(q) == 2 and all(type(v) in (int, float) and math.isfinite(v) for v in q)]
 
     def steed_country(self, i, z):
         """Whether this place suits riding: not indoors, and not while a story here needs

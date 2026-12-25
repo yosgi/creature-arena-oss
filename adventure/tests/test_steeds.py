@@ -1014,6 +1014,14 @@ class Saves(unittest.TestCase):
             self.assertIsNone(new.players[0].get('ride'), change.__name__)
             self.assertTrue(clear(new.players[0]['pos'], RANCH), change.__name__)
 
+    def test_no_damaged_ride_keeps_the_room_from_opening(self):
+        for key in ('hop', 'at', 'to', 'v', 'z', 'seat', 'form', 'n', 'of'):
+            for bad in (7, 'x', True, {'a': 1}, [1], [None, 4], [1, 2, 3, 'x', 5, 6], 1e300, None):
+                _, new = self.reload(lambda f: f.players[0]['ride'].update({key: bad}))
+                p = new.players[0]
+                self.assertTrue(clear(p['pos'], RANCH), (key, bad))
+                run(new, .3, axis=(0, 1))
+
     def test_distance_and_reins_are_kept(self):
         def far(f):
             f.books[0][f.players[0]['ride']['n']]['ridden'] = 90
@@ -1042,6 +1050,13 @@ class PutElsewhere(unittest.TestCase):
                 near = min(near, math.dist(car(), f.players[0]['pos']))
             self.assertEqual('ride', f.players[0]['ride']['ph'])
             self.assertGreater(near, 10, z)
+
+    def test_a_horse_is_not_put_where_it_cannot_be(self):
+        f = field()
+        up_at(f, 0, MEADOW, center(50, 25))
+        wall = next(center(x, 0) for x in range(64) if not clear(center(x, 0), MEADOW))
+        self.assertIs(False, f.set_place(0, wall))
+        self.assertEqual([center(50, 25)]*2, [f.players[0]['pos'], f.players[0]['ride']['at']])
 
     def test_a_rider_makes_room_for_a_person_and_stays_there(self):
         f = field()

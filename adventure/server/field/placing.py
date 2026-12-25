@@ -273,7 +273,10 @@ class Placing:
 
     def set_apart(self, i):
         """The same at once, for the moment before the picture: arrivals and opened saves. Also away
-        from residents who pass by, for they may stop right there."""
+        from residents who pass by, for they may stop right there. Nobody on the water: whoever is beside
+        them stands on the shore, and the places here are all on land."""
+        if self.swims(i):
+            return
         spot = self.side_step(i, walking=True)
         if spot:
             self.set_place(i, spot)
