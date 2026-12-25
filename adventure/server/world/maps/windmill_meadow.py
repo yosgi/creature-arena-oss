@@ -319,7 +319,7 @@ PLAY = [
                     night='风筝还在天上，黑黑的一小块，挡住一颗星星，又放出来。', rain='风筝淋湿了，飞得慢吞吞的，还是不肯下来。')),
     # From the middle of the empty pit as well as from its edge, when Snorlax lies in it.
     dict(id='mead_nest', at=(54, 14), do='seat', verb='躺进去', name='好大的窝', wide=(-2, 2),
-         seats=[(-30, 26, 'lie', 0, 28), (6, 26, 'lie', 0, 28)],
+         seats=[(-30, 26, 'lie', 0, 28), (6, 26, 'lie', 0, 28)], lift=(56, 'nest_empty'),
          lines=dict(day='麦子压得平平的，还有点热。这么大一块，十个人躺着都不挤。', night='躺下来，四边都是麦子，中间是一整块星星。',
                     rain='麦秆底下还是干的。雨声沙沙的，越听越困。')),
     dict(id='mead_sluice', at=(40, 13), do='look', verb='开水闸', name='小水闸', wide=(-2, 0),

@@ -163,6 +163,10 @@ class MapPlay:
         x, y = center(*s['at'])
         both = all(q and q['id'] == r['id'] for q in self.rest)
         dx, dy, pose, face, sort = s['pair' if both and 'pair' in s else 'seats'][r['seat']]
+        # A seat that is further up while a story says so: (pixels, method of the field).
+        up, when = s.get('lift', (0, ''))
+        if up and getattr(self, when)():
+            dy -= up  # still drawn before the partners who stand around it
         return [x + dx, y + dy, pose, face, y + sort, r['id']]
 
     def play_part(self, i, key):

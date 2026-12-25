@@ -65,6 +65,10 @@ class MeadowPlay:
                     self.mead_shove[i] = self.now
 
     # ---- Room for the big sleeper ----
+    def nest_empty(self):
+        """Whether nobody sleeps in the bed in the field: then one lies in the middle of the hollow."""
+        return not ('road' in self.flags and self.road_way() == 'flute' and self.road_lies())
+
     def way_around(self, pos, path):
         """This way (destination first) or, when it leads through Snorlax or the cart, another."""
         walls = set(self.road_walls(MEADOW))
