@@ -9,8 +9,8 @@ from math import dist
 
 from field.dialogue import ALONE, JOINT
 from i18n import listing, say, segments, spoken
-from stories.dragon_photo import OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
-from stories.episode import COMMON, Episode
+from stories.dragon_photo import LEAD, OLD, PHOTO_FLAG, PHOTO_PANELS, PRINT, DragonPhoto
+from stories.episode import COMMON, Episode, Once
 from stories.lamplight import LAMP_KEY, LAMP_ROOMS
 from world.regions import OUTDOORS, ROOMS, TOWN, Z, center, counter_cell
 
@@ -141,13 +141,17 @@ class TideStory(DragonPhoto):
     def tide_seen_gym(self):
         return any(row.get('tide') == '胜利' for row in self.seen[:1 if self.solo else 2])
 
-    def tide_reveal(self, i):
+    def tide_hear(self):
+        """Haiyin's news belongs to both trainers, and is written down once."""
         story = self.tide_story
         if not story['heard']:
             story['heard'] = True
             for seat in ([0] if self.solo else [0, 1]):
                 self.record(seat, '海音说：电龙的训练家一周前出海，至今没有回来。')
             self.want_save = True
+
+    def tide_reveal(self, i):
+        self.tide_hear()
         self.tide_open(i, 'tide_reveal')
 
     def tide_talk(self, i, resident):
@@ -440,9 +444,7 @@ def after_battle(field, trial, outcome):
     if (not story['active'] or trial.site['id'] != 'tide' or outcome != 'A' or not story['met']
         or story['heard']):
         return
-    story['heard'] = True
-    for seat in ([0] if field.solo else [0, 1]):
-        field.record(seat, '海音说：电龙的训练家一周前出海，至今没有回来。')
+    field.tide_hear()
     for seat in trial.seats:
         if field.results[seat]:
             field.results[seat]['tideStory'] = True
@@ -468,6 +470,20 @@ def load(field, value):
 EPISODE = Episode(
     'tide', TideStory,
     talks=frozenset(STORY_SPOTS),
+    once={
+        'tide_opening': Once(),
+        'tide_reveal': Once(still=lambda f, i: not f.tide_story['choice'][i],
+                             ready=lambda f, i: f.tide_hear(), mark='tideStory'),
+        'tide_departure': Once(),
+        'tide_outcome': Once(still=lambda f, i: not f.dragon_photo()),
+        'meadow_result': Once(mark='meadowStory'),
+        PRINT: Once(),
+    },
+    again={
+        'tide_quest': 'Uncle Qiao says it whenever he is asked',
+        'meadow_mill': 'Xiaosui says it whenever she is asked',
+        LEAD: 'Ampharos offers the photo until it is taken',
+    },
     panels={key: TOWN for key in STORY_SPOTS},
     dismiss=lambda f, i: f.tide_dismiss(i),
     panel=panel,

@@ -15,7 +15,7 @@ from stories.north_data import (
 from stories.north_games import wind_at
 from world import north_map as nm
 from world.places import SPOTS
-from world.regions import GATES, MAPS, cell, center, clear, route
+from world.regions import GATES, MAPS, cell, center, clear, neighbours, route
 
 DT = 1/20
 
@@ -85,7 +85,10 @@ class Map(unittest.TestCase):
                             g['name'])
         for k, s in SPOTS.items():
             if s['z'] == WIND and k != ACT:
-                self.assertTrue(route(center(32, 24), center(s['x'], s['y']), WIND, True, walls), k)
+                # Nobody walks into a person; there is a place beside them instead.
+                at = (s['x'], s['y'])
+                goals = neighbours(*at) if at in f.people_cells(WIND) else [at]
+                self.assertTrue(any(route(center(32, 24), center(*q), WIND, True, walls) for q in goals), k)
 
     def test_the_gorge_cannot_be_entered_and_the_bridge_opens(self):
         f = make()
@@ -122,8 +125,12 @@ class Sheep(unittest.TestCase):
                 goal = north_games.step(s['pos'], a, 52)
                 p = player['pos']
                 if dist(p, goal) > 6:
-                    ahead = north_games.step(p, north_games.toward(p, goal), 90*DT)
-                    player['pos'] = ahead if clear(ahead, WIND, f.walls(0, WIND)) else p
+                    # Straight there, and round whoever stands in the way.
+                    for turn in (0, .8, -.8, 1.6, -1.6):
+                        ahead = north_games.step(p, north_games.toward(p, goal)+turn, 90*DT)
+                        if clear(ahead, WIND, f.walls(0, WIND)):
+                            player['pos'] = ahead
+                            break
             want = any(dist(s['pos'], north_data.HATCH) < 90 for s in out)
             if want != f.n_gate and f.now-f.n_gate_at > .8:
                 if len(seats) > 1:

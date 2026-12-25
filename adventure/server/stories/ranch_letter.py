@@ -199,7 +199,7 @@ class RanchLetter:
         rows, buttons = self.kid_rows(i, ticket)
         if (KITE in self.flags and not self.egg_seen(BIRD)
             and (LETTER not in self.flags or REPLY in self.flags and ticket != self.farm_tale
-                 and ticket not in self.tellings)):
+                 and not self.tells_long(ticket))):
             more, ask = self.letter_ways(i)
             if not buttons and ask:
                 more = (('小豆', '我又写了一封！这封写了两页！'),)+more

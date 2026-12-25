@@ -226,7 +226,7 @@ export function connect(id) {
       if (card) exitCopy(card)
       pause.hidden = true
     }
-    if (state.scene.kind === 'field') noteTime(state.scene.minutes ?? 720)
+    if (state.scene.kind === 'field') noteTime(state.scene.minutes ?? 720, state.scene.trip?.sky || '')
     if (old?.fight && !state.fight) engine.stop()
     // If loading failed (warm-up or last battle) the failed iframe remains and preload would skip
     // it: drop it when a new battle starts and load again.

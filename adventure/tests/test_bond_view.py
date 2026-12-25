@@ -29,6 +29,32 @@ class BondView(unittest.TestCase):
           out([go({},{moving:true},1000), go({},{},1700), go({},{},2000), go({primary:'challenge'},{},2100),
             go({},{busy:true},2200), go({},{b:{near:false}},9000)])"""))
 
+    def test_a_key_pressed_again_and_again_never_opens_the_friend(self):
+        """What it was pressed for has just gone: a talk, Snorlax, somebody who walked on."""
+        self.assertEqual([
+            ['interact', '', None], ['', '', None], ['', '', None], ['mate', '', '找阿南'], ['', '', None], ['mate', '', '找阿南'],
+        ], self.run_node(self.PICK + """
+          out([go({primary:'interact'},{},5000), go({},{},5300), (m.missed(5600), go({},{},6400)), go({},{},6500),
+            (m.missed(7000), go({},{},7100)), go({},{},7900)])"""))
+
+    def test_a_scene_and_the_moment_after_it_stay_in_view(self):
+        self.assertEqual([
+            ['', '', None], ['', '', None], ['', '', None], ['mate', '', '找阿南'], ['mate', '', '击掌！'],
+        ], self.run_node(self.PICK + """
+          out([go({},{scene:true},20000), go({},{scene:true},25000), go({},{},26700), go({},{},26800),
+            go({},{scene:true,b:{near:true,offer:{by:1,id:4,kind:'five'}}},27000)])"""))
+
+    def test_the_scene_reaches_the_button(self):
+        dock = (WEB / 'field/action_dock.js').read_text(encoding='utf-8')
+        self.assertIn('scene:!!a.trip?.hush?.[me]', dock)
+
+    def test_the_starter_was_the_first_partner(self):
+        """The card of the second one in the book must not claim to be the first partner of all."""
+        card = (WEB / 'field/reward.js').read_text(encoding='utf-8')
+        self.assertIn('first=count===2', card)
+        self.assertIn('第一个加入的新伙伴！', card)
+        self.assertNotIn('你的第一只伙伴', card)
+
     def test_an_invitation_never_pushes_another_action_away(self):
         self.assertEqual([
             ['mate', '', '击掌！'], ['challenge', 'mate', '击掌！'], ['interact', 'throw', None], ['', '', None],
@@ -46,6 +72,22 @@ class BondView(unittest.TestCase):
         self.assertLessEqual(boxes[0][0] + 120, boxes[1][0])
         for x, y in boxes:
             self.assertTrue(4 <= x <= 516 and y >= 4)
+
+    def test_one_bubble_over_one_head(self):
+        got = self.run_node('''
+          const L=await import(%s)
+          const c=new Proxy({},{get:(o,k)=>k==='measureText'?t=>({width:t.length*9}):o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
+          const view={x:0,y:0,w:640,h:400}, says=[], s={scene:{trip:{bond:{say:[['这里的风好大！',1,'say'],['是啊！',2,'say']]}}}}
+          c.fillText=t=>says.push(t)
+          // the story speaks from the head of the trainer at (x, 200)
+          const frame=(t,story)=>{ says.length=0; L.begin(0,0,view,t,[]); if(story) b.bubble(c,story[0],story[1],'它听见了！',0,view,9.5,1,'#fff',200)
+            b.draw({},c,s,{pos:[[200,200],[212,200]],me:0,names:[true,true],lift:[0,0],view,t,big:false}); return says.join('') }
+          out([frame(1),frame(2,[200,164]),frame(3,[400,164]),frame(4)])''' % json.dumps((WEB / 'world/labels.js').as_uri()))
+        both = '这里的风好大！是啊！'  # two trainers close together never silence each other
+        self.assertEqual([both, '它听见了！是啊！', '它听见了！'+both, both], got)
+        world = (WEB / 'world.js').read_text(encoding='utf-8')
+        self.assertLess(world.index('words?.()'), world.index('bond.draw('))
+        self.assertLess(world.index('egg.draw('), world.index('bond.draw('))
 
     def test_long_lines_are_broken_without_losing_text(self):
         rows = self.run_node("""

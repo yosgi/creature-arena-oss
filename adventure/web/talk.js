@@ -178,6 +178,29 @@ const HERDER = ['阿牧', '@12'] // i18n: skip, the herder following a player (t
 const lastAt = new Map()
 // Where those who speak stood in the last frame: [x, y] of the feet.
 export const speakersSeen = talks => talks.map(o => o.who && lastAt.get(o.who)).filter(at => at && !Number.isNaN(at[0])).map(([x, top]) => [x, top + 30])
+// The boxes of those a talk is about, as they were drawn last: whoever speaks, and whoever or whatever
+// stands at the spot of the talk (a sleeping Snorlax says nothing). [{ box, face }]
+const about = new Map(), FRESH = 500 // ms
+const aboutKey = ({ who, spot }) => (who || '') + '|' + (spot || '')
+export function subjectsOf(talk) {
+  const got = talk && about.get(aboutKey(talk))
+  return got && performance.now() - got.at < FRESH ? got.list : []
+}
+function noteAbout(talk, at, { scene, seen }) {
+  const list = [], add = q => { if (!list.some(o => o.box.every((v, i) => v === q.box[i]))) list.push(q) }
+  if (at && talk.who) {
+    const own = seen.find(d => d.x === at[0] && d.top === at[1])
+    add({ box: own?.box || [at[0] - 12, at[1], at[0] + 12, at[1] + 33], face: own?.face })
+  }
+  const s = talk.spot && scene.trip?.spots?.find(q => q.id === talk.spot)
+  if (s) {
+    const x = s.px ?? s.x * 24 + 12, y = s.py ?? s.y * 24 + 12, far = d => Math.hypot(d.x - x, d.y - y)
+    const own = seen.filter(d => d.box && far(d) < 40).sort((a, b) => far(a) - far(b))[0]
+    add(own ? { box: own.box, face: own.face } : { box: s.form ? [x - 26, y - 56, x + 26, y + 6] : s.trainer != null ? [x - 12, y - 32, x + 12, y + 3] : [x - 14, y - 18, x + 14, y + 10] })
+  }
+  if (list.length) about.set(aboutKey(talk), { list, at: performance.now() })
+  if (about.size > 40) about.delete(about.keys().next().value)
+}
 const lift = (talks, x, top) => {
   for (const talk of talks) {
     const at = talk.who && lastAt.get(talk.who)
@@ -193,12 +216,13 @@ export function watchCast(art, talks = []) {
     acts: { value: talks.map(talk => talk.act).filter(Boolean) },
     // Modules that draw people themselves (valley.js) report the name.
     cast: { value: (name, x, y, top) => { seen.push({ name, x, y, top }) } },
-    hero: { value: (look, x, y, ...rest) => { seen.push({ look, x, y, top: y - 30 }); return art.hero(look, x, y - lift(talks, x, y - 30), ...rest) } },
-    figure: { value: (look, x, y) => { seen.push({ look, x, y, top: y - 32 }) } }, // people drawn without sprites (fog_art.js)
+    hero: { value: (look, x, y, ...rest) => { seen.push({ look, x, y, top: y - 30, box: [x - 12, y - 32, x + 12, y + 3] }); return art.hero(look, x, y - lift(talks, x, y - 30), ...rest) } },
+    figure: { value: (look, x, y) => { seen.push({ look, x, y, top: y - 32, box: [x - 12, y - 34, x + 12, y + 3] }) } }, // people drawn without sprites (fog_art.js)
     sprite: { value: (key, x, y, face, anim, scale = 1, ...rest) => {
       const size = art.imgs[key + anim]?.bounds
       const top = y - (size ? size.height * scale + 3 : 30)
-      seen.push({ x, y, top })
+      const half = (size?.width || 28) * scale / 2
+      seen.push({ x, y, top, face, box: [x - half, top, x + half, y + 2] })
       return art.sprite(key, x, y - lift(talks, x, top), face, anim, scale, ...rest)
     } },
   })
@@ -261,6 +285,7 @@ export function speakerMarks(art, t, talks, cast) {
   for (const talk of talks) {
     const at = speakerAt(talk, cast)
     if (talk.who) lastAt.set(talk.who, at || [NaN, NaN])
+    noteAbout(talk, at, cast)
     const key = at && at.map(Math.round).join()
     if (!at || done.has(key)) continue
     done.add(key)

@@ -151,6 +151,22 @@ class Flight(unittest.TestCase):
         for (a, _), (b, _) in zip(views, views[1:]):
             self.assertLess(abs(a[0]-b[0])+abs(a[1]-b[1]), 16)
 
+    def test_both_pictures_of_a_split_screen_agree_on_both_cameras(self):
+        """Each half works out where both cameras are (drawView in web/world.js), also in the very picture
+        in which the bird sets off while they still come back from somebody who called, and whether one or both of them want to see it."""
+        for far in (24, 900):
+            with self.subTest(far=far):
+                views = node(f'''
+                  const R = await import({page('ranch_people.js')}), out = []
+                  for (let n = 0; n < 500; n++) {{
+                    const t = 5 + n / 50, trip = {{ ranch: {{ t, hour: 10, acts: n > 100 ? {{ bird: {{ at: 7, spot: [1044, 420], form: 'pidgeot' }} }} : {{}} }}, spots: [], point: n > 40 && n < 95 ? {{ id: 'ranch_call' }} : null }}
+                    out.push([0, 1].map(() => [0, 1].map(k => R.camera(trip, k, 950, 440, [950 + k * {far}, 440], t, true).slice(0, 2))))
+                  }}
+                  console.log(JSON.stringify(out))''')
+                self.assertTrue(all(first == second and first[0] == first[1] for first, second in views))
+                moved = any(first[0] != [950, 440] for first, _ in views[200:])
+                self.assertEqual(far == 24, moved)
+
     def test_other_maps_have_no_ranch(self):
         got = node(f'''
           const R = await import({page('ranch_people.js')})

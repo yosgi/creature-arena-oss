@@ -505,10 +505,8 @@ function drawCrowd(art,g,objects,view,now,t,pos,hour,ids,toot) {
   })
 }
 // Those who sit still: on benches, at the fountain, at the tea house, fishing at the lake.
-const SITTERS=[[29.2,20.3,3,'blue_dress','eevee'],[35.2,20.4,6,'fisher','psyduck'],[4,15.4,7,'granny',null],[18.6,36.3,1,'fisher','marill'],[49.6,19.4,2,'labcoat',null],
-  [52.4,24.6,1,'explorer','growlithe'],[24.6,24.6,5,'rose_dress','togepi'],[36,35.2,4,'trainer','vulpix'],[39.5,39.6,6,'festival','jigglypuff'],[46,39.6,2,'baker','sentret']]
 function drawSitters(art,g,objects,view,now,ids,cheer) {
-  SITTERS.forEach(([x,y,look,outfit,pet],n)=>{
+  T.sitters.forEach(([x,y,look,outfit,pet],n)=>{
     const u=x*TILE+12, v=y*TILE+12
     if(u<view.x-40||u>view.x+view.w+40||v<view.y-10||v>view.y+view.h+40) return
     const hop=cheer && y>38 ? Math.abs(Math.sin(now*7+n))*4 : 0

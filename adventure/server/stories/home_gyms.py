@@ -1,7 +1,7 @@
 """The first three gyms: Tide, Wind and the twin gym of Maple Bridge."""
 from math import dist
 
-from stories.episode import Episode
+from stories.episode import Episode, Once
 from stories.ranch_stage import staged_panel
 from world.regions import GYM_ROOMS, REGION_INDEX, TILE, Z, center
 
@@ -129,5 +129,6 @@ EPISODE = Episode(
     register=register,
     talks=frozenset({WIND_AFTER}),
     panels={WIND_AFTER: WIND_GYM},
+    once={WIND_AFTER: Once(still=lambda f, i: 'lake_net' not in f.flags)},
     panel=panel,
     tick=tick)

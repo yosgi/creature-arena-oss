@@ -13,7 +13,7 @@ on.
 import math
 from functools import lru_cache
 
-from stories.episode import Episode
+from stories.episode import Episode, Once
 from stories.ranch_stage import perform, trail, trail_time
 from world.places import SPOTS
 from world.regions import Z, center
@@ -99,7 +99,7 @@ class Reins:
     def suzuno_teaching(self):
         """Somebody rides the course just now, or is talking with her."""
         return any((self.players[i].get('ride') or {}).get('lent') in (1, 2, 3)
-                   or self.panel[i] and self.panel[i][0] == TEACHER for i in self.reins_seats())
+                   or self.reads(i, TEACHER) for i in self.reins_seats())
 
     def suzuno_once(self, i, kind, text):
         if (i, kind) not in self.suzuno_told:
@@ -344,7 +344,8 @@ class Reins:
                             if step == 1 else '往回跑！到铃野跟前一松手，让它自己停。')
             return
         if (math.dist(r['at'], center(SPOTS[TEACHER]['x'], SPOTS[TEACHER]['y'])) < BACK_NEAR
-            and r['v'] < 12 and self.now-self.steed_reared[i] > .7):
+            and r['v'] < 12 and self.now-self.steed_reared[i] > .7
+            and not self.steed_park(i, r, self.walls(i, RANCH))):
             if not self.reins_visible(TEACHER):
                 self.suzuno_once(i, 'back', '铃野还在道馆那边，在这儿等一等，她忙完就回来。')
                 return
@@ -382,11 +383,19 @@ class Reins:
                     and 'reins' not in self.seen[i])
 
 
+def stay(field, i):
+    """She waits until the thanks are read, also after loading."""
+    field.reins_stay[i] = True
+
+
 EPISODE = Episode(
     'reins', Reins,
     register=register,
     places=frozenset(STORY),
     talks=frozenset(STORY),
+    once={
+        TEACHER: Once(first=lambda f, i, ticket: 'reins' in f.seen[i] and f.reins_stay[i], ready=stay),
+    },
     visible=lambda f, key: f.reins_visible(key),
     visible_to=lambda f, i, key: f.reins_seat_visible(i, key),
     point=lambda f, point: f.reins_point(point),

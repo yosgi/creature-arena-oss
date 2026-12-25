@@ -17,6 +17,8 @@ from world.regions import OUTDOORS, cell, center, route
 # What a look around finds: right here, not far away, further away.
 NEW_TRACE = ('隐约有新的痕迹，就在附近。', '隐约有新的痕迹，在{direction}边不远处。',
              '隐约有新的痕迹，在{direction}边。')
+# Seconds between two catches of the solo companion.
+MATE_CATCH = 240
 FOOTPRINTS = ('有什么东西留下了足迹，就在附近。', '有什么东西留下了足迹，在{direction}边不远处。',
               '有什么东西留下了足迹，在{direction}边。')
 
@@ -40,21 +42,23 @@ class Trip:
         self.tick_companion()
 
     def tick_companion(self):
-        """In solo play the companion catches and trains a little by herself."""
-        # While the rival is away in chapter three she does not catch or train beside you.
+        """In solo play the companion finds partners of her own, at most one more than the player
+        has. Nobody sees it, so nothing is shown now: she tells it herself later on the road
+        (Bond.tell_news). She only grows through battles (Rewards.grow, mate_keeps_pace).
+        """
+        # While she is away in chapter three she does not catch beside you.
         if (self.solo and self.now >= self.next_ai and not self.fights[1]
             and not self.ch3_rival_away()):
-            self.next_ai = self.now+60
-            z = self.players[0]['region']
+            z, book = self.players[0]['region'], self.books[1]
             if z >= OUTDOORS:
                 return
-            book = self.books[1]
-            if len(book) < 6:
-                key = self.eco.choice(POOLS[z][:5])
-                self.add_mon(1, member(key, min(5, 1+len(book)), z))
-                self.notice(0, say('同行的劲敌收服了{mon}。', mon=FORMS[key]))
-            self.grow(1, self.players[1]['slot'], dict(key=POOLS[z][0], rank=1, level=4))
-            self.mate_keeps_pace()
+            self.next_ai = self.now+MATE_CATCH
+            if len(book) <= min(5, len(self.kept(0))):
+                known = {m['key'] for m in book}
+                pool = [key for key in POOLS[z][:5] if key not in known] or POOLS[z][:5]
+                key = self.eco.choice(pool)
+                self.add_mon(1, member(key, min(5, 1+len(book), self.mate_top()), z))
+                self.mate_news.append(['caught', key, key, self.now])
 
     def trip_action(self, i, action, value):
         if action in ('mark', 'meet', 'share') and self.fog_apart():

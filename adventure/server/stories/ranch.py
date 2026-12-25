@@ -4,7 +4,7 @@ from math import dist
 from field.dialogue import ALONE, JOINT
 from i18n import listing, say
 from stories import ranch_stage
-from stories.episode import Episode
+from stories.episode import Episode, Once
 from stories.ranch_stage import cast, perform, staged_panel, trail, trail_time
 from world.places import SPOTS
 from world.sky import RAIN
@@ -329,7 +329,7 @@ class RanchStory:
             title = '羊铃'
             rows = (('旁白', ROOMS[HUT-OUTDOORS][6]),) + CLUE
             away = self.ranch_follow() is not None and ticket != self.ranch_clue
-            if away and 'told:ranch_clue' not in self.seen[i]:
+            if away and not self.heard_long(i, 'ranch_clue'):
                 # Amu is out with the friend: the note, and what he said, without him.
                 rows = (rows[0], ('B', '棉花还塞在铃里。纸条是阿牧写的，小卷只是在打盹，外头那个人说的不对。'),
                         ('A', '阿牧在外头等着呢。走吧。'))
@@ -529,11 +529,32 @@ def escort(field):
     return None if seat is None else ['@'+str(HERDER_LOOK), seat]
 
 
+def amu_again(field, i):
+    """The talk in the hut opens again for whoever lost the connection: Amu is in it, as before."""
+    field.ranch_clue = field.panel[i][1]
+
+
 EPISODE = Episode(
     'ranch', RanchStory,
     register=register,
     places=frozenset({FRAUD, SHEEP}),
     talks=frozenset(STORY),
+    once={
+        EVIDENCE: Once(first=lambda f, i, ticket: 'ranch_clue' in f.tells_long(ticket),
+                       still=lambda f, i: FRAUD not in f.flags, ready=amu_again),
+        RETURN: Once(still=lambda f, i: FRAUD in f.flags and CHOICE in f.flags, mark='ranchStory'),
+        CALL: Once(still=lambda f, i: f.ranch_visible(FRAUD) and CHOICE not in f.flags),
+    },
+    again={
+        FRAUD: 'he stands there until he is beaten',
+        SHEEP: 'Amu tells it whenever he is asked',
+    },
+    told={
+        'ranch_offer': lambda f, i: CHOICE in f.flags,
+        'ranch_clue': lambda f, i: EVIDENCE in f.flags,
+        'ranch_expose': lambda f, i: LOST in f.flags or FRAUD in f.flags,
+        'ranch_parasol': lambda f, i: PARASOL in f.flags,
+    },
     point=lambda f, point: f.ranch_place(point),
     visit=lambda f, i, key, s: f.ranch_visit(i, key, s),
     touch=lambda f, i, key: f.farm_cover(i, key),

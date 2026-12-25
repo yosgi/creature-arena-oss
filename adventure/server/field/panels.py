@@ -6,7 +6,7 @@ line by line as a talk, which a friend on the same map hears too (dialogue.py).
 """
 from contextlib import contextmanager
 
-from battle.formation import advice, verdict
+from battle.formation import advice
 from creatures.field_data import FORMS, ability
 from field.dialogue import ALONE, PLAY, REST, WORD
 from field.settle import SETTLE
@@ -31,6 +31,11 @@ def sky_turned(old, new):
     return '雾散了，下次起雾再来吧。' if old == '薄雾' else '起雾了，等雾散了再来吧。'
 
 
+# Places that are about the battle itself. Everywhere else a story is told, and numbers and types
+# would talk into it.
+ADVISED = {'gym', 'elite', 'legend'}
+
+
 class Panels:
     """Mixed into Expedition. A panel is (key, ticket); the ticket makes each button work once."""
 
@@ -47,10 +52,10 @@ class Panels:
             mine = (ticket, self.life.offset+self.now, self.sky)
             self.opened = (mine, self.opened[1]) if i == 0 else (self.opened[0], mine)
         with self.as_of(*self.opened[i][1:]):
-            self.telling = False
+            self.long_page = False
             point = self.panel_now(i)
         # The client reports the last page of a long talk (heard_out in dialogue.py).
-        return dict(point, long=True) if self.telling else point
+        return dict(point, long=True) if self.long_page else point
 
     @contextmanager
     def as_of(self, clock, sky):
@@ -144,15 +149,13 @@ class Panels:
         # The advice about the lead partner changes with the team; it is no news to a friend who
         # heard the rest (tick_dialogue).
         point['news'] = point['text']
-        if s['form'] and kind != 'clue':
+        if s['form'] and kind in ADVISED:
             point['text'] += '\n'+self.battle_advice(i, s, buttons)
         return point
 
     def battle_advice(self, i, s, buttons):
-        lead = self.players[i]['lead']
-        text = say('{foe} Lv.{level}。首发{mon}对它{verdict}：{advice}。', foe=FORMS[s['form']],
-                   level=self.spot_level(i, s), mon=FORMS[lead], verdict=verdict(lead, s['form']),
-                   advice=advice(lead, s['form']))
+        text = say('对手是 Lv.{level} 的{foe}。{advice}', foe=FORMS[s['form']],
+                   level=self.spot_level(i, s), advice=advice(self.players[i]['lead'], s['form']))
         if s['kind'] == 'gym' and any(cmd in ('fight', 'coop') for cmd, _ in buttons):
             text += '\n馆主战无法撤退。落败会扣除一半金币。'
         return text

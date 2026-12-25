@@ -477,7 +477,9 @@ export function camera(trip, me, cx, cy, pos, t, shared) {
   // Two halves of one picture turn away together or not at all. They are drawn one after the other,
   // so both go by what both wanted in the picture before: a frame apart, the picture would tear.
   const other = cameras[1 - me]
-  C.before = C.wants; C.wants = !!goal
+  // A shared picture asks for both cameras while it draws each half: the second time nothing changes.
+  if (C.t !== t) C.before = C.wants
+  C.wants = !!goal
   if (shared && !(C.before && other && (other.t === t ? other.before : other.wants))) goal = null
   const dt = clamp(t - C.t, 0, .1)
   C.t = t
@@ -600,6 +602,7 @@ export function draw(art, c, objects, trip, view, t, ids, players) {
     if (!seen(u, v)) continue
     if (s.id === 'ranch_sheep') labels.partner(u, v).forEach(labels.keepFree)
     else if (s.id !== 'farm_kite') labels.keepFree(s.id === 'farm_ewe' ? whole(u, v) : labels.resident(u, v))
+    if (s.id === 'ranch_fraud') labels.keepFree(labels.resident(u + 25, v + 5)) // Xiaomang beside him
     if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, nearest(players, s.z, u, v, near), t, now, up, u - q, atLamb(trip, players, s.z), layingNow(trip, t)?.id === 'ranch_sheep')
     else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, near, t, now, ids, caught, onto(s))])
     else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, near, t, now, ids, acts.strap, onto(s))])

@@ -31,6 +31,8 @@ JUMPS.setdefault(TOWN, set()).update((_x+_n, _y) for _x, _y, _k in FENCES for _n
 ON_TIME, OFF_TIME = 1.35, .5
 # distance it runs up from; without that much free ground it comes out of a ball
 GLIDE, GLIDE_MIN = 180, 64
+BERTH = 60  # how far from a person a mount stops beside them: the rider gets off in between
+BERTH_NEAR = 74  # stopping this close to somebody means them
 STOP_NEAR = 100  # ride there first when the target is further than this, then get off
 WALK_HOME = 104  # speed at which a borrowed one walks home (same value in steeds.js)
 # how long it stands while rearing, and the pause before it rears again
@@ -69,6 +71,7 @@ class Steeds:
         self.steed_hop_at = [0, 0]  # time of the jump
         self.steed_retry = [None, None]  # goal for which a new route was already searched
         self.steed_checked = [None, None]  # goal already checked for a straight run
+        self.steed_parked = [False, False]  # it has already looked for its place at this stop
         self.steed_far = {}  # (seat, index) -> cells ridden but not yet written to the book
 
     def steed_country(self, i, z):
@@ -95,18 +98,71 @@ class Steeds:
         found = self.mount_ready(i, kind='land')
         return found if found and cell(p['pos']) in self.dry_land(i, p['region']) else None
 
-    def steed_beside(self, i, at, skip=(), far=26):
-        """A place to stand beside `at`: left or right, then above or below, else the same place."""
+    def steed_beside(self, i, at, skip=(), far=26, off=False):
+        """A place to stand beside `at`: left or right, then above or below, else the same place.
+        off: for a rider who gets off: not in somebody, not before the friend, and near the person
+        they stopped at.
+        """
+        from field.placing import clash  # which imports the stories, and those import this
         z = self.players[i]['region']
         walls = self.walls(i, z)
+        free = []
         for gap in (far, far-9):
             for dx, dy in ((-1, 0), (1, 0), (0, 1), (0, -1), (-.7, .7), (.7, .7), (-.7, -.7),
                            (.7, -.7)):
                 spot = [round(at[0]+dx*gap, 1), round(at[1]+dy*gap, 1)]
                 if (clear(spot, z, walls) and visible(at, spot, z, walls)
                     and all(math.dist(spot, s) > 16 for s in skip)):
-                    return spot
-        return list(at)
+                    free.append(spot)
+        if off:
+            friend, person = self.steed_friend(i), self.steed_person(z, at)
+            alone = [s for s in free if not self.hides(s, z)]
+            free = [s for s in alone if not friend or not clash(s, friend, False)] or alone or free
+            if person:
+                free.sort(key=lambda s: abs(math.dist(s, person)-(BERTH-26)))
+        return free[0] if free else list(at)
+
+    def steed_person(self, z, at):
+        """Whom somebody means who stops here, or None."""
+        near = min(self.people(z), key=lambda q: math.dist(q, at), default=None)
+        return near if near and math.dist(near, at) < BERTH_NEAR else None
+
+    def steed_friend(self, i):
+        """Where the friend stands, or lands, or None. Not whoever sits on the same mount."""
+        q = self.players[1-i]
+        if q['region'] != self.players[i]['region'] or self.rider_mate(i) is not None:
+            return None
+        r = q.get('ride')
+        return r.get('to') or r['at'] if r else q['pos']
+
+    def steed_park(self, i, r, walls):
+        """Whoever lets go near a person is taken to a place beside them, the friend to the other
+        side. True while on the way there."""
+        if self.steed_parked[i]:
+            return bool(self.paths[i])
+        z, at = r['z'], r['at']
+        person = self.steed_person(z, at)
+        if not person or r['v'] > 45:
+            return bool(person)
+        self.steed_parked[i] = True
+        friend = self.steed_friend(i)
+        side = 1 if at[0] > person[0] else -1
+        if friend and math.dist(friend, person) < STOP_NEAR:
+            # Both on one side: whoever stopped first keeps it, else the nearer to it does.
+            other = friend[0]-person[0]
+            nearer = (at[0]-person[0])*side > abs(other)
+            if other*side > 0 and (self.steed_parked[1-i] or not self.players[1-i].get('ride') or not nearer):
+                side = -side
+        for turn in (side, -side):
+            spot = [person[0]+turn*BERTH, person[1]]
+            if friend and turn != side and math.dist(friend, spot) < BERTH:
+                continue
+            if clear(spot, z, walls):
+                way = self.steed_way(at, spot, z, walls) if math.dist(at, spot) > 12 else []
+                if way and sum(math.dist(a, b) for a, b in zip([at, *way[::-1]], way[::-1])) < 320:
+                    self.paths[i] = way
+                return bool(way)
+        return False
 
     def steed_from(self, i, at):
         """Where it runs up from: the longest straight line of visible free ground, sideways first
@@ -186,7 +242,7 @@ class Steeds:
         at, taken = self.steed_at(r), []
         for seat in self.steed_crew(i):
             q = self.players[seat]
-            spot = self.steed_beside(seat, at, taken)
+            spot = self.steed_beside(seat, at, taken, off=True)
             taken.append(spot)
             q['ride'].pop('hop', None)
             q['ride'].update(ph='off', t=self.now, k=0, v=0, at=at, to=spot)
@@ -202,7 +258,7 @@ class Steeds:
         for seat in self.steed_crew(i):
             q = self.players[seat]
             gone = q.pop('ride')
-            q.update(pos=self.steed_beside(seat, at, taken), moving=False)
+            q.update(pos=self.steed_beside(seat, at, taken, off=True), moving=False)
             taken.append(q['pos'])
             self.steed_then[seat] = None
             if moor and gone['seat'] == 0:
@@ -236,6 +292,8 @@ class Steeds:
         if self.walk_to[i]:
             p, dest = self.players[i], self.walk_to[i][0]
             self.paths[i] = route(p['pos'], dest, p['region'], True, self.walls(i, p['region']))
+        else:
+            self.make_room(i)  # getting off is an arrival
 
     def steed_act(self, i, r, action, value):
         """Actions while riding. Return True when done, False to treat it as if walking (the mount
@@ -392,7 +450,9 @@ class Steeds:
             pass
         elif axis and axis[2] > self.now:
             want = axis[0], axis[1]
-        elif self.paths[i] or self.walk_to[i]:
+            self.steed_parked[i] = False
+        elif (self.paths[i] or self.walk_to[i]
+              or not self.steed_halt[i] and self.steed_park(i, r, walls) and self.paths[i]):
             want = self.steed_follow(i, r, walls, dt)
             if (not self.players[i].get('ride') or r['ph'] != 'ride' or r['z'] != z
                 or r['at'] is not at):

@@ -33,6 +33,7 @@ class Start(unittest.IsolatedAsyncioTestCase):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.spare = bridge.Spare()
+        self.addAsyncCleanup(self.spare.close)
         self.children = []
         for patch in (mock.patch.dict('os.environ', PROLOGUE_DATA=folder.name),
                       mock.patch.object(bridge, 'SLOTS', asyncio.Semaphore(4)),

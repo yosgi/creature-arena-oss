@@ -14,7 +14,8 @@ from i18n import listing, say
 from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
 from stories import ranch_lines
-from stories.ranch_blanket import BLANKET, CARRY, EWE, RANCH, SHED, SLEEPERS, RanchBlanket
+from stories.ranch import FRAUD
+from stories.ranch_blanket import BLANKET, CARRY, EWE, LAMB, RANCH, SHED, SLEEPERS, RanchBlanket
 from stories.ranch_eggs import BIRD, COUNT_HOME, DOGS, ranch_eggs
 from stories.ranch_letter import (DAIRYMAID, FLOWN, KITE, KITE_KID, LETTER, REPLY, RanchLetter,
                                   letter_broken_off, letter_open, letter_sent, letter_turns_back)
@@ -445,6 +446,24 @@ CARDS = {
 }
 
 
+NEST = (44, 16)  # where the partner sleeps that carried the letter, tiredBird() in web/ranch_people.js
+
+
+def people_here(field, z):
+    """Everybody the pages of the ranch draw themselves (web/ranch_people.js), unless they are running."""
+    if z != RANCH:
+        return ()
+    out = []
+    for key in (LAMB, EWE, DOG, FRAUD):
+        s = field.place_now(SPOTS[key], z)
+        if s and not s.get('flee'):
+            x, y = center(s['x'], s['y'])
+            out += [[x, y], [x+25, y+5]] if key == FRAUD else [[x, y]]  # Xiaomang stands beside Axiang
+    if field.letter_sleeper():
+        out.append(center(*NEST))
+    return out
+
+
 EPISODE = Episode(
     'ranch_life', RanchLife,
     start=lambda f: f.init_farm(),
@@ -454,6 +473,19 @@ EPISODE = Episode(
     register=register,
     places=frozenset(STORY),
     talks=frozenset(STORY),
+    again={
+        WEAVER: 'she tells where the blanket goes until it was heard, and shortly while it is carried',
+        KITE_KID: 'he says it again until the answer comes',
+    },
+    told={
+        WEAVER: lambda f, i: WEAVER in f.seen[i],
+        SHEPHERD: lambda f, i: SHEPHERD in f.seen[i],
+        KITE_KID: lambda f, i: KITE_KID in f.seen[i],
+        'farm_woven': lambda f, i: CARRY in f.flags or BLANKET in f.flags,
+        'farm_reply': lambda f, i: REPLY in f.flags,
+    },
+    attends=lambda f, i: f.farm_attends(i),
+    people=people_here,
     visible=lambda f, key: f.farm_visible(key),
     visit=lambda f, i, key, s: f.farm_visit(i, key),
     touch=lambda f, i, key: f.farm_cover(i, key),

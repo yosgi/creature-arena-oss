@@ -31,7 +31,9 @@ from field.roads import Roads
 from field.signs import Signposts
 from field.story_partners import StoryPartners
 from field.dialogue import Dialogue
+from field.placing import Placing
 from field.settle import Settling
+from field.somebody import Somebody
 from field.together import Together
 from field.walking import Walking
 from field.wild_moves import WildMoves
@@ -43,7 +45,7 @@ from world.regions import (MAPS, ROADWORKS, SITES, START, TILE, TOWN, WIDTH, rou
 
 # Gyms and Roads come before the classes whose methods they extend.
 class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMoves, Captures,
-            Encounters, Interactions, Records, StoryPartners, Dialogue, Settling, Together, Walking,
+            Encounters, Interactions, Records, StoryPartners, Dialogue, Settling, Together, Placing, Somebody, Walking,
             MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
     # Places that are not open yet (regions.ROADWORKS). Tests of the older chapters replace this
     # with an empty set.
@@ -56,8 +58,9 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.now = self.serial = 0
         self.axis, self.paths = [None, None], [[], []]
         self.events, self.cooldown = [None, None], [0, 0]
-        # For a few seconds after a battle, aggressive wild partners do not attack.
+        # Until then aggressive wild partners do not attack (field/wild_moves.py).
         self.grace = [0, 0]
+        self.attacked = {}  # region: the species that attacked there last, and when
         self.last_seen = [None, None]  # region and place of each trainer, see notice_arrivals
         self.fights = [None, None]
         self.results = [None, None]
@@ -98,6 +101,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.brain = self.refresh = self.last_refresh = 0
         self.tracking = [None, None]
         self.init_skills()
+        self.init_placing()
+        self.init_somebody()
         self.init_play()
         for i, p in enumerate(players):
             starter = PARTNERS[p['partner']]['id']
@@ -214,7 +219,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             if (isinstance(value, list) and len(value) == 2
                 and all(type(n) is int and 0 <= n < WIDTH*TILE for n in value)):
                 self.stroll(i)
-                self.paths[i] = route(p['pos'], value, z, blocked=self.walls(i, z))
+                self.paths[i] = route(p['pos'], self.beside_somebody(i, value), z,
+                                      blocked=self.walls(i, z))
         elif action == 'approach' and type(value) is int:
             m = self.local[z].get(value)
             if m and math.dist(m['pos'], p['pos']) < 600:
@@ -237,7 +243,12 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         elif action in ('sign', 'warp', 'fly'):
             self.sign_act(i, action, value)
         else:
+            before = self.panel[:]
             self.trip_action(i, action, value)
+            for seat, panel in enumerate(before):
+                if panel != self.panel[seat]:
+                    self.talk_read(seat, panel)
+            self.count_heard()
 
     def busy(self, i, include_walk=True):
         p = self.players[i]
@@ -259,6 +270,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.tick_skills()
         rolling = any([step(self, dt) for step in hooks('tick')])
         self.tick_players(dt)
+        self.tick_placing()
         self.tick_dialogue()
         self.tick_cards()
         # At rest avoid streaming the whole landscape at LAN movement rates.
@@ -327,5 +339,6 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                                      notice=self.notices[i] if self.notices[i]
                                      and self.now-self.notices[i][0] < 4 else None,
                                      busy=self.now < self.cooldown[i], **self.life.view(self, i),
+                                     attend=self.attend_view(z),
                                      **self.travel_view(i), **self.skills_view(i),
                                      **self.play_view(i)))

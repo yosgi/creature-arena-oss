@@ -114,11 +114,12 @@ class Eggs(EggHints, EggCast):
         p, z = self.players[i], egg.z
         self.stop(i)
         if dist(p['pos'], there) <= egg.reach-4:
-            return self.egg_press(egg, i)
+            self.egg_press(egg, i)
+            return self.make_room(i, there)
         walls = self.walls(i, z)
         beside = [center(*n) for n in neighbours(*cell(there)) if clear(center(*n), z, walls)]
         goals = beside or [there]
-        self.paths[i] = route(p['pos'], min(goals, key=lambda q: dist(q, p['pos'])), z, travel=True,
+        self.paths[i] = route(p['pos'], self.own_place(i, [there], goals, reach=egg.reach-4), z, travel=True,
                               blocked=walls)
         if self.paths[i]:
             self.egg_walk[i] = egg

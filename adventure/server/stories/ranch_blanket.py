@@ -161,6 +161,11 @@ class RanchBlanket:
         """Both hands are at the blanket, until it lies well or they take a step."""
         return '嘘，先等它睡稳。' if i in self.farm_hands and self.now < self.farm_warm else ''
 
+    def farm_attends(self, i):
+        """The sheep that this trainer is laying the blanket on, or None."""
+        act = self.ranch_acts.get('blanket')
+        return center(*act['spot']) if act and self.farm_holds(i) else None
+
     def tick_hands(self):
         for seat, pos in list(self.farm_hands.items()):
             p = self.players[seat]

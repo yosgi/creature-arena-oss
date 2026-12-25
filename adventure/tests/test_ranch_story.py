@@ -11,7 +11,7 @@ from stories.ranch import (
     PAID, RANCH, RETURN, RUN_PATH, RUN_TIME, SHEEP, SHEEP_HOME,
 )
 from world.places import SPOTS
-from world.regions import MAPS, Z, center
+from world.regions import MAPS, Z, cell, center
 
 
 class RanchStoryTest(unittest.TestCase):
@@ -142,6 +142,57 @@ class RanchStoryTest(unittest.TestCase):
         self.inspect_bell(1)
         self.assertTrue(any('纸条是阿牧写的' in text for text in self.bell))
         self.assertNotIn('told:ranch_clue', field.seen[1])
+
+    def test_the_clue_comes_back_with_amu_when_the_connection_broke(self):
+        field = self.start()
+        self.choose(0, 'refuse', self.talk(0))
+        self.away(1)
+        x, y = MAPS[HUT]['inspect']
+        field.players[0].update(region=HUT, pos=center(x, y+2))
+        self.assertTrue(field.ranch_evidence(0))
+        before = field.actions(0)
+        self.assertTrue(any('是我。我刚给小卷梳完毛' in row['text'] for row in before['dialogue']))
+        field.talk_left(0)
+        field.panel[0] = None
+        # Meanwhile the friend is on the ranch, so Amu could be out with them.
+        field.players[1].update(region=RANCH, pos=center(34, 30))
+        field.players[0]['moving'] = False
+        field.talk_back(0)
+        after = field.actions(0)
+        self.assertGreater(after['ticket'], before['ticket'])
+        self.assertEqual(before['dialogue'], after['dialogue'])
+        # Heard to its end and closed, it stays away.
+        field.act(0, 'heard', after['ticket'])
+        field.act(0, 'dismiss', after['ticket'])
+        field.talk_left(0)
+        field.talk_back(0)
+        self.assertIsNone(field.panel[0])
+
+    def test_what_an_old_save_has_done_is_not_told_from_the_start(self):
+        field = self.start()
+        for flag, name in ((CHOICE, 'ranch_offer'), (EVIDENCE, 'ranch_clue'), (FRAUD, 'ranch_expose'), ('farm_reply', 'farm_reply')):
+            for seat in (0, 1):
+                field.seen[seat].pop('told:'+name, None)
+            field.flags.pop(flag, None)
+            field.load_long(None)
+            self.assertFalse(field.heard_long(0, name), name)
+            field.flags[flag] = '1'
+            field.load_long([name])  # a save that knows this talk has written down who heard it
+            self.assertFalse(field.heard_long(0, name), name)
+            field.load_long(None)
+            self.assertTrue(field.heard_long(0, name) and field.heard_long(1, name), name)
+
+    def test_trainers_walk_round_everybody_the_story_draws(self):
+        field = self.start()
+        cells = lambda: {cell(p) for p in field.people(RANCH)}
+        self.assertLessEqual({(33, 29), (34, 29), (33, 32), (44, 29)}, cells())  # the two, the lamb and the ewe
+        for spot in ((33, 29), (33, 32), (44, 29)):
+            self.assertIn(spot, field.people_cells(RANCH))
+        self.choose(0, 'refuse', self.talk(0))
+        self.inspect_bell(0)
+        self.choose(0, 'fight', self.talk(0))
+        field.flags[FRAUD] = '1'
+        self.assertNotIn((34, 29), cells())  # they have run away
 
     def test_other_seat_can_investigate_and_win_and_each_gets_their_share_back(self):
         field = self.start()

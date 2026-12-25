@@ -9,7 +9,8 @@ from transport.direct import DirectHost
 from rooms.room import join, leave, loop, refuse
 from rooms.saves import directory
 from battle import bridge
-from transport.resources import FILES, art_notice
+from transport.arena_build import arena_notice
+from transport.resources import BUNDLE, FILES, art_notice
 from transport.static_data import DATA, INFO
 from transport.build_id import server_build
 
@@ -147,6 +148,7 @@ if __name__ == '__main__':
         app = make_app(network)
         print(f'Devices in the same Wi-Fi can open {network.origin}/ . Press Ctrl+C to stop.')
     app['forgiving'] = True
-    if notice := art_notice():
-        print(notice)
+    for notice in (art_notice(), arena_notice(BUNDLE)):
+        if notice:
+            print(notice, flush=True)
     web.run_app(app, host=host, port=port, access_log=None, handle_signals=True)

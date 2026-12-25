@@ -244,13 +244,14 @@ class ActionButton(unittest.TestCase):
         r = self.run_node("""
           const W=await import(%s), C=await import(%s), n=await import(%s), m=await import(%s)
           W.initWorld({field:{tile:24,forms:{},zones:[],rooms:[],looks:[],items:{}},partners:[]},{})
+          let t=0
           const main=(row,face,wall)=>{
             const rows=['#######','#.....#',wall?'#####.#':'#.....#','#.....#','#.....#','#######']
             W.enterRegion(0,{item:'x',rows,inspect:[5,4],gates:[],furniture:[['小羊的窝',2,1,1,1,'']]})
             C.setState({players:[{face,pos:[60,row*24+12]},{pos:[84,row*24+12]}],scene:{lines:[null,null],people:[],signs:[],routes:[],glints:[],trip:null}},0)
             n.promptNear(60,row*24+12)
             const r=a.decide({interact:a.interactCandidate(n.interactPick),wild:null})
-            m.pickMate(r,{b:{near:true},me:0,name:'小薇'},1e6)
+            m.pickMate(r,{b:{near:true},me:0,name:'小薇'},t+=1e6)
             return [r.primary,n.interactPick?.id??null]
           }
           console.log(JSON.stringify([main(2,4),main(3,4),main(3,0),main(4,4),main(3,4,true)]))
@@ -411,15 +412,38 @@ class ActionButton(unittest.TestCase):
                             % json.dumps([english[n] for n in names]))
         self.assertFalse([text for text in got if '…' in text])
 
+    def test_joining_a_battle_takes_the_large_key(self):
+        r = self.run_node('''
+          const by=(r,asked,door)=>{ if(door) r.door=true; a.joinFirst(r,asked); return [r.primary,r.chip,r.extra??null] }
+          console.log(JSON.stringify([by({primary:'interact',chip:'throw'},true),by({primary:null,chip:null},true),
+            by({primary:'interact',chip:null},true,true),by({primary:'interact',chip:'throw'},false),
+            by({primary:'throw',chip:'interact'},true,true)]))''')
+        self.assertEqual([['join', 'interact', 'throw'], ['join', None, None], ['join', None, 'interact'],
+                          ['interact', 'throw', None], ['join', 'interact', 'throw']], r)
+        # One source for the words: the hint above the head is read from the button.
+        dock = (WEB / 'field/action_dock.js').read_text(encoding='utf-8')
+        self.assertIn("join:'joinWild'", dock)
+        self.assertIn("setLabel($('joinWild'),'duel',tr('一起打')", dock)
+        self.assertNotIn('wildJoinBar', ''.join(p.read_text(encoding='utf-8') for p in [WEB / 'field.js', *WEB.glob('css/*.css')]))
+
+    def test_what_is_too_hard_is_said_in_a_word(self):
+        r = subprocess.run(['node', '--input-type=module', '-e', '''
+          globalThis.document={documentElement:{lang:'zh'}}
+          const s=await import(%s)
+          console.log(JSON.stringify([s.label({who:'小火龙',move:'居合斩',kind:'cut'}),...['cut','smash','strength'].map(kind=>s.label({who:'',kind}))]))'''
+          % json.dumps((WEB / 'skills.js').as_uri())], capture_output=True, text=True, timeout=60)
+        self.assertEqual(['让小火龙用居合斩', '砍不断', '敲不碎', '推不动'], json.loads(r.stdout or r.stderr))
+
     def test_overhead_prompt_has_two_parts(self):
         r = self.run_node('''
           const drawn=[], c={measureText:s=>({width:s.length*8}),beginPath(){},fill(){},roundRect(x,y,w){drawn.push(['box',x,w])},fillText(s,x){drawn.push([s,x,this.fillStyle])}}
           const text=a.overhead('F','进门','旧校舍')
           a.drawOverhead(c,text,100,50,'#ffe58a',9)
-          console.log(JSON.stringify([text,a.overhead('A','投球'),a.overhead('A','查看','邀请暴鲤龙一起同行去旅行'),drawn]))''')
+          console.log(JSON.stringify([text,a.overhead('A','投球'),a.overhead('A','好像需要力气很大的伙伴'),a.overhead('A','查看','邀请暴鲤龙一起同行去很远的地方旅行'),a.overhead('A','Look at','the old windmill on the hill'),drawn]))''')
         self.assertEqual(['F 进门\n旧校舍', 'A 投球'], r[:2])
-        self.assertEqual('A 查看\n邀请暴鲤龙一起…', r[2])
-        box, detail, main = r[3]
+        # never cut off: what would be too long is only on the button
+        self.assertEqual(['A 好像需要力气很大的伙伴', 'A 查看', 'A Look at\nthe old windmill on the hill'], r[2:5])
+        box, detail, main = r[5]
         self.assertEqual(('旧校舍', 'F 进门'), (detail[0], main[0]))
         self.assertGreater(detail[1], main[1] + len(main[0])*8 + 4)  # a gap between the two parts
         self.assertNotEqual(detail[2], main[2])
@@ -493,6 +517,10 @@ class Wiring(unittest.TestCase):
         # A never accepts an invitation
         self.assertIn("['A', ['reel', 'joinWild', 'joinTown', 'primary', 'go', 'ok']]", pad)
         self.assertIn("['X', ['reel', 'chip']]", pad)
+        # What a friend's battle pushed off the small key: the key that also says no to the friend, who comes first.
+        self.assertIn("['B', ['declineTrip', 'passTown', 'extra']]", pad)
+        self.assertIn("tapIf('declineTrip') || tapIf('passTown') || tapIf('extra')", game)
+        self.assertIn("k === 'g' && $('actionDock')", game)
         self.assertIn("['Y', ['acceptTrip', 'journalQuick']]", pad)
         self.assertIn("k === 'f' ? 'chip' : 'primary'", game)
         y_actions = "tapIf('acceptTrip') || tapIf('journalQuick')"

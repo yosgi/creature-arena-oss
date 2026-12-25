@@ -48,7 +48,7 @@ import {
 } from './field/bag.js'
 import { openBook, ask, dropCrewHold, crewSync, crewPress, crewBack } from './field/crew.js'
 import { guide, guideKey } from './field/guide.js'
-import { actionNow, layoutActions, mateNow, ownFocus } from './field/action_dock.js'
+import { actionNow, layoutActions, mateNow, ownFocus, tooEarly } from './field/action_dock.js'
 import * as mate from './field/mate.js'
 import * as bond from './world/bond.js'
 import * as egg from './world/eggs.js'
@@ -71,6 +71,7 @@ export {
 export { freedLine, duplicates, quoteMatches, askNonceNow, crewShortcut } from './field/crew.js'
 export { scrollGuide } from './field/guide.js'
 export { actionButton } from './field/action_dock.js'
+export { missed as actionMissed } from './field/mate.js'
 export { arriving } from './field/arriving.js'
 export { battleUI, updateBattle } from './field/battle_bar.js'
 
@@ -107,7 +108,7 @@ export function room(code) {
   roomCode=code
   lastGain=keptGain=null
   texts.forget()
-  notices.length=noticeAt=0
+  dropNotices()
   titles.reset()
   fishing.forget()
   townUi.hide()
@@ -116,7 +117,7 @@ export function reset() {
   roomCode=null
   lastGain=keptGain=null
   texts.forget()
-  notices.length=noticeAt=0
+  dropNotices()
   titles.reset()
   fishing.forget()
   townUi.hide()
@@ -130,12 +131,15 @@ export function reset() {
   clearTimeout(notice)
   dismissReward()
   pendingUntil = 0
-  lastSigns = lastWarp = stood = null
+  lastSigns = lastWarp = stood = place = null
   waiting = false
   awaitSign(null)
 }
 const texts=placeTexts()
+// A region whose data came while the buttons of the field were gone (a battle): entered once they are back.
+let missed=null
 function changeRegion(z) {
+  missed=null
   if(texts.enter(z)) hideToast()
   requestRegion(z)
   awaitSign(null)
@@ -149,14 +153,16 @@ function changeRegion(z) {
   $('inspectPlace').hidden=true
   $('ui').classList.toggle('indoors',z>=index.zones.length)
   loadArea(z).then(data=>{
-    if(requested!==z || !$('atlas')) return
+    if(requested!==z) return
+    if(!$('atlas')) { missed=z; return }
     enterRegion(z,data)
     $('atlas').disabled=$('fieldMenu').disabled=false
     update(state,seat)
   }).catch(()=>{
-    if(requested!==z || !$('atlas')) return
+    if(requested!==z) return
+    if(!$('atlas')) { missed=z; return }
     toast(tr('地图载入中断，正在重试'))
-    setTimeout(()=>{if(requested===z && $('atlas')) changeRegion(z)},1800)
+    setTimeout(()=>{ if(requested===z) $('atlas') ? changeRegion(z) : missed=z },1800)
   })
 }
 function updateLife(a) {
@@ -247,11 +253,10 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
     '</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e8b447" stroke="#ffe4a0" stroke-width="2"/><path d="M12 6l4 6-4 6-4-6Z" fill="#fff1b2"/></svg><strong></strong></div><button id="quickBall" aria-label="' +
     tr('切换球') + '"></button></div></div><section id="requestBar" hidden><span id="requestText"></span><button class="gold" id="acceptTrip">' + tr('接受') +
     '<small class="keyHint">Y</small></button><button id="declineTrip">' + tr('婉拒') +
-    '</button></section><section id="wildJoinBar" hidden><button class="gold" id="joinWild">' + tr('加入战斗') +
     '</button></section><button id="reel" hidden></button><button id="cutLine" hidden>' + tr('剪线') +
     '</button><div class="stick" id="stick"><div></div></div><section class="catchControls" id="actionDock"><div id="wildFocus"></div><div class="actionGrid"><button id="sneak">' +
     tr('潜行') +
-    '</button><button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button><button id="rideMain" hidden></button><button id="rideSide" hidden></button><button id="mateButton" hidden></button><button id="eggBall" hidden></button><button id="challenge" hidden><i></i><span>' +
+    '</button><button id="joinWild" hidden></button><button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button><button id="rideMain" hidden></button><button id="rideSide" hidden></button><button id="mateButton" hidden></button><button id="eggBall" hidden></button><button id="challenge" hidden><i></i><span>' +
     tr('挑战') + '</span></button><button id="throwBall" hidden><i></i><span>' + tr('投球') +
     '</span></button></div></section><figure id="storyPhoto" hidden><canvas width="320" height="174" role="img" aria-label="' + tr('照片') +
     '"></canvas></figure><section id="storyDialogue" role="region" aria-label="' + tr('剧情对话') +
@@ -263,8 +268,10 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   $('journalQuick').onclick=()=>openMenu('journal')
   $('quickBall').onclick=cycleBall
   for(const tab of $('fieldMenuTabs').children) tab.onclick=()=>openMenu(tab.dataset.menuPage)
-  $('reel').onclick=()=>send('reel')
-  $('cutLine').onclick=()=>send('reel','cut')
+  $('actionDock').addEventListener('click',tooEarly,true)
+  $('reel').onclick=pullUp
+  // On a phone it lies where the rod button was a moment ago.
+  $('cutLine').onclick=()=>{ if(!fishing.hasty()) send('reel','cut') }
   townUi.mount(send,beep,art,ids)
   fishing.mount(send,beep,new Proxy({},{get:(_,k)=>map?.forms?.[k]||map?.names?.[k]}))
   const dialog=$('fieldSheet')
@@ -306,25 +313,34 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
 }
 // waiting: an arrival is still dark. stood: where this player was in the last state.
 let waiting=false, stood=null
-// Notices of the server still to be shown. Those of a dark arrival come one after the other when the
-// picture opens; a single one shows at once.
-const notices=[], NOTICE_MS=2400
-let noticeAt=0
-function hearNotice(message) {
-  if(texts.fresh(message)) notices.push(message)
+// The map of the last state, although perhaps not loaded yet.
+let place=null
+// Notices of the server still to be shown: { message, dark, full }. One heard in the dark belongs to
+// that arrival: it gets its full time once the picture is open, and stays behind when the map changes
+// first. Any other shows at once in place of the last one, or as soon as those had their time.
+let notices=[], noticeAt=0
+const NOTICE_MS=2400
+function dropNotices() { notices=[]; noticeAt=0 }
+function hearNotice(message,dark) {
+  if(texts.fresh(message)) notices.push({message,dark,full:dark})
   // The same one again, now perhaps marked as told.
-  else if(message && notices.at(-1)?.[0]===message[0]) notices[notices.length-1]=message
+  else if(message && notices.at(-1)?.message[0]===message[0]) notices.at(-1).message=message
+}
+// On a new map: what was heard while the last one was in view still comes, after this arrival.
+function carryNotices() {
+  notices=notices.filter(n=>!n.dark)
+  for(const n of notices) n.full=true
+  noticeAt=0
 }
 function showNotices(now=performance.now()) {
   while(notices.length && now>=noticeAt) {
-    const [,text,cue,told]=notices.shift()
+    const {message:[,text,cue,told],full}=notices.shift()
     if(!told)toast(cue==='invitation'?townUi.keyed(text,state.scene.invited):text)
     beep(cue==='invitation'?'notice':cue||'notice')
-    noticeAt=notices.length ? now+(told?500:NOTICE_MS) : 0
+    noticeAt=full ? now+(told?500:NOTICE_MS) : 0
   }
 }
-// A creature gained while an arrival is dark gets its card afterwards; the server repeats it for only
-// eight seconds. What the first state after opening the page already holds is an old one.
+// A creature gained while an arrival is dark gets its card afterwards. What the first state after opening the page already holds is an old one.
 let keptGain=null
 function keepGain({gain}) {
   if(lastGain===null) lastGain=gain?gain[0]:0
@@ -337,13 +353,15 @@ export function resume(s,me) {
 export function update(s,me) {
   setState(s,me)
   const p=s.players[me], [x,y]=p.pos, a=s.scene
-  // The server repeats a notice for only four seconds.
-  hearNotice(a.notice)
+  if(place!==p.region && place!==null) carryNotices()
+  place=p.region
+  // The server repeats a notice for only four seconds, a gain for eight.
   if (p.region!==region) {
+    hearNotice(a.notice,true)
     keepGain(a)
     titles.arrive(p.region,a.trip?.title)
     $('ui').classList.add('arriving')
-    if(requested!==p.region) changeRegion(p.region)
+    if(requested!==p.region || missed===p.region) changeRegion(p.region)
     return
   }
   $('ui').classList.toggle('indoors',indoor)
@@ -356,6 +374,7 @@ export function update(s,me) {
   if(dark) {
     if(!waiting) holdChoice(null)
     waiting=true
+    hearNotice(a.notice,true)
     keepGain(a)
     // A fresh page shows money and balls at once, not empty frames.
     if(a.bag && !$('quickBall').dataset.ball) updateFieldWallet(a)
@@ -363,6 +382,7 @@ export function update(s,me) {
     return
   }
   waiting=false
+  hearNotice(a.notice,false)
   // A newly unlocked signpost shows a small card; travelling fades in, also within a region.
   const signKey=seat+':'+(a.signs||[]).join(',')
   if(lastSigns && lastSigns.split(':')[0]===String(seat)) {
@@ -392,18 +412,6 @@ export function update(s,me) {
   school.sfx(a.trip?.school,beep)
   gymGreeting(a.gymGreeting)
   const nearbyBattle=!a.trip?.hush?.[me] && a.joinWild
-  $('wildJoinBar').hidden=!nearbyBattle
-  if(nearbyBattle){
-    // As on the action button, the span is the verb and the small text what it applies to; the hint
-    // above the head shows both.
-    const [verb,what]=[tr('一起打'),s.players[1-me].name+' · '+nearbyBattle.name], b=$('joinWild')
-    if(b.textContent!==verb+what){
-      b.innerHTML='<span></span><small></small>'
-      b.firstChild.textContent=verb
-      b.lastChild.textContent=what
-    }
-    $('joinWild').onclick=()=>send('joinWild',nearbyBattle.id)
-  }
   promptNear(x,y)
   showNotices()
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)
@@ -430,7 +438,7 @@ export function update(s,me) {
   $('sneak').hidden=!!p.ride && !mounts.onLand(p)
   $('wildFocus').textContent=empty && target && !down?tr('{name} Lv.{level} · 没球了', { name: map.names[target[1]], level: target[6] }):
     empty && down?tr('{name} · 趴下了\n精灵球用完了', { name: map.names[target[1]] }):catchLabel(target,p)
-  layoutActions(s,me,x,y,dist,down,empty)
+  layoutActions(s,me,x,y,dist,down,empty,nearbyBattle)
   mate.updateMate(storyActive()||$('fieldSheet').open)
   $('atlas').lastChild.textContent=title(region)
   drawMap($('atlas').firstChild)
@@ -477,6 +485,9 @@ export function update(s,me) {
   })
 }
 
+// Pull the rod up, telling what this page shows: its float may go under a little before the server's.
+function pullUp() { send('reel',fishing.biting()?'bite':null) }
+
 export function tap(e) {
   if(!view || !state || townUi.active() || arriving()) return
   const x=Math.round(view.x+e.clientX*view.w/innerWidth), y=Math.round(view.y+e.clientY*view.h/innerHeight)
@@ -487,7 +498,7 @@ export function tap(e) {
   if(state.scene.lines[seat]) {
     const {x:a,y:b}=state.scene.lines[seat]
     if(fishing.active()) return
-    if(Math.hypot(a*tile+12-x,b*tile+12-y)<32) send('reel')
+    if(Math.hypot(a*tile+12-x,b*tile+12-y)<32) pullUp()
     else if('.,=+'.includes(map.rows[j]?.[i])) send('move',[x,y])
     return
   }
@@ -576,6 +587,8 @@ function tripUpdate(a){
 export function reelActive() { return fishing.active() }
 export function reelHelping() { return fishing.helping() }
 export function reelTap(key) { fishing.tap(key) }
+export function reelLate(letter) { return fishing.lateKey(letter) }
+export function reelPulled(key) { fishing.pulled(key) }
 // In a Maple Bridge minigame or on the train, keys go there first. Leaving the field (battle,
 // results) hides the minigame, or its panel would cover the battle and keep taking the confirm key;
 // the next field snapshot reopens it.

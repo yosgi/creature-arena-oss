@@ -20,7 +20,7 @@ from stories.ranch_life import (
     DOG_POST, DOG_TIME, FLOWN, LOOKS, RANCH, REPLY, ROPE, SCENERY, SHEPHERD, STORY, WEAVER, WOOL,
 )
 from world.places import SPOTS
-from world.regions import MAPS, TILE, Z, center, clear
+from world.regions import MAPS, TILE, TOWN, Z, center, clear
 
 WEB = Path(__file__).resolve().parents[1]/'web'
 
@@ -58,13 +58,17 @@ class RanchLifeTests(unittest.TestCase):
 
     def test_nobody_tells_the_same_long_story_twice(self):
         for key in (WEAVER, KITE_KID):
+            # The other trainer is away: a friend beside who has not heard it makes it long again.
+            self.f.players[1].update(region=TOWN, pos=center(20, 20))
             first = self.talk(key)
             self.close()
             self.assertEqual(first['dialogue'], self.talk(key)['dialogue'])  # closed at once
             self.f.act(0, 'heard', self.f.panel[0][1])
             self.f.panel[:] = [None, None]
+            self.f.players[0].update(region=TOWN, pos=center(20, 20))
             self.assertEqual(len(first['dialogue']), len(self.talk(key, i=1)['dialogue']))
             self.f.panel[:] = [None, None]
+            self.f.players[1].update(region=TOWN, pos=center(20, 20))
             again = self.talk(key)
             self.assertLess(len(again['dialogue']), len(first['dialogue']), key)
             self.assertNotEqual(first['dialogue'][0], again['dialogue'][0])
@@ -192,6 +196,8 @@ class RanchLifeTests(unittest.TestCase):
                  ('bond', ['poke']), ('bond', ['five']), ('egg', ['ball', 1]), ('duel', None), ('throw', None)]
         for i in (0, 1):
             self.assertTrue(f.trip_view(i)['hands'])
+            # Their partners keep out of the way of the sheep.
+            self.assertEqual(list(center(s['x'], s['y'])), f.attention(i))
             for action, value in tries:
                 f.notices[i] = None
                 f.act(i, action, value)

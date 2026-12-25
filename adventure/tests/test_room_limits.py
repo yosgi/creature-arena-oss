@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import server
+from pages import broadcast
 from rooms import room as rooms_module
 from rooms.room import (CREATES_PER_DAY, HELD, LOBBY_KEPT, MAX_ROOMS, OPENS_PER_MINUTE, RECONNECT,
                         SAVE_RETRY, STARTED_KEPT, UNSAVED_KEPT, Room, forget, holder, join, leave,
@@ -63,8 +64,8 @@ class Limits(unittest.IsolatedAsyncioTestCase):
             leave(second)
         ws.send_json = slow
         with self.assertNoLogs(level='ERROR'):
-            await room.broadcast()
-        await room.broadcast()
+            await broadcast(room)
+        await broadcast(room)
         self.assertEqual([True, False], sent[-1]['online'])
 
     async def start(self, ip='198.51.100.1'):
@@ -258,7 +259,7 @@ class Limits(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone((await self.open())[0])
         # The main loop starts a new minute long before a new day.
         with patch.object(rooms_module, 'forget', wraps=forget) as cleared, \
-                patch.object(rooms_module.asyncio, 'sleep', side_effect=[None]*800+[EOFError]):
+                patch.object(rooms_module, 'pause', side_effect=[None]*800+[EOFError]):
             with self.assertRaises(EOFError):
                 await loop(self.app)
         cleared.assert_called_once_with(self.app['creates'], day=False)

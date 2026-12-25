@@ -7,17 +7,18 @@ Each talk has at most three lines, and the rest is behind "talk more"; pictures 
 enough to know where to go without reading.
 """
 from i18n import say
-from stories.bay_data import (AFTER, AUNT, BAY, BEFORE, BELL, BOX, BYE, CARDS, CARP, CARP_LEVEL,
-                              CARP_REACH, COOL, DAMAGE, DAY, DOUSED, EAST, ELDER, FIRE, FREE,
-                              GIVEN, GYARADOS, HIDE, HOLD, HOME, HOMECOMING, HOUSES, HOUSE_NAME,
-                              JOINED, LANES, LOOKS, MAN, MAST, MEND_AT, MET, PANELS, PHOTO,
-                              PIER_HEAD, PLACE, QUIET, RAIN, REPAIR, SCENES, SITES, STORY, TALK,
+from stories.bay_data import (AFTER, ASK, AUNT, BAY, BEFORE, BELL, BOX, BYE, CARDS, CARP,
+                              CARP_LEVEL, CARP_REACH, COOL, DAMAGE, DAY, DOUSED, DOWN, EAST,
+                              ELDER, FAREWELL, FIRE, FREE, GIVEN, GYARADOS, HIDE, HOLD, HOME,
+                              HOMECOMING, HOUSES, HOUSE_NAME, INTRO, JOINED, LAMP, LANES, LIZI,
+                              LOOKS, MAN, MAST, MEND_AT, MET, PANELS, PARTING, PHOTO, PIER_HEAD,
+                              PLACE, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, STORY, TALK,
                               VILLAGERS, WAIT_AT, WATER_REACH, WEST, WON)
 from stories.bay_scenes import BayScenes, bay_hush
 from stories.bay_talks import BayTalks
-from stories.episode import Episode
+from stories.episode import Episode, Once
 from world.places import SPOTS
-from world.regions import TOWN, VILLAGE_PIER
+from world.regions import TOWN, VILLAGE_PIER, center
 
 
 def register(places):
@@ -355,6 +356,19 @@ class BayStory(BayScenes, BayTalks):
         return out
 
 
+# Where the guards stand (web/bay.js, grunt and doorman).
+GUARDS = {WEST: center(19, 33), MAST: center(39.6, 39), EAST: center(58.8, 38)}
+HATCH = center(38.5, 36.3)
+
+
+def guards(field, z):
+    if z != BAY:
+        return ()
+    out = [at for key, at in GUARDS.items() if key+WON not in field.flags and not field.bay_calm()
+           and key not in field.flags]
+    return [*out, HATCH] if field.bay_hold_shut(HOLD) and field.bay_phase() in ('before', 'burn') else out
+
+
 def touch(field, i, key):
     # Things only looked at write no journal line.
     if key in QUIET:
@@ -377,11 +391,36 @@ def view(field, i, z):
     return out
 
 
+def burning(field, i):
+    return field.bay_phase() in ('before', 'burn')
+
+
+def ask_aunt(field, i):
+    field.bay_mode[i] = 'first'
+
+
 EPISODE = Episode(
     'bay', BayStory,
     register=register,
     places=frozenset(STORY),
     talks=frozenset(STORY),
+    once={
+        INTRO: Once(still=burning),
+        ASK: Once(still=burning),
+        AUNT: Once(first=lambda f, i, ticket: f.bay_mode[i] in ('first', 'more'), still=burning, ready=ask_aunt),
+        **{key: Once(first=lambda f, i, ticket, key=key: key+WON in f.flags,
+                     still=lambda f, i, key=key: key not in f.flags, mark='bayStory') for key in SITES},
+        DOWN: Once(still=lambda f, i: RAIN not in f.flags),
+        RAINED: Once(still=lambda f, i: BYE not in f.flags and f.bay_step in (None, 1)),
+        PARTING: Once(still=lambda f, i: BYE not in f.flags),
+        FAREWELL: Once(),
+        HOMECOMING: Once(still=lambda f, i: f.bay_offer()),
+        LAMP: Once(),
+    },
+    again={
+        BOX: 'the photo stays in the box',
+        LIZI: 'she says it whenever she is asked',
+    },
     panels={key: BAY for key in PANELS},
     visible=lambda f, key: f.bay_visible(key),
     point=lambda f, point: f.bay_point(point),
@@ -396,6 +435,7 @@ EPISODE = Episode(
     shares={GYARADOS: JOINED},
     after_battle=lambda f, trial, outcome: f.bay_trial_result(trial, trial.site['id'], outcome),
     results={'bayStory': lambda f, i, key: f.bay_after_result(i, key)},
+    people=guards,
     walls=lambda f, z: f.bay_walls(z),
     bars=lambda f, i, gate: f.bay_bars(i, gate),
     holds=lambda f, i: f.bay_held(i),

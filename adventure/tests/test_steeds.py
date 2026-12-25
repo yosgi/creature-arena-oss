@@ -212,7 +212,7 @@ class Riding(unittest.TestCase):
         self.assertEqual([], [m for m in f.local[TOWN].values() if m.get('water')])
 
     def test_distance_together_is_written_down(self):
-        f = horse()
+        f = horse(at=(28, 34))  # on the open lawn: further west it runs into the trees between the turns
         up(f)
         for k in range(8):
             run(f, 1, axis=((-1, 0), (1, 0))[k % 2])
@@ -873,7 +873,7 @@ class Lesson(unittest.TestCase):
         self.talk(f)
         run(f, 1.6)
         self.assertIsNone(f.players[1].get('ride'))
-        put(f, 1, RANCH, 24, 33)
+        put(f, 1, RANCH, 27, 33)  # between the teacher and the horse, which comes out beside her
         self.assertEqual([], f.reins_panel(1, STEED, 1)['buttons'])
         f.reins_resolve(1, TEACHER, 'ride')
         self.assertIsNone(f.players[1].get('ride'))
@@ -881,6 +881,37 @@ class Lesson(unittest.TestCase):
         f.act(1, 'interact', {'ride': 'join'})
         run(f, 1.5)
         self.assertFalse(f.swap_offer(1))
+
+    def test_two_riders_stop_left_and_right_of_her(self):
+        """From every side, together and one after the other; they get off side by side, with nobody
+        in front of anybody, and stay like that while they read."""
+        her = center(26, 32)
+        for starts in (((20, 36), (21, 37)), ((30, 32), (31, 33)), ((26, 36), (26, 37)), ((26, 28), (27, 28))):
+            for late in (0, 1.5):
+                f = self.start(False)
+                for i, q in enumerate(starts):
+                    put(f, i, RANCH, *q)
+                    f.steed_mount(i, 'rapidash', None, None, center(*q), 3)
+                run(f, 2)
+                near = [False, False]
+                for n in range(150):
+                    for i, p in enumerate(f.players):
+                        r = p.get('ride')
+                        if near[i] or not r or r['ph'] != 'ride' or n*.075 < late*i:
+                            continue
+                        u, v = her[0]-r['at'][0], her[1]-r['at'][1]
+                        far = math.hypot(u, v)
+                        near[i] = far < 60
+                        f.act(i, 'axis', [0, 0] if near[i] else [u/far, v/far])
+                    run(f, .075)
+                a, b = (p['pos'] for p in f.players)
+                with self.subTest(starts=starts, late=late):
+                    self.assertEqual([None, None], [p.get('ride') for p in f.players])
+                    self.assertTrue(all('reins' in s for s in f.seen))
+                    self.assertLess((a[0]-her[0])*(b[0]-her[0]), 0, (a, b))
+                    for i, q in enumerate((a, b)):
+                        self.assertFalse(f.inside(i), q)
+                        self.assertLess(math.dist(q, her), 60)
 
     def test_the_friend_without_the_badge_sees_nobody(self):
         f = self.start(False, won=(0,))

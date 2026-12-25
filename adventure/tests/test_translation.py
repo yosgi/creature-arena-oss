@@ -17,6 +17,7 @@ from i18n import po
 from i18n.catalog import (CJK, LONGEST, SOURCE, Catalog, battle_names, languages, pick, read, recall,
                           translate)
 from i18n.lines import PLURALS, Name, fill, listing, say, segments
+from pages import broadcast
 from rooms import saves
 from rooms.room import REFUSALS, Room, refuse
 from transport import resources, static_data
@@ -249,7 +250,7 @@ class Lines(unittest.TestCase):
 class Seats(unittest.IsolatedAsyncioTestCase):
     async def test_two_seats_read_their_own_language(self):
         r = room((SOURCE, 'en'))
-        await r.broadcast()
+        await broadcast(r)
         chinese, english = (c.sent[-1] for c in r.clients)
         self.assertEqual(chinese['scene']['trip']['point']['title'], '出发的早晨')
         self.assertEqual(english['scene']['trip']['point']['title'], 'The morning we set off')
@@ -268,7 +269,7 @@ class Seats(unittest.IsolatedAsyncioTestCase):
         line = say('{mon}听到了动静！', mon='电龙')
         for i in (0, 1):
             f.notice(i, line)
-        await r.broadcast()
+        await broadcast(r)
         shown = [json.dumps(c.sent[-1], ensure_ascii=False) for c in r.clients]
         self.assertIn('电龙听到了动静！', shown[0])
         self.assertIn('Ampharos heard something!', shown[1])
@@ -333,7 +334,7 @@ class Saves(unittest.IsolatedAsyncioTestCase):
 
     async def test_the_language_is_not_part_of_the_save(self):
         r = room(('en', 'en'))
-        await r.broadcast()
+        await broadcast(r)
         text = json.dumps(saves.snapshot(r), ensure_ascii=False)
         self.assertNotIn('Tide Town', text)
 

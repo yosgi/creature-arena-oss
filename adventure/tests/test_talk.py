@@ -103,6 +103,25 @@ class Speaker(unittest.TestCase):
             at('禾声',{gymStaff:[{name:'禾声',pos:[50,50],approach:true}]}),at('小芒',{trip})]"""))
 
 
+@unittest.skipUnless(shutil.which('node'), 'needs node')
+class About(unittest.TestCase):
+    """Whom a talk is about, for the shared picture (world/split_view.js)."""
+
+    def test_the_sleeper_nobody_speaks_for(self):
+        got = js(CAST + """
+          art.imgs.wild_snorlaxSleep={bounds:{width:36,height:30}}
+          w.art.sprite('wild_snorlax',C(5),C(5),0,'Sleep',2);w.art.hero(7,C(9),C(5))
+          const scene={trip:{spots:[S('road','山路',5,5,{form:'snorlax'}),S('p','棉婆婆',9,5),S('print','脚印',2,9)]}}
+          const c={getTransform:()=>({a:1})}, talks=[{who:null,spot:'road'},{who:'棉婆婆',spot:'p'},{who:null,spot:'print'},{who:null,spot:'gone'}]
+          try{t.speakerMarks({...art,oval(){},rect(){},c},0,talks,{scene,seen:w.seen,forms:{}})}catch{}
+          return talks.map(q=>t.subjectsOf(q).map(o=>o.box))""")
+        snorlax, person, clue, gone = got
+        self.assertEqual([[96, 69, 168, 134]], snorlax)
+        self.assertEqual([[216, 100, 240, 135]], person)
+        self.assertEqual(1, len(clue))
+        self.assertEqual([], gone)
+
+
 class Wiring(unittest.TestCase):
     def test_served(self):
         self.assertTrue(FILES['/talk.js'].exists())
