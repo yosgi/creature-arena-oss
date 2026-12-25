@@ -77,6 +77,26 @@ class Commands(unittest.TestCase):
             self.refuses_strangers(port, '/stage', '1+1')
 
 
+    def test_the_egg_of_the_tests_is_only_there_on_request(self):
+        for more in ([], ['--egg']):
+            with tempfile.TemporaryDirectory() as folder:
+                port = free_port()
+                self.start([sys.executable, str(STAGE/'server.py'), '--port', str(port), '--data', folder, *more])
+                self.assertEqual(200, ask(port, '/stage', '1', X_Stage='right'))
+                code = "from stories import eggs\nprint('sample_fire' in eggs.TABLE)\ns.scene('egg-notice')"
+                request = urllib.request.Request('http://127.0.0.1:%d/stage' % port, code.encode(), {'X-Stage': 'right'})
+                with urllib.request.urlopen(request, timeout=60) as answer:
+                    got = json.load(answer)
+                self.assertEqual((bool(more), str(bool(more))), (got['ok'], got['out'].split()[0]), got['out'])
+                self.assertEqual(not more, '--egg' in got['out'])
+
+    def test_what_the_stage_changes_in_the_page_is_there(self):
+        source = (STAGE/'browser.cjs').read_text()
+        web = STAGE.parents[1]/'web'
+        for name, text in (('art.js', 'const fieldZoom = (s, me, w, h) => '), ('warmup.js', 'if (local && !engine.loaded()')):
+            self.assertIn("'%s'" % text, source)
+            self.assertIn(text, (web/name).read_text())
+
     def test_everybody_put_somewhere_has_a_direction(self):
         with tempfile.TemporaryDirectory() as folder:
             port = free_port()
