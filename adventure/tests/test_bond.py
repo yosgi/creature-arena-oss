@@ -6,7 +6,7 @@ import unittest
 
 from activities import bond
 from activities.bond_lines import EXCHANGES
-from activities.life import ITEMS
+from activities.life import HOUR, ITEMS
 from field.wild import Field
 from rooms.session import Adventure
 from world.regions import OUTDOORS, REGION_IDS, TILE, Z, center
@@ -306,7 +306,7 @@ class Meals(unittest.TestCase):
         self.assertEqual(2, f.life.bags[0]['bread'])
         f.life.rest(f, 0, 8, agreed=True)  # sleeping is no new day for this
         self.assertEqual(0, f.meals_left())
-        f.now += 24*20
+        f.now += 24*HOUR
         self.assertEqual(2, f.meals_left())
 
     def test_bread_gone_before_the_answer(self):

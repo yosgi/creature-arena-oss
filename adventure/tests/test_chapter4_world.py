@@ -16,6 +16,7 @@ from collections import deque
 from pathlib import Path
 from unittest.mock import patch
 
+from activities.life import HOUR
 from activities.skills import BY_ZONE, OBSTACLES
 from battle.trials import Trial
 from creatures.field_data import FAMILY
@@ -556,7 +557,7 @@ class Faceless(Helpers, unittest.TestCase):
     def test_only_in_fog_or_at_night_and_only_watched(self):
         f = field(solo=False)
         f.now, f.sky = 0, '晴'
-        f.life.offset = 12 * 20
+        f.life.offset = 12 * HOUR
         self.assertIsNone(f.ch4_face_now())
         self.assertFalse(any(f.visible_spot(places.SPOTS[k]) for k in FACELESS))
         f.sky = '薄雾'
@@ -572,7 +573,7 @@ class Faceless(Helpers, unittest.TestCase):
         f.players[1]['region'] = places.SPOTS[k]['z']
         self.assertIn(k, {s['id'] for s in f.view(1)['trip']['spots']})
         # Another day, another place.
-        f.life.offset += 24 * 20
+        f.life.offset += 24 * HOUR
         self.assertNotEqual(k, f.ch4_face_now())
         # It is not a challenge and is in no battle place.
         self.assertFalse(any(s['form'] == 'faceless' and s['kind'] != 'story' for s in places.SPOTS.values()))
@@ -1041,7 +1042,7 @@ class Text(Helpers, unittest.TestCase):
         f = field()
         tide = Z('tide_town')
         f.finds[0].update(lamplight.LAMP_ROOMS)
-        f.life.offset = 18 * 20 - f.now
+        f.life.offset = 18 * HOUR - f.now
         s = places.SPOTS['lamplight']
         f.players[0].update(region=tide, pos=center(s['x'], s['y']))
         f.panel[0] = None

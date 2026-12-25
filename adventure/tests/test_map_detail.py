@@ -198,7 +198,7 @@ class Playing(unittest.TestCase):
                 self.assertEqual(key, f.rest[0]['id'])
                 view = f.view(0)
                 self.assertEqual(5 + 1, len(view['rest'][0]))
-                self.assertEqual('起身', next(p for p in view['play'] if p['id'] == key)['verb'])
+                self.assertEqual(s.get('leave', '起身'), next(p for p in view['play'] if p['id'] == key)['verb'])
                 before = list(f.players[0]['pos'])
                 f.tick(.05)
                 self.assertEqual(before, f.players[0]['pos'])

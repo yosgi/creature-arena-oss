@@ -23,8 +23,10 @@ function journalHint(goal) {
   const way=!gate?'':gate.kind==='gate'?tr('走「{name}」过去。', { name: title(gate.to) }):region>=index.zones.length?tr('先出门。'):''
   // The story says itself what to do next.
   if(goal.hint)return joined(goal.hint,way)
-  if(goal.id==='school')return joined(destination,way)
-  return joined(gym?tr('可以去挑战{name}。', { name: goal.name }):tr('可以去看看{name}。', { name: goal.name }),destination,way)
+  // The way there is called like the place itself: once is enough.
+  const on=destination&&gate?.to===goal.z?'':way
+  if(goal.id==='school')return joined(destination,on)
+  return joined(gym?tr('可以去挑战{name}。', { name: goal.name }):tr('可以去看看{name}。', { name: goal.name }),destination,on)
 }
 // What the button below the next step does: [action, value], or null where walking there needs more than that.
 export function wayTo(goal, spots, pos) {
