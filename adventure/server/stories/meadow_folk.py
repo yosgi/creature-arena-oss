@@ -373,7 +373,8 @@ class MeadowFolk:
             lines = words.get('gone', lines)
         elif doing == 'wind' and lines is not words['wet']:
             lines = words['morning' if self.life.hour(self.now) < 12 else 'afternoon']+lines
-        line = lines[self.folk_next(i, key) % len(lines)]
+        # The words for rain have their own turn: they come every other time, and the same half otherwise.
+        line = lines[self.folk_next(i, key+':wet' if lines in (words['wet'], words.get('gone')) else key) % len(lines)]
         # What comes from under A-Duo's hat is told, not said.
         return (('旁白' if key == DUO and doing == 'nap' else NAMES[key], line),)
 
