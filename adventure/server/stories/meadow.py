@@ -12,7 +12,7 @@ from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
 from stories.meadow_data import (ASIDE, AWAY, BACK, BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANCE, FLUTE,
                                  FLUTE_HEARD, FLUTE_TRY, FRONT, HANDS, HAND_AT, HAND_GAP, HAND_VERBS,
-                                 HAND_WAIT, LOST, LOST_ALONE, MEADOW, MIDDLE, MILL, NAPS, PAW_REACH, RANCH, REACT, ROAD, SETTLED, SHUT, SHUT_CELLS,
+                                 HAND_WAIT, LOST, LOST_ALONE, MEADOW, MIDDLE, MILL, NAPS, PAW_CHEEK, PAW_REACH, RANCH, REACT, ROAD, SETTLED, SHUT, SHUT_CELLS,
                                  SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, STEP_ASIDE, TOOTS, WAITS, WAITS_AFTER, WALK_SPEED)
 from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, PINES_TOLD, MeadowFlour, SLEEPS, SLEEPS_HER, TROUBLE, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
@@ -201,6 +201,9 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         """What this trainer looks at here, so that their partner keeps out of the way of it."""
         if self.players[i]['region'] != MEADOW:
             return None
+        if self.mead_paw and self.mead_paw['seat'] == i:
+            x, y = self.paw_place()
+            return [x-40, y-16]  # its face
         at = center(*MIDDLE) if self.mead_shove[i] else self.mead_waking() or self.cart_point()
         return at if at and dist(at, self.players[i]['pos']) < 7*TILE else None
 
@@ -361,7 +364,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         if self.hand_free(i) and self.at_paw(i):
             # Also while it answers: whoever presses once more must not start a battle with it.
             x, y = self.paw_place()
-            offer(PAW, (x-TILE/2)/TILE, (y-TILE/2)/TILE, '卡比兽', '打个招呼', PAW_REACH+4, first=True)
+            offer(PAW, (x-TILE/2)/TILE, (y-TILE/2)/TILE, '卡比兽', '打个招呼', PAW_REACH+PAW_CHEEK*self.road_napping()+4, first=True)
         if self.road_holds(i):
             return out
         for way in self.shut_roads():

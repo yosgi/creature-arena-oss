@@ -3,8 +3,8 @@
 // the spots with `mead` (server/stories/meadow.py) in server time, so both trainers and every
 // camera see the same moment. World coordinates, 24 px per cell.
 import { oneScreen, playsHere } from '../world/ear.js'
-import { bubble } from '../world/bond.js'
-import { FACE, keepFree, person as figure } from '../world/labels.js'
+import { boxOf, bubble } from '../world/bond.js'
+import { FACE, keepFree, person as figure, taken } from '../world/labels.js'
 import { drawEmote, EMOTES } from '../emotes.js'
 import { tr } from '../i18n.js'
 import { markedLook } from '../face_marks.js'
@@ -500,6 +500,13 @@ export function draw(art, c, objects, trip, view, pos, t, front = null) {
   last = { ...last, big: o, now, m }
   if (!near(o.x, o.y, 150)) return
   bodyOf(o).forEach(keepFree)
+  // What it mumbles comes over its head: a key hint, which looks for its place earlier, leaves that free.
+  const line = m.says?.findLast(([who, at, text]) => who === 'snorlax' && now > at - .5 && now - at < 1.7 + text.length * .11)
+  if (line) {
+    const { w, h } = boxOf(c, line[2], textSize()), x = clamp(o.x - 50, view.x + SIDE, view.x + view.w - SIDE), y = o.y - 68
+    const left = clamp(x - w / 2, view.x + 4, view.x + view.w - w - 4), top = Math.max(view.y + 4, y - h - 6)
+    keepFree(last.room = [left, top, left + w, top + h])
+  }
   if (front) { const img = o.lying ? lying({ breath: .5 }) : o.img; front(o.y - (o.lying ? 9 : 0), img, o.x - img.ax, o.y - img.ay, img.width, img.height) }
   objects.push([o.y - (o.lying ? 9 : 0), () => {
     if (o.asleep && m.nap === 'lullaby') for (let k = 0; k < 6; k++) flower(art, o.x - 40 + k * 17, o.y - 20 - k % 2 * 14)
@@ -629,12 +636,12 @@ export function shake(trip, x, y, t) {
   return (1 - far / 300) * ((o.asleep ? thump((frac(now / SNORE) - .5) * SNORE, 1.3) : 0) + (o.thump !== undefined ? thump(o.thump, 4.5) : 0) + (o.walks !== undefined ? thump(frac(now * 1.97) * .5, 1.2) : 0) + (flop ? thump(now - flop[2], 4) : 0))
 }
 // The tail of a bubble stays this far from the edge, so that it has room beside the buttons there.
-const SIDE = 46
+const SIDE = 46, textSize = () => document.documentElement.classList.contains('big-text') ? 12.5 : 9.5
 // Bubbles and flying things over the night tint.
 export function overlay(art, c, s, view, pos, t) {
   const m = s.scene.trip?.mead
   if (!m || m.crumbs === undefined) return
-  const now = clock(m, t), big = document.documentElement.classList.contains('big-text')
+  const now = clock(m, t), size = textSize()
   const gust = now - m.gust
   if (gust < 4) for (let k = 0; k < 26; k++) { const q = frac(gust * .5 + k * .618), v = view.y + frac(k * .377) * view.h; c.globalAlpha = Math.min(1, gust * 2, 4 - gust); art.line(view.x + q * (view.w + 60) - 30, v + Math.sin(q * 9 + k) * 9, view.x + q * (view.w + 60) - 30 + (k % 3 ? 4 : 15), v + Math.sin(q * 9 + k) * 9, k % 3 ? '#fffbe0' : '#ffffff88', k % 3 ? 2.4 : 1.2) }
   c.globalAlpha = 1
@@ -648,7 +655,7 @@ export function overlay(art, c, s, view, pos, t) {
     const spot = s.scene.trip.spots.find(p => p.id === who)
     const at = who === 'A' || who === 'B' ? pos[who === 'B' ? 1 : 0] : who === 'snorlax' ? last?.big && [last.big.x - 50, last.big.y - 34]
       : who === 'xiaosui' ? last?.cart?.[2] ? last.cart : walker && [px(walker[3]), px(walker[4])] : spot && [spot.px ?? px(spot.x), spot.py ?? px(spot.y)]
-    if (at && at[0] > view.x - 20 && at[0] < view.x + view.w + 20 && at[1] > view.y - 10 && at[1] < view.y + view.h + 40) bubble(c, clamp(at[0], view.x + SIDE, view.x + view.w - SIDE), at[1] - 34, text, 0, view, big ? 12.5 : 9.5, age, '#fffaf0', who === 'snorlax' ? undefined : at[1])
+    if (at && at[0] > view.x - 20 && at[0] < view.x + view.w + 20 && at[1] > view.y - 10 && at[1] < view.y + view.h + 40) bubble(c, clamp(at[0], view.x + SIDE, view.x + view.w - SIDE), at[1] - 34, text, 0, view, size, age, '#fffaf0', who === 'snorlax' ? undefined : at[1], who === 'snorlax' ? taken().filter(r => r !== last.room) : undefined)
   }
 }
 

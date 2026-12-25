@@ -6,7 +6,7 @@ from math import dist
 from field.movement import direction
 
 from stories.meadow_data import (ALONE_RESULTS, AWAKE, BODY, BOTH_RESULTS, CHEERS, ENTRANCE, HOP,
-                                 JOURNAL, MEADOW, MUMBLES, NAPS, PAT, PAT_AT, PAT_LEAVE, PAWS, PAW_AT, PAW_LANE,
+                                 JOURNAL, MEADOW, MUMBLES, NAPS, PAT, PAT_AT, PAT_LEAVE, PAWS, PAW_AT, PAW_CHEEK, PAW_LANE,
                                  PAW_REACH, LANE_AT, ROAD, HELLO, SHOVE, SIDE, SLIDE, WAITS_AT)
 from world.regions import TILE, cell, center, clear, route
 
@@ -237,9 +237,9 @@ class MeadowPlay:
 
     # ---- On its belly, once it sleeps elsewhere ----
     def road_awake(self):
-        """Whether it sits up at this hour."""
+        """Whether it sits up at this hour. It sleeps through a hello to its end first."""
         first, last = AWAKE.get(self.road_way(), (0, 0))
-        return first <= self.life.hour(self.now) < last
+        return first <= self.life.hour(self.now) < last and not self.mead_paw
 
     def road_napping(self):
         return (self.road_ready() and self.tide_story['active'] and not self.mead_walk
@@ -283,7 +283,13 @@ class MeadowPlay:
     def at_paw(self, i):
         """Whether its hand is right in front of this trainer: that comes before all else one could do."""
         return (self.mead_paw is not None and self.mead_paw['seat'] == i
-                or dist(self.players[i]['pos'], self.paw_place()) < PAW_REACH)
+                or self.near_paw(self.players[i]['pos']))
+
+    def near_paw(self, pos):
+        """Beside its hand, and all along its cheek where it does not lie in a road."""
+        x, y = self.paw_place()
+        left = min(max(pos[0], x-PAW_CHEEK), x) if self.road_napping() else x
+        return dist(pos, (left, y)) < PAW_REACH
 
     def tick_paw(self):
         paw = self.mead_paw

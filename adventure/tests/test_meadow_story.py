@@ -7,7 +7,7 @@ from unittest.mock import patch
 from field import population, spacing
 from reading import read_all
 from rooms.session import Adventure
-from stories.meadow_data import BODY, BOTH_RESULTS, CART_CELLS, HANDS, MEADOW, NAPS, PAT_AT, RANCH, SHOW, SHUT, \
+from stories.meadow_data import BODY, AWAKE, BOTH_RESULTS, CART_CELLS, HANDS, HELLO, MEADOW, NAPS, PAT_AT, RANCH, SHOW, SHUT, \
     SHUT_CELLS, WAITS_AT
 from stories.meadow_flour import FLOUR, beside_gate
 from stories.meadow_folk import DAYS, DUO, LINES, MAILI, MAILI_BED, PU, SHU, SHU_MILL
@@ -390,6 +390,33 @@ class Push(unittest.TestCase):
                 self.assertTrue(run(f, 2, lambda: f.mead_paw['at']), (way, dx, dy))
                 self.assertEqual(2 if way else 4, f.players[0]['face'])
                 run(f, 3)
+
+    def test_all_along_its_cheek_one_says_hello(self):
+        for way in NAPS:
+            f = game()
+            f.flags.update(road='1', road_method=way, mead_flour='0')
+            (x, y), walls = f.paw_place(), f.walls(0, MEADOW)
+            for dx in (-60, -40, -20):
+                f.players[0]['pos'] = [x+dx, y+8]
+                if clear(f.players[0]['pos'], MEADOW, walls):
+                    spot = f.road_actions(0, MEADOW)[0]
+                    self.assertEqual('mead_paw', spot['id'], (way, dx))
+                    self.assertLessEqual(dist(f.players[0]['pos'], (x, y)), spot['reach'])
+            f.players[0]['pos'] = [x, y+40]
+            self.assertNotIn('mead_paw', ids(f, 0), way)  # further down the other things have their turn
+
+    def test_it_does_not_sit_up_in_the_middle_of_a_hello(self):
+        for way, (first, last) in AWAKE.items():
+            f = game()
+            f.flags.update(road='1', road_method=way, mead_flour='0')
+            clock(f, first-.03)
+            f.players[0]['pos'] = f.paw_place()
+            f.act(0, 'site', 'mead_paw')
+            self.assertTrue(run(f, 1, lambda: f.mead_paw['at']))
+            clock(f, first+.01)
+            at = f.now
+            self.assertTrue(run(f, HELLO+1, f.road_awake), way)
+            self.assertGreaterEqual(f.now-at, HELLO-.6)
 
     def test_it_answers_a_hello(self):
         for woken in (False, True):

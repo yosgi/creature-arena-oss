@@ -490,6 +490,10 @@ class NobodyInside(unittest.TestCase):
         f.players[0].update(pos=center(53, 24))
         f.players[1].update(pos=center(20, 30))
         self.assertIsNone(f.road_attends(0))
+        f.mead_paw = dict(seat=0, at=f.now)
+        self.assertLess(f.road_attends(0)[0], f.paw_place()[0])
+        self.assertIsNone(f.road_attends(1))
+        f.mead_paw = None
         f.start_road_move('bread', (0,), 'show')
         self.assertIsNotNone(f.road_attends(0))
         self.assertIsNone(f.road_attends(1))

@@ -71,7 +71,7 @@ function again(key, x, y, w, h, view, avoid) {
   const free = p && left >= view.x && left + w <= view.x + view.w && top >= view.y && top + h <= view.y + view.h && !blocked(left, top, w, h, avoid)
   return free ? [left, top, p.more] : null
 }
-function boxOf(c, text, size) {
+export function boxOf(c, text, size) {
   const { rows, w } = rowsOf(c, text, size, size * (WIDE.test(text) ? 11.5 : 16)), step = Math.round(size * 1.35)
   return { rows, step, w: Math.ceil(w) + 14, h: rows.length * step + 8 }
 }
