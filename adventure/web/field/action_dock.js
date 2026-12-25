@@ -28,9 +28,14 @@ let joinId=null, joinAt=0 // the battle on the large key, and since when
 let extra=null, extraAt=0 // the same for the third key
 // What hides the keys until it is closed: menu, sheet, shop, talk, result, town game. When a frame last saw one.
 const COVERS='dialog[open],.battle-result,#pause:not([hidden]),#evoCeremony.open,#townPlay.show,#reelGame.show:not(.helping)'
-let coveredAt=-Infinity
+let coveredAt=-Infinity, resting=false
 globalThis.requestAnimationFrame?.(function look(){
   if(storyActive() || document.querySelector(COVERS)) coveredAt=performance.now()
+  // The keys that rest are pale meanwhile (css/field_hud.css).
+  const rest=(performance.now()-coveredAt)/actions.JOIN_AFTER, dock=$('actionDock')
+  if(rest<1) dock?.style.setProperty('--rest',(.35+.65*rest).toFixed(2))
+  else if(resting) dock?.style.removeProperty('--rest')
+  resting=rest<1
   requestAnimationFrame(look)
 })
 export let actionPrev=null, actionNow={primary:null,chip:null}
@@ -112,12 +117,13 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   if(r.primary!=='challenge' && r.primary!=='throw' && !['challenge','throw'].some(act=>[r.chip,r.extra].includes(act))) $('wildFocus').textContent=''
 }
 // Before any click in the dock, by key or finger: the third key does nothing either while it is new, for it
-// comes with "join" and lies where something else was. Both also rest after something that covered them
-// closed: the key that says "back" there is the third key here, and "continue" is "join".
+// comes with "join" and lies where something else was. After something that covered them closed, these two
+// rest as well, and so do throwing and battling on the large key: the last press was meant for "back" or
+// "continue". Talking, looking and doors answer at once.
 export function tooEarly(e) {
-  const third=e.target.closest?.('[data-slot=extra]'), now=performance.now()
-  if(!third && !e.target.closest?.('#joinWild')) return
-  if(now-Math.max(coveredAt,third?extraAt:joinAt)>=actions.JOIN_AFTER) return
+  const key=e.target.closest?.('[data-slot]'), slot=key?.dataset.slot, now=performance.now()
+  const since=slot==='extra'?extraAt:key?.id==='joinWild'?joinAt:slot==='primary'&&['challenge','throwBall'].includes(key.id)?-Infinity:null
+  if(since===null || now-Math.max(coveredAt,since)>=actions.JOIN_AFTER) return
   e.stopImmediatePropagation()
   e.preventDefault()
 }

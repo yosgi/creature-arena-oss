@@ -219,7 +219,7 @@ PAGE = """
   // A click on a key of the dock, by key or finger: true if it got through.
   const click=id=>{
     const b=el(id); let through=true
-    const target={closest:q=>q==='#'+id||q==='[data-slot='+b.dataset.slot+']'?b:null}
+    const target={closest:q=>q==='[data-slot]'&&b.dataset.slot?b:null}
     el('actionDock').on.click.forEach(f=>f({target,stopImmediatePropagation(){through=false},preventDefault:none}))
     if(through)b.onclick?.({})
     return through}
@@ -338,6 +338,28 @@ class Page(unittest.TestCase):
         for name, row in res.items():
             with self.subTest(name):
                 self.assertEqual([[False, False], rest, rest, rest, [True]*3], row)
+
+    def test_throwing_and_battling_rest_after_a_talk_but_talking_does_not(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now; show(true)
+          let pale=''
+          Object.assign(el('actionDock').style,{setProperty:(k,v)=>{if(k==='--rest')pale=v},removeProperty:k=>{if(k==='--rest')pale=''}})
+          const wild=down=>s=>{s.scene.counter=null;s.scene.trip.spots=[]
+            const [x,y]=s.players[0].pos; s.scene.wild=[[901,'ampharos',x+20,y,6,0,5,.5,down,'',0,0,0,1,0,0,0,0,'weak',0]]}
+          const spot=s=>{wild(0)(s);s.scene.wild=[];const [x,y]=s.players[0].pos
+            s.scene.trip.spots=[{id:'q',x:x/24-.5,y:y/24-1.5,name:'长椅',label:'看看长椅',kind:'story',form:''}]}
+          const talk={ticket:7,id:'x',dialogue:[{speaker:'旁白',text:'一'}],buttons:[]}, res={}
+          for(const [id,near] of [['challenge',wild(0)],['throwBall',wild(5)],['inspectPlace',spot]]){
+            now+=2000; frame(); update(near); const first=click(id), slot=el(id).dataset.slot // new on the key: at once
+            update(s=>{near(s);s.scene.trip.point=talk}); now+=700; frame(); update(near)
+            const row=[]
+            for(const ms of [60,90,250,120]){now+=ms;frame();row.push([click(id),pale])}
+            res[id]=[slot,first,row.map(q=>q[0]),row.map(q=>q[1])]}
+          out(res)""", 'windmill_meadow', lambda data: data['view']['players'][0].update(pos=center(23, 24)))  # open grass
+        pale = ['0.43', '0.54', '0.87', '']
+        self.assertEqual({'challenge': ['primary', True, [False]*3+[True], pale],
+                          'throwBall': ['primary', True, [False]*3+[True], pale],
+                          'inspectPlace': ['primary', True, [True]*4, pale]}, got)
 
     def test_a_held_direction_rests_in_the_dark_and_goes_on_afterwards(self):
         got = page("""
