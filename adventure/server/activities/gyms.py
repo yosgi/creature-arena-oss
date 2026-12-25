@@ -185,7 +185,7 @@ class Gyms():
         if room and not room.open:
             text += '\n'+GUIDES[staff['leader']]
             buttons.append(['hint', '具体怎么走？'])
-            text += '\n和我打一场，赢了也放行。'
+            text += '\n「和我打一场，赢了也放行。」'  # their own words, not the narrator's
             buttons += self.fight_buttons(i)
         elif not beaten:
             buttons += self.fight_buttons(i)
