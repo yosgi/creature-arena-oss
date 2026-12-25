@@ -54,7 +54,7 @@ export function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,ra
   box.querySelector('.cr-kicker').textContent=RARITY_LABELS[tier]
   box.querySelector('h2').textContent=source&&source!=='throw'&&source!=='elite'?tr('得到了 {name}！', { name }):tr('收服了 {name}！', { name })
   box.querySelector('.cr-line').textContent='Lv.'+(level||'?')+' · '+(boxed?tr('队伍已满 · 已自动送入电脑箱'):tr('加入了队伍'))
-  box.querySelector('.cr-tags').textContent=[shiny?tr('✦ 闪光伙伴 ✦'):'',first?tr('你的第一只伙伴！'):'',fresh?tr('伙伴册 +1'):'',coins?tr('金币 +{coins}', { coins }):''].filter(Boolean).join('　')
+  box.querySelector('.cr-tags').textContent=[shiny?tr('✦ 闪光伙伴 ✦'):'',first?tr('第一个加入的新伙伴！'):'',fresh?tr('伙伴册 +1'):'',coins?tr('金币 +{coins}', { coins }):''].filter(Boolean).join('　')
   const cv=box.querySelector('canvas')
   const id=ids[key]??'wild_'+key
   // A newly encountered species may still be loading. Never retain the last

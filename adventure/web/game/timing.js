@@ -9,7 +9,7 @@ import { state, me, send } from './session.js'
 import { beep } from './sound.js'
 
 const seconds = () => performance.now() / 1000
-let open = null // { prompt, moment } while a ring closes for this seat
+let open = null // { prompt, at, moment } while a ring closes: at in the time of the battle, moment on this screen
 let streak = 0
 
 // Take the prompts of this seat from a frame, and play the results.
@@ -31,10 +31,11 @@ export function read(frame) {
       continue
     }
     if (event.type === 'timing_moved' && open?.prompt !== event.prompt) continue
-    // The event can be a few steps older than the state it came with.
-    const age = Math.min(.2, Math.max(0, (frame.state.elapsed ?? event.time) - event.time))
-    open = { prompt: event.prompt, moment: seconds() + event.left - age }
+    open = { prompt: event.prompt, at: event.time + event.left, moment: Infinity }
   }
+  // An event can be much older than the state it came with (rooms/sending.py collects them), and several
+  // frames can arrive at once: the state that came through fastest tells the time. The arena does the same.
+  if (open) open.moment = Math.min(open.moment, seconds() + open.at - frame.state.elapsed)
 }
 export function forget() {
   open = null

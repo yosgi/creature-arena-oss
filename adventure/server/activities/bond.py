@@ -12,9 +12,11 @@ from math import dist
 from random import Random, SystemRandom
 
 from activities import shop
-from activities.bond_lines import (ASKS, EATING, EXCHANGES, FIVE_DONE, GIVES, POKED, POKED_OUT,
-                                   RACE_DRAW, RACE_LOST, RACE_WON, THANKS)
+from activities.bond_lines import (ASKS, CAUGHT, EATING, EXCHANGES, FIVE_DONE, GIVES, GREW, POKED,
+                                   POKED_OUT, RACE_DRAW, RACE_LOST, RACE_WON, THANKS)
+from creatures.field_data import FORMS
 from i18n import say
+from stories import scenes
 from stories.episode import Episode
 from world.regions import (OUTDOORS, REGION_IDS, TILE, Z, ZONES, cell, center, clear, near_gate,
                            route, visible)
@@ -28,6 +30,10 @@ GAP = (75, 150)  # seconds between two exchanges
 AGAIN = 90*60  # before the same exchange may come back
 EVENT = 240  # how long something that happened is worth a remark
 CHAPTER = 900
+NEWS_AGE = 40  # seconds before the solo companion tells about a partner she caught
+NEWS_REST = 6  # quiet seconds after a scene before she tells anything
+NEWS_GAP = (180, 300)  # seconds between two pieces of news
+NEWS_KEPT = 3
 FAR = 14*TILE  # further apart than this for AWAY seconds counts as having fallen behind
 AWAY = 6
 # ---- Side by side ----
@@ -67,6 +73,12 @@ class Bond:
         self.banter = []  # the rest of the exchange: (seat, text)
         self.banter_next = 0
         self.banter_from = 40
+        # What the solo companion has yet to tell: [kind, old form, new form, time], oldest first.
+        self.mate_news = []
+        self.telling = None  # the news being told
+        self.news_from = 0
+        self.news_next = 0  # not before this time, see NEWS_GAP
+        self.news_told = [0, 0]  # how many of CAUGHT and of GREW she has used
         self.said = {}  # exchange -> when it was last heard
         self.calm = self.bond_look = 0
         self.happened = {}  # tag -> (time, seat)
@@ -249,12 +261,14 @@ class Bond:
         if any(who in ('A', 'B') for who, *_ in self.mead_says):
             # What the two say in a story has their heads for itself.
             self.calm, self.banter = self.now, []
+            self.telling = None  # she tells it again
             self.speech = [row if row and row[3] else None for row in self.speech]
             return
         ease = self.at_ease(0) and self.at_ease(1)
         gap = self.bond_gap()
         if not ease or gap is None or gap > HEAR*1.6:
             self.calm = self.now
+            self.telling = None  # she tells it again
             if self.banter:
                 self.banter = []
                 self.speech = [None, None]
@@ -262,13 +276,22 @@ class Bond:
         if self.banter:
             if self.now >= self.banter_next:
                 seat, line = self.banter.pop(0)
+                if self.telling and self.telling[1] is not line:
+                    # Her first line was read to its end.
+                    self.mate_news = [row for row in self.mate_news if row is not self.telling[0]]
+                    self.news_told[self.telling[0][0] == 'grew'] += 1
+                    self.news_next = self.now+self.bond_rng.uniform(*NEWS_GAP)
+                    self.telling = None
                 self.speak_up(seat, line)
                 self.banter_next = self.speech[seat][2]+.15
             return
-        if (self.now < self.banter_from or self.now-self.calm < CALM or gap > HEAR
+        news = self.mate_news and self.news_ready()
+        if (self.now < self.banter_from and not news or self.now-self.calm < CALM or gap > HEAR
             or any(self.speech) or self.offer or self.meal or self.five or self.race
             or self.bond_hush()):
             return
+        if news:
+            return self.tell_news(news)
         found = self.bond_pick()
         self.banter_from = self.now+self.bond_rng.uniform(*GAP)
         if not found:
@@ -282,6 +305,41 @@ class Bond:
         for tag in EXCHANGES[name][0]:  # one remark about it is enough
             if tag in EVENTS:
                 self.happened.pop(tag, None)
+
+    # ---- What the solo companion has to tell ----
+    def mate_grew(self, old, new):
+        """One of her partners evolved. Everybody sees it walking there, so she tells it soon. Of one
+        she has not even told about she only says what it is now."""
+        for row in self.mate_news:
+            if row[2] != old or self.telling and self.telling[0] is row:
+                continue
+            if row[0] == 'caught':
+                row[2] = new
+                return
+            old = row[1]
+            self.mate_news.remove(row)
+            break
+        self.mate_news.append(['grew', old, new, self.now])
+        del self.mate_news[:-NEWS_KEPT]
+
+    def news_ready(self):
+        """The news she tells now, or None. Never in a scene, a rest or right after them."""
+        if not self.solo or any(self.rest) or scenes.scene_of(self, 0)[1]:
+            self.news_from = self.now+NEWS_REST
+        if not self.solo or self.now < max(self.news_from, self.news_next):
+            return None
+        rows = sorted(self.mate_news, key=lambda row: row[0] != 'grew')
+        return next((row for row in rows if row[0] == 'grew' or self.now-row[3] >= NEWS_AGE), None)
+
+    def tell_news(self, row):
+        kind, old, new, _ = row
+        lines = GREW if kind == 'grew' else CAUGHT
+        words = lines[self.news_told[kind == 'grew'] % len(lines)]  # each before one comes again
+        self.banter = [(1 if who == 'A' else 0, say(text, mon=FORMS[new], old=FORMS[old]))
+                       for who, text in words]
+        self.telling = (row, self.banter[0][1])
+        self.banter_next = self.now
+        self.banter_from = self.now+self.bond_rng.uniform(*GAP)
 
     # ---- Inviting ----
     def bond_act(self, i, action, value):
@@ -686,7 +744,9 @@ class Bond:
     # ---- Saves ----
     def save_bond(self):
         return dict(said={k: round(t, 1) for k, t in self.said.items() if self.now-t < AGAIN},
-                    meals=self.meals, treat=self.treat[0])
+                    meals=self.meals, treat=self.treat[0],
+                    news=[[*row[:3], round(row[3], 1)] for row in self.mate_news],
+                    newsNext=round(self.news_next, 1), newsTold=self.news_told)
 
     def load_bond(self, data):
         """A damaged entry only means that lines may repeat. The meals count as eaten then."""
@@ -700,6 +760,15 @@ class Bond:
         elif meals is not None:
             self.meals = [shop.day(self.life, self.now), MEALS]
         self.treat = [treat if type(treat) is int else -1, self.now+30]
+        news = data.get('news')
+        self.mate_news = [row for row in (news if isinstance(news, list) else [])
+                          if isinstance(row, list) and len(row) == 4 and row[0] in ('caught', 'grew')
+                          and all(isinstance(key, str) and key in FORMS for key in row[1:3])
+                          and type(row[3]) in (int, float)][-NEWS_KEPT:]
+        after, told = data.get('newsNext'), data.get('newsTold')
+        self.news_next = min(after, self.now+NEWS_GAP[1]) if type(after) in (int, float) else 0
+        if isinstance(told, list) and len(told) == 2 and all(type(n) is int and n >= 0 for n in told):
+            self.news_told = list(told)
         self.saw = None
         self.banter_from = self.now+40
 

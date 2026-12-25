@@ -99,7 +99,8 @@ class Points:
         # reach: a partner in the water can be reached from more than two cells away (see
         # bay_point).
         if dist(p['pos'], dest) <= s.get('reach', 46)-4:
-            return self.inspect(i, key)
+            self.inspect(i, key)
+            return self.make_room(i, dest)
         # Stand beside the discovery, leaving its sprite and the trainer visible.
         choices = [center(x, y) for x, y in neighbours(s['x'], s['y'])
                    if clear(center(x, y), p['region'], self.walls(i, p['region']))
@@ -110,11 +111,13 @@ class Points:
                        if dist(q, dest) <= s['reach']-6
                        and clear(q, p['region'], self.walls(i, p['region']))]
         if choices:
-            dest = min(choices, key=lambda q: dist(q, p['pos'])-15*(q[1] > dest[1]))
+            dest = self.own_place(i, [dest], choices, lambda q: dist(q, p['pos'])-15*(q[1] > dest[1]),
+                                  s.get('reach', 46)-4)
         self.paths[i] = route(p['pos'], dest, p['region'], travel=True,
                               blocked=self.walls(i, p['region']))
         if self.paths[i]:
             self.walk_to[i] = (dest, ('spot', key))
+            self.errand[i] = (self.visit, key)
 
     def inspect(self, i, key):
         s = self.nearest(i, key)

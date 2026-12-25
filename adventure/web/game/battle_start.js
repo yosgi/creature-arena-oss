@@ -17,10 +17,11 @@ export function onReveal(fn) {
 }
 export const intro = createIntro({ root: $('game'), onReveal: () => reveal(), reduced: () => reducedMotion(),
   since: step => couchHost()?.introClock?.(step) || 0 })
-// Time of day in the field, for the night tint of the intro.
-let fieldMinutes = 720
-export function noteTime(minutes) {
+// Time of day and weather in the field, for the sky of the intro.
+let fieldMinutes = 720, fieldWeather = ''
+export function noteTime(minutes, weather) {
   fieldMinutes = minutes
+  fieldWeather = weather
 }
 let introKey = ''
 addEventListener('resize', () => intro.resize($('game').clientWidth, $('game').clientHeight))
@@ -47,7 +48,7 @@ export function startIntro(a, arena) {
   const region = mine.region ?? 9
   intro.start({
     id, side, team, foe, width: w, height: $('game').clientHeight, expected, shot: fieldShot(),
-    look: world.look(region), indoor: region >= outdoorCount, night: Math.abs(fieldMinutes / 60 - 12) > 5,
+    look: world.look(region), indoor: region >= outdoorCount, minutes: fieldMinutes, weather: fieldWeather,
     line: introLine(id, { mine: field.formName((side ? state.players[0] : mine).lead), foe: foeKey ? field.formName(foeKey) : tr('对手'), trial: a.duel ? '' : a.trial }),
   })
   if (team.some(m => !m.sheet) || !foe.sheet) {

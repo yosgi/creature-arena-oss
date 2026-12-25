@@ -1,6 +1,7 @@
 // The frame of the field menu: its pages, tabs, key labels and keeping the cursor when a page is
 // redrawn. The pages are in bag.js, crew.js, guide.js and minimap.js.
 import * as pad from '../pad.js'
+import * as fishing from '../fishing.js'
 import { $, send, state } from './context.js'
 import { choiceCaps } from './dialogue.js'
 
@@ -60,6 +61,7 @@ export function openMenu(page='bag') {
 export function keysChanged() {
   pad.refreshKeycaps()
   choiceCaps()
+  fishing.keysChanged()
   if($('retreat')) $('retreat').dataset.pad=pad.keyName('Start')
   if(!$('fieldMenuTabs')) return
   tabKeys(false)

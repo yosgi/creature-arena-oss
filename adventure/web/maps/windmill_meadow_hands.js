@@ -1,7 +1,7 @@
 // Windmill Meadow: what people do with their hands at the things of the map (`work` in the map's PLAY).
 // E, x, y (feet), s (seconds since the press), side, row: see working() in map_detail.js. What is held or
 // thrown is drawn with the thing itself in windmill_meadow_live.js, from the places given here.
-import { crank, push, show } from '../gestures.js'
+import { show } from '../gestures.js'
 import { clamp } from './pix.js'
 import { T } from './windmill_meadow_art.js'
 

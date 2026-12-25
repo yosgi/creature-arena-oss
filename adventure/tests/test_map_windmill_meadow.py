@@ -146,8 +146,17 @@ class Ground(unittest.TestCase):
 
 
 class Things(unittest.TestCase):
-    solo, setUp, hour, go, use = False, Playing.setUp, Playing.hour, Playing.go, Playing.use
+    solo, setUp, hour, go, press = False, Playing.setUp, Playing.hour, Playing.go, Playing.use
     MINE = [s['id'] for s in W.PLAY]
+
+    def use(self, key, i=0, dx=0):
+        """Presses there; where the friend stands already, one walks to a place beside them first."""
+        self.press(key, i, dx)
+        for _ in range(40):
+            if not self.f.walk_to[i]:
+                break
+            self.f.tick_players(.05)
+        self.assertIsNone(self.f.walk_to[i], key)
 
     def test_everything_answers(self):
         self.assertGreaterEqual(len(self.MINE), 10)

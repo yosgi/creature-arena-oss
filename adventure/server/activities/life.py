@@ -227,6 +227,7 @@ class Life:
         self.sprint = [0, 0]
         self.lines = [None, None]
         self.talk = [None, None]
+        self.tells = [None, None]  # (panel, resident) of a story told by a resident
         self.ticket = 0
         # Fishing: cast number, token bucket for reeling input, latest catch. The number starts at
         # random so that it never matches one the client remembers from before a restart; no other
@@ -259,6 +260,11 @@ class Life:
         return (n in GOODS and n < len(PEOPLE) and self.residents[n].z == n+OUTDOORS
                 and 'keeper' in OWN_ROOMS.get(REGION_IDS[n+OUTDOORS], {})
                 and dist(self.residents[n].pos, center(*keeper_cell(n+OUTDOORS))) < 7)
+
+    def teller(self, f, i):
+        """The resident who tells trainer i the story of the open panel, or None."""
+        told, panel = self.tells[i], f.panel[i]
+        return told[1] if told and panel and panel[0] == told[0] else None
 
     def post(self, n):
         person = self.residents[n]
@@ -317,6 +323,7 @@ class Life:
 
     def speak(self, f, i, n, counter):
         if not counter and any(talk(f, i, n) for talk in registry.hooks('talk')):
+            self.tells[i] = f.panel[i] and (f.panel[i][0], n)
             return
         self.ticket += 1
         keeper = self.keeper(n) if counter else None
@@ -344,9 +351,10 @@ class Life:
                 if n in GOODS:
                     f.notice(j, self.talk[i]['text'])
                     continue
-                f.stop(j)
+                way = f.halt(j)
                 self.ticket += 1
                 self.talk[j] = dict(self.talk[i], id=self.ticket)
+                f.finish_step(j, way)
                 f.changes[j] += 1
 
     def buy(self, f, i, request):
@@ -362,7 +370,7 @@ class Life:
         # number.
         z, x, y = (n+OUTDOORS, *self.desk(n)) if panel['counter'] or self.serving(n) else self.post(n)
         p = f.players[i]
-        if p['region'] != z or dist(p['pos'], center(x, y)) > 26:
+        if p['region'] != z or dist(p['pos'], center(x, y)) > 46:
             self.talk[i] = None
             return
         item, coins = panel['offers'][slot][0], self.coins[i]
@@ -424,7 +432,8 @@ class Life:
 
     def reel(self, f, i, value=None):
         """Pull up. Only inside the window of the real bite does the fish hook (judged by the
-        server with some network tolerance); then the reeling game starts.
+        server with some network tolerance); then the reeling game starts. `bite` says that the
+        page already shows the float pulled under, which may be a little ahead of this clock.
         """
         line = self.lines[i]
         if not line:
@@ -436,7 +445,7 @@ class Life:
                 f.notice(i, '你剪断了线。')
             return
         now = f.now
-        if now < line['bite']:
+        if now < line['bite']-(fishing.AHEAD if value == 'bite' else 0):
             return f.notice(i, '等浮漂猛沉再提竿。')
         if now >= line['end']:
             self.lines[i] = None
@@ -570,6 +579,7 @@ class Life:
         # Asking for directions holds a resident in place while the player walks up.
         held = {panel['n'] for panel in self.talk if panel and not panel['counter']}
         held.update(w[1][1] for w in f.walk_to if w and w[1][0] == 'talk')
+        held.update(self.teller(f, i) for i in (0, 1))
         for person in self.residents:
             if any(post(f, person) for post in registry.hooks('posts')):
                 continue

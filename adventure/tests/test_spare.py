@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest import mock
 
 from battle import bridge
+from real_battle import ended
 
 FAKE = ('import sys\n'
         'sys.stdin.readline()\n'  # spec
@@ -41,7 +42,10 @@ class SpareTest(unittest.TestCase):
         self.addCleanup(patch.stop)
 
     def run_async(self, body):
-        return asyncio.run(asyncio.wait_for(body(), 60))
+        async def run():
+            await asyncio.wait_for(body(), 60)
+            await ended()
+        return asyncio.run(run())
 
     async def ready(self, spare):
         while not spare.proc:  # run_async ends it if it never comes

@@ -11,6 +11,8 @@ HOOK_STAY = TABLE['stay']
 TIERS = ('loot', 'common', 'rare', 'very-rare')
 RANKS = {'common': 2, 'rare': 3, 'very-rare': 5}
 KEYS = ('a', 'b', 'x', 'y')
+# Seconds a page draws the float on by itself without news of the server (see elapsed in fishing.js).
+AHEAD = .5
 HELP_NEAR = 60  # a friend standing this close can help to reel in (pixels)
 # Chance that the catch is the fish visible beside the float, when the rarity matches.
 FAVOUR = .7

@@ -14,9 +14,9 @@ from stories.meadow_data import (ASIDE, AWAY, BACK, BODY, CART_CELLS, CART_SPEED
                                  FLUTE_HEARD, FLUTE_TRY, FRONT, HANDS, HAND_AT, HAND_GAP, HAND_VERBS,
                                  HAND_WAIT, LOST, LOST_ALONE, MEADOW, MIDDLE, MILL, NAPS, PAW_REACH, RANCH, REACT, ROAD, SETTLED, SHUT, SHUT_CELLS,
                                  SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, STEP_ASIDE, TOOTS, WAITS, WAITS_AFTER, WALK_SPEED)
-from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, MeadowFlour, SLEEPS, SLEEPS_HER, beside_gate
+from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, PINES_TOLD, MeadowFlour, SLEEPS, SLEEPS_HER, TROUBLE, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
-from stories.meadow_folk import FOLK, PU, MeadowFolk
+from stories.meadow_folk import FOLK, FOLK_TOLD, PU, MeadowFolk
 from stories.meadow_folk import register as register_folk
 from stories.meadow_lullaby import EGGS, SING, MeadowLullaby
 from stories.meadow_play import MeadowPlay
@@ -197,6 +197,13 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
                     and self.road_watching(i)
                     or self.sees_it_lie_down(i))
 
+    def road_attends(self, i):
+        """What this trainer looks at here, so that their partner keeps out of the way of it."""
+        if self.players[i]['region'] != MEADOW:
+            return None
+        at = center(*MIDDLE) if self.mead_shove[i] else self.mead_waking() or self.cart_point()
+        return at if at and dist(at, self.players[i]['pos']) < 7*TILE else None
+
     def sees_it_lie_down(self, i):
         """After a battle it lies down in front of the two; until somebody speaks they only look."""
         going = self.road_move and self.road_move['phase'] == 'leave' or i in self.mead_result
@@ -339,7 +346,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
                 not self.mead_walk_point() or not self.mead_here()):
             self.mead_walk = None
             self.mead_effect('flop')
-            self.make_room()
+            self.mead_make_room()
         self.tick_result()
         self.tick_cart()
 
@@ -456,7 +463,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
 
     def road_opened_panel(self, i, key):
         if key == 'road':
-            self.mead_again += any('told:'+name in self.seen[i] for name in (SLEEPS, SLEEPS_HER))
+            self.mead_again += any(self.heard_long(i, name) for name in (SLEEPS, SLEEPS_HER))
 
     # ---- Answers ----
     def road_solve(self, i, key, cmd):
@@ -603,7 +610,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             self.ensure_wild_day(MEADOW)
         if self.mead_wild_day != (day := self.wild_days.get(REGION_IDS[MEADOW])):
             self.mead_wild_day = day
-            self.make_room()
+            self.mead_make_room()
         self.tick_scene_walk(dt)
         self.tick_push()
         self.tick_hops()
@@ -668,7 +675,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             x, y = cell(p['pos'])
             if p['region'] == MEADOW and not self.road_ready() and x > ENTRANCE and 22 < y < 26:
                 p['pos'] = center(ENTRANCE-1, ROAD[1])
-        self.make_room()
+        self.mead_make_room()
 
 
 # More moments of the cards of Tide Town's story (stories/tide.py), and the people of the meadow.
@@ -704,6 +711,8 @@ EPISODE = Episode(
     busy=lambda f, i: f.road_busy(i),
     playing=lambda f: f.road_playing(),
     hush=lambda f, i: f.mead_hushed(i),
+    attends=lambda f, i: f.road_attends(i),
+    people=lambda f, z: f.folk_stand(z),
     posts=lambda f, person: f.road_post(person),
     visit=lambda f, i, key, s: f.road_visit(i, key, s),
     touch=lambda f, i, key: f.road_touch(key),
@@ -725,5 +734,8 @@ EPISODE = Episode(
     goal=lambda f, i, home: f.road_goal(home),
     goal_location=lambda f, i, key: f.road_goal_location(i, key),
     view=lambda f, i, z: f.road_view(i, z),
+    # What a team has done, or asked the people about, both have heard.
+    told={**{name: lambda f, i: 'road' in f.flags for name in (SLEEPS, SLEEPS_HER, TROUBLE)},
+          PINES_TOLD: lambda f, i: f.fog_done(), **FOLK_TOLD},
     cards=CARDS,
     eggs=EGGS)

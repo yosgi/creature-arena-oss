@@ -27,6 +27,15 @@ LANDMARKS = [(37, 28, 'town_stage'), (23, 43, 'town_wheel'), (28, 38, 'town_drum
              (57, 36, 'town_carousel')]
 # Stalls: column and row of the middle cell, look. Each blocks three cells.
 STALLS = [(11, 20, 'koi'), (19, 20, 'ring'), (19, 28, 'sugar'), (11, 29, 'fruit'), (36, 34, 'ice')]
+# People who sit all day: cell, look, outfit and the partner beside them, or None (web/town.js).
+SITTERS = [(29.2, 20.3, 3, 'blue_dress', 'eevee'), (35.2, 20.4, 6, 'fisher', 'psyduck'),
+           (4, 15.4, 7, 'granny', None), (18.6, 36.3, 1, 'fisher', 'marill'),
+           (49.6, 19.4, 2, 'labcoat', None), (52.4, 24.6, 1, 'explorer', 'growlithe'),
+           (24.6, 24.6, 5, 'rose_dress', 'togepi'), (36, 35.2, 4, 'trainer', 'vulpix'),
+           (39.5, 39.6, 6, 'festival', 'jigglypuff'), (46, 39.6, 2, 'baker', 'sentret')]
+# Who minds a game stands beside its place, pixels from the middle of it (web/town.js).
+KEEPERS = dict(game_koi=(-26, -2), game_ring=(26, -2), game_contest=(-22, 2), game_ferris=(26, -2),
+               game_race=(-20, 0), game_drums=(24, 0), game_photo=(24, 2), game_delivery=(-20, -2))
 FOUNTAIN = (32, 21)  # three cells wide, two high
 DOCK = [(54, 19), (54, 20)]  # loading bay behind Sprout Biotech
 RACE = dict(x=43, y=39.5, rx=7.2, ry=3.4)  # centre line of the race track (an ellipse)

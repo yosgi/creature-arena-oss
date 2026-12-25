@@ -15,9 +15,12 @@ import { inTheDark } from './walking.js'
 import { reset, connect } from './connection.js'
 import { photoPage } from './photo.js'
 import { talkBox } from '../field/talk_box.js'
+import { boxPlace } from '../world/box_place.js'
 
 let hudCache = [], hudAt = 0
 let slotCache = null
+// What fills most of this player's half until it is closed. Cards that go by themselves do not count.
+const openWindow = boxPlace(() => document.querySelector('#evoCeremony.open, dialog[open], #pause:not([hidden])') || ui.querySelector('.battle-result'))
 window.couchApi = {
   info() {
     return {
@@ -41,6 +44,7 @@ window.couchApi = {
         id: state.fight.id, duel: !!state.scene.duel,
       } : null,
       field: state?.scene.kind === 'field' ? field.couchInfo() : null,
+      covering: ceremony.active() || state?.scene.kind === 'wildResult',
       // For swapping halves in the merged view: not while any of these is open, including overlays
       // outside dialogs such as reeling, evolution and rewards.
       menu: field.storyActive() || !!ui.querySelector('dialog[open]') || !pause.hidden || ceremony.active() || field.rewardOpen() || state?.scene.kind === 'wildResult' ||
@@ -148,6 +152,7 @@ window.couchApi = {
     return out
   },
   talkBox,
+  windows: openWindow,
   camera(c) {
     field.couchCamera(c)
   },

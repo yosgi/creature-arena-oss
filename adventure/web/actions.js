@@ -110,6 +110,18 @@ export function ballChip(r, { ball, quiet }) {
   if (ball && !quiet && !r.door && !['throw', 'challenge', 'mate'].includes(r.chip)) r.chip = 'ball'
 }
 
+// The friend is in a battle close by: joining takes the large key, whatever else is near, and what was
+// on it goes to the small one. The hint above the head is read from the same button (controller.js).
+// What finds no place there gets a third key as long as the battle is on: r.extra.
+export function joinFirst(r, asked) {
+  if (!asked) return
+  if (r.primary && !r.door) { r.extra = r.chip; r.chip = r.primary }
+  else r.extra = r.primary
+  r.primary = 'join'
+}
+// Somebody who is just pressing the large key means what was on it: joining works a moment later.
+export const JOIN_AFTER = 500 // ms
+
 // Extra details and small print for an interaction. People, glints and boats have none, and an
 // action that already explains itself (throw a rope, open the door) is not repeated.
 export function offerText(detail, extra = {}) {
@@ -149,10 +161,14 @@ export function spotPrompt(label) {
   return HAN.test(label) || !label ? { detail: label } : { verb: label, detail: '' }
 }
 // Overhead key prompt: verb and object, separated by a newline; the second part is drawn smaller
-// and dimmer. Anything longer would cover the character, so it is ellipsized.
-const clip = (text, n) => { const s = [...text.replace(/\s+/g, ' ').trim()]; return s.length > n ? s.slice(0, n - 1).join('') + '…' : s.join('') }
-const wide = text => (HAN.test(text) ? 1 : 2.4) // Latin letters are narrower than Chinese characters
-export const overhead = (key, verb, detail = '') => key + ' ' + clip(verb, Math.round(10 * wide(verb))) + (detail.trim() ? '\n' + clip(detail, Math.round(8 * wide(detail))) : '')
+// and dimmer. Never cut off with dots: an object that would make the hint too long is left out, and
+// the large button shows it in full.
+const LONGEST = 17 // Chinese characters
+const length = text => [...text].length / (HAN.test(text) ? 1 : 2.4) // Latin letters are narrower
+export const overhead = (key, verb, detail = '') => {
+  const [main, more] = [verb, detail].map(text => text.replace(/\s+/g, ' ').trim())
+  return key + ' ' + main + (more && length(main) + length(more) <= LONGEST ? '\n' + more : '')
+}
 // Width of that hint with its background. second: the other trainer's key on the same hint.
 export function overheadWidth(c, text, size, second = '') {
   const [main, detail = ''] = text.split('\n')

@@ -75,7 +75,7 @@ class MeadowPlay:
                 return route(pos, path[0], MEADOW, travel=True, blocked=walls) or path
         return path
 
-    def make_room(self):
+    def mead_make_room(self):
         """Nobody lies under Snorlax or the cart: whoever stands there steps aside."""
         for p in self.players:
             x, y = cell(p['pos'])

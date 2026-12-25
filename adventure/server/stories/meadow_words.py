@@ -44,14 +44,8 @@ class MeadowWords:
     def untold(self, i, ticket, name, *same):
         """Whether this talk tells `name` in full (told_long in field/dialogue.py): somebody who reads it
         has not heard it to the last page. same: other talks in which one hears the same."""
-        told = self.tellings.get(ticket)
-        if told is None:
-            readers = [i]+[j for j in (1-i,) if self.listen[j] == i]
-            if all(any('told:'+n in self.seen[r] for n in (name, *same)) for r in readers):
-                return False
-        elif told != name:
-            return False  # one long talk at a time
-        return self.told_long(i, name, ticket)
+        names = self.tells_long(ticket)  # one long talk at a time
+        return (not names or name in names) and self.told_long(i, name, ticket, *same)
 
     def page(self, ticket, choose, part=''):
         """The words of this talk, chosen when it is read for the first time."""

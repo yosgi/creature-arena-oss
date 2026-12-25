@@ -49,6 +49,8 @@ class El {
 export const el = id => { if (!byId.has(id)) byId.set(id, new El(id)); return byId.get(id) }
 export const slots = {} // the buttons of the action area by slot
 const listen = {}
+let waiting = []
+export const frame = () => waiting.splice(0).forEach(f => f(performance.now()))
 Object.assign(globalThis, {
   document: Object.assign(new El(), {
     documentElement: Object.assign(new El(), { lang: 'zh' }), body: new El(), head: new El(), hidden: false, activeElement: null, hasFocus: () => true,
@@ -57,7 +59,7 @@ Object.assign(globalThis, {
   }),
   location: { href: 'http://localhost/', search: '', hash: '', origin: 'http://localhost', protocol: 'http:', host: 'localhost' },
   history: { replaceState: none, state: null }, localStorage: { getItem: () => null, setItem: none, removeItem: none },
-  matchMedia: () => ({ matches: false, addEventListener: none, addListener: none }), requestAnimationFrame: () => 0, cancelAnimationFrame: none,
+  matchMedia: () => ({ matches: false, addEventListener: none, addListener: none }), requestAnimationFrame: f => waiting.push(f), cancelAnimationFrame: none,
   getComputedStyle: () => ({ visibility: 'visible', display: 'block', getPropertyValue: () => '' }),
   addEventListener: (k, f) => { (listen[k] ||= []).push(f) }, removeEventListener: none, dispatchEvent: none,
   innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, screen: { width: 1280, height: 720 },

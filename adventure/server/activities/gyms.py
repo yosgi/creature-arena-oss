@@ -126,8 +126,9 @@ class Gyms():
                       for dx, dy in ((0, 1), (-1, 0), (1, 0), (0, -1))]
             around = [q for q in around if clear(q, p['region'], walls)]
             if dist(p['pos'], dest) <= 42 or not around:
-                return self.gym_arrive(i, job)
-            dest = min(around, key=lambda q: dist(q, p['pos']))
+                self.gym_arrive(i, job)
+                return self.make_room(i, dest)
+            dest = self.own_place(i, [dest], around)
         elif dist(p['pos'], dest) <= 14:
             return self.gym_arrive(i, job)
         self.stop(i)

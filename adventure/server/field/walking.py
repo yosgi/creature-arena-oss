@@ -11,6 +11,7 @@ from world.regions import GATES, OUTDOORS, TILE, center, route, visible
 # Pixels from the middle of an exit: the road there is about two cells wide.
 EXIT_REACH = 27
 EXIT_CLEAR = 46
+ABSENT_GAP = 56  # how far an absent friend stays behind
 EXIT_REST = 1.2  # seconds in which no exit counts for a friend who was brought along
 # Exits whose road runs along the edge of the map; elsewhere only a step outwards leaves.
 ALONGSIDE = {'雾林小火车', '旧电缆沟'}
@@ -30,7 +31,7 @@ class Walking:
             self.notice(i, '钓线断了，它游走了。')
         self.panel[i] = None
         self.life.talk[i] = self.life.lines[i] = None
-        self.walk_to[i] = None
+        self.walk_to[i] = self.errand[i] = None
         self.tracking[i] = None
         self.axis[i] = None
         self.dash[i] = False
@@ -51,6 +52,7 @@ class Walking:
             walls = self.walls(i, z)
             if self.walk_to[i] and not self.paths[i]:
                 self.arrive(i)
+                self.make_room(i)
                 continue
             # The solo companion follows the player's run setting, so that she is not left behind.
             run = (p.get('run', False) or self.dash[i]
@@ -65,7 +67,11 @@ class Walking:
                 elif not self.paths[i]:
                     self.tracking[i] = None
             path = self.paths[i]
-            if self.solo and i and self.bond_goal():
+            if self.turn[i]:
+                pass  # one step to the side, field/placing.py
+            elif self.follows(i) and self.waiting(i):
+                path.clear()  # they stepped aside and wait there
+            elif self.solo and i and self.bond_goal():
                 pass  # comes closer or races, activities/bond.py
             elif self.solo and i:
                 leader = self.players[0]
@@ -80,13 +86,18 @@ class Walking:
                     if path or distance > gap+TILE or not visible(p['pos'], target, z, walls):
                         self.paths[i] = path = route(p['pos'], target, z, True, walls)
             elif (self.offline[i] and not self.fights[i] and not self.results[i]
-                  and self.now >= self.brain):
-                self.brain = self.now+.5
+                  and (path or self.now >= self.brain)):
                 partner = self.players[1-i]
-                if z == partner['region'] and math.dist(p['pos'], partner['pos']) > 56:
+                if math.dist(p['pos'], partner['pos']) <= ABSENT_GAP and visible(p['pos'], partner['pos'], z, walls):
+                    path.clear()  # behind them, not in the very same place
+                elif z == partner['region'] and self.now >= self.brain:
+                    self.brain = self.now+.5
                     self.paths[i] = path = route(p['pos'], partner['pos'].copy(), z, True, walls)
             steering = bool(self.axis[i] and self.axis[i][2] > self.now
                             and self.now >= self.back_until[i])
+            if path and not steering:
+                self.keep_way(i, walls)
+                path = self.paths[i]
             if steering:
                 dx, dy, _ = self.axis[i]
                 dx, dy = dx*speed*dt, dy*speed*dt
@@ -101,6 +112,11 @@ class Walking:
                 continue
             slip = round_corner(x, y, dx, dy, z, walls) if steering else 0
             x, y = step_player(x, y, dx, dy, z, walls, slip, steering)
+            if path and not steering and math.dist(p['pos'], (x, y)) < .2*math.hypot(dx, dy):
+                self.keep_way(i, walls, blocked=True)
+                if not self.paths[i]:
+                    p['moving'] = False
+                    continue
             p.update(pos=[x, y], face=direction(dx, dy), moving=True)
             exit_ = self.stepped_out(i, z, p['pos'])
             if exit_ and self.cross(i, exit_) is False:
@@ -111,7 +127,8 @@ class Walking:
         enough; boats still wait to be boarded. An exit counts once: people arrive on the exit
         that leads back, so they have to step away from it first.
         """
-        if z >= OUTDOORS or self.solo and i or self.offline[i] or self.now < self.back_until[i]:
+        if (z >= OUTDOORS or self.solo and i or self.offline[i] or self.now < self.back_until[i]
+            or self.turn[i]):  # nobody leaves by stepping aside
             return None
         near = min((g for g in GATES[z] if g['kind'] == 'gate' and not g['ferry']),
                    key=lambda g: math.dist(center(g['x'], g['y']), pos), default=None)

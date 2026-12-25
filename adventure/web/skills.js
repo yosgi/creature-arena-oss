@@ -15,9 +15,10 @@ const now = () => performance.now() / 1000
 export function offers(scene) {
   return (scene.obstacles || []).filter(o => !o.open)
 }
-// "Let Charmander use Cut", or a hint when nobody in the team can.
+// "Let Charmander use Cut", or what happens when nobody in the team can; the key then tells who could.
+const TOO_HARD = { cut: tr('砍不断'), smash: tr('敲不碎'), strength: tr('推不动') }
 export function label(o) {
-  return o.who ? tr('让{who}用{move}', { who: o.who, move: o.move }) : o.hint
+  return o.who ? tr('让{who}用{move}', { who: o.who, move: o.move }) : TOO_HARD[o.kind] || tr('查看')
 }
 // The obstacle under a tap, including the taller part of boulders and saplings.
 export function at(scene, i, j) {

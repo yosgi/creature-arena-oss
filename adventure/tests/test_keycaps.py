@@ -82,6 +82,74 @@ class KeyCaps(unittest.TestCase):
         self.assertEqual('方向移动，A 下网。X 换成木勺。', node('data-touch', 'data-gamepad', body=rule))
         self.assertEqual('方向移动，E 下网。F 换成木勺。', node(body=rule))
 
+    def reel(self, *attributes, then=''):
+        """The words and buttons while reeling in, on this device; then: what happens meanwhile."""
+        body = """await (async()=>{
+          const F=await import(%s), look=()=>[prompt.textContent,...buttons.map(b=>b.textContent)]
+          const el=()=>({dataset:{},style:{},textContent:'',classList:{add(){},remove(){},toggle(){},contains:()=>false}})
+          const prompt=el(), others={}, buttons=['a','b','x','y'].map(k=>Object.assign(el(),{dataset:{fishKey:k}}))
+          const box=Object.assign(el(),{setAttribute(){},querySelectorAll:()=>buttons,querySelector:s=>s==='.rg-prompt'?prompt:others[s]||=el()})
+          let made=null
+          document.createElement=()=>box; document.body={appendChild(){made=box}}
+          document.getElementById=id=>id==='reelGame'?made:null
+          globalThis.requestAnimationFrame=()=>1; Object.defineProperty(globalThis,'navigator',{value:{},configurable:true})
+          const sent=[]; F.mount((...a)=>sent.push(a),()=>{},{})
+          let clock=5000; Object.defineProperty(globalThis,'performance',{value:{now:()=>clock},configurable:true})
+          const beat=(key,turn=0)=>F.update({id:7,bite:3,nib:[],t:4,phase:'fight',game:{key,turn,done:turn,total:4,left:2,window:2}},null)
+          beat('x')
+          const out=[look()]; %s
+          return out})()""" % (json.dumps((WEB/'fishing.js').as_uri()), then)
+        return node(*attributes, body=body)
+
+    def test_reeling_names_the_keys_of_the_device_in_hand(self):
+        self.assertEqual([['按 F', 'E', 'Q', 'F', 'R']], self.reel())
+        self.assertEqual([['按 X', 'A', 'B', 'X', 'Y']], self.reel('data-gamepad'))
+        # Each couch seat has a page of its own, so the friend's controller changes nothing here.
+        self.assertEqual([['按 I', 'K', 'L', 'I', 'O']], self.reel('data-couch'))
+        self.assertEqual([['按 X', 'A', 'B', 'X', 'Y']], self.reel('data-couch', 'data-gamepad'))
+        self.assertEqual('●', self.reel('data-touch')[0][1])
+
+    def test_a_hasty_second_press_of_the_rod_key_costs_nothing(self):
+        """E or A pulls the rod up, and whoever is excited presses it twice."""
+        tapped = "out[0]=sent.filter(a=>a[0]==='fish').map(a=>a[1][2]).join('')"
+        for device in ((), ('data-gamepad',), ('data-couch',), ('data-touch',)):
+            with self.subTest(device):
+                self.assertEqual([''], self.reel(*device, then="clock+=140; F.tap('a'); clock+=140; F.tap('a'); " + tapped))
+                # Afterwards, and with any other key, a mistake is one.
+                self.assertEqual(['a'], self.reel(*device, then="clock+=520; F.tap('a'); " + tapped))
+                self.assertEqual(['b'], self.reel(*device, then="clock+=100; F.tap('b'); " + tapped))
+                # The right answer always counts, however quick, and a third press after it does not.
+                self.assertEqual(['x'], self.reel(*device, then="clock+=60; F.tap('x'); " + tapped))
+        quick = "F.update(null,null); beat('a'); clock+=100; F.tap('a'); beat('b',1); clock+=140; F.tap('a'); clock+=300; F.tap('a'); "
+        self.assertEqual(['aa'], self.reel(then=quick + tapped))
+        # X pulls the rod up too on a controller.
+        self.assertEqual(['x'], self.reel('data-gamepad', then="F.update(null,null); beat('b'); clock+=100; F.tap('x'); " + tapped))
+        self.assertEqual([''], self.reel('data-gamepad', then="F.pulled('x'); F.update(null,null); beat('b'); clock+=100; F.tap('x'); " + tapped))
+
+    def test_a_second_tap_on_a_phone_does_not_cut_the_line(self):
+        self.assertEqual([True, False], self.reel('data-touch', then="out[0]=F.hasty(); clock+=600; out.push(F.hasty())"))
+        self.assertIn("if(!fishing.hasty()) send('reel','cut')", (WEB/'field.js').read_text(encoding='utf-8'))
+
+    def test_another_device_in_the_middle_of_a_beat(self):
+        out = self.reel('data-gamepad', then="at.delete('data-gamepad'); F.keysChanged(); out.push(look()); at.add('data-gamepad'); F.keysChanged(); out.push(look())")
+        self.assertEqual(['按 X', '按 F', '按 X'], [row[0] for row in out])
+        self.assertIn('fishing.keysChanged()', (WEB/'field/menu.js').read_text(encoding='utf-8'))
+
+    def test_the_press_that_changes_the_device_counts(self):
+        out = self.reel('data-gamepad', then="""at.delete('data-gamepad'); F.keysChanged()
+          out[0]=[F.lateKey('x'),F.lateKey('a'),F.lateKey('f')]; clock+=60; out.push(F.lateKey('x'))""")
+        self.assertEqual([['x', '', ''], ''], out)
+        self.assertEqual([''], self.reel(then="F.keysChanged(); out[0]=F.lateKey('f')"))  # nothing changed
+        self.assertIn('field.reelLate(k) || pad.BATTLE_KEYS[k]', (WEB/'game/keyboard.js').read_text(encoding='utf-8'))
+
+    def test_the_keys_it_names_are_the_ones_that_count(self):
+        keys = node(body="Object.fromEntries(['A','B','X','Y'].map(k=>[k.toLowerCase(),P.BATTLE_KEYS[P.battleKey(k).toLowerCase()]]))")
+        self.assertEqual({k: k for k in 'abxy'}, keys)
+        keyboard = (WEB/'game/keyboard.js').read_text(encoding='utf-8')
+        reeling = keyboard[keyboard.index('if (field.reelActive())'):][:500]
+        self.assertIn('pad.BATTLE_KEYS[k]', reeling)
+        self.assertIn('field.reelTap(key)', reeling)
+
     def test_every_key_a_script_writes_is_a_cap_or_asks_for_fingers(self):
         # Modules that write key names into text. A new one belongs here once it asks fingers() or
         # puts the name into a <kbd>, data-pad or data-shoulder.

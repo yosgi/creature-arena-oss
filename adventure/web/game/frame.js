@@ -7,6 +7,11 @@ import { hosted, updateHosted } from './host_view.js'
 import { fieldWorld, pictured, engine } from './arena.js'
 import { pollPad } from './controller.js'
 import { animatePreview } from './lobby.js'
+import { standingNow } from '../world.js'
+import { createSeeThrough, inPixels } from '../field/see_through.js'
+
+const letThrough = createSeeThrough([['#fieldNav', '#fieldNav > button, #fieldMoney, #quickBall'], ['#actionDock', '#actionDock button'], ['#wildFocus', '#wildFocus:not(:empty)'],
+  ['#photoButton', '#photoButton']])
 
 let lastDraw = 0, lastNow = 0
 export function draw(now = 0) {
@@ -29,5 +34,6 @@ export function draw(now = 0) {
     if (state?.scene.kind === 'lobby' && !state.ready[me]) animatePreview(now)
     lastDraw = now
   }
+  letThrough(state?.scene.kind === 'field' && !state.fight ? inPixels(standingNow(me), innerWidth) : [], now)
   requestAnimationFrame(draw)
 }

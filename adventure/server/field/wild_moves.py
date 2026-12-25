@@ -3,7 +3,7 @@ import math
 
 from activities import shop
 from creatures.field_data import FORMS, ROAMING_AGGRESSIVE, SKITTISH
-from creatures.temperament import EMOTE_CODES, Ctx, decide
+from creatures.temperament import EMOTE_CODES, Ctx, decide, temper
 from field import spacing
 from field.movement import direction
 from field.population import calm_spot
@@ -15,9 +15,13 @@ from world.sky import RAIN
 
 
 # Whoever has just come somewhere is not attacked for this many seconds. Their picture can stay dark
-# for up to four while the ground is painted (web/world/arrival.js), after the map has loaded, and
-# then they need a moment to look around.
-ARRIVAL_GRACE = 8
+# for up to four while the ground is painted (web/world/arrival.js), after the map has loaded, then
+# the title card tells where they are, and then they need a moment to look around.
+ARRIVAL_GRACE = 20
+DARK = 8  # seconds a scene waits for a picture that is still dark after an arrival
+BATTLE_GRACE = 60  # the same for both trainers after a battle or a retreat of either
+KIND_REST = 180  # a species that has attacked leaves everybody in peace for longer
+KIND_TURN = 900  # and as long as another aggressive one lives on the map, that one is next
 ARRIVAL_JUMP = 200  # world pixels: moved farther than this at once is an arrival as well
 HANDS = 8  # seconds after a press at a thing to do in which nothing attacks
 
@@ -25,14 +29,32 @@ HANDS = 8  # seconds after a press at a thing to do in which nothing attacks
 class WildMoves:
     """Mixed into Field."""
 
-    def left_alone(self, i):
-        """Whether nothing wild may chase or attack this trainer now: busy with something, sitting,
-        doing something with their hands, on a quiet cell, or while a story shows something in
-        their region."""
-        p = self.players[i]
-        return bool(self.busy(i) or self.rest[i] or peaceful(p['region'], p['pos'])
-                    or p['region'] in scenes.playing(self)
+    def occupied(self, i):
+        """Whether this trainer is busy with something, sits, does something with their hands, or a
+        story shows something in their region."""
+        return bool(self.busy(i) or self.rest[i] or self.players[i]['region'] in scenes.playing(self)
                     or any(self.now-at < HANDS and self.play_near(i, key) for key, at in self.play_at.items()))
+
+    def left_alone(self, i):
+        """Whether nothing wild may chase or attack this trainer now: occupied, on a quiet cell, or
+        the friend is occupied: a battle would tear both out of it. (An AI companion and a friend who
+        is offline count as busy all the time.)"""
+        p = self.players[i]
+        return bool(self.occupied(i) or peaceful(p['region'], p['pos'])
+                    or not self.solo and not self.offline[1-i] and self.occupied(1-i))
+
+    def after_battle(self):
+        """A battle is over, or its result closed: a long quiet time for both."""
+        self.grace = [max(at, self.now+BATTLE_GRACE) for at in self.grace]
+
+    def its_turn(self, m):
+        """Whether this species may attack: not the same one again and again on a map."""
+        key, at = self.attacked.get(m['region'], (None, 0))
+        if m['key'] != key or self.now-at >= KIND_TURN:
+            return True
+        return self.now-at >= KIND_REST and not any(
+            temper(o['key']) == 'aggressive' and o['key'] != key and o['down'] <= self.now and not o.get('water')
+            for o in self.local[m['region']].values())
 
     def hushed(self, i):
         """What to say when this trainer wants a wild battle in the middle of a scene, else ''."""
@@ -41,7 +63,7 @@ class WildMoves:
     def arrival(self, i):
         self.grace[i] = max(self.grace[i], self.now+ARRIVAL_GRACE)
         # The page says when it sees the place (web/field.js); one that never does is not waited for.
-        self.unseen[i] = self.now+ARRIVAL_GRACE
+        self.unseen[i] = self.now+DARK
 
     def notice_arrivals(self):
         """Doors, roads, stones, flights, boats and stories all move trainers in their own way; what
@@ -49,7 +71,7 @@ class WildMoves:
         """
         for i, p in enumerate(self.players):
             was, self.last_seen[i] = self.last_seen[i], (p['region'], *p['pos'])
-            if was and (was[0] != p['region'] or math.dist(was[1:], p['pos']) > ARRIVAL_JUMP):
+            if not was or was[0] != p['region'] or math.dist(was[1:], p['pos']) > ARRIVAL_JUMP:
                 self.arrival(i)
 
     def tick_wild(self, step):
@@ -87,7 +109,7 @@ class WildMoves:
                                 zone_is_town=z == TOWN
                                 or (z < OUTDOORS and bool(ZONES[z].get('town'))),
                                 indoor=z >= OUTDOORS,
-                                player_busy=self.left_alone(i),
+                                player_busy=self.left_alone(i) or not self.its_turn(m),
                                 grace_until=max(self.grace[i], self.cooldown[i]),
                                 lead_level=self.books[i][near['slot']]['level'],
                                 has_line_of_sight=visible(m['pos'], near['pos'], z)))
@@ -118,6 +140,7 @@ class WildMoves:
         self.stop(i)
         p = self.players[i]
         p['face'] = direction(m['pos'][0]-p['pos'][0], m['pos'][1]-p['pos'][1])
+        self.attacked[m['region']] = (m['key'], self.now)
         self.notice(i, say('{mon}扑了过来！', mon=FORMS[m['key']]))
         self.start(i, m)
 

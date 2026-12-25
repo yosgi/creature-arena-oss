@@ -129,6 +129,10 @@ NEWS = {
               bread='它闻着面包就走了？……等等，我也闻见了。', lullaby='那支歌我听到一半，站着就睡着了。头一回没转也晕。',
               gone='它跟你们走了？帮我问问，它会不会转圈。'),
 }
+# {name of a long talk: whether this team has asked for it}, for saves that know no such talks.
+FOLK_TOLD = {name: lambda f, i, flag=flag: flag in f.flags for name, flag in (
+    *(('mead_meet:'+key, 'mead_met:'+key) for key in NEWS),
+    *((f'mead_news:{key}:{now}',)*2 for key, rows in NEWS.items() for now in rows))}
 BED_CELL = (9, 6)
 SHU_CELL = (3, 9)
 BED = {MAILI_BED: ('嘘——队长在我帽子里。它也睡了。', '小穗姐说，睡在面粉袋上，会梦见下雪。'),
@@ -226,6 +230,13 @@ class MeadowFolk:
         # Only looked up: their day begins with the first tick, not while a save is still loading.
         lies = {k for k, who in self.mead_folk.items() if who['doing'] == 'home'} if z == MILL else ()
         return tuple(at for k, at in ((MAILI, BED_CELL), (SHU, SHU_CELL)) if k in lies)
+
+    def folk_stand(self, z):
+        """Where one of them stands or lies now: nobody walks through them (field/somebody.py)."""
+        if z == MILL:
+            return [center(*at) for at in self.folk_walls(MILL)]
+        return [who['pos'] for who in self.mead_folk.values()
+                if who['doing'] != 'home' and not who['moving']] if z == MEADOW else ()
 
     def clear_bed(self):
         """Whoever stands on the bed when he lies down, or wakes up there, steps beside it."""

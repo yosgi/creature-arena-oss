@@ -128,7 +128,7 @@ class Challenges:
             return self.notice(i, self.gym_staff_notice(i, key))
         j = 1-i
         if duel and self.ch3_rival_away():
-            return self.notice(i, '劲敌去峡谷练习了，过一阵才回来。')
+            return self.notice(i, say('{name}去峡谷练习了，过一阵才回来。', name=self.partner_name(i)))
         # Mist Harbour's gym asks for its rules first, and the starter's battle needs the trainer
         # who handed over the balls and found every mark.
         if not duel and not self.ch4_request_ok(i, key):

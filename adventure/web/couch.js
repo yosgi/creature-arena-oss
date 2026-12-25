@@ -7,6 +7,8 @@ import { createSides } from './world/couch_sides.js'
 import { createTownBox, samePlay } from './town_shared.js'
 import { createWarmup, pairWarmup } from './warmup.js'
 import { createCouchCamera } from './photo/couch_camera.js'
+import { keepCore } from './world/couch_core.js'
+import { createSeeThrough, inPixels } from './field/see_through.js'
 import './ui_size.js'
 
 // Couch play: two same-origin iframes, one per seat. This page reads controllers and keyboard and
@@ -21,37 +23,25 @@ const api = i => {
 // Host rendering (default): one canvas here draws the field for both players (core.js) and the
 // iframes are only interface. With ?core=0 each iframe draws its own field.
 const coreMode = new URLSearchParams(location.search).get('core') !== '0'
-let hostCore = null
+let hostCore = null, hosting = null
 if (coreMode) {
   const canvas = document.createElement('canvas')
   canvas.id = 'world'
   canvas.setAttribute('aria-hidden', 'true')
   document.body.prepend(canvas)
-  // If the host renderer fails to load, the seats draw for themselves: they see no couchHost.core
-  // and receive no camera.
-  import('./core.js').then(m => {
-    hostCore = m
-    window.couchHost.core = m.events
-    // Assets that neither load nor fail must not leave the seats transparent forever: fall back
-    // after 15 s.
-    setTimeout(() => { if (hostCore === m && !m.isReady()) dropCore('host init timed out') }, 15000)
-    return m.init()
-  }).catch(e => dropCore(e))
+  // The canvas is hidden while the seats draw for themselves: they see no couchHost.core then and receive no
+  // camera (world/couch_core.js).
+  hosting = keepCore({
+    load: () => import('./core.js'),
+    up(m) { hostCore = m; window.couchHost.core = m.events; canvas.hidden = false },
+    down(why) { console.error('couch host renderer rests:', why); hostCore = window.couchHost.core = null; canvas.hidden = true },
+  })
 }
-// Fall back to seats drawing for themselves: load failure, init timeout, or repeated errors.
-function dropCore(why) {
-  console.error('couch host renderer off:', why)
-  if (!hostCore) return
-  hostCore = window.couchHost.core = null
-  const canvas = document.getElementById('world')
-  if (canvas) canvas.hidden = true
-}
-let coreFails = 0
 
 // Sound in host mode (null with ?core=0): one AudioContext here plays both seats' effects and 1P's
 // music. The rules for what to play stay in 1P's page (sound.js), including 2P's battle track; 2P
 // never touches music. Effects are panned per seat, use that seat's volume and throttle separately;
-// 2P's do not duck the music. dropCore only gives up rendering: sound and arenas stay here, so
+// 2P's do not duck the music. Without the host's picture sound and arenas stay here, so
 // music can never play twice.
 const sound = coreMode ? (() => {
   const audio = createAudio({ stereo: false, prefix: 'couch.host.audio.', maxSfx: 24 })
@@ -579,7 +569,9 @@ function step(now) {
   // can merge too.
   const useCore = !!(coreMode && hostCore)
   const ss = useCore ? [a && guard(() => a.seatState()), b && guard(() => b.seatState())] : null
-  const merged = useCore ? !!hostCore.mergeable(ss[0], ss[1]) : !!(f1 && f2 && f1.pos && f2.pos && !one.fight && !two.fight && f1.region === f2.region && f1.region >= 0 &&
+  // A small room is one picture that cannot be turned aside (world/split_view.js), so a result or an
+  // evolution of one player takes the split by seats there.
+  const merged = useCore ? !!hostCore.mergeable(ss[0], ss[1]) && !((one.covering || two.covering) && hostCore.indoorShared(ss[0])) : !!(f1 && f2 && f1.pos && f2.pos && !one.fight && !two.fight && f1.region === f2.region && f1.region >= 0 &&
     !f1.apart && !f2.apart && !f1.indoor && !f2.indoor && one.code === two.code)
   const shared = sharedLayout(a,b,one,two,now)
   // Before a save is chosen there is nothing to show twice: one picture, and a line for 2P.
@@ -597,7 +589,7 @@ function step(now) {
   const tags = one?.joined && two?.joined && one.code === two.code && one.me !== two.me ? { [one.me]: '1P', [two.me]: '2P' } : null
   if (useCore) {
     const side = halves(now, merged, one, two, hostCore.positions())
-    coreFrame([a, b], ss, merged, shared, tags)
+    coreFrame([a, b], ss, merged, shared, tags, side[0] === 'right' ? 0 : 1)
     if (a) guard(() => a.half(side[0]))
     if (b) guard(() => b.half(side[1]))
     return
@@ -622,7 +614,8 @@ function step(now) {
 // with different rooms, or the same seat number, the host only draws 1P. While assets or the region
 // are loading the host still counts as drawing, so the seat does not build terrain it will not
 // need.
-function coreFrame(apis, ss, merged, shared, tags) {
+const letThrough = createSeeThrough([['#photoButton', '#photoButton']])
+function coreFrame(apis, ss, merged, shared, tags, right) {
   const draw = [0, 1].map(i => (!shared && ss[i]?.world ? ss[i] : null))
   if (draw[0] && draw[1] && (draw[0].code !== draw[1].code || draw[0].me === draw[1].me)) draw[1] = null
   const both = (k, none) => ({ [ss[0]?.me]: ss[0]?.[k] || none, [ss[1]?.me]: ss[1]?.[k] || none })
@@ -636,6 +629,8 @@ function coreFrame(apis, ss, merged, shared, tags) {
     const rects = both.length ? both.map(([l, t, r, b]) => [l - left, t, r - left, b]) : list.flatMap(x => x && guard(() => x.talkBox()) || [])
     return rects.map(([l, t, r, b]) => [view.x + l * k, view.y + t * k, view.x + r * k, view.y + b * k])
   }
+  // What is open for one player: the halves make room for the other one.
+  const windowsOf = view => apis.flatMap((x, i) => (x && guard(() => x.windows()) || []).map(r => ({ seat: ss[i].me, rect: r.map(v => v * view.w / innerWidth) })))
   const seats = draw.map((s, i) => {
     if (!s) return null
     const cam = { tags, target: s.target ?? null,
@@ -643,7 +638,7 @@ function coreFrame(apis, ss, merged, shared, tags) {
       focus: merged ? both('focus', null) : { [s.me]: s.focus || null },
       talks: merged ? [ss[0].talk, ss[1].talk] : [s.talk],
       ...merged && { talkers: both('talk', null), targets: [ss[0].target, ss[1].target] } }
-    if (merged) return { ss: s, cam: { ...cam, controls: buttonsOf(apis, innerWidth), talkBoxes: boxesOf(apis, 0, innerWidth), split: true, clip: i === 1 }, shared: i === 1 && hostCore.indoorShared(s) }
+    if (merged) return { ss: s, cam: { ...cam, controls: buttonsOf(apis, innerWidth), talkBoxes: boxesOf(apis, 0, innerWidth), windows: windowsOf, right: ss[right]?.me, split: true, clip: i === 1 }, shared: i === 1 && hostCore.indoorShared(s) }
     const r = frames[i].getBoundingClientRect()
     return { ss: s, rect: [r.left, r.top, r.width, r.height], cam: { ...cam, controls: buttonsOf([apis[i]], r.width), talkBoxes: boxesOf([apis[i]], r.left, r.width) } }
   })
@@ -653,14 +648,13 @@ function coreFrame(apis, ss, merged, shared, tags) {
   let views = null
   try {
     views = hostCore.render(seats, keep)
-    coreFails = 0
+    hosting.drew()
   } catch (e) {
-    // A single failed frame falls back to the seats; 30 in a row (about half a second) turn the
-    // host renderer off instead of logging every frame.
-    if (++coreFails === 1) console.error(e)
-    if (coreFails >= 30) dropCore(e)
+    hosting.missed(e)
     views = [null, null]
   }
+  // This page has only the camera button over the picture; the seats see to their own panels.
+  letThrough(views.flatMap((v, i) => (v ? inPixels(v.standing, seats[i].rect?.[2] ?? innerWidth).map(([l, t, r, b]) => [l + (seats[i].rect?.[0] || 0), t, r + (seats[i].rect?.[0] || 0), b]) : [])), performance.now())
   apis.forEach((x, i) => x && guard(() => {
     x.view(views[i])
     // Seats the host does not draw render themselves, with only labels as in the split view.

@@ -9,7 +9,7 @@ from activities.map_play import SPOTS
 from reading import read_all
 from rooms.saves import REMODELED_REGIONS
 from stories import meadow_folk
-from stories.meadow_data import BACK, BODY, CART_CELLS, ENTRANCE, MEADOW, NAPS, RANCH, SIDE, SLEEPING, XIAOSUI
+from stories.meadow_data import BACK, BODY, CART_CELLS, ENTRANCE, MEADOW, MILL, NAPS, RANCH, SIDE, SLEEPING, XIAOSUI
 from stories.meadow_flour import FLOUR
 from stories.meadow_folk import DAYS, DUO, MAILI, NAMES, PU, SHU
 from test_meadow_story import clock, game, ids, lead, run, told, wake
@@ -33,23 +33,32 @@ def met(f, *keys):
         seen.update({'told:mead_meet:'+key: '1' for key in keys or DAYS})
 
 
+def alone(f):
+    """The friend is too far away to listen: one who has not heard a talk makes it long again."""
+    return mock.patch.object(f, 'can_listen', lambda *who: False)
+
+
 def talk(f, i, key):
-    """The words of a new talk with this person, read to the last page."""
+    """The words of a new talk with this person, read alone to the last page."""
     f.panel[i] = None
     f.ticket += 1
     f.panel[i] = (key, f.ticket)
-    text = str(f.actions(i)['text'])
+    with alone(f):
+        text = str(f.actions(i)['text'])
     f.act(i, 'heard', f.ticket)
     f.panel[i] = None
+    f.count_heard()
     return text
 
 
 def girl(f, i=0):
     f.panel[i] = None
     f.tide_talk(i, 5)
-    text = str(f.actions(i)['text'])
+    with alone(f):
+        text = str(f.actions(i)['text'])
     f.act(i, 'heard', f.panel[i][1])
     f.panel[i] = None
+    f.count_heard()
     return text
 
 
@@ -432,7 +441,7 @@ class Riders(unittest.TestCase):
             x, y = NAPS[way]
             p['pos'] = p['ride']['at'] = center(x, y)
             f.flags.update(road='1', road_method=way, mead_flour='-5')
-            f.make_room()
+            f.mead_make_room()
             self.assertTrue(clear(p['pos'], MEADOW, f.walls(1, MEADOW)))
             at = list(p['pos'])
             for _ in range(20):
@@ -440,6 +449,50 @@ class Riders(unittest.TestCase):
                 f.tick(.05)
             self.assertEqual('ride', p['ride']['ph'])
             self.assertGreater(dist(at, p['pos']), 20, way)
+
+
+class NobodyInside(unittest.TestCase):
+    """The people of the meadow and whoever sleeps in the mill are solid (field/somebody.py)."""
+
+    def test_nobody_walks_into_them(self):
+        f = game()
+        met = 0
+        for hour in (9, 12.5, 16, 19):
+            clock(f, hour)
+            run(f, 20)
+            standing = [who['pos'] for who in f.mead_folk.values() if who['doing'] != 'home' and not who['moving']]
+            self.assertTrue(standing)
+            for pos in standing:
+                self.assertIn(pos, f.people(MEADOW))
+                self.assertTrue(clear(pos, MEADOW, f.road_walls(MEADOW)))
+                f.players[0].update(pos=[pos[0]-72, pos[1]])
+                f.players[1].update(pos=center(30, 40))
+                if not clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)):
+                    continue
+                f.panel = [None, None]
+                came = False
+                for _ in range(30):
+                    f.act(0, 'axis', [1, 0, 1])
+                    f.tick_players(.05)
+                    self.assertGreater(dist(pos, f.players[0]['pos']), 11, (hour, pos))
+                    came |= dist(pos, f.players[0]['pos']) < 30
+                met += came
+        self.assertGreater(met, 3)
+
+    def test_the_beds_of_the_mill(self):
+        f = game()
+        clock(f, 23)
+        run(f, 20)
+        self.assertEqual({tuple(center(*c)) for c in f.folk_walls(MILL)}, {tuple(p) for p in f.people(MILL)[-2:]})
+
+    def test_the_partner_leaves_the_sight_of_snorlax_free(self):
+        f = game()
+        f.players[0].update(pos=center(53, 24))
+        f.players[1].update(pos=center(20, 30))
+        self.assertIsNone(f.road_attends(0))
+        f.start_road_move('bread', (0,), 'show')
+        self.assertIsNotNone(f.road_attends(0))
+        self.assertIsNone(f.road_attends(1))
 
 
 class Words(unittest.TestCase):
@@ -535,7 +588,8 @@ class Words(unittest.TestCase):
         run(f, .3)
         self.assertIn('你们也过不去', str(f.actions(0)['text']))
         self.assertEqual(f.panel[0], f.panel[1])
-        f.act(1, 'heard', f.panel[1][1])  # both read along
+        for i in (0, 1):
+            f.act(i, 'heard', f.panel[i][1])  # both read along, each on their own page
         f.panel = [None, None]
         f.listen = [None, None]
         for i in (0, 1):
@@ -1153,7 +1207,7 @@ class NobodyWalksThroughIt(unittest.TestCase):
             f.players[0].update(pos=center(30, 24))
             f.players[1].update(pos=center(31, 24))
             f.flags.update(road='1', road_method=way, mead_flour='-5')
-            f.make_room()
+            f.mead_make_room()
             walls = set(f.nap_cells())
             day = None
             for _ in range(1920):
@@ -1197,7 +1251,7 @@ class NobodyWalksThroughIt(unittest.TestCase):
         m = next(iter(f.local[MEADOW].values()))
         m['pos'] = center(*NAPS['bread'])
         f.folk_of(MAILI)['pos'] = center(*NAPS['bread'])
-        f.make_room()
+        f.mead_make_room()
         self.assertNotIn(cell(m['pos']), f.nap_cells())
         self.assertNotIn(cell(f.folk_of(MAILI)['pos']), f.nap_cells())
 

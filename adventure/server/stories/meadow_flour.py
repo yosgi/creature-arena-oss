@@ -95,7 +95,7 @@ class MeadowFlour:
         late = self.life.hour(self.now) >= 18
         self.flags[FLOUR] = str(self.life.day(self.now)+late)
         self.want_save = True
-        self.make_room()
+        self.mead_make_room()
         for i in self.tide_seats():
             self.record(i, JOURNAL['cart'])
 

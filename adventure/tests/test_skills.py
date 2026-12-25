@@ -576,9 +576,10 @@ class Saves(unittest.TestCase):
                          and ff.under_works(z, g['to']) for n in (-1, 0, 1)}
                 village = ff.valley_walls() if z == VALLEY else set()
                 # The broken bridge and the low gate of the sheep pen on the north mountain also
-                # block the way (stories/north.py), separately from obstacles.
+                # block the way (stories/north.py), separately from obstacles; so do people who stand there.
                 self.assertEqual(len(BY_ZONE[z]),
-                                 len(ff.walls(0, z)-works-village-ff.bay_walls(z)-set(ff.north_walls(z))))
+                                 len(ff.walls(0, z)-works-village-ff.bay_walls(z)-set(ff.north_walls(z))
+                                     -ff.people_cells(z)))
             ff.tick(.075)
 
     def test_old_saves_that_differ_are_joined(self):

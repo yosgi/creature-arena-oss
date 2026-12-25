@@ -474,7 +474,7 @@ class Journey(unittest.TestCase):
 
     def test_solo_and_ai(self):
         f = game(True)
-        f.now = 60
+        f.now = f.next_ai
         f.tick_trip()
         self.assertEqual(len(f.books[1]), 2)
         f.act(0, 'duel', None)
