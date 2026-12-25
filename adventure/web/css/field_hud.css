@@ -19,7 +19,7 @@
 /* While somebody stands behind them (field/see_through.js). */
 #fieldNav, #actionDock { transition:opacity .3s }
 #fieldNav.seeThrough { opacity:.3 }
-#actionDock.seeThrough { opacity:.45 }
+#actionDock.seeThrough, #actionDock:not(.seeThrough) > #wildFocus.seeThrough { opacity:.45 }
 :is(#fieldNav,#actionDock).seeThrough:is(:hover,:focus-within) { opacity:1 }
 #fieldWallet { display:grid; gap:7px; justify-items:start }
 #fieldMoney, #quickBall { min-height:34px; padding:5px 10px; font-size:14px; font-weight:700 }
@@ -134,6 +134,8 @@
 .catchControls button { pointer-events:auto; touch-action:manipulation }
 #wildFocus { text-align:center; font-size:13px; font-weight:700; padding:6px 2px; white-space:pre-line; line-height:1.5; font-variant-numeric:tabular-nums }
 #wildFocus:empty { visibility:hidden }
+/* Three keys at a large size reach up to the panels: no room for the line above them. */
+html.big-text #actionDock:has([data-slot=extra]) > #wildFocus { display:none }
 #fieldSheet { width:min(93*var(--vw),630px); max-height:calc(92*var(--vh)); padding:16px; text-align:center; overscroll-behavior:contain }
 #fieldSheet::backdrop { background:#11212777 }
 #fieldSheet h3 { margin:0 0 12px }
