@@ -203,6 +203,29 @@ class Talks(unittest.TestCase):
         f.act(1, 'dismiss', None)
         self.assertIsNone(f.panel[1])
 
+    def test_a_word_for_the_speaker_alone_is_not_shown_to_the_listener(self):
+        for both in (False, True):
+            f = self.setUp() or self.f
+            self.open()
+            page = f.point_of(1)['text']
+            f.tell(0, (('旁白', '好友用了你背包里的面包。'),), both=both)
+            f.act(0, 'dismiss', None)
+            for _ in range(3):
+                f.tick(.05)
+            self.assertEqual('word', f.panel[0][0])
+            left = f.point_of(1)
+            self.assertEqual((page, []), (left['text'], left['buttons']))
+            f.act(1, 'dismiss', None)
+            f.tick(.05)
+            # What concerns both comes once the listener has finished.
+            self.assertEqual(both, bool(f.panel[1]))
+            if both:
+                self.assertEqual('word', f.panel[1][0])
+                f.act(1, 'dismiss', None)
+                f.tick(.05)
+                self.assertIsNone(f.panel[1])
+            self.assertEqual('word', f.panel[0][0])
+
     def test_two_stories_told_at_the_same_time_are_not_one_talk(self):
         f = self.f
         f.panel, f.words = [None, None], [[], []]

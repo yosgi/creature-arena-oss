@@ -405,7 +405,7 @@ class Dialogue:
             self.listen[j] = self.mirror[j] = self.leftover[j] = None
         elif self.leftover[j]:
             pass  # reading the end alone
-        elif self.panel[i]:
+        elif self.panel[i] and (self.panel[i] == self.mirror[j] or self.panel[i][0] not in (WORD, HELP)):
             if self.panel[i] != self.mirror[j]:
                 self.mirror[j] = self.panel[j] = self.panel[i]
                 self.offered[i] = self.panel[i][1]
@@ -413,7 +413,8 @@ class Dialogue:
         elif self.answered[i] or self.fights[j]:
             self.hush(j)
         else:
-            # The speaker closed it first: the listener finishes reading, without choices.
+            # The speaker closed it first: the listener finishes reading, without choices. A short
+            # word the speaker has next is theirs; what concerns both waits for each of them (tell).
             # With the ticket of now, or the page could not be closed.
             last = self.last_point[j]
             self.leftover[j] = last and dict(last, ticket=self.panel[j][1])
