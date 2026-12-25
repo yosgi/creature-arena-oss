@@ -343,7 +343,7 @@ class Life:
         self.talk[i] = dict(id=self.ticket, n=n, counter=counter,
                             name=keeper[0] if keeper else "自助柜台" if counter and not owner else self.residents[n].shown[0],
                             shop_name=None if own else shop.LABELS.get(n),
-                            text=(own and own.words(f, i) or n == 3 and f.tide_errand_words()
+                            text=(own and own.words(f, i) or n == 3 and f.tide_errand_words(i)
                                   or (keeper[4] if keeper else "把零钱放进木盒里。" if counter and not owner
                                       else f.town_words(i, n)) or PEOPLE[n][4+self.night(f.now)]),
                             offers=shop.offers(self, f, i, n, goods) if goods is not None else None,
@@ -400,6 +400,8 @@ class Life:
         else:
             panel['message'] = shop.purchase(self, f, i, n, panel['offers'][slot])
         panel['bought'] = self.coins[i] < coins
+        if n == 3:  # the money may have run out just now
+            panel['text'] = f.tide_errand_words(i) or panel['text']
         # The offer or the badges may have changed, so rebuild the shelf after each purchase.
         # Order and indexes stay the same.
         panel['offers'] = shop.offers(self, f, i, n, GOODS[n])

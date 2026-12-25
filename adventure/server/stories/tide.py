@@ -7,6 +7,7 @@ lighthouse is decided for both. Saves still hold one entry per trainer.
 from copy import deepcopy
 from math import dist
 
+from activities import shop
 from field.dialogue import ALONE, JOINT, SPENDING
 from field.movement import direction
 from field.together import WITNESS
@@ -645,12 +646,32 @@ class TideStory(TideScenes, DragonPhoto):
         """What counts as the same words for the friend beside."""
         return tide_people.moment(self, i, n, text)
 
-    def tide_errand_words(self):
-        """What Maizi says to somebody buying for Ampharos, or None."""
+    def bread_price(self, i, count):
+        """The least that trainer i pays for this many honey breads today."""
+        from activities import life
+        n = life.ROOM_POS['room.bakery']
+        rows = shop.offers(self.life, self, i, n, life.GOODS[n])
+        each = min(cost/qty for item, qty, cost, tag, _ in rows if item == 'bread' and not tag)
+        costs = [count*each]
+        for item, qty, cost, tag, _ in rows:
+            if item == 'bread' and tag and self.life.deals[i].get('room.bakery') != shop.day(self.life, self.now):
+                costs.append(cost+max(0, count-qty)*each)
+        return round(min(costs)) if count > 0 else 0
+
+    def bread_short(self, i):
+        """How many coins trainer i lacks for the bread still missing. A friend who is here pays for
+        what they can; the purses of an absent friend and of the AI companion stay closed."""
+        need = AMOUNT-self.team_has(i, 'bread')
+        if not self.solo and not self.offline[1-i]:
+            need -= max(n for n in range(AMOUNT+1) if self.bread_price(1-i, n) <= self.life.coins[1-i])
+        return max(0, self.bread_price(i, need)-self.life.coins[i])
+
+    def tide_errand_words(self, i):
+        """What the bakery says to somebody buying for Ampharos, or None."""
         story = self.tide_story
         if (story['active'] and story['accepted'] and not any(story['choice'])
                 and self.team_has(0, 'bread') < AMOUNT):
-            return '「'+tide_people.BUYING+'」'
+            return '「'+(tide_people.SHORT if self.bread_short(i) else tide_people.BUYING)+'」'
 
     def town_treat(self, i, n, text):
         return n == tide_people.MAIZI and tide_people.treat(self, i, text)
@@ -735,8 +756,11 @@ class TideStory(TideScenes, DragonPhoto):
             return dict(id=key, name='乔叔的委托', talk=4, z=z, x=x, y=y,
                         next='灯塔下的乔叔好像有事要拜托你们。')
         if key == 'tide_bakery':
+            short = self.bread_short(i)
             return dict(id=key, name='购买蜂蜜面包', z=Z('room.bakery'),
-                        next=say('去镇子东边的面包房。蜂蜜面包：{n} / 3', n=self.team_has(0, 'bread')),
+                        next=say('去镇子东边的面包房。蜂蜜面包：{n} / 3。还差 {short} 金币，去草丛里打赢几场就有了。',
+                                 n=self.team_has(0, 'bread'), short=short) if short else
+                        say('去镇子东边的面包房。蜂蜜面包：{n} / 3', n=self.team_has(0, 'bread')),
                         **dict(zip('xy', counter_cell(Z('room.bakery')))))
         return None
 

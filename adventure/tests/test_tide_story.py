@@ -6,6 +6,7 @@ from random import Random
 from tempfile import TemporaryDirectory
 
 from activities.gym_puzzles import LINES
+from activities import shop
 from activities.life import HOUR
 from battle.encounter import member
 from reading import answer
@@ -123,6 +124,51 @@ class TideStoryTest(unittest.TestCase):
             self.assertIn('已经肯吃东西', panel['text'])
             self.assertNotIn('give_bread', [k for k, _ in panel['buttons']])
             self.assertIsNone(f.tide_goal(i))
+
+    def test_the_bakery_helps_out_whoever_lacks_the_coins(self):
+        def said(i=0):
+            f.players[i].update(region=Z('room.bakery'), pos=center(*counter_cell(Z('room.bakery'))))
+            f.life.speak(f, i, 3, True)
+            return f.life.talk[i]['text']
+        hint = lambda i=0: f.travel_view(i)['goal']['hint']
+        for solo in (True, False):
+            with self.subTest(solo=solo):
+                f = self.setup_game(solo)
+                f.flags[PRACTISED] = 'x'
+                f.tide_story.update(accepted=True, met=True, heard=True)
+                f.life.deals = [{'room.bakery': shop.day(f.life, f.now)} for _ in range(2)]  # today's cheap ones are gone
+                f.life.coins = [27, 0]
+                self.assertIn('挑大的', said())
+                self.assertNotIn('还差', hint())
+                # The money goes on something else at this very counter: she says so at once.
+                f.life.coins[0] = 17+9
+                panel = f.life.talk[0]
+                f.act(0, 'buy', [panel['id'], next(n for n, r in enumerate(panel['offers']) if r[0] == 'bread')])
+                self.assertIn('练练手', f.life.talk[0]['text'])
+                self.assertIn('1 / 3。还差 1 金币', hint())
+                # One wild battle pays at least three.
+                f.players[0].update(region=TOWN, pos=center(24, 31))
+                wild = next(m for m in f.local[TOWN].values() if m['rank'] == 0)
+                f.start(0, wild)
+                f.finish(0, 'victory')
+                f.results = [None, None]
+                self.assertEqual(17+3, f.life.coins[0])
+                self.assertNotIn('还差', hint())
+                self.assertIn('挑大的', said())
+        # A friend who is here pays for what they can; one who is away does not.
+        f.life.bags[0]['bread'], f.life.coins = 0, [5, 27]
+        self.assertNotIn('还差', hint())
+        self.assertIn('挑大的', said())
+        f.life.coins = [5, 9]
+        self.assertEqual([13, 18], [f.bread_short(i) for i in (0, 1)])
+        self.assertIn('练练手', said(1))
+        f.offline = [False, True]
+        self.assertIn('还差 22 金币', hint())
+        # Today's cheap pair counts as well.
+        f.offline, f.life.deals = [False, True], [{}, {}]
+        f.now += next(d for d in range(60) if shop.special('room.bakery', d)[0] == 'bread')*24*HOUR
+        f.life.coins[0] = 23
+        self.assertEqual(0, f.bread_short(0))
 
     def test_bread_from_two_bags_adds_up(self):
         f = self.setup_game()

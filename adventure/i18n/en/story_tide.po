@@ -672,6 +672,10 @@ msgid "购买蜂蜜面包"
 msgstr "Buy Honey Bread"
 
 #: server/stories/tide.py
+msgid "去镇子东边的面包房。蜂蜜面包：{n} / 3。还差 {short} 金币，去草丛里打赢几场就有了。"
+msgstr "Go to the bakery in the east of town. Honey bread: {n} / 3. You’re {short} coins short: win a few battles in the grass."
+
+#: server/stories/tide.py
 msgid "去镇子东边的面包房。蜂蜜面包：{n} / 3"
 msgstr "Go to the bakery in the east of town. Honey bread: {n} / 3"
 
@@ -1417,6 +1421,10 @@ msgstr "I tied a ribbon to the tree on the right of the photo studio. The path t
 #: server/stories/tide_people.py
 msgid "是给电龙买的吧？乔叔一早来闻了半天，又空着手走了。蜂蜜的三份，我给你们挑大的。"
 msgstr "For Ampharos, isn’t it? Uncle Joe stood here sniffing all morning and left empty-handed. Three with honey. I’ll pick you the big ones."
+
+#: server/stories/tide_people.py
+msgid "钱差一点没关系。去草丛里练练手，打赢了就有金币。回来，我给你留着。"
+msgstr "A little short? Never mind. Get some practice in the grass: every win brings a few coins. I’ll save them for you."
 
 #: server/stories/tide_people.py
 msgid "麦子送给你一个蜂蜜面包。"
