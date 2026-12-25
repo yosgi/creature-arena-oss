@@ -8,6 +8,7 @@ from field.together import AWAY
 from field.wild import Field
 from stories import lake, ranch, registry
 from test_gyms import field as gym_field
+from world.places import SPOTS
 from world.regions import TOWN, Z, center
 
 RANCH = Z('ranch')
@@ -92,6 +93,21 @@ class Together(unittest.TestCase):
                 self.assertEqual(after, room.stage['state'])
                 self.assertEqual(LINES['tide'][after], room.stage['line'])
 
+    def test_the_leader_speaks_once_to_a_battle_of_both(self):
+        f, room = gym_field('tide', solo=False)
+        f.begin_trial(0, 'tide', True)
+        f.finish(0, 'B')
+        self.assertIs(f.gym_after[0], f.gym_after[1])
+        f.pressed_at = [f.now]*2
+        with mock.patch.object(room, 'act_out') as said:
+            f.close_result(0)
+            f.panel[0] = ('farm_dog', 999)  # reads something while the other closes the result
+            f.close_result(1)
+            f.panel[0] = None
+            for _ in range(200):
+                f.tick(.05)
+            self.assertEqual(1, said.call_count)
+
     def test_nobody_waits_for_somebody_who_is_gone(self):
         f = self.f
         for gone in ('offline', 'away', 'another battle'):
@@ -122,7 +138,10 @@ class Together(unittest.TestCase):
                 else:
                     f.life.talk[0] = own = dict(name='x')
                 f.close_result(1)
+                with mock.patch.object(f.life, 'tick'):  # the resident of the test has no words to time
+                    self.steps(2)
                 self.assertEqual(own, f.panel[0] if kind == 'panel' else f.life.talk[0])
+                self.assertIsNone(f.listen[0])
                 self.assertEqual('tide_reveal', f.panel[1][0])
                 self.assertTrue(f.closed[0])
                 f.panel[0] = f.life.talk[0] = None

@@ -205,8 +205,10 @@ class Encounters:
         ready = [i for i in range(2) if self.closed[i] is not None and not self.fights[i]
                  and not self.results[i] and not self.life.talk[i]
                  and (not self.panel[i] or self.panel[i][0] == HELP) and not self.looks_at_result(1-i, i)]
+        due = [self.closed[i] for i in ready]
         for i in ready:
-            done, self.closed[i] = self.closed[i], None
+            self.closed[i] = None  # all of them first: from now on they can hear each other's talk
+        for i, done in zip(ready, due):
             self.gym_result(i)
             for mark, closed in RESULTS.items():
                 if done.get(mark):

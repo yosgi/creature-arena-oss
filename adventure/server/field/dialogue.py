@@ -374,11 +374,13 @@ class Dialogue:
 
     def can_listen(self, j, i):
         """Whether the friend j can hear or decide something with i now. Whoever is in a scene of
-        their own stays in it, and the talk stays with i."""
+        their own stays in it, and the talk stays with i. So does whoever has yet to hear what follows
+        their battle (go_on_after_battle): they get it from the first page."""
         p = self.players[j]
         if (p.get('ride') or {}).get('lent') in (1, 2, 3):
             return False  # in the riding lesson: a talk would let them down
         return bool(self.company(i) == j and not self.panel[j] and not self.fights[j]
+                    and self.closed[j] is None
                     and not self.results[j] and not p.get('battling') and not self.invite
                     and (p.get('ride') or {}).get('ph') not in ('on', 'off')
                     and not self.held(j) and not self.town_busy(j) and not self.fog_apart()
