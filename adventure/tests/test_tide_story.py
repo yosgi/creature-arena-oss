@@ -697,7 +697,7 @@ class TideStoryTest(unittest.TestCase):
         answer(f, 0, 'accept')
         f.tick(.05)
         self.assertEqual(f.panel[0], f.panel[1])
-        text = f.actions(1)['text']
+        text = f.point_of(1)['text']  # the page has shown it
         f.act(0, 'dismiss', f.panel[0][1])
         for _ in range(5):
             f.tick(.05)

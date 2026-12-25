@@ -99,6 +99,8 @@ class Aside(unittest.TestCase):
                 pair = next((q for q in (((x, y), (x+1, y)), ((x, y), (x, y+1))) if all(clear(center(*c), TOWN) for c in q)), None)
                 if not pair:
                     continue
+                if not route(person.pos, center(*goal), TOWN, travel=True, blocked=set(pair)):
+                    continue  # the two fill a stair from side to side: he waits, and then has to pass (life.PATIENCE)
                 for p, c in zip(f.players, pair):
                     p.update(region=TOWN, pos=center(*c), moving=False)
                 near = self.walk(person)
@@ -550,7 +552,7 @@ class Together(Base):
         walls = f.walls(0, TOWN)
         for key, gate, behind in (('tide_west_shut', (4, 24), [*town.block(2, 24, 4, 26)]),
                                   ('tide_east_shut', (59, 24), town.block(59, 22, 61, 24)),
-                                  ('tide_north_shut', (32, 5), town.block(31, 3, 33, 5))):
+                                  ('tide_north_shut', (32, 4), town.block(31, 3, 33, 4))):
             front, fence = PLAY[key]['at'], set(walls)-set(behind)
             self.assertLessEqual(set(behind), set(walls))
             seen, todo = {gate}, [gate]  # everywhere one gets from the exit without crossing the fence
@@ -564,6 +566,9 @@ class Together(Base):
             f.players[0].update(region=TOWN, pos=center(*gate))
             map_play.let_out(f)
             self.assertEqual(front, tuple(cell(f.players[0]['pos'])))
+        f.players[0]['pos'] = center(32, 5)  # the exit itself, where the fence stands
+        map_play.let_out(f)
+        self.assertEqual(PLAY['tide_north_shut']['at'], tuple(cell(f.players[0]['pos'])))
         f.gate_open = lambda a, b, revealed=None: True
         f.players[0]['pos'] = center(4, 24)
         map_play.let_out(f)
