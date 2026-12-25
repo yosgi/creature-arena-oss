@@ -9,6 +9,7 @@ import secrets
 
 from activities import shop
 from activities.fishing import HOOK_STAY
+from activities.life import HOUR
 from battle.bridge import PROJECT
 from battle.trials import Trial
 from creatures.field_data import DOWN_SECONDS
@@ -138,7 +139,7 @@ def snapshot(r):
     a = f.life
     monsters = list(f.wild.values())+[b.target for b in dict.fromkeys(f.fights) if b
                                       and not isinstance(b, Trial)]
-    return encode(dict(version=VERSION, gymLayout=2,
+    return encode(dict(version=VERSION, gymLayout=2, hour=HOUR,
                        keys=r.saved_keys or [digest(k) for k in r.tokens], solo=f.solo,
                        players=f.town_saved(),
         data={k: getattr(f, k)
@@ -318,6 +319,10 @@ def restore(r, key):
     f.tries = clean_tries(v['data'].get('tries'))
     for k, x in v['life'].items():
         setattr(f.life, k, x)
+    # A game hour took 20 seconds before saves said how long it is: the same day and hour go on.
+    length = v.get('hour', 20)
+    if type(length) in (int, float) and length > 0 and length != HOUR:
+        f.life.offset = (f.life.offset+f.now)*HOUR/length-f.now
     f.life.found = set(v['found'])
     f.finds = list(map(set, v['finds']))
     f.harvest = {tuple(k): t for k, t in v['harvest']}

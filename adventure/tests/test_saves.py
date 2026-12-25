@@ -348,6 +348,26 @@ class NewZonesGetWild(unittest.TestCase):
             self.assertEqual(POPULATION, len(g.local[z]))
 
 
+class LongerDays(unittest.TestCase):
+    def test_a_save_of_the_short_days_goes_on_at_its_hour(self):
+        import gzip
+        import json
+        from activities.life import HOUR
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            f = r.game.field
+            f.life.offset = (3*24+15)*HOUR-f.now
+            r.save()
+            g = restored(r.path).game.field
+            self.assertEqual((3, 15), (g.life.day(g.now), round(g.life.hour(g.now), 3)))
+            v = json.loads(gzip.decompress(r.path.read_bytes()))
+            del v['hour']
+            v['life']['offset'] = (3*24+15)*20-v['data']['now']
+            r.path.write_bytes(gzip.compress(json.dumps(v).encode()))
+            g = restored(r.path).game.field
+            self.assertEqual((3, 15), (g.life.day(g.now), round(g.life.hour(g.now), 3)))
+
+
 class Tries(unittest.TestCase):
     def test_easing_after_losses_survives_a_restart(self):
         with tempfile.TemporaryDirectory() as folder:

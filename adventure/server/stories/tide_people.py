@@ -11,7 +11,7 @@ from world.regions import OUTDOORS, TOWN, Z
 ACHENG, YAYOI, LAOTING, MAIZI, QIAO = range(5)
 NAMES = ('阿澄', '弥生', '老汀', '麦子', '乔叔')
 EVENING = 16  # the last two hours of the working day, before everybody goes home
-BOARD = 12  # from noon on the two old men play: six hours are two minutes
+BOARD = 12  # from noon on the two old men play: six hours are six minutes
 STAY = 24  # seconds at one place, so that one can see what they are doing
 # Evening places as (cell, or an offset from the post of another resident).
 LATE = {LAOTING: (20, 35), QIAO: (18, 35), ACHENG: (MAIZI, 1, 1)}  # a cell, or cells from somebody's place

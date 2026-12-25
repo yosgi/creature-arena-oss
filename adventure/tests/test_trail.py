@@ -2,6 +2,7 @@
 import unittest
 from math import dist
 
+from activities.life import HOUR
 from field.trails import TRAILS, TRAIL_STAY
 from field.wild import Field
 from rooms import saves
@@ -16,7 +17,7 @@ def game(solo=False):
 class Trail(unittest.TestCase):
     def setUp(self):
         self.f = game()
-        self.f.life.offset = 10*20-self.f.now  # ten in the morning
+        self.f.life.offset = 10*HOUR-self.f.now  # ten in the morning
 
     def stand(self, key, i=0):
         f = self.f
@@ -243,16 +244,16 @@ class Lamplight(unittest.TestCase):
 
     def talk(self, hour):
         f = self.f
-        f.life.offset = hour*20-f.now
+        f.life.offset = hour*HOUR-f.now
         f.players[0].update(region=9, pos=center(SPOTS['lamplight']['x'], SPOTS['lamplight']['y']))
         f.act(0, 'site', 'lamplight')
         return f.view(0)['trip']['point']
 
     def test_only_at_dusk(self):
         f = self.f
-        f.life.offset = 10*20-f.now
+        f.life.offset = 10*HOUR-f.now
         self.assertIsNone(f.nearest(0, 'lamplight'))
-        f.life.offset = 20*20-f.now  # still there after resting until eight in the evening
+        f.life.offset = 20*HOUR-f.now  # still there after resting until eight in the evening
         self.assertIsNotNone(f.nearest(0, 'lamplight'))
 
     def test_evidence_unlocks_the_signal(self):

@@ -4,6 +4,7 @@ import unittest
 from math import dist
 
 import test_tide_story as story
+from activities.life import HOUR
 from reading import answer, hold
 from world.places import SPOTS
 from world.regions import MAPS, OUTDOORS, TOWN, Z, center, clear
@@ -35,7 +36,7 @@ class TideLettersTest(unittest.TestCase):
 
     def hour(self, h):
         f = self.f
-        f.life.offset += (h-f.life.hour(f.now)) % 24*20
+        f.life.offset += (h-f.life.hour(f.now)) % 24*HOUR
         f.sky = '晴'
 
     def seconds(self, n):
@@ -134,7 +135,7 @@ class TideLettersTest(unittest.TestCase):
         back = self.f = self.save_and_restore()
         back.panel = [None, None]
         self.assertEqual('tide_quest', self.qiao()['id'])
-        self.f.life.offset += 24*20
+        self.f.life.offset += 24*HOUR
         again = self.qiao()
         self.assertEqual('tide_letter', again['id'])
         self.assertIn('信纸我还留着', again['text'])

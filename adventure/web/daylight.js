@@ -32,7 +32,7 @@ const KEYS = [
   [7.3, { land: [1, .97, .95], water: [.97, .95, .98], shine: [255, 214, 196, .12], band: [255, 238, 214, .16], sun: [255, 224, 176, .16], shade: .2 }],
   [8.6, DAY], [15.2, DAY],
   [16.1, { land: [1, .93, .78], water: [.98, .87, .8], shine: [255, 176, 110, .2], band: [255, 206, 110, .44], sun: [255, 198, 96, .26], shade: .26 }],
-  // Gold deepens to orange and stays for a while: an hour of the game is only twenty seconds.
+  // Gold deepens to orange and stays for a while: an hour of the game is only a minute.
   [16.9, { land: [1, .87, .68], water: [.9, .76, .76], shine: [255, 136, 98, .24], band: [255, 182, 70, .56], sun: [255, 166, 80, .3], shade: .32 }],
   [17.8, { land: [1, .81, .65], water: [.86, .69, .74], shine: [255, 124, 100, .27], band: [255, 174, 66, .58], sun: [255, 150, 78, .31], shade: .34 }],
   [18.2, ROSE],
