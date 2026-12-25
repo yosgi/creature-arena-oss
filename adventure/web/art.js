@@ -695,10 +695,24 @@ function streetLight(x, y) {
   timber(x - 6, y - 33, 12, 4)
   rect(x - 2, y - 35, 4, 2, trim)
 }
+// A busy computer now and then fails to decode a picture that is all right: it is asked for again under
+// another address, because the browser may keep the failed one.
+const PAUSES = [200, 600, 1500, 3000] // ms
+export async function decoded(key) {
+  for (let n = 0; ; n++) {
+    const im = new Image()
+    im.src = './' + key + '.png' + (n ? '?again=' + n : '')
+    try {
+      await im.decode()
+      return im
+    } catch (e) {
+      if (n >= PAUSES.length) throw e
+      await new Promise(done => setTimeout(done, PAUSES[n]))
+    }
+  }
+}
 async function loadSheet(key) {
-  const im = new Image()
-  im.src = './' + key + '.png'
-  await im.decode()
+  const im = await decoded(key)
   const cells = meta.sprites[key]
   if (cells) {
     // Creatures arrive while playing, so the worker measures them whole. The few sheets every page
@@ -744,9 +758,11 @@ export async function init(data) {
   meta = data
   nameForms(data.partners)
   world.initWorld(data, {sprite, hero, lampsOnPeople, dressed, stowed, wearColors, mayBake, previewTrainer, tree, house, tower, streetLight, sunlight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild, sheets: data.sprites})
-  await Promise.all([loadTrainers(), loadSheet('tiles'),
-    ...['world-houses','world-landscape'].map(key=>loadSheet(key).then(()=>unpacked(key)).catch(()=>console.warn('Using fallback scenery',key))),
-    ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])
+  // A second attempt (world/couch_core.js) only asks for what is missing.
+  const sheet = async key => imgs[key] || loadSheet(key)
+  await Promise.all([loadTrainers(), sheet('tiles'),
+    ...['world-houses','world-landscape'].map(key=>sheet(key).then(()=>unpacked(key)).catch(()=>console.warn('Using fallback scenery',key))),
+    ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(sheet)])
   tiles = imgs.tiles
 }
 // Field zoom in CSS pixels per world pixel: by room size indoors, by view size outdoors. Small

@@ -182,6 +182,12 @@ window.onkeydown = (e) => {
     }
     return
   }
+  // The third action key, while a friend's battle holds the large one.
+  if (k === 'g' && $('actionDock') && !ui.querySelector('dialog[open]')) {
+    e.preventDefault()
+    if (!e.repeat) tapIf('extra')
+    return
+  }
   // A friend's minigame waits for an answer: no.
   if ((k === 'q' || k === 'escape') && !e.repeat && !ui.querySelector('dialog[open]') && tapIf('passTown')) {
     e.preventDefault()

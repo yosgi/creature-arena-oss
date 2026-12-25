@@ -49,10 +49,10 @@ dialog:not([open]) { pointer-events:none }
 #ui > .dialog.card,
 #ui[data-kind]:not([data-kind=lobby],[data-kind=pick]) > .center.card:not(#loading):not(.couch-wait),
 #pause:not([hidden]) > .card,
-#requestBar:not([hidden]), #wildJoinBar:not([hidden]), #toast:not([hidden]) {
+#requestBar:not([hidden]), #toast:not([hidden]) {
   animation:seatPopupIn .36s cubic-bezier(.16,.8,.3,1) both;
 }
-#requestBar:not([hidden]), #wildJoinBar:not([hidden]), #toast:not([hidden]) {
+#requestBar:not([hidden]), #toast:not([hidden]) {
   animation-duration:.29s;
 }
 
@@ -89,7 +89,7 @@ body[data-half=right] #evoCeremony { left:50% }
 @media(prefers-reduced-motion:reduce) {
   dialog, dialog[open], dialog[open]::backdrop,
   #ui > .dialog.card, #ui[data-kind] > .center.card,
-  #pause > .card, #requestBar, #wildJoinBar, #toast,
+  #pause > .card, #requestBar, #toast,
   .catchCard .cr-card, .catchCard.show .cr-card,
   #signCard, #signCard.show, #haulCard, #haulCard.show,
   #reelGame, #reelGame.show, #evoCeremony, #evoCeremony.open {

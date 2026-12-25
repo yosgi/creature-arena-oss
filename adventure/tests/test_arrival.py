@@ -252,6 +252,35 @@ class Page(unittest.TestCase):
           out([dark,lit[0]>0,lit[1]>0])""")
         self.assertEqual([[0, 0], True, True], got)
 
+    def test_a_region_that_arrives_during_a_battle_is_entered_afterwards(self):
+        """The buttons of the field are gone then; the answer used to be lost, and the player stood in the dark for good."""
+        got = page("""
+          const find=document.getElementById, res=[]; let gone=false, fail=false, asked=0
+          document.getElementById=id=>gone&&id==='atlas'?null:find.call(document,id)
+          const load=async()=>{asked++; await new Promise(d=>setTimeout(d,20)); if(fail)throw new Error('lost'); return {ok:true,json:async()=>structuredClone(D.map)}}
+          globalThis.fetch=load
+          const {regions}=await import(url+'world/regions.js'), rest=ms=>new Promise(d=>setTimeout(d,ms))
+          for(const z of [3,4]) { fail=z===4
+            const there=s=>{s.players.forEach(p=>{p.region=z})}
+            update(there); gone=true; await rest(60); gone=false; fail=false
+            const before=W.region; update(there); await rest(60); update(there)
+            res.push([before===z,W.region===z,!el('fieldMenu').disabled]) }
+          // Ordinary doors ask once.
+          const n=asked; update(s=>{s.players.forEach(p=>{p.region=5})}); update(s=>{s.players.forEach(p=>{p.region=5})}); await rest(60)
+          out([res,W.region,asked-n])""")
+        self.assertEqual([[[False, True, True], [False, True, True]], 5, 1], got)
+
+    def test_joining_a_battle_works_a_moment_after_it_took_the_key(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now; show(true); update()
+          const joined=()=>sent.splice(0).filter(q=>q[0]==='joinWild').map(q=>q[1]), res=[]
+          const near=id=>s=>{s.scene.joinWild={id,name:'毽子草'}}, tap=()=>{el('joinWild').onclick(); return joined()}
+          update(near('a')); res.push(tap()); now+=450; update(near('a')); res.push(tap()); now+=60; update(near('a')); res.push(tap())
+          // Another battle, or the same one after it was gone, waits again.
+          update(near('b')); res.push(tap()); now+=510; res.push(tap()); update(); update(near('b')); res.push(tap())
+          out(res)""")
+        self.assertEqual([[], [], ['a'], [], ['b'], []], got)
+
     def test_a_held_direction_rests_in_the_dark_and_goes_on_afterwards(self):
         got = page("""
           const axis=()=>sent.splice(0).filter(q=>q[0]==='axis').map(q=>q[1])
@@ -328,7 +357,7 @@ class Page(unittest.TestCase):
 
     def test_a_notice_that_waits_behind_the_arrival_is_not_lost_at_the_next_door(self):
         got = page("""
-          let now=performance.now(); performance.now=()=>now; const t0=now, next=D.z+1, at=[]
+          let now=Math.ceil(performance.now()); performance.now=()=>now; const t0=now, next=D.z+1, at=[]
           show(false); update(s=>{s.scene.notice=[1,'来到了','a']})
           for(let n=0;n<200;n++){const t=n*.05, had=said.length, out=t>=2, z=out?next:D.z; now=t0+t*1000
             if(t>=2.2)W.enterRegion(next,D.map)

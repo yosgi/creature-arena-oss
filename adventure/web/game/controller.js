@@ -77,9 +77,9 @@ if (!couchSeat) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) releasePad() })
 }
 let padWalking = false, padSentAt = 0, padArenaHint = '', padSneak = false
-// 'primary' / 'chip' are the current keys of the action area (field.actionButton); others are
+// 'primary' / 'chip' / 'extra' are the current keys of the action area (field.actionButton); others are
 // button ids.
-const padEl = (id) => (id === 'primary' || id === 'chip' ? field.actionButton(id) : $(id))
+const padEl = (id) => (['primary', 'chip', 'extra'].includes(id) ? field.actionButton(id) : $(id))
 export function tapIf(id, ignorePress = false) {
   const el = padEl(id)
   if (!el || !pad.visible(el)) {
@@ -96,7 +96,7 @@ export function tapIf(id, ignorePress = false) {
 // Only Y accepts a friend's invitation to a duel, never A; A joins what the friend is doing.
 const PAD_KEYS = [
   ['A', ['reel', 'joinWild', 'joinTown', 'primary', 'go', 'ok']],
-  ['B', ['declineTrip', 'passTown']],
+  ['B', ['declineTrip', 'passTown', 'extra']],
   ['X', ['reel', 'chip']],
   ['Y', ['acceptTrip', 'journalQuick']],
   ['LB', ['sneak']],
@@ -163,7 +163,7 @@ function padField(p) {
   }
   if (e.a || e.x) field.reelPulled(e.a ? 'a' : 'x')
   if (e.a) tapIf('reel') || tapIf('joinWild') || tapIf('joinTown') || tapIf('primary') || tapIf('go') || tapIf('ok')
-  if (e.b) tapIf('declineTrip') || tapIf('passTown')
+  if (e.b) tapIf('declineTrip') || tapIf('passTown') || tapIf('extra')
   if (e.x) tapIf('reel') || tapIf('chip')
   if (e.rb) tapIf('quickBall')
   if (e.y) tapIf('acceptTrip') || tapIf('journalQuick')

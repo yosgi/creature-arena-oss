@@ -4,7 +4,7 @@
 import { tr, language } from '../i18n.js'
 import { edgeArrow } from '../signs.js'
 import { oneScreen, playsHere, running } from './ear.js'
-import { blocked, due, nearer, sees, split, clearest, covers, held, hold, keepFree, taken } from './labels.js'
+import { blocked, due, nearer, sees, split, clearest, covers, held, hold, keepFree, speaking, speaks, taken } from './labels.js'
 
 const INK = '#253342', PAPER = '#fffaf0'
 const HEARTS = ['#ff6f8e', '#ff9db0']
@@ -83,6 +83,7 @@ export function bubble(c, x, y, text, side, view, size, since, tint, feet, avoid
   const [left, top, below] = old && !back ? old : fresh, edge = below ? top : top + h, d = below ? -1 : 1
   const tail = clamp(x, left + 9, left + w - 9), k = clamp(since / .14, 0, 1), pop = .7 + .3 * k + .06 * Math.sin(k * Math.PI)
   hold(key, left - x, top - y, below, look)
+  speaks(x, y)
   keepFree([left, top, left + w, top + h])
   c.save()
   if (k < 1) { c.globalAlpha *= k; c.translate(tail, edge); c.scale(pop, pop); c.translate(-tail, -edge) }
@@ -200,8 +201,9 @@ export function raceFlag(art, objects, s, t) {
 }
 
 // ---- All of it ----
-// Called after the night tint. o: pos (null for somebody elsewhere), names (whether a name is drawn
-// over each head), lift (pixels up on a mount), view, big (large interface), t.
+// Called after the night tint, and after everybody else has spoken (labels.speaking). o: pos (null
+// for somebody elsewhere), names (whether a name is drawn over each head), lift (pixels up on a
+// mount), view, big (large interface), t.
 export function draw(art, c, s, o) {
   const b = bondOf(s)
   if (!b) return
@@ -215,8 +217,9 @@ export function draw(art, c, s, o) {
     const n = wait > 0 ? String(Math.ceil(wait)) : gone < .8 ? tr('跑！') : ''
     if (n) pos.forEach((p, i) => p && shout(c, n, p[0], p[1] - 52 - (o.lift?.[i] || 0), wait > 0 ? Math.ceil(wait) - wait : gone))
   }
+  const lines = [0, 1].map(i => lineOf(b, o, i)).map(q => (q && !speaking(q.x, q.y) ? q : null))
   for (const i of [0, 1]) {
-    const q = lineOf(b, o, i), line = b.say?.[i]
+    const q = lines[i], line = b.say?.[i]
     if (q) bubble(c, q.x, q.y, q.text, q.side, view, q.size, line ? age('say' + line[1], t) : 1, line?.[2] === 'ask' ? '#fff0bd' : PAPER, q.feet)
   }
 }

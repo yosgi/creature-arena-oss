@@ -142,9 +142,8 @@ class Encounters:
         m = self.wild.get(done.get('downId')) if done and done.get('down') else None
         if m and m['down'] > self.now:
             m['down'] = m['next'] = min(m['down'], self.now+DOWN_SECONDS)
-        # The protection after a battle counts from closing the result, however long the player
-        # looked at it.
-        self.grace[i] = max(self.grace[i], self.now + 10)
+        # The quiet time counts from closing the result, however long the player looked at it.
+        self.after_battle()
         self.changes[i] += 1
         self.results[i] = None
         self.gym_result(i)
@@ -161,7 +160,7 @@ class Encounters:
         fight = self.fights[i]
         if not fight:
             return
-        self.grace[i] = self.now + 10
+        self.after_battle()
         if isinstance(fight, Trial):
             return self.finish_trial(fight, outcome)
         fight.game.close()
@@ -177,7 +176,6 @@ class Encounters:
                 m['hooked'] = self.now+HOOK_STAY
         for seat in fight.seats:
             p = self.players[seat]
-            self.grace[seat] = self.now+10
             p['battling'] = False
             self.changes[seat] += 1
             self.fights[seat] = None
