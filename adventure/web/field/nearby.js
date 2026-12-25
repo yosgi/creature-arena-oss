@@ -251,13 +251,16 @@ export function promptNear(x,y) {
     for(let j=Math.floor(y/tile)-1;j<=Math.floor(y/tile)+1;j++)
       for(let i=Math.floor(x/tile)-1;i<=Math.floor(x/tile)+1;i++){
         const kind=map.rows[j]?.[i]
-        if(kind==='~' && somebodyNear) continue
-        if((kind==='T'||kind==='R'||kind==='~') && (!otherNear || (!otherFront && facingTarget(face,i*tile+tile/2-x,j*tile+tile/2-y)))) offer(i,j,[i,j],kind==='T'?'tree':kind==='R'?'rock':look(region).lava?'lava':'fish',
+        const fishing=kind==='~' && !look(region).lava
+        // The host says whether one can fish from here and where the float lands (activities/casting.py).
+        if(kind==='~' && somebodyNear || fishing && !state.scene.cast) continue
+        if((kind==='T'||kind==='R'||kind==='~') && (!otherNear || (!otherFront && facingTarget(face,i*tile+tile/2-x,j*tile+tile/2-y)))) offer(i,j,fishing?'cast':[i,j],kind==='T'?'tree':kind==='R'?'rock':fishing?'fish':'lava',
           kind==='R'?tr('石块'):kind==='~'&&look(region).lava?tr('熔岩'):'',false,INTERACTION_REACH.surface)
       }
   }
   if(enter()) return
   // Elsewhere a mount to get on or off also counts as something nearer, and so does a creature (actions.decide).
+  for(const o of offers) if(o.kind==='fish') o.at=state.scene.cast
   interactPick=pickNear(offers,mounts.offers(index,state.scene).some(o=>o.id!=='land')?[]:far,prevKey)
   // The shop's self-service counter is the table in its room (the inspect spot).
   deskNear=offers.some(o=>o.kind==='inspect')

@@ -188,7 +188,9 @@ class TownTest(unittest.TestCase):
             self.use('pier')
             self.assertEqual(self.a['pos'], center(x, y-1))
             line = self.f.view(0)['lines'][0]
-            self.assertEqual((line['x'], line['y'], line['phase']), (x, y, 'wait'))
+            # The float lies on the water in front, a little way out.
+            self.assertEqual(('wait', '~'), (line['phase'], MAPS[z]['rows'][line['y']][line['x']]))
+            self.assertLessEqual(max(abs(line['x']-x), abs(line['y']-y)), 2)
             self.f.now = self.life.lines[0]['bite']
             self.f.act(0, 'reel', None)
             self.assertEqual(self.life.lines[0]['phase'], 'fight')

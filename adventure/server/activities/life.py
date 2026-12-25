@@ -628,6 +628,11 @@ class Life:
             out['game'] = self.game_view(f, i)
         return out
 
+    def cast_view(self, f, i):
+        """The cell where the float would land if this trainer fished now, or None."""
+        from activities.casting import landing
+        return None if self.lines[i] or f.solo and i else landing(f, i)
+
     def view(self, f, i):
         p = f.players[i]
         z = p['region']
@@ -652,7 +657,7 @@ class Life:
                                     coins=self.coins[i], bag=self.bags[i].copy(),
                                     sprint=max(0, round(self.sprint[i]-f.now)), lines=lines,
                                     people=residents, conversation=self.talk[i], haul=haul,
-                                    routes=routes, glints=glints, pier=PIERS.get(z),
+                                    routes=routes, glints=glints, pier=PIERS.get(z), cast=self.cast_view(f, i),
                                     counter=z-OUTDOORS in GOODS,
                                     **self.keeper_view(z-OUTDOORS),
                                     shopName=shop.LABELS.get(z-OUTDOORS),

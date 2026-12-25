@@ -409,7 +409,8 @@ class Actions(Case):
                     ('town', ['hit', 'left']), ('interact', dict(ride='off')), ('interact', dict(ride='swap'))):
                 with self.subTest(action, value=value):
                     self.assertEqual('', scenes.refuses(f, 0, action, value))
-            for action, value in (('bond', ['five']), ('interact', dict(ride='fish')), ('interact', 'pier'), ('duel', None)):
+            for action, value in (('bond', ['five']), ('interact', dict(ride='fish')), ('interact', 'pier'), ('interact', 'cast'),
+                                  ('duel', None)):
                 with self.subTest(action, value=value):
                     self.assertTrue(scenes.refuses(f, 0, action, value))
 
