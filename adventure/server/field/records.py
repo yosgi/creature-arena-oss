@@ -67,9 +67,10 @@ class Records:
         """How many of an item the team carries together."""
         return sum(self.life.bags[seat].get(item, 0) for seat in self.team(i))
 
-    def team_take(self, i, item, count):
+    def team_take(self, i, item, count, told=''):
         """Use up items, the trainer's own first, then the friend's. False when both together do
-        not have enough; then nothing is taken.
+        not have enough; then nothing is taken. told: what a friend whose things were used hears, for a
+        moment that a count would spoil.
         """
         if self.team_has(i, item) < count:
             return False
@@ -82,7 +83,7 @@ class Records:
                 count -= used
                 if seat != i:  # whoever stands beside sees it; the others have to be told
                     tell = self.notice if seat in self.witnesses(i) else self.big
-                    tell(seat, say('好友用了你背包里的{item} ×{qty}。', item=ITEMS[item][0], qty=used))
+                    tell(seat, told or say('好友用了你背包里的{item} ×{qty}。', item=ITEMS[item][0], qty=used))
         self.want_save = True
         return True
 
