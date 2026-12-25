@@ -2,9 +2,10 @@
 // box of the page leave free (tests/test_labels.py, tests/test_small_screen.py). Pixels of the world,
 // measured from the upper left of the view.
 const NEAR = { left: 40, right: 40, up: 78, down: 14 } // room around somebody for the things beside them
-const BODY = { left: 14, right: 14, up: 44, down: 8 }
+export const BODY = { left: 14, right: 14, up: 44, down: 8 }
 // Pull towards the place: about .35 s for most of the way, without ever going past it.
-const PULL = 13, AWAY = 1, GAP = 4
+const PULL = 13, AWAY = 1
+export const GAP = 4
 const slots = {}
 
 const around = (people, m) => [Math.min(...people.map(p => p[0])) - m.left, Math.min(...people.map(p => p[1])) - m.up, Math.max(...people.map(p => p[0])) + m.right, Math.max(...people.map(p => p[1])) + m.down]
@@ -41,7 +42,7 @@ export function lift(people, speaker, boxes) {
 // The box as it is taken into account: the highest it has been in this talk, or the picture would
 // nod with every longer or shorter line, and for a moment longer, until the next one opens.
 const STAY = .35
-function heldBoxes(s, t, boxes) {
+export function heldBoxes(s, t, boxes) {
   if (boxes.length) {
     const old = s.boxes?.length === boxes.length ? s.boxes : boxes
     s.boxes = boxes.map((b, i) => [b[0], Math.min(b[1], old[i][1]), b[2], b[3]])
@@ -59,6 +60,10 @@ export function shift(slot, t, w, h, people, rects, talk = null) {
     const moved = p => p && [p[0] + to[0], p[1] + to[1]]
     to[1] -= lift((talk?.people || people).map(moved), moved(talk?.speaker), boxes)
   }
+  return ease(s, t, to)
+}
+// Pulls the value of a slot towards `to`, at once when it was not drawn for a while.
+function ease(s, t, to) {
   if (Math.hypot(to[0] - s.to[0], to[1] - s.to[1]) > 3 || !to[0] && !to[1]) s.to = to
   const dt = t - s.t, away = dt < 0 || dt > AWAY // not drawn for a while: at once
   const k = away ? 0 : Math.exp(-PULL * dt)
@@ -71,3 +76,6 @@ export function shift(slot, t, w, h, people, rects, talk = null) {
   })
   return [...s.now]
 }
+export const glide = (slot, t, to) => ease(slots[slot] ||= { t, now: [0, 0], speed: [0, 0], to: [0, 0] }, t, to)
+// Where the last `shift` of this slot is going.
+export const aimed = slot => [...slots[slot]?.to || [0, 0]]

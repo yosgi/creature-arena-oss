@@ -58,8 +58,9 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.now = self.serial = 0
         self.axis, self.paths = [None, None], [[], []]
         self.events, self.cooldown = [None, None], [0, 0]
-        # For a few seconds after a battle, aggressive wild partners do not attack.
+        # Until then aggressive wild partners do not attack (field/wild_moves.py).
         self.grace = [0, 0]
+        self.attacked = {}  # region: the species that attacked there last, and when
         self.last_seen = [None, None]  # region and place of each trainer, see notice_arrivals
         self.fights = [None, None]
         self.results = [None, None]
@@ -131,6 +132,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return
         if action == 'title':
             return self.title_report(i, value)
+        if action == 'heard':
+            return self.heard_out(i, value)  # sent by the page itself, also by the one that follows along
         # The client sends its settings and an idle stick by itself.
         if action not in ('run', 'timingMode') and value not in ([0, 0], [0, 0, 0]):
             self.pressed_at[i] = self.now
@@ -244,6 +247,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             for seat, panel in enumerate(before):
                 if panel != self.panel[seat]:
                     self.talk_read(seat, panel)
+            self.count_heard()
 
     def busy(self, i, include_walk=True):
         p = self.players[i]

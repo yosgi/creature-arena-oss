@@ -58,6 +58,9 @@ class Episode:
     once: dict = default(default_factory=dict)
     # {talk: why}: the story opens it by itself, and the player can hear the same words again.
     again: dict = default(default_factory=dict)
+    # {name of a long talk (f.told_long): (field, i) -> has this trainer heard it?}, asked once for a
+    # save from before the talk was told to each trainer. Without an entry it is told again in full.
+    told: dict = default(default_factory=dict)
 
     # --- Panels ---
     panel: Hook = None  # (field, i, key, ticket) -> panel, or None for the common panel

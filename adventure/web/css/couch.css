@@ -38,10 +38,10 @@ html[data-couch="2"] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) {
   left:auto; right:max(18px,env(safe-area-inset-right)); max-width:min(60%,270px);
 }
 html[data-couch="2"] #actionDock .actionGrid {
-  grid-template-columns:1fr auto; grid-template-areas:"chip sneak" "main main";
+  grid-template-columns:1fr auto; grid-template-areas:"extra extra" "chip sneak" "main main";
 }
 html[data-couch="2"] #actionDock .actionGrid #sneak { justify-self:end }
-html[data-couch="2"] #actionDock .actionGrid [data-slot=chip] { justify-self:start }
+html[data-couch="2"] #actionDock .actionGrid :is([data-slot=chip],[data-slot=extra]) { justify-self:start }
 html[data-couch] #ui[data-kind=field] #stick {
   left:50%; right:auto; bottom:max(150px,env(safe-area-inset-bottom));
   transform:translateX(-50%); transform-origin:center bottom;
@@ -68,15 +68,15 @@ html[data-couch] body[data-half=right] #ui[data-kind=field] :is(#actionDock,#ree
   left:auto; right:max(18px,env(safe-area-inset-right));
 }
 html[data-couch] body[data-half=left] #actionDock .actionGrid {
-  grid-template-columns:auto 1fr; grid-template-areas:"sneak chip" "main main";
+  grid-template-columns:auto 1fr; grid-template-areas:"extra extra" "sneak chip" "main main";
 }
 html[data-couch] body[data-half=right] #actionDock .actionGrid {
-  grid-template-columns:1fr auto; grid-template-areas:"chip sneak" "main main";
+  grid-template-columns:1fr auto; grid-template-areas:"extra extra" "chip sneak" "main main";
 }
 html[data-couch] body[data-half=left] #actionDock .actionGrid #sneak { justify-self:start }
-html[data-couch] body[data-half=left] #actionDock .actionGrid [data-slot=chip] { justify-self:end }
+html[data-couch] body[data-half=left] #actionDock .actionGrid :is([data-slot=chip],[data-slot=extra]) { justify-self:end }
 html[data-couch] body[data-half=right] #actionDock .actionGrid #sneak { justify-self:end }
-html[data-couch] body[data-half=right] #actionDock .actionGrid [data-slot=chip] { justify-self:start }
+html[data-couch] body[data-half=right] #actionDock .actionGrid :is([data-slot=chip],[data-slot=extra]) { justify-self:start }
 html[data-couch] body[data-half=left] { --popup-from:-110%; --popup-back:-110%; --popup-bounce:7px }
 html[data-couch] body[data-half=right] { --popup-from:110%; --popup-back:110%; --popup-bounce:-7px }
 @media (max-width:450px), (max-height:500px) {

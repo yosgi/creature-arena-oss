@@ -55,6 +55,10 @@ class Dialogue:
         self.passed = [None, None]  # ticket of the talk this listener walked out of
         self.answered = [False, False]
         self.heard = set()
+        self.wording = {}  # ticket: {name of a long talk: whether that panel tells it in full}
+        self.sat_in = [set(), set()]  # long talks of the friend this trainer has listened to
+        self.long_page = False  # whether the panel being built tells one
+        self.at_end = [None, None]  # (ticket, names) of the open long talk whose last page was shown
         self.pledges = [None, None]  # [ticket, cmd, held since, last report]
         self.agreed = False  # while a decision of both is carried out
         self.resting = None  # the hour asked for
@@ -65,6 +69,79 @@ class Dialogue:
         self.returned = [{}, {}]  # talk said only once -> how often it came back and was not closed
         self.counted = [None, None]  # ticket of the open panel that number belongs to
         self.read = [{}, {}]  # talk said only once -> ticket of the panel the trainer closed
+
+    # ---- Long talks ----
+    # What matters is told in full to each trainer until they have heard it: its last page was on their
+    # screen and the talk was closed, not by a lost connection. `seen` keeps it as 'told:<name>'.
+    def told_long(self, i, name, ticket, *same):
+        """Whether the talk `name` is told in full in this panel of trainer i: somebody who reads it
+        has not heard it yet. The words are settled when the panel is first read and stay so while it
+        is open, also when a friend joins later. same: names of other talks in which one hears the same.
+        """
+        told = self.told_in(ticket)
+        if name not in told:
+            told[name] = any(not any(self.heard_long(n, one) for one in (name, *same))
+                             for n in self.readers(i, name))
+        self.long_page |= told[name]
+        return told[name]
+
+    def told_in(self, ticket):
+        """{name: whether it is told in full} of this panel."""
+        if ticket not in self.wording:
+            open_ = {panel[1] for panel in self.panel if panel}
+            for old in [t for t in self.wording if t not in open_][:-7]:
+                del self.wording[old]
+            self.wording[ticket] = {}
+        return self.wording[ticket]
+
+    def readers(self, i, name):
+        """Trainer i, and the friend who listens or is about to (tick_dialogue). Who has walked out of
+        this talk before is not asked to it a second time."""
+        j = 1-i
+        along = self.listen[j] == i or (self.listen[i] is None and name not in self.sat_in[j]
+                                        and self.can_listen(j, i))
+        return (i, j) if along else (i,)
+
+    def tells_long(self, ticket):
+        """The names of what is told in full in this panel, such as for `first` of Once."""
+        return tuple(name for name, full in self.wording.get(ticket, {}).items() if full)
+
+    def heard_long(self, i, name):
+        """Whether this trainer has heard the talk `name` to its end and closed it."""
+        end = self.at_end[i]
+        return 'told:'+name in self.seen[i] or bool(
+            end and name in end[1] and not (self.panel[i] and self.panel[i][1] == end[0]))
+
+    def heard_out(self, i, ticket):
+        """This trainer has the last page of a long talk on the screen. It counts for them alone: a
+        friend who reads along reports their own page, also on one screen.
+        """
+        names = self.tells_long(ticket) if type(ticket) is int else None
+        if names and self.panel[i] and self.panel[i][1] == ticket:
+            self.count_heard()
+            self.at_end[i] = (ticket, names)
+
+    def count_heard(self):
+        """Write down the long talks that were closed after their last page."""
+        for i, end in enumerate(self.at_end):
+            if end and not (self.panel[i] and self.panel[i][1] == end[0]):
+                self.seen[i].update({'told:'+name: '1' for name in end[1]})
+                self.at_end[i] = None
+                self.want_save = True
+
+    def long_talks(self):
+        """For the save: the long talks this server can tell that an old save knows nothing about."""
+        from stories.registry import TOLD
+        return sorted(TOLD)
+
+    def load_long(self, saved):
+        """A save from before a talk was told to each trainer: its story says who has heard it."""
+        from stories.registry import TOLD
+        known = saved if isinstance(saved, list) else []
+        for name, heard in TOLD.items():
+            for i in range(2):
+                if name not in known and asked(heard, self, i):
+                    self.seen[i]['told:'+name] = '1'
 
     # ---- Scenes without a place ----
     def tell(self, i, rows, title='', both=True, cue=None):
@@ -134,6 +211,8 @@ class Dialogue:
 
     def talk_left(self, i):
         """The connection of this trainer broke: called before the panel closes."""
+        self.count_heard()
+        self.at_end[i] = None  # they did not close it: a long talk is told from its start again
         key = self.open_once(i)
         if key:
             self.returned[i][key] = self.returns(i, key)
@@ -213,7 +292,9 @@ class Dialogue:
         stays read: a page that is open again closes in the way the trainer would close it.
         """
         from stories.registry import hooks
+        old.count_heard()
         for i in range(2):
+            self.seen[i].update({k: v for k, v in old.seen[i].items() if k.startswith('told:')})
             self.read[i].update(old.read[i])
             done = lambda key, ticket: ticket <= self.read[i].get(key, -1)
             self.unread[i] = [row for row in self.unread[i] if not done(row[0], row[2])]
@@ -268,6 +349,7 @@ class Dialogue:
                     and not self.bond_choosing(j) and not scenes.cuts(self, i))
 
     def tick_dialogue(self):
+        self.count_heard()
         for i in range(2):
             if self.unread[i] and not self.offline[i]:
                 self.talk_back(i)
@@ -301,6 +383,7 @@ class Dialogue:
                 self.panel[j] = panel
                 self.finish_step(j, way)
                 self.changes[j] += 1
+                self.sat_in[j].update(self.tells_long(panel[1]))
             if self.panel[j] and self.panel[j][0] == panel[0]:
                 self.heard.add(words)
         self.answered = [False, False]

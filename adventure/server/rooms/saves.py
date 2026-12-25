@@ -172,7 +172,9 @@ def snapshot(r):
         titles=f.title_state(),
         # Talks said only once that a trainer has not read to the end (dialogue.py): key,
         # region and how often it came back.
-        unread=[[[key, region_id(z), times] for key, z, times in row] for row in f.unread_talks()]))
+        unread=[[[key, region_id(z), times] for key, z, times in row] for row in f.unread_talks()],
+        # The long talks this save knows about (Dialogue.load_long).
+        longTalks=f.long_talks()))
 
 
 def clean_tries(raw):
@@ -245,7 +247,8 @@ def recall_texts(v):
 
 
 # Parts of a save without sentences, which are left alone.
-NOT_TEXT = ('players', 'monsters', 'harvest', 'keys', 'life', 'found', 'finds', 'signs', 'unread')
+NOT_TEXT = ('players', 'monsters', 'harvest', 'keys', 'life', 'found', 'finds', 'signs', 'unread',
+            'longTalks')
 # The parts of `data` that hold sentences.
 TEXT_DATA = ('flags', 'log', 'seen', 'keepsakes')
 
@@ -333,6 +336,7 @@ def restore(r, key):
     f.load_unread(v.get('unread'))
     for settle in registry.hooks('settle'):
         settle(f, v)
+    f.load_long(v.get('longTalks'))
     try:
         f.unstick()
     except Exception:

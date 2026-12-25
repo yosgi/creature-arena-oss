@@ -378,7 +378,6 @@ class FieldSkills:
             out.append(dict(id=o['id'], kind=kind, x=x, y=y, open=opened,
                             who=OUTFITS[form][0] if form in OUTFITS else FORMS.get(form, form)
                             if form else '', move=SKILLS[kind]['move'],
-                            hint=SKILLS[kind]['hint'],
                             # For a ball in a corner, tell the client which kind, so that it draws
                             # a visible ball.
                             ball=next((r for r in o.get('reward', [])[:1] if r.startswith('ball')),

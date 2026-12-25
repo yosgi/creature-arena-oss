@@ -136,7 +136,10 @@ export function reset() {
   awaitSign(null)
 }
 const texts=placeTexts()
+// A region whose data came while the buttons of the field were gone (a battle): entered once they are back.
+let missed=null
 function changeRegion(z) {
+  missed=null
   if(texts.enter(z)) hideToast()
   requestRegion(z)
   awaitSign(null)
@@ -150,14 +153,16 @@ function changeRegion(z) {
   $('inspectPlace').hidden=true
   $('ui').classList.toggle('indoors',z>=index.zones.length)
   loadArea(z).then(data=>{
-    if(requested!==z || !$('atlas')) return
+    if(requested!==z) return
+    if(!$('atlas')) { missed=z; return }
     enterRegion(z,data)
     $('atlas').disabled=$('fieldMenu').disabled=false
     update(state,seat)
   }).catch(()=>{
-    if(requested!==z || !$('atlas')) return
+    if(requested!==z) return
+    if(!$('atlas')) { missed=z; return }
     toast(tr('地图载入中断，正在重试'))
-    setTimeout(()=>{if(requested===z && $('atlas')) changeRegion(z)},1800)
+    setTimeout(()=>{ if(requested===z) $('atlas') ? changeRegion(z) : missed=z },1800)
   })
 }
 function updateLife(a) {
@@ -248,11 +253,10 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
     '</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e8b447" stroke="#ffe4a0" stroke-width="2"/><path d="M12 6l4 6-4 6-4-6Z" fill="#fff1b2"/></svg><strong></strong></div><button id="quickBall" aria-label="' +
     tr('切换球') + '"></button></div></div><section id="requestBar" hidden><span id="requestText"></span><button class="gold" id="acceptTrip">' + tr('接受') +
     '<small class="keyHint">Y</small></button><button id="declineTrip">' + tr('婉拒') +
-    '</button></section><section id="wildJoinBar" hidden><button class="gold" id="joinWild">' + tr('加入战斗') +
     '</button></section><button id="reel" hidden></button><button id="cutLine" hidden>' + tr('剪线') +
     '</button><div class="stick" id="stick"><div></div></div><section class="catchControls" id="actionDock"><div id="wildFocus"></div><div class="actionGrid"><button id="sneak">' +
     tr('潜行') +
-    '</button><button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button><button id="rideMain" hidden></button><button id="rideSide" hidden></button><button id="mateButton" hidden></button><button id="eggBall" hidden></button><button id="challenge" hidden><i></i><span>' +
+    '</button><button id="joinWild" hidden></button><button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button><button id="rideMain" hidden></button><button id="rideSide" hidden></button><button id="mateButton" hidden></button><button id="eggBall" hidden></button><button id="challenge" hidden><i></i><span>' +
     tr('挑战') + '</span></button><button id="throwBall" hidden><i></i><span>' + tr('投球') +
     '</span></button></div></section><figure id="storyPhoto" hidden><canvas width="320" height="174" role="img" aria-label="' + tr('照片') +
     '"></canvas></figure><section id="storyDialogue" role="region" aria-label="' + tr('剧情对话') +
@@ -356,7 +360,7 @@ export function update(s,me) {
     keepGain(a)
     titles.arrive(p.region,a.trip?.title)
     $('ui').classList.add('arriving')
-    if(requested!==p.region) changeRegion(p.region)
+    if(requested!==p.region || missed===p.region) changeRegion(p.region)
     return
   }
   $('ui').classList.toggle('indoors',indoor)
@@ -407,18 +411,6 @@ export function update(s,me) {
   school.sfx(a.trip?.school,beep)
   gymGreeting(a.gymGreeting)
   const nearbyBattle=!a.trip?.hush?.[me] && a.joinWild
-  $('wildJoinBar').hidden=!nearbyBattle
-  if(nearbyBattle){
-    // As on the action button, the span is the verb and the small text what it applies to; the hint
-    // above the head shows both.
-    const [verb,what]=[tr('一起打'),s.players[1-me].name+' · '+nearbyBattle.name], b=$('joinWild')
-    if(b.textContent!==verb+what){
-      b.innerHTML='<span></span><small></small>'
-      b.firstChild.textContent=verb
-      b.lastChild.textContent=what
-    }
-    $('joinWild').onclick=()=>send('joinWild',nearbyBattle.id)
-  }
   promptNear(x,y)
   showNotices()
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)
@@ -445,7 +437,7 @@ export function update(s,me) {
   $('sneak').hidden=!!p.ride && !mounts.onLand(p)
   $('wildFocus').textContent=empty && target && !down?tr('{name} Lv.{level} · 没球了', { name: map.names[target[1]], level: target[6] }):
     empty && down?tr('{name} · 趴下了\n精灵球用完了', { name: map.names[target[1]] }):catchLabel(target,p)
-  layoutActions(s,me,x,y,dist,down,empty)
+  layoutActions(s,me,x,y,dist,down,empty,nearbyBattle)
   mate.updateMate(storyActive()||$('fieldSheet').open)
   $('atlas').lastChild.textContent=title(region)
   drawMap($('atlas').firstChild)

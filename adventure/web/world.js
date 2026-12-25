@@ -20,7 +20,7 @@ import * as school from './school.js'
 import * as bay from './bay.js'
 import * as mounts from './mounts.js'
 import * as valley from './valley.js'
-import { watchCast, speakerMarks, speakersSeen } from './talk.js'
+import { watchCast, speakerMarks, speakersSeen, subjectsOf } from './talk.js'
 import * as gyms from './gyms.js'
 import * as bond from './world/bond.js'
 import * as egg from './world/eggs.js'
@@ -45,7 +45,7 @@ import {
 import { fx, index, tile, art, ids, setCatalog, look, clamp } from './world/catalog.js'
 import * as boards from './world/boards.js'
 import {
-  seatRegion, regions, arrivals, cur, setCurrent, frameNo, countFrame, makeRegion, trim, ready
+  seatRegion, regions, arrivals, cur, setCurrent, frameNo, countFrame, makeRegion, trim, ready, wholeRoom
 } from './world/regions.js'
 import { prop } from './world/props.js'
 import { coverOf } from './world/covers.js'
@@ -59,7 +59,9 @@ import { layersOf, groundShadows } from './world/light_layers.js'
 import { lampsOutside } from './world/lamplight.js'
 import { watchFire, firesSeen } from './world/firelight.js'
 import { moodAt, blank } from './daylight.js'
-import { splitCamera, halfPlane, clipTo, halves, gather, lookUp, seamShown, drawSeam } from './world/camera.js'
+import { splitCamera, halfPlane, clipTo, halves, gather, lookUp, drawSeam } from './world/camera.js'
+import { arrange, bodyAt } from './world/split_view.js'
+import { handled, shareOut } from './world/subjects.js'
 import {
   frames, companions, smooth, escortLook, escortDrawn, trailCompanion, ground
 } from './world/motion.js'
@@ -204,7 +206,8 @@ export function addEffect(seat,event,z) {
 // When the host draws the field, it passes this seat's camera (z is its region) and interpolated
 // positions every frame, so that tapping the map, the minimap's frame and couchInfo in field.js can
 // keep reading view / couchPos. frame does not run here, so the life of throws advances here.
-export function hostView(v,pos,z,taken,seen=true) {
+export function hostView(v,pos,z,taken,seen=true,bodies=null) {
+  hostStanding=v && bodies
   open=!!v && seen
   view=v && z===region ? v : null
   hostTaken=taken
@@ -213,7 +216,7 @@ export function hostView(v,pos,z,taken,seen=true) {
   if(effects.some(f=>t-f.start>=2)) effects=effects.filter(f=>t-f.start<2)
 }
 // What must stay visible in this page's picture: rectangles in the world and the view they lie on.
-let hostTaken=null
+let hostTaken=null, hostStanding=null
 export const takenNow=()=>({rects:hostTaken||labels.takenByPage(),seen:view})
 // Region data arrived: switch to its Region, reusing the cached one with its chunks and sprites if
 // the data is the same. Without seat, a single-seat page: the exports of the current seat follow.
@@ -325,7 +328,11 @@ export function frame(t,list) {
   far.forEach((way,me)=>{ if(way>JUMP || way>120 && far[1-me]>JUMP) jumps[me]=t })
   // What the camera looks at: normally the player; while the village in Red Rock Valley vanishes,
   // the camera moves by itself (valley.eye). Merged and split views centre on this.
-  eyes=who.map(({p,s},i)=>valley.eye(regions.get(p.region)?.map,(list.find(q=>q.me===i)?.s||s).scene.trip,placed[i],t))
+  // Whoever sits is on the seat, a step or two from where they stood.
+  eyes=who.map(({p,s},i)=>{
+    const R=regions.get(p.region), chair=R && !R.indoor && seatOf(s,i,...placed[i],t)
+    return valley.eye(R?.map,(list.find(q=>q.me===i)?.s||s).scene.trip,chair?[chair.x,chair.y]:placed[i],t)
+  })
   couchPos=eyes.map(p=>[...p])
   // Wild creatures: interpolate those of all states, so every camera shows them at the same
   // position.
@@ -386,9 +393,16 @@ export function frame(t,list) {
   frameStart=performance.now()
   built=0
 }
+// Where somebody is drawn who sits: on the bench or swing (map_detail.js), gliding there and back.
+const seatOf=(s,i,a,b,t)=>s.players[i].ride || s.scene.trip?.town?.rides?.[i] ? null : detail.sit(bond.bondOf(s)?.eat?{[i]:bond.mealSeat(s,i)}:s.scene.rest,i,a,b,t)
+// Both trainers as rectangles on the screen of each seat, in widths of the view; null: not to be seen.
+const standing=[null,null]
+export const standingIn=seat=>standing[seat]
+// The same for this page, whoever draws it.
+export const standingNow=me=>hostStanding || (view ? standing[me] : null)
 // The line between the halves, by whoever puts the second one on the screen, after that.
-const seam={shown:0,ux:1,uy:0}
-export const seamOver=(c,w,h)=>drawSeam(c,w,h,seam.ux,seam.uy,seam.shown)
+const seam={shown:0,ux:1,uy:0,off:0}
+export const seamOver=(c,w,h)=>drawSeam(c,w,h,seam.ux,seam.uy,seam.shown,seam.off)
 // Draws one camera; call frame first. c is scaled, with its origin at the camera's upper left; w x
 // h is the camera's size in world pixels. Without cam: a single seat, or couch play with two iframe
 // layers (uses couch from couchCamera). With cam: several cameras on one page, and couch is
@@ -405,7 +419,8 @@ export const seamOver=(c,w,h)=>drawSeam(c,w,h,seam.ux,seam.uy,seam.shown)
 // - targets / talkers: in a merged view the selected creatures of both seats, and by seat what is said
 //   to each (as in talks)
 // - controls: (view) => rectangles of the seats' buttons on this picture, in the world
-// - talkBoxes: the same for the dialogue boxes
+// - talkBoxes: the same for the dialogue boxes; windows: for what is open for one player, [{ seat, rect }]
+// - right: the seat whose panels are on the right (world/split_view.js)
 export function drawView(c,s,me,w,h,t,cam) {
   seam.shown=0
   const {sprite,hero,oval,line,rect,rnd} = art
@@ -449,26 +464,15 @@ export function drawView(c,s,me,w,h,t,cam) {
   const joined=!!(cam ? cam.split : couch?.pts) && s.players[1-me]?.region===region && !!pos[1-me]
   watch(pos.map((p,i)=>s.players[i].region===region ? p : null),me,{
     joined,zone:region,t,speakers:[0,1].map(i=>co?.talkers?.[i] ? speakersSeen([co.talkers[i]])[0] : null)})
-  let cx=looks[me][0], cy=looks[me][1]+h*.02, cut=null, clip=null, apart=0, toward=null
-  if(cam) {
-    if(cam.center) [cx,cy]=cam.center
-    else if(cam.split && pos[1-me]) {
-      const P=cam.pts||looks, k=splitCamera(P[me],P[1-me],w,h)
-      cx=k.cx; cy=k.cy; apart=k.apart
-      if(cam.clip===true) { clip=halfPlane(w,h,-k.ux,-k.uy); toward=k }
-    }
-    if(Array.isArray(cam.clip)) clip=cam.clip
-  } else if(couch?.pts && !indoor){
-    const k=splitCamera(couch.pts[me],couch.pts[1-me],w,h)
-    cx=k.cx; cy=k.cy; apart=k.apart
-    if(couch.top)cut=toward=k
-  }
   // A camera that a story leads shows what it wants to show; nothing lifts it for a dialogue.
   let led=false
-  const lead=([u,v,on])=>{ cx=u; cy=v; led||=!!on }
-  if(!indoor)lead(bay.camera(s.scene.trip,me,cx,cy,t,joined))
-  if(!indoor)lead(north.camera(s.scene.trip,me,co?[me,1-me].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[me]],cx,cy,w,h,t))
-  if(!indoor && !cut && !clip)lead(asideCamera(s.scene.trip,me,cx,cy,t))
+  const lead=(k,u,v,aside=false)=>{
+    const to=([a,b,on])=>{ u=a; v=b; led||=!!on }
+    if(!indoor)to(bay.camera(s.scene.trip,k,u,v,t,joined))
+    if(!indoor)to(north.camera(s.scene.trip,k,co?[k,1-k].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[k]],u,v,w,h,t))
+    if(!indoor && aside)to(asideCamera(s.scene.trip,k,u,v,t))
+    return [u,v]
+  }
   // The canvas has 2 pixels per world pixel, so round the camera to half pixels for smoother
   // scrolling.
   const snap=v=>Math.round(v*2)/2
@@ -478,55 +482,70 @@ export function drawView(c,s,me,w,h,t,cam) {
   // and does so the nearer somebody is to the stage below it.
   const head=indoor && R.room ? rooms.headOf(R.room) : 0, raise=v=>v-head*.95*clamp((250-v)/170,0,1)
   const inside=(u,v)=>[clamp(u-w/2,0,Math.max(0,width-w)),clamp(raise(v)-h/2,-head,Math.max(-head,height-h))]
-  if(head) cy=raise(cy)
-  const both=!!(cut||clip||cam?.split) && !!pos[1-me], hall=!!head && both, P=hall ? gather(cam?.pts||looks,w,h) : cam?.pts||couch?.pts||looks
-  // Each half of the screen has its own camera; together or apart: camera.js.
-  const parts=hall?lookUp(halves(P,w,h,inside),cam?.pts||looks,44):both?halves(P,w,h,inside):null
-  if(hall) [cx,cy]=[parts[me].at[0]+w/2,parts[me].at[1]+h/2]
-  if(toward) { seam.shown=seamShown(parts); seam.ux=toward.ux; seam.uy=toward.uy }
-  let other=parts?.[1-me].at, low=0
-  // For a dialogue the camera also makes room for the friend beside this player and for whoever
-  // speaks. In a view of one trainer the friend counts only in the same dialogue, or the picture would
-  // move whenever they walk by. The two layers of the older couch picture each know only their own box.
-  const talkIn=ats=>{
-    const boxes=led || !talks.length || !cam && couch?.pts ? [] : cam ? cam.talkBoxes?.({x:0,y:0,w,h})||[] : hooks.edgeRoom({x:0,y:0,w,h})?.talk||[]
-    if(!boxes.length) return null
-    // In the view of the first camera that shows them, so that both halves of a picture agree.
-    const on=([a,b])=>ats.map(([u,v])=>[a-u,b-v]).find(([u,v])=>u>0 && u<w && v>0 && v<h+44)
-    const people=both ? pos.map((p,i)=>[p[0]-ats[i][0],p[1]-ats[i][1]]) : pos.filter((_,i)=>i===me || s.scene.trip?.point?.along && s.players[i]?.region===region).map(on).filter(Boolean)
-    return {boxes,people,speaker:speakersSeen(talks).map(on).find(Boolean)}
+  // The upper left corner of a camera kept on the map; low: how far it may go beyond the lower edge.
+  const corner=(u,v,low=0)=>[indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(u,0,width-w)),
+    indoor && (height+head<=240 || height+head<=h)?snap((height+head-h)/2+low)-head:snap(clamp(v+head,0,height+head-h+low))-head]
+  const screen={x:0,y:0,w,h}, layered=!cam && !!couch?.pts // the two layers of the older couch picture each know only their own box
+  const boxes=()=>led || !talks.length || layered ? [] : cam ? cam.talkBoxes?.(screen)||[] : hooks.edgeRoom(screen)?.talk||[]
+  const split=!!pos[1-me] && !cam?.center && !Array.isArray(cam?.clip) && !!(cam ? cam.split : layered && !indoor)
+  let x, y, half=null, cut=null, clip=Array.isArray(cam?.clip) ? cam.clip : null, apart=0, low=0, other=null, things=[[],[]]
+  // Where somebody is drawn: on their seat, and higher on a mount (world/split_view.js).
+  const stand=pos.map((p,i)=>{
+    const chair=fresh[i] && !indoor && seatOf(s,i,...p,t)
+    return {at:chair?[chair.x,chair.y]:p,up:mounts.lift(s.players[i],i),wide:chair?.pose==='swing'?16:0}
+  })
+  if(split) {
+    // Each half of the screen has its own camera; together or apart: world/camera.js.
+    const P=cam?.pts||couch?.pts||looks, hall=!!head, points=hall?gather(P,w,h):P
+    const cams=[0,1].map(i=>splitCamera(points[i],points[1-i],w,h)), natural=halves(points,w,h,inside,cams.map((k,i)=>lead(i,k.cx,k.cy)))
+    const parts=hall?lookUp(natural,P,44):natural
+    apart=cams[me].apart
+    const talkers=led?[]:[0,1].map(i=>co?.talkers?.[i] ? speakersSeen([co.talkers[i]])[0] : null)
+    things=led?[[],[]]:shareOut([0,1].map(i=>[...subjectsOf(co?.talkers?.[i]),
+      ...handled(s.scene,i,{focus:co?.focus?.[i],at:stand[i].at,look:look(region),room:R.room,rows:map.rows,
+        thrown:effects.filter(f=>f.seat===i && (f.z==null || f.z===region)).map(f=>f.event)})]),stand.map(q=>q.at))
+    const V=arrange({t,things,w,h,parts,people:stand,corner,controls:indoor||led?[]:controls(screen),boxes:boxes(),windows:led?[]:cam?.windows?.(screen)||[],
+      speakers:talkers.some(Boolean)?talkers:[speakersSeen(talks)[0]],right:cam?.right??null,can:!led && !!cam && !(indoor && wholeRoom(region)),
+      // The village of the valley shows its past while they stand somewhere else.
+      bodies:P.every((p,i)=>Math.hypot(p[0]-stand[i].at[0],p[1]-stand[i].at[1])<60)})
+    ;[x,y]=V.at[me].map(snap)
+    if(V.half) { half=V.half[me]; const [u,v]=V.at[1-me].map(snap); other={view:{x:u,y:v,w,h},half:V.half[1-me]} }
+    if(cam?.clip===true || layered && couch.top) {
+      const own=half||halfPlane(w,h,-V.u[0]*(me?-1:1),-V.u[1]*(me?-1:1))
+      if(cam) clip=own; else cut=own
+      Object.assign(seam,{shown:V.shown,ux:V.u[0],uy:V.u[1],off:V.off})
+    }
+    low=Math.max(0,y+h-height)
+  } else {
+    let [cx,cy]=cam?.center||lead(me,looks[me][0],looks[me][1]+h*.02,!layered)
+    const [px,py]=indoor?corner(cx-w/2,raise(cy)-h/2):inside(cx,cy), on=([a,b])=>[a-px,b-py]
+    // For a dialogue the camera also makes room for the friend beside this player and for whoever
+    // speaks. The friend counts only in the same dialogue, or the picture would move whenever they
+    // walk by.
+    const near=q=>q && q[0]>0 && q[0]<w && q[1]>0 && q[1]<h+44 ? q : null
+    const people=pos.filter((_,i)=>i===me || s.scene.trip?.point?.along && s.players[i]?.region===region).map(on).filter(near)
+    const [mx,my]=shift(indoor?'room'+me:me,t,w,h,indoor?[]:[on(pos[me])],indoor?[]:controls(screen),{boxes:boxes(),people,speaker:speakersSeen(talks).map(on).find(near)})
+    low=Math.max(0,-my)
+    ;[x,y]=indoor?corner(px,py+low,low):corner(px-mx,py-my,low)
   }
-  if(!indoor) {
-    const [px,py]=inside(cx,cy)
-    // Both halves look at the same two places on the screen and move alike.
-    const seen=(both?[0,1]:[me]).map(i=>{ const [u,v]=both?parts[i].at:[px,py]; return [pos[i][0]-u,pos[i][1]-v] })
-    const [mx,my]=shift(both?'both':me,t,w,h,seen,controls({x:0,y:0,w,h}),talkIn(both?parts.map(p=>p.at):[[px,py]]))
-    cx=px+w/2-mx; cy=py+h/2-my; low=Math.max(0,-my)
-    if(both) other=[other[0]-mx,other[1]-my]
-  }
-  // low: how far the camera goes down for a dialogue, beyond the edge if need be.
-  const edges=(u,v,height)=>[indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(u,0,width-w)),
-    indoor && (height<=240 || height<=h)?snap((height-h)/2+low):snap(clamp(v,0,height-h+low))]
-  const corner=(u,v)=>{ const [a,b]=edges(u,v+head,height+head); return [a,b-head] }
-  if(indoor) {
-    const ats=both?parts.map(p=>corner(...p.at)):[corner(cx-w/2,cy-h/2)]
-    low=Math.max(0,-shift('room'+(both?'':me),t,w,h,[],[],talkIn(ats))[1])
-    cy+=low
-    if(both) other=[other[0],other[1]+low]
-  }
-  const [x,y]=corner(cx-w/2,cy-h/2), half=parts?.[me].half
   view=R.view=views[me]={x,y,w,h}
   const hints=[null,null], behind=[]
-  if(!cam)hostTaken=null
-  if(half) { const [u,v]=corner(...other); other={view:{x:u,y:v,w,h},half:parts[1-me].half} }
-  labels.begin(me,both?'both':me,view,t,controls(view),half,half?other:null)
+  if(!cam)hostTaken=hostStanding=null
+  // Where both are to be seen on this screen, for the page (field/see_through.js).
+  standing[me]=stand.map((q,i)=>{
+    if(s.players[i].region!==region || i!==me && s.players[me].apart) return null
+    const from=other && i!==me ? other.view : view
+    return bodyAt([q.at[0]-from.x,q.at[1]-from.y],q).map(v=>v/w)
+  })
+  // And whom or what they are busy with.
+  things.forEach((list,i)=>{ const from=other && i!==me ? other.view : view; for(const {box:[a,b,g,d]} of list) standing[me].push([a-from.x,b-from.y,g-from.x,d-from.y].map(v=>v/w)) })
+  labels.begin(me,split?'both':me,view,t,controls(view),half,other)
   beginTop(c)
   const pixels=side*tile
   if(cut){
     c.clearRect(0,0,w,h)
     c.save()
-    // u points from this player to the other, so this player's side of the screen is -u.
-    clipTo(c,halfPlane(w,h,-cut.ux,-cut.uy))
+    clipTo(c,cut)
   }
   if(clip && !cam.defer){
     c.save()
@@ -827,7 +846,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     }
     // People on benches and swings are drawn on the seat (map_play.py).
     const up=mounts.lift(p,i)
-    const chair=!indoor && !aboard && !p.ride && fresh[i] && detail.sit(bond.bondOf(s)?.eat?{[i]:bond.mealSeat(s,i)}:s.scene.rest,i,a,b,t)
+    const chair=!indoor && fresh[i] && seatOf(s,i,a,b,t)
     if(chair) [a,b]=[chair.x,chair.y]
     // What is written over the picture keeps clear of both and of what they use (world/labels.js).
     // The hint for A floats above each head, gold for 1P and blue for 2P. In a merged view both
@@ -949,10 +968,10 @@ export function drawView(c,s,me,w,h,t,cam) {
     // A player's mark floats above their name (1P / 2P).
     player:i=>s.players[i]?.region===region && pos[i] ? [pos[i][0],pos[i][1]-42] : null})
   words?.()
-  bond.draw(art,c,s,{...talk,room:cam||!bond.bondOf(s)?.race?null:hooks.edgeRoom(view)})
   if(egg.eggsOf(s))egg.draw(art,c,s,{...talk,ids,leads:s.players.map(p=>ids[p.lead]),
     followers:pos.map((_,i)=>fresh[i]&&s.players[i].region===region&&!mounts.hidesFollower(i,s.players[i])?companions.get('f'+i)?.pos:null),
     heads:talk.names.map((named,i)=>(named?41:34)+talk.lift[i])})
+  bond.draw(art,c,s,{...talk,room:cam||!bond.bondOf(s)?.race?null:hooks.edgeRoom(view)})
   // For a few seconds after entering, the shop's helper greets, unless the owner is there too.
   if(keeper && !s.scene.gait?.[2] && !s.scene.conversation && t-(together ? Math.max(greetFrom(0),greetFrom(1)) : greetFrom(me))<4)gyms.bubble(c,keeper[3]*24+12,keeper[4]*24-22,keeper[5],view)
   // The reflection in the well and Ninetales' memory cover everything.
@@ -974,6 +993,12 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor && low && y+h>height+.5) {
     for(let n=0;n<6;n++) rect(x,height-4*n-4,w,4,'rgba(18,38,49,'+(.9-n*.15).toFixed(2)+')')
     rect(x,height,w,y+h-height,'#122631')
+  }
+  // Beside a window at the left or right edge of a map as well.
+  if(!indoor && (x<-.5 || x+w>width+.5)) {
+    const edge=x<0?0:width, out=x<0?-1:1
+    for(let n=0;n<6;n++) rect(out<0?4*n:width-4*n-4,y,4,h,'rgba(18,38,49,'+(.9-n*.15).toFixed(2)+')')
+    rect(out<0?x:edge,y,out<0?-x:x+w-width,h,'#122631')
   }
   const lacking=gapsNow()>lacked, dark=curtain(me,R,arrivedAt(me,together),jumps[me],lacking,t)
   // First what somebody waits for, then the place they may go to next, then the rest of the map.

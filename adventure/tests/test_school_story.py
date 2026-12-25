@@ -326,6 +326,19 @@ class Count(Helpers):
         self.tick(8.6)
         self.assertEqual([self.panel(0), self.panel(1)], [HOME_TALK]*2)
 
+    def test_who_reads_along_counts_too(self):
+        for presser in (0, 1):
+            self.setUp()
+            self.finds()
+            self.duel()
+            for i in (0, 1):
+                self.at(i, GHOST)
+            self.touch(0, GHOST)
+            self.tick(.2)
+            self.assertEqual(0, self.f.listen[1])
+            self.f.act(presser, 'resolve', [self.f.panel[presser][1], 'count'])
+            self.assertIn(COUNTED, self.f.flags, presser)
+
     def test_idle_partner_cannot_block(self):
         self.finds()
         self.duel()

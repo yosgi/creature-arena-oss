@@ -105,7 +105,7 @@ TALK = {
     'town_v7': (6, 30, 7, 'purple_dress', ['在这儿晾被子，会多出一股红叶味。', '小火车一过，被子还会朝你招手。']),
 }
 for key, (x, y, look, outfit, lines) in TALK.items():
-    place(key, TOWN, x, y, '镇民', '聊两句', trainer=look, outfit=outfit)
+    place(key, TOWN, x, y, '镇民', '对话', trainer=look, outfit=outfit)
 
 # Leaf piles in the maple wood.
 LEAVES = [('leaf0', 9, 38), ('leaf1', 14, 34), ('leaf2', 28, 34), ('leaf3', 33, 21),
@@ -130,7 +130,7 @@ STAFF = {
                                  '营养膏的配方不归我们写，是从楼下送上来的。', '楼下？楼下是停车场呀。……对哦。']),
 }
 for key, (z, x, y, look, lines) in STAFF.items():
-    place(key, z, x, y, '晨芽的员工', '聊两句', trainer=look, outfit='labcoat')
+    place(key, z, x, y, '晨芽的员工', '对话', trainer=look, outfit='labcoat')
 place('town_drawings', STATION, 5, 4, '墙上的画', '看看墙上的画')
 place('town_shelf', INN, 7, 5, '奖品架', '看看奖品')
 
