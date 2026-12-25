@@ -4,6 +4,10 @@ msgstr ""
 "Language: en\n"
 
 #: server/stories/gym_practice.py
+msgid "镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。"
+msgstr "Wild Pokémon live in the grass north of town. Catch some partners, train a little, then go to the gym."
+
+#: server/stories/gym_practice.py
 msgid "带上毽子草，在谷仓后面的草地上练一练，再去找铃野。"
 msgstr "Take Hoppip along, train in the grass behind the barn, then go back to Bellamy."
 

@@ -666,10 +666,6 @@ msgid "问问馆主海音"
 msgstr "Ask Coraline, the gym leader"
 
 #: server/stories/tide.py
-msgid "镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。"
-msgstr "Wild Pokémon live in the grass north of town. Catch some partners, train a little, then go to the gym."
-
-#: server/stories/tide.py
 msgid "它在等一个出海的人。把三份蜂蜜面包拿去给它。"
 msgstr "It’s waiting for someone who went out to sea. Take it three honey breads."
 

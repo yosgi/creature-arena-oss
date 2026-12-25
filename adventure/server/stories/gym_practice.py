@@ -4,8 +4,8 @@ The leader says it in the room (LINES in activities/gym_puzzles.py), and in solo
 offers to come along. From then on the goal of the journal is the grass nearby, until the team of this
 trainer is up to it. It is only a reminder: the gym stays open, and it is as hard as before.
 
-A new gym needs one entry in PLACES. The Tide gym has a reminder of its own, woven into the story of
-Ampharos (tide_untrained in tide.py).
+A new gym needs one entry in PLACES. At the Tide gym the story of Ampharos has goals of its own that
+lead to the same grass, and Coraline gives her advice herself (tide.py).
 """
 from collections import namedtuple
 from math import dist
@@ -21,21 +21,27 @@ from world.regions import Z, cell
 # helper: a wild partner that does well against this leader, or '' where any new partner ends the
 # reminder; helped: the levels of the three who fight, together, with a helper of at least level GROWN
 # among them; home: where it lives, and find: the words of the journal until it is caught.
-Practice = namedtuple('Practice', 'trained grass hint helper helped home find', defaults=('', 0, None, ''))
+# more: levels together a team that was up to it and lost anyway trains before the reminder ends again;
+# 0: such a team is not reminded.
+MORE = 3
+Practice = namedtuple('Practice', 'trained grass hint helper helped home find more', defaults=('', 0, None, '', MORE))
 # Bellamy has nothing but Electric partners at level 9, and no Ground type can be reached before her. Won
 # alone, from the balance report: with three of any kind 9 of 48 at 16 together, 15 of 32 at 27 and 24 of
 # 32 at 30; with a Hoppip among the three 65 of 96 at 21 and 85 of 96 at 24. At 21 with an untrained one
 # (level 9, 8 and Hoppip 4) 5 of 48, but 34 of 48 with Hoppip at 5. With the companion and a
 # Hoppip at 21: 24 of 24.
 GROWN = 5
+# Coraline, alone: Lv 5 with two Lv 4 from the grass wins 94 percent, Lv 4 with two Lv 3 wins 71, one Lv 2
+# none. Whoever has 13 together and loses needs no more levels.
 PLACES = {
+    'tide': Practice(13, (Z('tide_town'), 44, 9), '镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。',
+                     more=0),
     'wind': Practice(30, (Z('ranch'), 27, 4), '带上毽子草，在谷仓后面的草地上练一练，再去找铃野。',
                      'hoppip', 21, (Z('windmill_meadow'), 49, 27),
                      '铃野的伙伴全靠电，毽子草不怎么怕。去风车草原上抓一只。'),
 }
 FEW = '上场能带三只伙伴。再抓一只带上，练一练再去。'
 BRING = '上场能带三只伙伴。再带上一只，练一练再去。'  # for whoever has one at home
-MORE = 3  # levels together a team that was up to it and lost anyway trains before the reminder ends again
 WITH_MATE = '挑战时选「邀请同伴」，{name}就一起上。'
 OFFERS = ('下回叫上我嘛，我们一起上！', '两个人一起，总比一个人强。下回带上我！')
 OFFER_AFTER = 4.5  # seconds after the result is closed: the leader speaks first
@@ -63,10 +69,10 @@ def defeat(field, i, gym):
     place = PLACES[gym]
     best, helped = strength(field, i, place)
     _, need, with_helper = field.gym_defeats[i].get(gym) or (0, place.trained, place.helped)
-    if best >= need:
-        need = best+MORE
-    if helped and helped >= with_helper:
-        with_helper = min(helped+MORE, 3*field.level_cap(i))
+    if place.more and best >= need:
+        need = best+place.more
+    if place.more and helped and helped >= with_helper:
+        with_helper = min(helped+place.more, 3*field.level_cap(i))
     return [len(field.books[i]), need, with_helper]
 
 
@@ -98,7 +104,7 @@ def goal_location(field, i, key):
     place = PLACES[key]
     finds = place.helper and all(m['key'] != place.helper or m.get('released') for m in field.books[i])
     at, hint = (helper_place(field, i, place), place.find) if finds else (place.grass, place.hint)
-    if not finds and len(field.party[i]) < BATTLE_SIZE:
+    if place.helper and not finds and len(field.party[i]) < BATTLE_SIZE:
         rest = set(field.kept(i))-set(field.party[i])
         hint = BRING if rest else FEW
     if field.solo:

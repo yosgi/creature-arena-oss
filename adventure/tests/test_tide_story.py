@@ -1349,6 +1349,61 @@ class TideStoryTest(unittest.TestCase):
         self.assertIn('抓几个伙伴', self.beaten_goal(1)['hint'])
         self.assertIn('还差一点', self.look(1, 'tide')['text'])
 
+    def test_the_reminder_ends_with_a_catch_or_enough_levels_and_is_saved(self):
+        def reminded(f):
+            return [f.tide_untrained(i) for i in (0, 1)]
+        f = self.beaten((2,), (4, 4, 4))
+        self.assertEqual([True, True], reminded(f))
+        back = self.save_and_restore()
+        self.assertEqual([True, True], reminded(back))
+        self.assertNotIn('lost', f.tide_state())
+        f.add_mon(0, member('pichu', 2, TOWN))
+        f.books[1][0]['level'] = 5
+        self.assertEqual([False, False], reminded(f))
+        f = self.beaten((6, 5, 5), (2,))  # strong enough and beaten: then no weaker team is asked for more
+        f.books[0][0]['level'] = 3
+        self.assertEqual([False, True], reminded(f))
+
+    def test_with_a_badge_among_them_both_go_and_ask_coraline(self):
+        """She tells it at once, so nobody is sent to the grass first; the reminder comes afterwards."""
+        f = self.beaten((2,), (2,))
+        f.seen[1]['tide'] = '胜利'
+        for i in (0, 1):
+            goal = self.beaten_goal(i)
+            self.assertEqual('问问馆主海音', goal['name'])
+            self.assertEqual([SPOTS['tide'][k] for k in 'zxy'], [goal[k] for k in 'zxy'])
+            self.assertIn('去潮汐道馆问她', goal['hint'])
+            self.assertNotIn('打一场', goal['hint'])
+        self.assertIn('ask_dragon', [cmd for cmd, _ in self.look(0, 'tide')['buttons']])
+        self.resolve(0, 'ask_dragon')
+        self.assertTrue(f.tide_story['heard'])
+        f.tide_story['choice'] = ['give', 'give']
+        self.assertIn('抓几个伙伴', self.beaten_goal(0)['hint'])
+
+    def test_the_badge_of_the_friend_does_not_end_the_reminder(self):
+        f = self.beaten((2,), (2,))
+        f.tide_story.update(heard=True, choice=['give', 'give'])
+        f.seen[1]['tide'] = '胜利'
+        self.assertEqual([True, False], [f.tide_untrained(i) for i in (0, 1)])
+        self.assertIn('抓几个伙伴', self.beaten_goal(0)['hint'])  # Coraline and the journal agree
+        self.assertIn('还差一点', self.look(0, 'tide')['text'])
+        self.assertNotEqual('tide', self.beaten_goal(1)['id'])
+
+    def test_an_older_save_keeps_the_reminder(self):
+        for lost, wanted in (([1, None], [True, False]), ([None, 3], [False, True]), ([1, 3], [True, True]),
+                             ([0, 2], [False, False]), ([True, 'x'], [False, False]), ('x', [False, False])):
+            with self.subTest(lost=lost):
+                f = self.beaten((2,), (4, 4, 4))
+
+                def older(v):
+                    del v['gymPractice']
+                    v['tideStory']['lost'] = lost
+                back = self.save_and_restore(older)
+                self.assertEqual(wanted, [back.tide_untrained(i) for i in (0, 1)])
+                self.game.field = back
+                again = self.save_and_restore()
+                self.assertEqual(wanted, [again.tide_untrained(i) for i in (0, 1)])
+
     def test_the_reminder_leads_to_the_grass_and_her_words_agree(self):
         for heard in (False, True):  # with the bread story open the same page asks about Ampharos
             f = self.beaten((2,), (6, 5, 5))
