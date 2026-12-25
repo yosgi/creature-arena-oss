@@ -219,7 +219,7 @@ console.log(JSON.stringify([asked>9000,bad.length,bad.slice(0,5)]))
 
     def test_a_catch_in_front_of_a_doorway_is_not_lost_to_the_door(self):
         """The throw has the large key and the door the small one, whatever the key said before, also
-        when the friend invites, a partner wants out of its ball or one sits on a mount."""
+        when the friend invites, a partner wants out of its ball or one sits on a mount: getting off is on the third."""
         code = """
 const url=%s, A=await import(url+'actions.js'), M=await import(url+'mounts.js'), {pickMate}=await import(url+'field/mate.js'), out=new Set()
 for(const prev of [null,'interact','throw','challenge']) for(const d of [0,6,16]) for(const wd of [4,16,40,90]) for(const front of [true,false]) {
@@ -229,7 +229,7 @@ for(const prev of [null,'interact','throw','challenge']) for(const d of [0,6,16]
     const r={...got}, rides=M.pickRide(r,M.offers({forms:{rapidash:['x']}},{trip:{mount:{do:ride}}}),'door',true)
     const mate=pickMate(r,{b:{near:true,offer},me:0,name:'x',busy:true})
     A.ballChip(r,{ball})
-    kept.push(!rides.length&&!mate&&r.primary===got.primary&&r.chip===got.chip) }
+    kept.push(rides.length===(ride[0]?.[0]==='off'?1:0)&&(r.extra==='rideSide')===!!rides.length&&!mate&&r.primary===got.primary&&r.chip===got.chip) }
   out.add([got.primary,got.chip,kept.every(Boolean)].join(' ')) }
 // The same with anything else beside the creature.
 const plain=()=>({primary:'throw',chip:'interact'}), a=plain(), b=plain(), d=plain()

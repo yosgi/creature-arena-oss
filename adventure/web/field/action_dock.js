@@ -8,7 +8,7 @@ import { pickMate } from './mate.js'
 import { storyActive } from './dialogue.js'
 import { arriving } from './arriving.js'
 import { formName } from './creature_card.js'
-import { $, send, toast, DIFFICULTY_LABEL } from './context.js'
+import { $, send, state, toast, DIFFICULTY_LABEL } from './context.js'
 import { target, inReach, facingTarget, interactPick, deskNear, crowded, FRONT_KEEP } from './nearby.js'
 
 // actions.decide chooses primary and secondary action among interaction target, wild creature,
@@ -31,21 +31,25 @@ let kept=null // what the large key said when it was pressed too early, and the 
 let fell=null // the beaten creature: { id, at: since when it can be caught, calm: when the last press came too early }
 // Never by mistake, and so never from a press that was remembered.
 const CAREFUL=['challenge','throw','join','duel']
-const careful=()=>CAREFUL.includes(actionNow.primary) || actionNow.primary==='interact' && !!interactPick?.difficulty
+// A door counts too: behind it is another map.
+const careful=()=>CAREFUL.includes(actionNow.primary) ||
+  actionNow.primary==='interact' && !!(interactPick?.difficulty || interactPick?.kind==='door')
 // What hides the keys until it is closed: menu, sheet, shop, talk, result, town game. When a frame last saw one.
 const COVERS='dialog[open],.battle-result,#pause:not([hidden]),#evoCeremony.open,#townPlay.show,#reelGame.show:not(.helping)'
 let coveredAt=-Infinity, resting=false
 globalThis.requestAnimationFrame?.(function look(){
+  requestAnimationFrame(look) // first: an error further down must not end this for good
   if(storyActive() || document.querySelector(COVERS)) coveredAt=performance.now()
   pressKept()
-  // The keys that rest are pale meanwhile (css/field_hud.css).
+  // The keys that rest are pale meanwhile (css/field_hud.css). Those of --fresh rest only while they are new.
   const now=performance.now(), dock=$('actionDock')
-  const rest=Math.min((now-coveredAt)/actions.JOIN_AFTER, actionNow.primary==='throw' && fell ? (now-Math.max(fell.at,fell.calm))/actions.JOIN_AFTER : 1,
-    large && careful() ? (now-large.since)/actions.UNREAD : 1)
-  if(rest<1) dock?.style.setProperty('--rest',(.35+.65*rest).toFixed(2))
-  else if(resting) dock?.style.removeProperty('--rest')
+  const fresh=large && careful() ? (now-large.since)/actions.UNREAD : 1
+  const rest=Math.min((now-coveredAt)/actions.JOIN_AFTER, actionNow.primary==='throw' && fell ? (now-Math.max(fell.at,fell.calm))/actions.JOIN_AFTER : 1, fresh)
+  for(const [name,part] of [['--rest',rest],['--fresh',fresh]]) {
+    if(part<1) dock?.style.setProperty(name,(.35+.65*part).toFixed(2))
+    else if(resting) dock?.style.removeProperty(name)
+  }
   resting=rest<1
-  requestAnimationFrame(look)
 })
 const FACE_TO_FACE=14 // pixels: two who stand in each other face each other
 export let actionPrev=null, actionNow={primary:null,chip:null}
@@ -164,14 +168,19 @@ export function tooEarly(e) {
   e.stopImmediatePropagation()
   e.preventDefault()
 }
-// The press that waited: works once if the large key says the same, else it is void.
+// The press that waited: works once if the large key says the same, else it is void. A battle may have begun
+// meanwhile: its page has none of these keys, while what was last on them is still known here.
 function pressKept() {
   if(!kept) return
-  const now=performance.now(), same=actionNow.primary && large?.key===kept.key && coveredAt<kept.at
+  const now=performance.now(), open=actionNow.primary && state?.scene.kind==='field' && !arriving()
+  const key=open && $(ACTION_IDS[actionNow.primary])
+  const same=key && !key.hidden && large?.key===kept.key && coveredAt<kept.at
   if(same && now-large.since<actions.UNREAD) return
   kept=null
-  if(same) $(ACTION_IDS[actionNow.primary]).click()
+  if(same) key.click()
 }
+// A new page: no press on the one before counts here.
+export function forgetPress() { kept=null }
 // Target of the primary key: people and creatures get an outline, objects a ring at their feet.
 // couch.js takes it every frame for the other layer (drawFocusFor in world/overlays.js).
 export function ownFocus() {

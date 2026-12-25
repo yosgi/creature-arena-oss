@@ -834,10 +834,14 @@ export function pickRide(r,list,kind,occupied=false,now=performance.now()) {
     if(had && !r.chip) r.chip=had
   }
   // On horseback the chip is reserved for dismounting, or two things nearby would leave no way
-  // down. Only throwing keeps its place.
+  // down. Only throwing keeps its place, and then dismounting gets the third key.
   const off=left.findIndex(o=>o.what==='off' && o.form==='land')
   if(off>0 && r.primary!=='ride') left.unshift(...left.splice(off,1))
   const waits=r.primary==='throw' && r.chip // while a ball is thrown
+  if(waits && off>=0) {
+    r.extra='rideSide'
+    out.push(['rideSide',left[0]])
+  }
   if(left.length && !waits && (!r.chip || off>=0 && r.primary!=='ride' && r.chip!=='throw' || r.chip==='duel' && !land(left[0]) || left[0].what==='pet' && r.primary==='ride' && r.chip==='interact' || r.primary!=='ride' && r.chip==='interact' && kind==='fish')) {
     r.chip='rideSide'
     out.push(['rideSide',left[0]])

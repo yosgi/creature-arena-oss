@@ -115,7 +115,7 @@ export function ballChip(r, { ball, quiet }) {
 export function joinFirst(r, asked) {
   if (!asked) return
   if (r.primary === 'throw') {
-    r.extra = r.chip
+    r.extra ||= r.chip // getting off a mount is there already (pickRide in mounts.js), and must stay possible
     r.chip = 'join'
     return
   }

@@ -450,6 +450,42 @@ class Page(unittest.TestCase):
           out(res)""", 'windmill_meadow', self.MEADOW)
         self.assertEqual([True, False, 0, False, 0, 1, 0, True, 0, 0, False, 0, True], got)
 
+    def test_a_battle_that_begins_right_after_a_press_does_not_end_the_waiting(self):
+        # The press is remembered for a moment, and then the page of the battle has no such key any more.
+        got = page(self.PRESSES+"""
+          const C=await import(url+'field/context.js'), byId=document.getElementById, key='inspectPlace', res=[]
+          const bench=put(spot('a','长椅','看看')), well=put(spot('b','水井','看看'))
+          const gone=()=>{document.getElementById=id=>id===key?null:byId(id)}, back=()=>{document.getElementById=byId}
+          const pressed=()=>{at(2000,bench); at(20,well); click(key); done(key)}
+          const after=()=>{pressed(); at(500,well); return done(key)} // the next press waits and works as ever
+          pressed(); gone(); for(let n=0;n<9;n++){now+=100;frame()} back(); frame(); res.push(done(key),after())
+          pressed(); const was=C.state; C.setState({...was,scene:{kind:'wildFight'}},0); now+=500; frame()
+          C.setState(was,0); frame(); res.push(done(key),after())
+          pressed(); F.mount(el('ui'),(a,v)=>sent.push([a,v]),none,none,none,async()=>{},none)
+          at(500,well); res.push(done(key),after())
+          out(res)""", 'windmill_meadow', self.MEADOW)
+        self.assertEqual([0, 1]*3, got)
+
+    def test_an_error_in_one_frame_does_not_end_the_waiting(self):
+        got = page(self.PRESSES+"""
+          const key='inspectPlace', query=document.querySelector, bench=put(spot('a','长椅','看看')), well=put(spot('b','水井','看看'))
+          document.querySelector=()=>{throw Error('once')}; let failed=false
+          try{frame()}catch{failed=true} document.querySelector=query
+          at(2000,bench); at(20,well); click(key); done(key); now+=500; frame()
+          out([failed,done(key)])""", 'windmill_meadow', self.MEADOW)
+        self.assertEqual([True, 1], got)
+
+    def test_a_door_that_is_new_on_the_key_is_not_opened_by_a_press_before_it(self):
+        got = page(self.PRESSES+"""
+          const key='inspectPlace', res=[], pale=new Set(), N=await import(url+'field/nearby.js')
+          Object.assign(el('actionDock').style,{setProperty:k=>pale.add(k),removeProperty:k=>pale.delete(k)})
+          const bench=put(spot('a','长椅','看看')), [x,y]=D.view.players[0].pos
+          at(2000,bench); W.map.gates.push({x:Math.floor(x/24),y:Math.floor(y/24)-1,kind:'door',name:'家',to:0}); const door=s=>{put()(s);s.scene.openGates=null}
+          at(20,door); res.push(N.interactPick?.kind,click(key),pale.has('--fresh')); done(key)
+          at(500,door); res.push(done(key),click(key),pale.has('--fresh'))
+          out(res)""", 'windmill_meadow', self.MEADOW)
+        self.assertEqual(['door', False, True, 0, True, False], got)
+
     def test_the_last_presses_of_a_battle_throw_no_ball(self):
         got = page(self.PRESSES+"""
           const res=[], key='throwBall'

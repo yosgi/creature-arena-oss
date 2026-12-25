@@ -48,7 +48,7 @@ import {
 } from './field/bag.js'
 import { openBook, ask, dropCrewHold, crewSync, crewPress, crewBack } from './field/crew.js'
 import { guide, guideKey } from './field/guide.js'
-import { actionNow, layoutActions, mateNow, ownFocus, tooEarly } from './field/action_dock.js'
+import { actionNow, forgetPress, layoutActions, mateNow, ownFocus, tooEarly } from './field/action_dock.js'
 import * as mate from './field/mate.js'
 import * as bond from './world/bond.js'
 import * as egg from './world/eggs.js'
@@ -247,6 +247,7 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   bindPage({send:(action,value)=>{ if(action==='site'||action==='interact')titles.skip(); return transmit(action,value) },
     toast:message,hideToast:hush,beep:sound,portrait:icon,evolve:evolving})
   keepReading()
+  forgetPress()
   ui.classList.remove('story-talking')
   ui.innerHTML='<div id="fieldNav"><button id="atlas"><canvas width="150" height="90"></canvas><span></span></button><button id="fieldMenu" aria-haspopup="dialog" aria-label="' + tr('菜单') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span class="word">' +
     tr('菜单') + '</span></button><button id="journalQuick" aria-haspopup="dialog" title="' + tr('手记（J）') +

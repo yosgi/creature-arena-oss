@@ -954,9 +954,20 @@ class Client(unittest.TestCase):
         self.assertEqual(['interact', 'rideSide', [['rideSide', '下马']]], r[7])
         # with two other things nearby one can still get off
         self.assertEqual(['interact', 'rideSide', [['rideSide', '下马']]], r[8])
-        # balls can be thrown while riding, and this key stays free for it
+        # balls can be thrown while riding, and this key stays free for it; while a creature lies there,
+        # getting off has the third key
         self.assertEqual(['challenge', 'throw', []], r[9])
-        self.assertEqual(['throw', 'interact', []], r[10])
+        self.assertEqual(['throw', 'interact', [['rideSide', '下马']]], r[10])
+
+    def test_one_can_always_get_off_while_a_ball_can_be_thrown(self):
+        # Whatever else is near: a door, the friend's battle, a partner that wants out of its ball.
+        r = self.node("""const A=await import(%s), offs=M.offers(index,{trip:{mount:{do:[['wave','','land'],['off','','land']]}}}), res=[]
+          for(const chip of [null,'interact','counter']) for(const joining of [false,true]) for(const ball of [null,['a','pichu',false]]) {
+            const r={primary:'throw',chip}, got=M.pickRide(r,offs,'door',true,1000)
+            A.ballChip(r,{ball}); A.joinFirst(r,joining)
+            res.push([r.primary,[r.chip,r.extra].includes('rideSide'),!joining||r.chip==='join',got.map(([k,o])=>o.label)])}
+          out(res)""" % json.dumps((Path(__file__).parents[1]/'web/actions.js').as_uri()))
+        self.assertEqual([['throw', True, True, ['下马']]]*12, r)
 
     def test_the_horse_has_its_own_icons(self):
         r = self.node("""const pick=d=>M.pickRide({primary:null,chip:null},M.offers(index,{trip:{mount:{do:d}}}),null,false,1e9).map(([k,o])=>[o.label,o.icon,o.quiet])
