@@ -241,6 +241,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             for seat, panel in enumerate(before):
                 if panel != self.panel[seat]:
                     self.talk_read(seat, panel)
+            self.count_heard()
 
     def busy(self, i, include_walk=True):
         p = self.players[i]
