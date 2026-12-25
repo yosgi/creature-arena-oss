@@ -37,6 +37,11 @@ class Walking:
         self.paths[i].clear()
         self.players[i]['moving'] = False
 
+    def last_step(self, i):
+        """Whether this trainer is a step away from what the button was pressed for."""
+        return bool(self.walk_to[i] and len(self.paths[i]) <= 2
+                    and math.dist(self.players[i]['pos'], self.walk_to[i][0]) <= TILE)
+
     def tick_players(self, dt):
         for i, p in enumerate(self.players):
             if self.held(i) or any(sits(self, i) for sits in hooks('seated')) or p.get('ride'):

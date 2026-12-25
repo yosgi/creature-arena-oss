@@ -60,6 +60,19 @@ class Exits(unittest.TestCase):
                 run(f, .8, 1, axis=side)
                 self.assertEqual([to, to], [p['region'] for p in f.players], g)
 
+    def test_a_door_opens_with_the_stick_still_held(self):
+        """The button counts at the door, going in and coming out, while one still pushes against it."""
+        f = game()
+        door = next(g for g in GATES[MEADOW] if g['kind'] == 'door')
+        for z, to, push in ((MEADOW, door['to'], (0, -1)), (door['to'], MEADOW, (0, 1))):
+            n = next(n for n, g in enumerate(GATES[z]) if g['to'] == to)
+            for i in (0, 1):
+                put(f, i, z, GATES[z][n]['x'], GATES[z][n]['y'])
+            run(f, 1, axis=push)
+            self.assertEqual(z, f.players[0]['region'])
+            f.act(0, 'interact', n)
+            self.assertTrue(run(f, 1, axis=push, until=lambda: f.players[0]['region'] == to), z)
+
     def test_turning_back_at_once_works(self):
         f = game()
         door = gate(RANCH, LAKE)

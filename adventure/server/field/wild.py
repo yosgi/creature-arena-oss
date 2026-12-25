@@ -209,6 +209,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                 dx, dy = value[:2]
                 if self.life.lines[i] and not (dx or dy):
                     return
+                if self.last_step(i):
+                    return  # the button was pressed at the door with the stick still held
                 self.stroll(i)
                 length = max(1, math.hypot(dx, dy))
                 if dx or dy:
