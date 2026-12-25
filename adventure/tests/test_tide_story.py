@@ -1221,6 +1221,17 @@ class TideStoryTest(unittest.TestCase):
         self.assertLess(dist(spot, origin), 5*24)
         self.assertTrue(clear(spot, TOWN, f.walls(1, TOWN)))
 
+    def test_the_companion_is_never_set_down_on_an_exit(self):
+        f = self.setup_game()
+        for z in range(len(GATES)):
+            walls, exits = f.walls(1, z), {(g['x'], g['y']) for g in GATES[z]}
+            for x, y in exits:
+                for dx, dy in ((dx, dy) for dx in range(-3, 4) for dy in range(-3, 4)):
+                    origin = center(x+dx, y+dy)
+                    if (x+dx, y+dy) in exits or not clear(origin, z, walls):
+                        continue
+                    self.assertNotIn(cell(f.companion_landing(origin, z, 1)), exits, (z, x+dx, y+dy))
+
     def test_after_a_defeat_the_best_three_count(self):
         self.beaten((3, 3, 3, 6, 6), (2,))
         self.assertNotIn('抓几个伙伴', self.beaten_goal(0)['hint'])

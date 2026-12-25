@@ -79,13 +79,14 @@ class Roads:
     def companion_landing(self, origin, z, seat, inward=(0, 0)):
         """Find free ground beside the leader for the companion after a door or a warp. inward: the
         way into the map from an exit; beside the exit itself a sidestep would lead back out.
+        Nobody is set down on an exit.
         """
-        blocked = self.walls(seat, z)
+        blocked, exits = self.walls(seat, z), {(g['x'], g['y']) for g in GATES[z]}
         dx, dy = inward
 
         def free(point):
             return (clear(point, z, blocked) and visible(origin, point, z, blocked)
-                    and not self.hides(point, z, walking=True))
+                    and cell(point) not in exits and not self.hides(point, z, walking=True))
         for ahead in (2, 1) if dx or dy else ():
             for side in (2, -2, 1, -1, 0):
                 point = [origin[0]+(dx*ahead+dy*side)*TILE, origin[1]+(dy*ahead+dx*side)*TILE]
@@ -103,7 +104,8 @@ class Roads:
         far, todo = {start: 0}, [start]
         for node in todo:
             point = center(*node)
-            if far[node] and not self.hides(point, z, walking=True) and dist(point, origin) >= TILE*.75:
+            if far[node] and node not in exits and not self.hides(point, z, walking=True) \
+                    and dist(point, origin) >= TILE*.75:
                 return point
             for q in neighbours(*node):
                 if q not in far and far[node] < LANDING and clear(center(*q), z, blocked):
