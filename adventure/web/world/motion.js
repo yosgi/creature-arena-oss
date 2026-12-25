@@ -31,6 +31,13 @@ export function ashore(key,model,x,y,blend,dt) {
   drifts.set(key,[a,b])
   return [u+a,v+b]
 }
+// Where this wild creature (a row of scene.wild) is drawn, and the nearest one whose picture is within
+// `reach` pixels of a tap.
+export const drawnAt = m => wildAt.get(m[0]) || [m[2],m[3]]
+export function wildUnder(list,x,y,reach,up=0) {
+  const gap = m => { const [u,v]=drawnAt(m); return Math.hypot(u-x,v-y-up) }
+  return list.filter(m=>gap(m)<reach).sort((a,b)=>gap(a)-gap(b))[0]
+}
 export function forget(key) { frames.delete(key); drifts.delete(key) }
 // Followers walk the route their player really took at a fixed distance along it, instead of
 // chasing a direction that changes every frame.

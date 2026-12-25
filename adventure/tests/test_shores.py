@@ -141,6 +141,17 @@ class Shores(unittest.TestCase):
         self.assertLess(hop, 1.01)  # pixels in one frame on top of the walk itself, which makes 2
         self.assertEqual(0, wrong)  # and at rest they are where dry_feet.js says
 
+    def test_a_tap_finds_a_wild_creature_where_it_is_drawn(self):
+        r = self.run_node("""
+          globalThis.document={documentElement:{lang:'zh',hasAttribute:()=>false,classList:{contains:()=>false}},createElement:()=>({getContext:()=>({putImageData(){}})})}
+          globalThis.ImageData=class{};globalThis.localStorage={getItem:()=>null};globalThis.location={search:''}
+          const M=await import(%s), list=[[1,'a',100,100],[2,'b',130,100]]
+          M.wildAt.set(1,[114,100])
+          out([M.wildUnder(list,118,91,17,9)[0],M.wildUnder(list,92,91,17,9)??null,M.wildUnder(list,128,91,17,9)[0]])"""
+                          % json.dumps((WEB / 'world/motion.js').as_uri()))
+        self.assertEqual([1, None, 2], r)
+        self.assertNotIn('m[2]-x', (WEB / 'field.js').read_text(encoding='utf-8'))
+
     def test_steps_become_diagonals_and_walls_stay_straight(self):
         r = self.run_node("""
           // Water below a staircase of single cells: the line should run along the diagonal.

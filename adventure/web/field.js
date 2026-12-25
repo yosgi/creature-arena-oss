@@ -33,6 +33,7 @@ import { dismissReward, reward, rewardOpen } from './field/reward.js'
 import { placeTexts } from './field/place_texts.js'
 import { arriving } from './field/arriving.js'
 import { JUMP } from './world/arrival.js'
+import { drawnAt, wildUnder } from './world/motion.js'
 import { settings, MENU_PAGES, bindMenu, keepFocus, openMenu, subTabs } from './field/menu.js'
 import {
   forgetStory, updatePledges, keepReading, storyDialogue, gymGreeting, storyActive, talkDone, updateStory,
@@ -511,7 +512,7 @@ export function tap(e) {
   }
   if(state.players[seat].ride && !mounts.onLand(state.players[seat])) {
     // While riding on water a tap on it swims there, and a tap on a creature in it approaches.
-    const m=state.scene.wild.find(q=>q[19] && Math.hypot(q[2]-x,q[3]-y)<26)
+    const m=wildUnder(state.scene.wild.filter(q=>q[19]),x,y,26)
     if(m) { select(m[0]); return send('approach',m[0]) }
     setMarker([x,y,performance.now()/1000])
     return send('move',[x,y])
@@ -543,8 +544,7 @@ export function tap(e) {
     return Math.abs(dx)<19 && dy>=-26 && dy<=14
   })
   if(door>=0) return send('interact',door)
-  const distance = m=>Math.hypot(m[2]-x,m[3]-y-9)
-  const m=state.scene.wild.filter(m=>distance(m)<17).sort((a,b)=>distance(a)-distance(b))[0]
+  const m=wildUnder(state.scene.wild,x,y,17,9)
   if(!indoor && !m) {
     const hit=map.rows[j]?.[i]
     if(hit && 'TR~'.includes(hit)) return send('interact',[i,j])
@@ -554,7 +554,7 @@ export function tap(e) {
   if (reachableWild(m,...state.players[seat].pos)) return send('axis',[0,0])
   const dest=m?[m[2],m[3]]:[x,y]
   if(!'.,=+'.includes(map.rows[Math.floor(dest[1]/tile)]?.[Math.floor(dest[0]/tile)])) return
-  setMarker([...dest,performance.now()/1000])
+  setMarker([...(m ? drawnAt(m) : dest),performance.now()/1000])
   if (m) send('approach',m[0])
   else send('move',dest)
 }
