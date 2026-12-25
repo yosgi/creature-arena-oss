@@ -145,15 +145,23 @@ class RanchStory:
         self.ranch_call()
         for i in ([0] if self.solo else [0, 1]):
             if (self.seen[i].get(RETURN) == 'due' and self.players[i]['region'] == RANCH
-                and self.bond_free(i)):
+                and self.bond_free(i) and not self.ranch_winning()):
                 self.ranch_told(i)
+
+    def ranch_winning(self):
+        """Whether somebody still looks at the result of the battle: the two run away after it, and Amu
+        gives his thanks after that."""
+        return any(r and 'ranchStory' in r and not self.offline[n] for n, r in enumerate(self.results))
 
     def ranch_told(self, i):
         """Amu's thanks, after the result or whenever this trainer is back."""
-        for seat in [i]+[j for j in self.team(i)[1:] if self.can_listen(j, i)]:
+        friend = [j for j in self.team(i)[1:] if self.seen[j].get(RETURN) != 1 and self.can_listen(j, i)]
+        for seat in [i]+friend:
             self.seen[seat][RETURN] = 1
         self.want_save = True
         self.tide_open(i, RETURN)
+        if not friend:
+            self.offered[i] = self.ticket  # the friend has heard it, or gets it in their own time
 
     def ranch_follow(self):
         """Which player Amu follows between finding the note and the exposure: the one who led the
@@ -419,10 +427,13 @@ class RanchStory:
             self.big(seat, note+say('阿牧的谢礼：{gift}', gift=gift))
         self.ranch_herder_post(self.life.residents[HERDER])
         self.ranch_record(self.flags[FRAUD])
-        for seat in seats:
-            if self.results[seat]:
-                self.results[seat]['ranchStory'] = True
-                self.seen[seat][RETURN] = 'due'  # until told, also after a restart
+        for seat in ([0] if self.solo else [0, 1]):
+            fought = seat in seats and self.results[seat]
+            if fought:
+                fought['ranchStory'] = True
+            # Until told, also after a restart. A friend on the ranch may be busy when the other hears it.
+            if fought or self.players[seat]['region'] == RANCH:
+                self.seen[seat][RETURN] = 'due'
 
     def ranch_place(self, point):
         key = point['id']
@@ -534,6 +545,11 @@ def amu_again(field, i):
     field.ranch_clue = field.panel[i][1]
 
 
+def thanked(field, i):
+    """The thanks came back by themselves after a lost connection, so they are no longer due."""
+    field.seen[i][RETURN] = 1
+
+
 EPISODE = Episode(
     'ranch', RanchStory,
     register=register,
@@ -542,7 +558,8 @@ EPISODE = Episode(
     once={
         EVIDENCE: Once(first=lambda f, i, ticket: 'ranch_clue' in f.tells_long(ticket),
                        still=lambda f, i: FRAUD not in f.flags, ready=amu_again),
-        RETURN: Once(still=lambda f, i: FRAUD in f.flags and CHOICE in f.flags, mark='ranchStory'),
+        RETURN: Once(still=lambda f, i: FRAUD in f.flags and CHOICE in f.flags, mark='ranchStory',
+                     ready=thanked),
         CALL: Once(still=lambda f, i: f.ranch_visible(FRAUD) and CHOICE not in f.flags),
     },
     again={

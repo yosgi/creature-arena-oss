@@ -10,6 +10,7 @@ from stories.ranch import (
     CALL, CHOICE, EVIDENCE, FRAUD, HERDER, HERDER_BESIDE, HERDER_LOOK, HERDER_OUTSIDE, HUT,
     PAID, RANCH, RETURN, RUN_PATH, RUN_TIME, SHEEP, SHEEP_HOME,
 )
+from test_unread_talks import Talks
 from world.places import SPOTS
 from world.regions import MAPS, Z, cell, center
 
@@ -425,6 +426,14 @@ class RanchStoryTest(unittest.TestCase):
             self.field.act(0, 'heard', point['ticket'])
             self.assertNotIn('told:ranch_expose', self.field.seen[1])
 
+    def test_a_friend_on_another_map_is_not_thanked_later(self):
+        field = self.start()
+        self.choose(0, 'refuse', self.talk(0))
+        self.inspect_bell(0)
+        self.away(1)
+        self.win(0)
+        self.assertEqual(['due', None], [seen.get(RETURN) for seen in field.seen])
+
     def test_a_restart_before_the_result_is_closed_keeps_the_thanks(self):
         field = self.start(solo=True)
         self.choose(0, 'refuse', self.talk(0))
@@ -573,6 +582,95 @@ class RanchStoryTest(unittest.TestCase):
         field.tick(.05)
         field.tick(.05)
         self.assertEqual((RANCH, *HERDER_OUTSIDE), field.life.post(HERDER))
+
+
+
+class Thanks(Talks):
+    """Amu thanks both once: also a friend who had the box with the gift open while the winner heard it."""
+    async def won(self):
+        f = await self.start()
+        for i in (0, 1, 0, 1):
+            if f.panel[i]:
+                self.read(i)
+        self.assertEqual([None, None], f.panel)
+        f.tide_story['active'] = True
+        f.grace[:] = [f.now+9999]*2
+        f.flags.update({CHOICE: 'refused', EVIDENCE: '1'})
+        for i in (0, 1):
+            f.seen[i][CALL] = 1
+            f.players[i].update(region=RANCH, pos=center(32+i, 30), moving=False)
+        self.steps(2)
+        f.act(0, 'site', FRAUD)
+        self.steps()
+        f.act(0, 'heard', f.panel[0][1])
+        answer(f, 0, 'fight')
+        f.finish_trial(f.fights[0], 'A')
+        self.steps()
+        # Nobody is thanked while the result is open: first the two run away.
+        self.assertEqual([None, None], [self.key(0), self.key(1)])
+        self.assertEqual(['due', 'due'], [seen[RETURN] for seen in f.seen])
+
+    def close(self, i):
+        self.press('dismiss', self.field.panel[i][1], i)
+        self.steps(2)
+
+    def once_each(self):
+        heard = [0, 0]
+        for _ in range(6):
+            for i in (0, 1):
+                if self.field.panel[i]:
+                    self.press('dismiss', self.field.panel[i][1], i)
+            self.steps(2)
+            heard = [n+(self.key(i) == RETURN) for i, n in enumerate(heard)]
+        self.assertEqual([None, None], self.field.panel)
+        self.assertEqual([1, 1], [seen[RETURN] for seen in self.field.seen])
+        return heard
+
+    async def test_both_hear_it_together(self):
+        await self.won()
+        self.press('ok')
+        self.steps(.3)
+        self.assertEqual((RETURN, RETURN, 0), (self.key(0), self.key(1), self.field.listen[1]))
+        self.assertEqual([0, 0], self.once_each())
+
+    async def test_the_winner_comes_back_while_the_friend_has_the_gift_open(self):
+        await self.won()
+        self.drop(0)
+        self.steps()
+        self.assertEqual('word', self.key(1))
+        await self.back(0)
+        if self.field.results[0]:
+            self.press('ok')
+        self.steps(2)
+        self.assertEqual((RETURN, 'word'), (self.key(0), self.key(1)))
+        self.close(0)
+        self.close(1)
+        self.assertEqual(RETURN, self.key(1))
+        self.assertNotEqual(RETURN, self.key(0))  # they have read it
+        self.assertEqual([0, 0], self.once_each())
+
+    async def test_the_friend_hears_it_before_the_winner_is_back(self):
+        await self.won()
+        self.drop(0)
+        self.steps()
+        self.close(1)
+        self.assertEqual(RETURN, self.key(1))
+        self.close(1)
+        await self.back(0)
+        if self.field.results[0]:
+            self.press('ok')
+        self.steps(2)
+        self.assertEqual(RETURN, self.key(0))
+        self.assertNotEqual(RETURN, self.key(1))
+        self.assertEqual([0, 0], self.once_each())
+
+    async def test_after_a_restart_too(self):
+        await self.won()
+        self.room.save()
+        await self.restart((0, 1))
+        self.steps(2)
+        self.assertEqual((RETURN, RETURN), (self.key(0), self.key(1)))
+        self.assertEqual([0, 0], self.once_each())
 
 
 if __name__ == '__main__':
