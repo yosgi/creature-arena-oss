@@ -150,7 +150,7 @@ class Shores(unittest.TestCase):
           out([M.wildUnder(list,118,91,17,9)[0],M.wildUnder(list,92,91,17,9)??null,M.wildUnder(list,128,91,17,9)[0]])"""
                           % json.dumps((WEB / 'world/motion.js').as_uri()))
         self.assertEqual([1, None, 2], r)
-        self.assertNotIn('m[2]-x', (WEB / 'field.js').read_text(encoding='utf-8'))
+        self.assertEqual(2, (WEB / 'field.js').read_text(encoding='utf-8').count('wildUnder(state.scene.wild'))
 
     def test_steps_become_diagonals_and_walls_stay_straight(self):
         r = self.run_node("""
