@@ -103,7 +103,6 @@ class GearEffects(unittest.TestCase):
         # A friend further off on the same map is called first (together.leaving); this one is away.
         f.offline[1]=True
         f.act(0,'fly',Z('ranch'))
-        f.act(1,'along',[f.departing_view(1)['ticket'],True])  # the friend is asked first
         self.assertEqual([Z('ranch')]*2,[p['region'] for p in f.players])
         f.act(0,'use',['accessory','back',''])
         self.assertFalse(f.view(0)['canFly'])
