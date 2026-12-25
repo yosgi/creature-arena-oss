@@ -24,7 +24,7 @@ export function localStops(a) {
     if(door>=0) travelButton(index.shopLabels?.[map.gates[door].to]||tr('商店'),map.gates[door].name,door)
   }
   if(a.pier) travelButton(tr('去钓鱼'),tr('水边抛竿'),'pier')
-  for(const [n,name,,,,shop] of a.people) travelButton(name,shop?tr('商店'):tr('聊聊'),{talk:n})
+  for(const [n,name,,,,shop] of a.people) travelButton(name,shop?tr('商店'):tr('对话'),{talk:n})
   for(const [name,z,,,to,n] of a.routes) if(z===region) travelButton(title(to),name,{route:n})
 }
 export function inventory(a) {

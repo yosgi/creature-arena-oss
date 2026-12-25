@@ -109,10 +109,26 @@ def opened(sources, talks, marks=()):
         for func in functions(source.tree):
             places[func.name] = params(func)[params(func)[:1] == ['self']:]
     found = {}
+    # mark on a result -> (source, hook, name of the argument that gets the value of the mark)
+    hooks = {}
+    for source in sources:
+        for node in ast.walk(source.tree):
+            if isinstance(node, ast.keyword) and node.arg == 'results' and isinstance(node.value, ast.Dict):
+                for mark, hook in zip(node.value.keys, node.value.values):
+                    if isinstance(mark, ast.Constant) and isinstance(hook, ast.Lambda) and len(params(hook)) == 3:
+                        hooks[mark.value] = source, hook, params(hook)[2]
+
+    def names_talk(mark):
+        """Whether the value of this mark becomes the key of a panel. A number, such as how often a
+        battle was lost, does not: the hook opens its talk by name. Yes when the hook is not here."""
+        if mark not in hooks:
+            return True
+        source, hook, arg = hooks[mark]
+        return any(arg in source.keys(expr, hook)[1] for expr, _ in uses(source, hook))
 
     def uses(source, func):
         """Every (expression that becomes the key of a panel, line) in this function."""
-        if func.name in PRESSED:
+        if getattr(func, 'name', None) in PRESSED:
             return
         for node in ast.walk(func):
             if isinstance(node, ast.Assign):
@@ -120,7 +136,7 @@ def opened(sources, talks, marks=()):
                     if is_panel(target) and isinstance(node.value, ast.Tuple):
                         yield node.value.elts[0], node.lineno
                     if (isinstance(target, ast.Subscript) and isinstance(target.slice, ast.Constant)
-                            and target.slice.value in marks):
+                            and target.slice.value in marks and names_talk(target.slice.value)):
                         yield node.value, node.lineno
             elif isinstance(node, ast.Call) and called(node) in openers:
                 name = called(node)

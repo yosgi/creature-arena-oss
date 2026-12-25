@@ -69,6 +69,7 @@ CHAPTERS = {e.chapter: e for e in sorted(EPISODES, key=lambda e: e.chapter) if e
 # Talks said only once, and those the stories open that can be heard again.
 ONCE = _merged('once')
 AGAIN = _merged('again')
+TOLD = _merged('told')
 RULES = tuple(e.rules for e in EPISODES if e.rules)
 PANELS = _merged('panels')
 for _key in (*ONCE, *AGAIN):

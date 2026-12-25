@@ -128,6 +128,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return
         if action == 'title':
             return self.title_report(i, value)
+        if action == 'heard':
+            return self.heard_out(i, value)  # sent by the page itself, also by the one that follows along
         # The client sends its settings and an idle stick by itself.
         if action not in ('run', 'timingMode') and value not in ([0, 0], [0, 0, 0]):
             self.pressed_at[i] = self.now
@@ -240,6 +242,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             for seat, panel in enumerate(before):
                 if panel != self.panel[seat]:
                     self.talk_read(seat, panel)
+            self.count_heard()
 
     def busy(self, i, include_walk=True):
         p = self.players[i]
