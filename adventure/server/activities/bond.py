@@ -246,6 +246,11 @@ class Bond:
 
     def tick_banter(self):
         """At most one exchange at a time, one line after the other."""
+        if any(who in ('A', 'B') for who, *_ in self.mead_says):
+            # What the two say in a story has their heads for itself.
+            self.calm, self.banter = self.now, []
+            self.speech = [row if row and row[3] else None for row in self.speech]
+            return
         ease = self.at_ease(0) and self.at_ease(1)
         gap = self.bond_gap()
         if not ease or gap is None or gap > HEAR*1.6:

@@ -751,6 +751,10 @@ msgid "来到了{sign}"
 msgstr "Arrived at {sign}"
 
 #: server/field/together.py
+msgid "{name}在钓鱼呢，等收了竿再一起走吧。"
+msgstr "{name} is fishing. Leave together once the line is in."
+
+#: server/field/together.py
 msgid "{name}还在忙，等等再一起走吧。"
 msgstr "{name} is still busy. Wait a moment and leave together."
 

@@ -60,7 +60,8 @@ class Together:
         if self.wake(j):
             return [i, j]
         if self.busy(j, include_walk=False) or self.held(j) or scenes.cuts(self, i):
-            self.notice(i, say('{name}还在忙，等等再一起走吧。', name=self.partner_name(i)))
+            self.notice(i, say('{name}在钓鱼呢，等收了竿再一起走吧。' if self.life.lines[j] else
+                               '{name}还在忙，等等再一起走吧。', name=self.partner_name(i)))
             return None
         if not far and p['region'] < OUTDOORS and dist(p['pos'], q['pos']) > NEAR:
             self.notice(i, say('{name}还在那边等我，回去叫上再一起走。', name=self.partner_name(i)))
