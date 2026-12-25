@@ -112,7 +112,8 @@ class Walking:
                 if not self.paths[i]:
                     p['moving'] = False
                     continue
-            p.update(pos=[x, y], face=direction(dx, dy), moving=True)
+            self.moved[i] = bool(self.turn[i])
+            p.update(pos=[x, y], face=self.eyes(i, [x, y]) if self.turn[i] else direction(dx, dy), moving=True)
             exit_ = self.stepped_out(i, z, p['pos'])
             if exit_ and self.cross(i, exit_) is False:
                 self.turn_back(i)
@@ -148,6 +149,8 @@ class Walking:
         path, steering = self.paths[i], self.axis[i] and self.axis[i][2] > self.now
         if not steering and path and math.dist(path[0], spot) > EXIT_REACH:
             return None  # a clicked route that only passes by
+        if not steering and self.walk_to[i]:
+            return None  # on the way to use something beside the road; the exit itself is used on arrival
         out = (0, 0) if near['name'] in ALONGSIDE else inward(z, (near['x'], near['y']))
         if steering and out != (0, 0) and self.axis[i][0]*out[0]+self.axis[i][1]*out[1] > -.3:
             return None  # walking along the edge or back into the map

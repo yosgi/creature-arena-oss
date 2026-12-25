@@ -26,8 +26,8 @@ import {
 } from './field/context.js'
 import { fillIcons } from './field/creature_card.js'
 import {
-  target, selected, aim, select, interact, forgetInteract, gateShown, inReach, reachableWild,
-  aimWild, catchLabel, facingTarget, promptNear
+  target, selected, select, interact, interactMessage, forgetInteract, gateShown, inReach, reachableWild,
+  aimNear, catchLabel, promptNear
 } from './field/nearby.js'
 import { dismissReward, reward, rewardOpen } from './field/reward.js'
 import { placeTexts } from './field/place_texts.js'
@@ -289,7 +289,7 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   $('atlas').onclick=()=>openMenu('map')
   // Long-distance platform of the central station: opens the map to travel to any unlocked
   // signpost.
-  $('inspectPlace').onclick=()=>{if(interact?.gym)send('gym',interact.gym);else if(interact?.site==='long_train')openSignTravel();else if(interact?.site)send('site',interact.site);else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send('interact',interact)}
+  $('inspectPlace').onclick=()=>{if(interact?.site==='long_train')openSignTravel();else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send(...interactMessage(interact))}
   $('closeSheet').onclick=()=>{ if(!crewBack()) dialog.close() }
   dialog.addEventListener('cancel',e=>{ if(crewBack())e.preventDefault() })
   dialog.addEventListener('click',e=>{
@@ -415,12 +415,7 @@ export function update(s,me) {
   promptNear(x,y)
   showNotices()
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)
-  const front=m=>facingTarget(p.face,m[2]-x,m[3]-y)
-  const near=a.wild.filter(m=>reachableWild(m,x,y)).sort((a,b)=>Number(front(b))-Number(front(a)) || dist(a)-dist(b))
-  const preferred=near.filter(m=>front(m)===front(near[0]))
-  const locked=near.find(m=>m[0]===selected)
-  if(!a.wild.some(m=>m[0]===selected && dist(m)<260) || (target?.[0]===selected && !locked))select(null)
-  aim(aimWild(a.trip?.hush?.[me],preferred,locked,target?.[0],dist))
+  aimNear(x,y)
   const can=!a.lines[me] && inReach(target) && !a.busy && performance.now()>=pendingUntil
   // The server switches to the next ball in stock by itself; keep label and count in step.
   const balls=shopUi.ballInfo(a,index)

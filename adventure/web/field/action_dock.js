@@ -73,6 +73,7 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
     wild:target && {d:dist(target),front:facingTarget(s.players[me].face,target[2]-x,target[3]-y,actionPrev==='challenge'?FRONT_KEEP:undefined),reach:inReach(target),down,rate:target[7],reason:target[9],empty},
     peer:peer && {couch:document.documentElement.hasAttribute('data-couch'),solo:s.solo,trip:a.trip,me:s.players[me],peer,region,
       busy:a.busy,fishing,d:Math.hypot(peer.pos[0]-x,peer.pos[1]-y)},
+    riding:s.players[me].ride ? mounts.onLand(s.players[me]) ? 'land' : 'water' : false,
     counter:a.counter && deskNear && interactPick?.kind==='inspect' ? 'near' : false,
   },actionPrev)
   actionPrev=r.primary

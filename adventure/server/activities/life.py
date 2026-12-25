@@ -633,6 +633,12 @@ class Life:
         from activities.casting import landing
         return None if self.lines[i] or f.solo and i else landing(f, i)
 
+    def spent_view(self, f, i):
+        """The trees and rocks beside this trainer that were searched a moment ago."""
+        z, pos = f.players[i]['region'], f.players[i]['pos']
+        return [[x, y] for (r, x, y), until in f.harvest.items()
+                if r == z and until > f.now and dist(center(x, y), pos) < 3*TILE]
+
     def view(self, f, i):
         p = f.players[i]
         z = p['region']
@@ -658,6 +664,7 @@ class Life:
                                     sprint=max(0, round(self.sprint[i]-f.now)), lines=lines,
                                     people=residents, conversation=self.talk[i], haul=haul,
                                     routes=routes, glints=glints, pier=PIERS.get(z), cast=self.cast_view(f, i),
+                                    aside=f.moved[i], spent=self.spent_view(f, i),
                                     counter=z-OUTDOORS in GOODS,
                                     **self.keeper_view(z-OUTDOORS),
                                     shopName=shop.LABELS.get(z-OUTDOORS),

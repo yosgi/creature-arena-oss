@@ -202,13 +202,41 @@ class ActionButton(unittest.TestCase):
         self.assertEqual([['interact']*8, 'challenge', 'interact', 'challenge', 'challenge', 'challenge', 'interact',
                           'challenge', 'interact'], r)
 
+    def test_stopping_a_mount_beside_a_creature_starts_no_battle(self):
+        r = self.run_node("""
+          const up={d:12,front:true,reach:true,down:0,rate:40,reason:'',empty:false}, talk={act:'interact',d:20,tier:0,front:true}
+          console.log(JSON.stringify([a.decide({wild:up,riding:'land'}),a.decide({wild:{...up,down:9},riding:'land'}),
+            a.decide({wild:up,riding:'water'}),a.decide({wild:up,riding:'land',interact:talk}),a.decide({wild:up})]))
+        """)
+        self.assertEqual([[None, None], [None, 'throw'], [None, 'challenge'], ['interact', None],
+                          ['challenge', 'throw']], [[k['primary'], k['chip']] for k in r])
+
+    def test_things_before_trees_and_no_tree_twice(self):
+        """Wool on a hedge has the key from every side, and a tree searched just now leaves it free."""
+        r = self.run_node("""
+          const url=%s, I=p=>import(url+p)
+          const [W,C,n]=await Promise.all(['world.js','field/context.js','field/nearby.js'].map(I))
+          W.initWorld({field:{tile:24,forms:{},zones:[{name:'x'}],rooms:[],looks:[{}],items:{},regionIds:[]},partners:[]},{})
+          const rows=Array.from({length:12},(_,j)=>j===4?'......TTTT..........':'.'.repeat(20))
+          W.enterRegion(0,{rows,gates:[],furniture:[]})
+          const at=(x,y,face,scene)=>{
+            C.setState({players:[{face,pos:[x,y],region:0},{pos:[0,0],region:1}],scene:{lines:[null,null],people:[],signs:[],routes:[],glints:[],trip:null,...scene}},0)
+            n.promptNear(x,y)
+            return n.interactPick && (n.interactPick.id.site || n.interactPick.kind)
+          }
+          const wool={trip:{spots:[{id:'wool',x:8,y:4,label:'w'}]}}
+          console.log(JSON.stringify([at(204,134,4,wool),at(192,134,4,wool),at(222,134,2,wool),at(204,134,3,wool),
+            at(204,134,4,{}),at(204,134,4,{spent:[[8,4],[7,4],[9,4]]})]))
+        """ % json.dumps(WEB.as_uri()+'/'))
+        self.assertEqual(['wool']*4+['tree', None], r)
+
     def test_a_button_nobody_has_read_yet_does_nothing(self):
         """One thing took the place of another: a press just then was for the old one. A button that
         appears in an empty place answers at once."""
         r = self.run_node("""
           let k=null; const at=(key,now)=>{ k=a.follow(k,key,now); return !!k && now-k.since<a.UNREAD }
-          console.log(JSON.stringify([at('a',1000),at('a',1016),at('b',1033),at('b',1200),at('b',1300),
-            at(null,1310),at('c',1400),at('c',1700),at(null,1800),at('d',2500)]))
+          console.log(JSON.stringify([at('a',1000),at('a',1016),at('b',1033),at('b',1200),at('b',1400),
+            at(null,1410),at('c',1500),at('c',1900),at(null,1950),at('d',2500)]))
         """)
         self.assertEqual([False, False, True, True, False, False, True, False, False, False], r)
 

@@ -86,11 +86,16 @@ export function wildCandidate(t) {
 // Full decision for the action area:
 //   o.interact  interaction candidate or null    o.wild      wildCandidate input or null
 //   o.peer      peerAvailable input or null      o.counter   'near' | false
+//   o.riding    'land' | 'water' | false: nobody starts a battle by stopping beside a creature; on land
+//               one gets off first, on the water it stays on the small key
 //   o.fishing   while fishing the area belongs to the reel / release buttons
 // The answer is { primary, chip }.
 export function decide(o, prev = null) {
   if (o.fishing) return { primary: null, chip: null }
-  return pickAction([o.interact, wildCandidate(o.wild)], prev, o.counter || false, !!o.peer && peerAvailable(o.peer))
+  const wild = o.riding === 'land' && !o.wild?.down ? null : wildCandidate(o.wild)
+  const r = pickAction([o.interact, wild], prev, o.counter || false, !!o.peer && peerAvailable(o.peer))
+  if (o.riding && r.primary === 'challenge') return { primary: null, chip: 'challenge' }
+  return r
 }
 
 // A partner further back in the party wants to come out (stories/eggs.py): it takes the small key
@@ -112,7 +117,7 @@ export function joinFirst(r, asked) {
 // Somebody who is just pressing the large key means what was on it: joining works a moment later.
 export const JOIN_AFTER = 500 // ms
 // Nobody has read a button that is this new in place of another one: the press was meant for the old one.
-export const UNREAD = 250 // ms
+export const UNREAD = 350 // ms
 // What the large key stands for: { key, seen: when it was last there, since: when it took another's place }.
 export function follow(was, key, now) {
   if (!key) return was
