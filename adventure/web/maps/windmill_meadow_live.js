@@ -28,6 +28,15 @@ const pinwheel = (color, f) => () => {
   return p.edge().shadow(1, 0, 5, 2)
 }
 
+const smallest = () => {
+  const p = new Pix(26, 24, 13, 20), SKIN = '#e58a2e'
+  for (const [d, w] of [[-4, 4], [4, 4], [0, 4.4]]) p.ball(d, -5, w, 5.4, SKIN)
+  p.line(-2, -9, -2, -1, SKIN, 1); p.line(3, -9, 3, -1, SKIN, 1); p.fill(-1, -13, 2, 4, '#4f8f45', 2)
+  // The blue rosette with its two ends.
+  p.fill(-5, -4, 2, 5, BLUE, 2); p.fill(-2, -4, 2, 5, BLUE, 3); p.ball(-3, -5, 3, 3, BLUE); p.fill(-4, -6, 2, 2, CREAM, 5)
+  return p.edge()
+}
+
 // What the scarecrow is given, each with its place in the middle: hat, scarf, poppy, pinwheel.
 const GIFTS = [null,
   ({ art }, u, y) => { art.oval(u, y + 5, 15, 4, '#b98a3a'); art.oval(u, y + 4, 14, 3, '#eec75f'); art.oval(u, y, 8, 6, '#e0b74e'); art.rect(u - 8, y + 1, 16, 3, '#c8453c') },
@@ -40,6 +49,15 @@ const gift = who => [who.x + (who.face < 4 ? -1 : 1) * 10, who.y - 14]
 export const hands = HANDS
 export const LIVE = {
   postlamp(E, u, v) { lantern(E, u + 14, v - 42) },
+  // The smallest pumpkin hops on its stand when somebody cheers for it. By night it has a handkerchief over
+  // it, in the rain a big leaf.
+  champion({ art, c, t, dark, wet = 0, row }, u, v) {
+    const ago = row('mead_champion')?.ago ?? 99, hop = ago < 1.4 ? Math.abs(Math.sin(ago * 6.8)) * 6 * (1 - ago / 1.4) : 0, tilt = ago < 1.4 ? Math.round(Math.sin(ago * 13.6) * 2 * (1 - ago / 1.4)) : 0, y = v - 11 - hop
+    stamped(c, sprite('champion', t, smallest), u + tilt, y)
+    if (wet > .1) { art.oval(u + tilt, y - 12, 12, 4, '#3f7d3c'); art.oval(u + tilt - 1, y - 13, 10, 3, '#6fae55'); art.line(u + tilt - 9, y - 12, u + tilt + 9, y - 13, '#a5d17f', 1) } else if (dark > .3) {
+      art.oval(u + tilt, y - 9, 8, 4, '#f3e6d2'); art.rect(u + tilt - 8, y - 9, 16, 4, '#f3e6d2'); for (let k = 0; k < 4; k++) art.rect(u + tilt - 7 + k * 4, y - 9 + k % 2 * 2, 2, 2, '#d8586b')
+    }
+  },
   // The lamp somebody leaves on the cloth for the night.
   picnic({ art, dark }, u, v) {
     if (dark <= .1) return

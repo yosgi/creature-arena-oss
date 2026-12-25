@@ -19,7 +19,7 @@ export const pulling = ago => ago < PULLED ? smooth(clamp(ago / .5, 0, 1)) * 10 
 // Nothing is drawn into the hands: a small hop at the thing, and the thing answers.
 const hop = (E, x, y, s) => ({ lean: [0, -Math.round(Math.sin(clamp(s / .36, 0, 1) * Math.PI) * 5)], hands: [null, null] })
 export const hands = {
-  mead_sluice: hop, mead_rope: hop, mead_crow: hop, mead_pins: hop,
+  mead_sluice: hop, mead_rope: hop, mead_crow: hop, mead_champion: hop, mead_pins: hop,
   // Arms round the straw, the twine twice about it, and over to the others.
   mead_sheaf: (E, x, y, s, side) => {
     const d = side ? -1 : 1, up = s > TIED ? 3 : 0, a = s < TIED ? Math.sin(s * 13) * 2 : 0

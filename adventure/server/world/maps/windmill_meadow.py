@@ -252,7 +252,9 @@ PROPS = [
     # Somebody waters the Oddish that sleep among the carrots as if they grew there, too
     ('wateringcan', 19, 43), ('vegbasket', 22, 42), ('gardenfork', 26, 43),
     *row('gardenfence', 14, 19, 44), *row('gardenfence', 22, 27, 44),
-    *[('pumpkin', x, y) for x, y in ((6, 43), (8, 44), (9, 42), (10, 44))],
+    *[('pumpkin', x, y) for x, y in ((4, 44), (8, 44), (9, 42), (10, 44))],
+    # The smallest of them has a stand of its own
+    ('champion', 6, 42),
     # Low things a rider can jump
     ('lowrail', 34, 42), ('fallen', 9, 12), ('siderail', 47, 16, 1), ('siderail', 47, 17),  # no pocket at the bank
     *[('sunflower', x, y, (x+y) % 3) for x, y in ((38, 43), (39, 43), (40, 43), (37, 44), (39, 44), (41, 44))],
@@ -263,7 +265,7 @@ SOLID = {
     'sacks': [(0, 0)], 'millrope': [(0, 0)], 'postlamp': [(0, 0)],
     'gardenfence': [(0, 0)], 'beanpoles': [(0, 0), (1, 0)], 'sunflower': [(0, 0)],
     'sluice': [(-1, 0), (1, 0)], 'oldpump': [(0, 0)], 'strawman': [(0, 0)], 'drywall': [(0, 0)],
-    'hedge': [(0, 0)], 'oldmill': [(-1, 0), (0, 0), (1, 0), (-1, -1), (0, -1), (1, -1)],
+    'hedge': [(0, 0)], 'champion': [(0, 0)], 'oldmill': [(-1, 0), (0, 0), (1, 0), (-1, -1), (0, -1), (1, -1)],
     'sheaves': [(0, 0)], 'stookmat': [(0, 0)], 'kitebench': [(0, 0), (1, 0)],
     'well': [(0, 0)], 'pinrow': [(0, 0)], 'honeycart': [(0, 0), (1, 0), (2, 0)],
     'rick': [(0, 0), (1, 0), (0, -1), (1, -1)], 'haybarn': [(x, y) for x in range(3) for y in (-1, 0)],
@@ -360,6 +362,11 @@ PLAY = [
     dict(id='mead_green', at=(12, 44), do='look', verb='打个招呼', name='绿稻草人', wide=(-1, 1), face=0,
          lines=dict(day='它晃了两下，浑身沙沙响，像在说「你好你好」。', night='月亮底下，它站得比白天还直。',
                     rain='帽檐滴滴答答地漏水。它一声不吭，还在替南瓜站岗。')),
+    dict(id='mead_champion', at=(6, 43), do='look', verb='加个油', name='最小的南瓜', wide=(-1, 1),
+         work=[(-27, -9, 6), (27, -9, 2)],
+         lines=dict(day='最小的那只，偏偏戴着蓝花结。牌子上写着「明年的冠军」。它晃了晃，像是听见了。',
+                    night='有人给它盖了块手帕，怕它夜里着凉。别的南瓜都没有。',
+                    rain='别的南瓜都在淋雨，就它头上顶着一片大叶子。冠军嘛，得好好养着。')),
     dict(id='mead_oldmill', at=(57, 8), do='look', verb='看一看', name='旧风车', wide=(-1, 1),
          lines=dict(day='帆布破了两个洞，风从洞里钻过去。它吱呀一声，像是答应了。', night='门缝里亮着两只小眼睛，眨了一下，又没了。',
                     rain='雨顺着帆往下淌。它要是还能转，准能甩出一圈水花。')),

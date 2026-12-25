@@ -268,6 +268,26 @@ msgid "帽檐滴滴答答地漏水。它一声不吭，还在替南瓜站岗。"
 msgstr "Water drips from the brim of its hat. It doesn’t say a word and keeps guarding the pumpkins."
 
 #: server/world/maps/windmill_meadow.py
+msgid "加个油"
+msgstr "Cheer it on"
+
+#: server/world/maps/windmill_meadow.py
+msgid "最小的南瓜"
+msgstr "Smallest pumpkin"
+
+#: server/world/maps/windmill_meadow.py
+msgid "最小的那只，偏偏戴着蓝花结。牌子上写着「明年的冠军」。它晃了晃，像是听见了。"
+msgstr "The smallest one of all wears a blue rosette. The sign says “Next year’s champion”. It wobbles, as if it heard you."
+
+#: server/world/maps/windmill_meadow.py
+msgid "有人给它盖了块手帕，怕它夜里着凉。别的南瓜都没有。"
+msgstr "Somebody tucked a handkerchief over it so it won’t catch cold. The other pumpkins didn’t get one."
+
+#: server/world/maps/windmill_meadow.py
+msgid "别的南瓜都在淋雨，就它头上顶着一片大叶子。冠军嘛，得好好养着。"
+msgstr "The other pumpkins are getting wet. Only this one has a big leaf over its head. A champion needs good care."
+
+#: server/world/maps/windmill_meadow.py
 msgid "旧风车"
 msgstr "Old windmill"
 

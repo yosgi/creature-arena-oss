@@ -1,6 +1,6 @@
 // Windmill Meadow: the vegetable garden south of the brook with what lies about in it, and the
 // milestone at the crossroads.
-import { K, Pix, clamp, hash3, WOOD, DARK, STRAW, IRON, CREAM, LEAF, RED } from './pix.js'
+import { K, Pix, clamp, hash3, WOOD, DARK, STRAW, IRON, CREAM, LEAF, RED, GOLD } from './pix.js'
 import { sprite, stamped } from './windmill_meadow_art.js'
 
 const T = 24, CARROT = '#ef8a3a', TOMATO = '#dc4b3a'
@@ -79,6 +79,15 @@ export const GARDEN = {
     for (let k = 0; k <= 12; k++) { const a = -1.5 + k * .26; p.set(5 + Math.cos(a) * 4, -6 + Math.sin(a) * 4, K(TIN)[k < 6 ? 4 : 2]) }
     p.line(-4, -11, -2, -15, TIN, 4); p.line(-2, -15, 3, -15, TIN, 4); p.line(3, -15, 4, -11, TIN, 2)
     p.edge().shadow(1, 0, 7, 2)
+  }],
+  // The stand of the smallest pumpkin, which itself is drawn in windmill_meadow_live.js: a box with a sign
+  // on it, and a star on the sign.
+  champion: [36, 26, 18, 20, p => {
+    for (let k = 0; k < 4; k++) p.plank(-12, -12 + k * 3, 24, 3, WOOD, 4 - k % 2)
+    p.fill(-12, -12, 24, 1, WOOD, 5); for (const d of [-11, 10]) p.fill(d, -11, 1, 11, WOOD, 1)
+    p.plank(-6, -10, 13, 8, CREAM, 4); p.fill(-6, -3, 13, 1, WOOD, 2)
+    p.fill(0, -9, 1, 6, GOLD, 4); p.fill(-2, -7, 5, 1, GOLD, 4); p.fill(-1, -5, 1, 2, GOLD, 3); p.fill(1, -5, 1, 2, GOLD, 3)
+    p.edge().shadow(1, 1, 14, 3)
   }],
   // The harvest of the morning. The carrot in front has been tasted.
   vegbasket: [32, 28, 15, 23, p => {
