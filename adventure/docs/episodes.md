@@ -137,6 +137,7 @@ talk. Two stories may not claim the same key in `places` or `talks`: the server 
 | `dismiss(f, i)` | A panel is about to close without a choice. |
 | `once` | `{talk: Once()}`: the talks that are told only once, see below. |
 | `again` | `{talk: why}`: talks the story opens by itself whose words the player can hear again. |
+| `told` | `{name: (f, i) -> bool}`: who has heard a long talk, for old saves, see "Long talks". |
 
 **Talks told only once**
 
@@ -174,6 +175,48 @@ a restart of the server they are gone. What the player must know also belongs in
 itself and that is in neither table. It cannot see a talk the player opens at a place and that says
 something else the next time; think of `first` there. If the person walks away afterwards, ask
 `f.reads(i, key)`, which also knows of a trainer who still has to come back.
+
+A mark in `results` may also carry a number, such as how often the battle was lost
+(`self.results[seat]['meadowLost'] = n`). The test then looks at what the hook of the mark opens. Write
+the hook as a lambda with three arguments in `results`, or the test cannot tell.
+
+**Long talks**
+
+What matters is told in full to each trainer until they have heard it to its end, not once to the team.
+Ask in `panel` with a name of your own; the hearing is counted for you:
+
+```python
+if self.told_long(i, 'farm_reply', ticket):
+    return LONG_ROWS
+return SHORT_ROWS
+```
+
+A talk counts as heard when its last page was on the trainer's own screen and it was then closed, with a
+button or without. Closing it earlier does not count. Two who read along are counted one by one, since
+one of them may read faster. All of it is told when the reader or the friend beside, who listens too, has
+not heard it. That is settled when the panel opens: a friend who joins later does not change its words,
+and hears all of it when asking for it.
+
+- Whoever missed a clue is told it elsewhere: use the same name in another panel and put the clue in front
+  of its text. Hearing it in one of them is enough.
+- `f.told_long(i, name, ticket, *same)`: `same` names other talks in which one hears the same.
+- `f.heard_long(i, name)`: whether this trainer has heard it, for conditions outside a panel. Do not read
+  `told:` in `seen`: it is written a moment later. In `resolve` the talk just answered counts already.
+- `f.tells_long(ticket)`: the names of what is told in full in this panel.
+
+Set no flag that shortens the talk for the friend, and give rewards by a flag, never by `told_long`.
+
+With `once` and `again`: when the connection breaks, also on the last page, the talk does not count as
+heard. One in `once` comes back from its first line with all its words; one in `again` is told in full
+when the trainer asks again. If only the long words are told once, write
+`Once(first=lambda f, i, ticket: f.tells_long(ticket))`.
+
+Old saves know nothing of such a talk, so it is told once more in full. If that would be wrong because
+the team has long moved on, say who has heard it: `told={'farm_reply': lambda f, i: REPLY in f.flags}`.
+It is asked once for each save and each trainer; for a step the team has done, both have heard it.
+
+`tests/test_long_talks.py` has examples. A test that plays a talk has to report the last page as the
+browser does: `f.act(i, 'heard', ticket)` before the button.
 
 **Panels**
 
