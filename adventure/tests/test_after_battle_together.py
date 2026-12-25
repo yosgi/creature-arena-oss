@@ -115,6 +115,22 @@ class Together(unittest.TestCase):
                 f.push_out(0, room, f.players[0]['pos'])
             self.assertEqual(not talk, cross.called)
 
+    def test_under_the_title_card_the_stick_goes_on(self):
+        for card, walks in ((1e9, True), (0, False)):
+            self.setUp()
+            f = self.f
+            f.title_until = [card, card]
+            self.won(tideStory=True)
+            f.close_result(0)
+            f.act(0, 'axis', [1, 0])
+            f.close_result(1)
+            x = f.players[0]['pos'][0]
+            for _ in range(20):
+                f.act(0, 'axis', [1, 0])
+                f.tick(.05)
+            self.assertEqual(walks, f.players[0]['pos'][0]-x > 60)
+            self.assertEqual('tide_reveal', self.keys()[0])
+
     def test_a_new_push_still_leaves_a_talk(self):
         f = self.f
         f.title_until = [0, 0]

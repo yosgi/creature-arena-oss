@@ -231,7 +231,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                 dx, dy = value[:2]
                 if self.life.lines[i] and not (dx or dy):
                     return
-                if (dx or dy) and self.panel[i] and self.panel[i][1] > self.push_ticket[i]:
+                if ((dx or dy) and self.panel[i] and self.panel[i][1] > self.push_ticket[i]
+                        and self.now >= self.title_until[i]):  # under the title card they walk on (stroll)
                     return  # a talk began while they walked: their page has yet to show it
                 stop = len(value) == 3 and value[2] < 0
                 if (not (dx or dy) and not stop and self.walk_to[i]
