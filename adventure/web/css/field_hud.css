@@ -81,8 +81,8 @@
 .catchControls .actionGrid [data-slot=primary]:not(:has(> small)) { grid-template-areas:"icon verb" }
 :is([data-slot=chip],[data-slot=extra]) > small { display:none }
 :is(#challenge,#joinWild)[data-slot=primary] { background:linear-gradient(#ffb48a,#ec7443); border-color:#ffe0c8; box-shadow:inset 0 2px #ffd9c2,0 4px #8a3a22,0 0 22px #ff8a4a55 }
-/* It fades in for as long as it does nothing yet (JOIN_AFTER in actions.js). */
-#joinWild[data-slot=primary] { animation:joinIn .5s ease-in }
+/* They fade in for as long as they do nothing yet (JOIN_AFTER in actions.js). */
+#joinWild[data-slot=primary], .actionGrid [data-slot=extra] { animation:joinIn .5s ease-in }
 @keyframes joinIn { from { opacity:.35 } }
 .catchControls .actionGrid button:disabled { opacity:.6; box-shadow:none; filter:saturate(.5) }
 /* Icons: the ball is drawn, the others are a glyph on a disc. */

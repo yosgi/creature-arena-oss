@@ -281,6 +281,20 @@ class Page(unittest.TestCase):
           out(res)""")
         self.assertEqual([[], [], ['a'], [], ['b'], []], got)
 
+    def test_the_third_key_works_a_moment_after_it_came(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now; show(true); update()
+          const dock=el('actionDock').on.click[0], res=[]
+          const near=s=>{s.scene.joinWild={id:'a',name:'毽子草'};s.scene.counter=null
+            const [x,y]=s.players[0].pos; s.scene.wild=[[901,'ampharos',x+20,y,6,0,5,.5,0,'',0,0,0,1,0,0,0,0,'weak',0]]
+            s.scene.trip.spots=[{id:'q',x:x/24-.5,y:y/24-1.5,name:'长椅',label:'看看长椅',kind:'story',form:''}]}
+          const tap=slot=>{let stopped=false; dock({target:{closest:q=>q.includes(slot)?{}:null},stopImmediatePropagation(){stopped=true},preventDefault(){}}); return stopped}
+          update(near); const third=['throwBall','inspectPlace','joinWild'].map(id=>el(id).dataset.slot)
+          res.push(tap('extra'),tap('chip')); now+=450; update(near); res.push(tap('extra')); now+=60; update(near); res.push(tap('extra'))
+          update(); update(near); res.push(tap('extra'))
+          out([third,res])""")
+        self.assertEqual([['extra', 'chip', 'primary'], [True, False, True, False, True]], got)
+
     def test_a_held_direction_rests_in_the_dark_and_goes_on_afterwards(self):
         got = page("""
           const axis=()=>sent.splice(0).filter(q=>q[0]==='axis').map(q=>q[1])

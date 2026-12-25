@@ -25,6 +25,7 @@ function battleLabel(button,kind,difficulty,detail='') {
 // What the friend's button does now (mate.js), or null.
 export let mateNow=null
 let joinId=null, joinAt=0 // the battle on the large key, and since when
+let extra=null, extraAt=0 // the same for the third key
 export let actionPrev=null, actionNow={primary:null,chip:null}
 function setLabel(el,icon,verb,detail) {
   const key=icon+'|'+verb+'|'+detail
@@ -66,6 +67,7 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   actions.ballChip(r,{ball,quiet:fishing||storyActive()})
   actions.joinFirst(r,!!joining && !fishing)
   actionNow=r
+  if(extra!==(r.extra||null)) { extra=r.extra||null; extraAt=performance.now() }
   for(const [act,id] of Object.entries(ACTION_IDS)) {
     const el=$(id), slot=r.primary===act?'primary':r.chip===act?'chip':r.extra===act?'extra':''
     if((el.dataset.slot||'')!==slot) {
@@ -101,6 +103,13 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   // Name, level and catch rate of the wild creature show only while it holds one of the two keys,
   // above them.
   if(r.primary!=='challenge' && r.primary!=='throw' && !['challenge','throw'].some(act=>[r.chip,r.extra].includes(act))) $('wildFocus').textContent=''
+}
+// Before any click in the dock, by key or finger: the third key does nothing either while it is new, for it
+// comes with "join" and lies where something else was.
+export function tooEarly(e) {
+  if(!e.target.closest?.('[data-slot=extra]') || performance.now()-extraAt>=actions.JOIN_AFTER) return
+  e.stopImmediatePropagation()
+  e.preventDefault()
 }
 // Target of the primary key: people and creatures get an outline, objects a ring at their feet.
 // couch.js takes it every frame for the other layer (drawFocusFor in world/overlays.js).

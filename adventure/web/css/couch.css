@@ -89,6 +89,8 @@ html:is([data-couch],[data-gamepad]) [data-pad]::after {
   border-radius:9px; background:#ffe27a; color:#2a1d08; font:800 10px/17px system-ui,sans-serif; letter-spacing:0;
   text-align:center; box-shadow:0 1px 3px #0009; pointer-events:none
 }
+/* The camera button may stand at its left end. */
+html[data-couch] .actionGrid [data-slot=extra][data-pad]::after { left:auto; right:-6px }
 html:is([data-couch],[data-gamepad]) #retreat[data-pad]::after { position:static; padding:0 6px }
 html[data-couch="2"] [data-pad]::after { background:#8fe6ff; color:#08222c }
 html:is([data-couch],[data-gamepad]) [data-pad] { overflow:visible }
