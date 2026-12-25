@@ -121,10 +121,10 @@ export function render(seats, keep = []) {
     return seats.map(v => v && { view: null, pos: null, z: -1 })
   }
   blank = false
-  art.drawViews(list)
+  const far = art.drawViews(list)
   // Quality adapts to the average time per camera: the thresholds assume one camera per page, so
-  // two cameras must not lower it early.
-  if (interval > 0 && interval < 250 && !document.hidden) world.fx.frame((performance.now() - now) / list.length)
+  // two cameras must not lower it early, and neither must a story that shows more of the world for a while.
+  if (interval > 0 && interval < 250 && !document.hidden) world.fx.frame((performance.now() - now) / list.length / far ** 2)
   return seats.map(v => {
     if (!v) return null
     const me = v.ss.me, view = world.viewOf(pair ? shown.ss.me : me)

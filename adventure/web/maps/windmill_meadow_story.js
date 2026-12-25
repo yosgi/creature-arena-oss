@@ -405,15 +405,24 @@ export function faceBoxes(trip, at, t) {
 // halves, and only the half of `owner`, who is beside Snorlax, looks up at it.
 // step: once a frame. at: where the two stand; usual: the middle of each half of the usual picture, whole:
 // whether that is one anyway. Gives how many times more of the world the picture shows.
-const FAR = 2, WIDEST = [900, 560], COMES = 1.2, PACE = 190 // times; world pixels; seconds; pixels a second
+// FAR: more than this and a frame takes over one and a half times as long as usual.
+const FAR = 1.8, COMES = 1.2, GOES = .4, PACE = 150 // times; seconds; seconds; pixels a second
 const one = { on: false, asked: false, over: false, k: 0, far: 1, at: null, stood: null, takes: COMES, owner: undefined, led: false, t: 0 }
 const START = { ...one }
 export const noPicture = () => { Object.assign(one, START) }
 export const onePicture = () => one.k ? { k: ease(one.k), at: one.at, led: one.led } : null
 const bodyBox = p => [p[0] - 16, p[1] - 48, p[0] + 16, p[1] + 10], bigBox = o => o.lying ? [o.x - 100, o.y - 78, o.x + 74, o.y + 4] : [o.x - 50, o.y - 126, o.x + 50, o.y + 4]
+// The middle of a picture that shows all of these people from head to foot.
+const holding = (c, people, size) => {
+  const b = around(people.map(bodyBox))
+  return c.map((v, n) => b[n + 2] - b[n] > size[n] ? (b[n] + b[n + 2]) / 2 : clamp(v, b[n + 2] - size[n] / 2, b[n] + size[n] / 2))
+}
+// Where the camera of seat i looks: usual is its own place. people: where the two stand; w, h: what a view shows.
+export const lookFrom = (usual, i, people, w, h) => {
+  const k = ease(one.k)
+  return k ? holding(usual.map((v, n) => v + (one.at[n] - v) * k), k === 1 ? people : [people[i]], [w, h]) : usual
+}
 const around = list => [0, 1, 2, 3].map(n => Math[n < 2 ? 'min' : 'max'](...list.map(b => b[n])))
-// Lying down it stays above what they say about it afterwards.
-const overWords = b => [b[0], b[1], b[2], b[3] + 60]
 // For the tests: where it is, and its face.
 export const where = (m, t) => { const o = pose(m, clock(m, t)); return { box: bigBox(o), face: faceOf(o) } }
 // Everything it is going to need, so that the picture stands still while they look.
@@ -423,7 +432,7 @@ function scenery(m, o, at) {
   // Out of the lane it goes up the path, after the bread along the road.
   if (m.move && way !== 'fight') all.push(bigBox(way === 'bread' ? { x: px(52), y: LANE[1] } : { x: px(54), y: LANE[1] - 66 }))
   if (way === 'fight') {
-    all.push(overWords(bigBox({ x: px(NAPS.fight[0]), y: NAPS.fight[1] * T + 19, lying: true })))
+    all.push(bigBox({ x: px(NAPS.fight[0]), y: NAPS.fight[1] * T + 19, lying: true }))
     // Whoever watches from near steps aside for it.
     if (at.some(p => Math.hypot(p[0] - px(53), p[1] - px(24)) < 168)) all.push(bodyBox([px(47), px(27)]))
   }
@@ -437,8 +446,8 @@ export function step(trip, at, usual, w, h, t, whole) {
   const o = pose(m, clock(m, t)), awake = !!(m.walk || m.move), size = [w, h]
   if (!awake) g.asked = false
   if (!awake && !g.on) g.over = false
-  const box = awake ? scenery(m, o, at) : around([...at.map(bodyBox), ...(g.on ? [overWords(bigBox(o))] : [])]), long = [0, 1].map(n => box[n + 2] - box[n])
-  const most = Math.max(1, Math.min(FAR, WIDEST[0] / w, WIDEST[1] / h)), fits = Math.max(long[0] / w, long[1] / h) < most
+  const need = awake ? scenery(m, o, at) : around([...at.map(bodyBox), ...(g.on ? [bigBox(o)] : [])]), long = [0, 1].map(n => need[n + 2] - need[n])
+  const fits = Math.max(long[0] / w, long[1] / h) < FAR
   if (awake) g.stood = at
   // Asked at the beginning, and again only when they come so near that it is one picture anyway.
   const begins = awake && !g.on && !g.over && fits && (!g.asked || whole)
@@ -449,9 +458,14 @@ export function step(trip, at, usual, w, h, t, whole) {
   if (leaves) { g.on = g.led = false; g.over = true }
   if (g.on) {
     g.led = awake
+    // Once it lies there they talk about it: all of it stays above the box, and first of all its face.
+    const box = [...need.slice(0, 3), need[3] + (!awake || (m.move?.way || m.nap) === 'fight' ? 60 : 0)], tall = box[3] - box[1]
     // Room for the buttons at the sides, as far as there is any.
-    const wants = clamp(Math.max(long[0] / w / .8, long[1] / h / .92), 1, most), soft = 1 - Math.exp(-dt * 2.2)
-    const goal = far => [cx, cy].map((v, n) => { const half = size[n] * far / 2, pad = Math.min([.1, .04][n] * half * 2, half - long[n] / 2); return clamp(v, box[n + 2] + pad - half, box[n] - pad + half) })
+    const wants = clamp(Math.max(long[0] / w / .8, tall / h / .92), 1, FAR), soft = 1 - Math.exp(-dt * 2.2)
+    const goal = far => [cx, cy].map((v, n) => {
+      const half = size[n] * far / 2, high = box[n + 2] - box[n], pad = Math.max(0, Math.min([.1, .04][n] * half * 2, half - high / 2))
+      return Math.min(Math.max(v, box[n + 2] + pad - half), box[n] - pad + half)
+    })
     if (begins && !g.k) { g.far = whole ? 1 : wants; g.k = whole ? 1 : 0; g.at = whole ? [cx, cy] : goal(wants) }
     // Has walking together made it one picture meanwhile, it goes on from there.
     if (whole && g.k < 1) { const k = ease(g.k); g.at = [cx, cy].map((v, n) => v + (g.at[n] - v) * k); g.far = 1 + (g.far - 1) * k; g.k = 1 }
@@ -464,10 +478,10 @@ export function step(trip, at, usual, w, h, t, whole) {
     g.far = into(g.far, Math.max(...[0, 1].map(n => (now[n + 2] - now[n]) / size[n])), 9, dt * .8)
     g.at = g.at.map((v, n) => { const half = size[n] * g.far / 2; return into(v, ...[now[n + 2] - half, now[n] + half].sort((a, b) => a - b), dt * 200) })
     const d = Math.hypot(g.at[0] - was[0], g.at[1] - was[1]), slow = Math.min(1, dt * 270 / (d || 1))
-    g.at = was.map((v, n) => v + (g.at[n] - v) * slow)
+    g.at = holding(was.map((v, n) => v + (g.at[n] - v) * slow), at, size.map(v => v * g.far))
   }
   // The further the halves have to go, the longer it takes.
-  if (begins || leaves) g.takes = Math.max(COMES, ...usual.map(u => Math.hypot(u[0] - g.at[0], u[1] - g.at[1]) / PACE))
+  if (begins || leaves) g.takes = Math.max(leaves ? GOES : COMES, ...usual.map(u => Math.hypot(u[0] - g.at[0], u[1] - g.at[1]) / PACE))
   g.k = clamp(g.k + (g.on ? dt : -dt) / g.takes, 0, 1)
   // Only where it never was one picture somebody looks up at it alone.
   const far = at.map(p => Math.hypot(p[0] - o.x, p[1] - o.y)), lead = m.move ? +!!m.move.lead : -1

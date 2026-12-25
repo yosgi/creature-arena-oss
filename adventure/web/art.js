@@ -829,7 +829,7 @@ export function draw(s, me) {
 //   cam    passed to world.drawView (split / clip / center / tags / prompts / focus / target)
 // Items are drawn in list order. world.frame lets later states win, so when draw order differs from
 // arrival order, each item carries at (arrival time) and frame gets them sorted by it. Field only.
-// now is injectable, in seconds.
+// now is injectable, in seconds. Returns how many times more of the world than usual a view shows.
 export function drawViews(list, now = performance.now() / 1000) {
   t = now
   const w = board.clientWidth, h = board.clientHeight
@@ -848,6 +848,7 @@ export function drawViews(list, now = performance.now() / 1000) {
     W = H = undefined
   }
   c = ctx
+  let far = 1
   setStage()
   // Balance save/restore even on errors, or clips and state would pile up every frame.
   ctx.save()
@@ -857,7 +858,8 @@ export function drawViews(list, now = performance.now() / 1000) {
     ctx.imageSmoothingEnabled = false
     world.frame(t, views.some(v => v.at != null) ? [...views].sort((a, b) => (a.at ?? 0) - (b.at ?? 0)) : views)
     if (views.length) {
-      const [{ vw, vh, z }] = views, far = world.farther(views, Math.ceil(vw / z), Math.ceil(vh / z), t)
+      const [{ vw, vh, z }] = views
+      far = world.farther(views, Math.ceil(vw / z), Math.ceil(vh / z), t)
       if (far !== 1) for (const v of views) { v.z /= far; v.far = true }
     }
     inTurn(views, (v, n) => {
@@ -920,6 +922,7 @@ export function drawViews(list, now = performance.now() / 1000) {
       ctx.fillRect(v.x, v.y, v.vw, v.vh)
     })
   } finally { onStage = false; ctx.restore() }
+  return far
 }
 // Off-screen canvases for such cameras, by list position. screen is the one standing in for the
 // screen, where idle animations must run (unlike temporary silhouette canvases).

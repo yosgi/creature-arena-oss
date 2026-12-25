@@ -564,7 +564,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const one=index.regionIds?.[region]==='windmill_meadow' && cam?.split ? meadow.onePicture() : null
     whole||=one?.k===1; led||=!!one?.led
     if(cams[me].apart>0 && one?.k!==1 && s.players[1-me].region===region) lone=Math.abs(looks[0][0]-looks[1][0])/(Math.hypot(looks[0][0]-looks[1][0],looks[0][1]-looks[1][1])||1)
-    const natural=halves(points,w,h,inside,cams.map((k,i)=>lead(i,k.cx,k.cy).map((v,n)=>one?v+(one.at[n]-v)*one.k:v)))
+    const natural=halves(points,w,h,inside,cams.map((k,i)=>{ const c=lead(i,k.cx,k.cy); return one?meadow.lookFrom(c,i,pos,w,h):c }))
     const parts=hall?lookUp(natural,P,44):natural
     apart=one?.k===1?Math.min(0,cams[me].apart):cams[me].apart
     const talkers=led?[]:[0,1].map(i=>co?.talkers?.[i] ? speakersSeen([co.talkers[i]])[0] : null)
@@ -575,7 +575,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         thrown:effects.filter(f=>f.seat===i && (f.z==null || f.z===region)).map(f=>f.event)})]),stand.map(q=>q.at))
     // The line stays where it was while one of them looks at somebody far away.
     const people=stand.map((q,i)=>left[i] ? {...q,at:q.at.map((v,n)=>v+(natural[i].at[n]-usual[i].at[n])*left[i])} : q)
-    const V=arrange({t,things,w,h,parts,people,corner,controls:indoor||led||one?[]:controls(screen),boxes:boxes(),windows:led?[]:cam?.windows?.(screen)||[],
+    const V=arrange({t,things,w,h,parts,people,corner,controls:indoor||led||one?[]:controls(screen),boxes:one?[]:boxes(),windows:led?[]:cam?.windows?.(screen)||[],
       oneTalk:!led && !!cam?.oneTalk,speakers:talkers.some(Boolean)?talkers:[speakersSeen(talks)[0]],right:cam?.right??null,can:!led && !!cam && !(indoor && wholeRoom(region)),
       // The village of the valley shows its past while they stand somewhere else.
       bodies:P.every((p,i)=>Math.hypot(p[0]-stand[i].at[0],p[1]-stand[i].at[1])<60)})
