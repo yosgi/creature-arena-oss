@@ -29,7 +29,7 @@ export function rowsOf(c, text, size, most) {
   parts.forEach((part, i) => {
     const w = c.measureText(part).width, left = parts.length - i
     // A row never starts with a closing mark.
-    if (width && width + w > want + size * .5 && left > 1 && !/^[，。！？、…～：」]/.test(part)) { rows.push(''); width = 0 }
+    if (width && width + w > want + size * .5 && left > 1 && !/^[，。；！？、…～：」』）]/.test(part)) { rows.push(''); width = 0 }
     rows[rows.length - 1] += part
     width += w
   })
