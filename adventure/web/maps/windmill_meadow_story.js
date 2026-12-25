@@ -361,6 +361,17 @@ const TALL = 134, FLOOR = 26, FACE_ROOM = 118, looks = new Map()
 const ASIDE = [118, 70], FOLLOWS = 300
 const faceOf = o => o.lying ? [o.x - 70, o.y - 40] : [o.x, o.y - 90]
 export const faceNow = (m, t) => faceOf(pose(m, clock(m, t)))
+// What the slanting line between two halves must not run through while it gets up: its face, by seat.
+// Both halves cannot have it when one is above the other: it belongs to whoever wakes it, all the time, or
+// to the friend while the other one is far away.
+// at: where they stand, or null.
+export function faceBoxes(trip, at, t) {
+  const m = trip?.mead, out = [[], []]
+  if (!m || m.crumbs === undefined || m.gone || !(m.walk || m.move)) return out
+  const [u, v] = faceNow(m, t), far = at.map(p => p ? Math.hypot(u - p[0], v - p[1] + 16) : 1e9), lead = +!!m.move?.lead, i = far[lead] < FOLLOWS ? lead : 1 - lead
+  if (far[i] < FOLLOWS) out[i].push({ box: [u - 30, v - 34, u + 30, v + 18] })
+  return out
+}
 export function camera(trip, me, cx, cy, w, h, t, feet, mine = null) {
   const m = trip?.mead, g = looks.get(me) || { d: 0, u: 0, t }, dt = clamp(t - g.t, 0, .1)
   let goal = 0, side = 0
@@ -373,6 +384,7 @@ export function camera(trip, me, cx, cy, w, h, t, feet, mine = null) {
         const tall = mine[2] > .7
         side = clamp(dx / 2 + (tall ? Math.sign(dx) * 24 : 0), -ASIDE[0], ASIDE[0])
         goal = tall ? clamp(dy, -96, 40) : clamp(dy / 2 - (o.lying ? 0 : 22), -ASIDE[1], ASIDE[1])
+        goal = Math.max(goal, Math.min(0, mine[1] + 14 - h / 2 - cy)) // the feet stay in the picture
       }
     } else if (Math.abs(o.x - cx) < w / 2 + 50 && o.y > cy - h / 2 - 20 && o.y - TALL < cy + h / 2)
       goal = Math.min(0, Math.max(o.y - TALL + h / 2, Math.max(...feet.map(q => q[1])) + FLOOR - h / 2) - cy)

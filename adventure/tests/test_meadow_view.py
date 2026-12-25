@@ -127,11 +127,44 @@ class View(unittest.TestCase):
             t+=9; let at, me
             for(let k=0;k<90;k++) { t+=1/30; me=[1252-back*k/90,612]; const P=seat?[friend,me]:[me,friend]
               const c=splitCamera(P[seat],P[1-seat],w,h), m=mead(t,{move:{way:'flute',phase,at:t-1,n:1,lead:seat,both:true}})
-              const [u,v]=S.camera({mead:m},seat,c.cx,c.cy,w,h,t,[me],[...me,Math.abs(c.ux)]), f=S.faceNow(m,t); at=[inside(u,v),halves(P,w,h,inside)[seat].half,f] }
+              const [u,v]=S.camera({mead:m},seat,c.cx,c.cy,w,h,t,[me],[...me,Math.abs(c.ux),-c.ux,-c.uy]), f=S.faceNow(m,t); at=[inside(u,v),halves(P,w,h,inside)[seat].half,f] }
             const [[x,y],half,face]=at, on=([a,b])=>half.every((p,i)=>{ const q=half[(i+1)%half.length]; return (q[0]-p[0])*(b-y-p[1])-(q[1]-p[1])*(a-x-p[0])>=0 })||half.every((p,i)=>{ const q=half[(i+1)%half.length]; return (q[0]-p[0])*(b-y-p[1])-(q[1]-p[1])*(a-x-p[0])<=0 })
             out.push([on([me[0],me[1]-4])&&on([me[0],me[1]-34]), on(face)&&(phase==='hands'||on([face[0],face[1]-26]))]) }
           console.log(JSON.stringify(out))'''.replace('URL_CAMERA', repr(CAMERA)))
         self.assertEqual([[True, True]]*len(got), got)
+
+    def test_the_line_does_not_run_through_its_face(self):
+        """The friend stands anywhere above, while it sits, gets up and walks away."""
+        got = node('''
+          const {halves,splitCamera}=await import(URL_CAMERA), {arrange}=await import(URL_SPLIT), out=[]; let t=100
+          const w=640,h=360, inside=(u,v)=>[Math.max(0,Math.min(1536-w,u-w/2)),Math.max(0,Math.min(1152-h,v-h/2))]
+          const corner=(u,v,low=0)=>[Math.max(0,Math.min(1536-w,u)),Math.max(0,Math.min(1152-h+low,v))]
+          for(let fx=950;fx<=1500;fx+=50) for(const fy of [200,348]) for(const seat of [0,1]) for(const way of ['bread','fight']) for(const walks of [false,true]) for(const kept of [true,false]) {
+            const me=[1212,walks?636:612], friend=[fx,fy], P=seat?[friend,me]:[me,friend], at=t+.1; t+=9; let V, m
+            for(let k=0;k<90;k++) { t+=1/30; const cs=[0,1].map(i=>splitCamera(P[i],P[1-i],w,h)), lone=Math.abs(cs[0].ux)
+              m=mead(t,walks?{walk:{at,speed:0,path:[[1340,595],[1300,596]]},move:{way,phase:'leave',at,n:4,lead:seat,both:true}}:{move:{way,phase:'show',at:t-1-k/15,n:4,lead:seat,both:true}})
+              const parts=halves(P,w,h,inside,cs.map((c,i)=>S.camera({mead:m},i,c.cx,c.cy,w,h,t,[P[i]],[...P[i],lone])))
+              V=arrange({t,w,h,parts,corner,people:P.map(at=>({at})),can:false,things:kept?S.faceBoxes({mead:m},P,t):[[],[]]}) }
+            const [x,y]=V.at[seat], f=S.faceNow(m,t), sign=seat?1:-1, far=([a,b])=>((a-x-w/2)*V.u[0]+(b-y-h/2)*V.u[1]-V.off)*sign
+            const [p,q]=V.at[1-seat], other=-((friend[0]-p-w/2)*V.u[0]+(friend[1]-q-h/2)*V.u[1]-V.off)*sign
+            out.push([kept,fx,fy,seat,way,walks,Math.round(Math.min(far([f[0]-14,f[1]-14]),far([f[0]+14,f[1]-14]))),Math.round(far([me[0],me[1]-30])),Math.round(other),Math.round(y+h-me[1])]) }
+          console.log(JSON.stringify(out))'''.replace('URL_CAMERA', repr(CAMERA)).replace('URL_SPLIT', repr(CAMERA.replace('camera', 'split_view'))))
+        for kept, *row in got:
+            face, me, friend, floor = row[5:]
+            if kept:
+                self.assertGreaterEqual(min(face, me), 4, row)
+                self.assertGreaterEqual(friend, 20, row)
+                self.assertGreaterEqual(floor, 8, row)
+        self.assertLess(min(row[6] for row in got if not row[0]), 0)  # it did without
+
+    def test_its_face_stays_with_whoever_wakes_it(self):
+        """The friend may be nearer for a moment: the line would jump to the other side and back."""
+        got = node('''
+          const out=[], at=[[1212,636],[1380,420]], move=lead=>({mead:mead(9,{move:{way:'bread',phase:'show',at:8,n:4,lead,both:true}})})
+          for(const lead of [0,1]) for(const P of [at,[at[1],at[0]],[lead?at[0]:null,lead?null:at[0]],[[200,200],[200,200]]]) out.push(S.faceBoxes(move(lead),P,9).map(q=>q.length))
+          out.push(S.faceBoxes({mead:mead(9)},at,9).map(q=>q.length))
+          console.log(JSON.stringify(out))''')
+        self.assertEqual([[1, 0], [1, 0], [0, 1], [0, 0], [0, 1], [0, 1], [1, 0], [0, 0], [0, 0]], got)
 
     def test_the_captain_does_not_hide_the_friend_behind(self):
         got = node('''
