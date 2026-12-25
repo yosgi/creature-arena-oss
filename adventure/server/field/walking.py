@@ -4,6 +4,7 @@ import math
 from activities import shop
 from field.movement import (INDOOR_COMPANION_GAP, OUTDOOR_COMPANION_GAP, direction, round_corner,
                             step_player, walk_speed)
+from field.placing import length
 from field.roads import inward
 from stories.registry import hooks
 from world.regions import GATES, OUTDOORS, TILE, center, route, visible
@@ -97,7 +98,11 @@ class Walking:
                 elif self.now >= self.brain:
                     self.brain = self.now+.4
                     if path or distance > gap+TILE or not visible(p['pos'], target, z, walls):
-                        self.paths[i] = path = route(p['pos'], target, z, True, walls)
+                        path = route(p['pos'], target, z, True, walls)
+                        # On the other side of somebody she is there already, and need not come round.
+                        if distance <= INDOOR_COMPANION_GAP+2 and length(p['pos'], path) <= 5.5*TILE:
+                            path = []
+                        self.paths[i] = path
             elif (self.offline[i] and not self.fights[i] and not self.results[i]
                   and (path or self.now >= self.brain)):
                 partner = self.players[1-i]

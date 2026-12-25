@@ -281,12 +281,14 @@ class Placing:
         p, z = self.players[i], self.players[i]['region']
         if not (self.crowded(i) or self.inside(i, walking)):
             return None
-        spot = self.own_place(i, [p['pos']], [p['pos']], walking=walking)
+        # Nor right before a large creature, which they would hide from everybody.
+        before = {(x, y+n) for x, y in map(cell, self.flanks(z)) for n in (1, 2)}
+        spot = self.own_place(i, [p['pos']], [p['pos']], never=before, walking=walking)
         roads = [center(g['x'], g['y']) for g in GATES[z] if g['kind'] == 'gate']
         friend, walls = self.taken(i), self.walls(i, z)
 
         def fits(q):
-            return (clear(q, z, walls) and not (friend and clash(q, friend, False))
+            return (clear(q, z, walls) and cell(q) not in before and not (friend and clash(q, friend, False))
                     and not self.hides(q, z, walking)
                     and all(dist(q, r) >= min(EXIT, dist(p['pos'], r)) for r in roads))
         # In a lane of one cell, or among many people, a little further along it.
