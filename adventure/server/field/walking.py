@@ -122,19 +122,29 @@ class Walking:
             if exit_ and self.cross(i, exit_) is False:
                 self.turn_back(i)
 
+    # ---- A stick that is still held from the last map ----
     def feel_stick(self, i, value):
         """What the page says about the stick, also when it does not walk now. [0, 0, 1]: it stands still
         because the picture is dark, but the stick is held as before (web/game/walking.js)."""
         if (isinstance(value, list) and len(value) in (2, 3) and value != [0, 0, 1]
                 and all(type(n) in (int, float) for n in value)):
-            self.stick_out[i] = value[1] > 0
+            self.stick[i] = value[:2] if any(value[:2]) else None
 
     def watch_stick(self, i, z):
-        """Whoever comes into a room with the stick held towards its door has to let go of it once."""
-        if self.let_go[i][0] != z:
-            self.let_go[i] = [z, False]
-        if not self.stick_out[i]:
-            self.let_go[i][1] = True
+        """Remembers the direction held on coming to this map until it was let go or turned aside."""
+        if self.held_in[i] != z:
+            self.held_in[i], self.held_way[i] = z, self.stick[i]
+        now, way = self.stick[i], self.held_way[i]
+        if way and (not now or now[0]*way[0]+now[1]*way[1] < .01):
+            self.held_way[i] = None
+
+    def still_holds(self, i):
+        """Whether the direction held on coming here was never let go: it leads out of no door or exit."""
+        return self.held_way[i] is not None
+
+    def was_brought(self, i):
+        """Whether the friend brought this trainer to this map; who came by themselves may turn round."""
+        return self.arrived[i] >= 0
 
     def push_out(self, i, z, pos):
         """In a room, walking on outwards over the door mat leads out as the button does. Once for each
@@ -149,7 +159,8 @@ class Walking:
         if abs(pos[0]-x) > 12 or pos[1] < y+MAT:
             self.mat_tried[i] = False
             return
-        if (self.mat_tried[i] or not self.let_go[i][1] or self.solo and i or self.offline[i] or self.turn[i] or self.panel[i]
+        if (self.mat_tried[i] or self.still_holds(i) or self.solo and i or self.offline[i]
+                or self.turn[i] or self.panel[i]
                 or self.now < self.back_until[i] or self.now-self.arrived[i] <= EXIT_REST
                 or not self.gate_open(z, mat['to'])):
             return
@@ -166,6 +177,8 @@ class Walking:
         if (z >= OUTDOORS or self.solo and i or self.offline[i] or self.now < self.back_until[i]
             or self.turn[i]):  # nobody leaves by stepping aside
             return None
+        if self.was_brought(i) and self.still_holds(i):
+            return None  # it would take both straight back
         near = min((g for g in GATES[z] if g['kind'] == 'gate' and not g['ferry']),
                    key=lambda g: math.dist(center(g['x'], g['y']), pos), default=None)
         if not near:

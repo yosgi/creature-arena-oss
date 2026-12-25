@@ -78,8 +78,9 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.arrived = [-9, -9]  # when this trainer was last brought along to another map
         self.stood_clear = [False, False]  # has been away from the exits since then
         self.mat_tried = [False, False]  # already asked the door by walking against it
-        self.stick_out = [False, False]  # the stick is pushed towards the way out of a room
-        self.let_go = [[None, False], [None, False]]  # map, and whether the stick was let go there
+        self.stick = [None, None]  # direction in which the page says the stick is held
+        self.held_in = [None, None]  # map this trainer was last seen on
+        self.held_way = [None, None]  # direction held since they came there
         self.exit_from = [None, None]  # last place clear of an exit
         self.pressed_at = [0, 0]  # last time this trainer did anything
         self.back_until = [0, 0]  # turning back from an exit until then
