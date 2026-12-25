@@ -761,7 +761,7 @@ class TideStory(TideScenes, DragonPhoto):
             return dict(id=key, name='购买蜂蜜面包', z=Z('room.bakery'),
                         next=say('去镇子东边的面包房。蜂蜜面包：{n} / 3。还差 {short} 金币，去草丛里打赢几场就有了。',
                                  n=self.team_has(0, 'bread'), short=short) if short else
-                        say('去镇子东边的面包房。蜂蜜面包：{n} / 3', n=self.team_has(0, 'bread')),
+                        say('去镇子东边的面包房。蜂蜜面包：{n} / 3。', n=self.team_has(0, 'bread')),
                         **dict(zip('xy', counter_cell(Z('room.bakery')))))
         return None
 

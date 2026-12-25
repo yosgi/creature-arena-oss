@@ -1,4 +1,5 @@
 """Translation: the catalogue files, what a seat receives in its language, and old saves."""
+import ast
 import copy
 import gzip
 import json
@@ -21,6 +22,7 @@ from i18n.lines import PLURALS, Name, fill, listing, say, segments
 from pages import broadcast
 from rooms import saves
 from rooms.room import REFUSALS, Room, refuse
+from stories.meadow_data import STEPS
 from transport import resources, static_data
 from world.regions import TOWN
 
@@ -129,6 +131,22 @@ class Files(unittest.TestCase):
                 errors = translations.check(translations.Sources().scan())
         self.assertEqual(1, len(errors), errors)
         self.assertIn('fuzzy', errors[0])
+
+    def test_what_to_do_next_ends_like_a_sentence(self):
+        """The journal puts the way there right behind it: "0 / 3" ran into "Go through…"."""
+        english = {e.text: e.translation for path in (ROOT/'adventure/i18n/en').glob('*.po')
+                   for e in po.parse(path.read_text(encoding='utf-8'))}
+        steps = set(STEPS.values())
+        for path in (ROOT/'adventure/server/stories').glob('*.py'):
+            for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+                if isinstance(node, ast.keyword) and node.arg == 'next':
+                    steps.update(n.value for n in ast.walk(node.value) if isinstance(n, ast.Constant)
+                                 and isinstance(n.value, str) and CJK.search(n.value))
+        self.assertTrue([text for text in steps if '{n} / 3' in text])
+        for text in steps:
+            with self.subTest(text):
+                self.assertRegex(text, '[。！？…]$')
+                self.assertRegex(english[text], '[.!?…]$')
 
     def test_a_text_outside_the_catalogue_is_reported(self):
         with tempfile.TemporaryDirectory() as folder:

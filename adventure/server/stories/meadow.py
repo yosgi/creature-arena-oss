@@ -75,6 +75,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.mead_late = False  # the cart could not leave on the evening the lane opened
         self.mead_linger = False  # somebody still looks at the cart at the ranch
         self.mead_way_seen = None  # Xiaosui's way that was checked last (keep_clear)
+        self.mead_beside = None  # where Xiaosui stands while somebody talks to her (road_pace)
         self.mead_says = []  # [who, from when, words over the head]
         self.mead_fx = []  # [number, kind, time, seat or key]
         self.mead_serial = 0

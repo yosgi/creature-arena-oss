@@ -24,6 +24,7 @@ SLEEPS, SLEEPS_HER, TROUBLE, PINES_TOLD = 'mead_sleeps', 'mead_sleeps_her', 'mea
 CART_PAUSE = 1.2  # seconds between her words and the first turn of the wheels
 READING = 25  # seconds she waits while somebody reads what was said about the open lane
 BUBBLE = 26  # pixels to the side at which the bubble over her head is off a face above her
+TALKING = 5*TILE  # so near, a trainer with her page open is still talking to her
 LEAVES = (6, 16.5)  # hours between which she sets out; she unloads until the evening
 
 
@@ -157,16 +158,22 @@ class MeadowFlour:
         near = any(p['region'] == MEADOW and dist(p['pos'], person.pos) < 44 and
                    (self.panel[i] and (not busy or self.panel[i][0] == 'meadow_mill') or self.walk_to[i])
                    for i, p in enumerate(self.players))
+        talks = any(self.panel[i] and self.panel[i][0] == 'meadow_mill' and p['region'] == MEADOW
+                    and dist(p['pos'], person.pos) < TALKING for i, p in enumerate(self.players))
+        if self.road_clears() or not talks:
+            self.mead_beside = None
         if self.road_clears():
             return self.pace_to(person, dt, XIAOSUI_ASIDE.get(self.road_way(), (48, 26)))
         yawns = self.egg_murmur and self.egg_murmur[0].id == 'lullaby'
-        if near or yawns or any(w and w[1] == ('talk', WAITS_AT) for w in self.walk_to) or (
+        if near or talks or yawns or any(w and w[1] == ('talk', WAITS_AT) for w in self.walk_to) or (
                 self.road_move and self.road_move['phase'] != 'wait'):
             if self.road_move:
                 person.direction = 6
-            elif aside := self.under_face(person):
-                person.waypoints = [aside]
-                self.pace_on(person, dt, 40)
+            elif talks:  # one step aside, then she stands still until nobody has her page open
+                self.mead_beside = self.mead_beside or tuple(self.under_face(person) or person.pos)
+                if tuple(person.pos) != self.mead_beside:
+                    person.waypoints = [list(self.mead_beside)]
+                    self.pace_on(person, dt, 40)
             return
         if not person.waypoints:
             far = max(PACE, key=lambda q: dist(center(*q), person.pos))

@@ -681,8 +681,8 @@ msgid "去镇子东边的面包房。蜂蜜面包：{n} / 3。还差 {short} 金
 msgstr "Go to the bakery in the east of town. Honey bread: {n} / 3. You’re {short} coins short: win a few battles in the grass."
 
 #: server/stories/tide.py
-msgid "去镇子东边的面包房。蜂蜜面包：{n} / 3"
-msgstr "Go to the bakery in the east of town. Honey bread: {n} / 3"
+msgid "去镇子东边的面包房。蜂蜜面包：{n} / 3。"
+msgstr "Go to the bakery in the east of town. Honey bread: {n} / 3."
 
 #: server/stories/tide.py
 msgid "灯塔亮着，船就找得到家。"
