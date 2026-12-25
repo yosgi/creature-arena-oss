@@ -186,13 +186,15 @@ class Doorway(unittest.TestCase):
 const [url,maps,outdoors]=[%s,JSON.parse((await import('node:fs')).readFileSync(0,'utf8')),%d]
 const W=await import(url+'world.js'), C=await import(url+'field/context.js'), n=await import(url+'field/nearby.js'), A=await import(url+'actions.js')
 W.initWorld({field:{tile:24,forms:{},zones:maps.slice(0,outdoors).map(()=>({name:'x'})),rooms:[],looks:[],items:{},regionIds:[]},partners:[]},{})
-const bad=[]; let asked=0
+const bad=[]; let asked=0, clock=0
+performance.now=()=>clock // everybody has stood there for a while: just come in, the door rests
 // standing in front, knocked down behind, knocked down in front with no ball left
 const WILD=[{front:true,rate:90},{front:false,down:9,rate:90},{front:true,down:9,rate:90,empty:true}]
 maps.forEach((map,region)=>{ W.enterRegion(region,{...map,item:'x'})
   map.gates.forEach((g,k)=>{ for(const [u,v] of [[0,0],[-9,-9],[9,8]]) for(const seat of [0,1]) for(let face=0;face<8;face++) {
     const pos=[g.x*24+12+u,g.y*24+12+v], me={face,pos,region}, other={face:0,pos,region}, who=(a,b)=>[7,'甲',3,a,b,0,0,false]
     const base={counter:true,lines:[null,null],signs:[],routes:[],glints:[],trip:null,people:[],keeper:null}
+    C.setState({players:seat?[other,me]:[me,other],scene:base},seat); n.promptNear(...pos); clock+=5000
     for(const more of [{people:[who(g.x,g.y)]},{people:[who(g.x,g.y-1),who(g.x+1,g.y),who(g.x,g.y+1)]},{keeper:['乙',1,'plain',g.x,g.y-.4,'']},{trip:{spots:[{id:'s',x:g.x,y:g.y,name:'丙',kind:'talk',trainer:1}]}},{people:[who(g.x+1,g.y)],trip:{eggs:{scene:{cast:{x:{at:pos}}}}}}]) {
       C.setState({players:seat?[other,me]:[me,other],scene:{...base,...more}},seat)
       n.promptNear(...pos); n.promptNear(...pos)

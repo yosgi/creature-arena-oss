@@ -51,6 +51,9 @@ def kept(f):
         if rows[i]:
             z, *drawn = rows[i][0]
             out.setdefault(z, set()).update(covering(*drawn))
+    scene = getattr(f, 'egg_scene', None)
+    if scene and scene.get('aside'):  # where they stepped aside to watch, or are walking to
+        out.setdefault(scene['egg'].z, set()).update(cell(spot) for spot in scene['aside'].values())
     return out
 
 

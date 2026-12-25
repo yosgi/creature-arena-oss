@@ -197,9 +197,9 @@ class Days(unittest.TestCase):
         f = world(16)
         last = {p.n: (p.z, tuple(p.pos)) for p in folk(f)}
         homes = {p.n: center(*p.folk.home) for p in folk(f)}
-        for k in range(1600):  # until midnight, with a shower
+        for k in range(80*HOUR):  # until midnight, with a shower
             f.now += .1
-            f.sky = RAIN if 300 < k < 500 else CLEAR
+            f.sky = RAIN if 900 < k < 1500 else CLEAR
             for p in folk(f):
                 p.step(f, .1, False)
                 z, pos = last[p.n]
@@ -219,13 +219,13 @@ class Days(unittest.TestCase):
         dowell = next(p for p in folk(f) if p.folk.name == '刨子叔')
         self.assertEqual(TOWN, dowell.z)
         f.players[0].update(region=room, pos=center(7, 8))  # somebody waits for him inside
-        run(f, 70)
+        run(f, 3.5*HOUR)
         self.assertEqual((room, tuple(center(5, 6))), (dowell.z, tuple(dowell.pos)))
         self.assertIn('刨子叔', [row[1] for row in f.life.view(f, 0)['people']])
         self.assertTrue(dowell.words(f, 0))
         f.life.offset = 6.9*HOUR-f.now
         seen = set()
-        for _ in range(90):
+        for _ in range(270):
             run(f, .5)
             seen.add((dowell.z, cell(dowell.pos)))
         self.assertEqual(TOWN, dowell.z)
@@ -245,10 +245,10 @@ class Days(unittest.TestCase):
         f = world(9)
         for p in f.players:
             p['region'] = MAPS and next(z for z in range(len(MAPS)) if z != TOWN)
-        run(f, 30)
+        run(f, 1.5*HOUR)
         self.assertFalse(any(p.waypoints for p in folk(f)))
         f.life.offset += 12*HOUR
-        run(f, 6)
+        run(f, .3*HOUR)
         self.assertLessEqual(sum(p.z == TOWN for p in folk(f)), 2)
 
 
@@ -308,7 +308,7 @@ class Hands(unittest.TestCase):
         captain = next(p for p in folk(f) if p.folk.name == '绒爷爷')
         heard = 0
         for _ in range(200):
-            run(f, .4)
+            run(f, HOUR/50)
             if any('阿笺吹的这首' in captain.words(f, 0) for _ in captain.folk.lines):
                 heard += 1
                 self.assertEqual('harmonica', does(f, '阿笺'))
