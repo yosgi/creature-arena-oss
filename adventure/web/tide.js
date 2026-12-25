@@ -92,8 +92,12 @@ const rows = (key, tide) => CUES[key === 'tide_quest' && tide?.asks ? 'tide_ques
   : key === 'tide_outcome' && tide?.kept ? 'tide_outcome_keep' : key === 'tide_letter' && tide?.again ? 'tide_letter_again' : key]
 const NEAR_DRAGON = new Set(['meet', 'back', 'lamplight', 'tide_outcome', 'dragon_photo', 'dragon_print', 'tide_letter', 'tide_letter_same'])
 const now = { key: '', line: -1, since: 0 }
+let sated = null // {at: which meal, eaten, since}: ended on this page, because the words say that it sits up
+let posed = -9 // when the last words before the picture went; the scene itself comes a moment later
 let show = null // what this frame shows, set by begin()
 
+// From this line on it sits between them and looks into the camera.
+const upright = (key, line) => key === 'dragon_photo' && line >= 3
 // Far from each other only one of them speaks (tide_cast_lines), so nobody acts out the friend's lines.
 const apart = ([a, b]) => !a || !b || Math.hypot(a[0] - b[0], a[1] - b[1]) > 168
 // Once per camera, before anything is drawn. players: [x, y] of each trainer here, or null.
@@ -104,7 +108,10 @@ export function begin(trip, talks, players, t) {
   let key = talk?.spot || ''
   if (key === 'lamplight') key = tide?.heard ? spot && !spot.done ? 'back' : key : tide && !tide.met ? 'meet' : key
   const line = talk?.line ?? -1
-  if (now.key !== key || now.line !== line) Object.assign(now, { key, line, since: t })
+  if (now.key !== key || now.line !== line) {
+    if (upright(now.key, now.line) && !key) posed = t
+    Object.assign(now, { key, line, since: t })
+  }
   const cook = trip?.eggs?.scene?.cast.partner
   partner.at = cook?.at || null
   partner.big = cook?.form === 'charizard'
@@ -117,8 +124,10 @@ export function begin(trip, talks, players, t) {
   // While the bread is being eaten the words are already on screen.
   // Called away in the middle (until), it stops where it was, sits up, and does not go on afterwards.
   const eat = scene?.kind === 'feed' ? scene : moment?.kind === 'eat' ? moment : null
-  const since = eat?.until === undefined ? -1 : at - eat.until
-  show.eating = !eat || since >= RISE ? null : since >= 0 ? Math.max(0, eat.until - eat.at) : eat.age
+  if (eat && eat.age < 14 && eat.until === undefined && upright(key, line) && sated?.at !== eat.at) sated = { at: eat.at, eaten: eat.age, since: t }
+  const own = eat && sated?.at === eat.at ? sated : null
+  const since = own ? t - own.since : eat?.until === undefined ? -1 : at - eat.until
+  show.eating = !eat || since >= RISE ? null : since < 0 ? eat.age : own ? own.eaten : Math.max(0, eat.until - eat.at)
   show.rise = show.eating !== null && since >= 0 ? since : null
   return show
 }
@@ -181,7 +190,7 @@ export function drawAmpharos(art, c, x, y, t, scale, friend) {
   const scene = s.scene, age = scene?.age ?? 0, still = !scene && s.eating === null
   if (s.rise !== null) {
     face = 6; frame = 1; glow = .9
-    if (s.eating >= 14) face = s.rise < .25 ? 7 : 6
+    if (s.eating >= 14 || s.rise > .88) face = 7
     else if (s.rise < .7) { bowed = s.rise < .5 ? OPEN : SHUT; dip = s.rise > .58 ? 1 : 0 }
   } else if (s.eating !== null) {
     if (s.eating < 1.3) frame = 0
@@ -193,7 +202,7 @@ export function drawAmpharos(art, c, x, y, t, scale, friend) {
     if (age > 2 && age < 5.2) { face = 6; frame = 1; glow = 1; if (age > 2.3 && age < 4.9) bowed = age < 3.3 ? OPEN : SHUT }
   } else if (scene?.kind === 'shoot') {
     frame = age > 3.3 && age < 4 ? 2 : 1; glow = 1
-    face = age < 1.1 ? 6 : 0
+    face = 0 // as in the last words before it
   } else if (scene?.kind === 'write') {
     frame = 1; glow = .9
     face = age < 1.4 ? SEA : Math.floor(age / 1.6) % 2 ? 6 : 2
@@ -201,7 +210,9 @@ export function drawAmpharos(art, c, x, y, t, scale, friend) {
     face = s.age < .5 ? SEA : s.age < .9 ? 6 : 5; frame = 1; glow = 1
     if (s.age > 1) emote = EMOTES.note
   } else if (['dragon_photo', 'dragon_print', 'tide_letter', 'tide_letter_same'].includes(s.key)) {
-    frame = 1; face = s.key === 'dragon_photo' && s.line >= 3 ? 0 : 7; glow = .9
+    frame = 1; face = upright(s.key, s.line) ? 0 : 7; glow = .9
+  } else if (!s.key && s.t - posed >= 0 && s.t - posed < .8) {
+    face = 0; frame = 1; glow = .9
   } else if (friend !== null) {
     face = friend; frame = 1; glow = .9
     // Whoever talks to it is greeted: the lamp twice, then the head comes down to them.
@@ -493,7 +504,7 @@ export function sounds(s, t, me, beep, couch = oneScreen()) {
   for (const slot of ['scene', 'moment']) {
     const row = tide?.[slot]
     if (!row) continue
-    const id = row.kind + row.at, age = Math.min(clock(tide, t), row.until ?? Infinity) - row.at
+    const id = row.kind + row.at, age = Math.min(clock(tide, t), row.until ?? Infinity, sated?.at === row.at ? row.at + sated.eaten : Infinity) - row.at
     // Kept up to date by the silent page too, which may have to go on in the middle. Whoever comes
     // late or slept for a while does not hear at once what has passed (ear.js).
     const last = !follows ? age : heard[slot]?.id === id ? heard[slot].age : -1

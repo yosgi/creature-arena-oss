@@ -234,6 +234,22 @@ class TideViewTest(unittest.TestCase):
                         self.assertEqual({('Idle', 0)}, {tuple(r[4:6]) for r in count}, 'looks into the camera')
                         self.assertEqual({1, 2}, {r[6] for r in count})
 
+    def test_it_sits_up_as_soon_as_the_words_say_so(self):
+        """"It sits up straight between them" can be on screen while it still eats; the picture that follows
+        does not make it gulp a second time."""
+        rows = node("""
+          const out=[], art={imgs:{lampIdle:1,lampPet:1},glow(){},sprite:(...a)=>out.at(-1).push(a[4],a[3])}
+          const c=new Proxy({},{get:()=>()=>{},set:()=>true})
+          for(let t=5;t<10;t+=.05){
+            const shoot=t>8.7, tide={now:t,moment:{kind:'eat',at:0,seats:[0,1],...shoot&&{until:8.7}},...shoot&&{scene:{kind:'shoot',at:8.7,seats:[0,1]}}}
+            const s=T.begin({tide,spots:[{id:'lamplight',x:22,y:37}]},t>8.5?[]:[{spot:'dragon_photo',line:t<7?2:3}],[[500,900],[560,900]],t)
+            out.push([t,s.eating]);T.drawAmpharos(art,c,540,900,t,1.6,6)
+          }
+          console.log(JSON.stringify(out))""")
+        self.assertTrue(all(r[1] is not None and r[2] == 'Pet' for r in rows if r[0] < 6.95))
+        self.assertEqual({(None, 'Idle')}, {tuple(r[1:3]) for r in rows if r[0] > 8.05})
+        self.assertEqual({0}, {r[3] for r in rows if r[0] > 8.1}, 'also between the last page and the scene')
+
     def test_the_hand_waits_until_the_mouth_is_empty(self):
         for wait in (5, 8.5, 12):
             with self.subTest(wait):
