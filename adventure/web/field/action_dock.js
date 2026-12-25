@@ -9,7 +9,7 @@ import { storyActive } from './dialogue.js'
 import { arriving } from './arriving.js'
 import { formName } from './creature_card.js'
 import { $, send, DIFFICULTY_LABEL } from './context.js'
-import { target, inReach, facingTarget, interactPick, deskNear } from './nearby.js'
+import { target, inReach, facingTarget, interactPick, deskNear, somebodyNear } from './nearby.js'
 
 // actions.decide chooses primary and secondary action among interaction target, wild creature,
 // friend and counter; this places their buttons at the lower right. The button ids (#inspectPlace,
@@ -25,6 +25,7 @@ function battleLabel(button,kind,difficulty,detail='') {
 // What the friend's button does now (mate.js), or null.
 export let mateNow=null
 let joinId=null, joinAt=0 // the battle on the large key, and since when
+let battleAt=-Infinity // since when battling is on the large key in place of something else
 let extra=null, extraAt=0 // the same for the third key
 // What hides the keys until it is closed: menu, sheet, shop, talk, result, town game. When a frame last saw one.
 const COVERS='dialog[open],.battle-result,#pause:not([hidden]),#evoCeremony.open,#townPlay.show,#reelGame.show:not(.helping)'
@@ -72,9 +73,10 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
       busy:a.busy,fishing,d:Math.hypot(peer.pos[0]-x,peer.pos[1]-y)},
     counter:a.counter && deskNear && interactPick?.kind==='inspect' ? 'near' : false,
   },actionPrev)
+  if(r.primary==='challenge' && actionPrev==='interact') battleAt=performance.now()
   actionPrev=r.primary
   const rides=fishing?[]:mounts.pickRide(r,mounts.offers(index,a),interactPick?.kind,!!(r.primary||target))
-  mateNow=fishing?null:pickMate(r,{b:a.trip?.bond,me,name:peer?.name||tr('好友'),moving:s.players[me].moving||peer?.moving,busy:!!target||!!a.joinWild||storyActive()||!!a.trip?.eggs?.hint?.[me]||!!a.trip?.eggs?.scene,scene:!!a.trip?.hush?.[me]})
+  mateNow=fishing?null:pickMate(r,{b:a.trip?.bond,me,name:peer?.name||tr('好友'),moving:s.players[me].moving||peer?.moving,busy:!!target||somebodyNear||!!a.joinWild||storyActive()||!!a.trip?.eggs?.hint?.[me]||!!a.trip?.eggs?.scene,scene:!!a.trip?.hush?.[me]})
   const ball=a.trip?.eggs?.ball?.[me]
   actions.ballChip(r,{ball,quiet:fishing||storyActive()})
   actions.joinFirst(r,!!joining && !fishing)
@@ -119,10 +121,10 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
 // Before any click in the dock, by key or finger: the third key does nothing either while it is new, for it
 // comes with "join" and lies where something else was. After something that covered them closed, these two
 // rest as well, and so do throwing and battling on the large key: the last press was meant for "back" or
-// "continue". Talking, looking and doors answer at once.
+// "continue", or for somebody who has just walked on. Talking, looking and doors answer at once.
 export function tooEarly(e) {
   const key=e.target.closest?.('[data-slot]'), slot=key?.dataset.slot, now=performance.now()
-  const since=slot==='extra'?extraAt:key?.id==='joinWild'?joinAt:slot==='primary'&&['challenge','throwBall'].includes(key.id)?-Infinity:null
+  const since=slot==='extra'?extraAt:key?.id==='joinWild'?joinAt:slot==='primary'&&['challenge','throwBall'].includes(key.id)?(key.id==='challenge'?battleAt:-Infinity):null
   if(since===null || now-Math.max(coveredAt,since)>=actions.JOIN_AFTER) return
   e.stopImmediatePropagation()
   e.preventDefault()

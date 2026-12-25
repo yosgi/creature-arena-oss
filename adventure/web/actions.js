@@ -15,7 +15,9 @@
 // 1. A tier is a bounded distance bonus (24 px for people and signs, 12 px for spots, doors and
 //    items), not a priority: a creature beside you still beats a door 80 px away.
 // 2. A knocked-down creature competes on its real distance.
-// 3. The previous choice gets KEEP_ACTION px off, so the button does not flicker between equals.
+// 3. People, signs, doors and what belongs to a story (first) come before a standing creature, whatever
+//    the distances, unless one looks at the creature and not at them. Battling is then on the chip.
+// 4. The previous choice gets KEEP_ACTION px off, so the button does not flicker between equals.
 //
 // The chip is "throw" when a stealth throw is possible, otherwise the runner-up action. A duel
 // invitation only appears there when no wild creature is near (see peerAvailable). A shop's
@@ -34,10 +36,11 @@ export function pickAction(cands, prev = null, counter = false, peer = false) {
   const score = c => raw(c) - (TIER_BONUS[c.tier] ?? 0)
   const beats = (a, b) => {
     if (!!a.front !== !!b.front) return !!a.front
+    if (a.first && b.tier === 2 && !b.closest || b.first && a.tier === 2 && !a.closest) return !!a.first
     const [x, y] = a.closest || b.closest ? [raw(a), raw(b)] : [score(a), score(b)]
     return x < y || (x === y && a.tier < b.tier)
   }
-  const order = [...pool].sort((a, b) => Number(!!b.front) - Number(!!a.front) || score(a) - score(b) || a.tier - b.tier)
+  const order = [...pool].sort((a, b) => Number(!!b.front) - Number(!!a.front) || (beats(a, b) ? -1 : beats(b, a) ? 1 : 0) || score(a) - score(b) || a.tier - b.tier)
   const best = order.find(a => pool.every(b => b === a || beats(a, b))) || order[0] || null
   const wild = pool.find(c => c.tier === 2)
   let chip = null
@@ -70,11 +73,12 @@ export function peerAvailable({ couch, solo, trip, me, peer, region, busy, fishi
 // Interaction target to candidate. People and signs use the "talk" tier. Once you stand next to a
 // bench or swing (one tile, diagonals included) a passing creature drops to the chip.
 export const SEAT_STEP = 36
+const PLAIN = ['tree', 'rock', 'fish', 'lava', 'glint', 'skill'] // these are everywhere, creatures too
 export function interactCandidate(pick) {
   if (!pick) return null
   if (pick.doorway) return { act: 'interact', d: -99, front: true, tier: 0, doorway: true }   // before everything, see promptNear
   const here = !!pick.id?.play && pick.d < SEAT_STEP
-  return { act: 'interact', far: !!pick.far, d: here ? 0 : pick.d, front: pick.front || here, tier: here || pick.kind === 'talk' || pick.kind === 'sign' ? 0 : 1 }
+  return { act: 'interact', far: !!pick.far, first: !pick.far && !PLAIN.includes(pick.kind) && (!pick.id?.play || here), d: here ? 0 : pick.d, front: pick.front || here, tier: here || pick.kind === 'talk' || pick.kind === 'sign' ? 0 : 1 }
 }
 
 // Wild target { d, reach, down, rate, reason, empty } to candidate.

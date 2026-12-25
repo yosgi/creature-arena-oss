@@ -212,6 +212,31 @@ class ActionButton(unittest.TestCase):
         """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
         self.assertEqual([{'site': 'lamplight'}, {'play': 'bench'}, {'play': 'bench'}, {'play': 'bench'}], r)
 
+    def test_people_doors_and_the_story_come_before_a_wild_creature(self):
+        r = self.run_node("""
+          const wild=(d,front)=>({d,front,reach:true,down:0,rate:0,reason:'',empty:false})
+          const D=(kind,d,front,w,o={})=>a.decide({interact:a.interactCandidate({id:1,kind,d,front,...o}),wild:w})
+          console.log(JSON.stringify([D('talk',36,true,wild(8,true)),D('door',37,true,wild(5,true)),D('spot',37,true,wild(5,true)),
+            D('talk',24,false,wild(8,false)),D('talk',24,false,wild(20,true)),D('fish',30,true,wild(8,true)),
+            D('talk',50,true,wild(20,true),{far:true})]))
+        """)
+        talk, battle = {'primary': 'interact', 'chip': 'challenge'}, {'primary': 'challenge', 'chip': 'interact'}
+        self.assertEqual([talk, talk, talk, talk, battle, battle, {'primary': 'challenge', 'chip': None}], r)
+
+    def test_half_a_step_does_not_swap_skipping_stones_and_fishing(self):
+        r = self.run_node("""
+          const n=await import(%s), open=(i,j)=>j<6, stone={id:'skip',x:5,y:6,post:[5,5],first:1}
+          const at=(x,y,prev)=>{
+            const p=n.playReach(open,x,y,0,stone,prev==='play'), out=[{kind:'fish',id:[9,9],d:24,front:true}]
+            if(p) out.push({...p,id:{play:'skip'},kind:'spot'})
+            const key=JSON.stringify(prev==='play'?{play:'skip'}:[9,9])
+            return n.pickNear(n.yieldToPlay(out,key),[],key).id.play ? 'play' : 'fish'
+          }
+          const walk=(xs,prev)=>xs.map(x=>prev=at(132+x,132,prev))
+          console.log(JSON.stringify([walk([0,12,24,36,48,70,48,36,24,12],'play')]))
+        """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
+        self.assertEqual(['play']*5+['fish']*4+['play'], r[0])
+
     def test_a_creature_in_reach_comes_before_somebody_out_of_reach(self):
         r = self.run_node("""
           const n=await import(%s), who=far=>a.interactCandidate({id:{site:'kid'},kind:'spot',d:48,front:true,far})

@@ -81,6 +81,15 @@ export function facingTarget(face,dx,dy) {
   const angle=face*Math.PI/4
   return distance>2 && (-Math.sin(angle)*dx+Math.cos(angle)*dy)/distance>=.64
 }
+// Something to do at the water (skipping stones) lies where one also fishes. The one that has the button
+// keeps it for a step in either direction, or half a step would swap them.
+export const PLAY_KEEP=60, PLAY_TAKE=20
+export function yieldToPlay(offers, prev) {
+  const plain=o=>['fish','tree','rock'].includes(o.kind), held=prev!=null && offers.find(o=>JSON.stringify(o.id)===prev)
+  const play=offers.filter(o=>o.id?.play)
+  if(!play.length || !offers.some(plain)) return offers
+  return held && plain(held) && !play.some(o=>o.exact || o.d<PLAY_TAKE) ? offers.filter(o=>!o.id?.play) : offers.filter(o=>!plain(o))
+}
 export function pickInteract(offers, prev=null) {
   let best=null, score=Infinity
   const pool=offers.some(o=>o.front)?offers.filter(o=>o.front):offers
@@ -100,7 +109,7 @@ export function pickInteract(offers, prev=null) {
 // Right beside a creature or person of the story the key is theirs, not that of a bench next to them,
 // unless one stands exactly where the bench is used from. Changes the offers.
 export function yieldToStory(offers) {
-  if(offers.some(o=>o.live && o.id?.site && o.d<=30)) for(const o of offers) if(o.id?.play && !o.exact) o.front=false
+  if(offers.some(o=>o.live && o.id?.site && o.d<=INTERACTION_REACH.outdoor[0])) for(const o of offers) if(o.id?.play && !o.exact) o.front=false
   return offers
 }
 export const pickNear=(offers, far, prev=null)=>pickInteract(offers.length ? offers : far, prev)
@@ -117,13 +126,14 @@ export function straight(open, x, y, [i,j], whole=false) {
 // Something to do beside the trainer (map_play.py): distance and direction to the thing itself or to
 // the row below it, where people stand to use it, whichever is closer. Without this, stepping
 // aside for the other one or a step back would turn the key over to the friend. null: out of reach.
-export function playReach(open, x, y, face, p) {
+// held: it has the button already.
+export function playReach(open, x, y, face, p, held=false) {
   // post: the place to stand, when it is not in front of the thing. Beside it the key belongs to the
   // thing and not to the water behind. A wide thing has one such place in front of each seat.
   const [a,v]=p.post||[p.x,p.y+1], [from,to]=p.wide||[0,0], k=clamp(Math.floor(x/24)-a,from,to), i=p.x+k, u=a+k
-  const limit=INTERACTION_REACH.outdoor, at=(a,b)=>[a*24+12-x,b*24+12-y], thing=at(i,p.y), stand=at(u,v), d=Math.hypot(...thing), near=Math.hypot(...stand)
+  const limit=held?[PLAY_KEEP,PLAY_KEEP]:INTERACTION_REACH.outdoor, at=(a,b)=>[a*24+12-x,b*24+12-y], thing=at(i,p.y), stand=at(u,v), d=Math.hypot(...thing), near=Math.hypot(...stand)
   const front=facingTarget(face,...thing)
-  if(near<limit[0] && straight(open,x,y,[u,v],true)) return {at:[i,p.y],d:Math.min(d,near),front:front || !!p.first || near<36,exact:near<14}
+  if(near<limit[0] && straight(open,x,y,[u,v],true)) return {at:[i,p.y],d:Math.min(d,near),front:front || !!p.first || near<36 || held,exact:near<14}
   return d<limit[front?0:1]+standOff(open,i,p.y) ? {at:[i,p.y],d,front} : null
 }
 // Whoever stands in the middle of an easter egg's scene watches: no prompts over the actors until
@@ -157,22 +167,27 @@ export const aimWild=(hush, preferred, locked, prev, dist)=>hush ? null : prefer
 // Collects what can be interacted with nearby and puts one into interactPick (layoutActions places
 // the button). An offer has d distance, id the value sent to the server, kind (OFFER_KINDS in
 // actions.js), detail the small text on the button, talk whether it counts as talking.
-export let interactPick=null, deskNear=false
+// somebodyNear: a person or creature of a story is close by, in whatever direction. Then the button is not
+// for the friend: whoever stands here wants to talk to that one, who may just be walking on.
+export const NEAR_SOMEBODY=60
+export let interactPick=null, deskNear=false, somebodyNear=false
 export function promptNear(x,y) {
   const near=INTERACTION_REACH[indoor?'indoor':'outdoor'], open=(i,j)=>'.=+,'.includes(map.rows[j]?.[i]??'T')   // walkable tiles, same as PASSABLE in regions.py
   const offers=[], far=[], peer=state.players[1-seat], friend=peer?.region===state.players[seat].region && peer?.pos, serves=indoor ? shopkeeper(state.scene,map.room) : null
   const face=state.players[seat].face
   const prevKey=interactPick?JSON.stringify(interactPick.id):null
   interact=interactPick=null
-  deskNear=false
+  deskNear=somebodyNear=false
   const offer=(a,b,id,kind,detail,talk=false,limit=near,extra)=>{
     const d=Math.hypot(a*24+12-x,b*24+12-y), front=facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y) || !!extra?.home&&d<20
+    if(extra?.live && d<NEAR_SOMEBODY) somebodyNear=true
     // (standing on the mark of a thing in a house counts as facing it, not the furniture behind)
     // a number is the spot's own range (large scenes with several people), regardless of facing
     let most=limit
     if(Array.isArray(limit)) {
       if(d>=limit[0]+24) return
-      most=limit[front?0:1]+standOff(open,a,b)+(JSON.stringify(id)===prevKey?4:0)
+      // Beside a creature of a story, also at a corner of it, one need not look at it.
+      most=limit[front || extra?.live&&id?.site ? 0 : 1]+standOff(open,a,b)+(JSON.stringify(id)===prevKey?4:0)
     }
     const made=()=>({d,id,kind,talk,at:extra?.mark||[a,b],front,...actions.offerText(detail,extra)})
     if(d<most) offers.push(made())
@@ -213,7 +228,7 @@ export function promptNear(x,y) {
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint',tr('亮光'))
   // Small things such as sitting, swinging and sand castles (map_play.py).
   if(!indoor && !mounted) for(const p of state.scene.play||[]) {
-    const r=playReach(open,x,y,face,p)
+    const r=playReach(open,x,y,face,p,!!p.first && prevKey===JSON.stringify({play:p.id}))
     if(r) offers.push({...r,id:{play:p.id},kind:'spot',talk:false,...actions.offerText(p.name,{verb:p.verb})})
   }
   if(!indoor) for(const o of skills.offers(state.scene)) offer(o.x,o.y,{skill:o.id},'skill','',false,near,{verb:skills.label(o),obstacle:o})
@@ -249,7 +264,7 @@ export function promptNear(x,y) {
   }
   if(enter()) return
   // Elsewhere a mount to get on or off also counts as something nearer, and so does a creature (actions.decide).
-  interactPick=pickNear(yieldToStory(offers),mounts.offers(index,state.scene).some(o=>o.id!=='land')?[]:far,prevKey)
+  interactPick=pickNear(yieldToStory(yieldToPlay(offers,prevKey)),mounts.offers(index,state.scene).some(o=>o.id!=='land')?[]:far,prevKey)
   // The shop's self-service counter is the table in its room (the inspect spot).
   deskNear=offers.some(o=>o.kind==='inspect')
   if(interactPick) interact=interactPick.id

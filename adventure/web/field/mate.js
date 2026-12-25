@@ -10,6 +10,7 @@ const now = () => performance.now()
 const bond = () => state?.scene?.trip?.bond || null
 const friend = () => state.players[1 - seat].name || tr('好友')
 const STAND = 900 // ms without walking or talking before the friend is offered, so skipping lines never opens it
+const GONE = 1500 // the same after the button was for somebody or something: they may only have walked on
 const SCENE = 1800 // the same after a scene of a story, whose last picture is still being looked at
 const ANSWER = { five: tr('击掌！'), eat: tr('一起吃'), race: tr('比就比！'), gift: tr('收下') }
 const ICONS = {
@@ -31,6 +32,7 @@ export function pickMate(r, o, t = now()) {
   const { b, me, moving, busy, scene } = o
   // Whoever presses the key again and again for something that has just gone does not mean the friend.
   if (moving || busy || r.primary) stoodAt = Math.max(stoodAt, t)
+  if (r.primary === 'interact') stoodAt = Math.max(stoodAt, t + GONE - STAND)
   if (scene) stoodAt = Math.max(stoodAt, t + SCENE - STAND)
   if (!b?.near) return null
   const offer = b.offer
