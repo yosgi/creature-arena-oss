@@ -9,6 +9,8 @@ from world.regions import OUTDOORS, TILE
 
 NEAR = 10*TILE  # close enough to leave together
 WITNESS = 7*TILE  # close enough to see and hear the same thing
+CHAT = 3*TILE  # close enough to join in the small talk of a resident
+IDLE = 1.5  # seconds without a press after which a trainer only stands there
 HELP = 'help_friend'  # panel: what a trainer thinks while the friend fights
 # Talks and battles wait while the friend fights: the story is for both, and one battle at a time
 # is enough for the computer. Walking, gathering and fishing go on.
@@ -28,6 +30,16 @@ class Together:
             or dist(self.players[i]['pos'], self.players[j]['pos']) > far):
             return [i]
         return [i, j]
+
+    def beside_chat(self, i):
+        """The friend who hears the small talk i has with a resident: only one who stands beside them
+        and does nothing else. It stops nobody who is on their way or about to fish; a story does
+        (tick_dialogue)."""
+        for j in self.witnesses(i, CHAT)[1:]:
+            if (not self.players[j].get('moving') and not self.walk_to[j]
+                and self.now-self.pressed_at[j] >= IDLE):
+                return j
+        return None
 
     def share(self, i, text, cue=None):
         """A small find or remark for i and a friend beside them."""
