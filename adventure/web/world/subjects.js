@@ -41,6 +41,9 @@ export function handled(scene, i, { focus, at, look, room, rows, thrown = [] }) 
     const [side, top] = rows?.[y]?.[x] === 'T' ? [28, 64] : [16, 26]
     thing([px(x) - side, px(y) + 9 - top, px(x) + side, px(y) + 14])
   }
+  // What hangs up high (a kite in a tree) is where it is drawn, not over the grass below.
+  const up = id?.site !== undefined && scene.trip?.spots?.find(s => s.id === id.site && s.high)
+  if (up) thing([px(up.x) + up.high[0] - 16, px(up.y) + up.high[1] - 16, px(up.x) + up.high[0] + 16, px(up.y) + up.high[1] + 30])
   const skill = scene.skillEvents?.[i]
   if (skill) thing([px(skill[4]) - 20, px(skill[5]) - 32, px(skill[4]) + 20, px(skill[5]) + 14])
   for (const [, , , , , u, v] of thrown) out.push({ box: [u - 20, v - 36, u + 20, v + 6] })
