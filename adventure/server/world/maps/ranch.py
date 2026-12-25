@@ -285,7 +285,7 @@ def bucket_words(minutes):
 PLAY = [
     dict(id='ranch_wall', at=(12, 28), do='seat', verb='坐下', name='矮墙',
          seats=[(-12, 14, 'sit', 0, 36), (12, 14, 'sit', 0, 36)],
-         hours=[(17, 18.7, '羊排着队，从你们旁边回家去了。一只，又一只。')],
+         hours=[(17, ranch_flock.HOME/60, '羊排着队，从你们旁边回家去了。一只，又一只。')],
          lines=dict(day='石头晒得暖暖的，坐着正好。脚在墙这边一晃一晃。',
                     night='羊都回棚了。风还在，草一层一层地响。', rain='雨落在石头上，一颗一颗的。')),
     dict(id='ranch_view', at=(5, 28), wide=(-1, 1), do='look', verb='看看', name='山下', face=1, eye=(3, 30),

@@ -5,7 +5,8 @@
 import { drawEmote, EMOTES } from './emotes.js'
 import * as bird from './maps/ranch_bird.js'
 import { page } from './maps/ranch_eggs.js'
-import { passing } from './maps/ranch_flock.js'
+import { LAST, passing, sheepTime } from './maps/ranch_flock.js'
+import { HOUR, inMinutes } from './world/day.js'
 import { LAY, SETTLED, carrying, kneeling, laying, lowering, snuggle } from './ranch_blanket.js'
 import * as labels from './world/labels.js'
 import { onTop } from './world/on_top.js'
@@ -377,15 +378,15 @@ function counting(art, c, s, u, v, near, t, now, key, scale, minutes) {
     return
   }
   // While the flock walks home (maps/ranch_flock.js) he nods at each sheep as it goes by.
-  const by = passing(minutes), walks = minutes > 1020 && by < 11 || by === 11 && passing(minutes - 4) < 11
+  const by = passing(minutes), since = (minutes - LAST) / inMinutes(1), walks = minutes > 1020 && since < 1.3
   if (walks) {
-    const just = passing(minutes - 2.4) < by
+    const just = passing(minutes - inMinutes(.8)) < by
     head(art, c, key, u, v, 6, scale, just ? abs(sin(t * 5)) : 0)
     if (by && shown) thought(art, c, u, v, by, false, shown)
     return
   }
   // Right after the eleventh he gets up; at other hours he goes through them again and again.
-  const n = by === 11 && passing(minutes - 34) < 11 ? COUNT + now % (REST - COUNT) : now % REST
+  const n = since >= 1.3 && since < 1.3 + REST - COUNT ? COUNT + since - 1.3 : now % REST
   if (n < COUNT) {
     const beat = n % NOD / NOD
     head(art, c, key, u, v, 6, scale, soft(clamp(beat < .4 ? beat / .25 : (.8 - beat) / .3)))
@@ -403,7 +404,7 @@ function dog(art, c, objects, s, u, v, near, t, now, ids, run, hour, up) {
   const key = ids.growlithe, scale = fit(art, key, 30)
   if (run && !alongPathDone(run, now)) return reunion(art, c, objects, run, near, t, now, key, scale, up)
   if (s.state !== 'together' && s.rain) objects.push([v - .5, () => parasol(art, u + 3, v - 4, t, '#5d8a5a', '#cfdcae')])
-  if (s.state !== 'together') return objects.push([v, () => counting(art, c, s, u, v, near, t, now, key, scale, hour * 60)])
+  if (s.state !== 'together') return objects.push([v, () => counting(art, c, s, u, v, near, t, now, key, scale, sheepTime(hour * 60))])
   objects.push([v, () => {
     // Beside Baitang: asleep, and in the evening he still counts, now to twelve.
     const evening = hour >= 17 && hour < 18.5, n = now % 16
@@ -638,7 +639,7 @@ export function draw(art, c, objects, trip, view, t, ids, players) {
     if (s.id === 'farm_reins' && s.rain) { const [u, v] = at(s.x, s.y); if (seen(u, v)) objects.push([v + .5, () => parasol(art, u - 2, v + 3, t, '#7a9a56', '#f1ead0')]) }
     if (!OWN.has(s.id)) continue
     const [q, w] = at(s.x, s.y), u = q + (s.flee ? 0 : stepAside(s.id, q, w, players, s.z, t)), up = s.flee || s.state === 'together' || !STEPS.has(s.id) ? 0 : stepBack(s.id, u, w, players, s.z, t, s.id === 'ranch_fraud' ? 42 : 16), v = w - up, near = watcher(u, v)
-    if (s.id === 'farm_dog') { if (!acts.strap && seen(u, v)) labels.keepFree(whole(u, v)); if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, near, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / 20, acts.strap ? stepBack('dog_runs', ...at(...acts.strap.path[0]), players, s.z, t) : 0); continue }
+    if (s.id === 'farm_dog') { if (!acts.strap && seen(u, v)) labels.keepFree(whole(u, v)); if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, near, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / HOUR, acts.strap ? stepBack('dog_runs', ...at(...acts.strap.path[0]), players, s.z, t) : 0); continue }
     if (s.id === 'ranch_fraud' && s.flee) { pair(art, c, objects, s, u, v, near, t, now); continue }
     if (!seen(u, v)) continue
     if (s.id === 'ranch_sheep') labels.partner(u, v).forEach(labels.keepFree)

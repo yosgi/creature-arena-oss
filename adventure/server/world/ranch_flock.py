@@ -4,8 +4,14 @@ tests/test_ranch_flock.py compares the two minute by minute.
 """
 from math import dist
 
+from world.day import HOUR
+
 COUNT = 11
-LEAVE, GAP, OUT, PACE = 1020, 7, 390, 13.5  # minutes of the day; pixels per minute
+LEAVE, OUT = 1020, 390  # minutes of the day
+# How it looks is a matter of real seconds, however long an hour is: 40 pixels a second, one sheep
+# after the other every 4 seconds in the evening and quicker in the morning.
+MINUTES = 60/HOUR  # of the game in a real second
+PACE, GAP, HURRY = 40.5/MINUTES, 4*MINUTES, 4/3*MINUTES  # pixels per minute; minutes
 DOG_ROW = 25*24+21
 GRASS = [(9, 38.4), (10.4, 32.2), (13, 36), (16.6, 36.4), (8.9, 33.4), (11.6, 38.6), (13.4, 40.2),
          (17.6, 38), (10.8, 40.4), (12.8, 33.2), (16.8, 33.8)]
@@ -38,7 +44,9 @@ def _leaves():
 
 
 LEAVES = _leaves()
-ARRIVES = [OUT+(COUNT-1-i)*4+LENGTHS[i]/PACE for i in range(COUNT)]
+ARRIVES = [OUT+(COUNT-1-i)*HURRY+LENGTHS[i]/PACE for i in range(COUNT)]
+PASSED = max(a+_to_dog(way)/PACE for a, way in zip(LEAVES, WAYS))  # the last one goes by the old dog
+HOME = max(a+far/PACE for a, far in zip(LEAVES, LENGTHS))  # all are in the fold
 
 
 def grazing(minutes):
@@ -48,5 +56,5 @@ def grazing(minutes):
 
 def on_the_way(minutes):
     """Whether some of them are walking between the fold and the pasture."""
-    return any(OUT+(COUNT-1-i)*4 < minutes < ARRIVES[i]
+    return any(OUT+(COUNT-1-i)*HURRY < minutes < ARRIVES[i]
                or LEAVES[i] < minutes < LEAVES[i]+LENGTHS[i]/PACE for i in range(COUNT))
