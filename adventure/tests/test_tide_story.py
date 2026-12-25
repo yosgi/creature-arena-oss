@@ -358,6 +358,49 @@ class TideStoryTest(unittest.TestCase):
                 if reading:
                     self.assertEqual('dragon_photo', f.panel[seat][0])
 
+    def test_whoever_left_the_photo_talk_can_ask_uncle_joe_again(self):
+        """They walk up to him, right in front of Ampharos, and are heard before they step aside."""
+        for seat in (0, 1):
+            f = self.to_outcome()
+            x, y = center(*f.dragon_cell())
+            f.tide_story['choice'] = ['give', 'give']
+            for i, p in enumerate(f.players):
+                p.update(region=TOWN, pos=[x-39+78*i, y])
+            f.panel, f.words = [None, None], [[], []]
+            f.offer_photo(1-seat)  # this one listens
+            for _ in range(160):  # Uncle Joe comes back with the camera
+                f.tick(.075)
+            f.act(seat, 'dismiss', f.panel[seat][1])
+            for _ in range(12):
+                f.tick(.075)
+            self.assertIsNone(f.panel[seat])
+            self.assertEqual('dragon_photo', f.panel[1-seat][0])
+            f.act(seat, 'interact', dict(talk=4))
+            self.assertTrue(f.walk_to[seat])
+            to = f.walk_to[seat][0]
+            self.assertTrue(abs(to[0]-x) <= 16 and 0 < to[1]-y < 66, to)
+            for _ in range(80):
+                f.tick(.075)
+            self.assertEqual('dragon_photo', f.panel[seat] and f.panel[seat][0])
+            u, v = f.players[seat]['pos'][0]-x, f.players[seat]['pos'][1]-y
+            self.assertTrue(abs(u) > 16 or v <= 0, (seat, u, v))
+
+    def test_the_companion_does_not_end_up_before_it_either(self):
+        for start in ((24, 0), (0, 40), (-30, 30)):
+            f = self.to_outcome(solo=True)
+            x, y = center(*f.dragon_cell())
+            f.players[0].update(region=TOWN, pos=[x-24, y])
+            f.players[1].update(region=TOWN, pos=[x+start[0], y+start[1]])
+            f.panel = [None, None]
+            f.tide_open(0, 'dragon_photo')
+            answer(f, 0, 'shoot')
+            for _ in range(240):
+                f.tick(.05)
+            self.assertEqual('dragon_print', f.panel[0][0])
+            for p in f.players:
+                u, v = p['pos'][0]-x, p['pos'][1]-y
+                self.assertTrue(abs(u) > 12 or not 0 < v < 60, (start, u, v))
+
     def test_bread_from_the_friends_bag_is_told_warmly(self):
         f = self.setup_game()
         f.tide_story.update(accepted=True, met=True, heard=True)
@@ -383,7 +426,13 @@ class TideStoryTest(unittest.TestCase):
         f.act(1, 'site', 'tide')
         self.assertEqual(text, str(f.actions(1)['text']))
         f.players[1]['region'] = TOWN
+        self.assertEqual(text, str(f.actions(0)['text']))  # the page stays as it was opened
+        f.panel = [None, None]
+        f.act(0, 'site', 'tide')
         self.assertNotIn(str(FORMS[f.players[1]['lead']]), str(f.actions(0)['text']))
+        text = str(f.actions(0)['text'])
+        f.players[1]['region'] = s['z']
+        self.assertEqual(text, str(f.actions(0)['text']))
 
     def test_photo_does_not_interrupt_a_busy_or_distant_friend(self):
         for setup in (lambda f: f.players[1].update(region=Z('ranch')),
@@ -1202,6 +1251,29 @@ class TideStoryTest(unittest.TestCase):
         self.resolve(0, 'fight')
         self.assertTrue(f.fights[0])
         self.assertIsNone(f.page_team[0])
+
+    def test_who_read_together_goes_on_together(self):
+        """Whoever of the two takes the recommended team, both pages go on; the friend who comes later
+        has a page of their own that has nothing to go on with (web/field/dialogue.js)."""
+        for seat in (0, 1):
+            f = self.setup_game()
+            s = SPOTS['tide']
+            for i in (0, 1):
+                for form in ('pidgey', 'sentret'):
+                    f.add_mon(i, member(form, 9, s['z']))
+                f.party[i][:] = [0]
+                f.players[i].update(region=s['z'], pos=[center(s['x'], s['y'])[0]+26*i, center(s['x'], s['y'])[1]])
+            f.act(0, 'site', 'tide')
+            f.tick(.05)
+            self.assertFalse(any(f.view(i)['trip']['point'].get('on') for i in (0, 1)))
+            before = f.panel[0][1]
+            f.act(seat, 'resolve', [before, 'recommend'])
+            for _ in range(3):  # also in the moment before the friend listens again
+                for i in (0, 1):
+                    point = f.view(i)['trip']['point']
+                    self.assertTrue(point['ticket'] == before or point.get('on'), (seat, i))
+                f.tick(.05)
+            self.assertEqual(['tide', 'tide'], [panel[0] for panel in f.panel])
 
     def test_the_bread_stays_in_view_while_they_ask_coraline(self):
         f = self.setup_game(solo=True)

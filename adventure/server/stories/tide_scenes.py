@@ -327,13 +327,13 @@ class TideScenes:
         if self.tide_scene or not any(p and p[0] == 'dragon_photo' for p in self.panel):
             return
         x, y = center(*self.dragon_cell())
-        for n in self.tide_seats():
+        for n in (0, 1):
             u, v = self.players[n]['pos']
             if (self.players[n]['region'] != TOWN or abs(u-x) > IN_FRONT[0] or not 0 < v-y < IN_FRONT[1]
-                or self.paths[n] or self.turn[n] or self.axis[n] and self.axis[n][2] > self.now
+                or self.paths[n] or self.walk_to[n] or self.turn[n] or self.axis[n] and self.axis[n][2] > self.now
                 or self.life.talk[n] or not self.tide_free_hands(n, own=True)):
                 continue
-            way = (self.tide_ways(self.tide_seats()) or self.tide_ways([n]) or {}).get(n)
+            way = (self.tide_ways((0, 1)) or self.tide_ways([n]) or {}).get(n)
             if way and length(way) > 2:
                 self.turn_aside(n, way[:0:-1], [x, y])
 
