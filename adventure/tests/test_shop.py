@@ -89,6 +89,7 @@ class GearEffects(unittest.TestCase):
         f=field()
         obstacle=BY_ID[18]
         f.players[0].update(region=obstacle['z'],pos=center(52,6))
+        f.players[1].update(region=obstacle['z'],pos=center(53,6))  # a friend further away is asked first
         f.books[0][0]=member('squirtle',1,obstacle['z'])
         self.assertIsNone(f.skill_user(0,'cut'))
         self.equip(f,'hand','silver_sword')
