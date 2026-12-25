@@ -92,8 +92,10 @@ class Steeds:
         """The cells where a trainer is and comes down: a rider who gets on or off or jumps, too."""
         p = self.players[i]
         r = p['ride'] if isinstance(p.get('ride'), dict) else {}
+        # A save is asked about before load_mounts has checked the ride: broken points do not count.
         points = [p['pos'], r.get('at'), r.get('to'), (r.get('hop') or [])[3:5]]
-        return [cell(q) for q in points if q]
+        return [cell(q) for q in points
+                if q and len(q) == 2 and all(type(v) in (int, float) and math.isfinite(v) for v in q)]
 
     def steed_country(self, i, z):
         """Whether this place suits riding: not indoors, and not while a story here needs
