@@ -225,25 +225,48 @@ class Xiaomang(unittest.TestCase):
 
 
 class Hands(unittest.TestCase):
-    """Arms are part of the picture of the person: the hands stay as near as an arm is long."""
-    def test_the_child_waves_with_one_hand_and_looks_after_the_bird(self):
+    """People turn, hop or kneel; things move by themselves. Arms are only drawn low and close to the body."""
+    def test_only_the_rake_is_held_and_low(self):
+        got = node(f'''
+          const {{ hands }} = await import({page('maps/ranch_motion.js')}), out = {{}}
+          for (const id in hands) for (const side of [0, 1]) for (let n = 0; n < 8; n++) for (let s = .1; s < 5; s += .1)
+            for (const h of hands[id]({{ art: {{}}, t: 40 + s }}, 500, 400, s, side, {{ n, by: [] }}).hands || []) if (h) out[id] = Math.min(out[id] ?? 0, h[1] - 400)
+          console.log(JSON.stringify(out))''')
+        self.assertEqual(['ranch_hay'], list(got))
+        self.assertGreater(got['ranch_hay'], -10)
+
+    def test_everybody_can_be_drawn_with_every_gesture(self):
         got = node(STUBS + f'''
-          const B = await import({page('maps/ranch_bird.js')}), art = new Proxy({{ imgs: {{}} }}, {{ get: (o, k) => o[k] || none }}), out = []
-          for (const face of [0, 2, 4, 6]) for (let s = .1; s < 9; s += .1) {{
-            const kid = {{ at: [500, 400], face }}
-            B.flight(art, c, [], {{ at: 0, spot: [524, 400], form: 'pidgeot' }}, s, s, {{}}, {{ kid }})
-            out.push([face, s, kid.hands])
+          const R = await import({page('ranch_people.js')}), out = {{}}
+          const ids = ['ranch_fraud', 'farm_kid', 'farm_weaver', 'farm_shepherd', 'farm_dairy']
+          const said = [[], ...['wave', 'cheer', 'show', 'beg', 'block', 'shock'].map(p => ['axiang:' + p + ' xiaomang:show']), ...['jump', 'look', 'point'].map(p => ['kid:' + p])]
+          let id = ''
+          const art = new Proxy({{ imgs: {{}}, dressed: look => look, hero: (...a) => {{ out[id] = Math.max(out[id] || 0, a.length) }} }}, {{ get: (o, k) => k in o ? o[k] : none }})
+          let t = 50
+          for (id of ids) for (const acts of said) for (let n = 0; n < 40; n++) {{
+            t += .25; art.acts = acts; art.talking = acts.length > 0
+            const objects = [], s = {{ id, x: 20, y: 20, z: 6, trainer: 8, mood: 'calling', state: 'waiting' }}
+            R.draw(art, c, objects, {{ ranch: {{ t, hour: 10, acts: {{}} }}, spots: [s] }}, {{ x: 0, y: 0, w: 900, h: 900 }}, t, {{}}, [{{ region: 6, pos: [420, 520] }}])
+            objects.forEach(([, f]) => f())
           }}
           console.log(JSON.stringify(out))''')
-        for face, s, hands in got:
-            up = [h for h in hands if h]
-            self.assertEqual(1, len(up), (face, s))
-            x, y = up[0]
-            self.assertTrue(8 <= abs(x) <= 13 and -21 <= y <= -14, (face, s, up))
-            if face in (2, 6):
-                self.assertEqual(face == 6, x > 0)  # before it, where it looks
+        self.assertEqual({'ranch_fraud', 'farm_kid', 'farm_weaver', 'farm_shepherd', 'farm_dairy'}, set(got))
+        self.assertLess(max(got.values()), 7)  # look, place, face, step and size: no hands
 
-    def test_the_letter_ends_in_a_hand_and_a_companion_kneels(self):
+    def test_the_child_turns_with_the_bird_and_looks_after_it(self):
+        got = node(STUBS + f'''
+          const B = await import({page('maps/ranch_bird.js')}), art = new Proxy({{ imgs: {{}} }}, {{ get: (o, k) => o[k] || none }}), out = []
+          const kid = {{ at: [500, 400], face: 6 }}
+          for (let s = .1; s < 9; s += .1) {{
+            B.flight(art, c, [], {{ at: 0, spot: [524, 400], form: 'pidgeot' }}, s, s, {{}}, {{ kid }})
+            out.push([kid.face, B.flying(Math.min(s, 3), 524, 400).x - 500, s, kid.hands || null])
+          }}
+          console.log(JSON.stringify(out))''')
+        for face, x, s, hands in got:
+            self.assertEqual((2 if s < 3 and x < 0 else 6, None), (face, hands), s)
+        self.assertEqual({2, 6}, {row[0] for row in got})
+
+    def test_whoever_gets_the_letter_faces_the_child_and_a_companion_kneels(self):
         got = node(f'''
           const R = await import({page('ranch_people.js')}), out = []
           const spots = [{{ id: 'farm_kid', x: 42, y: 17, z: 3 }}, {{ id: 'ranch_sheep', x: 30, y: 30, z: 3 }}]
@@ -254,9 +277,9 @@ class Hands(unittest.TestCase):
           console.log(JSON.stringify(out))''')
         (held, still, over), (kneels, up) = got
         for one in (held, still):
-            self.assertEqual(4, one['face'])
-            x, y = next(h for h in one['hands'] if h)
-            self.assertTrue(8 <= abs(x) <= 13 and y <= -11, one)  # beside the body, not behind it
+            self.assertEqual((4, None), (one['face'], one['hands']))
+            x, y = one['keeps']
+            self.assertTrue(8 <= abs(x) <= 13 and -13 <= y <= -5, one)  # beside the body, not behind it
         self.assertIsNone(over)
         self.assertEqual(('crouch', 2), (kneels['low'], kneels['face']))
         self.assertIsNone(up)

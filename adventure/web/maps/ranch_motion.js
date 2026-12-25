@@ -194,42 +194,40 @@ function stones(E) {
   throwOne(n, last - .5, 4, 0); if (row.two) throwOne(HOPS[(row.n + 1) % HOPS.length] + 1, last - .75, -16, 27)
 }
 
-// ---- Hands ----
-// What somebody does at each thing: x, y are the feet, s the seconds since they began. People stand
-// beside things and turn to them; hands: [near, far] from the side, [left, right] from the front.
-// They stay below the face or in front of it, 10 px from the middle of the body at most.
+// ---- What somebody does at each thing ----
+// x, y are the feet, s the seconds since they began. People step beside things, turn to them and lean a
+// little; the thing itself moves. Arms are only drawn for the rake, low and along its handle: hands are
+// [near, far] from the side, [left, right] from the front, 13 px from the middle of the body at most.
 const way = side => side ? -1 : 1
 export const hands = {
-  ranch_churn: (E, x, y, s, side) => { const d = way(side), bar = V(12) - 23 - dash(s); return { hands: [[x + d * 10, bar], [x + d * 9, bar + 3]] } },
+  // Down and up with the dasher.
+  ranch_churn: (E, x, y, s) => ({ lean: [0, -dash(s) * .5] }),
   // Two at the line hang up a tuft each, the one on the left the left one.
-  ranch_line: ({ art, t }, x, y, s, side, row) => {
-    const d = way(side), [u, v] = hung(side, row), k = clamp(s * 2.4 - .5), lift = k * k * (3 - 2 * k) * 7, down = clamp(s * 3 - 2.6) * 6
-    return { hands: [[u - d * 3, y - 10 - lift + down], [u - d * 4, y - 7 - lift + down]], over() { if (s < HANG) tuft(art, u + d * 1.5, v + 21 - lift, 5.5) } }
+  ranch_line: ({ art }, x, y, s, side, row) => {
+    const d = way(side), [u, v] = hung(side, row), k = clamp(s * 2.4 - .5), lift = k * k * (3 - 2 * k) * 7
+    return { over() { if (s < HANG) tuft(art, u + d * 1.5, v + 21 - lift, 5.5) } }
   },
   ranch_bucket: ({ art, t }, x, y, s, side) => {
-    if (!side) { const [dx, dy] = bucket(s, t, U(18)), p = U(18) - 13 + dx, q = V(31) - 27 + dy; return { lean: [dx * .7, 0], hands: [[Math.max(p - 6, x + dx * .7 + 9), q + 6], [Math.max(p - 5, x + dx * .7 + 9), q + 9]] } }
-    // The other one throws beans in a wide arc.
-    const k = (s * 1.5) % 1, a = Math.sin(clamp(k * 1.6) * Math.PI / 2)
-    return { hands: [[x - 3 - a * 7, y - 7 - Math.sin(k * Math.PI) * 3], [x - 4, y - 7]], over() { for (let i = 0; i < 7; i++) { const f = clamp(k * 1.5 - .4 - i * .03); if (f > 0 && f < 1) art.rect(x - 11 - f * (14 + i * 5), y - 13 + f * 16 - Math.sin(f * Math.PI) * 11 + i, 2, 2, '#e0b04a') } } }
+    if (!side) return { lean: [bucket(s, t, U(18))[0] * .4, 0] }
+    // The other one throws beans in a wide arc, with a little hop.
+    const k = (s * 1.5) % 1
+    return { lean: [0, -Math.sin(clamp(k * 2) * Math.PI) * 2], over() { for (let i = 0; i < 7; i++) { const f = clamp(k * 1.5 - .4 - i * .03); if (f > 0 && f < 1) art.rect(x - 7 - f * (18 + i * 5), y - 9 + f * 12 - Math.sin(f * Math.PI) * 11 + i, 2, 2, '#e0b04a') } } }
   },
-  // One string after another, up and down.
-  ranch_harp: (E, x, y, s, side) => { const d = way(side), a = Math.sin(s * 5.5); return { hands: [[x + d * 10, y - 14 + a * 3], [x + d * 8, y - 11 - a * 2]] } },
+  ranch_harp: (E, x, y, s, side) => ({ lean: [way(side) * Math.max(0, Math.sin(s * 5.5)) * 1.5, 0] }),
+  // Both face the door and knock; the ripe one comes out.
   ranch_cheese: ({ art }, x, y, s, side, row) => {
-    // Both face the door and knock with the hand on its side.
-    const d = way(side), knock = s < .95 ? Math.max(0, Math.sin(s * 14)) * 4 : 4, ripe = (row.n || 0) % 4 === 2 && s > .9, fist = [x + d * 11, y - 17 + knock]
-    if (!ripe) return { hands: d < 0 ? [fist, null] : [null, fist] }
-    return { face: 0, hands: [[x - 6, y - 7], [x + 6, y - 7]], over() { art.oval(x, y - 7, 7, 5, '#7a4a1e'); art.oval(x, y - 8, 6, 4, '#e3a63a'); art.oval(x, y - 8.5, 5, 2.8, '#ffe07a'); art.oval(x - 2, y - 9, 1.2, .8, '#c98a2c'); art.oval(x + 2, y - 8, 1, .7, '#c98a2c'); for (const a of [-7, 6]) art.rect(x + a, y - 8, 2, 2, '#fff1d0') } }
+    if ((row.n || 0) % 4 !== 2 || s <= .9) return { lean: [0, s < .95 ? -Math.max(0, Math.sin(s * 14)) * 2 : 0] }
+    return { face: 0, over() { art.oval(x, y - 7, 7, 5, '#7a4a1e'); art.oval(x, y - 8, 6, 4, '#e3a63a'); art.oval(x, y - 8.5, 5, 2.8, '#ffe07a'); art.oval(x - 2, y - 9, 1.2, .8, '#c98a2c'); art.oval(x + 2, y - 8, 1, .7, '#c98a2c') } }
   },
-  // A bunch is taken from the board, held under the nose, and put back.
+  // Nose to the bunch, and sometimes a sneeze.
   ranch_herbs: ({ art }, x, y, s, side, row) => {
-    const d = way(side), near = clamp(s * 3 - .6) * clamp((1.6 - s) * 5), n = row.n || 0, sneeze = n % 3 === 2 && s > .95 && s < 1.3, u = x + d * 11, v = y - 9 - near * 3
-    return { lean: sneeze ? [d * 3, 1] : [0, 0], hands: [[u, v], null], over() { bunchAt(art, u + d * 2, v - 3, n); if (sneeze) for (let i = 0; i < 6; i++) { const k = (s - .95) * 3; art.rect(x + d * (12 + k * (10 + i * 3)), y - 15 + (i - 2.5) * k * 4, 2, 2, '#ffffff') } } }
+    const d = way(side), near = clamp(s * 3 - .6) * clamp((1.6 - s) * 5), n = row.n || 0, sneeze = n % 3 === 2 && s > .95 && s < 1.3
+    return { lean: sneeze ? [d * 3, 1] : [d * near * 2, 0], over() { bunchAt(art, x + d * 13, y - 12 - near * 3, n); if (sneeze) for (let i = 0; i < 6; i++) { const k = (s - .95) * 3; art.rect(x + d * (12 + k * (10 + i * 3)), y - 15 + (i - 2.5) * k * 4, 2, 2, '#ffffff') } } }
   },
-  // Down on one knee with a small bottle before the chest, held downwards to the lamb (TEAT); the face
-  // stays free. The arms are drawn over it, so the hand lies round the end of the glass.
-  ranch_bottle: ({ art, c, t }, x, y, s, side) => {
+  // Low beside the lamb, with a small bottle held downwards to it (TEAT).
+  ranch_bottle: ({ c, t }, x, y, s, side) => {
     const d = side ? 1 : -1, rise = clamp(s * 3 - .3), full = milk(s), gulp = s > 1.2 && full > 0 ? Math.sin(t * 10) * .5 : 0, [tx, ty] = [x + d * TEAT[0], y + TEAT[1] + (1 - rise) * 2 + gulp]
-    return { face: d < 0 ? 2 : 6, low: 'crouch', hands: [[x + d * 10, y - 7 + gulp], [x + d * 9, y - 5 + gulp]], under() {
+    return { face: d < 0 ? 2 : 6, low: 'crouch', under() {
       const r = (a, b, w, h, hue) => { c.fillStyle = hue; c.fillRect(a, b, w, h) }
       c.save(); c.translate(tx, ty); c.scale(d, 1); c.rotate(.34)
       // From the teat backwards: rubber, ring, glass. What is empty is dark, so that the milk is seen going down.
@@ -241,10 +239,10 @@ export const hands = {
       c.restore()
     } }
   },
-  // Arm back, a flat swing, and the hand follows the stone.
+  // Back a little, then forward as the stone leaves.
   ranch_stones: ({ art }, x, y, s) => {
-    const k = s < .35 ? 0 : clamp((s - .35) / .16), a = s < .35 ? clamp(s * 5) : 1, u = k ? x - 9 + k * 19 : x + 2 - a * 11, v = y - 8 + Math.sin(k * Math.PI) * 2 - a * (1 - k) * 2 - k * 2
-    return { lean: [k ? k * 3 : -a, 0], hands: [[u, v], [x + (k ? 2 : 7), y - 8]], over() { if (s < .5) { art.oval(u, v - 2, 3, 1.8, '#4a4450'); art.oval(u, v - 2.5, 2, 1, '#b8b2ac') } } }
+    const k = s < .35 ? 0 : clamp((s - .35) / .16), a = clamp(s * 5) * (1 - k)
+    return { lean: [k * 3 - a, 0], over() { if (s < .5) { const u = x + 9 + k * 6, v = y - 9 - k * 2; art.oval(u, v, 3, 1.8, '#4a4450'); art.oval(u, v - .5, 2, 1, '#b8b2ac') } } }
   },
   // The rake comes in with small strokes.
   ranch_hay: ({ art }, x, y, s, side) => {
@@ -252,13 +250,13 @@ export const hands = {
     const d = way(side), a = Math.sin(s * 9) * 3, x0 = x + d * (1 + a * .5), x1 = x + d * (20 + a), on = q => [x0 + (x1 - x0) * q, y - 11 + 9 * q]
     return { lean: [d * a * .3, 0], hands: [on(.54), on(.3)], under() { art.line(x0, y - 11, x1, y - 2, '#4b3328', 3); art.line(x0, y - 11, x1, y - 2, '#c79a66', 1.4); art.line(x1 - d * 2, y - 5, x1 + d * 2, y + 1, '#4b3328', 3) } }
   },
-  // At the very edge, a hand over the eyes.
-  ranch_view: (E, x, y) => ({ hands: [[x - 10, y - 17], null] }),
-  ranch_boots: (E, x, y, s, side) => { const d = way(side), a = s < 1.3 ? Math.sin(s * 22) * 1.5 : 0; return { hands: [[x + d * 10, y - 6 + a], null] } },
+  // They only look: at the valley, at the boots in the straw.
+  ranch_view: () => ({}),
+  ranch_boots: () => ({}),
   // Loose stalks are gathered, the twine goes round twice, and the sheaf joins the others.
   ranch_reeds: ({ art }, x, y, s, side) => {
-    const d = way(side), m = x + d * 13, tight = clamp(s * 1.6), up = clamp((s - 1.15) * 3) * 6, w = 4.5 - tight * 2.5, h = y - 10 - up + Math.sin(s * 13)
-    return { hands: [[x + d * 10, h], [x + d * 9, h + 4]], under() {
+    const m = x + way(side) * 13, tight = clamp(s * 1.6), up = clamp((s - 1.15) * 3) * 6, w = 4.5 - tight * 2.5, h = y - 10 - up
+    return { under() {
       if (s > 1.45) return
       for (let j = -3; j < 4; j++) art.line(m + j * (1 + (1 - tight) * .5), y - up, m + j * w * .6, y - 24 - up - (j & 1) * 3, j & 1 ? '#a8954e' : '#dcca80', 1.8)
       if (s > .45) { art.rect(m - 4, h, 8, 2, '#7a5a3c'); const q = s * 16; art.rect(m + Math.cos(q) * 5 - 1, h - 1 + Math.sin(q) * 2, 3, 2, '#f0d8a0') }

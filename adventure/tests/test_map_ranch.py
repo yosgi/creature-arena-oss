@@ -186,7 +186,7 @@ class Hands(unittest.TestCase):
               const [dx, dy, way] = two[side], x = places[id]?.(side, row) ?? at[0] * 24 + 12 + dx, y = at[1] * 24 + 12 + dy
               const q = hands[id]({{ art: {{}}, t: 40 + s }}, x, y, s, side, row), [lx, ly] = q.lean || [0, 0], face = q.face ?? way
               stand.push([x + lx, y + ly])
-              for (const h of q.hands) if (h) {{
+              for (const h of q.hands || []) if (h) {{
                 const u = h[0] - x - lx, v = h[1] - y - ly
                 if (Math.abs(u) > 13 || v < -24 || v > 0) bad.push([id, 'far', side, s, u, v])
                 if (v < -10.5 && Math.abs(u) < 8) bad.push([id, 'face', side, s, u, v])

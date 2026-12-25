@@ -65,7 +65,7 @@ OFFER = (
     ('阿响', '别别别，门锁着呢！你们先垫上，羊要紧。不够也行，身上有多少先给我多少。', 'axiang:block xiaomang:sigh'),
 )
 CALLING = (
-    ('旁白', '前面有个人朝你们使劲招手，脚边趴着一只小羊，一动不动。', 'axiang:wave'),
+    ('旁白', '前面有个人急得直跳，脚边趴着一只小羊，一动不动。', 'axiang:wave'),
     ('阿响', '喂！那边的训练家！快过来看看这只羊！', 'axiang:cheer xiaomang:away'),
     ('B', '好像出事了。过去看看吧。'),
 )
@@ -197,12 +197,12 @@ class RanchStory:
             p = self.players[i]
             if (p['region'] == RANCH and CALL not in self.seen[i] and not self.busy(i)
                 and dist(p['pos'], (x, y)) < CALL_NEAR):
-                # He waves at whoever can see him. A friend far off on the ranch gets there in their
+                # He calls whoever can see him. A friend far off on the ranch gets there in their
                 # own time; one on another map is not told the same again on arrival.
                 for seat in [i]+[j for j in self.team(i)[1:] if CALL not in self.seen[j]
                                  and (self.offline[j] or self.players[j]['region'] != RANCH)]:
                     self.seen[seat][CALL] = 1
-                    self.record(seat, '有人在牧场里使劲招手，脚边趴着一只叫不醒的小羊。')
+                    self.record(seat, '有人在牧场里急得直跳，脚边趴着一只叫不醒的小羊。')
                 self.want_save = True
                 self.tide_open(i, CALL)
                 self.offered[i] = self.ticket
@@ -254,11 +254,11 @@ class RanchStory:
             perform(self, 'pay', seats=[n > 0 for n in shares])
             thanks = ('阿响', '够了够了！真是大好人，我这就去买药。')
             if alone:
-                self.tell(i, (('旁白', say('{name}数出 {price} 金币，放进阿响手里。钱袋里还剩 {left} 金币。',
+                self.tell(i, (('旁白', say('{name}数出 {price} 金币，交给阿响。钱袋里还剩 {left} 金币。',
                                         name=self.players[i].get('name') or '你', price=total,
                                         left=self.life.coins[i])), thanks, *cast(self, i, PAID_ROWS)), '阿响')
             else:
-                self.tell(i, (('旁白', say('你们凑了 {total} 金币，放进阿响手里。', total=total)),
+                self.tell(i, (('旁白', say('你们凑了 {total} 金币，交给阿响。', total=total)),
                               *(('旁白', say('{name}出了 {price} 金币，还剩 {left} 金币。',
                                             name=self.partner_name(1-seat), price=shares[seat],
                                             left=self.life.coins[seat])) for seat in (0, 1)),

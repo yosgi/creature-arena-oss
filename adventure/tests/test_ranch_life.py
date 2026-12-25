@@ -362,7 +362,6 @@ class RanchLifeTests(unittest.TestCase):
             if (!q) {{ if (i === bearer || Math.abs(dx) < 40) bad.push(['none', face, dx, i]); continue }}
             check('carry', q.hands); q.under?.(art); q.over?.(art)
           }}
-          for (let s = 0; s < 6; s += .05) for (const side of [-1, 1]) {{ const h = B.layingHands(s, side); if (h) {{ check('lay', h); if (Math.sign(h[0][0]) !== -side) bad.push(['away', s, side]) }} }}
           console.log(JSON.stringify([bad.slice(0, 4), B.carrying({{ ranch: {{ bearer: 0 }} }}, 0, [null, [1, 1]], 0, null), B.carrying({{ ranch: {{ bearer: null }} }}, 0, [[1, 1], null], 0, null)]))'''
         run = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
         self.assertEqual(('', [[], None, None]), (run.stderr, json.loads(run.stdout or 'null')))

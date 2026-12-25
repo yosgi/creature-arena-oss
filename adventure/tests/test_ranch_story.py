@@ -308,11 +308,11 @@ class RanchStoryTest(unittest.TestCase):
             field.tick(.05)
         self.assertEqual(CALL, field.panel[0][0])
         self.assertIsNone(field.panel[1])
-        self.assertEqual((1, 0), (self.notes(0, '使劲招手'), self.notes(1, '使劲招手')))
+        self.assertEqual((1, 0), (self.notes(0, '急得直跳'), self.notes(1, '急得直跳')))
         field.players[1]['pos'] = center(26, 27)
         field.tick(.05)
         self.assertEqual(CALL, field.panel[1][0])
-        self.assertEqual((1, 1), (self.notes(0, '使劲招手'), self.notes(1, '使劲招手')))
+        self.assertEqual((1, 1), (self.notes(0, '急得直跳'), self.notes(1, '急得直跳')))
 
     def test_a_friend_who_is_reading_gets_the_call_later_and_one_note(self):
         field = self.start()
@@ -326,7 +326,7 @@ class RanchStoryTest(unittest.TestCase):
             for seat in (0, 1):
                 field.act(seat, 'dismiss', None)
             field.tick(.05)
-        self.assertEqual((1, 1), (self.notes(0, '使劲招手'), self.notes(1, '使劲招手')))
+        self.assertEqual((1, 1), (self.notes(0, '急得直跳'), self.notes(1, '急得直跳')))
 
     def lose(self, seat, outcome):
         self.field.act(seat, 'heard', self.talk(seat)['ticket'])  # the choice is on the last page

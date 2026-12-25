@@ -243,7 +243,7 @@ class Reins:
             if any(self.reins_won(i) and 'reins' not in self.seen[i] for i in self.reins_seats()):
                 point['call'] = True
         else:
-            point['verb'] = '摸摸它'
+            point['verb'] = '看看它'
         return point
 
     def reins_panel(self, i, key, ticket):
@@ -372,7 +372,7 @@ class Reins:
                   and 'reins_call' not in self.seen[i] and not self.mount_busy(i)
                   and self.reins_visible(TEACHER)):
                 self.seen[i]['reins_call'] = '看见了'
-                self.notice(i, '铃野牵着一匹烈焰马，正在山坡下的马场朝你招手。')
+                self.notice(i, '铃野牵着一匹烈焰马，正在山坡下的马场等你。')
                 self.record(i, '铃野牵着烈焰马在山坡下的马场等，好像想教我骑。')
                 self.want_save = True
 

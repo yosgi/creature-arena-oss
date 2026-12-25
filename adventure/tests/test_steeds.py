@@ -733,7 +733,7 @@ class Lesson(unittest.TestCase):
         f.seen[0]['wind'] = '胜利'
         self.assertEqual(reins_story.STORY, self.ids(f))
         f.tick(.05)
-        self.assertIn('招手', f.notices[0][1])
+        self.assertIn('等你', f.notices[0][1])
 
     def test_a_lap_earns_the_reins(self):
         for solo in (True, False):

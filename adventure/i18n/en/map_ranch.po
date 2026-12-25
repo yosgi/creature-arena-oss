@@ -108,8 +108,8 @@ msgid "挂满了！一整排小云，全往东边飘。"
 msgstr "Full! A whole row of little clouds, all drifting east."
 
 #: server/world/maps/ranch.py
-msgid "绳子挂满了。摸一摸，靠边那团已经干了。"
-msgstr "The line is full. You feel the one at the end: dry already."
+msgid "绳子挂满了。靠边那团已经干了。"
+msgstr "The line is full. The one at the end is dry already."
 
 #: server/world/maps/ranch.py
 msgid "绳子挂满了，一团一团都在滴水。没关系，雨停了接着晒。"
@@ -180,8 +180,8 @@ msgid "咕咚咕咚。胳膊有点酸。"
 msgstr "Glug, glug. Your arms begin to ache."
 
 #: server/world/maps/ranch.py
-msgid "变稠了！换只手。"
-msgstr "It is getting thick! Switch hands."
+msgid "变稠了！听声音就知道。"
+msgstr "It is getting thick! You can hear it."
 
 #: server/world/maps/ranch.py
 msgid "沉甸甸的，快好了。"
@@ -260,8 +260,8 @@ msgid "咕嘟咕嘟，一眨眼就见底了。"
 msgstr "Gulp, gulp. Empty in the blink of an eye."
 
 #: server/world/maps/ranch.py
-msgid "喝饱了还不走，拱了拱你的手。"
-msgstr "It is full, but it stays and nudges your hand."
+msgid "喝饱了还不走，又拱了拱你。"
+msgstr "It is full, but it stays and gives you a nudge."
 
 #: server/world/maps/ranch.py
 msgid "一人喂一只，还有一只在中间急得直转圈。"
@@ -388,16 +388,16 @@ msgid "草堆盖上了油布，小风车淋着雨，还在转。"
 msgstr "The stack has a cover on. The pinwheel still spins in the rain."
 
 #: server/world/maps/ranch.py
-msgid "挠一挠"
-msgstr "Tickle"
+msgid "逗一逗"
+msgstr "Tease"
 
 #: server/world/maps/ranch.py
 msgid "草堆里的靴子"
 msgstr "Boots in the hay"
 
 #: server/world/maps/ranch.py
-msgid "你挠了挠靴底。靴子缩回去，又伸了出来。"
-msgstr "You tickle a sole. The boot pulls back, then comes out again."
+msgid "靴子缩回去，又伸了出来。"
+msgstr "The boot pulls back, then comes out again."
 
 #: server/world/maps/ranch.py
 msgid "草堆里有人嘟囔，「再晒五分钟……」"
@@ -416,8 +416,8 @@ msgid "草堆里有人嘟囔，「是谁在浇花……」"
 msgstr "Someone mumbles inside the hay: “Who's watering the flowers...”"
 
 #: server/world/maps/ranch.py
-msgid "一人挠一只。草堆笑得直掉草。"
-msgstr "One boot each. The whole haystack shakes with laughter."
+msgid "两只靴子一起缩了回去。草堆笑得直掉草。"
+msgstr "Both boots pull back at once. The whole haystack shakes with laughter."
 
 #: server/world/maps/ranch.py
 msgid "靴子还在，旁边多了一盏小灯。谁给他留的呀。"
@@ -468,8 +468,8 @@ msgid "石头上刻着一个箭头，「牧风道馆，往东走，看见台阶�
 msgstr "An arrow is carved in the stone: “Pasture Wind Gym: go east, then up the steps.” Below, in small letters: “Don't follow the sheep. They're not going.”"
 
 #: server/world/maps/ranch.py
-msgid "石头凉凉的，箭头摸得出来。「牧风道馆，往东走，看见台阶往上。」"
-msgstr "The stone is cool. You can feel the arrow with your fingers. “Pasture Wind Gym: go east, then up the steps.”"
+msgid "石头凉凉的，箭头还看得清。「牧风道馆，往东走，看见台阶往上。」"
+msgstr "The stone is cool. You can still make out the arrow. “Pasture Wind Gym: go east, then up the steps.”"
 
 #: server/world/maps/ranch.py
 msgid "蜂箱"
@@ -488,20 +488,16 @@ msgid "蜜蜂全在家，挤得嗡嗡的。"
 msgstr "All the bees are home. It's a buzzing crowd in there."
 
 #: server/world/maps/ranch.py
-msgid "摸一摸"
-msgstr "Touch"
-
-#: server/world/maps/ranch.py
 msgid "洗羊池"
 msgstr "Sheep bath"
 
 #: server/world/maps/ranch.py
-msgid "水凉得手一缩。底下沉着一层细细的羊毛。"
-msgstr "Brr! Cold. A thin layer of wool has settled at the bottom."
+msgid "水凉凉的。底下沉着一层细细的羊毛。"
+msgstr "The water is cold. A thin layer of wool has settled at the bottom."
 
 #: server/world/maps/ranch.py
-msgid "池子里有一个月亮，你一碰，它就散了。"
-msgstr "There's a moon in the water. You touch it, and it falls to pieces."
+msgid "池子里有一个月亮，风一吹，它就散了。"
+msgstr "There's a moon in the water. The wind blows, and it falls to pieces."
 
 #: server/world/maps/ranch.py
 msgid "雨点在池子里跳来跳去，也算给它洗了个澡。"

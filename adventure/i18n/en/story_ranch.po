@@ -37,8 +37,8 @@ msgid "别别别，门锁着呢！你们先垫上，羊要紧。不够也行，�
 msgstr "No, no, no, it's locked! You pay for now, the sheep comes first. Not enough? Never mind, just give me whatever you've got."
 
 #: server/stories/ranch.py
-msgid "前面有个人朝你们使劲招手，脚边趴着一只小羊，一动不动。"
-msgstr "Up ahead somebody waves at you with all their might. A lamb lies at their feet, not moving."
+msgid "前面有个人急得直跳，脚边趴着一只小羊，一动不动。"
+msgstr "Up ahead somebody is hopping up and down in a fluster. A lamb lies at their feet, not moving."
 
 #: server/stories/ranch.py
 msgid "喂！那边的训练家！快过来看看这只羊！"
@@ -143,8 +143,8 @@ msgid "趁他还在附近，我们先去牧人小屋。"
 msgstr "Let's get to the Shepherd's Hut while he's still around."
 
 #: server/stories/ranch.py
-msgid "有人在牧场里使劲招手，脚边趴着一只叫不醒的小羊。"
-msgstr "Somebody on the ranch is waving hard, beside a lamb that will not wake."
+msgid "有人在牧场里急得直跳，脚边趴着一只叫不醒的小羊。"
+msgstr "Somebody on the ranch is hopping up and down, beside a lamb that will not wake."
 
 #: server/stories/ranch.py
 msgid "小卷头顶撑着一把小纸伞。阿牧说不是他的。"
@@ -156,12 +156,12 @@ msgid "够了够了！真是大好人，我这就去买药。"
 msgstr "That will do! What a kind heart! I'm off to buy the medicine."
 
 #: server/stories/ranch.py
-msgid "{name}数出 {price} 金币，放进阿响手里。钱袋里还剩 {left} 金币。"
-msgstr "{name} counts out {price} coins into Jingle's hand. {left} coins are left in the purse."
+msgid "{name}数出 {price} 金币，交给阿响。钱袋里还剩 {left} 金币。"
+msgstr "{name} counts out {price} coins for Jingle. {left} coins are left in the purse."
 
 #: server/stories/ranch.py
-msgid "你们凑了 {total} 金币，放进阿响手里。"
-msgstr "Together you put {total} coins into Jingle's hand."
+msgid "你们凑了 {total} 金币，交给阿响。"
+msgstr "Together you give Jingle {total} coins."
 
 #: server/stories/ranch.py
 msgid "{name}出了 {price} 金币，还剩 {left} 金币。"
@@ -404,10 +404,6 @@ msgstr "A thank-you from Shep: {gift}."
 #: server/stories/ranch.py
 msgid "阿牧的谢礼：{gift}"
 msgstr "A thank-you from Shep: {gift}"
-
-#: server/stories/ranch.py server/stories/ranch_life.py
-msgid "看看它"
-msgstr "Look closer"
 
 #: server/stories/ranch.py
 msgid "阿响和小芒头也不回地跑了。"
@@ -729,8 +725,8 @@ msgstr "At the cellar door it has fallen asleep, worn out. A sailor's button is 
 
 #. said by 旁白
 #: server/stories/ranch_letter.py
-msgid "小豆摊开手心，里面有一颗船员的扣子。是送信的伙伴带回来的。"
-msgstr "Bean opens one hand. In it lies a sailor's button. The letter carrier brought it back."
+msgid "小豆给你们看一颗船员的扣子。是送信的伙伴带回来的。"
+msgstr "Bean shows you a sailor's button. The letter carrier brought it back."
 
 #: server/stories/ranch_letter.py
 msgid "是爸爸的！！他左边袖子老是少一颗！！"
@@ -857,8 +853,8 @@ msgid "昨天刮大风，线「啪」地断了，它往那边飞走了。"
 msgstr "It was really windy yesterday, and the string went snap! And it flew away over there!"
 
 #: server/stories/ranch_letter.py
-msgid "小豆伸手指了指东南边。"
-msgstr "Bean points to the south-east."
+msgid "小豆转过身，望着东南边。"
+msgstr "Bean turns and looks to the south-east."
 
 #. said by B
 #: server/stories/ranch_letter.py
@@ -951,8 +947,8 @@ msgid "井沿上并排放着两只木桶，一只大，一只小。小的那只�
 msgstr "Two buckets stand side by side on the edge of the well, a big one and a small one. On the bottom of the small one it says “Bean's bucket. Don't fill it too full”."
 
 #: server/stories/ranch_life.py
-msgid "干草垛背风的一面陷下去一个坑。你把手伸进去摸了摸，摸出来半块啃过的饼干。"
-msgstr "There's a hollow in the haystack, on the side away from the wind. You reach in, feel around, and pull out half a nibbled biscuit."
+msgid "干草垛背风的一面陷下去一个坑。里面藏着半块啃过的饼干。"
+msgstr "There's a hollow in the haystack, on the side away from the wind. Half a nibbled biscuit is hidden inside."
 
 #: server/stories/ranch_life.py
 msgid "水槽边的泥地上全是小蹄印。有一排蹄印旁边，跟着一排大大的狗爪印，一步也没落下。"

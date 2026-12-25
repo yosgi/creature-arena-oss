@@ -53,24 +53,21 @@ function between({ rect }, [a, b], [p, q], sag = 3) {
 
 // ---- The quiet moment ----
 export const laying = (trip, now) => { const act = trip?.ranch?.acts?.blanket; return act && now - act.at < STAND ? act : null }
-// Where a hand is beside the sheep, from the feet of its trainer: up with the edge of the blanket, down
-// with it, and away. side: -1 left of the sheep, 1 right of it.
-function edge(age, side) {
-  const up = soft(clamp((age - TAKE) / (FIRST - TAKE))), down = soft(clamp((age - FIRST) / (LAY - FIRST))), away = soft(clamp((age - LETGO) / .7))
-  return [-side * mix(mix(9, 12, up), 6, away), mix(mix(mix(-9, -22, up), -8, down), -5, away)]
-}
-export function layingHands(age, side) {
-  return age > SETTLED ? null : [edge(age, side).map(Math.round), null]
+// Where the edge of the blanket is beside the sheep, from the feet of the trainer to the left of it: up,
+// then down over the sheep.
+function edge(age) {
+  const up = soft(clamp((age - TAKE) / (FIRST - TAKE))), down = soft(clamp((age - FIRST) / (LAY - FIRST)))
+  return [mix(9, 12, up), mix(mix(-9, -22, up), -8, down)]
 }
 // Standing while it goes up, on one knee as soon as it comes down on the sheep.
 export const kneeling = age => age > (FIRST + LAY) / 2 && age < LETGO + .7
-// The blanket until it lies there: its ends are in the hands, and it billows over the back of the sheep.
+// The blanket until it lies there: it billows over the back of the sheep.
 // u, v: the sheep; wide: how far beside it the trainers stand, DOWN: how much lower. Whoever is alone
 // throws the other end across.
 const DOWN = 7
 export function lowering(art, u, v, age, seats, wide) {
   if (age < TAKE) return
-  const [x, y] = edge(age, -1), k = soft(clamp(age / LAY)), [l, r] = [-wide + x, wide - x], h = v + DOWN + y - 4
+  const [x, y] = edge(age), k = soft(clamp(age / LAY)), [l, r] = [-wide + x, wide - x], h = v + DOWN + y - 4
   const alone = seats.filter(Boolean).length < 2, from = alone ? mix(l + 6, r, soft(clamp((age - TAKE) / .6))) : r
   between(art, [u + l, h], [u + from, h], mix(-6, -10, sin(k * PI)) - 3 * k)
 }

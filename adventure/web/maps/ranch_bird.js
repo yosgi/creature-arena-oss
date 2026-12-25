@@ -1,11 +1,10 @@
-// Easter egg 4, a partner carries Xiaodou's letter to the sea (stories/ranch_eggs.py): the letter from
-// hand to beak, the flight, and the view that goes along. ranch_people.js calls all of it.
+// Easter egg 4, a partner carries Xiaodou's letter to the sea (stories/ranch_eggs.py): the letter on
+// its way to the beak, the flight, and the view that goes along. ranch_people.js calls all of it.
 import { mouth } from '../world/mouth.js'
-import { brim, wave, within } from '../gestures.js'
 import { personScale } from '../world/place_size.js'
 
 const { abs, atan2, cos, max, min, PI, round, sin } = Math
-const INK = '#4b3328'
+const INK = '#4b3328', K = personScale('farm_kid')
 const clamp = (v, a = 0, b = 1) => max(a, min(b, v)), mix = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k)
 // Seconds into the flight: off the ground, once round the child, away, into the clouds; then the view
 // comes down to the child again.
@@ -32,16 +31,9 @@ export function handing(art, c, objects, trip, ids, t) {
   if (given.id !== id || given.state !== row[3]) given = { id, state: row[3], t }
   const [x, y] = kid.at, side = kid.face % 4, d = side && kid.face < 4 ? -1 : 1
   const beak = partner && beakOf(art, ids, partner), go = row[3] === 'beak' ? soft(clamp((t - given.t) / .5)) : 0
-  // The arm goes along with the letter as far as it reaches, and down again when the beak has it.
-  const back = go ? soft(clamp((t - given.t - .5) * 3)) : 0, out = 12 - 5 * back + min(go, 1) * (1 - back), up = -13 + 7 * back
-  if (back < 1) hold(kid, d * out, up)
-  const hand = onKid(kid, d * 13, -14), at = go && beak ? [mix(hand[0], beak[0], go), mix(hand[1], beak[1] + 1, go)] : hand
+  const from = [x + d * 10 * K, y - 9 * K], at = go && beak ? [mix(from[0], beak[0], go), mix(from[1], beak[1] + 1, go)] : from
   objects.push([max(y, partner?.at[1] || 0) + 1, () => paper(art, at[0], at[1])])
 }
-// One hand of the child at (dx, dy) from its feet, in pixels of its own picture (gestures.js); the arm with its sleeve is part of
-// that picture. The scene draws the child (world/eggs.js).
-const K = personScale('farm_kid'), onKid = (kid, dx, dy) => [kid.at[0] + dx * K, kid.at[1] + dy * K]
-function hold(kid, dx, dy) { const hand = within([dx, dy]); kid.hands = kid.face % 4 ? [hand, null] : dx < 0 ? [hand, null] : [null, hand] }
 
 // ---- In the air ----
 // Those whose sprite keeps its wings folded open them here: [wing, tips of the feathers].
@@ -98,7 +90,7 @@ export function flight(art, c, objects, act, now, t, ids, cast) {
   }
   haze(art, c, objects, s, [u, v])
   clouds(art, c, objects, s, over(flying(GONE, x, y)), t)
-  if (cast?.kid && s < OVER) watching(cast.kid, s, t)
+  if (cast?.kid && s < OVER) watching(cast.kid, s, over(flying(min(s, ROUND), x, y)))
 }
 // High up the ground turns pale and blue, so that the small bird stays easy to follow.
 function haze(art, c, objects, s, [x, y]) {
@@ -125,10 +117,9 @@ function clouds(art, c, objects, s, [x, y], t) {
     c.restore()
   }])
 }
-// The child waves while it circles, then holds a hand to the brim of the hat and looks after it.
-function watching(kid, s, t) {
-  if (kid.walk) return
-  if (s < OVER - .3) kid.hands = (s < ROUND - .2 ? wave(kid.face, t) : brim(kid.face)).hands
+// The child turns with it while it circles, then looks after it.
+function watching(kid, s, bird) {
+  if (!kid.walk && s < OVER - .3) kid.face = s < ROUND && bird[0] < kid.at[0] ? 2 : 6
 }
 
 // ---- The view ----

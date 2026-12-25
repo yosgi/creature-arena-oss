@@ -154,7 +154,7 @@ msgstr "Cutest Partner Contest"
 msgid "红叶桥合影"
 msgstr "Photo on Red Leaf Bridge"
 
-#: server/activities/town_games.py server/stories/north_talks.py server/stories/reins.py
+#: server/activities/town_games.py server/stories/north_talks.py
 msgid "摸摸它"
 msgstr "Stroke them"
 
@@ -625,6 +625,10 @@ msgstr "You"
 #: server/stories/ranch.py server/world/zones.py
 msgid "羊铃"
 msgstr "Sheep bell"
+
+#: server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py
+msgid "看看它"
+msgstr "Look closer"
 
 #: server/stories/ranch.py server/world/titles.py
 msgid "叫不醒的小羊"
