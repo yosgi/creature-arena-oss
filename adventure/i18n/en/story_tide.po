@@ -252,6 +252,11 @@ msgstr "The Ampharos below the lighthouse? I know who it’s waiting for. Battle
 
 #. said by 海音
 #: server/stories/tide.py
+msgid "又来啦？"
+msgstr "Back again?"
+
+#. said by 海音
+#: server/stories/tide.py
 msgid "现在还差一点。去草丛里抓几个伙伴，练一练再来，我等着。"
 msgstr "You’re not quite there yet. Catch some partners in the grass, train a little and come back. I’ll be waiting."
 
@@ -676,8 +681,8 @@ msgid "去镇子东边的面包房。蜂蜜面包：{n} / 3。还差 {short} 金
 msgstr "Go to the bakery in the east of town. Honey bread: {n} / 3. You’re {short} coins short: win a few battles in the grass."
 
 #: server/stories/tide.py
-msgid "去镇子东边的面包房。蜂蜜面包：{n} / 3"
-msgstr "Go to the bakery in the east of town. Honey bread: {n} / 3"
+msgid "去镇子东边的面包房。蜂蜜面包：{n} / 3。"
+msgstr "Go to the bakery in the east of town. Honey bread: {n} / 3."
 
 #: server/stories/tide.py
 msgid "灯塔亮着，船就找得到家。"

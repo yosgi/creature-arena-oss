@@ -38,21 +38,24 @@ export function walkHint() {
   show(on && left ? words(document.documentElement.hasAttribute('data-gamepad')) : '')
   if (shown) keepClear()
 }
-// The middle of the bar, moved towards the middle of the screen as far as the dock [left, right] needs.
-export function clearOf(dock, width, middle, screen, gap = 10) {
-  if (dock[1] <= dock[0]) return middle
-  return dock[0] + dock[1] < screen ? Math.max(middle, dock[1] + gap + width / 2) : Math.min(middle, dock[0] - gap - width / 2)
+// Where the bar stands: [its middle, how far above the lower edge]. Right above the large button of its
+// player, at the edge of the screen: further in, it lay on the sign of the way out of a room.
+export function aboveDock(dock, width, screen, gap = 10) {
+  const left = dock.left + dock.right < screen.width
+  return [Math.round(left ? dock.left + width / 2 : dock.right - width / 2), Math.round(screen.height - dock.top + gap)]
 }
-// Long words on the large button, and a large interface.
 let placed = ''
 function keepClear() {
-  const half = document.body.dataset.half, dock = document.getElementById('actionDock')?.getBoundingClientRect()
-  if (!half || !dock) {
-    if (placed) bar.style.left = placed = ''
+  const dock = document.getElementById('actionDock')?.getBoundingClientRect()
+  if (!document.body.dataset.half || !dock?.width) {
+    if (placed) bar.style.left = bar.style.bottom = placed = ''
     return
   }
-  const at = Math.round(clearOf([dock.left, dock.right], bar.getBoundingClientRect().width, innerWidth * (half === 'left' ? .25 : .75), innerWidth))
-  if (at !== placed) bar.style.left = (placed = at) + 'px'
+  const [at, up] = aboveDock(dock, bar.getBoundingClientRect().width, { width: innerWidth, height: innerHeight })
+  if (at + ',' + up === placed) return
+  placed = at + ',' + up
+  bar.style.left = at + 'px'
+  bar.style.bottom = up + 'px'
 }
 function show(html) {
   if (html === shown) return

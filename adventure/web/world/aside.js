@@ -56,6 +56,17 @@ export function choose(at, owner, from, look, near, free) {
   }
   return best
 }
+// Two partners that came to rest in one place: one of them goes a little aside and stays there until its
+// trainer walks on. follower and other: as motion.companionStep keeps them; near: everybody else there.
+const parted = new Set()
+export const onOneSpot = (a, b) => Math.abs(a[0] - b[0]) < 22 && Math.abs(a[1] - b[1]) < 20
+export function part(seat, owner, moving, follower, other, look, near, free, dt) {
+  const key = 'part' + seat
+  if (!moving && follower && other && !follower.moving && !other.moving && onOneSpot(follower.pos, other.pos)) parted.add(seat)
+  if (moving || !follower || !other) parted.delete(seat)
+  if (!parted.has(seat)) return step(key)
+  return step(key, owner, owner, moving, follower, look, [other.pos, ...near], free, dt)
+}
 // One frame. owner: where the trainer stands on the ground, which can be walked to; body() says where
 // they are seen. follower: as motion.companionStep keeps it. Returns it, moved, or null to follow as usual.
 export function step(seat, at, owner, moving, follower, look, near, free, dt) {

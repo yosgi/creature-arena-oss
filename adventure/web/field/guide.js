@@ -23,7 +23,8 @@ function journalHint(goal) {
   // The old school's goal is a hint in itself and needs no "you could go to".
   // On which side of the map the road leaves; a door has no side.
   const side=gate?.kind==='gate'?[tr('北边'),tr('东边'),tr('南边'),tr('西边')][heading(gate,map.rows[0].length,map.rows.length)]:''
-  const way=!gate?'':side?tr('可以从{side}的「{name}」过去。', { side, name: gate.name }):tr('可以从「{name}」过去。', { name: gate.name })
+  const stairs=gate?.kind==='stairs'||gate?.name===tr('楼梯')
+  const way=!gate?'':side?tr('可以从{side}的「{name}」过去。', { side, name: gate.name }):stairs?tr('先走楼梯。'):gate.kind==='exit'?tr('先从门口出去。'):tr('可以从「{name}」过去。', { name: gate.name })
   if(goal.note)return joined(goal.note,goal.z===region?'':destination,way)
   // The story says itself what to do next.
   if(goal.hint)return joined(goal.hint,way)

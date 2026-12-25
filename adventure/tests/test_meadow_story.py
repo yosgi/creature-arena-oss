@@ -443,6 +443,56 @@ class Push(unittest.TestCase):
             self.assertTrue(run(f, HELLO+1, f.road_awake), way)
             self.assertGreaterEqual(f.now-at, HELLO-.6)
 
+    def test_xiaosui_steps_out_from_below_a_face_once_and_stays(self):
+        """The bubble over her head would lie on it, and nobody walks off in the middle of a talk."""
+        def below(girl, p):
+            return abs(girl.pos[0]-p['pos'][0]) < 24 and 0 < girl.pos[1]-p['pos'][1] < 72
+        cases = [((x, 24), at) for x in (49, 50, 51, 52)
+                 for at in ((0, -24), (0, -30), (0, -38), (0, -43), (24, -14), (-20, -30))]
+        cases.append(((52, 23), (24, -14)))
+        for solo in (True, False):
+            for (x, y), (dx, dy) in cases:
+                f = game(solo)
+                girl = f.life.residents[WAITS_AT]
+                girl.z, girl.pos = MEADOW, center(x, y)
+                girl.waypoints.clear()
+                u, v = girl.pos
+                f.players[0]['pos'], f.players[1]['pos'] = [u+dx, v+dy], center(x-3, y-1)
+                f.life.speak(f, 0, WAITS_AT, False)
+                run(f, 2.5)
+                rest = list(girl.pos)
+                with self.subTest(solo=solo, girl=(x, y), trainer=(dx, dy)):
+                    self.assertEqual('meadow_mill', f.panel[0][0])
+                    self.assertFalse(below(girl, f.players[0]), (rest, f.players[0]['pos']))
+                    self.assertLess(dist(rest, f.players[0]['pos']), 72)
+                    for _ in range(80):
+                        f.tick(.1)
+                        self.assertEqual(rest, girl.pos)
+                    self.assertFalse(girl.moving)
+
+    def test_xiaosui_stays_when_the_friend_starts_to_talk_too(self):
+        f = game(False)
+        girl = f.life.residents[WAITS_AT]
+        girl.z, girl.pos = MEADOW, center(50, 24)
+        girl.waypoints.clear()
+        u, v = girl.pos
+        f.players[0]['pos'], f.players[1]['pos'] = [u, v-38], center(47, 23)
+        f.life.speak(f, 0, WAITS_AT, False)
+        run(f, 2.5)
+        rest = list(girl.pos)
+        self.assertNotEqual([u, v], rest)
+        f.players[1]['pos'] = [rest[0], rest[1]-30]
+        f.life.speak(f, 1, WAITS_AT, False)
+        self.assertEqual('meadow_mill', f.panel[1][0])
+        run(f, 1)
+        f.panel[0] = None  # the first one has read it
+        run(f, 2)
+        self.assertEqual(rest, girl.pos)
+        f.panel[1] = None
+        f.players[0]['pos'], f.players[1]['pos'] = center(47, 23), center(46, 23)
+        run(f, 4)  # the usual pause after a talk is about three seconds
+        self.assertNotEqual(rest, girl.pos)  # and paces again afterwards
+
     def test_it_answers_a_hello(self):
         for woken in (False, True):
             f = game()

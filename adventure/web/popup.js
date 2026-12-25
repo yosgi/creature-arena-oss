@@ -263,10 +263,20 @@ function fitMap(root) {
   if (!frame) return
   const board = frame.querySelector('.regionMap')
   const scale = root.getBoundingClientRect().height / root.offsetHeight || 1
+  const local = root.querySelector('#localMap')
+  if (local) local.style.maxHeight = ''
   const top = (frame.getBoundingClientRect().top - root.getBoundingClientRect().top) / scale
-  const height = Math.max(100, Math.floor(root.clientHeight - top - 12))
-  frame.style.height = height + 'px'
   const rows = Number(board.style.getPropertyValue('--map-rows'))
+  // The map of this place gives way until the map of all places below it can be read.
+  const least = Math.max(100, rows * 40)
+  let room = Math.floor(root.clientHeight - top - 12)
+  if (local && local.getBoundingClientRect().top < frame.getBoundingClientRect().top) {
+    const now = local.offsetHeight
+    if (room < least) local.style.maxHeight = Math.max(90, now + room - least) + 'px'
+    room += now - local.offsetHeight
+  }
+  const height = Math.max(100, room)
+  frame.style.height = height + 'px'
   frame.classList.toggle('map-compact', height / rows < 55)
 }
 

@@ -4,6 +4,7 @@ import itertools
 import json
 import math
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -961,6 +962,70 @@ console.log(JSON.stringify([out, A.cost([130, 100], at, own, [], [[160, 100, 10]
         out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
         self.assertEqual(0, out.returncode, out.stderr[-1500:])
         self.assertEqual([[True]*6, True], json.loads(out.stdout))
+
+    def test_two_partners_at_rest_never_share_a_place(self):
+        code = '''
+const A = await import('%s'), all = () => true, lane = (x, y) => Math.abs(y - 100) < 12
+const out = []
+for (const free of [all, lane]) for (const at of [[60, 100], [66, 94], [74, 108]]) {
+  const own = [100, 100], other = {pos: [62, 100], moving: false}
+  let g = {pos: at, anchor: own, trail: [own], length: 40, face: 0, moving: false, motionTime: 0, headingAt: at, walkPhase: 0, idlePhase: 0}
+  for (let k = 0; k < 200; k++) g = A.part(1, own, false, g, other, [[24, 100]], [], free, .033) || g
+  const rest = [...g.pos]
+  for (let k = 0; k < 30; k++) g = A.part(1, own, false, g, other, [[24, 100]], [], free, .033) || g
+  out.push([A.onOneSpot(g.pos, other.pos), Math.hypot(g.pos[0] - rest[0], g.pos[1] - rest[1]) < .01, free(...g.pos), A.part(1, own, true, g, other, [], [], free, .033)])
+}
+// Beside one another, or while one still walks, nobody is sent away.
+const f = {pos: [90, 100], anchor: [100, 100], trail: [], length: 0, moving: false}
+out.push([A.part(0, [100, 100], false, f, {pos: [62, 100], moving: false}, [], [], all, .03), A.part(0, [100, 100], false, f, {pos: [90, 100], moving: true}, [], [], all, .03), 0, null])
+console.log(JSON.stringify(out))
+''' % (WEB/'world/aside.js').as_uri()
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr[-1500:])
+        self.assertEqual([[False, True, True, None]]*6+[[None, None, 0, None]], json.loads(out.stdout))
+
+    def test_both_rules_for_partners_at_once(self):
+        """One gives way to its trainer's scene or a creature of the story, two keep apart: with both at
+        work they come to rest, on two spots, and in nobody."""
+        world = (WEB/'world.js').read_text()
+        rules = ''.join(re.search(r'^function %s\(.*?^}\n' % name, world, re.M | re.S).group(0)
+                        for name in ('partnerAside', 'partnersPart'))
+        consts = ''.join(re.search(r'^const %s=.*\n' % name, world, re.M).group(0) for name in ('WIDE', 'BESIDE'))
+        code = '''
+const outOfWay = await import('%s'), {companionStep} = await import('%s')
+const gyms = {}, companions = new Map(), ground = () => ({walkable: () => true})
+let placed = []
+''' % ((WEB/'world/aside.js').as_uri(), (WEB/'world/motion.js').as_uri())+consts+rules+'''
+const cell = q => (q - 12) / 24, out = []
+const creature = [132, 108], use = [132, 84]
+// The creature lies beside them, on either side, or far off; nobody, one or both of them attend to something;
+// the partners meet between the two, or where the creature lies.
+for (const x of [84, 132, 180, 400]) for (const from of [[132, 132], [x === 400 ? 108 : x, 112]]) for (const attend of [[null, null], [use, null], [null, use], [use, use], [creature, null], [creature, creature]]) {
+  const spots = [{form: 'mareep', x: cell(x), y: cell(108)}]
+  placed = [[108, 132], [156, 132]]
+  const scene = {attend: attend.map(q => q === creature ? [x, 108] : q), trip: {spots}, people: []}
+  const who = [0, 1].map(() => ({p: {region: 1, moving: false}}))
+  for (const i of [0, 1]) {
+    outOfWay.step(i); outOfWay.part(i)
+    const pos = [from[0] + i * 6, from[1] + i * 4], length = Math.hypot(pos[0] - placed[i][0], pos[1] - placed[i][1])
+    companions.set('f'+i, {pos, anchor: placed[i], trail: [placed[i]], length, face: 0,
+      moving: false, motionTime: 0, headingAt: placed[i], walkPhase: 0, idlePhase: 0})
+  }
+  let still = 0
+  for (let n = 0; n < 700; n++) for (const i of [0, 1]) {
+    const old = companions.get('f'+i), busy = partnerAside({}, scene, who, i, .033), apart = !busy && partnersPart(scene, who, i, {}, .033)
+    const now = busy || apart || companionStep(old, ...placed[i], 0, i ? 18 : -18, 44, .033, () => true)
+    companions.set('f'+i, now)
+    if (n >= 400) still += Math.hypot(now.pos[0] - old.pos[0], now.pos[1] - old.pos[1])
+  }
+  const [a, b] = [0, 1].map(i => companions.get('f'+i).pos)
+  out.push([outOfWay.onOneSpot(a, b), still < .01, [a, b].some(q => Math.abs(q[0] - x) < 20 && Math.abs(q[1] - 108) < 12)])
+}
+console.log(JSON.stringify(out))
+'''
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr[-1500:])
+        self.assertEqual([[False, True, False]]*48, json.loads(out.stdout))
 
     def test_it_stands_clear_at_every_place(self):
         g, cases = Ground(), []

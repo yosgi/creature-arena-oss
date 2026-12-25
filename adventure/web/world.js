@@ -201,6 +201,13 @@ function partnerAside(R,scene,who,i,dt) {
     .filter(q=>Math.abs(q[0]-placed[i][0])<90 && Math.abs(q[1]-placed[i][1])<90 && Math.hypot(q[0]-at[0],q[1]-at[1])>6)
   return outOfWay.step(i,at,placed[i],p.moving,companions.get('f'+i),look,near,ground(R,scene).walkable,dt)
 }
+// Two partners at rest never share a place: that of 2P gives way, or that of 1P while 2P's is held where it is.
+function partnersPart(scene,who,i,R,dt) {
+  const j=1-i, p=who[i].p, together=who[j]?.p.region===p.region && placed[j] && !scene.trip?.apart
+  if(!together || i!==(scene.attend?.[1] ? 0 : 1)) return outOfWay.part(i)
+  const people=(scene.people||[]).map(q=>[q[3]*24+12,q[4]*24+12]).filter(q=>Math.hypot(q[0]-placed[i][0],q[1]-placed[i][1])<90)
+  return outOfWay.part(i,placed[i],p.moving,companions.get('f'+i),companions.get('f'+j),[outOfWay.body(j,placed[j])],people,ground(R,scene).walkable,dt)
+}
 // Sprites needed by story spots and little followers, used by seat pages and the couch host when
 // loading.
 export function storyForms(trip) {
@@ -372,7 +379,8 @@ export function frame(t,list) {
     // The one that played left on an errand: the next in line comes out at its trainer, not over there.
     if(!led && egg.replaced(companions.get('f'+i),p.lead)) companions.delete('f'+i)
     const busy=!led && !stands(scene,i,R) && partnerAside(R,scene,who,i,dt)
-    if(led || busy) companions.set('f'+i,led || busy)
+    const apart=!led && !busy && partnersPart(scene,who,i,R,dt)
+    if(led || busy || apart) companions.set('f'+i,led || busy || apart)
     else {
       trailCompanion(R,'f'+i,a,b,p.face,i?18:-18,dt,scene)
       const friend=who[1-i]?.p.region===p.region ? placed[1-i] : null

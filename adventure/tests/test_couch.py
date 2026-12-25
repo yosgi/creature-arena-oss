@@ -33,13 +33,27 @@ class CouchFiles(unittest.TestCase):
         out = subprocess.run([node, '-e', code], capture_output=True, text=True, timeout=20)
         self.assertEqual([72, 72, 42, 42, 42, 42, 34], json.loads(out.stdout), out.stderr)
 
-    def test_the_walking_keys_stand_clear_of_the_large_button(self):
+    def test_the_walking_keys_stand_above_the_large_button(self):
+        """Further in they lay on the sign of the way out of a room."""
         js = (WEB / 'game/walk_hint.js').read_text()
-        start = js.index('export function clearOf')
+        start = js.index('export function aboveDock')
         code = js[start:js.index('\n}\n', start)+3].replace('export ', '')+'''
-          console.log(JSON.stringify([clearOf([18,188],176,320,1280),clearOf([23,244],232,320,1280),clearOf([1036,1257],232,960,1280),clearOf([0,0],232,320,1280)]))'''
+          const screen={width:1280,height:720}
+          console.log(JSON.stringify([aboveDock({left:18,right:188,top:630},176,screen),aboveDock({left:1036,right:1257,top:600},232,screen)]))'''
         out = subprocess.run(['node', '-e', code], capture_output=True, text=True, timeout=20)
-        self.assertEqual([320, 370, 910, 320], json.loads(out.stdout), out.stderr)
+        self.assertEqual([[106, 100], [1141, 130]], json.loads(out.stdout), out.stderr)
+
+    def test_panels_cross_unseen_when_the_sides_change(self):
+        js = (WEB / 'game/couch_api.js').read_text()
+        start = js.index('export const crossing')
+        code = js[start:js.index('\n', js.index('translate: \'0 0\', opacity: seen', start))].replace('export ', '')+'''
+          console.log(JSON.stringify(crossing(640,.4)))'''
+        out = subprocess.run(['node', '-e', code], capture_output=True, text=True, timeout=20)
+        frames = json.loads(out.stdout)
+        # On the old side until it is gone, on the new one from there: never seen on the way.
+        self.assertEqual(['640px 0', '640px 0', '0 0', '0 0'], [f['translate'] for f in frames], out.stderr)
+        self.assertEqual([.4, 0, 0, .4], [f['opacity'] for f in frames])
+        self.assertEqual(frames[1]['offset'], frames[2]['offset'])
 
     def test_same_origin_frames_allowed(self):
         server = (Path(__file__).parents[1] / 'server/server.py').read_text()
