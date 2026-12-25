@@ -84,7 +84,7 @@ class Journey(unittest.TestCase):
             return hp
         full = SPOTS['fog_lead']['power']
         self.assertEqual(full, health('B'))
-        self.assertIn('容易一点', f.results[0]['rule'])
+        self.assertNotIn('容易', f.results[0]['rule'])  # nobody is told to just try again
         self.assertAlmostEqual(full*.88, health('retreat'), 2)  # a retreat does not count
         self.assertAlmostEqual(full*.88, health('B'), 2)
         for _ in range(8):

@@ -5,7 +5,9 @@ from pathlib import Path
 from random import Random
 from tempfile import TemporaryDirectory
 
+from activities.gym_puzzles import LINES
 from activities.life import HOUR
+from battle.encounter import member
 from reading import answer
 from rooms import saves
 from rooms.room import Room
@@ -1074,7 +1076,7 @@ class TideStoryTest(unittest.TestCase):
         f.tide_story.update(accepted=True, met=True)
         self.assertIn('我知道它在等谁', self.look(0, 'tide')['text'])
 
-    def test_a_defeat_in_the_first_gym_is_free_and_told_shortly(self):
+    def test_a_defeat_in_the_first_gym_sends_them_to_the_grass(self):
         f = self.setup_game(solo=True)
         first = self.look(0, 'tide')
         self.assertIn('码头替船家看潮', first['text'])
@@ -1082,12 +1084,30 @@ class TideStoryTest(unittest.TestCase):
         self.resolve(0, 'fight')
         coins = f.life.coins[0]
         f.finish_trial(f.fights[0], 'B')
-        self.assertEqual(coins, f.life.coins[0])
-        self.assertIsNone(f.results[0]['coinsLost'])
+        self.assertEqual(coins//2, coins-f.life.coins[0])
         f.results[0] = None
         again = self.look(0, 'tide')
         self.assertNotIn('码头替船家看潮', again['text'])
         self.assertIn('又来啦', again['text'])
+        # Coraline, her bubble after the battle and the journal say the same.
+        self.assertIn('去草丛里抓几个伙伴', again['text'])
+        self.assertIn('去草丛里抓几个伙伴', LINES['tide']['won'])
+        f.players[0].update(region=TOWN, pos=center(24, 31))
+        for story in ({}, dict(accepted=True), dict(accepted=True, met=True)):
+            f.tide_story.update(story)
+            goal = f.travel_view(0)['goal']
+            self.assertEqual('tide_train', goal['id'])
+            self.assertIn('抓几个伙伴', goal['hint'])
+            self.assertTrue(clear(center(goal['x'], goal['y']), TOWN))
+        near = [m for m in f.local[TOWN].values() if dist(m['pos'], center(goal['x'], goal['y'])) < 8*24]
+        self.assertGreaterEqual(len(near), 2, 'wild ones live there')
+        # A trained team: on to the gym, without that advice.
+        for key in ('meowth', 'pichu'):
+            self.assertEqual('tide_train', f.travel_view(0)['goal']['id'])
+            f.add_mon(0, member(key, 4, TOWN))
+        f.books[0][0] = member('charmander', 5, TOWN)
+        self.assertEqual('tide', f.travel_view(0)['goal']['id'])
+        self.assertNotIn('还差一点', self.look(0, 'tide')['text'])
 
     def test_the_winner_is_not_asked_again_on_the_spot(self):
         f = self.setup_game(solo=True)

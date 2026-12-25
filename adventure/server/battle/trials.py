@@ -67,9 +67,7 @@ def boss_unit(spot, power, coop):
     """
     foe = opponent(spot['form'], spot['level'])
     if not coop:
-        # strength: only of the first gym, whose challengers have one battle behind them.
-        out = unit(foe, power)
-        return dict(out, strength=spot['strength']) if 'strength' in spot else out
+        return unit(foe, power)
     health = coop_budget(spot, power)*spot.get('coop_health',
                                                COOP_TUNING.get(spot.get('id'), COOP_HEALTH))
     return dict(unit(foe, health), strength=spot.get('coop_strength', COOP_STRENGTH))

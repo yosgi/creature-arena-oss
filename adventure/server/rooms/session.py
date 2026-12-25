@@ -1,4 +1,3 @@
-from battle.formation import effect, types
 from battle.trainers import trainers
 from creatures.growth import describe
 from creatures.roster import PARTNERS, valid
@@ -8,13 +7,6 @@ from i18n import Name
 
 def trainer(i):
     return dict(name='', look=i, partner=-1, owned=[], team=[])
-
-
-def companion_pick(mine):
-    """First partner of the solo companion: the next in the row that does not fear water, for the
-    first gym is met with these two."""
-    row = [(mine+n) % len(PARTNERS) for n in range(1, len(PARTNERS))]
-    return next(n for n in row if effect('water', types(PARTNERS[n]['id'])) <= 1)
 
 
 class Adventure:
@@ -75,7 +67,7 @@ class Adventure:
         self.answers[i] = picks.copy()
         self.ready[i] = True
         if self.solo:
-            self.answers[1] = [companion_pick(picks[0])]
+            self.answers[1] = [(picks[0] + 1) % len(PARTNERS)]
             self.ready[1] = True
         if all(self.ready):
             for player, team in zip(self.players, self.answers):

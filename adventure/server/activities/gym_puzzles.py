@@ -25,7 +25,7 @@ FROM = {'tide': 'tide', 'tide_rematch': 'tide', 'wind': 'wind', 'wind_rematch': 
 # Lines of the leader: entrance, entrance for a rematch, the challenger won, the challenger lost.
 LINES = {
     'tide': dict(enter='听见铃了吧？潮水把你们送来了。', again='又是涨潮的日子。我就知道你会来。',
-                 lost='好漂亮的一浪！你听见潮水往回走的声音了。', won='别泄气。潮水退了，还会再涨回来的。'),
+                 lost='好漂亮的一浪！你听见潮水往回走的声音了。', won='别泄气。去草丛里抓几个伙伴，练一练再来。'),
     'wind': dict(enter='接住我——哈，站稳啦！风正好！', again='风铃挂高了一格，你听出来没有？',
                  lost='哎呀，风跟着你跑了！我服气。', won='嘿嘿，这阵风是我的。歇一歇，换个方向再来！'),
     'maple': dict(enter='便当好了！——两份！', again='今天多放了一片胡萝卜！',

@@ -18,8 +18,6 @@ from world.regions import center
 # attempts get through. A win resets the count, which is not saved. A story can set its own rule
 # (Episode.foes).
 EASE, EASE_FLOOR = .88, .55
-COOP_EASINGS = 3  # losses after which coop_ease of a place goes no further
-EASE_LINE = '对方也累了，再来一次会容易一点。'
 
 DUEL = dict(id='duel', kind='duel', name='劲敌对战')
 DUELS = {'duel': DUEL}
@@ -38,10 +36,6 @@ def plain_duel(invite):
 class Challenges:
     """Mixed into Expedition."""
 
-    def own_badge(self, key):
-        """A gym, where each trainer has a badge of their own to win: also alone beside the friend."""
-        return key in GYM_STAFF or SPOTS.get(key, {}).get('kind') == 'gym'
-
     def eases(self, site):
         return (site.get('kind') in ('boss', 'gym', 'gym_staff') and not site.get('stand')
                 and site.get('id') not in FOES)
@@ -50,15 +44,8 @@ class Challenges:
         n = self.tries.get(site.get('id'), 0)
         if not n or not self.eases(site):
             return site
-        out = dict(
+        return dict(
             site, power=round(site.get('power', POWER[site['kind']])*max(EASE_FLOOR, EASE**n), 3))
-        if 'coop_ease' in site:
-            # power is a small part of the health of a boss against two (trials.coop_budget): what
-            # they face together eases by a factor of its own, in health and in attack.
-            ease = site['coop_ease']**min(n, COOP_EASINGS)
-            out.update(coop_health=round(site['coop_health']*ease, 3),
-                       coop_strength=round(site['coop_strength']*ease, 3))
-        return out
 
     def helped(self, key):
         """Whether the clues of this challenge were settled, which makes its arena calmer."""
@@ -103,15 +90,18 @@ class Challenges:
 
     def one_way(self, i, point):
         """With a friend at hand a story battle shows only the shared way: nobody is left outside,
-        waiting for it to end. A gym keeps both: each trainer has a badge of their own to win.
+        waiting for it to end.
         """
         cmds = [cmd for cmd, _ in point['buttons']]
         host = i if self.listen[i] is None else self.listen[i]
+        key = self.panel[host][0] if self.panel[host] else None
+        if host != i and 'fight' in cmds and (key in GYM_STAFF or SPOTS.get(key, {}).get('kind') == 'gym'):
+            # Nobody sends the friend alone into a gym battle.
+            return dict(point, buttons=[row for row in point['buttons'] if row[0] != 'fight'])
         if 'fight' in cmds and 'coop' in cmds and scenes.cuts(self, host) and not self.joint(i):
             # The friend is in a scene of their own: only the way that goes now.
             return dict(point, buttons=[row for row in point['buttons'] if row[0] != 'coop'])
         if ('fight' not in cmds or 'coop' not in cmds or not self.panel[host]
-            or self.own_badge(self.panel[host][0])
             or not self.side_by_side(host, self.panel[host][0])
             or SPOTS.get(self.panel[host][0], {}).get('code')
             and not self.solo and not self.ch4_code_ok(1-host)):
@@ -364,15 +354,13 @@ class Challenges:
             n = trial.slots[i][0]
             before = book[n]
             prize = lost = 0
-            if result == 'loss' and trial.locked_gym and not site.get('no_fine') and not (self.solo and i == 1):
+            if result == 'loss' and trial.locked_gym and not (self.solo and i == 1):
                 lost = self.life.coins[i]//2
                 self.life.coins[i] -= lost
                 self.want_save = True
             teammates = []
             growth = []
             rule = NO_XP['duel'] if trial.duel else NO_XP.get(result, '')
-            if result == 'loss' and not trial.duel and self.eases(site):
-                rule += EASE_LINE
             title = FORMS[site['form']] if site.get('kind') in ('elite', 'legend') else site['name']
             line = say('{name} · {result}', name=title,
                        result={'draw': '平手', 'error': '连接中断', 'victory': '胜利', 'loss': '落败',
@@ -449,7 +437,7 @@ class Challenges:
                                    heading=heading,
                                    key=trial.foe['form'], before=before, after=after,
                                    gained=after['xp']-before['xp'], coins=prize,
-                                   coinsLost=lost if result == 'loss' and trial.locked_gym and not site.get('no_fine')
+                                   coinsLost=lost if result == 'loss' and trial.locked_gym
                                    else None, teammates=teammates, badge=badge,
                                    braved=trial.evolved.get(i, []),
                                    **self.growth_result(i, growth, rule))

@@ -124,7 +124,7 @@ class Together(unittest.TestCase):
         mine, other = f.point_of(0), f.point_of(1)
         self.assertEqual(mine['dialogue'], other['dialogue'])
         self.assertEqual('海音', mine['dialogue'][0]['speaker'])
-        self.assertIn('打输了也不扣金币', mine['dialogue'][-1]['text'])
+        self.assertIn('落败会扣除', mine['dialogue'][-1]['text'])
         self.assertEqual(['coop', 'fight'], [cmd for cmd, _ in mine['buttons']])
         coins = f.life.coins[:]
         f.act(1, 'resolve', [other['ticket'], 'coop'])  # the friend may answer

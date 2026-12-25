@@ -7,6 +7,7 @@ lighthouse is decided for both. Saves still hold one entry per trainer.
 from copy import deepcopy
 from math import dist
 
+from battle.trials import active_slots
 from field.dialogue import ALONE, JOINT, SPENDING
 from field.movement import direction
 from field.together import WITNESS
@@ -40,6 +41,10 @@ OPENING = (
     ('B', '急什么！先去草丛里练一场。打不过馆主，哭的就是你。'),
 )
 PRACTICE, GRASS = 'tide_practice', (33, 15)  # goal: the grass on the road north, where the first ones stand
+TRAIN = 'tide_train'  # goal after a defeat in the gym, until the teams are up to it
+# Levels of the three who fight, together. Measured: Lv 5 with two Lv 4 from the grass wins 94 percent alone,
+# Lv 4 with two Lv 3 wins 71, one Lv 2 none.
+TRAINED = 13
 PRACTISED_NOTE = '在草丛里赢下了第一场。'
 PRACTISED = 'tide_practised'  # flag: they have won a battle, so the gym is not the first one of their lives
 # What the friend says then. Uncle Qiao calls only while nobody has spoken to him yet.
@@ -121,6 +126,7 @@ QIAO_EARLY = '「面包先揣好，放一会儿也好吃。它不是不饿，是
 QIAO_ASK = '「它还是不理人？海音天天看海，这种事问她准没错。她在潮汐道馆，码头东边。」'
 # Coraline knows, and says so before the battle.
 CORALINE_KNOWS = ('海音', '灯塔下那只电龙？我知道它在等谁。先陪我打完这一场，我慢慢跟你说。')
+CORALINE_TRAIN = ('海音', '现在还差一点。去草丛里抓几个伙伴，练一练再来，我等着。')
 CORALINE_WAITS = ('海音', '伙伴还没怎么打过架吧？门外草丛里先练一场，我不急。')
 # Told in full to each trainer until they have heard it (field/dialogue.py, long talks).
 QUEST_TALK, MEET_TALK, CLUE_TALK = 'tide_quest', 'tide_meet', 'tide_clue'
@@ -678,6 +684,13 @@ class TideStory(TideScenes, DragonPhoto):
         return bool(PRACTISED in self.flags or self.tide_seen_gym()
                     or any(m['xp'] > 0 for i in self.tide_seats() for m in self.books[i]))
 
+    def tide_untrained(self):
+        """After a defeat in the gym: whether somebody's team is still too small or too weak for it."""
+        if not self.tries.get('tide') or self.tide_seen_gym():
+            return False
+        return any(sum(self.books[i][n]['level'] for n in active_slots(self, i)) < TRAINED
+                   for i in self.tide_seats())
+
     def tide_practice_step(self):
         """The first victory: a word of the friend, and the goal goes on to the gym or Uncle Qiao."""
         if (self.tide_story['active'] and PRACTISED not in self.flags and self.tide_practised()
@@ -702,6 +715,9 @@ class TideStory(TideScenes, DragonPhoto):
         if key == PRACTICE:
             return dict(id=key, name='去草丛里练一场', z=TOWN, x=GRASS[0], y=GRASS[1],
                         next='镇子北边的草丛里有野生宝可梦。走近一只，按下对战，赢一场再去道馆。')
+        if key == TRAIN:
+            return dict(id=key, name='去草丛里抓几个伙伴', z=TOWN, x=GRASS[0], y=GRASS[1],
+                        next='镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。')
         if key == LETTER:
             return dict(id=key, name='乔叔的信纸', talk=4, **dict(zip('zxy', qiao)),
                         next='信还没翻开。等两个人都在，去找乔叔一起翻。')
@@ -732,6 +748,8 @@ class TideStory(TideScenes, DragonPhoto):
         if story['choice'][i]:
             letters = story['letters']
             return LETTER if letters and not letters['told'] and self.tide_in_town(i) else None
+        if self.tide_untrained():
+            return TRAIN if self.tide_in_town(i) else None
         # The first thing on the road, and before the leader in any case.
         if not self.tide_practised() and (not story['accepted'] or story['met'] and not story['heard']):
             return PRACTICE if self.tide_in_town(i) else None
@@ -806,12 +824,12 @@ def ask_gate(field, i, key, ticket):
 
 def leader_words(field, i, point):
     """What Coraline adds before the first battle: that she knows whom Ampharos waits for, or that a
-    partner without a single battle should practise outside first."""
+    partner without a single battle should practise outside first, or after a defeat catch some more."""
     story = field.tide_story
     if not story['active'] or point['id'] != 'tide' or not any(cmd == 'fight' for cmd, _ in point['buttons']):
         return point
     more = ([CORALINE_KNOWS] if story['met'] and not story['heard'] else []) + (
-        [CORALINE_WAITS] if not field.tide_practised() else [])
+        [CORALINE_TRAIN] if field.tide_untrained() else [CORALINE_WAITS] if not field.tide_practised() else [])
     return dict(point, text=listing([point['text'], field.tide_lines(more)], '\n')) if more else point
 
 

@@ -100,30 +100,23 @@ class FriendFirst(unittest.TestCase):
         f.offline[1] = True
         self.assertEqual(3, len(f.one_way(0, point)['buttons']))
 
-    def test_a_gym_can_be_tried_alone_beside_the_friend(self):
-        f = game()
-        point = dict(buttons=[['coop', ''], ['fight', '']])
-        for key in ('tide', 'wind', 'gym_staff:tide:0'):
-            f.panel[0] = (key, 1)
-            self.assertTrue(f.side_by_side(0, key))
-            self.assertEqual(point, f.one_way(0, point), key)
-
-    def test_whoever_chooses_alone_at_a_gym_fights_alone(self):
+    def test_a_press_from_the_page_before_does_not_close_the_talk(self):
         s = SPOTS['tide']
-        for chooser in (0, 1):
-            f = game()
-            for i in (0, 1):
-                f.players[i].update(region=s['z'], pos=[center(s['x'], s['y'])[0]+20*i, center(s['x'], s['y'])[1]+24])
-            f.inspect(0, 'tide')
-            f.tick_dialogue()
-            self.assertEqual([None, 0], f.listen)
-            f.act(chooser, 'resolve', [f.panel[chooser][1], 'fight'])
-            self.assertTrue(f.fights[chooser])
-            self.assertIsNone(f.fights[1-chooser])
-            self.assertEqual([None, None], f.panel)
-            f.tick(.05)
-            self.assertEqual([None, None], f.listen)
-            f.fights[chooser].game.close()
+        f = game()
+        for i in (0, 1):
+            x, y = center(s['x'], s['y'])
+            f.players[i].update(region=s['z'], pos=[x+20*i, y+24])
+        f.inspect(0, 'tide')
+        f.tick_dialogue()
+        pages, ticket = list(f.panel), f.panel[1][1]
+        self.assertEqual([None, 0], f.listen)
+        # Neither an old number nor a button that is not on the page: "alone" is not offered here.
+        self.assertNotIn('fight', [b[0] for b in f.one_way(1, f.point_of(1))['buttons']])
+        for seat in (1, 0):
+            for value in ([ticket-1, 'fight'], [ticket-1, 'coop'], [ticket, 'nothing'],
+                          *([[ticket, 'fight']] if seat else [])):  # a reader never sends the friend in
+                f.act(seat, 'resolve', value)
+                self.assertEqual((pages, [None, None], [None, 0]), (f.panel, f.fights, f.listen))
 
     def test_an_absent_friend_holds_nobody_up(self):
         f = self.fight()

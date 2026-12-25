@@ -252,6 +252,11 @@ msgstr "The Ampharos below the lighthouse? I know who it’s waiting for. Battle
 
 #. said by 海音
 #: server/stories/tide.py
+msgid "现在还差一点。去草丛里抓几个伙伴，练一练再来，我等着。"
+msgstr "You’re not quite there yet. Catch some partners in the grass, train a little and come back. I’ll be waiting."
+
+#. said by 海音
+#: server/stories/tide.py
 msgid "伙伴还没怎么打过架吧？门外草丛里先练一场，我不急。"
 msgstr "Your partner hasn’t battled much, has it? Practice in the grass outside first. I’m in no hurry."
 
@@ -679,6 +684,14 @@ msgstr "Practice in the grass"
 #: server/stories/tide.py
 msgid "镇子北边的草丛里有野生宝可梦。走近一只，按下对战，赢一场再去道馆。"
 msgstr "Wild Pokémon live in the grass north of town. Walk up to one, press Battle, and win once before you go to the gym."
+
+#: server/stories/tide.py
+msgid "去草丛里抓几个伙伴"
+msgstr "Catch some partners in the grass"
+
+#: server/stories/tide.py
+msgid "镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。"
+msgstr "Wild Pokémon live in the grass north of town. Catch some partners, train a little, then go to the gym."
 
 #: server/stories/tide.py
 msgid "乔叔的信纸"

@@ -171,10 +171,6 @@ msgid "{name}收服了{mon}。"
 msgstr "{name} caught {mon}."
 
 #: server/field/challenges.py
-msgid "对方也累了，再来一次会容易一点。"
-msgstr "They're tired too. The next try will be a little easier."
-
-#: server/field/challenges.py
 msgid "劲敌对战"
 msgstr "Rival battle"
 
@@ -409,10 +405,6 @@ msgstr "It has gone quiet."
 #: server/field/panels.py
 msgid "对手是 Lv.{level} 的{foe}。{advice}"
 msgstr "You are up against {foe}, Lv.{level}. {advice}"
-
-#: server/field/panels.py
-msgid "馆主战无法撤退。打输了也不扣金币，可以再来。"
-msgstr "You can’t retreat from a gym leader battle. Losing costs no coins, and you can try again."
 
 #: server/field/panels.py
 msgid "馆主战无法撤退。落败会扣除一半金币。"
