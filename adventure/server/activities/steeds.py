@@ -729,7 +729,8 @@ class Steeds:
         r = self.players[i]['ride']
         if r['ph'] != 'ride' or self.steed_then[i] or r.get('hop'):
             return []
-        out = [['off', '', 'land']]
+        # On Suzuno's course the big key never lets the rider down (web/mounts.js: pickRide).
+        out = [['off', '', 'land', 'course'] if self.reins_course(i) else ['off', '', 'land']]
         if self.swap_offer(i):
             out.append(['swap', '', 'land'])
         if r['v'] <= 20:

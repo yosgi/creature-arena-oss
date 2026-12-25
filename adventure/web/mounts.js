@@ -801,13 +801,13 @@ export function rideLine(index,mon) {
 export const rideBadge=(index,mon)=>index?.mounts?.rides[mon.form] ? badge(index.mounts.rides[mon.form].kind,rideInfo(index,mon).ready) : ''
 export function offers(index,scene) {
   const names=index.forms
-  return (scene.trip?.mount?.do||[]).map(([what,id,form])=>{
+  return (scene.trip?.mount?.do||[]).map(([what,id,form,course])=>{
     const name=names[form]||''
     const verb={on:tr('骑上{name}', { name }),off:form==='land'?tr('下马'):tr('上岸'),join:tr('坐到后面'),swap:tr('换位置'),find:tr('看看'),fish:tr('在这里钓鱼'),pet:tr('摸摸{name}', { name }),wave:tr('打招呼')}[what]
     const label=what==='find' ? ({bottle:tr('捞起瓶子'),drift:tr('翻翻浮木'),crate:tr('打开箱子'),chest:tr('打开箱子'),shell:tr('看看贝壳'),nest:tr('看看草窝')}[form]||verb) : verb
     // quiet: shown on the button only, not above the head. On land you can always mount or
     // dismount, and a permanent prompt would be a nuisance.
-    return {what,id,form,label,value:id?{ride:what,id}:{ride:what},quiet:what==='fish'||what==='pet'||id==='land'||form==='land',steed:id==='land'||form==='land'||index.mounts?.rides[form]?.kind==='land'}
+    return {what,id,form,course,label,value:id?{ride:what,id}:{ride:what},quiet:what==='fish'||what==='pet'||id==='land'||form==='land',steed:id==='land'||form==='land'||index.mounts?.rides[form]?.kind==='land'}
   })
 }
 
@@ -825,6 +825,12 @@ export function pickRide(r,list,kind,occupied=false,now=performance.now()) {
   const out=[], left=list.map(o=>({...o,icon:o.steed&&STEED_ICONS[o.what]||ICONS[o.what]}))
   // In a doorway the small key is the way out (actions.decide). The door lets a rider off as well.
   if(!left.length || r.door) return out
+  // A round is lost by getting off, so on the course only the small key does it; the big one pats the horse.
+  const down=left.find(o=>o.course), pat=down && left.find(o=>o.what==='pet')
+  if(down) {
+    r.primary=pat?'ride':null; r.chip='rideSide'
+    return pat ? [['rideMain',pat],['rideSide',down]] : [['rideSide',down]]
+  }
   if((!r.primary || r.primary==='interact' && kind==='fish' && left[0].what!=='pet' && !land(left[0]))) {
     const had=r.primary
     r.primary='ride'

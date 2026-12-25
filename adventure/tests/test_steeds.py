@@ -839,6 +839,31 @@ class Lesson(unittest.TestCase):
         run(f, 1.6)
         self.assertEqual(1, f.players[0]['ride']['lent'])
 
+    def test_a_round_ended_by_closing_the_game_is_named_once(self):
+        def riding(f):
+            f.seen[0]['reins_out'] = 1
+            f.players[0].pop('ride', None)
+        _, f = Saves.reload(self, riding)
+        f.grace[:] = [f.now+9999]*2
+        f.notices[0] = None
+        run(f, 1)
+        self.assertIn('没跑完', f.notices[0][1])
+        f.notices[0] = None
+        run(f, 1)
+        self.assertNotIn('没跑完', str(f.notices[0]))
+
+    def test_on_the_course_the_big_key_does_not_let_one_down(self):
+        f = self.start()
+        self.talk(f)
+        run(f, 1.6)
+        still = f.steed_do(0)
+        f.players[0]['ride']['v'] = 150
+        Client.setUpClass()
+        r = Client('node').node('''const go=d=>{ const r={primary:null,chip:null}, got=M.pickRide(r,M.offers(index,{trip:{mount:{do:d}}}),null,false,1e9).map(([k,o])=>[k,o.what]); return [r.primary,r.chip,got] }
+          out(['''+'go(%s),go(%s)])' % (json.dumps(still), json.dumps(f.steed_do(0))))
+        self.assertEqual(['ride', 'rideSide', [['rideMain', 'pet'], ['rideSide', 'off']]], r[0])
+        self.assertEqual([None, 'rideSide', [['rideSide', 'off']]], r[1])
+
     def test_a_flag_counts_when_galloping_past(self):
         f = self.start()
         self.talk(f)
@@ -856,6 +881,19 @@ class Lesson(unittest.TestCase):
             for k in range(41):
                 x, y = (int((a[n]+(b[n]-a[n])*k/40)//24) for n in (0, 1))
                 self.assertTrue(MAPS[RANCH]['rows'][y][x] in PASSABLE or (x, y) in JUMPS[RANCH], (x, y))
+
+    def test_the_arrow_lies_on_nobody(self):
+        out = subprocess.run(['node', '--input-type=module', '-e', f'''
+          const {{ arrowSide }} = await import({json.dumps((Path(__file__).parents[1] / 'web/steeds.js').as_uri())}), at = (x, bodies) => arrowSide(1, Math.PI, x, 400, bodies)
+          const free = at(700, []), near = at(700, [[644, 392]]), on = [702, 698, 704].map(x => at(x, [[644, 392]])), gone = at(700, [[400, 392]])
+          console.log(JSON.stringify([free, near, on, gone]))'''], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', out.stderr)
+        free, near, on, gone = json.loads(out.stdout)
+        self.assertEqual((math.pi, math.pi), (free, gone))
+        self.assertNotEqual(math.pi, near)
+        self.assertEqual([near]*3, on)  # it does not jump about
+        u, v = 700+math.cos(near)*56, 376+math.sin(near)*52
+        self.assertTrue(abs(u-644) > 26 or not 338 <= v <= 404)
 
     def test_the_borrowed_horse_stays_on_the_ranch(self):
         f = self.start()

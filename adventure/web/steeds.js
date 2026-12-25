@@ -500,6 +500,16 @@ export function drawAir(c,z,t) {
   }
   c.restore()
 }
+// Where round the rider the arrow lies: towards the goal, or a little aside when somebody stands just
+// there (bodies: feet and half the width). It stays on a side for as long as that is free, so that it does not jump about.
+const sides=[0,0]
+export function arrowSide(i,a,x,y,bodies) {
+  const free=off=>{ const u=x+Math.cos(a+off)*56, v=y-24+Math.sin(a+off)*52
+    return bodies.every(([p,q,r=26])=>Math.abs(p-u)>r || v<q-54 || v>q+12) }
+  if(free(0)) sides[i]=0
+  else if(!sides[i] || !free(sides[i])) sides[i]=[.6,-.6,.9,-.9,1.2,-1.2,1.5,-1.5].find(free) ?? 0
+  return a+sides[i]
+}
 // The riding lesson: two flags, the next one waving, arrows at your feet.
 export function lesson(art,c,index,s,region,me,pos,view,t) {
   const L=index.mounts?.lesson
@@ -525,8 +535,10 @@ export function lesson(art,c,index,s,region,me,pos,view,t) {
     const goal=lent===1 && x>L.wall ? L.over : lent===2 && x<L.wall ? L.round : end
     if(who.ride.ph!=='ride' || d<70) return
     const a=Math.atan2(goal[1]-y,goal[0]-x), k=Math.sin(t*6)*4
+    const q=arrowSide(i,a,x,y,[...pos.map((p,n)=>p && [...p.slice(0,2),s.players[n]?.ride?48:26]).filter((p,n)=>p && n!==i && s.players[n]?.region===region),
+      ...(s.scene.trip?.spots||[]).filter(o=>!o.roadMoving).map(o=>[o.x*24+12,o.y*24+12])])
     // Round horse and rider together, so that it never lies on a face.
-    c.save(); c.translate(x+Math.cos(a)*(56+k),y-24+Math.sin(a)*(52+k)); c.rotate(Math.atan2(Math.sin(a)*.72,Math.cos(a)))
+    c.save(); c.translate(x+Math.cos(q)*(56+k),y-24+Math.sin(q)*(52+k)); c.rotate(Math.atan2(Math.sin(a)*.72,Math.cos(a)))
     c.fillStyle='#3a2418'; c.beginPath(); c.moveTo(13,0); c.lineTo(-7,-10); c.lineTo(-3,0); c.lineTo(-7,10); c.fill()
     c.fillStyle='#ffd65a'; c.beginPath(); c.moveTo(10,0); c.lineTo(-4,-7); c.lineTo(-1,0); c.lineTo(-4,7); c.fill(); c.restore()
   }]))

@@ -74,8 +74,6 @@ class Reins:
         self.reins_reared = [False, False]
         # just received the reins, and she has not gone back into the gym yet
         self.reins_stay = [False, False]
-        # on the course at the last look, and a round broken off of which nothing was said yet
-        self.reins_on, self.reins_broken = [False, False], [False, False]
 
     # ---- In the yard or in the gym ----
     def suzuno_teaches(self):
@@ -350,14 +348,16 @@ class Reins:
 
     def reins_broke_off(self, i):
         """Says it once when a round ended before its end, as soon as there is time to read it."""
-        on = self.reins_course(i)
-        if self.reins_on[i] and not on and 'reins' not in self.seen[i]:
-            self.reins_broken[i] = True
-        self.reins_on[i] = on
-        if on or 'reins' in self.seen[i]:
-            self.reins_broken[i] = False
-        elif self.reins_broken[i] and not self.mount_busy(i) and not self.offline[i]:
-            self.reins_broken[i] = False
+        out = self.seen[i].get('reins_out')  # kept with the save: a round also ends when the game is closed
+        if 'reins' in self.seen[i]:
+            self.seen[i].pop('reins_out', None)
+        elif self.reins_course(i):
+            if not out:
+                self.seen[i]['reins_out'] = 1
+                self.want_save = True
+        elif out and not self.mount_busy(i) and not self.offline[i]:
+            del self.seen[i]['reins_out']
+            self.want_save = True
             self.notice(i, '这一圈没跑完，烈焰马自己回去了。想再跑，去找铃野。')
 
     def reins_tick(self, i, r):
