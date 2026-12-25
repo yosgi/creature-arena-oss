@@ -1,7 +1,7 @@
 """Type-aware team suggestions for a known opponent. Uses the battle core's own type chart."""
 from creatures.field_data import CATALOG, FORMS
 from creatures.roster import read
-from i18n import listing, say
+from i18n import say
 
 CHART = read('data/battle_config.json')['type_chart']
 
@@ -44,22 +44,16 @@ def suggest(book, foes, size=6, pool=None):
     return [lead] + [n for n in ranked if n != lead]
 
 
-def verdict(form, foe):
-    offense, defense = edge(form, foe)
-    if offense > 1 and defense <= 1:
-        return '有利'
-    if defense > 1 and offense <= 1:
-        return '不利'
-    return '一般'
-
-
 def advice(form, foe):
+    """How the partner in front stands against this opponent, as a trainer would say it."""
     offense, defense = edge(form, foe)
-    bits = []
     if offense > 1:
-        bits.append(say('招式克制{mon}', mon=FORMS[foe]))
-    if defense < 1:
-        bits.append('不怕它的属性招式')
+        line = ('{mon}正好克制{foe}，就让它打头阵吧。' if defense <= 1
+                else '{mon}和{foe}互相克制，谁快谁占便宜。')
     elif defense > 1:
-        bits.append('小心被克制')
-    return listing(bits, '，') or '属性上互不克制'
+        line = '{mon}怕{foe}的招式，换个伙伴打头阵会轻松些。'
+    elif defense < 1:
+        line = '{foe}的招式伤不了{mon}多少，可以慢慢来。'
+    else:
+        line = '{mon}和{foe}谁也不怕谁，就看你们的配合了。'
+    return say(line, mon=FORMS[form], foe=FORMS[foe])

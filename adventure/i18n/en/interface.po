@@ -972,8 +972,8 @@ msgid "✦ 闪光伙伴 ✦"
 msgstr "✦ Shiny partner ✦"
 
 #: web/field/reward.js
-msgid "你的第一只伙伴！"
-msgstr "Your very first partner!"
+msgid "第一个加入的新伙伴！"
+msgstr "Your first new partner!"
 
 #: web/field/reward.js
 msgid "伙伴册 +1"

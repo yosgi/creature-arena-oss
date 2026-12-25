@@ -71,6 +71,7 @@ export {
 export { freedLine, duplicates, quoteMatches, askNonceNow, crewShortcut } from './field/crew.js'
 export { scrollGuide } from './field/guide.js'
 export { actionButton } from './field/action_dock.js'
+export { missed as actionMissed } from './field/mate.js'
 export { arriving } from './field/arriving.js'
 export { battleUI, updateBattle } from './field/battle_bar.js'
 
@@ -263,8 +264,9 @@ export function mount(ui, transmit, message, sound, icon, evolving, hush) {
   $('journalQuick').onclick=()=>openMenu('journal')
   $('quickBall').onclick=cycleBall
   for(const tab of $('fieldMenuTabs').children) tab.onclick=()=>openMenu(tab.dataset.menuPage)
-  $('reel').onclick=()=>send('reel')
-  $('cutLine').onclick=()=>send('reel','cut')
+  $('reel').onclick=pullUp
+  // On a phone it lies where the rod button was a moment ago.
+  $('cutLine').onclick=()=>{ if(!fishing.hasty()) send('reel','cut') }
   townUi.mount(send,beep,art,ids)
   fishing.mount(send,beep,new Proxy({},{get:(_,k)=>map?.forms?.[k]||map?.names?.[k]}))
   const dialog=$('fieldSheet')
@@ -490,6 +492,9 @@ export function update(s,me) {
   })
 }
 
+// Pull the rod up, telling what this page shows: its float may go under a little before the server's.
+function pullUp() { send('reel',fishing.biting()?'bite':null) }
+
 export function tap(e) {
   if(!view || !state || townUi.active() || arriving()) return
   const x=Math.round(view.x+e.clientX*view.w/innerWidth), y=Math.round(view.y+e.clientY*view.h/innerHeight)
@@ -500,7 +505,7 @@ export function tap(e) {
   if(state.scene.lines[seat]) {
     const {x:a,y:b}=state.scene.lines[seat]
     if(fishing.active()) return
-    if(Math.hypot(a*tile+12-x,b*tile+12-y)<32) send('reel')
+    if(Math.hypot(a*tile+12-x,b*tile+12-y)<32) pullUp()
     else if('.,=+'.includes(map.rows[j]?.[i])) send('move',[x,y])
     return
   }
@@ -589,6 +594,8 @@ function tripUpdate(a){
 export function reelActive() { return fishing.active() }
 export function reelHelping() { return fishing.helping() }
 export function reelTap(key) { fishing.tap(key) }
+export function reelLate(letter) { return fishing.lateKey(letter) }
+export function reelPulled(key) { fishing.pulled(key) }
 // In a Maple Bridge minigame or on the train, keys go there first. Leaving the field (battle,
 // results) hides the minigame, or its panel would cover the battle and keep taking the confirm key;
 // the next field snapshot reopens it.

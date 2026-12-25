@@ -432,7 +432,8 @@ class Life:
 
     def reel(self, f, i, value=None):
         """Pull up. Only inside the window of the real bite does the fish hook (judged by the
-        server with some network tolerance); then the reeling game starts.
+        server with some network tolerance); then the reeling game starts. `bite` says that the
+        page already shows the float pulled under, which may be a little ahead of this clock.
         """
         line = self.lines[i]
         if not line:
@@ -444,7 +445,7 @@ class Life:
                 f.notice(i, '你剪断了线。')
             return
         now = f.now
-        if now < line['bite']:
+        if now < line['bite']-(fishing.AHEAD if value == 'bite' else 0):
             return f.notice(i, '等浮漂猛沉再提竿。')
         if now >= line['end']:
             self.lines[i] = None

@@ -63,6 +63,7 @@ class Dialogue:
         # Talks said only once whose reader lost the connection: [key, region, ticket], oldest first.
         self.unread = [[], []]
         self.returned = [{}, {}]  # talk said only once -> how often it came back and was not closed
+        self.counted = [None, None]  # ticket of the open panel that number belongs to
         self.read = [{}, {}]  # talk said only once -> ticket of the panel the trainer closed
 
     # ---- Scenes without a place ----
@@ -135,7 +136,14 @@ class Dialogue:
         """The connection of this trainer broke: called before the panel closes."""
         key = self.open_once(i)
         if key:
+            self.returned[i][key] = self.returns(i, key)
             self.owe_talk(i, key, self.panel[i][1])
+
+    def returns(self, i, key):
+        """How often this talk came back. One that the story opened anew starts at 0."""
+        if self.panel[i] and self.panel[i][0] == key and self.panel[i][1] != self.counted[i]:
+            return 0
+        return self.returned[i].get(key, 0)
 
     def owe_talk(self, i, key, ticket=0):
         """This trainer has yet to read a talk said only once."""
@@ -156,6 +164,7 @@ class Dialogue:
         """This page may be broken: if its reader leaves with it open, it stays away."""
         if key in once_talks():
             self.returned[i][key] = RETURNS
+            self.counted[i] = self.panel[i] and self.panel[i][1]
             self.want_save = True
 
     def talk_back(self, i):
@@ -179,6 +188,7 @@ class Dialogue:
             if talks[key].ready:
                 asked(talks[key].ready, self, i)
             self.returned[i][key] = self.returned[i].get(key, 0)+1
+            self.counted[i] = self.ticket
             self.want_save = True  # the save knows how often
             if not asked(self.actions, i):  # the page cannot be written
                 self.panel[i] = None
@@ -228,7 +238,7 @@ class Dialogue:
             row.update({key: z for key, once in once_talks().items()
                         if once.mark and done.get(once.mark) in (True, key)})
             out.append([] if self.solo and i else [
-                (key, at, self.returned[i].get(key, 0)) for key, at in row.items()])
+                (key, at, self.returns(i, key)) for key, at in row.items()])
         return out
 
     def load_unread(self, saved):

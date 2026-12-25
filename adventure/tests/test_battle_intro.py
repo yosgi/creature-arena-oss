@@ -51,6 +51,44 @@ class Pure(unittest.TestCase):
         self.assertGreater(len(kinds), 15)
         self.assertEqual(set(kinds), {'grass', 'indoor', 'snow', 'cave', 'sand'})
 
+    def sky(self, *asked):
+        return node('return %s.map(a=>m.skyOver(...a))' % json.dumps(asked))
+
+    def test_the_sky_is_the_one_over_the_field(self):
+        def light(hex):
+            return sum(int(hex[i:i+2], 16) for i in (1, 3, 5))/3
+        early, noon, evening, night = self.sky([6.9*60], [12*60], [18*60], [23*60])
+        self.assertEqual([0, 0, 0, 1], [s['stars'] for s in (early, noon, evening, night)])
+        self.assertGreater(light(early['bands'][4]), 200)  # nearly seven in the morning is day
+        self.assertLess(light(night['bands'][0]), 60)
+        self.assertEqual([True, True, False], [s['clouds'] for s in (early, noon, night)])
+        self.assertEqual([1, 1, 1], noon['tint'])
+        self.assertLess(night['tint'][0], .6)
+        # Nothing jumps from one minute to the next, midnight included.
+        day = self.sky(*([m] for m in range(0, 1441, 4)))
+        for a, b in zip(day, day[1:]):
+            for x, y in zip(a['bands'], b['bands']):
+                self.assertLess(abs(light(x)-light(y)), 12)
+        self.assertEqual(day[0], day[-1])
+
+    def test_the_weather_too(self):
+        from world.sky import SKY, RAIN_TURN
+        snow = dict(particles='snow')
+        for weather in {*SKY, *RAIN_TURN}:
+            for hour in (0, 6, 12, 18):
+                clear, now, cold = self.sky([hour*60], [hour*60, weather], [hour*60, weather, snow])
+                wet = weather not in ('晴', '薄雾')
+                self.assertEqual(('rain' if wet else '', 'snow' if wet else ''), (now['fall'], cold['fall']), weather)
+                self.assertEqual(weather == '晴', clear == now, weather)
+                if weather != '晴':
+                    self.assertEqual((0, False), (now['stars'], now['clouds']))
+
+    def test_the_intro_gets_the_hour_and_the_weather(self):
+        start = (WEB / 'game/battle_start.js').read_text(encoding='utf-8')
+        self.assertIn('minutes: fieldMinutes, weather: fieldWeather', start)
+        self.assertIn("noteTime(state.scene.minutes ?? 720, state.scene.trip?.sky || '')",
+                      (WEB / 'game/connection.js').read_text(encoding='utf-8'))
+
     def test_both_seats_say_the_same_line(self):
         lines = node("const n={mine:'喵喵',foe:'可达鸭'};return [m.introLine('abc',n),m.introLine('abc',n),"
                      "...Array.from({length:40},(_,k)=>m.introLine('f'+k,n)),m.introLine('',n),m.introLine('abc',{...n,trial:'潮汐道馆'})]")
@@ -121,6 +159,12 @@ class Lifecycle(unittest.TestCase):
         got = node(FAKE_PAGE + "const it=make();begin(it);run(2000);it.ready(3);run(500);it.open(null);run(500);"
                    "const gone=nodes.every(n=>n.gone);begin(it,{id:'f2'});return [gone,it.busy,it.id]")
         self.assertEqual(got, [True, True, 'f2'])
+
+    def test_every_scene_is_built(self):
+        looks = [dict(), dict(particles='snow', detail='snow'), dict(roof=1), dict(crystal=1)]
+        got = node(FAKE_PAGE + "let n=0;const it=make();for(const look of %s)for(const indoor of [false,true])for(const weather of ['','薄雾','雷雨'])for(const minutes of [undefined,0,414,1080]){"
+                   "begin(it,{id:'f'+n++,look,indoor,weather,minutes})}return n" % json.dumps(looks))
+        self.assertEqual(96, got)
 
     def test_reduced_motion_opens_without_an_ending(self):
         got = node(FAKE_PAGE + 'const it=make({reduced:()=>true});begin(it);return [it.busy,it.ready(3),nodes.every(n=>n.gone),queue.length]')
