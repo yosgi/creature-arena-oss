@@ -24,8 +24,9 @@ export function reach(a, b, free) {
 }
 // How much somebody at q loses when the partner stands at p: their face and hands, or the partner itself
 // behind them.
+// q[2]: by how much it is wider than a person.
 const covers = (p, q) => {
-  const dx = Math.abs(p[0] - q[0]), dy = p[1] - q[1]
+  const dx = Math.abs(p[0] - q[0]) - (q[2] || 0), dy = p[1] - q[1]
   if (dx >= HALF || dy <= -30 || dy >= FRONT) return 0
   return dy > -6 ? 1 : dx < 14 ? .45 : .15
 }
@@ -35,7 +36,7 @@ export function cost(p, at, owner, look, near, free) {
   let sum = 0
   for (const q of [at, owner, hands, ...look]) sum += covers(p, q) * 100
   if (gap(p, at) < 26) sum += 100
-  for (const q of near) sum += covers(p, q) * 60 + (gap(p, q) < 20 ? 60 : 0)
+  for (const q of near) sum += covers(p, q) * 60 + (gap(p, q) < 20 + (q[2] || 0) ? 60 : 0)
   // Right behind something solid, such as hay or a wall, it is hidden, or shows through it.
   if (!free(p[0], p[1] + 16) || !free(p[0], p[1] + 34)) sum += 45
   return sum

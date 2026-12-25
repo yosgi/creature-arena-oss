@@ -154,5 +154,7 @@ def view(field, z):
         return {}
     field.ranch_acts = {k: a for k, a in field.ranch_acts.items() if field.now-a['at'] < KEEP}
     return dict(ranch=dict(t=round(field.now, 2), hour=round(field.life.hour(field.now), 2),
-                           uneasy=lake_smells(field), acts=field.ranch_acts,
+                           # who is being called right now, and where Amu goes to the lamb
+                           called=[i for i, panel in enumerate(field.panel) if panel and panel[0] == 'ranch_call'],
+                           beside=field.ranch_beside, uneasy=lake_smells(field), acts=field.ranch_acts,
                            bearer=field.farm_bearer()))

@@ -159,13 +159,29 @@ class Flight(unittest.TestCase):
                 views = node(f'''
                   const R = await import({page('ranch_people.js')}), out = []
                   for (let n = 0; n < 500; n++) {{
-                    const t = 5 + n / 50, trip = {{ ranch: {{ t, hour: 10, acts: n > 100 ? {{ bird: {{ at: 7, spot: [1044, 420], form: 'pidgeot' }} }} : {{}} }}, spots: [], point: n > 40 && n < 95 ? {{ id: 'ranch_call' }} : null }}
+                    const t = 5 + n / 50, trip = {{ ranch: {{ t, hour: 10, acts: n > 100 ? {{ bird: {{ at: 7, spot: [1044, 420], form: 'pidgeot' }} }} : {{}} }}, spots: [], point: null }}; trip.ranch.called = n > 40 && n < 95 ? [0, 1] : []
                     out.push([0, 1].map(() => [0, 1].map(k => R.camera(trip, k, 950, 440, [950 + k * {far}, 440], t, true).slice(0, 2))))
                   }}
                   console.log(JSON.stringify(out))''')
                 self.assertTrue(all(first == second and first[0] == first[1] for first, second in views))
                 moved = any(first[0] != [950, 440] for first, _ in views[200:])
                 self.assertEqual(far == 24, moved)
+
+    def test_only_whoever_is_called_looks_away(self):
+        """In two halves the friend goes on seeing themselves; in one picture nothing moves for one of them."""
+        for shared, parted in ((False, True), (True, False)):
+            views = node(f'''
+              const R = await import({page('ranch_people.js')}), out = []
+              for (let n = 0; n < 200; n++) {{
+                const t = 5 + n / 50, trip = {{ ranch: {{ t, hour: 10, acts: {{}}, called: n > 20 ? [0] : [] }}, spots: [] }}
+                out.push([0, 1].map(() => [0, 1].map(k => R.camera(trip, k, 500 + k * 900, 440, [560 + k * 900, 440], t, {str(shared).lower()}, {str(parted).lower()}))))
+              }}
+              console.log(JSON.stringify(out))''')
+            self.assertTrue(all(first == second for first, second in views))
+            self.assertTrue(all(first[1][:2] == [1400, 440] for first, _ in views))
+            # He is as far beside the middle as the trainer was before.
+            self.assertEqual([500, 440] if shared else [32*24+12-60, 30*24+12], views[-1][0][0][:2])
+            self.assertEqual([False, 1] if parted else [], views[-1][0][0][2:])
 
     def test_other_maps_have_no_ranch(self):
         got = node(f'''

@@ -210,14 +210,17 @@ function shared(t, talk, split, find) {
   s.k = away ? +s.on : clamp(s.k + (s.on ? dt : -dt) / TURN, 0, 1)
   return { on: s.on, at: s.at, k: ease(s.k) }
 }
-// Where that picture is, or null when it cannot hold both trainers, whoever speaks and the thing they talk
-// about above the box.
+// Where that picture is, or null when it cannot hold both trainers above the box. Whoever speaks is in it
+// and, when there is room, what else they talk about. Somebody who speaks from afar, on their way out,
+// does not part two trainers who stand together: the picture goes as far towards them as it can.
 function gathered({ people, speakers, groups, floor, corner, w, h, from }) {
-  const said = speakers.filter(Boolean).map(q => bodyAt(q))
-  for (const level of [LEVELS[0], LEVELS[3]]) {
-    const all = union([...groups(level), ...said]), low = floor([0, 0, w, h]) - GAP
+  const said = speakers.filter(Boolean).map(q => bodyAt(q)), alone = people.map(q => bodyAt(q.at, q)), low = floor([0, 0, w, h]) - GAP
+  for (const company of [[...groups(LEVELS[0]), ...said], [...groups(LEVELS[3]), ...said], [...alone, ...said], alone]) {
+    const all = union(company)
     if (all[2] - all[0] > w - 2 * GAP || all[3] - all[1] > low - 2 * GAP) continue
-    const x = (all[0] + all[2] - w) / 2, y = clamp((from[0][1] + from[1][1]) / 2, all[3] - low, all[1] - GAP), at = corner(x, y, h), b = moved(all, [-at[0], -at[1]])
+    const far = company === alone && said.length ? union(said) : null, x = (all[0] + all[2] - w) / 2
+    const at = corner(far ? clamp((far[0] + far[2] - w) / 2, all[2] + GAP - w, all[0] - GAP) : x,
+      clamp(far ? (far[1] + far[3] - low) / 2 : (from[0][1] + from[1][1]) / 2, all[3] - low, all[1] - GAP), h), b = moved(all, [-at[0], -at[1]])
     if (b[0] > -1 && b[1] > -1 && b[2] < w + 1 && b[3] < low + GAP) return at
   }
   return null

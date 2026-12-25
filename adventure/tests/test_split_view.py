@@ -362,6 +362,18 @@ class OneTalk(unittest.TestCase):
           out([res.every(Boolean),!!far.half,!!alone.half])""")
         self.assertEqual([True, True, True], got)
 
+    def test_only_the_trainers_and_the_speaker_have_to_fit(self):
+        """Something else the talk is about may lie so low that it does not fit above the box."""
+        got = node(ARRANGE+self.BOX+"""
+          const p=[804,684], lamb=[{box:[792,752,828,784]}], res=[]
+          for(const q of [[828,636],[780,636],[828,660],[780,684]]) for(const s of [[804,708],[780,756],p]) {
+            t+=5; res.push(...whole(look(p,q,{...talk,right:1,things:[lamb,lamb],speakers:[s,s]}))) }
+          // He speaks while he runs away: still one picture, never further from him.
+          t+=5; const near=look(p,[780,684],{...talk,right:1,speakers:[p,p]}).at[0]; t+=5
+          const away=look(p,[780,684],{...talk,right:1,speakers:[[770,960],[770,960]]})
+          out([...res,...whole(away),away.at[0][1]>=near[1]])""")
+        self.assertTrue(all(got), got)
+
     def test_it_comes_and_goes_without_a_jump(self):
         got = node(ARRANGE+self.BOX+"""
           t+=5; let old=look([700,600],[1000,640],{right:1}), jump=0, seen=[]

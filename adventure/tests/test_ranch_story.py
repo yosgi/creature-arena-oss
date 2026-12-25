@@ -12,7 +12,7 @@ from stories.ranch import (
 )
 from test_unread_talks import Talks
 from world.places import SPOTS
-from world.regions import MAPS, Z, cell, center
+from world.regions import MAPS, Z, cell, center, clear
 
 
 class RanchStoryTest(unittest.TestCase):
@@ -360,6 +360,7 @@ class RanchStoryTest(unittest.TestCase):
             field.tick(.05)
         self.assertEqual(CALL, field.panel[0][0])
         self.assertIsNone(field.panel[1])
+        self.assertEqual([0], field.trip_story(1)['ranch']['called'])  # both pages know whose view turns
         self.assertEqual((1, 0), (self.notes(0, '着急地喊人'), self.notes(1, '着急地喊人')))
         field.players[1]['pos'] = center(26, 27)
         field.tick(.05)
@@ -583,6 +584,26 @@ class RanchStoryTest(unittest.TestCase):
         field.tick(.05)
         self.assertEqual((RANCH, *HERDER_OUTSIDE), field.life.post(HERDER))
 
+
+    def test_amu_stands_where_nobody_hides_the_other(self):
+        """From all sides, the friend beside: before the battle and after it."""
+        field, around = self.start(), [(33, 27), (34, 28), (35, 29), (34, 30), (33, 30), (32, 30), (31, 29), (32, 28), (33, 31), (32, 31)]
+        for x, y in around:
+            for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                field.players[0].update(region=RANCH, pos=center(x, y))
+                field.players[1].update(region=RANCH, pos=center(x+dx, y+dy))
+                field.ranch_room()
+                u, v = center(*field.ranch_beside)
+                self.assertTrue(clear((u, v), RANCH))
+                for p in field.players:
+                    a, b = p['pos']
+                    self.assertTrue(abs(a-u) >= 20 or abs(b-v) >= 46, (x, y, dx, dy, field.ranch_beside))
+        # It is told to the page, and he stays there while the place is free.
+        there = field.ranch_beside
+        self.assertEqual(there, field.trip_story(0)['ranch']['beside'])
+        field.players[0]['pos'] = field.players[1]['pos'] = center(20, 30)
+        field.ranch_room()
+        self.assertEqual(there, field.ranch_beside)
 
 
 class Thanks(Talks):
