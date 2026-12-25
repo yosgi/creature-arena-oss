@@ -31,6 +31,7 @@ JUMPS.setdefault(TOWN, set()).update((_x+_n, _y) for _x, _y, _k in FENCES for _n
 ON_TIME, OFF_TIME = 1.35, .5
 # distance it runs up from; without that much free ground it comes out of a ball
 GLIDE, GLIDE_MIN = 180, 64
+MOUNT_WIDE = 20  # nobody gets off this close to the middle of another mount
 BERTH = 60  # how far from a person a mount stops beside them: the rider gets off in between
 BERTH_NEAR = 74  # stopping this close to somebody means them
 STOP_NEAR = 100  # ride there first when the target is further than this, then get off
@@ -100,8 +101,8 @@ class Steeds:
 
     def steed_beside(self, i, at, skip=(), far=26, off=False):
         """A place to stand beside `at`: left or right, then above or below, else the same place.
-        off: for a rider who gets off: not in somebody, not before the friend, and near the person
-        they stopped at.
+        off: for a rider who gets off: not in somebody, not before the friend or in the friend's mount,
+        and near the person they stopped at.
         """
         from field.placing import clash  # which imports the stories, and those import this
         z = self.players[i]['region']
@@ -115,8 +116,9 @@ class Steeds:
                     and all(math.dist(spot, s) > 16 for s in skip)):
                     free.append(spot)
         if off:
-            friend, person = self.steed_friend(i), self.steed_person(z, at)
+            friend, person, mount = self.steed_friend(i), self.steed_person(z, at), self.steed_mate(i)
             alone = [s for s in free if not self.hides(s, z)]
+            alone = [s for s in alone if not mount or math.dist(s, mount) > MOUNT_WIDE] or alone
             free = [s for s in alone if not friend or not clash(s, friend, False)] or alone or free
             if person:
                 free.sort(key=lambda s: abs(math.dist(s, person)-(BERTH-26)))
@@ -134,6 +136,15 @@ class Steeds:
             return None
         r = q.get('ride')
         return r.get('to') or r['at'] if r else q['pos']
+
+    def steed_mate(self, i):
+        """Where the friend's own mount is, ridden, just left or waiting, or None."""
+        q, z = self.players[1-i], self.players[i]['region']
+        if self.rider_mate(i) is not None:
+            return None
+        r = q.get('ride') or q.get('moor')
+        # A borrowed one is on its way home already.
+        return r['at'] if r and r['z'] == z and not (r.get('lent') and 'way' in r) else None
 
     def steed_park(self, i, r, walls):
         """Whoever lets go near a person is taken to a place beside them, the friend to the other
