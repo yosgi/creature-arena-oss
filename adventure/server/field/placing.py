@@ -415,8 +415,8 @@ class Placing:
         for key, at in self.play_at.items():
             thing = self.now-at < SHOWS and self.play_near(i, key)
             if thing:
-                x, y = center(*thing['at'])
-                return [x, y-TILE]
+                (x, y), (dx, dy) = center(*thing['at']), thing.get('aim', (0, -1))
+                return [x+dx*TILE, y+dy*TILE]
         return None
 
     def beaten(self, i):
