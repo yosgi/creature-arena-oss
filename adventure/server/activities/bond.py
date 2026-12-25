@@ -77,6 +77,19 @@ def seconds(text):
     return min(5, 1.6+.15*len(text))
 
 
+class RacePlan:
+    """The search for a place to run, from where the two stand (key). found: None while it goes on,
+    False when there is none. A copy of the room (rooms/rewind.py) cannot hold a search under way, so
+    it leaves that out, and the search begins again after going back."""
+
+    def __init__(self, key):
+        self.key = key
+        self.search = self.found = None
+
+    def __getstate__(self):
+        return dict(vars(self), search=None)
+
+
 class Bond:
     """Mixed into Field."""
 
@@ -108,7 +121,7 @@ class Bond:
         self.meal = None
         self.five = None
         self.race = None
-        self.race_plan = None  # looking for a place to run: dict(key, search, found)
+        self.race_plan = None  # looking for a place to run
         self.race_until = None  # both agreed; until then the search may take
         self.bond_fx = None
         self.answer_at = None  # the companion's answer: (time, invitation)
@@ -635,22 +648,28 @@ class Bond:
         a, b = self.players
         key = a['region'], cell(a['pos']), cell(b['pos'])
         plan = self.race_plan
-        if not plan or plan['key'] != key:
-            plan = self.race_plan = dict(key=key, search=self.race_search(), found=None)
-        if plan['found'] is None:
+        if not plan or plan.key != key:
+            plan = self.race_plan = RacePlan(key)
+        if plan.found is None:
+            plan.search = plan.search or self.race_search()
             until = self.stopwatch()+SLICE
-            while plan['found'] is None:
+            while plan.found is None:
                 try:
-                    next(plan['search'])
+                    next(plan.search)
                 except StopIteration as end:
-                    plan['found'] = end.value or False
+                    plan.found = end.value or False
                 if self.stopwatch() >= until:
                     break
-        if not self.race_until or plan['found'] is None and self.now < self.race_until:
+        if not self.race_until:
+            if plan.found is False:  # nobody has to agree to a race that cannot be
+                self.notice(self.offer['by'], '这附近没有地方跑，换个宽敞点的地方吧。')
+                self.bond_drop()
+            return
+        if plan.found is None and self.now < self.race_until:
             return
         self.race_until = None
-        if plan['found']:
-            return self.start_race(*plan['found'])
+        if plan.found:
+            return self.start_race(*plan.found)
         for seat in self.team(0):
             self.notice(seat, '这附近没有地方跑，换个宽敞点的地方吧。')
 

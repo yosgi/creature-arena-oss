@@ -5,12 +5,14 @@ import itertools
 import re
 import unittest
 from dataclasses import replace
+from types import SimpleNamespace
 from unittest import mock
 
 from activities import bond
 from activities.bond_lines import EXCHANGES
 from activities.life import HOUR, ITEMS
 from field.wild import Field
+from rooms import rewind
 from rooms.session import Adventure
 from stories import registry
 from world.regions import OUTDOORS, REGION_IDS, TILE, Z, center, route
@@ -455,6 +457,51 @@ class Playful(unittest.TestCase):
                     self.assertEqual(spots, [p['pos'] for p in f.players])
             self.assertGreater(ways.call_count, 1)
         self.assertIsNotNone(f.race)
+
+    def test_the_room_can_go_back_at_any_moment_of_a_race(self):
+        """rooms/rewind.py copies the whole game, also while a place to run is looked for."""
+        def slow(f):
+            f.stopwatch = itertools.count().__next__  # one way in each step
+            return f
+
+        def back(f):
+            return slow(rewind.Copy(SimpleNamespace(field=f)).game().field)
+        f = slow(field())
+        act(f, 0, 'race')
+        back(f)
+        run(f, .02, .02)
+        self.assertIsNone(f.race_plan.found)
+        g = back(f)  # invited, looking
+        act(g, 1, 'yes', g.offer['id'])
+        self.agreed(g)
+        while f.race_plan.found is None:
+            run(f, .02, .02)
+        g = back(f)  # invited, found
+        act(g, 1, 'yes', g.offer['id'])
+        self.agreed(g)
+        f = slow(field())
+        act(f, 0, 'race')
+        act(f, 1, 'yes', f.offer['id'])
+        run(f, .02, .02)
+        self.assertTrue(f.race_until and f.race_plan.found is None)
+        g = back(f)  # agreed, looking
+        self.agreed(g)
+        self.agreed(f)
+        for part in ('goal', 'starts'):
+            self.assertEqual(f.race[part], g.race[part])
+        self.assertIsNotNone(back(f).race)  # it begins
+        run(f, .2)
+        self.assertIsNotNone(back(f).race)
+
+    def test_an_invitation_without_a_place_to_run_is_withdrawn(self):
+        f = field()
+        f.stopwatch = lambda: 0
+        with mock.patch.object(bond, 'route', return_value=[]):
+            act(f, 0, 'race')
+            run(f, .2)
+        self.assertIsNone(f.offer)
+        self.assertIn('没有地方跑', str(f.notices[0]))
+        self.assertNotIn('没有地方跑', str(f.notices[1]))
 
     def test_without_a_place_to_run_both_are_told(self):
         f = field()
