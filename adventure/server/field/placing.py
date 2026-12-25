@@ -69,6 +69,8 @@ class Placing:
 
     def init_placing(self):
         self.turn = [None, None]  # (where, what to look at or None) of a trainer who steps aside
+        # For give_way.py: the way each came, on which map, and where they were a moment ago.
+        self.heels, self.heels_in, self.stepped = [[], []], [None, None], [None, None]
         self.moved = [False, False]  # whether a trainer has not walked themselves since stepping aside
         self.stood = [([0, 0], 0), ([0, 0], 0)]  # where each trainer is, and since when
         self.yielded = [None, None]  # where the other one stood when a follower had to step aside

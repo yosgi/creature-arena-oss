@@ -67,7 +67,7 @@ class Somebody:
     def people(self, z, walking=False):
         """Pixels of everybody who stands, sits or sleeps on this map, trainers not included. walking:
         with those who are on their way."""
-        out = [r.pos for r in self.life.residents if r.z == z and (walking or not r.moving)]
+        out = [r.pos for r in self.life.residents if r.z == z and (walking or r.met or not r.moving)]
         for s in SOMEBODY.get(z, ()):
             here = self.place_now(s, z)
             if here:
@@ -81,7 +81,7 @@ class Somebody:
         if z in HALLS:
             return frozenset()
         key = (int(self.now*4), len(self.flags),
-               *(cell(r.pos) for r in self.life.residents if r.z == z and not r.moving))
+               *(cell(r.pos) for r in self.life.residents if r.z == z and (r.met or not r.moving)))
         old = self.standing.get(z)
         if old and old[0] == key:
             return old[1]

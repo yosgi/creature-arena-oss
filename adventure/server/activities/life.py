@@ -161,7 +161,7 @@ class Resident:
         self.waypoints = []
         self.next = now+8+n*.8
         self.direction = 0
-        self.moving = False
+        self.moving = self.met = False
         self.to_work = False
         self.assistant = (Assistant(n, night) if n in KEEPERS and self.inside[0] == n+OUTDOORS
                           and 'aside' in OWN_ROOMS.get(REGION_IDS[n+OUTDOORS], {}) else None)
@@ -580,10 +580,13 @@ class Life:
         held = {panel['n'] for panel in self.talk if panel and not panel['counter']}
         held.update(w[1][1] for w in f.walk_to if w and w[1][0] == 'talk')
         held.update(self.teller(f, i) for i in (0, 1))
+        from field.give_way import follow, give_way  # field.spacing imports this module
+        follow(f)
         for person in self.residents:
             if any(post(f, person) for post in registry.hooks('posts')):
                 continue
-            person.step(f.now, dt, self.night(f.now), person.n in held)
+            person.step(f.now, dt, self.night(f.now), person.n in held or give_way(f, person))
+        f.stepped = [list(p['pos']) for p in f.players]
         for person in self.residents:
             if person.assistant:
                 person.assistant.step(dt, person, self.night(f.now))
