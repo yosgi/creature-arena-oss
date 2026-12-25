@@ -207,6 +207,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         if self.mead_paw and self.mead_paw['seat'] == i:
             x, y = self.paw_place()
             return [x-40, y-16]  # its face
+        if self.rest[i] and self.rest[i]['id'] == 'mead_nest':
+            return center(54, 15)  # where the two lie: their partners wait at the rim
         at = center(*MIDDLE) if self.mead_shove[i] else self.mead_waking() or self.cart_point()
         return at if at and dist(at, self.players[i]['pos']) < 7*TILE else None
 
