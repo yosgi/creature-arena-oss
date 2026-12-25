@@ -404,6 +404,9 @@ class Life:
 
     def speak(self, f, i, n, counter):
         own = not counter and n >= len(PEOPLE) and self.residents[n]  # somebody a story added
+        if not counter:
+            for seat in f.witnesses(i):
+                f.seen[seat]['met:'+self.residents[n].shown[0]] = '1'
         if not counter and not own and any(talk(f, i, n) for talk in registry.hooks('talk')):
             self.tells[i] = f.panel[i] and (f.panel[i][0], n)
             return
@@ -744,7 +747,7 @@ class Life:
                                dict(minutes=int(self.hour(f.now)*60), day=self.day(f.now)+1,
                                     coins=self.coins[i], bag=self.bags[i].copy(),
                                     sprint=max(0, round(self.sprint[i]-f.now)), lines=lines,
-                                    people=residents, conversation=self.talk[i], haul=haul,
+                                    people=residents, met=[r[0] for r in residents if 'met:'+r[1] in f.seen[i]], conversation=self.talk[i], haul=haul,
                                     routes=routes, glints=glints, pier=PIERS.get(z),
                                     counter=z-OUTDOORS in GOODS,
                                     **self.keeper_view(z-OUTDOORS),

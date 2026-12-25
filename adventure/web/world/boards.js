@@ -158,7 +158,8 @@ export function draw(art,c,objects,{map,nameOf,shown,goal,region,people,view,t,b
     // The name over a door stays readable as well: hints go under the feet there.
     if(b.kind==='door'&&picture) keepFree([b.x-picture.w/2,b.y-picture.h/2+5,b.x+picture.w/2,b.y+picture.h/2])
     const near=people.filter(([x,y])=>Math.abs(x-b.x)<74&&y>b.foot-60&&y<b.foot+70)
-    const sort=exits?-1:Math.min(b.foot,...near.map(([,y])=>y-.5))
+    // A name on a house front belongs to the house: sorted behind somebody at its side, the house covered it.
+    const sort=exits?-1:b.kind==='door'?b.foot:Math.min(b.foot,...near.map(([,y])=>y-.5))
     const hidden=b.kind==='door'&&people.some(([x,y])=>Math.abs(x-b.x)<50&&y<b.foot-8&&b.foot-y<74)
     if(b.kind==='gate') objects.push([-3,()=>{ const g=map.gates[i]; c.globalAlpha=.34+.26*Math.sin(t*2.6); put(c,step(b.way),g.x*T+12,g.y*T+12); c.globalAlpha=1 }])
     objects.push([sort,()=>{

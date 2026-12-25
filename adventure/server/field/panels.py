@@ -110,8 +110,11 @@ class Panels:
             if key in self.flags:
                 return '路已经通了。' if key != 'reed' else '只剩几根芦苇。', []
             tag, own = SKILLS[key], ability(self.players[i]['lead'])
-            return (say('这里能用上「{tag}」。随行伙伴擅长{own}。', tag=tag, own=own),
-                    [['help', tag]] if tag == own else [])
+            if tag == own:
+                return say('{mon}擅长「{tag}」，正好能帮上忙。', mon=FORMS[self.players[i]['lead']], tag=tag), [['help', tag]]
+            other = next((self.books[i][n] for n in self.party[i] if ability(self.books[i][n]['form']) == tag), None)
+            return (say('这儿得擅长「{tag}」的伙伴来。让{mon}走在最前面，再来试试。', tag=tag, mon=FORMS[other['form']]) if other else
+                    say('这儿得擅长「{tag}」的伙伴来。队伍里还没有，先记着，以后再来。', tag=tag)), []
         if key in self.flags and key in SETTLED:
             # Used up but still in sight, such as the nest while its swarm is out.
             return SETTLED[key], []

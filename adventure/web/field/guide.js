@@ -146,11 +146,11 @@ function drawGuide(tab){
       tr('{seen} / {all} 区域　{battles} 场战斗　{coops} 次合作　{rescues} 次救援', { seen: a.visited.filter(z=>z<index.zones.length).length, all: index.zones.length, battles: stats.battles, coops: stats.coops, rescues: stats.rescues }) +
       '</p><div class="medals">' +
       BADGES.map(([id,name])=>'<span class="'+(a.badges.includes(id)?'won':'')+'">'+(a.badges.includes(id)?'◆ ':'◇ ')+name+'</span>').join('') +
-      '</div>' + (a.school?.page?school.PAGE:'') +
+      '</div><small>' + (state.saved?tr('自动存档 · 原设备可继续'):tr('存档暂不可用')) + '</small>' + (a.school?.page?school.PAGE:'') +
       '<div class="keepsakes">' + (a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong>'+(k.snap?'<canvas class="townSnap"></canvas>':'')+'<p>'+esc(k.text)+'</p></div>').join('') + '</div>' +
       '<div class="travelNotes">' +
-      [a.first,a.evolution,...Object.values(a.story),...a.log.slice().reverse()].filter(Boolean).map(line=>'<p>'+line+'</p>').join('') + '</div><small>' +
-      (state.saved?tr('自动存档 · 原设备可继续'):tr('存档暂不可用')) + '</small>'
+      // What the story keeps is often in the log as well; it is told once.
+      [...new Set([a.first,a.evolution,...Object.values(a.story),...a.log.slice().reverse()])].filter(Boolean).map(line=>'<p>'+line+'</p>').join('') + '</div>'
     // on the day of departure they had not met Ampharos yet; there is another photo with it
     art.photo($('pairPhoto'),state.players,[0,0],false,false)
     for(const [id,,paint] of album)paint($(id))

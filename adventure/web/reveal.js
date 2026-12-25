@@ -1,6 +1,6 @@
 // Dialogue lines appear phrase by phrase, and a new line cannot be pressed away before there was
 // time to read it. A line heard before shows at once.
-const STEP = 42, REST = 450, SHORTEST = 1000, LONGEST = 2800
+const STEP = 24, REST = 300, SHORTEST = 600, LONGEST = 1500
 const heard = new Set()
 
 // Reading length: Latin letters count less than Chinese characters.

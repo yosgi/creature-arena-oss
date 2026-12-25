@@ -103,6 +103,15 @@ class TownTest(unittest.TestCase):
                 if night:
                     self.assertEqual(r.pos, center(*r.inside[1:]))
 
+    def test_the_list_of_people_holds_only_whom_one_has_talked_to(self):
+        self.b.update(region=1)
+        met = lambda i: self.f.view(i)['met']
+        self.assertEqual([[], []], [met(0), met(1)])
+        self.use(dict(talk=0))
+        self.assertEqual([[0], []], [met(0), met(1)])
+        self.life.speak(self.f, 0, 4, False)  # also one with a part in the story
+        self.assertEqual([0, 4], met(0))
+
     def test_shop_and_replay(self):
         for key in ('lab', 'tackle_shop', 'bakery'):
             n = ROOM_POS['room.'+key]

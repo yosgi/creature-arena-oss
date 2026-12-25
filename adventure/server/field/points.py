@@ -141,10 +141,9 @@ class Points:
             return
         if key not in self.seen[i]:
             self.mark(i, key, s['name'])
-            self.record(
-                i,
-                say('在{place}发现了{what}', place=place_name(self.players[i]['region']),
-                    what=s['hint'] if s['kind'] == 'elite' else s['name']))
+            place, what = place_name(self.players[i]['region']), s['hint'] if s['kind'] == 'elite' else s['name']
+            self.record(i, say('第一次走进{place}', place=place) if what == place else
+                        say('在{place}发现了{what}', place=place, what=what))
         if s['kind'] == 'elite' and s['stage'] < 4:
             # Each mark points to the next one. The trainer still has to walk there and look.
             # The den (3) writes progress too. Progress is shared, so the friend may walk straight
