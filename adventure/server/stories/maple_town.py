@@ -358,7 +358,7 @@ class MapleTown:
     def town_lift(self, i, floor):
         z = FLOORS[floor]
         x, y = SPOTS[LIFTS[floor]]['x'], SPOTS[LIFTS[floor]]['y']
-        seats = self.leaving(i)
+        seats = self.leaving(i, z, lambda: self.town_lift(i, floor))
         if seats is None:
             return
         for seat in seats:
@@ -369,6 +369,7 @@ class MapleTown:
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1
             self.reach(seat, z)
+        self.set_out(i, seats)
         self.town_upstairs(i, z)
         self.notice(i, say('叮！{floor}', floor=FLOOR_NAMES[floor]))
 

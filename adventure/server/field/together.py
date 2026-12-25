@@ -1,13 +1,17 @@
-"""Two trainers explore the same map. Whoever leaves takes a friend nearby along, and turns back
-while the friend is far away or busy.
+"""Two trainers explore the same map. Whoever leaves takes a friend nearby along. One who
+is further away or busy is told and answers with one press; until then the trainer turns back.
 """
 from math import dist
 
 from i18n import say
 from stories import scenes
-from world.regions import OUTDOORS, TILE
+from world.places import place_name
+from world.regions import TILE
 
-NEAR = 10*TILE  # close enough to leave together
+NEAR = 6*TILE  # close enough to leave together
+WAITING = 8*TILE  # so far may one who waits for the friend walk about
+SAY_AGAIN = 5  # seconds between two remarks to a trainer who keeps pushing against an exit
+SILENT = 12  # seconds after which a friend who was told and has not pressed anything comes along
 WITNESS = 7*TILE  # close enough to see and hear the same thing
 CHAT = 3*TILE  # close enough to join in the small talk of a resident
 IDLE = 1.5  # seconds without a press after which a trainer only stands there
@@ -22,6 +26,11 @@ BACK_TIME = .9  # how long a trainer walks back on their own from an exit
 
 class Together:
     """Mixed into Field."""
+    following = None  # the trainer whose friend has just agreed to come along
+    fetched = None  # a friend who is taken along asleep, so to speak
+
+    def init_together(self):
+        self.departing = [None, None]  # who stands at an exit and waits for the friend
 
     def witnesses(self, i, far=WITNESS):
         """i and the friend standing close enough to see the same thing, unless in a battle."""
@@ -55,9 +64,11 @@ class Together:
             return None
         return j if self.players[j]['region'] == self.players[i]['region'] else None
 
-    def leaving(self, i, far=False):
-        """Seats that leave this map with trainer i, or None when the friend cannot come now.
-        Fast travel (far) picks the friend up wherever they are.
+    def leaving(self, i, to, go, far=False):
+        """Seats that leave this map with trainer i, or None when the friend cannot come now. Every
+        door, exit and journey has one rule: a friend beside them comes along; one further away is
+        told first, and comes with one press (follow) or on foot. go: does it again, for then.
+        far: fast travel, which leaves a shared mount behind.
         """
         if self.solo:
             return [0, 1]
@@ -68,17 +79,76 @@ class Together:
             return [i, j]  # both on one mount
         if self.listen[j] == i:
             self.hush(j)  # it was listening to the very talk that leads away
-        p, q = self.players[i], self.players[j]
+        both, name = [i, j], self.partner_name(i)
+        self.fetched = None
         if self.wake(j):
-            return [i, j]
-        if self.busy(j, include_walk=False) or self.held(j) or scenes.cuts(self, i):
-            self.notice(i, say('{name}还在忙，等等再一起走吧。', name=self.partner_name(i)))
+            self.fetched = j
+            return both
+        busy = self.busy(j, include_walk=False) or self.held(j) or scenes.cuts(self, i)
+        if self.following == i and not busy:
+            return both
+        asked, theirs = self.departing[i], self.departing[j]
+        silent = asked and self.now-asked['since'] >= SILENT and self.pressed_at[j] < asked['since']
+        if not busy and silent:
+            self.fetched = j
+            return both
+        if not busy and (dist(self.players[i]['pos'], self.players[j]['pos']) <= NEAR
+                         or theirs and theirs['to'] == to):  # they were about to go there themselves
+            return both
+        if not asked or asked['to'] != to:
+            self.ticket += 1
+            asked = dict(ticket=self.ticket, to=to, since=self.now, said=-9)
+        again = self.now-asked['said'] < SAY_AGAIN
+        self.departing[i] = dict(asked, go=go, at=list(self.players[i]['pos']),
+                                 said=asked['said'] if again else self.now)
+        if not again:
+            self.notice(i, say('{name}还在忙，等等再一起走吧。' if busy else '已经喊了{name}，跟上来就一起走。', name=name))
+        return None
+
+    def tick_departing(self):
+        """Nobody waits any more once the trainer has walked away from there or something else began."""
+        for i, asked in enumerate(self.departing):
+            if asked and (self.company(i) is None or self.fights[i] or self.results[i]
+                          or dist(asked['at'], self.players[i]['pos']) > WAITING):
+                self.departing[i] = None
+
+    def departing_view(self, j):
+        """What the friend is told and may answer with one press, or None."""
+        i, asked = 1-j, self.departing[1-j]
+        if not asked or self.panel[j] or self.fights[j] or self.results[j] or scenes.cuts(self, i):
             return None
-        if not far and p['region'] < OUTDOORS and dist(p['pos'], q['pos']) > NEAR:
-            self.notice(i, say('{name}还在那边等我，回去叫上再一起走。', name=self.partner_name(i)))
-            self.notice(j, say('{name}在出口等你，一起走吧。', name=self.partner_name(j)))
-            return None
-        return [i, j]
+        return dict(ticket=asked['ticket'], text=say('{name}要出发去{place}了', name=self.partner_name(j),
+                                                     place=place_name(asked['to'])))
+
+    def answer_departing(self, j, value):
+        """value: [ticket, whether this trainer comes along]"""
+        i, asked = 1-j, self.departing[1-j]
+        if (not asked or not isinstance(value, list) or len(value) != 2 or value[0] != asked['ticket']
+                or type(value[1]) is not bool or self.company(i) != j):
+            return
+        if not value[1]:
+            self.departing[i] = None
+            return self.notice(i, say('{name}：等我一下！', name=self.partner_name(i)))
+        if self.busy(i, include_walk=False) or self.held(i) or scenes.cuts(self, j):
+            return self.notice(j, say('{name}还在忙，等等再一起走吧。', name=self.partner_name(j)))
+        self.stop(j)  # reels the line in
+        self.following = i
+        try:
+            if self.steed_kind(self.players[i].get('ride')):
+                self.steed_carry(i, lambda seat: asked['go']())
+            else:
+                asked['go']()
+        finally:
+            self.following = None
+
+    def set_out(self, i, seats):
+        """Trainer i left with those seats: nobody is waited for, and one who had put the controller
+        down reads where they are now."""
+        self.departing = [None, None]
+        j, self.fetched = self.fetched, None
+        if j is not None and j in seats and j != i:
+            self.notice(j, say('{name}带着你来到了{place}。', name=self.partner_name(j),
+                               place=place_name(self.players[j]['region'])))
 
     def wake(self, j):
         """Whether a friend who has put the controller down comes along whatever they had open."""

@@ -564,6 +564,7 @@ export function turnTab(dir){
   return true
 }
 
+let departed=0 // the last time the friend was about to leave
 function tripUpdate(a){
   // An opening dialogue waits until the title card is gone.
   if(titles.update(region,a.title,a.point))a.point=null
@@ -582,6 +583,17 @@ function tripUpdate(a){
     $('requestText').textContent=(incoming?tr('邀请'):tr('等待回应'))+' · '+v.name+' '+v.left+'s'
     $('acceptTrip').onclick=()=>send('reply',[v.ticket,true])
     $('declineTrip').onclick=()=>send('reply',[v.ticket,false])
+    $('acceptTrip').firstChild.data=tr('接受')
+  } else if(a.departing) {
+    // The friend stands at an exit: one press, and both are there.
+    bar.hidden=false
+    $('acceptTrip').hidden=false
+    $('declineTrip').classList.remove('cancel')
+    $('acceptTrip').firstChild.data=tr('跟上')
+    $('declineTrip').textContent=tr('等一下')
+    $('requestText').textContent=a.departing.text
+    for(const [id,yes] of [['acceptTrip',true],['declineTrip',false]])$(id).onclick=()=>send('along',[a.departing.ticket,yes])
+    if(departed!==a.departing.ticket) { departed=a.departing.ticket; beep('notice') }
   }
 }
 

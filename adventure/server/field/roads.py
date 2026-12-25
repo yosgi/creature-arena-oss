@@ -107,7 +107,7 @@ class Roads:
             return
         if any(bars(self, i, obj) for bars in hooks('bars')):
             return
-        seats = self.leaving(i)
+        seats = self.leaving(i, z, lambda: self.cross(i, obj))
         if seats is None:
             self.stop(i)
             return False
@@ -128,6 +128,7 @@ class Roads:
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1
             self.reach(seat, z)
+        self.set_out(i, seats)
         for seat in seats[:1] if self.solo else seats:
             for crossed in hooks('crossed'):
                 crossed(self, seat, origin, z)

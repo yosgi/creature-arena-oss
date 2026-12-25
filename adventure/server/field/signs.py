@@ -156,13 +156,13 @@ class Signposts:
         why = self.warp_refusal(i, z, flying)
         if why is not None:
             return why and self.notice(i, why)
-        self.warp_go(i, z)
+        self.warp_go(i, z, flying)
 
-    def warp_go(self, i, z):
+    def warp_go(self, i, z, flying=False):
         """Warp there; the caller has already checked that it is allowed."""
         x, y = sign_landing(z)
         # The other trainer comes along, as through a door.
-        seats = self.leaving(i, far=True)
+        seats = self.leaving(i, z, lambda: self.warp(i, z, flying), far=True)
         if seats is None:
             return
         for seat in seats:
@@ -180,6 +180,7 @@ class Signposts:
             self.warped[seat] += 1
             self.events[seat] = None
             self.changes[seat] += 1
+        self.set_out(i, seats)
         for seat in seats:
             self.notice(seat, say('来到了{sign}', sign=SIGNS[z][3]))
 

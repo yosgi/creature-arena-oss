@@ -1119,6 +1119,14 @@ msgstr "{name} broke free! Battle it first"
 msgid "等待回应"
 msgstr "Waiting for an answer"
 
+#: web/field.js
+msgid "跟上"
+msgstr "Follow"
+
+#: web/field.js
+msgid "等一下"
+msgstr "Wait"
+
 #: web/fishing.js
 msgid "拉住了！"
 msgstr "Got it!"

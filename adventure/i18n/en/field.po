@@ -751,8 +751,22 @@ msgid "{name}还在忙，等等再一起走吧。"
 msgstr "{name} is still busy. Wait a moment and leave together."
 
 #: server/field/together.py
-msgid "{name}在出口等你，一起走吧。"
-msgstr "{name} is waiting for you at the exit. Leave together!"
+#, fuzzy
+#| msgid "{name}在出口等你，一起走吧。"
+msgid "已经喊了{name}，跟上来就一起走。"
+msgstr "You called {name}. Once {name} catches up, you leave together."
+
+#: server/field/together.py
+msgid "{name}要出发去{place}了"
+msgstr "{name} is setting off for {place}"
+
+#: server/field/together.py
+msgid "{name}：等我一下！"
+msgstr "{name}: Wait for me a moment!"
+
+#: server/field/together.py
+msgid "{name}带着你来到了{place}。"
+msgstr "{name} brought you along to {place}."
 
 #: server/field/together.py
 msgid "{name}还在战斗呢，我去帮忙吧！"

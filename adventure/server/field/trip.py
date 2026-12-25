@@ -31,6 +31,7 @@ class Trip:
         for step in hooks('tick_first'):
             step(self)
         self.tick_invite()
+        self.tick_departing()
         self.tick_lurk()
         for i, p in enumerate(self.players):
             if self.offline[i] and self.results[i]:
@@ -84,6 +85,8 @@ class Trip:
             if self.now < getattr(self, 'duel_cool', 0):
                 return self.notice(i, '刚约过劲敌战，过一会儿再邀请吧。')
             self.request(i, 'duel')
+        elif action == 'along':
+            self.answer_departing(i, value)
         elif action == 'reply':
             self.reply(i, value)
         elif action == 'mark':
@@ -201,7 +204,7 @@ class Trip:
             log=self.log[i][-30:], marks=self.markers,
             badges=[s['badge'] for k, s in SPOTS.items() if s.get('badge')
                     and self.seen[i].get(k) == '胜利'],
-            people=people.met(self, i), invited=invitation,
+            people=people.met(self, i), invited=invitation, departing=self.departing_view(i),
             duelWait=max(0, round(getattr(self, 'duel_cool', 0)-self.now)),
             clue=self.last_clue(i), visited=self.visited[i], title=self.title_view(i),
             story={k: self.flags[k] for k in STEPS if k in self.flags},

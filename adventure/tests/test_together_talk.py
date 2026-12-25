@@ -31,21 +31,83 @@ class OneMap(unittest.TestCase):
         self.assertTrue(run(f, 4, axis=(1, 0), until=lambda: f.players[0]['region'] == LAKE))
         self.assertEqual(LAKE, f.players[1]['region'])
 
-    def test_a_friend_far_away_holds_the_trainer_back(self):
+    def bar(self, f, i):
+        return f.trip_view(i)['departing']
+
+    def test_a_friend_far_away_is_told_and_comes_with_one_press(self):
         f = self.start(30)
         run(f, 2, axis=(1, 0))
         self.assertEqual([RANCH, RANCH], [p['region'] for p in f.players])
-        self.assertIn('等我', f.notices[0][1])
-        self.assertIn('出口等你', f.notices[1][1])
+        self.assertIn('已经喊了', f.notices[0][1])
         # The stick is still held, and yet the trainer walked back; once released all is normal.
         self.assertGreater(f.back_until[0], 0)
+        self.assertIsNone(self.bar(f, 0))
+        told = self.bar(f, 1)
+        self.assertIn('出发', told['text'])
+        f.act(1, 'along', [told['ticket']-1, True])  # an old answer
+        self.assertEqual(RANCH, f.players[1]['region'])
+        f.act(1, 'along', [told['ticket'], True])
+        self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players])
+        self.assertIsNone(self.bar(f, 1))
+        f.act(1, 'along', [told['ticket'], True])  # pressed twice
+        self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players])
 
-    def test_a_busy_friend_holds_the_trainer_back(self):
+    def test_the_friend_may_ask_to_wait_or_walk_over(self):
+        f = self.start(30)
+        run(f, 2, axis=(1, 0))
+        f.act(1, 'along', [self.bar(f, 1)['ticket'], False])
+        self.assertIn('等我一下', f.notices[0][1])
+        self.assertIsNone(self.bar(f, 1))
+        run(f, 2, axis=(1, 0))
+        self.assertIsNotNone(self.bar(f, 1))
+        x, y = f.players[0]['pos']
+        f.players[1]['pos'] = [x-60, y]
+        self.assertTrue(run(f, 4, axis=(1, 0), until=lambda: f.players[0]['region'] == LAKE))
+        self.assertEqual(LAKE, f.players[1]['region'])
+
+    def test_who_walks_away_waits_no_longer(self):
+        f = self.start(30)
+        run(f, 2, axis=(1, 0))
+        f.players[0]['pos'][0] -= 300
+        run(f, .1)
+        self.assertIsNone(self.bar(f, 1))
+
+    def test_a_friend_who_does_not_answer_keeps_nobody_at_the_exit(self):
+        f = self.start(30)
+        run(f, 1, axis=(1, 0))
+        f.pressed_at[1] = f.departing[0]['since']-1
+        f.now += 13
+        f.cross(0, gate(RANCH, LAKE))
+        self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players])
+        self.assertIn('带着你来到了', f.notices[1][1])
+
+    def test_a_house_has_the_same_rule(self):
+        f = game()
+        door = next(g for z in range(OUTDOORS) for g in GATES[z] if g['to'] == Z('room.lighthouse'))
+        z = next(z for z in range(OUTDOORS) if door in GATES[z])
+        for gap, there in ((14, z), (3, door['to'])):
+            put(f, 0, z, door['x'], door['y'])
+            put(f, 1, z, door['x']+gap, door['y'])
+            f.departing = [None, None]
+            f.pressed_at = [f.now, f.now]
+            f.cross(0, door)
+            self.assertEqual([there, there], [p['region'] for p in f.players])
+        back = GATES[there][0]
+        f.players[1]['pos'][0] += 300
+        f.cross(0, back)
+        self.assertEqual([there, there], [p['region'] for p in f.players])
+        f.act(1, 'along', [self.bar(f, 1)['ticket'], True])
+        self.assertEqual([z, z], [p['region'] for p in f.players])
+
+    def test_a_busy_friend_is_told_once_free(self):
         f = self.start(6)
         f.tide_open(1, 'lake_welcome')
         f.listen[0] = None
         self.assertIs(False, f.cross(0, gate(RANCH, LAKE)))
         self.assertIn('还在忙', f.notices[0][1])
+        self.assertIsNone(f.departing_view(1))
+        f.panel[1] = None
+        self.assertIsNotNone(self.bar(f, 1))
 
     def test_absent_or_separated_friends_hold_nobody_up(self):
         f = self.start(30)
@@ -84,9 +146,12 @@ class OneMap(unittest.TestCase):
                 ahead = (x-door['landing'][0])*way[0]+(y-door['landing'][1])*way[1]
                 self.assertGreater(ahead, 0, (z, door['to']))
 
-    def test_fast_travel_takes_both(self):
+    def test_fast_travel_takes_both_once_the_friend_agrees(self):
         f = self.start(30)
+        f.warp = lambda i, z, flying: f.warp_go(i, z, flying)  # beside the sign, as before
         f.warp_go(0, MEADOW)
+        self.assertEqual([RANCH, RANCH], [p['region'] for p in f.players])
+        f.act(1, 'along', [self.bar(f, 1)['ticket'], True])
         self.assertEqual([MEADOW, MEADOW], [p['region'] for p in f.players])
 
 

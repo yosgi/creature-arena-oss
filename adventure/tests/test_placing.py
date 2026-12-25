@@ -456,7 +456,7 @@ class StandingTest(unittest.TestCase):
         there = center(*gate['landing'])
         self.put(center(32, 18), there)
         f.players[1]['region'] = gate['to']
-        f.leaving = lambda i, far=False: [i]
+        f.leaving = lambda i, to, go, far=False: [i]
         f.cross(0, gate)
         self.assertEqual(gate['to'], f.players[0]['region'])
         self.assertGreaterEqual(self.gap(), APART-.6)
