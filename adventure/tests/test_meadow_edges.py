@@ -1,5 +1,6 @@
 """Windmill Meadow when things do not go as planned: a friend who is elsewhere, fighting, riding or
 reading, a scene that ends at night, a restart in the middle, and words that must fit the picture."""
+import itertools
 import json
 import re
 import subprocess
@@ -14,7 +15,7 @@ from rooms.saves import REMODELED_REGIONS
 from stories import meadow_folk
 from stories.meadow_data import BACK, BODY, CART_CELLS, ENTRANCE, MEADOW, MILL, NAPS, RANCH, SIDE, SLEEPING, XIAOSUI
 from stories.meadow_flour import FLOUR
-from stories.meadow_folk import DAYS, DUO, MAILI, NAMES, PU, SHU
+from stories.meadow_folk import BEHIND_OAK, DAYS, DUO, MAILI, MAILI_BED, NAMES, PU, SHU, SHU_MILL
 from test_meadow_story import clock, game, ids, lead, run, told, wake
 from world.regions import MAPS, Z, cell, center, clear
 from world.sky import RAIN
@@ -1297,6 +1298,70 @@ class NobodyWalksThroughIt(unittest.TestCase):
             for hour, (x, y), _ in day:
                 self.assertFalse(sx+left <= x <= sx+right and abs(y-sy) <= 1, (key, hour, x, y))
                 self.assertTrue(clear(center(x, y), MEADOW), (key, hour, x, y))
+
+    def test_nobody_has_a_post_behind_the_oak_or_walks_there(self):
+        # The crown hides the cells of BEHIND_OAK: one could not see who speaks, nor Maili's birds.
+        for key, day in DAYS.items():
+            for hour, (x, y), _ in day:
+                self.assertFalse(BEHIND_OAK & {(x+d, y) for d in (-1, 0, 1)}, (key, hour))
+        f = game()
+        for hour in (5.9, 10.9, 13.9, 17.9, 20.9, 5.9):
+            clock(f, hour)
+            for _ in range(500):
+                f.tick(.1)
+                for key in DAYS:
+                    self.assertNotIn(cell(f.folk_of(key)['pos']), BEHIND_OAK, (key, hour))
+
+    def test_the_journal_leads_to_its_belly_and_to_the_push_from_afar(self):
+        for way, (key, done) in itertools.product((*NAPS, None), (
+                ('mead_belly', lambda f: f.mead_hop[0]), ('mead_push', lambda f: f.mead_shove[0]))):
+            if (way is None) != (key == 'mead_push'):
+                continue
+            f = game()
+            if way:
+                f.flags.update(road='1', road_method=way, mead_flour='-5')
+            clock(f, 21)  # it sleeps
+            f.grace = [1e9, 1e9]
+            f.players[0]['pos'], f.players[1]['pos'] = center(36, 25), center(37, 25)
+            self.assertIn(key, ids(f, 0))
+            f.act(0, 'site', key)
+            self.assertTrue(f.paths[0], way)
+            self.assertTrue(run(f, 25, lambda: done(f)), (way, key))
+            self.assertFalse(f.panel[0], way)
+
+    def test_the_partners_leave_the_hollow_to_the_two_who_lie_in_it(self):
+        f = game()
+        f.players[0]['pos'], f.players[1]['pos'] = center(53, 16), center(56, 16)
+        for i in range(2):
+            f.act(i, 'interact', {'play': 'mead_nest'})
+        self.assertTrue(run(f, 10, lambda: all(f.rest)))
+        self.assertEqual([center(54, 15)]*2, [f.attention(i) for i in range(2)])
+
+    def test_nobody_says_the_same_twice_running(self):
+        for sky, hour in itertools.product(('晴', '小雨', '雷雨'), range(24)):
+            f = game()
+            f.flags.update({'mead_met:'+key: '1' for key in DAYS})
+            for p in f.players:
+                p['region'] = RANCH
+            clock(f, hour+.5)
+            f.tick(.05)
+            f.sky = sky
+            for key in (*DAYS, MAILI_BED, SHU_MILL):
+                for walks in (False, True):
+                    if walks and key in DAYS:
+                        f.mead_folk[key]['doing'] = 'walk'
+                    said = [f.folk_rows(0, key) for _ in range(4)]
+                    for a, b in zip(said, said[1:]):
+                        self.assertNotEqual(a, b, (key, sky, hour, walks))
+            for road in (False, True):
+                if road:
+                    f.flags.update(road='1', road_method='bread', mead_flour='-5')
+                said = []
+                for _ in range(4):
+                    said.append(f.mill_rows(0))
+                    f.folk_next(0, 'mill')
+                for a, b in zip(said, said[1:]):
+                    self.assertNotEqual(a, b, ('mill', sky, hour, road))
 
     def test_from_below_its_face_nobody_walks_into_its_head(self):
         """Its head is 24 pixels round, 52 to the left of the middle (windmill_meadow_snorlax.js). Those
