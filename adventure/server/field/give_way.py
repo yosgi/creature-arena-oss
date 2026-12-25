@@ -7,7 +7,7 @@ trainer walks round them.
 from math import dist
 
 from world.places import SPOTS
-from world.regions import MAPS, TILE, cell, center, route, route_by_cells, visible
+from world.regions import MAPS, TILE, cell, center, clear, route, route_by_cells, visible
 
 ROOM = 19      # pixels from the middle of one person to the middle of the other
 MOUNTED = 26   # the same for a rider
@@ -15,7 +15,7 @@ HEELS = 28     # how far a partner follows behind its trainer
 AHEAD = 58     # pixels they look ahead
 STOP = 12      # pixels before that at which they stop, if there is no way round
 MEET = 34      # so close, somebody who comes towards them makes them stop
-PATIENCE = 6   # seconds they wait for somebody who does not move out of a narrow way
+PATIENCE = 2.5  # seconds they wait where there is no way round
 SLACK = 1.5    # pixels they may come closer on the way to the middle of their own cell
 AGAIN = .5     # seconds until they look for another way
 
@@ -65,6 +65,17 @@ def meets(person, way, others):
     return None
 
 
+def past_corners(person, way):
+    """Whether nobody's feet touch the corner of a wall or the water on this way."""
+    at = person.pos
+    for q in reversed(way):
+        n = max(1, round(dist(at, q)/2))
+        if not all(clear([a+(b-a)*k/n for a, b in zip(at, q)], person.z) for k in range(1, n+1)):
+            return False
+        at = q
+    return True
+
+
 def around(f, person, others, kept):
     """Another way to the same place, past everybody."""
     from field.spacing import battle_cells
@@ -84,9 +95,10 @@ def around(f, person, others, kept):
         # Straight on to the goal as soon as they are past.
         for k in range(len(way)-1, 0, -1):
             short = [way[0], *way[k:]]
-            if visible(way[k], way[0], z, taken) and meets(person, short, others) is None:
+            if (visible(way[k], way[0], z, taken) and meets(person, short, others) is None
+                    and past_corners(person, short)):
                 return short
-        if way and meets(person, way, others) is None:
+        if way and meets(person, way, others) is None and past_corners(person, way):
             return way
     return None
 
@@ -101,8 +113,9 @@ def give_way(f, person, kept=frozenset()):
     person.met = any(dist(pos, person.pos) < MEET for pos, *_ in others)
     for pos, _, moves, step in others:
         gap = dist(pos, person.pos)
-        if moves and gap < MEET and dist([a+b for a, b in zip(pos, step)], person.pos) < gap-.1:
-            return waits(f, person)
+        nearer = dist([a+b for a, b in zip(pos, step)], person.pos) < gap-.1
+        if moves and gap < MEET and nearer and waits(f, person):
+            return True
     far = meets(person, person.waypoints, others)
     if far is None:
         person.waits = None

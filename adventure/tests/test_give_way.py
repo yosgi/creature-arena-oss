@@ -97,7 +97,7 @@ class GiveWay(unittest.TestCase):
         import field.give_way as way
         real, way.around = way.around, lambda *a: None
         try:
-            for _ in range(int(5/.075)):
+            for _ in range(int(3.2/.075)):
                 f.tick(.075)
             self.assertFalse(r.moving)
             self.assertGreaterEqual(math.dist(r.pos, f.players[0]['pos']), ROOM-1)
@@ -107,11 +107,37 @@ class GiveWay(unittest.TestCase):
             self.assertTrue(r.moving)
             r = self.send(f, (x, y), (x+8, y))
             f.players[0]['pos'] = center(x+4, y)
-            for _ in range(int((PATIENCE+12)/.075)):
+            for _ in range(int((PATIENCE+10)/.075)):
                 f.tick(.075)
             self.assertEqual(center(x+8, y), r.pos)
         finally:
             way.around = real
+
+    def test_no_feet_on_the_corner_of_a_wall(self):
+        """Round a trainer at a corner, nobody takes the short way over the wall or the water."""
+        rng, moved = Random(4), 0
+        for z in sorted({r.z for r in self.field().life.residents if r.z < OUTDOORS}):
+            f = self.field()
+            town = [r for r in f.life.residents if r.z == z]
+            for i in (0, 1):
+                f.players[i]['region'] = z
+            for n in range(2400):
+                if n % 160 == 0:
+                    for r in town:
+                        r.next = f.now
+                if n % 40 == 0:  # somebody stands in the way of one of them
+                    r = rng.choice(town)
+                    spots = [q for q in r.waypoints[-2:] if clear(q, z, f.walls(0, z))]
+                    if spots and math.dist(spots[-1], r.pos) > 30:
+                        f.stop(n//40 % 2)
+                        f.players[n//40 % 2]['pos'] = list(spots[-1])
+                f.tick(.075)
+                f.fights, f.panel = [None, None], [None, None]
+                for r in town:
+                    if r.z == z and r.moving:
+                        moved += 1
+                        self.assertTrue(clear(r.pos, z), (r.n, z, r.pos))
+        self.assertGreater(moved, 5000)
 
     def test_round_the_partner_behind_a_trainer(self):
         f = self.field()

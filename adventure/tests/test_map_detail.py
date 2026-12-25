@@ -12,6 +12,7 @@ from unittest.mock import patch
 from activities import map_play as P
 from activities.life import HOUR, PEOPLE, PIERS
 from activities.skills import BY_ZONE
+from field.wild import Field
 from rooms import saves
 from rooms.room import Room
 from world import map_detail as D
@@ -310,6 +311,22 @@ class PlayingAlone(Playing):
         f.axis[0] = (0, 1, f.now + 1)
         f.tick(.05)
         self.assertEqual([None, None], f.rest)
+
+    def test_the_friend_never_pushes_one_behind_the_seat(self):
+        """With the friend close by, the place to sit down from is still one from which it works."""
+        for key, dx, dy in (('ever_stump', -18, -28), ('maple_tea', -28, 15)):
+            for side, solo in ((-20, False), (0, False), (20, False), (20, True)):
+                f = Field([dict(partner=0), dict(partner=1)], solo, seed=1)
+                s = P.SPOTS[key]
+                x, y = center(*s['at'])
+                walls = f.walls(0, s['z'])
+                for n, at in enumerate(([x+dx, y+dy], [x+dx+side, y+dy+8])):
+                    f.players[n].update(region=s['z'], pos=at if clear(at, s['z'], walls) else [x, y])
+                f.act(0, 'interact', {'play': key})
+                for _ in range(60):
+                    f.tick(.075)
+                    f.fights[0] = None
+                self.assertEqual(key, (f.rest[0] or {}).get('id'), (key, side))
 
     def test_nobody_jumps_onto_a_seat(self):
         """From anywhere around: both walk step by step, and each sits down right before their own seat."""

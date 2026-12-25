@@ -98,13 +98,16 @@ class MapPlay:
 
     def play_near(self, i, key):
         p, s = self.players[i], SPOTS.get(key)
-        if not s or p['region'] != s['z']:
-            return None
+        return s if s and p['region'] == s['z'] and self.play_from(s, p['pos']) else None
+
+    @staticmethod
+    def play_from(s, pos):
+        """Whether it can be used from there."""
         # With several seats, any of them counts, and the nearest one is taken.
         x, y = center(*s['at'])
         side = [0, *(q[0] for q in s.get('seats', ()))]
-        near = min(max(p['pos'][0], x+min(side)), x+max(side))
-        return s if dist(p['pos'], [near, y]) <= REACH else None
+        near = min(max(pos[0], x+min(side)), x+max(side))
+        return dist(pos, [near, y]) <= REACH
 
     def play_view(self, i):
         """Things to do on this map, who is sitting, and the rolling ball."""
@@ -177,13 +180,18 @@ class MapPlay:
             front = self.seat_front(i, s, self.nearest_seat(i, s, free))
             if dist(front, self.players[i]['pos']) <= BEFORE:
                 return list(self.players[i]['pos']), ('play', key)
-            return self.own_place(i, [[front[0], front[1]-TILE]], [front]), ('play', key)
+            return self.play_place(i, s, front), ('play', key)
         x, y = self.play_part(i, key)
         # Whoever keeps their hands on a thing (`work`) goes to a place of their own first: stepping
         # aside afterwards would take the hands off again.
         if self.play_near(i, key) and not ('work' in s and not self.solo and self.crowded(i)):
             return list(self.players[i]['pos']), ('play', key)
-        return self.own_place(i, [[x, y-TILE]], [[x, y]]), ('play', key)
+        return self.play_place(i, s, [x, y]), ('play', key)
+
+    def play_place(self, i, s, front):
+        """The own place beside the friend, but never one behind the thing from which it cannot be used."""
+        spot = self.own_place(i, [[front[0], front[1]-TILE]], [front])
+        return spot if self.play_from(s, spot) else list(front)
 
     def play_use(self, i, key):
         s = self.play_near(i, key)
