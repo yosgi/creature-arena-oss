@@ -7,10 +7,10 @@ from types import SimpleNamespace
 from battle.trials import Trial
 from field.capture import BALL_RESTS
 from field.roads import inward
-from field.together import ASK_AGAIN, SILENT
+from field.together import ASK_AGAIN, NEAR, SILENT
 from field.walking import EXIT_CLEAR
 from stories.registry import hooks  # noqa: F401  (loads the stories)
-from test_battle_intro import node
+from test_battle_intro import WEB, node
 from test_exits import LAKE, MEADOW, RANCH, game, gate
 from test_mounts import put, run
 from world.places import SPOTS
@@ -99,6 +99,9 @@ class Arriving(unittest.TestCase):
                         self.assertTrue(clear(p['pos'], to))
                     back = min((q for q in GATES[to] if q['kind'] == 'gate'),
                                key=lambda q: dist((q['x'], q['y']), g['landing']))
+                    # whoever turns back at once still takes the other one along
+                    for p in f.players:
+                        self.assertLess(dist(center(back['x'], back['y']), p['pos']), NEAR-12, (z, g['name'], who))
                     out = [-n for n in inward(to, (back['x'], back['y']))]
                     if not any(out) or back['ferry']:
                         continue
@@ -161,6 +164,29 @@ class Presses(unittest.TestCase):
                 f.tick(.05)
                 f.act(0, 'interact', n)
                 self.assertTrue(run(f, 2, axis=then, until=lambda: f.players[0]['region'] == door['to']), (dx, dy, then))
+
+    def test_opening_the_menu_stops_the_way_to_a_door(self):
+        """The page says "stop" with a -1, which is not the stick being let go."""
+        n, door = next((n, g) for n, g in enumerate(GATES[RANCH]) if g['kind'] == 'door')
+        for value, inside in (([0, 0], True), ([0, 0, -1], False)):
+            f = game()
+            f.grace[:] = [1e9, 1e9]
+            for i in (0, 1):
+                put(f, i, RANCH, door['x'], door['y']+1)
+            f.act(0, 'interact', n)
+            f.tick(.05)
+            pressed = f.pressed_at[0]
+            f.act(0, 'axis', value)
+            self.assertEqual(pressed, f.pressed_at[0])
+            run(f, 2)
+            self.assertEqual(inside, f.players[0]['region'] == door['to'])
+        for name in ('field.js', 'field/mate.js', 'field/minimap.js', 'field/menu.js'):
+            self.assertNotRegex((WEB/name).read_text(encoding='utf-8'), r"'axis', ?\[0, ?0\]")
+
+    def test_back_in_the_menu_closes_the_menu(self):
+        """The bar of one's own invitation lies in the menu; B must not take the invitation back there."""
+        code = (WEB/'game/controller.js').read_text(encoding='utf-8')
+        self.assertIn("el.matches(BACK) && !(dlg && el.closest('#requestBar'))", code)
 
     def test_what_opens_from_further_away_is_answered_from_there(self):
         """The flute in the grass opens at two cells and a half; the first press closed it without picking it up."""

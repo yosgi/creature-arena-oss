@@ -91,7 +91,7 @@ export function closeMate() { box?.close() }
 export const canMate = () => !!bond()?.near
 export function openMate() {
   if (!canMate()) return
-  send('axis', [0, 0])
+  send('axis', [0, 0, -1])
   item = ''
   giving = false
   shell()

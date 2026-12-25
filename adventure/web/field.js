@@ -556,7 +556,7 @@ export function tap(e) {
     if(map.rows[j+1]?.[i]==='T') return send('interact',[i,j+1])
   }
   select(m?.[0])
-  if (reachableWild(m,...state.players[seat].pos)) return send('axis',[0,0])
+  if (reachableWild(m,...state.players[seat].pos)) return send('axis',[0,0,-1])
   const dest=m?[m[2],m[3]]:[x,y]
   if(!'.,=+'.includes(map.rows[Math.floor(dest[1]/tile)]?.[Math.floor(dest[0]/tile)])) return
   setMarker([...(m ? drawnAt(m) : dest),performance.now()/1000])

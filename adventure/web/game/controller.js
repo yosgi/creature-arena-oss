@@ -261,7 +261,7 @@ function padMenu(root, p) {
   const dlg = root.tagName === 'DIALOG' ? root : null
   // No help line in dialogues: A and B are on the buttons (.talkBack and .pad-focus in style.css).
   const talk = root.id === 'storyDialogue' || !!dlg?.querySelector('.storyDialogue')
-  const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => el.matches(BACK) || el.id === 'modes')
+  const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => el.matches(BACK) && !(dlg && el.closest('#requestBar')) || el.id === 'modes')
   const inFieldMenu = dlg?.id === 'fieldSheet' && field.menuPage()
   if (dlg?.id === 'album' && (e.lt || e.lb ? turnAlbum(-1) : (e.rt || e.rb) && turnAlbum(1))) return
   if ((e.lt || e.rt) && turnPage(root, e.rt ? 1 : -1)) return beep(640, 0.04, 0, 0.04)

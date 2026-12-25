@@ -96,16 +96,18 @@ class Roads:
                     if (not clear(point, z, blocked) or not visible(start, point, z, blocked)
                             or self.hides(point, z, walking=True)):
                         continue
-                    near = min(STAND_IN, min(dist(point, g) for g in gates)/TILE)
-                    cost = (STAND_IN-near)*4+abs(side)+(STAND_IN-ahead)*.5+turn*.1
+                    # Not further either, or a friend a little behind is no longer near when one turns back.
+                    near = min(dist(point, g) for g in gates)/TILE
+                    cost = (STAND_IN-near)*4 if near < STAND_IN else near-STAND_IN
+                    cost += abs(side)+turn*.1
                     if least is None or cost < least:
                         best, least = point, cost
         return best
 
-    def companion_landing(self, origin, z, seat, inward=(0, 0)):
+    def companion_landing(self, origin, z, seat, inward=(0, 0), back=None):
         """Find free ground beside the leader for the companion after a door or a warp. inward: the
         way into the map from an exit; beside the exit itself a sidestep would lead back out.
-        Nobody is set down on an exit.
+        Nobody is set down on an exit. back: the exit both came by; the friend stays near it, too.
         """
         blocked, exits = self.walls(seat, z), {(g['x'], g['y']) for g in GATES[z]}
         dx, dy = inward
@@ -122,8 +124,11 @@ class Roads:
                     point = [x+(dx*ahead+dy*side)*TILE, y+(dy*ahead+dx*side)*TILE]
                     if free(point, room):
                         return point
+            ways = ((1, 0), (-1, 0), (0, 1), (0, -1))
+            if back:
+                ways = sorted(ways, key=lambda way: dist((x+way[0]*TILE, y+way[1]*TILE), back))
             for step in range(gap, 0, -TILE):
-                for u, v in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                for u, v in ways:
                     point = [x+u*step, y+v*step]
                     if free(point, room):
                         return point
@@ -168,7 +173,8 @@ class Roads:
                 self.get_off(seat)  # first, for it sets the place beside the mount on the old map
             a.update(region=z, pos=list(place), face=4 if z >= OUTDOORS else 0)
             if follows:
-                a['pos'] = self.companion_landing(a['pos'], z, seat, inward(z, obj['landing']))
+                a['pos'] = self.companion_landing(a['pos'], z, seat, inward(z, obj['landing']),
+                                                   center(*obj['landing']))
             self.set_apart(seat)  # the friend or a resident may stand there already
             self.brought_from[seat] = origin  # back there only once the stick was let go (walking.py)
             if obj.get('kind') == 'gate':
