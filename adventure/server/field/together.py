@@ -11,6 +11,7 @@ from world.regions import TILE
 NEAR = 6*TILE  # close enough to leave together
 WAITING = 8*TILE  # so far may one who waits for the friend walk about
 SAY_AGAIN = 5  # seconds between two remarks to a trainer who keeps pushing against an exit
+ASK_AGAIN = 10  # seconds without the question after the friend asked to wait
 SILENT = 12  # seconds after which a friend who was told and has not pressed anything comes along
 WITNESS = 7*TILE  # close enough to see and hear the same thing
 CHAT = 3*TILE  # close enough to join in the small talk of a resident
@@ -89,6 +90,10 @@ class Together:
         if self.following == i and not busy:
             return both
         asked, theirs = self.departing[i], self.departing[j]
+        # Who asked to wait is waited for, and not asked again at every push against the exit.
+        waits = asked and asked['to'] == to and self.now-asked.get('refused', -99) < ASK_AGAIN
+        if asked and not waits:
+            asked.pop('refused', None)
         silent = asked and self.now-asked['since'] >= SILENT and self.pressed_at[j] < asked['since']
         if not busy and silent:
             self.fetched = j
@@ -103,20 +108,38 @@ class Together:
         self.departing[i] = dict(asked, go=go, at=list(self.players[i]['pos']),
                                  said=asked['said'] if again else self.now)
         if not again:
-            self.notice(i, say('{name}还在忙，等等再一起走吧。' if busy else '已经喊了{name}，跟上来就一起走。', name=name))
+            self.notice(i, say('{name}还在忙，等等再一起走吧。' if busy or waits else '已经喊了{name}，跟上来就一起走。', name=name))
         return None
 
     def tick_departing(self):
         """Nobody waits any more once the trainer has walked away from there or something else began."""
         for i, asked in enumerate(self.departing):
-            if asked and (self.company(i) is None or self.fights[i] or self.results[i]
-                          or dist(asked['at'], self.players[i]['pos']) > WAITING):
+            if not asked:
+                continue
+            if self.company(i) is None or self.fights[i] or self.results[i]:
                 self.departing[i] = None
+            elif not self.still_there(i, asked):
+                self.call_off(i, asked)
+
+    def still_there(self, i, asked):
+        """Whether the trainer who waits for the friend is still where the journey begins."""
+        name, *values = asked['go']
+        if name == 'warp' and not values[-1]:
+            return self.beside_sign(i)
+        return dist(asked['at'], self.players[i]['pos']) <= WAITING
+
+    def call_off(self, i, asked):
+        """The trainer left the exit or the signpost: both read that nobody sets out now."""
+        self.departing[i] = None
+        if 'refused' not in asked:
+            self.notice(i, '先不出发了，想走的时候再来吧。')
+            self.notice(1-i, say('{name}先不出发了。', name=self.partner_name(1-i)))
 
     def departing_view(self, j):
         """What the friend is told and may answer with one press, or None."""
         i, asked = 1-j, self.departing[1-j]
-        if not asked or self.panel[j] or self.fights[j] or self.results[j] or scenes.cuts(self, i):
+        if (not asked or 'refused' in asked or self.panel[j] or self.fights[j] or self.results[j]
+                or scenes.cuts(self, i)):
             return None
         return dict(ticket=asked['ticket'], text=say('{name}要出发去{place}了', name=self.partner_name(j),
                                                      place=place_name(asked['to'])))
@@ -127,8 +150,10 @@ class Together:
         if (not asked or not isinstance(value, list) or len(value) != 2 or value[0] != asked['ticket']
                 or type(value[1]) is not bool or self.company(i) != j):
             return
+        if not self.still_there(i, asked):
+            return self.call_off(i, asked)
         if not value[1]:
-            self.departing[i] = None
+            asked['refused'] = self.now
             return self.notice(i, say('{name}：等我一下！', name=self.partner_name(i)))
         if self.busy(i, include_walk=False) or self.held(i) or scenes.cuts(self, j):
             return self.notice(j, say('{name}还在忙，等等再一起走吧。', name=self.partner_name(j)))

@@ -3,6 +3,7 @@ import pickle
 import unittest
 
 from field.roads import inward
+from field.signs import SIGN_REACH, sign_center
 from field.together import AWAY
 from field.wild import Field
 from reading import hold
@@ -59,9 +60,14 @@ class OneMap(unittest.TestCase):
         run(f, 2, axis=(1, 0))
         f.act(1, 'along', [self.bar(f, 1)['ticket'], False])
         self.assertIn('等我一下', f.notices[0][1])
-        self.assertIsNone(self.bar(f, 1))
-        run(f, 2, axis=(1, 0))
-        self.assertIsNotNone(self.bar(f, 1))
+        ticket = f.departing[0]['ticket']
+        # Pushing on does not bring the question back at once, and never as a new one (a new one rings).
+        for _ in range(8):
+            self.assertIsNone(self.bar(f, 1))
+            run(f, 1, axis=(1, 0))
+        self.assertEqual([RANCH, RANCH], [p['region'] for p in f.players])
+        run(f, 6, axis=(1, 0))
+        self.assertEqual(ticket, self.bar(f, 1)['ticket'])
         x, y = f.players[0]['pos']
         f.players[1]['pos'] = [x-60, y]
         self.assertTrue(run(f, 4, axis=(1, 0), until=lambda: f.players[0]['region'] == LAKE))
@@ -73,6 +79,39 @@ class OneMap(unittest.TestCase):
         f.players[0]['pos'][0] -= 300
         run(f, .1)
         self.assertIsNone(self.bar(f, 1))
+        self.assertEqual(['先不出发了，想走的时候再来吧。', '甲先不出发了。'], [n[1] for n in f.notices])
+
+    def test_leaving_the_signpost_calls_the_journey_off(self):
+        for answer in (False, True):
+            f = self.at_sign()
+            f.warp(0, MEADOW)
+            told = self.bar(f, 1)
+            f.players[0]['pos'][1] += SIGN_REACH
+            if answer:  # pressed at the very same moment
+                f.act(1, 'along', [told['ticket'], True])
+            else:
+                run(f, .1)
+            self.assertEqual([RANCH, RANCH], [p['region'] for p in f.players])
+            self.assertIsNone(self.bar(f, 1))
+            self.assertEqual(['先不出发了，想走的时候再来吧。', '甲先不出发了。'], [n[1] for n in f.notices])
+        # Who was asked to wait and then walks away has nothing to add.
+        f = self.at_sign()
+        f.warp(0, MEADOW)
+        f.act(1, 'along', [self.bar(f, 1)['ticket'], False])
+        f.players[0]['pos'][1] += SIGN_REACH
+        f.notices = [None, None]
+        run(f, .1)
+        self.assertEqual([None, None], f.notices)
+
+    def at_sign(self):
+        f = self.start(30)
+        x, y = sign_center(RANCH)
+        f.players[0]['pos'] = [x, y+20]
+        f.players[1]['pos'] = [x-700, y]
+        for signs in f.signs:
+            signs.update((RANCH, MEADOW)) if isinstance(signs, set) else signs.extend((RANCH, MEADOW))
+        run(f, .1)
+        return f
 
     def test_a_friend_who_does_not_answer_keeps_nobody_at_the_exit(self):
         f = self.start(30)
@@ -149,9 +188,8 @@ class OneMap(unittest.TestCase):
                 self.assertGreater(ahead, 0, (z, door['to']))
 
     def test_fast_travel_takes_both_once_the_friend_agrees(self):
-        f = self.start(30)
-        f.warp = lambda i, z, flying: f.warp_go(i, z, flying)  # beside the sign, as before
-        f.warp_go(0, MEADOW)
+        f = self.at_sign()
+        f.warp(0, MEADOW)
         self.assertEqual([RANCH, RANCH], [p['region'] for p in f.players])
         f.act(1, 'along', [self.bar(f, 1)['ticket'], True])
         self.assertEqual([MEADOW, MEADOW], [p['region'] for p in f.players])
