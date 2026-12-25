@@ -77,7 +77,7 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   },actionPrev)
   actionPrev=r.primary
   const rides=fishing?[]:mounts.pickRide(r,mounts.offers(index,a),interactPick?.kind,!!(r.primary||target))
-  mateNow=fishing?null:pickMate(r,{b:a.trip?.bond,me,name:peer?.name||tr('好友'),moving:s.players[me].moving||peer?.moving,busy:!!target||!!a.joinWild||storyActive()||!!a.trip?.eggs?.hint?.[me]||!!a.trip?.eggs?.scene,scene:!!a.trip?.hush?.[me],
+  mateNow=fishing?null:pickMate(r,{b:a.trip?.bond,me,name:peer?.name||tr('好友'),moving:s.players[me].moving||peer?.moving,busy:!!target||!!a.joinWild||!!a.trip?.eggs?.hint?.[me]||!!a.trip?.eggs?.scene,scene:!!a.trip?.hush?.[me]||storyActive(),
     facing:!!peer && facingTo(s.players[me],peer),around:crowded})
   const ball=a.trip?.eggs?.ball?.[me]
   actions.ballChip(r,{ball,quiet:fishing||storyActive()})

@@ -3,12 +3,15 @@ and races. Goods must move exactly once whatever the messages do.
 """
 import re
 import unittest
+from dataclasses import replace
+from unittest import mock
 
 from activities import bond
 from activities.bond_lines import EXCHANGES
 from activities.life import ITEMS
 from field.wild import Field
 from rooms.session import Adventure
+from stories import registry
 from world.regions import OUTDOORS, REGION_IDS, TILE, Z, center
 from world.sky import RAIN_TURN, SKY
 
@@ -341,6 +344,30 @@ class Meals(unittest.TestCase):
         self.assertLess(f.players[0]['pos'][0], x-20)
         self.assertIsNone(look(f)['eat'][0])
         self.assertIsNotNone(look(f)['eat'][1])
+
+
+class Scenes(unittest.TestCase):
+    def test_the_key_is_not_the_friends_during_a_scene_nor_just_after(self):
+        """Pressing on through a scene opens no menu for the friend and claps no hands: they are offered
+        again a moment after it, and an invitation from before does not wait on the key."""
+        for solo in (False, True):
+            f = field(solo)
+            on = [False]
+            near = lambda: bool(f.bond_view(0, OPEN)['bond'].get('near'))
+            rows = tuple(replace(e, playing=lambda f: on[0] and (OPEN,), hush=None) if e.name == 'school' else e
+                         for e in registry.EPISODES)
+            with self.subTest(solo=solo), mock.patch.object(registry, 'EPISODES', rows):
+                self.assertTrue(near())
+                f.bond_offer(1, 'five')
+                on[0] = True
+                f.tick_bond()
+                self.assertIsNone(f.offer)
+                self.assertFalse(near())
+                on[0] = False
+                f.now += 1
+                self.assertFalse(near())
+                f.now += 2
+                self.assertTrue(near())
 
 
 class OneBox(unittest.TestCase):

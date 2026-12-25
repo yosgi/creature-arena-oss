@@ -10,7 +10,7 @@ const now = () => performance.now()
 const bond = () => state?.scene?.trip?.bond || null
 const friend = () => state.players[1 - seat].name || tr('好友')
 const STAND = 900 // ms without walking or talking before the friend is offered, so skipping lines never opens it
-const SCENE = 1800 // the same after a scene of a story, whose last picture is still being looked at
+const SCENE = 1800 // the same after a talk or a scene of a story, whose last picture is still being looked at
 const GONE = 1500 // the same after the button was for somebody or something: they may only have walked on
 const ANSWER = { five: tr('击掌！'), eat: tr('一起吃'), race: tr('比就比！'), gift: tr('收下') }
 const ICONS = {
@@ -27,7 +27,7 @@ let stoodAt = 0, was = ''
 // Fills what is free on the action keys: {primary, chip} as decided so far, changed in place. An
 // invitation of the friend may take the small button, except from a throw; the general offer only an
 // empty main button.
-// scene: a story shows something around this trainer. facing: false when they look
+// scene: a talk is open or a story shows something around this trainer. facing: false when they look
 // elsewhere. around: something to use, or somebody, is near (nearby.js), so the key is not for the friend.
 // Returns {label, quiet, offer} or null.
 export function pickMate(r, o, t = now()) {
