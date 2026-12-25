@@ -26,6 +26,13 @@ function battleLabel(button,kind,difficulty,detail='') {
 export let mateNow=null
 let joinId=null, joinAt=0 // the battle on the large key, and since when
 let extra=null, extraAt=0 // the same for the third key
+// What hides the keys until it is closed: menu, sheet, shop, talk, result, town game. When a frame last saw one.
+const COVERS='dialog[open],.battle-result,#pause:not([hidden]),#evoCeremony.open,#townPlay.show,#reelGame.show:not(.helping)'
+let coveredAt=-Infinity
+globalThis.requestAnimationFrame?.(function look(){
+  if(storyActive() || document.querySelector(COVERS)) coveredAt=performance.now()
+  requestAnimationFrame(look)
+})
 export let actionPrev=null, actionNow={primary:null,chip:null}
 function setLabel(el,icon,verb,detail) {
   const key=icon+'|'+verb+'|'+detail
@@ -80,7 +87,7 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   if(r.primary==='join') {
     setLabel($('joinWild'),'duel',tr('一起打'),peer.name+' · '+joining.name)
     if(joinId!==joining.id) { joinId=joining.id; joinAt=performance.now() }
-    $('joinWild').onclick=()=>{ if(performance.now()-joinAt>=actions.JOIN_AFTER) send('joinWild',joining.id) }
+    $('joinWild').onclick=()=>send('joinWild',joining.id)
   } else joinId=null
   if(mateNow) {
     $('mateButton').dataset.quiet=mateNow.quiet?'1':''
@@ -105,9 +112,12 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   if(r.primary!=='challenge' && r.primary!=='throw' && !['challenge','throw'].some(act=>[r.chip,r.extra].includes(act))) $('wildFocus').textContent=''
 }
 // Before any click in the dock, by key or finger: the third key does nothing either while it is new, for it
-// comes with "join" and lies where something else was.
+// comes with "join" and lies where something else was. Both also rest after something that covered them
+// closed: the key that says "back" there is the third key here, and "continue" is "join".
 export function tooEarly(e) {
-  if(!e.target.closest?.('[data-slot=extra]') || performance.now()-extraAt>=actions.JOIN_AFTER) return
+  const third=e.target.closest?.('[data-slot=extra]'), now=performance.now()
+  if(!third && !e.target.closest?.('#joinWild')) return
+  if(now-Math.max(coveredAt,third?extraAt:joinAt)>=actions.JOIN_AFTER) return
   e.stopImmediatePropagation()
   e.preventDefault()
 }
