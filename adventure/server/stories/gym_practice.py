@@ -34,6 +34,7 @@ PLACES = {
                      '铃野的伙伴全靠电，毽子草不怎么怕。去风车草原上抓一只。'),
 }
 FEW = '上场能带三只伙伴。再抓一只带上，练一练再去。'
+BRING = '上场能带三只伙伴。再带上一只，练一练再去。'  # for whoever has one at home
 MORE = 3  # levels together a team that was up to it and lost anyway trains before the reminder ends again
 WITH_MATE = '挑战时选「邀请同伴」，{name}就一起上。'
 OFFERS = ('下回叫上我嘛，我们一起上！', '两个人一起，总比一个人强。下回带上我！')
@@ -98,7 +99,8 @@ def goal_location(field, i, key):
     finds = place.helper and all(m['key'] != place.helper or m.get('released') for m in field.books[i])
     at, hint = (helper_place(field, i, place), place.find) if finds else (place.grass, place.hint)
     if not finds and len(field.party[i]) < BATTLE_SIZE:
-        hint = FEW
+        rest = set(field.kept(i))-set(field.party[i])
+        hint = BRING if rest else FEW
     if field.solo:
         hint = say('{mate}{hint}', hint=say(hint), mate=say(WITH_MATE, name=field.partner_name(i)))
     return dict(SPOTS[key], **dict(zip('zxy', at)), next=hint)

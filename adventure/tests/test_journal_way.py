@@ -353,6 +353,15 @@ class Defeat(Journal):
         self.catch('sentret', 3)
         self.assertFalse(gym_practice.untrained(self.f, 0, 'wind'))
 
+    def test_one_who_waits_at_home_is_brought_along(self):
+        self.stand(RANCH, 30, 26)
+        self.lose()
+        self.catch('hoppip', 5)
+        self.f.party[0].pop()
+        self.assertEqual(1, len(self.f.party[0]))
+        self.assertIn('再带上一只', self.goal()['hint'])
+        self.assertNotIn('抓', self.goal()['hint'])
+
     def test_losing_again_with_a_trained_team_brings_it_back(self):
         f = self.f
         self.stand(RANCH, 30, 26)

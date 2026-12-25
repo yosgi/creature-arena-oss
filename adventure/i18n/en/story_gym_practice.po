@@ -16,6 +16,10 @@ msgid "上场能带三只伙伴。再抓一只带上，练一练再去。"
 msgstr "You can bring three partners to a battle. Catch one more, train a bit, then go back."
 
 #: server/stories/gym_practice.py
+msgid "上场能带三只伙伴。再带上一只，练一练再去。"
+msgstr "You can bring three partners to a battle. Take one more along, train a bit, then go back."
+
+#: server/stories/gym_practice.py
 msgid "挑战时选「邀请同伴」，{name}就一起上。"
 msgstr "Choose “Invite your AI friend” for the battle, and {name} joins in. "
 
