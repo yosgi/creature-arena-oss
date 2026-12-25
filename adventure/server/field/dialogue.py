@@ -113,8 +113,8 @@ class Dialogue:
             end and name in end[1] and not (self.panel[i] and self.panel[i][1] == end[0]))
 
     def heard_out(self, i, ticket):
-        """This trainer has the last page of a long talk on the screen. It
-        counts for them alone: a friend who reads along reports their own page, also on one screen.
+        """This trainer has the last page of a long talk on the screen. It counts for them alone: a
+        friend who reads along reports their own page, also on one screen.
         """
         names = self.tells_long(ticket) if type(ticket) is int else None
         if names and self.panel[i] and self.panel[i][1] == ticket:

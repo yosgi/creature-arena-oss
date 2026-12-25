@@ -300,9 +300,13 @@ class Fits(Talks):
 
     async def test_the_call_of_the_ranch(self):
         f = await self.start()
-        f.players[0].update(region=RANCH, pos=center(30, 30))
+        man = SPOTS[ranch.FRAUD]
+        f.players[0].update(region=RANCH, pos=center(man['x'], man['y']+2))
         with patch.object(f, 'ranch_visible', lambda key: True):
-            f.ranch_enter(0)
+            # However the story notices the trainer: on entering, or once they are in sight.
+            for crossed in registry.hooks('crossed'):
+                crossed(f, 0, TOWN, RANCH)
+            self.steps(.2)
             self.assertEqual(ranch.CALL, self.key())
             self.drop()
             await self.back()
