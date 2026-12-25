@@ -12,7 +12,7 @@ from stories.meadow_folk import PU
 from stories.meadow_data import (AGAIN, AGAIN_ALONE, FLUTE, FLUTE_EASY, FLUTE_PUSHED, HINTS, HINTS_ALONE, IDEAS, IDEAS_ALONE, LULLABY_ONE,
                                  MEADOW, NAPPING, NOTE, RESULT, RESULT_ALONE, SLEEPING, THINK, THINK_ALONE, THINK_FAR, THINK_FLUTE,
                                  THINK_FLUTE_ALONE,
-                                 UP_LINES, WAITS_AT, XIAOSUI, XIAOSUI_AGAIN)
+                                 UP_LINES, WAITS_AT, XIAOSUI, XIAOSUI_AGAIN, swapped)
 from stories.meadow_flour import SLEEPS, SLEEPS_HER, TROUBLE
 
 CART_SPOT = 'mead_cart'  # the flour cart at the ranch, on the day it arrived
@@ -161,8 +161,12 @@ class MeadowWords:
         seen = self.mead_watched
         if way in RESULT_ALONE and not (self.solo or (self.mead_pair(i) if seen is None else 1-i in seen)):
             return self.mead_cast(i, rows, RESULT_ALONE[way], False)
-        if way == 'flute' and 'mead_tried' not in self.flags:
-            return tuple((who, FLUTE_EASY if line == FLUTE_PUSHED else line) for who, line in rows)
+        if way == 'flute':
+            pushed = self.flags.get('mead_tried', '')
+            if not set('AB') & set(pushed):  # nobody, or an old save that does not say who
+                return tuple((who, FLUTE_EASY if line == FLUTE_PUSHED else line) for who, line in rows)
+            if 'A' not in pushed:
+                return swapped(rows)
         drawn = [seat for seat in (0, 1) if self.hair(seat)]
         if way == 'lullaby' and len(drawn) == 1:
             return tuple(('AB'[drawn[0]] if who == '*' else who, line) for who, line in LULLABY_ONE)

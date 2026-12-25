@@ -235,3 +235,8 @@ CHEERS = {'roll': '动了动了！……它怎么又翻回来了！', 'boing': '
 
 # The first bundle of news about the cart in the journal.
 JOURNAL = dict(cart='小穗的面粉车过去了，一路漏到了牧场。', push='我们一起推了卡比兽。它翻过去，又翻了回来。')
+
+
+def swapped(rows):
+    """The same talk with the parts of the two exchanged."""
+    return tuple(({'A': 'B', 'B': 'A'}.get(who, who), line) for who, line in rows)

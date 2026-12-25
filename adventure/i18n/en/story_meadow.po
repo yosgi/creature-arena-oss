@@ -1197,8 +1197,8 @@ msgid "雨是风背来的。背不动了，就撒手。"
 msgstr "The wind carries the rain here on its back. When it gets too heavy, it lets go."
 
 #: server/stories/meadow_folk.py
-msgid "伞？风又不打伞。"
-msgstr "Umbrella? The wind doesn’t carry one."
+msgid "伞是小穗塞给我的。风又不打伞，我倒有点不好意思。"
+msgstr "Millie pushed this umbrella on me. The wind doesn’t carry one, so I feel a little embarrassed."
 
 #: server/stories/meadow_folk.py
 msgid "毽子草都收拢了。要下大的。"

@@ -14,7 +14,8 @@ from stories.meadow_data import (ASIDE, AWAKE, AWAY, BACK, BODY, CART_CELLS, CAR
                                  FLUTE_HEARD, FLUTE_TRY, FRONT, HANDS, HAND_AT, HAND_GAP, HAND_VERBS,
                                  HAND_WAIT, LEFT_ALONE, LEFT_AT_ONCE, LOST, LOST_ALONE, MEADOW, MIDDLE, MILL, NAPS, NAP_BODY,
                                  NAP_HEAD, PAW_CHEEK, PAW_REACH, RANCH, REACT, ROAD, SETTLED, SHUT, SHUT_CELLS,
-                                 SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, SNACK_UP, STEPS, STEP_ASIDE, TOOTS, WAITS, WAITS_AFTER, WALK_SPEED)
+                                 SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, SNACK_UP, STEPS, STEP_ASIDE, TOOTS, WAITS, WAITS_AFTER, WALK_SPEED,
+                                 swapped)
 from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, PINES_TOLD, MeadowFlour, SLEEPS, SLEEPS_HER, TROUBLE, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
 from stories.meadow_folk import FOLK, FOLK_TOLD, PU, MeadowFolk
@@ -535,7 +536,11 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         way = self.flags.get('road_method', 'bread')
         if way not in SNACK_ENDS:
             way = 'bread'
-        self.tell(i, (SNACK_UP if up else SNACK)+self.mead_cast(i, SNACK_ENDS[way], SNACK_ALONE[way]), '卡比兽',
+        # It points at whoever fed it: that one kept the promise of the battle, or fears for their face.
+        ends = SNACK_ENDS[way]
+        if not self.solo and self.mead_pair(i) and i != {'fight': 0, 'lullaby': 1}.get(way, i):
+            ends = swapped(ends)
+        self.tell(i, (SNACK_UP if up else SNACK)+self.mead_cast(i, ends, SNACK_ALONE[way]), '卡比兽',
                   both=self.company(i) is not None)
         self.team_take(i, 'bread', 1)  # afterwards: a note about whose bread it was comes last
 

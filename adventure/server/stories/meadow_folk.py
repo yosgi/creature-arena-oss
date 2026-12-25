@@ -7,7 +7,7 @@ Nothing here is needed for the main story.
 from math import atan2, dist, pi
 
 from field.movement import direction
-from stories.meadow_data import BIRD_TIME, MEADOW, MILL, STRAW_TIME
+from stories.meadow_data import BIRD_TIME, MEADOW, MILL, STRAW_TIME, swapped
 from stories.meadow_play import rest_cell
 from world.regions import TILE, cell, center, clear, route
 from world.sky import RAIN
@@ -83,7 +83,7 @@ LINES = {
         'nap': ('没睡。我在听。……呼。', '这阵风里有麦子味，还有……谁家的午饭。'),
         'pipe': ('晚上的风认得路，不用我看着。', '小穗的磨盘响，我就睡得着。它一停，我倒醒了。'),
         'walk': ('别停下来，一停，风就走远了。', '这双脚走了六十年，还是没追上过一回。'),
-        'wet': ('雨是风背来的。背不动了，就撒手。', '伞？风又不打伞。'),
+        'wet': ('雨是风背来的。背不动了，就撒手。', '伞是小穗塞给我的。风又不打伞，我倒有点不好意思。'),
         'gone': ('毽子草都收拢了。要下大的。', '风的脾气上来了。我不劝，它这会儿听不进去。'),
     },
     DUO: {
@@ -354,7 +354,12 @@ class MeadowFolk:
         inside, key = key == SHU_MILL, SHU if key == SHU_MILL else key
         if part == 'meet':
             self.folk_flag('mead_met:'+key)
-            return self.mead_cast(i, MEET[key]['mill' if inside else self.folk_moment(key, MEET[key])])
+            rows = MEET[key]['mill' if inside else self.folk_moment(key, MEET[key])]
+            # Whoever came up to them is the one they answer.
+            who = {name for name, _ in rows} & {'A', 'B'}
+            if not self.solo and who == {'AB'[1-i]}:
+                rows = swapped(rows)
+            return self.mead_cast(i, rows)
         if part == 'news':
             self.folk_flag(f'mead_news:{key}:{now}')
             if now == 'found' and f'mead_news:{key}:his' in self.flags:

@@ -6,6 +6,7 @@ import { oneScreen, playsHere } from '../world/ear.js'
 import { boxOf, bubble } from '../world/bond.js'
 import { FACE, keepFree, person as figure, taken } from '../world/labels.js'
 import { drawEmote, EMOTES } from '../emotes.js'
+import { umbrella } from '../weather.js'
 import { tr } from '../i18n.js'
 import { markedLook } from '../face_marks.js'
 import { carry, push, reach } from '../gestures.js'
@@ -435,6 +436,10 @@ function person(art, c, objects, s, t, m, now) {
   // No key hint over them, least of all while they lie in the grass.
   if (doing === 'nap' || doing === 'bed') keepFree([x - 25, y - 32, x + 16, y + 7, FACE]); else figure(x, y).forEach(keepFree)
   if (doing === 'scare' || doing === 'feed') flock(c, x, y, t, doing === 'feed' ? 6 : 5, doing === 'feed', (m?.worn || []).includes('bird'))
+  // Grandpa Pu always has the umbrella Xiaosui gave him; A-Duo's stands over her when she sleeps or sits out.
+  // The others have their reasons to stay without one, and say so.
+  if (m?.wet && (s.id === 'mead_pu' || s.id === 'mead_duo' && !s.moving && (doing === 'nap' || doing === 'rest')))
+    objects.push([y + .5, () => umbrella(art, doing === 'nap' ? x - 10 : x, doing === 'nap' ? y + 11 : y, s.id === 'mead_pu' ? 1 : 0)])
   if (doing === 'cut') { objects.push([y - 14, () => { for (let k = 0; k < 2; k++) sheafAt(c, x - 34 - k * 16, y - 4 + k * 5) }]) }
   objects.push([y, () => {
     if (doing === 'nap' || doing === 'bed') {

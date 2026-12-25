@@ -13,7 +13,7 @@ from activities.map_play import SPOTS
 from reading import read_all
 from rooms.saves import REMODELED_REGIONS
 from stories import meadow_folk
-from stories.meadow_data import BACK, BODY, CART_CELLS, ENTRANCE, MEADOW, MILL, NAPS, RANCH, SIDE, SLEEPING, XIAOSUI
+from stories.meadow_data import BACK, BODY, CART_CELLS, ENTRANCE, FLUTE_PUSHED, MEADOW, MILL, NAPS, RANCH, SIDE, SLEEPING, XIAOSUI
 from stories.meadow_flour import FLOUR
 from stories.meadow_folk import BEHIND_OAK, DAYS, DUO, MAILI, MAILI_BED, NAMES, PU, SHU, SHU_MILL
 from test_meadow_story import clock, game, ids, lead, run, told, wake
@@ -1336,6 +1336,31 @@ class NobodyWalksThroughIt(unittest.TestCase):
             f.act(i, 'interact', {'play': 'mead_nest'})
         self.assertTrue(run(f, 10, lambda: all(f.rest)))
         self.assertEqual([center(54, 15)]*2, [f.attention(i) for i in range(2)])
+
+    def test_what_somebody_did_is_said_by_the_one_who_did_it(self):
+        pushed = {(0,): 'A', (1,): 'B', (0, 1): 'A'}
+        for seats, who in pushed.items():
+            f = game()
+            f.solo = False
+            f.flags['meadow_met'] = '1'
+            f.players[0]['pos'], f.players[1]['pos'] = center(53, 23), center(53, 24)
+            for i in seats:
+                f.act(i, 'site', 'mead_push')
+            self.assertEqual(['AB'[i] for i in seats], list(f.flags['mead_tried']))
+            f.flags.update(road='1', road_method='flute')
+            f.mead_watched = [0, 1]
+            for i in range(2):
+                self.assertIn((who, FLUTE_PUSHED), f.result_rows(i), seats)
+            f.flags['mead_tried'] = '1'  # an old save does not say who it was
+            self.assertNotIn(FLUTE_PUSHED, [line for _, line in f.result_rows(0)])
+        for i, key in itertools.product(range(2), DAYS):  # and the one who came is the one they answer
+            f = game()
+            f.solo = False
+            x, y = cell(f.folk_of(key)['pos'])
+            for p in f.players:
+                p['pos'] = center(x, y+1)
+            heroes = {who for who, _ in f.folk_rows(i, key, 'meet')} & {'A', 'B'}
+            self.assertEqual({'AB'[i]}, heroes, key)
 
     def test_nobody_says_the_same_twice_running(self):
         for sky, hour in itertools.product(('晴', '小雨', '雷雨'), range(24)):

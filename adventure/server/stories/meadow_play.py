@@ -139,7 +139,9 @@ class MeadowPlay:
             self.scene_walk(seat, [x-9, y+(12 if seat else -8)], 6, push=True)
             self.changes[seat] += 1
         if any(self.mead_shove) or any(self.mead_go):
-            self.flags['mead_tried'] = '1'  # someone remembers it when the flute works
+            # Who did it remembers it when the flute works (result_rows).
+            who = {'AB'[seat] for seat in range(2) if self.pushing(seat)}
+            self.flags['mead_tried'] = ''.join(sorted(who | set(self.flags.get('mead_tried', '')) & set('AB')))
 
     def stop_pushing(self):
         """It woke up, or a battle with it began."""
