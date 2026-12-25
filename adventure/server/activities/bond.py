@@ -8,7 +8,7 @@ standing side by side, a shared meal, a gift, a high five, a poke and a race.
   every gift, so a repeated or late message does nothing.
 In solo play the companion answers for herself, and now and then offers something from her own bag.
 """
-from math import dist
+from math import ceil, dist
 from random import Random, SystemRandom
 
 from activities import shop
@@ -645,10 +645,16 @@ class Bond:
             return
         self.race = None
         if not there:
+            for seat in range(2):
+                self.notice(seat, '赛跑结束：时间到了，谁也没跑到终点。平手！')
             return self.speak_up(self.bond_rng.randrange(2), self.bond_rng.choice(RACE_DRAW))
         won = there[0] if len(there) == 1 else min(
             there, key=lambda i: dist(self.players[i]['pos'], race['goal']))
         self.bond_effect('race', race['goal'], won)
+        # The words over the head of the winner may be far out of the picture of the other one.
+        gap = ceil(dist(self.players[1-won]['pos'], race['goal'])/TILE)
+        for seat in range(2):
+            self.notice(seat, say('赛跑结束：{name}先到终点，领先 {n} 步！', name=self.partner_name(1-won), n=gap))
         self.speak_up(won, self.bond_rng.choice(RACE_WON))
         self.banter = [(1-won, self.bond_rng.choice(RACE_LOST))]
         self.banter_next = self.now+1.6

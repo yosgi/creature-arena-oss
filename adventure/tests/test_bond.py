@@ -412,6 +412,8 @@ class Playful(unittest.TestCase):
         f.players[1]['pos'] = [x, y]
         run(f, .1)
         self.assertEqual(['race', 1], [look(f)['fx'][0], look(f)['fx'][4]])
+        for note in f.notices:
+            self.assertIn('先到终点', str(note))
         self.assertIsNone(f.race)
         self.assertEqual([30, 30], f.life.coins)
 
@@ -419,8 +421,10 @@ class Playful(unittest.TestCase):
         f = field()
         act(f, 0, 'race')
         act(f, 1, 'yes', f.offer['id'])
-        run(f, bond.READY+bond.RACE_TIME+1)
+        run(f, bond.READY+bond.RACE_TIME+.2)
         self.assertIsNone(f.race)
+        for note in f.notices:
+            self.assertIn('平手', str(note))
 
     def test_nobody_races_indoors(self):
         f = field()
