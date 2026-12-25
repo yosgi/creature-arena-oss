@@ -41,7 +41,8 @@ class Ground:
         self.f = f = field()
         self.reached = []
         f.nearest = lambda i, key: dict(SPOTS[key])
-        f.inspect = lambda i, key: self.reached.append(i)
+        self.away = set()
+        f.inspect = self.inspect
         f.share = lambda i, *a, **k: self.reached.append(i)
         f.notice = lambda *a, **k: None
         f.life.speak = lambda f, i, n, counter: self.reached.append(i)
@@ -50,6 +51,12 @@ class Ground:
         f.use_skill = f.read_sign = lambda i, key: self.reached.append(i)
         self.f.life.cast = lambda f, i, *a: self.reached.append(i)
         self.f.life.passage = lambda *a: False
+
+    def inspect(self, i, key):
+        s = SPOTS[key]
+        self.reached.append(i)
+        if math.dist(center(s['x'], s['y']), self.f.players[i]['pos']) > s.get('reach', 46):
+            self.away.add(key)  # Points.inspect would say that nothing is there
 
     def starts(self, z, x, y):
         """Open cells some steps away in the four directions from which one can walk there."""
@@ -118,6 +125,7 @@ class EverywhereTest(unittest.TestCase):
         used = sum(self.check('spot', k, s['z'], s['x'], s['y'], lambda i, k=k: f.visit(i, k))
                    for k, s in SPOTS.items() if s['kind'] != 'elite')
         self.assertGreater(used, 7000)
+        self.assertEqual(set(), self.g.away)
 
     def test_people(self):
         f = self.g.f

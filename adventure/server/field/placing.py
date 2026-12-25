@@ -107,10 +107,13 @@ class Placing:
         doors = [center(g['x'], g['y']) for g in GATES[z] if g['kind'] != 'gate']
         exits = [q for q in exits if dist(q, best) > EXIT]
         folk = self.bodies(i, things)
+        # Beside a choice is near enough, but not too far away to use the thing after all.
+        most = reach+4 if min(dist(best, t) for t in things) <= reach else math.inf
 
         def stands(q, room=True):
             return (clear(q, z, walls) and min(dist(q, t) for t in things) > 12
-                    and (min(dist(q, t) for t in things) <= reach or min(dist(q, c) for c in choices) <= TILE+2)
+                    and (min(dist(q, t) for t in things) <= reach or min(dist(q, t) for t in things) <= most
+                         and min(dist(q, c) for c in choices) <= TILE+2)
                     and all(dist(q, e) > EXIT for e in exits) and all(dist(q, d) > 14 for d in doors)
                     and any(q == c or visible(q, c, z, walls) for c in choices)
                     and not self.hides(q, z, walking) and (not room or all(dist(q, b) >= BODY for b in folk)))
@@ -120,6 +123,7 @@ class Placing:
             return key(q)+14*bool(friend and abs(q[1]-friend[1]) > 14)+10*(q[1] < min(t[1] for t in things)-6)
         spots = [[t[0]+dx*TILE, t[1]+dy*TILE] for t in things for dx, dy in RING]
         spots += [[q[0]+dx, q[1]] for q in (*choices, friend or best) for dx in (-TILE, TILE)]
+        spots += [[friend[0]+dx, friend[1]] for dx in (-APART, APART) if friend]
         for room in (True, False):
             free = [q for q in [*choices, *spots]
                     if stands(q, room) and not (friend and clash(q, friend, same))]
