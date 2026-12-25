@@ -688,6 +688,25 @@ class TideStoryTest(unittest.TestCase):
             f = self.at(hour)
             self.assertEqual(beside, '旁边的乔叔' in self.look(0, 'lamplight')['text'], hour)
 
+    def test_who_reads_the_errand_along_does_not_get_its_pages_again(self):
+        f = self.setup_game(False)
+        self.look(0, 'tide_quest')
+        f.players[1].update(region=f.players[0]['region'], pos=[f.players[0]['pos'][0]+40, f.players[0]['pos'][1]])
+        f.tick(.05)
+        self.assertEqual([None, 0], f.listen)
+        answer(f, 0, 'accept')
+        f.tick(.05)
+        self.assertEqual(f.panel[0], f.panel[1])
+        text = f.actions(1)['text']
+        f.act(0, 'dismiss', f.panel[0][1])
+        for _ in range(5):
+            f.tick(.05)
+        self.assertIn('30 金币', f.point_of(1)['text'])  # still finishing it at their own pace
+        f.act(1, 'dismiss', f.panel[1][1])
+        for _ in range(60):
+            f.tick(.05)
+            self.assertFalse(f.panel[1] and f.actions(1).get('text') == text)
+
     def test_coins_change_hands_inside_the_lighthouse_too(self):
         f = self.at(21)
         self.accept(0)

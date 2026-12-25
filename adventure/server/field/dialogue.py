@@ -409,6 +409,8 @@ class Dialogue:
             if self.panel[i] != self.mirror[j]:
                 self.mirror[j] = self.panel[j] = self.panel[i]
                 self.offered[i] = self.panel[i][1]
+                if self.panel[i][0] == WORD and self.words[i][0] in self.words[j]:
+                    self.words[j].remove(self.words[i][0])  # they read it now, not once more afterwards
                 self.changes[j] += 1
         elif self.answered[i] or self.fights[j]:
             self.hush(j)
