@@ -235,18 +235,19 @@ class MeadowFlour:
             if self.road_move:
                 return (('小穗', WAKING[turn % len(WAKING)]),)
             if night:
-                return (('小穗', WAITING_NIGHT),)
+                return (('小穗', WAITING_NIGHT[turn % 2]),)
             if rain and turn % 2:
                 return (('小穗', WAITING_RAIN),)
             if 'flute' in self.flags and turn % 3 == 1:
                 return (('小穗', WAITING_FLUTE),)
             return tuple(('小穗', line) for line in WAITING[(turn-1) % len(WAITING)])
         if self.cart_waits() or self.mead_cart is not None:
-            return (('小穗', TOMORROW_NIGHT if night else WAY_FREE if self.cart_in_time() else TOMORROW),)
+            lines = TOMORROW_NIGHT if night else WAY_FREE if self.cart_in_time() else TOMORROW
+            return (('小穗', lines[turn % 2]),)
         if self.cart_today():
             return tuple(('小穗', line) for line in ARRIVED[self.folk_next(i, 'flour') % len(ARRIVED)])
         lines = AFTER_GONE if self.shared_story_claimed('road') else AFTER[self.road_way()]
-        return (('小穗', AFTER_NIGHT if night else AFTER_RAIN if rain and turn % 2 else lines[turn % len(lines)]),)
+        return (('小穗', AFTER_NIGHT[turn % 2] if night else AFTER_RAIN if rain and turn % 2 else lines[turn % len(lines)]),)
 
     def mill_news(self):
         """The long talk that belongs to this moment, or ''."""
