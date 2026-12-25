@@ -117,6 +117,7 @@ class Points:
                               blocked=self.walls(i, p['region']))
         if self.paths[i]:
             self.walk_to[i] = (dest, ('spot', key))
+            self.errand[i] = (self.visit, key)
 
     def inspect(self, i, key):
         s = self.nearest(i, key)

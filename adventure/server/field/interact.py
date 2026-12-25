@@ -117,6 +117,7 @@ class Interactions:
         self.stop(i)
         self.paths[i] = route(p['pos'], dest, z, travel=True, blocked=walls)
         if self.paths[i]:
+            self.errand[i] = (self.interact, value)
             self.walk_to[i] = (dest, target)
 
     def find_clue(self, i, room, note, clue):

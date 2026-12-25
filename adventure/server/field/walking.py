@@ -31,7 +31,7 @@ class Walking:
             self.notice(i, '钓线断了，它游走了。')
         self.panel[i] = None
         self.life.talk[i] = self.life.lines[i] = None
-        self.walk_to[i] = None
+        self.walk_to[i] = self.errand[i] = None
         self.tracking[i] = None
         self.axis[i] = None
         self.dash[i] = False
@@ -64,6 +64,8 @@ class Walking:
             path = self.paths[i]
             if self.turn[i]:
                 pass  # one step to the side, field/placing.py
+            elif self.follows(i) and self.waiting(i):
+                path.clear()  # they stepped aside and wait there
             elif self.solo and i and self.bond_goal():
                 pass  # comes closer or races, activities/bond.py
             elif self.solo and i:
@@ -88,6 +90,9 @@ class Walking:
                     self.paths[i] = path = route(p['pos'], partner['pos'].copy(), z, True, walls)
             steering = bool(self.axis[i] and self.axis[i][2] > self.now
                             and self.now >= self.back_until[i])
+            if path and not steering:
+                self.keep_way(i, walls)
+                path = self.paths[i]
             if steering:
                 dx, dy, _ = self.axis[i]
                 dx, dy = dx*speed*dt, dy*speed*dt
@@ -102,6 +107,11 @@ class Walking:
                 continue
             slip = round_corner(x, y, dx, dy, z, walls) if steering else 0
             x, y = step_player(x, y, dx, dy, z, walls, slip, steering)
+            if path and not steering and math.dist(p['pos'], (x, y)) < .2*math.hypot(dx, dy):
+                self.keep_way(i, walls, blocked=True)
+                if not self.paths[i]:
+                    p['moving'] = False
+                    continue
             p.update(pos=[x, y], face=direction(dx, dy), moving=True)
             exit_ = self.stepped_out(i, z, p['pos'])
             if exit_ and self.cross(i, exit_) is False:

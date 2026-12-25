@@ -277,7 +277,7 @@ class Page(unittest.TestCase):
 
     def test_every_notice_of_a_dark_is_shown_in_order_with_its_sound(self):
         got = page("""
-          let now=performance.now(); performance.now=()=>now
+          let now=Math.round(performance.now()); performance.now=()=>now
           show(false); heard.length=0
           // The server sends only the newest, again and again; the third was already told in a dialogue.
           for(const n of [[1,'一','a'],[1,'一','a'],[2,'二','b'],[3,'三','c'],[3,'三','c',true],[4,'四','d']]) update(s=>{s.scene.notice=n})
@@ -302,7 +302,7 @@ class Page(unittest.TestCase):
             for dark, first, second in rows:
                 with self.subTest(gap=gap, dark=dark):
                     got = page("""
-                      let now=performance.now(); performance.now=()=>now
+                      let now=Math.round(performance.now()); performance.now=()=>now
                       const t0=now, DARK=%f, GAP=%f, at=[]; show(DARK===0); update() // dark 0: open for a while already
                       for(let n=0;n<160;n++){const t=n*.05, had=said.length; now=t0+t*1000
                         if(DARK && t>=DARK)show(true)
@@ -316,7 +316,7 @@ class Page(unittest.TestCase):
     def test_quick_notices_after_an_arrival_are_not_late_for_long(self):
         for gap in (.5, 1, 2):
             late = page("""
-              let now=performance.now(); performance.now=()=>now; const t0=now, GAP=%f, late=[]
+              let now=Math.round(performance.now()); performance.now=()=>now; const t0=now, GAP=%f, late=[]
               show(false); update(s=>{s.scene.notice=[1,'来到了','a']}); show(true)
               for(let n=0;n<1300;n++){const t=n*.05, k=Math.floor((t-1)/GAP), had=said.length; now=t0+t*1000
                 update(s=>{s.scene.notice=t<1?[1,'来到了','a']:k<30?[100+k,'n'+k,'b']:null}); F.resume(state(),0)
@@ -328,7 +328,7 @@ class Page(unittest.TestCase):
 
     def test_a_notice_that_waits_behind_the_arrival_is_not_lost_at_the_next_door(self):
         got = page("""
-          let now=performance.now(); performance.now=()=>now; const t0=now, next=D.z+1, at=[]
+          let now=Math.round(performance.now()); performance.now=()=>now; const t0=now, next=D.z+1, at=[]
           show(false); update(s=>{s.scene.notice=[1,'来到了','a']})
           for(let n=0;n<200;n++){const t=n*.05, had=said.length, out=t>=2, z=out?next:D.z; now=t0+t*1000
             if(t>=2.2)W.enterRegion(next,D.map)
@@ -351,7 +351,7 @@ class Page(unittest.TestCase):
           await new Promise(d=>setTimeout(d,30))
           const seen=()=>W.hostView({x:0,y:0,w:450,h:270},[[600,400],[624,400]],next,null,true)
           const s=state(s=>there(s,null)), card=R.rewardOpen()
-          let now=performance.now(); performance.now=()=>now
+          let now=Math.round(performance.now()); performance.now=()=>now
           seen(); for(let n=0;n<90;n++){F.resume(s,0);now+=100}
           out([card,said,R.rewardOpen()])""")
         self.assertEqual([False, ['三', '四'], True], got)
@@ -381,7 +381,7 @@ class Page(unittest.TestCase):
 
     def test_what_waits_never_waits_longer_than_the_limit(self):
         got = page("""
-          let now=performance.now(); performance.now=()=>now
+          let now=Math.round(performance.now()); performance.now=()=>now
           show(false); update(s=>{s.scene.notice=[1,'来到了','notice']})
           const s=state(), at=[]
           for(let n=0;n<70;n++){now+=100;F.resume(s,0);at.push(said.length)}
@@ -391,7 +391,7 @@ class Page(unittest.TestCase):
     def test_the_limit_counts_from_the_first_picture_of_the_place(self):
         # Two seconds until something draws the map, then the longest dark (PATIENCE).
         got = page("""
-          let now=performance.now(); performance.now=()=>now
+          let now=Math.round(performance.now()); performance.now=()=>now
           W.requestRegion(D.z); W.enterRegion(D.z,D.map); update(s=>{s.scene.notice=[1,'来到了','notice']})
           const s=state(), at=[]
           for(let n=0;n<130;n++){now+=100;if(n>=20)show(n>=60);F.resume(s,0);at.push(said.length)}
@@ -401,7 +401,7 @@ class Page(unittest.TestCase):
     def test_the_limit_starts_again_when_the_host_takes_over_the_picture(self):
         # Couch: the page draws its dark map itself until the host does, which has to load it first.
         got = page("""
-          let now=performance.now(); performance.now=()=>now
+          let now=Math.round(performance.now()); performance.now=()=>now
           const loading=()=>W.hostView(null,null,D.z,null,false)
           show(false); update(s=>{s.scene.notice=[1,'来到了','notice']})
           const s=state(), at=[]
@@ -414,7 +414,7 @@ class Page(unittest.TestCase):
                      'n%20?show(false):W.hostView(null,null,D.z,null,false)',
                      'W.hostView({x:0,y:0,w:9,h:9},[[1,1],[1,1]],n%2?D.z:D.z+1,null,false)'):
             got = page("""
-              let now=performance.now(), at=null; performance.now=()=>now
+              let now=Math.round(performance.now()), at=null; performance.now=()=>now
               show(false); update(s=>{s.scene.notice=[1,'来到了','a']}); const s=state()
               for(let n=0;n<300&&at===null;n++){now+=100;%s;F.resume(s,0);if(said.length)at=n/10}
               out(at)""" % dark)
@@ -422,7 +422,7 @@ class Page(unittest.TestCase):
 
     def test_a_place_that_nothing_draws_does_not_wait_for_ever(self):
         got = page("""
-          let now=performance.now(); performance.now=()=>now
+          let now=Math.round(performance.now()); performance.now=()=>now
           W.requestRegion(D.z); W.enterRegion(D.z,D.map); update(s=>{s.scene.notice=[1,'来到了','notice']})
           const s=state(), at=[]
           for(let n=0;n<130;n++){now+=100;F.resume(s,0);at.push(said.length)}
