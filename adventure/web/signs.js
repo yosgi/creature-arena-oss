@@ -123,11 +123,11 @@ function edgeDot(W,H,x,y,pad) {
 }
 // The names of doors and roads on the map of a whole region, below their marks and clear of each other.
 function writeNames(g,W,H,rows) {
-  g.font='600 13px system-ui'; g.textAlign='center'; g.textBaseline='middle'
+  g.font='600 16px system-ui'; g.textAlign='center'; g.textBaseline='middle'
   const taken=[]
   for(const [x,y,text] of rows) {
     if(!text)continue
-    const w=g.measureText(text).width+10, h=18, u=clamp(x-w/2,2,W-w-2)
+    const w=g.measureText(text).width+10, h=22, u=clamp(x-w/2,2,W-w-2)
     const spots=[y+7,y-h-7,y+7+h,y-2*h-7].map(v=>clamp(v,2,H-h-2))
     const v=spots.find(v=>taken.every(([a,b,c])=>u+w<a||u>a+c||v+h<b||v>b+h))??spots[0]
     taken.push([u,v,w])
