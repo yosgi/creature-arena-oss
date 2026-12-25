@@ -411,7 +411,7 @@ function counting(art, c, s, u, v, near, t, now, key, scale, minutes) {
 function dog(art, c, objects, s, u, v, near, t, now, ids, run, hour, up) {
   const key = ids.growlithe, scale = fit(art, key, 30)
   if (run && !alongPathDone(run, now)) return reunion(art, c, objects, run, near, t, now, key, scale, up)
-  if (s.rain) objects.push([v - .5, () => parasol(art, u + 3, v - 4, t, '#5d8a5a', '#cfdcae')])
+  if (s.rain) objects.push([v - .5, () => parasol(art, u + (s.state === 'together' ? -5 : 3), v - 4, t, '#5d8a5a', '#cfdcae')])
   if (s.state !== 'together') return objects.push([v, () => counting(art, c, s, u, v, near, t, now, key, scale, sheepTime(hour * 60))])
   objects.push([v, () => {
     // Beside Baitang: asleep, and in the evening he still counts, now to twelve.

@@ -375,9 +375,9 @@ class RanchStory:
             paid = self.flags[CHOICE] != 'refused'
             rows = (
                 ('小芒', '够了，阿响。把钱还给人家。' if paid else '够了，阿响。咱们走吧。',
-                 'xiaomang:show axiang:beg lamb:up look:lamb'),
+                 'xiaomang:show axiang:beg lamb:up'),
                 ('旁白', '阿响退回金币，和小芒一道离开牧场。' if paid else '阿响收起精灵球，和小芒一道离开牧场。',
-                 'lamb:up look:lamb'),
+                 'lamb:up'),
                 ('阿牧', '你看，它又睡着了。打了一架，它也没觉得怎么样。', 'lamb:rest look:lamb'),
                 ('阿牧', '小穗的面粉总算送到了。听说是你们让卡比兽挪开的？我刚烤好面包，带上几块。' if 'road' in self.flags else
                          '多亏你们跟我跑这一趟。我刚烤好面包，带上几块。'),
