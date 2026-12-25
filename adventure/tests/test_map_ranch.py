@@ -57,6 +57,16 @@ class Layout(unittest.TestCase):
         self.assertEqual({'jumprail', 'jumpside'}, kinds & set(steeds.LOW))
         self.assertFalse({'stonewall', 'wattle', 'bank'} & set(steeds.LOW))
 
+    def test_whoever_stands_at_the_north_gate_is_drawn_before_it(self):
+        sort = node(f'''
+          import {{ scene }} from {json.dumps((WEB / 'maps/ranch_motion.js').as_uri())}
+          const any = new Proxy(function () {{}}, {{ get: (_, k) => k === Symbol.toPrimitive ? () => 0 : any, apply: () => any, set: () => true }})
+          const objects = [], view = {{ x: 32*24-240, y: 0, w: 480, h: 270 }}
+          scene({{ c: any, art: any, ids: {{}}, t: 1, objects, dark: 0, wet: 0, row: id => id === 'ranch_north' && {{}}, view }})
+          console.log(JSON.stringify(objects.map(o => o[0])))''')
+        self.assertIn(3*24+14, sort)
+        self.assertLess(3*24+14, center(32, 4)[1]-12)  # the highest that feet get in the row before it
+
     def test_the_way_of_the_flock_is_open(self):
         """The sheep are drawn on this line, so no wall may stand on it."""
         rows = MAPS[RANCH]['rows']
@@ -272,6 +282,18 @@ class Play(unittest.TestCase):
         self.assertEqual('', f.notices[0][1])
         f.play_say(f.now+2)
         self.assertIn(f.notices[0][1], (*HERE['ranch_stones']['turns'], *HERE['ranch_stones']['turns_rain']))
+
+    def test_nobody_hears_of_a_stone_they_walked_away_from(self):
+        f = self.f
+        for leave in (lambda: f.players[0].update(pos=list(center(40, 20))), lambda: f.fights.__setitem__(0, object())):
+            f.players[0].update(region=RANCH, pos=list(center(*HERE['ranch_stones']['at'])))
+            f.notices[0] = [0, '', None]
+            f.play_use(0, 'ranch_stones')
+            leave()
+            f.play_say(f.now+.1)
+            f.fights[0] = None
+            f.play_say(f.now+9)
+            self.assertEqual(('', []), (f.notices[0][1], f.play_words))
 
     def test_both_at_once_is_something_else(self):
         for key, s in HERE.items():

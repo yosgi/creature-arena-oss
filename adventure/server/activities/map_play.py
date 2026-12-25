@@ -85,7 +85,7 @@ class MapPlay:
         self.rung = {}
         self.play_by = {}  # who used a thing last, and when
         self.play_hands = {}  # thing -> {trainer: (when, position, which side)}
-        self.play_words = []  # what is said only once the thing has happened: [when, seat, text]
+        self.play_words = []  # what is said only once the thing has happened: [when, seat, text, thing]
         self.play_pair = {}  # whether the last use was by both at once
         self.ball = dict(pos=list(BALL_HOME[1]), v=[0, 0], roll=0)
 
@@ -255,7 +255,7 @@ class MapPlay:
                 return self.share(i, words)
             # after: seconds, by turn, until what it says has been seen
             self.play_words = [w for w in self.play_words if w[1] != i]
-            self.play_words.append([self.now+(max(after) if both else after[self.rung[key] % len(after)]), i, words])
+            self.play_words.append([self.now+(max(after) if both else after[self.rung[key] % len(after)]), i, words, key])
             return None
         if do == 'feed':
             return self.share(i, '一把谷子撒下去，扑棱棱，都来了。' if not self.life.night(self.now)
@@ -314,9 +314,14 @@ class MapPlay:
         return self.roll_ball(dt)
 
     def play_say(self, now):
-        for w in [w for w in self.play_words if w[0] <= now]:
-            self.play_words.remove(w)
-            self.share(w[1], w[2])
+        for w in list(self.play_words):
+            _, i, text, key = w
+            # Whoever walked off or got into a battle or a talk hears nothing of it any more.
+            gone = self.fights[i] or self.results[i] or self.panel[i] or not self.play_near(i, key)
+            if gone or w[0] <= now:
+                self.play_words.remove(w)
+            if not gone and w[0] <= now:
+                self.share(i, text)
 
     def roll_ball(self, dt):
         """Walking into the beach ball kicks it. It bounces off things, stops at the water and
