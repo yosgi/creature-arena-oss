@@ -434,11 +434,11 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             self.road_do(i, value)
         return True
 
-    # ---- Its place on the map ----
-    def road_point(self, point):
     def road_do(self, i, what):
         {PUSH: self.road_push, HAND: self.road_hand, BELLY: self.road_jump, PAW: self.road_paw, SING: self.sing}[what](i)
 
+    # ---- Its place on the map ----
+    def road_point(self, point):
         if point['id'] == CART_SPOT:
             return dict(point, mead=CART_SPOT)
         if point['id'] in FOLK:
