@@ -156,7 +156,7 @@ class RanchStoryTest(unittest.TestCase):
 
         self.inspect_bell(1)
         self.assertEqual(field.goal(0)['id'], FRAUD)
-        self.talk(1)
+        field.act(1, 'heard', self.talk(1)['ticket'])
         self.choose(1, 'fight')
         field.finish_trial(field.fights[1], 'B')
         self.assertEqual(field.life.coins, [40, 60])
@@ -329,7 +329,7 @@ class RanchStoryTest(unittest.TestCase):
         self.assertEqual((1, 1), (self.notes(0, '使劲招手'), self.notes(1, '使劲招手')))
 
     def lose(self, seat, outcome):
-        self.talk(seat)
+        self.field.act(seat, 'heard', self.talk(seat)['ticket'])  # the choice is on the last page
         self.choose(seat, 'fight')
         self.field.finish_trial(self.field.fights[seat], outcome)
         self.field.act(seat, 'ok', None)
@@ -354,6 +354,25 @@ class RanchStoryTest(unittest.TestCase):
             self.assertTrue(field.nearest(0, SHEEP)['awake'])
             self.assertNotIn('打盹', field.actions(0)['text'])
             field.act(0, 'dismiss', None)
+
+    def test_who_comes_after_a_lost_battle_still_hears_him_exposed(self):
+        for outcome, words in (('B', '让着你们'), ('retreat', '跑什么')):
+            self.setUp()
+            self.start()
+            self.choose(0, 'refuse', self.talk(0))
+            self.inspect_bell(0)
+            self.away(1)
+            self.lose(0, outcome)
+            for seat, end, exposed in ((0, True, False), (1, False, True), (1, True, True), (1, True, False), (0, True, False)):
+                said = self.told(seat, end)[0]
+                self.assertEqual(exposed, any('怎么叫都叫不醒' in text for text in said), (outcome, seat, end))
+                self.assertTrue(any(words in text for text in said))
+                self.assertFalse(any('打了个哈欠' in text for text in said))  # the lamb is up already
+            # The short words alone are no exposure heard.
+            self.field.seen[1].pop('told:ranch_expose')
+            point = self.talk(0)
+            self.field.act(0, 'heard', point['ticket'])
+            self.assertNotIn('told:ranch_expose', self.field.seen[1])
 
     def test_a_restart_before_the_result_is_closed_keeps_the_thanks(self):
         field = self.start(solo=True)

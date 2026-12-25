@@ -87,6 +87,10 @@ EXPOSE = (
     ('B', '咦，一叫就起来了。你不是说，怎么叫都叫不醒吗？', 'axiang:block lamb:wake'),
     ('小芒', '它认得他，不认得你。还给人家吧。', 'axiang:beg xiaomang:show lamb:wake'),
 )
+# The same for a friend who was not there before the battle was lost: the lamb is on its feet by now.
+EXPOSED = (
+    ('阿牧', '刚才我喊了一声「小卷，起来吃草了」，它就醒了。', 'axiang:shock lamb:wake'),
+)+EXPOSE[3:]
 
 AGAIN_LEFT = ('阿响', '跑什么？我还没使劲呢！', 'axiang:block lamb:wake')
 AGAIN = (
@@ -298,10 +302,11 @@ class RanchStory:
                      ('阿响', '我、我那是替他看羊！看羊懂不懂？',
                       'axiang:block xiaomang:sigh lamb:wake'))
                 )
-                rows = (EXPOSE if self.told_long(i, 'ranch_expose', ticket) else ()) + dispute + (
+                fresh, lost = self.told_long(i, 'ranch_expose', ticket), self.flags.get(LOST)
+                rows = (EXPOSE if fresh else ()) + dispute + (
                     ('A', '少来这套。打一场，输了就老实认账！', 'axiang:cheer xiaomang:sigh lamb:wake'),)
-                if LOST in self.flags:
-                    rows = AGAIN if self.flags[LOST] == 'lost' else (AGAIN_LEFT,)+AGAIN[1:]
+                if lost:
+                    rows = (EXPOSED if fresh else ()) + (AGAIN if lost == 'lost' else (AGAIN_LEFT,)+AGAIN[1:])
                 if FRAUD not in self.busy_sites and FRAUD not in self.flags:
                     buttons = self.fight_buttons(i)
             elif CHOICE in self.flags:

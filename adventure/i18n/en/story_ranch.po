@@ -108,6 +108,10 @@ msgid "它认得他，不认得你。还给人家吧。"
 msgstr "It knows him. It doesn't know you. Give it back."
 
 #: server/stories/ranch.py
+msgid "刚才我喊了一声「小卷，起来吃草了」，它就醒了。"
+msgstr "I called 'Curly, time for some grass' just now, and it woke right up."
+
+#: server/stories/ranch.py
 msgid "跑什么？我还没使劲呢！"
 msgstr "Running off already? I hadn't even started!"
 
