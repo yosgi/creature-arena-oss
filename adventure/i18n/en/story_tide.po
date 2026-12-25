@@ -889,8 +889,8 @@ msgid "今天也没开成。对岸的码头还缺几块板，我天天往那边�
 msgstr "No sailing today either. The landing across the water is still a few boards short. I look over there every day."
 
 #: server/stories/tide_folk.py
-msgid "对岸的码头让浪掀了几块板，正在修。修好了，头一班叫你们。"
-msgstr "The waves tore some boards off the landing across the water. They’re fixing it now. When it’s done, I’ll call you for the first trip."
+msgid "板子还没钉齐，船先歇着。对岸的码头一修好，头一班叫你们。"
+msgstr "The boards aren’t all nailed down yet, so the boat gets a rest. Once the landing across the water is fixed, you’re on the first one out."
 
 #: server/stories/tide_folk.py
 msgid "下雨照开。船有雨篷，我有帽子，海本来就是湿的。"

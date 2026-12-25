@@ -103,7 +103,7 @@ SOLID = {
     'tt_chess': row_of(1), 'tt_weather': row_of(1), 'tt_bell': row_of(1), 'tt_bed': row_of(3),
     'tt_flowers': row_of(1), 'tt_tub': row_of(1), 'tt_apple': row_of(1),
     'tt_rock': row_of(1), 'tt_kites': row_of(2), 'tt_well': row_of(2), 'tt_cart': row_of(2),
-    'tt_shelter': row_of(2), 'tt_caught': row_of(1), 'tt_shells': row_of(3), 'tt_tail': row_of(1),
+    'tt_shelter': row_of(2), 'tt_caught': row_of(1), 'tt_shells': row_of(3), 'tt_tail': row_of(1), 'tt_tuft': row_of(1),
 }
 # Low garden fences a Rapidash rider can jump: (column, row, number of cells).
 SIGN = (33, 21)  # as in zones.py
@@ -156,6 +156,8 @@ PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(co
     ('tt_upturned', 59, 34, 1), ('tt_grass', 14, 34, 0), ('tt_grass', 28, 35, 2), ('tt_grass', 28, 32, 1),
     ('tt_grass', 60, 36, 0), ('tt_grass', 3, 37, 1), ('tt_rock', 54, 33, 0), ('tt_rock', 2, 35, 1),
     ('tt_shells', 5, 37), ('tt_tail', 56, 35),
+    # The tall grass the story sends them to, open on all sides.
+    ('tt_tuft', 43, 8, 0), ('tt_tuft', 45, 8, 1), ('tt_tuft', 46, 10, 2), ('tt_tuft', 42, 10, 1),
 ]
 
 DECALS = [

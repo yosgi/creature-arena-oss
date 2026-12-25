@@ -1232,8 +1232,8 @@ class TideStoryTest(unittest.TestCase):
             f = self.beaten((2,), (6, 5, 5))
             f.tide_story.update(met=not heard, deferred=[heard, heard], accepted=not heard)
             goal = self.beaten_goal(0)
-            self.assertEqual((TOWN, 33, 15), (goal['z'], goal['x'], goal['y']))
-            self.assertNotEqual((33, 15), (self.beaten_goal(1)['x'], self.beaten_goal(1)['y']))
+            self.assertEqual((TOWN, 44, 9), (goal['z'], goal['x'], goal['y']))
+            self.assertNotEqual((44, 9), (self.beaten_goal(1)['x'], self.beaten_goal(1)['y']))
             for _ in range(2):  # also when she has given her advice already
                 text = self.look(0, 'tide')['text']
                 self.assertIn('又来啦', text)

@@ -40,7 +40,7 @@ OPENING = (
     ('A', '先去潮汐道馆，比谁先到！'),
     ('B', '急什么！先去草丛里练一场。打不过馆主，哭的就是你。'),
 )
-PRACTICE, GRASS = 'tide_practice', (33, 15)  # goal: the grass on the road north, where the first ones stand
+PRACTICE, GRASS = 'tide_practice', (44, 9)  # goal: the tall grass of the north meadow (tt_tuft in world/maps/tide_town.py)
 # Levels of a trainer's best three, together: below it the journal advises more partners after a defeat.
 # Measured: Lv 5 with two Lv 4 from the grass wins 94 percent alone, Lv 4 with two Lv 3 wins 71, one Lv 2 none.
 TRAINED = 13
