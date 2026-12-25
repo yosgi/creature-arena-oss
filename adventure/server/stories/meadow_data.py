@@ -34,6 +34,7 @@ STEP_ASIDE = 1.7
 XIAOSUI_ASIDE = {'fight': (48, 24)}  # and Xiaosui; else (48, 26)
 CROWD = 12*24  # how near one stands to belong to the scene, in pixels: one picture can hold them all (FAR in the browser)
 MEETS = (300, 240)  # a friend who comes as near as this to the one who watches: their halves are about to become one picture
+PAGE_TIME = 9  # so long the breaking of the bread or the playing waits for somebody who reads a page, not counted there
 CROWD_TIME = 30  # seconds after which everybody may walk again in any case; the longest scene takes about 24 when nobody presses
 SETTLED = 1  # seconds after it lies down, or is far away, before anybody speaks
 SHOW = {'bread': 9.2, 'flute': 9.4, 'fight': 7.6, 'lullaby': 7.0}

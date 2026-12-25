@@ -8,7 +8,7 @@ from activities.life import HOUR
 from field import population, spacing
 from reading import read_all
 from rooms.session import Adventure
-from stories.meadow_data import BODY, AWAKE, BOTH_RESULTS, CART_CELLS, CROWD_TIME, HANDS, HELLO, LEFT_ALONE, LEFT_AT_ONCE, MEADOW, NAPS, PAT_AT, RANCH, SHOW, SHUT, \
+from stories.meadow_data import BODY, AWAKE, BOTH_RESULTS, CART_CELLS, CROWD_TIME, PAGE_TIME, HANDS, HELLO, LEFT_ALONE, LEFT_AT_ONCE, MEADOW, NAPS, PAT_AT, RANCH, SHOW, SHUT, \
     SHUT_CELLS, WAITS_AT
 from stories.meadow_flour import FLOUR, beside_gate
 from stories.meadow_folk import DAYS, DUO, LINES, MAILI, MAILI_BED, PU, SHU, SHU_MILL
@@ -283,14 +283,47 @@ class Crowd(unittest.TestCase):
         self.assertTrue(run(f, 40, lambda: f.panel[0] and f.panel[1]))
 
     def test_nobody_joins_in_the_last_second(self):
-        f = self.scene('flute', (34, 26))
-        f.panel = [None, None]
+        f = self.scene('fight', (34, 26))
         self.assertTrue(run(f, 60, lambda: f.road_lies()))
         self.assertTrue(f.crowd_watches())
         f.players[1]['pos'] = center(48, 26)
         self.sees(f)
         self.assertEqual([0], f.mead_crowd['seats'])
         self.assertTrue(self.pushes(f, 1))
+
+    def test_one_alone_walks_as_soon_as_the_road_is_open(self):
+        for way in ('bread', 'flute'):
+            f = self.scene(way, (34, 26))
+            self.assertTrue(run(f, 60, lambda: not f.road_move))
+            self.assertFalse(f.held(0), way)
+            self.assertIsNone(f.mead_crowd)
+
+    def test_who_comes_back_reads_about_it_once(self):
+        for way in ('bread', 'flute', 'fight'):
+            for back in (.1, 1, 3):
+                f, opened = self.scene(way), []
+                real = f.tide_open
+                f.tide_open = lambda i, key, *a, **k: (opened.append((i, key)), real(i, key, *a, **k))[1]
+                self.assertTrue(run(f, 60, lambda: f.road_move['phase'] == 'show'))
+                run(f, 1)
+                f.offline[1] = True
+                self.assertTrue(run(f, 60, lambda: not f.road_move))
+                run(f, back)
+                f.offline[1], f.unseen[1] = False, 0
+                for _ in range(12):  # each time they have read it
+                    run(f, 2)
+                    f.panel = [None, None]
+                self.assertEqual([1, 1], [opened.count((i, 'meadow_result')) for i in (0, 1)], (way, back))
+
+    def test_a_page_read_meanwhile_is_no_part_of_its_time(self):
+        f = self.scene('flute')
+        f.tide_open(1, 'flute')
+        begin = f.now
+        self.assertTrue(run(f, 60, lambda: f.road_move['phase'] == 'show'))
+        self.assertTrue(PAGE_TIME < f.now-begin < PAGE_TIME+10)  # the friend is not kept waiting for ever
+        self.assertEqual([0, 1], f.mead_crowd['seats'])
+        self.assertTrue(run(f, 60, lambda: not f.road_move))
+        self.assertEqual([0, 1], f.mead_crowd['seats'])  # to the end
 
     def test_nobody_loses_the_page_they_read(self):
         f = game()

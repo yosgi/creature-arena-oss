@@ -30,7 +30,7 @@ const pen=new Proxy({},{get:(o,k)=>k==='moveTo'?(x,y)=>{line=[x,y]}:k==='lineTo'
 for(const {way,frames:kept,friends,still,seed} of D.plays) for(const friend of friends) for(const [w,h] of D.sizes) {
   const frames=structuredClone(kept) // new states: only those set the clock of the page
   now+=30; let from=null, before=null, stood=null, was=null, watching=false
-  const r={way,seed,friend:friend.map(v=>Math.floor(v/24)),size:w,frames:0,one:0,twice:0,face:0,out:0,jump:0,switches:0,far:1}
+  const r={way,seed,friend:friend.map(v=>Math.floor(v/24)),size:w,frames:0,one:0,twice:0,face:0,out:0,jump:0,switches:0,far:1,empty:0}
   for(let n=0;n+1<frames.length;n++) for(let q=0;q<6;q++) {
     const [mead,p]=frames[n], next=frames[n+1][1]
     const at=[0,1].map(i=>i&&still?friend:p[i].map((v,k)=>v+(next[i][k]-v)*q/6))
@@ -59,6 +59,10 @@ for(const {way,frames:kept,friends,still,seed} of D.plays) for(const friend of f
     r.twice+=both>2
     const lost=![0,1].some(i=>[[-22,-24],[22,-24],[-22,16],[22,16]].every(([x,y])=>sees(i,u+x,v+y)))
     if(mead.move&&now-from>D.comes) r.face+=lost
+    // Once the road is open nobody has to stand without having it before them. Until then,
+    // or while a friend who joined at the last moment is led to the others, their half may still be on its way.
+    const shows=i=>{ let k=0; for(let a=1;a<8;a++) for(let b=1;b<8;b++) k+=sees(i,box[0]+(box[2]-box[0])*a/8,box[1]+(box[3]-box[1])*b/8); return k>4 }
+    r.empty+=[0,1].some(i=>!mead.move&&mead.stands[i]&&!shows(i))
     r.out+=[0,1].some(i=>!sees(i,at[i][0],at[i][1]-30)||!sees(i,at[i][0],at[i][1]-2))
     const middle=views.map(c=>[c.x+c.w/2,c.y+c.h/2])
     // The last look at it: asleep, and what they say about it lies over the lower part of the picture.
@@ -92,7 +96,8 @@ def play(way, friend, seed=None):
             f.panel = [None, None]
         if any(p['region'] != MEADOW for p in f.players):
             return False
-        frames.append(json.loads(json.dumps([f.view(0)['trip']['mead'], [list(p['pos']) for p in f.players]])))
+        mead = dict(f.view(0)['trip']['mead'], stands=[f.crowd_watches() and f.in_crowd(i) and not f.mead_go[i] for i in (0, 1)])
+        frames.append(json.loads(json.dumps([mead, [list(p['pos']) for p in f.players]])))
     for _ in range(3):
         tick()
     wake(f, way)
@@ -105,6 +110,37 @@ def play(way, friend, seed=None):
         after += f.road_move is None and not f.mead_crowd and not frames[-1][0].get('walk')
         if after > 20:
             break
+    return frames
+
+
+ALONE = """
+const M=await import(url+'maps/windmill_meadow_story.js'), res=[]; let who=1000
+for(const {way,frames} of D.plays) for(const [w,h] of D.sizes) {
+  M.noPicture(); who+=100
+  const r={way,size:[w,h],stands:0,after:0,empty:0}
+  for(const [mead,[at]] of frames) for(let q=0;q<6;q++) {
+    const t=mead.at+q/60, [x,y]=M.camera({mead},who,at[0],at[1]-20,w,h,t,[at]), {box}=M.where(mead,t)
+    if(!mead.stands) continue
+    let k=0
+    for(let a=1;a<8;a++) for(let b=1;b<8;b++) k+=Math.abs(box[0]+(box[2]-box[0])*a/8-x)<w/2&&Math.abs(box[1]+(box[3]-box[1])*b/8-y)<h/2
+    r.stands++; r.after+=!mead.move; r.empty+=k<5
+  }
+  res.push(r)
+}
+fs.writeFileSync(D.to,JSON.stringify(res)); out(0)"""
+
+
+def alone(way):
+    """The same for one who plays alone, until the page about it."""
+    f, frames = game(True), []
+    f.flags['meadow_met'] = '1'
+    f.players[0]['pos'] = center(52, 23)
+    wake(f, way)
+    while not f.panel[0] and len(frames) < 400:
+        f.tick(.1)
+        f.unseen = [0, 0]
+        mead = dict(f.view(0)['trip']['mead'], stands=f.crowd_watches(), at=f.now)
+        frames.append(json.loads(json.dumps([mead, [list(f.players[0]['pos'])]])))
     return frames
 
 
@@ -145,6 +181,8 @@ def bad(r):
     # sight for less than a second altogether, on its way from one half to the other or while these come together.
     if r['face'] > (0 if r['both'] else 60):
         out.append('face')
+    if r['empty']:
+        out.append('empty')
     if r['twice']:
         out.append('twice')
     return out+['jump']*(r['jump'] > JUMP)+['switches']*(r['switches'] > 1)
@@ -167,9 +205,22 @@ class Picture(unittest.TestCase):
         self.check(got)
         self.assertEqual([True]*len(got), [r['last'] for r in got], got)
 
+    def test_nobody_alone_stands_before_an_empty_meadow(self):
+        g = painted('windmill_meadow', ((50, 24), (52, 24)))
+        g.field.flags['meadow_met'] = '1'
+        g.field.tide_story['active'] = True
+        with tempfile.TemporaryDirectory() as tmp:
+            to = Path(tmp)/'got.json'
+            draw(g, ALONE, lambda d: d.update(plays=[dict(way=w, frames=alone(w)) for w in WAYS], to=str(to),
+                                              sizes=[[450, 253], [640, 360], [253, 450]]))
+            got = json.loads(to.read_text())
+        self.assertEqual([0]*9, [r['empty'] for r in got], got)
+        self.assertTrue(all(r['stands'] > 200 for r in got), got)
+        self.assertEqual({'fight'}, {r['way'] for r in got if r['after']}, got)  # it lies down right there
+
     def test_whoever_walks_stays_in_their_picture(self):
         self.check(sweep(('flute', 'bread'), (), (), [((47, 28), 5), ((50, 29), 2), ((47, 21), 4), ((53, 40), 61)])
-                   + sweep(('fight',), (), (), [((57, 11), 64)]))
+                   + sweep(('fight',), (), (), [((57, 11), 64), ((56, 10), 63)]))
 
 
 if __name__ == '__main__':
