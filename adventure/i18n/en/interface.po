@@ -2092,6 +2092,10 @@ msgid "还没有骑过，去试试吧"
 msgstr "Not ridden yet. Give it a try"
 
 #: web/mounts.js
+msgid "铃野的缰绳挂在背包上，结是她自己打的。"
+msgstr "Bellamy's reins hang from your bag. She tied the knot herself."
+
+#: web/mounts.js
 msgid "铃野的缰绳挂在背包上，结是她爷爷打的。"
 msgstr "Bellamy's reins hang from your bag. Her grandfather tied the knot."
 

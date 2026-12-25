@@ -423,7 +423,8 @@ class Reins:
 
     def reins_view(self, i):
         i = 0 if self.solo else i
-        return dict(reins='reins' in self.seen[i], reinsCall=self.reins_won(i)
+        got = self.seen[i].get('reins')
+        return dict(reins='own' if got == SECOND else got is not None, reinsCall=self.reins_won(i)
                     and 'reins' not in self.seen[i])
 
 

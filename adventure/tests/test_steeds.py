@@ -794,6 +794,7 @@ class Lesson(unittest.TestCase):
                 self.assertIn('我自己打的', second)
                 self.assertNotIn('我爷爷打的', second)
                 self.assertNotEqual(*(f.seen[i]['reins'] for i in (0, 1)))
+                self.assertEqual([True, 'own'], [f.view(i)['trip']['reins'] for i in (0, 1)])
             f.panel[:] = [None, None]
             f.reins_give(0)
             self.assertIsNone(f.panel[0])  # only once
@@ -1258,7 +1259,10 @@ class Client(unittest.TestCase):
         r = self.node("""const body={},pic=f=>'<'+f+'>'
           const page=(book,trip={})=>{ M.ridesPage(body,index,book,trip,pic); return body.innerHTML }
           out([page([]),page([{form:'rapidash',walked:999,ridden:320,level:30},{form:'lapras',level:20,walked:20}],{reins:true}),page([{form:'rapidash',ridden:50,released:1,level:9}]),
-            M.ridesKey(index,[{form:'rapidash',walked:3}],{}),M.ridesKey(index,[{form:'rapidash',walked:4}],{})])""")
+            M.ridesKey(index,[{form:'rapidash',walked:3}],{}),M.ridesKey(index,[{form:'rapidash',walked:4}],{}),page([],{reins:'own'})])""")
+        self.assertIn('她爷爷打的', r[1])
+        self.assertIn('她自己打的', r[5])
+        self.assertNotIn('爷爷', r[5])
         self.assertNotIn('烈焰马', r[0])  # never ridden, so nothing is given away
         self.assertEqual(3, r[0].count('？？？'))
         self.assertIn('一起跑过 320 步', r[1])
