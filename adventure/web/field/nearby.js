@@ -226,6 +226,7 @@ export function promptNear(x,y) {
   if(onCourse(state.players[seat])) return
   // The hands are on something: nothing more is offered until it is done (map_play.py).
   if(busyHands(state.scene.play,seat)) return
+  if(state.scene.trip?.bond?.race) return // both only have to run (activities/bond.py)
   const gates=()=>map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:g.sign||'',false,near,
     {verb:g.stairs?g.stairs==='up'?tr('上楼'):tr('下楼'):g.kind==='gate'?tr('前往'):g.kind==='door'?tr('进门'):tr('出门')}))
   if(justCameIn(cameIn,performance.now(),x,y) && map.gates.some(g=>g.kind!=='gate' && Math.hypot(g.x*24+12-x,g.y*24+12-y)<near[0])) { crowded=true; return }

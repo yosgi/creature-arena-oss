@@ -13,8 +13,9 @@ from random import Random, SystemRandom
 
 from activities import shop
 from activities.bond_lines import (ASKS, CAUGHT, EATING, EXCHANGES, FIVE_DONE, GIVES, GREW, POKED,
-                                   POKED_OUT, RACE_DRAW, RACE_LOST, RACE_WON, THANKS)
+                                   POKED_OUT, RACE_DRAW, RACE_EARLY, RACE_LOST, RACE_TIE, RACE_WON, THANKS)
 from creatures.field_data import FORMS
+from field.movement import WALK, direction
 from i18n import say
 from stories import scenes
 from stories.episode import Episode
@@ -49,6 +50,13 @@ MEAL_TIME = 7
 MEAL_SPRINT = 90
 COMPANION = (.6, 1.1)  # seconds the companion takes to answer
 READY = 3  # countdown of a race
+UNFAIR = 6  # pixels by which the ways of the two may differ
+MEASURED = 10  # places for a starting line that are measured for one goal
+LINE_UP = 5*TILE  # the longest walk to the starting line
+FALSE_START = .6  # seconds lost by who starts before the word
+# Where the flag may be, in cells from the two.
+GOALS = ((14, 0), (-14, 0), (0, 12), (0, -12), (10, 8), (-10, 8), (10, -8), (-10, -8), (8, 0), (-8, 0), (0, 8), (0, -8))
+HER_START = (.3, .6)  # seconds the solo companion needs to react
 RACE_TIME = 30
 FINISH = 24
 COINS = 'coins'
@@ -550,7 +558,7 @@ class Bond:
 
     def bond_seated(self, i):
         return bool(self.meal and self.meal['sat'] and self.meal['here'][i]
-                    or self.race and self.now < self.race['go'])
+                    or self.race and self.now < self.race['free'][i])
 
     # ---- Giving ----
     def room_for(self, i, item):
@@ -610,40 +618,107 @@ class Bond:
 
     # ---- Racing ----
     def race_goal(self):
-        """A place to run to, the same way for both, or None."""
-        z = self.players[0]['region']
-        if self.race_spot and self.race_spot[:2] == (z, cell(self.players[0]['pos'])):
-            return self.race_spot[2]
+        """(goal, starts, ways to them) of a race, or None: a place to run to, and for each trainer one on
+        the starting line, both equally far from it, so that nobody wins by where they happened to stand."""
         a, b = (p['pos'] for p in self.players)
-        walls, best = self.walls(0, z), None
+        z = self.players[0]['region']
+        if self.race_spot and self.race_spot[0] == (z, cell(a), cell(b)):
+            return self.race_spot[1]
+        walls = self.walls(0, z)
         x, y = cell([(a[0]+b[0])/2, (a[1]+b[1])/2])
-        for dx, dy in ((14, 0), (-14, 0), (0, 12), (0, -12), (10, 8), (-10, 8), (10, -8),
-                       (-10, -8), (8, 0), (-8, 0), (0, 8), (0, -8)):
-            spot = center(x+dx, y+dy)
-            if not clear(spot, z, walls) or near_gate(z, x+dx, y+dy, 4):
-                continue
-            ways = [route(p, spot, z, blocked=walls) for p in (a, b)]
-            if not all(ways):
-                continue
-            far = [length(p, way) for p, way in zip((a, b), ways)]
-            if max(far) > 24*TILE:
-                continue
-            rank = abs(far[0]-far[1])+max(0, 12*TILE-min(far))
-            if best is None or rank < best[0]:
-                best = (rank, spot)
-        self.race_spot = (z, cell(self.players[0]['pos']), best and best[1])
+        near = [(x+u, y+v) for v in range(-2, 3) for u in range(-2, 3)
+                if clear(center(x+u, y+v), z, walls) and not near_gate(z, x+u, y+v, 2)
+                and not self.hides(center(x+u, y+v), z)]
+        lines = [(tuple(center(*p)), tuple(center(*q))) for n, p in enumerate(near) for q in near[n+1:]
+                 if max(abs(p[0]-q[0]), abs(p[1]-q[1])) <= 2]
+        # The places closest to where the two stand come first.
+        lines.sort(key=lambda line: min(max(dist(a, p), dist(b, q)) for p, q in (line, line[::-1])))
+        goals = [center(x+u, y+v) for u, v in GOALS]
+        goals = [q for q in goals if clear(q, z, walls) and not near_gate(z, *cell(q), 4)]
+        # Side by side; a line across the corner only where nothing else is.
+        level = [line for line in lines if line[0][0] == line[1][0] or line[0][1] == line[1][1]]
+        found = self.race_course(level, goals, z) or self.race_course([q for q in lines if q not in level], goals, z)
+        self.race_spot = (z, cell(a), cell(b)), found
+        return found
+
+    def race_course(self, lines, goals, z):
+        """The first of these goals that is equally far from both ends of one of these lines, and at
+        least as far as a race should go; else the farthest."""
+        best, placed, walls = None, {}, self.walls(0, z)
+        for goal in goals:
+            far = {}  # by place: how far to this goal, 0 without a way or when enough are measured
+            for line in lines:
+                for q in line:
+                    if q not in far:
+                        way = route(q, goal, z, blocked=walls) if len(far) < MEASURED else None
+                        far[q] = length(q, way) if way else 0
+                p, q = (far[q] for q in line)
+                if not p or not q or max(p, q) > 24*TILE or abs(p-q) > UNFAIR or best and min(p, q) <= best[0]:
+                    continue
+                if line not in placed:
+                    placed[line] = self.race_line(line, z)
+                if placed[line]:
+                    best = min(p, q), (goal, *placed[line])
+                    break
+            if best and best[0] >= 12*TILE-UNFAIR:
+                break
         return best and best[1]
 
+    def race_line(self, places, z):
+        """(starts by seat, ways there) for these two places of a starting line, or None: everybody takes
+        the one that spares the longer walk."""
+        best = None
+        for starts in (places, places[::-1]):
+            ways = [route(p['pos'], q, z, blocked=self.walls(n, z)) if dist(p['pos'], q) > 1 else [q]
+                    for n, (p, q) in enumerate(zip(self.players, starts))]
+            far = max(length(p['pos'], way) if way else 9e9 for p, way in zip(self.players, ways))
+            if far <= LINE_UP and (best is None or far < best[0]):
+                best = far, starts, ways
+        return best and best[1:]
+
     def start_race(self):
-        goal = self.race_goal()
-        if not goal:
+        found = self.race_goal()
+        if not found:
             return
-        z = self.players[0]['region']
+        goal, starts, ways = found
         for seat in range(2):
             self.stop(seat)
-        self.race = dict(z=z, goal=list(goal), go=self.now+READY)
-        if self.solo:
-            self.paths[1] = route(self.players[1]['pos'], list(goal), z, True, self.walls(1, z))
+        walk = max(length(p['pos'], way) for p, way in zip(self.players, ways))/WALK
+        at, go = self.now, self.now+walk+READY
+        self.race = dict(z=self.players[0]['region'], goal=list(goal), starts=[list(q) for q in starts],
+                         ways=[(list(p['pos']), way) for p, way in zip(self.players, ways)], at=at, go=go,
+                         free=[go, go+(self.bond_rng.uniform(*HER_START) if self.solo else 0)], off=False)
+        for seat in self.team(0):
+            self.notice(seat, '听到「跑！」再出发，先到终点的赢。抢跑的要慢半拍。')
+
+    def line_up(self, race):
+        """They walk to the starting line and look at the goal."""
+        for p, (start, way), spot in zip(self.players, race['ways'], race['starts']):
+            at, left = start, (self.now-race['at'])*WALK
+            for q in reversed(way):
+                gap = dist(at, q)
+                if left < gap:
+                    p.update(pos=[u+(v-u)*left/gap for u, v in zip(at, q)], moving=True,
+                             face=direction(q[0]-at[0], q[1]-at[1]))
+                    break
+                at, left = q, left-gap
+            else:
+                p.update(pos=list(spot), moving=False,
+                         face=direction(race['goal'][0]-spot[0], race['goal'][1]-spot[1]))
+
+    def race_off(self, race):
+        """The word is given. Who was already pushing gets away late."""
+        race['off'] = True
+        for n in range(2):
+            if self.solo and n:
+                continue
+            if self.axis[n] and self.axis[n][2] > self.now or self.paths[n]:
+                race['free'][n] = race['go']+FALSE_START
+                self.speak_up(n, self.bond_rng.choice(RACE_EARLY))
+
+    def racing(self):
+        """Whether they run a race now: both equally fast, whatever they wear or have eaten."""
+        return bool(self.race and self.now >= self.race['go'])
 
     def tick_race(self):
         race = self.race
@@ -654,7 +729,12 @@ class Bond:
             self.race = None
             return
         if self.now < race['go']:
-            return
+            return self.line_up(race)
+        if not race['off']:
+            self.line_up(race)
+            self.race_off(race)
+        if self.solo and self.now >= race['free'][1] and not self.paths[1]:
+            self.paths[1] = route(b['pos'], race['goal'], race['z'], True, self.walls(1, race['z']))
         there = [i for i, p in enumerate((a, b)) if dist(p['pos'], race['goal']) < FINISH]
         late = self.now-race['go'] > RACE_TIME
         if not there and not late:
@@ -664,8 +744,12 @@ class Bond:
             for seat in range(2):
                 self.notice(seat, '赛跑结束：时间到了，谁也没跑到终点。平手！')
             return self.speak_up(self.bond_rng.randrange(2), self.bond_rng.choice(RACE_DRAW))
-        won = there[0] if len(there) == 1 else min(
-            there, key=lambda i: dist(self.players[i]['pos'], race['goal']))
+        left = [dist(p['pos'], race['goal']) for p in (a, b)]
+        if len(there) == 2 and abs(left[0]-left[1]) < 1:
+            for seat in range(2):
+                self.notice(seat, '赛跑结束：两个人一起冲过终点，平手！')
+            return self.speak_up(self.bond_rng.randrange(2), self.bond_rng.choice(RACE_TIE))
+        won = min(there, key=lambda i: left[i])
         self.bond_effect('race', race['goal'], won)
         # The words over the head of the winner may be far out of the picture of the other one.
         gap = ceil(dist(self.players[1-won]['pos'], race['goal'])/TILE)
@@ -751,7 +835,7 @@ class Bond:
                           if meal['here'][n] else None for n in range(2)]
             out['eaten'] = round(self.now-meal['at'], 2)
         if self.race and self.race['z'] == z:
-            out['race'] = [*self.race['goal'], round(self.race['go']-self.now, 2)]
+            out['race'] = [*self.race['goal'], round(self.race['go']-self.now, 2), *self.race['starts']]
         fx = self.bond_fx
         if fx and fx['region'] == z:
             out['fx'] = [fx['kind'], fx['id'], *fx['pos'], fx['seat'],

@@ -1100,7 +1100,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(egg.eggsOf(s))egg.draw(art,c,s,{...talk,ids,leads:s.players.map(p=>ids[p.lead]),
     followers:pos.map((_,i)=>fresh[i]&&s.players[i].region===region&&!mounts.hidesFollower(i,s.players[i])?companions.get('f'+i)?.pos:null),
     heads:talk.names.map((named,i)=>(named?41:34)+talk.lift[i])})
-  bond.draw(art,c,s,{...talk,room:cam||!bond.bondOf(s)?.race?null:hooks.edgeRoom(view)})
+  bond.draw(art,c,s,{...talk,room:!bond.bondOf(s)?.race?null:cam?{avoid:cam.controls?.(view)||[]}:hooks.edgeRoom(view)})
   // For a few seconds after entering, the shop's helper greets, unless the owner is there too.
   if(keeper && !s.scene.gait?.[2] && !s.scene.conversation && t-(together ? Math.max(greetFrom(0),greetFrom(1)) : greetFrom(me))<4)gyms.bubble(c,keeper[3]*24+12,keeper[4]*24-22,keeper[5],view)
   // The reflection in the well and Ninetales' memory cover everything.

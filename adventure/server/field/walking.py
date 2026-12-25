@@ -71,6 +71,8 @@ class Walking:
             speed = walk_speed(p['sneak'], run, self.life.sprint[i] > self.now)
             if not p['sneak']:
                 speed *= shop.equipped(self, 0 if self.solo and i else i, 'speed', 1)
+            if self.racing():
+                speed = walk_speed(False, True)
             if self.tracking[i] is not None:
                 m = self.wild.get(self.tracking[i])
                 if not m or (math.dist(m['pos'], p['pos']) < 62 and visible(m['pos'], p['pos'], z)):

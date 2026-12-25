@@ -187,10 +187,19 @@ export function bondHop(s, i, t) {
 }
 
 // ---- Race ----
+// The starting line, a little longer than the two are apart, just before their feet.
+function chalkLine(objects, { rect: r }, [[a, b], [c, d]]) {
+  const side = Math.abs(d - b) > Math.abs(c - a), from = Math.min(side ? b : a, side ? d : c) - 14
+  const n = Math.ceil((Math.abs(side ? d - b : c - a) + 28) / 8), x = Math.min(a, c), y = Math.min(b, d)
+  objects.push([y - 40, () => {
+    for (let k = 0; k < n; k++) side ? r(x - 2, from + k * 8, 4, 5, '#fffffff0') : r(from + k * 8, y - 2, 5, 4, '#fffffff0')
+  }])
+}
 export function raceFlag(art, objects, s, t) {
   const race = bondOf(s)?.race
   if (!race) return
-  const [x, y] = race, { rect: r, oval: o } = art
+  const [x, y, wait, ...starts] = race, { rect: r, oval: o } = art
+  if (wait > -1 && starts.length) chalkLine(objects, art, starts)
   objects.push([y, () => {
     o(x, y, 15, 5, '#ffffff44')
     o(x, y, 10, 3, '#ffd84d88')
@@ -214,8 +223,12 @@ export function draw(art, c, s, o) {
     const [x, y, wait] = b.race
     edgeArrow(c, view, x, y - 12, '#ffd84d', tr('终点'), t, big, o.room)
     const key = 'race' + x + ',' + y, gone = age(key + (wait > 0 ? 'a' : 'b'), t)
-    const n = wait > 0 ? String(Math.ceil(wait)) : gone < .8 ? tr('跑！') : ''
-    if (n) pos.forEach((p, i) => p && shout(c, n, p[0], p[1] - 52 - (o.lift?.[i] || 0), wait > 0 ? Math.ceil(wait) - wait : gone))
+    // While they still walk to the line nothing is counted.
+    const n = wait > 3 ? '' : wait > 0 ? String(Math.ceil(wait)) : gone < .8 ? tr('跑！') : ''
+    // Side by side they share one, so that it is over nobody's face.
+    const [p, q] = pos, both = p && q && Math.hypot(p[0] - q[0], p[1] - q[1]) < 80
+    const over = both ? [[(p[0] + q[0]) / 2, Math.min(p[1], q[1])]] : pos.filter(Boolean)
+    if (n) over.forEach(([u, v]) => shout(c, n, u, v - 58, wait > 0 ? Math.ceil(wait) - wait : gone))
   }
   const lines = [0, 1].map(i => lineOf(b, o, i)).map(q => (q && !speaking(q.x, q.y) ? q : null))
   for (const i of [0, 1]) {
@@ -271,7 +284,7 @@ export function sounds(s, me, beep, couch = oneScreen()) {
   if (plays && id && id !== last) beep({ five: 'clap', poke: 'jump', race: 'victory' }[b.fx[0]] || 'ui')
   if (id) last = id
   const n = b.race && b.race[2] > 0 ? Math.ceil(b.race[2]) : 0
-  if (plays && n !== counted) {
+  if (plays && n !== counted && n <= 3) { // before that they still walk to the line
     if (n) beep(660, 0.08)
     else if (b.race) beep('confirm')
   }

@@ -48,8 +48,16 @@ msgid "{me}的礼物"
 msgstr "A gift from {me}"
 
 #: server/activities/bond.py
+msgid "听到「跑！」再出发，先到终点的赢。抢跑的要慢半拍。"
+msgstr "Wait for “Go!”, then run. First to the flag wins. Start too early and you lose a beat."
+
+#: server/activities/bond.py
 msgid "赛跑结束：时间到了，谁也没跑到终点。平手！"
 msgstr "Race over: time’s up and nobody reached the finish. It’s a draw!"
+
+#: server/activities/bond.py
+msgid "赛跑结束：两个人一起冲过终点，平手！"
+msgstr "Race over: you crossed the line together. It’s a tie!"
 
 #: server/activities/bond.py
 msgid "赛跑结束：{name}先到终点，领先 {n} 步！"
