@@ -446,6 +446,17 @@ class Talk(unittest.TestCase):
             self.assertNotEqual(first, f.life.talk[1]['text'], n)
             f.life.talk = [None, None]
 
+    def test_maizi_gives_a_bun_from_noon_until_she_closes(self):
+        for hour, gives in ((9, False), (12.5, True), (15, True), (17.5, True)):
+            f = world(hour)
+            f.life.bags[0]['bread'] = 0
+            f.players[0]['pos'] = list(f.life.residents[3].pos)
+            f.life.speak(f, 0, 3, False)
+            self.assertEqual(int(gives), f.life.bags[0]['bread'], hour)
+            f.life.talk = [None, None]
+            f.life.speak(f, 0, 3, False)
+            self.assertEqual(int(gives), f.life.bags[0]['bread'], 'once a day')
+
     def test_the_scale_names_the_fishmonger_only_beside_her(self):
         self.assertTrue(tide_folk.stall_open(world(10)))
         self.assertFalse(tide_folk.stall_open(world(23)))

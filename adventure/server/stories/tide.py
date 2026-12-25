@@ -40,8 +40,11 @@ OPENING = (
     ('B', '急什么！先去草丛里练一场。打不过馆主，哭的就是你。'),
 )
 PRACTICE, GRASS = 'tide_practice', (33, 15)  # goal: the grass on the road north, where the first ones stand
+PRACTISED_NOTE = '在草丛里赢下了第一场。'
 PRACTISED = 'tide_practised'  # flag: they have won a battle, so the gym is not the first one of their lives
-PRACTISED_LINE = '赢了！……咦，灯塔那边，乔叔好像在叫我们。'
+# What the friend says then. Uncle Qiao calls only while nobody has spoken to him yet.
+WON, WON_CALLED = '赢了！', '赢了！……咦，灯塔那边，乔叔好像在叫我们。'
+WON_ASK, WON_GYM = '赢了！走，去道馆问问海音。', '赢了！走，去道馆！'
 QUEST = '乔叔：「哎，你们俩来得正好！灯塔下面那只电龙，好几天没正经吃东西了，愁得我也吃不下。」\n乔叔：「我这老腿今天得守着灯塔。帮我跑一趟面包房，买三份蜂蜜面包行不行？每人三十金币，剩下的当跑腿费。」'
 MEET = (
     ('B', '电龙，吃饭啦！刚出炉的，还烫手呢。'),
@@ -144,7 +147,10 @@ LETTER_LATER = (('乔叔', '不急。纸又不会跑。明天我再问你们。'
 LETTER_WAIT = '「信纸有两张呢。等你们俩都得空，到灯塔下来找我。」'
 LETTER_INDOORS = '「信纸我备好了，两张。天亮了来灯塔下找我，挨着电龙写。」'
 PHOTO_WAIT = '「合照还没拍呢！你去电龙边上喊我，我拿相机。」'
-REMINDERS = (LETTER_WAIT, LETTER_INDOORS, PHOTO_WAIT)
+# The letters are begun, but one of them left before the pages were turned over.
+LETTER_KEPT = '「信在我这儿收着呢，还没翻开。等你们俩都在，手上也没别的事，再一起翻。」'
+LETTER_KEPT_INDOORS = '「信在我这儿收着呢，还没翻开。天亮了到灯塔下来，挨着电龙一起翻。」'
+REMINDERS = (LETTER_WAIT, LETTER_INDOORS, PHOTO_WAIT, LETTER_KEPT, LETTER_KEPT_INDOORS)
 LETTER_SAME = (
     ('B', '写好了。不许看！'),
     ('A', '谁要看你的。……我数三下，一起翻。'),
@@ -182,6 +188,7 @@ class TideStory(TideScenes, DragonPhoto):
         self.tide_said = {}  # (trainer, resident) -> (part of the day, how often asked)
         self.tide_last = {}  # (trainer, resident) -> the last line
         self.qiao_word = [None, None]  # what Uncle Qiao is saying to each of them
+        self.tide_cheer = True  # the friend says something about their first victory
         self.qiao_reminded = {}  # (trainer, what about) -> the day he said so
         self.init_dragon()
         self.init_tide_scenes()
@@ -578,8 +585,12 @@ class TideStory(TideScenes, DragonPhoto):
         return True
 
     def qiao_reminds(self, i):
-        """What is still waiting while it cannot be done now, once a day; else None."""
-        today = self.life.day(self.now)
+        """What is still waiting while it cannot be done now, once a day; else None. Letters that are
+        begun are the goal of the journal, so about them he says so every time."""
+        today, letters = self.life.day(self.now), self.tide_story['letters']
+        if letters and not letters['told']:
+            both = self.solo or self.company(i) is not None
+            return LETTER_KEPT_INDOORS if both and self.players[i]['region'] != TOWN else LETTER_KEPT
         if not self.dragon_photo():
             about, line = 'photo', PHOTO_WAIT
         elif self.letters_open() and self.tide_story['asked'] != today:
@@ -671,10 +682,20 @@ class TideStory(TideScenes, DragonPhoto):
         """The first victory: a word of the friend, and the goal goes on to the gym or Uncle Qiao."""
         if (self.tide_story['active'] and PRACTISED not in self.flags and self.tide_practised()
             and not any(self.fights) and not any(self.results)):
-            self.flags[PRACTISED] = '在草丛里赢下了第一场。'
+            self.flags[PRACTISED] = PRACTISED_NOTE
             self.want_save = True
-            if not self.tide_seen_gym() and self.players[0]['region'] == self.players[1]['region'] == TOWN:
-                self.speak_up(1, PRACTISED_LINE)
+            if self.tide_cheer and not self.tide_seen_gym() and self.players[0]['region'] == self.players[1]['region'] == TOWN:
+                self.speak_up(1, self.tide_won_line())
+
+    def tide_won_line(self):
+        story = self.tide_story
+        if story['met'] and not story['heard']:
+            return WON_ASK
+        if story['accepted'] or any(story['choice']):
+            return WON
+        if any(story['deferred'][i] for i in self.tide_seats()):
+            return WON_GYM
+        return WON_CALLED if self.life.post(4)[0] == TOWN else WON  # at night he is at home
 
     def tide_goal_location(self, key):
         story, qiao = self.tide_story, self.life.post(4)
@@ -683,7 +704,7 @@ class TideStory(TideScenes, DragonPhoto):
                         next='镇子北边的草丛里有野生宝可梦。走近一只，按下对战，赢一场再去道馆。')
         if key == LETTER:
             return dict(id=key, name='乔叔的信纸', talk=4, **dict(zip('zxy', qiao)),
-                        next='信写好了，还没一起翻开。去找乔叔。')
+                        next='信还没翻开。等两个人都在，去找乔叔一起翻。')
         if key in ('tide', 'tide_rematch') and story['met'] and not story['heard']:
             s = SPOTS[key]
             return dict(id=key, name='问问馆主海音', z=s['z'], x=s['x'], y=s['y'],
@@ -817,6 +838,7 @@ def load(field, value):
     field.load_tide_story(value)
     if not field.tide_story['active']:
         return
+    field.tide_cheer = not field.tide_practised()  # a victory from before there was a mark for it is old news
     for i in ([0] if field.solo else [0, 1]):
         if not field.tide_story['opening'][i] and field.players[i]['region'] == TOWN:
             field.tide_open(i, 'tide_opening')

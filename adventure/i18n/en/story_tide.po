@@ -49,8 +49,25 @@ msgid "急什么！先去草丛里练一场。打不过馆主，哭的就是你�
 msgstr "What’s the rush? Let’s have a practice battle in the grass first. If the leader beats us, you’ll be the one crying."
 
 #: server/stories/tide.py
+msgid "在草丛里赢下了第一场。"
+msgstr "Won the first battle, out in the grass."
+
+#: server/stories/tide.py
+msgid "赢了！"
+msgstr "We won!"
+
+#. said by 赢了！
+#: server/stories/tide.py
 msgid "赢了！……咦，灯塔那边，乔叔好像在叫我们。"
 msgstr "We won! ...Huh? I think Uncle Joe is calling us over at the lighthouse."
+
+#: server/stories/tide.py
+msgid "赢了！走，去道馆问问海音。"
+msgstr "We won! Come on, let’s ask Coraline at the gym."
+
+#: server/stories/tide.py
+msgid "赢了！走，去道馆！"
+msgstr "We won! Come on, to the gym!"
 
 #. said by 乔叔
 #: server/stories/tide.py
@@ -319,6 +336,14 @@ msgstr "I’ve got the letter paper ready, two sheets. Come and find me below th
 #: server/stories/tide.py
 msgid "合照还没拍呢！你去电龙边上喊我，我拿相机。"
 msgstr "We still haven’t taken that photo! Call me when you’re next to Ampharos, and I’ll get the camera."
+
+#: server/stories/tide.py
+msgid "信在我这儿收着呢，还没翻开。等你们俩都在，手上也没别的事，再一起翻。"
+msgstr "I’m keeping your letters safe, still face down. Once you’re both here with nothing else to do, turn them over together."
+
+#: server/stories/tide.py
+msgid "信在我这儿收着呢，还没翻开。天亮了到灯塔下来，挨着电龙一起翻。"
+msgstr "I’m keeping your letters safe, still face down. Come down below the lighthouse in the morning and turn them over next to Ampharos."
 
 #. said by B
 #: server/stories/tide.py
@@ -648,10 +673,6 @@ msgid "乔叔送的赶海雨衣，已经挂进衣柜了。"
 msgstr "Uncle Joe's beachcomber raincoat now hangs in your wardrobe."
 
 #: server/stories/tide.py
-msgid "在草丛里赢下了第一场。"
-msgstr "Won the first battle, out in the grass."
-
-#: server/stories/tide.py
 msgid "去草丛里练一场"
 msgstr "Practice in the grass"
 
@@ -664,8 +685,8 @@ msgid "乔叔的信纸"
 msgstr "Uncle Joe’s letter paper"
 
 #: server/stories/tide.py
-msgid "信写好了，还没一起翻开。去找乔叔。"
-msgstr "The letters are written but not yet opened together. Go and see Uncle Joe."
+msgid "信还没翻开。等两个人都在，去找乔叔一起翻。"
+msgstr "The letters are still face down. When you’re both here, go to Uncle Joe and turn them over together."
 
 #: server/stories/tide.py
 msgid "问问馆主海音"
@@ -1383,8 +1404,8 @@ msgid "网破了不怕，怕的是破了没人补。递我一下那个梭子。"
 msgstr "A torn net is no trouble. A torn net nobody mends, that’s trouble. Hand me that needle."
 
 #: server/stories/tide_people.py
-msgid "收摊啦。剩下这几个长歪的，不卖，拿着吃。"
-msgstr "Closing up! These crooked ones aren’t for sale. Here, eat."
+msgid "这几个长歪了，卖不出去。拿着吃。"
+msgstr "These came out crooked, so nobody will buy them. Here, eat."
 
 #: server/stories/tide_people.py
 msgid "三份都吃完了？渣都没剩？……哎呀，那我明天多烤一炉。"

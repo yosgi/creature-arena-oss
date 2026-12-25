@@ -50,6 +50,34 @@ class TideLettersTest(unittest.TestCase):
         self.f.tick_dialogue()
         return self.f.actions(i)
 
+    def test_a_friend_who_leaves_while_they_write_leaves_the_letters_for_both(self):
+        f = self.ready()
+        f.tide_story['letters'] = dict(day=f.life.day(f.now), shown=False, told=False)
+        f.set_presence([False, True])
+        self.assertIn('两个人都在', f.travel_view(0)['goal']['hint'])
+        for _ in range(3):  # the journal sends them to him, so he says it every time
+            self.assertIn('等你们俩都在', self.qiao()['text'])
+        self.assertFalse(f.tide_scene)
+        f.panel = [None, None]
+        # Online but in another place: the same.
+        f.set_presence([False, False])
+        f.players[1].update(region=Z('windmill_meadow'), pos=center(20, 20))
+        self.assertIn('等你们俩都在', self.qiao()['text'])
+        # Together in his house at night: nothing about the two of them.
+        self.hour(20)
+        for i in (0, 1):
+            f.players[i].update(region=LIGHTHOUSE, pos=center(3+i, 6))
+        said = self.qiao()['text']
+        self.assertIn('天亮了到灯塔下来', said)
+        self.assertNotIn('等你们俩', said)
+        # Both back beside Ampharos: he takes them out.
+        self.hour(9)
+        f.panel = [None, None]
+        for i in (0, 1):
+            f.players[i].update(region=TOWN, pos=center(20+i, 38))
+        f.life.speak(f, 0, 4, False)
+        self.assertEqual('write', f.tide_scene['kind'])
+
     def test_indoors_at_night_he_keeps_the_paper(self):
         for solo in (True, False):
             with self.subTest(solo=solo):

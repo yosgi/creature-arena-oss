@@ -11,6 +11,7 @@ from rooms import saves
 from rooms.room import Room
 from rooms.session import Adventure
 from stories import scenes
+from stories.tide import PRACTISED, WON, WON_ASK, WON_CALLED, WON_GYM
 from stories.registry import hooks
 from world.places import SPOTS
 from world.regions import GATES, OUTDOORS, ROOMS, TOWN, Z, cell, center, clear, counter_cell
@@ -1113,6 +1114,51 @@ class TideStoryTest(unittest.TestCase):
             if ROOMS[z-OUTDOORS][0] == TOWN:
                 f.players[0].update(region=z, pos=center(5, 6))
                 self.assertEqual('tide_quest', f.goal(0)['id'], ROOMS[z-OUTDOORS][1])
+
+    def test_the_first_victory_is_cheered_with_what_comes_next(self):
+        """Uncle Qiao only calls while nobody has spoken to him."""
+        for story, words in (({}, WON_CALLED), (dict(accepted=True), WON),
+                             (dict(accepted=True, met=True), WON_ASK), (dict(met=True), WON_ASK),
+                             (dict(accepted=True, met=True, heard=True), WON),
+                             (dict(deferred=[True, True]), WON_GYM)):
+            with self.subTest(story=story):
+                f = self.setup_game(False)
+                f.panel = [None, None]
+                f.tide_story.update(story)
+                f.tick(.05)
+                self.assertNotIn(PRACTISED, f.flags)
+                f.books[0][0]['xp'] = 5
+                f.tick(.05)
+                self.assertIn(PRACTISED, f.flags)
+                self.assertEqual(words, f.speech[1][0])
+        f = self.setup_game(False)
+        f.life.offset += (21-f.life.hour(f.now)) % 24*HOUR
+        for _ in range(900):
+            f.tick(.05)
+            if f.life.post(4)[0] != TOWN:
+                break
+        self.assertEqual(WON, f.tide_won_line(), 'he is at home')
+
+    def test_an_old_save_is_not_cheered_for_a_victory_of_long_ago(self):
+        f = self.setup_game(False)
+        f.panel = [None, None]
+        f.books[0][0]['xp'] = 5
+        f.flags.pop(PRACTISED, None)
+        f.speech = [None, None]
+        back = self.save_and_restore()
+        for _ in range(20):
+            back.tick(.05)
+        self.assertIn(PRACTISED, back.flags)
+        self.assertNotIn(WON, str((back.speech[1] or [''])[0]))
+        # Without a victory the mark stays away.
+        f = self.setup_game(False)
+        back = self.save_and_restore()
+        back.panel = [None, None]
+        back.tick(.05)
+        self.assertNotIn(PRACTISED, back.flags)
+        back.books[0][0]['xp'] = 5
+        back.tick(.05)
+        self.assertEqual(WON_CALLED, back.speech[1][0], 'the first one after loading is cheered')
 
     def test_declining_then_winning_the_gym_still_shows_the_way(self):
         """Refusing to help and winning the gym first: the goal points to Uncle Qiao again, and

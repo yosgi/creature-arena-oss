@@ -11,6 +11,7 @@ from world.regions import OUTDOORS, TOWN, Z
 ACHENG, YAYOI, LAOTING, MAIZI, QIAO = range(5)
 NAMES = ('阿澄', '弥生', '老汀', '麦子', '乔叔')
 EVENING = 16  # the last two hours of the working day, before everybody goes home
+BUNS = 12  # Maizi gives a bun from noon on: whoever has slept until eight waits four minutes for it
 BOARD = 12  # from noon on the two old men play: six hours are six minutes
 STAY = 24  # seconds at one place, so that one can see what they are doing
 # Evening places as (cell, or an offset from the post of another resident).
@@ -61,7 +62,7 @@ LINES = {
         ('night', '网破了不怕，怕的是破了没人补。递我一下那个梭子。'),
     ),
     MAIZI: (
-        ('evening', '收摊啦。剩下这几个长歪的，不卖，拿着吃。'),
+        ('evening', '这几个长歪了，卖不出去。拿着吃。'),
         ('give', '三份都吃完了？渣都没剩？……哎呀，那我明天多烤一炉。'),
         ('keep', '你们陪它坐了会儿呀？那可比面包顶饱。'),
         ('rain', '下雨天，面发得慢。我也一样。'),
@@ -100,7 +101,7 @@ def facts(f, i, n):
     if n == ACHENG:
         evening = evening and doing == 'bun'  # he has reached her stall
     elif n == MAIZI:
-        evening = evening and treat_ready(f, i)
+        evening = treat_ready(f, i)
     return dict(
         idle=not active, day=day, night=not day and person.z != TOWN, evening=evening, board=doing == 'chess',
         rain=f.sky in ('小雨', '雷雨'), heard=active and story['heard'], give=given,
@@ -144,9 +145,9 @@ def words(f, i, n):
 
 
 def treat_ready(f, i):
-    """In the evening Maizi gives one of the last buns to each of them, once a day."""
+    """From noon on Maizi gives a bun that has turned out crooked to each of them, once a day."""
     from activities.life import ITEMS
-    return (EVENING <= f.life.hour(f.now) < 18 and f.life.residents[MAIZI].z == TOWN
+    return (BUNS <= f.life.hour(f.now) < 18 and f.life.residents[MAIZI].z == TOWN
             and f.tide_story['treat'][i] != f.life.day(f.now) and f.life.bags[i]['bread'] < ITEMS['bread'][1])
 
 
