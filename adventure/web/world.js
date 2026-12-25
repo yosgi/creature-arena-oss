@@ -66,7 +66,7 @@ import { splitCamera, halfPlane, clipTo, halves, gather, lookUp, drawSeam } from
 import { arrange, bodyAt } from './world/split_view.js'
 import { handled, shareOut } from './world/subjects.js'
 import {
-  frames, wildAt, companions, ashore, forget, escortLook, escortDrawn, trailCompanion, ground
+  frames, wildAt, companions, ashore, dropFrame, escortLook, escortDrawn, trailCompanion, ground
 } from './world/motion.js'
 import { focusPlan, drawFocusFor, throwEffect } from './world/overlays.js'
 import * as labels from './world/labels.js'
@@ -343,7 +343,7 @@ export function frame(t,list) {
   for(const {s,me} of list) for(const m of s.scene.wild) wild.set(m[0],[m,s.players[me].region])
   wildAt.clear()
   for(const [id,[m,z]] of wild) wildAt.set(id,ashore(id,regions.get(z)?.model,m[2],m[3],blend,dt))
-  if (frames.size>90) for (const id of frames.keys()) if (typeof id==='number' && !wild.has(id)) forget(id)
+  if (frames.size>90) for (const id of frames.keys()) if (typeof id==='number' && !wild.has(id)) dropFrame(id)
   mounts.step(t,dt,who,placed,index,z=>regions.get(z)?.map?.rows)
   // Followers and dust only for players in regions being drawn. The scene (obstacles, escorts)
   // comes from the state of a seat in the same region.

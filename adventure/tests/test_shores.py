@@ -122,7 +122,7 @@ class Shores(unittest.TestCase):
           }))
           let hop=0, least=1, wrong=0, seen=0
           for(const key of ['p0',7]) for(const [ex,ey,dx,dy] of ways) {
-            M.forget(key)
+            M.dropFrame(key)
             let last=null, base=null, from=null
             for(let n=0;n<100;n++) {
               const s=Math.min(6,Math.floor(n/4.5)), x=ex-dx*(6-s)*8, y=ey-dy*(6-s)*8

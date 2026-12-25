@@ -38,7 +38,7 @@ export function wildUnder(list,x,y,reach,up=0) {
   const gap = m => { const [u,v]=drawnAt(m); return Math.hypot(u-x,v-y-up) }
   return list.filter(m=>gap(m)<reach).sort((a,b)=>gap(a)-gap(b))[0]
 }
-export function forget(key) { frames.delete(key); drifts.delete(key) }
+export function dropFrame(key) { frames.delete(key); drifts.delete(key) }
 // Followers walk the route their player really took at a fixed distance along it, instead of
 // chasing a direction that changes every frame.
 export function companionStep(previous,x,y,face,side,spacing,dt,walkable) {
