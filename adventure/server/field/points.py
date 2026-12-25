@@ -124,7 +124,8 @@ class Points:
                        if dist(q, dest) <= s['reach']-6
                        and clear(q, p['region'], self.walls(i, p['region']))]
         if choices:
-            dest = self.own_place(i, [dest], choices, lambda q: dist(q, p['pos'])-15*(q[1] > dest[1]),
+            dest = self.own_place(i, [dest], choices, lambda q: (dist(q, p['pos'])-15*(q[1] > dest[1])
+                                                             + 40*bool(s.get('before') and q[1] < dest[1])),
                                   s.get('reach', 46)-4)
         self.paths[i] = route(p['pos'], dest, p['region'], travel=True,
                               blocked=self.walls(i, p['region']))
