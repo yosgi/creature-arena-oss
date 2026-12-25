@@ -295,12 +295,12 @@ class Page(unittest.TestCase):
           const near=s=>{s.scene.joinWild={id:'a',name:'毽子草'};s.scene.counter=null
             const [x,y]=s.players[0].pos; s.scene.wild=[[901,'ampharos',x+20,y,6,0,5,.5,0,'',0,0,0,1,0,0,0,0,'weak',0]]
             s.scene.trip.spots=[{id:'q',x:x/24-.5,y:y/24-1.5,name:'长椅',label:'看看长椅',kind:'story',form:''}]}
-          const ids={extra:'throwBall',chip:'inspectPlace'}, tap=slot=>!click(ids[slot])
+          const ids={extra:'inspectPlace',chip:'throwBall'}, tap=slot=>!click(ids[slot])
           update(near); const third=['throwBall','inspectPlace','joinWild'].map(id=>el(id).dataset.slot)
           res.push(tap('extra'),tap('chip')); now+=450; update(near); res.push(tap('extra')); now+=60; update(near); res.push(tap('extra'))
           update(); update(near); res.push(tap('extra'))
           out([third,res])""")
-        self.assertEqual([['extra', 'chip', 'primary'], [True, False, True, False, True]], got)
+        self.assertEqual([['chip', 'extra', 'primary'], [True, False, True, False, True]], got)
 
     def test_the_press_that_closes_something_does_not_reach_the_keys_below(self):
         got = page("""
@@ -332,7 +332,7 @@ class Page(unittest.TestCase):
           out([free,res])""")
         free, res = got
         self.assertEqual([True]*3, free)
-        rest = [False, False, True]
+        rest = [False]*3  # throwing keeps the small key, so the bench is on the third, which rests as well
         self.assertEqual(8, len(res))
         for name, row in res.items():
             with self.subTest(name):
@@ -357,7 +357,7 @@ class Page(unittest.TestCase):
           out(res)""", 'windmill_meadow', lambda data: data['view']['players'][0].update(pos=center(23, 24)))  # open grass
         pale = ['0.43', '0.54', '0.87', '']
         self.assertEqual({'challenge': ['primary', True, [False]*3+[True], pale],
-                          'throwBall': ['primary', True, [False]*3+[True], pale],
+                          'throwBall': ['chip', True, [False]*3+[True], pale],
                           'inspectPlace': ['primary', True, [True]*4, pale]}, got)
 
     def test_a_held_direction_rests_in_the_dark_and_goes_on_afterwards(self):
