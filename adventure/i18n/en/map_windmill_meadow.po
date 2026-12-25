@@ -96,10 +96,6 @@ msgid "帆停了一会儿，又慢慢转起来。磨坊里有人打了个喷嚏�
 msgstr "The sails stop for a moment, then slowly turn again. Somebody inside the mill sneezes."
 
 #: server/world/maps/windmill_meadow.py
-msgid "蜂箱"
-msgstr "Beehives"
-
-#: server/world/maps/windmill_meadow.py
 msgid "嗡——它们排成一队，在头顶上写了个「8」。"
 msgstr "Bzzz! They line up and write an “8” above your head."
 
@@ -242,10 +238,6 @@ msgstr "It is dark in there, and the hay rustles. Somebody has turned over."
 #: server/world/maps/windmill_meadow.py
 msgid "雨打在屋顶上，叮叮咚咚。棚子里还是夏天的味道。"
 msgstr "The rain drums on the roof. Inside it still smells of summer."
-
-#: server/world/maps/windmill_meadow.py
-msgid "闻一闻"
-msgstr "Smell it"
 
 #: server/world/maps/windmill_meadow.py
 msgid "蜂蜜车"

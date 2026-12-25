@@ -115,6 +115,11 @@ def active_slots(field, i):
     return ([first]+[n for n in field.party[i] if n != first])[:BATTLE_SIZE]
 
 
+def starter_slot(field, i):
+    """The starter, or another one for a friend who is offline while the starter is on an errand."""
+    return [0] if 0 not in field.away(i) else field.kept(i)[:1] or [0]
+
+
 def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=False, ally=False):
     """Estimate matchup danger using the active three, type matchups, and opponent health."""
     slots = [0] if site and site.get('starter_only') else active_slots(field, i)
@@ -164,7 +169,7 @@ class Trial:
                                                   opponents(spot)))
         # Only the starter, index 0 of the book, fights in the starter-only battle. The team
         # itself does not change.
-        self.slots = {i: [0] if spot.get('starter_only') else active_slots(field, i)
+        self.slots = {i: starter_slot(field, i) if spot.get('starter_only') else active_slots(field, i)
                       for i in self.seats}
         parties = [[unit(self.member(field, i, n)) for n in self.slots[i]] for i in self.seats]
         if self.duel:

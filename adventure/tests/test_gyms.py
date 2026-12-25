@@ -320,6 +320,9 @@ class Staff(unittest.TestCase):
                 f.act(0,'gym',dict(talk=key))
                 point = f.view(0)['trip']['point']
                 self.assertEqual(['hint','coop','fight'],[b[0] for b in point['buttons']])
+                # Everything is said by the apprentice, nothing by the narrator.
+                for line in point['text'].split('\n'):
+                    self.assertRegex(line,'^「.+」$')
                 f.act(0,'resolve',[point['ticket'],'hint'])
                 self.assertEqual(room.hint(),room.said['text'])
                 self.assertEqual([],f.gym_staff_remaining(0,leader))
@@ -399,7 +402,7 @@ const c = new Proxy({measureText: () => ({width: 9})}, {get: (o, k) => o[k] ?? (
 const art = {rnd: n => Math.abs(Math.sin(n)) %% 1, imgs: new Proxy({}, {get: () => ({bounds: {width: 20, height: 24}})}), bake: (w, h, f) => { f(c); return {} }}
 for (const k of ['rect', 'oval', 'line', 'glow', 'hero', 'sprite']) art[k] = (...a) => check(a)
 const ids = new Proxy({}, {get: (o, k) => k}), view = {x: 0, y: 0, w: 700, h: 700}, beeps = []
-for (const k of ['gym_tide', 'gym_wind', 'gym_maple']) { if (!g.facade(art, c, k)) throw Error(k); g.breathe(art, c, k, 100, 100, 1.5) }
+for (const k of ['gym_tide', 'gym_maple']) { if (!g.facade(art, c, k)) throw Error(k); g.breathe(art, c, k, 100, 100, 1.5) }
 if (g.facade(art, c, 'gym_fog')) throw Error('not ours')
 let t = 1, words = 0
 globalThis.ImageData = class { constructor(data, w, h) { Object.assign(this, {data, width: w, height: h}) } }

@@ -109,6 +109,20 @@ def watches(field, name, start, i, far):
     return near
 
 
+def hands(field, i):
+    """What a trainer hears whose hands are full (hook `hands`) and who wants to do something else, or ''."""
+    for episode in episodes():
+        if episode.hands:
+            try:
+                words = episode.hands(field, i)
+            except Exception:
+                tell_once(episode, 'hands', logging.exception, 'Story %s: hands failed')
+                continue
+            if words:
+                return words if isinstance(words, str) else HUSH
+    return ''
+
+
 def star(field, i):
     """Whether the easter egg going on ends when this trainer does something else."""
     s = field.egg_scene
@@ -146,6 +160,8 @@ TALKS = {'site', 'sign', 'search', 'rest', 'buy'}
 # Answers something that has already begun, so a scene around it is no reason to refuse. Only an
 # egg waits, which would end: the gift and the invitation are still there afterwards.
 ANSWERS = frozenset({'yes', 'give', 'join'})
+# Goes on in a scene, but not with full hands; everything else that does is walking, menus or answers.
+HANDY = {'skill', 'use', 'egg', 'fish'}
 PARTS = {'reply', 'bond', 'town', 'interact'}  # it depends on the value, see part()
 
 
@@ -173,10 +189,23 @@ def water(field, i, spot):
     return 0 <= y < len(rows) and 0 <= x < len(rows[y]) and rows[y][x] == '~'
 
 
+def handy(kind, action, value):
+    """Whether this action needs a free hand. Getting off a mount does not, nor does walking away."""
+    if kind is not GOES_ON:
+        return True
+    if action == 'bond':
+        return value == 'poke' or isinstance(value, list) and value[:1] == ['poke']
+    return action in HANDY or action == 'interact' and not (isinstance(value, dict) and 'ride' in value)
+
+
 def refuses(field, i, action, value):
     """What to say when this action has to wait for the end of a scene, or ''."""
     kind = part(field, i, action, value) if action in PARTS else (
         WAITS if action in WAITS else TALKS if action in TALKS else GOES_ON)
+    if handy(kind, action, value) and (words := hands(field, i)):
+        return words
+    if action in ('rest', 'duel') and not field.solo and hands(field, 1-i):
+        return BUSY  # it would pull the friend along
     if kind is GOES_ON or action == 'challenge' and type(value) is not int or field.fights[i] or field.results[i]:
         return ''
     if kind is ANSWERS:

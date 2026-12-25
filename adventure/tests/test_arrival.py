@@ -653,8 +653,34 @@ class Attacks(unittest.TestCase):
 
 class Painters(unittest.TestCase):
     """What paints beside the page (new Worker(..., { type: 'module' }))."""
-    IMPORT = re.compile(r"""^(?:import|export)\b[^'"();=]*['"](\.[^'"]+)['"]""", re.M)
-    WAITS = re.compile(r"^(?!.*\basync\b)\S.*\bawait\b|^await\b", re.M)
+    IMPORT = re.compile(r"""\b(?:import|export)\b[^'"();=]*['"](\.[^'"]+)['"]""")
+    # Parses modules as the body of a static block: there await is an error everywhere but inside async
+    # functions, just as at the top level of a painter. Gives {name: the error}.
+    PARSE = r"""
+      const bad = {}
+      for (const [name, code] of Object.entries(JSON.parse(require('fs').readFileSync(0, 'utf8')))) {
+        const body = code.replace(/\bimport\s*(?:[\w$*{}\s,]+?\bfrom\s*)?(['"])[^'"\n]+\1/g, '')
+          .replace(/\bexport\s*(?:\*(?:\s*as\s+[\w$]+)?|\{[^}]*\})(?:\s*from\s*(['"])[^'"\n]+\1)?/g, '')
+          .replace(/\bexport\s+default\b/g, 'void ').replace(/\bexport\s+(?=(?:const|let|var|async|function|class)\b)/g, '')
+          .replace(/\bimport\.meta\b/g, '({})')
+        try { new Function('class X { static {' + body + '\n} }') } catch (e) { bad[name] = e.message }
+      }
+      console.log(JSON.stringify(bad))"""
+
+    def waits(self, codes):
+        out = subprocess.run(['node', '-e', self.PARSE], input=json.dumps(codes), capture_output=True, text=True, timeout=30)
+        self.assertEqual('', out.stderr)
+        return json.loads(out.stdout)
+
+    def test_the_check_finds_every_way_to_wait(self):
+        waiting = ["const a = await load()", "const f = async () => 1, a = await f()", "const a = 1; await f()", "await (f())",
+                   "for await (const x of y) {}", "if (a) { await f() }", "export const a = await f(async () => 2)",
+                   "export default await f()"]
+        fine = ["const f = async () => { await g() }", "export async function f() { await g() }",
+                "import a from './a.js'; export { a }; export * from './b.js'\nexport default { a } // await b"]
+        self.assertEqual(set(waiting), set(self.waits({code: code for code in waiting+fine})))
+        self.assertEqual(['./a.js', './b.js', './c.js', './d.js'], self.IMPORT.findall(
+            "const n = 1; import a from './a.js'; import './b.js'\nexport { c,\n d } from './c.js'; export * from './d.js'"))
 
     def test_no_painter_waits_while_it_loads(self):
         """Requests sent to a module worker while it waits at its top level are lost: the ground was
@@ -662,23 +688,18 @@ class Painters(unittest.TestCase):
         found = [(path.parent/name).resolve() for path in WEB.rglob('*.js') if 'arena' not in path.parts
                  for name in re.findall(r"new Worker\(new URL\('([^']+)', ?import\.meta\.url\), ?\{ ?type", path.read_text(encoding='utf-8'))]
         self.assertIn((WEB/'terrain_worker.js').resolve(), found)
-        self.assertTrue(self.WAITS.search((WEB/'i18n.js').read_text(encoding='utf-8')))
+        self.assertTrue(self.waits({'i18n.js': (WEB/'i18n.js').read_text(encoding='utf-8')}))
         for worker in found:
-            by, todo = {worker: None}, [worker]
+            ways, codes, todo = {worker: worker.name}, {}, [worker]
             while todo:
                 path = todo.pop()
-                code = path.read_text(encoding='utf-8')
-                way = []
-                at = path
-                while at:
-                    way.append(at.name)
-                    at = by[at]
-                self.assertIsNone(self.WAITS.search(code), ' < '.join(way))
+                code = codes[ways[path]] = path.read_text(encoding='utf-8')
                 for name in self.IMPORT.findall(code):
                     file = (path.parent/name).resolve()
-                    if file not in by:
-                        by[file] = path
+                    if file not in ways:
+                        ways[file] = file.name+' < '+ways[path]
                         todo.append(file)
+            self.assertEqual({}, self.waits(codes))
 
 
 if __name__ == '__main__':

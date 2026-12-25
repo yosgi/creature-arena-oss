@@ -548,6 +548,18 @@ class Saves(unittest.TestCase):
             ff.tick(.075)
             restored.game.view(0)
 
+    def test_a_boulder_pushed_on_an_older_map_lies_where_the_map_has_it_now(self):
+        """The boulder of the ranch was pushed to (46, 45) before the map was drawn again."""
+        o = next(o for o in OBSTACLES if o['id'] == 12)
+        f = Field([dict(partner=0), dict(partner=1)], False, seed=3)
+        state = f.skill_state()
+        state['pushed'] = [[12, [46, 45]]]
+        f.load_skills(state)
+        walls = f.walls(0, o['z'])
+        self.assertNotIn((46, 45), walls)
+        self.assertNotIn((o['x'], o['y']), walls)  # the way they opened stays open
+        self.assertIn(tuple(o['to']), walls)
+
     def test_old_save_without_skills_loads(self):
         with tempfile.TemporaryDirectory() as folder:
             r = self.room(folder)

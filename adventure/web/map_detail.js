@@ -158,6 +158,8 @@ export function ground(art, look, rows, i, j, x, y, noise) {
 }
 
 // ---- Buildings painted in the map files ----
+// One picture without its moving parts, for places that belong to a story.
+export const picture = (c, kind, u, v, shape = 0) => put(c, pic(kind, shape), u, v)
 export const house = kind => HOUSES[kind]
 export const houseSprite = (kind, v = 0, first = true) => pic(kind, v, first)
 // The thing somebody at the pixel (x, y) uses: { x (middle), y (ground), half (width), free (the part
@@ -165,7 +167,7 @@ export const houseSprite = (kind, v = 0, first = true) => pic(kind, v, first)
 export function thingAt(look, x, y) {
   let best = null, least = 40
   for (const [kind, i, j, v = 0] of look.things || []) {
-    if (Math.abs(U(i) - x) > 160 || Math.abs(V(j) - y) > 60 || FLAT.has(kind)) continue
+    if (Math.abs(U(i) - x) > 160 || Math.abs(V(j) - y) > 60 || FLAT.has(kind) || FREE[kind] === null) continue
     const p = pics.get(kind + ':' + v) || pics.get(kind + ':0')
     if (!p) continue
     const u = U(i), g = V(j), mid = u - p.ax + p.w / 2, far = Math.hypot(Math.max(0, Math.abs(mid - x) - p.w * .4), g - y)
@@ -563,14 +565,24 @@ export function placeOf(play, rest, n) {
   }
   return null
 }
-// What a map says about its hands: { hands: [[x, y], …] in the world, lean: [dx, dy], face, low, under(), over() }.
+// What a map says about its hands: { hands: [[x, y], …] in the world or none, lean: [dx, dy], face, low, under(), over() }.
 // The arms are part of the picture of the person (trainer_art.js).
 export function working(E, p, who) {
   const own = HANDS[p.id](E, p.x, p.y, p.s, p.side, p.row), [lx, ly] = own.lean || [0, 0], x = Math.round(p.x + lx * p.k), y = Math.round(p.y + ly * p.k)
   if (p.k < .5) return who(x, y, p.face)
   own.under?.()
-  who(x, y, own.face ?? p.face, own.hands.map(h => h && [h[0] - x, h[1] - y]), own.low)
+  who(x, y, own.face ?? p.face, own.hands?.map(h => h && [h[0] - x, h[1] - y]), own.low)
   own.over?.()
+}
+// The camera of seat me while it looks at a far place (`eye` in PLAY). shared: both seats are in one
+// picture, which only turns when both look.
+const gazes = [{ k: 0, t: 0 }, { k: 0, t: 0 }]
+export function gaze(play, me, cx, cy, t, shared) {
+  const g = gazes[me] || gazes[0], row = (play || []).find(r => r.eye && r.by?.some(q => q[0] === me)), go = row && (!shared || row.by.length > 1)
+  if (go) g.eye = [U(row.eye[0]), V(row.eye[1])]
+  g.k = clamp(g.k + clamp(t - g.t, 0, .1) * (go ? .8 : -1.2), 0, 1); g.t = t
+  const k = g.k * g.k * (3 - 2 * g.k)
+  return k ? [cx + (g.eye[0] - cx) * k, cy + (g.eye[1] - cy) * k, k > .5] : [cx, cy]
 }
 export function sit(rest, n, a, b, t) {
   const r = rest?.[n], o = eased.get(n) || { k: 0, t }

@@ -116,6 +116,14 @@ class Gyms():
                 self.gym_walk(i, cell(staff['pos']), ('talk', key))
         return True
 
+    def inspect(self, i, key):
+        """No challenge while the leader is still out."""
+        room = self.gym_room(i) if key in FROM else None
+        if room and room.open and room.stage['state'] == 'away' and not room.ready():
+            self.stop(i)
+            return self.suzuno_awaited(i)
+        return super().inspect(i, key)
+
     def gym_walk(self, i, spot, job):
         """Walk up to it first, or act at once when already there."""
         p = self.players[i]
@@ -177,7 +185,7 @@ class Gyms():
         if room and not room.open:
             text += '\n'+GUIDES[staff['leader']]
             buttons.append(['hint', '具体怎么走？'])
-            text += '\n和我打一场，赢了也放行。'
+            text += '\n「和我打一场，赢了也放行。」'  # their own words, not the narrator's
             buttons += self.fight_buttons(i)
         elif not beaten:
             buttons += self.fight_buttons(i)
@@ -228,7 +236,7 @@ class Gyms():
         """The leader reacts once the player closes the result and is back in the room."""
         after, self.gym_after[i] = self.gym_after[i], None
         room = self.gym_room(i)
-        if after and room and room.leader == after[0]:
+        if after and room and room.leader == after[0] and room.ready():
             room.act_out(after[1], LINES[after[0]][after[1]])
 
     def tick_gyms(self):

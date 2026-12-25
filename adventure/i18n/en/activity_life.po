@@ -80,10 +80,6 @@ msgid "嘘。铃铛都裹好了，让它们睡会儿吧。"
 msgstr "Shh. I've wrapped up all their bells. Let them sleep."
 
 #: server/activities/life.py
-msgid "青禾"
-msgstr "Olive"
-
-#: server/activities/life.py
 msgid "打赢了，它会趴一会儿。别发呆，赶紧投球。"
 msgstr "When you win, it lies down for a moment. Don't just stand there, throw a ball!"
 

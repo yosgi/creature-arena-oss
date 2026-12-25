@@ -134,7 +134,7 @@ export const PROPS = {
   }],
   strawman: [68, 82, 34, 75, (p, v) => { if (v % 3 < 2) strawman(p, v % 3); p.shadow(1, 1, 14, 4) }],
   // Where a stook is built: a mat, loose stalks and a ball of twine.
-  stook: [70, 30, 35, 22, p => {
+  stookmat: [70, 30, 35, 22, p => {
     const r = rng(12)
     for (let n = 0; n < 40; n++) { const x = (r() - .5) * 46, y = -r() * 9; p.line(x, y, x + 6 + r() * 7, y - r() * 3, STRAW, 2 + r() * 4 | 0) }
     p.ball(26, -4, 4, 4, RED); p.line(26, -1, 16, 1, RED, 3); p.edge().shadow(1, 1, 28, 4)

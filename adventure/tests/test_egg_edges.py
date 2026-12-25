@@ -61,7 +61,7 @@ class Hints(EggCase):
         self.calm(self.f, 1)
 
     def test_a_friend_elsewhere_or_away_does_not_silence_the_local(self):
-        self.friend_with_the_right_one(region=Z('ranch'))
+        self.friend_with_the_right_one(region=Z('tide_town'))  # nobody calls out to them there
         self.assertIn('murmur', self.view())
         self.f.players[1]['region'] = MEADOW
         self.clear(self.f)  # a story of the ranch may have spoken to them

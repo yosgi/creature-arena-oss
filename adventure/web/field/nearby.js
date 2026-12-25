@@ -12,6 +12,8 @@ import { clamp, state, seat, title } from './context.js'
 export let target, selected
 export function aim(m) { target=m }
 export function select(id) { selected=id }
+// Whoever rides Suzuno's course (server/stories/reins.py) has only the horse and the flags to mind.
+export const onCourse=p=>p?.ride?.lent>0 && p.ride.lent<4
 // Value the interact key sends.
 export let interact
 export function forgetInteract() { interact=null }
@@ -121,6 +123,8 @@ export function playReach(open, x, y, face, p) {
   if(near<limit[0] && straight(open,x,y,[i,p.y+1],true)) return {at:[i,p.y],d:Math.min(d,near),front:front || !!p.first || near<36}
   return d<limit[front?0:1]+standOff(open,i,p.y) ? {at:[i,p.y],d,front} : null
 }
+// Whether this trainer works at one of the small things just now; whoever only looks (eye) does not.
+export const busyHands=(play,me)=>!!play?.some(p=>!p.eye && p.by?.some(q=>q[0]===me))
 // Whoever stands in the middle of an easter egg's scene watches: no prompts over the actors until
 // they turn to go home. Only a doorway still lets them through (promptNear).
 export const watching=(scene,x,y)=>!!scene && !scene.home && Object.values(scene.cast||{}).some(a=>Math.hypot(a.at[0]-x,a.at[1]-y)<100)
@@ -177,7 +181,11 @@ export function promptNear(x,y) {
   // rocks, shores and benches need dismounting first. No prompts at a gallop, or they would flicker
   // all the way.
   const riding=state.players[seat].ride, mounted=mounts.onLand(state.players[seat])
-  if(state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
+  // (hands: they hold something and can only walk away, stories/scenes.py)
+  if(state.scene.trip?.hands || state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
+  if(onCourse(state.players[seat])) return
+  // The hands are on something: nothing more is offered until it is done (map_play.py).
+  if(busyHands(state.scene.play,seat)) return
   const gates=()=>map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:g.sign||'',false,near,
     {verb:g.stairs?g.stairs==='up'?tr('上楼'):tr('下楼'):g.kind==='gate'?tr('前往'):g.kind==='door'?tr('进门'):tr('出门')}))
   // In a doorway the key always leads through it: whoever else is there, one could not leave otherwise.

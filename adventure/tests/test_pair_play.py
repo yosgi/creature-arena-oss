@@ -11,7 +11,7 @@ from stories import valley
 from stories.homeland import solve
 from stories.meadow import MEADOW
 from stories.ranch import CHOICE, EVIDENCE, FRAUD, PAID, RANCH
-from stories.ranch_life import BLANKET, KITE, KITE_KID, LETTER, WEAVER, WOOL
+from stories.ranch_life import CARRY, KITE, KITE_KID, LETTER, WEAVER, WOOL
 from rooms import saves
 from test_mounts import put
 from test_saves import restored, room
@@ -240,7 +240,7 @@ class Choices(unittest.TestCase):
     def test_blanket_and_letter(self):
         f = self.f
         f.flags.update({**{k: '1' for k in WOOL}, KITE: '1'})
-        for key, flag, cmd, item in ((WEAVER, BLANKET, 'lamb', 'snack'),
+        for key, flag, cmd, item in ((WEAVER, CARRY, 'lamb', 'snack'),
                                      (KITE_KID, LETTER, 'fly', 'bait')):
             f.life.bags[0][item] = f.life.bags[1][item] = 0
             stand(f, key, gap=0)
@@ -288,7 +288,7 @@ class Choices(unittest.TestCase):
         f.act(0, 'site', WEAVER)
         self.assertIsNone(f.joint(0))
         f.act(0, 'resolve', [f.panel[0][1], 'ewe'])
-        self.assertEqual('ewe', f.flags[BLANKET])
+        self.assertEqual('ewe:0', f.flags[CARRY])
 
 
 class OneBox(unittest.TestCase):

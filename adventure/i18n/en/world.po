@@ -576,10 +576,6 @@ msgid "洗干净的羊毛晾成一排，一碰就噼里啪啦冒小火花。"
 msgstr "Clean wool hangs in a row. Touch it and it crackles with tiny sparks."
 
 #: server/world/furniture.py server/world/rooms/ranch.py
-msgid "狗窝"
-msgstr "Dog bed"
-
-#: server/world/furniture.py server/world/rooms/ranch.py
 msgid "毯子刨成一个圈，中间放着一只磨秃了的铃铛。"
 msgstr "The blanket has been scratched into a circle. In the middle is a bell that's worn smooth."
 
@@ -1512,7 +1508,7 @@ msgstr "east"
 
 #: server/world/places.py
 msgid "东南"
-msgstr "southeast"
+msgstr "south-east"
 
 #: server/world/places.py
 msgid "南"
@@ -1520,7 +1516,7 @@ msgstr "south"
 
 #: server/world/places.py
 msgid "西南"
-msgstr "southwest"
+msgstr "south-west"
 
 #: server/world/places.py
 msgid "西"
@@ -1528,7 +1524,7 @@ msgstr "west"
 
 #: server/world/places.py
 msgid "西北"
-msgstr "northwest"
+msgstr "north-west"
 
 #: server/world/places.py
 msgid "北"
@@ -1536,7 +1532,7 @@ msgstr "north"
 
 #: server/world/places.py
 msgid "东北"
-msgstr "northeast"
+msgstr "north-east"
 
 #: server/world/regions.py
 msgid "{name}路牌"

@@ -20,7 +20,7 @@ Stage = namedtuple('Stage', 'zones done news')
 STAGES = [Stage(frozenset(map(Z, zones)), done, news) for zones, done, news in (
     # The gym of the ranch belongs to the main story; one badge in the team is enough.
     (('starfall_lake',), lambda f: FRAUD in f.flags and f.order_badge('wind'),
-     '东边吹来的风，带着一股怪味。芦苇径那头，就是星落湖。'),
+     '芦苇径的路开了，一直往东，就是星落湖。'),
     (('fog_woods',), lambda f: f.lake_roads_open(),
      '湖东的雾桥能走了。黑衣人就是往那边撤的。'),
     (('shipwreck_bay', 'white_sand', 'rocky_shore', 'evergreen_wood'), lambda f: f.fog_done(),

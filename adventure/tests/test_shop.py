@@ -100,7 +100,8 @@ class GearEffects(unittest.TestCase):
         self.equip(f,'back','angel_wings')
         self.assertTrue(f.view(0)['canFly'])
         f.act(0,'fly',Z('ranch'))
-        self.assertEqual(Z('ranch'),f.players[0]['region'])
+        f.act(1,'along',[f.departing_view(1)['ticket'],True])  # the friend is asked first
+        self.assertEqual([Z('ranch')]*2,[p['region'] for p in f.players])
         f.act(0,'use',['accessory','back',''])
         self.assertFalse(f.view(0)['canFly'])
 
@@ -945,7 +946,7 @@ T.PEOPLE.forEach((who,n)=>{
   out.push([n,bad,hair])
 })
 console.log(JSON.stringify(out))""" % json.dumps((self.WEB/'trainer_art.js').as_uri()))
-        self.assertEqual([[n, 0, 0] for n in range(21)], out)
+        self.assertEqual([[n, 0, 0] for n in range(23)], out)
 
     def test_every_hat_fits_above_the_head(self):
         """The whole hat is inside the cell, also in the raised frame, and sits on the hair

@@ -5,7 +5,6 @@
 import { tr } from './i18n.js'
 import * as steeds from './steeds.js'
 import { tinted, drawRim, DEEP } from './moon_rim.js'
-import { wave } from './gestures.js'
 const TILE=24
 const SCALE=1.5            // mounts are drawn at 1.5x: Scale3x first, then halved, which keeps pixel edges clean
 const UP=3
@@ -118,7 +117,7 @@ function mountSheet(art,ids,form,shiny) {
 // body with the speed, put the hands in front, and bake the result.
 const riders=new Map(), INK='#2a2537'
 const DIRECTION=[3,2,2,2,1,0,0,0]
-// pose: 0 sitting, 1 leaning forward, 2 low, -1 leaning back, 'wave0'/'wave1', 'pet0'/'pet1'
+// pose: 0 sitting, 1 leaning forward, 2 low, -1 leaning back, 'pet0'/'pet1'
 export function rider(art,look,face,pose) {
   const dir=DIRECTION[face], key=JSON.stringify(look)+dir+'/'+pose
   const had=riders.get(key)
@@ -126,8 +125,7 @@ export function rider(art,look,face,pose) {
   const W=96, H=80, base=66               // 1.5 canvas pixels per pixel, room for a wing on both sides; base is the seat line
   const raw=document.createElement('canvas'); raw.width=W; raw.height=H
   // Hands hold the mount, so sword and shield go on the back.
-  const waving=String(pose).startsWith('wave')
-  art.previewTrainer(raw,art.stowed(look),null,face,2,waving?wave(face,pose==='wave1'?Math.PI/18:-Math.PI/18).hands:null)
+  art.previewTrainer(raw,art.stowed(look),null,face,2)
   const feet=H-4, cut=feet-8              // the feet, and the waistband (row 28 of 32)
   const {skin,shirt,pants}=art.wearColors(look)
   const out=document.createElement('canvas'); out.width=W; out.height=H
@@ -157,12 +155,10 @@ export function rider(art,look,face,pose) {
     const b=(x,y,w,h,col)=>box(s>0?X(x):X(x)-w,y,w,h,col)
     b(-7,base-6,18,9,INK); b(5,base-2,8,14,INK); b(5,base+9,11,5,INK)
     b(-5,base-4,14,5,pants); b(7,base-2,4,11,pants); b(7,base+10,7,2,'#4a3a35')
-    // Hands: in front, or stretched forward to pat. A waving one is part of the person (gestures.js).
+    // Hands: in front, or stretched forward to pat.
     const pet=String(pose).startsWith('pet')
-    if(!waving) {
-      const low=pet?(pose==='pet1'?6:2):0, far=pet?6:0, m=lean*2
-      b(3+m,base-17+low,11+far,6,INK); b(4+m,base-15+low,7+far,2,shirt); b(10+m+far,base-15+low,3,3,skin)
-    }
+    const low=pet?(pose==='pet1'?6:2):0, far=pet?6:0, m=lean*2
+    b(3+m,base-17+low,11+far,6,INK); b(4+m,base-15+low,7+far,2,shirt); b(10+m+far,base-15+low,3,3,skin)
   }
   const made={im:out,base,h:rows/2}
   riders.set(key,made)
@@ -386,9 +382,10 @@ function party(s,i,looks) {
   if(q && q.seat===1 && q.form===r.form && o.region===s.players[i].region) list.push({i:1-i,seat:1,look:looks[1-i]})
   return list
 }
+// Whoever says hello bounces in the saddle: how many pixels up.
+export const greeting=(S,t)=>S.actKind==='wave' && t-S.actAt<1.7 ? Math.abs(Math.sin((t-S.actAt)*7.4))*4 : 0
 const poseOf=(S,t)=>{
   const since=t-S.actAt
-  if(S.actKind==='wave' && since<1.7) return 'wave'+(Math.floor(since*6)%2)
   if(S.actKind==='pet' && since<1.3) return 'pet'+(Math.floor(since*5)%2)
   return S.lean||0
 }
@@ -444,7 +441,7 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
     if(!Q || ph!=='ride') continue
     const [u,v]=passing(Q,t,two,n=>seatOffset(form,row,k,n,two),q.seat)
     const turn=q.seat && Q.actKind==='wave' && t-Q.actAt<1.7 ? 0 : face
-    drawRider(art,c,q.look,turn,poseOf(Q,t),x+u,y+v+Math.min(dip,14))
+    drawRider(art,c,q.look,turn,poseOf(Q,t),x+u,y+v+Math.min(dip,14)-greeting(Q,t))
   }
   const list=fronts(form,row,k)
   if(list.length) drawBody(art,c,ids,form,r.shiny,face,k,x,y,dip,1,list)
@@ -804,13 +801,13 @@ export function rideLine(index,mon) {
 export const rideBadge=(index,mon)=>index?.mounts?.rides[mon.form] ? badge(index.mounts.rides[mon.form].kind,rideInfo(index,mon).ready) : ''
 export function offers(index,scene) {
   const names=index.forms
-  return (scene.trip?.mount?.do||[]).map(([what,id,form])=>{
+  return (scene.trip?.mount?.do||[]).map(([what,id,form,course])=>{
     const name=names[form]||''
-    const verb={on:tr('骑上{name}', { name }),off:form==='land'?tr('下马'):tr('上岸'),join:tr('坐到后面'),swap:tr('换位置'),find:tr('看看'),fish:tr('在这里钓鱼'),pet:tr('摸摸{name}', { name }),wave:tr('挥挥手')}[what]
+    const verb={on:tr('骑上{name}', { name }),off:form==='land'?tr('下马'):tr('上岸'),join:tr('坐到后面'),swap:tr('换位置'),find:tr('看看'),fish:tr('在这里钓鱼'),pet:tr('摸摸{name}', { name }),wave:tr('打招呼')}[what]
     const label=what==='find' ? ({bottle:tr('捞起瓶子'),drift:tr('翻翻浮木'),crate:tr('打开箱子'),chest:tr('打开箱子'),shell:tr('看看贝壳'),nest:tr('看看草窝')}[form]||verb) : verb
     // quiet: shown on the button only, not above the head. On land you can always mount or
     // dismount, and a permanent prompt would be a nuisance.
-    return {what,id,form,label,value:id?{ride:what,id}:{ride:what},quiet:what==='fish'||what==='pet'||id==='land'||form==='land',steed:id==='land'||form==='land'||index.mounts?.rides[form]?.kind==='land'}
+    return {what,id,form,course,label,value:id?{ride:what,id}:{ride:what},quiet:what==='fish'||what==='pet'||id==='land'||form==='land',steed:id==='land'||form==='land'||index.mounts?.rides[form]?.kind==='land'}
   })
 }
 
@@ -828,6 +825,12 @@ export function pickRide(r,list,kind,occupied=false,now=performance.now()) {
   const out=[], left=list.map(o=>({...o,icon:o.steed&&STEED_ICONS[o.what]||ICONS[o.what]}))
   // In a doorway the small key is the way out (actions.decide). The door lets a rider off as well.
   if(!left.length || r.door) return out
+  // A round is lost by getting off, so on the course only the small key does it; the big one pats the horse.
+  const down=left.find(o=>o.course), pat=down && left.find(o=>o.what==='pet')
+  if(down) {
+    r.primary=pat?'ride':null; r.chip='rideSide'
+    return pat ? [['rideMain',pat],['rideSide',down]] : [['rideSide',down]]
+  }
   if((!r.primary || r.primary==='interact' && kind==='fish' && left[0].what!=='pet' && !land(left[0]))) {
     const had=r.primary
     r.primary='ride'

@@ -10,7 +10,8 @@
 //   live      { kind: (environment, x, ground y, state, variant) => draw what moves on the prop }
 //   free      { kind: [left, top, right, bottom] }: around the ground point, the part of a thing that
 //               no label or bubble may cover while it is in use, such as the dial of a scale
-//               (without an entry: all of a thing up to 76 x 92)
+//               (without an entry: all of a thing up to 76 x 92; null: nobody uses it, such as the
+//               wall beside a thing, so the thing next to it is taken)
 //   front     { kind: [other prop, how much later it is drawn] }: covers someone sitting in it
 //   boulders  { obstacle id: { size: [width, height, origin x, origin y], around, paint: (p, turn) => … }:
 //             what a boulder to push looks like here; `around` pixels are one turn (0 to 1)
@@ -22,6 +23,10 @@
 //   critters  makers => [creatures that live here], see the makers in map_detail.js
 //   eggs      { 'egg.prop': ({ art, c, t }, x, ground y, state) => draw a thing of an easter egg }
 //   eggPictures { 'egg.take': ({ art, c, t }, w, h) => draw the background of its journal picture }
+//   hands     { id in PLAY: ({ art, c, t }, x, y, seconds, side, row) => { lean: [dx, dy], hands:
+//               [[x, y], ...], over() } }: arms of somebody at work there, see `work` in PLAY
+//   places    { id in PLAY: (side, row) => x of the feet }: where one stands beside a thing that
+//               grows, instead of the place in `work`
 //   gust      (x, y, seconds) => 0-1: how hard it blows there, where the look has wind (wind.js)
 //   stone     (art, c, x, ground y, ink, open, seconds) => draw the stone for fast travel, whose
 //               engraving has the colour `ink`; its light and question mark are common to all

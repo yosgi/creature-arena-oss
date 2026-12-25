@@ -9,8 +9,8 @@
     python3 adventure/tools/stage/stage.py map tide_town    # one picture of the whole map
     python3 adventure/tools/stage/stage.py state | shots | log | close
 
-`do` only uses the keyboard and the mouse, like a player: walk, walk2 (second player), key, hold,
-release, type, click, wait, shot, film, text, size, reload, eval. In couch play the first player
+`do` only uses the keyboard, the mouse and a finger, like a player: walk, walk2 (second player), key, hold,
+release, type, click, press, wait, shot, film, text, size, reload, eval. In couch play the first player
 walks with WASD and confirms with f, the second with the arrows and k; alone, e confirms.
 `--egg` adds the easter egg of the tests, for the scenes egg-*. `--fresh` opens the title page like a first
 visit: no game, no tutorial seen; `run` then works on the game started there.

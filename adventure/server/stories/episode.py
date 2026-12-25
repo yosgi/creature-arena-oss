@@ -76,6 +76,7 @@ class Episode:
     partners: dict = default(default_factory=dict)
     search: Hook = None  # (field, i, room) -> True when searching this room was handled here
     talk: Hook = None  # (field, i, resident) -> True when the story speaks for this resident
+    line: Hook = None  # (field, name, usual) -> other words for a resident or shop assistant
 
     # --- Time ---
     start: Hook = None  # (field): state of a new game
@@ -101,10 +102,13 @@ class Episode:
     # moment and the gaps between its parts included; else something false. What can wait, such as
     # news of an open road, waits for it, and nothing wild attacks there.
     playing: Hook = None
+    away: Hook = None  # (field, i) -> {index in the book: where it is} of partners on an errand
     # (field, i) -> True, or words of the story's own, while this trainer takes part in something that
     # runs by itself or watches it from near: no wild battle and no ball then. Without this hook it is
     # everybody in the regions of `playing`.
     hush: Hook = None
+    # (field, i) -> words while this trainer has both hands full and can do nothing but walk away.
+    hands: Hook = None
     # (field, i) -> the point [x, y] in pixels this trainer handles, talks to or watches in a scene, or
     # None: their partner steps out of the way of it. Talks, eggs and things of map_detail.PLAY are known.
     attends: Hook = None

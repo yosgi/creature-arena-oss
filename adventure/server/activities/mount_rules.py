@@ -23,7 +23,7 @@ RIDES = {
     'gyarados': dict(kind='water', speed=208, accel=135, brake=230, turn=2.35, glide=.95, seats=2,
                      wild=True,
                      text='游得很快，急流和漩涡也拦不住它。背上坐得下两位训练家。'),
-    'rapidash': dict(kind='land', speed=208, accel=150, brake=310, turn=5, glide=2.1, seats=2,
+    'rapidash': dict(kind='land', speed=208, accel=150, brake=310, turn=5, glide=3.4, seats=2,
                      wild=False,
                      text='路上跑得最快，矮栅栏和倒木一跃就过。背上坐得下两位训练家。'),
 }

@@ -43,7 +43,7 @@ export const GROUND = {
   flow() {}, pins() {},  // the way of the water and the places of the pinwheels, for windmill_meadow_live.js
   // The tracks as people see them: smooth curves with grassy verges, two ruts and a strip of grass
   // between them. It repaints the square cells of the road; narrow paths have no ruts.
-  ruts(r, x, y, q) {
+  mead_ruts(r, x, y, q) {
     const near = q.v.map(([half, line]) => [half > 1, beside(line, q.x, q.y, 42)]).filter(([, list]) => list.length)
     if (!near.length) return
     const road = q.rows[q.y][q.x] === '='
@@ -91,7 +91,7 @@ export const GROUND = {
     }
   },
   // A mown field: pale bands as the scythe left them, with short stubble in rows.
-  stubble(r, x, y, q) {
+  mead_stubble(r, x, y, q) {
     const { whole, over } = fields[q.v], kind = whole(q.x, q.y)
     if (kind < 0) return
     const near = !kind && over(q.x, q.y)
@@ -185,7 +185,7 @@ export const GROUND = {
     }
   },
   // Narrow footpaths through the grain and over the grass, given as lines.
-  footpath(r, x, y, q) {
+  mead_path(r, x, y, q) {
     if ('=~+'.includes(q.rows[q.y][q.x])) return
     const near = q.v.flatMap(line => beside(line, q.x, q.y, 14))
     if (!near.length) return

@@ -247,7 +247,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         elif action == 'lead':
             if (type(value) is int and 0 <= value < len(self.books[i])
                 and not self.books[i][value].get('released')):
-                if value not in self.party[i] and len(self.party[i]) < 6:
+                if (value not in self.party[i] and len(self.party[i]) < 6
+                    and value not in self.away(i)):
                     self.party[i].append(value)
                 self.manage(i, ['lead', value])
         elif (action in ('throw', 'challenge') and type(value) is int

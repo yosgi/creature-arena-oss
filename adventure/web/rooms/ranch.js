@@ -109,7 +109,7 @@ export const ROOMS = {
       { kind: vat, x: 216, y: 166, of: 3, o: { size: [60, 48, 30, 40] } },
       { kind: press, x: 276, y: 166, of: 4, o: { size: [36, 66, 18, 58] } },
       { kind: 'stool', x: 84, y: 189, o: { seat: '#5f86a4' } }, { kind: 'stool', x: 24, y: 212, o: { seat: '#c9603f' } },
-      { kind: hatch, x: 180, y: 118, flat: true, o: { size: [50, 30, 25, 24] } },
+      { kind: hatch, x: 180, y: 120, flat: true, o: { size: [56, 40, 28, 33] } },
       { kind: 'rug', x: 132, y: 212, flat: true, o: { w: 42, h: 15, hex: '#5f86a4' } },
       { kind: 'hanging', x: 115, y: 206, up: 128, o: { hex: '#5f86a4' } }, { kind: 'hanging', x: 187, y: 186, up: 118, o: { hex: '#5f86a4' } },
     ],
@@ -214,4 +214,19 @@ function stir(E, x, y) {
   steam(E, x - 6, y - 34, { rise: 20, y: y + 1 })
 }
 function press(p) { for (const x of [-13, 10]) p.post(x, -48, 4, 48, WOOD, .1); p.plank(-15, -50, 31, 4, WOOD, 4); p.plank(-14, -12, 29, 5, WOOD, 4); p.edge(); p.fill(-8, -20, 17, 8, HONEY, 4); p.fill(-8, -13, 17, 1, HONEY, 1); p.plank(-10, -23, 21, 3, WOOD, 4); p.ball(0, -31, 9, 8, '#a9a49c'); for (const u of [-4, 3]) p.fill(u, -33, 2, 1, DARK, 0); p.fill(-2, -29, 4, 1, DARK, 0); p.edge().shadow(0, 0, 17, 4) }
-function hatch(p) { board(p, -19, -18, 38, 18, '#8a6a4c', { v: 3, step: 9, along: false }); for (const y of [-14, -5]) p.fill(-19, y, 38, 2, IRON, 2); p.ball(0, -9, 3, 2, IRON); p.edge(.6) }
+// The way down to the cheeses: two blue leaves like the cellar door, in a rim of light stone, with long
+// hinges, a rope ring on each and a painted piece of cheese; the light from below shows between them.
+function hatch(p) {
+  p.fill(-25, -30, 50, 31, '#cfcabb', 3)
+  range(7, k => { for (const y of [-30, -3]) { const x = -25 + k * 7 + (y < -9 ? 0 : 3); p.fill(x, y, 1, 4, '#cfcabb', 1); p.fill(x + 1, y, Math.min(5, 23 - x), 1, '#cfcabb', 5) } })
+  range(3, k => { for (const x of [-25, 21]) p.fill(x, -23 + k * 7, 4, 1, '#cfcabb', 1) })
+  p.fill(-21, -26, 42, 23, '#2b2333', 1); p.fill(-1, -25, 2, 21, '#ffcf6a', 5)
+  for (const d of [-1, 1]) {
+    const x = d < 0 ? -20 : 2
+    board(p, x, -25, 18, 21, '#5f86a4', { v: 3, step: 6, along: false, seed: d + 3 }); p.fill(x, -25, 18, 1, '#5f86a4', 5); p.fill(x, -5, 18, 1, '#5f86a4', 1)
+    for (const y of [-22, -9]) { p.fill(d < 0 ? x : x + 5, y, 13, 2, IRON, 1); p.fill(d < 0 ? x : x + 5, y, 13, 1, IRON, 4); p.fill(d < 0 ? x : x + 16, y - 1, 2, 4, IRON, 3) }
+    for (const [u, v] of [[-1, 0], [1, 0], [0, -2], [0, 2], [-1, -1], [1, 1], [-1, 1], [1, -1]]) p.set((d < 0 ? -5 : 5) + u, -15 + v, K('#f0d9a0')[v > 0 ? 3 : 5])
+  }
+  p.poly([[-19, -12], [-10, -19], [-10, -12]], HONEY, (x, y) => y > -14 ? 3 : 5); for (const [x, y] of [[-12, -15], [-15, -13], [-11, -17]]) p.set(x, y, K(HONEY)[1])
+  p.edge(.6)
+}

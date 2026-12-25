@@ -395,6 +395,38 @@ msgid "在潮汐镇领到了{mon}。"
 msgstr "Received {mon} in Tide Town."
 
 #: server/field/panels.py
+msgid "下雨了，等雨停了再来吧。"
+msgstr "It has started to rain. Come back when it stops."
+
+#: server/field/panels.py
+msgid "打雷了，等雷走了再来吧。"
+msgstr "Thunder! Come back when the storm has passed."
+
+#: server/field/panels.py
+msgid "雨停了，下次下雨再来吧。"
+msgstr "The rain has stopped. Come back next time it rains."
+
+#: server/field/panels.py
+msgid "雾散了，下次起雾再来吧。"
+msgstr "The mist has lifted. Come back next time it's misty."
+
+#: server/field/panels.py
+msgid "起雾了，等雾散了再来吧。"
+msgstr "The mist has come down. Come back when it lifts."
+
+#: server/field/panels.py
+msgid "时间过了，下次早一点来吧。"
+msgstr "Too late for that now. Come a little earlier next time."
+
+#: server/field/panels.py
+msgid "天黑了，等天亮了再来吧。"
+msgstr "It has got dark. Come back when it's light."
+
+#: server/field/panels.py
+msgid "天亮了，等天黑了再来吧。"
+msgstr "It's daylight now. Come back after dark."
+
+#: server/field/panels.py
 msgid "{name}正在这里对战，等这一场打完再来吧。"
 msgstr "{name} is battling here. Come back when it's over."
 
@@ -597,10 +629,6 @@ msgstr "You can release {n} at a time."
 #: server/field/release.py
 msgid "队伍刚刚变了，请重新选择。"
 msgstr "Your team has just changed. Please choose again."
-
-#: server/field/release.py
-msgid "{mon}：{why}"
-msgstr "{mon}: {why}"
 
 #: server/field/release.py
 msgid "队伍里至少要留一只伙伴。"

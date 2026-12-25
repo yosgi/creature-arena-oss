@@ -11,7 +11,7 @@ import { LIVE, hands, oddishBed, scene } from './windmill_meadow_live.js'
 export default {
   houses: { meadow_mill: MILL },
   props: { ...PROPS, ...FARM, ...GARDEN, oldmill, oldpump },
-  ground: { ...GROUND, beds: BEDS }, stone: milestone, overRoad: ['land', 'ruts'], scene, hands, held,
+  ground: { ...GROUND, beds: BEDS }, stone: milestone, overRoad: ['land', 'mead_ruts'], scene, hands, held,
   flat: ['stile'],
   eggPictures: { 'lullaby.small': lullabyPicture, 'lullaby.middle': lullabyPicture, 'lullaby.big': lullabyPicture },
   front: { rick: ['rickfront', 3] },

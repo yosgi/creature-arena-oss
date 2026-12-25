@@ -266,6 +266,7 @@ class OneMap(unittest.TestCase):
     def owing(self, f, i=1):
         f.tide_story['active'] = True
         f.panel, f.listen, f.unread = [None, None], [None, None], [[], []]
+        f.seen[i][CALL] = 1  # the farmer has called already and does not call again
         f.owe_talk(i, CALL, 1)
 
     def test_a_rider_who_comes_back_gets_off_to_read(self):

@@ -410,7 +410,7 @@ class OnAPlace(EggCase):
             self.f.players[i].update(region=Z('ranch'), pos=center(13, 26+i))
         self.calm(self.f)
         spot = lambda: next((s for s in self.f.view(0)['trip']['spots'] if s['id'] == 'farm_dog'), None)
-        self.assertNotIn('verb', spot())
+        self.assertNotEqual('借个火', spot().get('verb'))
         self.f.act(0, 'site', 'farm_dog')
         self.assertEqual('farm_dog', self.f.panel[0][0])  # as before
         self.clear(self.f)

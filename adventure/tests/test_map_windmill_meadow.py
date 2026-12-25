@@ -271,7 +271,7 @@ class Things(unittest.TestCase):
     def test_a_hint_leaves_the_thing_in_use_free(self):
         """The things are found by where the hint is offered (map_detail.js thingAt)."""
         want = dict(mead_swing='oak', mead_hay='rick', mead_kite='kitebench', mead_sluice='sluice', mead_rope='millrope',
-                    mead_bees='hive', mead_crow='strawman', mead_pins='pinrow', mead_sheaf='stook')
+                    mead_bees='hive', mead_crow='strawman', mead_pins='pinrow', mead_sheaf='stookmat')
         cells = [[want[p['id']], p['at'][0]+d, p['at'][1]] for p in W.PLAY if p['id'] in want
                  for d in range(p['wide'][0], p['wide'][1]+1)]
         script = '''

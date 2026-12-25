@@ -182,8 +182,9 @@ class Release:
                 taken.add(k)
 
     def kept(self, i):
-        """Indexes of partners still here (not released), in book order."""
-        return [n for n, m in enumerate(self.books[i]) if not m.get('released')]
+        """Indexes of partners still here (not released, not on an errand), in book order."""
+        away = self.away(i)
+        return [n for n, m in enumerate(self.books[i]) if not m.get('released') and n not in away]
 
     def fatigue(self, i):
         stacks, at = self.release_fatigue[i]
@@ -204,6 +205,8 @@ class Release:
             return LOCKED['starter']
         if self.books[i][n].get('released'):
             return LOCKED['released']
+        if n in self.away(i):
+            return self.away_why(i, n)
         kind = self.bonded(i, n)
         return LOCKED[kind] if kind else ''
 
@@ -327,7 +330,7 @@ class Release:
         rules to confirm.
         """
         locked = {}
-        for n in self.kept(i):
+        for n in {*self.kept(i), *self.away(i)}:
             why = self.lock_reason(i, n)
             if why:
                 locked[str(n)] = why

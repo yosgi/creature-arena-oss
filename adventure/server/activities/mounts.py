@@ -55,7 +55,7 @@ class Mounts(SeaLife):
     def on_call(self, i, n):
         """Whether this partner comes when a mount is wanted."""
         return (type(n) is int and 0 <= n < len(self.books[i])
-                and (n in self.party[i] or bool(self.books[i][n].get('bond'))))
+                and (n in self.party[i] or bool(self.books[i][n].get('bond')) and n not in self.away(i)))
 
     def mount_busy(self, i):
         return bool(self.fights[i] or self.results[i] or self.panel[i] or self.life.talk[i]

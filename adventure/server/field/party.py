@@ -109,6 +109,16 @@ class Party(Release):
     TEAM_ARGS = {'auto': 0, 'box': 1, 'up': 1, 'down': 1, 'in': 1, 'lead': 1, 'swap': 2,
                  'replace': 2}
 
+    def away(self, i):
+        """Partners of this trainer who are on an errand for a story: indexes in the book. They
+        keep their place there, but nobody can call, sort or release them until they are back.
+        """
+        return set().union(*(gone(self, i) for gone in hooks('away')))
+
+    def away_why(self, i, n):
+        """What the partner on its errand is doing just now, in a sentence of its story, or ''."""
+        return next((gone(self, i)[n] for gone in hooks('away') if n in gone(self, i)), '')
+
     def manage(self, i, v):
         """Arrange the team. v is [op, index..., (team as the client saw it)], or ['auto'] /
         ['auto', team].
@@ -137,6 +147,8 @@ class Party(Release):
             return
         if len(v) == size+2 and v[-1] != team:
             return
+        for n in self.away(i).intersection(ids):
+            return self.notice(i, say('{mon}：{why}', mon=FORMS[book[n]['form']], why=self.away_why(i, n)))
         if op == 'auto':
             ordered = sorted(self.kept(i),
                              key=lambda n: (book[n]['level'], sum(CATALOG[book[n]['form']][3:6])),
@@ -172,9 +184,11 @@ class Party(Release):
 
     def sync_lead(self, i):
         """The first partner in the team is the one that walks along and opens a battle; both read
-        `slot`.
+        `slot`. There is always one: an empty team would stop the whole room.
         """
         team = self.party[i]
+        if not team:
+            team[:] = self.kept(i)[:1] or [0]
         mon = self.books[i][team[0]]
         self.players[i].update(slot=team[0], lead=mon['form'], shiny=mon.get('shiny', False),
                                scale=mon.get('size', 1))
@@ -187,15 +201,15 @@ class Party(Release):
             migrate(self)
         self.clean_release()
         for i in range(2):
-            book = self.books[i]
+            book, away = self.books[i], self.away(i)
             seen = []
             for n in self.party[i] if isinstance(self.party[i], list) else []:
                 # A released partner cannot stay in the team. The starter cannot be released, so
                 # the [0] fallback is always valid.
                 if (type(n) is int and 0 <= n < len(book) and n not in seen
-                    and not book[n].get('released')):
+                    and not book[n].get('released') and n not in away):
                     seen.append(n)
-            self.party[i] = seen[:6] or [0]
+            self.party[i] = seen[:6] or self.kept(i)[:1] or [0]
             if (self.players[i].get('slot') != self.party[i][0]
                 or self.players[i].get('lead') != book[self.party[i][0]]['form']):
                 self.sync_lead(i)

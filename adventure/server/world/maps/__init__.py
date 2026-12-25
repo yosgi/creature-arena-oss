@@ -11,10 +11,17 @@ can be worked on at the same time. Its drawing is in web/maps/<zone>.js. Every n
 - DECALS are drawn on the ground: (kind, left, top, right, bottom[, variant]) and never affect
   walking.
 - PLAY lists small things to do; see map_detail.PLAY. An entry may bring its own words:
-  `lines` (day, night, rain) for do='seat' and 'look', `steps` and `full` for do='build'.
+  `lines` (day, night, rain) for do='seat' and 'look', `steps` and `full` for do='build', `turns`
+  (one after the other) and `pair` (both people at once) for do='try'.
   `wide` (first, last column beside `at`) lets two people stand side by side.
-  `work` lists (dx, dy, face) from the middle of `at` for whoever has their hands on it for `hold`
-  seconds (drawn by `hands` in web/maps/); with `first` the first one has the main job.
+  `full_rain` is said instead of `full` in the rain.
+  `hours` lists (from, to, words) for parts of the day, `words` is a function (minute of the day) ->
+  words or None for what changes by the minute, `face` is where people look (4 is up, 0 towards
+  the thing),
+  `eye` is a cell the camera turns to for a `look`, `work` lists (dx, dy, face) from the middle of
+  `at` for whoever has their hands on it for `hold` seconds (drawn by `hands` in web/maps/), and `until` names the
+  zone behind a road: the thing is only there while that road is closed. With `first` the first one
+  has the main job.
 - SIZE is how many cells a new kind of building reaches to each side of its door. Give the
   building its kind in zones.ROOM_TABLE.
 - shape(rows, pave) lays out the whole ground, after the roads to the exits have been drawn and

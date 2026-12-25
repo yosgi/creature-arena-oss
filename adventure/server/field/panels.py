@@ -4,6 +4,8 @@ A story writes the panels of its own talks. The common panels here belong to cha
 elites and legends, and stories add to them through hooks (stories/episode.py). All of them are read
 line by line as a talk, which a friend on the same map hears too (dialogue.py).
 """
+from contextlib import contextmanager
+
 from battle.formation import advice
 from creatures.field_data import FORMS, ability
 from field.dialogue import ALONE, PLAY, REST, WORD
@@ -16,6 +18,17 @@ from stories.episode import COMMON
 from stories.registry import COMMANDS, TALK_OWNERS, hooks, place_hook
 from world.places import (CLUES, DETAIL, GYM_DIALOGUE, GYM_STAFF, LEGENDS, SETTLED, SKILLS, SPOTS,
                           STEPS, VERBS)
+from world.sky import RAIN
+
+
+def sky_turned(old, new):
+    if new in RAIN and old not in RAIN:
+        return '下雨了，等雨停了再来吧。' if new != '雷雨' else '打雷了，等雷走了再来吧。'
+    if new == '雷雨':
+        return '打雷了，等雷走了再来吧。'
+    if old in RAIN:
+        return '雨停了，下次下雨再来吧。'
+    return '雾散了，下次起雾再来吧。' if old == '薄雾' else '起雾了，等雾散了再来吧。'
 
 
 # Places that are about the battle itself. Everywhere else a story is told, and numbers and types
@@ -26,12 +39,55 @@ ADVISED = {'gym', 'elite', 'legend'}
 class Panels:
     """Mixed into Expedition. A panel is (key, ticket); the ticket makes each button work once."""
 
+    opened = (None, None)  # by seat: (ticket, clock and sky when that panel was first read)
+
     def actions(self, i):
-        """The panel in front of this trainer: text and buttons."""
-        self.long_page = False
-        point = self.panel_now(i)
+        """The panel in front of this trainer: text and buttons.
+
+        Many stories choose their words by the hour and the weather. The words must not change under
+        somebody who is reading them, so a panel keeps the hour and the sky it was opened with.
+        """
+        ticket = self.panel[i][1]
+        if not self.opened[i] or self.opened[i][0] != ticket:
+            mine = (ticket, self.life.offset+self.now, self.sky)
+            self.opened = (mine, self.opened[1]) if i == 0 else (self.opened[0], mine)
+        with self.as_of(*self.opened[i][1:]):
+            self.long_page = False
+            point = self.panel_now(i)
         # The client reports the last page of a long talk (heard_out in dialogue.py).
         return dict(point, long=True) if self.long_page else point
+
+    @contextmanager
+    def as_of(self, clock, sky):
+        """The world with this time on its clock and this sky."""
+        now = self.life.offset, self.sky
+        self.life.offset, self.sky = clock-self.now, sky
+        try:
+            yield
+        finally:
+            self.life.offset, self.sky = now
+
+    def too_late(self, i, cmd):
+        """Why a button that was still on the screen can no longer be used, or ''. The words stand
+        still while somebody reads; the rain and the hour do not."""
+        key, ticket = self.panel[i]
+        if not self.opened[i] or self.opened[i][0] != ticket:
+            return ''  # nobody has read it yet
+        _, then, sky = self.opened[i]
+        with self.as_of(then, sky):
+            placed = key in SPOTS and bool(self.nearest(i, key))
+        def offered(clock, weather):
+            with self.as_of(clock, weather):
+                return (any(a == cmd for a, b in self.panel_now(i)['buttons'])
+                        and (not placed or bool(self.nearest(i, key))))
+        clock, new = self.life.offset+self.now, self.sky
+        if offered(clock, new):
+            return ''
+        if sky != new and not offered(then, new):
+            return sky_turned(sky, new)
+        night = self.life.night(self.now)
+        return ('时间过了，下次早一点来吧。' if self.life.night(then-self.life.offset) == night else
+                '天黑了，等天亮了再来吧。' if night else '天亮了，等天黑了再来吧。')
 
     def panel_now(self, i):
         key, ticket = self.panel[i]
@@ -184,7 +240,13 @@ class Panels:
             return  # for both to hold (dialogue.py)
         if cmd == 'coop' and (hush := scenes.cuts(self, i)):
             return self.notice(i, hush)  # the page stays open for when the friend is free
+        why = self.too_late(i, cmd)
         self.panel[i] = None
+        if why:
+            # A friend who heard the talk may be the one who pressed.
+            for seat in (0, 1) if self.agreed or self.listen[1-i] == i else (i,):
+                self.notice(seat, why)
+            return
         owner = TALK_OWNERS.get(key)
         if owner and not owner.beside and owner.resolve(self, i, key, cmd) is not COMMON:
             return

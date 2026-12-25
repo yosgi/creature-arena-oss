@@ -170,7 +170,7 @@ export function createTalk(press, seats = () => []) {
 // People whose name differs from their spot: where they are drawn and with which look (landmarks in
 // life.js). Everyone else is found by the spot's name.
 const CAST = {
-  阿响: ['ranch_fraud', 8], 小芒: ['ranch_fraud', 9], 路过的旅人: ['ranch_fraud', 9], 黑衣人: ['lake_net', 14],
+  阿响: ['ranch_fraud', 8], 小芒: ['ranch_fraud', 22], 路过的旅人: ['ranch_fraud', 22], 黑衣人: ['lake_net', 14],
   木伯: ['north_soup', 20], 暖婆婆: ['north_soup', 13], // those around the soup table
   栖婆婆: ['fog_granny', 9], 海音: ['tide', 16], 铃野: ['wind', 9], 阿穗: ['maple', 17], 阿麦: ['maple', 11],
 }
@@ -216,6 +216,8 @@ export function watchCast(art, talks = []) {
   const seen = []
   const lens = Object.create(art, {
     talking: { value: true },
+    // Gestures that belong to the line on screen (ranch_stage.py).
+    acts: { value: talks.map(talk => talk.act).filter(Boolean) },
     // Modules that draw people themselves (valley.js) report the name.
     cast: { value: (name, x, y, top) => { seen.push({ name, x, y, top }) } },
     hero: { value: (look, x, y, ...rest) => { seen.push({ look, x, y, top: y - 30, box: [x - 12, y - 32, x + 12, y + 3] }); return art.hero(look, x, y - lift(talks, x, y - 30), ...rest) } },
@@ -269,6 +271,16 @@ export function speakerAt({ who, spot, seat }, { scene, seen, forms = {}, escort
   const drawn = seen.filter(d => d.look === look)
   // Someone fleeing is far from the spot; find them by look.
   return s.flee ? drawn[0] ? [drawn[0].x, drawn[0].top] : null : near(s, drawn, 72)
+}
+
+// The way somebody at (x, y) looks while a line is on screen: to whoever speaks, or to the thing the
+// story tells about. Null: as they stand. spot: its middle in pixels; players: where both stand.
+export function lookAt(talk, i, [x, y], players, spot) {
+  const said = talk.who && lastAt.get(talk.who), mate = !talk.who && talk.seat === 1 - i && players[1 - i]
+  const to = mate || (said && !Number.isNaN(said[0]) ? [said[0], said[1] + 32] : spot)
+  if (!to) return null
+  const dx = to[0] - x, dy = to[1] - y, far = Math.hypot(dx, dy)
+  return far < 5 || far > 170 ? null : (Math.round(Math.atan2(-dx, dy) * 4 / Math.PI) + 8) % 8
 }
 
 // A small mark above whoever speaks, only one when both players listen to the same person.

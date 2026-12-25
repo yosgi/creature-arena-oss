@@ -9,7 +9,7 @@ import { storyActive } from './dialogue.js'
 import { arriving } from './arriving.js'
 import { formName } from './creature_card.js'
 import { $, send, DIFFICULTY_LABEL } from './context.js'
-import { target, inReach, facingTarget, interactPick, deskNear } from './nearby.js'
+import { target, inReach, facingTarget, interactPick, deskNear, busyHands } from './nearby.js'
 
 // actions.decide chooses primary and secondary action among interaction target, wild creature,
 // friend and counter; this places their buttons at the lower right. The button ids (#inspectPlace,
@@ -60,8 +60,8 @@ function setLabel(el,icon,verb,detail) {
 // joining: the friend's battle that this trainer may join now, or nothing.
 export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   const a=s.scene, peer=s.players[1-me]
-  const fishing=!!a.lines[me]
-  const r=actions.decide({
+  const fishing=!!a.lines[me], full=!!a.trip?.hands||busyHands(a.play,me)
+  const r=full?{primary:null,chip:null}:actions.decide({
     fishing,
     // Compared with wild creatures only people and signs count as talking (24 px nearer); story
     // spots rank with doors and items (12 px), so that a creature beside you comes before a story
@@ -74,11 +74,11 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
     counter:a.counter && deskNear && interactPick?.kind==='inspect' ? 'near' : false,
   },actionPrev)
   actionPrev=r.primary
-  const rides=fishing?[]:mounts.pickRide(r,mounts.offers(index,a),interactPick?.kind,!!(r.primary||target))
-  mateNow=fishing?null:pickMate(r,{b:a.trip?.bond,me,name:peer?.name||tr('好友'),moving:s.players[me].moving||peer?.moving,busy:!!target||!!a.joinWild||storyActive()||!!a.trip?.eggs?.hint?.[me]||!!a.trip?.eggs?.scene,scene:!!a.trip?.hush?.[me]})
+  const rides=fishing||full?[]:mounts.pickRide(r,mounts.offers(index,a),interactPick?.kind,!!(r.primary||target))
+  mateNow=fishing||full?null:pickMate(r,{b:a.trip?.bond,me,name:peer?.name||tr('好友'),moving:s.players[me].moving||peer?.moving,busy:!!target||!!a.joinWild||storyActive()||!!a.trip?.eggs?.hint?.[me]||!!a.trip?.eggs?.scene,scene:!!a.trip?.hush?.[me]})
   const ball=a.trip?.eggs?.ball?.[me]
-  actions.ballChip(r,{ball,quiet:fishing||storyActive()})
-  actions.joinFirst(r,!!joining && !fishing)
+  actions.ballChip(r,{ball,quiet:fishing||full||storyActive()})
+  actions.joinFirst(r,!!joining && !fishing && !full)
   actionNow=r
   if(extra!==(r.extra||null)) { extra=r.extra||null; extraAt=performance.now() }
   for(const [act,id] of Object.entries(ACTION_IDS)) {

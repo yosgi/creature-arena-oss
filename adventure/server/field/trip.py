@@ -197,7 +197,7 @@ class Trip:
             point['along'] = True
         return dict(dict(
             pledges=self.pledge_view() if joint else None,
-            hush=hush,
+            hush=hush, hands=bool(scenes.hands(self, i)),
             party=self.party[i].copy(), sky=self.sky, low=self.tide, spots=spots, point=point,
             roads=[n for n, (key, _, a, b) in enumerate(TRACKS) if self.open_track(key)
                    and {a, b} <= self.story_regions()],

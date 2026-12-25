@@ -246,7 +246,7 @@ PROPS = [
     ('rick', 56, 34), ('haybarn', 58, 31), ('haywagon', 58, 41), ('hayroll', 59, 37),
     *[('sheaves', x, y, n) for x, y, n in ((52, 35, 0), (51, 37, 2), (51, 36, 1), (59, 34, 1), (56, 37, 3),
                                            (57, 39, 2), (60, 43, 0), (58, 44, 1), (61, 36, 3))],
-    ('stook', 55, 39), ('oldpump', 47, 44),
+    ('stookmat', 55, 39), ('oldpump', 47, 44),
     # Vegetables and pumpkins south of the brook
     ('beanpoles', 28, 43), ('strawman', 12, 43, 2),
     # Somebody waters the Oddish that sleep among the carrots as if they grew there, too
@@ -264,7 +264,7 @@ SOLID = {
     'gardenfence': [(0, 0)], 'beanpoles': [(0, 0), (1, 0)], 'sunflower': [(0, 0)],
     'sluice': [(-1, 0), (1, 0)], 'oldpump': [(0, 0)], 'strawman': [(0, 0)], 'drywall': [(0, 0)],
     'hedge': [(0, 0)], 'oldmill': [(-1, 0), (0, 0), (1, 0), (-1, -1), (0, -1), (1, -1)],
-    'sheaves': [(0, 0)], 'stook': [(0, 0)], 'kitebench': [(0, 0), (1, 0)],
+    'sheaves': [(0, 0)], 'stookmat': [(0, 0)], 'kitebench': [(0, 0), (1, 0)],
     'well': [(0, 0)], 'pinrow': [(0, 0)], 'honeycart': [(0, 0), (1, 0), (2, 0)],
     'rick': [(0, 0), (1, 0), (0, -1), (1, -1)], 'haybarn': [(x, y) for x in range(3) for y in (-1, 0)],
 }
@@ -288,17 +288,17 @@ def middle(stream):
 
 DECALS = [
     ('knoll', 32, 12, 41, 21), ('knoll', 3, 4, 13, 11),
-    ('ruts', 1, 1, 62, 46, [[WIDE.get(k, 1.15), [*BEYOND.get(k, []), *line, *ONWARD.get(k, [])]]
-                            for k, line in TRACKS.items()]),
+    ('mead_ruts', 1, 1, 62, 46, [[WIDE.get(k, 1.15), [*BEYOND.get(k, []), *line, *ONWARD.get(k, [])]]
+                                 for k, line in TRACKS.items()]),
     # Not painted: the outlines of all plots and what they keep away from. The others name a plot.
     ('land', 0, 0, 63, 47, dict(away=AWAY, clear=CLEARINGS+[(x, y, .9, .9) for x, y in TREES],
                                 plots=[[crop, edge] for (crop, _), edge in zip(FIELDS, SHAPES)]
                                 + [['stubble', rounded(STUBBLE, closed=True)], ['tulips', rounded(TULIPS, closed=True)]])),
-    ('stubble', *around(STUBBLE), len(FIELDS)),
+    ('mead_stubble', *around(STUBBLE), len(FIELDS)),
     *[('grain', *around(edge), n) for n, edge in enumerate(SHAPES)],
     ('tulipfield', *around(TULIPS), len(FIELDS)+1),
     ('poppies', 2, 2, 61, 45),
-    ('yard', *oval(57, 7.4, 3.4, 2.2), [57, 7.4, 3, 1.8]), ('footpath', 2, 2, 61, 45, PATHS),
+    ('yard', *oval(57, 7.4, 3.4, 2.2), [57, 7.4, 3, 1.8]), ('mead_path', 2, 2, 61, 45, PATHS),
     ('threshing', *oval(*THRESHING), THRESHING), ('flattened', 48, 10, 59, 23, [NEST, ROLLED]),
     *[('beds', a, 42, b, 43) for a, b in ((14, 19), (22, 27))], ('vines', 5, 41, 11, 44),
     ('banks', 2, 2, 61, 45), ('flow', 11, 11, 45, 39, middle(DITCH)), ('pins', 0, 0, 0, 0, PINS),

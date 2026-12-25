@@ -108,7 +108,7 @@ export const LIVE = {
     if (has(5)) { const beat = Math.floor(t * 1.5) % 2; const fall = !k && n === 5 ? Math.max(0, 1 - ago * .9) * 34 : 0; for (const s of [-1, 1]) { const x = u + s * (27 + fall); art.oval(x, v - 47 - fall, 5, 4, s < 0 ? '#8a5a3c' : '#6d8fc0'); art.oval(x + s * 3, v - 51 - beat * (s > 0) - fall, 3, 3, s < 0 ? '#a87850' : '#8fb0dc'); art.rect(x + s * 6, v - 51 - beat * (s > 0) - fall, 2, 1, '#f2b23c') } }
     if (dark > .3 && k) lantern({ art, t, dark, wet }, u - 24, v - 38, 5, true)
   },
-  stook({ c, t, row, art }, u, v) {
+  stookmat({ c, t, row, art }, u, v) {
     const { n, ago } = drawn(row('mead_sheaf')), places = [[-13, 0], [13, 1], [0, 4], [-7, -6], [8, -6], [0, -9]]
     const who = worker(row('mead_sheaf')), way = who?.face < 4 ? -1 : 1
     places.slice(0, n).map((q, i) => [...q, i]).sort((a, b) => a[1] - b[1]).forEach(([x, y, i]) => {

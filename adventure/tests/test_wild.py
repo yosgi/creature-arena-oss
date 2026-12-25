@@ -276,6 +276,7 @@ class FieldTest(unittest.TestCase):
         f = self.field
         ident = max(f.wild)-1
         m = f.wild[ident]
+        m['face'] = 3  # towards the trainer
         for book in f.books:
             book[0]['level'] = 4
         # Meowth 34 + advantage 15 = 49 (within 64 pixels, so nothing off for distance), and +14
@@ -344,6 +345,7 @@ class FieldTest(unittest.TestCase):
         # 34 + advantage 15 + sneaking 14 = 63; +8 from behind; +3 for each further level, at most
         # +30; 85 at most in all.
         f.books[0][0]['level'] = 4
+        m['face'] = 3  # towards the trainer
         self.assertEqual(f.chance(0, m), 63)
         m['face'] = 7
         self.assertEqual(f.chance(0, m), 71)

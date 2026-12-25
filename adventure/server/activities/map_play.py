@@ -15,6 +15,7 @@ from i18n import say
 from stories.episode import Episode
 from world import map_detail
 from world.regions import OUTDOORS, TILE, Z, center, clear
+from world.sky import RAIN
 
 SPOTS = {p['id']: dict(p, z=Z(name)) for name, rows in map_detail.PLAY.items() for p in rows}
 HERE = {}
@@ -83,13 +84,29 @@ class MapPlay:
         self.rest = [None, None]
         self.play_at = {}
         self.rung = {}
+        self.play_by = {}  # who used a thing last, and when
         self.play_hands = {}  # thing -> {trainer: (when, position, which side)}
+        self.play_words = []  # what is said only once the thing has happened: [when, seat, text, thing]
+        self.play_pair = {}  # whether the last use was by both at once
         self.ball = dict(pos=list(BALL_HOME[1]), v=[0, 0], roll=0)
 
     def play_line(self, lines):
         if self.sky != '晴' and self.sky != '薄雾' and 'rain' in lines:
             return lines['rain']
         return lines.get('night', lines['day']) if self.life.night(self.now) else lines['day']
+
+    def play_open(self, s):
+        """Things at a closed road (`until` names where it leads) are gone once it is open."""
+        return 'until' not in s or not self.gate_open(s['z'], Z(s['until']))
+
+    def play_hour(self, s):
+        """Its own words for this part of the day, or None: rows (from, to, words) in `hours`, or
+        `words`, which gets the minute of the day."""
+        now = self.life.hour(self.now)
+        if 'words' in s:
+            return s['words'](now*60)
+        return next((words for a, b, words in s.get('hours', ())
+                     if (a <= now < b if a < b else now >= a or now < b)), None)
 
     def play_busy(self, s):
         """Who has their hands on it or is looking: [trainer, seconds, dx, dy, face, side] each."""
@@ -107,7 +124,7 @@ class MapPlay:
 
     def play_near(self, i, key):
         p, s = self.players[i], SPOTS.get(key)
-        if not s or p['region'] != s['z']:
+        if not s or p['region'] != s['z'] or not self.play_open(s):
             return None
         # With several seats, any of them counts, and the nearest one is taken.
         x, y = center(*s['at'])
@@ -122,10 +139,14 @@ class MapPlay:
             return {}
         rows = []
         for s in HERE[z]:
+            if not self.play_open(s):
+                continue
             key, up = s['id'], self.rest[i] and self.rest[i]['id'] == s['id']
             # The button points at the thing itself, which is one cell north of where people
             # stand.
-            row = dict(id=key, x=s['at'][0], y=s['at'][1]-1, verb='起身' if up else s['verb'],
+            # At an hour with nothing to do there is still something to look at.
+            verb = '起身' if up else '看看' if s.get('still') and self.play_hour(s) else s['verb']
+            row = dict(id=key, x=s['at'][0], y=s['at'][1]-1, verb=verb,
                        name=s['name'])
             # Swings and benches have two seats: standing before either one counts.
             if s.get('seats'):
@@ -138,7 +159,7 @@ class MapPlay:
                 row['n'] = self.play_built(key)
             if self.now - self.play_at.get(key, -99) < 40:
                 row['ago'] = round(self.now - self.play_at[key], 2)
-            if s['do'] == 'ring':
+            if s['do'] in ('ring', 'try'):
                 row['n'] = self.rung.get(key, 0)
             if 'work' in s or 'eye' in s:
                 busy = self.play_busy(s)
@@ -148,6 +169,8 @@ class MapPlay:
                     row['hold'] = s['hold']
                 if 'eye' in s:
                     row['eye'] = list(s['eye'])
+            if self.play_pair.get(key):
+                row['two'] = 1
             rows.append(row)
         out = dict(play=rows, rest=[self.rest_view(n, z) for n in (0, 1)])
         if z == BALL_HOME[0]:
@@ -198,6 +221,10 @@ class MapPlay:
             return self.play_sit(i, s)
         me = self.players[i]
         me['face'] = s.get('face', 4) or direction(x-me['pos'][0], y-me['pos'][1])  # 0: towards it
+        if s.get('still') and (words := self.play_hour(s)):
+            # Nothing to do at this hour: only words, no hands and nothing that starts to move.
+            self.rung[key] = self.rung.get(key, -1) + 1
+            return self.share(i, words[self.rung[key] % len(words)])
         self.play_at[key] = self.now
         if 'work' in s or 'eye' in s:
             # Each takes the nearer side, unless the other one works or stands there; with `first` the
@@ -212,7 +239,7 @@ class MapPlay:
         if do == 'build':
             n = self.play_built(key)
             if n >= s['top']:
-                return self.notice(i, BUILD_FULL[key])
+                return self.notice(i, s['full_rain'] if 'full_rain' in s and self.sky in RAIN else BUILD_FULL[key])
             self.flags[key] = f'{self.life.day(self.now)}:{n+1}'
             self.want_save = True
             return self.share(i, BUILD_LINES[key][n])
@@ -220,13 +247,30 @@ class MapPlay:
             self.rung[key] = self.rung.get(key, -1) + 1
             return self.share(i, ('叮。', '咚。', '叮咚。', '嗡……',
                                   '叮！整个山洞都跟着唱了一声。')[self.rung[key] % s['top']])
+        if do == 'try':
+            # Every press tells the next of `turns`; two people within four seconds get `pair`.
+            who, at = self.play_by.get(key, (i, -99))
+            both = who != i and self.now - at < 4
+            self.play_by[key] = i, self.now
+            self.rung[key] = self.rung.get(key, -1) + 1
+            turns = self.play_hour(s)
+            both = both and not turns
+            self.play_pair[key] = both
+            turns = turns or self.sky in RAIN and s.get('turns_rain') or s['turns']
+            words, after = s['pair'] if both else turns[self.rung[key] % len(turns)], s.get('after')
+            if not after:
+                return self.share(i, words)
+            # after: seconds, by turn, until what it says has been seen
+            self.play_words = [w for w in self.play_words if w[1] != i]
+            self.play_words.append([self.now+(max(after) if both else after[self.rung[key] % len(after)]), i, words, key])
+            return None
         if do == 'feed':
             return self.share(i, '一把谷子撒下去，扑棱棱，都来了。' if not self.life.night(self.now)
                               else '鸟儿们都睡了。谷子留在台子上，明早它们会看见的。')
         if do == 'treat':
             name = self.treat_name(i)
             return self.share(i, say('牌子上写着「一人一个，不用给钱」。{name}咬了一大口，汁水都流到下巴上了。', name=name))
-        self.share(i, self.play_line(LOOK_LINES[key]))
+        self.share(i, self.play_hour(s) or self.play_line(LOOK_LINES[key]))
 
     def play_crowded(self, i, s, side):
         """Whether trainer i stands where somebody working on this side would be drawn."""
@@ -252,7 +296,7 @@ class MapPlay:
         self.stop(i)
         self.rest[i] = dict(id=s['id'], seat=seat, at=self.now)
         self.players[i]['face'] = 0
-        self.notice(i, self.play_line(SEAT_LINES[s['id']]))
+        self.notice(i, self.play_hour(s) or self.play_line(SEAT_LINES[s['id']]))
         # In solo play the companion takes a free seat when she is near.
         mate = self.players[1]
         rest = [n for n in free if n != seat]
@@ -279,7 +323,18 @@ class MapPlay:
             if (axis or self.paths[i] or self.fights[i] or self.results[i] or self.panel[i]
                 or self.players[i].get('ride') or not self.play_near(i, r['id'])):
                 self.play_stand(i)
+        self.play_say(self.now)
         return self.roll_ball(dt)
+
+    def play_say(self, now):
+        for w in list(self.play_words):
+            _, i, text, key = w
+            # Whoever walked off or got into a battle or a talk hears nothing of it any more.
+            gone = self.fights[i] or self.results[i] or self.panel[i] or not self.play_near(i, key)
+            if gone or w[0] <= now:
+                self.play_words.remove(w)
+            if not gone and w[0] <= now:
+                self.share(i, text)
 
     def roll_ball(self, dt):
         """Walking into the beach ball kicks it. It bounces off things, stops at the water and
@@ -314,7 +369,11 @@ class MapPlay:
 
 
 def hush(f, i):
-    """For the first moments a thing does what it does, and people look at it."""
+    """For the first moments a thing does what it does, and people look at it; whoever has their
+    hands on it is busy until it is done."""
+    p = f.players[i]
+    if any(n == i for s in HERE.get(p['region'], ()) if 'work' in s for n, *_ in f.play_busy(s)):
+        return True
     return any(f.now-at < SHOW and f.play_near(i, key) for key, at in f.play_at.items())
 
 

@@ -283,6 +283,12 @@ class Company(unittest.TestCase):
             n({shakes:[[5,4]]}),n({shakes:[[30,4]]}),n({lines:[{x:6,y:5},null]}),n({lines:[null,{x:6,y:5}]}),
             n({skillEvents:[[1,'x','cut','f',6,5,6,5],null]}),n({},null)])""")
         self.assertEqual([0, 1, 0, 1, 1, 0, 1, 0, 1, 0], got)
+        # What hangs up high is where it is drawn, not over the grass below.
+        got = node(self.MORE+"""
+          const spots=[{id:'kite',x:5,y:5,high:[-18,-50]},{id:'sheep',x:5,y:5}]
+          const box=site=>M.handled({trip:{spots},rest:[]},0,{focus:{pick:{id:{site},at:[5,5]}},at:[132,150],look:{},rows:[]}).map(q=>q.box)
+          out([box('kite'),box('sheep')])""")
+        self.assertEqual([[[98, 66, 130, 112]], []], got)
 
 
 class InTheWorld(unittest.TestCase):

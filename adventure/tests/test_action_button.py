@@ -29,6 +29,29 @@ class ActionButton(unittest.TestCase):
       const out=x=>console.log(JSON.stringify(x))
     """
 
+    def test_axiang_does_the_same_on_both_screens(self):
+        """What he does depends on who is near him, not on who looks at the screen, and he only
+        stops for a talk about himself (web/ranch_people.js)."""
+        out = subprocess.run(['node', '--input-type=module', '-e', """
+          const r = await import(%s)
+          const players = [{ region: 2, pos: [500, 400] }, { region: 2, pos: [300, 300] }, { region: 1, pos: [290, 300] }]
+          const seen = me => r.nearest(players, 2, 280, 300, players[me].pos)
+          console.log(JSON.stringify([seen(0), seen(1), r.nearest([], 2, 0, 0, [7, 8]),
+            r.theirTalk(['kid:jump'], false), r.theirTalk(['kid:jump', 'lamb:ear'], false), r.theirTalk([], true)]))
+        """ % json.dumps((WEB / 'ranch_people.js').as_uri())], capture_output=True, text=True, timeout=30)
+        self.assertEqual('', out.stderr)
+        self.assertEqual([[300, 300], [300, 300], [7, 8], False, True, True], json.loads(out.stdout))
+
+    def test_amu_does_not_walk_through_walls_to_his_lamb(self):
+        out = subprocess.run(['node', '--input-type=module', '-e', """
+          const r = await import(%s)
+          const trip = { ranch: {}, spots: [{ id: 'ranch_sheep', awake: true }] }
+          const from = pos => r.herder(trip, { pos }, [0, 0], .1).pos
+          console.log(JSON.stringify([from([200, 500]), from([800, 700])[0] > 780]))
+        """ % json.dumps((WEB / 'ranch_people.js').as_uri())], capture_output=True, text=True, timeout=30)
+        self.assertEqual('', out.stderr)
+        self.assertEqual([[32*24+12, 31*24+12], True], json.loads(out.stdout))
+
     def test_offer_text_never_repeats_the_verb(self):
         r = self.run_node("""
           console.log(JSON.stringify([a.offerText('阿牧'), a.offerText('抛绳',{verb:'抛绳'}), a.offerText('鸟窝',{verb:'查看',front:1}),
@@ -236,6 +259,20 @@ class ActionButton(unittest.TestCase):
         nest = ['interact', {'prop': 0}]
         self.assertEqual([nest, nest, ['mate', None], ['mate', None], ['mate', None]], r)
 
+    def test_full_hands_have_no_buttons(self):
+        r = self.run_node("""
+          const W=await import(%s), C=await import(%s), n=await import(%s)
+          W.initWorld({field:{tile:24,forms:{},zones:[],rooms:[],looks:[],items:{}},partners:[]},{})
+          W.enterRegion(0,{item:'x',rows:['#####','#...#','#...#','#...#','#####'],inspect:[3,3],gates:[],furniture:[['小羊的窝',2,1,1,1,'']]})
+          const pick=hands=>{
+            C.setState({players:[{face:4,pos:[60,60]},{pos:[84,60]}],scene:{lines:[null,null],people:[],signs:[],routes:[],glints:[],trip:{hands,spots:[]}}},0)
+            n.promptNear(60,60)
+            return [n.interactPick?.id??null,n.interact??null]
+          }
+          console.log(JSON.stringify([pick(false),pick(true)]))
+        """ % tuple(json.dumps((WEB / p).as_uri()) for p in ('world.js', 'field/context.js', 'field/nearby.js')))
+        self.assertEqual([[{'prop': 0}, {'prop': 0}], [None, None]], r)
+
     def test_the_friend_on_the_way_to_a_thing_comes_first(self):
         r = self.run_node("""
           const n=await import(%s)
@@ -362,6 +399,18 @@ class ActionButton(unittest.TestCase):
         self.assertIsNone(r[13])
         self.assertNotEqual(C['battle'], C['throw'])
         self.assertTrue(r[15])
+
+    def test_the_name_of_no_thing_to_do_is_cut_off(self):
+        import re
+        from activities.map_play import SPOTS
+        english = {}
+        for file in (Path(__file__).parents[1]/'i18n/en').glob('*.po'):
+            english.update(re.findall(r'^msgid "(.+)"\nmsgstr "(.+)"$', file.read_text(), re.M))
+        names = sorted({s['name'] for s in SPOTS.values()})
+        self.assertFalse([n for n in names if n not in english])
+        got = self.run_node('console.log(JSON.stringify(%s.map(n=>a.overhead("F","Look",n))))'
+                            % json.dumps([english[n] for n in names]))
+        self.assertFalse([text for text in got if '…' in text])
 
     def test_joining_a_battle_takes_the_large_key(self):
         r = self.run_node('''

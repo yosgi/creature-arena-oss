@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 
 from creatures.roster import PARTNERS
 from field.wild import WORLD
-from stories import eggs, people
+from stories import eggs, people, ranch_eggs
 from transport import stand_ins
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,7 +27,7 @@ WEB_FILES = (
     'town_painter.js', 'speakers.css', 'mounts.js', 'gear_art.js', 'trainer_art.js', 'gestures.js', 'steeds.js',
     'face_marks.js', 'i18n.js', 'reveal.js', 'choices.js',
     'battle_rehearsal.json', 'sprite_worker.js', 'sprite_bakery.js', 'sprite_measure.js', 'lit_by.js', 'hair_art.js', 'outfit_art.js', 'gear_items.js',
-    'town_houses.js',
+    'town_houses.js', 'ranch_people.js', 'ranch_blanket.js',
 )
 
 
@@ -56,8 +56,8 @@ for ext in ['html', 'js', 'wasm', 'pck', 'audio.worklet.js', 'audio.position.wor
 # download small.
 STORY_ANIMS = {'ninetales': ('HitGround',), 'gengar': ('Pain', 'HitGround'), 'snorlax': ('Sleep',),
                'gyarados': ('Attack', 'Hurt', 'Sleep'), 'magikarp': ('Attack', 'Hurt', 'Sleep'),
-               'rapidash': ('Attack',)}
-SLEEPERS = eggs.sleepers(eggs.TABLE.values())
+               'rapidash': ('Attack',), 'growlithe': ('Sleep',), 'arcanine': ('Sleep',)}
+SLEEPERS = eggs.sleepers(eggs.TABLE.values()) | set(ranch_eggs.BIRDS)  # tired from the sea
 species_by_id = {i: p['id'] for i, p in enumerate(PARTNERS)}
 species_by_id.update(lamp='ampharos', marill='marill')
 # The story aliases above (lamp, marill) are separate keys. The open world always asks for
