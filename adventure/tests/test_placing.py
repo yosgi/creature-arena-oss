@@ -4,6 +4,7 @@ import itertools
 import json
 import math
 import subprocess
+import sys
 import tempfile
 import unittest
 from dataclasses import replace
@@ -274,6 +275,17 @@ class RealTalkTest(unittest.TestCase):
         self.run_for(3, STEP)
         self.assertEqual(f.players[1]['pos'], center(x, y+1))
         self.assertGreaterEqual(abs(f.players[0]['pos'][0]-center(x, y+1)[0]), APART-.6)
+
+
+class ImportTest(unittest.TestCase):
+    def test_the_modules_load_from_every_side(self):
+        """The server loads them in another order than the tests; a circle only shows there."""
+        server = str(WEB.parent/'server')
+        for name in ('stories.registry', 'field.wild', 'field.placing', 'field.somebody',
+                     'activities.life', 'activities.steeds', 'rooms.saves'):
+            done = subprocess.run([sys.executable, '-c', 'import '+name], cwd=server,
+                                  capture_output=True, text=True)
+            self.assertEqual(0, done.returncode, (name, done.stderr[-400:]))
 
 
 class StandingTest(unittest.TestCase):
