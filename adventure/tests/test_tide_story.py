@@ -378,6 +378,11 @@ class TideStoryTest(unittest.TestCase):
         self.walk(0)
         self.assertIsNone(self.moment())  # watching a scene
         f.panel[0] = None
+        self.assertTrue(f.tide_eating())
+        self.assertIsNone(self.moment())  # its mouth is full
+        while f.tide_eating():
+            f.now += .5
+            f.tide_tick(.5)
         self.assertEqual('greet', self.moment())
         self.assertEqual(
             'greet', f.trip_view(0)['spots'][
