@@ -219,13 +219,16 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46*var(--vw),1000px) }
 .storyChoices {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .storyChoices button {min-height:42px;max-width:100%;padding:7px 14px}
 .storyChoices .storyBack {font-size:13px;opacity:.85}
-/* A photo within a dialogue: above the box, in each player's own half in couch play. */
+/* A photo within a dialogue: above the box, in each player's own half in couch play. Read together it is
+   there once, on the left and small enough for the people in the middle to stay in sight. */
 #storyPhoto {
   position:absolute; z-index:24; left:50%; top:max(22px,env(safe-area-inset-top)); margin:0; padding:8px 8px 22px; box-sizing:border-box;
   width:min(calc(100% - 32px),500px,82*var(--vh)); background:#fdf6e3; border-radius:3px; box-shadow:0 8px 26px #10232aa8;
   transform:translateX(-50%) rotate(-1.5deg); pointer-events:none;
 }
 #storyPhoto[hidden] { display:none }
+html[data-side=right] body[data-talk=shared] #storyPhoto { visibility:hidden }
+html[data-side=left] body[data-talk=shared] #storyPhoto { left:46%; width:min(80%,440px,70*var(--vh)) }
 #storyPhoto canvas { display:block; width:100%; image-rendering:pixelated }
 #storyPhoto.old { background:#e6d3ab; transform:translateX(-50%) rotate(1deg) }
 #storyPhoto.new { animation:photoIn .5s ease-out }
