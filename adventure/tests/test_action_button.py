@@ -29,6 +29,13 @@ class ActionButton(unittest.TestCase):
       const out=x=>console.log(JSON.stringify(x))
     """
 
+    def test_a_door_rests_for_whoever_has_just_come_through_it(self):
+        r = self.run_node("""
+          const n=await import(%s), came={x:100,y:100,t:5000}
+          console.log(JSON.stringify([n.justCameIn(came,5100,100,100),n.justCameIn(came,6100,100,100),n.justCameIn(came,5100,112,100),n.justCameIn(null,5100,100,100)]))
+        """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
+        self.assertEqual([True, False, False, False], r)
+
     def test_offer_text_never_repeats_the_verb(self):
         r = self.run_node("""
           console.log(JSON.stringify([a.offerText('阿牧'), a.offerText('抛绳',{verb:'抛绳'}), a.offerText('鸟窝',{verb:'查看',front:1}),
