@@ -110,6 +110,42 @@ class Together(unittest.TestCase):
                     self.steps(5)
                 self.assertEqual('tide_reveal', f.panel[0][0])
 
+    def test_a_talk_of_their_own_is_read_first(self):
+        for kind in ('panel', 'resident'):
+            with self.subTest(kind):
+                self.setUp()
+                f = self.f
+                self.won(tideStory=True)
+                f.close_result(0)
+                if kind == 'panel':
+                    f.panel[0] = own = ('farm_dog', 999)
+                else:
+                    f.life.talk[0] = own = dict(name='x')
+                f.close_result(1)
+                self.assertEqual(own, f.panel[0] if kind == 'panel' else f.life.talk[0])
+                self.assertEqual('tide_reveal', f.panel[1][0])
+                self.assertTrue(f.closed[0])
+                f.panel[0] = f.life.talk[0] = None
+                f.go_on_after_battle()
+                self.assertIsNone(f.closed[0])
+                self.assertEqual('tide_reveal', f.panel[0][0])
+
+    def test_waiting_for_the_friend_is_no_talk(self):
+        f = self.f
+        self.won(tideStory=True)
+        f.close_result(0)
+        f.think_of_friend(0)
+        f.close_result(1)
+        self.heard_by_both('tide_reveal')
+
+    def test_two_gyms_at_once_do_not_wait(self):
+        f = self.f
+        for other, waits in (('wind', False), ('tide', True)):
+            f.closed, f.gym_after = [None, None], [('tide', 'lost'), (other, 'won')]
+            self.won()
+            f.close_result(0)
+            self.assertEqual(waits, f.closed[0] is not None)
+
     def test_whoever_plays_alone_never_waits(self):
         self.setUp(solo=True)
         f = self.f

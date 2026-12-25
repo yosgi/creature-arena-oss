@@ -9,7 +9,7 @@ from battle.trials import Trial, active_slots, set_parties
 from creatures.field_data import DOWN_HOLD, DOWN_SECONDS, FORMS, unit
 from field.movement import direction
 from field.rewards import NO_XP, share_rule
-from field.together import AWAY
+from field.together import AWAY, HELP
 from i18n import say
 from stories.registry import RESULTS
 from world.regions import TILE, center, clear, visible
@@ -195,14 +195,16 @@ class Encounters:
         mine, theirs = self.closed[i], self.results[j]
         return bool(theirs and not self.solo and not self.offline[j] and not self.offline[i]
                     and self.now-self.pressed_at[j] < AWAY
-                    and (self.gym_after[i] and self.gym_after[j]
+                    and (self.gym_after[i] and self.gym_after[j] and self.gym_after[i][0] == self.gym_after[j][0]
                          or any(mine.get(mark) and theirs.get(mark) for mark in RESULTS)))
 
     def go_on_after_battle(self):
         """What the story does after a battle, when nobody misses the beginning of it: one of the two
-        may close the result while the other still watches a partner evolve."""
+        may close the result while the other still watches a partner evolve. A talk one of them has
+        opened meanwhile is read to its end first."""
         ready = [i for i in range(2) if self.closed[i] is not None and not self.fights[i]
-                 and not self.results[i] and not self.looks_at_result(1-i, i)]
+                 and not self.results[i] and not self.life.talk[i]
+                 and (not self.panel[i] or self.panel[i][0] == HELP) and not self.looks_at_result(1-i, i)]
         for i in ready:
             done, self.closed[i] = self.closed[i], None
             self.gym_result(i)
