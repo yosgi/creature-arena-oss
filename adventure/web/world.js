@@ -63,8 +63,9 @@ import { watchFire, firesSeen } from './world/firelight.js'
 import { moodAt, blank } from './daylight.js'
 import { splitCamera, halfPlane, clipTo, halves, gather, lookUp, seamShown, drawSeam } from './world/camera.js'
 import {
-  frames, companions, smooth, escortLook, escortDrawn, trailCompanion
+  frames, wildAt, companions, smooth, escortLook, escortDrawn, trailCompanion
 } from './world/motion.js'
+import { dryFeet } from './world/dry_feet.js'
 import { focusPlan, drawFocusFor, throwEffect } from './world/overlays.js'
 import * as labels from './world/labels.js'
 import { begin as beginTop, onTop, paint as paintTop } from './world/on_top.js'
@@ -90,6 +91,8 @@ export { opened as openTo } from './world/arrival.js'
 let lastTime
 // This frame, set by frame() and only read by drawView: dt, each seat's interpolated
 // position and region, and the budget for drawing terrain and sprites.
+// Nobody is drawn with their shoes in the painted water.
+const ashore=(z,x,y)=>{ const model=regions.get(z)?.model; return model ? dryFeet(model,x,y) : [x,y] }
 let dt=0, placed=[], placedIn=[], eyes=[], built=0, frameStart=0
 // Hooks of field.js: target() the wild target, focus() this seat's action target, gateShown(i)
 // whether a door is open, edgeRoom(view) margins for the partner arrow. The defaults apply until
@@ -299,7 +302,7 @@ export function frame(t,list) {
     // On the Maple Bridge train the timetable gives the position, without waiting for the server.
     const seat=town.rider(s.scene.trip,i,t)
     if(seat) { const q=[seat[0],seat[1]]; frames.set('p'+i,q); return q }
-    return smooth('p'+i,...at,blend)
+    return ashore(p.region,...smooth('p'+i,...at,blend))
   })
   placedIn=who.map(({p})=>p.region)
   // A flight or a story can move somebody within a map: the ground there may be missing as well.
@@ -318,8 +321,9 @@ export function frame(t,list) {
   // Wild creatures: interpolate those of all states, so every camera shows them at the same
   // position.
   const wild=new Map()
-  for(const {s} of list) for(const m of s.scene.wild) wild.set(m[0],m)
-  for(const [id,m] of wild) smooth(id,m[2],m[3],blend)
+  for(const {s,me} of list) for(const m of s.scene.wild) wild.set(m[0],[m,s.players[me].region])
+  wildAt.clear()
+  for(const [id,[m,z]] of wild) wildAt.set(id,ashore(z,...smooth(id,m[2],m[3],blend)))
   if (frames.size>90) for (const id of frames.keys()) if (typeof id==='number' && !wild.has(id)) frames.delete(id)
   mounts.step(t,dt,who,placed,index,z=>regions.get(z)?.map?.rows)
   // Followers and dust only for players in regions being drawn. The scene (obstacles, escorts)
@@ -729,7 +733,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   for (const m of s.scene.wild) {
     const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote,hooked]=m
     if(a<x-30||a>x+w+30||b<y-12||b>y+h+36) continue
-    const [u,v]=frames.get(id)||[a,b]
+    const [u,v]=wildAt.get(id)||[a,b]
     if(m[19] && !down){
       // In the water: a shadow from afar that surfaces when near.
       const near=Math.min(...pos.filter((_,i)=>s.players[i].region===region).map(q=>Math.hypot(q[0]-u,q[1]-v)))

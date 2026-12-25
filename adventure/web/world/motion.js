@@ -6,7 +6,8 @@ import { tile, ids } from './catalog.js'
 
 // frames: interpolated positions, players as 'p'+seat and wild creatures by id, shared by all
 // cameras. companions: followers, 'f'+seat / 'escort'+seat.
-export const frames = new Map(), companions = new Map()
+// wildAt: where the wild creatures are drawn, on dry ground (dry_feet.js).
+export const frames = new Map(), wildAt = new Map(), companions = new Map()
 export function smooth(key,x,y,blend,snapDistance=50) {
   const old = frames.get(key)
   const point = !old || Math.hypot(old[0]-x,old[1]-y)>snapDistance ? [x,y] :
