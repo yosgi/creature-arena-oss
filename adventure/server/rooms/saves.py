@@ -341,6 +341,8 @@ def restore(r, key):
         f.unstick()
     except Exception:
         logging.exception('unstick after restore failed')
+    f.set_apart(0)
+    f.set_apart(1)
     f.wild.clear()
     for group in f.local:
         group.clear()

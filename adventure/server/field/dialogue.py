@@ -273,6 +273,8 @@ class Dialogue:
             if not asked(self.actions, i):  # the page cannot be written
                 self.panel[i] = None
                 self.drop_talk(i, key)
+            else:
+                self.make_room(i)  # both may come back to the very same place
 
     def reads(self, i, key):
         """Whether this trainer has the talk open or still has to read it."""
@@ -377,9 +379,10 @@ class Dialogue:
                 continue
             j = 1-i
             if self.can_listen(j, i):
-                self.stop(j)
+                way = self.halt(j)
                 self.listen[j], self.mirror[j], self.leftover[j] = i, panel, None
                 self.panel[j] = panel
+                self.finish_step(j, way)
                 self.changes[j] += 1
             if self.panel[j] and self.panel[j][0] == panel[0]:
                 # Together or each in a panel of their own: neither is asked to it again.

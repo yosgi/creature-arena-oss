@@ -8,7 +8,7 @@ from field.together import WAITING_KINDS
 from i18n import say
 from stories.registry import hooks
 from world.regions import (FURNITURE, GATES, HEIGHT, MAPS, OUTDOORS, REGION_IDS, ROOMS, TILE, WIDTH,
-                           ZONES, Z, center, clear, counter_cell, neighbours, route,
+                           ZONES, Z, center, clear, counter_cell, keeper_cell, neighbours, route,
                            visible)
 from world.rooms import words
 
@@ -41,7 +41,9 @@ class Interactions:
                 return
             dest, target = found
             if dest == p['pos']:
-                return self.play_use(i, target[1])
+                self.play_use(i, target[1])
+                x, y = self.play_part(i, target[1])
+                return self.make_room(i, [x, y-TILE])
         elif type(value) is int and 0 <= value < len(GATES[z]):
             gate = GATES[z][value]
             if gate['kind'] == 'gate' and self.road_blocked(z, gate['to']):
@@ -56,10 +58,10 @@ class Interactions:
             target = ('gate', gate)
         elif value == 'inspect' and z >= OUTDOORS:
             x, y = MAPS[z]['inspect']
-            dest = center(x, y+1)
+            dest = self.own_place(i, [center(x, y)], [center(x, y+1)])
             target = ('inspect', z)
         elif value == 'counter' and z-OUTDOORS in GOODS:
-            dest = center(*counter_cell(z))
+            dest = self.own_place(i, [center(*keeper_cell(z))], [center(*counter_cell(z))])
             target = ('counter', z-OUTDOORS)
         elif isinstance(value, dict) and type(value.get('talk')) is int:
             n = value['talk']
@@ -71,7 +73,9 @@ class Interactions:
             # Someone behind a counter is spoken to across it.
             choices = ([center(*self.life.desk(n))] if self.life.serving(n) else
                        [center(*pt) for pt in neighbours(x, y) if clear(center(*pt), z, walls)])
-            dest = min(choices, key=lambda pt: math.dist(p['pos'], pt))
+            if not choices:
+                return
+            dest = self.own_place(i, [self.life.residents[n].pos], choices)
             target = ('talk', n)
         elif isinstance(value, dict) and type(value.get('prop')) is int:
             n = value['prop']
@@ -81,11 +85,12 @@ class Interactions:
             note = words(REGION_IDS[z], n, note, self.sky, self.life.night(self.now))
             choices = [center(*pt) for a in range(x, x+w) for b in range(y, y+h)
                        for pt in neighbours(a, b) if clear(center(*pt), z, walls)]
-            dest = min(choices, key=lambda pt: math.dist(p['pos'], pt))
+            things = [center(a, b) for a in range(x, x+w) for b in range(y, y+h)]
+            dest = self.own_place(i, things, choices)
             target = ('prop', (n, name+' · '+note))
         elif value == 'pier' and z in PIERS:
             x, y = PIERS[z]
-            dest = center(x, y-1)
+            dest = self.own_place(i, [center(x, y)], [center(x, y-1)])
             target = ('~', (z, x, y))
         elif (isinstance(value, dict) and type(value.get('route')) is int
               and value['route'] in self.life.found):
@@ -105,13 +110,14 @@ class Interactions:
             choices = [center(*pt) for pt in neighbours(x, y) if clear(center(*pt), z, walls)]
             if not choices:
                 return self.notice(i, '从边上靠近试试')
-            dest = min(choices, key=lambda pt: math.dist(p['pos'], pt))
+            dest = self.own_place(i, [center(x, y)], choices)
             target = (kind, (z, x, y))
         else:
             return
         self.stop(i)
         self.paths[i] = route(p['pos'], dest, z, travel=True, blocked=walls)
         if self.paths[i]:
+            self.errand[i] = (self.interact, value)
             self.walk_to[i] = (dest, target)
 
     def find_clue(self, i, room, note, clue):

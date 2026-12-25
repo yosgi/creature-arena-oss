@@ -161,8 +161,8 @@ class FieldSkills:
                    and clear(center(*q), z, walls)]
         if not choices:
             return None
-        dest = min(choices, key=lambda q: math.dist(p['pos'], q))
-        return dest, ('skill', oid)
+        never = [landing] if landing else ()
+        return self.own_place(i, [center(x, y)], choices, reach=REACH-4, never=never), ('skill', oid)
 
     def use_skill(self, i, oid):
         try:

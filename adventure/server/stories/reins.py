@@ -168,7 +168,8 @@ class Reins:
                             if step == 1 else '往回跑！到铃野跟前一松手，让它自己停。')
             return
         if (math.dist(r['at'], center(SPOTS[TEACHER]['x'], SPOTS[TEACHER]['y'])) < BACK_NEAR
-            and r['v'] < 12 and self.now-self.steed_reared[i] > .7):
+            and r['v'] < 12 and self.now-self.steed_reared[i] > .7
+            and not self.steed_park(i, r, self.walls(i, RANCH))):
             self.reins_give(i, r.get('rear', 0) > 0)
 
     def reins_give(self, i, reared=False):

@@ -88,6 +88,11 @@ def route(a, b, z=TOWN, travel=False, blocked=()):
         return []
     if visible(a, b, z, blocked):
         return [b]
+    return route_by_cells(a, b, z, blocked)
+
+
+def route_by_cells(a, b, z, blocked=()):
+    """The same from the middle of one cell to the next, without straight lines across."""
     origin, goal = cell(a), cell(b)
     prev = {origin: None}
     todo = deque([origin])

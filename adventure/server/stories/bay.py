@@ -18,7 +18,7 @@ from stories.bay_scenes import BayScenes, bay_hush
 from stories.bay_talks import BayTalks
 from stories.episode import Episode, Once
 from world.places import SPOTS
-from world.regions import TOWN, VILLAGE_PIER
+from world.regions import TOWN, VILLAGE_PIER, center
 
 
 def register(places):
@@ -356,6 +356,19 @@ class BayStory(BayScenes, BayTalks):
         return out
 
 
+# Where the guards stand (web/bay.js, grunt and doorman).
+GUARDS = {WEST: center(19, 33), MAST: center(39.6, 39), EAST: center(58.8, 38)}
+HATCH = center(38.5, 36.3)
+
+
+def guards(field, z):
+    if z != BAY:
+        return ()
+    out = [at for key, at in GUARDS.items() if key+WON not in field.flags and not field.bay_calm()
+           and key not in field.flags]
+    return [*out, HATCH] if field.bay_hold_shut(HOLD) and field.bay_phase() in ('before', 'burn') else out
+
+
 def touch(field, i, key):
     # Things only looked at write no journal line.
     if key in QUIET:
@@ -422,6 +435,7 @@ EPISODE = Episode(
     shares={GYARADOS: JOINED},
     after_battle=lambda f, trial, outcome: f.bay_trial_result(trial, trial.site['id'], outcome),
     results={'bayStory': lambda f, i, key: f.bay_after_result(i, key)},
+    people=guards,
     walls=lambda f, z: f.bay_walls(z),
     bars=lambda f, i, gate: f.bay_bars(i, gate),
     holds=lambda f, i: f.bay_held(i),
