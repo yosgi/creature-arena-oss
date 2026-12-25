@@ -151,7 +151,7 @@ class TideLettersTest(unittest.TestCase):
                 self.assertIsNone(f.panel[0], 'he does not insist')
                 again = self.qiao()
                 self.assertEqual('tide_letter', again['id'])
-                self.assertIn('信纸我还留着', again['text'])
+                self.assertIn('出远门的人', again['text'], 'closed early: not heard to the end, so all of it again')
                 self.resolve(0, 'later')  # an answer: not again today
                 self.assertNotIn('先揣着', str(f.notices[0]))
                 f.words, f.panel = [[], []], [None, None]
