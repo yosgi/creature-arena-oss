@@ -70,6 +70,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.wild = {}
         self.local = [dict() for _ in MAPS]
         self.walk_to = [None, None]
+        self.finishing = [None, None]  # (what for, since when, last asked), see last_step
         # A touch stick pushed all the way runs, only for that movement.
         self.dash = [False, False]
         self.init_dialogue()

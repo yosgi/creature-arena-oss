@@ -11,6 +11,7 @@ from world.regions import GATES, OUTDOORS, TILE, center, route, visible
 # Pixels from the middle of an exit: the road there is about two cells wide.
 EXIT_REACH = 27
 EXIT_CLEAR = 46
+LAST_STEP = .6  # seconds the button counts more than the stick
 ABSENT_GAP = 56  # how far an absent friend stays behind
 EXIT_REST = 1.2  # seconds in which no exit counts for a friend who was brought along
 # Exits whose road runs along the edge of the map; elsewhere only a step outwards leaves.
@@ -36,12 +37,20 @@ class Walking:
         self.axis[i] = None
         self.dash[i] = False
         self.paths[i].clear()
+        self.finishing[i] = None
         self.players[i]['moving'] = False
 
     def last_step(self, i):
-        """Whether this trainer is a step away from what the button was pressed for."""
-        return bool(self.walk_to[i] and len(self.paths[i]) <= 2
-                    and math.dist(self.players[i]['pos'], self.walk_to[i][0]) <= TILE)
+        """Whether this trainer is a step away from what the button was pressed for: that counts more than
+        a stick still held, but only for a moment, or it would do nothing while the way is blocked."""
+        if not (self.walk_to[i] and len(self.paths[i]) <= 2
+                and math.dist(self.players[i]['pos'], self.walk_to[i][0]) <= TILE):
+            return False
+        what, since, last = self.finishing[i] or (None, 0, 0)
+        if what != self.walk_to[i][1] or self.now-last > LAST_STEP:
+            what, since = self.walk_to[i][1], self.now
+        self.finishing[i] = what, since, self.now
+        return self.now-since < LAST_STEP
 
     def tick_players(self, dt):
         for i, p in enumerate(self.players):

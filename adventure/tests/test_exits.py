@@ -73,6 +73,21 @@ class Exits(unittest.TestCase):
             f.act(0, 'interact', n)
             self.assertTrue(run(f, 1, axis=push, until=lambda: f.players[0]['region'] == to), z)
 
+    def test_a_blocked_last_step_gives_the_stick_back(self):
+        """What the button was pressed for may be out of reach after all: then the stick works again."""
+        f = game()
+        put(f, 0, MEADOW, 30, 22)
+        put(f, 1, MEADOW, 20, 30)
+        x, y = f.players[0]['pos']
+        f.stop(0)
+        f.walk_to[0], f.paths[0] = ([x+20, y], ('spot', 'flute')), [[x+20, y]]
+        f.tick_players = lambda dt: None  # nothing gets through
+        for n in range(20):
+            f.now += .05
+            f.act(0, 'axis', [-1, 0])
+            self.assertEqual(n*.05 < .59, bool(f.walk_to[0]), n)
+        self.assertIsNotNone(f.axis[0])
+
     def test_turning_back_at_once_works(self):
         f = game()
         door = gate(RANCH, LAKE)
