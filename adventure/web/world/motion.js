@@ -1,5 +1,6 @@
 // Movement between two states from the server: interpolated positions, and followers walking their
 // player's route.
+import { dryFeet } from './dry_feet.js'
 import * as north from '../north.js'
 import * as valley from '../valley.js'
 import { tile, ids } from './catalog.js'
@@ -15,6 +16,22 @@ export function smooth(key,x,y,blend,snapDistance=50) {
   frames.set(key,point)
   return point
 }
+// The same for somebody on the ground, drawn on dry feet (dry_feet.js). What moves them inland belongs to
+// the place where they really are: the smoothed one can stop a hair short of a cell of land, in the water.
+// It glides by itself, never faster than a slow walk.
+const drifts = new Map(), DRIFT = 60
+export function ashore(key,model,x,y,blend,dt) {
+  const old=frames.get(key), was=drifts.get(key), near=old && Math.hypot(old[0]-x,old[1]-y)<=50
+  const [u,v]=smooth(key,x,y,blend), [p,q]=model ? dryFeet(model,x,y) : [x,y]
+  let a=p-x, b=q-y
+  if(was && near) {
+    const far=Math.hypot(a-was[0],b-was[1]), k=Math.min(blend,DRIFT*dt/(far||1))
+    a=was[0]+(a-was[0])*k; b=was[1]+(b-was[1])*k
+  }
+  drifts.set(key,[a,b])
+  return [u+a,v+b]
+}
+export function forget(key) { frames.delete(key); drifts.delete(key) }
 // Followers walk the route their player really took at a fixed distance along it, instead of
 // chasing a direction that changes every frame.
 export function companionStep(previous,x,y,face,side,spacing,dt,walkable) {

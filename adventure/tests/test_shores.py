@@ -106,6 +106,41 @@ class Shores(unittest.TestCase):
             self.assertLess(z['jump'], 5, z)  # nobody hops while walking along the bank
             self.assertEqual(0, z['middle'], z)
 
+    def test_nobody_hops_sideways_on_the_way_along_the_bank(self):
+        # The server moves in steps and the picture glides after it. A real place on the line between two
+        # cells is reached from the water side by the gliding one, which must not count.
+        r = self.run_node("""
+          globalThis.document={documentElement:{lang:'zh',hasAttribute:()=>false,classList:{contains:()=>false}},createElement:()=>({getContext:()=>({putImageData(){}})})}
+          globalThis.ImageData=class{};globalThis.localStorage={getItem:()=>null};globalThis.location={search:''}
+          const M=await import(%s), D=await import(%s), z=zones.find(q=>q.id==='windmill_meadow'), m=T.buildModel(z.rows,z.look)
+          const blend=1-Math.exp(-19/60), ways=[]
+          // Straight and slanted ways through every cell of land at the water, and out of the water ashore.
+          z.rows.forEach((row,j)=>[...row].forEach((k,i)=>{
+            const near=[-1,0,1].flatMap(b=>[-1,0,1].map(a=>z.rows[j+b]?.[i+a])).join('')
+            if('.,='.includes(k) && near.includes('~')) for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]])
+              ways.push([i*24+(dx<0?0:dx>0?23.99:0),j*24+12,dx,dy])
+          }))
+          let hop=0, least=1, wrong=0, seen=0
+          for(const key of ['p0',7]) for(const [ex,ey,dx,dy] of ways) {
+            M.forget(key)
+            let last=null, base=null, from=null
+            for(let n=0;n<100;n++) {
+              const s=Math.min(6,Math.floor(n/4.5)), x=ex-dx*(6-s)*8, y=ey-dy*(6-s)*8
+              const p=M.ashore(key,m,x,y,blend,1/60), b=M.frames.get(key)
+              if(last) hop=Math.max(hop,Math.hypot(p[0]-last[0]-b[0]+base[0],p[1]-last[1]-b[1]+base[1]))
+              last=p; base=[...b]
+            }
+            const [u,v]=D.dryFeet(m,ex,ey)
+            if(Math.hypot(u-last[0],v-last[1])>.1) wrong++
+            if(Math.hypot(u-ex,v-ey)>3) seen++
+          }
+          out([ways.length,hop,wrong,seen])""" % (json.dumps((WEB / 'world/motion.js').as_uri()), json.dumps((WEB / 'world/dry_feet.js').as_uri())))
+        ways, hop, wrong, seen = r
+        self.assertGreater(ways, 1000)
+        self.assertGreater(seen, 100)
+        self.assertLess(hop, 1.01)  # pixels in one frame on top of the walk itself, which makes 2
+        self.assertEqual(0, wrong)  # and at rest they are where dry_feet.js says
+
     def test_steps_become_diagonals_and_walls_stay_straight(self):
         r = self.run_node("""
           // Water below a staircase of single cells: the line should run along the diagonal.
