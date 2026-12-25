@@ -188,6 +188,18 @@ class LakeStory:
             return None
         return FIRST if FIRST not in self.flags else NET if NET not in self.flags else SHORE
 
+    def lake_goal_location(self, i, key):
+        """Until they have seen it, nobody knows who waits there."""
+        if key != FIRST:
+            return None
+        if self.players[i]['region'] == LAKE:
+            name, hint = '湖边', '水边站着一个没见过的身影。小心一点，过去看看。'
+        else:
+            name = '星落湖'
+            hint = ('铃野说，从湖那边吹来的风味道不对。去湖边看看。' if 'wind_after' in self.seen[i] else
+                    '牧场再往东，就是星落湖。')
+        return dict(id=FIRST, name=name, z=LAKE, x=SPOTS[FIRST]['x'], y=SPOTS[FIRST]['y'], next=hint)
+
     def migrate_lake_claims(self):
         """Recover the recipient of the former one-per-room Lapras reward."""
         if LAPRAS not in self.flags:
@@ -469,5 +481,6 @@ EPISODE = Episode(
     calls_rain=lambda f: f.lake_waiting(),
     view=lambda f, i, z: dict(f.lake_view(z), lakeRain=f.lake_wet),
     goal=lambda f, i, home: f.lake_goal(i, home),
+    goal_location=lambda f, i, key: f.lake_goal_location(i, key),
     migrate=lambda f: f.migrate_lake_claims(),
     cards=CARDS)
