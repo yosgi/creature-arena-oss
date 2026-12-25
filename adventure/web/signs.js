@@ -121,6 +121,20 @@ export function signCard(name) {
 function edgeDot(W,H,x,y,pad) {
   return [clamp(x,pad,W-pad),clamp(y,pad,H-pad),x<pad||x>W-pad||y<pad||y>H-pad]
 }
+// The names of doors and roads on the map of a whole region, below their marks and clear of each other.
+function writeNames(g,W,H,rows) {
+  g.font='600 13px system-ui'; g.textAlign='center'; g.textBaseline='middle'
+  const taken=[]
+  for(const [x,y,text] of rows) {
+    if(!text)continue
+    const w=g.measureText(text).width+10, h=18, u=clamp(x-w/2,2,W-w-2)
+    const spots=[y+7,y-h-7,y+7+h,y-2*h-7].map(v=>clamp(v,2,H-h-2))
+    const v=spots.find(v=>taken.every(([a,b,c])=>u+w<a||u>a+c||v+h<b||v>b+h))??spots[0]
+    taken.push([u,v,w])
+    g.fillStyle='#10262cd8'; g.beginPath(); g.roundRect(u,v,w,h,5); g.fill()
+    g.fillStyle='#fff3d2'; g.fillText(text,u+w/2,v+h/2+.5)
+  }
+}
 export function minimap(canvas,o) {
   const {terrain,rows,gates,tile,region,indoor,players,seat,pos,view,signs,unlocked,solo}=o
   const g=canvas.getContext('2d'), W=canvas.width, H=canvas.height
@@ -131,7 +145,7 @@ export function minimap(canvas,o) {
   // edges.
   let s,ox,oy,dx=0,dy=0
   const me=pos?.[seat]||players[seat].pos
-  if(indoor || mw<=24){
+  if(indoor || mw<=24 || o.names){
     s=Math.min(W/mw,H/mh); ox=0; oy=0; dx=(W-mw*s)/2; dy=(H-mh*s)/2
   } else {
     const ww=Math.min(mw,40), wh=Math.min(mh,ww*H/W)
@@ -149,6 +163,7 @@ export function minimap(canvas,o) {
     g.strokeStyle='#fff7d8cc'; g.lineWidth=1
     g.strokeRect(Math.round(X(view.x))+.5,Math.round(Y(view.y))+.5,view.w/tile*s,view.h/tile*s)
   }
+  if(o.names) writeNames(g,W,H,gates.map(gate=>[X(gate.x*tile+12),Y(gate.y*tile+12),o.names(gate),gate.kind==='door']))
   // Exits and doors.
   for(const gate of gates){
     const x=X(gate.x*tile+12), y=Y(gate.y*tile+12)
@@ -177,6 +192,11 @@ export function minimap(canvas,o) {
     g.fillStyle=CYAN; g.strokeStyle='#0b1d23'; g.lineWidth=1.5
     g.stroke(); g.fill()
   })
+  if(o.goal) {
+    const x=X(o.goal.x*tile+12), y=Y(o.goal.y*tile+12)-6
+    g.beginPath(); g.moveTo(x,y); g.lineTo(x-7,y-11); g.lineTo(x+7,y-11); g.closePath()
+    g.fillStyle='#ffc93f'; g.strokeStyle='#4a2f1a'; g.lineWidth=2; g.stroke(); g.fill()
+  }
   // Yourself: a yellow dot.
   const x=X(me[0]), y=Y(me[1])
   g.beginPath(); g.arc(x,y,3.6,0,Math.PI*2)

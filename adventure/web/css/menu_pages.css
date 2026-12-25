@@ -307,3 +307,5 @@ body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,
 #fieldSheet[data-flat][data-room] #wardrobe.boutique #outfitInfo { grid-row:2 }
 #fieldSheet[data-flat][data-room] #wardrobe.boutique .boutiqueBuy { grid-column:1; grid-row:3; align-self:start; flex-wrap:wrap }
 .journalHint #goGoal { margin-top:10px }
+#localMap { display:block; margin:0 auto 10px; max-width:100%; max-height:calc(46*var(--vh)); border:1px solid #638180; border-radius:10px }
+#fieldSheet:has(#localMap) #sheetBody { overflow-y:auto; scrollbar-width:thin }
