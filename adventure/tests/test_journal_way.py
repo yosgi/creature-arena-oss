@@ -16,7 +16,7 @@ from stories.lake import FIRST
 from stories.ranch import CALL, CHOICE, EVIDENCE, FRAUD, HUT, RANCH
 from stories.ranch_life import WEAVER, WOOL
 from world.places import GYM_STAFF, SPOTS
-from world.regions import GATES, MAPS, OUTDOORS, REGION_IDS, Z, cell, center, clear, counter_cell, route
+from world.regions import GATES, MAPS, OUTDOORS, REGION_IDS, cell, center, clear, counter_cell, route
 
 
 class Journal(unittest.TestCase):
