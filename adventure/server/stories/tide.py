@@ -125,6 +125,7 @@ QIAO_EARLY = '「面包先揣好，放一会儿也好吃。它不是不饿，是
 QIAO_ASK = '「它还是不理人？海音天天看海，这种事问她准没错。她在潮汐道馆，码头东边。」'
 # Coraline knows, and says so before the battle.
 CORALINE_KNOWS = ('海音', '灯塔下那只电龙？我知道它在等谁。先陪我打完这一场，我慢慢跟你说。')
+CORALINE_BACK = ('海音', '又来啦？')
 CORALINE_TRAIN = ('海音', '现在还差一点。去草丛里抓几个伙伴，练一练再来，我等着。')
 CORALINE_WAITS = ('海音', '伙伴还没怎么打过架吧？门外草丛里先练一场，我不急。')
 # Told in full to each trainer until they have heard it (field/dialogue.py, long talks).
@@ -739,13 +740,13 @@ class TideStory(TideScenes, DragonPhoto):
             return dict(id=key, name='乔叔的信纸', talk=4, **dict(zip('zxy', qiao)),
                         next='信还没翻开。等两个人都在，去找乔叔一起翻。')
         if key in ('tide', 'tide_rematch') and story['met'] and not story['heard']:
-            s = SPOTS[key]
+            s = dict(z=TOWN, x=GRASS[0], y=GRASS[1]) if self.tide_untrained(i) else SPOTS[key]
             return dict(id=key, name='问问馆主海音', z=s['z'], x=s['x'], y=s['y'],
                         next='她知道电龙在等谁。先去镇子北边的草丛里抓几个伙伴，练一练，再去道馆问她。'
                         if self.tide_untrained(i) else '她知道电龙在等谁。去潮汐道馆问她。' if key == 'tide_rematch' else
                         '她知道电龙在等谁。去潮汐道馆，先和她打一场。')
         if key == 'tide' and self.tide_untrained(i):
-            return dict(SPOTS[key], next='镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。')
+            return dict(SPOTS[key], z=TOWN, x=GRASS[0], y=GRASS[1], next='镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。')
         if key == DRAGON:
             s = SPOTS[key]
             return dict(id=key, name='灯塔下的电龙', z=s['z'], x=s['x'], y=s['y'],
@@ -849,6 +850,8 @@ def leader_words(field, i, point):
     story = field.tide_story
     if not story['active'] or point['id'] != 'tide' or not any(cmd == 'fight' for cmd, _ in point['buttons']):
         return point
+    if field.tide_untrained(i):  # the tide may be just right, but they are not yet
+        point = dict(point, text=field.tide_lines([CORALINE_BACK]))
     more = ([CORALINE_KNOWS] if story['met'] and not story['heard'] else []) + (
         field.tide_advice(i, point['ticket']) if field.tide_untrained(i) else [CORALINE_WAITS] if not field.tide_practised() else [])
     return dict(point, text=listing([point['text'], field.tide_lines(more)], '\n')) if more else point

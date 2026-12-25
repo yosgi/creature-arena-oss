@@ -443,6 +443,24 @@ class Push(unittest.TestCase):
             self.assertTrue(run(f, HELLO+1, f.road_awake), way)
             self.assertGreaterEqual(f.now-at, HELLO-.6)
 
+    def test_xiaosui_never_halts_below_a_face(self):
+        """The bubble over her head would lie on it."""
+        for solo in (True, False):
+            for x, y in ((49, 23), (50, 23), (51, 23), (52, 23), (49, 22), (52, 22)):
+                f = game(solo)
+                f.players[0]['pos'], f.players[1]['pos'] = center(x, y), center(x-1, y)
+                girl = f.life.residents[WAITS_AT]
+                girl.z, girl.pos = MEADOW, center(x, y+1)
+                girl.waypoints.clear()
+                f.life.speak(f, 0, WAITS_AT, False)
+                self.assertTrue(f.panel[0])
+                run(f, 2)
+                with self.subTest(solo=solo, at=(x, y)):
+                    self.assertTrue(f.panel[0], 'she is still there to talk to')
+                    self.assertLess(dist(girl.pos, f.players[0]['pos']), 60)
+                    for p in f.players:
+                        self.assertFalse(abs(girl.pos[0]-p['pos'][0]) < 24 and 0 < girl.pos[1]-p['pos'][1] < 72, (girl.pos, p['pos']))
+
     def test_it_answers_a_hello(self):
         for woken in (False, True):
             f = game()

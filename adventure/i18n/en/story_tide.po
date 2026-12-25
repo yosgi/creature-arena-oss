@@ -252,6 +252,11 @@ msgstr "The Ampharos below the lighthouse? I know who it’s waiting for. Battle
 
 #. said by 海音
 #: server/stories/tide.py
+msgid "又来啦？"
+msgstr "Back again?"
+
+#. said by 海音
+#: server/stories/tide.py
 msgid "现在还差一点。去草丛里抓几个伙伴，练一练再来，我等着。"
 msgstr "You’re not quite there yet. Catch some partners in the grass, train a little and come back. I’ll be waiting."
 

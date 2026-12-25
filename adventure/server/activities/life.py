@@ -79,7 +79,7 @@ KEEPERS = {ROOM_POS[k]: v for k, v in {
 
 
 # Residents take a short walk between two stops, then walk home at dusk.
-STROLLS = [(29, 15), (38, 24), (38, 35), (51, 29), (28, 29),
+STROLLS = [(29, 15), (38, 24), (41, 36), (51, 29), (28, 29),
            (28, 13), (33, 19), (38, 31), (35, 31), (41, 25)]
 
 

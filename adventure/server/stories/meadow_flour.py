@@ -12,7 +12,7 @@ from stories.meadow_data import (AFTER, AFTER_GONE, AFTER_NIGHT, AFTER_RAIN, ARR
                                  RANCH, TOMORROW, TOMORROW_NIGHT, WAITING, WAITING_FLUTE,
                                  WAITING_NIGHT, WAITING_RAIN, WAITS_AT, WAKING, WAY_FREE, XIAOSUI,
                                  XIAOSUI_ASIDE)
-from world.regions import GATES, TILE, Z, center
+from world.regions import GATES, TILE, Z, cell, center, clear, visible
 from world.sky import RAIN
 
 NAP = (48, 22)  # where she sleeps during the lullaby
@@ -23,6 +23,7 @@ DUE = 'mead_due'  # Snorlax woke in this version of the story, so the cart still
 SLEEPS, SLEEPS_HER, TROUBLE, PINES_TOLD = 'mead_sleeps', 'mead_sleeps_her', 'mead_trouble', 'mead_pines'
 CART_PAUSE = 1.2  # seconds between her words and the first turn of the wheels
 READING = 25  # seconds she waits while somebody reads what was said about the open lane
+BUBBLE = 26  # pixels to the side at which the bubble over her head is off a face above her
 LEAVES = (6, 16.5)  # hours between which she sets out; she unloads until the evening
 
 
@@ -163,11 +164,29 @@ class MeadowFlour:
                 self.road_move and self.road_move['phase'] != 'wait'):
             if self.road_move:
                 person.direction = 6
+            elif aside := self.under_face(person):
+                person.waypoints = [aside]
+                self.pace_on(person, dt, 40)
             return
         if not person.waypoints:
             far = max(PACE, key=lambda q: dist(center(*q), person.pos))
             person.waypoints = stroll_route(person.pos, *far, MEADOW) or [center(*far)]
         self.pace_on(person, dt, 40)
+
+    def under_face(self, person):
+        """Where Xiaosui goes when she would halt right below a trainer, or None: the bubble over her
+        head would lie on their face."""
+        faces = [p['pos'] for p in self.players if p['region'] == MEADOW]
+
+        def below(at):
+            return any(abs(at[0]-x) < BUBBLE and 0 < at[1]-y < 3*TILE for x, y in faces)
+        x, y = person.pos
+        if not below(person.pos):
+            return None
+        walls = self.walls(0, MEADOW)-{cell(person.pos)}  # not her own feet
+        sides = [[x+side*n, y] for n in range(6, 2*TILE+1, 6) for side in (1, -1)]
+        return next((q for q in sides if not below(q) and all(dist(q, p) >= 20 for p in faces)
+                     and clear(q, MEADOW, walls) and visible(person.pos, q, MEADOW, walls)), None)
 
     def road_clears(self):
         """Whether Snorlax gets up or walks away through the lane."""

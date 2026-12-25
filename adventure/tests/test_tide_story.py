@@ -1179,6 +1179,48 @@ class TideStoryTest(unittest.TestCase):
         self.assertIn('抓几个伙伴', self.beaten_goal(1)['hint'])
         self.assertIn('还差一点', self.look(1, 'tide')['text'])
 
+    def test_the_reminder_leads_to_the_grass_and_her_words_agree(self):
+        for heard in (False, True):  # with the bread story open the same page asks about Ampharos
+            f = self.beaten((2,), (6, 5, 5))
+            f.tide_story.update(met=not heard, deferred=[heard, heard], accepted=not heard)
+            goal = self.beaten_goal(0)
+            self.assertEqual((TOWN, 33, 15), (goal['z'], goal['x'], goal['y']))
+            self.assertNotEqual((33, 15), (self.beaten_goal(1)['x'], self.beaten_goal(1)['y']))
+            for _ in range(2):  # also when she has given her advice already
+                text = self.look(0, 'tide')['text']
+                self.assertIn('又来啦', text)
+                self.assertNotIn('正好', text)
+            f.panel = [None, None]
+            self.assertIn('正好', self.look(1, 'tide')['text'])
+
+    def test_whoever_comes_back_does_not_walk_into_the_friend(self):
+        """While a page is away its trainer follows; that walk ended in the very place of the friend."""
+        p = SPOTS['lamplight']
+        for orders in (((True, False), (False, True)), ((False, True), (False, False), (True, False)), ((True, True), (True, False))):
+            for wait in range(1, 40, 3):
+                f = self.setup_game()
+                f.tide_story['accepted'] = True
+                for i, dx in ((0, -1), (1, 1)):
+                    f.players[i].update(region=TOWN, pos=center(p['x']+dx, p['y']))
+                f.act(0, 'site', 'lamplight')
+                for off in (*orders, (False, False)):
+                    f.set_presence(list(off))
+                    for _ in range(wait):
+                        f.tick(.075)
+                for _ in range(20):
+                    f.tick(.075)
+                self.assertGreater(dist(f.players[0]['pos'], f.players[1]['pos']), 14, (orders, wait))
+
+    def test_a_crowded_leader_still_gets_the_companion_beside_them(self):
+        f = self.setup_game()
+        origin = center(24, 31)
+        full = {(24+dx, 31+dy) for dx in range(-2, 3) for dy in range(-2, 3)}
+        f.hides = lambda pos, z, walking=False: cell(pos) in full
+        spot = f.companion_landing(origin, TOWN, 1)
+        self.assertNotIn(cell(spot), full)
+        self.assertLess(dist(spot, origin), 5*24)
+        self.assertTrue(clear(spot, TOWN, f.walls(1, TOWN)))
+
     def test_after_a_defeat_the_best_three_count(self):
         self.beaten((3, 3, 3, 6, 6), (2,))
         self.assertNotIn('抓几个伙伴', self.beaten_goal(0)['hint'])
