@@ -184,6 +184,66 @@ msgid "路边插满啦。跑过去试试，它们会一只接一只地转。"
 msgstr "The roadside is full. Try running past: they spin one after the other."
 
 #: server/world/maps/windmill_meadow.py
+msgid "草帽、围巾、紫外套。整片麦田里，数它穿得最体面。"
+msgstr "Straw hat, scarf, purple coat. The best-dressed one in the whole field."
+
+#: server/world/maps/windmill_meadow.py
+msgid "天黑了，它也不下班。口袋里塞着半块饼干，不知道是谁给的。"
+msgstr "Dark already, and still on duty. Somebody has put half a biscuit in its pocket."
+
+#: server/world/maps/windmill_meadow.py
+msgid "雨水顺着草帽往下滴。它一声也没抱怨。"
+msgstr "Rain drips from its hat. Not one word of complaint."
+
+#: server/world/maps/windmill_meadow.py
+msgid "风向袋"
+msgstr "Wind sock"
+
+#: server/world/maps/windmill_meadow.py
+msgid "呼啦啦，呼啦啦。今天的风，嗓门真大。"
+msgstr "Flap, flap, flap. The wind has a loud voice today."
+
+#: server/world/maps/windmill_meadow.py
+msgid "它轻轻拍了两下。风也快睡着了。"
+msgstr "Two soft flaps. The wind is falling asleep, too."
+
+#: server/world/maps/windmill_meadow.py
+msgid "它喝饱了水，沉甸甸的，还在使劲给风指路。"
+msgstr "Soaked and heavy, it still does its best to show the wind the way."
+
+#: server/world/maps/windmill_meadow.py
+msgid "倒下的木头"
+msgstr "Fallen log"
+
+#: server/world/maps/windmill_meadow.py
+msgid "一圈，两圈，三圈……数到九十多，数乱了。它比镇上谁都老。"
+msgstr "One ring, two rings, three... You lose count after ninety. It is older than anybody in town."
+
+#: server/world/maps/windmill_meadow.py
+msgid "把耳朵贴上去，里面有小虫子在说悄悄话。"
+msgstr "With an ear against it, you can hear tiny beetles whispering inside."
+
+#: server/world/maps/windmill_meadow.py
+msgid "木头吸饱了水，闻起来像一整片森林。"
+msgstr "Full of rain, the log smells like a whole forest."
+
+#: server/world/maps/windmill_meadow.py
+msgid "草棚"
+msgstr "Hay barn"
+
+#: server/world/maps/windmill_meadow.py
+msgid "干草一直堆到屋顶。凑近一闻，全是太阳的味道。"
+msgstr "Hay right up to the roof. It smells of nothing but sunshine."
+
+#: server/world/maps/windmill_meadow.py
+msgid "棚子里黑黑的，干草窸窸窣窣。有谁翻了个身。"
+msgstr "It is dark in there, and the hay rustles. Somebody has turned over."
+
+#: server/world/maps/windmill_meadow.py
+msgid "雨打在屋顶上，叮叮咚咚。棚子里还是夏天的味道。"
+msgstr "The rain drums on the roof. Inside it still smells of summer."
+
+#: server/world/maps/windmill_meadow.py
 msgid "闻一闻"
 msgstr "Smell it"
 

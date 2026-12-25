@@ -254,7 +254,7 @@ PROPS = [
     *row('gardenfence', 14, 19, 44), *row('gardenfence', 22, 27, 44),
     *[('pumpkin', x, y) for x, y in ((6, 43), (8, 44), (9, 42), (10, 44))],
     # Low things a rider can jump
-    ('lowrail', 34, 42), ('fallen', 9, 12), ('siderail', 47, 15, 1), ('siderail', 47, 16), ('siderail', 47, 17),
+    ('lowrail', 34, 42), ('fallen', 9, 12), ('siderail', 47, 16, 1), ('siderail', 47, 17),  # no pocket at the bank
     *[('sunflower', x, y, (x+y) % 3) for x, y in ((38, 43), (39, 43), (40, 43), (37, 44), (39, 44), (41, 44))],
 ]
 
@@ -317,8 +317,9 @@ PLAY = [
          seats=[(0, -50, 'sit', 0, -38), (26, -50, 'sit', 0, -38)],
          lines=dict(day='线一松，它就自己爬上去了。手里轻轻的，像牵着一小块风。',
                     night='风筝还在天上，黑黑的一小块，挡住一颗星星，又放出来。', rain='风筝淋湿了，飞得慢吞吞的，还是不肯下来。')),
-    dict(id='mead_nest', at=(54, 15), do='seat', verb='躺进去', name='好大的窝',
-         seats=[(-30, 2, 'lie', 0, 4), (6, 2, 'lie', 0, 4)],
+    # From the middle of the empty pit as well as from its edge, when Snorlax lies in it.
+    dict(id='mead_nest', at=(54, 14), do='seat', verb='躺进去', name='好大的窝', wide=(-2, 2),
+         seats=[(-30, 26, 'lie', 0, 28), (6, 26, 'lie', 0, 28)],
          lines=dict(day='麦子压得平平的，还有点热。这么大一块，十个人躺着都不挤。', night='躺下来，四边都是麦子，中间是一整块星星。',
                     rain='麦秆底下还是干的。雨声沙沙的，越听越困。')),
     dict(id='mead_sluice', at=(40, 13), do='look', verb='开水闸', name='小水闸', wide=(-2, 0),
@@ -341,6 +342,18 @@ PLAY = [
          steps=('第一只，插在路边。', '第二只，转得比第一只快。', '第三只！', '第四只，风从这头跑到那头。', '第五只，换个颜色。',
                 '第六只，还差一点点。', '第七只！', '第八只！一整排都转起来了，呼啦啦的。'),
          full='路边插满啦。跑过去试试，它们会一只接一只地转。'),
+    dict(id='mead_strawlady', at=(60, 16), do='look', verb='看看', name='稻草人',
+         lines=dict(day='草帽、围巾、紫外套。整片麦田里，数它穿得最体面。', night='天黑了，它也不下班。口袋里塞着半块饼干，不知道是谁给的。',
+                    rain='雨水顺着草帽往下滴。它一声也没抱怨。')),
+    dict(id='mead_sock', at=(12, 5), do='look', verb='听一听', name='风向袋',
+         lines=dict(day='呼啦啦，呼啦啦。今天的风，嗓门真大。', night='它轻轻拍了两下。风也快睡着了。',
+                    rain='它喝饱了水，沉甸甸的，还在使劲给风指路。')),
+    dict(id='mead_log', at=(10, 13), do='look', verb='看看', name='倒下的木头', wide=(-1, 1),
+         lines=dict(day='一圈，两圈，三圈……数到九十多，数乱了。它比镇上谁都老。', night='把耳朵贴上去，里面有小虫子在说悄悄话。',
+                    rain='木头吸饱了水，闻起来像一整片森林。')),
+    dict(id='mead_barn', at=(59, 32), do='look', verb='看看', name='草棚', wide=(-1, 1),
+         lines=dict(day='干草一直堆到屋顶。凑近一闻，全是太阳的味道。', night='棚子里黑黑的，干草窸窸窣窣。有谁翻了个身。',
+                    rain='雨打在屋顶上，叮叮咚咚。棚子里还是夏天的味道。')),
     dict(id='mead_honey', at=(4, 36), do='look', verb='闻一闻', name='蜂蜜车', wide=(-1, 1),
          lines=dict(day='一排排小罐子，太阳一照，整辆车都是金黄色的。', night='灯还亮着。小罐子一闪一闪，像装着萤火虫。',
                     rain='雨点敲着绿车顶，咚咚咚。罐子在里面轻轻地碰杯。')),

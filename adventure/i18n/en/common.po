@@ -482,7 +482,7 @@ msgstr "Main switch"
 msgid "断崖铁索桥"
 msgstr "Cliff Chain Bridge"
 
-#: server/stories/egg_scene.py server/stories/meadow.py web/field/nearby.js web/mounts.js
+#: server/stories/egg_scene.py server/stories/meadow.py server/world/maps/windmill_meadow.py web/field/nearby.js web/mounts.js
 msgid "看看"
 msgstr "Look"
 
