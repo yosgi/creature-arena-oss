@@ -498,7 +498,8 @@ export function updateStory(point) {
   if(!resumed && storyPoint?.ticket===point.ticket && JSON.stringify(storyPoint)===JSON.stringify(point))return
   if(storyPoint?.ticket!==point.ticket){
     leaveOff()
-    storyLine=opened=point.on&&left?.id===point.id&&left.first===point.dialogue[0].text?left.line:0
+    // Once it is settled who chooses, nothing but the choice is left ('end').
+    storyLine=opened=point.on==='end'?point.dialogue.length-1:point.on&&left?.id===point.id&&left.first===point.dialogue[0].text?left.line:0
     heardOut=null
   }
   // The dialogue changed (the partner has just decided for both, for example): go back to the first

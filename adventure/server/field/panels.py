@@ -57,20 +57,21 @@ class Panels:
         with self.as_of(*self.opened[i][1:]):
             self.long_page = False
             point = self.panel_now(i)
-        if self.goes_on(i):
-            point = dict(point, on=True)
+        if on := self.goes_on(i):
+            point = dict(point, on=on)
         # The client reports the last page of a long talk (heard_out in dialogue.py).
         return dict(point, long=True) if self.long_page else point
 
     def goes_on(self, i):
         """Whether this is the talk from before, left only to change the team: the page then goes on where
-        it was read (web/field/dialogue.js) instead of telling everything again."""
+        it was read (web/field/dialogue.js) instead of telling everything again. 'end' after it was settled
+        who chooses (settle.py): both had read it to the choice."""
         key, ticket = self.panel[i]
         was = self.page_team[i]
         if not was or was[0] != ticket:
             team, z = (self.players[i]['slot'], *self.party[i]), self.players[i]['region']
             on = bool(was and was[1:3] == (key, z) and was[3] != team and self.now-was[4] < GOES_ON)
-            self.keep_talk(i, (ticket, key, z, team, self.now, on))
+            self.keep_talk(i, (ticket, key, z, team, self.now, 'end' if self.chief(key) is not None else on))
         return self.page_team[i][5]
 
     def keep_talk(self, i, talk):

@@ -322,6 +322,18 @@ class Page(unittest.TestCase):
           out(res)""")
         self.assertEqual(['1 / 5', '5 / 5', '1 / 5', '3 / 5', '1 / 5', '1 / 5'], got)
 
+    def test_after_the_duel_that_settled_it_only_the_choice_is_left(self):
+        got = page(self.TALK+"""
+          const talk=(ticket,on,first='x')=>({...point(1,5),id:'dragon',ticket,on,dialogue:point(1,5).dialogue.map((r,k)=>k?r:{...r,text:first+r.text})})
+          const open=p=>{T.updateStory(p); res.push(at())}
+          open(talk(1)); T.talkGo(4)
+          open({...point(2,2),id:'settle'})     // straight from the talk: let a duel decide
+          T.updateStory(null)                   // the duel
+          open(talk(3,'end','y'))               // the friend is here now, so it begins with other words
+          T.updateStory(null); open(talk(4))    // left and asked again: from the beginning
+          out(res)""")
+        self.assertEqual(['1 / 5', '1 / 2', '5 / 5', '1 / 5'], got)
+
     def test_two_who_read_together_both_get_the_time_to_read(self):
         got = page(self.TALK+"""
           // Whoever shows the line, a press of the friend is kept and turns one page when both had time.

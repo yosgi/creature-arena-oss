@@ -174,6 +174,30 @@ class Quarrel(unittest.TestCase):
         self.assertEqual([None, None], f.panel)
         self.assertIsNone(f.decider)
 
+    def test_after_the_duel_the_talk_goes_on_where_it_was(self):
+        f = self.f = game()
+        f.tide_story.update(active=True, accepted=True, met=True, heard=True)
+        f.life.bags[0]['bread'] = 3
+        s = SPOTS['lamplight']
+        for i, p in enumerate(f.players):
+            p.update(region=s['z'], pos=[center(s['x'], s['y'])[0]+(48*i-24), center(s['x'], s['y'])[1]])
+        f.inspect(0, 'lamplight')
+        f.tick_dialogue()
+        self.assertEqual(['lamplight']*2, [p and p[0] for p in f.panel])
+        self.assertFalse(any(f.actions(i).get('on') for i in (0, 1)))
+        for _ in range(2):
+            self.hold('give_bread', 'keep_bread')
+            self.hold(None, None, .2)
+        self.assertEqual([SETTLE]*2, [p[0] for p in f.panel])
+        for i in (0, 1):
+            self.assertNotIn('on', f.actions(i))
+        self.duel('A')
+        f.tick_dialogue()
+        self.assertEqual(['lamplight']*2, [p and p[0] for p in f.panel])
+        for i in (0, 1):
+            self.assertEqual('end', f.actions(i)['on'])
+        self.assertEqual(1, f.joint_view(0)['chief'])
+
     def test_giving_way_needs_no_duel(self):
         self.quarrel()
         f = self.f
