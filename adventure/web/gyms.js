@@ -357,6 +357,8 @@ function slide(key, x, t) {
 }
 
 const ROOMS = { tide, wind, maple }
+// Where the creature beside the leader stands, as [[x, y]], while they are on stage.
+export const besideLeader = (R, scene) => ROOMS[R.gym]?.beside && scene.gym?.stage.state !== 'away' ? [ROOMS[R.gym].beside(R.map.gym.stage)] : []
 const SPOT = { tide: 'tide', tide_rematch: 'tide', wind: 'wind', wind_rematch: 'wind', maple: 'maple' }
 // Seconds until a leader who enters has their head in the picture and both feet on the ground.
 const LANDS = { tide: .5, wind: 1.1 }, HEARD = 3.4

@@ -10,7 +10,7 @@
 import { tr } from './i18n.js'
 import * as life from './life.js'
 import * as north from './north.js'
-import { beside, camera as ranchCamera, herder as ranchHerder, lights as ranchLights, withBlanket } from './ranch_people.js'
+import { beside, camera as ranchCamera, herder as ranchHerder, lights as ranchLights, residentAside, talkSubject, withBlanket } from './ranch_people.js'
 import { drawEmote } from './emotes.js'
 import * as actions from './actions.js'
 import { roadworks } from './roadworks.js'
@@ -183,6 +183,7 @@ function partnerAside(R,scene,who,i,dt) {
   const look=friend && !other.moving ? [outOfWay.body(j,placed[j])] : []
   const near=[...(scene.people||[]).map(q=>[q[3]*24+12,q[4]*24+12]),
     ...(scene.trip?.spots||[]).filter(q=>q.form && q.x!==undefined).map(q=>[q.x*24+12,q.y*24+12]),
+    ...R.gym && gyms.besideLeader(R,scene) || [],
     ...[friend && companions.get('f'+j)].filter(f=>f && !f.moving).map(f=>f.pos)]
     .filter(q=>Math.abs(q[0]-placed[i][0])<90 && Math.abs(q[1]-placed[i][1])<90 && Math.hypot(q[0]-at[0],q[1]-at[1])>6)
   return outOfWay.step(i,at,placed[i],p.moving,companions.get('f'+i),look,near,ground(R,scene).walkable,dt)
@@ -258,6 +259,8 @@ function drawFocus(c,s,me,pos,t,R,co,target,ground) {
   // page's seat.
   const own=co && co!==couch ? co.focus?.[me]||{} : hooks.focus()
   for(const [k,f] of focusPlan(s,me,own,co?.focus)) {
+    // What hangs up high has its ring up there (`high`, set by the story, drawn with the thing).
+    if(f?.pick?.id?.site && s.scene.trip?.spots?.some(q=>q.high && q.id===f.pick.id.site)) continue
     const at=f?.pick?.id?.play && f.pick.at
     drawFocusFor(c,s,k,pos,t,f,R,target,ground,at?detail.thingAt(look(R.z),at[0]*24+12,at[1]*24+21):null)
   }
@@ -515,7 +518,8 @@ export function drawView(c,s,me,w,h,t,cam) {
     const parts=hall?lookUp(natural,P,44):natural
     apart=cams[me].apart
     const talkers=led?[]:[0,1].map(i=>co?.talkers?.[i] ? speakersSeen([co.talkers[i]])[0] : null)
-    things=led?[[],[]]:shareOut([0,1].map(i=>[...subjectsOf(co?.talkers?.[i]),
+    const lamb=i=>{ const q=talkSubject(s.scene.trip,co?.talkers?.[i]?.spot); return q ? [{box:[q[0]-18,q[1]-28,q[0]+18,q[1]+4]}] : [] }
+    things=led?[[],[]]:shareOut([0,1].map(i=>[...subjectsOf(co?.talkers?.[i]),...lamb(i),
       ...handled(s.scene,i,{focus:co?.focus?.[i],at:stand[i].at,look:look(region),room:R.room,rows:map.rows,
         thrown:effects.filter(f=>f.seat===i && (f.z==null || f.z===region)).map(f=>f.event)})]),stand.map(q=>q.at))
     const V=arrange({t,things,w,h,parts,people:stand,corner,controls:indoor||led?[]:controls(screen),boxes:boxes(),windows:led?[]:cam?.windows?.(screen)||[],
@@ -538,6 +542,9 @@ export function drawView(c,s,me,w,h,t,cam) {
     // walk by.
     const near=q=>q && q[0]>0 && q[0]<w && q[1]>0 && q[1]<h+44 ? q : null
     const people=pos.filter((_,i)=>i===me || s.scene.trip?.point?.along && s.players[i]?.region===region).map(on).filter(near)
+    // And what the talk is about, when it lies where the box would be.
+    const lies=talks.map(o=>talkSubject(s.scene.trip,o.spot)).find(Boolean)
+    if(lies && near(on(lies)))people.push(on(lies))
     const [mx,my]=shift(indoor?'room'+me:me,t,w,h,indoor?[]:[on(pos[me])],indoor?[]:controls(screen),{boxes:boxes(),people,speaker:speakersSeen(talks).map(on).find(near)})
     low=Math.max(0,-my)
     ;[x,y]=indoor?corner(px,py+low,low):corner(px-mx,py-my,low)
@@ -940,7 +947,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   })
   if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)
   const together=sharing(R,s,me,cam)
-  life.residents(art,objects,s.scene.people,t,indoor?0:env.wet,name=>talkHop(o=>o.who===name),c)
+  life.residents(art,objects,s.scene.people,t,indoor?0:env.wet,name=>talkHop(o=>o.who===name),c,
+    s.scene.trip?.ranch && !indoor ? (name,u,v)=>residentAside(name,u,v,s.players,region,t) : undefined)
   const keeper=indoor && s.scene.keeper, staff=keeper || indoor && s.scene.leaving
   if(staff)life.keeper(art,objects,staff,t,s.scene.gait||[])
   if(!indoor)bond.mealMat(art,objects,s)

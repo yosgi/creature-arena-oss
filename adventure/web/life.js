@@ -108,9 +108,10 @@ export function details(art,c,scene,z,positions,t) {
 
 // wet is the strength of the rain; people open umbrellas in heavy rain. hop(name) lifts a person
 // who just started speaking (speakers.js).
-export function residents(art,objects,people,t,wet=0,hop=()=>0,c=null) {
+// aside: how far somebody has made room for a trainer who walks right onto them.
+export function residents(art,objects,people,t,wet=0,hop=()=>0,c=null,aside=()=>0) {
   for(const [n,shown,look,i,j,shop,direction,moving,name=shown] of people) {
-    const u=i*24+12,v=j*24+12
+    const v=j*24+12, u=i*24+12+(moving?0:aside(name,i*24+12,v))
     const face=moving ? direction : faceNear(u,v,65) ?? 0
     objects.push([v,()=>{
       art.hero(look,u,v-hop(name),face,moving?t*6:null,1)

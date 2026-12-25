@@ -104,6 +104,8 @@ export const wind = {
     if (on && g.wish) objects.push([v + 40, () => { o(u + 20, v - 38, 11, 10, '#253342'); o(u + 20, v - 38, 9.5, 8.5, '#fffaf0'); arrow(art, u + 20, v - 38, g.wish, 5, '#e8622c', 2) }])
     else if (on && !g.run && t % 2 < 1.2) objects.push([v + 40, () => { for (const way in WAYS) { const [a, b] = WAYS[way]; arrow(art, u + a * 25, v - 10 + b * 24, way, 3.5, '#352536', 4); arrow(art, u + a * 25, v - 10 + b * 24, way, 3.5, '#fffbe0', 2) } }])
   },
+  // Where her Ampharos stands, for the partners of the visitors (world.js).
+  beside: ([sx, sy]) => [mid(sx) - 20, mid(sy) + 1],
   // The leader jumps off a haystack; landing makes the chime on her head bounce.
   leader(art, c, objects, R, g, view, t, ids, me, spot) {
     const [sx, sy] = R.map.gym.stage, s = g.stage, x = mid(sx) + 14, y = mid(sy)

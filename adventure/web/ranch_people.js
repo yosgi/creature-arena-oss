@@ -126,9 +126,10 @@ function stepBack(id, u, v, players, z, t, right = 16) {
 // far to the right the people of this place stand; from, to: how far they can all move on open ground.
 // They take the nearest place where every one of them is clear of both trainers.
 export const ROOM = { farm_kid: { bodies: [0], from: -28, to: 48 }, ranch_fraud: { bodies: [0, 25], from: -76, to: 76 } }
+const RESIDENT = { bodies: [0], from: -26, to: 26 }
 const TOUCH = 13, CLEAR = 18, asides = new Map() // pixels: they move when closer than TOUCH, to CLEAR
-export function stepAside(id, u, v, players, z, t) {
-  const own = ROOM[id]
+export const residentAside = (name, u, v, players, z, t) => stepAside(name, u, v, players, z, t, RESIDENT)
+export function stepAside(id, u, v, players, z, t, own = ROOM[id]) {
   if (!own) return 0
   const o = asides.get(id) || { x: 0, to: 0, t }, here = (players || []).filter(p => p?.pos && p.region === z && !p.ride && abs(p.pos[1] - v) < 14)
   const gap = x => min(99, ...here.flatMap(p => own.bodies.map(a => abs(p.pos[0] - u - a - x))))
@@ -203,6 +204,13 @@ export function beside(trip, on, i, at, z, t) {
 }
 
 // ---- The lamb and the two who claim it ----
+// What these talks are about besides whoever speaks: the camera keeps the lamb above the dialogue box
+// too (world.js). spot: the place of the talk. The feet, or null.
+const ABOUT_LAMB = new Set(['ranch_fraud', 'ranch_return', 'ranch_sheep'])
+export function talkSubject(trip, spot) {
+  const s = trip?.ranch && ABOUT_LAMB.has(spot) && trip.spots.find(q => q.id === 'ranch_sheep')
+  return s ? at(s.x, s.y).map((q, n) => q + (n ? 8 : 6)) : null
+}
 // aside: the parasol is stuck in the grass beside it, so that whoever stands behind can be seen.
 function lamb(art, c, s, u, v, near, t, now, ids, aside, laid) {
   const key = ids.mareep, scale = fit(art, key, 30), [act, since] = gesture('lamb', t), age = s.awake ? 99 : since
@@ -525,7 +533,9 @@ function kid(art, c, objects, s, u, v, near, t, now, trip, players) {
       art.rect(u - 6, v - 11, 12, 9, '#7a4d63'); art.rect(u - 5, v - 11, 10, 8, '#c98aa0'); art.rect(u - 5, v - 8, 10, 1, '#f3d5dc')
       art.rect(u + 8, v - 9, 6, 8, INK); art.rect(u + 9, v - 8, 4, 6, '#ffe79a')
     }
-    if (s.button) button(art, u + 6, v - 8)
+    // On his sleeve; while he tells of it, held up for everybody to see.
+    if (s.button) button(art, u + 7, v - 8, t, 1.1)
+    if (s.button && pose === 'jump') button(art, u + 19, v - 30, t, 2.4)
     if (s.state === 'found' && !s.kite) kite(art, u - 13, v - 12, t)
     if (s.call && !art.talking) onTop(c, () => callMark(art, u, v + 5, t))
   }])
@@ -553,16 +563,35 @@ function tiredBird(art, c, objects, form, t, ids) {
   objects.push([v, () => {
     if (art.imgs[key + 'Sleep']) art.sprite(key, u, v, 0, 'Sleep', fit(art, key, 30), t * .5, false, true)
     else lying(art, c, key, u, v, 0, fit(art, key, 30), t, 5)
-    button(art, u + 13, v + 3); drawEmote(c, EMOTES.sleep, u, v, t, 24)
+    button(art, u + 15, v + 4, t, 1.8); drawEmote(c, EMOTES.sleep, u, v, t, 24)
   }])
 }
-const button = ({ oval, rect }, x, y) => { oval(x, y, 3.2, 3, INK); oval(x, y, 2.3, 2.1, '#ffd45e'); rect(x - 1, y - .5, .8, .8, INK); rect(x + .5, y - .5, .8, .8, INK) }
+// k: its size. A glint now and then, so that it is seen in the grass.
+const button = ({ oval, rect }, x, y, t, k = 1.5) => {
+  oval(x, y, 3.2 * k, 3 * k, INK); oval(x, y, 2.4 * k, 2.2 * k, '#ffd45e'); oval(x, y, 1.7 * k, 1.5 * k, '#e9ae34')
+  for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) rect(x + a * .7 * k - .5, y + b * .6 * k - .5, 1, 1, INK)
+  if (t % 2.4 < .5) { const g = sin(t % 2.4 / .5 * PI) * 3 * k; rect(x + 2 * k - .5, y - 2 * k - g, 1, g * 2, '#fffbe0'); rect(x + 2 * k - g, y - 2 * k - .5, g * 2, 1, '#fffbe0') }
+}
 // Taken down from the tree, the kite sails down to whoever got it.
 function kiteDown(art, objects, act, now, t, players) {
   const age = now - act.at, p = players?.[act.seat]?.pos
   if (age > 2.6 || !p) return
   const [u, v] = act.from, k = soft(clamp(age / 1.7)), x = mix(u, p[0], k) + sin(k * PI * 2) * 13, y = mix(v, p[1] - 38, k)
   objects.push([9000, () => { kite(art, x, y, t); letter(art, x + 5, y + 21) }])
+}
+// While Granny Mian finishes the blanket the loom runs by itself: the shuttle, the bar and a ball that
+// grows smaller. The loom of rooms/ranch.js stands at (252, 143).
+function weaving(art, objects, t) {
+  const [pose, age] = gesture('weaver', t)
+  if (pose !== 'weave') return
+  const x = 252, y = 143, way = sin(t * 5), bar = abs(cos(t * 5)) * 4, r = mix(8, 3, clamp(age / 6)), roll = x - 52 + sin(t * 2.5) * 5
+  objects.push([y + .4, () => {
+    art.rect(x - 28, y - 37 + bar, 57, 2, '#d9a066'); art.line(x - 28, y - 32, x + way * 26, y - 32, '#fff6e0', 1)
+    art.oval(x + way * 26, y - 32, 6, 2.6, INK); art.oval(x + way * 26, y - 32, 5, 1.8, '#c9603f')
+    art.line(x - 30, y - 30, roll, y - r, '#f4ecdc', 1)
+    art.oval(roll, y - r, r + 1, r + 1, INK); art.oval(roll, y - r, r, r, '#f4ecdc')
+    art.line(roll - cos(t * 6) * r * .7, y - r - sin(t * 6) * r * .7, roll + cos(t * 6) * r * .7, y - r + sin(t * 6) * r * .7, '#c9b99a', 1)
+  }])
 }
 // At home: they look up when somebody comes close; the dairywoman goes on stirring.
 const AT_HOME = new Set(['farm_weaver', 'farm_shepherd', 'farm_dairy'])
@@ -595,6 +624,8 @@ export function draw(art, c, objects, trip, view, t, ids, players) {
   const onto = s => acts.blanket?.id === s.id ? acts.blanket : null
   const caught = trip.spots.some(s => s.id === 'ranch_fraud' && s.mood === 'caught')
   for (const s of trip.spots) {
+    // Suzuno waits in the rain with an umbrella; she herself is drawn like any other trainer.
+    if (s.id === 'farm_reins' && s.rain) { const [u, v] = at(s.x, s.y); if (seen(u, v)) objects.push([v + .5, () => parasol(art, u - 2, v + 3, t, '#7a9a56', '#f1ead0')]) }
     if (!OWN.has(s.id)) continue
     const [q, w] = at(s.x, s.y), u = q + (s.flee ? 0 : stepAside(s.id, q, w, players, s.z, t)), up = s.flee || s.state === 'together' || !STEPS.has(s.id) ? 0 : stepBack(s.id, u, w, players, s.z, t, s.id === 'ranch_fraud' ? 42 : 16), v = w - up, near = watcher(u, v)
     if (s.id === 'farm_dog') { if (!acts.strap && seen(u, v)) labels.keepFree(whole(u, v)); if (acts.strap || seen(u, v)) dog(art, c, objects, s, u, v, near, t, now, ids, acts.strap, trip.ranch.hour + (now - trip.ranch.t) / 20, acts.strap ? stepBack('dog_runs', ...at(...acts.strap.path[0]), players, s.z, t) : 0); continue }
@@ -606,10 +637,13 @@ export function draw(art, c, objects, trip, view, t, ids, players) {
     if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, nearest(players, s.z, u, v, near), t, now, up, u - q, atLamb(trip, players, s.z), layingNow(trip, t)?.id === 'ranch_sheep')
     else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, near, t, now, ids, caught, onto(s))])
     else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, near, t, now, ids, acts.strap, onto(s))])
-    else if (AT_HOME.has(s.id)) objects.push([v, () => atWork(art, c, s, u, v, near, t)])
+    else if (AT_HOME.has(s.id)) { if (s.id === 'farm_weaver') weaving(art, objects, t); objects.push([v, () => atWork(art, c, s, u, v, near, t)]) }
     else if (s.id === 'farm_kid') kid(art, c, objects, s, u, v, near, t, now, trip, players)
     else objects.push([v, () => { // caught by its string below the crown of the big tree
-      art.line(u + 22, v - 104, u + 30, v - 82 + sin(t * 2) * 1.5, '#f4f1e4', 1); kite(art, u + 30, v - 74 + sin(t * 2) * 1.5, t)
+      const x = u - 18, y = v - 50 + sin(t * 2) * 1.5
+      art.line(u - 26, v - 80, x, y - 8, '#f4f1e4', 1); kite(art, x, y, t)
+      // In reach: the ring lies round the kite, not on the grass below.
+      if (!art.talking && hypot(near[0] - u, near[1] - v) < s.reach) { c.save(); c.globalAlpha = .75 + sin(t * 5) * .2; c.strokeStyle = '#ffe58a'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(x, y + 4, 17, 21, 0, 0, 7); c.stroke(); c.restore() }
     }])
   }
   const child = trip.spots.find(s => s.id === 'farm_kid')
@@ -619,6 +653,6 @@ export function draw(art, c, objects, trip, view, t, ids, players) {
   if (acts.suzuno) crossing(art, objects, acts.suzuno, now, t)
   if (acts.pay) coins(art, objects, acts.pay, now, players, 33 * TILE + 12, 29 * TILE + 12, false)
   if (acts.refund) coins(art, objects, acts.refund, now, players, 33 * TILE + 12, 29 * TILE + 12, true)
-  if (acts.kite) kiteDown(art, objects, { ...acts.kite, from: [57 * TILE + 42, 32 * TILE - 62] }, now, t, players)
+  if (acts.kite) kiteDown(art, objects, { ...acts.kite, from: [59 * TILE - 6, 31 * TILE - 38] }, now, t, players)
   if (trip.ranch.uneasy) uneasy(art, c, objects, t, now, ids)
 }
