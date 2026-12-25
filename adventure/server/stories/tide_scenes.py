@@ -34,6 +34,7 @@ OUT, NARROW = {-1: -15, 1: 6}, ('shoot',)
 FRONT = ((0, 3), (0, 2), (1, 2), (-1, 2), (2, 1), (-2, 1), (3, 0), (-3, 0), (2, -1), (-2, -1))
 # Uncle Qiao with something in his arms, beside them and not in front.
 ASIDE = ((2, -1), (-2, -1), (2, 1), (-2, 1), (3, 0), (-3, 0), (0, 2))
+IN_FRONT = 16, 66  # pixels beside and before Ampharos that hide it from Uncle Qiao's camera
 WALK = 1.1  # the scenes in web/tide.js leave this long for the last steps
 PACE = 125  # pixels per second on the way to the place
 FAR = 360  # a longer way than this (pixels) is not walked for a scene
@@ -317,7 +318,24 @@ class TideScenes:
         self.tide_scene_step()
         self.tide_practice_step()
         self.tide_resume()
+        self.clear_picture()
         return bool(self.tide_scene or self.tide_moment or self.dragon_pats or self.tide_errand and self.tide_errand['steps'])
+
+    def clear_picture(self):
+        """Uncle Qiao is about to take the photo: whoever stands between him and Ampharos, for they left the
+        talk and spoke to him, say, steps to their own side of it."""
+        if self.tide_scene or not any(p and p[0] == 'dragon_photo' for p in self.panel):
+            return
+        x, y = center(*self.dragon_cell())
+        for n in (0, 1):
+            u, v = self.players[n]['pos']
+            if (self.players[n]['region'] != TOWN or abs(u-x) > IN_FRONT[0] or not 0 < v-y < IN_FRONT[1]
+                or self.paths[n] or self.walk_to[n] or self.turn[n] or self.axis[n] and self.axis[n][2] > self.now
+                or self.life.talk[n] or not self.tide_free_hands(n, own=True)):
+                continue
+            way = (self.tide_ways((0, 1)) or self.tide_ways([n]) or {}).get(n)
+            if way and length(way) > 2:
+                self.turn_aside(n, way[:0:-1], [x, y])
 
     def tide_resume(self):
         """The letters were interrupted by a closed page: they go on by themselves once both are back

@@ -27,7 +27,7 @@ export function reach(a, b, free) {
 // q[2]: by how much it is wider than a person.
 const covers = (p, q) => {
   const dx = Math.abs(p[0] - q[0]) - (q[2] || 0), dy = p[1] - q[1]
-  if (dx >= HALF || dy <= -30 || dy >= FRONT) return 0
+  if (dx >= HALF || dy <= (q[2] ? -46 : -30) || dy >= FRONT) return 0 // a large creature also hides what is behind it
   return dy > -6 ? 1 : dx < 14 ? .45 : .15
 }
 // at: what the trainer attends to; look: everybody whose face counts; near: others who stand there.

@@ -23,6 +23,10 @@ export function sharedStage(a, b) {
   return sameEnd || stage < Math.min(same, short - 1) ? stage : -1
 }
 
+// A talk that just went on where it was left (dialogue.js) must not carry along a friend who has not
+// read so far: both then go on where that one is. Else the later page counts, as always.
+export const goOnFrom = (a, b) => ((a.stage > b.stage ? a : b).wentOn ? Math.min : Math.max)(a.stage, b.stage)
+
 // What the other player does when one picks cmd: 'same' picks it too, 'close' closes (settled for
 // both), '' keeps choosing. Only choices about both players count: spending, own battles and own
 // creatures are never decided for someone else.

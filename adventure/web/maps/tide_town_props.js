@@ -177,6 +177,21 @@ export const PROPS = {
     if (v === 2) { p.ball(9, -1, 3.4, 2.4, '#f3dcc8'); p.line(9, -3, 9, 0, '#c98a7a', 3) }
     p.edge(.5).shadow(0, 1, 18, 3)
   }],
+  tt_tuft: [44, 38, 22, 32, (p, v) => { // tall meadow grass, dense enough to hide somebody small
+    p.leaves([[-9, -4, 6], [1, -5, 7], [10, -4, 6]], '#5f9a44', v + 3)
+    range(30, k => { const x = -15 + k * 1.03, h = 13 + hash3(k, v, 2) * 13, lean = (hash3(k, v, 5) - .5) * 13; let a = x, b = 0; range(8, q => { const u = (q + 1) / 8, m = x + lean * u * u, n = -h * (u - u * u * .2); p.line(a, b, m, n, k % 3 ? '#5f9a44' : '#7fb552', q > 4 ? 5 : q > 2 ? 4 : 2); a = m; b = n }) })
+    range(3, k => blossom(p, -9 + k * 9, -9 - (k + v) % 3 * 4, [CREAM, LILAC, GOLD][(k + v) % 3], 0)); p.edge(.5).shadow(0, 1, 17, 3)
+  }],
+  tt_shells: [84, 34, 14, 24, p => { // shells in order of size; the ring for the largest one is empty
+    range(5, k => { const x = -7 + k * 11 + k, r = 2.2 + k * .9, C = [CREAM, ROSE, '#e8b98a', LILAC, '#f0d6a8'][k]; p.ball(x, -3, r + 1.2, r, C, { flat: .3 }); range(3, q => p.line(x, -1, x + (q - 1) * r * .8, -3 - r * .8, C, 1)) })
+    for (let a = 0; a < 6.28; a += .16) p.fill(Math.round(58 + Math.cos(a) * 9), Math.round(-3 + Math.sin(a) * 5), 1, 1, '#a5854f', 2)
+    p.edge(.35)
+  }],
+  tt_tail: [56, 40, 28, 30, p => { // a mound of sand; the tail that sticks out of it is drawn live
+    for (let x = -18; x <= 18; x++) { const h = 13 * Math.sqrt(1 - (x / 18.5) ** 2); for (let y = Math.round(-h); y <= 1; y++) p.set(x, y, K('#e6cf98')[y < -h + 2 ? 5 : x > 8 ? 2 : (x * 7 + y * 5 + 200) % 11 === 0 ? 4 : 3]) }
+    p.fill(17, -16, 2, 16, WOOD, 3); p.fill(11, -23, 14, 9, CREAM, 4); range(2, k => p.fill(13, -20 + k * 3, 10 - k * 3, 1, DARK, 3))
+    p.edge(.5).shadow(0, 1, 20, 4)
+  }],
   tt_caught: [60, 72, 30, 62, p => { // a small tree that keeps what is thrown at it: a kite, a shoe, a broom
     p.post(-2, -26, 5, 26, WOOD, .15); p.line(0, -20, -9, -31, WOOD, 3, 3); p.line(1, -22, 10, -32, WOOD, 3, 2)
     p.leaves([[-10, -35, 8], [9, -36, 8], [0, -45, 9], [-8, -42, 7], [8, -44, 7], [0, -34, 8]], '#5f9a44', 7)

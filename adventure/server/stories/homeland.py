@@ -11,7 +11,7 @@ from world.sky import RAIN
 STORM_SPOT = (32, 24)
 CLUE_SPOTS = (
     ('nest', 'evergreen_wood', 38, 21, '嗡嗡作响的蜂巢'), ('spring', 'starfall_lake', 32, 31, '发黑的泉眼'),
-    ('reed', 'tide_town', 12, 34, '芦苇中的小包'), ('rock', 'rocky_shore', 30, 24, '松动的岩壁'),
+    ('reed', 'tide_town', 13, 34, '芦苇中的小包'), ('rock', 'rocky_shore', 30, 24, '松动的岩壁'),
     ('lamp', 'moonview_cave', 34, 26, '熄灭的矿灯'), ('ford', 'starfall_lake', 33, 27, '漂浮的木桶'))
 LEGENDS = {
     'raikou': ('雷云下的影子', '雷声刚落，它已经站在了高处。身上的电光把雨丝照得发白。'),
@@ -69,6 +69,8 @@ def point(field, point):
     key = point['id']
     if key == 'raikou' and field.storm_zone != point['z']:
         point.update(x=STORM_SPOT[0], y=STORM_SPOT[1], z=field.storm_zone)
+    if key == 'reed' and key in field.flags:
+        point.update(name='芦苇丛')  # the bag is gone (web/life.js)
     # A nest that was touched stays in sight while its swarm is out.
     swarm = key == 'nest' and field.ambush.get(point['z'], 0) > field.now
     return None if field.settled(point) and not swarm else point

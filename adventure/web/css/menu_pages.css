@@ -308,4 +308,7 @@ body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,
 #fieldSheet[data-flat][data-room] #wardrobe.boutique .boutiqueBuy { grid-column:1; grid-row:3; align-self:start; flex-wrap:wrap }
 .journalHint #goGoal { margin-top:10px }
 #localMap { display:block; margin:0 auto 10px; max-width:100%; max-height:calc(46*var(--vh)); border:1px solid #638180; border-radius:10px }
+#fullMap.mapSide { display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); gap:0 10px }
+#fullMap.mapSide #localMap { grid-row:1 / 3; margin:0 }
+#fullMap.mapSide .mapHeading { flex-wrap:wrap }
 #fieldSheet:has(#localMap) #sheetBody { overflow-y:auto; scrollbar-width:thin }

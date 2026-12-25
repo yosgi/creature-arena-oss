@@ -194,6 +194,21 @@ class Journey(unittest.TestCase):
         f.party[0] = [0, 1, 2]
         self.assertEqual('weak', difficulty(f, 0, 'blastoise', 12))
 
+    def test_the_label_of_a_gym_follows_the_levels(self):
+        """Measured: two levels below her nearly every battle was lost, whatever the types say."""
+        f, gym = self.f, SPOTS['tide']
+
+        def label(team, level, coop=False, count=3):
+            for i in (0, 1):
+                f.books[i] = [member(form, level, 0) for form in team]
+                f.party[i] = list(range(count))
+            return difficulty(f, 0, gym['form'], gym['level'], site=gym, coop=coop)
+        for team in (('mareep', 'marill', 'meowth'), ('charmander', 'sentret', 'psyduck')):
+            for coop in (False, True):
+                self.assertEqual(['strong', 'medium', 'weak'],
+                                 [label(team, gym['level']+d, coop) for d in (-2, 0, 5)], (team, coop))
+            self.assertEqual('strong', label(team, gym['level'], count=1))
+
     def test_bay_opens_the_tide_road_once(self):
         f = self.f
         for k in STEPS['bay']:

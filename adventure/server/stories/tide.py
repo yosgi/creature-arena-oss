@@ -40,7 +40,7 @@ OPENING = (
     ('A', '先去潮汐道馆，比谁先到！'),
     ('B', '急什么！先去草丛里练一场。打不过馆主，哭的就是你。'),
 )
-PRACTICE, GRASS = 'tide_practice', (33, 15)  # goal: the grass on the road north, where the first ones stand
+PRACTICE, GRASS = 'tide_practice', (44, 9)  # goal: the tall grass of the north meadow (tt_tuft in world/maps/tide_town.py)
 # Levels of a trainer's best three, together: below it the journal advises more partners after a defeat.
 # Measured: Lv 5 with two Lv 4 from the grass wins 94 percent alone, Lv 4 with two Lv 3 wins 71, one Lv 2 none.
 TRAINED = 13
@@ -49,7 +49,7 @@ PRACTISED = 'tide_practised'  # flag: they have won a battle, so the gym is not 
 # What the friend says then. Uncle Qiao calls only while nobody has spoken to him yet.
 WON, WON_CALLED = '赢了！', '赢了！……咦，灯塔那边，乔叔好像在叫我们。'
 WON_ASK, WON_GYM = '赢了！走，去道馆问问海音。', '赢了！走，去道馆！'
-QUEST = '乔叔：「哎，你们俩来得正好！灯塔下面那只电龙，好几天没正经吃东西了，愁得我也吃不下。」\n乔叔：「我这老腿今天得守着灯塔。帮我跑一趟面包房，买三份蜂蜜面包行不行？每人三十金币，剩下的当跑腿费。」'
+QUEST = '乔叔：「哎，你们俩来得正好！灯塔下面那只电龙，好几天没正经吃东西了，愁得我也吃不下。」\n乔叔：「我今天得守着灯塔，走不开。帮我跑一趟面包房，买三份蜂蜜面包行不行？每人三十金币，剩下的当跑腿费。」'
 MEET = (
     ('B', '电龙，吃饭啦！刚出炉的，还烫手呢。'),
     ('旁白', '电龙没有回头，一直望着海面。'),
@@ -164,6 +164,7 @@ LETTER_SAME = (
     ('B', '……你抄我的。'),
     ('A', '我先写完的！'),
     ('乔叔', '哟。一个字都不差。'),
+    ('乔叔', '写了什么，咱们先都不说。等哪天信寄到你们手里，再打开看。'),
     ('旁白', '乔叔把两张信纸叠在一起，放进饼干盒，盖子按了两下。'),
 )
 LETTER_NOTE = '我们各写了一句话，乔叔收在饼干盒里。两张纸上，写的是同一句。'
@@ -549,7 +550,7 @@ class TideStory(TideScenes, DragonPhoto):
                 self.tide_play('feed' if cmd == 'give_bread' else 'sit', self.tide_near_seats(i))
                 if cmd == 'give_bread':
                     self.qiao_for_coat()
-                    self.team_take(i, 'bread', AMOUNT)
+                    self.team_take(i, 'bread', AMOUNT, '你背包里的蜂蜜面包也分给了电龙，它吃得很香。')
                     for seat in self.team(i):  # he hands it to those who are there (tide_outcome)
                         if seat not in self.tide_scene['seats']:
                             self.big(seat, '乔叔送的赶海雨衣，已经挂进衣柜了。')
@@ -741,10 +742,13 @@ class TideStory(TideScenes, DragonPhoto):
                         next='信还没翻开。等两个人都在，去找乔叔一起翻。')
         if key in ('tide', 'tide_rematch') and story['met'] and not story['heard']:
             s = dict(z=TOWN, x=GRASS[0], y=GRASS[1]) if self.tide_untrained(i) else SPOTS[key]
-            return dict(id=key, name='问问馆主海音', z=s['z'], x=s['x'], y=s['y'],
-                        next='她知道电龙在等谁。先去镇子北边的草丛里抓几个伙伴，练一练，再去道馆问她。'
-                        if self.tide_untrained(i) else '她知道电龙在等谁。去潮汐道馆问她。' if key == 'tide_rematch' else
-                        '她知道电龙在等谁。去潮汐道馆，先和她打一场。')
+            step = ('她知道电龙在等谁。先去镇子北边的草丛里抓几个伙伴，练一练，再去道馆问她。'
+                    if self.tide_untrained(i) else '她知道电龙在等谁。去潮汐道馆问她。' if key == 'tide_rematch' else
+                    '她知道电龙在等谁。去潮汐道馆，先和她打一场。')
+            count = self.team_has(0, 'bread')
+            if story['accepted'] and count < AMOUNT:  # that errand goes on, before or after
+                step = listing([step, say('乔叔要的蜂蜜面包：{n} / 3，在镇子东边的面包房。', n=count)], '\n')
+            return dict(id=key, name='问问馆主海音', z=s['z'], x=s['x'], y=s['y'], next=step)
         if key == 'tide' and self.tide_untrained(i):
             return dict(SPOTS[key], z=TOWN, x=GRASS[0], y=GRASS[1], next='镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。')
         if key == DRAGON:

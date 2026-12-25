@@ -76,8 +76,8 @@ msgstr "Ah, you two, just in time! That Ampharos under the lighthouse hasn’t e
 
 #. said by 乔叔
 #: server/stories/tide.py
-msgid "我这老腿今天得守着灯塔。帮我跑一趟面包房，买三份蜂蜜面包行不行？每人三十金币，剩下的当跑腿费。"
-msgstr "I have to mind the light today, and these old legs won’t take me far. Could you run to the bakery for me and buy three loaves of Honey Bread? Here’s thirty coins each. Keep the change for your trouble."
+msgid "我今天得守着灯塔，走不开。帮我跑一趟面包房，买三份蜂蜜面包行不行？每人三十金币，剩下的当跑腿费。"
+msgstr "I can’t leave the lighthouse today. Could you run to the bakery for me and buy three Honey Breads? Thirty coins each, and what’s left is for your trouble."
 
 #. said by B
 #: server/stories/tide.py
@@ -385,6 +385,11 @@ msgstr "I finished first!"
 msgid "哟。一个字都不差。"
 msgstr "Well, well. The same, word for word."
 
+#. said by 乔叔
+#: server/stories/tide.py
+msgid "写了什么，咱们先都不说。等哪天信寄到你们手里，再打开看。"
+msgstr "What it says, we’ll keep to ourselves for now. Open it the day the letters reach you."
+
 #. said by 旁白
 #: server/stories/tide.py
 msgid "乔叔把两张信纸叠在一起，放进饼干盒，盖子按了两下。"
@@ -617,6 +622,10 @@ msgid "太好了！这件赶海雨衣送给你们。以后出去旅行，也能�
 msgstr "Oh, that's wonderful! This Beachcomber Raincoat is for you. It'll be handy on your travels too."
 
 #: server/stories/tide.py
+msgid "你背包里的蜂蜜面包也分给了电龙，它吃得很香。"
+msgstr "Ampharos got the honey bread from your bag too, and loved every bite."
+
+#: server/stories/tide.py
 msgid "乔叔送的赶海雨衣，已经挂进衣柜了。"
 msgstr "Uncle Joe's beachcomber raincoat now hangs in your wardrobe."
 
@@ -637,10 +646,6 @@ msgid "信还没翻开。等两个人都在，去找乔叔一起翻。"
 msgstr "The letters are still face down. When you’re both here, go to Uncle Joe and turn them over together."
 
 #: server/stories/tide.py
-msgid "问问馆主海音"
-msgstr "Ask Coraline, the gym leader"
-
-#: server/stories/tide.py
 msgid "她知道电龙在等谁。先去镇子北边的草丛里抓几个伙伴，练一练，再去道馆问她。"
 msgstr "She knows who Ampharos is waiting for. First catch some partners in the grass north of town and train a little, then ask her at the gym."
 
@@ -651,6 +656,14 @@ msgstr "She knows who Ampharos is waiting for. Ask her at the Tide Gym."
 #: server/stories/tide.py
 msgid "她知道电龙在等谁。去潮汐道馆，先和她打一场。"
 msgstr "She knows who Ampharos is waiting for. Go to the Tide Gym and battle her first."
+
+#: server/stories/tide.py
+msgid "乔叔要的蜂蜜面包：{n} / 3，在镇子东边的面包房。"
+msgstr "Honey Bread for Uncle Joe: {n} / 3, from the bakery in the east of town."
+
+#: server/stories/tide.py
+msgid "问问馆主海音"
+msgstr "Ask Coraline, the gym leader"
 
 #: server/stories/tide.py
 msgid "镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。"
@@ -885,8 +898,8 @@ msgid "今天也没开成。对岸的码头还缺几块板，我天天往那边�
 msgstr "No sailing today either. The landing across the water is still a few boards short. I look over there every day."
 
 #: server/stories/tide_folk.py
-msgid "对岸的码头让浪掀了几块板，正在修。修好了，头一班叫你们。"
-msgstr "The waves tore some boards off the landing across the water. They’re fixing it now. When it’s done, I’ll call you for the first trip."
+msgid "板子还没钉齐，船先歇着。对岸的码头一修好，头一班叫你们。"
+msgstr "The boards aren’t all nailed down yet, so the boat gets a rest. Once the landing across the water is fixed, you’re on the first one out."
 
 #: server/stories/tide_folk.py
 msgid "下雨照开。船有雨篷，我有帽子，海本来就是湿的。"

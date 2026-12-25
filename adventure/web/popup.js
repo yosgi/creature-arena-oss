@@ -264,7 +264,9 @@ function fitMap(root) {
   const board = frame.querySelector('.regionMap')
   const scale = root.getBoundingClientRect().height / root.offsetHeight || 1
   const local = root.querySelector('#localMap')
-  if (local) local.style.maxHeight = ''
+  const page = root.querySelector('#fullMap')
+  if (local) local.style.maxHeight = local.style.maxWidth = ''
+  page?.classList.remove('mapSide')
   const top = (frame.getBoundingClientRect().top - root.getBoundingClientRect().top) / scale
   const rows = Number(board.style.getPropertyValue('--map-rows'))
   // The map of this place gives way until the map of all places below it can be read.
@@ -272,6 +274,18 @@ function fitMap(root) {
   let room = Math.floor(root.clientHeight - top - 12)
   if (local && local.getBoundingClientRect().top < frame.getBoundingClientRect().top) {
     const now = local.offsetHeight
+    // With a large interface both do not fit below each other: side by side the map of this place keeps the
+    // whole height and its names stay readable.
+    if (room < least && now + room - least < root.clientHeight * .62) {
+      const cols = Number(board.style.getPropertyValue('--map-cols'))
+      page.classList.add('mapSide')
+      local.style.maxWidth = Math.floor(page.clientWidth - Math.max(190, Math.min(cols * 66, page.clientWidth * .5))) + 'px'
+      local.style.maxHeight = root.clientHeight - 8 + 'px'
+      const below = (frame.getBoundingClientRect().top - root.getBoundingClientRect().top) / scale
+      frame.style.height = Math.max(100, root.clientHeight - below - 12) + 'px'
+      frame.classList.toggle('map-compact', frame.offsetHeight / rows < 55 || frame.offsetWidth / 150 < cols)
+      return
+    }
     if (room < least) local.style.maxHeight = Math.max(90, now + room - least) + 'px'
     room += now - local.offsetHeight
   }

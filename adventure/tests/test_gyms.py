@@ -116,6 +116,23 @@ class TideGym(unittest.TestCase):
         # The companion follows by herself.
         self.assertTrue(run(f,20,lambda: f.players[1]['pos'][1] < center(0,8)[1]))
 
+    def test_she_comes_as_soon_as_they_are_across_and_never_lands_on_them(self):
+        f, room = field('tide')
+        room.unlock('x')
+        f.players[0]['pos'] = center(13, 8)  # the end of the raft's way, not yet before the stage
+        run(f, 2)
+        self.assertEqual('enter', room.stage['state'])
+        for leader in ('tide', 'wind'):
+            f, room = field(leader)
+            room.unlock('x')
+            taken = [(room.plan['stage'][0]+dx, room.plan['stage'][1]+dy) for dx, dy in room.crowd]
+            for spot in taken:
+                room.act_out('away', '')
+                f.players[0]['pos'] = center(*spot)
+                run(f, 3)
+                self.assertEqual(taken, room.leader_cells())
+                self.assertNotIn(cell(f.players[0]['pos']), taken, (leader, spot))
+
     def test_nobody_waits_on_the_island_for_the_water(self):
         """Once everyone is on the island the water wheel on the shore is released at once; it is
         held while someone is still missing.

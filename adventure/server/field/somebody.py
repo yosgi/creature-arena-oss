@@ -19,6 +19,7 @@ PEOPLE_AT = {'bay_aunt', 'bay_man', 'bay_elder', 'hall_keeper', 'ashore', 'fog_g
              'valley_gu', 'valley_guest', 'ahe_mother', 'farm_weaver', 'farm_shepherd', 'farm_dairy',
              'farm_kid', 'farm_reins'}
 HALLS = {Z(room) for room in GYM_ROOMS}
+LARGE = 14  # pixels by which a large creature is wider than a person, to each side
 WIDE, DEEP = 19, 21  # pixels from somebody within which one of the two hides the other's face
 RING = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
 
@@ -107,8 +108,15 @@ class Somebody:
         p = self.players[i]
         return self.hides(p['pos'], p['region'], walking)
 
+    def flanks(self, z):
+        """The large creatures here, which cover a trainer right beside them as well."""
+        places = [self.place_now(s, z) for s in SOMEBODY.get(z, ()) if s.get('stays')]
+        return [center(s['x'], s['y']) for s in places if s]
+
     def hides(self, pos, z, walking=False):
-        return any(abs(pos[0]-q[0]) < WIDE and abs(pos[1]-q[1]) < DEEP for q in self.people(z, walking))
+        return (any(abs(pos[0]-q[0]) < WIDE and abs(pos[1]-q[1]) < DEEP for q in self.people(z, walking))
+                # Those who pet it stand a little further back (PET_BACK in stories/dragon_photo.py).
+                or any(abs(pos[0]-q[0]) < WIDE+LARGE and -14 < pos[1]-q[1] < DEEP for q in self.flanks(z)))
 
     def beside_somebody(self, i, pos):
         """Where a tap on the map leads: beside the person when it hit one, else the point itself."""

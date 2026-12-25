@@ -1474,6 +1474,30 @@ msgid "呼……呼……跑得真快。"
 msgstr "Phew... phew... you're fast."
 
 #: server/activities/bond_lines.py
+msgid "哎呀，跑早了！"
+msgstr "Oops, too early!"
+
+#: server/activities/bond_lines.py
+msgid "啊，还没喊跑！"
+msgstr "Ah, nobody said go yet!"
+
+#: server/activities/bond_lines.py
+msgid "脚比耳朵快了……"
+msgstr "My feet were faster than my ears..."
+
+#: server/activities/bond_lines.py
+msgid "一起到的！再比一次？"
+msgstr "Both at once! Go again?"
+
+#: server/activities/bond_lines.py
+msgid "哈哈，谁也没赢谁！"
+msgstr "Haha, nobody beat anybody!"
+
+#: server/activities/bond_lines.py
+msgid "平手！你也跑得好快。"
+msgstr "A tie! You’re fast too."
+
+#: server/activities/bond_lines.py
 msgid "咦？人呢？我们跑到哪儿去了？"
 msgstr "Huh? Where did you go? Where did we run to?"
 

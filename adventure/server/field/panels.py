@@ -34,12 +34,16 @@ def sky_turned(old, new):
 # Places that are about the battle itself. Everywhere else a story is told, and numbers and types
 # would talk into it.
 ADVISED = {'gym', 'elite', 'legend'}
+GOES_ON = 600  # seconds for which a talk left to change the team is still remembered
 
 
 class Panels:
     """Mixed into Expedition. A panel is (key, ticket); the ticket makes each button work once."""
 
     opened = (None, None)  # by seat: (ticket, clock and sky when that panel was first read)
+    # By seat, the last talk: (ticket, place, region, team, when, whether only the team changed since it was left).
+    page_team = (None, None)
+    advised = (None, None)  # by seat: (ticket, whose partners the advice on that page is about)
 
     def actions(self, i):
         """The panel in front of this trainer: text and buttons.
@@ -54,8 +58,28 @@ class Panels:
         with self.as_of(*self.opened[i][1:]):
             self.long_page = False
             point = self.panel_now(i)
+        if on := self.goes_on(i):
+            point = dict(point, on=on)
         # The client reports the last page of a long talk (heard_out in dialogue.py).
         return dict(point, long=True) if self.long_page else point
+
+    def goes_on(self, i):
+        """Whether this is the talk from before, left only to change the team: the page then goes on where
+        it was read (web/field/dialogue.js) instead of telling everything again. 'end' after it was settled
+        who chooses (settle.py): both had read it to the choice."""
+        key, ticket = self.panel[i]
+        was = self.page_team[i]
+        if not was or was[0] != ticket:
+            # Of both: who read it together goes on together, whoever of them changed something.
+            team = tuple((p['slot'], *party) for p, party in zip(self.players, self.party))
+            z = self.players[i]['region']
+            on = bool(was and was[1:3] == (key, z) and was[3] != team and self.now-was[4] < GOES_ON)
+            self.keep_talk(i, (ticket, key, z, team, self.now, 'end' if self.chief(key) is not None else on))
+        return self.page_team[i][5]
+
+    def keep_talk(self, i, talk):
+        """Remember the talk this trainer reads; None once it has led to a battle."""
+        self.page_team = (talk, self.page_team[1]) if i == 0 else (self.page_team[0], talk)
 
     @contextmanager
     def as_of(self, clock, sky):
@@ -154,8 +178,20 @@ class Panels:
         return point
 
     def battle_advice(self, i, s, buttons):
-        text = say('对手是 Lv.{level} 的{foe}。{advice}', foe=FORMS[s['form']],
-                   level=self.spot_level(i, s), advice=advice(self.players[i]['lead'], s['form']))
+        """The opponent, and how the partner in front stands against it. With the friend beside: of both,
+        in the same order for both, for they may be reading it together."""
+        ticket = self.panel[i] and self.panel[i][1]
+        # It stays so while somebody reads: a page more would take the choice out of their hands.
+        seats = next((seats for t, seats in filter(None, (self.advised[i], self.advised[1-i])) if t == ticket), None)
+        if ticket is None or seats is None:
+            seats = sorted(self.witnesses(i))
+        mine = ticket, seats
+        self.advised = (mine, self.advised[1]) if i == 0 else (self.advised[0], mine)
+        first, *rest = dict.fromkeys(self.players[n]['lead'] for n in seats)
+        text = say('对手是 Lv.{level} 的{foe}。{advice}', foe=FORMS[s['form']], level=self.spot_level(i, s),
+                   advice=advice(first, s['form']))
+        for lead in rest:
+            text += '\n'+advice(lead, s['form'])
         if s['kind'] == 'gym' and any(cmd in ('fight', 'coop') for cmd, _ in buttons):
             text += '\n馆主战开打以后就不能撤退了。落败会扣除一半金币。'
         return text

@@ -16,10 +16,6 @@ msgid "屋里可不能赛跑，会撞到桌子的。"
 msgstr "No racing indoors. You'd run into the table."
 
 #: server/activities/bond.py
-msgid "这附近没有地方跑，换个宽敞点的地方吧。"
-msgstr "There's no room to run here. Try somewhere more open."
-
-#: server/activities/bond.py
 msgid "{name}正忙着，等一下再说吧。"
 msgstr "{name} is busy. Try again in a moment."
 
@@ -48,8 +44,16 @@ msgid "{me}的礼物"
 msgstr "A gift from {me}"
 
 #: server/activities/bond.py
+msgid "这附近没有地方跑，换个宽敞点的地方吧。"
+msgstr "There's no room to run here. Try somewhere more open."
+
+#: server/activities/bond.py
 msgid "赛跑结束：时间到了，谁也没跑到终点。平手！"
 msgstr "Race over: time’s up and nobody reached the finish. It’s a draw!"
+
+#: server/activities/bond.py
+msgid "赛跑结束：两个人一起冲过终点，平手！"
+msgstr "Race over: you crossed the line together. It’s a tie!"
 
 #: server/activities/bond.py
 msgid "赛跑结束：{name}先到终点，领先 {n} 步！"

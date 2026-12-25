@@ -120,6 +120,16 @@ def starter_slot(field, i):
     return [0] if 0 not in field.away(i) else field.kept(i)[:1] or [0]
 
 
+def gym_difficulty(teams, level, places):
+    """The gyms have rules and an endurance of their own, for which the estimate below does not hold: it called
+    battles weak that were always lost. Measured with tools/balance_report.py, the levels decide: teams two
+    levels below the leader mostly lose, even ones win narrowly, and only half as many levels again make it
+    easy. An empty place counts as a partner of level 0.
+    """
+    mean = sum(mon['level'] for mon in teams)/places
+    return 'strong' if mean < level-1.5 else 'weak' if mean > level*1.45 else 'medium'
+
+
 def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=False, ally=False):
     """Estimate matchup danger using the active three, type matchups, and opponent health."""
     slots = [0] if site and site.get('starter_only') else active_slots(field, i)
@@ -148,6 +158,8 @@ def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=F
         else:
             foes = [(form, level, power)] + [(m, site.get('bench_level', level), 1)
                                              for m in site.get('bench', [])]
+    if site and site['kind'] == 'gym':
+        return gym_difficulty(teams, level, len(teams) if site.get('starter_only') else 6 if coop else 3)
     own = sum(rating(mon, form) * (1 if n == 0 else .55) for n, mon in enumerate(teams))
     enemy = sum(rating(dict(form=m, level=lv), lead) * hp ** .5 * strength ** .5
                 for m, lv, hp in foes)

@@ -105,6 +105,11 @@ export const live = {
     for (let i = 0; i < 9; i++) art.rect(u - 17 - i * 1.6 + Math.sin(t * 3 - i * .7) * i * .22, v - 41 + i * 2 + Math.sin(t * 2.2 - i * .5), 2, 2, i % 3 === 2 ? '#fff6e0' : '#c9402f')
     if (wet > .15) { const k = t * .8 % 1; art.rect(u + 19, v - 15 + k * k * 15, 1, 2, '#bfe6f2') }
   },
+  tt_tail({ art, t }, u, v) { // it sways, rests, and sways again
+    const sway = Math.sin(t * 1.7) * Math.max(0, Math.sin(t * .45)), at = k => [u - 3 + Math.sin(k * 1.5 + sway * .5) * (4 + sway * 7) * k, v - 11 - k * 17]
+    for (const [grow, color] of [[1, '#2a2030'], [0, '#ef9db4']]) for (let n = 0; n <= 8; n++) { const [x, y] = at(n / 8); art.oval(x, y, 4.6 - n * .22 + grow, 3.4 + grow, n > 6 && !grow ? '#fff4ec' : color) }
+    for (let n = 1; n < 6; n++) { const [x, y] = at(n / 8); art.oval(x - 1.6, y - .6, 1.3, 1.6, '#ffc4d2') }
+  },
   tt_grill({ art, dark }, u, v) { if (dark > .1) art.glow(u + 12, v - 36, 22, '#ffcf8a55') },
   // The fresh boards of the boat on the trestles, wet and shining where the brush just was.
   tt_slip(E, u, v) {

@@ -578,7 +578,7 @@ class Life:
                 continue
             z, x, y = b if point == a else a
             if not f.gate_open(point[0], z):
-                f.notice(i, '前面现在还过不去。以后再来看看吧。')
+                f.notice(i, '这条小路现在还走不通，过阵子再来看看吧。')
                 return True
             if n not in self.found:
                 if dark and not self.night(f.now):

@@ -172,6 +172,50 @@ msgid "鞋里接了小半鞋雨水。扫帚尖上滴答，滴答。"
 msgstr "The shoe has caught a little rain. Drip, drip, goes the tip of the broom."
 
 #: server/world/maps/tide_town.py
+msgid "一排贝壳"
+msgstr "Row of shells"
+
+#: server/world/maps/tide_town.py
+msgid "贝壳从小排到大，最后空着一个大圈。圈里写着：「还没找到这么大的」。"
+msgstr "Shells in a row, from small to large, and at the end a big empty ring. In it is written: “Haven’t found one this big yet.”"
+
+#: server/world/maps/tide_town.py
+msgid "贝壳从小排到大，照着月亮，一颗比一颗亮。最后那个圈还空着。"
+msgstr "Shells in a row, from small to large, each a little brighter in the moonlight. The ring at the end is still empty."
+
+#: server/world/maps/tide_town.py
+msgid "最大的那只贝壳接满了雨水，像一只小碗。"
+msgstr "The largest shell is full of rain, like a little bowl."
+
+#: server/world/maps/tide_town.py
+msgid "沙堆里的尾巴"
+msgstr "Tail in the sand"
+
+#: server/world/maps/tide_town.py
+msgid "沙堆里伸出一截粉色的尾巴，晃一下，又晃一下。旁边插着小牌子：「没丢，在睡觉」。"
+msgstr "A pink tail sticks out of a heap of sand. It sways, and sways again. A little sign beside it says: “Not lost. Asleep.”"
+
+#: server/world/maps/tide_town.py
+msgid "尾巴还在这儿。小牌子换了一块：「还在睡」。"
+msgstr "The tail is still here. There is a new little sign: “Still asleep.”"
+
+#: server/world/maps/tide_town.py
+msgid "雨落在尾巴上，它一点也不在乎。小牌子上写着：「没丢，在睡觉」。"
+msgstr "Rain falls on the tail, and it doesn’t mind at all. The little sign says: “Not lost. Asleep.”"
+
+#: server/world/maps/tide_town.py
+msgid "系着丝带的树"
+msgstr "Tree with a ribbon"
+
+#: server/world/maps/tide_town.py
+msgid "树上系着一条红丝带，是阿澄系的。后面的小路让芦苇盖住了，这阵子还过不去。"
+msgstr "A red ribbon is tied to the tree. It’s Pippa’s. Reeds have covered the path behind it, and there’s no way through for now."
+
+#: server/world/maps/tide_town.py
+msgid "红丝带在黑地里也看得见。后面的小路这阵子还过不去。"
+msgstr "You can see the red ribbon even in the dark. There’s no way through on the path behind it for now."
+
+#: server/world/maps/tide_town.py
 msgid "拦路的围栏"
 msgstr "Fence across the road"
 

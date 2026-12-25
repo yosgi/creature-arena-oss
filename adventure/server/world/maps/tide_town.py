@@ -103,7 +103,7 @@ SOLID = {
     'tt_chess': row_of(1), 'tt_weather': row_of(1), 'tt_bell': row_of(1), 'tt_bed': row_of(3),
     'tt_flowers': row_of(1), 'tt_tub': row_of(1), 'tt_apple': row_of(1),
     'tt_rock': row_of(1), 'tt_kites': row_of(2), 'tt_well': row_of(2), 'tt_cart': row_of(2),
-    'tt_shelter': row_of(2), 'tt_caught': row_of(1),
+    'tt_shelter': row_of(2), 'tt_caught': row_of(1), 'tt_shells': row_of(3), 'tt_tail': row_of(1), 'tt_tuft': row_of(1),
 }
 # Low garden fences a Rapidash rider can jump: (column, row, number of cells).
 SIGN = (33, 21)  # as in zones.py
@@ -155,6 +155,9 @@ PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(co
     ('tt_slip', 9, 33, 6560), ('tt_pots', 4, 33), ('tt_stack', 13, 32, 3), ('tt_upturned', 5, 35, 0),
     ('tt_upturned', 59, 34, 1), ('tt_grass', 14, 34, 0), ('tt_grass', 28, 35, 2), ('tt_grass', 28, 32, 1),
     ('tt_grass', 60, 36, 0), ('tt_grass', 3, 37, 1), ('tt_rock', 54, 33, 0), ('tt_rock', 2, 35, 1),
+    ('tt_shells', 5, 37), ('tt_tail', 56, 35),
+    # The tall grass the story sends them to, open on all sides.
+    ('tt_tuft', 43, 8, 0), ('tt_tuft', 45, 8, 1), ('tt_tuft', 46, 10, 2), ('tt_tuft', 42, 10, 1),
 ]
 
 DECALS = [
@@ -207,6 +210,19 @@ PLAY = [
          lines=dict(day='风筝挂住了，扔鞋去够。鞋也挂住了，扔扫帚去够。……现在都在树上。',
                     night='椅背上夹着张纸条：「明天借梯子。」纸条已经晒黄了。',
                     rain='鞋里接了小半鞋雨水。扫帚尖上滴答，滴答。')),
+    # The beaches: shells in order of size, and somebody asleep under the sand.
+    dict(id='tide_shells', at=(6, 36), do='look', verb='看看', name='一排贝壳', aim=(0, 1),
+         lines=dict(day='贝壳从小排到大，最后空着一个大圈。圈里写着：「还没找到这么大的」。',
+                    night='贝壳从小排到大，照着月亮，一颗比一颗亮。最后那个圈还空着。',
+                    rain='最大的那只贝壳接满了雨水，像一只小碗。')),
+    dict(id='tide_tail', at=(56, 36), do='look', verb='看看', name='沙堆里的尾巴',
+         lines=dict(day='沙堆里伸出一截粉色的尾巴，晃一下，又晃一下。旁边插着小牌子：「没丢，在睡觉」。',
+                    night='尾巴还在这儿。小牌子换了一块：「还在睡」。',
+                    rain='雨落在尾巴上，它一点也不在乎。小牌子上写着：「没丢，在睡觉」。')),
+    # The tree with Acheng's ribbon, until the lane behind it leads to the lake.
+    dict(id='tide_ribbon', at=(49, 22), do='look', verb='看看', name='系着丝带的树', until='starfall_lake',
+         lines=dict(day='树上系着一条红丝带，是阿澄系的。后面的小路让芦苇盖住了，这阵子还过不去。',
+                    night='红丝带在黑地里也看得见。后面的小路这阵子还过不去。')),
     # Roads that are not open yet: a fence, and what lies about there.
     dict(id='tide_west_shut', at=(7, 24), do='look', verb='看看', name='拦路的围栏', shut='rocky_shore',
          aim=(-1, 0), walls=((5, 24), (5, 25), (5, 23), (2, 23), (3, 23), (4, 23), (5, 26), *block(2, 24, 4, 26)),
