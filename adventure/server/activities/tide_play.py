@@ -19,7 +19,7 @@ HOME_TIME = 7
 # ---- The boat being painted ----
 BOARDS = 8
 PAINT_LINES = ('第一块板子。刷子一抹，木头就醒了。', '第二块。颜料滴到鞋上了，没关系。', '第三块，越刷越直。',
-               '刷了一半了！', '第五块。老汀路过，点了点头。', '第六块。有点像一条真的船了。', '还差最后一块！', '刷完啦！等漆干透，明天就下水。')
+               '刷了一半了！', '第五块。颜色越拼越热闹了。', '第六块。有点像一条真的船了。', '还差最后一块！', '刷完啦！等漆干透，明天就下水。')
 # ---- The crab pot ----
 PULLS = 6
 SLIP = 1.6  # seconds the rope holds before it runs back by one pull

@@ -394,7 +394,7 @@ class TideStory(TideScenes, DragonPhoto):
                     buttons.append(['photo', '和电龙拍张合照'])
                 if not self.tide_told(i, 'reveal'):
                     text = CLUE[1] + '\n' + text
-                buttons.append(['pet', '陪它待一会儿'])
+                buttons.append(['pet', '和它打个招呼'])
                 # Keep this clue about the rescue on its own; the harbour story continues from it.
                 if self.tide_badge_ready(i):
                     buttons.append(['stay', '陪电龙坐一会儿'])

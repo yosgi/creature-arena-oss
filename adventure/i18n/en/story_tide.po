@@ -510,8 +510,8 @@ msgid "和电龙拍张合照"
 msgstr "Take a photo with Ampharos"
 
 #: server/stories/tide.py
-msgid "陪它待一会儿"
-msgstr "Keep it company"
+msgid "和它打个招呼"
+msgstr "Say hello"
 
 #: server/stories/tide.py
 msgid "陪电龙坐一会儿"

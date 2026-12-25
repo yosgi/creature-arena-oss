@@ -9,7 +9,6 @@ import { BITE, OPEN, SHUT, petSheet } from './dragon_head.js'
 import { oneScreen, playsHere, running } from './world/ear.js'
 import { folkAct, folkHop, folkLook, isFolk } from './tide_folk.js'
 import { partner } from './maps/tide_town_state.js'
-import { write } from './gestures.js'
 
 const T = 24, px = v => v * T + 12
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -300,18 +299,14 @@ export function drawTrainer(art, c, i, look, x, y, face, t) {
     drawEmote(c, EMOTES.question, x, y, t, 34)
     return true
   }
-  const g = hidden ? { hands: [[2, -6], [-3, -5]], low: 'write' } : write(0, t + i * 2, !!pose.busy)
-  hold(g, 0)
+  hold({ hands: null, low: 'write' }, 0)
   if (hidden) {
     c.save(); c.beginPath(); c.rect(x - 9, y - 3, 18, 5); c.clip(); put(c, 'page', x, y + 1); c.restore()
     drawEmote(c, EMOTES.alert, x, y, t, 34)
     return true
   }
-  put(c, 'page', x + 2, y)
-  const [a, b] = g.hands[0], skin = art.wearColors(look).skin
-  c.fillStyle = INK.k; c.fillRect(x + a, y + b - 5, 3, 6)
-  c.fillStyle = INK.y; c.fillRect(x + a + 1, y + b - 4, 1, 5)
-  c.fillStyle = skin; c.fillRect(x + a, y + b, 2, 2)
+  // No pen and no hand: at this size they would lie over the face. The sheet moves a little instead.
+  put(c, 'page', x + (pose.busy ? Math.round(Math.sin(t * 9 + i * 2) * .6) : 0), y + 1)
   return true
 }
 
