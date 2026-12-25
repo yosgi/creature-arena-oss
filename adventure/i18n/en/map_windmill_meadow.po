@@ -88,8 +88,8 @@ msgid "风帆绳"
 msgstr "Sail Rope"
 
 #: server/world/maps/windmill_meadow.py
-msgid "拉住……拉住……松手！四片大帆呼地转了起来，门口飞出一团面粉。"
-msgstr "Hold it... hold it... let go! The four big sails whirl round, and a cloud of flour puffs out of the door."
+msgid "绳子往下一沉，又弹了回去。四片大帆呼地转了起来，门口飞出一团面粉。"
+msgstr "The rope sinks and springs back. The four big sails whirl round, and a cloud of flour puffs out of the door."
 
 #: server/world/maps/windmill_meadow.py
 msgid "帆停了一会儿，又慢慢转起来。磨坊里有人打了个喷嚏。"
@@ -208,8 +208,8 @@ msgid "绿稻草人"
 msgstr "Green scarecrow"
 
 #: server/world/maps/windmill_meadow.py
-msgid "它的手套里塞满了草，一握就沙沙响，像在说「你好你好」。"
-msgstr "Its glove is stuffed with straw. It rustles when you shake it, as if to say “Hello, hello.”"
+msgid "它晃了两下，浑身沙沙响，像在说「你好你好」。"
+msgstr "It sways and rustles all over, as if to say “hello, hello”."
 
 #: server/world/maps/windmill_meadow.py
 msgid "月亮底下，它站得比白天还直。"

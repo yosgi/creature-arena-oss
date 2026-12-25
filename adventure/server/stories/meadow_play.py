@@ -7,7 +7,7 @@ from field.movement import direction
 
 from stories.meadow_data import (ALONE_RESULTS, AWAKE, BODY, BOTH_RESULTS, CHEERS, ENTRANCE, HOP,
                                  JOURNAL, MEADOW, MUMBLES, NAPS, PAT, PAT_AT, PAT_LEAVE, PAWS, PAW_AT, PAW_LANE,
-                                 PAW_REACH, LANE_AT, ROAD, SHAKE, SHOVE, SIDE, SLIDE, WAITS_AT)
+                                 PAW_REACH, LANE_AT, ROAD, HELLO, SHOVE, SIDE, SLIDE, WAITS_AT)
 from world.regions import TILE, cell, center, clear, route
 
 STEP = 118  # pixels a second on the way to one's place
@@ -266,7 +266,7 @@ class MeadowPlay:
             self.mead_say('snorlax', MUMBLES[n//2 % len(MUMBLES)])
 
     def road_paw(self, i):
-        """Shake hands with it. It holds on for a moment and says something in its sleep."""
+        """Say hello from right beside it. Something of it moves, and it mumbles in its sleep."""
         if self.mead_paw is None and self.scene_walk(i, self.paw_place(), self.paw_face()):
             self.mead_paw = dict(seat=i, at=None)
 
@@ -296,11 +296,11 @@ class MeadowPlay:
             if dist(self.players[i]['pos'], self.paw_place()) > 3 or self.road_move:
                 self.mead_paw = None  # held up on the way
                 return
-            paw['at'], self.mead_shakes = self.now, self.mead_shakes+1
+            paw['at'], self.mead_hellos = self.now, self.mead_hellos+1
             self.players[i]['face'] = self.paw_face()
-            self.mead_effect('paw', i)
-            self.mead_say('snorlax', PAWS[self.mead_shakes % len(PAWS)], .5)
-        elif self.now > paw['at']+SHAKE or dist(self.players[i]['pos'], self.paw_place()) > 6:
+            self.mead_effect('paw', i, self.mead_hellos)
+            self.mead_say('snorlax', PAWS[self.mead_hellos % len(PAWS)], .5)
+        elif self.now > paw['at']+HELLO or dist(self.players[i]['pos'], self.paw_place()) > 6:
             self.mead_paw = None
 
     def tick_hops(self):

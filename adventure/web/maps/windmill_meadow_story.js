@@ -10,7 +10,7 @@ import { tr } from '../i18n.js'
 import { markedLook } from '../face_marks.js'
 import { carry, push, reach } from '../gestures.js'
 import { Pix, clamp } from './pix.js'
-import { LIE, UP, clasp, lie, pat, up } from './windmill_meadow_snorlax.js'
+import { LIE, UP, lie, pat, up } from './windmill_meadow_snorlax.js'
 import { bird, bread, captain, flute, tarp } from './windmill_meadow_small.js'
 import { PROPS } from './windmill_meadow_props.js'
 import { shutRoads } from './windmill_meadow_shut.js'
@@ -148,15 +148,20 @@ function walking(m, now) {
 }
 // How far the arm is up, a seconds into the pat.
 const raised = a => steps(ease(Math.min(span(a, 0, .4), 1 - span(a, 1.8, 2.2))))
-const clasping = (...q) => picture('clasp' + q, () => clasp(...q))
-// Two hands shaken: how far they are out (0-1) and how high they are now, a seconds after they met.
-const SHAKEN = 2.4, shaking = a => ({ k: steps(ease(Math.min(span(a, 0, .3), 1 - span(a, SHAKEN - .35, SHAKEN))), 4), dy: a > .3 && a < SHAKEN - .35 ? Math.round(Math.sin((a - .3) * 12) * 3) : 0 })
-// Where they stand, seen from its ground point: PAW_AT and PAW_LANE in server/stories/meadow_data.py.
-const byHand = m => m.nap ? { x: 15, y: 8, way: -1, low: 7 } : { x: -25, y: 15, way: 1, low: 15 }
-// [seconds, seat] while somebody stands there and shakes its hand, or null.
-function shaker(m, o, now, pos) {
-  const f = m.fx?.findLast(q => q[1] === 'paw'), a = f ? now - f[2] : -1, p = f && pos[f[3]]
-  return o.lying && o.asleep && p && a >= 0 && a < SHAKEN && Math.hypot(p[0] - o.x - byHand(m).x, p[1] - o.y - byHand(m).y) < 9 ? [a, f[3]] : null
+// It sleeps on when somebody says hello, and something moves: an ear, the belly or all of it, in turn.
+const HELLO = 2.4
+function hello(m, now) {
+  const f = m.fx?.findLast(q => q[1] === 'paw'), a = f ? now - f[2] : -1
+  return a >= 0 && a < HELLO ? { a, kind: (f[4] || 0) % 3 } : null
+}
+function greeted(o, m, now) {
+  const h = hello(m, now), breath = steps(breathing(now))
+  if (!h || !o.asleep) return o
+  const { a, kind } = h, b = a - .35, on = b > 0
+  if (kind === 0) return { ...o, img: lying({ breath, ears: on && b < 1.2 && Math.floor(b * 7) % 2 ? 2 : 0 }), hello: a }
+  if (kind === 1) return { ...o, sy: 1 + (on ? Math.sin(b * 15) * .05 * Math.exp(-b * 2.5) : 0), hello: a }
+  const k = on ? ease(Math.min(span(b, 0, .5), 1 - span(b, 1.2, 1.8))) : 0
+  return { ...o, img: lying({ breath, roll: -Math.round(k * 2) }), x: o.x - k * 4, hello: a }
 }
 const patting = (...q) => picture('pat' + q, () => pat(...q))
 function pose(m, now) {
@@ -264,7 +269,7 @@ let objectsOf = []
 // ---- What the three show the two ----
 // Seconds after the button: the finger in the wind, the sheaf that lands in the arms, the whistle and
 // the captain that comes for it. `last` is when the hands are free again.
-const JOINT = { wind: { up: .5, last: 3 }, straw: { from: .2, land: .95, down: 2.5, last: 3 }, bird: { from: .7, land: 1.5, last: 2 }, spin: { stop: 2.3, last: 4 } }
+const JOINT = { wind: { up: .5, last: 3 }, straw: { from: .2, land: .95, last: 3 }, bird: { from: .7, land: 1.5, last: 2 }, spin: { stop: 2.3, last: 4 } }
 const TEACHER = { wind: 'mead_pu', straw: 'mead_duo', bird: 'mead_maili', spin: 'road_trainer_xiaoshu' }
 // What trainer i does along: { kind, a (seconds), at (the teacher), first (whether i asked) }, or null.
 function joint(trip, i, pos, t, solo) {
@@ -288,7 +293,7 @@ function flying(art, c, objects, trip, pos, t) {
     if (!g || !JOINT[g.kind].from) continue
     const { from, land } = JOINT[g.kind], k = span(g.a, from, land), p = pos[i], d = wayTo(p, g.at), [x0, y0] = [g.at[0] - d * 10, g.at[1] - 12]
     if (k <= 0 || k >= 1) continue
-    const sheafs = g.kind === 'straw', x1 = p[0] + (sheafs ? d * 14 : 0), y1 = p[1] - (sheafs ? 4 : 31), u = mix(x0, x1, k), v = mix(y0, y1, k) - Math.sin(k * Math.PI) * 26
+    const sheafs = g.kind === 'straw', x1 = p[0] + (sheafs ? d * 14 : 0), y1 = p[1] + (sheafs ? 2 : -31), u = mix(x0, x1, k), v = mix(y0, y1, k) - Math.sin(k * Math.PI) * 26
     objects.push([Math.max(p[1], g.at[1]) + 20, () => {
       if (!sheafs) return put(c, BIRD('fly' + (frac(t * 7) < .5 ? 1 : 0)), u, v, { sx: d > 0 ? -1 : 1 })
       if (g.first) { c.save(); c.translate(u, v); c.rotate(-d * (1 - k) * 2.4); sheafAt(c, 0, 0); c.restore() }
@@ -296,34 +301,28 @@ function flying(art, c, objects, trip, pos, t) {
     }])
   }
 }
-// Round and round with open arms, faster and faster; then the ground goes on turning for a while.
+// Round and round, faster and faster; then the ground goes on turning for a while.
 const whirl = a => Math.floor(a * a * 2.4 + a * 3) % 8
 function dizzy(art, x, y, t) {
   for (let n = 0; n < 3; n++) { const a = t * 5 + n * Math.PI * 2 / 3, u = x + Math.cos(a) * 11, v = y - 33 + Math.sin(a) * 3.5; art.rect(u - 2.5, v - 1.5, 5, 3, INK); art.rect(u - 1.5, v - 2.5, 3, 5, INK); art.rect(u - 1.5, v - .5, 3, 1, '#ffe066'); art.rect(u - .5, v - 1.5, 1, 3, '#ffe066') }
 }
-// Their hands for it, as holds() returns them.
+// How they stand for it, as holds() returns them.
 function along(art, c, g, x, y, t, p) {
   const d = wayTo([x, y], g.at), face = d > 0 ? 6 : 2, { a, kind } = g
   if (kind === 'wind') {
-    // Licked, and up with it: one finger beside the head, the face to whoever watches.
-    const k = ease(span(a, .3, JOINT.wind.up)) * (1 - ease(span(a, 2.7, 3))), h = [g.out * Math.round(mix(8, 13, k)), Math.round(mix(-11, -14, k))]
-    return { x, face: 0, hands: g.out < 0 ? [h, null] : [null, h], over() { if (k > .5) { art.rect(x + h[0] - 1.5, y + h[1] - 6.5, 3, 5, INK); art.rect(x + h[0] - .5, y + h[1] - 5.5, 1, 4.5, art.wearColors(art.dressed(p.look, p.outfit, p.accessories)).skin) } } }
+    return { x, face: 0, hands: null }  // still, the face to whoever watches
   }
   if (kind === 'spin') {
     const round = a < JOINT.spin.stop, sway = round ? 0 : Math.round(Math.sin(a * 6) * 2)
-    return { x: x + sway, face: round ? whirl(a) : 0, hands: [[-12, round ? -13 : -9 - sway], [12, round ? -13 : -9 + sway]], over() { if (!round) dizzy(art, x + sway, y, a) } }
+    return { x: x + sway, face: round ? whirl(a) : 0, hands: null, over() { if (!round) dizzy(art, x + sway, y, a) } }
   }
   if (kind === 'bird') {
-    const k = span(a, 0, .15), sounds = a > .2 && a < 1.2
-    return a > 1.6 ? null : { x, face, hands: [[d * 9, Math.round(mix(-7, -13, k))], null], over() { if (sounds) notes(c, x + d * 14, y - 14, a + 1, 2, 30, d) } }
+    const sounds = a > .2 && a < 1.2
+    return a > 1.6 ? null : { x, face, hands: null, over() { if (sounds) notes(c, x + d * 14, y - 14, a + 1, 2, 30, d) } }
   }
-  const { land, down, last } = JOINT.straw, caught = a >= land, k = span(a, down, last), dip = caught ? Math.exp(-(a - land) * 6) * 3 : 0
-  // Arms out, the sheaf lands in them and pulls them down a little; later it stands on the ground.
-  const y0 = Math.round(mix(-11, -5, ease(k)) + dip)
-  return { x, face, hands: [[d * 12, y0], [d * 11, y0 + 3]], under() {
-    if (!caught) return
-    if (g.first) { c.globalAlpha = 1 - span(a, last - .15, last); sheafAt(c, x + d * 15, y + mix(-4, 2, ease(k)) + dip); c.globalAlpha = 1 } else for (let n = 0; n < 5; n++) art.line(x + d * (7 + n), y + y0 - 3 + n % 3, x + d * (17 + n % 2 * 3), y + y0 - 6 + n * 2, n % 2 ? '#edc75c' : '#c9972f', 1.6)
-  } }
+  // The sheaf comes down in front of whoever asked, and stands there for a while.
+  const { land, last } = JOINT.straw
+  return { x, face, hands: null, under() { if (g.first && a >= land) { c.globalAlpha = 1 - span(a, last - .15, last); sheafAt(c, x + d * 15, y + 2); c.globalAlpha = 1 } } }
 }
 // Where each of the two is while they work, sit or do something along; and room for it
 // (windmill_meadow_room.js). pos: ground points; back come the ones to draw. busy(i): their place at a
@@ -434,8 +433,7 @@ function person(art, c, objects, s, t, m, now) {
     const busy = !s.moving, face = s.moving ? s.face : spins ? whirl(lap) : reels ? 0 : doing === 'old' ? 4 : doing === 'mill' ? s.face : doing === 'cut' ? 6 : doing === 'wind' ? 0 : s.face || 0, turn = face % 4 ? face < 4 ? -1 : 1 : 0
     const k = frac(t * .8), swing = -1.2 + ease(span(k, .1, .45)) * 2.2 - ease(span(k, .7, 1)) * 2.2, grip = [9 + Math.cos(swing) * 3, -9 + Math.sin(swing) * 4]
     const shoo = busy && doing === 'scare' && frac(t * .4) < .3
-    const own = !busy ? null : spins ? [[-12, -13], [12, -13]] : reels ? [[-11, -8 - Math.round(Math.sin(t * 6) * 2)], [11, -8 + Math.round(Math.sin(t * 6) * 2)]] : doing === 'cut' ? [grip, [11, -5]] : doing === 'wind' ? [null, [9, -9]] : doing === 'pipe' ? turn ? [[turn * 9, -11], null] : [null, [9, -11]]
-      : shoo ? [turn < 0 ? [-9, -14 + Math.round(Math.cos(t * 13))] : null, turn < 0 ? null : [9, -14 + Math.round(Math.cos(t * 13))]] : doing === 'feed' ? reach(face, (turn || 1) * 11, -8 + Math.sin(t * 3) * 3).hands : null
+    const own = !busy ? null : doing === 'cut' ? [grip, [11, -5]] : doing === 'wind' ? [null, [9, -9]] : doing === 'pipe' ? turn ? [[turn * 9, -11], null] : [null, [9, -11]] : null
     if (busy && doing === 'wind') art.line(x + 9, y - 6, x + 9, y - 30, '#7d5238', 1.5)
     art.hero(look, x + (reels ? Math.round(Math.sin(t * 6) * 2) : 0), y - (shoo ? Math.abs(Math.sin(t * 13)) * 3 : 0), face, s.moving ? t * 8 : null, s.id === 'mead_maili' ? .82 : .97, own)
     if (reels) dizzy(art, x, y, t)
@@ -498,18 +496,15 @@ export function draw(art, c, objects, trip, view, pos, t, front = null) {
     last = { ...last, cart: [x - 36, y + 7, goes] }
   } else if (m.trail) trail(art, [[51, 23], [59, 24]].map(q => q.map(px)))
   if (m.gone) return
-  const o = pose(m, now)
+  const o = greeted(pose(m, now), m, now)
   last = { ...last, big: o, now, m }
   if (!near(o.x, o.y, 150)) return
   bodyOf(o).forEach(keepFree)
   if (front) { const img = o.lying ? lying({ breath: .5 }) : o.img; front(o.y - (o.lying ? 9 : 0), img, o.x - img.ax, o.y - img.ay, img.width, img.height) }
-  // Somebody shakes its hand: both go up and down together, and a heart rises.
-  const shaken = shaker(m, o, now, pos)
-  if (shaken) o.img = lying({ breath: steps(breathing(now)), arm: false })
   objects.push([o.y - (o.lying ? 9 : 0), () => {
     if (o.asleep && m.nap === 'lullaby') for (let k = 0; k < 6; k++) flower(art, o.x - 40 + k * 17, o.y - 20 - k % 2 * 14)
     snorlax(c, art, m, o, now)
-    if (shaken) { const { k, dy } = shaking(shaken[0]); put(c, clasping(k, dy, byHand(m).low), o.x, o.y); drawHeart(c, o.x - 8, o.y - 26 - shaken[0] * 14) }
+    if (o.hello > .5) drawHeart(c, o.x - 20, o.y - 38 - o.hello * 11)  // on the belly, clear of its bubble
     const many = m.nap ? { fight: 1, bread: 0, flute: 3, lullaby: 1 }[m.nap] : 4
     if (!m.walk && !(m.nap && m.up)) belly(c, o, m, now, many)
     if (m.nap === 'bread' && !m.walk && !m.up) { art.oval(o.x + 10, o.y + topOf(breathing(now), 10) + 1, 11, 3.4, '#8f9aa0'); art.oval(o.x + 10, o.y + topOf(breathing(now), 10), 9, 2.4, '#f3f6f4') }
@@ -545,8 +540,6 @@ export function holds(art, c, s, i, pos, face, step, t) {
   if (own) return own
   if (!m || m.crumbs === undefined || m.gone) { g.d = 0; return null }
   const now = clock(m, t), mv = m.move, a = mv ? now - mv.at : 0, show = mv?.phase === 'show', p = pos[i]
-  const paw = step === null && shaker(m, pose(m, now), now, pos)
-  if (paw?.[1] === i) { const { k, dy } = shaking(paw[0]); const { way } = byHand(m); return { x: p[0], face: way < 0 ? 2 : 6, hands: [k > .5 ? [way * 12, -13 + dy] : null, null] } }
   const pushing = typeof m.shove?.[i] === 'number', near = Math.hypot(p[0] - CLOSE, p[1] - LANE[1]) < 170
   const acts = !!mv && near && (mv.phase === 'hands' || show) && (mv.lead === i || mv.both !== false), lead = acts && mv.lead === i
   let goal = 0
@@ -572,19 +565,10 @@ export function holds(art, c, s, i, pos, face, step, t) {
     return { ...out, face: q > 0 ? 6 : 2, hands: [[q * 9, -11], [q * 13, -11 - Math.max(0, f)]],
       under() { const h = y - lift(s, i, t); put(c, PIPE(), x + 3 * q, h - 13, { sx: q }); if (sounds) notes(c, x + 22 * q, h - 14, now, 4, 78, q) } }
   }
-  if (acts && !lead && step === null && (mv.way === 'flute' ? show ? a < 9 : a < 1.2 : !show)) {
-    const q = d || 1
-    // Fanning the smell over with one hand, or clapping to the tune with both.
-    if (mv.way === 'bread') return { ...out, face: q > 0 ? 6 : 2, hands: [[q * 12, -9 + Math.round(Math.sin(now * 8) * 4)], [q * 8, -7]] }
-    if (mv.way !== 'flute') return g.d ? out : null
-    const k = Math.abs(Math.sin(now * 3.9)), r = Math.round(k * 4)
-    return { ...out, face: q > 0 ? 6 : 2, hands: [[q * 11, -9 + r], [q * 11, -10 - r]], over() {
-      if (k < .25) for (let n = 0; n < 5; n++) { const w = -2.6 + n * .5, h = y - lift(s, i, t) - 14; art.line(x + q * 11 + Math.cos(w) * 5, h + Math.sin(w) * 5, x + q * 11 + Math.cos(w) * 9, h + Math.sin(w) * 9, '#fff4b8', 1.5) }
-    } }
-  }
   return Math.abs(g.d) > .5 ? { ...out, hands: null } : null
 }
 
+const HOPS = { paw: 0, help: 0, straw: JOINT.straw.land }
 // How far a hero is above the ground: on the belly, thrown back, or hopping to the tune.
 export function lift(s, i, t) {
   const m = s.scene.trip?.mead
@@ -596,6 +580,9 @@ export function lift(s, i, t) {
     if (a < 2.5) return 66 + Math.abs(Math.sin((a - .5) * Math.PI)) * 30
     if (a < 3) return 66 * (1 - ease((a - 2.5) * 2)) + Math.sin((a - 2.5) * 6.28) * 22
   }
+  // A small hop: for a hello, to help the one with the bread or the flute, and when the straw comes down.
+  const hop = m.fx?.findLast(q => q[1] in HOPS && q[3] === i), since = hop ? now - hop[2] - HOPS[hop[1]] : -1
+  if (since >= 0 && since < .4) return Math.sin(since / .4 * 3.14) * 6
   const slide = m.slide?.[i]
   if (typeof slide === 'number' && now >= slide && now - slide < .7) return Math.sin((now - slide) / .7 * 3.14) * 26
   if (m.move?.phase === 'show' && s.players[i].region === s.players[0].region) {
@@ -666,7 +653,7 @@ export function overlay(art, c, s, view, pos, t) {
 }
 
 // ---- Sounds: short existing cues, only for the nearest seat ----
-const CUES = { song: ['heal', -3], doze: ['ui', -7], draw: ['pageTurn', 3], hand: ['rustle', 0], help: ['clap', 0], show: ['jump', -5], pat: ['bump', 5], boing: ['jump', -3], giggle: ['talk', -5], roll: ['stoneShift', -2], hop: ['jump', 0], paw: ['heal', 5], toot: ['whistle', -7], flop: ['houseFall', -3], gulp: ['bump', 7], wind: ['rustle', -5], straw: ['rustle', 4], bird: ['whistle', 3] }
+const CUES = { song: ['heal', -3], doze: ['ui', -7], draw: ['pageTurn', 3], hand: ['rustle', 0], help: ['jump', 3], show: ['jump', -5], pat: ['bump', 5], boing: ['jump', -3], giggle: ['talk', -5], roll: ['stoneShift', -2], hop: ['jump', 0], paw: ['heal', 5], toot: ['whistle', -7], flop: ['houseFall', -3], gulp: ['bump', 7], wind: ['rustle', -5], straw: ['rustle', 4], bird: ['whistle', 3] }
 // These come from the trainer who makes them, the others from Snorlax.
 const OWN_SOUNDS = new Set(['gulp', 'wind', 'straw', 'bird', 'toot'])
 // Number of a sound -> its time. A restarted server counts from the beginning, at other times.
@@ -685,8 +672,8 @@ export function sounds(state, me) {
     if (heard.get(id) === at || m.now < at) continue
     heard.set(id, at)
     if (!plays || m.now - at > 1.2 || !CUES[kind]) continue
-    const [cue, pitch] = kind === 'hand' && extra === 'flute' ? ['whistle', [0, 4, 7, 12][(m.move?.n || 1) - 1 & 3]] : kind === 'help' && extra === 'bread' ? ['rustle', 6] : CUES[kind]
-    const by = OWN_SOUNDS.has(kind) && state.players[seat], from = by && by.region === mine.region ? by.pos : ['hop', 'flop', 'boing'].includes(kind) && m.nap ? [px(NAPS[m.nap][0]), px(NAPS[m.nap][1])] : LANE
+    const [cue, pitch] = kind === 'hand' && extra === 'flute' ? ['whistle', [0, 4, 7, 12][(m.move?.n || 1) - 1 & 3]] : CUES[kind]
+    const by = OWN_SOUNDS.has(kind) && state.players[seat], from = by && by.region === mine.region ? by.pos : ['hop', 'flop', 'boing', 'paw'].includes(kind) && m.nap ? [px(NAPS[m.nap][0]), px(NAPS[m.nap][1])] : LANE
     const volume = clamp(1.25 - Math.min(...ears.map(p => gap(p, from))) / 400, 0, 1)
     if (volume > .03) out.push([cue, { pitch, volume }])
   }

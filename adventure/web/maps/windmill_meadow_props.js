@@ -63,15 +63,21 @@ function hedge(p, v) {
   p.edge(); p.shadow(1, 1, 14, 3)
 }
 
-// An arm of the green scarecrow, s: -1 west, 1 east; the mitten full of straw is at (x, y) from its foot.
-export const strawArm = (s, x, y) => () => {
-  const p = new Pix(84, 82, 42, 75), coat = STRAWMEN[2], dx = x - s * 9, dy = y + 38, r = Math.hypot(dx, dy), [u, v] = [dx / r, dy / r], q = (a, w) => [s * 9 + u * a - v * w, -38 + v * a + u * w]
-  p.poly([q(-1, -5), q(r - 4, -5.5), q(r - 4, 5.5), q(-1, 5)], coat, s < 0 ? 4 : 2)
-  for (let i = -2; i <= 2; i++) p.line(...q(r - 4, i * 2), ...q(r + 1, i * 2.6), STRAW, 4, 1)
-  p.ball(x, y, 5, 4.6, GOLD); p.ball(x + s * -1, y - 4, 2, 2.6, GOLD)
+const STRAWMEN = [BLUE, '#8f5a9e', '#5d8f4a']
+function strawman(p, v) {
+  const coat = STRAWMEN[v]
+  p.post(-2, -50, 4, 51, WOOD); p.line(-25, -38, 25, -40, WOOD, 3, 3)
+  p.poly([[-11, -42], [11, -42], [15, -14], [-15, -14]], coat, (x, y) => (x < -3 ? 4 : x < 7 ? 3 : 2) - (y > -17 ? 1 : 0)); p.poly([[-24, -43], [-9, -43], [-9, -33], [-23, -34]], coat, 4); p.poly([[9, -43], [24, -45], [23, -35], [9, -33]], coat, 2)
+  for (let i = 0; i < 9; i++) p.line(-14 + i * 3.4, -15, -16 + i * 3.8, -7 - (i % 3), STRAW, i % 2 ? 5 : 3, 2)
+  for (let i = -2; i <= 2; i++) { p.line(-24, -39, -32, -39 + i * 3, STRAW, 4, 1); p.line(24, -40, 32, -41 + i * 3, STRAW, 3, 1) }
+  p.fill(-9, -28, 7, 7, RED, 3); p.fill(-9, -28, 7, 1, CREAM, 4); p.fill(4, -24, 6, 6, GOLD, 3)
+  p.ball(0, -51, 10, 9, SACK); p.ball(-4, -52, 1.6, 2, DARK, { lo: 0, flat: 1 }); p.ball(4, -52, 1.6, 2, DARK, { lo: 0, flat: 1 })
+  for (let x = -4; x <= 4; x++) p.set(x, -46 - Math.abs(x) * .3, K(DARK)[0]); p.fill(-7, -49, 3, 2, '#f0a08c', 3); p.fill(5, -49, 3, 2, '#f0a08c', 3)
+  for (let i = -4; i <= 4; i++) p.line(i * 2, -58, i * 2.8, -63 - (i & 1) * 2, STRAW, i < 0 ? 5 : 3, 1)
   return p.edge()
 }
-export const STRAWMEN = [BLUE, '#8f5a9e', '#5d8f4a']
+// The green one sways when somebody greets it, so windmill_meadow_live.js draws it.
+export const greenman = () => strawman(new Pix(68, 82, 34, 75), 2)
 export const PROPS = {
   sacks: [46, 40, 20, 33, p => { sack(p, 9, -3, .85, BLUE); sack(p, -6, 0, 1); sack(p, 13, 2, .8, GOLD); p.edge().shadow(3, 1, 19, 5) }],
   millcart: [86, 48, 30, 40, p => {
@@ -126,21 +132,7 @@ export const PROPS = {
     p.plank(-12, -13, 50, 6, WOOD, 4); p.post(-9, -8, 5, 9, DARK); p.post(30, -8, 5, 9, DARK); p.plank(-11, -25, 48, 5, WOOD, 3); p.post(-9, -27, 3, 15, WOOD); p.post(32, -27, 3, 15, WOOD)
     p.ball(44, -4, 4, 4, RED); p.fill(41, -5, 7, 2, CREAM, 4); p.edge().shadow(13, 1, 29, 4)
   }],
-  strawman: [68, 82, 34, 75, (p, v) => {
-    const coat = STRAWMEN[v % 3]
-    p.post(-2, -50, 4, 51, WOOD); if (v % 3 !== 2) p.line(-25, -38, 25, -40, WOOD, 3, 3)
-    p.poly([[-11, -42], [11, -42], [15, -14], [-15, -14]], coat, (x, y) => (x < -3 ? 4 : x < 7 ? 3 : 2) - (y > -17 ? 1 : 0));
-    // The green one holds out its hands to whoever comes: strawArm, drawn by strawman in windmill_meadow_live.js.
-    const stiff = v % 3 !== 2
-    if (stiff) { p.poly([[-24, -43], [-9, -43], [-9, -33], [-23, -34]], coat, 4); p.poly([[9, -43], [24, -45], [23, -35], [9, -33]], coat, 2) }
-    for (let i = 0; i < 9; i++) p.line(-14 + i * 3.4, -15, -16 + i * 3.8, -7 - (i % 3), STRAW, i % 2 ? 5 : 3, 2)
-    if (stiff) for (let i = -2; i <= 2; i++) { p.line(-24, -39, -32, -39 + i * 3, STRAW, 4, 1); p.line(24, -40, 32, -41 + i * 3, STRAW, 3, 1) }
-    p.fill(-9, -28, 7, 7, RED, 3); p.fill(-9, -28, 7, 1, CREAM, 4); p.fill(4, -24, 6, 6, GOLD, 3)
-    p.ball(0, -51, 10, 9, SACK); p.ball(-4, -52, 1.6, 2, DARK, { lo: 0, flat: 1 }); p.ball(4, -52, 1.6, 2, DARK, { lo: 0, flat: 1 })
-    for (let x = -4; x <= 4; x++) p.set(x, -46 - Math.abs(x) * .3, K(DARK)[0]); p.fill(-7, -49, 3, 2, '#f0a08c', 3); p.fill(5, -49, 3, 2, '#f0a08c', 3)
-    for (let i = -4; i <= 4; i++) p.line(i * 2, -58, i * 2.8, -63 - (i & 1) * 2, STRAW, i < 0 ? 5 : 3, 1)
-    p.edge().shadow(1, 1, 14, 4)
-  }],
+  strawman: [68, 82, 34, 75, (p, v) => { if (v % 3 < 2) strawman(p, v % 3); p.shadow(1, 1, 14, 4) }],
   // Where a stook is built: a mat, loose stalks and a ball of twine.
   stook: [70, 30, 35, 22, p => {
     const r = rng(12)

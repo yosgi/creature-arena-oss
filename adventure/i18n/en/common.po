@@ -534,7 +534,7 @@ msgstr "Window Lamp"
 msgid "访客证机"
 msgstr "Visitor Pass Machine"
 
-#: server/stories/homes_data.py server/stories/maple_town.py
+#: server/stories/homes_data.py server/stories/maple_town.py server/stories/meadow.py server/world/maps/windmill_meadow.py
 msgid "打个招呼"
 msgstr "Say hello"
 
@@ -601,10 +601,6 @@ msgstr "Flower shop"
 #: server/stories/maple_town.py web/field/mate.js
 msgid "收下"
 msgstr "Accept it"
-
-#: server/stories/meadow.py server/world/maps/windmill_meadow.py
-msgid "握握手"
-msgstr "Shake hands"
 
 #: server/stories/meadow.py server/stories/tide.py
 msgid "面粉可不等人！"

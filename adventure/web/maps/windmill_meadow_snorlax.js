@@ -67,7 +67,7 @@ function hollow(p, cx, cy, rx, ry) {
 
 // On its back, head to the west, feet to the east. breath 0..1 lifts the belly; roll shifts it.
 export const LIE = [164, 104, 78, 94]
-export function lie(breath = 0, { eyes = 'shut', mouth = breath > .5 ? 'snore' : 'smile', roll = 0, dent = null, arm = true } = {}) {
+export function lie(breath = 0, { eyes = 'shut', mouth = breath > .5 ? 'snore' : 'smile', roll = 0, dent = null, arm = true, ears = 0 } = {}) {
   const p = new Pix(...LIE), up = breath * 9, x = roll * 5
   p.ball(6, -20, 58, 21, FUR)                              // the back on the ground
   p.ball(8 + x, -33 - up * .5, 46, 30 + up * .5, FUR)      // the belly's fur rim
@@ -77,7 +77,7 @@ export function lie(breath = 0, { eyes = 'shut', mouth = breath > .5 ? 'snore' :
   arc(p, 8 + x - 26, 8 + x + 26, q => -13 - ((q - 8 - x) / 26) ** 2 * 5, K(CREAM)[1])
   p.ball(10 + x, -27 - up * .7, 1.6, 1.2, SOLE, { lo: 1 })
   foot(p, 60 + x * .3, -15 - Math.max(0, x) * .5); foot(p, 45 + x * .3, -11 - Math.max(0, x) * .25, 1.05)
-  ear(p, -66, -47, -1); ear(p, -40, -52, 1)
+  ear(p, -66, -47, -1); ear(p, -40 + ears, -52 + Math.abs(ears), 1 + ears)
   p.ball(-52, -26, 24, 23, FUR)
   face(p, -52, -24, { eyes, mouth, tilt: -.12 + roll * .05, turn: .2 + roll * .28 })
   // The near arm lies across the side of the belly.
@@ -98,17 +98,6 @@ export function pat(k, up, part) {
   // The claws lie on the belly at rest and bend down over the hair.
   if (k > .5) for (const d of [-5, 0, 5]) p.poly([[x + d - 1, y + 5], [x + d + 3, y + 5], [x + d + 1, y + 11 - Math.abs(d) * .3]], CLAW, 4)
   else claws(p, x + 3, y, 5, 1.6)
-  return p
-}
-
-// The same arm with its paw held out to somebody who shakes it (paw_place in meadow_play.py); low: how far
-// down, 7 to a hand beside its belly, 15 to somebody in front of it in the lane.
-// k: from its side (0) to their hand (1), dy: up and down with it.
-export function clasp(k, dy, low = 7) {
-  const p = new Pix(84, 78, 64, 64), x0 = -29, y0 = -13, x = -9 + 2 * k, y = -13 + low * k + dy
-  limb(p, [[x0, y0, 9.5], [(x0 + x) / 2, (y0 + y) / 2 - 1, 10], [x, y, 8.5]])
-  p.edge(.4)
-  claws(p, x + 3, y, 5, 1.6)
   return p
 }
 

@@ -30,8 +30,8 @@ def node(script):
 
 class View(unittest.TestCase):
     def test_both_have_their_hands_on_what_they_do_with_snorlax(self):
-        """Pushing touches its cheek, the bread and the flute are held, the friend fans or claps; nobody
-        holds anything before or after."""
+        """Pushing touches its cheek, the bread and the flute are held; the friend, and everybody
+        before and after, keeps their hands to themselves."""
         got = node('''
           const at=[[1260,556],[1260,588]], out={}
           const go=(name,t0,more,i,secs)=>{ const s={players:[{region:5},{region:5}],scene:{trip:{mead:mead(t0,more)}}}; let h
@@ -45,10 +45,10 @@ class View(unittest.TestCase):
           go('flute',60,move('flute','hands',2,60),0,.8); go('clap',60,move('flute','hands',2,60),1,.8); go('rest',60,move('flute','hands',2,60),1,3)
           go('eaten',80,move('bread','show',4,80),0,3); go('gone',100,{gone:true,...move('bread','hands',2,100)},0,1)
           console.log(JSON.stringify(out))''')
-        self.assertEqual([None]*4, [got[k] for k in ('nothing', 'rest', 'eaten', 'gone')])
+        self.assertEqual([None]*6, [got[k] for k in ('nothing', 'fan', 'clap', 'rest', 'eaten', 'gone')])
         self.assertEqual([29, 36], [got[k][0] for k in ('push', 'push2')])
         self.assertGreaterEqual(got['bread'][0], 8)
-        for k in ('push', 'push2', 'bread', 'fan', 'flute', 'clap'):
+        for k in ('push', 'push2', 'bread', 'flute'):
             self.assertEqual(6, got[k][2], k)
             for x, y in got[k][1]:
                 self.assertTrue(6 <= x <= 13 and -24 <= y <= -2, (k, x, y))
@@ -174,7 +174,7 @@ class View(unittest.TestCase):
             const worn=kind==='wind'||kind==='spin'?[null,null]:[kind,kind], t=100
             const s={solo:false,players:[{region:5},{region:5}],scene:{trip:{spots:[{id:who,x:52,y:24}],mead:{now:t,worn,fx:[[1,kind,t-a,0,who]]}}}}
             const o=[]; drawn.length=0; S.draw(art,c,o,s.scene.trip,view,at,t); const flies=o.length
-            const both=[0,1].map(i=>{ const h=S.holds(art,c,s,i,at,0,null,t); h?.under?.(art); h?.over?.(art); return h&&h.hands.filter(Boolean) })
+            const both=[0,1].map(i=>{ const h=S.holds(art,c,s,i,at,0,null,t); h?.under?.(art); h?.over?.(art); return h&&(h.hands||[]).filter(Boolean) })
             const walks=S.holds(art,c,s,0,at,0,3,t)
             out[kind+a]=[both,flies,S.nameLift(s,0,t),walks]
           }
@@ -184,12 +184,10 @@ class View(unittest.TestCase):
             over = a > {'bird': 1.6, 'spin': 4}.get(kind, 3)
             self.assertEqual([over, over], [h is None for h in hands], key)
             self.assertIsNone(walks)  # whoever walks off has the hands free
-            for x, y in [q for h in hands if h for q in h]:
-                self.assertTrue(8 <= abs(x) <= 13 and -24 <= y <= -2, (key, x, y))
+            self.assertFalse([q for h in hands if h for q in h], key)  # turning, hopping and waiting: no arms
             self.assertEqual(2 if kind != 'wind' and (kind, a) in (('straw', .6), ('bird', 1.3)) else 0, flies, key)
             landed = kind in ('straw', 'bird') and a >= (.95 if kind == 'straw' else 1.5)
             self.assertEqual({'straw': 9, 'bird': 22}.get(kind) if landed else 0, lift, key)  # the name makes room
-        self.assertLessEqual(got['wind2'][0][0][0][1], -14)  # up in the wind
 
     def test_sounds_go_on_after_a_restart_of_the_server(self):
         got = node('''
@@ -265,10 +263,10 @@ class View(unittest.TestCase):
         self.assertEqual(1, couch)  # one screen for two: the closer one counts
         self.assertEqual([1, 0], [own, others])  # a whistle comes from whoever whistles
 
-    def test_no_hands_clap_for_a_friend_who_is_elsewhere(self):
+    def test_a_friend_who_helps_hops(self):
         got = node('''
-          const at=both=>!!S.holds(art,c,{players:[{region:5},{region:5}],scene:{trip:{mead:mead(10,{move:{way:'flute',phase:'hands',at:9.6,n:2,lead:0,both}})}}},1,[[1250,590],[1230,600]],6,null,100)
-          console.log(JSON.stringify([at(true),at(false)]))''')
+          const at=seat=>S.lift({players:[{region:5},{region:5}],scene:{trip:{mead:mead(10,{fx:[[1,'help',9.8,1,'flute']],move:{way:'flute',phase:'hands',at:9.6,n:2,lead:0,both:true}})}}},seat,100)>3
+          console.log(JSON.stringify([at(1),at(0)]))''')
         self.assertEqual([True, False], got)
 
     def test_the_captain_is_in_one_place_only(self):

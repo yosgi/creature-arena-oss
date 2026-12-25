@@ -24,10 +24,6 @@ msgid "捡起来吹吹看"
 msgstr "Pick it up and try"
 
 #: server/stories/meadow.py
-msgid "大手掌"
-msgstr "Big paw"
-
-#: server/stories/meadow.py
 msgid "一起推"
 msgstr "Push together"
 
@@ -105,8 +101,8 @@ msgstr "Hold it closer"
 
 #. said by 递近一点
 #: server/stories/meadow_data.py
-msgid "扇扇香味"
-msgstr "Fan the smell"
+msgid "喊它起来"
+msgstr "Call it"
 
 #: server/stories/meadow_data.py
 msgid "吹一声"
@@ -114,8 +110,8 @@ msgstr "Play a note"
 
 #. said by 吹一声
 #: server/stories/meadow_data.py
-msgid "拍手打拍子"
-msgstr "Clap the beat"
+msgid "跟着跳一跳"
+msgstr "Hop along"
 
 #. said by 旁白
 #: server/stories/meadow_data.py
@@ -631,16 +627,16 @@ msgid "木牌上画着一条船，船底写着「我出门啦，回来再载你�
 msgstr "Someone drew a boat on the sign. Under its hull it says “I’m out! I’ll take you when I’m back.”"
 
 #: server/stories/meadow_data.py
-msgid "……唔……手，暖的……"
-msgstr "...Mm... warm... hand..."
+msgid "……唔……谁呀……"
+msgstr "...mm... who is it..."
 
 #: server/stories/meadow_data.py
 msgid "……不给……这块是我的……"
 msgstr "...No... this piece is mine..."
 
 #: server/stories/meadow_data.py
-msgid "……握紧点……要起风了……"
-msgstr "...Hold tight... wind’s coming..."
+msgid "……呼……起风了……"
+msgstr "...zzz... the wind is up..."
 
 #: server/stories/meadow_data.py
 msgid "动了动了！……它怎么又翻回来了！"
@@ -1356,8 +1352,8 @@ msgid "跟他一起试风向"
 msgstr "Test the wind with him"
 
 #: server/stories/meadow_folk.py
-msgid "帮她接一捆麦子"
-msgstr "Catch a sheaf for her"
+msgid "让她扔一捆过来"
+msgstr "Have a sheaf thrown over"
 
 #: server/stories/meadow_folk.py
 msgid "跟他学吹口哨"
@@ -1384,8 +1380,8 @@ msgid "停！……谁在动？地在动！"
 msgstr "Stop! ...Who’s moving? The ground is!"
 
 #: server/stories/meadow_folk.py
-msgid "接住。……接一半。"
-msgstr "Catch. ...Half caught."
+msgid "来了。……洒了一半。"
+msgstr "Here it comes. ...Half of it spilled."
 
 #: server/stories/meadow_folk.py
 msgid "哈哈！队长看上你的头发了！"
@@ -1400,8 +1396,8 @@ msgid "在风向袋底下看风。他说每一阵风脾气都不一样。"
 msgstr "Watches the wind under the windsock. He says no two winds have the same temper."
 
 #: server/stories/meadow_folk.py
-msgid "教我们舔湿手指试风向。风真的来了。"
-msgstr "Taught us to test the wind with a wet finger. And the wind really came."
+msgid "教我们站着不动，等风。风真的来了。"
+msgstr "Taught us to stand still and wait for the wind. And the wind really came."
 
 #: server/stories/meadow_folk.py
 msgid "把刻着「蒲」字的竹笛送给了我们。"
@@ -1412,8 +1408,8 @@ msgid "一个人割一整片麦子，一句话最多四个字。"
 msgstr "Cuts a whole field alone and never uses more than a few words."
 
 #: server/stories/meadow_folk.py
-msgid "扔过来一捆麦子，我们接住了一半。"
-msgstr "Threw us a sheaf of wheat. We caught half of it."
+msgid "扔过来一捆麦子，一半洒在了我们头上。"
+msgstr "Threw us a sheaf of wheat. Half of it landed on our heads."
 
 #: server/stories/meadow_folk.py
 msgid "它们说吃完就走。"

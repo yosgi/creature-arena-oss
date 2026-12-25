@@ -16,7 +16,7 @@ WALK_SPEED = 58  # pixels a second
 
 # Ways with something to do first: how many presses, and what each of the two does.
 HANDS = 4
-HAND_VERBS = {'bread': ('递近一点', '扇扇香味'), 'flute': ('吹一声', '拍手打拍子')}
+HAND_VERBS = {'bread': ('递近一点', '喊它起来'), 'flute': ('吹一声', '跟着跳一跳')}
 HAND_AT = {'bread': (53, 24), 'flute': (52, 24)}
 HAND_GAP = .45  # seconds between two presses of one trainer
 HAND_WAIT = 5  # after this long without a press it goes on by itself
@@ -37,10 +37,10 @@ SLIDE = .7
 REACT = 2.6
 # Patting a head: the trainer steps under the paw, one after the other when both pushed.
 PAT = 2.2
-# Where one stands to shake its hand, from the ground point of the sleeping Snorlax, and the way one
-# looks: east of the hand, in the lane west of it, since the cart stands on the other side.
-PAW_AT, PAW_LANE = (15, 8, 2), (-25, 15, 6)
-PAW_REACH, SHAKE = 26, 2.4  # how near its hand comes first of all buttons; seconds it is shaken
+# Where one stands to say hello, beside its paw, from the ground point of the sleeping Snorlax, and the way one
+# looks: east of the hand, in the lane in front of it, since the cart stands on the other side.
+PAW_AT, PAW_LANE = (15, 8, 2), (-25, 15, 4)
+PAW_REACH, HELLO = 26, 2.4  # how near its paw this comes first of all buttons; seconds it takes
 LANE_AT = (1372, 595)  # that ground point in the lane (LANE in windmill_meadow_story.js)
 PAT_AT = (1356, 601)  # under the raised paw, beside its cheek (pat() in windmill_meadow_snorlax.js)
 PAT_LEAVE = (54, 26)  # and out of the way of the next one
@@ -196,8 +196,8 @@ SHUT = {
 # The cells their things lie on, besides that of the closed gate itself.
 SHUT_CELLS = {'shut_west': [(x, y) for x in (2, 3) for y in range(21, 27)] + [(4, 26)], 'shut_north': [(31, 5), (33, 5)]}
 
-# When somebody takes its paw. It sleeps on.
-PAWS = ('……唔……手，暖的……', '……不给……这块是我的……', '……握紧点……要起风了……')
+# When somebody says hello. It sleeps on.
+PAWS = ('……唔……谁呀……', '……不给……这块是我的……', '……呼……起风了……')
 
 # ---- Pushing, as Xiaosui sees it ----
 CHEERS = {'roll': '动了动了！……它怎么又翻回来了！', 'boing': '小心弹着——哎呀！', 'pat': '它拍你头呢！', 'giggle': '你挠着它痒痒了！'}

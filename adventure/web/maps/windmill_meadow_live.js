@@ -1,9 +1,9 @@
 // Windmill Meadow: what moves. LIVE is drawn on the props; scene() draws everything between them:
 // grain, straw boats on the ditch, kites, and the wind itself.
 import { Pix, K, clamp, CREAM, RED, BLUE, GOLD } from './pix.js'
-import { sheaf, strawArm } from './windmill_meadow_props.js'
+import { greenman, sheaf } from './windmill_meadow_props.js'
 import { rope } from './windmill_meadow_mill.js'
-import { TIED, TOSS, hands as HANDS, picking, pulling, shaken, tossing, wheel, worker } from './windmill_meadow_hands.js'
+import { TIED, TOSS, hands as HANDS, pulling, wheel, worker } from './windmill_meadow_hands.js'
 import { grain } from './windmill_meadow_grain.js'
 import { T, TAU, at, inside, jitter, nearest, sprite, stamped, step, wind } from './windmill_meadow_art.js'
 
@@ -35,12 +35,9 @@ const GIFTS = [null,
   ({ art }, u, y) => { for (let i = 0; i < 6; i++) art.rect(u - 8 + Math.cos(i) * 3, y + Math.sin(i) * 3, 3, 3, '#e2452f'); art.rect(u - 7, y + 1, 2, 2, '#3a2438') },
   ({ c, t, u: at }, u, v) => { const f = pinFrame(t, at, 5); stamped(c, sprite('pin1' + f, t, pinwheel(COLORS[1], f)), u, v) },
 ]
-// Where a gift is while somebody holds it, s seconds after the press.
-const gift = (who, s) => { const [x, y] = tossing(s); return [who.x + (who.face < 4 ? -1 : 1) * (x + 5), who.y + y - 2] }
-export const hands = { ...HANDS, mead_crow(E, x, y, s, side, row) {
-  const who = worker(row), n = row.n || 0
-  return { ...HANDS.mead_crow(E, x, y, s, side, row), under() { if (who?.side === side && s < TOSS && GIFTS[n]) GIFTS[n]({ ...E, u: 204 }, ...gift({ ...who, x, y }, s).map(Math.round), .3) } }
-} }
+// A gift comes from whoever gives it.
+const gift = who => [who.x + (who.face < 4 ? -1 : 1) * 10, who.y - 14]
+export const hands = HANDS
 export const LIVE = {
   postlamp(E, u, v) { lantern(E, u + 14, v - 42) },
   // The lamp somebody leaves on the cloth for the night.
@@ -90,14 +87,18 @@ export const LIVE = {
   // Dressed by whoever comes by, one thing after the other; fresh again every morning.
   strawman({ art, c, t, row, dark, wet = 0 }, u, v, o, k) {
     const { n, ago } = drawn(k ? null : row('mead_crow')), blow = wind(u, v, t, wet), has = i => k ? i < 2 : n >= i
-    // What it gets now is thrown from the hand in an arc. (x, y): how far it still is from its place.
-    const who = k ? null : worker(row('mead_crow')), fly = clamp((ago - TOSS) / .32, 0, 1), [hx, hy] = who ? gift(who, TOSS) : [0, 0]
+    // What it gets now flies over in an arc. (x, y): how far it still is from its place.
+    const who = k ? null : worker(row('mead_crow')), fly = clamp((ago - TOSS) / .32, 0, 1), [hx, hy] = who ? gift(who) : [0, 0]
     const gap = (i, x, y) => k || n !== i || ago > 2 ? [0, 0] : who ? [(hx - x) * (1 - fly), (hy - y) * (1 - fly) - Math.sin(fly * Math.PI) * 9] : [0, -Math.max(0, 1 - ago * 3) * 16]
     const put = (i, x, y) => { if (who && n === i && ago < TOSS) return; const [a, b] = gap(i, x, y); GIFTS[i]({ art, c, t, u }, Math.round(x + a), Math.round(y + b), blow) }
     if (k === 2) {
-      for (const s of [-1, 1]) { const [x, y] = shaken(s, t); stamped(c, sprite('strawarm' + [s, x, y], t, strawArm(s, x, y)), u, v) }  // the one in the vegetables wears a pot, with a spoon on its handle to frighten the birds
-      art.rect(u - 10, v - 63, 20, 9, '#6d7884'); art.rect(u - 10, v - 63, 20, 2, '#b5c0c8'); art.rect(u - 12, v - 55, 24, 2, '#4f5863'); art.rect(u + 10, v - 61, 8, 3, '#4f5863')
-      const a = Math.sin(t * 2) * blow * .8; art.line(u + 16, v - 59, u + 16 + Math.sin(a) * 9, v - 59 + Math.cos(a) * 9, '#8d99a4', 2); art.oval(u + 16 + Math.sin(a) * 11, v - 59 + Math.cos(a) * 11, 3, 4, '#b5c0c8')
+      // The one in the vegetables wears a pot, with a spoon on its handle to frighten the birds. It sways when it is greeted.
+      const since = row('mead_green')?.ago ?? 99, a = Math.sin(t * 2) * blow * .8
+      c.save(); c.translate(u, v); if (since < 3) c.rotate(Math.sin(since * 9) * .1 * Math.exp(-since * 1.5))
+      stamped(c, sprite('greenman', t, greenman), 0, 0)
+      art.rect(-10, -63, 20, 9, '#6d7884'); art.rect(-10, -63, 20, 2, '#b5c0c8'); art.rect(-12, -55, 24, 2, '#4f5863'); art.rect(10, -61, 8, 3, '#4f5863')
+      art.line(16, -59, 16 + Math.sin(a) * 9, -59 + Math.cos(a) * 9, '#8d99a4', 2); art.oval(16 + Math.sin(a) * 11, -59 + Math.cos(a) * 11, 3, 4, '#b5c0c8')
+      c.restore()
       return
     }
     if (has(1)) put(1, u, v - 63)
@@ -166,13 +167,12 @@ function pins({ c, t, row, look, people, objects, view, art, keep, wet = 0 }) {
     const wave = Math.max(0, 1 - Math.abs(ago - 1 - (n - 1 - i) * .16) * .9), close = nearest(people, x, y) < 44 ? 1 : 0
     const spin = spins[i] ??= { a: i }, dt = step(spin, t)
     spin.v = (spin.v ?? 2) + ((2 + wind(x, y, t, wet) * 9 + wave * 26 + close * 26) - (spin.v ?? 2)) * Math.min(1, dt * (close ? 9 : 1.6)); spin.a += spin.v * dt
-    const f = Math.floor(spin.a * 1.5) % 6, last = i === n - 1 && barrel, who = last && worker(row('mead_pins')), k = last ? clamp((ago - TOSS) / .8, 0, 1) : 1
-    if (last && ago < .25) return // still in the barrel
-    const [hx, hy] = picking(ago), hand = who && [who.x + (who.face < 4 ? -1 : 1) * hx, who.y + hy + 26], from = hand || (barrel ? at(barrel[1], barrel[2]) : [x, y])
+    const f = Math.floor(spin.a * 1.5) % 6, last = i === n - 1 && barrel, k = last ? clamp((ago - TOSS) / .8, 0, 1) : 1
+    if (last && ago < TOSS) return // still in the barrel
+    const from = barrel ? at(barrel[1], barrel[2]) : [x, y]
     const u = from[0] + (x - from[0]) * k, w = from[1] - 16 + (y - from[1] + 16) * k, lift = Math.sin(k * Math.PI) * 46
     if (ago < 6) keep?.([x - 14, y - 46, x + 14, y])  // everybody looks at the row now
-    const held = hand && ago < TOSS  // behind the fingers
-    objects.push([held ? who.y + 2 : k < 1 ? 1e5 : y, () => { if (k < 1 && !held) art.oval(u, w, 5, 2, '#1b2a2c33'); stamped(c, sprite('pin' + i % 4 + f, t, pinwheel(COLORS[i % 4], f)), u, w - lift) }])
+    objects.push([k < 1 ? 1e5 : y, () => { if (k < 1) art.oval(u, w, 5, 2, '#1b2a2c33'); stamped(c, sprite('pin' + i % 4 + f, t, pinwheel(COLORS[i % 4], f)), u, w - lift) }])
   })
 }
 

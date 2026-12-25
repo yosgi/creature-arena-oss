@@ -10,6 +10,7 @@ next day it is gone.
 """
 from math import dist, hypot
 
+from field.movement import direction
 from i18n import say
 from stories.episode import Episode
 from world import map_detail
@@ -180,7 +181,8 @@ class MapPlay:
         do = s['do']
         if do == 'seat':
             return self.play_sit(i, s)
-        self.players[i]['face'] = s.get('face', 4)
+        me = self.players[i]
+        me['face'] = s.get('face', 4) or direction(x-me['pos'][0], y-me['pos'][1])  # 0: towards it
         self.play_at[key] = self.now
         if 'work' in s or 'eye' in s:
             # Each takes the nearer side, unless the other one works or stands there; with `first` the

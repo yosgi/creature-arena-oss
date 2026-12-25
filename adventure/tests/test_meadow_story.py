@@ -374,7 +374,7 @@ class Push(unittest.TestCase):
             if any(row[0] in ('A', 'B') for row in f.mead_says):
                 self.assertFalse(any(f.speech))
 
-    def test_its_hand_is_reached_from_every_side_in_every_nap(self):
+    def test_its_paw_is_reached_from_every_side_in_every_nap(self):
         for way in (None, *NAPS):
             f = game()
             f.flags['meadow_met'] = '1'
@@ -388,10 +388,10 @@ class Push(unittest.TestCase):
                 self.assertEqual('mead_paw', f.road_actions(0, MEADOW)[0]['id'])
                 f.act(0, 'site', 'mead_paw')
                 self.assertTrue(run(f, 2, lambda: f.mead_paw['at']), (way, dx, dy))
-                self.assertEqual(2 if way else 6, f.players[0]['face'])
+                self.assertEqual(2 if way else 4, f.players[0]['face'])
                 run(f, 3)
 
-    def test_its_hand_can_be_shaken(self):
+    def test_it_answers_a_hello(self):
         for woken in (False, True):
             f = game()
             f.flags['meadow_met'] = '1'

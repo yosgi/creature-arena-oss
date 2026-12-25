@@ -58,7 +58,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.mead_walk = None  # its way to the new place: dict(at, path, long)
         self.mead_wild_day = None  # the day whose wild partners have made room for it
         self.mead_shove = [None, None]  # when this trainer began to push
-        self.mead_paw, self.mead_shakes = None, 0  # who shakes its hand: dict(seat, at), and how often it was shaken
+        self.mead_paw, self.mead_hellos = None, 0  # who says hello to it: dict(seat, at), and how often somebody did
         self.mead_react = None  # what the push did: dict(kind, at, seats)
         self.mead_pat = None  # a pat on the head: dict(seats still to come, at, said)
         self.mead_slide = [None, None]  # being thrown back: (at, from, to)
@@ -352,9 +352,9 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             out.append(dict(id=key, z=z, x=x, y=y, name=name, kind='story', form='', level=0, verb=verb,
                             reach=reach, quiet=True, mead=key, **more))
         if self.hand_free(i) and self.at_paw(i):
-            # Also while it is shaken: whoever presses once more must not start a battle with it.
+            # Also while it answers: whoever presses once more must not start a battle with it.
             x, y = self.paw_place()
-            offer(PAW, (x-TILE/2)/TILE, (y-TILE/2)/TILE, '大手掌', '握握手', PAW_REACH+4, first=True)
+            offer(PAW, (x-TILE/2)/TILE, (y-TILE/2)/TILE, '卡比兽', '打个招呼', PAW_REACH+4, first=True)
         if self.road_holds(i):
             return out
         for way in self.shut_roads():

@@ -134,7 +134,7 @@ SHU_CELL = (3, 9)
 BED = {MAILI_BED: ('嘘——队长在我帽子里。它也睡了。', '小穗姐说，睡在面粉袋上，会梦见下雪。'),
        SHU_MILL: ('……十一，十二……我在梦里赢了……', '别关磨盘……它一停，我就醒……')}
 # What the two can do with them: effect, button.
-GIFTS = {PU: ('wind', '跟他一起试风向'), DUO: ('straw', '帮她接一捆麦子'), MAILI: ('bird', '跟他学吹口哨'),
+GIFTS = {PU: ('wind', '跟他一起试风向'), DUO: ('straw', '让她扔一捆过来'), MAILI: ('bird', '跟他学吹口哨'),
          SHU: ('spin', '跟他一起转')}
 CLOSED = ('knight', 'gold_armor')  # nobody sees a drawn face inside these helmets
 GIFT_WHILE = {PU: ('wind', 'pipe'), DUO: ('cut',), MAILI: ('scare', 'feed', 'rest'), SHU: ('spin', 'old')}
@@ -369,7 +369,7 @@ class MeadowFolk:
             self.mead_say(key, '停！……谁在动？地在动！', 2.4)
         elif kind == 'straw':
             self.mead_wear(seats, 'straw', STRAW_TIME)
-            self.mead_say(key, '接住。……接一半。')
+            self.mead_say(key, '来了。……洒了一半。')
         else:
             self.mead_wear(seats, 'bird', BIRD_TIME)
             self.mead_say(key, '哈哈！队长看上你的头发了！')
@@ -382,12 +382,12 @@ class MeadowFolk:
 CARDS = {
     PU: dict(name='蒲爷爷', look=LOOKS[PU], zone=MEADOW, line='你挡着东南风了。', moments=[
         ('mead_met:'+PU, '在风向袋底下看风。他说每一阵风脾气都不一样。'),
-        ('mead_did:wind', '教我们舔湿手指试风向。风真的来了。'),
+        ('mead_did:wind', '教我们站着不动，等风。风真的来了。'),
         ('mead_news:%s:flute' % PU, '把刻着「蒲」字的竹笛送给了我们。'),
     ]),
     DUO: dict(name='阿垛', look=LOOKS[DUO], zone=MEADOW, line='踩着了。', moments=[
         ('mead_met:'+DUO, '一个人割一整片麦子，一句话最多四个字。'),
-        ('mead_did:straw', '扔过来一捆麦子，我们接住了一半。'),
+        ('mead_did:straw', '扔过来一捆麦子，一半洒在了我们头上。'),
     ]),
     MAILI: dict(name='麦粒', look=LOOKS[MAILI], zone=MEADOW, line='它们说吃完就走。', moments=[
         ('mead_met:'+MAILI, '麦子的弟弟，负责赶鸟，把鸟全喂胖了。'),
