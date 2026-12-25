@@ -39,7 +39,9 @@ export default {
       if (d < wide * (.55 + a * .75)) r(x + i, y + j, 2, 2, (a < .35 ? '#c9a873' : a < .75 ? '#d6b583' : '#b8b06c') + (d < wide * .5 ? 'dd' : '99'))
     }
   },
-  // Two wheel ruts that wander a little apart from the middle of the lane.
+  // Two wheel ruts that wander a little apart from the middle of the lane. At the western entrance they
+  // look as on the road of the windmill meadow, which arrives there: darker, with a strip of grass
+  // between them (ruts in windmill_meadow_ground.js). Both fade into the lane of the ranch.
   ruts(r, x, y, q) {
     if (q.rows[q.y][q.x] !== '=') return
     const near = nearby(q, 2.2)
@@ -48,10 +50,12 @@ export default {
       const X = q.x + i / 24 - .5, Y = q.y + j / 24 - .5
       let d = 9
       for (const n of near) d = Math.min(d, seg(X, Y, q.v[n - 1], q.v[n]))
-      if (Math.min(Math.hypot(X - q.v[0][0], Y - q.v[0][1]), Math.hypot(X - q.v.at(-1)[0], Y - q.v.at(-1)[1])) < .7) continue
+      const west = q.v[0][0] < 3 ? Math.max(0, Math.min(1, (10 - X) / 5)) : 0, as = west > h2(q.x * 12 + i / 2, q.y * 12 + j / 2, 26)
+      if (as && d < .19 + h2(q.x * 12 + i / 2, q.y * 12 + j / 2, 27) * .07 && h2(Math.floor(X * 1.1 + 9), 1, 7) < .8) { r(x + i, y + j, 2, 2, ['#8fb552', '#7da347', '#a9c95f'][h2(q.x * 12 + i / 2, q.y * 12 + j / 2, 29) * 3 | 0]); continue }
+      if (!west && Math.min(Math.hypot(X - q.v[0][0], Y - q.v[0][1]), Math.hypot(X - q.v.at(-1)[0], Y - q.v.at(-1)[1])) < .7) continue
       const off = d - .5 - Math.sin((X + Y) * .9) * .05
-      if (h2(q.x * 3 + (i >> 3), q.y * 3 + (j >> 3), 25) < .16) continue
-      if (Math.abs(off) < .075) r(x + i, y + j, 2, 2, off < 0 ? '#a57c50aa' : '#b88d5caa')
+      if (!as && h2(q.x * 3 + (i >> 3), q.y * 3 + (j >> 3), 25) < .16) continue
+      if (Math.abs(off) < .075) r(x + i, y + j, 2, 2, as ? off < 0 ? '#a37440' : '#b18249' : off < 0 ? '#a57c50aa' : '#b88d5caa')
       else if (off > 0 && off < .15) r(x + i, y + j, 2, 2, '#ecd2a0aa')
     }
   },
