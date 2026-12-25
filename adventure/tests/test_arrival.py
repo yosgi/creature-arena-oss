@@ -274,9 +274,11 @@ class Page(unittest.TestCase):
           T.updateStory(point(2,3)); now+=3000; res.push(tap())
           // The friend pressed: the whole line is there for both.
           T.updateStory(point(3,3)); now+=600; const before=T.talkInfo().early; T.talkShown(); const after=T.talkInfo().early; now+=130; res.push(tap())
-          out([res,before,after])""")
+          // Right after the friend turned the page a press counts too, as long as it can only show the line.
+          T.talkGo(2); const coming=T.talkHeld(); now+=50; T.talkShown(); now+=130; const shown=T.talkHeld()
+          out([res,before,after,coming,shown])""")
         self.assertEqual([[['1 / 3', True], ['1 / 3', True], ['2 / 3', True], ['2 / 3', True], ['3 / 3', True],
-                           ['2 / 3', True], ['2 / 3', True]], False, True], got)
+                           ['2 / 3', True], ['2 / 3', True]], False, True, False, True], got)
 
     def test_a_region_that_arrives_during_a_battle_is_entered_afterwards(self):
         """The buttons of the field are gone then; the answer used to be lost, and the player stood in the dark for good."""

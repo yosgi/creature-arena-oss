@@ -311,7 +311,8 @@ export function talkTogether(picked) {
   if(picked)document.body.dataset.talk='shared'
   else if(document.body.dataset.talk&&(talkInfo()||performance.now()>heldUntil))delete document.body.dataset.talk
 }
-export const talkHeld=()=>performance.now()<heldUntil
+// Not while a line is still coming: a press then only shows the rest of it.
+export const talkHeld=()=>performance.now()<heldUntil&&!lineHeld()
 const talkHold=()=>{heldUntil=performance.now()+TURN_HOLD}
 // The partner moved to this step: follow without a sound.
 export function talkGo(stage) {
