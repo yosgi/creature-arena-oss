@@ -154,8 +154,8 @@ PROPS = [('tt_fence', x+n, y, n % 3) for x, y, count in FENCES for n in range(co
     # The two beaches
     ('tt_slip', 9, 33, 6560), ('tt_pots', 4, 33), ('tt_stack', 13, 32, 3), ('tt_upturned', 5, 35, 0),
     ('tt_upturned', 59, 34, 1), ('tt_grass', 14, 34, 0), ('tt_grass', 28, 35, 2), ('tt_grass', 28, 32, 1),
-    ('tt_grass', 60, 36, 0), ('tt_grass', 3, 37, 1), ('tt_rock', 54, 33, 0), ('tt_rock', 2, 35, 1),
-    ('tt_shells', 5, 37), ('tt_tail', 56, 35),
+    ('tt_grass', 54, 36, 0), ('tt_grass', 3, 37, 1), ('tt_rock', 54, 33, 0), ('tt_rock', 2, 35, 1),
+    ('tt_shells', 5, 37), ('tt_tail', 59, 36),
     # The tall grass the story sends them to, open on all sides.
     ('tt_tuft', 43, 8, 0), ('tt_tuft', 45, 8, 1), ('tt_tuft', 46, 10, 2), ('tt_tuft', 42, 10, 1),
 ]
@@ -215,7 +215,7 @@ PLAY = [
          lines=dict(day='贝壳从小排到大，最后空着一个大圈。圈里写着：「还没找到这么大的」。',
                     night='贝壳从小排到大，照着月亮，一颗比一颗亮。最后那个圈还空着。',
                     rain='最大的那只贝壳接满了雨水，像一只小碗。')),
-    dict(id='tide_tail', at=(56, 36), do='look', verb='看看', name='沙堆里的尾巴',
+    dict(id='tide_tail', at=(59, 37), do='look', verb='看看', name='沙堆里的尾巴',
          lines=dict(day='沙堆里伸出一截粉色的尾巴，晃一下，又晃一下。旁边插着小牌子：「没丢，在睡觉」。',
                     night='尾巴还在这儿。小牌子换了一块：「还在睡」。',
                     rain='雨落在尾巴上，它一点也不在乎。小牌子上写着：「没丢，在睡觉」。')),

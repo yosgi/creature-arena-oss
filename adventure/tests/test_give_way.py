@@ -23,12 +23,13 @@ class GiveWay(unittest.TestCase):
             r.next = 1e9
         return f
 
-    def row(self, f, n):
-        """The middle of an open field of the town, n cells wide, with room above and below."""
+    def row(self, f, n, above=2):
+        """The middle of an open field of the town, n cells wide, with so many
+        free rows above and two below."""
         walls = f.walls(0, TOWN)
         for y in range(4, 40):
             for x in range(4, 60-n):
-                if all(clear(center(x+a, y+b), TOWN, walls) for a in range(n) for b in (-2, -1, 0, 1, 2)):
+                if all(clear(center(x+a, y+b), TOWN, walls) for a in range(n) for b in range(-above, 3)):
                     return x, y
         self.fail('no open field')
 
@@ -71,7 +72,7 @@ class GiveWay(unittest.TestCase):
     def test_stops_for_somebody_who_comes_towards_them(self):
         for step in STEPS:
             f = self.field()
-            x, y = self.row(f, 11)
+            x, y = self.row(f, 11, above=1)  # south of the tall grass on the meadow
             f.players[0]['pos'] = center(x+10, y)
             r = self.send(f, (x, y), (x+10, y))
             near, still, passed = 1e9, 0, False
