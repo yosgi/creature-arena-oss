@@ -77,6 +77,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.exit_used = [None, None]  # map whose exits this trainer can walk across
         self.arrived = [-9, -9]  # when this trainer was last brought along to another map
         self.stood_clear = [False, False]  # has been away from the exits since then
+        self.mat_tried = [False, False]  # already asked the door by walking against it
         self.exit_from = [None, None]  # last place clear of an exit
         self.pressed_at = [0, 0]  # last time this trainer did anything
         self.back_until = [0, 0]  # turning back from an exit until then

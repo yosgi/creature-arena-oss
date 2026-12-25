@@ -167,6 +167,65 @@ class Exits(unittest.TestCase):
                 self.assertIsNone(f.stepped_out(0, g['to'], (x, y+EXIT_CLEAR-1)))
 
 
+class Mats(unittest.TestCase):
+    """The way out of a house: over the mat and on, or with the button as before."""
+    def inside(self, z, solo=False, gap=0):
+        f, g = game(solo), next(g for g in GATES[z] if g['kind'] == 'exit')
+        f.gate_open = lambda *a: True
+        put(f, 0, z, g['x'], g['y']-1)
+        put(f, 1, z, g['x'], g['y']-1-gap)
+        run(f, .1)
+        return f, g
+
+    def test_every_room_is_left_by_walking_on_over_its_mat(self):
+        for z in range(OUTDOORS, len(GATES)):
+            for solo in (False, True):
+                f, g = self.inside(z, solo)
+                self.assertTrue(run(f, 1.5, axis=(0, 1), until=lambda: f.players[0]['region'] == g['to']), (z, solo))
+                self.assertEqual([g['to']]*2, [p['region'] for p in f.players], z)
+                if g['to'] < OUTDOORS:  # and the stick, still held, leads nowhere else
+                    run(f, .5, axis=(0, 1))
+                    self.assertEqual(g['to'], f.players[0]['region'], z)
+
+    def test_standing_on_the_mat_or_walking_along_the_wall_leads_nowhere(self):
+        f, g = self.inside(Z('room.bakery'))
+        f.players[0]['pos'] = center(g['x'], g['y'])
+        run(f, 1)
+        for axis in ((.9, .5), (-1, 0), (0, -1)):
+            f.players[0]['pos'] = [center(g['x'], g['y'])[0], center(g['x'], g['y'])[1]+7]
+            run(f, .4, axis=axis)
+            self.assertEqual(Z('room.bakery'), f.players[0]['region'], axis)
+
+    def test_who_turns_round_on_the_way_in_or_out_is_let_through_once(self):
+        f, g = self.inside(Z('room.bakery'))
+        door = next(d for d in GATES[g['to']] if d['to'] == Z('room.bakery'))
+        f.cross(0, g)
+        f.cross(0, door)
+        run(f, .1)
+        seen = [f.players[0]['region']]
+        for _ in range(60):  # three seconds with the stick held
+            run(f, .05, axis=(0, 1))
+            if f.players[0]['region'] != seen[-1]:
+                seen.append(f.players[0]['region'])
+        self.assertEqual([Z('room.bakery'), g['to']], seen)
+
+    def test_a_friend_far_away_in_the_room_is_asked_first(self):
+        z = Z('room.sprout_lobby')
+        f, g = self.inside(z, gap=0)
+        f.players[1]['pos'] = [f.players[0]['pos'][0], f.players[0]['pos'][1]-7*24]
+        f.pressed_at = [f.now, f.now]
+        asked = []
+        for _ in range(100):
+            run(f, .05, axis=(0, 1))
+            told = f.departing_view(1)
+            if told and told['ticket'] not in asked:
+                asked.append(told['ticket'])
+        self.assertEqual([z, z], [p['region'] for p in f.players])
+        self.assertEqual(1, len(asked))
+        f.act(1, 'along', [asked[0], True])
+        self.assertEqual([g['to']]*2, [p['region'] for p in f.players])
+
+
 class Island(unittest.TestCase):
     def lake(self, solo=False):
         f = game(solo)

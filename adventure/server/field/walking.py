@@ -15,6 +15,7 @@ ABSENT_GAP = 56  # how far an absent friend stays behind
 EXIT_REST = 1.2  # seconds in which no exit counts for a friend who was brought along
 # Exits whose road runs along the edge of the map; elsewhere only a step outwards leaves.
 ALONGSIDE = {'雾林小火车', '旧电缆沟'}
+MAT = 5  # pixels past the middle of a door mat; its wall stops a trainer after 7
 
 
 class Walking:
@@ -103,7 +104,7 @@ class Walking:
                 if scale == 1:
                     path.pop()
             else:
-                p['moving'] = False
+                p['moving'] = self.mat_tried[i] = False
                 continue
             slip = round_corner(x, y, dx, dy, z, walls) if steering else 0
             x, y = step_player(x, y, dx, dy, z, walls, slip, steering)
@@ -113,9 +114,32 @@ class Walking:
                     p['moving'] = False
                     continue
             p.update(pos=[x, y], face=direction(dx, dy), moving=True)
+            if z >= OUTDOORS:
+                self.push_out(i, z, p['pos'])
+                continue
             exit_ = self.stepped_out(i, z, p['pos'])
             if exit_ and self.cross(i, exit_) is False:
                 self.turn_back(i)
+
+    def push_out(self, i, z, pos):
+        """In a room, walking on outwards over the door mat leads out as the button does. Once for each
+        push: after a refusal the trainer is set back into the room and has to step onto it again."""
+        stick = self.axis[i]
+        mat = next((g for g in GATES[z] if g['kind'] == 'exit'), None)
+        if not mat or not stick or stick[2] <= self.now or stick[1] < .5 or abs(stick[0]) > stick[1]:
+            self.mat_tried[i] = False
+            return
+        x, y = center(mat['x'], mat['y'])
+        if abs(pos[0]-x) > 12 or pos[1] < y+MAT:
+            self.mat_tried[i] = False
+            return
+        if (self.mat_tried[i] or self.solo and i or self.offline[i] or self.turn[i] or self.panel[i]
+                or self.now < self.back_until[i] or not self.gate_open(z, mat['to'])):
+            return
+        self.mat_tried[i] = True
+        if self.cross(i, mat) is False:
+            self.exit_from[i] = center(mat['x'], mat['y']-1)
+            self.turn_back(i)
 
     def stepped_out(self, i, z, pos):
         """The map exit this trainer just walked across, or None. Walking past its signpost is
