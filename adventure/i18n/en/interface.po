@@ -2927,6 +2927,10 @@ msgstr "Finish"
 msgid "跑！"
 msgstr "Go!"
 
+#: web/world/bond.js
+msgid "听到「跑！」再出发，先到终点的赢。抢跑的要慢半拍。"
+msgstr "Wait for “Go!”, then run. First to the flag wins. Start too early and you lose a beat."
+
 #: web/world.js
 msgid "挑战！"
 msgstr "Battle!"

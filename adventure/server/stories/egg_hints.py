@@ -82,7 +82,7 @@ class EggHints:
         """Whether an egg may begin: news and scenes of the stories come first."""
         news = self.order_told is not None and self.order_stage() > self.order_told
         return not (self.egg_scene or self.egg_stage() or self.fog_apart() or news
-                    or self.meal or self.five or self.race)
+                    or self.meal or self.five or self.race or self.race_until)
 
     def egg_seats(self, egg, i):
         """Seats whose leading partner counts when trainer i stands at the place, i first."""

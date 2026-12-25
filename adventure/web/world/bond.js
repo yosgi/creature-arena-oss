@@ -187,10 +187,11 @@ export function bondHop(s, i, t) {
 }
 
 // ---- Race ----
-// The starting line, a little longer than the two are apart, just before their feet.
+// The starting line under their feet, a little longer than the two are apart.
 function chalkLine(objects, { rect: r }, [[a, b], [c, d]]) {
   const side = Math.abs(d - b) > Math.abs(c - a), from = Math.min(side ? b : a, side ? d : c) - 14
   const n = Math.ceil((Math.abs(side ? d - b : c - a) + 28) / 8), x = Math.min(a, c), y = Math.min(b, d)
+  if (a !== c && b !== d) return // across a corner it would lead past one of them
   objects.push([y - 40, () => {
     for (let k = 0; k < n; k++) side ? r(x - 2, from + k * 8, 4, 5, '#fffffff0') : r(from + k * 8, y - 2, 5, 4, '#fffffff0')
   }])
@@ -222,19 +223,13 @@ export function draw(art, c, s, o) {
   if (b.race) {
     const [x, y, wait] = b.race
     edgeArrow(c, view, x, y - 12, '#ffd84d', tr('终点'), t, big, o.room)
-    const key = 'race' + x + ',' + y, gone = age(key + (wait > 0 ? 'a' : 'b'), t)
-    // While they still walk to the line nothing is counted.
-    const n = wait > 3 ? '' : wait > 0 ? String(Math.ceil(wait)) : gone < .8 ? tr('跑！') : ''
-    // Side by side they share one, so that it is over nobody's face.
-    const [p, q] = pos, both = p && q && Math.hypot(p[0] - q[0], p[1] - q[1]) < 80
-    const over = both ? [[(p[0] + q[0]) / 2, Math.min(p[1], q[1])]] : pos.filter(Boolean)
-    if (n) over.forEach(([u, v]) => shout(c, n, u, v - 58, wait > 0 ? Math.ceil(wait) - wait : gone))
   }
   const lines = [0, 1].map(i => lineOf(b, o, i)).map(q => (q && !speaking(q.x, q.y) ? q : null))
   for (const i of [0, 1]) {
     const q = lines[i], line = b.say?.[i]
     if (q && mine('bond' + i, q.x, q.feet)) bubble(c, q.x, q.y, q.text, q.side, view, q.size, line ? age('say' + line[1], t) : 1, line?.[2] === 'ask' ? '#fff0bd' : PAPER, q.feet)
   }
+  if (b.race) countdown(c, b.race, pos, big, t) // over everything that is said
 }
 // What trainer i is saying in this view and where the tail of the bubble is, or null.
 function lineOf(b, { me, pos, big, names, lift }, i) {
@@ -257,6 +252,33 @@ export function crowding(c, s, o, i) {
   }
   crowds.about = q.text
   return crowds
+}
+// Above the two the count and "go", below them the rule, until then. While they still walk to the line
+// nothing is counted.
+function countdown(c, [x, y, wait], pos, big, t) {
+  const gone = age('race' + x + ',' + y + (wait > 0 ? 'a' : 'b'), t), [p, q] = pos
+  const n = wait > 3 ? '' : wait > 0 ? String(Math.ceil(wait)) : gone < .8 ? tr('跑！') : ''
+  // Side by side they share one, so that it is over nobody's face.
+  const both = p && q && Math.hypot(p[0] - q[0], p[1] - q[1]) < 80
+  const over = both ? [[(p[0] + q[0]) / 2, Math.min(p[1], q[1]), Math.max(p[1], q[1])]] : pos.filter(Boolean).map(([u, v]) => [u, v, v])
+  for (const [u, v, low] of over) {
+    if (wait > 0) rule(c, tr('听到「跑！」再出发，先到终点的赢。抢跑的要慢半拍。'), u, low + 26, big ? 12 : 10)
+    if (n) shout(c, n, u, v - 58, wait > 0 ? Math.ceil(wait) - wait : gone)
+  }
+}
+function rule(c, text, x, y, size) {
+  const { rows, w } = rowsOf(c, text, size, size * 15), h = rows.length * (size + 4) + 8
+  c.save()
+  c.font = '600 ' + size + 'px system-ui'
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.fillStyle = INK + 'e0'
+  c.beginPath()
+  c.roundRect(x - w / 2 - 8, y, w + 16, h, 6)
+  c.fill()
+  c.fillStyle = PAPER
+  rows.forEach((row, i) => c.fillText(row, x, y + 4 + (i + .5) * (size + 4)))
+  c.restore()
 }
 function shout(c, text, x, y, k) {
   c.save()

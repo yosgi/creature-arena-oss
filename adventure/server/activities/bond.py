@@ -8,6 +8,7 @@ standing side by side, a shared meal, a gift, a high five, a poke and a race.
   every gift, so a repeated or late message does nothing.
 In solo play the companion answers for herself, and now and then offers something from her own bag.
 """
+import time
 from math import ceil, dist
 from random import Random, SystemRandom
 
@@ -54,10 +55,13 @@ UNFAIR = 6  # pixels by which the ways of the two may differ
 MEASURED = 10  # places for a starting line that are measured for one goal
 LINE_UP = 5*TILE  # the longest walk to the starting line
 FALSE_START = .6  # seconds lost by who starts before the word
+SHOUT = .8  # the word stays in the picture for so long, and nobody talks over it
 # Where the flag may be, in cells from the two.
 GOALS = ((14, 0), (-14, 0), (0, 12), (0, -12), (10, 8), (-10, 8), (10, -8), (-10, -8), (8, 0), (-8, 0), (0, 8), (0, -8))
 HER_START = (.3, .6)  # seconds the solo companion needs to react
 RACE_TIME = 30
+SEARCH = 6  # seconds the search for a place to run may take after both agreed
+SLICE = .004  # seconds of one step it may use: then it goes on in the next one
 FINISH = 24
 COINS = 'coins'
 # Extra weight of what just happened, a place, the weather or the hour; anywhere is 1.
@@ -103,7 +107,9 @@ class Bond:
         self.meals = [-1, 0]
         self.meal = None
         self.five = None
-        self.race = self.race_spot = None
+        self.race = None
+        self.race_plan = None  # looking for a place to run: dict(key, search, found)
+        self.race_until = None  # both agreed; until then the search may take
         self.bond_fx = None
         self.answer_at = None  # the companion's answer: (time, invitation)
         self.treat = [-1, 0]  # day of her last gift, and when she may ask again
@@ -156,7 +162,7 @@ class Bond:
     def bond_idle(self):
         """The same, also while one of them has the gift panel open."""
         return bool(self.bond_free(0) and self.bond_free(1) and self.bond_near()
-                    and not self.meal and not self.five and not self.race)
+                    and not self.meal and not self.five and not self.race and not self.race_until)
 
     def bond_scene(self):
         """Whether a story shows something around one of them, or did a moment ago. Whoever presses the
@@ -305,7 +311,7 @@ class Bond:
             return
         news = self.mate_news and self.news_ready()
         if (self.now < self.banter_from and not news or self.now-self.calm < CALM or gap > HEAR
-            or any(self.speech) or self.offer or self.meal or self.five or self.race
+            or any(self.speech) or self.offer or self.meal or self.five or self.race or self.race_until
             or self.bond_hush()):
             return
         if news:
@@ -394,11 +400,8 @@ class Bond:
                 return '今天已经一起吃过两顿了，肚子圆圆的。明天再吃吧。'
             if self.bread_from(i) is None:
                 return '背包里没有蜂蜜面包了。面包店的麦子那里有。'
-        if kind == 'race':
-            if self.players[i]['region'] >= OUTDOORS:
-                return '屋里可不能赛跑，会撞到桌子的。'
-            if not self.race_goal():
-                return '这附近没有地方跑，换个宽敞点的地方吧。'
+        if kind == 'race' and self.players[i]['region'] >= OUTDOORS:
+            return '屋里可不能赛跑，会撞到桌子的。'
         return ''
 
     def bond_ask(self, i, kind):
@@ -440,7 +443,7 @@ class Bond:
         elif kind == 'eat':
             self.eat_together(by)
         elif kind == 'race':
-            self.start_race()
+            self.race_until = self.now+SEARCH
         else:
             self.step_closer(by)
             self.five = dict(until=self.now+.9)
@@ -467,7 +470,7 @@ class Bond:
 
     def bond_goal(self):
         """Whether the solo companion walks somewhere of her own instead of following."""
-        return bool(self.five or self.meal or self.race)
+        return bool(self.five or self.meal or self.race or self.race_until)
 
     # ---- High five, poke ----
     def tick_five(self):
@@ -558,7 +561,7 @@ class Bond:
 
     def bond_seated(self, i):
         return bool(self.meal and self.meal['sat'] and self.meal['here'][i]
-                    or self.race and self.now < self.race['free'][i])
+                    or self.race_until or self.race and self.now < self.race['free'][i])
 
     # ---- Giving ----
     def room_for(self, i, item):
@@ -617,18 +620,53 @@ class Bond:
             say('{me}的礼物', me=me), cue='coin' if item == COINS else 'itemGet')
 
     # ---- Racing ----
-    def race_goal(self):
-        """(goal, starts, ways to them) of a race, or None: a place to run to, and for each trainer one on
-        the starting line, both equally far from it, so that nobody wins by where they happened to stand."""
+    stopwatch = staticmethod(time.perf_counter)  # of the machine, not of the game
+
+    def tick_race_plan(self):
+        """Looks for a place to run, a little in each step: from the invitation on, and once more if they
+        walked on before the answer. The race begins when both agreed and a place is found."""
+        asked = self.offer and self.offer['kind'] == 'race'
+        if not asked and not self.race_until:
+            self.race_plan = None
+            return
+        if self.race_until and not (self.at_ease(0) and self.at_ease(1) and self.bond_near()):
+            self.race_until = None  # something came in between
+            return
+        a, b = self.players
+        key = a['region'], cell(a['pos']), cell(b['pos'])
+        plan = self.race_plan
+        if not plan or plan['key'] != key:
+            plan = self.race_plan = dict(key=key, search=self.race_search(), found=None)
+        if plan['found'] is None:
+            until = self.stopwatch()+SLICE
+            while plan['found'] is None:
+                try:
+                    next(plan['search'])
+                except StopIteration as end:
+                    plan['found'] = end.value or False
+                if self.stopwatch() >= until:
+                    break
+        if not self.race_until or plan['found'] is None and self.now < self.race_until:
+            return
+        self.race_until = None
+        if plan['found']:
+            return self.start_race(*plan['found'])
+        for seat in self.team(0):
+            self.notice(seat, '这附近没有地方跑，换个宽敞点的地方吧。')
+
+    def race_search(self):
+        """Returns (goal, starts, ways to them) of a race, or None: a place to run to, and for each trainer
+        one on the starting line, both equally far from it, so that nobody wins by where they happened to
+        stand. It yields before every way it has to find, so that it can be spread over several steps."""
         a, b = (p['pos'] for p in self.players)
         z = self.players[0]['region']
-        if self.race_spot and self.race_spot[0] == (z, cell(a), cell(b)):
-            return self.race_spot[1]
         walls = self.walls(0, z)
         x, y = cell([(a[0]+b[0])/2, (a[1]+b[1])/2])
+        folk = self.people(z)
         near = [(x+u, y+v) for v in range(-2, 3) for u in range(-2, 3)
                 if clear(center(x+u, y+v), z, walls) and not near_gate(z, x+u, y+v, 2)
-                and not self.hides(center(x+u, y+v), z)]
+                and not self.hides(center(x+u, y+v), z)
+                and all(dist(center(x+u, y+v), q) > TILE for q in folk)]
         lines = [(tuple(center(*p)), tuple(center(*q))) for n, p in enumerate(near) for q in near[n+1:]
                  if max(abs(p[0]-q[0]), abs(p[1]-q[1])) <= 2]
         # The places closest to where the two stand come first.
@@ -637,9 +675,8 @@ class Bond:
         goals = [q for q in goals if clear(q, z, walls) and not near_gate(z, *cell(q), 4)]
         # Side by side; a line across the corner only where nothing else is.
         level = [line for line in lines if line[0][0] == line[1][0] or line[0][1] == line[1][1]]
-        found = self.race_course(level, goals, z) or self.race_course([q for q in lines if q not in level], goals, z)
-        self.race_spot = (z, cell(a), cell(b)), found
-        return found
+        return ((yield from self.race_course(level, goals, z))
+                or (yield from self.race_course([q for q in lines if q not in level], goals, z)))
 
     def race_course(self, lines, goals, z):
         """The first of these goals that is equally far from both ends of one of these lines, and at
@@ -650,13 +687,16 @@ class Bond:
             for line in lines:
                 for q in line:
                     if q not in far:
-                        way = route(q, goal, z, blocked=walls) if len(far) < MEASURED else None
+                        way = None
+                        if len(far) < MEASURED:
+                            yield
+                            way = route(q, goal, z, blocked=walls)
                         far[q] = length(q, way) if way else 0
                 p, q = (far[q] for q in line)
                 if not p or not q or max(p, q) > 24*TILE or abs(p-q) > UNFAIR or best and min(p, q) <= best[0]:
                     continue
                 if line not in placed:
-                    placed[line] = self.race_line(line, z)
+                    placed[line] = yield from self.race_line(line, z)
                 if placed[line]:
                     best = min(p, q), (goal, *placed[line])
                     break
@@ -669,27 +709,27 @@ class Bond:
         the one that spares the longer walk."""
         best = None
         for starts in (places, places[::-1]):
-            ways = [route(p['pos'], q, z, blocked=self.walls(n, z)) if dist(p['pos'], q) > 1 else [q]
-                    for n, (p, q) in enumerate(zip(self.players, starts))]
+            ways = []
+            for n, (p, q) in enumerate(zip(self.players, starts)):
+                yield
+                # Beyond LINE_UP no way is of use.
+                near = dist(p['pos'], q) <= LINE_UP
+                ways.append([q] if dist(p['pos'], q) <= 1 else near and route(p['pos'], q, z, blocked=self.walls(n, z)))
             far = max(length(p['pos'], way) if way else 9e9 for p, way in zip(self.players, ways))
             if far <= LINE_UP and (best is None or far < best[0]):
                 best = far, starts, ways
         return best and best[1:]
 
-    def start_race(self):
-        found = self.race_goal()
-        if not found:
-            return
-        goal, starts, ways = found
+    def start_race(self, goal, starts, ways):
         for seat in range(2):
             self.stop(seat)
         walk = max(length(p['pos'], way) for p, way in zip(self.players, ways))/WALK
         at, go = self.now, self.now+walk+READY
         self.race = dict(z=self.players[0]['region'], goal=list(goal), starts=[list(q) for q in starts],
-                         ways=[(list(p['pos']), way) for p, way in zip(self.players, ways)], at=at, go=go,
+                         ways=[(list(p['pos']), way) for p, way in zip(self.players, ways)], at=at, go=go, early=[],
                          free=[go, go+(self.bond_rng.uniform(*HER_START) if self.solo else 0)], off=False)
-        for seat in self.team(0):
-            self.notice(seat, '听到「跑！」再出发，先到终点的赢。抢跑的要慢半拍。')
+        # Nothing covers the count and the rule, which the picture shows (web/world/bond.js).
+        self.banter, self.speech = [], [None, None]
 
     def line_up(self, race):
         """They walk to the starting line and look at the goal."""
@@ -714,7 +754,7 @@ class Bond:
                 continue
             if self.axis[n] and self.axis[n][2] > self.now or self.paths[n]:
                 race['free'][n] = race['go']+FALSE_START
-                self.speak_up(n, self.bond_rng.choice(RACE_EARLY))
+                race['early'].append(n)
 
     def racing(self):
         """Whether they run a race now: both equally fast, whatever they wear or have eaten."""
@@ -733,6 +773,10 @@ class Bond:
         if not race['off']:
             self.line_up(race)
             self.race_off(race)
+        if race['early'] and self.now >= race['go']+SHOUT:
+            for n in race['early']:
+                self.speak_up(n, self.bond_rng.choice(RACE_EARLY))
+            race['early'] = []
         if self.solo and self.now >= race['free'][1] and not self.paths[1]:
             self.paths[1] = route(b['pos'], race['goal'], race['z'], True, self.walls(1, race['z']))
         there = [i for i, p in enumerate((a, b)) if dist(p['pos'], race['goal']) < FINISH]
@@ -803,10 +847,11 @@ class Bond:
         self.tick_banter()
         self.tick_five()
         self.tick_meal()
+        self.tick_race_plan()
         self.tick_race()
         if self.bond_fx and self.now-self.bond_fx['at'] > 2:
             self.bond_fx = None
-        return bool(self.five or self.race)
+        return bool(self.five or self.race or self.race_until)
 
     def bond_view(self, i, z):
         """Entry 'bond' of the trip part of the view."""
@@ -902,7 +947,7 @@ EPISODE = Episode(
     tick=lambda f, dt: f.tick_bond(),
     act=lambda f, i, action, value: f.bond_act(i, action, value),
     seated=lambda f, i: f.bond_seated(i),
-    hush=lambda f, i: bool(f.five or f.race or f.meal and f.meal['here'][i]),
+    hush=lambda f, i: bool(f.five or f.race or f.race_until or f.meal and f.meal['here'][i]),
     crossed=crossed,
     view=lambda f, i, z: f.bond_view(i, z),
     save_key='bond',

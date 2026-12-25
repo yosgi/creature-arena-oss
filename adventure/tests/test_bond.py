@@ -1,6 +1,7 @@
 """The two trainers with each other: exchanges on the road, shared meals, gifts, high fives, pokes
 and races. Goods must move exactly once whatever the messages do.
 """
+import itertools
 import re
 import unittest
 from dataclasses import replace
@@ -428,7 +429,44 @@ class Playful(unittest.TestCase):
         f = f or field()
         act(f, 0, 'race')
         act(f, 1, 'yes', f.offer['id'])
+        self.agreed(f)
         return f
+
+    def agreed(self, f):
+        """Until the place to run is found."""
+        while f.race_until:
+            run(f, .02, .02)
+        self.assertIsNotNone(f.race)
+
+    def test_the_search_never_holds_up_a_step(self):
+        """When its share of a step is used up the search waits for the next one, and they stand still."""
+        f = field()
+        f.stopwatch = itertools.count().__next__  # a slow machine: every look at the watch a second later
+        act(f, 0, 'race')
+        spots = [list(p['pos']) for p in f.players]
+        with mock.patch.object(bond, 'route', side_effect=route) as ways:
+            act(f, 1, 'yes', f.offer['id'])
+            while f.race_until:
+                before = ways.call_count
+                f.act(0, 'axis', [1, 0])
+                run(f, .02, .02)
+                self.assertLessEqual(ways.call_count-before, 1)
+                if f.race_until:
+                    self.assertEqual(spots, [p['pos'] for p in f.players])
+            self.assertGreater(ways.call_count, 1)
+        self.assertIsNotNone(f.race)
+
+    def test_without_a_place_to_run_both_are_told(self):
+        f = field()
+        f.stopwatch = lambda: 0
+        act(f, 0, 'race')
+        with mock.patch.object(bond, 'route', return_value=[]):
+            act(f, 1, 'yes', f.offer['id'])
+            run(f, bond.SEARCH+.2)
+        self.assertIsNone(f.race)
+        self.assertFalse(f.bond_seated(0))
+        for note in f.notices:
+            self.assertIn('没有地方跑', str(note))
 
     def to_the_word(self, f, press=(None, None)):
         """Until the last step before "go"; press: what each holds meanwhile."""
@@ -451,8 +489,7 @@ class Playful(unittest.TestCase):
         f = self.race()
         x, y, wait, a, b = look(f)['race']
         self.assertGreater(wait, 2)
-        for note in f.notices:
-            self.assertIn('先到终点的赢', str(note))
+        self.assertEqual([None, None], f.speech)  # nothing over the count
         self.to_the_word(f, ([1, 0], None))
         for p, spot in zip(f.players, (a, b)):
             self.assertEqual(spot, p['pos'])  # on the line, and nobody starts early
@@ -474,7 +511,13 @@ class Playful(unittest.TestCase):
                     spot = center(*at)
                     for i, p in enumerate(f.players):
                         p.update(region=z, pos=[spot[0]+i*gap[0], spot[1]+i*gap[1]])
-                    found = f.race_goal()
+                    found, search = None, f.race_search()
+                    while True:
+                        try:
+                            next(search)
+                        except StopIteration as end:
+                            found = end.value
+                            break
                     if not found:
                         continue
                     goal, starts, ways = found
@@ -500,8 +543,7 @@ class Playful(unittest.TestCase):
         self.to_the_word(f, (push, None))
         f.act(0, 'axis', push)
         run(f, .1)
-        self.assertTrue(f.speech[0])  # says so
-        self.assertIsNone(f.speech[1])
+        self.assertEqual([None, None], f.speech)  # not over the word
         f.act(0, 'axis', push)
         f.act(1, 'axis', push)
         run(f, .2)
@@ -511,6 +553,9 @@ class Playful(unittest.TestCase):
             f.act(0, 'axis', push)
             run(f, .05)
         self.assertNotEqual(a, f.players[0]['pos'])
+        run(f, .3)
+        self.assertTrue(f.speech[0])  # says so
+        self.assertIsNone(f.speech[1])
 
     def test_together_over_the_line_is_a_tie(self):
         f = self.race()
@@ -541,6 +586,7 @@ class Playful(unittest.TestCase):
         f = field()
         act(f, 0, 'race')
         act(f, 1, 'yes', f.offer['id'])
+        Playful.agreed(self, f)
         f.set_presence([False, True])
         run(f, .2)
         self.assertIsNone(f.race)

@@ -229,6 +229,9 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46*var(--vw),1000px) }
 #storyPhoto[hidden] { display:none }
 html[data-side=right] body[data-talk=shared] #storyPhoto { visibility:hidden }
 html[data-side=left] body[data-talk=shared] #storyPhoto { left:46%; width:min(80%,440px,70*var(--vh)) }
+@media (min-width:900px) { /* alone likewise */
+  html:not([data-couch]) #storyPhoto { left:calc(24px + min(34%,440px,70*var(--vh))/2); width:min(34%,440px,70*var(--vh)) }
+}
 #storyPhoto canvas { display:block; width:100%; image-rendering:pixelated }
 #storyPhoto.old { background:#e6d3ab; transform:translateX(-50%) rotate(1deg) }
 #storyPhoto.new { animation:photoIn .5s ease-out }
