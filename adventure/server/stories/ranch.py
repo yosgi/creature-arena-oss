@@ -45,8 +45,10 @@ LEAD = 'ranch_lead'
 # once both players have left the ranch.
 HERDER_BESIDE = (32, 31)  # in front of the parasol
 # Or, when a trainer stands so that one of the two would hide the other's face, beside or below it.
-HERDER_PLACES = (HERDER_BESIDE, (32, 32), (31, 32), (31, 31), (32, 33))
-FACE_WIDE, FACE_DEEP = 20, 46  # pixels between two people within which one covers the other's face or name
+HERDER_PLACES = (HERDER_BESIDE, (31, 32), (32, 32), (32, 33), (31, 31))
+# Pixels between two people within which one covers the other's face or name; MARK_DEEP: or the mark over
+# whoever speaks lies on the other's feet.
+FACE_WIDE, FACE_DEEP, MARK_DEEP = 20, 46, 66
 # A'Xiang and Xiaomang run off along the southern road.
 RUN_FROM, RUN_TO = (33, 29), (32, 41)
 RUN_ROUND = (30, 31)  # round the lamb, and not through it
@@ -238,8 +240,9 @@ class RanchStory:
         he is as long as that place is free."""
         stand = [self.paths[n][0] if self.paths[n] else p['pos'] for n, p in enumerate(self.players)
                  if p['region'] == RANCH]
-        self.ranch_beside = next((c for c in (self.ranch_beside, *HERDER_PLACES) if all(
-            abs(x-center(*c)[0]) >= FACE_WIDE or abs(y-center(*c)[1]) >= FACE_DEEP for x, y in stand)),
+        self.ranch_beside = next((
+            c for deep in (MARK_DEEP, FACE_DEEP) for c in (self.ranch_beside, *HERDER_PLACES)
+            if all(abs(x-center(*c)[0]) >= FACE_WIDE or abs(y-center(*c)[1]) >= deep for x, y in stand)),
             self.ranch_beside)
 
     def ranch_shares(self, i):
