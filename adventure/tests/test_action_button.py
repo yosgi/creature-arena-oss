@@ -212,6 +212,18 @@ class ActionButton(unittest.TestCase):
         """)
         self.assertEqual([False, False, True, True, False, False, True, False, False, False], r)
 
+    def test_a_thing_is_offered_only_within_a_few_steps_of_its_place(self):
+        """The large tree with two swings: below them and at the side, not from four cells away, not
+        from behind and not through a wall."""
+        r = self.run_node("""
+          const n=await import(%s), p={id:'mead_swing',x:22,y:18,wide:[-2,1]}
+          const solid=(i,j)=>j<=18&&j>=14&&i>=20&&i<=24, open=(i,j)=>!solid(i,j), fence=(i,j)=>open(i,j)&&j!==20
+          const at=(o,i,j,face)=>!!n.playReach(o,i*24+12,j*24+12,face,p)
+          console.log(JSON.stringify([at(open,20,19,4),at(open,23,20,4),at(open,24,19,2),at(open,19,18,6),
+            at(open,16,19,6),at(open,22,23,4),at(open,26,19,2),at(open,22,13,0),at(fence,22,21,4)]))
+        """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
+        self.assertEqual([True]*4+[False]*5, r)
+
     def test_half_steps_and_a_turn_of_the_head_keep_the_key(self):
         """Between two things the first one keeps the key while one shifts or turns a little, and also a
         few pixels beyond the reach of a newcomer."""

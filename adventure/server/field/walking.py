@@ -66,8 +66,8 @@ class Walking:
                 pass  # one step to the side, field/placing.py
             elif self.follows(i) and self.waiting(i):
                 path.clear()  # they stepped aside and wait there
-            elif self.solo and i and self.bond_goal():
-                pass  # comes closer or races, activities/bond.py
+            elif self.solo and i and (self.bond_goal() or self.mate_seat):
+                pass  # comes closer or races (activities/bond.py), or walks to a seat (map_play.py)
             elif self.solo and i:
                 leader = self.players[0]
                 gap = INDOOR_COMPANION_GAP if z >= OUTDOORS else OUTDOOR_COMPANION_GAP

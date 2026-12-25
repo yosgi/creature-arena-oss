@@ -2,6 +2,7 @@
 be left again, both trainers can use them, and loading never leaves anyone stuck in one.
 """
 import json
+import math
 import subprocess
 import tempfile
 import unittest
@@ -155,7 +156,15 @@ class Playing(unittest.TestCase):
 
     def use(self, key, i=0, dx=0):
         self.go(key, i, dx)
+        self.press(key, i)
+
+    def press(self, key, i=0):
+        """Press at a thing, and walk to the place before it."""
         self.f.interact(i, {'play': key})
+        for _ in range(60):
+            if not self.f.walk_to[i]:
+                break
+            self.f.tick(.05)
 
     def test_both_seats_offer_the_prompt(self):
         """The swing has two boards, and there is a button below either of them."""
@@ -294,13 +303,46 @@ class PlayingAlone(Playing):
         f = self.f
         self.go('mead_picnic', 1, 30)
         self.use('mead_picnic', 0)
-        self.assertEqual({0, 1}, {r['seat'] for r in f.rest})
+        self.assertIsNone(f.rest[1])  # she walks up first
         for _ in range(40):
             f.tick(.05)
-        self.assertIsNotNone(f.rest[1])
+        self.assertEqual({0, 1}, {r['seat'] for r in f.rest})
         f.axis[0] = (0, 1, f.now + 1)
         f.tick(.05)
         self.assertEqual([None, None], f.rest)
+
+    def test_nobody_jumps_onto_a_seat(self):
+        """From anywhere around: both walk step by step, and each sits down right before their own seat."""
+        f = self.f
+        for key, s in P.SPOTS.items():
+            if s['do'] != 'seat':
+                continue
+            x, y = center(*s['at'])
+            for step in (1/30, .075):
+                for dx, dy in ((44, 10), (-44, 10), (0, 60), (90, 40), (-90, 40)):
+                    if not clear([x+dx, y+dy], s['z'], f.walls(0, s['z'])):
+                        continue
+                    with self.subTest(key, step=step, at=(dx, dy)):
+                        f.play_stand(0)
+                        for i in (0, 1):
+                            f.stop(i)
+                            f.players[i].update(region=s['z'], pos=[x+dx, y+dy+i], ride=None)
+                            f.grace[i], f.title_until[i], f.panel[i] = f.now+999, 0, None
+                        f.interact(0, {'play': key})
+                        was = [None, None]
+                        for _ in range(int(14/step)):  # some lie behind a wall
+                            if all(f.rest):
+                                break
+                            old = [list(p['pos']) for p in f.players]
+                            f.tick(step)
+                            for i in (0, 1):
+                                self.assertLess(math.dist(old[i], f.players[i]['pos']), 260*step+2)
+                                r = f.rest[i]
+                                if r and not was[i]:
+                                    front = f.seat_front(i, s, r['seat'])
+                                    self.assertLessEqual(math.dist(front, f.players[i]['pos']), 26)
+                                was[i] = r
+                        self.assertTrue(all(f.rest), f.rest)
 
 
 if __name__ == '__main__':

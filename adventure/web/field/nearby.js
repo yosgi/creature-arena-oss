@@ -72,6 +72,7 @@ export function catchLabel(m,p) {
 // result in actions.pickAction.
 export const TALK_BONUS=24
 export const KEEP_INTERACT=10
+export const ROUND=44 // pixels to where a thing is used from: at its side, but not behind it
 export const REACH_KEEP=8 // pixels further away at which the button still is for the same thing
 // Story spots with a person or creature (rather than tracks or crates). An elite not tracked down
 // yet has only traces.
@@ -120,7 +121,7 @@ export function playReach(open, x, y, face, p, held=false) {
   const at=j=>[i*24+12-x,j*24+12-y], thing=at(p.y), stand=at(p.y+1), d=Math.hypot(...thing), near=Math.hypot(...stand)
   const front=facingTarget(face,...thing,held?FRONT_KEEP:undefined)
   if(near<limit[0] && straight(open,x,y,[i,p.y+1],true)) return {at:[i,p.y],d:Math.min(d,near),front:front || !!p.first || near<36}
-  return d<limit[front?0:1]+standOff(open,i,p.y) ? {at:[i,p.y],d,front} : null
+  return d<limit[front?0:1] && near<ROUND ? {at:[i,p.y],d,front} : null
 }
 // Whoever stands in the middle of an easter egg's scene watches: no prompts over the actors until
 // they turn to go home. Only a doorway still lets them through (promptNear).
