@@ -125,6 +125,9 @@ class Roads:
             self.set_apart(seat)  # the friend or a resident may stand there already
             self.arrived[seat] = self.now if follows else -9
             self.stood_clear[seat] = False
+            # A refused exit leads back here (turn_back), not to a place of the last map.
+            step, land = inward(z, obj['landing']), center(*obj['landing'])
+            self.exit_from[seat] = [land[0]+2*TILE*step[0], land[1]+2*TILE*step[1]]
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1
             self.reach(seat, z)

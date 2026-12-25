@@ -147,10 +147,12 @@ class Walking:
         gap = math.dist(spot, pos)
         path, steering = self.paths[i], self.axis[i] and self.axis[i][2] > self.now
         out = (0, 0) if near['name'] in ALONGSIDE else inward(z, (near['x'], near['y']))
-        # Whoever turns round on arriving and walks on past the exit leaves by it, armed or not.
-        past = (steering and self.now-self.arrived[i] > EXIT_REST and gap < EXIT_CLEAR
-                and self.axis[i][0]*out[0]+self.axis[i][1]*out[1] < -.3
-                and (pos[0]-spot[0])*out[0]+(pos[1]-spot[1])*out[1] < -6)
+        # Whoever turns round on arriving and goes on past the exit leaves by it, armed or not, also a
+        # little beside it: a mount needs a curve to turn round.
+        beyond = -(pos[0]-spot[0])*out[0]-(pos[1]-spot[1])*out[1]
+        beside = abs((pos[0]-spot[0])*out[1])+abs((pos[1]-spot[1])*out[0])
+        past = (steering and self.now-self.arrived[i] > EXIT_REST and beside < EXIT_CLEAR
+                and 6 < beyond < 3*TILE and self.axis[i][0]*out[0]+self.axis[i][1]*out[1] < -.3)
         if self.exit_used[i] != z and not past:
             # Newly on this map (door, exit, fast travel, loading): only armed when standing clear.
             # A friend is set down beside the exit, so a first sidestep must not lead back either.
@@ -161,7 +163,7 @@ class Walking:
                 self.stood_clear[i] = False  # used up, or a refused exit would try again at once
                 return self.stepped_out(i, z, pos)
             return None
-        if gap > EXIT_REACH:
+        if gap > EXIT_REACH and not past:
             if gap > EXIT_CLEAR:
                 self.exit_from[i] = list(pos)
             return None

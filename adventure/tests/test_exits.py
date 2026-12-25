@@ -1,5 +1,6 @@
 """Walking or riding across a signpost changes the map; no button is needed."""
 import unittest
+from math import dist
 
 from activities.mount_rules import SHORE
 from field.roads import inward
@@ -7,6 +8,7 @@ from field.wild import Field
 from field.walking import EXIT_CLEAR
 from stories.lake import CROSSED, LAPRAS
 from test_mounts import give, put, ride, run
+from test_steeds import horse, up
 from world.regions import GATES, LAKE_ISLAND, OUTDOORS, Z, cell, center
 
 RANCH, LAKE, MEADOW, TOWN, BAY = map(Z, ('ranch', 'starfall_lake', 'windmill_meadow', 'tide_town',
@@ -110,6 +112,60 @@ class Exits(unittest.TestCase):
                 run(f, .1)
                 out = [-n for n in inward(to, g['landing'])]
                 self.assertTrue(run(f, 1.5, axis=out, until=lambda: f.players[0]['region'] == z), (z, to, solo))
+
+    def test_a_refusal_right_after_arriving_leads_a_few_steps_inside(self):
+        """The friend is far off: whoever wanted to turn round goes back to the road of this map, not to
+        where they stood on the last one."""
+        for z, to in ((MEADOW, RANCH), (RANCH, MEADOW), (TOWN, MEADOW), (MEADOW, TOWN)):
+            f, g = game(), gate(z, to)
+            f.gate_open, f.road_blocked, f.grace = lambda *a: True, lambda *a: False, [1e9, 1e9]
+            step, away = inward(z, (g['x'], g['y'])), inward(to, g['landing'])
+            for i in (0, 1):
+                put(f, i, z, g['x']+4*step[0], g['y']+4*step[1])
+            run(f, .1)
+            self.assertTrue(run(f, 3, axis=[-v for v in step], until=lambda: f.players[0]['region'] == to))
+            start, mate = list(f.players[0]['pos']), f.players[1]
+            mate['pos'] = [mate['pos'][k]+400*away[k] for k in (0, 1)]
+
+            def refused():
+                f.pressed_at[1] = f.now
+                return f.back_until[0] > f.now
+            self.assertTrue(run(f, 2, axis=[-v for v in away], until=refused), (z, to))
+            f.axis[0] = None
+            for _ in range(200):
+                f.pressed_at[1] = f.now
+                f.tick(.05)
+            self.assertEqual(to, f.players[0]['region'])
+            self.assertLess(dist(start, f.players[0]['pos']), 60, (z, to))
+
+    def test_turning_round_in_the_saddle_leads_back(self):
+        for z, to in ((MEADOW, RANCH), (RANCH, MEADOW)):
+            for on in (0, 1):  # seconds they ride on before they turn round
+                g = gate(z, to)
+                step, away = inward(z, (g['x'], g['y'])), inward(to, g['landing'])
+                f = horse(False, z, (g['x']+6*step[0], g['y']+6*step[1]))
+                put(f, 1, z, g['x']+6*step[0], g['y']+1)
+                f.gate_open, f.road_blocked = lambda *a: True, lambda *a: False
+                up(f)
+                self.assertTrue(run(f, 4, axis=[-v for v in step], until=lambda: f.players[0]['region'] == to), (z, to))
+                run(f, on, axis=[-v for v in step])
+                self.assertEqual(to, f.players[0]['region'])
+                self.assertTrue(run(f, 4, axis=[-v for v in away], until=lambda: f.players[0]['region'] == z), (z, to, on))
+                self.assertTrue(f.players[0].get('ride'))
+
+    def test_nobody_who_keeps_the_stick_is_sent_to_and_fro(self):
+        for z in range(OUTDOORS):
+            for g in GATES[z]:
+                step = inward(z, (g['x'], g['y']))
+                if g['kind'] != 'gate' or g['ferry'] or step == (0, 0) or {z, g['to']} & set(game().roadworks):
+                    continue
+                f = game()
+                f.gate_open, f.road_blocked, f.grace = lambda *a: True, lambda *a: False, [1e9, 1e9]
+                for i in (0, 1):
+                    put(f, i, z, g['x'], g['y'])
+                f.cross(0, g)
+                run(f, 2, axis=[-v for v in step])
+                self.assertEqual(g['to'], f.players[0]['region'], (z, g['name']))
 
     def test_a_refused_exit_says_so_once(self):
         f = game()
