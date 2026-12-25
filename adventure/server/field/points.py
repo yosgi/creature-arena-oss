@@ -7,6 +7,9 @@ from world.places import SKILLS, SPOTS, heading, place_name
 from world.regions import center, clear, neighbours, route
 
 
+STEP_AWAY = 30  # pixels from where one stood: then the leader can be asked again
+
+
 class Points:
     """Mixed into Expedition."""
 
@@ -48,6 +51,14 @@ class Points:
             return self.place_now(SPOTS[key], z)
         return next((s for s in self.guests(z) if s['id'] == key), None)
 
+    def just_won(self, i, gym):
+        """Whether this trainer still stands where they beat this leader: the button does not offer the
+        next battle yet, for one press too many would begin it."""
+        won = self.won_at[i]
+        if won and dist(won[1], self.players[i]['pos']) > STEP_AWAY:
+            won = self.won_at[i] = None
+        return bool(won and won[0] == gym)
+
     def spots_for(self, i, z):
         """The places of a zone for one trainer."""
         out = []
@@ -66,6 +77,8 @@ class Points:
                     continue
             elif s['kind'] == 'legend':
                 s = dict(s, hidden=s['id'] not in self.seen[i], level=self.spot_level(i, s))
+            if self.just_won(i, gym):
+                s = dict(s, wonNow=True)
             out.append(s)
         for extra in hooks('actions_here'):
             out.extend(extra(self, i, z))

@@ -14,7 +14,7 @@ from stories import scenes
 from stories.chapter4 import HOLDING, NO_CATCH
 from stories.episode import COMMON
 from stories.registry import COMMANDS, TALK_OWNERS, hooks, place_hook
-from world.places import (CLUES, DETAIL, GYM_DIALOGUE, GYM_STAFF, LEGENDS, SETTLED, SKILLS, SPOTS,
+from world.places import (CLUES, DETAIL, GYM_AGAIN, GYM_DIALOGUE, GYM_STAFF, LEGENDS, SETTLED, SKILLS, SPOTS,
                           STEPS, VERBS)
 
 
@@ -101,7 +101,8 @@ class Panels:
         text = say('对手是 Lv.{level} 的{foe}。{advice}', foe=FORMS[s['form']],
                    level=self.spot_level(i, s), advice=advice(self.players[i]['lead'], s['form']))
         if s['kind'] == 'gym' and any(cmd in ('fight', 'coop') for cmd, _ in buttons):
-            text += '\n馆主战无法撤退。落败会扣除一半金币。'
+            text += ('\n馆主战无法撤退。打输了也不扣金币，可以再来。' if s.get('no_fine')
+                     else '\n馆主战无法撤退。落败会扣除一半金币。')
         return text
 
     def clue_panel(self, i, key):
@@ -137,7 +138,9 @@ class Panels:
             fights = self.battle_buttons(i, s)
             buttons += fights
             if key in GYM_DIALOGUE and fights:
-                text = self.tide_lines(GYM_DIALOGUE[key])
+                # The leader told about themselves before the first try; after a loss a word is enough.
+                again = GYM_AGAIN.get(key) if self.tries.get(key) else None
+                text = self.tide_lines((again,) if again else GYM_DIALOGUE[key])
         won, claimed = self.seen[i].get(key) == '胜利', self.shared_story_claimed(key)
         if won:
             text += '　已战胜'
@@ -150,8 +153,6 @@ class Panels:
 
     def battle_buttons(self, i, s):
         key, buttons = s['id'], []
-        if len(self.kept(i)) > 1 and self.party[i] != self.suggested(i, key):
-            buttons.append(['recommend', '推荐编队'])
         alone = self.solo or self.offline[1-i]
         beside = self.side_by_side(i, key)
         if s.get('duo'):
@@ -170,6 +171,9 @@ class Panels:
             buttons += ways
         if s.get('feed') and key not in self.flags and self.team_has(i, 'bread') >= 1:
             buttons.append(['feed', s['feed']])
+        # Last, for it is not always there: the other answers keep their keys (web/choices.js).
+        if len(self.kept(i)) > 1 and self.party[i] != self.suggested(i, key):
+            buttons.append(['recommend', '推荐编队'])
         return buttons
 
     def resolve(self, i, value):

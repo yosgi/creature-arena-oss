@@ -349,7 +349,7 @@ class Challenges:
             n = trial.slots[i][0]
             before = book[n]
             prize = lost = 0
-            if result == 'loss' and trial.locked_gym and not (self.solo and i == 1):
+            if result == 'loss' and trial.locked_gym and not site.get('no_fine') and not (self.solo and i == 1):
                 lost = self.life.coins[i]//2
                 self.life.coins[i] -= lost
                 self.want_save = True
@@ -394,6 +394,8 @@ class Challenges:
                 # In solo play the second seat is the AI rival. Its wins count for badges and
                 # caps, but it writes no keepsakes and refreshes no level display.
                 bot = self.solo and i == 1
+                if site['kind'] == 'gym':
+                    self.won_at[i] = (k.removesuffix('_rematch'), list(self.players[i]['pos']))
                 if site.get('badge') and fresh and not bot:
                     badge = site['badge']
                     line += say(' · 获得{badge}', badge=badge)
@@ -432,7 +434,7 @@ class Challenges:
                                    heading=heading,
                                    key=trial.foe['form'], before=before, after=after,
                                    gained=after['xp']-before['xp'], coins=prize,
-                                   coinsLost=lost if result == 'loss' and trial.locked_gym
+                                   coinsLost=lost if result == 'loss' and trial.locked_gym and not site.get('no_fine')
                                    else None, teammates=teammates, badge=badge,
                                    braved=trial.evolved.get(i, []),
                                    **self.growth_result(i, growth, rule))

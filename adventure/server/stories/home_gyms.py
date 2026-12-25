@@ -13,6 +13,11 @@ MAPLE_GYM = dict(name='枫桥双人道馆', kind='gym', form='emberstag', level=
                  ally_power=1.0, power=3.5, badge='枫叶徽章', duo=True, trainers=(7, 11))
 MAPLE_PLACES = {'maple': ('room.maple_gym', *GYM_ROOMS['room.maple_gym']['stage'])}
 
+# The first gym of all is met with one partner at Lv 2, after a single practice battle
+# (tide.PRACTISED). Every starter has to have a fair chance, also those weak against water: with
+# 'wartortle' at Lv 5 and a reserve nobody won before their partner evolved.
+FIRST_GYM = dict(power=.45, strength=.72, coop_health=.65, coop_strength=.95)
+
 
 def install_maple(places, rooms=None):
     """Register the twin gym in SPOTS, skipping regions that do not exist. Return the keys added."""
@@ -30,8 +35,7 @@ def install_maple(places, rooms=None):
 
 def register(places):
     places.spot('tide', Z('room.tide_gym'), *GYM_ROOMS['room.tide_gym']['stage'], '潮汐道馆', 'gym',
-                'wartortle', 5, terrain='water', ally='marill', bench=['psyduck'], bench_level=3,
-                power=1.1, badge='浪花徽章')
+                'squirtle', 3, terrain='water', ally='marill', badge='浪花徽章', no_fine=True, **FIRST_GYM)
     places.spot('wind', Z('room.wind_gym'), *GYM_ROOMS['room.wind_gym']['stage'], '牧风道馆', 'gym',
                 'ampharos', 9, terrain='electric', ally='raichu', bench=['flaaffy', 'jolteon'],
                 power=1.0, badge='风铃徽章')
@@ -50,6 +54,11 @@ def register(places):
         'maple': [('阿穗', '小时候店里再忙，阿麦也会把最好吃的那口留给我。我就想，打双打也该这样。'),
               ('阿麦', '她是说，我以前总抢先上场。今天我们带了两份便当，也留了两个挑战席。')],
     })
+    places.GYM_AGAIN.update({
+        'tide': ('海音', '又来啦？水刚退下去，正好。'),
+        'wind': ('铃野', '回来啦？风也正好转回来了。'),
+        'maple': ('阿穗', '饭还热着呢。再来一场？'),
+    })
     places.AFTER.update({
         'tide': '海音把浪花徽章放进你手心。「下回涨潮的时候，再来听听。」',
         'wind': '铃野摘下一枚风铃徽章。「风会记住你的。下次换我去找你。」',
@@ -57,8 +66,9 @@ def register(places):
             '「饭凉了就不香了，记得常回来。」',
     })
     places.gym_staff('tide', 'room.tide_gym', 'water', [
-         ('汐汐', 'krabby', 4,
-          '别急着往水里冲。先看钟，再听铃，水会告诉你走哪边。')])
+         ('汐汐', 'krabby', 2,
+          '别急着往水里冲。先看钟，再听铃，水会告诉你走哪边。',
+          dict(power=.5, strength=.8, coop_health=.8, coop_strength=1.0))])
     places.gym_staff('wind', 'room.wind_gym', 'electric', [
          ('禾声', 'mareep', 7,
           '我的羊听得出哪只风铃松了。你可别让它听出你在紧张。'),

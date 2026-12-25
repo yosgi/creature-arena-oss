@@ -20,6 +20,7 @@ STEPS = {}
 HELP = {}
 # Gym -> [(speaker, line)] spoken before the battle.
 GYM_DIALOGUE = {}
+GYM_AGAIN = {}  # what the leader says instead after a loss: (speaker, line)
 # Students of the gyms, by key. Their battles use the same diary as the leaders, without goals.
 GYM_STAFF = {}
 # Clue -> field ability of the lead partner that settles it.
@@ -48,13 +49,13 @@ def spot(key, z, x, y, name, kind='clue', form='', level=0, **extra):
 
 
 def gym_staff(leader, room, terrain, crew):
-    """Register the students of a gym: crew is [(name, form, level, line)]."""
-    for n, ((name, form, level, line), (x, y)) in enumerate(
+    """Register the students of a gym: crew is [(name, form, level, line, how strong)], the last being optional."""
+    for n, ((name, form, level, line, *more), (x, y)) in enumerate(
             zip(crew, GYM_ROOMS[room]['checkpoints'])):
         key = f'gym_staff:{leader}:{n}'
         GYM_STAFF[key] = dict(id=key, z=Z(room), name=name, line=line, form=form, level=level,
                               kind='gym_staff', leader=leader, x=x, y=y-1, look=[7, 9][n],
-                              terrain=terrain, prize=8)
+                              terrain=terrain, prize=8, **(more[0] if more else {}))
 
 
 def place_name(z):
