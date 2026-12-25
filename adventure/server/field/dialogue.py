@@ -56,7 +56,7 @@ class Dialogue:
         self.answered = [False, False]
         self.heard = set()
         self.wording = {}  # ticket: {name of a long talk: whether that panel tells it in full}
-        self.sat_in = [set(), set()]  # long talks of the friend this trainer has listened to
+        self.sat_in = [set(), set()]  # (place, long talk) both had open at once
         self.long_page = False  # whether the panel being built tells one
         self.at_end = [None, None]  # (ticket, names) of the open long talk whose last page was shown
         self.pledges = [None, None]  # [ticket, cmd, held since, last report]
@@ -95,10 +95,11 @@ class Dialogue:
         return self.wording[ticket]
 
     def readers(self, i, name):
-        """Trainer i, and the friend who listens or is about to (tick_dialogue). Who has walked out of
-        this talk before is not asked to it a second time."""
-        j = 1-i
-        along = self.listen[j] == i or (self.listen[i] is None and name not in self.sat_in[j]
+        """Trainer i, and the friend who listens or is about to (tick_dialogue). Who had this
+        talk open together with the friend before is not asked to it a second time at that place; what
+        they missed may be told at another one."""
+        j, place = 1-i, self.panel[i] and self.panel[i][0]
+        along = self.listen[j] == i or (self.listen[i] is None and (place, name) not in self.sat_in[j]
                                         and self.can_listen(j, i))
         return (i, j) if along else (i,)
 
@@ -380,9 +381,11 @@ class Dialogue:
                 self.listen[j], self.mirror[j], self.leftover[j] = i, panel, None
                 self.panel[j] = panel
                 self.changes[j] += 1
-                self.sat_in[j].update(self.tells_long(panel[1]))
             if self.panel[j] and self.panel[j][0] == panel[0]:
+                # Together or each in a panel of their own: neither is asked to it again.
                 self.heard.add(words)
+                for seat in range(2):
+                    self.sat_in[seat].update((panel[0], name) for name in self.tells_long(panel[1]))
         self.answered = [False, False]
 
     def drop_questions(self):
