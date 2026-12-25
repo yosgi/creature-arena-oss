@@ -434,7 +434,7 @@ class Page(unittest.TestCase):
           show(true); walk.steer(); const after=axis()
           show(false); walk.steer(); axis(); letGo('d'); press('w'); letGo('w'); show(true); walk.steer(); walk.steer()
           out([before,dark,after,axis()])""")
-        self.assertEqual([[[1, 0]], [[0, 0]], [[1, 0]], []], got)
+        self.assertEqual([[[1, 0]], [[0, 0, 1]], [[1, 0]], [[0, 0]]], got)  # 1: the key is still held
 
     def test_dialogue_notices_and_sounds_wait_for_the_picture(self):
         got = page("""

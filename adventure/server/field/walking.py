@@ -41,6 +41,7 @@ class Walking:
 
     def tick_players(self, dt):
         for i, p in enumerate(self.players):
+            self.watch_stick(i, p['region'])
             if self.held(i) or any(sits(self, i) for sits in hooks('seated')) or p.get('ride'):
                 continue
             x, y = p['pos']
@@ -121,10 +122,24 @@ class Walking:
             if exit_ and self.cross(i, exit_) is False:
                 self.turn_back(i)
 
+    def feel_stick(self, i, value):
+        """What the page says about the stick, also when it does not walk now. [0, 0, 1]: it stands still
+        because the picture is dark, but the stick is held as before (web/game/walking.js)."""
+        if (isinstance(value, list) and len(value) in (2, 3) and value != [0, 0, 1]
+                and all(type(n) in (int, float) for n in value)):
+            self.stick_out[i] = value[1] > 0
+
+    def watch_stick(self, i, z):
+        """Whoever comes into a room with the stick held towards its door has to let go of it once."""
+        if self.let_go[i][0] != z:
+            self.let_go[i] = [z, False]
+        if not self.stick_out[i]:
+            self.let_go[i][1] = True
+
     def push_out(self, i, z, pos):
         """In a room, walking on outwards over the door mat leads out as the button does. Once for each
-        push: after a refusal the trainer is set back into the room and has to step onto it again. A friend
-        who was just brought in with the stick still held does not go straight out again."""
+        push: after a refusal the trainer is set back into the room and has to step onto it again. Who came
+        in with the stick held stays until it was let go (watch_stick), a friend brought in also rests."""
         stick = self.axis[i]
         mat = next((g for g in GATES[z] if g['kind'] == 'exit'), None)
         if not mat or not stick or stick[2] <= self.now or stick[1] < .5 or abs(stick[0]) > stick[1]:
@@ -134,7 +149,7 @@ class Walking:
         if abs(pos[0]-x) > 12 or pos[1] < y+MAT:
             self.mat_tried[i] = False
             return
-        if (self.mat_tried[i] or self.solo and i or self.offline[i] or self.turn[i] or self.panel[i]
+        if (self.mat_tried[i] or not self.let_go[i][1] or self.solo and i or self.offline[i] or self.turn[i] or self.panel[i]
                 or self.now < self.back_until[i] or self.now-self.arrived[i] <= EXIT_REST
                 or not self.gate_open(z, mat['to'])):
             return

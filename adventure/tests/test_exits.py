@@ -1,5 +1,7 @@
 """Walking or riding across a signpost changes the map; no button is needed."""
+import pickle
 import unittest
+from itertools import product
 
 from activities.mount_rules import SHORE
 from field.roads import inward
@@ -225,13 +227,41 @@ class Mats(unittest.TestCase):
                 continue  # the story still keeps this door shut
             seen.append(z)
             f.players[1]['pos'] = center(g['x'], g['y'])  # as in a narrow room
-            run(f, 1.1, 1, axis=(0, 1))
-            self.assertEqual([z, z], [p['region'] for p in f.players], z)
+            run(f, .3, 1, axis=(0, 1))
+            f.act(1, 'axis', [0, 0, 1])  # the picture is dark, the key still down
+            run(f, .5)
+            for _ in range(4):
+                run(f, .5, 1, axis=(0, 1))
+                self.assertEqual([z, z], [p['region'] for p in f.players], z)
+                f.players[1]['pos'] = center(g['x'], g['y'])
             f.players[1]['pos'] = center(g['x'], g['y'])
             run(f, 1, 1, axis=(0, 0))
             self.assertTrue(run(f, 2, 1, axis=(0, 1), until=lambda: f.players[1]['region'] == g['to']), z)
         self.assertIn(52, seen)
         self.assertGreater(len(seen), 10)
+
+    def test_who_walks_in_with_the_stick_held_lets_go_of_it_once(self):
+        for z, solo, how in product((Z('room.bakery'), 52), (False, True), ('stop', 'turn', 'gone')):
+            f, g = self.inside(z, solo)
+            out = next(d for d in GATES[g['to']] if d['to'] == z)
+            f.cross(0, g)
+            run(f, .5, axis=(0, 1))
+            f.cross(0, out)
+            del f.gate_open
+            f = pickle.loads(pickle.dumps(f))
+            f.gate_open = lambda *a: True
+            run(f, 3, axis=(0, 1))
+            self.assertEqual(z, f.players[0]['region'], (z, solo, how))
+            if how == 'stop':
+                f.act(0, 'axis', [0, 0])
+            elif how == 'turn':
+                run(f, .2, axis=(-1, 0))  # another key of the four
+            else:
+                f.set_presence([True, False])
+                f.set_presence([False, False])
+            f.players[0]['pos'] = center(g['x'], g['y'])
+            run(f, .1)
+            self.assertTrue(run(f, 1, axis=(0, 1), until=lambda: f.players[0]['region'] == g['to']), (z, solo, how))
 
     def test_a_friend_far_away_in_the_room_is_asked_first(self):
         z = Z('room.sprout_lobby')

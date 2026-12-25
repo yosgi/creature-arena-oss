@@ -4,17 +4,18 @@ import unittest
 from math import dist
 from unittest import mock
 
+from activities.mount_rules import NEED
 from field.roads import inward
 from field.signs import SIGN_REACH, sign_center
 from field.together import AWAY
 from field.wild import Field
 from reading import hold
-from stories.lake import NET
+from stories.lake import LAPRAS, NET
 from stories.ranch import CALL, CHOICE, EVIDENCE, FRAUD
-from test_exits import LAKE, MEADOW, RANCH, gate
-from test_mounts import put, run
+from test_exits import BAY, LAKE, MEADOW, RANCH, gate
+from test_mounts import afloat, give, put, run
 from world.places import SPOTS
-from world.regions import GATES, OUTDOORS, Z, cell, center
+from world.regions import GATES, OUTDOORS, Z, cell, center, clear
 
 
 def game():
@@ -255,6 +256,67 @@ class OneMap(unittest.TestCase):
                 run(f, .2)
                 self.assertEqual([[], []], f.unread)
                 self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players], (owed, fighting))
+
+    def owing(self, f, i=1):
+        f.tide_story['active'] = True
+        f.panel, f.listen, f.unread = [None, None], [None, None], [[], []]
+        f.owe_talk(i, CALL, 1)
+
+    def test_a_rider_who_comes_back_gets_off_to_read(self):
+        for away in (True, False):
+            for speed in (0, 200):
+                f = self.start(30)
+                n = give(f, 1, 'rapidash', False)
+                f.books[1][n]['walked'] = NEED
+                put(f, 1, RANCH, 26, 34)
+                f.act(1, 'interact', {'ride': 'on', 'id': 'land'})
+                run(f, 1.6)
+                self.assertTrue(f.steed_mine(1))
+                self.owing(f)
+                f.set_presence([False, True])
+                if away:
+                    with mock.patch.object(Field, 'gate_open', lambda *a: True):
+                        f.cross(0, gate(RANCH, LAKE))
+                f.panel[0] = None
+                f.players[1]['ride']['v'] = speed
+                f.set_presence([False, False])
+                # The stick is held all the time: nobody has to think of getting off.
+                self.assertTrue(run(f, 6, 1, axis=(-1, 0), until=lambda: f.panel[1]), (away, speed))
+                self.assertEqual((CALL, RANCH), (f.panel[1][0], f.players[1]['region']))
+                self.assertNotIn('ride', f.players[1])
+                self.assertTrue(clear(f.players[1]['pos'], RANCH, f.walls(1, RANCH)))
+                f.panel[1] = None
+                run(f, .3)
+                self.assertEqual(LAKE if away else RANCH, f.players[1]['region'])
+                self.assertFalse(f.unread[1])
+
+    def test_what_is_unread_on_the_water_goes_along_to_the_shore(self):
+        for friend_afloat in (False, True):
+            f = self.start(30)
+            f.flags.update({'lake_first': '1', 'lake_net': '1', LAPRAS: '1'})
+            for i in (0, 1):
+                give(f, i, 'lapras')
+            afloat(f, BAY, 30, 30, 1)
+            put(f, 0, LAKE, 33, 29)
+            if friend_afloat:
+                f.act(0, 'interact', {'ride': 'on'})
+                run(f, 1.3)
+                self.assertTrue(f.afloat(0))
+            self.owing(f)
+            f.set_presence([False, True])
+            f.set_presence([False, False])
+            f = pickle.loads(pickle.dumps(f))
+            with mock.patch.object(Field, 'bay_held', lambda *a: False):
+                run(f, .1)
+            self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players])
+            if friend_afloat:
+                run(f, 2)
+                self.assertTrue(f.afloat(1))
+                self.assertIsNone(f.panel[1])
+                self.assertEqual([[CALL, LAKE, 1]], f.unread[1])
+                f.act(0, 'interact', {'ride': 'off'})
+                run(f, 1.5)
+            self.assertEqual(CALL, f.panel[1] and f.panel[1][0], friend_afloat)
 
     def test_the_one_who_is_there_leaves_as_well_and_the_last_to_come_back_is_brought(self):
         f = self.apart()

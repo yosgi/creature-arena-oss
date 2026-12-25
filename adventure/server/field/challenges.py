@@ -289,6 +289,7 @@ class Challenges:
                 self.pressed_at[i] = self.now  # just back
                 self.came_back(i)
         self.offline = offline[:]
+        self.stick_out = [down and not gone for down, gone in zip(self.stick_out, offline)]
         if any(offline):
             self.invite = None  # nobody there to ask, or to fight
         for i, f in enumerate(self.fights):
