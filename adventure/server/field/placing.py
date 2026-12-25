@@ -105,13 +105,14 @@ class Placing:
         walls = {*self.walls(i, z), *never}
         exits = [center(g['x'], g['y']) for g in GATES[z] if g['kind'] == 'gate']
         doors = [center(g['x'], g['y']) for g in GATES[z] if g['kind'] != 'gate']
-        exits = [q for q in exits if dist(q, best) > EXIT]
+        # Something right beside a road is used from there, but nobody is sent nearer to the exit for it.
+        exits = [(q, min(EXIT, dist(q, best)-.5)) for q in exits]
         folk = self.bodies(i, things)
 
         def stands(q, room=True):
             return (clear(q, z, walls) and min(dist(q, t) for t in things) > 12
                     and (min(dist(q, t) for t in things) <= reach or min(dist(q, c) for c in choices) <= TILE+2)
-                    and all(dist(q, e) > EXIT for e in exits) and all(dist(q, d) > 14 for d in doors)
+                    and all(dist(q, e) > far for e, far in exits) and all(dist(q, d) > 14 for d in doors)
                     and any(q == c or visible(q, c, z, walls) for c in choices)
                     and not self.hides(q, z, walking) and (not room or all(dist(q, b) >= BODY for b in folk)))
 

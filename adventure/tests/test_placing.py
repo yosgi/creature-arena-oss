@@ -13,7 +13,7 @@ from unittest import mock
 
 from activities.life import PEOPLE, PIERS
 from activities.map_play import SPOTS as PLAY
-from field.placing import APART, HALLS, clash
+from field.placing import APART, EXIT, HALLS, clash
 from field.wild import Field
 from rooms.saves import checkpoint
 from stories.registry import ONCE
@@ -275,6 +275,27 @@ class RealTalkTest(unittest.TestCase):
         self.run_for(3, STEP)
         self.assertEqual(f.players[1]['pos'], center(x, y+1))
         self.assertGreaterEqual(abs(f.players[0]['pos'][0]-center(x, y+1)[0]), APART-.6)
+
+
+class BesideAnExit(unittest.TestCase):
+    def test_nobody_is_sent_nearer_to_an_exit(self):
+        """A tree beside the way out: the second one must not leave the map for shaking it."""
+        f, seen = field(), 0
+        for z in range(OUTDOORS):
+            for g in (g for g in GATES[z] if g['kind'] == 'gate'):
+                exit_ = center(g['x'], g['y'])
+                for x in range(g['x']-2, g['x']+3):
+                    for y in range(g['y']-2, g['y']+3):
+                        choices = [center(*q) for q in neighbours(x, y) if clear(center(*q), z, f.walls(1, z))]
+                        if not 0 <= y < len(MAPS[z]['rows']) or MAPS[z]['rows'][y][x] not in 'TR' or not choices:
+                            continue
+                        best = max(choices, key=lambda q: math.dist(q, exit_))
+                        f.players[0].update(region=z, pos=list(best))
+                        f.players[1].update(region=z, pos=list(best))
+                        place = f.own_place(1, [center(x, y)], [best])
+                        seen += 1
+                        self.assertGreaterEqual(math.dist(place, exit_)+1, min(EXIT, math.dist(best, exit_)), (z, x, y, place))
+        self.assertGreater(seen, 10)
 
 
 class ImportTest(unittest.TestCase):
