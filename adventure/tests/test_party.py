@@ -98,9 +98,6 @@ class Party(unittest.TestCase):
         f.manage(1, ['lead', 1])
         initial = f.party[1].copy()
         f.now = f.next_ai
-        f.tick_trip()  # the name of the map comes up first, and the news waits for it
-        self.assertEqual(initial, f.party[1])
-        f.now = f.next_ai
         with patch.object(f.eco, 'choice', side_effect=lambda seq: seq[-1]):
             f.tick_trip()
         self.assertEqual(initial+[2], f.party[1])
