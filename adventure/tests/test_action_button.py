@@ -57,11 +57,11 @@ class ActionButton(unittest.TestCase):
         self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[1])
         self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[2])
         self.assertEqual({'primary': 'interact', 'chip': 'challenge'}, r[3])
-        # throwing is always on the second key, near or far, with or without something on the first
+        # throwing at a beaten one always has the large key, near or far, whatever else is there
         for n in (4, 5, 6):
-            self.assertEqual({'primary': 'interact', 'chip': 'throw'}, r[n])
+            self.assertEqual({'primary': 'throw', 'chip': 'interact'}, r[n])
         self.assertEqual({'primary': 'challenge', 'chip': None}, r[7])
-        self.assertEqual({'primary': None, 'chip': 'throw'}, r[8])
+        self.assertEqual({'primary': 'throw', 'chip': None}, r[8])
         self.assertEqual({'primary': None, 'chip': None}, r[9])
         # a sneak throw is possible: battle plus the small second key for the ball
         self.assertEqual({'primary': 'challenge', 'chip': 'throw'}, r[10])
@@ -124,7 +124,7 @@ class ActionButton(unittest.TestCase):
           out([seq,seq2,a.KEEP_ACTION])
         """)
         self.assertEqual(['interact'] * 5 + ['other'], r[0])
-        self.assertEqual(['interact', 'interact', 'interact', 'interact'], r[1])
+        self.assertEqual(['throw'] * 4, r[1])  # twenty seconds on the large key
         self.assertEqual(12, r[2])
 
     def test_decide(self):
@@ -158,9 +158,9 @@ class ActionButton(unittest.TestCase):
         self.assertEqual({'primary': 'counter', 'chip': 'interact'}, r[7])
         self.assertEqual({'primary': 'interact', 'chip': None}, r[8])
         self.assertEqual({'primary': None, 'chip': None}, r[9])
-        self.assertEqual({'primary': None, 'chip': 'throw'}, r[10])
+        self.assertEqual({'primary': 'throw', 'chip': None}, r[10])
         # without a ball it is grey and only shown when nothing else is there
-        self.assertEqual({'primary': None, 'chip': 'throw'}, r[11])
+        self.assertEqual({'primary': 'throw', 'chip': None}, r[11])
         # no balls left: no sneak throw
         self.assertEqual({'primary': 'challenge', 'chip': None}, r[12])
         self.assertEqual({'primary': 'challenge', 'chip': None}, r[13])
@@ -208,7 +208,7 @@ class ActionButton(unittest.TestCase):
           console.log(JSON.stringify([a.decide({wild:up,riding:'land'}),a.decide({wild:{...up,down:9},riding:'land'}),
             a.decide({wild:up,riding:'water'}),a.decide({wild:up,riding:'land',interact:talk}),a.decide({wild:up})]))
         """)
-        self.assertEqual([[None, None], [None, 'throw'], [None, 'challenge'], ['interact', None],
+        self.assertEqual([[None, None], ['throw', None], [None, 'challenge'], ['interact', None],
                           ['challenge', 'throw']], [[k['primary'], k['chip']] for k in r])
 
     def test_things_before_trees_and_no_tree_twice(self):
@@ -230,15 +230,17 @@ class ActionButton(unittest.TestCase):
         """ % json.dumps(WEB.as_uri()+'/'))
         self.assertEqual(['wool']*4+['tree', None], r)
 
-    def test_a_button_nobody_has_read_yet_does_nothing(self):
+    def test_a_button_nobody_has_read_yet_waits(self):
         """One thing took the place of another: a press just then was for the old one. A button that
-        appears in an empty place answers at once."""
+        appears in an empty place answers at once, and so does whoever one walks to past the trees."""
         r = self.run_node("""
-          let k=null; const at=(key,now)=>{ k=a.follow(k,key,now); return !!k && now-k.since<a.UNREAD }
+          let k=null; const at=(key,now,plain)=>{ k=a.follow(k,key,now,plain); return !!k && now-k.since<a.UNREAD }
           console.log(JSON.stringify([at('a',1000),at('a',1016),at('b',1033),at('b',1200),at('b',1400),
-            at(null,1410),at('c',1500),at('c',1900),at(null,1950),at('d',2500)]))
+            at(null,1410),at('c',1500),at('c',1900),at(null,1950),at('d',2500),
+            at('tree',2600,true),at('tree',3000,true),at('person',3010),at('tree',3020,true)]))
         """)
-        self.assertEqual([False, False, True, True, False, False, True, False, False, False], r)
+        self.assertEqual([False, False, True, True, False, False, True, False, False, False,
+                          True, False, False, True], r)  # past a tree to somebody: at once
 
     def test_a_thing_is_offered_only_within_a_few_steps_of_its_place(self):
         """The large tree with two swings: below them and at the side, not from four cells away, not
@@ -480,10 +482,11 @@ class ActionButton(unittest.TestCase):
           const by=(r,asked)=>{ a.joinFirst(r,asked); return [r.primary,r.chip,r.extra??null] }
           console.log(JSON.stringify([by({primary:'interact',chip:'throw'},true),by({primary:null,chip:null},true),
             by({primary:'interact',chip:null},true),by({primary:'interact',chip:'throw'},false),
-            by({primary:null,chip:'throw'},true),by({primary:'interact',chip:'challenge'},true)]))''')
+            by({primary:null,chip:'throw'},true),by({primary:'interact',chip:'challenge'},true),
+            by({primary:'throw',chip:'interact'},true),by({primary:'throw',chip:null},true)]))''')
         self.assertEqual([['join', 'throw', 'interact'], ['join', None, None], ['join', 'interact', None],
                           ['interact', 'throw', None], ['join', 'throw', None],
-                          ['join', 'interact', 'challenge']], r)
+                          ['join', 'interact', 'challenge'], ['throw', 'join', 'interact'], ['throw', 'join', None]], r)
         # One source for the words: the hint above the head is read from the button.
         dock = (WEB / 'field/action_dock.js').read_text(encoding='utf-8')
         self.assertIn("join:'joinWild'", dock)

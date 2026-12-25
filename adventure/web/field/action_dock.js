@@ -8,7 +8,7 @@ import { pickMate } from './mate.js'
 import { storyActive } from './dialogue.js'
 import { arriving } from './arriving.js'
 import { formName } from './creature_card.js'
-import { $, send, DIFFICULTY_LABEL } from './context.js'
+import { $, send, toast, DIFFICULTY_LABEL } from './context.js'
 import { target, inReach, facingTarget, interactPick, deskNear, crowded, FRONT_KEEP } from './nearby.js'
 
 // actions.decide chooses primary and secondary action among interaction target, wild creature,
@@ -27,13 +27,21 @@ export let mateNow=null
 let joinId=null, joinAt=0 // the battle on the large key, and since when
 let extra=null, extraAt=0 // the same for the third key
 let large=null // what the large key stands for (actions.follow)
+let kept=null // what the large key said when it was pressed too early, and the frame time of that press
+let fell=null // the beaten creature: { id, at: since when it can be caught, calm: when the last press came too early }
+// Never by mistake, and so never from a press that was remembered.
+const CAREFUL=['challenge','throw','join','duel']
+const careful=()=>CAREFUL.includes(actionNow.primary) || actionNow.primary==='interact' && !!interactPick?.difficulty
 // What hides the keys until it is closed: menu, sheet, shop, talk, result, town game. When a frame last saw one.
 const COVERS='dialog[open],.battle-result,#pause:not([hidden]),#evoCeremony.open,#townPlay.show,#reelGame.show:not(.helping)'
 let coveredAt=-Infinity, resting=false
 globalThis.requestAnimationFrame?.(function look(){
   if(storyActive() || document.querySelector(COVERS)) coveredAt=performance.now()
+  pressKept()
   // The keys that rest are pale meanwhile (css/field_hud.css).
-  const rest=(performance.now()-coveredAt)/actions.JOIN_AFTER, dock=$('actionDock')
+  const now=performance.now(), dock=$('actionDock')
+  const rest=Math.min((now-coveredAt)/actions.JOIN_AFTER, actionNow.primary==='throw' && fell ? (now-Math.max(fell.at,fell.calm))/actions.JOIN_AFTER : 1,
+    large && careful() ? (now-large.since)/actions.UNREAD : 1)
   if(rest<1) dock?.style.setProperty('--rest',(.35+.65*rest).toFixed(2))
   else if(resting) dock?.style.removeProperty('--rest')
   resting=rest<1
@@ -79,12 +87,13 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   actionPrev=r.primary
   const rides=fishing?[]:mounts.pickRide(r,mounts.offers(index,a),interactPick?.kind,!!(r.primary||target))
   mateNow=fishing?null:pickMate(r,{b:a.trip?.bond,me,name:peer?.name||tr('好友'),moving:s.players[me].moving||peer?.moving,busy:!!target||!!a.joinWild||!!a.trip?.eggs?.hint?.[me]||!!a.trip?.eggs?.scene,scene:!!a.trip?.hush?.[me]||storyActive(),
-    facing:!!peer && facingTo(s.players[me],peer),around:crowded})
+    facing:!!peer && facingTo(s.players[me],peer),around:crowded,tell:()=>tellTurn(peer.name)})
   const ball=a.trip?.eggs?.ball?.[me]
   actions.ballChip(r,{ball,quiet:fishing||storyActive()})
   actions.joinFirst(r,!!joining && !fishing)
   actionNow=r
-  large=actions.follow(large,r.primary && [region,r.primary,r.primary==='interact'?JSON.stringify(interactPick.id)+(interactPick.verb||''):r.primary==='challenge'?target[0]:r.primary==='ride'?rides[0]?.[1].label:''].join(' '),performance.now())
+  if(target && !down && fell?.id===target[0]) fell=null // on its feet again
+  if(down && fell?.id!==target[0]) fell={id:target[0],at:performance.now(),calm:-Infinity}
   if(extra!==(r.extra||null)) { extra=r.extra||null; extraAt=performance.now() }
   for(const [act,id] of Object.entries(ACTION_IDS)) {
     const el=$(id), slot=r.primary===act?'primary':r.chip===act?'chip':r.extra===act?'extra':''
@@ -95,7 +104,7 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
     el.hidden=!slot
   }
   for(const [id,o] of rides) { $(id).dataset.quiet=o.quiet?'1':''; setLabel($(id),o.icon,o.label,''); $(id).onclick=()=>send('interact',o.value) }
-  if(r.primary==='join') {
+  if(r.primary==='join' || r.chip==='join') {
     setLabel($('joinWild'),'duel',tr('一起打'),peer.name+' · '+joining.name)
     if(joinId!==joining.id) { joinId=joining.id; joinAt=performance.now() }
     $('joinWild').onclick=()=>send('joinWild',joining.id)
@@ -121,18 +130,47 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   // Name, level and catch rate of the wild creature show only while it holds one of the two keys,
   // above them.
   if(r.primary!=='challenge' && r.primary!=='throw' && !['challenge','throw'].some(act=>[r.chip,r.extra].includes(act))) $('wildFocus').textContent=''
+  const label=r.primary && [region,r.primary,$(ACTION_IDS[r.primary]).dataset.label,r.primary==='interact'?interactPick.kind:''].join(' ')
+  large=actions.follow(large,label,performance.now(),r.primary==='interact' && (actions.PLAIN.includes(interactPick.kind) || !!interactPick.water))
+  pressKept()
 }
-// Before any click in the dock, by key or finger: the third key does nothing either while it is new, for it
-// comes with "join" and lies where something else was. After something that covered them closed, these two
-// rest as well, and so do throwing and battling on the large key: the last press was meant for "back" or
-// "continue". Talking, looking and doors answer at once, but nothing answers in place of what stood on
-// the large key a moment ago.
+// Once on this computer: how to reach the friend, whom one hardly ever happens to look at.
+function tellTurn(name) {
+  if(arriving() || document.querySelector(COVERS)) return
+  try {
+    if(localStorage.getItem('turnToFriend')) return
+    localStorage.setItem('turnToFriend','1')
+  } catch { return }
+  toast(tr('转过身面对{name}，就能一起做点什么。', { name }))
+}
+// What a press on this key does now: 'works', 'waits' (it is remembered, and works in a moment if the key still
+// says the same) or 'rests' (the key is pale, and the press was meant for something else).
+// The third key rests while it is new, for it comes with "join" and lies where something else was. After
+// something that covered them closed, these two rest as well, and so do throwing and battling on the large
+// key: the last press was meant for "back" or "continue". A ball is not thrown with the last presses of the
+// battle either. Talking, looking and doors answer at once, unless the large key said something else just now.
+export function pressNow(slot,id,now=performance.now()) {
+  const since=slot==='extra'?extraAt:id==='joinWild'?joinAt:id==='throwBall'?(fell?Math.max(fell.at,fell.calm):-Infinity):slot==='primary'&&id==='challenge'?-Infinity:null
+  if(since!==null && now-Math.max(coveredAt,since)<actions.JOIN_AFTER) return 'rests'
+  if(slot==='primary' && large && now-large.since<actions.UNREAD) return careful() ? 'rests' : 'waits'
+  return 'works'
+}
+// Before any click in the dock, by key or finger.
 export function tooEarly(e) {
-  const key=e.target.closest?.('[data-slot]'), slot=key?.dataset.slot, now=performance.now()
-  const since=slot==='extra'?extraAt:key?.id==='joinWild'?joinAt:key?.id==='throwBall' || slot==='primary'&&key.id==='challenge'?-Infinity:null
-  if(!(slot==='primary' && large && now-large.since<actions.UNREAD) && (since===null || now-Math.max(coveredAt,since)>=actions.JOIN_AFTER)) return
+  const key=e.target.closest?.('[data-slot]'), now=performance.now(), does=pressNow(key?.dataset.slot,key?.id,now)
+  if(does==='works') return
+  if(does==='waits') kept={key:large.key,at:now}
+  else if(key.id==='throwBall' && fell && now-Math.max(coveredAt,fell.at)<actions.CALM-actions.JOIN_AFTER) fell.calm=now
   e.stopImmediatePropagation()
   e.preventDefault()
+}
+// The press that waited: works once if the large key says the same, else it is void.
+function pressKept() {
+  if(!kept) return
+  const now=performance.now(), same=actionNow.primary && large?.key===kept.key && coveredAt<kept.at
+  if(same && now-large.since<actions.UNREAD) return
+  kept=null
+  if(same) $(ACTION_IDS[actionNow.primary]).click()
 }
 // Target of the primary key: people and creatures get an outline, objects a ring at their feet.
 // couch.js takes it every frame for the other layer (drawFocusFor in world/overlays.js).

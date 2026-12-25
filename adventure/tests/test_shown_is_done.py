@@ -3,6 +3,7 @@ map, at random places and times, for one player and for two (action_page.mjs is 
 """
 import json
 import math
+import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -92,6 +93,7 @@ def listen(f, i):
     return done
 
 
+@unittest.skipUnless(shutil.which('node'), 'runs the code of the page, which needs node')
 class ShownIsDone(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

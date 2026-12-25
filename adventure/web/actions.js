@@ -18,9 +18,10 @@
 //    the friend comes last (field/mate.js), whatever the distances. Only among equals the nearer one
 //    wins, people and signs counting TIER_BONUS nearer.
 // 3. The previous choice gets KEEP_ACTION px off, so the button does not flicker between equals.
-// 4. Throwing a ball is always on the small key, so that it never has to be looked for.
+// 4. A beaten creature can be caught for twenty seconds. All that time throwing has the large key, and
+//    everything else waits on the small one.
 //
-// The rest of the small key: battling a creature that lost the large one, otherwise the runner-up. A duel
+// The small key: a ball thrown by stealth, battling a creature that lost the large one, otherwise the runner-up. A duel
 // invitation only appears there when no wild creature is near (see peerAvailable). A shop's
 // self-service counter is primary only right in front of it. Invitations from a friend never use
 // this area: they are answered on their own bar, or with Y.
@@ -40,12 +41,13 @@ export function pickAction(cands, prev = null, counter = false, peer = false) {
     .sort((a, b) => Number(!!b.front) - Number(!!a.front) || order(a) - order(b) || score(a) - score(b) || a.tier - b.tier)
   const best = keys[0]
   let primary = best?.act || null
-  let chip = wild?.act === 'throw' ? 'throw' : wild?.alt || (wild && best !== wild ? wild.act : keys[1]?.act) || null
+  let chip = wild?.alt || (wild && best !== wild ? wild.act : keys[1]?.act) || null
   // The counter only shows up right in front of it, and pushes the primary action to the chip.
   if (counter === 'near' && (!best?.front || best.act === 'interact')) {
     chip = primary || chip
     primary = 'counter'
   }
+  if (wild?.act === 'throw') return { primary: 'throw', chip: primary }
   if (peer && !chip && !all.some(c => c.tier === 2)) chip = 'duel'
   return { primary, chip }
 }
@@ -99,31 +101,44 @@ export function decide(o, prev = null) {
 }
 
 // A partner further back in the party wants to come out (stories/eggs.py): it takes the small key
-// from everything but a wild creature and an invitation of the friend.
+// from everything but a wild creature, an invitation of the friend and what waits while a ball is thrown.
 export function ballChip(r, { ball, quiet }) {
+  if (r.primary === 'throw' && r.chip) return
   if (ball && !quiet && !['throw', 'challenge', 'mate'].includes(r.chip)) r.chip = 'ball'
 }
 
 // The friend is in a battle close by: joining takes the large key, whatever else is near, and what was
-// on it goes to the small one, unless a ball can be thrown with that. The hint above the head is read
+// on it goes to the small one, unless a ball can be thrown. While a beaten creature can be caught, that
+// keeps the large key, and joining gets the small one. The hint above the head is read
 // from the same button (controller.js).
 // What finds no place there gets a third key as long as the battle is on: r.extra.
 export function joinFirst(r, asked) {
   if (!asked) return
+  if (r.primary === 'throw') {
+    r.extra = r.chip
+    r.chip = 'join'
+    return
+  }
   if (r.primary && r.chip === 'throw') r.extra = r.primary
   else if (r.primary) { r.extra = r.chip; r.chip = r.primary }
   r.primary = 'join'
 }
 // Somebody who is just pressing the large key means what was on it: joining works a moment later.
 export const JOIN_AFTER = 500 // ms
-// Nobody has read a button that is this new in place of another one: the press was meant for the old one.
+// Nobody has read a button that is this new in place of another one. A press just then may be meant for the
+// old one: it is remembered until this time is over and works if the button is still the same (action_dock.js).
 export const UNREAD = 350 // ms
-// What the large key stands for: { key, seen: when it was last there, since: when it took another's place }.
-export function follow(was, key, now) {
+// What the large key stands for: { key: what is written on it, plain, seen: when it was last there, since:
+// when it took another's place }. The next tree of a wood reads the same, so it is no other button; and whoever
+// walked past trees and water to somebody or something came for that, so it works at once.
+export function follow(was, key, now, plain = false) {
   if (!key) return was
-  const swapped = was && was.key !== key && now - was.seen < UNREAD
-  return { key, seen: now, since: swapped ? now : was?.key === key ? was.since : -Infinity }
+  const swapped = was && was.key !== key && now - was.seen < UNREAD && !(was.plain && !plain)
+  return { key, plain, seen: now, since: swapped ? now : was?.key === key ? was.since : -Infinity }
 }
+// How long the press on the ball is not taken after a creature fell: until the presses of the battle stop,
+// but no longer than this.
+export const CALM = 1500 // ms
 
 // Extra details and small print for an interaction. People, glints and boats have none, and an
 // action that already explains itself (throw a rope, open the door) is not repeated.

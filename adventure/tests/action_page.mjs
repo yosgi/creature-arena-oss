@@ -35,9 +35,7 @@ for await(const line of createInterface({input:process.stdin})) {
   nearby.aimNear(x,y)
   dock.layoutActions({players:s.players,scene:s.scene,solo:s.solo},s.seat,x,y,dist,nearby.target?.[8],false,null)
   const {primary,chip}=dock.actionNow, pick=nearby.interactPick
-  // tooEarly() holds back a press at a key nobody has read yet.
-  let held=false
-  dock.tooEarly({target:{closest:()=>({id:ids[primary],dataset:{slot:'primary'}})},stopImmediatePropagation(){held=true},preventDefault(){}})
+  const held=dock.pressNow('primary',ids[primary])!=='works' // a press at a key nobody has read yet
   sent=null
   if(primary==='interact') sent=nearby.interact?.sign!==undefined ? ['sign',nearby.interact.sign] : nearby.interactMessage(nearby.interact)
   else if(primary==='challenge') sent=['challenge',nearby.target[0]]

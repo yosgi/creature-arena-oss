@@ -422,9 +422,59 @@ class Page(unittest.TestCase):
             res[id]=[slot,first,row.map(q=>q[0]),row.map(q=>q[1])]}
           out(res)""", 'windmill_meadow', lambda data: data['view']['players'][0].update(pos=center(23, 24)))  # open grass
         pale = ['0.43', '0.54', '0.87', '']
+        # Each press that comes too early keeps the ball back a little longer: they still belong to the battle.
         self.assertEqual({'challenge': ['primary', True, [False]*3+[True], pale],
-                          'throwBall': ['chip', True, [False]*3+[True], pale],
+                          'throwBall': ['primary', False, [False]*4, ['0.43', '0.47', '0.68', '0.51']],
                           'inspectPlace': ['primary', True, [True]*4, pale]}, got)
+
+    PRESSES = """
+          let now=performance.now(); performance.now=()=>now; show(true)
+          const spot=(id,name,verb,form='')=>({id,x:0,y:0,name,label:verb+name,kind:'story',form})
+          const put=(...spots)=>s=>{s.scene.counter=null;s.scene.wild=[];const [x,y]=s.players[0].pos
+            s.scene.trip.spots=spots.map(q=>({...q,x:x/24-.5,y:y/24-1.5}))}
+          const beast=(down,id=901)=>s=>{put()(s);const [x,y]=s.players[0].pos
+            s.scene.wild=[[id,'ampharos',x+20,y,6,0,5,.5,down,'',0,0,0,1,0,0,0,0,'weak',0]]}
+          const at=(ms,near)=>{now+=ms;update(near);frame()}, done=id=>{const n=el(id).clicked||0;el(id).clicked=0;return n}
+    """
+
+    def test_a_press_at_a_new_button_waits_a_moment_and_is_not_lost(self):
+        got = page(self.PRESSES+"""
+          const bench=put(spot('a','长椅','看看')), well=put(spot('b','水井','看看')), key='inspectPlace', res=[]
+          at(2000,bench); res.push(click(key)); done(key)              // appears in an empty place: at once
+          at(100,well); res.push(click(key),done(key))                 // took its place just now
+          at(100,well); res.push(click(key),done(key))                 // pressed again: still once
+          at(300,well); res.push(done(key)); at(100,well); res.push(done(key),click(key)); done(key)
+          at(500,bench); click(key); at(100,well); at(600,well); res.push(done(key)) // something else by then
+          at(500,bench); at(20,well); click(key); at(100,put()); at(400,put()); res.push(done(key)) // gone
+          at(500,bench); at(20,beast(0)); res.push(click('challenge')); at(500,beast(0)); res.push(done('challenge'),click('challenge'))
+          out(res)""", 'windmill_meadow', self.MEADOW)
+        self.assertEqual([True, False, 0, False, 0, 1, 0, True, 0, 0, False, 0, True], got)
+
+    def test_the_last_presses_of_a_battle_throw_no_ball(self):
+        got = page(self.PRESSES+"""
+          const res=[], key='throwBall'
+          at(2000,beast(0)); at(100,beast(20)); res.push(el(key).dataset.slot)
+          const row=[]; for(let n=0;n<4;n++){ row.push(click(key)); at(150,beast(19)) }
+          at(400,beast(18)); res.push(row,click(key))
+          at(3000,put()); at(1000,beast(14)); res.push(click(key))     // came back to it: nothing to wait for
+          at(100,beast(20,902)); const mash=[]; for(let n=0;n<14;n++){ mash.push(click(key)); at(120,beast(19,902)) }
+          res.push(mash.indexOf(true)>=9)                              // whoever never stops waits no longer than that
+          out(res)""", 'windmill_meadow', self.MEADOW)
+        self.assertEqual(['primary', [False]*4, True, True, True], got)
+
+    def test_the_companion_is_also_found_in_the_bag(self):
+        """For one player: she walks behind, so one hardly ever looks at her."""
+        got = page("""
+          show(true); const B=await import(url+'field/bag.js'), C=await import(url+'field/context.js'), res=[]
+          const rows=(solo,near)=>{ el('exits').kids=[]; update(s=>{s.solo=solo;s.players[1].name='小薇';s.scene.people=[];s.scene.trip.bond=near?{near:true,room:{}}:{say:[]}})
+            el('exits').kids=[]; B.localStops(C.state.scene)
+            return el('exits').kids.filter(b=>b.innerHTML.includes('小薇')).map(b=>[!b.disabled,b.innerHTML.includes('找小薇')]) }
+          out([rows(true,true),rows(true,false),rows(false,true)])""")
+        self.assertEqual([[[True, True]], [[False, True]], []], got)
+
+    @staticmethod
+    def MEADOW(data):
+        data['view']['players'][0].update(pos=center(23, 24))  # open grass
 
     def test_a_held_direction_rests_in_the_dark_and_goes_on_afterwards(self):
         got = page("""

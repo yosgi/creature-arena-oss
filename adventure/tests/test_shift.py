@@ -179,7 +179,8 @@ class Doorway(unittest.TestCase):
 
     def test_in_a_doorway_the_key_leads_through_it_whoever_stands_there(self):
         """Every door and way of every map, for both seats, with people, the shop's helper, the
-        friend and a wild partner in the same place, whatever the key said before."""
+        friend and a wild partner in the same place, whatever the key said before. While a beaten one can
+        be caught, the way out is on the small key."""
         maps = [dict(rows=m['rows'], inspect=m.get('inspect'), gates=GATES[z], furniture=[], room=m.get('room'))
                 for z, m in enumerate(MAPS)]
         code = """
@@ -200,8 +201,8 @@ maps.forEach((map,region)=>{ W.enterRegion(region,{...map,item:'x'})
       if(n.interact===null) { later+=1100; n.promptNear(...pos) }
       n.promptNear(...pos)
       const got=A.decide({interact:A.interactCandidate(n.interactPick),wild:{d:0,reach:true,...WILD[asked%%3]},counter:n.deskNear?'near':false},'throw')
-      asked++
-      if(n.interact!==k||got.primary!=='interact')bad.push([region,k,seat,face,n.interact,got.primary])
+      const door=asked++%%3===1?got.primary==='throw'&&got.chip==='interact':got.primary==='interact'
+      if(n.interact!==k||!door)bad.push([region,k,seat,face,n.interact,got.primary])
     } } }) })
 // One step aside whoever watches a scene is offered nothing, not even the door.
 W.enterRegion(0,{...maps[0],item:'x'})
@@ -217,7 +218,7 @@ console.log(JSON.stringify([asked>9000,bad.length,bad.slice(0,5)]))
         self.assertEqual([True, 0, []], json.loads(done.stdout))
 
     def test_a_catch_in_front_of_a_doorway_is_not_lost_to_the_door(self):
-        """The door has the large key and the throw the small one, whatever the key said before, also
+        """The throw has the large key and the door the small one, whatever the key said before, also
         when the friend invites, a partner wants out of its ball or one sits on a mount."""
         code = """
 const url=%s, A=await import(url+'actions.js'), M=await import(url+'mounts.js'), {pickMate}=await import(url+'field/mate.js'), out=new Set()
@@ -230,7 +231,7 @@ for(const prev of [null,'interact','throw','challenge']) for(const d of [0,6,16]
     A.ballChip(r,{ball})
     kept.push(!rides.length&&!mate&&r.primary===got.primary&&r.chip===got.chip) }
   out.add([got.primary,got.chip,kept.every(Boolean)].join(' ')) }
-// Everywhere else they get the small key as before.
+// The same with anything else beside the creature.
 const plain=()=>({primary:'throw',chip:'interact'}), a=plain(), b=plain(), d=plain()
 pickMate(a,{b:{near:true,offer:{by:1,id:4,kind:'five'}},me:0,name:'x'}); A.ballChip(b,{ball:['a','pichu',false]})
 M.pickRide(d,M.offers({forms:{rapidash:['x']}},{trip:{mount:{do:[['off','','land']]}}}),'door',true)
@@ -239,7 +240,7 @@ console.log(JSON.stringify([...out]))
 """ % json.dumps(WEB.as_uri()+'/')
         done = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, timeout=60)
         self.assertEqual(0, done.returncode, done.stderr[-1500:])
-        self.assertEqual(['interact throw true', 'mate ball rideSide'], json.loads(done.stdout))
+        self.assertEqual(['throw interact true', 'interact interact interact'], json.loads(done.stdout))
 
 
 if __name__ == '__main__':

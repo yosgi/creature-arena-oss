@@ -837,7 +837,8 @@ export function pickRide(r,list,kind,occupied=false,now=performance.now()) {
   // down. Only throwing keeps its place.
   const off=left.findIndex(o=>o.what==='off' && o.form==='land')
   if(off>0 && r.primary!=='ride') left.unshift(...left.splice(off,1))
-  if(left.length && (!r.chip || off>=0 && r.primary!=='ride' && r.chip!=='throw' || r.chip==='duel' && !land(left[0]) || left[0].what==='pet' && r.primary==='ride' && r.chip==='interact' || r.primary!=='ride' && r.chip==='interact' && kind==='fish')) {
+  const waits=r.primary==='throw' && r.chip // while a ball is thrown
+  if(left.length && !waits && (!r.chip || off>=0 && r.primary!=='ride' && r.chip!=='throw' || r.chip==='duel' && !land(left[0]) || left[0].what==='pet' && r.primary==='ride' && r.chip==='interact' || r.primary!=='ride' && r.chip==='interact' && kind==='fish')) {
     r.chip='rideSide'
     out.push(['rideSide',left[0]])
   }
