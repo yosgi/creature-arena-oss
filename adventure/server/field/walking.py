@@ -145,7 +145,13 @@ class Walking:
             return None
         spot = center(near['x'], near['y'])
         gap = math.dist(spot, pos)
-        if self.exit_used[i] != z:
+        path, steering = self.paths[i], self.axis[i] and self.axis[i][2] > self.now
+        out = (0, 0) if near['name'] in ALONGSIDE else inward(z, (near['x'], near['y']))
+        # Whoever turns round on arriving and walks on past the exit leaves by it, armed or not.
+        past = (steering and self.now-self.arrived[i] > EXIT_REST and gap < EXIT_CLEAR
+                and self.axis[i][0]*out[0]+self.axis[i][1]*out[1] < -.3
+                and (pos[0]-spot[0])*out[0]+(pos[1]-spot[1])*out[1] < -6)
+        if self.exit_used[i] != z and not past:
             # Newly on this map (door, exit, fast travel, loading): only armed when standing clear.
             # A friend is set down beside the exit, so a first sidestep must not lead back either.
             if gap > EXIT_CLEAR:
@@ -159,10 +165,8 @@ class Walking:
             if gap > EXIT_CLEAR:
                 self.exit_from[i] = list(pos)
             return None
-        path, steering = self.paths[i], self.axis[i] and self.axis[i][2] > self.now
         if not steering and path and math.dist(path[0], spot) > EXIT_REACH:
             return None  # a clicked route that only passes by
-        out = (0, 0) if near['name'] in ALONGSIDE else inward(z, (near['x'], near['y']))
         if steering and out != (0, 0) and self.axis[i][0]*out[0]+self.axis[i][1]*out[1] > -.3:
             return None  # walking along the edge or back into the map
         if not (self.gate_open(z, near['to']) or self.road_blocked(z, near['to'])):

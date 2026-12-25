@@ -98,6 +98,19 @@ class Exits(unittest.TestCase):
         run(f, .6, axis=(1, 0))
         self.assertTrue(run(f, 3, axis=(-1, 0), until=lambda: f.players[0]['region'] == RANCH))
 
+    def test_walking_on_outwards_from_the_place_of_arrival_leads_back(self):
+        """The road goes on past an exit; whoever turns round at once must not end at its trees."""
+        for z, to in ((MEADOW, RANCH), (RANCH, MEADOW)):
+            for solo in (False, True):
+                f, g = game(solo), gate(z, to)
+                f.gate_open, f.road_blocked = lambda *a: True, lambda *a: False
+                put(f, 0, z, g['x'], g['y'])
+                put(f, 1, z, g['x'], g['y'])
+                f.cross(0, g)
+                run(f, .1)
+                out = [-n for n in inward(to, g['landing'])]
+                self.assertTrue(run(f, 1.5, axis=out, until=lambda: f.players[0]['region'] == z), (z, to, solo))
+
     def test_a_refused_exit_says_so_once(self):
         f = game()
         meadow, count = Z('windmill_meadow'), []
