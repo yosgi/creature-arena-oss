@@ -259,15 +259,16 @@ class MeadowFolk:
                     self.stop(i)
 
     def folk_face(self, i, key):
-        """Whoever talks to one of them looks at them, and does not stand right before them: from the
-        south one covers them, and Maili's birds, for the whole talk."""
+        """Whoever talks to one of them looks at them, and does not stand right before or behind
+        them: from the south one covers them, and Maili's birds, for the whole talk; from the north the
+        mark over their head covers one's face."""
         from field.placing import REACH, length, way_to  # they import the stories
         from field.somebody import WIDE
         p, at = self.players[i], self.folk_of(next((k for k, spot in INSIDE.items() if spot == key), key))['pos']
         if p['region'] != MEADOW or p.get('ride') or self.paths[i] or self.held(i):
             return
         p['face'] = direction(at[0]-p['pos'][0], at[1]-p['pos'][1])
-        if abs(p['pos'][0]-at[0]) >= WIDE or not 0 < p['pos'][1]-at[1] < REACH:
+        if abs(p['pos'][0]-at[0]) >= WIDE or abs(p['pos'][1]-at[1]) >= REACH:
             return
         x, y = cell(at)
         walls = self.walls(i, MEADOW)

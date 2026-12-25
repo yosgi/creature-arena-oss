@@ -221,15 +221,14 @@ function snorlax(c, art, m, o, now) {
   if (o.five > 0) for (let k = 0; k < 8 && o.five < .4; k++) { const a = k * .785; art.line(x - 66 + Math.cos(a) * 8, y - 44 + Math.sin(a) * 8, x - 66 + Math.cos(a) * (14 + o.five * 20), y - 44 + Math.sin(a) * (14 + o.five * 20), '#fff4b8', 2) }
 }
 // What lies in the grass catches the light every few seconds: a star on the flute, small ones around it.
-function glint(art, objects, x, y, t) {
-  objects.push([y + 1, () => {
-    for (const [u, v, from, size] of [[7, -7, 0, 7], [-9, -4, .55, 4], [1, -10, 1.1, 3]]) {
-      const k = frac((t - from) / 2.4) * 2.4, r = k < .8 ? Math.round(Math.sin(k / .8 * Math.PI) * size) : 0
-      if (!r) continue
-      art.rect(x + u - r, y + v - .5, r * 2 + 1, 2, '#fff3a8'); art.rect(x + u - .5, y + v - r, 2, r * 2 + 1, '#fff3a8')
-      art.rect(x + u - 1, y + v - 1, 3, 3, '#ffffff')
-    }
-  }])
+// Drawn after the night tint, to be just as clear in the dark.
+function glint(art, x, y, t) {
+  for (const [u, v, from, size] of [[7, -7, 0, 7], [-9, -4, .55, 4], [1, -10, 1.1, 3]]) {
+    const k = frac((t - from) / 2.4) * 2.4, r = k < .8 ? Math.round(Math.sin(k / .8 * Math.PI) * size) : 0
+    if (!r) continue
+    art.rect(x + u - r, y + v - .5, r * 2 + 1, 2, '#fff3a8'); art.rect(x + u - .5, y + v - r, 2, r * 2 + 1, '#fff3a8')
+    art.rect(x + u - 1, y + v - 1, 3, 3, '#ffffff')
+  }
 }
 function drawHeart(c, x, y) { c.fillStyle = '#ff7f98'; c.beginPath(); c.arc(x - 2.4, y, 2.8, 0, 7); c.arc(x + 2.4, y, 2.8, 0, 7); c.fill(); c.beginPath(); c.moveTo(x - 5, y + 1); c.lineTo(x + 5, y + 1); c.lineTo(x, y + 7); c.fill() }
 
@@ -503,7 +502,6 @@ export function draw(art, c, objects, trip, view, pos, t, front = null) {
   last = null
   const m = trip?.mead, spots = trip?.spots || [], near = (x, y, r = 110) => x > view.x - r && x < view.x + view.w + r && y > view.y - 40 && y < view.y + view.h + 130
   for (const s of spots) {
-    if (s.mead === 'flute' && near(px(s.x), px(s.y))) glint(art, objects, px(s.x), px(s.y), t)
     if (s.doing && near(px(s.x), px(s.y), 60)) person(art, c, objects, s, t, m, m ? clock(m, t) : 0)
     else if (s.mead === 'mead_cart') { const x = px(s.x), y = px(s.y); trail(art, [[4 * T, px(24)], [x, y + 10]]); objects.push([y + 2, () => { put(c, WAGON(), x, y + 4); put(c, BIRD('white'), x + 12, y - 38) }]) }
   }
@@ -671,6 +669,8 @@ export function overlay(art, c, s, view, pos, t) {
   const m = s.scene.trip?.mead
   if (!m || m.crumbs === undefined) return
   const now = clock(m, t), size = textSize()
+  const flute = s.scene.trip.spots?.find(q => q.mead === 'flute')
+  if (flute) glint(art, px(flute.x), px(flute.y), t)
   const gust = now - m.gust
   if (gust < 4) for (let k = 0; k < 26; k++) { const q = frac(gust * .5 + k * .618), v = view.y + frac(k * .377) * view.h; c.globalAlpha = Math.min(1, gust * 2, 4 - gust); art.line(view.x + q * (view.w + 60) - 30, v + Math.sin(q * 9 + k) * 9, view.x + q * (view.w + 60) - 30 + (k % 3 ? 4 : 15), v + Math.sin(q * 9 + k) * 9, k % 3 ? '#fffbe0' : '#ffffff88', k % 3 ? 2.4 : 1.2) }
   c.globalAlpha = 1

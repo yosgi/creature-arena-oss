@@ -1515,12 +1515,16 @@ class OtherWays(unittest.TestCase):
             run(f, .2)
             x, y = f.folk_of(key)['pos']
             f.players[1].update(pos=center(40, 22))
-            f.players[0]['pos'] = [x, y+30]
-            f.act(0, 'site', key)
-            run(f, 1.5)
-            u, v = f.players[0]['pos']
-            self.assertGreaterEqual(abs(u-x), 18, key)
-            self.assertEqual((f.players[0]['face']+4) % 8, f.folk_heed(key), key)
+            for side in (30, -30):  # from the south and from the north
+                f.stop(0)
+                f.players[0]['pos'] = [x, y+side]
+                if not clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)):
+                    continue
+                f.act(0, 'site', key)
+                run(f, 1.5)
+                u, v = f.players[0]['pos']
+                self.assertGreaterEqual(abs(u-x), 18, (key, side))
+                self.assertEqual((f.players[0]['face']+4) % 8, f.folk_heed(key), (key, side))
 
     def test_the_bank_has_no_pocket(self):
         f = self.ready()
@@ -1532,6 +1536,20 @@ class OtherWays(unittest.TestCase):
         for y in (13, 14, 15):
             f.players[0]['pos'] = center(54, y)
             self.assertTrue(f.play_near(0, 'mead_nest'), y)
+
+    def test_one_lies_in_the_hollow_unless_snorlax_does(self):
+        # From the edge of the bed (54,15): inside while it is empty, wherever Snorlax sleeps instead.
+        for way in (None, *NAPS):
+            f = self.ready()
+            if way:
+                f.flags.update(road='1', road_method=way, mead_flour='-5')
+            clock(f, 21)
+            for i in (0, 1):
+                f.players[i]['pos'] = center(54-i, 15)
+                f.act(i, 'interact', {'play': 'mead_nest'})
+            run(f, .3)
+            rows = {f.rest_view(i, MEADOW)[1] for i in (0, 1)}
+            self.assertEqual({374 if way == 'flute' else 318}, rows, way)
 
 
 if __name__ == '__main__':
