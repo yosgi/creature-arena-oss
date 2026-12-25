@@ -289,7 +289,7 @@ class ActionButton(unittest.TestCase):
           let t=0
           const main=(row,face,wall)=>{
             const rows=['#######','#.....#',wall?'#####.#':'#.....#','#.....#','#.....#','#######']
-            W.enterRegion(0,{rows,inspect:[5,4],gates:[],furniture:[['小羊的窝',2,1,1,1,'']]})
+            W.enterRegion(0,{item:'x',rows,inspect:[5,4],gates:[],furniture:[['小羊的窝',2,1,1,1,'']]})
             C.setState({players:[{face,pos:[60,row*24+12]},{pos:[84,row*24+12]}],scene:{lines:[null,null],people:[],signs:[],routes:[],glints:[],trip:null}},0)
             n.promptNear(60,row*24+12)
             const r=a.decide({interact:a.interactCandidate(n.interactPick),wild:null})
