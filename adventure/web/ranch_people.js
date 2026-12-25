@@ -128,17 +128,20 @@ function stepBack(id, u, v, players, z, t, right = 16) {
 // They take the nearest place where every one of them is clear of both trainers.
 export const ROOM = { farm_kid: { bodies: [0], from: -28, to: 48 }, ranch_fraud: { bodies: [0, 25], from: -76, to: 76 } }
 const RESIDENT = { bodies: [0], from: -26, to: 26 }
+const BROAD = { bodies: [0], from: -20, to: 20, touch: 36, clear: 40, deep: 26 } // a large creature of a story
 const TOUCH = 13, CLEAR = 18, asides = new Map() // pixels: they move when closer than TOUCH, to CLEAR
 export const residentAside = (name, u, v, players, z, t) => stepAside(name, u, v, players, z, t, RESIDENT)
+export const broadAside = (id, u, v, players, z, t) => stepAside(id, u, v, players, z, t, BROAD)
 export function stepAside(id, u, v, players, z, t, own = ROOM[id]) {
   if (!own) return 0
-  const o = asides.get(id) || { x: 0, to: 0, t }, here = (players || []).filter(p => p?.pos && p.region === z && !p.ride && abs(p.pos[1] - v) < 14)
+  const { touch = TOUCH, clear = CLEAR, deep = 14 } = own
+  const o = asides.get(id) || { x: 0, to: 0, t }, here = (players || []).filter(p => p?.pos && p.region === z && !p.ride && abs(p.pos[1] - v) < deep)
   const gap = x => min(99, ...here.flatMap(p => own.bodies.map(a => abs(p.pos[0] - u - a - x))))
-  if (o.to && gap(0) >= CLEAR) o.to = 0
-  else if (gap(o.to) < TOUCH) {
+  if (o.to && gap(0) >= clear) o.to = 0
+  else if (gap(o.to) < touch) {
     let best = -1
-    for (let n = 0; n <= max(-own.from, own.to) && best < CLEAR; n++) for (const x of [-n, n]) {
-      const free = min(CLEAR, gap(x))
+    for (let n = 0; n <= max(-own.from, own.to) && best < clear; n++) for (const x of [-n, n]) {
+      const free = min(clear, gap(x))
       if (x >= own.from && x <= own.to && free > best) { best = free; o.to = x }
     }
   }
@@ -213,13 +216,13 @@ export function talkSubject(trip, spot) {
   return s ? at(s.x, s.y).map((q, n) => q + (n ? 8 : 6)) : null
 }
 // aside: the parasol is stuck in the grass beside it, so that whoever stands behind can be seen.
-function lamb(art, c, s, u, v, near, t, now, ids, aside, laid) {
+function lamb(art, c, s, u, v, near, t, now, ids, aside, laid, beside = BESIDE) {
   const key = ids.mareep, scale = fit(art, key, 30), [act, since] = gesture('lamb', t), age = s.awake ? 99 : since
   const shade = u + (aside ? 34 : 0)
   if (!s.back && !s.awake && act !== 'wake') parasol(art, shade, v, t)
   if (act === 'wake' || s.awake) {
     // It yawns, stands up and trots to Amu, who called it.
-    const [hx, hy] = at(...BESIDE), goal = [hx + 13, hy + 18], far = hypot(goal[0] - u, goal[1] - v), k = clamp((age - 1.3) * 70 / max(1, far))
+    const [hx, hy] = at(...beside), goal = [hx + 13, hy + 18], far = hypot(goal[0] - u, goal[1] - v), k = clamp((age - 1.3) * 70 / max(1, far))
     parasol(art, shade, v, t)
     if (age < 1.3) return art.sprite(key, u + 12, v + 8, 7, 'Idle', scale * (1 + sin(clamp(age / 1.3) * PI) * .12), 0, false, true)
     const x = mix(u + 12, goal[0], k), y = mix(v + 8, goal[1], k)
@@ -466,11 +469,14 @@ function ewe(art, c, s, u, v, near, t, now, ids, run, laid) {
 }
 // The view goes along with him when he runs, for whoever stood beside him. A step of one's own
 // brings it back.
-export function camera(trip, me, cx, cy, pos, t, shared) {
+// shared: one picture for both; parted: each trainer has a half of their own.
+export function camera(trip, me, cx, cy, pos, t, shared, parted = false) {
   const run = trip?.ranch?.acts?.strap, C = cameras[me] || cameras[0]
   let goal = null
-  // Somebody waves from afar: look at him while he does.
-  if (trip?.ranch && trip.point?.id === 'ranch_call') goal = at(32, 30)
+  // Somebody waves from afar: whoever he calls looks at him, in the middle of their own half. The friend
+  // who is not called goes on seeing themselves.
+  const called = !!trip?.ranch?.called?.includes(me)
+  if (called) goal = at(32, 30).map((q, n) => !parted || !pos ? q : q + [cx, cy][n] - pos[n])
   if (run && pos) {
     const now = clock(trip, t), age = now - run.at, end = run.wait + lengthOf(run.path) * TILE / run.speed
     if (C.run !== run.at) { C.run = run.at; C.from = [...pos]; C.on = hypot(pos[0] - run.path[0][0] * TILE, pos[1] - run.path[0][1] * TILE) < 240 }
@@ -489,24 +495,25 @@ export function camera(trip, me, cx, cy, pos, t, shared) {
   // A shared picture asks for both cameras while it draws each half: the second time nothing changes.
   if (C.t !== t) C.before = C.wants
   C.wants = !!goal
+  if (goal) C.call = called && parted
   if (shared && !(C.before && other && (other.t === t ? other.before : other.wants))) goal = null
   const dt = clamp(t - C.t, 0, .1)
   C.t = t
   if (goal) [C.x, C.y] = goal
   C.k = clamp(C.k + (goal ? dt / .9 : -dt / .7))
   const k = soft(C.k)
-  return k ? [mix(cx, C.x, k), mix(cy, C.y, k), k > .5] : [cx, cy] // true: the story leads the view
+  return k ? [mix(cx, C.x, k), mix(cy, C.y, k), k > .5 && !C.call, C.call ? k : 0] : [cx, cy] // true: the story leads the whole view; then: how far one half has left its trainer
 }
 
 // ---- Amu calls his lamb ----
 // While the two are being shown up he leaves the trainer he followed and goes to the lamb. old: his
 // place in world.js, which draws him. Null while he simply follows.
-const BESIDE = [32, 31] // HERDER_BESIDE in ranch.py
+const BESIDE = [32, 31] // where the server names no other place (HERDER_PLACES in ranch.py)
 export function herder(trip, old, owner, dt) {
   if (!trip?.ranch || !old) return null
   // After a lost battle he stays with it, for it is wide awake now.
   if (!trip.spots.some(s => s.id === 'ranch_sheep' && s.awake || trip.point?.id === 'ranch_fraud' && s.id === 'ranch_fraud' && s.mood === 'caught')) return null
-  const [x, y] = old.pos, [a, b] = at(...BESIDE), far = hypot(a - x, b - y),
+  const [x, y] = old.pos, [a, b] = at(...trip.ranch.beside || BESIDE), far = hypot(a - x, b - y),
     // Over the lawn he walks. Whoever comes back from elsewhere finds him there: no way through walls.
     k = far > 200 ? 1 : min(1, dt * 110 / max(1, far)), pos = [mix(x, a, k), mix(y, b, k)], moving = far > 1
   return { ...old, pos, anchor: [...owner], trail: [[...owner]], length: hypot(pos[0] - owner[0], pos[1] - owner[1]), headingAt: pos, moving, face: moving ? toward(a, b, x, y) : 7 }
@@ -646,7 +653,7 @@ export function draw(art, c, objects, trip, view, t, ids, players) {
     else if (s.id !== 'farm_kite') labels.keepFree(s.id === 'farm_ewe' ? whole(u, v) : labels.resident(u, v))
     if (s.id === 'ranch_fraud') labels.keepFree(labels.resident(u + 25, v + 5)) // Xiaomang beside him
     if (s.id === 'ranch_fraud') pair(art, c, objects, s, u, v, nearest(players, s.z, u, v, near), t, now, up, u - q, atLamb(trip, players, s.z), layingNow(trip, t)?.id === 'ranch_sheep')
-    else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, near, t, now, ids, caught, onto(s))])
+    else if (s.id === 'ranch_sheep') objects.push([v, () => lamb(art, c, s, u, v, near, t, now, ids, caught, onto(s), trip.ranch.beside)])
     else if (s.id === 'farm_ewe') objects.push([v, () => ewe(art, c, s, u, v, near, t, now, ids, acts.strap, onto(s))])
     else if (AT_HOME.has(s.id)) { if (s.id === 'farm_weaver') weaving(art, objects, t); objects.push([v, () => atWork(art, c, s, u, v, near, t)]) }
     else if (s.id === 'farm_kid') kid(art, c, objects, s, u, v, near, t, now, trip, players)

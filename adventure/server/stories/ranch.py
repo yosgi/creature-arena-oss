@@ -43,7 +43,10 @@ LOST = 'ranch_lost'
 LEAD = 'ranch_lead'
 # After the exposure Xiaojuan goes on sleeping and Amu stays beside it. They return to the hut
 # once both players have left the ranch.
-HERDER_BESIDE = (32, 31)  # in front of the parasol; ranch_people.js knows it too
+HERDER_BESIDE = (32, 31)  # in front of the parasol
+# Or, when a trainer stands so that one of the two would hide the other's face, beside or below it.
+HERDER_PLACES = (HERDER_BESIDE, (32, 32), (31, 32), (31, 31), (32, 33))
+FACE_WIDE, FACE_DEEP = 20, 46  # pixels between two people within which one covers the other's face or name
 # A'Xiang and Xiaomang run off along the southern road.
 RUN_FROM, RUN_TO = (33, 29), (32, 41)
 RUN_ROUND = (30, 31)  # round the lamb, and not through it
@@ -111,6 +114,7 @@ class RanchStory:
         self.ranch_run = None
         self.ranch_stay = False  # after the win: Xiaojuan and Amu are still where they were
         self.ranch_clue = None  # ticket of the talk in which Amu tells who wrote the note
+        self.ranch_beside = HERDER_BESIDE  # where Amu goes to the lamb (HERDER_PLACES)
         self.ranch_naps = (None, 0)  # what the lamb's talks are about now, and how many there were
         self.ranch_along = {}  # whose view runs along with Damai: where they stood when he set off
         self.ranch_pairs = {}  # ticket of a talk: whether the friend stands beside (cast in ranch_stage.py)
@@ -183,7 +187,7 @@ class RanchStory:
         if person.n != HERDER or CHOICE not in self.flags:
             return False
         if FRAUD in self.flags:
-            z, x, y = RANCH, *(HERDER_BESIDE if self.ranch_stay else HERDER_OUTSIDE)
+            z, x, y = RANCH, *(self.ranch_beside if self.ranch_stay else HERDER_OUTSIDE)
         elif self.ranch_follow() is not None:
             # He is following a player (trip.escorts, drawn by the client), so nobody is at his
             # post.
@@ -221,12 +225,22 @@ class RanchStory:
         """Whoever walked straight up to him needs no waving."""
         if key == FRAUD:
             self.seen[i][CALL] = 1
+            self.ranch_room()
         elif key == SHEEP and FRAUD in self.flags and PARASOL not in self.flags:
             self.flags[PARASOL] = '1'
             self.ranch_record('小卷头顶撑着一把小纸伞。阿牧说不是他的。')
         elif key == SHEEP and FRAUD in self.flags:
             about = (self.farm_time(), self.sky in RAIN, self.life.day(self.now))
             self.ranch_naps = (about, self.ranch_naps[1]+1 if about == self.ranch_naps[0] else 0)
+
+    def ranch_room(self):
+        """Amu stands beside the lamb where he and the trainers do not hide each other. He stays where
+        he is as long as that place is free."""
+        stand = [self.paths[n][0] if self.paths[n] else p['pos'] for n, p in enumerate(self.players)
+                 if p['region'] == RANCH]
+        self.ranch_beside = next((c for c in (self.ranch_beside, *HERDER_PLACES) if all(
+            abs(x-center(*c)[0]) >= FACE_WIDE or abs(y-center(*c)[1]) >= FACE_DEEP for x, y in stand)),
+            self.ranch_beside)
 
     def ranch_shares(self, i):
         """What A'Xiang can take, by seat: 80 in all, or everything below that. Two trainers who
@@ -416,6 +430,7 @@ class RanchStory:
             return
         self.flags[FRAUD] = '拆穿了假牧羊人，小卷回到阿牧身边。'
         self.ranch_run, self.ranch_stay = dict(start=None, seats=tuple(seats)), True
+        self.ranch_room()
         back = self.ranch_paid()
         for seat in ([0] if self.solo else [0, 1]):
             note, paid = '', back[seat]
