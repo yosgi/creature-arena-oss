@@ -15,7 +15,8 @@ let storyPoint=null, storyLine=0
 let reading=null
 // How far the last talk was read before it was closed. After a change of the team in the middle (point.on)
 // the same talk goes on there. opened: the line with which this one began.
-let left=null, opened=0
+let left=null, opened=0, openedAt=0
+const JUST=2000 // ms after which a talk that went on is one like any other
 export function forgetStory() {
   reading=left=null
   storyPoint=null
@@ -24,6 +25,7 @@ export function forgetStory() {
 // The page is rebuilt: remember what was being read.
 export function keepReading() {
   if(storyPoint)reading={point:storyPoint,line:storyLine}
+  leaveOff()
   storyPoint=null
   storyLine=0
 }
@@ -315,7 +317,14 @@ export function gymGreeting(greeting) {
 export function storyActive() {
   return !!$('storyDialogue') && !$('storyDialogue').hidden
 }
-const leaveOff=()=>{if(storyPoint)left={id:storyPoint.id,first:storyPoint.dialogue[0].text,line:storyLine}}
+const leaveOff=()=>{if(storyPoint)left={id:storyPoint.id,read:storyPoint.dialogue.slice(0,storyLine+1).map(r=>r.text)}}
+// Where to go on: at the last line that was read, or at the first that is another one now.
+function goOn(point) {
+  if(point.on==='end')return point.dialogue.length-1 // it is settled who chooses: only the choice is left
+  if(!point.on||left?.id!==point.id)return 0
+  const other=left.read.findIndex((text,k)=>text!==point.dialogue[k]?.text)
+  return Math.min(other<0?left.read.length-1:other,point.dialogue.length-1)
+}
 function closeStory() {
   leaveOff()
   storyPoint=null
@@ -345,7 +354,7 @@ export function talkInfo() {
   if(storyActive()&&storyPoint) {
     const box=$('storyDialogue'), last=storyPoint.dialogue.length-1
     if(!storyRows.has(storyPoint))storyRows.set(storyPoint,storyPoint.dialogue.map(r=>(r.speaker||storyPoint.title)+'\n'+r.text))
-    return {id:storyPoint.id,early,left:lineLeft(),mirror:!!storyPoint.mirror,rows:storyRows.get(storyPoint),stage:storyLine,ends:JSON.stringify(storyPoint.buttons),
+    return {id:storyPoint.id,early,left:lineLeft(),mirror:!!storyPoint.mirror,rows:storyRows.get(storyPoint),stage:storyLine,wentOn:storyPoint.on!=='end'&&opened>0&&storyLine===opened&&performance.now()-openedAt<JUST,ends:JSON.stringify(storyPoint.buttons),
       ...talkButtons(storyLine===last?box:null),face:talkFace(box),speaker:speakerNow(...lineSpeaker(storyPoint))}
   }
   const t=sheetTalk
@@ -498,8 +507,8 @@ export function updateStory(point) {
   if(!resumed && storyPoint?.ticket===point.ticket && JSON.stringify(storyPoint)===JSON.stringify(point))return
   if(storyPoint?.ticket!==point.ticket){
     leaveOff()
-    // Once it is settled who chooses, nothing but the choice is left ('end').
-    storyLine=opened=point.on==='end'?point.dialogue.length-1:point.on&&left?.id===point.id&&left.first===point.dialogue[0].text?left.line:0
+    storyLine=opened=goOn(point)
+    openedAt=performance.now()
     heardOut=null
   }
   // The dialogue changed (the partner has just decided for both, for example): go back to the first

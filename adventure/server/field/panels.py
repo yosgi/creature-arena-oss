@@ -43,6 +43,7 @@ class Panels:
     opened = (None, None)  # by seat: (ticket, clock and sky when that panel was first read)
     # By seat, the last talk: (ticket, place, region, team, when, whether only the team changed since it was left).
     page_team = (None, None)
+    advised = (None, None)  # by seat: (ticket, whose partners the advice on that page is about)
 
     def actions(self, i):
         """The panel in front of this trainer: text and buttons.
@@ -69,7 +70,9 @@ class Panels:
         key, ticket = self.panel[i]
         was = self.page_team[i]
         if not was or was[0] != ticket:
-            team, z = (self.players[i]['slot'], *self.party[i]), self.players[i]['region']
+            # Of both: who read it together goes on together, whoever of them changed something.
+            team = tuple((p['slot'], *party) for p, party in zip(self.players, self.party))
+            z = self.players[i]['region']
             on = bool(was and was[1:3] == (key, z) and was[3] != team and self.now-was[4] < GOES_ON)
             self.keep_talk(i, (ticket, key, z, team, self.now, 'end' if self.chief(key) is not None else on))
         return self.page_team[i][5]
@@ -177,7 +180,14 @@ class Panels:
     def battle_advice(self, i, s, buttons):
         """The opponent, and how the partner in front stands against it. With the friend beside: of both,
         in the same order for both, for they may be reading it together."""
-        first, *rest = dict.fromkeys(self.players[n]['lead'] for n in sorted(self.witnesses(i)))
+        ticket = self.panel[i] and self.panel[i][1]
+        # It stays so while somebody reads: a page more would take the choice out of their hands.
+        seats = next((seats for t, seats in filter(None, (self.advised[i], self.advised[1-i])) if t == ticket), None)
+        if ticket is None or seats is None:
+            seats = sorted(self.witnesses(i))
+        mine = ticket, seats
+        self.advised = (mine, self.advised[1]) if i == 0 else (self.advised[0], mine)
+        first, *rest = dict.fromkeys(self.players[n]['lead'] for n in seats)
         text = say('对手是 Lv.{level} 的{foe}。{advice}', foe=FORMS[s['form']], level=self.spot_level(i, s),
                    advice=advice(first, s['form']))
         for lead in rest:

@@ -31,6 +31,14 @@ class SharedStage(unittest.TestCase):
     def test_same_talk_follows_the_one_ahead(self):
         self.check("t.sharedStage(T('xyz',0),T('xyz',2))", 2)
 
+    def test_a_talk_that_went_on_waits_for_whoever_has_not_read_it(self):
+        went = "({...T('vwxyz',4),wentOn:true})"
+        self.check("t.goOnFrom("+went+",T('vwxyz',0))", 0)
+        self.check("t.goOnFrom(T('vwxyz',0),"+went+")", 0)
+        self.check("t.goOnFrom("+went+",{...T('vwxyz',2),wentOn:true})", 2)
+        self.check("t.goOnFrom("+went+","+went+")", 4)  # both have read it
+        self.check("t.goOnFrom(T('vwxyz',0),T('vwxyz',2))", 2)
+
     def test_choices_open_after_the_last_line(self):
         self.check("t.sharedStage(T('xy',2,'ok'),T('xy',1,'ok'))", 2)
 

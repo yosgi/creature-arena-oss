@@ -1,7 +1,7 @@
 import { tr, translatePage } from './i18n.js'
 import { BUTTONS, gamepads, inputState, readPad, sample } from './pad.js'
 import { createAudio, musicPlayer } from './audio.js'
-import { createTalk, partnerMove, sharedStage } from './talk.js'
+import { createTalk, goOnFrom, partnerMove, sharedStage } from './talk.js'
 import { boxPlace } from './world/box_place.js'
 import { createSides } from './world/couch_sides.js'
 import { createTownBox, samePlay } from './town_shared.js'
@@ -439,7 +439,12 @@ function shareTalk(a, b, one, two) {
     return talkBox.hide()
   }
   const pair = one?.joined && two?.joined && one.code === two.code && one.me !== two.me
-  const stage = pair ? sharedStage(a.talk(), b.talk()) : -1
+  let stage = pair ? sharedStage(a.talk(), b.talk()) : -1
+  const from = stage < 0 ? stage : goOnFrom(a.talk(), b.talk())
+  if (stage > from) {
+    for (const seat of [a, b]) if (seat.talk().stage > from) seat.talkGo(from)
+    stage = from
+  }
   const picked = other => (id, cmd) => {
     // A talk one started and the other listens to: a single answer counts for both.
     const heard = a.talk()?.mirror || b.talk()?.mirror

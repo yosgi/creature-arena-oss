@@ -319,8 +319,12 @@ class Page(unittest.TestCase):
           T.talkGo(2); T.updateStory(null); open(talk(4,true))
           T.updateStory(null); open(talk(5,true,'y')) // she begins differently now
           T.talkGo(3); T.updateStory(null); open({...talk(6,true,'y'),id:'other'})
+          T.updateStory(null); open(talk(7,false,'y')); T.talkGo(4); T.updateStory(null)
+          const more=talk(8,true,'y'); more.dialogue.splice(2,0,{speaker:'甲',text:'新的一句'})
+          open(more)                  // something new in the middle is not passed over
+          T.talkGo(4); T.keepReading(); open({...more,ticket:9}) // the page was rebuilt in between
           out(res)""")
-        self.assertEqual(['1 / 5', '5 / 5', '1 / 5', '3 / 5', '1 / 5', '1 / 5'], got)
+        self.assertEqual(['1 / 5', '5 / 5', '1 / 5', '3 / 5', '1 / 5', '1 / 5', '1 / 5', '3 / 6', '5 / 6'], got)
 
     def test_after_the_duel_that_settled_it_only_the_choice_is_left(self):
         got = page(self.TALK+"""

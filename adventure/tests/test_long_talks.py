@@ -435,8 +435,8 @@ class Page(unittest.TestCase):
         report = next(line for line in text.splitlines() if "send('heard'" in line)
         update = text[text.index('export function updateStory'):text.index('export function storyKey')]
         script = '''
-          let storyPoint=null, storyLine=0, reading=null, left=null, opened=0, heardOut=null, answered=null, answeredUntil=0
-          const sent=[], send=(...a)=>sent.push(a), readOn=()=>null, leaveOff=()=>{}, showPhoto=()=>{}
+          let storyPoint=null, storyLine=0, reading=null, left=null, opened=0, openedAt=0, heardOut=null, answered=null, answeredUntil=0
+          const sent=[], send=(...a)=>sent.push(a), readOn=()=>null, leaveOff=()=>{}, goOn=()=>0, showPhoto=()=>{}
           const $=()=>({classList:{add(){}}}), closeStory=()=>{storyPoint=null;storyLine=0}
           function paintStory(){const point=storyPoint, last=storyLine===point.dialogue.length-1
           %s
