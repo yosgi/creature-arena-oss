@@ -69,14 +69,16 @@ class MeadowPlay:
         """Whether nobody sleeps in the bed in the field: then one lies in the middle of the hollow."""
         return not ('road' in self.flags and self.road_way() == 'flute' and self.road_lies())
 
-    def way_around(self, pos, path):
-        """This way (destination first) or, when it leads through Snorlax or the cart, another."""
-        walls = set(self.road_walls(MEADOW))
+    def way_around(self, pos, path, shuns=frozenset()):
+        """This way (destination first) or, when it leads through Snorlax, the cart or the cells in shuns,
+        another."""
+        walls = set(self.road_walls(MEADOW)) | shuns
         points = [pos, *reversed(path)]
         for a, b in zip(points, points[1:]):
             n = max(1, int(dist(a, b)/8))
             if walls and any(cell([a[0]+(b[0]-a[0])*k/n, a[1]+(b[1]-a[1])*k/n]) in walls for k in range(1, n+1)):
-                return route(pos, path[0], MEADOW, travel=True, blocked=walls) or path
+                return (route(pos, path[0], MEADOW, travel=True, blocked=walls)
+                        or shuns and self.way_around(pos, path) or path)
         return path
 
     def mead_make_room(self):

@@ -27,11 +27,14 @@ DAYS = {
     PU: ((6, (13, 8), 'wind'), (12, (18, 20), 'nap'), (14, (13, 8), 'wind'), (18, (33, 18), 'pipe')),
     DUO: ((6, (51, 39), 'cut'), (11, (60, 36), 'nap'), (14, (53, 40), 'cut'), (18, (29, 21), 'rest'),
           (21, (60, 36), 'nap')),
-    MAILI: ((6, (12, 18), 'scare'), (11, (22, 13), 'feed'), (14, (12, 18), 'scare'), (18, (31, 20), 'rest'),
+    MAILI: ((6, (12, 18), 'scare'), (11, (16, 13), 'feed'), (14, (12, 18), 'scare'), (18, (31, 20), 'rest'),
             (21, (35, 21), 'home')),
     SHU: ((6, (36, 30), 'spin'), (11, (36, 21), 'home'), (14, (54, 9), 'old'), (18, (34, 37), 'rest'),
           (21, (36, 21), 'home')),
 }
+# What the crown of the great oak hides, from above the river up to its top: nobody has a post there, nor
+# walks through on the way from one to the next, since who talks to them could not be seen either.
+BEHIND_OAK = frozenset((x, y) for x in range(18, 27) for y in range(12, 17))
 # The first meeting, by what they are doing. 'wet': a day in the rain; 'home': on the way to bed.
 MEET = {
     PU: {
@@ -205,7 +208,7 @@ class MeadowFolk:
             if who['path'] is None:
                 x, y = self.folk_cell(goal)
                 # With nobody on the map they are simply there.
-                who['path'] = self.way_around(who['pos'], stroll_route(who['pos'], x, y, MEADOW) or []) if seen else []
+                who['path'] = self.way_around(who['pos'], stroll_route(who['pos'], x, y, MEADOW) or [], BEHIND_OAK) if seen else []
                 if not who['path']:
                     who['pos'] = center(x, y)
             if not who['path']:
