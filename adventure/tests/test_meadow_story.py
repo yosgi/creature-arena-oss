@@ -296,6 +296,8 @@ class Push(unittest.TestCase):
         self.assertIn('mead_belly', ids(f, 0))
         f.act(0, 'site', 'mead_belly')
         self.assertTrue(f.held(0))
+        run(f, 1)
+        self.assertEqual(set(), ids(f, 0))  # nothing is offered in the air
         run(f, 4)
         self.assertFalse(f.held(0))
         self.assertTrue(clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)))

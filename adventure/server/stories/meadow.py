@@ -371,7 +371,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         def offer(key, x, y, name, verb, reach, **more):
             out.append(dict(id=key, z=z, x=x, y=y, name=name, kind='story', form='', level=0, verb=verb,
                             reach=reach, quiet=True, mead=key, **more))
-        if self.hand_free(i) and self.at_paw(i):
+        if self.hand_free(i) and self.at_paw(i) and not self.mead_hop[i]:  # in the air the hint would lie on them
             # Also while it answers: whoever presses once more must not start a battle with it.
             x, y = self.paw_place()
             offer(PAW, (x-TILE/2)/TILE, (y-TILE/2)/TILE, '卡比兽的手', '打个招呼', PAW_REACH+PAW_CHEEK*self.road_napping()+4, first=True)
