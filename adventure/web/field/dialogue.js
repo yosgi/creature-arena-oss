@@ -376,6 +376,8 @@ function paintStory(quiet=false) {
   const box=$('storyDialogue'), point=storyPoint
   if(!box || !point)return
   const row=point.dialogue[storyLine], last=storyLine===point.dialogue.length-1
+  // Whoever has not read a long talk to its end is told all of it again (heard_out in dialogue.py).
+  if(last&&point.long&&heardOut!==point.ticket)send('heard',heardOut=point.ticket)
   if(picks?.box===box)picks=holding=null
   box.classList.remove('picking','many')
   box.innerHTML='<header class="storySpeaker"><canvas width="48" height="48" hidden></canvas><strong></strong><small></small></header>'+
@@ -421,6 +423,7 @@ function paintStory(quiet=false) {
     if(point.joint)talkDone(point.id,'dismiss')
   }})
 }
+let heardOut=null // ticket of the open long talk whose last page was reported
 export function updateStory(point) {
   const box=$('storyDialogue')
   if(!box)return
@@ -429,12 +432,12 @@ export function updateStory(point) {
   if(resumed){storyPoint=resumed.point;storyLine=resumed.line}
   reading=null
   if(!resumed && storyPoint?.ticket===point.ticket && JSON.stringify(storyPoint)===JSON.stringify(point))return
-  if(storyPoint?.ticket!==point.ticket)storyLine=0
+  if(storyPoint?.ticket!==point.ticket){storyLine=0;heardOut=null}
   // The dialogue changed (the partner has just decided for both, for example): go back to the first
   // changed line instead of skipping it.
   if(storyPoint?.ticket===point.ticket){
     const line=r=>r&&r.speaker+'\n'+r.text, changed=point.dialogue.findIndex((r,i)=>line(r)!==line(storyPoint.dialogue[i]))
-    if(changed>=0)storyLine=Math.min(storyLine,changed)
+    if(changed>=0){storyLine=Math.min(storyLine,changed);heardOut=null}
   }
   storyPoint=point
   storyLine=Math.min(storyLine,point.dialogue.length-1)

@@ -91,7 +91,7 @@ bash adventure/build_battle.sh
 python3 adventure/server/server.py
 ```
 
-Open <http://127.0.0.1:8867/>. Run `build_battle.sh` again after changes to battle code, sounds or creatures.
+Open <http://127.0.0.1:8867/>. Run `build_battle.sh` again after changes to battle code, sounds or creatures. The server says at its start when that is needed.
 
 | Setting | Meaning |
 | --- | --- |

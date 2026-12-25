@@ -122,6 +122,16 @@ class Seen(unittest.TestCase):
                     bad.append((who, (x, y), kind, hidden))
         self.assertEqual([], bad)
 
+    @unittest.skipUnless(shutil.which('node'), 'needs node')
+    def test_the_painter_knows_what_they_wear(self):
+        code = '''const { OUTFIT_LOOKS } = await import('%s/trainer_art.js'), { FOLK_LOOKS } = await import('%s/tide_folk_looks.js')
+          const own = Object.keys(FOLK_LOOKS)
+          console.log(JSON.stringify([own.length, own.filter(k => OUTFIT_LOOKS[k] !== FOLK_LOOKS[k])]))''' % (WEB.as_uri(), WEB.as_uri())
+        done = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, timeout=30)
+        count, lost = json.loads(done.stdout or done.stderr)
+        self.assertGreaterEqual(count, len(FOLK))
+        self.assertEqual([], lost)
+
     def test_everybody_can_reach_every_place(self):
         for who, spot in places().items():
             with self.subTest(who=who):

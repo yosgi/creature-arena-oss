@@ -22,10 +22,10 @@ export function gather([a, b], w, h) {
   const to = (p, o) => [p[0] + (o[0] - p[0]) * k, p[1] + (o[1] - p[1]) * k]
   return [to(a, b), to(b, a)]
 }
-// The half of a screen rectangle where (p - centre)·u >= 0.
-export function halfPlane(w, h, ux, uy) {
+// The half of a screen rectangle where (p - centre)·u >= off.
+export function halfPlane(w, h, ux, uy, off = 0) {
   const corners = [[0, 0], [w, 0], [w, h], [0, h]], out = []
-  const side = ([x, y]) => (x - w / 2) * ux + (y - h / 2) * uy
+  const side = ([x, y]) => (x - w / 2) * ux + (y - h / 2) * uy - off
   corners.forEach((p, i) => {
     const q = corners[(i + 1) % 4], sp = side(p), sq = side(q)
     if (sp >= 0) out.push(p)
@@ -38,18 +38,20 @@ export function halfPlane(w, h, ux, uy) {
 }
 // The two halves of the picture for the points P of both trainers: where each camera has its upper
 // left corner (inside keeps it on the map), and the part of the screen that is its own, or null while
-// both show the same place.
-export function halves(P, w, h, inside) {
-  const cams = [splitCamera(P[0], P[1], w, h), splitCamera(P[1], P[0], w, h)], at = cams.map(k => inside(k.cx, k.cy))
+// both show the same place. centres: where a story leads them instead.
+export function halves(P, w, h, inside, centres = null) {
+  const cams = [splitCamera(P[0], P[1], w, h), splitCamera(P[1], P[0], w, h)], at = cams.map((k, i) => inside(...centres?.[i] || [k.cx, k.cy]))
   const same = Math.abs(at[0][0] - at[1][0]) < .01 && Math.abs(at[0][1] - at[1][1]) < .01
-  return cams.map((k, i) => ({ at: at[i], half: same ? null : halfPlane(w, h, -k.ux, -k.uy) }))
+  const parts = cams.map((k, i) => ({ at: at[i], half: same ? null : halfPlane(w, h, -k.ux, -k.uy) }))
+  return Object.assign(parts, { u: [cams[0].ux, cams[0].uy] }) // from the first trainer to the second
 }
 // In two halves, whoever stands before the stage of a hall (y above NEAR) also sees who is on it: their
 // camera goes up to `top`, by LIFT at most and little by little as the two pictures part.
 const NEAR = 236, LIFT = 64
 export function lookUp(parts, P, top) {
   const [a, b] = parts.map(q => q.at), k = clamp01(Math.hypot(a[0] - b[0], a[1] - b[1]) / 60)
-  return parts.map(({ at: [x, y], half }, i) => ({ half, at: [x, y - clamp01((NEAR - P[i][1]) / 40) * k * Math.min(LIFT, Math.max(0, y - top))] }))
+  const out = parts.map(({ at: [x, y], half }, i) => ({ half, at: [x, y - clamp01((NEAR - P[i][1]) / 40) * k * Math.min(LIFT, Math.max(0, y - top))] }))
+  return Object.assign(out, { u: parts.u })
 }
 const clamp01 = v => Math.max(0, Math.min(1, v))
 // With several cameras, clips to this one's part: a polygon in world pixels from the camera's upper
@@ -62,17 +64,20 @@ export function clipTo(c,poly) {
 }
 // How visible the line between the halves is: it comes and goes as the two cameras part and meet.
 const PARTED = 40 // world pixels between them for the full line
+const smooth = k => k * k * (3 - 2 * k)
+// 0 while both cameras show the same place, 1 once they are well apart.
+export const parted = ([a, b]) => smooth(clamp01(Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) / 60))
 export function seamShown(parts) {
   if (!parts?.[0].half) return 0
   const [a, b] = parts, k = Math.min(1, Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) / PARTED)
   return k * k * (3 - 2 * k)
 }
-// The line itself through the middle, across the direction (ux, uy) from one player to the other: a
-// thin golden thread, like the frames of the cards, between two dark edges.
+// The line itself, `off` pixels from the middle along the direction (ux, uy) from the first player to the
+// second and across it: a thin golden thread, like the frames of the cards, between two dark edges.
 const THREAD = [[6, '#10262c', .22], [3, '#173238', .8], [1, '#ffe5a5', .62]]
-export function drawSeam(c, w, h, ux, uy, shown) {
+export function drawSeam(c, w, h, ux, uy, shown, off = 0) {
   if (!shown) return
-  const far = Math.hypot(w, h) / 2 + 4
+  const far = Math.hypot(w, h) + 4, x = w / 2 + ux * off, y = h / 2 + uy * off
   c.save()
   c.lineCap = 'butt'
   for (const [wide, color, alpha] of THREAD) {
@@ -80,8 +85,8 @@ export function drawSeam(c, w, h, ux, uy, shown) {
     c.strokeStyle = color
     c.lineWidth = wide
     c.beginPath()
-    c.moveTo(w / 2 - uy * far, h / 2 + ux * far)
-    c.lineTo(w / 2 + uy * far, h / 2 - ux * far)
+    c.moveTo(x - uy * far, y + ux * far)
+    c.lineTo(x + uy * far, y - ux * far)
     c.stroke()
   }
   c.restore()

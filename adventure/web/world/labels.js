@@ -38,7 +38,7 @@ export function clearest(w, h, corners, rects, spoils = null) {
 }
 
 // ---- The places taken in this view ----
-let cur = { group: 0, t: 0, view: { x: 0, y: 0, w: 1e6, h: 1e6 }, rects: [], half: null, other: null, about: [], still: [], houses: [] }
+let cur = { group: 0, t: 0, view: { x: 0, y: 0, w: 1e6, h: 1e6 }, rects: [], half: null, other: null, about: [], still: [], houses: [], heads: [] }
 // The face of somebody who stands still. Only a hint under the feet of a trainer asks for these: there it
 // has other places to go, while elsewhere a townsperson does not push a text away.
 export const standing = (x, y) => cur.still.push([x - 10, y - 40, x + 10, y - 12, FACE])
@@ -53,7 +53,7 @@ const byView = new Map(), last = new Map()
 export function begin(seat, group, view, t, rects, half = null, other = null) {
   if (group === 'both' && cur.group === 'both' && cur.t === t && (cur.view.x !== view.x || cur.view.y !== view.y)) group = seat
   if (half) group = seat
-  cur = { group, t, view, rects, half, other, about: [], still: [], houses: [] }
+  cur = { group, t, view, rects, half, other, about: [], still: [], houses: [], heads: [] }
   if (half) rects.push(...beyond(half, view))
   byView.set(seat, cur)
   if (last.size > 80) last.clear()
@@ -154,6 +154,11 @@ export function person(x, y, up = 0, tag = 0) {
 
 export const partner = (x, y) => [[x - 13, y - 26, x + 13, y + 2, LIGHT], [x - 10, y - 26, x + 10, y - 10, PET]]
 export const resident = (x, y) => [x - 9, y - 40, x + 9, y + 2, LIGHT] // with the sign above the head
+
+// ---- One bubble over one head ----
+// A line of the story, drawn first, silences what the same trainer says of their own accord.
+export const speaks = (x, y) => { cur.heads.push([x, y]) }
+export const speaking = (x, y) => cur.heads.some(([u, v]) => Math.abs(u - x) < 12 && Math.abs(v - y) < 26)
 
 // ---- Key hints ----
 // The front of the house whose door (a cell) is at hand, to be kept free, or null for whoever comes from

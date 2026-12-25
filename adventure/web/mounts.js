@@ -5,6 +5,7 @@
 import { tr } from './i18n.js'
 import * as steeds from './steeds.js'
 import { tinted, drawRim, DEEP } from './moon_rim.js'
+import { wave } from './gestures.js'
 const TILE=24
 const SCALE=1.5            // mounts are drawn at 1.5x: Scale3x first, then halved, which keeps pixel edges clean
 const UP=3
@@ -125,7 +126,8 @@ export function rider(art,look,face,pose) {
   const W=96, H=80, base=66               // 1.5 canvas pixels per pixel, room for a wing on both sides; base is the seat line
   const raw=document.createElement('canvas'); raw.width=W; raw.height=H
   // Hands hold the mount, so sword and shield go on the back.
-  art.previewTrainer(raw,art.stowed(look),null,face,2)
+  const waving=String(pose).startsWith('wave')
+  art.previewTrainer(raw,art.stowed(look),null,face,2,waving?wave(face,pose==='wave1'?Math.PI/18:-Math.PI/18).hands:null)
   const feet=H-4, cut=feet-8              // the feet, and the waistband (row 28 of 32)
   const {skin,shirt,pants}=art.wearColors(look)
   const out=document.createElement('canvas'); out.width=W; out.height=H
@@ -155,17 +157,12 @@ export function rider(art,look,face,pose) {
     const b=(x,y,w,h,col)=>box(s>0?X(x):X(x)-w,y,w,h,col)
     b(-7,base-6,18,9,INK); b(5,base-2,8,14,INK); b(5,base+9,11,5,INK)
     b(-5,base-4,14,5,pants); b(7,base-2,4,11,pants); b(7,base+10,7,2,'#4a3a35')
-    // Hands: in front, raised to wave, stretched forward to pat.
+    // Hands: in front, or stretched forward to pat. A waving one is part of the person (gestures.js).
     const pet=String(pose).startsWith('pet')
-    if(!String(pose).startsWith('wave')) {
+    if(!waving) {
       const low=pet?(pose==='pet1'?6:2):0, far=pet?6:0, m=lean*2
       b(3+m,base-17+low,11+far,6,INK); b(4+m,base-15+low,7+far,2,shirt); b(10+m+far,base-15+low,3,3,skin)
     }
-  }
-  if(String(pose).startsWith('wave')) {
-    const s=side||1, tilt=pose==='wave1'?4:0, x=s>0?c+9+tilt:c-9-tilt-7
-    box(x-(s>0?tilt/2:-tilt/2),base-31,7,17,INK); box(x+2-(s>0?tilt/2:-tilt/2),base-24,3,9,shirt)
-    box(x-1,base-37,9,9,INK); box(x+1,base-35,5,5,skin)
   }
   const made={im:out,base,h:rows/2}
   riders.set(key,made)

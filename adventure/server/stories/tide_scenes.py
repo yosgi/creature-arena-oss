@@ -178,11 +178,21 @@ class TideScenes:
 
     def tide_after(self, kind, seats):
         """The words belonging to the scene that has just ended."""
-        follow = dict(feed='tide_outcome', sit='tide_outcome', shoot='dragon_print',
-                      write='tide_letter_same').get(kind)
         for seat in seats:
-            if follow and self.players[seat]['region'] == TOWN and not self.panel[seat]:
-                self.tide_open(seat, follow)
+            if kind in ('feed', 'sit'):
+                self.tide_follow(seat, 'tide_outcome')
+            elif kind == 'shoot':
+                self.tide_follow(seat, 'dragon_print')
+            elif kind == 'write':
+                self.tide_follow(seat, 'tide_letter_same')
+
+    def tide_follow(self, seat, key):
+        if self.players[seat]['region'] != TOWN:
+            return
+        if self.offline[seat]:
+            self.owe_talk(seat, key)
+        elif not self.panel[seat]:
+            self.tide_open(seat, key)
 
     def tide_gesture(self, kind, seats, at=None):
         self.tide_moment = dict(kind=kind, at=self.now if at is None else at, seats=list(seats),

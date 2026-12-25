@@ -186,7 +186,7 @@ export function thingAt(look, x, y) {
     if (far >= least) continue
     least = far
     const f = FREE[kind] || (p.w <= 76 && p.h <= 92 ? [-p.ax, -p.ay, p.w - p.ax, 0] : null)
-    best = { x: mid, y: g, half: p.w / 2, free: f && [u + f[0], g + f[1], u + f[2], g + f[3]] }
+    best = { x: mid, y: g, half: p.w / 2, box: [u - p.ax, g - p.ay, u - p.ax + p.w, g - p.ay + p.h], free: f && [u + f[0], g + f[1], u + f[2], g + f[3]] }
   }
   return best
 }

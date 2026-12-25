@@ -94,6 +94,7 @@ class Party(unittest.TestCase):
     def test_solo_rival_recruits_without_replacing_its_lead(self):
         f = field(1, seat=1)
         f.solo = True
+        f.add_mon(0, member('pichu', 1, 9))
         f.manage(1, ['lead', 1])
         initial = f.party[1].copy()
         f.now = f.next_ai

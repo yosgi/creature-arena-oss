@@ -21,6 +21,7 @@ from battle.trials import Trial
 from creatures.field_data import FAMILY
 from field import rewards
 from field.catalog import WORLD
+from pages import broadcast
 from rooms import saves
 from rooms.room import Room
 from stories import chapter4, elites, lamplight
@@ -788,7 +789,7 @@ class ReviewE1Softlock(Helpers, unittest.TestCase):
             return dict(kind='lobby')
         with patch.object(r, 'connected', return_value=[True, True]), patch.object(r.game, 'view', side_effect=view), \
                 self.assertLogs(level='ERROR'):
-            asyncio.run(r.broadcast())
+            asyncio.run(broadcast(r))
         self.assertEqual([0, 1], calls)
         self.assertEqual([], a.sent)
         self.assertEqual(1, len(b.sent))
@@ -798,10 +799,10 @@ class ReviewE1Softlock(Helpers, unittest.TestCase):
         with patch.object(r, 'connected', return_value=[True, True]), patch.object(r.game, 'view', side_effect=view), \
                 patch('rooms.room.logging.exception') as log:
             for _ in range(20):
-                asyncio.run(r.broadcast())
+                asyncio.run(broadcast(r))
             self.assertEqual(0, log.call_count)
             r._view_errors = {k: v - rooms.VIEW_ERROR_EVERY for k, v in r._view_errors.items()}
-            asyncio.run(r.broadcast())
+            asyncio.run(broadcast(r))
             self.assertEqual(1, log.call_count)
         self.assertEqual(21, len(b.sent) - 1)
         # Messages that differ each time (with a number) are recognised by where they were raised,
@@ -816,7 +817,7 @@ class ReviewE1Softlock(Helpers, unittest.TestCase):
         with patch.object(r2, 'connected', return_value=[True, True]), patch.object(r2.game, 'view', side_effect=varying), \
                 patch('rooms.room.logging.exception') as log:
             for _ in range(500):
-                asyncio.run(r2.broadcast())
+                asyncio.run(broadcast(r2))
         self.assertEqual(2, log.call_count)
         self.assertLessEqual(len(r2._view_errors), rooms.VIEW_ERROR_KEYS)
         self.assertEqual(2, len(r2._view_errors))

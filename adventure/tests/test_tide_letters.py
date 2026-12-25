@@ -126,6 +126,7 @@ class TideLettersTest(unittest.TestCase):
     def test_later_means_tomorrow_and_survives_a_reload(self):
         f = self.ready(True)
         self.assertIn('还有一样东西', self.qiao()['text'])
+        f.act(0, 'heard', f.panel[0][1])  # the last page was on the screen
         self.resolve(0, 'later')
         f.words, f.panel = [[], []], [None, None]
         self.assertEqual(3, len({self.qiao()['text'] for _ in range(3)}))
@@ -216,9 +217,9 @@ class TideLettersTest(unittest.TestCase):
         for y in range(len(rows)):
             for x in range(len(rows[0])):
                 start = center(x, y)
+                f.players[0]['pos'] = list(start)  # whoever stands where somebody came to can still leave
                 if not clear(start, TOWN, f.walls(0, TOWN)) or dist(start, dragon) > 400:
                     continue
-                f.players[0]['pos'] = list(start)
                 ways = f.tide_ways([0])
                 if not ways:
                     refused += 1

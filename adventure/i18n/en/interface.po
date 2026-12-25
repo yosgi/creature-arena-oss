@@ -3,7 +3,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: en\n"
 
-#: web/actions.js web/field/guide.js
+#: web/actions.js web/field/guide.js web/skills.js
 msgid "查看"
 msgstr "Look"
 
@@ -176,6 +176,10 @@ msgid "传说宝可梦"
 msgstr "Legendary Pokémon"
 
 #: web/field/action_dock.js
+msgid "一起打"
+msgstr "Fight together"
+
+#: web/field/action_dock.js
 msgid "让{name}出来"
 msgstr "Go, {name}!"
 
@@ -206,10 +210,6 @@ msgstr "Go fishing"
 #: web/field/bag.js
 msgid "水边抛竿"
 msgstr "Cast a line"
-
-#: web/field/bag.js
-msgid "聊聊"
-msgstr "Chat"
 
 #: web/field/bag.js
 msgid "道具背包"
@@ -972,8 +972,8 @@ msgid "✦ 闪光伙伴 ✦"
 msgstr "✦ Shiny partner ✦"
 
 #: web/field/reward.js
-msgid "你的第一只伙伴！"
-msgstr "Your very first partner!"
+msgid "第一个加入的新伙伴！"
+msgstr "Your first new partner!"
 
 #: web/field/reward.js
 msgid "伙伴册 +1"
@@ -1068,10 +1068,6 @@ msgid "婉拒"
 msgstr "No thanks"
 
 #: web/field.js
-msgid "加入战斗"
-msgstr "Join battle"
-
-#: web/field.js
 msgid "剪线"
 msgstr "Cut line"
 
@@ -1094,10 +1090,6 @@ msgstr "Story dialogue"
 #: web/field.js
 msgid "菜单分页"
 msgstr "Menu pages"
-
-#: web/field.js
-msgid "一起打"
-msgstr "Fight together"
 
 #: web/field.js
 msgid "潜行中"
@@ -2506,6 +2498,18 @@ msgstr "Stone not lit"
 #: web/signs.js
 msgid "未解锁"
 msgstr "Locked"
+
+#: web/skills.js
+msgid "砍不断"
+msgstr "Can't cut it"
+
+#: web/skills.js
+msgid "敲不碎"
+msgstr "Can't break it"
+
+#: web/skills.js
+msgid "推不动"
+msgstr "Won't budge"
 
 #: web/skills.js
 msgid "让{who}用{move}"

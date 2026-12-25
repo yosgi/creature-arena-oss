@@ -1,7 +1,7 @@
 """What a battle gives: experience for the team, level caps and the lines under a result."""
 import secrets
 
-from battle.encounter import curve, gain, reward
+from battle.encounter import capped, curve, gain, reward
 from battle.trials import active_slots
 from creatures.field_data import FORMS, LINES
 from creatures.growth import BENCH_SHARE, CHAMPION_CAP
@@ -95,8 +95,8 @@ class Rewards:
 
     def mate_keeps_pace(self):
         """In solo play the AI companion grows with the player: the partners she sends out are at
-        least your team's average level minus one, and evolve when due. Her own practice is too
-        slow, and she would make cooperative battles harder.
+        least your team's average level minus one, and evolve when due, or she would make
+        cooperative battles harder.
         """
         if not self.solo or not self.books[0] or not self.books[1] or self.ch3_rival_away():
             return
@@ -111,11 +111,16 @@ class Rewards:
                                gain(before, need, LINES[before['key']], self.level_cap(0),
                                     one_level=False))
 
+    def mate_top(self):
+        """The solo companion is never ahead of the player's strongest fighter."""
+        return max(self.books[0][n]['level'] for n in active_slots(self, 0))
+
     def grow(self, i, n, target, share=1):
         if share <= 0:
             return self.books[i][n]
-        before = self.books[i][n]
-        after = reward(before, target, LINES[before['key']], self.level_cap(i), share)
+        before, cap = self.books[i][n], self.level_cap(i)
+        top = min(cap, self.mate_top()) if self.solo and i else cap
+        after = capped(reward(before, target, LINES[before['key']], top, share), cap)
         return self.settle_growth(i, n, before, after)
 
     def settle_growth(self, i, n, before, after):
@@ -129,4 +134,6 @@ class Rewards:
             line = say('{mon}进化成了{mon2}！', mon=FORMS[before['form']], mon2=FORMS[after['form']])
             self.seen[i].setdefault('evolution', line)
             self.record(i, line)
+            if self.solo and i:
+                self.mate_grew(before['form'], after['form'])
         return after

@@ -374,7 +374,7 @@ msgstr "Wooden crate"
 msgid "铜钟"
 msgstr "Bronze bell"
 
-#: server/stories/bay.py server/stories/tide_grill.py web/actions.js web/gyms.js
+#: server/stories/bay.py server/stories/homes.py server/stories/maple_town.py server/stories/tide_grill.py web/actions.js web/field/bag.js web/gyms.js
 msgid "对话"
 msgstr "Talk"
 
@@ -525,10 +525,6 @@ msgstr "Wind Chime Badge"
 #: data/field_skills.json server/stories/homeland.py server/stories/homes_data.py server/world/furniture.py
 msgid "小树"
 msgstr "Small tree"
-
-#: server/stories/homes.py server/stories/maple_town.py
-msgid "聊两句"
-msgstr "Have a chat"
 
 #: server/stories/homes_data.py server/world/furniture.py
 msgid "糖罐"

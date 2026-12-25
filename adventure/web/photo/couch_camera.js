@@ -41,10 +41,10 @@ export function createCouchCamera({ pads = () => false, frames, api, shells, sou
     }
     return { w, h, ratio: devicePixelRatio, layers, talks, split: !merged && !shared, place: places.join(' / '), names: one.names, at: Date.now() }
   }
-  // Only the page on the left can cover the button.
+  // Only the page on the left can cover the button, with a menu, a result or an evolution.
   const covered = () => frames.some((frame, i) => {
     const doc = frame.contentDocument, half = doc?.body?.dataset.half
-    return (half ? half === 'left' : i === 0) && !!doc?.querySelector('dialog[open], .talk-over')
+    return (half ? half === 'left' : i === 0) && (!!frame.contentWindow?.couchApi?.windows().length || !!doc?.querySelector('.talk-over'))
   })
   return createCamera({ covered, parent: document.body, ready: () => pages().some(Boolean), look, sound, keys: () => pads() ? PAD_KEY : '1 · 0' })
 }

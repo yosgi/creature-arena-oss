@@ -105,7 +105,7 @@ TALK = {
     'town_v7': (6, 30, 7, 'purple_dress', ['在这儿晾被子，会多出一股红叶味。', '小火车一过，被子还会朝你招手。']),
 }
 for key, (x, y, look, outfit, lines) in TALK.items():
-    place(key, TOWN, x, y, '镇民', '聊两句', trainer=look, outfit=outfit)
+    place(key, TOWN, x, y, '镇民', '对话', trainer=look, outfit=outfit)
 
 # Leaf piles in the maple wood.
 LEAVES = [('leaf0', 9, 38), ('leaf1', 14, 34), ('leaf2', 28, 34), ('leaf3', 33, 21),
@@ -130,7 +130,7 @@ STAFF = {
                                  '营养膏的配方不归我们写，是从楼下送上来的。', '楼下？楼下是停车场呀。……对哦。']),
 }
 for key, (z, x, y, look, lines) in STAFF.items():
-    place(key, z, x, y, '晨芽的员工', '聊两句', trainer=look, outfit='labcoat')
+    place(key, z, x, y, '晨芽的员工', '对话', trainer=look, outfit='labcoat')
 place('town_drawings', STATION, 5, 4, '墙上的画', '看看墙上的画')
 place('town_shelf', INN, 7, 5, '奖品架', '看看奖品')
 
@@ -168,9 +168,20 @@ def register(places):
         places.spot(*row, **extra)
 
 
+def street_people(field, z):
+    if z != TOWN:
+        return ()
+    out = [center(x, y) for x, y, *_ in town_map.SITTERS]
+    for key, (dx, dy) in town_map.KEEPERS.items():
+        x, y = center(SPOTS[key]['x'], SPOTS[key]['y'])
+        out.append([x+dx, y+dy])
+    return out
+
+
 def public():
     return dict(train=town_train.public(), zone=TOWN, wood=WOOD, station=STATION, inn=INN,
                 bakery=BAKERY, floors=FLOORS, stalls=[list(s) for s in town_map.STALLS],
+                sitters=[list(s) for s in town_map.SITTERS],
                 fountain=list(town_map.FOUNTAIN), dock=[list(d) for d in town_map.DOCK],
                 race=town_map.RACE, lagoon=list(town_map.LAGOON), stamps=[list(s) for s in STAMPS],
                 parcels=[list(p[:3]) for p in PARCELS], depot=list(DEPOT),
@@ -450,7 +461,7 @@ class MapleTown:
             walls = self.walls(i, z)
             beside = [center(*q) for q in neighbours(*goal) if clear(center(*q), z, walls)]
             if beside:
-                self.paths[i] = route(pos, min(beside, key=lambda q: dist(q, pos)), z, travel=True,
+                self.paths[i] = route(pos, self.own_place(i, [center(*goal)], beside), z, travel=True,
                                       blocked=walls)
 
     def town_parcel(self, i):
@@ -943,6 +954,9 @@ EPISODE = Episode(
     places=frozenset(TOWN_SPOTS),
     # The front desk offers the wristband in a panel without a place.
     talks=frozenset({*TOWN_SPOTS, 'sprout_band'}),
+    again={
+        'sprout_band': 'the front desk asks until it is answered',
+    },
     visible=lambda f, key: f.town_visible(key),
     touch=touch,
     panel=lambda f, i, key, ticket: f.town_panel(i, key, ticket),
@@ -950,6 +964,7 @@ EPISODE = Episode(
     start=lambda f: f.init_town(),
     tick=lambda f, dt: f.tick_town(dt),
     act=lambda f, i, action, value: f.town_act(i, action, value),
+    people=street_people,
     seated=lambda f, i: f.town_hold(i),
     busy=lambda f, i: f.town_busy(i),
     bars=lambda f, i, gate: f.town_leaving(i, gate),

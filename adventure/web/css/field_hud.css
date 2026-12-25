@@ -16,6 +16,11 @@
 }
 .indoors #atlas span { position:static; background:none }
 #fieldMenu, #journalQuick { position:relative; min-width:88px; min-height:36px; padding:5px 12px; font-size:14px }
+/* While somebody stands behind them (field/see_through.js). */
+#fieldNav, #actionDock { transition:opacity .3s }
+#fieldNav.seeThrough { opacity:.3 }
+#actionDock.seeThrough, #actionDock:not(.seeThrough) > #wildFocus.seeThrough { opacity:.45 }
+:is(#fieldNav,#actionDock).seeThrough:is(:hover,:focus-within) { opacity:1 }
 #fieldWallet { display:grid; gap:7px; justify-items:start }
 #fieldMoney, #quickBall { min-height:34px; padding:5px 10px; font-size:14px; font-weight:700 }
 #fieldMoney { display:flex; align-items:center; font-variant-numeric:tabular-nums; pointer-events:none }
@@ -40,25 +45,27 @@
   gap:9px;
   width:max-content; min-width:170px; max-width:min(58*var(--vw),270px);
 }
-.catchControls [data-slot=primary] > span { overflow:hidden; text-overflow:ellipsis; max-width:10em }
+.catchControls [data-slot=primary] > :is(span,small) { white-space:normal; text-wrap:balance }  /* two lines rather than dots */
+.catchControls [data-slot=primary] > span { max-width:10em }
 .catchControls .row { gap:6px }
 .catchControls button { border-radius:24px; padding:6px 8px; font-size:15px; min-height:42px }
 #sneak[aria-pressed=true] { background:#30795a; color:#c6ffba; border-color:#b5eeac }
 /* ---- Action area at the lower right: a large primary key and at most one small secondary
    (field/action_dock.js) ---- */
 .actionGrid {
-  display:grid; grid-template-columns:auto 1fr; grid-template-areas:"sneak chip" "main main";
+  display:grid; grid-template-columns:auto 1fr; grid-template-areas:"extra extra" "sneak chip" "main main";
   gap:7px; align-items:end;
 }
 .actionGrid > button { pointer-events:auto; touch-action:manipulation; white-space:nowrap }
 .actionGrid > button[hidden] { display:none }
-.arriving :is(#actionDock,#wildJoinBar,#requestBar,#storyDialogue) { visibility:hidden }
+.arriving :is(#actionDock,#requestBar,#storyDialogue) { visibility:hidden }
 .catchControls .actionGrid #sneak { grid-area:sneak; justify-self:start; min-height:38px; padding:4px 12px; font-size:13px }
-.catchControls .actionGrid [data-slot=chip] {
+.catchControls .actionGrid :is([data-slot=chip],[data-slot=extra]) {
   grid-area:chip; justify-self:end; display:flex; align-items:center; gap:5px;
   min-height:38px; padding:4px 11px; font-size:13px; border-radius:19px;
   background:#163339e6; color:#f4dc95; border:1px solid #cdb67a80; box-shadow:0 2px #0c1f24;
 }
+.catchControls .actionGrid [data-slot=extra] { grid-area:extra }
 .catchControls .actionGrid [data-slot=primary] {
   grid-area:main; width:100%; min-height:62px; padding:6px 12px; border-radius:31px;
   display:grid; grid-template-columns:auto auto; grid-template-areas:"icon verb" "icon detail";
@@ -71,23 +78,26 @@
 [data-slot=primary] > span { grid-area:verb }
 /* A long name (English ones often are) takes a second line; the key keeps its height. */
 [data-slot=primary] > small {
-  grid-area:detail; font-size:12px; font-weight:700; color:#6b4317; max-width:9.5em; line-height:1.1;
+  grid-area:detail; font-size:12px; font-weight:700; color:#6b4317; max-width:14em; line-height:1.1;
   display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; white-space:normal; text-wrap:balance;
 }
 [data-slot=primary]:has(> small) > span { align-self:end }
 .catchControls .actionGrid [data-slot=primary]:has(> small) { padding-block:5px }
 .catchControls .actionGrid [data-slot=primary]:not(:has(> small)) { grid-template-areas:"icon verb" }
-[data-slot=chip] > small { display:none }
-#challenge[data-slot=primary] { background:linear-gradient(#ffb48a,#ec7443); border-color:#ffe0c8; box-shadow:inset 0 2px #ffd9c2,0 4px #8a3a22,0 0 22px #ff8a4a55 }
+:is([data-slot=chip],[data-slot=extra]) > small { display:none }
+:is(#challenge,#joinWild)[data-slot=primary] { background:linear-gradient(#ffb48a,#ec7443); border-color:#ffe0c8; box-shadow:inset 0 2px #ffd9c2,0 4px #8a3a22,0 0 22px #ff8a4a55 }
+/* They fade in for as long as they do nothing yet (JOIN_AFTER in actions.js). */
+#joinWild[data-slot=primary], .actionGrid [data-slot=extra] { animation:joinIn .5s ease-in }
+@keyframes joinIn { from { opacity:.35 } }
 .catchControls .actionGrid button:disabled { opacity:.6; box-shadow:none; filter:saturate(.5) }
 /* Icons: the ball is drawn, the others are a glyph on a disc. */
 #throwBall i, #challenge i, .actIcon { flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:13px; font-weight:800 }
-[data-slot=chip] i, [data-slot=chip] .actIcon { width:17px; height:17px; font-size:10px }
+:is([data-slot=chip],[data-slot=extra]) i, :is([data-slot=chip],[data-slot=extra]) .actIcon { width:17px; height:17px; font-size:10px }
 #throwBall i .itemIcon { width:100%; height:100%; display:block }
 #challenge i:not(.actIcon)::before { content:"VS" }
 #challenge i, .actIcon[data-icon=duel] { background:#7a2a1c; color:#ffe2cf; font-size:10px; letter-spacing:-.5px }
 .actIcon { background:#5a3a1a; color:#fff1c4 }
-[data-slot=chip] .actIcon { background:#d8b55a; color:#2b2210 }
+:is([data-slot=chip],[data-slot=extra]) .actIcon { background:#d8b55a; color:#2b2210 }
 .actIcon[data-icon=talk]::before { content:"…" }
 .actIcon[data-icon=look]::before, .actIcon[data-icon=shop]::before { content:"i" }
 .actIcon[data-icon=pick]::before { content:"!" }
@@ -105,6 +115,7 @@
   }
   html:not([data-couch],[data-gamepad],[data-touch]) .actionGrid [data-slot=primary]::after { content:"E" }
   html:not([data-couch],[data-gamepad],[data-touch]) .actionGrid [data-slot=chip]::after { content:"F"; top:-9px; right:-3px }
+  html:not([data-couch],[data-gamepad],[data-touch]) .actionGrid [data-slot=extra]::after { content:"G"; top:-9px; right:-3px }
   /* Keys of the other common buttons, as handled in game/keyboard.js. */
   html:not([data-couch],[data-gamepad],[data-touch]) :is(#sneak,#quickBall,#fieldMenu,#journalQuick,#atlas,#storyNext,.storyDialogue .talkBack:not(.padOnly),#storyBack,#closeSheet,#storyDialogue .storyChoices > button:first-child:nth-last-child(2))::after {
     display:inline-block; margin-left:6px; padding:0 5px; border-radius:6px; font:700 11px/16px system-ui,sans-serif;
@@ -128,6 +139,8 @@
 .catchControls button { pointer-events:auto; touch-action:manipulation }
 #wildFocus { text-align:center; font-size:13px; font-weight:700; padding:6px 2px; white-space:pre-line; line-height:1.5; font-variant-numeric:tabular-nums }
 #wildFocus:empty { visibility:hidden }
+/* Three keys at a large size reach up to the panels: no room for the line above them. */
+html.big-text #actionDock:has([data-slot=extra]) > #wildFocus { display:none }
 #fieldSheet { width:min(93*var(--vw),630px); max-height:calc(92*var(--vh)); padding:16px; text-align:center; overscroll-behavior:contain }
 #fieldSheet::backdrop { background:#11212777 }
 #fieldSheet h3 { margin:0 0 12px }

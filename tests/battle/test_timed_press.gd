@@ -270,6 +270,20 @@ func _test_view() -> void:
 	var p = ring._prompts["player"]
 	_check(p.at != Vector2.ZERO and ring.tapped(p.at) and not ring.tapped(p.at + Vector2(0, 500)), "the ring is on the creature and can be tapped there")
 	_check(ring._size(p, p.moment) == 1.0 and ring._size(p, p.moment - 0.5) > 1.5, "it closes at the moment")
+	# Snapshots that came late and all at once: the ring closes when the attack hits, whatever the way took.
+	for late in [0.1, 0.4, 1.0]:
+		var began: float = sim.elapsed
+		sim.elapsed += late
+		ring.handle(open.merged({"time": began}, true))
+		_check(absf(p.moment - ring._now() - (0.5 - late)) < 0.01, "an event %s s older than its state closes in time" % late)
+	ring.handle(open.merged({"time": sim.elapsed}, true))
+	sim.elapsed += 0.3
+	ring._settle(p, ring._now())
+	_check(absf(p.moment - ring._now() - 0.2) < 0.01, "a later state that came through faster corrects it")
+	var set_to: float = p.moment
+	sim.elapsed -= 0.2
+	ring._settle(p, ring._now())
+	_check(p.moment == set_to, "a slower one does not")
 	view.handle_event({"type": "timing_result", "side": "player", "unit_id": "player_0", "prompt": 1, "kind": "guard", "grade": "perfect",
 		"reward": "energy", "amount": 0.2, "time": sim.elapsed})
 	await process_frame

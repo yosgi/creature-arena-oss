@@ -1,7 +1,11 @@
 """Timed presses: what the server accepts from a page, and what it remembers of a trainer.
 The rules themselves are tested in tests/battle/test_timed_press.gd.
 """
+import json
+import re
+import subprocess
 import unittest
+from pathlib import Path
 
 from battle import timing
 from battle.bridge import Match
@@ -79,6 +83,40 @@ class Trainer(unittest.TestCase):
         battle.game.timed = [1]
         timing.settle(field, battle)
         self.assertNotIn('timed', field.players[1])
+
+
+class Page(unittest.TestCase):
+    """The page tells how far from the moment its player pressed. The clock of this page is in the test."""
+
+    def presses(self, *messages, at):
+        """What a press at this time says after these messages: (arrival, time of the state, events)."""
+        source = (Path(__file__).resolve().parents[1]/'web/game/timing.js').read_text()
+        script = """let now=0; const performance={now:()=>now*1000}, sent=[]
+          const tr=x=>x, pad={}, couchSeat=1, couchHost=()=>null, state=null, me=0, beep=()=>{}, send=(n,v)=>sent.push(v)
+          """+re.sub(r'^(import .*|export )', '', source, flags=re.M)+"""
+          for (const [t,elapsed,events] of %s) { now=t; read({side:'a',state:{elapsed},events}) }
+          now=%s; press(); console.log(JSON.stringify(sent))""" % (json.dumps(messages), at)
+        run = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, check=True)
+        return [p['off'] for p in json.loads(run.stdout)]
+
+    def event(self, kind='open', **more):
+        return dict(dict(type='timing_'+kind, side='a', prompt=1, time=5, left=.8), **more)
+
+    def test_a_press_at_the_hit_is_in_time_however_late_the_event_came(self):
+        for late in (0, .1, .2, .5, 1):
+            with self.subTest(late=late):
+                self.assertEqual([0], self.presses([late, 5+late, [self.event()]], at=.8))
+                # The same while every state in between arrives at once.
+                states = [[late, 5+n/20, [] if n else [self.event()]] for n in range(int(late*20)+1)]
+                self.assertEqual([0], self.presses(*states, at=.8))
+
+    def test_a_state_that_took_longer_changes_nothing(self):
+        self.assertEqual([.1], self.presses([0, 5, [self.event()]], [.4, 5.1, []], at=.9))
+
+    def test_a_moved_and_a_closed_prompt(self):
+        moved = self.event('moved', time=5.2, left=.7)
+        self.assertEqual([0], self.presses([0, 5, [self.event()]], [.5, 5.5, [moved]], at=.9))
+        self.assertEqual([], self.presses([0, 5, [self.event()]], [.5, 5.5, [self.event('closed')]], at=.8))
 
 
 if __name__ == '__main__':

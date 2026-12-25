@@ -20,7 +20,7 @@ from math import dist
 from field.dialogue import ALONE, JOINT
 from field.movement import direction
 from i18n import say
-from stories.episode import Episode
+from stories.episode import Episode, Once
 from world.places import SPOTS, TRACKS
 from world.regions import RED_ROCK, VILLAGE, cell, center, clear, route
 
@@ -926,11 +926,34 @@ def valley_hush(f, i):
     return bool((f.valley_parting() or f.valley_ask is not None) and p['region'] == VALLEY and inside(p['pos'], 2))
 
 
+def repeats(field, i, ticket):
+    """Whether this is the panel with the words of the moment, which nobody says later."""
+    return field.valley_again[i] == ticket
+
+
+def repeat(field, i):
+    field.valley_again[i] = field.panel[i][1]
+
+
 EPISODE = Episode(
     'valley', ValleyStory,
     register=register,
     places=frozenset(SPOT_KEYS),
     talks=frozenset(STORY),
+    once={
+        ENTER: Once(still=lambda f, i: f.valley_phase() in ('live', 'odd', 'choice')),
+        **{key: Once(first=repeats, still=lambda f, i: f.valley_phase() in ('live', 'odd'), ready=repeat)
+           for key in (GRANNY, *SAME, *DOORS)},
+        GUEST: Once(still=lambda f, i: f.valley_phase() in ('live', 'odd', 'choice', 'kept')),
+        GRAVE_TALK: Once(still=lambda f, i: f.valley_phase() in ('odd', 'choice')),
+        MEMORY: Once(still=lambda f, i: f.valley_phase() == 'choice'),
+        FAREWELL: Once(still=lambda f, i: f.valley_phase() == 'farewell', ready=lambda f, i: f.valley_told.add(i)),
+        DAWN: Once(first=lambda f, i, ticket: (f.valley_extra.get(i) or [None])[0] != ticket,
+                   still=lambda f, i: f.valley_phase() == 'ruin' and not f.shared_story_claimed(FOX)),
+        STAY: Once(still=lambda f, i: f.valley_phase() == 'kept'),
+        SEND: Once(still=lambda f, i: f.valley_phase() == 'kept'),
+        FOX: Once(first=repeats, still=lambda f, i: f.valley_phase() == 'rest', ready=repeat),
+    },
     visible=lambda f, key: f.valley_visible(key),
     point=lambda f, point: f.valley_spot(point),
     opened=lambda f, i, key: f.valley_inspected(i, key),

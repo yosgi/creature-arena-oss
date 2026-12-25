@@ -144,6 +144,57 @@ class FishingField(unittest.TestCase):
             self.assertIn('等浮漂', self.f.notices[0][1])
         self.assertEqual(len(self.f.books[0]), 1)
 
+    def test_a_page_a_little_ahead_may_pull_at_the_bite_it_shows(self):
+        # Normally a few hundredths of a second, up to half a second after the server stood still.
+        for ahead in (.057, .4, .49):
+            line = self.cast()
+            self.f.now = line['bite'] - ahead
+            self.f.act(0, 'reel', None)
+            self.assertEqual(line['phase'], 'wait')
+            self.f.act(0, 'reel', 'bite')
+            self.assertEqual(line['phase'], 'fight')
+            self.life.lines[0] = None
+        line = self.cast()
+        for t in (line['nibbles'][-1] + .1, line['bite'] - .52):
+            self.f.now = t
+            self.f.act(0, 'reel', 'bite')
+            self.assertEqual(line['phase'], 'wait')
+        self.f.now = line['bite'] - .1
+        for odd in ('nibble', 'cut', '', 0, 1, True, .5, [], ['bite'], {}, {'bite': 1}):
+            self.f.act(0, 'reel', odd)
+            self.assertEqual(line['phase'], 'wait', odd)
+        self.f.now = line['end']  # too late stays too late
+        self.f.act(0, 'reel', 'bite')
+        self.assertIsNone(self.life.lines[0])
+
+    @unittest.skipUnless(shutil.which('node'), 'node is needed')
+    def test_the_page_says_bite_only_when_it_shows_one(self):
+        web = Path(__file__).resolve().parents[1]/'web'
+        # The last news came `before` seconds ahead of the bite; the page looks `after` seconds later.
+        # The server then gets the pull with its clock still where it stood.
+        for before, after, shown in ((.05, .057, True), (.05, .03, False), (.4, .6, True),
+                                     (.499, .6, True), (.6, .6, False)):
+            line = self.cast()
+            self.f.now = line['bite'] - before
+            script = '''
+              globalThis.document={documentElement:{hasAttribute:()=>false,dataset:{},lang:'zh',classList:{contains:()=>false}},getElementById:()=>null}
+              globalThis.requestAnimationFrame=()=>1
+              let clock=5000; Object.defineProperty(globalThis,'performance',{value:{now:()=>clock},configurable:true})
+              const F=await import(%s); F.mount(()=>{},()=>{},{}); F.update(%s,null); clock+=%f
+              console.log(F.biting())''' % (json.dumps((web/'fishing.js').as_uri()),
+                                            json.dumps(self.f.view(0)['lines'][0]), after*1000)
+            run = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertEqual(json.loads(run.stdout), shown, (before, after))
+            self.f.act(0, 'reel', 'bite' if shown else None)
+            self.assertEqual(line['phase'], 'fight' if shown else 'wait', (before, after))
+            self.life.lines[0] = None
+        # Every way to pull (keys, controller, a finger on the button or the float) goes through one place.
+        field = (web/'field.js').read_text(encoding='utf-8')
+        self.assertIn("function pullUp() { send('reel',fishing.biting()?'bite':null) }", field)
+        self.assertIn("$('reel').onclick=pullUp", field)
+        self.assertNotIn("send('reel')", field)
+
     def test_bite_window_and_grace(self):
         for bait, window in ((False, fishing.TABLE['window']), (True, fishing.TABLE['window_bait'])):
             line = self.cast(bait=bait)

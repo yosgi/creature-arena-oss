@@ -52,8 +52,9 @@ class Signposts:
             return
         if dist(p['pos'], sign_center(z)) <= SIGN_REACH:
             self.stop(i)
-            return self.read_sign(i, z)
-        dest = center(*sign_landing(z))
+            self.read_sign(i, z)
+            return self.make_room(i, sign_center(z))
+        dest = self.own_place(i, [sign_center(z)], [center(*sign_landing(z))])
         self.stop(i)
         # Avoid field-skill obstacles too: uncut trees and rocks that were not moved.
         self.paths[i] = route(p['pos'], dest, z, travel=True, blocked=self.walls(i, z))
@@ -174,6 +175,7 @@ class Signposts:
             if seat != i:
                 spot = self.companion_landing(spot, z, seat)
             q.update(region=z, pos=spot, face=4, moving=False)
+            self.set_apart(seat)  # the friend or a resident may stand there already
             self.arrival(seat)
             self.warped[seat] += 1
             self.events[seat] = None

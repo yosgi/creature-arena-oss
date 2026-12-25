@@ -22,7 +22,7 @@ from math import dist
 
 from field.dialogue import ALONE, JOINT
 from i18n import Line, say
-from stories.episode import Episode
+from stories.episode import Episode, Once
 from world.places import SPOTS
 from world.regions import Z, center
 
@@ -421,7 +421,7 @@ class FogStory:
         if not self.fog_apart():
             return scene
         j = 1-i
-        for key in ('events', 'lines'):
+        for key in ('events', 'lines', 'attend'):
             scene[key] = [None if n == j else v for n, v in enumerate(scene[key])]
         scene['trip']['marks'] = [None if n == j else v
                                   for n, v in enumerate(scene['trip']['marks'])]
@@ -763,11 +763,34 @@ def visible_to(field, i, key):
     return field.fog_seat_visible(i, key)
 
 
+def misty(field, i):
+    """The two have not found each other yet: each meeting is told once, before that."""
+    return THIN not in field.flags
+
+
+def from_the_start(field, i):
+    """Not at the lines behind "talk more"."""
+    field.fog_more[i] = None
+
+
 EPISODE = Episode(
     'fog', FogStory,
     register=register,
     places=frozenset(SPOT_KEYS),
     talks=frozenset(STORY),
+    once={
+        ENTER: Once(still=misty),
+        ASIDE: Once(still=lambda f, i: not f.fog_done(), ready=from_the_start),
+        **{key: Once(first=lambda f, i, ticket: misty(f, i), still=misty, ready=from_the_start) for key in HEARD},
+        THIN_TALK: Once(still=lambda f, i: not f.fog_route()),
+        FADE: Once(still=lambda f, i: FOX not in f.flags, mark='fogStory'),
+        GROOM: Once(still=lambda f, i: f.fog_follow() is not None),
+        ENDING: Once(ready=from_the_start),
+    },
+    again={
+        BRIDGE: 'the two talk there until the way is chosen',
+        CHANGE: 'a question at the bridge and at Weezing',
+    },
     visible=lambda f, key: f.fog_visible(key),
     visible_to=visible_to,
     point=lambda f, point: f.fog_spot(point),

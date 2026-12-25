@@ -66,8 +66,15 @@ PARTNERS = _merged('partners')
 RESULTS = _merged('results')
 GOALS_OVER = _merged('goals_over')
 CHAPTERS = {e.chapter: e for e in sorted(EPISODES, key=lambda e: e.chapter) if e.chapter}
+# Talks said only once, and those the stories open that can be heard again.
+ONCE = _merged('once')
+AGAIN = _merged('again')
+TOLD = _merged('told')
 RULES = tuple(e.rules for e in EPISODES if e.rules)
 PANELS = _merged('panels')
+for _key in (*ONCE, *AGAIN):
+    if _key not in TALK_OWNERS or _key in ONCE and _key in AGAIN:
+        raise ValueError('%r must be in talks, and in only one of once and again' % _key)
 for _field in ('name', 'save_key', 'chapter'):
     _check_unique(_field)
 

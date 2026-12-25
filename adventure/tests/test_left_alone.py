@@ -94,7 +94,8 @@ class LeftAlone(unittest.TestCase):
         self.assertFalse(f.left_alone(0))
         f.play_at[key] = f.now
         self.assertTrue(f.left_alone(0))
-        self.assertFalse(f.left_alone(1))  # far away
+        self.assertFalse(f.occupied(1))
+        self.assertTrue(f.left_alone(1))  # a battle would call the friend away
         f.now += wild_moves.HANDS
         self.assertFalse(f.left_alone(0))
         with mock.patch.object(scenes, 'playing', lambda f: {RANCH+99}):
@@ -104,6 +105,81 @@ class LeftAlone(unittest.TestCase):
             m = f.spawn(spot['z'], list(center(*spot['at'])), 'kangaskhan')
             f.engage(0, m)
             self.assertFalse(f.fights[0])
+
+    def test_a_long_quiet_time_after_a_battle_and_after_a_retreat(self):
+        x, y = self.open_row()
+        f = self.f
+        self.assertGreaterEqual(wild_moves.BATTLE_GRACE, 45)
+        for outcome in ('victory', 'retreat'):
+            with self.subTest(outcome):
+                f.players[0].update(region=RANCH, pos=list(center(x, y)))
+                f.grace, f.attacked = [0, 0], {}
+                f.engage(0, self.hunter(x+1, y))
+                self.assertTrue(f.fights[0])
+                f.finish(0, outcome)
+                f.now += 5  # reads the result
+                if f.results[0]:
+                    f.close_result(0)
+                over = f.now
+                other = self.hunter(x+1, y, 'scyther')
+                for seat in (0, 1):  # the friend too
+                    f.players[seat].update(region=RANCH, pos=list(center(x, y)))
+                    for after in (1, 44):
+                        f.now = over+after
+                        f.engage(seat, other)
+                        self.assertFalse(f.fights[seat])
+                self.play(.5, other)
+                self.assertFalse(f.fights[0])  # does not even charge
+                self.assertEqual('', f.hushed(0))
+                f.start(0, other)  # but the trainer may ask for it
+                self.assertTrue(f.fights[0])
+                f.finish(0, 'retreat')
+                f.results = [None, None]
+                f.players[1].update(region=RANCH, pos=center(3, 3))
+
+    def test_nothing_attacks_in_the_first_moments_on_a_map(self):
+        f = self.f
+        self.assertGreaterEqual(wild_moves.ARRIVAL_GRACE, 20)
+        f.last_seen = [None, None]  # as after loading
+        f.notice_arrivals()
+        self.assertEqual([wild_moves.ARRIVAL_GRACE]*2, [at-f.now for at in f.grace])
+        f.now += 100
+        f.notice_arrivals()
+        self.assertLess(max(f.grace), f.now)
+        f.players[0].update(region=RANCH, pos=list(center(20, 20)))
+        f.notice_arrivals()
+        self.assertEqual(wild_moves.ARRIVAL_GRACE, f.grace[0]-f.now)
+
+    def test_the_friend_is_not_called_away_either(self):
+        f = self.f
+        x, y = self.open_row()
+        f.players[0].update(region=RANCH, pos=list(center(x, y)))
+        self.assertFalse(f.left_alone(0))
+        f.rest[1] = ('seat', 0)
+        self.assertTrue(f.left_alone(0))
+        f.offline[1] = True
+        self.assertFalse(f.left_alone(0))  # nobody is there to be disturbed
+        f.offline[1], f.solo = False, True
+        self.assertFalse(f.left_alone(0))
+
+    def test_another_kind_is_next(self):
+        f = self.f
+        x, y = self.open_row()
+        f.players[0].update(region=RANCH, pos=list(center(x, y)))
+        same, other = self.hunter(x+3, y), self.hunter(x+9, y, 'scyther')
+        self.assertTrue(f.its_turn(same))
+        f.attacked[RANCH] = ('kangaskhan', f.now)
+        self.assertEqual([False, True], [f.its_turn(same), f.its_turn(other)])
+        f.now += wild_moves.KIND_REST
+        self.assertFalse(f.its_turn(same))
+        self.play(3, same)
+        self.assertFalse(f.fights[0])
+        other['down'] = f.now+60  # the only other one lies on the ground
+        self.assertTrue(f.its_turn(same))
+        other['down'] = 0
+        f.now += wild_moves.KIND_TURN
+        self.assertTrue(f.its_turn(same))
+        self.assertTrue(f.its_turn(dict(same, region=RANCH+1)))
 
     def test_every_story_says_where_its_scene_is(self):
         f = self.f

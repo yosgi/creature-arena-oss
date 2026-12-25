@@ -247,11 +247,6 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46*var(--vw),1000px) }
   .storyChoices .storyBack{flex:0 0 auto}
 }
 
-#wildJoinBar { position:absolute; top:80px; left:50%; transform:translateX(-50%); z-index:5; white-space:nowrap }
-#joinWild small { display:inline; margin-left:8px; font-weight:400; opacity:.8 }
-/* On one screen the hint above the head says the same, right where that player is looking. */
-[data-couch] #wildJoinBar { opacity:0 !important; height:1px; overflow:hidden }
-
 /* Matching panels for both trainers on the shared battlefield. */
 #sharedControls {
   position:absolute; inset:auto 10px 18px; padding:12px; border:1px solid #57717a;

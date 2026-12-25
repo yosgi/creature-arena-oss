@@ -10,9 +10,9 @@ from math import dist
 from field.dialogue import ALONE, JOINT, SPENDING
 from field.together import WITNESS
 from i18n import listing, say, segments, spoken
-from stories.dragon_photo import OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
+from stories.dragon_photo import LEAD, OLD, PHOTO_FLAG, PHOTO_PANELS, PRINT, DragonPhoto
 from stories import scenes, tide_folk, tide_people
-from stories.episode import COMMON, Episode
+from stories.episode import COMMON, Episode, Once
 from stories.lamplight import LAMP_KEY, LAMP_ROOMS
 from stories.tide_scenes import TideScenes
 from world.regions import OUTDOORS, ROOMS, TILE, TOWN, Z, center, counter_cell
@@ -97,8 +97,8 @@ RETURN_ALONE = (  # as many lines: it turns its head at the fourth
 )
 # For whoever was not there when Coraline told it, or closed it half way: in place of the first line.
 CLUE = ('旁白', '海音说，它在等它的训练家。那个人一周前出的海，到现在还没回来。')
-# What each of them has heard to the end (story['told']), and the state it belongs to.
-TOLD = dict(quest='accepted', meet='met', reveal='heard', letter='asked')
+# Told in full to each trainer until they have heard it (field/dialogue.py, long talks).
+QUEST_TALK, MEET_TALK, CLUE_TALK = 'tide_quest', 'tide_meet', 'tide_clue'
 GIVEN = (('B', '吃了吃了！你看，它在嚼！'), ('A', '慢点吃，没人跟你抢。'))
 GIVEN_ALONE = (('*', '吃了吃了！慢点吃，没人跟你抢。'),)
 COAT = ('乔叔', '我劝了好几天，嘴皮子都磨破了，它就是不理我。这件赶海雨衣你拿着，海边的雨说来就来，别着凉。')
@@ -155,8 +155,7 @@ class TideStory(TideScenes, DragonPhoto):
         self.tide_story = dict(active=False, met=False, heard=False, accepted=False,
                                deferred=[False, False], choice=[None, None], opening=[False, False],
                                departure=[False, False], photo=None, letters=None, asked=None,
-                               since=None, treat=[None, None],
-                               told={k: [False, False] for k in TOLD})  # days: of the choice, of Maizi's last bun
+                               since=None, treat=[None, None])  # days: of the choice, of Maizi's last bun
         self.tide_said = {}  # (trainer, resident) -> (part of the day, how often asked)
         self.tide_last = {}  # (trainer, resident) -> the last line
         self.qiao_word = [None, None]  # what Uncle Qiao is saying to each of them
@@ -200,11 +199,6 @@ class TideStory(TideScenes, DragonPhoto):
         treat = value.get('treat')
         if isinstance(treat, list) and len(treat) == 2:
             self.tide_story['treat'] = [v if type(v) is int else None for v in treat]
-        # A save from before this was counted: what the team has done, both have heard.
-        told = value.get('told') if isinstance(value.get('told'), dict) else {}
-        for k, state in TOLD.items():
-            row, done = told.get(k), self.tide_story[state] not in (None, False)
-            self.tide_story['told'][k] = [v is True for v in row] if isinstance(row, list) and len(row) == 2 else [done]*2
         self.tide_unify()
         # opening the game again after a while also counts as coming back to see it
         self.dragon_away = [True, True]
@@ -255,22 +249,6 @@ class TideStory(TideScenes, DragonPhoto):
             kept[ticket] = near
         return kept[ticket]
 
-    def tide_told(self, i, key, seats=None):
-        """Whether everybody who reads this now has heard it to the end before. What matters is never
-        left out because somebody else has heard it."""
-        told = self.tide_story.setdefault('told', {k: [True, True] for k in TOLD})  # a room from before
-        if seats is None:
-            seats = [0] if self.solo else [i, 1-i] if self.tide_pair(i) else [i]
-        return all(told[key][n] for n in seats)
-
-    def tide_tell(self, i, key):
-        """Trainer i answered at the last page: heard, also by a friend who reads along."""
-        j = 1-i
-        along = self.solo or self.agreed or self.listen[j] == i and self.panel[j] and self.panel[j] == self.mirror[j]
-        self.tide_told(i, key, [i])
-        for n in (i, j) if along else (i,):
-            self.tide_story['told'][key][n] = True
-
     def tide_cast_lines(self, i, rows, alone):
         """rows with the friend beside, else what this trainer says alone."""
         return self.tide_lines(rows if self.tide_pair(i) else
@@ -284,13 +262,17 @@ class TideStory(TideScenes, DragonPhoto):
     def tide_seen_gym(self):
         return any(row.get('tide') == '胜利' for row in self.seen[:1 if self.solo else 2])
 
-    def tide_reveal(self, i):
+    def tide_hear(self):
+        """Haiyin's news belongs to both trainers, and is written down once."""
         story = self.tide_story
         if not story['heard']:
             story['heard'] = True
             for seat in ([0] if self.solo else [0, 1]):
                 self.record(seat, '海音说：电龙的训练家一周前出海，至今没有回来。')
             self.want_save = True
+
+    def tide_reveal(self, i):
+        self.tide_hear()
         self.tide_open(i, 'tide_reveal')
 
     def tide_talk(self, i, resident):
@@ -332,13 +314,15 @@ class TideStory(TideScenes, DragonPhoto):
                         '「它还是不理人？海音天天看海，这种事问她准没错。」' if story['met'] and not story['heard'] else
                         '「是在等人啊……怪不得。那更得让它吃点。」' if story['heard'] else
                         '「面包房在镇子东边，闻着香味走就到。蜂蜜的，三份，别买成咸的啊。」')
-                if not story['heard'] and not self.tide_told(i, 'quest'):
+                if not story['heard'] and self.told_long(i, QUEST_TALK, ticket):
                     text = self.tide_lines(QUEST_LATE) + '\n' + text
                     buttons = [['continue', '继续']]
             else:
                 text = QUEST
+                self.told_long(i, QUEST_TALK, ticket)  # these are the words in full
                 buttons = [['accept', '接受委托 · 每人 30 金币'], ['later', '暂时不帮忙']]
         elif key == 'tide_reveal':
+            self.told_long(i, CLUE_TALK, ticket)
             title, text = '海音 · 电龙的主人', self.tide_cast_lines(i, REVEAL, REVEAL_ALONE)
             buttons = [['continue', '继续']]
         elif key == 'tide_departure':
@@ -376,7 +360,7 @@ class TideStory(TideScenes, DragonPhoto):
             buttons = [['continue', '继续']]
         elif key == LETTER:
             title = '两张信纸'
-            text = self.tide_lines(LETTER_AGAIN if self.tide_told(i, 'letter', self.tide_seats()) else LETTER_ASK)
+            text = self.tide_lines(LETTER_ASK if self.told_long(i, LETTER, ticket) else LETTER_AGAIN)
             buttons = [['write', '写一句'], ['later', '先不写']]
         elif key == SAME:
             title, text = '两张信纸', self.tide_lines(LETTER_SAME)
@@ -392,7 +376,7 @@ class TideStory(TideScenes, DragonPhoto):
                     text = ('电龙已经肯吃东西了，抬头欢迎你。' if fed else
                             '电龙认出了你，轻轻叫了一声，又望向海面。')
                     buttons.append(['photo', '和电龙拍张合照'])
-                if not self.tide_told(i, 'reveal'):
+                if self.told_long(i, CLUE_TALK, ticket):
                     text = CLUE[1] + '\n' + text
                 buttons.append(['pet', '和它打个招呼'])
                 # Keep this clue about the rescue on its own; the harbour story continues from it.
@@ -405,7 +389,7 @@ class TideStory(TideScenes, DragonPhoto):
                         '一只电龙坐在灯塔下面，望着海，一动也不动。' if self.life.residents[4].z == TOWN else
                         '一只电龙坐在灯塔下面，望着海。灯塔的窗子亮着，里面有人在叹气。')
             elif not story['heard']:
-                if not story['met'] or not self.tide_told(i, 'meet'):
+                if self.told_long(i, MEET_TALK, ticket) or not story['met']:
                     text = self.tide_cast_lines(i, *((MEET, MEET_ALONE) if count else (MEET_EMPTY, MEET_EMPTY_ALONE)))
                     buttons = [['meet_dragon', '去问海音']]
                 elif self.tide_seen_gym():
@@ -413,7 +397,7 @@ class TideStory(TideScenes, DragonPhoto):
                 else:
                     text = '电龙一直望着海面。你站到它旁边，它没有躲开，眼睛也没离开海。'
             else:
-                late = not self.tide_told(i, 'reveal')
+                late = self.told_long(i, CLUE_TALK, ticket)
                 text = self.tide_cast_lines(i, *((CLUE, *rows[1:]) if late else rows for rows in (RETURN, RETURN_ALONE))) + (
                     say('\n背包中的蜂蜜面包：{n} / 3', n=count) if self.solo
                     else say('\n两个人背包里的蜂蜜面包：{n} / 3', n=count))
@@ -467,8 +451,6 @@ class TideStory(TideScenes, DragonPhoto):
         elif key == 'tide_outcome':
             self.offer_photo(i)
         elif key == LETTER:
-            if cmd in ('write', 'later'):
-                self.tide_tell(i, 'letter')
             self.letters_resolve(i, cmd)
         elif key == SAME:
             if story['letters'] and not story['letters']['told']:
@@ -478,13 +460,9 @@ class TideStory(TideScenes, DragonPhoto):
                     self.qiao_send(act='tin')
         elif key in PHOTO_PANELS or key == OLD:
             self.photo_resolve(i, key, cmd)
-        elif key == 'tide_reveal':
-            self.tide_tell(i, 'reveal')
-        elif key in ('meadow_mill', 'meadow_result'):
+        elif key in ('tide_reveal', 'meadow_mill', 'meadow_result'):
             return
         elif key == 'tide_quest':
-            if cmd in ('accept', 'continue'):
-                self.tide_tell(i, 'quest')
             if cmd == 'accept' and not story['accepted']:
                 story['accepted'] = True
                 story['deferred'] = [False, False]
@@ -499,16 +477,12 @@ class TideStory(TideScenes, DragonPhoto):
                 for seat in self.tide_seats():
                     story['deferred'][seat] = True
         elif key == DRAGON:
-            if story['heard']:
-                self.tide_tell(i, 'reveal')  # its first line says it to whoever has missed it
             if cmd == 'photo' and story['choice'][i]:
                 self.offer_photo(i)
             elif cmd == 'pet' and story['choice'][i]:
                 self.pet_dragon(i)
                 return
-            elif (cmd == 'meet_dragon' and story['accepted'] and not story['heard']
-                  and not (story['met'] and self.tide_told(i, 'meet'))):
-                self.tide_tell(i, 'meet')
+            elif cmd == 'meet_dragon' and story['accepted'] and not story['heard']:
                 story['met'] = True
                 self.record(i, '电龙一直望着大海，没有回应。')
                 self.tide_play('sea', self.tide_near_seats(i))
@@ -734,9 +708,7 @@ def after_battle(field, trial, outcome):
     if (not story['active'] or trial.site['id'] != 'tide' or outcome != 'A' or not story['met']
         or story['heard']):
         return
-    story['heard'] = True
-    for seat in ([0] if field.solo else [0, 1]):
-        field.record(seat, '海音说：电龙的训练家一周前出海，至今没有回来。')
+    field.tide_hear()
     for seat in trial.seats:
         if field.results[seat]:
             field.results[seat]['tideStory'] = True
@@ -784,7 +756,7 @@ def tide_view(field, z):
                            bread=min(3, field.team_has(0, 'bread')),
                            # which words are on the page, for the gestures that go with them
                            asks=not story['accepted'] and not any(story['choice']),
-                           kept='keep' in story['choice'], again=field.tide_told(0, 'letter', field.tide_seats()))
+                           kept='keep' in story['choice'], again=all(field.heard_long(n, LETTER) for n in field.tide_seats()))
     return out
 
 
@@ -806,6 +778,26 @@ def hush(f, i):
 EPISODE = Episode(
     'tide', TideStory,
     talks=frozenset(STORY_SPOTS),
+    once={
+        'tide_opening': Once(),
+        'tide_reveal': Once(still=lambda f, i: not f.tide_story['choice'][i],
+                             ready=lambda f, i: f.tide_hear(), mark='tideStory'),
+        'tide_departure': Once(),
+        'tide_outcome': Once(still=lambda f, i: not f.dragon_photo()),
+        'meadow_result': Once(mark='meadowStory'),
+        PRINT: Once(),
+        SAME: Once(still=lambda f, i: bool(f.tide_story['letters'])),
+    },
+    again={
+        'tide_quest': 'Uncle Qiao says it whenever he is asked',
+        'meadow_mill': 'Xiaosui says it whenever she is asked',
+        LETTER: 'Uncle Qiao asks until they have answered',
+        LEAD: 'Ampharos offers the photo until it is taken',
+    },
+    # In old saves. The clue is said once more as long as Ampharos has no bread: it is what matters there.
+    told={QUEST_TALK: lambda f, i: f.tide_story['accepted'], MEET_TALK: lambda f, i: f.tide_story['met'],
+          CLUE_TALK: lambda f, i: f.tide_story['heard'] and any(f.tide_story['choice']),
+          LETTER: lambda f, i: f.tide_story['asked'] is not None},
     panels={key: TOWN for key in STORY_SPOTS},
     dismiss=lambda f, i: f.tide_dismiss(i),
     panel=panel,

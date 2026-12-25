@@ -743,67 +743,95 @@ class TideStoryTest(unittest.TestCase):
         f.players[1].update(region=TOWN, pos=center(50, 24), moving=False)
         return f
 
+    def hear(self, i):
+        """Trainer i turns to the last page of the open talk, as the browser reports it."""
+        self.f.act(i, 'heard', self.f.panel[i][1])
+
+    def alone(self, i, key):
+        """The words while the friend is on another map: on this one they would read along."""
+        self.f.players[1-i]['region'] = Z('white_sand')
+        said = self.words(i, key)
+        self.f.players[1-i]['region'] = TOWN
+        return said
+
     def test_what_matters_is_told_to_whoever_has_not_heard_it(self):
         from stories.tide import CLUE
         f = self.apart()
-        self.words(0, 'tide_quest')
-        f.tide_resolve(0, 'tide_quest', 'accept')
+        self.alone(0, 'tide_quest')
+        self.hear(0)
+        f.players[1]['region'] = Z('white_sand')
+        f.resolve(0, [f.panel[0][1], 'accept'])
+        f.players[1]['region'] = TOWN
         f.panel = [None, None]
-        self.assertNotIn('好几天没正经吃东西', self.words(0, 'tide_quest'))
-        self.assertIn('好几天没正经吃东西', self.words(1, 'tide_quest'))
-        self.assertIn('面包房在镇子东边', self.words(1, 'tide_quest'))
+        self.assertNotIn('好几天没正经吃东西', self.alone(0, 'tide_quest'))
+        self.assertIn('好几天没正经吃东西', self.alone(1, 'tide_quest'))
+        self.assertIn('面包房在镇子东边', self.alone(1, 'tide_quest'))
         f.tide_story['met'] = True
-        f.tide_story['told']['meet'] = [True, False]
-        self.assertNotIn('馆主海音', self.words(0, 'lamplight'))
-        self.assertIn('馆主海音', self.words(1, 'lamplight'))
-        f.panel = [None, None]
-        f.tide_reveal(0)
+        f.seen[0]['told:tide_meet'] = '1'
+        self.assertNotIn('馆主海音', self.alone(0, 'lamplight'))
+        self.assertIn('馆主海音', self.alone(1, 'lamplight'))
         for state in ({}, dict(choice=['give', 'give'])):
+            f.panel = [None, None]
+            f.at_end = [None, None]
+            f.seen[0].pop('told:tide_clue', None)
             f.tide_story.update(state)
+            f.tide_hear()
             # Only opened, the clue is not heard by anybody yet; at the last page it is, by the reader.
-            f.tide_story['told']['reveal'] = [False, False]
-            self.assertIn(CLUE[1], self.words(0, 'lamplight'))
+            f.tide_reveal(0)
+            f.tide_point(0, *f.panel[0])
             f.panel[0] = None
-            f.tide_resolve(0, 'tide_reveal', 'continue')
-            self.assertNotIn(CLUE[1], self.words(0, 'lamplight'))
-            self.assertIn(CLUE[1], self.words(1, 'lamplight'))
-            # Side by side it is said again, for the one who has missed it.
-            at, f.players[1]['pos'] = f.players[1]['pos'], center(23, 38)
+            self.assertIn(CLUE[1], self.alone(0, 'lamplight'))
+            f.panel[0] = None
+            f.tide_reveal(0)
+            f.tide_point(0, *f.panel[0])
+            self.hear(0)
+            f.resolve(0, [f.panel[0][1], 'continue'])
+            self.assertNotIn(CLUE[1], self.alone(0, 'lamplight'))
+            self.assertIn(CLUE[1], self.alone(1, 'lamplight'))
+            # With the friend there it is said again, for the one who has missed it.
+            f.panel = [None, None]
             self.assertIn(CLUE[1], self.words(0, 'lamplight'))
-            f.players[1]['pos'] = at
 
-    def test_whoever_reads_along_has_heard_it_too(self):
-        for leaves in (False, True):
+    def test_two_who_read_along_are_counted_one_by_one(self):
+        for reads in (False, True):
             f = self.apart(accepted=True)
             f.players[1]['pos'] = center(23, 38)
             f.act(0, 'site', 'lamplight')
             f.tick_dialogue()
             self.assertEqual(0, f.listen[1])
-            if leaves:
-                f.dialogue_act(1, 'dismiss', None)
+            f.actions(0), f.actions(1)
+            self.hear(0)
+            if reads:
+                self.hear(1)
             f.resolve(0, [f.panel[0][1], 'meet_dragon'])
-            self.assertEqual([True, not leaves], f.tide_story['told']['meet'])
+            self.assertEqual([True, reads], [f.heard_long(n, 'tide_meet') for n in (0, 1)])
             # Both take part in what follows although the friend's page was still open.
             self.assertEqual([0, 1], f.tide_scene['seats'])
 
     def test_the_paper_is_explained_until_both_know_it(self):
         f = self.apart(accepted=True, met=True, heard=True, choice=['give', 'give'], asked=0)
+        f.players[1]['pos'] = center(23, 38)
         self.assertIn('出远门的人', self.words(1, 'tide_letter'))
-        f.tide_story['told']['letter'] = [True, False]
+        f.seen[0]['told:tide_letter'] = '1'
         self.assertIn('出远门的人', self.words(1, 'tide_letter'))
-        f.tide_story['told']['letter'] = [True, True]
+        f.seen[1]['told:tide_letter'] = '1'
         self.assertNotIn('出远门的人', self.words(1, 'tide_letter'))
 
-    def test_what_each_has_heard_is_saved_and_old_saves_hear_nothing_twice(self):
-        f = self.apart(accepted=True, met=True, heard=True)
-        f.tide_story['told'].update(meet=[True, True], reveal=[True, False])
-        again = self.setup_game()
-        kept = f.tide_state()
-        again.load_tide_story(kept)
-        self.assertEqual(f.tide_story['told'], again.tide_story['told'])
-        for bad in (None, 5, {'reveal': 'x'}):
-            again.load_tide_story(dict(kept, told=bad))
-            self.assertEqual(dict(quest=[True]*2, meet=[True]*2, reveal=[True]*2, letter=[False]*2), again.tide_story['told'])
+    def test_old_saves_hear_nothing_twice_but_the_clue_before_the_bread(self):
+        for choice, clue in ([None, None], False), (['give', 'give'], True):
+            f = self.apart(accepted=True, met=True, heard=True, choice=choice)
+            f.load_long(None)
+            heard = {k: [f.heard_long(n, k) for n in (0, 1)] for k in ('tide_quest', 'tide_meet', 'tide_clue', 'tide_letter')}
+            self.assertEqual(dict(tide_quest=[True]*2, tide_meet=[True]*2, tide_clue=[clue]*2, tide_letter=[False]*2), heard)
+
+    def test_the_words_after_a_scene_wait_for_whoever_lost_the_connection(self):
+        for kind, key in (('feed', 'tide_outcome'), ('shoot', 'dragon_print'), ('write', 'tide_letter_same')):
+            f = self.apart(choice=['give', 'give'])
+            f.offline[1] = True
+            f.tide_after(kind, [0, 1])
+            self.assertEqual(key, f.panel[0][0])
+            self.assertIsNone(f.panel[1])
+            self.assertTrue(f.reads(1, key))
 
     def test_uncle_qiao_offers_a_seat_only_at_home(self):
         from stories import tide_people

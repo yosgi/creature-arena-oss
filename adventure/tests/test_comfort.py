@@ -8,6 +8,7 @@ from pathlib import Path
 
 from field.movement import OUTDOOR_COMPANION_GAP, SNEAK_SPEED, WALK, walk_speed
 from field.wild import Field
+from pages import broadcast
 from rooms import saves
 from rooms.room import Room
 from world.regions import GATES, HOME, TOWN, center
@@ -212,7 +213,7 @@ class ImmediateSave(unittest.TestCase):
                 view_keys.append(obj)
         import asyncio
         self.r.clients = [Client(), None]
-        asyncio.run(self.r.broadcast())
+        asyncio.run(broadcast(self.r))
         self.assertEqual(view_keys[0]['saveTick'], self.r.save_tick)
         self.assertTrue(view_keys[0]['saved'])
 
