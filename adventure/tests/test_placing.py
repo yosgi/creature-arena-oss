@@ -948,6 +948,27 @@ console.log(JSON.stringify([behind, open, A.body(0, own), A.body(0, [400, 100]),
         self.assertEqual(0, out.returncode, out.stderr[-1500:])
         self.assertEqual([45, 0, [126, 100], [400, 100], True, 'eevee', None], json.loads(out.stdout))
 
+    def test_two_partners_at_rest_never_share_a_place(self):
+        code = '''
+const A = await import('%s'), all = () => true, lane = (x, y) => Math.abs(y - 100) < 12
+const out = []
+for (const free of [all, lane]) for (const at of [[60, 100], [66, 94], [74, 108]]) {
+  const own = [100, 100], other = {pos: [62, 100], moving: false}
+  let g = {pos: at, anchor: own, trail: [own], length: 40, face: 0, moving: false, motionTime: 0, headingAt: at, walkPhase: 0, idlePhase: 0}
+  for (let k = 0; k < 200; k++) g = A.part(1, own, false, g, other, [[24, 100]], [], free, .033) || g
+  const rest = [...g.pos]
+  for (let k = 0; k < 30; k++) g = A.part(1, own, false, g, other, [[24, 100]], [], free, .033) || g
+  out.push([A.onOneSpot(g.pos, other.pos), Math.hypot(g.pos[0] - rest[0], g.pos[1] - rest[1]) < .01, free(...g.pos), A.part(1, own, true, g, other, [], [], free, .033)])
+}
+// Beside one another, or while one still walks, nobody is sent away.
+const f = {pos: [90, 100], anchor: [100, 100], trail: [], length: 0, moving: false}
+out.push([A.part(0, [100, 100], false, f, {pos: [62, 100], moving: false}, [], [], all, .03), A.part(0, [100, 100], false, f, {pos: [90, 100], moving: true}, [], [], all, .03), 0, null])
+console.log(JSON.stringify(out))
+''' % (WEB/'world/aside.js').as_uri()
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+        self.assertEqual(0, out.returncode, out.stderr[-1500:])
+        self.assertEqual([[False, True, True, None]]*6+[[None, None, 0, None]], json.loads(out.stdout))
+
     def test_it_stands_clear_at_every_place(self):
         g, cases = Ground(), []
         for k, s in SPOTS.items():

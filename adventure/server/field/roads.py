@@ -1,8 +1,12 @@
 """Which zones and roads are open, and what happens when a trainer crosses to another zone."""
+from math import dist
+
 from field.movement import INDOOR_COMPANION_GAP, OUTDOOR_COMPANION_GAP
 from stories.registry import hooks
 from world.regions import (GATES, HEIGHT, OUTDOORS, ROOMS, TILE, TOWN, WIDTH, Z, cell, center,
-                           clear, visible)
+                           clear, neighbours, visible)
+
+LANDING = 6  # cells: how far around a crowded leader the companion is set down
 
 
 def inward(z, at):
@@ -94,6 +98,17 @@ class Roads:
                 point = [x+dx*step, y+dy*step]
                 if free(point):
                     return point
+        # Everything beside the leader is taken: the nearest free cell that can be walked to.
+        start = cell(origin)
+        far, todo = {start: 0}, [start]
+        for node in todo:
+            point = center(*node)
+            if far[node] and not self.hides(point, z, walking=True) and dist(point, origin) >= TILE*.75:
+                return point
+            for q in neighbours(*node):
+                if q not in far and far[node] < LANDING and clear(center(*q), z, blocked):
+                    far[q] = far[node]+1
+                    todo.append(q)
         return origin.copy()
 
     def cross(self, i, obj):

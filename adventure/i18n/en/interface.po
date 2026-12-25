@@ -629,11 +629,19 @@ msgstr "west"
 
 #: web/field/guide.js
 msgid "可以从{side}的「{name}」过去。"
-msgstr "You can get there by {name}, on the {side} side."
+msgstr "Take “{name}”, on the {side} side."
+
+#: web/field/guide.js
+msgid "先走楼梯。"
+msgstr "Take the stairs first."
+
+#: web/field/guide.js
+msgid "先从门口出去。"
+msgstr "Go outside first."
 
 #: web/field/guide.js
 msgid "可以从「{name}」过去。"
-msgstr "You can get there by way of {name}."
+msgstr "Go through “{name}” to get there."
 
 #: web/field/guide.js
 msgid "可以去挑战{name}。"

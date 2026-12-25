@@ -290,6 +290,8 @@ class Challenges:
         for i, (was, gone) in enumerate(zip(self.offline, offline)):
             if was and not gone:
                 self.pressed_at[i] = self.now  # just back
+                if not self.walk_to[i] and not self.turn[i]:
+                    self.paths[i].clear()  # the way they followed the friend ends in the friend
                 self.came_back(i)
         self.offline = offline[:]
         self.stick = [None if gone else way for way, gone in zip(self.stick, offline)]

@@ -698,6 +698,10 @@ msgstr "The faded old road"
 msgid "敲门"
 msgstr "Knock"
 
+#: server/world/furniture.py server/world/rooms/tide_town.py server/world/rooms/windmill_meadow.py server/world/zones.py web/field/guide.js
+msgid "楼梯"
+msgstr "Stairs"
+
 #: server/world/furniture.py server/world/maps/ranch.py server/world/rooms/ranch.py
 msgid "狗窝"
 msgstr "Dog bed"

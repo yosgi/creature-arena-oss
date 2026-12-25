@@ -187,15 +187,19 @@ window.couchApi = {
     if (from) slide(from)
   },
 }
-// The panels and keys glide to their new side instead of jumping.
+// The panels and keys go out on the old side and come up on the new one: gliding, those of the two
+// players would meet in the middle.
 const PANELS = '#fieldNav, #actionDock, #reel, #cutLine, #requestBar, #toast, #padHint, #walkHint'
 function places() {
   return [...document.querySelectorAll(PANELS)].map(el => [el, el.getBoundingClientRect()]).filter(([, r]) => r.width)
 }
+export const crossing = (way, seen = 1) => [
+  { translate: way + 'px 0', opacity: seen }, { translate: way + 'px 0', opacity: 0, offset: .45 },
+  { translate: '0 0', opacity: 0, offset: .45 }, { translate: '0 0', opacity: seen }]
 function slide(from) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
   for (const [el, old] of from) {
     const now = el.getBoundingClientRect(), way = (old.left - now.left) / (now.width / el.offsetWidth || 1)
-    if (way) el.animate([{ translate: way + 'px 0' }, { translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(.4,0,.2,1)' })
+    if (way) el.animate(crossing(way, getComputedStyle(el).opacity), { duration: 420 })
   }
 }
