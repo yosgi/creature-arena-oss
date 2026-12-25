@@ -807,6 +807,28 @@ class Lesson(unittest.TestCase):
         run(f, 1.5)
         self.assertFalse(f.swap_offer(1))
 
+    def test_nobody_gets_off_in_the_friends_horse(self):
+        """Two horses side by side, both riders at once or one after the other."""
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (2, 0), (0, 2)):
+            for wait in (0, .1, 2):
+                f = field(False, None)
+                f.grace[:] = [f.now+9999]*2
+                for i, q in enumerate(((33, 30), (33+dx, 30+dy))):
+                    steed(f, i)
+                    put(f, i, MEADOW, *q)
+                for i in (0, 1):
+                    f.act(i, 'interact', {'ride': 'on', 'id': 'land'})
+                run(f, 2)
+                for i in (0, 1):
+                    self.assertTrue(f.players[i].get('ride'))
+                    f.act(i, 'interact', {'ride': 'off'})
+                    run(f, wait)
+                run(f, 2)
+                for p in f.players:
+                    self.assertIsNone(p.get('ride'))
+                    for q in f.players:
+                        self.assertGreater(math.dist(p['pos'], q['moor']['at']), 12, (dx, dy, wait))
+
     def test_two_riders_stop_left_and_right_of_her(self):
         """From every side, together and one after the other; they get off side by side, with nobody
         in front of anybody, and stay like that while they read."""
