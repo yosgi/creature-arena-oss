@@ -1,0 +1,8 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/gym_practice.py
+msgid "谷仓后面的草地上有野生宝可梦。抓几个伙伴，练一练，再去找铃野。"
+msgstr "There are wild Pokémon in the grass behind the barn. Catch a few partners, train a bit, then go back to Bellamy."
