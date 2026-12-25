@@ -105,8 +105,9 @@ function turnTo(from, left, e) {
 // speakers: by seat, where the one stands who talks to them; right: the seat whose panels are on the
 // right; can: whether the halves may be turned upright here.
 // things: by seat, [{ box, face, thing }] in the world, what the trainer talks to or handles.
+// oneTalk: both read the same lines: near enough they get one whole picture, with everybody in it.
 // Returns { at, u: [ux, uy], off, half, shown }; half is null while both see the same.
-export function arrange({ t, w, h, parts, people, corner, controls = [], boxes = [], windows = [], speakers = [], right = null, can = true, bodies = true, things = [[], []] }) {
+export function arrange({ t, w, h, parts, people, corner, controls = [], boxes = [], windows = [], speakers = [], right = null, can = true, bodies = true, things = [[], []], oneTalk = false }) {
   const at = parts.map(p => p.at), k = parted(parts), seats = [0, 1]
   // Two pictures already, however close to each other: from here on the company needs its room.
   const two = clamp(Math.hypot(at[0][0] - at[1][0], at[0][1] - at[1][1]) / JUST, 0, 1)
@@ -136,10 +137,11 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   const group = (i, main) => union([bodyAt(people[i].at, people[i]), ...things[i].map(q => (main ? mainPart(q, people[i].at) : q.box))])
   const groups = level => seats.map(i => group(i, level[i]))
   const floor = b => Math.min(h, ...boxes.filter(q => q[2] > b[0] && q[0] < b[2] && q[1] > h * .25).map(q => q[1]))
+  const one = shared(t, oneTalk && can && bodies, two || hit || upright.k, () => gathered({ people, speakers, groups, floor, corner, w, h, from: goal }))
   const plan = company && two ? makeRoom({ at: goal, groups, ux, uy, w, h, floor, corner, low: boxes.length ? h : 0 }) : null
   const whole = company && two < 1 ? makeWhole({ at: goal, groups, w, h, floor, corner, low: boxes.length ? h : 0 }) : null
   const crowded = open && company && !(two < .5 ? whole.fits : plan.fits && !plan.level[0] && !plan.level[1])
-  const e = turned(t, open, hit || crowded)
+  const e = turned(t, open && !one.on, !one.on && (hit || crowded))
   const push = seats.map(i => glide('push' + i, t, [0, 1].map(n => (plan ? (plan.at[i][n] - goal[i][n]) * two : 0) + (whole ? (whole.at[i][n] - goal[i][n]) * (1 - two) : 0))))
   if (push.some(p => p[0] || p[1])) out = seats.map(i => corner(out[i][0] + push[i][0], out[i][1] + push[i][1], h))
   let stand = plan ? plan.at : goal, level = plan?.level || [0, 0], turn = [ux, uy]
@@ -178,6 +180,7 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
       Math.max(up + GAP, Math.min(Math.max(h * .55, up + higher + GAP), top - BODY.down - GAP - lower))]
   }
   // A small room stays one whole picture: all of it moves aside for the window of one of them.
+  if (one.k && one.at) out = out.map(p => mix(p, one.at, one.k))
   const [dx] = glide('room', t, [can || !windows.length ? 0 : aside(windows, i => body(out, i), w), 0])
   if (dx) out = out.map(([x, y]) => [Math.round((x - dx) * 2) / 2, y])
   const same = Math.hypot(out[0][0] - out[1][0], out[0][1] - out[1][1]) < .01
@@ -193,6 +196,31 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
   }
   return { at: out, u: [ux, uy], off, shown: seamShown([{ at: out[0], half: !same }, { at: out[1] }]),
     half: same ? null : [halfPlane(w, h, -ux, -uy, -off), halfPlane(w, h, ux, uy, off)] }
+}
+// One picture for a talk both read, while the friends stand near each other: it comes and goes smoothly.
+const joined = { k: 0, on: false, at: null, t: -1e9 }
+function shared(t, talk, split, find) {
+  const s = joined, dt = t - s.t, away = dt < 0 || dt > 1
+  s.t = t
+  if (away) Object.assign(s, { k: 0, on: false, at: null })
+  const at = talk && (s.on || split) ? find() : null
+  if (at) s.at = s.at ? mix(s.at, at, Math.min(1, Math.max(0, dt) * 6)) : at
+  s.on = !!at
+  if (!s.on && !s.k) s.at = null
+  s.k = away ? +s.on : clamp(s.k + (s.on ? dt : -dt) / TURN, 0, 1)
+  return { on: s.on, at: s.at, k: ease(s.k) }
+}
+// Where that picture is, or null when it cannot hold both trainers, whoever speaks and the thing they talk
+// about above the box.
+function gathered({ people, speakers, groups, floor, corner, w, h, from }) {
+  const said = speakers.filter(Boolean).map(q => bodyAt(q))
+  for (const level of [LEVELS[0], LEVELS[3]]) {
+    const all = union([...groups(level), ...said]), low = floor([0, 0, w, h]) - GAP
+    if (all[2] - all[0] > w - 2 * GAP || all[3] - all[1] > low - 2 * GAP) continue
+    const x = (all[0] + all[2] - w) / 2, y = clamp((from[0][1] + from[1][1]) / 2, all[3] - low, all[1] - GAP), at = corner(x, y, h), b = moved(all, [-at[0], -at[1]])
+    if (b[0] > -1 && b[1] > -1 && b[2] < w + 1 && b[3] < low + GAP) return at
+  }
+  return null
 }
 // How far to the side the picture goes until the friend stands beside the window; 0 where there is no room.
 function aside(windows, body, w) {

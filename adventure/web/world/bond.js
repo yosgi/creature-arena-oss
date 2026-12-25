@@ -4,7 +4,7 @@
 import { tr, language } from '../i18n.js'
 import { edgeArrow } from '../signs.js'
 import { oneScreen, playsHere, running } from './ear.js'
-import { blocked, due, nearer, sees, split, clearest, covers, held, hold, keepFree, speaking, speaks, taken } from './labels.js'
+import { blocked, due, nearer, sees, split, clearest, covers, held, hold, keepFree, mine, speaking, speaks, taken } from './labels.js'
 
 const INK = '#253342', PAPER = '#fffaf0'
 const HEARTS = ['#ff6f8e', '#ff9db0']
@@ -220,7 +220,7 @@ export function draw(art, c, s, o) {
   const lines = [0, 1].map(i => lineOf(b, o, i)).map(q => (q && !speaking(q.x, q.y) ? q : null))
   for (const i of [0, 1]) {
     const q = lines[i], line = b.say?.[i]
-    if (q) bubble(c, q.x, q.y, q.text, q.side, view, q.size, line ? age('say' + line[1], t) : 1, line?.[2] === 'ask' ? '#fff0bd' : PAPER, q.feet)
+    if (q && mine('bond' + i, q.x, q.feet)) bubble(c, q.x, q.y, q.text, q.side, view, q.size, line ? age('say' + line[1], t) : 1, line?.[2] === 'ask' ? '#fff0bd' : PAPER, q.feet)
   }
 }
 // What trainer i is saying in this view and where the tail of the bubble is, or null.

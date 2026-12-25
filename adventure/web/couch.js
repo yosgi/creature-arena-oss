@@ -430,7 +430,9 @@ function sharedLayout(a, b, one, two, now) {
 // choice, partnerMove decides whether the other follows.
 const sharedBox = boxPlace(() => { const el = document.getElementById('sharedTalk'); return el?.hidden ? null : el })
 const talkBox = createTalk(i => api(0)?.talkPress(i), () => [api(0), api(1)])
+let oneTalk = false // both read the same lines now
 function shareTalk(a, b, one, two) {
+  oneTalk = false
   if (!a || !b) {
     // The other page is gone (reloaded, not loaded): show this side's own box again.
     (a || b)?.talkTogether(null)
@@ -446,6 +448,7 @@ function shareTalk(a, b, one, two) {
   }
   a.talkTogether(stage < 0 ? null : picked(b))
   b.talkTogether(stage < 0 ? null : picked(a))
+  oneTalk = stage >= 0
   if (stage < 0) return talkBox.hide()
   for (const seat of [a, b]) if (seat.talk().stage < stage) seat.talkGo(stage)
   talkBox.show(a.talk(), b.talk())
@@ -631,7 +634,7 @@ function coreFrame(apis, ss, merged, shared, tags, right) {
       prompts: merged ? both('act', '') : { [s.me]: s.act || '' },
       focus: merged ? both('focus', null) : { [s.me]: s.focus || null },
       talks: merged ? [ss[0].talk, ss[1].talk] : [s.talk],
-      ...merged && { talkers: both('talk', null), targets: [ss[0].target, ss[1].target] } }
+      ...merged && { talkers: both('talk', null), oneTalk, targets: [ss[0].target, ss[1].target] } }
     if (merged) return { ss: s, cam: { ...cam, controls: buttonsOf(apis, innerWidth), talkBoxes: boxesOf(apis, 0, innerWidth), windows: windowsOf, right: ss[right]?.me, split: true, clip: i === 1 }, shared: i === 1 && hostCore.indoorShared(s) }
     const r = frames[i].getBoundingClientRect()
     return { ss: s, rect: [r.left, r.top, r.width, r.height], cam: { ...cam, controls: buttonsOf([apis[i]], r.width), talkBoxes: boxesOf([apis[i]], r.left, r.width) } }
