@@ -107,7 +107,7 @@ class Roads:
             return
         if any(bars(self, i, obj) for bars in hooks('bars')):
             return
-        seats = self.leaving(i, z, lambda: self.cross(i, obj))
+        seats = self.leaving(i, z, ('cross', i, obj))
         if seats is None:
             self.stop(i)
             return False

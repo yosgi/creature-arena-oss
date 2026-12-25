@@ -162,7 +162,7 @@ class Signposts:
         """Warp there; the caller has already checked that it is allowed."""
         x, y = sign_landing(z)
         # The other trainer comes along, as through a door.
-        seats = self.leaving(i, z, lambda: self.warp(i, z, flying), far=True)
+        seats = self.leaving(i, z, ('warp', i, z, flying), far=True)
         if seats is None:
             return
         for seat in seats:

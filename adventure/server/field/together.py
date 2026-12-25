@@ -67,8 +67,9 @@ class Together:
     def leaving(self, i, to, go, far=False):
         """Seats that leave this map with trainer i, or None when the friend cannot come now. Every
         door, exit and journey has one rule: a friend beside them comes along; one further away is
-        told first, and comes with one press (follow) or on foot. go: does it again, for then.
-        far: fast travel, which leaves a shared mount behind.
+        told first, and comes with one press (answer_departing) or on foot. go: (name of a method, its
+        values) does it again then; no function, for the room is copied (rooms/rewind.py). far: fast
+        travel, which leaves a shared mount behind.
         """
         if self.solo:
             return [0, 1]
@@ -133,11 +134,12 @@ class Together:
             return self.notice(j, say('{name}还在忙，等等再一起走吧。', name=self.partner_name(j)))
         self.stop(j)  # reels the line in
         self.following = i
+        name, *values = asked['go']
         try:
-            if self.steed_kind(self.players[i].get('ride')):
-                self.steed_carry(i, lambda seat: asked['go']())
+            if name == 'cross' and self.steed_kind(self.players[i].get('ride')):
+                self.steed_carry(i, lambda seat: getattr(self, name)(*values))
             else:
-                asked['go']()
+                getattr(self, name)(*values)
         finally:
             self.following = None
 

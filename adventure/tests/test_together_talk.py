@@ -1,4 +1,5 @@
 """Both trainers stay on one map and hear the story together."""
+import pickle
 import unittest
 
 from field.roads import inward
@@ -44,6 +45,7 @@ class OneMap(unittest.TestCase):
         self.assertIsNone(self.bar(f, 0))
         told = self.bar(f, 1)
         self.assertIn('出发', told['text'])
+        f = pickle.loads(pickle.dumps(f))  # the room went back a moment (rooms/rewind.py)
         f.act(1, 'along', [told['ticket']-1, True])  # an old answer
         self.assertEqual(RANCH, f.players[1]['region'])
         f.act(1, 'along', [told['ticket'], True])
