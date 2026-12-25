@@ -387,6 +387,22 @@ class Page(unittest.TestCase):
           out([third,res])""")
         self.assertEqual([['chip', 'extra', 'primary'], [True, False, True, False, True]], got)
 
+    def test_back_in_the_menu_closes_the_menu(self):
+        """The bar of one's own invitation lies in the menu: B there closes the menu and keeps the invitation."""
+        got = page("""
+          show(true); update(); el('pause').hidden=true; globalThis.matchMedia=()=>({matches:true}) // no exit animation
+          const sheet=el('fieldSheet'), take=el('declineTrip'), back=el('closeSheet'), bar=el('requestBar'); let count=0
+          sheet.tagName='DIALOG'; sheet.open=true; sheet.id='fieldSheet'; take.hidden=back.hidden=false
+          const list=[take,back]; sheet.querySelectorAll=()=>list; sheet.contains=e=>list.includes(e)
+          el('ui').querySelectorAll=q=>q==='dialog[open]'&&sheet.open?[sheet]:[]
+          el('ui').querySelector=q=>q==='dialog[open]'&&sheet.open?sheet:null
+          take.matches=q=>q.includes('#declineTrip.cancel'); back.matches=q=>q.includes('#closeSheet')
+          take.closest=q=>q.split(',').some(k=>k.trim()==='#requestBar')?bar:null
+          const before=[take.clicked||0,back.clicked||0]
+          pads.padInput({x:0,y:0,held:{},press:{b:true}})
+          out([(take.clicked||0)-before[0],(back.clicked||0)-before[1]])""")
+        self.assertEqual([0, 1], got)
+
     def test_the_battle_key_says_what_it_does_while_the_friend_fights(self):
         got = page("""
           let now=performance.now(); performance.now=()=>now; show(true)

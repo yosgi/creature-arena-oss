@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from battle.trials import Trial
 from field.capture import BALL_RESTS
 from field.roads import inward
-from field.together import ASK_AGAIN, NEAR, SILENT
+from field.together import AFRESH, ASK_AGAIN, NEAR, SILENT
 from field.walking import EXIT_CLEAR
 from stories.registry import hooks  # noqa: F401  (loads the stories)
 from test_battle_intro import WEB, node
@@ -59,6 +59,21 @@ class Calling(unittest.TestCase):
         self.assertIn('出发', f.departing_view(1)['text'])
         self.assertNotIn('ready', self.says(f))
         self.assertIsNone(f.leaving(0, LAKE, ('cross', 0, door)))
+
+    def test_a_friend_who_becomes_busy_after_the_whole_time_is_asked_anew(self):
+        f, door = self.called()
+        run(f, SILENT+1)
+        self.assertTrue(self.says(f)['ready'])
+        free, f.busy = f.busy, lambda i, include_walk=True: i == 1
+        run(f, 2)
+        f.busy, f.notices[1], f.pressed_at[1] = free, None, f.now
+        run(f, .1)
+        self.assertIn('出发', f.notices[1][1])
+        self.assertIsNone(f.leaving(0, LAKE, ('cross', 0, door)))
+        run(f, AFRESH-1)
+        self.assertNotIn('ready', self.says(f))
+        run(f, 1.5)
+        self.assertTrue(self.says(f)['ready'])
 
     def test_a_friend_who_asks_to_wait_is_named_and_may_be_called_again(self):
         f, door = self.called()
@@ -182,11 +197,6 @@ class Presses(unittest.TestCase):
             self.assertEqual(inside, f.players[0]['region'] == door['to'])
         for name in ('field.js', 'field/mate.js', 'field/minimap.js', 'field/menu.js'):
             self.assertNotRegex((WEB/name).read_text(encoding='utf-8'), r"'axis', ?\[0, ?0\]")
-
-    def test_back_in_the_menu_closes_the_menu(self):
-        """The bar of one's own invitation lies in the menu; B must not take the invitation back there."""
-        code = (WEB/'game/controller.js').read_text(encoding='utf-8')
-        self.assertIn("el.matches(BACK) && !(dlg && el.closest('#requestBar'))", code)
 
     def test_what_opens_from_further_away_is_answered_from_there(self):
         """The flute in the grass opens at two cells and a half; the first press closed it without picking it up."""

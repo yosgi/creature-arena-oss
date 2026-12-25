@@ -13,6 +13,7 @@ WAITING = 8*TILE  # so far may one who waits for the friend walk about
 SAY_AGAIN = 5  # seconds between two remarks to a trainer who keeps pushing against an exit
 ASK_AGAIN = 10  # seconds without the question after the friend asked to wait
 SILENT = 12  # seconds a friend has the question on the screen before the next press takes both along
+AFRESH = 6  # of them, that many are left at least to a friend who was busy meanwhile
 WITNESS = 7*TILE  # close enough to see and hear the same thing
 CHAT = 3*TILE  # close enough to join in the small talk of a resident
 IDLE = 1.5  # seconds without a press after which a trainer only stands there
@@ -129,7 +130,12 @@ class Together:
             elif not self.still_there(i, asked):
                 self.call_off(i, asked)
             else:
-                if self.departing_view(1-i) and not self.occupied(1-i):
+                if self.occupied(1-i):
+                    # Whoever was busy reads it anew afterwards and gets some seconds to answer.
+                    asked['shown'], asked['kept'] = min(asked['shown'], SILENT-AFRESH), True
+                elif told := self.departing_view(1-i):
+                    if asked.pop('kept', None):
+                        self.notice(1-i, told['text'])
                     asked['shown'] += self.now-asked['at_time']
                 asked['at_time'] = self.now
 
