@@ -8,10 +8,12 @@ from math import dist
 
 from field.together import WITNESS
 from i18n import say
-from stories.meadow_data import (AGAIN, AGAIN_ALONE, FLUTE, FLUTE_EASY, FLUTE_PUSHED, HINTS, HINTS_ALONE, LULLABY_ONE,
-                                 MEADOW, NAPPING, NOTE, RESULT, RESULT_ALONE, SLEEPING, THINK, THINK_ALONE, THINK_FAR,
-                                 UP_LINES, WAITS_AT, XIAOSUI)
-from stories.meadow_flour import SLEEPS, SLEEPS_HER
+from stories.meadow_folk import PU
+from stories.meadow_data import (AGAIN, AGAIN_ALONE, FLUTE, FLUTE_EASY, FLUTE_PUSHED, HINTS, HINTS_ALONE, IDEAS, IDEAS_ALONE, LULLABY_ONE,
+                                 MEADOW, NAPPING, NOTE, RESULT, RESULT_ALONE, SLEEPING, THINK, THINK_ALONE, THINK_FAR, THINK_FLUTE,
+                                 THINK_FLUTE_ALONE,
+                                 UP_LINES, WAITS_AT, XIAOSUI, XIAOSUI_AGAIN)
+from stories.meadow_flour import SLEEPS, SLEEPS_HER, TROUBLE
 
 CART_SPOT = 'mead_cart'  # the flour cart at the ranch, on the day it arrived
 FED = 'mead_fed'
@@ -76,11 +78,37 @@ class MeadowWords:
 
     def road_rows(self, i, intro):
         if intro:
-            who = tuple(('小穗', line) for line in XIAOSUI) if intro == SLEEPS_HER else NOTE
+            told = all(self.heard_long(n, TROUBLE) for n in self.readers(i, intro))
+            who = tuple(('小穗', line) for line in (XIAOSUI_AGAIN if told else XIAOSUI)) if intro == SLEEPS_HER else NOTE
             far = THINK_FAR if self.company(i) is not None and not self.fights[1-i] else ()
             return SLEEPING+who+self.mead_cast(i, THINK, far+THINK_ALONE)
         n = self.mead_again % len(AGAIN)
         return self.mead_cast(i, AGAIN[n], AGAIN_ALONE[n])
+
+    def road_think(self, i, key):
+        """Something else than a battle: the friend says what could wake it, one idea after the other."""
+        if key != 'road' or 'road' in self.flags:
+            return
+        if self.flute_told():
+            rows, alone = THINK_FLUTE, THINK_FLUTE_ALONE
+        else:
+            n = self.folk_next(i, 'ideas') % len(IDEAS)
+            rows, alone = IDEAS[n], IDEAS_ALONE[n]
+        self.tell(i, self.mead_cast(i, rows, alone), '卡比兽', both=self.mead_pair(i) and self.company(i) is not None)
+
+    def road_step(self, i):
+        """How much the two know about waking it (STEPS), or None before they have met it."""
+        flags = self.flags
+        if 'flute' in flags:
+            return 'play' if f'mead_news:{PU}:found' in flags else 'his' if self.pu_known() else 'whose'
+        if self.flute_told():
+            return 'told'
+        if 'meadow_met' not in flags:
+            return None
+        return 'crumbs' if self.team_has(i, 'bread') else 'met'
+
+    def pu_known(self):
+        return 'mead_met:'+PU in self.flags
 
     def road_hint(self, i, kind):
         """What the flute or the bread in a bag is good for."""
@@ -105,6 +133,8 @@ class MeadowWords:
                 hint = self.road_hint(i, 'flute') if 'help' in cmds else self.road_hint(i, 'bread') if 'snack' in cmds else None
                 rows += (hint,) if hint else ()
             point['text'] = self.tide_lines(rows)
+            if not {'snack', 'help'} & cmds and len(point['buttons']) < 4:
+                point['buttons'] = point['buttons']+[['mead_think', '先想想别的办法']]
             # A talk has four keys at most (web/choices.js).
             if {'snack', 'help'} <= cmds or len(point['buttons']) > 4:
                 keep = ('snack', 'help', 'coop') if not self.solo and not self.offline[1-i] else (

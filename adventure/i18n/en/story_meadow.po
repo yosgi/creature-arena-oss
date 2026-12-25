@@ -92,8 +92,8 @@ msgid "听了一支摇篮曲。全场都睡着了，只有它醒了。"
 msgstr "Heard a lullaby. Everybody fell asleep, and only Snorlax woke up."
 
 #: server/stories/meadow.py
-msgid "吞下我们带来的面包，在我们手心里点了一下。"
-msgstr "Swallowed the bread we brought and tapped our palms with one claw."
+msgid "吞下我们带来的面包，抬起爪子朝我们点了一下。"
+msgstr "Gulped down the bread we brought and tapped a paw in our direction."
 
 #: server/stories/meadow_data.py
 msgid "递近一点"
@@ -156,6 +156,67 @@ msgstr "It’s not thunder! It’s snoring!"
 #: server/stories/meadow_data.py
 msgid "路边停着一车面粉，上面压着张纸条，「别偷吃。说的就是你，卡比兽。小穗」。"
 msgstr "A cart of flour stands by the road with a note on it: “Hands off. Yes, you, Snorlax. Millie.”"
+
+#: server/stories/meadow_data.py
+msgid "就是它！我刚才又喊了三声，它回了我三声呼噜。"
+msgstr "That's the one! I shouted at it three more times, and got three snores back."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "蒲爷爷的笛子不是丢在磨坊那边了吗？先去草里找找。"
+msgstr "Didn't Grandpa Pu lose his flute over by the mill? Let's look in the grass first."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "草原上的人天天听它打呼噜，肯定有谁知道它怎么醒。"
+msgstr "The people here listen to it snore every day. Somebody must know how it wakes up."
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "有道理。先去问问。"
+msgstr "Good point. Let's ask around."
+
+#. said by B
+#: server/stories/meadow_data.py
+msgid "你看，它嘴角有面包渣。要是闻见镇上的蜂蜜面包，它会不会自己爬起来？"
+msgstr "Look, crumbs around its mouth. If it smelled the honey bread from town, would it get up by itself?"
+
+#. said by A
+#: server/stories/meadow_data.py
+msgid "换成我，我会。"
+msgstr "I would."
+
+#: server/stories/meadow_data.py
+msgid "草原上的人天天听它打呼噜，肯定有谁知道它怎么醒。先去问问。"
+msgstr "The people here listen to it snore every day. Somebody must know how it wakes up. I'll ask around."
+
+#: server/stories/meadow_data.py
+msgid "它嘴角有面包渣。要是闻见镇上的蜂蜜面包，它会不会自己爬起来？"
+msgstr "There are crumbs around its mouth. If it smelled the honey bread from town, would it get up by itself?"
+
+#: server/stories/meadow_data.py
+msgid "它睡得真沉。草原上的人天天听它打呼噜，说不定有谁知道它怎么醒。"
+msgstr "It sleeps like a log. The people of the meadow hear it snore every day. Maybe somebody knows how it wakes up."
+
+#: server/stories/meadow_data.py
+msgid "它嘴角沾着面包渣。包里正好有蜂蜜面包，拿过去让它闻闻？"
+msgstr "There are crumbs around its mouth, and there is honey bread in the bag. Let it have a sniff?"
+
+#: server/stories/meadow_data.py
+msgid "蒲爷爷的笛子丢在磨坊那边了。去草里找找看。"
+msgstr "Grandpa Pu lost his flute over by the mill. Have a look in the grass."
+
+#: server/stories/meadow_data.py
+msgid "捡到一支竹笛，尾巴上刻着一个「蒲」字。草原上有谁姓蒲呢？"
+msgstr "We found a bamboo flute with the name “Pu” carved into its end. Who on the meadow is called Pu?"
+
+#: server/stories/meadow_data.py
+msgid "捡到的竹笛上刻着一个「蒲」字。是蒲爷爷的吧？去问问他。"
+msgstr "The flute we found has “Pu” carved into it. It must be Grandpa Pu's. Let's ask him."
+
+#: server/stories/meadow_data.py
+msgid "蒲爷爷说，卡比兽小时候就听这支笛子睡，也听它醒。去吹给它听听！"
+msgstr "Grandpa Pu says that Snorlax has fallen asleep and woken up to this flute since it was little. Let's play it!"
 
 #. said by 旁白
 #: server/stories/meadow_data.py
@@ -524,8 +585,13 @@ msgstr "The sun is going down. Snorlax sits in its nest and sways, a little left
 
 #. said by 旁白
 #: server/stories/meadow_data.py
-msgid "卡比兽眼睛都没睁，一口吞了。过了一会儿，它伸出一根指头，在你手心里点了点。"
-msgstr "Snorlax swallows it in one bite without opening its eyes. After a while it holds out a claw and taps your palm."
+msgid "卡比兽眼睛都没睁，一口吞了。过了一会儿，它抬起一只爪子，朝你点了点。"
+msgstr "Snorlax gulps it down without opening its eyes. After a moment it lifts a paw and taps the air in your direction."
+
+#. said by 旁白
+#: server/stories/meadow_data.py
+msgid "卡比兽张大嘴，一口吞了。过了一会儿，它伸出一只爪子，朝你点了点。"
+msgstr "Snorlax opens wide and gulps it down. After a moment it holds out a paw and taps the air in your direction."
 
 #. said by B
 #: server/stories/meadow_data.py
@@ -554,8 +620,8 @@ msgstr "Still that tune. It even eats to it."
 
 #. said by B
 #: server/stories/meadow_data.py
-msgid "等等，它是不是想在我手上画胡子？"
-msgstr "Wait, does it want to draw a moustache on my hand?"
+msgid "等等，它是不是想给我画胡子？"
+msgstr "Wait, does it want to draw a moustache on me?"
 
 #. said by A
 #: server/stories/meadow_data.py
@@ -575,8 +641,8 @@ msgid "它在打拍子！还是那支曲子，吃东西都没忘。"
 msgstr "It’s tapping the beat! Still the same tune, even while eating."
 
 #: server/stories/meadow_data.py
-msgid "等等，你是不是想在我手上画胡子？"
-msgstr "Wait, are you trying to draw a moustache on my hand?"
+msgid "等等，你是不是想给我画胡子？"
+msgstr "Wait, do you want to draw a moustache on me?"
 
 #: server/stories/meadow_data.py
 msgid "卡比兽的鼻子还在动，它等着那块面包呢。"
@@ -1526,6 +1592,10 @@ msgstr "Give it some honey bread"
 #: server/stories/meadow_words.py
 msgid "吹响竹笛"
 msgstr "Play the bamboo flute"
+
+#: server/stories/meadow_words.py
+msgid "先想想别的办法"
+msgstr "Think of something else first"
 
 #: server/stories/meadow_words.py
 msgid "给它带了面包"

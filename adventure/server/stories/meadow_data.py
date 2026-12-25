@@ -12,6 +12,9 @@ SIDE = (54, 23)  # where one pushes
 ENTRANCE = 53  # column in front of its head
 # Where it sleeps afterwards, by the way it was woken. Saves without a way use 'fight'.
 NAPS = {'fight': (51, 28), 'bread': (28, 19), 'flute': (54, 13), 'lullaby': (9, 30)}
+# What its picture covers there, in cells from that place: rows above it and columns. Whoever stood on
+# them would stand inside its body; one row further up only its belly hides their feet.
+NAP_BODY = [(dx, dy) for dy, columns in ((0, range(-3, 4)), (-1, range(-3, 3)), (-2, range(-1, 3))) for dx in columns]
 WALK_SPEED = 58  # pixels a second
 
 # Ways with something to do first: how many presses, and what each of the two does.
@@ -71,6 +74,28 @@ THINK = (('A', '这么大一只宝可梦？正好检验一下我们最近的训�
 THINK_ALONE = (('*', '这么大一只，打一场？可它又没惹我们。'), ('*', '先想想，有没有办法叫醒它。'))
 THINK_FAR = (('~', '喂——！你那边怎么打雷啦——？'), ('*', '不是打雷——！是呼噜——！'))
 NOTE = (('旁白', '路边停着一车面粉，上面压着张纸条，「别偷吃。说的就是你，卡比兽。小穗」。'),)
+# From Xiaosui in the talk beside it, when she has told her trouble before.
+XIAOSUI_AGAIN = ('就是它！我刚才又喊了三声，它回了我三声呼噜。',)
+# "Think of something else": what the friend has in mind, one thing after the other.
+THINK_FLUTE = (('B', '蒲爷爷的笛子不是丢在磨坊那边了吗？先去草里找找。'),)
+IDEAS = (
+    (('B', '草原上的人天天听它打呼噜，肯定有谁知道它怎么醒。'), ('A', '有道理。先去问问。')),
+    (('B', '你看，它嘴角有面包渣。要是闻见镇上的蜂蜜面包，它会不会自己爬起来？'), ('A', '换成我，我会。')),
+)
+THINK_FLUTE_ALONE = (('*', '蒲爷爷的笛子不是丢在磨坊那边了吗？先去草里找找。'),)
+IDEAS_ALONE = (
+    (('*', '草原上的人天天听它打呼噜，肯定有谁知道它怎么醒。先去问问。'),),
+    (('*', '它嘴角有面包渣。要是闻见镇上的蜂蜜面包，它会不会自己爬起来？'),),
+)
+# The next step in the journal, by how much the two know (road_step in meadow.py).
+STEPS = {
+    'met': '它睡得真沉。草原上的人天天听它打呼噜，说不定有谁知道它怎么醒。',
+    'crumbs': '它嘴角沾着面包渣。包里正好有蜂蜜面包，拿过去让它闻闻？',
+    'told': '蒲爷爷的笛子丢在磨坊那边了。去草里找找看。',
+    'whose': '捡到一支竹笛，尾巴上刻着一个「蒲」字。草原上有谁姓蒲呢？',
+    'his': '捡到的竹笛上刻着一个「蒲」字。是蒲爷爷的吧？去问问他。',
+    'play': '蒲爷爷说，卡比兽小时候就听这支笛子睡，也听它醒。去吹给它听听！',
+}
 AGAIN = (
     (('旁白', '呼——噜——。地上的小石子跟着跳了一下。'),),
     (('B', '它嘴角有面包渣。'), ('A', '睡着了还在嚼？')),
@@ -168,19 +193,20 @@ UP_LINES = {
 }
 # Hours when it is awake: morning exercise, lunch, evening song.
 AWAKE = {'fight': (6, 9), 'bread': (11, 14), 'flute': (17, 20)}
-SNACK = (('旁白', '卡比兽眼睛都没睁，一口吞了。过了一会儿，它伸出一根指头，在你手心里点了点。'),)
+SNACK = (('旁白', '卡比兽眼睛都没睁，一口吞了。过了一会儿，它抬起一只爪子，朝你点了点。'),)
+SNACK_UP = (('旁白', '卡比兽张大嘴，一口吞了。过了一会儿，它伸出一只爪子，朝你点了点。'),)  # it was awake
 # What the two make of it. Only after the battle did they promise to bring something.
 SNACK_ENDS = {
     'fight': (('B', '这是……盖章？'), ('A', '说好给你带吃的，就给你带。')),
     'bread': (('B', '这是……盖章？'), ('A', '老主顾的章。再攒九个，说不定能换它抱一下。')),
     'flute': (('B', '它在打拍子！'), ('A', '还是那支曲子。它连吃东西都没忘。')),
-    'lullaby': (('B', '等等，它是不是想在我手上画胡子？'), ('A', '没画。它可比那个唱歌的客气。')),
+    'lullaby': (('B', '等等，它是不是想给我画胡子？'), ('A', '没画。它可比那个唱歌的客气。')),
 }
 SNACK_ALONE = {
     'fight': (('*', '这是……盖章？说好给你带吃的，就给你带。'),),
     'bread': (('*', '这是……盖章？再攒九个，说不定能换它抱一下。'),),
     'flute': (('*', '它在打拍子！还是那支曲子，吃东西都没忘。'),),
-    'lullaby': (('*', '等等，你是不是想在我手上画胡子？'),),
+    'lullaby': (('*', '等等，你是不是想给我画胡子？'),),
 }
 # Told to whoever went away in the middle of waking it, and after how many seconds; after AWAY it gets
 # up without them.

@@ -12,8 +12,8 @@ from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
 from stories.meadow_data import (ASIDE, AWAY, BACK, BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANCE, FLUTE,
                                  FLUTE_HEARD, FLUTE_TRY, FRONT, HANDS, HAND_AT, HAND_GAP, HAND_VERBS,
-                                 HAND_WAIT, LEFT_ALONE, LEFT_AT_ONCE, LOST, LOST_ALONE, MEADOW, MIDDLE, MILL, NAPS, PAW_CHEEK, PAW_REACH, RANCH, REACT, ROAD, SETTLED, SHUT, SHUT_CELLS,
-                                 SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, STEP_ASIDE, TOOTS, WAITS, WAITS_AFTER, WALK_SPEED)
+                                 HAND_WAIT, LEFT_ALONE, LEFT_AT_ONCE, LOST, LOST_ALONE, MEADOW, MIDDLE, MILL, NAPS, NAP_BODY, PAW_CHEEK, PAW_REACH, RANCH, REACT, ROAD, SETTLED, SHUT, SHUT_CELLS,
+                                 SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, SNACK_UP, STEPS, STEP_ASIDE, TOOTS, WAITS, WAITS_AFTER, WALK_SPEED)
 from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, PINES_TOLD, MeadowFlour, SLEEPS, SLEEPS_HER, TROUBLE, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
 from stories.meadow_folk import FOLK, FOLK_TOLD, PU, MeadowFolk
@@ -128,7 +128,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
 
     def nap_cells(self):
         x, y = NAPS[self.road_way()]
-        return [(x+d, y) for d in range(-3, 3)]  # its head lies on the left
+        return [(x+dx, y+dy) for dx, dy in NAP_BODY]
 
     def road_way(self):
         """How Snorlax was woken; old saves do not know."""
@@ -392,7 +392,9 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             offer(HAND, *HAND_AT[move['method']], '卡比兽', HAND_VERBS[move['method']][not lead], 110)
         elif self.road_napping():
             x, y = NAPS[self.road_way()]
-            offer(BELLY, x+1, y, '软软的肚子', '跳上去', 46)
+            # From every side: the button belongs to the part of it that is nearest.
+            u, v = cell(self.players[i]['pos'])
+            offer(BELLY, min(max(u, x-1), x+3), min(max(v, y-1), y), '软软的肚子', '跳上去', 54 if v < y else 44)
             if self.can_sing(i):
                 offer(SING, x-2, y, '摇篮曲', '唱首歌', 46)
         return out
@@ -430,7 +432,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         if point['id'] != 'road':
             # Nobody knows whose it is, or that it is a flute, before Grandpa Pu or the finder says so.
             name = point['name'] if self.flute_told() else '草里一闪一闪的'
-            return None if self.settled(point) else dict(point, mead='flute', name=name)
+            return None if self.settled(point) else dict(point, mead='flute', name=name, reach=60)
         point['mead'] = 'snorlax'
         if not self.tide_story['active'] and 'road' not in self.flags:
             return point
@@ -469,6 +471,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             self.want_save = True
 
     def road_opened_panel(self, i, key):
+        if key in FOLK:
+            self.folk_face(i, key)
         if key == 'road':
             self.mead_again += any(self.heard_long(i, name) for name in (SLEEPS, SLEEPS_HER))
 
@@ -506,14 +510,14 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
     def road_snack(self, i, key):
         if key != 'road' or FED in self.flags or 'road' not in self.flags or not self.team_has(i, 'bread'):
             return
-        self.flags[FED] = '1'
+        self.flags[FED], up = '1', self.road_awake()
         self.want_save = True
         self.mead_effect('gulp', i)
         # An old save does not know the way and made no promise.
         way = self.flags.get('road_method', 'bread')
         if way not in SNACK_ENDS:
             way = 'bread'
-        self.tell(i, SNACK+self.mead_cast(i, SNACK_ENDS[way], SNACK_ALONE[way]), '卡比兽',
+        self.tell(i, (SNACK_UP if up else SNACK)+self.mead_cast(i, SNACK_ENDS[way], SNACK_ALONE[way]), '卡比兽',
                   both=self.company(i) is not None)
         self.team_take(i, 'bread', 1)  # afterwards: a note about whose bread it was comes last
 
@@ -525,7 +529,6 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             for seat in trial.seats:
                 if self.results[seat]:
                     self.results[seat]['meadowLost'] = n+1
-            self.mead_react = dict(kind='giggle', at=self.now, seats=[])
         if outcome != 'A':
             return
         self.flags['road'] = '山路已经让开了。'
@@ -541,6 +544,9 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
 
     def road_lost(self, i, n):
         n = min(n, len(LOST))-1
+        if n < 2 and self.road_asleep() and not self.mead_react_now():
+            self.mead_react = dict(kind='roll', at=self.now, seats=[])  # as it is told: it only turns over
+            self.mead_effect('roll', i)
         self.tell(i, self.mead_cast(i, LOST[n], LOST_ALONE[n]), '卡比兽', both=False)
 
     def road_goal(self, home):
@@ -551,13 +557,20 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         return None
 
     def road_goal_location(self, i, key):
-        """Until somebody has heard of the flute, point at Snorlax itself. From outside, the ranch is
+        """What to do about Snorlax changes with what the two have found out. From outside, the ranch is
         simply the ranch: nobody knows yet what waits there."""
         if not self.tide_story['active']:
             return None
-        if key == 'road' and 'flute' not in self.flags and not self.flute_told():
-            return dict(id='road', name=SPOTS['road']['name'] if 'meadow_met' in self.flags else '路上那座小山',
-                        z=MEADOW, x=ROAD[0], y=ROAD[1], exact=True)
+        if key == 'road':
+            step = self.road_step(i)
+            to = dict(id='road', name=SPOTS['road']['name'] if 'meadow_met' in self.flags else '路上那座小山',
+                      z=MEADOW, x=ROAD[0], y=ROAD[1])
+            if step == 'told':
+                to = {k: SPOTS['flute'][k] for k in ('id', 'name', 'z', 'x', 'y')}
+            elif step == 'his':
+                x, y = cell(self.folk_of(PU)['pos'])
+                to = dict(id=PU, name=SPOTS[PU]['name'], z=MEADOW, x=x, y=y)
+            return dict(to, exact=True, **({'note': STEPS[step]} if step else {}))
         if key == FRAUD and self.players[i]['region'] in (MEADOW, MILL):
             return dict(id=FRAUD, name='牧场', z=RANCH, x=SPOTS[FRAUD]['x'], y=SPOTS[FRAUD]['y'])
         return None
@@ -649,6 +662,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             return v is not None and round(v, 2)
         move, walk, cart = self.road_move, self.mead_walk, self.mead_cart
         out = dict(now=round(self.now, 2), worn=worn, gust=t(self.mead_gust),
+                   walls=self.road_walls(z),  # followers keep out of them, too (web/world/motion.js)
                    fx=[f for f in self.mead_fx if self.now-f[2] < 5],
                    says=self.mead_says,
                    shove=[t(s) for s in self.mead_shove], song=t(self.mead_song), hair=girl,
@@ -693,7 +707,7 @@ CARDS = {
     'snorlax': dict(name='卡比兽', look='snorlax', zone=MEADOW, line='呼……呼噜……', moments=[
         ('mead_pushed', '我们俩一起推，它翻过去，又翻了回来。'),
         ('road_method', 'lullaby', '听了一支摇篮曲。全场都睡着了，只有它醒了。'),
-        (FED, '吞下我们带来的面包，在我们手心里点了一下。'),
+        (FED, '吞下我们带来的面包，抬起爪子朝我们点了一下。'),
     ]),
     **FOLK_CARDS,
 }
@@ -729,7 +743,8 @@ EPISODE = Episode(
     clues=lambda f, i, key, text, buttons, found: f.road_clues(i, text, buttons, found),
     dress=lambda f, i, point: f.road_dress(i, point),
     solve=lambda f, i, key, cmd: f.road_solve(i, key, cmd),
-    commands={'mead_snack': lambda f, i, key: f.road_snack(i, key)},
+    commands={'mead_snack': lambda f, i, key: f.road_snack(i, key),
+              'mead_think': lambda f, i, key: f.road_think(i, key)},
     refuses=lambda f, i, key: key == 'road' and (f.road_move is not None or f.lullaby_on()),
     after_battle=lambda f, trial, outcome: f.road_after_trial(trial, outcome),
     results={'meadowStory': lambda f, i, value: f.close_road_result(i),

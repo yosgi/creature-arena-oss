@@ -6,9 +6,10 @@ Nothing here is needed for the main story.
 """
 from math import atan2, dist, pi
 
+from field.movement import direction
 from stories.meadow_data import BIRD_TIME, MEADOW, MILL, STRAW_TIME
 from stories.meadow_play import rest_cell
-from world.regions import cell, center, route
+from world.regions import TILE, cell, center, clear, route
 from world.sky import RAIN
 
 PU, DUO, MAILI, MAILI_BED = 'mead_pu', 'mead_duo', 'mead_maili', 'mead_maili_bed'
@@ -255,6 +256,34 @@ class MeadowFolk:
                 if not self.paths[i]:
                     self.stop(i)
 
+    def folk_face(self, i, key):
+        """Whoever talks to one of them looks at them, and does not stand right before them: from the
+        south one covers them, and Maili's birds, for the whole talk."""
+        from field.placing import REACH, length, way_to  # they import the stories
+        from field.somebody import WIDE
+        p, at = self.players[i], self.folk_of(next((k for k, spot in INSIDE.items() if spot == key), key))['pos']
+        if p['region'] != MEADOW or p.get('ride') or self.paths[i] or self.held(i):
+            return
+        p['face'] = direction(at[0]-p['pos'][0], at[1]-p['pos'][1])
+        if abs(p['pos'][0]-at[0]) >= WIDE or not 0 < p['pos'][1]-at[1] < REACH:
+            return
+        x, y = cell(at)
+        walls = self.walls(i, MEADOW)
+        friend = self.players[1-i]['pos'] if self.players[1-i]['region'] == MEADOW else None
+        sides = [center(x+d, y) for d in (-1, 1)]
+        for spot in sorted(sides, key=lambda q: dist(q, p['pos'])):
+            if clear(spot, MEADOW, walls) and not (friend and not self.solo and dist(spot, friend) < WIDE):
+                way = way_to(p['pos'], spot, MEADOW, walls)
+                if way and length(p['pos'], way) < 4*TILE:
+                    return self.turn_aside(i, way, at)
+
+    def folk_heed(self, key):
+        """Which way this person looks at whoever talks to them, or None."""
+        at = self.folk_of(key)['pos']
+        who = next((p for i, p in enumerate(self.players) if self.panel[i] and self.panel[i][0] == key
+                    and p['region'] == MEADOW), None)
+        return who and direction(who['pos'][0]-at[0], who['pos'][1]-at[1])
+
     def folk_visible(self, key):
         who = next((k for k, spot in INSIDE.items() if spot == key), key)
         return who not in INSIDE or (self.folk_of(who)['doing'] == 'home') == (key != who)
@@ -271,6 +300,8 @@ class MeadowFolk:
         x, y = cell(who['pos'])
         point.update(x=x, y=y, px=round(who['pos'][0], 1), py=round(who['pos'][1], 1), face=who['face'],
                      moving=who['moving'], doing=self.folk_doing(key))
+        if (heed := self.folk_heed(key)) is not None:
+            point['heed'] = heed
         return point
 
     def folk_doing(self, key):

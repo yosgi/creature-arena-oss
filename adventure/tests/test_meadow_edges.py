@@ -1,8 +1,11 @@
 """Windmill Meadow when things do not go as planned: a friend who is elsewhere, fighting, riding or
 reading, a scene that ends at night, a restart in the middle, and words that must fit the picture."""
+import json
 import re
+import subprocess
 import unittest
 from math import dist
+from pathlib import Path
 from unittest import mock
 
 from activities.map_play import SPOTS
@@ -13,8 +16,10 @@ from stories.meadow_data import BACK, BODY, CART_CELLS, ENTRANCE, MEADOW, MILL, 
 from stories.meadow_flour import FLOUR
 from stories.meadow_folk import DAYS, DUO, MAILI, NAMES, PU, SHU
 from test_meadow_story import clock, game, ids, lead, run, told, wake
-from world.regions import Z, cell, center, clear
+from world.regions import MAPS, Z, cell, center, clear
 from world.sky import RAIN
+
+WEB = Path(__file__).parents[1]/'web'
 
 TIDE = Z('tide_town')
 
@@ -1321,6 +1326,65 @@ class NobodyWalksThroughIt(unittest.TestCase):
                         met += 1
             self.assertGreater(met, 10, way)
 
+    def test_nobody_stands_inside_its_body(self):
+        """Whoever walks up from behind or from a side stays where the picture hides their feet at most: it
+        is a ball 46 wide and up to 72 high (windmill_meadow_snorlax.js), beside a head of 24."""
+        for way in NAPS:
+            f = game()
+            f.flags.update(road='1', road_method=way, mead_flour='-5')
+            clock(f, 21)
+            f.grace = [1e9, 1e9]
+            f.players[1].update(pos=center(40, 22))
+            x, y = center(*NAPS[way])
+            for a, b in ((-60, -100), (-24, -110), (8, -110), (40, -100), (-110, -40), (110, -40), (100, -70)):
+                for aim in ((8, -30), (-50, -26)):
+                    f.stop(0)
+                    f.players[0]['pos'] = [x+a, y+b]
+                    if not clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)):
+                        continue
+                    for _ in range(30):
+                        u, v = f.players[0]['pos'][0]-x, f.players[0]['pos'][1]-y-7
+                        far = dist((u, v), aim) or 1
+                        f.act(0, 'axis', [(aim[0]-u)/far, (aim[1]-v)/far])
+                        f.tick(.05)
+                    belly = -37-35*max(0, 1-((u-8)/46)**2)**.5 if abs(u-8) < 46 else 0
+                    head = -26-23*max(0, 1-((u+52)/24)**2)**.5 if abs(u+52) < 24 else 0
+                    self.assertLess(v-min(belly, head) if v < 0 else 0, 18, (way, a, b, u, v))
+
+    def test_followers_keep_out_of_its_body(self):
+        """The creatures that follow walk on the same ground as the trainers (web/world/motion.js)."""
+        f = game()
+        f.flags.update(road='1', road_method='flute', mead_flour='-5')
+        clock(f, 21)
+        walls = f.view(0)['trip']['mead']['walls']
+        x, y = NAPS['flute']
+        code = """
+import {ground} from '%s'
+import {setCatalog} from '%s'
+import fs from 'fs'
+const [rows, walls, cells] = JSON.parse(fs.readFileSync(0, 'utf8'))
+setCatalog({field: {tile: 24, forms: {}}, partners: []}, null)
+const on = walls => cells.map(([u, v]) => ground({map: {rows}}, {obstacles: [], trip: {mead: {walls}}}).walkable(u * 24 + 12, v * 24 + 12))
+console.log(JSON.stringify([on(walls), on([])]))
+""" % tuple((WEB/name).as_uri() for name in ('world/motion.js', 'world/catalog.js'))
+        cells = [(x, y), (x, y-1), (x, y-2), (x, y+1)]
+        done = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True,
+                              input=json.dumps([MAPS[MEADOW]['rows'], walls, cells]))
+        self.assertEqual(0, done.returncode, done.stderr[-1500:])
+        self.assertEqual([[False, False, False, True], [True]*4], json.loads(done.stdout))
+
+    def test_its_belly_can_be_jumped_on_from_every_side(self):
+        for way in NAPS:
+            f = game()
+            f.flags.update(road='1', road_method=way, mead_flour='-5')
+            clock(f, 21)
+            x, y = NAPS[way]
+            for dx, dy in ((0, 1), (1, 1), (4, 0), (1, -3), (-1, -3)):
+                f.players[0]['pos'] = center(x+dx, y+dy)
+                if clear(f.players[0]['pos'], MEADOW, f.walls(0, MEADOW)):
+                    spot = next(s for s in f.road_actions(0, MEADOW) if s['id'] == 'mead_belly')
+                    self.assertLess(dist(f.players[0]['pos'], center(spot['x'], spot['y'])), spot['reach']-2, (way, dx, dy))
+
     def test_an_old_save_beside_its_head_comes_free(self):
         for way in NAPS:
             f = game()
@@ -1342,6 +1406,97 @@ class NobodyWalksThroughIt(unittest.TestCase):
         f.mead_make_room()
         self.assertNotIn(cell(m['pos']), f.nap_cells())
         self.assertNotIn(cell(f.folk_of(MAILI)['pos']), f.nap_cells())
+
+
+class OtherWays(unittest.TestCase):
+    """Nobody has to guess that there is something else than a battle."""
+
+    def ready(self):
+        f = game()
+        for seen in f.seen:
+            seen['tide'] = '胜利'
+        f.grace = [1e9, 1e9]
+        f.players[0].update(pos=center(53, 24))
+        f.players[1].update(pos=center(52, 25))
+        return f
+
+    def test_the_journal_follows_what_they_know(self):
+        f, said = self.ready(), []
+        self.assertIsNone(f.goal(0).get('note'))
+        for step in ('meadow_met', 'mead_news:mead_pu:asleep', 'flute', 'mead_met:mead_pu', 'mead_news:mead_pu:found'):
+            f.flags[step] = '1'
+            goal = f.goal(0)
+            said.append((goal['id'], goal['note']))
+        self.assertEqual(['road', 'flute', 'road', 'mead_pu', 'road'], [key for key, _ in said])
+        self.assertEqual(5, len({note for _, note in said}))
+        f.flags['road'] = '1'
+        self.assertIsNone((f.goal(0) or {}).get('note'))
+
+    def test_thinking_of_something_else(self):
+        f, said = self.ready(), []
+        for _ in range(2):
+            f.act(0, 'site', 'road')
+            run(f, .3)
+            self.assertIn('mead_think', [cmd for cmd, _ in f.actions(0)['buttons']])
+            f.act(0, 'resolve', [f.panel[0][1], 'mead_think'])
+            run(f, .3)
+            said.append(f.actions(0)['text'])
+            f.panel[:] = [None, None]
+            for words in f.words:
+                words.clear()
+        self.assertIn('草原上的人', said[0])
+        self.assertIn('面包', said[1])
+        self.assertNotIn('road', f.flags)
+        f.life.bags[0]['bread'] = 1  # now there is another way already
+        f.act(0, 'site', 'road')
+        run(f, .3)
+        self.assertNotIn('mead_think', [cmd for cmd, _ in f.actions(0)['buttons']])
+
+    def test_xiaosui_tells_her_trouble_once(self):
+        f = self.ready()
+        for seen in f.seen:
+            seen['told:mead_trouble'] = '1'
+        f.act(0, 'site', 'road')
+        run(f, .3)
+        text = f.actions(0)['text']
+        self.assertIn('就是它', text)
+        self.assertNotIn('你们也过不去', text)
+        self.assertIn('叫醒它', text)
+
+    def test_the_words_about_the_bread_fit_its_eyes(self):
+        for hour, words in ((7, '张大嘴'), (12, '眼睛都没睁')):
+            f = self.ready()
+            f.flags.update(road='1', road_method='fight', mead_flour='-5')
+            clock(f, hour)
+            f.life.bags[0]['bread'] = 1
+            f.road_snack(0, 'road')
+            run(f, .2)
+            self.assertIn(words, f.actions(0)['text'])
+
+    def test_who_talks_stands_beside_them_and_both_look_at_each_other(self):
+        for key in (MAILI, PU):
+            f = self.ready()
+            clock(f, 9)
+            run(f, .2)
+            x, y = f.folk_of(key)['pos']
+            f.players[1].update(pos=center(40, 22))
+            f.players[0]['pos'] = [x, y+30]
+            f.act(0, 'site', key)
+            run(f, 1.5)
+            u, v = f.players[0]['pos']
+            self.assertGreaterEqual(abs(u-x), 18, key)
+            self.assertEqual((f.players[0]['face']+4) % 8, f.folk_heed(key), key)
+
+    def test_the_bank_has_no_pocket(self):
+        f = self.ready()
+        for x in (46, 47):
+            self.assertTrue(clear(center(x, 15), MEADOW, f.walls(0, MEADOW)))
+
+    def test_the_empty_nest_is_used_from_its_middle(self):
+        f = self.ready()
+        for y in (13, 14, 15):
+            f.players[0]['pos'] = center(54, y)
+            self.assertTrue(f.play_near(0, 'mead_nest'), y)
 
 
 if __name__ == '__main__':
