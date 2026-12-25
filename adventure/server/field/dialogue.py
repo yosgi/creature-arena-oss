@@ -51,6 +51,7 @@ class Dialogue:
         self.listen = [None, None]  # seat whose talk this trainer listens to
         self.mirror = [None, None]  # the panel copied from there
         self.leftover = [None, None]  # last page set, when the speaker closed the talk first
+        self.along = [None, None]  # the speaker's scene (words) that this listener is reading
         self.offered = [None, None]  # ticket of the last talk offered to the friend
         self.passed = [None, None]  # ticket of the talk this listener walked out of
         self.answered = [False, False]
@@ -409,8 +410,9 @@ class Dialogue:
             if self.panel[i] != self.mirror[j]:
                 self.mirror[j] = self.panel[j] = self.panel[i]
                 self.offered[i] = self.panel[i][1]
-                if self.panel[i][0] == WORD and self.words[i][0] in self.words[j]:
-                    self.words[j].remove(self.words[i][0])  # they read it now, not once more afterwards
+                self.read_along(j)
+                if self.panel[i][0] == WORD:
+                    self.along[j] = self.words[i][0]
                 self.changes[j] += 1
         elif self.answered[i] or self.fights[j]:
             self.hush(j)
@@ -423,6 +425,12 @@ class Dialogue:
                 self.hush(j)
 
     last_point = (None, None)
+
+    def read_along(self, j):
+        """The listener is through with a scene of the speaker's: the same one does not open for them again."""
+        if self.along[j] in self.words[j]:
+            self.words[j].remove(self.along[j])
+        self.along[j] = None
 
     def hush(self, j):
         self.talk_read(j, self.panel[j])
@@ -476,6 +484,7 @@ class Dialogue:
         if host is not None and self.panel[i] == self.mirror[i]:
             if action == 'dismiss':
                 self.passed[i] = self.panel[i][1]
+                self.read_along(i)
                 self.hush(i)
             elif not self.leftover[i] and self.panel[host] == self.mirror[i]:
                 self.answered[host] = True
