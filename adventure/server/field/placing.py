@@ -23,6 +23,7 @@ EXIT = 46  # pixels around a road that leads away
 PATIENCE = .8  # seconds two stand still in one place before one steps to the side
 DETOUR = TILE*5  # pixels somebody walks further for a place beside the friend
 BEHIND = 32  # pixels along a lane of one cell in which one can only stand behind the other
+THROW = 102  # pixels a ball can be thrown (capture.py)
 SHOWS = 4  # seconds in which somebody looks at what they have just done
 
 
@@ -403,8 +404,14 @@ class Placing:
                 return [x, y-TILE]
         return None
 
+    def beaten(self, i):
+        """Where a partner lies that this trainer can throw a ball at, or None."""
+        p = self.players[i]
+        lying = (m['pos'] for m in self.local[p['region']].values() if m['down'] > self.now)
+        return min((q for q in lying if dist(q, p['pos']) <= THROW), key=lambda q: dist(q, p['pos']), default=None)
+
     def attend_view(self, z):
-        here = [p['region'] == z and self.attention(n) for n, p in enumerate(self.players)]
+        here = [p['region'] == z and (self.attention(n) or self.beaten(n)) for n, p in enumerate(self.players)]
         return [[round(v) for v in at] if at else None for at in here]
 
     @staticmethod

@@ -7,9 +7,11 @@ from battle import comeback, timing
 from battle.encounter import Encounter
 from battle.trials import Trial, active_slots, set_parties
 from creatures.field_data import DOWN_HOLD, DOWN_SECONDS, FORMS, unit
+from field.movement import direction
 from field.rewards import NO_XP, share_rule
 from i18n import say
 from stories.registry import RESULTS
+from world.regions import TILE, center, clear, visible
 from world.sky import RAIN
 
 # Wild health grows with the number of partners that can fight; a single starter keeps the
@@ -22,6 +24,9 @@ FIRST_STEPS_LEVEL, FIRST_STEPS_HEALTH = 2, .55
 # --battles --only=wild so that a battle lasts as long as fighting alone (about 25 s) and is never
 # harder, even when the companion is behind.
 WILD_ALLY_HEALTH, WILD_ALLY_STRENGTH = 1.7, 1.2
+# A beaten partner lies this far from everybody's feet, not with its middle right behind somebody, and
+# near enough to be noticed (pixels).
+APART, WIDE, TALL, SEEN = 28, 20, 44, 70
 JOIN_NEAR = 210  # a friend this close can join a wild battle (pixels)
 
 
@@ -123,9 +128,14 @@ class Encounters:
         self.changes[i] += 1
 
     def knock_down(self, i, m):
-        """The battle is won: the partner lies where it is and either trainer may throw. After a
+        """The battle is won: the partner lies there in plain view and either trainer may throw. After a
         while it gets up and runs.
         """
+        p = self.players[i]
+        if p['region'] == m['region'] and not p.get('ride'):
+            if not m.get('water'):
+                m['pos'] = self.open_ground(i, m)
+            p['face'] = direction(m['pos'][0]-p['pos'][0], m['pos'][1]-p['pos'][1])
         # Hold it longer while the result is still open (DOWN_HOLD); the 20 second countdown
         # starts when the player continues. It also gets up after DOWN_HOLD if nobody ever closes
         # the result.
@@ -133,6 +143,30 @@ class Encounters:
                   next=self.now+DOWN_HOLD)
         self.wild[m['id']] = self.local[m['region']][m['id']] = m
         self.downed.add(m['id'])
+
+    def open_ground(self, i, m):
+        """Where a beaten partner lies: where it is if that can be seen, else at the side of the trainer who
+        won, clear of everybody's feet and not behind anything."""
+        z, pos, walls = m['region'], self.players[i]['pos'], self.walls(i, m['region'])
+        folk = [q['pos'] for q in self.players if q['region'] == z]
+        folk += [r.pos for r in self.life.residents if r.z == z]
+        folk += [center(s['x'], s['y']) for s in self.spots_for(i, z)]
+
+        def fits(at):
+            x, y = at
+            return (clear(at, z, walls) and visible(pos, at, z, walls)
+                    # What stands south of it would hide it, and so would somebody in front of it.
+                    and all(clear([x, y+n], z, walls) for n in (TILE*.75, TILE*1.5))
+                    and all(math.dist(at, q) >= APART and not (abs(x-q[0]) < WIDE and 0 < q[1]-y < TALL)
+                            for q in folk))
+        if math.dist(m['pos'], pos) <= SEEN and fits(m['pos']):
+            return m['pos']
+        ring = [[pos[0]+r*math.cos(k*math.pi/8), pos[1]+r*math.sin(k*math.pi/8)]
+                for r in (36, 46, 60) for k in range(16)]
+        # Rather straight to the side, and not far from where it fell.
+        best = min(filter(fits, ring), default=None,
+                   key=lambda q: abs(q[1]-pos[1])+math.dist(q, m['pos'])*.3+math.dist(q, pos)*.5)
+        return best or m['pos']
 
     def close_result(self, i):
         """Close the result: a partner knocked down in that battle starts its 20 second countdown now.

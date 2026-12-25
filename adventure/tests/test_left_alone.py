@@ -11,7 +11,7 @@ from field import spacing, wild_moves
 from field.wild import Field
 from stories import scenes
 from world import maps, north_map
-from world.regions import ZONES, Z, cell, center, clear
+from world.regions import OUTDOORS, ZONES, Z, cell, center, clear
 
 RANCH = Z('ranch')
 
@@ -106,10 +106,84 @@ class LeftAlone(unittest.TestCase):
             f.engage(0, m)
             self.assertFalse(f.fights[0])
 
+    def walk(self, i, seconds):
+        """Time passes while this trainer stands where they are."""
+        for _ in range(round(seconds/.05)):
+            self.f.now += .05
+            self.f.tick_idle()
+
+    def test_whoever_stands_still_or_turns_to_somebody_is_left_in_peace(self):
+        f, (x, y) = self.f, self.open_row()
+        p = f.players[0]
+        p.update(region=RANCH, pos=list(center(x, y)), face=2)
+        m = self.hunter(x+3, y)
+        self.assertFalse(f.at_rest(0))
+        self.walk(0, wild_moves.STANDS+.2)  # reads the journal or the map
+        self.assertTrue(f.at_rest(0))
+        self.play(6, m)
+        self.assertFalse(f.fights[0])
+        p['pos'][0] += 3  # walks on: it warns and comes
+        self.assertFalse(f.at_rest(0))
+        m['next'] = 0
+        self.play(4, m)
+        self.assertTrue(f.fights[0])
+
+    def test_a_chase_is_given_up_when_the_trainer_stops_or_turns_to_a_person(self):
+        f, (x, y) = self.f, self.open_row()
+        for stops in (True, False):
+            with self.subTest(stops):
+                f.fights, f.grace, f.attacked = [None, None], [0, 0], {}
+                p = f.players[0]
+                p.update(region=RANCH, pos=[center(x, y)[0]+stops, center(x, y)[1]], face=0)
+                m = self.hunter(x+4, y)
+                if stops:
+                    self.walk(0, wild_moves.STANDS+.2)
+                else:
+                    who = f.life.residents[0]
+                    self.addCleanup(setattr, who, 'z', who.z)
+                    who.z, who.pos = RANCH, [p['pos'][0], p['pos'][1]+40]
+                m['temper_state'] = dict(mode='charge', since=f.now, until=f.now+2)
+                self.play(3, m)
+                self.assertFalse(f.fights[0])
+                f.wild.pop(m['id']), f.local[RANCH].pop(m['id'])
+
+    def test_a_beaten_one_lies_in_plain_view_on_every_map(self):
+        """Not under anybody's feet, not behind a tree or a wall, within a throw, and the winner looks at it."""
+        f, tried, hidden = self.f, 0, []
+        for z in range(OUTDOORS):
+            rows = spacing.MAPS[z]['rows']
+            open_ = [(x, y) for y in range(2, len(rows)-3) for x in range(2, len(rows[y])-2)
+                     if clear(center(x, y), z, f.walls(0, z))]
+            for n, c in enumerate(open_[::37]):
+                pos = center(*c)
+                f.players[0].update(region=z, pos=list(pos), face=0)
+                f.players[1].update(region=z, pos=[pos[0]+(-22, 22)[n % 2], pos[1]+4])
+                fell = [pos[0]+(0, 8, -14)[n % 3], pos[1]-(0, 10, 24)[n % 3]]
+                m = f.spawn(z, fell if clear(fell, z, f.walls(0, z)) else list(pos), 'pidgey')
+                f.knock_down(0, m)
+                (x, y), tried = m['pos'], tried+1
+                self.assertTrue(clear([x, y], z, f.walls(0, z)))
+                self.assertLessEqual(math.dist((x, y), pos), 102)
+                behind = any(not clear([x, y+d], z, f.walls(0, z)) for d in (18, 36))
+                if behind or any(math.dist((x, y), p['pos']) < 26 for p in f.players):
+                    hidden.append((z, c))
+                f.wild.pop(m['id']), f.local[z].pop(m['id'])
+        self.assertGreater(tried, 500)
+        self.assertLess(len(hidden), tried*.04, hidden[:20])  # lanes and jetties of one cell
+
+    def test_the_partner_keeps_off_a_beaten_one(self):
+        f, (x, y) = self.f, self.open_row()
+        f.players[0].update(region=RANCH, pos=list(center(x, y)))
+        f.players[1].update(region=RANCH, pos=list(center(x+9, y)))
+        self.assertEqual([None, None], f.attend_view(RANCH))
+        m = self.hunter(x+2, y)
+        f.knock_down(0, m)
+        self.assertEqual([[round(v) for v in m['pos']], None], f.attend_view(RANCH))
+
     def test_a_long_quiet_time_after_a_battle_and_after_a_retreat(self):
         x, y = self.open_row()
         f = self.f
-        self.assertGreaterEqual(wild_moves.BATTLE_GRACE, 45)
+        self.assertGreaterEqual(wild_moves.BATTLE_GRACE, 120)
         for outcome in ('victory', 'retreat'):
             with self.subTest(outcome):
                 f.players[0].update(region=RANCH, pos=list(center(x, y)))
@@ -124,7 +198,7 @@ class LeftAlone(unittest.TestCase):
                 other = self.hunter(x+1, y, 'scyther')
                 for seat in (0, 1):  # the friend too
                     f.players[seat].update(region=RANCH, pos=list(center(x, y)))
-                    for after in (1, 44):
+                    for after in (1, 119):
                         f.now = over+after
                         f.engage(seat, other)
                         self.assertFalse(f.fights[seat])
