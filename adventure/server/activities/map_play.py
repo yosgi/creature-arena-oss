@@ -85,6 +85,7 @@ class MapPlay:
         self.rung = {}
         self.play_by = {}  # who used a thing last, and when
         self.play_hands = {}  # thing -> {trainer: (when, position, which side)}
+        self.play_words = []  # what is said only once the thing has happened: [when, seat, text]
         self.play_pair = {}  # whether the last use was by both at once
         self.ball = dict(pos=list(BALL_HOME[1]), v=[0, 0], roll=0)
 
@@ -249,7 +250,13 @@ class MapPlay:
             both = both and not turns
             self.play_pair[key] = both
             turns = turns or self.sky in RAIN and s.get('turns_rain') or s['turns']
-            return self.share(i, s['pair'] if both else turns[self.rung[key] % len(turns)])
+            words, after = s['pair'] if both else turns[self.rung[key] % len(turns)], s.get('after')
+            if not after:
+                return self.share(i, words)
+            # after: seconds, by turn, until what it says has been seen
+            self.play_words = [w for w in self.play_words if w[1] != i]
+            self.play_words.append([self.now+(max(after) if both else after[self.rung[key] % len(after)]), i, words])
+            return None
         if do == 'feed':
             return self.share(i, '一把谷子撒下去，扑棱棱，都来了。' if not self.life.night(self.now)
                               else '鸟儿们都睡了。谷子留在台子上，明早它们会看见的。')
@@ -303,7 +310,13 @@ class MapPlay:
             if (axis or self.paths[i] or self.fights[i] or self.results[i] or self.panel[i]
                 or self.players[i].get('ride') or not self.play_near(i, r['id'])):
                 self.play_stand(i)
+        self.play_say(self.now)
         return self.roll_ball(dt)
+
+    def play_say(self, now):
+        for w in [w for w in self.play_words if w[0] <= now]:
+            self.play_words.remove(w)
+            self.share(w[1], w[2])
 
     def roll_ball(self, dt):
         """Walking into the beach ball kicks it. It bounces off things, stops at the water and
