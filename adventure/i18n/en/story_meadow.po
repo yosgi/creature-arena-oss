@@ -591,6 +591,10 @@ msgid "卡比兽等不到你们，自己起来走了。去牧场的路开了。"
 msgstr "Snorlax got tired of waiting, stood up and left by itself. The road to the ranch is open."
 
 #: server/stories/meadow_data.py
+msgid "卡比兽自己起来走了。去牧场的路开了。"
+msgstr "Snorlax stood up and left by itself. The road to the ranch is open."
+
+#: server/stories/meadow_data.py
 msgid "……再来一碗……"
 msgstr "...one more bowl..."
 

@@ -186,6 +186,7 @@ SNACK_ALONE = {
 # up without them.
 WAITS, WAITS_AFTER, AWAY = {'bread': '卡比兽的鼻子还在动，它等着那块面包呢。', 'flute': '卡比兽竖着耳朵，等着听后半首呢。'}, 6, 60
 LEFT_ALONE = '卡比兽等不到你们，自己起来走了。去牧场的路开了。'
+LEFT_AT_ONCE = '卡比兽自己起来走了。去牧场的路开了。'  # both left the map before it had waited
 MUMBLES = ('……再来一碗……', '……那个也是我的……', '……左边一点……', '……呼……好吃……')
 
 # Ways out that are not open yet: where they lead, where one stands to look, what lies there and what
