@@ -121,16 +121,23 @@ export function signCard(name) {
 function edgeDot(W,H,x,y,pad) {
   return [clamp(x,pad,W-pad),clamp(y,pad,H-pad),x<pad||x>W-pad||y<pad||y>H-pad]
 }
-// The names of doors and roads on the map of a whole region, below their marks and clear of each other.
-function writeNames(g,W,H,rows) {
+// Where the goal is on the map of region: its own place, or the door of the house it is in. null elsewhere.
+export function goalHere(goal,region,gates) {
+  if(!goal)return null
+  return goal.z===region?goal:gates.find(g=>g.kind==='door'&&g.to===goal.z)||null
+}
+// The names of doors and roads on the map of a whole region, below their marks, clear of each other and of
+// the marks in keep ([x0,y0,x1,y1]): the trainers and the goal.
+export function writeNames(g,W,H,rows,keep=[]) {
   g.font='600 16px system-ui'; g.textAlign='center'; g.textBaseline='middle'
-  const taken=[]
+  const taken=keep.map(([a,b,c,d])=>[a,b,c-a,d-b])
   for(const [x,y,text] of rows) {
     if(!text)continue
-    const w=g.measureText(text).width+10, h=22, u=clamp(x-w/2,2,W-w-2)
-    const spots=[y+7,y-h-7,y+7+h,y-2*h-7].map(v=>clamp(v,2,H-h-2))
-    const v=spots.find(v=>taken.every(([a,b,c])=>u+w<a||u>a+c||v+h<b||v>b+h))??spots[0]
-    taken.push([u,v,w])
+    const w=g.measureText(text).width+10, h=22
+    // Below or above the mark, else moved to one side, beside it, or a row further off.
+    const spots=[[y+7,y-h-7],[y-h/2],[y+9+h,y-2*h-9]].flatMap(vs=>(vs.length>1?[x-w/2,x-9,x+9-w]:[x+9,x-w-9]).flatMap(u=>vs.map(v=>[clamp(u,2,W-w-2),clamp(v,2,H-h-2)])))
+    const [u,v]=spots.find(([u,v])=>taken.every(([a,b,c,d])=>u+w<a||u>a+c||v+h<b||v>b+d))??spots[0]
+    taken.push([u,v,w,h])
     g.fillStyle='#10262cd8'; g.beginPath(); g.roundRect(u,v,w,h,5); g.fill()
     g.fillStyle='#fff3d2'; g.fillText(text,u+w/2,v+h/2+.5)
   }
@@ -163,7 +170,12 @@ export function minimap(canvas,o) {
     g.strokeStyle='#fff7d8cc'; g.lineWidth=1
     g.strokeRect(Math.round(X(view.x))+.5,Math.round(Y(view.y))+.5,view.w/tile*s,view.h/tile*s)
   }
-  if(o.names) writeNames(g,W,H,gates.map(gate=>[X(gate.x*tile+12),Y(gate.y*tile+12),o.names(gate),gate.kind==='door']))
+  if(o.names) {
+    const keep=players.filter((p,k)=>k===seat||p.region===region&&(solo||!p.offline)).map(p=>pos?.[players.indexOf(p)]||p.pos)
+      .map(q=>[X(q[0])-6,Y(q[1])-6,X(q[0])+6,Y(q[1])+6])
+    if(o.goal) { const x=X(o.goal.x*tile+12), y=Y(o.goal.y*tile+12); keep.push([x-8,y-18,x+8,y-5]) }
+    writeNames(g,W,H,gates.map(gate=>[X(gate.x*tile+12),Y(gate.y*tile+12),o.names(gate)]),keep)
+  }
   // Exits and doors.
   for(const gate of gates){
     const x=X(gate.x*tile+12), y=Y(gate.y*tile+12)

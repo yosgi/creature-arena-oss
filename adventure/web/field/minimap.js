@@ -5,7 +5,7 @@ import {
 } from '../world.js'
 import { coarse } from '../world/coarse.js'
 import { cur } from '../world/regions.js'
-import { minimap, regionMap } from '../signs.js'
+import { goalHere, minimap, regionMap } from '../signs.js'
 import * as pad from '../pad.js'
 import { mapLight } from '../daylight.js'
 import { $, send, state, seat, title } from './context.js'
@@ -23,7 +23,7 @@ export function drawMap(canvas) {
 function localMap(canvas) {
   const gates=map.gates.filter((g,i)=>gateShown(i)&&(g.kind==='door'||g.kind==='gate'))
   minimap(canvas,{terrain:coarse(cur),rows:map.rows,gates,tile,region,indoor,players:state.players,seat,pos:couchPos,view:null,signs:index.signs,
-    unlocked:state.scene.signs,solo:state.solo,light:null,goal:state.scene.goal?.z===region&&state.scene.goal,names:g=>g.kind==='door'?g.name:title(g.to)})
+    unlocked:state.scene.signs,solo:state.solo,light:null,goal:goalHere(state.scene.goal,region,gates),names:g=>g.kind==='door'?g.name:title(g.to)})
 }
 export function regionMapKey(a) {
   return JSON.stringify([a.revealedRegions,a.revealedLinks,a.signs,a.trip?.visited,region,a.canFly])
