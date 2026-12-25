@@ -12,7 +12,7 @@ from math import dist
 from field.movement import direction, step_player
 from field.somebody import HALLS, RING
 from stories.registry import hooks
-from world.regions import (GATES, OUTDOORS, TILE, center, clear, keeper_cell, neighbours, route,
+from world.regions import (GATES, OUTDOORS, TILE, cell, center, clear, keeper_cell, neighbours, route,
                            route_by_cells, visible)
 
 APART = 20  # pixels sideways between two at the same thing: then both faces are free
@@ -195,19 +195,18 @@ class Placing:
         return bool(self.yielded[i])
 
     def keep_way(self, i, walls, blocked=False):
-        """Somebody stopped on the way of a trainer who walks by themselves: find a way round, to the
-        same aim. Where there is none they stop. blocked: the last step did not get anywhere."""
+        """Somebody stopped on the way of a trainer who walks by themselves, or a slanted line hangs at
+        a corner: find another way to the same aim. Where there is none they stop. blocked: the last
+        step did not get anywhere."""
         p, path = self.players[i], self.paths[i]
         z = p['region']
         people = self.people_cells(z) & walls
-        if not path or not people or not blocked and people == self.skirts[i]:
+        if not path or not blocked and (not people or people == self.skirts[i]):
             return
         self.skirts[i] = people
         legs = list(zip([p['pos'], *path[::-1]], path[::-1]))
         if not blocked and all(visible(a, b, z, walls) for a, b in legs):
             return
-        if blocked and not walks(*legs[0], z, walls-people):
-            return  # something else is in the way, which the story or the map answers
         goal, target = path[0], self.walk_to[i]
         if not clear(goal, z, walls) and target and self.errand[i] and not self.turn[i]:
             ask, what = self.errand[i]
@@ -215,7 +214,7 @@ class Placing:
             ask(i, what)
             if self.paths[i] or not self.walk_to[i]:
                 return
-        goals = [goal] if clear(goal, z, walls) else sorted(
+        goals = [goal] if clear(goal, z, walls) or cell(goal) not in people else sorted(
             ([goal[0]+dx*TILE, goal[1]+dy*TILE] for dx, dy in RING), key=lambda q: dist(q, p['pos']))
         for q in goals:
             way = way_to(p['pos'], q, z, walls) if clear(q, z, walls) else []
