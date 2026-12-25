@@ -42,6 +42,25 @@ def places():
     return out
 
 
+class NobodyOverlaps(unittest.TestCase):
+    def test_over_a_whole_day_nobody_stands_or_walks_in_somebody(self):
+        """Standing never; two who meet on their way pass within two seconds."""
+        for sky in (CLEAR, RAIN):
+            f = world(sky=sky)
+            f.start_weather = lambda: None
+            for i, p in enumerate(f.players):
+                p.update(region=TOWN, pos=center(27, 20+i))
+            since = {}
+            for n in range(int(HOUR*24/.25)):
+                f.tick(.25)
+                here = [r for r in f.life.residents if r.z == TOWN]
+                touching = {(a.n, b.n) for i, a in enumerate(here) for b in here[i+1:]
+                            if abs(a.pos[0]-b.pos[0]) < 14 and abs(a.pos[1]-b.pos[1]) < 22}
+                since = {k: since.get(k, f.now) for k in touching}
+                for k, at in since.items():
+                    self.assertLess(f.now-at, 2, (k, f.life.hour(f.now), sky))
+
+
 # Half width and height of what is tall, in pixels.
 HOUSE = {'tide_light': (22, 190), 'gym_tide': (74, 140)}   # any other house: 66, 128
 TALL = {

@@ -300,9 +300,10 @@ class Placing:
         self.step_out(1 if self.solo or self.offline[1] or later else 0)
 
     def may_step(self, i):
-        """In a gym it matters where each one stands, and in a scene the story says it."""
+        """In a gym it matters where each one stands, unless the leader came to that very place, and in
+        a scene the story says it."""
         z = self.players[i]['region']
-        return (z not in HALLS and self.idle(i)
+        return ((z not in HALLS or cell(self.players[i]['pos']) in self.leader_cells(z)) and self.idle(i)
                 and not any(z in (playing(self) or ()) for playing in hooks('playing')))
 
     def step_out(self, i, at=None):

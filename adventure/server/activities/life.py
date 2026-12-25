@@ -152,7 +152,28 @@ def go(person, far):
 
 
 PATIENCE = 6  # seconds somebody waits when there is no way round
+FOLLOW = 30  # pixels between two who walk the same way
 AHEAD = 58  # pixels they look ahead
+
+
+def behind(f, person):
+    """Whether somebody goes the same way just ahead: two who leave one house together would walk as one.
+    The one behind waits until there is room between them."""
+    step = lambda r: (r.waypoints[-1][0]-r.pos[0], r.waypoints[-1][1]-r.pos[1])
+    dx, dy = step(person)
+    room = FOLLOW+10 if getattr(person, 'follows', False) else FOLLOW
+    person.follows = False
+    for r in f.life.residents:
+        if r is person or r.z != person.z or not r.waypoints or getattr(r, 'follows', False):
+            continue
+        gap = r.pos[0]-person.pos[0], r.pos[1]-person.pos[1]
+        far, (u, v) = dist(r.pos, person.pos), step(r)
+        ahead = gap[0]*dx+gap[1]*dy
+        same = u*dx+v*dy > .7*max(1e-6, dist((u, v), (0, 0))*dist((dx, dy), (0, 0)))
+        if far < room and same and (ahead > 0 or far < 1 and r.n < person.n):
+            person.follows = True
+            return True
+    return False
 
 
 def give_way(f, person, kept=frozenset()):
@@ -162,17 +183,24 @@ def give_way(f, person, kept=frozenset()):
     from field.spacing import beasts
     if not person.waypoints or person.z >= OUTDOORS:
         return False
+    if behind(f, person):
+        return True
     still = [cell(p['pos']) for p in f.players if p['region'] == person.z and not p['moving'] and not p.get('ride')]
-    if not still and not kept:
+    # Round each other as well, but nobody waits for that: two may share a doorstep for a moment.
+    others = {cell(r.pos) for r in f.life.residents
+              if r is not person and r.z == person.z and not r.waypoints}
+    if not still and not kept and not others:
         return False
     # Nobody stops right on top of a trainer, but from there they still walk round a busy one.
     near = any(p['region'] == person.z and not p.get('ride') and dist(p['pos'], person.pos) < TILE for p in f.players)
-    if near and not kept:
+    if near and not kept and cell(person.waypoints[0]) not in still:
         return False
     taken = set(still) | kept
     if len(still) == 2 and max(abs(still[0][k]-still[1][k]) for k in (0, 1)) <= 2:
         taken.add(tuple((still[0][k]+still[1][k])//2 for k in (0, 1)))
-    taken |= beasts(person.z)
+    goal = person.waypoints[0]
+    others -= {cell(goal)}
+    taken |= beasts(person.z) | others
     taken.discard(cell(person.pos))
     # The next steps, a little more than two cells.
     at, free = person.pos, True
@@ -185,12 +213,11 @@ def give_way(f, person, kept=frozenset()):
     if free:
         person.waits = None
         return False
-    goal = person.waypoints[0]
     around = None if cell(goal) in taken else route(person.pos, goal, person.z, travel=True, blocked=taken)
     if around:
         person.waypoints = around
         return False
-    if near and (cell(goal) not in kept or cell(person.pos) in kept):
+    if not kept and not still or near and cell(goal) not in still and (cell(goal) not in kept or cell(person.pos) in kept):
         return False
     if cell(goal) in still or cell(goal) in kept:
         return True  # a trainer has their place just now

@@ -2,7 +2,7 @@
 
 The cell of whoever stands, sits or sleeps is closed to trainers like a wall. It stays open where it
 would close a way (a narrow road, a door, a jetty), for a trainer who is in it already because that
-person came to them, and in gyms, where the floor is part of the puzzle.
+person came to them, and for the students in gyms, where the floor is part of the puzzle.
 """
 import math
 
@@ -74,14 +74,19 @@ class Somebody:
                 out.append(center(here['x'], here['y']))
                 if s.get('stays'):  # so large that it hides whoever stands behind it
                     out.append(center(here['x'], here['y']-1))
+        out += [center(*c) for c in self.leader_cells(z)]
         for people in hooks('people'):
             out += people(self, z) or ()
         return out
 
+    def leader_cells(self, z):
+        room = self.gym_rooms.get(z) if z in HALLS else None
+        return room.leader_cells() if room else []
+
     def people_cells(self, z):
         """The closed cells. Nobody comes or goes more often than a few times in a second."""
         if z in HALLS:
-            return frozenset()
+            return frozenset(self.leader_cells(z))
         key = (int(self.now*4), len(self.flags),
                *(cell(r.pos) for r in self.life.residents if r.z == z and not r.moving))
         old = self.standing.get(z)
