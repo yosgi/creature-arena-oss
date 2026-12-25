@@ -280,6 +280,51 @@ class Page(unittest.TestCase):
         self.assertEqual([[['1 / 3', True], ['1 / 3', True], ['2 / 3', True], ['2 / 3', True], ['3 / 3', True],
                            ['2 / 3', True], ['2 / 3', True]], False, True, False, True], got)
 
+    TALK = """
+          let now=performance.now(); performance.now=()=>now
+          const T=await import(url+'field/dialogue.js'), box=el('storyDialogue'), at=()=>box.hidden?'closed':box.querySelector('small').textContent
+          Object.defineProperty(box,'innerHTML',{set(){box.querySelector('.storyChoices').kids=[]}})
+          const long='今天的风从海那边来，带着一点点盐的味道，还有谁家刚出炉的面包。', point=(id,n,buttons=[])=>({ticket:id,id:'t'+id,title:'甲',buttons,dialogue:Array.from({length:n},(_,k)=>({speaker:'甲',text:id+long+k}))})
+          const wait=ms=>{for(const end=now+ms;now<end;){now=Math.min(end,now+15);frame()}}
+          const button=n=>box.querySelector('.storyChoices').children[n]
+          const next=()=>button(0).onclick(), res=[]
+    """
+
+    def test_two_who_read_together_both_get_the_time_to_read(self):
+        got = page(self.TALK+"""
+          // Whoever shows the line, a press of the friend is kept and turns one page when both had time.
+          for(const [n,later] of [[1,70],[2,150],[3,430],[4,690]]){
+            T.updateStory(point(n,3)); T.talkTogether(()=>{}); wait(600); T.talkShown(); wait(later)
+            next(); const soon=at(); wait(690-later); const before=at(); wait(40); const after=at(); wait(400); res.push([soon,before,after,at()])}
+          // One who keeps pressing cannot rush the friend through.
+          T.updateStory(point(5,3)); T.talkTogether(()=>{}); wait(460)
+          let presses=0; const from=now; while(at()!=='closed'&&presses<99){next();presses++;wait(90)}
+          res.push(now-from>=2090)
+          // A page the friend turned meanwhile is not turned again by the press that was kept.
+          T.updateStory(point(6,4)); T.talkTogether(()=>{}); wait(600); T.talkShown(); wait(100); next(); T.talkGo(1); wait(900); res.push(at())
+          // Alone nothing waits.
+          T.talkTogether(null); T.updateStory(point(7,3)); wait(600); next(); wait(130); next(); res.push(at())
+          // The friend's page still brings a line heard here before.
+          T.updateStory(point(8,2)); T.updateStory(point(9,1)); T.updateStory(point(8,2)); T.talkTogether(()=>{}); T.talkComing(1500); wait(460); next(); res.push([at(),T.talkInfo().early])
+          out(res)""")
+        self.assertEqual([['1 / 3', '1 / 3', '2 / 3', '2 / 3']]*4
+                         + [True, '2 / 4', '2 / 3', ['1 / 2', True]], got)
+
+    def test_the_press_that_shows_a_line_never_chooses(self):
+        got = page(self.TALK+"""
+          const floors=[0,1,2,3,4,5].map(n=>['go'+n,n+' 楼'])
+          for(const both of [false,true]){
+            const id=both?2:1
+            T.updateStory(point(id,1,floors)); T.talkTogether(both?()=>{}:null); wait(700)
+            button(2).onclick(); wait(200); button(2).onclick(); wait(440); button(2).onclick(); res.push([at(),sent.filter(q=>q[0]==='resolve').length])
+            wait(460); button(2).onclick(); res.push([at(),sent.filter(q=>q[0]==='resolve').at(-1)?.[1]])}
+          // Words heard before: the press that opened the talk counts no more than on new ones.
+          T.talkTogether(null); T.updateStory(point(3,2)); T.updateStory(point(4,1)); T.updateStory(point(3,2)); res.push(T.lineHeld())
+          wait(200); next(); res.push(at()); wait(260); next(); res.push(at())
+          out(res)""")
+        self.assertEqual([['1 / 1', 0], ['closed', [1, 'go2']], ['1 / 1', 1], ['closed', [2, 'go2']],
+                          False, '1 / 2', '2 / 2'], got)
+
     def test_a_region_that_arrives_during_a_battle_is_entered_afterwards(self):
         """The buttons of the field are gone then; the answer used to be lost, and the player stood in the dark for good."""
         got = page("""

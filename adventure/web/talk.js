@@ -115,7 +115,8 @@ export function createTalk(press, seats = () => []) {
       spoke = by.kind + by.name
       const words = a.id + at + text
       if (words !== told) {
-        const hold = reveal(line, text.join('\n'))
+        // At once only when both pages show it at once.
+        const hold = reveal(line, text.join('\n'), a.left === undefined ? undefined : !(a.left || b.left))
         dim(box, hold)
         litAt = performance.now() + hold
       } else if (performance.now() > litAt) dim(box, 0) // a redraw must not dim the buttons again

@@ -75,12 +75,13 @@ window.couchApi = {
   talk: () => (ws && state?.scene.kind === 'field' && pause.hidden && !ceremony.active() && !inTheDark() ? field.talkInfo() : null),
   talkTogether: picked => field.talkTogether(picked),
   talkShown: () => field.talkShown(),
+  talkComing: ms => field.talkComing(ms),
   talkGo: stage => field.talkGo(stage),
   talkPartner: (id, cmd) => field.talkPartner(id, cmd),
   talkPress: i => field.talkPress(i),
   holds: () => ({ view: field.holdView(), hint: both => field.holdHint(field.holdView(), both), names: field.holdNames() }),
   holdChoice: cmd => field.holdChoice(cmd),
-  leaveTalk: () => field.choosing()?.leave(),
+  leaveTalk: () => field.leaveChoices(),
   // The current Maple Bridge minigame; if both play the same round, the host shows one panel
   // (town_shared.js). Not while pause, evolution or others cover it.
   town: () => (ws && state?.scene.kind === 'field' && !state.fight && pause.hidden && !ceremony.active() ? field.townShared() : null),

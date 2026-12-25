@@ -451,6 +451,9 @@ function shareTalk(a, b, one, two) {
   oneTalk = stage >= 0
   if (stage < 0) return talkBox.hide()
   for (const seat of [a, b]) if (seat.talk().stage < stage) seat.talkGo(stage)
+  // One may have heard this line before; as long as it still comes for the friend, it comes for both.
+  const left = Math.max(a.talk().left || 0, b.talk().left || 0)
+  if (left > 100) for (const seat of [a, b]) seat.talkComing(left)
   // One press shows the rest of the line to both.
   if (a.talk().early || b.talk().early) for (const seat of [a, b]) seat.talkShown()
   talkBox.show(a.talk(), b.talk())
