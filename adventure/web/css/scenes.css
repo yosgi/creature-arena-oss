@@ -214,3 +214,6 @@ body[data-town-shared]:has(#townPlay.show) #toast { top:auto; bottom:14px }
 #game:has(#battleBackdrop) #encounterBar { border-radius:0 0 14px 14px }
 /* When a reward card and a dialogue come together, the card is first. */
 body:has(.catchCard.show) #storyDialogue { visibility:hidden }
+/* While somebody talks the map and the buttons on the edge step back: they may lie on whoever speaks. */
+#atlas, #fieldMenu, #journalQuick, #fieldMoney, #quickBall { transition:opacity .2s }
+body:is([data-talk=shared],:has(#storyDialogue:not([hidden])),:has(#fieldSheet[open] .storyDialogue)) :is(#atlas,#fieldMenu,#journalQuick,#fieldMoney,#quickBall) { opacity:.2 }

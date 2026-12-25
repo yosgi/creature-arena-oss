@@ -177,6 +177,21 @@ class Catalogue(unittest.TestCase):
             self.assertEqual([list(r)+['', 0] for r in rows], offers[:len(rows)])
             self.assertEqual('special', offers[-1][3])
 
+    def test_nothing_is_listed_at_two_prices(self):
+        f = field()
+        for n, rows in GOODS.items():
+            for day in range(12):
+                f.now = day*24*HOUR  # the shops count from here
+                shelf = [tuple(r[:2]) for r in shop.offers(f.life, f, 0, n, rows)]
+                extra = {row[:2] for row in shop.EXTRA.get(shop.REGION_IDS[shop.OUTDOORS+n], ())}
+                self.assertFalse([one for one in extra if shelf.count(one) > 1])
+        # Once the cheap one is sold, it is there at the usual price.
+        n = ROOM_POS['room.tackle_shop']
+        while shop.offers(f.life, f, 0, n, GOODS[n])[-1][0] != 'compass':
+            f.now += 24*HOUR
+        f.life.deals[0]['room.tackle_shop'] = shop.day(f.life, f.now)
+        self.assertEqual(['', 'special'], [r[3] for r in shop.offers(f.life, f, 0, n, GOODS[n]) if r[0] == 'compass'])
+
     def test_new_counters_are_in_rooms_without_residents(self):
         for room in shop.COUNTERS:
             self.assertIn(ROOM_POS[room], GOODS)

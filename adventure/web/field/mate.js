@@ -103,8 +103,8 @@ function choices() {
     ['five', tr('击掌')], ['eat', tr('分着吃'), hungry ? b?.bread ? '' : tr('没有面包') : tr('今天吃饱了')],
     ['give', tr('送东西')], ['race', tr('赛跑')], ['poke', tr('戳一下')],
   ]
-  fill('<h3>' + tr('和{name}一起', { name: esc(friend()) }) + '</h3><div class="mateGrid">' + rows.map(([id, name, note = ''], i) =>
-    '<button data-mate="' + id + '"' + (i ? '' : ' class="gold"') + (note ? ' data-none' : '') + '>' + icon(id) + '<span>' + name + '</span>' + (note ? '<small>' + note + '</small>' : '') + '</button>').join('') + '</div>', 'choices')
+  fill('<h3>' + tr('和{name}一起', { name: esc(friend()) }) + '</h3><div class="mateGrid">' + rows.map(([id, name, note = '']) =>
+    '<button data-mate="' + id + '"' + (note ? ' data-none' : '') + '>' + icon(id) + '<span>' + name + '</span>' + (note ? '<small>' + note + '</small>' : '') + '</button>').join('') + '</div>', 'choices')
   for (const el of box.querySelectorAll('[data-mate]')) el.onclick = () => {
     const id = el.dataset.mate
     if (id === 'give') {
@@ -117,7 +117,7 @@ function choices() {
     box.close()
   }
   pad.clear()
-  box.querySelector('.gold').focus({ preventScroll: true })
+  box.querySelector('[data-mate]').focus({ preventScroll: true })
 }
 function pickItem() {
   const b = bond(), room = b?.room || {}

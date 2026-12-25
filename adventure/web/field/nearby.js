@@ -256,6 +256,8 @@ export function promptNear(x,y) {
   const living=offers.filter(o=>o.live)
   // Nor while an easter egg plays: one press too many would cast a line and end the scene.
   if(!indoor && !mounted && !state.scene.trip?.eggs?.scene && !living.some(o=>o.d<30)) {
+    // What has just been pulled ashore lies at the water: first that, then the next cast.
+    const ashore=(state.scene.wild||[]).some(m=>m[17]===1 && Math.hypot(m[2]-x,m[3]-y)<72)
     const otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface[0])
     // In front of a bench, bird table or the like, trees and rocks beside it do not take the
     // button.
@@ -263,7 +265,7 @@ export function promptNear(x,y) {
     for(let j=Math.floor(y/tile)-1;j<=Math.floor(y/tile)+1;j++)
       for(let i=Math.floor(x/tile)-1;i<=Math.floor(x/tile)+1;i++){
         const kind=map.rows[j]?.[i]
-        if(kind==='~' && living.length) continue
+        if(kind==='~' && (living.length || ashore)) continue
         if((kind==='T'||kind==='R'||kind==='~') && (!otherNear || (!otherFront && facingTarget(face,i*tile+tile/2-x,j*tile+tile/2-y)))) offer(i,j,[i,j],kind==='T'?'tree':kind==='R'?'rock':look(region).lava?'lava':'fish',
           kind==='R'?tr('石块'):kind==='~'&&look(region).lava?tr('熔岩'):'',false,INTERACTION_REACH.surface)
       }

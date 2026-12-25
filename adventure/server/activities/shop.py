@@ -274,8 +274,10 @@ def offers(life, f, i, n, base):
     """
     room = REGION_IDS[OUTDOORS+n]
     rows = [[item, qty, cost, '', 0] for item, qty, cost in base]
-    rows += [[item, qty, cost, '', need] for item, qty, cost, need in EXTRA.get(room, ())]
-    deal = special(room, day(life, f.now))
+    deal, today = special(room, day(life, f.now)), life.deals[i].get(room)
+    # The very same thing is not listed at both prices, unless today's cheap one is gone.
+    rows += [[item, qty, cost, '', need] for item, qty, cost, need in EXTRA.get(room, ())
+             if not deal or (item, qty) != deal[:2] or today == day(life, f.now)]
     if deal:
         item, qty, cost = deal
         rows.append([item, qty, cost, 'special', need_of(room, item)])
