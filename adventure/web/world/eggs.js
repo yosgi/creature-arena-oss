@@ -150,7 +150,7 @@ export function objects(E, s) {
       c.save()
       const anim = stand(c, a, x, y, t, !!art.imgs[ids[a.form] + 'Sleep']), face = faceOf(a, t)
       if (a.form) art.sprite(ids[a.form], x, y, face, art.imgs[ids[a.form] + anim] ? anim : 'Idle', scaleOf(art, ids[a.form], a), now?.phase || 0, !!a.shiny, true)
-      else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : a.look, x, y, face, a.walk ? t * 8 : null, a.place ? personScale(a.place[0]) : .95 * (a.scale || 1), a.walk ? null : a.hands)
+      else art.hero(a.outfit ? art.dressed(a.look, a.outfit, {}) : a.look, x, y, face, a.walk ? t * 8 : null, a.place ? personScale(a.place[0]) : .95 * (a.scale || 1))
       c.restore()
     }])
   }

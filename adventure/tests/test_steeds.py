@@ -1102,7 +1102,7 @@ class Client(unittest.TestCase):
     def test_the_horse_has_its_own_icons(self):
         r = self.node("""const pick=d=>M.pickRide({primary:null,chip:null},M.offers(index,{trip:{mount:{do:d}}}),null,false,1e9).map(([k,o])=>[o.label,o.icon,o.quiet])
           out([pick([['on','land','rapidash']]),pick([['join','','rapidash']]),pick([['wave','','land'],['off','','land']]),pick([['on','','lapras']]),pick([['off','','']])])""")
-        self.assertEqual([[['骑上烈焰马', 'steed', True]], [['坐到后面', 'steed', False]], [['挥挥手', 'wave', True], ['下马', 'down', True]],
+        self.assertEqual([[['骑上烈焰马', 'steed', True]], [['坐到后面', 'steed', False]], [['打招呼', 'wave', True], ['下马', 'down', True]],
                           [['骑上拉普拉斯', 'ride', False]], [['上岸', 'land', False]]], r)
 
     def test_seats_mirror_and_follow_the_body(self):

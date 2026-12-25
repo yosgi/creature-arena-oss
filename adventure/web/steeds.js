@@ -2,7 +2,7 @@
 // hooves, rider and reins. The server side is steeds.py; mounts.js dispatches here by form. step
 // runs once per frame and cameras only draw. Strides follow the distance covered, not time, so
 // hooves do not slide.
-import { rider, faceOf, hearts, ease, passing, scale2x } from './mounts.js'
+import { rider, faceOf, hearts, ease, greeting, passing, scale2x } from './mounts.js'
 import { addLamp } from './world/firelight.js'
 import { joinedPicture } from './world/watcher.js'
 
@@ -287,7 +287,6 @@ function drawRider(art,c,look,face,pose,x,y,tilt) {
 }
 const poseOf=(S,t)=>{
   const since=t-S.actAt
-  if(S.actKind==='wave' && since<1.7) return 'wave'+(Math.floor(since*6)%2)
   if(S.actKind==='pet' && since<1.3) return 'pet'+(Math.floor(since*5)%2)
   if(t-S.rearAt<.5) return 1            // the rider hugs its neck while it rears
   return S.air?2:S.lean||0
@@ -369,7 +368,7 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
         const [u,v]=passing(Q,t,two,n=>seatAt(row,k,n,two),q.seat), turn=q.seat && Q.actKind==='wave' && t-Q.actAt<1.7 ? 0 : face
         // The rider lags half a beat behind, still up while the horse comes down.
         const lag=S.v>TOP*.46&&!S.air ? Math.sin((S.phase-.42)*6.283)*1.8 : S.air ? -Math.sin(Math.PI*S.air.k)*3 : S.v>8 ? -(k%2)*1.2 : 0
-        drawRider(art,c,q.look,turn,poseOf(Q,t),u,v+lag+1,(k===REAR||k===REAR+1)?R.tilt*dir:0)
+        drawRider(art,c,q.look,turn,poseOf(Q,t),u,v+lag+1-greeting(Q,t),(k===REAR||k===REAR+1)?R.tilt*dir:0)
       }
     }
     if(R.far) {

@@ -2080,8 +2080,8 @@ msgid "摸摸{name}"
 msgstr "Pet {name}"
 
 #: web/mounts.js
-msgid "挥挥手"
-msgstr "Wave"
+msgid "打招呼"
+msgstr "Say hi"
 
 #: web/mounts.js
 msgid "捞起瓶子"
