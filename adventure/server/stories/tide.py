@@ -733,9 +733,11 @@ class TideStory(TideScenes, DragonPhoto):
             return dict(id=key, name='乔叔的信纸', talk=4, **dict(zip('zxy', qiao)),
                         next='信还没翻开。等两个人都在，去找乔叔一起翻。')
         if key in ('tide', 'tide_rematch') and story['met'] and not story['heard']:
-            s = dict(z=TOWN, x=GRASS[0], y=GRASS[1]) if self.tide_untrained(i) else SPOTS[key]
+            asks = self.tide_seen_gym()  # with a badge among them she tells it at once (ask_gate)
+            train = not asks and self.tide_untrained(i)
+            s = dict(z=TOWN, x=GRASS[0], y=GRASS[1]) if train else SPOTS[key]
             step = ('她知道电龙在等谁。先去镇子北边的草丛里抓几个伙伴，练一练，再去道馆问她。'
-                    if self.tide_untrained(i) else '她知道电龙在等谁。去潮汐道馆问她。' if key == 'tide_rematch' else
+                    if train else '她知道电龙在等谁。去潮汐道馆问她。' if asks else
                     '她知道电龙在等谁。去潮汐道馆，先和她打一场。')
             count = self.team_has(0, 'bread')
             if story['accepted'] and count < AMOUNT:  # that errand goes on, before or after

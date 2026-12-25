@@ -1364,6 +1364,22 @@ class TideStoryTest(unittest.TestCase):
         f.books[0][0]['level'] = 3
         self.assertEqual([False, True], reminded(f))
 
+    def test_with_a_badge_among_them_both_go_and_ask_coraline(self):
+        """She tells it at once, so nobody is sent to the grass first; the reminder comes afterwards."""
+        f = self.beaten((2,), (2,))
+        f.seen[1]['tide'] = '胜利'
+        for i in (0, 1):
+            goal = self.beaten_goal(i)
+            self.assertEqual('问问馆主海音', goal['name'])
+            self.assertEqual([SPOTS['tide'][k] for k in 'zxy'], [goal[k] for k in 'zxy'])
+            self.assertIn('去潮汐道馆问她', goal['hint'])
+            self.assertNotIn('打一场', goal['hint'])
+        self.assertIn('ask_dragon', [cmd for cmd, _ in self.look(0, 'tide')['buttons']])
+        self.resolve(0, 'ask_dragon')
+        self.assertTrue(f.tide_story['heard'])
+        f.tide_story['choice'] = ['give', 'give']
+        self.assertIn('抓几个伙伴', self.beaten_goal(0)['hint'])
+
     def test_the_badge_of_the_friend_does_not_end_the_reminder(self):
         f = self.beaten((2,), (2,))
         f.tide_story.update(heard=True, choice=['give', 'give'])
