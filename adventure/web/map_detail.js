@@ -550,13 +550,13 @@ export function busy(play, n, a, b, t) {
   }
   return null
 }
-// What a map says about its hands: { hands: [[x, y], …] in the world, lean: [dx, dy], face, low, under(), over() }.
+// What a map says about its hands: { hands: [[x, y], …] in the world or none, lean: [dx, dy], face, low, under(), over() }.
 // The arms are part of the picture of the person (trainer_art.js).
 export function working(E, p, who) {
   const own = HANDS[p.id](E, p.x, p.y, p.s, p.side, p.row), [lx, ly] = own.lean || [0, 0], x = Math.round(p.x + lx * p.k), y = Math.round(p.y + ly * p.k)
   if (p.k < .5) return who(x, y, p.face)
   own.under?.()
-  who(x, y, own.face ?? p.face, own.hands.map(h => h && [h[0] - x, h[1] - y]), own.low)
+  who(x, y, own.face ?? p.face, own.hands?.map(h => h && [h[0] - x, h[1] - y]), own.low)
   own.over?.()
 }
 // The camera of seat me while it looks at a far place (`eye` in PLAY). shared: both seats are in one
