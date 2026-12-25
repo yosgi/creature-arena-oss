@@ -128,7 +128,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
 
     def nap_cells(self):
         x, y = NAPS[self.road_way()]
-        return [(x+d, y) for d in range(-2, 3)]
+        return [(x+d, y) for d in range(-3, 3)]  # its head lies on the left
 
     def road_way(self):
         """How Snorlax was woken; old saves do not know."""

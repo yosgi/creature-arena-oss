@@ -1249,6 +1249,46 @@ class NobodyWalksThroughIt(unittest.TestCase):
                 self.assertFalse(sx+left <= x <= sx+right and abs(y-sy) <= 1, (key, hour, x, y))
                 self.assertTrue(clear(center(x, y), MEADOW), (key, hour, x, y))
 
+    def test_from_below_its_face_nobody_walks_into_its_head(self):
+        """Its head is 24 pixels round, 52 to the left of the middle (windmill_meadow_snorlax.js). Those
+        who come up to it stop below it, where they can say hello, or pass beside it."""
+        for way in NAPS:
+            f = game()
+            f.flags.update(road='1', road_method=way, mead_flour='-5')
+            clock(f, 21)  # it sleeps until all of this is over
+            f.players[1].update(pos=center(40, 22))
+            (x, y), walls, met = center(*NAPS[way]), f.walls(0, MEADOW), 0
+            f.grace = [1e9, 1e9]  # nothing wild comes in between
+            for low in (60, 36, 24):
+                for col in range(-110, 34, 4):
+                    f.stop(0)
+                    f.players[0]['pos'] = [x+col, y+low]
+                    if not clear(f.players[0]['pos'], MEADOW, walls):
+                        continue
+                    hello = False
+                    for _ in range(50):
+                        f.act(0, 'axis', [0, -1])
+                        f.tick(.05)
+                        u, v = f.players[0]['pos']
+                        self.assertFalse(-80 < u-x < 24 and -22 < v-y < 12, (way, col, low, u-x, v-y))
+                        hello |= 'mead_paw' in ids(f, 0)
+                    if -84 < f.players[0]['pos'][0]-x < 24 and abs(f.players[0]['pos'][1]-y) < 20:
+                        self.assertTrue(hello, (way, col, low))
+                        met += 1
+            self.assertGreater(met, 10, way)
+
+    def test_an_old_save_beside_its_head_comes_free(self):
+        for way in NAPS:
+            f = game()
+            f.flags.update(road='1', road_method=way, mead_flour='-5')
+            x, y = NAPS[way]
+            for p in f.players:
+                p['pos'] = center(x-3, y)
+            restart(f)
+            for p in f.players:
+                self.assertTrue(clear(p['pos'], MEADOW, f.walls(0, MEADOW)), (way, p['pos']))
+                self.assertLess(dist(p['pos'], center(x-3, y)), 60, way)
+
     def test_whoever_stands_where_it_lies_down_steps_aside(self):
         f = game()
         f.flags.update(road='1', road_method='bread', mead_flour='-5')

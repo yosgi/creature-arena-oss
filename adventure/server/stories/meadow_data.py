@@ -40,7 +40,7 @@ PAT = 2.2
 # Where one stands to say hello, beside its paw, from the ground point of the sleeping Snorlax, and the way one
 # looks: east of the hand, in the lane in front of it, since the cart stands on the other side.
 PAW_AT, PAW_LANE = (15, 8, 2), (-25, 15, 4)
-PAW_CHEEK = 44  # pixels to the left of that place, below its face
+PAW_CHEEK = 75  # pixels to the left of that place, below its whole face
 PAW_REACH, HELLO = 26, 2.4  # how near its paw this comes first of all buttons; seconds it takes
 LANE_AT = (1372, 595)  # that ground point in the lane (LANE in windmill_meadow_story.js)
 PAT_AT = (1356, 601)  # under the raised paw, beside its cheek (pat() in windmill_meadow_snorlax.js)
