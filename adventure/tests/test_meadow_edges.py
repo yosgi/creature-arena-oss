@@ -1185,6 +1185,7 @@ class WhileSomebodySings(unittest.TestCase):
         f = self.sing()
         self.begin(f)
         m = self.beside(f, 0)
+        f.local[MEADOW] = {k: v for k, v in f.local[MEADOW].items() if v is m}  # nobody in its way by chance
         m.update(home=center(46, 27), pos=center(50, 26))
         was = dist(m['pos'], center(52, 24))
         run(f, 3)
