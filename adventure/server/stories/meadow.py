@@ -32,6 +32,7 @@ JOINT['road'] = ('snack', 'help')
 ALONE.add('road')
 # Actions beside Snorlax that are not places of their own: push, help to wake it, jump on its belly.
 PUSH, HAND, BELLY, PAW = 'mead_push', 'mead_hand', 'mead_belly', 'mead_paw'
+WALKED_TO = {PUSH, BELLY, SING}  # the journal offers these from anywhere on the meadow
 BEGUN = .5  # seconds in which a scene has only just begun, see hold_scenes
 ROAD_AWAKE = NAPS['fight']  # beside the mouth of the lane
 
@@ -370,7 +371,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         if self.hand_free(i) and self.at_paw(i):
             # Also while it answers: whoever presses once more must not start a battle with it.
             x, y = self.paw_place()
-            offer(PAW, (x-TILE/2)/TILE, (y-TILE/2)/TILE, '卡比兽', '打个招呼', PAW_REACH+PAW_CHEEK*self.road_napping()+4, first=True)
+            offer(PAW, (x-TILE/2)/TILE, (y-TILE/2)/TILE, '卡比兽的手', '打个招呼', PAW_REACH+PAW_CHEEK*self.road_napping()+4, first=True)
         if self.road_holds(i):
             return out
         for way in self.shut_roads():
@@ -409,13 +410,15 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         return self.road_napping()
 
     def road_act(self, i, action, value):
-        """The buttons above. They need no walking: whoever sees one stands close enough."""
+        """The buttons above. Whoever sees one stands close enough; from the journal the trainer walks
+        there first."""
         if self.dozing(i) and not self.panel[i]:
             return True  # fast asleep
         if action != 'site' or value not in (PUSH, HAND, BELLY, PAW, SING, *SHUT):
             return False
         spot = next((s for s in self.road_actions(i, self.players[i]['region']) if s['id'] == value), None)
-        if (spot and dist(self.players[i]['pos'], center(spot['x'], spot['y'])) <= spot['reach']+6
+        near = spot and dist(self.players[i]['pos'], center(spot['x'], spot['y'])) <= spot['reach']+6
+        if (spot and (near or value in WALKED_TO)
                 and not self.fights[i] and not self.results[i] and not self.panel[i]):
             if self.players[i].get('ride'):
                 self.steed_then[i] = (action, value)  # get off first, then do it
@@ -423,11 +426,17 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             if value in SHUT:
                 self.notice(i, SHUT[value][4])
                 return True
-            {PUSH: self.road_push, HAND: self.road_hand, BELLY: self.road_jump, PAW: self.road_paw, SING: self.sing}[value](i)
+            if not near:
+                self.visit(i, value)  # road_touch does it on arrival
+                return True
+            self.road_do(i, value)
         return True
 
     # ---- Its place on the map ----
     def road_point(self, point):
+    def road_do(self, i, what):
+        {PUSH: self.road_push, HAND: self.road_hand, BELLY: self.road_jump, PAW: self.road_paw, SING: self.sing}[what](i)
+
         if point['id'] == CART_SPOT:
             return dict(point, mead=CART_SPOT)
         if point['id'] in FOLK:
@@ -468,7 +477,11 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         self.notice(i, '它正在起床呢，再等等。')
         return True
 
-    def road_touch(self, key):
+    def road_touch(self, i, key):
+        if key in WALKED_TO:
+            self.stop(i)
+            self.road_do(i, key)
+            return True
         if key == 'road' and self.road_asleep() and 'meadow_met' not in self.flags:
             self.flags['meadow_met'] = '发现卡比兽挡住去牧场的路。'
             self.want_save = True
@@ -716,7 +729,7 @@ CARDS = {
     ]),
     **FOLK_CARDS,
 }
-KEYS = frozenset({'road', 'flute', CART_SPOT} | FOLK)
+KEYS = frozenset({'road', 'flute', CART_SPOT} | FOLK | WALKED_TO)
 
 
 EPISODE = Episode(
@@ -741,7 +754,7 @@ EPISODE = Episode(
     people=lambda f, z: f.folk_stand(z),
     posts=lambda f, person: f.road_post(person),
     visit=lambda f, i, key, s: f.road_visit(i, key, s),
-    touch=lambda f, i, key: f.road_touch(key),
+    touch=lambda f, i, key: f.road_touch(i, key),
     opened=lambda f, i, key: f.road_opened_panel(i, key),
     panel=lambda f, i, key, ticket: f.road_panel(i, key, ticket),
     resolve=lambda f, i, key, cmd: f.folk_resolve(i, key, cmd),
