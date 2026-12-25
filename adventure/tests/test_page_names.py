@@ -26,8 +26,9 @@ def missing(path, text):
             if not re.search(rf'(?<![\w$.]){word}\(', code):
                 continue
             # Declared, given as an argument, or a method of the same name.
-            if not re.search(rf'(?:function\*?|const|let|var|class)\s+{word}\b|[(,{{\[\s]{word}\s*(?:=[^=]|[,)}}\]])'
-                             rf'|\b{word}\([^()]*\)\s*\{{', code):
+            own = (rf'(?:function\*?|const|let|var|class)\s+{word}\b'
+                   rf'|[(,{{\[\s]{word}\s*(?:=[^=]|[,)}}\]])|\b{word}\([^()]*\)\s*\{{')
+            if not re.search(own, code):
                 out.append(name)
     return out
 
