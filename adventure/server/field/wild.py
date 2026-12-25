@@ -104,6 +104,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         # The latest partner each seat received (catch, befriend...); the client shows the reward
         # from it.
         self.gains = [None, None]
+        self.caught_news = [None, None]
         self.gain_serial = Random().randrange(1<<20)
         self.brain = self.refresh = self.last_refresh = 0
         self.tracking = [None, None]
@@ -142,7 +143,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         if action == 'heard':
             return self.heard_out(i, value)  # sent by the page itself, also by the one that follows along
         # The client sends its settings and an idle stick by itself.
-        if action not in ('run', 'timingMode') and value not in ([0, 0], [0, 0, 0], [0, 0, 1]):
+        if action not in ('run', 'timingMode') and value not in ([0, 0], [0, 0, 0], [0, 0, 1], [0, 0, -1]):
             self.pressed_at[i] = self.now
         if action == 'axis':
             self.feel_stick(i, value)
@@ -216,13 +217,18 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return  # walking back from a refused exit; a held stick must not cut that short
         if action == 'axis':
             # Optional third number: 1 when a touch stick is pushed all the way, which makes this
-            # movement a run.
+            # movement a run; -1 when the page wants the trainer to stop (a menu opens).
             if (isinstance(value, list) and len(value) in (2, 3)
                 and all(type(n) in (int, float) and -1 <= n <= 1 for n in value)):
                 dx, dy = value[:2]
                 if self.life.lines[i] and not (dx or dy):
                     return
-                if self.last_step(i):
+                stop = len(value) == 3 and value[2] < 0
+                if (not (dx or dy) and not stop and self.walk_to[i]
+                        and math.dist(self.walk_to[i][0], p['pos']) <= 3*TILE):
+                    self.axis[i] = None  # letting go of the stick does not take back what was just pressed
+                    return
+                if not stop and self.last_step(i):
                     return  # the button was pressed at the door with the stick still held
                 self.stroll(i)
                 length = max(1, math.hypot(dx, dy))
@@ -287,6 +293,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.tick_placing()
         self.tick_dialogue()
         self.tick_cards()
+        self.tick_caught()
         # At rest avoid streaming the whole landscape at LAN movement rates.
         if self.now < self.refresh and not rolling and not any(p['moving'] for p in self.players):
             return False

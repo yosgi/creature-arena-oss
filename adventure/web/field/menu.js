@@ -36,7 +36,7 @@ export function openMenu(page='bag') {
   const entry=MENU_PAGES.find(([id])=>id===page)
   if(!entry || (page==='journal' && !state.scene.trip)) return
   const sheet=$('fieldSheet')
-  if(!sheet.open) send('axis',[0,0])
+  if(!sheet.open) send('axis',[0,0,-1]) // stop, whatever was pressed before
   pad.clear()
   const pages=MENU_PAGES.filter(([id])=>id!=='journal' || state.scene.trip)
   const current=pages.findIndex(([id])=>id===page)

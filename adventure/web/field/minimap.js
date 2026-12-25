@@ -77,7 +77,7 @@ export function interactSign(z) {
   if(!post || p.region!==z) return
   const close=withinInteraction(Math.hypot(post[1]*tile+tile/2-p.pos[0],post[2]*tile+tile/2-p.pos[1]),'sign')
   waitingSign=state.scene.signs?.includes(z)?null:z
-  if(close) send('axis',[0,0])
+  if(close) send('axis',[0,0,-1])
   if(close && waitingSign===null) openSignTravel()
   else send('sign',z)
 }

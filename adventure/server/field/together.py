@@ -12,7 +12,8 @@ NEAR = 6*TILE  # close enough to leave together
 WAITING = 8*TILE  # so far may one who waits for the friend walk about
 SAY_AGAIN = 5  # seconds between two remarks to a trainer who keeps pushing against an exit
 ASK_AGAIN = 10  # seconds without the question after the friend asked to wait
-SILENT = 12  # seconds after which a friend who was told and has not pressed anything comes along
+SILENT = 12  # seconds a friend has the question on the screen before the next press takes both along
+AFRESH = 6  # of them, that many are left at least to a friend who was busy meanwhile
 WITNESS = 7*TILE  # close enough to see and hear the same thing
 CHAT = 3*TILE  # close enough to join in the small talk of a resident
 IDLE = 1.5  # seconds without a press after which a trainer only stands there
@@ -94,10 +95,9 @@ class Together:
         asked, theirs = self.departing[i], self.departing[j]
         # Who asked to wait is waited for, and not asked again at every push against the exit.
         waits = asked and asked['to'] == to and self.now-asked.get('refused', -99) < ASK_AGAIN
-        if asked and not waits:
-            asked.pop('refused', None)
-        silent = asked and self.now-asked['since'] >= SILENT and self.pressed_at[j] < asked['since']
-        if not busy and silent:
+        if asked and not waits and asked.pop('refused', None) is not None:
+            asked.update(shown=0, at_time=self.now)  # asked anew, with the whole time to answer
+        if not busy and asked and asked['to'] == to and self.unanswered(asked):
             self.fetched = j
             return both
         if not busy and (dist(self.players[i]['pos'], self.players[j]['pos']) <= NEAR
@@ -105,14 +105,20 @@ class Together:
             return both
         if not asked or asked['to'] != to:
             self.ticket += 1
-            asked = dict(ticket=self.ticket, to=to, since=self.now, said=-9)
+            asked = dict(ticket=self.ticket, to=to, shown=0, at_time=self.now, said=-9)
         again = self.now-asked['said'] < SAY_AGAIN
         self.departing[i] = dict(asked, go=go, at=list(self.players[i]['pos']),
                                  said=asked['said'] if again else self.now)
         if not again:
             self.notice(i, say('{name}在钓鱼呢，等收了竿再一起走吧。' if self.life.lines[j] else
-                               '{name}还在忙，等等再一起走吧。' if busy or waits else '已经喊了{name}，跟上来就一起走。', name=name))
+                               '{name}还在忙，等等再一起走吧。' if busy else
+                               '{name}说等一下，过一会儿再喊吧。' if waits else '已经喊了{name}，跟上来就一起走。', name=name))
         return None
+
+    @staticmethod
+    def unanswered(asked):
+        """Whether the friend had the question before them long enough: nobody waits for ever."""
+        return 'refused' not in asked and asked['shown'] >= SILENT
 
     def tick_departing(self):
         """Nobody waits any more once the trainer has walked away from there or something else began."""
@@ -123,6 +129,19 @@ class Together:
                 self.departing[i] = None
             elif not self.still_there(i, asked):
                 self.call_off(i, asked)
+            else:
+                if self.occupied(1-i):
+                    # Whoever was busy reads it anew afterwards and gets some seconds to answer.
+                    asked['shown'], asked['kept'] = min(asked['shown'], SILENT-AFRESH), True
+                elif told := self.departing_view(1-i):
+                    if asked.pop('kept', None):
+                        self.notice(1-i, told['text'])
+                    asked['shown'] += self.now-asked['at_time']
+                asked['at_time'] = self.now
+
+    def occupied(self, j):
+        """Whether this trainer reads, fights or does something that must not be cut short."""
+        return bool(self.busy(j, include_walk=False) or self.held(j))
 
     def still_there(self, i, asked):
         """Whether the trainer who waits for the friend is still where the journey begins."""
@@ -146,6 +165,25 @@ class Together:
             return None
         return dict(ticket=asked['ticket'], text=say('{name}要出发去{place}了', name=self.partner_name(j),
                                                      place=place_name(asked['to'])))
+
+    def waiting_view(self, i):
+        """What the trainer who called the friend reads for as long as they stand there, or None."""
+        asked, j = self.departing[i], 1-i
+        if not asked or self.panel[i] or self.fights[i] or self.results[i]:
+            return None
+        name = self.partner_name(i)
+        if 'refused' in asked:
+            if self.now-asked['refused'] < ASK_AGAIN:
+                return dict(text=say('{name}说等一下。', name=name))
+            return dict(text=say('可以再喊{name}一次了。', name=name))
+        if self.occupied(j) or scenes.cuts(self, i):
+            return dict(text=say('{name}还在忙，忙完就能一起走。', name=name))
+        if not self.unanswered(asked):
+            return dict(text=say('等{name}回应……', name=name))
+        way, *values = asked['go']
+        if way == 'cross' and values[-1].get('kind') == 'gate':
+            return dict(ready=True, text=say('{name}没有回应。再往前走，就一起出发。', name=name))
+        return dict(ready=True, text=say('{name}没有回应。再按一次，就一起走。', name=name))
 
     def answer_departing(self, j, value):
         """value: [ticket, whether this trainer comes along]"""
@@ -248,6 +286,12 @@ class Together:
                     and (self.fights[j] or self.results[j]
                          and self.now-self.pressed_at[j] < AWAY
                          and self.players[i]['region'] == self.players[j]['region']))
+
+    def mate_fight_view(self, i):
+        """What the battle keys lead to while the friend fights: 'help', 'wait', or None as usual."""
+        if not self.mate_fights(i):
+            return None
+        return 'help' if self.wild_fight(i) else 'wait'
 
     def waits(self, i, action, value):
         """Whether this action has to wait for the friend's battle; the trainer says so then."""

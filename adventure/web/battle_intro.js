@@ -1,5 +1,5 @@
 // Battle intro: a ball closes over the field, your partners jog through local scenery while the
-// opponent peeks from cover, and once the arena is ready it jumps out and the ball opens on the
+// opponent peeks from cover (a wild one) or stands there openly (everybody else), and once the arena is ready it jumps out and the ball opens on the
 // battle. Visuals only; engine.update() decides when it is ready and which line to show.
 //
 // Starting the arena (Godot compile, scene setup) blocks the main thread for up to seconds, so:
@@ -45,10 +45,15 @@ export function sceneryFor(look = {}, indoor = false, beach = false) {
   return 'grass'
 }
 // The line shown while waiting, picked by fight id so that both seats show the same one.
-export function introLine(id, { mine, foe, trial }) {
-  const lines = trial
-    ? [tr('{mine}往前站了一步！', { mine }), tr('{mine}深吸了一口气！', { mine }), tr('{mine}摩拳擦掌……', { mine })]
-    : [tr('草丛里好像有什么……'), tr('{mine}摩拳擦掌……', { mine }), tr('{mine}竖起了耳朵！', { mine }), tr('{foe}在偷偷看这边……', { foe })]
+// kind: who is met, see Trial.met on the server; 'wild' for the creatures of the field.
+export function introLine(id, { mine, foe, kind = 'wild' }) {
+  const ready = [tr('{mine}往前站了一步！', { mine }), tr('{mine}深吸了一口气！', { mine }), tr('{mine}摩拳擦掌……', { mine })]
+  const lines = {
+    duel: [tr('{mine}和{foe}面对面站好了！', { mine, foe }), tr('谁也不让谁，开始吧！'), tr('{mine}朝{foe}点了点头。', { mine, foe })],
+    gym: [...ready, tr('馆主战，开始了！')],
+    person: [...ready, tr('{foe}来到了对面！', { foe })],
+    story: [...ready.slice(0, 2), tr('{foe}就在眼前……', { foe }), tr('{foe}看了过来！', { foe })],
+  }[kind] || [tr('草丛里好像有什么……'), tr('{mine}摩拳擦掌……', { mine }), tr('{mine}竖起了耳朵！', { mine }), tr('{foe}在偷偷看这边……', { foe })]
   let h = 0
   for (const ch of String(id || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return lines[h % lines.length]
@@ -270,24 +275,29 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       loop(m.strip, heldFrames(m.n, m.w), m.n * 100)
       loop(m.hop, [{ transform: 'translateY(0)' }, { transform: 'translateY(' + -2 * unit + 'px)', offset: .5 }, { transform: 'translateY(0)' }], m.n * 50)
     })
+    const wild = (opts.kind || 'wild') === 'wild'
     const hide = bush(Math.round(unit * 1.5), kind, land, over?.tint), bw = parseFloat(hide.style.width), bh = parseFloat(hide.style.height)
-    const wrap = parts.bush = box('biHide', scene)
+    const wrap = parts.bush = box('biHide', wild ? scene : null)
     wrap.style.width = bw + 'px'
     place(wrap, W * .74 - bw / 2, line + 2 * unit)
     if (foe?.sheet) {
       const m = sprite(foe.sheet, unit, h, .16)
-      place(m.wrap, W * .74 - m.w / 2, line)
+      place(m.wrap, W * (wild ? .74 : .7) - m.w / 2, line)
       m.wrap.style.zIndex = 2
       scene.append(m.wrap)
       loop(m.strip, heldFrames(m.n, m.w), m.n * 160)
       // It crouches behind the cover, peeks and ducks again. Everything below the ground line is
       // clipped so it never shows under the cover.
       m.wrap.classList.add('biFoe')
-      m.wrap.style.clipPath = 'inset(-300% -50% ' + 4 * unit + 'px)' // shaking lifts the bottom edge a little, so clip a few pixels more
+      if (wild) m.wrap.style.clipPath = 'inset(-300% -50% ' + 4 * unit + 'px)' // shaking lifts the bottom edge a little, so clip a few pixels more
       const y = up => 'translateY(' + Math.round(m.tall - up) + 'px)' // height of the head above ground
       const low = y(bh * .7), peek = y(bh * .8 + m.tall * .38)
-      m.leap = [{ transform: low }, { transform: y(bh + m.tall * 1.15), offset: .6, easing: 'ease-in' }, { transform: y(bh * .75 + m.tall) }]
-      if (reduced()) m.hop.style.transform = peek
+      // Everybody else stands there in the open and only hops when it begins.
+      const stand = 'translateY(0)'
+      if (!wild) m.leap = [{ transform: stand }, { transform: 'translateY(' + -Math.round(m.tall * .3) + 'px)', offset: .5 }, { transform: stand }]
+      else m.leap = [{ transform: low }, { transform: y(bh + m.tall * 1.15), offset: .6, easing: 'ease-in' }, { transform: y(bh * .75 + m.tall) }]
+      if (!wild) m.hop.style.transform = stand
+      else if (reduced()) m.hop.style.transform = peek
       else m.peek = loop(m.hop, [{ transform: low }, { transform: low, offset: .3 }, { transform: peek, offset: .42 }, { transform: peek, offset: .7 }, { transform: low, offset: .82 }, { transform: low }], 1700)
       parts.foe = m
     }
@@ -337,6 +347,7 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     get busy() { return phase === 'closing' || phase === 'running' || phase === 'ending' },
     /* start({ id, width, height, shot, look, indoor, minutes, weather, team, foe, side, line, expected })
          shot       canvas with the field as the fight began, optional
+         kind       'wild' (hides behind cover) or who else is met, see introLine
          team, foe  { sheet } from art.walkStrip; sheet may be null */
     start(o) {
       api.stop()

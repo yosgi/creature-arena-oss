@@ -157,7 +157,7 @@ class Panels:
         text = say('对手是 Lv.{level} 的{foe}。{advice}', foe=FORMS[s['form']],
                    level=self.spot_level(i, s), advice=advice(self.players[i]['lead'], s['form']))
         if s['kind'] == 'gym' and any(cmd in ('fight', 'coop') for cmd, _ in buttons):
-            text += '\n馆主战无法撤退。落败会扣除一半金币。'
+            text += '\n馆主战开打以后就不能撤退了。落败会扣除一半金币。'
         return text
 
     def clue_panel(self, i, key):

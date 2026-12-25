@@ -7,6 +7,8 @@ from world.regions import (GATES, HEIGHT, OUTDOORS, ROOMS, TILE, TOWN, WIDTH, Z,
                            clear, neighbours, visible)
 
 LANDING = 6  # cells: how far around a crowded leader the companion is set down
+DOORSTEP = 46  # pixels: nearer than this to a door or an exit nobody is set down if there is other ground
+STAND_IN = 3  # cells: how far inside the exit people arrive, so that a nudge does not lead back out
 
 
 def inward(z, at):
@@ -76,29 +78,60 @@ class Roads:
             walls.update(closed(self, z))
         return walls
 
-    def companion_landing(self, origin, z, seat, inward=(0, 0)):
+    def arrival_place(self, z, seat, landing):
+        """Where whoever leads arrives on an outdoor map: some steps in from the exit, on the road if it
+        goes on, and away from every other exit.
+        """
+        start = center(*landing)
+        blocked, step = self.walls(seat, z), inward(z, landing)
+        gates = [center(g['x'], g['y']) for g in GATES[z]]
+        middle = WIDTH/2-landing[0], HEIGHT/2-landing[1]
+        steps = [step] if any(step) else sorted(((1, 0), (-1, 0), (0, 1), (0, -1)),
+                                                key=lambda s: -s[0]*middle[0]-s[1]*middle[1])
+        best, least = start, None
+        for turn, (dx, dy) in enumerate(steps):
+            for ahead in range(1, STAND_IN+1):
+                for side in (0, 1, -1, 2, -2):
+                    point = [start[0]+(dx*ahead+dy*side)*TILE, start[1]+(dy*ahead+dx*side)*TILE]
+                    if (not clear(point, z, blocked) or not visible(start, point, z, blocked)
+                            or self.hides(point, z, walking=True)):
+                        continue
+                    # Not further either, or a friend a little behind is no longer near when one turns back.
+                    near = min(dist(point, g) for g in gates)/TILE
+                    cost = (STAND_IN-near)*4 if near < STAND_IN else near-STAND_IN
+                    cost += abs(side)+turn*.1
+                    if least is None or cost < least:
+                        best, least = point, cost
+        return best
+
+    def companion_landing(self, origin, z, seat, inward=(0, 0), back=None):
         """Find free ground beside the leader for the companion after a door or a warp. inward: the
         way into the map from an exit; beside the exit itself a sidestep would lead back out.
-        Nobody is set down on an exit.
+        Nobody is set down on an exit. back: the exit both came by; the friend stays near it, too.
         """
         blocked, exits = self.walls(seat, z), {(g['x'], g['y']) for g in GATES[z]}
         dx, dy = inward
 
-        def free(point):
+        def free(point, room):
             return (clear(point, z, blocked) and visible(origin, point, z, blocked)
-                    and cell(point) not in exits and not self.hides(point, z, walking=True))
-        for ahead in (2, 1) if dx or dy else ():
-            for side in (2, -2, 1, -1, 0):
-                point = [origin[0]+(dx*ahead+dy*side)*TILE, origin[1]+(dy*ahead+dx*side)*TILE]
-                if free(point):
-                    return point
+                    and cell(point) not in exits and not self.hides(point, z, walking=True)
+                    and all(dist(point, center(*e)) > room for e in exits))
         gap = INDOOR_COMPANION_GAP if z >= OUTDOORS else OUTDOOR_COMPANION_GAP
         x, y = origin
-        for step in range(gap, 0, -TILE):
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                point = [x+dx*step, y+dy*step]
-                if free(point):
-                    return point
+        for room in (DOORSTEP, 0) if z < OUTDOORS else (0,):  # rather not right beside another exit or a door
+            for ahead in (1, 0, 2) if dx or dy else ():
+                for side in (2, -2, 1, -1, 0) if ahead else (2, -2):
+                    point = [x+(dx*ahead+dy*side)*TILE, y+(dy*ahead+dx*side)*TILE]
+                    if free(point, room):
+                        return point
+            ways = ((1, 0), (-1, 0), (0, 1), (0, -1))
+            if back:
+                ways = sorted(ways, key=lambda way: dist((x+way[0]*TILE, y+way[1]*TILE), back))
+            for step in range(gap, 0, -TILE):
+                for u, v in ways:
+                    point = [x+u*step, y+v*step]
+                    if free(point, room):
+                        return point
         # Everything beside the leader is taken: the nearest free cell that can be walked to.
         start = cell(origin)
         far, todo = {start: 0}, [start]
@@ -129,6 +162,8 @@ class Roads:
             self.stop(i)
             return False
         origin = self.players[i]['region']
+        place = (self.arrival_place(z, i, obj['landing']) if obj.get('kind') == 'gate' and z < OUTDOORS
+                 else center(*obj['landing']))
         pillion = self.rider_mate(i)  # on the same mount, which goes on (steed_carry)
         for seat in seats:
             self.stop(seat)
@@ -136,16 +171,18 @@ class Roads:
             follows = seat != i and pillion != seat
             if follows:
                 self.get_off(seat)  # first, for it sets the place beside the mount on the old map
-            a.update(region=z, pos=center(*obj['landing']), face=4 if z >= OUTDOORS else 0)
+            a.update(region=z, pos=list(place), face=4 if z >= OUTDOORS else 0)
             if follows:
-                a['pos'] = self.companion_landing(a['pos'], z, seat, inward(z, obj['landing']))
+                a['pos'] = self.companion_landing(a['pos'], z, seat, inward(z, obj['landing']),
+                                                   center(*obj['landing']))
             self.set_apart(seat)  # the friend or a resident may stand there already
-            self.brought_from[seat] = origin if follows else None
+            self.brought_from[seat] = origin  # back there only once the stick was let go (walking.py)
+            if obj.get('kind') == 'gate':
+                self.held_in[seat], self.held_way[seat] = z, self.stick[seat]
             self.arrived[seat] = self.now if follows else -9
             self.stood_clear[seat] = False
             # A refused exit leads back here (turn_back), not to a place of the last map.
-            step, land = inward(z, obj['landing']), center(*obj['landing'])
-            self.exit_from[seat] = [land[0]+2*TILE*step[0], land[1]+2*TILE*step[1]]
+            self.exit_from[seat] = list(place)
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1
             self.reach(seat, z)

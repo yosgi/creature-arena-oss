@@ -387,6 +387,43 @@ class Page(unittest.TestCase):
           out([third,res])""")
         self.assertEqual([['chip', 'extra', 'primary'], [True, False, True, False, True]], got)
 
+    def test_back_in_the_menu_closes_the_menu(self):
+        """The bar of one's own invitation lies in the menu: B there closes the menu and keeps the invitation."""
+        got = page("""
+          show(true); update(); el('pause').hidden=true; globalThis.matchMedia=()=>({matches:true}) // no exit animation
+          const sheet=el('fieldSheet'), take=el('declineTrip'), back=el('closeSheet'), bar=el('requestBar'); let count=0
+          sheet.tagName='DIALOG'; sheet.open=true; sheet.id='fieldSheet'; take.hidden=back.hidden=false
+          const list=[take,back]; sheet.querySelectorAll=()=>list; sheet.contains=e=>list.includes(e)
+          el('ui').querySelectorAll=q=>q==='dialog[open]'&&sheet.open?[sheet]:[]
+          el('ui').querySelector=q=>q==='dialog[open]'&&sheet.open?sheet:null
+          take.matches=q=>q.includes('#declineTrip.cancel'); back.matches=q=>q.includes('#closeSheet')
+          take.closest=q=>q.split(',').some(k=>k.trim()==='#requestBar')?bar:null
+          const before=[take.clicked||0,back.clicked||0]
+          pads.padInput({x:0,y:0,held:{},press:{b:true}})
+          out([(take.clicked||0)-before[0],(back.clicked||0)-before[1]])""")
+        self.assertEqual([0, 1], got)
+
+    def test_the_battle_key_says_what_it_does_while_the_friend_fights(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now; show(true)
+          const res=[], beast=mate=>s=>{const [x,y]=s.players[0].pos; s.scene.wild=[[901,'ampharos',x+20,y,6,0,5,.5,0,'',0,0,0,1,0,0,0,0,'weak',0]]; s.scene.trip.mateFight=mate}
+          for(const mate of [null,'help','wait']){update(beast(mate)); now+=600; frame(); update(beast(mate)); res.push([el('challenge').dataset.label,el('challenge').dataset.difficulty||''])}
+          out(res)""")
+        self.assertIn('野生宝可梦', got[0][0])
+        self.assertEqual('weak', got[0][1])
+        self.assertIn('去帮忙', got[1][0])
+        self.assertIn('还在战斗', got[2][0])
+        self.assertEqual(['', ''], [got[1][1], got[2][1]])
+
+    def test_a_shop_sells_nothing_to_the_presses_of_the_talk_before(self):
+        got = page("""
+          let now=performance.now(); performance.now=()=>now; show(true)
+          const shop=await import(url+'shop.js'), box={classList:{add(){},remove(){}}}
+          const buys=ms=>{now+=ms; return !shop.buyRests()}
+          const before=buys(0); shop.shopOpens(box)
+          out([before,buys(200),buys(300),buys(400),buys(700),buys(50)])""")
+        self.assertEqual([True, False, False, False, True, True], got)
+
     def test_the_press_that_closes_something_does_not_reach_the_keys_below(self):
         got = page("""
           let now=performance.now(); performance.now=()=>now; show(true)

@@ -53,6 +53,26 @@ const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
 const effectsOf = a => Object.fromEntries((a.effects || []).map(([k, s]) => [k, s]))
 
 // ---- Shop ----
+// A shop opens with the cursor on its first item. The presses that led through the talk must not buy it:
+// nothing is sold until no key was pressed for a moment.
+export const BUY_REST = 600 // ms
+let buyFrom = -Infinity, freshTimer = 0
+export function shopOpens(box) {
+  buyFrom = performance.now() + BUY_REST
+  box.classList.add('freshShop')
+  clearTimeout(freshTimer)
+  freshTimer = setTimeout(function calm() {
+    const left = buyFrom - performance.now()
+    if (left > 0) freshTimer = setTimeout(calm, left)
+    else box.classList.remove('freshShop')
+  }, BUY_REST)
+}
+export function buyRests() {
+  const now = performance.now()
+  if (now >= buyFrom) return false
+  buyFrom = now + BUY_REST
+  return true
+}
 export function shopPanel(a, panel, { send, beep, index, art, look, again }) {
   if (panel.offers.filter(([key]) => index.outfits?.[key]).length > 6) return boutique(a, panel, { send, beep, index, art, look, again })
   const badges = a.badges || 0, owned = a.wardrobe || []
@@ -77,7 +97,7 @@ export function shopPanel(a, panel, { send, beep, index, art, look, again }) {
     '</p><section id="shop">' + rows + '</section><div role="status" id="receipt">' + esc(panel.message) + '</div>'
   let buying = false
   $('shop').querySelectorAll('button').forEach(b => b.onclick = () => {
-    if (buying) return
+    if (buying || buyRests()) return
     buying = true
     // Keep the pressed button enabled, or the focus would jump to "back" and the next press would
     // close the shop.
