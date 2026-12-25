@@ -42,7 +42,7 @@ GUIDES = {
 class Room:
     leader = ''
     deck = 0  # this row or further north counts as standing before the leader
-    crowd = (0,)  # columns the leader and the creature beside them take up, from the stage
+    crowd = ((0, 0),)  # cells the leader and the creature beside them take up, from the stage
 
     def __init__(self, f, z):
         self.f, self.z = f, z
@@ -184,7 +184,7 @@ class Room:
         if self.stage['state'] == 'away':
             return []
         x, y = GYM_ROOMS['room.%s_gym' % self.leader]['stage']
-        return [(x+dx, y) for dx in self.crowd]
+        return [(x+dx, y+dy) for dx, dy in self.crowd]
 
     def act_out(self, state, line):
         self.stage = dict(state=state, at=self.f.now, line=line)
@@ -209,7 +209,7 @@ class Tide(Room):
     """
     leader = 'tide'
     deck = 6
-    crowd = (-1, 0, 1)  # web/rooms/gym_tide.js draws both beside the middle
+    crowd = ((0, 0), (1, 0), (2, 0), (1, -1), (2, -1))  # web/rooms/gym_tide.js draws both to the right of the middle
     TURN = 1.3  # from the bell to the change of the water
     MATE = 12  # how long a partner can hold the wheel
     MATE_MAX = 22  # it holds on a little longer while someone is still on the stones
@@ -265,6 +265,10 @@ class Tide(Room):
         """Everyone on the stones or the raft, including the solo companion."""
         return [i for i, p in enumerate(self.f.players)
                 if p['region'] == self.z and self.kind.get(cell(p['pos'])) == kind]
+
+    def reaches(self, i):
+        """She comes as soon as they are across: an empty stage looks as if nobody were at home."""
+        return self.f.players[i]['pos'][1] < center(0, 9)[1]-12 and not self.f.fights[i]
 
     def across(self):
         """Whether everyone in the room has crossed the stones, including the solo companion."""
@@ -350,6 +354,7 @@ class Wind(Room):
     """
     leader = 'wind'
     deck = 7
+    crowd = ((-1, 0), (0, 0), (1, 0), (-1, -1))  # gym_wind.js: Ampharos on the left of the middle, she on the right
     MAT, VANE = (6, 16), (19, 17)
     DIRS = {'up': (0, -1), 'down': (0, 1), 'left': (-1, 0), 'right': (1, 0)}
     NAMES = {'up': '上', 'down': '下', 'left': '左', 'right': '右'}
