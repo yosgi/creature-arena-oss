@@ -56,6 +56,21 @@ class TideStoryTest(unittest.TestCase):
             f.now += .5
             f.tide_tick(.5)
 
+    def test_nobody_stands_in_ampharos_or_hidden_behind_it(self):
+        f = self.setup_game(True)
+        x, y = f.dragon_cell()
+        for spot in ((x, y), (x, y-1)):
+            self.assertIn(spot, f.people_cells(TOWN))
+            for p in f.players:
+                p.update(region=TOWN, pos=center(*spot))
+            for _ in range(80):
+                f.tick(.075)
+            for p in f.players:
+                self.assertNotIn(cell(p['pos']), ((x, y), (x, y-1)), 'an old save is let out')
+        f.players[0]['pos'], f.players[1]['pos'] = center(x-1, y), center(x+1, y)
+        f.step_closer(0)  # a high five over its head
+        self.assertEqual([[], []], [way or [] for way in f.paths])
+
     def accept(self, i):
         self.look(i, 'tide_quest')
         self.resolve(i, 'accept')

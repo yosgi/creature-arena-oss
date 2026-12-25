@@ -38,8 +38,8 @@ def kept_free(z):
 
 
 KEPT, SOMEBODY = {}, {}  # by region, worked out once
-for _s in SPOTS.values():
-    if 'trainer' in _s or _s['id'] in PEOPLE_AT:
+for _s in SPOTS.values():  # `stays`: a large creature of a story that never leaves its place
+    if 'trainer' in _s or _s.get('stays') or _s['id'] in PEOPLE_AT:
         SOMEBODY.setdefault(_s['z'], []).append(_s)
 
 
@@ -72,6 +72,8 @@ class Somebody:
             here = self.place_now(s, z)
             if here:
                 out.append(center(here['x'], here['y']))
+                if s.get('stays'):  # so large that it hides whoever stands behind it
+                    out.append(center(here['x'], here['y']-1))
         for people in hooks('people'):
             out += people(self, z) or ()
         return out
