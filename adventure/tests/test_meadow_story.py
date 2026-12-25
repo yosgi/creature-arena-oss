@@ -339,6 +339,41 @@ class Push(unittest.TestCase):
         f.players[0].update(region=MEADOW, pos=center(40, 24))
         self.assertEqual('wind', goal()[0])
 
+    def test_it_does_not_wait_for_ever_for_two_who_went_away(self):
+        for way in ('bread', 'flute'):
+            f = game()
+            wake(f, way)
+            self.assertEqual('hands', f.road_move['phase'])
+            for p in f.players:
+                p['pos'] = center(20, 30)
+            run(f, 8)
+            self.assertIn('卡比兽', str(f.notices[0]))
+            self.assertEqual('hands', f.road_move['phase'])
+            self.assertTrue(run(f, 90, f.road_ready))
+            # Whoever comes back in time still sees it.
+            f = game()
+            wake(f, way)
+            before = [p['pos'] for p in f.players]
+            for p in f.players:
+                p['pos'] = center(20, 30)
+            run(f, 40)
+            for p, pos in zip(f.players, before):
+                p['pos'] = pos
+            self.assertTrue(run(f, 40, lambda: f.road_move['phase'] == 'show'))
+
+    def test_small_talk_is_silent_while_the_story_speaks(self):
+        f = game()
+        f.players[0]['pos'], f.players[1]['pos'] = center(33, 20), center(34, 20)
+        run(f, 5)
+        f.banter, f.banter_next = [(1, '这里的风好大！')], f.now
+        run(f, .2)
+        self.assertTrue(f.speech[1])
+        f.road_solve(0, 'flute', 'help')
+        for _ in range(80):
+            run(f, .1)
+            if any(row[0] in ('A', 'B') for row in f.mead_says):
+                self.assertFalse(any(f.speech))
+
     def test_its_hand_is_reached_from_every_side_in_every_nap(self):
         for way in (None, *NAPS):
             f = game()

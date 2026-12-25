@@ -181,6 +181,9 @@ SNACK_ALONE = {
     'flute': (('*', '它在打拍子！还是那支曲子，吃东西都没忘。'),),
     'lullaby': (('*', '等等，你是不是想在我手上画胡子？'),),
 }
+# Told to whoever went away in the middle of waking it, and after how many seconds; after AWAY it gets
+# up without them.
+WAITS, WAITS_AFTER, AWAY = {'bread': '卡比兽的鼻子还在动，它等着那块面包呢。', 'flute': '卡比兽竖着耳朵，等着听后半首呢。'}, 6, 60
 MUMBLES = ('……再来一碗……', '……那个也是我的……', '……左边一点……', '……呼……好吃……')
 
 # Ways out that are not open yet: where they lead, where one stands to look, what lies there and what

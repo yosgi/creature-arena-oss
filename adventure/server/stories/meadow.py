@@ -10,10 +10,10 @@ from math import atan2, dist, pi
 
 from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
-from stories.meadow_data import (ASIDE, BACK, BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANCE, FLUTE,
+from stories.meadow_data import (ASIDE, AWAY, BACK, BODY, CART_CELLS, CART_SPEED, CART_WAY, ENTRANCE, FLUTE,
                                  FLUTE_HEARD, FLUTE_TRY, FRONT, HANDS, HAND_AT, HAND_GAP, HAND_VERBS,
                                  HAND_WAIT, LOST, LOST_ALONE, MEADOW, MIDDLE, MILL, NAPS, PAW_REACH, RANCH, REACT, ROAD, SETTLED, SHUT, SHUT_CELLS,
-                                 SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, STEP_ASIDE, TOOTS, WALK_SPEED)
+                                 SHOW, SIDE, SNACK, SNACK_ALONE, SNACK_ENDS, STEP_ASIDE, TOOTS, WAITS, WAITS_AFTER, WALK_SPEED)
 from stories.meadow_flour import CART_PAUSE, DUE, FLOUR, MeadowFlour, SLEEPS, SLEEPS_HER, beside_gate
 from stories.meadow_folk import CARDS as FOLK_CARDS
 from stories.meadow_folk import FOLK, PU, MeadowFolk
@@ -225,10 +225,17 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         move = self.road_move
         near = [i for i in self.mead_here() if self.road_watching(i)]
         if not near:
-            if self.mead_here():
-                move['at'] = self.now  # it waits for whoever began to come back and see it
-                return
-            return self.road_leave()  # nobody is on the meadow: it is simply done
+            # It waits for whoever began to come back and see it, and lets them know; not for ever.
+            gone = self.now-move.setdefault('away', self.now)
+            if not self.mead_here() or gone > AWAY:
+                return self.road_leave()
+            move['at'] = self.now
+            if gone > WAITS_AFTER and not move.get('told') and move['method'] in WAITS:
+                move['told'] = True
+                for i in self.mead_here():
+                    self.notice(i, WAITS[move['method']])
+            return
+        move.pop('away', None)
         if not move['seats'] or move['seats'][0] not in near:
             # Whoever held the bread or the flute has left: the friend takes it over.
             move['seats'] = near+[i for i in move['seats'] if i not in near]
@@ -277,7 +284,7 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
         # What the three say about it is for those who watched and still stand there.
         self.mead_result = [i for i in move['seats'] if self.road_watching(i)]
         # Who was reading something else meanwhile cannot say how it went.
-        self.mead_watched = [i for i in self.mead_result if not self.reads(i) or self.solo]
+        self.mead_watched = [i for i in self.mead_result if not self.reads_own(i) or self.solo]
         self.tick_result()
 
     def tick_result(self):

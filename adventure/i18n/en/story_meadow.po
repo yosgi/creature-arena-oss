@@ -24,16 +24,16 @@ msgid "捡起来吹吹看"
 msgstr "Pick it up and try"
 
 #: server/stories/meadow.py
+msgid "大手掌"
+msgstr "Big paw"
+
+#: server/stories/meadow.py
 msgid "一起推"
 msgstr "Push together"
 
 #: server/stories/meadow.py
 msgid "推推看"
 msgstr "Push it"
-
-#: server/stories/meadow.py
-msgid "大手掌"
-msgstr "Big paw"
 
 #: server/stories/meadow.py
 msgid "软软的肚子"
@@ -581,6 +581,14 @@ msgstr "It’s tapping the beat! Still the same tune, even while eating."
 #: server/stories/meadow_data.py
 msgid "等等，你是不是想在我手上画胡子？"
 msgstr "Wait, are you trying to draw a moustache on my hand?"
+
+#: server/stories/meadow_data.py
+msgid "卡比兽的鼻子还在动，它等着那块面包呢。"
+msgstr "Snorlax is still sniffing. It’s waiting for that bread."
+
+#: server/stories/meadow_data.py
+msgid "卡比兽竖着耳朵，等着听后半首呢。"
+msgstr "Snorlax is all ears. It’s waiting for the rest of the song."
 
 #: server/stories/meadow_data.py
 msgid "……再来一碗……"
