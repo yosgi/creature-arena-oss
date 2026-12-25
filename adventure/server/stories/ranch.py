@@ -46,10 +46,11 @@ LEAD = 'ranch_lead'
 HERDER_BESIDE = (32, 31)  # in front of the parasol; ranch_people.js knows it too
 # A'Xiang and Xiaomang run off along the southern road.
 RUN_FROM, RUN_TO = (33, 29), (32, 41)
+RUN_ROUND = (30, 31)  # round the lamb, and not through it
 RUN_SPEED = 130
 
 
-RUN_PATH = trail(RUN_FROM, RUN_TO)
+RUN_PATH = trail(RUN_FROM, RUN_ROUND)+trail(RUN_ROUND, RUN_TO)[1:]
 # Before they run, the coins go back and Xiaomang bows. Xiaomang also starts half a beat later.
 RUN_WAIT = 3.4
 RUN_TIME = RUN_WAIT + trail_time(RUN_PATH, RUN_SPEED) + .6
@@ -65,7 +66,7 @@ OFFER = (
     ('阿响', '别别别，门锁着呢！你们先垫上，羊要紧。不够也行，身上有多少先给我多少。', 'axiang:block xiaomang:sigh'),
 )
 CALLING = (
-    ('旁白', '前面有个人急得直跳，脚边趴着一只小羊，一动不动。', 'axiang:wave'),
+    ('旁白', '前面有人朝这边喊，听着很急。他脚边趴着一只小羊，一动不动。', 'axiang:wave'),
     ('阿响', '喂！那边的训练家！快过来看看这只羊！', 'axiang:cheer xiaomang:away'),
     ('B', '好像出事了。过去看看吧。'),
 )
@@ -210,7 +211,7 @@ class RanchStory:
                 for seat in [i]+[j for j in self.team(i)[1:] if CALL not in self.seen[j]
                                  and (self.offline[j] or self.players[j]['region'] != RANCH)]:
                     self.seen[seat][CALL] = 1
-                    self.record(seat, '有人在牧场里急得直跳，脚边趴着一只叫不醒的小羊。')
+                    self.record(seat, '有人在牧场里着急地喊人，脚边趴着一只叫不醒的小羊。')
                 self.want_save = True
                 self.tide_open(i, CALL)
                 self.offered[i] = self.ticket
@@ -521,6 +522,9 @@ def register(places):
     places.spot(SHEEP, RANCH, 33, 32, '小卷', 'clue', 'mareep')
 
 
+ROPE_POSTS = {(61, y) for y in (23, 24, 25, 26)}  # the rope across the road east, rope() in ranch_motion.js
+
+
 def after_battle(field, trial, outcome):
     if trial.site['id'] == FRAUD and outcome == 'A':
         field.ranch_won(trial.seats)
@@ -584,6 +588,7 @@ EPISODE = Episode(
     after_battle=after_battle,
     results={'ranchStory': result_closed},
     opens=lambda f: OPENED if FRAUD in f.flags else set(),
+    walls=lambda f, z: ROPE_POSTS if z == RANCH and not f.gate_open(RANCH, Z('starfall_lake')) else (),
     opened=lambda f, i, key: f.ranch_met(i, key),
     view=lambda f, i, z: ranch_stage.view(f, z),
     playing=ranch_stage.playing,

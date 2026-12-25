@@ -316,6 +316,18 @@ msgid "五下！！雨都没它跳得快。"
 msgstr "Five skips!! Even the rain can't keep up."
 
 #: server/world/maps/ranch.py
+msgid "两下。剩下的全是雨点跳的。"
+msgstr "Two. The rest were all raindrops."
+
+#: server/world/maps/ranch.py
+msgid "七下！！连雨点都让开了。"
+msgstr "Seven!! Even the raindrops made way."
+
+#: server/world/maps/ranch.py
+msgid "四下，还不赖。"
+msgstr "Four. Not bad."
+
+#: server/world/maps/ranch.py
 msgid "两块石片一前一后，跳成了两串圈圈。"
 msgstr "Two stones, one after the other, leave two chains of rings."
 

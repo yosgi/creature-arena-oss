@@ -118,10 +118,16 @@ def shape(rows, pave):
                 for x in range(max(2, int(u-2)), min(WIDTH-2, int(u+3))):
                     if hypot(x-u, y-v) < half:
                         rows[y][x] = '='
-    # The roads that are not open from the beginning leave between two rocks and between two trees, so
-    # that one gate closes each of them.
-    for x in (31, 33):
-        rows[3][x], rows[43][x], rows[44][x] = 'R', 'T', 'T'
+    # The roads that are not open from the beginning leave between two rocks and between two trees, where
+    # one gate closes each of them (ROAD_ENDS in zones.py). Behind it only the road goes on into the wood.
+    for x in range(26, 39):
+        rows[1][x] = rows[2][x] = '=' if x == 32 else 'T'
+    for x in (28, 29, 30, 31, 33, 34, 35):
+        rows[43][x] = rows[44][x] = rows[45][x] = 'T'
+    rows[3][31] = rows[3][33] = 'R'
+    # The barn of the gym is higher than its cells: nobody walks about behind its roof.
+    for y in (5, 6, 7):
+        rows[y][20:27] = '#'*7
     # In the south-west the hill drops to the windmill meadow: a view, not ground to walk on.
     for y in range(VIEW[1], VIEW[3]+1):
         rows[y][VIEW[0]:VIEW[2]+1] = '#'*(VIEW[2]-VIEW[0]+1)
@@ -132,7 +138,8 @@ def quiet(x, y):
     return (20 <= x <= 47 and 19 <= y <= 33 or 11 <= x <= 20 and 15 <= y <= 30
             or 16 <= x <= 30 and 7 <= y <= 15 or 36 <= x <= 49 and 33 <= y <= 43
             or 3 <= x <= 19 and 27 <= y <= 43 or 40 <= x <= 48 and 9 <= y <= 17
-            or x >= 50 and 21 <= y <= 28)
+            or x >= 50 and 21 <= y <= 28
+            or 33 <= x <= 36 and 33 <= y <= 38)  # at the sheepwash one would seem to stand in the water
 
 
 def wall(kind, x0, x1, y):
@@ -178,7 +185,7 @@ SOLID = {
     'linepost': [(0, 0)], 'milkcans': [(0, 0), (1, 0)], 'yardlamp': [(0, 0)], 'haycart': [(0, 0), (1, 0), (2, 0)],
     'windharp': [(0, 0), (1, 0)], 'feedpost': [(0, 0)], 'churn': [(0, 0)], 'cheeserack': [(0, 0), (1, 0)],
     'cellar': [(0, 0), (1, 0)], 'hayrack': [(0, 0), (1, 0)], 'appletree': [(0, 0)], 'herbbed': [(0, 0), (1, 0)],
-    'herbtable': [(0, 0)], 'leanto': [(0, 0), (1, 0), (2, 0)], 'bottles': [(0, 0)], 'kitetree': [(0, 0)],
+    'herbtable': [(0, 0)], 'leanto': [(0, 0), (1, 0), (2, 0)], 'bedshed': [(0, 0), (1, 0), (2, 0)], 'bottles': [(0, 0)], 'kitetree': [(0, 0)],
     'kennel': [(0, 0)], 'milestone': [(0, 0)], 'trough': [(0, 0), (1, 0)], 'vegetables': [(0, 0), (1, 0)],
     'willow': [(0, 0)], 'reeds': [(0, 0)], 'sheepwash': [(0, 0), (1, 0), (0, -1), (1, -1)],
     'clamp': [(0, 0), (1, 0)], 'hurdles': [(0, 0)], 'reedbench': [(0, 0), (1, 0)], 'stook': [(0, 0)],
@@ -221,7 +228,7 @@ PROPS = [
     ('bottles', 45, 35), ('trough', 38, 42), ('leanto', 45, 40), ('lambstep', 41, 41),
     # ---- Herb garden and the straw bed of the old sheep ----
     *woven((40, 23, 45, 23)),
-    ('herbbed', 41, 24, 0), ('basket', 43, 24), ('herbbed', 44, 24, 1), ('herbtable', 41, 27), ('leanto', 45, 27),
+    ('herbbed', 41, 24, 0), ('basket', 43, 24), ('herbbed', 44, 24, 1), ('herbtable', 41, 27), ('bedshed', 43, 27),
     # ---- Cheese terrace and mine road ----
     ('windpump', 38, 7), ('trough', 40, 8), ('churn', 46, 12), ('cheeserack', 37, 11), ('milkcans', 38, 10), ('windbird', 34, 12, 3),
     # ---- Hay meadow ----
@@ -325,9 +332,11 @@ PLAY = [
          still=True, hours=[(18.2, 5.8, ('小羊挤在草堆里睡着了。明天再喂吧。', '嘘。最小的那只在梦里咂了咂嘴。'))]),
     dict(id='ranch_stones', at=(47, 31), wide=(-1, 0), do='try', verb='打水漂', name='小石片',
          work=[(9, -13, 6), (-13, 14, 6)], first=True, face=6,
+         after=(1.7, 1, 2.1, 1.3, 2.7, 1.9),  # when the last hop is over, HOPS in ranch_motion.js
          turns=('一、二、三。三下！', '扑通。一下。', '一、二、三、四、五！五下！', '两下。水里有谁吐了个泡泡。',
                 '七下！！快到对岸了！', '四下，不赖。'),
-         turns_rain=('三下。水面全是雨点的圈圈，分不清哪几个是你的。', '扑通。一下。', '五下！！雨都没它跳得快。'),
+         turns_rain=('三下。水面全是雨点的圈圈，分不清哪几个是你的。', '扑通。一下。', '五下！！雨都没它跳得快。',
+                     '两下。剩下的全是雨点跳的。', '七下！！连雨点都让开了。', '四下，还不赖。'),
          pair='两块石片一前一后，跳成了两串圈圈。'),
     dict(id='ranch_reeds', at=(54, 40), wide=(0, 1), do='build', verb='扎一捆', name='芦苇', top=5,
          work=[(-14, 2, 6), (38, 2, 2)],
@@ -347,13 +356,13 @@ PLAY = [
          pair='两只靴子一起缩了回去。草堆笑得直掉草。',
          hours=[(19, 5, ('靴子还在，旁边多了一盏小灯。谁给他留的呀。',))]),
     # Closed roads: only there while the way is shut.
-    dict(id='ranch_north', at=(32, 5), wide=(-1, 1), do='look', verb='看看', name='关着的栅栏',
+    dict(id='ranch_north', at=(32, 4), wide=(-1, 1), do='look', verb='看看', name='关着的栅栏',
          until='moonview_cave',
          lines=dict(day='栅栏闩着。山上的井道还没通，风倒是从缝里挤过去了。', night='栅栏后面黑黑的，风从山上下来，凉凉的。')),
-    dict(id='ranch_south', at=(32, 41), wide=(-1, 1), do='look', verb='看看', name='关着的栅栏', face=0,
+    dict(id='ranch_south', at=(32, 42), wide=(-1, 1), do='look', verb='看看', name='关着的栅栏', face=0,
          until='white_sand',
          lines=dict(day='栅栏闩着，上面挂了一只羊铃。等羊群要去海边了，才会打开。', night='羊铃轻轻响了一下。去海边的路，还在睡觉。')),
-    dict(id='ranch_east', at=(59, 24), wide=(-1, 1), do='look', verb='看看', name='拦路的绳子', face=6,
+    dict(id='ranch_east', at=(60, 24), wide=(0, 0), do='look', verb='看看', name='拦路的绳子', face=6,
          until='starfall_lake',
          lines=dict(day='绳上挂着块木片，「芦苇径水深，先别走」。再过去全是芦苇，看不见路。',
                     night='布条在风里轻轻地拍。绳子那头黑乎乎的，只听见芦苇响。',

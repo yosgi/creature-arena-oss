@@ -441,6 +441,11 @@ def neighbours(x, y):
     yield x, y-1
 
 
+# Where a road goes on beyond the cell people arrive on: the cell that leaves the map, at the gate or the
+# last tree one sees, so that nobody stands beside a road that is still in the picture. (zone, road).
+ROAD_ENDS = {('ranch', '芦苇径'): (61, 24), ('ranch', '牧场井道'): (32, 3), ('ranch', '牧羊道'): (32, 43)}  # i18n: skip
+
+
 # Gates drawn as a jetty with a boat.
 FERRIES = {'潮汐渡口', '湖上渡船'}  # i18n: skip
 
@@ -451,6 +456,7 @@ def gates():
         if len(ends) == 1:
             ends = list(ends[0])
         for source, dest, (x, y), landing in [(a, b, *ends), (b, a, *ends[::-1])]:
+            x, y = ROAD_ENDS.get((REGION_IDS[source], name), (x, y))
             result[source].append(dict(x=x, y=y, to=dest, landing=landing, name=name, kind='gate',
                                        ferry=name in FERRIES))
     for i, (z, x, y, kind, name, *_) in enumerate(ROOMS):

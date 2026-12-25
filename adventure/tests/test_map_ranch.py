@@ -12,7 +12,7 @@ from activities import map_play as P
 from activities import steeds
 from activities.life import HOUR
 from world import map_detail as D
-from world.regions import MAPS, PASSABLE, Z, center, neighbours
+from world.regions import GATES, MAPS, PASSABLE, Z, center, neighbours
 
 from picture import draw, game
 from test_mounts import field
@@ -242,6 +242,7 @@ class Play(unittest.TestCase):
         f = self.f
         f.players[seat].update(region=RANCH, pos=list(center(*HERE[key]['at'])))
         f.play_use(seat, key)
+        f.play_say(f.now+9)  # some speak only when it has happened
         return f.notices[seat][1]
 
     def row(self, key):
@@ -260,6 +261,17 @@ class Play(unittest.TestCase):
                 self.assertEqual(list(s['turns']), said)
                 self.assertEqual(len(s['turns'])-1, self.row(key)['n'])
                 self.assertNotIn('two', self.row(key))
+
+    def test_the_hops_are_counted_after_the_stone(self):
+        f = self.f
+        self.assertEqual(len(HERE['ranch_stones']['turns']), len(HERE['ranch_stones']['turns_rain']))
+        f.players[0].update(region=RANCH, pos=list(center(*HERE['ranch_stones']['at'])))
+        f.notices[0] = [0, '', None]
+        f.play_use(0, 'ranch_stones')
+        f.play_say(f.now+1)
+        self.assertEqual('', f.notices[0][1])
+        f.play_say(f.now+2)
+        self.assertIn(f.notices[0][1], (*HERE['ranch_stones']['turns'], *HERE['ranch_stones']['turns_rain']))
 
     def test_both_at_once_is_something_else(self):
         for key, s in HERE.items():
@@ -348,6 +360,26 @@ class Play(unittest.TestCase):
         self.assertGreater(moved[0][1], feet+40)
         self.assertLess(moved[0][1], feet+75)
         self.assertEqual([[132, 684]]*2, moved[1:])
+
+    def test_nobody_gets_round_a_closed_road(self):
+        """Behind each closed gate lies only the road into the wood: no step leads past the bars or the rope."""
+        from stories.ranch import ROPE_POSTS
+        f, rows = field(True, None), MAPS[RANCH]['rows']
+        ends = {(32, 3), (32, 43), (61, 24)}
+        self.assertLessEqual(ends, {(g['x'], g['y']) for g in GATES[RANCH]})
+        f.tide_story['active'] = True
+        with mock.patch.object(f, 'gate_open', lambda *a: False):
+            walls = set(f.walls(0, RANCH))
+        self.assertLessEqual(ROPE_POSTS, walls)
+        seen, todo = {(32, 24)}, deque([(32, 24)])
+        while todo:
+            x, y = todo.popleft()
+            for q in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
+                if q not in seen and q not in walls and rows[q[1]][q[0]] in PASSABLE:
+                    seen.add(q)
+                    todo.append(q)
+        self.assertFalse(seen & ends)
+        self.assertFalse([q for q in seen if q[1] < 3 and 26 <= q[0] <= 38 or q[1] > 42 and q[0] > 26 and q[0] < 38 or q[0] > 61])
 
     def test_closed_roads_have_a_gate_until_they_open(self):
         ids = {'ranch_north', 'ranch_south', 'ranch_east'}

@@ -34,7 +34,7 @@ const wattleFace = (p, x0, x1, top) => {
 const can = (p, x, y, s = 1) => { p.post(x - 6 * s, y - 14 * s, Math.round(12 * s), Math.round(14 * s), TIN, 0); p.ball(x, y - 14 * s, 6 * s, 3 * s, TIN); p.post(x - 3 * s, y - 20 * s, Math.round(6 * s), Math.round(6 * s), TIN, 0); p.ball(x, y - 20 * s, 4.6 * s, 2, TIN); p.fill(x - 6 * s, y - 9 * s, 12 * s, 1, TIN, 1); p.line(x - 7 * s, y - 14 * s, x - 5 * s, y - 18 * s, TIN, 2) }
 const wool = (p, blobs, noise = .55) => blobs.forEach(([x, y, r, s = .8]) => p.ball(x, y, r, r * s, WOOL, { noise, lo: 2 }))
 const wheel = (p, x, y, r) => { p.ball(x, y, r, r, DARK, { flat: .6 }); p.ball(x, y, r - 2.5, r - 2.5, '#5c4a40', { flat: 1, lo: 1 }); for (let n = 0; n < 4; n++) { const a = n * Math.PI / 4 + .2; p.line(x - Math.cos(a) * (r - 2), y - Math.sin(a) * (r - 2), x + Math.cos(a) * (r - 2), y + Math.sin(a) * (r - 2), WOOD, 4) } p.ball(x, y, 2.2, 2.2, IRON) }
-const heap = (p, x0, x1, h, seed) => { for (let x = x0; x <= x1; x++) { const u = (x - (x0 + x1) / 2) / ((x1 - x0) / 2), top = -h * Math.sqrt(Math.max(0, 1 - u * u)) - (h2(x, 1, seed) - .5) * 3; for (let y = Math.round(top); y <= 0; y++) this_set(p, x, y, K(STRAW), 3.8 - u * 1.2 + (y + h) / h * -.8 + (h2((x + (y >> 1)) >> 1, y >> 2, seed) - .5) * 2) } }
+const heap = (p, x0, x1, h, seed, d = 0) => { for (let x = x0; x <= x1; x++) { const u = (x - (x0 + x1) / 2) / ((x1 - x0) / 2), top = -h * Math.sqrt(Math.max(0, 1 - u * u)) - (h2(x, 1, seed) - .5) * 3; for (let y = Math.round(top); y <= 0; y++) this_set(p, x, y + d, K(STRAW), 3.8 - u * 1.2 + (y + h) / h * -.8 + (h2((x + (y >> 1)) >> 1, y >> 2, seed) - .5) * 2) } }
 
 const props = {
   // Variants 0-2 along the wall, 3 the western and 4 the eastern end, 5 the northern end, 6 going
@@ -209,7 +209,9 @@ const props = {
     p.plank(-14, -4, 50, 5, '#a97c50', 4); p.plank(-14, -1, 50, 3, '#a97c50', 2); p.edge().shadow(12, 1, 26, 3)
   }],
   herbtable: [46, 58, 22, 50, p => { p.plank(-14, -18, 29, 4, WOOD, 4); p.post(-12, -14, 3, 15, WOOD, .2); p.post(10, -14, 3, 15, WOOD, .2); ;[['#7fb7a0', -9], ['#c98a3a', -3], ['#8a6aa8', 3]].forEach(([c, x]) => { p.fill(x - 2, -25, 5, 7, c, 3); p.fill(x - 2, -25, 2, 7, c, 5); p.fill(x - 1, -28, 3, 3, TAN, 3) }); p.post(-13, -46, 2, 28, WOOD, 0); p.post(12, -46, 2, 28, WOOD, 0); p.plank(-15, -47, 31, 3, WOOD, 4); bunch(p, -7, -42, '#8a6aa8'); bunch(p, 0, -42, '#7f9f4a', 11); bunch(p, 7, -42, '#d9a94a'); p.ball(10, -20, 4, 3, GREY); p.edge().shadow(1, 1, 18, 4) }],
-  leanto: [96, 70, 22, 60, p => { boards(p, -10, -34, 68, 34, '#8a6a4c', { size: 7, seed: 12 }); tint(p, -10, -34, 68, 34, .62); heap(p, -8, 56, 13, 5); for (const x of [-12, 56]) p.post(x, -36, 5, 37, DARK, .2); p.edge(); thatch(p, -52, -33, y => [-14 - (y + 52) * .25, 62 + (y + 52) * .25], STRAW, { seed: 7, course: 9, bow: 1 }); p.edge().shadow(24, 1, 42, 6) }],
+  leanto: [96, 70, 22, 60, p => shed(p, 0)],
+  // The same, one cell further forward than its wall: Baitang's straw bed lies under the eaves.
+  bedshed: [96, 92, 22, 60, p => shed(p, 18)],
   bottles: [40, 46, 20, 40, p => { p.post(-10, -26, 3, 27, WOOD, .2); p.post(8, -26, 3, 27, WOOD, .2); p.plank(-12, -28, 25, 3, '#5fa3c0', 4); p.plank(-12, -11, 25, 3, '#5fa3c0', 3); for (const x of [-6, 0, 6]) { p.fill(x - 2, -22, 5, 11, '#fffaf0', 4); p.fill(x + 1, -22, 2, 11, '#fffaf0', 2); p.fill(x - 1, -25, 3, 3, '#e8a06a', 3) } p.edge().shadow(1, 1, 13, 3) }],
   // Grown crooked on purpose of nobody: the branch that keeps kites.
   kitetree: [104, 112, 46, 104, p => { const bark = '#7c6048'; for (let y = 0; y <= 44; y++) { const m = -6 * Math.sin(y / 44 * 2.4), q = 6 - y * .05 + (y < 6 ? (6 - y) * .7 : 0); for (let x = m - q; x <= m + q; x++) this_set(p, x, -y, K(bark), (x < m - q * .3 ? 4 : x < m + q * .3 ? 3 : 1.8) - (h2(Math.round(x), y >> 2, 3) < .28 ? 1 : 0)) } p.line(-4, -40, -26, -46, bark, 3, 4); p.line(0, -40, 26, -56, bark, 2, 4); p.edge(); p.leaves([[4, -72, 24], [-20, -62, 16], [28, -66, 17], [-4, -86, 15], [16, -84, 14], [-32, -54, 10]], '#5f9a4a', 61); p.edge().shadow(4, 1, 34, 8) }],
@@ -300,5 +302,10 @@ const props = {
     for (let i = 0; i < 5; i++) { const y = -8 - i * 17, w = 16 - (8 + i * 17) * .14; p.line(-w, y, w, y - 1, IRON, 4, 2); p.line(-w, y, w - 2, y - 16, IRON, 2); p.line(w, y, -w + 2, y - 16, IRON, 2) }
     p.plank(-8, -93, 17, 4, WOOD, 4); p.line(0, -92, 0, 0, IRON, 4); for (const s of [-1, 1]) p.fill(s * 17 - 3, -3, 7, 5, STONE, 3); p.edge().shadow(2, 1, 24, 6)
   }],
+}
+function shed(p, d) {
+  boards(p, -10, -34 + d, 68, 34, '#8a6a4c', { size: 7, seed: 12 }); tint(p, -10, -34 + d, 68, 34, .62); heap(p, -8, 56, 13, 5, d)
+  for (const x of [-12, 56]) p.post(x, -36 + d, 5, 37, DARK, .2)
+  p.edge(); thatch(p, -52 + d, -33 + d, y => [-14 - (y - d + 52) * .25, 62 + (y - d + 52) * .25], STRAW, { seed: 7, course: 9, bow: 1 }); p.edge().shadow(24, 1 + d, 42, 6)
 }
 export default props
