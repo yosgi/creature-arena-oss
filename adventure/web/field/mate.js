@@ -11,6 +11,7 @@ const bond = () => state?.scene?.trip?.bond || null
 const friend = () => state.players[1 - seat].name || tr('好友')
 const STAND = 900 // ms without walking or talking before the friend is offered, so skipping lines never opens it
 const SCENE = 1800 // the same after a scene of a story, whose last picture is still being looked at
+const GONE = 1500 // the same after the button was for somebody or something: they may only have walked on
 const ANSWER = { five: tr('击掌！'), eat: tr('一起吃'), race: tr('比就比！'), gift: tr('收下') }
 const ICONS = {
   five: '<path d="M7 12V6a1.4 1.4 0 0 1 2.8 0v4-6a1.4 1.4 0 0 1 2.8 0v6-5a1.4 1.4 0 0 1 2.8 0v6-3a1.4 1.4 0 0 1 2.8 0v7c0 4-2.3 6-5.6 6-3 0-4.5-1.3-6-4l-2.2-4c-.8-1.5 1.2-2.5 2.2-1.2Z" fill="#ffd9a8"/>',
@@ -24,23 +25,26 @@ const icon = id => '<svg aria-hidden="true" viewBox="0 0 24 24" stroke="#17282e"
 // ---- The action button ----
 let stoodAt = 0, was = ''
 // Fills what is free on the action keys: {primary, chip} as decided so far, changed in place. An
-// invitation of the friend may take the small button, except from a throw or the way out of a doorway; the general offer only an empty main button.
-// scene: a story shows something around this trainer.
+// invitation of the friend may take the small button, except from a throw; the general offer only an
+// empty main button.
+// scene: a story shows something around this trainer. facing: false when they look
+// elsewhere. around: something to use, or somebody, is near (nearby.js), so the key is not for the friend.
 // Returns {label, quiet, offer} or null.
 export function pickMate(r, o, t = now()) {
-  const { b, me, moving, busy, scene } = o
+  const { b, me, moving, busy, scene, facing, around } = o
   // Whoever presses the key again and again for something that has just gone does not mean the friend.
   if (moving || busy || r.primary) stoodAt = Math.max(stoodAt, t)
+  if (r.primary === 'interact' || r.primary === 'ride') stoodAt = Math.max(stoodAt, t + GONE - STAND)
   if (scene) stoodAt = Math.max(stoodAt, t + SCENE - STAND)
   if (!b?.near) return null
   const offer = b.offer
   if (offer && offer.by !== me) {
     if (!r.primary) r.primary = 'mate'
-    else if (r.chip !== 'throw' && !r.door) r.chip = 'mate'
+    else if (r.chip !== 'throw') r.chip = 'mate'
     else return null
     return { offer: offer.id, kind: offer.kind, label: ANSWER[offer.kind], quiet: false }
   }
-  if (r.primary || busy || offer || t - stoodAt < STAND) return null
+  if (r.primary || busy || offer || facing === false || around || t - stoodAt < STAND) return null
   r.primary = 'mate'
   return { label: tr('找{name}', { name: o.name }), quiet: true }
 }

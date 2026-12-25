@@ -9,7 +9,7 @@ import { storyActive } from './dialogue.js'
 import { arriving } from './arriving.js'
 import { formName } from './creature_card.js'
 import { $, send, DIFFICULTY_LABEL } from './context.js'
-import { target, inReach, facingTarget, interactPick, deskNear } from './nearby.js'
+import { target, inReach, facingTarget, interactPick, deskNear, crowded } from './nearby.js'
 
 // actions.decide chooses primary and secondary action among interaction target, wild creature,
 // friend and counter; this places their buttons at the lower right. The button ids (#inspectPlace,
@@ -38,6 +38,7 @@ globalThis.requestAnimationFrame?.(function look(){
   resting=rest<1
   requestAnimationFrame(look)
 })
+const FACE_TO_FACE=14 // pixels: two who stand in each other face each other
 export let actionPrev=null, actionNow={primary:null,chip:null}
 function setLabel(el,icon,verb,detail) {
   const key=icon+'|'+verb+'|'+detail
@@ -57,15 +58,16 @@ function setLabel(el,icon,verb,detail) {
     el.append(small)
   }
 }
+const facingTo=(p,q)=>{
+  const dx=q.pos[0]-p.pos[0], dy=q.pos[1]-p.pos[1]
+  return Math.hypot(dx,dy)<FACE_TO_FACE || facingTarget(p.face,dx,dy)
+}
 // joining: the friend's battle that this trainer may join now, or nothing.
 export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   const a=s.scene, peer=s.players[1-me]
   const fishing=!!a.lines[me]
   const r=actions.decide({
     fishing,
-    // Compared with wild creatures only people and signs count as talking (24 px nearer); story
-    // spots rank with doors and items (12 px), so that a creature beside you comes before a story
-    // item further away.
     interact:actions.interactCandidate(interactPick),
     wild:target && {d:dist(target),front:facingTarget(s.players[me].face,target[2]-x,target[3]-y),reach:inReach(target),down,rate:target[7],reason:target[9],empty},
     peer:peer && {couch:document.documentElement.hasAttribute('data-couch'),solo:s.solo,trip:a.trip,me:s.players[me],peer,region,
@@ -74,7 +76,8 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   },actionPrev)
   actionPrev=r.primary
   const rides=fishing?[]:mounts.pickRide(r,mounts.offers(index,a),interactPick?.kind,!!(r.primary||target))
-  mateNow=fishing?null:pickMate(r,{b:a.trip?.bond,me,name:peer?.name||tr('好友'),moving:s.players[me].moving||peer?.moving,busy:!!target||!!a.joinWild||storyActive()||!!a.trip?.eggs?.hint?.[me]||!!a.trip?.eggs?.scene,scene:!!a.trip?.hush?.[me]})
+  mateNow=fishing?null:pickMate(r,{b:a.trip?.bond,me,name:peer?.name||tr('好友'),moving:s.players[me].moving||peer?.moving,busy:!!target||!!a.joinWild||storyActive()||!!a.trip?.eggs?.hint?.[me]||!!a.trip?.eggs?.scene,scene:!!a.trip?.hush?.[me],
+    facing:!!peer && facingTo(s.players[me],peer),around:crowded})
   const ball=a.trip?.eggs?.ball?.[me]
   actions.ballChip(r,{ball,quiet:fishing||storyActive()})
   actions.joinFirst(r,!!joining && !fishing)
@@ -122,7 +125,7 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
 // "continue". Talking, looking and doors answer at once.
 export function tooEarly(e) {
   const key=e.target.closest?.('[data-slot]'), slot=key?.dataset.slot, now=performance.now()
-  const since=slot==='extra'?extraAt:key?.id==='joinWild'?joinAt:slot==='primary'&&['challenge','throwBall'].includes(key.id)?-Infinity:null
+  const since=slot==='extra'?extraAt:key?.id==='joinWild'?joinAt:key?.id==='throwBall' || slot==='primary'&&key.id==='challenge'?-Infinity:null
   if(since===null || now-Math.max(coveredAt,since)>=actions.JOIN_AFTER) return
   e.stopImmediatePropagation()
   e.preventDefault()
@@ -130,7 +133,8 @@ export function tooEarly(e) {
 // Target of the primary key: people and creatures get an outline, objects a ring at their feet.
 // couch.js takes it every frame for the other layer (drawFocusFor in world/overlays.js).
 export function ownFocus() {
-  return { primary: actionNow.primary?.startsWith('ride') || ['mate','join'].includes(actionNow.primary) ? null : actionNow.primary, pick: actionNow.primary==='join' ? null : interactPick, wild: target?.[0] ?? null, difficulty: target?.[18] }
+  const primary=actionNow.primary || (actionNow.chip==='throw' ? 'throw' : null)
+  return { primary: primary?.startsWith('ride') || ['mate','join'].includes(primary) ? null : primary, pick: actionNow.primary==='join' ? null : interactPick, wild: target?.[0] ?? null, difficulty: target?.[18] }
 }
 // Finds the button for controller and keyboard: 'primary', 'chip' or 'extra', only if visible.
 // None while an arrival is dark.

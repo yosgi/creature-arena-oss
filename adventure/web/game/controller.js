@@ -121,10 +121,11 @@ function padBadges(on) {
     }
   // What A does is also shown above the player's head, so nobody has to look into a corner of a
   // split screen.
-  const act = [...next].find(([, key]) => key === 'A')?.[0]
+  // With nothing on A it is the ball on X.
+  const [act, main] = [...next].find(([, key]) => key === 'A') || [...next].find(([el]) => el.id === 'throwBall') || []
   // Things to do while riding along (fishing, petting) stay on the button only.
   const label = act?.querySelector(':scope > span')
-  field.couchPrompt(!act || act.dataset.quiet==='1' ? '' : overhead(pad.keyName('A'), bare(label || act), label ? act.querySelector(':scope > small')?.textContent : ''))
+  field.couchPrompt(!act || act.dataset.quiet==='1' ? '' : overhead(pad.keyName(main), bare(label || act), label ? act.querySelector(':scope > small')?.textContent : ''))
   for (const el of badged) if (!next.has(el)) delete el.dataset.pad
   for (const [el, button] of next) {
     const key = pad.keyName(button)

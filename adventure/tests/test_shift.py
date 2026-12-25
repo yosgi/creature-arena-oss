@@ -214,14 +214,13 @@ console.log(JSON.stringify([asked>9000,bad.length,bad.slice(0,5)]))
         self.assertEqual([True, 0, []], json.loads(done.stdout))
 
     def test_a_catch_in_front_of_a_doorway_is_not_lost_to_the_door(self):
-        """Knocked down it lies there for a few seconds: the throw keeps the large key, whatever the
-        key said before, and the way out stays on the small one, also when the friend
-        invites, a partner wants out of its ball or one sits on a mount."""
+        """The door has the large key and the throw the small one, whatever the key said before, also
+        when the friend invites, a partner wants out of its ball or one sits on a mount."""
         code = """
 const url=%s, A=await import(url+'actions.js'), M=await import(url+'mounts.js'), {pickMate}=await import(url+'field/mate.js'), out=new Set()
 for(const prev of [null,'interact','throw','challenge']) for(const d of [0,6,16]) for(const wd of [4,16,40,90]) for(const front of [true,false]) {
   const got=A.decide({interact:A.interactCandidate({kind:'door',id:0,d,front,doorway:true}),wild:{d:wd,front:true,reach:true,down:9,rate:90}},prev)
-  const kept=[got.door===true]
+  const kept=[]
   for(const offer of [null,{by:1,id:4,kind:'five'}]) for(const ball of [null,['a','pichu',false]]) for(const ride of [[],[['off','','land'],['pet','','rapidash']],[['on','land','rapidash']]]) {
     const r={...got}, rides=M.pickRide(r,M.offers({forms:{rapidash:['x']}},{trip:{mount:{do:ride}}}),'door',true)
     const mate=pickMate(r,{b:{near:true,offer},me:0,name:'x',busy:true})
@@ -237,7 +236,7 @@ console.log(JSON.stringify([...out]))
 """ % json.dumps(WEB.as_uri()+'/')
         done = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, timeout=60)
         self.assertEqual(0, done.returncode, done.stderr[-1500:])
-        self.assertEqual(['throw interact true', 'mate ball rideSide'], json.loads(done.stdout))
+        self.assertEqual(['interact throw true', 'mate ball rideSide'], json.loads(done.stdout))
 
 
 if __name__ == '__main__':
