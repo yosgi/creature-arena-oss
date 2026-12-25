@@ -829,7 +829,7 @@ export function draw(s, me) {
 //   cam    passed to world.drawView (split / clip / center / tags / prompts / focus / target)
 // Items are drawn in list order. world.frame lets later states win, so when draw order differs from
 // arrival order, each item carries at (arrival time) and frame gets them sorted by it. Field only.
-// now is injectable, in seconds.
+// now is injectable, in seconds. Returns how many times more of the world than usual a view shows.
 export function drawViews(list, now = performance.now() / 1000) {
   t = now
   const w = board.clientWidth, h = board.clientHeight
@@ -848,6 +848,7 @@ export function drawViews(list, now = performance.now() / 1000) {
     W = H = undefined
   }
   c = ctx
+  let far = 1
   setStage()
   // Balance save/restore even on errors, or clips and state would pile up every frame.
   ctx.save()
@@ -856,6 +857,11 @@ export function drawViews(list, now = performance.now() / 1000) {
     ctx.clearRect(0, 0, bw, bh)
     ctx.imageSmoothingEnabled = false
     world.frame(t, views.some(v => v.at != null) ? [...views].sort((a, b) => (a.at ?? 0) - (b.at ?? 0)) : views)
+    if (views.length) {
+      const [{ vw, vh, z }] = views
+      far = world.farther(views, Math.ceil(vw / z), Math.ceil(vh / z), t)
+      if (far !== 1) for (const v of views) { v.z /= far; v.far = true }
+    }
     inTurn(views, (v, n) => {
       // Round the camera to canvas pixels so terrain chunks meet without seams.
       const ox = Math.round(v.x * k), oy = Math.round(v.y * k), s = k * v.z
@@ -878,9 +884,11 @@ export function drawViews(list, now = performance.now() / 1000) {
           // 2-3 times the GPU time. Both render to their own off-screen canvas first and are
           // composited once.
           const off = (spare[n] ||= document.createElement('canvas'))
-          if (off.width !== vw * RESOLUTION || off.height !== vh * RESOLUTION) {
-            off.width = vw * RESOLUTION
-            off.height = vh * RESOLUTION
+          // While a view goes further away it has another size every frame: in steps, not a new canvas each time.
+          const [ow, oh] = [vw, vh].map(q => (v.far ? Math.ceil(q / 128) * 128 : q) * RESOLUTION)
+          if (off.width !== ow || off.height !== oh) {
+            off.width = ow
+            off.height = oh
           }
           const g = off.getContext('2d')
           g.setTransform(RESOLUTION, 0, 0, RESOLUTION, 0, 0)
@@ -898,7 +906,10 @@ export function drawViews(list, now = performance.now() / 1000) {
             ctx.setTransform(1, 0, 0, 1, 0, 0)
           }
           if (sharp) ctx.drawImage(off, ox, oy)
-          else ctx.drawImage(off, ox, oy, vw * v.z * k, vh * v.z * k)
+          else {
+            ctx.imageSmoothingEnabled = !!v.far
+            ctx.drawImage(off, 0, 0, vw * RESOLUTION, vh * RESOLUTION, ox, oy, vw * v.z * k, vh * v.z * k)
+          }
           line = poly
         }
       } finally { ctx.restore() }
@@ -911,6 +922,7 @@ export function drawViews(list, now = performance.now() / 1000) {
       ctx.fillRect(v.x, v.y, v.vw, v.vh)
     })
   } finally { onStage = false; ctx.restore() }
+  return far
 }
 // Off-screen canvases for such cameras, by list position. screen is the one standing in for the
 // screen, where idle animations must run (unlike temporary silhouette canvases).

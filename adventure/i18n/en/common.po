@@ -634,6 +634,11 @@ msgstr "Flower shop"
 msgid "收下"
 msgstr "Accept it"
 
+#. said by B
+#: server/stories/meadow.py server/stories/tide.py
+msgid "穿过风车草原就是牧场，那边也有道馆。"
+msgstr "Past Windmill Meadow there's the Ranch. They have a gym too."
+
 #: server/stories/meadow.py server/stories/tide.py
 msgid "面粉可不等人！"
 msgstr "Flour waits for nobody!"

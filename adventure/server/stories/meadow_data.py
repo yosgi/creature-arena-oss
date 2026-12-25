@@ -23,7 +23,7 @@ HANDS = 4
 HAND_VERBS = {'bread': ('递近一点', '喊它起来'), 'flute': ('吹一声', '跟着跳一跳')}
 HAND_AT = {'bread': (53, 24), 'flute': (52, 24)}
 HAND_GAP = .45  # seconds between two presses of one trainer
-HAND_WAIT = 5  # after this long without a press it goes on by itself
+HAND_WAIT = (3.5, 2)  # after so long without a press it goes on by itself; the first time they read the button
 # Seconds from the last press until it gets up and leaves.
 # Where the two watch it get up. STEP_ASIDE seconds before it goes they step back, so that it passes
 # behind them; after a battle it lies down right there, and they make room to the west.
@@ -32,6 +32,10 @@ BACK = ((50, 26), (52, 26))
 ASIDE = {'fight': ((47, 26), (47, 27))}
 STEP_ASIDE = 1.7
 XIAOSUI_ASIDE = {'fight': (48, 24)}  # and Xiaosui; else (48, 26)
+CROWD = 12*24  # how near one stands to belong to the scene, in pixels: one picture can hold them all (FAR in the browser)
+MEETS = (300, 240)  # a friend who comes as near as this to the one who watches: their halves are about to become one picture
+PAGE_TIME = 9  # so long the breaking of the bread or the playing waits for somebody who reads a page, not counted there
+CROWD_TIME = 30  # seconds after which everybody may walk again in any case; the longest scene takes about 24 when nobody presses
 SETTLED = 1  # seconds after it lies down, or is far away, before anybody speaks
 SHOW = {'bread': 9.2, 'flute': 9.4, 'fight': 7.6, 'lullaby': 7.0}
 
@@ -157,14 +161,14 @@ WAITING = (
     ('我跟它讲道理了。它放了个屁。',),
     ('牧场的团嫂说，再没有面粉，今天就吃奶酪配奶酪。',),
 )
-WAITING_NIGHT = '面粉还在路口！我躺下也睡不着，一闭眼全是呼噜声。'
+WAITING_NIGHT = ('面粉还在路口！我躺下也睡不着，一闭眼全是呼噜声。', '我数呼噜呢。数到三百了，越数越精神！')
 WAITING_RAIN = '面粉盖好了，我也打着伞。其实伞也是给它打的！'
 WAITING_FLUTE = '蒲爷爷的笛子？他一吹那个，连毽子草都停下来听！'
 # While it wakes up, and once the lane is free but the cart has not left.
 WAKING = ('嘘——！它动了！它真的动了！', '别停别停！它睁眼了没有？我不敢看！')
-WAY_FREE = '路通了路通了！等我把车把扶稳，这就走！'
-TOMORROW = '路通了！可是天快黑了，我怕把面粉推进沟里。明早头一趟就走！'
-TOMORROW_NIGHT = '路通了，我听说了！天一亮就走。你看，我鞋都没脱。'
+WAY_FREE = ('路通了路通了！等我把车把扶稳，这就走！', '这就走这就走！我再看一眼袋子，它们老爱半路漏！')
+TOMORROW = ('路通了！可是天快黑了，我怕把面粉推进沟里。明早头一趟就走！', '急也没用，天一黑，沟比路还宽！明早，头一趟！')
+TOMORROW_NIGHT = ('路通了，我听说了！天一亮就走。你看，我鞋都没脱。', '我刚去看了一眼天。……还黑着。待会儿再去看一眼。')
 ARRIVED = (
     ('到了到了！团嫂说，再晚半个钟头，她就要拿奶酪和面了。', '袋子漏了个口，白了一路。……回去顺着走，倒是丢不了。'),
     ('卸完这袋还有三袋！', '小豆非要帮忙。现在分不清哪个是小豆，哪个是面粉。'),
@@ -177,7 +181,7 @@ AFTER = {
 }
 # Snorlax travels with the team.
 AFTER_GONE = ('它跟你们走了？！那路边空出来好大一块，我都不习惯了！', '你们带够面包没有？它一顿能吃我半车面粉！')
-AFTER_NIGHT = '嘘。磨盘还在转，明早镇上等着这袋面粉呢。'
+AFTER_NIGHT = ('嘘。磨盘还在转，明早镇上等着这袋面粉呢。', '夜里磨的面最细。磨盘也不说话，就一圈一圈地走。')
 AFTER_RAIN = '下雨天磨出来的面软！麦子说的，她是我最挑剔的主顾。'
 PINES = '对了对了，磨坊正南有棵树，老往外冒冷风！穿过去就是雾松林。'
 
@@ -235,3 +239,8 @@ CHEERS = {'roll': '动了动了！……它怎么又翻回来了！', 'boing': '
 
 # The first bundle of news about the cart in the journal.
 JOURNAL = dict(cart='小穗的面粉车过去了，一路漏到了牧场。', push='我们一起推了卡比兽。它翻过去，又翻了回来。')
+
+
+def swapped(rows):
+    """The same talk with the parts of the two exchanged."""
+    return tuple(({'A': 'B', 'B': 'A'}.get(who, who), line) for who, line in rows)

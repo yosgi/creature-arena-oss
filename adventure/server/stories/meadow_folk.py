@@ -7,7 +7,7 @@ Nothing here is needed for the main story.
 from math import atan2, dist, pi
 
 from field.movement import direction
-from stories.meadow_data import BIRD_TIME, MEADOW, MILL, STRAW_TIME
+from stories.meadow_data import BIRD_TIME, MEADOW, MILL, STRAW_TIME, swapped
 from stories.meadow_play import rest_cell
 from world.regions import TILE, cell, center, clear, route
 from world.sky import RAIN
@@ -27,11 +27,14 @@ DAYS = {
     PU: ((6, (13, 8), 'wind'), (12, (18, 20), 'nap'), (14, (13, 8), 'wind'), (18, (33, 18), 'pipe')),
     DUO: ((6, (51, 39), 'cut'), (11, (60, 36), 'nap'), (14, (53, 40), 'cut'), (18, (29, 21), 'rest'),
           (21, (60, 36), 'nap')),
-    MAILI: ((6, (12, 18), 'scare'), (11, (22, 13), 'feed'), (14, (12, 18), 'scare'), (18, (31, 20), 'rest'),
+    MAILI: ((6, (12, 18), 'scare'), (11, (16, 13), 'feed'), (14, (12, 18), 'scare'), (18, (31, 20), 'rest'),
             (21, (35, 21), 'home')),
     SHU: ((6, (36, 30), 'spin'), (11, (36, 21), 'home'), (14, (54, 9), 'old'), (18, (34, 37), 'rest'),
           (21, (36, 21), 'home')),
 }
+# What the crown of the great oak hides, from above the river up to its top: nobody has a post there, nor
+# walks through on the way from one to the next, since who talks to them could not be seen either.
+BEHIND_OAK = frozenset((x, y) for x in range(18, 27) for y in range(12, 17))
 # The first meeting, by what they are doing. 'wet': a day in the rain; 'home': on the way to bed.
 MEET = {
     PU: {
@@ -48,7 +51,7 @@ MEET = {
         'dark': (('B', '她睡着了吧？'), ('阿垛', '没睡。'), ('B', '啊，您好，我是……'), ('阿垛', '小声。鸟睡了。')),
         'rest': (('阿垛', '坐。'), ('B', '谢谢，我是……'), ('阿垛', '有刀。'), ('旁白', '你刚要往下坐，低头一看，身边果然横着一把镰刀。')),
         'walk': (('B', '您好，我是……'), ('旁白', '她脚下没停，抬手在你肩上掸了掸，掸下来一根麦秆。'), ('阿垛', '好了。')),
-        'wet': (('阿垛', '下雨。'), ('B', '是啊，好大的……'), ('阿垛', '站过来。'), ('旁白', '她往你背后挪了一步，正好淋不着。')),
+        'wet': (('阿垛', '下雨。'), ('B', '是啊，好大的……'), ('阿垛', '站过来。'), ('旁白', '伞底下刚好站得下两个人。')),
     },
     MAILI: {
         'scare': (('麦粒', '嘘！我在赶鸟！一天两个面包！'), ('B', '可它们都站在你旁边吃……'),
@@ -77,15 +80,15 @@ LINES = {
                  '毽子草往哪儿飘，信就往哪儿寄。上回那封，飘偏了二里地。'),
         'morning': ('上午这阵风年轻，走路连蹦带跳。',),
         'afternoon': ('下午的风刚吃过饭，走得慢，正好跟它说说话。',),
-        'nap': ('没睡。我在听。……呼。',),
+        'nap': ('没睡。我在听。……呼。', '这阵风里有麦子味，还有……谁家的午饭。'),
         'pipe': ('晚上的风认得路，不用我看着。', '小穗的磨盘响，我就睡得着。它一停，我倒醒了。'),
         'walk': ('别停下来，一停，风就走远了。', '这双脚走了六十年，还是没追上过一回。'),
-        'wet': ('雨是风背来的。背不动了，就撒手。', '伞？风又不打伞。'),
-        'gone': ('毽子草都收拢了。要下大的。',),
+        'wet': ('雨是风背来的。背不动了，就撒手。', '伞是小穗塞给我的。风又不打伞，我倒有点不好意思。'),
+        'gone': ('毽子草都收拢了。要下大的。', '风的脾气上来了。我不劝，它这会儿听不进去。'),
     },
     DUO: {
         'cut': ('左脚，右脚，一刀。', '这捆阿牧。这捆老杜。这捆，我坐。', '手别伸。刀不认人。'),
-        'nap': ('草帽底下传来一句，「看得见你」。',),
+        'nap': ('草帽底下传来一句，「看得见你」。', '草帽动了一下，「还没走啊」。'),
         'rest': ('小穗，跑一天。我看着，都累。', '麦粒喂鸟。鸟胖了，跑不动。也算赶了。'),
         'walk': ('腿走着，说。', '刀饿了。磨刀去。'),
         'wet': ('收了。早说要下。', '麦子喝水。我歇着。'),
@@ -94,9 +97,9 @@ LINES = {
         'scare': ('最胖的叫队长，它从来不飞，它走着来。', '我姐是麦子！面包房那个！她烤糊的都归我，我再归它们。',
                   '小豆写信说，他有风筝。我回信说，我有四十一只鸟！'),
         'feed': ('中午不算上班，中午是请客。', '你别告诉阿垛姐！……她看见了？她什么都看得见！'),
-        'rest': ('今天赶走了……嗯……零只。明天努力！',),
-        'walk': ('队长说那边的更好吃，我得先去看看！',),
-        'home': ('困了困了。鸟也困了。一起下班！',),
+        'rest': ('今天赶走了……嗯……零只。明天努力！', '我数了三遍，四十一只！……有一只好像是树叶。'),
+        'walk': ('队长说那边的更好吃，我得先去看看！', '等等我呀！它们有翅膀，我只有鞋！'),
+        'home': ('困了困了。鸟也困了。一起下班！', '小穗姐说，再不回来，我那碗就归队长了！'),
         'wet': ('它们都躲在我的帽子底下。别碰，满了。', '下雨不扣面包！我问过了！'),
     },
     SHU: {
@@ -104,8 +107,8 @@ LINES = {
                  '左转十圈，右转十圈，就不晕了。……谁教的？我刚想的。'),
         'old': ('我转给它看。它以前，肯定也转得可快了。', '有一回刮大风，它吱呀了一声。我就当它想再比一场。'),
         'rest': ('小风车起得最快，停得也最快。跟我一样。', '大的那只，晚上也不歇。它都不用吃晚饭的吗？'),
-        'walk': ('等会儿再说，地还没停。',),
-        'home': ('小穗管饭！她说，转晕的人得坐下吃。',),
+        'walk': ('等会儿再说，地还没停。', '你往左点儿。……哦，是我往右了。'),
+        'home': ('小穗管饭！她说，转晕的人得坐下吃。', '我闻见汤味了！……是哪边来着？'),
         'wet': ('下雨天风大，它今天厉害。我让它一天。', '我转起来，雨就甩出去了！……都甩你身上了？'),
         'mill': ('磨盘只往一边转，从来不回头。这就是诀窍？', '小穗的汤里有面疙瘩。她说那是磨盘的心意。'),
     },
@@ -205,7 +208,7 @@ class MeadowFolk:
             if who['path'] is None:
                 x, y = self.folk_cell(goal)
                 # With nobody on the map they are simply there.
-                who['path'] = self.way_around(who['pos'], stroll_route(who['pos'], x, y, MEADOW) or []) if seen else []
+                who['path'] = self.way_around(who['pos'], stroll_route(who['pos'], x, y, MEADOW) or [], BEHIND_OAK) if seen else []
                 if not who['path']:
                     who['pos'] = center(x, y)
             if not who['path']:
@@ -351,7 +354,12 @@ class MeadowFolk:
         inside, key = key == SHU_MILL, SHU if key == SHU_MILL else key
         if part == 'meet':
             self.folk_flag('mead_met:'+key)
-            return self.mead_cast(i, MEET[key]['mill' if inside else self.folk_moment(key, MEET[key])])
+            rows = MEET[key]['mill' if inside else self.folk_moment(key, MEET[key])]
+            # Whoever came up to them is the one they answer.
+            who = {name for name, _ in rows} & {'A', 'B'}
+            if not self.solo and who == {'AB'[1-i]}:
+                rows = swapped(rows)
+            return self.mead_cast(i, rows)
         if part == 'news':
             self.folk_flag(f'mead_news:{key}:{now}')
             if now == 'found' and f'mead_news:{key}:his' in self.flags:
@@ -365,7 +373,8 @@ class MeadowFolk:
             lines = words.get('gone', lines)
         elif doing == 'wind' and lines is not words['wet']:
             lines = words['morning' if self.life.hour(self.now) < 12 else 'afternoon']+lines
-        line = lines[self.folk_next(i, key) % len(lines)]
+        # The words for rain have their own turn: they come every other time, and the same half otherwise.
+        line = lines[self.folk_next(i, key+':wet' if lines in (words['wet'], words.get('gone')) else key) % len(lines)]
         # What comes from under A-Duo's hat is told, not said.
         return (('旁白' if key == DUO and doing == 'nap' else NAMES[key], line),)
 

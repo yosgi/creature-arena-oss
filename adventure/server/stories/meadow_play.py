@@ -25,13 +25,13 @@ class MeadowPlay:
     """Mixed into Field."""
 
     # ---- To one's place in a scene ----
-    def scene_walk(self, i, goal, face, push=False):
+    def scene_walk(self, i, goal, face, push=False, far=FAR):
         """Lead a trainer to an exact place on foot, never by a jump. False when the way is long."""
         p = self.players[i]
         x, y = cell(goal)
         path = route(p['pos'], center(x, y), MEADOW, travel=True, blocked=self.walls(i, MEADOW))
         way = [p['pos'], *reversed(path)]
-        if not path or sum(dist(a, b) for a, b in zip(way, way[1:])) > FAR:
+        if not path or sum(dist(a, b) for a, b in zip(way, way[1:])) > far:
             return False
         path[0] = list(goal)  # route() lists the destination first
         self.stop(i)
@@ -69,14 +69,16 @@ class MeadowPlay:
         """Whether nobody sleeps in the bed in the field: then one lies in the middle of the hollow."""
         return not ('road' in self.flags and self.road_way() == 'flute' and self.road_lies())
 
-    def way_around(self, pos, path):
-        """This way (destination first) or, when it leads through Snorlax or the cart, another."""
-        walls = set(self.road_walls(MEADOW))
+    def way_around(self, pos, path, shuns=frozenset()):
+        """This way (destination first) or, when it leads through Snorlax, the cart or the cells in shuns,
+        another."""
+        walls = set(self.road_walls(MEADOW)) | shuns
         points = [pos, *reversed(path)]
         for a, b in zip(points, points[1:]):
             n = max(1, int(dist(a, b)/8))
             if walls and any(cell([a[0]+(b[0]-a[0])*k/n, a[1]+(b[1]-a[1])*k/n]) in walls for k in range(1, n+1)):
-                return route(pos, path[0], MEADOW, travel=True, blocked=walls) or path
+                return (route(pos, path[0], MEADOW, travel=True, blocked=walls)
+                        or shuns and self.way_around(pos, path) or path)
         return path
 
     def mead_make_room(self):
@@ -137,7 +139,9 @@ class MeadowPlay:
             self.scene_walk(seat, [x-9, y+(12 if seat else -8)], 6, push=True)
             self.changes[seat] += 1
         if any(self.mead_shove) or any(self.mead_go):
-            self.flags['mead_tried'] = '1'  # someone remembers it when the flute works
+            # Who did it remembers it when the flute works (result_rows).
+            who = {'AB'[seat] for seat in range(2) if self.pushing(seat)}
+            self.flags['mead_tried'] = ''.join(sorted(who | set(self.flags.get('mead_tried', '')) & set('AB')))
 
     def stop_pushing(self):
         """It woke up, or a battle with it began."""

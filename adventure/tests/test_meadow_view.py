@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from stories.meadow_data import MEADOW
-from world.regions import MAPS
+from world.regions import MAPS, center
 
 CAMERA = (Path(__file__).resolve().parents[1] / 'web/world/camera.js').as_uri()
 STORY = Path(__file__).resolve().parents[1] / 'web/maps/windmill_meadow_story.js'
@@ -119,6 +119,113 @@ class View(unittest.TestCase):
         self.assertGreaterEqual(got[0][1], 100)  # and the two are not under those on the left
         self.assertGreaterEqual(got[1][1], 60)
 
+    def test_near_each_other_they_wake_it_in_one_picture(self):
+        """Wherever the two stand in front of the lane: one Snorlax, its face and both of them in the picture."""
+        from picture import draw, game  # they start a whole server
+        from stories.meadow_data import ASIDE, BACK, FRONT
+        g = game('windmill_meadow', ((50, 24), (52, 24)))
+        g.field.flags['meadow_met'] = '1'
+        g.field.tide_story['active'] = True
+        led = [pair for places in (FRONT, BACK, ASIDE['fight']) for pair in (places, places[::-1])]
+        free = [((52, 24), (55, 26)), ((55, 26), (50, 24)), ((51, 29), (55, 26)), ((50, 20), (51, 27)), ((47, 24), (52, 22))]
+        points = [[center(*c) for c in pair] for pair in led+free]
+        got = draw(g, 'const PAIRS=%s, LED=%d;' % (json.dumps(points), len(led))+"""
+          const M=await import(url+'maps/windmill_meadow_story.js'), base=D.view[0].scene.trip.mead, bad=[]
+          const move=(way,phase,at,walk)=>({move:{way,phase,at,n:4,lead:0,both:true},...walk&&{walk:{at:0,speed:0,path:[[1300,596],walk]}}})
+          const stages=[move('flute','hands',-1),move('bread','hands',-1),...['flute','bread','fight','lullaby'].map(q=>move(q,'show',-3)),
+            move('flute','show',-7.5),move('flute','leave',-1,[1290,560]),move('fight','leave',-1,[1270,640])]
+          for(const size of [[450,270],[640,360]]) for(const stage of stages) for(const at of PAIRS) {
+            if(stage.move.phase!=='hands' && PAIRS.indexOf(at)>=LED) continue
+            now+=30
+            for(let n=0;n<90;n++) {
+              for(const v of D.view) v.scene.trip.mead={...base,now,crowd:[0,1],move:{...stage.move,at:now+stage.move.at},...stage.walk&&{walk:{...stage.walk,at:now}}}
+              couch(at,{size},1) }
+            const [a,b]=[0,1].map(i=>({...W.viewOf(i)})), [u,v]=M.faceNow(D.view[0].scene.trip.mead,now)
+            const holds=([x0,y0,x1,y1])=>x0>=a.x&&y0>=a.y&&x1<=a.x+a.w&&y1<=a.y+a.h
+            if(a.x!==b.x||a.y!==b.y||!holds([u-24,v-26,u+24,v+18])||!at.every(([x,y])=>holds([x-14,y-44,x+14,y+8]))) bad.push([size[0],stage.move,at,a,b]) }
+          out(bad)""")
+        self.assertEqual([], got)
+
+    def test_played_on_small_screens_it_stays_one_picture(self):
+        """After a battle the friend stands to the right or eight cells below: one picture to the end, from further
+        away. And whoever jumps on the belly stays in it."""
+        from picture import draw, game  # they start a whole server
+        from test_meadow_story import game as meadow, wake
+
+        def play(friend, jump=False):
+            f, frames = meadow(), []
+            f.flags['meadow_met'] = '1'
+            f.players[0]['pos'], f.players[1]['pos'] = center(30, 22) if jump else center(52, 23), center(*friend)
+            if jump:
+                f.flags.update(road='1', road_method='bread', mead_flour='0')
+                f.act(0, 'site', 'mead_belly')
+            else:
+                wake(f, 'fight')
+            for _ in range(40 if jump else 130):
+                f.tick(.1)
+                f.unseen, f.panel = [0, 0], [None, None]
+                frames.append([f.view(0)['trip']['mead'], [list(p['pos']) for p in f.players]])
+            return frames
+        plays = dict(right=play((60, 25)), below=play((53, 31)), jump=play((33, 25), True), beside=play((31, 22), True))
+        g = game('windmill_meadow', ((50, 24), (52, 24)))
+        g.field.flags['meadow_met'] = '1'
+        g.field.tide_story['active'] = True
+        got = draw(g, """
+          const M=await import(url+'maps/windmill_meadow_story.js'), res={}
+          for(const [name,frames] of Object.entries(D.plays)) for(const size of [[450,253],[360,270]]) {
+            now+=30; const n={frames:0,two:0,face:0,out:0}
+            frames.slice(0,-1).forEach(([mead,from],k)=>{ for(const v of D.view) v.scene.trip.mead=structuredClone(mead)
+              for(let q=0;q<3;q++) {
+                const at=from.map((p,i)=>p.map((v,j)=>v+(frames[k+1][1][i][j]-v)*q/3)); now+=1/60; couch(at,{size},1); now+=1/60
+                if(k<14 || !mead.crowd && (name==="below" || name==="right")) continue  // afterwards it is an ordinary picture
+                const v=[0,1].map(i=>({...W.viewOf(i)})), m=D.view[0].scene.trip.mead, [x,y]=M.faceNow(m,now), s={scene:{trip:{mead:m}},players:[{},{}]}
+                const holds=(v,[a,b,c,d])=>a>=v.x&&b>=v.y&&c<=v.x+v.w&&d<=v.y+v.h
+                n.frames++; n.two+=v[0].x!==v[1].x||v[0].y!==v[1].y; n.face+=holds(v[0],[x-24,y-26,x+24,y+18])
+                n.out+=!at.every(([a,b],i)=>{ const h=b-(name==='right'||name==='below'?0:M.lift(s,i,now)); return holds(v[i],[a-10,h-40,a+10,h]) }) } })
+            res[name+size[0]]=n }
+          out(res)""", lambda data: data.update(plays=plays))
+        for size in ('450', '360'):
+            right, below, jump, beside = (got[k+size] for k in ('right', 'below', 'jump', 'beside'))
+            self.assertEqual([0, right['frames'], 0], [right['two'], right['face'], right['out']], got)
+            self.assertEqual([0, below['frames'], 0], [below['two'], below['face'], below['out']], got)
+            self.assertLess(jump['out'], 5, got)
+            self.assertEqual([0, 0], [beside['two'], beside['out']], got)
+
+    def test_who_runs_on_to_the_ranch_leaves_the_picture_of_the_meadow_behind(self):
+        """Snorlax still walks when both go through the gate: the next map begins where they stand."""
+        from picture import draw, game  # they start a whole server
+        from stories.meadow_data import RANCH
+        from transport.static_data import DATA
+        g, there = game('windmill_meadow', ((50, 24), (52, 24))), game('ranch', ((5, 20), (7, 20)))
+        g.field.flags['meadow_met'] = '1'
+        g.field.tide_story['active'] = True
+        at = [[list(center(x, y)) for x, y in pair] for pair in (((61, 24), (62, 25)), ((5, 20), (7, 20)))]
+
+        def change(data):
+            data.update(at=at, ranch=[there.view(i) for i in (0, 1)], zone=RANCH, ground=DATA['region-%d.json' % RANCH])
+        got = draw(g, """
+          const at=D.at, mead={...D.view[0].scene.trip.mead,crowd:[0,1],move:{way:'bread',phase:'leave',at:now-2,n:4,lead:0,both:true},walk:{at:now,speed:58,path:[[1300,596],[1000,560]]}}
+          for(const v of D.view) v.scene.trip.mead={...mead,now}
+          couch(at[0],{},60)
+          const one=W.viewOf(0).x===W.viewOf(1).x, before=W.viewOf(0).x
+          for(const i of [0,1]) W.enterRegion(D.zone,D.ground,i)
+          D.view=D.ranch
+          for(const v of D.view) v.scene.trip={...v.scene.trip,mead:{...mead,now}}
+          const views=[]
+          for(let n=0;n<40;n++) { couch(at[1],{},1); views.push([0,1].map(i=>W.viewOf(i).x)) }
+          out([one,before,views])""", change)
+        self.assertTrue(got[0])
+        self.assertGreater(got[1], 600)
+        self.assertEqual([[0, 0]]*40, got[2])
+
+    def test_the_one_picture_ends_at_once_with_a_battle_or_without_the_friend(self):
+        got = node("""
+          const start=t=>{ S.noPicture(); let far; for(let k=0;k<150;k++) far=S.step({mead:mead(t+k/50,{crowd:[0,1],move:{way:'fight',phase:'show',at:t-1,n:4,lead:0,both:true}})},[[1212,600],[1300,850]],[[1212,600],[1300,850]],450,253,t+k/50); return [far>1.1,S.onePicture()?.k] }
+          const out=[start(100)]; S.noPicture(); out.push(S.onePicture())
+          out.push(start(200)); S.step({mead:null},[[1212,600],[1300,850]],[[1212,600],[1300,850]],450,253,203); out.push(S.onePicture())
+          console.log(JSON.stringify(out))""")
+        self.assertEqual([[True, 1], None, [True, 1], None], got)
+
     def test_who_wakes_it_alone_sees_it_in_their_half(self):
         got = node('''
           const {halves,splitCamera}=await import(URL_CAMERA), out=[]; let t=100
@@ -160,9 +267,9 @@ class View(unittest.TestCase):
     def test_its_face_stays_with_whoever_wakes_it(self):
         """The friend may be nearer for a moment: the line would jump to the other side and back."""
         got = node('''
-          const out=[], at=[[1212,636],[1380,420]], move=lead=>({mead:mead(9,{move:{way:'bread',phase:'show',at:8,n:4,lead,both:true}})})
-          for(const lead of [0,1]) for(const P of [at,[at[1],at[0]],[lead?at[0]:null,lead?null:at[0]],[[200,200],[200,200]]]) out.push(S.faceBoxes(move(lead),P,9).map(q=>q.length))
-          out.push(S.faceBoxes({mead:mead(9)},at,9).map(q=>q.length))
+          const out=[], at=[[1212,636],[1380,420]], move=lead=>({mead:mead(t,{move:{way:'bread',phase:'show',at:t-1,n:4,lead,both:true}})}); let t=9
+          for(const lead of [0,1]) for(const P of [at,[at[1],at[0]],[lead?at[0]:null,lead?null:at[0]],[[200,200],[200,200]]]) t+=2, out.push(S.faceBoxes(move(lead),P,t).map(q=>q.length))
+          out.push(S.faceBoxes({mead:mead(t)},at,t).map(q=>q.length))
           console.log(JSON.stringify(out))''')
         self.assertEqual([[1, 0], [1, 0], [0, 1], [0, 0], [0, 1], [0, 1], [1, 0], [0, 0], [0, 0]], got)
 

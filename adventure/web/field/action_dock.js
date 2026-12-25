@@ -78,8 +78,8 @@ const facingTo=(p,q)=>{
 // joining: the friend's battle that this trainer may join now, or nothing.
 export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   const a=s.scene, peer=s.players[1-me]
-  const fishing=!!a.lines[me], full=!!a.trip?.hands||busyHands(a.play,me)
-  const r=full?{primary:null,chip:null}:actions.decide({
+  const fishing=!!a.lines[me], watches=!!a.trip?.mead?.crowd?.includes(me), full=!!a.trip?.hands||busyHands(a.play,me)||watches
+  const r=full?{primary:watches&&interactPick?'interact':null,chip:null}:actions.decide({
     fishing,
     interact:actions.interactCandidate(interactPick),
     // No battle button for a trainer whom the lullaby put to sleep (stories/meadow_lullaby.py).

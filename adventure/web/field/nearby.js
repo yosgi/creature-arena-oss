@@ -240,6 +240,8 @@ export function promptNear(x,y) {
   if(watching(state.scene.trip?.eggs?.scene,x,y)) { gates(); enter(); return }
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee&&!s.wonNow&&!gyms.enters(state.scene,s.id))offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:near,
     {home:s.home,mark:s.mark,live:livingSpot(s),difficulty:gradeOf(s),battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
+  // Whoever watches Snorlax wake up (stories/meadow.py: road_gather) has only their part in that to do.
+  if(state.scene.trip?.mead?.crowd?.includes(seat)) { interactPick=offers.find(o=>o.id.site==='mead_hand')||null; interact=interactPick?.id??null; return }
   // What lies right in front of the hands comes before whatever else is around: s.first, set only close by.
   const first=(state.scene.trip?.spots||[]).find(s=>s.first), held=first && offers.find(o=>o.id.site===first.id)
   if(held) { interactPick={...held,d:0,front:true}; interact=held.id; return }

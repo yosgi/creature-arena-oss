@@ -178,7 +178,7 @@ class Things(unittest.TestCase):
     def test_hands_reach_what_they_work_at(self):
         """No arm longer than an arm, for either side and for as long as the hands are there."""
         work = {s['id']: s for s in W.PLAY if 'work' in s}
-        self.assertEqual({'mead_sluice', 'mead_rope', 'mead_crow', 'mead_pins', 'mead_sheaf'}, set(work))
+        self.assertEqual({'mead_sluice', 'mead_rope', 'mead_crow', 'mead_pins', 'mead_sheaf', 'mead_champion'}, set(work))
         for key in work:
             self.use(key, 0, -10)
             self.use(key, 1, 10)
@@ -272,7 +272,8 @@ class Things(unittest.TestCase):
     def test_a_hint_leaves_the_thing_in_use_free(self):
         """The things are found by where the hint is offered (map_detail.js thingAt)."""
         want = dict(mead_swing='oak', mead_hay='rick', mead_kite='kitebench', mead_sluice='sluice', mead_rope='millrope',
-                    mead_bees='hive', mead_crow='strawman', mead_pins='pinrow', mead_sheaf='stookmat')
+                    mead_bees='hive', mead_crow='strawman', mead_pins='pinrow', mead_sheaf='stookmat',
+                    mead_champion='champion')
         cells = [[want[p['id']], p['at'][0]+d, p['at'][1]] for p in W.PLAY if p['id'] in want
                  for d in range(p['wide'][0], p['wide'][1]+1)]
         script = '''

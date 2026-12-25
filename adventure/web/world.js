@@ -287,6 +287,15 @@ function drawFocus(c,s,me,pos,t,R,co,target,ground) {
   }
 }
 
+// Before the views of a frame are drawn: how many times more of the world each shows than usual, for a story
+// that both watch from afar. views: as for drawViews in art.js; w, h: the usual size of a view.
+export function farther(views,w,h,t) {
+  const [a,b]=views, z=a?.s.players[a.me].region, at=[placed[0],placed[1]]
+  if(views.length!==2 || !a.cam?.split || !b.cam?.split || index.regionIds?.[z]!=='windmill_meadow' || [0,1].some(i=>!at[i] || placedIn[i]!==z || a.s.players[i]?.region!==z)) { meadow.noPicture(); return 1 }
+  const P=a.cam.pts||at, cams=[0,1].map(i=>splitCamera(P[i],P[1-i],w,h))
+  return meadow.step(a.s.scene.trip,at.map(p=>[...p]),cams.map(k=>[k.cx,k.cy]),w,h,t)
+}
+
 // Single seat: advance a frame, then draw this seat's camera (also for couch play with two iframe
 // layers, where couchCamera sets camera and clipping).
 export function draw(c,s,me,w,h,t) {
@@ -517,7 +526,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(!indoor)to(tide.camera(k,u,v,t,joined))
     if(!indoor)to(bay.camera(s.scene.trip,k,u,v,t,joined))
     if(!indoor)to(north.camera(s.scene.trip,k,co?[k,1-k].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[k]],u,v,w,h,t))
-    if(!indoor)to(meadow.camera(s.scene.trip,k,u,v,w,h,t,pos.filter((p,i)=>p && s.players[i].region===region && (i===k || Math.hypot(p[0]-u,p[1]-v)<h/2)),lone===null?null:[...pos[k],lone]))
+    if(!indoor)to(meadow.camera(s.scene.trip,k,u,v,w,h,t,pos.filter((p,i)=>p && s.players[i].region===region && (i===k || split && lone===null || Math.hypot(p[0]-u,p[1]-v)<h/2)),lone===null?null:[...pos[k],lone]))
     if(!indoor && aside)to(asideCamera(s.scene.trip,k,u,v,t))
     if(!indoor)to(ranchCamera(s.scene.trip,k,u,v,pos[k],t,whole,split && !whole))
     // Somebody looks at something far away: the picture moves there with them.
@@ -543,19 +552,22 @@ export function drawView(c,s,me,w,h,t,cam) {
   // Where somebody is drawn: on their seat, and higher on a mount (world/split_view.js).
   const stand=pos.map((p,i)=>{
     const chair=fresh[i] && !indoor && seatOf(s,i,...p,t), work=!chair && fresh[i] && !indoor && workOf(s,i,...p,t), on=chair||work
-    return {at:on?[on.x,on.y]:p,up:mounts.lift(s.players[i],i),wide:chair?.pose==='swing'?16:0}
+    return {at:on?[on.x,on.y]:p,up:mounts.lift(s.players[i],i)+meadow.jumpRoom(s,i,t),wide:chair?.pose==='swing'?16:0}
   })
   if(split) {
     // Each half of the screen has its own camera; together or apart: world/camera.js.
     const P=cam?.pts||couch?.pts||looks, hall=!!head, points=hall?gather(P,w,h):P
     const cams=[0,1].map(i=>splitCamera(points[i],points[1-i],w,h))
-    if(cams[me].apart && s.players[1-me].region===region) lone=Math.abs(looks[0][0]-looks[1][0])/(Math.hypot(looks[0][0]-looks[1][0],looks[0][1]-looks[1][1])||1)
     // One picture turns away for both or not at all; two halves that have parted each follow their own.
     const usual=halves(points,w,h,inside)
     whole=!usual[me].half
-    const natural=halves(points,w,h,inside,cams.map((k,i)=>lead(i,k.cx,k.cy)))
+    // While Snorlax wakes up before both they share one picture (farther).
+    const one=index.regionIds?.[region]==='windmill_meadow' && cam?.split ? meadow.onePicture() : null
+    whole||=one?.k===1; led||=!!one?.led
+    if(cams[me].apart>0 && one?.k!==1 && s.players[1-me].region===region) lone=Math.abs(looks[0][0]-looks[1][0])/(Math.hypot(looks[0][0]-looks[1][0],looks[0][1]-looks[1][1])||1)
+    const natural=halves(points,w,h,inside,cams.map((k,i)=>{ const c=lead(i,k.cx,k.cy); return one?meadow.lookFrom(c,i,pos,w,h):c }))
     const parts=hall?lookUp(natural,P,44):natural
-    apart=cams[me].apart
+    apart=one?.k===1?Math.min(0,cams[me].apart):cams[me].apart
     const talkers=led?[]:[0,1].map(i=>co?.talkers?.[i] ? speakersSeen([co.talkers[i]])[0] : null)
     const lamb=i=>{ const q=talkSubject(s.scene.trip,co?.talkers?.[i]?.spot); return q ? [{box:[q[0]-18,q[1]-28,q[0]+18,q[1]+4]}] : [] }
     // A story leads the cameras: then only what it shows counts.
@@ -564,7 +576,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         thrown:effects.filter(f=>f.seat===i && (f.z==null || f.z===region)).map(f=>f.event)})]),stand.map(q=>q.at))
     // The line stays where it was while one of them looks at somebody far away.
     const people=stand.map((q,i)=>left[i] ? {...q,at:q.at.map((v,n)=>v+(natural[i].at[n]-usual[i].at[n])*left[i])} : q)
-    const V=arrange({t,things,w,h,parts,people,corner,controls:indoor||led?[]:controls(screen),boxes:boxes(),windows:led?[]:cam?.windows?.(screen)||[],
+    const V=arrange({t,things,w,h,parts,people,corner,controls:indoor||led||one?[]:controls(screen),boxes:one?[]:boxes(),windows:led?[]:cam?.windows?.(screen)||[],
       oneTalk:!led && !!cam?.oneTalk,speakers:talkers.some(Boolean)?talkers:[speakersSeen(talks)[0]],right:cam?.right??null,can:!led && !!cam && !(indoor && wholeRoom(region)),
       // The village of the valley shows its past while they stand somewhere else.
       bodies:P.every((p,i)=>Math.hypot(p[0]-stand[i].at[0],p[1]-stand[i].at[1])<60)})
