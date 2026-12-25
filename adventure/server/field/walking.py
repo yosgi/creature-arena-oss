@@ -148,11 +148,14 @@ class Walking:
         path, steering = self.paths[i], self.axis[i] and self.axis[i][2] > self.now
         out = (0, 0) if near['name'] in ALONGSIDE else inward(z, (near['x'], near['y']))
         # Whoever turns round on arriving and goes on past the exit leaves by it, armed or not, also a
-        # little beside it: a mount needs a curve to turn round.
+        # little beside it: a mount needs a curve to turn round. Away from the signpost only a stick held
+        # nearly straight outwards counts, or strolling along the trees at the edge would lead away.
         beyond = -(pos[0]-spot[0])*out[0]-(pos[1]-spot[1])*out[1]
         beside = abs((pos[0]-spot[0])*out[1])+abs((pos[1]-spot[1])*out[0])
+        outwards = -self.axis[i][0]*out[0]-self.axis[i][1]*out[1] if steering else 0
         past = (steering and self.now-self.arrived[i] > EXIT_REST and beside < EXIT_CLEAR
-                and 6 < beyond < 3*TILE and self.axis[i][0]*out[0]+self.axis[i][1]*out[1] < -.3)
+                and 6 < beyond < 3*TILE and outwards > .3
+                and (gap <= EXIT_REACH or outwards >= .8*math.hypot(*self.axis[i][:2])))
         if self.exit_used[i] != z and not past:
             # Newly on this map (door, exit, fast travel, loading): only armed when standing clear.
             # A friend is set down beside the exit, so a first sidestep must not lead back either.

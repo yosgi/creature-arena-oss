@@ -9,7 +9,7 @@ from field.walking import EXIT_CLEAR
 from stories.lake import CROSSED, LAPRAS
 from test_mounts import give, put, ride, run
 from test_steeds import horse, up
-from world.regions import GATES, LAKE_ISLAND, OUTDOORS, Z, cell, center
+from world.regions import GATES, HEIGHT, LAKE_ISLAND, OUTDOORS, WIDTH, Z, cell, center, clear
 
 RANCH, LAKE, MEADOW, TOWN, BAY = map(Z, ('ranch', 'starfall_lake', 'windmill_meadow', 'tide_town',
                                          'shipwreck_bay'))
@@ -152,6 +152,29 @@ class Exits(unittest.TestCase):
                 self.assertEqual(to, f.players[0]['region'])
                 self.assertTrue(run(f, 4, axis=[-v for v in away], until=lambda: f.players[0]['region'] == z), (z, to, on))
                 self.assertTrue(f.players[0].get('ride'))
+
+    def test_strolling_along_the_edge_past_an_exit_leads_nowhere(self):
+        """Sliding along the outermost trees with a slanting stick, on every free row beyond the sign."""
+        f, strolls = game(), 0
+        f.gate_open, f.road_blocked, f.grace = lambda *a: True, lambda *a: False, [1e9, 1e9]
+        for z in range(OUTDOORS):
+            for g in GATES[z]:
+                step = inward(z, (g['x'], g['y']))
+                if g['kind'] != 'gate' or g['ferry'] or step == (0, 0) or {z, g['to']} & set(f.roadworks):
+                    continue
+                for way in (-1, 1):
+                    along = step[1]*way, step[0]*way
+                    for deep in (2, 3, 4):
+                        x, y = (g[k]-6*along[n]-deep*step[n] for n, k in enumerate('xy'))
+                        if not (0 <= x < WIDTH and 0 <= y < HEIGHT and clear(center(x, y), z)):
+                            continue
+                        for i in (0, 1):
+                            put(f, i, z, x, y)
+                            f.exit_used[i] = z
+                        run(f, 3.5, axis=[.707*(along[n]-step[n]) for n in (0, 1)])
+                        self.assertEqual(z, f.players[0]['region'], (z, g['name'], way, deep))
+                        strolls += 1
+        self.assertGreater(strolls, 60)
 
     def test_nobody_who_keeps_the_stick_is_sent_to_and_fro(self):
         for z in range(OUTDOORS):
