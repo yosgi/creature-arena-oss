@@ -579,8 +579,10 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
             return None
         if key == 'road':
             step = self.road_step(i)
-            to = dict(id='road', name=SPOTS['road']['name'] if 'meadow_met' in self.flags else '路上那座小山',
-                      z=MEADOW, x=ROAD[0], y=ROAD[1])
+            to = dict(id='road', name=SPOTS['road']['name'], z=MEADOW, x=ROAD[0], y=ROAD[1])
+            if 'meadow_met' not in self.flags:
+                # Nobody has told them of anything in the lane: they want to get to the ranch.
+                to.update(name='去牧场的路', next='穿过风车草原就是牧场，那边也有道馆。')
             if step == 'told':
                 to = {k: SPOTS['flute'][k] for k in ('id', 'name', 'z', 'x', 'y')}
             elif step == 'his':

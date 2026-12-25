@@ -326,7 +326,7 @@ class Push(unittest.TestCase):
         def goal():
             g = f.view(0)['goal']
             return g['id'], g['name'], g['z']
-        self.assertEqual(('road', '路上那座小山', MEADOW), goal())
+        self.assertEqual(('road', '去牧场的路', MEADOW), goal())
         f.flags['meadow_met'] = '1'
         self.assertEqual(('road', '挡路的卡比兽', MEADOW), goal())
         f.flags[f'mead_news:{PU}:asleep'] = '1'

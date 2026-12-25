@@ -80,8 +80,8 @@ msgid "山路已经让开了。"
 msgstr "The hill path is clear now."
 
 #: server/stories/meadow.py
-msgid "路上那座小山"
-msgstr "the little hill on the road"
+msgid "去牧场的路"
+msgstr "The way to the Ranch"
 
 #: server/stories/meadow.py
 msgid "一路漏着面粉冲进了牧场。十二袋，到了十一袋半。"

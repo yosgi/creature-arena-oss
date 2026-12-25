@@ -401,11 +401,6 @@ msgstr "That's one badge! Where to next?"
 
 #. said by B
 #: server/stories/tide.py
-msgid "穿过风车草原就是牧场，那边也有道馆。"
-msgstr "Past Windmill Meadow there's the Ranch. They have a gym too."
-
-#. said by B
-#: server/stories/tide.py
 msgid "听说还有现挤的牛奶。"
 msgstr "I heard they have fresh milk as well."
 
