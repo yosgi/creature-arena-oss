@@ -205,6 +205,7 @@ class RanchStory:
         for i in ([0] if self.solo else [0, 1]):
             p = self.players[i]
             if (p['region'] == RANCH and CALL not in self.seen[i] and not self.busy(i)
+                and not p.get('ride')  # not in the saddle, nor while getting off
                 and dist(p['pos'], (x, y)) < CALL_NEAR):
                 # He calls whoever can see him. A friend far off on the ranch gets there in their
                 # own time; one on another map is not told the same again on arrival.

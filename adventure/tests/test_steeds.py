@@ -13,7 +13,7 @@ from pathlib import Path
 from activities.mount_rules import NEED, RIDES, public
 from activities.steeds import JUMPS
 from field.signs import sign_center
-from stories import reins as reins_story
+from stories import ranch as ranch_story, reins as reins_story
 from stories.reins import FLAGS, RANCH, STEED, TEACHER
 from world.places import TRACKS
 from world.regions import (
@@ -423,6 +423,19 @@ class ByItself(unittest.TestCase):
             self.assertIn(to, f.visited[i])
         run(f, .5)
         self.assertTrue(clear(r['at'], to))
+
+    def test_nobody_is_called_in_the_saddle_or_while_getting_off(self):
+        f = horse(at=cell(center(*ranch_story.RUN_FROM)))
+        f.seen[0][ranch_story.CALL] = 1
+        r = up(f)
+        del f.seen[0][ranch_story.CALL]
+        f.tide_story['active'] = True
+        run(f, 1)
+        self.assertEqual((None, 'ride'), (f.panel[0], r['ph']))
+        f.act(0, 'interact', {'ride': 'off'})
+        self.assertTrue(run(f, 4, until=lambda: f.panel[0]))
+        self.assertEqual(ranch_story.CALL, f.panel[0][0])
+        self.assertNotIn('ride', f.players[0])
 
     def test_a_friend_who_follows_a_rider_leaves_them_in_the_saddle(self):
         f = horse(solo=False)
