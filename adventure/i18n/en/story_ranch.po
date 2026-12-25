@@ -813,8 +813,8 @@ msgid "蓝色的，尾巴上绑着信！往东南边飞走了，就是那边！"
 msgstr "It's blue, with a letter tied to its tail! It flew off to the southeast. That way!"
 
 #: server/stories/ranch_letter.py
-msgid "夜里还下着雨。小豆撑着伞，团嫂开着门，在屋里望着他。"
-msgstr "It's still raining in the night. Bean holds an umbrella, and Auntie Dolly watches from the open door."
+msgid "雨还没停。小豆撑着伞，提着小灯，还仰着头。"
+msgstr "It's still raining. Bean holds an umbrella and a little lamp, and keeps looking up."
 
 #. said by 小豆
 #: server/stories/ranch_letter.py
@@ -1142,15 +1142,13 @@ msgid "三团都齐了！坐到羊毛堆上去，歇歇脚，这边角几针就�
 msgstr "All three! Sit down on the wool and rest your feet. The edges only need a few more stitches."
 
 #: server/stories/ranch_life.py
-msgid "梭子来来回回，线团越滚越小。棉婆婆咬断线头，把毯子抖开。"
-msgstr "The shuttle goes back and forth, and the ball of yarn rolls smaller and smaller. Granny Woolly bites off the thread and shakes out the blanket."
+msgid "梭子来来回回，线团越滚越小。"
+msgstr "The shuttle goes back and forth, and the ball of yarn rolls smaller and smaller."
 
-#. said by 棉婆婆
 #: server/stories/ranch_life.py
 msgid "好了。这里头一共十二团毛，全牧场的羊都有份。"
 msgstr "There. Twelve tufts of wool, one from every sheep on the Ranch."
 
-#. said by 棉婆婆
 #: server/stories/ranch_life.py
 msgid "小卷老在外头睡着，白糖的腿又怕凉。毯子只有一条，你们说，给谁？"
 msgstr "Curly will keep falling asleep outdoors, and Sugar's poor legs feel the cold. But there's only one blanket. Who should have it, do you think?"

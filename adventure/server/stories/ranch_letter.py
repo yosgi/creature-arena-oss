@@ -240,7 +240,7 @@ class RanchLetter:
                      if self.farm_time() == 'night' else '找到了吗？', 'kid:jump'),
                     ('小豆', '蓝色的，尾巴上绑着信！往东南边飞走了，就是那边！', 'kid:point')), []
         if ranch_lines.rains(self) and self.farm_time() == 'night':
-            return (('旁白', '夜里还下着雨。小豆撑着伞，团嫂开着门，在屋里望着他。', 'kid:look'),
+            return (('旁白', '雨还没停。小豆撑着伞，提着小灯，还仰着头。', 'kid:look'),
                     ('小豆', '妈妈说再等一小会儿就进屋。风筝也会冷的，对吧？'),
                     ('B', '蓝色的，尾巴上绑着信，对吧？东南边有几棵树，我们去看看。'),
                     ('小豆', '找到了要叫我！我把窗开一条缝，听得见！', 'kid:jump')), []

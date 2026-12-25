@@ -583,8 +583,18 @@ function kiteDown(art, objects, act, now, t, players) {
 // grows smaller. The loom of rooms/ranch.js stands at (252, 143).
 function weaving(art, objects, t) {
   const [pose, age] = gesture('weaver', t)
-  if (pose !== 'weave') return
-  const x = 252, y = 143, way = sin(t * 5), bar = abs(cos(t * 5)) * 4, r = mix(8, 3, clamp(age / 6)), roll = x - 52 + sin(t * 2.5) * 5
+  if (pose !== 'weave' && pose !== 'done') return
+  // Then the blanket slips off the loom and hangs there until they carry it away.
+  const fall = pose === 'done' ? 1 : clamp((age - 3.2) / .7), long = 38 * fall * fall
+  if (fall) {
+    objects.push([144, () => {
+      art.rect(219, 107, 66, long + 2, '#7b5a86'); art.rect(220, 108, 64, long, '#c59ad0'); art.rect(220, 108, 64, 2, '#d9b7e2')
+      for (let k = 0; k < 6; k++) art.rect(225 + k * 10, 108, 3, long, '#fff1d0')
+      for (let k = 0; k < 16; k++) art.rect(221 + k * 4, 108 + long, 1.6, 3, '#fff1d0')
+    }])
+    return
+  }
+  const x = 252, y = 143, way = sin(t * 5), bar = abs(cos(t * 5)) * 4, r = mix(8, 3, clamp(age / 3.2)), roll = x - 52 + sin(t * 2.5) * 5
   objects.push([y + .4, () => {
     art.rect(x - 28, y - 37 + bar, 57, 2, '#d9a066'); art.line(x - 28, y - 32, x + way * 26, y - 32, '#fff6e0', 1)
     art.oval(x + way * 26, y - 32, 6, 2.6, INK); art.oval(x + way * 26, y - 32, 5, 1.8, '#c9603f')
@@ -640,7 +650,7 @@ export function draw(art, c, objects, trip, view, t, ids, players) {
     else if (AT_HOME.has(s.id)) { if (s.id === 'farm_weaver') weaving(art, objects, t); objects.push([v, () => atWork(art, c, s, u, v, near, t)]) }
     else if (s.id === 'farm_kid') kid(art, c, objects, s, u, v, near, t, now, trip, players)
     else objects.push([v, () => { // caught by its string below the crown of the big tree
-      const x = u - 18, y = v - 50 + sin(t * 2) * 1.5
+      const x = u + s.high[0], y = v + s.high[1] + sin(t * 2) * 1.5
       art.line(u - 26, v - 80, x, y - 8, '#f4f1e4', 1); kite(art, x, y, t)
       // In reach: the ring lies round the kite, not on the grass below.
       if (!art.talking && hypot(near[0] - u, near[1] - v) < s.reach) { c.save(); c.globalAlpha = .75 + sin(t * 5) * .2; c.strokeStyle = '#ffe58a'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(x, y + 4, 17, 21, 0, 0, 7); c.stroke(); c.restore() }

@@ -157,7 +157,7 @@ class RanchLife(RanchBlanket, RanchLetter):
         elif k in VERBS:
             point['verb'] = VERBS[k]
         if k == KITE:
-            point.update(reach=KITE_REACH, high=True, offer=dict(front=True))  # the page draws the ring round the kite itself
+            point.update(reach=KITE_REACH, high=(-18, -50), offer=dict(front=True))  # the page draws the ring round the kite itself
         if self.farm_calling(k):
             point['call'] = True
         home = COUNTED in self.flags or RUN in self.flags  # the client shows the run itself
@@ -262,9 +262,9 @@ class RanchLife(RanchBlanket, RanchLetter):
                      ('A', '是这个吗？我们在外头捡的。')) if have and self.told_long(i, WEAVER, ticket) else ()
         if have == len(WOOL):
             return hello+said(('棉婆婆', '三团都齐了！坐到羊毛堆上去，歇歇脚，这边角几针就好。'),
-                        ('旁白', '梭子来来回回，线团越滚越小。棉婆婆咬断线头，把毯子抖开。', 'weaver:weave'),
-                        ('棉婆婆', '好了。这里头一共十二团毛，全牧场的羊都有份。'),
-                        ('棉婆婆', '小卷老在外头睡着，白糖的腿又怕凉。毯子只有一条，你们说，给谁？')), [
+                        ('旁白', '梭子来来回回，线团越滚越小。', 'weaver:weave'),
+                        ('棉婆婆', '好了。这里头一共十二团毛，全牧场的羊都有份。', 'weaver:done'),
+                        ('棉婆婆', '小卷老在外头睡着，白糖的腿又怕凉。毯子只有一条，你们说，给谁？', 'weaver:done')), [
                             ['lamb', '给爱打盹的小卷'], ['ewe', '给腿怕凉的白糖']]
         if have:
             return hello+said(('棉婆婆', '收到一团了，还差两团。' if have == 1 else '收到两团了，还差一团。'),

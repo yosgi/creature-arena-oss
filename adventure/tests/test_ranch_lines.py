@@ -49,6 +49,14 @@ class RanchLines(unittest.TestCase):
                 self.assertFalse(words & set().union(*seen[:n]), name)
             self.assertIn('平常', seen[0])  # what they always said is still heard
 
+    def test_amu_greets_only_the_one_who_came_riding(self):
+        f, n = self.f, next(n for n, p in enumerate(PEOPLE) if p[0] == '阿牧')
+        for i in (0, 1):
+            f.steed_landed[0] = f.now
+            f.life.speak(f, i, n, False)
+            self.assertEqual(i == 0, '骑着马来' in str(f.life.talk[i]['text']), i)
+            f.life.talk[:] = [None, None]
+
     def test_they_remember(self):
         self.hour(10)
         for name, flag, value in (('青禾', FRAUD, '1'), ('青禾', BLANKET, 'ewe'), ('薄荷', COUNTED, '1')):

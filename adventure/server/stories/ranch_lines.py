@@ -17,7 +17,8 @@ def amu(f, when, usual):
 
 def greeted(f, rows):
     """Whoever comes riding up is greeted before anything else."""
-    if not any(f.now-at < 4 for at in f.steed_landed):
+    # Who is speaking to him: the talk that was opened last (activities/life.py: speak).
+    if not any(q and q['id'] == f.life.ticket and f.now-f.steed_landed[i] < 4 for i, q in enumerate(f.life.talk)):
         return rows
     hello = '哟，骑着马来的！慢点下，不着急。'
     return [listing([hello, row], '') for row in rows]
