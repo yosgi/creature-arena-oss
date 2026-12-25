@@ -2,7 +2,7 @@
 import { tr } from '../i18n.js'
 import { $, ui } from './page.js'
 import { beep } from './sound.js'
-import { firstPlace, saidThere } from '../field/toast_place.js'
+import { firstPlace, readingTime, saidThere } from '../field/toast_place.js'
 
 let toastTimer
 let saveTimer = 0
@@ -36,7 +36,7 @@ export function toast(str) {
     el.showPopover()
   }
   firstPlace(el)
-  toastTimer = setTimeout(hideToast, 2400)
+  toastTimer = setTimeout(hideToast, readingTime(str))
 }
 export function hideToast() {
   clearTimeout(toastTimer)

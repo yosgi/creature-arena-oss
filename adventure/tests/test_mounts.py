@@ -4,6 +4,7 @@ saves, and everything that can suddenly be gone.
 import gzip
 import json
 import math
+import pickle
 import tempfile
 import unittest
 from pathlib import Path
@@ -379,10 +380,36 @@ class Crossing(unittest.TestCase):
         f.pressed_at[1] = f.now
         run(f, 6, axis=(1, 0))
         self.assertEqual([TOWN, TOWN], [p['region'] for p in f.players])
+        # One press, and the friend sits behind on the other side.
+        g = pickle.loads(pickle.dumps(f))
+        told = g.trip_view(1)['departing']
+        self.assertIn('出发', told['text'])
+        g.act(1, 'along', [told['ticket'], True])
+        self.assertEqual([SAND, SAND], [p['region'] for p in g.players])
+        self.assertEqual([0, 1], [p['ride']['seat'] for p in g.players])
+        self.assertEqual(g.players[0]['pos'], g.players[1]['pos'])
+        self.assertIsNone(g.trip_view(1)['departing'])
+        self.assertTrue(run(g, 3, axis=(-1, 0), until=lambda: g.players[0]['region'] == TOWN))
+        self.assertEqual(TOWN, g.players[1]['region'])
+        # Off the mount meanwhile: nobody can set out from there.
+        g = pickle.loads(pickle.dumps(f))
+        g.players[0].pop('ride')
+        g.act(1, 'along', [told['ticket'], True])
+        self.assertEqual([TOWN, TOWN], [p['region'] for p in g.players])
         f.pressed_at[1] = f.now-61
         self.assertTrue(run(f, 6, axis=(1, 0), until=lambda: f.players[0]['region'] == SAND))
         self.assertEqual(SAND, f.players[1]['region'])
         self.assertEqual(1, f.players[1]['ride']['seat'])
+
+    def test_who_comes_back_while_the_friend_is_at_sea_sits_behind_them(self):
+        f = field()
+        afloat(f, SAND, 30, 43)
+        put(f, 1, TOWN, 34, 36)
+        f.set_presence([False, True])
+        f.set_presence([False, False])
+        run(f, .1)
+        self.assertEqual([SAND, SAND], [p['region'] for p in f.players])
+        self.assertEqual([0, 1], [p['ride']['seat'] for p in f.players])
 
     def test_a_closed_story_stays_closed(self):
         f = field()

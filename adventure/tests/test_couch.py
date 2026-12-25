@@ -16,6 +16,31 @@ class CouchFiles(unittest.TestCase):
             self.assertIn(url, FILES)
             self.assertTrue(FILES[url].exists(), url)
 
+    def test_each_seat_is_told_its_walking_keys_until_it_has_walked(self):
+        js = (WEB / 'game/walk_hint.js').read_text()
+        self.assertIn("[['W', 'A', 'S', 'D'], ['↑', '←', '↓', '→']]", js)
+        self.assertIn('walkHint()', (WEB / 'game/controller.js').read_text().split('export function padInput(p) {')[1][:20])
+        api = (WEB / 'game/couch_api.js').read_text()
+        self.assertEqual(2, api.count('#padHint, #walkHint'))  # seen through the upper page, and glides along
+        node = shutil.which('node')
+        if not node:
+            self.skipTest('needs node')
+        start = js.index('export function afterStep')
+        code = 'const JUMP = 40\n'+js[start:js.index('\n}\n', start)+3].replace('export ', '')+'''
+          let left=72; const seen=[], go=(a,b)=>seen.push(left=afterStep(left,a,b))
+          go(null,[0,0,9]); go([0,0,9],[0,0,9]); go([0,0,9],[30,0,9]); go([30,0,9],[300,0,9]); go([30,0,9],[31,0,5]); go([0,0,5],[30,30,5]); go([0,0,5],[0,8,5])
+          console.log(JSON.stringify(seen.map(Math.round)))'''
+        out = subprocess.run([node, '-e', code], capture_output=True, text=True, timeout=20)
+        self.assertEqual([72, 72, 42, 42, 42, 42, 34], json.loads(out.stdout), out.stderr)
+
+    def test_the_walking_keys_stand_clear_of_the_large_button(self):
+        js = (WEB / 'game/walk_hint.js').read_text()
+        start = js.index('export function clearOf')
+        code = js[start:js.index('\n}\n', start)+3].replace('export ', '')+'''
+          console.log(JSON.stringify([clearOf([18,188],176,320,1280),clearOf([23,244],232,320,1280),clearOf([1036,1257],232,960,1280),clearOf([0,0],232,320,1280)]))'''
+        out = subprocess.run(['node', '-e', code], capture_output=True, text=True, timeout=20)
+        self.assertEqual([320, 370, 910, 320], json.loads(out.stdout), out.stderr)
+
     def test_same_origin_frames_allowed(self):
         server = (Path(__file__).parents[1] / 'server/server.py').read_text()
         self.assertIn("frame-ancestors 'self'", server)

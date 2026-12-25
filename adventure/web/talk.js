@@ -1,6 +1,6 @@
 import { COUCH_KEYS, gamepads } from './pad.js'
 import { dress, hop } from './speakers.js'
-import { reveal, dim } from './reveal.js'
+import { dim, finish, reveal } from './reveal.js'
 import { SLOTS, caps, drawChoices, paintChoices } from './choices.js'
 // Shared dialogue in couch play: when both players see the same conversation, the host (couch.js)
 // shows one box at the bottom centre. Both original boxes stay alive but hidden, and paging and
@@ -105,14 +105,18 @@ export function createTalk(press, seats = () => []) {
       }
       const at = Math.min(a.stage, a.rows.length - 1), [who, ...text] = a.rows[at].split('\n')
       const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.pad, b.pad, a.mirror, b.mirror, a.picks, b.picks, a.focus, b.focus, !!a.face, a.speaker])
-      if (key === drawn) return
+      if (key === drawn) {
+        if ((a.early || b.early) && performance.now() < litAt) finish(box), litAt = 0
+        return
+      }
       drawn = key
       const by = a.speaker || { kind: 'person', name: who, color: '' }
       dress(box, box.firstChild, name, by, by.mark, spoke !== by.kind + by.name)
       spoke = by.kind + by.name
       const words = a.id + at + text
       if (words !== told) {
-        const hold = reveal(line, text.join('\n'))
+        // At once only when both pages show it at once.
+        const hold = reveal(line, text.join('\n'), a.left === undefined ? undefined : !(a.left || b.left))
         dim(box, hold)
         litAt = performance.now() + hold
       } else if (performance.now() > litAt) dim(box, 0) // a redraw must not dim the buttons again

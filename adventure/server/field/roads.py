@@ -107,7 +107,7 @@ class Roads:
             return
         if any(bars(self, i, obj) for bars in hooks('bars')):
             return
-        seats = self.leaving(i)
+        seats = self.leaving(i, z, ('cross', i, obj))
         if seats is None:
             self.stop(i)
             return False
@@ -123,11 +123,13 @@ class Roads:
             if follows:
                 a['pos'] = self.companion_landing(a['pos'], z, seat, inward(z, obj['landing']))
             self.set_apart(seat)  # the friend or a resident may stand there already
+            self.brought_from[seat] = origin if follows else None
             self.arrived[seat] = self.now if follows else -9
             self.stood_clear[seat] = False
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1
             self.reach(seat, z)
+        self.set_out(i, seats)
         for seat in seats[:1] if self.solo else seats:
             for crossed in hooks('crossed'):
                 crossed(self, seat, origin, z)

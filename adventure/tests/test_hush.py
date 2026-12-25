@@ -435,7 +435,7 @@ class Actions(Case):
         self.assertEqual('', scenes.cuts(f, 1))
         self.assertEqual([True, False], f.trip_view(0)['hush'])
         self.assertEqual([False, False], f.trip_view(1)['hush'])
-        self.assertEqual([1, 0], f.leaving(1))
+        self.assertEqual([1, 0], f.leaving(1, 0, None))
         f.act(1, 'duel', None)
         self.assertTrue(f.invite)
 
@@ -610,10 +610,12 @@ class Actions(Case):
         with mock.patch.dict(eggs.TABLE, {SAMPLE.id: SAMPLE}):
             for friend in ('near', 'far'):
                 self.egg(friend)
-                self.assertIsNone(f.leaving(1, far=True))
-                self.assertEqual([0, 1], f.leaving(0, far=True))  # the star may always go
+                self.assertIsNone(f.leaving(1, 0, None, far=True))
+                self.assertEqual([0, 1], f.leaving(0, 0, None, far=True))  # the star may always go
                 f.egg_scene = None
-                self.assertEqual([1, 0], f.leaving(1, far=True))
+                f.departing = [None, None]
+                f.players[1]['pos'] = list(f.players[0]['pos'])
+                self.assertEqual([1, 0], f.leaving(1, 0, None, far=True))
 
     def test_a_story_leads_both_into_its_own_battle(self):
         f = self.f

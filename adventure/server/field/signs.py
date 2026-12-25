@@ -147,22 +147,26 @@ class Signposts:
         if flying:
             if not equipped(self, i, 'fly'):
                 return '需要佩戴白羽翅膀才能从地图飞行。'
-        elif (not self.town_platform(i)
-              and (origin not in self.signs[i]
-                   or dist(p['pos'], sign_center(origin)) > SIGN_REACH)):
+        elif not self.beside_sign(i):
             return '靠近已解锁的石碑才能快速旅行。'
+
+    def beside_sign(self, i):
+        """Whether fast travel begins here: at an unlocked signpost or on the platform in town."""
+        p = self.players[i]
+        return self.town_platform(i) or (p['region'] in self.signs[i] and p['region'] < OUTDOORS
+                                         and dist(p['pos'], sign_center(p['region'])) <= SIGN_REACH)
 
     def warp(self, i, z, flying=False):
         why = self.warp_refusal(i, z, flying)
         if why is not None:
             return why and self.notice(i, why)
-        self.warp_go(i, z)
+        self.warp_go(i, z, flying)
 
-    def warp_go(self, i, z):
+    def warp_go(self, i, z, flying=False):
         """Warp there; the caller has already checked that it is allowed."""
         x, y = sign_landing(z)
         # The other trainer comes along, as through a door.
-        seats = self.leaving(i, far=True)
+        seats = self.leaving(i, z, ('warp', i, z, flying), far=True)
         if seats is None:
             return
         for seat in seats:
@@ -175,11 +179,13 @@ class Signposts:
             if seat != i:
                 spot = self.companion_landing(spot, z, seat)
             q.update(region=z, pos=spot, face=4, moving=False)
+            self.arrived[seat], self.brought_from[seat] = -9, None
             self.set_apart(seat)  # the friend or a resident may stand there already
             self.arrival(seat)
             self.warped[seat] += 1
             self.events[seat] = None
             self.changes[seat] += 1
+        self.set_out(i, seats)
         for seat in seats:
             self.notice(seat, say('来到了{sign}', sign=SIGNS[z][3]))
 

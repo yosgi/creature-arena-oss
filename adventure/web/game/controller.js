@@ -12,6 +12,7 @@ import { state, me, send, present } from './session.js'
 import { enabled, soundRunning, unlockSound, beep } from './sound.js'
 import { toast } from './panels.js'
 import { steer, setStick, inTheDark } from './walking.js'
+import { walkHint } from './walk_hint.js'
 import * as timing from './timing.js'
 import { takePhoto } from './photo.js'
 import { turnAlbum } from './album.js'
@@ -46,6 +47,12 @@ export function pollPad(now) {
   if (backAt && !p.held.back) { backAt = 0; takePhoto() }
   if (backAt && now - backAt > 600) backAt = 0, toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记/接受邀请 · LB 潜行 · RB 换球 · L3 菜单 · 中间左边小键 拍照'))
   padInput(p)
+}
+// The left stick, quantised to 16 directions, or null.
+function tilt(p) {
+  if (!(Math.hypot(p.x, p.y) > (padWalking ? 0.22 : 0.32))) return null
+  const angle = Math.round(Math.atan2(p.y, p.x) / (Math.PI / 8)) * (Math.PI / 8)
+  return [Math.round(Math.cos(angle) * 100) / 100, Math.round(Math.sin(angle) * 100) / 100]
 }
 function releasePad() {
   if (activePad === null) return
@@ -280,6 +287,7 @@ function padMenu(root, p) {
 
 }
 export function padInput(p) {
+  walkHint()
   if (p.nav || Object.values(p.press || {}).some(Boolean)) present()
   // Couch: a confirm just after the partner paged or closed the dialogue does not count, or it
   // would skip a line or start talking again.
@@ -296,7 +304,7 @@ export function padInput(p) {
     return padMenu(root, p)
   }
   if (pause.hidden && !ui.querySelector('dialog[open]') && inTheDark()) {
-    if (padWalking) { padWalking = false; setStick(null); steer() }
+    if (padWalking) { const next = tilt(p); padWalking = !!next; setStick(next); steer() }
     if (!p.held?.lb) padSneakOff()
     watchPadMenu(null)
     padBadges(false)
@@ -362,15 +370,10 @@ export function padInput(p) {
   const free = !dlg && pause.hidden && $('stick') && !state.ready[me]
   if (free) {
     watchPadMenu(null)
-    const mag = Math.hypot(p.x, p.y)
-    // Quantised to 16 directions. This only updates stick, which steer sends every 88 ms. Starting
-    // and stopping are sent at once, at least 120 ms apart, so a jittering stick stays below the
-    // server's limit of 45 messages a second.
-    let next = null
-    if (mag > (padWalking ? 0.22 : 0.32)) {
-      const angle = Math.round(Math.atan2(p.y, p.x) / (Math.PI / 8)) * (Math.PI / 8)
-      next = [Math.round(Math.cos(angle) * 100) / 100, Math.round(Math.sin(angle) * 100) / 100]
-    }
+    // This only updates stick, which steer sends every 88 ms. Starting and stopping are sent at
+    // once, at least 120 ms apart, so a jittering stick stays below the server's limit of 45
+    // messages a second.
+    const next = tilt(p)
     if (next || padWalking) {
       const started = !!next !== padWalking
       setStick(next)

@@ -423,6 +423,18 @@ class ByItself(unittest.TestCase):
         run(f, .5)
         self.assertTrue(clear(r['at'], to))
 
+    def test_a_friend_who_follows_a_rider_leaves_them_in_the_saddle(self):
+        f = horse(solo=False)
+        up(f)
+        gate = next(g for g in GATES[RANCH] if (g['x'], g['y']) == (32, 41))
+        f.players[0]['pos'] = f.players[0]['ride']['at'] = center(32, 38)
+        f.players[1].update(region=RANCH, pos=center(12, 20))
+        f.steed_carry(0, lambda seat: f.cross(seat, gate))
+        self.assertEqual(RANCH, f.players[0]['region'])
+        f.act(1, 'along', [f.departing_view(1)['ticket'], True])
+        self.assertEqual([gate['to']]*2, [p['region'] for p in f.players])
+        self.assertEqual(gate['to'], f.players[0]['ride']['z'])
+
     def test_every_road_on_every_map_can_be_ridden(self):
         f = horse()
         for z in range(OUTDOORS):

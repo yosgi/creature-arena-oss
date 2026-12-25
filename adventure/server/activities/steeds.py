@@ -329,7 +329,7 @@ class Steeds:
             if why is None:
                 # Getting off moves the rider a little, so do not measure the distance to the
                 # signpost again.
-                self.warp_go(i, value)
+                self.warp_go(i, value, action == 'fly')
             elif why:
                 self.notice(i, why)
             return True

@@ -61,7 +61,7 @@ const sound = coreMode ? (() => {
   return {
     gesture,
     play(seat, cue, o = {}, vol = { master: 1, sfx: 1 }) {
-      return audio.play(cue, { ...o, channel: seat, pan: o.pan ?? (seat === 2 ? .65 : -.65),
+      return audio.play(cue, { ...o, channel: seat, pan: o.pan ?? ((seat === 2) === swapped ? -.65 : .65),
         volume: (o.volume ?? 1) * vol.master * vol.sfx, duck: seat === 2 ? false : o.duck })
     },
     music(m, vol) {
@@ -279,14 +279,14 @@ window.couchHost = {
     }
     return performance.now() - introSteps.get(key)
   },
-  // Opening shot for the battle intro: this seat's half of the host canvas right now (battles
+  // Opening shot for the battle intro: this seat's side of the host canvas right now (battles
   // always split left and right). Null when the host is not drawing.
   snapshot(seat) {
     const src = document.getElementById('world')
     if (!hostCore || !src || src.hidden || !src.width) return null
     const out = document.createElement('canvas'), half = Math.floor(src.width / 2)
     out.width = half; out.height = src.height
-    out.getContext('2d').drawImage(src, seat === 2 ? src.width - half : 0, 0, half, src.height, 0, 0, half, src.height)
+    out.getContext('2d').drawImage(src, (seat === 2) === swapped ? 0 : src.width - half, 0, half, src.height, 0, 0, half, src.height)
     return out
   },
 }
@@ -430,7 +430,9 @@ function sharedLayout(a, b, one, two, now) {
 // choice, partnerMove decides whether the other follows.
 const sharedBox = boxPlace(() => { const el = document.getElementById('sharedTalk'); return el?.hidden ? null : el })
 const talkBox = createTalk(i => api(0)?.talkPress(i), () => [api(0), api(1)])
+let oneTalk = false // both read the same lines now
 function shareTalk(a, b, one, two) {
+  oneTalk = false
   if (!a || !b) {
     // The other page is gone (reloaded, not loaded): show this side's own box again.
     (a || b)?.talkTogether(null)
@@ -446,8 +448,14 @@ function shareTalk(a, b, one, two) {
   }
   a.talkTogether(stage < 0 ? null : picked(b))
   b.talkTogether(stage < 0 ? null : picked(a))
+  oneTalk = stage >= 0
   if (stage < 0) return talkBox.hide()
   for (const seat of [a, b]) if (seat.talk().stage < stage) seat.talkGo(stage)
+  // One may have heard this line before; as long as it still comes for the friend, it comes for both.
+  const left = Math.max(a.talk().left || 0, b.talk().left || 0)
+  if (left > 100) for (const seat of [a, b]) seat.talkComing(left)
+  // One press shows the rest of the line to both.
+  if (a.talk().early || b.talk().early) for (const seat of [a, b]) seat.talkShown()
   talkBox.show(a.talk(), b.talk())
 }
 
@@ -464,13 +472,15 @@ function shareTown(a, b, one, two) {
 }
 
 let joinAt = 0, joinWait = 3000
-// In a merged view each player's HUD and dialogs stay on the side where they stand (world/couch_sides.js).
+// Each player's half, HUD and dialogs keep their side of the screen (world/couch_sides.js), also in battles.
 const sides = createSides()
+let swapped = false // 1P is on the right
 function halves(now, merged, one, two, at) {
   const a = at?.[one?.me], b = at?.[two?.me], together = !!(merged && a && b)
-  const right = sides(now, together, a, b, { open: one?.menu || two?.menu, pressing: controls.some(c => c.dir || Object.values(c.last).some(Boolean)) })
-  if (!merged) return ['', '']
-  return right ? ['right', 'left'] : ['left', 'right']
+  const both = [one, two]
+  swapped = sides(now, together, a, b, { open: both.some(q => q?.menu || q?.busy), fight: both.some(q => q?.fight), fresh: !both.every(q => q?.joined && !['lobby', 'pick'].includes(q.kind)) })
+  if (document.body.hasAttribute('data-swapped') !== swapped) document.body.toggleAttribute('data-swapped', swapped)
+  return swapped ? ['right', 'left'] : ['left', 'right']
 }
 function frame(now) {
   requestAnimationFrame(frame)
@@ -578,6 +588,8 @@ function step(now) {
   const title = !!(one && two && !one.joined && !two.joined && !one.online && !two.online && !two.refused)
   const layout = shared ? 'shared-battle' : merged ? 'merged' : title ? 'title' : 'fixed'
   if (document.body.className !== layout) document.body.className = layout
+  const side = halves(now, merged, one, two, useCore ? hostCore.positions() : f1?.pos)
+  ;[a, b].forEach((x, i) => x && guard(() => x.half(side[i], merged)))
   if (arenaShells) placeArenas(shared)
   if (one?.joined && two?.joined && [one.kind, two.kind].every(kind => ['lobby', 'pick', 'field'].includes(kind)) &&
       !one.hasRenderer && !two.hasRenderer) {
@@ -588,25 +600,15 @@ function step(now) {
   }
   const tags = one?.joined && two?.joined && one.code === two.code && one.me !== two.me ? { [one.me]: '1P', [two.me]: '2P' } : null
   if (useCore) {
-    const side = halves(now, merged, one, two, hostCore.positions())
-    coreFrame([a, b], ss, merged, shared, tags, side[0] === 'right' ? 0 : 1)
-    if (a) guard(() => a.half(side[0]))
-    if (b) guard(() => b.half(side[1]))
+    coreFrame([a, b], ss, merged, shared, tags, swapped ? 0 : 1)
     return
   }
   const prompts = merged ? { [one.me]: f1.act || '', [two.me]: f2.act || '' } : null
   // Outlines too: both layers draw both players' targets, so none is lost across the seam.
   const focus = merged ? { [one.me]: f1.focus || null, [two.me]: f2.focus || null } : null
   const talks = merged ? [f1.talk, f2.talk] : null, talkers = merged ? { [one.me]: f1.talk, [two.me]: f2.talk } : null
-  const side = halves(now, merged, one, two, f1?.pos)
-  if (a) guard(() => {
-    a.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: false, talks, talkers } : { tags })
-    a.half(side[0])
-  })
-  if (b) guard(() => {
-    b.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: true, talks, talkers, holes: (a && guard(() => a.hud())) || [] } : { tags })
-    b.half(side[1])
-  })
+  if (a) guard(() => a.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: false, talks, talkers } : { tags }))
+  if (b) guard(() => b.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: true, talks, talkers, holes: (a && guard(() => a.hud())) || [] } : { tags }))
 }
 // One host frame: decide which seats to draw and their cameras, then hand the cameras back (for map
 // taps, minimap and prompts). Merged: two full-size cameras, 1P unclipped, 2P only its half. Split:
@@ -637,7 +639,7 @@ function coreFrame(apis, ss, merged, shared, tags, right) {
       prompts: merged ? both('act', '') : { [s.me]: s.act || '' },
       focus: merged ? both('focus', null) : { [s.me]: s.focus || null },
       talks: merged ? [ss[0].talk, ss[1].talk] : [s.talk],
-      ...merged && { talkers: both('talk', null), targets: [ss[0].target, ss[1].target] } }
+      ...merged && { talkers: both('talk', null), oneTalk, targets: [ss[0].target, ss[1].target] } }
     if (merged) return { ss: s, cam: { ...cam, controls: buttonsOf(apis, innerWidth), talkBoxes: boxesOf(apis, 0, innerWidth), windows: windowsOf, right: ss[right]?.me, split: true, clip: i === 1 }, shared: i === 1 && hostCore.indoorShared(s) }
     const r = frames[i].getBoundingClientRect()
     return { ss: s, rect: [r.left, r.top, r.width, r.height], cam: { ...cam, controls: buttonsOf([apis[i]], r.width), talkBoxes: boxesOf([apis[i]], r.left, r.width) } }

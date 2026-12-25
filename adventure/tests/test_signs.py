@@ -81,6 +81,8 @@ class SignTest(unittest.TestCase):
         self.place(0,TOWN,sign_landing(TOWN))
         before = f.warped[0]
         f.act(0, 'warp', 7)
+        self.assertEqual(self.a['region'], TOWN)  # the friend is far away and is asked first
+        f.act(1, 'along', [f.departing_view(1)['ticket'], True])
         self.assertEqual(self.a['region'], 7)
         self.assertEqual(self.a['pos'], center(*sign_landing(7)))
         self.assertGreaterEqual(f.grace[0], f.now + 3 - 1e-9)
@@ -123,6 +125,9 @@ class SignTest(unittest.TestCase):
         f.act(0, 'warp', 3)
         self.assertEqual(self.a['region'], TOWN)
         self.b['battling'] = False
+        f.act(0, 'warp', 3)
+        self.assertEqual(TOWN, self.a['region'])
+        self.b['pos'] = [self.a['pos'][0]+40, self.a['pos'][1]]  # came over
         f.act(0, 'warp', 3)
         self.assertEqual([3, 3], [self.a['region'], self.b['region']])
 

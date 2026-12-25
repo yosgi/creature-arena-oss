@@ -15,7 +15,7 @@ export function createCouchCamera({ pads = () => false, frames, api, shells, sou
       if (!seen[i]) return
       const doc = frame.contentDocument, r = frame.getBoundingClientRect()
       layers.push(...pageLayers(doc, r.left, r.top))
-      const right = merged ? doc.body.dataset.half === 'right' : i === 1
+      const right = merged ? doc.body.dataset.half === 'right' : doc.documentElement.dataset.side === 'right'
       const talk = pageTalk(doc, { x: right ? w / 2 : 0, y: 0, w: w / 2, h })
       // While both read the same lines their own boxes are only hidden by the shared one.
       if (talk && document.getElementById('sharedTalk')?.hidden !== false) talks.push(talk)
