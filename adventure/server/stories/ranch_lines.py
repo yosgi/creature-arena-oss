@@ -1,6 +1,7 @@
 """What Amu, Qinghe and the shop girl Bohe say in passing: by hour, by weather, and by what the two
 players have done on the ranch. Their stories are in ranch.py and ranch_life.py.
 """
+from i18n import listing
 from stories.ranch_stage import LAKE_NET
 from world.sky import RAIN
 
@@ -11,6 +12,18 @@ def rains(f):
 
 def amu(f, when, usual):
     """Slow and gentle; he talks about sheep as if they were neighbours."""
+    return greeted(f, amu_says(f, when, usual))
+
+
+def greeted(f, rows):
+    """Whoever comes riding up is greeted before anything else."""
+    if not any(f.now-at < 4 for at in f.steed_landed):
+        return rows
+    hello = '哟，骑着马来的！慢点下，不着急。'
+    return [listing([hello, row], '') for row in rows]
+
+
+def amu_says(f, when, usual):
     if rains(f):
         return ['下雨天它们挤成一团，谁是谁都分不清。反正都湿。',
                 '铃铛一沾水就哑了。我听脚步，也认得出是哪一只。']

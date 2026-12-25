@@ -167,7 +167,8 @@ class RanchLetter:
         if self.farm_replied() and REPLY not in self.flags:
             self.flags[REPLY] = '1'
             self.farm_tale = self.ticket
-            self.farm_note('小豆收到爸爸的回音了。')
+            self.farm_note('送信的伙伴带回一颗船员的扣子，是小豆爸爸袖子上少的那一颗。' if self.farm_letter()[0] == 'bird'
+                           else '小豆收到爸爸的回音了。')
 
     def letter_resolve(self, i, cmd):
         if cmd == 'bird':
@@ -238,6 +239,11 @@ class RanchLetter:
             return (('小豆', '伞我还打着呢！找到了吗？' if ranch_lines.rains(self) else '找到了吗？我没睡，我在等！'
                      if self.farm_time() == 'night' else '找到了吗？', 'kid:jump'),
                     ('小豆', '蓝色的，尾巴上绑着信！往东南边飞走了，就是那边！', 'kid:point')), []
+        if ranch_lines.rains(self) and self.farm_time() == 'night':
+            return (('旁白', '夜里还下着雨。小豆撑着伞，团嫂开着门，在屋里望着他。', 'kid:look'),
+                    ('小豆', '妈妈说再等一小会儿就进屋。风筝也会冷的，对吧？'),
+                    ('B', '蓝色的，尾巴上绑着信，对吧？东南边有几棵树，我们去看看。'),
+                    ('小豆', '找到了要叫我！我把窗开一条缝，听得见！', 'kid:jump')), []
         if ranch_lines.rains(self):
             return (('小豆', '下雨了！我的风筝要淋湿啦！它是蓝色的，你们看见没有？', 'kid:jump'),
                     ('小豆', '尾巴上绑着给爸爸的信。昨天线「啪」地断了，它往那边飞走了。', 'kid:point'),

@@ -29,6 +29,7 @@ DAIRY = Z('room.cheese_house')
 WEAVER, SHEPHERD = 'farm_weaver', 'farm_shepherd'
 DOG, BOARD = 'farm_dog', 'farm_board'
 WOOL = ('farm_wool0', 'farm_wool1', 'farm_wool2')
+KITE_REACH = 70  # pixels: the kite hangs over their heads, from below and from every side
 SCENERY = ('farm_well', 'farm_hay', 'farm_trough', 'farm_scarecrow')
 # Progress: the shepherd's story, the bell rope, he is on his way, and the
 # full count ("day:morning" on which he arrived; '1' in older saves).
@@ -75,7 +76,7 @@ def register(places):
     spot(KITE_KID, RANCH, 39, 17, '小豆', 'story')
     spot(DOG, RANCH, *DOG_POST, '数羊的大麦', 'story', 'growlithe')
     spot(EWE, RANCH, 44, 29, '老羊白糖', 'story', 'mareep')
-    spot(KITE, RANCH, 57, 32, '挂在树上的风筝', 'story')
+    spot(KITE, RANCH, 59, 31, '挂在树上的风筝', 'story')  # right below it
     spot(BOARD, RANCH, 30, 21, '牧场告示板', 'story')
     spot(WOOL[0], RANCH, 7, 9, '树篱上的羊毛', 'story')
     spot(WOOL[1], RANCH, 36, 9, '木桩上的羊毛', 'story')
@@ -155,6 +156,8 @@ class RanchLife(RanchBlanket, RanchLetter):
             point.update(trainer=look, outfit=outfit, verb='对话')
         elif k in VERBS:
             point['verb'] = VERBS[k]
+        if k == KITE:
+            point.update(reach=KITE_REACH, high=True, offer=dict(front=True))  # the page draws the ring round the kite itself
         if self.farm_calling(k):
             point['call'] = True
         home = COUNTED in self.flags or RUN in self.flags  # the client shows the run itself
@@ -253,14 +256,18 @@ class RanchLife(RanchBlanket, RanchLetter):
                          '毯子还抱着呢？不急，小卷睡得沉，你们轻轻盖上就好。' if whom == 'lamb' else
                          '毯子还抱着呢？不急，白糖总在那儿歇腿，你们轻轻盖上就好。'),
                         ('棉婆婆', self.farm_where(whom))), []
+        # Whoever found wool before they ever saw her hears first who she is.
+        hello = said(('棉婆婆', '哎呀，生面孔。来来，把门带上，别让风把毛吹跑了。'),
+                     ('棉婆婆', '大伙儿叫我棉婆婆。我在织一条毯子，每只羊出一团毛，就差见了我剪子就跑的那三只。'),
+                     ('A', '是这个吗？我们在外头捡的。')) if have and self.told_long(i, WEAVER, ticket) else ()
         if have == len(WOOL):
-            return said(('棉婆婆', '三团都齐了！坐炉子边上去，暖暖脚，这边角几针就好。'),
-                        ('旁白', '梭子来来回回，炉子里的柴塌下去一小截。棉婆婆咬断线头，把毯子抖开。'),
+            return hello+said(('棉婆婆', '三团都齐了！坐到羊毛堆上去，歇歇脚，这边角几针就好。'),
+                        ('旁白', '梭子来来回回，线团越滚越小。棉婆婆咬断线头，把毯子抖开。', 'weaver:weave'),
                         ('棉婆婆', '好了。这里头一共十二团毛，全牧场的羊都有份。'),
                         ('棉婆婆', '小卷老在外头睡着，白糖的腿又怕凉。毯子只有一条，你们说，给谁？')), [
                             ['lamb', '给爱打盹的小卷'], ['ewe', '给腿怕凉的白糖']]
         if have:
-            return said(('棉婆婆', '收到一团了，还差两团。' if have == 1 else '收到两团了，还差一团。'),
+            return hello+said(('棉婆婆', '收到一团了，还差两团。' if have == 1 else '收到两团了，还差一团。'),
                         ('棉婆婆', '羊爱往哪儿蹭，毛就掉在哪儿。西北的树篱、北边的旧木桩、南边的草窝，都去瞧瞧。')), []
         if not self.told_long(i, WEAVER, ticket):
             return said(('棉婆婆', '剩下那三只，毛还不知道蹭在哪儿呢。西北的树篱、北边的旧木桩、南边的草窝，路过时帮我瞧一眼吧。'),
@@ -337,7 +344,7 @@ class RanchLife(RanchBlanket, RanchLetter):
 
     def farm_resolve(self, i, key, cmd):
         s = self.nearest(i, key)
-        if not s or dist(self.players[i]['pos'], center(s['x'], s['y'])) > 46:
+        if not s or dist(self.players[i]['pos'], center(s['x'], s['y'])) > s.get('reach', 46):
             return
         if key in WOOL and cmd == 'take' and key not in self.flags:
             self.flags[key] = '1'

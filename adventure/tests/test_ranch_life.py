@@ -2,6 +2,7 @@
 continue, and the main story about Axiang is untouched.
 """
 import json
+import math
 import subprocess
 import tempfile
 import unittest
@@ -711,6 +712,25 @@ class RanchLifeTests(unittest.TestCase):
         for key,(look,outfit) in LOOKS.items():
             self.assertRegex(source,r"%s: \{[^}]*look: \[%d, '%s'\]" % (SPOTS[key]['name'],look,outfit))
 
+    def test_the_kite_is_reached_from_every_side(self):
+        s = next(s for s in self.f.spots_for(0, RANCH) if s['id'] == KITE)
+        rows, reached = MAPS[RANCH]['rows'], 0
+        for x in range(56, 62):
+            for y in range(29, 34):
+                if rows[y][x] not in '.=+,' or math.dist(center(x, y), center(s['x'], s['y'])) > s['reach']-4:
+                    continue
+                self.f.flags.pop(KITE, None)
+                self.f.players[0].update(region=RANCH, pos=center(x, y))
+                self.f.farm_resolve(0, KITE, 'take')
+                self.assertIn(KITE, self.f.flags, (x, y))
+                reached += 1
+        self.assertGreaterEqual(reached, 14)
+
+    def test_whoever_brings_wool_first_is_told_who_she_is(self):
+        self.f.flags[WOOL[0]] = '1'
+        self.assertIn('大伙儿叫我棉婆婆', self.talk(WEAVER)['text'])
+        self.f.flags[WOOL[1]] = '1'
+
     def test_nobody_stands_in_a_trainer_who_walks_right_onto_them(self):
         """Every place of one trainer and of two, beside and between them."""
         out = subprocess.run(['node', '--input-type=module', '-e', f'''
@@ -725,6 +745,7 @@ class RanchLifeTests(unittest.TestCase):
             for (let p = -60; p <= 90; p++) look(p)
             for (let p = -60; p <= 90; p += 3) for (let q = p; q <= 90; q += 3) look(p, q)
           }}
+          for (let p = -30; p <= 30; p++) {{ let x; for (let n = 0; n < 75; n++) x = R.residentAside('someone', 500, 300, [{{ pos: [500 + p, 300], region: 6 }}], 6, t += .02); if (Math.abs(x - p) < 13) near.push(['resident', p, x]) }}
           const below = [put('farm_kid', 330, 0), put('farm_dog', 300, 0)]
           console.log(JSON.stringify([near, shake, away, below, R.ROOM]))'''], capture_output=True, text=True, timeout=60)
         self.assertEqual('', out.stderr)
