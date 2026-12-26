@@ -16,6 +16,7 @@ from rooms.room import Room, join, leave, loop
 from rooms.sending import APART
 from sample_egg import SAMPLE
 from stories import eggs
+from stories.bay_data import BAY, MET
 from stories.lake import NET
 from test_eggs import EggCase
 from test_growth import Peer
@@ -486,6 +487,8 @@ class EveryEgg(EggCase):
             game.choose(i, [0])
         self.f = f = game.field
         self.settle(f)
+        if egg.z == BAY:  # it waits for the fire; before, the bay plays the scene of the arrival
+            f.flags[MET] = '1'
         form = next(form for form, name in egg.who.items() if name == take)
         f.books[0][0].update(member(form, 8, egg.z), form=form)
         f.sync_lead(0)
