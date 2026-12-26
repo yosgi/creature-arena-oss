@@ -1,115 +1,191 @@
 """After a defeat in a gym somebody says what helps, and the journal leads to the wild ones.
 
-The leader says it in the room (LINES in activities/gym_puzzles.py), and in solo play the companion
-offers to come along. From then on the goal of the journal is the grass nearby, until the team of this
-trainer is up to it. It is only a reminder: the gym stays open, and it is as hard as before.
+The leader says it in the room (activities/gyms.py), and in solo play the companion offers to come
+along. From then on the goal of the journal is the grass nearby, until the three who fight are up to
+the leader (battle/readiness.py, which the label at the gym follows as well). The journal names the
+level and who has not reached it. It is only a reminder: the gym stays open, and it is as hard as before.
+While it lasts, a few wild ones of a fitting level stay at that place.
 
-A new gym needs one entry in PLACES. At the Tide gym the story of Ampharos has goals of its own that
-lead to the same grass, and Coraline gives her advice herself (tide.py).
+A new gym needs one entry in PLACES and a goal in readiness.py. At the Tide gym the story of Ampharos
+has goals of its own that lead to the same grass, and Coraline gives her advice herself (tide.py).
 """
 from collections import namedtuple
+from functools import lru_cache
 from math import dist
 
-from battle.trials import BATTLE_SIZE, active_slots
-from i18n import say
+from battle.readiness import BATTLE_SIZE, GOALS, lack, level_for, up_to_it
+from battle.trials import active_slots
+from creatures.field_data import FORMS, POOLS, WEIGHTS
+from i18n import listing, say
 from stories.episode import Episode
 from world.places import SPOTS
-from world.regions import Z, cell
+from world.regions import TILE, Z, ZONES, cell, center, clear, neighbours
 
-# trained: levels of a trainer's best three, together, from which on the reminder stops;
-# grass: where the wild ones are, (zone, x, y); hint: the words of the journal.
-# helper: a wild partner that does well against this leader, or '' where any new partner ends the
-# reminder; helped: the levels of the three who fight, together, with a helper of at least level GROWN
-# among them; home: where it lives, and find: the words of the journal until it is caught.
-# more: levels together a team that was up to it and lost anyway trains before the reminder ends again;
-# 0: such a team is not reminded.
-MORE = 3
-Practice = namedtuple('Practice', 'trained grass hint helper helped home find more', defaults=('', 0, None, '', MORE))
-# Bellamy has nothing but Electric partners at level 9, and no Ground type can be reached before her. Won
-# alone, from the balance report: with three of any kind 9 of 48 at 16 together, 15 of 32 at 27 and 24 of
-# 32 at 30; with a Hoppip among the three 65 of 96 at 21 and 85 of 96 at 24. At 21 with an untrained one
-# (level 9, 8 and Hoppip 4) 5 of 48, but 34 of 48 with Hoppip at 5. With the companion and a
-# Hoppip at 21: 24 of 24.
-GROWN = 5
-# Coraline, alone: Lv 5 with two Lv 4 from the grass wins 94 percent, Lv 4 with two Lv 3 wins 71, one Lv 2
-# none. Whoever has 13 together and loses needs no more levels.
+# grass: where the wild ones are, (zone, x, y); where: the words of the journal for it. home: where the
+# helper lives, and find: the words of the journal until it is caught. beaten: what the leader begins with.
+Practice = namedtuple('Practice', 'grass where home find beaten', defaults=(None, '', ''))
 PLACES = {
-    'tide': Practice(13, (Z('tide_town'), 44, 9), '镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。',
-                     more=0),
-    'wind': Practice(30, (Z('ranch'), 27, 4), '带上毽子草，在谷仓后面的草地上练一练，再去找铃野。',
-                     'hoppip', 21, (Z('windmill_meadow'), 49, 27),
-                     '铃野的伙伴全靠电，毽子草不怎么怕。去风车草原上抓一只。'),
+    'tide': Practice((Z('tide_town'), 44, 9), '镇子北边的草丛里有野生宝可梦。', beaten='别泄气。'),
+    'wind': Practice((Z('ranch'), 27, 4), '谷仓后面的草地上正好练。', (Z('windmill_meadow'), 49, 27),
+                     '铃野的伙伴全靠电，毽子草不怎么怕。去风车草原上抓一只，三只都到 {level} 级再去找她。'),
 }
-FEW = '上场能带三只伙伴。再抓一只带上，练一练再去。'
-BRING = '上场能带三只伙伴。再带上一只，练一练再去。'  # for whoever has one at home
+# What the journal says about a team that is not up to the leader.
+FEW = '上场能带三只，还少 {n} 只。抓来带上，都到 {level} 级再去道馆。'
+BRING = '上场能带三只，还少 {n} 只。带上在家的伙伴，都到 {level} 级再去道馆。'
+HELPER = '让{mon}也上场，它不怎么怕电。三只都到 {level} 级再去道馆。'
+SWAP = '换{who}上场，就可以去道馆了。'
+LEVELS = '上场的三只都到 {level} 级再去道馆。还没到的：{who}。'
+READY = '上场的三只都到 {level} 级了，可以去道馆了。'
+# The same from the leader, after the battle.
+TELL = {
+    'few': '上场能带三只呢，凑齐了，都练到 {level} 级再来！',
+    'bring': '上场能带三只呢，带齐了，都练到 {level} 级再来！',
+    'find': '我的伙伴全靠电，毽子草不怎么怕。抓一只，三只都练到 {level} 级再来！',
+    'helper': '{mon}不怎么怕电，让它也上场。三只都练到 {level} 级再来！',
+    'swap': '换{who}上场，再来一次！',
+    'levels': '上场的三只都练到 {level} 级，再来一次！',
+}
 WITH_MATE = '挑战时选「邀请同伴」，{name}就一起上。'
 OFFERS = ('下回叫上我嘛，我们一起上！', '两个人一起，总比一个人强。下回带上我！')
 OFFER_AFTER = 4.5  # seconds after the result is closed: the leader speaks first
+# The wild ones to practise with: how many stay near the place, how far from it (cells), how often this is
+# checked (seconds), and the part of the map that a screen shows around a trainer (cells to each side).
+STOCK, NEAR, CHECK, VIEW = 3, 9, 2, (12, 8)
 
 
-def strength(field, i, place):
-    """Levels of the best three together, and of the three who fight if the helper is among them."""
-    levels = sorted((field.books[i][n]['level'] for n in field.party[i]), reverse=True)
-    three = [field.books[i][n] for n in active_slots(field, i)]
-    helped = any(m['key'] == place.helper and m['level'] >= GROWN for m in three)
-    return sum(levels[:3]), sum(m['level'] for m in three) if helped else 0
+def fighters(field, i):
+    return [field.books[i][n] for n in active_slots(field, i)]
 
 
-def trained(field, i, gym):
-    """Whether the team of trainer i is up to the leader."""
-    best, helped = strength(field, i, PLACES[gym])
-    _, need, with_helper = field.gym_defeats[i][gym]
-    return best >= need or bool(helped) and helped >= with_helper
+def missing(field, i, gym):
+    """What the team of trainer i lacks for this gym (readiness.Lack), or None."""
+    return lack(field, i, gym, fighters(field, i))
 
 
-def defeat(field, i, gym):
-    """What is kept of a defeat: how many partners there were, and what the team needs from now on.
-    Whoever was up to it and lost anyway is reminded again. With the helper nothing is asked beyond
-    the level cap; without, the helper is still the way."""
-    place = PLACES[gym]
-    best, helped = strength(field, i, place)
-    _, need, with_helper = field.gym_defeats[i].get(gym) or (0, place.trained, place.helped)
-    if place.more and best >= need:
-        need = best+place.more
-    if place.more and helped and helped >= with_helper:
-        with_helper = min(helped+place.more, 3*field.level_cap(i))
-    return [len(field.books[i]), need, with_helper]
+def lost(field, i, gym):
+    return gym in PLACES and gym in field.gym_defeats[i] and field.seen[i].get(gym) != '胜利'
 
 
 def untrained(field, i, gym):
     """Whether to remind trainer i, beaten in this gym."""
-    lost = field.gym_defeats[i].get(gym)
-    if gym not in PLACES or not lost or field.seen[i].get(gym) == '胜利':
-        return False
+    return lost(field, i, gym) and not up_to_it(fighters(field, i), gym)
+
+
+def words(field, i, short, text):
+    """Fill in what `short` says about the team of trainer i."""
+    return say(text, level=short.level, n=BATTLE_SIZE-len(active_slots(field, i)),
+               mon=FORMS[short.who[0]['form']] if short.who else '',
+               who=listing([say('{mon} {level} 级', mon=FORMS[m['form']], level=m['level']) for m in short.who]
+                           if short.what == 'levels' else [FORMS[m['form']] for m in short.who]))
+
+
+def advice(field, i, gym):
+    """What the journal says to a beaten trainer."""
+    place, short = PLACES[gym], missing(field, i, gym)
+    if not short:
+        return say(READY, level=level_for(fighters(field, i), gym))
+    text = words(field, i, short, dict(few=FEW, bring=BRING, helper=HELPER, swap=SWAP, levels=LEVELS,
+                                       find=place.find)[short.what])
+    return text if short.what in ('find', 'swap') else say('{hint}{where}', hint=text, where=say(place.where))
+
+
+def told(field, i, gym):
+    """The same in the words of the leader."""
+    short = missing(field, i, gym)
+    return words(field, i, short, TELL[short.what])
+
+
+def leader_line(field, i, gym):
+    """What the leader says to a trainer who lost, or '' when there is nothing to train."""
+    if not untrained(field, i, gym):
+        return ''
+    line, first = told(field, i, gym), PLACES[gym].beaten
+    return say('{beaten}{advice}', beaten=say(first), advice=line) if first else line
+
+
+# ---- The wild ones to practise with ----
+@lru_cache(None)
+def around(z, x, y):
+    """Cells within NEAR steps on foot from this one."""
+    reached = {(x, y)}
+    edge = {(x, y)}
+    for _ in range(NEAR):
+        edge = {n for q in edge for n in neighbours(*q) if clear(center(*n), z)}-reached
+        reached |= edge
+    return frozenset(reached)
+
+
+def fitting(field, i, gym):
+    """(place, species or '', lowest and highest level) of what trainer i should look for now, or None."""
+    short = missing(field, i, gym)
+    if not short or short.what == 'swap':
+        return None
     place = PLACES[gym]
-    if not place.helper and len(field.books[i]) > lost[0]:
-        return False
-    return not trained(field, i, gym)
+    if short.what == 'find':
+        return place.home, GOALS[gym].helper, (1, 100)
+    top = min(short.level, max(m['level'] for m in fighters(field, i)))
+    return place.grass, '', (max(1, top-1), top)
 
 
-def helper_place(field, i, place):
-    """Where the helper lives: beside the nearest one that is about today."""
-    z, x, y = place.home
-    wild = [m['home'] for m in field.local[z].values() if m['key'] == place.helper]
-    p = field.players[i]
-    if wild:
-        at = p['pos'] if p['region'] == z else wild[0]
-        x, y = cell(min(wild, key=lambda q: dist(q, at)))
-    return z, x, y
+def wild_ones(field, spot, key, levels):
+    """Those that fit, the nearest to this place first: a wanted species anywhere on the map, others
+    only around the place."""
+    z, at = spot[0], center(*spot[1:])
+    return sorted((m for m in field.local[z].values()
+                   if not m['down'] and not m.get('hooked') and not m.get('water') and key in ('', m['key'])
+                   and levels[0] <= m['level'] <= levels[1] and (key or cell(m['home']) in around(*spot))),
+                  key=lambda m: dist(m['home'], at))
+
+
+def seen_by(field, z, q):
+    """Whether a trainer has this point on the screen."""
+    return any(p['region'] == z and all(abs(a-b) <= n for a, b, n in zip(cell(q), cell(p['pos']), VIEW))
+               for p in field.players)
+
+
+def restock(field, i, gym):
+    """Keep some wild ones of a fitting level at the place the journal leads to. They come out of the
+    grass where nobody looks, or as far from the trainers as can be."""
+    from field.spacing import open_sites  # which looks at the places of the stories
+    want = fitting(field, i, gym)
+    if not want:
+        return
+    spot, key, levels = want
+    z = spot[0]
+    sites = [q for q in open_sites(z) if cell(q) in around(*spot)]
+    for _ in range((1 if key else STOCK)-len(wild_ones(field, *want))):
+        others = [m['pos'] for m in field.local[z].values()]
+        people = [p['pos'] for p in field.players if p['region'] == z]
+        free = [q for q in sites if all(dist(q, o) >= 1.5*TILE for o in others)] or sites
+        if not free:
+            return
+        hidden = [q for q in free if not seen_by(field, z, q)]
+        at = (field.rng.choice(hidden) if hidden else
+              max(free, key=lambda q: min((dist(q, p) for p in people), default=0)))
+        odd = {ZONES[z].get('night_key'), ZONES[z].get('dusk_key')}
+        kinds = [(k, w) for k, w in zip(POOLS[z], WEIGHTS) if k not in odd]
+        m = field.spawn(z, list(at), key or field.rng.choices(*zip(*kinds))[0])
+        if not key:
+            m['level'] = field.rng.randint(*levels)
+        field.want_save = True
+
+
+def goal_place(field, i, gym):
+    """(zone, x, y) of the wild ones that fit, or of the gym when the three only have to be changed."""
+    want = fitting(field, i, gym)
+    if not want:
+        return tuple(SPOTS[gym][k] for k in 'zxy')
+    near = wild_ones(field, *want)
+    return (want[0][0], *cell(near[0]['home'])) if near else want[0]
 
 
 def goal_location(field, i, key):
-    if not untrained(field, i, key):
+    if not lost(field, i, key):
         return None
-    place = PLACES[key]
-    finds = place.helper and all(m['key'] != place.helper or m.get('released') for m in field.books[i])
-    at, hint = (helper_place(field, i, place), place.find) if finds else (place.grass, place.hint)
-    if place.helper and not finds and len(field.party[i]) < BATTLE_SIZE:
-        rest = set(field.kept(i))-set(field.party[i])
-        hint = BRING if rest else FEW
+    hint = advice(field, i, key)
     if field.solo:
-        hint = say('{mate}{hint}', hint=say(hint), mate=say(WITH_MATE, name=field.partner_name(i)))
-    return dict(SPOTS[key], **dict(zip('zxy', at)), next=hint)
+        hint = say('{hint}{mate}', hint=hint, mate=say(WITH_MATE, name=field.partner_name(i)))
+    return dict(SPOTS[key], **dict(zip('zxy', goal_place(field, i, key))), next=hint)
 
 
 def after_battle(field, trial, outcome):
@@ -117,13 +193,23 @@ def after_battle(field, trial, outcome):
     field.gym_offer = None
     if gym in PLACES and outcome == 'B':
         for seat in trial.seats:
-            field.gym_defeats[seat][gym] = defeat(field, seat, gym)
+            field.gym_defeats[seat][gym] = 1
         if field.solo and not trial.coop:
             field.gym_offer = [gym, None]
         field.want_save = True
 
 
 def tick(field, dt):
+    if field.now >= field.gym_stock_at:
+        field.gym_stock_at = field.now+CHECK
+        for i in [0] if field.solo else [0, 1]:
+            for gym in field.gym_defeats[i]:
+                if lost(field, i, gym) and not field.offline[i]:
+                    restock(field, i, gym)
+    offer_help(field)
+
+
+def offer_help(field):
     """In solo play the companion watched it and would have liked to help."""
     offer = field.gym_offer
     if field.fights[0]:
@@ -142,14 +228,15 @@ def tick(field, dt):
 
 def start(field):
     field.gym_offer = None  # [gym, when the companion says that she would come along]
-    field.gym_defeats = [{}, {}]  # by seat: {gym: [partners at that time, levels needed, levels needed with the helper]}
+    field.gym_defeats = [{}, {}]  # by seat: {gym: 1}
+    field.gym_stock_at = 0  # when to look after the wild ones again
 
 
 def load(field, value):
     rows = value if isinstance(value, list) and len(value) == 2 else [{}, {}]
-    field.gym_defeats = [{gym: kept for gym, kept in row.items()
-                          if gym in PLACES and isinstance(kept, list) and len(kept) == 3
-                          and all(type(n) is int for n in kept)}
+    # Older saves kept three numbers with each defeat; what a team needs is no longer saved.
+    field.gym_defeats = [{gym: 1 for gym, kept in row.items()
+                          if gym in PLACES and (kept == 1 or isinstance(kept, list) and len(kept) == 3)}
                          if isinstance(row, dict) else {} for row in rows]
 
 

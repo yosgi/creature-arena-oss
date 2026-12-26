@@ -235,10 +235,12 @@ class Gyms():
     def gym_result(self, i):
         """The leader reacts once the player closes the result and is back in the room, and only once
         to a battle of both."""
+        from stories import gym_practice  # the stories import this module
         after, self.gym_after[i] = self.gym_after[i], None
         room = self.gym_room(i)
         if after and room and room.leader == after[0] and room.ready():
-            room.act_out(after[1], LINES[after[0]][after[1]])
+            advice = gym_practice.leader_line(self, i, after[0]) if after[1] == 'won' else ''
+            room.act_out(after[1], advice or LINES[after[0]][after[1]])
             if self.gym_after[1-i] is after:
                 self.gym_after[1-i] = None
 

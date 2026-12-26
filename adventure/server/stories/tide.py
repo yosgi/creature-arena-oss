@@ -124,7 +124,7 @@ QIAO_ASK = '「它还是不理人？海音天天看海，这种事问她准没�
 # Coraline knows, and says so before the battle.
 CORALINE_KNOWS = ('海音', '灯塔下那只电龙？我知道它在等谁。先陪我打完这一场，我慢慢跟你说。')
 CORALINE_BACK = ('海音', '又来啦？')
-CORALINE_TRAIN = ('海音', '现在还差一点。去草丛里抓几个伙伴，练一练再来，我等着。')
+CORALINE_TRAIN = '现在还差一点。{advice}我等着。'
 CORALINE_WAITS = ('海音', '伙伴还没怎么打过架吧？门外草丛里先练一场，我不急。')
 # Told in full to each trainer until they have heard it (field/dialogue.py, long talks).
 QUEST_TALK, MEET_TALK, CLUE_TALK = 'tide_quest', 'tide_meet', 'tide_clue'
@@ -688,8 +688,8 @@ class TideStory(TideScenes, DragonPhoto):
                     or any(m['xp'] > 0 for i in self.tide_seats() for m in self.books[i]))
 
     def tide_untrained(self, i):
-        """Whether to remind trainer i, beaten in the gym, of the wild ones: until they catch another
-        partner or their own best three are up to it. Only a reminder, whatever the friend has."""
+        """Whether to remind trainer i, beaten in the gym, of the wild ones: until their own three
+        are up to it (battle/readiness.py). Only a reminder, whatever the friend has."""
         return gym_practice.untrained(self, i, 'tide')
 
     def tide_advice(self, i, ticket):
@@ -698,7 +698,8 @@ class TideStory(TideScenes, DragonPhoto):
             self.tide_story['advised'][i] = True
             self.tide_advised[i] = ticket
             self.want_save = True
-        return [CORALINE_TRAIN] if self.tide_advised[i] == ticket else []
+        return ([('海音', say(CORALINE_TRAIN, advice=gym_practice.told(self, i, 'tide')))]
+                if self.tide_advised[i] == ticket else [])
 
     def tide_practice_step(self):
         """The first victory: a word of the friend, and the goal goes on to the gym or Uncle Qiao."""
@@ -730,8 +731,8 @@ class TideStory(TideScenes, DragonPhoto):
         if key in ('tide', 'tide_rematch') and story['met'] and not story['heard']:
             asks = self.tide_seen_gym()  # with a badge among them she tells it at once (ask_gate)
             train = not asks and self.tide_untrained(i)
-            s = dict(z=TOWN, x=GRASS[0], y=GRASS[1]) if train else SPOTS[key]
-            step = ('她知道电龙在等谁。先去镇子北边的草丛里抓几个伙伴，练一练，再去道馆问她。'
+            s = dict(zip('zxy', gym_practice.goal_place(self, i, 'tide'))) if train else SPOTS[key]
+            step = (say('海音知道电龙在等谁。{hint}', hint=gym_practice.advice(self, i, 'tide'))
                     if train else '她知道电龙在等谁。去潮汐道馆问她。' if asks else
                     '她知道电龙在等谁。去潮汐道馆，先和她打一场。')
             count = self.team_has(0, 'bread')
@@ -865,10 +866,9 @@ def settle(field, save):
     story = save.get('tideStory')
     lost = story.get('lost') if isinstance(story, dict) and story.get('active') is True else None
     if isinstance(lost, list) and len(lost) == 2:
-        place = gym_practice.PLACES['tide']
         for row, n in zip(field.gym_defeats, lost):
             if type(n) is int:
-                row.setdefault('tide', [n, place.trained, place.helped])
+                row.setdefault('tide', 1)
 
 
 def crossed(field, i, origin, z):
