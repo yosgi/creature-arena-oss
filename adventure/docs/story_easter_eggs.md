@@ -1,6 +1,6 @@
 # 彩蛋
 
-> **Summary.** **Planned; the shared part is built** (`server/stories/eggs.py`). 25 small optional scenes that happen when a certain partner walks in front: Charmander lights a grill, Water types save houses from a fire, Celebi gives a fox one last evening with its trainer. Rules first, then the full list. The scenes themselves are in the script.
+> **Summary.** **Planned; the shared part is built** (`server/stories/eggs.py`), and so is number 6 (`server/stories/fog_dream.py`), which waits for the scene in which Celebi joins. 25 small optional scenes that happen when a certain partner walks in front: Charmander lights a grill, Water types save houses from a fire, Celebi gives a fox one last evening with its trainer. Rules first, then the full list. The scenes themselves are in the script.
 
 状态：大家共用的部分做好了（暗示、演出、存档、手记那一页，见 `server/stories/eggs.py`），第 2 个「摇篮曲」（`server/stories/meadow_lullaby.py`）和「海边烤串」（`server/stories/tide_grill.py`）也做好了，其余彩蛋还是计划，还没做（只有沉船湾路口的草垛，现在就能让水系伙伴浇灭）。每一段的台词写在[剧本](story_script.md)对应的那一场后面。
 
@@ -69,4 +69,4 @@
 
 ## 先做哪几个
 
-第一批挑和现有地图有关、改动小的：海边烤串、一起数羊、消防队、赶走流氓、桥上的五分钟、别的花。时光倒流最重，单独做，不和第四部分绑在一起上线。
+第一批挑和现有地图有关、改动小的：海边烤串、一起数羊、消防队、赶走流氓、桥上的五分钟、别的花。时光倒流最重，已单独做好；等时拉比能入队（第 31 场）才碰得到。
