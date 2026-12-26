@@ -8,6 +8,7 @@ the room. Presents come once and for both trainers, wherever the friend is.
 """
 from i18n import say
 from stories.bay_data import HOUSE_LINES
+from stories.bay_folk import HOSTS_AT
 from stories.episode import Episode
 from stories.homes_data import (BAY_ROOMS, CARDS, GROWING, GROWN, HOSTS, LAMP, LANTERNS, LIGHTING,
                                 LIT, PRINTS, PRIZES, PUDDING, SEEDLING, SKY, THINGS, TOGETHER)
@@ -166,11 +167,17 @@ def touch(field, i, key):
     return True
 
 
+def visible(field, key):
+    """The owners of the huts in the fishing village are not at home while they are out (bay_folk.py)."""
+    return field.bay_indoors(HOSTS_AT.index(key)) if key in HOSTS_AT else None
+
+
 EPISODE = Episode(
     'homes', Homes,
     register=register,
     places=frozenset({*HOSTS, *THINGS}),
     touch=touch,
+    visible=visible,
     start=lambda f: f.init_homes(),
     shuts=lambda f, gate: f.homes_shut(gate),
     bars=lambda f, i, gate: f.homes_bars(i, gate),
