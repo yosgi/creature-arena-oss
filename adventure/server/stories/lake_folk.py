@@ -102,12 +102,12 @@ NEWS = {
                  clear='回来了！全回来了！你看，这儿，这儿，还有那儿！'),
 }
 # Once there is a notch on the post, instead of the last line of Sinker's day.
-NOTCHED = '柱子上那道是我刻的。它跳到哪儿，我刻到哪儿。旁边是它的名字。'
+NOTCHED = '柱子上的道道是我刻的。它跳到哪儿，我刻到哪儿。'
 # Said once each after the third jump, when the two have spoken for the first time in eleven years.
 LEAPT = {
     BOBBER: (('浮伯', '他回我了！你听见了吧？你得给我作证。'), ('B', '听见了，「看见了」。'), ('浮伯', '对。三个字。……我数了好几遍。')),
     SINKER: (('沉叔', '他问我看见没有。'), ('A', '您回他了？'), ('沉叔', '回了。……十一年，就这一句，我想了十一年。')),
-    SEDGE: (('苇姨', '有条鱼从栈道上头过去了？难怪，那两个老头今天坐得比平时近。'),),
+    SEDGE: (('苇姨', '有条鱼从栈道上头过去了？难怪。我听见沉叔开口，还当是自己听错了。'),),
     DIPPER: (('阿勺', '鱼从栈道上面飞过去了？！我睡着了，没看见！你让它再跳一次嘛！'),),
 }
 FENCE = (52, 41)  # between the two gardens, with the lamp
