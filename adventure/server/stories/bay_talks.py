@@ -285,12 +285,14 @@ class BayTalks:
     def bay_farewell(self, i, cmd):
         if cmd == 'join':
             self.bay_join(i)
-        # What one of them decides, both have decided: it is not told to the friend from the start again.
-        for j in self.bay_seats():
-            self.note_read(j, FAREWELL)
-            if j != i and self.panel[j] and self.panel[j][0] == FAREWELL:
-                self.panel[j] = None
-                self.changes[j] += 1
+        # What one of them decides, both have decided: whoever is in this talk, too, is not told it from
+        # the start again. A friend who is away hears it once they are back (field/both.py).
+        for j in self.bay_here():
+            if j == i or self.attends(j, FAREWELL):
+                self.note_read(j, FAREWELL)
+                if j != i and self.panel[j] and self.panel[j][0] == FAREWELL:
+                    self.panel[j] = None
+                    self.changes[j] += 1
         if BYE not in self.flags:
             self.flags[BYE] = '暴鲤龙留在沉船湾，守着渔村。'
             self.bay_note(self.flags[BYE])
