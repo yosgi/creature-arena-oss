@@ -2,6 +2,8 @@
 // server/world/maps/shipwreck_bay.py. Origin: the ground in the middle of the first cell.
 import { K, WOOD, DARK, CREAM, IRON, RED, clamp, hash3, rock } from './pix.js'
 
+import { DECK, FOREMAST, HELM, MASTS, MIZZEN, PLANK, RAIL } from './shipwreck_bay_wreck.js'
+
 const TAR = '#5b5150', TEAL = '#5c8c8b', RUST = '#a8644f', SAIL = '#dccdaa', NEW = '#d9b47c', ROPE = '#c3a875', PALE = '#a99679', SALT = '#eef0ea', OLD = '#8f7257', INK = '#2b2126', GRASS = '#94a05a'
 const rope = (p, x0, y0, x1, y1, sag = 0, v = 3) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)) + 1; for (let i = 0; i <= n; i++) { const k = i / n; p.set(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k + Math.sin(k * Math.PI) * sag, K(ROPE)[(i >> 1) % 3 ? v : v - 1]) } }
 // A heap with a grainy, lit left side.
@@ -13,6 +15,7 @@ function hull(p, cx, foot, r, h, hex) {   // a rowing boat, keel up
   for (let x = -r + 5; x <= r - 5; x++) p.set(cx + x, Math.round(foot - h * (1 - Math.abs(x / r) ** 2.7)) - 1, K(WOOD)[4])
 }
 const NAMES = [TEAL, RUST, '#7d8f55', '#5f7f9a', '#b58a3f', PALE]
+export const BOTTLES = [[-2, -22, '#5f9a86'], [12, -22, '#7fa6b8'], [26, -22, '#b58a4a'], [41, -22, '#6f8f5a'], [5, -5, '#8aa8a0'], [20, -5, '#5f7f9a'], [36, -5, '#9a6a4a'], [48, -5, '#6fa79a']]
 export const PROPS = {
   // ---- Salt works ----
   // The wheel with four little sails that lifts sea water into the first pan; its arms turn in `live`.
@@ -48,7 +51,15 @@ export const PROPS = {
   }],
   // The iron basket for the signal fire.
   sb_basket: [38, 72, 19, 65, p => { p.line(-9, 1, 0, -40, IRON, 3, 2); p.line(9, 1, 0, -40, IRON, 1, 2); p.line(0, 2, 0, -40, IRON, 2, 2); for (let k = 0; k < 5; k++) p.line(-9 + k * 4.5, -40, -12 + k * 6, -54, IRON, 3); p.plank(-13, -55, 27, 2, IRON, 4); p.plank(-10, -42, 21, 3, IRON, 2); for (let k = 0; k < 4; k++) p.line(-8, -46 - k * 2, 9, -49 + (k % 2) * 3 - k, WOOD, 2 + (k % 3), 2); p.edge().shadow(1, 1, 11, 3) }],
+  sb_deck: DECK, sb_masts: MASTS, sb_foremast: FOREMAST, sb_helm: HELM, sb_mizzen: MIZZEN, sb_gangplank: PLANK, sb_farrail: RAIL,
   // ---- Dunes ----
+  // Bottles the sea has brought, each with a slip of paper, on a shelf that faces the wind.
+  sb_bottles: [88, 62, 18, 54, p => {
+    for (const x of [-10, 54]) p.post(x, -44, 5, 45, OLD)
+    for (const y of [-22, -5]) p.plank(-11, y, 71, 3, WOOD, 4)
+    BOTTLES.forEach(([x, y, hex]) => { p.fill(x - 3, y - 11, 7, 11, hex, 3); p.fill(x - 3, y - 11, 2, 11, hex, 5); p.fill(x - 1, y - 15, 3, 4, hex, 2); p.fill(x - 1, y - 16, 3, 2, '#b58a5f', 4); p.fill(x, y - 8, 2, 6, CREAM, 4) })
+    p.poly([[-15, -43], [-9, -51], [58, -51], [64, -43]], PALE, (x, y) => y < -49 ? 5 : (x + 90) % 13 === 0 ? 1 : 3); p.edge().shadow(24, 1, 38, 4)
+  }],
   // Ribs of a much older ship, half under the sand, with a swing between two of them.
   sb_ribs: [196, 104, 18, 94, p => {
     const old = '#a8a18f'

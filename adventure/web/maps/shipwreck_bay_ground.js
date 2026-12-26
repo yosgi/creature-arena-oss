@@ -165,27 +165,35 @@ function bridge(X, Y, cx, cy) {
   if (y < 4 || y > 18) return y > 21 ? PAVE[1][0] : PAVE[2][y === 0 || y === 19 ? 5 : y === 3 || y === 21 ? 1 : 4]
   return paving(X, Y)
 }
-// A pan: brine that gets paler and whiter from pan to pan, its crust growing in from the rim.
-export const PANS = [[17, 6], [22, 6], [17, 10], [22, 10], [17, 14], [22, 14]]
-function pan(X, Y, cx, cy) {
-  const n = PANS.findIndex(([a, b]) => cx >= a && cx < a + 4 && cy >= b && cy < b + 3), [a, b] = PANS[n], x = X - a * T, y = Y - b * T
-  const d = Math.min(x, y, 95 - x, 71 - y), age = [2, 3, 1, 2, 0, 1][n]   // from the wheel in the south up to the white ones
-  if (d < 3) return PILE[d === 0 ? 3 : d === 1 ? 4 : 0]
-  if (y < 7) return dim(POOL[age][1], .82)
-  const crust = noise(311 + n, X / 11, Y / 8) * 22 + d * -1 + age * 11 - 14
+// The pans: x, y, width, height in cells, and how ripe the brine is. No two have one size, their banks were heaped up
+// by hand, and the crust grows in from the rim.
+export const PANS = [[17, 5, 4, 4, 2], [22, 6, 4, 3, 3], [17, 10, 3, 2, 1], [21, 10, 5, 3, 2], [17, 13, 4, 4, 0], [22, 14, 3, 2, 1]]
+// How far a point lies inside its pan, in pixels; the corners are round and the bank wavers.
+function inPan(X, Y, [a, b, w, h], n) {
+  const x = X - a * T, y = Y - b * T, r = 26, u = Math.min(x, w * T - x), v = Math.min(y, h * T - y)
+  const d = u < r && v < r ? r - Math.hypot(r - u, r - v) : Math.min(u, v)
+  return d + (noise(311 + n, X / 25, Y / 21) - .5) * 17 + (noise(331 + n, X / 7, Y / 7) - .5) * 4 - 3
+}
+function pan(X, Y) {
+  let n = -1, d = -99
+  PANS.forEach((q, k) => { const e = inPan(X, Y, q, k); if (e > d) { d = e; n = k } })
+  if (d < -9) return null
+  const lit = hash3(X >> 1, Y >> 1, 324)
+  if (d < 0) return RIDGE[clamp((d < -7 ? 3 : d < -3 ? 5 : 4) - (lit < .14 ? 1 : 0), 1, 5)]   // the bank
+  if (d < 2.4) return RIDGE[1]
+  const age = PANS[n][4], crust = noise(341 + n, X / 13, Y / 9) * 24 - d * 1.05 + age * 11 - 13
   if (crust > 5) return hash3(X, Y, 312) < .16 ? [214, 220, 214] : CRUST
   if (crust > 3) return POOL[age][5]
-  // Lines the rake has left in the last ones.
-  if (age === 3 && (Y + Math.round(Math.sin(X / 17) * 2)) % 7 === 0) return CRUST
+  if (age === 3 && (Y + Math.round(Math.sin(X / 17) * 3)) % 7 === 0) return CRUST
   return POOL[age][clamp(3 + (noise(313, X / 23, Y / 7) > .6 ? 1 : 0) - (d < 9 ? 1 : 0), 1, 5)]
 }
-function ridge(X, Y, map, cx, cy) {
-  const x = X - cx * T, y = Y - cy * T
-  if (at(map, cx, cy - 1) === 't' && y < 3) return RIDGE[y === 0 ? 5 : 4]
-  if (at(map, cx + 1, cy) === 't' && x > 20) return RIDGE[1]
-  const salt = noise(321, X / 9, Y / 9)
-  if (salt > .72 && hash3(X, Y, 322) < .55) return CRUST
-  return RIDGE[clamp(3 + (noise(323, X / 15, Y / 8) > .6 ? 1 : 0) - (hash3(X >> 1, Y >> 1, 324) < .1 ? 1 : 0), 1, 5)]
+// Between the pans it is sand, trodden hard and white with spilt salt; towards the outside both run out.
+function ridge(X, Y) {
+  const edge = Math.min(X - 16 * T, 27 * T - X, Y - 5 * T, 18 * T - Y) + (noise(351, X / 30, Y / 26) - .5) * 58 + (noise(352, X / 6, Y / 6) - .5) * 12
+  if (edge < 4) return null
+  const salt = noise(321, X / 9, Y / 9) - Math.max(0, 26 - edge) * .012
+  if (salt > .7 && hash3(X, Y, 322) < .55) return CRUST
+  return edge < 15 && bayer(X & 1023, Y & 1023) > (edge - 4) / 11 ? null : RIDGE[clamp(3 + (noise(323, X / 15, Y / 8) > .6 ? 1 : 0) - (hash3(X >> 1, Y >> 1, 324) < .1 ? 1 : 0), 1, 5)]
 }
 function bed(X, Y, cx, cy, map) {
   const y = Y - cy * T, rim = at(map, cx, cy - 1) !== 'n' && y < 4 || at(map, cx, cy + 1) !== 'n' && y > 19 || at(map, cx - 1, cy) !== 'n' && X - cx * T < 4 || at(map, cx + 1, cy) !== 'n' && X - cx * T > 19
@@ -214,8 +222,7 @@ function pixel(X, Y, cx, cy, map, own) {
   if (w >= 0 && LOOSE.includes(own)) return null
   if (own === 'v' || own === 'o') return spill(X, Y, cx, cy, map, own)
   if (own === 'B') return bridge(X, Y, cx, cy)
-  if (own === 't') return pan(X, Y, cx, cy)
-  if (own === 'm') return ridge(X, Y, map, cx, cy)
+  if (cx > 14 && cx < 28 && cy > 3 && cy < 19) { const c = pan(X, Y) || ('tm'.includes(own) ? ridge(X, Y) : null); if (c) return c }
   if (own === 'n') return bed(X, Y, cx, cy, map)
   if (own === 'c') return paving(X, Y)
   if (own === 'K') { const c = cliff(X, Y, cx, cy, map); if (c) return c }
@@ -223,7 +230,7 @@ function pixel(X, Y, cx, cy, map, own) {
   let c = loose(material(X, Y, map, own, cx, cy), X, Y, w)
   const y = Y - cy * T
   if (at(map, cx, cy - 1) === 'K' && y < 7 + noise(341, X / 6, 2) * 5) c = dim(c, .7 + y * .03)
-  if (own === 'X') c = dim(c, .62)
+  if ('Xq'.includes(own) && cx > 28 && cx < 38) c = dim(c, .62)
   return c
 }
 // Paints over a baked piece of terrain (ground.js), from cell x0, y0 on.

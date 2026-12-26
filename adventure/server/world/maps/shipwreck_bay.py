@@ -6,25 +6,25 @@ The whole ground is one drawing. Its letters say both what a cell is (LAND) and 
 """
 
 # d trodden path, p duckboards, c old paving, S steps, v spillway, o washing pool, B bridge over it, t salt pan,
-# m the ridges between the pans, n garden bed, f wet flat, K cliff, X hull of the wreck, i islet, + deck on piles.
+# m the ridges between the pans, n garden bed, f wet flat, K cliff, X hull of the wreck, q her deck, g the gangplank, i islet, + deck on piles.
 GROUND_PLAN = '''
 KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
 KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK
 KKKKKK..,.....KKKKK,,,,,,KKK,..ddd..vvKKKKK.,.........,,,,KKKKKK
 KKKK.,,,,,,,.....,,,,,,,,,,,,,,ddd.cvvKK.,,,,,,,....,,,,,,,,KKKK
 KKK,,,,,,,,,,,.....,,,,,,,,,,,,ddd.cvv..,,,,,,,,,...,,,,,,,,,KKK
-KKK,,,,,,,,,,,..mmmmmmmmmmm,,,,ddd.cvv.,,,,,,,,,,,.,,,,,,,,,,,KK
+KKK,,,,,,,,,,,..mttttmmmmmm,,,,ddd.cvv.,,,,,,,,,,,.,,,,,,,,,,,KK
 KK,,,,,,,,,,,,,.mttttmttttm,,,dddd.cvv..,,,,,,,,,...,,,,,,,,,.KK
 KK.,,,,ddd,,,,..mttttmttttm,,,dddd.cvv...,,,,,,,....,,,,,,,,,.KK
 KK,,,,,,,dddd,..mttttmttttm.,ddddd.cvv......,.........,,,,,...KK
 KK,,,,,,,,,,ddd.mmmmmmmmmmm..dddd..cvv............,.....,,,,,.KK
-KKK,,,,,,.....ddmttttmttttm..dddd..cvv.......dddddddd,,,,,,,,KKK
-KKK,,,,,.......dmttttmttttm,dddd...cvv..ddddd,d,,,,,,,,,,,,,,KKK
-KKKK~~~~~~~....dmttttmttttm,dddddddcBBddd..,,d,,,,,,,,,,,,,,,,KK
-KK~~~~~~~~~~~~.dmmmmmmmmmmm,dddddddcvv......d,,,,,,,,,,,,,,,,,KK
-KK~~~~~~~~~~~~~.mttttmttttm,ddd..,.cvv.....ddK,,,,,,,,,,,,,,,,KK
-KK~~~~iii~~~~~~.mttttmttttm,dddd,,,cvv....dd.K....,.....,,,,,.KK
-KK~~~~iii~~~~~~.mttttmttttm.dddd,,,cvv.,,,dKKK............,...KK
+KKK,,,,,,.....ddmtttmtttttm..dddd..cvv.......dddddddd,,,,,,,,KKK
+KKK,,,,,.......dmtttmtttttm,dddd...cvv..ddddd,d,,,,,,,,,,,,,,KKK
+KKKK~~~~~~~....dmmmmmtttttm,dddddddcBBddd..,,d,,,,,,,,,,,,,,,,KK
+KK~~~~~~~~~~~~.dmttttmmmmmm,dddddddcvv......d,,,,,,,,,,,,,,,,,KK
+KK~~~~~~~~~~~~~.mttttmtttmm,ddd..,.cvv.....ddK,,,,,,,,,,,,,,,,KK
+KK~~~~iii~~~~~~.mttttmtttmm,dddd,,,cvv....dd.K....,.....,,,,,.KK
+KK~~~~iii~~~~~~.mttttmmmmmm.dddd,,,cvv.,,,dKKK............,...KK
 KK~~~~~~~~~~~~~.mmmmmmmmmmmddddd,,,cvvc,,,d,,.................KK
 KK~~~~~~~~~~~~~~dddddddd..dddddd.,.cvvccc,,d,,...............KKK
 KK~~~~~~~~~~~~~~~.......ddddddddd..cooooc,,dddddddddddddddd.KKKK
@@ -38,9 +38,9 @@ KK~~~~~~~~~~~~~~~~~~~,,,,,,ddddddddd.KKKKKK.....d.....d.....d.KK
 KK~~~~~~~~~~~~~~~~~~....,..dddd.dddddKKKKKd.....d.....d.....d.KK
 KK~~~~~~~~~~~~~~~~~........ddd.ddd.dddd...d.....d.....d.....d.KK
 KK~~~~~~~~~~~~~~~~.......dddd..ddd..ddddd.d..p..d..p..d..p..d.KK
-KK~~~~~~~~~~~~~~~.....ddddddd..dd....dddppppppppppppppppppppd.KK
-KK~~~~~~~~~~~~~~....ddd...ddXXXXXXXXXXXddd.dddddddddddddd...d.KK
-KK~~~~~~~~~~~~~fffddfff...ddXXXXXXXXXXXdd......p........p.....KK
+KK~~~~~~~~~~~~~~~.....ddddddd..........dppppppppppppppppppppd.KK
+KK~~~~~~~~~~~~~~....ddd...ddXXXqqXqqqXXddd.dddddddddddddd...d.KK
+KK~~~~~~~~~~~~~fffddfff...ddXXXqqqqqqqgdd......p........p.....KK
 KK~~~~~~~~~~~~~ffffffff...ddXXXXXXXXXXXdd......p........p.....KK
 KK~~~~~~~~~~~~~ffffffff..dddXXXXXXXXXXXdd......p........p.....KK
 KK~~~~~~~~~~~~~ffffffff..dd.XXXXXXXXXXXdd......p..~~~~~.pppp..KK
@@ -57,9 +57,10 @@ KK~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~fffffff~~~~~~+~~~~~~~~~~~.KKKK
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 '''.split()
-LAND = dict(i='~', c='=', d='=', p='=', S='=', m='=', B='=', f='.', K='#', X='#', v='#', o='#', t='#', n='#')
+LAND = dict(q='=', g='=', i='~', c='=', d='=', p='=', S='=', m='=', B='=', f='.', K='#', X='#', v='#', o='#', t='#', n='#')
 SIGN = (32, 21)  # as in zones.py
-# The wreck's own block is the hatch; the rest of the hull is in the drawing.
+# The wreck's own block is the hatch; the rest of the hull is in the drawing. Between her rail and the far one one
+# walks on deck: the hull is drawn in front of them (shipwreck_bay_wreck.js), deck and masts behind.
 SIZE = dict(wreck=1)
 
 
@@ -68,26 +69,29 @@ def row_of(n):
 
 
 SOLID = {
-    'sb_pump': row_of(1), 'sb_salt': row_of(1), 'sb_shed': row_of(3), 'sb_names': row_of(5), 'sb_basket': row_of(1),
+    'sb_helm': row_of(1), 'sb_pump': row_of(1), 'sb_salt': row_of(1), 'sb_shed': row_of(3), 'sb_names': row_of(5), 'sb_basket': row_of(1),
     # Between the ribs one can walk: only their feet and the keel's ends are in the way.
     'sb_ribs': [(0, 0), (1, 0), (5, 0), (6, 0)], 'sb_wheel': row_of(1), 'sb_strand': row_of(1), 'sb_coil': row_of(1),
-    'sb_shelter': [(-1, 0), (2, 0)], 'sb_boat': row_of(2), 'sb_nets': row_of(3), 'sb_fish': row_of(3),
+    'sb_bottles': row_of(3), 'sb_shelter': [(-1, 0), (2, 0)], 'sb_boat': row_of(2), 'sb_nets': row_of(3), 'sb_fish': row_of(3),
     'sb_wash': row_of(3), 'sb_post': row_of(1), 'sb_tub': row_of(1), 'sb_crates': row_of(2), 'sb_anchor': row_of(1),
     'sb_rock': row_of(1), 'sb_drift': row_of(3),
 }
 PROPS = [
+    # Cargo along her north side: nobody climbs over the rail there, one goes on board by the gangplank (38,32).
+    ('sb_tub', 28, 30, 1), ('sb_coil', 29, 30, 0), ('sb_crates', 30, 30, 0), ('sb_drift', 32, 30, 1), ('sb_nets', 35, 30, 1),
+    ('sb_deck', 37, 35), ('sb_masts', 33, 31), ('sb_foremast', 37, 31), ('sb_helm', 31, 31),
     # Salt works: the wheel lifts sea water into the first pan; the last ones are white and are raked.
     ('sb_pump', 15, 15), ('sb_salt', 27, 7, 0), ('sb_salt', 27, 10, 1), ('sb_salt', 14, 7, 1), ('sb_shed', 24, 4),
     # The lookout with everybody's name boards
     ('sb_names', 5, 5), ('bench', 11, 6), ('sb_basket', 4, 8), ('sb_rock', 12, 4, 0), ('sb_tuft', 3, 9, 1),
     ('sb_tuft', 13, 11, 0),
     # Dunes: the older ship, the rope walk, the garden
-    ('sb_ribs', 47, 8), ('sb_rock', 57, 6, 0), ('sb_rock', 41, 5, 1), ('sb_drift', 55, 13, 1),
+    ('sb_ribs', 47, 8), ('sb_rock', 55, 5, 0), ('sb_rock', 41, 5, 1), ('sb_drift', 55, 13, 1),
     ('sb_tuft', 44, 7, 0), ('sb_tuft', 56, 10, 1), ('sb_tuft', 60, 13, 0), ('sb_tuft', 48, 14, 1), ('sb_rock', 59, 16, 2),
     ('sb_wheel', 46, 17), *[('sb_strand', x, 17, int(x % 3 == 0)) for x in range(47, 58)], ('sb_coil', 58, 17, 0),
     ('sb_coil', 59, 17, 1), ('sb_crates', 57, 21, 1), ('sb_tub', 48, 23, 0),
     ('sb_boat', 41, 8, 0), ('sb_drift', 40, 13, 0), ('sb_tuft', 39, 6, 1), ('sb_tuft', 46, 12, 0), ('sb_wash', 55, 9, 0),
-    ('sb_rock', 52, 14, 1), ('sb_tuft', 59, 10, 1), ('sb_crates', 53, 4, 1), ('sb_nets', 44, 4, 0),
+    ('sb_rock', 52, 14, 1), ('sb_tuft', 59, 10, 1), ('sb_crates', 53, 4, 1), ('sb_bottles', 57, 7), ('sb_nets', 44, 4, 0),
     # Along the road
     ('sb_rock', 28, 5, 1), ('sb_tuft', 34, 9, 0), ('sb_post', 34, 22), ('sb_post', 28, 23),
     ('sb_tuft', 33, 16, 1), ('sb_anchor', 34, 26), ('sb_drift', 23, 21, 0),
@@ -104,7 +108,7 @@ PLAY = [
     dict(id='bay_salt', at=(21, 9), do='rake', verb='耙盐', name='盐田', aim=(1, 0), stand=((-10, 0, 6), (12, 0, 2))),
     dict(id='bay_rope', at=(46, 18), do='twist', verb='摇绳轮', name='绳道', aim=(0, -1), stand=((-9, 0, 4), (13, 0, 4))),
     dict(id='bay_swing', at=(49, 9), do='seat', verb='坐下', name='船骨秋千', aim=(0, -1),
-         seats=[(22, -30, 'sit', 0, -14), (44, -30, 'sit', 0, -14)],
+         seats=[(22, -30, 'swing', 0, -14), (44, -30, 'swing', 0, -14)],
          lines=dict(day='这些船骨比大船还老。村里的孩子都在这儿学会数数。', night='船骨中间全是星星。',
                     rain='雨顺着船骨往下流，木头闻起来像海。')),
     dict(id='bay_names', at=(7, 6), do='look', verb='看看', name='船名墙', aim=(0, -1),
@@ -117,7 +121,9 @@ PLAY = [
          seats=[(-11, -12, 'sit', 4, 2), (13, -12, 'sit', 4, 2)],
          lines=dict(day='山上下来的水，凉得脚趾头都缩起来了。', night='水里有一整池星星，一动就碎，一停又拼好。', rain='上面下雨，下面泡脚，哪儿都是湿的。')),
     dict(id='bay_clam', at=(18, 33), do='dig', verb='挖一挖', name='退潮的泥滩', stand=((-9, 0, 4), (11, 0, 4))),
-    dict(id='bay_knock', at=(33, 30), do='hull', verb='敲敲船板', name='大船', aim=(0, 1), stand=((-9, 0, 0), (11, 0, 0))),
+    dict(id='bay_knock', at=(35, 36), do='hull', verb='敲敲船板', name='大船', aim=(0, -1), stand=((-9, 0, 0), (11, 0, 0))),
+    dict(id='bay_helm', at=(32, 31), do='helm', verb='转舵轮', name='大船的舵轮', aim=(-1, 0), stand=((-6, 0, 2), (6, 18, 2))),
+    dict(id='bay_bottles', at=(58, 8), do='bottles', verb='听一听', name='漂流瓶架', aim=(0, -1), stand=((-9, 0, 4), (13, 0, 4))),
     dict(id='bay_shelter', at=(23, 29), do='seat', verb='坐进去', name='倒扣的小船', aim=(0, -1),
          seats=[(-18, -19, 'sit', 0, -10), (6, -19, 'sit', 0, -10)],
          lines=dict(day='船底有个小洞，漏下来一粒阳光。', night='里面留着一块旧毯子，还是暖的。', rain='雨在头顶敲，一滴也进不来。')),

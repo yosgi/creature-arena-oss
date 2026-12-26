@@ -751,7 +751,7 @@ msgstr "Smell it"
 msgid "打水漂"
 msgstr "Skip a stone"
 
-#: server/world/maps/ranch.py server/world/maps/white_sand.py server/world/maps/windmill_meadow.py
+#: server/world/maps/ranch.py server/world/maps/shipwreck_bay.py server/world/maps/white_sand.py server/world/maps/windmill_meadow.py
 msgid "听一听"
 msgstr "Listen"
 

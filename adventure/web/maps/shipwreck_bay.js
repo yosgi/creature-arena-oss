@@ -7,7 +7,7 @@ import { live, moving, scene, wreckLive } from './shipwreck_bay_life.js'
 
 export default {
   pixels: { bay_ground: bayGround },
-  houses: { wreck: { paint: WRECK, plate: [66, 'slate'], live: wreckLive, lamps: [[-98, -46, 46, '#ffb35a'], [-237, -188, 30, '#ffd58a']] } },
-  props: PROPS, live, moving, scene, eggs: EGG_THINGS,
+  houses: { wreck: { paint: WRECK, plate: [66, 'slate'], live: wreckLive, lamps: [[-98, -36, 46, '#ffb35a'], [-237, -164, 30, '#ffd58a'], [-145, -65, 20, '#ffd98a'], [-206, -106, 28, '#ffc76a']] } },
+  props: PROPS, flat: ['sb_deck'], live, moving, scene, under: 22, eggs: EGG_THINGS,
   lamps: { sb_post: [12, -46, 50, '#ffd58a'], sb_basket: [0, -56, 60, '#ff9a4a'] },
 }

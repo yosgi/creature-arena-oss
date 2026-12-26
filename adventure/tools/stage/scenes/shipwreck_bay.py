@@ -4,9 +4,9 @@ from world.sky import RAIN
 # name: where the players stand (cell of the first one; the second stands to the right)
 VIEWS = dict(lookout=(9, 8), salt=(21, 13), road=(31, 9), spillway=(34, 20), dunes=(43, 11), ribs=(51, 11), rope=(51, 19),
              walk=(12, 24), beach=(21, 32), wreck=(30, 29), strand=(36, 38), street=(48, 30), garden=(51, 24),
-             inlet=(48, 34), east=(58, 36))
+             inlet=(48, 34), east=(58, 36), deck=(35, 32), plank=(38, 32), sea=(23, 38), pier=(6, 24))
 HOURS = dict(day=11, evening=17.6, night=21)
-PLAYS = dict(bay_salt=3, bay_rope=5, bay_swing=1, bay_names=1, bay_view=1, bay_soak=1, bay_clam=3, bay_knock=2, bay_shelter=1)
+PLAYS = dict(bay_salt=3, bay_rope=5, bay_swing=1, bay_names=1, bay_view=1, bay_soak=1, bay_clam=3, bay_knock=2, bay_shelter=1, bay_helm=2, bay_bottles=3)
 
 
 def weather(s, hour, wanted):

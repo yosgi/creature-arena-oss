@@ -7,14 +7,14 @@ const HULL = '#8f7257', TAR = '#574d4b', TEAL = '#5c8c8b', INK = '#2b2126', SAIL
 const LEFT = -238, RIGHT = 44
 // The line of the rail: lowest amidships, a high stern on the left, the bow broken off on the right.
 const sheer = x => {
-  if (x < -158) return -150 - (x + 158) * -.09
-  const k = (x + 62) / 120, low = -104 - 17 * k * k
+  if (x < -158) return -126 - (x + 158) * -.09
+  const k = (x + 62) / 120, low = -80 - 15 * k * k
   return x < 6 ? low : low + (x - 6) * .42 + (hash3(x >> 2, 3, 5) - .5) * 13 + (hash3(x, 4, 5) - .5) * 5
 }
 const stern = y => LEFT + (y < -96 ? (y + 96) * .16 : (y + 96) * .30)   // the counter falls inwards to the keel
 const bow = y => RIGHT - 4 + (-y) * .10 + (hash3(y >> 2, 7, 5) - .5) * 12
 // Holes: [x, y, half width, half height]. The hatch is one, the great wound amidships another.
-const HOLES = [[0, -19, 15, 24], [-98, -50, 33, 21], [-176, -25, 11, 8]]
+const HOLES = [[0, -19, 15, 24], [-98, -40, 31, 18], [-176, -25, 11, 8]]
 const torn = (x, y) => {
   let best = 9
   for (const [a, b, p, q] of HOLES) best = Math.min(best, Math.hypot((x - a) / p, (y - b) / q) + (hash3((x + 300) >> 3, (y + 300) >> 2, 9) - .5) * .34)
@@ -80,22 +80,22 @@ function cloth(p, pts, fold, patches = []) {
   p.poly(pts, SAIL, (x, y) => { const s = Math.sin((x + y * fold) * .32); return s > .8 ? 5 : s < -.86 ? 2 : (x + 400) % 19 === 0 ? 3 : 4 })
   for (const [x, y, w, h, hex] of patches) { p.fill(x, y, w, h, hex, 3); p.fill(x, y, w, 1, hex, 4); for (let i = 0; i < w; i += 3) { p.set(x + i, y - 1, K(DARK)[3]); p.set(x + i, y + h, K(DARK)[3]) } }
 }
-const PORTS = [-140, -58, -30]
-export const LIT = [-140, -84]   // the port where a light burns at night
+const PORTS = [-146, -56, -32]
+export const LIT = [-146, -68]   // the port where a light burns at night
 function details(p) {
   // The stern: a gallery with five small panes, carved rails and a lantern.
-  p.fill(-232, -143, 66, 2, GOLD, 2)
+  p.fill(-232, -119, 66, 2, GOLD, 2)
   for (let n = 0; n < 5; n++) {
     const x = -229 + n * 12
-    p.fill(x, -138, 10, 16, DARK, 1); p.fill(x + 1, -137, 8, 14, '#4c6f78', n === 3 ? 1 : 2)
-    if (n !== 3) { p.line(x + 2, -127, x + 7, -135, '#8fb8bc', 4); p.fill(x + 4, -137, 1, 14, DARK, 3); p.fill(x + 1, -131, 8, 1, DARK, 3) } else { p.line(x + 1, -136, x + 8, -125, BLEACH, 4, 2); p.line(x + 8, -136, x + 1, -125, BLEACH, 3, 2) }
+    p.fill(x, -114, 10, 16, DARK, 1); p.fill(x + 1, -113, 8, 14, '#4c6f78', n === 3 ? 1 : 2)
+    if (n !== 3) { p.line(x + 2, -103, x + 7, -111, '#8fb8bc', 4); p.fill(x + 4, -113, 1, 14, DARK, 3); p.fill(x + 1, -107, 8, 1, DARK, 3) } else { p.line(x + 1, -112, x + 8, -101, BLEACH, 4, 2); p.line(x + 8, -112, x + 1, -101, BLEACH, 3, 2) }
   }
-  p.plank(-234, -121, 70, 4, WOOD, 4); p.plank(-234, -147, 74, 4, WOOD, 4)
-  for (let n = 0; n < 11; n++) post(p, -236 + n * 7, -160, 3, 13, WOOD)
-  p.plank(-240, -163, 78, 4, '#a37d57', 4)
+  p.plank(-234, -97, 70, 4, WOOD, 4); p.plank(-234, -123, 74, 4, WOOD, 4)
+  for (let n = 0; n < 11; n++) post(p, -236 + n * 7, -136, 3, 13, WOOD)
+  p.plank(-240, -139, 78, 4, '#a37d57', 4)
   // Gun ports, one of them without its lid: a round light shines there at night.
   for (const x of PORTS) {
-    const y = Math.round(sheer(x)) + 27
+    const y = Math.round(sheer(x)) + 21
     p.fill(x - 7, y - 6, 15, 13, DARK, 2); p.fill(x - 5, y - 4, 11, 9, INK, 0)
     if (x !== LIT[0]) { p.plank(x - 7, y - 15, 15, 8, '#7d6450', 3); p.fill(x - 4, y - 8, 2, 3, IRON, 2); p.fill(x + 3, y - 8, 2, 3, IRON, 2) }
   }
@@ -105,7 +105,7 @@ function details(p) {
 }
 // The side of the hull that was mended with whatever there was: boards of other ships, a door.
 function patches(p) {
-  for (const [x, y, w, n, hex] of [[-216, -84, 40, 3, '#8aa0a0'], [-54, -30, 46, 3, '#b58f63'], [-150, -61, 30, 2, '#a8644f']]) for (let k = 0; k < n; k++) {
+  for (const [x, y, w, n, hex] of [[-216, -84, 40, 3, '#8aa0a0'], [-54, -30, 46, 3, '#b58f63'], [-148, -46, 26, 2, '#a8644f']]) for (let k = 0; k < n; k++) {
     const u = x + Math.round(hash3(k, x + 400, 41) * 8) - 4
     p.plank(u, y + k * 7, w, 6, hex, 3); p.fill(u, y + k * 7 + 6, w, 1, INK, 0); for (const a of [2, w - 4]) p.fill(u + a, y + k * 7 + 2, 2, 2, IRON, 1)
   }
@@ -124,25 +124,56 @@ function drift(p) {   // sand blown against her
     for (let y = 0; y < h * edge; y++) p.set(x, 3 - y, K(SANDY, { dark: .05, light: .035, shift: 4 })[clamp(Math.round(3 + (y > h * edge - 2 ? 1 : 0) - (y < 2 ? 1 : 0) + (hash3(x, y, 51) < .1 ? -1 : 0)), 1, 5)])
   }
 }
-export const WRECK = [330, 306, 262, 294, p => {
-  // Behind the hull: masts, yards, shrouds.
-  mast(p, -196, -150, -236, 9, 6, false); mast(p, -92, -98, -276, 12, 9, true); mast(p, -14, -100, -158, 11, 5, true)
-  for (const [x, y] of [[-132, -106], [-118, -104], [-62, -102], [-50, -101]]) rope(p, x, y, -87, -224, 0)
-  for (let k = 1; k < 9; k++) { rope(p, -132 + k * 4.7, -106 - k * 12.6, -118 + k * 3.3, -104 - k * 12.8, 0, 2); rope(p, -62 - k * 2.6, -102 - k * 12.9, -50 - k * 3.9, -101 - k * 13, 0, 2) }
-  rope(p, -190, -232, -88, -238, 14); rope(p, -84, -238, -10, -156, 12)
-  p.line(-138, -214, -38, -232, '#8a6340', 3, 5); p.line(-138, -217, -38, -235, '#8a6340', 4, 1)
-  cloth(p, [[-134, -213], [-44, -229], [-50, -196], [-61, -160], [-73, -176], [-88, -148], [-99, -170], [-118, -154], [-126, -182]], .25, [[-112, -196, 15, 12, '#a8644f'], [-76, -206, 13, 15, '#6f9a9a']])
-  p.line(-222, -204, -160, -210, '#8a6340', 3, 4)
-  cloth(p, [[-218, -203], [-164, -208], [-172, -199], [-190, -197], [-206, -196]], .1)
-  p.edge()
-  planks(p); patches(p); wale(p, 9, '#7d6450'); wale(p, 44, '#6b574c', 4); details(p); p.edge()
+// The side towards us with stern, hatch and near rail: drawn over whoever is on deck.
+export const WRECK = [330, 214, 262, 202, p => {
+  planks(p); patches(p); wale(p, 9, '#7d6450'); wale(p, 32, '#6b574c', 4); details(p); p.edge()
   hatch(p); p.edge(); drift(p)
-  // The lantern on the stern.
-  post(p, -238, -184, 3, 24, IRON); p.fill(-243, -194, 13, 11, IRON, 2); p.fill(-241, -192, 9, 8, '#e6c36c', 3); p.fill(-245, -196, 17, 2, IRON, 4)
-  // A nest on the yard, somebody's ladder and a line of floats.
-  for (let n = 0; n < 9; n++) p.fill(-54 + hash3(n, 1, 61) * 13, -238 + hash3(n, 2, 61) * 5, 7, 1, '#a58a55', 2 + (n % 3))
+  post(p, -238, -160, 3, 24, IRON); p.fill(-243, -170, 13, 11, IRON, 2); p.fill(-241, -168, 9, 8, '#e6c36c', 3); p.fill(-245, -172, 17, 2, IRON, 4)
   for (const dx of [0, 9]) p.line(-212 + dx, 2, -206 + dx, -78, '#b48d62', 3 + (dx ? 0 : 1), 2)
   for (let k = 0; k < 11; k++) p.plank(-211 + k * .55, -5 - k * 7, 10, 2, '#b48d62', 4)
-  rope(p, -164, -120, -70, -99, 20); for (let n = 0; n < 6; n++) { const k = (n + .7) / 6.4; p.ball(-164 + 94 * k, -114 + 21 * k + Math.sin(k * Math.PI) * 20, 4, 4, ['#c8604a', '#e0c070', '#5c8c8b'][n % 3]) }
+  rope(p, -152, -76, -66, -68, 15); for (let n = 0; n < 6; n++) { const k = (n + .7) / 6.4; p.ball(-152 + 86 * k, -71 + 8 * k + Math.sin(k * Math.PI) * 15, 4, 4, ['#c8604a', '#e0c070', '#5c8c8b'][n % 3]) }
   p.edge().shadow(-92, 5, 158, 9)
+}]
+// Her deck, lying below everybody: boards along the ship, the far rail with the ground hidden behind it, and
+// the gangplank from the sand over the broken bow. Same origin as the hull.
+const FAR = -117   // the foot of the far rail; the deck reaches from there to the near one
+export const DECK = [330, 90, 262, 146, p => {
+  for (let x = -160; x < 16; x++) for (let y = FAR; y < -72; y++) {
+    if (x > 6 && hash3(y >> 2, 3, 61) * 12 < x - 4) continue
+    const n = Math.floor((y + 200) / 7), f = (y + 200) % 7, at = x + 300 + hash3(n, 1, 62) * 60, m = Math.floor(at / 47)
+    p.set(x, y, K('#a5876a')[clamp((f === 6 ? 1 : f === 0 ? 4 : 3) - (Math.floor(at) % 47 === 0 ? 2 : 0) - (hash3(m, n, 63) < .25 ? 1 : 0) - (y < FAR + 5 ? 1 : 0), 0, 5)])
+  }
+  for (const [x, w] of [[-128, 16], [-50, 14]]) { p.fill(x, -98, w, 7, '#d9b47c', 3); p.fill(x, -98, w, 1, '#d9b47c', 5) }   // mended
+  p.fill(-34, -108, 22, 13, DARK, 1); for (let k = 0; k < 4; k++) p.fill(-32 + k * 5, -107, 3, 11, INK, 0); p.fill(-35, -109, 24, 2, WOOD, 4)   // a grating
+  p.edge()
+}]
+export const RAIL = [200, 40, 166, 30, p => {   // the far rail: whoever walks north of the ship is behind it
+  for (let x = -158; x < 8; x += 11) { if (hash3(x + 400, 5, 64) < .14) continue; post(p, x, -13, 3, 14, WOOD) }
+  for (let x = -160; x < 12; x++) for (let j = 0; j < 4; j++) p.set(x, -15 + j, K('#a37d57')[j === 0 ? 5 : j === 3 ? 1 : 3])
+  for (let x = -160; x < 12; x++) for (let j = 0; j < 5; j++) p.set(x, -3 + j, K(TEAL)[j === 0 ? 5 : j === 4 ? 1 : 3])
+  p.edge()
+}]
+export const PLANK = [104, 38, 33, 25, p => {   // origin: the middle of its cell; it ends on the sand of the next one
+  p.poly([[-28, -14], [62, -3], [62, 11], [-28, 6]], '#b48d62', (x, y) => ((x + 60) % 9 === 0 ? 1 : y > 5 + x * .06 ? 1 : (x + 60) % 9 === 1 ? 5 : 3))
+  for (let k = 0; k < 8; k++) p.plank(-22 + k * 11, -11 + Math.round(k * 1.2), 2, 16, '#7d5f45', 3)
+  p.edge().shadow(20, 9, 40, 4)
+}]
+// Main mast with yard and sail, and its shrouds; origin: its foot on deck.
+export const MASTS = [250, 232, 128, 222, p => {
+  mast(p, 0, 0, -196, 12, 7, true)
+  for (const [x, y] of [[-46, -18], [-34, -18], [32, -18], [44, -18]]) rope(p, x, y, 5, -146, 0)
+  for (let k = 1; k < 9; k++) { rope(p, -46 + k * 5, -18 - k * 12.8, -34 + k * 3.9, -18 - k * 12.8, 0, 2); rope(p, 32 - k * 2.7, -18 - k * 12.8, 44 - k * 3.9, -18 - k * 12.8, 0, 2) }
+  p.line(-50, -140, 54, -158, '#8a6340', 3, 5); p.line(-50, -143, 54, -161, '#8a6340', 4, 1)
+  cloth(p, [[-46, -139], [48, -155], [43, -124], [32, -88], [18, -104], [4, -76], [-9, -98], [-29, -82], [-38, -110]], .25, [[-24, -122, 15, 12, '#a8644f'], [14, -132, 13, 15, '#6f9a9a']])
+  for (let n = 0; n < 9; n++) p.fill(36 + hash3(n, 1, 61) * 13, -166 + hash3(n, 2, 61) * 5, 7, 1, '#a58a55', 2 + (n % 3))
+  rope(p, -104, -152, 3, -166, 14); rope(p, 9, -166, 96, -60, 12)
+  p.edge().shadow(0, 0, 10, 3)
+}]
+export const FOREMAST = [40, 84, 20, 74, p => { mast(p, 0, 0, -62, 11, 5, true); p.edge().shadow(0, 0, 9, 3) }]
+export const MIZZEN = [90, 130, 45, 118, p => {
+  mast(p, -4, 0, -92, 9, 6, false); p.line(-32, -56, 32, -62, '#8a6340', 3, 4)
+  cloth(p, [[-28, -55], [28, -60], [20, -51], [2, -49], [-16, -48]], .1); p.edge()
+}]
+export const HELM = [44, 50, 22, 42, p => {   // the post; the wheel turns in shipwreck_bay_life.js
+  p.post(-4, -18, 8, 19, WOOD); p.plank(-8, -3, 16, 4, DARK, 4); p.fill(-6, -20, 12, 3, '#d6a94e', 3); p.edge().shadow(0, 1, 11, 3)
 }]

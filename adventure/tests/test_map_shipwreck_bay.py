@@ -28,13 +28,34 @@ class Ground(unittest.TestCase):
     def test_nobody_walks_through_the_wreck(self):
         for y in range(31, 36):
             for x in range(28, 39):
-                self.assertNotIn(ROWS[y][x], PASSABLE, (x, y))
+                if bay.GROUND_PLAN[y][x] not in 'qg':
+                    self.assertNotIn(ROWS[y][x], PASSABLE, (x, y))
+
+    def test_the_deck_is_reached_by_the_gangplank_only(self):
+        def open_at(x, y):
+            return ROWS[y][x] in PASSABLE
+        deck = {(x, y) for y, line in enumerate(bay.GROUND_PLAN) for x, c in enumerate(line) if c == 'q' and open_at(x, y)}
+        plank, seen, todo = (38, 32), {(38, 32)}, [(38, 32)]
+        self.assertTrue(open_at(*plank) and open_at(39, 32))
+        while todo:
+            x, y = todo.pop()
+            for cell in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
+                if cell in deck and cell not in seen:
+                    seen.add(cell)
+                    todo.append(cell)
+        self.assertEqual(deck, seen-{plank})  # every board of it can be reached
+        for x, y in deck:
+            for i in (-1, 0, 1):
+                for j in (-1, 0, 1):
+                    cell = (x+i, y+j)
+                    if cell not in deck and cell != plank:
+                        self.assertFalse(open_at(*cell) and cell != (39, 32), ((x, y), cell))
 
     def test_things_stand_on_loose_ground_and_not_in_each_other(self):
         taken = {}
         for kind, x, y, *_ in bay.PROPS:
             for cell in bay.footprint(kind, x, y):
-                self.assertIn(bay.GROUND_PLAN[cell[1]][cell[0]], '.,df', (kind, cell))
+                self.assertIn(bay.GROUND_PLAN[cell[1]][cell[0]], 'q' if kind == 'sb_helm' else '.,df', (kind, cell))
                 self.assertNotIn(cell, taken, (kind, taken.get(cell)))
                 taken[cell] = kind
 
@@ -105,7 +126,7 @@ class Things(Base):
             self.assertEqual(0, bay_play.count(self.f))
 
     def test_salt_clams_and_the_hull_answer_every_time(self):
-        for key in ('bay_salt', 'bay_clam', 'bay_knock'):
+        for key in ('bay_salt', 'bay_clam', 'bay_knock', 'bay_helm', 'bay_bottles'):
             self.assertEqual([1, 2, 3], [self.turn_to(key)['n'] for _ in range(3)], key)
 
 

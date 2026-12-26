@@ -1,6 +1,8 @@
 // What moves in Shipwreck Bay, and how the village changes with the story: ash after the fire, timber and
 // sailcloth while it is rebuilt, washing and a long table once people live there again. The state comes from the
 // server (trip.bay in stories/bay.py); everything else follows from the clock, so two cameras agree.
+import { BOTTLES } from './shipwreck_bay_props.js'
+
 const T = 24, TAU = Math.PI * 2, U = x => x * T + 12, V = y => y * T + 21
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hash = (n, k = 1) => { const s = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
 const seen = ({ view: { x, y, w, h } }, u, v, m = 90) => u > x - m && u < x + w + m && v > y - m && v < y + h + m
@@ -41,6 +43,24 @@ export const live = {
     for (let k = 0; k < 5; k++) { const h = 7 + Math.sin(t * 7 + k * 2) * 3; art.rect(u - 8 + k * 3.4, v - 52 - h, 3, h, k % 2 ? '#ff9a3e' : '#ffd35a') }
     art.glow(u, v - 56, 34 + Math.sin(t * 5) * 2, '#ff9a4a66')
   },
+  // The pennant of patched cloth at the main mast.
+  sb_masts({ art, t }, u, v) { for (let i = 0; i < 16; i++) art.rect(u + 11 + i, v - 184 + Math.sin(t * 3 - i * .45) * (i * .14), 1, 8 - i * .4, i % 6 === 5 ? '#8a4f3e' : '#a8644f') },
+  // The wheel of the ship: every use turns it once round, the other way each time, and it swings out.
+  sb_helm({ art, row }, u, v) {
+    const r = row('bay_helm'), n = r?.n || 0, ago = Math.min(r?.ago ?? 9, 3), way = n % 2 ? 1 : -1
+    const a = way * (1 - Math.exp(-ago * 2.2) * Math.cos(ago * 3)) * TAU, y = v - 23
+    for (let k = 0; k < 8; k++) { const q = a + k * TAU / 8, x1 = u + Math.cos(q) * 14, y1 = y + Math.sin(q) * 14; art.line(u, y, x1, y1, '#3a2a26', 3.4); art.line(u, y, x1, y1, '#b9824f', 1.8) }
+    for (let k = 0; k < 24; k++) { const q = k * TAU / 24; art.rect(u + Math.cos(q) * 9.5 - 1.5, y + Math.sin(q) * 9.5 - 1.5, 3, 3, Math.sin(q) < 0 ? '#c99561' : '#8d5f3c') }
+    art.oval(u, y, 3, 3, '#d6a94e')
+  },
+  // A slip of paper rises from the bottle somebody listens to.
+  sb_bottles({ art, t, row }, u, v) {
+    const r = row('bay_bottles')
+    if (!r?.n || !(r.ago < 4)) return
+    const [x, y] = BOTTLES[(r.n - 1) % BOTTLES.length], up = Math.min(1, r.ago * 2) * 13, w = Math.sin(t * 3) * 1.5
+    art.glow(u + x, v + y - 8, 13, '#fff0c088')
+    art.rect(u + x - 5 + w, v + y - 19 - up, 11, 9, '#2b2126'); art.rect(u + x - 4 + w, v + y - 18 - up, 9, 7, '#fbf0d6'); art.rect(u + x - 2 + w, v + y - 16 - up, 5, 1, '#8a7a68'); art.rect(u + x - 2 + w, v + y - 14 - up, 4, 1, '#8a7a68')
+  },
   // The washing is out when somebody lives here, by day and in dry weather.
   sb_wash({ art, t, dark, wet, trip }, u, v) {
     if (dark > .6 || wet > .15 || !village(trip?.bay).homely) return
@@ -51,14 +71,13 @@ export const live = {
     })
   },
 }
-// The wreck: a lamp in the stern, light in the great hole and the pennant of patched cloth at the mast.
+// The wreck: a lamp in the stern, and light in the great hole.
 export function wreckLive(E, u, v) {
   const { art, t, dark } = E
-  for (let i = 0; i < 16; i++) art.rect(u - 83 + i, v - 276 + Math.sin(t * 3 - i * .45) * (i * .14), 1, 8 - i * .4, i % 6 === 5 ? '#8a4f3e' : '#a8644f')
-  for (let n = 0; n < 5; n++) if (n !== 3) pane(E, u - 228 + n * 12, v - 137, 8, 14, n + 3)
+  for (let n = 0; n < 5; n++) if (n !== 3) pane(E, u - 228 + n * 12, v - 113, 8, 14, n + 3)
   if (dark > .05) {
-    art.glow(u - 98, v - 46, 34 + Math.sin(t * 4) * 1.5, '#ffb35a55'); art.glow(u - 237, v - 188, 24, '#ffd58a77')
-    art.glow(u, v - 16, 22, '#ffc76a44'); art.rect(u - 145, v - 82, 11, 9, '#ffd98a')
+    art.glow(u - 98, v - 36, 34 + Math.sin(t * 4) * 1.5, '#ffb35a55'); art.glow(u - 237, v - 164, 24, '#ffd58a77')
+    art.glow(u, v - 16, 22, '#ffc76a44'); art.rect(u - 151, v - 70, 11, 9, '#ffd98a')
   }
 }
 
@@ -144,17 +163,67 @@ function played(E) {
     else { art.oval(x, y - up, 3.4, 3.4, '#b58a3f'); art.oval(x - .6, y - up - .6, 2, 2, '#e3c06c') }
   }
   // Somebody inside knocks back: the planks jump a little and dust falls.
-  if (hull?.ago > .5 && hull.ago < 1.6) E.objects.push([1e5, () => { const x = U(33) + 2, y = V(30) + 4, q = hull.ago - .5; for (let k = 0; k < 7; k++) art.rect(x - 16 + k * 5, y + q * (10 + k % 3 * 6), 2, 1, '#e6d9b8'); for (const s of [-1, 1]) if (q % .4 < .2) art.line(x + s * 9, y - 6, x + s * 15, y - 10, '#fff3c8', 2) }])
+  if (hull?.ago > .5 && hull.ago < 1.6) E.objects.push([1e5, () => { const x = U(35), y = V(34) - 6, q = hull.ago - .5; for (let k = 0; k < 7; k++) art.rect(x - 16 + k * 5, y + q * (10 + k % 3 * 6), 2, 1, '#e6d9b8'); for (const s of [-1, 1]) if (q % .4 < .2) art.line(x + s * 9, y - 6, x + s * 15, y - 10, '#fff3c8', 2) }])
   if (rope?.ago < 1.4 && seen(E, U(50), V(17))) for (let k = 0; k < 14; k++) art.rect(46 * T + 24 + (k * 21 + t * 60) % 270, V(17) - 29 + k % 3 * 3, 5, 1, '#fff0c8')
 }
-// The swing between the ribs: two ropes from the beam and a board, below whoever sits on it.
+// The swing between the ribs: two ropes from the beam and a board. It follows the same curve as whoever sits on it
+// (pose 'swing' in map_detail.js), so board and people never part.
 function swing(E) {
   const x = U(47) + 62, y = V(8) - 72, low = V(9) - 38
   if (!seen(E, x, low)) return
-  E.objects.push([V(9) - 17, () => {
-    for (const u of [x, x + 38]) for (let k = 0; k < low - y; k++) E.art.rect(u, y + k, 2, 1, k % 4 < 2 ? '#d8bf8c' : '#a58a55')
-    E.art.rect(x - 5, low - 1, 50, 7, '#2b2126'); E.art.rect(x - 4, low, 48, 5, '#5c8c8b'); E.art.rect(x - 4, low, 48, 1, '#8fbcb8')
+  const busy = E.rest?.some(r => r && r[2] === 'swing' && Math.abs(r[0] - x - 19) < 40), a = Math.sin(E.t * 2.1 + 1) * (busy ? .34 : .05), dx = Math.sin(a) * 46, up = (1 - Math.cos(a)) * 46
+  E.objects.push([V(9) - 30, () => {   // behind those who sit on it
+    const n = low - y - up
+    E.art.oval(x + 20 + dx, V(9) - 2, 24, 4, '#1b2a2c3a')
+    for (const u of [x, x + 38]) for (let k = 0; k < n; k++) E.art.rect(u + dx * k / n, y + k, 2, 1, k % 4 < 2 ? '#d8bf8c' : '#a58a55')
+    const u = x + dx, v = low - up
+    E.art.rect(u - 5, v - 1, 50, 7, '#2b2126'); E.art.rect(u - 4, v, 48, 5, '#5c8c8b'); E.art.rect(u - 4, v, 48, 1, '#8fbcb8')
   }])
 }
-export function scene(E) { swing(E); garden(E); handrail(E); played(E); rebuild(E); table(E); birds(E) }
-export const moving = [['sb_cover', 45, 28, 0], ['sb_timber', 46, 29, 0], ['sb_horse', 52, 29, 0], ['sb_table', 58, 37, 0]]
+// The ship in layers: gangplank under everybody's feet, far rail behind whoever is on deck, last mast on the stern.
+function ship(E) {
+  const u = U(37), v = V(35)
+  if (!seen(E, u - 100, v - 100, 260)) return
+  E.objects.push([-2.5, () => E.sprite('sb_gangplank', 0, U(38), 32 * T + 12)])
+  E.objects.push([31 * T + .5, () => E.sprite('sb_farrail', 0, u, v - 117)])
+  E.objects.push([v - 1, () => E.sprite('sb_mizzen', 0, u - 196, v - 124)])
+}
+// ---- The sea ----
+const BUOYS = [[9, 34, '#c8604a'], [13, 41, '#e0c070'], [30, 43, '#c8604a'], [54, 43, '#5c8c8b']]
+const LEAPS = [[8, 38], [18, 43], [36, 44], [53, 40], [12, 30]]
+function sea(E) {
+  const { art, t } = E
+  BUOYS.forEach(([i, j, hex], n) => {
+    const u = U(i), v = V(j) + Math.sin(t * 1.5 + n * 2) * 2, a = Math.sin(t * 1.1 + n) * 2
+    if (!seen(E, u, v)) return
+    E.objects.push([V(j), () => {
+      art.oval(u, V(j) + 2, 10 + Math.sin(t * 1.5 + n * 2), 2.6, '#e8f6f455')
+      art.oval(u, v - 2, 6, 5, '#2b2126'); art.oval(u, v - 3, 5, 4, hex); art.rect(u - 5, v - 4, 10, 2, '#f1e2c2')
+      art.line(u, v - 6, u + a, v - 17, '#3a2a26', 2); art.rect(u + a, v - 18, 6, 4, hex)
+    }])
+  })
+  // A fish jumps now here, now there, about every five seconds somewhere in the bay.
+  LEAPS.forEach(([i, j], n) => {
+    const s = t + n * 5.3, turn = Math.floor(s / 26), q = (s % 26) / 1.1, u = U(i) + (hash(turn, n + 3) - .5) * 60, v = V(j)
+    if (q > 2 || !seen(E, u, v)) return
+    E.objects.push([v, () => {
+      const way = hash(turn, n) < .5 ? -1 : 1
+      if (q < 1) {
+        const x = u + way * (q - .5) * 34, y = v - Math.sin(q * Math.PI) * 24, d = -Math.cos(q * Math.PI) * 5
+        art.line(x - way * 6, y - d, x + way * 5, y + d, '#2f4a5a', 6); art.line(x - way * 5, y - d * .9, x + way * 4, y + d * .8, '#a9c4cc', 3.4); art.line(x - way * 9, y - d * 1.5 - 2, x - way * 6, y - d, '#2f4a5a', 3)
+      }
+      for (const [at, side] of [[0, -1], [1, 1]]) { const k = q - at; if (k > 0 && k < 1) { art.oval(u + way * side * 17, v, 4 + k * 11, 1.5 + k * 3, `rgba(232,246,244,${(.55 * (1 - k)).toFixed(2)})`); if (k < .4) for (let m = -1; m < 2; m++) art.rect(u + way * side * 17 + m * 5, v - 3 - Math.sin(k / .4 * Math.PI) * 7, 2, 2, '#ffffff') } }
+    }])
+  })
+  // Far out a sail goes home, very slowly, at the edge of the picture.
+  const u = U(28) + Math.sin(t * .012) * 560, v = 47 * T + 16 + Math.sin(t * .9)
+  if (seen(E, u, v)) E.objects.push([48 * T, () => {
+    const way = Math.cos(t * .012) < 0 ? -1 : 1
+    art.oval(u, v + 1, 21, 2.4, '#e8f6f444')
+    for (let y = 0; y < 24; y++) { art.rect(way > 0 ? u : u - y * .55, v - 31 + y, y * .55, 1, y % 8 === 7 ? '#cdbd98' : '#efe2c2'); art.rect(way > 0 ? u - 2 - y * .34 : u + 2, v - 28 + y * .9, y * .34, 1, '#d9c9a4') }
+    art.rect(u - 1, v - 33, 2, 28, '#5b4334'); for (let y = 0; y < 6; y++) art.rect(u - 15 + y * 1.3, v - 6 + y, 30 - y * 2.6, 1, y ? '#5b4334' : '#8d6a4d')
+    if (E.dark > .2) art.glow(u + way * 11, v - 9, 9, '#ffd58a88')
+  }])
+}
+export function scene(E) { ship(E); sea(E); swing(E); garden(E); handrail(E); played(E); rebuild(E); table(E); birds(E) }
+export const moving = [['sb_gangplank', 38, 32, 0], ['sb_farrail', 33, 31, 0], ['sb_mizzen', 29, 31, 0], ['sb_cover', 45, 28, 0], ['sb_timber', 46, 29, 0], ['sb_horse', 52, 29, 0], ['sb_table', 58, 37, 0]]

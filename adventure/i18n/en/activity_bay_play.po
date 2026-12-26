@@ -52,6 +52,61 @@ msgid "咚。……「没人！」里面有人说。"
 msgstr "Knock. … “Nobody here!” says somebody inside."
 
 #: server/activities/bay_play.py
+msgid "舵轮转了一圈。船没动，云动了。"
+msgstr "The wheel goes once round. The ship stays put, the clouds move."
+
+#: server/activities/bay_play.py
+msgid "左满舵！帆上的补丁鼓了一下。"
+msgstr "Hard to port! The patches on the sail puff up."
+
+#: server/activities/bay_play.py
+msgid "右满舵！桅杆吱呀应了一声。"
+msgstr "Hard to starboard! The mast creaks an answer."
+
+#: server/activities/bay_play.py
+msgid "再转一圈，正对着家的方向。"
+msgstr "Once more round, and she points straight home."
+
+#: server/activities/bay_play.py
+msgid "瓶子里是海的声音，还夹着一点笑声。"
+msgstr "The sound of the sea is in the bottle, with a little laughter in it."
+
+#: server/activities/bay_play.py
+msgid "纸条上画着一棵很大的树，树下有两个人。"
+msgstr "A drawing on the note: a very big tree and two people under it."
+
+#: server/activities/bay_play.py
+msgid "纸条上写着"
+msgstr "The note says"
+
+#. said by 纸条上写着
+#: server/activities/bay_play.py
+msgid "这里也下雨了。"
+msgstr "It is raining here too."
+
+#: server/activities/bay_play.py
+msgid "一颗干花籽。有人想让它在别处发芽。"
+msgstr "A dry flower seed. Somebody wants it to sprout in another place."
+
+#. said by 纸条上写着
+#: server/activities/bay_play.py
+msgid "捡到的人，祝你今天吃得很饱。"
+msgstr "Whoever finds this, may you eat well today."
+
+#: server/activities/bay_play.py
+msgid "里面卷着半张曲谱，风一吹就响两个音。"
+msgstr "Half a sheet of music is rolled up inside. When the wind blows, two notes sound."
+
+#. said by 纸条上写着
+#: server/activities/bay_play.py
+msgid "我学会游泳了！"
+msgstr "I have learned to swim!"
+
+#: server/activities/bay_play.py
+msgid "空的。可以留给你，装一句自己的话。"
+msgstr "Empty. It can be yours, for a few words of your own."
+
+#: server/activities/bay_play.py
 msgid "一个推，一个拢，盐堆一下子就高了。"
 msgstr "One pushes, one gathers, and the heap shoots up."
 
@@ -74,3 +129,7 @@ msgstr "One piece done! The boardwalk gets a bit more handrail."
 #: server/activities/bay_play.py
 msgid "咚。……咚。声音很轻，怕吵醒谁。"
 msgstr "Knock. … Knock. Very softly, so as not to wake anyone."
+
+#: server/activities/bay_play.py
+msgid "两个人一起扳，舵轮转得飞快！"
+msgstr "Both of you pull, and the wheel spins like mad!"

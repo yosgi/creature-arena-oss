@@ -104,6 +104,18 @@ msgid "大船"
 msgstr "The big ship"
 
 #: server/world/maps/shipwreck_bay.py
+msgid "转舵轮"
+msgstr "Turn the wheel"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "大船的舵轮"
+msgstr "The ship’s wheel"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "漂流瓶架"
+msgstr "Shelf of drift bottles"
+
+#: server/world/maps/shipwreck_bay.py
 msgid "坐进去"
 msgstr "Sit inside"
 
