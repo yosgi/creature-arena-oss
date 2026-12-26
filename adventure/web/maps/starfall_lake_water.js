@@ -64,7 +64,8 @@ function angry(E) {
   inView(E, (x, y) => {
     if (!open(rows, x, y)) return
     const h = hash3(x, y, 441), u = x * T + 12, v = y * T + 12
-    if (h < .55) { c.globalAlpha = .2 + .07 * Math.sin(t * .7 + h * 40); art.oval(u + Math.sin(t * .23 + h * 60) * 9, v + Math.cos(t * .19 + h * 30) * 4, 21 + h * 14, 10 + h * 7, '#16233f') }
+    // Long dark streaks that drift, each of three thin ovals, so that none has a hard rim.
+    if (h < .2) for (let n = 0; n < 3; n++) { c.globalAlpha = .1; art.oval(u + Math.sin(t * .23 + h * 60) * 12, v + Math.cos(t * .19 + h * 30) * 3, 34 - n * 9, 7 - n * 2, '#101b33') }
     if (h < .86) return
     // Backwards: the ring closes, and out of its middle the drop goes up and is gone.
     const s = (t * .42 + h * 53) % 1, a = u + (h - .93) * 90, b = v + (hash3(x, y, 442) - .5) * 12

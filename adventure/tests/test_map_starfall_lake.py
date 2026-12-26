@@ -1,5 +1,7 @@
 """The ground of Starfall Lake: what the story and the people there rely on."""
+import re
 import unittest
+from pathlib import Path
 
 from world.map_detail import footprint
 from world.maps import starfall_lake as lake
@@ -51,6 +53,15 @@ class Ground(unittest.TestCase):
         for kind, x, y, *_ in lake.PROPS:
             for a, b in footprint(kind, x, y):
                 self.assertNotEqual('~', ROWS[b][a], (kind, a, b))
+
+
+    def test_a_rope_is_drawn_at_every_road_that_can_be_closed(self):
+        code = (Path(__file__).resolve().parents[1] / 'web/maps/starfall_lake_life.js').read_text()
+        ropes = {tuple(map(int, q)) for q in re.findall(r'\[(\d+), (\d+), \d+, \d+, [01]\]', code)}
+        gates = {(g['x'], g['y']) for g in MAPS[Z('starfall_lake')]['gates']}
+        shut = [p for p in THINGS if 'shut' in p]
+        self.assertEqual(3, len(shut))
+        self.assertEqual(ropes, {g for p in shut for g in gates if g in p['walls']})
 
 
 if __name__ == '__main__':

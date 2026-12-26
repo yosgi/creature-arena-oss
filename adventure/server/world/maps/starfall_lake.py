@@ -148,7 +148,7 @@ PLAY = [
          seats=[(1, -26, 'sit', 0, -14), (23, -26, 'sit', 0, -14)]),
     # Warm water from the hill, before it runs into the lake: one sits on the far rim with the feet in it.
     dict(id='lake_bath', at=(38, 6), do='seat', verb='泡泡脚', name='热水池子',
-         seats=[(4, -56, 'sit', 0, -40), (44, -56, 'sit', 0, -40)],
+         seats=[(4, -50, 'sit', 0, -8), (44, -50, 'sit', 0, -8)],
          lines=dict(day='脚趾头先进去，然后是脚后跟。烫、烫、烫……不烫了。', night='热气往上飘，星星在热气后面一抖一抖的。',
                     rain='头上是凉的，脚底是热的。谁也不想先起来。')),
     # The rowing boat beside the south branch; it stays tied up.

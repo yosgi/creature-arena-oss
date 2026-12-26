@@ -21,8 +21,8 @@ function smoke({ art, t }, u, v) {
   for (let n = 0; n < 5; n++) { const k = (t * .16 + n / 5) % 1; art.oval(u + Math.sin(k * 5 + n) * 4 + k * 9, v - k * 34, 2 + k * 4, 2 + k * 3, `rgba(242,239,230,${(.42 * (1 - k)).toFixed(2)})`) }
 }
 // ---- Roads that are not open yet ----
-// [gate, where the rope stands in pixels, picture]
-const ROPES = [[32, 5, 780, 138, 0], [32, 41, 780, 1008, 0], [59, 24, 1386, 616, 1]]
+// [gate as in zones.ROAD_ENDS, where the rope stands in pixels, picture]
+export const ROPES = [[32, 3, 780, 138, 0], [32, 43, 780, 1008, 0], [61, 24, 1386, 616, 1]]
 function shut(E) {
   for (const g of E.shut || []) for (const [x, y, u, v, n] of ROPES) {
     if (g.x !== x || g.y !== y || u < E.view.x - 60 || u > E.view.x + E.view.w + 60 || v < E.view.y - 10 || v > E.view.y + E.view.h + 60) continue
