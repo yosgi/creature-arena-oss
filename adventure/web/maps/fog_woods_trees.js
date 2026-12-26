@@ -31,13 +31,13 @@ function spruce(p, { h, w, hex, s, lean = 0, bare = 0, thin = 0 }) {
   }
   for (let y = -h - 4; y < -h + 3; y++) p.set(at(-h), y, R[3])
 }
-// Dead: a grey trunk with broken arms, or only its lower half.
-function dead(p, { h, s, lean = 0, broken }) {
+// Dead: a grey trunk with cracked arms, or only its lower half.
+function dead(p, { h, s, lean = 0, cracked }) {
   const at = y => lean * (-y / h) ** 1.4
-  for (let y = 0; y > -h; y--) { const q = 3.4 * (1 - -y / h * .7) + (y > -3 ? 1.5 : 0); if (broken && y < -h + 5 && h2(y, s, 1) < .4) continue; for (let i = -q; i <= q; i++) p.set(at(y) + i, y, K(GREYBARK)[clamp(Math.round(3.3 - i / q * 1.5 - (h2(Math.round(i) + 9, y >> 2, s) < .25 ? 1 : 0)), 0, 5)]) }
-  for (let k = 0; k < (broken ? 2 : 6); k++) { const y = -h * (.35 + k * .1), d = k % 2 ? 1 : -1, l = (20 - k * 2) * (.6 + h2(k, s, 2) * .5), x = at(y); p.line(x, y, x + d * l, y - l * .55, GREYBARK, d < 0 ? 3 : 2, k < 3 ? 2 : 1); p.line(x + d * l * .6, y - l * .33, x + d * l * .7, y - l * .33 - 7, GREYBARK, 2) }
+  for (let y = 0; y > -h; y--) { const q = 3.4 * (1 - -y / h * .7) + (y > -3 ? 1.5 : 0); if (cracked && y < -h + 5 && h2(y, s, 1) < .4) continue; for (let i = -q; i <= q; i++) p.set(at(y) + i, y, K(GREYBARK)[clamp(Math.round(3.3 - i / q * 1.5 - (h2(Math.round(i) + 9, y >> 2, s) < .25 ? 1 : 0)), 0, 5)]) }
+  for (let k = 0; k < (cracked ? 2 : 6); k++) { const y = -h * (.35 + k * .1), d = k % 2 ? 1 : -1, l = (20 - k * 2) * (.6 + h2(k, s, 2) * .5), x = at(y); p.line(x, y, x + d * l, y - l * .55, GREYBARK, d < 0 ? 3 : 2, k < 3 ? 2 : 1); p.line(x + d * l * .6, y - l * .33, x + d * l * .7, y - l * .33 - 7, GREYBARK, 2) }
   for (let k = 0; k < 4; k++) p.ball(at(-k * 5) - 2, -k * 5 - 2, 3, 2, MOSS)
-  if (!broken) for (let k = 0; k < 5; k++) { const y = -h * (.42 + k * .09), x = at(y) + (k % 2 ? 9 : -9); p.line(x, y - 4, x + 1, y + 3 + h2(k, s, 6) * 5, MOSS, 3) }
+  if (!cracked) for (let k = 0; k < 5; k++) { const y = -h * (.42 + k * .09), x = at(y) + (k % 2 ? 9 : -9); p.line(x, y - 4, x + 1, y + 3 + h2(k, s, 6) * 5, MOSS, 3) }
 }
 // A broad grey-green alder with a forked trunk.
 function alder(p, { h, s, hex }) {
@@ -72,7 +72,7 @@ const V = [
   [1, [-4, 2], { spruce: { h: 60, w: 17, hex: NEEDLE[2], s: 11 } }],
   [1, [5, -2], { spruce: { h: 52, w: 14, hex: NEEDLE[4], s: 12, lean: 2 } }],
   [1, [1, 3], { spruce: { h: 66, w: 15, hex: NEEDLE[3], s: 13, thin: .15 } }],
-  [1, [-2, -3], { dead: { h: 44, s: 14, lean: -4, broken: true } }],
+  [1, [-2, -3], { dead: { h: 44, s: 14, lean: -4, cracked: true } }],
   [1, [3, 1], { bush: { w: 16, h: 30, hex: '#467559', s: 15 } }],
   [0, [-3, 2], { bush: { w: 17, h: 21, hex: '#4f7f5c', s: 16 } }],
   [0, [4, -1], { bush: { w: 15, h: 24, hex: '#41705e', s: 17, berry: '#c9546a' } }],
@@ -83,7 +83,7 @@ const V = [
   [3, [4, -2], { log: { s: 21, flip: true } }],
   [3, [0, 0], { ferns: [[-11, -3, 13], [2, 1, 16], [13, -4, 11]] }],
   [3, [-2, 2], { bush: { w: 13, h: 15, hex: '#557f55', s: 23 } }],
-  [3, [3, 0], { dead: { h: 24, s: 24, broken: true } }],
+  [3, [3, 0], { dead: { h: 24, s: 24, cracked: true } }],
 ]
 const PAINT = { spruce, dead, alder, bush, ferns, log }, SHADE = [15, 13, 17, 20, 17]
 export const count = V.length
