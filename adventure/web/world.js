@@ -524,7 +524,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // lone: in two halves, how far beside each other the two are, 0-1; null in one picture.
   let lone=null
   // Tide Town's scenes follow the line on screen, so the dialogue is known before the camera.
-  bay.listen(talks,t)
+  bay.listen(talks,t,pos.map((p,i)=>s.players[i].region===region?p:null))
   tide.begin(s.scene.trip,talks,pos.map((p,i)=>s.players[i].region===region?p:null),t)
   const lead=(k,u,v,aside=false)=>{
     const to=([a,b,on,off])=>{ turned||=a!==u||b!==v; u=a; v=b; led||=!!on; if(off)left[k]=off }
@@ -1112,7 +1112,6 @@ export function drawView(c,s,me,w,h,t,cam) {
   weather.air(c,map,look(region),view,env,{low:fx.quality==='low',apart})
   if(bayNow)bay.overlay(art,c,bayNow,view,pos.map((p,i)=>s.players[i].region===region ? p : null),me,t)
   if(s.scene.trip?.lampNorth)bay.northLight(art,c,map.buildings,s.scene.minutes,t)
-  bay.bars(art,bayNow,view,me,joined)
   tide.above(art,c,view,s.scene.people,{haiyin:s.scene.trip?.spots?.filter(q=>q.id==='tide'||q.id==='tide_rematch').map(q=>[q.x*24+12,q.y*24+12])[0]},t)
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
   town.above(art,c,R,s,s.scene.trip,view,pos,t)
@@ -1121,6 +1120,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // over everything that stands in the picture (world/on_top.js), and then what is said.
   drawFocus(c,s,me,pos,t,R,co,target)
   paintTop(c)
+  bay.bars(art,bayNow,view,me,joined) // over the signs above people, which belong to the picture
   if(!indoor)meadow.overlay(art,c,s,view,pos.map((q,i)=>s.players[i].region===region?q:null),t)
   if(cast)speakerMarks(art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.formNames||map.forms,
     faces:pos.filter((q,i)=>q && s.players[i].region===region),
