@@ -8,7 +8,7 @@ from stories.bay_data import (AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUN
                               DOWN_LINES, EAST, EAST_FIRST, EAST_MORE, ELDER, FAREWELL,
                               FAREWELL_LINES, FED, FIRE, FREE, GIVEN, GYARADOS, HOMECOMING,
                               HOME_LINES, HOUSES, HOUSE_LINES, INTRO, INTRO_LINES, JOINED, LAMP, LEAVE,
-                              LAMP_LINES, LIZI, MAN, MAST, MAST_STRANGER, PARTING, PARTING_LINES,
+                              LAMP_LINES, LIZI, MAN, MAST, MAST_STRANGER, NORTH, NORTHWARD, NORTH_LINES, PARTING, PARTING_LINES,
                               PHOTO, PHOTO_LINES, PHOTO_MORE, PLACE, RAINED, RAINED_LINES,
                               READY_LINES, REPAIR, SITES, SITE_LINES, TALK, TUGS, TUG_REST, WEST,
                               WON, WON_LINES)
@@ -131,6 +131,8 @@ class BayTalks:
             rows, more = (PHOTO_LINES, PHOTO_MORE) if found else (BOX_LINES, ())
             if not found:
                 buttons = [['lift', '掀开毯子']]
+        elif key == NORTH:
+            title, rows = '沉船底舱', NORTH_LINES
         elif key == LAMP:
             title, rows = '电龙', LAMP_LINES
         elif key == LIZI:
@@ -275,6 +277,7 @@ class BayTalks:
 
     def bay_find_photo(self, i):
         self.flags[PHOTO] = '沉船底舱的旧照：有人抱着一只咩利羊，站在灯塔下面。'
+        self.flags[NORTHWARD] = '1'
         self.bay_note(self.flags[PHOTO])
         self.bay_keep_photo()
         self.big(i, '旧照收进了纪念册。')

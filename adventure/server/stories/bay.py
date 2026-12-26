@@ -11,8 +11,9 @@ from stories.bay_data import (AFTER, ASK, AUNT, BAY, BEFORE, BELL, BOX, BYE, CAR
                               CARP_LEVEL, CARP_REACH, COOL, DAMAGE, DAY, DOUSED, DOWN, EAST,
                               ELDER, FAREWELL, FIRE, FREE, GIVEN, GYARADOS, HIDE, HOLD, HOME,
                               HOMECOMING, HOUSES, HOUSE_NAME, INTRO, JOINED, LAMP, LANES, LIZI,
-                              LOOKS, MAN, MAST, MEND_AT, MET, PANELS, PARTING, PHOTO, PIER_HEAD,
-                              PLACE, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, STORY, TALK,
+                              LOOKS, MAN, MAST, MEND_AT, MET, NORTH, PANELS, PARTING, PHOTO, PIER_HEAD,
+                              PLACE, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, STORY, TABLE,
+                              TABLE_DAY, TALK,
                               VILLAGERS, WAIT_AT, WATER_REACH, WEST, WON)
 from stories.bay_scenes import BayScenes, bay_hush
 from stories.bay_talks import BayTalks
@@ -236,9 +237,12 @@ class BayStory(BayScenes, BayTalks):
         return point
 
     def bay_walls(self, z):
-        """The pier is closed before all three rescues, and nobody can step into a burning fire."""
-        if z != BAY or self.bay_calm():
+        """The pier is closed before all three rescues, and nobody can step into a burning fire. Later
+        the long table stands on the shore."""
+        if z != BAY:
             return set()
+        if self.bay_calm():
+            return set(TABLE) if self.bay_days() >= TABLE_DAY else set()
         out = set() if self.bay_cleared() else {(x, y) for x, y in VILLAGE_PIER if y > PIER_HEAD[1]}
         if self.bay_visible(FIRE):
             out.add((SPOTS[FIRE]['x'], SPOTS[FIRE]['y']))
@@ -416,12 +420,13 @@ EPISODE = Episode(
         FAREWELL: Once(),
         HOMECOMING: Once(still=lambda f, i: f.bay_offer()),
         LAMP: Once(),
+        NORTH: Once(),
     },
     again={
         BOX: 'the photo stays in the box',
         LIZI: 'she says it whenever she is asked',
     },
-    panels={key: BAY for key in PANELS},
+    panels={key: HOLD if key == NORTH else BAY for key in PANELS},
     visible=lambda f, key: f.bay_visible(key),
     point=lambda f, point: f.bay_point(point),
     touch=touch,

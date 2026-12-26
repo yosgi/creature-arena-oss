@@ -8,6 +8,7 @@ import { bakedFlame, bakedHut } from './sprite_bakery.js'
 import { drawEmote, EMOTES } from './emotes.js'
 import { orangeTag } from './town.js'
 import { beam } from './lighting.js'
+import { oneScreen, playsHere, running } from './world/ear.js'
 import { onTop } from './world/on_top.js'
 import { nearBy } from './world/watcher.js'
 
@@ -555,9 +556,10 @@ function carps(art, c, objects, b, now, t, D, people) {
 // ---- Grunts ----
 const EXIT = {
   [WEST]: [[19, 34], [20.6, 32.7], [23.2, 32.6], [25, 29.5], [27.4, 26.6], [27.6, 21], [27.6, 17]],
-  [MAST]: [[39, 39], [37.3, 37.4], [35.9, 36], [33.6, 33.6], [32.6, 30.6], [30, 28.4], [27.6, 25], [27.6, 17]],
+  // Round the bow of the wreck, which lies across columns 28 to 38.
+  [MAST]: [[39, 39], [40, 37.4], [40, 31], [36, 29.6], [30, 28.4], [27.6, 25], [27.6, 17]],
 }
-const DOOR = [[38.5, 36.3], [37, 37.2], [35.7, 35.9], [33.6, 33.6], [32.6, 30.6], [30, 28.4], [27.6, 25], [27.6, 17]]
+const DOOR = [[38.5, 36.3], [40, 36.6], [40, 31], [36, 29.6], [30, 28.4], [27.6, 25], [27.6, 17]]
 const BOAT = [[56.6, 39.3], [56.5, 41], [54.4, 44.4], [54.2, 49]]
 const reach = nearBy
 const toward = (p, x, y) => heading(p[0] - x, p[1] - y)
@@ -871,9 +873,11 @@ export function northLight(art, c, buildings, minutes, t) {
 }
 
 // ---- Sound ----
-// Safe to call on every state and every frame: each cue plays once at its server time.
+// Safe to call on every state and every frame: each cue plays once at its server time. On one screen
+// only one of the two pages plays it (world/ear.js); the silent one keeps count, as it may have to go on.
 const heard = new Map()
-export function sounds(b, t, me, near, play) {
+export function sounds(s, t, me, near, play, couch = oneScreen()) {
+  const b = s.scene.trip?.bay, follows = running('bay', s, me, t), plays = follows && playsHere(s, me, couch)
   if (!b || b.phase === undefined) { heard.clear(); return }
   const now = clock(b, t)
   const once = (key, at, cue, volume = 1, late = .5) => {
@@ -881,7 +885,7 @@ export function sounds(b, t, me, near, play) {
     const age = now - at
     if (age < 0 || heard.get(key) === at) return
     heard.set(key, at)
-    if (age < late) play(cue, volume)
+    if (plays && age < late) play(cue, volume)
   }
   const m = b.beam, far = .35 + .65 * near
   if (m) {
@@ -889,12 +893,12 @@ export function sounds(b, t, me, near, play) {
     once('beam', m.at + m.charge, 'beamFire', far)
     if (m.house !== null) { const at = b.houseAt[m.house]; if (at > 0) once('fall' + m.house, at, 'houseFall', far) } else once('surge', m.at + m.charge + .1, 'splash', far)
   }
-  const s = b.scene
-  if (s?.kind === 'rain') once('roar', s.at + 1, 'dragonRoar', 1)
-  if (s?.kind === 'sendoff') once('roar', s.at + 1.5, 'dragonRoar', .55)
-  if (s?.kind === 'home') once('home', s.at + 3, 'dragonPurr', .8)
+  const act = b.scene
+  if (act?.kind === 'rain') once('roar', act.at + 1, 'dragonRoar', 1)
+  if (act?.kind === 'sendoff') once('roar', act.at + 1.5, 'dragonRoar', .55)
+  if (act?.kind === 'home') once('home', act.at + 3, 'dragonPurr', .8)
   if (b.left !== undefined) once('left', b.left + .1, 'splash', .9)
-  if (s?.kind === 'plank') once('plank', s.at + 4, 'splash', .6)
+  if (act?.kind === 'plank') once('plank', act.at + 4, 'splash', .6)
   for (const [key, site] of Object.entries(b.sites)) {
     if (site.work) once('work' + key, site.work[1], key === WEST ? 'ropeCut' : key === MAST ? 'cagePry' : 'stoneShift', .9)
     if (site.freed !== undefined) RELEASE[key].from.forEach((_, n) => once('in' + key + n, site.freed + n * .45 + HOP, 'splash', .9))
@@ -902,5 +906,6 @@ export function sounds(b, t, me, near, play) {
   if (b.fireWork) once('douse', b.fireWork[1], 'splash', .7)
   if (b.pet !== undefined) once('pet', b.pet, 'dragonPurr', .8)
   if (b.feed !== undefined) for (let n = 0; n < 4; n++) once('feed' + n, b.feed + 1.2 + n * .8, 'splash', .8)
-  if (b.hits) once('hit', b.hits[me], 'splash', 1)
+  // The page that plays for both also plays when the friend is hit.
+  for (const i of couch ? [0, 1] : [me]) once('hit' + i, b.hits?.[i], 'splash', 1)
 }

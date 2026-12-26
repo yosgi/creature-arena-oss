@@ -362,8 +362,18 @@ msgstr "Gyarados lowers its head, lower and lower, all the way to the pier, unti
 
 #. said by 旁白
 #: server/stories/bay_data.py
-msgid "箱子后面铺着一条毯子，有人在这里躲了好几天。"
-msgstr "There's a blanket on the floor behind the crates. Someone hid here for days."
+msgid "靠墙的木箱少了一整排，地上只剩拖过的印子。"
+msgstr "A whole row of crates is gone from the wall. Only drag marks are left on the floor."
+
+#. said by B
+#: server/stories/bay_data.py
+msgid "头一批货，他们已经先运走了。"
+msgstr "They already shipped the first load out."
+
+#. said by 旁白
+#: server/stories/bay_data.py
+msgid "剩下的箱子后面铺着一条毯子，有人在这里躲了好几天。"
+msgstr "Behind the crates that are left there's a blanket. Someone hid here for days."
 
 #. said by 旁白
 #: server/stories/bay_data.py
@@ -389,6 +399,16 @@ msgstr "They've gone north. I'm going after them to take a look."
 #: server/stories/bay_data.py
 msgid "这张照片，灯塔里也有一张一样的。"
 msgstr "This photo... there's one just like it in the lighthouse."
+
+#. said by A
+#: server/stories/bay_data.py
+msgid "头一批箱子往北运，他就跟过去了。"
+msgstr "The first crates went north, so he went after them."
+
+#. said by B
+#: server/stories/bay_data.py
+msgid "往北。那我们也往北。"
+msgstr "North. Then north it is for us, too."
 
 #. said by 旁白
 #: server/stories/bay_data.py

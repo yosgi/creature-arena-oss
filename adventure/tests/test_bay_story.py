@@ -1,6 +1,8 @@
 """Shipwreck bay, "The burning village": every step of the story, the beam, two trainers apart,
 loading and old saves.
 """
+import json
+import subprocess
 import tempfile
 import unittest
 from math import dist
@@ -658,6 +660,45 @@ class HoldTest(BayStoryTest):
         self.assertEqual(bay_data.LAMP, f.panel[0][0])
         self.assertTrue(f.bay_view(0, TOWN)['lampNorth'])
 
+    def find_photo(self, *seats):
+        f = self.f
+        for key in SITES:
+            f.flags[key] = 'x'
+        f.flags[GYARADOS] = 'x'
+        for i in seats:
+            self.at(i, BOX)
+        self.open(0, BOX)
+        self.choose(0, 'lift')
+        return f
+
+    def test_the_way_north_is_said_once_after_the_photo(self):
+        f = self.find_photo(0)
+        self.run_for(1)
+        self.assertEqual(BOX, f.panel[0][0])  # not while the photo is still being read
+        f.act(0, 'dismiss', None)
+        self.run_for(.2)
+        self.assertEqual(bay_data.NORTH, f.panel[0][0])
+        self.assertEqual([text for _, text in bay_data.NORTH_LINES], self.lines(0))
+        for _ in range(20):  # the news of the open road may follow, these words do not come again
+            f.act(0, 'dismiss', None)
+            self.run_for(.1)
+            self.assertNotEqual(bay_data.NORTH, (f.panel[0] or [None])[0])
+
+    def test_a_save_with_the_photo_hears_nothing_new(self):
+        f = self.f
+        f.flags.update({GYARADOS: 'x', bay_data.PHOTO: 'x'})
+        self.at(0, BOX)
+        self.run_for(1)
+        self.assertIsNone(f.panel[0])
+
+    def test_the_way_north_comes_back_after_a_restart(self):
+        self.find_photo(0)
+        f = self.restore()
+        f.panel = [None, None]
+        self.put(0, SPOTS[BELL]['x'], SPOTS[BELL]['y']+1, z=HOLD)
+        self.run_for(.2)
+        self.assertEqual(bay_data.NORTH, f.panel[0][0])
+
     def test_shared_photo_flag_is_mentioned(self):
         f = self.f
         f.flags['tide_photo'] = 'x'
@@ -673,6 +714,37 @@ class HoldTest(BayStoryTest):
         for i in range(2):
             self.assertIn('合照', f.keepsake(i, 'bay_photo')['text'])
         self.assertTrue(f.trip_view(0)['bayPhoto'])
+
+
+class SoundTest(unittest.TestCase):
+    """On one screen two pages receive the same scene, and it must be heard once."""
+
+    def heard(self, couch, seat, friend_here=True):
+        script = """
+          const url='file://'+process.argv[1]+'/'
+          globalThis.document={documentElement:{hasAttribute:()=>false,lang:'zh',dataset:{}},createElement:()=>({getContext:()=>null,style:{}}),
+            querySelector:()=>null,querySelectorAll:()=>[],getElementById:()=>null,addEventListener(){}}
+          globalThis.addEventListener=()=>{}
+          const bay=await import(url+'bay.js'), [couch,me,here]=JSON.parse(process.argv[2]), out=[]
+          const state=now=>({players:[{region:here?3:4},{region:3}],scene:{trip:{bay:{phase:'rain',now,houses:[],houseAt:[],sites:{},
+            hits:[null,51],scene:{kind:'rain',at:50,seats:[0,1]}}}}})
+          for(let k=0;k<30;k++) bay.sounds(state(49.5+k*.1),100+k*.1,me,1,cue=>out.push(cue),couch)
+          console.log(JSON.stringify(out))"""
+        run = subprocess.run(['node', '--input-type=module', '-e', script, str(Path(bay.__file__).parents[2]/'web'),
+                              json.dumps([couch, seat, friend_here])], capture_output=True, text=True)
+        self.assertEqual('', run.stderr)
+        return sorted(json.loads(run.stdout))
+
+    def test_one_of_two_pages_plays_on_one_screen(self):
+        self.assertEqual(['dragonRoar', 'splash'], self.heard(True, 0))
+        self.assertEqual([], self.heard(True, 1))
+
+    def test_the_second_page_plays_what_the_first_does_not_get(self):
+        self.assertEqual(['dragonRoar', 'splash'], self.heard(True, 1, friend_here=False))
+
+    def test_online_everybody_hears_it(self):
+        self.assertEqual(['dragonRoar'], self.heard(False, 0))
+        self.assertEqual(['dragonRoar', 'splash'], self.heard(False, 1))
 
 
 class SaveTest(BayStoryTest):

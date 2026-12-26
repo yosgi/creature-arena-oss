@@ -10,9 +10,9 @@ FIRE, CARP = 'bay_fire', 'bay_carp'
 HOUSES = tuple('bay_house%d' % n for n in range(5))
 BOX, BELL = 'hold_box', 'hold_bell'
 # Panels without a place on the map, which can open anywhere.
-PANELS = INTRO, ASK, DOWN, RAINED, PARTING, FAREWELL, LAMP, LIZI, HOMECOMING = (
+PANELS = INTRO, ASK, DOWN, RAINED, PARTING, FAREWELL, LAMP, LIZI, HOMECOMING, NORTH = (
     'bay_intro', 'bay_ask', 'bay_down', 'bay_rained', 'bay_parting', 'bay_farewell', 'bay_lamp',
-    'bay_lizi', 'bay_homecoming')
+    'bay_lizi', 'bay_homecoming', 'bay_north')
 STORY = {GYARADOS, *SITES, *VILLAGERS, FIRE, CARP, *HOUSES, BOX, BELL, *PANELS}
 # Things only looked at: no journal line, and no "something is nearby".
 QUIET = {FIRE, *HOUSES}
@@ -31,6 +31,7 @@ DOUSED = 'bay_doused'  # the small fire at the crossroads is out
 FED = 'bay_fed'  # fed the little Magikarp
 PHOTO = 'bay_photo'  # the old photo from the wreck, shared by both
 GIVEN = 'bay_photo_given'
+NORTHWARD = 'bay_northward'  # the photo was found with the talk about the way north still to come
 WON = '_won'  # suffix: the man there is beaten but the Magikarp is still tied
 BACK = 'bay_back'  # in seen: came back after the farewell
 CARP_LEVEL = 8
@@ -168,13 +169,22 @@ HOME_LINES = (
     ('老船工', '村子我们自己守得住。当爹的，也该出去看看孩子长多大了。'),
     ('旁白', '暴鲤龙把头低下来，一直低到栈桥边，背正好和木板一样高。'),
 )
-BOX_LINES = (('旁白', '箱子后面铺着一条毯子，有人在这里躲了好几天。'),)
+BOX_LINES = (
+    ('旁白', '靠墙的木箱少了一整排，地上只剩拖过的印子。'),
+    ('B', '头一批货，他们已经先运走了。'),
+    ('旁白', '剩下的箱子后面铺着一条毯子，有人在这里躲了好几天。'),
+)
 PHOTO_LINES = (
     ('旁白', '一个人抱着一只咩利羊，站在灯塔下面。脸被海水泡花了。'),
     ('A', '电龙的主人来过这里。他一直在盯着那伙黑衣人。'),
     ('旁白', '照片背面有一行字，墨水晕开了：「他们往北去了，我跟过去看看。」'),
 )
 PHOTO_MORE = (('B', '这张照片，灯塔里也有一张一样的。'),)
+# Said once in the hold, after the photo has been read: it opens the way north.
+NORTH_LINES = (
+    ('A', '头一批箱子往北运，他就跟过去了。'),
+    ('B', '往北。那我们也往北。'),
+)
 LAMP_LINES = (
     ('旁白', '电龙闻了闻照片，把它压在爪子下面，很久没有动。'),
     ('旁白', '天黑以后，灯塔台阶上亮起一道光，一直照着北边。'),
@@ -189,6 +199,8 @@ HOUSE_LINES = {
     'mend': '新木板的味道很好闻。梯子靠在墙边，今天还要接着修。',
     'fixed': '门上换了新木板，窗台上晾着一排小鱼干。',
 }
+# The long table on the east shore, once the last roof is mended (drawn by web/maps/shipwreck_bay.js).
+TABLE, TABLE_DAY = ((58, 37), (59, 37), (60, 37)), 4
 # Villagers: look, outfit and where they stand in each stage (cells). Without an entry they stay
 # at the registered place.
 LOOKS = {AUNT: (3, 'baker'), MAN: (0, 'explorer'), ELDER: (4, 'fisher')}

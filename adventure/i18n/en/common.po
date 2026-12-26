@@ -434,6 +434,10 @@ msgstr "The burning fishing village"
 msgid "以后再说"
 msgstr "Not now"
 
+#: server/stories/bay_talks.py server/world/zones.py web/field/guide.js
+msgid "沉船底舱"
+msgstr "Hold of the sunken ship"
+
 #: server/stories/bay_talks.py server/stories/fog.py server/stories/north_talks.py server/stories/school.py server/stories/valley.py
 msgid "再聊聊"
 msgstr "Talk some more"
@@ -770,10 +774,6 @@ msgstr "Thunderstorm"
 #: server/world/zones.py web/game/partner_picker.js
 msgid "海风研究所"
 msgstr "Sea Breeze Lab"
-
-#: server/world/zones.py web/field/guide.js
-msgid "沉船底舱"
-msgstr "Hold of the sunken ship"
 
 #: server/world/zones.py web/town_art.js
 msgid "红叶旅馆"

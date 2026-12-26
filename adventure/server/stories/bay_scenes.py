@@ -10,7 +10,7 @@ from math import dist
 from field.together import AWAY
 from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DAMAGE, DOWN, FAREWELL,
                               GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
-                              INTRO, INTRO_BEAM, LANES, MET, PARTING, PIER_HEAD, PUSH_REST,
+                              INTRO, INTRO_BEAM, LANES, MET, NORTH, NORTHWARD, PARTING, PIER_HEAD, PUSH_REST,
                               PUSH_TIME, RAIN, RAINED, RAIN_FALL, REST, SAFE, SCENES, SENT, SWEEP,
                               WAIT)
 from world.regions import TILE, cell, center, clear, near_gate, neighbours, visible
@@ -75,6 +75,7 @@ class BayScenes:
                 elif self.bay_away[i] and BACK not in self.seen[i]:
                     self.seen[i][BACK] = 1
         self.tick_bay_home()
+        self.tick_bay_north()
         if self.bay_scene:
             return self.tick_bay_scene()
         here = self.bay_here()
@@ -104,6 +105,17 @@ class BayScenes:
                 self.tick_bay_wait(here)
             elif not self.bay_legacy() and SENT not in self.flags and HOME not in self.flags:
                 self.tick_bay_sendoff(here)
+
+    def tick_bay_north(self):
+        """Down in the hold, once the page with the photo is closed: where to go next. Not told again in
+        a save that found the photo before these words existed."""
+        if NORTHWARD not in self.flags:
+            return
+        free = lambda j: not self.bay_occupied(j)
+        for i in self.bay_seats():
+            if (self.players[i]['region'] == HOLD and not self.offline[i] and free(i)
+                    and NORTH not in self.seen[i]):
+                self.tell_team(i, NORTH, free, self.tide_open)
 
     def tick_bay_home(self):
         """After the farewell, once every connected player was on another map and someone returns:
