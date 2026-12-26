@@ -493,7 +493,7 @@ function paintStory(quiet=false) {
   // The quiet at the end of a story: nothing to choose, the box goes by itself. A key still closes it.
   box.classList.toggle('hushed',!!(last&&point.hush))
   clearTimeout(quietEnd)
-  if(last&&point.hush)quietEnd=setTimeout(()=>{if(storyPoint?.ticket===point.ticket){chooseStory(point,'dismiss');talkDone(point.id,'dismiss')}},point.hush*1000)
+  if(last&&point.hush)quietEnd=setTimeout(()=>{if(storyPoint?.ticket===point.ticket){chooseStory(point,'dismiss');talkDone(point.id,'dismiss')}},lineLeft()+point.hush*1000*(language===SOURCE?1:1.5)) // from when the line is complete; other languages are longer
   const back=document.createElement('button')
   back.id='storyBack';back.className='storyBack talkBack';back.textContent=tr('返回');back.onclick=()=>{if(!pressedEarly(back.onclick))chooseStory(point,'dismiss')}
   choices.append(back)
