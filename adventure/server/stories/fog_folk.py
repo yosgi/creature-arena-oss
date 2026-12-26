@@ -21,12 +21,12 @@ LOOKS = {WICK: 20, DEWY: 13, EAR: 6}
 SIGHT = 15*TILE  # nobody moves on while a trainer is nearer than this to where they are or go
 # (from this hour, cell, what they do), the last one also before the first hour. No cell: at home.
 DAYS = {
-    WICK: ((6, (22, 25), 'bell'), (17, (8, 26), 'lamp'), (22, (17, 6), 'night')),
+    WICK: ((6, (21, 25), 'bell'), (17, (8, 26), 'lamp'), (22, (17, 6), 'night')),
     DEWY: ((5, (26, 11), 'net'), (11, (20, 7), 'noon'), (15, (30, 11), 'jar'), (20, None, '')),
     EAR: ((8, (27, 16), 'stump'), (12, (16, 36), 'echo'), (17, (50, 13), 'tree'), (20, (19, 7), 'night')),
 }
 WET = {WICK: (17, 6), DEWY: (19, 6), EAR: (18, 7)}  # all three under the roof of the halt
-AWAY = (22, 25)  # of Uncle Wick while the bridge belongs to the old woman and her fox
+AWAY = (21, 25)  # of Uncle Wick while the bridge belongs to the old woman and her fox
 
 FIRST = {
     WICK: (('芯伯', '雾里走路，别信眼睛。一只铃一个声，听着走，丢不了。'), ('B', '那要是两只一起响呢？'),
@@ -74,11 +74,11 @@ class FogFolk:
 
     def fog_post(self, key):
         """Where this person should be now."""
-        if self.sky in RAIN:
-            return WET[key], 'wet'
         hour = self.life.hour(self.now)
         day = DAYS[key]
         cell, doing = next((row[1:] for row in reversed(day) if hour >= row[0]), day[-1][1:])
+        if cell and self.sky in RAIN:
+            return WET[key], 'wet'
         if key == WICK and doing == 'lamp' and (self.fog_stay or self.fog_dream):
             return AWAY, 'bell'
         return cell, doing

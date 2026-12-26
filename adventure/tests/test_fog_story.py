@@ -13,12 +13,12 @@ from field.wild import Field
 from rooms.session import Adventure
 from stories import chapter4, fog
 from stories.fog import (
-    ASIDE, BRIDGE, COMBED, DETOUR, DITCH, END, ENDING, ENTER, FADE, FOX, GRANNY, GROOM, HEARD,
+    ASIDE, BEFORE_HER, BRIDGE, COMBED, DETOUR, DITCH, END, ENDING, ENTER, FADE, FOUND, FOX, GRANNY, GROOM, HEARD,
     HOLLOW, LEAD, PRINTS, ROUTE, START, STRAIGHT, THIN, THIN_TALK, WON, WOODS,
 )
 from stories.lake import FIRST, LAKE, LAPRAS, NET
 from world.places import SPOTS
-from world.regions import GATES, Z, center
+from world.regions import GATES, Z, cell, center, clear
 
 from test_saves import restored, room
 
@@ -186,6 +186,23 @@ class Helpers(unittest.TestCase):
 
 
 class Apart(Helpers):
+    def test_nobody_stands_where_the_fox_comes_to_her(self):
+        for solo in (False, True):
+            for start in ((12, 24), (4, 24), (9, 25), (12, 20), (6, 23)):
+                with self.subTest(solo=solo, start=start):
+                    self.g = self.game(solo=solo)
+                    f = self.f = self.g.field
+                    f.flags.update({START: '1', HEARD[LEAD]: '0', HEARD[GRANNY]: '1', THIN: '1', ROUTE: DETOUR,
+                                    FOUND[0]: '1', FOUND[1]: '1', FOX: '0'})
+                    if not clear(center(*start), WOODS):
+                        continue
+                    self.put(0, start)
+                    self.put(1, (13, 24))
+                    f.act(0, 'site', BRIDGE)
+                    self.tick(5)
+                    self.assertTrue(f.panel[0])
+                    self.assertNotIn(cell(f.players[0]['pos']), BEFORE_HER)
+
     def test_crossing_the_bridge_separates_both(self):
         f = self.f
         for i in (0, 1):

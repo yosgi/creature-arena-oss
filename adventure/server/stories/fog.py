@@ -34,7 +34,7 @@ from stories.fog_data import (  # some of these names are used by other modules
     STRAIGHT_END, STRAYS, TAG, TAG_AGAIN, TAG_LINES, TANGLES, THIN, THIN_LINE, THIN_TALK, TOGETHER, TUFTS,
     WON, WOODS)
 from world.places import SPOTS
-from world.regions import TILE, center
+from world.regions import TILE, cell, center
 
 JOINT[CHANGE] = (STRAIGHT, DETOUR)
 JOINT[BRIDGE] = ((STRAIGHT, DETOUR), (AGAIN, STAY))
@@ -64,6 +64,9 @@ def register(places):
                             *((key, *at, '飘远的小瓦斯弹') for key, at in zip(STRAYS, ((25, 19), (35, 20), (30, 22)))),
                             *((key, *at, '树枝上的一撮毛') for key, at in zip(TUFTS, ((5, 14), (13, 13), (10, 18))))):
         spot(key, WOODS, x, y, name, 'story', transient=True)
+
+BEFORE_HER = frozenset({(7, 22), (6, 22), (8, 22), (9, 22), (7, 21), (7, 23), (8, 23)})  # kept free at the bridge
+BRIDGE_REACH = 74  # so one talks to her from two cells away
 
 
 class FogStory(FogApart, FogDream):
@@ -226,6 +229,7 @@ class FogStory(FogApart, FogDream):
         elif k == GRANNY:
             point.update(trainer=KEEPER_LOOK, pose='stand', tool=HEARD[GRANNY] not in self.flags)
         elif k == BRIDGE:
+            point['reach'] = BRIDGE_REACH
             if not end or self.fog_stay:
                 point.update(trainer=KEEPER_LOOK,
                              pose={STRAIGHT: 'sleep' if self.fog_settled else 'rest', DETOUR: 'gone'}.get(end, 'rest'))
@@ -243,6 +247,12 @@ class FogStory(FogApart, FogDream):
         elif k in PRINTS:
             point['angle'] = 1.2 if k == PRINTS[0] else 2.0
         return point
+
+    def fog_walls(self, z):
+        """Nobody stands where the fox comes to her, or in front of the two."""
+        if z != WOODS or self.fog_dream or not self.fog_on() or not self.fog_visible(BRIDGE):
+            return ()
+        return BEFORE_HER - {cell(p['pos']) for p in self.players if p['region'] == WOODS}
 
     def fog_decorate(self, i, spots):
         for s in spots:
@@ -764,6 +774,7 @@ EPISODE = Episode(
     seated=lambda f, i: f.fog_dream_still(i),
     eggs=EGGS,
     start=lambda f: f.init_fog(),
+    walls=lambda f, z: f.fog_walls(z),
     tick=lambda f, dt: f.tick_fog() or f.tick_fog_dream(dt),
     after_battle=lambda f, trial, outcome: f.fog_after_trial(trial, outcome),
     results={'fogStory': lambda f, i, key: fades(f, i, key)},

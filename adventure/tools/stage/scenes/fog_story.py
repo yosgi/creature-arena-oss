@@ -28,7 +28,8 @@ def woods(x, y, flags=None, hour=10, x2=None, y2=None, sky=None, lead=None, seen
             s.lead(lead)
         s.clock(hour)
         if sky:
-            f.life.sky = sky
+            f.start_weather()  # the slot of this hour first, or it would replace the weather asked for
+            f.sky = sky
         if not keep:
             s.quiet()
     return play
@@ -57,11 +58,11 @@ SCENES = {
     'fog-ditch': woods(44, 42, dict(DETOUR, fog_found0='1', fog_found1='1')),
     'fog-home1': woods(12, 24, dict(STRAIGHT, **FOX, fog_lead_gone='1', fog_combed='3')),
     'fog-home2': woods(12, 24, dict(DETOUR, **FOX, fog_found0='1', fog_found1='1', fog_combed='3')),
-    'fog-tag': woods(45, 38, END2, seen=False, keep=True),
+    'fog-tag': woods(45, 43, END2, seen=False, keep=True),
     'fog-dream': woods(9, 23, END2, lead='celebi'),
     'fog-dream-night': woods(9, 23, END2, hour=22, lead='celebi'),
     'fog-front': woods(31, 20, END1, lead='celebi'),
-    'fog-wick': woods(23, 25, THIN),
+    'fog-wick': woods(22, 25, THIN),
     'fog-lamp': woods(9, 26, END2, hour=18),
     'fog-halt': woods(18, 7, END1, hour=11, sky='小雨'),
     'fog-dew': woods(26, 12, END1, hour=8),
