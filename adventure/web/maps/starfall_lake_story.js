@@ -280,8 +280,9 @@ export function scene(E) {
   for (const [name, walk] of Object.entries(lake.who || {})) figure(E, name, walk, now)
   if (s?.flash != null) lightning(E, s, now)
   // The net lies over her until the second knot is undone, and sags a little after the first.
-  // Never without her: while her picture still loads there is no empty net.
-  if (lake.net && !lake.net.every(Boolean) && art.imgs.wild_laprasIdle?.bounds) {
+  // Never without her: while her picture still loads there is no empty net and no rope to it.
+  const there = !!art.imgs?.wild_laprasIdle?.bounds
+  if (lake.net && !lake.net.every(Boolean) && there) {
     const [u, v] = cells.net.map(px), sag = lake.net.some(Boolean) ? 3 : 0
     objects.push([v + 1, () => { net(art, c, u, v, sag); tag(art, u + 24, v - 9 + sag) }])
   }
@@ -291,7 +292,7 @@ export function scene(E) {
     const slack = loose ? 1 : tie?.at ? clamp((now - tie.at) / 2.2) : 0
     objects.push([y, () => {
       post(art, x, y, !loose)
-      if (slack >= 1) return
+      if (slack >= 1 || !there) return
       const shake = slack ? 0 : Math.sin(now * 7) * Math.max(0, Math.sin(now * .8)) * 1.3
       const mid = [(x + u) / 2, (y + v) / 2 - 12 + slack * 14 + shake]
       art.line(x, y - 13, ...mid, '#8a7450', 2)
