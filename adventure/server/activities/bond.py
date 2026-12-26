@@ -18,7 +18,7 @@ from activities.bond_lines import (ASKS, CAUGHT, EATING, EXCHANGES, FIVE_DONE, G
 from creatures.field_data import FORMS
 from field.movement import WALK, direction
 from i18n import say
-from stories import registry, scenes
+from stories import scenes
 from stories.episode import Episode
 from world.regions import (OUTDOORS, REGION_IDS, TILE, Z, ZONES, cell, center, clear, near_gate,
                            route, visible)
@@ -155,6 +155,7 @@ class Bond:
 
     def bond_hush(self):
         """Places and moments of a story where nobody is in the mood for jokes."""
+        from stories import registry
         from stories.fog import WOODS
         from stories.valley import VALLEY, inside
         p = self.players[0]
