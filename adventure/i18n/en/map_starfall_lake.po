@@ -88,6 +88,10 @@ msgid "船边全是星星。船一晃，它们就散开，过一会儿又聚回�
 msgstr "Stars all around the boat. When it rocks they scatter, and after a while they come back together."
 
 #: server/world/maps/starfall_lake.py
+msgid "船底下黑漆漆的，一点光也没有。船轻轻一晃，水也不出声。"
+msgstr "It’s pitch black under the boat, without a glimmer. The boat rocks a little, and the water makes no sound."
+
+#: server/world/maps/starfall_lake.py
 msgid "雨点在船边敲出一圈一圈的水纹。船里也积了一点，脚得抬着。"
 msgstr "The rain taps ring after ring into the water. There is a little of it in the boat, too, so keep your feet up."
 
@@ -102,6 +106,10 @@ msgstr "From here the boardwalk is a thin line, and the people on it are as smal
 #: server/world/maps/starfall_lake.py
 msgid "四面都是星星。分不清哪边是天，哪边是湖。"
 msgstr "Stars on every side. Hard to say which part is sky and which is lake."
+
+#: server/world/maps/starfall_lake.py
+msgid "天上全是星星，湖里一颗也没有。湖黑黑的，像关了灯。"
+msgstr "The sky is full of stars, and there is not one in the lake. It is dark, as if somebody had turned off the light."
 
 #: server/world/maps/starfall_lake.py
 msgid "雨落在湖面上，从远到近，一片一片响过来。"
@@ -190,6 +198,10 @@ msgstr "The boards creak up and the lake rushes out. The sea lies ahead. It must
 #: server/world/maps/starfall_lake.py
 msgid "闸一开，水带着一把星星跑了。水声一路喊着「快到了，快到了」。"
 msgstr "The gate opens and the water runs off with a handful of stars, calling “nearly there, nearly there” all the way."
+
+#: server/world/maps/starfall_lake.py
+msgid "闸一开，黑黑的水慢吞吞地淌了出去。水渠里也没有星星。"
+msgstr "The gate opens, and the black water creeps out. There are no stars in the channel, either."
 
 #: server/world/maps/starfall_lake.py
 msgid "雨天水多，闸一开，整条水渠都轰隆隆的。"

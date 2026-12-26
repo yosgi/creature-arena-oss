@@ -60,7 +60,8 @@ SEAT_LINES = {
     'cave_bench': dict(day='洞顶开了一个口子，太阳正好照在这一小块草地上。', night='月光从洞顶漏下来。难怪这里叫月见洞。',
                        rain='雨从洞口细细地落下来，亮晶晶的。'),
     'town_bench': dict(day='花坛里的花是麦子种的，每一朵都朝着镇子。', night='镇上的窗子亮着，能闻到明天的面包。'),
-    'lake_bench': dict(day='湖面平平的，偶尔有一条鱼跳起来。', night='星星落在湖里，难怪叫星落湖。'),
+    'lake_bench': dict(day='湖面平平的，偶尔有一条鱼跳起来。', night='星星落在湖里，难怪叫星落湖。',
+                       dark='天上有星星，湖里一颗也没有。水黑沉沉的。'),
 }
 LOOK_LINES = {
     'sand_clam': dict(day='耳朵贴上去，里面有一整片海。', night='贝壳缝里漏出一点点光，它在做梦吧。'),
@@ -112,6 +113,8 @@ class MapPlay:
     def play_line(self, lines):
         if self.sky != '晴' and self.sky != '薄雾' and 'rain' in lines:
             return lines['rain']
+        if 'dark' in lines and self.lake_black() and self.life.night(self.now):
+            return lines['dark']  # no star lies on black water (stories/lake_folk.py)
         return lines.get('night', lines['day']) if self.life.night(self.now) else lines['day']
 
     def play_hour(self, s):

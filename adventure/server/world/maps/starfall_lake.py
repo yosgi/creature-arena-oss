@@ -168,11 +168,11 @@ PLAY = [
     # The rowing boat beside the south branch; it stays tied up.
     dict(id='lake_boat', at=(37, 31), do='seat', verb='坐进去', name='系着的小船', aim=(1, 0),
          seats=[(50, -9, 'sit', 2, 4), (86, -9, 'sit', 6, 4)],
-         lines=dict(day='船没解开，水自己一晃一晃的。坐着不动，也像走了很远。', night='船边全是星星。船一晃，它们就散开，过一会儿又聚回来。',
+         lines=dict(day='船没解开，水自己一晃一晃的。坐着不动，也像走了很远。', night='船边全是星星。船一晃，它们就散开，过一会儿又聚回来。', dark='船底下黑漆漆的，一点光也没有。船轻轻一晃，水也不出声。',
                     rain='雨点在船边敲出一圈一圈的水纹。船里也积了一点，脚得抬着。')),
     # Only a partner that swims brings you here.
     dict(id='lake_log', at=(30, 12), do='seat', verb='坐下', name='岛上的老树干', seats=[(-20, -13, 'sit', 0, 10), (4, -13, 'sit', 0, 10)],
-         lines=dict(day='从这儿看，栈道细细的一条，上面的人小得像蚂蚁。', night='四面都是星星。分不清哪边是天，哪边是湖。',
+         lines=dict(day='从这儿看，栈道细细的一条，上面的人小得像蚂蚁。', night='四面都是星星。分不清哪边是天，哪边是湖。', dark='天上全是星星，湖里一颗也没有。湖黑黑的，像关了灯。',
                     rain='雨落在湖面上，从远到近，一片一片响过来。')),
     # What drifted in: bottles on the dead birch, everything else on the plank, for whoever has lost it.
     dict(id='lake_bottles', at=(52, 4), do='try', verb='敲一敲', name='瓶子树',
@@ -189,7 +189,7 @@ PLAY = [
          lines=dict(day='席子编到最后一个角，停住了。角上留着几根长长的芦苇，等人回来。', night='席子上躺着一片月光，正好一人宽。',
                     rain='席子卷起来了一半，另一半没来得及。')),
     dict(id='lake_sluice', at=(40, 33), do='look', verb='开闸', name='小水闸', aim=(1, 0),
-         lines=dict(day='木板吱呀呀升起来，湖水哗地跑了出去。前面是大海，它大概听说了。', night='闸一开，水带着一把星星跑了。水声一路喊着「快到了，快到了」。',
+         lines=dict(day='木板吱呀呀升起来，湖水哗地跑了出去。前面是大海，它大概听说了。', night='闸一开，水带着一把星星跑了。水声一路喊着「快到了，快到了」。', dark='闸一开，黑黑的水慢吞吞地淌了出去。水渠里也没有星星。',
                     rain='雨天水多，闸一开，整条水渠都轰隆隆的。')),
     dict(id='lake_frogs', at=(46, 43), do='look', verb='打招呼', name='青蛙池',
          lines=dict(day='扑通。扑通，扑通……一只接一只，全跳下去了。水面上只剩几双眼睛。', night='呱声一下全停了。扑通，扑通。过了一会儿，有一只小声地问：「呱？」',
