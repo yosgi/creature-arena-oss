@@ -50,6 +50,17 @@ class Layout(unittest.TestCase):
         for name, at in places.items():
             self.assertIn(at, seen, name)
 
+    def test_no_open_ground_is_cut_off(self):
+        """The terrain turns ground nobody can get to into rock, bare brown slabs in the picture. Whatever is closed
+        is closed by a tree or a thing in the map's own tables."""
+        from world.maps.fog_woods import ISLET
+        rows = MAPS[WOODS]['rows']
+        rock = {(x, y) for y, r in enumerate(rows) for x, k in enumerate(r) if k == 'R'}
+        self.assertEqual(rock, {(x, 36) for x in ISLET})
+        shut = {tuple(q) for g in GATES[WOODS] for q in g.get('fence', ())}
+        seen = self.reach((10, 24), shut)
+        self.assertTrue({(13, 35), (8, 32), (3, 35), (4, 38), (8, 41), (12, 40)} <= seen)  # all around the pool
+
     def test_a_bell_in_the_picture_is_a_bell_one_can_ring(self):
         js = f'''import {{BELLS}} from {json.dumps((WEB / 'maps/fog_woods_live.js').as_uri())}
           console.log(JSON.stringify(BELLS))'''

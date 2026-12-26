@@ -49,6 +49,7 @@ RAIL = [(8.5, 7.3), (13, 7.2), (18, 7.1), (24, 7.1), (29, 6.6), (35, 6.2), (40, 
 STREAM = [(44, 1), (43.4, 5), (41.4, 9), (40, 13), (38.6, 17), (39.4, 21), (40.2, 25), (42.6, 29),
           (44, 33), (43.4, 37), (40.6, 40), (37.6, 43), (36.6, 47)]
 POOL = (8.5, 36.5, 4.4, 3.1)
+CUT_OFF = [(45, 30), (52, 33), (15, 39)]
 ISLET = (8, 9)  # two rocks in the pool; without them the deep water draws a hard rectangle
 HOLLOW = (30, 17.6, 6.4, 4.1)
 CLEARING = (53.5, 13.4, 6.6, 5.0)
@@ -127,8 +128,12 @@ def shape(rows, pave):
             for x in range(a-1, a+2):
                 if rows[y][x] in 'T~':
                     rows[y][x] = '.'
+    rows[41][6] = rows[41][10] = '.'  # so that one can walk all around the pool
+    # Single cells behind a thing that nobody can get to: trees, or the terrain would turn them into bare rock.
+    for x, y in CUT_OFF:
+        rows[y][x] = 'T'
     # Bushes where big things would hide the head of whoever stands behind them: the shelter, the old trees, the stones.
-    for x, y in [(x, 4) for x in range(12, 21)]+[(6, 9), (7, 9), (8, 9), (6, 10), (7, 10), (35, 12), (36, 12), (37, 11), (13, 35), (58, 22), (58, 26)]:
+    for x, y in [(x, 4) for x in range(12, 21)]+[(6, 9), (7, 9), (8, 9), (6, 10), (7, 10), (35, 12), (36, 12), (37, 11), (58, 22), (58, 26)]:
         rows[y][x] = 'T'
 
 
@@ -178,7 +183,7 @@ PROPS = [
     ('fw_hollowlog', 28, 38), ('fw_glow', 21, 36), ('fw_glow', 28, 35, 1), ('fw_glow', 33, 41), ('fw_glow', 32, 38, 1), ('fw_boulder', 27, 33), ('fw_fern', 25, 34),
     ('fw_fern', 22, 37, 1), ('fw_fern', 30, 36), ('fw_boulder', 17, 29, 1), ('fw_fern', 25, 29),
     # ---- Still pool ----
-    ('fw_echo', 14, 35), ('fw_reeds', 4, 38), ('fw_reeds', 13, 39, 1), ('fw_fern', 9, 32, 1), ('fw_stump', 7, 40), ('fw_boulder', 10, 40),
+    ('fw_echo', 14, 35), ('fw_reeds', 2, 37), ('fw_reeds', 14, 39, 1), ('fw_fern', 9, 32, 1), ('fw_stump', 7, 40), ('fw_boulder', 10, 40),
 ]
 
 # Where wood was cut: around the stumps, the pile of logs and the saplings (x, y, how far).

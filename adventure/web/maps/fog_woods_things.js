@@ -111,7 +111,7 @@ export default {
     p.edge().shadow(0, 2, 50, 9)
   }],
   // The stone that gives your words back: two leaning halves with a hollow between them.
-  fw_echo: [68, 70, 26, 60, p => { rock(p, -10, -20, 13, 32, SLATE, 5); rock(p, 18, -16, 12, 27, SLATE, 8); p.poly([[1, 0], [9, 0], [8, -14], [5, -24], [2, -14]], '#39444b', 2); moss(p, -20, -46, 18, 3); moss(p, 10, -38, 15, 6); p.edge().shadow(4, 1, 28, 6); tuft(p, -24, 1, 2); tuft(p, 34, 1, 2) }],
+  fw_echo: [68, 70, 26, 60, p => { rock(p, -6, -20, 9, 32, SLATE, 5); rock(p, 18, -16, 12, 27, SLATE, 8); p.poly([[1, 0], [9, 0], [8, -14], [5, -24], [2, -14]], '#39444b', 2); moss(p, -13, -46, 13, 3); moss(p, 10, -38, 15, 6); p.edge().shadow(4, 1, 28, 6); tuft(p, -24, 1, 2); tuft(p, 34, 1, 2) }],
   // The light of the two lamps on the bridge (bridgeRails in fog_art.js); only a tuft of moss to see.
   fw_bridgelight: [16, 12, 8, 10, p => { moss(p, -4, -2, 8, 2) }],
   fw_stump: [40, 32, 18, 24, p => { p.post(-11, -13, 23, 14, WET, .3); p.ball(0, -13, 12, 5, PALE, { flat: .7 }); for (const r of [8, 5, 2]) for (let a = 0; a < 40; a++) p.set(Math.cos(a / 6.4) * r, -13 + Math.sin(a / 6.4) * r * .4, K(PALE)[2]); for (const s of [-1, 1]) p.line(s * 10, -4, s * 16, 0, WET, 2, 3); p.edge().shadow(0, 1, 17, 4) }],
