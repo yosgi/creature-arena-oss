@@ -382,7 +382,7 @@ LINKS = [(Z(a), Z(b), name, *ends) for a, b, name, *ends in [
     ('tide_town', 'shipwreck_bay', '潮汐渡口', (37, 39), (25, 37)),
     ('tide_town', 'evergreen_wood', '护林小径', (19, 13), (48, 35)),
     ('mist_pines', 'moonview_cave', '旧矿道', (45, 12), (17, 12)),
-    ('windmill_meadow', 'starfall_lake', '湖上渡船', (47, 33), (16, 34)),
+    ('windmill_meadow', 'starfall_lake', '湖上渡船', (47, 33), (16, 33)),
     # Chapter one joins home at three points, and its zones are connected to each other.
     ('maple_wood', 'north_wind', '北山垭口', SOUTH),
     ('mist_pines', 'maple_wood', '松枫小径', (59, 8), (6, 42)),

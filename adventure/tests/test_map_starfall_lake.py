@@ -16,7 +16,7 @@ from stories.lake_folk import BOBBER, SINKER
 from world import seas
 from world.map_detail import footprint
 from world.maps import starfall_lake as lake
-from world.regions import LAKE_ISLAND, LAKE_ISLAND_CELLS, LAKE_SHORE, MAPS, PASSABLE, Z, cell, center, clear, route
+from world.regions import GATES, LAKE_ISLAND, LAKE_ISLAND_CELLS, LAKE_SHORE, MAPS, PASSABLE, Z, cell, center, clear, route
 
 LAKE = Z('starfall_lake')
 ROWS = MAPS[LAKE]['rows']
@@ -215,6 +215,20 @@ class Presses(unittest.TestCase):
                     self.assertTrue(dist(dest, (x, y)) <= 2 or route([x, y], dest, LAKE, travel=True, blocked=walls),
                                     (o['id'], cell((x, y)), cell(dest)))
             self.assertGreater(near, 0, o['id'])
+
+    def test_the_ferry_is_boarded_at_the_end_of_its_landing_stage(self):
+        """The arrow lay half way along the planks; at their end only fishing was offered."""
+        z = Z('windmill_meadow')
+        x, y = next((g['x'], g['y']) for g in GATES[LAKE] if g['to'] == z)
+        self.assertIn(ROWS[y][x], PASSABLE)
+        self.assertNotIn(ROWS[y-1][x], PASSABLE, 'the boat lies right behind it')
+        back = next(g for g in GATES[z] if g['to'] == LAKE)
+        self.assertEqual((x, y), tuple(back['landing']))
+        f = Field([dict(partner=0), dict(partner=1)], False, seed=3)
+        for seat in (0, 1):
+            pos = f.arrival_place(LAKE, seat, back['landing'])
+            self.assertTrue(clear(pos, LAKE, f.walls(seat, LAKE)), (seat, pos))
+            self.assertTrue(route(list(pos), center(32, 24), LAKE, travel=True, blocked=f.walls(seat, LAKE)), (seat, pos))
 
     def test_no_lantern_hangs_in_front_of_a_head_in_the_hut(self):
         """Two of the three hang where one can stand below: those belong behind whoever is there."""
