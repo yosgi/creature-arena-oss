@@ -44,7 +44,11 @@ CRAMPED = set()
 # The old net is beside the spring, and the ferry stays on the boardwalk where one can ride.
 CRAMPED.update((Z('starfall_lake'),frozenset(pair)) for pair in
                [('lake_net','pier'),('lake_shore','spring'),('lake_shore','ford')])
-# The people of the burning village huddle in the lee of the wreck (stories/bay_folk.py).
+# The people of the burning village huddle in the lee of the wreck (stories/bay_folk.py). There is
+# little room out of reach of the beam: trying every free cell of (33,26) to (44,32) gave no five at
+# the usual distance from each other and from everything else. What the distance is for still holds
+# and is checked in test_bay_folk: each of them can be spoken to, and nobody shuts anybody in. Only
+# pairs of these six may be closer; to doors, signs, battles and everybody else the full distance counts.
 CRAMPED.update((Z('shipwreck_bay'),frozenset(pair)) for pair in itertools.combinations(
                ('bay_aunt',*('bay_folk%d'%n for n in range(5))),2))
 # Places in the red rock valley that are never there at the same time: Ninetales only follows the
