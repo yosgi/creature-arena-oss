@@ -159,6 +159,20 @@ class Tag(Helpers):
         self.assertIsNone(f.fog_target(0))
         self.assertIn('新挖的', self.look(0, TAG)['text'])
 
+    def test_a_friend_without_a_connection_for_a_moment_still_shares_the_talk(self):
+        f = self.f
+        self.finished()
+        self.at(0, TAG)
+        self.put(1, (46, 42))
+        f.offline[1] = True
+        self.tick(1)
+        self.assertEqual([None, None], f.panel)
+        f.offline[1] = False
+        self.tick(.3)
+        self.assertEqual(TAG, self.panel(0))
+        self.assertEqual(f.panel[0], f.panel[1])
+        self.assertIn('小岚：', f.actions(0)['text'])
+
     def test_whoever_comes_alone_speaks_alone(self):
         f = self.f
         self.finished()

@@ -685,12 +685,13 @@ class FogStory(FogApart, FogDream):
                  or any(self.players[i]['region'] in (HARBOR, HALL) for i in self.fog_seats()))):
             self.fog_stay = False
         self.fog_settle()
+        blink = self.fog_blink()
         if not here:
             return
         if self.fog_waiting():
             self.flags[START] = '1'
             self.fog_record(LOGS[START])
-        if self.fog_done():
+        if self.fog_done() and not blink:
             self.fog_notice_tag(here)
         if not self.fog_on() or self.fog_done():
             return
@@ -704,6 +705,8 @@ class FogStory(FogApart, FogDream):
             self.invite = None
         if self.fog_mate_at is None:
             self.fog_mate_at = [self.now, self.now]
+        if blink and not any(ENTER in row for row in self.seen):
+            return
         self.fog_part(here)
         for i in here:
             self.fog_mate_at[1-i] = self.now
@@ -739,7 +742,7 @@ class FogStory(FogApart, FogDream):
         for i in here:
             if self.reads(i, TAG) or self.has_read(i, TAG):
                 self.seen[i].setdefault(TAG, 1)
-        if any(q and q[0] == TAG for q in self.panel):
+        if any(self.attends(i, TAG) for i in here):
             return  # one talk for both (field/both.py)
         for i in here:
             if (not self.seen[i].get(TAG) and self.fog_tag_near(i) and self.fog_free(i) and not self.fog_dream

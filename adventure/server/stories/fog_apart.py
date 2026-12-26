@@ -19,6 +19,7 @@ from world.regions import TILE, center
 
 # The mist that takes them: it rises over the whole picture, they are somewhere else under it, and it lifts.
 COVER, HOLD, LIFT = 1.7, .9, 2.2
+BLINK = 4  # seconds a friend who stands on the bridge has to come back, before the other one is told to be alone
 CROSSING = 20  # seconds the two may read before it rises in any case
 ENTRY, BY_THE_BRIDGE = (5, 24), 9*TILE  # nobody is taken from further inside, as in a save from before
 PARTED = {LEAD: (30, 22), GRANNY: (10, 14)}  # some steps from each of the two talks
@@ -30,6 +31,7 @@ class FogApart:
     def init_fog_apart(self):
         self.fog_parting = {}  # seat -> since when the mist takes this trainer
         self.fog_came = None  # since when the two are on the way in together
+        self.fog_blinked = None  # since when a friend in the woods has been without a connection
         self.fog_waited = [None, None]  # since when each trainer has been done and waits
         self.fog_going = [False, False]  # who may have the other talk as well
         self.fog_rung = None  # (when, seat, bell) of the last bell while apart
@@ -51,6 +53,16 @@ class FogApart:
         self.walk_to[i] = self.errand[i] = self.axis[i] = None
         self.dash[i] = False
         self.players[i]['moving'] = False
+
+    def fog_blink(self):
+        """Whether the friend in the woods has only just lost the connection: a talk for two waits for them so long."""
+        gone = [i for i in (0, 1) if not self.solo and self.offline[i] and self.players[i]['region'] == WOODS]
+        if len(gone) != 1:
+            self.fog_blinked = None
+            return False
+        if self.fog_blinked is None:
+            self.fog_blinked = self.now
+        return self.now-self.fog_blinked < BLINK
 
     def fog_part(self, here):
         together = self.solo or len(here) == 2

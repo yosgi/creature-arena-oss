@@ -300,6 +300,25 @@ class Apart(Helpers):
         self.lift()
         self.apart_for_real()
 
+    def test_a_short_break_on_the_bridge_still_finds_them_together(self):
+        for back in (2, 30):
+            with self.subTest(back=back):
+                self.setUp()
+                f = self.f
+                for i in (0, 1):
+                    self.put(i, (ENTRY[0]+i, ENTRY[1]))
+                f.offline[1] = True
+                self.tick(back)
+                f.offline[1] = False
+                self.tick()
+                self.assertEqual(1 if back == 2 else 2, f.seen[0][ENTER])
+                self.assertEqual([ENTER, ENTER], [self.panel(i) for i in (0, 1)])
+                for i in (0, 1):
+                    if f.panel[i]:
+                        self.shut(i)
+                self.lift()
+                self.apart_for_real()
+
     def test_one_who_drops_out_under_the_mist(self):
         f = self.f
         for i in (0, 1):

@@ -8,7 +8,7 @@ say changes with the way the two chose. Nothing here is needed for the main stor
 from math import dist
 
 from stories.episode import Episode
-from stories.fog_data import DETOUR, END, STRAIGHT, THIN, WOODS
+from stories.fog_data import DETOUR, END, FOX, STRAIGHT, THIN, WOODS
 from world.places import SPOTS
 from world.regions import TILE, center
 from world.sky import RAIN
@@ -84,7 +84,7 @@ class FogFolk:
         cell, doing = next((row[1:] for row in reversed(day) if hour >= row[0]), day[-1][1:])
         if cell and self.sky in RAIN:
             return WET[key], 'wet'
-        if key == WICK and doing == 'lamp' and (self.fog_stay or self.fog_dream):
+        if key == WICK and doing == 'lamp' and (self.fog_stay or self.fog_dream or FOX in self.flags and not self.fog_done()):
             return AWAY, 'bell'
         return cell, doing
 
