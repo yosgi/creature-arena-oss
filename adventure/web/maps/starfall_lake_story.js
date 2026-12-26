@@ -135,6 +135,9 @@ function figure(E, name, walk, now) {
   // It steps out of the mist round its island, which only a very wide window shows.
   const clear = name === 'suicune' && !begun && s?.kind === 'come' ? 0 : name === 'suicune' && s?.kind === 'come' ? clamp((now - walk.at) / .7) : 1
   if (!clear) return
+  // The lamp on its tail, and the pale light round Suicune: at night one sees who is coming.
+  if (name === 'ampharos') E.shine?.push({ x, y: y - 14, r: 46, color: '#ffd98a' })
+  if (name === 'suicune') E.shine?.push({ x, y: y - 14, r: 44 * clear, color: '#a8e2ff' })
   objects.push([-2, () => { if (water) { c.save(); c.globalAlpha = clear; ripples(c, x, y, now, moving); c.restore() } else art.oval(x, y, 9, 3, '#16233f40') }])
   objects.push([y, () => {
     c.save(); c.globalAlpha *= clear
@@ -154,6 +157,7 @@ function lightning(E, s, now) {
   const { art, c, objects } = E, age = now - s.flash
   if (age < 0 || age > .6) return
   const [x, y] = s.bolt
+  E.shine?.push({ x, y: y - 40, r: 170 * Math.min(1, (.6 - age) / .4), color: '#fff3b0' })
   objects.push([y + 30, () => {
     c.save(); c.globalAlpha = Math.min(1, (.6 - age) / .4)
     art.glow(x, y - 8, 130, '#fff3b0aa'); art.glow(x, y, 46, '#ffffff')
