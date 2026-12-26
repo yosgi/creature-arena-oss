@@ -211,8 +211,13 @@ function sea(E) {
     E.objects.push([v, () => {
       const way = hash(turn, n) < .5 ? -1 : 1
       if (q < 1) {
-        const x = u + way * (q - .5) * 34, y = v - Math.sin(q * Math.PI) * 24, d = -Math.cos(q * Math.PI) * 5
-        art.line(x - way * 6, y - d, x + way * 5, y + d, '#2f4a5a', 6); art.line(x - way * 5, y - d * .9, x + way * 4, y + d * .8, '#a9c4cc', 3.4); art.line(x - way * 9, y - d * 1.5 - 2, x - way * 6, y - d, '#2f4a5a', 3)
+        const x = u + way * (q - .5) * 40, y = v - 3 - Math.sin(q * Math.PI) * 26, tilt = -Math.cos(q * Math.PI) * .9
+        for (let i = -9; i <= 7; i++) {   // from the forked tail to the nose
+          const h = i < -5 ? -4 - i : 4.4 * Math.sqrt(Math.max(.06, 1 - ((i - 1) / 6.6) ** 2)), a = x + way * i, b = y + tilt * i
+          art.rect(a, b - h - 1, 1, h * 2 + 2, '#20384a'); if (i === -9 || i === 7) continue
+          art.rect(a, b - h, 1, h, '#4f8ba3'); art.rect(a, b, 1, h, i < -5 ? '#4f8ba3' : '#e4f1ee')
+        }
+        art.rect(x + way * 4, y + tilt * 4 - 2, 1.5, 1.5, '#16222c'); art.rect(x - 1, y - 7, 3, 2, '#20384a')
       }
       for (const [at, side] of [[0, -1], [1, 1]]) { const k = q - at; if (k > 0 && k < 1) { art.oval(u + way * side * 17, v, 4 + k * 11, 1.5 + k * 3, `rgba(232,246,244,${(.55 * (1 - k)).toFixed(2)})`); if (k < .4) for (let m = -1; m < 2; m++) art.rect(u + way * side * 17 + m * 5, v - 3 - Math.sin(k / .4 * Math.PI) * 7, 2, 2, '#ffffff') } }
     }])
