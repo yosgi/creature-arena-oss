@@ -652,7 +652,7 @@ class FogStory(FogApart, FogDream):
             out['dream'] = self.fog_dream_view()
         if self.fog_parting:
             out['part'] = {str(n): 'rise' if self.now-at < COVER+HOLD else 'lift' for n, at in self.fog_parting.items()}
-        if self.fog_hushed():
+        if self.fog_hushed() and self.fog_near_bridge(i):
             out['hush'] = True
         if self.fog_rung:
             out['rung'] = [round(self.fog_rung[0], 2), self.fog_rung[1]]
