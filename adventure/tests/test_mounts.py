@@ -30,7 +30,8 @@ TOWN, BAY, LAKE, SAND, ROCK = map(Z, ('tide_town', 'shipwreck_bay', 'starfall_la
 
 STEPS = .075, 1/30, .025  # seconds of one step: the server's (rooms/room.py) and finer ones
 # Seconds for ten tapped routes in each sea, measured before mounts went round islets by themselves.
-ROUTE_TIMES = {TOWN: 46.5, BAY: 31.1, LAKE: 79.9, SAND: 29.1, ROCK: 29.7}
+# The bay: 31.1 s for 3858 px on its old map; the same draw on the new one gives 4572 px.
+ROUTE_TIMES = {TOWN: 46.5, BAY: 36.8, LAKE: 79.9, SAND: 29.1, ROCK: 29.7}
 
 
 def saved_room(folder):

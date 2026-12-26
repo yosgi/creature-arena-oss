@@ -1,6 +1,8 @@
 // Sprites for Shipwreck Bay: huts in every stage of damage, flames, smoke, net, cage, barrel, mast
 // and boat. Each is baked once on first use, because per-pixel work inside a frame causes stutter.
-// Huts start from the town's house sheet and are sooted, burnt through and collapsed per pixel.
+import { paintHut } from './maps/shipwreck_bay_huts.js'
+import { Pix, K, clamp, WOOD } from './maps/pix.js'
+import { hash3 } from './terrain.js'
 
 const canvas = (w, h, paint) => {
   // Also runs in sprite_worker.js, which has no document.
@@ -24,6 +26,7 @@ function beam(g, x0, y0, x1, y1, w, color, light, dark = '#2a1a14') {
   if (light) stroke(g, [[x0, y0 - w * .25], [x1, y1 - w * .25]], light, Math.max(1, w * .3))
 }
 
+const mix = (a, b, k) => a + (b - a) * k
 const rand = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v) }
 // Smooth noise. px and py are the periods in cells; whole numbers make it tile. A precomputed
 // random table is much faster than hashing per pixel.
@@ -95,18 +98,8 @@ export function glow(color) {
 }
 
 // ---- Huts ----
-// 240x240 sprite covering 120x120 world pixels, standing on (120, 212).
-export const HUT = { size: 240, x: 120, y: 212 }
-const W = 220, H = 196, LEFT = 10, TOP = 20
-const SHEET = { thatch: [416, 413, 420, 397], tile: [413, 23, 414, 374] }
-// Five huts: thatch or tiles, each with its own tile colour.
-const KIND = [
-  { sheet: 'thatch', seed: 3 }, { sheet: 'tile', seed: 7, roof: [70, 128, 140] }, { sheet: 'thatch', seed: 12, roof: [196, 150, 84] },
-  { sheet: 'tile', seed: 18, roof: [168, 88, 62] }, { sheet: 'tile', seed: 25, roof: [92, 104, 148] },
-]
-// What remains after the fire: only posts of the third, the last keeps its roof, the others are
-// half collapsed.
-const RUIN = ['collapsed', 'collapsed', 'charred', 'collapsed', 'burning']
+// Painted in maps/shipwreck_bay_huts.js; drawn at half scale, so each of its pixels is doubled here.
+export const HUT = { size: 280, x: 140, y: 232 }
 const huts = new Map()
 export const hutKey = (n, state) => state === 'out' ? n + 'out' : n + state
 export const hasHut = (n, state) => huts.has(hutKey(n, state))
@@ -117,153 +110,9 @@ export function hut(sheet, n, state) {
   return huts.get(key)
 }
 
-const mix = (a, b, k) => a + (b - a) * k
-const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
-// Upper edge of a collapsed roof, from a standing stub on the left down to the wall on the right,
-// as a fraction of the height from the top.
-function sag(x, seed) {
-  const jag = (noise(x * 26, 1, seed) - .5) * .09 + (noise(x * 70, 4, seed) - .5) * .05
-  const fall = x < .34 ? 0 : x < .5 ? (x - .34) / .16 * .44 : x < .86 ? .44 + (x - .5) * .22 : .52 - (x - .86) * .5
-  return x < .34 ? jag * .4 + Math.max(0, .1 - x * .2) : fall + .1 + jag
-}
-function stub(x, seed) {
-  // Only posts and a low stretch of wall.
-  return .76 + (noise(x * 18, 2, seed) - .5) * .24 + (noise(x * 60, 3, seed) - .5) * .08
-}
-
 function bakeHut(sheet, n, state) {
-  const kind = KIND[n], out = state === 'out', shape = out ? RUIN[n] : state
-  const seed = kind.seed
-  return canvas(HUT.size, HUT.size, g => {
-    disc(g, 124, 206, 104, 15, '#163b3a4d')
-    if (shape === 'collapsed' || shape === 'charred') {
-      // A ring of scorched ground.
-      disc(g, 120, 205, 112, 17, '#2a201c88')
-      disc(g, 128, 207, 84, 12, '#191312aa')
-    }
-    const face = canvas(W, H, p => {
-      p.imageSmoothingEnabled = true; p.imageSmoothingQuality = 'high'
-      p.drawImage(sheet, ...SHEET[kind.sheet], 0, 0, W, H)
-      const im = p.getImageData(0, 0, W, H), d = im.data
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const o = (y * W + x) * 4
-        if (!d[o + 3]) continue
-        const u = x / W, v = y / H
-        let r = d[o], gr = d[o + 1], b = d[o + 2]
-        const lum = (r * .3 + gr * .59 + b * .11) / 255
-        // Recolour the roof: tiles are teal in the source, thatch is yellow.
-        if (kind.roof && v < .64 && (kind.sheet === 'tile' ? gr > r + 14 && b > r : r > 120 && gr > 95 && b < gr - 25 && v < .58)) {
-          const k = lum * 1.75
-          r = kind.roof[0] * k; gr = kind.roof[1] * k; b = kind.roof[2] * k
-        }
-        const window = d[o] > 205 && d[o + 1] > 140 && d[o + 2] < 130 && v > .5
-        const rough = noise(x / 13, y / 11, seed) * .6 + noise(x / 4.5, y / 4.5, seed + 2) * .4
-        if (state === 'whole' || state === 'fixed' || state === 'mend') {
-          if (state === 'mend') {
-            const soot = clamp((rough - .5) * 2.4) * .6
-            r = mix(r, 58, soot); gr = mix(gr, 46, soot); b = mix(b, 42, soot)
-            if (window) { r = 58; gr = 52; b = 66 }
-            if (v < sag(u, seed) + .02) d[o + 3] = 0
-          }
-          d[o] = r; d[o + 1] = gr; d[o + 2] = b
-          continue
-        }
-        // Soot: heavy on the roof, light at the base, heavier on the collapsed half.
-        let soot = shape === 'burning' ? clamp((rough - .47 + (.62 - v) * .6) * 2.4) * .88
-          : shape === 'collapsed' ? clamp((rough - .3 + (u - .35) * .7 + (.6 - v) * .5) * 2) * .95 : clamp(.72 + rough * .4)
-        if (out) soot = clamp(soot + .3)
-        const coal = lum * 62 + 14
-        r = mix(r, coal * 1.08, soot); gr = mix(gr, coal * .92, soot); b = mix(b, coal * .9, soot)
-        if (window) {
-          if (out || shape === 'charred') { r = 26; gr = 22; b = 28 }
-          else { r = 255; gr = 150 + rough * 90; b = 40 + rough * 60 }
-        }
-        const edge = shape === 'collapsed' ? v - sag(u, seed) : shape === 'charred' ? v - stub(u, seed) : 1
-        if (edge < 0) { d[o + 3] = 0; continue }
-        if (shape === 'charred' && noise(x / 9, y / 12, seed + 8) > .62 && v < .93) { d[o + 3] = 0; continue }
-        // Holes burnt through the roof, their rims still glowing.
-        if (shape === 'burning' && v < .56) {
-          const hole = noise(x / 17, y / 13, seed + 5)
-          if (hole > .7) { r = 34; gr = 18; b = 16; if (hole < .735 && !out) { r = 255; gr = 128; b = 38 } }
-        }
-        const hot = shape === 'charred' ? .012 : .022
-        if (edge < hot && !out && noise(x / 5, 9, seed) > .35) { r = 255; gr = 132 + rough * 60; b = 40 }
-        else if (edge < hot * 1.6) { r *= .4; gr *= .36; b *= .36 }
-        if (shape === 'charred' && !out && rough > .77) { r = 226; gr = 88; b = 30 }
-        if (out && rough < .27) { r = r * .7 + 60; gr = gr * .7 + 62; b = b * .7 + 66 }
-        d[o] = r; d[o + 1] = gr; d[o + 2] = b
-      }
-      p.putImageData(im, 0, 0)
-    })
-    const X = u => LEFT + u * W, Y = v => TOP + v * H
-    const wood = out ? '#3a322e' : '#33221b', sheen = out ? '#5a524d' : '#a0471d'
-    if (shape === 'collapsed') {
-      // Behind the gap: the dark inside and rafters sticking up.
-      g.fillStyle = '#1a100e'
-      g.beginPath(); g.moveTo(X(.36), Y(.2)); g.lineTo(X(.5), Y(.42)); g.lineTo(X(.92), Y(.52)); g.lineTo(X(.92), Y(.72)); g.lineTo(X(.3), Y(.72)); g.fill()
-      beam(g, X(.42), Y(.6), X(.56), Y(.12), 6, wood, sheen)
-      beam(g, X(.6), Y(.64), X(.7), Y(.24), 5, wood, sheen)
-      beam(g, X(.78), Y(.64), X(.83), Y(.33), 5, wood, sheen)
-      beam(g, X(.38), Y(.26), X(.76), Y(.44), 5, wood, sheen)
-    }
-    if (shape === 'charred') {
-      for (const [u, top, lean] of [[.08, .46, -3], [.3, .24, 2], [.52, .5, 0], [.7, .3, -4], [.93, .42, 4]])
-        beam(g, X(u), Y(.97), X(u) + lean, Y(top), 8, wood, sheen)
-      beam(g, X(.3), Y(.32), X(.7), Y(.44), 6, wood, sheen)
-    }
-    g.drawImage(face, LEFT, TOP)
-    if (shape === 'collapsed') {
-      // A fallen beam and a piece of roof against the wall, splinters by the door.
-      beam(g, X(.44), Y(.4), X(.99), Y(.66), 8, wood, sheen)
-      beam(g, X(.64), Y(.38), X(.86), Y(.86), 6, wood, sheen)
-      beam(g, X(.84), Y(.99), X(1.02), Y(.9), 6, wood, sheen)
-      beam(g, X(.56), Y(1.01), X(.72), Y(.98), 5, wood, sheen)
-    }
-    if (shape === 'charred') {
-      disc(g, X(.5), Y(.97), 82, 13, '#2b2523'); disc(g, X(.4), Y(.95), 46, 10, '#4b4340'); disc(g, X(.7), Y(.97), 34, 8, '#5e5551')
-      for (let k = 0; k < 7; k++) box(g, X(.16 + k * .11), Y(.93 + rand(k + seed) * .06), 9, 4, k % 2 ? '#1d1614' : '#3a2c26')
-      if (!out) for (let k = 0; k < 16; k++) box(g, X(.14 + rand(k) * .74), Y(.9 + rand(k + 40) * .09), 3, 2, k % 3 ? '#ff7a2a' : '#ffc04a')
-    }
-    if (state === 'mend') mending(g, X, Y, seed)
-    if (state === 'fixed') patched(g, X, Y, n)
-  })
-}
-
-const PLANK = ['#e2b274', '#d6a263', '#edc48a']
-function boards(g, x, y, w, count, tall = 7) {
-  for (let k = 0; k < count; k++) {
-    const slip = rand(k + x) * 8 - 4
-    box(g, x + slip - 1, y + k * tall - 1, w + 2, tall + 1, '#7a4e2c')
-    box(g, x + slip, y + k * tall, w, tall - 1, PLANK[k % 3])
-    box(g, x + slip, y + k * tall, w, 1, '#ffe0ac')
-    box(g, x + slip + 3, y + k * tall + 2, 2, 2, '#5b4632'); box(g, x + slip + w - 5, y + k * tall + 2, 2, 2, '#5b4632')
-  }
-}
-function mending(g, X, Y, seed) {
-  // The new frame: two pairs of rafters and a ridge, the first rows of boards already on.
-  const wood = '#dca868', light = '#ffe0ac', dark = '#6d4426'
-  beam(g, X(.38), Y(.56), X(.62), Y(.1), 7, wood, light, dark)
-  beam(g, X(.9), Y(.58), X(.62), Y(.1), 7, wood, light, dark)
-  beam(g, X(.52), Y(.3), X(.76), Y(.3), 6, wood, light, dark)
-  beam(g, X(.24), Y(.08), X(.64), Y(.1), 6, wood, light, dark)
-  boards(g, X(.46), Y(.44), 92, 4)
-  boards(g, X(.66), Y(.7), 46, 3)
-  // A ladder against the wall and a stack of new boards.
-  const [lx, ly, ux, uy] = [X(.13), Y(1.02), X(.27), Y(.3)]
-  for (const dx of [0, 15]) beam(g, lx + dx, ly, ux + dx, uy, 4, '#b98148', '#e8bd80', '#5b3a22')
-  for (let k = 1; k < 9; k++) beam(g, mix(lx, ux, k / 9), mix(ly, uy, k / 9), mix(lx, ux, k / 9) + 15, mix(ly, uy, k / 9), 3, '#cf9857', null, '#5b3a22')
-  boards(g, X(.68), Y(.93), 54, 3, 6)
-}
-function patched(g, X, Y, n) {
-  // Repaired: visible new boards on wall and roof, small fish drying under the window.
-  boards(g, X(.1), Y(.78), 28, 3, 6)
-  boards(g, X([.6, .22, .56, .7, .3][n]), Y(.34), 34, 3, 6)
-  const x0 = X(.62), x1 = X(.95), y = Y(.66)
-  stroke(g, [[x0, y], [(x0 + x1) / 2, y + 5], [x1, y]], '#efe0b8', 1.5)
-  for (let k = 0; k < 5; k++) {
-    const x = mix(x0, x1, (k + .6) / 5.2), dy = y + 4 + Math.sin(k * 1.4) * 1.5
-    disc(g, x, dy + 7, 3, 6, '#6d5038'); disc(g, x, dy + 6, 2, 5, '#c99a68'); box(g, x - 3, dy + 12, 6, 3, '#6d5038')
-  }
+  const p = paintHut(n, state), small = canvas(p.w, p.h, g => g.putImageData(new ImageData(p.data, p.w, p.h), 0, 0))
+  return canvas(HUT.size, HUT.size, g => g.drawImage(small, 0, 0, p.w * 2, p.h * 2))
 }
 
 // ---- The three traps ----
@@ -393,14 +242,38 @@ export const rack = () => part('rack', 56, 46, g => {
     stroke(g, [[x, y - 2], [x, y + 1]], '#efe0b8', .8); disc(g, x, y + 5, 2.6, 4.8, '#54402f'); disc(g, x, y + 4.6, 1.8, 4, ['#c99a68', '#b9c0bd', '#d8ab74'][(k + r) % 3]); box(g, x - 2.5, y + 9, 5, 2, '#54402f')
   }
 })
-export const hay = () => part('hay', 52, 30, g => {
-  disc(g, 26, 25, 24, 4.5, '#1d140f77'); disc(g, 26, 18, 21, 10, '#4a2f18'); disc(g, 26, 17, 19, 9, '#a8752f'); disc(g, 21, 13, 12, 6, '#d6a144')
-  for (let k = 0; k < 22; k++) { const x = 9 + rand(k) * 34, y = 9 + rand(k + 9) * 14; stroke(g, [[x, y], [x + rand(k + 3) * 8 - 4, y - 5]], ['#f0c868', '#7a5020', '#3a2415'][k % 3], 1) }
-  disc(g, 30, 14, 9, 4, '#241712')
+// Pixel paintings at one pixel to one, drawn at their own size: name, size, ground point.
+const drawn = (name, w, h, ax, ay, paint) => parts[name] ||= canvas(w, h, g => {
+  const p = new Pix(w, h, ax, ay), im = g.createImageData(w, h)
+  paint(p); im.data.set(p.data); g.putImageData(im, 0, 0)
 })
-export const ashes = () => part('ashes', 52, 30, g => {
-  disc(g, 26, 24, 23, 5, '#1d140f88'); disc(g, 26, 22, 17, 5, '#3a302b'); disc(g, 23, 20, 9, 3, '#5d534d')
-  for (let k = 0; k < 9; k++) box(g, 10 + rand(k) * 30, 18 + rand(k + 5) * 7, 4, 1.5, k % 2 ? '#1b1411' : '#746a62')
+const STACK = '#d9ab4c'
+// The stack of straw at the crossroads: thatched in three skirts around a pole, one sheaf leaning on it. 60x56, the
+// ground is 8 above the lower edge.
+export const hay = () => drawn('hay', 60, 56, 30, 48, p => {
+  p.post(-2, -47, 4, 12, WOOD)
+  const R = K(STACK)
+  for (const [top, low, a, b] of [[-15, 3, 17, 24], [-28, -9, 11, 20], [-42, -22, 2, 14]]) for (let x = -b; x <= b; x++) {
+    const ragged = hash3(x, top, 51) * 5
+    for (let y = top; y <= low - ragged - Math.abs(x) / b * 4; y++) {
+      const q = (y - top) / (low - top), wide = a + (b - a) * Math.sqrt(q)
+      if (Math.abs(x) > wide) continue
+      const blade = hash3(Math.round(x / (.45 + q * .55) * 1.4), top, 52), v = 3.4 - x / b * 1.3 + (blade - .5) * 2.4 - (q > .84 ? 1.3 : 0) + (q < .2 ? .5 : 0)
+      p.set(x, y, R[clamp(Math.round(v), 1, 5)])
+    }
+  }
+  p.fill(-5, -38, 10, 2, '#8a5a34', 2)
+  // The sheaf: tied in the middle, ears up.
+  for (let k = 0; k < 13; k++) { const u = k - 6; p.line(18 + u * .9, 4 - Math.abs(u) * .3, 16 + u * .35, -8, STACK, 2 + k % 3); p.line(16 + u * .35, -8, 14 + u * 1.05, -19 - (k * 7 % 4), STACK, k % 3 ? 4 : 5) }
+  p.fill(13, -9, 7, 2, '#8a5a34', 2)
+  p.edge(); for (let k = 0; k < 18; k++) p.set(-26 + hash3(k, 1, 53) * 52, 2 + hash3(k, 2, 53) * 4, R[3 + k % 2])
+  p.shadow(1, 2, 27, 5)
+})
+export const ashes = () => drawn('ashes', 60, 56, 30, 48, p => {
+  p.ball(0, 0, 21, 6, '#5a504b', { noise: .5, half: false }); p.ball(-5, -3, 11, 4, '#7a6f68', { noise: .4 })
+  p.line(2, -2, 5, -21, '#3a2f2b', 2, 3); p.line(-14, 1, -3, -7, '#3a2f2b', 1, 2); p.line(9, 2, 18, -3, '#3a2f2b', 1, 2)
+  p.edge(); for (let k = 0; k < 16; k++) p.set(-26 + hash3(k, 1, 54) * 52, 1 + hash3(k, 2, 54) * 5, K(k % 3 ? '#4a413d' : STACK)[k % 3 ? 1 : 2])
+  p.shadow(0, 2, 26, 5)
 })
 // Old wounds: scorch marks left on the sand for a while by the beam.
 export const scorch = () => part('scorch', 30, 14, g => {
@@ -422,10 +295,31 @@ export const crate = () => part('crate', 34, 32, g => {
   for (const y of [4, 12, 20]) box(g, 3, y, 28, 1, '#d49a5e'); for (const y of [11, 19]) box(g, 3, y, 28, 1, '#5b3a22')
   beam(g, 5, 26, 29, 6, 3, '#b67c48', '#e2b27a'); box(g, 3, 4, 3, 24, '#7d5030'); box(g, 28, 4, 3, 24, '#7d5030')
 })
-export const blanket = open => part('blanket' + open, 38, 18, g => {
-  disc(g, 19, 13, 18, 4, '#00000044')
-  if (open) { disc(g, 12, 9, 11, 6, '#3b2c4e'); disc(g, 12, 8.4, 10, 5, '#7b6aa0'); stroke(g, [[4, 7], [20, 9]], '#c9bde0', 1.4); disc(g, 28, 12, 7, 3, '#8a7a5a') }
-  else { disc(g, 19, 9, 17, 7.4, '#3b2c4e'); disc(g, 19, 8.4, 16, 6.4, '#7b6aa0'); for (const y of [5, 9, 12]) stroke(g, [[6, y], [19, y + 1.6], [32, y]], '#a99ac6', 1.2); disc(g, 27, 7, 4, 2.4, '#9c8cc0') }
+// A woven wool blanket with stripes and fringes, spread over something round; open: thrown back to the left, and the
+// straw somebody slept on shows, with the clear patch where the photo lay. 60x46, the lower edge is the floor.
+const WOOL = '#9a5f74', YARN = '#ecd9b4'
+function cloth(p, x0, y0, wide, deep, hump, seed) {
+  const R = K(WOOL), C = K(YARN), up = (u, v) => hump(u, v) * Math.min(1, Math.min(u, 1 - u) * 7) * Math.min(1, v * 5, (1 - v) * 4) + 1.5 + Math.sin(u * 17 + v * 5 + seed) * .8 * Math.sin(v * 3.1)
+  for (let j = 0; j <= deep * 2; j++) for (let i = 0; i <= wide * 2; i++) {
+    const v = j / deep / 2, u = i / wide / 2, h = up(u, v), x = x0 + u * wide - v * 5 + Math.sin(v * 9 + seed) * .9, y = y0 + v * deep + Math.sin(u * 8 + seed) * 1.1
+    const slope = (up(u + .03, v) - h) * .75 + (h - up(u, v + .05)) * -.8, k = Math.floor(u * wide), yarn = k % 13 === 3 || k % 13 === 5 || Math.floor(v * deep) % 9 === 4
+    const c = clamp(Math.round(3 + slope + (hash3(i >> 1, j >> 1, seed) - .5) * .5), 1, 5)
+    for (let z = 0; z <= h; z++) p.set(x, y - z, (yarn ? C : R)[z < h - 1.5 && v > .9 ? 1 : c])
+  }
+  for (let j = 1; j < deep; j += 2) for (const s of [0, 1]) p.line(x0 + s * wide - j / deep * 5, y0 + j, x0 + s * wide - j / deep * 5 + (s ? 3 : -3), y0 + j + 1, YARN, s ? 3 : 4)
+}
+export const blanket = open => drawn('blanket' + !!open, 60, 46, 32, 40, p => {
+  const bump = (u, v, a, b, r, h) => h * Math.exp(-(((u - a) / r) ** 2 + ((v - b) / (r * 1.5)) ** 2))
+  if (open) {
+    for (let k = 0; k < 90; k++) { const x = -12 + hash3(k, 1, 61) * 34, y = -14 + hash3(k, 2, 61) * 15, a = hash3(k, 3, 61) * 6.3; p.line(x, y, x + Math.cos(a) * 6, y + Math.sin(a) * 2.4, STACK, 2 + k % 3) }
+    p.fill(4, -10, 14, 9, '#e9d9ac', 4); p.fill(4, -10, 14, 1, '#e9d9ac', 2)
+    cloth(p, -23, -17, 23, 17, (u, v) => bump(u, v, .45, .5, .34, 13) + Math.max(0, Math.sin(u * 15)) * 3, 2)
+  } else {
+    cloth(p, -23, -19, 46, 19, (u, v) => bump(u, v, .26, .45, .17, 13) + bump(u, v, .68, .5, .2, 5), 1)
+    // One corner is turned over: the paler side of the wool.
+    for (let k = 0; k < 9; k++) for (let i = 0; i < 9 - k; i++) p.set(10 + i + k * .2, -8 + k + i * .1, K('#c79aa4')[i === 8 - k ? 2 : 4])
+  }
+  p.edge().shadow(0, 1, 28, 4)
 })
 export const oldPhoto = () => part('oldPhoto', 14, 12, g => {
   box(g, 0, 0, 14, 12, '#5a4a38'); box(g, 1, 1, 12, 10, '#f3e6c6'); box(g, 2, 2, 10, 7, '#7fa3a8'); box(g, 9, 2, 2, 7, '#f3efe2'); box(g, 9, 4, 2, 1, '#c8584a'); box(g, 4, 5, 3, 4, '#4a4452'); box(g, 6, 6, 3, 2, '#fff')

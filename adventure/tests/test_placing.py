@@ -259,6 +259,8 @@ class RealTalkTest(unittest.TestCase):
             if s['do'] == 'seat':
                 continue
             f = self.f = field()
+            if s.get('only'):
+                setattr(f, s['only'], lambda: True)  # the story lets people use it by now
             (x, y), (dx, dy) = center(*s['at']), s.get('aim', (0, -1))
             f.players[0].update(region=s['z'], pos=[x, y])
             f.play_at = {key: f.now}

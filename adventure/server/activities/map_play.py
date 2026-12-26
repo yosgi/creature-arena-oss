@@ -140,6 +140,8 @@ class MapPlay:
     def play_there(self, s, revealed=None):
         """What stands at a closed road is gone once that is open. `until` and `shut` name the zone behind
         it; with `shut` it is a fence nobody passes."""
+        if s.get('only') and not getattr(self, s['only'])():
+            return False  # what a story does there comes first
         zone = s.get('shut') or s.get('until')
         return not zone or not self.gate_open(s['z'], Z(zone), revealed)
 

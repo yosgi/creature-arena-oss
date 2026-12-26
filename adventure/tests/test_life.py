@@ -189,7 +189,8 @@ class TownTest(unittest.TestCase):
 
     def test_piers_and_catches(self):
         # Every shore can be reached and fished from. Before the bite the float only bobs; reeling
-        # in starts a fight for the catch (see test_fishing).
+        # in starts a fight for the catch (see test_fishing). In Shipwreck Bay only after the fire.
+        self.f.flags.update(bay='x', bay_rain='x', bay_bye='x', bay_sent='x', bay_day='0')
         for z, (x, y) in PIERS.items():
             self.assertEqual(MAPS[z]['rows'][y][x], '~')
             self.assertTrue(route(HOME, center(x, y-1), z, True))

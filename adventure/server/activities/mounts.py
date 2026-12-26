@@ -16,6 +16,7 @@ where one can ride, how it runs and where one lands (steed_*).
 import math
 
 from activities import steeds
+from activities.casting import dry
 from activities.mount_rules import (AHEAD, BAY, CHUNK, GROUNDED, LAND_REACH, LEAVE_TIME, MOOR_NEAR,
                                     MOOR_TIME, MOUNT_TIME, REACH, RIDES, SHORE, SWAP_REST,
                                     TURN_BACK, _spots, facing, flood, no_further, ready, wrap)
@@ -417,7 +418,7 @@ class Mounts(SeaLife):
                 if mate:
                     mate['act'] = [mate['act'][0]+1, 'look']
             return
-        if what == 'fish' and r['v'] <= 30 and not self.steed_kind(r):
+        if what == 'fish' and r['v'] <= 30 and not self.steed_kind(r) and not dry(self, r['z']):
             spot = self.fish_spot(r)
             if spot:
                 self.stop(i)
@@ -901,7 +902,7 @@ class Mounts(SeaLife):
             if self.swap_offer(i):
                 do.append(['swap', '', r['form']])
             if r['v'] <= 20:
-                do += [['fish', '', ''], ['pet', '', r['form']]]
+                do += [*([] if dry(self, r['z']) else [['fish', '', '']]), ['pet', '', r['form']]]
             elif r['seat']:
                 do.append(['wave', '', ''])
         elif not r:

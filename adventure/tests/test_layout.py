@@ -38,7 +38,7 @@ from world.regions import (
     neighbours,
 )
 
-# Only this small room may have story places without a battle close together. Battle places keep
+# Only these may have story places without a battle close together. Battle places keep
 # the rules here too.
 CRAMPED = set()
 # The old net is beside the spring, and the ferry stays on the boardwalk where one can ride.

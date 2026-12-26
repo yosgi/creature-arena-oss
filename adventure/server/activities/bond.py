@@ -155,9 +155,12 @@ class Bond:
 
     def bond_hush(self):
         """Places and moments of a story where nobody is in the mood for jokes."""
+        from stories import registry
         from stories.fog import WOODS
         from stories.valley import VALLEY, inside
         p = self.players[0]
+        if any(tense(self, q['region']) for tense in registry.hooks('tense') for q in self.players):
+            return True
         return bool(self.fog_apart() or p['region'] == WOODS and self.fog_on()
                     and not self.fog_done()
                     or p['region'] == VALLEY and 'village' not in self.flags
@@ -302,7 +305,7 @@ class Bond:
             self.telling = None  # she tells it again
             self.speech = [row if row and row[3] else None for row in self.speech]
             return
-        ease = self.at_ease(0) and self.at_ease(1)
+        ease = self.at_ease(0) and self.at_ease(1) and not self.bond_hush()
         gap = self.bond_gap()
         if not ease or gap is None or gap > HEAR*1.6:
             self.calm = self.now

@@ -8,11 +8,11 @@ from collections import deque
 from math import dist
 
 from field.together import AWAY
-from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DAMAGE, DOWN, FAREWELL,
-                              GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
-                              INTRO, INTRO_BEAM, LANES, MET, PARTING, PIER_HEAD, PUSH_REST,
-                              PUSH_TIME, RAIN, RAINED, RAIN_FALL, REST, SAFE, SCENES, SENT, SWEEP,
-                              WAIT)
+from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DOWN, FAREWELL,
+                              GUARD_BEAM, GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
+                              INTRO, INTRO_BEAM, LANES, MET, NIGHT_IN, NORTH, NORTHWARD, PARTING, PIER_HEAD, PUSH_REST,
+                              PUSH_TIME, RAIN, RAINED, RAIN_FALL, REST, SAFE, SCENES, SENT, SLEPT, SWEEP,
+                              WAIT, WITHIN)
 from world.regions import TILE, cell, center, clear, near_gate, neighbours, visible
 
 def off_lane(p, a, b):
@@ -50,6 +50,8 @@ class BayScenes:
         elif kind == 'rain':
             self.bay_beam = None
             self.bay_shower = self.now+1e9
+        elif kind == 'guard':
+            self.bay_beam_start('pier', self.now+GUARD_BEAM, guard=True)
 
     def bay_tell(self, key):
         """Open this page for everyone here with free hands who has not read it."""
@@ -69,14 +71,18 @@ class BayScenes:
                 self.bay_leave[key] = self.now
         for i in self.bay_seats():
             if BYE in self.flags or self.bay_legacy():
-                # going down into the wreck does not count as leaving
-                if self.players[i]['region'] not in (BAY, HOLD):
+                if self.players[i]['region'] not in WITHIN:
                     self.bay_away[i] = True
                 elif self.bay_away[i] and BACK not in self.seen[i]:
                     self.seen[i][BACK] = 1
         self.tick_bay_home()
+        self.tick_bay_north()
         if self.bay_scene:
-            return self.tick_bay_scene()
+            self.tick_bay_scene()
+        if self.bay_scene:
+            return
+        # In the very tick in which a scene ends the houses follow and the next talk opens: no picture
+        # in between shows the huts burning again after the rain.
         here = self.bay_here()
         if not here:
             # Nobody is in the bay: the beam stops and the houses follow the progress, so the next
@@ -90,9 +96,6 @@ class BayScenes:
                 self.bay_start('intro', seats)
             return
         if phase == 'burn':
-            if 0 < self.bay_ask <= self.now:
-                self.bay_ask = 0
-                self.bay_tell(ASK)
             return self.tick_bay_beam(here)
         self.bay_beam = None
         for n, state in enumerate(self.bay_target()):
@@ -105,21 +108,47 @@ class BayScenes:
             elif not self.bay_legacy() and SENT not in self.flags and HOME not in self.flags:
                 self.tick_bay_sendoff(here)
 
+    def tick_bay_north(self):
+        """Down in the hold, once the page with the photo is closed: where to go next. Not told again in
+        a save that found the photo before these words existed."""
+        if NORTHWARD not in self.flags:
+            return
+        free = lambda j: not self.bay_occupied(j)
+        for i in self.bay_seats():
+            if (self.players[i]['region'] == HOLD and not self.offline[i] and free(i)
+                    and NORTH not in self.seen[i]):
+                self.tell_team(i, NORTH, free, self.tide_open)
+
     def tick_bay_home(self):
         """After the farewell, once every connected player was on another map and someone returns:
-        the roofs are mended and Gyarados waits by the pier.
+        the roofs are mended and Gyarados waits by the pier. The rooms of the bay are no other map
+        (WITHIN); a night in them, NIGHT_IN hours at least, brings Gyarados to the pier, too, but mends no roof.
         While someone stays in the bay nothing changes, so that no house is repaired before their
         eyes. A save solved under the older story without catching it counts on entering.
         """
-        if HOME in self.flags or self.bay_phase() != 'calm' or self.shared_story_claimed(GYARADOS):
+        if (HOME in self.flags and SLEPT not in self.flags or self.bay_phase() != 'calm'
+                or self.shared_story_claimed(GYARADOS)):
             return
-        online = [i for i in self.bay_seats() if not self.offline[i]]
-        if online and all(self.players[i]['region'] not in (BAY, HOLD) for i in online):
-            self.bay_empty = True
-        elif self.bay_here() and (self.bay_empty or self.bay_legacy()):
+        at = [self.players[i]['region'] for i in self.bay_seats() if not self.offline[i]]
+        from activities.life import HOUR  # which imports the stories
+        today, hours = self.egg_morning(), (self.life.offset+self.now)/HOUR
+        if BAY not in at:
+            if at and not WITHIN.intersection(at):
+                self.bay_empty = 'away'
+            elif at and self.bay_seen_on and today != self.bay_seen_on[0] and hours-self.bay_seen_on[1] >= NIGHT_IN:
+                self.bay_empty = self.bay_empty or 'slept'
+            return
+        empty, self.bay_empty, self.bay_seen_on = self.bay_empty, '', (today, hours)
+        if empty == 'away' or self.bay_legacy():
+            self.flags.pop(SLEPT, None)
             self.flags[HOME] = '沉船湾的屋顶补好了。暴鲤龙早早等在栈桥边。'
-            self.bay_note(self.flags[HOME])
-            self.bay_houses = None
+        elif empty and HOME not in self.flags:
+            self.flags[SLEPT] = '1'
+            self.flags[HOME] = '在沉船湾住了一晚。暴鲤龙早早等在栈桥边。'
+        else:
+            return
+        self.bay_note(self.flags[HOME])
+        self.bay_houses = None
 
     def tick_bay_wait(self, here):
         """The first time a returning player comes near the village, look at Gyarados by the pier.
@@ -140,7 +169,7 @@ class BayScenes:
             self.bay_state(0)
             self.flags[MET] = '暴鲤龙在烧沉船湾的渔村。'
             self.bay_note(self.flags[MET])
-            for n, state in enumerate(DAMAGE[self.bay_rescued()]):
+            for n, state in enumerate(self.bay_target()):
                 self.bay_set_house(n, state)
         if age < SCENES[kind]:
             return
@@ -150,9 +179,11 @@ class BayScenes:
             self.changes[i] += 1
         if kind == 'intro':
             self.bay_tell(INTRO)
-            # After the first talk is closed, the second beam hits in front of the pier, and then
-            # the next talk follows.
+            # After the first talk is closed, everybody watches the second beam hit in front of the
+            # pier, and then the next talk follows.
             self.bay_ask = -1
+        elif kind == 'guard':
+            self.bay_tell(ASK)
         elif kind == 'rain':
             self.flags[RAIN] = '暴鲤龙叫来了一场大雨，屋子上的火都灭了。'
             self.bay_note(self.flags[RAIN])
@@ -196,7 +227,8 @@ class BayScenes:
             return
         for i in here:
             x, y = cell(self.players[i]['pos'])
-            if 30 < x < 39 and 24 < y < 41 and not self.bay_occupied(i):
+            # Not beside the hatch and not on deck: that is the way into the hold.
+            if 30 < x < 36 and 24 < y < 41 and not 30 <= y <= 33 and not self.bay_occupied(i):
                 self.flags[SENT] = '离开海湾时，暴鲤龙在栈桥外抬起头，一直看着你们。'
                 self.bay_note(self.flags[SENT])
                 return self.bay_start('sendoff', [j for j in here if not self.bay_occupied(j)])
@@ -220,12 +252,18 @@ class BayScenes:
 
     def tick_bay_beam(self, here):
         beam = self.bay_beam
+        if self.bay_ask is None:
+            # A save from between the first talk and the second beam goes on there.
+            missed = any(INTRO in self.seen[i] and ASK not in self.seen[i] for i in here)
+            self.bay_ask = -1 if missed and not self.bay_rescued() else 0
         if self.bay_ask == -1:
             # The first talk is still open: wait for it.
             if any(self.panel[i] and self.panel[i][0] == INTRO for i in here):
                 return
-            self.bay_beam_start('pier', guard=True)
-            self.bay_ask = self.now+GUARD_CHARGE+GUARD_SWEEP+.3
+            idle = [i for i in here if not self.bay_occupied(i)]
+            if idle:
+                self.bay_ask = 0
+                self.bay_start('guard', idle)
             return
         near = [i for i in here if not self.bay_occupied(i) and
                 dist(self.players[i]['pos'], center(*PIER_HEAD)) < 40]
@@ -233,7 +271,7 @@ class BayScenes:
             end = beam['at']+beam['charge']+beam['sweep']
             house = LANES[beam['lane']]['house']
             if house is not None and self.now >= end-beam['sweep']*.2:
-                self.bay_set_house(house, DAMAGE[self.bay_rescued()][house])
+                self.bay_set_house(house, self.bay_target()[house])
             if self.now < end+COOL:
                 return self.bay_strike(here)
             # Near the pier another beam follows; further away it rests as usual.
@@ -246,10 +284,11 @@ class BayScenes:
                     self.bay_guarded[i] = self.now+12
                     self.notice(i, '死光打在栈桥前面，过不去。先把小鲤鱼王救出来吧。')
             return
-        target = DAMAGE[self.bay_rescued()]
+        target = self.bay_target()
         todo = [n for n in range(5) if self.bay_state(n) != target[n]]
         choices = ['house%d' % n for n in todo] or [
-            k for k in LANES if k != 'pier' and not (beam and k == beam['lane'])]
+            k for k in LANES if k != 'pier' and not (beam and k == beam['lane'])
+            and not self.bay_saved(LANES[k]['house'])]
         self.bay_beam_start(choices[self.bay_beams % len(choices)])
 
     def bay_strike(self, here):

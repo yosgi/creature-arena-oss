@@ -31,12 +31,18 @@ def covers(body, at):
     return abs(at[0]-body[0]) < SIDE and -HEAD < at[1]-body[1] < FEET
 
 
+def dry(f, z):
+    """Whether a story keeps everybody from fishing in this zone now."""
+    from stories import registry  # the stories import this module
+    return any(hook(f, z) for hook in registry.hooks('dry'))
+
+
 def landing(f, i, toward=None):
     """The cell where the float of trainer i lands from where they stand, or None when nobody can fish
     from here. toward: a cell somebody pointed at; otherwise where they look."""
     p = f.players[i]
     z, pos = p['region'], p['pos']
-    if z >= OUTDOORS or ZONES[z].get('lava') or p.get('ride'):
+    if z >= OUTDOORS or ZONES[z].get('lava') or p.get('ride') or dry(f, z):
         return None
     x, y = cell(pos)
     if not any(water(z, u, v) and dist(center(u, v), pos) <= SHORE

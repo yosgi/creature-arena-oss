@@ -5,9 +5,11 @@
 // bay_art.js. World coordinates, 24 px per tile.
 import * as A from './bay_art.js'
 import { bakedFlame, bakedHut } from './sprite_bakery.js'
+export { wear } from './maps/shipwreck_bay_story.js'
 import { drawEmote, EMOTES } from './emotes.js'
 import { orangeTag } from './town.js'
 import { beam } from './lighting.js'
+import { oneScreen, playsHere, running } from './world/ear.js'
 import { onTop } from './world/on_top.js'
 import { nearBy } from './world/watcher.js'
 
@@ -107,12 +109,13 @@ function swimmer(art, c, x, y, face, scale, t, hop = 0) {
 // ---- Huts ----
 const FIRES = {
   burning: [[-27, -58, 'm'], [6, -74, 'l'], [33, -52, 'm'], [-9, -36, 's'], [-40, -34, 's'], [44, -30, 's']],
-  collapsed: [[16, -30, 'l'], [37, -26, 'm'], [-4, -42, 'm'], [50, -4, 's'], [-32, -62, 's'], [26, 2, 's']],
+  collapsed: [[16, -30, 'l'], [37, -26, 'm'], [-4, -42, 'm'], [50, -4, 's'], [-38, -34, 's'], [26, 2, 's']],
   charred: [[-22, -6, 's'], [25, -4, 's']],
 }
 const SMOKE = { burning: [9, 1], collapsed: [11, 1.25], charred: [5, .6] }
 // Rain puts the fires out one by one: seconds after it starts until hut n begins to fade.
-export const DRENCH = [1.4, 2.6, 3.6, 4.6, 5.8]
+// When each hut is out after the first drops: the two by the water first, then along the street.
+export const DRENCH = [3.8, 4.6, 5.4, .8, 2]
 function flames(c, list, x, y, t, size, seed) {
   if (size <= .02) return
   list.forEach(([dx, dy, kind], k) => {
@@ -137,20 +140,34 @@ function heat(b, now, n) {
   const s = b.scene
   return s?.kind === 'rain' ? 1 - clamp((now - s.at - 3.2 - DRENCH[n]) / 1.6) : 1
 }
-// The hut as it looks now, or a similar one while prepare() bakes it.
+// The hut as it looks now, or a similar one while prepare() bakes it. A busy sprite worker may need
+// seconds for the first one, and a village without houses is worse than a short stall: after LATE
+// they are painted here, one per frame.
+const LATE = .4
+let lacking = null
+function overdue(t) {
+  if (lacking === null || t < lacking || t - lacking > 5) lacking = t
+  if (t - lacking < LATE) return false
+  lacking = t - LATE + .012
+  return true
+}
+const shown = []
 function hutState(b, now, n) {
   // Switch to the soaked look as each fire dies, or the whole row would change when the rain ends.
   const state = FIRES[b.houses[n]] && heat(b, now, n) < .35 ? 'out' : b.houses[n]
-  return A.hasHut(n, state) ? state : ['burning', 'collapsed', 'charred', 'out', 'mend', 'fixed', 'whole'].find(k => A.hasHut(n, k))
+  if (A.hasHut(n, state)) return shown[n] = state
+  // Until it is baked, the hut stays as it was; never another state that happens to be there.
+  return A.hasHut(n, shown[n]) ? shown[n] : undefined
 }
 export function hutPicture(b, now, n) {
   const state = hutState(b, now, n), im = state && A.hut(null, n, state)
   return im ? [im, -A.HUT.x / 2, 4 - A.HUT.y / 2, im.width / 2, im.height / 2] : null
 }
-function house(art, c, b, now, t, n, x, y) {
+function house(art, c, b, now, t, n, x, y, people) {
   const sheet = art.imgs['world-houses']
   if (!sheet) return
-  const state = hutState(b, now, n)
+  let state = hutState(b, now, n)
+  if ((!state || shown[n] !== b.houses[n] && !FIRES[b.houses[n]]) && !A.hasHut(n, b.houses[n]) && overdue(t)) state = b.houses[n]
   if (!state) return // nothing under the entry fade
   const age = now - b.houseAt[n], hit = b.houseAt[n] > 0 && age >= 0 && age < 1.6 && FIRES[b.houses[n]]
   const fire = heat(b, now, n)
@@ -162,15 +179,24 @@ function house(art, c, b, now, t, n, x, y) {
     c.globalCompositeOperation = 'lighter'
     shine(c, '#ff7a26', x, y - 34, 74 + Math.sin(t * 9 + n) * 4, .3 * fire)
     c.globalCompositeOperation = 'source-over'
-    smoke(c, 'dark', x + 4, y - 62, t, puffs, Math.min(1, dark) * fire, n * 7 + 1, 104)
+    // Whoever stands behind the flames and the smoke stays visible.
+    const hidden = people.some(([u, v]) => Math.abs(u - x) < 62 && v < y - 8 && v > y - 128)
+    smoke(c, 'dark', x + 4, y - 62, t, puffs, Math.min(1, dark) * fire * (hidden ? .3 : 1), n * 7 + 1, 104)
+    c.globalAlpha = before * (hidden ? .35 : 1)
     flames(c, FIRES[b.houses[n]], x, y, t, fire, n)
+    c.globalAlpha = before
     // Rising sparks.
     for (let j = 0; j < 8; j++) {
       const a = (t * (.45 + hash(j) * .3) + hash(j + n * 9)) % 1
       if (hash(j + 3) < fire) art.rect(x + (hash(j * 5 + n) - .5) * 80 + Math.sin(a * 7 + j) * 6 + a * 16, y - 30 - a * 92, 2, 2, a < .5 ? '#ffd35a' : '#ff8a35')
     }
   }
-  if (state === 'out' && (b.rained ? b.day < 1 : true)) smoke(c, 'white', x, y - 46, t * .8, 6, .62, n * 5 + 2, 70)
+  if ((state === 'out' || state === 'saved') && (b.rained ? b.day < 1 : true)) smoke(c, 'white', x, y - 46, t * .8, 6, .62, n * 5 + 2, 70)
+  if (b.save?.includes(n)) onTop(c, () => {
+    const v = y - 96 - Math.abs(Math.sin(t * 3)) * 4
+    art.oval(x, v + 3, 7, 7, '#253342'); art.line(x, v - 9, x, v, '#253342', 7)
+    art.oval(x, v + 3, 5, 5, '#7cc9e8'); art.line(x, v - 7, x, v, '#7cc9e8', 4); art.oval(x - 1.5, v + 2, 1.5, 1.8, '#e8f9ff')
+  })
   if (state === 'mend') for (const [dx, d] of [[-10, 0], [22, .5]]) {
     // Splinters from hammering.
     const a = (t * 1.1 + d) % 1
@@ -197,7 +223,7 @@ function house(art, c, b, now, t, n, x, y) {
 // Mouth position relative to the feet at 2x, for the raised head and the forward sweep, facing
 // left; mirrored for right.
 const MOUTH = { up: [-28, -58], out: [-74, -40] }
-const HOME = [51.4, 38]
+const HOME = [51.4, 38], SHALLOW = [51.6, 36.3]
 export function pose(b, now, people, t) {
   const p = { x: px(HOME[0]), y: px(HOME[1]), face: 0, anim: 'Idle', frame: t * 5, lift: 0, sink: 12, mood: 'calm' }
   const s = b.scene, age = s ? now - s.at : 0
@@ -242,13 +268,15 @@ export function pose(b, now, people, t) {
   }
   if (b.phase === 'rain') {
     if (b.step === 0 && s?.kind !== 'rain') {
-      // Lying in the shallows, panting.
-      return { ...p, y: px(36.7), anim: 'Sleep', frame: t * 1.6, sink: 15, lift: Math.sin(t * 2.4) * 2, mood: 'spent' }
+      // Lying in the shallows, panting; then it lifts its head and turns to the village.
+      const up = said.line > 0 ? ease((t - said.at) / 1.4) : 0
+      if (up > .35) return { ...p, x: px(SHALLOW[0]), y: px(SHALLOW[1]), face: 3, frame: 0, sink: 16, lift: 8 * up, mood: 'spent' }
+      return { ...p, x: px(SHALLOW[0]), y: px(SHALLOW[1]), face: 1, anim: 'Sleep', frame: 0, sink: 46, lift: Math.sin(t * 2.4) * 4, mood: 'spent' }
     }
     if (s?.kind === 'rain') {
       const up = ease((age - .5) / 1)
-      if (age < .5) return { ...p, y: px(36.7), anim: 'Sleep', frame: 0, sink: 15, mood: 'spent' }
-      p.y = px(mix(36.7, 37.4, up))
+      if (age < .5) return { ...p, x: px(SHALLOW[0]), y: px(SHALLOW[1]), face: 3, frame: 0, sink: 16, lift: 8, mood: 'spent' }
+      p.x = px(mix(SHALLOW[0], HOME[0], up)); p.y = px(mix(SHALLOW[1], 37, up)); if (age > 10.2) { const k = ease((age - 10.2) / 1.7); p.x = px(mix(HOME[0], 51.6, k)); p.y = px(mix(37, 38.4, k)) }
       p.roar = age > 1 && age < 3.6
       if (p.roar) { p.anim = 'Attack'; p.frame = 0; p.lift = 14 + Math.sin(t * 30) * .8 } else p.lift = age < 1 ? up * 14 : 6 * (1 - ease((age - 3.6) / 1.5))
       return p
@@ -353,7 +381,7 @@ function telegraph(art, c, m, now) {
     const q = n / 6, since = burnt - q * m.sweep
     if (since < 0 || since > 5) continue
     const [x, y] = lanePoint(m, q)
-    if (m.house === null) { ripple(c, x, y, 6 + since * 12, .7 - since * .6, 2); continue }
+    if (m.house === null) { splash(art, c, x, y, since, 1.7, n + 2); splash(art, c, x + 5, y, since - .12, 1.2, n + 9); ripple(c, x, y, 6 + since * 12, .7 - since * .6, 2); continue }
     c.globalAlpha = clamp((5 - since) / 2); c.drawImage(A.scorch(), x - 11, y - 5, 22, 10); c.globalAlpha = 1
     if (since < 1.6) flames(c, [[0, 2, 's']], x, y, now, .9 * (1 - since / 1.6), n)
   }
@@ -525,7 +553,7 @@ function carps(art, c, objects, b, now, t, D, people) {
         }
       }
       let goal = home, speed = 70, hop = 0, wave = 0, tag = 0
-      if (small && b.phase === 'rain' && b.step === 0 && b.scene?.kind !== 'rain') goal = [px(49.9), px(37.3)]        // tucked under its chin
+      if (small && b.phase === 'rain' && b.step === 0 && b.scene?.kind !== 'rain') goal = [px(SHALLOW[0] - 1.6), px(SHALLOW[1] + .5)]        // tucked under its chin
       else if (small && (calm || b.phase === 'rain' && b.step >= 2)) goal = [px(WAIT[0]) + Math.cos(t * 1.3) * 15, px(WAIT[1]) + Math.sin(t * 1.3) * 5]
       else if (calm && group && (near && (k < 4 || b.gone) || fed < 5)) goal = [px([45.3, 44.3, 45.9, 43.6, 44.8][k]), px([38.6, 39.1, 39.5, 38.6, 39.9][k])]
       const at = glide('carp' + k, ...goal, fed < 5 ? 130 : speed, t, 420)
@@ -555,9 +583,10 @@ function carps(art, c, objects, b, now, t, D, people) {
 // ---- Grunts ----
 const EXIT = {
   [WEST]: [[19, 34], [20.6, 32.7], [23.2, 32.6], [25, 29.5], [27.4, 26.6], [27.6, 21], [27.6, 17]],
-  [MAST]: [[39, 39], [37.3, 37.4], [35.9, 36], [33.6, 33.6], [32.6, 30.6], [30, 28.4], [27.6, 25], [27.6, 17]],
+  // Round the bow of the wreck, which lies across columns 28 to 38.
+  [MAST]: [[39, 39], [40, 37.4], [39, 35], [40, 33], [40, 31], [38.4, 29], [36, 28.8], [30, 28.4], [27.6, 25], [27.6, 17]],
 }
-const DOOR = [[38.5, 36.3], [37, 37.2], [35.7, 35.9], [33.6, 33.6], [32.6, 30.6], [30, 28.4], [27.6, 25], [27.6, 17]]
+const DOOR = [[38.5, 36.3], [39, 35], [40, 33], [40, 31], [38.4, 29], [36, 28.8], [30, 28.4], [27.6, 25], [27.6, 17]]
 const BOAT = [[56.6, 39.3], [56.5, 41], [54.4, 44.4], [54.2, 49]]
 const reach = nearBy
 const toward = (p, x, y) => heading(p[0] - x, p[1] - y)
@@ -659,7 +688,8 @@ function villager(art, c, objects, b, s, now, t, people) {
     s.pour = lap >= .42 && lap < .52
   }
   const m = glide(s.id, ...goal, speed, t), at = [m.x, m.y]
-  const face = m.moving ? m.face : near ? toward(near, ...at) : s.id === 'bay_elder' && b.phase !== 'burn' ? toward([px(51.4), px(39)], ...at) : burning ? toward([px(51.4), px(39)], ...at) : 0
+  const table = s.part === 'supper' && !m.moving && !near
+  const face = m.moving ? m.face : table ? toward([px(58), px(37)], ...at) : near ? toward(near, ...at) : s.id === 'bay_elder' && b.phase !== 'burn' ? toward([px(51.4), px(39)], ...at) : burning ? toward([px(51.4), px(39)], ...at) : 0
   const cheer = wet && !b.scene?.done && t % 1.1 < .45 ? Math.sin(t % 1.1 / .45 * Math.PI) * 6 : 0
   objects.push([m.y, () => {
     const [x, y] = at
@@ -668,7 +698,8 @@ function villager(art, c, objects, b, s, now, t, people) {
     if (s.id === 'bay_man') {
       if (load >= 0) pail(art, c, x + 9, y - 1, load, t)
       if (s.pour) for (let k = 0; k < 8; k++) { const a = (t * 2.2 + k / 8) % 1; art.rect(x - 12 - a * 24, y - 12 - Math.sin(a * Math.PI) * 9 + a * 12, 3, 2, k % 2 ? '#bfeaff' : '#7cc9e8') }
-      if (b.phase === 'calm' && b.day < 5 && !near && !m.moving) {
+      if (s.part === 'night') pail(art, c, x + 11, y, 1, 0)
+      if (s.part === 'mend' && !near && !m.moving) {
         // Swinging a hammer at the boards.
         const q = t * 1.5 % 1, a = q < .25 ? mix(-2.3, -.2, q / .25) : mix(-.2, -2.3, ease((q - .25) / .6)), u = x + 6, v = y - 13
         art.line(u, v, u + Math.cos(a) * 12, v + Math.sin(a) * 12, '#a06c3e', 2.4); art.rect(u + Math.cos(a) * 12 - 3, v + Math.sin(a) * 12 - 3, 7, 5, '#4b555b')
@@ -695,14 +726,14 @@ function campfire(art, c, objects, b, now, t, people) {
   const x = px(46), y = px(32), [n, at] = b.fireWork || [0, -9], since = now - at
   if (!b.fire && b.phase === 'calm' && b.day > 0) return
   objects.push([y, () => {
-    if (!b.fire && b.phase === 'before') return
     const drown = b.scene?.kind === 'rain' ? 1 - clamp((now - b.scene.at - 4) / 1.6) : 1
     const left = b.fire ? (3 - Math.min(3, n)) / 3 * drown : 0
-    c.drawImage(left ? A.hay() : A.ashes(), x - 26, y - 22, 52, 30)
+    const im = left || b.phase === 'before' ? A.hay() : A.ashes()
+    c.drawImage(im, x - im.width / 2, y + 8 - im.height)
     if (left) {
       c.globalCompositeOperation = 'lighter'; shine(c, '#ff7a26', x, y - 8, 46, .35 * left); c.globalCompositeOperation = 'source-over'
       smoke(c, 'dark', x, y - 22, t, 4, .7, 4, 54)
-      flames(c, [[-10, -4, 's'], [2, -6, 'm'], [12, -3, 's']], x, y, t, .45 + left * .6, 2)
+      flames(c, [[-13, -8, 's'], [3, -24, 'm'], [13, -6, 's'], [-3, -36, 's']], x, y, t, .45 + left * .6, 2)
     }
     if (since < 1.4) smoke(c, 'white', x, y - 10, t * 1.6, 5, .8 * (1 - since / 1.4), 6, 46)
     if (since < .7) {
@@ -724,13 +755,13 @@ export function stage(art, c, objects, trip, view, people, t, minutes, front) {
   const now = clock(b, t), { x, y, w, h } = view, D = b.gone && !(b.left !== undefined && now - b.left < 1.5) ? null : pose(b, now, people, t)
   prepare(art, b)
   const seen = (u, v, r = 90) => u > x - r && u < x + w + r && v > y - 20 && v < y + h + 150
-  if (b.beam && !b.scene || b.scene?.kind === 'intro' && b.beam) objects.push([-1e6, () => telegraph(art, c, b.beam, now)])
+  if (b.beam && (!b.scene || b.scene.kind === 'intro' || b.scene.kind === 'guard')) objects.push([-1e6, () => telegraph(art, c, b.beam, now)])
   HUTS.forEach(([i, j], n) => {
     const u = i * T + 12, v = j * T + 21
     if (!seen(u, v)) return
     const p = hutPicture(b, now, n)
     if (p) front?.(v, p[0], u + p[1], v + p[2], p[3], p[4])
-    objects.push([v, () => house(art, c, b, now, t, n, u, v)])
+    objects.push([v, () => house(art, c, b, now, t, n, u, v, people)])
   })
   if (seen(px(51), px(32))) { objects.push([px(32) + 4, () => c.drawImage(A.well(), px(51) - 24, px(32) - 42, 48, 54)]); objects.push([px(33) + 6, () => c.drawImage(A.rack(), px(54.5) - 28, px(33) - 34, 56, 46)]) }
   campfire(art, c, objects, b, now, t, people)
@@ -741,7 +772,7 @@ export function stage(art, c, objects, trip, view, people, t, minutes, front) {
   for (const key of [WEST, MAST, EAST]) grunt(art, c, objects, b, key, now, t, people)
   dinghy(art, c, objects, b, now, t)
   doorman(art, c, objects, b, now, t, people)
-  for (const s of trip.spots) if (s.id === 'bay_aunt' || s.id === 'bay_man' || s.id === 'bay_elder') villager(art, c, objects, b, s, now, t, people)
+  for (const s of trip.spots) if (s.id === 'bay_aunt' || s.id === 'bay_man' || s.id === 'bay_elder' || s.id.startsWith('bay_folk')) villager(art, c, objects, b, s, now, t, people)
   if (D) {
     objects.push([D.y, () => dragon(art, c, D, t)])
     if (D.plank !== undefined || b.phase === 'rain' && b.step >= 1) {
@@ -756,8 +787,8 @@ export function stage(art, c, objects, trip, view, people, t, minutes, front) {
 }
 function hold(art, c, objects, b, t) {
   objects.push([px(6) + 6, () => {
-    c.drawImage(A.blanket(b.photo), px(1) + 9, px(6) - 9, 38, 18)
-    c.drawImage(A.crate(), px(1) - 17, px(6) - 22, 34, 32)
+    const im = A.blanket(b.photo)
+    c.drawImage(im, px(1) - 4, px(6) + 10 - im.height)
     if (!b.photo) { const a = t * .5 % 1; if (a < .3) { const r = Math.sin(a / .3 * Math.PI) * 4; art.rect(px(1) + 36 - r, px(6) - 3, r * 2 + 1, 1, '#fff8d0'); art.rect(px(1) + 36, px(6) - 3 - r, 1, r * 2 + 1, '#fff8d0') } }
   }])
   objects.push([px(6) + 8, () => c.drawImage(A.bell(), px(9) - 20, px(6) - 36, 40, 48)])
@@ -787,6 +818,13 @@ export function overlay(art, c, stageNow, view, at, me, t) {
     c.globalAlpha = 1
   }
 }
+// Whether a point of the picture lies under a letterbox bar: no name tag is written there.
+export function barred(stageNow, view, me, together, y) {
+  const s = stageNow?.b.scene
+  if (!s || !s.seats.includes(me) || together && s.seats.length < 2) return false
+  const age = stageNow.now - s.at, bar = view.h * .07 * ease(Math.min(age / .5, (s.span - age) / .5))
+  return y < view.y + bar + 8 || y > view.y + view.h - bar - 2
+}
 // Letterbox bars, drawn above the rain.
 // together: both halves of a shared picture. As with the camera, the scene of only one trainer then
 // changes nothing.
@@ -804,7 +842,7 @@ export function lights(stageNow) {
   HUTS.forEach(([i, j], n) => {
     const x = i * T + 12, y = j * T + 21, k = heat(b, now, n), state = b.houses[n]
     if (k > .1) out.push({ x, y: y - 30, r: state === 'charred' ? 50 * k : 92 * k, color: '#ff8436', flicker: true })
-    else if (state === 'whole' || state === 'fixed') out.push({ x: x - 27, y: y - 20, r: 30, color: '#ffbd52' }, { x: x + 27, y: y - 20, r: 30, color: '#ffbd52' })
+    else if (state === 'whole' || state === 'saved' && b.phase === 'calm' || state === 'fixed') out.push({ x: x - 27, y: y - 20, r: 30, color: '#ffbd52' }, { x: x + 27, y: y - 20, r: 30, color: '#ffbd52' })
     else if (state === 'mend') out.push({ x, y: y - 20, r: 34, color: '#ffc768', flicker: true })
   })
   if (b.fire && !(b.scene?.kind === 'rain' && now - b.scene.at > 5)) out.push({ x: px(46), y: px(32) - 8, r: 46, color: '#ff8436', flicker: true, glow: .5 })
@@ -817,35 +855,70 @@ export function lights(stageNow) {
 // Where cutscene cameras go: [second, how far to leave the player, tile x, tile y], interpolated.
 const SHOTS = {
   intro: [[0, 0, 51, 36.4], [1, 1, 51, 36.4], [3.3, 1, 50.6, 35.6], [4.3, 1, 47, 29.6], [6.5, 1, 46.4, 29.4], [7.6, 0, 46.4, 29.4]],
-  rain: [[0, 0, 51.4, 35.6], [.9, 1, 51.4, 35.6], [3.5, 1, 51.4, 35.2], [4.9, 1, 51, 30.4], [11, 1, 51, 30.6], [12, 0, 51, 31]],
-  plank: [[0, 0, 49.6, 37.4], [1, 1, 49.6, 37.4], [4.8, 1, 49.2, 37.4], [5.6, 0, 49.2, 37.4]],
-  part: [[0, 0, 49.4, 37.6], [.7, 1, 49.4, 37.6], [2.4, 1, 49.6, 38], [3, 0, 49.6, 38]],
+  // Gyarados and the foot of the pier in one picture: the beam, the spray, and then the way is closed.
+  guard: [[0, 0, 49.2, 36], [.9, 1, 49.2, 36], [3.5, 1, 49.2, 36], [4.2, 0, 49.2, 36]],
+  // Gyarados, the trainers on the pier and the two lower huts in one picture; when those are out, slowly
+  // up to the street. FLOOR keeps Gyarados in it.
+  rain: [[0, 0, 51.4, 35], [.9, 1, 51.4, 35], [6.6, 1, 51.4, 34.6], [9.2, 1, 51, 30], [11, 1, 51, 30], [12, 0, 51, 32]],
+  plank: [[0, 0, 49.6, 36.4], [1, 1, 49.6, 36.4], [4.8, 1, 49.2, 36.4], [5.6, 0, 49.2, 36.4]],
+  part: [[0, 0, 49.4, 36.6], [.7, 1, 49.4, 36.6], [2.4, 1, 49.6, 36.8], [3, 0, 49.6, 36.8]],
   home: [[0, 0, 49, 38.6], [1, 1, 49, 38.6], [4.2, 1, 48.8, 38.4], [5, 0, 48.8, 38.4]],
   sendoff: [[0, 0, 48.4, 39], [1.1, 1, 48.4, 39], [3.5, 1, 48.4, 39], [4.4, 0, 48.4, 39]],
 }
 // In a merged view both cameras must move together or the picture splits: if the other player is
 // not in this scene, neither moves. The third value: whether the story leads the camera now.
 const lean = [null, null]
-export function camera(trip, me, cx, cy, t, together) {
+// The line on screen of the talk after the battle, and since when (listen, called before the camera).
+// low: how far south the trainers stand, in pixels.
+const said = { line: -1, at: 0, low: 0 }
+export function listen(talks, t, at = []) {
+  said.low = Math.max(0, ...at.filter(Boolean).map(p => p[1]))
+  const line = talks.find(o => o.spot === 'bay_down')?.line ?? -1
+  if (line !== said.line) { said.line = line; said.at = t }
+}
+// On its second line the picture goes to the burning street and comes back: [second, how far].
+const TURN = [[.5, 0], [1.6, 1], [3.1, 1], [4.3, 0]], STREET = [48.5, 30.5]
+function turnTo(t) {
+  if (said.line < 1) return 0
+  const age = t - said.at, n = TURN.findIndex(k => k[0] > age)
+  return n < 1 ? 0 : ease((age - TURN[n - 1][0]) / (TURN[n][0] - TURN[n - 1][0])) * (TURN[n][1] - TURN[n - 1][1]) + TURN[n - 1][1]
+}
+// The lowest thing a scene must show, and the room above the feet of a trainer with a name tag.
+const FLOOR = { rain: 36.4 }, HEAD = 78
+export function camera(trip, me, cx, cy, t, together, h = 252) {
+  const own = cy
   const b = trip?.bay, s = b?.scene
   // The lines after the victory are about the sea: lower the view so the dialogue box does not
-  // cover Gyarados.
-  const want = (b?.phase === 'rain' && b.step !== 1 || b?.ask) && Math.hypot(cx - px(50), cy - px(37)) < 420 ? 1 : 0, l = lean[me] ||= { k: 0, t }
+  // cover Gyarados. It stays so below the scenes in between: when they end, the picture of the next
+  // talk is there already, one for both.
+  const want = (b?.phase === 'rain' || b?.ask || s?.kind === 'home') && Math.hypot(cx - px(50), cy - px(37)) < 420 ? 1 : 0, l = lean[me] ||= { k: 0, t, down: 0 }
   if (b?.now !== undefined || l.k) {
-    const dt = clamp(t - l.t, 0, .1); l.t = t; l.k = clamp(l.k + (want ? dt : -dt) * 1.2)
-    cx = mix(cx, px(50), ease(l.k)); cy = mix(cy, px(37.2), ease(l.k))
+    const dt = clamp(t - l.t, 0, .1)
+    // Back from a battle, or just arrived, the picture begins there.
+    l.k = t - l.t > .5 && want ? 1 : clamp(l.k + (want ? dt : -dt) * 1.2)
+    l.t = t
+    const look = b?.phase === 'rain' && b.step === 0 ? turnTo(t) : 0
+    // Before the fight, whoever stands at the very end of the pier stays above the dialogue box, too.
+    const need = b?.phase === 'ready' ? clamp(said.low + 10 - h * .22 - px(37), 0, 30) : 0
+    l.down += clamp(need - l.down, -40 * dt, 40 * dt)
+    cx = mix(cx, px(mix(49.6, STREET[0], look)), ease(l.k)); cy = mix(cy, px(mix(37, STREET[1], look)) + l.down, ease(l.k))
   }
   if (!s || !s.seats.includes(me) || together && s.seats.length < 2) return [cx, cy, l.k > .5]
   const age = clock(b, t) - s.at, keys = SHOTS[s.kind], n = keys.findIndex(k => k[0] > age)
   if (age < 0 || n < 1) return [cx, cy, l.k > .5]
   const p = keys[n - 1], q = keys[n], k = ease((age - p[0]) / (q[0] - p[0])), far = mix(p[1], q[1], k)
-  return [mix(cx, px(mix(p[2], q[2], k)), far), mix(cy, px(mix(p[3], q[3], k)), far), far > .5 || l.k > .5]
+  let to = px(mix(p[3], q[3], k))
+  if (FLOOR[s.kind]) to = Math.max(to, px(FLOOR[s.kind]) + 6 - h * .43)
+  // A trainer who stands near is not cut off by the upper bar.
+  const top = own - HEAD + h * .43
+  if (top < to && to - top < 72) to = top
+  return [mix(cx, px(mix(p[2], q[2], k)), far), mix(cy, to, far), far > .5 || l.k > .5]
 }
 
 // ---- Baking hut sprites ahead ----
 // The current look and the ones it can turn into, one after the other in the sprite
 // worker; done within a second of entering the bay.
-const NEXT = { whole: ['burning', 'collapsed'], burning: ['collapsed', 'out'], collapsed: ['out'], charred: ['out'], out: ['mend'], mend: ['fixed'], fixed: [] }
+const NEXT = { whole: ['burning', 'collapsed'], burning: ['collapsed', 'out', 'saved'], saved: ['fixed'], collapsed: ['out'], charred: ['out'], out: ['mend'], mend: ['fixed'], fixed: [] }
 let baking = false
 function prepare(art, b) {
   if (baking || !art.imgs['world-houses']) return
@@ -871,9 +944,11 @@ export function northLight(art, c, buildings, minutes, t) {
 }
 
 // ---- Sound ----
-// Safe to call on every state and every frame: each cue plays once at its server time.
+// Safe to call on every state and every frame: each cue plays once at its server time. On one screen
+// only one of the two pages plays it (world/ear.js); the silent one keeps count, as it may have to go on.
 const heard = new Map()
-export function sounds(b, t, me, near, play) {
+export function sounds(s, t, me, near, play, couch = oneScreen()) {
+  const b = s.scene.trip?.bay, follows = running('bay', s, me, t), plays = follows && playsHere(s, me, couch)
   if (!b || b.phase === undefined) { heard.clear(); return }
   const now = clock(b, t)
   const once = (key, at, cue, volume = 1, late = .5) => {
@@ -881,7 +956,7 @@ export function sounds(b, t, me, near, play) {
     const age = now - at
     if (age < 0 || heard.get(key) === at) return
     heard.set(key, at)
-    if (age < late) play(cue, volume)
+    if (plays && age < late) play(cue, volume)
   }
   const m = b.beam, far = .35 + .65 * near
   if (m) {
@@ -889,12 +964,12 @@ export function sounds(b, t, me, near, play) {
     once('beam', m.at + m.charge, 'beamFire', far)
     if (m.house !== null) { const at = b.houseAt[m.house]; if (at > 0) once('fall' + m.house, at, 'houseFall', far) } else once('surge', m.at + m.charge + .1, 'splash', far)
   }
-  const s = b.scene
-  if (s?.kind === 'rain') once('roar', s.at + 1, 'dragonRoar', 1)
-  if (s?.kind === 'sendoff') once('roar', s.at + 1.5, 'dragonRoar', .55)
-  if (s?.kind === 'home') once('home', s.at + 3, 'dragonPurr', .8)
+  const act = b.scene
+  if (act?.kind === 'rain') once('roar', act.at + 1, 'dragonRoar', 1)
+  if (act?.kind === 'sendoff') once('roar', act.at + 1.5, 'dragonRoar', .55)
+  if (act?.kind === 'home') once('home', act.at + 3, 'dragonPurr', .8)
   if (b.left !== undefined) once('left', b.left + .1, 'splash', .9)
-  if (s?.kind === 'plank') once('plank', s.at + 4, 'splash', .6)
+  if (act?.kind === 'plank') once('plank', act.at + 4, 'splash', .6)
   for (const [key, site] of Object.entries(b.sites)) {
     if (site.work) once('work' + key, site.work[1], key === WEST ? 'ropeCut' : key === MAST ? 'cagePry' : 'stoneShift', .9)
     if (site.freed !== undefined) RELEASE[key].from.forEach((_, n) => once('in' + key + n, site.freed + n * .45 + HOP, 'splash', .9))
@@ -902,5 +977,6 @@ export function sounds(b, t, me, near, play) {
   if (b.fireWork) once('douse', b.fireWork[1], 'splash', .7)
   if (b.pet !== undefined) once('pet', b.pet, 'dragonPurr', .8)
   if (b.feed !== undefined) for (let n = 0; n < 4; n++) once('feed' + n, b.feed + 1.2 + n * .8, 'splash', .8)
-  if (b.hits) once('hit', b.hits[me], 'splash', 1)
+  // The page that plays for both also plays when the friend is hit.
+  for (const i of couch ? [0, 1] : [me]) once('hit' + i, b.hits?.[i], 'splash', 1)
 }

@@ -126,6 +126,8 @@ class Float(unittest.TestCase):
 
     def test_on_visible_water_and_on_nobody_wherever_it_is_offered(self):
         f, places, none = self.f, 0, 0
+        # In Shipwreck Bay nobody fishes while the village burns (tests/test_bay_director.py).
+        f.flags.update(bay='x', bay_rain='x', bay_bye='x', bay_sent='x', bay_day='0')
         for n, (z, at) in enumerate(self.shores()):
             for i in (0, 1):
                 pos = center(*at)

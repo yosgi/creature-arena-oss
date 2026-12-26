@@ -117,6 +117,31 @@ console.log(JSON.stringify({bad,depth,cost,storm:W.drops({w:452,h:282},{wet:1}),
         self.assertLess(sum(r['wide']), 270)
         self.assertLess(sum(r['drizzle']), 66)
 
+    def test_mist_is_dark_at_night_and_changes_smoothly(self):
+        r = self.node('''
+let log=[],made=0
+const kinds=new Map(), old=OffscreenCanvas
+globalThis.OffscreenCanvas=class extends old{constructor(w,h){super(w,h);made++}}
+const pen={globalAlpha:1,fillStyle:''}
+const spy=new Proxy(pen,{get:(o,k)=>k in o?o[k]:k==='fillRect'?(x,y,w,h)=>{if(w===view.w&&h===view.h)log.push([o.fillStyle,o.globalAlpha])}:
+  k==='drawImage'?(im,x,y,w,h)=>{if(w===300&&h===110){if(!kinds.has(im))kinds.set(im,kinds.size);log.push([kinds.get(im),o.globalAlpha])}}:
+  /Gradient$/.test(k)?()=>g:()=>{},set:(o,k,v)=>{o[k]=v;return true}})
+const at=minutes=>{W.reset();const e=W.sense(0,{sky:'薄雾',minutes},0,3000);log=[];W.air(spy,map,{},view,e);const sum={};for(const [k,a] of log)sum[k]=(sum[k]||0)+a;return sum}
+at(0);at(720)
+const before=made, day=[];for(let m=0;m<1440;m++)day.push(at(m))
+console.log(JSON.stringify({noon:at(720),early:at(430),night:at(1320),dusk:at(1080),day,made:made-before,kinds:kinds.size}))''')
+        self.assertEqual((0, 2), (r['made'], r['kinds']), 'two pictures of a puff, none made while the hours pass')
+        for light in (r['noon'], r['early']):  # by day as it always was: one veil, seven puffs
+            self.assertEqual(['#ccdbe3', .17], [next(k for k in light if k[0] == '#'), light['#ccdbe3']])
+            self.assertEqual(2, len(light))
+            self.assertAlmostEqual(7*.34, next(v for k, v in light.items() if k[0] != '#'))
+        self.assertEqual([.1], [v for k, v in r['night'].items() if k[0] == '#'])
+        self.assertNotIn('#ccdbe3', r['night'])
+        self.assertEqual(4, len(r['dusk']), 'at dusk both are there')
+        for one, two in zip(r['day'], r['day'][1:]+r['day'][:1]):  # no jump from one minute to the next
+            for k in {*one, *two}:
+                self.assertLess(abs(one.get(k, 0)-two.get(k, 0)), .025, (k, one, two))
+
     def test_snow_region_calls_it_snow(self):
         r = self.node("const s={particles:'snow'};console.log(JSON.stringify([W.skyName('小雨',s),W.skyName('雷雨',s),W.skyName('晴',s),W.skyName('小雨',{})]))")
         self.assertEqual(['小雪', '大雪', '晴', '小雨'], r)

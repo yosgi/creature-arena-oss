@@ -601,7 +601,7 @@ export function details(art,look,kind,x,y,noise) {
       r(u,v,1,3,'#447743');r(u-1,v-1,3,2,n%2?'#ffee9d':'#fffdfa')
     }
   } else if(d==='pebbles' || d==='driftwood' || d==='shells') {
-    if(noise(3)<.18) {
+    if(noise(3)<(d==='driftwood'?.02:.18)) {
       const c=d==='driftwood'?'#935e48':d==='shells'?'#dc7754':'#63606a'
       if(d==='driftwood') {
         l(a-7,b+2,a+6,b-2,'#633e3a',3);l(a-7,b+1,a+6,b-3,'#daa365')

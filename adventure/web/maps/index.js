@@ -12,6 +12,7 @@
 //               no label or bubble may cover while it is in use, such as the dial of a scale
 //               (without an entry: all of a thing up to 76 x 92; null: nobody uses it, such as the
 //               wall beside a thing, so the thing next to it is taken)
+//   sheer     [kinds]: whoever is behind shows on them already, so they never open up (world/reveal.js)
 //   front     { kind: [other prop, how much later it is drawn] }: covers someone sitting in it
 //   boulders  { obstacle id: { size: [width, height, origin x, origin y], around, paint: (p, turn) => … }:
 //             what a boulder to push looks like here; `around` pixels are one turn (0 to 1)
