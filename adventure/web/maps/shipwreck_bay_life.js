@@ -1,7 +1,7 @@
 // What moves in Shipwreck Bay, and how the village changes with the story: ash after the fire, timber and
 // sailcloth while it is rebuilt, washing and a long table once people live there again. The state comes from the
 // server (trip.bay in stories/bay.py); everything else follows from the clock, so two cameras agree.
-import { BOTTLES } from './shipwreck_bay_props.js'
+import { BOTTLES, SAIL_HOLES } from './shipwreck_bay_props.js'
 
 const T = 24, TAU = Math.PI * 2, U = x => x * T + 12, V = y => y * T + 21
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hash = (n, k = 1) => { const s = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s) }
@@ -24,6 +24,29 @@ function pane({ art, t, dark }, u, v, w, h, seed) {
   if (dark < .05 || hash(seed, 5) < .15) return
   art.rect(u, v, w, h, `rgba(255,214,132,${Math.min(.95, dark * 1.2).toFixed(2)})`)
   art.glow(u + w / 2, v + h / 2, 15 + Math.sin(t * 2.3 + seed) * .8, '#ffc76a44')
+}
+// Shadows of hands: gull, crab, Magikarp, sleeping Snorlax, and for four hands a long Gyarados.
+const PATCHES = [['#5c8c8b', '#cfe0d6'], ['#a8644f', '#f1d9b8'], ['#7f8fb0', '#eef0ea'], ['#d3a548', '#7a4f2a'], ['#7d8f55', '#e6dfae'], ['#9a5f74', '#ecd9b4'], ['#5f7f9a', '#f1e2c2'], ['#c8604a', '#ffe3b0']]
+function shade({ art, t }, kind, x, y, ago) {
+  const c = '#2e1a14', q = Math.min(1, ago * 3), fade = ago > 4.4 ? 0 : 1, oval = (a, b, w, h) => art.oval(x + a, y + b, w * q, h * q, c), line = (a, b, d, e, w) => art.line(x + a * q, y + b * q, x + d * q, y + e * q, c, w)
+  if (!fade) return
+  if (kind === 0) { x += -34 + ago * 15; const f = Math.sin(t * 7) * 9; oval(0, 0, 8, 4); for (const s of [-1, 1]) { line(0, -1, s * 13, -7 + f * .5, 5); line(s * 13, -7 + f * .5, s * 25, -4 + f, 3) } line(6, -1, 12, 0, 3) }
+  else if (kind === 1) { x += Math.sin(t * 1.6) * 18; oval(0, 4, 14, 8); for (const s of [-1, 1]) { const f = Math.sin(t * 6 + s) * 2; line(s * 11, 1, s * 20, -8, 4); oval(s * 21, -12, 6, 5); line(s * 21, -13, s * (19 + f), -21, 3); line(s * 23, -13, s * (27 - f), -20, 3); for (let k = 0; k < 3; k++) line(s * (6 + k * 4), 9, s * (12 + k * 5), 16 + Math.sin(t * 9 + k) * 1.5, 2) } }
+  else if (kind === 2) {   // round, with a crown, a forked tail and a mouth that opens and shuts
+    const f = Math.abs(Math.sin(t * 4)) * 5; x += 4; y += Math.sin(t * 3) * 2
+    oval(-4, 0, 16, 12); oval(6, 0, 12, 7); for (let k = 0; k < 14; k++) { line(12 + k, -k * .9 - 1, 12 + k, -k * .2, 2); line(12 + k, k * .2, 12 + k, k * .9 + 1, 2) }
+    for (const d of [-5, 0, 5]) line(-4 + d * .5, -9, -3 + d, -21 + Math.abs(d) * .6, 4)
+    line(-17, -3, -23, -4 - f * .6, 4); line(-17, 3, -23, 4 + f * .6, 4); line(-14, 8, -20, 17, 2); line(-10, 10, -13, 19, 2); line(2, 9, 6, 16, 5)
+  }
+  else if (kind === 3) { const b = Math.sin(t * 1.8) * 1.4; oval(2, 7, 25, 14 + b); oval(-17, -5, 13, 11); line(-26, -11, -27, -20, 5); line(-9, -13, -7, -21, 5); oval(26, 16, 7, 5); oval(8, 18, 7, 4) }
+  else {
+    const p = k => [32 - k * 62, Math.sin(k * 7.4 + t * 1.2) * 12 * (1 - k * .5) + 4]
+    for (let k = 0; k < 26; k++) { const [a, b] = p(k / 26); oval(a, b, 3.4 + k * .16, 3.6 + k * .2) }
+    const nod = Math.max(0, Math.sin((ago - 1.4) * 3)) * (ago < 3.6 ? 4 : 0), [a, b] = p(1), h = b - 6 + nod
+    oval(a - 1, h, 10, 8); line(a - 6, h + 1, a - 16, h - 3, 5); line(a - 6, h + 5, a - 14, h + 8, 4)
+    for (const d of [-3, 3, 9]) line(a + d, h - 5, a + d + 4, h - 16, 4)
+    line(a - 13, h - 3, a - 19, h + 9, 2); line(33, 4, 42, -6, 4); line(33, 6, 43, 12, 4)
+  }
 }
 export const live = {
   // Four small sails on the pump; they stand still in a calm night.
@@ -60,6 +83,37 @@ export const live = {
     const [x, y] = BOTTLES[(r.n - 1) % BOTTLES.length], up = Math.min(1, r.ago * 2) * 13, w = Math.sin(t * 3) * 1.5
     art.glow(u + x, v + y - 8, 13, '#fff0c088')
     art.rect(u + x - 5 + w, v + y - 19 - up, 11, 9, '#2b2126'); art.rect(u + x - 4 + w, v + y - 18 - up, 9, 7, '#fbf0d6'); art.rect(u + x - 2 + w, v + y - 16 - up, 5, 1, '#8a7a68'); art.rect(u + x - 2 + w, v + y - 14 - up, 4, 1, '#8a7a68')
+  },
+  // The sail: holes until somebody sews, patches afterwards. After dark a lantern hangs behind it, and whoever
+  // plays with their hands sees the shadow on the cloth.
+  sb_sail(E, u, v) {
+    const { art, t, dark } = E, r = E.row('bay_sail'), n = r?.n || 0, ago = r?.ago ?? 99, sewn = ago < 1.6 && r?.shade === undefined
+    const breath = [0, 1, 2, 1][Math.floor(t * (sewn && n >= SAIL_HOLES.length ? 9 : 2.2)) % 4], lit = clamp((dark - .15) * 1.6, 0, 1)
+    E.sprite('sb_sailcloth', breath, u, v)
+    if (lit) {
+      const f = 1 + Math.sin(t * 5) * .02
+      for (const [w, h, a] of [[112, 48, .3], [90, 42, .3], [60, 34, .3], [30, 22, .3]]) art.oval(u + 61, v - 45, w / 2 * f, h / 2 * f, `rgba(255,206,120,${(a * lit).toFixed(2)})`)
+      if (r?.shade === undefined || ago > 4.4) art.rect(u + 58, v - 49, 7, 9, `rgba(255,244,200,${(lit * .9).toFixed(2)})`)
+      art.glow(u + 61, v - 45, 62, '#ffc76a55')
+    }
+    // Whoever walks behind the cloth shows on it.
+    const behind = E.people.filter(([a, b]) => a > u - 4 && a < u + 126 && b < v - 8 && b > v - 74)
+    if (behind.length) {
+      const c = E.c, hex = lit > .4 ? '#2e1a14' : '#b3a180'
+      c.save(); c.beginPath(); c.rect(u + 5, v - 69, 113, 45); c.clip()
+      for (const [a, b] of behind) { art.oval(a, b - 25, 11, 10, hex); art.rect(a - 7, b - 18, 14, 14, hex); art.rect(a - 6, b - 5, 5, 6, hex); art.rect(a + 1, b - 5, 5, 6, hex) }
+      c.restore()
+    }
+    SAIL_HOLES.forEach(([x, y], k) => {
+      const a = u + x, b = v + y + (breath - 1) * (y > -40 ? 1 : 0)
+      if (k >= n) { art.oval(a, b, 5, 4, '#8a7552'); art.oval(a, b, 4, 3, lit ? '#ffe9a8' : '#4c4034'); art.line(a + 3, b + 2, a + 6, b + 5, '#8a7552', 1); return }
+      const [hex, pale] = PATCHES[k], late = sewn && (k === n - 1), s = late ? Math.sin(Math.min(1, ago * 2) * Math.PI) * 2 : 0
+      art.rect(a - 8 - s, b - 6 - s, 16 + s * 2, 12 + s * 2, '#2b2126'); art.rect(a - 7 - s, b - 5 - s, 14 + s * 2, 10 + s * 2, hex)
+      for (let i = 0; i < 4; i++) { art.rect(a - 6 + i * 4, b - 7, 1, 3, '#f7ecd0'); art.rect(a - 6 + i * 4, b + 4, 1, 3, '#f7ecd0') }
+      if (k === 3) { art.oval(a - 1, b, 3.4, 2, pale); art.rect(a + 2, b - 2, 2, 4, pale) } else if (k % 3 === 0) { art.rect(a - 3, b - 1, 6, 1, pale); art.rect(a - 1, b - 3, 1, 6, pale) } else for (let i = -1; i < 2; i++) art.rect(a - 5 + (k % 3 === 1 ? i * 4 + 4 : 0), b + (k % 3 === 1 ? -3 : i * 3), k % 3 === 1 ? 2 : 10, k % 3 === 1 ? 6 : 1, pale)
+      if (late && ago < 1.2) art.line(a + 8, b, a + 16, b - 8 + ago * 8, '#f7ecd0', 1)
+    })
+    if (r?.shade !== undefined && ago < 5 && lit) shade(E, r.shade, u + 61, v - 45, ago)
   },
   // The washing is out when somebody lives here, by day and in dry weather.
   sb_wash({ art, t, dark, wet, trip }, u, v) {
@@ -237,4 +291,4 @@ function sea(E) {
   }])
 }
 export function scene(E) { ship(E); sea(E); swing(E); garden(E); handrail(E); played(E); rebuild(E); table(E); birds(E) }
-export const moving = [['sb_gangplank', 38, 32, 0], ['sb_farrail', 33, 31, 0], ['sb_mizzen', 29, 31, 0], ['sb_cover', 45, 28, 0], ['sb_timber', 46, 29, 0], ['sb_horse', 52, 29, 0], ['sb_table', 57, 37, 0]]
+export const moving = [['sb_gangplank', 38, 32, 0], ['sb_farrail', 33, 31, 0], ['sb_mizzen', 29, 31, 0], ['sb_cover', 45, 28, 0], ['sb_timber', 46, 29, 0], ['sb_horse', 52, 29, 0], ['sb_table', 57, 37, 0], ...[0, 1, 2].map(n => ['sb_sailcloth', 54, 13, n])]

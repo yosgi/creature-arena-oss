@@ -116,6 +116,14 @@ msgid "漂流瓶架"
 msgstr "Shelf of drift bottles"
 
 #: server/world/maps/shipwreck_bay.py
+msgid "补一针"
+msgstr "Sew a patch"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "晒帆场"
+msgstr "Sail yard"
+
+#: server/world/maps/shipwreck_bay.py
 msgid "坐进去"
 msgstr "Sit inside"
 

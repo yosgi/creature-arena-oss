@@ -15,6 +15,8 @@ function hull(p, cx, foot, r, h, hex) {   // a rowing boat, keel up
   for (let x = -r + 5; x <= r - 5; x++) p.set(cx + x, Math.round(foot - h * (1 - Math.abs(x / r) ** 2.7)) - 1, K(WOOD)[4])
 }
 const NAMES = [TEAL, RUST, '#7d8f55', '#5f7f9a', '#b58a3f', PALE]
+// Torn places in the great sail, from its first spar on.
+export const SAIL_HOLES = [[24, -58], [94, -34], [58, -30], [101, -60], [20, -33], [78, -62], [40, -45], [76, -44]]
 export const BOTTLES = [[-2, -22, '#5f9a86'], [12, -22, '#7fa6b8'], [26, -22, '#b58a4a'], [41, -22, '#6f8f5a'], [5, -5, '#8aa8a0'], [20, -5, '#5f7f9a'], [36, -5, '#9a6a4a'], [48, -5, '#6fa79a']]
 export const PROPS = {
   // ---- Salt works ----
@@ -70,6 +72,23 @@ export const PROPS = {
     for (const y of [-22, -5]) p.plank(-11, y, 71, 3, WOOD, 4)
     BOTTLES.forEach(([x, y, hex]) => { p.fill(x - 3, y - 11, 7, 11, hex, 3); p.fill(x - 3, y - 11, 2, 11, hex, 5); p.fill(x - 1, y - 15, 3, 4, hex, 2); p.fill(x - 1, y - 16, 3, 2, '#b58a5f', 4); p.fill(x, y - 8, 2, 6, CREAM, 4) })
     p.poly([[-15, -43], [-9, -51], [58, -51], [64, -43]], PALE, (x, y) => y < -49 ? 5 : (x + 90) % 13 === 0 ? 1 : 3); p.edge().shadow(24, 1, 38, 4)
+  }],
+  // Where sails dry and are mended: two spars and a yard. The cloth itself moves (shipwreck_bay_life.js).
+  sb_sail: [150, 100, 14, 90, p => {
+    for (const x of [-6, 121]) { p.post(x, -82, 6, 83, OLD); p.ball(x + 3, -83, 4, 3, OLD); p.line(x + (x < 0 ? -6 : 11), 1, x + 3, -24, OLD, 2, 3) }
+    p.plank(-12, -78, 144, 5, WOOD, 4); for (let k = 0; k < 9; k++) p.fill(2 + k * 14, -79, 3, 8, ROPE, k % 2 ? 4 : 3)
+    p.edge().shadow(61, 2, 66, 5)
+  }],
+  // Three breaths of wind in it: old canvas in long seams, slack at the foot. SAIL_HOLES are the torn places.
+  sb_sailcloth: [124, 70, 0, 74, (p, v) => {
+    for (let x = 4; x < 119; x++) {
+      const u = (x - 4) / 114, top = -73 + Math.abs(Math.sin(u * Math.PI * 8)) * 3, low = -17 - Math.sin(u * Math.PI) * 7 + Math.sin(u * 11 + v * 1.7) * 1.8
+      for (let y = Math.round(top); y < low; y++) {
+        const k = (y - top) / (low - top), fold = Math.sin(u * 15 + k * 2.2 + v * .8) * k, seam = (x + Math.round(k * 2)) % 19 === 0
+        p.set(x, y, K(SAIL)[clamp(Math.round(3.6 + fold * 1.1 - (k > .93 ? 1 : 0) - (seam ? 1.4 : 0) + (k < .08 ? 1 : 0) - (hash3(x >> 2, y >> 1, 77) < .05 ? .8 : 0)), 1, 5)])
+      }
+    }
+    p.edge()
   }],
   // Ribs of a much older ship, half under the sand, with a swing between two of them.
   sb_ribs: [196, 104, 18, 94, p => {

@@ -68,6 +68,54 @@ msgid "再转一圈，正对着家的方向。"
 msgstr "Once more round, and she points straight home."
 
 #: server/activities/bay_play.py
+msgid "破洞不大，补一块旧衬衫正好。"
+msgstr "A small hole. A piece of old shirt is just right."
+
+#: server/activities/bay_play.py
+msgid "针脚歪歪的，风可不在乎。"
+msgstr "The stitches are crooked. The wind does not mind."
+
+#: server/activities/bay_play.py
+msgid "这一块，是谁家的旧桌布？"
+msgstr "Whose old tablecloth was this one?"
+
+#: server/activities/bay_play.py
+msgid "补丁上还绣着一条小鱼。"
+msgstr "This patch has a little fish sewn on it."
+
+#: server/activities/bay_play.py
+msgid "风一吹，帆鼓起来，针差点飞了。"
+msgstr "A gust fills the sail and nearly takes the needle."
+
+#: server/activities/bay_play.py
+msgid "还剩两个洞。帆已经等不及了。"
+msgstr "Two holes left. The sail can hardly wait."
+
+#: server/activities/bay_play.py
+msgid "扎了一下手指。不疼，真的。"
+msgstr "Ouch, a finger. It does not hurt. Really."
+
+#: server/activities/bay_play.py
+msgid "最后一个洞也补好了！这面帆又能出海了。"
+msgstr "The last hole is closed! This sail can go to sea again."
+
+#: server/activities/bay_play.py
+msgid "两只手一扇，一只海鸥飞过整面帆。"
+msgstr "Two hands flap, and a gull flies across the whole sail."
+
+#: server/activities/bay_play.py
+msgid "十根手指，一只横着走的螃蟹。"
+msgstr "Ten fingers make a crab that walks sideways."
+
+#: server/activities/bay_play.py
+msgid "鱼嘴一张一合，是鲤鱼王！"
+msgstr "The mouth opens and shuts: Magikarp!"
+
+#: server/activities/bay_play.py
+msgid "两个拳头叠起来，是睡着的卡比兽。"
+msgstr "One fist on the other: Snorlax, fast asleep."
+
+#: server/activities/bay_play.py
 msgid "瓶子里是海的声音，还夹着一点笑声。"
 msgstr "The sound of the sea is in the bottle, with a little laughter in it."
 
@@ -137,3 +185,19 @@ msgstr "Knock. … Knock. Very softly, so as not to wake anyone."
 #: server/activities/bay_play.py
 msgid "两个人一起扳，舵轮转得飞快！"
 msgstr "Both of you pull, and the wheel spins like mad!"
+
+#: server/activities/bay_play.py
+msgid "两双手，拼出一条好长的暴鲤龙。它朝你们点了点头。"
+msgstr "Four hands make a long, long Gyarados. It nods at you both."
+
+#: server/activities/bay_play.py
+msgid "风灌满了整面帆，八块补丁一起鼓起来。"
+msgstr "The wind fills the whole sail, and all eight patches puff up."
+
+#: server/activities/bay_play.py
+msgid "一个拉紧，一个下针，一下子补好两块。"
+msgstr "One pulls tight, one sews: two patches at once."
+
+#: server/activities/bay_play.py
+msgid "比手影"
+msgstr "Make shadows"

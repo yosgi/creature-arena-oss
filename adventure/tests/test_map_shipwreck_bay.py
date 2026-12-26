@@ -120,6 +120,23 @@ class Things(Base):
         self.turn_to('bay_rope', 0)
         self.assertEqual(3, self.turn_to('bay_rope', 1)['turn'])
 
+    def test_patches_stay_on_the_sail_and_never_exceed_its_holes(self):
+        self.f.life.night = lambda now: False
+        self.assertEqual([1, 2, 3], [self.turn_to('bay_sail')['n'] for _ in range(3)])
+        self.assertEqual(5, self.turn_to('bay_sail', 1)['n'])  # two sew twice as fast
+        for _ in range(9):
+            row = self.turn_to('bay_sail')
+        self.assertEqual((bay_play.HOLES, str(bay_play.HOLES)), (row['n'], self.f.flags[bay_play.SAIL]))
+
+    def test_by_night_the_sail_shows_shadows_and_nobody_sews(self):
+        self.f.life.night = lambda now: True
+        rows = [self.turn_to('bay_sail') for _ in range(5)]
+        self.assertEqual([0, 1, 2, 3, 0], [r['shade'] for r in rows])
+        self.assertEqual({(0, '比手影')}, {(r['n'], r['verb']) for r in rows})
+        self.assertEqual(len(bay_play.SHADOWS), self.turn_to('bay_sail', 1)['shade'])
+        self.f.life.night = lambda now: False
+        self.assertNotIn('shade', self.turn_to('bay_sail'))
+
     def test_a_broken_save_starts_without_rope(self):
         for value in ('x', None, '-3', 7):
             self.f.flags[bay_play.ROPE] = value
