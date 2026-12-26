@@ -118,14 +118,15 @@ const CUES = [
   ['lake_sluice', .1, 'door', { pitch: -4, volume: .8 }], ['lake_sluice', .7, 'swim', { pitch: -6, volume: 1 }], ['lake_sluice', 2, 'swim', { pitch: -9, volume: .8 }], ['lake_sluice', 3.6, 'swim', { pitch: -7, volume: .6 }],
   ...FROGS.map((_, n) => ['lake_frogs', n * NEXT + HOP, 'splash', { pitch: 7 - n % 3 * 2, volume: .5 }]),
 ]
+const PLACE = { lake_bottles: [1260, 70], lake_sluice: [1008, 790], lake_frogs: [1128, 970] }, FAR = 360 // nobody hears it from further away
 const heard = new Map()
 // Each cue once for every touch.
 export function answerCues(state, me) {
-  const out = [], play = state.scene.play, plays = playsHere(state, me)
+  const out = [], play = state.scene.play, plays = playsHere(state, me), [x, y] = state.players[me].pos
   CUES.forEach(([id, after, cue, how], n) => {
     const row = play?.find(q => q.id === id), late = (row?.ago ?? 99) - after
     if (late < 0) heard.delete(n)
-    else if (late < 1 && !heard.has(n)) { heard.set(n, 1); if (plays) out.push([cue, how]) }
+    else if (late < 1 && !heard.has(n)) { heard.set(n, 1); const near = 1.25 - Math.hypot(x - PLACE[id][0], y - PLACE[id][1]) / FAR; if (plays && near > .05) out.push([cue, { ...how, volume: how.volume * Math.min(1, near) }]) }
   })
   return out
 }

@@ -51,6 +51,15 @@ def speed_of(f, who):
     return f.lake_walks.get(who, dict(speed=60))['speed']
 
 
+class Words(unittest.TestCase):
+    def test_the_welcome_tells_of_rain_only_while_it_rains(self):
+        f = field(NET_SPOT, **FREE, **{LAPRAS: 'yes'})
+        for sky in ('晴', '小雨'):
+            f.sky = sky
+            told = str(f.lake_point(0, 'lake_welcome', 'x'))
+            self.assertEqual(sky == '小雨', '雨点' in told, sky)
+
+
 class Walks(unittest.TestCase):
     def watch(self, f, done, step=.075, limit=40, read=True):
         """Let time pass and look at every step of everybody. Returns the points of each creature."""

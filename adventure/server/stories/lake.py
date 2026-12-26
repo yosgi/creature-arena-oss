@@ -209,8 +209,9 @@ class LakeStory(LakeStage):
                 buttons = self.fight_buttons(i)
         elif key == 'lake_welcome':
             title = '新的同行伙伴'
+            # The rain round Suicune only begins near the landing: say it falls only where it does.
             rows = (('A', '以后就是一家人啦，拉普拉斯！'), ('旁白', '天色暗了下来，细细的雨点落在湖面上。拉普拉斯抬起头，朝湖心叫了一声。')
-                    if not self.lake_cleared() else ('旁白', '拉普拉斯抬起头，朝湖心轻轻叫了一声。'),
+                    if rainbow and not self.lake_cleared() else ('旁白', '拉普拉斯抬起头，朝湖心轻轻叫了一声。'),
                     ('B', '水君就在那座小岛上。想去的话，走到水边骑上拉普拉斯，两个人一起过去。今天不去也没事，它又不会跑。') if not self.lake_cleared()
                     else ('B', '以后要过湖，走到水边叫它一声就行。'))
         elif key == 'spring':
