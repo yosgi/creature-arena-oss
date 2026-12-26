@@ -275,10 +275,6 @@ msgid "再梳一下"
 msgstr "Comb again"
 
 #: server/stories/fog.py
-msgid "再待一会儿"
-msgstr "Stay a little longer"
-
-#: server/stories/fog.py
 msgid "脚印在水边断了，得去下游接上。"
 msgstr "The footprints stop at the water. We have to pick them up again downstream."
 
@@ -317,6 +313,14 @@ msgstr "Hello? …Anybody there?"
 #: server/stories/fog_data.py
 msgid "雾从桥底涌上来。喊出去的话，一声也没有回来。"
 msgstr "Mist wells up from under the bridge. You call out, and nothing comes back."
+
+#: server/stories/fog_data.py
+msgid "……这不是桥头。前面有嗡嗡的声音。"
+msgstr "…This isn’t the bridge. Something is humming up ahead."
+
+#: server/stories/fog_data.py
+msgid "……这不是桥头。有人在喊谁的名字。"
+msgstr "…This isn’t the bridge. Somebody is calling a name."
 
 #. said by 双弹瓦斯
 #: server/stories/fog_data.py
@@ -721,8 +725,8 @@ msgid "你是最小的那只。前面空着一个位置，挡上去。"
 msgstr "You are the smallest one. There is an empty place in front. Go and fill it."
 
 #: server/stories/fog_data.py
-msgid "你也是小瓦斯弹。跟着最小的那只，往前去。"
-msgstr "You are a little Koffing, too. Follow the smallest one to the front."
+msgid "你也是小瓦斯弹。左边也空着一个位置，和它一起挡上去。"
+msgstr "You are a little Koffing too. There is a gap on the left. Fill it, and guard the way together."
 
 #: server/stories/fog_dream.py
 msgid "……是你的脚步声。"
@@ -844,6 +848,36 @@ msgstr "…There is nothing?"
 #: server/stories/fog_folk.py
 msgid "对呀！刚才还有的！"
 msgstr "Right! There was a moment ago!"
+
+#. said by 珠姨
+#: server/stories/fog_folk.py
+msgid "来，往里站，别淋着。"
+msgstr "Come, stand further in, or you’ll get wet."
+
+#. said by A
+#: server/stories/fog_folk.py
+msgid "您也在躲雨？"
+msgstr "Are you waiting out the rain too?"
+
+#. said by 珠姨
+#: server/stories/fog_folk.py
+msgid "我来收雾的。雾没来，雨倒来了。"
+msgstr "I came to gather mist. No mist, but plenty of rain."
+
+#. said by 珠姨
+#: server/stories/fog_folk.py
+msgid "坐会儿吧，雾还睡着呢。"
+msgstr "Sit a while. The mist is still asleep."
+
+#. said by A
+#: server/stories/fog_folk.py
+msgid "雾也要睡觉？"
+msgstr "Mist has to sleep?"
+
+#. said by 珠姨
+#: server/stories/fog_folk.py
+msgid "中午最爱睡。我呀，就等它醒。"
+msgstr "Noon is its favourite time. Me, I just wait till it wakes."
 
 #: server/stories/fog_folk.py
 msgid "这只铃三天没上油，嗓子就哑了。跟我一样。"
