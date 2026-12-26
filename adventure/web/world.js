@@ -958,7 +958,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(aside) [a,b]=aside
     // Whoever stands in a conversation looks at the one who speaks.
     const line=free && !aside && !p.moving && p.region===region ? talks[i]||talks[0] : null, subject=line && s.scene.trip?.spots?.find(o=>o.id===about)
-    const face=aside ? aside[3] : line ? lookAt(line,i,[a,b],pos.map((q,k)=>s.players[k].region===region?q:null),subject&&[subject.x*24+12,subject.y*24+12]) ?? p.face : p.face
+    const face=aside ? aside[3] : line ? lookAt(line,i,[a,b],pos.map((q,k)=>s.players[k].region===region?q:null),subject&&(subject.lake?[subject.px,subject.py]:[subject.x*24+12,subject.y*24+12])) ?? p.face : p.face
     const step=p.moving||aside?.[2]||!indoor && meadow.stepping(i)?t*(p.sneak?6:10):null, still=q=>q.region===region && !q.ride && !q.battling
     const held=(free && !indoor && !meadow.dozing(s,i,t) ? meadow.holds(art,c,s,i,pos,face,step,t) : null) || (free ? withBlanket(s.scene.trip,i,pos.map((q,k)=>k===i?[a,b]:s.players[k] && still(s.players[k])?q:null),a,face,step,t) : null)
     if(held?.x) a=held.x
@@ -986,7 +986,8 @@ export function drawView(c,s,me,w,h,t,cam) {
         hints[i].below=fishing ? pick.at[1]*24+12>b+4 : !!door
         if(door){ labels.keepFree(door); labels.keepFree(boards.doorSign(map,nameOf,pick.id,document.documentElement.classList.contains('big-text'))) }
         // Whoever the hint is about stays in view, large ones too (Ampharos below the lighthouse).
-        if(pick.kind==='spot' && pick.id?.site){ const [u,v]=pick.at.map(n=>n*24+12); hints[i].below=v<=b+4; labels.keepFree([u-15,v-40,u+15,v+4]) }
+        if(pick.kind==='spot' && pick.id?.site){ const [u,v]=pick.at.map(n=>n*24+12); hints[i].below=v<=b+4; labels.keepFree([u-15,v-40,u+15,v+4])
+          if(s.scene.trip?.spots?.find(o=>o.id===pick.id.site)?.trainer!=null)hints[i].head=[u,v-42] }
       }
       if(R.room && Number.isInteger(pick?.id?.prop))rooms.about(R.room,pick.id.prop).forEach(labels.talkedAbout)
       if(at)labels.keepFree(detail.usedThing(index.regionIds?.[region],pick.id.play,look(region),at[0]*24+12,at[1]*24+21)?.free)

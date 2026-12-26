@@ -209,7 +209,11 @@ export function placeHints(c, rows, size) {
     // further aside or lower when the friend or the face of somebody is in the way. A place is kept as
     // long as it is free, so it does not go to and fro.
     const open = [...cur.rects, ...cur.houses], solid = r.below ? [...open, ...cur.still] : open
-    const near = !r.below ? [] : UNDER.map(ring => ring.map(([u, n]) => [left + u, low + line(n)]).filter(([u, v]) => inside(u, v, w, HIGH) && !blocked(u, v, w, HIGH, solid))).find(ring => ring.length) || []
+    // head: over whom it is about (feet x and the top of the head). Before it goes far below, where it would
+    // seem to belong to somebody else, it stands there.
+    const rings = UNDER.map(ring => ring.map(([u, n]) => [left + u, low + line(n)]))
+    if (r.head) rings.splice(1, 0, [0, -14, 14, -28, 28].map(u => [r.head[0] - w / 2 + u, r.head[1] - HIGH - 2]))
+    const near = !r.below ? [] : rings.map(ring => ring.filter(([u, v]) => inside(u, v, w, HIGH) && !blocked(u, v, w, HIGH, solid))).find(ring => ring.length) || []
     const corners = near.length ? near : [[left, top], [left, top - line(1)], [left, low], ...beside(top), ...beside(top + 14), ...beside(r.y - 22),
       [left - 14, low], [left + 14, low], [left - 28, low], [left + 28, low], [left, top - line(2)], [left, low + line(1)], [left, top - line(3)], [left, low + line(2)]]
     const [u, v] = settle('hint' + (both ? 'both' : rows.indexOf(r)) + (near.length ? 'below' : ''), r.x, r.y, w, HIGH, corners, spoils, near.length ? solid : open)
