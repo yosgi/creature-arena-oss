@@ -7,17 +7,16 @@ Each talk has at most three lines, and the rest is behind "talk more"; pictures 
 enough to know where to go without reading.
 """
 from i18n import say
-from creatures.field_data import ability
 from stories.bay_brigade import EGGS, BayBrigade
 from stories.bay_data import (ASK, AUNT, BAY, BEFORE, BELL, BOX, BYE, CARDS, CARP,
                               CARP_LEVEL, CARP_REACH, COOL, DAMAGE, DAY, DOUSED, DOWN, EAST,
-                              ELDER, FAREWELL, FIRE, FREE, GIVEN, GYARADOS, HIDE, HOLD, HOME,
-                              HOMECOMING, HOUSES, HOUSE_NAME, INTRO, JOINED, LAMP, LANES, LIZI,
-                              LOOKS, MAN, MAST, MET, NORTH, PAIL, PANELS, PARTING, PATCH, PHOTO, PIER_HEAD,
-                              PLACE, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, STORY, TABLE,
-                              TABLE_DAY, TALK,
+                              ELDER, FAREWELL, FIRE, FREE, GIVEN, GYARADOS, HOLD, HOME,
+                              HOMECOMING, HOUSES, HOUSE_NAME, INTRO, JOINED, LAMP, LANES, LIVED_IN, LIZI,
+                              LOOKS, MAN, MAST, MET, NORTH, PAIL, PANELS, PARTING, PATCH, PHOTO,
+                              PLACE, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, SLEPT, STORY, TALK,
                               VILLAGERS, WAIT_AT, WATERED, WATER_REACH, WEST, WON)
 from stories.bay_folk import HOSTS_AT, KEYS, REFUGE, BayFolk
+from stories.bay_ground import BayGround
 from stories.bay_scenes import BayScenes, bay_hush
 from stories.bay_talks import BayTalks
 from stories.episode import Episode, Once
@@ -54,7 +53,7 @@ def register(places):
     spot(BELL, HOLD, 9, 6, '铜钟')
 
 
-class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade):
+class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
     def init_bay(self):
         self.bay_scene = None  # scene: dict(kind, at, seats)
         self.bay_beam = None  # the current beam: dict(n, at, lane, charge, sweep, px)
@@ -76,9 +75,12 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade):
         self.bay_shower = 0  # rain until
         self.bay_ask = 0  # open the ASK page after the second beam
         self.bay_away = [False, False]  # left the bay since the farewell
-        self.bay_empty = False  # everyone has been on another map since the farewell
+        self.bay_empty = ''  # 'away': everyone has been on another map since the farewell; 'slept': a night in a room
+        self.bay_seen_on = None  # the day somebody was last out of doors here
+        self.bay_thirst = [0, 0]  # waits until then to put out the straw (bay_brigade.py)
         self.bay_left = None  # when Gyarados agreed to come along
         self.init_bay_folk()
+        self.init_bay_ground()
 
     def bay_rescued(self):
         return sum(k in self.flags for k in SITES)
@@ -134,7 +136,7 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade):
             return 99
         try:
             days = max(0, self.life.day(self.now)-int(self.flags.get(DAY, 0)))
-            return max(days, max(REPAIR)+1) if HOME in self.flags else days
+            return max(days, max(REPAIR)+1) if HOME in self.flags and SLEPT not in self.flags else days
         except (TypeError, ValueError):
             return 99
 
@@ -158,19 +160,24 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade):
             self.flags[GYARADOS] = '暴鲤龙让开航道。小鱼跟在它身后。'
 
     def bay_target(self):
-        """How the houses should look for the current progress."""
+        """How the houses should look for the current progress. Pictures, words, doors and the people who
+        live there all go by this one answer (bay_state)."""
         if self.bay_phase() == 'before':
             return list(BEFORE)
         if self.bay_calm() and (RAIN in self.flags or self.bay_legacy()):
             day = self.bay_days()
-            return ['fixed' if day >= n or self.bay_saved(k) else 'mend' if day and day >= n-1 else 'out'
-                    for k, n in enumerate(REPAIR)]
-        return ['out' if self.bay_saved(k) else state for k, state in enumerate(DAMAGE[self.bay_rescued()])]
+            return ['whole' if self.bay_saved(k) == 'whole' else 'fixed' if day >= n else
+                    self.bay_saved(k) or ('mend' if day and day >= n-1 else 'out') for k, n in enumerate(REPAIR)]
+        return [self.bay_saved(k) or state for k, state in enumerate(DAMAGE[self.bay_rescued()])]
 
     def bay_state(self, n):
         if self.bay_houses is None:
             self.bay_houses = self.bay_target()
         return self.bay_houses[n]
+
+    def bay_lived_in(self, n):
+        """Whether hut n has a roof and an open door again."""
+        return self.bay_calm() and not self.bay_burning() and self.bay_state(n) in LIVED_IN
 
     def bay_set_house(self, n, state):
         if self.bay_state(n) != state:
@@ -199,20 +206,16 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade):
         if key == PATCH:
             return phase == 'calm'
         if key in HOUSES:
-            # A repaired hut can be entered; its door takes over (stories/homes.py).
-            return not (self.bay_calm() and self.bay_state(HOUSES.index(key)) == 'fixed')
+            # A hut with a roof can be entered; its door takes over (stories/homes.py).
+            return not self.bay_lived_in(HOUSES.index(key))
         return True
 
     def bay_stand(self, key):
         """Cell of a villager in this stage, or None for the registered place."""
-        phase = self.bay_phase()
-        if phase == 'ready' or phase == 'rain' and RAIN not in self.flags:
-            return HIDE.get(key)
-        if self.bay_calm():
-            if key in self.bay_pair:
-                x, y = self.bay_pair[key].pos
-                return (x-TILE/2)/TILE, (y-TILE/2)/TILE
-        return None
+        if key not in self.bay_pair:
+            return None
+        x, y = self.bay_pair[key].pos
+        return (x-TILE/2)/TILE, (y-TILE/2)/TILE
 
     def bay_point(self, point):
         """A place for the client: look and position of villagers, exclamation marks, and the
@@ -260,19 +263,7 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade):
         return point
 
     def bay_waters(self, i):
-        return ability(self.players[i]['lead']) == '渡水' and self.flags.get(WATERED) != str(self.life.day(self.now))
-
-    def bay_walls(self, z):
-        """The pier is closed before all three rescues, and nobody can step into a burning fire. Later
-        the long table stands on the shore."""
-        if z != BAY:
-            return set()
-        if self.bay_calm():
-            return set(TABLE) if self.bay_days() >= TABLE_DAY else set()
-        out = set() if self.bay_cleared() else {(x, y) for x, y in VILLAGE_PIER if y > PIER_HEAD[1]}
-        if self.bay_visible(FIRE):
-            out.add((SPOTS[FIRE]['x'], SPOTS[FIRE]['y']))
-        return out
+        return self.bay_can_pour(i) and self.flags.get(WATERED) != str(self.life.day(self.now))
 
     def bay_bars(self, i, gate):
         if not self.bay_hold_shut(gate['to']):
@@ -348,6 +339,8 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade):
                    wait=self.bay_offer(), ask=any(p and p[0] == HOMECOMING for p in self.panel),
                    child=self.bay_child(), carp=self.shared_story_claimed(CARP),
                    hold=self.bay_hold_shut(HOLD), back=self.bay_back(i))
+        out['things'] = sorted(self.bay_things or ())
+        out['walls'] = sorted(self.bay_walls(BAY))  # followers keep out of them, too (web/world/motion.js)
         if PAIL in self.flags:
             out['pails'] = self.bay_pails()
         if FIRE in self.bay_work:
@@ -464,12 +457,13 @@ EPISODE = Episode(
     resolve=lambda f, i, key, cmd: f.bay_resolve(i, key, cmd),
     talk=lambda f, i, resident: f.bay_talk_to(i, resident),
     start=lambda f: f.init_bay(),
-    tick=lambda f, dt: (f.tick_bay_folk(dt), f.tick_bay_pails(), f.tick_bay())[2],
+    tick=lambda f, dt: (f.tick_bay_ground(), f.tick_bay_folk(dt), f.tick_bay_brigade(), f.tick_bay())[3],
     shares={GYARADOS: JOINED},
     after_battle=lambda f, trial, outcome: f.bay_trial_result(trial, trial.site['id'], outcome),
     results={'bayStory': lambda f, i, key: f.bay_after_result(i, key)},
     people=guards,
     walls=lambda f, z: f.bay_walls(z),
+    wild_walls=lambda f, z: f.bay_walls(z),
     bars=lambda f, i, gate: f.bay_bars(i, gate),
     holds=lambda f, i: f.bay_held(i),
     # From the win to the farewell, as long as someone is there to see it.

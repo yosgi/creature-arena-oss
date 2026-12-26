@@ -57,13 +57,18 @@ class BrigadeTest(BayStoryTest):
         f = self.brigade()
         for n in SAVABLE:
             self.assertEqual('泼水', f.nearest(0, HOUSES[n])['verb'])
+            before = f.bay_state(n)
             self.wet(n)
-            self.assertEqual('out', f.bay_state(n))
+            # Water never makes a house look worse; one without a fire stays as it is.
+            self.assertEqual({'burning': 'saved', 'whole': 'whole'}[before], f.bay_state(n))
         for key in SITES:
             f.flags[key] = 'x'
-            self.assertEqual(['out']*3, [f.bay_target()[n] for n in SAVABLE])
+            self.assertEqual(['saved', 'saved', 'whole'], [f.bay_target()[n] for n in SAVABLE])
         f.flags.update({GYARADOS: 'x', RAIN: 'x', bay_data.DAY: str(f.life.day(f.now))})
-        self.assertEqual(['fixed']*3, [f.bay_target()[n] for n in SAVABLE])
+        self.assertEqual(['saved', 'saved', 'whole'], [f.bay_target()[n] for n in SAVABLE])
+        f.bay_houses = None
+        self.assertEqual([True]*3, [f.bay_lived_in(n) for n in SAVABLE])
+        self.assertEqual([False]*2, [f.bay_lived_in(n) for n in (0, 2)])
         self.assertEqual(['out']*2, [f.bay_target()[n] for n in (0, 2)])
 
     def test_no_house_is_saved_before_the_brigade(self):
@@ -89,14 +94,14 @@ class BrigadeTest(BayStoryTest):
             if f.bay_beam and f.bay_beam['n'] != flying:
                 lanes.add(f.bay_beam['lane'])
         self.assertFalse(lanes & {'house%d' % n for n in SAVABLE}, lanes)
-        self.assertEqual(['out']*3, [f.bay_state(n) for n in SAVABLE])
+        self.assertEqual(['saved', 'saved', 'whole'], [f.bay_state(n) for n in SAVABLE])
 
     def test_saved_houses_survive_a_restart(self):
         self.brigade()
         self.wet(1)
         f = self.restore()
         self.assertTrue(f.bay_saved(1))
-        self.assertEqual('out', f.bay_target()[1])
+        self.assertEqual('saved', f.bay_target()[1])
 
     def test_a_scene_left_after_the_fire_still_counts(self):
         f = self.burning()
@@ -169,3 +174,90 @@ class BrigadeTest(BayStoryTest):
         self.assertEqual(['feet', ''], self.f.bay_pails())
         egg = eggs.TABLE[EGG]
         self.assertEqual(('worn', 'beside', 'beside'), tuple(egg.who[k] for k in ('squirtle', 'lapras', 'blastoise')))
+
+    def begin(self):
+        f = self.burning()
+        self.lead('squirtle')
+        self.put(0, 45, 32)
+        f.act(0, 'site', FIRE)
+        self.assertIsNotNone(f.egg_scene)
+        return f
+
+    def counted(self):
+        f = self.f
+        return [DOUSED in f.flags, BRIGADE in f.flags, bay_data.PAIL in f.flags, f.egg_seen(EGG), not f.bay_visible(FIRE)]
+
+    def test_all_of_it_is_written_in_one_step(self):
+        f = self.begin()
+        for _ in range(400):
+            f.tick(.05)
+            self.assertIn(self.counted(), ([False]*5, [True]*5))
+            if not f.egg_scene:
+                break
+        self.assertEqual([True]*5, self.counted())
+
+    def test_cut_off_at_any_moment_it_can_be_done_again_or_counts(self):
+        """The server stops, or another partner comes to the front, again and again."""
+        for cut in ('restart', 'swap'):
+            for n in range(0, 44, 3):
+                self.tearDown()
+                self.setUp()
+                f = self.begin()
+                self.run_for(n*.25)
+                if cut == 'restart':
+                    f = self.restore()
+                    f.offline[:] = [False, False]
+                    f.grace = [f.now+1e6]*2
+                elif f.egg_scene:
+                    f.books[0].append(dict(f.books[0][0], form='charmander'))
+                    f.party[0].append(len(f.books[0])-1)
+                    f.manage(0, ['lead', len(f.books[0])-1])
+                self.run_for(12)
+                done = self.counted()
+                self.assertIn(done, ([False]*5, [True]*5), (cut, n))
+                if not done[0]:
+                    self.lead('squirtle', 0)
+                    self.put(0, 45, 32)
+                    f.act(0, 'site', FIRE)
+                    self.assertIsNotNone(f.egg_scene, (cut, n))
+
+    def test_pressing_during_the_news_of_a_present_only_waits(self):
+        f = self.burning()
+        self.lead('squirtle')
+        self.put(0, 45, 32)
+        f.gains[0] = (f.now, f.now)
+        for _ in range(3):
+            f.act(0, 'site', FIRE)
+            self.run_for(.4)
+        self.assertEqual([False]*5, self.counted())
+        self.run_for(9)
+        self.assertIsNotNone(f.egg_scene)
+
+    def test_every_partner_with_water_can_do_it(self):
+        from creatures.field_data import FORMS, ability
+        self.assertLessEqual({k for k in FORMS if ability(k) == '渡水'}, set(eggs.TABLE[EGG].who))
+
+    def test_the_words_fit_a_saved_house(self):
+        f = self.brigade()
+        self.wet(1)
+        self.run_for(2)
+        self.open(0, HOUSES[1])
+        self.assertIn('保住了', self.lines(0)[0])
+
+    def test_the_slower_one_of_two_gets_no_page(self):
+        f = self.brigade()
+        f.players[1].update(region=BAY)
+        for _ in range(4):
+            for i in (0, 1):
+                self.at(i, HOUSES[1])
+                f.act(i, 'site', HOUSES[1])
+            self.run_for(.35)
+        self.assertEqual([None, None], f.panel)
+
+    def test_the_bucket_stays_on_in_the_rooms_of_the_bay(self):
+        f = self.quiet_village()
+        self.water()
+        for z in sorted(bay_data.WITHIN):
+            self.put(0, 5, 6, z=z)
+            self.run_for(.1)
+            self.assertEqual(['head', ''], f.bay_pails(), z)

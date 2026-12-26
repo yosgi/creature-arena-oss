@@ -151,10 +151,13 @@ function overdue(t) {
   lacking = t - LATE + .012
   return true
 }
+const shown = []
 function hutState(b, now, n) {
   // Switch to the soaked look as each fire dies, or the whole row would change when the rain ends.
   const state = FIRES[b.houses[n]] && heat(b, now, n) < .35 ? 'out' : b.houses[n]
-  return A.hasHut(n, state) ? state : ['burning', 'collapsed', 'charred', 'out', 'mend', 'fixed', 'whole'].find(k => A.hasHut(n, k))
+  if (A.hasHut(n, state)) return shown[n] = state
+  // Until it is baked, the hut stays as it was; never another state that happens to be there.
+  return A.hasHut(n, shown[n]) ? shown[n] : undefined
 }
 export function hutPicture(b, now, n) {
   const state = hutState(b, now, n), im = state && A.hut(null, n, state)
@@ -163,7 +166,8 @@ export function hutPicture(b, now, n) {
 function house(art, c, b, now, t, n, x, y, people) {
   const sheet = art.imgs['world-houses']
   if (!sheet) return
-  const state = hutState(b, now, n) || overdue(t) && b.houses[n]
+  let state = hutState(b, now, n)
+  if ((!state || shown[n] !== b.houses[n] && !FIRES[b.houses[n]]) && !A.hasHut(n, b.houses[n]) && overdue(t)) state = b.houses[n]
   if (!state) return // nothing under the entry fade
   const age = now - b.houseAt[n], hit = b.houseAt[n] > 0 && age >= 0 && age < 1.6 && FIRES[b.houses[n]]
   const fire = heat(b, now, n)
@@ -187,7 +191,7 @@ function house(art, c, b, now, t, n, x, y, people) {
       if (hash(j + 3) < fire) art.rect(x + (hash(j * 5 + n) - .5) * 80 + Math.sin(a * 7 + j) * 6 + a * 16, y - 30 - a * 92, 2, 2, a < .5 ? '#ffd35a' : '#ff8a35')
     }
   }
-  if (state === 'out' && (b.rained ? b.day < 1 : true)) smoke(c, 'white', x, y - 46, t * .8, 6, .62, n * 5 + 2, 70)
+  if ((state === 'out' || state === 'saved') && (b.rained ? b.day < 1 : true)) smoke(c, 'white', x, y - 46, t * .8, 6, .62, n * 5 + 2, 70)
   if (state === 'mend') for (const [dx, d] of [[-10, 0], [22, .5]]) {
     // Splinters from hammering.
     const a = (t * 1.1 + d) % 1
@@ -678,7 +682,7 @@ function villager(art, c, objects, b, s, now, t, people) {
   }
   const m = glide(s.id, ...goal, speed, t), at = [m.x, m.y]
   const table = s.part === 'supper' && !m.moving && !near
-  const face = m.moving ? m.face : table ? toward([px(59), px(37)], ...at) : near ? toward(near, ...at) : s.id === 'bay_elder' && b.phase !== 'burn' ? toward([px(51.4), px(39)], ...at) : burning ? toward([px(51.4), px(39)], ...at) : 0
+  const face = m.moving ? m.face : table ? toward([px(58), px(37)], ...at) : near ? toward(near, ...at) : s.id === 'bay_elder' && b.phase !== 'burn' ? toward([px(51.4), px(39)], ...at) : burning ? toward([px(51.4), px(39)], ...at) : 0
   const cheer = wet && !b.scene?.done && t % 1.1 < .45 ? Math.sin(t % 1.1 / .45 * Math.PI) * 6 : 0
   objects.push([m.y, () => {
     const [x, y] = at
@@ -823,7 +827,7 @@ export function lights(stageNow) {
   HUTS.forEach(([i, j], n) => {
     const x = i * T + 12, y = j * T + 21, k = heat(b, now, n), state = b.houses[n]
     if (k > .1) out.push({ x, y: y - 30, r: state === 'charred' ? 50 * k : 92 * k, color: '#ff8436', flicker: true })
-    else if (state === 'whole' || state === 'fixed') out.push({ x: x - 27, y: y - 20, r: 30, color: '#ffbd52' }, { x: x + 27, y: y - 20, r: 30, color: '#ffbd52' })
+    else if (state === 'whole' || state === 'saved' && b.phase === 'calm' || state === 'fixed') out.push({ x: x - 27, y: y - 20, r: 30, color: '#ffbd52' }, { x: x + 27, y: y - 20, r: 30, color: '#ffbd52' })
     else if (state === 'mend') out.push({ x, y: y - 20, r: 34, color: '#ffc768', flicker: true })
   })
   if (b.fire && !(b.scene?.kind === 'rain' && now - b.scene.at > 5)) out.push({ x: px(46), y: px(32) - 8, r: 46, color: '#ff8436', flicker: true, glow: .5 })
@@ -874,7 +878,7 @@ export function camera(trip, me, cx, cy, t, together, h = 252) {
 // ---- Baking hut sprites ahead ----
 // The current look and the ones it can turn into, one after the other in the sprite
 // worker; done within a second of entering the bay.
-const NEXT = { whole: ['burning', 'collapsed'], burning: ['collapsed', 'out'], collapsed: ['out'], charred: ['out'], out: ['mend'], mend: ['fixed'], fixed: [] }
+const NEXT = { whole: ['burning', 'collapsed'], burning: ['collapsed', 'out', 'saved'], saved: ['fixed'], collapsed: ['out'], charred: ['out'], out: ['mend'], mend: ['fixed'], fixed: [] }
 let baking = false
 function prepare(art, b) {
   if (baking || !art.imgs['world-houses']) return

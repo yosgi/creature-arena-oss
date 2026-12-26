@@ -132,6 +132,10 @@ msgid "扑灭了路口的小火。"
 msgstr "We put out the small fire by the crossroads."
 
 #: server/stories/bay_brigade.py
+msgid "{mon}吸了一大口水，马上就来！"
+msgstr "{mon} takes in a big mouthful of water. Just a moment!"
+
+#: server/stories/bay_brigade.py
 msgid "消防队保住了{n}间屋子。"
 msgstr "Houses saved by the fire brigade: {n}."
 
@@ -428,6 +432,11 @@ msgstr "We can look after the village ourselves. A father ought to go and see ho
 msgid "暴鲤龙把头低下来，一直低到栈桥边，背正好和木板一样高。"
 msgstr "Gyarados lowers its head, lower and lower, all the way to the pier, until its back is level with the planks."
 
+#. said by 海生婶
+#: server/stories/bay_data.py
+msgid "睡醒啦？它天没亮就守在栈桥边，一直朝你们的门口望。"
+msgstr "Awake? It has been by the pier since before dawn, watching your door the whole time."
+
 #. said by 旁白
 #: server/stories/bay_data.py
 msgid "木箱少了一整排，地上只剩拖过的印子。留下的那只空箱子里，全是小小的抓痕。"
@@ -489,8 +498,16 @@ msgid "天黑以后，灯塔台阶上亮起一道光，一直照着北边。"
 msgstr "After dark, a light comes on at the lighthouse steps. It shines to the north, all night long."
 
 #: server/stories/bay_data.py
-msgid "门从里面顶住了。屋里的人喊：别管我们，快离海边远一点！"
-msgstr "The door is barred from inside. Someone shouts: Never mind us! Get away from the water, quick!"
+msgid "门窗都关严了，屋里没人。火还没烧到这一间。"
+msgstr "Doors and shutters are closed, and nobody is inside. The fire has not reached this one yet."
+
+#: server/stories/bay_data.py
+msgid "墙和屋顶都浇透了，火星落上来就灭。"
+msgstr "Walls and roof are soaked. Every spark that lands goes out."
+
+#: server/stories/bay_data.py
+msgid "保住了！屋檐熏黑了一圈，门还是好好的。"
+msgstr "Saved! The eaves are black with soot, but the door is as good as ever."
 
 #: server/stories/bay_data.py
 msgid "火已经烧到屋顶了，门口烫得站不住人，进不去。"
@@ -505,8 +522,8 @@ msgid "只剩几根烧黑的柱子，灰还是烫的。"
 msgstr "Only a few black posts are left. The ashes are still hot."
 
 #: server/stories/bay_data.py
-msgid "火灭了，木头上冒着白烟。雨水顺着焦黑的木板往下滴。"
-msgstr "The fire's out. White smoke rises from the wood, and rain drips down the blackened planks."
+msgid "火灭了。焦黑的木板摸上去还是潮的。"
+msgstr "The fire is out. The charred boards are still damp to the touch."
 
 #: server/stories/bay_data.py
 msgid "新木板的味道很好闻。梯子靠在墙边，今天还要接着修。"
@@ -629,8 +646,8 @@ msgid "晚饭多煮了两碗。总会有人来的。"
 msgstr "I made two extra bowls for supper. Somebody always turns up."
 
 #: server/stories/bay_folk.py
-msgid "坐坐坐，碗不够就轮着用。"
-msgstr "Sit, sit! If we run out of bowls, we take turns."
+msgid "来来来，碗不够就轮着用。"
+msgstr "Come, come! If there are not enough bowls, we take turns."
 
 #: server/stories/bay_folk.py
 msgid "今天的汤里有盐田的盐，有菜地的葱。"
@@ -741,8 +758,8 @@ msgid "窗户要开大一点，我跟他说好了。"
 msgstr "I'm getting a bigger window. He promised."
 
 #: server/stories/bay_folk.py
-msgid "我坐这儿，这儿看得见它。"
-msgstr "This is my seat. You can see it from here."
+msgid "我站这儿，这儿看得见它。"
+msgstr "I stand here. From here I can see it."
 
 #: server/stories/bay_folk.py
 msgid "它闻到汤味了！你看水面，在冒泡。"
@@ -777,8 +794,8 @@ msgid "我喝一碗就走，灯还等着我点呢。"
 msgstr "One bowl and I'm off. My lamp's waiting to be lit."
 
 #: server/stories/bay_folk.py
-msgid "往东看，那条水路多亮。以前可没人坐在这儿看。"
-msgstr "Look how the water shines. Nobody ever used to sit here and watch it."
+msgid "往东看，那条水路多亮。以前可没人站在这儿看。"
+msgstr "Look east, how bright that way across the water is. Nobody used to stand here and look."
 
 #: server/stories/bay_folk.py
 msgid "我不睡，我看着。你们睡。"
@@ -789,8 +806,8 @@ msgid "它不在，水面好平。我给它留了一碗，凉了我就替它喝�
 msgstr "The water's so flat without it. I saved it a bowl. If it gets cold, I'll drink it."
 
 #: server/stories/bay_folk.py
-msgid "都坐下，都坐下！今天谁也不许饿着走。"
-msgstr "Sit down, everybody, sit! Nobody leaves hungry today."
+msgid "都过来，都过来！今天谁也不许饿着走。"
+msgstr "Come here, all of you! Nobody goes home hungry today."
 
 #: server/stories/bay_folk.py
 msgid "老船工嘴上说水边吃更香，可每天总要来桌边站一站。"
@@ -813,8 +830,8 @@ msgid "听，今晚只有浪的声音。"
 msgstr "Listen. Nothing but waves tonight."
 
 #: server/stories/bay_folk.py
-msgid "我就站一站，不坐。……嗯，咸淡正好。"
-msgstr "I'll just stand here a moment. No, I won't sit. ...Mm, just salty enough."
+msgid "我就站一站，喝一口就走。……嗯，咸淡正好。"
+msgstr "I am only stopping by for a sip. ...Mm, just the right salt."
 
 #: server/stories/bay_folk.py
 msgid "人都在，碗也够。行，我回水边去了。"
@@ -823,6 +840,10 @@ msgstr "Everyone's here, and there are enough bowls. Good. I'm going back to the
 #: server/stories/bay_scenes.py
 msgid "沉船湾的屋顶补好了。暴鲤龙早早等在栈桥边。"
 msgstr "The roofs in Shipwreck Bay are mended. Gyarados has been waiting by the pier since early morning."
+
+#: server/stories/bay_scenes.py
+msgid "在沉船湾住了一晚。暴鲤龙早早等在栈桥边。"
+msgstr "Spent a night in Shipwreck Bay. Gyarados was waiting by the pier early in the morning."
 
 #: server/stories/bay_scenes.py
 msgid "暴鲤龙在烧沉船湾的渔村。"
@@ -845,18 +866,17 @@ msgid "黑衣人抓走了暴鲤龙的孩子，关在西滩、断桅下和东岸�
 msgstr "The strangers in black took Gyarados's children. They're being held at West Beach, Broken Mast and East Shore."
 
 #: server/stories/bay_talks.py
-msgid "{mon}把路口的小火浇灭了。"
-msgstr "{mon} put out the small fire by the crossroads."
+msgid "秆子喝饱了水，一根一根直了起来。"
+msgstr "The stalks drink their fill and straighten up, one by one."
+
+#: server/stories/bay_talks.py
+msgid "叶子一片一片精神起来，水珠往下滚。"
+msgstr "Leaf by leaf they perk up, and drops of water roll down."
 
 #. said by 旁白
 #: server/stories/bay_talks.py
-msgid "葱叶子一根一根站了起来，水珠往下滚。"
-msgstr "One by one the onion leaves stand up again, and the drops roll off."
-
-#. said by 海生婶
-#: server/stories/bay_talks.py
-msgid "浇得真匀！来，桶给它玩一会儿，走的时候还我就行。"
-msgstr "Nice and even! Here, let it play with the bucket. Just give it back before you go."
+msgid "地头搁着海生婶的空水桶，先借给它玩。走的时候再还。"
+msgstr "Auntie Pearl's empty bucket stands beside the patch. It may play with it and give it back when you leave."
 
 #: server/stories/bay_talks.py
 msgid "还剩 {left} 处。"
@@ -921,10 +941,13 @@ msgstr "Give it a snack"
 msgid "路口的草垛烧着了。让水系的伙伴走在最前面，也许能把它浇灭。"
 msgstr "The haystack by the crossroads is on fire. With a Water-type partner in the lead, you might be able to put it out."
 
-#. said by 旁白
 #: server/stories/bay_talks.py
-msgid "两垄葱，一垄萝卜。海生婶每天都来数一遍。"
-msgstr "Two rows of onions, one of radishes. Auntie Pearl counts them every day."
+msgid "叶子都烧没了，秆子还立着。海生婶说，根活着就行。"
+msgstr "The leaves are burnt, but the stalks still stand. Auntie Pearl says all that matters is that the roots are alive."
+
+#: server/stories/bay_talks.py
+msgid "一垄豆子，一垄卷心菜，一垄葱。海生婶每天都来数一遍。"
+msgstr "A row of beans, a row of cabbages, a row of onions. Auntie Pearl comes to count them every day."
 
 #. said by 旁白
 #: server/stories/bay_talks.py

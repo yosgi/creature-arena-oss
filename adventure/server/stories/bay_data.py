@@ -1,8 +1,22 @@
 """Names, numbers, dialogue and memory cards of shipwreck bay (stories/bay.py)."""
-from world.regions import Z
+from world.regions import GATES, OUTDOORS, Z
 
 BAY = Z('shipwreck_bay')
 HOLD = Z('room.wreck_hold')
+
+
+def inside_of(z):
+    """This map and every room that can only be reached through it, new ones included."""
+    found, todo = {z}, [z]
+    while todo:
+        rooms = {g['to'] for g in GATES[todo.pop()] if g['to'] >= OUTDOORS}-found
+        found |= rooms
+        todo += rooms
+    return frozenset(found)
+
+
+# Whoever is in one of these has not left the bay.
+WITHIN = inside_of(BAY)
 GYARADOS = 'bay'
 WEST, MAST, EAST = SITES = ('bay_west', 'bay_mast', 'bay_east')
 AUNT, MAN, ELDER = VILLAGERS = ('bay_aunt', 'bay_man', 'bay_elder')
@@ -27,9 +41,11 @@ SENT = 'bay_sent'  # Gyarados watched them leave
 HOME = 'bay_home'
 # Gyarados joined (one for the whole team); not set for one caught in an old save
 JOINED = 'bay_gyarados'
+SLEPT = 'bay_slept'  # HOME came with a night under a roof of the bay: nobody was away, no roof is mended by it
 DOUSED = 'bay_doused'  # the small fire at the crossroads is out
 BRIGADE = 'bay_brigade'  # a Water partner leads the fire brigade (bay_brigade.py)
-SAVED = 'bay_saved'  # with the number of a house the brigade has saved
+SAVED = 'bay_saved'  # with the number of a house the brigade has saved: how it looks since then
+LIVED_IN = {'whole', 'saved', 'fixed'}  # looks of a house that has a roof and a door
 SAVABLE = (1, 3, 4)  # the houses that still stand when the trainers arrive
 WATERED = 'bay_watered'  # flag: the day somebody last watered the patch
 PAIL = 'bay_pail'  # flag: seats whose partner wears the bucket, until they leave the bay
@@ -175,6 +191,8 @@ HOME_LINES = (
     ('老船工', '村子我们自己守得住。当爹的，也该出去看看孩子长多大了。'),
     ('旁白', '暴鲤龙把头低下来，一直低到栈桥边，背正好和木板一样高。'),
 )
+# The same after a night in the bay, when nobody was away.
+SLEPT_LINES = (('海生婶', '睡醒啦？它天没亮就守在栈桥边，一直朝你们的门口望。'), *HOME_LINES[1:])
 BOX_LINES = (
     ('旁白', '木箱少了一整排，地上只剩拖过的印子。留下的那只空箱子里，全是小小的抓痕。'),
     ('B', '这里面装过宝可梦。'),
@@ -197,20 +215,22 @@ LAMP_LINES = (
 )
 HOUSE_NAME = ('村口的木屋', '街边的木屋', '东头的木屋', '湾边的木屋', '岸上的木屋')
 HOUSE_LINES = {
-    'whole': '门从里面顶住了。屋里的人喊：别管我们，快离海边远一点！',
+    'whole': '门窗都关严了，屋里没人。火还没烧到这一间。',
+    'wet': '墙和屋顶都浇透了，火星落上来就灭。',
+    'saved': '保住了！屋檐熏黑了一圈，门还是好好的。',
     'burning': '火已经烧到屋顶了，门口烫得站不住人，进不去。',
     'collapsed': '屋顶塌了半边，梁木还在烧。屋里的人早就跑出来了。',
     'charred': '只剩几根烧黑的柱子，灰还是烫的。',
-    'out': '火灭了，木头上冒着白烟。雨水顺着焦黑的木板往下滴。',
+    'out': '火灭了。焦黑的木板摸上去还是潮的。',
     'mend': '新木板的味道很好闻。梯子靠在墙边，今天还要接着修。',
     'fixed': '门上换了新木板，窗台上晾着一排小鱼干。',
 }
 # The long table on the east shore, once the last roof is mended (drawn by web/maps/shipwreck_bay.js).
-TABLE, TABLE_DAY = ((58, 37), (59, 37), (60, 37)), 4
+TABLE, TABLE_DAY = ((57, 37), (58, 37), (59, 37)), 4  # (60, 37) stays free: the only way to the shore south of it
 # Villagers: look, outfit and where they stand in each stage (cells). Without an entry they stay
 # at the registered place.
 LOOKS = {AUNT: (3, 'baker'), MAN: (0, 'explorer'), ELDER: (4, 'fisher')}
-HIDE = {MAN: (37, 29), ELDER: (40, 29)}  # hiding outside the entrance, watching from afar
+HIDE = {MAN: (37, 29), ELDER: (40, 37)}  # the beam has stopped: Manny rests, the boatman goes to look at the water
 AFTER = {ELDER: (49, 34)}  # after the rain the old boatman watches it from the inlet
 # Where Aman stands while repairing: day -> cell.
 MEND_AT = {0: (48, 30), 1: (48, 30), 2: (54, 30), 3: (54, 30)}

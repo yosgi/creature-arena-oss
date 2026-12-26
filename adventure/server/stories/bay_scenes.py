@@ -11,8 +11,8 @@ from field.together import AWAY
 from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DOWN, FAREWELL,
                               GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
                               INTRO, INTRO_BEAM, LANES, MET, NORTH, NORTHWARD, PARTING, PIER_HEAD, PUSH_REST,
-                              PUSH_TIME, RAIN, RAINED, RAIN_FALL, REST, SAFE, SCENES, SENT, SWEEP,
-                              WAIT)
+                              PUSH_TIME, RAIN, RAINED, RAIN_FALL, REST, SAFE, SCENES, SENT, SLEPT, SWEEP,
+                              WAIT, WITHIN)
 from world.regions import TILE, cell, center, clear, near_gate, neighbours, visible
 
 def off_lane(p, a, b):
@@ -69,8 +69,7 @@ class BayScenes:
                 self.bay_leave[key] = self.now
         for i in self.bay_seats():
             if BYE in self.flags or self.bay_legacy():
-                # going down into the wreck does not count as leaving
-                if self.players[i]['region'] not in (BAY, HOLD):
+                if self.players[i]['region'] not in WITHIN:
                     self.bay_away[i] = True
                 elif self.bay_away[i] and BACK not in self.seen[i]:
                     self.seen[i][BACK] = 1
@@ -119,19 +118,33 @@ class BayScenes:
 
     def tick_bay_home(self):
         """After the farewell, once every connected player was on another map and someone returns:
-        the roofs are mended and Gyarados waits by the pier.
+        the roofs are mended and Gyarados waits by the pier. The rooms of the bay are no other map
+        (WITHIN); a night in them brings Gyarados to the pier, too, but mends no roof.
         While someone stays in the bay nothing changes, so that no house is repaired before their
         eyes. A save solved under the older story without catching it counts on entering.
         """
-        if HOME in self.flags or self.bay_phase() != 'calm' or self.shared_story_claimed(GYARADOS):
+        if (HOME in self.flags and SLEPT not in self.flags or self.bay_phase() != 'calm'
+                or self.shared_story_claimed(GYARADOS)):
             return
-        online = [i for i in self.bay_seats() if not self.offline[i]]
-        if online and all(self.players[i]['region'] not in (BAY, HOLD) for i in online):
-            self.bay_empty = True
-        elif self.bay_here() and (self.bay_empty or self.bay_legacy()):
+        at = [self.players[i]['region'] for i in self.bay_seats() if not self.offline[i]]
+        today = self.egg_morning()
+        if BAY not in at:
+            if at and not WITHIN.intersection(at):
+                self.bay_empty = 'away'
+            elif at and self.bay_seen_on not in (None, today):
+                self.bay_empty = self.bay_empty or 'slept'
+            return
+        empty, self.bay_empty, self.bay_seen_on = self.bay_empty, '', today
+        if empty == 'away' or self.bay_legacy():
+            self.flags.pop(SLEPT, None)
             self.flags[HOME] = '沉船湾的屋顶补好了。暴鲤龙早早等在栈桥边。'
-            self.bay_note(self.flags[HOME])
-            self.bay_houses = None
+        elif empty and HOME not in self.flags:
+            self.flags[SLEPT] = '1'
+            self.flags[HOME] = '在沉船湾住了一晚。暴鲤龙早早等在栈桥边。'
+        else:
+            return
+        self.bay_note(self.flags[HOME])
+        self.bay_houses = None
 
     def tick_bay_wait(self, here):
         """The first time a returning player comes near the village, look at Gyarados by the pier.
@@ -208,7 +221,8 @@ class BayScenes:
             return
         for i in here:
             x, y = cell(self.players[i]['pos'])
-            if 30 < x < 39 and 24 < y < 41 and not self.bay_occupied(i):
+            # Not beside the hatch and not on deck: that is the way into the hold.
+            if 30 < x < 36 and 24 < y < 41 and not 30 <= y <= 33 and not self.bay_occupied(i):
                 self.flags[SENT] = '离开海湾时，暴鲤龙在栈桥外抬起头，一直看着你们。'
                 self.bay_note(self.flags[SENT])
                 return self.bay_start('sendoff', [j for j in here if not self.bay_occupied(j)])

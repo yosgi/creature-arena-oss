@@ -8,6 +8,7 @@ web/bay.js draws them. Nothing here is saved: everything follows from the progre
 from math import dist
 
 from stories.bay_data import AFTER, AUNT, BAY, ELDER, GYARADOS, HIDE, HOUSES, MAN, MEND_AT, RAIN, TABLE_DAY
+from stories.bay_ground import cells_of
 from stories.homes_data import HOSTS
 from world.places import SPOTS
 from world.regions import center, route
@@ -18,8 +19,8 @@ SUPPER = 17, 20  # hours at the long table
 MORNING, NIGHT = 6, 20
 KEYS = tuple('bay_folk%d' % n for n in range(5))
 HOSTS_AT = tuple('home_bay%d' % n for n in range(5))  # the same people at home
-# In the lee of the wreck, more than two cells away from every lane of the beam.
-REFUGE = ((42, 28), (39, 31), (41, 32), (39, 33), (40, 35))
+# Around the wreck and on her deck, more than two cells away from every lane of the beam.
+REFUGE = ((42, 27), (39, 31), (35, 32), (40, 34), (35, 25))
 # Beside the own door, never on its cell.
 WORK = ((44, 29), (52, 29), (58, 29), (42, 36), (60, 35))
 # Round the long table on the east shore.
@@ -31,7 +32,7 @@ WORDS = (
          ready=('你们听，不响了。',),
          ash=('灶台还在！灶台在，家就在。', '今晚先喝姜汤，用我抢出来的那只锅。'),
          mend=('先修灶，再修墙。墙可以等，肚子不行。', '晚饭多煮了两碗。总会有人来的。'),
-         supper=('坐坐坐，碗不够就轮着用。', '今天的汤里有盐田的盐，有菜地的葱。'),
+         supper=('来来来，碗不够就轮着用。', '今天的汤里有盐田的盐，有菜地的葱。'),
          night=('今晚睡大船底下。它护过我们爷爷那一辈，也护我们。',)),
     dict(burn=('我抱了一张网出来。最旧的那张，手自己挑的。', '那伙人的网，网眼小得连虾苗都漏不过去。那不是打鱼。'),
          ready=('让我听听……是小鱼尾巴拍水的声音。',),
@@ -49,13 +50,13 @@ WORDS = (
          ready=('六只！我数的是六只！',),
          ash=('找到一只贝壳！黑了一点，可是还有海的声音。',),
          mend=('阿桥哥让我递钉子。一次递一根，这是规矩。', '窗户要开大一点，我跟他说好了。'),
-         supper=('我坐这儿，这儿看得见它。', '它闻到汤味了！你看水面，在冒泡。'),
+         supper=('我站这儿，这儿看得见它。', '它闻到汤味了！你看水面，在冒泡。'),
          night=('我不困。我在数星星有没有被烟熏掉几颗。',)),
     dict(burn=('灯还亮着。灯亮着，船就知道往哪儿回。', '水桶都给阿满了。我看着这几个，一个也不许回去拿东西。'),
          ready=('海静下来了。三十年没见它这么闹过。',),
          ash=('灯碎了。先挂个灯笼，船今晚还要回来。',),
          mend=('屋顶先不急，先把窗台修好。灯得有地方站。',),
-         supper=('我喝一碗就走，灯还等着我点呢。', '往东看，那条水路多亮。以前可没人坐在这儿看。'),
+         supper=('我喝一碗就走，灯还等着我点呢。', '往东看，那条水路多亮。以前可没人站在这儿看。'),
          night=('我不睡，我看着。你们睡。',)),
 )
 
@@ -68,16 +69,17 @@ AWAY = {3: ('它不在，水面好平。我给它留了一碗，凉了我就替�
 EVENING = {AUNT: dict(supper=(59, 36)), MAN: dict(supper=(59, 38), night=(50, 33)), ELDER: dict(visit=(61, 37))}
 VISIT = 18, 19
 EVENING_WORDS = {
-    AUNT: dict(supper=('都坐下，都坐下！今天谁也不许饿着走。', '老船工嘴上说水边吃更香，可每天总要来桌边站一站。')),
+    AUNT: dict(supper=('都过来，都过来！今天谁也不许饿着走。', '老船工嘴上说水边吃更香，可每天总要来桌边站一站。')),
     MAN: dict(supper=('我可没迟到。我是闻着味来的。', '修屋顶的人，汤里多一块鱼。这是老规矩。'),
               night=('夜里我守着这口井。桶都是满的，大家才睡得踏实。', '听，今晚只有浪的声音。')),
-    ELDER: dict(visit=('我就站一站，不坐。……嗯，咸淡正好。', '人都在，碗也够。行，我回水边去了。')),
+    ELDER: dict(visit=('我就站一站，喝一口就走。……嗯，咸淡正好。', '人都在，碗也够。行，我回水边去了。')),
 }
 
 
 class Neighbour:
     def __init__(self, n, at):
         self.n, self.pos, self.goal, self.path, self.turn, self.part = n, center(*at), None, [], [0, 0], ''
+        self.closed = frozenset()  # what this way leads around
 
 
 class BayFolk:
@@ -86,6 +88,7 @@ class BayFolk:
     def init_bay_folk(self):
         self.bay_folk = [Neighbour(n, REFUGE[n]) for n in range(5)]
         self.bay_pair = {k: Neighbour(k, (SPOTS[k]['x'], SPOTS[k]['y'])) for k in EVENING}
+        self.bay_settled = False  # everybody goes to their place with the first tick, once a save is loaded
         for who in (*self.bay_folk, *self.bay_pair.values()):
             self.bay_folk_settle(who)
 
@@ -100,7 +103,7 @@ class BayFolk:
         hour, days = self.life.hour(self.now), self.bay_days()
         if self.bay_supper():
             return 'supper'
-        if self.bay_state(n) == 'fixed':
+        if self.bay_lived_in(n):
             return ''
         if not MORNING <= hour < NIGHT:
             return 'night'
@@ -128,9 +131,11 @@ class BayFolk:
     def bay_folk_goal(self, n, part):
         if n in EVENING:
             at = MEND_AT[self.bay_days()] if part == 'mend' else EVENING[n].get(part)
-            if not self.bay_calm() or RAIN not in self.flags and not self.bay_legacy():
+            if self.bay_phase() in ('before', 'burn'):
+                at = None
+            elif self.bay_burning():
                 at = HIDE.get(n)
-            return at or self.bay_calm() and AFTER.get(n) or (SPOTS[n]['x'], SPOTS[n]['y'])
+            return at or not self.bay_burning() and self.bay_calm() and AFTER.get(n) or (SPOTS[n]['x'], SPOTS[n]['y'])
         return {'': (SPOTS[HOUSES[n]]['x'], SPOTS[HOUSES[n]]['y']), 'mend': WORK[n], 'ash': WORK[n],
                 'supper': SEATS[n]}.get(part, REFUGE[n])
 
@@ -140,9 +145,10 @@ class BayFolk:
         who.pos, who.path = center(*who.goal), []
 
     def tick_bay_folk(self, dt):
-        here = self.bay_here()
+        here, closed = self.bay_here() if self.bay_settled else (), cells_of(self.bay_due())
+        self.bay_settled = True
         for who in (*self.bay_folk, *self.bay_pair.values()):
-            if not here or who.n in EVENING and not self.bay_calm():
+            if not here:
                 self.bay_folk_settle(who)
                 continue
             if any(self.panel[i] and self.panel[i][0] == (who.n if who.n in EVENING else KEYS[who.n]) for i in here):
@@ -151,9 +157,9 @@ class BayFolk:
             goal = self.bay_folk_goal(who.n, part)
             if part != who.part:
                 who.part, who.turn = part, [0, 0]
-            if goal != who.goal:
-                path = route(who.pos, center(*goal), BAY, travel=True)
-                who.goal, who.path = goal, path or [center(*goal)]
+            if goal != who.goal or who.closed != closed:
+                who.goal, who.closed = goal, closed
+                who.path = route(who.pos, center(*goal), BAY, travel=True, blocked=closed)
             left = PACE*dt
             while who.path and left > 0:
                 q = who.path[-1]

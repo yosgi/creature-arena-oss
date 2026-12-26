@@ -25,6 +25,7 @@ class FolkTest(BayStoryTest):
             self.put(i, 36, 29)
         for who in (*f.bay_folk, *f.bay_pair.values()):
             f.bay_folk_settle(who)
+        f.bay_settled = True
         return f
 
     def out(self):
@@ -47,7 +48,7 @@ class FolkTest(BayStoryTest):
                 self.assertGreater(off_lane(center(*at), center(*lane['a']), center(*lane['b'])), 1.5*TILE, at)
 
     def test_the_refuge_leaves_room_to_talk_and_to_walk(self):
-        """The reason why these people may stand closer than others (CRAMPED in test_layout.py)."""
+        """Each of them can be spoken to, and nobody stands in the way of the others."""
         self.enter(0)
         people = {bay_data.AUNT: (42, 30), **dict(zip(KEYS, REFUGE))}
         rows, taken = MAPS[BAY]['rows'], set(people.values())
@@ -162,6 +163,28 @@ class FolkTest(BayStoryTest):
         self.assertEqual('', self.stage(1, 18.5).bay_pair[bay_data.ELDER].part)
         self.stage(5, 18.5)
         self.assertIn('咸淡', self.open(0, bay_data.ELDER)['text'])
+
+    def test_after_a_restart_they_are_where_they_should_be(self):
+        """In the middle of supper, not on their way from the wreck."""
+        self.stage(5, 18)
+        self.run_for(1)
+        self.f = self.restore()
+        self.f.offline[:] = [False, False]
+        self.f.tick(.05)
+        self.assertEqual([list(center(*at)) for at in SEATS], [list(w.pos) for w in self.f.bay_folk])
+
+    def test_nobody_jumps_when_the_beam_stops(self):
+        self.enter(0)
+        self.run_for(.2)
+        f = self.f
+        f.flags.update(dict.fromkeys(SITES, 'x'))
+        before = {k: list(w.pos) for k, w in f.bay_pair.items()}
+        for _ in range(400):
+            f.tick(.05)
+            for k, who in f.bay_pair.items():
+                self.assertLessEqual(dist(who.pos, before[k]), PACE*.05+.01, k)
+                before[k] = list(who.pos)
+        self.assertEqual({k: list(center(*at)) for k, at in bay_data.HIDE.items()}, {k: before[k] for k in bay_data.HIDE})
 
     def test_the_night_watch_does_not_repeat_itself(self):
         self.stage(5, 22)

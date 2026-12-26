@@ -141,7 +141,7 @@ class Homes:
         """A hut of the fishing village stays closed until it is repaired."""
         z = gate['to']
         return (z in BAY_ROOMS and gate['kind'] == 'door'
-                and not (self.bay_calm() and self.bay_state(BAY_ROOMS.index(z)) == 'fixed'))
+                and not self.bay_lived_in(BAY_ROOMS.index(z)))
 
     def homes_bars(self, i, gate):
         if not self.homes_shut(gate):

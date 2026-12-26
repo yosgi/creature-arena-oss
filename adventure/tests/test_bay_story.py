@@ -397,7 +397,7 @@ class StoryTest(BayStoryTest):
         self.enter()
         self.calm()
         self.finish()
-        self.put(0, 37, 30)
+        self.put(0, 34, 28)
         f.tick(.05)
         self.assertEqual('sendoff', f.bay_scene['kind'])
         self.run_for(bay_data.SCENES['sendoff']+.1)
@@ -411,11 +411,12 @@ class StoryTest(BayStoryTest):
         f.players[0]['lead'] = 'bulbasaur'
         self.assertIn('水系的伙伴', self.open(0, FIRE)['text'])
         f.act(0, 'dismiss', None)
-        f.players[0]['lead'] = 'squirtle'
-        for _ in range(TUGS):
-            self.at(0, FIRE)
-            f.act(0, 'site', FIRE)
-            self.run_for(.4)
+        p = f.players[0]
+        f.books[0][p['slot']]['form'] = p['lead'] = 'squirtle'
+        f.grace = [f.now+1e6]*2
+        self.put(0, 45, 32)
+        f.act(0, 'site', FIRE)
+        self.run_for(20)
         self.assertIn(bay_data.DOUSED, f.flags)
         self.assertIsNone(f.nearest(0, FIRE))
 
