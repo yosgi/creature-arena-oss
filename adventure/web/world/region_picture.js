@@ -10,7 +10,7 @@ import * as rooms from '../rooms/rooms.js'
 import { index, art, tile, look } from './catalog.js'
 import { RAIN } from '../weather.js'
 import { live, loadArea, regions, frameNo, makeRegion } from './regions.js'
-import { prop } from './props.js'
+import { prop, ownTrees } from './props.js'
 import { bakery, idle, idleWork, buildWaterFx, foamStep, askChunk, chunkStep, side } from './terrain_chunks.js'
 import { layersOf } from './light_layers.js'
 
@@ -29,7 +29,7 @@ export function show(R,at) {
   R.roomImage=own || gyms.interior(art,index.regionIds?.[z],map,R) || (indoor?homeRoom(art,index.regionIds?.[z],map)||townRoom(art,index.regionIds?.[z],map)||interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null)
   // The tree and rock sprites (4 of each) are baked one by one when idle, so that none pops in
   // after the fade.
-  R.kinds=model?['T','R'].flatMap(k=>[0,1,2,3].map(n=>[k,n])):[]
+  R.kinds=model?['T','R'].flatMap(k=>Array.from({length:k==='T' && ownTrees(R.z)?.count || 4},(_,n)=>[k,n])):[]
   if(R.gym) R.lights=gyms.lights(map)
   else if(map.gym) {
     const {entry,checkpoints,stage}=map.gym
