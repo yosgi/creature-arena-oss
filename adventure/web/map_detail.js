@@ -289,7 +289,7 @@ export function things(E) {
     if (kind === 'cairn') shape = k ? 4 + k : E.row('rock_cairn')?.n || 0
     const p = pic(kind, shape)
     if (!p || u + p.w < x || u - p.ax > x + w || v - p.ay > y + h || v + p.h - p.ay < y) return
-    if (!FLAT.has(kind) && p.h > 24) E.front?.(v, p.canvas, u - p.ax, v - p.ay, p.w, p.h)
+    if (!FLAT.has(kind) && p.h > 24 && !MAPS[E.id]?.sheer?.includes(kind)) E.front?.(v, p.canvas, u - p.ax, v - p.ay, p.w, p.h)
     objects.push([FLAT.has(kind) ? -3 : v, () => {
       const lift = kind === 'castle' || kind === 'cairn' ? Math.max(0, 1 - (E.row(kind === 'castle' ? 'sand_castle' : 'rock_cairn')?.ago ?? 9) * 4) : 0
       put(c, p, u, v - (k && kind === 'cairn' ? 0 : lift * 3))

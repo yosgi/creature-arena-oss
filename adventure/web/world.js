@@ -623,7 +623,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(other)[other.view.x,other.view.y]=tremble(other.view.x,other.view.y)
   }
   view=R.view=views[me]={x,y,w,h}
-  const hints=[null,null], behind=[]
+  const hints=[null,null], behind=[], figures=[]
   if(!cam)hostTaken=hostStanding=null
   // Where both are to be seen on this screen, for the page (field/see_through.js).
   standing[me]=stand.map((q,i)=>{
@@ -802,7 +802,8 @@ export function drawView(c,s,me,w,h,t,cam) {
         people:pos.filter((_,i)=>s.players[i].region===region), trainers:pos.map((p,i)=>s.players[i].region===region?p:null),
         // Where they are drawn, and whether they work there (`work` in PLAY).
         feet:pos.map((p,i)=>{ const at=p && s.players[i].region===region && fresh[i] && !s.players[i].moving && detail.busy(play,i,...p,t); return at?[at.x,at.y,true]:p }).filter((_,i)=>s.players[i].region===region),
-        wet:env.snow?0:env.wet, trip:s.scene.trip, shut:map.gates.filter((_,i)=>!shown(i)), row:id=>play.find(p=>p.id===id), minutes:s.scene.minutes??720, dark:clamp((Math.abs(hour-12)-5)/2,0,1),
+        // Everybody on foot as [x, y, how to draw them alone], for a map that shows who is behind something.
+        figures, wet:env.snow?0:env.wet, trip:s.scene.trip, shut:map.gates.filter((_,i)=>!shown(i)), row:id=>play.find(p=>p.id===id), minutes:s.scene.minutes??720, dark:clamp((Math.abs(hour-12)-5)/2,0,1),
         wild:(form,u,v,face,anim,scale,phase)=>sprite(ids[form],u,v,face,art.imgs[ids[form]+anim]?anim:'Idle',scale,phase,false,true)})
     }
     for(const [i,g] of map.gates.entries()) if(g.ferry&&shown(i)&&!detail.ownFerry(index.regionIds?.[region])) ferryBoat(art,g,t)
@@ -851,6 +852,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       continue
     }
     const plain=down?1:egg.clearOf(s,id,u,v,dt,t)
+    if(!down)figures.push([u,v,()=>sprite(ids[key],u,v,face,walk?'Walk':'Idle',.78*(size||1),t+id*.42,!!shiny)])
     objects.push([v,()=>{
       if(plain<1){ c.save(); c.globalAlpha*=plain }
       const hidden=(key==='ditto'||key==='scyther') && !down && Math.hypot(u-watcher(u,v)[0],v-watcher(u,v)[1])>90
@@ -911,6 +913,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(follower && !(R.gym && gyms.helping(s.scene,i)) && s.scene.trip?.north?.helper?.[0]!==i) { // a follower helping with a door or rope is drawn by north.js
       const [px,py]=follower.pos, part=egg.actorOf(s,i)
       labels.partner(px,py).forEach(labels.keepFree)
+      figures.push([px,py,()=>sprite(id,px,py,follower.face,follower.moving?'Walk':'Idle',size*(p.scale||1),follower.moving?follower.walkPhase:follower.idlePhase,!!p.shiny,true)])
       const behind=!part && pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-px)<16 && Math.abs(v-py)<20)
       objects.push([behind ? -1 : py,()=>{
         c.save()
@@ -991,6 +994,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       }
       if(R.room && Number.isInteger(pick?.id?.prop))rooms.about(R.room,pick.id.prop).forEach(labels.talkedAbout)
       if(at)labels.keepFree(detail.usedThing(index.regionIds?.[region],pick.id.play,look(region),at[0]*24+12,at[1]*24+21)?.free)
+      if(!chair && !aboard)figures.push([a,b,()=>hero(art.dressed(p.look,p.outfit,p.accessories),a,b-up,face,step,p.sneak?.92:1)])
       if(!chair && !aboard)behind.push(p.ride?[a,b+4,me+':'+i,RIDER]:[a,work?b+3:b,me+':'+i])
     }
     objects.push([aboard?b+40:chair?chair.sort:work?b+3:p.ride?b+4:b+tide.nearer(i),()=>{

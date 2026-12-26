@@ -4,7 +4,7 @@
 import { takenNow } from '../world.js'
 import { covers, FACE, LIGHT } from '../world/labels.js'
 
-const USUAL = .16, EDGE = 10, EVERY = 250
+const USUAL = .16, EDGE = 10, EVERY = 80
 const SOMEBODY = 6 // where nothing is free it lies on a thing rather than on a face
 const HOME = 'toast-moved' // sent to the box when it has gone to the middle
 // How long a short text stays, in ms: a moment to notice it, and then the time to read it.
