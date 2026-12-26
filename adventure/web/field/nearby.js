@@ -224,6 +224,8 @@ export function promptNear(x,y) {
   // (hands: they hold something and can only walk away, stories/scenes.py)
   if(state.scene.trip?.hands || state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
   if(onCourse(state.players[seat])) return
+  // A scene at Starfall Lake leads them: nothing is offered, no fishing either (stories/lake_stage.py).
+  if(state.scene.trip?.lake?.held?.includes(seat)) return
   // The hands are on something: nothing more is offered until it is done (map_play.py).
   if(busyHands(state.scene.play,seat)) return
   if(state.scene.trip?.bond?.race) return // both only have to run (activities/bond.py)
