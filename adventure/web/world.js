@@ -1078,7 +1078,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   }
   for(const q of faces)labels.person(q[3]*24+12,q[4]*24+12).forEach(labels.keepFree)
   const talk={me,pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big,names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),lift:s.players.map((p,i)=>mounts.lift(p,i))}
-  hints.forEach((q,i)=>{ if(q)q.crowds=bond.crowding(c,s,talk,i) })
+  // In a small room the hint goes under the feet while its trainer speaks: three boxes on top of each other hid the wall.
+  hints.forEach((q,i)=>{ if(q&&(q.crowds=bond.crowding(c,s,talk,i))&&indoor)q.below=true })
   // The float is what somebody with a rod looks at.
   s.scene.lines?.forEach((q,i)=>{ if(q){ const [u,v]=floatAt(q,...pos[i]); labels.keepFree([u-10,v-12,u+10,v+8]) } })
   if(!indoor && hints.some(Boolean))for(const box of detail.houseBoxes(map.buildings))if(box[2]>view.x && box[0]<view.x+view.w && box[3]>view.y && box[1]<view.y+view.h)labels.building(box)
