@@ -62,9 +62,9 @@ class Roads:
             gates = [g for g in GATES[z] if g['kind'] == 'gate']
             walls.update((g['x'], g['y']) for g in gates
                          if not self.gate_open(z, g['to'], revealed))
-            # The roadwork fence is three cells wide, so there is no way around it.
-            walls.update((g['x']+n, g['y']) for g in gates if self.under_works(z, g['to'])
-                         for n in (-1, 1))
+            for g in gates:
+                if self.under_works(z, g['to']):
+                    walls.update(g.get('fence', ()))  # regions.fence
         people, p = self.people_cells(z), self.players[i]
         if people:
             # Whoever is in the cell of somebody who came to them can still leave it.
