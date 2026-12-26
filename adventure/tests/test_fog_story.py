@@ -157,6 +157,10 @@ class Helpers(unittest.TestCase):
     def other_side(self):
         """Playing alone: the picture goes to where the companion is, then somebody speaks."""
         self.assertIsNone(self.panel(0))
+        self.tick()
+        if self.f.fog_call:  # she rings, and the player goes there
+            self.put(0, self.f.fog_call[1][1:])
+            self.tick()
         self.assertIn('aside', self.f.trip_view(0))
         self.tick(2)
         self.assertEqual(ASIDE, self.panel(0))
@@ -700,6 +704,7 @@ class Routes(Helpers):
         self.put(1, (10, 10), Z('fog_harbor'))
         self.choose(DETOUR)
         self.look(0, BRIDGE)
+        self.pick(0, 'change')
         self.pick(0, STRAIGHT)
         self.assertEqual(STRAIGHT, f.flags[ROUTE])
 
@@ -880,6 +885,161 @@ class Routes(Helpers):
         self.look(1, BRIDGE)
         self.tick()
         self.assertEqual([1, 1], [log.count(fog.END_LOGS[DETOUR]) for log in f.log])
+
+
+class PlayedOnce(Helpers):
+    """What the first two players stumbled over."""
+    def bring(self, far):
+        f = self.f
+        self.part()
+        self.choose(DETOUR)
+        f.flags.update({FOUND[0]: '1', FOUND[1]: '1', FOX: '1', COMBED: '3'})
+        self.put(0, far)
+        f.notices = [None, None]
+        return f
+
+    def test_the_ending_is_read_together_from_far_away_too(self):
+        f = self.bring((26, 14))
+        self.look(1, BRIDGE)
+        self.tick()
+        self.assertEqual([ENDING, ENDING], [self.panel(i) for i in (0, 1)])
+        self.assertEqual(f.actions(0)['text'], f.actions(1)['text'])
+        self.assertNotIn('去世', str(f.notices))
+
+    def test_who_is_on_another_map_is_not_told_the_ending(self):
+        f = self.bring((26, 14))
+        self.put(0, (10, 10), LAKE)
+        said = []
+        with mock.patch.object(f, 'notice', side_effect=lambda i, text, *a, **k: said.append((i, text))):
+            self.look(1, BRIDGE)
+            self.tick()
+        self.assertEqual(ENDING, self.panel(1))
+        self.assertNotIn(fog.END_LOGS[DETOUR], [text for _, text in said])
+
+    def test_the_usual_key_never_changes_the_way(self):
+        for solo in (False, True):
+            for way in (STRAIGHT, DETOUR):
+                for key in (BRIDGE, LEAD):
+                    if (way, key) == (STRAIGHT, LEAD):
+                        continue  # there the first button is the battle
+                    with self.subTest(solo=solo, way=way, key=key):
+                        self.g = self.game(solo)
+                        f = self.f = self.g.field
+                        f.flags.update({START: '1', THIN: '1', HEARD[LEAD]: '0', HEARD[GRANNY]: '1', ROUTE: way})
+                        for row in f.seen:
+                            row[ENTER] = 1
+                        self.look(0, key)
+                        for _ in range(4):  # the first button again and again
+                            if not f.panel[0]:
+                                break
+                            f.pressed_at[1] = -999  # the friend lets the controller lie
+                            f.act(0, 'resolve', [f.panel[0][1], f.actions(0)['buttons'][0][0]])
+                            f.tick(.05)
+                        self.assertEqual(way, f.flags[ROUTE])
+                        self.look(0, key)
+                        self.pick(0, 'change')
+                        first, other = [c for c, _ in f.actions(0)['buttons']]
+                        self.assertEqual(way, first)
+                        self.assertNotEqual(way, other)
+
+
+class WhereThingsAre(Helpers):
+    def test_the_journal_follows_the_wheel_tracks_to_the_sea(self):
+        for solo in (False, True):
+            with self.subTest(solo=solo):
+                self.g = self.game(solo)
+                f = self.f = self.g.field
+                f.flags.update({START: '1', THIN: '1', HEARD[LEAD]: '0', HEARD[GRANNY]: '1', ROUTE: DETOUR, FOUND[0]: '1',
+                                FOUND[1]: '1', FOX: '0', COMBED: '3', END: DETOUR})
+                for row in f.seen:
+                    row[ENTER] = row[fog.TAG] = 1
+                self.put(0, (45, 43))
+                goal = f.travel_view(0)['goal']
+                self.assertEqual(fog.BAY, goal['z'])
+                # The road there leads over the bridge: the journal says why it points west.
+                self.assertEqual(LAKE, GATES[WOODS][goal['via']]['to'])
+                self.assertIn('过桥回湖边', goal['name'])
+                f.visited[0].append(fog.BAY)
+                self.assertNotEqual(fog.SEA, f.goal(0)['id'])
+
+    def test_nobody_steps_on_the_fox_under_the_roots(self):
+        f = self.f
+        f.flags.update({START: '1', THIN: '1', HEARD[LEAD]: '0', HEARD[GRANNY]: '1', ROUTE: STRAIGHT, WON: '1'})
+        self.put(0, (31, 28))
+        self.put(1, (31, 29))
+        self.assertIn((32, 27), f.fog_walls(WOODS))
+        self.assertIsNotNone(self.look_from(0, (31, 28), HOLLOW))
+        f.flags[FOX] = '0'
+        self.assertNotIn((32, 27), f.fog_walls(WOODS))
+
+    def test_the_fox_has_come_over_wherever_one_can_talk_to_it(self):
+        web = Path(__file__).resolve().parents[1]/'web'/'fog_art.js'
+        script = """
+          const F=await import(%s)
+          console.log(JSON.stringify([24,48,60,%d,140].map(d=>F.comesOver(d))))""" % (json.dumps(web.as_uri()), fog.BRIDGE_REACH)
+        out = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
+        self.assertEqual('', out.stderr)
+        self.assertEqual([1, 1, 1, 1, 0], json.loads(out.stdout))
+
+    def look_from(self, i, xy, key):
+        self.put(i, xy)
+        self.f.act(i, 'site', key)
+        return self.f.panel[i]
+
+    def test_the_little_ones_are_seen_beside_weezing_from_every_side(self):
+        web = Path(__file__).resolve().parents[1]/'web'
+        script = """
+          const F=await import(%s), res=[]
+          for(let n=0;n<16;n++) for(const d of [36,48,60]) {
+            const a=n*Math.PI/8, me=[Math.cos(a)*d,Math.sin(a)*d], young=[]; let big
+            const art={imgs:{},glow(){},oval(){},rect(){},line(){},sprite:(id,x,y)=>id==='k'?young.push([x,y]):big=[x,y]}
+            F.herd(art,{},{koffing:'k',weezing:'w'},0,0,me,'guard',false,3)
+            res.push(young.length===4 && young.every(([x,y])=>Math.abs(x-big[0])>=20 && Math.abs(x-big[0])<=52 && y<=big[1]+4 && y>=big[1]-40))
+          }
+          console.log(JSON.stringify(res))""" % json.dumps((web/'fog_art.js').as_uri())
+        out = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
+        self.assertEqual('', out.stderr)
+        self.assertNotIn(False, json.loads(out.stdout))
+
+
+class FoundByEar(Helpers):
+    """Playing alone: the companion is looked for by the bells."""
+    def lost(self, first=LEAD):
+        self.g = self.game(solo=True)
+        f = self.f = self.g.field
+        self.enter()
+        self.look(0, first)
+        self.shut(0)
+        self.tick()
+        return f
+
+    def test_the_view_stays_until_the_bell_is_answered(self):
+        for first in (LEAD, GRANNY):
+            with self.subTest(first):
+                f = self.lost(first)
+                self.tick(20)
+                self.assertIsNone(self.panel(0))
+                self.assertNotIn(THIN, f.flags)
+                self.assertIn('雾里有铃声', str(f.notices[0]))
+                self.put(0, f.fog_call[1][1:])
+                self.tick(3)
+                self.assertEqual(ASIDE, self.panel(0))
+                self.shut(0)
+                self.reunion()
+                self.assertIn('找到你了', f.actions(0)['text'])
+
+    def test_ringing_back_answers_too(self):
+        f = self.lost()
+        self.tick(2)
+        bell = next(b for b in fog.BELLS if b != f.fog_call[1])
+        f.play_by[bell[0]] = 0, f.now
+        self.tick(3)
+        self.assertEqual(ASIDE, self.panel(0))
+
+    def test_nobody_has_to_find_it(self):
+        self.lost()
+        self.tick(50)
+        self.assertEqual(ASIDE, self.panel(0))
 
 
 class Telling(Helpers):
