@@ -61,8 +61,42 @@ LAND = dict(i='~', c='=', d='=', p='=', S='=', m='=', B='=', f='.', K='#', X='#'
 SIGN = (32, 21)  # as in zones.py
 # The wreck's own block is the hatch; the rest of the hull is in the drawing.
 SIZE = dict(wreck=1)
-SOLID = {}
-PROPS = []
+
+
+def row_of(n):
+    return [(x, 0) for x in range(n)]
+
+
+SOLID = {
+    'sb_pump': row_of(1), 'sb_salt': row_of(1), 'sb_shed': row_of(3), 'sb_names': row_of(5), 'sb_basket': row_of(1),
+    # Between the ribs one can walk: only their feet and the keel's ends are in the way.
+    'sb_ribs': [(0, 0), (1, 0), (5, 0), (6, 0)], 'sb_wheel': row_of(1), 'sb_strand': row_of(1), 'sb_coil': row_of(1),
+    'sb_shelter': [(-1, 0), (2, 0)], 'sb_boat': row_of(2), 'sb_nets': row_of(3), 'sb_fish': row_of(3),
+    'sb_wash': row_of(3), 'sb_post': row_of(1), 'sb_tub': row_of(1), 'sb_crates': row_of(2), 'sb_anchor': row_of(1),
+    'sb_rock': row_of(1), 'sb_drift': row_of(3),
+}
+PROPS = [
+    # Salt works: the wheel lifts sea water into the first pan; the last ones are white and are raked.
+    ('sb_pump', 15, 15), ('sb_salt', 27, 7, 0), ('sb_salt', 27, 10, 1), ('sb_salt', 14, 7, 1), ('sb_shed', 24, 4),
+    # The lookout with everybody's name boards
+    ('sb_names', 5, 5), ('bench', 11, 6), ('sb_basket', 4, 8), ('sb_rock', 12, 4, 0), ('sb_tuft', 3, 9, 1),
+    ('sb_tuft', 13, 11, 0),
+    # Dunes: the older ship, the rope walk, the garden
+    ('sb_ribs', 47, 8), ('sb_rock', 57, 6, 0), ('sb_rock', 41, 5, 1), ('sb_drift', 55, 13, 1),
+    ('sb_tuft', 44, 7, 0), ('sb_tuft', 56, 10, 1), ('sb_tuft', 60, 13, 0), ('sb_tuft', 48, 14, 1), ('sb_rock', 59, 16, 2),
+    ('sb_wheel', 46, 17), *[('sb_strand', x, 17, int(x % 3 == 0)) for x in range(47, 58)], ('sb_coil', 58, 17, 0),
+    ('sb_coil', 59, 17, 1), ('sb_crates', 57, 21, 1), ('sb_tub', 48, 23, 0),
+    # Along the road
+    ('sb_rock', 28, 5, 1), ('sb_tuft', 34, 9, 0), ('sb_post', 34, 22), ('sb_post', 28, 23),
+    ('sb_tuft', 33, 16, 1), ('sb_anchor', 34, 26), ('sb_drift', 23, 21, 0),
+    # West beach: boats keel up, nets, the shelter
+    ('sb_shelter', 22, 28), ('sb_nets', 18, 30, 0), ('sb_boat', 23, 33, 0), ('sb_boat', 17, 35, 1),
+    ('sb_drift', 22, 35, 1), ('sb_coil', 26, 34, 0), ('sb_post', 26, 36), ('sb_rock', 16, 32, 1),
+    # The village
+    ('sb_post', 42, 32), ('sb_post', 54, 32), ('sb_tub', 48, 28, 1), ('sb_tub', 54, 28, 2), ('sb_crates', 60, 28, 0),
+    ('sb_nets', 44, 23, 1), ('sb_fish', 57, 23), ('sb_wash', 50, 34, 0), ('sb_coil', 46, 35, 1), ('sb_crates', 49, 33, 0),
+    ('sb_boat', 28, 37, 1), ('sb_drift', 35, 40, 0), ('sb_rock', 60, 37, 1),
+]
 DECALS = [('bay_ground', 0, 0, 63, 47, GROUND_PLAN)]
 PLAY = []
 
