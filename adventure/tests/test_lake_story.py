@@ -10,6 +10,8 @@ from stories.lake import (
 from world.places import SPOTS
 from world.regions import GATES, LAKE_ISLAND, LAKE_SHORE, Z, center, clear, route
 
+import lake_steps
+from stories.lake_stage import ASKED, CAME, GIVEN_UP, HEARD, HOME, SEEN, SWUM
 from test_coop_boss import referee
 
 
@@ -26,6 +28,8 @@ class Starfall(unittest.TestCase):
     def open(self, i, key):
         f=self.f
         s=SPOTS[key]
+        if key==FIRST:f.flags[SEEN]='1'  # these tests begin when it stands there
+        if key==NET:f.flags.setdefault(CAME,'out')
         f.players[i].update(region=LAKE,pos=center(s['x'],s['y']))
         f.act(i,'site',key)
         return f.actions(i)
@@ -51,7 +55,9 @@ class Starfall(unittest.TestCase):
         f.flags[FRAUD]='rescued'
         f.seen[1]['wind']='胜利'
         f.cross(0,next(g for g in GATES[ranch] if g['to']==LAKE))
-        self.assertEqual(FIRST,f.actions(0)['id'])
+        # They see the lake first; Suicune comes when they are out on the boardwalk.
+        self.assertIsNone(f.panel[0])
+        self.assertEqual(FIRST,lake_steps.meet(f)['id'])
         for _ in range(2):
             f.add_mon(0,member('lapras',7,LAKE))
         self.select(0,'accept')
@@ -99,7 +105,9 @@ class Starfall(unittest.TestCase):
         def at_lake():return any(s['id']==DRAGON for s in f.locations(LAKE))
         self.assertTrue(clear(center(*DRAGON_SPOT),LAKE))
         for photo in (False,True):
-            f.flags.pop(FIRST,None)
+            for flag in (FIRST,HOME,HEARD):f.flags.pop(flag,None)
+            for row in f.seen:
+                for key in [k for k in row if k.startswith('once:')]:row.pop(key)
             if photo:f.flags['tide_photo']='灯塔下的合照'
             self.open(0,FIRST)
             self.select(0,'accept')
@@ -108,16 +116,21 @@ class Starfall(unittest.TestCase):
             f.close_result(0)
             text=''.join(line['text'] for line in f.actions(0)['dialogue'])
             self.assertEqual(photo,'合照' in text)
-            self.assertIn(FAREWELL[0][1],text)
+            self.assertNotIn(FAREWELL[0][1],text)  # that comes when Ampharos has gone
             self.assertEqual((False,True),(at_home(),at_lake()))
             # The other player looks at Ampharos now: there is something to see and no error.
             f.players[1].update(region=LAKE,pos=center(*DRAGON_SPOT))
             f.act(1,'site',DRAGON)
             self.assertEqual('电龙',f.actions(1)['title'])
             f.act(1,'dismiss',None)
-            f.act(0,'dismiss',None)
-            self.assertEqual((True,False),(at_home(),at_lake()))
             f.players[1].update(region=Z('ranch'))
+            f.act(0,'dismiss',None)
+            lake_steps.wait(f,lambda:HOME in f.flags)
+            self.assertFalse(at_home())  # still on its way along the boardwalk
+            lake_steps.wait(f,lambda:HEARD in f.flags and f.panel[0])
+            self.assertEqual((True,False),(at_home(),at_lake()))
+            self.assertIn(FAREWELL[0][1],''.join(line['text'] for line in f.actions(0)['dialogue']))
+            f.act(0,'dismiss',None)
 
     def test_both_trainers_at_the_lake_fight_together(self):
         f=self.f
@@ -165,6 +178,11 @@ class Starfall(unittest.TestCase):
         self.select(1,'fight')
         f.finish_trial(f.fights[1],'A')
         f.close_result(1)
+        self.assertEqual(GIVEN_UP,f.actions(1)['id'])
+        self.assertNotIn(NET,f.flags)  # she is still tied up
+        f.players[0].update(region=Z('ranch'))
+        lake_steps.untie(f,1)
+        lake_steps.wait(f,lambda:SWUM in f.flags or lake_steps.close(f))
         self.assertEqual(RESCUE,f.actions(1)['id'])
         self.select(1,'join')
         self.assertEqual(1,sum(m['form']=='lapras' for m in f.books[1]))
@@ -309,10 +327,10 @@ class Starfall(unittest.TestCase):
         f=self.f
         f.flags.update({'ranch_fraud':'done',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
         def sky(x):
-            for p in f.players:p.update(region=LAKE,pos=center(x,29))
+            for p in f.players:p.update(region=LAKE,pos=center(x,23 if x<22 else 27))
             f.tick(.05)
             return f.sky
-        self.assertEqual(['晴','晴','小雨','小雨','晴','晴'],[sky(x) for x in (12,21,25,21,12,21)])
+        self.assertEqual(['晴','晴','小雨','小雨','晴','晴'],[sky(x) for x in (11,20,30,20,11,20)])
 
     def test_rainbow_fades_after_a_few_seconds(self):
         import json,subprocess
@@ -408,17 +426,23 @@ class Starfall(unittest.TestCase):
         self.open(0,NET)
         self.select(0,'fight')
         f.finish_trial(f.fights[0],'A')
-        self.assertIn('撤走了',f.notices[0][1])
-        self.assertIn('撤走了',f.notices[1][1])
+        f.close_result(0)
+        self.assertEqual(GIVEN_UP,f.actions(0)['id'])
+        self.assertFalse(f.gate_open(LAKE,woods))  # first Lapras, then the road
+        self.assertEqual(NET,f.goal(0)['id'])
+        lake_steps.untie(f)
         self.assertTrue(f.gate_open(LAKE,woods))
         self.assertFalse(any(f.gate_open(LAKE,z) for z in later),'the bay and the valley come later')
         self.assertFalse(f.lake_cleared())
         # Before Lapras is invited the signpost points at it, afterwards at the next part of the
         # main story.
         self.assertEqual(SHORE,f.goal(0)['id'])
-        f.close_result(0)
+        lake_steps.wait(f,lambda:SWUM in f.flags or lake_steps.close(f))
         self.select(0,'join')
         self.assertNotIn(f.goal(0)['id'],(FIRST,NET,SHORE,LEGEND))
+        # The friend comes over, and they hear the rest together before they go on.
+        f.players[1].update(region=LAKE,pos=list(f.players[0]['pos']))
+        lake_steps.wait(f,lambda:ASKED in f.flags and not any(f.panel) and not any(f.unread) or lake_steps.close(f))
         read_all(f)
         f.cross(0,next(g for g in GATES[LAKE] if g['to']==woods))
         self.assertEqual(woods,f.players[0]['region'])
@@ -496,6 +520,7 @@ class Starfall(unittest.TestCase):
         f=self.f
         f.flags[FIRST]='first defeat'
         f.flags[NET]='rescued'
+        f.flags[SWUM]='1'
         tickets=[self.open(i,SHORE)['ticket'] for i in (0,1)]
         f.act(1,'resolve',[tickets[1],'join'])
         f.act(0,'resolve',[tickets[0],'join'])

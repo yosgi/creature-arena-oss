@@ -1,0 +1,84 @@
+"""Places and words of scenes 10 and 11 at Starfall Lake (docs/story_script.md)."""
+from world.regions import LAKE_ISLAND, LAKE_SHORE, Z  # noqa: F401, the scenes use both
+
+LAKE = Z('starfall_lake')
+
+# ---- Scene 10 ----
+# Whoever comes into this part of the west boardwalk (left, top, right, bottom) sees Suicune come. The only
+# way from the ranch leads through it, and the lake was in sight long before.
+STAGE = (13, 23, 21, 25)
+FRONT = (15, 23)  # where one speaks to it, on the planks
+WATER = (15, 20)  # where it stands, on open water
+COMES = ((27, 15), (20, 18), WATER)  # its way over the lake; back the same way
+# Where the two stand when they see it, so that both are in the picture and nobody before it.
+WATCH = ((14, 23), (16, 23))
+DRAGON_SPOT = (12, 24)  # Ampharos after the battle, behind them
+DRAGON_HOME = (4, 24)  # as far as one sees it walk home
+
+# ---- Scene 11 ----
+NET_CELL = (27, 33)  # Lapras in the net, in the middle of the cove
+NET_SPOT = (27, 36)  # where one looks at her from
+ASIDE = ((26, 36), (28, 36))  # where the two stand meanwhile: below the stone sill, never before her
+POSTS = ((24, 33), (30, 33))  # the two posts with the knots
+TIES = ((23, 33), (31, 33))  # where one stands to untie them
+MEN = ((31, 34), (32, 35))  # the two in black, when they have come out
+REEDS = ((33, 34), (34, 34))  # out of the reeds
+EAST = ((43, 35), (44, 36))  # and off to the east, over the little bridge
+OUT = ((27, 31), (28, 29))  # as far as Lapras swims out before she turns
+
+INTRO = (
+    ('旁白', '栈道上的水珠逆着风滚了回去。一只水君踏着湖面，停在你们面前。'),
+    ('水君', '（意念）网。污水。现在又是你们。这片湖，还剩什么可拿？'),
+    ('A', '我们什么都没拿！这湖到底怎么了？'),
+    ('水君', '（意念）每个人都这么说。出手吧。'),
+)
+# Somebody who has read it walked away and comes back.
+INTRO_AGAIN = (('水君', '（意念）你们还在。那就出手吧。'),)
+# The first encounter cannot be won: hold out until Ampharos comes and drive Suicune back together
+# (scripts/battle/story_stand.gd).
+DRIVEN_OFF = (
+    ('旁白', '水雾合上了。水君踏着湖面，一步一步退回湖心的小岛。'),
+    ('A', '它的伤口一直在合上……要不是电龙，我们撑不到最后。'),
+    ('B', '电龙！你怎么会在这儿？'),
+    ('电龙', '（轻鸣）'),
+)
+# Why Ampharos comes: after the photo at the lighthouse (flags['tide_photo']) it knows the people
+# in it.
+WHY_PHOTO = (
+    ('旁白', '电龙用鼻子碰了碰你们的口袋。灯塔下拍的那张合照，就放在里面。'),
+    ('B', '它还记得我们！这么远的路，它是跑过来的？'),
+)
+WHY_LIGHT = (
+    ('旁白', '电龙回头望了望潮汐镇的方向，尾巴上的灯一明一暗。'),
+    ('B', '从灯塔上能看见这边变天……这么远的路，它是跑过来的？'),
+)
+THANKS = (('A', '谢啦，电龙。你主人的事，我们没忘。'),)
+# Once Ampharos has gone.
+FAREWELL = (
+    ('B', '等一下，你听。南岸泉眼那边，有东西在撞木桩。'),
+    ('A', '走走走，过去看看！'),
+)
+NET_LINES = (
+    ('旁白', '一张粗网绕住了拉普拉斯的背和前鳍，网绳还拴在泉眼旁的木桩上。'),
+    ('B', '先别拉。它越挣扎，绳子就收得越紧。'),
+    ('黑衣人', '手拿开。我们先找到的，网也是我们的。'),
+    ('A', '绑成这样，还好意思说是你们的？'),
+    ('黑衣人', '上面交代的，要一只能过湖的。你们非要管，就先赢了我。'),
+)
+NET_AGAIN = (('黑衣人', '还不走？要管闲事，先赢了我。'),)
+GIVE_UP = (('黑衣人', '不干了不干了。网扔这儿，路口的人都撤。回去就说，过湖的办法得另找。'),)
+LOOSE = (('B', '好啦，前鳍能动了。去吧，回家去。'),)
+BACK = (
+    ('旁白', '拉普拉斯游出去两步，又掉头靠岸，把背压低了一点。'),
+    ('拉普拉斯', '（轻鸣）谢谢。要过湖的话，我带你们去。'),
+)
+ABOVE = (
+    ('B', '「上面交代的」……他们上面是谁？'),
+    ('A', '不知道。可是他们说「另找」，那就是还会去抓别的。'),
+)
+REMATCH = (
+    ('水君', '（意念）泉水又流了。它是自己愿意跟着你们的。'),
+    ('B', '网我们拖上岸了，再也缠不到谁了。'),
+    ('A', '再打一场吧！这次我们可不会站不稳。'),
+    ('水君', '（意念）……好。让你们的伙伴自己回答我。'),
+)
