@@ -292,7 +292,7 @@ class Defeat(Journal):
         for _ in range(3):
             self.assertTrue(gym_practice.untrained(self.f, 0, 'tide'))
             self.catch('sentret', 3)
-        self.train(4, 4, 4)
+        self.train(5, 5, 5)
         self.assertFalse(gym_practice.untrained(self.f, 0, 'tide'))
 
     def test_the_companion_offers_to_come_along(self):

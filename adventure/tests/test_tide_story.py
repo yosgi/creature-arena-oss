@@ -1315,7 +1315,7 @@ class TideStoryTest(unittest.TestCase):
         self.assertNotIn('码头替船家看潮', again['text'])
         self.assertIn('又来啦', again['text'])
         # Coraline, her bubble after the battle and the journal say the same.
-        advice = '上场能带三只呢，凑齐了，都练到 4 级再来'
+        advice = '上场能带三只呢，凑齐了，都练到 5 级再来'
         self.assertIn(advice, again['text'])
         self.assertIn(advice, str(gym_practice.leader_line(f, 'tide', [0])))
         self.assertIn('还差一点', f.actions(0)['text'], 'an open page keeps its words')
@@ -1326,7 +1326,7 @@ class TideStoryTest(unittest.TestCase):
         f.flags[PRACTISED] = 'x'
         f.tide_story['deferred'][0] = True
         self.assertEqual('tide', self.beaten_goal(0)['id'])
-        self.assertIn('都到 4 级再去道馆', self.beaten_goal(0)['hint'])
+        self.assertIn('都到 5 级再去道馆', self.beaten_goal(0)['hint'])
 
     def beaten(self, mine, theirs):
         """Both lost in the gym, with teams of these levels, and the gym is the next step."""
@@ -1353,22 +1353,22 @@ class TideStoryTest(unittest.TestCase):
             f = self.beaten((6, 5, 5), (2,))
             f.offline = [False, away]
             with self.subTest(away=away):
-                self.assertNotIn('都到 4 级再去道馆', self.beaten_goal(0)['hint'])
+                self.assertNotIn('都到 5 级再去道馆', self.beaten_goal(0)['hint'])
                 self.assertNotIn('还差一点', self.look(0, 'tide')['text'])
         f = self.beaten((6, 5, 5), (2,))
-        self.assertIn('都到 4 级再去道馆', self.beaten_goal(1)['hint'])
+        self.assertIn('都到 5 级再去道馆', self.beaten_goal(1)['hint'])
         self.assertIn('还差一点', self.look(1, 'tide')['text'])
 
     def test_the_reminder_ends_with_enough_levels_and_is_saved(self):
         def reminded(f):
             return [f.tide_untrained(i) for i in (0, 1)]
-        f = self.beaten((2,), (4, 4, 3))
+        f = self.beaten((2,), (5, 5, 4))
         self.assertEqual([True, True], reminded(f))
         back = self.save_and_restore()
         self.assertEqual([True, True], reminded(back))
         self.assertNotIn('lost', f.tide_state())
         f.add_mon(0, member('pichu', 2, TOWN))  # the label at the gym would still say strong
-        f.books[1][2]['level'] = 4
+        f.books[1][2]['level'] = 5
         self.assertEqual([True, False], reminded(f))
 
     def test_with_a_badge_among_them_both_go_and_ask_coraline(self):
@@ -1385,21 +1385,21 @@ class TideStoryTest(unittest.TestCase):
         self.resolve(0, 'ask_dragon')
         self.assertTrue(f.tide_story['heard'])
         f.tide_story['choice'] = ['give', 'give']
-        self.assertIn('都到 4 级再去道馆', self.beaten_goal(0)['hint'])
+        self.assertIn('都到 5 级再去道馆', self.beaten_goal(0)['hint'])
 
     def test_the_badge_of_the_friend_does_not_end_the_reminder(self):
         f = self.beaten((2,), (2,))
         f.tide_story.update(heard=True, choice=['give', 'give'])
         f.seen[1]['tide'] = '胜利'
         self.assertEqual([True, False], [f.tide_untrained(i) for i in (0, 1)])
-        self.assertIn('都到 4 级再去道馆', self.beaten_goal(0)['hint'])  # Coraline and the journal agree
+        self.assertIn('都到 5 级再去道馆', self.beaten_goal(0)['hint'])  # Coraline and the journal agree
         self.assertIn('还差一点', self.look(0, 'tide')['text'])
         self.assertNotEqual('tide', self.beaten_goal(1)['id'])
 
     def test_an_older_save_keeps_the_reminder(self):
         for lost, wanted in (([1, None], [True, False]), ([None, 3], [False, True]), ([1, 3], [True, True]), ([True, 'x'], [False, False]), ('x', [False, False])):
             with self.subTest(lost=lost):
-                f = self.beaten((2,), (4, 4, 3))
+                f = self.beaten((2,), (5, 5, 4))
 
                 def older(v):
                     del v['gymPractice']
@@ -1467,7 +1467,7 @@ class TideStoryTest(unittest.TestCase):
 
     def test_after_a_defeat_the_three_who_fight_count(self):
         """The label at the gym looks at them too; whoever has better ones on the bench only changes them."""
-        f = self.beaten((3, 3, 4, 6, 6), (2,))
+        f = self.beaten((3, 3, 5, 6, 6), (2,))
         goal = self.beaten_goal(0)
         self.assertRegex(goal['hint'], '换.*上场，就可以去道馆了')
         self.assertEqual([SPOTS['tide'][k] for k in 'zxy'], [goal[k] for k in 'zxy'])
@@ -1480,7 +1480,7 @@ class TideStoryTest(unittest.TestCase):
     def test_the_reminder_never_hides_the_story_and_ends_with_the_levels(self):
         f = self.beaten((2,), (2,))
         self.assertEqual('tide', self.beaten_goal(0)['id'])
-        self.assertIn('都到 4 级再去道馆', self.beaten_goal(0)['hint'])
+        self.assertIn('都到 5 级再去道馆', self.beaten_goal(0)['hint'])
         for story, bread, goal in ((dict(accepted=False, met=False), 0, 'tide_quest'),
                                    (dict(accepted=True), 0, 'tide_bakery'),
                                    (dict(met=True, heard=True), 0, 'tide_bakery'),
@@ -1489,14 +1489,14 @@ class TideStoryTest(unittest.TestCase):
             f.life.bags[0]['bread'] = bread
             with self.subTest(goal=goal, story=story):
                 self.assertEqual(goal, self.beaten_goal(0)['id'])
-                self.assertNotIn('都到 4 级再去道馆', self.beaten_goal(0)['hint'])
+                self.assertNotIn('都到 5 级再去道馆', self.beaten_goal(0)['hint'])
         f.tide_story.update(heard=False)
-        f.add_mon(0, member('pichu', 4, TOWN))
-        f.add_mon(0, member('pichu', 4, TOWN))
-        self.assertIn('都到 4 级再去道馆', self.beaten_goal(0)['hint'])
-        f.books[0][0]['level'] = 4
-        self.assertNotIn('都到 4 级再去道馆', self.beaten_goal(0)['hint'])
-        self.assertIn('都到 4 级再去道馆', self.beaten_goal(1)['hint'])
+        f.add_mon(0, member('pichu', 5, TOWN))
+        f.add_mon(0, member('pichu', 5, TOWN))
+        self.assertIn('都到 5 级再去道馆', self.beaten_goal(0)['hint'])
+        f.books[0][0]['level'] = 5
+        self.assertNotIn('都到 5 级再去道馆', self.beaten_goal(0)['hint'])
+        self.assertIn('都到 5 级再去道馆', self.beaten_goal(1)['hint'])
 
     def test_the_winner_is_not_asked_again_on_the_spot(self):
         f = self.setup_game(solo=True)

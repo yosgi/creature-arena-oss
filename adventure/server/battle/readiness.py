@@ -14,7 +14,10 @@ BATTLE_SIZE = 3
 # partner that does well against this leader; without one among the three it takes the level of bare.
 Goal = namedtuple('Goal', 'level helper bare', defaults=('', 0))
 GOALS = {
-    'tide': Goal(4),
+    # Coraline's partners have level 5 and 3. Won alone, four starters with Sentret and Psyduck or with
+    # Marill and Mareep, twelve battles each: all three at level 3, 52 of 96; at 4, 71 of 96 (Charmander
+    # with Marill and Mareep 1 of 12); at 5, 96 of 96.
+    'tide': Goal(5),
     # Bellamy has nothing but Electric partners at level 9, and no Ground type can be reached before her.
     # Won alone (balance_report.run_battles with these teams): with a Hoppip among three of level 7, 65 of
     # 96; of level 8, 85 of 96; of level 9, 44 of 48. At 9, 8 and Hoppip 4 only 5 of 48. Without one 15 of
