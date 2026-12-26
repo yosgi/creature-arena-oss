@@ -56,6 +56,17 @@ class OnlySwimmers(unittest.TestCase):
         self.assertTrue({'lapras', 'magikarp', 'shellder'} <= seas.SWIMMERS)
         self.assertFalse(seas.SWIMMERS & {'psyduck', 'wooper', 'marill', 'seel', 'kabuto', 'krabby', 'squirtle'})
 
+    def test_nor_does_the_companion_catch_one_ashore(self):
+        for rid in ('white_sand', 'shipwreck_bay', 'starfall_lake'):
+            for seed in range(12):
+                f = self.field(seed)
+                f.solo, f.next_ai = True, 0
+                f.players[0]['region'] = REGION_INDEX[rid]
+                f.books[1][1:] = []
+                f.tick_companion()
+                self.assertEqual(1, len(f.mate_news))
+                self.assertNotIn(f.mate_news[0][1], seas.SWIMMERS)
+
     def test_one_that_was_asked_for_still_comes(self):
         """The hook pulls it ashore, and stories may place one."""
         f = self.field(3)
