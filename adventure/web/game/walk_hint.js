@@ -44,6 +44,12 @@ export function aboveDock(dock, width, screen, gap = 10) {
   const left = dock.left + dock.right < screen.width
   return [Math.round(left ? dock.left + width / 2 : dock.right - width / 2), Math.round(screen.height - dock.top + gap)]
 }
+// With large text the buttons of the menu reach down to the bar: then it stands beside them, further in.
+export function besideMenu([at, up], bar, menu, screen, gap = 10) {
+  if (!menu || screen.height - up - bar.height >= menu.bottom || at + bar.width / 2 <= menu.left || at - bar.width / 2 >= menu.right) return [at, up]
+  const left = menu.left + menu.right < screen.width
+  return [Math.round(left ? menu.right + gap + bar.width / 2 : menu.left - gap - bar.width / 2), up]
+}
 let placed = ''
 function keepClear() {
   const dock = document.getElementById('actionDock')?.getBoundingClientRect()
@@ -51,7 +57,8 @@ function keepClear() {
     if (placed) bar.style.left = bar.style.bottom = placed = ''
     return
   }
-  const [at, up] = aboveDock(dock, bar.getBoundingClientRect().width, { width: innerWidth, height: innerHeight })
+  const box = bar.getBoundingClientRect(), screen = { width: innerWidth, height: innerHeight }
+  const [at, up] = besideMenu(aboveDock(dock, box.width, screen), box, document.getElementById('fieldNav')?.getBoundingClientRect(), screen)
   if (at + ',' + up === placed) return
   placed = at + ',' + up
   bar.style.left = at + 'px'
