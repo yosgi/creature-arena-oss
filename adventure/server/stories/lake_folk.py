@@ -23,8 +23,8 @@ SPEED = 34
 # (from this hour, cell, what they do there, which way they look). The last entry also holds for the
 # hours before the first.
 DAYS = {
-    BOBBER: ((6, (42, 21), 'fish', 4), (18, (49, 41), 'evening', 2), (21, (50, 40), 'door', 0)),
-    SINKER: ((6, (43, 23), 'fish', 0), (18, (55, 41), 'evening', 6), (21, (54, 40), 'door', 0)),
+    BOBBER: ((6, (40, 21), 'fish', 4), (18, (50, 41), 'evening', 2), (21, (50, 40), 'door', 0)),
+    SINKER: ((6, (43, 23), 'fish', 0), (18, (54, 41), 'evening', 6), (21, (54, 40), 'door', 0)),
     SEDGE: ((5, (9, 28), 'cut', 2), (10, (5, 28), 'mat', 0), (17, (18, 24), 'mend', 0), (21, (4, 20), 'door', 0)),
     DIPPER: ((6, (8, 9), 'doze', 0), (19, (26, 22), 'scoop', 6)),
 }
