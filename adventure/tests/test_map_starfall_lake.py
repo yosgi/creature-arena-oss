@@ -46,8 +46,16 @@ class Ground(unittest.TestCase):
     def test_things_to_do_can_be_reached_and_are_not_built_over(self):
         solid = {c for kind, x, y, *_ in lake.PROPS for c in footprint(kind, x, y)}
         for p in THINGS:
-            self.assertIn(p['at'], self.reached, p['id'])
+            self.assertIn(p['at'], LAKE_ISLAND_CELLS if p['id'] == 'lake_log' else self.reached, p['id'])
             self.assertNotIn(p['at'], solid, p['id'])
+
+    def test_the_water_in_the_east_is_behind_reeds(self):
+        # It is not joined with the lake, so nobody may take its shore for a place to swim from.
+        wet = {(x, y) for y in range(18, 32) for x in range(56, 64) if ROWS[y][x] == '~'}
+        self.assertTrue(wet)
+        shore = {(a, b) for x, y in wet for a, b in ((x+1, y), (x-1, y), (x, y+1), (x, y-1))
+                 if (a, b) in self.reached and ROWS[b][a] != '+'}
+        self.assertLessEqual(len(shore), 2, shore)
 
     def test_nothing_solid_stands_in_the_water(self):
         for kind, x, y, *_ in lake.PROPS:

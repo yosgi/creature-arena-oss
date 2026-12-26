@@ -4,22 +4,6 @@ msgstr ""
 "Language: en\n"
 
 #: server/world/maps/starfall_lake.py
-msgid "芦苇屋的门帘"
-msgstr "Curtain of the reed hut"
-
-#: server/world/maps/starfall_lake.py
-msgid "门帘后面飘出一股干芦苇的香味。别人家，不好随便进。"
-msgstr "It smells of dry reeds behind the curtain. This is somebody’s home. You do not just walk in."
-
-#: server/world/maps/starfall_lake.py
-msgid "门帘缝里漏出一点灯光。这么晚了，不吵人家了。"
-msgstr "A little light comes through the curtain. It is late. Better not disturb anybody."
-
-#: server/world/maps/starfall_lake.py
-msgid "雨点打在芦苇顶上，沙沙沙沙。屋檐底下一滴也没漏。"
-msgstr "The rain rustles on the reed roof. Under the eaves, not a drop gets through."
-
-#: server/world/maps/starfall_lake.py
 msgid "拦路的草绳"
 msgstr "Rope across the road"
 
@@ -100,6 +84,22 @@ msgid "雨点在船边敲出一圈一圈的水纹。船里也积了一点，脚�
 msgstr "The rain taps ring after ring into the water. There is a little of it in the boat, too, so keep your feet up."
 
 #: server/world/maps/starfall_lake.py
+msgid "岛上的老树干"
+msgstr "Old trunk on the island"
+
+#: server/world/maps/starfall_lake.py
+msgid "从这儿看，栈道细细的一条，上面的人小得像蚂蚁。"
+msgstr "From here the boardwalk is a thin line, and the people on it are as small as ants."
+
+#: server/world/maps/starfall_lake.py
+msgid "四面都是星星。分不清哪边是天，哪边是湖。"
+msgstr "Stars on every side. Hard to say which part is sky and which is lake."
+
+#: server/world/maps/starfall_lake.py
+msgid "雨落在湖面上，从远到近，一片一片响过来。"
+msgstr "The rain comes over the lake patch by patch, from far away to right here."
+
+#: server/world/maps/starfall_lake.py
 msgid "瓶子树"
 msgstr "Bottle tree"
 
@@ -172,29 +172,38 @@ msgid "席子卷起来了一半，另一半没来得及。"
 msgstr "Half of the mat has been rolled up. There was no time for the other half."
 
 #: server/world/maps/starfall_lake.py
-msgid "湖水从木板缝里挤过去，一出来就跑快了。前面是大海，它大概听说了。"
-msgstr "The lake squeezes through between the boards and starts to run as soon as it is out. The sea is ahead, and it must have heard."
+msgid "开闸"
+msgstr "Open"
 
 #: server/world/maps/starfall_lake.py
-msgid "水声到了夜里特别大，好像一直在说「快到了，快到了」。"
-msgstr "The water is loudest at night. It seems to keep saying “nearly there, nearly there”."
+msgid "木板吱呀呀升起来，湖水哗地跑了出去。前面是大海，它大概听说了。"
+msgstr "The boards creak up and the lake rushes out. The sea lies ahead. It must have heard."
 
 #: server/world/maps/starfall_lake.py
-msgid "下雨天水多，两扇木板都在抖。"
-msgstr "There is a lot of water when it rains. Both boards are trembling."
+msgid "闸一开，水带着一把星星跑了。水声一路喊着「快到了，快到了」。"
+msgstr "The gate opens and the water runs off with a handful of stars, calling “nearly there, nearly there” all the way."
+
+#: server/world/maps/starfall_lake.py
+msgid "雨天水多，闸一开，整条水渠都轰隆隆的。"
+msgstr "There is plenty of water in the rain. With the gate open the whole channel roars."
 
 #: server/world/maps/starfall_lake.py
 msgid "青蛙池"
 msgstr "Frog pond"
 
 #: server/world/maps/starfall_lake.py
-msgid "池子里安安静静的。你一走开，身后就「呱」了一声。"
-msgstr "The pond is perfectly quiet. The moment you walk away, something behind you goes “ribbit”."
+msgid "扑通。扑通，扑通……一只接一只，全跳下去了。水面上只剩几双眼睛。"
+msgstr "Plop. Plop, plop… one after another, in they all go. Only a few pairs of eyes are left."
 
 #: server/world/maps/starfall_lake.py
-msgid "呱。呱呱。呱。左边的问，右边的答，谁也不让谁。"
-msgstr "Ribbit. Ribbit-ribbit. Ribbit. The left side asks, the right side answers, and neither gives in."
+msgid "呱声一下全停了。扑通，扑通。过了一会儿，有一只小声地问"
+msgstr "The croaking stops at once. Plop, plop. After a while one of them asks softly"
+
+#. said by 呱声一下全停了。扑通，扑通。过了一会儿，有一只小声地问
+#: server/world/maps/starfall_lake.py
+msgid "呱？"
+msgstr "Croak?"
 
 #: server/world/maps/starfall_lake.py
-msgid "全都出来了，叫得比雨还响。"
-msgstr "They have all come out, and they are louder than the rain."
+msgid "雨里叫得正响，看见你，扑通扑通全下去了。反正都是湿的。"
+msgstr "They were in full voice in the rain. Then they see you, and plop, plop, in they go. Wet is wet."

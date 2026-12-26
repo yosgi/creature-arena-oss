@@ -12,52 +12,53 @@ The whole ground is one drawing. Its letters say both what a cell is (LAND) and 
 GROUND_PLAN = '''
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
-TTTTTT....TTT...TTTTTTTTTTTTTTTddd..TTTTTTTTTTTTTTvv...TTTTT.TTT
-TTTTTT.......K.TTTTTTTT.TTTTTT.ddd...TTTT....TTTT.vv...TTTTT..TT
-TTTTTT.......K..TTTTTT...TTTT..ddd.........,,,,,,,vv..TTTTTTT.TT
+TTTTTT....TTT...TTTTTTT..TTTTTTddd..TTTTT...TTTTTTvv...TTTTT.TTT
+TTTTTT.......K.TTTTTTTT.TTT.TT.ddd...TT......TTTT.vv...TTTTT..TT
+TTTTTT.......K..TTTTTT...TTTT.Tddd.........,,,,,,,vv..TTTTTTT.TT
 TT......gggg.K........ddd......ddd...........,,,..vv.TTTTTTTTTTT
-TT......gggg.K....ddddddddddddddddddddddddd.......vv..TTTTTTT.TT
-TT......gggg.K..ddddddssssssssssddsssssssdddddddddBB...TTTTT..TT
-TT...ggggggg.Kddds.ssss~~~~~~~~~~~~~~~~~~~~~sssdddBBdd...T....TT
-TTT.gggggggg.Kddssss~~~~~~~~~~~~~~~~~~~~~~~~~~~ssdvv.........TTT
+TTT.....gggg.K....ddddddddddddddddddddddddd.......vv..TTTTTTT.TT
+TTT.....gggg.K..ddddddssssssssssddsssssssdddddddddBB...TTTTT..TT
+TTTT.ggggggg.Kddds.ssss~~~~~~~~~~~~~~~~~~~~~sssdddBBdd...T....TT
+TTTTgggggggg.Kddssss~~~~~~~~~~~~~~~~~~~~~~~~~~~ssdvv.........TTT
 TTT..ggggggg.Kddss~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~svvdd.......TTT
 TT.....gg....Kddss~~~~~~~~~~~~~iii~~~~~~~~~~~~~~~~vvsdd..TTTTTTT
-TTTKKKKSSKKK.dds~~~~~~~~~~~~~iiiiii~~~~~~~~~~~~~~~~~ssd.......TT
-TTTKKKKSSKK.dds~~~~~~~~~~~~~iiiiiiii~~~~~~~~~~~~~~~~~sddTTTTTTTT
-TT........ddds~~~~~~~~~~~~~~iiiiiiii~~~~~~~~~~~~~~~~~sddTTTTTTTT
-TT.,,,.ddddds~~~~~~~~~~~~~~~~iiiiii~~~~~~~~~~jjj~~~~~~sddTTTT.TT
+TTTKKKKSSKKK.dds~~~~~~~~~~~~~iiiiii~~~~~~~~~~~~~~~~~ssd.....T.TT
+TTTKKKKSSKKKdds~~~~~~~~~~~~~iiiiiiii~~~~~~~~~~~~~~~~~sdd..TTTTTT
+TTTT......ddds~~~~~~~~~~~~~~iiiiiiii~~~~~~~~~~~~~~~~~sdd.TTTTTTT
+TTT,,,.ddddds~~~~~~~~~~~~~~~~iiiiii~~~~~~~~~~jjj~~~~~~sddTTTT.TT
 TT.,,,.dddds~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~jjj~~~~~~sddTTTT.TT
 TT.,,,.ddds~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~sddTTT..TT
-TT.....ddds~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~~~~~~~~dd.....~~
-TT.....dds~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~~~~~~~~dd..s.~~~
-TT..d..ddd~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~~~~~~~~dd.ss~~~~
-TT..d...dd~~~~~~~~~~~~~~~~~~~bbbbbbbbbbbbbbbbbb~~~~~~~~ddss~~~~~
-TT..d...dd~~~~~~~~~~~~~~~~bbbbbbbbbbbbbbbbbbbbb~~~~~~~~dds~~~~~~
+TT.....ddds~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~~~~~~~~dd.....rr
+TT.....dds~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~~~~~~~~dd..m.rr~
+TTT.d..ddd~~~~~~~~~~~~~~~~~~~~~bbbb~~~~~~~~~~~~~~~~~~~~dd.mmrr~~
+TTT.d...dd~~~~~~~~~~~~~~~~~~~bbbbbbbbbbbbbbbbbb~~~~~~~~ddmmrr~~~
+TT..d...dd~~~~~~~~~~~~~~~~bbbbbbbbbbbbbbbbbbbbb~~~~~~~~ddmr~~~~~
 xxdddddddbbbbbbbbbbbbb~~~~bbbbbbbbbbbbbbbbbbbbb~~~~~~~~dbbbbbbee
 xxdddddddbbbbbbbbbbbbb~~~~~~bbbbbbbbb~~~~~~~bbbbbbbbbbbbbbbbbbee
 xxdddddddbbbbbbbbbbbbb~~~~~~bbbbbbbbb~~~~~~~bbbbbbbbbbbbbbbbbbee
-TT.....ddm~~~~~~~~~bbbbbbbbbbbbbbbbbb~~~~~~~bbbbbbbbbbbbd~~~~~~~
-TTmmmm.ddm~~~~~~~~~bbbbbbbbbbbbbbbbbb~~~~~~~~~~~~~~~~~sdds~~~~~~
-TTmmmmmddmm~~~~~~~~bbbbbbbbbbbbbbbbbb~~~~~~~~~~~~~~~~~sddss~~~~~
-TTmmmmmddmmm~~~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~~ssdd.ss~~~~
-TTmmmmmddmmm~~~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~ssddd..s.~~~
-TTmmmmmddmmms~~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~sssddd...T..~~
-TTT....ddd..ss~~~~~~sssss~~~~~ssrrrsbb~~~wwssssssss.ddd..TTTTTTT
-TTT.....ddd.s~~bbb~~s..ss~~~~~ssrrr.bbsssvv.......dddd...TTTTTTT
-TTT......ddds~~bbb~~s...s~~~~~sddddd.....vv..dddddddd....TTTTTTT
+TTT....ddm~~~~~~~~~bbbbbbbbbbbbbbbbbb~~~~~~~bbbbbbbbbbbbd~~~~~~~
+TTmmmm.ddm~~~~~~~~~bbbbbbbbbbbbbbbbbb~~~~~~~~~~~~~~~~~sddmrr~~~~
+TTmmmmmddmm~~~~~~~~bbbbbbbbbbbbbbbbbb~~~~~~~~~~~~~~~~~sddmmrr~~~
+TTmmmmmddmmm~~~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~~ssdd.mmrr~~
+TTmmmmmddmmm~~~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~~~ssddd..m.rr~
+TTmmmmmddmmms~~~~~~~~~~~~~~~~~~~~~~~bb~~~~~~~~~~~~sssddd...T..rr
+TTTTT..ddd..ss~~~~~~sssss~~~~~ssrrrsbb~~~wwssssssss.ddd...TTTTTT
+TTTT....ddd.s~~bbb~~s..ss~~~~~ssrrr.bbsssvv.......dddd....TTTTTT
+TTT......ddds~~bbb~~s...s~~~~~sddddd.....vv..dddddddd...TTTTTTTT
 TTT.......ddd~~bbb~~sdddsKKKKKdddddddddddBBddddddddd.....TTTTTTT
-TT.........ddd~bbb~~.ddddddddddddddddddddBBdddddTTTTTTTT...TTTTT
-TT..........dd.dddddd...dddddddddd...,,,.vv...dTT.......,,,.TTTT
-TT..........dddddddddddddddddd..dd..TTT,.vv..~o~~......,,,,,TTTT
-TT...T..,,,,,dd.ddddddddd.......dd.TTTTT.vv.~~o~~~......,,T..TTT
-TT.TTTTT,,,,,,,....,,,,,,,T....ddd.TTTTT.vv.~~o~~~d...d.TTTTT.TT
-TTTTTTTTT,,,,,,,....,,,,TTTTT..ddd.TTTTT.vv.~~o~~~d...d.TTTTT.TT
-TTTTTTTTT,,,,,,........TTTTTTT.ddd.TTTTT.vv..~o~~ddddddTTTTTTTTT
-TTTTTTTTTTTT,..........TTTTTTT.dddTTTTTT.vv...ddd.......TTTTT.TT
+TTT........ddd~bbb~~.ddddddddddddddddddddBBddddd..TTTTTT...TTTTT
+TT..........dd.dddddd...dddddddddd...,,,.vv...dT........,,,.TTTT
+TTTT........dddddddddddddddddd..dd..TTT,.vv..~o~~......,,,,,TTTT
+TTTT.T..,,,,,dd.ddddddddd.......dd..TTTT.vv.~~o~~~......,,T..TTT
+TT.TTTTT,,,,,,,....,,,,,,,T....ddd...TTT.vv.~~o~~~d...d.TTTTT.TT
+TTTTTTTTT,,,,,,,....,,,,T..TT..ddd..TTTT.vv.~~o~~~d...d.TTTTT.TT
+TTTTTTTTT,,,,,,..........TTTTT.ddd.TTTTT.vv..~o~~ddddddTTTTTTTTT
+TTTTTTTTTT..,...........TTTTTT.dddTTTTTT.vv...ddd.......TTTTT.TT
 TTTTTTTTTTTTTT..........TTTTT..dddTTTTT..vv.TT....,,,,,TTTTTT.TT
 TTTTTTTTTTTTTTT.....TTTTTTT...TdddTTTTT..vvTTTTT..,,,,TTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTvvTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
+
 '''.split()
 LAND = dict(d='=', s='.', m='.', g='=', S='=', K='#', b='+', B='=', v='~', w='#', r='#', o='+', i='~', j='~', x='#', e='#')
 
@@ -95,7 +96,6 @@ def block(x0, y0, x1, y1):
 
 SOLID = {
     'sl_bath': [(x, y) for y in (-1, 0) for x in range(4)],
-    'sl_hut': [(x, y) for y in (-2, -1, 0) for x in range(-2, 3)],
     'sl_halves': [(x, y) for y in (-2, -1, 0) for x in range(-2, 3)],
     'sl_star': [(x, y) for y in (-1, 0) for x in (-1, 0, 1)],
     'sl_lamp': row_of(1), 'sl_scope': row_of(1), 'sl_bench': row_of(2), 'sl_rack': row_of(3), 'sl_bottles': row_of(1),
@@ -109,8 +109,9 @@ def rail(y, first, last, floats=()):
 
 
 PROPS = [
-    # Auntie Sedge's hut, the house the two brothers have divided, the star hut on the hill
-    ('sl_hut', 4, 19), ('sl_halves', 52, 39), ('sl_star', 9, 4),
+    # The house the two brothers have divided, the star hut on the hill. Auntie Sedge's hut can be entered: see
+    # rooms/starfall_lake.py.
+    ('sl_halves', 52, 39), ('sl_star', 9, 4),
     # The boardwalk: rails in the south only, a lamp at every corner. None where the story plays or somebody fishes.
     *rail(25, 10, 18, (12, 16)), *rail(28, 20, 35, (24, 31)), *rail(23, 39, 40), *rail(23, 42, 42),
     *rail(26, 47, 54, (50,)), *rail(25, 56, 61, (58,)), ('sl_notch', 41, 23),
@@ -118,13 +119,17 @@ PROPS = [
     ('sl_lamp', 7, 22, 1), ('sl_lamp', 38, 34), ('sl_lamp', 10, 37, 1),
     ('sl_roof', 34, 22),
     # Reeds where the ground says so, sedge around them.
-    *[('sl_reeds', x, y, (x+y) % 3) for x in (32, 33, 34) for y in (32, 33)],
+    *[('sl_reeds', x, y, (x+y) % 3) for y, row in enumerate(GROUND_PLAN) for x, k in enumerate(row) if k == 'r'],
+    # The water in the east is shallow and grown over: stakes of an old fish weir, and nothing swims there.
+    ('sl_stakes', 60, 27, 0), ('sl_stakes', 61, 21, 1),
     ('sl_sedge', 3, 26, 0), ('sl_sedge', 5, 27, 1), ('sl_sedge', 9, 30, 2), ('sl_sedge', 10, 31, 0), ('sl_sedge', 11, 30, 1),
     # The star hill, the north shore and the brook
     ('sl_bath', 37, 5), ('sl_scope', 10, 7), ('sl_bench', 26, 5), ('sl_bottles', 52, 3), ('sl_rock', 15, 4, 1), ('sl_rock', 47, 6, 0),
     # Auntie Sedge's yard in the west, the ferry stage and what the lake gave back
     ('sl_rack', 3, 30), ('sl_mat', 3, 33), ('sl_shelf', 4, 36), ('sl_rock', 20, 33, 1), ('sl_rock', 46, 33, 0),
     ('sl_boat', 39, 31, 0),
+    # The island, for whoever comes back over the water: a silver trunk to sit on. Nothing here is solid.
+    ('sl_log', 29, 12), ('sl_sedge', 33, 12, 1), ('sl_sedge', 29, 15, 2),
     # The meadow in the south west: an old boat full of flowers, a drifted trunk, stones
     ('sl_planted', 16, 42), ('sl_rock', 10, 41, 1), ('sl_rock', 21, 43, 0), ('sl_sedge', 12, 39, 1), ('sl_sedge', 17, 40, 2),
 ]
@@ -133,11 +138,6 @@ DECALS = [
     ('daisies', 3, 38, 13, 43), ('flowers', 14, 39, 24, 44), ('daisies', 49, 43, 55, 44), ('flowers', 4, 14, 6, 17), ('daisies', 40, 3, 46, 5),
 ]
 PLAY = [
-    # Nobody is asked in: the hut is Auntie Sedge's own, and she is mostly out among the reeds.
-    dict(id='lake_hut', at=(4, 20), do='look', verb='看看', name='芦苇屋的门帘',
-         lines=dict(day='门帘后面飘出一股干芦苇的香味。别人家，不好随便进。',
-                    night='门帘缝里漏出一点灯光。这么晚了，不吵人家了。',
-                    rain='雨点打在芦苇顶上，沙沙沙沙。屋檐底下一滴也没漏。')),
     # Roads that are not open yet: a rope of reed between posts, a lantern, and a board that says why.
     dict(id='lake_north_shut', at=(32, 6), do='look', verb='看看', name='拦路的草绳', shut='red_rock_valley', aim=(0, -1),
          walls=block(30, 3, 34, 5),
@@ -166,6 +166,10 @@ PLAY = [
          seats=[(50, -9, 'sit', 2, 4), (86, -9, 'sit', 6, 4)],
          lines=dict(day='船没解开，水自己一晃一晃的。坐着不动，也像走了很远。', night='船边全是星星。船一晃，它们就散开，过一会儿又聚回来。',
                     rain='雨点在船边敲出一圈一圈的水纹。船里也积了一点，脚得抬着。')),
+    # Only a partner that swims brings you here.
+    dict(id='lake_log', at=(30, 12), do='seat', verb='坐下', name='岛上的老树干', seats=[(-20, -13, 'sit', 0, 10), (4, -13, 'sit', 0, 10)],
+         lines=dict(day='从这儿看，栈道细细的一条，上面的人小得像蚂蚁。', night='四面都是星星。分不清哪边是天，哪边是湖。',
+                    rain='雨落在湖面上，从远到近，一片一片响过来。')),
     # What drifted in: bottles on the dead birch, everything else on the plank, for whoever has lost it.
     dict(id='lake_bottles', at=(52, 4), do='try', verb='敲一敲', name='瓶子树',
          turns=('叮。蓝瓶子的声音最高。', '咚。这只里面还剩一口湖水。', '叮，咚。旁边那只自己跟着响了。', '呜——风正好从瓶口吹过去，不是你敲的。'),
@@ -180,10 +184,10 @@ PLAY = [
     dict(id='lake_mat', at=(4, 34), do='look', verb='看看', name='没编完的席子',
          lines=dict(day='席子编到最后一个角，停住了。角上留着几根长长的芦苇，等人回来。', night='席子上躺着一片月光，正好一人宽。',
                     rain='席子卷起来了一半，另一半没来得及。')),
-    dict(id='lake_sluice', at=(40, 33), do='look', verb='看看', name='小水闸', aim=(1, 0),
-         lines=dict(day='湖水从木板缝里挤过去，一出来就跑快了。前面是大海，它大概听说了。', night='水声到了夜里特别大，好像一直在说「快到了，快到了」。',
-                    rain='下雨天水多，两扇木板都在抖。')),
-    dict(id='lake_frogs', at=(46, 43), do='look', verb='听一听', name='青蛙池',
-         lines=dict(day='池子里安安静静的。你一走开，身后就「呱」了一声。', night='呱。呱呱。呱。左边的问，右边的答，谁也不让谁。',
-                    rain='全都出来了，叫得比雨还响。')),
+    dict(id='lake_sluice', at=(40, 33), do='look', verb='开闸', name='小水闸', aim=(1, 0),
+         lines=dict(day='木板吱呀呀升起来，湖水哗地跑了出去。前面是大海，它大概听说了。', night='闸一开，水带着一把星星跑了。水声一路喊着「快到了，快到了」。',
+                    rain='雨天水多，闸一开，整条水渠都轰隆隆的。')),
+    dict(id='lake_frogs', at=(46, 43), do='look', verb='打招呼', name='青蛙池',
+         lines=dict(day='扑通。扑通，扑通……一只接一只，全跳下去了。水面上只剩几双眼睛。', night='呱声一下全停了。扑通，扑通。过了一会儿，有一只小声地问：「呱？」',
+                    rain='雨里叫得正响，看见你，扑通扑通全下去了。反正都是湿的。')),
 ]

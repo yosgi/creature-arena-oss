@@ -1,5 +1,6 @@
 // What moves at Starfall Lake: windows that answer a knock, smoke over the hut, light in the panes.
 import { clamp } from './pix.js'
+import { bottles } from './starfall_lake_answers.js'
 
 // The windows of the divided house, from the ground in the middle: [x, y, width, height], and who looks out.
 const HALVES = { lake_halves_blue: [-28, -33, 14, 12, '#d9d2c8', '#5f8fb0'], lake_halves_red: [14, -31, 14, 12, '#8d8780', '#b96a56'] }
@@ -42,7 +43,9 @@ function spring({ art, objects, t, trip }) {
 }
 export const extras = E => { shut(E); spring(E) }
 export const moving = ROPES.map(([x, y, , , n]) => ['sl_shut', x, y, n])
+export const hutLive = (E, u, v) => { panes(E, u, v, [[27, -31, 11, 10]]); smoke(E, u, v - 116) }
 export const live = {
+  sl_bottles: bottles,
   sl_bath({ art, t }, u, v) {
     for (let n = 0; n < 7; n++) { const k = (t * .13 + n / 7) % 1; art.oval(u + 8 + n * 11 + Math.sin(k * 4 + n) * 5, v - 16 - k * 30, 5 + k * 6, 3 + k * 4, `rgba(246,250,250,${(.34 * Math.sin(k * Math.PI)).toFixed(2)})`) }
   },
@@ -52,7 +55,6 @@ export const live = {
     const k = Math.min(1, dark)
     art.oval(u + 14, v - 38, 5, 5.5, `rgba(255,232,170,${(.92 * k).toFixed(2)})`); art.rect(u + 13, v - 42 - Math.sin(t * 7 + u), 2, 7, '#fffbe6'); art.glow(u + 14, v - 38, 17 + Math.sin(t * 5 + u), '#ffd98a55')
   },
-  sl_hut(E, u, v) { panes(E, u, v, [[27, -31, 11, 10]]); smoke(E, u, v - 116) },
   sl_halves(E, u, v) { panes(E, u, v, Object.values(HALVES)); answer(E, u, v) },
   sl_star(E, u, v) { panes(E, u, v, [[-24, -25, 9, 9]]) },
 }

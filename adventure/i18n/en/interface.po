@@ -2180,10 +2180,6 @@ msgid "摸摸{name}"
 msgstr "Pet {name}"
 
 #: web/mounts.js
-msgid "打招呼"
-msgstr "Say hi"
-
-#: web/mounts.js
 msgid "捞起瓶子"
 msgstr "Pick up the bottle"
 

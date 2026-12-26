@@ -69,8 +69,9 @@ const starHut = p => {
 }
 const place = paint => (p, v) => { paint(p, v); p.edge() }
 export const HOUSES = {
-  sl_hut: [140, 134, 70, 122, p => { place(reedHut)(p); p.shadow(4, 1, 56, 8) }],
   sl_halves: [156, 136, 78, 124, p => { place(halves)(p); p.shadow(4, 1, 68, 8) }],
   sl_star: [84, 92, 42, 80, p => { place(starHut)(p); p.shadow(3, 1, 34, 6) }],
 }
 export { HOUSES as PROPS }
+// The hut one can go into (rooms/starfall_lake.py).
+export const HUT = [140, 134, 70, 122, p => { place(reedHut)(p); p.shadow(4, 1, 56, 8) }]

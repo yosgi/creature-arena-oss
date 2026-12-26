@@ -1614,6 +1614,50 @@ msgstr "Cheese press"
 msgid "上面压着一块大石头。石头上画了一张使劲的脸。"
 msgstr "A big stone does the pressing. Somebody drew a very hard-working face on it."
 
+#: server/world/rooms/starfall_lake.py
+msgid "织席子的架子"
+msgstr "Mat loom"
+
+#: server/world/rooms/starfall_lake.py
+msgid "席子织到一半。绿的一道，黄的一道，凑近闻，是晒过太阳的味道。"
+msgstr "A half-woven mat, one stripe green, one stripe gold. Up close it smells of sunshine."
+
+#: server/world/rooms/starfall_lake.py
+msgid "小泥炉"
+msgstr "Little clay stove"
+
+#: server/world/rooms/starfall_lake.py
+msgid "炉子上煨着一锅莲子汤。勺子有两把，一把特别长，不知道是盛汤的还是捞星星的。"
+msgstr "Lotus seed soup simmers on the stove. There are two ladles, one of them very long. For soup or for stars?"
+
+#: server/world/rooms/starfall_lake.py
+msgid "阿勺的小床"
+msgstr "Dipper's little bed"
+
+#: server/world/rooms/starfall_lake.py
+msgid "席子中间睡出一个小小的坑。枕头底下压着一张湖的地图，画满了星星。"
+msgstr "A small hollow is slept into the mat. Under the pillow lies a map of the lake, covered in stars."
+
+#: server/world/rooms/starfall_lake.py
+msgid "芦苇捆"
+msgstr "Sheaves of reed"
+
+#: server/world/rooms/starfall_lake.py
+msgid "一捆一捆顶到房梁。碰一下，整间屋子都跟着沙沙响。"
+msgstr "Sheaf upon sheaf, right up to the beams. One touch and the whole room rustles."
+
+#: server/world/rooms/starfall_lake.py
+msgid "矮桌"
+msgstr "Low table"
+
+#: server/world/rooms/starfall_lake.py
+msgid "两只碗，一只扣着盖子。盖子上搁了张纸条：「给阿勺，凉了自己热」。"
+msgstr "Two bowls, one with a lid. A note lies on the lid: “For Dipper. Warm it up if it's cold.”"
+
+#: server/world/rooms/starfall_lake.py
+msgid "被子铺好了，床是空的。这个点，他在湖上捞星星呢。"
+msgstr "The blanket is spread, the bed is empty. At this hour he is out on the lake, scooping stars."
+
 #: server/world/rooms/tide_town.py
 msgid "玻璃罩下面，每只面包都朝着门口。"
 msgstr "Under the glass, every loaf faces the door."
@@ -2539,6 +2583,18 @@ msgstr "Brass porthole"
 #: server/world/zones.py
 msgid "玻璃上贴着一只纸剪的小船。从屋里看，它正好漂在海面上。"
 msgstr "A little boat cut from paper is stuck to the glass. From inside it floats exactly on the sea."
+
+#: server/world/zones.py
+msgid "芦苇屋"
+msgstr "Reed hut"
+
+#: server/world/zones.py
+msgid "窗台上的草鸭子"
+msgstr "Reed ducks on the sill"
+
+#: server/world/zones.py
+msgid "苇子编的，十一只，排成一队。一年一只，从那两个老头不说话的那年编起。最后那只的嘴还没编完。"
+msgstr "Eleven ducks woven from reed, all in a row. One a year, since the year those two old men stopped talking. The last one still has no beak."
 
 #: server/world/zones.py
 msgid "松针坡"

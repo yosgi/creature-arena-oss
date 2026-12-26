@@ -256,6 +256,9 @@ ROOM_TABLE = [
      '箭头指着湖的方向。底座上刻着一行小字：「顺着风，就能找到这里。」'),
     # The house of Uncle Dowell under a turned boat (stories/tide_folk.py).
     ('room.boat_home', 'tide_town', 24, 28, 'tide_boat', '船底屋', '铜舷窗', '玻璃上贴着一只纸剪的小船。从屋里看，它正好漂在海面上。'),
+    # Auntie Sedge's hut (rooms/starfall_lake.py).
+    ('room.reed_hut', 'starfall_lake', 4, 19, 'lake_hut', '芦苇屋', '窗台上的草鸭子',
+     '苇子编的，十一只，排成一队。一年一只，从那两个老头不说话的那年编起。最后那只的嘴还没编完。'),
 ]
 # The floors of Sprout Biotech from the ground up. One staircase joins each floor with the next:
 # up through the doorway beside the lift, down through the exit in the lower wall. Upper floors have

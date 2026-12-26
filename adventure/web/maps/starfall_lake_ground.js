@@ -134,30 +134,39 @@ function flags(X, Y, inside) {
   const R = SLATE[Math.floor(id * 4)]
   return R[clamp((id < .3 ? 2 : id > .75 ? 4 : 3) + (d2 - d1 < 2.6 ? 1 : 0) - (hash3(X, Y, 85) < .05 ? 1 : 0), 1, 5)]
 }
+// The walls of the star hill: flat stones laid without mortar, warm and cold grey, grass on top. At a free end a wall
+// comes down in steps, one course after the other, and its last stones lie in the grass.
+const DRYSTONE = ['#a2a39b', '#8f979b', '#b0aa9b', '#99948b'].map(h => K(h))
+function stone(X, Y, seed, high = 8) {
+  const n = Math.floor(Y / high), v = Y - n * high, wide = 13 + hash3(n, seed, 101) * 5, m = Math.floor((X + hash3(n, 7, 102) * 40) / wide), u = X + hash3(n, 7, 102) * 40 - m * wide
+  const gap = hash3(m, n, 103) * 1.6 + 1
+  if (u < gap || v === high - 1 || v === 0 && (u < gap + 1.5 || u > wide - 1.5)) return SEAM[0]
+  if (hash3(m, n, 104) < .2 && v > high - 4) return LIP[1]
+  return DRYSTONE[Math.floor(hash3(m, n, 105) * 4)][clamp(3 + (v < 2 ? 1 : v > high - 3 ? -1 : 0) + (u < gap + 2 ? 1 : 0) - (hash3(X >> 1, Y >> 1, 106) < .12 ? 1 : 0), 1, 5)]
+}
 function ledge(X, Y, cx, cy, map) {
-  let up = 0
-  while (at(map, cx, cy - up - 1) === 'K') up++
-  let down = 0
-  while (at(map, cx, cy + down + 1) === 'K') down++
-  const y = Y - (cy - up) * T, tall = (up + down + 1) * T, side = cx === 13 && cy < 12
-  if (side) {
-    // The flank of the hill, seen half from above: grass hangs over at the left, broken rock falls to the right.
-    const x = X - cx * T + (noise(91, Y / 9, 2) - .5) * 6
-    // Grass has grown over most of it; rock shows only in places.
-    const bare = noise(99, X / 14, Y / 17), end = Math.min(y, tall - y)
-    if (x < 2 || end < 26 && Math.abs(x - 12) > 3 + end * .42) return null
-    if (bare < .5) return x > 22 ? LIP[1] : LIP[clamp(Math.round(4.2 - x / 7 + (hash3(X >> 1, Y >> 1, 94) - .5) * 1.4), 1, 5)]
-    if (x < 6 || bare < .53) return LIP[1]
-    if (x > 21) return LIP[1]
-    const block = Math.floor((Y + noise(98, X / 5, Y / 40) * 14) / 11)
-    return ROCK[clamp(Math.round(4.3 - (x - 6) / 5 + (hash3(block, X >> 3, 92) - .5) * 1.8 - (noise(97, X / 5, Y / 4) > .68 ? 1.5 : 0)), 0, 5)]
+  const wall = (x, y) => 'KS'.includes(at(map, x, y)), reach = (dx, dy) => { let n = 0; while (at(map, cx + dx * (n + 1), cy + dy * (n + 1)) === 'K') n++; return n }
+  const up = reach(0, -1), down = reach(0, 1), y = Y - (cy - up) * T, tall = (up + down + 1) * T
+  if (cx === 13 && cy < 12) {
+    // The wall along the flank, seen from above: a row of cap stones that bends a little, with its shade on the right.
+    const x = X - cx * T - 11 - (noise(91, Y / 23, 2) - .5) * 9, end = Math.min(y, tall - 1 - y), half = 7.5 * Math.min(1, Math.sqrt(Math.max(0, end - 2) / 9)) + (hash3(Y >> 3, 3, 107) - .5) * 1.6
+    if (x > half && x < half + 4 && end > 5) return LIP[1]
+    if (Math.abs(x) > half) return hash3(X >> 1, Y >> 1, 108) < .16 && Math.abs(x) < half + 3 ? LIP[3] : null
+    const n = Math.floor((Y + (x < 0 ? 0 : 6)) / 12), v = (Y + (x < 0 ? 0 : 6)) % 12
+    if (v === 0 || Math.abs(x) < .8) return SEAM[1]
+    return DRYSTONE[Math.floor(hash3(n, x < 0 ? 1 : 2, 109) * 4)][clamp(Math.round(3.6 - x / 5 + (v < 3 ? .8 : v > 9 ? -.8 : 0)), 1, 5)]
   }
-  const lip = 7 + noise(93, X / 9, 4) * 7
-  if (y < lip - 3) return null
-  if (y < lip) return LIP[hash3(X >> 1, Y, 94) < .4 ? 1 : 2]
-  if (y > tall - 3 - noise(95, X / 6, 1) * 4) return LIP[1]
-  const seam = Math.sin((Y + noise(96, X / 23, 1) * 15) * .5), col = noise(97, X / 6, Y / 17)
-  return ROCK[clamp(Math.round(3 + seam * .8 + (col - .5) * 3.4 - (y - lip) / tall * 1.4), 0, 5)]
+  // How far to a free end, to the left and to the right. Towards the wood and the stairs there is none.
+  let a = cx, b = cx
+  while (wall(a - 1, cy)) a--
+  while (wall(b + 1, cy)) b++
+  const left = at(map, a - 1, cy) === 'T' ? 999 : X - a * T, right = at(map, b + 1, cy) === 'T' ? 999 : (b + 1) * T - 1 - X, end = Math.min(left, right)
+  const courses = Math.floor(tall / 8), kept = end > 60 ? courses : Math.max(1, Math.min(courses, 1 + Math.floor((end + hash3(a, b, 110) * 6) / (54 / courses))))
+  const top = tall - kept * 8 + (kept === courses ? 3 : 0), lip = top + 3 + noise(93, X / 9, 4) * 4
+  if (y < top || end < 3 + hash3(Y >> 3, 5, 111) * 5) return null
+  if (y < lip && kept > 1) return LIP[clamp(4 - Math.floor((y - top) / 2) + (hash3(X >> 1, Y, 94) < .3 ? 1 : 0), 1, 5)]
+  if (y > tall - 2 - noise(95, X / 5, 1) * 3) return LIP[hash3(X >> 1, Y, 95) < .4 ? 2 : 1]
+  return stone(X, Y - (cy - up) * T, cy - up)
 }
 function steps(X, Y, cx, cy, map) {
   const x = X - 7 * T, y = Y - 12 * T, n = Math.floor(y / 8), row = y % 8
@@ -237,9 +246,9 @@ export function lakeGround({ data, w, h }, x0, y0, drawing, model) {
         c = e > 1 ? flags(X, Y, e) : r >= 0 ? earth(X, Y, r) : null
       }
       else if (s >= 0) c = water(X, Y, cx, cy, map, s)
-      else if (r >= 0 && !ROOFED.includes(own)) c = earth(X, Y, r)
+      else if (r >= 0 && !ROOFED.includes(own)) c = g >= 0 && r < 9 && hash3(Math.floor(X / 6), Math.floor(Y / 5), 119) < .62 - r * .07 ? pebbles(X, Y, s) : earth(X, Y, r)
       else if (g >= 0) c = pebbles(X, Y, s)
-      if (!c && own === 'K' && g >= 0) c = pebbles(X, Y, s)
+      if (!c && own === 'K') c = r >= 0 ? earth(X, Y, r) : g >= 0 ? pebbles(X, Y, s) : null
       if (!c && s < 0 && r < 0 && boggy && !'TRKS'.includes(own)) { const k = soaked(map, X, Y); if (k > .5) c = marsh(X, Y, k) }
       if (!c) { if (shade !== 1) for (let q = 0; q < 3; q++) data[o + q] = Math.min(255, data[o + q] * shade); continue }
       data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255

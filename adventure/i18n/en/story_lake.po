@@ -511,7 +511,7 @@ msgstr "(In your mind) ...Very well. Let your partners give me the answer."
 msgid "沉叔"
 msgstr "Old Sinker"
 
-#: server/stories/lake_folk.py
+#: server/stories/lake_folk.py server/stories/lake_hut.py
 msgid "苇姨"
 msgstr "Auntie Sedge"
 
@@ -672,7 +672,7 @@ msgstr "A hammer? No need. Sit on this plank for a while and it gives in."
 msgid "篱笆上那盏灯，是我给两个老头挂的。各走各的，总得看得见路。"
 msgstr "I hung that lamp on the fence for the two old men. They may walk apart, but they still have to see the way."
 
-#: server/stories/lake_folk.py
+#: server/stories/lake_folk.py server/stories/lake_hut.py
 msgid "阿勺又跑去捞星星了。门我不锁，灯也不熄。"
 msgstr "Dipper is off scooping stars again. I leave the door open and the lamp on."
 
@@ -941,3 +941,30 @@ msgstr "Scoops stars out of the lake at night and sleeps by the telescope in the
 #: server/stories/lake_folk.py
 msgid "湖里的星星全回来了，一颗一颗指给我们看。"
 msgstr "All the stars came back to the lake, and Dipper showed us every one."
+
+#. said by 苇姨
+#: server/stories/lake_hut.py
+msgid "进来进来，门帘放下，别让灯跑出去。"
+msgstr "Come in, come in, and drop the curtain. Don't let the light run off."
+
+#. said by B
+#: server/stories/lake_hut.py
+msgid "这么晚了，您还不睡呀？"
+msgstr "It's so late. Aren't you going to bed?"
+
+#. said by 苇姨
+#: server/stories/lake_hut.py
+msgid "编完这一行就睡。……上一行我也是这么说的。"
+msgstr "After this row. …I said that about the last row too."
+
+#: server/stories/lake_hut.py
+msgid "外头的苇子沙沙响，屋里的也沙沙响。一边长着，一边编着，它们还认得。"
+msgstr "The reeds rustle outside and the reeds rustle in here. Some are growing, some are woven, and they still know each other."
+
+#: server/stories/lake_hut.py
+msgid "这张给浮伯，那张给沉叔。一样长一样宽，省得他们比。"
+msgstr "This mat is for Bobber, that one for Sinker. Same length, same width, so they have nothing to compare."
+
+#: server/stories/lake_hut.py
+msgid "听听这雨。顶上三层苇子，一滴都进不来。"
+msgstr "Listen to that rain. Three layers of reed up there, and not a drop gets in."

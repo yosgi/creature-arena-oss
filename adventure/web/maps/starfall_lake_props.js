@@ -14,6 +14,8 @@ function reed(p, x, h, lean, v, head) {
 }
 const star = (p, x, y, r, hex, v = 4) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.sqrt(Math.abs(i / r)) + Math.sqrt(Math.abs(j / r)) <= 1.05) p.set(x + i, y + j, K(hex)[clamp(v - (i + j > 0 ? 1 : 0), 0, 5)]) }
 
+// The bottles on the dead birch: the twig each hangs from, and its colour. They swing, see starfall_lake_answers.js.
+export const BOTTLES = [[-34, -62, '#6fb7c9'], [-24, -84, '#7fb68a'], [30, -66, '#d99a5f'], [22, -88, '#b48ac2'], [2, -92, '#86a8dc'], [-38, -44, '#c9d17a'], [37, -47, '#e0a0a0']]
 export const PROPS = {
   // A lamp of grey driftwood; the glass hangs in a brass ring, cut so that it throws a star on the planks.
   sl_lamp: [40, 68, 16, 62, (p, v) => {
@@ -37,6 +39,22 @@ export const PROPS = {
   sl_reeds: [72, 68, 35, 61, (p, v) => {
     range(15, n => { const x = -20 + n * 2.9 + (hash3(n, v, 1) - .5) * 3, back = n % 2; reed(p, x, 24 + hash3(n, v, 2) * 20 + back * 5, (hash3(n, v, 3) - .5) * 13, back ? 2 : 3, hash3(n, v, 4) > .58) })
     p.edge(.5).shadow(0, 0, 25, 4)
+  }],
+  // Stakes of an old fish weir: leaning, joined by a slack rope, green at the foot.
+  sl_stakes: [84, 48, 40, 41, (p, v) => {
+    const at = [[-32, 23], [-17, 29], [-2, 20], [14, 30], [30, 25]]
+    at.forEach(([x, h], n) => { const lean = (hash3(n, v, 21) - .5) * 5; range(h, i => p.fill(x + lean * i / h - 2, -i, 4, 1, i < 6 ? '#6f8f62' : SILVER, i === h - 1 ? 5 : 3)); range(h, i => p.set(x + lean * i / h + 1, -i, K(i < 6 ? '#6f8f62' : SILVER)[1])) })
+    range(62, i => { const u = i / 62 * 4, k = u % 1; p.set(-32 + i, -17 + Math.sin(k * Math.PI) * 5, K(DRY)[4]); p.set(-32 + i, -16 + Math.sin(k * Math.PI) * 5, K(DRY)[2]) })
+    p.edge(.55)
+  }],
+  // The island: a trunk that has drifted in and lies among stones and heather. One sits on its middle.
+  sl_log: [104, 46, 40, 36, p => {
+    for (let x = -34; x <= 52; x++) { const q = 7 - (x + 34) / 86 * 2.4, y = -8 - x * .02; for (let j = -q; j <= q; j++) p.set(x, y + j, K(j < -q * .5 && hash3(x + 60 >> 2, 3, 22) < .3 ? '#83a966' : SILVER)[clamp(Math.round(3.6 - j / q * 1.8 - (hash3(x + 60 >> 3, j + 9 >> 1, 22) < .2 ? 1 : 0)), 0, 5)]) }
+    p.ball(-34, -8, 3.4, 7, '#cdb28c', { flat: .7 }); p.ball(-34, -8, 1.6, 3.6, '#a98a64', { flat: .8 })
+    p.line(38, -13, 45, -25, SILVER, 3, 3); p.line(45, -25, 43, -31, SILVER, 3, 2); p.line(42, -19, 50, -22, SILVER, 4, 2)
+    for (const [x, y, r] of [[-27, 1, 4], [21, 2, 5], [30, 1, 3]]) p.ball(x, y, r, r * .7, '#9aa0a4')
+    range(16, n => { const x = 34 + hash3(n, 1, 23) * 22, y = -hash3(n, 2, 23) * 8; p.line(x, 2, x + 1, y, '#6f9a62', 3); p.ball(x + 1, y, 1.3, 1.3, '#c77fa8', { lo: 3 }) })
+    p.edge().shadow(6, 1, 46, 5)
   }],
   // Low sedge for the wet ground, walked through.
   sl_sedge: [34, 26, 17, 21, (p, v) => { range(11, n => { const a = (n - 5) * 1.6, h = 9 + hash3(n, v, 6) * 7; range(h | 0, i => p.set((n - 5) * .9 + a * (i / h) ** 2 * 1.4, -i, K(REED)[i < 3 ? 1 : n % 3 ? 3 : 4])) }); p.edge(.55) }],
@@ -64,8 +82,7 @@ export const PROPS = {
   // The bottle tree: a dead birch whose twigs carry the bottles that drifted in.
   sl_bottles: [92, 104, 46, 97, p => {
     range(70, y => { const w = 5 - y * .035; for (let i = -w; i <= w; i++) p.set(i + Math.sin(y * .07) * 2, -y, K('#d9d3c4')[hash3(Math.floor(i / 3), y >> 1, 11) < .14 ? 0 : i < -w * .3 ? 5 : i < w * .4 ? 4 : 2]) })
-    const twigs = [[-34, -62], [-24, -84], [30, -66], [22, -88], [2, -92], [-38, -44], [37, -47]], hues = ['#6fb7c9', '#7fb68a', '#d99a5f', '#b48ac2', '#86a8dc', '#c9d17a', '#e0a0a0']
-    twigs.forEach(([x, y], n) => { p.line(0, y + 26, x, y, '#cfc8b8', 3, 2); p.line(x, y, x, y + 6, DRY, 3); p.fill(x - 1, y + 6, 3, 4, hues[n], 4); p.fill(x - 3, y + 10, 7, 11, hues[n], 3); p.fill(x - 3, y + 10, 2, 9, hues[n], 5); p.fill(x - 3, y + 20, 7, 1, hues[n], 1) })
+        BOTTLES.forEach(([x, y]) => p.line(0, y + 26, x, y, '#cfc8b8', 3, 2))
     p.edge().shadow(0, 0, 18, 5)
   }],
   // The one small roof on the platform, which two people fit under if they stand close.
