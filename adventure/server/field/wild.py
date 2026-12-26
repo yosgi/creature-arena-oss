@@ -184,6 +184,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return self.notice(i, hush)
         if self.presses_past(i, action):
             return
+        action, value = self.bookmark(i, action, value)
         if any(act(self, i, action, value) for act in hooks('act')):
             return
         if action == 'run':

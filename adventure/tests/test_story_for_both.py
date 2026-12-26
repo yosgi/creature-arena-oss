@@ -320,6 +320,64 @@ class Seen(Two):
             self.assertEqual([1, 1], self.count(home_gyms.WIND_AFTER))
 
 
+class ClosedInTheMiddle(Two):
+    """A talk closed with Esc goes on where it was; at its last line that is the same as reading it to the end."""
+
+    def lines(self, *texts, buttons=(('give', '给'), ('keep', '留'))):
+        self.point = lambda f, i: f.panel[i] and dict(id=f.panel[i][0], ticket=f.panel[i][1], title='', text='', buttons=[list(b) for b in buttons],
+                                                      dialogue=[dict(speaker='A', text=text) for text in texts])
+
+    def open(self):
+        f = self.f
+        f.ticket += 1
+        f.panel[0] = ('some_talk', f.ticket)
+        with mock.patch.object(Field, 'actions', self.point):
+            return f.point_of(0).get('at')
+
+    def close(self, line):
+        f, done = self.f, []
+        with mock.patch.object(Field, 'actions', self.point), mock.patch.object(Field, 'resolve', lambda f, i, value: done.append(value)):
+            f.act(0, 'dismiss', [f.panel[0][1], line])
+        return done
+
+    def setUp(self):
+        self.start()
+        self.f.panel = [None, None]
+        self.lines('a', 'b', 'c')
+
+    def test_it_goes_on_at_that_line(self):
+        self.assertIsNone(self.open())
+        self.close(1)
+        self.assertIsNone(self.f.panel[0])
+        self.assertEqual(1, self.open())
+        self.close(2)  # only the choice is left
+        self.assertEqual(2, self.open())
+        self.lines('a', 'other', 'c')
+        self.assertIsNone(self.open())
+
+    def test_the_last_line_is_the_end(self):
+        self.lines('a', 'b', buttons=[('continue', '继续')])
+        self.open()
+        self.close(0)
+        self.open()
+        ticket = self.f.panel[0][1]
+        self.assertEqual([[ticket, 'continue']], self.close(1))
+        self.lines('a', 'b', buttons=())
+        self.open()
+        self.assertEqual([], self.close(1))
+        self.assertIsNone(self.f.panel[0])
+        self.assertIsNone(self.open())
+
+    def test_nonsense_only_closes_it(self):
+        for line in (-1, 9):
+            self.open()
+            self.close(line)
+            self.assertIsNone(self.f.panel[0])
+        self.open()
+        self.f.act(0, 'dismiss', [self.f.panel[0][1]-1, 1])  # of the page before
+        self.assertIsNotNone(self.f.panel[0])
+
+
 class GoNow(Two):
     """The way to the next goal, pressed once in the journal."""
 
@@ -366,6 +424,17 @@ class GoNow(Two):
                 f.act(i, 'dismiss', f.panel[i] and f.panel[i][1])
             self.tick(2)
             self.assertEqual(not moved, self.far() > x+60)
+
+    def test_it_goes_on_outside_the_door(self):
+        f = self.f
+        for room, goes in ((OUTDOORS+1, True), (Z('windmill_meadow'), False)):
+            f.players[1]['region'] = room  # as if they had come out of there just now
+            f.act(1, 'goal', None)
+            f.stop(1)
+            f.players[1].update(region=TOWN, pos=center(20, 25))
+            x = self.far()
+            self.tick(2)
+            self.assertEqual(goes, self.far() > x+60, room)
 
     def test_walking_elsewhere_ends_it(self):
         self.f.act(1, 'axis', [0, 1])

@@ -11,6 +11,7 @@ import { heading } from '../world/boards.js'
 import { $, send, beep, portrait, state, seat, title, tags, esc } from './context.js'
 import { imageTag, fillIcons } from './creature_card.js'
 import { keepFocus, tabKeys } from './menu.js'
+import * as pad from '../pad.js'
 
 // Badges by the id the server sends, with the name shown.
 const BADGES=[['浪花徽章',tr('浪花徽章')],['风铃徽章',tr('风铃徽章')],['枫叶徽章',tr('枫叶徽章')]] // i18n: skip
@@ -66,7 +67,7 @@ function drawGuide(tab){
   $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>' + title(region) + '</h3><strong>' + skyName(a.sky,look(region)) + ' · ' + (a.low?tr('退潮'):tr('涨潮')) +
     '</strong></header><div class="tripTabs"><button id="nextPage">' + tr('下一步') + '</button><button id="friendsPage">' + tr('同行') + '</button><button id="peoplePage">' + tr('人物') +
     '</button>' + (found ? '<button id="eggsPage">' + tr('路上的事') + '</button>' : '') + '<button id="memoryPage">' + tr('纪念册') + '</button></div><div id="guideBody"></div></section>'
-  for(const page of ['next','friends','people',...(found?['eggs']:[]),'memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
+  for(const page of ['next','friends','people',...(found?['eggs']:[]),'memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page);toGoal()}
   $(tab+'Page').classList.add('gold')
   tabKeys()
   $('guide').dataset.tab=tab
@@ -163,7 +164,11 @@ function drawGuide(tab){
   }
   school.paintPages(body)
   // The cursor starts on the next step of the story, not on whatever happens to be near.
-  if($('goGoal')&&!body.closest('dialog')?.open)requestAnimationFrame(()=>{ if($('goGoal')&&$('fieldSheet').open)$('goGoal').focus({preventScroll:true}) })
+  if(!body.closest('dialog')?.open)toGoal()
+}
+// Also when they turn back to this page: one press goes there, as when the journal has just opened.
+export function toGoal(){
+  if($('goGoal'))requestAnimationFrame(()=>{ if($('goGoal')&&$('fieldSheet').open){pad.clear();$('goGoal').focus({preventScroll:true})} })
 }
 export function guideKey(a){
   return [JSON.stringify(state.scene.goal),eggKey(a),mounts.ridesKey(index,state.scene.book,a),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,!!a.hush?.some(Boolean),a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,!!a.bayPhoto,!!a.school?.stolen,!!a.school?.page,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')

@@ -1,5 +1,6 @@
 """On the way to the next goal ("go now" in the journal): what the friend chats about with others does not
-stop it, and after a talk of the story it goes on by itself."""
+stop it, and after a talk of the story it goes on by itself. So it does outside the door of a room."""
+from world.regions import OUTDOORS
 
 # What a trainer does while reading: none of it means going somewhere else.
 READING = {'here', 'heard', 'dismiss', 'resolve', 'pledge', 'ok'}
@@ -28,7 +29,10 @@ class Way:
         for i, way in enumerate(self.on_way):
             if not way:
                 continue
-            if self.players[i]['region'] != way['region'] or self.fights[i] or self.results[i]:
+            z = self.players[i]['region']
+            if z != way['region'] and way['region'] >= OUTDOORS:
+                way.update(region=z, stopped=True)  # out of the room: on from here
+            if z != way['region'] or self.fights[i] or self.results[i]:
                 self.on_way[i] = None
             elif self.panel[i]:
                 way['stopped'] = True

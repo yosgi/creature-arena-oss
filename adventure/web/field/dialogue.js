@@ -321,6 +321,7 @@ const leaveOff=()=>{if(storyPoint)left={id:storyPoint.id,read:storyPoint.dialogu
 // Where to go on: at the last line that was read, or at the first that is another one now.
 function goOn(point) {
   if(point.on==='end')return point.dialogue.length-1 // it is settled who chooses: only the choice is left
+  if(!point.on&&point.at)return Math.min(point.at,point.dialogue.length-1) // closed there the last time; the server knows (bookmark)
   if(!point.on||left?.id!==point.id)return 0
   const other=left.read.findIndex((text,k)=>text!==point.dialogue[k]?.text)
   return Math.min(other<0?left.read.length-1:other,point.dialogue.length-1)
@@ -343,8 +344,9 @@ let answered=null, answeredUntil=0
 function chooseStory(point, command) {
   answered=point.ticket
   answeredUntil=performance.now()+1200
+  const line=storyLine
   closeStory()
-  send(command==='dismiss'?'dismiss':'resolve',command==='dismiss'?point.ticket:[point.ticket,command])
+  send(command==='dismiss'?'dismiss':'resolve',[point.ticket,command==='dismiss'?line:command])
 }
 // How long (ms) the line still comes by itself.
 const lineLeft=()=>early?0:Math.max(0,lineUntil-performance.now())

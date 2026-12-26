@@ -5,6 +5,7 @@ stops and listens. The listener sees the speaker's own panel, follows it from pa
 answer too: an answer counts for the speaker, who started the talk.
 """
 import logging
+from zlib import crc32
 
 from field.settle import REST, SETTLE
 from field.together import AWAY, HELP
@@ -114,6 +115,47 @@ class Dialogue:
         end = self.at_end[i]
         return 'told:'+name in self.seen[i] or bool(
             end and name in end[1] and not (self.panel[i] and self.panel[i][1] == end[0]))
+
+    # ---- Closed in the middle ----
+    @staticmethod
+    def read_until(rows, line):
+        words = '\n'.join(str(row['speaker'])+'\t'+str(row['text']) for row in rows[:line+1])
+        return '%d:%d' % (line, crc32(words.encode()))
+
+    def bookmark(self, i, action, value):
+        """Closing a talk says at which line ([ticket, line]): it goes on there the next time, for this trainer
+        and as long as the words before are the same. To close it at its last line is to have read it.
+        Returns what is to be done."""
+        panel = self.panel[i]
+        if action == 'resolve' and panel:
+            for seat in range(2):
+                if self.panel[seat] == panel:
+                    self.seen[seat].pop('at:'+panel[0], None)
+        if action != 'dismiss' or not (isinstance(value, list) and len(value) == 2 and all(type(n) is int for n in value)):
+            return action, value
+        ticket, line = value
+        if not panel or panel[1] != ticket or panel[0] in (WORD, SETTLE, HELP, REST, PLAY):
+            return action, ticket
+        point = self.point_of(i)
+        rows, buttons = point.get('dialogue') or [], [cmd for cmd, _ in point['buttons']]
+        if not 0 <= line < len(rows):
+            return action, ticket
+        self.seen[i].pop('at:'+panel[0], None)
+        if line == len(rows)-1 and buttons in ([], ['continue'], ['more']):
+            # Whoever only listens closes their own page, not that of the speaker.
+            return ('resolve', [ticket, 'continue']) if buttons == ['continue'] and self.listen[i] is None else (action, ticket)
+        if line:
+            self.seen[i]['at:'+panel[0]] = self.read_until(rows, line)
+        self.want_save = True
+        return action, ticket
+
+    def left_at(self, i, point):
+        """The point with the line where this trainer left it the last time (`at`)."""
+        mark, rows = self.seen[i].get('at:'+self.panel[i][0]), point and point.get('dialogue')
+        if not mark or not rows:
+            return point
+        line = int(mark.split(':')[0])
+        return dict(point, at=line) if line < len(rows) and mark == self.read_until(rows, line) else point
 
     def heard_out(self, i, ticket):
         """This trainer has the last page of a long talk on the screen. It counts for them alone: a
@@ -511,12 +553,12 @@ class Dialogue:
             return None
         host = self.listen[i]
         if host is None or self.panel[i] != self.mirror[i]:
-            return self.actions(i)
+            return self.left_at(i, self.actions(i))
         if self.leftover[i]:
             return self.leftover[i]
         if self.panel[host] != self.mirror[i]:
             return dict(self.last_point[i] or self.actions(i), buttons=[])
-        point = dict(self.actions(host), mirror=True)
+        point = dict(self.left_at(host, self.actions(host)), mirror=True)
         keep = list(self.last_point)
         keep[i] = dict(point, buttons=[])
         self.last_point = tuple(keep)

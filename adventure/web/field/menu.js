@@ -4,6 +4,7 @@ import * as pad from '../pad.js'
 import * as fishing from '../fishing.js'
 import { $, send, state } from './context.js'
 import { choiceCaps } from './dialogue.js'
+import { toGoal } from './guide.js'
 
 export function settings() {
   $('sheetBody').innerHTML='<section id="prefs"></section>'
@@ -56,6 +57,7 @@ export function openMenu(page='bag') {
   if(!sheet.open)sheet.showModal()
   // The browser always focuses the first tab (bag); move to the open page's.
   if(document.activeElement?.closest('#fieldMenuTabs')) sheet.querySelector('[aria-current="true"]')?.focus()
+  if(page==='journal') toGoal()
 }
 // Switched between controller and keyboard: update the key names written on open panels.
 export function keysChanged() {
