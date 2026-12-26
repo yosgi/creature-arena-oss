@@ -8,12 +8,15 @@ until the trainer leaves the bay; its huts and the hold belong to it.
 Everything the egg changes is written in one step, at the third mouthful (begin): whatever ends the scene
 before it leaves the fire burning and the egg waiting, and nothing after it can be lost.
 """
+from math import dist
+
 from creatures.field_data import FORMS, ability
 from i18n import say
 from stories import eggs
-from stories.bay_data import AUNT, BRIGADE, DOUSED, FIRE, LIVED_IN, PAIL, SAVABLE, SAVED, WITHIN
+from stories.bay_data import AUNT, BAY, BRIGADE, DOUSED, FIRE, LIVED_IN, PAIL, SAVABLE, SAVED, WITHIN
 from stories.eggs import (Cast, Egg, Picture, Take, emote, face, go, line, mark, pose, prop, run, sound,
                           together, wait)
+from world.regions import TILE, center
 
 EGG = 'bay_brigade'
 
@@ -94,15 +97,17 @@ class BayBrigade:
 
     def bay_wait_fire(self, i):
         """The button at the fire while the scene cannot begin yet, for instance during the news of a
-        present: it begins as soon as it can."""
-        self.bay_thirst[i] = self.now+12
-        self.notice(i, say('{mon}吸了一大口水，马上就来！', mon=FORMS[self.players[i]['lead']]))
+        present: it begins as soon as it can, for as long as they stay beside it."""
+        self.bay_thirst[i] = 1
+        self.notice(i, say('{mon}含着一大口水，等大家都空出手就喷！', mon=FORMS[self.players[i]['lead']]))
 
     def tick_bay_brigade(self):
-        for i, until in enumerate(self.bay_thirst):
-            if until and (self.now > until or self.egg_scene):
+        for i, waits in enumerate(self.bay_thirst):
+            p = self.players[i]
+            if waits and (self.egg_scene or self.offline[i] or p['region'] != BAY or not self.bay_visible(FIRE)
+                          or dist(p['pos'], center(*eggs.TABLE[EGG].at)) > 4*TILE):
                 self.bay_thirst[i] = 0
-            elif until and self.egg_offer(eggs.TABLE[EGG], i) == 'on':
+            elif waits and self.egg_offer(eggs.TABLE[EGG], i) == 'on':
                 self.bay_thirst[i] = 0
                 self.egg_press(eggs.TABLE[EGG], i)
         # Cut off before the third mouthful, the fire grows again.

@@ -4,10 +4,13 @@ from itertools import product
 from math import dist
 
 import test_bay_folk
-from stories.bay_data import BAY, DAY, GYARADOS, HOLD, HOME, MET, SAVABLE, SAVED, SENT, SITES, SLEPT, WITHIN
+from activities.mount_rules import MOOR_TIME
+from stories.bay_data import BAY, DAY, GYARADOS, HOLD, HOME, HOMECOMING, MET, SAVABLE, SAVED, SENT, SITES, SLEPT, WITHIN
 from stories.bay_ground import THINGS, cells_of
 from stories.homes_data import BAY_ROOMS
 from test_bay_story import BayStoryTest
+from test_mounts import run
+from test_steeds import off, steed, up
 from world.regions import MAPS, PASSABLE, TOWN, cell, center, clear, neighbours, sign_landing
 
 LAND = {(x, y) for y, row in enumerate(MAPS[BAY]['rows']) for x, k in enumerate(row) if k in PASSABLE}
@@ -93,6 +96,68 @@ class GroundTest(BayStoryTest):
             self.run_for(1)
             self.assertIn('table', f.bay_things)
             self.assertIn(cell(f.players[0]['pos']), reach(f.bay_walls(BAY)))
+
+    def ridden(self, at, days, *seats):
+        """Real mounts on this cell, just before midnight of that day; the driver first."""
+        self.setUp()  # a new game each time: only one of them has this partner
+        f = self.stage(days, 23.9)
+        f.flags[SENT] = 'x'
+        for i in (0, 1):
+            f.grace[i] = f.now+9999
+            f.seen[i][HOMECOMING] = 1
+            self.put(i, 55, 33+i)
+        steed(f, seats[0])
+        up(f, seats[0])
+        if len(seats) > 1:
+            f.act(seats[1], 'interact', {'ride': 'join'})
+            run(f, 1.6)
+            self.assertEqual(1, f.players[seats[1]]['ride']['seat'])
+        for i in seats:
+            f.players[i]['pos'] = center(*at)
+            f.players[i]['ride'].update(at=center(*at), v=0)
+        self.run_for(.2)
+        return f
+
+    def midnight(self):
+        self.f.life.offset += test_bay_folk.life_hour()*.2
+        self.run_for(1)
+
+    def farthest(self, i):
+        f, best = self.f, 0
+        place = lambda: (f.players[i].get('ride') or {}).get('at') or f.players[i]['pos']
+        start = list(place())
+        for way in ([0, -1], [-1, 0], [1, 0], [0, 1]):
+            for _ in range(20):
+                f.act(i, 'axis', way)
+                f.tick(.05)
+                best = max(best, dist(start, place()))
+        f.act(i, 'axis', [0, 0])
+        return best
+
+    def test_it_waits_for_a_mount_and_whoever_sits_on_it(self):
+        """Found in the second review: a table laid under a horse held it, and its riders, for good."""
+        for name, days, at, seats in (('table', 3, (58, 37), (0,)), ('table', 3, (57, 37), (1, 0)), ('table', 3, (59, 37), (0, 1)),
+                                      ('trestle0', 0, (48, 29), (0,)), ('timber3', 0, (46, 35), (1,))):
+            f = self.ridden(at, days, *seats)
+            self.midnight()
+            self.assertIn(name, f.bay_due())
+            self.assertNotIn(name, f.bay_things, at)
+            self.assertGreater(self.farthest(seats[0]), 40, (name, at))
+            f.act(seats[0], 'move', [int(v) for v in center(54, 33)])
+            self.run_for(5)
+            self.assertIn(name, f.bay_things, at)
+
+    def test_getting_off_there_and_the_mount_that_waits_there(self):
+        f = self.ridden((58, 37), 3, 0)
+        f.act(0, 'interact', {'ride': 'off'})
+        self.midnight()
+        run(f, 1.4)
+        self.assertFalse(f.players[0].get('ride'))
+        self.assertNotIn('table', f.bay_things)
+        self.assertGreater(self.farthest(0), 40)
+        self.put(0, 55, 33)
+        self.run_for(MOOR_TIME+2)
+        self.assertIn('table', f.bay_things)
 
     def test_it_waits_for_a_battle_and_the_view_agrees(self):
         f = self.stage(5)
@@ -211,6 +276,16 @@ class LeavingTest(BayStoryTest):
         self.go(BAY, 46, 30)
         self.assertEqual({'fixed'}, set(f.bay_target()))
         self.assertNotIn(SLEPT, f.flags)
+
+    def test_a_sunrise_in_a_room_is_no_night(self):
+        f = self.stage(0, 5.9)
+        f.flags.pop(HOME, None)
+        self.go(BAY, 46, 30)
+        self.go(HOLD)
+        self.run_for(20)
+        self.assertGreater(f.life.hour(f.now), 6)
+        self.go(BAY, 46, 30)
+        self.assertNotIn(HOME, f.flags)
 
     def test_the_way_into_the_hold_is_no_farewell(self):
         f = self.stage(0)

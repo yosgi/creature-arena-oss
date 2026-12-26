@@ -10,7 +10,7 @@ from math import dist
 from field.together import AWAY
 from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DOWN, FAREWELL,
                               GUARD_BEAM, GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
-                              INTRO, INTRO_BEAM, LANES, MET, NORTH, NORTHWARD, PARTING, PIER_HEAD, PUSH_REST,
+                              INTRO, INTRO_BEAM, LANES, MET, NIGHT_IN, NORTH, NORTHWARD, PARTING, PIER_HEAD, PUSH_REST,
                               PUSH_TIME, RAIN, RAINED, RAIN_FALL, REST, SAFE, SCENES, SENT, SLEPT, SWEEP,
                               WAIT, WITHIN)
 from world.regions import TILE, cell, center, clear, near_gate, neighbours, visible
@@ -118,7 +118,7 @@ class BayScenes:
     def tick_bay_home(self):
         """After the farewell, once every connected player was on another map and someone returns:
         the roofs are mended and Gyarados waits by the pier. The rooms of the bay are no other map
-        (WITHIN); a night in them brings Gyarados to the pier, too, but mends no roof.
+        (WITHIN); a night in them, NIGHT_IN hours at least, brings Gyarados to the pier, too, but mends no roof.
         While someone stays in the bay nothing changes, so that no house is repaired before their
         eyes. A save solved under the older story without catching it counts on entering.
         """
@@ -126,14 +126,15 @@ class BayScenes:
                 or self.shared_story_claimed(GYARADOS)):
             return
         at = [self.players[i]['region'] for i in self.bay_seats() if not self.offline[i]]
-        today = self.egg_morning()
+        from activities.life import HOUR  # which imports the stories
+        today, hours = self.egg_morning(), (self.life.offset+self.now)/HOUR
         if BAY not in at:
             if at and not WITHIN.intersection(at):
                 self.bay_empty = 'away'
-            elif at and self.bay_seen_on not in (None, today):
+            elif at and self.bay_seen_on and today != self.bay_seen_on[0] and hours-self.bay_seen_on[1] >= NIGHT_IN:
                 self.bay_empty = self.bay_empty or 'slept'
             return
-        empty, self.bay_empty, self.bay_seen_on = self.bay_empty, '', today
+        empty, self.bay_empty, self.bay_seen_on = self.bay_empty, '', (today, hours)
         if empty == 'away' or self.bay_legacy():
             self.flags.pop(SLEPT, None)
             self.flags[HOME] = '沉船湾的屋顶补好了。暴鲤龙早早等在栈桥边。'
@@ -247,6 +248,10 @@ class BayScenes:
 
     def tick_bay_beam(self, here):
         beam = self.bay_beam
+        if self.bay_ask is None:
+            # A save from between the first talk and the second beam goes on there.
+            missed = any(INTRO in self.seen[i] and ASK not in self.seen[i] for i in here)
+            self.bay_ask = -1 if missed and not self.bay_rescued() else 0
         if self.bay_ask == -1:
             # The first talk is still open: wait for it.
             if any(self.panel[i] and self.panel[i][0] == INTRO for i in here):

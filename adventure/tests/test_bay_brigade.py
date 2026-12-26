@@ -233,6 +233,27 @@ class BrigadeTest(BayStoryTest):
         self.run_for(9)
         self.assertIsNotNone(f.egg_scene)
 
+    def test_the_mouthful_waits_for_a_busy_friend_but_not_for_one_who_walks_off(self):
+        for stays in (True, False):
+            self.room.path.unlink(missing_ok=True)
+            self.start(False)
+            f = self.burning()
+            self.lead('squirtle')
+            self.put(0, 45, 32)
+            f.gains[0] = (f.now, f.now)
+            f.act(0, 'site', FIRE)
+            self.assertTrue(f.bay_thirst[0])
+            for _ in range(20):  # longer than the promise used to last
+                f.gains[0] = (f.now, f.now)
+                self.run_for(1)
+            self.assertIsNone(f.egg_scene)
+            if not stays:
+                self.put(0, 36, 29)
+                self.run_for(.2)
+                self.put(0, 45, 32)
+            self.run_for(9)
+            self.assertEqual(stays, f.egg_scene is not None)
+
     def test_every_partner_with_water_can_do_it(self):
         from creatures.field_data import FORMS, ability
         self.assertLessEqual({k for k in FORMS if ability(k) == '渡水'}, set(eggs.TABLE[EGG].who))

@@ -869,8 +869,10 @@ const SHOTS = {
 // not in this scene, neither moves. The third value: whether the story leads the camera now.
 const lean = [null, null]
 // The line on screen of the talk after the battle, and since when (listen, called before the camera).
-const said = { line: -1, at: 0 }
-export function listen(talks, t) {
+// low: how far south the trainers stand, in pixels.
+const said = { line: -1, at: 0, low: 0 }
+export function listen(talks, t, at = []) {
+  said.low = Math.max(0, ...at.filter(Boolean).map(p => p[1]))
   const line = talks.find(o => o.spot === 'bay_down')?.line ?? -1
   if (line !== said.line) { said.line = line; said.at = t }
 }
@@ -887,12 +889,19 @@ export function camera(trip, me, cx, cy, t, together, h = 252) {
   const own = cy
   const b = trip?.bay, s = b?.scene
   // The lines after the victory are about the sea: lower the view so the dialogue box does not
-  // cover Gyarados.
-  const want = (b?.phase === 'rain' && s?.kind !== 'rain' || b?.ask) && Math.hypot(cx - px(50), cy - px(37)) < 420 ? 1 : 0, l = lean[me] ||= { k: 0, t }
+  // cover Gyarados. It stays so below the scenes in between: when they end, the picture of the next
+  // talk is there already, one for both.
+  const want = (b?.phase === 'rain' || b?.ask || s?.kind === 'home') && Math.hypot(cx - px(50), cy - px(37)) < 420 ? 1 : 0, l = lean[me] ||= { k: 0, t, down: 0 }
   if (b?.now !== undefined || l.k) {
-    const dt = clamp(t - l.t, 0, .1); l.t = t; l.k = clamp(l.k + (want ? dt : -dt) * 1.2)
+    const dt = clamp(t - l.t, 0, .1)
+    // Back from a battle, or just arrived, the picture begins there.
+    l.k = t - l.t > .5 && want ? 1 : clamp(l.k + (want ? dt : -dt) * 1.2)
+    l.t = t
     const look = b?.phase === 'rain' && b.step === 0 ? turnTo(t) : 0
-    cx = mix(cx, px(mix(49.6, STREET[0], look)), ease(l.k)); cy = mix(cy, px(mix(37, STREET[1], look)), ease(l.k))
+    // Before the fight, whoever stands at the very end of the pier stays above the dialogue box, too.
+    const need = b?.phase === 'ready' ? clamp(said.low + 10 - h * .22 - px(37), 0, 30) : 0
+    l.down += clamp(need - l.down, -40 * dt, 40 * dt)
+    cx = mix(cx, px(mix(49.6, STREET[0], look)), ease(l.k)); cy = mix(cy, px(mix(37, STREET[1], look)) + l.down, ease(l.k))
   }
   if (!s || !s.seats.includes(me) || together && s.seats.length < 2) return [cx, cy, l.k > .5]
   const age = clock(b, t) - s.at, keys = SHOTS[s.kind], n = keys.findIndex(k => k[0] > age)

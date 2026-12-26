@@ -37,6 +37,44 @@ class DirectorTest(BayStoryTest):
         self.run_for(2)
         self.assertEqual([ASK, ASK], [p and p[0] for p in f.panel])
 
+    def test_the_second_beam_comes_after_a_restart_too(self):
+        for wait in (0, 1, 4):
+            self.room.path.unlink(missing_ok=True)
+            f = self.start(False)
+            for i in (0, 1):
+                self.put(i, 41, 31+i)
+            self.run_for(bay_data.SCENES['intro']+.2)
+            for i in (0, 1):
+                f.act(i, 'dismiss', None)
+            self.run_for(wait)
+            f = self.restore()
+            f.offline[:] = [False, False]
+            self.run_for(bay_data.SCENES['guard']+2)
+            self.assertEqual([ASK, ASK], [p and p[0] for p in f.panel], wait)
+
+    def test_after_the_win_nobody_stands_under_the_dialogue_box(self):
+        class Won:
+            seats = [0, 1]
+        for places, want in ((((47, 40), (47, 39)), ((47, 38), (47, 37))), (((47, 36), (47, 40)), ((47, 36), (47, 38))),
+                             (((44, 34), (47, 38)), ((44, 34), (47, 38)))):
+            f = self.start(False)
+            f.flags.pop(GYARADOS, None)
+            f.flags.update({MET: 'x', **dict.fromkeys(SITES, 'x')})
+            for i in (0, 1):
+                self.put(i, *places[i])
+            f.bay_trial_result(Won, GYARADOS, 'A')
+            self.assertEqual(want, tuple(cell(p['pos']) for p in f.players))
+
+    def test_partners_keep_out_of_the_way_of_whoever_speaks_in_the_rain(self):
+        f = self.f
+        f.flags.update({MET: 'x', **dict.fromkeys(SITES, 'x'), GYARADOS: 'x', RAIN: 'x', bay_data.DAY: '0'})
+        self.put(0, 47, 38)
+        self.put(1, 47, 37)
+        self.run_for(1)
+        self.assertEqual(RAINED, f.panel[0][0])
+        for i in (0, 1):
+            self.assertEqual(center(*f.bay_pair[AUNT].goal), f.attention(i))
+
     def test_nobody_fishes_or_chats_until_the_farewell(self):
         f = self.burning()
         self.put(1, 41, 31)

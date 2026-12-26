@@ -22,7 +22,7 @@ from stories.bay_talks import BayTalks
 from stories.episode import Episode, Once
 from stories.homes_data import HOSTS
 from world.places import SPOTS
-from world.regions import TILE, TOWN, VILLAGE_PIER, center
+from world.regions import TILE, TOWN, VILLAGE_PIER, cell, center
 
 
 def register(places):
@@ -30,7 +30,8 @@ def register(places):
     spot = places.spot
     places.STEPS['bay'] = list(SITES)
     places.HELP['bay'] = SITES
-    spot(GYARADOS, BAY, *VILLAGE_PIER[-1], '暴鲤龙', 'boss', 'gyarados', 11, terrain='water',
+    # One board before the end, so that the dialogue box does not cover whoever talks to it.
+    spot(GYARADOS, BAY, *VILLAGE_PIER[-2], '暴鲤龙', 'boss', 'gyarados', 11, terrain='water',
          ally='cloyster', no_catch=True, join_capped=True)
     spot(WEST, BAY, 19, 34, '西滩的渔网', 'gym_staff', 'houndour', 9, bench=['koffing'], bench_level=8,
          prize=0)
@@ -73,11 +74,11 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
         self.bay_step = None  # step of the farewell (see tick_bay_after)
         self.bay_since = None  # waiting for both players to finish reading, since when
         self.bay_shower = 0  # rain until
-        self.bay_ask = 0  # -1: the second beam is still to be watched
+        self.bay_ask = None  # -1: the second beam is still to be watched; None: not looked yet
         self.bay_away = [False, False]  # left the bay since the farewell
         self.bay_empty = ''  # 'away': everyone has been on another map since the farewell; 'slept': a night in a room
-        self.bay_seen_on = None  # the day somebody was last out of doors here
-        self.bay_thirst = [0, 0]  # waits until then to put out the straw (bay_brigade.py)
+        self.bay_seen_on = None  # (day, hours) when somebody was last out of doors here
+        self.bay_thirst = [0, 0]  # 1: waits beside the straw to put it out (bay_brigade.py)
         self.bay_left = None  # when Gyarados agreed to come along
         self.init_bay_folk()
         self.init_bay_ground()
@@ -298,6 +299,14 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
             self.flags[DAY] = str(self.life.day(self.now))
             self.bay_step, self.bay_since = 0, self.now
             self.bay_note(self.flags[GYARADOS])
+            # Whoever stood at the very end of the pier comes back further up: in the talks that follow the
+            # dialogue box would cover them.
+            ends = sorted((i for i in (0, 1) if self.players[i]['region'] == BAY and cell(self.players[i]['pos']) in VILLAGE_PIER),
+                          key=lambda i: -self.players[i]['pos'][1])
+            for i, at in zip(ends, VILLAGE_PIER[-3::-1]):
+                if self.players[i]['pos'][1] > center(*at)[1]:
+                    self.stop(i)
+                    self.set_place(i, center(*at))
 
     def bay_after_result(self, i, key):
         """After the result is closed, let the beaten man finish talking."""
@@ -488,6 +497,7 @@ EPISODE = Episode(
     wild_walls=lambda f, z: f.bay_walls(z),
     bars=lambda f, i, gate: f.bay_bars(i, gate),
     holds=lambda f, i: f.bay_held(i),
+    attends=lambda f, i: f.bay_attends(i),
     # From the win to the farewell, as long as someone is there to see it.
     playing=lambda f: (f.bay_scene or f.bay_phase() == 'rain' and f.bay_here()) and (BAY,),
     hush=bay_hush,

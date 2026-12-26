@@ -101,6 +101,8 @@ RAIN_FALL = 3.2
 COME = {AUNT: ((46, 34), (48, 35), (48, 33), (45, 32)), ELDER: ((49, 34), (50, 33), (52, 33)), MAN: ((52, 31), (50, 31), (54, 31))}
 # Once someone has read a talk, wait at most this long for the other one.
 WAIT = 25
+# Hours indoors across a sunrise that count as a night.
+NIGHT_IN = 3
 # Work by hand.
 # Cutting ropes, opening the cage, moving stones and spraying water take this many presses; two
 # players can press together.

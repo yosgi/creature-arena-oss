@@ -132,8 +132,8 @@ msgid "扑灭了路口的小火。"
 msgstr "We put out the small fire by the crossroads."
 
 #: server/stories/bay_brigade.py
-msgid "{mon}吸了一大口水，马上就来！"
-msgstr "{mon} takes in a big mouthful of water. Just a moment!"
+msgid "{mon}含着一大口水，等大家都空出手就喷！"
+msgstr "{mon} holds a big mouthful of water, ready to spray once everyone has their hands free!"
 
 #: server/stories/bay_brigade.py
 msgid "消防队保住了{n}间屋子。"

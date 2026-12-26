@@ -147,6 +147,13 @@ class BayFolk:
         free = [at for at in COME[n] if all(dist(self.players[i]['pos'], center(*at)) > 1.4*TILE for i in self.bay_here())]
         return who.goal if who.goal in free or not free and who.goal in COME[n] else (free or COME[n])[0]
 
+    def bay_attends(self, i):
+        """In the rain everybody listens to Auntie Pearl: the partners keep out of her way."""
+        if self.players[i]['region'] != BAY or self.bay_phase() != 'rain' or not (self.bay_scene or self.panel[i]):
+            return None
+        at = center(*self.bay_pair[AUNT].goal)
+        return at if dist(at, self.players[i]['pos']) < 6*TILE else None
+
     def bay_folk_settle(self, who):
         who.part = self.bay_folk_part(who.n)
         who.goal = self.bay_folk_goal(who.n, who.part)

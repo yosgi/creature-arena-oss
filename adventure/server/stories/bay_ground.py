@@ -3,8 +3,9 @@ beside a hut that is mended, the long table.
 
 One rule for all of them. THINGS says when something should be there. Before it appears, whoever is on its
 cells is moved to the nearest free cell with a way out: trainers and wild creatures at once, villagers walk.
-While somebody is still there (in a battle, in a talk) it does not appear. From then on its cells are walls for
-everybody, the browser draws it (bay.things) and every way leads around it.
+While somebody is still there (in a battle, in a talk, on a mount, or their mount alone) it does not appear.
+From then on its cells are walls for everybody, the browser draws it (bay.things) and every way leads around
+it.
 """
 from collections import deque
 
@@ -64,9 +65,14 @@ class BayGround:
         """Moves everybody off these cells. Whether somebody is still there."""
         busy = False
         for i, p in enumerate(self.players):
-            if p['region'] != BAY or p.get('ride') or cell(p['pos']) not in cells:
+            moor = p.get('moor')
+            if moor and moor['z'] == BAY and moor['until'] > self.now and cell(moor['at']) in cells:
+                busy = True  # their mount waits here
+            if p['region'] != BAY or cells.isdisjoint(self.stands_on(i)):
                 continue
             busy = True
+            if p.get('ride'):
+                continue  # nobody lays a table under a horse: it waits until they have ridden on
             there = None if self.fights[i] or self.bay_push[i] else self.bay_beside(p['pos'], walls)
             if there:
                 self.stop(i)
