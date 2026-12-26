@@ -12,7 +12,7 @@ from activities.fishing import HOOK_STAY
 from activities.life import HOUR
 from battle.bridge import PROJECT
 from battle.trials import Trial
-from creatures.field_data import DOWN_SECONDS
+from creatures.field_data import DOWN_SECONDS, on_land
 from field.signs import migrate_signs
 from field.wild import Field
 from i18n import Name
@@ -21,6 +21,7 @@ from rooms.session import Adventure
 from stories import registry
 from stories.valley import VALLEY, inside as in_village
 from world.rooms import ROOMS as OWN_ROOMS
+from world.seas import SWIMMERS
 from world.regions import (outside, REGION_IDS, Z, OUTDOORS, TOWN, HOME, GATES, ZONES, GYM_ROOMS,
                            MAPS, PASSABLE, center, clear, region_id, region_index)
 
@@ -362,6 +363,10 @@ def restore(r, key):
         # Partners in the water are not kept; new ones come with the next ride.
         if m.get('water'):
             continue
+        # Species that only swim used to stand on land as well: one that walks stands there now. One that was
+        # just beaten stays for the ball.
+        if m.get('key') in SWIMMERS and not m.get('hooked') and not m.get('down', 0) > f.now:
+            m.update(key=on_land(m['region'])[0][0], rank=0)
         if m.get('hooked') and not (type(m.get('owner')) is int and m['owner'] in (0, 1)):
             continue
         # No wild partners live in the old village any more, so do not restore those that stood

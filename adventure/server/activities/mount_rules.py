@@ -37,9 +37,9 @@ ELBOW = 50  # least distance between a wild partner in the water and a mount
 
 def roomy(z, at):
     """Whether a wild partner fits here: water below and behind it, so that it does not seem to
-    sit on an islet.
+    sit on an islet or on a pier.
     """
-    return (seas.open_water(z, at) and seas.open_water(z, (at[0], at[1]-14))
+    return (seas.clear_water(z, at) and seas.clear_water(z, (at[0], at[1]-14))
             and not seas.rough(z, at))
 
 

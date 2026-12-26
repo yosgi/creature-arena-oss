@@ -149,7 +149,9 @@ class SeaLife:
 
     def sea_spawn(self, z, riders, first=False):
         night = self.life.night(self.now)
-        rows = [r for r in seas.LIFE[seas.sea(z)] if r[4] == 'any' or (r[4] == 'night') == night]
+        rid = seas.sea(z)
+        rows = [r for r in seas.LIFE[rid] if (r[4] == 'any' or (r[4] == 'night') == night)
+                and ((rid, r[0]) not in seas.AWAITED or getattr(self, seas.AWAITED[rid, r[0]])())]
         form, _, (low, high), deep, hour, rank, manner = self.eco.choices(
             rows, [r[1] for r in rows])[0]
         field = sorted(seas.nodes(z)) if z not in _field else _field[z]
@@ -260,6 +262,7 @@ class SeaLife:
         spots = [seas.node_pos(n) for n in seas.nodes(z)
                  if 40 < math.dist(seas.node_pos(n), p['pos']) < 66
                  and not seas.rough(z, seas.node_pos(n))]
+        spots = [s for s in spots if seas.clear_water(z, s)] or spots
         spot = max(spots, key=lambda s: (abs(s[0]-p['pos'][0]), s[1])) if spots else list(p['pos'])
         m = self.spawn(z, spot, key)
         m.update(key=key, level=level, rank=rank, hooked=self.now+HOOK_STAY, owner=i,

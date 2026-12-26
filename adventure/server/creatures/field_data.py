@@ -1,6 +1,7 @@
 """The field uses real combat forms and their actual move sets."""
 from creatures.growth import stat_multiplier, FAMILY_REQUIREMENTS
 from creatures.roster import PARTNERS, read
+from world.seas import SWIMMERS
 
 HABITATS = [
     ('雾松林', 'shroomish teddiursa treecko shuppet misdreavus umbreon absol'),
@@ -277,6 +278,13 @@ LAKE_SPECIES = {'goldeen', 'poliwag', 'horsea', 'staryu'}
 LAKE_SPECIES |= {'tentacool', 'chinchou', 'corsola', 'qwilfish', 'mantine'}
 EXTRA = LAKE_SPECIES | {'magikarp', 'raikou', 'entei', 'suicune', 'ho-oh', 'mew', 'scyther',
                         'farfetchd'}
+
+
+def on_land(z):
+    """(species, weights) of the zone's list that walk, in its order. Those that only swim are met in the water
+    (activities/sea_life.py) or on the hook."""
+    rows = [(k, w) for k, w in zip(POOLS[z], WEIGHTS) if k not in SWIMMERS]
+    return [k for k, _ in rows], [w for _, w in rows]
 
 
 def species():

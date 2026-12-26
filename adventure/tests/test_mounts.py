@@ -949,6 +949,46 @@ class Encounters(unittest.TestCase):
                 if m.get('water'):
                     f.take(m)
 
+    def test_who_only_swims_stays_on_open_water(self):
+        """They appear, stroll and go home in the water of every sea, and never under a pier or a bridge."""
+        for rid in seas.SEAS:
+            z, f = Z(rid), field()
+            f.flags.update(lake_lapras='x')
+            rows, seen = MAPS[z]['rows'], 0
+            free = sorted(n for n in seas.nodes(z) if mount_rules.roomy(z, seas.node_pos(n)))
+            for n in free[::max(1, len(free)//6)]:
+                f.players[0].update(region=z, pos=seas.node_pos(n))
+                afloat(f, z, *(int(q//24) for q in seas.node_pos(n)))
+                f.sea_next[z] = 0
+                for _ in range(300):
+                    f.tick(.1)
+                    for m in f.local[z].values():
+                        if m.get('water'):
+                            seen += 1
+                            for at in (m['pos'], m['home']):
+                                self.assertEqual('~', rows[int(at[1]//24)][int(at[0]//24)], (rid, m['key'], at))
+            self.assertGreater(seen, 2000, rid)
+
+    def test_no_wild_lapras_at_the_lake_before_the_one_in_the_net_has_joined(self):
+        f = field()
+        rider = [f.players[0]]
+        rider[0].update(region=LAKE, pos=center(20, 16))
+
+        def met():
+            keys = set()
+            for _ in range(700):
+                m = f.sea_spawn(LAKE, rider)
+                if m:
+                    keys.add(m['key'])
+                    f.take(m)
+            return keys
+        self.assertNotIn('lapras', met())
+        f.flags['lake_lapras'] = 'x'  # freed, but not yet with them
+        with mock.patch.object(f, 'shared_story_claimed', lambda key: False):
+            self.assertNotIn('lapras', met())
+        with mock.patch.object(f, 'shared_story_claimed', lambda key: key == 'lake_lapras'):
+            self.assertIn('lapras', met())
+
     def test_finds_are_once_for_both_and_kept(self):
         f = field()
         afloat(f, TOWN, 30, 43)
