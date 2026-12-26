@@ -255,10 +255,9 @@ msgstr "The Ampharos below the lighthouse? I know who it’s waiting for. Battle
 msgid "又来啦？"
 msgstr "Back again?"
 
-#. said by 海音
 #: server/stories/tide.py
-msgid "现在还差一点。去草丛里抓几个伙伴，练一练再来，我等着。"
-msgstr "You’re not quite there yet. Catch some partners in the grass, train a little and come back. I’ll be waiting."
+msgid "现在还差一点。{advice}我等着。"
+msgstr "You're not quite there yet. {advice} I'll wait."
 
 #. said by 海音
 #: server/stories/tide.py
@@ -641,8 +640,8 @@ msgid "信还没翻开。等两个人都在，去找乔叔一起翻。"
 msgstr "The letters are still face down. When you’re both here, go to Uncle Joe and turn them over together."
 
 #: server/stories/tide.py
-msgid "她知道电龙在等谁。先去镇子北边的草丛里抓几个伙伴，练一练，再去道馆问她。"
-msgstr "She knows who Ampharos is waiting for. First catch some partners in the grass north of town and train a little, then ask her at the gym."
+msgid "海音知道电龙在等谁。{hint}"
+msgstr "Coraline knows who Ampharos is waiting for. {hint}"
 
 #: server/stories/tide.py
 msgid "她知道电龙在等谁。去潮汐道馆问她。"

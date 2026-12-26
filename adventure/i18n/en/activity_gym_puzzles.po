@@ -16,8 +16,8 @@ msgid "好漂亮的一浪！你听见潮水往回走的声音了。"
 msgstr "What a beautiful wave! You heard the water turn back."
 
 #: server/activities/gym_puzzles.py
-msgid "别泄气。去草丛里抓几个伙伴，练一练再来。"
-msgstr "Don’t lose heart. Catch some partners in the grass, train a little and come back."
+msgid "输赢都算一场好浪，歇口气再来。"
+msgstr "Win or lose, it was a fine wave. Catch your breath and come again."
 
 #: server/activities/gym_puzzles.py
 msgid "接住我——哈，站稳啦！风正好！"
@@ -32,8 +32,8 @@ msgid "哎呀，风跟着你跑了！我服气。"
 msgstr "Oh no, the wind ran off with you! I give in."
 
 #: server/activities/gym_puzzles.py
-msgid "我的伙伴全靠电。草原上的毽子草不怎么怕，抓一只练练再来！"
-msgstr "My whole team runs on electricity. The Hoppip on the meadow hardly mind it. Catch one, train up and come back!"
+msgid "输赢都算一场好风，歇口气再来！"
+msgstr "Win or lose, it was a fine wind. Catch your breath and come again!"
 
 #: server/activities/gym_puzzles.py
 msgid "便当好了！——两份！"

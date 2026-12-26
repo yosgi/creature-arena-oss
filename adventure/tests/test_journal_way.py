@@ -11,6 +11,10 @@ from unittest import mock
 from battle.encounter import member
 from field.interact import GOODS
 from rooms.room import Room
+from activities.gym_puzzles import LINES
+from battle.readiness import GOALS
+from battle.trials import difficulty
+from creatures.field_data import FORMS
 from stories import gym_practice
 from stories.gym_practice import PLACES
 from stories.lake import FIRST
@@ -248,7 +252,7 @@ class Defeat(Journal):
             z, x, y = place.grass
             door = next(g for g in GATES[z] if g['to'] == SPOTS[gym]['z'])
             self.assertTrue(route(center(door['x'], door['y']+1), center(x, y), z, travel=True), gym)
-            self.assertGreater(place.trained, 3)
+            self.assertIn(gym, GOALS)
 
     def test_the_way_from_the_leader_to_the_grass(self):
         f, z = self.f, SPOTS['wind']['z']
@@ -264,8 +268,11 @@ class Defeat(Journal):
         self.assertEqual(Z('windmill_meadow'), goal['z'])
         self.assertIn((x, y), {cell(m['home']) for m in f.local[goal['z']].values() if m['key'] == 'hoppip'})
         self.catch('hoppip', 4)
+        f.tick(.05)
         goal = self.goal()
-        self.assertEqual((RANCH, *PLACES['wind'].grass[1:]), (goal['z'], goal['x'], goal['y']))
+        self.assertEqual(RANCH, goal['z'])
+        spot = goal['x'], goal['y']
+        self.assertIn(spot, gym_practice.around(*PLACES['wind'].grass))
         f.act(0, 'goal', None)
         self.assertTrue(self.walk(lambda: f.players[0]['region'] == RANCH))
         self.walk(lambda: False, 1)
@@ -273,8 +280,7 @@ class Defeat(Journal):
             if start:
                 self.stand(RANCH, *start)
             f.act(0, 'goal', None)
-            x, y = PLACES['wind'].grass[1:]
-            self.assertTrue(self.walk(lambda: dist(f.players[0]['pos'], center(x, y)) < 30, 60))
+            self.assertTrue(self.walk(lambda: dist(f.players[0]['pos'], center(*spot)) < 60, 60))
 
     def catch(self, key, level):
         self.f.add_mon(0, member(key, level, 9))
@@ -293,15 +299,16 @@ class Defeat(Journal):
         goal = self.goal()
         self.assertEqual(PLACES['wind'].home, (goal['z'], goal['x'], goal['y']))
 
-    def test_a_new_partner_is_enough_where_no_helper_is_named(self):
-        f, plain = self.f, gym_practice.Practice(13, PLACES['wind'].grass, 'x')
-        with mock.patch.dict(PLACES, wind=plain):
-            self.stand(RANCH, 30, 26)
-            self.lose()
-            self.assertTrue(gym_practice.untrained(f, 0, 'wind'))
-            self.assertEqual(plain.grass, tuple(self.goal()[k] for k in 'zxy'))
+    def test_a_new_partner_alone_is_no_answer(self):
+        """The label at the gym would still say strong."""
+        self.stand(RANCH, 30, 26)
+        self.f.seen[0].pop('tide')
+        self.lose('tide')
+        for _ in range(3):
+            self.assertTrue(gym_practice.untrained(self.f, 0, 'tide'))
             self.catch('sentret', 3)
-            self.assertFalse(gym_practice.untrained(f, 0, 'wind'))
+        self.train(5, 5, 5)
+        self.assertFalse(gym_practice.untrained(self.f, 0, 'tide'))
 
     def test_the_companion_offers_to_come_along(self):
         for coop, played in ((False, True), (True, False)):
@@ -358,14 +365,14 @@ class Defeat(Journal):
         self.f.party[0].remove(n)
         self.assertEqual(Z('windmill_meadow'), self.goal()['z'])
 
-    def test_fewer_than_three_hear_of_one_more(self):
+    def test_fewer_than_three_hear_how_many_more(self):
         self.stand(RANCH, 30, 26)
         self.lose()
         self.catch('hoppip', 10)
         self.train(10, 10)
         self.assertTrue(gym_practice.untrained(self.f, 0, 'wind'))
-        self.assertIn('再抓一只', self.goal()['hint'])
-        self.catch('sentret', 3)
+        self.assertIn('还少 1 只。抓来', self.goal()['hint'])
+        self.catch('sentret', 8)
         self.assertFalse(gym_practice.untrained(self.f, 0, 'wind'))
 
     def test_one_who_waits_at_home_is_brought_along(self):
@@ -374,38 +381,213 @@ class Defeat(Journal):
         self.catch('hoppip', 5)
         self.f.party[0].pop()
         self.assertEqual(1, len(self.f.party[0]))
-        self.assertIn('再带上一只', self.goal()['hint'])
-        self.assertNotIn('抓', self.goal()['hint'])
+        hint = self.goal()['hint']
+        self.assertIn('让毽子草也上场', hint)
+        self.assertNotIn('抓', hint)
+        self.f.books[0][0]['key'] = self.f.books[0][0]['form'] = 'hoppip'
+        self.assertIn('还少 2 只。带上在家的伙伴', self.goal()['hint'])
 
-    def test_losing_again_with_a_trained_team_brings_it_back(self):
+    def label(self, gym='wind'):
+        f, s = self.f, SPOTS[gym]
+        return [difficulty(f, 0, s['form'], s['level'], site=s, coop=coop) for coop in (False, True)]
+
+    def test_label_journal_and_leader_judge_alike(self):
+        """Among others the teams of a player who was told to go at 6, 8, 7 and to train at 8, 8, 7, 8."""
         f = self.f
         self.stand(RANCH, 30, 26)
-        self.catch('hoppip', 7)
-        self.catch('sentret', 7)
-        self.train(7, 7, 7)
-        for total in (21, 24, 27):
-            self.lose()
-            self.assertTrue(gym_practice.untrained(f, 0, 'wind'), total)
-            kept = gym_practice.EPISODE.save(f)
-            gym_practice.load(f, json.loads(json.dumps(kept)))
-            self.train(*[total//3+1]*3)
-            self.assertFalse(gym_practice.untrained(f, 0, 'wind'), total)
-        # At the level cap nothing is left to train, with the helper; without, there is still the helper.
-        self.assertEqual(30, 3*f.level_cap(0))
         self.lose()
-        self.assertFalse(gym_practice.untrained(f, 0, 'wind'))
-        f.gym_defeats[0].clear()
-        hoppip = f.books[0][f.party[0][1]]
+        self.catch('hoppip', 5)
+        self.catch('sentret', 5)
+        self.catch('pidgey', 5)
+        hoppip, name = f.books[0][1], FORMS[f.books[0][0]['form']]
+        for levels, ready, words in (((6, 8, 7, 7), False, name+' 6 级、'+FORMS['sentret']+' 7 级。'),
+                                     ((8, 8, 7, 7), False, '还没到的：'+FORMS['sentret']+' 7 级。'),
+                                     ((8, 8, 7, 8), False, '换'+FORMS['pidgey']+'上场'),
+                                     ((9, 9, 6, 6), False, '6 级'), ((8, 8, 8, 5), True, '都到 8 级了'),
+                                     ((10, 10, 10, 5), True, '都到 8 级了')):
+            with self.subTest(levels):
+                self.train(*levels)
+                self.assertEqual('medium' if ready else 'strong', self.label()[0])
+                self.assertEqual(not ready, gym_practice.untrained(f, 0, 'wind'))
+                line = str(gym_practice.leader_line(f, 'wind', [0]))
+                self.assertEqual(ready, not line)
+                self.assertNotIn('抓', line)
+                self.assertIn(words, self.goal()['hint'])
+                self.assertEqual(ready or '换' in words, self.goal()['z'] == SPOTS['wind']['z'])
+                self.lose()  # another defeat changes nothing about what they need
+                self.assertIn(words, self.goal()['hint'])
+        # Without a Hoppip it takes the level cap; the way that is told is the Hoppip.
         hoppip['key'] = hoppip['form'] = 'sentret'
+        self.train(9, 9, 9)
+        self.assertEqual(('strong', True), (self.label()[0], gym_practice.untrained(f, 0, 'wind')))
+        self.assertIn('抓一只', str(gym_practice.leader_line(f, 'wind', [0])))
+        self.assertIn('去风车草原上抓一只', self.goal()['hint'])
+        self.train(*[f.level_cap(0)]*3)
+        self.assertEqual(('medium', False), (self.label()[0], gym_practice.untrained(f, 0, 'wind')))
+
+    def test_the_leader_does_not_send_for_a_hoppip_that_fought(self):
+        f, z = self.f, SPOTS['wind']['z']
+        for team, line in (((), '抓一只'), (('hoppip', 'sentret'), '都练到 8 级'), (None, '歇口气')):
+            with self.subTest(line):
+                if team is None:
+                    self.train(8, 8, 8)
+                for key in team or ():
+                    self.catch(key, 6)
+                self.stand(z, 12, 6)
+                self.lose()
+                room = f.gym_room(0)
+                f.gym_after[0] = ('wind', 'won', 'wind', [0])
+                with mock.patch.object(room, 'ready', return_value=True):
+                    f.gym_result(0)
+                self.assertIn(line, str(room.stage['line']))
+                self.assertEqual(not team and team is not None, '抓' in str(room.stage['line']))
+
+    def both(self, mine, theirs, helper=True):
+        """Two trainers with teams of these levels; the wind gym has been lost together."""
+        self.setUp()
+        f = self.f
+        f.solo = False
+        for i, levels in enumerate((mine, theirs)):
+            for key in ('hoppip' if helper else 'sentret', 'sentret')[:len(levels)-1]:
+                f.add_mon(i, member(key, 3, 9))
+            for n, level in zip(f.party[i], levels):
+                f.books[i][n]['level'] = level
+        f.seen[1]['tide'] = '胜利'
+        self.stand(RANCH, 30, 26)
+        gym_practice.after_battle(f, mock.Mock(site=SPOTS['wind'], seats=[0, 1], duel=False), 'B')
+        return str(gym_practice.leader_line(f, 'wind', [0, 1]))
+
+    def test_after_a_battle_together_all_agree(self):
+        f, sevens, eights = self.f, (7, 7, 7), (8, 8, 8)
+        for mine, theirs, who, hints in ((sevens, sevens, 0, ('都到 8 级再去', '都到 8 级再去')),
+                                         (eights, (3, 3, 3), 1, ('也练到 8 级，一起去更稳', '都到 8 级再去')),
+                                         ((6, 7, 8), (8, 8, 7), 0, ('都到 8 级再去', '都到 8 级再去')),
+                                         (eights, eights, None, ('可以去道馆了', '可以去道馆了'))):
+            with self.subTest(mine=mine, theirs=theirs):
+                line = self.both(mine, theirs)
+                f = self.f
+                self.assertEqual('medium' if who is None else 'strong', self.label()[1])
+                self.assertEqual('' if who is None else
+                                 f.partner_name(1-who)+'的伙伴再练到 8 级，就更稳了。', line)
+                for i in (0, 1):
+                    self.assertIn(hints[i], f.goal(i)['hint'])
+        self.assertIn('也准备好', self.both(eights, (9,)) and self.f.goal(0)['hint'])
+        self.f.offline[1] = True
+        self.assertIn('可以去道馆了', self.f.goal(0)['hint'])
+
+    def test_the_solo_companion_is_not_judged(self):
+        """She keeps a level behind by herself and never finds a Hoppip; nobody can train her."""
+        self.both((8, 8, 8), (7, 7, 7), helper=False)
+        f = self.f
+        f.solo = True
+        f.books[0][1].update(member('hoppip', 8, 9))
+        self.assertEqual(['medium', 'medium'], self.label())
+        self.assertEqual('', gym_practice.leader_line(f, 'wind', [0, 1]))
+        self.assertIn('可以去道馆了', self.goal()['hint'])
+        self.assertIn('邀请同伴', self.goal()['hint'])
+        self.train(8, 8, 7)
+        self.assertEqual(['strong', 'strong'], self.label())
+        self.assertNotIn(f.partner_name(0), str(gym_practice.leader_line(f, 'wind', [0, 1])))
+
+    def test_nobody_waits_for_a_friend_who_is_offline(self):
+        self.both((8, 8, 8), (3, 3, 3))
+        f = self.f
+        self.assertEqual('strong', self.label()[1])
+        f.offline[1] = True
+        self.assertEqual(['medium', 'medium'], self.label())
+        self.assertEqual('', gym_practice.leader_line(f, 'wind', [0, 1]))
+        self.assertIn('可以去道馆了', self.goal()['hint'])
+        self.assertNotIn(f.partner_name(0), self.goal()['hint'])
+        self.train(8, 8, 7)
+        self.assertEqual(['strong', 'strong'], self.label())
+        self.assertNotIn(f.partner_name(0), str(gym_practice.leader_line(f, 'wind', [0, 1])))
+
+    def test_whoever_only_changes_the_team_is_not_told_to_train(self):
+        self.both((8, 8, 8), (7, 7, 7))
+        f = self.f
+        f.solo = True
+        self.assertNotIn('练好了', self.goal()['hint'])
+        self.catch('pidgey', 8)
+        self.train(5)
+        hint = self.goal()['hint']
+        self.assertIn('换'+FORMS['pidgey']+'上场', hint)
+        self.assertIn('邀请同伴', hint)
+        self.assertNotIn('练好了', hint)
+        self.train(5, 8, 5)
+        self.assertIn('练好了', self.goal()['hint'])
+
+    def test_the_leader_judges_nobody_who_has_the_badge(self):
+        weak, eights = (3, 3, 3), (8, 8, 8)
+        self.both(weak, eights)
+        f = self.f
+        f.seen[0]['wind'] = '胜利'
+        self.assertEqual('', gym_practice.leader_line(f, 'wind', [0, 1]))  # the other one is up to it
+        self.both(weak, (5, 5, 5))
+        f = self.f
+        f.seen[0]['wind'] = '胜利'
+        line = str(gym_practice.leader_line(f, 'wind', [0, 1]))
+        self.assertTrue(line.startswith(f.partner_name(0)), line)
+        self.assertEqual('', gym_practice.leader_line(f, 'wind_rematch', [0]))
+        for leader in ('wind', 'tide'):  # what is said instead is no judgement
+            self.assertRegex(LINES[leader]['won'], '^输赢都算一场好.，歇口气再来')
+
+    def test_whoever_waits_at_home_and_is_ready_is_named(self):
+        f = self.f
+        self.stand(RANCH, 30, 26)
         self.lose()
-        self.assertTrue(gym_practice.untrained(f, 0, 'wind'))
-        self.assertEqual(Z('windmill_meadow'), self.goal()['z'])
+        self.catch('hoppip', 8)
+        self.catch('sentret', 8)
+        self.catch('pidgey', 8)
+        f.party[0].remove(3)
+        self.train(3)
+        self.assertIn('换'+FORMS['pidgey']+'上场', self.goal()['hint'])
+
+    def test_wild_ones_of_a_fitting_level_wait_at_the_place(self):
+        f, place = self.f, PLACES['wind']
+        self.stand(RANCH, 23, 12)
+        self.catch('hoppip', 5)
+        self.catch('sentret', 5)
+        for z in (RANCH, Z('windmill_meadow')):
+            for m in list(f.local[z].values()):
+                f.take(m)
+        f.tick(gym_practice.CHECK)
+        self.assertFalse(f.local[RANCH])  # only after a defeat
+        self.lose()
+        for levels, band in (((6, 5, 5), (5, 6)), ((8, 8, 6), (6, 7)), ((8, 8, 7), (6, 7)), ((10, 9, 4), (4, 5))):
+            with self.subTest(levels):
+                self.train(*levels)
+                for _ in range(4):
+                    f.now += gym_practice.CHECK
+                    gym_practice.tick(f, .1)
+                fit = [m for m in f.local[RANCH].values() if band[0] <= m['level'] <= band[1]]
+                self.assertGreaterEqual(len(fit), gym_practice.STOCK)
+                self.assertLessEqual(len(f.local[RANCH]), 3*gym_practice.STOCK)
+                self.assertTrue(all(cell(m['home']) in gym_practice.around(*place.grass) for m in fit))
+                self.assertIn((self.goal()['x'], self.goal()['y']), {cell(m['home']) for m in fit})
+        # The one that is beaten is replaced; with a team that is up to it nobody comes any more.
+        self.train(8, 8, 8)
+        for m in list(f.local[RANCH].values()):
+            f.take(m)
+        f.now += gym_practice.CHECK
+        gym_practice.tick(f, .1)
+        self.assertFalse(f.local[RANCH])
+
+    def test_a_hoppip_is_about_when_the_journal_sends_for_one(self):
+        f, z = self.f, Z('windmill_meadow')
+        for m in list(f.local[z].values()):
+            if m['key'] == 'hoppip':
+                f.take(m)
+        self.stand(RANCH, 30, 26)
+        self.lose()
+        f.tick(.05)
+        found = [m for m in f.local[z].values() if m['key'] == 'hoppip']
+        self.assertEqual(1, len(found))
+        self.assertEqual((z, *cell(found[0]['home'])), tuple(self.goal()[k] for k in 'zxy'))
 
     def goal(self):
         return self.f.goal(0)
 
     def test_it_ends_with_a_trained_team_or_the_badge(self):
-        place = PLACES['wind']
         for end in ('helped', 'level', 'badge'):
             with self.subTest(end):
                 self.setUp()
@@ -416,22 +598,17 @@ class Defeat(Journal):
                 self.assertFalse(gym_practice.untrained(f, 1, 'wind'))
                 self.catch('sentret' if end != 'helped' else 'hoppip', 3)
                 self.catch('sentret', 3)
-                self.train(3, 3, 3)
                 self.assertTrue(gym_practice.untrained(f, 0, 'wind'))  # just any partner is no answer
                 if end == 'badge':
                     f.seen[0]['wind'] = '胜利'
                 else:
-                    total = place.helped if end == 'helped' else place.trained
-                    self.train(total//3, total//3, total-total//3*2-1)
+                    level = 8 if end == 'helped' else 10
+                    self.train(level, level, level-1)
                     self.assertTrue(gym_practice.untrained(f, 0, 'wind'))
-                    self.train(total//3, total//3, total-total//3*2)
+                    self.train(level, level, level)
                 self.assertFalse(gym_practice.untrained(f, 0, 'wind'))
-                if end == 'helped':  # one just caught would lose, and so would one left on the bench
-                    self.train(9, 4, 8)
-                    self.assertTrue(gym_practice.untrained(f, 0, 'wind'))
-                    self.train(9, 5, 7)
-                    self.assertFalse(gym_practice.untrained(f, 0, 'wind'))
-                    self.catch('sentret', 3)
+                if end == 'helped':  # one left on the bench does not help
+                    self.catch('sentret', 8)
                     f.party[0][1], f.party[0][3] = f.party[0][3], f.party[0][1]
                     self.assertTrue(gym_practice.untrained(f, 0, 'wind'))
 
@@ -445,6 +622,8 @@ class Defeat(Journal):
         gym_practice.start(f)
         gym_practice.load(f, kept)
         self.assertTrue(gym_practice.untrained(f, 0, 'wind'))
+        gym_practice.load(f, [{'wind': [1, 33, 27], 'tide': [2, 13, 0]}, {}])  # from before readiness.py
+        self.assertEqual([{'wind': 1, 'tide': 1}, {}], f.gym_defeats)
         for bad in (None, [], {}, [1, 2], [{'wind': 'x'}, {'nogym': 3}]):
             gym_practice.load(f, bad)
             self.assertEqual([{}, {}], f.gym_defeats)

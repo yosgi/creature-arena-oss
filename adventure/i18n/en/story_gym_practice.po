@@ -4,28 +4,88 @@ msgstr ""
 "Language: en\n"
 
 #: server/stories/gym_practice.py
-msgid "镇子北边的草丛里有野生宝可梦。抓几个伙伴，练一练，再去道馆。"
-msgstr "Wild Pokémon live in the grass north of town. Catch some partners, train a little, then go to the gym."
+msgid "镇子北边的草丛里有野生宝可梦。"
+msgstr " Wild Pokémon live in the grass north of town."
 
 #: server/stories/gym_practice.py
-msgid "带上毽子草，在谷仓后面的草地上练一练，再去找铃野。"
-msgstr "Take Hoppip along, train in the grass behind the barn, then go back to Bellamy."
+msgid "别泄气。"
+msgstr "Don't lose heart. "
 
 #: server/stories/gym_practice.py
-msgid "铃野的伙伴全靠电，毽子草不怎么怕。去风车草原上抓一只。"
-msgstr "Bellamy's team is all Electric, and Hoppip hardly minds it. Catch one on Windmill Meadow."
+msgid "谷仓后面的草地上正好练。"
+msgstr " The grass behind the barn is a good place to train."
 
 #: server/stories/gym_practice.py
-msgid "上场能带三只伙伴。再抓一只带上，练一练再去。"
-msgstr "You can bring three partners to a battle. Catch one more, train a bit, then go back."
+msgid "铃野的伙伴全靠电，毽子草不怎么怕。去风车草原上抓一只，三只都到 {level} 级再去找她。"
+msgstr "Bellamy's team is all Electric, and Hoppip hardly minds it. Catch one on Windmill Meadow, and go to her once all three are at Lv. {level}."
 
 #: server/stories/gym_practice.py
-msgid "上场能带三只伙伴。再带上一只，练一练再去。"
-msgstr "You can bring three partners to a battle. Take one more along, train a bit, then go back."
+msgid "上场能带三只，还少 {n} 只。抓来带上，都到 {level} 级再去道馆。"
+msgstr "Three can fight, and you are {n} short. Catch some more, and go to the gym once all are at Lv. {level}."
+
+#: server/stories/gym_practice.py
+msgid "上场能带三只，还少 {n} 只。带上在家的伙伴，都到 {level} 级再去道馆。"
+msgstr "Three can fight, and you are {n} short. Bring partners from home, and go to the gym once all are at Lv. {level}."
+
+#: server/stories/gym_practice.py
+msgid "让{mon}也上场，它不怎么怕电。三只都到 {level} 级再去道馆。"
+msgstr "Let {mon} fight too, it hardly minds electricity. Go to the gym once all three are at Lv. {level}."
+
+#: server/stories/gym_practice.py
+msgid "换{who}上场，就可以去道馆了。"
+msgstr "Put {who} among your first three, and you are ready for the gym."
+
+#: server/stories/gym_practice.py
+msgid "自己的三只都到 {level} 级再去道馆。还没到的：{who}。"
+msgstr "Go to the gym once your own three are at Lv. {level}. Not there yet: {who}."
+
+#: server/stories/gym_practice.py
+msgid "自己的三只都到 {level} 级了，可以去道馆了。"
+msgstr "Your own three are at Lv. {level}. You are ready for the gym."
+
+#: server/stories/gym_practice.py
+msgid "你的伙伴准备好了，等{name}也练到 {level} 级，一起去更稳。独自挑战也可以。"
+msgstr "Your partners are ready. Going together is safer once {name}'s are at Lv. {level} too. You can also go alone."
+
+#: server/stories/gym_practice.py
+msgid "你的伙伴准备好了，等{name}也准备好，一起去更稳。独自挑战也可以。"
+msgstr "Your partners are ready. Going together is safer once {name}'s are ready too. You can also go alone."
+
+#: server/stories/gym_practice.py
+msgid "上场能带三只呢，凑齐了，都练到 {level} 级再来！"
+msgstr "You can bring three, you know. Find the rest, train them all to Lv. {level} and come back!"
+
+#: server/stories/gym_practice.py
+msgid "上场能带三只呢，带齐了，都练到 {level} 级再来！"
+msgstr "You can bring three, you know. Bring them all, train them to Lv. {level} and come back!"
+
+#: server/stories/gym_practice.py
+msgid "我的伙伴全靠电，毽子草不怎么怕。抓一只，三只都练到 {level} 级再来！"
+msgstr "My team is all Electric, and Hoppip hardly minds it. Catch one and train all three to Lv. {level}!"
+
+#: server/stories/gym_practice.py
+msgid "{mon}不怎么怕电，让它也上场。三只都练到 {level} 级再来！"
+msgstr "{mon} hardly minds electricity, so let it fight too. Train all three to Lv. {level} and come back!"
+
+#: server/stories/gym_practice.py
+msgid "换{who}上场，再来一次！"
+msgstr "Put {who} among your first three and try again!"
+
+#: server/stories/gym_practice.py
+msgid "上场的三只都练到 {level} 级，再来一次！"
+msgstr "Train your first three to Lv. {level} and try again!"
+
+#: server/stories/gym_practice.py
+msgid "{name}的伙伴再练到 {level} 级，就更稳了。"
+msgstr "{name}'s partners will do better once they reach Lv. {level}."
 
 #: server/stories/gym_practice.py
 msgid "挑战时选「邀请同伴」，{name}就一起上。"
-msgstr "Choose “Invite your AI friend” for the battle, and {name} joins in. "
+msgstr " Choose “Invite your AI friend” for the battle, and {name} joins in."
+
+#: server/stories/gym_practice.py
+msgid "练好了，挑战时选「邀请同伴」，{name}就一起上。"
+msgstr " When they are trained, choose “Invite your AI friend” for the battle, and {name} joins in."
 
 #: server/stories/gym_practice.py
 msgid "下回叫上我嘛，我们一起上！"
@@ -34,3 +94,11 @@ msgstr "Call me next time! We'll take her on together!"
 #: server/stories/gym_practice.py
 msgid "两个人一起，总比一个人强。下回带上我！"
 msgstr "Two are better than one. Take me along next time!"
+
+#: server/stories/gym_practice.py
+msgid "{mon} {level} 级"
+msgstr "{mon} Lv. {level}"
+
+#: server/stories/gym_practice.py
+msgid "{name}，{advice}"
+msgstr "{name}! {advice}"

@@ -190,7 +190,7 @@ class Together(unittest.TestCase):
         for after in ('lost', 'won'):
             with self.subTest(after):
                 f, room = gym_field('tide', solo=False)
-                f.gym_after = [('tide', after)]*2
+                f.gym_after = [('tide', after, 'tide_rematch', [0, 1])]*2
                 f.results = [result(), result()]
                 f.pressed_at = [f.now]*2
                 f.close_result(0)
@@ -266,7 +266,7 @@ class Together(unittest.TestCase):
     def test_two_gyms_at_once_do_not_wait(self):
         f = self.f
         for other, waits in (('wind', False), ('tide', True)):
-            f.closed, f.gym_after = [None, None], [('tide', 'lost'), (other, 'won')]
+            f.closed, f.gym_after = [None, None], [('tide', 'lost', 'tide', [0]), (other, 'won', other, [1])]
             self.won()
             f.close_result(0)
             self.assertEqual(waits, f.closed[0] is not None)

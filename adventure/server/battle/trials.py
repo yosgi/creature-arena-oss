@@ -3,6 +3,7 @@ from battle import comeback
 from battle.bridge import Match
 from battle.encounter import member
 from battle.formation import rating
+from battle.readiness import BATTLE_SIZE, GOALS, up_to_it
 from battle.trainers import opponents
 from creatures.field_data import unit, ROOT
 from creatures.growth import REQUIREMENTS
@@ -105,11 +106,6 @@ def set_parties(game, parties):
     game.spec['gates'] = [list(REQUIREMENTS) for _ in parties]
 
 
-# Like the arena, a battle uses three: the lead and the next two in the party order.
-# The rest of the six travel along but sit out, so choosing who goes first matters.
-BATTLE_SIZE = 3
-
-
 def active_slots(field, i):
     first = field.players[i]['slot']
     return ([first]+[n for n in field.party[i] if n != first])[:BATTLE_SIZE]
@@ -134,6 +130,7 @@ def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=F
     """Estimate matchup danger using the active three, type matchups, and opponent health."""
     slots = [0] if site and site.get('starter_only') else active_slots(field, i)
     teams = [field.books[i][n] for n in slots]
+    each = [teams]  # by trainer
     lead = teams[0]['form']
     if ally:
         # In solo play the AI companion joins this wild battle.
@@ -144,7 +141,10 @@ def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=F
         if field.helped(site['id']):
             power *= .75
         if coop:
-            teams += [field.books[1-i][n] for n in active_slots(field, 1-i)]
+            others = [field.books[1-i][n] for n in active_slots(field, 1-i)]
+            if not field.solo and not field.offline[1-i]:  # see battle/readiness.py
+                each.append(others)
+            teams = teams+others
             health = coop_budget(site, power) * site.get('coop_health',
                                                          COOP_TUNING.get(site['id'], COOP_HEALTH))
             strength = site.get('coop_strength', COOP_STRENGTH)
@@ -159,7 +159,11 @@ def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=F
             foes = [(form, level, power)] + [(m, site.get('bench_level', level), 1)
                                              for m in site.get('bench', [])]
     if site and site['kind'] == 'gym':
-        return gym_difficulty(teams, level, len(teams) if site.get('starter_only') else 6 if coop else 3)
+        places = len(teams) if site.get('starter_only') else BATTLE_SIZE*(2 if coop else 1)
+        label = gym_difficulty(teams, level, places)
+        if site['id'] in GOALS:  # the same judgement as the journal and the leader
+            return 'strong' if not all(up_to_it(team, site['id']) for team in each) else 'weak' if label == 'weak' else 'medium'
+        return label
     own = sum(rating(mon, form) * (1 if n == 0 else .55) for n, mon in enumerate(teams))
     enemy = sum(rating(dict(form=m, level=lv), lead) * hp ** .5 * strength ** .5
                 for m, lv, hp in foes)
