@@ -87,5 +87,23 @@ export const PROPS = {
     range(75, i => { const u = (i - 37) / 37, top = -13 - u * u * 6, low = 1 - u ** 4 * 8; for (let y = Math.round(top); y <= low; y++) { const k = (y - top) / (low - top); p.set(-18 + i, y, K(k < .18 ? SILVER : k < .42 ? stripe : CREAM)[clamp(Math.round(k < .18 ? 5 : 4 - k * 1.8 - (u > .5 ? .8 : 0)), 0, 5)]) } if (Math.abs(u) < .9) range(5, j => p.set(-18 + i, top - 1 - j * (1 - u * u), K(WOOD)[j > 3 ? 4 : 1])) })
     p.fill(-4, -18, 12, 3, WOOD, 4); p.fill(32, -18, 12, 3, WOOD, 4); p.line(12, -16, 34, -25, SILVER, 4, 2); p.edge()
   }],
+  // Warm water in a ring of slate, four cells wide; the steam and the bubbles are live.
+  sl_bath: [116, 70, 16, 60, p => {
+    for (let y = -42; y <= 2; y++) for (let x = -10; x <= 94; x++) {
+      const u = (x - 42) / 52, v = (y + 20) / 22, d = Math.hypot(u, v) + (hash3(Math.floor(Math.atan2(v, u) * 5), 4, 3) - .5) * .07
+      if (d > 1) continue
+      if (d > .78) { const n = Math.floor(Math.atan2(v, u) * 5.4 + 40), e = Math.abs((Math.atan2(v, u) * 5.4 + 40) % 1 - .5); p.set(x, y, K(SLATE)[clamp(Math.round(e > .43 ? 1 : 3.4 - v * .5 - u * .6 + (hash3(n, 2, 3) - .5) * 1.4), 1, 5)]) }
+      else p.set(x, y, K('#7fc3bd')[d > .72 ? 1 : d > .66 ? 2 : (Math.floor(x / 5) + y) % 9 === 0 ? 5 : 3])
+    }
+    p.edge(); p.fill(78, -48, 12, 10, WOOD, 3); p.fill(78, -48, 12, 2, WOOD, 5); p.fill(80, -52, 8, 4, CREAM, 4); p.edge()
+  }],
+  // Across a closed road: posts, a rope of reed with straw tufts, a lantern and a board. v: 0 across, 1 along the bridge.
+  sl_shut: [100, 78, 50, 70, (p, v) => {
+    if (v) { for (const y of [-2, -44]) p.post(-2, y - 16, 5, 18, SILVER); range(42, i => p.fill(-1 + Math.round(Math.sin(i / 42 * 3.14) * 5), -14 - 42 + i, 2, 1, DRY, i % 4 ? 3 : 5)); p.fill(-15, -34, 16, 11, WOOD, 3); p.fill(-15, -34, 16, 1, WOOD, 5); p.fill(-12, -31, 10, 1, DARK, 1); p.fill(-12, -28, 7, 1, DARK, 1); p.fill(4, -40, 6, 8, '#ffe6a0', 4); p.fill(3, -42, 8, 2, BRASS, 4); p.edge(); return }
+    for (const x of [-40, 0, 38]) p.post(x - 2, -24, 5, 24, SILVER)
+    range(78, i => { const y = -20 + Math.abs(Math.sin(i / 39 * Math.PI)) * 7; p.fill(-40 + i, Math.round(y), 1, 2, DRY, i % 4 ? 3 : 5); if (i % 13 === 6) range(3, k => p.line(-40 + i, y + 2, -42 + i + k * 2, y + 9, DRY, 2 + k)) })
+    p.fill(9, -30, 24, 13, WOOD, 3); p.fill(9, -30, 24, 1, WOOD, 5); p.fill(12, -26, 17, 1, DARK, 1); p.fill(12, -22, 12, 1, DARK, 1)
+    p.fill(-4, -35, 9, 2, BRASS, 4); p.fill(-3, -33, 7, 9, '#ffe6a0', 4); p.fill(-3, -33, 1, 9, BRASS, 2); p.fill(3, -33, 1, 9, BRASS, 2); p.edge().shadow(0, 0, 44, 3)
+  }],
   sl_rock: [44, 34, 20, 26, (p, v) => { rock(p, 0, -5, 13, 10, SLATE, v + 2); if (v % 2) rock(p, 13, -2, 8, 6, SLATE, v + 7); range(5, k => p.fill(-8 + k * 4, -12 + (k * 7) % 5, 3, 2, LEAF, 3)); p.edge().shadow(3, 0, 16, 4) }],
 }

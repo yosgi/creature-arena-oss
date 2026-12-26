@@ -4,6 +4,34 @@ msgstr ""
 "Language: en\n"
 
 #: server/world/maps/starfall_lake.py
+msgid "拦路的草绳"
+msgstr "Rope across the road"
+
+#: server/world/maps/starfall_lake.py
+msgid "木牌上写着「坡上滚石头，搬完再走」。旁边已经码了整整齐齐一小堆。"
+msgstr "The board says: “Stones are rolling down the slope. Wait until we have cleared them.” A neat little pile stands beside it already."
+
+#: server/world/maps/starfall_lake.py
+msgid "草绳上挂着一盏灯。坡上静悄悄的，今天的石头搬完了，明天的还没滚下来。"
+msgstr "A lantern hangs on the rope. The slope is quiet. Today’s stones are cleared, and tomorrow’s have not come down yet."
+
+#: server/world/maps/starfall_lake.py
+msgid "木牌上写着「雾太大，看不见桥那头。看得见了再走」。你看了看，确实看不见。"
+msgstr "The board says: “Too much fog to see the end of the bridge. Go when you can.” You look. You cannot."
+
+#: server/world/maps/starfall_lake.py
+msgid "草绳上挂着一盏灯。灯光照出去三步，就被雾吃掉了。"
+msgstr "A lantern hangs on the rope. Its light gets three steps out, and then the fog eats it."
+
+#: server/world/maps/starfall_lake.py
+msgid "木牌上写着「水渠漫上来了，路是软的，干了再走」。底下有个很深的脚印，看来有人没信。"
+msgstr "The board says: “The channel has spilled over and the road is soft. Wait until it dries.” Below it is one very deep footprint. Somebody did not believe it."
+
+#: server/world/maps/starfall_lake.py
+msgid "草绳上挂着一盏灯。路那头咕嘟咕嘟的，水还没退。"
+msgstr "A lantern hangs on the rope. Farther on, the road gurgles. The water is still up."
+
+#: server/world/maps/starfall_lake.py
 msgid "蓝色的半边"
 msgstr "The blue half"
 
@@ -14,6 +42,26 @@ msgstr "The red half"
 #: server/world/maps/starfall_lake.py
 msgid "漂来的长椅"
 msgstr "Driftwood bench"
+
+#: server/world/maps/starfall_lake.py
+msgid "泡泡脚"
+msgstr "Warm your feet"
+
+#: server/world/maps/starfall_lake.py
+msgid "热水池子"
+msgstr "Warm pool"
+
+#: server/world/maps/starfall_lake.py
+msgid "脚趾头先进去，然后是脚后跟。烫、烫、烫……不烫了。"
+msgstr "First the toes, then the heels. Hot, hot, hot... not hot anymore."
+
+#: server/world/maps/starfall_lake.py
+msgid "热气往上飘，星星在热气后面一抖一抖的。"
+msgstr "The steam drifts up, and behind it the stars are trembling."
+
+#: server/world/maps/starfall_lake.py
+msgid "头上是凉的，脚底是热的。谁也不想先起来。"
+msgstr "Cold on your head, warm under your feet. Nobody wants to be the first to get up."
 
 #: server/world/maps/starfall_lake.py
 msgid "坐进去"

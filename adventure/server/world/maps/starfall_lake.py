@@ -87,7 +87,14 @@ def row_of(n):
 
 
 SIZE = {}
+
+
+def block(x0, y0, x1, y1):
+    return tuple((x, y) for y in range(y0, y1+1) for x in range(x0, x1+1))
+
+
 SOLID = {
+    'sl_bath': [(x, y) for y in (-1, 0) for x in range(4)],
     'sl_hut': [(x, y) for y in (-2, -1, 0) for x in range(-2, 3)],
     'sl_halves': [(x, y) for y in (-2, -1, 0) for x in range(-2, 3)],
     'sl_star': [(x, y) for y in (-1, 0) for x in (-1, 0, 1)],
@@ -114,18 +121,36 @@ PROPS = [
     *[('sl_reeds', x, y, (x+y) % 3) for x in (32, 33, 34) for y in (32, 33)],
     ('sl_sedge', 3, 26, 0), ('sl_sedge', 5, 27, 1), ('sl_sedge', 9, 30, 2), ('sl_sedge', 10, 31, 0), ('sl_sedge', 11, 30, 1),
     # The star hill, the north shore and the brook
-    ('sl_scope', 10, 7), ('sl_bench', 26, 5), ('sl_bottles', 52, 3), ('sl_rock', 15, 4, 1), ('sl_rock', 47, 6, 0),
+    ('sl_bath', 37, 5), ('sl_scope', 10, 7), ('sl_bench', 26, 5), ('sl_bottles', 52, 3), ('sl_rock', 15, 4, 1), ('sl_rock', 47, 6, 0),
     # Auntie Sedge's yard in the west, the ferry stage and what the lake gave back
     ('sl_rack', 3, 30), ('sl_mat', 3, 33), ('sl_shelf', 4, 36), ('sl_rock', 20, 33, 1), ('sl_rock', 46, 33, 0),
     ('sl_boat', 39, 31, 0),
 ]
 DECALS = [('lake_ground', 0, 0, 63, 47, GROUND_PLAN)]
 PLAY = [
+    # Roads that are not open yet: a rope of reed between posts, a lantern, and a board that says why.
+    dict(id='lake_north_shut', at=(32, 6), do='look', verb='看看', name='拦路的草绳', shut='red_rock_valley', aim=(0, -1),
+         walls=block(30, 3, 34, 5),
+         lines=dict(day='木牌上写着「坡上滚石头，搬完再走」。旁边已经码了整整齐齐一小堆。',
+                    night='草绳上挂着一盏灯。坡上静悄悄的，今天的石头搬完了，明天的还没滚下来。')),
+    dict(id='lake_east_shut', at=(56, 24), do='look', verb='看看', name='拦路的草绳', shut='fog_woods', aim=(1, 0),
+         walls=block(58, 23, 61, 25),
+         lines=dict(day='木牌上写着「雾太大，看不见桥那头。看得见了再走」。你看了看，确实看不见。',
+                    night='草绳上挂着一盏灯。灯光照出去三步，就被雾吃掉了。')),
+    dict(id='lake_south_shut', at=(32, 39), do='look', verb='看看', name='拦路的草绳', shut='shipwreck_bay',
+         walls=block(30, 41, 34, 44), aim=(0, 1),
+         lines=dict(day='木牌上写着「水渠漫上来了，路是软的，干了再走」。底下有个很深的脚印，看来有人没信。',
+                    night='草绳上挂着一盏灯。路那头咕嘟咕嘟的，水还没退。')),
     dict(id='lake_halves_blue', at=(50, 40), do='knock', verb='敲门', name='蓝色的半边'),
     dict(id='lake_halves_red', at=(54, 40), do='knock', verb='敲门', name='红色的半边'),
     dict(id='lake_scope', at=(10, 8), do='look', verb='看一看', name='望远镜'),
     dict(id='lake_bench', at=(26, 6), do='seat', verb='坐下', name='漂来的长椅',
          seats=[(1, -26, 'sit', 0, -14), (23, -26, 'sit', 0, -14)]),
+    # Warm water from the hill, before it runs into the lake: one sits on the far rim with the feet in it.
+    dict(id='lake_bath', at=(38, 6), do='seat', verb='泡泡脚', name='热水池子',
+         seats=[(4, -56, 'sit', 0, -40), (44, -56, 'sit', 0, -40)],
+         lines=dict(day='脚趾头先进去，然后是脚后跟。烫、烫、烫……不烫了。', night='热气往上飘，星星在热气后面一抖一抖的。',
+                    rain='头上是凉的，脚底是热的。谁也不想先起来。')),
     # The rowing boat beside the south branch; it stays tied up.
     dict(id='lake_boat', at=(37, 31), do='seat', verb='坐进去', name='系着的小船', aim=(1, 0),
          seats=[(50, -9, 'sit', 2, 4), (86, -9, 'sit', 6, 4)],

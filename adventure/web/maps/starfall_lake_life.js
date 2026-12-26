@@ -20,7 +20,30 @@ const panes = (E, u, v, list) => { if (E.dark > .05) for (const [x, y, w, h] of 
 function smoke({ art, t }, u, v) {
   for (let n = 0; n < 5; n++) { const k = (t * .16 + n / 5) % 1; art.oval(u + Math.sin(k * 5 + n) * 4 + k * 9, v - k * 34, 2 + k * 4, 2 + k * 3, `rgba(242,239,230,${(.42 * (1 - k)).toFixed(2)})`) }
 }
+// ---- Roads that are not open yet ----
+// [gate, where the rope stands in pixels, picture]
+const ROPES = [[32, 5, 780, 138, 0], [32, 41, 780, 1008, 0], [59, 24, 1386, 616, 1]]
+function shut(E) {
+  for (const g of E.shut || []) for (const [x, y, u, v, n] of ROPES) {
+    if (g.x !== x || g.y !== y || u < E.view.x - 60 || u > E.view.x + E.view.w + 60 || v < E.view.y - 10 || v > E.view.y + E.view.h + 60) continue
+    E.objects.push([v, () => { E.sprite('sl_shut', n, u, v); if (E.dark > .1) E.art.glow(u + (n ? 7 : 1), v - 34, 19 + Math.sin(E.t * 3) * 2, '#ffcf7a99') }])
+  }
+}
+// The old spring in the south: a ring of slate, and bubbles in it. Its water follows the lake.
+const SPRING = [20 * 24 + 12, 35 * 24 + 9]
+function spring({ art, objects, t, trip }) {
+  const [u, v] = SPRING, dark = trip?.lake?.water === 'dark'
+  objects.push([-2, () => {
+    for (let n = 0; n < 11; n++) { const a = n / 11 * 6.283; art.oval(u + Math.cos(a) * 17, v + Math.sin(a) * 9, 5, 3.6, '#4f5a62'); art.oval(u + Math.cos(a) * 17 - .6, v + Math.sin(a) * 9 - 1, 4, 2.6, n % 3 ? '#98a2a8' : '#b3b3aa') }
+    for (let n = 0; n < 4; n++) { const s = (t * .5 + n * .27) % 1; art.oval(u - 7 + n * 5, v + 1 - s * 3, .6 + s * 1.6, .5 + s * 1.2, dark ? '#8fa0b8' : '#e6fbff') }
+  }])
+}
+export const extras = E => { shut(E); spring(E) }
+export const moving = ROPES.map(([x, y, , , n]) => ['sl_shut', x, y, n])
 export const live = {
+  sl_bath({ art, t }, u, v) {
+    for (let n = 0; n < 7; n++) { const k = (t * .13 + n / 7) % 1; art.oval(u + 8 + n * 11 + Math.sin(k * 4 + n) * 5, v - 16 - k * 30, 5 + k * 6, 3 + k * 4, `rgba(246,250,250,${(.34 * Math.sin(k * Math.PI)).toFixed(2)})`) }
+  },
   // The glass is clear by day; the flame in it is lit with the light of the lamp.
   sl_lamp({ art, t, dark }, u, v) {
     if (dark < .05) return
