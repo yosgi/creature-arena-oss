@@ -48,6 +48,7 @@ SCENES = {
     'fog-enter': woods(5, 24, seen=False, keep=True),
     'fog-enter-dusk': woods(5, 24, hour=18, seen=False, keep=True),
     'fog-enter-rain': woods(5, 24, hour=11, sky='小雨', seen=False, keep=True),
+    'fog-enter-night': woods(5, 24, hour=22, sky='薄雾', seen=False, keep=True),
     'fog-lead': woods(30, 20, APART, x2=10, y2=14),
     'fog-granny': woods(8, 13, APART, x2=30, y2=22),
     'fog-strays': woods(27, 19, MET, x2=10, y2=14),

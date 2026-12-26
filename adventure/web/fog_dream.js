@@ -11,6 +11,13 @@ export const dreamRole = (trip, i) => { const d = dreamOf(trip); return d?.place
 // An ending is being told, or has just been: no marks, arrows, hearts or hints on the map.
 export const hushed = trip => !!trip?.misty?.hush
 
+// Nothing is to be seen but white: the mist that takes them, and the turning of an hour. The page puts its
+// buttons away and takes no key meanwhile (field.js, game/walking.js); the screen parts under it.
+export const veiled = (trip, me) => {
+  const m = trip?.misty
+  return m?.part?.[me] === 'rise' || m?.dream?.seats[me] !== undefined && ['back', 'forth'].includes(m.dream.phase)
+}
+
 // Whether the ring round their feet is left out: nobody walks there.
 export const dreamHides = (trip, i) => { const role = dreamRole(trip, i); return !!role && !dreamOf(trip).walks?.includes(i) }
 

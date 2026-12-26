@@ -40,8 +40,9 @@ JOINT[CHANGE] = (STRAIGHT, DETOUR)
 JOINT[BRIDGE] = ((STRAIGHT, DETOUR), (AGAIN, STAY))
 ALONE.update((BRIDGE, CHANGE))
 STILL = {STRAIGHT: 6, DETOUR: 9}  # seconds the last words of an ending stay before the box goes by itself
-QUIET = 5  # and those in which nothing else shows on the map after it
+QUIET = 3  # and those in which nothing else shows on the map or is told after it
 SETTLES = 20  # seconds until the last words of the ending are on the screen at the latest
+READS = {'here', 'title', 'timingMode', 'run', 'heard', 'ok', 'dismiss', 'resolve', 'pledge'}  # what the white mist leaves them
 # Seconds each act is worth watching (web/fog_art.js).
 SHOWS = {'fade': 6.5, 'home': SETTLES, 'settle': 3, 'sit': 6, **dict.fromkeys(STRAYS, 3)}
 VERBS = {'fog_str': '送它回去', 'fog_tuf': '捡起来', 'fog_kno': '敲一下', 'fog_tag': '看看'}
@@ -520,6 +521,14 @@ class FogStory(FogApart, FogDream):
             self.fog_quiet = self.now+QUIET
         return self.now < self.fog_quiet
 
+    def fog_holds(self, i):
+        """Under the white, and in the quiet after an ending: nobody walks and no news opens. Never while there is
+        still something to read, or nobody could close it."""
+        if self.panel[i] or self.offline[i]:
+            return False
+        return self.fog_swept(i) or (self.now < self.fog_quiet and self.fog_near_bridge(i)
+                                     and not any(q and q[0] == ENDING for q in self.panel))
+
     def fog_resolve(self, i, key, cmd):
         p = self.players[i]
         if p['region'] != WOODS:
@@ -686,6 +695,7 @@ class FogStory(FogApart, FogDream):
             self.fog_stay = False
         self.fog_settle()
         blink = self.fog_blink()
+        self.fog_hushed()
         if not here:
             return
         if self.fog_waiting():
@@ -798,7 +808,8 @@ EPISODE = Episode(
     resolve=lambda f, i, key, cmd: f.fog_resolve(i, key, cmd),
     touch=lambda f, i, key: f.fog_touch(i, key),
     actions_here=lambda f, i, z: f.fog_dream_buttons(i, z),
-    act=lambda f, i, action, value: f.fog_dream_act(i, action, value),
+    act=lambda f, i, action, value: f.fog_swept(i) and action not in READS or f.fog_dream_act(i, action, value),
+    holds=lambda f, i: f.fog_holds(i),
     bars=lambda f, i, gate: bool(f.fog_dream_role(i)),
     seated=lambda f, i: f.fog_dream_still(i) or f.fog_swept(i),
     eggs=EGGS,

@@ -282,6 +282,22 @@ class Apart(Helpers):
                         self.assertLess(dist(f.players[1]['pos'], center(*PARTED[GRANNY])), 30)
                     self.assertTrue(self.hidden(0))
 
+    def test_under_the_white_nothing_can_be_pressed(self):
+        f = self.f
+        for i in (0, 1):
+            self.put(i, (ENTRY[0]+i, ENTRY[1]))
+        self.tick()
+        self.shut(0)
+        self.tick(1)
+        for cmd, value in (('meet', None), ('interact', dict(gate=0)), ('duel', None), ('goal', None), ('axis', [1, 0])):
+            f.act(1, cmd, value)
+        at = list(f.players[1]['pos'])
+        self.tick(.3)
+        self.assertIsNone(f.invite)
+        self.assertIsNone(f.walk_to[1])
+        self.assertEqual(at, list(f.players[1]['pos']))
+        self.lift()
+
     def test_one_who_drops_out_on_the_bridge_leaves_no_crossing(self):
         f = self.f
         for i in (0, 1):
@@ -663,6 +679,7 @@ class Routes(Helpers):
         self.at(0, BRIDGE)
         spot = f.nearest(0, BRIDGE)
         self.assertEqual((None, 'hazefox', True), (spot.get('trainer'), spot['pet'], spot['known']))
+        self.tick(fog.QUIET+.5)
         self.assertIn('下巴搁在你的鞋上', self.look(0, BRIDGE)['text'])
         self.look(0, BRIDGE)
         self.pick(0, 'tap')
@@ -778,10 +795,17 @@ class Telling(Helpers):
                 for i in (0, 1):
                     if f.panel[i]:
                         self.shut(i)
+                f.big_all('去沉船湾的路开了。')
                 self.tick(1)
                 self.assertTrue(f.fog_stage_view(0)['hush'])
+                self.assertEqual([None, None], f.panel)  # news waits until the quiet is over
                 self.tick(fog.QUIET+.5)
                 self.assertNotIn('hush', f.fog_stage_view(0))
+                self.assertEqual(['word', 'word'], [self.panel(i) for i in (0, 1)])
+                while any(f.panel):
+                    for i in (0, 1):
+                        if f.panel[i]:
+                            self.shut(i)
                 self.look(0, BRIDGE)
                 self.assertNotIn('more', dict(f.actions(0)['buttons']))
                 self.assertGreater(len(f.actions(0)['dialogue']), 1)
