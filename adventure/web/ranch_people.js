@@ -502,9 +502,14 @@ export function camera(trip, me, cx, cy, pos, t, shared, parted = false) {
   const other = cameras[1 - me]
   // A shared picture asks for both cameras while it draws each half: the second time nothing changes.
   if (C.t !== t) C.before = C.wants
+  const both = C.before && !!other && (other.t === t ? other.before : other.wants)
+  // Once the picture goes back because one of them walked on, it does not turn there again for the friend.
+  if (!goal) C.done = false
+  else if (shared && C.before && !both && C.k) C.done = true
+  if (C.done) goal = null
   C.wants = !!goal
   if (goal) C.call = called && parted
-  if (shared && !(C.before && other && (other.t === t ? other.before : other.wants))) goal = null
+  if (shared) goal = both ? goal || [C.x, C.y] : null
   const dt = clamp(t - C.t, 0, .1)
   C.t = t
   if (goal) {

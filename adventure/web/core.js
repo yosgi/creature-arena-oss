@@ -36,6 +36,8 @@ export function mergeable(a, b) {
 export const indoorShared = s => world.wholeRoom(s.state.players[s.me].region)
 // Interpolated positions by seat, used for swapping sides in the merged view.
 export const positions = () => world.couchPos
+// Whether they stood too far apart for one picture in the last frame.
+export const apart = () => world.partedHalves()
 
 // Visual events forwarded by seat pages (world.forward). me is the seat, z that page's region.
 // Times are restamped with this page's clock.

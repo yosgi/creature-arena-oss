@@ -444,6 +444,10 @@ export const standingIn=seat=>standing[seat]
 export const standingNow=me=>hostStanding || (view ? standing[me] : null)
 // The line between the halves, by whoever puts the second one on the screen, after that.
 const seam={shown:0,ux:1,uy:0,off:0}
+// Whether the two stand too far apart for one picture; and whether both cameras showed the same in the last frame.
+let parting=false
+export const partedHalves=()=>parting
+const alike={t:-1,now:false,before:false}
 export const seamOver=(c,w,h)=>drawSeam(c,w,h,seam.ux,seam.uy,seam.shown,seam.off)
 // Draws one camera; call frame first. c is scaled, with its origin at the camera's upper left; w x
 // h is the camera's size in world pixels. Without cam: a single seat, or couch play with two iframe
@@ -565,7 +569,13 @@ export function drawView(c,s,me,w,h,t,cam) {
     const one=index.regionIds?.[region]==='windmill_meadow' && cam?.split ? meadow.onePicture() : null
     whole||=one?.k===1; led||=!!one?.led
     if(cams[me].apart>0 && one?.k!==1 && s.players[1-me].region===region) lone=Math.abs(looks[0][0]-looks[1][0])/(Math.hypot(looks[0][0]-looks[1][0],looks[0][1]-looks[1][1])||1)
-    const natural=halves(points,w,h,inside,cams.map((k,i)=>{ const c=lead(i,k.cx,k.cy); return one?meadow.lookFrom(c,i,pos,w,h):c }))
+    parting=!whole
+    const centres=cams.map((k,i)=>{ const c=lead(i,k.cx,k.cy); return one?meadow.lookFrom(c,i,pos,w,h):c })
+    // One picture has one camera: whatever a story wants of each of them, it stays whole until they part.
+    if(alike.t!==t) { alike.before=alike.now && t-alike.t<1; alike.t=t }
+    if(whole && !one && alike.before) centres[1]=centres[0]
+    alike.now=whole && Math.hypot(centres[0][0]-centres[1][0],centres[0][1]-centres[1][1])<1 // as near as makes no difference
+    const natural=halves(points,w,h,inside,centres)
     const parts=hall?lookUp(natural,P,44):natural
     apart=one?.k===1?Math.min(0,cams[me].apart):cams[me].apart
     const talkers=led?[]:[0,1].map(i=>co?.talkers?.[i] ? speakersSeen([co.talkers[i]])[0] : null)

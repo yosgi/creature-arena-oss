@@ -36,6 +36,16 @@ class Sides(unittest.TestCase):
         self.assertTrue(got[2]-100 <= got[1] <= got[2]+150, got)
         self.assertEqual([1, True], got[3:])
 
+    def test_a_picture_that_parts_opens_the_right_way_round(self):
+        """Not while it opens, nor a moment later: the line between the halves would turn all the way round."""
+        got = node(PLAY + """
+          const past=play([[5,30],[20,-90,{walk}],[1,-190,{walk,apart:true}],[400,-300,{walk,apart:true}]])
+          const above=play([[5,30],[1,-20,{dy:190,walk,apart:true}],[30,-20,{dy:190,walk,apart:true}]])
+          const busy=play([[5,30],[1,-190,{apart:true,open:true}],[30,-190,{apart:true}]])
+          const battle=play([[5,30],[9,0,{together:false}],[30,-190,{apart:true}]])
+          out([swaps(past),past.indexOf(true),swaps(above),swaps(busy),swaps(battle)])""")
+        self.assertEqual([1, 25, 0, 0, 0], got)
+
     def test_walking_round_each_other_changes_nothing(self):
         got = node(PLAY + """
           const round=play([[5,30],[1200,k=>90*Math.cos(k/12),{walk}]])

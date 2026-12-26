@@ -480,10 +480,10 @@ let joinAt = 0, joinWait = 3000
 // Each player's half, HUD and dialogs keep their side of the screen (world/couch_sides.js), also in battles.
 const sides = createSides()
 let swapped = false // 1P is on the right
-function halves(now, merged, one, two, at) {
+function halves(now, merged, one, two, at, apart) {
   const a = at?.[one?.me], b = at?.[two?.me], together = !!(merged && a && b)
   const both = [one, two]
-  swapped = sides(now, together, a, b, { open: both.some(q => q?.menu || q?.busy), fight: both.some(q => q?.fight), fresh: !both.every(q => q?.joined && !['lobby', 'pick'].includes(q.kind)) })
+  swapped = sides(now, together, a, b, { apart, open: both.some(q => q?.menu || q?.busy), fight: both.some(q => q?.fight), fresh: !both.every(q => q?.joined && !['lobby', 'pick'].includes(q.kind)) })
   if (document.body.hasAttribute('data-swapped') !== swapped) document.body.toggleAttribute('data-swapped', swapped)
   return swapped ? ['right', 'left'] : ['left', 'right']
 }
@@ -593,7 +593,7 @@ function step(now) {
   const title = !!(one && two && !one.joined && !two.joined && !one.online && !two.online && !two.refused)
   const layout = shared ? 'shared-battle' : merged ? 'merged' : title ? 'title' : 'fixed'
   if (document.body.className !== layout) document.body.className = layout
-  const side = halves(now, merged, one, two, useCore ? hostCore.positions() : f1?.pos)
+  const side = halves(now, merged, one, two, useCore ? hostCore.positions() : f1?.pos, useCore && hostCore.apart())
   ;[a, b].forEach((x, i) => x && guard(() => x.half(side[i], merged)))
   if (arenaShells) placeArenas(shared)
   if (one?.joined && two?.joined && [one.kind, two.kind].every(kind => ['lobby', 'pick', 'field'].includes(kind)) &&
