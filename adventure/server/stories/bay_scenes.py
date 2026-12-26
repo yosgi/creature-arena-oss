@@ -7,7 +7,7 @@ anyone who reconnects see the same moment.
 from collections import deque
 from math import dist
 
-from field.together import AWAY
+from field.awake import awake
 from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DOWN, FAREWELL,
                               GUARD_BEAM, GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
                               INTRO, INTRO_BEAM, LANES, MET, NIGHT_IN, NORTH, NORTHWARD, PARTING, PIER_HEAD, PUSH_REST,
@@ -28,7 +28,7 @@ def bay_hush(f, i):
     if i not in f.bay_here():
         return False
     return bool(f.bay_scene or not f.players[i].get('ride') and any(
-        f.panel[n] and f.panel[n][0] in (DOWN, RAINED, PARTING, FAREWELL) and f.now-f.pressed_at[n] < AWAY
+        f.panel[n] and f.panel[n][0] in (DOWN, RAINED, PARTING, FAREWELL) and awake(f, n)
         for n in f.bay_here()))
 
 

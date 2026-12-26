@@ -20,8 +20,8 @@ asks fog_keeper_gone).
 """
 from math import dist
 
+from field.awake import awake, waits_for
 from field.dialogue import ALONE, JOINT
-from field.together import AWAY
 from i18n import Line, say
 from stories.episode import Episode, Once
 from stories.fog_apart import COVER, HOLD, FogApart
@@ -188,7 +188,7 @@ class FogStory(FogApart, FogDream):
     def fog_hand_over(self, here):
         """Whoever leads the fox has put the controller down: it goes with the friend, who can still walk."""
         i = self.fog_follow()
-        if i is None or self.solo or len(here) < 2 or self.fights[i] or self.now-self.pressed_at[i] < AWAY or self.now-self.pressed_at[1-i] >= AWAY:
+        if i is None or self.solo or len(here) < 2 or self.fights[i] or awake(self, i) or not awake(self, 1-i):
             return
         self.flags[FOX] = str(1-i)
         self.want_save = True
@@ -445,7 +445,7 @@ class FogStory(FogApart, FogDream):
     def fog_talking(self):
         """Someone is still reading a talk, so the mist stays."""
         return any(self.panel[i] and self.panel[i][0] in (*HEARD, ASIDE)
-                   and self.players[i]['region'] == WOODS and not self.offline[i]
+                   and self.players[i]['region'] == WOODS and waits_for(self, i)
                    for i in self.fog_seats())
 
     def fog_first(self, ticket):
@@ -690,7 +690,7 @@ class FogStory(FogApart, FogDream):
         """The picture follows the words: she falls asleep, or the fox lies down, on their last page."""
         if self.fog_stay and not self.fog_settled:
             reading = any(self.panel[i] and self.panel[i][0] == ENDING or self.owes(i, ENDING)
-                          for i in self.fog_seats() if not self.offline[i])
+                          for i in self.fog_seats() if waits_for(self, i))
             told = any(q and q[0] == ENDING and self.at_end[i] and self.at_end[i][0] == q[1] for i, q in enumerate(self.panel))
             if not reading or told or self.now-self.fog_acts.get('home', dict(at=-99))['at'] > SETTLES:
                 self.fog_settled = True

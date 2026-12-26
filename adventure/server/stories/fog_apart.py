@@ -8,7 +8,7 @@ go on, and only what was found is saved.
 """
 from math import dist
 
-from field.together import AWAY
+from field.awake import awake
 from i18n import say
 from stories.fog_data import (
     BELLS, ENTER, GATHERED, GRANNY, HAIR, HEARD, HOME, LEAD, LOST_AT, MATE_GRACE, MAY_GO, PATIENCE, RUNG, SENT_HOME, STRAYS, THIN,
@@ -220,7 +220,7 @@ class FogApart:
                 self.fog_waited[i] = self.now
             j = 1-i
             present = j in here
-            idle = present and self.now-self.pressed_at[j] >= AWAY
+            idle = present and not awake(self, j)
             gone = not present and self.now-max(self.fog_mate_at[i], self.fog_waited[i]) >= MATE_GRACE
             late = self.now-self.fog_waited[i] >= PATIENCE
             if (gone or idle or late) and not self.fog_going[i] and not all(flag in self.flags for flag in HEARD.values()):
