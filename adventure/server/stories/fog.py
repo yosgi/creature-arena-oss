@@ -66,6 +66,7 @@ def register(places):
         spot(key, WOODS, x, y, name, 'story', transient=True)
 
 BEFORE_HER = frozenset({(7, 22), (6, 22), (8, 22), (9, 22), (7, 21), (7, 23), (8, 23)})  # kept free at the bridge
+CROSSING = 20  # seconds the two may read before the mist closes in any case
 BRIDGE_REACH = 74  # so one talks to her from two cells away
 
 
@@ -82,6 +83,7 @@ class FogStory(FogApart, FogDream):
         self.fog_settled = True  # the ending is read: she sleeps, or the fox has lain down
         self.fog_pairs = {}  # ticket -> whether the friend stood beside when this talk opened
         self.init_fog_apart()
+        self.fog_crossing = None  # until when the two are still side by side on the way in
         self.init_fog_dream()
 
     def fog_seats(self):
@@ -116,8 +118,17 @@ class FogStory(FogApart, FogDream):
         """The two cannot see each other: the story runs, the talks are not both over, and both
         are in the woods.
         """
-        return (self.fog_on() and THIN not in self.flags
+        return (self.fog_on() and THIN not in self.flags and not self.fog_crossing
                 and all(p['region'] == WOODS for p in self.players))
+
+    def fog_cross(self, here):
+        """The two come off the bridge side by side, and the mist takes them while they talk: when one of them
+        closes the talk, or after CROSSING seconds."""
+        if self.fog_crossing and (len(here) < 2 or self.now > self.fog_crossing
+                                  or not all(q and q[0] == ENTER for q in self.panel)):
+            self.fog_crossing = None
+            for i in here:
+                self.changes[i] += 1
 
     def fog_met(self, i):
         """Which talk this trainer had."""
@@ -282,12 +293,12 @@ class FogStory(FogApart, FogDream):
         return THIN in self.flags
 
     def fog_level(self, z):
-        """How thick the story's mist is drawn: 2 while apart, 1 while Weezing is on guard, 0
-        without.
+        """How thick the story's mist is drawn: 2 while apart, 1 on the way in and while
+        Weezing is on guard, 0 without.
         """
         if z != WOODS or not self.fog_on() or WON in self.flags:
             return 0
-        return 1 if THIN in self.flags else 2
+        return 1 if THIN in self.flags or self.fog_crossing else 2
 
     def fog_view(self, i):
         z = self.players[i]['region']
@@ -684,6 +695,10 @@ class FogStory(FogApart, FogDream):
             self.invite = None
         if self.fog_mate_at is None:
             self.fog_mate_at = [self.now, self.now]
+        self.fog_cross(here)
+        if (len(here) == 2 and not self.fog_crossing and not any(ENTER in self.seen[i] for i in here)
+                and all(self.fog_free(i) for i in here)):
+            self.fog_crossing = self.now+CROSSING
         for i in here:
             self.fog_mate_at[1-i] = self.now
             if ENTER not in self.seen[i] and self.fog_free(i):

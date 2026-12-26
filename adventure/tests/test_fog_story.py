@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from math import dist
 from pathlib import Path
 from unittest import mock
 
@@ -214,8 +215,33 @@ class Apart(Helpers):
         self.tick()
         self.assertEqual(ENTER, self.panel(0))
         self.assertEqual(ENTER, self.panel(1))
-        self.assertTrue(self.hidden(0) and self.hidden(1))
         self.assertIn('谁也没有听见回答', f.actions(1)['text'])
+        # Side by side while they say it; the mist takes them when one of the two has read to the end.
+        self.assertFalse(self.hidden(0) or self.hidden(1))
+        self.assertLess(dist(f.players[0]['pos'], f.players[1]['pos']), 60)
+        self.tick(3)
+        self.assertFalse(self.hidden(0) or self.hidden(1))
+        self.shut(1)
+        self.assertTrue(self.hidden(0) and self.hidden(1))
+        self.assertEqual(ENTER, self.panel(0))  # the other reads on
+
+    def test_the_mist_does_not_wait_for_a_slow_reader(self):
+        f = self.f
+        for i in (0, 1):
+            self.put(i, (ENTRY[0]+i, ENTRY[1]))
+        self.tick()
+        self.assertFalse(self.hidden(0))
+        self.tick(21)
+        self.assertTrue(self.hidden(0) and self.hidden(1))
+
+    def test_one_who_drops_out_on_the_bridge_leaves_no_crossing(self):
+        f = self.f
+        for i in (0, 1):
+            self.put(i, (ENTRY[0]+i, ENTRY[1]))
+        self.tick()
+        f.offline[1] = True
+        self.tick()
+        self.assertIsNone(f.fog_crossing)
 
     def test_nothing_about_the_partner_reaches_the_client(self):
         f = self.f
