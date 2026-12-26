@@ -4,6 +4,7 @@
 
 import { onTop } from './world/on_top.js'
 import { combing } from './fog_dream.js'
+import { aside } from './maps/fog_woods_aside.js'
 
 const INK = { 0: '#3a2b38', 1: '#f1eeee', 2: '#c3bcc8', 3: '#f4cba6', 4: '#d9a07e', 5: '#8a5674', 6: '#64405c', 7: '#f8edd0', 8: '#d9c49c', 9: '#c58536', a: '#4f8f8c', b: '#376a6d', c: '#ec9d8c', d: '#54382f' }
 const HEAD = [
@@ -447,6 +448,7 @@ export function asideCamera(trip, me, cx, cy, t) {
 }
 // Where the fog of the map has to open for it (maps/fog_woods_live.js).
 export const asideSpot = me => { const at = asides.get(me)?.at; return at && [at[0] * 24 + 26, at[1] * 24 + 12] }
+aside.spot = asideSpot // handed over, for the terrain worker loads the map without this file
 // While the two are apart: whether (x, y) lies in the closed fog, where nobody sees a mark either.
 const SEEN = 112
 export function lostInFog(trip, me, x, y, pos, players, region) {
