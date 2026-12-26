@@ -78,7 +78,7 @@ class BayStoryTest(unittest.TestCase):
         for i in seats or (0,):
             self.assertEqual(INTRO, self.f.panel[i][0])
             self.f.act(i, 'dismiss', None)
-        self.run_for(2.6)
+        self.run_for(bay_data.SCENES['guard']+.4)
         for i in seats or (0,):
             self.assertEqual(ASK, self.f.panel[i][0])
             self.f.act(i, 'dismiss', None)

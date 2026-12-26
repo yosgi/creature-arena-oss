@@ -192,6 +192,11 @@ function house(art, c, b, now, t, n, x, y, people) {
     }
   }
   if ((state === 'out' || state === 'saved') && (b.rained ? b.day < 1 : true)) smoke(c, 'white', x, y - 46, t * .8, 6, .62, n * 5 + 2, 70)
+  if (b.save?.includes(n)) onTop(c, () => {
+    const v = y - 96 - Math.abs(Math.sin(t * 3)) * 4
+    art.oval(x, v + 3, 7, 7, '#253342'); art.line(x, v - 9, x, v, '#253342', 7)
+    art.oval(x, v + 3, 5, 5, '#7cc9e8'); art.line(x, v - 7, x, v, '#7cc9e8', 4); art.oval(x - 1.5, v + 2, 1.5, 1.8, '#e8f9ff')
+  })
   if (state === 'mend') for (const [dx, d] of [[-10, 0], [22, .5]]) {
     // Splinters from hammering.
     const a = (t * 1.1 + d) % 1
@@ -218,7 +223,7 @@ function house(art, c, b, now, t, n, x, y, people) {
 // Mouth position relative to the feet at 2x, for the raised head and the forward sweep, facing
 // left; mirrored for right.
 const MOUTH = { up: [-28, -58], out: [-74, -40] }
-const HOME = [51.4, 38]
+const HOME = [51.4, 38], SHALLOW = [51.6, 36.3]
 export function pose(b, now, people, t) {
   const p = { x: px(HOME[0]), y: px(HOME[1]), face: 0, anim: 'Idle', frame: t * 5, lift: 0, sink: 12, mood: 'calm' }
   const s = b.scene, age = s ? now - s.at : 0
@@ -263,13 +268,15 @@ export function pose(b, now, people, t) {
   }
   if (b.phase === 'rain') {
     if (b.step === 0 && s?.kind !== 'rain') {
-      // Lying in the shallows, panting.
-      return { ...p, y: px(36.7), anim: 'Sleep', frame: t * 1.6, sink: 15, lift: Math.sin(t * 2.4) * 2, mood: 'spent' }
+      // Lying in the shallows, panting; then it lifts its head and turns to the village.
+      const up = said.line > 0 ? ease((t - said.at) / 1.4) : 0
+      if (up > .35) return { ...p, x: px(SHALLOW[0]), y: px(SHALLOW[1]), face: 3, frame: 0, sink: 16, lift: 8 * up, mood: 'spent' }
+      return { ...p, x: px(SHALLOW[0]), y: px(SHALLOW[1]), face: 1, anim: 'Sleep', frame: t * 1.2, sink: 20, lift: Math.sin(t * 2.4) * 2.5, mood: 'spent' }
     }
     if (s?.kind === 'rain') {
       const up = ease((age - .5) / 1)
-      if (age < .5) return { ...p, y: px(36.7), anim: 'Sleep', frame: 0, sink: 15, mood: 'spent' }
-      p.y = px(mix(36.7, 37, up)); if (age > 10.2) { const k = ease((age - 10.2) / 1.7); p.x = px(mix(HOME[0], 51.6, k)); p.y = px(mix(37, 38.4, k)) }
+      if (age < .5) return { ...p, x: px(SHALLOW[0]), y: px(SHALLOW[1]), face: 3, frame: 0, sink: 16, lift: 8, mood: 'spent' }
+      p.x = px(mix(SHALLOW[0], HOME[0], up)); p.y = px(mix(SHALLOW[1], 37, up)); if (age > 10.2) { const k = ease((age - 10.2) / 1.7); p.x = px(mix(HOME[0], 51.6, k)); p.y = px(mix(37, 38.4, k)) }
       p.roar = age > 1 && age < 3.6
       if (p.roar) { p.anim = 'Attack'; p.frame = 0; p.lift = 14 + Math.sin(t * 30) * .8 } else p.lift = age < 1 ? up * 14 : 6 * (1 - ease((age - 3.6) / 1.5))
       return p
@@ -546,7 +553,7 @@ function carps(art, c, objects, b, now, t, D, people) {
         }
       }
       let goal = home, speed = 70, hop = 0, wave = 0, tag = 0
-      if (small && b.phase === 'rain' && b.step === 0 && b.scene?.kind !== 'rain') goal = [px(49.9), px(37.3)]        // tucked under its chin
+      if (small && b.phase === 'rain' && b.step === 0 && b.scene?.kind !== 'rain') goal = [px(SHALLOW[0] - 1.6), px(SHALLOW[1] + .5)]        // tucked under its chin
       else if (small && (calm || b.phase === 'rain' && b.step >= 2)) goal = [px(WAIT[0]) + Math.cos(t * 1.3) * 15, px(WAIT[1]) + Math.sin(t * 1.3) * 5]
       else if (calm && group && (near && (k < 4 || b.gone) || fed < 5)) goal = [px([45.3, 44.3, 45.9, 43.6, 44.8][k]), px([38.6, 39.1, 39.5, 38.6, 39.9][k])]
       const at = glide('carp' + k, ...goal, fed < 5 ? 130 : speed, t, 420)
@@ -719,14 +726,14 @@ function campfire(art, c, objects, b, now, t, people) {
   const x = px(46), y = px(32), [n, at] = b.fireWork || [0, -9], since = now - at
   if (!b.fire && b.phase === 'calm' && b.day > 0) return
   objects.push([y, () => {
-    if (!b.fire && b.phase === 'before') return
     const drown = b.scene?.kind === 'rain' ? 1 - clamp((now - b.scene.at - 4) / 1.6) : 1
     const left = b.fire ? (3 - Math.min(3, n)) / 3 * drown : 0
-    c.drawImage(left ? A.hay() : A.ashes(), x - 26, y - 22, 52, 30)
+    const im = left || b.phase === 'before' ? A.hay() : A.ashes()
+    c.drawImage(im, x - im.width / 2, y + 8 - im.height)
     if (left) {
       c.globalCompositeOperation = 'lighter'; shine(c, '#ff7a26', x, y - 8, 46, .35 * left); c.globalCompositeOperation = 'source-over'
       smoke(c, 'dark', x, y - 22, t, 4, .7, 4, 54)
-      flames(c, [[-10, -4, 's'], [2, -6, 'm'], [12, -3, 's']], x, y, t, .45 + left * .6, 2)
+      flames(c, [[-13, -8, 's'], [3, -24, 'm'], [13, -6, 's'], [-3, -36, 's']], x, y, t, .45 + left * .6, 2)
     }
     if (since < 1.4) smoke(c, 'white', x, y - 10, t * 1.6, 5, .8 * (1 - since / 1.4), 6, 46)
     if (since < .7) {
@@ -748,7 +755,7 @@ export function stage(art, c, objects, trip, view, people, t, minutes, front) {
   const now = clock(b, t), { x, y, w, h } = view, D = b.gone && !(b.left !== undefined && now - b.left < 1.5) ? null : pose(b, now, people, t)
   prepare(art, b)
   const seen = (u, v, r = 90) => u > x - r && u < x + w + r && v > y - 20 && v < y + h + 150
-  if (b.beam && !b.scene || b.scene?.kind === 'intro' && b.beam) objects.push([-1e6, () => telegraph(art, c, b.beam, now)])
+  if (b.beam && (!b.scene || b.scene.kind === 'intro' || b.scene.kind === 'guard')) objects.push([-1e6, () => telegraph(art, c, b.beam, now)])
   HUTS.forEach(([i, j], n) => {
     const u = i * T + 12, v = j * T + 21
     if (!seen(u, v)) return
@@ -780,7 +787,8 @@ export function stage(art, c, objects, trip, view, people, t, minutes, front) {
 }
 function hold(art, c, objects, b, t) {
   objects.push([px(6) + 6, () => {
-    c.drawImage(A.blanket(b.photo), px(1) + 9, px(6) - 9, 38, 18)
+    const im = A.blanket(b.photo)
+    c.drawImage(im, px(1) - 4, px(6) + 10 - im.height)
     if (!b.photo) { const a = t * .5 % 1; if (a < .3) { const r = Math.sin(a / .3 * Math.PI) * 4; art.rect(px(1) + 36 - r, px(6) - 3, r * 2 + 1, 1, '#fff8d0'); art.rect(px(1) + 36, px(6) - 3 - r, 1, r * 2 + 1, '#fff8d0') } }
   }])
   objects.push([px(6) + 8, () => c.drawImage(A.bell(), px(9) - 20, px(6) - 36, 40, 48)])
@@ -809,6 +817,13 @@ export function overlay(art, c, stageNow, view, at, me, t) {
     }
     c.globalAlpha = 1
   }
+}
+// Whether a point of the picture lies under a letterbox bar: no name tag is written there.
+export function barred(stageNow, view, me, together, y) {
+  const s = stageNow?.b.scene
+  if (!s || !s.seats.includes(me) || together && s.seats.length < 2) return false
+  const age = stageNow.now - s.at, bar = view.h * .07 * ease(Math.min(age / .5, (s.span - age) / .5))
+  return y < view.y + bar + 8 || y > view.y + view.h - bar - 2
 }
 // Letterbox bars, drawn above the rain.
 // together: both halves of a shared picture. As with the camera, the scene of only one trainer then
@@ -840,6 +855,8 @@ export function lights(stageNow) {
 // Where cutscene cameras go: [second, how far to leave the player, tile x, tile y], interpolated.
 const SHOTS = {
   intro: [[0, 0, 51, 36.4], [1, 1, 51, 36.4], [3.3, 1, 50.6, 35.6], [4.3, 1, 47, 29.6], [6.5, 1, 46.4, 29.4], [7.6, 0, 46.4, 29.4]],
+  // Gyarados and the foot of the pier in one picture: the beam, the spray, and then the way is closed.
+  guard: [[0, 0, 49.2, 36], [.9, 1, 49.2, 36], [3.5, 1, 49.2, 36], [4.2, 0, 49.2, 36]],
   // Gyarados, the trainers on the pier and the two lower huts in one picture; when those are out, slowly
   // up to the street. FLOOR keeps Gyarados in it.
   rain: [[0, 0, 51.4, 35], [.9, 1, 51.4, 35], [6.6, 1, 51.4, 34.6], [9.2, 1, 51, 30], [11, 1, 51, 30], [12, 0, 51, 32]],
@@ -851,6 +868,19 @@ const SHOTS = {
 // In a merged view both cameras must move together or the picture splits: if the other player is
 // not in this scene, neither moves. The third value: whether the story leads the camera now.
 const lean = [null, null]
+// The line on screen of the talk after the battle, and since when (listen, called before the camera).
+const said = { line: -1, at: 0 }
+export function listen(talks, t) {
+  const line = talks.find(o => o.spot === 'bay_down')?.line ?? -1
+  if (line !== said.line) { said.line = line; said.at = t }
+}
+// On its second line the picture goes to the burning street and comes back: [second, how far].
+const TURN = [[.5, 0], [1.6, 1], [3.1, 1], [4.3, 0]], STREET = [48.5, 30.5]
+function turnTo(t) {
+  if (said.line < 1) return 0
+  const age = t - said.at, n = TURN.findIndex(k => k[0] > age)
+  return n < 1 ? 0 : ease((age - TURN[n - 1][0]) / (TURN[n][0] - TURN[n - 1][0])) * (TURN[n][1] - TURN[n - 1][1]) + TURN[n - 1][1]
+}
 // The lowest thing a scene must show, and the room above the feet of a trainer with a name tag.
 const FLOOR = { rain: 36.4 }, HEAD = 78
 export function camera(trip, me, cx, cy, t, together, h = 252) {
@@ -858,10 +888,11 @@ export function camera(trip, me, cx, cy, t, together, h = 252) {
   const b = trip?.bay, s = b?.scene
   // The lines after the victory are about the sea: lower the view so the dialogue box does not
   // cover Gyarados.
-  const want = (b?.phase === 'rain' && b.step !== 1 && s?.kind !== 'rain' || b?.ask) && Math.hypot(cx - px(50), cy - px(37)) < 420 ? 1 : 0, l = lean[me] ||= { k: 0, t }
+  const want = (b?.phase === 'rain' && s?.kind !== 'rain' || b?.ask) && Math.hypot(cx - px(50), cy - px(37)) < 420 ? 1 : 0, l = lean[me] ||= { k: 0, t }
   if (b?.now !== undefined || l.k) {
     const dt = clamp(t - l.t, 0, .1); l.t = t; l.k = clamp(l.k + (want ? dt : -dt) * 1.2)
-    cx = mix(cx, px(50), ease(l.k)); cy = mix(cy, px(37.2), ease(l.k))
+    const look = b?.phase === 'rain' && b.step === 0 ? turnTo(t) : 0
+    cx = mix(cx, px(mix(49.6, STREET[0], look)), ease(l.k)); cy = mix(cy, px(mix(37, STREET[1], look)), ease(l.k))
   }
   if (!s || !s.seats.includes(me) || together && s.seats.length < 2) return [cx, cy, l.k > .5]
   const age = clock(b, t) - s.at, keys = SHOTS[s.kind], n = keys.findIndex(k => k[0] > age)

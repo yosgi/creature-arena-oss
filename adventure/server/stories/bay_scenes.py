@@ -9,7 +9,7 @@ from math import dist
 
 from field.together import AWAY
 from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DOWN, FAREWELL,
-                              GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
+                              GUARD_BEAM, GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
                               INTRO, INTRO_BEAM, LANES, MET, NORTH, NORTHWARD, PARTING, PIER_HEAD, PUSH_REST,
                               PUSH_TIME, RAIN, RAINED, RAIN_FALL, REST, SAFE, SCENES, SENT, SLEPT, SWEEP,
                               WAIT, WITHIN)
@@ -50,6 +50,8 @@ class BayScenes:
         elif kind == 'rain':
             self.bay_beam = None
             self.bay_shower = self.now+1e9
+        elif kind == 'guard':
+            self.bay_beam_start('pier', self.now+GUARD_BEAM, guard=True)
 
     def bay_tell(self, key):
         """Open this page for everyone here with free hands who has not read it."""
@@ -90,9 +92,6 @@ class BayScenes:
                 self.bay_start('intro', seats)
             return
         if phase == 'burn':
-            if 0 < self.bay_ask <= self.now:
-                self.bay_ask = 0
-                self.bay_tell(ASK)
             return self.tick_bay_beam(here)
         self.bay_beam = None
         for n, state in enumerate(self.bay_target()):
@@ -175,9 +174,11 @@ class BayScenes:
             self.changes[i] += 1
         if kind == 'intro':
             self.bay_tell(INTRO)
-            # After the first talk is closed, the second beam hits in front of the pier, and then
-            # the next talk follows.
+            # After the first talk is closed, everybody watches the second beam hit in front of the
+            # pier, and then the next talk follows.
             self.bay_ask = -1
+        elif kind == 'guard':
+            self.bay_tell(ASK)
         elif kind == 'rain':
             self.flags[RAIN] = '暴鲤龙叫来了一场大雨，屋子上的火都灭了。'
             self.bay_note(self.flags[RAIN])
@@ -250,8 +251,10 @@ class BayScenes:
             # The first talk is still open: wait for it.
             if any(self.panel[i] and self.panel[i][0] == INTRO for i in here):
                 return
-            self.bay_beam_start('pier', guard=True)
-            self.bay_ask = self.now+GUARD_CHARGE+GUARD_SWEEP+.3
+            idle = [i for i in here if not self.bay_occupied(i)]
+            if idle:
+                self.bay_ask = 0
+                self.bay_start('guard', idle)
             return
         near = [i for i in here if not self.bay_occupied(i) and
                 dist(self.players[i]['pos'], center(*PIER_HEAD)) < 40]

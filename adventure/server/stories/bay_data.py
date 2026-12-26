@@ -91,10 +91,13 @@ PIER_HEAD = (47, 36)
 # Scenes.
 # Length in seconds. In intro the beam charges from INTRO_BEAM; in rain it starts raining at
 # RAIN_FALL.
-SCENES = {'intro': 7.6, 'rain': 12.0, 'plank': 5.6, 'part': 3.0, 'sendoff': 4.4, 'home': 5.0}
+SCENES = {'intro': 7.6, 'guard': 4.2, 'rain': 12.0, 'plank': 5.6, 'part': 3.0, 'sendoff': 4.4, 'home': 5.0}
 INTRO_BEAM = 1.3
+GUARD_BEAM = .9  # in guard, once the picture has reached the pier
 LEAVE = 1.6  # how long it takes to swim over as a ball of light after agreeing to come along
 RAIN_FALL = 3.2
+# Where the villagers stand while they thank it for the rain: at the foot of the pier, in one picture with it.
+COME = {AUNT: (46, 34), ELDER: (49, 34), MAN: (50, 33)}
 # Once someone has read a talk, wait at most this long for the other one.
 WAIT = 25
 # Work by hand.

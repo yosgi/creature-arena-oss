@@ -7,7 +7,7 @@ web/bay.js draws them. Nothing here is saved: everything follows from the progre
 """
 from math import dist
 
-from stories.bay_data import AFTER, AUNT, BAY, ELDER, GYARADOS, HIDE, HOUSES, MAN, MEND_AT, RAIN, TABLE_DAY
+from stories.bay_data import COME, AFTER, AUNT, BAY, ELDER, GYARADOS, HIDE, HOUSES, MAN, MEND_AT, RAIN, TABLE_DAY
 from stories.bay_ground import cells_of
 from stories.homes_data import HOSTS
 from world.places import SPOTS
@@ -20,7 +20,7 @@ MORNING, NIGHT = 6, 20
 KEYS = tuple('bay_folk%d' % n for n in range(5))
 HOSTS_AT = tuple('home_bay%d' % n for n in range(5))  # the same people at home
 # Around the wreck and on her deck, more than two cells away from every lane of the beam.
-REFUGE = ((42, 27), (39, 31), (35, 32), (40, 34), (35, 25))
+REFUGE = ((35, 25), (39, 31), (35, 32), (40, 34), (42, 27))
 # Beside the own door, never on its cell.
 WORK = ((44, 29), (52, 29), (58, 29), (42, 36), (60, 35))
 # Round the long table on the east shore.
@@ -130,6 +130,8 @@ class BayFolk:
 
     def bay_folk_goal(self, n, part):
         if n in EVENING:
+            if self.bay_phase() == 'rain' and (RAIN in self.flags or (self.bay_scene or {}).get('kind') == 'rain'):
+                return COME[n]
             at = MEND_AT[self.bay_days()] if part == 'mend' else EVENING[n].get(part)
             if self.bay_phase() in ('before', 'burn'):
                 at = None

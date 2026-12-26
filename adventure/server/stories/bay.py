@@ -73,7 +73,7 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
         self.bay_step = None  # step of the farewell (see tick_bay_after)
         self.bay_since = None  # waiting for both players to finish reading, since when
         self.bay_shower = 0  # rain until
-        self.bay_ask = 0  # open the ASK page after the second beam
+        self.bay_ask = 0  # -1: the second beam is still to be watched
         self.bay_away = [False, False]  # left the bay since the farewell
         self.bay_empty = ''  # 'away': everyone has been on another map since the farewell; 'slept': a night in a room
         self.bay_seen_on = None  # the day somebody was last out of doors here
@@ -188,6 +188,14 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
         """Whether fires burn: from entering the village until the rain."""
         return self.bay_phase() in ('burn', 'ready') or (
             self.bay_calm() and not self.bay_legacy() and RAIN not in self.flags)
+
+    def bay_flat_free(self):
+        """The clam flat lies beside the first net: nobody digs there before that is settled."""
+        return WEST in self.flags or self.bay_calm()
+
+    def bay_tense(self):
+        """From the first smoke until the farewell nobody makes small talk or fishes here."""
+        return self.bay_phase() != 'calm'
 
     def bay_visible(self, key):
         phase = self.bay_phase()
@@ -336,11 +344,14 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
                    day=min(99, self.bay_days()) if self.bay_calm() else 0,
                    fire=self.bay_visible(FIRE), rained=RAIN in self.flags or self.bay_legacy(),
                    step=self.bay_step or 0, gone=self.shared_story_claimed(GYARADOS),
-                   wait=self.bay_offer(), ask=any(p and p[0] == HOMECOMING for p in self.panel),
+                   wait=self.bay_offer(), ask=any(p and p[0] in (HOMECOMING, GYARADOS) for p in self.panel),
                    child=self.bay_child(), carp=self.shared_story_claimed(CARP),
                    hold=self.bay_hold_shut(HOLD), back=self.bay_back(i))
         out['things'] = sorted(self.bay_things or ())
         out['walls'] = sorted(self.bay_walls(BAY))  # followers keep out of them, too (web/world/motion.js)
+        save = [n for n in range(5) if self.bay_can_save(n)]
+        if save:
+            out['save'] = save  # huts the fire brigade can still wet: a drop shows above them
         if PAIL in self.flags:
             out['pails'] = self.bay_pails()
         if FIRE in self.bay_work:
@@ -381,6 +392,7 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
         return out
 
 
+LOOKOUT = 33, 28  # Lizi, while it burns
 # Where the guards stand (web/bay.js, grunt and doorman).
 GUARDS = {WEST: center(19, 33), MAST: center(39.6, 39), EAST: center(58.8, 38)}
 HATCH = center(38.5, 36.3)
@@ -392,6 +404,15 @@ def guards(field, z):
     out = [at for key, at in GUARDS.items() if key+WON not in field.flags and not field.bay_calm()
            and key not in field.flags]
     return [*out, HATCH] if field.bay_hold_shut(HOLD) and field.bay_phase() in ('before', 'burn') else out
+
+
+def posts(field, person):
+    """Lizi does not stroll about while the village burns: she stands north of the wreck and looks over."""
+    if person.shown[0] != '砾子' or person.z != BAY or not field.bay_burning() and field.bay_phase() != 'before':
+        return False
+    person.pos, person.moving, person.direction = center(*LOOKOUT), False, 6
+    person.waypoints.clear()
+    return True
 
 
 def touch(field, i, key):
@@ -469,6 +490,9 @@ EPISODE = Episode(
     # From the win to the farewell, as long as someone is there to see it.
     playing=lambda f: (f.bay_scene or f.bay_phase() == 'rain' and f.bay_here()) and (BAY,),
     hush=bay_hush,
+    posts=posts,
+    tense=lambda f, z: z == BAY and f.bay_tense(),
+    dry=lambda f, z: z == BAY and f.bay_tense(),
     view=view,
     goals_over={GYARADOS: lambda f, i: f.bay_over()},
     goal=lambda f, i, home: f.bay_goal_here(home),

@@ -162,8 +162,10 @@ class BayTalks:
             rows = more
         elif more:
             buttons = [*buttons, ['more', '再聊聊' if key in (AUNT, EAST) else '再看看']]
-        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(rows),
-                                     buttons=buttons, form=form, level=level))
+        point = dict(ticket=ticket, id=key, title=title, text=self.tide_lines(rows), buttons=buttons, form=form, level=level)
+        if key == BOX and PHOTO in self.flags:
+            point['photo'] = 'old'  # shown above the words (showPhoto in web/field/dialogue.js)
+        return self.story_panel(point)
 
     def bay_guard(self, key):
         from stories.lake import NET
@@ -230,7 +232,7 @@ class BayTalks:
             return (('老船工', '最小的那只跟着你们，长高了没有？那只大的天天朝你们走的那条路看。'),)
         if self.bay_back(i):
             return (('老船工', '昨天我的船没拴牢，又是它推回来的。跟从前一样。'),)
-        return (('老船工', '我就说，它心里清楚。'),)
+        return (('老船工', '六只小的，一只大的，都在湾里。今晚我睡得着了。'),)
 
     def bay_resolve(self, i, key, cmd):
         if cmd == 'more':
@@ -283,6 +285,12 @@ class BayTalks:
     def bay_farewell(self, i, cmd):
         if cmd == 'join':
             self.bay_join(i)
+        # What one of them decides, both have decided: it is not told to the friend from the start again.
+        for j in self.bay_seats():
+            self.note_read(j, FAREWELL)
+            if j != i and self.panel[j] and self.panel[j][0] == FAREWELL:
+                self.panel[j] = None
+                self.changes[j] += 1
         if BYE not in self.flags:
             self.flags[BYE] = '暴鲤龙留在沉船湾，守着渔村。'
             self.bay_note(self.flags[BYE])

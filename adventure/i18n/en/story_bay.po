@@ -383,7 +383,7 @@ msgid "下雨了……火灭了！"
 msgstr "It's raining... The fire's out!"
 
 #. said by 老船工
-#: server/stories/bay_data.py server/stories/bay_talks.py
+#: server/stories/bay_data.py
 msgid "我就说，它心里清楚。"
 msgstr "What did I tell you? It knows, deep down."
 
@@ -1079,6 +1079,11 @@ msgstr "That smallest one you've got with you, has it grown? The big one looks d
 #: server/stories/bay_talks.py
 msgid "昨天我的船没拴牢，又是它推回来的。跟从前一样。"
 msgstr "Didn't tie my boat up properly yesterday, and it pushed it back again. Just like old times."
+
+#. said by 老船工
+#: server/stories/bay_talks.py
+msgid "六只小的，一只大的，都在湾里。今晚我睡得着了。"
+msgstr "Six little ones and one big one, all in the bay. I will sleep well tonight."
 
 #: server/stories/bay_talks.py
 msgid "最小的那只鲤鱼王跟着我们一起旅行了。"
