@@ -35,7 +35,7 @@ function bake() {
 
 // How thick it lies: [everywhere, in the banks, how far a trainer sees]. 2 while the two are apart, 1
 // while the fog is at home here, 0 where it has run out.
-export const THICK = { 0: [.02, .2, 150], 1: [.1, .38, 135], 2: [.6, .5, 112] }
+export const THICK = { 0: [.05, .42, 128], 1: [.16, .56, 118], 2: [.62, .5, 104] }
 const DAY = [220, 232, 234], DUSK = [232, 212, 200], NIGHT = [104, 124, 152]
 export function hue(minutes) {
   const h = minutes / 60, night = clamp(Math.abs(h - 12.5) - 6, 0, 1.6) / 1.6, dusk = clamp(1 - Math.abs(Math.abs(h - 12.2) - 5.9) / 1.1)
