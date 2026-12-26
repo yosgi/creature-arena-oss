@@ -353,8 +353,9 @@ export function padInput(p) {
   padArenaHint = ''
   if (pause.hidden && field.rewardOpen() && field.storyActive()) {
     // The card covers the dialogue, so no button may reach what nobody can see. A closed the plain
-    // card above; one with choices is a menu.
+    // card above; one with choices is a menu. The hints over the heads are for the map, so they go.
     if (padWalking) { padWalking = false; setStick(null) }
+    padBadges(false)
     if ($('catchReward').open) padMenu($('catchReward'), p)
     return
   }

@@ -194,6 +194,22 @@ class Scene(EggCase):
         self.assertEqual([n+1 for n in bread], [bag['bread'] for bag in self.f.life.bags])
         self.assertTrue(self.f.egg_seen('sample_fire', 'small') and not self.f.egg_seen('sample_fire', 'big'))
 
+    def test_a_trainer_who_is_not_there_says_nothing(self):
+        """Lost connection, or far away on the same map: the other one says it where the line allows that."""
+        self.give('charmander')
+        self.press()
+        f = self.f
+        self.assertTrue(f.egg_there('A') and f.egg_there('B'))
+        for gone in ('offline', 'far'):
+            with self.subTest(gone):
+                f.offline[1] = gone == 'offline'
+                if gone == 'far':
+                    f.players[1]['pos'] = [f.players[0]['pos'][0]+2000, f.players[0]['pos'][1]]
+                f.egg_scene['says'].clear()
+                self.assertEqual(0, f.egg_say('B', '好暖和呀。'))
+                self.assertTrue(f.egg_say('B', '着了！', True))
+                self.assertEqual([('A', '着了！')], [(w['who'], w['text']) for w in f.egg_scene['says']])
+
     def test_the_friends_partner_counts_for_the_one_who_presses(self):
         self.give('charmander', seat=1)
         self.press(0)

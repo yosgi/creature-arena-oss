@@ -105,6 +105,10 @@ SOLID = {
     'tt_rock': row_of(1), 'tt_kites': row_of(2), 'tt_well': row_of(2), 'tt_cart': row_of(2),
     'tt_shelter': row_of(2), 'tt_caught': row_of(1), 'tt_shells': row_of(3), 'tt_tail': row_of(1), 'tt_tuft': row_of(1),
 }
+COVERS = {
+    'tt_shelter': (-18, -61, 44, 0), 'tt_mast': (-17, -83, 17, 0), 'tt_lamp': (-5, -51, 15, 0), 'tt_bollard': (-7, -16, 12, 5),
+    'tt_grass': (-19, -26, 21, 2),
+}
 # Low garden fences a Rapidash rider can jump: (column, row, number of cells).
 SIGN = (33, 21)  # as in zones.py
 FENCES = [(3, 16, 4), (55, 19, 4)]

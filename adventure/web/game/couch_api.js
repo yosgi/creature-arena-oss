@@ -73,6 +73,8 @@ window.couchApi = {
   // The dialogue being read; if both read the same, the host shows one (talk.js). Not while pause,
   // evolution or others cover it.
   talk: () => (ws && state?.scene.kind === 'field' && pause.hidden && !ceremony.active() && !inTheDark() ? field.talkInfo() : null),
+  cardWaits: () => field.cardWaits(),
+  talkWaits: on => field.talkWaits(on),
   talkTogether: picked => field.talkTogether(picked),
   talkShown: () => field.talkShown(),
   talkComing: ms => field.talkComing(ms),

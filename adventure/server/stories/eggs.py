@@ -141,8 +141,9 @@ def emote(who, kind, seconds=1.6):
     return ('emote', who, kind, seconds)
 
 
-def line(who, text):
-    return ('line', who, text)
+def line(who, text, either=False):
+    """either: words of a trainer that the other one says when this one is not there."""
+    return ('line', who, text, either)
 
 
 def prop(name, state):

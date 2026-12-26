@@ -81,6 +81,9 @@ export function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,targe
   // stones into) round the feet.
   if(thing?.x) return ring(thing.x,thing.y-2,clamp(thing.half*.9,13,36),clamp(thing.half*.32,5,11))
   if(pick.id?.play && pos[me]) return ring(pos[me][0],pos[me][1]+3,14,5)
+  // At the lake some are on the water beside the cell where one talks to them.
+  const spot=pick.id?.site && s.scene.trip?.spots?.find(o=>o.id===pick.id.site && o.lake)
+  if(spot) return ring(spot.px,spot.py+3,18,7)
   ring(u,v+6,16,6)
 }
 // Somebody sits on it, or has just pressed the button.

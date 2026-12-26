@@ -43,6 +43,15 @@ class CouchFiles(unittest.TestCase):
         out = subprocess.run(['node', '-e', code], capture_output=True, text=True, timeout=20)
         self.assertEqual([[106, 100], [1141, 130]], json.loads(out.stdout), out.stderr)
 
+    def test_with_large_text_they_stand_beside_the_menu(self):
+        js = (WEB / 'game/walk_hint.js').read_text()
+        start = js.index('export function besideMenu')
+        code = js[start:js.index('\n}\n', start)+3].replace('export ', '')+'''
+          const screen={width:1280,height:720}, bar={width:270,height:56}, left={left:20,right:260,bottom:420}, right={left:1020,right:1260,bottom:420}
+          console.log(JSON.stringify([besideMenu([153,280],bar,left,screen),besideMenu([1127,280],bar,right,screen),besideMenu([153,200],bar,left,screen),besideMenu([153,280],bar,undefined,screen)]))'''
+        out = subprocess.run(['node', '-e', code], capture_output=True, text=True, timeout=20)
+        self.assertEqual([[405, 280], [875, 280], [153, 200], [153, 280]], json.loads(out.stdout), out.stderr)
+
     def test_panels_cross_unseen_when_the_sides_change(self):
         js = (WEB / 'game/couch_api.js').read_text()
         start = js.index('export const crossing')

@@ -357,9 +357,10 @@ class Eggs(EggHints, EggCast):
             return None
         who = args[0]
         if kind == 'line':
-            return after(self.egg_say(who, args[1]))
+            return after(self.egg_say(who, args[1], *args[2:]))
         if who in TRAINERS:
-            s['says'].append(dict(id=self.egg_next(), who=who, emote=EMOTES[args[1]], until=now+args[2]))
+            if self.egg_there(who):
+                s['says'].append(dict(id=self.egg_next(), who=who, emote=EMOTES[args[1]], until=now+args[2]))
             return None
         a = cast.get(who)
         if not a:
@@ -411,10 +412,18 @@ class Eggs(EggHints, EggCast):
         self.egg_serial += 1
         return self.egg_serial
 
-    def egg_say(self, who, text):
+    def egg_there(self, who):
+        """Whether this trainer is there to say something: on this map, near and connected."""
+        i, egg = TRAINERS[who], self.egg_scene['egg']
+        return bool(self.players[i]['region'] == egg.z and (self.solo or not self.offline[i])
+                    and dist(self.players[i]['pos'], center(*egg.at)) <= LEAVE)
+
+    def egg_say(self, who, text, either=False):
         s, stay = self.egg_scene, reading(text)
-        if who in TRAINERS and self.players[TRAINERS[who]]['region'] != s['egg'].z:
-            return 0  # they are somewhere else
+        if who in TRAINERS and not self.egg_there(who):
+            who = next((other for other in TRAINERS if either and other != who and self.egg_there(other)), None)
+            if not who:
+                return 0  # they are somewhere else
         if who not in TRAINERS and who and who not in s['cast']:
             return 0
         s['says'].append(dict(id=self.egg_next(), who=who, text=text, until=self.now+stay))

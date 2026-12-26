@@ -51,10 +51,12 @@ class CoveredDialogue(unittest.TestCase):
         return json.loads(done.stdout)
 
     def test_a_card_that_appears_ends_a_choice_being_held(self):
-        self.assertEqual([None, None, False], self.part('field/dialogue.js', 'export const choosing', '\n}\n', '''
-          let shown=true, armed=true, holding={at:0}, picks={box:{isConnected:true,hidden:false}}
-          const $=()=>({open:true,classList:{contains:()=>shown}})
-          console.log(JSON.stringify([choosing(),holding,armed]))'''))
+        # The own card, or the one of the friend that a talk for both waits for.
+        for own, friend in ((True, False), (False, True)):
+            self.assertEqual([None, None, False], self.part('field/dialogue.js', 'export const choosing', '\n}\n', '''
+              let shown=%s, waits=%s, armed=true, holding={at:0}, picks={box:{isConnected:true,hidden:false}}
+              const $=()=>({open:true,classList:{contains:()=>shown}})
+              console.log(JSON.stringify([choosing(),holding,armed]))''' % (json.dumps(own), json.dumps(friend))))
 
     def test_keys_stay_on_the_card(self):
         self.assertEqual(['one', 'two', 'two', 'close'], self.part('game/keyboard.js', 'export function cardKey', '\n}\n', '''

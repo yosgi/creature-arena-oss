@@ -4,6 +4,7 @@ from unittest import mock
 
 from activities.life import HOUR
 from stories.lake import FIRST, LAPRAS, NET, SHORE
+from stories.lake_stage import SWUM
 from stories.ranch_life import DOG, KITE_KID, RANCH
 from test_pair_play import game
 from world.places import SPOTS
@@ -76,7 +77,7 @@ class PanelClock(unittest.TestCase):
     def lapras_waits(self):
         """Lapras at the boardwalk, before it travels with the team."""
         self.f.tide_story['active'] = True
-        self.f.flags.update({FIRST: '1', NET: '1', LAPRAS: '1'})
+        self.f.flags.update({FIRST: '1', NET: '1', SWUM: '1', LAPRAS: '1'})
         self.enterContext(mock.patch.object(type(self.f), 'lake_sails', lambda f: False))
 
     def test_the_rain_stops_before_the_ride_is_pressed(self):

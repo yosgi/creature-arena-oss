@@ -75,6 +75,18 @@ export function boxOf(c, text, size) {
   const { rows, w } = rowsOf(c, text, size, size * (WIDE.test(text) ? 11.5 : 16)), step = Math.round(size * 1.35)
   return { rows, step, w: Math.ceil(w) + 14, h: rows.length * step + 8 }
 }
+// The long tail of a bubble that lies higher than usual over the head at (x, y): [from, bend, to] on the side
+// with more of the box, or null where the short one is near enough.
+const NEAR = 20 // pixels between box and head without one
+export function tailOf(left, w, edge, x, y, below) {
+  if (below || y - edge < NEAR) return null
+  const side = x - left > w / 2 ? -1 : 1, from = clamp(x + side * 24, left + 11, left + w - 11)
+  return [[from, edge - 1], [x + side * 21, (edge + y) / 2 + 4], [x + side * 7, y + 3]]
+}
+// From the box to the head, getting thinner. less: pixels it ends earlier.
+function line(c, [[a, b], [p, q], [u, v]], wide, less = 0) {
+  c.beginPath(); c.moveTo(a - wide, b); c.quadraticCurveTo(p - wide * .5, q, u, v - less); c.quadraticCurveTo(p + wide * .5, q, a + wide, b); c.fill()
+}
 // Returns the box it covers. It keeps its place while that stays free.
 export function bubble(c, x, y, text, side, view, size, since, tint, feet, avoid = taken()) {
   const { rows, step, w, h } = boxOf(c, text, size)
@@ -89,10 +101,14 @@ export function bubble(c, x, y, text, side, view, size, since, tint, feet, avoid
   if (k < 1) { c.globalAlpha *= k; c.translate(tail, edge); c.scale(pop, pop); c.translate(-tail, -edge) }
   c.fillStyle = INK
   c.beginPath(); c.roundRect(left - 1.3, top - 1.3, w + 2.6, h + 2.6, 7); c.fill()
-  c.beginPath(); c.moveTo(tail - 6, edge); c.lineTo(tail + 6, edge); c.lineTo(tail, edge + d * 7.5); c.fill()
+  // Moved up over somebody who stands in between: the tail reaches past them, down to the one who speaks.
+  const reach = tailOf(left, w, edge, x, y, below)
+  if (reach) line(c, reach, 6.5)
+  else { c.beginPath(); c.moveTo(tail - 6, edge); c.lineTo(tail + 6, edge); c.lineTo(tail, edge + d * 7.5); c.fill() }
   c.fillStyle = tint
   c.beginPath(); c.roundRect(left, top, w, h, 6); c.fill()
-  c.beginPath(); c.moveTo(tail - 4, edge - d); c.lineTo(tail + 4, edge - d); c.lineTo(tail, edge + d * 5); c.fill()
+  if (reach) line(c, reach, 4, 1.5)
+  else { c.beginPath(); c.moveTo(tail - 4, edge - d); c.lineTo(tail + 4, edge - d); c.lineTo(tail, edge + d * 5); c.fill() }
   c.fillStyle = INK
   c.font = '600 ' + size + 'px system-ui'
   c.textAlign = 'left'

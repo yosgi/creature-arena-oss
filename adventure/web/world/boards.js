@@ -121,7 +121,9 @@ export function boardOf(g,map,nameOf) {
     const [,,look]=map.buildings.find(b=>b[0]===g.x&&b[1]===g.y-1)||[], p=plateOf(look), v=g.y*T-3
     return {kind:'door',text:p&&g.name,x,y:v-(p?p[0]:46),foot:v+.5,look:p&&PLAQUES[p[1]],house:look}
   }
-  const way=heading(g,cols,rows), [u,v]=postOf(g,way)
+  const [u,v]=postOf(g,heading(g,cols,rows))
+  // The board of a ferry that has its own place ashore points at the boat, not at the edge of the map.
+  const way=g.ferry&&g.post?(g.y*T+12<v-T?0:g.y*T+12>v+T?2:g.x*T+12>u?1:3):heading(g,cols,rows)
   return {kind:'gate',text:nameOf(g.to),way,x:u,y:v-31,foot:v}
 }
 const sizeOf=big=>big?12:9.5, keyOf=(b,size)=>b.kind+size+b.text+(b.way??'')+(b.look?.back||'')

@@ -68,10 +68,6 @@ msgid "海和天连成一片，只有栈道还看得见。"
 msgstr "Sea and sky are one. Only the boardwalk still shows."
 
 #: server/world/maps/shipwreck_bay.py
-msgid "泡泡脚"
-msgstr "Soak your feet"
-
-#: server/world/maps/shipwreck_bay.py
 msgid "洗衣池"
 msgstr "Washing pool"
 
@@ -122,10 +118,6 @@ msgstr "Sew a patch"
 #: server/world/maps/shipwreck_bay.py
 msgid "晒帆场"
 msgstr "Sail yard"
-
-#: server/world/maps/shipwreck_bay.py
-msgid "坐进去"
-msgstr "Sit inside"
 
 #: server/world/maps/shipwreck_bay.py
 msgid "倒扣的小船"

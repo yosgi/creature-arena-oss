@@ -67,6 +67,7 @@ function showLine() {
 // Before anything a press does here: true when it only showed the rest of the line, or came too soon.
 // again: what the press does, for one that is kept.
 function pressedEarly(again=null) {
+  if(waits)return true
   const now=performance.now()
   if(now<firstUntil)return true
   if(lineHeld()&&!early){showLine();return true}
@@ -101,6 +102,7 @@ const later=/^(later|dismiss|awake|leave)$/
 // The rows this page offers now, or null. A talk with one answer has none: A simply goes on.
 export const choosing=()=>{
   if(!picks)return null
+  if(waits){ holding=null; armed=false; return null }
   // A reward card covers the page: nothing is chosen behind it, and afterwards only by a new press.
   if($('catchReward')?.classList.contains('show')&&!(picks.inSheet&&!$('catchReward').open)){ holding=null; armed=false; return null }
   if(!picks.box.isConnected||picks.box.hidden||picks.inSheet&&!$('fieldSheet')?.open)picks=holding=null
@@ -378,6 +380,16 @@ export function talkTogether(picked) {
   together=picked
   if(picked)document.body.dataset.talk='shared'
   else if(document.body.dataset.talk&&(talkInfo()||performance.now()>heldUntil))delete document.body.dataset.talk
+}
+// On one screen a talk for both waits until neither of them has the card of a new partner before them
+// (couch.js), as the own page hides it under its own card. Then its line comes from the beginning.
+let waits=false
+export function talkWaits(on) {
+  if(on===waits)return
+  waits=on
+  if(on){ kept=null; document.body.dataset.talk='waits'; return }
+  delete document.body.dataset.talk
+  if(storyActive()&&storyPoint)paintStory()
 }
 // Not while a line is still coming: a press then only shows the rest of it, and the next one is kept.
 export const talkHeld=()=>performance.now()<heldUntil&&!lineHeld()&&!(early&&together)

@@ -26,7 +26,7 @@ ISLETS = {
     'white_sand': [(24, 42, 3, 2)],
     'rocky_shore': [(15, 30, 3, 2)],
     'shipwreck_bay': [(6, 15, 3, 2)],
-    'starfall_lake': [(20, 20, 3, 2)],
+    'starfall_lake': [(45, 15, 3, 2)],
 }
 
 # Rapids: Lapras refuses to enter, Gyarados can. (x, y, width, height, push dx, dy)
@@ -43,13 +43,18 @@ WHIRLS = {
 # (x, y, width, height, direction of travel: 'x' or 'y')
 ARCHES = {
     'shipwreck_bay': [(10, 21, 4, 3, 'y')],
-    'starfall_lake': [(30, 16, 5, 3, 'x'), (30, 32, 4, 2, 'x'), (16, 21, 3, 6, 'y'),
-                      (43, 22, 4, 5, 'y')],
+    'starfall_lake': [(13, 23, 4, 3, 'y'), (47, 24, 4, 3, 'y'), (36, 29, 2, 3, 'x')],
 }
 
 # Moored boats, swum around: (x, y of the waterline in pixels, half the width, half the depth). The
 # ferry's row takes in the basin behind it, a narrow dead end between the landing stage and the gym.
-MOORED = {'tide_town': [(1286, 974, 50, 12), (704, 950, 28, 9), (943, 920, 79, 56), (318, 950, 28, 9), (1262, 922, 28, 9)]}
+MOORED = {'tide_town': [(1286, 974, 50, 12), (704, 950, 28, 9), (943, 920, 79, 56), (318, 950, 28, 9), (1262, 922, 28, 9)],
+          'starfall_lake': [(396, 778, 56, 14)]}
+
+# The same boats and a rowing boat as they are drawn, roofs and masts included: (left, top, right, bottom) in
+# pixels. No float lands on them (activities/casting.py).
+HULLS = {'tide_town': [(1234, 886, 1344, 980), (674, 924, 736, 952), (912, 878, 1036, 974), (286, 916, 350, 956)],
+         'starfall_lake': [(338, 704, 456, 788), (928, 731, 1008, 772)]}
 
 # Things to find in the water and on islets. Found once, and both players receive the item.
 # id, zone, cell, look, item, count, text, keepsake title (none: only the item)
@@ -70,9 +75,9 @@ FINDS = [dict(zip(('id', 'zone', 'x', 'y', 'look', 'item', 'count', 'text', 'pag
     ('wreck_whirl', 'shipwreck_bay', 7, 32, 'chest', 'ball_crown', 2,
      '漩涡正中间反而很静。旧罗盘躺在箱子里，指针还稳稳指着海湾。', '漩涡眼里的旧罗盘'),
     ('wreck_drift', 'shipwreck_bay', 30, 43, 'drift', 'bait', 3, '漂着的渔网里缠着一小罐香饵，盖子拧得紧紧的。', ''),
-    ('lake_drift', 'starfall_lake', 18, 17, 'bottle', 'lure', 1, '瓶子里装着一小撮闪光的沙。湖边的人说，那是星星掉下来的地方。',
+    ('lake_drift', 'starfall_lake', 22, 13, 'bottle', 'lure', 1, '瓶子里装着一小撮闪光的沙。湖边的人说，那是星星掉下来的地方。',
      ''),
-    ('lake_shell', 'starfall_lake', 21, 20, 'nest', 'ball_night', 2, '小岛的草窝里藏着两个萤夜球，夜里大概会一闪一闪的。',
+    ('lake_shell', 'starfall_lake', 46, 15, 'nest', 'ball_night', 2, '小岛的草窝里藏着两个萤夜球，夜里大概会一闪一闪的。',
      ''),
 )]
 FIND = {f['id']: f for f in FINDS}

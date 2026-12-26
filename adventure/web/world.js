@@ -8,6 +8,7 @@
 // frame; drawView then draws each camera without changing any of that. draw(c,s,me,w,h,t) does
 // both for a single seat.
 import { tr } from './i18n.js'
+import { camera as lakeCamera, forms as lakeForms } from './maps/starfall_lake_story.js'
 import * as life from './life.js'
 import * as north from './north.js'
 import * as meadow from './maps/windmill_meadow_story.js'
@@ -220,7 +221,7 @@ export function storyForms(trip) {
     if(s.young)out.push('koffing')
   }
   for(const e of trip?.escorts||[]) if(e && e[0][0]!=='@')out.push(e[0])
-  out.push(...egg.forms(trip,index))
+  out.push(...egg.forms(trip,index), ...lakeForms(trip))
   return out
 }
 export function addEffect(seat,event,z) {
@@ -535,6 +536,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(!indoor)to(meadow.camera(s.scene.trip,k,u,v,w,h,t,pos.filter((p,i)=>p && s.players[i].region===region && (i===k || split && lone===null || Math.hypot(p[0]-u,p[1]-v)<h/2)),lone===null?null:[...pos[k],lone]))
     if(!indoor && aside)to(asideCamera(s.scene.trip,k,u,v,t))
     if(!indoor)to(ranchCamera(s.scene.trip,k,u,v,pos[k],t,whole,split && !whole))
+    if(!indoor)to(lakeCamera(s.scene.trip,k,u,v,t))
     // Somebody looks at something far away: the picture moves there with them.
     if(!indoor)to(detail.gaze(s.scene.play,k,u,v,t,whole))
     return [u,v]
@@ -778,7 +780,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // The low sun: long shadows below everything that stands, and at the feet of everyone.
   const sun=moodAt(clockNow,lowSun,{sky:dusk.sky,clear:env.fair,rain:env.wet,look:look(region),indoor})
   // The light on the water comes before everything that swims, sails or stands above it.
-  const light={own:!!R.room,minutes:s.scene.minutes,rain:env.wet,clear:env.fair,indoor,t,sky:dusk.sky,look:look(region),layers,slot:me,fixed:R.lights,lights:town.lights(R,s.scene.trip,view,t)}
+  const light={own:!!R.room,minutes:s.scene.minutes,rain:env.wet,clear:env.fair,indoor,t,sky:dusk.sky,look:look(region),layers,slot:me,fixed:R.lights,lights:[...town.lights(R,s.scene.trip,view,t)]}
   fx.lighting.water(c,view,light)
   if(!indoor) groundShadows(c,R,view,sun)
   const rim=rimOf(sun) // 0 indoors; creatures in the water stand out by the light of the moon
@@ -806,7 +808,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         // Where they are drawn, and whether they work there (`work` in PLAY).
         feet:pos.map((p,i)=>{ const at=p && s.players[i].region===region && fresh[i] && !s.players[i].moving && detail.busy(play,i,...p,t); return at?[at.x,at.y,true]:p }).filter((_,i)=>s.players[i].region===region),
         // Everybody on foot as [x, y, how to draw them alone], for a map that shows who is behind something.
-        figures, wet:env.snow?0:env.wet, trip:s.scene.trip, shut:map.gates.filter((_,i)=>!shown(i)), row:id=>play.find(p=>p.id===id), minutes:s.scene.minutes??720, dark:clamp((Math.abs(hour-12)-5)/2,0,1),
+        figures, wet:env.snow?0:env.wet, trip:s.scene.trip, shine:light.lights, shut:map.gates.filter((_,i)=>!shown(i)), row:id=>play.find(p=>p.id===id), minutes:s.scene.minutes??720, dark:clamp((Math.abs(hour-12)-5)/2,0,1),
         wild:(form,u,v,face,anim,scale,phase)=>sprite(ids[form],u,v,face,art.imgs[ids[form]+anim]?anim:'Idle',scale,phase,false,true)})
     }
     for(const [i,g] of map.gates.entries()) if(g.ferry&&shown(i)&&!detail.ownFerry(index.regionIds?.[region])) ferryBoat(art,g,t)
@@ -966,7 +968,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(aside) [a,b]=aside
     // Whoever stands in a conversation looks at the one who speaks.
     const line=free && !aside && !p.moving && p.region===region ? talks[i]||talks[0] : null, subject=line && s.scene.trip?.spots?.find(o=>o.id===about)
-    const face=aside ? aside[3] : line ? lookAt(line,i,[a,b],pos.map((q,k)=>s.players[k].region===region?q:null),subject&&[subject.x*24+12,subject.y*24+12]) ?? p.face : p.face
+    const face=aside ? aside[3] : line ? lookAt(line,i,[a,b],pos.map((q,k)=>s.players[k].region===region?q:null),subject&&(subject.lake?[subject.px,subject.py]:[subject.x*24+12,subject.y*24+12])) ?? p.face : p.face
     const step=p.moving||aside?.[2]||!indoor && meadow.stepping(i)?t*(p.sneak?6:10):null, still=q=>q.region===region && !q.ride && !q.battling
     const held=(free && !indoor && !meadow.dozing(s,i,t) ? meadow.holds(art,c,s,i,pos,face,step,t) : null) || (free ? withBlanket(s.scene.trip,i,pos.map((q,k)=>k===i?[a,b]:s.players[k] && still(s.players[k])?q:null),a,face,step,t) : null)
     if(held?.x) a=held.x
@@ -994,7 +996,8 @@ export function drawView(c,s,me,w,h,t,cam) {
         hints[i].below=fishing ? pick.at[1]*24+12>b+4 : !!door
         if(door){ labels.keepFree(door); labels.keepFree(boards.doorSign(map,nameOf,pick.id,document.documentElement.classList.contains('big-text'))) }
         // Whoever the hint is about stays in view, large ones too (Ampharos below the lighthouse).
-        if(pick.kind==='spot' && pick.id?.site){ const [u,v]=pick.at.map(n=>n*24+12); hints[i].below=v<=b+4; labels.keepFree([u-15,v-40,u+15,v+4]) }
+        if(pick.kind==='spot' && pick.id?.site){ const [u,v]=pick.at.map(n=>n*24+12); hints[i].below=v<=b+4; labels.keepFree([u-15,v-40,u+15,v+4])
+          if(s.scene.trip?.spots?.find(o=>o.id===pick.id.site)?.trainer!=null)hints[i].head=[u,v-42] }
       }
       if(R.room && Number.isInteger(pick?.id?.prop))rooms.about(R.room,pick.id.prop).forEach(labels.talkedAbout)
       if(at)labels.keepFree(detail.usedThing(index.regionIds?.[region],pick.id.play,look(region),at[0]*24+12,at[1]*24+21)?.free)

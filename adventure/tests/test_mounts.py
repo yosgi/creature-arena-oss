@@ -30,6 +30,9 @@ TOWN, BAY, LAKE, SAND, ROCK = map(Z, ('tide_town', 'shipwreck_bay', 'starfall_la
 
 STEPS = .075, 1/30, .025  # seconds of one step: the server's (rooms/room.py) and finer ones
 # Seconds for ten tapped routes in each sea, measured before mounts went round islets by themselves.
+# The seas share one stream of random numbers. The lake has another shape since; it draws as if it still had its
+# old number of nodes, so the routes of the seas after it stay the ones that were measured.
+LAKE_NODES_THEN = 2266
 # The bay: 31.1 s for 3858 px on its old map; the same draw on the new one gives 4572 px.
 ROUTE_TIMES = {TOWN: 46.5, BAY: 36.8, LAKE: 79.9, SAND: 29.1, ROCK: 29.7}
 
@@ -472,7 +475,7 @@ class Crossing(Sea):
 
     def test_the_island_waits_for_the_rain_story(self):
         f = field()
-        afloat(f, LAKE, 38, 30)
+        afloat(f, LAKE, 26, 14)  # west of the island
         self.assertIsNone(f.land_spot(0, f.players[0]['ride']['at']))
         f.seen[0][LEGEND] = '胜利'
         self.assertIsNotNone(f.land_spot(0, f.players[0]['ride']['at']))
@@ -510,8 +513,8 @@ class Together(Sea):
         """The first crossing lands on the island even with the bank nearer, on two cells."""
         f = self.pair()
         f.flags[LAPRAS] = '1'
-        for x in range(34, 48):
-            for y in range(27, 37):
+        for x in range(24, 40):
+            for y in range(9, 18):
                 if any(f.on_island(center(*spot)) for spot in [f.land_spot(0, center(x, y))] if spot):
                     break
             else:
@@ -779,7 +782,8 @@ class NeverStuck(Sea):
             nodes = sorted(seas.nodes(z))
             spent[z] = 0
             for _ in range(10):
-                a, b = map(seas.node_pos, rng.sample(nodes, 2))
+                drawn = rng.sample(range(LAKE_NODES_THEN if z == LAKE else len(nodes)), 2)
+                a, b = (seas.node_pos(nodes[q % len(nodes)]) for q in drawn)
                 way = seas.sea_route(z, a, b, True)
                 if not way:
                     continue
@@ -821,7 +825,7 @@ class NeverStuck(Sea):
     def test_a_mount_on_the_bank_comes_back_to_the_water(self):
         for form in WATER:
             f = field(form=form)
-            for z, at in ((BAY, (1457.5, 1125.6)), (ROCK, (545.5, 801.6)), (LAKE, (1242.56, 512.27)), (TOWN, (30, 30))):
+            for z, at in ((BAY, (1457.5, 1125.6)), (ROCK, (545.5, 801.6)), (LAKE, (1320.5, 512.3)), (TOWN, (30, 30))):
                 with self.subTest(form=form, z=z):
                     self.assertFalse(seas.floats(z, at))
                     r = afloat(f, z, *cell(at))

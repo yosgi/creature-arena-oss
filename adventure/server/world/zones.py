@@ -260,6 +260,9 @@ ROOM_TABLE = [
     # The cabin beside the halt of the little train (rooms/fog_woods.py).
     ('room.fog_halt', 'fog_woods', 23, 5, 'fog_cabin', '候车小屋', '小站的本子',
      '每一页都记着几点起雾、几点点灯。今天那一行写着：「好像有人要来，水多烧一壶。」'),
+    # Auntie Sedge's hut (rooms/starfall_lake.py).
+    ('room.reed_hut', 'starfall_lake', 4, 19, 'lake_hut', '芦苇屋', '窗台上的草鸭子',
+     '苇子编的，十一只，排成一队。一年一只，从那两个老头不说话的那年编起。最后那只的嘴还没编完。'),
 ]
 # The floors of Sprout Biotech from the ground up. One staircase joins each floor with the next:
 # up through the doorway beside the lift, down through the exit in the lower wall. Upper floors have
@@ -449,7 +452,9 @@ def neighbours(x, y):
 
 # Where a road goes on beyond the cell people arrive on: the cell that leaves the map, at the gate or the
 # last tree one sees, so that nobody stands beside a road that is still in the picture. (zone, road).
-ROAD_ENDS = {('ranch', '芦苇径'): (61, 24), ('ranch', '牧场井道'): (32, 3), ('ranch', '牧羊道'): (32, 43)}  # i18n: skip
+ROAD_ENDS = {('ranch', '芦苇径'): (61, 24), ('ranch', '牧场井道'): (32, 3), ('ranch', '牧羊道'): (32, 43),
+             ('starfall_lake', '芦苇径'): (2, 24), ('starfall_lake', '温泉坡'): (32, 3),  # i18n: skip
+             ('starfall_lake', '泄洪渠'): (32, 43), ('starfall_lake', '湖东雾桥'): (61, 24)}  # i18n: skip
 
 
 # Gates drawn as a jetty with a boat.
@@ -459,7 +464,8 @@ FERRIES = {'潮汐渡口', '湖上渡船'}  # i18n: skip
 POSTS = {(Z('windmill_meadow'), Z('ranch')): (58*TILE+18, 25*TILE+21),  # north of the road runs a wall
          # Over the lake, so that a longer name (English) covers nobody at the bridge head.
          (Z('fog_woods'), Z('starfall_lake')): (3*TILE+6, 23*TILE-1),
-         (Z('shipwreck_bay'), Z('white_sand')): (7*TILE+12, 25*TILE+21)}  # further up the buttons of the page cover it
+         (Z('shipwreck_bay'), Z('white_sand')): (7*TILE+12, 25*TILE+21),  # further up the buttons of the page cover it
+         (Z('starfall_lake'), Z('windmill_meadow')): (14*TILE+4, 37*TILE+16)}  # ashore, not on the landing stage
 
 
 def gates():

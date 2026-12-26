@@ -8,11 +8,11 @@ msgstr ""
 msgid "、"
 msgstr ", "
 
-#: server/activities/bay_play.py server/activities/map_play.py server/stories/egg_scene.py server/stories/fog.py server/stories/meadow.py server/world/maps/fog_woods.py server/world/maps/ranch.py server/world/maps/shipwreck_bay.py server/world/maps/tide_town.py server/world/maps/windmill_meadow.py web/field/nearby.js web/mounts.js
+#: server/activities/bay_play.py server/activities/map_play.py server/stories/egg_scene.py server/stories/fog.py server/stories/meadow.py server/world/maps/fog_woods.py server/world/maps/ranch.py server/world/maps/shipwreck_bay.py server/world/maps/starfall_lake.py server/world/maps/tide_town.py server/world/maps/windmill_meadow.py web/field/nearby.js web/mounts.js
 msgid "看看"
 msgstr "Look"
 
-#: server/activities/bond.py server/field/dialogue.py server/field/interact.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/fog_data.py server/stories/home_gyms.py server/stories/lake.py server/stories/meadow_data.py server/stories/meadow_folk.py server/stories/meadow_words.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_letter.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/tide_grill.py server/stories/valley.py web/speakers.js
+#: server/activities/bond.py server/field/dialogue.py server/field/interact.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/fog_data.py server/stories/home_gyms.py server/stories/lake.py server/stories/lake_data.py server/stories/meadow_data.py server/stories/meadow_folk.py server/stories/meadow_words.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_letter.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/tide_grill.py server/stories/valley.py web/speakers.js
 msgid "旁白"
 msgstr "Narrator"
 
@@ -386,7 +386,7 @@ msgstr "Wooden crate"
 msgid "铜钟"
 msgstr "Bronze bell"
 
-#: server/stories/bay.py server/stories/fog_folk.py server/stories/homes.py server/stories/maple_town.py server/stories/meadow_folk.py server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py server/stories/tide_grill.py web/actions.js web/field/bag.js web/gyms.js
+#: server/stories/bay.py server/stories/fog_folk.py server/stories/homes.py server/stories/lake_folk.py server/stories/lake_hut.py server/stories/maple_town.py server/stories/meadow_folk.py server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py server/stories/tide_grill.py web/actions.js web/field/bag.js web/gyms.js
 msgid "对话"
 msgstr "Talk"
 
@@ -394,7 +394,7 @@ msgstr "Talk"
 msgid "邀请"
 msgstr "Invite"
 
-#: server/stories/bay_data.py server/stories/bay_talks.py server/stories/lake.py
+#: server/stories/bay_data.py server/stories/bay_talks.py server/stories/lake.py server/stories/lake_data.py
 msgid "黑衣人"
 msgstr "Stranger in black"
 
@@ -719,7 +719,7 @@ msgstr "The village without shadows"
 msgid "褪色的古道"
 msgstr "The faded old road"
 
-#: server/stories/valley.py server/world/maps/tide_town.py
+#: server/stories/valley.py server/world/maps/starfall_lake.py server/world/maps/tide_town.py
 msgid "敲门"
 msgstr "Knock"
 
@@ -751,7 +751,7 @@ msgstr "Climb up"
 msgid "露水罐"
 msgstr "Dew jar"
 
-#: server/world/maps/moonview_cave.py server/world/maps/ranch.py
+#: server/world/maps/moonview_cave.py server/world/maps/ranch.py server/world/maps/starfall_lake.py
 msgid "敲一敲"
 msgstr "Tap it"
 
@@ -770,6 +770,22 @@ msgstr "Listen"
 #: server/world/maps/ranch.py server/world/maps/windmill_meadow.py
 msgid "蜂箱"
 msgstr "Beehives"
+
+#: server/world/maps/shipwreck_bay.py server/world/maps/starfall_lake.py
+msgid "泡泡脚"
+msgstr "Soak your feet"
+
+#: server/world/maps/shipwreck_bay.py server/world/maps/starfall_lake.py
+msgid "坐进去"
+msgstr "Climb in"
+
+#: server/world/maps/starfall_lake.py server/world/maps/windmill_meadow.py
+msgid "小水闸"
+msgstr "Little Sluice"
+
+#: server/world/maps/starfall_lake.py web/mounts.js
+msgid "打招呼"
+msgstr "Say hi"
 
 #: server/world/maps/tide_town.py server/world/maps/windmill_meadow.py
 msgid "放风筝"

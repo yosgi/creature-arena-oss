@@ -8,6 +8,8 @@ can be worked on at the same time. Its drawing is in web/maps/<zone>.js. Every n
 - PROPS are standing things: (kind, column, row[, variant]) with the cell they stand on.
 - SOLID lists the cells a new kind of prop blocks, relative to its own cell. A kind without an
   entry does not block. Kinds used by several maps are in map_detail.SOLID.
+- COVERS says how much a tall kind of prop at the water hides, as it is drawn: kind -> (left, top, right, bottom)
+  in pixels from the ground in the middle of its cell. No float lands behind it (activities/casting.py).
 - DECALS are drawn on the ground: (kind, left, top, right, bottom[, variant]) and never affect
   walking.
 - PLAY lists small things to do; see map_detail.PLAY. An entry may bring its own words:

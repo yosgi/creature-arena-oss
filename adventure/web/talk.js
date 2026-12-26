@@ -23,6 +23,10 @@ export function sharedStage(a, b) {
   return sameEnd || stage < Math.min(same, short - 1) ? stage : -1
 }
 
+// Whether a talk both read waits, because one of them still looks at the card of a new partner: the box for
+// both lies over the lower half of both cards.
+export const waitsForCard = (stage, ...cards) => stage >= 0 && cards.some(Boolean)
+
 // A talk that just went on where it was left (dialogue.js) must not carry along a friend who has not
 // read so far: both then go on where that one is. Else the later page counts, as always.
 export const goOnFrom = (a, b) => ((a.stage > b.stage ? a : b).wentOn ? Math.min : Math.max)(a.stage, b.stage)

@@ -5,7 +5,7 @@ from math import dist
 
 from battle.encounter import member
 from battle.trials import POWER, difficulty
-from creatures.field_data import FORMS, POOLS
+from creatures.field_data import FORMS, on_land
 from i18n import say
 from stories import people, scenes
 from stories.fog import FAR
@@ -58,7 +58,8 @@ class Trip:
             self.next_ai = self.now+MATE_CATCH
             if len(book) <= min(5, len(self.kept(0))):
                 known = {m['key'] for m in book}
-                pool = [key for key in POOLS[z][:5] if key not in known] or POOLS[z][:5]
+                near = on_land(z)[0][:5]
+                pool = [key for key in near if key not in known] or near
                 key = self.eco.choice(pool)
                 self.add_mon(1, member(key, min(5, 1+len(book), self.mate_top()), z))
                 self.mate_news.append(['caught', key, key, self.now])

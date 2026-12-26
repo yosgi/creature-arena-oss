@@ -7,6 +7,7 @@ import { drawHat, handAt } from './gear_art.js'
 import { HAIR } from './hair_art.js'
 import { COSTUMES, HOODS } from './outfit_art.js'
 import { FOLK_LOOKS } from './tide_folk_looks.js'
+import { FOLK_LOOKS as LAKE_LOOKS } from './lake_folk_looks.js'
 
 export const INK = '#2a2338'
 // Width of a cell, wide enough for pigtails, ears and tails, and of a sheet.
@@ -82,7 +83,7 @@ Object.assign(OUTFIT_LOOKS, {
   granny: {hat:'bun',top0:'7a4a6a',top1:'a8688e',top2:'c98aac',bottom0:'5a3a52',bottom1:'74506a',accent0:'fff6e4',accent1:'ffffff'},
   grandpa: {hat:'beret',top0:'6a4a32',top1:'8f6a48',top2:'b08a62',bottom0:'4a4038',bottom1:'62564a',accent0:'d9b06a',accent1:'f0d9a8'},
 })
-Object.assign(OUTFIT_LOOKS, COSTUMES, FOLK_LOOKS)
+Object.assign(OUTFIT_LOOKS, COSTUMES, FOLK_LOOKS, LAKE_LOOKS)
 // Grandparents wear their own hair whoever plays them.
 Object.assign(OUTFIT_LOOKS.granny, { own: { style: 'neat', hair: '#cbbfc6' } })
 Object.assign(OUTFIT_LOOKS.grandpa, { own: { style: 'neat', hair: '#d8d0c8' } })

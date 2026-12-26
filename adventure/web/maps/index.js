@@ -29,7 +29,7 @@
 //   tools     { 'play id': (art, c, person, t) => draw what they hold while they work at it }
 //   critters  makers => [creatures that live here], see the makers in map_detail.js
 //   eggs      { 'egg.prop': ({ art, c, t }, x, ground y, state) => draw a thing of an easter egg }
-//   eggPictures { 'egg.take': ({ art, c, t }, w, h) => draw the background of its journal picture }
+//   eggPictures { 'egg.take': ({ art, c, t }, w, h) => draw the background of its journal picture; false: paint it again, something is still loading }
 //   hands     { id in PLAY: ({ art, c, t }, x, y, seconds, side, row) => { lean: [dx, dy], hands:
 //               [[x, y], ...], over() } }: arms of somebody at work there, see `work` in PLAY
 //   held      { id in PLAY: (person, seconds) => hands as in gestures.js }: what somebody on a seat holds

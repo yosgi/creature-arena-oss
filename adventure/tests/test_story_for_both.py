@@ -445,7 +445,9 @@ class OnePress(Two):
         cells = [q for q in cells if clear(q, z, walls) and dist(q, at) > 12]
         near = min(cells, key=lambda q: dist(q, at))
         far = max((q for q in cells if dist(q, at) < 300 and route(q, near, z, travel=True, blocked=walls)), key=lambda q: dist(q, at))
-        room = next(((r, n) for r in range(OUTDOORS, len(MAPS)) for n, gate in enumerate(GATES[r]) if z == gate['to'] < OUTDOORS), None)
+        # Only a room from whose door one can walk there: the island of Starfall Lake lies in the water.
+        room = next(((r, n) for r in range(OUTDOORS, len(MAPS)) for n, gate in enumerate(GATES[r]) if z == gate['to'] < OUTDOORS
+                     and route(center(*gate['landing']), near, z, travel=True, blocked=walls)), None)
         return near, far, room
 
     def begin(self, key):

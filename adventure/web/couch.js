@@ -1,7 +1,7 @@
 import { tr, translatePage } from './i18n.js'
 import { BUTTONS, gamepads, inputState, readPad, sample } from './pad.js'
 import { createAudio, musicPlayer } from './audio.js'
-import { createTalk, goOnFrom, partnerMove, sharedStage } from './talk.js'
+import { createTalk, goOnFrom, partnerMove, sharedStage, waitsForCard } from './talk.js'
 import { boxPlace } from './world/box_place.js'
 import { createSides } from './world/couch_sides.js'
 import { createTownBox, samePlay } from './town_shared.js'
@@ -435,11 +435,16 @@ function shareTalk(a, b, one, two) {
   oneTalk = false
   if (!a || !b) {
     // The other page is gone (reloaded, not loaded): show this side's own box again.
-    (a || b)?.talkTogether(null)
+    (a || b)?.talkWaits(false)
+    ;(a || b)?.talkTogether(null)
     return talkBox.hide()
   }
   const pair = one?.joined && two?.joined && one.code === two.code && one.me !== two.me
   let stage = pair ? sharedStage(a.talk(), b.talk()) : -1
+  const wait = waitsForCard(stage, a.cardWaits(), b.cardWaits())
+  a.talkWaits(wait)
+  b.talkWaits(wait)
+  if (wait) return talkBox.hide()
   const from = stage < 0 ? stage : goOnFrom(a.talk(), b.talk())
   if (stage > from) {
     for (const seat of [a, b]) if (seat.talk().stage > from) seat.talkGo(from)

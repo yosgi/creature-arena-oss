@@ -30,7 +30,7 @@ import {
   target, selected, aim, select, interact, interactMessage, forgetInteract, gateShown, inReach, reachableWild,
   aimNear, catchLabel, onCourse, promptNear
 } from './field/nearby.js'
-import { dismissReward, reward, rewardOpen } from './field/reward.js'
+import { cardWaits, dismissReward, reward, rewardOpen } from './field/reward.js'
 import { placeTexts } from './field/place_texts.js'
 import { arriving } from './field/arriving.js'
 import { JUMP } from './world/arrival.js'
@@ -65,10 +65,10 @@ export {
   INTERACTION_REACH, withinInteraction, standOff, TALK_BONUS, KEEP_INTERACT, livingSpot,
   aimWild, facingTarget, pickInteract, KEEP_TARGET, pickWild
 } from './field/nearby.js'
-export { dismissReward, rewardOpen } from './field/reward.js'
+export { cardWaits, dismissReward, rewardOpen } from './field/reward.js'
 export { menuPage, openMenu, keysChanged, turnMenu } from './field/menu.js'
 export {
-  readOn, readsOn, lineHeld, choosing, choiceKeys, holdChoice, holdView, holdHint, holdNames, storyActive, talkInfo, talkTogether, talkHeld, talkGo, talkShown, talkComing, leaveChoices, talkPartner, talkPress, storyKey,
+  readOn, readsOn, lineHeld, choosing, choiceKeys, holdChoice, holdView, holdHint, holdNames, storyActive, talkInfo, talkTogether, talkWaits, talkHeld, talkGo, talkShown, talkComing, leaveChoices, talkPartner, talkPress, storyKey,
   talkNext
 } from './field/dialogue.js'
 export { freedLine, duplicates, quoteMatches, askNonceNow, crewShortcut } from './field/crew.js'

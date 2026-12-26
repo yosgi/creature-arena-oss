@@ -21,7 +21,7 @@ from stories.fog import (
 )
 from stories.lake import FIRST, LAKE, LAPRAS, NET
 from world.places import SPOTS
-from world.regions import GATES, Z, cell, center, clear
+from world.regions import GATES, TILE, Z, cell, center, clear
 
 from test_saves import restored, room
 
@@ -479,6 +479,10 @@ class Apart(Helpers):
                             f.act(seat, action, value)
                             for _ in range(before):
                                 f.tick(.1)
+                            here = f.players[seat]
+                            if here['region'] == LAKE and dist(here['pos'], center(58, 24)) > 2*TILE:
+                                f.stop(seat)  # it led away to something at the lake: they turn round
+                                self.put(seat, (58, 24), LAKE)
                             for _ in range(80):  # a friend who is busy at the lake is waited for
                                 if f.players[walker]['region'] == WOODS:
                                     break

@@ -14,7 +14,7 @@ SETUP = """
 const url=%s, L=await import(url+'world/labels.js'), B=await import(url+'world/bond.js'), F=await import(url+'world/free_room.js')
 const R=await import(url+'world/reveal.js'), T=await import(url+'field/toast_place.js'), O=await import(url+'world/overlays.js')
 const drawn=[]
-const c={font:'',measureText:s=>({width:[...s].reduce((n,x)=>n+(x>'\\u2fff'?10:5),0)}),save(){},restore(){},beginPath(){},fill(){},moveTo(){},lineTo(){},translate(){},scale(){},roundRect(x,y,w,h){drawn.push([x,y,x+w,y+h])},fillText(s){drawn.push(s)}}
+const c={font:'',measureText:s=>({width:[...s].reduce((n,x)=>n+(x>'\\u2fff'?10:5),0)}),save(){},restore(){},beginPath(){},fill(){},moveTo(){},lineTo(){},quadraticCurveTo(){},translate(){},scale(){},roundRect(x,y,w,h){drawn.push([x,y,x+w,y+h])},fillText(s){drawn.push(s)}}
 const hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1]
 const out=v=>console.log(JSON.stringify(v))
 """
@@ -101,6 +101,29 @@ class Labels(unittest.TestCase):
           const [free]=boxes(row(200,false),null), [under]=boxes(row(200,true),null), two=boxes(row(200,true),row(224,true,'K'))
           out([free[3]<150,under[1]>150,two.every(b=>b[1]>150),hit(...two)])""")
         self.assertEqual([True, True, True, False], got)
+
+    def test_a_hint_goes_over_whom_it_is_about_before_it_goes_far_below(self):
+        """A friend stands right under the feet, so there is no place there."""
+        got = node("""
+          const run=head=>{ L.begin(0,0,{x:0,y:0,w:400,h:260},performance.now()+run.n++*9,[])
+            L.person(200,110,0,14).forEach(L.keepFree); L.keepFree([140,105,260,170]); L.keepFree([125,59,155,99])
+            L.placeHints(c,[{text:'K 对话\\n浮伯',x:200,y:110,up:0,tag:true,id:1,below:true,head},null],9); return L.taken().at(-1) }
+          run.n=1
+          const far=run(null), over=run([140,57])
+          out([far[1]>170,over[3]<=57,over[0]<140 && over[2]>140])""")
+        self.assertEqual([True, True, True], got)
+
+    def test_the_prompts_of_two_people_stand_each_at_its_own_person(self):
+        """One of the two brothers of Starfall Lake stands above the trainers, the other one below."""
+        got = node("""
+          L.begin(0,0,{x:0,y:0,w:400,h:300},performance.now(),[])
+          L.person(180,130,0,14).forEach(L.keepFree); L.person(204,130,0,14).forEach(L.keepFree)
+          const up=[150,115], low=[230,165]; for(const [u,v] of [up,low]) L.keepFree([u-15,v-40,u+15,v+4])
+          const row=(key,x,who,below)=>({text:key+' 对话\\n'+(who===up?'浮伯':'沉叔'),x,y:130,up:0,tag:true,id:key,below,head:[who[0],who[1]-42]})
+          const near=(q,who)=>Math.hypot(q.x-who[0],q.y-who[1]+20)
+          const [f,k]=L.placeHints(c,[row('F',180,low,false),row('K',204,up,true)],9)
+          out([near(f,low)<near(f,up),near(k,up)<near(k,low),hit(...L.taken().slice(-2))])""")
+        self.assertEqual([True, True, False], got)
 
     def test_a_hint_keeps_off_a_house_and_a_bubble_does_not(self):
         """Before a house: under the feet, also when one walks up to it; over the head again behind it."""

@@ -5,6 +5,7 @@ import unittest
 from field.wild import Field
 from stories.bay_data import CARP, GYARADOS
 from stories.lake import FIRST, LAKE, LAPRAS, LEGEND, NET, SHORE
+from stories.lake_stage import SWUM
 from stories.north_data import MACHAMP
 from test_saves import restored, room
 from world.places import SPOTS
@@ -86,7 +87,7 @@ class StoryPartners(unittest.TestCase):
 
     def test_both_inviting_lapras_at_once(self):
         f = field()
-        f.flags.update({FIRST: '1', NET: '1'})
+        f.flags.update({FIRST: '1', NET: '1', SWUM: '1'})  # Lapras has swum over to the landing
         s = SPOTS[SHORE]
         for i in (0, 1):
             f.players[i].update(region=LAKE, pos=center(s['x'], s['y']))

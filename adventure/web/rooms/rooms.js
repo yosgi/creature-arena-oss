@@ -25,10 +25,11 @@ import { ROOMS as RANCH } from './ranch.js'
 import { ROOMS as WINDMILL_MEADOW } from './windmill_meadow.js'
 import { ROOMS as FOG_WOODS } from './fog_woods.js'
 import { ROOMS as SHIPWRECK_BAY } from './shipwreck_bay.js'
+import { ROOMS as STARFALL_LAKE } from './starfall_lake.js'
 import { ROOM as WIND } from './ranch_gym.js'
 import { ROOM as TIDE } from './tide_gym.js'
 
-export const ROOMS = { ...TIDE_TOWN, ...RANCH, ...WINDMILL_MEADOW, ...FOG_WOODS, ...SHIPWRECK_BAY, 'room.wind_gym': WIND, 'room.tide_gym': TIDE }
+export const ROOMS = { ...TIDE_TOWN, ...RANCH, ...WINDMILL_MEADOW, ...FOG_WOODS, ...SHIPWRECK_BAY, ...STARFALL_LAKE, 'room.wind_gym': WIND, 'room.tide_gym': TIDE }
 export const ours = id => !!ROOMS[id]
 // The plan of a room: of its own, or for a gym the rows of the map with their letters.
 const rowsOf = (id, map) => map.room?.plan || (ROOMS[id]?.gym ? map.rows : null)
