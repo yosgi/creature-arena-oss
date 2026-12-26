@@ -49,6 +49,7 @@ mv "$stage/Arena.app" "$arena"
 test -d "$arena/Contents/MacOS"
 bash adventure/build_battle.sh
 python3 tools/macos/offline.py "$app/Contents/Resources/embedded"
+python3 tools/macos/notices.py "$app/Contents/Resources/Licences" "$work"
 cp tools/macos/controller.js "$app/Contents/Resources/"
 cp tools/macos/Adventure.swift "$stage/main.swift"
 for arch in arm64 x86_64; do

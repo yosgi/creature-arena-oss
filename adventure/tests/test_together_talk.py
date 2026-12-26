@@ -1,4 +1,5 @@
 """Both trainers stay on one map and hear the story together."""
+import dataclasses
 import pickle
 import unittest
 from math import dist
@@ -10,6 +11,7 @@ from field.signs import SIGN_REACH, sign_center
 from field.together import AWAY
 from field.wild import Field
 from reading import hold
+from stories import registry
 from stories.lake import LAPRAS, NET
 from stories.ranch import CALL, CHOICE, EVIDENCE, FRAUD
 from test_exits import BAY, LAKE, MEADOW, RANCH, gate
@@ -20,6 +22,10 @@ from world.regions import GATES, OUTDOORS, Z, cell, center, clear
 
 def game():
     return Field([dict(partner=0, name='甲'), dict(partner=1, name='乙')], False, seed=5)
+
+
+# These talk of the call as of any talk; the farmer himself calls only whoever can see him.
+anywhere = mock.patch.dict(registry.ONCE, {CALL: dataclasses.replace(registry.ONCE[CALL], near=None)})
 
 
 class OneMap(unittest.TestCase):
@@ -268,6 +274,7 @@ class OneMap(unittest.TestCase):
         f.seen[i][CALL] = 1  # the farmer has called already and does not call again
         f.owe_talk(i, CALL, 1)
 
+    @anywhere
     def test_a_rider_who_comes_back_gets_off_to_read(self):
         for away in (True, False):
             for speed in (0, 200):
@@ -296,6 +303,16 @@ class OneMap(unittest.TestCase):
                 self.assertEqual(LAKE if away else RANCH, f.players[1]['region'])
                 self.assertFalse(f.unread[1])
 
+    def test_a_call_from_one_place_stays_there(self):
+        f = self.start(30)
+        f.flags.update({'lake_first': '1', 'lake_net': '1', LAPRAS: '1'})
+        self.owing(f)
+        f.at_sea[1] = RANCH
+        f.players[1]['region'] = LAKE
+        f.keep_afloat(1)
+        self.assertEqual([[CALL, RANCH, 1]], f.unread[1])
+
+    @anywhere
     def test_what_is_unread_on_the_water_goes_along_to_the_shore(self):
         for friend_afloat in (False, True):
             f = self.start(30)

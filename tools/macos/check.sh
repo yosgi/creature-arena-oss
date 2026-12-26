@@ -9,6 +9,11 @@ ditto -x -k "$1" "$shots"
 app="$shots/Pokémon Rumblefield.app"
 codesign --verify --deep --strict --verbose=2 "$app"
 arena="$app/Contents/Helpers/Arena.app/Contents"
+licences="$app/Contents/Resources/Licences"
+test -s "$licences/sprite-licence.txt"
+test -n "${ALLOW_STAND_INS:-}" || grep -q CHUNSOFT "$licences/sprite-credits.txt"
+grep -q "OpenSSL License" "$licences/python-libraries.txt"
+grep -q "Godot Engine" "$licences/godot.txt"
 for bin in "$app/Contents/MacOS/Rumblefield" "$arena/MacOS/Arena"; do
     lipo "$bin" -verify_arch arm64 x86_64
 done

@@ -1,6 +1,6 @@
 # macOS app
 
-A build for personal play on Apple Silicon and Intel, with macOS 13 or later recommended. The app
+The app for Apple Silicon and Intel, with macOS 13 or later recommended. The app
 opens on the story's title page, a WebKit window that runs the bundled adventure. "Battle Arena" there
 opens the Godot program inside the bundle (`Contents/Helpers/Arena.app`) in place of that window, and
 "Back to Home" in the arena returns. Closing either window ends the app. In the app's menu ⌘1 plays
@@ -30,8 +30,12 @@ bash tools/macos/build.sh
 - `MACOS_TEMPLATE` may point to a downloaded `macos.zip` of the same Godot version.
 
 The build uses the files of the working tree; the commit in the file name is only the baseline. The
-result is in `build/macos/<commit>-<build time>/`. It has a local ad-hoc signature, without a
-Developer ID or notarisation, so other Macs may refuse to open a downloaded copy.
+result is in `build/macos/<version>-<commit>-<build time>/`. It has a local ad-hoc signature, without a
+Developer ID or notarisation, so macOS blocks a downloaded copy the first time. Try to open it once,
+then choose Open Anyway under System Settings, Privacy & Security.
+
+`Contents/Resources/Licences` holds the credits and licences of everything inside the app. The menu item
+致谢与许可 (Credits and licences) shows them.
 
 <!-- not in the repository: macos.zip -->
 

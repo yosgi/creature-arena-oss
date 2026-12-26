@@ -3,9 +3,8 @@
 
 Usage:
   python3 tools/install_art.py /path/to/creature-arena-assets
-  python3 tools/install_art.py https://example.com/OWNER/creature-arena-assets.git
+  python3 tools/install_art.py https://github.com/yosgi/creature-arena-oss-assets.git
 
-The art repository has no public address yet; the URL above is a placeholder.
 Only the Python standard library is needed, plus git when a URL is given.
 """
 import argparse

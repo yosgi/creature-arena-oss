@@ -25,6 +25,7 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         let menu = NSMenu()
         let app = NSMenu()
         menu.addItem(withTitle: "Pokémon Rumblefield", action: nil, keyEquivalent: "").submenu = app
+        app.addItem(withTitle: "致谢与许可", action: #selector(openLicences), keyEquivalent: "").target = self
         app.addItem(withTitle: "退出 Pokémon Rumblefield", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let edit = NSMenu()
         menu.addItem(withTitle: "编辑", action: nil, keyEquivalent: "").submenu = edit
@@ -235,6 +236,11 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc func openLicences() {
+        NSWorkspace.shared.open(Bundle.main.resourceURL!.appendingPathComponent("Licences/README.txt"))
+        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.resourceURL!.appendingPathComponent("Licences")])
     }
 
     @objc func playOnline() {

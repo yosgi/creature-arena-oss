@@ -57,6 +57,22 @@ class OutOfTheWay(unittest.TestCase):
             g.tapsLeader(scene('idle'),s,mid+30,y),g.tapsLeader(scene('idle'),s,mid+80,y),g.tapsLeader(scene('away'),s,mid+30,y)]))""")
         self.assertEqual([[66, 60], None, None, None, True, False, False], r)
 
+    def test_the_menu_is_said_to_be_open_only_on_the_map(self):
+        """It is said again while it is open, and closed when a battle begins over it."""
+        self.assertEqual([['here', ['menu', True]], ['here', ['menu', True]], ['here', ['menu', False]]], self.run_node("""
+          globalThis.HTMLElement=class{};globalThis.location={search:''};globalThis.localStorage={getItem:()=>null,setItem(){}}
+          let open=false
+          const brush=new Proxy({},{get:()=>()=>({})})
+          globalThis.document={documentElement:{lang:'zh',classList:{contains:()=>false},hasAttribute:()=>false},createElement:()=>({getContext:()=>brush}),
+            querySelectorAll:()=>open?[{querySelector:()=>null}]:[],querySelector:()=>null,getElementById:()=>null,addEventListener(){}}
+          globalThis.window=globalThis;globalThis.addEventListener??=()=>{};globalThis.innerWidth=1280
+          const C=await I('field/context.js'), M=await I('field/menu_open.js'), sent=[], on=kind=>C.setState({scene:{kind}},0)
+          C.bindPage({send:(...a)=>sent.push(a)})
+          on('field'); open=true; M.reportMenu(0); M.reportMenu(1000); M.reportMenu(3500)
+          on('wildFight'); M.reportMenu(3600); open=false; M.reportMenu(3700)
+          on('field'); for(let t=4000;t<60000;t+=16) M.reportMenu(t)
+          console.log(JSON.stringify(sent)); process.exit(0)"""))
+
     def test_a_question_that_just_came_does_not_take_the_journal_key(self):
         text = (WEB/'field.js').read_text(encoding='utf-8')
         at = text.index('const NEW_QUESTION')

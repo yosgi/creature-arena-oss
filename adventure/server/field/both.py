@@ -17,6 +17,7 @@ from field.together import AWAY
 from i18n import say
 
 WAIT = 60  # seconds a talk waits for a friend who is busy
+MENU_SAID = 8  # seconds an open menu counts without being said again; the page does so every 3 (menu_open.js)
 # What would close a page that has only just opened, for a press that was still meant for the map.
 FRESH = .5  # seconds in which this also holds for a tap on the ground; later it means walking out of the talk
 CUTS = {'interact', 'skill', 'site', 'search', 'throw', 'challenge', 'sign', 'use', 'approach'}
@@ -27,7 +28,7 @@ class Both:
 
     def init_both(self):
         self.gathering = {}  # talk -> since when it waits for both
-        self.menus = [False, False]  # who has a menu open, as their page says
+        self.menus = [None, None]  # when their page last said that a menu is open
         self.reading = [None, None]  # (talk, ticket) of the open page with words said only once
         self.reading_since = [0, 0]
         self.told_now = {}  # ticket: whether that page holds words said only once
@@ -82,6 +83,9 @@ class Both:
             self.owe_talk(seat, key)
         self.gathering[key] = self.now
         self.want_save = True
+        if self.by_hand and self.panel[i]:
+            self.panel[i] = None  # the page whose button brought this talk is done, as if it had opened
+            self.changes[i] += 1
         return True
 
     def would_say_once(self, i, key):
@@ -112,8 +116,11 @@ class Both:
 
     def hands_free(self, i):
         """Nothing goes on with this trainer that a talk would cut short."""
-        return not (self.life.talk[i] or self.life.lines[i] or self.lurk[i] or self.menus[i]
+        return not (self.life.talk[i] or self.life.lines[i] or self.lurk[i] or self.in_menu(i)
                     or self.staff_approach[i])
+
+    def in_menu(self, i):
+        return self.menus[i] is not None and self.now-self.menus[i] < MENU_SAID
 
     def free_for(self, j, i):
         """Whether j can hear now, from its first page, what the story tells i."""
@@ -149,7 +156,7 @@ class Both:
         if not key:
             return None
         name = self.partner_name(i)
-        if self.menus[i]:
+        if self.in_menu(i):
             return dict(text=say('{name}在等你。合上菜单，就一起往下看。', name=name))
         if self.life.lines[i]:
             return dict(text=say('{name}在等你。收了竿，就一起往下看。', name=name))
@@ -159,6 +166,8 @@ class Both:
     def tick_reading(self):
         """Write down who has read a talk, and what the friend has yet to hear."""
         for i in range(2):
+            if self.fights[i]:
+                self.menus[i] = None  # a battle covers it, and the page tells no more
             panel, was = self.panel[i], self.reading[i]
             if was and panel != was:
                 self.reading[i] = None

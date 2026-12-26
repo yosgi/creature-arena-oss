@@ -4,7 +4,7 @@ import dataclasses
 import unittest
 from unittest import mock
 
-from field.both import WAIT
+from field.both import MENU_SAID, WAIT
 from field.dialogue import WORD
 from field.together import AWAY
 from field.wild import Field
@@ -17,6 +17,7 @@ RANCH, MEADOW, HOUSE = Z('ranch'), Z('windmill_meadow'), OUTDOORS
 STEP = .075
 KEYS = sorted(key for key, once in registry.ONCE.items() if once.both)
 RESULT = dict(kind='wildResult', result='victory', key='rattata', level=2)
+OPEN = 1e9  # a menu whose page keeps saying so
 KINDS = ('free', 'result', 'evolution', 'words', 'fishing', 'menu', 'resident', 'elsewhere', 'offline')
 
 
@@ -65,7 +66,7 @@ class Two(unittest.TestCase):
         for i in range(2):
             f.panel[i] = f.listen[i] = f.mirror[i] = f.leftover[i] = f.results[i] = f.closed[i] = None
             f.life.lines[i] = f.life.talk[i] = f.offered[i] = f.passed[i] = f.reading[i] = None
-            f.unread[i], f.words[i], f.menus[i] = [], [], False
+            f.unread[i], f.words[i], f.menus[i] = [], [], None
             f.seen[i] = {k: v for k, v in f.seen[i].items() if not k.startswith('once:')}
             f.players[i].update(region=TOWN, pos=center(30+i, 22))
         f.offline, f.gathering, f.heard = [False, False], {}, set()
@@ -99,6 +100,8 @@ class EveryTalk(Two):
             f.life.lines[j] = dict(phase='wait')
         elif kind == 'menu':
             f.act(j, 'here', ['menu', True])
+            self.assertTrue(f.in_menu(j))
+            f.menus[j] = OPEN
         elif kind == 'resident':
             f.life.talk[j] = dict(name='x')
         elif kind == 'elsewhere':
@@ -166,6 +169,35 @@ class EveryTalk(Two):
                         self.tick(1)
                         self.assertEqual([1, 1], self.count('tide_reveal'))
 
+    def test_a_menu_nobody_speaks_of_any_more_is_closed(self):
+        """The page went into a battle, or the room went back to a moment when the menu was open."""
+        self.start()
+        f = self.again()
+        f.act(1, 'here', ['menu', True])
+        f.tide_reveal(0)
+        self.tick(1)
+        self.assertEqual([0, 0], self.count('tide_reveal'))
+        self.tick(MENU_SAID+1)
+        self.assertEqual([1, 1], self.count('tide_reveal'))
+
+    def test_a_battle_closes_the_menu(self):
+        self.start()
+        f = self.again()
+        f.act(1, 'here', ['menu', True])
+        with mock.patch.object(f, 'fights', [None, object()]):
+            f.tick_reading()
+        self.assertFalse(f.in_menu(1))
+
+    def test_a_page_whose_button_goes_on_gives_way_to_the_waiting(self):
+        self.start()
+        f = self.again()
+        f.panel[0] = ('help_friend', 3)
+        f.menus[1], f.by_hand = OPEN, True
+        f.tide_open(0, 'tide_reveal')
+        f.by_hand = False
+        self.assertIsNone(f.panel[0])
+        self.assertIn('text', f.gather_view(0))
+
     def test_nobody_waits_for_ever(self):
         key = 'tide_reveal'
         with mock.patch('activities.life.Life.tick', lambda *a: None):
@@ -216,7 +248,7 @@ class Restart(Rooms):
         for kind, before in (('waiting', []), ('one has read it', [0]), ('both have', [0, 1])):
             with self.subTest(kind):
                 f = await self.start()
-                f.menus[1] = kind != 'both have'
+                f.menus[1] = OPEN if kind != 'both have' else None
                 f.tide_reveal(0)
                 for _ in range(WAIT+2 if kind == 'one has read it' else 2):
                     f.pressed_at = [f.now]*2
@@ -288,6 +320,79 @@ class Seen(Two):
             self.assertEqual([1, 1], self.count(home_gyms.WIND_AFTER))
 
 
+class ClosedInTheMiddle(Two):
+    """A talk closed with Esc goes on where it was; at its last line that is the same as reading it to the end."""
+
+    def lines(self, *texts, buttons=(('give', '给'), ('keep', '留'))):
+        self.point = lambda f, i: f.panel[i] and dict(id=f.panel[i][0], ticket=f.panel[i][1], title='', text='', buttons=[list(b) for b in buttons],
+                                                      dialogue=[dict(speaker='A', text=text) for text in texts])
+
+    def open(self):
+        f = self.f
+        f.ticket += 1
+        f.panel[0] = ('some_talk', f.ticket)
+        with mock.patch.object(Field, 'actions', self.point):
+            return f.point_of(0).get('at')
+
+    def close(self, line):
+        f, done = self.f, []
+        with mock.patch.object(Field, 'actions', self.point), mock.patch.object(Field, 'resolve', lambda f, i, value: done.append(value)):
+            f.act(0, 'dismiss', [f.panel[0][1], line])
+        return done
+
+    def setUp(self):
+        self.start()
+        self.f.panel = [None, None]
+        self.lines('a', 'b', 'c')
+
+    def test_it_goes_on_at_that_line(self):
+        self.assertIsNone(self.open())
+        self.close(1)
+        self.assertIsNone(self.f.panel[0])
+        self.assertEqual(1, self.open())
+        self.close(2)  # only the choice is left
+        self.assertEqual(2, self.open())
+        self.lines('a', 'other', 'c')
+        self.assertIsNone(self.open())
+
+    def test_a_friend_who_comes_later_hears_it_from_the_beginning(self):
+        f = self.f
+        self.open()
+        self.close(1)
+        for own, starts in ((None, None), (2, 2)):  # the friend has never heard it, or left it at the last line
+            self.assertEqual(1, self.open())
+            f.panel[1] = f.mirror[1] = f.panel[0]
+            f.listen[1] = 0
+            with mock.patch.object(Field, 'actions', self.point):
+                if own:
+                    f.seen[1]['at:some_talk'] = f.read_until(f.actions(0)['dialogue'], own)
+                self.assertEqual(starts, f.point_of(1).get('at'))
+                self.assertTrue(f.point_of(1)['mirror'])
+                self.assertEqual(1, f.point_of(0)['at'])
+
+    def test_the_last_line_is_the_end(self):
+        self.lines('a', 'b', buttons=[('continue', '继续')])
+        self.open()
+        self.close(0)
+        self.open()
+        ticket = self.f.panel[0][1]
+        self.assertEqual([[ticket, 'continue']], self.close(1))
+        self.lines('a', 'b', buttons=())
+        self.open()
+        self.assertEqual([], self.close(1))
+        self.assertIsNone(self.f.panel[0])
+        self.assertIsNone(self.open())
+
+    def test_nonsense_only_closes_it(self):
+        for line in (-1, 9):
+            self.open()
+            self.close(line)
+            self.assertIsNone(self.f.panel[0])
+        self.open()
+        self.f.act(0, 'dismiss', [self.f.panel[0][1]-1, 1])  # of the page before
+        self.assertIsNotNone(self.f.panel[0])
+
+
 class GoNow(Two):
     """The way to the next goal, pressed once in the journal."""
 
@@ -334,6 +439,17 @@ class GoNow(Two):
                 f.act(i, 'dismiss', f.panel[i] and f.panel[i][1])
             self.tick(2)
             self.assertEqual(not moved, self.far() > x+60)
+
+    def test_it_goes_on_outside_the_door(self):
+        f = self.f
+        for room, goes in ((OUTDOORS+1, True), (Z('windmill_meadow'), False)):
+            f.players[1]['region'] = room  # as if they had come out of there just now
+            f.act(1, 'goal', None)
+            f.stop(1)
+            f.players[1].update(region=TOWN, pos=center(20, 25))
+            x = self.far()
+            self.tick(2)
+            self.assertEqual(goes, self.far() > x+60, room)
 
     def test_walking_elsewhere_ends_it(self):
         self.f.act(1, 'axis', [0, 1])
