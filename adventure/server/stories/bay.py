@@ -15,11 +15,13 @@ from stories.bay_data import (AFTER, ASK, AUNT, BAY, BEFORE, BELL, BOX, BYE, CAR
                               PLACE, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, STORY, TABLE,
                               TABLE_DAY, TALK,
                               VILLAGERS, WAIT_AT, WATER_REACH, WEST, WON)
+from stories.bay_folk import HOSTS_AT, KEYS, REFUGE, BayFolk
 from stories.bay_scenes import BayScenes, bay_hush
 from stories.bay_talks import BayTalks
 from stories.episode import Episode, Once
+from stories.homes_data import HOSTS
 from world.places import SPOTS
-from world.regions import TOWN, VILLAGE_PIER, center
+from world.regions import TILE, TOWN, VILLAGE_PIER, center
 
 
 def register(places):
@@ -43,11 +45,13 @@ def register(places):
     for key, name, at in zip(HOUSES, HOUSE_NAME,
                              ((45, 29), (51, 29), (57, 29), (43, 36), (59, 35))):
         spot(key, BAY, *at, name, transient=True)
+    for key, home, at in zip(KEYS, HOSTS_AT, REFUGE):
+        spot(key, BAY, *at, HOSTS[home][3], 'story')
     spot(BOX, HOLD, 1, 6, '木箱')
     spot(BELL, HOLD, 9, 6, '铜钟')
 
 
-class BayStory(BayScenes, BayTalks):
+class BayStory(BayScenes, BayTalks, BayFolk):
     def init_bay(self):
         self.bay_scene = None  # scene: dict(kind, at, seats)
         self.bay_beam = None  # the current beam: dict(n, at, lane, charge, sweep, px)
@@ -71,6 +75,7 @@ class BayStory(BayScenes, BayTalks):
         self.bay_away = [False, False]  # left the bay since the farewell
         self.bay_empty = False  # everyone has been on another map since the farewell
         self.bay_left = None  # when Gyarados agreed to come along
+        self.init_bay_folk()
 
     def bay_rescued(self):
         return sum(k in self.flags for k in SITES)
@@ -176,6 +181,8 @@ class BayStory(BayScenes, BayTalks):
 
     def bay_visible(self, key):
         phase = self.bay_phase()
+        if key in KEYS:
+            return not self.bay_indoors(KEYS.index(key))
         if key == GYARADOS:
             # Nobody can get near it before all rescues; and once a player of an old save caught
             # it, it is no longer in the sea.
@@ -207,7 +214,12 @@ class BayStory(BayScenes, BayTalks):
         button text where there is work to do.
         """
         k = point['id']
-        if k in VILLAGERS:
+        if k in KEYS:
+            n = KEYS.index(k)
+            x, y = self.bay_folk[n].pos
+            point.update(x=(x-TILE/2)/TILE, y=(y-TILE/2)/TILE, trainer=HOSTS[HOSTS_AT[n]][4],
+                         outfit=HOSTS[HOSTS_AT[n]][5], verb='对话', part=self.bay_folk[n].part)
+        elif k in VILLAGERS:
             look, outfit = LOOKS[k]
             point.update(trainer=look, outfit=outfit, verb='对话')
             at = self.bay_stand(k)
@@ -406,8 +418,8 @@ def ask_aunt(field, i):
 EPISODE = Episode(
     'bay', BayStory,
     register=register,
-    places=frozenset(STORY),
-    talks=frozenset(STORY),
+    places=frozenset({*STORY, *KEYS}),
+    talks=frozenset({*STORY, *KEYS}),
     once={
         INTRO: Once(still=burning),
         ASK: Once(still=burning),
@@ -436,7 +448,7 @@ EPISODE = Episode(
     resolve=lambda f, i, key, cmd: f.bay_resolve(i, key, cmd),
     talk=lambda f, i, resident: f.bay_talk_to(i, resident),
     start=lambda f: f.init_bay(),
-    tick=lambda f, dt: f.tick_bay(),
+    tick=lambda f, dt: (f.tick_bay_folk(dt), f.tick_bay())[1],
     shares={GYARADOS: JOINED},
     after_battle=lambda f, trial, outcome: f.bay_trial_result(trial, trial.site['id'], outcome),
     results={'bayStory': lambda f, i, key: f.bay_after_result(i, key)},

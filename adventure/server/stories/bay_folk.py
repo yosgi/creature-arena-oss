@@ -1,0 +1,142 @@
+"""The five hut owners of the fishing village, out of doors: where they flee to while it burns, how they
+work on their huts afterwards, and the soup they share once the last roof is mended.
+
+Each of them is in one place at a time. While somebody is out here, the same person is not at home
+(stories/homes.py asks bay_indoors). They walk on the server, round houses and never through them;
+web/bay.js draws them. Nothing here is saved: everything follows from the progress, the day and the hour.
+"""
+from math import dist
+
+from stories.bay_data import BAY, GYARADOS, HOUSES, RAIN, TABLE_DAY
+from stories.homes_data import HOSTS
+from world.places import SPOTS
+from world.regions import center, route
+from world.sky import RAIN as WET
+
+PACE = 44  # pixels per second
+SUPPER = 17, 20  # hours at the long table
+MORNING, NIGHT = 6, 20
+KEYS = tuple('bay_folk%d' % n for n in range(5))
+HOSTS_AT = tuple('home_bay%d' % n for n in range(5))  # the same people at home
+# In the lee of the wreck, more than two cells away from every lane of the beam.
+REFUGE = ((38, 29), (39, 30), (38, 30), (40, 31), (39, 31))
+# Beside the own door, never on its cell.
+WORK = ((44, 29), (52, 29), (58, 29), (42, 36), (60, 35))
+# Round the long table on the east shore.
+SEATS = ((57, 36), (58, 36), (60, 36), (58, 38), (60, 38))
+# What each of them says: during the fire, when the beam has stopped, on the first day, while the hut is
+# mended, at supper, and at night while there is no roof yet.
+WORDS = (
+    dict(burn=('锅还在灶上呢。……算了，锅会等我的。', '人数过了，一个不少。我数了三遍。'),
+         ready=('你们听，不响了。',),
+         ash=('灶台还在！灶台在，家就在。', '今晚先喝姜汤，用我抢出来的那只锅。'),
+         mend=('先修灶，再修墙。墙可以等，肚子不行。', '晚饭多煮了两碗。总会有人来的。'),
+         supper=('坐坐坐，碗不够就轮着用。', '今天的汤里有盐田的盐，有菜地的葱。'),
+         night=('今晚睡大船底下。它护过我们爷爷那一辈，也护我们。',)),
+    dict(burn=('我抱了一张网出来。最旧的那张，手自己挑的。', '那伙人的网，网眼小得连虾苗都漏不过去。那不是打鱼。'),
+         ready=('让我听听……是小鱼尾巴拍水的声音。',),
+         ash=('网烧了三张，线还有两团。够了。',),
+         mend=('他们修屋顶，我修网。都是补窟窿。', '歪的结别拆。歪的更牢。'),
+         supper=('我牙不好，豆腐都归我，说好了的。', '今天这桌子，比我那张网还大。'),
+         night=('老骨头睡沙子，正好，软的。',)),
+    dict(burn=('木头我不心疼。船上还有的是木头。', '别往街上走，梁要塌了。我听得出来。'),
+         ready=('停了。……我去看看还剩几根好梁。',),
+         ash=('这根能用，这根也能用。这根……留着烧汤。',),
+         mend=('我这间最难修，所以先修你们的。', '帮我听听：咚，还是哐？咚就对了。', '钉子要一下一下来。急的钉子会歪。'),
+         supper=('这桌子也是船板。你摸，边上还有个旧船号。', '吃完别走，桌腿有一根我还想再垫垫。'),
+         night=('躺在这儿看得见所有的屋顶。……看得见它们的窟窿。',)),
+    dict(burn=('我的贝壳没来得及拿。它们不怕火吧？', '最小的那只，叫声最尖。我听见了，在东边。'),
+         ready=('六只！我数的是六只！',),
+         ash=('找到一只贝壳！黑了一点，可是还有海的声音。',),
+         mend=('阿桥哥让我递钉子。一次递一根，这是规矩。', '窗户要开大一点，我跟他说好了。'),
+         supper=('我坐这儿，这儿看得见它。', '它闻到汤味了！你看水面，在冒泡。'),
+         night=('我不困。我在数星星有没有被烟熏掉几颗。',)),
+    dict(burn=('灯还亮着。灯亮着，船就知道往哪儿回。', '水桶都给阿满了。我看着这几个，一个也不许回去拿东西。'),
+         ready=('海静下来了。三十年没见它这么闹过。',),
+         ash=('灯碎了。先挂个灯笼，船今晚还要回来。',),
+         mend=('屋顶先不急，先把窗台修好。灯得有地方站。',),
+         supper=('我喝一碗就走，灯还等着我点呢。', '往东看，那条水路多亮。以前可没人坐在这儿看。'),
+         night=('我不睡，我看着。你们睡。',)),
+)
+
+# Said at supper instead of the lines about the big one in the bay, once it travels with the trainers.
+AWAY = {3: ('它不在，水面好平。我给它留了一碗，凉了我就替它喝。',)}
+
+
+class Neighbour:
+    def __init__(self, n):
+        self.n, self.pos, self.goal, self.path, self.turn, self.part = n, center(*REFUGE[n]), None, [], [0, 0], ''
+
+
+class BayFolk:
+    """Mixed into BayStory."""
+
+    def init_bay_folk(self):
+        self.bay_folk = [Neighbour(n) for n in range(5)]
+        for who in self.bay_folk:
+            self.bay_folk_settle(who)
+
+    def bay_folk_part(self, n):
+        """What this one does now; '' at home."""
+        if not self.bay_calm():
+            return 'ready' if self.bay_cleared() else 'burn'
+        if RAIN not in self.flags and not self.bay_legacy():
+            return 'ready'
+        hour, days = self.life.hour(self.now), self.bay_days()
+        if days >= TABLE_DAY and SUPPER[0] <= hour < SUPPER[1] and self.sky not in WET:
+            return 'supper'
+        if self.bay_state(n) == 'fixed':
+            return ''
+        if not MORNING <= hour < NIGHT:
+            return 'night'
+        return 'mend' if days else 'ash'
+
+    def bay_folk_goal(self, n, part):
+        return {'': (SPOTS[HOUSES[n]]['x'], SPOTS[HOUSES[n]]['y']), 'mend': WORK[n], 'ash': WORK[n],
+                'supper': SEATS[n]}.get(part, REFUGE[n])
+
+    def bay_folk_settle(self, who):
+        who.part = self.bay_folk_part(who.n)
+        who.goal = self.bay_folk_goal(who.n, who.part)
+        who.pos, who.path = center(*who.goal), []
+
+    def tick_bay_folk(self, dt):
+        here = self.bay_here()
+        for who in self.bay_folk:
+            if not here:
+                self.bay_folk_settle(who)
+                continue
+            if any(self.panel[i] and self.panel[i][0] == KEYS[who.n] for i in here):
+                continue  # nobody walks off in the middle of a talk
+            part = self.bay_folk_part(who.n)
+            goal = self.bay_folk_goal(who.n, part)
+            if part != who.part:
+                who.part, who.turn = part, [0, 0]
+            if goal != who.goal:
+                path = route(who.pos, center(*goal), BAY, travel=True)
+                who.goal, who.path = goal, path or [center(*goal)]
+            left = PACE*dt
+            while who.path and left > 0:
+                q = who.path[-1]
+                gap = dist(who.pos, q)
+                if gap <= left:
+                    who.pos, left = list(q), left-gap
+                    who.path.pop()
+                else:
+                    who.pos = [a+(b-a)*left/gap for a, b in zip(who.pos, q)]
+                    left = 0
+
+    def bay_indoors(self, n):
+        """Whether the owner of hut n is at home. On the way there they are still out."""
+        who = self.bay_folk[n]
+        return not who.part and not who.path
+
+    def bay_folk_words(self, i, n):
+        who = self.bay_folk[n]
+        part = who.part or 'mend'
+        lines = AWAY[n] if part == 'supper' and n in AWAY and self.shared_story_claimed(GYARADOS) else WORDS[n][part]
+        return ((HOSTS[HOSTS_AT[n]][3], lines[max(0, who.turn[i]-1) % len(lines)]),)
+
+    def bay_folk_heard(self, i, n):
+        self.bay_folk[n].turn[i] += 1
+

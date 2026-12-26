@@ -3,6 +3,7 @@ from math import dist
 
 from creatures.field_data import FORMS, ability
 from i18n import listing, say
+from stories.bay_folk import KEYS
 from stories.bay_data import (AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUNT_MORE, BACK, BAY,
                               BELL, BOX, BOX_LINES, BYE, CARP, DOUSED, DOWN,
                               DOWN_LINES, EAST, EAST_FIRST, EAST_MORE, ELDER, FAREWELL,
@@ -21,6 +22,8 @@ class BayTalks:
     def bay_inspect(self, i, key):
         """Work by hand starts at once without a dialogue; everything else opens one."""
         self.bay_mode[i] = None
+        if key in KEYS:
+            self.bay_folk_heard(i, KEYS.index(key))
         if key in SITES and key+WON in self.flags and key not in self.flags:
             return self.bay_tug(i, key)
         if key == FIRE and ability(self.players[i]['lead']) == '渡水':
@@ -78,6 +81,8 @@ class BayTalks:
         elif key == AUNT:
             rows = self.bay_aunt(i)
             more = AUNT_MORE if rows is AUNT_LINES else ()
+        elif key in KEYS:
+            rows = self.bay_folk_words(i, KEYS.index(key))
         elif key == MAN:
             rows = self.bay_man(i)
         elif key == ELDER:

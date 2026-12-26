@@ -661,7 +661,8 @@ function villager(art, c, objects, b, s, now, t, people) {
     s.pour = lap >= .42 && lap < .52
   }
   const m = glide(s.id, ...goal, speed, t), at = [m.x, m.y]
-  const face = m.moving ? m.face : near ? toward(near, ...at) : s.id === 'bay_elder' && b.phase !== 'burn' ? toward([px(51.4), px(39)], ...at) : burning ? toward([px(51.4), px(39)], ...at) : 0
+  const table = s.part === 'supper' && !m.moving && !near
+  const face = m.moving ? m.face : table ? toward([px(59), px(37)], ...at) : near ? toward(near, ...at) : s.id === 'bay_elder' && b.phase !== 'burn' ? toward([px(51.4), px(39)], ...at) : burning ? toward([px(51.4), px(39)], ...at) : 0
   const cheer = wet && !b.scene?.done && t % 1.1 < .45 ? Math.sin(t % 1.1 / .45 * Math.PI) * 6 : 0
   objects.push([m.y, () => {
     const [x, y] = at
@@ -743,7 +744,7 @@ export function stage(art, c, objects, trip, view, people, t, minutes, front) {
   for (const key of [WEST, MAST, EAST]) grunt(art, c, objects, b, key, now, t, people)
   dinghy(art, c, objects, b, now, t)
   doorman(art, c, objects, b, now, t, people)
-  for (const s of trip.spots) if (s.id === 'bay_aunt' || s.id === 'bay_man' || s.id === 'bay_elder') villager(art, c, objects, b, s, now, t, people)
+  for (const s of trip.spots) if (s.id === 'bay_aunt' || s.id === 'bay_man' || s.id === 'bay_elder' || s.id.startsWith('bay_folk')) villager(art, c, objects, b, s, now, t, people)
   if (D) {
     objects.push([D.y, () => dragon(art, c, D, t)])
     if (D.plank !== undefined || b.phase === 'rain' && b.step >= 1) {
