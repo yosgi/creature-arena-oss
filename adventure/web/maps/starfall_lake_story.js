@@ -25,7 +25,7 @@ export function along(way, seconds, speed) {
   for (let n = 1; n < way.length; n++) {
     const [a, b] = way[n - 1], [u, v] = way[n], far = Math.hypot(u - a, v - b)
     const face = (Math.round(Math.atan2(a - u, v - b) * 4 / Math.PI) + 8) % 8
-    if (left < far) return [a + (u - a) * left / far, b + (v - b) * left / far, face, true]
+    if (left < far) return [a + (u - a) * left / far, b + (v - b) * left / far, face, seconds > 0]
     left -= far
     if (n === way.length - 1) return [u, v, face, false]
   }
@@ -115,11 +115,13 @@ function ripples(c, x, y, now, moving) {
 const HOP = .45 // seconds of a start or a nudge
 const hop = (now, from, high) => (from != null && now >= from && now < from + HOP ? Math.sin((now - from) / HOP * Math.PI) * high : 0)
 function figure(E, name, walk, now) {
-  const { art, c, objects, ids, t } = E, lake = E.trip.lake, s = lake.scene
+  const { art, c, objects, t } = E, id = 'wild_' + name, lake = E.trip.lake, s = lake.scene
   const [x, y, face, moving] = along(walk.path, now - walk.at, walk.speed), begun = now >= walk.at
   // Before its first step on a way it looks at them; afterwards as the server says, or at them again.
-  const looks = moving ? face : begun && walk.face != null ? walk.face : faceTo(x, y)
-  const picture = art.imgs[ids[name] + 'Idle'], scale = name === 'lapras' ? .9 : placeScale(...KIND[name], picture?.bounds)
+  // What it looks at when it has arrived in the middle of a scene; when that is over it turns to them.
+  const at = begun && walk.face != null && s && s.kind !== 'come' ? walk.face : null
+  const looks = moving ? face : at ?? faceTo(x, y)
+  const picture = art.imgs[id + 'Idle'], scale = name === 'lapras' ? .9 : placeScale(...KIND[name], picture?.bounds)
   // On its island it stands on grass.
   const water = name !== 'ampharos' && !(x > 672 && x < 864 && y > 264 && y < 384), leaves = name === 'suicune' && s?.kind === 'part'
   let up = 0, down = 0, near = 0
@@ -140,7 +142,10 @@ function figure(E, name, walk, now) {
     const lean = near * (looks === 2 ? -4 : looks === 6 ? 4 : 0), bob = water && !moving ? Math.sin(t * 2 + x) * 1.2 : 0
     // What is under the water line of a creature that lies low is not to be seen.
     if (down) { c.beginPath(); c.rect(x - 60, y - 90, 120, 92); c.clip() }
-    art.sprite(ids[name], x + lean, y + bob - up + down, looks, moving ? 'Walk' : 'Idle', scale)
+    // Its usual idle picture stretches both arms: here it stands and listens, and only breathes.
+    const calm = name === 'ampharos' && !moving
+    if (calm) { c.translate(x, y); c.scale(1, 1 + Math.sin(t * 2.2) * .012); c.translate(-x, -y) }
+    art.sprite(id, x + lean, y + bob - up + down, looks, moving ? 'Walk' : 'Idle', scale, calm ? 0 : undefined)
     c.restore()
   }])
 }
@@ -230,6 +235,8 @@ export function scene(E) {
   const { art, c, trip, t, objects } = E
   if (trip?.lakeFolk) { fence(E); carp.draw(E, clock({ now: trip.lakeFolk.clock }, t)) }
   for (const s of trip?.spots || []) if (PEOPLE.has(s.id)) person(art, objects, s, t)
+  // In the easter egg the brothers are drawn by world/eggs.js; their rods and buckets stay where they are.
+  for (const [id, a] of Object.entries(trip?.eggs?.scene?.cast || {})) if (id === 'lake_bobber' || id === 'lake_sinker') objects.push([a.at[1] - .5, () => DOING.fish(art, { id }, ...a.at, t)])
   const lake = trip?.lake
   if (!lake) return
   const { cells } = lake, now = clock(lake, t), s = lake.scene

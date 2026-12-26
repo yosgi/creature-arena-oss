@@ -1,9 +1,9 @@
 """Starfall Lake: its people at different hours, and the rescue in the cove step by step."""
 from stories.lake_data import LAKE, NET_SPOT
-from stories.lake_stage import ASKED, CAME, FIRST, HEARD, HOME, KNOT, NET, SEEN, SWUM
+from stories.lake_stage import AFTER as WALKS, ASKED, CAME, FIRST, HEARD, HOME, KNOT, NET, SEEN, SWUM
 from world.regions import center
 
-STEPS = (SEEN, FIRST, HOME, HEARD, CAME, *KNOT, NET, 'spring', 'lake_freed', SWUM, ASKED)
+STEPS = (SEEN, FIRST, *WALKS, HEARD, CAME, *KNOT, NET, 'spring', 'lake_freed', SWUM, ASKED)
 
 
 def ready(s, x, y, hour=10, sky='晴', done=()):
@@ -26,7 +26,7 @@ def ready(s, x, y, hour=10, sky='晴', done=()):
     return f
 
 
-BEFORE = {SEEN: '1', FIRST: '1', HOME: '1', HEARD: '1'}
+BEFORE = {SEEN: '1', FIRST: '1', **dict.fromkeys(WALKS, '1'), HEARD: '1'}
 AFTER = {**BEFORE, CAME: 'gone', KNOT[0]: '1', KNOT[1]: '1', NET: '1', 'spring': '1', 'lake_freed': '1', SWUM: '1', ASKED: '1'}
 
 
@@ -49,18 +49,37 @@ def comes(s):
     f.unseen = [0, 0]
 
 
-def moon(n, hour=10):
+def parts(photo=True, hour=10, sky='晴'):
+    """The battle is over: Ampharos comes running, Suicune goes."""
     def play(s):
-        f = ready(s, 41, 22, hour, done={**AFTER, 'lake_moon': f'{n-1}:-1'})
-        f.unseen = [0, 0]
+        f = ready(s, 15, 23, hour, sky, done={SEEN: '1', FIRST: '1'})
+        f.flags.pop('tide_photo', None)
+        if photo:
+            f.flags['tide_photo'] = '1'
+        f.sky = sky
+    return play
+
+
+def carp(n, form='magikarp', hour=10):
+    """The nth jump, with that partner in front: press at the boardwalk."""
+    def play(s):
+        f = ready(s, 38, 22, hour, done={**AFTER, 'lake_leaps': str(n-1)})
+        f.lake_visit = None
+        s.lead(form)
+        f.gains = [None, None]
     return play
 
 
 SCENES = {
     'lake_come': comes,
-    'lake_moon1': moon(1),
-    'lake_moon2': moon(2),
-    'lake_moon3': moon(3),
+    'lake_part': parts(),
+    'lake_part_light': parts(photo=False),
+    'lake_part_night': parts(hour=22),
+    'lake_part_rain': parts(sky='小雨'),
+    'lake_carp1': carp(1),
+    'lake_carp2': carp(2),
+    'lake_carp3': carp(3),
+    'lake_gyarados': carp(1, 'gyarados'),
     'lake_come_rain': lambda s: (comes(s), setattr(s.f, 'sky', '小雨')),
     'lake_men_night': lambda s: (cove(**{CAME: 'out'})(s), s.clock(22)),
     'lake_men_rain': lambda s: (cove(**{CAME: 'out'})(s), setattr(s.f, 'sky', '小雨')),

@@ -661,7 +661,7 @@ class Life:
     def cast_view(self, f, i):
         """The cell where the float would land if this trainer fished now, or None."""
         from activities.casting import landing
-        return None if self.lines[i] or f.solo and i or f.held(i) else landing(f, i)
+        return None if self.lines[i] or f.solo and i or f.held(i) or f.panel[i] else landing(f, i)
 
     def spent_view(self, f, i):
         """The trees and rocks beside this trainer that were searched a moment ago."""

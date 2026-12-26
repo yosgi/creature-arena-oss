@@ -3,8 +3,9 @@
 // usual picture, moved on an arc, with its shadow on the water and a splash.
 const T = 24, px = v => v * T + 12
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
-const HIGH = [0, 26, 52, 92, 92] // how high each jump goes: the planks, the rail, over everything
+const HIGH = [0, 24, 46, 74, 74] // how high each jump goes: the planks, the rail, over everything
 const BOARDS = 24 * T // the south edge of the planks
+const LITTLE = 'wild_magikarp'
 const LITTLE_WAY = [[34, 2], [-34, 2]] // over the back, from one side to the other
 const mix = (a, b, k) => a + (b - a) * k
 
@@ -42,7 +43,7 @@ function flies(art, c, id, x, y, up, face, turn, scale, shiny, phase) {
 const shadow = (art, c, x, y, up) => { c.save(); c.globalAlpha = .32 - Math.min(.16, up / 600); art.oval(x, y, 11 - up / 22, 4 - up / 60, '#16233f'); c.restore() }
 
 function carp(E, leap, age) {
-  const { art, c, objects, ids } = E, [into, out, land, up] = leap.times, o = jumper(leap, age), id = ids[leap.form]
+  const { art, c, objects } = E, [into, out, land, up] = leap.times, o = jumper(leap, age), id = 'wild_' + leap.form
   const [, south, north] = leap.way.map(p => p.map(px)), end = leap.n >= 3 ? north : [south[0] + 34, south[1]]
   objects.push([-2, () => {
     if (o.under) { c.save(); c.globalAlpha = .4; art.oval(o.x, o.y, 12, 5, '#c4512f'); art.oval(o.x, o.y - 1, 8, 3, '#e88a4a'); c.restore() }
@@ -66,14 +67,15 @@ function carp(E, leap, age) {
 }
 
 function river(E, leap, age) {
-  const { art, c, objects, ids } = E, [into, rises, there] = leap.times, [at, rest] = leap.way.map(p => p.map(px)), id = ids[leap.form]
+  const { art, c, objects } = E, [into, rises, there] = leap.times, [at, rest] = leap.way.map(p => p.map(px)), id = 'wild_' + leap.form
   const back = age > rises, k = back ? 1 - clamp((age - rises) / (there - rises)) : clamp(age / into)
   const x = mix(at[0], rest[0], k), y = mix(at[1], rest[1], k), up = k < 1 ? Math.sin(k * Math.PI) * 14 : 0, low = k < 1 ? 0 : clamp((age - into) / .5) * 9
   objects.push([y, () => {
     c.save()
     // It lies low: what is under the water line is not to be seen.
     if (k === 1) { c.beginPath(); c.rect(x - 70, y - 120, 140, 122); c.clip() }
-    art.sprite(id, x, y - up + low, k < 1 ? (back ? 0 : 4) : 2, k < 1 ? 'Walk' : 'Idle', sizeOf(art, id, 62), null, leap.shiny)
+    // On the planks it is as large as behind its trainer; in the water it unrolls.
+    art.sprite(id, x, y - up + low, k < 1 ? (back ? 4 : 0) : 2, k < 1 ? 'Walk' : 'Idle', sizeOf(art, id, mix(38, 56, k)), undefined, leap.shiny)
     c.restore()
     if (k === 1) { c.save(); c.strokeStyle = '#e2f5ff'; c.lineWidth = 1.3; const q = age * .5 % 1; c.globalAlpha = .6 * (1 - q); c.beginPath(); c.ellipse(x, y + 1, 26 + q * 16, 6 + q * 6, 0, 0, 7); c.stroke(); c.restore() }
     splash(art, c, ...rest, age - into, 1)
@@ -85,7 +87,7 @@ function river(E, leap, age) {
     objects.push([y + 8, () => {
       const u = rest[0] + mix(a[0], b[0], clamp(q)), v = rest[1] + 5
       if (q > -.8 && q < 0) { c.save(); c.globalAlpha = .4 * (q + .8) / .8; art.oval(rest[0] + a[0], v, 7, 3, '#c4512f'); c.restore() }
-      if (q >= 0 && q < 1) { const high = Math.sin(q * Math.PI) * 50; shadow(art, c, u, v, high); flies(art, c, ids.magikarp, u, v, high, 2, mix(.6, -.6, q), sizeOf(art, ids.magikarp, 21), false, age * 3) }
+      if (q >= 0 && q < 1) { const high = Math.sin(q * Math.PI) * 50; shadow(art, c, u, v, high); flies(art, c, LITTLE, u, v, high, 2, mix(.6, -.6, q), sizeOf(art, LITTLE, 21), false, age * 3) }
       splash(art, c, rest[0] + a[0], v, age - from, .4)
       splash(art, c, rest[0] + b[0], v, age - from - leap.air, .5)
     }])
@@ -125,7 +127,7 @@ const high = ({ art, c }, w, h) => {
 }
 const back = ({ art, c }, w, h) => {
   lakeside(art.rect, w, h, false)
-  const id = 'wild_magikarp'
+  const id = LITTLE
   if (!art.imgs[id + 'Idle']?.bounds) { art.loadWild?.(['magikarp'], ['Idle']).catch(() => {}); return false }
   splash(art, c, 34, 84, .35, .5); splash(art, c, 126, 84, .35, .5)
   for (const [x, y, turn] of [[44, 52, .5], [80, 34, 0], [116, 52, -.5]]) flies(art, c, id, x, y, 0, 2, turn, sizeOf(art, id, 19), false, 0)

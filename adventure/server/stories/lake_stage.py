@@ -39,8 +39,8 @@ STARTS = 1.1  # seconds the rings run ahead of Suicune
 RUSH = 3.4  # seconds Ampharos runs at most
 # After it has arrived: the lightning, Suicune turns, and the talk begins when it is far out on the lake.
 STRIKE, TURNS, FAR = .35, 1.5, 4.6
-STAYS = 1.2  # seconds Ampharos stands with them after the talk
-HEARS = 3.2  # and until they hear the noise from the spring
+STAYS = .9  # seconds Ampharos stands with them after the talk
+HEARS = 1.9  # and until they hear the noise from the spring
 BY_THE_WALK = ('come', 'part', 'near')  # scenes on the west boardwalk; the others are at the net
 NEAR = 11*TILE  # whoever is this near watches
 STEP = 92  # pixels per second to one's place
@@ -143,6 +143,12 @@ class LakeStage(LakeWalks):
         s = self.lake_scene
         return bool(self.lake_rides[i] or self.lake_go[i] or s and i in s['seats'] and self.now < s['holds']
                     or any(tie and tie['seat'] == i for tie in self.lake_ties))
+
+    def lake_leads(self, i):
+        """Whether nothing but the story is offered to this trainer: during its scenes and talks, and in the
+        moments between them."""
+        return bool(self.lake_held(i) or self.players[i]['region'] == LAKE and self.panel[i]
+                    or FIRST in self.flags and HEARD not in self.flags and self.lake_near(i, FRONT))
 
     def lake_scenes(self):
         """What goes on now, as (name, since when, cell)."""
@@ -289,6 +295,16 @@ class LakeStage(LakeWalks):
         self.lake_suicune_goes(there+TURNS, GAIT['suicune'])
         self.lake_play('part', seats, there+FAR, flash=self.now+there+STRIKE, bolt=center(*BOLT))
 
+    def lake_parted(self, seats):
+        self.lake_mark(LEFT)
+        self.lake_look_at_dragon(seats)
+
+    def lake_look_at_dragon(self, seats):
+        for i in seats:
+            x, y = self.players[i]['pos']
+            self.players[i]['face'] = self.lake_heading(self.lake_dragon[0]-x, self.lake_dragon[1]-y)
+            self.changes[i] += 1
+
     def lake_nears(self, at):
         """The step closer, when it knows them; else it looks back to where it came from."""
         seats = self.lake_audience(at)
@@ -296,10 +312,7 @@ class LakeStage(LakeWalks):
             return
         knows = 'tide_photo' in self.flags
         takes = self.lake_dragon_nears(GAIT['closer']) if knows else self.lake_send(DRAGON, [center(*at)], 1, face=6)
-        there = self.lake_dragon
-        for i in seats:
-            x, y = self.players[i]['pos']
-            self.players[i]['face'] = self.lake_heading(there[0]-x, there[1]-y)
+        self.lake_look_at_dragon(seats)
         self.lake_play('near', seats, takes+1.3, touch=self.now+takes if knows else None)
 
     def lake_dragon_here(self):
@@ -439,7 +452,7 @@ class LakeStage(LakeWalks):
                 for i in s['seats']:
                     self.changes[i] += 1
                 over = dict(come=self.lake_came, men=self.lake_men_out, swim=self.lake_swum,
-                            part=lambda _: self.lake_mark(LEFT), near=lambda _: self.lake_mark(NEARED)).get(s['kind'])
+                            part=self.lake_parted, near=lambda _: self.lake_mark(NEARED)).get(s['kind'])
                 if over:
                     over(here)
         else:
@@ -472,7 +485,7 @@ class LakeStage(LakeWalks):
         """For the browser, in the clock of the server."""
         flags, s = self.flags, self.lake_scene
         out = dict(now=round(self.now, 2), water='clear' if NET in flags else 'dark', cells=CELLS,
-                   who=self.lake_figures(), held=[i for i in range(2) if self.lake_held(i)])
+                   who=self.lake_figures(), held=[i for i in range(2) if self.lake_leads(i)])
         if s:
             out['scene'] = {k: round(s[k], 2) if k in ('at', 'till', 'flash', 'touch') and s[k] else s[k]
                             for k in ('kind', 'at', 'till', 'seats', 'paths', 'flash', 'bolt', 'touch') if k in s}

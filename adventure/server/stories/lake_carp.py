@@ -20,7 +20,7 @@ CARP = 'leaping_carp'
 BOBBER, SINKER = 'lake_bobber', 'lake_sinker'
 AT = (38, 22)  # on the planks, where the rail in the south is open
 SOUTH, NORTH = (38, 25), (38, 19)  # the water on both sides
-REST = (38.5, 19.5)  # where Gyarados lies
+REST = (39.4, 26.6)  # where Gyarados lies
 MOST = 3  # notches on the post
 AIR = {1: 1.0, 2: 1.25, 3: 1.7, 4: 1.7}  # seconds in the air
 SWIM = .9  # seconds under water before it comes back to the planks
@@ -111,8 +111,8 @@ for _n, _steps in BLOCKS.items():
     CARPS += _steps
 
 GYARADOS = (
-    eggs.go(eggs.PARTNER, 38, 21), eggs.face(eggs.PARTNER, 'north'), eggs.wait(.4), eggs.run(dives), eggs.wait(1),
-    eggs.together(eggs.face(BOBBER, 'west'), eggs.face(SINKER, 'west')),
+    eggs.go(eggs.PARTNER, *AT), eggs.face(eggs.PARTNER, 'south'), eggs.wait(.4), eggs.run(dives), eggs.wait(1),
+    eggs.face(BOBBER, 'south'), eggs.face(SINKER, 'west'),
     eggs.together(eggs.emote(BOBBER, 'alert', 1.2), eggs.emote(SINKER, 'alert', 1.2)),
     eggs.line('B', '它把背放低了。……后面有好多小的！'), eggs.wait(1.6), eggs.sound('clap'),
     eggs.together(eggs.pose(BOBBER, 'hop', 1.2), eggs.pose(SINKER, 'hop', 1.2),
@@ -167,4 +167,4 @@ class LakeCarp:
         leap = self.lake_leap
         out = dict(leap, at=round(leap['at'], 2))
         return dict(out, times=times(leap['n']), way=[AT, SOUTH, NORTH]) if leap['n'] else dict(
-            out, times=[HOP, UP_AGAIN, UP_AGAIN+HOP], way=[(38, 21), REST], little=LITTLE, air=LITTLE_AIR)
+            out, times=[HOP, UP_AGAIN, UP_AGAIN+HOP], way=[AT, REST], little=LITTLE, air=LITTLE_AIR)
