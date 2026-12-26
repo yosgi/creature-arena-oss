@@ -48,7 +48,8 @@ ARCHES = {
 
 # Moored boats, swum around: (x, y of the waterline in pixels, half the width, half the depth). The
 # ferry's row takes in the basin behind it, a narrow dead end between the landing stage and the gym.
-MOORED = {'tide_town': [(1286, 974, 50, 12), (704, 950, 28, 9), (943, 920, 79, 56), (318, 950, 28, 9), (1262, 922, 28, 9)]}
+MOORED = {'tide_town': [(1286, 974, 50, 12), (704, 950, 28, 9), (943, 920, 79, 56), (318, 950, 28, 9), (1262, 922, 28, 9)],
+          'starfall_lake': [(396, 778, 56, 14)]}
 
 # Things to find in the water and on islets. Found once, and both players receive the item.
 # id, zone, cell, look, item, count, text, keepsake title (none: only the item)
