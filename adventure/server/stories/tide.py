@@ -5,6 +5,7 @@ lighthouse is decided for both. Saves still hold one entry per trainer.
 """
 
 from copy import deepcopy
+from dataclasses import replace
 from math import dist
 
 from activities import shop
@@ -816,6 +817,13 @@ CARDS = {
 }
 
 
+def going(talks):
+    """None of these talks fits, and none has a page, in a save where this story never began (panel below)."""
+    def still(once):
+        return lambda f, i: f.tide_story['active'] and (not once.still or once.still(f, i))
+    return {key: replace(once, still=still(once)) for key, once in talks.items()}
+
+
 def panel(field, i, key, ticket):
     return field.tide_point(i, key, ticket) if field.tide_story['active'] else None
 
@@ -936,7 +944,7 @@ EPISODE = Episode(
     'tide', TideStory,
     talks=frozenset(STORY_SPOTS),
     places=frozenset({'tide'}), dress=leader_words,  # the gym leader before the first battle
-    once={
+    once=going({
         'tide_opening': Once(),
         'tide_reveal': Once(still=lambda f, i: not f.tide_story['choice'][i],
                              ready=lambda f, i: f.tide_hear(), mark='tideStory'),
@@ -946,7 +954,7 @@ EPISODE = Episode(
         'meadow_result': Once(mark='meadowStory', still=lambda f, i: f.mead_there is None or i in f.mead_there),
         PRINT: Once(),
         SAME: Once(still=lambda f, i: bool(f.tide_story['letters'])),
-    },
+    }),
     again={
         'tide_quest': 'Uncle Qiao says it whenever he is asked',
         'meadow_mill': 'Xiaosui says it whenever she is asked',

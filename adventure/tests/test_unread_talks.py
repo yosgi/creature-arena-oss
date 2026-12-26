@@ -547,6 +547,24 @@ class Saved(Talks):
         f.load_unread([[['tide_reveal', 'tide_town', 2]]*2])
         self.assertEqual([[['tide_reveal', TOWN, 0]], []], f.unread)
 
+    async def test_no_talk_of_the_town_in_a_save_where_its_story_never_began(self):
+        """There is no page for it then: it is forgotten quietly, not opened and then dropped with an error."""
+        town = next(e for e in registry.EPISODES if e.name == 'tide')
+        for solo in (True, False):
+            for key in town.once:
+                with self.subTest(key, solo=solo):
+                    f = await self.start(solo)
+                    f.tide_story['active'] = False
+                    f.panel[:], f.unread[0] = [None, None], [[key, TOWN, 0]]
+                    self.assertEqual(key, saves.snapshot(self.room)['unread'][0][0][0])
+                    self.room.save()
+                    with self.assertNoLogs(level='ERROR'):
+                        await self.restart((0,) if solo else (0, 1))
+                        self.steps(3)
+                    self.assertFalse(self.field.tide_story['active'])
+                    self.assertIsNone(self.key())
+                    self.assertEqual([[], []], self.field.unread)
+
 
 class GoesBack(Talks):
     """An error in the room (rooms/rewind.py)."""
