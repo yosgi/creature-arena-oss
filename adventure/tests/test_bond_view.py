@@ -81,6 +81,20 @@ class BondView(unittest.TestCase):
         for x, y in boxes:
             self.assertTrue(4 <= x <= 516 and y >= 4)
 
+    def test_a_bubble_high_above_somebody_in_between_points_at_the_one_who_speaks(self):
+        """The usual tail ends right under the box; from far up it would point at whoever stands in between."""
+        near, below, far, right = self.run_node("""
+          out([b.tailOf(200,120,196,260,204,false), b.tailOf(200,120,240,260,204,true),
+               b.tailOf(200,120,150,310,204,false), b.tailOf(200,120,150,210,204,false)])""")
+        self.assertIsNone(near)
+        self.assertIsNone(below)
+        for (start, _, end), x in ((far, 310), (right, 210)):
+            self.assertTrue(200 < start[0] < 320 and start[1] < 150)  # it grows out of the box
+            self.assertLess(abs(end[0]-x), 10)
+            self.assertLess(abs(end[1]-204), 6)
+        self.assertLess(far[1][0], 310)  # it bends to the side with more of the box
+        self.assertGreater(right[1][0], 210)
+
     def test_the_count_of_a_race_keeps_off_the_upper_edge(self):
         got = self.run_node('''
           const c=new Proxy({},{get:(o,k)=>k==='measureText'?t=>({width:t.length*9}):o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
