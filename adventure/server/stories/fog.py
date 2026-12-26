@@ -204,7 +204,7 @@ class FogStory(FogApart, FogDream):
 
     def fog_aside(self, i):
         """While reading "the other side": which place the view should show."""
-        if not self.panel[i] or self.panel[i][0] != ASIDE:
+        if not (self.panel[i] and self.panel[i][0] == ASIDE or self.fog_over is not None and i == 0):
             return None
         return LEAD if self.fog_met(i) == GRANNY else GRANNY
 
@@ -524,9 +524,9 @@ class FogStory(FogApart, FogDream):
     def fog_holds(self, i):
         """Under the white, and in the quiet after an ending: nobody walks and no news opens. Never while there is
         still something to read, or nobody could close it."""
-        if self.panel[i] or self.offline[i]:
+        if self.panel[i] or self.offline[i] and not self.solo:
             return False
-        return self.fog_swept(i) or (self.now < self.fog_quiet and self.fog_near_bridge(i)
+        return self.fog_swept(i) or self.fog_led(i) or (self.now < self.fog_quiet and self.fog_near_bridge(i)
                                      and not any(q and q[0] == ENDING for q in self.panel))
 
     def fog_resolve(self, i, key, cmd):
@@ -652,6 +652,8 @@ class FogStory(FogApart, FogDream):
             out['dream'] = self.fog_dream_view()
         if self.fog_parting:
             out['part'] = {str(n): 'rise' if self.now-at < COVER+HOLD else 'lift' for n, at in self.fog_parting.items()}
+        if self.fog_arrives(i) or self.fog_led(i):
+            out['arrive'] = True
         if self.fog_hushed() and self.fog_near_bridge(i):
             out['hush'] = True
         if self.fog_rung:
@@ -709,8 +711,14 @@ class FogStory(FogApart, FogDream):
         # players can still start battles themselves.
         for i in here:
             self.grace[i] = max(self.grace[i], self.now+1)
+        if self.fog_meet is not None and self.fog_found():
+            self.fog_meet = None
+            if self.fog_free(0):
+                self.fog_tell(0, THIN_TALK)
         if THIN in self.flags:
             return
+        if not (self.solo and self.fog_met(0) and self.fog_free(0)):
+            self.fog_over = None
         if self.fog_apart() and self.invite:
             self.invite = None
         if self.fog_mate_at is None:
@@ -724,6 +732,7 @@ class FogStory(FogApart, FogDream):
                 # 1: the two came in together, 2: one without the other
                 self.seen[i][ENTER] = 1 if self.solo or len(here) == 2 and not any(HEARD[k] in self.flags for k in HEARD) and (
                     ENTER not in self.seen[1-i] or self.seen[1-i][ENTER] == 1) else 2
+                self.seen[i]['fog_due'] = 1
                 self.want_save = True
                 self.fog_tell(i, ENTER)
         if self.fog_talking():
@@ -731,6 +740,9 @@ class FogStory(FogApart, FogDream):
         if all(flag in self.flags for flag in HEARD.values()):
             self.flags[THIN] = '1'
             self.fog_record(THIN_LINE)
+            if self.solo and self.players[0]['region'] == WOODS:
+                self.changes[0] += 1
+                return self.fog_come_back()
             for i in self.fog_seats():
                 self.changes[i] += 1
                 if self.fog_free(i):
@@ -740,6 +752,9 @@ class FogStory(FogApart, FogDream):
             return
         if self.solo and self.fog_met(0) and self.fog_free(0):
             # The companion took the other way: show what happened there.
+            if not self.fog_go_over():
+                return
+            self.fog_over = None
             left = next(k for k in HEARD if HEARD[k] not in self.flags)
             self.fog_tell(0, ASIDE)
             self.flags[HEARD[left]] = '1'
@@ -808,10 +823,10 @@ EPISODE = Episode(
     resolve=lambda f, i, key, cmd: f.fog_resolve(i, key, cmd),
     touch=lambda f, i, key: f.fog_touch(i, key),
     actions_here=lambda f, i, z: f.fog_dream_buttons(i, z),
-    act=lambda f, i, action, value: f.fog_swept(i) and action not in READS or f.fog_dream_act(i, action, value),
+    act=lambda f, i, action, value: (f.fog_swept(i) or f.fog_arrives(i)) and action not in READS or f.fog_dream_act(i, action, value),
     holds=lambda f, i: f.fog_holds(i),
     bars=lambda f, i, gate: bool(f.fog_dream_role(i)),
-    seated=lambda f, i: f.fog_dream_still(i) or f.fog_swept(i),
+    seated=lambda f, i: f.fog_dream_still(i) or f.fog_swept(i) or f.fog_arrives(i),
     eggs=EGGS,
     start=lambda f: f.init_fog(),
     walls=lambda f, z: f.fog_walls(z),

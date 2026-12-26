@@ -1,6 +1,7 @@
 """The misty woods, "Whose home is the mist": out of sight while separated, two meetings, the
 shared choice, both endings, who hosts held days, saves and old saves.
 """
+import copy
 import json
 import shutil
 import subprocess
@@ -142,14 +143,29 @@ class Helpers(unittest.TestCase):
         self.look(0, LEAD)
         self.shut(0)
         if solo:
-            self.assertEqual(ASIDE, self.panel(0))
+            self.other_side()
             self.shut(0)
+            self.reunion()
         else:
             self.look(1, GRANNY)
             self.shut(1)
         self.assertIn(THIN, self.f.flags)
         for i in self.f.fog_seats():
             self.shut(i)
+
+    def other_side(self):
+        """Playing alone: the picture goes to where the companion is, then somebody speaks."""
+        self.assertIsNone(self.panel(0))
+        self.assertIn('aside', self.f.trip_view(0))
+        self.tick(2)
+        self.assertEqual(ASIDE, self.panel(0))
+
+    def reunion(self, dt=.1):
+        for _ in range(round(10/dt)):
+            if self.panel(0):
+                break
+            self.f.tick(dt)
+        self.assertEqual(THIN_TALK, self.panel(0))
 
     def choose(self, route, i=0):
         self.look(i, BRIDGE)
@@ -232,6 +248,9 @@ class Apart(Helpers):
         self.tick(3)
         self.assertFalse(self.hidden(0) or self.hidden(1))
         self.shut(1)
+        self.assertEqual({}, f.fog_parting)  # the slower one may read on for a little
+        self.assertTrue(f.fog_stage_view(1)['arrive'])
+        self.tick(6.2)
         # It rises first: nobody vanishes or jumps before it covers the whole picture.
         self.assertFalse(self.hidden(0) or self.hidden(1))
         self.assertEqual({'0': 'rise', '1': 'rise'}, f.fog_stage_view(0)['part'])
@@ -273,6 +292,7 @@ class Apart(Helpers):
                         self.put(i, (ENTRY[0]+i, ENTRY[1]))
                     f.tick(dt)
                     f.act(0, 'dismiss', None)
+                    f.act(1, 'dismiss', None)
                     f.tick(dt)
                     self.assertTrue(f.fog_parting)
                     f.act(0, 'axis', [1, 0])
@@ -341,6 +361,8 @@ class Apart(Helpers):
             self.put(i, (ENTRY[0]+i, ENTRY[1]))
         self.tick()
         self.shut(0)
+        self.tick(6.2)
+        self.assertTrue(f.fog_parting)
         f.offline[1] = True
         self.lift()
         self.assertEqual(center(*PARTED[LEAD]), list(f.players[0]['pos']))
@@ -368,6 +390,7 @@ class Apart(Helpers):
                 self.put(i, (ENTRY[0]+i, ENTRY[1]))
             self.tick()
             self.shut(0)
+            self.tick(6.2)
             self.assertTrue(self.f.fog_parting)
         f = self.reload(crossing)
         for i in (0, 1):
@@ -379,6 +402,52 @@ class Apart(Helpers):
         self.shut(1)
         self.lift()
         self.apart_for_real()
+
+    PRESSES = (('interact', 0), ('interact', dict(play='fw_bell0')), ('interact', [6, 22]), ('site', GRANNY), ('approach', 1),
+               ('goal', None), ('meet', None), ('duel', None), ('mark', None), ('axis', [-1, 0]), ('axis', [1, 0]),
+               ('move', [60, 588]), ('sneak', None), ('fish', None), ('rest', None), ('sign', 0), ('skill', 0),
+               ('throw', 1), ('challenge', 1), ('ride', None), ('lead', 0), ('bye', None), ('search', None))
+
+    def test_no_press_on_the_way_in_costs_anybody_the_talk(self):
+        """Either seat, every kind of press, at any moment from the first step off the bridge: the page still shows
+        the title card while the talk is open already. Both hear it from the first line, side by side."""
+        base = self.g
+        gate = next(g for g in GATES[LAKE] if g['to'] == WOODS)
+        for i in (0, 1):
+            self.put(i, (58, 24), LAKE)
+        self.tick()
+        for seat in (0, 1):
+            for action, value in self.PRESSES:
+                for step in (0, 1, 2, 5, 12, 25):
+                    for walker in (0, 1):
+                        with self.subTest(seat=seat, action=action, value=value, step=step, walker=walker):
+                            self.g = copy.deepcopy(base)
+                            f = self.f = self.g.field
+                            f.cross(walker, gate)
+                            for n in range(30):
+                                if n == step:
+                                    f.act(seat, action, value)
+                                f.tick(.1)
+                            self.assertEqual([ENTER, ENTER], [self.panel(i) for i in (0, 1)])
+                            self.assertEqual([1, 1], [f.seen[i][ENTER] for i in (0, 1)])
+                            self.assertEqual({}, f.fog_parting)
+                            self.assertEqual([WOODS]*2, [p['region'] for p in f.players])
+                            self.assertLess(dist(f.players[0]['pos'], f.players[1]['pos']), 60)
+                            self.assertIsNone(f.invite)
+
+    def test_who_passes_the_bridge_again_is_not_taken_a_second_time(self):
+        f = self.f
+        self.enter()
+        for save in ('now', 'old'):
+            with self.subTest(save):
+                if save == 'old':  # read before the mist took anybody away
+                    f.seen[1].pop('fog_parted')
+                for xy in ((9, 16), (8, 24), (5, 24)):
+                    self.put(1, xy)
+                    self.tick(1)
+                    self.assertEqual({}, f.fog_parting)
+                    self.assertEqual(center(*xy), list(f.players[1]['pos']))
+                    self.assertNotIn('arrive', f.fog_stage_view(1))
 
     def test_nobody_is_taken_from_the_middle_of_the_wood(self):
         """A save from before the mist took anybody."""
@@ -511,11 +580,13 @@ class Apart(Helpers):
                 self.assertFalse(f.companion_joins(0))
                 self.look(0, first)
                 self.shut(0)
-                self.assertEqual(ASIDE, self.panel(0))
+                self.other_side()
                 self.assertIn(words, f.actions(0)['text'])
                 self.shut(0)
-                self.assertEqual(THIN_TALK, self.panel(0))
                 self.assertFalse(self.hidden(0))
+                self.assertGreater(dist(f.players[0]['pos'], f.players[1]['pos']), 4*24)  # she comes out of the mist
+                self.reunion()
+                self.assertLess(dist(f.players[0]['pos'], f.players[1]['pos']), 3.4*24)
                 self.assertTrue(f.companion_joins(0))
 
     def test_wild_partners_do_not_pounce_during_the_story(self):

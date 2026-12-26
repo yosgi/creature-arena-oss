@@ -18,6 +18,9 @@ export const veiled = (trip, me) => {
   return m?.part?.[me] === 'rise' || m?.dream?.seats[me] !== undefined && ['back', 'forth'].includes(m.dream.phase)
 }
 
+// The story has the picture to itself: no buttons, no labels, and no key but for reading.
+export const bare = (trip, me) => veiled(trip, me) || hushed(trip) || !!trip?.misty?.arrive
+
 // Whether the ring round their feet is left out: nobody walks there.
 export const dreamHides = (trip, i) => { const role = dreamRole(trip, i); return !!role && !dreamOf(trip).walks?.includes(i) }
 
@@ -64,6 +67,7 @@ export function combing(art, c, u, v, t) {
 
 // ---- Over the picture ----
 let carried = null  // where the fox with the comb is drawn
+const LONGEST = 8 // seconds of white
 const covers = new Map(), sheets = new Map()
 const SCALE = 6
 function sheet(me, w, h) {
@@ -89,10 +93,14 @@ export function dreamVeil(art, c, trip, me, view, pos, t) {
   if (!d && !old && !part) return
   const a = old || { sweep: 0, white: 0, blind: 0, dusk: 0, gold: 0, t }, dt = clamp(t - a.t, 0, .1)
   a.t = t
+  // However long the server says so (a lost connection, a page left in the background): white for a few seconds only.
+  const white = part === 'rise' || d && ['back', 'forth'].includes(d.phase)
+  a.from = white ? a.from ?? t : null
+  const over = white && t - a.from > LONGEST
   const phase = d?.phase, evening = d?.kind === 'fog_evening', mine = !d || d.seats[me] !== undefined
   const near = (value, goal, seconds) => goal > value ? Math.min(goal, value + dt / seconds) : Math.max(goal, value - dt / seconds)
-  a.sweep = near(a.sweep, part === 'rise' ? 1 : 0, part === 'rise' ? 1.45 : 2)
-  a.white = near(a.white, mine && (phase === 'back' || phase === 'forth') ? 1 : 0, phase === 'back' ? (evening ? 1.4 : .7) : phase === 'forth' ? 1.5 : .8)
+  a.sweep = near(a.sweep, part === 'rise' && !over ? 1 : 0, part === 'rise' ? 1.45 : 2)
+  a.white = near(a.white, mine && !over && (phase === 'back' || phase === 'forth') ? 1 : 0, phase === 'back' ? (evening ? 1.4 : .7) : phase === 'forth' ? 1.5 : .8)
   if (mine && evening && d.placed && phase === 'back') a.blind = 1
   else if (phase !== 'walk') a.blind = near(a.blind, 0, 2.2)
   a.dusk = near(a.dusk, mine && d?.placed && phase !== 'dawn' && phase !== 'forth' ? (evening ? 1 : .45) : 0, 1.8)

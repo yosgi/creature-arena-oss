@@ -14,15 +14,20 @@ from stories.fog_data import (
     BELLS, ENTER, GATHERED, GRANNY, HAIR, HEARD, HOME, LEAD, LOST_AT, MATE_GRACE, MAY_GO, PATIENCE, RUNG, SENT_HOME, STRAYS, THIN,
     TUFTS, WOODS)
 from world.places import heading
-from world.regions import TILE, center
+from world.regions import TILE, center, route
 
 
 # The mist that takes them: it rises over the whole picture, they are somewhere else under it, and it lifts.
 COVER, HOLD, LIFT = 1.7, .9, 2.2
 BLINK = 4  # seconds a friend who stands on the bridge has to come back, before the other one is told to be alone
+SLOWER = 6  # seconds a trainer who has read it waits for the friend who still reads
 CROSSING = 20  # seconds the two may read before it rises in any case
+THERE = 1.9  # playing alone: seconds until the mist has shown the other side, before anybody speaks
+LIFTED, MET = 1.7, 9  # until it has lifted again and the companion comes walking; and when they are together at the latest
+BESIDE = 3.4*TILE  # she stops three cells away (field/walking.py)
+AWAY_FROM = 8*TILE  # how far out of the mist she comes
 ENTRY, BY_THE_BRIDGE = (5, 24), 9*TILE  # nobody is taken from further inside, as in a save from before
-PARTED = {LEAD: (30, 22), GRANNY: (10, 14)}  # some steps from each of the two talks
+PARTED = {LEAD: (30, 20), GRANNY: (10, 14)}  # some steps from each of the two talks
 
 
 class FogApart:
@@ -31,6 +36,9 @@ class FogApart:
     def init_fog_apart(self):
         self.fog_parting = {}  # seat -> since when the mist takes this trainer
         self.fog_came = None  # since when the two are on the way in together
+        self.fog_read = None  # since when one of them has read the talk at the bridge
+        self.fog_over = None  # playing alone: since when the view goes over to the companion
+        self.fog_meet = None  # and since when the two find each other again
         self.fog_blinked = None  # since when a friend in the woods has been without a connection
         self.fog_waited = [None, None]  # since when each trainer has been done and waits
         self.fog_going = [False, False]  # who may have the other talk as well
@@ -41,11 +49,24 @@ class FogApart:
         """The two have come off the bridge side by side, and the mist has not taken them yet."""
         return self.fog_came is not None
 
-    def fog_lost(self, i):
-        """This trainer has said the words at the bridge, and still stands there."""
+    def fog_at_bridge(self, i):
+        """In the woods by the bridge, and the mist has not taken this trainer yet."""
         p = self.players[i]
-        return bool(ENTER in self.seen[i] and 'fog_parted' not in self.seen[i] and not self.fog_met(i)
-                    and p['region'] == WOODS and dist(p['pos'], center(*ENTRY)) < BY_THE_BRIDGE and self.fog_free(i))
+        return bool('fog_parted' not in self.seen[i] and not self.fog_met(i) and THIN not in self.flags
+                    and p['region'] == WOODS and dist(p['pos'], center(*ENTRY)) < BY_THE_BRIDGE)
+
+    def fog_lost(self, i):
+        """This trainer has said the words at the bridge, and still stands there. fog_due: said since the mist takes
+        people away, so that nobody of an older save is swept off when they pass the bridge once more."""
+        return bool('fog_due' in self.seen[i] and self.fog_at_bridge(i) and self.fog_free(i))
+
+    def fog_arrives(self, i):
+        """From the first step off the bridge until the mist has taken them, this belongs to the story: a press that
+        was meant for the way out would close the talk before the page has shown it."""
+        if self.fights[i] or self.results[i] or not self.fog_at_bridge(i):
+            return False
+        return 'fog_due' in self.seen[i] or (ENTER not in self.seen[i] and (self.fog_on() or self.fog_waiting())
+                                             and self.fog_free(i))
 
     def fog_halt(self, i):
         """The feet only: Field.stop would also close what this trainer still reads."""
@@ -68,14 +89,21 @@ class FogApart:
         together = self.solo or len(here) == 2
         if self.fog_came is None and together and not any(ENTER in self.seen[i] for i in here) and all(map(self.fog_free, here)):
             self.fog_came = self.now
-        late = self.fog_came is not None and self.now-self.fog_came > CROSSING
-        for i in here:
-            if i not in self.fog_parting and (self.fog_lost(i) or late and 'fog_parted' not in self.seen[i]):
-                # Whoever has come with them is taken at the same time, also while still reading.
-                for n in here if self.fog_came is not None else (i,):
-                    if 'fog_parted' not in self.seen[n]:
-                        self.fog_parting.setdefault(n, self.now)
-                        self.fog_halt(n)
+        done = [i for i in here if i not in self.fog_parting and self.fog_lost(i)]
+        if self.fog_came is None:
+            self.fog_read = None
+            taken = done
+        else:
+            # Together: when both have read it. The mist waits a little for the slower one, and never for long.
+            if done and self.fog_read is None:
+                self.fog_read = self.now
+            late = self.now-self.fog_came > CROSSING or self.fog_read is not None and self.now-self.fog_read > SLOWER
+            reading = [i for i in here if 'fog_parted' not in self.seen[i] and i not in done]
+            taken = here if late or done and not (reading and together and not self.solo) else []
+        for i in taken:
+            if i not in self.fog_parting and 'fog_parted' not in self.seen[i]:
+                self.fog_parting[i] = self.now
+                self.fog_halt(i)
         if self.fog_came is not None and not self.fog_parting and not together:
             self.fog_came = None  # one of them has gone back or lost the connection
         for i, at in list(self.fog_parting.items()):
@@ -88,6 +116,7 @@ class FogApart:
         """Under the white: one is in the middle of the wood, the other at its edge."""
         p, q = self.players[i], self.players[1-i]
         self.seen[i]['fog_parted'] = 1
+        self.seen[i].pop('fog_due', None)
         self.fog_came = None
         self.want_save = True
         for n in (0, 1):
@@ -109,6 +138,44 @@ class FogApart:
     def fog_swept(self, i):
         """Nobody walks while the mist covers everything."""
         return i in self.fog_parting and self.now-self.fog_parting[i] < COVER+HOLD
+
+    # ---- Playing alone: the other side, and the way back ----
+    def fog_go_over(self):
+        """True once the picture has arrived where the companion is."""
+        if self.fog_over is None:
+            self.fog_over = self.now
+            self.fog_halt(0)
+            self.changes[0] += 1
+        return self.now-self.fog_over >= THERE
+
+    def fog_come_back(self):
+        """The companion stands a little way off in the thinning mist, on the way from where she was."""
+        p, q = self.players
+        self.fog_meet = self.now
+        for i in (0, 1):
+            self.fog_halt(i)
+        other = GRANNY if self.fog_met(0) == LEAD else LEAD
+        walls, spot = self.walls(1, WOODS), None
+        at, left = p['pos'], AWAY_FROM
+        for to in route(p['pos'], center(*PARTED[other]), WOODS, True, walls)[::-1]:
+            far = dist(at, to)
+            if far >= left:
+                spot = [a+(b-a)*left/far for a, b in zip(at, to)]
+                break
+            at, left = to, left-far
+        q.update(region=WOODS, pos=spot or list(at), moving=False)
+
+    def fog_found(self):
+        """Whether the companion has come to the player's side."""
+        p, q = self.players
+        since = self.now-self.fog_meet
+        return since > MET or since > LIFTED and not q['moving'] and dist(p['pos'], q['pos']) < BESIDE
+
+    def fog_led(self, i):
+        """The story shows something and nobody walks by themselves."""
+        if self.fog_over is not None:
+            return True
+        return self.fog_meet is not None and (i == 0 or self.now-self.fog_meet < LIFTED)
 
     def fog_waits(self, i):
         """This trainer has had a talk and the other one is still to come."""

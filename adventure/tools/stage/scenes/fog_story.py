@@ -19,7 +19,7 @@ def woods(x, y, flags=None, hour=10, x2=None, y2=None, sky=None, lead=None, seen
                 if key.startswith('fog_') or key.startswith('told:fog'):
                     del row[key]
             if seen:
-                row[d.ENTER] = row[d.TAG] = 1
+                row[d.ENTER] = row[d.TAG] = row['fog_parted'] = 1
         s.at('fog_woods', x, y)
         if x2 is not None:
             from world.regions import center
