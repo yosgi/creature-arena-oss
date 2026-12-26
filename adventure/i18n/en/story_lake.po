@@ -226,8 +226,8 @@ msgid "雨停了，水君离开了湖心。"
 msgstr "The rain stopped, and Suicune left the lake."
 
 #: server/stories/lake.py
-msgid "电龙赶来帮忙，我们一起击退了它。它踏着湖面回了湖心。"
-msgstr "Ampharos came to help, and together we drove it back. It walked off over the water to the middle of the lake."
+msgid "电龙赶来帮忙，我们一起击退了它。它回了湖心。"
+msgstr "Ampharos came to help, and together we drove it back. It went back to the middle of the lake."
 
 #: server/stories/lake.py
 msgid "在湖心小岛上，听完了我们的回答。"
@@ -271,8 +271,8 @@ msgstr "Untie"
 
 #. said by 旁白
 #: server/stories/lake_data.py
-msgid "栈道上的水珠逆着风滚了回去。一只水君踏着湖面，停在你们面前。"
-msgstr "The drops of water on the boardwalk roll backwards, against the wind. A Suicune comes walking over the lake and stops in front of you."
+msgid "栈道上的水珠逆着风滚了回去。水圈停下的地方，站着一只水君。"
+msgstr "The drops of water on the boardwalk roll backwards, against the wind. Where the rings on the water stopped stands a Suicune."
 
 #. said by 水君
 #: server/stories/lake_data.py
@@ -296,8 +296,8 @@ msgstr "(In your mind) You are still here. Then show me."
 
 #. said by 旁白
 #: server/stories/lake_data.py
-msgid "水雾合上了。水君踏着湖面，一步一步退回湖心的小岛。"
-msgstr "The mist closes. Step by step, Suicune withdraws over the water to the island in the middle of the lake."
+msgid "水雾合上了。再散开的时候，水君已经回到了湖心的小岛。"
+msgstr "The mist closes. When it opens again, Suicune is back on the island in the middle of the lake."
 
 #. said by A
 #: server/stories/lake_data.py
@@ -386,8 +386,8 @@ msgstr "There you go, you can move your flippers. Off you swim. Go home."
 
 #. said by 旁白
 #: server/stories/lake_data.py
-msgid "拉普拉斯游出去两步，又掉头靠岸，把背压低了一点。"
-msgstr "Lapras swims a little way out. Then it turns, comes back to the shore and lowers its back."
+msgid "网松了，拉普拉斯却没有游走。它靠在岸边，等着你们。"
+msgstr "The net is off, but Lapras does not swim away. It stays by the shore and waits for you."
 
 #. said by 拉普拉斯
 #: server/stories/lake_data.py
