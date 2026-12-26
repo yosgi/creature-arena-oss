@@ -36,6 +36,17 @@ export const PROPS = {
   }],
   // ---- Lookout ----
   // Boards with the names of everybody's boats; no letters, each has its own mark.
+  // Two arms without a word: ship and houses to the right, fish and boat to the left.
+  sb_way: [94, 78, 47, 70, p => {
+    p.post(-3, -62, 6, 63, OLD); p.ball(0, -63, 4, 3, OLD)
+    const arm = (x, y, s) => { for (let j = 0; j < 15; j++) for (let i = 0; i < 34 + (7 - Math.abs(j - 7)); i++) p.set(x + s * i, y + j, K(NEW)[j === 0 ? 5 : j === 14 ? 1 : hash3(i >> 3, j, 7) < .2 ? 2 : j === 7 && i < 30 ? 2 : 3]) }
+    arm(-2, -59, 1); arm(2, -40, -1)
+    const ink = '#3d5a73'
+    p.poly([[6, -51], [12, -57], [18, -51]], ink, 1); p.fill(8, -51, 8, 5, ink, 1); p.fill(11, -49, 2, 3, CREAM, 5)
+    p.poly([[21, -49], [35, -49], [32, -46], [24, -46]], ink, 1); p.fill(28, -57, 1, 9, ink, 1); p.poly([[29, -56], [34, -51], [29, -51]], ink, 1)
+    p.ball(-17, -33, 7, 4, ink, { flat: 1, lo: 1 }); p.poly([[-11, -33], [-5, -37], [-5, -29]], ink, 1); p.set(-21, -34, K(CREAM)[5])
+    p.edge().shadow(0, 1, 9, 3)
+  }],
   sb_names: [130, 74, 30, 66, p => {
     for (const x of [-22, 33, 88]) p.post(x, -56, 5, 57, OLD)
     for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) {

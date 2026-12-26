@@ -22,9 +22,9 @@ KKK,,,,,,.....ddmtttmtttttm..dddd..cvv.......dddddddd,,,,,,,,KKK
 KKK,,,,,.......dmtttmtttttm,dddd...cvv..ddddd,d,,,,,,,,,,,,,,KKK
 KKKK~~~~~~~....dmmmmmtttttm,dddddddcBBddd..,,d,,,,,,,,,,,,,,,,KK
 KK~~~~~~~~~~~~.dmttttmmmmmm,dddddddcvv......d,,,,,,,,,,,,,,,,,KK
-KK~~~~~~~~~~~~~.mttttmtttmm,ddd..,.cvv.....ddK,,,,,,,,,,,,,,,,KK
+KK~~~~~~~~~~~~~.mttttmtttmm,ddd..,.cvv.....dKK,,,,,,,,,,,,,,,,KK
 KK~~~~iii~~~~~~.mttttmtttmm,dddd,,,cvv....dd.K....,.....,,,,,.KK
-KK~~~~iii~~~~~~.mttttmmmmmm.dddd,,,cvv.,,,dKKK............,...KK
+KK~~~~iii~~~~~~.mttttmmmmmm.dddd,,,cvv.,,,d.KK............,...KK
 KK~~~~~~~~~~~~~.mmmmmmmmmmmddddd,,,cvvc,,,d,,.................KK
 KK~~~~~~~~~~~~~~dddddddd..dddddd.,.cvvccc,,d,,...............KKK
 KK~~~~~~~~~~~~~~~.......ddddddddd..cooooc,,dddddddddddddddd.KKKK
@@ -73,7 +73,7 @@ SOLID = {
     # Between the ribs one can walk: only their feet and the keel's ends are in the way.
     'sb_ribs': [(0, 0), (1, 0), (5, 0), (6, 0)], 'sb_wheel': row_of(1), 'sb_strand': row_of(1), 'sb_coil': row_of(1),
     'sb_bottles': row_of(3), 'sb_shelter': [(-1, 0), (2, 0)], 'sb_boat': row_of(2), 'sb_nets': row_of(3), 'sb_fish': row_of(3),
-    'sb_wash': row_of(3), 'sb_post': row_of(1), 'sb_tub': row_of(1), 'sb_crates': row_of(2), 'sb_anchor': row_of(1),
+    'sb_wash': row_of(3), 'sb_post': row_of(1), 'sb_way': row_of(1), 'sb_tub': row_of(1), 'sb_crates': row_of(2), 'sb_anchor': row_of(1),
     'sb_rock': row_of(1), 'sb_drift': row_of(3),
 }
 PROPS = [
@@ -93,7 +93,7 @@ PROPS = [
     ('sb_boat', 41, 8, 0), ('sb_drift', 40, 13, 0), ('sb_tuft', 39, 6, 1), ('sb_tuft', 46, 12, 0), ('sb_wash', 55, 9, 0),
     ('sb_rock', 52, 14, 1), ('sb_tuft', 59, 10, 1), ('sb_crates', 53, 4, 1), ('sb_bottles', 57, 7), ('sb_nets', 44, 4, 0),
     # Along the road
-    ('sb_rock', 28, 5, 1), ('sb_tuft', 34, 9, 0), ('sb_post', 34, 22), ('sb_post', 28, 23),
+    ('sb_rock', 28, 5, 1), ('sb_tuft', 34, 9, 0), ('sb_post', 34, 19), ('sb_post', 28, 23), ('sb_way', 34, 23),
     ('sb_tuft', 33, 16, 1), ('sb_anchor', 34, 26), ('sb_drift', 23, 21, 0),
     # West beach: boats keel up, nets, the shelter
     ('sb_shelter', 22, 28), ('sb_nets', 18, 30, 0), ('sb_boat', 23, 33, 0), ('sb_boat', 16, 35, 1),
@@ -120,7 +120,7 @@ PLAY = [
     dict(id='bay_soak', at=(38, 22), do='seat', verb='泡泡脚', name='洗衣池', aim=(0, -1),
          seats=[(-11, -12, 'sit', 4, 2), (13, -12, 'sit', 4, 2)],
          lines=dict(day='山上下来的水，凉得脚趾头都缩起来了。', night='水里有一整池星星，一动就碎，一停又拼好。', rain='上面下雨，下面泡脚，哪儿都是湿的。')),
-    dict(id='bay_clam', at=(18, 33), do='dig', verb='挖一挖', name='退潮的泥滩', stand=((-9, 0, 4), (11, 0, 4))),
+    dict(id='bay_clam', at=(18, 33), do='dig', verb='挖一挖', name='退潮的泥滩', only='bay_flat_free', stand=((-9, 0, 4), (11, 0, 4))),
     dict(id='bay_knock', at=(35, 36), do='hull', verb='敲敲船板', name='大船', aim=(0, -1), stand=((-9, 0, 0), (11, 0, 0))),
     dict(id='bay_helm', at=(31, 32), do='helm', verb='转舵轮', name='大船的舵轮', aim=(0, -1), stand=((-4, 0, 4), (18, 0, 4))),
     dict(id='bay_bottles', at=(58, 8), do='bottles', verb='听一听', name='漂流瓶架', aim=(0, -1), stand=((-9, 0, 4), (13, 0, 4))),

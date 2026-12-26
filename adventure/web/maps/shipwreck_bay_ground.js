@@ -117,28 +117,81 @@ function under(X, Y, cx, cy, map) {
     shade = y < 14 ? .56 : y < 20 ? .76 : 1
   }
   if (at(map, cx - 1, cy) === '+' && x < 6) shade = Math.min(shade, .76)
-  if (at(map, cx, cy - 1) === 'K' && y < 10) shade = Math.min(shade, .7)
+  const n = Y * crags.W + X, d = crags.rock[n] ? 0 : crags.foot[n]
+  if (d && d < 11) shade = Math.min(shade, .62 + d * .03)
   return null
 }
-// Cliffs of grey slate with rusty bands: a face towards the south, bitten sides, turf on top.
-function cliff(X, Y, cx, cy, map) {
-  const open = (x, y) => at(map, x, y) !== 'K', x = X - cx * T, y = Y - cy * T
-  let drop = 99
-  for (let k = 1; k <= 2 && drop === 99; k++) if (open(cx, cy + k)) drop = (cy + k) * T - Y
-  const cut = Math.round((noise(281, X / 13, 5) - .5) * 14 + (noise(282, X / 4, 6) - .5) * 5), east = open(cx + 1, cy) ? T - x : 99, west = open(cx - 1, cy) ? x : 99, north = open(cx, cy - 1) ? y : 99
-  const bite = (noise(283, X / 6, Y / 9) - .5) * 9
-  if (Math.min(east, west) < 3 + bite || north < 4 + bite && drop > 20) return null
-  if (drop < 36 + cut) {
-    const seam = Math.sin((Y + X * .22 + noise(284, X / 24, 1) * 18) * .55), col = noise(285, X / 6, Y / 17)
-    let v = 2.5 + seam * .7 + (col - .5) * 3 - (drop < 5 ? 1.5 : 0) + (drop > 33 + cut ? 1.8 : 0) - (east < 8 ? 1 : 0) + (west < 6 ? .8 : 0)
-    if (drop < 9 && hash3(X >> 1, Y >> 1, 286) < .3) return MOSS[1]
-    return (seam > .72 && col > .46 ? RUST : ROCK)[clamp(Math.round(v), 0, 5)]
+// Cliffs and crags of grey slate. Their outline is the drawing with its corners rounded off and a rough edge, worked
+// out once for the whole map: for every point how far the rock goes on to the foot, the top and both sides. Outside,
+// `foot` is the distance to the rock above, for its shadow.
+const INK = [50, 46, 54]
+let crags = null
+function survey(map) {
+  const key = map.join('')
+  if (crags?.key === key) return crags
+  const cols = map[0].length, rows = map.length, W = cols * T, H = rows * T, R = 9
+  let a = new Float32Array(W * H), b = new Float32Array(W * H)
+  // A corner closed on three sides counts double as open, or the rounding would fill it.
+  const weight = map.map((line, y) => [...line].map((k, x) => k === 'K' ? 1 : [[0, 1], [1, 0], [0, -1], [-1, 0]].filter(([i, j]) => at(map, x + i, y + j) === 'K').length > 2 ? -1.1 : 0))
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) a[y * W + x] = weight[y / T | 0][x / T | 0]
+  // Twice the mean over a square, first along the rows, then down the columns; beyond the map all is rock.
+  const blur = (n, m, step, next) => {
+    for (let j = 0; j < m; j++) { let sum = R + 1; const o = j * next; for (let i = 0; i < R; i++) sum += a[o + i * step]
+      for (let i = 0; i < n; i++) { sum += i + R < n ? a[o + (i + R) * step] : 1; b[o + i * step] = sum / (R * 2 + 1); sum -= i - R >= 0 ? a[o + (i - R) * step] : 1 } }
+    [a, b] = [b, a]
   }
-  const rim = Math.min(east, west, north, drop - 36 - cut) + bite
-  if (rim < 6) return ROCK[rim < 3 ? 4 : 2]
-  if (rim < 8) return MOSS[1]
-  const bare = noise(287, X / 13, Y / 9)
-  return bare > .68 ? ROCK[hash3(X >> 1, Y >> 1, 288) < .3 ? 3 : 4] : dim(marram(X, Y), .86)
+  for (let k = 0; k < 2; k++) { blur(W, H, 1, W); blur(H, W, W, 1) }
+  const foot = new Uint8Array(W * H), rise = new Uint8Array(W * H), west = new Uint8Array(W * H), east = new Uint8Array(W * H), rock = new Uint8Array(W * H)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const n = y * W + x, v = a[n]
+    rock[n] = v > .98 || v > .32 && v + (noise(281, x / 11, y / 10) - .5) * .42 + (noise(282, x / 4, y / 4) - .5) * .2 > .52 ? 1 : 0
+    if (rock[n]) { west[n] = x ? Math.min(255, west[n - 1] + 1) : 255; rise[n] = y ? Math.min(255, rise[n - W] + 1) : 255 }
+    else foot[n] = y && (rock[n - W] ? 1 : foot[n - W] && Math.min(255, foot[n - W] + 1))
+  }
+  for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const n = y * W + x; if (rock[n]) { east[n] = x < W - 1 ? Math.min(255, east[n + 1] + 1) : 255; foot[n] = y < H - 1 ? Math.min(255, foot[n + W] + 1) : 255 } }
+  return crags = { key, W, H, rock, foot, rise, west, east }
+}
+// Blocks of slate, higher than wide: the distance to the gap between them, and where in its block a point lies.
+const block = { gap: 0, u: 0, v: 0, tone: 0 }
+function slate(X, Y, w, h, seed) {
+  const a = Math.floor(X / w), b = Math.floor(Y / h)
+  let one = 99, two = 99
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    const u = X - (a + i + .2 + hash3(a + i, b + j, seed) * .6) * w, v = Y - (b + j + .2 + hash3(a + i, b + j, seed + 1) * .6) * h, d = Math.max(Math.abs(u) / w, Math.abs(v) / h) * 10 + Math.hypot(u / w, v / h) * 7
+    if (d < one) { two = one; one = d; block.u = u / w; block.v = v / h; block.tone = hash3(a + i, b + j, seed + 2) } else if (d < two) two = d
+  }
+  block.gap = two - one
+  return block
+}
+// The rock at a point, or null where there is none. Loose ground right below it gets its shadow in pixel().
+function crag(X, Y) {
+  const { W, H, rock, foot, rise, west, east } = crags, n = Y * W + X
+  if (X < 0 || Y < 0 || X >= W || Y >= H || !rock[n]) return null
+  const low = foot[n], up = rise[n], l = west[n], r = east[n], all = low + up
+  if (low < 2 || up < 2 || l < 2 || r < 2) return INK
+  // A part that stands further south hides the foot of the one behind it.
+  const front = x => x >= 0 && x < W && rock[Y * W + x] && Math.abs(foot[Y * W + x] - low) > 12 && foot[Y * W + x] > low
+  const high = Math.min(38, all * .6) + (noise(283, X / 9, 3) - .5) * 9, face = low < high
+  if (face && (front(X - 1) || front(X + 1))) return ROCK[0]
+  if (face) {
+    // Leaning blocks, some split once more, so that it is not a wall somebody built.
+    const lean = X + low * .28 + (noise(291, X / 12, Y / 8) - .5) * 13, { gap, u, v, tone } = slate(lean, Y + (noise(292, X / 15, Y / 11) - .5) * 17, 17, 23, 284), blade = noise(285, X / 2.2, 5) * 9 - 2
+    if (high - low < blade) return MARRAM[high - low < 1.5 ? 4 : hash3(X, Y >> 1, 286) < .4 ? 1 : 2]
+    if (low < 7 && noise(287, X / 6, Y / 4) > .62) return MOSS[low < 4 ? 1 : 3]
+    if (gap < 1.1) return ROCK[0]
+    if (tone < .4 && Math.abs(u * .7 + v - tone + .2) < .035) return ROCK[1]
+    const lit = 2.7 - u * 1.9 - v * 2.6 + (tone - .5) * 1.5 - (r < 9 ? 1 : 0) + (l < 7 ? .6 : 0) - (low < 8 ? .8 : 0)
+    return (tone > .8 && noise(293, X / 9, Y / 3) > .55 ? RUST : ROCK)[clamp(Math.round(lit), 1, 5)]
+  }
+  const rim = Math.min(l, r, up) - 2 + (noise(288, X / 7, Y / 7) - .5) * 5, lip = low - high
+  if (rim < 5 || lip < 3) {
+    const { gap, u, v } = slate(X, Y, 12, 9, 289)
+    return gap < 1.6 ? ROCK[1] : ROCK[clamp(Math.round(4.2 - u * 1.4 - v * 1.6), 3, 5)]
+  }
+  if (rim < 6.4) return MARRAM[1]
+  const { gap, u, v, tone } = slate(X, Y, 19, 13, 290)
+  if (tone > .8 && gap > 2.2) return gap < 3.6 ? (v > .1 ? INK : ROCK[2]) : ROCK[clamp(Math.round(4 - u * 1.2 - v * 1.8), 2, 5)]
+  return dim(marram(X, Y), .92)
 }
 // Old paving beside the spillway: large worn slabs with moss in the joints.
 function paving(X, Y) {
@@ -221,8 +274,10 @@ function foot(X, Y, cx, cy, map, w) {
   if (kind === '+') return null
   return kind === 'f' ? flat(X, Y) : sand(X, Y, w)
 }
+const NEAR = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]
 function pixel(X, Y, cx, cy, map, own) {
   const w = sea ? sea[(Y - cy * T) * T + X - cx * T] : -99
+  if (!'vo+'.includes(own)) { const c = crag(X, Y); if (c) return c }
   if (own === '~') return under(X, Y, cx, cy, map) || (w < 0 ? foot(X, Y, cx, cy, map, w) : null)
   if (own === '+') return deck(X, Y, cx, cy, map)
   if (w >= 0 && LOOSE.includes(own)) return null
@@ -231,16 +286,18 @@ function pixel(X, Y, cx, cy, map, own) {
   if (cx > 14 && cx < 28 && cy > 3 && cy < 19) { const c = pan(X, Y) || ('tm'.includes(own) ? ridge(X, Y) : null); if (c) return c }
   if (own === 'n') { const c = bed(X, Y, cx, cy, map); if (c) return c }
   if (own === 'c') return paving(X, Y)
-  if (own === 'K') { const c = cliff(X, Y, cx, cy, map); if (c) return c }
+  // Where the rounded rock leaves a bit of its cell to the sea, wet stones lie at its foot.
+  if (own === 'K' && w > -99 && !NEAR.some(([i, j]) => LOOSE.includes(at(map, cx + i, cy + j)))) return ROCK[hash3(X >> 2, Y >> 1, 92) < .4 ? 2 : 1]
   if (own === 'p') { const c = duckboards(X, Y, cx, cy, map); if (c) return c }
   let c = loose(material(X, Y, map, own, cx, cy), X, Y, w)
-  const y = Y - cy * T
-  if (at(map, cx, cy - 1) === 'K' && y < 7 + noise(341, X / 6, 2) * 5) c = dim(c, .7 + y * .03)
+  const d = crags.foot[Y * crags.W + X]
+  if (d && d < 9) c = d > 2 && hash3(X >> 2, Y >> 1, 341) < .07 ? ROCK[3] : dim(c, .62 + d * .04)
   if ('Xq'.includes(own) && cx > 28 && cx < 38) c = dim(c, .62)
   return c
 }
 // Paints over a baked piece of terrain (ground.js), from cell x0, y0 on.
 export function bayGround({ data, w, h }, x0, y0, map, model) {
+  survey(map)
   for (let cy = y0; cy < y0 + h / T; cy++) for (let cx = x0; cx < x0 + w / T; cx++) {
     const own = at(map, cx, cy)
     if (own === '~') { let land = false; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) land ||= at(map, cx + i, cy + j) !== '~'; if (!land) continue }
