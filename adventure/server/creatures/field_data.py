@@ -275,8 +275,8 @@ ROAMING_AGGRESSIVE |= CHAPTER5_AGGRESSIVE
 LAKE_SPECIES = {'goldeen', 'poliwag', 'horsea', 'staryu'}
 # Species only met while riding at sea (seas.LIFE).
 LAKE_SPECIES |= {'tentacool', 'chinchou', 'corsola', 'qwilfish', 'mantine'}
-EXTRA = LAKE_SPECIES | {'magikarp', 'raikou', 'entei', 'suicune', 'ho-oh', 'mew', 'scyther',
-                        'farfetchd'}
+EXTRA = LAKE_SPECIES | {'magikarp', 'raikou', 'entei', 'suicune', 'ho-oh', 'mew', 'celebi',
+                        'scyther', 'farfetchd'}
 
 
 def species():
@@ -338,7 +338,7 @@ ROOT = {form: k for k, line in LINES.items() for form in line}
 # mythical species have their own category regardless of acquisition method.
 LEGENDARY_FORMS = {'raikou', 'entei', 'suicune', 'ho-oh', CHAPTER3_LEGEND, CHAPTER4_LEGEND,
                    CHAPTER5_LEGEND}
-MYTHICAL_FORMS = {'mew'}
+MYTHICAL_FORMS = {'mew', 'celebi'}
 
 
 def partner_rarity(form, rank=None):
