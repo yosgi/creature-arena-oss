@@ -110,6 +110,7 @@ def shape(rows, pave):
                     rows[y][x] = '~'
     for x in ISLET:
         rows[36][x] = 'R'
+    rows[40][44] = '.'  # a tall one there would hide whoever stands beside it
     for x in (58, 59, 60, 61):  # the wood closes up to both stones of the gate
         rows[20][x] = rows[21][x] = rows[27][x] = rows[28][x] = 'T'
     # The lake reaches in from the west; the misty bridge comes over it and lands in column 6.

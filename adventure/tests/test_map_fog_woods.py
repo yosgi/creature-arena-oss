@@ -184,6 +184,19 @@ class Trees(unittest.TestCase):
                     break
 
 
+    def test_trees_cover_little_of_anybody_on_any_cell(self):
+        rows = [''.join(r) for r in MAPS[WOODS]['rows']]
+        js = f'''import t from {json.dumps((WEB / 'maps/fog_woods_trees.js').as_uri())}
+          const rows={json.dumps(rows)},P=[...Array(t.count).keys()].map(n=>t.paint(n)),bad=[]
+          rows.forEach((r,j)=>[...r].forEach((k,i)=>{{ if(!'.,=+'.includes(k))return
+            const seen=new Uint8Array(22*40)
+            for(let b=j;b<Math.min(rows.length,j+7);b++)for(let a=Math.max(0,i-3);a<=Math.min(r.length-1,i+3);a++){{ if(rows[b][a]!=='T')continue
+              const p=P[t.pick(rows,a,b)],dx=(i-a)*24-11+p.ax,dy=(j-b)*24-45+p.ay
+              for(let y=0;y<40;y++)for(let x=0;x<22;x++){{const u=x+dx,v=y+dy;if(u>=0&&v>=0&&u<p.w&&v<p.h&&p.data[(v*p.w+u)*4+3])seen[y*22+x]=1}}}}
+            const share=seen.reduce((q,v)=>q+v,0)/880;if(share>.5)bad.push([i,j,share])}}))
+          console.log(JSON.stringify(bad))'''
+        self.assertEqual(node(js), [])
+
 class Bridges(unittest.TestCase):
     def test_every_deck_is_a_whole_rectangle(self):
         rows = MAPS[WOODS]['rows']
