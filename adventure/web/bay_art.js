@@ -24,6 +24,7 @@ function beam(g, x0, y0, x1, y1, w, color, light, dark = '#2a1a14') {
   if (light) stroke(g, [[x0, y0 - w * .25], [x1, y1 - w * .25]], light, Math.max(1, w * .3))
 }
 
+const mix = (a, b, k) => a + (b - a) * k
 const rand = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v) }
 // Smooth noise. px and py are the periods in cells; whole numbers make it tile. A precomputed
 // random table is much faster than hashing per pixel.
