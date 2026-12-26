@@ -1,17 +1,22 @@
 """The ground of Starfall Lake: what the story and the people there rely on."""
+import json
 import re
+import subprocess
 import unittest
+from math import dist
 from pathlib import Path
 
 from activities import map_play
 from activities.life import HOUR
 from activities.map_play import HANDLERS, VIEWS
+from activities.skills import OBSTACLES
+from field.wild import Field
 from rooms.session import Adventure
 from stories.lake_folk import BOBBER, SINKER
 from world import seas
 from world.map_detail import footprint
 from world.maps import starfall_lake as lake
-from world.regions import LAKE_ISLAND, LAKE_ISLAND_CELLS, LAKE_SHORE, MAPS, PASSABLE, Z, cell, center, clear
+from world.regions import LAKE_ISLAND, LAKE_ISLAND_CELLS, LAKE_SHORE, MAPS, PASSABLE, Z, cell, center, clear, route
 
 LAKE = Z('starfall_lake')
 ROWS = MAPS[LAKE]['rows']
@@ -190,6 +195,70 @@ class Knock(unittest.TestCase):
                 self.assertEqual(doing != 'home', '没人应' in text, (key, hour))
                 self.assertEqual(doing in ('evening', 'door'), '院子里' in text, (key, hour))
             self.assertEqual('home', f.lake_folk_of(who)['doing'], 'at 23 he is inside')
+
+
+class Presses(unittest.TestCase):
+    def test_the_button_to_cut_is_never_there_without_a_way_to_the_tree(self):
+        """Over the bushes north of the hidden ball the button came up, and a press did nothing."""
+        for o in (o for o in OBSTACLES if o['z'] == LAKE and o['kind'] == 'cut'):
+            f = Field([dict(partner=0), dict(partner=1)], True, seed=3)
+            walls, at, near = f.walls(0, LAKE), center(o['x'], o['y']), 0
+            for x in range(at[0]-52, at[0]+53, 4):
+                for y in range(at[1]-52, at[1]+53, 4):
+                    # 38 pixels and half a tile, as web/field/nearby.js offers it; behind the tree nobody comes.
+                    if (dist((x, y), at) >= 50 or not clear((x, y), LAKE, walls)
+                            or not route([x, y], center(32, 24), LAKE, travel=True, blocked=walls)):
+                        continue
+                    f.players[0].update(region=LAKE, pos=[x, y])
+                    dest, _ = f.skill_target(0, o['id'])
+                    near += 1
+                    self.assertTrue(dist(dest, (x, y)) <= 2 or route([x, y], dest, LAKE, travel=True, blocked=walls),
+                                    (o['id'], cell((x, y)), cell(dest)))
+            self.assertGreater(near, 0, o['id'])
+
+    def test_no_lantern_hangs_in_front_of_a_head_in_the_hut(self):
+        """Two of the three hang where one can stand below: those belong behind whoever is there."""
+        code = """
+const {ROOMS} = await import('./rooms/starfall_lake.js')
+const put = [], E = new Proxy({t: 1, since: () => 99, put: (y, draw) => put.push([y, draw]), rect: (x, y) => { E.x = Math.min(E.x, x) }, x: 1e9,
+  art: new Proxy({}, {get: () => () => {}})}, {get: (o, k) => k in o ? o[k] : () => {}})
+ROOMS['room.reed_hut'].live(E)
+const out = []
+for (const [y, draw] of put) { E.x = 1e9; try { draw() } catch { continue } if (E.x < 1e9) out.push([y, E.x + 5]) }
+console.log(JSON.stringify(out))
+"""
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True,
+                             cwd=Path(__file__).parents[1]/'web')
+        self.assertEqual(0, out.returncode, out.stderr)
+        rows, seen = MAPS[Z('room.reed_hut')]['rows'], 0
+        for sort, x in json.loads(out.stdout):
+            if rows[3][int(x//24)] in PASSABLE:
+                seen += 1
+                self.assertLess(sort, 3*24, x)
+        self.assertEqual(2, seen)
+
+
+class Looks(unittest.TestCase):
+    """Players took the people of the lake for those of the fog woods: the same cap, the same bun."""
+    CODE = """
+const {lookOf, OUTFIT_LOOKS} = await import('./trainer_art.js')
+const seen = (n, k) => { const s = lookOf(n, k ? OUTFIT_LOOKS[k] : null)
+  return [s.hat ?? s.bits?.front?.find(b => b.cap)?.rows.join() ?? 'none', s.hair, s.top[1]] }
+console.log(JSON.stringify(PEOPLE.map(p => seen(...p))))
+"""
+
+    def test_nobody_shares_a_hat_a_hair_colour_or_a_shirt(self):
+        from stories import fog_folk, lake_folk
+        people = [*lake_folk.LOOKS.values(), *([look] for look in fog_folk.LOOKS.values())]
+        code = f'const PEOPLE = {json.dumps(people)}\n{self.CODE}'
+        out = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True,
+                             cwd=Path(__file__).parents[1]/'web')
+        self.assertEqual(0, out.returncode, out.stderr)
+        hats, hair, shirts = zip(*json.loads(out.stdout))
+        worn = [hat for hat in hats if hat != 'none']
+        self.assertEqual(len(set(worn)), len(worn), worn)
+        self.assertEqual(len(set(hair)), len(hair), hair)
+        self.assertEqual(len(set(shirts)), len(shirts), shirts)
 
 
 if __name__ == '__main__':

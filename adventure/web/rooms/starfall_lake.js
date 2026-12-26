@@ -68,7 +68,8 @@ export const ROOMS = {
     lamps: [{ x: 110, y: 120, r: 122, color: [255, 206, 130], always: .4 }, { x: 60, y: 96, r: 92, color: [255, 168, 88], always: .5, flicker: true }, { x: 214, y: 118, r: 70, color: [255, 220, 150] }, ...GLOW.map(([x, y]) => ({ x, y: y - 28, r: 34, color: [255, 224, 150], always: .3 }))],
     live(E) {
       fire(E, 60, 80, 9, 7, 94.2); steam(E, 56, 56, { y: 95 })
-      GLOW.forEach(([x, y, hue], n) => E.put(260 + n, () => {
+      // The first hangs over the loom, in front of it. Below the others one can stand: they stay behind heads.
+      GLOW.forEach(([x, y, hue], n) => E.put(n ? 64 + n : 260, () => {
         // They swing when somebody has touched the sheaves.
         const age = E.since(3), u = x + Math.sin(E.t * .9 + n * 2) * 1.5 + (age < 3 ? Math.sin(age * 7) * 3 * (1 - age / 3) : 0), v = y - 34
         E.rect(Math.round((x + u) / 2), v - 26, 1, 20, '#6f5640'); E.rect(Math.round(u) - 1, v - 6, 3, 4, '#6f5640')
