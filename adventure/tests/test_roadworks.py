@@ -40,8 +40,12 @@ class ClosedRoads(unittest.TestCase):
             with self.subTest(REGION_IDS[z], at=(g['x'], g['y'])):
                 self.assertIn((g['x'], g['y']), line)
                 self.assertEqual(len({x if dx else y for x, y in line}), 1)
+                doors = [(o['x'], o['y']) for o in GATES[z] if o is not g]
+                near = {(a+i, b+j) for a, b in doors for i in (-1, 0, 1) for j in (-1, 0, 1)}
+                self.assertFalse(near & set(line))  # nobody is shut out of a house at the road
                 for (x, y), step in ((line[0], -1), (line[-1], 1)):
-                    self.assertNotIn(rows[y+abs(dx)*step][x+abs(dy)*step], '=+')
+                    q = x+abs(dy)*step, y+abs(dx)*step
+                    self.assertTrue(q in near or rows[q[1]][q[0]] not in '=+', q)
 
     def test_from_no_cell_one_can_walk_round_it(self):
         found = set()
