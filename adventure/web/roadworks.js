@@ -32,8 +32,8 @@ export function roadworks(c,objects,gate,t) {
   const across=first[0]===last[0]&&line.length>1, inner=gate.x>32?-1:1
   if(across) for(const [i,[,b]] of line.entries()) objects.push([b*BOX+20,()=>rail(c,x,b*BOX,i===line.length-1)])
   else for(const [a] of line) objects.push([y+8,()=>trestle(c,a*BOX+12,y)])
-  // The sign stands beside the barrier on the inner side.
-  const u=across?x+inner*24:last[0]*BOX+27, v=across?first[1]*BOX-2:y+(gate.y<=10?14:-10)
+  // The sign stands beside the barrier; across a road to the east or west behind it, where it hides nobody.
+  const u=across?x-inner*26:last[0]*BOX+27, v=across?first[1]*BOX+12:y+(gate.y<=10?14:-10)
   objects.push([v+9,()=>{
     c.fillStyle='#0003'; c.fillRect(u-7,v+6,14,3)
     c.fillStyle=edge; c.fillRect(u-3,v-8,6,16)

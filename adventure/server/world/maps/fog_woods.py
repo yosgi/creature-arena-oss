@@ -251,6 +251,6 @@ PLAY = [
          turns_rain=('叮。两只眼睛往里挪了挪，给你让出一块干的地方。',), pair='你们一人碰一下。里面也小声地回了一下：叮。'),
     dict(id='fw_truck', at=(35, 7), wide=(-1, 0), do='look', verb='看看', name='旧平板车',
          lines=dict(day='车板缝里还卡着树皮。以前木头坐着它去小站，现在它自己坐在草里。', night='铁轨在月光里亮了一小截，再往前，就是草了。', rain='雨在车板上积了一小洼，有片叶子在里面当船。')),
-    dict(id='fw_stone', at=(58, 22), wide=(-1, 0), do='look', face=6, verb='看看', name='石门',
+    dict(id='fw_stone', at=(57, 22), wide=(-1, 0), do='look', face=6, verb='看看', name='石门',
          lines=dict(day='石头上刻着一只手，掌心磨得发亮。过路的人都摸过它。', night='石门比天还黑一点，青苔凉凉的。', rain='雨水沿着石缝往下走，走得比人慢。')),
 ]
