@@ -76,7 +76,7 @@ export function paintEgg(canvas, id, take, form, shiny) {
   g.clearRect(0, 0, W, H)
   art.drawOn(g, () => {
     const own = BACKDROPS[id + '.' + take]
-    if (own) own(E, W, H)
+    if (own) { if (own(E, W, H) === false) whole = false }
     else backdrop(art, ...groundOf(p.ground, egg.z), p.sky)
     const rows = p.things.map(([kind, x, y, v]) => [y, () => { if (single(E, kind, x, y, v || 0) === false) whole = false }])
     const mon = (key, x, y, face, bright, large = 1) => {
