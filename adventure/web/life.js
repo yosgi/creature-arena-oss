@@ -4,6 +4,7 @@ import {bobber} from './fishing.js'
 import {drawRod,floatAt,rodOf} from './rod.js'
 import {drawEmote, EMOTES} from './emotes.js'
 import {landmark as fogLandmark,callMark} from './fog_art.js'
+import {veil} from './maps/fog_woods_live.js'
 import {drawDragon} from './dragon.js'
 import {owns as ownsBay} from './bay.js'
 import {drawAmpharos, residentAct, residentDoes, residentFace, residentHop, residentLook} from './tide.js'
@@ -475,22 +476,8 @@ export function weather(art,c,trip,z,view,t,ids,opts={}) {
   const slot=opts.slot??0
   if(key!==rescues[slot]?.key)rescues[slot]={key,start:t+2.5}
   const rescue=rescues[slot]
-  // Misty Pines: while separated, fog covers all but the surroundings; later only the patch around
-  // Weezing and its young remains.
-  if(trip.fog===2){
-    const u=x+w/2,v=y+h/2,g=c.createRadialGradient(u,v,50,u,v,Math.max(w,h)*.55)
-    g.addColorStop(0,'#dbe6ea30');g.addColorStop(.45,'#d3e0e6a0');g.addColorStop(1,'#cbdae1ee')
-    c.fillStyle=g;c.fillRect(x,y,w,h)
-    for(let i=0;i<9;i++)oval(x+(i*73+t*10)%(w+120)-60,y+((i*127)%h),92,10,'#f4fbff2e')
-  }else if(trip.fog===1){
-    const s=trip.spots.find(s=>s.id==='fog_lead')
-    if(s){
-      const u=s.x*24+12,v=s.y*24,g=c.createRadialGradient(u,v,10,u,v,170)
-      g.addColorStop(0,'#dbe6ea78');g.addColorStop(.6,'#d3e0e64a');g.addColorStop(1,'#d3e0e600')
-      c.fillStyle=g;c.fillRect(u-170,v-170,340,340)
-      for(let i=0;i<5;i++)oval(u-90+(i*47+t*7)%180,v-56+i*27,58,8,'#f4fbff2a')
-    }
-  }
+  // The Misty Woods bring their own fog; trip.fog says how thick it lies.
+  if(look(z)?.veil)veil(c,trip,view,t,slot)
   // strength is how thick the weather is; Red Rock Valley's old village has no storms.
   c.save()
   c.globalAlpha*=opts.strength??1

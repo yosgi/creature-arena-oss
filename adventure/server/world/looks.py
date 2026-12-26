@@ -96,7 +96,7 @@ LOOKS = {
                            detail='cracks', music=dict(family='town', variant='belfry')),
     'fog_woods': dict(land='#5f8670', water='#35675f', boulder='#6a7064', pine=True,
                       particles='fireflies',
-                      mist=True, fog=True, detail='mushroom-purple',
+                      mist=True, fog=True, veil=True, detail='mushroom-purple',
                       music=dict(family='forest', variant='fogwood'),
                       scenery=[('bridge', 0, 6, 23, 26), ('ditch', 43, 43), ('roots', 32, 27)]),
     # Chapter five: mountains in a thunderstorm, a high wind pass, and the industrial research
