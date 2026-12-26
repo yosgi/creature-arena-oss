@@ -78,9 +78,10 @@ export default {
   // Mesh between two tall poles, a gutter below it and a jar at its end.
   fw_net: [112, 92, 16, 82, p => {
     for (const x of [0, 72]) { p.post(x - 2, -74, 5, 75, WET, .2); p.fill(x - 3, -76, 7, 3, PALE, 4) }
-    for (let y = -70; y < -20; y++) for (let x = 3; x < 70; x++) { const sag = Math.round(Math.sin((x - 3) / 67 * Math.PI) * 3); if ((x + y + 200) % 6 === 0 || (x - y + 200) % 6 === 0) p.set(x, y + sag, K(LINEN)[hash3(x, y, 6) < .14 ? 5 : 3], 205) }
     p.plank(2, -72, 69, 2, PALE); p.plank(2, -18, 76, 4, PALE, 3); p.fill(3, -18, 74, 1, '#8fc3c9', 4)
     p.ball(82, -7, 8, 8, CLAY); p.fill(76, -15, 13, 2, CLAY, 4); p.fill(78, -15, 9, 1, '#8fc3c9', 4); p.edge().shadow(40, 1, 46, 4)
+    // Wide meshes of thin thread without an outline: whoever walks behind it stays easy to see.
+    for (let y = -70; y < -20; y++) for (let x = 3; x < 70; x++) { const sag = Math.round(Math.sin((x - 3) / 67 * Math.PI) * 3); if ((x + y + 200) % 9 === 0 || (x - y + 200) % 9 === 0) p.set(x, y + sag, K(LINEN)[hash3(x, y, 6) < .2 ? 5 : 4], 225) }
   }],
   // Jars that catch the dew, one with a wooden lid.
   fw_jars: [56, 34, 14, 26, p => {

@@ -32,11 +32,11 @@ def node(js):
 
 
 class Layout(unittest.TestCase):
-    def reach(self, start):
+    def reach(self, start, shut=()):
         seen, todo = {start}, deque([start])
         while todo:
             for q in neighbours(*todo.popleft()):
-                if q not in seen and MAPS[WOODS]['rows'][q[1]][q[0]] in PASSABLE:
+                if q not in seen and q not in shut and MAPS[WOODS]['rows'][q[1]][q[0]] in PASSABLE:
                     seen.add(q)
                     todo.append(q)
         return seen
@@ -184,16 +184,24 @@ class Trees(unittest.TestCase):
                     break
 
 
-    def test_trees_cover_little_of_anybody_on_any_cell(self):
+    def test_the_head_of_whoever_stands_anywhere_can_be_seen(self):
         rows = [''.join(r) for r in MAPS[WOODS]['rows']]
+        shut = {tuple(q) for g in GATES[WOODS] for q in g.get('fence', ())}
+        stand = [q for q in Layout.reach(self, (10, 24), shut) if q not in shut]
+        self.assertGreater(len(stand), 900)
         js = f'''import t from {json.dumps((WEB / 'maps/fog_woods_trees.js').as_uri())}
-          const rows={json.dumps(rows)},P=[...Array(t.count).keys()].map(n=>t.paint(n)),bad=[]
-          rows.forEach((r,j)=>[...r].forEach((k,i)=>{{ if(!'.,=+'.includes(k))return
-            const seen=new Uint8Array(22*40)
-            for(let b=j;b<Math.min(rows.length,j+7);b++)for(let a=Math.max(0,i-3);a<=Math.min(r.length-1,i+3);a++){{ if(rows[b][a]!=='T')continue
-              const p=P[t.pick(rows,a,b)],dx=(i-a)*24-11+p.ax,dy=(j-b)*24-45+p.ay
-              for(let y=0;y<40;y++)for(let x=0;x<22;x++){{const u=x+dx,v=y+dy;if(u>=0&&v>=0&&u<p.w&&v<p.h&&p.data[(v*p.w+u)*4+3])seen[y*22+x]=1}}}}
-            const share=seen.reduce((q,v)=>q+v,0)/880;if(share>.5)bad.push([i,j,share])}}))
+          import T from {json.dumps((WEB / 'maps/fog_woods_things.js').as_uri())}
+          import {{Pix}} from {json.dumps((WEB / 'maps/pix.js').as_uri())}
+          const rows={json.dumps(rows)},props={json.dumps(D.PROPS['fog_woods'])},list=[],bad=[],P=[...Array(t.count).keys()].map(n=>t.paint(n))
+          rows.forEach((r,j)=>[...r].forEach((k,i)=>{{if(k==='T')list.push([i,j,P[t.pick(rows,i,j)]])}}))
+          for(const [k,i,j,v=0] of props){{const [w,h,x,y,f]=T[k],p=new Pix(w,h,x,y);f(p,v);p.ax=x;p.ay=y;list.push([i,j,p])}}
+          {json.dumps(stand)}.forEach(([i,j])=>{{
+            // In the middle of the cell and near its four edges: the head is 20 wide, 18 to 36 above the feet.
+            for(const [dx,dy] of [[0,0],[0,-10],[0,9],[-9,0],[9,0]]){{ const px=i*24+12+dx,py=j*24+12+dy,seen=new Uint8Array(360)
+              for(const [a,b,p] of list){{ const u=px-10-a*24-12+p.ax,v=py-36-b*24-21+p.ay
+                if(b*24+21<=py||u>=p.w||v>=p.h||u<-20||v<-18)continue
+                for(let y=0;y<18;y++)for(let x=0;x<20;x++)if(u+x>=0&&u+x<p.w&&v+y>=0&&v+y<p.h&&p.data[((v+y)*p.w+u+x)*4+3]>150)seen[y*20+x]=1 }}
+              const share=seen.reduce((q,s)=>q+s,0)/360;if(share>.6)bad.push([i,j,dx,dy,share]) }} }})
           console.log(JSON.stringify(bad))'''
         self.assertEqual(node(js), [])
 

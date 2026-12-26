@@ -110,7 +110,6 @@ def shape(rows, pave):
                     rows[y][x] = '~'
     for x in ISLET:
         rows[36][x] = 'R'
-    rows[40][44] = '.'  # a tall one there would hide whoever stands beside it
     for x in (58, 59, 60, 61):  # the wood closes up to both stones of the gate
         rows[20][x] = rows[21][x] = rows[27][x] = rows[28][x] = 'T'
     # The lake reaches in from the west; the misty bridge comes over it and lands in column 6.
@@ -128,6 +127,9 @@ def shape(rows, pave):
             for x in range(a-1, a+2):
                 if rows[y][x] in 'T~':
                     rows[y][x] = '.'
+    # Bushes where big things would hide the head of whoever stands behind them: the shelter, the old trees, the stones.
+    for x, y in [(x, 4) for x in range(12, 21)]+[(6, 9), (7, 9), (8, 9), (6, 10), (7, 10), (35, 12), (36, 12), (37, 11), (13, 35), (58, 22), (58, 26)]:
+        rows[y][x] = 'T'
 
 
 def quiet(x, y):
@@ -250,7 +252,7 @@ PLAY = [
     dict(id='fw_den', at=(26, 39), wide=(-1, 0), do='try', face=5, verb='碰碰铃铛', name='倒下的老树',
          turns=('叮。树洞里亮起两只眼睛，眨了一下，又没了。', '叮。里面窸窸窣窣的。一颗橡果滚了出来。', '叮。洞口多了一小片羽毛。是谢礼吗？'),
          turns_rain=('叮。两只眼睛往里挪了挪，给你让出一块干的地方。',), pair='你们一人碰一下。里面也小声地回了一下：叮。'),
-    dict(id='fw_truck', at=(35, 7), wide=(-1, 0), do='look', verb='看看', name='旧平板车',
+    dict(id='fw_truck', at=(37, 6), wide=(0, 1), do='look', face=2, verb='看看', name='旧平板车',
          lines=dict(day='车板缝里还卡着树皮。以前木头坐着它去小站，现在它自己坐在草里。', night='铁轨在月光里亮了一小截，再往前，就是草了。', rain='雨在车板上积了一小洼，有片叶子在里面当船。')),
     dict(id='fw_stone', at=(57, 22), wide=(-1, 0), do='look', face=6, verb='看看', name='石门',
          lines=dict(day='石头上刻着一只手，掌心磨得发亮。过路的人都摸过它。', night='石门比天还黑一点，青苔凉凉的。', rain='雨水沿着石缝往下走，走得比人慢。')),

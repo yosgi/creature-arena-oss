@@ -99,7 +99,7 @@ export function scene(E) {
 // the northern edge, runs along the floor like water and out over the stream.
 const HOLES = [[26.4, 17.9], [31.7, 19.4], [33.6, 16.9]], DITCH = [48, 39, 43]
 const LEVEL = [[27.6, 18.6], [29, 15.9], [31.4, 16.4], [32.4, 18.8], [30, 19.6]]
-function low({ art, t, view, objects, trip }) {
+function low({ art, t, view, objects, trip, people }) {
   const near = (x, y, far) => x > view.x - far && x < view.x + view.w + far && y > view.y - far && y < view.y + view.h + far
   if (near(U(30), V(17), 220)) {
     const much = trip?.fog ? 1 : .55
@@ -118,6 +118,11 @@ function low({ art, t, view, objects, trip }) {
   if (near(U(43), V(43), 260)) objects.push([V(43) + 3, () => {
     const y = DITCH[2] * T + 18
     for (let x = Math.round(39.7 * T); x < 48.45 * T; x += 6) { art.rect(x, y, 3, 6, '#8f7050'); art.rect(x + 3, y, 3, 6, '#9c7c59'); art.rect(x, y, 6, 1, '#c2a077') }
+  }])
+  // Whoever climbs down stands up to the knees in it: the wall and the fog close in front of their legs.
+  for (const [x, y] of people) if (y > DITCH[2] * T + 1 && y < V(DITCH[2]) + 3 && x > DITCH[1] * T + 20 && x < 48.3 * T) objects.push([y + .5, () => {
+    for (let s = 0; s < 3; s++) art.oval(x + Math.sin(t * .7) * 2, y - 2, 21 - s * 5, 7 - s * 1.6, '#e3eeee' + alpha(.5))
+    for (let n = -3; n < 4; n++) { const a = Math.round(x / 6) * 6 + n * 6; art.rect(a, DITCH[2] * T + 18, 3, 6, '#8f7050'); art.rect(a + 3, DITCH[2] * T + 18, 3, 6, '#9c7c59'); art.rect(a, DITCH[2] * T + 18, 6, 1, '#c2a077') }
   }])
   if (near(U(43), V(43), 260)) objects.push([-1, () => {
     const y = DITCH[2] * T + 12
