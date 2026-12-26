@@ -1370,6 +1370,33 @@ class ReviewedAgain(Helpers):
                 self.assertEqual(came, q)
                 self.assertGreater(far, 48)
 
+    def test_nobody_covers_her_when_she_comes_to_the_bridge(self):
+        """Whoever waited on her very place takes a step aside by themselves, before and while they talk to her."""
+        for i, talks in ((0, False), (1, False), (0, True), (1, True)):
+            for dt in (.1, .075, 1/30, .025):
+                with self.subTest(seat=i, talks=talks, dt=dt):
+                    self.setUp()
+                    f = self.f
+                    self.enter()
+                    j = 1-i
+                    mine, theirs = (LEAD, GRANNY) if i == 0 else (GRANNY, LEAD)
+                    self.look(i, mine)
+                    self.shut(i)
+                    self.put(i, (7, 22))
+                    self.look(j, theirs)
+                    f.act(j, 'dismiss', None)
+                    f.tick(dt)
+                    self.assertIn(THIN, f.flags)
+                    if talks:
+                        f.act(i, 'dismiss', None)
+                        f.act(i, 'site', BRIDGE)
+                    for _ in range(round(2/dt)):
+                        f.tick(dt)
+                    self.assertNotIn(cell(f.players[i]['pos']), BEFORE_HER)
+                    self.assertLess(dist(f.players[i]['pos'], center(7, 22)), 74)
+                    f.act(i, 'dismiss', None)
+                    self.assertGreater(self.free(i), 48)
+
     def test_story_starts_under_weezing(self):
         """The trainer stands where Weezing will be when the story starts (an older save)."""
         for solo, q in ((False, (30, 17)), (False, (30, 18)), (True, (30, 17)), (True, (30, 18))):

@@ -70,6 +70,7 @@ def register(places):
         spot(key, WOODS, x, y, name, 'story', transient=True)
 
 BEFORE_HER = frozenset({(7, 22), (6, 22), (8, 22), (9, 22), (7, 21), (7, 23), (8, 23)})  # kept free at the bridge
+BESIDE_HER = ((8, 24), (9, 24), (10, 23), (7, 24))  # where one steps to who stood on her place
 UNDER_IT = frozenset((x, y) for x in (29, 30, 31) for y in (16, 17, 18, 19))  # where Weezing floats, a step before and one behind
 LEAD_REACH = 62  # and so one talks to it from beside these
 BRIDGE_REACH = 74  # so one talks to her from two cells away
@@ -192,6 +193,24 @@ class FogStory(FogApart, FogDream):
         self.flags[FOX] = str(1-i)
         self.want_save = True
         self.changes = [n+1 for n in self.changes]
+
+    def fog_make_room(self):
+        """Whoever waited on the very spot where the old woman sits takes a step aside, also with a page open: they
+        would cover her in her own scene."""
+        if self.fog_dream or not self.fog_on() or not self.fog_visible(BRIDGE):
+            return
+        from field.placing import way_to  # it needs the stories first
+        her = SPOTS[BRIDGE]['x'], SPOTS[BRIDGE]['y']
+        for i, p in enumerate(self.players):
+            if (p['region'] != WOODS or cell(p['pos']) != her or self.turn[i] or self.fights[i] or p.get('ride')
+                    or self.offline[i] and not self.solo):
+                continue
+            q = self.players[1-i]
+            for spot in map(lambda c: center(*c), BESIDE_HER):
+                way = way_to(p['pos'], spot, WOODS, self.walls(i, WOODS))
+                if way and not (q['region'] == WOODS and dist(q['pos'], spot) < TILE):
+                    self.turn_aside(i, way, center(*her))
+                    break
 
     def fog_visible(self, k):
         if k == KNOCK or not self.fog_on():
@@ -729,6 +748,7 @@ class FogStory(FogApart, FogDream):
                  or any(self.players[i]['region'] in (HARBOR, HALL) for i in self.fog_seats()))):
             self.fog_stay = False
         self.fog_settle()
+        self.fog_make_room()
         blink = self.fog_blink()
         for i in self.fog_seats():
             self.fog_hushed(i)
