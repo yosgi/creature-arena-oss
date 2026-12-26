@@ -1,6 +1,6 @@
 // Sprites for Shipwreck Bay: huts in every stage of damage, flames, smoke, net, cage, barrel, mast
 // and boat. Each is baked once on first use, because per-pixel work inside a frame causes stutter.
-// Huts start from the town's house sheet and are sooted, burnt through and collapsed per pixel.
+import { paintHut } from './maps/shipwreck_bay_huts.js'
 
 const canvas = (w, h, paint) => {
   // Also runs in sprite_worker.js, which has no document.
@@ -95,18 +95,8 @@ export function glow(color) {
 }
 
 // ---- Huts ----
-// 240x240 sprite covering 120x120 world pixels, standing on (120, 212).
-export const HUT = { size: 240, x: 120, y: 212 }
-const W = 220, H = 196, LEFT = 10, TOP = 20
-const SHEET = { thatch: [416, 413, 420, 397], tile: [413, 23, 414, 374] }
-// Five huts: thatch or tiles, each with its own tile colour.
-const KIND = [
-  { sheet: 'thatch', seed: 3 }, { sheet: 'tile', seed: 7, roof: [70, 128, 140] }, { sheet: 'thatch', seed: 12, roof: [196, 150, 84] },
-  { sheet: 'tile', seed: 18, roof: [168, 88, 62] }, { sheet: 'tile', seed: 25, roof: [92, 104, 148] },
-]
-// What remains after the fire: only posts of the third, the last keeps its roof, the others are
-// half collapsed.
-const RUIN = ['collapsed', 'collapsed', 'charred', 'collapsed', 'burning']
+// Painted in maps/shipwreck_bay_huts.js; drawn at half scale, so each of its pixels is doubled here.
+export const HUT = { size: 280, x: 140, y: 232 }
 const huts = new Map()
 export const hutKey = (n, state) => state === 'out' ? n + 'out' : n + state
 export const hasHut = (n, state) => huts.has(hutKey(n, state))
@@ -117,153 +107,9 @@ export function hut(sheet, n, state) {
   return huts.get(key)
 }
 
-const mix = (a, b, k) => a + (b - a) * k
-const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
-// Upper edge of a collapsed roof, from a standing stub on the left down to the wall on the right,
-// as a fraction of the height from the top.
-function sag(x, seed) {
-  const jag = (noise(x * 26, 1, seed) - .5) * .09 + (noise(x * 70, 4, seed) - .5) * .05
-  const fall = x < .34 ? 0 : x < .5 ? (x - .34) / .16 * .44 : x < .86 ? .44 + (x - .5) * .22 : .52 - (x - .86) * .5
-  return x < .34 ? jag * .4 + Math.max(0, .1 - x * .2) : fall + .1 + jag
-}
-function stub(x, seed) {
-  // Only posts and a low stretch of wall.
-  return .76 + (noise(x * 18, 2, seed) - .5) * .24 + (noise(x * 60, 3, seed) - .5) * .08
-}
-
 function bakeHut(sheet, n, state) {
-  const kind = KIND[n], out = state === 'out', shape = out ? RUIN[n] : state
-  const seed = kind.seed
-  return canvas(HUT.size, HUT.size, g => {
-    disc(g, 124, 206, 104, 15, '#163b3a4d')
-    if (shape === 'collapsed' || shape === 'charred') {
-      // A ring of scorched ground.
-      disc(g, 120, 205, 112, 17, '#2a201c88')
-      disc(g, 128, 207, 84, 12, '#191312aa')
-    }
-    const face = canvas(W, H, p => {
-      p.imageSmoothingEnabled = true; p.imageSmoothingQuality = 'high'
-      p.drawImage(sheet, ...SHEET[kind.sheet], 0, 0, W, H)
-      const im = p.getImageData(0, 0, W, H), d = im.data
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const o = (y * W + x) * 4
-        if (!d[o + 3]) continue
-        const u = x / W, v = y / H
-        let r = d[o], gr = d[o + 1], b = d[o + 2]
-        const lum = (r * .3 + gr * .59 + b * .11) / 255
-        // Recolour the roof: tiles are teal in the source, thatch is yellow.
-        if (kind.roof && v < .64 && (kind.sheet === 'tile' ? gr > r + 14 && b > r : r > 120 && gr > 95 && b < gr - 25 && v < .58)) {
-          const k = lum * 1.75
-          r = kind.roof[0] * k; gr = kind.roof[1] * k; b = kind.roof[2] * k
-        }
-        const window = d[o] > 205 && d[o + 1] > 140 && d[o + 2] < 130 && v > .5
-        const rough = noise(x / 13, y / 11, seed) * .6 + noise(x / 4.5, y / 4.5, seed + 2) * .4
-        if (state === 'whole' || state === 'fixed' || state === 'mend') {
-          if (state === 'mend') {
-            const soot = clamp((rough - .5) * 2.4) * .6
-            r = mix(r, 58, soot); gr = mix(gr, 46, soot); b = mix(b, 42, soot)
-            if (window) { r = 58; gr = 52; b = 66 }
-            if (v < sag(u, seed) + .02) d[o + 3] = 0
-          }
-          d[o] = r; d[o + 1] = gr; d[o + 2] = b
-          continue
-        }
-        // Soot: heavy on the roof, light at the base, heavier on the collapsed half.
-        let soot = shape === 'burning' ? clamp((rough - .47 + (.62 - v) * .6) * 2.4) * .88
-          : shape === 'collapsed' ? clamp((rough - .3 + (u - .35) * .7 + (.6 - v) * .5) * 2) * .95 : clamp(.72 + rough * .4)
-        if (out) soot = clamp(soot + .3)
-        const coal = lum * 62 + 14
-        r = mix(r, coal * 1.08, soot); gr = mix(gr, coal * .92, soot); b = mix(b, coal * .9, soot)
-        if (window) {
-          if (out || shape === 'charred') { r = 26; gr = 22; b = 28 }
-          else { r = 255; gr = 150 + rough * 90; b = 40 + rough * 60 }
-        }
-        const edge = shape === 'collapsed' ? v - sag(u, seed) : shape === 'charred' ? v - stub(u, seed) : 1
-        if (edge < 0) { d[o + 3] = 0; continue }
-        if (shape === 'charred' && noise(x / 9, y / 12, seed + 8) > .62 && v < .93) { d[o + 3] = 0; continue }
-        // Holes burnt through the roof, their rims still glowing.
-        if (shape === 'burning' && v < .56) {
-          const hole = noise(x / 17, y / 13, seed + 5)
-          if (hole > .7) { r = 34; gr = 18; b = 16; if (hole < .735 && !out) { r = 255; gr = 128; b = 38 } }
-        }
-        const hot = shape === 'charred' ? .012 : .022
-        if (edge < hot && !out && noise(x / 5, 9, seed) > .35) { r = 255; gr = 132 + rough * 60; b = 40 }
-        else if (edge < hot * 1.6) { r *= .4; gr *= .36; b *= .36 }
-        if (shape === 'charred' && !out && rough > .77) { r = 226; gr = 88; b = 30 }
-        if (out && rough < .27) { r = r * .7 + 60; gr = gr * .7 + 62; b = b * .7 + 66 }
-        d[o] = r; d[o + 1] = gr; d[o + 2] = b
-      }
-      p.putImageData(im, 0, 0)
-    })
-    const X = u => LEFT + u * W, Y = v => TOP + v * H
-    const wood = out ? '#3a322e' : '#33221b', sheen = out ? '#5a524d' : '#a0471d'
-    if (shape === 'collapsed') {
-      // Behind the gap: the dark inside and rafters sticking up.
-      g.fillStyle = '#1a100e'
-      g.beginPath(); g.moveTo(X(.36), Y(.2)); g.lineTo(X(.5), Y(.42)); g.lineTo(X(.92), Y(.52)); g.lineTo(X(.92), Y(.72)); g.lineTo(X(.3), Y(.72)); g.fill()
-      beam(g, X(.42), Y(.6), X(.56), Y(.12), 6, wood, sheen)
-      beam(g, X(.6), Y(.64), X(.7), Y(.24), 5, wood, sheen)
-      beam(g, X(.78), Y(.64), X(.83), Y(.33), 5, wood, sheen)
-      beam(g, X(.38), Y(.26), X(.76), Y(.44), 5, wood, sheen)
-    }
-    if (shape === 'charred') {
-      for (const [u, top, lean] of [[.08, .46, -3], [.3, .24, 2], [.52, .5, 0], [.7, .3, -4], [.93, .42, 4]])
-        beam(g, X(u), Y(.97), X(u) + lean, Y(top), 8, wood, sheen)
-      beam(g, X(.3), Y(.32), X(.7), Y(.44), 6, wood, sheen)
-    }
-    g.drawImage(face, LEFT, TOP)
-    if (shape === 'collapsed') {
-      // A fallen beam and a piece of roof against the wall, splinters by the door.
-      beam(g, X(.44), Y(.4), X(.99), Y(.66), 8, wood, sheen)
-      beam(g, X(.64), Y(.38), X(.86), Y(.86), 6, wood, sheen)
-      beam(g, X(.84), Y(.99), X(1.02), Y(.9), 6, wood, sheen)
-      beam(g, X(.56), Y(1.01), X(.72), Y(.98), 5, wood, sheen)
-    }
-    if (shape === 'charred') {
-      disc(g, X(.5), Y(.97), 82, 13, '#2b2523'); disc(g, X(.4), Y(.95), 46, 10, '#4b4340'); disc(g, X(.7), Y(.97), 34, 8, '#5e5551')
-      for (let k = 0; k < 7; k++) box(g, X(.16 + k * .11), Y(.93 + rand(k + seed) * .06), 9, 4, k % 2 ? '#1d1614' : '#3a2c26')
-      if (!out) for (let k = 0; k < 16; k++) box(g, X(.14 + rand(k) * .74), Y(.9 + rand(k + 40) * .09), 3, 2, k % 3 ? '#ff7a2a' : '#ffc04a')
-    }
-    if (state === 'mend') mending(g, X, Y, seed)
-    if (state === 'fixed') patched(g, X, Y, n)
-  })
-}
-
-const PLANK = ['#e2b274', '#d6a263', '#edc48a']
-function boards(g, x, y, w, count, tall = 7) {
-  for (let k = 0; k < count; k++) {
-    const slip = rand(k + x) * 8 - 4
-    box(g, x + slip - 1, y + k * tall - 1, w + 2, tall + 1, '#7a4e2c')
-    box(g, x + slip, y + k * tall, w, tall - 1, PLANK[k % 3])
-    box(g, x + slip, y + k * tall, w, 1, '#ffe0ac')
-    box(g, x + slip + 3, y + k * tall + 2, 2, 2, '#5b4632'); box(g, x + slip + w - 5, y + k * tall + 2, 2, 2, '#5b4632')
-  }
-}
-function mending(g, X, Y, seed) {
-  // The new frame: two pairs of rafters and a ridge, the first rows of boards already on.
-  const wood = '#dca868', light = '#ffe0ac', dark = '#6d4426'
-  beam(g, X(.38), Y(.56), X(.62), Y(.1), 7, wood, light, dark)
-  beam(g, X(.9), Y(.58), X(.62), Y(.1), 7, wood, light, dark)
-  beam(g, X(.52), Y(.3), X(.76), Y(.3), 6, wood, light, dark)
-  beam(g, X(.24), Y(.08), X(.64), Y(.1), 6, wood, light, dark)
-  boards(g, X(.46), Y(.44), 92, 4)
-  boards(g, X(.66), Y(.7), 46, 3)
-  // A ladder against the wall and a stack of new boards.
-  const [lx, ly, ux, uy] = [X(.13), Y(1.02), X(.27), Y(.3)]
-  for (const dx of [0, 15]) beam(g, lx + dx, ly, ux + dx, uy, 4, '#b98148', '#e8bd80', '#5b3a22')
-  for (let k = 1; k < 9; k++) beam(g, mix(lx, ux, k / 9), mix(ly, uy, k / 9), mix(lx, ux, k / 9) + 15, mix(ly, uy, k / 9), 3, '#cf9857', null, '#5b3a22')
-  boards(g, X(.68), Y(.93), 54, 3, 6)
-}
-function patched(g, X, Y, n) {
-  // Repaired: visible new boards on wall and roof, small fish drying under the window.
-  boards(g, X(.1), Y(.78), 28, 3, 6)
-  boards(g, X([.6, .22, .56, .7, .3][n]), Y(.34), 34, 3, 6)
-  const x0 = X(.62), x1 = X(.95), y = Y(.66)
-  stroke(g, [[x0, y], [(x0 + x1) / 2, y + 5], [x1, y]], '#efe0b8', 1.5)
-  for (let k = 0; k < 5; k++) {
-    const x = mix(x0, x1, (k + .6) / 5.2), dy = y + 4 + Math.sin(k * 1.4) * 1.5
-    disc(g, x, dy + 7, 3, 6, '#6d5038'); disc(g, x, dy + 6, 2, 5, '#c99a68'); box(g, x - 3, dy + 12, 6, 3, '#6d5038')
-  }
+  const p = paintHut(n, state), small = canvas(p.w, p.h, g => g.putImageData(new ImageData(p.data, p.w, p.h), 0, 0))
+  return canvas(HUT.size, HUT.size, g => g.drawImage(small, 0, 0, p.w * 2, p.h * 2))
 }
 
 // ---- The three traps ----
