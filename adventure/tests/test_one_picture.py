@@ -68,8 +68,49 @@ for(const [w,h] of [[450,253],[360,270]]) for(const goes of [0,1]) {
 }
 out(res)"""
 
+# Frames by hand: away() while the two are in different places or one of them fights, frame() on one map.
+FRAMES = """
+const {createSides}=await import(url+'world/couch_sides.js'), [w,h]=[450,253]
+const ready=new Error('the cameras are known'), paper=new Proxy({},{get:(o,k)=>k==='save'?()=>{throw ready}:none,set:()=>true})
+let at, side=createSides(), right=null, called=[]
+const show=(only,house,merged,fight)=>{ now+=1/60
+  const seats=[0,1].map(me=>{const v=D.view[me];return {me,s:{...v,scene:{...v.scene,trip:{...v.scene.trip,spots:[],point:null,eggs:{},ranch:{...v.scene.trip.ranch,t:now,called,acts:{}}}},players:v.players.map((p,i)=>({...p,pos:at[i],region:house&&i!==only?p.region+1:p.region}))}}}).filter(q=>only===null||q.me===only)
+  right=side(now*1000,merged,at[0],at[1],{apart:W.partedHalves(),fight})
+  W.frame(now,seats)
+  for(const {s,me} of seats) try{W.drawView(paper,s,me,w,h,now,merged?{split:true,clip:me===1,defer:true,pts:at,right:+!right,tags:['1P','2P'],focus:[null,null]}:{split:false,center:null,tags:['1P','2P'],focus:[null,null]})}catch(e){if(e!==ready)throw e}
+}
+const frame=(n=1)=>{for(;n>0;n--)show(null,false,true,false)}, away=(house)=>show(0,house,false,!house)
+"""
+BACK = FRAMES+"""
+const res=[]
+for(const house of [true,false]) for(const far of [300,60]) {
+  side=createSides(); at=[[940,640],[980,640]]; now+=30; frame(60)
+  const before=right
+  for(let n=0;n<180;n++){at=[[Math.min(980+far,at[0][0]+2),640],at[1]];away(house)}
+  const got=[]; for(let n=0;n<60;n++){frame();got.push(right)}
+  res.push([before,W.partedHalves(),got.every(v=>v===before)])
+}
+out(res)"""
+CALLED = FRAMES+"""
+at=[[700,640],[1000,640]]; now+=30; called=[1]
+const off=()=>Math.round(W.viewOf(1).x+w/2-at[1][0]), res=[]
+frame(120); res.push(off())
+while(at[0][0]<960){at=[[at[0][0]+3,640],at[1]];frame()} frame(120); res.push(W.partedHalves())
+while(at[0][0]>700){at=[[at[0][0]-3,640],at[1]];frame()} frame(120); res.push(off())
+out(res)"""
+
 
 class OnePicture(unittest.TestCase):
+    def test_coming_back_from_a_house_or_a_battle_keeps_the_sides(self):
+        got = draw(game('ranch', ((40, 26), (41, 26))), BACK)
+        self.assertEqual([[False, True, True], [False, False, True]]*2, got)
+
+    def test_whoever_is_called_still_looks_there_after_the_friend_came_by(self):
+        first, parted, again = draw(game('ranch', ((40, 26), (41, 26))), CALLED)
+        self.assertFalse(parted)
+        self.assertLess(first, -250)
+        self.assertEqual(first, again)
+
     def test_walking_about_at_random_in_two_sizes_of_window(self):
         got = draw(game('ranch', ((40, 26), (41, 26))), WALK)
         for r in got:
