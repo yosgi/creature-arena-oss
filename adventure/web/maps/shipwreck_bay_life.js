@@ -9,14 +9,15 @@ const seen = ({ view: { x, y, w, h } }, u, v, m = 90) => u > x - m && u < x + w 
 // The doorsteps of the five huts, in the order of `houses` in trip.bay.
 export const HUTS = [[45, 28], [51, 28], [57, 28], [43, 35], [59, 34]]
 export const TABLE = [57, 37]
-// How the village stands: before the fire, in it, or so many days after it.
+// How the village stands: before the fire, in it, or how far the slowest hut has come since. Only the server moves a
+// hut on, and only while nobody looks (stories/bay.py), so nothing here goes by the day.
+const STEPS = ['out', 'tent', 'frame', 'mend']
 export function village(bay) {
-  if (!bay || bay.phase === 'before') return { homely: true, day: -1 }
+  if (!bay || bay.phase === 'before') return { homely: !bay, day: -1, fire: !!bay }
   if (bay.phase !== 'calm') return { homely: false, day: -1, fire: true }
-  const day = bay.day || 0
-  return { homely: day >= 4, day }
+  const day = Math.min(...(bay.houses || []).map(s => STEPS.indexOf(s) < 0 ? STEPS.length : STEPS.indexOf(s)), STEPS.length)
+  return { homely: day >= STEPS.length, day }
 }
-const ruined = (bay, n) => bay?.phase === 'calm' && bay.houses?.[n] === 'out'
 
 // ---- Things of the map that move ----
 const CLOTH = [['#5c8c8b', 13, 19], ['#f1e2c2', 11, 15], ['#a8644f', 12, 21], ['#7d8f55', 10, 14]]
@@ -132,7 +133,17 @@ export const live = {
     }
     SAIL_HOLES.forEach(([x, y], k) => {
       const a = u + x, b = v + y + (breath - 1) * (y > -40 ? 1 : 0)
-      if (k >= n) { art.oval(a, b, 5, 4, '#8a7552'); art.oval(a, b, 4, 3, lit ? '#ffe9a8' : '#4c4034'); art.line(a + 3, b + 2, a + 6, b + 5, '#8a7552', 1); return }
+      if (k >= n) {
+        art.oval(a, b, 5, 4, '#8a7552'); art.oval(a, b, 4, 3, lit ? '#ffe9a8' : '#4c4034'); art.line(a + 3, b + 2, a + 6, b + 5, '#8a7552', 1)
+        // By day the next patch is already pinned on by one corner, with needle and thread: it flaps until somebody sews.
+        if (k === n && !lit && !sewn) {
+          const hex = PATCHES[k][0], lift = 3 + Math.sin(t * 3.1) * 2.5 + Math.sin(t * 7.3)
+          for (let i = 0; i < 14; i++) { const up = i / 13 * lift; art.rect(a - 7 + i, b - 7 - up, 1, 12, '#2b2126'); art.rect(a - 7 + i, b - 6 - up, 1, 10 - (i % 5 === 4 ? 1 : 0), hex) }
+          art.line(a - 9, b - 9, a - 2, b - 2, '#2b2126', 3); art.line(a - 9, b - 9, a - 2, b - 2, '#f4f6f8', 1.4)
+          for (let i = 0; i < 11; i++) art.rect(a - 10 - Math.sin(i * .5 + t * 2) * 2, b - 9 + i * 1.6, 1, 2, '#d2483f')
+        }
+        return
+      }
       const [hex, pale] = PATCHES[k], late = sewn && (k === n - 1), s = late ? Math.sin(Math.min(1, ago * 2) * Math.PI) * 2 : 0
       art.rect(a - 8 - s, b - 6 - s, 16 + s * 2, 12 + s * 2, '#2b2126'); art.rect(a - 7 - s, b - 5 - s, 14 + s * 2, 10 + s * 2, hex)
       for (let i = 0; i < 4; i++) { art.rect(a - 6 + i * 4, b - 7, 1, 3, '#f7ecd0'); art.rect(a - 6 + i * 4, b + 4, 1, 3, '#f7ecd0') }
@@ -175,9 +186,7 @@ function rebuild(E) {
   HUTS.forEach(([x, y], n) => {
     const u = U(x), v = V(y)
     if (!seen(E, u, v, 130)) return
-    if (day >= 0 && day <= 1 && !['whole', 'saved'].includes(bay.houses?.[n])) ash(E, u, v, n, day)
-    // From the first morning a ruin is cleared and lies under sailcloth until its turn comes.
-    if (day >= 1 && ruined(bay, n)) E.objects.push([v + 1, () => E.sprite('sb_cover', 0, u, v)])
+    if (day >= 0 && ['out', 'tent'].includes(bay.houses?.[n])) ash(E, u, v, n, bay.houses[n] === 'out' ? 0 : 1)
     // The server says what stands there (trip.bay.things): each is a wall, set up once everybody has stepped aside.
     for (const [name, kind, places] of [['timber', 'sb_timber', TIMBER], ['trestle', 'sb_horse', TRESTLE]]) {
       if (!bay.things?.includes(name + n)) continue
@@ -185,6 +194,44 @@ function rebuild(E) {
       E.objects.push([b, () => E.sprite(kind, 0, a, b)])
     }
   })
+}
+// The village can be smelt and seen from the lake road, long before its first roof: its smoke leans north-west over the
+// dunes and the road, flakes of ash come down, and the side of the picture where it lies glows. Ends with the rain.
+const FED = { burning: 1, collapsed: 1, charred: .55 }
+function pall(E) {
+  const bay = E.trip?.bay, { fire } = village(bay)
+  if (!fire || bay.rained) return
+  const wet = bay.scene?.kind === 'rain' ? clamp((bay.now - bay.scene.at - 5) / 7, 0, 1) : 0, on = 1 - wet
+  if (on <= .02) return
+  const { art, c, t, dark, view } = E, { x: x0, y: y0, w, h } = view
+  E.objects.push([9e4, () => {
+    const whole = c.globalAlpha
+    HUTS.forEach(([hx, hy], n) => {
+      const fed = FED[bay.houses?.[n]]
+      if (!fed) return
+      const u = U(hx), v = V(hy) - 88, across = U(30 + n * 2.4) - u, up = V(-3 - n % 2 * 2) - v
+      for (let k = 0; k < 17; k++) {
+        const a = (t * .021 + k / 17 + hash(n, 31)) % 1, z = .45 + a * 1.9, r = 40 * z
+        const x = u + across * a ** 1.35 + Math.sin(a * 9 + k * 2.1 + n) * 20 * a, y = v + up * a + Math.sin(t * .4 + k) * 4
+        if (x + r < x0 || x - r > x0 + w || y + r < y0 || y - r > y0 + h) continue
+        c.globalAlpha = whole * on * fed * Math.min(1, (1 - a) * 5) * (.26 + .42 * clamp((a - .12) * 4, 0, 1)) * (1 - dark * .15)
+        c.save(); c.translate(x, y); c.scale(z, z); E.sprite('sb_puff', (k + n) % 3, 0, 0); c.restore()
+      }
+    })
+    c.globalAlpha = whole
+  }], [9.1e4, () => {
+    for (let k = 0; k < 30; k++) {
+      const q = (t * (.05 + hash(k, 41) * .04) + hash(k, 42)) % 1, x = x0 + ((hash(k, 43) * w - q * 70 + Math.sin(t * 1.3 + k) * 9 - x0) % w + w) % w, y = y0 + ((q * h * 1.1 + hash(k, 44) * h - y0) % h + h) % h
+      art.rect(x, y, k % 3 ? 3 : 2, k % 4 ? 2 : 1, k % 4 === 0 ? `rgba(255,150,70,${(.85 * on).toFixed(2)})` : `rgba(70,62,64,${(.8 * on).toFixed(2)})`)
+    }
+  }])
+  // As far as the village lies beyond the picture, its light comes in over the edge.
+  const gx = U(50), gy = V(30), ex = clamp(gx, x0, x0 + w), ey = clamp(gy, y0, y0 + h), far = Math.hypot(gx - ex, gy - ey)
+  if (far > 30) {
+    const k = on * Math.min(1, far / 160) * (.8 + Math.sin(t * 7) * .06 + Math.sin(t * 3.1) * .08)
+    for (const [r, a] of [[230, .3], [130, .34]]) E.objects.push([9.2e4, () => art.glow(ex, ey, r, '#ff7a2e' + Math.round((a + dark * .16) * k * 255).toString(16).padStart(2, '0'))])
+    if (dark > .1) E.shine?.push({ x: ex, y: ey, r: 170, color: '#ff8436', flicker: true, glow: .4 * k })
+  }
 }
 function table(E) {
   const u = U(TABLE[0]), v = V(TABLE[1])
@@ -317,5 +364,5 @@ function sea(E) {
     if (E.dark > .2) art.glow(u + way * 11, v - 9, 9, '#ffd58a88')
   }])
 }
-export function scene(E) { ship(E); sea(E); swing(E); garden(E); handrail(E); played(E); rebuild(E); table(E); birds(E) }
-export const moving = [['sb_gangplank', 38, 32, 0], ['sb_farrail', 33, 31, 0], ['sb_mizzen', 29, 31, 0], ['sb_cover', 45, 28, 0], ['sb_timber', 46, 29, 0], ['sb_horse', 52, 29, 0], ['sb_table', 57, 37, 0], ...[0, 1, 2].map(n => ['sb_sailcloth', 54, 13, n])]
+export function scene(E) { ship(E); sea(E); swing(E); garden(E); handrail(E); played(E); rebuild(E); table(E); pall(E); birds(E) }
+export const moving = [['sb_gangplank', 38, 32, 0], ['sb_farrail', 33, 31, 0], ['sb_mizzen', 29, 31, 0], ...[0, 1, 2].map(n => ['sb_puff', 45, 28, n]), ['sb_timber', 46, 29, 0], ['sb_horse', 52, 29, 0], ['sb_table', 57, 37, 0], ...[0, 1, 2].map(n => ['sb_sailcloth', 54, 13, n])]

@@ -1,5 +1,5 @@
 // The five huts of Shipwreck Bay, each made from another part of a ship, in every state of the story:
-// whole, burning, collapsed, charred, out, mend, fixed. Origin: the doorstep. bay_art.js bakes them.
+// whole, burning, collapsed, charred, out, tent, frame, mend, fixed. Origin: the doorstep. bay_art.js bakes them.
 import { Pix, K, WOOD, DARK, CREAM, IRON, STRAW, RED, clamp, hash3 } from './pix.js'
 import { noise } from '../terrain.js'
 
@@ -163,6 +163,52 @@ function saved(p, seed) {
     else if (t !== EXTRA && (x + 200) % 11 === 3 && hash3(x, y >> 3, 470 + seed) < .3) p.set(x, y, [150, 190, 200])
   }
 }
+// The ruin is cleared: swept sand, what is left of the sill, and over it a tent of sailcloth to sleep in.
+function tent(p, seed) {
+  p.data.fill(0); p.body.fill(0)
+  const rows = [[-46, 40], [-40, 47], [-49, 38], [-37, 36], [-43, 45]][seed], [l, r] = rows, m = seed % 2 ? 4 : -3, top = -58 - seed % 3 * 4, gap = 12
+  for (let k = 0; k < 46; k++) { const x = -56 + hash3(k, seed, 21) * 112, y = -2 + hash3(k, seed, 22) * 6; p.set(x, y, K(COAL)[3]) }
+  for (const x of [l - 7, r + 4]) p.fill(x, -4, 7, 5, '#8d8583', 3)
+  // The two halves of the cloth, hung over a spar; between them it is dark, with a lamp and a blanket.
+  p.poly([[m - gap, 0], [m, top + 5], [m + gap, 0]], INK, 1)
+  p.fill(m - 9, -5, 18, 5, RUST, 3); p.fill(m - 9, -5, 18, 1, CREAM, 4); p.fill(m - 9, -5, 4, 3, CREAM, 3)
+  p.fill(m - 1, top + 6, 1, 14, ROPE, 2); p.fill(m - 3, top + 20, 5, 6, '#ffd98a', 4)
+  const fold = (x, y) => { const f = (x + 200 + Math.round((y - top) * (x - m) * .009)) % 15; return f === 0 ? 1 : f < 4 ? 5 : f > 12 ? 2 : x > m ? 3 : 4 }
+  p.poly([[m - gap - 1, 0], [m, top], [m - 7, top - 1], [l - 2, -9], [l - 9, 1], [l + 14, -1]], SAIL, fold)
+  p.poly([[m + gap + 1, 0], [m, top], [m + 7, top - 1], [r + 2, -9], [r + 9, 1], [r - 14, -1]], SAIL, fold)
+  p.poly([[m - gap - 1, 0], [m - 1, top + 3], [m - 6, top + 26], [m - gap - 7, -2]], '#f1e6c8', 4); p.poly([[m + gap + 1, 0], [m + 1, top + 3], [m + 6, top + 26], [m + gap + 7, -2]], '#c9b88f', 3)
+  const [a, b] = [[TEAL, RUST], [RUST, '#7d8f55'], ['#b9a36a', TEAL], ['#5f7f9a', RUST], [TEAL, '#b9a36a']][seed]
+  for (const [x, y, w, h, hex] of [[l + 12, -23, 12, 10, a], [r - 21, -26, 13, 11, b]]) { p.fill(x, y, w, h, hex, 3); p.fill(x, y, w, 1, hex, 5); for (let i = 1; i < w; i += 3) { p.set(x + i, y - 1, K(DARK)[3]); p.set(x + i, y + h, K(DARK)[3]) } }
+  p.post(m - 2, top - 9, 4, 10, WOOD); p.line(m, top - 6, l - 12, 1, ROPE, 3); p.line(m, top - 6, r + 12, 1, ROPE, 3)
+}
+// New posts, beams and rafters stand and one sees through them; every house keeps its own outline.
+function frame(p, seed) {
+  const part = new Map(); each(p, (x, y, t) => part.set(x + ',' + y, t))
+  const is = (x, y, t) => part.get(x + ',' + y) === t
+  for (const [at, t] of part) {
+    const [x, y] = at.split(',').map(Number)
+    if (t === ROOF) {
+      const rim = Math.min(...[1, 2, 3].map(d => is(x, y - d, 0) || !part.has(x + ',' + (y - d)) ? d : 9)), low = !is(x, y + 3, ROOF), n = (x + 200) % 16
+      if (rim < 9) p.set(x, y, K(NEW)[rim === 1 ? 5 : rim === 2 ? 3 : 1])
+      else if (low) p.set(x, y, K(NEW)[is(x, y + 1, ROOF) ? 3 : 1])
+      else if (n < 3) p.set(x, y, K(NEW)[n === 0 ? 5 : n === 2 ? 1 : 3])
+      else if ((y + 200) % 24 < 2) p.set(x, y, K(WOOD)[(y + 200) % 24 ? 2 : 4])
+      else p.cut(x, y)
+    } else p.cut(x, y)
+  }
+  const wall = [...part].filter(([, t]) => t === WALL).map(([at]) => at.split(',').map(Number)), l = Math.min(...wall.map(q => q[0])), r = Math.max(...wall.map(q => q[0]))
+  const top = x => { for (let y = -70; y < -8; y++) if (is(x, y, ROOF)) { while (is(x, y, ROOF)) y++; return y } return -40 }
+  p.plank(l - 2, -5, r - l + 5, 5, NEW, 3)
+  for (const x of [l, l + Math.round((r - l) * .27), l + Math.round((r - l) * .7), r - 4]) { const y = top(x + 2) - 1; p.post(x, y, 5, -y, NEW, .08) }
+  p.line(l + 4, -6, l + Math.round((r - l) * .27), top(l + 4) + 6, NEW, 2, 3); p.line(r - 4, -6, l + Math.round((r - l) * .7) + 4, top(r - 5) + 6, NEW, 2, 3)
+  // The first boards of the wall, a coil of rope, a ladder.
+  const q = seed % 2 ? r - 25 : l + 4
+  for (let k = 0; k < 2 + seed % 2; k++) p.plank(q, -11 - k * 6, 21, 5, NEW, 4)
+  p.ball(seed % 2 ? l + 14 : r - 13, -8, 6, 3.4, ROPE); p.ball(seed % 2 ? l + 14 : r - 13, -8, 2.4, 1.2, DARK, { flat: 1, lo: 1 })
+  const s = seed % 2 ? -1 : 1
+  for (const dx of [0, 9]) p.line(22 * s + dx, 3, 27 * s + dx, -60, WOOD, dx ? 2 : 4, 2)
+  for (let k = 0; k < 9; k++) p.plank(23 * s + k * .6 * s, -4 - k * 7, 10, 2, WOOD, 4)
+}
 // New rafters stand, half of them are boarded over again.
 function mend(p, seed) {
   each(p, (x, y, t) => {
@@ -192,6 +238,8 @@ export function paintHut(n, state) {
   const p = new House(), h = HOUSES[n]
   h.paint(p); p.part = EXTRA
   if (state === 'collapsed' || state === 'out' && n % 2) { ruin(p, n + 3, state === 'collapsed'); return p.edge().shadow(1, 1, 56, 7) }
+  if (state === 'tent') { tent(p, n); return p.edge().shadow(1, 1, 58, 6) }
+  if (state === 'frame') { frame(p, n); return p.edge().shadow(1, 1, 54, 6) }
   if (state === 'mend') mend(p, n)
   if (state === 'fixed') fixed(p, n)
   door(p, h.door)
