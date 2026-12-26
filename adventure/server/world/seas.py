@@ -26,7 +26,7 @@ ISLETS = {
     'white_sand': [(24, 42, 3, 2)],
     'rocky_shore': [(15, 30, 3, 2)],
     'shipwreck_bay': [(6, 15, 3, 2)],
-    'starfall_lake': [(20, 20, 3, 2)],
+    'starfall_lake': [(45, 15, 3, 2)],
 }
 
 # Rapids: Lapras refuses to enter, Gyarados can. (x, y, width, height, push dx, dy)
@@ -43,8 +43,7 @@ WHIRLS = {
 # (x, y, width, height, direction of travel: 'x' or 'y')
 ARCHES = {
     'shipwreck_bay': [(10, 21, 4, 3, 'y')],
-    'starfall_lake': [(30, 16, 5, 3, 'x'), (30, 32, 4, 2, 'x'), (16, 21, 3, 6, 'y'),
-                      (43, 22, 4, 5, 'y')],
+    'starfall_lake': [(13, 23, 4, 3, 'y'), (47, 24, 4, 3, 'y'), (36, 29, 2, 3, 'x')],
 }
 
 # Moored boats, swum around: (x, y of the waterline in pixels, half the width, half the depth). The
@@ -70,9 +69,9 @@ FINDS = [dict(zip(('id', 'zone', 'x', 'y', 'look', 'item', 'count', 'text', 'pag
     ('wreck_whirl', 'shipwreck_bay', 7, 32, 'chest', 'ball_crown', 2,
      '漩涡正中间反而很静。旧罗盘躺在箱子里，指针还稳稳指着海湾。', '漩涡眼里的旧罗盘'),
     ('wreck_drift', 'shipwreck_bay', 30, 43, 'drift', 'bait', 3, '漂着的渔网里缠着一小罐香饵，盖子拧得紧紧的。', ''),
-    ('lake_drift', 'starfall_lake', 18, 17, 'bottle', 'lure', 1, '瓶子里装着一小撮闪光的沙。湖边的人说，那是星星掉下来的地方。',
+    ('lake_drift', 'starfall_lake', 22, 13, 'bottle', 'lure', 1, '瓶子里装着一小撮闪光的沙。湖边的人说，那是星星掉下来的地方。',
      ''),
-    ('lake_shell', 'starfall_lake', 21, 20, 'nest', 'ball_night', 2, '小岛的草窝里藏着两个萤夜球，夜里大概会一闪一闪的。',
+    ('lake_shell', 'starfall_lake', 46, 15, 'nest', 'ball_night', 2, '小岛的草窝里藏着两个萤夜球，夜里大概会一闪一闪的。',
      ''),
 )]
 FIND = {f['id']: f for f in FINDS}

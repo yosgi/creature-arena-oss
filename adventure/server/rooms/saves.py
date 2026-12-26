@@ -218,7 +218,7 @@ EXPANDED_GYMS = {Z(r) for r, gym in GYM_ROOMS.items() if 'plan' not in gym}
 REMODELED_REGIONS = {TOWN, *(Z(r) for r in OWN_ROOMS if r in REGION_IDS), *(Z(r) for r in ('fog_harbor', 'clock_district', 'maple_bridge', 'ranch',
                                             'wind_stones', 'deepwood', 'thunder_gorge',
                                             'mist_pines', 'shipwreck_bay', 'north_wind',
-                                            'windmill_meadow',
+                                            'windmill_meadow', 'starfall_lake',
                                             'maple_wood', 'room.homing_tent',
                                             'room.maple_station', 'room.sprout_lobby'))}
 

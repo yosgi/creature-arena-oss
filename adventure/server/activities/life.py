@@ -43,13 +43,13 @@ PEOPLE = [(name, look, (inside[0], *OWN_ROOMS.get(REGION_IDS[inside[0]], {}).get
            *rest) for name, look, inside, *rest in PEOPLE]
 # Each discovery permanently opens both directions for this expedition.
 PASSAGES = [
-    ('芦苇隧道', (Z('tide_town'), 49, 21), (Z('starfall_lake'), 32, 35), False),
+    ('芦苇隧道', (Z('tide_town'), 49, 21), (Z('starfall_lake'), 35, 35), False),
     ('穿林风道', (Z('windmill_meadow'), 36, 24), (Z('mist_pines'), 28, 20), False),
     ('夜光矿道', (Z('moonview_cave'), 37, 24), (Z('shipwreck_bay'), 39, 28), True),
 ]
 # One convenient cast per region. Any accessible shoreline works.
 PIERS = {Z(k): v for k, v in [('mist_pines', (28, 30)), ('evergreen_wood', (27, 29)),
-                              ('windmill_meadow', (45, 38)), ('starfall_lake', (33, 34)),
+                              ('windmill_meadow', (45, 38)), ('starfall_lake', (38, 24)),
                               ('rocky_shore', (36, 41)), ('tide_town', (33, 41)),
                               ('white_sand', (34, 41)), ('shipwreck_bay', (34, 41))]}
 BALLS = [('balls', 1, 5), ('balls', 5, 22)]
