@@ -10,7 +10,7 @@ from stories.bay_data import (AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUN
                               HOME_LINES, HOUSES, HOUSE_LINES, INTRO, INTRO_LINES, JOINED, LAMP, LEAVE,
                               LAMP_LINES, LIZI, MAN, MAST, MAST_STRANGER, NORTH, NORTHWARD, NORTH_LINES, PARTING, PARTING_LINES, PATCH, WATERED,
                               PHOTO, PHOTO_LINES, PHOTO_MORE, PLACE, RAINED, RAINED_LINES,
-                              READY_LINES, REPAIR, SITES, SITE_LINES, SLEPT, SLEPT_LINES, TALK, TUGS, TUG_REST, WEST,
+                              READY_LINES, REPAIR, SITES, SITE_LINES, SLEPT, SLEPT_LINES, SOON_LINES, TALK, TUGS, TUG_REST, WEST,
                               WON, WON_LINES)
 from world.places import SPOTS
 from world.regions import center
@@ -123,7 +123,8 @@ class BayTalks:
                 rows = AGAIN_LINES if 'bay_tried' in self.seen[i] else READY_LINES
                 buttons = [*self.fight_buttons(i), ['later', '再准备一下']]
         elif key == HOMECOMING:
-            title, rows = '栈桥边', SLEPT_LINES if SLEPT in self.flags else HOME_LINES
+            title, rows = '栈桥边', (SLEPT_LINES if SLEPT in self.flags else
+                                      HOME_LINES if self.bay_apart > 1 or self.bay_legacy() else SOON_LINES)
             if self.bay_offer():
                 buttons = [['join', '一起走吧'], ['later', '再陪陪村子']]
         elif key == DOWN:
@@ -216,7 +217,7 @@ class BayTalks:
             return (('海生婶', '你们回来啦！屋子都修好了，进来坐坐，汤一直温着。' if self.bay_back(i) else
                      '屋子都修好了。它天天在栈桥外头转，孩子们喂它小鱼干。'),)
         if self.bay_back(i):
-            return (('海生婶', '你们回来啦！早上它又推回来两块木板，正好拿来补屋顶。'),)
+            return (('海生婶', '你们回来啦！刚才它又推回来两块木板，正好留着补屋顶。'),)
         return (('海生婶', '房子还能再盖，人都在就好。谢谢你们。'),)
 
     def bay_man(self, i):
@@ -232,6 +233,8 @@ class BayTalks:
         if self.bay_days() >= max(REPAIR):
             return (('阿满', '井水又满了。上回路口那堆火是你们浇灭的，我都记着呢。' if DOUSED in self.flags else
                      '井水又满了。下回真着了火，我可不怕。'),)
+        if self.bay_back(i) and 'mend' not in (self.bay_state(n) for n in range(5)):
+            return (('阿满', '又来帮忙啦？先搭个棚子遮雨，梁和柱子一根一根来，急不得。'),)
         return (('阿满', '又来帮忙啦？这块板子钉好，今晚就能住人了。' if self.bay_back(i) else
                  '火灭了，剩下的就是力气活。'),)
 
@@ -246,9 +249,11 @@ class BayTalks:
         if self.bay_offer():
             return (('老船工', '去吧，去跟它说一声。它脸皮薄，不会先开口。'),)
         if self.shared_story_claimed(CARP) and self.bay_back(i):
-            return (('老船工', '最小的那只跟着你们，长高了没有？那只大的天天朝你们走的那条路看。'),)
+            return (('老船工', '最小的那只跟着你们，长高了没有？那只大的老朝你们走的那条路看。'),)
         if self.bay_back(i):
-            return (('老船工', '昨天我的船没拴牢，又是它推回来的。跟从前一样。'),)
+            return (('老船工', '刚才我的船没拴牢，又是它推回来的。跟从前一样。'),)
+        if self.shared_story_claimed(CARP):
+            return (('老船工', '五只小的，一只大的，都在湾里。最小的那只跟着你们，我放心。'),)
         return (('老船工', '六只小的，一只大的，都在湾里。今晚我睡得着了。'),)
 
     def bay_resolve(self, i, key, cmd):
@@ -296,7 +301,11 @@ class BayTalks:
         self.bay_left = self.now
         self.join_team(i, GYARADOS, wait=LEAVE)
         self.bay_note(self.flags[JOINED])
+        # Both have decided: whoever still has this page open, or was to read it, is not told it again.
         for n in range(2):
+            self.note_read(n, HOMECOMING)
+            if self.panel[n] and self.panel[n][0] in (HOMECOMING, GYARADOS):
+                self.panel[n] = None
             self.changes[n] += 1
 
     def bay_farewell(self, i, cmd):
@@ -326,8 +335,10 @@ class BayTalks:
         self.flags[PHOTO] = '沉船底舱的旧照：有人抱着一只咩利羊，站在灯塔下面。'
         self.flags[NORTHWARD] = '1'
         self.bay_note(self.flags[PHOTO])
+        self.bay_note('照片上是潮声镇的灯塔。拿给灯塔下的电龙看看，它也许认得他。')
         self.bay_keep_photo()
-        self.big(i, '旧照收进了纪念册。')
+        for seat in self.bay_seats():
+            self.big(seat, '旧照收进了纪念册。')
         self.bay_mode[i] = None
         self.tide_open(i, BOX)
 

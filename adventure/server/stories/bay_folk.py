@@ -7,7 +7,7 @@ web/bay.js draws them. Nothing here is saved: everything follows from the progre
 """
 from math import dist
 
-from stories.bay_data import COME, AFTER, AUNT, BAY, ELDER, GYARADOS, HIDE, HOUSES, MAN, MEND_AT, RAIN, TABLE_DAY
+from stories.bay_data import COME, AFTER, AUNT, BAY, ELDER, GYARADOS, HIDE, HOMECOMING, HOUSES, MAN, MEND_AT, RAIN, TABLE_DAY
 from stories.bay_ground import cells_of
 from stories.homes_data import HOSTS
 from world.places import SPOTS
@@ -15,6 +15,7 @@ from world.regions import TILE, center, route
 from world.sky import RAIN as WET
 
 PACE = 44  # pixels per second
+STACK, HAMMER = 2, 14  # seconds at the wreck for the next beam, and at the hut with the last one
 SUPPER = 17, 20  # hours at the long table
 MORNING, NIGHT = 6, 20
 KEYS = tuple('bay_folk%d' % n for n in range(5))
@@ -80,6 +81,7 @@ class Neighbour:
     def __init__(self, n, at):
         self.n, self.pos, self.goal, self.path, self.turn, self.part = n, center(*at), None, [], [0, 0], ''
         self.closed = frozenset()  # what this way leads around
+        self.load, self.fetch, self.rest = False, False, None  # a beam on the shoulder; on the way to the wreck; stood since
 
 
 class BayFolk:
@@ -130,6 +132,8 @@ class BayFolk:
 
     def bay_folk_goal(self, n, part):
         if n in EVENING:
+            if (self.bay_scene or {}).get('kind') == 'home' or any(p and p[0] == HOMECOMING for p in self.panel):
+                return self.bay_come(n)
             if self.bay_phase() == 'rain' and (RAIN in self.flags or (self.bay_scene or {}).get('kind') == 'rain'):
                 return self.bay_come(n)
             at = MEND_AT[self.bay_days()] if part == 'mend' else EVENING[n].get(part)
@@ -138,6 +142,8 @@ class BayFolk:
             elif self.bay_burning():
                 at = HIDE.get(n)
             return at or not self.bay_burning() and self.bay_calm() and AFTER.get(n) or (SPOTS[n]['x'], SPOTS[n]['y'])
+        if part == 'mend' and self.bay_folk[n].fetch:
+            return REFUGE[n]
         return {'': (SPOTS[HOUSES[n]]['x'], SPOTS[HOUSES[n]]['y']), 'mend': WORK[n], 'ash': WORK[n],
                 'supper': SEATS[n]}.get(part, REFUGE[n])
 
@@ -154,7 +160,22 @@ class BayFolk:
         at = center(*self.bay_pair[AUNT].goal)
         return at if dist(at, self.players[i]['pos']) < 6*TILE else None
 
+    def bay_haul(self, who):
+        """While a hut is only a tent or a frame, its owner fetches old timber from the wreck, beam by beam."""
+        if who.n in EVENING:
+            return
+        if who.part != 'mend' or self.bay_state(who.n) not in ('tent', 'frame'):
+            who.load, who.fetch, who.rest = False, False, None
+        elif who.path:
+            who.rest = None
+        elif who.rest is None:
+            who.rest = self.now
+            who.load = who.fetch
+        elif self.now-who.rest > (STACK if who.fetch else HAMMER):
+            who.fetch, who.rest = not who.fetch, None
+
     def bay_folk_settle(self, who):
+        who.load, who.fetch, who.rest = False, False, None
         who.part = self.bay_folk_part(who.n)
         who.goal = self.bay_folk_goal(who.n, who.part)
         who.pos, who.path = center(*who.goal), []
@@ -168,6 +189,7 @@ class BayFolk:
                 continue
             if any(self.panel[i] and self.panel[i][0] == (who.n if who.n in EVENING else KEYS[who.n]) for i in here):
                 continue  # nobody walks off in the middle of a talk
+            self.bay_haul(who)
             part = self.bay_folk_part(who.n)
             goal = self.bay_folk_goal(who.n, part)
             if part != who.part:

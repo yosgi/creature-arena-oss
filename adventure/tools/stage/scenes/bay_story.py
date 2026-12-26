@@ -14,6 +14,7 @@ def _bay(s, hour=15, flags=(), at=(43, 31)):
 def _after(s, days, hour, at=(47, 30)):
     _bay(s, hour, (*SITES, 'bay', 'bay_met', 'bay_talk', 'bay_rain', 'bay_bye', 'bay_sent'), at)
     s.f.flags['bay_day'] = str(s.f.life.day(s.f.now)-days)
+    s.f.flags['bay_built'] = str(min(days, 5))
     s.f.bay_houses = None
     for who in s.f.bay_folk:
         s.f.bay_folk_settle(who)

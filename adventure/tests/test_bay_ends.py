@@ -78,8 +78,8 @@ class EndsTest(BayStoryTest):
                 self.go(TOWN, 32, 30)
                 f.tick(.05)
                 self.go(BAY, 46, 30)
-                back = self.step()  # the roofs were mended while they were away
-                self.assertEqual(('home', {'fixed'}), (back[0], set(back[1])))
+                back = self.step()  # a moment later nothing is mended yet
+                self.assertEqual(('home', {'out'}), (back[0], set(back[1])))
                 self.ends('home', HOMECOMING)
 
     def test_after_a_night_under_a_roof_of_the_bay(self):

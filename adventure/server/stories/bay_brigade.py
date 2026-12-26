@@ -13,12 +13,14 @@ from math import dist
 from creatures.field_data import FORMS, ability
 from i18n import say
 from stories import eggs
-from stories.bay_data import AUNT, BAY, BRIGADE, DOUSED, FIRE, LIVED_IN, PAIL, SAVABLE, SAVED, WITHIN
+from stories.bay_data import AUNT, BAY, BRIGADE, DOUSED, FIRE, GIVEN, LIVED_IN, PAIL, PHOTO, SAVABLE, SAVED, WITHIN
 from stories.eggs import (Cast, Egg, Picture, Take, emote, face, go, line, mark, pose, prop, run, sound,
                           together, wait)
-from world.regions import TILE, center
+from world.places import SPOTS
+from world.regions import TILE, TOWN, center
 
 EGG = 'bay_brigade'
+THIRSTY, LAMP_HINT = 'bay_thirsty', 'bay_lamp_hint'  # in seen: these hints were given
 
 
 def spray(count):
@@ -101,7 +103,24 @@ class BayBrigade:
         self.bay_thirst[i] = 1
         self.notice(i, say('{mon}含着一大口水，等大家都空出手就喷！', mon=FORMS[self.players[i]['lead']]))
 
+    def bay_hint(self, i):
+        """Said once when somebody comes near: what a Water partner can do here, and whom the old photo is for."""
+        p = self.players[i]
+        if self.offline[i] or self.solo and i or self.busy(i, include_walk=False):
+            return
+        if (p['region'] == BAY and THIRSTY not in self.seen[i] and self.bay_visible(FIRE) and self.bay_can_pour(i)
+                and self.bay_phase() in ('burn', 'ready') and not self.egg_scene
+                and dist(p['pos'], center(*eggs.TABLE[EGG].at)) <= 4*TILE):
+            self.seen[i][THIRSTY] = 1
+            self.notice(i, say('{mon}盯着火堆，鼓起了腮帮子。走过去，选「浇水」！', mon=FORMS[p['lead']]))
+        elif (p['region'] == TOWN and LAMP_HINT not in self.seen[i] and PHOTO in self.flags and GIVEN not in self.flags
+                and dist(p['pos'], center(SPOTS['lamplight']['x'], SPOTS['lamplight']['y'])) <= 7*TILE):
+            self.seen[i][LAMP_HINT] = 1
+            self.notice(i, '灯塔下的电龙闻了闻，朝你的背包抬起头来。那张旧照就在包里。')
+
     def tick_bay_brigade(self):
+        for i in self.bay_seats():
+            self.bay_hint(i)
         for i, waits in enumerate(self.bay_thirst):
             p = self.players[i]
             if waits and (self.egg_scene or self.offline[i] or p['region'] != BAY or not self.bay_visible(FIRE)

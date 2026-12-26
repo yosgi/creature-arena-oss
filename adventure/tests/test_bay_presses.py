@@ -4,7 +4,7 @@ import unittest
 
 from presses import press_all
 from rooms.session import Adventure
-from stories.bay_data import (AUNT, BAY, BOX, BRIGADE, BYE, DAY, DOUSED, ELDER, GYARADOS, HOLD, MAN, MET, PHOTO, RAIN, SENT,
+from stories.bay_data import (AUNT, BAY, BOX, BRIGADE, BUILT, BYE, DAY, DOUSED, ELDER, GYARADOS, HOLD, MAN, MET, PHOTO, RAIN, SENT,
                               SITES, TALK)
 from stories.bay_folk import KEYS
 from stories.homes_data import BAY_ROOMS
@@ -37,6 +37,7 @@ def field(stage, solo=False):
     f.flags.update(dict.fromkeys(flags, 'x'))
     if days is not None:
         f.flags[DAY] = str(f.life.day(f.now)-days)
+        f.flags[BUILT] = str(min(days, 5))
     f.bay_houses = None
     for i in (0, 1):
         f.players[i].update(region=BAY, pos=center(39+i, 29))

@@ -8,13 +8,13 @@ enough to know where to go without reading.
 """
 from i18n import say
 from stories.bay_brigade import EGGS, BayBrigade
-from stories.bay_data import (ASK, AUNT, BAY, BEFORE, BELL, BOX, BYE, CARDS, CARP,
+from stories.bay_data import (ASK, AUNT, BAY, BEFORE, BELL, BOX, BUILT, BYE, CARDS, CARP,
                               CARP_LEVEL, CARP_REACH, COOL, DAMAGE, DAY, DOUSED, DOWN, EAST,
                               ELDER, FAREWELL, FIRE, FREE, GIVEN, GYARADOS, HOLD, HOME,
                               HOMECOMING, HOUSES, HOUSE_NAME, INTRO, JOINED, LAMP, LANES, LIVED_IN, LIZI,
-                              LOOKS, MAN, MAST, MET, NORTH, PAIL, PANELS, PARTING, PATCH, PHOTO,
-                              PLACE, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, SLEPT, STORY, TALK,
-                              VILLAGERS, WAIT_AT, WATERED, WATER_REACH, WEST, WON)
+                              LOOKED, LOOKS, LOST, LOST_LINES, MAN, MAST, MET, NIGHT_IN, NORTH, PAIL, PANELS, PARTING, PATCH, PHOTO,
+                              PLACE, PROGRESS, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, SLEPT, STORY, TALK, TUGS,
+                              VILLAGERS, WAIT_AT, WATERED, WATER_REACH, WEST, WON, WORKS)
 from stories.bay_folk import HOSTS_AT, KEYS, REFUGE, BayFolk
 from stories.bay_ground import BayGround
 from stories.bay_scenes import BayScenes, bay_hush
@@ -62,6 +62,7 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
         self.bay_houses = None  # how the houses look now; None = derive from progress
         self.bay_house_at = [0]*5
         self.bay_push = [None, None]  # being pushed: (start time, from, to)
+        self.bay_walk = [None, None]  # on the way to the pier in a scene: [way, pace]
         self.bay_safe = [0, 0]  # no further push before this time
         self.bay_hit = [None, None]  # last time hit (the client draws the splash)
         self.bay_guarded = [0, 0]  # cooldown of the hint at the pier
@@ -79,6 +80,9 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
         self.bay_empty = ''  # 'away': everyone has been on another map since the farewell; 'slept': a night in a room
         self.bay_seen_on = None  # (day, hours) when somebody was last out of doors here
         self.bay_thirst = [0, 0]  # 1: waits beside the straw to put it out (bay_brigade.py)
+        self.bay_watched = False  # whether a trainer is out of doors here
+        self.bay_apart = 0  # mornings since the last time, for what is said on coming back
+        self.bay_gather = None  # since when somebody waits by the pier for the friend
         self.bay_left = None  # when Gyarados agreed to come along
         self.init_bay_folk()
         self.init_bay_ground()
@@ -130,16 +134,41 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
         self.want_save = True
 
     def bay_days(self):
-        """Days since it calmed down. Saves solved under the older story count as many; once
-        everyone has left and returned, all houses are repaired.
-        """
+        """How far the village has come since the fire, in steps of the work (BUILT). It is not the calendar:
+        everything that looks different on a later day goes by it, and it only grows while no trainer is on
+        the map. Saves solved under the older story count as many."""
         if self.bay_legacy():
             return 99
         try:
-            days = max(0, self.life.day(self.now)-int(self.flags.get(DAY, 0)))
-            return max(days, max(REPAIR)+1) if HOME in self.flags and SLEPT not in self.flags else days
+            return int(self.flags.get(BUILT, 0))
         except (TypeError, ValueError):
             return 99
+
+    def bay_works(self):
+        """The village goes on building while no trainer is on the map; whoever comes back sees it."""
+        if self.bay_phase() != 'calm' or self.bay_legacy():
+            return
+        from activities.life import HOUR  # which imports the stories
+        today, hours = self.egg_morning(), int((self.life.offset+self.now)/HOUR)
+        looked = '%d:%d' % (today, hours)
+        if not any(p['region'] == BAY and not self.offline[i] for i, p in enumerate(self.players) if i in self.bay_seats()):
+            self.bay_watched = False
+            return
+        if not self.bay_watched:
+            self.bay_watched = True
+            try:
+                day, hour = map(int, self.flags.get(LOOKED, looked).split(':'))
+            except ValueError:
+                day, hour = today, hours
+            self.bay_apart = today-day
+            steps = next((n for least, n in PROGRESS if today-day >= least), 0) if hours-hour >= NIGHT_IN else 0
+            if steps and self.bay_days() < max(REPAIR):
+                self.flags[BUILT] = str(min(max(REPAIR), self.bay_days()+steps))
+                self.bay_houses = self.bay_things = None
+                self.bay_settled = False
+                self.want_save = True
+        if self.flags.get(LOOKED) != looked:
+            self.flags[LOOKED] = looked
 
     def bay_offer(self):
         """Gyarados waits by the pier and is willing to come along, until someone accepts."""
@@ -155,6 +184,13 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
         new story starts from the beginning.
         """
         if GYARADOS in self.flags or MET in self.flags:
+            if DAY in self.flags and BUILT not in self.flags:  # from before the work went by visits
+                try:
+                    days = max(0, self.life.day(self.now)-int(self.flags[DAY]))
+                except (TypeError, ValueError):
+                    days = max(REPAIR)
+                done = HOME in self.flags and SLEPT not in self.flags
+                self.flags[BUILT] = str(max(REPAIR) if done else min(days, max(REPAIR)))
             return
         if any(row.get(GYARADOS) == '胜利' or 'caught:'+GYARADOS in row for row in self.seen) or any(
                 m.get('bond') == GYARADOS for book in self.books for m in book):
@@ -167,8 +203,9 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
             return list(BEFORE)
         if self.bay_calm() and (RAIN in self.flags or self.bay_legacy()):
             day = self.bay_days()
-            return ['whole' if self.bay_saved(k) == 'whole' else 'fixed' if day >= n else
-                    self.bay_saved(k) or ('mend' if day and day >= n-1 else 'out') for k, n in enumerate(REPAIR)]
+            looks = [WORKS[max(0, min(len(WORKS)-1, day-n+len(WORKS)-1))] for n in REPAIR]
+            return ['whole' if self.bay_saved(k) == 'whole' else 'fixed' if look == 'fixed' else
+                    self.bay_saved(k) or look for k, look in enumerate(looks)]
         return [self.bay_saved(k) or state for k, state in enumerate(DAMAGE[self.bay_rescued()])]
 
     def bay_state(self, n):
@@ -236,6 +273,8 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
             x, y = self.bay_folk[n].pos
             point.update(x=(x-TILE/2)/TILE, y=(y-TILE/2)/TILE, trainer=HOSTS[HOSTS_AT[n]][4],
                          outfit=HOSTS[HOSTS_AT[n]][5], verb='对话', part=self.bay_folk[n].part)
+            if self.bay_folk[n].load:
+                point['load'] = True
         elif k in VILLAGERS:
             look, outfit = LOOKS[k]
             point.update(trainer=look, outfit=outfit, verb='对话')
@@ -255,6 +294,7 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
                              label=FREE[k][2])
                 for f in ('bench', 'bench_level', 'prize'):
                     point.pop(f, None)
+                point['strokes'] = self.bay_strokes(k)
         elif k == GYARADOS and self.bay_calm():
             # No longer a boss to fight after it calmed down.
             point.update(kind='story', label='暴鲤龙', verb='邀请' if self.bay_offer() else '摸摸',
@@ -266,10 +306,16 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
         if k in QUIET:
             point.update(hidden=True, quiet=True)
         if k in HOUSES and self.bay_can_save(HOUSES.index(k)):
-            point.update(verb='泼水', hidden=False)
-        if k == PATCH and any(self.bay_waters(i) for i in self.bay_here()):
+            point.update(verb='泼水', hidden=False, strokes=self.bay_strokes(k))
+        if k == FIRE and any(self.bay_can_pour(i) for i in self.bay_here()):
             point.update(verb='浇水', hidden=False)
+        if k == PATCH and any(self.bay_waters(i) for i in self.bay_here()):
+            point.update(verb='浇水', hidden=False, strokes=self.bay_strokes(k))
         return point
+
+    def bay_strokes(self, k):
+        """[done, all] for work by hand: the button shows how many are left (web/actions.js)."""
+        return [min(TUGS, self.bay_work.get(k, (0,))[0]), TUGS]
 
     def bay_waters(self, i):
         return self.bay_can_pour(i) and self.flags.get(WATERED) != str(self.life.day(self.now))
@@ -286,6 +332,10 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
 
     def bay_trial_result(self, trial, key, outcome):
         if outcome != 'A':
+            if key in SITES and outcome != 'retreat':
+                for seat in trial.seats:
+                    if self.results[seat]:
+                        self.results[seat]['bayStory'] = key+LOST
             return
         if key in SITES and key+WON not in self.flags:
             self.flags[key+WON] = say('打败了{place}的黑衣人。', place=PLACE[key])
@@ -297,6 +347,7 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
         elif key == GYARADOS and not self.bay_calm():
             self.flags[GYARADOS] = '暴鲤龙安静下来了，小鲤鱼王都回到了它身边。'
             self.flags[DAY] = str(self.life.day(self.now))
+            self.flags[BUILT] = '0'
             self.bay_step, self.bay_since = 0, self.now
             self.bay_note(self.flags[GYARADOS])
             # Whoever stood at the very end of the pier comes back further up: in the talks that follow the
@@ -309,7 +360,11 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
                     self.set_place(i, center(*at))
 
     def bay_after_result(self, i, key):
-        """After the result is closed, let the beaten man finish talking."""
+        """After the result is closed, let the beaten man finish talking, or the one who won say his line."""
+        if key.endswith(LOST):
+            if self.players[i]['region'] == BAY:
+                self.tell(i, (LOST_LINES[key[:-len(LOST)]],), both=False)
+            return
         if self.players[i]['region'] == BAY and key not in self.flags:
             self.tide_open(i, key)
 
@@ -369,7 +424,7 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
             out['fireWork'] = [self.bay_work[FIRE][0], round(self.bay_work[FIRE][1], 2)]
         if scene:
             out['scene'] = dict(kind=scene['kind'], at=round(scene['at'], 2), seats=scene['seats'],
-                                span=SCENES[scene['kind']])
+                                span=round(scene['span'], 2))
         if beam:
             lane = LANES[beam['lane']]
             out['beam'] = dict(n=beam['n'], at=round(beam['at'], 2), charge=beam['charge'],
@@ -490,7 +545,7 @@ EPISODE = Episode(
     resolve=lambda f, i, key, cmd: f.bay_resolve(i, key, cmd),
     talk=lambda f, i, resident: f.bay_talk_to(i, resident),
     start=lambda f: f.init_bay(),
-    tick=lambda f, dt: (f.tick_bay_ground(), f.tick_bay_folk(dt), f.tick_bay_brigade(), f.tick_bay())[3],
+    tick=lambda f, dt: (f.bay_works(), f.tick_bay_ground(), f.tick_bay_folk(dt), f.tick_bay_brigade(), f.tick_bay(dt))[4],
     shares={GYARADOS: JOINED},
     after_battle=lambda f, trial, outcome: f.bay_trial_result(trial, trial.site['id'], outcome),
     results={'bayStory': lambda f, i, key: f.bay_after_result(i, key)},

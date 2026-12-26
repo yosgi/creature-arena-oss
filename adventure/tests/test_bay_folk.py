@@ -2,7 +2,7 @@
 from math import dist
 
 from stories import bay_data
-from stories.bay_data import BAY, DAY, GYARADOS, LANES, RAIN, SITES, TABLE
+from stories.bay_data import BAY, BUILT, DAY, GYARADOS, LANES, RAIN, SITES, TABLE
 from stories.bay_folk import HOSTS_AT, KEYS, PACE, REFUGE, SEATS, WORDS, WORK
 from stories.bay_scenes import off_lane
 from stories.homes_data import BAY_ROOMS, HOSTS
@@ -19,6 +19,7 @@ class FolkTest(BayStoryTest):
         f.flags.update({**dict.fromkeys(SITES, 'x'), GYARADOS: 'x', RAIN: 'x', bay_data.BYE: 'x', bay_data.SENT: 'x'})
         life.offset += (hour-life.hour(f.now)) % 24*life_hour()
         f.flags[DAY] = str(life.day(f.now)-days)
+        f.flags[BUILT] = str(min(days, max(bay_data.REPAIR)))
         f.sky, f.bay_houses = sky, None
         f.tick_weather = lambda *a, **k: None
         for i in range(2):
