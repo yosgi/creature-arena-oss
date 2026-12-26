@@ -8,7 +8,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hash = (n, k = 1) => { c
 const seen = ({ view: { x, y, w, h } }, u, v, m = 90) => u > x - m && u < x + w + m && v > y - m && v < y + h + m
 // The doorsteps of the five huts, in the order of `houses` in trip.bay.
 export const HUTS = [[45, 28], [51, 28], [57, 28], [43, 35], [59, 34]]
-export const TABLE = [58, 37]
+export const TABLE = [57, 37]
 // How the village stands: before the fire, in it, or so many days after it.
 export function village(bay) {
   if (!bay || bay.phase === 'before') return { homely: true, day: -1 }
@@ -97,13 +97,17 @@ function rebuild(E) {
     if (day >= 0 && day <= 1 && !['whole', 'saved'].includes(bay.houses?.[n])) ash(E, u, v, n, day)
     // From the first morning a ruin is cleared and lies under sailcloth until its turn comes.
     if (day >= 1 && ruined(bay, n)) E.objects.push([v + 1, () => E.sprite('sb_cover', 0, u, v)])
-    const [i, j] = (bay.houses?.[n] === 'mend' ? TRESTLE : TIMBER)[n], a = U(x + i) + 6, b = V(y + j)
-    if (day >= 1 && ['out', 'mend'].includes(bay.houses?.[n])) E.objects.push([b, () => E.sprite(bay.houses[n] === 'mend' ? 'sb_horse' : 'sb_timber', 0, a, b)])
+    // The server says what stands there (trip.bay.things): each is a wall, set up once everybody has stepped aside.
+    for (const [name, kind, places] of [['timber', 'sb_timber', TIMBER], ['trestle', 'sb_horse', TRESTLE]]) {
+      if (!bay.things?.includes(name + n)) continue
+      const [i, j] = places[n], a = U(x + i) + 6, b = V(y + j)
+      E.objects.push([b, () => E.sprite(kind, 0, a, b)])
+    }
   })
 }
 function table(E) {
-  const { day } = village(E.trip?.bay), u = U(TABLE[0]), v = V(TABLE[1])
-  if (day < 4 || !seen(E, u, v)) return
+  const u = U(TABLE[0]), v = V(TABLE[1])
+  if (!E.trip?.bay?.things?.includes('table') || !seen(E, u, v)) return
   E.objects.push([v, () => {
     E.sprite('sb_table', 0, u, v)
     for (let i = 0; i < 4; i++) { const q = (E.t * .25 + i / 4) % 1; E.art.oval(u + 27 + Math.sin(q * 5 + i) * 4, v - 36 - q * 20, 2 + q * 4, 1.6 + q * 3, `rgba(255,250,240,${(.4 * (1 - q)).toFixed(2)})`) }
@@ -233,4 +237,4 @@ function sea(E) {
   }])
 }
 export function scene(E) { ship(E); sea(E); swing(E); garden(E); handrail(E); played(E); rebuild(E); table(E); birds(E) }
-export const moving = [['sb_gangplank', 38, 32, 0], ['sb_farrail', 33, 31, 0], ['sb_mizzen', 29, 31, 0], ['sb_cover', 45, 28, 0], ['sb_timber', 46, 29, 0], ['sb_horse', 52, 29, 0], ['sb_table', 58, 37, 0]]
+export const moving = [['sb_gangplank', 38, 32, 0], ['sb_farrail', 33, 31, 0], ['sb_mizzen', 29, 31, 0], ['sb_cover', 45, 28, 0], ['sb_timber', 46, 29, 0], ['sb_horse', 52, 29, 0], ['sb_table', 57, 37, 0]]
