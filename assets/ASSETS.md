@@ -38,7 +38,7 @@ The reference `AnimData.xml` files are in the optional art package, so install i
 
 | Location | Source tables | Licence |
 | --- | --- | --- |
-| `audio/` | [audio/README.md](audio/README.md) | CC0, except the leohpaz sounds (**CC BY 4.0**), the project's own cues, and eight sounds without a recorded source |
+| `audio/` | [audio/README.md](audio/README.md) | CC0, except the leohpaz sounds (**CC BY 4.0**), and the project's own sounds (CC BY-NC 4.0) |
 | `audio/identity/` | [audio/identity/SOURCES.md](audio/identity/SOURCES.md) | CC0 (Kenney) |
 | `audio/moves/` | [audio/moves/README.md](audio/moves/README.md) | CC0 |
 | `audio/music/` | [audio/music/SOURCES.md](audio/music/SOURCES.md) | Three AI-generated tracks from the project owner; two CC0 result cues |
@@ -54,7 +54,7 @@ The leohpaz sounds need credit. The game shows it under Settings, Credits.
 
 | Asset | Why | Without it |
 | --- | --- | --- |
-| 293 Pokémon species, national dex 001 to 251 and 42 forms from Hoenn | From [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab), snapshots `d7bec2755646d0ea6ee6027630635b2be62e4788` and `f31f25893fe2358e73bc9582f2de9a445ddaa9ad`. Every `credits.txt` starts with CHUNSOFT. Community licences do not cover Pokémon characters or official artwork. | The auto-battler shows placeholder figures. The story adventure needs the package. |
+| 293 Pokémon species, national dex 001 to 251 and 42 forms from Hoenn | From [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab), snapshots `d7bec2755646d0ea6ee6027630635b2be62e4788` and `f31f25893fe2358e73bc9582f2de9a445ddaa9ad`. Every `credits.txt` starts with CHUNSOFT. Community licences do not cover Pokémon characters or official artwork. | Both parts show simple stand-ins. |
 | `effects/layered/status_atlas.png` | Made from [Cooked FX Pixel](https://the-cooked-works.itch.io/cooked-fx) by The Cooked Works with `tools/vfx/build_status_atlas.py`. The terms allow changed use inside a game and forbid resale, redistribution and repository uploads. The author states that generative AI helped to write the drawing code | Vector effects |
 | `effects/layered/hit_atlas.png` | Mixes frames of two packs in grey. `hit_spark` and `hit_crit` come from the [SpritePilot free assets](https://spritepilot.com/free-game-assets) (CC0 1.0). `hit_slash`, `hit_heavy` and `dust_land` come from Cooked FX Pixel, with the terms above | Vector effects |
 | `effects/layered/spell_atlas.png` | [reodesuxz Pixel Spell and Magic FX](https://reodesuxz.itch.io/free-pixel-spell-and-magic-fx-sprites-animated-32x32) may be used in games but not redistributed as assets | Vector effects |

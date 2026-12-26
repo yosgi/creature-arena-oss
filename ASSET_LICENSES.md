@@ -7,6 +7,7 @@ The [MIT licence](LICENSE) covers the code, the game data and the text: scripts,
 | `assets/pokemon/<original creature>/`, `docs/art/*.png` | Project art, made by `adventure/tools/art_gen`. CC BY-NC 4.0. |
 | `site/static/places/*.webp` | Pictures of the story maps, taken by `site/export/places.cjs`. Project art. CC BY-NC 4.0. |
 | `adventure/web/stand_ins/`, `site/static/place.svg` | Drawn for this project: stand-ins for missing sprites and pictures. Project art. CC BY-NC 4.0. |
+| `site/static/icon.svg`, `tools/macos/medallion.svg` | The icons of the website and the app. Project art. CC BY-NC 4.0. |
 | `assets/props/`, `assets/audio/combat/` | Project art and audio. CC BY-NC 4.0. |
 | `assets/ui/expedition/` | Project badges combined with Kenney CC0 glyphs. The project-made part is CC BY-NC 4.0. |
 | `assets/audio/music/menu.mp3`, `battle.mp3`, `battle_hard.mp3` | AI-generated music made with Suno on a paid plan by the project owner, released as project audio. CC BY-NC 4.0, as far as rights exist in AI-generated music. |

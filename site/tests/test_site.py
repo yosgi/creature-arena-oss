@@ -20,6 +20,7 @@ CHINESE = re.compile(r'[\u4e00-\u9fff]+')
 INTENDED = {'中文', '大'}
 PUBLISHED = {
     'url': 'https://example.com/arena', 'repository': 'https://example.com/owner/arena',
+    'art': 'https://example.com/owner/art.git',
     'play': {'mac': 'https://example.com/mac', 'battle': '', 'adventure': 'https://example.com/play'},
     'comments': {'repo': 'owner/arena', 'repo_id': 'R1', 'category': 'Comments',
                  'category_id': 'C1'}}
@@ -102,7 +103,7 @@ class BuiltSite(unittest.TestCase):
         """The people are drawn by files of the game; each file they import must be copied too."""
         checked = 0
         for path in (self.out/'static').rglob('*.js'):
-            for name in re.findall(r'''^(?:import|export) .*?from ['"](\.\.?/[^'"]+)''', path.read_text(encoding='utf-8'), re.M):
+            for name in re.findall(r'''^(?:import|export)\b[^'"=]*['"](\.\.?/[^'"]+)''', path.read_text(encoding='utf-8'), re.M):
                 checked += 1
                 self.assertTrue((path.parent/name).is_file(), f'{path.name} imports {name}')
         self.assertGreater(checked, 4)
@@ -120,6 +121,8 @@ class BuiltSite(unittest.TestCase):
         post = next(self.out.glob('en/updates/*/index.html')).read_text(encoding='utf-8')
         self.assertIn('data-comments', post)
         self.assertIn('https://example.com/play', (self.out/'en/play/index.html').read_text())
+        self.assertIn('install_art.py https://example.com/owner/art.git\n',
+                      (self.out/'en/play/index.html').read_text())
         self.assertIn('https://example.com/mac', (self.out/'zh/play/index.html').read_text())
         self.assertIn('https://example.com/arena/zh/dex/', (self.out/'sitemap.xml').read_text())
 

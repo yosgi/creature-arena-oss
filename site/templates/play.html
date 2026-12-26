@@ -38,7 +38,7 @@
     <h3>{{ ui('play.self.first') }}</h3>
     <pre><code>{% if repo() %}git clone {{ repo()|trim('/') }}.git creature-arena
 cd creature-arena
-{% endif %}python3 tools/install_art.py {{ repo()|trim('/') ~ '-assets.git' if repo() else '<art-package>' }}
+{% endif %}python3 tools/install_art.py {{ settings.art or '<art-package>' }}
 godot --headless --path . --import</code></pre>
     <p class="hint">{{ ui('play.self.art') }}</p>
     <h3>{{ ui('play.self.battle') }}</h3>
