@@ -38,12 +38,15 @@ from world.regions import (
     neighbours,
 )
 
-# Only this small room may have story places without a battle close together. Battle places keep
+# Only these may have story places without a battle close together. Battle places keep
 # the rules here too.
 CRAMPED = set()
 # The old net is beside the spring, and the ferry stays on the boardwalk where one can ride.
 CRAMPED.update((Z('starfall_lake'),frozenset(pair)) for pair in
                [('lake_net','pier'),('lake_shore','spring'),('lake_shore','ford')])
+# The people of the burning village huddle in the lee of the wreck (stories/bay_folk.py).
+CRAMPED.update((Z('shipwreck_bay'),frozenset(pair)) for pair in itertools.combinations(
+               ('bay_aunt',*('bay_folk%d'%n for n in range(5))),2))
 # Places in the red rock valley that are never there at the same time: Ninetales only follows the
 # old woman while she is there, and the traveller's note is left after they went
 # (stories/valley.py valley_visible).
