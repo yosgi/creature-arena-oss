@@ -11,7 +11,8 @@ from unittest import mock
 from battle.encounter import member
 from rooms import saves
 from rooms.room import Room
-from world.regions import HOME, OUTDOORS, REGION_IDS, ROOMS, ROOM_POS, TOWN, Z, center, clear
+from world.regions import (HOME, OUTDOORS, REGION_IDS, ROOMS, ROOM_POS, TOWN, Z, cell, center, clear, route,
+                           sign_landing)
 
 FIXTURE = Path(__file__).resolve().parent/'fixtures'/'save_v1_sample.json'
 
@@ -105,8 +106,14 @@ class Migration(unittest.TestCase):
             # Positions: number 16 in v1 is the old lighthouse, number 11 shipwreck bay.
             self.assertEqual('room.lighthouse', REGION_IDS[f.players[0]['region']])
             self.assertEqual('shipwreck_bay', REGION_IDS[f.players[1]['region']])
-            for p, q in zip(v1['players'], f.players):
-                self.assertEqual(p['pos'], q['pos'])
+            self.assertEqual(v1['players'][0]['pos'], f.players[0]['pos'])
+            # The hull of the rebuilt wreck lies where 2P stood: they are moved to the sand north of it, and can go on.
+            bay, moved = f.players[1]['region'], f.players[1]['pos']
+            self.assertEqual((30, 30), cell(v1['players'][1]['pos']))
+            self.assertEqual(list(center(30, 29)), list(moved))
+            walls = f.walls(1, bay)
+            self.assertTrue(clear(moved, bay, walls))
+            self.assertTrue(route(moved, center(*sign_landing(bay)), bay, travel=True, blocked=walls))
             # Rooms, signposts and visited places come back by id.
             # Two halves of an old save are one story now.
             self.assertEqual([{'room.photo_studio', 'room.lighthouse', 'room.wreck_hold'}]*2,
