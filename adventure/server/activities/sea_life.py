@@ -12,6 +12,11 @@ _field = {}
 _dry = {}
 
 
+def called(m):
+    """Whether somebody brought this one here, by a habitat or the moonlight scent: it stays, also in the water."""
+    return bool(m.get('lured')) or m.get('habitat') is not None
+
+
 class SeaLife:
     """Mixed into Mounts."""
 
@@ -128,7 +133,7 @@ class SeaLife:
             if not riders:
                 if swim and self.sea_empty.setdefault(z, self.now+20) < self.now:
                     for m in swim:
-                        if m['down'] <= self.now:
+                        if m['down'] <= self.now and not called(m):
                             self.take(m)
                     self.sea_empty.pop(z)
                 continue
@@ -148,11 +153,32 @@ class SeaLife:
                 else:
                     self.sea_next[z] = self.now+1
 
+    def sea_awaits(self, rid, key):
+        """Whether the story keeps this species out of this sea for now."""
+        return (rid, key) in seas.AWAITED and not getattr(self, seas.AWAITED[rid, key])()
+
+    def into_the_water(self, m):
+        """Move a partner that only swims from the land to the nearest free water of its map. False when there is
+        no such place, or when the story keeps it out."""
+        z = m['region']
+        rid = seas.sea(z)
+        if rid is None or self.sea_awaits(rid, m['key']):
+            return False
+        others = [q['pos'] for q in self.local[z].values() if q.get('water')]
+        free = [p for p in map(seas.node_pos, sorted(seas.nodes(z)))
+                if roomy(z, p) and all(math.dist(p, q) >= 90 for q in others)]
+        if not free:
+            return False
+        at = min(free, key=lambda p: math.dist(p, m['pos']))
+        manner = next((row[6] for row in seas.LIFE[rid] if row[0] == m['key']), 'drift')
+        m.update(pos=at, home=list(at), water=True, manner=manner, hour='any', wind=6, velocity=(0, 0))
+        return True
+
     def sea_spawn(self, z, riders, first=False):
         night = self.life.night(self.now)
         rid = seas.sea(z)
         rows = [r for r in seas.LIFE[rid] if (r[4] == 'any' or (r[4] == 'night') == night)
-                and ((rid, r[0]) not in seas.AWAITED or getattr(self, seas.AWAITED[rid, r[0]])())]
+                and not self.sea_awaits(rid, r[0])]
         form, _, (low, high), deep, hour, rank, manner = self.eco.choices(
             rows, [r[1] for r in rows])[0]
         field = sorted(seas.nodes(z)) if z not in _field else _field[z]

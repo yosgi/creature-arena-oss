@@ -10,9 +10,10 @@ import secrets
 from activities import shop
 from activities.fishing import HOOK_STAY
 from activities.life import HOUR
+from activities.sea_life import called
 from battle.bridge import PROJECT
 from battle.trials import Trial
-from creatures.field_data import DOWN_SECONDS, on_land
+from creatures.field_data import DOWN_SECONDS, walker_like
 from field.signs import migrate_signs
 from field.wild import Field
 from i18n import Name
@@ -360,13 +361,15 @@ def restore(r, key):
             continue
         # A hooked partner belongs to its angler. Drop it when owner is not exactly 0 or 1, or the
         # view and tick_hooked would raise on every broadcast and tick.
-        # Partners in the water are not kept; new ones come with the next ride.
-        if m.get('water'):
+        # Partners in the water are not kept, except one that somebody called; new ones come with the next ride.
+        if m.get('water') and not called(m):
             continue
-        # Species that only swim used to stand on land as well: one that walks stands there now. One that was
-        # just beaten stays for the ball.
-        if m.get('key') in SWIMMERS and not m.get('hooked') and not m.get('down', 0) > f.now:
-            m.update(key=on_land(m['region'])[0][0], rank=0)
+        # Species that only swim used to stand on land as well. One that was called goes into the nearest water.
+        # Of the others, and where there is no room, one that walks and is about as rare takes the place. One
+        # that was just beaten stays for the ball.
+        if (m.get('key') in SWIMMERS and not m.get('water') and not m.get('hooked')
+            and not m.get('down', 0) > f.now and not (called(m) and f.into_the_water(m))):
+            m['key'], m['rank'] = walker_like(m['region'], m.get('rank', 0))
         if m.get('hooked') and not (type(m.get('owner')) is int and m['owner'] in (0, 1)):
             continue
         # No wild partners live in the old village any more, so do not restore those that stood
@@ -384,7 +387,7 @@ def restore(r, key):
         if (len(f.local[m['region']]) >= ZONES[m['region']].get('population', 999)
             and not m.get('hooked')):
             continue
-        if m['region'] in REMODELED_REGIONS:
+        if m['region'] in REMODELED_REGIONS and not m.get('water'):
             m['pos'] = town_walkable(m['pos'], m['region'])
             m['home'] = town_walkable(m['home'], m['region'])
         f.wild[m['id']] = f.local[m['region']][m['id']] = m

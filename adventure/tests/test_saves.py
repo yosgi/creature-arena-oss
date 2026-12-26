@@ -313,9 +313,43 @@ class NewZonesGetWild(unittest.TestCase):
             beaten['down'] = f.now+15  # somebody is about to throw a ball at this one
             r.save()
             back = restored(r.path).game.field
-            self.assertEqual('wooper', back.wild[gone['id']]['key'])  # one that walks took its place
+            # One that walks and is about as rare took its place.
+            self.assertEqual(('mudkip', 4), (back.wild[gone['id']]['key'], back.wild[gone['id']]['rank']))
             self.assertEqual('dratini', back.wild[beaten['id']]['key'])
             self.assertEqual('wooper', back.wild[kept['id']]['key'])
+
+    def test_a_called_swimmer_of_an_old_save_is_the_same_one_in_the_water(self):
+        """What a habitat or the scent brought stays, without a rider and through the next save, too."""
+        from unittest import mock
+        from activities.mount_rules import roomy
+        from world.regions import MAPS, cell
+        z = Z('starfall_lake')
+        for mark in (dict(habitat=3), dict(lured=True)):
+            with tempfile.TemporaryDirectory() as folder:
+                r = room(folder)
+                f = r.game.field
+                spot = list(next(iter(f.local[z].values()))['home'])
+                m = f.spawn(z, spot, 'dratini')
+                m.update(mark, level=9)
+                r.save()
+                with mock.patch('activities.sea_life.roomy', lambda *a: False):
+                    dry = restored(r.path).game.field.wild[m['id']]
+                # No room in the water: one that walks and is about as rare.
+                self.assertEqual(('mudkip', 4, None), (dry['key'], dry['rank'], dry.get('water')))
+                again = restored(r.path)
+                g = again.game.field
+                got = g.wild[m['id']]
+                self.assertEqual(('dratini', 9, 5, True), (got['key'], got['level'], got['rank'], got['water']))
+                self.assertTrue(roomy(z, got['pos']))
+                x, y = cell(got['pos'])
+                self.assertEqual('~', MAPS[z]['rows'][y][x])
+                for _ in range(3):  # nobody rides here
+                    g.tick_sea_life()
+                    g.now += 30
+                self.assertIn(m['id'], g.wild)
+                again.save()
+                third = restored(r.path).game.field.wild[m['id']]
+                self.assertEqual(('dratini', list(got['pos'])), (third['key'], list(third['pos'])))
 
     def test_refill_drops_stale_respawns_and_never_reuses_ids(self):
         """Filling a zone drops refills the save still planned for it, or there would be too many;

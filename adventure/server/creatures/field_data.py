@@ -287,6 +287,11 @@ def on_land(z):
     return [k for k, _ in rows], [w for _, w in rows]
 
 
+def walker_like(z, rank):
+    """The species of the zone that walks and is about as rare: (species, its rank)."""
+    return min(((k, POOLS[z].index(k)) for k in on_land(z)[0]), key=lambda row: (abs(row[1]-rank), row[1]))
+
+
 def species():
     wanted = EXTRA.union(*POOLS, CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_SPECIES,
                          [CHAPTER3_LEGEND], CHAPTER4_SPECIES, [CHAPTER4_LEGEND], CHAPTER5_SPECIES,

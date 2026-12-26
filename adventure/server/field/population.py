@@ -63,7 +63,7 @@ class Population:
             return
         for m in list(self.local[z].values()):
             # Fishing and habitat discoveries have their own lifecycle.
-            if m.get('hooked') or m.get('habitat') is not None or m.get('water'):
+            if m.get('hooked') or m.get('habitat') is not None or m.get('water') and not m.get('lured'):
                 continue
             self.downed.discard(m['id'])
             self.take(m)
