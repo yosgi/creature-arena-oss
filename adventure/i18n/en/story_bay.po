@@ -414,13 +414,13 @@ msgstr "Gyarados lowers its head, lower and lower, all the way to the pier, unti
 
 #. said by 旁白
 #: server/stories/bay_data.py
-msgid "靠墙的木箱少了一整排，地上只剩拖过的印子。"
-msgstr "A whole row of crates is gone from the wall. Only drag marks are left on the floor."
+msgid "木箱少了一整排，地上只剩拖过的印子。留下的那只空箱子里，全是小小的抓痕。"
+msgstr "A whole row of crates is gone. Only drag marks are left. Inside the one empty crate there are tiny scratches everywhere."
 
 #. said by B
 #: server/stories/bay_data.py
-msgid "头一批货，他们已经先运走了。"
-msgstr "They already shipped the first load out."
+msgid "这里面装过宝可梦。"
+msgstr "There were Pokémon in here."
 
 #. said by 旁白
 #: server/stories/bay_data.py
