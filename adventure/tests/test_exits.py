@@ -9,6 +9,7 @@ from field.roads import inward
 from field.wild import Field
 from field.walking import ALONGSIDE, EXIT_CLEAR
 from stories.lake import CROSSED, LAPRAS
+from stories.lake_stage import ASKED, SWUM
 from test_mounts import give, put, ride, run
 from test_steeds import horse, up
 from world.regions import GATES, HEIGHT, LAKE_ISLAND, OUTDOORS, WIDTH, Z, cell, center, clear
@@ -529,7 +530,8 @@ class Island(unittest.TestCase):
     def lake(self, solo=False):
         f = game(solo)
         f.tide_story['active'] = True
-        f.flags.update({'lake_first': '1', 'lake_net': '1', LAPRAS: '1'})
+        # The rescue is over to its last word, or its talks would open in the middle of the ride.
+        f.flags.update({'lake_first': '1', 'lake_net': '1', 'lake_freed': '1', SWUM: '1', ASKED: '1', LAPRAS: '1'})
         give(f, 0, 'lapras')
         f.seen[0]['caught:'+LAPRAS] = True
         return f

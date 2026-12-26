@@ -14,6 +14,7 @@ from field.trails import TRAILS
 from field.wild import Field
 from rooms import saves
 from rooms.room import Room
+from stories.lake_folk import FENCE
 from stories.valley import VALLEY
 from world.places import SPOTS
 from world.regions import (
@@ -587,10 +588,11 @@ class Saves(unittest.TestCase):
                 works = {(g['x']+n, g['y']) for g in GATES[z] if g['kind'] == 'gate'
                          and ff.under_works(z, g['to']) for n in (-1, 0, 1)}
                 village = ff.valley_walls() if z == VALLEY else set()
+                fence = {FENCE} if z == Z('starfall_lake') else set()  # between the brothers' gardens
                 # The broken bridge and the low gate of the sheep pen on the north mountain also
                 # block the way (stories/north.py), separately from obstacles; so do people who stand there.
                 self.assertEqual(len(BY_ZONE[z]),
-                                 len(ff.walls(0, z)-works-village-ff.bay_walls(z)-set(ff.north_walls(z))
+                                 len(ff.walls(0, z)-works-village-fence-ff.bay_walls(z)-set(ff.north_walls(z))
                                      -ff.people_cells(z)))
             ff.tick(.075)
 
