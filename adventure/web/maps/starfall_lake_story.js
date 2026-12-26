@@ -104,6 +104,12 @@ function net(art, c, u, v, sag) {
   c.save(); shape(); c.strokeStyle = '#4e3d2b'; c.lineWidth = 2.6; c.stroke(); c.strokeStyle = '#cdb27c'; c.lineWidth = 1.2; c.stroke(); c.restore()
   for (let n = 0; n <= 8; n++) { const [a, b] = hem(n); art.oval(a, b, 2.9, 2.3, '#4e2f1c'); art.oval(a, b - .4, 2.1, 1.6, '#d98a4a') }
 }
+// What is to be done now: a soft light on the knot and a small arrow above it.
+function hint(art, x, y, now) {
+  art.glow(x, y - 13, 17 + 3 * Math.sin(now * 3), '#ffe08a99')
+  const v = y - 35 + Math.sin(now * 4) * 2.5
+  for (const [grow, color] of [[1.5, '#3a2a18'], [0, '#ffe08a']]) for (let k = 0; k < 6; k++) art.rect(x - 6 + k - grow, v + k - grow, 12 - 2 * k + 2 * grow, 1 + 2 * grow, color)
+}
 function post(art, x, y, tied) {
   art.rect(x - 4, y - 21, 8, 24, '#4a3324')
   art.rect(x - 3, y - 21, 6, 22, '#9a7048')
@@ -152,7 +158,9 @@ function figure(E, name, walk, now) {
   // Before its first step on a way it looks at them; afterwards as the server says, or at them again.
   // What it looks at when it has arrived in the middle of a scene; when that is over it turns to them.
   const at = begun && walk.face != null && s && s.kind !== 'come' ? walk.face : null
-  const looks = moving ? face : at ?? faceTo(x, y)
+  // Lapras in the net looks from one post to the other while somebody looks at her.
+  const tied = name === 'lapras' && lake.heed != null ? lake.knots?.map(n => (n ? 6 : 2)) || [] : []
+  const looks = moving ? face : tied.length ? tied[Math.floor(Math.max(0, now - lake.heed) / 1.2) % tied.length] : at ?? faceTo(x, y)
   const picture = art.imgs[id + 'Idle'], scale = name === 'lapras' ? .9 : placeScale(...KIND[name], picture?.bounds)
   // On its island it stands on grass.
   const water = name !== 'ampharos' && !(x > 672 && x < 864 && y > 264 && y < 384), leaves = name === 'suicune' && s?.kind === 'part'
@@ -208,7 +216,7 @@ function lightning(E, s, now) {
 // Pictures these scenes need before anybody comes into sight.
 export function forms(trip) {
   const out = [...carp.forms(trip)]
-  if (trip?.lake) out.push('lapras', ...(trip.lake.water === 'dark' || trip.lake.who?.ampharos ? ['suicune', 'ampharos'] : []))
+  if (trip?.lake) out.push('lapras', ...(trip.lake.water === 'dark' || trip.lake.who?.ampharos || trip.lake.who?.suicune ? ['suicune', 'ampharos'] : []))
   return out
 }
 function fence({ art, trip, objects, dark = 0 }) {
@@ -291,6 +299,7 @@ export function scene(E) {
     const slack = loose ? 1 : tie?.at ? clamp((now - tie.at) / 2.2) : 0
     objects.push([y, () => {
       post(art, x, y, !loose)
+      if (lake.knots?.includes(n)) hint(art, x, y, now)
       if (slack >= 1 || !there) return
       const shake = slack ? 0 : Math.sin(now * 7) * Math.max(0, Math.sin(now * .8)) * 1.3
       const mid = [(x + u) / 2, (y + v) / 2 - 12 + slack * 14 + shake]

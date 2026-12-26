@@ -1,0 +1,21 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/little_one.py
+msgid "（扑腾）"
+msgstr "(flapping)"
+
+#. said by 旁白
+#: server/stories/little_one.py
+msgid "小鲤鱼王一直抬头看着你。它好像想长大了。"
+msgstr "The little Magikarp keeps looking up at you. It seems to want to grow up."
+
+#: server/stories/little_one.py
+msgid "好，长大吧"
+msgstr "Yes, grow up"
+
+#: server/stories/little_one.py
+msgid "再小一阵子"
+msgstr "Stay small a while"

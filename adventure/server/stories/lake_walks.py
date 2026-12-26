@@ -9,7 +9,7 @@ goes before the eyes of a trainer: `lake_unseen` decides about that.
 from math import dist
 
 from field.movement import direction
-from stories.lake_data import (DRAGON_FROM, DRAGON_HOME, DRAGON_SPOT, DRAGON_SPOTS, HER_BANK, LAKE, NET_CELL, TRAIL, WATER)
+from stories.lake_data import (DRAGON_FROM, DRAGON_HOME, DRAGON_SPOT, DRAGON_SPOTS, HER_BANK, ISLE, LAKE, NET_CELL, TRAIL, WATER)
 from world.regions import TILE, cell, center, clear, route
 
 SUICUNE, DRAGON, LAPRAS = 'suicune', 'ampharos', 'lapras'  # also the names of their pictures
@@ -69,10 +69,13 @@ class LakeWalks:
         from stories.lake_stage import FIRST, HEARD, HOME, LEFT, NET, SEEN, SWUM
         flags = self.flags
         if who == SUICUNE:
-            return center(*WATER) if SEEN in flags and LEFT not in flags and HEARD not in flags else None
+            if SEEN in flags and LEFT not in flags and HEARD not in flags:
+                return center(*WATER)
+            # Back on its island one sees it from afar. With Lapras along it is a place of the map (LEGEND).
+            return center(*ISLE) if LEFT in flags and 'lake_lapras' not in flags else None
         if who == DRAGON:
             return list(self.lake_dragon or center(*DRAGON_SPOT)) if LEFT in flags and HOME not in flags else None
-        if FIRST not in flags or NET in flags and (self.lake_sails() or SWUM in flags and not self.lake_cove):
+        if FIRST not in flags or NET in flags and (self.lake_sails() and not self.lake_greets() or SWUM in flags and not self.lake_cove):
             return None
         return center(*(HER_BANK if SWUM in flags else NET_CELL))
 

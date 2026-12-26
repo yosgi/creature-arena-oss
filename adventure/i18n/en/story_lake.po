@@ -212,6 +212,32 @@ msgstr "Ask Suicune to come along"
 msgid "需要随身携带一颗精灵球才能邀请它。"
 msgstr "You need to have a Poké Ball with you to ask it."
 
+#. said by 旁白
+#: server/stories/lake.py
+msgid "它看看左边的木桩，又看看右边的木桩。绳子就系在那儿。"
+msgstr "It looks at the post on the left, then at the one on the right. That is where the ropes are tied."
+
+#: server/stories/lake.py
+msgid "绳结在木桩上！我们一人解一边。"
+msgstr "The knots are on the posts! One side each."
+
+#: server/stories/lake.py
+msgid "绳结在木桩上！过去解开它。"
+msgstr "The knots are on the posts! Let's go and untie them."
+
+#: server/stories/lake.py
+msgid "它转过头，看着右边那根木桩。"
+msgstr "It turns its head and looks at the post on the right."
+
+#: server/stories/lake.py
+msgid "它转过头，看着左边那根木桩。"
+msgstr "It turns its head and looks at the post on the left."
+
+#. said by A
+#: server/stories/lake.py
+msgid "还剩一个结。"
+msgstr "One knot left."
+
 #: server/stories/lake.py
 msgid "拉普拉斯愿意载两位训练家横渡星落湖。"
 msgstr "Lapras is happy to carry two trainers across Starfall Lake."
@@ -221,12 +247,12 @@ msgid "帮忙"
 msgstr "Help"
 
 #: server/stories/lake.py
-msgid "看看电龙"
-msgstr "Look at Ampharos"
-
-#: server/stories/lake.py
 msgid "看看拉普拉斯"
 msgstr "Look at Lapras"
+
+#: server/stories/lake.py
+msgid "看看电龙"
+msgstr "Look at Ampharos"
 
 #: server/stories/lake.py
 msgid "灯塔下的电龙赶来帮忙，和我们一起击退了水君。它退到了湖心小岛。"
@@ -966,6 +992,10 @@ msgstr "If the lake stirs at night, it is that fish turning over."
 #: server/stories/lake_folk.py
 msgid "睡了睡了。明天还得比他早。"
 msgstr "Off to bed. I have to be up before him tomorrow."
+
+#: server/stories/lake_folk.py
+msgid "晴天再来看鱼。天一晴，它们就爱往上蹦。"
+msgstr "Come and see the fish on a clear day. As soon as the sun is out, they love to jump."
 
 #: server/stories/lake_folk.py
 msgid "我没跟他站一块儿。是棚子小。"
