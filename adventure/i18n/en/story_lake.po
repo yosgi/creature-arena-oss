@@ -202,8 +202,16 @@ msgid "拉普拉斯愿意载两位训练家横渡星落湖。"
 msgstr "Lapras is happy to carry two trainers across Starfall Lake."
 
 #: server/stories/lake.py
-msgid "废网"
-msgstr "Old net"
+msgid "帮忙"
+msgstr "Help"
+
+#: server/stories/lake.py
+msgid "看看电龙"
+msgstr "Look at Ampharos"
+
+#: server/stories/lake.py
+msgid "看看拉普拉斯"
+msgstr "Look at Lapras"
 
 #: server/stories/lake.py
 msgid "灯塔下的电龙赶来帮忙，和我们一起击退了水君。它退到了湖心小岛。"
@@ -599,6 +607,16 @@ msgstr "No, it’s me asking."
 msgid "哦。那没有。"
 msgstr "Oh. Then no."
 
+#. said by B
+#: server/stories/lake_folk.py
+msgid "您好，今天不钓吗？"
+msgstr "Hello! Not fishing today?"
+
+#. said by 沉叔
+#: server/stories/lake_folk.py
+msgid "哦。水黑。不钓。"
+msgstr "Oh. Water's black. No fishing."
+
 #. said by 沉叔
 #: server/stories/lake_folk.py
 msgid "棚子漏。"
@@ -643,6 +661,21 @@ msgstr "Are you scooping up stars?"
 #: server/stories/lake_folk.py
 msgid "嗯。捞上来就不亮了。可我还是想捞。"
 msgstr "Mm. They stop shining once they are out. I still want to."
+
+#. said by 阿勺
+#: server/stories/lake_folk.py
+msgid "嘘……我在等星星。"
+msgstr "Shh... I'm waiting for the stars."
+
+#. said by B
+#: server/stories/lake_folk.py
+msgid "等到了吗？"
+msgstr "Have any come?"
+
+#. said by 阿勺
+#: server/stories/lake_folk.py
+msgid "还没有。水太黑了，它们找不着路。"
+msgstr "Not yet. The water's so black, they can't find the way."
 
 #: server/stories/lake_folk.py
 msgid "苇子割到脚脖子就停。根留着，明年它自己回来。"
@@ -717,6 +750,10 @@ msgid "夜里湖里有动静，一准儿是那条鱼翻身。"
 msgstr "If the lake stirs at night, it is that fish turning over."
 
 #: server/stories/lake_folk.py
+msgid "睡了睡了。明天还得比他早。"
+msgstr "Off to bed. I have to be up before him tomorrow."
+
+#: server/stories/lake_folk.py
 msgid "我没跟他站一块儿。是棚子小。"
 msgstr "I’m not standing with him. The roof is small."
 
@@ -756,6 +793,10 @@ msgstr "Mm. Going to bed."
 #: server/stories/lake_folk.py
 msgid "他咳了两声。……明天要凉。"
 msgstr "He coughed twice. …It will be cold tomorrow."
+
+#: server/stories/lake_folk.py
+msgid "睡了。"
+msgstr "Asleep."
 
 #: server/stories/lake_folk.py
 msgid "挤。"
@@ -803,6 +844,62 @@ msgid "快点快点，天黑了它们就出来了！"
 msgstr "Hurry, hurry! They come out when it gets dark!"
 
 #: server/stories/lake_folk.py
+msgid "竿子我擦了三遍了，再擦就细了。"
+msgstr "I've polished this rod three times. Once more and it'll be a twig."
+
+#: server/stories/lake_folk.py
+msgid "鱼在底下不敢动，我在上头也不敢大声。"
+msgstr "The fish don't dare move down there, and I don't dare raise my voice up here."
+
+#: server/stories/lake_folk.py
+msgid "帮我听听，后头那个也收竿了吧？……收了就好。"
+msgstr "Listen for me: has the one behind me reeled in too? ...Good."
+
+#: server/stories/lake_folk.py
+msgid "篱笆上有碗粥。谁放的？反正不是我。"
+msgstr "There's a bowl of porridge on the fence. Who put it there? Not me, that's for sure."
+
+#: server/stories/lake_folk.py
+msgid "没下竿，手都不知道往哪儿搁。"
+msgstr "No rod out all day. I don't know what to do with myself."
+
+#: server/stories/lake_folk.py
+msgid "水一黑，夜里也不踏实。我听着呢。"
+msgstr "With the water black, even the nights feel uneasy. I'm keeping an ear out."
+
+#: server/stories/lake_folk.py
+msgid "收了。等水清。"
+msgstr "Reeled in. Waiting for clear water."
+
+#: server/stories/lake_folk.py
+msgid "桶空着。也好，鱼留着。"
+msgstr "Bucket's empty. Just as well. The fish can stay."
+
+#: server/stories/lake_folk.py
+msgid "他没走。……我也不走。"
+msgstr "He hasn't left. ...So I'm not leaving."
+
+#: server/stories/lake_folk.py
+msgid "没鱼。煮了粥。"
+msgstr "No fish. Made porridge."
+
+#: server/stories/lake_folk.py
+msgid "粥多了一碗。……放篱笆上了。猫吃。"
+msgstr "One bowl too many. ...Put it on the fence. For the cat."
+
+#: server/stories/lake_folk.py
+msgid "桶是空的。水黑黑的，捞不着。"
+msgstr "My bucket's empty. The water's all black, there's nothing to scoop."
+
+#: server/stories/lake_folk.py
+msgid "我守着。它们要是回来，得有人看见。"
+msgstr "I'm keeping watch. If they come back, somebody has to see it."
+
+#: server/stories/lake_folk.py
+msgid "快点快点，说不定今晚它们就回来了！"
+msgstr "Hurry, hurry! Maybe they'll come back tonight!"
+
+#: server/stories/lake_folk.py
 msgid "今天别伸手碰水。水珠往回滚，我修了三十年栈道，头一回见。"
 msgstr "Don’t touch the water today. The drops roll backwards. Thirty years on this boardwalk, and I have never seen that."
 
@@ -843,8 +940,8 @@ msgid "湖里一颗星星都没有了。昨天还有的……"
 msgstr "There isn’t one star left in the lake. There were some yesterday…"
 
 #: server/stories/lake_folk.py
-msgid "夜里有两个黑衣服的人，走路踩碎了好多星星。往泉眼那边去了。"
-msgstr "Two people in black came in the night and stepped on so many stars. They went to the spring."
+msgid "星星还没回来。可是夜里有两个黑衣服的人，往泉眼那边去了。"
+msgstr "The stars aren’t back yet. But two people in black came in the night and went to the spring."
 
 #: server/stories/lake_folk.py
 msgid "回来了！全回来了！你看，这儿，这儿，还有那儿！"

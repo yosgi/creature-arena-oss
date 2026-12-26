@@ -305,7 +305,7 @@ class LakeStory(LakeStage):
         key = point['id']
         at = None
         if key == NET:
-            point.update(kind='story', form='lapras', label='废网')
+            point.update(kind='story', form='lapras', label='帮忙 · 拉普拉斯')
             at = NET_CELL
         elif key == FIRST:
             point.update(kind='story')
@@ -343,11 +343,11 @@ class LakeStory(LakeStage):
         dragon = z == LAKE and LEFT in self.flags and OFF not in self.flags and self.lake_stands('ampharos')
         if dragon:
             x, y = cell(dragon)
-            out.append(dict(id=DRAGON, name='电龙', label='电龙', kind='story', form='ampharos', z=z, level=0,
+            out.append(dict(id=DRAGON, name='电龙', label='看看电龙', kind='story', form='ampharos', z=z, level=0,
                             x=x, y=y, lake=DRAGON, px=dragon[0], py=dragon[1]))
         if z == LAKE and self.lake_in_cove():
             u, v = center(*NET_CELL)
-            out.append(dict(id=TIED, name='拉普拉斯', label='拉普拉斯', kind='story', form='lapras', z=z, level=0,
+            out.append(dict(id=TIED, name='拉普拉斯', label='看看拉普拉斯', kind='story', form='lapras', z=z, level=0,
                             x=NET_SPOT[0], y=NET_SPOT[1], lake=TIED, px=u, py=v))
         return out
 

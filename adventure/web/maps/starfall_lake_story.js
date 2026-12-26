@@ -32,15 +32,23 @@ export function along(way, seconds, speed) {
   return [...way[0], 0, false]
 }
 
-function rod(art, x, y, side, t, float) {
-  // Held out to the side, past the shoulder: from behind the body would hide it.
-  const up = side < 0, tip = [x + side * 25, y - (up ? 38 : 16)], a = x + side * 27, sink = y + (up ? -20 : 24) + Math.sin(t * 1.3 + x) * 1.2
-  art.line(x + side * 6, y - 11, ...tip, '#4a3222', 3)
-  art.line(x + side * 6, y - 11, ...tip, '#b98a54', 1.5)
-  art.line(...tip, a, sink, '#f2f6f8', .8)
+// Old Bobber fishes to the north and holds the rod out past his shoulder: from behind his body would hide it.
+// Old Sinker fishes to the south, over the edge of the boards; his float lies on the open water before him.
+function rod(art, x, y, north, t) {
+  const [hand, tip, float] = north ? [[-6, -11], [-25, -38], [-27, -20]] : [[-6, -10], [-13, 7], [-13, 46]]
+  const at = ([a, b]) => [x + a, y + b], [a, b] = at(float), sink = b + Math.sin(t * 1.3 + x) * 1.2
+  art.line(...at(hand), ...at(tip), '#4a3222', 3)
+  art.line(...at(hand), ...at(tip), '#b98a54', 1.5)
+  art.line(...at(tip), a, sink, '#f2f6f8', .8)
   art.oval(a, sink, 3.4, 2.2, '#ffffff90')
-  art.oval(a, sink - 1, 2.4, 2, float)
+  art.oval(a, sink - 1, 2.4, 2, north ? '#e0503c' : '#5a7a8a')
   art.rect(a - 1, sink - 4, 2, 2, '#fff6e2')
+}
+// Reeled in: the rod lies on the boards beside its bucket, the float wound up on it.
+function laid(art, x, y, side, float) {
+  const a = x + side * 9, b = x + side * 39
+  art.line(a, y + 3, b, y - 1, '#4a3222', 3); art.line(a, y + 3, b, y - 1, '#b98a54', 1.5)
+  art.line(a + side * 6, y + 1, a + side * 15, y, '#f2f6f8', 1); art.oval(a + side * 17, y, 2.4, 2, float)
 }
 function bucket(art, x, y, stars, t) {
   art.rect(x - 5, y - 9, 10, 9, '#6b5038')
@@ -49,7 +57,9 @@ function bucket(art, x, y, stars, t) {
   if (stars) for (let k = 0; k < 3; k++) if (Math.sin(t * 2 + k * 2.1) > -.4) art.rect(x - 3 + k * 2.4, y - 10 + k % 2, 1, 1, '#ffe89a')
 }
 const DOING = {
-  fish(art, s, x, y, t) { s.id === 'lake_bobber' ? rod(art, x, y, -1, t, '#e0503c') : rod(art, x, y, 1, t, '#5a7a8a'); bucket(art, x + (s.id === 'lake_bobber' ? 13 : -13), y + 1, false, t) },
+  fish(art, s, x, y, t) { const north = s.id === 'lake_bobber'; rod(art, x, y, north, t); bucket(art, x + 13, y + 1, false, t) },
+  dry(art, s, x, y, t) { const north = s.id === 'lake_bobber'; laid(art, x, y, north ? -1 : 1, north ? '#e0503c' : '#5a7a8a'); bucket(art, x + (north ? 13 : -13), y + 1, false, t) },
+  watch(art, s, x, y, t) { bucket(art, x + 13, y + 1, false, t) },
   cut(art, s, x, y) { for (let k = 0; k < 4; k++) art.line(x + 12 + k * 2, y + 1, x + 9 + k * 3, y - 15 - k % 2 * 3, k % 2 ? '#b9a85a' : '#8f9a48', 1.4) },
   mat(art, s, x, y) { art.rect(x - 26, y - 3, 17, 5, '#a8904e'); for (let k = 0; k < 4; k++) art.rect(x - 26 + k * 4.4, y - 3, 1, 5, '#cdb878') },
   mend(art, s, x, y) { art.rect(x + 10, y - 3, 16, 4, '#8a6238'); art.rect(x + 10, y - 3, 16, 1, '#b98a54') },
@@ -71,6 +81,28 @@ function person(art, objects, s, t) {
 function tag(art, x, y) {
   art.line(x, y - 3, x, y + 1, '#54402f', 1)
   for (let j = 0; j < 9; j++) art.rect(x - j * .62 - 1, y + j, j * 1.24 + 2, 1, j && j < 8 ? '#f08a24' : '#4a2a18')
+}
+// A fishing net thrown over her: fine slanting meshes that hang down from her head, a thick rope along the
+// lower edge and corks on it.
+function net(art, c, u, v, sag) {
+  const top = v - 37 + sag, low = v - 1, hem = n => [u - 31 + n * 62 / 8, low + (n % 8 ? 4 : 0) - Math.abs(n - 4) * .8]
+  const shape = () => {
+    c.beginPath(); c.moveTo(...hem(0))
+    c.bezierCurveTo(u - 17, v - 9, u - 17, top + 1, u - 2, top); c.bezierCurveTo(u + 13, top, u + 14, v - 13, ...hem(8))
+    for (let n = 7; n >= 0; n--) { const [a, b] = hem(n), [p, q] = hem(n + 1); c.quadraticCurveTo((a + p) / 2, (b + q) / 2 + 4, a, b) }
+  }
+  c.save(); shape(); c.fillStyle = '#efe3c01c'; c.fill(); c.clip()
+  for (const [color, wide] of [['#3d322880', 1.9], ['#f3e8c8', .9]]) {
+    c.strokeStyle = color; c.lineWidth = wide; c.beginPath()
+    // The meshes fall outwards from the head: narrow above, wide below.
+    for (let n = -7; n <= 7; n++) for (const lean of [-1, 1]) {
+      c.moveTo(u + n * 5.5 - lean * 8, top - 2); c.quadraticCurveTo(u + n * 7 + lean * 4, (top + low) / 2, u + n * 9.5 + lean * 21, low + 9)
+    }
+    c.stroke()
+  }
+  c.restore()
+  c.save(); shape(); c.strokeStyle = '#4e3d2b'; c.lineWidth = 2.6; c.stroke(); c.strokeStyle = '#cdb27c'; c.lineWidth = 1.2; c.stroke(); c.restore()
+  for (let n = 0; n <= 8; n++) { const [a, b] = hem(n); art.oval(a, b, 2.9, 2.3, '#4e2f1c'); art.oval(a, b - .4, 2.1, 1.6, '#d98a4a') }
 }
 function post(art, x, y, tied) {
   art.rect(x - 4, y - 21, 8, 24, '#4a3324')
@@ -248,16 +280,10 @@ export function scene(E) {
   for (const [name, walk] of Object.entries(lake.who || {})) figure(E, name, walk, now)
   if (s?.flash != null) lightning(E, s, now)
   // The net lies over her until the second knot is undone, and sags a little after the first.
-  if (lake.net && !lake.net.every(Boolean)) {
+  // Never without her: while her picture still loads there is no empty net.
+  if (lake.net && !lake.net.every(Boolean) && art.imgs.wild_laprasIdle?.bounds) {
     const [u, v] = cells.net.map(px), sag = lake.net.some(Boolean) ? 3 : 0
-    objects.push([v + 1, () => {
-      art.line(u - 23, v - 15 + sag, u + 26, v - 12 + sag, '#695043', 5)
-      for (let j = -2; j <= 2; j++) {
-        art.line(u - 23, v - 17 + j * 4 + sag, u + 23, v - 13 + j * 4 + sag, '#dfcba5', 1.5)
-        art.line(u + j * 8 - 5, v - 28 + sag, u + j * 8 + 4, v - 5 + sag, '#dfcba5', 1.5)
-      }
-      tag(art, u + 21, v - 12 + sag)
-    }])
+    objects.push([v + 1, () => { net(art, c, u, v, sag); tag(art, u + 24, v - 9 + sag) }])
   }
   if (lake.net) lake.net.forEach((loose, n) => {
     const [x, y] = cells.posts[n].map(px), [u, v] = cells.net.map(px), tie = lake.ties?.[n]

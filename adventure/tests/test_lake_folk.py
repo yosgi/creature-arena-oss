@@ -5,7 +5,7 @@ import lake_steps
 from activities.life import HOUR
 from rooms.session import Adventure
 from stories.lake_data import MEN, NET_SPOT, TIES
-from stories.lake_folk import BOBBER, DAYS, LINES, MEET, NAMES, NEWS, SEDGE, SINKER, WET, plan
+from stories.lake_folk import BOBBER, DARK, DARK_DAYS, DAYS, DIPPER, LINES, MEET, NAMES, NEWS, SEDGE, SINKER, WET, plan
 from stories.lake_stage import ASKED, CAME, FIRST, HEARD, HOME, KNOT, NET, SEEN, SWUM
 from world.regions import cell, center, clear, route
 from stories.lake_data import LAKE
@@ -71,6 +71,44 @@ class People(unittest.TestCase):
         f.tick(.075)
         f.lake_folk.clear()
         self.assertNotIn(SEDGE, [s['id'] for s in f.locations(LAKE)])
+
+    def test_the_brothers_go_in_at_night_and_not_in_the_middle_of_a_talk(self):
+        f = field()
+        f.life.offset += (22.9-f.life.hour(f.now)) % 24*HOUR
+        f.lake_folk.clear()
+        f.tick(.075)
+        there = lambda: {BOBBER, SINKER} & {s['id'] for s in f.locations(LAKE)}
+        self.assertEqual({BOBBER, SINKER}, there())
+        f.players[0]['pos'] = center(50, 41)
+        f.tide_open(0, BOBBER)
+        f.life.offset += .3*HOUR
+        f.tick(.075)
+        self.assertEqual({BOBBER}, there())
+        f.panel = [None, None]
+        f.tick(.075)
+        self.assertEqual(set(), there())
+        self.assertFalse(any(cell(p) in ((50, 40), (54, 40)) for p in f.lake_folk_stand(LAKE)))
+
+    def test_nobody_fishes_or_scoops_stars_in_black_water(self):
+        f = field()
+        for hour, keys in ((12, (BOBBER, SINKER)), (22, (DIPPER,))):
+            f.life.offset += (hour-f.life.hour(f.now)) % 24*HOUR
+            for flags, black in (((), True), ((FIRST,), True), ((FIRST, NET), False)):
+                f.flags = dict.fromkeys(flags, '1')
+                f.lake_folk.clear()
+                f.tick(.075)
+                for key in keys:
+                    doing = f.lake_folk_of(key)['doing']
+                    self.assertEqual(black, doing in DARK_DAYS.values(), (key, flags, doing))
+                    n = len(DARK[key][doing]) if black else 1
+                    said = [f.lake_folk_rows(0, key, '', '')[0][1] for _ in range(n)]
+                    self.assertEqual(black, said == list(DARK[key].get(doing, ())), (key, said))
+        # Everything they do then has words of its own, and somebody new is greeted fittingly.
+        for key, rows in DARK.items():
+            for doing in rows:
+                self.assertTrue(doing in LINES[key] or doing in DARK_DAYS.values())
+        self.assertIn('dry', MEET[SINKER])
+        self.assertIn('watch', MEET[DIPPER])
 
     def test_what_they_say_follows_the_story(self):
         f = field()

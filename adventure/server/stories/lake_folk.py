@@ -26,8 +26,10 @@ SPEED = 34
 # (from this hour, cell, what they do there, which way they look: 0 down, 2 left, 4 up, 6 right). The last entry also holds for the
 # hours before the first.
 DAYS = {
-    BOBBER: ((6, (40, 21), 'fish', 4), (18, (50, 41), 'evening', 6), (21, (50, 40), 'door', 0)),
-    SINKER: ((6, (43, 23), 'fish', 0), (18, (54, 41), 'evening', 2), (21, (54, 40), 'door', 0)),
+    BOBBER: ((6, (40, 21), 'fish', 4), (18, (50, 41), 'evening', 6), (21, (50, 40), 'door', 0),
+             (23, (50, 40), 'home', 4)),
+    SINKER: ((6, (43, 23), 'fish', 0), (18, (54, 41), 'evening', 2), (21, (54, 40), 'door', 0),
+             (23, (54, 40), 'home', 4)),
     SEDGE: ((5, (9, 28), 'cut', 6), (10, (5, 28), 'mat', 0), (17, (18, 24), 'mend', 0), (21, (4, 20), 'home', 4)),
     DIPPER: ((6, (8, 9), 'doze', 0), (19, (26, 22), 'scoop', 6)),
 }
@@ -35,6 +37,8 @@ DAYS = {
 WET = {BOBBER: ((34, 22), 2), SINKER: ((35, 22), 6), SEDGE: ((6, 20), 0), DIPPER: ((11, 7), 0)}
 ROOF = {WET[BOBBER][0], WET[SINKER][0]}
 STAYS = ('door', 'evening', 'home')
+# As long as the water is black nobody fishes, and there are no stars to scoop.
+DARK_DAYS = {'fish': 'dry', 'scoop': 'watch'}
 
 # The first talk, by what they are doing.
 MEET = {
@@ -51,11 +55,14 @@ MEET = {
     SINKER: {
         '': (('沉叔', '……'), ('B', '您好，今天钓着了吗？'), ('沉叔', '后头那个问的？'), ('B', '不是，是我问的。'),
              ('沉叔', '哦。那没有。')),
+        'dry': (('沉叔', '……'), ('B', '您好，今天不钓吗？'), ('沉叔', '后头那个问的？'), ('B', '不是，是我问的。'),
+                ('沉叔', '哦。水黑。不钓。')),
         'wet': (('沉叔', '棚子漏。'), ('B', '是漏在您那边了。'), ('沉叔', '他那边不漏就行。……别跟他说。')),
     },
     DIPPER: {
         '': (('阿勺', '呼……三百零一……呼……'), ('A', '他在数羊吗？'), ('阿勺', '星星。白天捞不着，我先在梦里数。')),
         'scoop': (('阿勺', '别踩水！星星会碎的！'), ('B', '你在捞星星呀？'), ('阿勺', '嗯。捞上来就不亮了。可我还是想捞。')),
+        'watch': (('阿勺', '嘘……我在等星星。'), ('B', '等到了吗？'), ('阿勺', '还没有。水太黑了，它们找不着路。')),
     },
 }
 LINES = {
@@ -73,6 +80,7 @@ LINES = {
                  '后头那个下竿总比我重。扑通一声，鱼都吓一跳。'),
         'evening': ('那盏灯挂在篱笆正中间。谁挂的？反正不是我。', '他晚饭又是鱼汤。我闻见的，我可没问。'),
         'door': ('他那边灯还亮着。他不熄，我也不熄。', '夜里湖里有动静，一准儿是那条鱼翻身。'),
+        'home': ('睡了睡了。明天还得比他早。',),
         'wet': ('我没跟他站一块儿。是棚子小。', '雨打在湖上，一个圈套一个圈。十一年前那两根线，就这么缠上的。'),
         'walk': ('我先走。……他跟上来没有？',),
     },
@@ -80,6 +88,7 @@ LINES = {
         'fish': ('钓着了，放了。不是那条。', '他那浮漂，红的，隔着三里都看得见。……我没看。', '这根柱子留着刻鱼的。十一年了，还光着。'),
         'evening': ('汤多了一碗。……放篱笆上了。猫吃。', '没有猫。你别问。'),
         'door': ('嗯。睡了。', '他咳了两声。……明天要凉。'),
+        'home': ('睡了。',),
         'wet': ('挤。', '他站里头。他腿不好。'),
         'walk': ('嗯，走着。',),
     },
@@ -91,6 +100,22 @@ LINES = {
         'walk': ('快点快点，天黑了它们就出来了！',),
     },
 }
+# What they say instead while the water is black.
+DARK = {
+    BOBBER: {
+        'dry': ('竿子我擦了三遍了，再擦就细了。', '鱼在底下不敢动，我在上头也不敢大声。', '帮我听听，后头那个也收竿了吧？……收了就好。'),
+        'evening': ('篱笆上有碗粥。谁放的？反正不是我。', '没下竿，手都不知道往哪儿搁。'),
+        'door': ('他那边灯还亮着。他不熄，我也不熄。', '水一黑，夜里也不踏实。我听着呢。'),
+    },
+    SINKER: {
+        'dry': ('收了。等水清。', '桶空着。也好，鱼留着。', '他没走。……我也不走。'),
+        'evening': ('没鱼。煮了粥。', '粥多了一碗。……放篱笆上了。猫吃。', '没有猫。你别问。'),
+    },
+    DIPPER: {
+        'watch': ('桶是空的。水黑黑的，捞不着。', '我守着。它们要是回来，得有人看见。'),
+        'walk': ('快点快点，说不定今晚它们就回来了！',),
+    },
+}
 # Before Suicune was met the lake is wrong; while the net is there somebody heard it; then all is well.
 NEWS = {
     SEDGE: dict(dark='今天别伸手碰水。水珠往回滚，我修了三十年栈道，头一回见。',
@@ -98,7 +123,7 @@ NEWS = {
     BOBBER: dict(dark='收竿了，今天谁也不钓。这水黑得，鱼都不认识它了。',
                  net='南边有动静，咚，咚，像撞在木头上。鱼可没这么大力气。', clear='清了！我一早就看见底下有个大影子。你别告诉后头那个。'),
     SINKER: dict(dark='水不对。鱼都沉底了。', net='泉眼那边。木桩在响。', clear='清了。……他看见那条鱼了？我也看见了。'),
-    DIPPER: dict(dark='湖里一颗星星都没有了。昨天还有的……', net='夜里有两个黑衣服的人，走路踩碎了好多星星。往泉眼那边去了。',
+    DIPPER: dict(dark='湖里一颗星星都没有了。昨天还有的……', net='星星还没回来。可是夜里有两个黑衣服的人，往泉眼那边去了。',
                  clear='回来了！全回来了！你看，这儿，这儿，还有那儿！'),
 }
 # Once there is a notch on the post, instead of the last line of Sinker's day.
@@ -139,7 +164,12 @@ class LakeFolk(LakeCarp):
         self.lake_turn = {}  # (seat, key) -> lines heard, so that nobody repeats at once
 
     def lake_plan(self, key):
-        return plan(key, self.life.hour(self.now), self.sky in RAIN)
+        goal, doing, face = plan(key, self.life.hour(self.now), self.sky in RAIN)
+        return goal, DARK_DAYS.get(doing, doing) if self.lake_black() else doing, face
+
+    def lake_black(self):
+        """The water is black until Lapras is free, as in the picture (`water` in lake_stage.py)."""
+        return bool(self.tide_story['active'] and NET not in self.flags)
 
     def lake_folk_of(self, key):
         if key not in self.lake_folk:
@@ -176,7 +206,8 @@ class LakeFolk(LakeCarp):
                 if not who['path']:
                     who['pos'] = center(x, y)
             if not who['path']:
-                who.update(doing=doing, face=face)
+                if doing != 'home' or not self.lake_folk_held(key):  # nobody goes in in the middle of a talk
+                    who.update(doing=doing, face=face)
                 continue
             who['doing'] = 'walk'
             if self.lake_folk_held(key) or self.lake_scene or self.lake_carp_plays():
@@ -252,7 +283,7 @@ class LakeFolk(LakeCarp):
         if part == 'news':
             self.lake_folk_flag(f'lake_news:{key}:{now}')
             return LEAPT[key] if now == 'leapt' else ((NAMES[key], NEWS[key][now]),)
-        lines = LINES[key][doing]
+        lines = self.lake_black() and DARK.get(key, {}).get(doing) or LINES[key][doing]
         if key == SINKER and doing == 'fish' and self.lake_leaps():
             lines = (*lines[:-1], NOTCHED)
         n = self.lake_turn.get((i, key, doing), 0)
@@ -292,7 +323,7 @@ EPISODE = Episode(
     places=frozenset(DAYS),
     talks=frozenset(DAYS),
     told=FOLK_TOLD,
-    visible=lambda f, key: False if key == SEDGE and f.lake_folk_of(key)['doing'] == 'home' else None,
+    visible=lambda f, key: False if f.lake_folk_of(key)['doing'] == 'home' else None,
     walls=lambda f, z: (FENCE,) if z == LAKE else (),
     view=lambda f, i, z: f.lake_folk_view(z),
     point=lambda f, point: f.lake_folk_point(point),

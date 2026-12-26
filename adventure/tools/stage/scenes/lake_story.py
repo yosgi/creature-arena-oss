@@ -30,8 +30,8 @@ BEFORE = {SEEN: '1', FIRST: '1', **dict.fromkeys(WALKS, '1'), HEARD: '1'}
 AFTER = {**BEFORE, CAME: 'gone', KNOT[0]: '1', KNOT[1]: '1', NET: '1', 'spring': '1', 'lake_freed': '1', SWUM: '1', ASKED: '1'}
 
 
-def people(x, y, hour, sky='晴'):
-    return lambda s: ready(s, x, y, hour, sky, AFTER)
+def people(x, y, hour, sky='晴', done=AFTER):
+    return lambda s: ready(s, x, y, hour, sky, done)
 
 
 def cove(**more):
@@ -85,6 +85,8 @@ SCENES = {
     'lake_men_rain': lambda s: (cove(**{CAME: 'out'})(s), setattr(s.f, 'sky', '小雨')),
     'lake_sedge_night': people(5, 22, 23),
     'lake_brothers': people(41, 22, 10),
+    'lake_brothers_black': people(41, 22, 10, done=()),
+    'lake_dipper_black': people(27, 23, 22, done=()),
     'lake_brothers_rain': people(33, 23, 14, '小雨'),
     'lake_brothers_evening': people(52, 43, 19),
     'lake_sedge_morning': people(8, 27, 7),
