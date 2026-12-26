@@ -70,7 +70,7 @@ def register(places):
         spot(key, WOODS, x, y, name, 'story', transient=True)
 
 BEFORE_HER = frozenset({(7, 22), (6, 22), (8, 22), (9, 22), (7, 21), (7, 23), (8, 23)})  # kept free at the bridge
-UNDER_IT = frozenset({(29, 18), (30, 18), (31, 18), (29, 17), (30, 17), (31, 17)})  # where Weezing floats
+UNDER_IT = frozenset((x, y) for x in (29, 30, 31) for y in (17, 18, 19))  # where Weezing floats, and a step before it
 LEAD_REACH = 62  # and so one talks to it from beside these
 BRIDGE_REACH = 74  # so one talks to her from two cells away
 
