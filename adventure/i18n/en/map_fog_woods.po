@@ -264,6 +264,22 @@ msgid "你们一人碰一下。里面也小声地回了一下：叮。"
 msgstr "You tap it once each. From inside comes a very small answer: ding."
 
 #: server/world/maps/fog_woods.py
+msgid "旧平板车"
+msgstr "Old flat truck"
+
+#: server/world/maps/fog_woods.py
+msgid "车板缝里还卡着树皮。以前木头坐着它去小站，现在它自己坐在草里。"
+msgstr "There is still bark between the boards. Logs used to ride it to the halt. Now it sits in the grass by itself."
+
+#: server/world/maps/fog_woods.py
+msgid "铁轨在月光里亮了一小截，再往前，就是草了。"
+msgstr "A short bit of rail shines in the moonlight. After that it is all grass."
+
+#: server/world/maps/fog_woods.py
+msgid "雨在车板上积了一小洼，有片叶子在里面当船。"
+msgstr "Rain has made a puddle on the boards, and a leaf is playing boat in it."
+
+#: server/world/maps/fog_woods.py
 msgid "石门"
 msgstr "Stone gate"
 

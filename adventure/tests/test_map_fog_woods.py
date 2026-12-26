@@ -59,6 +59,41 @@ class Layout(unittest.TestCase):
         for key, x, y in bells:
             self.assertEqual((x, y+1), HERE[key]['at'])
 
+    def test_the_gate_is_a_pair_of_stones_on_both_sides_of_the_road(self):
+        a, b = sorted((x, y) for kind, x, y, *_ in D.PROPS['fog_woods'] if kind == 'fw_gate')
+        gate = next(g for g in GATES[WOODS] if (g['x'], g['y']) == (59, 24))
+        self.assertEqual((a[0], b[0]), (59, 59))
+        self.assertTrue(a[1] < gate['y'] < b[1])
+        self.assertTrue({(59, y) for y in range(a[1]+1, b[1])} <= {tuple(q) for q in gate['fence']})
+
+    def test_both_see_the_eyes_in_the_hollow_log(self):
+        log = next((x, y) for kind, x, y, *_ in D.PROPS['fog_woods'] if kind == 'fw_hollowlog')
+        eyes = log[0]*24+12-29, log[1]*24+21-18
+        x, y = HERE['fw_den']['at']
+        for step in HERE['fw_den']['wide']:
+            left, foot = (x+step)*24+12, y*24+12
+            # A person is drawn about 11 to each side and 40 up from the feet.
+            self.assertFalse(left-11 < eyes[0] < left+11 and foot-40 < eyes[1] < foot, step)
+
+    def test_the_net_keeps_away_from_the_door_and_the_sign_from_granny(self):
+        for kind, x, y, *_ in D.PROPS['fog_woods']:
+            if kind == 'fw_net':
+                self.assertFalse(any((a, b) in {(22, 7), (23, 7), (24, 7), (23, 8)} for a in range(x, x+4) for b in (y-1, y)), (x, y))
+
+    def test_the_timber_track_runs_from_the_halt_to_the_clearing_and_can_be_crossed(self):
+        rows = MAPS[WOODS]['rows']
+        rail = next(d for d in D.DECALS['fog_woods'] if d[0] == 'fw_rails')[5]
+        self.assertTrue(any(16 <= x <= 20 and 6.5 < y < 8 for x, y, _ in rail))  # along the platform
+        self.assertGreater(rail[-1][0], 53)
+        shut = [(x, y) for x, y, _ in rail if x > 11 and rows[round(y)][round(x)] in 'TR']
+        self.assertEqual(shut, [])
+
+    def test_mushrooms_grow_in_places_not_everywhere(self):
+        from world.looks import LOOKS
+        self.assertNotIn('mushroom-purple', str(LOOKS['fog_woods'].get('detail')))
+        groups = next(d for d in D.DECALS['fog_woods'] if d[0] == 'fw_shrooms')[5]
+        self.assertLess(sum(3.2*far*far for _, _, far, _ in groups), 64*48*.04)
+
     def test_an_old_save_in_what_is_a_tree_now_is_moved_out(self):
         self.assertIn(WOODS, REMODELED_REGIONS)
         for old in ((4, 14), (22, 38), (50, 28), (56, 34), (32, 13)):
@@ -143,8 +178,10 @@ class Trees(unittest.TestCase):
             self.assertLess(tall, 126)
         # Right below open ground nothing stands higher than somebody who walks there needs to be seen.
         for (x, y), n in kind.items():
-            if y and rows[y-1][x] in '.,=+':
-                self.assertLess(high[n][0], 76, (x, y))
+            for far, most in ((1, 45), (2, 70), (3, 94)):
+                if y >= far and any(q in '.,=+' for q in rows[y-far][max(0, x-1):x+2]):
+                    self.assertLess(high[n][0], most, (x, y))
+                    break
 
 
 class Bridges(unittest.TestCase):

@@ -1,7 +1,7 @@
 // What moves in the Misty Woods: bells, dripping nets, lamps, and the wisps along the ground. It also
 // gathers for the fog (fog_woods_fog.js) where it has to open.
 import { fog } from './fog_woods_fog.js'
-import { asideSpot } from '../fog_art.js'
+import { aside } from './fog_woods_aside.js'
 
 const T = 24, U = x => x * T + 12, V = y => y * T + 21
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -51,6 +51,8 @@ export const live = {
     const shine = Math.max(E.dark * .5, near * .6, s < 5 ? 1 - s / 5 : 0) * (.8 + Math.sin(E.t * 1.4 + u) * .2)
     if (shine > .03) E.art.glow(u + 1, v - 9, 26, '#8ff0d6' + alpha(shine * .6))
   },
+  // The glowing caps on the trunk above the nest: the only light of the hollow.
+  fw_nestlog(E, u, v) { if (E.dark > .05) for (const [x, y] of [[11, -26], [49, -28]]) E.art.glow(u + x, v + y, 22 + Math.sin(E.t * 1.3 + x) * 1.5, '#8ff0d6' + alpha(E.dark * .4)) },
   // Five saplings; each one planted today stands beside its stake.
   fw_nursery(E, u, v) {
     const n = E.row('fw_plant')?.n || 0, last = ago(E, 'fw_plant')
@@ -61,7 +63,7 @@ export const live = {
     }
   },
 }
-export const lamps = { fw_bellpost: [-10, -36, 62, '#ffd99a', .5], fw_bridgelight: [[-12, -26, 78, '#ffd99a'], [-12, 46, 78, '#ffd99a']], fw_lamp: [0, -45, 74, '#ffd99a'], fw_halt: [92, -48, 60, '#ffd99a'], fw_glow: [1, -9, 26, '#8ff0d6'] }
+export const lamps = { fw_nestlog: [[11, -26, 44, '#8ff0d6', .7], [49, -28, 44, '#8ff0d6', .7]], fw_bellpost: [-10, -36, 62, '#ffd99a', .5], fw_bridgelight: [[-12, -26, 78, '#ffd99a'], [-12, 46, 78, '#ffd99a']], fw_lamp: [0, -45, 74, '#ffd99a'], fw_halt: [92, -48, 60, '#ffd99a'], fw_glow: [1, -9, 26, '#8ff0d6'] }
 
 // ---- What the fog has to know. `scene` runs before the fog of the same picture is drawn. ----
 const opens = [], lit = []
@@ -86,16 +88,46 @@ export function scene(E) {
   if (den < 6) opens.push([U(28) - 10, V(38) - 16, 70 + 50 * clamp(den), clamp((6 - den) / 2)])
   const s = ago(E, 'fw_echo')
   if (s < 5) opens.push([U(14), V(35), 60 + s * 26, clamp((5 - s) / 2.5)])
+  low(E)
   // Wisps close to the ground, soft and few, in front of the roots and behind people.
   for (let i = 0; i < 6; i++) {
     const span = view.w + 260, x = view.x - 130 + ((i * 191 + t * (5 + i)) % span + span) % span, y = view.y + ((i * 97 + 40) % view.h)
     objects.push([y, () => { art.glow(x, y, 46, '#eef6f61c'); art.glow(x + 38, y + 5, 34, '#eef6f618') }])
   }
 }
+// The last fog lies in the hollow, breathed out by three holes in the moss, and the ditch draws it away: it slides over
+// the northern edge, runs along the floor like water and out over the stream.
+const HOLES = [[26.4, 17.9], [31.7, 19.4], [33.6, 16.9]], DITCH = [48, 39, 43]
+const LEVEL = [[27.6, 18.6], [29, 15.9], [31.4, 16.4], [32.4, 18.8], [30, 19.6]]
+function low({ art, t, view, objects, trip }) {
+  const near = (x, y, far) => x > view.x - far && x < view.x + view.w + far && y > view.y - far && y < view.y + view.h + far
+  if (near(U(30), V(17), 220)) {
+    const much = trip?.fog ? 1 : .55
+    LEVEL.forEach(([x, y], n) => {
+      const a = U(x) + Math.sin(t * .16 + n * 2) * 22, b = V(y) + Math.cos(t * .13 + n) * 5
+      objects.push([b - 14, () => { for (const s of [-24, 0, 24]) art.oval(a + s, b + Math.sin(n + s) * 2, 21, 5, '#eef6f6' + alpha(.13 * much)); art.glow(a, b, 40, '#eef6f6' + alpha(.2 * much)) }])
+    })
+    HOLES.forEach(([x, y], n) => objects.push([V(y) - 16, () => {
+      const a = U(x), b = V(y) - 9
+      art.oval(a, b, 5, 2.6, '#86ab84'); art.oval(a, b, 3.6, 1.7, '#33403a')
+      for (let i = 0; i < 3; i++) { const k = (t * .22 + i / 3 + n * .21) % 1; art.oval(a + Math.sin(k * 5 + n) * 4, b - k * 22, 2 + k * 7, 1.4 + k * 3.4, '#f2f8f8' + alpha(.5 * much * Math.sin(k * Math.PI))) }
+    }]))
+  }
+  // Over the floor of the ditch and under everybody who stands there.
+  if (near(U(43), V(43), 260)) objects.push([-1, () => {
+    const y = DITCH[2] * T + 12
+    for (let n = 0; n < 16; n++) {
+      const k = (t * .075 + n / 16) % 1, x = U(DITCH[0]) - k * (U(DITCH[0]) - U(DITCH[1]) + 60), out = clamp((U(DITCH[1]) - 6 - x) / 50), much = .5 * clamp(k * 6) * clamp((1 - k) * 5)
+      // Long, thin and overlapping, so that it reads as one stream; three layers make its edge soft.
+      for (let s = 0; s < 3; s++) art.oval(x, y + 3 + Math.sin(n * 2.4 + t * .4) * 1.5 + out * 14, 40 - s * 9 + out * 10, 6.5 - s * 1.8 + out * 5, '#eef6f6' + alpha(much * .34 * (1 - out * .3)))
+    }
+    for (let n = 0; n < 6; n++) { const k = (t * .3 + n * .37) % 1, x = U(41 + n * 1.25); art.oval(x + Math.sin(n + k * 2) * 3, y - 34 + k * 34, 9 - k * 3, 3 + k * 2, '#eef6f6' + alpha(.42 * Math.sin(k * Math.PI))) }
+  }])
+}
 // Called for this map in place of the plain mist (life.js `weather`), after lamps and night.
 // While the two are apart a lamp is only a pale spot far away: nothing beside it can be made out.
 export const veil = (c, trip, view, t, slot) => {
-  const other = asideSpot(slot)
+  const other = aside.spot(slot)
   if (other) opens.push([other[0], other[1] - 10, 0, 1]) // the story shows somebody there (fog_art.js)
   const thick = trip.fog ?? 0, k = thick === 2 ? .2 : 1
   for (const [x, y, r, s] of lit) opens.push([x, y, r * (k < 1 ? .5 : 1), s * k])

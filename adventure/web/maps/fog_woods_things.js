@@ -29,6 +29,47 @@ export default {
     for (const [x, y] of [[-6, -33], [2, -32], [10, -31]]) p.ball(x, y, 4.4, 2.6, '#d9c39c', { half: true })
     p.edge().shadow(9, 0, 46, 6); tuft(p, -44, 1, 2); tuft(p, 44, 1, 3)
   }],
+  // Where the fox crept in: an old stump, roots spread wide, with a dry hole under them.
+  fw_foxstump: [84, 58, 42, 44, p => {
+    for (const [x, y, w] of [[-31, 5, 6], [-19, 9, 5], [21, 9, 5], [32, 4, 6]]) for (let k = 0; k <= 18; k++) { const q = k / 18; p.ball(x * q, -14 * (1 - q) ** 2 + y * q, w * (1 - q * .6), 4.6 * (1 - q * .5), WET, { noise: .7 }) }
+    for (let y = -30; y < 6; y++) { const k = -y / 30, half = 15 + 6 * Math.max(0, 1 - k) ** 3, ragged = y < -23; for (let x = -half; x <= half; x++) { if (ragged && y < -24 - hash3(Math.round(x + 60) >> 2, 4, 5) * 7) continue; const u = x / half, bark = hash3(Math.round(x + 60) >> 1, (y + 200) >> 3, 9) < .32 ? 1 : 0; p.set(x, y, (u < -.4 && hash3(Math.round(x + 60) >> 1, (y + 200) >> 1, 8) < .55 ? K(MOSS) : K(WET))[clamp(Math.round(3 - u * 1.6) - bark, 0, 5)]) } }
+    p.ball(0, -26, 11, 3.6, PALE, { flat: .6, noise: .7 }); p.ball(1, -26, 5.5, 1.8, '#4a3b36', { flat: 1, lo: 1 })
+    // The hole: an arch between two roots, leaves and dry grass spilling out of it.
+    for (let y = -14; y < 7; y++) { const half = y < -6 ? Math.sqrt(1 - ((y + 6) / 8.5) ** 2) * 9.5 : 9.5; for (let x = -half; x <= half; x++) p.set(x, y, K('#33292c')[y < -4 ? 0 : 1]) }
+    for (let k = 0; k < 26; k++) { const x = -10 + hash3(k, 1, 7) * 21, y = 3 + hash3(k, 2, 7) * 6; p.fill(x, y, 3, 1, ['#b08a4e', '#9a7048', '#c9a96a', '#84803f'][k % 4], 3 + k % 2) }
+    moss(p, -15, -29, 14, 3); moss(p, 6, -20, 8, 6); for (const [x, y] of [[14, -14], [17, -9]]) p.ball(x, y, 3.6, 2, '#d9c39c', { half: true })
+    p.edge().shadow(0, 6, 36, 7); tuft(p, -27, 8, 2); tuft(p, 26, 9, 2)
+  }],
+  // The home in the hollow: one long trunk that fell across the northern side, soft with moss, glowing caps on it ...
+  fw_nestlog: [128, 62, 16, 50, p => {
+    for (let x = -12; x <= 86; x++) { const q = 11 + (x + 12) / 98 * 5, y = -13 - (x + 12) * .03 + Math.sin(x * .07) * 1.2; for (let j = -q; j <= q; j++) { const u = j / q; p.set(x, y + j, (u < -.05 + hash3(x + 60 >> 2, 3, 4) * .5 && hash3(x + 60 >> 1, j + 40 >> 1, 5) < .8 ? K(MOSS) : K(WET))[clamp(Math.round(3.2 - u * 1.7 - (hash3(x + 60 >> 3, j + 40 >> 1, 6) < .24 ? 1 : 0)), 0, 5)]) } }
+    p.ball(86, -16, 7, 15.5, PALE, { flat: .6, noise: .3 }); p.ball(86, -16, 4, 9, '#8d6f55', { flat: .8 }); p.ball(86, -16, 1.8, 4, PALE, { flat: .8 })
+    p.line(-10, -12, -15, -26, WET, 3, 3); p.line(-15, -26, -13, -34, WET, 2, 2); p.line(24, -24, 31, -37, WET, 3, 3); p.line(31, -37, 38, -39, WET, 2, 2); p.line(62, -28, 58, -40, WET, 2, 2)
+    for (const [x, y, r] of [[8, -25, 4], [14, -26, 5], [46, -28, 5], [52, -27, 3.6]]) { p.fill(x - 1, y, 2, 5, LINEN, 3); p.ball(x, y, r, r * .7, '#7fc7b8', { half: true }); p.set(x - 2, y - 2, [240, 255, 246]) }
+    // Three round holes the little ones look out of.
+    for (const x of [2, 33, 68]) { p.ball(x, -11, 5.6, 5, '#33292c', { flat: 1, lo: 0 }); p.fill(x - 3, -7, 7, 2, '#c9a96a', 4) }
+    p.edge().shadow(38, 1, 54, 6); tuft(p, -12, 1, 2); tuft(p, 50, 1, 3)
+  }],
+  // ... and a shorter one on its eastern side, with the root plate towards the viewer.
+  fw_nestend: [76, 54, 18, 44, p => {
+    for (let x = -4; x <= 46; x++) for (let j = -11; j <= 11; j++) { const u = j / 11; p.set(x, -12 + j, (u < .1 && hash3(x + 60 >> 1, j + 40 >> 1, 5) < .75 ? K(MOSS) : K(WET))[clamp(Math.round(3 - u * 1.7 - (hash3(x + 60 >> 3, j + 40 >> 1, 6) < .24 ? 1 : 0)), 0, 5)]) }
+    for (let k = 0; k < 9; k++) { const a = k / 9 * 6.28, l = 12 + hash3(k, 3, 3) * 7; p.line(-3, -13, -3 + Math.cos(a) * l * .7, -13 + Math.sin(a) * l * .95, WET, 2 + k % 3, 3) }
+    p.ball(-3, -13, 9, 12, '#7d6247', { noise: .9 }); p.ball(-3, -12, 4, 5, '#33292c', { flat: 1, lo: 0 }); p.edge().shadow(20, 1, 32, 5); tuft(p, 44, 1, 2)
+  }],
+  // A flat truck of the timber line. Birch logs are gone; moss and small flowers ride on it now.
+  fw_truck: [84, 50, 18, 38, p => {
+    for (const x of [2, 36]) { p.ball(x, -5, 6.5, 6, IRON); p.ball(x, -5, 3, 2.8, '#8a5a44', { flat: .5 }); p.fill(x - 1, -6, 2, 2, IRON, 5) }
+    p.plank(-13, -16, 66, 7, '#8a5a44', 3); p.plank(-15, -20, 70, 5, WET, 4); for (const x of [-13, 50]) p.post(x, -34, 4, 15, IRON, .3)
+    p.fill(54, -15, 5, 3, IRON, 3); p.fill(-19, -15, 5, 3, IRON, 3); p.ball(18, -24, 17, 5, WET, { noise: .5 }); p.ball(35, -24, 4, 5, PALE, { flat: .6 })
+    moss(p, -8, -21, 24, 4); moss(p, 6, -29, 20, 6); moss(p, 40, -21, 12, 2)
+    for (const [x, y, c] of [[-6, -24, '#eef4ee'], [-1, -25, '#b39ada'], [45, -24, '#eef4ee'], [10, -31, '#b39ada'], [15, -32, '#eef4ee']]) { p.line(x, y + 4, x, y, FERN, 3); p.fill(x - 1, y - 1, 3, 2, c, 4) }
+    p.edge().shadow(18, 1, 38, 5); tuft(p, -8, 2, 3); tuft(p, 20, 2, 2); tuft(p, 46, 2, 3)
+  }],
+  // What the stream has left of the bridge of that line.
+  fw_piles: [72, 40, 32, 28, p => { for (const [x, y, h] of [[-22, -4, 14], [-22, 6, 9], [0, -4, 20], [0, 7, 12], [22, -4, 11], [22, 6, 17]]) { p.post(x - 2, y - h, 5, h, WET, .3); p.fill(x - 2, y - h, 5, 1, PALE, 4); p.fill(x - 4, y, 9, 1, '#a9cdd0', 4) } p.line(-1, -20, 21, -13, WET, 3, 3); moss(p, -2, -25, 5, 2); p.edge() }],
+  // Low rails for the two decks over the stream: posts and a rope behind the people, only stumps in front of them. 1 is the road bridge.
+  fw_footrail: [116, 34, 14, 26, (p, v) => { const w = v ? 71 : 95; for (let x = -12; x <= w - 12; x += (w - 4) / 4) p.post(Math.round(x), -13, 4, 17, WET, .2); for (let k = 0; k < 4; k++) { const a = -10 + k * (w - 4) / 4, l = (w - 4) / 4; for (let i = 0; i <= l; i++) p.fill(a + i, -10 + Math.round(Math.sin(i / l * Math.PI) * 3), 1, 2, '#c9b48c', i % 4 < 2 ? 4 : 3) } p.plank(-12, 2, w, 3, WET, 3); p.edge() }],
+  fw_footpost: [116, 24, 14, 14, (p, v) => { const w = v ? 71 : 95; p.plank(-12, 1, w, 5, WET, 2); for (const x of [-12, w - 16]) { p.post(x, -8, 5, 14, WET, .2); p.fill(x, -9, 5, 1, PALE, 4) } p.edge() }],
   // The bell itself hangs from the arm and is drawn by fog_woods_live.js, because it swings.
   fw_bellpost: [44, 74, 16, 66, p => {
     rock(p, 0, -1, 8, 5, SLATE, 3); p.post(-2, -56, 5, 54, WET, .2); p.plank(-4, -58, 26, 4, PALE); p.line(2, -46, 13, -55, WET, 2, 2)
@@ -76,8 +117,23 @@ export default {
   fw_logs: [84, 46, 16, 38, p => { for (const [x, y] of [[0, -7], [17, -7], [34, -7], [51, -7], [8, -20], [25, -20], [42, -20]]) { p.ball(x, y, 8, 7.5, WET); p.ball(x, y, 6, 5.6, PALE, { flat: .8 }); p.ball(x, y, 2.5, 2.2, WET, { flat: .8 }) } for (const x of [-9, 60]) p.post(x, -22, 3, 23, DARK, .2); p.edge().shadow(25, 1, 38, 4) }],
   // A child of the wood with a stake and a strip of cloth. 0 to 5: how many stand (PLAY fw_plant).
   fw_nursery: [112, 40, 14, 32, p => { for (let i = 0; i < 5; i++) { p.ball(i * 21, 0, 8, 3, '#6d5340', { flat: .4 }); p.post(i * 21 + 5, -16, 2, 16, PALE, .1) } p.edge().shadow(42, 2, 52, 4) }],
-  // 1 is broken off, because it stands in front of the road and would hide whoever walks there.
-  fw_gate: [58, 104, 26, 94, (p, v) => { const n = v ? 1 : 6; for (let r = 0; r < n; r++) { const w = 19 - r + (hash3(r, v, 2) * 3 | 0), y = -12 - r * 13; for (let j = 0; j < 13; j++) for (let x = -w; x <= w; x++) p.set(x, y + j, K(SLATE)[clamp(Math.round(3.2 - x / w * 1.2 - (j > 10 ? 1.4 : j < 2 ? -1 : 0) + (hash3((x + 40) >> 2, r * 5 + (j >> 2), v + 3) - .5)), 0, 5)]) } rock(p, 0, -n * 13, 15 + (v ? 3 : 0), v ? 7 : 9, SLATE, 4 + v); moss(p, -14, -n * 13 - (v ? 5 : 6), 26, 5 + v); if (!v) moss(p, -18, -40, 13, 8); p.edge().shadow(2, 1, 24, 6); tuft(p, -20, 1, 3); tuft(p, 20, 1, 2) }],
+  // The two stones of the gate stand on both sides of the road. The northern one has a hand cut into it, polished by
+  // everybody who came by; the southern one has lost its top, so that it hides less of the road.
+  fw_gate: [62, 112, 28, 100, (p, v) => {
+    const n = v ? 4 : 6
+    for (let r = 0; r < n; r++) { const w = 20 - r * .8 + (hash3(r, v, 2) * 2 | 0), y = -12 - r * 13; for (let j = 0; j < 13; j++) for (let x = -Math.round(w); x <= w; x++) p.set(x, y + j, K(SLATE)[clamp(Math.round(3.2 - x / w * 1.2 - (j > 11 ? 1.4 : j < 2 ? -1 : 0) + (hash3((x + 40) >> 2, r * 5 + (j >> 2), v + 3) - .5)), 0, 5)]) }
+    if (v) { p.poly([[-17, -52], [-15, -60], [-6, -57], [2, -66], [9, -58], [17, -55], [17, -51]], SLATE, x => x < 0 ? 4 : 2); p.line(4, -50, -2, -34, SLATE, 1); p.line(-2, -34, 3, -22, SLATE, 1) }
+    else { rock(p, 0, -80, 17, 9, SLATE, 4); p.plank(-21, -80, 43, 5, SLATE, 4) }
+    if (!v) {
+      // A sunk field with a hand in it: a palm, four fingers and a thumb.
+      p.fill(-12, -57, 25, 34, SLATE, 1); p.fill(-11, -56, 24, 33, SLATE, 2); p.fill(-11, -56, 24, 1, SLATE, 0); p.fill(-11, -24, 24, 1, SLATE, 5)
+      const HAND = '#a9b5b2'
+      p.ball(1, -34, 7.4, 7.6, HAND, { flat: .6, lo: 3 })
+      for (const [x, y, h] of [[-6, -46, 12], [-2, -51, 16], [2, -52, 17], [6, -48, 13]]) { p.fill(x, y, 3, h, HAND, 4); p.fill(x, y, 1, h, HAND, 5); p.fill(x + 3, y + 1, 1, h - 3, SLATE, 1) }
+      p.line(-6, -33, -10, -40, HAND, 4, 3); p.ball(1, -34, 3.4, 3, '#ccd4cc', { flat: 1, lo: 5 })
+    }
+    moss(p, -16, v ? -57 : -88, 26, 5 + v); moss(p, 6, v ? -26 : -66, 14, 8); p.edge().shadow(2, 1, 25, 6); tuft(p, -20, 1, 3); tuft(p, 20, 1, 2)
+  }],
   fw_glow: [32, 26, 15, 19, (p, v) => { for (const [x, y, r] of [[-6, -6, 5], [4, -11, 6], [9, -5, 4]].slice(0, v ? 2 : 3)) { p.fill(x - 1, y, 3, -y, LINEN, 3); p.ball(x, y, r, r * .66, '#7fc7b8', { half: true }); p.set(x - 2, y - 2, [240, 255, 246]) } p.edge().shadow(1, 1, 11, 3) }],
   fw_fern: [34, 26, 16, 20, (p, v) => { for (let k = -4; k <= 4; k++) for (let i = 0; i < 13; i++) { const x = k * i * .3, y = -i * (1.4 - Math.abs(k) * .13) + Math.abs(k) * i * i * .022, q = i > 10 ? 0 : i % 2 ? 2 : 1; for (let a = -q; a <= q; a++) p.set(x + a, y, K(v ? '#4d8f78' : '#79b56a')[a < 0 ? 5 : a ? 2 : 3]) } p.edge().shadow(0, 1, 12, 3) }],
   fw_reeds: [30, 44, 14, 38, (p, v) => { for (let k = 0; k < 11; k++) { const x = -10 + k * 2, l = 15 + hash3(k, v, 3) * 16; p.line(x, 0, x + (k - 5) * .7, -l, '#93a860', 2 + k % 3, k % 2 ? 2 : 1); if (k % 3 === 1) p.fill(x + (k - 5) * .7 - 1, -l - 5, 3, 7, DARK, 3) } p.edge().shadow(0, 1, 12, 3) }],
