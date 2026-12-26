@@ -969,7 +969,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(p.region===region) {
       const high=chair ? 0 : meadow.nameLift(s,i,t) // in the air, or on Snorlax
       outOfWay.bodyAt(i,fresh[i]?placed[i]:pos[i],[a,b])
-      const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : '', tag=co?.tags?.[i]
+      const act=mute&&hushed(s.scene.trip) ? '' : co?.prompts ? co.prompts[i] : i===me && co ? couchAct : '', tag=co?.tags?.[i]
       const named=tag || (i!==me && !s.solo ? p.name : ''), size=named===tag?14:Math.min(90,String(named).length*7)
       labels.person(a,b,up+high,named?size:0).forEach(labels.keepFree)
       if(work)labels.person(...work.to).forEach(labels.keepFree)  // where they are on the way to
