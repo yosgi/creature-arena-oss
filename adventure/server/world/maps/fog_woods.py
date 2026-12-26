@@ -137,7 +137,7 @@ PROPS = [
     # ---- Fog nets ----
     ('fw_net', 23, 9), ('fw_net', 22, 13, 1), ('fw_jars', 28, 10),
     # ---- The hollow ----
-    ('fw_elder', 29, 13), ('fw_elder', 34, 13, 1), ('fw_stump', 25, 15), ('fw_stump', 26, 15), ('fw_fern', 23, 16, 1), ('fw_fern', 36, 17), ('fw_glow', 35, 19),
+    ('fw_elder', 29, 13), ('fw_elder', 34, 13, 1), ('fw_stump', 25, 15), ('fw_stump', 26, 15), ('fw_fern', 23, 16, 1), ('fw_fern', 36, 17), ('fw_glow', 36, 18),
     ('fw_fern', 26, 21), ('fw_fern', 34, 20, 1),
     # ---- Clearing ----
     ('fw_logs', 55, 10), ('fw_nursery', 51, 12), ('fw_stump', 50, 10), ('fw_stump', 54, 16), ('fw_stump', 59, 13), ('fw_stump', 50, 15),
