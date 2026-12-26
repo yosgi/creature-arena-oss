@@ -89,7 +89,7 @@ export function moodAt(minutes, out = blank(), { sky = null, clear = 1, rain = 0
   if (look?.veil) {
     // Under fog the low sun never gets through: the gold turns to a damp grey violet.
     const k = clamp((out.land[0] - out.land[2]) * 4.5) * .94
-    for (const f of ['land', 'water']) for (let i = 0; i < 3; i++) out[f][i] = mix(out[f][i], [.8, .755, .87][i] * (f === 'land' ? 1 : .94), k)
+    for (const f of ['land', 'water']) for (let i = 0; i < 3; i++) out[f][i] = mix(out[f][i], [.745, .755, .87][i] * (f === 'land' ? 1 : .94), k)
     for (const f of ['sun', 'shine', 'band']) { for (let i = 0; i < 3; i++) out[f][i] = mix(out[f][i], [186, 168, 206][i], k); out[f][3] *= 1 - .55 * k }
   }
   out.shine[3] *= .35 + .65 * fair; out.band[3] *= fair
