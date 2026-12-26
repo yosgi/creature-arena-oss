@@ -116,7 +116,7 @@ PROPS = [
     # The star hill, the north shore and the brook
     ('sl_scope', 10, 7), ('sl_bench', 26, 5), ('sl_bottles', 52, 3), ('sl_rock', 15, 4, 1), ('sl_rock', 47, 6, 0),
     # Auntie Sedge's yard in the west, the ferry stage and what the lake gave back
-    ('sl_rack', 3, 30), ('sl_mat', 3, 32), ('sl_shelf', 4, 36), ('sl_rock', 20, 33, 1), ('sl_rock', 46, 33, 0),
+    ('sl_rack', 3, 30), ('sl_mat', 3, 33), ('sl_shelf', 4, 36), ('sl_rock', 20, 33, 1), ('sl_rock', 46, 33, 0),
     ('sl_boat', 39, 31, 0),
 ]
 DECALS = [('lake_ground', 0, 0, 63, 47, GROUND_PLAN)]
@@ -124,4 +124,31 @@ PLAY = [
     dict(id='lake_halves_blue', at=(50, 40), do='knock', verb='敲门', name='蓝色的半边'),
     dict(id='lake_halves_red', at=(54, 40), do='knock', verb='敲门', name='红色的半边'),
     dict(id='lake_scope', at=(10, 8), do='look', verb='看一看', name='望远镜'),
+    dict(id='lake_bench', at=(26, 6), do='seat', verb='坐下', name='漂来的长椅',
+         seats=[(1, -26, 'sit', 0, -14), (23, -26, 'sit', 0, -14)]),
+    # The rowing boat beside the south branch; it stays tied up.
+    dict(id='lake_boat', at=(37, 31), do='seat', verb='坐进去', name='系着的小船', aim=(1, 0),
+         seats=[(50, -9, 'sit', 2, 4), (86, -9, 'sit', 6, 4)],
+         lines=dict(day='船没解开，水自己一晃一晃的。坐着不动，也像走了很远。', night='船边全是星星。船一晃，它们就散开，过一会儿又聚回来。',
+                    rain='雨点在船边敲出一圈一圈的水纹。船里也积了一点，脚得抬着。')),
+    # What drifted in: bottles on the dead birch, everything else on the plank, for whoever has lost it.
+    dict(id='lake_bottles', at=(52, 4), do='try', verb='敲一敲', name='瓶子树',
+         turns=('叮。蓝瓶子的声音最高。', '咚。这只里面还剩一口湖水。', '叮，咚。旁边那只自己跟着响了。', '呜——风正好从瓶口吹过去，不是你敲的。'),
+         pair='你敲一只，我敲一只。整棵树都跟着响了起来。'),
+    dict(id='lake_shelf', at=(5, 37), do='look', verb='看看', name='湖还回来的东西',
+         lines=dict(day='一只鞋，一只杯子，一把勺子，一个上了锁的小盒子。木板上刻着：「是你的就拿走，不是你的就擦一擦」。',
+                    night='小盒子的锁孔里透出一点光。凑近一看，是一只萤火虫住进去了。',
+                    rain='杯子接满了雨，鞋子也接满了雨。')),
+    dict(id='lake_rack', at=(4, 31), do='look', verb='看看', name='晾着的芦苇',
+         lines=dict(day='一捆一捆，从绿的晾到黄的。最黄的那捆一碰就沙沙响。', night='芦苇晾着没收，夜里凉，明天早上又得重新晒。',
+                    rain='芦苇全淋湿了，白晾了。架子上夹着张纸条：「下雨不许叹气，苇姨」。')),
+    dict(id='lake_mat', at=(4, 34), do='look', verb='看看', name='没编完的席子',
+         lines=dict(day='席子编到最后一个角，停住了。角上留着几根长长的芦苇，等人回来。', night='席子上躺着一片月光，正好一人宽。',
+                    rain='席子卷起来了一半，另一半没来得及。')),
+    dict(id='lake_sluice', at=(40, 33), do='look', verb='看看', name='小水闸', aim=(1, 0),
+         lines=dict(day='湖水从木板缝里挤过去，一出来就跑快了。前面是大海，它大概听说了。', night='水声到了夜里特别大，好像一直在说「快到了，快到了」。',
+                    rain='下雨天水多，两扇木板都在抖。')),
+    dict(id='lake_frogs', at=(46, 43), do='look', verb='听一听', name='青蛙池',
+         lines=dict(day='池子里安安静静的。你一走开，身后就「呱」了一声。', night='呱。呱呱。呱。左边的问，右边的答，谁也不让谁。',
+                    rain='全都出来了，叫得比雨还响。')),
 ]

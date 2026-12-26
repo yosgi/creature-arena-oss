@@ -60,10 +60,6 @@ msgid "开水闸"
 msgstr "Open the sluice"
 
 #: server/world/maps/windmill_meadow.py
-msgid "小水闸"
-msgstr "Little Sluice"
-
-#: server/world/maps/windmill_meadow.py
 msgid "水哗啦一下进了水渠，草编的小船跟着跑了！"
 msgstr "The water rushes into the ditch, and off goes the little straw boat!"
 

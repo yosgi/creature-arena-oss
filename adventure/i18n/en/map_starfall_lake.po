@@ -10,3 +10,127 @@ msgstr "The blue half"
 #: server/world/maps/starfall_lake.py
 msgid "红色的半边"
 msgstr "The red half"
+
+#: server/world/maps/starfall_lake.py
+msgid "漂来的长椅"
+msgstr "Driftwood bench"
+
+#: server/world/maps/starfall_lake.py
+msgid "坐进去"
+msgstr "Climb in"
+
+#: server/world/maps/starfall_lake.py
+msgid "系着的小船"
+msgstr "Moored rowing boat"
+
+#: server/world/maps/starfall_lake.py
+msgid "船没解开，水自己一晃一晃的。坐着不动，也像走了很远。"
+msgstr "The boat is still tied up, and the water rocks it all by itself. You sit still and feel as if you had come a long way."
+
+#: server/world/maps/starfall_lake.py
+msgid "船边全是星星。船一晃，它们就散开，过一会儿又聚回来。"
+msgstr "Stars all around the boat. When it rocks they scatter, and after a while they come back together."
+
+#: server/world/maps/starfall_lake.py
+msgid "雨点在船边敲出一圈一圈的水纹。船里也积了一点，脚得抬着。"
+msgstr "The rain taps ring after ring into the water. There is a little of it in the boat, too, so keep your feet up."
+
+#: server/world/maps/starfall_lake.py
+msgid "瓶子树"
+msgstr "Bottle tree"
+
+#: server/world/maps/starfall_lake.py
+msgid "叮。蓝瓶子的声音最高。"
+msgstr "Ding. The blue bottle has the highest voice."
+
+#: server/world/maps/starfall_lake.py
+msgid "咚。这只里面还剩一口湖水。"
+msgstr "Dong. This one still has a mouthful of lake in it."
+
+#: server/world/maps/starfall_lake.py
+msgid "叮，咚。旁边那只自己跟着响了。"
+msgstr "Ding, dong. The one beside it joined in by itself."
+
+#: server/world/maps/starfall_lake.py
+msgid "呜——风正好从瓶口吹过去，不是你敲的。"
+msgstr "Whooo... That was the wind passing over a bottle, not you."
+
+#: server/world/maps/starfall_lake.py
+msgid "你敲一只，我敲一只。整棵树都跟着响了起来。"
+msgstr "One bottle for you, one for me. The whole tree begins to ring."
+
+#: server/world/maps/starfall_lake.py
+msgid "湖还回来的东西"
+msgstr "What the lake gave back"
+
+#: server/world/maps/starfall_lake.py
+msgid "一只鞋，一只杯子，一把勺子，一个上了锁的小盒子。木板上刻着：「是你的就拿走，不是你的就擦一擦」。"
+msgstr "A shoe, a cup, a spoon, a little locked box. Carved into the plank: “If it is yours, take it. If it is not, give it a wipe.”"
+
+#: server/world/maps/starfall_lake.py
+msgid "小盒子的锁孔里透出一点光。凑近一看，是一只萤火虫住进去了。"
+msgstr "A bit of light comes out of the keyhole of the little box. Up close you see that a firefly has moved in."
+
+#: server/world/maps/starfall_lake.py
+msgid "杯子接满了雨，鞋子也接满了雨。"
+msgstr "The cup is full of rain, and so is the shoe."
+
+#: server/world/maps/starfall_lake.py
+msgid "晾着的芦苇"
+msgstr "Drying reeds"
+
+#: server/world/maps/starfall_lake.py
+msgid "一捆一捆，从绿的晾到黄的。最黄的那捆一碰就沙沙响。"
+msgstr "Bundle by bundle, from green to yellow. The yellowest rustles at the slightest touch."
+
+#: server/world/maps/starfall_lake.py
+msgid "芦苇晾着没收，夜里凉，明天早上又得重新晒。"
+msgstr "Nobody has taken the reeds in. The night is damp, so tomorrow they start drying all over again."
+
+#: server/world/maps/starfall_lake.py
+msgid "芦苇全淋湿了，白晾了。架子上夹着张纸条：「下雨不许叹气，苇姨」。"
+msgstr "The reeds are soaked, all that drying for nothing. A note is clipped to the rack: “No sighing when it rains. Auntie Sedge.”"
+
+#: server/world/maps/starfall_lake.py
+msgid "没编完的席子"
+msgstr "Unfinished mat"
+
+#: server/world/maps/starfall_lake.py
+msgid "席子编到最后一个角，停住了。角上留着几根长长的芦苇，等人回来。"
+msgstr "The mat stops at its last corner. A few long reeds stick out there, waiting for someone to come back."
+
+#: server/world/maps/starfall_lake.py
+msgid "席子上躺着一片月光，正好一人宽。"
+msgstr "A patch of moonlight lies on the mat, just wide enough for one."
+
+#: server/world/maps/starfall_lake.py
+msgid "席子卷起来了一半，另一半没来得及。"
+msgstr "Half of the mat has been rolled up. There was no time for the other half."
+
+#: server/world/maps/starfall_lake.py
+msgid "湖水从木板缝里挤过去，一出来就跑快了。前面是大海，它大概听说了。"
+msgstr "The lake squeezes through between the boards and starts to run as soon as it is out. The sea is ahead, and it must have heard."
+
+#: server/world/maps/starfall_lake.py
+msgid "水声到了夜里特别大，好像一直在说「快到了，快到了」。"
+msgstr "The water is loudest at night. It seems to keep saying “nearly there, nearly there”."
+
+#: server/world/maps/starfall_lake.py
+msgid "下雨天水多，两扇木板都在抖。"
+msgstr "There is a lot of water when it rains. Both boards are trembling."
+
+#: server/world/maps/starfall_lake.py
+msgid "青蛙池"
+msgstr "Frog pond"
+
+#: server/world/maps/starfall_lake.py
+msgid "池子里安安静静的。你一走开，身后就「呱」了一声。"
+msgstr "The pond is perfectly quiet. The moment you walk away, something behind you goes “ribbit”."
+
+#: server/world/maps/starfall_lake.py
+msgid "呱。呱呱。呱。左边的问，右边的答，谁也不让谁。"
+msgstr "Ribbit. Ribbit-ribbit. Ribbit. The left side asks, the right side answers, and neither gives in."
+
+#: server/world/maps/starfall_lake.py
+msgid "全都出来了，叫得比雨还响。"
+msgstr "They have all come out, and they are louder than the rain."
