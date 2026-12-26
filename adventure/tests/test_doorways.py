@@ -99,7 +99,8 @@ def things():
                 trip=dict(eggs=dict(here=[[egg.key, *egg.at, egg.name, egg.verb, 1]])))
     for z, m in enumerate(MAPS):
         for n, (name, x, y, w, h, *_) in enumerate(m.get('furniture') or []):
-            add(z, f'furniture {n} ({name})', (x+(w-1)/2, y+(h-1)/2), dict(prop=n))
+            if name:  # without a name it only blocks (world/rooms)
+                add(z, f'furniture {n} ({name})', (x+(w-1)/2, y+(h-1)/2), dict(prop=n))
         if m.get('inspect'):
             add(z, 'the thing of the room', m['inspect'], 'inspect')
     # What the game itself shows: places moved by a story, people, creatures, small things.
