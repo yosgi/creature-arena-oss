@@ -435,6 +435,32 @@ class Apart(Helpers):
                             self.assertLess(dist(f.players[0]['pos'], f.players[1]['pos']), 60)
                             self.assertIsNone(f.invite)
 
+    def test_nobody_walks_into_weezing(self):
+        """From every side, with every step size; and whoever stands before it can talk to it."""
+        for solo in (False, True):
+            self.g = self.game(solo=solo)
+            self.f = self.g.field
+            self.enter()
+            base = self.g
+            for start, way in (((30, 20), [0, -1]), ((30, 21), [0, -1]), ((27, 18), [1, 0]), ((33, 18), [-1, 0]), ((30, 15), [0, 1]),
+                               ((28, 20), [.7, -.7]), ((32, 20), [-.7, -.7])):
+                for dt in (.1, .075, 1/30, .025):
+                    with self.subTest(solo=solo, start=start, dt=dt):
+                        self.g = copy.deepcopy(base)
+                        f = self.f = self.g.field
+                        self.put(0, start)
+                        for _ in range(round(3/dt)):
+                            f.act(0, 'axis', way)
+                            f.tick(dt)
+                            self.assertNotIn(cell(f.players[0]['pos']), fog.UNDER_IT)
+                        f.act(0, 'axis', [0, 0])
+                        if way in ([0, -1], [1, 0], [-1, 0]):
+                            f.act(0, 'site', LEAD)
+                            for _ in range(50):  # whoever slid round it comes back first
+                                f.tick(.1)
+                            self.assertEqual(LEAD, self.panel(0))
+                            self.assertNotIn(cell(f.players[0]['pos']), fog.UNDER_IT)
+
     def test_no_press_just_before_the_bridge_costs_anybody_the_talk(self):
         """The same in the last seconds at the lake: whoever goes over, both arrive and both hear it from the start."""
         base = self.g

@@ -70,6 +70,8 @@ def register(places):
         spot(key, WOODS, x, y, name, 'story', transient=True)
 
 BEFORE_HER = frozenset({(7, 22), (6, 22), (8, 22), (9, 22), (7, 21), (7, 23), (8, 23)})  # kept free at the bridge
+UNDER_IT = frozenset({(29, 18), (30, 18), (31, 18), (29, 17), (30, 17), (31, 17)})  # where Weezing floats
+LEAD_REACH = 62  # and so one talks to it from beside these
 BRIDGE_REACH = 74  # so one talks to her from two cells away
 
 
@@ -242,6 +244,7 @@ class FogStory(FogApart, FogDream):
             if dream['phase'] not in ('back', 'walk'):
                 point['pet'] = 'hazefox'
         elif k == LEAD:
+            point['reach'] = LEAD_REACH
             fight = self.fog_route() == STRAIGHT and WON not in self.flags
             if not fight:
                 point.update(kind='story')
@@ -277,10 +280,11 @@ class FogStory(FogApart, FogDream):
         return point
 
     def fog_walls(self, z):
-        """Nobody stands where the fox comes to her, or in front of the two."""
-        if z != WOODS or self.fog_dream or not self.fog_on() or not self.fog_visible(BRIDGE):
+        """Nobody stands where the fox comes to her, or in front of the two, or walks into Weezing."""
+        if z != WOODS or self.fog_dream or not self.fog_on():
             return ()
-        return BEFORE_HER - {cell(p['pos']) for p in self.players if p['region'] == WOODS}
+        kept = (BEFORE_HER if self.fog_visible(BRIDGE) else frozenset()) | (UNDER_IT if WON not in self.flags else frozenset())
+        return kept - {cell(p['pos']) for p in self.players if p['region'] == WOODS}
 
     def fog_decorate(self, i, spots):
         for s in spots:
@@ -566,7 +570,7 @@ class FogStory(FogApart, FogDream):
         if key not in SPOT_KEYS:
             return
         s = SPOTS[key]
-        reach = TOGETHER if key == BRIDGE else 46
+        reach = TOGETHER if key == BRIDGE else LEAD_REACH if key == LEAD else 46
         if not self.fog_visible(key) or dist(p['pos'], center(s['x'], s['y'])) > reach:
             return
         if cmd == 'change':
