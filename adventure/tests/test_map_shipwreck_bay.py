@@ -127,6 +127,7 @@ class Things(Base):
         for _ in range(9):
             row = self.turn_to('bay_sail')
         self.assertEqual((bay_play.HOLES, str(bay_play.HOLES)), (row['n'], self.f.flags[bay_play.SAIL]))
+        self.assertEqual('看看', row['verb'])  # nothing is left to sew
 
     def test_by_night_the_sail_shows_shadows_and_nobody_sews(self):
         self.f.life.night = lambda now: True

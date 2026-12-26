@@ -25,18 +25,52 @@ function pane({ art, t, dark }, u, v, w, h, seed) {
   art.rect(u, v, w, h, `rgba(255,214,132,${Math.min(.95, dark * 1.2).toFixed(2)})`)
   art.glow(u + w / 2, v + h / 2, 15 + Math.sin(t * 2.3 + seed) * .8, '#ffc76a44')
 }
+// Whoever walks behind the cloth, trainer or creature, falls on it as their own outline, over the patches like the
+// shadows of hands: faint by day, clear against the lantern.
+let pad = null
+function behindCloth({ art, c, figures = [] }, x, y, w, h, foot, lit) {
+  const near = figures.filter(([a, b]) => a > x - 22 && a < x + w + 22 && b < foot && b > y - 4)
+  if (!near.length) return
+  const s = c.getTransform().a, W = Math.ceil(w * s), H = Math.ceil(h * s)
+  pad ||= document.createElement('canvas').getContext('2d')
+  if (pad.canvas.width < W || pad.canvas.height < H) { pad.canvas.width = W; pad.canvas.height = H }
+  pad.setTransform(1, 0, 0, 1, 0, 0)
+  pad.globalCompositeOperation = 'source-over'
+  pad.clearRect(0, 0, pad.canvas.width, pad.canvas.height)
+  pad.imageSmoothingEnabled = false
+  pad.setTransform(s, 0, 0, s, -x * s, -y * s)
+  art.drawOn(pad, () => near.forEach(q => q[2]()))
+  pad.setTransform(1, 0, 0, 1, 0, 0)
+  pad.globalCompositeOperation = 'source-atop'  // a trace of their own colours stays: hair, scarf, face
+  pad.fillStyle = '#2e1a14d2'
+  pad.fillRect(0, 0, W, H)
+  c.save()
+  c.globalAlpha *= .42 + .48 * lit
+  c.imageSmoothingEnabled = false
+  c.drawImage(pad.canvas, 0, 0, W, H, x, y, W / s, H / s)
+  c.restore()
+}
 // Shadows of hands: gull, crab, Magikarp, sleeping Snorlax, and for four hands a long Gyarados.
 const PATCHES = [['#5c8c8b', '#cfe0d6'], ['#a8644f', '#f1d9b8'], ['#7f8fb0', '#eef0ea'], ['#d3a548', '#7a4f2a'], ['#7d8f55', '#e6dfae'], ['#9a5f74', '#ecd9b4'], ['#5f7f9a', '#f1e2c2'], ['#c8604a', '#ffe3b0']]
-function shade({ art, t }, kind, x, y, ago) {
+function shade(E, kind, x, y, ago) {
+  const { art, t } = E
   const c = '#2e1a14', q = Math.min(1, ago * 3), fade = ago > 4.4 ? 0 : 1, oval = (a, b, w, h) => art.oval(x + a, y + b, w * q, h * q, c), line = (a, b, d, e, w) => art.line(x + a * q, y + b * q, x + d * q, y + e * q, c, w)
   if (!fade) return
   if (kind === 0) { x += -34 + ago * 15; const f = Math.sin(t * 7) * 9; oval(0, 0, 8, 4); for (const s of [-1, 1]) { line(0, -1, s * 13, -7 + f * .5, 5); line(s * 13, -7 + f * .5, s * 25, -4 + f, 3) } line(6, -1, 12, 0, 3) }
   else if (kind === 1) { x += Math.sin(t * 1.6) * 18; oval(0, 4, 14, 8); for (const s of [-1, 1]) { const f = Math.sin(t * 6 + s) * 2; line(s * 11, 1, s * 20, -8, 4); oval(s * 21, -12, 6, 5); line(s * 21, -13, s * (19 + f), -21, 3); line(s * 23, -13, s * (27 - f), -20, 3); for (let k = 0; k < 3; k++) line(s * (6 + k * 4), 9, s * (12 + k * 5), 16 + Math.sin(t * 9 + k) * 1.5, 2) } }
-  else if (kind === 2) {   // round, with a crown, a forked tail and a mouth that opens and shuts
-    const f = Math.abs(Math.sin(t * 4)) * 5; x += 4; y += Math.sin(t * 3) * 2
-    oval(-4, 0, 16, 12); oval(6, 0, 12, 7); for (let k = 0; k < 14; k++) { line(12 + k, -k * .9 - 1, 12 + k, -k * .2, 2); line(12 + k, k * .2, 12 + k, k * .9 + 1, 2) }
-    for (const d of [-5, 0, 5]) line(-4 + d * .5, -9, -3 + d, -21 + Math.abs(d) * .6, 4)
-    line(-17, -3, -23, -4 - f * .6, 4); line(-17, 3, -23, 4 + f * .6, 4); line(-14, 8, -20, 17, 2); line(-10, 10, -13, 19, 2); line(2, 9, 6, 16, 5)
+  else if (kind === 2) {   // from the side: a crown on the back, a fan for a tail, whiskers, and a round mouth that opens and shuts
+    const o = 1 + Math.abs(Math.sin(t * 3.4)) * 2.4, w = Math.sin(t * 5) * 2.5
+    x += 2; y += 3 + Math.sin(t * 3) * 1.5
+    const form = (...at) => { E.c.beginPath(); for (let k = 0; k < at.length; k += 2) E.c.lineTo(x + at[k] * q, y + at[k + 1] * q); E.c.fill() }
+    E.c.fillStyle = c
+    form(-24, -5, -19, -11, -10, -15, 2, -14, 12, -8, 18, -3, 18, 4, 11, 9, 0, 14, -11, 14, -20, 9, -24, 5)
+    form(-13, -13, -14, -25, -7, -18, -3, -27, 2, -18, 9, -23, 7, -10)
+    form(16, -2, 24, -13 + w, 35, -17 + w, 31, -8 + w, 36, 1, 31, 9 - w, 35, 18 - w, 24, 14 - w, 16, 3)
+    form(-6, 12, -3, 22, 2, 18, 7, 21, 6, 10)
+    oval(-25, 0, 4.5, 3.5 + o)
+    line(-20, 6, -27, 12, 2); line(-27, 12, -28 + w * .5, 20, 2); line(-15, 11, -19, 17, 2); line(-19, 17, -18 + w * .5, 23, 2)
+    art.oval(x - 26.5 * q, y, 2 * q, o * q, '#ffdf9e'); art.oval(x - 14 * q, y - 5 * q, 3.6 * q, 3.6 * q, '#ffdf9e'); oval(-14.6, -5, 1.6, 1.6)
+    for (const k of [-3, 4]) { art.line(x + k * q, y - 6 * q, x + (k + 3) * q, y, '#ffdf9e88', 1); art.line(x + (k + 3) * q, y, x + k * q, y + 6 * q, '#ffdf9e88', 1) }
   }
   else if (kind === 3) { const b = Math.sin(t * 1.8) * 1.4; oval(2, 7, 25, 14 + b); oval(-17, -5, 13, 11); line(-26, -11, -27, -20, 5); line(-9, -13, -7, -21, 5); oval(26, 16, 7, 5); oval(8, 18, 7, 4) }
   else {
@@ -96,14 +130,6 @@ export const live = {
       if (r?.shade === undefined || ago > 4.4) art.rect(u + 58, v - 49, 7, 9, `rgba(255,244,200,${(lit * .9).toFixed(2)})`)
       art.glow(u + 61, v - 45, 62, '#ffc76a55')
     }
-    // Whoever walks behind the cloth shows on it.
-    const behind = E.people.filter(([a, b]) => a > u - 4 && a < u + 126 && b < v - 8 && b > v - 74)
-    if (behind.length) {
-      const c = E.c, hex = lit > .4 ? '#2e1a14' : '#b3a180'
-      c.save(); c.beginPath(); c.rect(u + 5, v - 69, 113, 45); c.clip()
-      for (const [a, b] of behind) { art.oval(a, b - 25, 11, 10, hex); art.rect(a - 7, b - 18, 14, 14, hex); art.rect(a - 6, b - 5, 5, 6, hex); art.rect(a + 1, b - 5, 5, 6, hex) }
-      c.restore()
-    }
     SAIL_HOLES.forEach(([x, y], k) => {
       const a = u + x, b = v + y + (breath - 1) * (y > -40 ? 1 : 0)
       if (k >= n) { art.oval(a, b, 5, 4, '#8a7552'); art.oval(a, b, 4, 3, lit ? '#ffe9a8' : '#4c4034'); art.line(a + 3, b + 2, a + 6, b + 5, '#8a7552', 1); return }
@@ -113,6 +139,7 @@ export const live = {
       if (k === 3) { art.oval(a - 1, b, 3.4, 2, pale); art.rect(a + 2, b - 2, 2, 4, pale) } else if (k % 3 === 0) { art.rect(a - 3, b - 1, 6, 1, pale); art.rect(a - 1, b - 3, 1, 6, pale) } else for (let i = -1; i < 2; i++) art.rect(a - 5 + (k % 3 === 1 ? i * 4 + 4 : 0), b + (k % 3 === 1 ? -3 : i * 3), k % 3 === 1 ? 2 : 10, k % 3 === 1 ? 6 : 1, pale)
       if (late && ago < 1.2) art.line(a + 8, b, a + 16, b - 8 + ago * 8, '#f7ecd0', 1)
     })
+    behindCloth(E, u + 5, v - 69, 113, 46, v, lit)
     if (r?.shade !== undefined && ago < 5 && lit) shade(E, r.shade, u + 61, v - 45, ago)
   },
   // The washing is out when somebody lives here, by day and in dry weather.

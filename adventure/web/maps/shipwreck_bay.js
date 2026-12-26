@@ -9,6 +9,7 @@ export default {
   pixels: { bay_ground: bayGround },
   houses: { wreck: { paint: WRECK, plate: [59, 'slate'], live: wreckLive, lamps: [[-98, -31, 46, '#ffb35a'], [-237, -164, 30, '#ffd58a'], [-145, -49, 20, '#ffd98a'], [-206, -106, 28, '#ffc76a']] } },
   props: PROPS, flat: ['sb_deck'], live, moving, scene, under: 22,
+  sheer: ['sb_sail'],
   // What one looks at while using it stays clear of hints and text: sail, name boards, bottles.
   spots: {
     bay_sail: { x: 1369, y: 333, half: 64, free: [1308, 258, 1430, 318] },

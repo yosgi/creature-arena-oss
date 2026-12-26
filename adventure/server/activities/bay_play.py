@@ -101,6 +101,8 @@ def view_sail(f, row, s):
     row['n'] = count(f, SAIL, HOLES)
     if f.life.night(f.now):
         row['verb'] = '比手影'
+    elif row['n'] >= HOLES:
+        row['verb'] = '看看'
     if 'shade' in toy:
         row['shade'] = toy['shade']
 
