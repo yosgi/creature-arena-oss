@@ -13,7 +13,7 @@ from stories.bay_data import (AFTER, ASK, AUNT, BAY, BEFORE, BELL, BOX, BYE, CAR
                               CARP_LEVEL, CARP_REACH, COOL, DAMAGE, DAY, DOUSED, DOWN, EAST,
                               ELDER, FAREWELL, FIRE, FREE, GIVEN, GYARADOS, HIDE, HOLD, HOME,
                               HOMECOMING, HOUSES, HOUSE_NAME, INTRO, JOINED, LAMP, LANES, LIZI,
-                              LOOKS, MAN, MAST, MEND_AT, MET, NORTH, PANELS, PARTING, PATCH, PHOTO, PIER_HEAD,
+                              LOOKS, MAN, MAST, MET, NORTH, PANELS, PARTING, PATCH, PHOTO, PIER_HEAD,
                               PLACE, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, STORY, TABLE,
                               TABLE_DAY, TALK,
                               VILLAGERS, WAIT_AT, WATER_REACH, WEST, WON)
@@ -210,8 +210,9 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade):
         if phase == 'ready' or phase == 'rain' and RAIN not in self.flags:
             return HIDE.get(key)
         if self.bay_calm():
-            if key == MAN:
-                return MEND_AT.get(self.bay_days())
+            if key in self.bay_pair:
+                x, y = self.bay_pair[key].pos
+                return (x-TILE/2)/TILE, (y-TILE/2)/TILE
             return AFTER.get(key)
         return None
 
@@ -228,6 +229,8 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade):
         elif k in VILLAGERS:
             look, outfit = LOOKS[k]
             point.update(trainer=look, outfit=outfit, verb='对话')
+            if k in self.bay_pair:
+                point['part'] = self.bay_pair[k].part
             at = self.bay_stand(k)
             if at:
                 point.update(x=at[0], y=at[1])

@@ -7,7 +7,7 @@ web/bay.js draws them. Nothing here is saved: everything follows from the progre
 """
 from math import dist
 
-from stories.bay_data import BAY, GYARADOS, HOUSES, RAIN, TABLE_DAY
+from stories.bay_data import AUNT, BAY, GYARADOS, HOUSES, MAN, MEND_AT, RAIN, TABLE_DAY
 from stories.homes_data import HOSTS
 from world.places import SPOTS
 from world.regions import center, route
@@ -62,28 +62,40 @@ WORDS = (
 # Said at supper instead of the lines about the big one in the bay, once it travels with the trainers.
 AWAY = {3: ('它不在，水面好平。我给它留了一碗，凉了我就替它喝。',)}
 
+# Auntie Pearl and Manny have no hut of their own. Once the fire is out they eat with the others, and
+# at night Manny keeps the buckets full. The old boatman stays by the water.
+EVENING = {AUNT: dict(supper=(59, 36)), MAN: dict(supper=(59, 38), night=(50, 33))}
+EVENING_WORDS = {
+    AUNT: dict(supper=('都坐下，都坐下！今天谁也不许饿着走。', '老船工不肯过来，说水边吃更香。')),
+    MAN: dict(supper=('我可没迟到。我是闻着味来的。', '修屋顶的人，汤里多一块鱼。这是老规矩。'),
+              night=('夜里我守着这口井。桶都是满的，大家才睡得踏实。', '听，今晚只有浪的声音。')),
+}
+
 
 class Neighbour:
-    def __init__(self, n):
-        self.n, self.pos, self.goal, self.path, self.turn, self.part = n, center(*REFUGE[n]), None, [], [0, 0], ''
+    def __init__(self, n, at):
+        self.n, self.pos, self.goal, self.path, self.turn, self.part = n, center(*at), None, [], [0, 0], ''
 
 
 class BayFolk:
     """Mixed into BayStory."""
 
     def init_bay_folk(self):
-        self.bay_folk = [Neighbour(n) for n in range(5)]
-        for who in self.bay_folk:
+        self.bay_folk = [Neighbour(n, REFUGE[n]) for n in range(5)]
+        self.bay_pair = {k: Neighbour(k, (SPOTS[k]['x'], SPOTS[k]['y'])) for k in EVENING}
+        for who in (*self.bay_folk, *self.bay_pair.values()):
             self.bay_folk_settle(who)
 
     def bay_folk_part(self, n):
         """What this one does now; '' at home."""
+        if n in EVENING:
+            return self.bay_pair_part(n)
         if not self.bay_calm():
             return 'ready' if self.bay_cleared() else 'burn'
         if RAIN not in self.flags and not self.bay_legacy():
             return 'ready'
         hour, days = self.life.hour(self.now), self.bay_days()
-        if days >= TABLE_DAY and SUPPER[0] <= hour < SUPPER[1] and self.sky not in WET:
+        if self.bay_supper():
             return 'supper'
         if self.bay_state(n) == 'fixed':
             return ''
@@ -91,7 +103,27 @@ class BayFolk:
             return 'night'
         return 'mend' if days else 'ash'
 
+    def bay_supper(self):
+        return (self.bay_days() >= TABLE_DAY and SUPPER[0] <= self.life.hour(self.now) < SUPPER[1]
+                and self.sky not in WET)
+
+    def bay_pair_part(self, key):
+        """What Auntie Pearl or Manny does now, '' at their usual place."""
+        if not self.bay_calm() or RAIN not in self.flags and not self.bay_legacy():
+            return ''
+        if self.bay_supper():
+            return 'supper'
+        if key == MAN:
+            if not MORNING <= self.life.hour(self.now) < NIGHT:
+                return 'night'
+            if self.bay_days() in MEND_AT:
+                return 'mend'
+        return ''
+
     def bay_folk_goal(self, n, part):
+        if n in EVENING:
+            at = MEND_AT[self.bay_days()] if part == 'mend' else EVENING[n].get(part)
+            return at or (SPOTS[n]['x'], SPOTS[n]['y'])
         return {'': (SPOTS[HOUSES[n]]['x'], SPOTS[HOUSES[n]]['y']), 'mend': WORK[n], 'ash': WORK[n],
                 'supper': SEATS[n]}.get(part, REFUGE[n])
 
@@ -102,11 +134,11 @@ class BayFolk:
 
     def tick_bay_folk(self, dt):
         here = self.bay_here()
-        for who in self.bay_folk:
-            if not here:
+        for who in (*self.bay_folk, *self.bay_pair.values()):
+            if not here or who.n in EVENING and not self.bay_calm():
                 self.bay_folk_settle(who)
                 continue
-            if any(self.panel[i] and self.panel[i][0] == KEYS[who.n] for i in here):
+            if any(self.panel[i] and self.panel[i][0] == (who.n if who.n in EVENING else KEYS[who.n]) for i in here):
                 continue  # nobody walks off in the middle of a talk
             part = self.bay_folk_part(who.n)
             goal = self.bay_folk_goal(who.n, part)
@@ -138,5 +170,11 @@ class BayFolk:
         return ((HOSTS[HOSTS_AT[n]][3], lines[max(0, who.turn[i]-1) % len(lines)]),)
 
     def bay_folk_heard(self, i, n):
-        self.bay_folk[n].turn[i] += 1
+        (self.bay_pair if n in EVENING else self.bay_folk)[n].turn[i] += 1
+
+    def bay_pair_words(self, i, key):
+        """Lines of the evening, or None when the usual ones fit."""
+        who = self.bay_pair[key]
+        lines = EVENING_WORDS[key].get(who.part)
+        return lines and ((SPOTS[key]['name'], lines[max(0, who.turn[i]-1) % len(lines)]),)
 

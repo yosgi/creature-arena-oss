@@ -23,7 +23,7 @@ class FolkTest(BayStoryTest):
         f.tick_weather = lambda *a, **k: None
         for i in range(2):
             self.put(i, 36, 29)
-        for who in f.bay_folk:
+        for who in (*f.bay_folk, *f.bay_pair.values()):
             f.bay_folk_settle(who)
         return f
 
@@ -103,6 +103,39 @@ class FolkTest(BayStoryTest):
 
     def test_the_refuge_is_registered(self):
         self.assertEqual(list(REFUGE), [(SPOTS[k]['x'], SPOTS[k]['y']) for k in KEYS])
+
+    def test_pearl_and_manny_have_an_evening(self):
+        rows = MAPS[BAY]['rows']
+        parts = {(1, 10): ('', 'mend'), (1, 22): ('', 'night'), (5, 10): ('', ''), (5, 18): ('supper', 'supper'),
+                 (5, 22): ('', 'night')}
+        for (days, hour), want in parts.items():
+            f = self.stage(days, hour)
+            pair = [f.bay_pair[k] for k in (bay_data.AUNT, bay_data.MAN)]
+            self.assertEqual(want, tuple(w.part for w in pair), (days, hour))
+            for who in pair:
+                x, y = who.goal
+                self.assertIn(rows[y][x], PASSABLE)
+                self.assertNotIn(tuple(who.goal), (*TABLE, *SEATS))
+        self.assertEqual('', self.stage(5, 18, '小雨').bay_pair[bay_data.AUNT].part)
+
+    def test_they_walk_to_supper_round_the_houses(self):
+        f = self.stage(5, 16.99)
+        self.run_for(.1)
+        f.life.offset += life_hour()*.02
+        for _ in range(1200):
+            f.tick(.05)
+            for who in f.bay_pair.values():
+                self.assertTrue(clear(who.pos, BAY), who.pos)
+        self.assertEqual({'supper'}, {w.part for w in f.bay_pair.values()})
+        self.assertEqual([list(center(59, 36)), list(center(59, 38))], [list(w.pos) for w in f.bay_pair.values()])
+
+    def test_the_night_watch_does_not_repeat_itself(self):
+        self.stage(5, 22)
+        self.open(0, bay_data.MAN)
+        first = self.lines(0)
+        self.f.act(0, 'dismiss', None)
+        self.open(0, bay_data.MAN)
+        self.assertNotEqual(first, self.lines(0))
 
 
 def life_hour():

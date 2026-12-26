@@ -772,6 +772,30 @@ msgstr "I'll stay up and keep watch. You all sleep."
 msgid "它不在，水面好平。我给它留了一碗，凉了我就替它喝。"
 msgstr "The water's so flat without it. I saved it a bowl. If it gets cold, I'll drink it."
 
+#: server/stories/bay_folk.py
+msgid "都坐下，都坐下！今天谁也不许饿着走。"
+msgstr "Sit down, everybody, sit! Nobody leaves hungry today."
+
+#: server/stories/bay_folk.py
+msgid "老船工不肯过来，说水边吃更香。"
+msgstr "The old boatman won't come over. He says food tastes better by the water."
+
+#: server/stories/bay_folk.py
+msgid "我可没迟到。我是闻着味来的。"
+msgstr "I'm not late. I followed the smell."
+
+#: server/stories/bay_folk.py
+msgid "修屋顶的人，汤里多一块鱼。这是老规矩。"
+msgstr "Whoever fixes a roof gets an extra piece of fish. That's the old rule."
+
+#: server/stories/bay_folk.py
+msgid "夜里我守着这口井。桶都是满的，大家才睡得踏实。"
+msgstr "I watch the well at night. Everyone sleeps better when the buckets are full."
+
+#: server/stories/bay_folk.py
+msgid "听，今晚只有浪的声音。"
+msgstr "Listen. Nothing but waves tonight."
+
 #: server/stories/bay_scenes.py
 msgid "沉船湾的屋顶补好了。暴鲤龙早早等在栈桥边。"
 msgstr "The roofs in Shipwreck Bay are mended. Gyarados has been waiting by the pier since early morning."

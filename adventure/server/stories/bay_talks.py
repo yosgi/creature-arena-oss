@@ -24,6 +24,8 @@ class BayTalks:
         self.bay_mode[i] = None
         if key in KEYS:
             self.bay_folk_heard(i, KEYS.index(key))
+        elif key in (AUNT, MAN):
+            self.bay_folk_heard(i, key)
         if key in SITES and key+WON in self.flags and key not in self.flags:
             return self.bay_tug(i, key)
         if key == FIRE and ability(self.players[i]['lead']) == '渡水':
@@ -88,12 +90,12 @@ class BayTalks:
         if key in (INTRO, ASK):
             title, rows = '烧起来的渔村', INTRO_LINES if key == INTRO else ASK_LINES
         elif key == AUNT:
-            rows = self.bay_aunt(i)
+            rows = self.bay_pair_words(i, key) or self.bay_aunt(i)
             more = AUNT_MORE if rows is AUNT_LINES else ()
         elif key in KEYS:
             rows = self.bay_folk_words(i, KEYS.index(key))
         elif key == MAN:
-            rows = self.bay_man(i)
+            rows = self.bay_pair_words(i, key) or self.bay_man(i)
         elif key == ELDER:
             rows = self.bay_elder(i)
         elif key in SITES:

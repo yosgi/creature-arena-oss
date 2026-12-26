@@ -675,7 +675,8 @@ function villager(art, c, objects, b, s, now, t, people) {
     if (s.id === 'bay_man') {
       if (load >= 0) pail(art, c, x + 9, y - 1, load, t)
       if (s.pour) for (let k = 0; k < 8; k++) { const a = (t * 2.2 + k / 8) % 1; art.rect(x - 12 - a * 24, y - 12 - Math.sin(a * Math.PI) * 9 + a * 12, 3, 2, k % 2 ? '#bfeaff' : '#7cc9e8') }
-      if (b.phase === 'calm' && b.day < 5 && !near && !m.moving) {
+      if (s.part === 'night') pail(art, c, x + 11, y, 1, 0)
+      if (s.part === 'mend' && !near && !m.moving) {
         // Swinging a hammer at the boards.
         const q = t * 1.5 % 1, a = q < .25 ? mix(-2.3, -.2, q / .25) : mix(-.2, -2.3, ease((q - .25) / .6)), u = x + 6, v = y - 13
         art.line(u, v, u + Math.cos(a) * 12, v + Math.sin(a) * 12, '#a06c3e', 2.4); art.rect(u + Math.cos(a) * 12 - 3, v + Math.sin(a) * 12 - 3, 7, 5, '#4b555b')
