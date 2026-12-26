@@ -37,6 +37,9 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
             f.wild[ident].update(key='sentret', level=2, rank=2)
         for p in f.players:
             p['pos'] = f.wild[self.ident]['pos'].copy()  # beside the one it challenges
+        for i, page in enumerate(f.panel):
+            if page:  # the opening of the town, told once: a press meant for the map no longer closes it unread
+                f.act(i, 'dismiss', None)
         self.room.presence()
         return f
 
