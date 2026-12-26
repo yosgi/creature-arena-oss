@@ -3,6 +3,7 @@
 // on time and positions, with no state kept.
 
 import { onTop } from './world/on_top.js'
+import { combing } from './fog_dream.js'
 
 const INK = { 0: '#3a2b38', 1: '#f1eeee', 2: '#c3bcc8', 3: '#f4cba6', 4: '#d9a07e', 5: '#8a5674', 6: '#64405c', 7: '#f8edd0', 8: '#d9c49c', 9: '#c58536', a: '#4f8f8c', b: '#376a6d', c: '#ec9d8c', d: '#54382f' }
 const HEAD = [
@@ -116,7 +117,13 @@ function stamp(art, c, name, rows, ink, x, y, { k = 1, flip = false, lean = 0 } 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k
 const ease = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k) }
 
-function comb(art, x, y) {
+// A leaf in the air or beside the comb.
+export function leaf(art, x, y, color = '#7fb85a', turn = 0, size = 1) {
+  const a = Math.cos(turn) * 4 * size, b = Math.sin(turn) * 2.4 * size
+  art.line(x - a, y - b, x + a, y + b, '#3a2b2066', 4 * size); art.line(x - a, y - b, x + a, y + b, color, 2.8 * size)
+  art.line(x - a * .6, y - b * .6, x + a * 1.3, y + b * 1.3, '#fff3c066', .8 * size)
+}
+export function comb(art, x, y) {
   const { rect } = art
   rect(x - 5, y - 1, 10, 2, '#7a4b22'); rect(x - 4, y - 1, 8, 1, '#c58536')
   for (let n = -4; n < 5; n += 2) rect(x + n, y + 1, 1, 3, '#c58536')
@@ -256,14 +263,21 @@ export function trappedFox(art, c, u, v, me, t) {
 // blocking the way with the young behind it; calm, it knows you and they come closer; left, it is
 // gone and the rest huddle around an empty place; brave, the smallest takes that place in front.
 const NEST = [[-20, -13], [18, -15], [-2, -22], [27, -3]]
-export function herd(art, ids, u, v, me, mood, boss, t) {
+const fadeAt = { t: null, seen: 0 }
+// Seconds since it was first seen to go.
+function fading(u, t) {
+  if (fadeAt.t === null || t - fadeAt.seen > 2 || t < fadeAt.t) fadeAt.t = t
+  fadeAt.seen = t
+  return t - fadeAt.t
+}
+export function herd(art, c, ids, u, v, me, mood, boss, t) {
   const dx = me[0] - u, dy = me[1] - v, d = Math.hypot(dx, dy) || 1, near = clamp((112 - d) / 36, 0, 1)
   const look = (Math.round(Math.atan2(-dx, dy) * 4 / Math.PI) + 8) % 8
   const alone = mood === 'left' || mood === 'brave', cycle = (t % 7) / 7
   // The stray (no. 3) drifts out for 0-.35, is reached by .5 and brought back by .75.
   const out = mood === 'guard' ? (cycle < .35 ? ease(cycle / .35) : cycle < .5 ? 1 : 1 - ease((cycle - .5) / .25)) * (1 - near) : 0
   const fetch = mood === 'guard' ? (cycle < .3 ? 0 : cycle < .5 ? ease((cycle - .3) / .2) : cycle < .75 ? 1 - ease((cycle - .5) / .25) : 0) * (1 - near) : 0
-  const items = []
+  const items = [], gone = mood === 'fade' ? fading(u, t) : 0
   NEST.forEach(([a, b], n) => {
     let x = u + a, y = v + b, size = .5, bob = Math.sin(t * 1.6 + n * 2) * 2
     if (n === 3) { x += out * 26; y += out * 15 }
@@ -272,13 +286,34 @@ export function herd(art, ids, u, v, me, mood, boss, t) {
       x = mix(x, u - dx / d * 27 + (n - 1.5) * 19, near); y = mix(y, v - dy / d * 26 - 15 + (n % 2) * 7, near)
     } else if (mood === 'calm') {
       x = mix(x, u + dx * .55 + (n - 1.5) * 13, near * clamp(d / 40 - .4, 0, 1)); y = mix(y, v + dy * .55 - 6 + (n % 2) * 8, near * clamp(d / 40 - .4, 0, 1))
+    } else if (mood === 'past') {
+      if (n === 3) return // it is a trainer just now
+      // They make room for the smallest, who comes from behind.
+      x = u + a * 1.25; y = v + b * 1.1
+    } else if (mood === 'fade') {
+      // It nudges the smallest over to the others; then they are on their own.
+      const k = n === 3 ? ease((gone - 1.2) / 1.2) : 1
+      x = mix(u + a, u + a * .62, k); y = mix(v + b, v + b * .8, k)
     } else {
       x = u + a * .62; y = v + b * .8; bob = Math.sin(t * 9 + n) * .5
       if (mood === 'brave' && n === 3) { x = u; y = v + 6; size = .56 + Math.max(0, Math.sin(t * 2.2)) * .09; bob = 0 }
     }
     items.push([y, () => art.sprite(ids.koffing, x, y + bob, mood === 'left' ? (a < 0 ? 2 : 6) : near || mood === 'brave' ? look : n % 2 ? 6 : 2, 'Idle', size)])
   })
-  if (!alone) {
+  if (mood === 'fade') {
+    const push = ease((gone - .6) / .8) * (1 - ease((gone - 2.4) / 1)), left = ease((gone - 3.4) / 2.4)
+    if (left < 1) items.push([v, () => {
+      const size = art.imgs[ids.weezing + 'Idle']?.bounds
+      c.save(); c.globalAlpha *= 1 - left
+      art.sprite(ids.weezing, u + push * 13, v - left * 10 + Math.sin(t * 2) * 2, gone < 2.6 ? 6 : 4, 'Idle', size ? Math.min(2, 50 / Math.max(size.width, size.height)) : 1.4)
+      c.restore()
+    }])
+    // The last of the mist gathers round it and goes with it.
+    for (let n = 0; n < 7; n++) {
+      const k = clamp((gone - 1.6 - n * .15) / 4), a = n * .9 + gone * .5, spread = 40 * (1 - ease(k * 1.4)) + 8
+      if (k > 0 && k < 1) items.push([v + 8, () => art.oval(u + Math.cos(a) * spread, v - 8 - k * 34 + Math.sin(a) * spread * .3, 20, 7, '#eef6f6' + Math.round(Math.sin(k * Math.PI) * 120).toString(16).padStart(2, '0'))])
+    }
+  } else if (!alone && mood !== 'past') {
     const x = mix(u + fetch * 66, u + dx / d * 10, mood === 'guard' ? near : 0), y = mix(v + fetch * 16, v + dy / d * 7, mood === 'guard' ? near : 0)
     items.push([y, () => {
       if (boss) art.glow(x, y - 12, 35, '#ffb05755')
@@ -309,16 +344,34 @@ export function callMark(art, u, y, t) {
   const v = y - Math.abs(Math.sin(t * 4)) * 5
   art.rect(u - 4, v - 2, 8, 17, '#253342'); art.rect(u - 3, v - 1, 6, 15, '#ffda4a'); art.rect(u - 3, v + 8, 6, 2, '#253342')
 }
+const d8 = (me, u, v) => (Math.round(Math.atan2(u - me[0], me[1] - v) * 4 / Math.PI) + 8) % 8
 // Asked for each story spot by life.landmarks; true means it was drawn here.
 export function landmark(art, c, s, u, v, me, t, ids) {
-  if (s.young) herd(art, ids, u, v, me, s.mood, s.kind === 'boss', t)
+  if (s.id.startsWith('fog_stray')) {
+    // Drifted off and a little lost: it circles, and comes closer to whoever is near.
+    const near = clamp((90 - Math.hypot(me[0] - u, me[1] - v)) / 60, 0, 1), x = u + Math.sin(t * .8) * 9 * (1 - near) + (me[0] - u) * near * .25
+    art.oval(x, v + 2, 7, 2.4, '#14263440')
+    art.sprite(ids.koffing, x, v - 5 + Math.sin(t * 2) * 2.5, me[0] < x ? 2 : 6, 'Idle', .5)
+  } else if (s.id.startsWith('fog_tuft')) {
+    // A tuft of pale hair on a twig, stirring in the wind.
+    const a = Math.sin(t * 1.6 + u) * 1.5
+    art.line(u - 7, v + 3, u - 1, v - 12, '#4f3727', 2.4); art.line(u - 4, v - 5, u + 7, v - 10, '#4f3727', 1.8)
+    art.oval(u + 6 + a * .4, v - 7, 5, 3.6, '#3a2b38'); art.oval(u + 6 + a * .4, v - 7.4, 4.2, 2.8, '#d8cdf1'); art.oval(u + 9 + a, v - 5, 2.4, 1.8, '#f2f4f8')
+  } else if (s.young) herd(art, c, ids, u, v, me, s.mood, s.kind === 'boss', t)
   else if (s.id === 'fog_ditch') trappedFox(art, c, u, v, me, t)
   else if (s.id === 'fog_hollow') lyingFox(art, c, u - 12, v + 3, false, t)
+  else if (s.id === 'hall_keeper' && s.pet && !s.pose) {
+    art.hero(s.trainer, u, v, d8(me, u, v), null, .95)
+    lyingFox(art, c, u + 12, v + 1, false, t)
+  } else if (s.pose === 'comb') combing(art, c, u, v, t)
   else if (s.pose) {
     const beside = s.pet && s.pose === 'stand'
     if (beside) lyingFox(art, c, u + 12, v + 1, false, t)
     granny(art, c, u, v, { pose: s.pose, tool: s.tool, pet: beside }, t)
-    if (s.pet && !beside) {
+    if (s.waits && !beside) {
+      // It stands before her with its head low and listens for the comb.
+      art.sprite(ids.hazefox, u + 27, v + 4, 2, 'Idle', 1.15, 0, false, true)
+    } else if (s.pet && !beside) {
       lyingFox(art, c, u + (s.pose === 'gone' ? 8 : 6), v + (s.pose === 'gone' ? 5 : 0), false, t)
       if (s.pose === 'sleep') restingHand(art, u, v)
     }
@@ -327,6 +380,7 @@ export function landmark(art, c, s, u, v, me, t, ids) {
     // steps, it moves over and lays its chin on your shoe.
     const d = Math.hypot(me[0] - u, me[1] - v), k = s.known ? ease((62 - d) / 26) : 0, right = me[0] > u
     comb(art, u + (right ? -24 : 24), v + 3)
+    if (s.leaf) leaf(art, u + (right ? -34 : 34), v + 5, '#8fd06a', .4, 1.3)
     lyingFox(art, c, mix(u + (right ? 13 : -13), me[0] + (right ? -5 : 5), k), mix(v, me[1] + 1, k), right, t)
   } else return false
   if (s.call && !art.talking) onTop(c, () => callMark(art, u, v - (s.form === 'weezing' ? 56 : s.pose === 'stand' ? 48 : 42), t))

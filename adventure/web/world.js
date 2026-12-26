@@ -35,6 +35,7 @@ import { MAPS } from './maps/index.js'
 import {
   scenery as fixtures, followFox, heel, asideCamera, asidePartner, asideMist
 } from './fog_art.js'
+import { dreamBody, dreamRole, dreamVeil } from './fog_dream.js'
 import * as detail from './map_detail.js'
 import { windowPanes, workshop, decorations, ferryBoat, gymSign } from './places.js'
 import * as weather from './weather.js'
@@ -905,7 +906,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     // Followers were moved in frame and are only drawn here. People and creatures on the train are
     // drawn with its carriages (town.js); only names and key hints remain here.
     const aboard=!!tour?.rides?.[i]
-    const follower=fresh[i] && !aboard && !mounts.hidesFollower(i,p) && !town.performing(s.scene.trip,i) && !detail.borrowed(s.scene,i) && companions.get('f'+i)
+    const follower=fresh[i] && !aboard && !mounts.hidesFollower(i,p) && !town.performing(s.scene.trip,i) && !detail.borrowed(s.scene,i) && !dreamRole(s.scene.trip,i) && companions.get('f'+i)
     if(follower && !(R.gym && gyms.helping(s.scene,i)) && s.scene.trip?.north?.helper?.[0]!==i) { // a follower helping with a door or rope is drawn by north.js
       const [px,py]=follower.pos, part=egg.actorOf(s,i)
       labels.partner(px,py).forEach(labels.keepFree)
@@ -994,7 +995,8 @@ export function drawView(c,s,me,w,h,t,cam) {
       const b=aboard?pos[i][1]-14:chair?chair.y:work?work.y:aside?aside[1]:pos[i][1]
       const tag=co?.tags?.[i]
       if (!aboard && !chair && !p.ride && (i===me || tag)) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
-      if(aboard || p.ride){
+      if(dreamRole(s.scene.trip,i) && !indoor)dreamBody(art,ids,s.scene.trip,i,a,b,face,p.moving,t)
+      else if(aboard || p.ride){
         // as above; riders are drawn by mounts.js
       }else if(rides[i]){
         const [start,,end]=rides[i], facing=end>start?6:2
@@ -1144,6 +1146,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   })
   tide.flash(c,view)
   if(!indoor)asideMist(c,me,view,t)
+  if(!indoor)dreamVeil(art,c,s.scene.trip,me,view,pos,t)
   // Raised for a dialogue at the lower edge of a map, the picture ends in the dark behind the box.
   if(!indoor && low && y+h>height+.5) {
     for(let n=0;n<6;n++) rect(x,height-4*n-4,w,4,'rgba(18,38,49,'+(.9-n*.15).toFixed(2)+')')

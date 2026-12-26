@@ -392,7 +392,10 @@ class ChapterFour:
         """
         from stories.fog import HOST, HOST_LOOK, KEEPER_LOOK, END, STRAIGHT
         if self.fog_keeper_gone():
-            return dict(name=HOST, trainer=HOST_LOOK)
+            out = dict(name=HOST, trainer=HOST_LOOK)
+            if self.fog_dreamt():  # after its evening at the bridge the fox has moved in here
+                out['pet'] = 'hazefox'
+            return out
         out = dict(name='栖婆婆', trainer=KEEPER_LOOK, pose='stand', tool=True)
         if self.flags.get(END) == STRAIGHT:
             out['pet'] = 'hazefox'

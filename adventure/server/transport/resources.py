@@ -19,7 +19,7 @@ WEB_FILES = (
     'couch.html', 'arena-seat.html', 'couch.js', 'pad.js', 'shared-hand.js', 'ceremony.js',
     'emotes.js', 'audio.js', 'story_music.js', 'battle_intro.js', 'modes.js', 'talk.js',
     'roadworks.js', 'warmup.js', 'fx.js', 'lighting.js', 'wind.js', 'daylight.js', 'skills.js', 'shop.js', 'fishing.js', 'rod.js', 'swimmers.js', 'moon_rim.js',
-    'fog_art.js', 'map_detail.js', 'map_props.js', 'actions.js', 'palette.js', 'terrain.js',
+    'fog_art.js', 'fog_dream.js', 'map_detail.js', 'map_props.js', 'actions.js', 'palette.js', 'terrain.js',
     'grain.js', 'shores.js', 'water_fx.js', 'ground.js',
     'terrain_worker.js', 'flora.js', 'dragon.js', 'dragon_head.js', 'people.js', 'titles.js', 'bay.js', 'bay_art.js',
     'ui_size.js', 'weather.js', 'town.js', 'town_art.js', 'town_rooms.js', 'town_games.js', 'gyms.js',

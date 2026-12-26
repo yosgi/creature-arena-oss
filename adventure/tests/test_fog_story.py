@@ -106,6 +106,24 @@ class Helpers(unittest.TestCase):
             if self.panel(i) == ENTER:
                 self.shut(i)
 
+    def hidden(self, i):
+        v = self.g.view(i)
+        return v['players'][1-i]['region'] == -1 and v['scene']['trip']['apart']
+
+    def reload(self, prepare):
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            self.f = f = r.game.field
+            self.g = r.game
+            for p, name in zip(f.players, ('小青', '小岚')):
+                p['name'] = name
+            ready(f)
+            prepare()
+            r.save()
+            back = restored(r.path)
+            self.g, self.f = back.game, back.game.field
+            return self.f
+
     def part(self):
         """Finish both meetings. In solo play the companion takes the second one."""
         solo = self.f.solo
@@ -168,10 +186,6 @@ class Helpers(unittest.TestCase):
 
 
 class Apart(Helpers):
-    def hidden(self, i):
-        v = self.g.view(i)
-        return v['players'][1-i]['region'] == -1 and v['scene']['trip']['apart']
-
     def test_crossing_the_bridge_separates_both(self):
         f = self.f
         for i in (0, 1):
@@ -231,7 +245,7 @@ class Apart(Helpers):
         self.shut(1)
         # with one meeting done, the other is left to the friend
         self.assertIsNone(self.look(1, GRANNY))
-        self.assertEqual((BRIDGE, GRANNY), (f.goal(1)['id'], f.goal(0)['id']))
+        self.assertEqual((fog.STRAYS[0], GRANNY), (f.goal(1)['id'], f.goal(0)['id']))
         self.assertNotIn(THIN, f.flags)
         self.assertTrue(self.hidden(0))
         self.assertIn('小青：「我去找它', self.look(0, GRANNY)['text'])
@@ -250,13 +264,15 @@ class Apart(Helpers):
         self.shut(0)
         self.tick(5)
         self.assertIsNone(self.panel(0))
+        self.assertIsNone(self.look(0, LEAD))  # a door or a short dropout does not count
         self.tick(9)
-        self.assertEqual(ASIDE, self.panel(0))
-        self.assertIn('另一边，小岚在林子中央遇见了双弹瓦斯', f.actions(0)['text'])
-        self.assertIn('桥边的雾我们先收一收', f.actions(0)['text'])
+        # Then the one who is here has the other talk as well.
+        self.assertIn('林子中央', f.notices[0][1])
+        self.assertEqual(LEAD, f.goal(0)['id'])
+        self.assertIn('小家伙们一出浓雾', self.look(0, LEAD)['text'])
         self.shut(0)
         self.assertIn(THIN, f.flags)
-        self.assertEqual((1, 0), f.fog_cast())
+        self.assertEqual((0, 0), f.fog_cast())
         # The friend comes later: visible at once, and able to talk as well.
         self.put(1, (10, 22))
         self.tick()
@@ -436,8 +452,11 @@ class Routes(Helpers):
         self.assertNotIn('去世', text)
         self.assertEqual(STRAIGHT, f.flags[END])
         spot = f.nearest(0, BRIDGE)
-        self.assertEqual((fog.KEEPER_LOOK, 'sleep', 'hazefox'), (spot['trainer'], spot['pose'], spot['pet']))
-        self.shut(0)
+        self.assertEqual((fog.KEEPER_LOOK, 'rest', 'hazefox'), (spot['trainer'], spot['pose'], spot['pet']))
+        for i in (0, 1):
+            self.shut(i)
+        self.assertEqual('sleep', f.nearest(0, BRIDGE)['pose'])  # once the words are read
+        self.tick(7)
         lead = f.nearest(0, LEAD)
         self.assertEqual(('', '年幼的瓦斯弹'), (lead['form'], lead['name']))
         self.assertEqual('left', lead['mood'])
@@ -576,10 +595,10 @@ class Telling(Helpers):
         call = lambda i, k: next(s for s in f.trip_view(i)['spots'] if s['id'] == k)['call']
         self.assertTrue(call(0, LEAD))
         self.assertTrue(call(1, GRANNY))
-        self.assertIn('双弹瓦斯', f.goal(0)['name'])
+        self.assertIn('嗡嗡', f.goal(0)['name'])  # nobody has met Weezing yet
         self.look(0, LEAD)
         self.shut(0)
-        self.assertIn('等同伴', f.goal(0)['name'])
+        self.assertIn('小瓦斯弹', f.goal(0)['name'])
         self.look(1, GRANNY)
         self.shut(1)
         self.at(0, BRIDGE)
@@ -777,20 +796,6 @@ class Goals(Helpers):
 
 
 class Saves(Helpers):
-    def reload(self, prepare):
-        with tempfile.TemporaryDirectory() as folder:
-            r = room(folder)
-            self.f = f = r.game.field
-            self.g = r.game
-            for p, name in zip(f.players, ('小青', '小岚')):
-                p['name'] = name
-            ready(f)
-            prepare()
-            r.save()
-            back = restored(r.path)
-            self.g, self.f = back.game, back.game.field
-            return self.f
-
     def test_old_saves_start_on_the_next_visit(self):
         def past():
             for i in (0, 1):
