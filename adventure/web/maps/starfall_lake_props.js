@@ -1,0 +1,91 @@
+// What stands about at Starfall Lake: grey wood, reeds, glass and slate. The origin is the ground in
+// the middle of the first cell.
+import { K, WOOD, DARK, CREAM, GOLD, LEAF, IRON, TAN, clamp, hash3, rock } from './pix.js'
+
+const range = (n, f) => { for (let i = 0; i < n; i++) f(i) }
+export const SILVER = '#a79c8b', REED = '#9fae62', DRY = '#d3b873', SLATE = '#98a2a8', NIGHT = '#3d5a7c', GLASS = '#a9dcd8', BRASS = '#c9974a', PLUM = '#7c5a7e'
+
+// One reed: a bent stalk with a leaf, some with a brown head.
+function reed(p, x, h, lean, v, head) {
+  for (let i = 0; i <= h; i++) { const k = i / h; p.set(x + lean * k * k, -i, K(REED)[k > .75 ? v + 1 : k < .2 ? 1 : v]) }
+  const u = x + lean * .3, y = -h * .55, s = lean < 0 ? -1 : 1
+  range(8, i => p.set(u + s * i, y - 5 + i * i * .13, K(REED)[i < 5 ? v + 1 : v]))
+  if (head) { p.fill(Math.round(x + lean) - 1, -h - 6, 3, 7, '#8a5b38', 3); p.fill(Math.round(x + lean) - 1, -h - 6, 1, 7, '#8a5b38', 5); p.set(x + lean, -h - 8, K(REED)[4]) }
+}
+const star = (p, x, y, r, hex, v = 4) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.sqrt(Math.abs(i / r)) + Math.sqrt(Math.abs(j / r)) <= 1.05) p.set(x + i, y + j, K(hex)[clamp(v - (i + j > 0 ? 1 : 0), 0, 5)]) }
+
+export const PROPS = {
+  // A lamp of grey driftwood; the glass hangs in a brass ring, cut so that it throws a star on the planks.
+  sl_lamp: [40, 68, 16, 62, (p, v) => {
+    range(46, y => { const x = Math.sin(y * .11 + v) * 1.4, R = K(SILVER); range(5, i => p.set(x - 2 + i, -y, R[i < 1 ? 5 : i < 3 ? 3 : 1])) })
+    p.fill(-5, -4, 10, 4, SLATE, 3); p.fill(-5, -4, 10, 1, SLATE, 5)
+    p.line(0, -45, 9, -52, SILVER, 4, 3); p.line(9, -52, 14, -49, SILVER, 3, 2); p.line(14, -48, 14, -45, BRASS, 2)
+    p.ball(14, -38, 6, 6.5, '#ffe6a0', { lo: 3 }); star(p, 14, -38, 5, '#fff6d8', 5)
+    p.fill(10, -46, 9, 2, BRASS, 4); p.fill(11, -32, 7, 2, BRASS, 2)
+    p.edge().shadow(3, 0, 9, 3)
+  }],
+  // The rail on the lee side: posts and two poles, tied with reed rope. v: 0 plain, 1 with a net float, 2 the last piece.
+  sl_rail: [32, 34, 16, 28, (p, v) => {
+    p.post(-12, -20, 4, 20, SILVER); p.plank(-13, -21, v === 2 ? 14 : 26, 3, SILVER, 4); p.plank(-13, -11, v === 2 ? 14 : 26, 2, SILVER, 3)
+    p.fill(-13, -18, 6, 2, DRY, 4); p.fill(-13, -9, 6, 1, DRY, 3)
+    if (v === 1) { p.line(4, -18, 4, -13, DRY, 3); p.ball(4, -10, 3.6, 4, '#5f93a8'); p.set(3, -12, [240, 250, 250]) }
+    if (v === 2) p.post(-1, -20, 4, 20, SILVER)
+    p.edge()
+  }],
+  // The tall post in the rail between the two anglers. The notches are drawn by the story.
+  sl_notch: [22, 46, 11, 40, p => { p.post(-4, -34, 8, 34, SILVER, .3); p.ball(0, -34, 4, 2, SILVER, { flat: .8 }); p.fill(-5, -6, 10, 2, DRY, 3); p.edge() }],
+  sl_reeds: [72, 68, 35, 61, (p, v) => {
+    range(15, n => { const x = -20 + n * 2.9 + (hash3(n, v, 1) - .5) * 3, back = n % 2; reed(p, x, 24 + hash3(n, v, 2) * 20 + back * 5, (hash3(n, v, 3) - .5) * 13, back ? 2 : 3, hash3(n, v, 4) > .58) })
+    p.edge(.5).shadow(0, 0, 25, 4)
+  }],
+  // Low sedge for the wet ground, walked through.
+  sl_sedge: [34, 26, 17, 21, (p, v) => { range(11, n => { const a = (n - 5) * 1.6, h = 9 + hash3(n, v, 6) * 7; range(h | 0, i => p.set((n - 5) * .9 + a * (i / h) ** 2 * 1.4, -i, K(REED)[i < 3 ? 1 : n % 3 ? 3 : 4])) }); p.edge(.55) }],
+  // The telescope: brass, on three legs, with a crate for whoever is too small.
+  sl_scope: [62, 62, 26, 56, p => {
+    p.line(0, -30, -11, 0, DARK, 4, 3); p.line(1, -30, 12, 0, DARK, 2, 3); p.line(0, -30, 1, -2, DARK, 3, 3); p.ball(0, -31, 4, 4, IRON)
+    range(34, i => { const x = -13 + i, y = -30 - i * .52, r = i > 24 ? 5 : i > 11 ? 4 : 2.6; range(Math.round(r * 2), j => p.set(x + j * .3, y - r + j, K(i === 24 || i === 11 || i === 33 ? GOLD : BRASS)[clamp(Math.round(5 - j / r * 2), 1, 5)])) })
+    p.ball(23, -49, 3, 5, GLASS); p.fill(20, -9, 14, 9, WOOD, 3); p.fill(20, -9, 14, 2, WOOD, 5); p.fill(20, -5, 14, 1, WOOD, 1); star(p, 27, -3, 2, CREAM, 5)
+    p.edge().shadow(4, 0, 22, 5)
+  }],
+  // A bench made of one drifted trunk.
+  sl_bench: [72, 38, 22, 31, p => {
+    p.post(-8, -9, 7, 9, SILVER, .3); p.post(29, -9, 7, 9, SILVER, .3)
+    range(54, i => { const y = -15 + Math.sin(i * .12) * 1.5, R = K(SILVER); range(8, j => p.set(-14 + i, y + j, R[clamp((j < 2 ? 5 : j < 5 ? 3 : 1) - (hash3(i >> 2, j, 7) < .2 ? 1 : 0), 0, 5)])) })
+    p.line(37, -15, 42, -22, SILVER, 4, 3); p.ball(-14, -11, 3, 4, TAN, { flat: .6 }); p.fill(5, -16, 14, 3, NIGHT, 4); p.fill(5, -13, 14, 2, NIGHT, 2); p.edge().shadow(13, 0, 28, 5)
+  }],
+  // Bundles of cut reed, hung up to dry.
+  sl_rack: [96, 66, 25, 57, p => {
+    for (const x of [-10, 50]) { p.line(x, 0, x + 4, -42, SILVER, 4, 3); p.line(x + 9, 0, x + 4, -42, SILVER, 2, 3) } p.plank(-9, -43, 68, 3, SILVER, 4)
+    range(6, n => { const x = 2 + n * 9; range(9, i => p.line(x + (i - 4) * .4, -40, x + (i - 4) * (1 + hash3(n, i, 8) * .3), -14 + hash3(n, i, 9) * 7, n > 3 ? REED : DRY, 2 + i % 3)); p.fill(x - 3, -34, 7, 2, PLUM, 4) })
+    p.edge(.5).shadow(23, 0, 36, 5)
+  }],
+  // A mat on the grass, the last corner still open.
+  sl_mat: [68, 38, 20, 30, p => { range(52, i => range(22, j => { if (i > 42 && j > 15) return; const w = (i >> 2) + (j >> 1); p.set(-14 + i + j * .2, -22 + j, K(i % 13 === 6 ? NIGHT : DRY)[w % 2 ? 4 : 3]) })); range(5, k => p.line(30 + k * 2, -7, 32 + k * 3, 1 + k % 2, DRY, 3)); p.edge(.6) }],
+  // The bottle tree: a dead birch whose twigs carry the bottles that drifted in.
+  sl_bottles: [92, 104, 46, 97, p => {
+    range(70, y => { const w = 5 - y * .035; for (let i = -w; i <= w; i++) p.set(i + Math.sin(y * .07) * 2, -y, K('#d9d3c4')[hash3(Math.floor(i / 3), y >> 1, 11) < .14 ? 0 : i < -w * .3 ? 5 : i < w * .4 ? 4 : 2]) })
+    const twigs = [[-34, -62], [-24, -84], [30, -66], [22, -88], [2, -92], [-38, -44], [37, -47]], hues = ['#6fb7c9', '#7fb68a', '#d99a5f', '#b48ac2', '#86a8dc', '#c9d17a', '#e0a0a0']
+    twigs.forEach(([x, y], n) => { p.line(0, y + 26, x, y, '#cfc8b8', 3, 2); p.line(x, y, x, y + 6, DRY, 3); p.fill(x - 1, y + 6, 3, 4, hues[n], 4); p.fill(x - 3, y + 10, 7, 11, hues[n], 3); p.fill(x - 3, y + 10, 2, 9, hues[n], 5); p.fill(x - 3, y + 20, 7, 1, hues[n], 1) })
+    p.edge().shadow(0, 0, 18, 5)
+  }],
+  // The one small roof on the platform, which two people fit under if they stand close.
+  sl_roof: [82, 88, 28, 80, p => {
+    for (const x of [-14, 34]) p.post(x, -50, 4, 50, SILVER); p.plank(-10, -14, 44, 4, SILVER, 4); p.fill(-10, -10, 3, 10, SILVER, 2); p.fill(31, -10, 3, 10, SILVER, 2)
+    for (let y = -76; y < -46; y++) { const k = (y + 76) / 30, half = 9 + k * 27; for (let x = 12 - half; x <= 12 + half; x++) p.set(x, y, K(DRY)[clamp(Math.round(4.2 - (x - 12) / half * 1.1 - ((y + 80) % 8 === 7 ? 1.4 : 0) - hash3(x >> 1, y >> 2, 12)), 1, 5)]) }
+    p.fill(5, -78, 15, 4, SILVER, 4); range(17, k => p.fill(-22 + k * 4, -46, 2, 2 + k % 3, DRY, 2)); p.edge().shadow(12, 0, 28, 5)
+  }],
+  // Things the lake gave back, set out on a plank for whoever has lost them.
+  sl_shelf: [86, 48, 20, 42, p => {
+    for (const x of [-9, 45]) rock(p, x, -5, 7, 7, SLATE, x + 20); p.plank(-16, -16, 70, 4, SILVER, 4)
+    p.poly([[-12, -17], [-2, -17], [-3, -24], [-8, -25], [-9, -21], [-12, -20]], PLUM, 3); p.fill(-12, -18, 11, 1, DARK, 2)
+    p.ball(8, -21, 4, 4, CREAM); p.ball(8, -21, 2.4, 2.4, NIGHT); p.post(17, -28, 5, 11, '#5f93a8', 0); p.fill(16, -28, 7, 1, '#5f93a8', 5); p.line(28, -17, 36, -30, WOOD, 4, 2); p.ball(37, -31, 3, 3.6, BRASS)
+    p.fill(43, -23, 8, 6, GOLD, 3); p.fill(43, -23, 8, 1, GOLD, 5); p.set(47, -20, K(DARK)[0]); p.edge().shadow(19, 0, 36, 5)
+  }],
+  // A rowing boat with a seat at each end; v: the colour of its stripe.
+  sl_boat: [92, 44, 24, 34, (p, v) => {
+    const stripe = ['#4f7fa3', '#b8604c'][v % 2]
+    range(75, i => { const u = (i - 37) / 37, top = -13 - u * u * 6, low = 1 - u ** 4 * 8; for (let y = Math.round(top); y <= low; y++) { const k = (y - top) / (low - top); p.set(-18 + i, y, K(k < .18 ? SILVER : k < .42 ? stripe : CREAM)[clamp(Math.round(k < .18 ? 5 : 4 - k * 1.8 - (u > .5 ? .8 : 0)), 0, 5)]) } if (Math.abs(u) < .9) range(5, j => p.set(-18 + i, top - 1 - j * (1 - u * u), K(WOOD)[j > 3 ? 4 : 1])) })
+    p.fill(-4, -18, 12, 3, WOOD, 4); p.fill(32, -18, 12, 3, WOOD, 4); p.line(12, -16, 34, -25, SILVER, 4, 2); p.edge()
+  }],
+  sl_rock: [44, 34, 20, 26, (p, v) => { rock(p, 0, -5, 13, 10, SLATE, v + 2); if (v % 2) rock(p, 13, -2, 8, 6, SLATE, v + 7); range(5, k => p.fill(-8 + k * 4, -12 + (k * 7) % 5, 3, 2, LEAF, 3)); p.edge().shadow(3, 0, 16, 4) }],
+}

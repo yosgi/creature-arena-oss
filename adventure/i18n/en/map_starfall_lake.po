@@ -4,5 +4,9 @@ msgstr ""
 "Language: en\n"
 
 #: server/world/maps/starfall_lake.py
-msgid "湖边长椅"
-msgstr "Lakeside bench"
+msgid "蓝色的半边"
+msgstr "The blue half"
+
+#: server/world/maps/starfall_lake.py
+msgid "红色的半边"
+msgstr "The red half"

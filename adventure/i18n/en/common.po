@@ -707,7 +707,7 @@ msgstr "The village without shadows"
 msgid "褪色的古道"
 msgstr "The faded old road"
 
-#: server/stories/valley.py server/world/maps/tide_town.py
+#: server/stories/valley.py server/world/maps/starfall_lake.py server/world/maps/tide_town.py
 msgid "敲门"
 msgstr "Knock"
 

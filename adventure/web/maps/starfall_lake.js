@@ -1,8 +1,16 @@
 // Starfall Lake: what only this map has. index.js explains the parts. The ground is painted in
-// starfall_lake_ground.js.
+// starfall_lake_ground.js, the things that stand on it in _props.js and
+// _houses.js, what moves in _life.js.
 import { lakeGround } from './starfall_lake_ground.js'
+import { PROPS } from './starfall_lake_props.js'
+import { HOUSES } from './starfall_lake_houses.js'
+import { live } from './starfall_lake_life.js'
 
 export default {
-  pixels: { lake_ground: lakeGround },
+  props: { ...PROPS, ...HOUSES }, live, flat: ['sl_mat'], pixels: { lake_ground: lakeGround },
+  lamps: {
+    sl_lamp: [14, -38, 50, '#ffe2a0'], sl_hut: [32, -26, 30, '#ffc870'], sl_star: [-20, -20, 24, '#ffd58a'],
+    sl_halves: [[-21, -27, 28, '#ffc870'], [21, -25, 28, '#ffc870']],
+  },
   critters: ({ still }) => [still('teddiursa', 5, 7, { scale: .66 })],
 }
