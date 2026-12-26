@@ -32,7 +32,15 @@ POSTS = ((24, 33), (30, 33))  # the two posts with the knots
 TIES = ((23, 33), (31, 33))  # where one stands to untie them
 MEN = ((31, 34), (32, 35))  # the two in black, when they have come out
 REEDS = ((33, 34), (34, 34))  # out of the reeds
-EAST = ((57, 27), (57, 28))  # and off to the east, as far as the bridge out of here
+EAST = ((57, 29), (57, 30))  # and off to the east: not over the bridge, which is being mended, but
+THROUGH = ((66, 30.4), (66, 31.2))  # straight on through the tall reeds beside it, past the edge of the map
+
+# ---- Where the two stand in each part of the story ----
+# All of these places together are one scene: whoever is at any of them, or a few steps away, takes part and
+# speaks, also where they stand further apart than two who just walk side by side (lake.py: lake_together).
+BOARDWALK = (FRONT, *WATCH, *DRAGON_SPOTS)
+COVE = (NET_SPOT, *ASIDE, *TIES, *MEN)
+LANDING = (LAKE_SHORE, LAKE_ISLAND)
 
 # (who, words[, words when the friend is not there]). Without the friend whoever reads says the lines of both.
 INTRO = (

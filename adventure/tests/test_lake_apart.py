@@ -1,6 +1,7 @@
 """Starfall Lake when one of the two is not there: nobody holds the story up by putting the controller down or
 losing the connection, whoever was away hears later what they missed, and nobody absent speaks
 (field/awake.py, stories/lake_stage.py)."""
+import itertools
 import unittest
 
 import lake_steps
@@ -10,10 +11,10 @@ from battle.encounter import member
 from field.awake import awake, waits_for
 from field.together import AWAY
 from stories import eggs
-from stories.lake import LAPRAS, SHORE, WELCOME
+from stories.lake import ISLAND, LAPRAS, SHORE, WELCOME
 from stories.lake_carp import CARP
-from stories.lake_data import FRONT, LAKE, LATE, NET_SPOT
-from stories.lake_folk import BOBBER, DAYS, LEAPT, MEET, MEET_AFTER, SINKER, SPOKEN
+from stories.lake_data import BOARDWALK, COVE, FRONT, LAKE, LATE, NET_SPOT, TIES
+from stories.lake_folk import BOBBER, DAYS, DIPPER, LEAPT, MEET, MEET_AFTER, SINKER, SPOKEN
 from stories.lake_stage import (AFTER, AFTERMATH, ASKED, CAME, FIRST, FREED, GAIT, GIVEN_UP, HEAR, HEARD, KNOT, LEFT,
                                 NET, POCKET, RESCUE, SEEN, SWUM, WONDER, along)
 from test_lake_carp import CLEAR
@@ -194,18 +195,26 @@ class TheEndOfTheFight(unittest.TestCase):
                 self.assertTrue(f.has_read(i, talk), (i, talk))
 
     def test_the_men_are_never_gone_before_their_eyes(self):
-        f = field(NET_SPOT, **{**DONE, CAME: 'beaten'})
-        lake_steps.wait(f, lambda: f.lake_off)
-        steps = 0
-        while f.lake_off:
-            at = [along(way, f.now-f.lake_off['at'], GAIT['off'])[0] for way in f.lake_off['paths']]
-            for p in f.players:  # they run after them and stay there; then they go away
-                p['pos'] = list(at[0]) if steps < 600 else center(8, 24)
-            f.tick(STEP)
-            steps += 1
-            self.assertLess(steps, 700)
-        self.assertGreaterEqual(steps, 600)
-        self.assertEqual([0, 1], list(f.lake_knots()))
+        """Watched from the net, or followed all the way: they walk on by themselves and are
+        gone only out of sight or beyond the edge of the map, and nobody has to look away for that."""
+        for how in ('net', 'follow'):
+            with self.subTest(how):
+                f = field(NET_SPOT, **{**DONE, CAME: 'beaten'})
+                lake_steps.wait(f, lambda: f.lake_off)
+                begun = f.now
+                off = f.lake_off
+                at = [way[0] for way in off['paths']]
+                while f.lake_off:
+                    if how != 'net':
+                        for p in f.players:
+                            p['pos'] = [min(at[0][0], 57*24), at[0][1]]
+                    f.tick(STEP)
+                    at = [along(way, f.now-off['at'], GAIT['off'])[0] for way in off['paths']]
+                    self.assertLess(f.now-begun, 20)
+                self.assertTrue(all(f.lake_unseen(q) or q[0] > 64*24+18 for q in at), at)
+                if how == 'follow':
+                    self.assertTrue(all(q[0] > 64*24+18 for q in at), at)
+                self.assertEqual([0, 1], list(f.lake_knots()))
 
 
 class Riders(unittest.TestCase):
@@ -265,6 +274,60 @@ class Words(unittest.TestCase):
         text = str(f.lake_point(0, HEAR, f.ticket))
         self.assertTrue('ONE' in text and 'TWO' in text, text)
 
+    def both_speak(self, f, key, spots, *want):
+        """Read by either of the two at these places, the talk has a line of each of them."""
+        f.players[0]['name'], f.players[1]['name'] = 'ONE', 'TWO'
+        for i in (0, 1):
+            for p, spot in zip(f.players, spots):
+                p['pos'] = center(*spot)
+            f.ticket += 1
+            f.panel[i] = (key, f.ticket)
+            text = str(f.lake_point(i, key, f.ticket))
+            for name in want:
+                self.assertIn(name, text, (key, spots))
+            f.panel[i] = None
+
+    def test_both_speak_at_every_place_the_scenes_give_them(self):
+        """The two posts are eight cells apart, further than two who walk side by side."""
+        f = field(**MET, **{LEFT: '1'})
+        f.lake_dragon = center(17, 24)
+        for spots in itertools.permutations(BOARDWALK, 2):
+            self.both_speak(f, POCKET, spots, 'TWO')
+            self.both_speak(f, HEAR, spots, 'ONE', 'TWO')
+        f = field(**CLEAR)
+        for spots in itertools.permutations(COVE, 2):
+            for key, *want in ((WONDER, 'ONE', 'TWO'), (WELCOME, 'ONE', 'TWO')):
+                self.both_speak(f, key, spots, *want)
+        for spots in itertools.permutations(COVE, 2):
+            f.players[0]['pos'], f.players[1]['pos'] = (center(*spot) for spot in spots)
+            self.assertTrue(f.lake_together(0, NET) and f.lake_together(1, GIVEN_UP), spots)
+        del f.flags[SWUM]  # said before she swims
+        for spots in itertools.permutations(COVE, 2):
+            self.both_speak(f, FREED, spots, 'TWO')
+
+    def test_away_from_the_scene_is_away(self):
+        f = field(**MET)
+        for key, at, off in ((HEAR, FRONT, NET_SPOT), (HEAR, FRONT, (20, 35)), (FREED, TIES[0], FRONT),
+                             (WONDER, TIES[1], (50, 40)), (RESCUE, TIES[0], (45, 25)), (ISLAND, (30, 14), (50, 25))):
+            f.players[0]['pos'], f.players[1]['pos'] = center(*at), center(*off)
+            for i in (0, 1):
+                self.assertFalse(f.lake_together(i, key), (key, at, off))
+
+    def test_the_knots_untied_by_one_each_as_it_is_meant(self):
+        """From the knots to the welcome, played: neither answers their own question."""
+        f = field(NET_SPOT, **{**DONE, CAME: 'gone'})
+        f.players[0]['name'], f.players[1]['name'] = 'ONE', 'TWO'
+        f.act(0, 'site', KNOT[0])
+        f.act(1, 'site', KNOT[1])
+        one, two = Player(f, 0), Player(f, 1, acts=False)
+        play(f, one, lambda: f.has_read(0, WONDER) and f.has_read(1, WONDER), each=two.press)
+        apart = abs(f.players[0]['pos'][0]-f.players[1]['pos'][0])/24
+        self.assertGreater(apart, 7, 'they no longer stand at the two posts')
+        for player in (one, two):
+            said = '\n'.join(player.said)
+            self.assertTrue('ONE' in said and 'TWO' in said, said)
+            self.assertNotIn('走到水边骑上拉普拉斯就行', said)  # the words for one
+
     def test_the_spring_says_nothing_of_lapras(self):
         for flags in ({}, MET):
             self.assertNotIn('拉普拉斯', str(field(**flags).lake_point(0, 'spring', 'x')))
@@ -316,7 +379,38 @@ class TheHour(unittest.TestCase):
                         self.assertFalse(abs(p['pos'][0]-x) < 18 and 4 < p['pos'][1]-y < 40, (p['pos'], (x, y)))
 
 
+    def test_nobody_hides_dipper_at_night(self):
+        for black in (True, False):
+            for solo in (False, True):
+                with self.subTest(black=black, solo=solo):
+                    f = field((26, 23), solo, **({} if black else CLEAR), **{'lake_met:'+DIPPER: '1'})
+                    f.life.offset += (22-f.life.hour(f.now)) % 24*HOUR
+                    f.lake_folk.clear()
+                    f.players[1]['pos'] = center(27, 23)
+                    f.tick(STEP)
+                    f.panel = [None, None]
+                    f.tide_open(0, DIPPER)
+                    for _ in range(50):
+                        f.sky = '晴'
+                        f.tick(STEP)
+                    self.assertTrue(f.panel[0] and f.panel[0][0] == DIPPER)
+                    x, y = f.lake_folk_of(DIPPER)['pos']
+                    for p in f.players:
+                        self.assertFalse(abs(p['pos'][0]-x) < 18 and 4 < p['pos'][1]-y < 40, (p['pos'], (x, y)))
+
+
 class TheEgg(unittest.TestCase):
+    def test_both_speak_wherever_they_step_aside_to(self):
+        """The two walk a few steps out of the way of the jump and still take part."""
+        for spots in (((36, 22), (40, 22)), ((34, 23), (42, 22)), ((40, 22), (36, 22))):
+            f = field((38, 22), **CLEAR)
+            f.egg_scene = dict(egg=eggs.TABLE[CARP], says=[], cast={})
+            for p, spot in zip(f.players, spots):
+                p['pos'] = center(*spot)
+            self.assertTrue(f.egg_there('A') and f.egg_there('B'), spots)
+            f.egg_say('B', '他们说话了！', True)
+            self.assertEqual('B', f.egg_scene['says'][0]['who'])
+
     def test_a_friend_who_dropped_out_neither_speaks_nor_keeps_the_visit(self):
         f = field((38, 22), **CLEAR, lake_leaps='2')
         leads_a_carp(f)

@@ -5,9 +5,10 @@ in lake_stage.py, words and cells are in lake_data.py, the people of the lake in
 """
 from math import dist
 
+from field.together import WITNESS
 from stories.episode import COMMON, Episode, Once
-from stories.lake_data import (ABOVE, BACK, DRIVEN_OFF, FAREWELL, FRONT, GIVE_UP, HER_BANK, INTRO, INTRO_AGAIN,
-                               LAKE, LATE, LATE_MEN, LATE_SUICUNE, LOOSE, NET_AGAIN, NET_CELL, NET_LINES, NET_SPOT, POSTS, REMATCH, TIES,
+from stories.lake_data import (ABOVE, BACK, BOARDWALK, COVE, DRIVEN_OFF, FAREWELL, FRONT, GIVE_UP, HER_BANK, INTRO, INTRO_AGAIN,
+                               LAKE, LANDING, LATE, LATE_MEN, LATE_SUICUNE, LOOSE, NET_AGAIN, NET_CELL, NET_LINES, NET_SPOT, POSTS, REMATCH, TIES,
                                WATER, WHY_LIGHT, WHY_PHOTO)
 from stories.lake_stage import (AFTER, AFTERMATH, ASKED, CAME, FIRST, FREED, GIVEN_UP, HEAR, HEARD, KNOT, LEFT, NEAR, NET,
                                 OFF, POCKET, RESCUE, SEEN, SWUM, WELCOME, WONDER, LakeStage)
@@ -25,6 +26,11 @@ DRAGON = 'lake_dragon'  # after the battle, Ampharos before it leaves
 TIED = 'lake_tied'  # Lapras in the cove, from the battle until she lies at the landing
 STORY = {FIRST, NET, SHORE, ISLAND, LEGEND, AFTERMATH, POCKET, HEAR, GIVEN_UP, FREED, RESCUE, WONDER, DRAGON, TIED, 'spring', WELCOME}
 SITES = {FIRST, NET, SHORE, ISLAND, *KNOT}
+# The places of each talk: Lapras can be asked along in the cove and at the landing.
+SCENES = {**dict.fromkeys((FIRST, AFTERMATH, POCKET, HEAR, DRAGON), (BOARDWALK,)),
+          **dict.fromkeys((NET, TIED, GIVEN_UP, FREED), (COVE,)),
+          **dict.fromkeys((RESCUE, WELCOME, WONDER, SHORE), (COVE, LANDING)),
+          **dict.fromkeys((ISLAND, LEGEND), (LANDING,))}
 # reached the island on Lapras: the way is known, so no more rainbow at the dock
 CROSSED = 'lake_crossed'
 RIDE_TIME = 2.4
@@ -264,13 +270,28 @@ class LakeStory(LakeStage):
             elif not won and not caught and key not in self.busy_sites:
                 buttons = self.fight_buttons(i)
         form = SPOTS[key]['form'] if key in SPOTS else ''
-        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.lake_say(i, rows),
+        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.lake_say(i, rows, key),
                                      buttons=buttons, form=form, level=0))
 
-    def lake_say(self, i, rows):
+    def lake_say(self, i, rows, key=None):
         """The words as they fit who is there: a friend who is away or not connected says nothing."""
-        return self.tide_cast_lines(i, [row[:2] for row in rows], [
-            ('*' if row[0] in ('A', 'B') else row[0], row[-1]) for row in rows])
+        ticket = self.panel[i][1] if self.panel[i] else self.ticket
+        if self.page(ticket, lambda: self.lake_together(i, key), 'both'):  # nobody's page changes while they read
+            return self.tide_lines([row[:2] for row in rows])
+        return self.tide_lines([('AB'[i] if row[0] in ('A', 'B') else row[0], row[-1]) for row in rows])
+
+    def lake_together(self, i, key):
+        """Whether the friend takes part in this talk: beside this trainer, or both at places of its scene."""
+        if self.solo:
+            return True
+        j = self.company(i)
+        if j is None:
+            return False
+        a, b = self.players[i]['pos'], self.players[j]['pos']
+        who = self.lake_folk.get(key)
+        scenes = [[who['pos']]] if who else [[center(*spot) for spot in scene] for scene in SCENES.get(key, ())]
+        return dist(a, b) <= WITNESS or any(
+            all(min(dist(p, spot) for spot in scene) <= WITNESS for p in (a, b)) for scene in scenes)
 
     def lake_late(self, i, key, ticket):
         """What somebody reads who hears of it only when it is over, or None for whoever is there."""

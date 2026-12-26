@@ -12,7 +12,7 @@ The server says what goes on since when, web/maps/starfall_lake_story.js moves t
 from math import dist
 
 from field.awake import awake, waits_for
-from stories.lake_data import (ASIDE, BOLT, EAST, FRONT, HER_BANK, HER_WAY, LAKE, MEN, NET_CELL, POSTS, REEDS,
+from stories.lake_data import (ASIDE, BOLT, EAST, FRONT, HER_BANK, HER_WAY, LAKE, MEN, NET_CELL, POSTS, REEDS, THROUGH,
                                STAGE, TIES, WATCH, WATER)
 from stories.lake_walks import DRAGON, LAPRAS, SUICUNE, LakeWalks, along, long, way
 from stories.scenes import watches
@@ -396,14 +396,17 @@ class LakeStage(LakeWalks):
         self.flags[CAME] = 'gone'
         self.want_save = True
         if not self.lake_unseen(center(*MEN[0])):
-            self.lake_off = dict(at=self.now, paths=[on_foot(a, b) for a, b in zip(MEN, EAST)])
+            self.lake_off = dict(at=self.now, paths=[[*on_foot(a, b), center(*c)] for a, b, c in zip(MEN, EAST, THROUGH)])
         if near:
             self.lake_play('off', near, WATCH_THEM)
 
     def tick_lake_off(self):
-        """The two in black walk on until nobody sees them any more; at the bridge they wait for that."""
+        """The two in black walk on until nobody sees them any more, or, followed, out of the map."""
         off = self.lake_off
-        if off and all(self.lake_unseen(along(path, self.now-off['at'], GAIT['off'])[0]) for path in off['paths']):
+        if not off:
+            return
+        now = [along(path, self.now-off['at'], GAIT['off']) for path in off['paths']]
+        if all(self.lake_unseen(at) for at, *_ in now) or not any(moving for *_, moving in now):
             self.lake_off = None
 
     def lake_knots(self):

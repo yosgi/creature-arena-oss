@@ -39,6 +39,7 @@ ROOF = {WET[BOBBER][0], WET[SINKER][0]}
 STAYS = ('door', 'evening', 'home')
 # As long as the water is black nobody fishes, and there are no stars to scoop.
 DARK_DAYS = {'fish': 'dry', 'scoop': 'watch'}
+LOW = ('scoop', 'watch')  # what Dipper does at the edge of the planks
 
 # The first talk, by what they are doing.
 MEET = {
@@ -275,13 +276,13 @@ class LakeFolk(LakeCarp):
                     left = 0
 
     def tick_lake_front(self):
-        """Whoever talks to somebody that looks away over the water does not stand right before their back, or
-        there would be nothing to see of them: one steps to their left, the other to their right."""
+        """Whoever talks to somebody that looks away over the water, or crouches at it, does not stand right
+        before them, or there would be nothing to see of them: one steps to their left, the other to their right."""
         from field.placing import way_to  # placing.py imports the stories
         for host in self.team(0):
             key, ticket = self.panel[host] or (None, None)
             who = self.lake_folk.get(key)
-            if not who or who['face'] != 4 or who['moving']:
+            if not who or not (who['face'] == 4 or who['doing'] in LOW) or who['moving']:
                 continue
             (x, y), z = who['pos'], LAKE
             for i in (0, 1) if self.solo else (host,):
@@ -370,7 +371,7 @@ class LakeFolk(LakeCarp):
         part = self.lake_folk_part(i, key, ticket)
         rows = self.page(ticket, lambda: self.lake_folk_rows(i, key, *part), part)
         return self.story_panel(dict(ticket=ticket, id=key, title=NAMES[key], buttons=[], form='', level=0,
-                                     text=self.lake_say(i, rows)))
+                                     text=self.lake_say(i, rows, key)))
 
 
 CARDS = {
