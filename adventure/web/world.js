@@ -8,6 +8,7 @@
 // frame; drawView then draws each camera without changing any of that. draw(c,s,me,w,h,t) does
 // both for a single seat.
 import { tr } from './i18n.js'
+import { camera as lakeCamera } from './maps/starfall_lake_story.js'
 import * as life from './life.js'
 import * as north from './north.js'
 import * as meadow from './maps/windmill_meadow_story.js'
@@ -533,6 +534,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(!indoor)to(meadow.camera(s.scene.trip,k,u,v,w,h,t,pos.filter((p,i)=>p && s.players[i].region===region && (i===k || split && lone===null || Math.hypot(p[0]-u,p[1]-v)<h/2)),lone===null?null:[...pos[k],lone]))
     if(!indoor && aside)to(asideCamera(s.scene.trip,k,u,v,t))
     if(!indoor)to(ranchCamera(s.scene.trip,k,u,v,pos[k],t,whole,split && !whole))
+    if(!indoor)to(lakeCamera(s.scene.trip,k,u,v,t))
     // Somebody looks at something far away: the picture moves there with them.
     if(!indoor)to(detail.gaze(s.scene.play,k,u,v,t,whole))
     return [u,v]
