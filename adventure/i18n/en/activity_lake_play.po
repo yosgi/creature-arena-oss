@@ -9,7 +9,7 @@ msgstr "“Nobody home,” says the door. “If you want a man who can fish, it�
 
 #: server/activities/lake_play.py
 msgid "轻点敲，墙薄。……隔壁听见了又要说我吵。"
-msgstr ""
+msgstr "Knock softly, the wall is thin. ...If he hears it next door, he’ll say I’m the noisy one again."
 
 #: server/activities/lake_play.py
 msgid "「鱼是我的。」门里停了一下，「你问的不是这个？那没事了。」"
@@ -17,15 +17,15 @@ msgstr "“The fish is mine.” A pause behind the door. “That’s not what yo
 
 #: server/activities/lake_play.py
 msgid "睡了。隔壁打呼噜，你去敲他那边。"
-msgstr ""
+msgstr "Asleep. He’s snoring next door, go and knock there."
 
 #: server/activities/lake_play.py
 msgid "在呢，在修窗户。隔壁那扇是好的，他就是不肯借我锤子。"
-msgstr ""
+msgstr "I’m in, I’m mending the window. His next door is fine, and still he won’t lend me his hammer."
 
 #: server/activities/lake_play.py
 msgid "你先敲的哪边？……算了，不用告诉我。"
-msgstr ""
+msgstr "Which side did you knock on first? ...No, don’t tell me."
 
 #: server/activities/lake_play.py
 msgid "「鱼是我的。」门里停了一下，「他那边是不是也这么说？」"
@@ -33,4 +33,4 @@ msgstr "“The fish is mine.” A pause behind the door. “Is that what he says
 
 #: server/activities/lake_play.py
 msgid "睡了睡了。打呼噜的是隔壁，不是我。"
-msgstr ""
+msgstr "Asleep, asleep. The one who snores is next door, not me."
