@@ -558,7 +558,7 @@ class Dialogue:
             return self.leftover[i]
         if self.panel[host] != self.mirror[i]:
             return dict(self.last_point[i] or self.actions(i), buttons=[])
-        point = dict(self.left_at(host, self.actions(host)), mirror=True)
+        point = dict(self.left_at(i, self.actions(host)), mirror=True)  # from where they left it, not the speaker
         keep = list(self.last_point)
         keep[i] = dict(point, buttons=[])
         self.last_point = tuple(keep)

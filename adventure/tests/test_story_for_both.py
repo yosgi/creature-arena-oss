@@ -355,6 +355,21 @@ class ClosedInTheMiddle(Two):
         self.lines('a', 'other', 'c')
         self.assertIsNone(self.open())
 
+    def test_a_friend_who_comes_later_hears_it_from_the_beginning(self):
+        f = self.f
+        self.open()
+        self.close(1)
+        for own, starts in ((None, None), (2, 2)):  # the friend has never heard it, or left it at the last line
+            self.assertEqual(1, self.open())
+            f.panel[1] = f.mirror[1] = f.panel[0]
+            f.listen[1] = 0
+            with mock.patch.object(Field, 'actions', self.point):
+                if own:
+                    f.seen[1]['at:some_talk'] = f.read_until(f.actions(0)['dialogue'], own)
+                self.assertEqual(starts, f.point_of(1).get('at'))
+                self.assertTrue(f.point_of(1)['mirror'])
+                self.assertEqual(1, f.point_of(0)['at'])
+
     def test_the_last_line_is_the_end(self):
         self.lines('a', 'b', buttons=[('continue', '继续')])
         self.open()
