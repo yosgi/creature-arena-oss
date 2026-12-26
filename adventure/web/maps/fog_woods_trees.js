@@ -99,6 +99,7 @@ const wave = (x, y, s) => (Math.sin(x * .41 + s) + Math.sin(y * .53 + s * 2.1) +
 const maps = new WeakMap()
 const of = size => V.flatMap(([q], n) => q === size ? [n] : [])
 const LOW = of(0), MIDDLE = of(1), TALL = of(2), GAP = of(3), RARE = of(4)
+const LOGS = V.flatMap(([, , what], n) => what.log ? [n] : []), SOFT = GAP.filter(n => !LOGS.includes(n) && !V[n][2].dead)
 /* The number of the picture for the tree in cell (i, j). Trees right below open ground stay low, so that they hide
    nobody who walks there. */
 export function pick(rows, i, j) {
@@ -117,10 +118,16 @@ export function pick(rows, i, j) {
       let k = set[Math.floor(m * set.length)]
       // Never the same as the one on the left or behind.
       if (x && all[y * W + x - 1] === k || y && all[(y - 1) * W + x] === k) k = set[(set.indexOf(k) + 1) % set.length]
+      // One fallen trunk at a time; several in a heap look like a ladder.
+      const near = (a, b) => x + a >= 0 && x + a < W && y + b >= 0 && LOGS.includes(all[(y + b) * W + x + a])
+      if (LOGS.includes(k) && [-3, -2, -1, 0, 1, 2, 3].some(a => near(a, -1) || near(a, -2) || near(a, -3) || a < 0 && near(a, 0))) {
+        const free = SOFT.filter(q => q !== all[y * W + x - 1] && !(y && q === all[(y - 1) * W + x]))
+        k = free[Math.floor(m * 97) % free.length]
+      }
       all[y * W + x] = k
     }
     maps.set(rows, all)
   }
   return all[j * rows[0].length + i]
 }
-export default { count, paint, pick }
+export default { count, paint, pick, logs: LOGS }

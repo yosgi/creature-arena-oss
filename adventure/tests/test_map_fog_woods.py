@@ -127,13 +127,17 @@ class Trees(unittest.TestCase):
           rows.forEach((r,j)=>[...r].forEach((k,i)=>{{if(k==='T')at.push([i,j,trees.pick(rows,i,j)])}}))
           const high=[...Array(trees.count).keys()].map(n=>{{const p=trees.paint(n);let y=0
             while(y<p.h&&!p.data.subarray(y*p.w*4,(y+1)*p.w*4).some(v=>v))y++;return [p.ay-y,p.w,p.h,p.ax,p.ay]}})
-          console.log(JSON.stringify([at,high,trees.count]))'''
-        at, high, count = node(js)
+          console.log(JSON.stringify([at,high,trees.count,trees.logs]))'''
+        at, high, count, logs = node(js)
         kind = {(x, y): n for x, y, n in at}
         self.assertEqual(count, len(set(kind.values())))  # every picture is used
         self.assertLess(max(list(kind.values()).count(n) for n in range(count)), len(at) * .12)
         same = [c for c, n in kind.items() if n in (kind.get((c[0]-1, c[1])), kind.get((c[0], c[1]-1)))]
         self.assertLess(len(same), len(at) * .06)
+        # Fallen trunks lie alone; in a heap they look like a ladder.
+        down = [c for c, n in kind.items() if n in logs]
+        self.assertGreater(len(down), 5)
+        self.assertEqual([], [(a, b) for a in down for b in down if a < b and max(abs(a[0]-b[0]), abs(a[1]-b[1])) < 3])
         for tall, w, h, ax, ay in high:
             self.assertEqual((144, 140, 72, 128), (w, h, ax, ay))
             self.assertLess(tall, 126)
