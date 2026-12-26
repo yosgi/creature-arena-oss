@@ -435,6 +435,35 @@ class Apart(Helpers):
                             self.assertLess(dist(f.players[0]['pos'], f.players[1]['pos']), 60)
                             self.assertIsNone(f.invite)
 
+    def test_no_press_just_before_the_bridge_costs_anybody_the_talk(self):
+        """The same in the last seconds at the lake: whoever goes over, both arrive and both hear it from the start."""
+        base = self.g
+        gate = next(g for g in GATES[LAKE] if g['to'] == WOODS)
+        for i in (0, 1):
+            self.put(i, (58, 24), LAKE)
+        self.tick()
+        for seat in (0, 1):
+            for action, value in self.PRESSES:
+                for before in (0, 3, 20):
+                    for walker in (0, 1):
+                        with self.subTest(seat=seat, action=action, value=value, before=before, walker=walker):
+                            self.g = copy.deepcopy(base)
+                            f = self.f = self.g.field
+                            f.act(seat, action, value)
+                            for _ in range(before):
+                                f.tick(.1)
+                            for _ in range(80):  # a friend who is busy at the lake is waited for
+                                if f.players[walker]['region'] == WOODS:
+                                    break
+                                f.invite = None  # an offered duel keeps them at the lake until the friend has said no
+                                f.cross(walker, gate)
+                                f.tick(.1)
+                            for _ in range(30):
+                                f.tick(.1)
+                            self.assertEqual([WOODS]*2, [p['region'] for p in f.players])
+                            self.assertEqual([ENTER, ENTER], [self.panel(i) for i in (0, 1)])
+                            self.assertEqual({}, f.fog_parting)
+
     def test_who_passes_the_bridge_again_is_not_taken_a_second_time(self):
         f = self.f
         self.enter()
