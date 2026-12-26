@@ -42,6 +42,10 @@ class SharedStage(unittest.TestCase):
     def test_choices_open_after_the_last_line(self):
         self.check("t.sharedStage(T('xy',2,'ok'),T('xy',1,'ok'))", 2)
 
+    def test_waits_until_both_have_seen_the_card_of_a_new_partner(self):
+        self.check("[[0,true,false],[0,false,true],[2,true,true],[0,false,false],[-1,true,false]].map(a=>t.waitsForCard(...a))",
+                   [True, True, True, False, False])
+
     def test_needs_both_and_the_same_subject(self):
         self.check("[t.sharedStage(null,T('x',0)),t.sharedStage(T('x',0),null),t.sharedStage(T('x',0),T('x',0,'','b'))]", [-1, -1, -1])
 
@@ -145,10 +149,23 @@ class Wiring(unittest.TestCase):
         page = (WEB/'field/dialogue.js').read_text(encoding='utf-8')
         self.assertIn("toggle('many',buttons.length>SLOTS.length)", page)
 
+    def test_the_card_of_a_new_partner_comes_before_a_talk_for_both(self):
+        host, page = ((WEB/name).read_text(encoding='utf-8') for name in ('couch.js', 'field/dialogue.js'))
+        share = host[host.index('function shareTalk'):host.index('function shareTown')]
+        # Before the box for both appears or a line goes on, and also when the other page is gone.
+        self.assertLess(share.index('if (wait) return talkBox.hide()'), share.index('goOnFrom('))
+        self.assertIn('?.talkWaits(false)', share)
+        self.assertEqual(1, page.count("dataset.talk='waits'"))
+        for start in ('function pressedEarly', 'export const choosing'):  # nothing is pressed or chosen unseen
+            self.assertIn('if(waits)', page[page.index(start):][:120])
+        keys = (WEB/'game/controller.js').read_text(encoding='utf-8')
+        card = keys[keys.index('field.rewardOpen() && field.storyActive()'):][:600]
+        self.assertLess(card.index('padBadges(false)'), card.index('return'))  # no hint for the map behind a card
+
     def test_hidden_boxes_stay_reachable_for_the_pad(self):
         # pad.js skips buttons with visibility:hidden or pointer-events:none, so the box can only
         # be hidden by transparency.
-        rule = next(l for l in (WEB/'css/scenes.css').read_text().splitlines() if l.startswith('body[data-talk=shared]'))
+        rule = next(l for l in (WEB/'css/scenes.css').read_text().splitlines() if l.startswith('body:is([data-talk=shared],[data-talk=waits])'))
         self.assertIn('opacity:0', rule)
         self.assertNotIn('visibility', rule)
         self.assertNotIn('pointer-events', rule)

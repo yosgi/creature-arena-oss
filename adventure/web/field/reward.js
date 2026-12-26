@@ -7,6 +7,9 @@ import { portrait, beep, send, toast, state, seat } from './context.js'
 let card=null, reopened=0, rewardTimer=0, rewardAt=0
 export const rewardOpen=()=>!!card?.isConnected && card.classList.contains('show')
 const REWARD_HOLD=700
+// Whether a talk for both waits for this card (couch.js). Not for ever: one that asks who makes room stays open.
+const CARD_WAIT=8000
+export const cardWaits=()=>rewardOpen() && performance.now()-rewardAt<CARD_WAIT
 // force is false for the confirm key: right after the card appears that is likely a repeated throw,
 // so it stays open and shows what was caught.
 export function dismissReward(force=true) {
