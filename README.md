@@ -15,15 +15,20 @@ Creature Arena (in-game title: *Pokémon Rumblefield*) is a fan-made game with t
 
 ## Play
 
-There is no ready-made download and no public server yet, so you start the game from this repository.
+**On a Mac**, download the app from the [releases](https://github.com/yosgi/creature-arena-oss/releases). It needs macOS 13 or
+later. macOS blocks it the first time, because it is not registered with Apple: try to open it once, then
+choose Open Anyway under System Settings, Privacy & Security.
+
+**In a browser**, the [website](https://yosgi.github.io/creature-arena-oss/en/play/) has the auto-battler for one player.
+
+There is no public server for online play yet. To change the game, or to play the story on another system,
+start it from this repository:
 
 1. Download this repository and install [Godot 4.7.2](https://godotengine.org/).
-2. **Install the optional art package.** The Pokémon sprites are not in this repository. The art package
-   has no public address yet, so the URL below is a placeholder:
+2. **Install the optional art package.** The Pokémon sprites are not in this repository:
 
    ```sh
-   python3 tools/install_art.py /path/to/creature-arena-assets
-   python3 tools/install_art.py https://example.com/OWNER/creature-arena-assets.git
+   python3 tools/install_art.py https://github.com/yosgi/creature-arena-oss-assets.git
    ```
 
    Without it both parts work, but simple stand-ins take the place of most creatures.
@@ -116,7 +121,8 @@ Nothing points at a hosted service. To use your own:
 
 ## Licences
 
-- Code: [MIT](LICENSE).
-- Art, audio and fonts are **not** covered by MIT. See [ASSET_LICENSES.md](ASSET_LICENSES.md) and the
+- Code, data and text: [MIT](LICENSE).
+- Original art and audio: [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Fonts and third-party files
+  have their own terms. See [ASSET_LICENSES.md](ASSET_LICENSES.md) and the
   [asset inventory](assets/ASSETS.md).
 - Some sounds are by leohpaz, used under CC BY 4.0.

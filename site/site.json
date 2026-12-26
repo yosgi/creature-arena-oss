@@ -1,7 +1,9 @@
 {
-  "url": "",
-  "repository": "",
+  "url": "https://yosgi.github.io/creature-arena-oss",
+  "repository": "https://github.com/yosgi/creature-arena-oss",
+  "art": "https://github.com/yosgi/creature-arena-oss-assets.git",
   "play": {
+    "mac": "https://github.com/yosgi/creature-arena-oss/releases/latest",
     "battle": "",
     "adventure": ""
   },

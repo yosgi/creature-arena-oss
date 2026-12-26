@@ -18,7 +18,8 @@ MENU = (('updates/', 'nav.updates'), ('story/', 'nav.story'), ('people/', 'nav.p
         ('dex/', 'nav.dex'), ('moves/', 'nav.moves'), ('join/', 'nav.join'),
         ('code/', 'nav.code'))
 # Modules of the story adventure that draw its people; the website uses them unchanged.
-DRAWING = ('trainer_art.js', 'hair_art.js', 'outfit_art.js', 'gear_items.js', 'gear_art.js', 'valley.js')
+DRAWING = ('trainer_art.js', 'hair_art.js', 'outfit_art.js', 'gear_items.js', 'gear_art.js', 'valley.js',
+           'world/watcher.js')
 
 
 @dataclass
@@ -50,6 +51,7 @@ class Site:
             shutil.rmtree(out)
         shutil.copytree(SITE/'static', out/'static')
         for name in DRAWING:
+            (out/'static'/name).parent.mkdir(exist_ok=True)
             shutil.copy2(ROOT/'adventure/web'/name, out/'static'/name)
         if self.options.game:
             self._copy_game()
