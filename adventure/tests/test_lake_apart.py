@@ -19,7 +19,7 @@ from stories.lake_stage import (AFTER, AFTERMATH, ASKED, CAME, FIRST, FREED, GAI
                                 NET, POCKET, RESCUE, SEEN, SWUM, WONDER, along)
 from test_lake_carp import CLEAR
 from test_lake_walks import MET, field
-from world.regions import Z, center
+from world.regions import MAPS, Z, cell, center
 
 STEP = .075
 TALKS = (AFTERMATH, POCKET, HEAR, GIVEN_UP, FREED, RESCUE, WONDER)
@@ -215,6 +215,16 @@ class TheEndOfTheFight(unittest.TestCase):
                 if how == 'follow':
                     self.assertTrue(all(q[0] > 64*24+18 for q in at), at)
                 self.assertEqual([0, 1], list(f.lake_knots()))
+
+    def test_the_men_leave_with_dry_feet(self):
+        f = field(NET_SPOT, **{**DONE, CAME: 'beaten'})
+        lake_steps.wait(f, lambda: f.lake_off)
+        rows = MAPS[LAKE]['rows']
+        for n, way in enumerate(f.lake_off['paths']):
+            for step in range(400):
+                x, y = cell(along(way, step*.05, GAIT['off'])[0])
+                if x < len(rows[0]):
+                    self.assertNotEqual('~', rows[y][x], (n, x, y))
 
 
 class Riders(unittest.TestCase):
