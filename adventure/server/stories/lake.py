@@ -22,7 +22,8 @@ ISLAND = 'lake_island'
 LEGEND = 'suicune'
 LAPRAS = 'lake_lapras'
 DRAGON = 'lake_dragon'  # after the battle, Ampharos before it leaves
-STORY = {FIRST, NET, SHORE, ISLAND, LEGEND, AFTERMATH, HEAR, GIVEN_UP, FREED, RESCUE, WONDER, DRAGON, 'spring', WELCOME}
+TIED = 'lake_tied'  # Lapras in the cove, from the battle until she lies at the landing
+STORY = {FIRST, NET, SHORE, ISLAND, LEGEND, AFTERMATH, HEAR, GIVEN_UP, FREED, RESCUE, WONDER, DRAGON, TIED, 'spring', WELCOME}
 SITES = {FIRST, NET, SHORE, ISLAND, *KNOT}
 # reached the island on Lapras: the way is known, so no more rainbow at the dock
 CROSSED = 'lake_crossed'
@@ -40,7 +41,7 @@ class LakeStory(LakeStage):
         met = FIRST in self.flags
         rescued = NET in self.flags
         if key == FIRST:
-            return not met and SEEN in self.flags
+            return not met and (SEEN in self.flags or bool(self.lake_scene and self.lake_scene['kind'] == 'come'))
         if key == NET:
             return met and not rescued and self.flags.get(CAME) not in ('beaten', 'gone')
         if key in KNOT:
@@ -198,6 +199,8 @@ class LakeStory(LakeStage):
                            FREED: ('拉普拉斯', LOOSE), WONDER: ('黑衣人', ABOVE)}[key]
         elif key == DRAGON:
             title, rows = '电龙', (('电龙', '（轻鸣）'),)
+        elif key == TIED:
+            title, rows = '拉普拉斯', (('拉普拉斯', '（轻鸣）'),)
         elif key == NET:
             title, rows = '泉眼旁的拉普拉斯', NET_LINES if self.told_long(i, NET, ticket) else NET_AGAIN
             if key not in self.busy_sites:
@@ -262,7 +265,7 @@ class LakeStory(LakeStage):
         self.want_save = True
 
     def lake_resolve(self, i, key, cmd):
-        if key == DRAGON:
+        if key in (DRAGON, TIED):
             return
         p = self.players[i]
         s = SPOTS[NET] if key == RESCUE else self.nearest(i, key)
@@ -331,10 +334,19 @@ class LakeStory(LakeStage):
         return key == NET and CAME not in self.flags
 
     def lake_guests(self, z):
-        if z != LAKE or not self.lake_dragon_here() or self.lake_scene:
-            return []
-        return [dict(id=DRAGON, name='电龙', label='电龙', kind='story', form='ampharos', z=z, level=0,
-                     x=DRAGON_SPOT[0], y=DRAGON_SPOT[1], lake=DRAGON)]
+        out = []
+        if z == LAKE and self.lake_dragon_here():
+            out.append(dict(id=DRAGON, name='电龙', label='电龙', kind='story', form='ampharos', z=z, level=0,
+                            x=DRAGON_SPOT[0], y=DRAGON_SPOT[1]))
+        if z == LAKE and self.lake_in_cove():
+            u, v = center(*NET_CELL)
+            out.append(dict(id=TIED, name='拉普拉斯', label='拉普拉斯', kind='story', form='lapras', z=z, level=0,
+                            x=NET_SPOT[0], y=NET_SPOT[1], lake=TIED, px=u, py=v))
+        return out
+
+    def lake_in_cove(self):
+        """Lapras is in the cove and has no other place there: after the battle, until she can be asked along."""
+        return bool(self.tide_story['active'] and self.flags.get(CAME) in ('beaten', 'gone') and SWUM not in self.flags)
 
     def lake_refuses(self, key):
         return (key == LEGEND and self.tide_story['active']
@@ -357,9 +369,7 @@ class LakeStory(LakeStage):
             self.big_all('水君认可了你们。带着精灵球，就能邀请它同行。')
 
     def lake_told(self, i, key):
-        """The result of a battle was closed: what is said about it. Suicune goes back over the lake meanwhile."""
-        if key == AFTERMATH and self.now-self.lake_left > 30:
-            self.lake_left = self.now
+        """The result of a battle was closed: what is said about it."""
         self.tide_open(i, key)
 
     def lake_net_open(self):

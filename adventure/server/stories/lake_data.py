@@ -9,11 +9,9 @@ LAKE = Z('starfall_lake')
 STAGE = (13, 23, 21, 25)
 FRONT = (15, 23)  # where one speaks to it, on the planks
 WATER = (15, 20)  # where it stands, on open water
-COMES = ((27, 15), (20, 18), WATER)  # its way over the lake; back the same way
 # Where the two stand when they see it, so that both are in the picture and nobody before it.
 WATCH = ((14, 23), (16, 23))
 DRAGON_SPOT = (12, 24)  # Ampharos after the battle, behind them
-DRAGON_HOME = (4, 24)  # as far as one sees it walk home
 
 # ---- Scene 11 ----
 NET_CELL = (27, 33)  # Lapras in the net, in the middle of the cove
@@ -24,7 +22,6 @@ TIES = ((23, 33), (31, 33))  # where one stands to untie them
 MEN = ((31, 34), (32, 35))  # the two in black, when they have come out
 REEDS = ((33, 34), (34, 34))  # out of the reeds
 EAST = ((43, 35), (44, 36))  # and off to the east, over the little bridge
-OUT = ((27, 31), (28, 29))  # as far as Lapras swims out before she turns
 
 INTRO = (
     ('旁白', '栈道上的水珠逆着风滚了回去。一只水君踏着湖面，停在你们面前。'),

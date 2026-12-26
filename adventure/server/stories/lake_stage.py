@@ -8,8 +8,7 @@ The server says what goes on since when, web/maps/starfall_lake_story.js moves t
 """
 from math import dist
 
-from stories.lake_data import (ASIDE, COMES, DRAGON_HOME, DRAGON_SPOT, EAST, FRONT, LAKE, MEN, NET_CELL,
-                               OUT, POSTS, REEDS, STAGE, TIES, WATCH, WATER)
+from stories.lake_data import (ASIDE, DRAGON_SPOT, EAST, FRONT, LAKE, MEN, NET_CELL, POSTS, REEDS, STAGE, TIES, WATCH, WATER)
 from stories.scenes import watches
 from world.regions import TILE, cell, center, route
 
@@ -23,11 +22,9 @@ ASKED = 'lake_above'  # they wondered who is above the men in black
 FIRST, NET, AFTERMATH, HEAR = 'lake_first', 'lake_net', 'lake_aftermath', 'lake_hear'
 GIVEN_UP, FREED, RESCUE, WELCOME, WONDER = 'lake_give_up', 'lake_loose', 'lake_rescue', 'lake_welcome', 'lake_wonder'
 
-GAIT = dict(come=78, home=46, men=52, off=74)  # pixels per second
-PAUSE = 1.1  # seconds they stand before the first word
+GAIT = dict(men=52, off=74)  # pixels per second
 TIE = 2.2  # seconds a knot takes
-LENGTH = dict(loose=4.2, swim=6.4)
-LEAVES = 7  # seconds Suicune takes back to the island; nobody has to wait for it
+LENGTH = dict(come=2.4, home=1.6, loose=3.2, swim=2)
 NEAR = 11*TILE  # whoever is this near watches
 STEP = 92  # pixels per second to one's place
 LATE = 6  # seconds after which a scene no longer waits for whoever walks to their place
@@ -52,7 +49,6 @@ class LakeStage:
 
     def init_lake_stage(self):
         self.lake_scene = None  # dict(kind, at, till, holds, seats, paths): what is to be seen now
-        self.lake_left = -99  # when Suicune went back to the island
         self.lake_go = [None, None]  # on the way to one's place: dict(path, face, till)
         self.lake_ties = [None, None]  # who unties each knot: dict(seat, at)
 
@@ -230,8 +226,7 @@ class LakeStage:
             return
         for i in seats:
             self.lake_walk(i, WATCH[i], 4)
-        path = way(*COMES)
-        self.lake_play('come', seats, long(path)/GAIT['come']+PAUSE, path=path)
+        self.lake_play('come', seats, LENGTH['come'])
 
     def lake_came(self, seats):
         self.flags[SEEN] = '1'
@@ -254,8 +249,7 @@ class LakeStage:
         self.flags[HOME] = '1'
         self.want_save = True
         if seats:
-            path = on_foot(DRAGON_SPOT, DRAGON_HOME)
-            self.lake_play('home', seats, min(14, long(path)/GAIT['home']+.6), holds=3.4, path=path)
+            self.lake_play('home', seats, LENGTH['home'])
             for i in seats:
                 self.players[i]['face'] = 2
 
@@ -346,7 +340,7 @@ class LakeStage:
         if near and not all(self.lake_calm(i) for i in near if not (self.solo and i)):
             return
         if near:
-            self.lake_play('swim', near, LENGTH['swim'], path=way(NET_CELL, *OUT))
+            self.lake_play('swim', near, LENGTH['swim'])
         elif not self.lake_people():
             self.flags[SWUM] = '1'  # nobody is there: she waits at the landing
 
@@ -408,8 +402,6 @@ class LakeStage:
                             for k in ('kind', 'at', 'till', 'seats', 'path', 'paths') if k in s}
         if FIRST not in flags:
             out['suicune'] = int(SEEN in flags)
-        elif self.now-self.lake_left < LEAVES:
-            out['left'] = round(self.lake_left, 2)
         if FIRST in flags and NET not in flags or s and s['kind'] == 'loose':
             out['net'] = [int(k in flags) for k in KNOT]
             out['ties'] = [tie and dict(seat=tie['seat'], at=tie['at'] and round(tie['at'], 2)) for tie in self.lake_ties]
@@ -423,5 +415,5 @@ class LakeStage:
 
 
 # Where things are, for the drawing: one table for both sides.
-CELLS = dict(water=list(WATER), comes=[list(c) for c in COMES], net=list(NET_CELL), posts=[list(c) for c in POSTS],
-             men=[list(c) for c in MEN], out=[list(c) for c in OUT], dragon=list(DRAGON_SPOT))
+CELLS = dict(water=list(WATER), net=list(NET_CELL), posts=[list(c) for c in POSTS],
+             men=[list(c) for c in MEN], dragon=list(DRAGON_SPOT))
