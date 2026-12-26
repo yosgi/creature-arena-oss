@@ -11,6 +11,7 @@ loops go through data alone (scene['next']), because the game is copied while it
 """
 from math import dist
 
+from field.awake import waits_for
 from stories import eggs, scenes
 from stories.fog_apart import BLINK
 from stories.eggs import Cast, Egg, Picture, Take
@@ -170,7 +171,9 @@ class FogDream:
     def fog_ask_egg(self):
         i, late = self.fog_asked
         seat = self.fog_celebi(i)
-        if seat is not None and not any(self.panel) and self.egg_tell(EVENING, i, seat):
+        reads = any(page and (n in (i, seat) or self.players[n]['region'] == WOODS and waits_for(self, n))
+                    for n, page in enumerate(self.panel))
+        if seat is not None and not reads and self.egg_tell(EVENING, i, seat):
             self.fog_asked = None
         elif self.now > late:
             self.fog_asked = None

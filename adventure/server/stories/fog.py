@@ -822,7 +822,7 @@ class FogStory(FogApart, FogDream):
         for i in here:
             if self.reads(i, TAG) or self.has_read(i, TAG):
                 self.seen[i].setdefault(TAG, 1)
-        if any(self.attends(i, TAG) for i in here):
+        if any(self.attends(i, TAG) and waits_for(self, i) for i in here):
             return  # one talk for both (field/both.py)
         for i in here:
             if (not self.seen[i].get(TAG) and self.fog_tag_near(i) and self.fog_free(i) and not self.fog_dream

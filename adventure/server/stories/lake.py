@@ -5,6 +5,7 @@ in lake_stage.py, words and cells are in lake_data.py, the people of the lake in
 """
 from math import dist
 
+from field.awake import waits_for
 from field.together import WITNESS
 from stories.episode import COMMON, Episode, Once
 from stories.lake_data import (ABOVE, BACK, BOARDWALK, COVE, DRIVEN_OFF, FAREWELL, FRONT, GIVE_UP, HER_BANK, INTRO, INTRO_AGAIN,
@@ -105,7 +106,7 @@ class LakeStory(LakeStage):
             return False
         # Wait while someone has a dialogue open, or the short rainbow would pass unseen behind
         # it.
-        return 'wait' if any(self.panel) else True
+        return 'wait' if any(self.panel[i] and self.players[i]['region'] == LAKE and waits_for(self, i) for i in range(2)) else True
 
     def lake_waiting(self):
         """Lapras is along, Suicune is not beaten or has not joined, and someone is at the dock

@@ -9,6 +9,7 @@ place or left between two closed roads.
 """
 from collections import namedtuple
 
+from field.awake import waits_for
 from stories.episode import Episode
 from stories.lake import FIRST, NET
 from stories.north_data import MACHAMP
@@ -79,10 +80,10 @@ class StoryOrder:
             self.order_told = n
             return
         here = [i for i in self.team(0) if not self.offline[i]]
-        if here and not scenes.showing(self) and not any(
+        if here and not scenes.showing(self) and not any((self.fights[i] or waits_for(self, i)) and (
                 self.busy(i) or self.words[i] or self.talk_coming(i) or self.cards_due[i]
                 or self.now-(self.gains[i] or (0, -9))[1] < 8  # the card of a new partner
-                or any(holds(self, i) for holds in hooks('holds')) for i in here):
+                or any(holds(self, i) for holds in hooks('holds'))) for i in here):
             self.order_told = n
             self.big_all(STAGES[n-1].news)
 

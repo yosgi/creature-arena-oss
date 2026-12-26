@@ -9,6 +9,7 @@ from dataclasses import replace
 from math import dist
 
 from activities import shop
+from field.awake import waits_for
 from field.dialogue import ALONE, JOINT, SPENDING
 from field.movement import direction
 from field.together import WITNESS
@@ -705,7 +706,7 @@ class TideStory(TideScenes, DragonPhoto):
     def tide_practice_step(self):
         """The first victory: a word of the friend, and the goal goes on to the gym or Uncle Qiao."""
         if (self.tide_story['active'] and PRACTISED not in self.flags and self.tide_practised()
-            and not any(self.fights) and not any(self.results)):
+            and not any(self.fights) and not any(self.results[i] and waits_for(self, i) for i in range(2))):
             self.flags[PRACTISED] = PRACTISED_NOTE
             self.want_save = True
             if self.tide_cheer and not self.tide_seen_gym() and self.players[0]['region'] == self.players[1]['region'] == TOWN:
