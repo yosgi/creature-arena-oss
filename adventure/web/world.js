@@ -33,8 +33,9 @@ import { hop as speakerHop } from './speakers.js'
 import { fieldSigns, edgeArrow } from './signs.js'
 import { MAPS } from './maps/index.js'
 import {
-  scenery as fixtures, followFox, heel, asideCamera, asidePartner, asideMist
+  scenery as fixtures, followFox, heel, lostInFog, asideCamera, asidePartner, asideMist
 } from './fog_art.js'
+import { dreamBody, dreamHides, dreamRole, bare, hushed, dreamVeil } from './fog_dream.js'
 import * as detail from './map_detail.js'
 import { windowPanes, workshop, decorations, ferryBoat, gymSign } from './places.js'
 import * as weather from './weather.js'
@@ -617,7 +618,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   }
   // The ground trembles a little when something heavy falls or snores.
   if(!indoor) {
-    const tremble=(u,v)=>corner(u,v+meadow.shake(s.scene.trip,u+w/2,v+h/2,t),low)
+    // An upright half may look past the edge of the map (split_view.js): only the trembling is kept on it.
+    const tremble=(u,v)=>{ const by=meadow.shake(s.scene.trip,u+w/2,v+h/2,t); return by?[u,corner(u,v+by,low)[1]]:[u,v] }
     ;[x,y]=tremble(x,y)
     if(other)[other.view.x,other.view.y]=tremble(other.view.x,other.view.y)
   }
@@ -649,8 +651,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   c.translate(-x,-y)
   const budget=()=>built===0 || (built<6 && performance.now()-frameStart<6) ? (built++,true) : (gap(),false)
   if(indoor) { c.drawImage(R.roomImage,0,0); gyms.ground(art,c,R,s.scene,view,t) }
-  else for (let j=Math.floor(y/pixels);j<Math.min(height,y+h)/pixels;j++)
-    for (let i=Math.floor(x/pixels);i<Math.min(width,x+w)/pixels;i++) {
+  else for (let j=Math.max(0,Math.floor(y/pixels));j<Math.min(height,y+h)/pixels;j++)
+    for (let i=Math.max(0,Math.floor(x/pixels));i<Math.min(width,x+w)/pixels;i++) {
       // Draw only a few chunks per frame within the budget, spread over a dozen frames; an arrival is
       // dark until then (world/arrival.js). Whoever runs faster than they come sees the rough ground.
       const img=R.chunks.get(i+','+j) || (bakery() ? askChunk(R,i,j) : budget() ? chunkStep(R,i,j) : null)
@@ -701,9 +703,10 @@ export function drawView(c,s,me,w,h,t,cam) {
       })
     }])
   }
+  const ownTrees=MAPS[index.regionIds?.[region]]?.trees
   const add=(i,j,kind)=>{
     const u=i*tile+12,v=j*tile+21
-    const z=region, n=kind.length>1 ? map.gates.find(g=>g.x===i && g.y===j+1)?.to : Math.floor(rnd(i*99+j)*4)
+    const z=region, n=kind.length>1 ? map.gates.find(g=>g.x===i && g.y===j+1)?.to : kind==='T' && ownTrees ? ownTrees.pick(map.rows,i,j) : Math.floor(rnd(i*99+j)*4)
     const own=detail.house(kind), hides=coverOf(R,kind,n)
     if(hides) front(v,hides[0],u+hides[1],v+hides[2],hides[3],hides[4])
     objects.push([v,()=>{
@@ -808,8 +811,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   }
   if(!indoor) roomAhead(map,pos[me],s.scene.minutes,env)
   // The names over doors and at exits, and the marker on the way to the goal.
+  const alone=bare(s.scene.trip,me), mute=hushed(s.scene.trip)||!!s.scene.trip?.misty?.dream
   const nameOf=z=>index.zones[z]||index.rooms[z-index.zones.length]||''
-  boards.draw(art,c,objects,{map,region,view,t,goal:s.scene.goal,nameOf,
+  boards.draw(art,c,objects,{map,region,view,t,goal:mute?null:s.scene.goal,mute,nameOf,
     people:pos.filter((p,i)=>p&&s.players[i].region===region),big:document.documentElement.classList.contains('big-text'),
     shown:i=>!s.scene.openGates || s.scene.openGates.includes(i)})
   // With several cameras each seat has its marker; a single seat draws only the one in its current
@@ -889,7 +893,7 @@ export function drawView(c,s,me,w,h,t,cam) {
           for(let k=0;k<3;k++){ const d=(t*1.6+k/3)%1; rect(u-8+k*8,v-22+d*20,2,3,'#d6f6ff') }
         }
         // Temperament: heart affectionate, ? curious, ! about to attack, Zz asleep, note playful.
-        if(emote && !hidden) drawEmote(c,emote,u,v,t,25*(size||1)+4)
+        if(emote && !hidden && !mute && !lostInFog(s.scene.trip,me,u,v,pos,s.players,region)) drawEmote(c,emote,u,v,t,25*(size||1)+4)
       }
       if(plain<1) c.restore()
     }])
@@ -905,7 +909,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     // Followers were moved in frame and are only drawn here. People and creatures on the train are
     // drawn with its carriages (town.js); only names and key hints remain here.
     const aboard=!!tour?.rides?.[i]
-    const follower=fresh[i] && !aboard && !mounts.hidesFollower(i,p) && !town.performing(s.scene.trip,i) && !detail.borrowed(s.scene,i) && companions.get('f'+i)
+    const follower=fresh[i] && !aboard && !mounts.hidesFollower(i,p) && !town.performing(s.scene.trip,i) && !detail.borrowed(s.scene,i) && !dreamRole(s.scene.trip,i) && companions.get('f'+i)
     if(follower && !(R.gym && gyms.helping(s.scene,i)) && s.scene.trip?.north?.helper?.[0]!==i) { // a follower helping with a door or rope is drawn by north.js
       const [px,py]=follower.pos, part=egg.actorOf(s,i)
       labels.partner(px,py).forEach(labels.keepFree)
@@ -966,7 +970,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(p.region===region) {
       const high=chair ? 0 : meadow.nameLift(s,i,t) // in the air, or on Snorlax
       outOfWay.bodyAt(i,fresh[i]?placed[i]:pos[i],[a,b])
-      const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : '', tag=co?.tags?.[i]
+      const act=alone ? '' : co?.prompts ? co.prompts[i] : i===me && co ? couchAct : '', tag=co?.tags?.[i]
       const named=tag || (i!==me && !s.solo ? p.name : ''), size=named===tag?14:Math.min(90,String(named).length*7)
       labels.person(a,b,up+high,named?size:0).forEach(labels.keepFree)
       if(work)labels.person(...work.to).forEach(labels.keepFree)  // where they are on the way to
@@ -993,8 +997,9 @@ export function drawView(c,s,me,w,h,t,cam) {
     objects.push([aboard?b+40:chair?chair.sort:work?b+3:p.ride?b+4:b+tide.nearer(i),()=>{
       const b=aboard?pos[i][1]-14:chair?chair.y:work?work.y:aside?aside[1]:pos[i][1]
       const tag=co?.tags?.[i]
-      if (!aboard && !chair && !p.ride && (i===me || tag)) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
-      if(aboard || p.ride){
+      if (!aboard && !chair && !p.ride && (i===me || tag) && !dreamHides(s.scene.trip,i)) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
+      if(dreamRole(s.scene.trip,i) && !indoor)dreamBody(art,c,ids,s.scene.trip,i,a,b,face,p.moving,t)
+      else if(aboard || p.ride){
         // as above; riders are drawn by mounts.js
       }else if(rides[i]){
         const [start,,end]=rides[i], facing=end>start?6:2
@@ -1060,7 +1065,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor)asidePartner(art,objects,me,worn[1-me],t)
   if(!indoor)for(const [n,q] of (joined && cam?.targets || [target]).entries()) if(q)behind.push([q[2],q[3],me+':wild'+n])
   hidden.add(c,objects,behind)
-  objects.push([-2,()=>drawFocus(c,s,me,pos,t,R,co,target,true)])
+  if(!mute&&!alone)objects.push([-2,()=>drawFocus(c,s,me,pos,t,R,co,target,true)])
   const big=document.documentElement.classList.contains('big-text')
   // Behind a counter or at home people stand still and are talked to: their faces count like a trainer's.
   // So do both at a change of shift (scene.gait, life.keeper_view), when one walks to the other's place.
@@ -1074,7 +1079,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   }
   for(const q of faces)labels.person(q[3]*24+12,q[4]*24+12).forEach(labels.keepFree)
   const talk={me,pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big,names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),lift:s.players.map((p,i)=>mounts.lift(p,i))}
-  hints.forEach((q,i)=>{ if(q)q.crowds=bond.crowding(c,s,talk,i) })
+  // In a small room the hint goes under the feet while its trainer speaks: three boxes on top of each other hid the wall.
+  hints.forEach((q,i)=>{ if(q&&(q.crowds=bond.crowding(c,s,talk,i))&&indoor)q.below=true })
   // The float is what somebody with a rod looks at.
   s.scene.lines?.forEach((q,i)=>{ if(q){ const [u,v]=floatAt(q,...pos[i]); labels.keepFree([u-10,v-12,u+10,v+8]) } })
   if(!indoor && hints.some(Boolean))for(const box of detail.houseBoxes(map.buildings))if(box[2]>view.x && box[0]<view.x+view.w && box[3]>view.y && box[1]<view.y+view.h)labels.building(box)
@@ -1095,7 +1101,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   fx.draw(c,view,cam?region:undefined)
   // A room of rooms/ lights itself; everywhere else fx.lighting draws the light of the hour and of
   // windows, lamps and the players' lanterns. life.light only adds the lighthouse and fireflies.
-  const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>R.room?{x:a,y:b-8,r:46,color:'#fff8a3'}:{x:a,y:b-8,r:52,color:'#ffcf94',hand:true})
+  const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>R.room?{x:a,y:b-8,r:46,color:'#fff8a3'}:{x:a,y:b-8,r:look(region).veil?104:52,color:look(region).veil?'#ffe6bf':'#ffcf94',hand:true})
   art.sunlight(0)
   if(R.room) rooms.lighting(c,R.room,[...lamps,...egg.lights(s),...fires])
   else fx.lighting(c,view,{...light,lights:[...lamps,...glows,...fires]})
@@ -1114,10 +1120,10 @@ export function drawView(c,s,me,w,h,t,cam) {
   north.overlay(art,c,s.scene.trip,view,t,ids)
   // Action targets come after the night tint, to be just as clear at night; then the names and signs,
   // over everything that stands in the picture (world/on_top.js), and then what is said.
-  drawFocus(c,s,me,pos,t,R,co,target)
+  if(!mute&&!alone)drawFocus(c,s,me,pos,t,R,co,target)
   paintTop(c)
   if(!indoor)meadow.overlay(art,c,s,view,pos.map((q,i)=>s.players[i].region===region?q:null),t)
-  if(cast)speakerMarks(art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.formNames||map.forms,
+  if(cast)speakerMarks(mute?{...art,rect(){}}:art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.formNames||map.forms,
     escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos,
     // A player's mark floats above their name (1P / 2P).
     player:i=>s.players[i]?.region===region && pos[i] ? [pos[i][0],pos[i][1]-42] : null})
@@ -1144,6 +1150,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   })
   tide.flash(c,view)
   if(!indoor)asideMist(c,me,view,t)
+  if(!indoor)dreamVeil(art,c,s.scene.trip,me,view,pos,t)
   // Raised for a dialogue at the lower edge of a map, the picture ends in the dark behind the box.
   if(!indoor && low && y+h>height+.5) {
     for(let n=0;n<6;n++) rect(x,height-4*n-4,w,4,'rgba(18,38,49,'+(.9-n*.15).toFixed(2)+')')

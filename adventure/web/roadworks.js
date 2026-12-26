@@ -14,12 +14,26 @@ function trestle(c,x,y) {
     for(let u=-12;u<12;u+=8) c.fillRect(x+u,y+v,4,4)
   }
 }
+// One cell of a barrier that runs away from the viewer, across a road to the east or west.
+function rail(c,x,y,end) {
+  c.fillStyle='#0003'; c.fillRect(x-1,y+3,11,BOX)
+  c.fillStyle=edge; c.fillRect(x-5,y-7,10,BOX+(end?4:0))
+  for(let n=0;n<4;n++) { c.fillStyle=n%2?red:cream; c.fillRect(x-4,y-6+n*6,8,6) }
+  c.fillStyle='#fff6'; c.fillRect(x-4,y-6,2,BOX)
+  c.fillStyle='#0002'; c.fillRect(x+2,y-6,2,BOX)
+  if(end) for(const v of [18,24]) { c.fillStyle=edge; c.fillRect(x-5,y+v-1,10,6); c.fillStyle=v>20?cream:red; c.fillRect(x-4,y+v,8,4) }
+  c.fillStyle=edge; c.fillRect(x-5,y+(end?29:9),3,5); c.fillRect(x+2,y+(end?29:9),3,5)
+}
 export function roadworks(c,objects,gate,t) {
   if(!gate) return
   const x=gate.x*BOX+12, y=gate.y*BOX+12
-  for(const n of [-1,0,1]) objects.push([y+8,()=>trestle(c,x+n*26,y)])
-  // The sign stands beside the barrier on the inner side.
-  const u=x+39, v=y+(gate.y<=10?14:-10)
+  // The cells it closes (world/regions.py `fence`): a line across the road.
+  const line=gate.fence||[[gate.x-1,gate.y],[gate.x,gate.y],[gate.x+1,gate.y]], [first,last]=[line[0],line.at(-1)]
+  const across=first[0]===last[0]&&line.length>1, inner=gate.x>32?-1:1
+  if(across) for(const [i,[,b]] of line.entries()) objects.push([b*BOX+20,()=>rail(c,x,b*BOX,i===line.length-1)])
+  else for(const [a] of line) objects.push([y+8,()=>trestle(c,a*BOX+12,y)])
+  // The sign stands beside the barrier; across a road to the east or west behind it, where it hides nobody.
+  const u=across?x-inner*26:last[0]*BOX+27, v=across?first[1]*BOX+12:y+(gate.y<=10?14:-10)
   objects.push([v+9,()=>{
     c.fillStyle='#0003'; c.fillRect(u-7,v+6,14,3)
     c.fillStyle=edge; c.fillRect(u-3,v-8,6,16)

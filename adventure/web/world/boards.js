@@ -139,7 +139,7 @@ function layout(map,nameOf) {
 // objects take [sort, draw]; shown(i) says whether a gate is open now; people are the positions of
 // the trainers here. A board sorts behind trainers close to it, so it never covers them or the hint
 // over their heads, and it turns pale while someone walks behind the house.
-export function draw(art,c,objects,{map,nameOf,shown,goal,region,people,view,t,big}) {
+export function draw(art,c,objects,{map,nameOf,shown,goal,mute,region,people,view,t,big}) {
   const size=sizeOf(big), exits=map.gates[0]?.kind==='exit'
   layout(map,nameOf).forEach((b,i)=>{
     if(b.x<view.x-90||b.x>view.x+view.w+90||b.y<view.y-50||b.y>view.y+view.h+60||!shown(i)||b.house&&!painted(b.house)) return
@@ -162,7 +162,7 @@ export function draw(art,c,objects,{map,nameOf,shown,goal,region,people,view,t,b
     // A name on a house front belongs to the house: sorted behind somebody at its side, the house covered it.
     const sort=exits?-1:b.kind==='door'?b.foot:Math.min(b.foot,...near.map(([,y])=>y-.5))
     const hidden=b.kind==='door'&&people.some(([x,y])=>Math.abs(x-b.x)<50&&y<b.foot-8&&b.foot-y<74)
-    if(b.kind==='gate') objects.push([-3,()=>{ const g=map.gates[i]; c.globalAlpha=.34+.26*Math.sin(t*2.6); put(c,step(b.way),g.x*T+12,g.y*T+12); c.globalAlpha=1 }])
+    if(b.kind==='gate'&&!mute) objects.push([-3,()=>{ const g=map.gates[i]; c.globalAlpha=.34+.26*Math.sin(t*2.6); put(c,step(b.way),g.x*T+12,g.y*T+12); c.globalAlpha=1 }])
     objects.push([sort,()=>{
       if(hidden) c.globalAlpha=.4
       if(b.kind==='gate') {

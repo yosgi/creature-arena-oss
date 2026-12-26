@@ -125,7 +125,7 @@ export function zonePalette(look = {}) {
   // Base colours and ramp parameters of the three path types; the one used is then corrected for
   // contrast below.
   const pathSpec = {
-    dirt: [ground === 'snow' ? mix(BASE.dirt, BASE.snow, .42) : mix(BASE.dirt, land, .12), { at: 3, dark: .075, sat: .04 }],
+    dirt: [ground === 'snow' ? mix(BASE.dirt, BASE.snow, .42) : look.dirt || mix(BASE.dirt, land, .12), { at: 3, dark: .075, sat: look.dirt ? 0 : .04 }],
     // Path on sand: packed, darker and less yellow than the sand.
     packed: [adjust(land, -2, .9, -.045), { at: 3, light: .05, dark: .06, shift: 6 }],
     cobble: [mix(BASE.cobble, land, .06), { at: 3, dark: .11, light: .055, shift: 8, sat: .03 }],

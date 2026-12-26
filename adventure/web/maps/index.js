@@ -37,6 +37,8 @@
 //   gust      (x, y, seconds) => 0-1: how hard it blows there, where the look has wind (wind.js)
 //   stone     (art, c, x, ground y, ink, open, seconds) => draw the stone for fast travel, whose
 //               engraving has the colour `ink`; its light and question mark are common to all
+//   trees     { count, paint(n) => a Pix with the ground point at 72, 128, pick(rows, i, j) => n }: own pictures
+//             for the trees of the map, one for each cell as elsewhere, at most 144 x 140
 //   ferry     true: `scene` draws the boat at the landing stage, places.js does not
 //   moving    [[prop, cell x, cell y, variant]]: pictures that `scene` and `live` draw with E.sprite, so that
 //             they are painted before somebody arrives, like the things of the map

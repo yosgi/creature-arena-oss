@@ -15,7 +15,7 @@ export function afterStep(left, a, b) {
   const step = a && b && a[2] === b[2] ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0
   return step < JUMP ? Math.max(0, left - step) : left
 }
-let bar = null, shown = '', room = '', left = 0, at = null
+let bar = null, shown = '', room = '', left = 0, at = null, part = 0
 
 const free = () => state?.scene.kind === 'field' && !state.fight && pause.hidden && !ui.querySelector('dialog[open]')
   && !inTheDark() && !field.storyActive() && !field.rewardOpen() && !ceremony.active() && !state.players[me].ride
@@ -29,7 +29,11 @@ export function walkHint() {
     left = safeGet('walked.' + code) ? 0 : ENOUGH
     at = null
   }
-  if (!left) return show('')
+  // In a part of a story somebody else's feet walk, or nobody's: said again to whoever has to, never to the other.
+  const dream = state.scene.trip?.misty?.dream, may = !dream?.placed || dream.walks.includes(me)
+  if (dream?.placed && may && part !== dream.at) { if (!part) left = ENOUGH; part = dream.at }
+  if (!dream) part = 0
+  if (!left || !may) { at = null; return show('') }
   const on = free(), p = state.players[me]
   const now = on ? [...p.pos, p.region] : null
   left = afterStep(left, at, now)

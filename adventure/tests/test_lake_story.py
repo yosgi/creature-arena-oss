@@ -423,7 +423,7 @@ class Starfall(unittest.TestCase):
         f.cross(0,next(g for g in GATES[LAKE] if g['to']==woods))
         self.assertEqual(woods,f.players[0]['region'])
         # Being there does not open the roads farther out.
-        self.assertFalse(any(f.gate_open(woods,g['to']) for g in GATES[woods] if g['to']!=LAKE))
+        self.assertFalse(any(f.gate_open(woods,g['to']) for g in GATES[woods] if g['kind']=='gate' and g['to']!=LAKE))
 
     def test_suicune_visibility_after_reload(self):
         from tempfile import TemporaryDirectory

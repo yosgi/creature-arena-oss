@@ -56,6 +56,7 @@ import * as bond from './world/bond.js'
 import * as egg from './world/eggs.js'
 import { edgeRoom } from './field/hud_edges.js'
 import { placeCard } from './field/card_place.js'
+import { bare } from './fog_dream.js'
 // The drawing interface that game.js, couch.js and tests take from field.js (art.js takes initWorld
 // / draw from world.js directly).
 export {fx,storyForms,companionStep,splitCamera,focusPlan,couchCamera,couchPrompt} from './world.js'
@@ -379,6 +380,10 @@ export function update(s,me) {
     return
   }
   $('ui').classList.toggle('indoors',indoor)
+  const away=bare(state.scene.trip,seat)
+  $('ui').classList.toggle('veiled',away)
+  // On a shared screen the photo button belongs to the page around both.
+  try{ if(parent!==window) parent.document.body.toggleAttribute('data-veiled'+seat,away) }catch{}
   if(stood?.[0]===p.region && Math.hypot(stood[1]-x,stood[2]-y)>JUMP) { shut(); unsaid=true }
   stood=[p.region,x,y]
   if(lastWarp!==null && a.warped!==lastWarp) { markArrival(); unsaid=true }

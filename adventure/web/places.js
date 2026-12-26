@@ -402,7 +402,7 @@ export function decorations(art,look,t,x,y,w,h,fences,env,blow) {
   if(look.decor==='rails') rails(art,x,y,w,h,look.rails??30)
   if(look.decor==='lane') lanterns(art,x,y,w,h,t)
   if(look.decor==='canals') bridgeLamps(art,x,y,w,h,t)
-  if(look.fog) {
+  if(look.fog && !look.veil) { // look.veil: the map brings its own fog (maps/fog_woods_fog.js)
     // Chapter four: a thin veil of mist and a few bands drifting sideways (one rectangle and some
     // ellipses, cheap).
     rect(x,y,w,h,'#e4edf01a')
@@ -412,7 +412,7 @@ export function decorations(art,look,t,x,y,w,h,fences,env,blow) {
     }
   }
   const p=look.particles, snow=p==='snow', fire=p==='embers', leaves=p==='leaves', petals=p==='petals'
-  if(look.mist) {
+  if(look.mist && !look.veil) {
     for(let i=0;i<8;i++) {
       const a=x+((t*7+rnd(i)*w*1.6)%(w*1.6))-.3*w
       oval(a,y+rnd(i+80)*h,w*.38,12+8*Math.sin(i+t*.3),'#ebfaff0c')

@@ -243,6 +243,26 @@ class EveryTalk(Two):
             f.act(1, action, value)
         self.assertEqual('tide_departure', f.panel[1][0])
 
+    def test_no_way_out_closes_a_talk_of_any_story(self):
+        """The key for the way out, pressed before the page shows a talk that has just opened. Every talk told once,
+        also one that each reads for themselves, with a friend and alone; and nobody else's page either."""
+        for solo in (False, True):
+            f = self.start()
+            f.solo = solo
+            for key, once in sorted(registry.ONCE.items()):
+                for i in ((0,) if solo else (0, 1)):
+                    with self.subTest(key=key, seat=i, solo=solo), mock.patch.object(
+                            Field, 'says_once', lambda f, i, key, ticket: True):
+                        self.again()
+                        for n in ((0,) if solo else (0, 1)):
+                            f.open_talk(n, key)
+                        was = list(f.panel)
+                        for action in ('interact', 'site', 'move'):
+                            if f.held(i):
+                                continue
+                            f.act(i, action, 0 if action == 'interact' else [100, 100] if action == 'move' else key)
+                            self.assertEqual(was, f.panel, action)
+
 
 class Restart(Rooms):
     async def test_it_stays_so_after_a_restart(self):

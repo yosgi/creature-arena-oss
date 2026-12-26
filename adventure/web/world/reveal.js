@@ -88,7 +88,9 @@ export function begin(view, t) {
         states.set(key, s)
         if (!s.k || !is.share) return
         let shot = null
-        objects.push([is.first - .01, () => { shot = take(c, n, x - W * big / 2, y - FEET * big, big) }], [is.last + .01, () => {
+        // Always after the body itself: someone who walks up to a row ends a hair above its depth, and a picture
+        // taken without them would be laid over them and wipe them out.
+        objects.push([Math.max(is.first - .01, (y + is.first) / 2), () => { shot = take(c, n, x - W * big / 2, y - FEET * big, big) }], [is.last + .01, () => {
           if (!shot) return
           const [img, w, h, px, py] = shot
           c.save()

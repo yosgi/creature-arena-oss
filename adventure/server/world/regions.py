@@ -58,6 +58,33 @@ seas.carve(MAPS, REGION_INDEX)
 MAPS.extend(interior(i) for i in range(len(ROOMS)))
 
 
+def fence(z, gate, widest=7):
+    """The cells of the roadworks fence at a closed road: a line across the road through its exit, over everything
+    one can walk on. Where the open ground beside the road is wider than that, only the road itself. Other ways
+    out, such as the door of a house at the road, and the cells around them stay free."""
+    rows, x, y = MAPS[z]['rows'], gate['x'], gate['y']
+    keep = {(g['x']+a, g['y']+b) for g in GATES[z] if g is not gate for a in (-1, 0, 1) for b in (-1, 0, 1)}
+    gap = min((x, 'x'), (WIDTH-1-x, 'x'), (y, 'y'), (HEIGHT-1-y, 'y'))
+    dx, dy = (0, 1) if gap[1] == 'x' else (1, 0)
+
+    def line(ground):
+        out = [(x, y)]
+        for step in (-1, 1):
+            n = 1
+            while rows[y+dy*step*n][x+dx*step*n] in ground and (x+dx*step*n, y+dy*step*n) not in keep:
+                out.append((x+dx*step*n, y+dy*step*n))
+                n += 1
+        return sorted(out)
+    whole = line(PASSABLE)
+    return whole if len(whole) <= widest else line('=+')
+
+
+for zone in range(OUTDOORS):
+    for road in GATES[zone]:
+        if road['kind'] == 'gate' and road['to'] in ROADWORKS and zone not in ROADWORKS:
+            road['fence'] = fence(zone, road)
+
+
 def counter_cell(z):
     """Where one stands to buy in this shop."""
     return tuple(MAPS[z].get('room', {}).get('counter', COUNTER))

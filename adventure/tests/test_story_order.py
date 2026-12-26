@@ -174,6 +174,10 @@ class StoryOrder(unittest.TestCase):
                 z = f.players[0]['region']
                 if goal['id'] == 'maple':
                     break
+                if goal['id'] == 'fog_tag':  # something to look at on the way out, no part of its own
+                    for row in f.seen:
+                        row['fog_tag'] = 1
+                    continue
                 if goal['z'] == z:
                     part = next(parts, None)
                     self.assertIsNotNone(part, (done, goal))

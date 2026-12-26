@@ -32,7 +32,7 @@ class Both:
         self.menus = [None, None]  # when their page last said that a menu is open
         self.stays = [-99, -99]  # when they wanted to leave the map while a talk waited
         self.reading = [None, None]  # (talk, ticket) of the open page with words said only once
-        self.reading_since = [0, 0]
+        self.page_open = [None, None]  # the open page of a talk told once, for both or for one, and since when
         self.told_now = {}  # ticket: whether that page holds words said only once
         self.by_hand = False  # while something a trainer pressed is carried out
         self.hand_page = None  # the page they pressed it in
@@ -181,10 +181,12 @@ class Both:
                     self.note_read(i, was[0])
         for i in range(2):
             panel = self.panel[i]
+            if not panel or not self.page_open[i] or self.page_open[i][0] != panel:
+                self.page_open[i] = (panel, self.now) if panel and panel[0] in once_talks() else None
             if panel and panel != self.reading[i] and self.for_both(panel[0]):
                 host = i if self.listen[i] is None else self.listen[i]
                 if self.says_once(host, *panel):
-                    self.reading[i], self.reading_since[i] = panel, self.now
+                    self.reading[i] = panel
                     if host == i:
                         self.owe_friend(i, panel[0])
         self.gathering = {key: at for key, at in self.gathering.items()
@@ -199,8 +201,11 @@ class Both:
             self.want_save = True
 
     def presses_past(self, i, action):
-        """Whether this press was meant for the map, where a talk has just opened."""
-        fresh = self.reading[i] != self.panel[i] or self.now-self.reading_since[i] < FRESH
-        return (action in CUTS or action == 'move' and fresh) and bool(self.panel[i]) and self.for_both(self.panel[i][0]) and (
-            not self.has_read(i, self.panel[i][0])
-            and self.says_once(i if self.listen[i] is None else self.listen[i], *self.panel[i]))
+        """Whether this press was meant for the map, where a talk told only once has just opened: also one that each
+        reads for themselves, and also when playing alone. Closed like that, it would count as read."""
+        panel = self.panel[i]
+        if not panel or panel[0] not in once_talks():
+            return False
+        fresh = not self.page_open[i] or self.page_open[i][0] != panel or self.now-self.page_open[i][1] < FRESH
+        return (action in CUTS or action == 'move' and fresh) and (
+            not self.has_read(i, panel[0]) and self.says_once(i if self.listen[i] is None else self.listen[i], *panel))

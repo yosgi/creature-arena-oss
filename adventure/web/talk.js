@@ -109,12 +109,13 @@ export function createTalk(press, seats = () => []) {
         ;[a, b] = [a, b].map(one => ({ ...one, pad: true, picks: one.picks && { ...one.picks, keys: { ...own, leave: one.picks.out === 'start' ? 'Start' : 'X' } } }))
       }
       const at = Math.min(a.stage, a.rows.length - 1), [who, ...text] = a.rows[at].split('\n')
-      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.pad, b.pad, a.mirror, b.mirror, a.picks, b.picks, a.focus, b.focus, !!a.face, a.speaker])
+      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.pad, b.pad, a.mirror, b.mirror, a.hush, a.picks, b.picks, a.focus, b.focus, !!a.face, a.speaker])
       if (key === drawn) {
         if ((a.early || b.early) && performance.now() < litAt) finish(box), litAt = 0
         return
       }
       drawn = key
+      box.classList.toggle('hushed', !!a.hush)
       const by = a.speaker || { kind: 'person', name: who, color: '' }
       dress(box, box.firstChild, name, by, by.mark, spoke !== by.kind + by.name)
       spoke = by.kind + by.name
