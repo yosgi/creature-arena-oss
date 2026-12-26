@@ -11,19 +11,92 @@ from math import dist
 from field.together import AWAY
 from i18n import say
 from stories.fog_data import (
-    BELLS, GATHERED, HAIR, HEARD, HOME, LEAD, MATE_GRACE, MAY_GO, PATIENCE, RUNG, SENT_HOME, STRAYS, THIN,
+    BELLS, ENTER, GATHERED, GRANNY, HAIR, HEARD, HOME, LEAD, LOST_AT, MATE_GRACE, MAY_GO, PATIENCE, RUNG, SENT_HOME, STRAYS, THIN,
     TUFTS, WOODS)
 from world.places import heading
-from world.regions import center
+from world.regions import TILE, center
+
+
+# The mist that takes them: it rises over the whole picture, they are somewhere else under it, and it lifts.
+COVER, HOLD, LIFT = 1.7, .9, 2.2
+CROSSING = 20  # seconds the two may read before it rises in any case
+ENTRY, BY_THE_BRIDGE = (5, 24), 9*TILE  # nobody is taken from further inside, as in a save from before
+PARTED = {LEAD: (30, 22), GRANNY: (10, 14)}  # some steps from each of the two talks
 
 
 class FogApart:
     """Mixed into FogStory."""
 
     def init_fog_apart(self):
+        self.fog_parting = {}  # seat -> since when the mist takes this trainer
+        self.fog_came = None  # since when the two are on the way in together
         self.fog_waited = [None, None]  # since when each trainer has been done and waits
         self.fog_going = [False, False]  # who may have the other talk as well
         self.fog_rung = None  # (when, seat, bell) of the last bell while apart
+
+    # ---- How they lose each other ----
+    def fog_crossing(self):
+        """The two have come off the bridge side by side, and the mist has not taken them yet."""
+        return self.fog_came is not None
+
+    def fog_lost(self, i):
+        """This trainer has said the words at the bridge, and still stands there."""
+        p = self.players[i]
+        return bool(ENTER in self.seen[i] and 'fog_parted' not in self.seen[i] and not self.fog_met(i)
+                    and p['region'] == WOODS and dist(p['pos'], center(*ENTRY)) < BY_THE_BRIDGE and self.fog_free(i))
+
+    def fog_halt(self, i):
+        """The feet only: Field.stop would also close what this trainer still reads."""
+        self.paths[i].clear()
+        self.walk_to[i] = self.errand[i] = self.axis[i] = None
+        self.dash[i] = False
+        self.players[i]['moving'] = False
+
+    def fog_part(self, here):
+        together = self.solo or len(here) == 2
+        if self.fog_came is None and together and not any(ENTER in self.seen[i] for i in here) and all(map(self.fog_free, here)):
+            self.fog_came = self.now
+        late = self.fog_came is not None and self.now-self.fog_came > CROSSING
+        for i in here:
+            if i not in self.fog_parting and (self.fog_lost(i) or late and 'fog_parted' not in self.seen[i]):
+                # Whoever has come with them is taken at the same time, also while still reading.
+                for n in here if self.fog_came is not None else (i,):
+                    if 'fog_parted' not in self.seen[n]:
+                        self.fog_parting.setdefault(n, self.now)
+                        self.fog_halt(n)
+        if self.fog_came is not None and not self.fog_parting and not together:
+            self.fog_came = None  # one of them has gone back or lost the connection
+        for i, at in list(self.fog_parting.items()):
+            if self.now-at >= COVER and 'fog_parted' not in self.seen[i]:
+                self.fog_carry(i)
+            if self.now-at >= COVER+HOLD+LIFT:
+                del self.fog_parting[i]
+
+    def fog_carry(self, i):
+        """Under the white: one is in the middle of the wood, the other at its edge."""
+        p, q = self.players[i], self.players[1-i]
+        self.seen[i]['fog_parted'] = 1
+        self.fog_came = None
+        self.want_save = True
+        for n in (0, 1):
+            self.changes[n] += 1
+        if p['region'] != WOODS or self.fights[i] or dist(p['pos'], center(*ENTRY)) > BY_THE_BRIDGE:
+            return
+        place = LEAD if i == 0 else GRANNY
+        other = GRANNY if place == LEAD else LEAD
+        near = lambda key: q['region'] == WOODS and not self.solo and dist(q['pos'], center(*PARTED[key])) < 8*TILE
+        if HEARD[place] in self.flags and HEARD[other] not in self.flags or near(place) and not near(other):
+            place, other = other, place
+        self.fog_halt(i)
+        p.update(pos=center(*PARTED[place]), face=4, moving=False)
+        if self.solo:
+            self.fog_halt(1)
+            q.update(region=WOODS, pos=center(*PARTED[other]), moving=False)
+        self.notice(i, LOST_AT[place])
+
+    def fog_swept(self, i):
+        """Nobody walks while the mist covers everything."""
+        return i in self.fog_parting and self.now-self.fog_parting[i] < COVER+HOLD
 
     def fog_waits(self, i):
         """This trainer has had a talk and the other one is still to come."""

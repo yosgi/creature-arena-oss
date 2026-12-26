@@ -23,7 +23,7 @@ from math import dist
 from field.dialogue import ALONE, JOINT
 from i18n import Line, say
 from stories.episode import Episode, Once
-from stories.fog_apart import FogApart
+from stories.fog_apart import COVER, HOLD, FogApart
 from stories.fog_dream import EGGS, FogDream
 from stories.fog_data import (  # some of these names are used by other modules
     AGAIN, ARGUE_LINES, ASIDE, ASIDE_LINES, ASK_LINES, BAY, BELL, BELLS, BRIDGE, CARDS, CHANGE, COMBED, DETOUR,
@@ -39,7 +39,9 @@ from world.regions import TILE, cell, center
 JOINT[CHANGE] = (STRAIGHT, DETOUR)
 JOINT[BRIDGE] = ((STRAIGHT, DETOUR), (AGAIN, STAY))
 ALONE.update((BRIDGE, CHANGE))
-SETTLES = 12  # seconds until the last words of the ending are on the screen at the latest
+STILL = {STRAIGHT: 6, DETOUR: 9}  # seconds the last words of an ending stay before the box goes by itself
+QUIET = 5  # and those in which nothing else shows on the map after it
+SETTLES = 20  # seconds until the last words of the ending are on the screen at the latest
 # Seconds each act is worth watching (web/fog_art.js).
 SHOWS = {'fade': 6.5, 'home': SETTLES, 'settle': 3, 'sit': 6, **dict.fromkeys(STRAYS, 3)}
 VERBS = {'fog_str': '送它回去', 'fog_tuf': '捡起来', 'fog_kno': '敲一下', 'fog_tag': '看看'}
@@ -66,7 +68,6 @@ def register(places):
         spot(key, WOODS, x, y, name, 'story', transient=True)
 
 BEFORE_HER = frozenset({(7, 22), (6, 22), (8, 22), (9, 22), (7, 21), (7, 23), (8, 23)})  # kept free at the bridge
-CROSSING = 20  # seconds the two may read before the mist closes in any case
 BRIDGE_REACH = 74  # so one talks to her from two cells away
 
 
@@ -80,10 +81,10 @@ class FogStory(FogApart, FogDream):
         self.fog_stroke = -9  # time of the last stroke, for the drawing
         self.fog_acts = {}  # what is shown just now: name -> its data and `at`, when it began
         self.fog_brought = 0  # who led the fox to the bridge
+        self.fog_quiet = -1  # until when the map keeps still after an ending
         self.fog_settled = True  # the ending is read: she sleeps, or the fox has lain down
         self.fog_pairs = {}  # ticket -> whether the friend stood beside when this talk opened
         self.init_fog_apart()
-        self.fog_crossing = None  # until when the two are still side by side on the way in
         self.init_fog_dream()
 
     def fog_seats(self):
@@ -118,17 +119,9 @@ class FogStory(FogApart, FogDream):
         """The two cannot see each other: the story runs, the talks are not both over, and both
         are in the woods.
         """
-        return (self.fog_on() and THIN not in self.flags and not self.fog_crossing
+        return (self.fog_on() and THIN not in self.flags and not self.fog_crossing()
                 and all(p['region'] == WOODS for p in self.players))
 
-    def fog_cross(self, here):
-        """The two come off the bridge side by side, and the mist takes them while they talk: when one of them
-        closes the talk, or after CROSSING seconds."""
-        if self.fog_crossing and (len(here) < 2 or self.now > self.fog_crossing
-                                  or not all(q and q[0] == ENTER for q in self.panel)):
-            self.fog_crossing = None
-            for i in here:
-                self.changes[i] += 1
 
     def fog_met(self, i):
         """Which talk this trainer had."""
@@ -298,7 +291,7 @@ class FogStory(FogApart, FogDream):
         """
         if z != WOODS or not self.fog_on() or WON in self.flags:
             return 0
-        return 1 if THIN in self.flags or self.fog_crossing else 2
+        return 1 if THIN in self.flags or self.fog_crossing() else 2
 
     def fog_view(self, i):
         z = self.players[i]['region']
@@ -459,11 +452,11 @@ class FogStory(FogApart, FogDream):
                 if self.fog_can_dream(i, ticket):
                     rows, buttons = ASK_LINES, [[AGAIN, '让他们再见一面'], [STAY, '就这样陪陪它']]
                 elif self.fog_stay:
-                    rows, buttons = (('旁白', '雾面狐趴在婆婆脚边，下巴搁在她的鞋上。'),), []
+                    rows, buttons = (('旁白', '雾面狐趴在婆婆脚边，下巴搁在她的鞋上。'), *self.fog_after(end)), []
                 else:
                     rows = (('旁白', '雾面狐听出了你的脚步，走过来，把下巴搁在你的鞋上。'),)
             elif end:
-                rows = (('旁白', '栖婆婆靠着桥栏睡得正香，雾面狐枕着她的膝盖，耳朵动了动。'),)
+                rows = (('旁白', '栖婆婆靠着桥栏睡得正香，雾面狐枕着她的膝盖，耳朵动了动。'), *self.fog_after(end))
             elif not route:
                 title, rows, more = '桥边', ARGUE_LINES, BRIDGE
                 if len(set(self.fog_cast())) == 1:
@@ -505,16 +498,27 @@ class FogStory(FogApart, FogDream):
             buttons = [['comb', '梳一下毛' if n == 0 else '再梳一下']] if n < TANGLES else []
         elif key == ENDING:
             title = '湖东雾桥'
-            rows, more = (DETOUR_END, DETOUR) if end == DETOUR else (STRAIGHT_END, STRAIGHT)
+            rows = DETOUR_END if end == DETOUR else STRAIGHT_END
+            self.told_long(i, 'fog_ending', ticket)  # so the page tells when its last words are on the screen
         if more and self.fog_more[i] == key:
             rows = MORE[more]
-            if key == ENDING and len(self.flags.get(HAIR, '')) == len(TUFTS):
-                rows = (*HAIR_END[more], *rows[:2])
         elif more:
-            buttons = [*buttons, ['more', '再待一会儿' if more == DETOUR else '再聊聊']]
+            buttons = [*buttons, ['more', '再聊聊']]
+        still = {'hush': STILL[end]} if key == ENDING else {}
         return self.story_panel(dict(ticket=ticket, id=key, title=title,
                                      text=self.fog_lines(rows, me), buttons=buttons, form=form,
-                                     level=0))
+                                     level=0, **still))
+
+    def fog_after(self, end):
+        """What is said when somebody comes to the two once more, after the ending."""
+        hair = HAIR_END[end] if len(self.flags.get(HAIR, '')) == len(TUFTS) else ()
+        return (*hair, *MORE[end])[:2]
+
+    def fog_hushed(self):
+        """The last words of an ending and the quiet after them: the map shows no marks (web/fog_dream.js)."""
+        if any(q and q[0] == ENDING for q in self.panel):
+            self.fog_quiet = self.now+QUIET
+        return self.now < self.fog_quiet
 
     def fog_resolve(self, i, key, cmd):
         p = self.players[i]
@@ -619,7 +623,8 @@ class FogStory(FogApart, FogDream):
         if self.fog_stay and not self.fog_settled:
             reading = any(self.panel[i] and self.panel[i][0] == ENDING or self.owes(i, ENDING)
                           for i in self.fog_seats() if not self.offline[i])
-            if not reading or self.now-self.fog_acts.get('home', dict(at=-99))['at'] > SETTLES:
+            told = any(q and q[0] == ENDING and self.at_end[i] and self.at_end[i][0] == q[1] for i, q in enumerate(self.panel))
+            if not reading or told or self.now-self.fog_acts.get('home', dict(at=-99))['at'] > SETTLES:
                 self.fog_settled = True
                 self.fog_act('settle')
 
@@ -636,6 +641,10 @@ class FogStory(FogApart, FogDream):
         out = dict(t=round(self.now, 2), acts=self.fog_acts)
         if self.fog_dream:
             out['dream'] = self.fog_dream_view()
+        if self.fog_parting:
+            out['part'] = {str(n): 'rise' if self.now-at < COVER+HOLD else 'lift' for n, at in self.fog_parting.items()}
+        if self.fog_hushed():
+            out['hush'] = True
         if self.fog_rung:
             out['rung'] = [round(self.fog_rung[0], 2), self.fog_rung[1]]
         return out
@@ -695,10 +704,7 @@ class FogStory(FogApart, FogDream):
             self.invite = None
         if self.fog_mate_at is None:
             self.fog_mate_at = [self.now, self.now]
-        self.fog_cross(here)
-        if (len(here) == 2 and not self.fog_crossing and not any(ENTER in self.seen[i] for i in here)
-                and all(self.fog_free(i) for i in here)):
-            self.fog_crossing = self.now+CROSSING
+        self.fog_part(here)
         for i in here:
             self.fog_mate_at[1-i] = self.now
             if ENTER not in self.seen[i] and self.fog_free(i):
@@ -731,15 +737,20 @@ class FogStory(FogApart, FogDream):
     def fog_notice_tag(self, here):
         """Whoever comes near the new ditch after the ending sees the tag."""
         for i in here:
+            if self.reads(i, TAG) or self.has_read(i, TAG):
+                self.seen[i].setdefault(TAG, 1)
+        if any(q and q[0] == TAG for q in self.panel):
+            return  # one talk for both (field/both.py)
+        for i in here:
             if (not self.seen[i].get(TAG) and self.fog_tag_near(i) and self.fog_free(i) and not self.fog_dream
                 and not self.players[i].get('ride')):
                 self.seen[i][TAG] = 1
                 self.want_save = True
-                self.fog_tell(i, TAG)
+                return self.fog_tell(i, TAG)
 
-    def fog_tag_near(self, i):
+    def fog_tag_near(self, i, cells=3.5):
         p = self.players[i]
-        return p['region'] == WOODS and dist(p['pos'], center(SPOTS[TAG]['x'], SPOTS[TAG]['y'])) < 3.5*TILE
+        return p['region'] == WOODS and dist(p['pos'], center(SPOTS[TAG]['x'], SPOTS[TAG]['y'])) < cells*TILE
 
 
 def visible_to(field, i, key):
@@ -770,7 +781,7 @@ EPISODE = Episode(
         FADE: Once(still=lambda f, i: FOX not in f.flags, mark='fogStory'),
         GROOM: Once(still=lambda f, i: f.fog_follow() is not None),
         ENDING: Once(ready=from_the_start),
-        TAG: Once(first=lambda f, i, ticket: f.tells_long(ticket), near=lambda f, i: f.fog_tag_near(i)),
+        TAG: Once(first=lambda f, i, ticket: f.tells_long(ticket), near=lambda f, i: f.fog_tag_near(i, 9)),
     },
     again={
         BRIDGE: 'the two talk there until the way is chosen',
@@ -786,7 +797,7 @@ EPISODE = Episode(
     actions_here=lambda f, i, z: f.fog_dream_buttons(i, z),
     act=lambda f, i, action, value: f.fog_dream_act(i, action, value),
     bars=lambda f, i, gate: bool(f.fog_dream_role(i)),
-    seated=lambda f, i: f.fog_dream_still(i),
+    seated=lambda f, i: f.fog_dream_still(i) or f.fog_swept(i),
     eggs=EGGS,
     start=lambda f: f.init_fog(),
     walls=lambda f, z: f.fog_walls(z),

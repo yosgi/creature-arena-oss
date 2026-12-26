@@ -46,6 +46,8 @@ END2 = dict(DETOUR, **FOX, fog_found0='1', fog_found1='1', fog_combed='3', fog_e
 
 SCENES = {
     'fog-enter': woods(5, 24, seen=False, keep=True),
+    'fog-enter-dusk': woods(5, 24, hour=18, seen=False, keep=True),
+    'fog-enter-rain': woods(5, 24, hour=11, sky='小雨', seen=False, keep=True),
     'fog-lead': woods(30, 20, APART, x2=10, y2=14),
     'fog-granny': woods(8, 13, APART, x2=30, y2=22),
     'fog-strays': woods(27, 19, MET, x2=10, y2=14),
@@ -58,6 +60,8 @@ SCENES = {
     'fog-ditch': woods(44, 42, dict(DETOUR, fog_found0='1', fog_found1='1')),
     'fog-home1': woods(12, 24, dict(STRAIGHT, **FOX, fog_lead_gone='1', fog_combed='3')),
     'fog-home2': woods(12, 24, dict(DETOUR, **FOX, fog_found0='1', fog_found1='1', fog_combed='3')),
+    'fog-home1-rain': woods(12, 24, dict(STRAIGHT, **FOX, fog_lead_gone='1', fog_combed='3'), hour=11, sky='小雨'),
+    'fog-home2-dusk': woods(12, 24, dict(DETOUR, **FOX, fog_found0='1', fog_found1='1', fog_combed='3'), hour=18),
     'fog-tag': woods(45, 43, END2, seen=False, keep=True),
     'fog-dream': woods(9, 23, END2, lead='celebi'),
     'fog-dream-night': woods(9, 23, END2, hour=22, lead='celebi'),

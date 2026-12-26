@@ -34,6 +34,11 @@ FIRST = {
     DEWY: (('珠姨', '来得正好，帮我看看，这罐雾满了没有？'), ('A', '……这不是水吗？'), ('珠姨', '睡醒了叫水，没睡醒叫雾。')),
     EAR: (('阿耳', '嘘——你听！'), ('B', '……什么也没有呀？'), ('阿耳', '对呀！刚才还有的！')),
 }
+# Auntie Dewy where she has neither net nor jar beside her.
+FIRST_ELSE = {
+    'wet': (('珠姨', '来，往里站，别淋着。'), ('A', '您也在躲雨？'), ('珠姨', '我来收雾的。雾没来，雨倒来了。')),
+    'noon': (('珠姨', '坐会儿吧，雾还睡着呢。'), ('A', '雾也要睡觉？'), ('珠姨', '中午最爱睡。我呀，就等它醒。')),
+}
 LINES = {
     WICK: {'bell': ('这只铃三天没上油，嗓子就哑了。跟我一样。', '雾一薄，铃声反倒走不远。它得有东西托着。'),
            'lamp': ('灯我擦三遍。一遍给路人，一遍给飞虫，一遍给我自己看。',),
@@ -104,7 +109,8 @@ class FogFolk:
 
     def fog_folk_panel(self, i, key, ticket):
         if self.told_long(i, key, ticket):
-            rows = self.fog_beside(i, ticket, FIRST[key])
+            doing = self.fog_posts.get(key, self.fog_post(key))[1]
+            rows = self.fog_beside(i, ticket, FIRST_ELSE.get(doing, FIRST[key]) if key == DEWY else FIRST[key])
         else:
             if ticket not in self.fog_said_now:
                 doing = self.fog_posts.get(key, self.fog_post(key))[1]

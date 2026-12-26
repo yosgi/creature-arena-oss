@@ -1,14 +1,18 @@
 // Easter egg 6 of the misty woods (server/stories/fog_dream.py): an evening that comes back. Here: who
 // is drawn as whom, the white that covers the change, and the mist in which the fox finds its way by
 // the sound of the comb. Everything follows `trip.misty.dream`; only fading is remembered, per camera.
+import { PLAYER_COLORS } from './speakers.js'
 import { granny, leaf, lyingFox, comb } from './fog_art.js'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = k => { k = clamp(k); return k * k * (3 - 2 * k) }
 export const dreamOf = trip => trip?.misty?.dream || null
 // The part trainer i plays once everybody has changed places under the white.
 export const dreamRole = (trip, i) => { const d = dreamOf(trip); return d?.placed && d.seats[i] || null }
+// An ending is being told, or has just been: no marks, arrows, hearts or hints on the map.
+export const hushed = trip => !!trip?.misty?.hush
+
 // Whether the ring round their feet is left out: nobody walks there.
-export const dreamHides = (trip, i) => { const role = dreamRole(trip, i); return !!role && (role === 'granny' || !['walk', 'left'].includes(dreamOf(trip).phase)) }
+export const dreamHides = (trip, i) => { const role = dreamRole(trip, i); return !!role && !dreamOf(trip).walks?.includes(i) }
 
 // When a phase, and a knock, was first seen here: the state comes only a few times a second.
 const begun = new Map()
@@ -24,16 +28,18 @@ export function dreamBody(art, c, ids, trip, i, x, y, face, moving, t) {
   const d = dreamOf(trip), role = d.seats[i]
   if (role === 'fox' && ['back', 'walk'].includes(d.phase)) art.sprite(ids.hazefox, x, y, face, moving ? 'Walk' : 'Idle', 1.15, t, false, true)
   if (role === 'little' || role === 'second') {
-    // The place in front that waits for it: first one step off, then the right one.
-    const [i0, j0] = d.phase === 'walk' ? [31, 20] : [30, 20], u = i0 * 24 + 12, v = j0 * 24 + 12, k = (t * .7) % 1
-    if (role === 'little' && ['walk', 'left'].includes(d.phase)) {
-      c.save(); c.strokeStyle = '#fff3c4'; c.lineWidth = 1.6
+    // The place that waits for each of them, a ring in the colour of the player: in front first one step off, then
+    // the right one; on the left for the second.
+    const set = d.there?.includes(i), [i0, j0] = role === 'second' ? [28, 20] : d.phase === 'walk' ? [31, 20] : [30, 20]
+    if (!set && ['walk', 'left'].includes(d.phase)) {
+      const u = i0 * 24 + 12, v = j0 * 24 + 12, k = (t * .7) % 1
+      c.save(); c.strokeStyle = PLAYER_COLORS[i]; c.lineWidth = 1.6
       for (const n of [k, (k + .5) % 1]) { c.globalAlpha = Math.sin(n * Math.PI) * .9; c.beginPath(); c.ellipse(u, v + 2, 7 + n * 11, 3 + n * 4.5, 0, 0, 7); c.stroke() }
       c.restore()
     }
     // In front it holds its breath and grows a little, like the big one.
-    const proud = role === 'little' && d.phase === 'home' ? .08 + Math.max(0, Math.sin(t * 2.2)) * .08 : 0
-    art.sprite(ids.koffing, x, y + (moving ? Math.sin(t * 9) * 1.5 : Math.sin(t * 2 + i) * 1.5), role === 'little' && d.phase === 'home' ? 0 : face, 'Idle', .52 + proud)
+    const proud = d.phase === 'home' ? .08 + Math.max(0, Math.sin(t * 2.2)) * .08 : 0
+    art.sprite(ids.koffing, x, y + (moving ? Math.sin(t * 9) * 1.5 : Math.sin(t * 2 + i) * 1.5), set || d.phase === 'home' ? 0 : face, 'Idle', .52 + proud)
   }
 }
 
@@ -72,18 +78,20 @@ export function dreamVeil(art, c, trip, me, view, pos, t) {
     carried = { at: from.at.map((v, n) => v + (home.at[n] - v) * k), t }
     comb(art, carried.at[0] + [0, -11, -14, -11, 0, 11, 14, 11][home.face], carried.at[1] - 8)
   }
-  if (!d && !old) return
-  const a = old || { white: 0, blind: 0, dusk: 0, gold: 0, t }, dt = clamp(t - a.t, 0, .1)
+  const part = trip?.misty?.part?.[me]
+  if (!d && !old && !part) return
+  const a = old || { sweep: 0, white: 0, blind: 0, dusk: 0, gold: 0, t }, dt = clamp(t - a.t, 0, .1)
   a.t = t
   const phase = d?.phase, evening = d?.kind === 'fog_evening', mine = !d || d.seats[me] !== undefined
   const near = (value, goal, seconds) => goal > value ? Math.min(goal, value + dt / seconds) : Math.max(goal, value - dt / seconds)
-  a.white = near(a.white, mine && (phase === 'back' || phase === 'forth') ? 1 : 0, phase ? 1.5 : 1.1)
+  a.sweep = near(a.sweep, part === 'rise' ? 1 : 0, part === 'rise' ? 1.45 : 2)
+  a.white = near(a.white, mine && (phase === 'back' || phase === 'forth') ? 1 : 0, phase === 'back' ? (evening ? 1.4 : .7) : phase === 'forth' ? 1.5 : .8)
   if (mine && evening && d.placed && phase === 'back') a.blind = 1
   else if (phase !== 'walk') a.blind = near(a.blind, 0, 2.2)
   a.dusk = near(a.dusk, mine && d?.placed && phase !== 'dawn' && phase !== 'forth' ? (evening ? 1 : .45) : 0, 1.8)
   a.gold = near(a.gold, mine && phase === 'dawn' ? 1 : 0, 1.8)
   covers.set(me, a)
-  if (!d && a.white + a.blind + a.dusk + a.gold < .01) { covers.delete(me); return }
+  if (!d && !part && a.sweep + a.white + a.blind + a.dusk + a.gold < .01) { covers.delete(me); return }
   const { x, y, w, h } = view
   if (a.dusk) { const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, `rgba(196,96,86,${.3 * a.dusk})`); g.addColorStop(1, `rgba(66,52,104,${.3 * a.dusk})`); c.fillStyle = g; c.fillRect(x, y, w, h) }
   if (a.gold) { c.fillStyle = `rgba(255,232,178,${.3 * a.gold})`; c.fillRect(x, y, w, h) }
@@ -129,6 +137,22 @@ export function dreamVeil(art, c, trip, me, view, pos, t) {
       const u = pos[fox][0] + Math.cos(t * 1.7) * 26, v = pos[fox][1] - 20 + Math.sin(t * 2.3) * 9
       c.globalAlpha = .9; art.glow(u, v, 9, '#a8e88a99'); art.oval(u, v, 1.6, 1.6, '#f4ffe2')
     }
+    c.restore()
+  }
+  // The mist wells up from below until nothing is left of the bridge, and thins out everywhere at once.
+  if (a.sweep) {
+    c.save()
+    const thick = ease(a.sweep)
+    if (part === 'rise') {
+      const top = 1.25 - a.sweep * 1.55, g = c.createLinearGradient(0, y + h * top, 0, y + h * (top + .3))
+      g.addColorStop(0, '#eef2ee00'); g.addColorStop(1, '#eef2ee')
+      c.fillStyle = g; c.fillRect(x - 1, y - 1, w + 2, h + 2)
+      c.fillStyle = '#f7faf6'
+      for (let n = 0; n < 9; n++) {
+        const u = x + ((n * 137 + t * (18 + n % 3 * 9)) % 997 / 997) * w, v = y + h * (top + .16 + (n * 71 % 100) / 100 * .22)
+        c.globalAlpha = .55 * Math.min(1, a.sweep * 3); c.beginPath(); c.ellipse(u, v, w * .13, h * .05, 0, 0, 7); c.fill()
+      }
+    } else { c.globalAlpha = thick; c.fillStyle = '#eef2ee'; c.fillRect(x - 1, y - 1, w + 2, h + 2) }
     c.restore()
   }
   if (a.white) { c.save(); c.globalAlpha = ease(a.white); c.fillStyle = '#eef2ee'; c.fillRect(x - 1, y - 1, w + 2, h + 2); c.restore() }

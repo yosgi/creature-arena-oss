@@ -20,8 +20,10 @@ from world.regions import TILE, center, route
 
 LOST = (15, 24)  # where the fox comes out of the wood, that evening
 KNEES = (8, 22)
-REAR, REAR_MATE = (30, 15), (32, 15)  # the smallest starts behind all the others
+REAR, REAR_MATE = (30, 15), (28, 15)  # the smallest starts behind all the others
 AHEAD, PLACE = (31, 20), (30, 20)  # where it stops at first, and where it should be
+SIDE = (28, 20)  # the place of the second one, on the left
+TARDY = 6  # seconds the first one in place stands there before the second goes by itself
 IDLE = 25  # seconds without a step after which the fox or the little one walks on by itself
 LONGEST = 80  # seconds after which it does in any case
 STRAY_FAR = {EVENING: 8.5*TILE, FRONT: 5.5*TILE}  # and as soon as it is about to walk out of the scene
@@ -86,7 +88,7 @@ def home_again(f, scene):
 P, M = eggs.PARTNER, eggs.MATE
 EVENING_STEPS = (
     eggs.run(unseen('fox')), eggs.go(P, 9, 21), eggs.face(P, 'west'), eggs.pose(P, 'spin', 1), eggs.sound('legendIntro'),
-    eggs.run(back(EVENING)), eggs.wait(1.9), eggs.together(eggs.hide(P), eggs.hide(M)), eggs.run(placed), eggs.wait(.9),
+    eggs.run(back(EVENING)), eggs.wait(1.7), eggs.together(eggs.hide(P), eggs.hide(M)), eggs.run(placed), eggs.wait(.4),
     eggs.run(phase('walk')), eggs.run(told), eggs.wait(.2), eggs.run(until(KNEES)),
     eggs.run(phase('home')), eggs.wait(.8), eggs.line('granny', '……是你的脚步声。'), eggs.wait(.4),
     eggs.line('granny', '走了好远吧。来，不用赶路了。'), eggs.run(phase('comb')), eggs.wait(6.5),
@@ -97,10 +99,11 @@ EVENING_STEPS = (
     eggs.face('fox', 'south'), eggs.wait(.8), eggs.go('fox', 27, 24), eggs.wait(.2))
 FRONT_STEPS = (
     eggs.run(unseen('weezing')), eggs.go(P, 31, 21), eggs.face(P, 'north'), eggs.pose(P, 'spin', 1), eggs.sound('legendIntro'),
-    eggs.run(back(FRONT)), eggs.wait(1.9), eggs.together(eggs.hide(P), eggs.hide(M)), eggs.run(placed),
-    eggs.run(appear('weezing')), eggs.wait(.9),
+    eggs.run(back(FRONT)), eggs.wait(.9), eggs.together(eggs.hide(P), eggs.hide(M)), eggs.run(placed),
+    eggs.run(appear('weezing')), eggs.wait(.3),
     eggs.run(phase('walk')), eggs.run(told), eggs.wait(.2), eggs.run(until(AHEAD)),
     eggs.line('weezing', '挡歪了。——往左一点。'), eggs.run(phase('left')), eggs.wait(.2), eggs.run(until(PLACE)),
+    eggs.wait(.1), eggs.run(until(SIDE)),
     eggs.run(phase('home')), eggs.line('weezing', '对，就这儿。'), eggs.wait(1.8), eggs.mark(),
     eggs.run(phase('forth')), eggs.wait(1.5), eggs.run(unseen('weezing')), eggs.run(home_again),
     eggs.together(eggs.show(P, 31, 21), eggs.show(M, 33, 20)), eggs.emote(P, 'heart'), eggs.wait(1.2))
@@ -184,20 +187,23 @@ class FogDream:
         else:
             seats = {by: 'little', **({j: 'second'} if joins else {})}
         self.fog_dream = dict(kind=kind, phase='back', at=self.now, seats=seats, id=scene['id'], back={}, knock=-9, knocks=0,
-                              hers=self.now, step=self.now, since=self.now, led=0)
+                              hers=self.now, since=self.now, step={n: self.now for n in seats},
+                              led={n: 0 for n in seats}, there=[])
         for n in seats:
             self.stop(n)
 
     def fog_dream_place(self):
         """Under the white, everybody goes to where they were on that evening."""
         d = self.fog_dream
-        spots = dict(fox=LOST, granny=(7, 22), little=REAR, second=REAR_MATE)
+        spots = dict(fox=LOST, granny=(7, 22), little=REAR, second=SIDE if self.solo else REAR_MATE)
         for n, role in d['seats'].items():
             p = self.players[n]
             self.stop(n)
             d['back'][n] = [*p['pos'], p.get('face', 0)]
             p.update(pos=center(*spots[role]), face={'fox': 2, 'granny': 6}.get(role, 0), moving=False)
-        d.update(since=self.now, step=self.now, hers=self.now)
+        if self.solo and d['kind'] == FRONT:
+            d.update(there=[1], placed_at=self.now)  # playing alone, the companion is in place already
+        d.update(since=self.now, step={n: self.now for n in d['seats']}, hers=self.now)
 
     def fog_dream_over(self):
         d, self.fog_dream = self.fog_dream, None
@@ -210,31 +216,39 @@ class FogDream:
         if d['kind'] == EVENING and self.fog_dreamt():
             self.flags[LEAF] = '1'
 
-    def fog_dream_lead(self):
-        """The seat that has to arrive."""
-        return next(n for n, role in self.fog_dream['seats'].items() if role in ('fox', 'little'))
+    def fog_dream_seat(self, there):
+        """The seat that has to arrive at this place, or None."""
+        roles = ('second',) if there == SIDE else ('fox', 'little')
+        return next((n for n, role in self.fog_dream['seats'].items() if role in roles), None)
 
     def fog_dream_arrived(self, there):
-        d, n = self.fog_dream, self.fog_dream_lead()
+        d, n = self.fog_dream, self.fog_dream_seat(there)
+        if n is None or there == SIDE and n in d['there']:
+            return True
         p, goal = self.players[n], center(*there)
-        if p['moving'] and not d['led']:
-            d['step'] = self.now
+        if p['moving'] and not d['led'][n]:
+            d['step'][n] = self.now
         far = dist(p['pos'], goal)
         if far <= (26 if there == KNEES else 13) or p['region'] != WOODS:
             self.stop(n)
             if there == KNEES:
                 p['face'] = 2
-            d.update(step=self.now, led=0)
+            elif there != AHEAD:
+                p['face'] = 0
+                d['there'].append(n)
+                d.setdefault('placed_at', self.now)
+            d['step'][n], d['led'][n] = self.now, 0
             return True
         lost = far > STRAY_FAR[d['kind']]
-        # Close to her the fox walks the last steps by itself; and so does the little one that has moved and stopped
-        # beside the place.
-        found = far <= HERS if there == KNEES else far <= BESIDE and not p['moving'] and d['step'] > d['at']+.2
-        if lost or found or self.now-d['step'] > IDLE or self.now-d['since'] > LONGEST:
-            d['led'] = self.now+(1.2 if lost else 60)
-        elif self.now > d['led']:
-            d['led'] = 0
-        if d['led']:
+        # Close to her the fox walks the last steps by itself; and so does a little one that has moved and stopped
+        # beside its place.
+        found = far <= HERS if there == KNEES else far <= BESIDE and not p['moving'] and d['step'][n] > d['at']+.2
+        tardy = there == SIDE and d['there'] and self.now-max(d['step'][n], d['placed_at']) > TARDY
+        if lost or found or tardy or self.now-d['step'][n] > IDLE or self.now-d['since'] > LONGEST:
+            d['led'][n] = self.now+(1.2 if lost else 60)
+        elif self.now > d['led'][n]:
+            d['led'][n] = 0
+        if d['led'][n]:
             self.axis[n] = None
             if not self.paths[n]:
                 self.paths[n] = route(p['pos'], goal, WOODS, True, self.walls(n, WOODS))
@@ -259,6 +273,8 @@ class FogDream:
         if not s or s['id'] != d['id'] or s['home'] is not None:
             self.fog_dream_over()  # it ended early
             return True
+        if d['kind'] == FRONT and d['phase'] in ('walk', 'left'):
+            self.fog_dream_arrived(SIDE)  # the two may take their places in any order
         if d['kind'] == EVENING and d['phase'] == 'walk':
             hers = next((n for n, role in d['seats'].items() if role == 'granny'), None)
             alone = self.solo or hers is None or self.now-d['hers'] > 5
@@ -273,7 +289,7 @@ class FogDream:
     def fog_dream_still(self, i):
         """Sits as the old woman, or only watches."""
         role, d = self.fog_dream_role(i), self.fog_dream
-        return bool(role and (role == 'granny' or d['phase'] not in ('walk', 'left')))
+        return bool(role and (role == 'granny' or i in d['there'] or d['phase'] not in ('walk', 'left')))
 
     def fog_dream_buttons(self, i, z):
         if z != WOODS or self.fog_dream_role(i) != 'granny' or self.solo or self.fog_dream['phase'] != 'walk':
@@ -289,11 +305,12 @@ class FogDream:
             if self.fog_dream_buttons(i, WOODS):
                 self.fog_knock(i)
             return True
-        if action in ('axis', 'move') and self.fog_dream['led'] and i == self.fog_dream_lead():
+        if action in ('axis', 'move') and self.fog_dream['led'][i]:
             return True
         return action not in ALLOWED
 
     def fog_dream_view(self):
         d = self.fog_dream
         return dict(kind=d['kind'], phase=d['phase'], at=round(d['at'], 2), knock=round(d['knock'], 2), solo=self.solo,
-                    seats={str(n): role for n, role in d['seats'].items()}, placed=bool(d['back']))
+                    seats={str(n): role for n, role in d['seats'].items()}, placed=bool(d['back']),
+                    there=list(d['there']), walks=[n for n in d['seats'] if not self.fog_dream_still(n)])

@@ -13,6 +13,7 @@ from unittest import mock
 from field.wild import Field
 from rooms.session import Adventure
 from stories import chapter4, fog
+from stories.fog_apart import PARTED
 from stories.fog import (
     ASIDE, BEFORE_HER, BRIDGE, COMBED, DETOUR, DITCH, END, ENDING, ENTER, FADE, FOUND, FOX, GRANNY, GROOM, HEARD,
     HOLLOW, LEAD, PRINTS, ROUTE, START, STRAIGHT, THIN, THIN_TALK, WON, WOODS,
@@ -106,6 +107,15 @@ class Helpers(unittest.TestCase):
         for i in seats:
             if self.panel(i) == ENTER:
                 self.shut(i)
+        self.lift()
+
+    def lift(self, dt=.1):
+        """Until the mist that takes them has lifted again."""
+        for _ in range(round(8/dt)):
+            if not self.f.fog_parting:
+                return
+            self.f.tick(dt)
+        self.fail('the mist never lifts')
 
     def hidden(self, i):
         v = self.g.view(i)
@@ -222,8 +232,22 @@ class Apart(Helpers):
         self.tick(3)
         self.assertFalse(self.hidden(0) or self.hidden(1))
         self.shut(1)
+        # It rises first: nobody vanishes or jumps before it covers the whole picture.
+        self.assertFalse(self.hidden(0) or self.hidden(1))
+        self.assertEqual({'0': 'rise', '1': 'rise'}, f.fog_stage_view(0)['part'])
+        self.assertLess(dist(f.players[0]['pos'], f.players[1]['pos']), 60)
+        self.tick(2)
         self.assertTrue(self.hidden(0) and self.hidden(1))
+        self.assertEqual({'0': 'rise', '1': 'rise'}, f.fog_stage_view(0)['part'])
+        self.lift()
         self.assertEqual(ENTER, self.panel(0))  # the other reads on
+        self.apart_for_real()
+
+    def apart_for_real(self):
+        f = self.f
+        self.assertEqual([center(*PARTED[LEAD]), center(*PARTED[GRANNY])], [list(p['pos']) for p in f.players])
+        for i in (0, 1):
+            self.assertIn('fog_parted', f.seen[i])
 
     def test_the_mist_does_not_wait_for_a_slow_reader(self):
         f = self.f
@@ -231,8 +255,32 @@ class Apart(Helpers):
             self.put(i, (ENTRY[0]+i, ENTRY[1]))
         self.tick()
         self.assertFalse(self.hidden(0))
-        self.tick(21)
+        self.tick(23)
         self.assertTrue(self.hidden(0) and self.hidden(1))
+        self.lift()
+        self.apart_for_real()
+        self.shut(0)
+        self.shut(1)
+        self.assertEqual({}, f.fog_parting)  # and not a second time
+
+    def test_the_mist_takes_them_at_every_step_size(self):
+        for solo in (False, True):
+            for dt in (.1, .075, 1/30, .025):
+                with self.subTest(solo=solo, dt=dt):
+                    self.g = self.game(solo=solo)
+                    f = self.f = self.g.field
+                    for i in (0, 1):
+                        self.put(i, (ENTRY[0]+i, ENTRY[1]))
+                    f.tick(dt)
+                    f.act(0, 'dismiss', None)
+                    f.tick(dt)
+                    self.assertTrue(f.fog_parting)
+                    f.act(0, 'axis', [1, 0])
+                    self.lift(dt)
+                    self.assertLess(dist(f.players[0]['pos'], center(*PARTED[LEAD])), 6*24)
+                    if not solo:  # a companion or a friend who is offline comes after, out of sight
+                        self.assertLess(dist(f.players[1]['pos'], center(*PARTED[GRANNY])), 30)
+                    self.assertTrue(self.hidden(0))
 
     def test_one_who_drops_out_on_the_bridge_leaves_no_crossing(self):
         f = self.f
@@ -241,7 +289,72 @@ class Apart(Helpers):
         self.tick()
         f.offline[1] = True
         self.tick()
-        self.assertIsNone(f.fog_crossing)
+        self.assertFalse(f.fog_crossing())
+        self.shut(0)
+        self.lift()
+        self.assertEqual(center(*PARTED[LEAD]), list(f.players[0]['pos']))
+        f.offline[1] = False
+        self.put(1, ENTRY)  # back at the bridge: the mist takes them there, to the other place
+        self.tick()
+        self.shut(1)
+        self.lift()
+        self.apart_for_real()
+
+    def test_one_who_drops_out_under_the_mist(self):
+        f = self.f
+        for i in (0, 1):
+            self.put(i, (ENTRY[0]+i, ENTRY[1]))
+        self.tick()
+        self.shut(0)
+        f.offline[1] = True
+        self.lift()
+        self.assertEqual(center(*PARTED[LEAD]), list(f.players[0]['pos']))
+        self.assertTrue(self.hidden(0))
+        f.offline[1] = False
+        self.tick(1)
+        self.assertEqual({}, f.fog_parting)
+        self.assertTrue(self.hidden(0) and self.hidden(1))
+
+    def test_who_comes_later_is_put_where_nobody_is(self):
+        for first in (0, 1):
+            with self.subTest(first=first):
+                self.setUp()
+                f = self.f
+                self.put(1-first, (58, 24), LAKE)
+                self.enter((first,))
+                self.assertIn('fog_parted', f.seen[first])
+                self.assertNotIn('fog_parted', f.seen[1-first])
+                self.enter((1-first,))
+                self.apart_for_real()
+
+    def test_a_restart_in_the_middle_takes_them_after_all(self):
+        def crossing():
+            for i in (0, 1):
+                self.put(i, (ENTRY[0]+i, ENTRY[1]))
+            self.tick()
+            self.shut(0)
+            self.assertTrue(self.f.fog_parting)
+        f = self.reload(crossing)
+        for i in (0, 1):
+            f.panel[i] = None
+        self.tick()
+        self.assertTrue(f.fog_parting)
+        self.lift()
+        self.assertEqual(ENTER, self.panel(1))  # what was not read to the end is told again first
+        self.shut(1)
+        self.lift()
+        self.apart_for_real()
+
+    def test_nobody_is_taken_from_the_middle_of_the_wood(self):
+        """A save from before the mist took anybody."""
+        f = self.f
+        f.flags[START] = '1'
+        for i, xy in enumerate(((30, 20), (39, 24))):
+            f.seen[i][ENTER] = 1
+            self.put(i, xy)
+        self.tick(3)
+        self.assertEqual({}, f.fog_parting)
+        self.assertEqual(center(30, 20), list(f.players[0]['pos']))
 
     def test_nothing_about_the_partner_reaches_the_client(self):
         f = self.f
@@ -631,6 +744,28 @@ class Telling(Helpers):
         self.assertIn('先回桥上看看她', f.actions(0)['text'])
         self.pick(0, DETOUR)  # after the extra lines the choice is still there
         self.assertEqual(DETOUR, f.flags[ROUTE])
+
+    def test_an_ending_is_quiet(self):
+        """Nothing to choose, no marks on the map; what else they say waits for a later visit."""
+        for how in (self.straight, self.detour):
+            with self.subTest(how.__name__):
+                self.setUp()
+                f = self.f
+                how()
+                a = f.actions(0)
+                self.assertEqual([], a['buttons'])
+                self.assertGreater(a['hush'], 3)
+                self.assertTrue(f.fog_stage_view(0)['hush'])
+                for i in (0, 1):
+                    if f.panel[i]:
+                        self.shut(i)
+                self.tick(1)
+                self.assertTrue(f.fog_stage_view(0)['hush'])
+                self.tick(fog.QUIET+.5)
+                self.assertNotIn('hush', f.fog_stage_view(0))
+                self.look(0, BRIDGE)
+                self.assertNotIn('more', dict(f.actions(0)['buttons']))
+                self.assertGreater(len(f.actions(0)['dialogue']), 1)
 
     def test_marks_and_goals_say_what_to_do(self):
         f = self.f

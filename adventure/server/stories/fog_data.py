@@ -75,6 +75,11 @@ ENTER_ALONE = (
     ('me', '喂——？……有人吗？'),
     ('旁白', '雾从桥底涌上来。喊出去的话，一声也没有回来。'),
 )
+# When the mist lifts, and nobody else is there.
+LOST_AT = {
+    LEAD: '……这不是桥头。前面有嗡嗡的声音。',
+    GRANNY: '……这不是桥头。有人在喊谁的名字。',
+}
 # me: the one who went there.
 LEAD_LINES = (
     ('双弹瓦斯', '这儿是我们的家。——对，我们的。小家伙们一出浓雾，气都喘不匀。'),
@@ -175,7 +180,7 @@ MORE = {
         ('旁白', '两个人在桥上陪它待了一会儿。'),
     ),
 }
-# Said first behind "talk more" of the ending, by whoever gathered all the hair of the fox.
+# Said first when they come to the two once more after the ending, by whoever gathered all the hair of the fox.
 HAIR_END = {
     STRAIGHT: (('comb', '路上捡的这几撮毛，也放在她手边吧。'),),
     DETOUR: (('comb', '这几撮毛，也放在梳子旁边吧。'),),
@@ -228,5 +233,5 @@ NOW_YOU = {
     'fox': '你的眼睛看不清，前面一片白。嗒——，声音从桥那边来。',
     'granny': '它就在雾里。敲两下梳背，它就知道是你。',
     'little': '你是最小的那只。前面空着一个位置，挡上去。',
-    'second': '你也是小瓦斯弹。跟着最小的那只，往前去。',
+    'second': '你也是小瓦斯弹。左边也空着一个位置，和它一起挡上去。',
 }

@@ -145,6 +145,8 @@ class Tag(Helpers):
         self.put(1, (46, 42))
         self.tick()
         self.assertEqual([TAG, TAG], [self.panel(0), self.panel(1)])
+        self.assertEqual(f.actions(0)['dialogue'], f.actions(1)['dialogue'])  # one talk, listened to by both
+        self.assertEqual(1, len({f.panel[i][1] for i in (0, 1)}))
         text = f.actions(0)['text']
         self.assertIn('又是那伙人', text)
         self.assertIn('小岚：', text)
