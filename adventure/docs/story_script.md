@@ -351,10 +351,12 @@
 > **搭建情况（第 10、11 场）**：已搭好，规则在 `server/stories/lake.py`、`lake_stage.py`，台词和格子在 `lake_data.py`。
 > 走上西段栈道，水君才出现；读完战后的话，电龙回去，再听见泉眼那边的声音。网边的黑衣人从芦苇里走出来，打赢后往东走掉；
 > 两根木桩各有一个绳结，亲手解开，路才放行。【新加】的两句已放进去。
-> 水君来之前，水圈和光从小岛一路过来，镜头先往湖上抬。电龙站在原地，等两人走远才回灯塔。
-> **没有画面、只有台词**：水君踏水走来和走开、电龙走回去、拉普拉斯游出去再掉头。
+> 水圈和光先从小岛过来，水君跟在后面踏水走来，停在两人面前。打完以后，电龙从东边沿栈道跑来，电光劈在水上，水君转身走回湖心，
+> 走出画面才消失。电龙走近一步碰碰口袋，再慢慢往东走，没人看得见了才回灯塔。拉普拉斯解开以后游出去、掉头、靠岸，背低下来。
+> 三只都是现成的走路画面，路线和时间由服务器给（`lake_walks.py`），重启后从那一步接着演。
+> 没有灯塔合照的队伍，电龙不碰口袋，而是回头望潮汐镇。那句「谢啦，电龙」在它转身要走时说，和听见泉眼的声音在同一段对话里。
 >
-> *English summary: scenes 10 and 11 are playable step by step. The walks of Suicune and Ampharos and the swim of Lapras are told, not shown yet.*
+> *English summary: scenes 10 and 11 are playable step by step. Suicune, Ampharos and Lapras really walk and swim; nobody appears or vanishes in sight.*
 
 ### 彩蛋 5 · 跳得最高的鲤鱼王
 
@@ -366,10 +368,11 @@
 
 后来它长成了暴鲤龙再回来，会把头低到栈道边，让小鲤鱼王们从它背上跳过去。
 
-> **搭建情况（彩蛋 5）**：上面这段没有做。同一个位置做了一条原创的大鱼「满月」，就是浮伯和沉叔等了十一年的那条
-> （`server/stories/lake_folk.py`）。湖水变清以后，晴天白天走到栈道东段，每天跳一次：第一次板高，第二次到栏杆，第三次越过栈道。
-> 每跳一次，柱子上多一道刻痕。三次以后，两兄弟说了十一年来的第一句话。不看谁走在前面。
-> *English summary: easter egg 5 as written is not built. An original fish, Full Moon, jumps there instead.*
+> **搭建情况（彩蛋 5）**：已搭好（`server/stories/lake_carp.py`，画面在 `web/maps/starfall_lake_carp.js`）。拉普拉斯获救以后，
+> 晴天白天、浮伯和沉叔都在钓鱼时，在栈道东段按一下就跳。离开星落湖再来，或者到第二天，算下一次。每跳一次，柱子上多一道刻痕。
+> 和剧本不同的地方：钓鱼的人不鼓掌，只转过头、蹦一下、冒个音符（不加新的手部动作）；第三次以后，浮伯和沉叔说了十一年来的第一句话。
+> 暴鲤龙下到南边的水里，把背放低，三条小鲤鱼王依次跳过去。
+> *English summary: easter egg 5 is built. The anglers hop instead of clapping, and the third jump makes the two brothers speak again.*
 
 ## 第 12 场 · 走散
 
