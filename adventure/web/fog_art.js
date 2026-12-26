@@ -434,16 +434,25 @@ export function scenery(art, objects, list, view, t) {
 // ---- The other side: in solo play, cut to where the partner is ----
 // Mist covers the view, the place changes under full cover, and it clears; the same on the way
 // back.
-const COVER = .45, asides = new Map()
+const COVER = .8, CLEAR = 1, asides = new Map()
 export function asideCamera(trip, me, cx, cy, t) {
   const want = trip?.aside || null
   let a = asides.get(me)
   if (!a) { if (!want) return [cx, cy]; asides.set(me, a = { at: null, next: want, since: t }) }
   if (String(want) !== String(a.next)) { a.next = want; a.since = t }
   if (a.at !== a.next && t - a.since >= COVER) { a.at = a.next; a.since = t; }
-  a.k = a.at === a.next ? Math.max(0, 1 - (t - a.since) / .7) : Math.min(1, (t - a.since) / COVER)
+  a.k = a.at === a.next ? Math.max(0, 1 - (t - a.since) / CLEAR) : Math.min(1, (t - a.since) / COVER)
   if (!a.at && !a.next && !a.k) { asides.delete(me); return [cx, cy] }
   return a.at ? [a.at[0] * 24 + 26, a.at[1] * 24 + 34, true] : [cx, cy] // true: the story leads the camera
+}
+// Where the fog of the map has to open for it (maps/fog_woods_live.js).
+export const asideSpot = me => { const at = asides.get(me)?.at; return at && [at[0] * 24 + 26, at[1] * 24 + 12] }
+// While the two are apart: whether (x, y) lies in the closed fog, where nobody sees a mark either.
+const SEEN = 112
+export function lostInFog(trip, me, x, y, pos, players, region) {
+  if (trip?.fog !== 2) return false
+  const near = q => q && Math.hypot(q[0] - x, q[1] - y) < SEEN
+  return !near(asideSpot(me)) && !pos.some((q, i) => players[i]?.region === region && near(q))
 }
 // The separated partner is masked in this state; show them standing there, listening.
 export function asidePartner(art, objects, me, look, t) {

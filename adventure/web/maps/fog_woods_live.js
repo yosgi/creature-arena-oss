@@ -1,6 +1,7 @@
 // What moves in the Misty Woods: bells, dripping nets, lamps, and the wisps along the ground. It also
 // gathers for the fog (fog_woods_fog.js) where it has to open.
 import { fog } from './fog_woods_fog.js'
+import { asideSpot } from '../fog_art.js'
 
 const T = 24, U = x => x * T + 12, V = y => y * T + 21
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
@@ -94,6 +95,8 @@ export function scene(E) {
 // Called for this map in place of the plain mist (life.js `weather`), after lamps and night.
 // While the two are apart a lamp is only a pale spot far away: nothing beside it can be made out.
 export const veil = (c, trip, view, t, slot) => {
+  const other = asideSpot(slot)
+  if (other) opens.push([other[0], other[1] - 10, 0, 1]) // the story shows somebody there (fog_art.js)
   const thick = trip.fog ?? 0, k = thick === 2 ? .2 : 1
   for (const [x, y, r, s] of lit) opens.push([x, y, r * (k < 1 ? .5 : 1), s * k])
   lit.length = 0
