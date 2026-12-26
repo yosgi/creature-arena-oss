@@ -547,6 +547,21 @@ class AsleepTest(BayStoryTest):
         self.assertEqual(FAREWELL, seen[-1])
         self.assertLess(f.now-begun, AWAY+sum(bay_data.SCENES[k] for k in ('rain', 'plank', 'part'))+5)
 
+    def test_the_goal_is_the_farewell_until_it_is_over(self):
+        f = self.f
+        self.enter(0, 1)
+        self.calm()
+        f.flags[bay_data.PHOTO] = '1'  # they were in the hold already
+        for _ in range(3):
+            self.assertEqual([GYARADOS]*2, [f.goal(i)['id'] for i in (0, 1)])
+            self.assertIsNotNone(f.goal_way(0))
+            self.run_for(1)
+        self.put(0, *next((x, y) for y, row in enumerate(MAPS[HOLD]['rows']) for x, c in enumerate(row) if c in PASSABLE), z=HOLD)
+        self.assertEqual(GYARADOS, f.goal(0)['id'])
+        del f.flags[bay_data.PHOTO]
+        f.flags[bay_data.BYE] = '1'
+        self.assertEqual(BOX, f.goal(0)['id'])
+
 
 class BeamTest(BayStoryTest):
     def test_lanes_end_on_houses_and_spare_villagers(self):

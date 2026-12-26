@@ -315,12 +315,14 @@ class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade, BayGround):
 
     def bay_goal_here(self, home):
         """In the bay, while things are not settled, point at the next step here first."""
-        return GYARADOS if home == BAY and not self.bay_over() else None
+        return GYARADOS if home == BAY and (not self.bay_over() or self.bay_phase() == 'rain') else None
 
     def bay_goal(self):
         """The aunt at the entrance before anyone asked, then the place still to rescue, then
-        Gyarados, and at last the hold of the wreck.
+        Gyarados, also until it has said goodbye, and at last the hold of the wreck.
         """
+        if self.bay_phase() == 'rain':
+            return dict(id=GYARADOS, name='栈桥边的暴鲤龙')
         if self.bay_calm():
             return dict(id=BOX, name='沉船底舱，看看黑衣人留下了什么')
         if (self.bay_phase() in ('before', 'burn') and TALK not in self.flags
