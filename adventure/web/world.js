@@ -810,9 +810,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   }
   if(!indoor) roomAhead(map,pos[me],s.scene.minutes,env)
   // The names over doors and at exits, and the marker on the way to the goal.
-  const still=hushed(s.scene.trip)
+  const mute=hushed(s.scene.trip)||!!s.scene.trip?.misty?.dream
   const nameOf=z=>index.zones[z]||index.rooms[z-index.zones.length]||''
-  boards.draw(art,c,objects,{map,region,view,t,goal:still?null:s.scene.goal,nameOf,
+  boards.draw(art,c,objects,{map,region,view,t,goal:mute?null:s.scene.goal,mute,nameOf,
     people:pos.filter((p,i)=>p&&s.players[i].region===region),big:document.documentElement.classList.contains('big-text'),
     shown:i=>!s.scene.openGates || s.scene.openGates.includes(i)})
   // With several cameras each seat has its marker; a single seat draws only the one in its current
@@ -892,7 +892,7 @@ export function drawView(c,s,me,w,h,t,cam) {
           for(let k=0;k<3;k++){ const d=(t*1.6+k/3)%1; rect(u-8+k*8,v-22+d*20,2,3,'#d6f6ff') }
         }
         // Temperament: heart affectionate, ? curious, ! about to attack, Zz asleep, note playful.
-        if(emote && !hidden && !hushed(s.scene.trip)) drawEmote(c,emote,u,v,t,25*(size||1)+4)
+        if(emote && !hidden && !mute) drawEmote(c,emote,u,v,t,25*(size||1)+4)
       }
       if(plain<1) c.restore()
     }])
@@ -1064,7 +1064,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor)asidePartner(art,objects,me,worn[1-me],t)
   if(!indoor)for(const [n,q] of (joined && cam?.targets || [target]).entries()) if(q)behind.push([q[2],q[3],me+':wild'+n])
   hidden.add(c,objects,behind)
-  if(!still)objects.push([-2,()=>drawFocus(c,s,me,pos,t,R,co,target,true)])
+  if(!mute)objects.push([-2,()=>drawFocus(c,s,me,pos,t,R,co,target,true)])
   const big=document.documentElement.classList.contains('big-text')
   // Behind a counter or at home people stand still and are talked to: their faces count like a trainer's.
   // So do both at a change of shift (scene.gait, life.keeper_view), when one walks to the other's place.
@@ -1118,10 +1118,10 @@ export function drawView(c,s,me,w,h,t,cam) {
   north.overlay(art,c,s.scene.trip,view,t,ids)
   // Action targets come after the night tint, to be just as clear at night; then the names and signs,
   // over everything that stands in the picture (world/on_top.js), and then what is said.
-  if(!still)drawFocus(c,s,me,pos,t,R,co,target)
+  if(!mute)drawFocus(c,s,me,pos,t,R,co,target)
   paintTop(c)
   if(!indoor)meadow.overlay(art,c,s,view,pos.map((q,i)=>s.players[i].region===region?q:null),t)
-  if(cast)speakerMarks(still?{...art,rect(){}}:art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.formNames||map.forms,
+  if(cast)speakerMarks(mute?{...art,rect(){}}:art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.formNames||map.forms,
     escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos,
     // A player's mark floats above their name (1P / 2P).
     player:i=>s.players[i]?.region===region && pos[i] ? [pos[i][0],pos[i][1]-42] : null})
