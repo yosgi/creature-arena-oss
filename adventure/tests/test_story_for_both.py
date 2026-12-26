@@ -1,0 +1,344 @@
+"""What the story tells once is read by both trainers and by each of them once, whatever one of them does
+just then (field/both.py)."""
+import dataclasses
+import unittest
+from unittest import mock
+
+from field.both import WAIT
+from field.dialogue import WORD
+from field.together import AWAY
+from field.wild import Field
+from stories import home_gyms, ranch, registry
+from test_gyms import field as gym_field
+from test_unread_talks import Talks as Rooms
+from world.regions import OUTDOORS, TOWN, Z, center
+
+RANCH, MEADOW, HOUSE = Z('ranch'), Z('windmill_meadow'), OUTDOORS
+STEP = .075
+KEYS = sorted(key for key, once in registry.ONCE.items() if once.both)
+RESULT = dict(kind='wildResult', result='victory', key='rattata', level=2)
+KINDS = ('free', 'result', 'evolution', 'words', 'fishing', 'menu', 'resident', 'elsewhere', 'offline')
+
+
+def page(f, i):
+    key, ticket = f.panel[i]
+    if key == WORD:
+        return f.word_panel(i, ticket)
+    return f.story_panel(dict(ticket=ticket, id=key, title='', text='一句话。', buttons=[], form='', level=0))
+
+
+class Two(unittest.TestCase):
+    def start(self, z=TOWN):
+        self.f = f = Field([dict(partner=0, name='甲'), dict(partner=1, name='乙')], False, seed=5)
+        f.tide_story['active'] = True
+        f.tide_story['opening'] = [True, True]
+        f.sky, f.start_weather, f.grace, f.title_until = '晴', lambda: None, [1e9, 1e9], [0, 0]
+        for i, p in enumerate(f.players):
+            p.update(region=z, pos=center(30+i, 22))
+        f.populate_wild_day = lambda *a: None
+        f.last_seen = [None, None]
+        self.watch()
+        return f
+
+    def watch(self):
+        self.pages, self.read = [[], []], [None, None]
+
+    def tick(self, seconds=STEP, reads=(0, 1), active=(0, 1)):
+        """The room goes on; whoever has a page of a story open reads it to its end."""
+        f = self.f
+        for _ in range(max(1, round(seconds/STEP))):
+            f.tick(STEP)
+            for i in active:
+                f.pressed_at[i] = f.now
+            for i in range(2):
+                panel = f.panel[i]
+                if panel and panel != self.read[i]:
+                    self.read[i] = panel
+                    self.pages[i].append(panel[0])
+            for i in reads:
+                if f.panel[i]:
+                    f.act(i, 'dismiss', f.panel[i][1])
+
+    def again(self):
+        """The same field, as if nothing had been told: a new one takes much longer."""
+        f = self.f
+        for i in range(2):
+            f.panel[i] = f.listen[i] = f.mirror[i] = f.leftover[i] = f.results[i] = f.closed[i] = None
+            f.life.lines[i] = f.life.talk[i] = f.offered[i] = f.passed[i] = f.reading[i] = None
+            f.unread[i], f.words[i], f.menus[i] = [], [], False
+            f.seen[i] = {k: v for k, v in f.seen[i].items() if not k.startswith('once:')}
+            f.players[i].update(region=TOWN, pos=center(30+i, 22))
+        f.offline, f.gathering, f.heard = [False, False], {}, set()
+        self.watch()
+        return f
+
+    def count(self, key):
+        return [row.count(key) for row in self.pages]
+
+
+class EveryTalk(Two):
+    """All that a story tells both, with the friend busy in every way there is."""
+
+    def setUp(self):
+        plain = {key: dataclasses.replace(once, first=None, still=None, ready=None, near=None)
+                 for key, once in registry.ONCE.items()}
+        for change in (mock.patch.object(registry, 'ONCE', plain), mock.patch.object(Field, 'actions', page),
+                       mock.patch.object(Field, 'tick_mount', lambda *a: None, create=True)):
+            change.start()
+            self.addCleanup(change.stop)
+
+    def occupy(self, j, kind):
+        f = self.f
+        if kind in ('result', 'evolution'):
+            f.results[j] = dict(RESULT, **(dict(evolved=[1]) if kind == 'evolution' else {}))
+        elif kind == 'words':
+            f.words[j] = [('乙', (('乙', '一句小话。'),))]
+            f.tick_words()
+            self.read[j] = f.panel[j]
+        elif kind == 'fishing':
+            f.life.lines[j] = dict(phase='wait')
+        elif kind == 'menu':
+            f.act(j, 'here', ['menu', True])
+        elif kind == 'resident':
+            f.life.talk[j] = dict(name='x')
+        elif kind == 'elsewhere':
+            f.players[j]['region'] = HOUSE
+        elif kind == 'offline':
+            f.set_presence([n == j for n in range(2)])
+
+    def set_free(self, j, kind, z):
+        f = self.f
+        if kind in ('result', 'evolution'):
+            f.act(j, 'ok', None)
+        elif kind == 'words':
+            f.act(j, 'dismiss', f.panel[j][1])
+        elif kind == 'fishing':
+            f.life.lines[j] = None
+        elif kind == 'menu':
+            f.act(j, 'here', ['menu', False])
+        elif kind == 'resident':
+            f.life.talk[j] = None
+        elif kind == 'elsewhere':
+            f.players[j]['region'] = z
+        elif kind == 'offline':
+            f.set_presence([False, False])
+
+    def test_each_reads_it_once(self):
+        z = TOWN
+        self.start(z)
+        with mock.patch('activities.life.Life.tick', lambda *a: None):
+            for key in KEYS:
+                for kind in KINDS:
+                    for j in (0, 1):
+                        with self.subTest(key, kind=kind, busy=j):
+                            f = self.again()
+                            self.occupy(j, kind)
+                            before = f.results[j], f.life.lines[j], f.panel[j]
+                            f.tide_open(1-j, key)
+                            self.tick(1, reads=(1-j,))
+                            waits = kind not in ('free', 'elsewhere', 'offline')
+                            self.assertEqual(0 if waits else 1, self.count(key)[1-j])
+                            if waits:  # nothing was closed or cut short
+                                self.assertEqual(before, (f.results[j], f.life.lines[j], f.panel[j]))
+                            self.set_free(j, kind, z)
+                            self.tick(.3, reads=())
+                            if waits:
+                                self.assertIn(f.listen, ([None, 0], [1, None]))  # from the same page
+                                self.assertEqual([1, 1], self.count(key))
+                            self.tick(1)
+                            self.assertEqual([1, 1], self.count(key))
+                            f.tide_open(j, key)  # the story asks once more
+                            self.tick(1)
+                            self.assertEqual([1, 1], self.count(key))
+
+    def test_the_one_the_story_opens_it_for_is_not_cut_short_either(self):
+        self.start()
+        with mock.patch('activities.life.Life.tick', lambda *a: None):
+            for kind in ('fishing', 'menu', 'resident'):
+                for j in (0, 1):
+                    with self.subTest(kind, busy=j):
+                        f = self.again()
+                        self.occupy(j, kind)
+                        f.tide_open(j, 'tide_reveal')
+                        self.tick(1)
+                        self.assertEqual([0, 0], self.count('tide_reveal'))
+                        self.set_free(j, kind, TOWN)
+                        self.tick(1)
+                        self.assertEqual([1, 1], self.count('tide_reveal'))
+
+    def test_nobody_waits_for_ever(self):
+        key = 'tide_reveal'
+        with mock.patch('activities.life.Life.tick', lambda *a: None):
+            for kind in ('result', 'words', 'fishing', 'menu', 'resident'):
+                for active, limit in (((0, 1), WAIT), ((0,), AWAY)):
+                    with self.subTest(kind, active=active):
+                        f = self.start()
+                        self.occupy(1, kind)
+                        f.tide_open(0, key)
+                        self.tick(limit-3, reads=(0,), active=active)
+                        self.assertEqual([0, 0], self.count(key))
+                        self.tick(5, reads=(0,), active=active)
+                        self.assertEqual([1, 0], self.count(key))
+                        self.set_free(1, kind, TOWN)
+                        self.tick(3)
+                        self.assertEqual([1, 1], self.count(key))
+
+    def test_whoever_waits_may_walk_but_not_leave(self):
+        f = self.start()
+        self.occupy(1, 'fishing')
+        with mock.patch('activities.life.Life.tick', lambda *a: None):
+            f.tide_open(0, 'tide_reveal')
+            x = f.players[0]['pos'][0]
+            for _ in range(6):
+                f.act(0, 'axis', [-1, 0])
+                self.tick()
+            self.assertLess(f.players[0]['pos'][0], x-10)
+            self.assertIsNone(f.leaving(0, MEADOW, ('cross', 0, {})))
+            self.assertIn('乙', f.waiting_view(0)['text'])
+            self.assertIn('甲', f.waiting_view(1)['text'])
+            f.life.lines[1] = None
+            f.act(0, 'axis', [-1, 0])  # also while still walking
+            self.tick(1)
+        self.assertEqual([1, 1], self.count('tide_reveal'))
+
+    def test_a_press_meant_for_the_map_does_not_close_it(self):
+        f = self.start()
+        for i in (0, 1):
+            f.tide_open(i, 'tide_departure')
+        for action, value in (('interact', 'cast'), ('interact', [3, 3]), ('site', 'tide'), ('skill', 0)):
+            f.act(1, action, value)
+        self.assertEqual('tide_departure', f.panel[1][0])
+
+
+class Restart(Rooms):
+    async def test_it_stays_so_after_a_restart(self):
+        """Nobody is told it again, and whoever has yet to hear it still does."""
+        for kind, before in (('waiting', []), ('one has read it', [0]), ('both have', [0, 1])):
+            with self.subTest(kind):
+                f = await self.start()
+                f.menus[1] = kind != 'both have'
+                f.tide_reveal(0)
+                for _ in range(WAIT+2 if kind == 'one has read it' else 2):
+                    f.pressed_at = [f.now]*2
+                    self.steps(.9)
+                for i in range(2):
+                    self.assertEqual(i in before, self.key(i) == 'tide_reveal')
+                    if self.key(i):
+                        self.press('dismiss', f.panel[i][1], i)
+                self.steps(.2)
+                self.drop(0)
+                self.drop(1)
+                await self.restart((0, 1))
+                self.steps(1)
+                self.field.tide_reveal(0)
+                self.steps(1)
+                self.assertEqual([i not in before for i in range(2)], [self.key(i) == 'tide_reveal' for i in range(2)])
+
+
+class Seen(Two):
+    """The three that players met."""
+
+    def test_the_thanks_of_amu_with_a_word_of_the_friend_open(self):
+        f = self.start(RANCH)
+        f.flags.update({ranch.CHOICE: 'refused', ranch.EVIDENCE: '1'})
+        f.results = [dict(RESULT), dict(RESULT)]
+        f.ranch_won([0, 1])
+        f.act(1, 'ok', None)
+        f.think_of_friend(1)  # "wait until they are ready"
+        self.tick(1, reads=())
+        f.words[1] = [('旁白', (('旁白', '退回 40 金币。'),))]
+        f.act(0, 'ok', None)
+        coins = f.life.coins[:]
+        self.tick(8)
+        self.assertEqual([1, 1], self.count(ranch.RETURN))
+        self.assertEqual(coins, f.life.coins)
+        self.tick(5)
+        self.assertEqual([1, 1], self.count(ranch.RETURN))
+
+    def test_arriving_on_the_meadow_with_a_press_to_fish(self):
+        f = self.start(TOWN)
+        f.seen[0]['tide'] = f.seen[1]['tide'] = '胜利'
+        for i, p in enumerate(f.players):
+            p.update(region=MEADOW, pos=center(30+i, 40))
+        from stories import tide
+        for i in (0, 1):
+            tide.crossed(f, i, TOWN, MEADOW)
+        self.tick(.15, reads=())
+        self.watch()  # their page has yet to show it, and the key was pressed for the water
+        with mock.patch('activities.casting.landing', lambda *a: ((31, 41), None)), mock.patch.object(
+                f, 'throw_line', lambda i, *a: None):
+            f.act(1, 'interact', 'cast')
+        self.tick(4)
+        self.assertEqual([1, 1], self.count('tide_departure'))
+
+    def test_the_wind_after_the_badge(self):
+        """Lingye's last words wait for the friend who still looks at the badge."""
+        for first in (0, 1):
+            f, room = gym_field('wind', solo=False)
+            self.f = f
+            self.watch()
+            f.title_until = [0, 0]
+            for i in (0, 1):
+                f.seen[i]['wind'] = '胜利'
+            f.results[1-first] = dict(RESULT)
+            self.tick(4)
+            self.assertEqual([0, 0], self.count(home_gyms.WIND_AFTER))
+            f.act(1-first, 'ok', None)
+            self.tick(8)
+            self.assertEqual([1, 1], self.count(home_gyms.WIND_AFTER))
+
+
+class GoNow(Two):
+    """The way to the next goal, pressed once in the journal."""
+
+    def setUp(self):
+        f = self.start(TOWN)
+        f.panel, f.tide_story['active'] = [None, None], False
+        for i, p in enumerate(f.players):
+            p['pos'] = center(20+i, 25)
+        self.goal = dict(id='nowhere', z=TOWN, x=40, y=25)
+        f.travel_view = lambda i: dict(goal=self.goal)
+        f.goal_way = lambda i: ('move', center(40, 25))
+        f.act(1, 'goal', None)
+        self.tick(.3)
+        self.assertTrue(f.paths[1])
+
+    def far(self):
+        return self.f.players[1]['pos'][0]
+
+    def test_a_chat_of_the_friend_does_not_stop_it(self):
+        f, x = self.f, self.far()
+        f.ticket += 1
+        f.panel[0] = ('farm_board', f.ticket)
+        with mock.patch.object(Field, 'actions', page):
+            f.can_listen = lambda j, i: True
+            f.story_panel = lambda p: dict(p, dialogue=[1])
+            self.tick(2, reads=())
+        self.assertIsNone(f.panel[1])
+        self.assertGreater(self.far(), x+60)
+
+    def test_it_goes_on_after_the_story(self):
+        f = self.f
+        for moved in (False, True):
+            f.seen, f.heard = [{}, {}], set()
+            f.act(1, 'goal', None)
+            self.tick(.3)
+            with mock.patch.object(Field, 'actions', page):
+                f.tide_open(0, 'tide_reveal')
+                self.tick(1, reads=())
+            self.assertEqual('tide_reveal', f.panel[1][0])
+            x = self.far()
+            if moved:  # the story leads elsewhere now
+                self.goal = dict(self.goal, id='elsewhere')
+            for i in (0, 1):
+                f.act(i, 'dismiss', f.panel[i] and f.panel[i][1])
+            self.tick(2)
+            self.assertEqual(not moved, self.far() > x+60)
+
+    def test_walking_elsewhere_ends_it(self):
+        self.f.act(1, 'axis', [0, 1])
+        self.assertIsNone(self.f.on_way[1])
+
+
+if __name__ == '__main__':
+    unittest.main()

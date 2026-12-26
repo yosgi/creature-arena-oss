@@ -18,6 +18,7 @@ from battle.encounter import member
 from battle.trials import Trial, active_slots, difficulty
 from creatures.field_data import DOWN_SECONDS, FORMS, SNEAK_DELAY
 from creatures.roster import PARTNERS
+from field.both import Both
 from field.capture import Capture, Captures
 from field.catalog import WORLD  # noqa: F401  (the transport reads it from here)
 from field.cues import cue_for
@@ -36,6 +37,7 @@ from field.settle import Settling
 from field.somebody import Somebody
 from field.together import Together
 from field.walking import Walking
+from field.way import READING, Way
 from field.wild_moves import WildMoves
 from stories import scenes
 from stories.registry import RULES, hooks
@@ -45,7 +47,7 @@ from world.regions import (MAPS, ROADWORKS, SITES, START, TILE, TOWN, WIDTH, rou
 
 # Gyms and Roads come before the classes whose methods they extend.
 class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMoves, Captures,
-            Encounters, Interactions, Records, StoryPartners, Dialogue, Settling, Together, Placing, Somebody, Walking,
+            Encounters, Interactions, Records, StoryPartners, Dialogue, Both, Way, Settling, Together, Placing, Somebody, Walking,
             MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
     # Places that are not open yet (regions.ROADWORKS). Tests of the older chapters replace this
     # with an empty set.
@@ -75,6 +77,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         # A touch stick pushed all the way runs, only for that movement.
         self.dash = [False, False]
         self.init_dialogue()
+        self.init_both()
+        self.init_way()
         self.init_story_partners()
         self.init_settle()
         self.exit_used = [None, None]  # map whose exits this trainer can walk across
@@ -138,6 +142,13 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.notices[i] = [self.now, text, cue or cue_for(text)]
 
     def act(self, i, action, value):
+        was, self.by_hand = self.by_hand, action != 'ok'  # what follows a result begins by itself
+        try:
+            self.carry_out(i, action, value)
+        finally:
+            self.by_hand = was
+
+    def carry_out(self, i, action, value):
         if type(action) is not str:
             return
         if action == 'title':
@@ -148,22 +159,31 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             if not way:
                 return
             action, value = way
+            self.note_way(i)
         if action == 'heard':
             return self.heard_out(i, value)  # sent by the page itself, also by the one that follows along
+        menu = (action == 'here' and isinstance(value, list) and len(value) == 2 and value[0] == 'menu'
+                and type(value[1]) is bool)
         # The client sends its settings and an idle stick by itself.
-        if action not in ('run', 'timingMode') and value not in ([0, 0], [0, 0, 0], [0, 0, 1], [0, 0, -1]):
+        if action not in ('run', 'timingMode') and not menu and value not in ([0, 0], [0, 0, 0], [0, 0, 1], [0, 0, -1]):
             self.pressed_at[i] = self.now
+            if not goal and action not in READING:
+                self.on_way[i] = None
         if action == 'axis':
             self.feel_stick(i, value)
         if action == 'here':
             self.notice_arrivals()  # or the next step would count this arrival after the report
             if value == ['seen', self.players[i]['region']]:
                 self.unseen[i] = 0  # their picture has opened
+            elif menu:
+                self.menus[i] = value[1]
             return  # reading or in a menu
         if self.held(i):
             return
         if hush := scenes.refuses(self, i, action, value):
             return self.notice(i, hush)
+        if self.presses_past(i, action):
+            return
         if any(act(self, i, action, value) for act in hooks('act')):
             return
         if action == 'run':

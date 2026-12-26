@@ -8,7 +8,7 @@ import { state, present } from './session.js'
 import { beep } from './sound.js'
 import { pressed, stepAt, steer, inTheDark } from './walking.js'
 import { battleKeyDown } from './arena.js'
-import { tapIf, tripKey, turnPage, sideways } from './controller.js'
+import { acceptTrip, tapIf, tripKey, turnPage, sideways } from './controller.js'
 import { takePhoto } from './photo.js'
 
 const directions = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']
@@ -128,7 +128,7 @@ window.onkeydown = (e) => {
   // Maple Bridge minigames and train: E / space = A, F = X, Y = Y, Esc / Q = B; arrows act as the
   // stick. A friend's invitation lasts only some thirty seconds, so Y accepts it first.
   if (field.townActive() && !ui.querySelector('dialog[open]')) {
-    if (k === 'y' && !e.repeat && tapIf('acceptTrip')) return e.preventDefault()
+    if (k === 'y' && !e.repeat && acceptTrip()) return e.preventDefault()
     const key = { e: 'a', ' ': 'a', enter: 'a', f: 'x', y: 'y', escape: 'b', q: 'b', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right' }[k]
     if (key) {
       e.preventDefault()
@@ -172,7 +172,7 @@ window.onkeydown = (e) => {
   if ((k === 'e' || k === ' ' || k === 'f' || k === 'y') && $('actionDock') && !ui.querySelector('dialog[open]')) {
     e.preventDefault()
     if (e.repeat) return
-    if (k === 'y') tapIf('acceptTrip') || tapIf('journalQuick')
+    if (k === 'y') acceptTrip() || tapIf('journalQuick')
     else if (k !== 'f' && !$('reel').hidden) $('reel').click()
     else if (k !== 'f' && (tapIf('joinWild') || tapIf('joinTown'))) return
     else {
@@ -199,7 +199,7 @@ window.onkeydown = (e) => {
     if (!e.repeat) tapIf(k === 'q' ? 'sneak' : 'quickBall')
     return
   }
-  if (k === 'y' && !e.repeat && tripKey() && tapIf('acceptTrip')) return e.preventDefault()
+  if (k === 'y' && !e.repeat && tripKey() && acceptTrip()) return e.preventDefault()
   const pageRoot = [...ui.querySelectorAll('dialog[open]')].pop() || ui
   const turn = { pageup: -1, z: -1, pagedown: 1, c: 1 }[k]
   if (turn && turnPage(pageRoot, turn)) {

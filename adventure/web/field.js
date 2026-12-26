@@ -523,7 +523,7 @@ export function tap(e) {
     return send('move',[x,y])
   }
   for(const s of state.scene.trip?.spots||[]){
-    if(Math.hypot(x-s.x*24-12,y-s.y*24+2)<19)return s.id==='long_train'&&interact?.site===s.id?openSignTravel():send('site',s.id)
+    if(Math.hypot(x-s.x*24-12,y-s.y*24+2)<19 || gyms.tapsLeader(state.scene,s,x,y))return s.id==='long_train'&&interact?.site===s.id?openSignTravel():send('site',s.id)
   }
   for(const [key,a,b] of state.scene.trip?.eggs?.here||[]) if(Math.hypot(x-a*24-12,y-b*24+2)<19) return send('site',key)
   const post=!indoor && index.signs?.[region]
@@ -578,6 +578,15 @@ export function turnTab(dir){
 }
 
 let departed=0 // the last time the friend was about to leave
+// The key that answers a friend's question opens the journal while there is none. A press just after the
+// question came was meant for the journal.
+const NEW_QUESTION=800 // ms
+let question='', askedAt=-Infinity
+export const answerable=(now=performance.now())=>now-askedAt>=NEW_QUESTION
+export function asks(key,now=performance.now()) {
+  if(key && key!==question) askedAt=now
+  question=key
+}
 let called=false // whether the friend had their time to answer
 let inMenu=false // where the bar is now
 // The menu lies over everything else on the page and takes the keys, so a friend's question moves into it.
@@ -599,6 +608,7 @@ function tripUpdate(a){
   const bar=$('requestBar')
   placeRequest(bar,sheet)
   bar.hidden=!v
+  asks(v && v.host!==seat ? 'invited '+v.ticket : a.departing ? 'along '+a.departing.ticket : '')
   bar.classList.remove('told')
   $('declineTrip').hidden=false
   if(v){

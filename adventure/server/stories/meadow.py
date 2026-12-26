@@ -373,7 +373,8 @@ class MeadowRoad(MeadowPlay, MeadowFlour, MeadowFolk, MeadowLullaby, MeadowWords
                 self.mead_result.remove(i)
                 self.tide_open(i, 'meadow_result')
                 # Everybody it concerns gets a page of their own; the others do not listen in.
-                self.offered[i] = self.passed[1-i] = self.panel[i][1]
+                if self.panel[i]:
+                    self.offered[i] = self.passed[1-i] = self.panel[i][1]
 
     def road_journal(self):
         """The open road is news for both, wherever the other one is."""

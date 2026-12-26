@@ -235,10 +235,6 @@ msgstr "Shop"
 msgid "邀请对战"
 msgstr "Ask for a battle"
 
-#: web/field/action_dock.js
-msgid "转过身面对{name}，就能一起做点什么。"
-msgstr "Turn to face {name} to do something together."
-
 #: web/field/bag.js web/field/mate.js
 msgid "找{name}"
 msgstr "Find {name}"

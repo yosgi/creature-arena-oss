@@ -67,7 +67,7 @@ class Dialogue:
         self.words = [[], []]  # scenes that wait until the trainer is free
         # Talks said only once whose reader lost the connection: [key, region, ticket], oldest first.
         self.unread = [[], []]
-        self.at_sea = [False, False]  # was on the water with such a talk unread
+        self.at_sea = [None, None]  # region where they were on the water with such a talk unread
         self.returned = [{}, {}]  # talk said only once -> how often it came back and was not closed
         self.counted = [None, None]  # ticket of the open panel that number belongs to
         self.read = [{}, {}]  # talk said only once -> ticket of the panel the trainer closed
@@ -185,18 +185,18 @@ class Dialogue:
         p = self.players[i]
         return self.may_read(i) and not (p.get('ride') or p.get('moving'))
 
-    def may_read(self, i):
-        """The same for a trainer who may still be riding or walking."""
+    def may_read(self, i, late=False):
+        """The same for a trainer who may still be riding or walking. late: they waited long enough for the friend."""
         return not (self.talk_coming(i) or self.panel[i] or self.fights[i] or self.results[i]
                     or self.players[i].get('battling') or self.held(i) or self.offline[i] or self.town_busy(i)
-                    or self.mate_fights(i) or self.bond_choosing(i) or scenes.star(self, i))
+                    or not late and self.mate_fights(i) or self.bond_choosing(i) or scenes.star(self, i))
 
     def tick_words(self):
         for i in range(2):
             # Not into what a resident says, and what follows a battle comes before its gifts.
             if self.life.talk[i] or self.closed[i] is not None:
                 continue
-            if self.words[i] and not self.unread[i] and self.can_read(i):
+            if self.words[i] and not self.owes(i) and self.can_read(i):
                 self.stop(i)
                 self.ticket += 1
                 self.panel[i] = (WORD, self.ticket)
@@ -260,19 +260,32 @@ class Dialogue:
         talks = once_talks()
         still = lambda key: not talks[key].still or asked(talks[key].still, self, i)
         self.keep_afloat(i)
-        # Not on another map, not when the story went on, and not twice when it opened it again.
+        # Not when the story went on, and not twice when it opened it again. One of another map waits there.
         waiting = [row[0] for row in self.unread[i]]
-        self.unread[i] = [row for row in self.unread[i] if row[1] == self.players[i]['region']
-                          and (not self.panel[i] or self.panel[i][0] != row[0]) and still(row[0])]
+        self.unread[i] = [row for row in self.unread[i] if still(row[0])
+                          and (not self.panel[i] or self.panel[i][0] != row[0])]
         for key in waiting:
             if not self.reads(i, key):
                 self.returned[i].pop(key, None)
-        if self.unread[i] and self.steed_mine(i):
+        key = next((row[0] for row in self.unread[i] if row[1] == self.players[i]['region']
+                    and self.is_near(i, row[0])), None)
+        if key is None:
+            return
+        # What is for both begins for both, unless the friend takes too long.
+        j = self.mate_for(i, key) if self.for_both(key) else None
+        joins = j is not None and not self.has_read(j, key) and self.free_for(j, i)
+        late = j is not None and self.owes(j, key) and self.waited_enough(key, j)
+        if not joins and not late and j is not None and self.owes(j, key):
+            return
+        waited = key in self.gathering
+        if not self.hands_free(i):
+            return
+        if self.steed_mine(i):
             # Off the horse to read; one that gallops stops first.
             if self.players[i]['ride']['ph'] == 'ride' and asked(self.may_read, i):
                 self.mount_off(i)
-        elif self.unread[i] and asked(self.can_read, i):
-            key = self.unread[i].pop(0)[0]
+        elif asked(self.can_read, i) or waited and asked(self.may_read, i, late) and not self.players[i].get('ride'):
+            self.unread[i] = [row for row in self.unread[i] if row[0] != key]
             self.stop(i)
             self.ticket += 1
             self.panel[i] = (key, self.ticket)
@@ -280,14 +293,19 @@ class Dialogue:
             self.changes[i] += 1
             if talks[key].ready:
                 asked(talks[key].ready, self, i)
-            self.returned[i][key] = self.returned[i].get(key, 0)+1
+            if not waited:
+                self.returned[i][key] = self.returned[i].get(key, 0)+1
             self.counted[i] = self.ticket
             self.want_save = True  # the save knows how often
             if not asked(self.actions, i):  # the page cannot be written
                 self.panel[i] = None
                 self.drop_talk(i, key)
             else:
-                self.make_room(i)  # both may come back to the very same place
+                if not waited:
+                    self.make_room(i)  # both may come back to the very same place
+                if joins:
+                    self.unread[j] = [row for row in self.unread[j] if row[0] != key]
+                    self.join_in(j, i)
 
     def afloat(self, i):
         ride = self.players[i].get('ride')
@@ -295,11 +313,11 @@ class Dialogue:
 
     def keep_afloat(self, i):
         """Nobody can read on the water, so what is unread goes along to the shore, on whichever map."""
-        sea = bool(self.unread[i]) and self.afloat(i)
-        if sea or self.at_sea[i]:
-            for row in self.unread[i]:
-                row[1] = self.players[i]['region']
-        self.at_sea[i] = sea
+        z = self.players[i]['region']
+        for row in self.unread[i] if self.at_sea[i] is not None else ():
+            if row[1] == self.at_sea[i]:
+                row[1] = z
+        self.at_sea[i] = z if self.owes(i) and self.afloat(i) else None
 
     def reads(self, i, key):
         """Whether this trainer has the talk open or still has to read it."""
@@ -310,6 +328,9 @@ class Dialogue:
         """This trainer closed the panel: not again, also when the room goes back a moment."""
         if panel and panel[0] in once_talks():
             self.read[i][panel[0]] = panel[1]
+            if self.reading[i] == panel:
+                self.reading[i] = None
+                self.note_read(i, panel[0])
             self.returned[i].pop(panel[0], None)
             self.want_save = True
 
@@ -320,7 +341,7 @@ class Dialogue:
         from stories.registry import hooks
         old.count_heard()
         for i in range(2):
-            self.seen[i].update({k: v for k, v in old.seen[i].items() if k.startswith('told:')})
+            self.seen[i].update({k: v for k, v in old.seen[i].items() if k.startswith(('told:', 'once:'))})
             self.read[i].update(old.read[i])
             done = lambda key, ticket: ticket <= self.read[i].get(key, -1)
             self.unread[i] = [row for row in self.unread[i] if not done(row[0], row[2])]
@@ -420,18 +441,32 @@ class Dialogue:
             if not point.get('dialogue') or words in self.heard and not self.joint(i):
                 continue
             j = 1-i
-            if self.can_listen(j, i):
-                way = self.halt(j)
-                self.listen[j], self.mirror[j], self.leftover[j] = i, panel, None
-                self.panel[j] = panel
-                self.finish_step(j, way)
-                self.changes[j] += 1
+            if self.can_listen(j, i) and self.wants_to_hear(j, i) and not self.walks_past(j, i):
+                self.join_in(j, i)
             if self.panel[j] and self.panel[j][0] == panel[0]:
                 # Together or each in a panel of their own: neither is asked to it again.
                 self.heard.add(words)
                 for seat in range(2):
                     self.sat_in[seat].update((panel[0], name) for name in self.tells_long(panel[1]))
         self.answered = [False, False]
+        self.tick_reading()
+        self.tick_way()
+
+    def wants_to_hear(self, j, i):
+        """What is said only once is not told again to a friend who has read it, nor does it pull them away
+        from what they do (both.py). What both decide needs both."""
+        key, ticket = self.panel[i]
+        if not self.for_both(key) or self.joint(i) or not self.says_once(i, key, ticket):
+            return True
+        return not self.has_read(j, key) and self.hands_free(j) and self.is_near(j, key)
+
+    def join_in(self, j, i):
+        """The friend stops and reads along."""
+        way = self.halt(j)
+        self.listen[j], self.mirror[j], self.leftover[j] = i, self.panel[i], None
+        self.panel[j] = self.panel[i]
+        self.finish_step(j, way)
+        self.changes[j] += 1
 
     def drop_questions(self):
         """Forget the hour asked for, and who may decide, once that question is closed."""

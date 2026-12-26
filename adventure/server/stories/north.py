@@ -146,7 +146,7 @@ class NorthStory(NorthGames, NorthTalks):
             [self.n_fx_id, kind, round(pos[0]), round(pos[1]), self.now]]
 
     def north_free(self, i):
-        return self.players[i]['region'] == WIND and not self.busy(i, False)
+        return self.players[i]['region'] == WIND and not self.busy(i, False) and not self.owes(i)
 
     def north_tell(self, i, key):
         self.stop(i)

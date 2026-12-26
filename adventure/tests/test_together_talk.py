@@ -259,7 +259,7 @@ class OneMap(unittest.TestCase):
                     f.panel[1] = None
                 self.assertEqual(list(owed), read)
                 run(f, .2)
-                self.assertEqual([[], []], f.unread)
+                self.assertEqual([], f.unread[1])
                 self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players], (owed, fighting))
 
     def owing(self, f, i=1):

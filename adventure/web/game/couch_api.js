@@ -17,7 +17,7 @@ import { photoPage } from './photo.js'
 import { talkBox } from '../field/talk_box.js'
 import { boxPlace } from '../world/box_place.js'
 
-let hudCache = [], hudAt = 0
+let hudCache = [], hudAt = 0, hudOf = ''
 let slotCache = null
 // What fills most of this player's half until it is closed. Cards that go by themselves do not count.
 const openWindow = boxPlace(() => document.querySelector('#evoCeremony.open, dialog[open], #pause:not([hidden])') || ui.querySelector('.battle-result'))
@@ -142,7 +142,11 @@ window.couchApi = {
   hud() {
     // Measured at most every 250 ms: getBoundingClientRect / getComputedStyle force a reflow.
     const at = performance.now()
-    if (at - hudAt < 250) return hudCache
+    // Another page (a battle is over, a room entered) has other buttons: those of the last one would push the
+    // picture aside in its first moment.
+    const page = [state?.scene?.kind, !!state?.fight, state?.players?.[me]?.region, fieldWorld()].join()
+    if (page === hudOf && at - hudAt < 250) return hudCache
+    hudOf = page
     hudAt = at
     const out = (hudCache = [])
     for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint, #walkHint, #episodeCard .epPaper, #mapTag, #photoButton, #townPlay.show, #townBar.show')) {

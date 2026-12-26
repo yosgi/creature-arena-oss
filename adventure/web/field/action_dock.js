@@ -5,10 +5,11 @@ import { index, region } from '../world.js'
 import * as actions from '../actions.js'
 import * as mounts from '../mounts.js'
 import { pickMate } from './mate.js'
+import { reportMenu } from './menu_open.js'
 import { storyActive } from './dialogue.js'
 import { arriving } from './arriving.js'
 import { formName } from './creature_card.js'
-import { $, send, state, toast, DIFFICULTY_LABEL } from './context.js'
+import { $, send, state, DIFFICULTY_LABEL } from './context.js'
 import { target, inReach, facingTarget, interactPick, deskNear, crowded, busyHands, FRONT_KEEP } from './nearby.js'
 
 // actions.decide chooses primary and secondary action among interaction target, wild creature,
@@ -41,6 +42,7 @@ globalThis.requestAnimationFrame?.(function look(){
   requestAnimationFrame(look) // first: an error further down must not end this for good
   if(storyActive() || document.querySelector(COVERS)) coveredAt=performance.now()
   pressKept()
+  reportMenu()
   // The keys that rest are pale meanwhile (css/field_hud.css). Those of --fresh rest only while they are new.
   const now=performance.now(), dock=$('actionDock')
   const fresh=large && careful() ? (now-large.since)/actions.UNREAD : 1
@@ -92,7 +94,7 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   actionPrev=r.primary
   const rides=fishing||full?[]:mounts.pickRide(r,mounts.offers(index,a),interactPick?.kind,!!(r.primary||target))
   mateNow=fishing||full?null:pickMate(r,{b:a.trip?.bond,me,name:peer?.name||tr('好友'),moving:s.players[me].moving||peer?.moving,busy:!!target||!!a.joinWild||!!a.trip?.eggs?.hint?.[me]||!!a.trip?.eggs?.scene,scene:!!a.trip?.hush?.[me]||storyActive(),
-    facing:!!peer && facingTo(s.players[me],peer),around:crowded,tell:()=>tellTurn(peer.name)})
+    facing:!!peer && facingTo(s.players[me],peer),around:crowded})
   const ball=a.trip?.eggs?.ball?.[me]
   actions.ballChip(r,{ball,quiet:fishing||full||storyActive()})
   actions.joinFirst(r,!!joining && !fishing && !full)
@@ -145,15 +147,6 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   const label=r.primary && [region,r.primary,$(ACTION_IDS[r.primary]).dataset.label,r.primary==='interact'?interactPick.kind:''].join(' ')
   large=actions.follow(large,label,performance.now(),r.primary==='interact' && (actions.PLAIN.includes(interactPick.kind) || !!interactPick.water))
   pressKept()
-}
-// Once on this computer: how to reach the friend, whom one hardly ever happens to look at.
-function tellTurn(name) {
-  if(arriving() || document.querySelector(COVERS)) return
-  try {
-    if(localStorage.getItem('turnToFriend')) return
-    localStorage.setItem('turnToFriend','1')
-  } catch { return }
-  toast(tr('转过身面对{name}，就能一起做点什么。', { name }))
 }
 // What a press on this key does now: 'works', 'waits' (it is remembered, and works in a moment if the key still
 // says the same) or 'rests' (the key is pale, and the press was meant for something else).

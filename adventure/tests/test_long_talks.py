@@ -163,6 +163,7 @@ class LostConnections(Talks):
         self.addCleanup(change.stop)
         f = await super().start(solo)
         f.players[1]['region'] = RANCH  # not beside, unless a test says so
+        f.by_hand = True  # the trainers ask for the words again and again
         return f
 
     def long(self, i=0):

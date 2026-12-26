@@ -301,8 +301,9 @@ class ActionButton(unittest.TestCase):
         """ % json.dumps(WEB.as_uri()+'/'))
         self.assertEqual([['road'], None, ['orch_tub', 'orch_tub', 'orch_tub', None], None], r)
 
-    def test_the_key_is_the_friends_only_when_one_turns_to_them(self):
-        """On an open map, both seats alike: the friend beside, and things or people a step out of reach."""
+    def test_the_key_is_the_friends_at_once_only_when_one_turns_to_them(self):
+        """On an open map, both seats alike: the friend beside, and things or people a step out of reach. Whoever
+        only stops for a moment on the way to those does not get the friend."""
         r = self.run_node("""
           const url=%s, I=p=>import(url+p)
           const [W,C,n,m]=await Promise.all(['world.js','field/context.js','field/nearby.js','field/mate.js'].map(I))
@@ -310,14 +311,14 @@ class ActionButton(unittest.TestCase):
           const rows=Array.from({length:12},()=>'.'.repeat(20)), out=[]; let t=1e6
           W.enterRegion(0,{rows,gates:[],furniture:[]})
           const who=(i,j)=>({people:[[7,'x',3,i,j,0,0,false]]}), tub={play:[{id:'orch_tub',x:8,y:4,verb:'v',name:'n'}]}
-          for(const seat of [0,1]) {
+          for(const still of [1200,1800]) for(const seat of [0,1]) {
             const at=(y,face,scene={},side=40)=>{
               const x=204, mine={face,pos:[x,y],region:0}, other={face:0,pos:[x+side,y],region:0}
               C.setState({players:seat?[other,mine]:[mine,other],scene:{lines:[null,null],people:[],signs:[],routes:[],glints:[],trip:null,...scene}},seat)
               n.promptNear(x,y)
               const r=a.decide({interact:a.interactCandidate(n.interactPick)})
               const o={b:{near:true},me:seat,name:'x',facing:n.facingTarget(face,side,0),around:n.crowded}
-              m.pickMate(r,o,t+=1e5); m.pickMate(r,o,t+=3000)
+              m.pickMate({},{...o,moving:true},t+=1e5); m.pickMate(r,o,t+=still)
               return r.primary
             }
             out.push([at(150,6),at(150,2),at(150,0),at(150,6,who(8,4)),at(190,4,tub),at(190,6,tub),
@@ -328,6 +329,7 @@ class ActionButton(unittest.TestCase):
         # (somebody two steps straight ahead is already offered a talk)
         self.assertEqual(['mate', None, None, None, None, 'mate', 'interact', 'interact'], r[0])
         self.assertEqual(r[0], r[1])
+        self.assertEqual([['mate']*6+['interact']*2]*2, r[2:])
 
     def test_somebody_straight_ahead_comes_before_nothing(self):
         """Two steps away the button already talks, but whatever is in reach still wins."""
@@ -648,14 +650,15 @@ class Wiring(unittest.TestCase):
         self.assertIn("k === 'g' && $('actionDock')", game)
         self.assertIn("['Y', ['acceptTrip', 'journalQuick']]", pad)
         self.assertIn("k === 'f' ? 'chip' : 'primary'", game)
-        y_actions = "tapIf('acceptTrip') || tapIf('journalQuick')"
+        y_actions = "acceptTrip() || tapIf('journalQuick')"
+        self.assertIn("acceptTrip = () => field.answerable() && tapIf('acceptTrip')", game)
         self.assertIn("if (k === 'y') " + y_actions, game)
         self.assertIn("if (e.y) " + y_actions, game)
         self.assertNotIn("tapIf('acceptTrip') || tapIf('primary')", game)
         # The little train and the activities in town take the keys, but an invitation can still
         # be accepted.
-        self.assertIn("if (k === 'y' && !e.repeat && tapIf('acceptTrip'))", game)
-        self.assertIn("if (e.y && tapIf('acceptTrip')) return", game)
+        self.assertIn("if (k === 'y' && !e.repeat && acceptTrip())", game)
+        self.assertIn("if (e.y && acceptTrip()) return", game)
 
 
 if __name__ == '__main__':

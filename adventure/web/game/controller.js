@@ -88,6 +88,8 @@ let padWalking = false, padSentAt = 0, padArenaHint = '', padSneak = false
 // button ids. Joining a battle comes before everything else only while it has the large key.
 const padEl = (id) => (['primary', 'chip', 'extra'].includes(id) ? field.actionButton(id)
   : id === 'joinWild' && $(id)?.dataset.slot !== 'primary' ? null : $(id))
+// Answers the friend's question, unless it came only a moment ago: then the key still does what it did.
+export const acceptTrip = () => field.answerable() && tapIf('acceptTrip')
 export function tapIf(id, ignorePress = false) {
   const el = padEl(id)
   if (!el || !pad.visible(el)) {
@@ -157,7 +159,7 @@ function padField(p) {
   const e = p.press
   if (field.townActive()) {
     if (e.start && !field.townPlaying()) return void tapIf('fieldMenu')
-    if (e.y && tapIf('acceptTrip')) return
+    if (e.y && acceptTrip()) return
     for (const key of ['a','b','x','y','left','right']) if (e[key]) field.townTap(key)
     return
   }
@@ -174,7 +176,7 @@ function padField(p) {
   if (e.b) tapIf('declineTrip') || tapIf('passTown') || tapIf('extra')
   if (e.x) tapIf('reel') || tapIf('chip')
   if (e.rb) tapIf('quickBall')
-  if (e.y) tapIf('acceptTrip') || tapIf('journalQuick')
+  if (e.y) acceptTrip() || tapIf('journalQuick')
   // Holding LB sneaks. Sneaking is a toggle on the server, so press and release each click once,
   // and only if the player was not sneaking already.
   const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'
@@ -272,7 +274,7 @@ function padMenu(root, p) {
     return beep(640, 0.04, 0, 0.04)
   }
   const answers = tripKey()
-  if (e.y && answers) return tapIf('acceptTrip')
+  if (e.y && answers && acceptTrip()) return
   if (inFieldMenu==='team' && (e.x || e.y) && field.crewShortcut(e.x ? 'x' : 'y')) return beep(640, 0.04, 0, 0.04)
   if (dlg && $('wardrobeLeft') && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
   padBadges(false)

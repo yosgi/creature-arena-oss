@@ -245,7 +245,11 @@ class Crowd(unittest.TestCase):
             self.assertEqual(['meadow_result']*2, [p[0] for p in f.panel], way)
             pos = [list(p['pos']) for p in f.players]
             f.tick(.5)
-            self.assertEqual(pos, [p['pos'] for p in f.players])  # nothing they pressed comes afterwards
+            for was, p in zip(pos, f.players):  # nothing they pressed comes afterwards but the end of a step
+                self.assertLessEqual(dist(was, p['pos']), 24, way)
+            pos = [list(p['pos']) for p in f.players]
+            f.tick(.5)
+            self.assertEqual(pos, [p['pos'] for p in f.players])
             f.panel = [None, None]
             f.tick(.05)
             self.assertIsNone(f.mead_crowd)

@@ -227,7 +227,7 @@ class Together(unittest.TestCase):
                 elif gone == 'another battle':
                     f.results[1] = result()
                 f.close_result(0)
-                if gone == 'away':
+                if gone in ('away', 'another battle'):
                     self.steps(AWAY-3)
                     self.assertEqual([None, None], self.keys())
                     self.steps(5)
@@ -249,12 +249,11 @@ class Together(unittest.TestCase):
                     self.steps(2)
                 self.assertEqual(own, f.panel[0] if kind == 'panel' else f.life.talk[0])
                 self.assertIsNone(f.listen[0])
-                self.assertEqual('tide_reveal', f.panel[1][0])
-                self.assertTrue(f.closed[0])
-                f.panel[0] = f.life.talk[0] = None
-                f.go_on_after_battle()
+                self.assertNotEqual('tide_reveal', (f.panel[1] or [''])[0])  # it waits for both
+                f.panel, f.listen, f.life.talk[0] = [None, None], [None, None], None
+                self.steps(.3)
                 self.assertIsNone(f.closed[0])
-                self.assertEqual('tide_reveal', f.panel[0][0])
+                self.assertEqual(['tide_reveal']*2, self.keys())
 
     def test_waiting_for_the_friend_is_no_talk(self):
         f = self.f

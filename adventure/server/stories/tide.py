@@ -304,11 +304,6 @@ class TideStory(TideScenes, DragonPhoto):
         return self.tide_lines(rows if self.tide_pair(i) else
                                [('AB'[i] if who == '*' else who, line) for who, line in alone])
 
-    def tide_open(self, i, key):
-        self.ticket += 1
-        self.panel[i] = (key, self.ticket)
-        self.changes[i] += 1
-
     def tide_seen_gym(self):
         return any(row.get('tide') == '胜利' for row in self.seen[:1 if self.solo else 2])
 

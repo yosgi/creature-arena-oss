@@ -29,11 +29,13 @@ class BondView(unittest.TestCase):
           out([go({},{moving:true},1000), go({},{},1700), go({},{},2000), go({primary:'challenge'},{},2100),
             go({},{busy:true},2200), go({},{b:{near:false}},9000)])"""))
 
-    def test_whoever_stands_beside_the_friend_is_told_to_turn(self):
-        """Only when that is all that is missing: not while walking, beside a thing or during an offer."""
-        self.assertEqual([0, 0, 1, 1, 1], self.run_node(self.PICK + """
-          let told=0; const tell=()=>told++, away={facing:false,tell}, count=(o,t)=>{go({},{...away,...o},t); return told}
-          out([count({moving:true},1000), count({},2000), count({},2700), count({around:true},9000), count({busy:true},9900)])"""))
+    def test_whoever_stands_still_beside_the_friend_always_gets_the_button(self):
+        """Looking elsewhere or with somebody else close by it takes a little longer; what is in reach comes first."""
+        self.assertEqual(['', 'mate', '', 'mate', '', 'mate', 'interact', ''], self.run_node(self.PICK + """
+          const at=(o,t,r={})=>go(r,o,t)[0], walk=t=>at({moving:true},t)
+          out([[walk(1000),at({facing:false},2500)][1], at({facing:false},2700), [walk(5000),at({around:true},6500)][1], at({around:true},6700),
+            [walk(9000),at({facing:false,around:true},10500)][1], at({facing:false,around:true},10700),
+            at({facing:false},20000,{primary:'interact'}), at({busy:true},30000)])"""))
 
     def test_a_key_pressed_again_and_again_never_opens_the_friend(self):
         """What it was pressed for has just gone: a talk, Snorlax, somebody who walked on."""

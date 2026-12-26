@@ -439,7 +439,7 @@ EPISODE = Episode(
     places=frozenset(STORY),
     talks=frozenset(STORY),
     once={
-        TEACHER: Once(first=lambda f, i, ticket: 'reins' in f.seen[i] and f.reins_stay[i], ready=stay),
+        TEACHER: Once(both=False, first=lambda f, i, ticket: 'reins' in f.seen[i] and f.reins_stay[i], ready=stay),
     },
     visible=lambda f, key: f.reins_visible(key),
     visible_to=lambda f, i, key: f.reins_seat_visible(i, key),

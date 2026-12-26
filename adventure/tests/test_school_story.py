@@ -161,6 +161,9 @@ class Opening(Helpers):
         self.assertIn('推不开', self.f.actions(0)['text'])
         read_all(self.f)
         self.steal()
+        read_all(self.f)
+        self.tick(.1)
+        self.shut()
         self.f.cross(0, gate)
         self.assertEqual(self.f.players[0]['region'], SCHOOL)
 

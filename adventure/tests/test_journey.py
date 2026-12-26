@@ -544,6 +544,8 @@ class Journey(unittest.TestCase):
             for i in (0, 1):
                 g.choose(i, [i])
             self.f = f = g.field
+            for i in (0, 1):
+                f.act(i, 'dismiss', None)
             self.do('flute', 'help')
             self.do('tide', 'fight')
             f.finish(0, 'A')

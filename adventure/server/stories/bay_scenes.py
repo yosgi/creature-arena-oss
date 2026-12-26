@@ -63,7 +63,7 @@ class BayScenes:
         for key, at in self.bay_leave.items():
             # He only walks off once he has finished and the player closed the dialogue.
             if (at is None
-                and not any(self.reads(i, key) or self.fights[i]
+                and not any(self.attends(i, key) or self.fights[i]
                             or (self.results[i] or {}).get('bayStory') == key
                             for i in self.bay_seats())):
                 self.bay_leave[key] = self.now
@@ -179,6 +179,8 @@ class BayScenes:
             return
         if self.bay_step == 3:
             if not any(self.panel[i] and self.panel[i][0] == FAREWELL for i in here):
+                if all(self.has_read(i, FAREWELL) for i in here):
+                    return self.bay_farewell(idle[0], 'later')  # nobody is asked twice, and the story goes on
                 for i in idle:
                     self.tide_open(i, FAREWELL)
             return

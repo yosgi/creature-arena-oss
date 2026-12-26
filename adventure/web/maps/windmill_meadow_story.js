@@ -3,8 +3,8 @@
 // the spots with `mead` (server/stories/meadow.py) in server time, so both trainers and every
 // camera see the same moment. World coordinates, 24 px per cell.
 import { oneScreen, playsHere } from '../world/ear.js'
-import { boxOf, bubble } from '../world/bond.js'
-import { FACE, keepFree, person as figure, taken } from '../world/labels.js'
+import { boxOf, bubble, placeBubble } from '../world/bond.js'
+import { covers, FACE, keepFree, person as figure, taken } from '../world/labels.js'
 import { drawEmote, EMOTES } from '../emotes.js'
 import { umbrella } from '../weather.js'
 import { tr } from '../i18n.js'
@@ -647,13 +647,15 @@ export function draw(art, c, objects, trip, view, pos, t, front = null) {
   const o = greeted(pose(m, now), m, now)
   last = { ...last, big: o, now, m }
   if (!near(o.x, o.y, 150)) return
+  const around = [...taken()] // without its own body: the words may lie on its belly
   bodyOf(o).forEach(keepFree)
   // What it mumbles comes over its head: a key hint, which looks for its place earlier, leaves that free.
   const line = m.says?.findLast(([who, at, text]) => who === 'snorlax' && now > at - .5 && now - at < 1.7 + text.length * .11)
   if (line) {
-    const { w, h } = boxOf(c, line[2], textSize()), x = clamp(o.x - 50, view.x + SIDE, view.x + view.w - SIDE), y = o.y - 68
-    const left = clamp(x - w / 2, view.x + 4, view.x + view.w - w - 4), top = Math.max(view.y + 4, y - h - 6)
-    keepFree(last.room = [left, top, left + w, top + h])
+    const { w, h } = boxOf(c, line[2], textSize())
+    const { at, room } = mumbleAt(o, w, h, view, [...around, ...bodyOf(o).filter(b => b[4] === FACE)])
+    last.says = at
+    keepFree(last.room = room)
   }
   if (front) { const img = o.lying ? lying({ breath: .5 }) : o.img; front(o.y - (o.lying ? 9 : 0), img, o.x - img.ax, o.y - img.ay, img.width, img.height) }
   objects.push([o.y - (o.lying ? 9 : 0), () => {
@@ -785,6 +787,18 @@ export function shake(trip, x, y, t) {
 }
 // The tail of a bubble stays this far from the edge, so that it has room beside the buttons there.
 const SIDE = 46, textSize = () => document.documentElement.classList.contains('big-text') ? 12.5 : 9.5
+// What it mumbles comes over its head, or further along its back where the buttons of the page cover that.
+const BACK = [-50, -30, -10, 10, 30, 50]
+export function mumbleAt(o, w, h, view, avoid) {
+  let best = null, least = Infinity
+  for (const dx of BACK) {
+    const x = clamp(o.x + dx, view.x + SIDE, view.x + view.w - SIDE), y = o.y - 34
+    const [left, top] = placeBubble(x, y - 34, w, h, 0, view, undefined, avoid), sum = covers(left, top, w, h, avoid)
+    if (sum < least) { best = { at: [x, y], room: [left, top, left + w, top + h] }; least = sum }
+    if (!sum) break
+  }
+  return best
+}
 // Bubbles and flying things over the night tint.
 export function overlay(art, c, s, view, pos, t) {
   const m = s.scene.trip?.mead
@@ -803,7 +817,7 @@ export function overlay(art, c, s, view, pos, t) {
   for (const [who, at, text] of m.says || []) if (now >= at && now - at < 1.7 + text.length * .11) open.set(who, [text, now - at])
   for (const [who, [text, age]] of open) {
     const spot = s.scene.trip.spots.find(p => p.id === who)
-    const at = who === 'A' || who === 'B' ? pos[who === 'B' ? 1 : 0] : who === 'snorlax' ? last?.big && [last.big.x - 50, last.big.y - 34]
+    const at = who === 'A' || who === 'B' ? pos[who === 'B' ? 1 : 0] : who === 'snorlax' ? last?.big && (last.says || [last.big.x - 50, last.big.y - 34])
       : who === 'xiaosui' ? last?.cart?.[2] ? last.cart : walker && [px(walker[3]), px(walker[4])] : spot && [spot.px ?? px(spot.x), spot.py ?? px(spot.y)]
     if (at && at[0] > view.x - 20 && at[0] < view.x + view.w + 20 && at[1] > view.y - 10 && at[1] < view.y + view.h + 40) bubble(c, clamp(at[0], view.x + SIDE, view.x + view.w - SIDE), at[1] - 34, text, 0, view, size, age, '#fffaf0', who === 'snorlax' ? undefined : at[1], who === 'snorlax' ? taken().filter(r => r !== last.room) : undefined)
   }

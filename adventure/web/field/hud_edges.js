@@ -1,5 +1,5 @@
 // Where the partner arrow may appear: the page area without the controls on it.
-import { $ } from './context.js'
+import { $, state, seat } from './context.js'
 import { talkBox } from './talk_box.js'
 
 // The area for the partner arrow and the HUD parts it avoids: stick, action buttons, minimap, top
@@ -7,10 +7,12 @@ import { talkBox } from './talk_box.js'
 // measuring forces a reflow, hence every 250 ms at most. The area is that of #ui: the window, or
 // this player's half when merged. In CSS pixels, converted to world coordinates when drawn.
 // fixed: the same without the chapter card, for which the camera does not move (card_place.js).
-let hudEdges=null, hudEdgesAt=-1e9
+let hudEdges=null, hudEdgesAt=-1e9, hudEdgesOf=''
 function hudLayout() {
   const at=performance.now()
-  if(at-hudEdgesAt<250 && hudEdges) return hudEdges
+  const page=[state?.scene?.kind,!!state?.fight,state?.players?.[seat]?.region].join() // other buttons after a battle or in a room
+  if(page===hudEdgesOf && at-hudEdgesAt<250 && hudEdges) return hudEdges
+  hudEdgesOf=page
   hudEdgesAt=at
   const box=r=>[r.left,r.top,r.right,r.bottom]
   const area=$('ui')?.getBoundingClientRect()

@@ -12,7 +12,7 @@ const friend = () => state.players[1 - seat].name || tr('好友')
 const STAND = 900 // ms without walking or talking before the friend is offered, so skipping lines never opens it
 const SCENE = 1800 // the same after a talk or a scene of a story, whose last picture is still being looked at
 const GONE = 1500 // the same after the button was for somebody or something: they may only have walked on
-const TELL = 1600 // ms: whoever stands beside the friend so long without looking at them may not know the button
+const ASIDE = 1600 // ms, for whoever does not look at the friend or has something to use close by
 const ANSWER = { five: tr('击掌！'), eat: tr('一起吃'), race: tr('比就比！'), gift: tr('收下') }
 const ICONS = {
   five: '<path d="M7 12V6a1.4 1.4 0 0 1 2.8 0v4-6a1.4 1.4 0 0 1 2.8 0v6-5a1.4 1.4 0 0 1 2.8 0v6-3a1.4 1.4 0 0 1 2.8 0v7c0 4-2.3 6-5.6 6-3 0-4.5-1.3-6-4l-2.2-4c-.8-1.5 1.2-2.5 2.2-1.2Z" fill="#ffd9a8"/>',
@@ -29,7 +29,8 @@ let stoodAt = 0, was = ''
 // invitation of the friend may take the small button, except from a throw; the general offer only an
 // empty main button.
 // scene: a talk is open or a story shows something around this trainer. facing: false when they look
-// elsewhere. around: something to use, or somebody, is near (nearby.js), so the key is not for the friend.
+// elsewhere. around: something to use, or somebody, is near (nearby.js). Neither takes the button away from
+// two who stand still beside each other: it only comes later, or it would flash up on the way to something.
 // Returns {label, quiet, offer} or null.
 export function pickMate(r, o, t = now()) {
   const { b, me, moving, busy, scene, facing, around } = o
@@ -46,8 +47,7 @@ export function pickMate(r, o, t = now()) {
     else return null
     return { offer: offer.id, kind: offer.kind, label: ANSWER[offer.kind], quiet: false }
   }
-  if (r.primary || busy || offer || around || t - stoodAt < STAND) return null
-  if (facing === false) { if (t - stoodAt > TELL) o.tell?.(); return null }
+  if (r.primary || busy || offer || t - stoodAt < (around || facing === false ? ASIDE : STAND)) return null
   r.primary = 'mate'
   return { label: tr('找{name}', { name: o.name }), quiet: true }
 }

@@ -165,6 +165,15 @@ class Interactions:
         self.stop(i)
         if math.dist(p['pos'], dest) > 2:
             return
+        self.by_hand = True  # it was pressed before the way there
+        try:
+            return self.arrive_at(i, kind, obj, dest)
+        finally:
+            self.by_hand = False
+
+    def arrive_at(self, i, kind, obj, dest):
+        p = self.players[i]
+        self.on_way[i] = None
         if kind in WAITING_KINDS and self.mate_fights(i):
             return self.think_of_friend(i)
         if kind == 'spot':

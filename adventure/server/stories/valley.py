@@ -325,7 +325,7 @@ class ValleyStory:
         self.want_save = True
 
     def valley_free(self, i):
-        return not (self.fights[i] or self.results[i] or self.panel[i] or self.life.talk[i]
+        return not (self.fights[i] or self.results[i] or self.panel[i] or self.owes(i) or self.life.talk[i]
                     or self.life.lines[i])
 
     def valley_tell(self, i, key):
@@ -753,7 +753,8 @@ class ValleyStory:
         if self.valley_ask is not None and self.now-self.valley_pet[1] >= 3.5:
             i, self.valley_ask = self.valley_ask, None
             if i in here and self.valley_free(i) and not self.shared_story_claimed(FOX):
-                self.valley_tell(i, DAWN)
+                self.stop(i)
+                self.open_talk(i, DAWN)
                 self.valley_extra[i] = (self.panel[i][1], (('旁白', '它抬起头，看着你们，没有走开。'),))
         self.valley_move(self.valley_phase(), dt)
 
@@ -767,7 +768,7 @@ class ValleyStory:
                 self.valley_tell(i, FAREWELL)
         told = [i for i in near if i in self.valley_told]
         if (told and len(told) == len(near)
-            and not any(self.panel[i] and self.panel[i][0] == FAREWELL for i in told)):
+            and not any(self.attends(i, FAREWELL) for i in told)):
             self.valley_fading = self.now
             self.valley_told = set(told)
             for i in told:

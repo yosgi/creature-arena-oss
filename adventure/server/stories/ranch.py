@@ -169,10 +169,8 @@ class RanchStory:
         for seat in [i]+friend:
             self.seen[seat][RETURN] = 1
         self.want_save = True
-        self.tide_open(i, RETURN)
+        self.tide_open(i, RETURN)  # to both, or to each when they are free (field/both.py)
         self.mate_joins(self.players[0]['pos'], center(*self.ranch_beside))
-        if not friend:
-            self.offered[i] = self.ticket  # the friend has heard it, or gets it in their own time
 
     def ranch_follow(self):
         """Which player Amu follows between finding the note and the exposure: the one who led the
@@ -205,20 +203,20 @@ class RanchStory:
         person.moving = False
         return True
 
+    def sees_ranch_call(self, i):
+        return self.players[i]['region'] == RANCH and dist(self.players[i]['pos'], center(*RUN_FROM)) < CALL_NEAR
+
     def ranch_call(self):
         """First visit to the ranch: someone waves, once he is in sight. The scene plays once, for
         whoever is there.
         """
         if CHOICE in self.flags or not self.ranch_visible(FRAUD):
             return
-        x, y = center(*RUN_FROM)
         for i in ([0] if self.solo else [0, 1]):
             p = self.players[i]
-            if (p['region'] == RANCH and CALL not in self.seen[i] and not self.busy(i)
-                and not p.get('ride')  # not in the saddle, nor while getting off
-                and dist(p['pos'], (x, y)) < CALL_NEAR):
-                # He calls whoever can see him. A friend far off on the ranch gets there in their
-                # own time; one on another map is not told the same again on arrival.
+            if (self.sees_ranch_call(i) and CALL not in self.seen[i] and not self.busy(i)
+                and not p.get('ride')):  # not in the saddle, nor while getting off
+                # A friend far off or on another map hears it when they come by (field/both.py).
                 for seat in [i]+[j for j in self.team(i)[1:] if CALL not in self.seen[j]
                                  and (self.offline[j] or self.players[j]['region'] != RANCH)]:
                     self.seen[seat][CALL] = 1
@@ -226,12 +224,12 @@ class RanchStory:
                 self.want_save = True
                 self.tide_open(i, CALL)
                 self.mate_joins(p['pos'], center(*RUN_FROM))
-                self.offered[i] = self.ticket
 
     def ranch_met(self, i, key):
         """Whoever walked straight up to him needs no waving."""
         if key == FRAUD:
             self.seen[i][CALL] = 1
+            self.note_read(i, CALL)
             self.mate_joins(center(*RUN_FROM))
             self.ranch_room()
         elif key == SHEEP and FRAUD in self.flags and PARASOL not in self.flags:
@@ -608,7 +606,9 @@ EPISODE = Episode(
                        still=lambda f, i: FRAUD not in f.flags, ready=amu_again),
         RETURN: Once(still=lambda f, i: FRAUD in f.flags and CHOICE in f.flags, mark='ranchStory',
                      ready=thanked),
-        CALL: Once(still=lambda f, i: f.ranch_visible(FRAUD) and CHOICE not in f.flags),
+        # He waves at whoever can see him.
+        CALL: Once(still=lambda f, i: f.ranch_visible(FRAUD) and CHOICE not in f.flags,
+                   near=lambda f, i: f.sees_ranch_call(i)),
     },
     again={
         FRAUD: 'he stands there until he is beaten',

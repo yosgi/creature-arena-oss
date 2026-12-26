@@ -295,6 +295,7 @@ class Challenges:
                     self.paths[i].clear()  # the way they followed the friend ends in the friend
                 self.came_back(i)
         self.offline = offline[:]
+        self.menus = [open_ and not gone for open_, gone in zip(self.menus, offline)]
         self.stick = [None if gone else way for way, gone in zip(self.stick, offline)]
         if any(offline):
             self.invite = None  # nobody there to ask, or to fight

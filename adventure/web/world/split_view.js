@@ -5,7 +5,7 @@
 // between the two trainers, wherever that has put them, and never through one. Whoever or whatever a
 // trainer talks to or handles (subjects.js) stays whole in the same half, as far as it fits.
 import { halfPlane, parted, seamShown } from './camera.js'
-import { aimed, BODY, GAP, glide, heldBoxes, shift } from './free_room.js'
+import { aimed, begins, BODY, GAP, glide, heldBoxes, shift } from './free_room.js'
 import { mainPart, union } from './subjects.js'
 
 const PAD = 7 // world pixels between a trainer and the line
@@ -78,7 +78,7 @@ export function lineOffset(bodies, ux, uy, w, h) {
 // stay so until that is over.
 const upright = { k: 0, on: false, crossed: false, t: -1e9, hit: null, open: -1e9, left: null, way: null }, lying = {}
 function turned(t, open, hit) {
-  const u = upright, dt = t - u.t, away = dt < 0 || dt > 1
+  const u = upright, dt = t - u.t, away = dt < 0 || dt > 1 || begins('split', t)
   u.t = t
   if (away) { u.on = false; u.hit = null; u.open = -1e9 }
   if (open) u.open = t
@@ -200,7 +200,7 @@ export function arrange({ t, w, h, parts, people, corner, controls = [], boxes =
 // One picture for a talk both read, while the friends stand near each other: it comes and goes smoothly.
 const joined = { k: 0, on: false, at: null, t: -1e9 }
 function shared(t, talk, split, find) {
-  const s = joined, dt = t - s.t, away = dt < 0 || dt > 1
+  const s = joined, dt = t - s.t, away = dt < 0 || dt > 1 || begins('split', t)
   s.t = t
   if (away) Object.assign(s, { k: 0, on: false, at: null })
   const at = talk && (s.on || split) ? find() : null

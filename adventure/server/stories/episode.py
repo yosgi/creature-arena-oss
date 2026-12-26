@@ -26,6 +26,8 @@ class Once:
     first: Hook = None
     still: Hook = None  # (field, i) -> False when the story went on and the words no longer fit
     ready: Hook = None  # (field, i): the panel opened again; restore what else it needs
+    both: bool = True  # for both trainers (field/both.py); False: each has a part of their own, or only one is told
+    near: Hook = None  # (field, i) -> whether they are close enough on the map; the others get it once they are
     mark: str = ''  # mark in `results` that opens this talk when the result of a battle is closed
 
 

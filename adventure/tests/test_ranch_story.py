@@ -330,8 +330,9 @@ class RanchStoryTest(unittest.TestCase):
             if seat == 0:
                 self.assertEqual(CALL, field.actions(seat)['id'])
                 field.act(seat, 'dismiss', None)
-            # Whoever follows later is not told the same again.
-            self.assertIsNone(field.panel[seat])
+            else:  # whoever follows later hears it as well, once
+                self.assertEqual(CALL, field.actions(seat)['id'])
+                field.act(seat, 'dismiss', None)
             self.assertEqual('有人在喊', field.goal(seat)['name'])
             self.assertTrue(field.nearest(seat, FRAUD)['call'])
             field.players[seat].update(region=Z('windmill_meadow'), pos=center(58, 24))

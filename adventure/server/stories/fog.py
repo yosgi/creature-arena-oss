@@ -282,7 +282,7 @@ class FogStory:
 
     def fog_free(self, i):
         """Whether this trainer is in the woods with free hands, so that a dialogue can open."""
-        return self.players[i]['region'] == WOODS and not self.busy(i)
+        return self.players[i]['region'] == WOODS and not self.busy(i) and not self.owes(i)
 
     def fog_tell(self, i, key):
         self.stop(i)
@@ -779,9 +779,9 @@ EPISODE = Episode(
     places=frozenset(SPOT_KEYS),
     talks=frozenset(STORY),
     once={
-        ENTER: Once(still=misty),
-        ASIDE: Once(still=lambda f, i: not f.fog_done(), ready=from_the_start),
-        **{key: Once(first=lambda f, i, ticket: misty(f, i), still=misty, ready=from_the_start) for key in HEARD},
+        ENTER: Once(both=False, still=misty),
+        ASIDE: Once(both=False, still=lambda f, i: not f.fog_done(), ready=from_the_start),
+        **{key: Once(both=False, first=lambda f, i, ticket: misty(f, i), still=misty, ready=from_the_start) for key in HEARD},
         THIN_TALK: Once(still=lambda f, i: not f.fog_route()),
         FADE: Once(still=lambda f, i: FOX not in f.flags, mark='fogStory'),
         GROOM: Once(still=lambda f, i: f.fog_follow() is not None),

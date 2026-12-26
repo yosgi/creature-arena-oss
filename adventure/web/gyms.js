@@ -309,6 +309,12 @@ const SPOT = { tide: 'tide', tide_rematch: 'tide', wind: 'wind', wind_rematch: '
 // Seconds until a leader who enters has their head in the picture and both feet on the ground.
 const LANDS = { tide: .5, wind: 1.1 }, HEARD = 3.4
 const coming = g => g.stage.state === 'enter' && g.stage.age < (LANDS[g.id] || 0)
+// The leader is spoken to from beside their creature as well: [in front, elsewhere] in pixels, and a tap on
+// the creature means the leader.
+export const LEADER_REACH = [66, 60]
+const onStage = (scene, id) => id in SPOT && !!scene.gym && SPOT[id] === scene.gym.id && scene.gym.stage.state !== 'away'
+export const leaderReach = (scene, id) => onStage(scene, id) ? LEADER_REACH : null
+export const tapsLeader = (scene, s, x, y) => onStage(scene, s.id) && Math.abs(x - mid(s.x)) < 50 && Math.abs(y - s.y * T) < 26
 // Nobody challenges a leader who is still in the air.
 export const enters = (scene, id) => id in SPOT && !!scene.gym && SPOT[id] === scene.gym.id && coming(scene.gym)
 const RID = { 'room.tide_gym': 'tide', 'room.wind_gym': 'wind', 'room.maple_gym': 'maple' }

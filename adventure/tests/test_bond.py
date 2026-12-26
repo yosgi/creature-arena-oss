@@ -74,6 +74,14 @@ def listen(f, seconds):
     return out
 
 
+def ask(f, i=0):
+    """Asks for a race; the friend hears of it once there is a place to run."""
+    act(f, i, 'race')
+    while f.race_ask:
+        assert not f.offer
+        run(f, .02, .02)
+
+
 class Lines(unittest.TestCase):
     def test_enough_short_exchanges(self):
         self.assertGreaterEqual(len(EXCHANGES), 60)
@@ -429,7 +437,7 @@ class Playful(unittest.TestCase):
 
     def race(self, f=None):
         f = f or field()
-        act(f, 0, 'race')
+        ask(f)
         act(f, 1, 'yes', f.offer['id'])
         self.agreed(f)
         return f
@@ -440,23 +448,38 @@ class Playful(unittest.TestCase):
             run(f, .02, .02)
         self.assertIsNotNone(f.race)
 
+    def test_nobody_is_asked_where_there_is_no_place_to_run(self):
+        f, told = field(), []
+        f.notice = lambda i, text, *a: told.append((i, text))
+        with mock.patch.object(bond, 'GOALS', ()):
+            act(f, 0, 'race')
+            for _ in range(20):
+                run(f, .02, .02)
+                self.assertIsNone(f.offer)
+                self.assertIsNone(f.speech[0])
+        self.assertEqual([(0, '这附近没有地方跑，换个宽敞点的地方吧。')], told)
+
+    def test_both_ask_at_once(self):
+        f = field()
+        act(f, 0, 'race')
+        act(f, 1, 'race')
+        self.agreed(f)
+
     def test_the_search_never_holds_up_a_step(self):
-        """When its share of a step is used up the search waits for the next one, and they stand still."""
+        """When its share of a step is used up the search waits for the next one."""
         f = field()
         f.stopwatch = itertools.count().__next__  # a slow machine: every look at the watch a second later
-        act(f, 0, 'race')
         spots = [list(p['pos']) for p in f.players]
         with mock.patch.object(bond, 'route', side_effect=route) as ways:
-            act(f, 1, 'yes', f.offer['id'])
-            while f.race_until:
+            act(f, 0, 'race')
+            while f.race_ask:
                 before = ways.call_count
-                f.act(0, 'axis', [1, 0])
                 run(f, .02, .02)
                 self.assertLessEqual(ways.call_count-before, 1)
-                if f.race_until:
-                    self.assertEqual(spots, [p['pos'] for p in f.players])
+                self.assertEqual(spots, [p['pos'] for p in f.players])
             self.assertGreater(ways.call_count, 1)
-        self.assertIsNotNone(f.race)
+        act(f, 1, 'yes', f.offer['id'])
+        self.agreed(f)
 
     def test_the_room_can_go_back_at_any_moment_of_a_race(self):
         """rooms/rewind.py copies the whole game, also while a place to run is looked for."""
@@ -471,17 +494,18 @@ class Playful(unittest.TestCase):
         back(f)
         run(f, .02, .02)
         self.assertIsNone(f.race_plan.found)
-        g = back(f)  # invited, looking
+        g = back(f)  # looking
+        while g.race_ask:
+            run(g, .02, .02)
         act(g, 1, 'yes', g.offer['id'])
         self.agreed(g)
-        while f.race_plan.found is None:
+        while f.race_ask:
             run(f, .02, .02)
-        g = back(f)  # invited, found
+        g = back(f)  # invited
         act(g, 1, 'yes', g.offer['id'])
         self.agreed(g)
-        f = slow(field())
-        act(f, 0, 'race')
         act(f, 1, 'yes', f.offer['id'])
+        f.race_plan = None  # they stepped aside meanwhile
         run(f, .02, .02)
         self.assertTrue(f.race_until and f.race_plan.found is None)
         g = back(f)  # agreed, looking
@@ -512,7 +536,7 @@ class Playful(unittest.TestCase):
         f = field()
         for i, p in enumerate(f.players):
             p.update(region=Z('tide_town'), pos=center(32+i, 30))
-        act(f, 0, 'race')
+        ask(f)
         act(f, 1, 'yes', f.offer['id'])
         self.agreed(f)
         z, starts, go = f.race['z'], f.race['starts'], f.race['go']
@@ -535,7 +559,7 @@ class Playful(unittest.TestCase):
         f = field()
         f.stopwatch = lambda: 0
         with mock.patch.object(bond, 'route', return_value=[]):
-            act(f, 0, 'race')
+            ask(f)
             run(f, .2)
         self.assertIsNone(f.offer)
         self.assertIn('没有地方跑', str(f.notices[0]))
@@ -544,9 +568,10 @@ class Playful(unittest.TestCase):
     def test_without_a_place_to_run_both_are_told(self):
         f = field()
         f.stopwatch = lambda: 0
-        act(f, 0, 'race')
+        ask(f)
         with mock.patch.object(bond, 'route', return_value=[]):
             act(f, 1, 'yes', f.offer['id'])
+            f.race_plan = None  # they walked on after the question
             run(f, bond.SEARCH+.2)
         self.assertIsNone(f.race)
         self.assertFalse(f.bond_seated(0))
@@ -664,12 +689,12 @@ class Playful(unittest.TestCase):
         f = field()
         for p in f.players:
             p.update(region=OUTDOORS, pos=center(5, 5))
-        act(f, 0, 'race')
+        ask(f)
         self.assertIsNone(f.offer)
 
     def test_leaving_ends_everything(self):
         f = field()
-        act(f, 0, 'race')
+        ask(f)
         act(f, 1, 'yes', f.offer['id'])
         Playful.agreed(self, f)
         f.set_presence([False, True])
@@ -701,7 +726,7 @@ class Solo(unittest.TestCase):
 
     def test_she_races_to_the_flag(self):
         f = field(True)
-        act(f, 0, 'race')
+        ask(f)
         run(f, 30)
         self.assertIsNone(f.race)
         self.assertEqual(1, next(i for i, p in enumerate(f.players) if p['pos'] != center(32, 30)

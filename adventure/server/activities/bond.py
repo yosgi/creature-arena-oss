@@ -122,6 +122,7 @@ class Bond:
         self.five = None
         self.race = None
         self.race_plan = None  # looking for a place to run
+        self.race_ask = None  # (who wants to race, until when a place is looked for): the friend is asked after that
         self.race_until = None  # both agreed; until then the search may take
         self.bond_fx = None
         self.answer_at = None  # the companion's answer: (time, invitation)
@@ -430,6 +431,13 @@ class Bond:
         why = self.bond_why_not(i, kind)
         if why:
             return self.notice(i, why)
+        if kind == 'race':  # the friend is asked once there is a place to run
+            if self.race_ask and self.race_ask[0] != i:
+                self.race_ask, self.race_until = None, self.now+SEARCH  # both had the same idea
+            elif not self.race_ask:
+                self.race_ask = i, self.now+SEARCH
+            return
+        self.race_ask = None
         self.bond_offer(i, kind)
 
     def bond_offer(self, i, kind, **more):
@@ -636,11 +644,14 @@ class Bond:
     stopwatch = staticmethod(time.perf_counter)  # of the machine, not of the game
 
     def tick_race_plan(self):
-        """Looks for a place to run, a little in each step: from the invitation on, and once more if they
+        """Looks for a place to run, a little in each step: before the friend is asked, and once more if they
         walked on before the answer. The race begins when both agreed and a place is found."""
         asked = self.offer and self.offer['kind'] == 'race'
-        if not asked and not self.race_until:
+        if not asked and not self.race_until and not self.race_ask:
             self.race_plan = None
+            return
+        if self.race_ask and (self.offer or not (self.at_ease(0) and self.at_ease(1) and self.bond_near())):
+            self.race_ask = None  # something came in between
             return
         if self.race_until and not (self.at_ease(0) and self.at_ease(1) and self.bond_near()):
             self.race_until = None  # something came in between
@@ -660,6 +671,15 @@ class Bond:
                     plan.found = end.value or False
                 if self.stopwatch() >= until:
                     break
+        if self.race_ask:
+            by, until = self.race_ask
+            if plan.found or plan.found is False or self.now >= until:
+                self.race_ask = None
+                if plan.found:
+                    self.bond_offer(by, 'race')
+                else:
+                    self.notice(by, '这附近没有地方跑，换个宽敞点的地方吧。')
+            return
         if not self.race_until:
             if plan.found is False:  # nobody has to agree to a race that cannot be
                 self.notice(self.offer['by'], '这附近没有地方跑，换个宽敞点的地方吧。')

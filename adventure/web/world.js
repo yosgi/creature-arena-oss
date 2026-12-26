@@ -74,7 +74,7 @@ import { focusPlan, drawFocusFor, throwEffect } from './world/overlays.js'
 import * as labels from './world/labels.js'
 import { floatAt, rodOf } from './rod.js'
 import { begin as beginTop, onTop, paint as paintTop } from './world/on_top.js'
-import { shift } from './world/free_room.js'
+import { draws, shift } from './world/free_room.js'
 import { begin as coverings } from './world/reveal.js'
 import { watch, watcher, faceTo } from './world/watcher.js'
 export const onBeach=(z,[x,y])=>{ const R=regions.get(z); return !!R && !R.indoor && sandAt(R,Math.floor(x/tile),Math.floor(y/tile)) }
@@ -559,6 +559,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     return {at:on?[on.x,on.y]:p,up:mounts.lift(s.players[i],i)+meadow.jumpRoom(s,i,t),wide:chair?.pose==='swing'?16:0}
   })
   if(!split) parting=true // in different places or in a battle: coming back is no parting (couch_sides.js)
+  draws(split?'split':indoor?'room'+me:String(me),region,t)
   if(split) {
     // Each half of the screen has its own camera; together or apart: world/camera.js.
     const P=cam?.pts||couch?.pts||looks, hall=!!head, points=hall?gather(P,w,h):P

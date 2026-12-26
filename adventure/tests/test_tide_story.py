@@ -63,6 +63,12 @@ class TideStoryTest(unittest.TestCase):
         while f.tide_scene:
             f.now += .5
             f.tide_tick(.5)
+        # What follows waits until the friend has read their own word (field/both.py).
+        for j in f.tide_seats():
+            if any(f.unread) and f.panel[j] and f.panel[j][0] == 'word':
+                f.act(j, 'dismiss', f.panel[j][1])
+        if any(f.unread):
+            f.tick_dialogue()
 
     def test_nobody_stands_in_ampharos_or_hidden_behind_it(self):
         f = self.setup_game(True)
@@ -122,6 +128,8 @@ class TideStoryTest(unittest.TestCase):
         # Neither is asked again, and both have the raincoat.
         for i in (0, 1):
             self.assertEqual(f.life.wardrobe[i].count('fisher'), 1)
+            for j in (0, 1):  # what is said about it first
+                f.act(j, 'dismiss', None)
             panel = self.look(i, 'lamplight')
             self.assertIn('已经肯吃东西', panel['text'])
             self.assertNotIn('give_bread', [k for k, _ in panel['buttons']])
@@ -227,6 +235,7 @@ class TideStoryTest(unittest.TestCase):
         self.assertTrue(f.tide_story['heard'])
         self.assertTrue(f.results[0]['tideStory'])
         f.close_result(0)
+        self.watch()
         self.assertEqual(f.actions(0)['id'], 'tide_reveal')
         self.resolve(0, 'continue')
         self.look(0, 'lamplight')
@@ -436,7 +445,7 @@ class TideStoryTest(unittest.TestCase):
 
     def test_photo_does_not_interrupt_a_busy_or_distant_friend(self):
         for setup in (lambda f: f.players[1].update(region=Z('ranch')),
-                      lambda f: f.tide_open(1, 'tide_departure')):
+                      lambda f: f.open_talk(1, 'tide_departure')):
             f = self.to_outcome()
             f.players[1].update(region=TOWN, pos=list(f.players[0]['pos']))
             setup(f)
@@ -661,6 +670,7 @@ class TideStoryTest(unittest.TestCase):
         if not solo:
             f.players[1].update(region=TOWN, pos=list(f.players[0]['pos']))
         self.resolve(0, 'continue')
+        f.act(1, 'dismiss', None)  # the friend has read it as well
         self.resolve(0, 'shoot')
         for i in f.tide_seats():
             if f.panel[i] and f.panel[i][0] == 'dragon_print':

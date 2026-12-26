@@ -77,6 +77,9 @@ class Together:
         """
         if self.solo:
             return [0, 1]
+        if self.gathers(i):
+            self.notice(i, say('先别走远，等{name}忙完，就一起往下看。', name=self.partner_name(i)))
+            return None
         j = self.company(i)
         if j is None:
             return [i]
@@ -169,7 +172,11 @@ class Together:
     def waiting_view(self, i):
         """What the trainer who called the friend reads for as long as they stand there, or None."""
         asked, j = self.departing[i], 1-i
-        if not asked or self.panel[i] or self.fights[i] or self.results[i]:
+        if self.panel[i] or self.fights[i] or self.results[i]:
+            return None
+        if story := self.gather_view(i):
+            return story
+        if not asked:
             return None
         name = self.partner_name(i)
         if 'refused' in asked:
@@ -238,7 +245,7 @@ class Together:
             return
         ride = self.players[j].get('ride')
         afloat = ride and not self.steed_kind(ride)
-        if self.unread[i] and not self.afloat(i) or afloat and ride['seat'] or any(
+        if self.owes(i) and not self.afloat(i) or afloat and ride['seat'] or any(
                 self.busy(n, include_walk=False) or self.held(n) or self.mount_busy(n) or scenes.cuts(self, n)
                 for n in (0, 1)):
             if not self.promised and not self.panel[i]:
