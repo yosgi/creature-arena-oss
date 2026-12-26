@@ -33,6 +33,8 @@ function broken(p) {
 }
 // A bed of straw; the blanket on it belongs to the story and is drawn by bay.js.
 function straw(p) { range(150, k => { const x = -29 + hash3(k, 1, 21) * 56, y = -4 + hash3(k, 2, 21) * 14, a = hash3(k, 3, 21) * 6.3; p.line(x, y, x + Math.cos(a) * 6, y + Math.sin(a) * 2, STRAW, 2 + k % 3) }); p.shadow(0, 6, 32, 8) }
+// How far the hole in her side reaches up and down from its middle, column by column.
+const torn = i => 15 + hash3(i >> 2, 1, 5) * 8 - Math.abs(i - 27) * .35
 
 export const ROOMS = {
   'room.wreck_hold': {
@@ -55,7 +57,7 @@ export const ROOMS = {
       // Her ribs come down the wall and run out over the floor.
       range(7, n => { const x = 30 + n * 46; range(64, k => { const y = 14 + k, u = x + Math.round(Math.sin(k / 64 * 1.5) * 5); p.fill(u, y, 7, 1, DARK, 3); p.fill(u, y, 1, 1, DARK, 5); p.fill(u + 6, y, 1, 1, DARK, 1) }) })
       // The broken planks: a ragged hole with the sky of the bay in it.
-      range(54, i => { const x = 142 + i, h = 15 + hash3(i >> 2, 1, 5) * 8 - Math.abs(i - 27) * .35; range(Math.max(0, Math.round(h * 2)), j => { const y = Math.round(42 - h + j); p.fill(x, y, 1, 1, y > 45 ? '#3f86a0' : '#bfe0e4', y > 45 ? 3 + (hash3(x >> 2, y, 6) > .8 ? 1 : 0) : 4) }) })
+      range(54, i => { const x = 142 + i, h = torn(i); range(Math.max(0, Math.round(h * 2)), j => { const y = Math.round(42 - h + j); p.fill(x, y, 1, 1, y > 45 ? '#3f86a0' : '#bfe0e4', y > 45 ? 3 + (hash3(x >> 2, y, 6) > .8 ? 1 : 0) : 4) }) })
       for (const x of [156, 176]) p.fill(x, 22, 5, 40, DARK, 2)
       // What the sea brings in through the hole: a pool on the boards, and sand that thins out around it.
       for (let y = 92; y < 150; y++) for (let x = 60; x < 262; x++) {
@@ -88,6 +90,13 @@ export const ROOMS = {
         for (const n of [0, 7]) { c.beginPath(); c.moveTo(146 + n, 30); c.lineTo(192 - n, 30); c.lineTo(214 - n * 2, 126); c.lineTo(140 + n * 2, 126); c.fill() }
         c.restore()
         range(9, k => { const q = (t * .05 + hash3(k, 1, 8)) % 1; E.rect(Math.round(146 + hash3(k, 2, 8) * 44 + q * 14 + Math.sin(t + k) * 3), Math.round(40 + q * 80), 1, 1, '#fff6dc88') })
+      })
+      // The sky and the sea out there go dark with the evening.
+      if (E.S?.night > .05) E.put(-3, () => {
+        c.save(); c.globalAlpha = E.S.night * .8; c.fillStyle = '#16264a'
+        range(54, i => { const x = 142 + i, h = torn(i), y = Math.round(42 - h); if (!(x > 155 && x < 161 || x > 175 && x < 181)) c.fillRect(x, y, 1, Math.max(0, Math.round(h * 2))) })
+        c.restore()
+        range(7, k => E.rect(147 + Math.round(hash3(k, 3, 9) * 44), 28 + Math.round(hash3(k, 4, 9) * 14), 1, 1, E.S.night > .7 ? '#fff6dc' : '#fff6dc44'))
       })
       // Drops from the edge of the hole, and their rings.
       E.put(-1, () => range(2, k => { const q = (t * .45 + k * .53) % 1, x = 164 + k * 17, y = 108 + k * 5; if (q < .22) E.rect(x, Math.round(64 + (y - 64) * (q / .22) ** 2), 1, 3, '#dff4f6'); else if (q < .6) { const r = (q - .22) * 30; c.save(); c.globalAlpha = 1 - (q - .22) / .38; c.strokeStyle = '#dff4f6'; c.lineWidth = 1; c.beginPath(); c.ellipse(x, y, r, r * .36, 0, 0, 7); c.stroke(); c.restore() } }))
