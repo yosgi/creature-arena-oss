@@ -8,7 +8,7 @@ msgstr ""
 msgid "、"
 msgstr ", "
 
-#: server/activities/bond.py server/field/dialogue.py server/field/interact.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/home_gyms.py server/stories/lake.py server/stories/meadow_data.py server/stories/meadow_folk.py server/stories/meadow_words.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_letter.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/tide_grill.py server/stories/valley.py web/speakers.js
+#: server/activities/bond.py server/field/dialogue.py server/field/interact.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/home_gyms.py server/stories/lake.py server/stories/lake_data.py server/stories/meadow_data.py server/stories/meadow_folk.py server/stories/meadow_words.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_letter.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/tide_grill.py server/stories/valley.py web/speakers.js
 msgid "旁白"
 msgstr "Narrator"
 
@@ -386,7 +386,7 @@ msgstr "Wooden crate"
 msgid "铜钟"
 msgstr "Bronze bell"
 
-#: server/stories/bay.py server/stories/homes.py server/stories/maple_town.py server/stories/meadow_folk.py server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py server/stories/tide_grill.py web/actions.js web/field/bag.js web/gyms.js
+#: server/stories/bay.py server/stories/homes.py server/stories/lake_folk.py server/stories/maple_town.py server/stories/meadow_folk.py server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py server/stories/tide_grill.py web/actions.js web/field/bag.js web/gyms.js
 msgid "对话"
 msgstr "Talk"
 
@@ -394,7 +394,7 @@ msgstr "Talk"
 msgid "邀请"
 msgstr "Invite"
 
-#: server/stories/bay_data.py server/stories/bay_talks.py server/stories/lake.py
+#: server/stories/bay_data.py server/stories/bay_talks.py server/stories/lake.py server/stories/lake_data.py
 msgid "黑衣人"
 msgstr "Stranger in black"
 
@@ -727,7 +727,7 @@ msgstr "Floor Guide"
 msgid "吊床"
 msgstr "Hammock"
 
-#: server/world/maps/evergreen_wood.py server/world/maps/maple_wood.py server/world/maps/moonview_cave.py server/world/maps/orchard_slope.py server/world/maps/ranch.py server/world/maps/rocky_shore.py server/world/maps/starfall_lake.py server/world/maps/tide_town.py server/world/maps/white_sand.py server/world/maps/windmill_meadow.py
+#: server/world/maps/evergreen_wood.py server/world/maps/maple_wood.py server/world/maps/moonview_cave.py server/world/maps/orchard_slope.py server/world/maps/ranch.py server/world/maps/rocky_shore.py server/world/maps/tide_town.py server/world/maps/white_sand.py server/world/maps/windmill_meadow.py
 msgid "坐下"
 msgstr "Sit down"
 
