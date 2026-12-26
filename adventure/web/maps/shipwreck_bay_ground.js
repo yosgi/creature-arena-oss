@@ -1,0 +1,242 @@
+// The ground of Shipwreck Bay, painted from the drawing in server/world/maps/shipwreck_bay.py (sent along
+// as the variant of one decal). Letters: . sand, "," marram grass, d trodden path, p duckboards, c old paving,
+// f wet flat, m ridge between the pans, t salt pan, n garden bed, v spillway, o washing pool, B bridge,
+// K cliff, X under the hull, + deck on piles, ~ sea, i islet.
+// Loose materials are looked up at a wobbling position, so no cell border shows; built things keep their edges.
+import { noise } from '../terrain.js'
+import { hash3, bayer, K } from './pix.js'
+
+const T = 24, LOOSE = '.,df'
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+const at = (map, x, y) => { const k = map[y]?.[x] ?? 'K'; return k === 'i' ? '.' : k }
+const soft = o => ({ dark: .045, light: .035, shift: 4, ...o })
+const SAND = K('#dcc79c', soft()), PATH = K('#bfa379', soft({ dark: .05 })), WET = K('#b3a284', soft()), MARRAM = K('#a3a765', soft({ dark: .06, light: .05 })), BLADE = K('#8c9a55')
+const BOARD = K('#ab9474'), PILE = K('#75614d'), DECK = K('#a48b69'), PAVE = ['#a3a398', '#969a95', '#aea998', '#8d9291'].map(h => K(h)), MOSS = K('#76915a')
+const ROCK = K('#8b8784'), RUST = K('#a5805f'), SPRING = K('#5fb0b8'), SOIL = K('#7f6549'), RIDGE = K('#c9b28a', soft())
+const POOL = [K('#6fa7a6', soft()), K('#9cc3bd', soft()), K('#d9b7ab', soft()), K('#dfe5df', soft())], CRUST = [246, 246, 238], FOAM = [220, 240, 238], SKY = [154, 186, 192]
+const dim = (c, k) => [c[0] * k, c[1] * k, c[2] * k]
+const mixed = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]
+
+// Wind has drawn long low ridges in the dry sand; shells and splinters lie about.
+function sand(X, Y, w = -99) {
+  const long = noise(201, X / 58, Y / 26), wave = Math.sin(Y * .52 + X * .06 + noise(202, X / 26, Y / 19) * 7), b = bayer(X & 1023, Y & 1023)
+  let v = long > .62 + b * .06 ? 4 : long < .33 + b * .06 ? 2 : 3
+  if (wave > .9 && long > .4) v++
+  else if (wave < -.94 && long < .7) v--
+  if (hash3(X, Y, 203) < .014) v--
+  if (hash3(X >> 1, Y >> 1, 204) < .0016) return [246, 238, 222]
+  if (w > -9 + b * 4) return WET[w > -2.6 + b * 1.4 ? 1 : clamp(v, 2, 4)]
+  return SAND[clamp(v, 1, 5)]
+}
+// Trodden sand with crushed shells in it.
+function path(X, Y) {
+  const k = noise(211, X / 21, Y / 13) * .7 + noise(212, X / 6, Y / 5) * .3, b = bayer(X & 1023, Y & 1023) * .06, bit = hash3(X >> 1, Y >> 1, 213)
+  if (bit < .008) return [238, 228, 206]
+  let v = k > .64 + b ? 4 : k < .32 + b ? 2 : 3
+  if (bit > .985) v = 1
+  return PATH[v]
+}
+// Marram grass: tufts of long blades, all combed by the same wind, on sand that shows between them.
+function marram(X, Y) {
+  for (let r = 0; r < 3; r++) for (let q = -1; q <= 1; q++) {
+    const gy = Math.floor(Y / 9) + r, gx = Math.floor(X / 11) + q, seed = hash3(gx, gy, 221)
+    if (seed < .34) continue
+    const bx = gx * 11 + hash3(gx, gy, 222) * 11, by = gy * 9 + hash3(gx, gy, 223) * 8, up = by - Y, tall = 8 + seed * 9
+    if (up < 0 || up > tall) continue
+    for (let n = 0; n < 4; n++) {
+      const lean = (n - 1.2) * .34 + .28, x = bx + (n - 1.5) * 1.3 + lean * up + up * up * .018
+      if (Math.abs(X - x) < .75 - up / tall * .3) return up > tall - 3 ? MARRAM[5] : BLADE[n === 0 ? 1 : n === 3 ? 4 : up < 3 ? 1 : 3]
+    }
+  }
+  const k = noise(224, X / 17, Y / 12), b = bayer(X & 1023, Y & 1023)
+  return k > .46 + b * .16 ? MARRAM[k > .66 ? 3 : 2] : mixed(sand(X, Y), MARRAM[2], .22)
+}
+// The flat at low tide: ripples that hold water, and the sky in it.
+function flat(X, Y) {
+  const wave = Math.sin(Y * .8 + Math.sin(X * .045) * 3 + noise(231, X / 18, Y / 12) * 6), pool = noise(232, X / 24, Y / 9), b = bayer(X & 1023, Y & 1023)
+  if (pool > .66 + b * .03) return pool < .69 + b * .03 ? WET[1] : wave > .8 ? [196, 216, 216] : SKY
+  if (hash3(X >> 1, Y >> 1, 233) < .005) return WET[0]
+  return WET[clamp(3 + (wave > .55 ? 1 : wave < -.6 ? -1 : 0), 1, 5)]
+}
+function loose(k, X, Y, w) { return k === 'd' ? path(X, Y) : k === ',' ? marram(X, Y) : k === 'f' ? flat(X, Y) : sand(X, Y, w) }
+// What lies at a point: a wobble moves the lookup, wide and slow for the shape, small and quick for the rim.
+function material(X, Y, map, own, cx, cy) {
+  const u = X + (noise(241, X / 19, Y / 19) - .5) * 30 + (noise(242, X / 5, Y / 5) - .5) * 7, v = Y + (noise(243, X / 19, Y / 19) - .5) * 26 + (noise(244, X / 5, Y / 5) - .5) * 7
+  const k = at(map, Math.floor(u / T), Math.floor(v / T))
+  if (LOOSE.includes(k)) return k
+  if (LOOSE.includes(own)) return own
+  for (const [i, j] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) if (LOOSE.includes(at(map, cx + i, cy + j))) return at(map, cx + i, cy + j)
+  return '.'
+}
+
+// Planks from wrecks and driftwood: none has the length, the colour or the angle of the next one.
+const TINT = [K('#ab9474'), K('#9c8a74'), K('#b89c74'), K('#8f8577'), K('#a27f62')]
+function duckboards(X, Y, cx, cy, map) {
+  const x = X - cx * T, along = at(map, cx - 1, cy) === 'p' || at(map, cx + 1, cy) === 'p', up = at(map, cx, cy - 1) === 'p', low = at(map, cx, cy + 1) === 'p'
+  if (along) {
+    const y = Y - cy * T, n = Math.floor(X / 6), e = X - n * 6, top = 2 + Math.floor(hash3(n, cy, 251) * 4), end = 21 - Math.floor(hash3(n, cy, 252) * 4)
+    if (!up && y < top || !low && y > end + 2) return null
+    if (!low && y > end) return PILE[0]
+    if (e === 5) return PILE[1]
+    if ((y === 7 || y === 17) && (e === 1 || e === 3)) return PILE[1]
+    const R = TINT[Math.floor(hash3(n, cy, 253) * 5)]
+    return R[clamp(3 + (e === 0 ? 1 : 0) + (y === top && !up ? 1 : 0) - (hash3(n, Y >> 3, 254) < .2 ? 1 : 0), 1, 5)]
+  }
+  const n = Math.floor(Y / 6), e = Y - n * 6, l = 2 + Math.floor(hash3(n, cx, 255) * 4), r = 21 - Math.floor(hash3(n, cx, 256) * 4)
+  if (x < l || x > r) return null
+  if (e === 5) return PILE[1]
+  if (e === 2 && (x === l + 2 || x === r - 2)) return PILE[1]
+  const R = TINT[Math.floor(hash3(n, cx, 257) * 5)]
+  return R[clamp(3 + (e === 0 ? 1 : 0) - (hash3(X >> 3, n, 258) < .2 ? 1 : 0), 1, 5)]
+}
+// The boardwalk from the White Sand: a deck on piles, mended so often that hardly two boards match.
+function deck(X, Y, cx, cy, map) {
+  const x = X - cx * T, y = Y - cy * T, open = (i, j) => at(map, cx + i, cy + j) !== '+'
+  const pier = cx === 47
+  if (open(0, -1) && y < 3 && !(pier && cy === 36)) return y === 0 ? DECK[5] : y === 2 ? PILE[0] : DECK[3]
+  if (open(-1, 0) && x < 3 && pier) return x === 0 ? DECK[5] : x === 2 ? PILE[0] : DECK[4]
+  if (open(1, 0) && x > 20 && pier) return x === 23 ? PILE[1] : x === 21 ? PILE[0] : DECK[3]
+  const a = pier ? Y : X, b = pier ? X : Y, n = Math.floor(a / 7), e = a - n * 7, R = TINT[Math.floor(hash3(n, pier ? 1 : cy >> 1, 261) * 5)]
+  const lost = !pier && hash3(n, cy, 262) < .035 && y > 5 && y < 18   // a board is missing: the sea looks through
+  if (lost) return e < 6 ? [30, 78, 100] : PILE[0]
+  if (e === 6) return PILE[0]
+  if (e === 3 && (b % T === 5 || b % T === 18)) return PILE[0]
+  return R[clamp(3 + (e === 0 ? 1 : 0) - (hash3(n, b >> 3, 263) < .22 ? 1 : 0) + (hash3(n, 3, 264) > .86 ? 1 : 0), 1, 5)]
+}
+// Below the deck: its beam, crooked piles and dark water. Sets `shade` where the sea shows.
+let shade = 1, sea = null
+function under(X, Y, cx, cy, map) {
+  const x = X - cx * T, y = Y - cy * T
+  if (at(map, cx, cy - 1) === '+') {
+    if (y < 6) return y === 0 ? DECK[5] : y < 3 ? DECK[3] : y === 3 ? PILE[0] : PILE[2]
+    const n = Math.floor((X + 9) / 29), p = X + 9 - n * 29 - Math.round((hash3(n, cy, 271) - .5) * (y / 5)), foot = 19 + Math.floor(hash3(n, 2, 272) * 5)
+    if (p >= 0 && p < 5 && y < foot) return y > foot - 4 ? MOSS[1] : PILE[p === 0 ? 4 : p < 3 ? 3 : 1]
+    if (p >= -1 && p < 7 && y === foot) return FOAM
+    shade = y < 14 ? .56 : y < 20 ? .76 : 1
+  }
+  if (at(map, cx - 1, cy) === '+' && x < 6) shade = Math.min(shade, .76)
+  if (at(map, cx, cy - 1) === 'K' && y < 10) shade = Math.min(shade, .7)
+  return null
+}
+// Cliffs of grey slate with rusty bands: a face towards the south, bitten sides, turf on top.
+function cliff(X, Y, cx, cy, map) {
+  const open = (x, y) => at(map, x, y) !== 'K', x = X - cx * T, y = Y - cy * T
+  let drop = 99
+  for (let k = 1; k <= 2 && drop === 99; k++) if (open(cx, cy + k)) drop = (cy + k) * T - Y
+  const cut = Math.round((noise(281, X / 13, 5) - .5) * 14 + (noise(282, X / 4, 6) - .5) * 5), east = open(cx + 1, cy) ? T - x : 99, west = open(cx - 1, cy) ? x : 99, north = open(cx, cy - 1) ? y : 99
+  const bite = (noise(283, X / 6, Y / 9) - .5) * 9
+  if (Math.min(east, west) < 3 + bite || north < 4 + bite && drop > 20) return null
+  if (drop < 36 + cut) {
+    const seam = Math.sin((Y + X * .22 + noise(284, X / 24, 1) * 18) * .55), col = noise(285, X / 6, Y / 17)
+    let v = 2.5 + seam * .7 + (col - .5) * 3 - (drop < 5 ? 1.5 : 0) + (drop > 33 + cut ? 1.8 : 0) - (east < 8 ? 1 : 0) + (west < 6 ? .8 : 0)
+    if (drop < 9 && hash3(X >> 1, Y >> 1, 286) < .3) return MOSS[1]
+    return (seam > .72 && col > .46 ? RUST : ROCK)[clamp(Math.round(v), 0, 5)]
+  }
+  const rim = Math.min(east, west, north, drop - 36 - cut) + bite
+  if (rim < 6) return ROCK[rim < 3 ? 4 : 2]
+  if (rim < 8) return MOSS[1]
+  const bare = noise(287, X / 13, Y / 9)
+  return bare > .68 ? ROCK[hash3(X >> 1, Y >> 1, 288) < .3 ? 3 : 4] : dim(marram(X, Y), .86)
+}
+// Old paving beside the spillway: large worn slabs with moss in the joints.
+function paving(X, Y) {
+  const row = Math.floor(Y / 13), y = Y - row * 13, w = 21, u = X + Math.floor(hash3(row, 1, 291) * w), n = Math.floor(u / w), x = u - n * w, R = PAVE[Math.floor(hash3(n, row, 292) * 4)]
+  if (y > 11 || x > 19) return noise(293, X / 12, Y / 12) > .42 ? MOSS[hash3(X, Y, 2) < .4 ? 3 : 2] : PAVE[1][0]
+  if (hash3(n, row, 294) < .16 && noise(295, X / 6, Y / 6) > .4) return sand(X, Y)
+  return R[clamp(3 + (y === 0 || x === 0 ? 1 : 0) - (y === 11 || x === 19 ? 1 : 0) + (hash3(X, Y, 296) < .05 ? -1 : 0), 1, 5)]
+}
+// The spillway: steps of stone under a thin sheet of water; the pool: clear, with washing stones on its rim.
+function spill(X, Y, cx, cy, map, own) {
+  const x = X - cx * T, y = Y - cy * T, dry = (i, j) => !'voB'.includes(at(map, cx + i, cy + j))
+  const d = Math.min(dry(-1, 0) ? x : 99, dry(1, 0) ? 23 - x : 99, dry(0, -1) ? y : 99, dry(0, 1) ? 23 - y : 99)
+  const along = dry(-1, 0) && x < 7 || dry(1, 0) && x > 16 ? Y : X
+  if (d < 6) return PAVE[Math.floor(along / 11) % 3][d === 5 ? 0 : along % 11 === 0 ? 1 : d === 0 ? 2 : along % 11 === 1 ? 5 : 4]
+  if (own === 'v') {
+    const step = Y % 36
+    if (step < 7) return step === 6 ? SPRING[1] : hash3(X, Y >> 2, 301) < .55 ? [226, 246, 244] : SPRING[5]
+    return SPRING[d < 8 ? 1 : noise(302, X / 5, Y / 13) > .6 ? 4 : hash3(X >> 1, Y >> 1, 303) < .05 ? 1 : 3]
+  }
+  if (d < 9) return SPRING[1]
+  const pebble = hash3(X >> 2, Y >> 1, 304)
+  return pebble < .08 ? SPRING[2] : pebble > .95 ? PAVE[2][3] : SPRING[noise(305, X / 9, Y / 6) > .62 ? 4 : 3]
+}
+function bridge(X, Y, cx, cy) {
+  const y = Y - cy * T
+  if (y < 4 || y > 18) return y > 21 ? PAVE[1][0] : PAVE[2][y === 0 || y === 19 ? 5 : y === 3 || y === 21 ? 1 : 4]
+  return paving(X, Y)
+}
+// A pan: brine that gets paler and whiter from pan to pan, its crust growing in from the rim.
+export const PANS = [[17, 6], [22, 6], [17, 10], [22, 10], [17, 14], [22, 14]]
+function pan(X, Y, cx, cy) {
+  const n = PANS.findIndex(([a, b]) => cx >= a && cx < a + 4 && cy >= b && cy < b + 3), [a, b] = PANS[n], x = X - a * T, y = Y - b * T
+  const d = Math.min(x, y, 95 - x, 71 - y), age = [2, 3, 1, 2, 0, 1][n]   // from the wheel in the south up to the white ones
+  if (d < 3) return PILE[d === 0 ? 3 : d === 1 ? 4 : 0]
+  if (y < 7) return dim(POOL[age][1], .82)
+  const crust = noise(311 + n, X / 11, Y / 8) * 22 + d * -1 + age * 11 - 14
+  if (crust > 5) return hash3(X, Y, 312) < .16 ? [214, 220, 214] : CRUST
+  if (crust > 3) return POOL[age][5]
+  // Lines the rake has left in the last ones.
+  if (age === 3 && (Y + Math.round(Math.sin(X / 17) * 2)) % 7 === 0) return CRUST
+  return POOL[age][clamp(3 + (noise(313, X / 23, Y / 7) > .6 ? 1 : 0) - (d < 9 ? 1 : 0), 1, 5)]
+}
+function ridge(X, Y, map, cx, cy) {
+  const x = X - cx * T, y = Y - cy * T
+  if (at(map, cx, cy - 1) === 't' && y < 3) return RIDGE[y === 0 ? 5 : 4]
+  if (at(map, cx + 1, cy) === 't' && x > 20) return RIDGE[1]
+  const salt = noise(321, X / 9, Y / 9)
+  if (salt > .72 && hash3(X, Y, 322) < .55) return CRUST
+  return RIDGE[clamp(3 + (noise(323, X / 15, Y / 8) > .6 ? 1 : 0) - (hash3(X >> 1, Y >> 1, 324) < .1 ? 1 : 0), 1, 5)]
+}
+function bed(X, Y, cx, cy, map) {
+  const y = Y - cy * T, rim = at(map, cx, cy - 1) !== 'n' && y < 4 || at(map, cx, cy + 1) !== 'n' && y > 19 || at(map, cx - 1, cy) !== 'n' && X - cx * T < 4 || at(map, cx + 1, cy) !== 'n' && X - cx * T > 19
+  if (rim) return TINT[Math.floor(hash3(X >> 5, cy, 331) * 5)][y === 0 || y === 20 ? 5 : y === 3 || y === 23 ? 0 : 3]
+  const f = Y % 12
+  return SOIL[clamp(3 - (f < 2 ? 2 : f > 9 ? -1 : 0) - (hash3(X >> 1, Y >> 1, 332) < .15 ? 1 : 0), 0, 5)]
+}
+// Land that reaches into a sea cell shows what lies next to it.
+function foot(X, Y, cx, cy, map, w) {
+  const x = X - cx * T, y = Y - cy * T
+  let kind = '', least = 99
+  for (const [i, j] of [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]]) {
+    const k = at(map, cx + i, cy + j)
+    if (k === '~') continue
+    const d = Math.hypot(i < 0 ? x : i > 0 ? 23 - x : 0, j < 0 ? y : j > 0 ? 23 - y : 0)
+    if (d < least) { least = d; kind = k }
+  }
+  if (kind === 'K') return ROCK[w > -2 ? 0 : hash3(X >> 1, Y >> 1, 92) < .4 ? 1 : 2]
+  if (kind === '+') return null
+  return kind === 'f' ? flat(X, Y) : sand(X, Y, w)
+}
+function pixel(X, Y, cx, cy, map, own) {
+  const w = sea ? sea[(Y - cy * T) * T + X - cx * T] : -99
+  if (own === '~') return under(X, Y, cx, cy, map) || (w < 0 ? foot(X, Y, cx, cy, map, w) : null)
+  if (own === '+') return deck(X, Y, cx, cy, map)
+  if (w >= 0 && LOOSE.includes(own)) return null
+  if (own === 'v' || own === 'o') return spill(X, Y, cx, cy, map, own)
+  if (own === 'B') return bridge(X, Y, cx, cy)
+  if (own === 't') return pan(X, Y, cx, cy)
+  if (own === 'm') return ridge(X, Y, map, cx, cy)
+  if (own === 'n') return bed(X, Y, cx, cy, map)
+  if (own === 'c') return paving(X, Y)
+  if (own === 'K') { const c = cliff(X, Y, cx, cy, map); if (c) return c }
+  if (own === 'p') { const c = duckboards(X, Y, cx, cy, map); if (c) return c }
+  let c = loose(material(X, Y, map, own, cx, cy), X, Y, w)
+  const y = Y - cy * T
+  if (at(map, cx, cy - 1) === 'K' && y < 7 + noise(341, X / 6, 2) * 5) c = dim(c, .7 + y * .03)
+  if (own === 'X') c = dim(c, .62)
+  return c
+}
+// Paints over a baked piece of terrain (ground.js), from cell x0, y0 on.
+export function bayGround({ data, w, h }, x0, y0, map, model) {
+  for (let cy = y0; cy < y0 + h / T; cy++) for (let cx = x0; cx < x0 + w / T; cx++) {
+    const own = at(map, cx, cy)
+    if (own === '~') { let land = false; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) land ||= at(map, cx + i, cy + j) !== '~'; if (!land) continue }
+    sea = model.fields[6](cx, cy)
+    for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+      shade = 1
+      const c = pixel(cx * T + i, cy * T + j, cx, cy, map, own), o = ((cy - y0) * T + j) * w * 4 + ((cx - x0) * T + i) * 4
+      if (!c) { if (shade < 1) for (let n = 0; n < 3; n++) data[o + n] *= shade; continue }
+      data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255
+    }
+  }
+}
