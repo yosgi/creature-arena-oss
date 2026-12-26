@@ -775,7 +775,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // The low sun: long shadows below everything that stands, and at the feet of everyone.
   const sun=moodAt(clockNow,lowSun,{sky:dusk.sky,clear:env.fair,rain:env.wet,look:look(region),indoor})
   // The light on the water comes before everything that swims, sails or stands above it.
-  const light={own:!!R.room,minutes:s.scene.minutes,rain:env.wet,clear:env.fair,indoor,t,sky:dusk.sky,look:look(region),layers,slot:me,fixed:R.lights,lights:town.lights(R,s.scene.trip,view,t)}
+  const light={own:!!R.room,minutes:s.scene.minutes,rain:env.wet,clear:env.fair,indoor,t,sky:dusk.sky,look:look(region),layers,slot:me,fixed:R.lights,lights:[...town.lights(R,s.scene.trip,view,t)]}
   fx.lighting.water(c,view,light)
   if(!indoor) groundShadows(c,R,view,sun)
   const rim=rimOf(sun) // 0 indoors; creatures in the water stand out by the light of the moon
@@ -802,7 +802,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         people:pos.filter((_,i)=>s.players[i].region===region), trainers:pos.map((p,i)=>s.players[i].region===region?p:null),
         // Where they are drawn, and whether they work there (`work` in PLAY).
         feet:pos.map((p,i)=>{ const at=p && s.players[i].region===region && fresh[i] && !s.players[i].moving && detail.busy(play,i,...p,t); return at?[at.x,at.y,true]:p }).filter((_,i)=>s.players[i].region===region),
-        wet:env.snow?0:env.wet, trip:s.scene.trip, shut:map.gates.filter((_,i)=>!shown(i)), row:id=>play.find(p=>p.id===id), minutes:s.scene.minutes??720, dark:clamp((Math.abs(hour-12)-5)/2,0,1),
+        wet:env.snow?0:env.wet, trip:s.scene.trip, shine:light.lights, shut:map.gates.filter((_,i)=>!shown(i)), row:id=>play.find(p=>p.id===id), minutes:s.scene.minutes??720, dark:clamp((Math.abs(hour-12)-5)/2,0,1),
         wild:(form,u,v,face,anim,scale,phase)=>sprite(ids[form],u,v,face,art.imgs[ids[form]+anim]?anim:'Idle',scale,phase,false,true)})
     }
     for(const [i,g] of map.gates.entries()) if(g.ferry&&shown(i)&&!detail.ownFerry(index.regionIds?.[region])) ferryBoat(art,g,t)
