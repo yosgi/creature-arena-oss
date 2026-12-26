@@ -2,6 +2,7 @@
 // old spruces, slim ones, crooked pines, dead trunks, alders, and low things where the wood is thin.
 // Every picture stands a little beside its cell, so that the rows of the map do not show. Which cell
 // gets which is worked out once per map. Pure code: also used by tests in node.
+import { grove } from './grove.js'
 import { Pix, K, clamp, hash3 } from './pix.js'
 
 const h2 = (x, y, s = 1) => hash3(x + 4096, y + 4096, s)
@@ -94,40 +95,8 @@ export function paint(n) {
   return p
 }
 
-// Slow waves over the map: where the wood is thin, and where it is old.
-const wave = (x, y, s) => (Math.sin(x * .41 + s) + Math.sin(y * .53 + s * 2.1) + Math.sin((x + y) * .29 + s * 3.7) + Math.sin((x - y) * .37 + s * 1.3)) / 8 + .5
-const maps = new WeakMap()
-const of = size => V.flatMap(([q], n) => q === size ? [n] : [])
-const LOW = of(0), MIDDLE = of(1), TALL = of(2), GAP = of(3), RARE = of(4)
-const LOGS = V.flatMap(([, , what], n) => what.log ? [n] : []), SOFT = GAP.filter(n => !LOGS.includes(n) && !V[n][2].dead)
-/* The number of the picture for the tree in cell (i, j). Trees right below open ground stay low, so that they hide
-   nobody who walks there. */
-export function pick(rows, i, j) {
-  let all = maps.get(rows)
-  if (!all) {
-    const W = rows[0].length, H = rows.length, open = (x, y) => y >= 0 && y < H && x >= 0 && x < W && !'T#R~'.includes(rows[y][x])
-    all = new Uint8Array(W * H)
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      if (rows[y][x] !== 'T') continue
-      const above = open(x, y - 1) || open(x - 1, y - 1) || open(x + 1, y - 1) ? 1 : open(x, y - 2) ? 2 : open(x, y - 3) ? 3 : 9, n = h2(x, y, 5), m = h2(x, y, 6)
-      const rim = [[1, 0], [-1, 0], [0, 1], [2, 0], [-2, 0], [0, 2]].some(([a, b]) => open(x + a, y + b))
-      const set = above === 1 ? (n < .78 ? LOW : MIDDLE) : above === 2 ? (n < .3 ? LOW : MIDDLE)
-        : above === 9 && !rim && wave(x, y, 1) < .36 ? (n < .72 ? GAP : n < .9 ? LOW : MIDDLE)
-        : above === 3 || wave(x, y, 4) < .4 ? (n < .5 ? MIDDLE : n < .85 ? TALL : LOW)
-        : n < (rim ? .16 : .13) ? RARE : n < .3 ? MIDDLE : rim && n > .9 ? LOW : TALL
-      let k = set[Math.floor(m * set.length)]
-      // Never the same as the one on the left or behind.
-      if (x && all[y * W + x - 1] === k || y && all[(y - 1) * W + x] === k) k = set[(set.indexOf(k) + 1) % set.length]
-      // One fallen trunk at a time; several in a heap look like a ladder.
-      const near = (a, b) => x + a >= 0 && x + a < W && y + b >= 0 && LOGS.includes(all[(y + b) * W + x + a])
-      if (LOGS.includes(k) && [-3, -2, -1, 0, 1, 2, 3].some(a => near(a, -1) || near(a, -2) || near(a, -3) || a < 0 && near(a, 0))) {
-        const free = SOFT.filter(q => q !== all[y * W + x - 1] && !(y && q === all[(y - 1) * W + x]))
-        k = free[Math.floor(m * 97) % free.length]
-      }
-      all[y * W + x] = k
-    }
-    maps.set(rows, all)
-  }
-  return all[j * rows[0].length + i]
-}
-export default { count, paint, pick, logs: LOGS }
+// Which tree stands where: grove.js. Sizes: 0 low, 1 middle, 2 tall, 3 for gaps in the wood, 4 rare.
+const kinds = Object.fromEntries(['low', 'middle', 'tall', 'gap', 'rare'].map((name, q) => [name, V.flatMap(([size], n) => size === q ? [n] : [])]))
+const logs = V.flatMap(([, , what], n) => what.log ? [n] : [])
+export const pick = grove({ ...kinds, logs, soft: kinds.gap.filter(n => !logs.includes(n) && !V[n][2].dead) })
+export default { count, paint, pick, logs }
