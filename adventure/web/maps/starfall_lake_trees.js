@@ -100,6 +100,6 @@ export function paint(n) {
 
 // Light trees stand scattered; the wood is thinner than elsewhere, so that the lake is never far.
 export const pick = grove({
-  low: of(0), middle: of(1), tall: of(2), gap: of(3), rare: of(4), soft: of(3, trunk), logs: of(3).filter(n => !of(3, trunk).includes(n)), thin: .42,
+  low: of(0), middle: of(1), tall: of(2), gap: of(3), rare: of(4), soft: of(3, trunk), logs: of(3).filter(n => !of(3, trunk).includes(n)), thin: .42, close: true,
 })
 export default { count, paint, pick }
