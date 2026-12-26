@@ -70,7 +70,7 @@ def register(places):
         spot(key, WOODS, x, y, name, 'story', transient=True)
 
 BEFORE_HER = frozenset({(7, 22), (6, 22), (8, 22), (9, 22), (7, 21), (7, 23), (8, 23)})  # kept free at the bridge
-UNDER_IT = frozenset((x, y) for x in (29, 30, 31) for y in (17, 18, 19))  # where Weezing floats, and a step before it
+UNDER_IT = frozenset((x, y) for x in (29, 30, 31) for y in (16, 17, 18, 19))  # where Weezing floats, a step before and one behind
 LEAD_REACH = 62  # and so one talks to it from beside these
 BRIDGE_REACH = 74  # so one talks to her from two cells away
 
@@ -155,7 +155,7 @@ class FogStory(FogApart, FogDream):
         is first read, so its words do not change."""
         if ticket not in self.fog_pairs:
             self.fog_pairs = dict(list(self.fog_pairs.items())[-7:])
-            self.fog_pairs[ticket] = self.solo or len(self.witnesses(i)) == 2
+            self.fog_pairs[ticket] = self.solo or len(self.witnesses(i, TOGETHER)) == 2  # as far as talks open for both
         return self.fog_pairs[ticket]
 
     def fog_record(self, text):

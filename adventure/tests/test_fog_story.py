@@ -61,7 +61,8 @@ class Helpers(unittest.TestCase):
         self.f.players[i].update(region=z, pos=center(*xy))
 
     def at(self, i, key):
-        self.put(i, (SPOTS[key]['x'], SPOTS[key]['y']), SPOTS[key]['z'])
+        # Nobody can stand where Weezing floats.
+        self.put(i, PARTED[LEAD] if key == LEAD else (SPOTS[key]['x'], SPOTS[key]['y']), SPOTS[key]['z'])
 
     def tick(self, seconds=.2):
         for _ in range(max(1, round(seconds/.1))):
@@ -914,6 +915,7 @@ class Telling(Helpers):
                 self.setUp()
                 f = self.f
                 how()
+                self.tick()  # the page has to come before anybody can close it
                 a = f.actions(0)
                 self.assertEqual([], a['buttons'])
                 self.assertGreater(a['hush'], 3)

@@ -385,7 +385,9 @@ export function landmark(art, c, s, u, v, me, t, ids) {
     lyingFox(art, c, mix(u + (right ? 13 : -13), me[0] + (right ? -5 : 5), k), mix(v, me[1] + 1, k), right, t)
     if (s.asks) comb(art, mix(u + (right ? 13 : -13), me[0] + (right ? -5 : 5), k) + (right ? 12 : -12), mix(v, me[1] + 1, k) + 3) // pushed forward with its nose
   } else return false
-  if (s.call && !art.talking) onTop(c, () => callMark(art, u, v - (s.form === 'weezing' ? 56 : s.pose === 'stand' ? 48 : 42), t))
+  // No mark over an empty place while the picture of the creature is still on its way.
+  const there = !s.form || ids[s.form] == null || art.imgs[ids[s.form] + 'Idle']
+  if (s.call && there && !art.talking) onTop(c, () => callMark(art, u, v - (s.form === 'weezing' ? 56 : s.pose === 'stand' ? 48 : 42), t))
   return true
 }
 

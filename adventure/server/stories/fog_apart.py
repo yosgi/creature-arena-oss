@@ -169,7 +169,9 @@ class FogApart:
         other = GRANNY if self.fog_met(0) == LEAD else LEAD
         walls, spot = self.walls(1, WOODS), None
         at, left = p['pos'], AWAY_FROM
-        for to in route(p['pos'], center(*PARTED[other]), WOODS, True, walls)[::-1]:
+        way = (route(p['pos'], center(*PARTED[other]), WOODS, True, walls)
+               or route(center(*PARTED[self.fog_met(0) or LEAD]), center(*PARTED[other]), WOODS, True, walls))
+        for to in way[::-1]:
             far = dist(at, to)
             if far >= left:
                 spot = [a+(b-a)*left/far for a, b in zip(at, to)]
