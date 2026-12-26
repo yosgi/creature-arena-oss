@@ -148,7 +148,7 @@ export function hutPicture(b, now, n) {
   const state = hutState(b, now, n), im = state && A.hut(null, n, state)
   return im ? [im, -A.HUT.x / 2, 4 - A.HUT.y / 2, im.width / 2, im.height / 2] : null
 }
-function house(art, c, b, now, t, n, x, y) {
+function house(art, c, b, now, t, n, x, y, people) {
   const sheet = art.imgs['world-houses']
   if (!sheet) return
   const state = hutState(b, now, n)
@@ -164,7 +164,11 @@ function house(art, c, b, now, t, n, x, y) {
     shine(c, '#ff7a26', x, y - 34, 74 + Math.sin(t * 9 + n) * 4, .3 * fire)
     c.globalCompositeOperation = 'source-over'
     smoke(c, 'dark', x + 4, y - 62, t, puffs, Math.min(1, dark) * fire, n * 7 + 1, 104)
+    // Whoever stands behind the flames stays visible.
+    const hidden = people.some(([u, v]) => Math.abs(u - x) < 62 && v < y - 8 && v > y - 128)
+    c.globalAlpha = before * (hidden ? .35 : 1)
     flames(c, FIRES[b.houses[n]], x, y, t, fire, n)
+    c.globalAlpha = before
     // Rising sparks.
     for (let j = 0; j < 8; j++) {
       const a = (t * (.45 + hash(j) * .3) + hash(j + n * 9)) % 1
@@ -557,9 +561,9 @@ function carps(art, c, objects, b, now, t, D, people) {
 const EXIT = {
   [WEST]: [[19, 34], [20.6, 32.7], [23.2, 32.6], [25, 29.5], [27.4, 26.6], [27.6, 21], [27.6, 17]],
   // Round the bow of the wreck, which lies across columns 28 to 38.
-  [MAST]: [[39, 39], [40, 37.4], [40, 31], [36, 29.6], [30, 28.4], [27.6, 25], [27.6, 17]],
+  [MAST]: [[39, 39], [40, 37.4], [39, 35], [40, 33], [40, 31], [36, 29.6], [30, 28.4], [27.6, 25], [27.6, 17]],
 }
-const DOOR = [[38.5, 36.3], [40, 36.6], [40, 31], [36, 29.6], [30, 28.4], [27.6, 25], [27.6, 17]]
+const DOOR = [[38.5, 36.3], [39, 35], [40, 33], [40, 31], [36, 29.6], [30, 28.4], [27.6, 25], [27.6, 17]]
 const BOAT = [[56.6, 39.3], [56.5, 41], [54.4, 44.4], [54.2, 49]]
 const reach = nearBy
 const toward = (p, x, y) => heading(p[0] - x, p[1] - y)
@@ -733,7 +737,7 @@ export function stage(art, c, objects, trip, view, people, t, minutes, front) {
     if (!seen(u, v)) return
     const p = hutPicture(b, now, n)
     if (p) front?.(v, p[0], u + p[1], v + p[2], p[3], p[4])
-    objects.push([v, () => house(art, c, b, now, t, n, u, v)])
+    objects.push([v, () => house(art, c, b, now, t, n, u, v, people)])
   })
   if (seen(px(51), px(32))) { objects.push([px(32) + 4, () => c.drawImage(A.well(), px(51) - 24, px(32) - 42, 48, 54)]); objects.push([px(33) + 6, () => c.drawImage(A.rack(), px(54.5) - 28, px(33) - 34, 56, 46)]) }
   campfire(art, c, objects, b, now, t, people)

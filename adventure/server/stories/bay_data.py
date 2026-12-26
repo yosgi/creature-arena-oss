@@ -208,8 +208,8 @@ TABLE, TABLE_DAY = ((58, 37), (59, 37), (60, 37)), 4
 # Villagers: look, outfit and where they stand in each stage (cells). Without an entry they stay
 # at the registered place.
 LOOKS = {AUNT: (3, 'baker'), MAN: (0, 'explorer'), ELDER: (4, 'fisher')}
-HIDE = {MAN: (41, 29), ELDER: (42, 27)}  # hiding outside the entrance, watching from afar
-AFTER = {ELDER: (51, 34)}  # after the rain the old boatman watches it from the inlet
+HIDE = {MAN: (35, 30), ELDER: (40, 29)}  # hiding outside the entrance, watching from afar
+AFTER = {ELDER: (49, 34)}  # after the rain the old boatman watches it from the inlet
 # Where Aman stands while repairing: day -> cell.
 MEND_AT = {0: (48, 30), 1: (48, 30), 2: (54, 30), 3: (54, 30)}
 # Character cards (format in people.py).

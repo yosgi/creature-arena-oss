@@ -19,7 +19,7 @@ MORNING, NIGHT = 6, 20
 KEYS = tuple('bay_folk%d' % n for n in range(5))
 HOSTS_AT = tuple('home_bay%d' % n for n in range(5))  # the same people at home
 # In the lee of the wreck, more than two cells away from every lane of the beam.
-REFUGE = ((38, 29), (39, 30), (38, 30), (40, 31), (39, 31))
+REFUGE = ((42, 28), (39, 31), (41, 32), (39, 33), (40, 35))
 # Beside the own door, never on its cell.
 WORK = ((44, 29), (52, 29), (58, 29), (42, 36), (60, 35))
 # Round the long table on the east shore.
