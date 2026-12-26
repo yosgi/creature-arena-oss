@@ -33,9 +33,9 @@ import { hop as speakerHop } from './speakers.js'
 import { fieldSigns, edgeArrow } from './signs.js'
 import { MAPS } from './maps/index.js'
 import {
-  scenery as fixtures, followFox, heel, asideCamera, asidePartner, asideMist
+  scenery as fixtures, followFox, heel, lostInFog, asideCamera, asidePartner, asideMist
 } from './fog_art.js'
-import { dreamBody, dreamHides, dreamRole, hushed, dreamVeil } from './fog_dream.js'
+import { dreamBody, dreamHides, dreamRole, bare, hushed, dreamVeil } from './fog_dream.js'
 import * as detail from './map_detail.js'
 import { windowPanes, workshop, decorations, ferryBoat, gymSign } from './places.js'
 import * as weather from './weather.js'
@@ -810,7 +810,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   }
   if(!indoor) roomAhead(map,pos[me],s.scene.minutes,env)
   // The names over doors and at exits, and the marker on the way to the goal.
-  const mute=hushed(s.scene.trip)||!!s.scene.trip?.misty?.dream
+  const alone=bare(s.scene.trip,me), mute=hushed(s.scene.trip)||!!s.scene.trip?.misty?.dream
   const nameOf=z=>index.zones[z]||index.rooms[z-index.zones.length]||''
   boards.draw(art,c,objects,{map,region,view,t,goal:mute?null:s.scene.goal,mute,nameOf,
     people:pos.filter((p,i)=>p&&s.players[i].region===region),big:document.documentElement.classList.contains('big-text'),
@@ -892,7 +892,7 @@ export function drawView(c,s,me,w,h,t,cam) {
           for(let k=0;k<3;k++){ const d=(t*1.6+k/3)%1; rect(u-8+k*8,v-22+d*20,2,3,'#d6f6ff') }
         }
         // Temperament: heart affectionate, ? curious, ! about to attack, Zz asleep, note playful.
-        if(emote && !hidden && !mute) drawEmote(c,emote,u,v,t,25*(size||1)+4)
+        if(emote && !hidden && !mute && !lostInFog(s.scene.trip,me,u,v,pos,s.players,region)) drawEmote(c,emote,u,v,t,25*(size||1)+4)
       }
       if(plain<1) c.restore()
     }])
@@ -969,7 +969,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(p.region===region) {
       const high=chair ? 0 : meadow.nameLift(s,i,t) // in the air, or on Snorlax
       outOfWay.bodyAt(i,fresh[i]?placed[i]:pos[i],[a,b])
-      const act=mute&&hushed(s.scene.trip) ? '' : co?.prompts ? co.prompts[i] : i===me && co ? couchAct : '', tag=co?.tags?.[i]
+      const act=alone ? '' : co?.prompts ? co.prompts[i] : i===me && co ? couchAct : '', tag=co?.tags?.[i]
       const named=tag || (i!==me && !s.solo ? p.name : ''), size=named===tag?14:Math.min(90,String(named).length*7)
       labels.person(a,b,up+high,named?size:0).forEach(labels.keepFree)
       if(work)labels.person(...work.to).forEach(labels.keepFree)  // where they are on the way to
@@ -1064,7 +1064,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor)asidePartner(art,objects,me,worn[1-me],t)
   if(!indoor)for(const [n,q] of (joined && cam?.targets || [target]).entries()) if(q)behind.push([q[2],q[3],me+':wild'+n])
   hidden.add(c,objects,behind)
-  if(!mute)objects.push([-2,()=>drawFocus(c,s,me,pos,t,R,co,target,true)])
+  if(!mute&&!alone)objects.push([-2,()=>drawFocus(c,s,me,pos,t,R,co,target,true)])
   const big=document.documentElement.classList.contains('big-text')
   // Behind a counter or at home people stand still and are talked to: their faces count like a trainer's.
   // So do both at a change of shift (scene.gait, life.keeper_view), when one walks to the other's place.
@@ -1118,7 +1118,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   north.overlay(art,c,s.scene.trip,view,t,ids)
   // Action targets come after the night tint, to be just as clear at night; then the names and signs,
   // over everything that stands in the picture (world/on_top.js), and then what is said.
-  if(!mute)drawFocus(c,s,me,pos,t,R,co,target)
+  if(!mute&&!alone)drawFocus(c,s,me,pos,t,R,co,target)
   paintTop(c)
   if(!indoor)meadow.overlay(art,c,s,view,pos.map((q,i)=>s.players[i].region===region?q:null),t)
   if(cast)speakerMarks(mute?{...art,rect(){}}:art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.formNames||map.forms,
