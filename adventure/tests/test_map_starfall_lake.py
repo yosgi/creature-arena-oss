@@ -41,6 +41,14 @@ class Ground(unittest.TestCase):
         for y in range(17, 23):
             self.assertEqual({'~'}, set(ROWS[y][12:20]), y)
 
+    def test_no_ground_turns_into_rock_unseen(self):
+        """The terrain makes rock of ground nobody can get to. Here only what the plan closes may be closed, and all
+        other ground is joined with the boardwalk (the same check as in the misty woods)."""
+        self.assertFalse([(x, y) for y, row in enumerate(ROWS) for x, k in enumerate(row) if k == 'R'])
+        isles = {(x+i, y+j) for x, y, w, h in seas.ISLETS['starfall_lake'] for i in range(w) for j in range(h)}
+        ground = {(x, y) for y, row in enumerate(ROWS) for x, k in enumerate(row) if k in PASSABLE}
+        self.assertEqual(set(), ground-self.reached-LAKE_ISLAND_CELLS-isles)
+
     def test_every_gate_is_joined_to_the_boardwalk(self):
         for cell in ((4, 24), (32, 5), (59, 24), (32, 41)):
             self.assertIn(cell, self.reached)

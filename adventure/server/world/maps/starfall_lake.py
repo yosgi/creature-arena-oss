@@ -8,13 +8,13 @@ The whole ground is one drawing. Its letters say both what a cell is (LAND) and 
 # d path of earth and needles, s pebbles, m wet ground, g flagstones of the star terrace, S steps, K rock ledge,
 # b boardwalk, B footbridge, v brook, w weir, r tall reeds, o stepping stones, i island and j islet (water here;
 # regions.py and seas.py put the land there, which cannot be reached on foot), x and e the road and the bridge beyond
-# the cell that leaves the map.
+# the cell that leaves the map, u a gap among the trees that nobody can get to.
 GROUND_PLAN = '''
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
-TTTTTT....TTT...TTTTTTT..TTTTTTddd.TTTTTT...TTTTTTvv...TTTTT.TTT
-TTTTTT.......K.TTTTTTTT.TTT.TT.ddd.T.TT......TTTT.vv...TTTTT..TT
-TTTTTT.......K..TTTTTT...TTTT.Tddd.T.......,,,,,,,vv..TTTTTTT.TT
+TTTTTT....TTT...TTTTTTT..TTTTTTddd.TTTTTT...TTTTTTvv...TTTTTuTTT
+TTTTTT.......K.TTTTTTTT.TTTuTT.ddd.T.TT......TTTT.vv...TTTTTuuTT
+TTTTTT.......K..TTTTTT...TTTT.Tddd.T.......,,,,,,,vv..TTTTTTTuTT
 TT......gggg.K........ddd......ddd...........,,,..vv.TTTTTTTTTTT
 TTT.....gggg.K....ddddddddddddddddddddddddd.......vv..TTTTTTT.TT
 TTT.....gggg.K..ddddddssssssssssddsssssssdddddddddBB...TTTTT..TT
@@ -50,17 +50,17 @@ TTT........ddd~bbb~~.ddddddddddddddddddddBBddddd..TTTTTT...TTTTT
 TT..........dd.dddddd...dddddddddd...,,,.vv...dT........,,,.TTTT
 TTTT........dddddddddddddddddd..dd..TTT,.vv..~o~~......,,,,,TTTT
 TTTT.T..,,,,,dd.ddddddddd.......dd..TTTT.vv.~~o~~~......,,T..TTT
-TT.TTTTT,,,,,,,....,,,,,,,T....ddd...TTT.vv.~~o~~~d...d.TTTTT.TT
-TTTTTTTTT,,,,,,,....,,,,T..TT..ddd..TTTT.vv.~~o~~~d...d.TTTTT.TT
+TTuTTTTT,,,,,,,....,,,,,,,T....ddd...TTT.vv.~~o~~~d...d.TTTTTuTT
+TTTTTTTTT,,,,,,,....,,,,T..TT..ddd..TTTT.vv.~~o~~~d...d.TTTTTuTT
 TTTTTTTTT,,,,,,..........TTTTT.ddd.TTTTT.vv..~o~~ddddddTTTTTTTTT
-TTTTTTTTTT..,...........TTTTTT.dddTTTTTT.vv...ddd.......TTTTT.TT
-TTTTTTTTTTTTTT..........TTTTT..dddTTTTT..vv.TT....,,,,,TTTTTT.TT
+TTTTTTTTTT..,...........TTTTTT.dddTTTTTT.vv...ddd.......TTTTTuTT
+TTTTTTTTTTTTTT..........TTTTT..dddTTTTT..vv.TT....,,,,,TTTTTTuTT
 TTTTTTTTTTTTTTT.....TTTTTTT...TdddTTTTT..vvTTTTT..,,,,TTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTvvTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 
 '''.split()
-LAND = dict(d='=', s='.', m='.', g='=', S='=', K='#', b='+', B='=', v='~', w='#', r='#', o='+', i='~', j='~', x='#', e='#')
+LAND = dict(d='=', s='.', m='.', g='=', S='=', K='#', b='+', B='=', v='~', w='#', r='#', o='+', i='~', j='~', x='#', e='#', u='#')
 
 
 def shape(rows, pave):
