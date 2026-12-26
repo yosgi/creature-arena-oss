@@ -12,11 +12,11 @@ import * as story from './starfall_lake_story.js'
 import { eggPictures } from './starfall_lake_carp.js'
 
 export default {
-  props: { ...PROPS, ...HOUSES }, live, moving, flat: ['sl_mat'], pixels: { lake_ground: lakeGround },
+  props: { ...PROPS, ...HOUSES }, live, moving, ferry: true, pixels: { lake_ground: lakeGround },
   // What a hint keeps clear of: where one looks in, and the bottles within reach.
   free: { sl_scope: [-14, -36, 12, 0], sl_bottles: [-46, -96, 46, -20] },
-  // Nothing lies over the frogs while they leap.
-  spots: { lake_frogs: { x: 1128, y: 1032, half: 60, box: [1056, 912, 1200, 1032], free: [1060, 918, 1196, 1026] } },
+  // Nothing lies over the gates of the weir, nor over the frogs while they leap.
+  spots: { lake_sluice: { x: 1008, y: 792, half: 26, box: [984, 754, 1032, 840], free: [980, 752, 1036, 840] }, lake_frogs: { x: 1128, y: 1032, half: 60, box: [1056, 912, 1200, 1032], free: [1060, 918, 1196, 1026] } },
   lamps: {
     sl_lamp: [14, -38, 50, '#ffe2a0'], sl_star: [-20, -20, 24, '#ffd58a'],
     sl_halves: [[-21, -27, 28, '#ffc870'], [21, -25, 28, '#ffc870']],

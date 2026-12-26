@@ -46,3 +46,6 @@ def hut(hour, sky='晴'):
 SCENES.update(lakemap_hut=hut(10), lakemap_hut_night=hut(22), lakemap_hut_rain=hut(14, '小雨'),
               lakemap_island=spot(31, 14), lakemap_island_night=spot(31, 14, 22), lakemap_bottles=spot(52, 5),
               lakemap_bottles_night=spot(52, 5, 22), lakemap_frogs_night=spot(47, 43, 22), lakemap_weir_night=spot(40, 34, 22))
+SCENES.update(lakemap_mat=spot(7, 33), lakemap_mat_night=spot(7, 33, 22), lakemap_mat_rain=spot(7, 33, 14, '小雨'),
+              lakemap_jetty=spot(16, 34), lakemap_jetty_night=spot(16, 34, 22),
+              lakemap_knock_empty=spot(50, 40), lakemap_knock_home=spot(50, 40, 23.5), lakemap_knock_garden=spot(54, 40, 19.5))

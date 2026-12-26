@@ -39,7 +39,7 @@ function weir(E) {
     if (up > 0) for (const a of [6, 27]) {
       const lift = Math.round(up * 11)
       art.rect(x + a, y + 4, 15, 20, '#dff4f8'); for (let k = 0; k < 7; k++) art.rect(x + a + (k * 5 + 1) % 14, y + 4 + ((t * 70 + k * 11) % 18), 2, 5, k % 3 ? '#8fcbe0' : '#ffffff')
-      art.rect(x + a, y + 4 - lift, 15, 9, '#5d6668'); for (let k = 0; k < 2; k++) art.rect(x + a, y + 5 - lift + k * 4, 15, 3, k ? '#8d8a80' : '#a9a59b')
+      art.rect(x + a, y + 3 - lift, 15, 10, '#54483e'); for (let k = 0; k < 3; k++) art.rect(x + a + 1 + k * 5, y + 3 - lift, 4, 9, k % 2 ? '#9a8672' : '#ab967f'); art.rect(x + a, y + 6 - lift, 15, 2, '#5d6668'); art.rect(x + a + 6, y - 6 - lift, 3, 9, '#7d6a58')
     }
     // Foam in the channel: it starts at the gate, and the last of it drifts away once the gates are down.
     c.beginPath(); c.rect(x, y + 24, 48, 48); c.rect(x, y + 5 * T, 48, 10 * T); c.clip()
@@ -56,7 +56,7 @@ function weir(E) {
 
 // ---- The frogs ----
 // [leaf x, leaf y, where it lands, colour]; in map pixels.
-const FROGS = [[1072, 942, 1090, 962, '#7fae4a'], [1092, 1002, 1076, 980, '#93a84c'], [1158, 936, 1140, 956, '#6fa35c'], [1182, 972, 1160, 986, '#8fb556'], [1144, 1012, 1160, 996, '#7a9c48']]
+const FROGS = [[1086, 938, 1094, 960, '#7fae4a'], [1092, 1002, 1076, 980, '#93a84c'], [1158, 936, 1140, 956, '#6fa35c'], [1182, 972, 1160, 986, '#8fb556'], [1144, 1012, 1160, 996, '#7a9c48']]
 const NEXT = .32, HOP = .42, UNDER = 1.6, BACK = 15
 let first = -99 // when the first of them leapt; whoever comes again meanwhile finds them in the water
 function frog({ art }, x, y, hex, flip, puffs) {

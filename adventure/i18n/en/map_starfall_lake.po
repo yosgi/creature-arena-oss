@@ -16,12 +16,20 @@ msgid "草绳上挂着一盏灯。坡上静悄悄的，今天的石头搬完了�
 msgstr "A lantern hangs on the rope. The slope is quiet. Today’s stones are cleared, and tomorrow’s have not come down yet."
 
 #: server/world/maps/starfall_lake.py
-msgid "木牌上写着「雾太大，看不见桥那头。看得见了再走」。你看了看，确实看不见。"
-msgstr "The board says: “Too much fog to see the end of the bridge. Go when you can.” You look. You cannot."
+msgid "修桥的架子"
+msgstr "Bridge repairs"
 
 #: server/world/maps/starfall_lake.py
-msgid "草绳上挂着一盏灯。灯光照出去三步，就被雾吃掉了。"
-msgstr "A lantern hangs on the rope. Its light gets three steps out, and then the fog eats it."
+msgid "木牌上写着「桥板松了，正在换。钉好了再走」。前头空了一截，看得见底下的水。"
+msgstr "The board says: Loose planks, being replaced. Wait until they are nailed down. A piece of the bridge is missing, and you can see the water."
+
+#: server/world/maps/starfall_lake.py
+msgid "架子上挂着一盏灯。灯光从空着的那一截漏下去，落在水面上。"
+msgstr "A lantern hangs on the trestle. Its light falls through the gap onto the water."
+
+#: server/world/maps/starfall_lake.py
+msgid "木牌上写着「桥板松了，正在换」。底下添了一行小字：「下雨，歇一天」。"
+msgstr "The board says: Loose planks, being replaced. Below, in small letters: Rain, day off."
 
 #: server/world/maps/starfall_lake.py
 msgid "木牌上写着「水渠漫上来了，路是软的，干了再走」。底下有个很深的脚印，看来有人没信。"

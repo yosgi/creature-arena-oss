@@ -4,8 +4,8 @@ msgstr ""
 "Language: en\n"
 
 #: server/activities/lake_play.py
-msgid "「没人。」门里说，「要找会钓鱼的，这边。要找会吹牛的，隔壁。」"
-msgstr "“Nobody home,” says the door. “If you want a man who can fish, it’s here. If you want one who can brag, next door.”"
+msgid "睡了。隔壁打呼噜，你去敲他那边。"
+msgstr "Asleep. He’s snoring next door, go and knock there."
 
 #: server/activities/lake_play.py
 msgid "轻点敲，墙薄。……隔壁听见了又要说我吵。"
@@ -16,12 +16,8 @@ msgid "「鱼是我的。」门里停了一下，「你问的不是这个？那�
 msgstr "“The fish is mine.” A pause behind the door. “That’s not what you came to ask? Never mind, then.”"
 
 #: server/activities/lake_play.py
-msgid "睡了。隔壁打呼噜，你去敲他那边。"
-msgstr "Asleep. He’s snoring next door, go and knock there."
-
-#: server/activities/lake_play.py
-msgid "在呢，在修窗户。隔壁那扇是好的，他就是不肯借我锤子。"
-msgstr "I’m in, I’m mending the window. His next door is fine, and still he won’t lend me his hammer."
+msgid "睡了睡了。打呼噜的是隔壁，不是我。"
+msgstr "Asleep, asleep. The one who snores is next door, not me."
 
 #: server/activities/lake_play.py
 msgid "你先敲的哪边？……算了，不用告诉我。"
@@ -32,5 +28,27 @@ msgid "「鱼是我的。」门里停了一下，「他那边是不是也这么�
 msgstr "“The fish is mine.” A pause behind the door. “Is that what he says over there, too?”"
 
 #: server/activities/lake_play.py
-msgid "睡了睡了。打呼噜的是隔壁，不是我。"
-msgstr "Asleep, asleep. The one who snores is next door, not me."
+msgid "没人应。门上夹着张纸条"
+msgstr "No answer. A note is stuck in the door"
+
+#. said by 没人应。门上夹着张纸条
+#: server/activities/lake_play.py
+msgid "在栈道上。隔壁那个也在。"
+msgstr "On the boardwalk. So is next door."
+
+#: server/activities/lake_play.py
+msgid "没人应。窗台上的花刚浇过水。"
+msgstr "No answer. The flowers on the sill have just been watered."
+
+#. said by 没人应。门上夹着张纸条
+#: server/activities/lake_play.py
+msgid "不在。隔壁也不在。别问我怎么知道的。"
+msgstr "Out. Next door is out too. Do not ask how I know."
+
+#: server/activities/lake_play.py
+msgid "没人应。窗户上那道裂缝还没修。"
+msgstr "No answer. The crack in the window is still there."
+
+#: server/activities/lake_play.py
+msgid "没人应。……主人就在院子里，正看着你呢。"
+msgstr "No answer. ...The owner is right there in the garden, watching you."

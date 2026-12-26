@@ -3,11 +3,18 @@ import re
 import unittest
 from pathlib import Path
 
+from activities import map_play
+from activities.life import HOUR
+from activities.map_play import HANDLERS, VIEWS
+from rooms.session import Adventure
+from stories.lake_folk import BOBBER, SINKER
+from world import seas
 from world.map_detail import footprint
 from world.maps import starfall_lake as lake
-from world.regions import LAKE_ISLAND, LAKE_ISLAND_CELLS, LAKE_SHORE, MAPS, PASSABLE, Z
+from world.regions import LAKE_ISLAND, LAKE_ISLAND_CELLS, LAKE_SHORE, MAPS, PASSABLE, Z, cell, center
 
-ROWS = MAPS[Z('starfall_lake')]['rows']
+LAKE = Z('starfall_lake')
+ROWS = MAPS[LAKE]['rows']
 THINGS = lake.PLAY
 
 
@@ -65,11 +72,107 @@ class Ground(unittest.TestCase):
 
     def test_a_rope_is_drawn_at_every_road_that_can_be_closed(self):
         code = (Path(__file__).resolve().parents[1] / 'web/maps/starfall_lake_life.js').read_text()
-        ropes = {tuple(map(int, q)) for q in re.findall(r'\[(\d+), (\d+), \d+, \d+, [01]\]', code)}
+        ropes = {tuple(map(int, q)) for q in re.findall(r"\[(\d+), (\d+), \d+, \d+, 'sl_\w+', \d\]", code)}
         gates = {(g['x'], g['y']) for g in MAPS[Z('starfall_lake')]['gates']}
         shut = [p for p in THINGS if 'shut' in p]
         self.assertEqual(3, len(shut))
         self.assertEqual(ropes, {g for p in shut for g in gates if g in p['walls']})
+
+    def test_the_boat_lies_in_the_water_and_its_board_stands_ashore(self):
+        (u, v, w, h), = seas.MOORED['starfall_lake']
+        for x in (u-w+6, u, u+w-6):
+            for y in (v-h+4, v+h-4):
+                self.assertEqual('~', ROWS[int(y//24)][int(x//24)], (x, y))
+        ferry = next(g for g in MAPS[LAKE]['gates'] if g['ferry'])
+        x, y = ferry['post']
+        self.assertIn(ROWS[int(y//24)][int(x//24)], '.,')
+
+
+class ClosedRoads(unittest.TestCase):
+    """On foot, on horseback or on the water: from no cell of the map one gets behind a closed road."""
+
+    def closed(self, f, *names):
+        f.gate_open = lambda a, b, revealed=None: b not in {Z(n) for n in names}
+
+    def setUp(self):
+        game = Adventure()
+        game.solo = True
+        game.open_picker()
+        game.choose(0, [0])
+        self.f = game.field
+        self.f.players[0].update(region=LAKE, pos=center(32, 24))
+
+    def behind(self, s, walls):
+        """Every cell joined with the road beyond the barrier, over land or water, without touching the barrier's
+        front. One may step ashore up to two cells away, so water counts together with its banks."""
+        gate = next((g['x'], g['y']) for g in MAPS[LAKE]['gates'] if g['to'] == Z(s['shut']))
+        front = {c for c in s['walls'] for q in ((c[0]+1, c[1]), (c[0]-1, c[1]), (c[0], c[1]+1), (c[0], c[1]-1))
+                 if q not in walls and self.open(q)}
+        seen, todo = {gate}, [gate]
+        while todo:
+            x, y = todo.pop()
+            for q in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
+                if q not in seen and q not in front and self.open(q):
+                    seen.add(q)
+                    todo.append(q)
+        return seen
+
+    @staticmethod
+    def open(q):
+        return 0 <= q[1] < 48 and 0 <= q[0] < 64 and (ROWS[q[1]][q[0]] in PASSABLE or ROWS[q[1]][q[0]] == '~')
+
+    def test_nobody_gets_round(self):
+        for s in THINGS:
+            if 'shut' not in s:
+                continue
+            with self.subTest(s['id']):
+                self.closed(self.f, s['shut'])
+                walls = self.f.walls(0, LAKE)
+                self.assertLessEqual(set(s['walls']), walls)
+                self.assertLessEqual(self.behind(s, walls), set(s['walls']))
+
+    def test_a_partner_neither_lands_nor_floats_behind(self):
+        ways = [s for s in THINGS if 'shut' in s]
+        self.closed(self.f, *(s['shut'] for s in ways))
+        shut = {c for s in ways for c in s['walls']}
+        self.assertFalse(self.f.dry_land(0, LAKE) & shut)
+        for i, j in seas.nodes(LAKE):
+            at = seas.node_pos((i, j))
+            self.assertNotIn(cell(at), shut)
+            self.assertNotIn(self.f.land_spot(0, at), shut)
+
+    def test_whoever_is_behind_steps_out_in_front(self):
+        for s in THINGS:
+            if 'shut' in s:
+                self.closed(self.f, s['shut'])
+                for c in s['walls']:
+                    self.f.players[0]['pos'] = center(*c)
+                    map_play.let_out(self.f)
+                    self.assertEqual(s['at'], cell(self.f.players[0]['pos']))
+
+
+class Knock(unittest.TestCase):
+    def test_a_door_answers_only_while_its_brother_is_inside(self):
+        game = Adventure()
+        game.solo = True
+        game.open_picker()
+        game.choose(0, [0])
+        f = game.field
+        f.players[0].update(region=LAKE, pos=center(52, 42))
+        for key, who in (('lake_halves_blue', BOBBER), ('lake_halves_red', SINKER)):
+            for hour in range(24):
+                f.life.offset = hour*HOUR+60-f.now
+                f.lake_folk.clear()
+                doing = f.lake_folk_of(who)['doing']
+                f.notices[0] = None
+                HANDLERS['halves'](f, 0, map_play.SPOTS[key])
+                row = {}
+                VIEWS['halves'](f, row, map_play.SPOTS[key])
+                text = str(f.notices[0][1])
+                self.assertEqual(doing == 'home', 'door' in row, (key, hour))
+                self.assertEqual(doing != 'home', '没人应' in text, (key, hour))
+                self.assertEqual(doing in ('evening', 'door'), '院子里' in text, (key, hour))
+            self.assertEqual('home', f.lake_folk_of(who)['doing'], 'at 23 he is inside')
 
 
 if __name__ == '__main__':

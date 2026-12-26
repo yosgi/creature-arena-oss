@@ -13,7 +13,7 @@ from world.sky import RAIN
 HUT = Z('room.reed_hut')
 KEY = 'lake_hut_sedge'
 LOOM = (4, 4)  # her place, below the loom
-WAY = (center(5, 8), center(5, 5), center(*LOOM))  # from the door to it
+WAY = (center(5, 8), center(5, 7), center(4, 6), center(*LOOM))  # from the door to it, round the rug
 
 MEET = (('苇姨', '进来进来，门帘放下，别让灯跑出去。'), ('B', '这么晚了，您还不睡呀？'),
         ('苇姨', '编完这一行就睡。……上一行我也是这么说的。'))

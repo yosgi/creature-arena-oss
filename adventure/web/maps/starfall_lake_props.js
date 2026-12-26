@@ -77,8 +77,19 @@ export const PROPS = {
     range(6, n => { const x = 2 + n * 9; range(9, i => p.line(x + (i - 4) * .4, -40, x + (i - 4) * (1 + hash3(n, i, 8) * .3), -14 + hash3(n, i, 9) * 7, n > 3 ? REED : DRY, 2 + i % 3)); p.fill(x - 3, -34, 7, 2, PLUM, 4) })
     p.edge(.5).shadow(23, 0, 36, 5)
   }],
-  // A mat on the grass, the last corner still open.
-  sl_mat: [68, 38, 20, 30, p => { range(52, i => range(22, j => { if (i > 42 && j > 15) return; const w = (i >> 2) + (j >> 1); p.set(-14 + i + j * .2, -22 + j, K(i % 13 === 6 ? NIGHT : DRY)[w % 2 ? 4 : 3]) })); range(5, k => p.line(30 + k * 2, -7, 32 + k * 3, 1 + k % 2, DRY, 3)); p.edge(.6) }],
+  // A mat on the grass, one person wide, its last corner still open; v 1: half rolled up for the rain.
+  sl_mat: [84, 50, 22, 38, (p, v) => {
+    const from = v ? 26 : 0
+    range(60 - from, n => { const i = n + from; range(30, j => {
+      if (i > 42 && j > 15 && i - 42 + (j - 15) * 1.2 > 4) return
+      const w = ((i >> 2) + (j >> 2)) % 2, rim = j < 2 || j > 27 || i < 2 || i > 57
+      p.set(-16 + i + j * .15, -30 + j, K(rim ? '#a8813f' : i % 15 > 10 ? '#8fa35a' : DRY)[(w ? 4 : 3) - (i % 4 === 3 || j % 4 === 3 ? 1 : 0)])
+    }) })
+    // The long ends that wait for somebody's hands.
+    range(7, k => p.line(29 + k * 2, -14 + k * 1.6, 36 + k * 3.4, -5 + k * 2 - (k % 2) * 3, k % 3 ? REED : DRY, 4)); range(4, k => p.line(44, -14 + k * 3, 58 + k, -12 + k * 4, k % 2 ? REED : DRY, 4))
+    if (v) { range(32, j => range(11, i => p.set(4 + i + j * .15, -34 + j, K(DRY)[clamp(Math.round(5 - i * .36 - (j % 5 === 4 ? 1 : 0)), 1, 5)]))); p.ball(13, 1, 5.6, 4.4, '#a8813f', { flat: .7 }); p.ball(13, 1, 2.6, 2, DARK, { flat: 1 }) }
+    p.edge(.6)
+  }],
   // The bottle tree: a dead birch whose twigs carry the bottles that drifted in.
   sl_bottles: [92, 104, 46, 97, p => {
     range(70, y => { const w = 5 - y * .035; for (let i = -w; i <= w; i++) p.set(i + Math.sin(y * .07) * 2, -y, K('#d9d3c4')[hash3(Math.floor(i / 3), y >> 1, 11) < .14 ? 0 : i < -w * .3 ? 5 : i < w * .4 ? 4 : 2]) })
@@ -121,21 +132,57 @@ export const PROPS = {
     range(71, i => { const u = (i - 35) / 35, top = -14 - u * u * 6, low = 1 - u ** 4 * 7; for (let y = Math.round(top); y <= low; y++) { const k = (y - top) / (low - top); if (i > 48 && i < 54 && k > .5) continue; p.set(-11 + i, y, K(SILVER)[clamp(Math.round(k < .16 ? 5 : (Math.floor(k * 4) !== Math.floor(k * 4 - .2) ? 1.6 : 3.6) - (u > .5 ? .8 : 0)), 0, 5)]) } })
     range(4, i => p.line(38 + i, -7, 37 + i * 2, 1, LEAF, 2 + i % 3)); p.edge().shadow(24, 1, 36, 5)
   }],
-  // Across a closed road: posts, a rope of reed with straw tufts, a lantern and a board. v: 0 across, 1 along the bridge.
-  sl_shut: [100, 100, 50, 92, (p, v) => {
-    if (v) {
-      // Seen along the rope: three posts one behind the other over the whole width of the bridge, two ropes, straw between.
-      for (const y of [-64, -32, 0]) p.post(-3, y - 22, 7, 22, SILVER)
-      for (const [from, low] of [[-82, 4], [-72, 5]]) for (const y of [0, 32]) range(33, i => p.fill(-1 + Math.round(Math.sin(i / 32 * Math.PI) * low), from + y + i, 3, 1, DRY, i % 4 ? 3 : 5))
-      for (const y of [-68, -56, -36, -24]) range(3, k => p.line(3, y, 5 + k * 2, y + 8, DRY, 2 + k))
-      p.fill(8, -46, 30, 15, WOOD, 3); p.fill(8, -46, 30, 2, WOOD, 5); p.fill(12, -41, 21, 1, DARK, 1); p.fill(12, -37, 14, 1, DARK, 1); p.fill(21, -31, 4, 9, WOOD, 2)
-      p.fill(-5, -66, 11, 2, BRASS, 4); p.fill(-4, -64, 9, 9, '#ffe6a0', 4); p.fill(-4, -64, 1, 9, BRASS, 2); p.fill(4, -64, 1, 9, BRASS, 2)
-      p.edge(); return
-    }
+  // Across a closed road: posts, a rope of reed with straw tufts, a lantern and a board.
+  sl_shut: [100, 48, 50, 40, p => {
     for (const x of [-40, 0, 38]) p.post(x - 2, -24, 5, 24, SILVER)
     range(78, i => { const y = -20 + Math.abs(Math.sin(i / 39 * Math.PI)) * 7; p.fill(-40 + i, Math.round(y), 1, 2, DRY, i % 4 ? 3 : 5); if (i % 13 === 6) range(3, k => p.line(-40 + i, y + 2, -42 + i + k * 2, y + 9, DRY, 2 + k)) })
     p.fill(9, -30, 24, 13, WOOD, 3); p.fill(9, -30, 24, 1, WOOD, 5); p.fill(12, -26, 17, 1, DARK, 1); p.fill(12, -22, 12, 1, DARK, 1)
     p.fill(-4, -35, 9, 2, BRASS, 4); p.fill(-3, -33, 7, 9, '#ffe6a0', 4); p.fill(-3, -33, 1, 9, BRASS, 2); p.fill(3, -33, 1, 9, BRASS, 2); p.edge().shadow(0, 0, 44, 3)
   }],
   sl_rock: [44, 34, 20, 26, (p, v) => { rock(p, 0, -5, 13, 10, SLATE, v + 2); if (v % 2) rock(p, 13, -2, 8, 6, SLATE, v + 7); range(5, k => p.fill(-8 + k * 4, -12 + (k * 7) % 5, 3, 2, LEAF, 3)); p.edge().shadow(3, 0, 16, 4) }],
+  // The east bridge while it is mended. A trestle with striped boards, three of them close it from side to side;
+  // v: 0 plain, 1 with the board that says why, 2 with a lantern.
+  sl_trestle: [52, 52, 26, 45, (p, v) => {
+    for (const s of [-1, 1]) { p.line(s * 13, -20, s * 17, 0, SILVER, s < 0 ? 4 : 2, 3); p.line(s * 13, -20, s * 9, 0, SILVER, s < 0 ? 3 : 1, 2) }
+    for (const [y, h] of [[-23, 7], [-12, 5]]) range(38, i => range(h, j => p.set(-19 + i, y + j, K((i + j + 40) % 12 < 6 ? '#c9564a' : CREAM)[j === 0 ? 5 : j === h - 1 ? 1 : 4])))
+    if (v === 1) { p.fill(-11, -19, 23, 14, WOOD, 3); p.fill(-11, -19, 23, 2, WOOD, 5); p.fill(-8, -14, 17, 1, DARK, 1); p.fill(-8, -11, 12, 1, DARK, 1); p.set(-9, -17, K(IRON)[5]); p.set(10, -17, K(IRON)[5]) }
+    if (v === 2) { p.fill(-5, -35, 10, 2, BRASS, 4); p.fill(-4, -33, 8, 10, '#ffe6a0', 4); p.fill(-4, -33, 1, 10, BRASS, 2); p.fill(3, -33, 1, 10, BRASS, 2) }
+    p.edge()
+  }],
+  // Two cells of the bridge, seen from above; v 0: without planks, water between the beams, one new plank laid already;
+  // 1: mended, the new planks still bright.
+  sl_gap: [54, 78, 27, 74, (p, v) => {
+    const plank = (x, hex) => { for (let y = -72; y < 0; y++) for (let i = 0; i < 6; i++) p.set(x + i, y, i === 5 ? [58, 52, 56] : K(hex)[clamp((i === 0 ? 4 : 3) + (hash3(y >> 3, x, 31) < .2 ? -1 : 0) + (y < -70 ? 1 : 0) - (y > -3 ? 2 : 0), 0, 5)]); for (const y of [-67, -6]) p.set(x + 2, y, K(IRON)[1]) }
+    if (v) return range(8, n => plank(-24 + n * 6, n % 3 ? '#cfa86e' : '#d8b680'))
+    for (let y = -72; y < 0; y++) for (let x = -24; x < 24; x++) { const q = hash3((x + 40) >> 3, (y + 80) >> 1, 33); p.set(x, y, K('#317caf')[y < -62 || x < -19 ? 0 : q < .12 ? 3 : q < .5 ? 2 : 1]) }
+    for (const y of [-66, -38, -9]) { p.fill(-24, y, 48, 5, '#77695b', 3); p.fill(-24, y, 48, 1, '#77695b', 5); p.fill(-24, y + 4, 48, 1, '#77695b', 0); range(5, k => p.set(-19 + k * 10, y + 2, K(IRON)[4])) }
+    plank(18, '#cfa86e')
+  }],
+  // What it is mended with: new planks in a stack, a hammer on them, a box of nails.
+  sl_tools: [40, 74, 18, 66, p => {
+    range(4, n => { const y = -n * 3; p.fill(-10 + n, -46 + y, 17 - n, 47, '#cfa86e', 3); p.fill(-10 + n, -46 + y, 17 - n, 1, '#cfa86e', 5); p.fill(-4 + n, -46 + y, 1, 47, '#cfa86e', 1); p.fill(2 + n, -46 + y, 1, 47, '#cfa86e', 1) })
+    p.line(-1, -24, 4, -40, WOOD, 4, 3); p.fill(-1, -45, 11, 5, IRON, 4); p.fill(-1, -45, 11, 1, IRON, 5); p.fill(10, -10, 10, 8, DARK, 3); p.fill(10, -10, 10, 1, DARK, 5); range(4, k => p.set(12 + k * 2, -11 - k % 2, K(IRON)[5])); p.edge()
+  }],
+  // Beside the north road: round stones from the slope, piled as neatly as eggs.
+  sl_pile: [48, 40, 24, 32, p => { range(4, r => range(4 - r, n => rock(p, -13.5 + r * 4.5 + n * 9, -4 - r * 6, 5.4, 4.6, ['#9aa0a4', '#a8a49a', '#8f979b'][(n + r) % 3], n * 3 + r))); p.edge().shadow(1, 0, 20, 4) }],
+  // The south road under water that has come up: mud, puddles and one deep footprint.
+  sl_flood: [104, 66, 52, 60, p => {
+    const wet = (x, y, a, b, n) => { for (let j = -b; j <= b; j++) for (let i = -a; i <= a; i++) { const d = Math.hypot(i / a, j / b) + (hash3((i + 60) >> 2, (j + 60) >> 1, n) - .5) * .16; if (d < 1) p.set(x + i, y + j, d > .84 ? K('#6b553c')[1] : K('#6f97a6')[d > .72 ? 1 : (j + b) % 7 === 2 && hash3((i + 60) >> 3, j + 60, n) < .5 ? 5 : 3], 235) } }
+    range(90, k => { const x = -40 + hash3(k, 1, 35) * 78, y = -54 + hash3(k, 2, 35) * 50; p.fill(x, y, 3 + k % 4, 1 + k % 2, '#6b553c', 2) })
+    wet(-22, -34, 15, 7, 36); wet(19, -14, 18, 8, 37); wet(-14, -8, 12, 5, 38); wet(27, -44, 10, 5, 39)
+    // The sole and the heel of one boot, pressed far in.
+    for (const [x, y, a, b] of [[3, -38, 5, 8], [2, -25, 4, 4]]) { for (let j = -b - 2; j <= b + 1; j++) for (let i = -a - 2; i <= a + 2; i++) { const d = Math.hypot(i / (a + 1.6), j / (b + 1.6)), q = Math.hypot(i / a, j / b); if (q < 1) p.set(x + i, y + j, K('#4a3a2a')[j > b * .4 ? 3 : 1]); else if (d < 1) p.set(x + i, y + j, K('#a98d66')[i + j < 0 ? 5 : 1]) } }
+    range(3, k => p.fill(0, -43 + k * 4, 7, 1, '#4a3a2a', 4))
+  }],
+  // The ferry: a broad wooden boat with benches for two and a partner under a roof of reed; a pole, a lantern, a pennant.
+  sl_ferry: [132, 92, 66, 78, p => {
+    p.post(-32, -52, 3, 40, SILVER, 0); p.post(32, -52, 3, 40, SILVER, 0)
+    range(112, i => { const u = (i - 55.5) / 55.5, top = -13 - Math.abs(u) ** 3 * 9, low = 3 - u ** 6 * 10; for (let y = Math.round(top); y <= low; y++) { const k = (y - top) / (low - top); p.set(-56 + i, y, K(k < .16 ? SILVER : k < .4 ? '#3f7f8a' : k < .5 ? CREAM : '#a9764a')[clamp(Math.round(k < .16 ? 5 : 4.2 - k * 2 - (u > .6 ? .8 : 0) - ((k * 5 | 0) !== (k * 5 - .25 | 0) ? .8 : 0)), 0, 5)]) } if (Math.abs(u) < .93) range(6, j => p.set(-56 + i, top - 1 - j * (1 - u * u * .8), K(WOOD)[j > 4 ? 4 : 1])) })
+    for (const x of [-26, -2, 20]) { p.fill(x, -25, 15, 4, WOOD, 4); p.fill(x, -25, 15, 1, WOOD, 5); p.fill(x, -21, 15, 3, WOOD, 1) }
+    for (const x of [-36, 36]) p.post(x - 1, -50, 3, 36, SILVER, 0)
+    for (let y = -72; y < -46; y++) { const k = (y + 72) / 26, half = 27 + k * 17; for (let x = -half; x <= half; x++) p.set(x, y, K(DRY)[clamp(Math.round(4.3 - (x / half + 1) * .7 - ((y + 80) % 8 === 7 ? 1.4 : 0) - hash3((x + 60) >> 1, (y + 90) >> 2, 41)), 1, 5)]) }
+    p.fill(-26, -74, 53, 3, SILVER, 4); range(30, k => p.fill(-44 + k * 3, -46, 2, 2 + k % 3, DRY, 2))
+    p.line(46, -8, 58, -60, WOOD, 4, 2); p.post(-49, -44, 2, 30, WOOD, 0); p.poly([[-47, -44], [-34, -40], [-47, -35]], '#d9695a', 4)
+    p.fill(-42, -36, 7, 2, BRASS, 4); p.fill(-41, -34, 5, 7, '#ffe6a0', 4); p.edge()
+  }],
 }

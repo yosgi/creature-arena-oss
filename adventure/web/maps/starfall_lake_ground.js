@@ -197,8 +197,8 @@ function water(X, Y, cx, cy, map, w) {
   }
   return null
 }
-// The weir of the outflow: two gates of wood between stone piers, and the water that falls over them.
-const FALL = K('#a9d8e6')
+// The weir of the outflow: two gates of wood between stone piers.
+const FALL = K('#a9d8e6'), GATE = K('#a58a6e')
 function weir(X, Y, cx, cy, map) {
   let x0 = cx
   while (at(map, x0 - 1, cy) === 'w') x0--
@@ -207,8 +207,10 @@ function weir(X, Y, cx, cy, map) {
   const x = X - x0 * T, y = Y - cy * T, wide = n * T, mid = Math.abs(x - wide / 2)
   if (x < 6 || x >= wide - 6 || mid < 3) return SLATE[(y >> 3) % 4][y < 3 ? 5 : (y & 7) === 7 ? 1 : x % (wide / 2) < 2 ? 4 : 3]
   if (y < 4) return PILE[y === 0 ? 5 : y === 3 ? 0 : 4]
-  if (y < 13) return PILE[(y - 4) % 4 === 3 ? 0 : hash3(X >> 2, y >> 2, 99) < .3 ? 2 : 3]
-  return FALL[clamp(Math.round(3 + (hash3(X >> 1, 5, 100) - .4) * 3 + (y > 20 ? 1 : 0)), 2, 5)]
+  // Two gates of upright boards held by an iron strap, closed: only a little water comes through below.
+  const u = x < wide / 2 ? x - 6 : x - wide / 2 - 3
+  if (y < 20) return y === 8 || y === 9 || y === 15 ? SEAM[y === 9 ? 0 : 2] : u % 5 === 4 ? PILE[0] : GATE[clamp(3 + (u % 5 === 0 ? 1 : 0) - (y > 16 ? 1 : 0) - (hash3(u, y >> 2, 99) < .2 ? 1 : 0), 1, 5)]
+  return hash3(X >> 1, 5, 100) < .3 ? FALL[4] : MOSS[1]
 }
 // The causeway across the frog pond: one broad slab a cell, moss in the joints, a wet foot at both sides. No water shows
 // in these cells, since the light of the evening is laid on water cells only.
@@ -219,6 +221,17 @@ function causeway(X, Y, cx, cy) {
   const joint = y + Math.round((noise(65, X / 7, cy) - .5) * 4)
   if (joint < 2 || joint > 22) return hash3(X >> 1, Y, 66) < .5 ? LIP[2] : SEAM[2]
   return SLATE[(cy + 1) % 4][clamp(Math.round(3.7 - (x - 12) / 12 * .7 - (joint - 12) / 12 * .9 + (hash3(X >> 1, Y >> 1, 62) - .5) * .8), 2, 5)]
+}
+
+// The brook runs on under its bridges: where the bank would close it before the boards, the water of the same cell is
+// painted once more, in the shade of the bridge. side: 0 the bridge is above, 1 below.
+function runUnder(data, w, top, left, sea, side) {
+  for (let q = 0; q < 12; q++) for (let i = 0; i < T; i++) {
+    const j = side ? T - 1 - q : q, m = T - 1 - j
+    if (sea[m * T + i] < 0) continue
+    const o = ((top + j) * w + left + i) * 4, from = ((top + m) * w + left + i) * 4, k = q < 5 ? .62 : q < 7 ? .8 : 1
+    for (let n = 0; n < 3; n++) data[o + n] = data[from + n] * k
+  }
 }
 
 const ROOFED = 'gSKB'
@@ -253,6 +266,7 @@ export function lakeGround({ data, w, h }, x0, y0, drawing, model) {
       if (!c) { if (shade !== 1) for (let q = 0; q < 3; q++) data[o + q] = Math.min(255, data[o + q] * shade); continue }
       data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255
     }
+    if (own === 'v' && sea) for (const [side, bridge] of [[0, at(map, cx, cy - 1)], [1, at(map, cx, cy + 1)]]) if (bridge === 'B') runUnder(data, w, (cy - y0) * T, (cx - x0) * T, sea, side)
   }
 }
 // The small bridges over the brook and the outflow: boards lie across the way, with a rounded beam at each side.

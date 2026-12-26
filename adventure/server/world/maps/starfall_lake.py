@@ -12,9 +12,9 @@ The whole ground is one drawing. Its letters say both what a cell is (LAND) and 
 GROUND_PLAN = '''
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
-TTTTTT....TTT...TTTTTTT..TTTTTTddd..TTTTT...TTTTTTvv...TTTTT.TTT
-TTTTTT.......K.TTTTTTTT.TTT.TT.ddd...TT......TTTT.vv...TTTTT..TT
-TTTTTT.......K..TTTTTT...TTTT.Tddd.........,,,,,,,vv..TTTTTTT.TT
+TTTTTT....TTT...TTTTTTT..TTTTTTddd.TTTTTT...TTTTTTvv...TTTTT.TTT
+TTTTTT.......K.TTTTTTTT.TTT.TT.ddd.T.TT......TTTT.vv...TTTTT..TT
+TTTTTT.......K..TTTTTT...TTTT.Tddd.T.......,,,,,,,vv..TTTTTTT.TT
 TT......gggg.K........ddd......ddd...........,,,..vv.TTTTTTTTTTT
 TTT.....gggg.K....ddddddddddddddddddddddddd.......vv..TTTTTTT.TT
 TTT.....gggg.K..ddddddssssssssssddsssssssdddddddddBB...TTTTT..TT
@@ -99,7 +99,7 @@ SOLID = {
     'sl_halves': [(x, y) for y in (-2, -1, 0) for x in range(-2, 3)],
     'sl_star': [(x, y) for y in (-1, 0) for x in (-1, 0, 1)],
     'sl_lamp': row_of(1), 'sl_scope': row_of(1), 'sl_bench': row_of(2), 'sl_rack': row_of(3), 'sl_bottles': row_of(1),
-    'sl_shelf': row_of(3), 'sl_planted': row_of(3), 'sl_rock': row_of(1),
+    'sl_shelf': row_of(3), 'sl_planted': row_of(3), 'sl_rock': row_of(1), 'sl_pile': row_of(1),
 }
 
 
@@ -126,8 +126,10 @@ PROPS = [
     # The star hill, the north shore and the brook
     ('sl_bath', 37, 5), ('sl_scope', 10, 7), ('sl_bench', 26, 5), ('sl_bottles', 52, 3), ('sl_rock', 15, 4, 1), ('sl_rock', 47, 6, 0),
     # Auntie Sedge's yard in the west, the ferry stage and what the lake gave back
-    ('sl_rack', 3, 30), ('sl_mat', 3, 33), ('sl_shelf', 4, 36), ('sl_rock', 20, 33, 1), ('sl_rock', 46, 33, 0),
+    ('sl_rack', 3, 30), ('sl_shelf', 4, 36), ('sl_rock', 20, 33, 1), ('sl_rock', 46, 33, 0),
     ('sl_boat', 39, 31, 0),
+    # Beside the north road: the stones that have come down so far, piled up neatly.
+    ('sl_pile', 35, 5),
     # The island, for whoever comes back over the water: a silver trunk to sit on. Nothing here is solid.
     ('sl_log', 29, 12), ('sl_sedge', 33, 12, 1), ('sl_sedge', 29, 15, 2),
     # The meadow in the south west: an old boat full of flowers, a drifted trunk, stones
@@ -138,21 +140,23 @@ DECALS = [
     ('daisies', 3, 38, 13, 43), ('flowers', 14, 39, 24, 44), ('daisies', 49, 43, 55, 44), ('flowers', 4, 14, 6, 17), ('daisies', 40, 3, 46, 5),
 ]
 PLAY = [
-    # Roads that are not open yet: a rope of reed between posts, a lantern, and a board that says why.
+    # Roads that are not open yet: a rope of reed between posts, a lantern, and a board that says why. In the east the
+    # bridge is being mended: trestles stand across it, and behind them the planks are missing.
     dict(id='lake_north_shut', at=(32, 6), do='look', verb='看看', name='拦路的草绳', shut='red_rock_valley', aim=(0, -1),
          walls=block(30, 3, 34, 5),
          lines=dict(day='木牌上写着「坡上滚石头，搬完再走」。旁边已经码了整整齐齐一小堆。',
                     night='草绳上挂着一盏灯。坡上静悄悄的，今天的石头搬完了，明天的还没滚下来。')),
-    dict(id='lake_east_shut', at=(56, 24), do='look', verb='看看', name='拦路的草绳', shut='fog_woods', aim=(1, 0),
+    dict(id='lake_east_shut', at=(56, 24), do='look', verb='看看', name='修桥的架子', shut='fog_woods', aim=(1, 0),
          walls=block(58, 23, 61, 25),
-         lines=dict(day='木牌上写着「雾太大，看不见桥那头。看得见了再走」。你看了看，确实看不见。',
-                    night='草绳上挂着一盏灯。灯光照出去三步，就被雾吃掉了。')),
+         lines=dict(day='木牌上写着「桥板松了，正在换。钉好了再走」。前头空了一截，看得见底下的水。',
+                    night='架子上挂着一盏灯。灯光从空着的那一截漏下去，落在水面上。',
+                    rain='木牌上写着「桥板松了，正在换」。底下添了一行小字：「下雨，歇一天」。')),
     dict(id='lake_south_shut', at=(32, 39), do='look', verb='看看', name='拦路的草绳', shut='shipwreck_bay',
          walls=block(30, 41, 34, 44), aim=(0, 1),
          lines=dict(day='木牌上写着「水渠漫上来了，路是软的，干了再走」。底下有个很深的脚印，看来有人没信。',
                     night='草绳上挂着一盏灯。路那头咕嘟咕嘟的，水还没退。')),
-    dict(id='lake_halves_blue', at=(50, 40), do='knock', verb='敲门', name='蓝色的半边'),
-    dict(id='lake_halves_red', at=(54, 40), do='knock', verb='敲门', name='红色的半边'),
+    dict(id='lake_halves_blue', at=(50, 40), do='halves', verb='敲门', name='蓝色的半边'),
+    dict(id='lake_halves_red', at=(54, 40), do='halves', verb='敲门', name='红色的半边'),
     dict(id='lake_scope', at=(10, 8), do='look', verb='看一看', name='望远镜'),
     dict(id='lake_bench', at=(26, 6), do='seat', verb='坐下', name='漂来的长椅',
          seats=[(1, -26, 'sit', 0, -14), (23, -26, 'sit', 0, -14)]),
@@ -181,7 +185,7 @@ PLAY = [
     dict(id='lake_rack', at=(4, 31), do='look', verb='看看', name='晾着的芦苇',
          lines=dict(day='一捆一捆，从绿的晾到黄的。最黄的那捆一碰就沙沙响。', night='芦苇晾着没收，夜里凉，明天早上又得重新晒。',
                     rain='芦苇全淋湿了，白晾了。架子上夹着张纸条：「下雨不许叹气，苇姨」。')),
-    dict(id='lake_mat', at=(4, 34), do='look', verb='看看', name='没编完的席子',
+    dict(id='lake_mat', at=(7, 33), do='look', verb='看看', name='没编完的席子', aim=(-1, 0),
          lines=dict(day='席子编到最后一个角，停住了。角上留着几根长长的芦苇，等人回来。', night='席子上躺着一片月光，正好一人宽。',
                     rain='席子卷起来了一半，另一半没来得及。')),
     dict(id='lake_sluice', at=(40, 33), do='look', verb='开闸', name='小水闸', aim=(1, 0),
