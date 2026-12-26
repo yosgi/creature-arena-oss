@@ -59,7 +59,6 @@ export const PROPS = {
     p.plank(48, -76, 68, 5, WOOD, 4); for (const x of [62, 100]) p.fill(x - 1, -78, 4, 9, ROPE, 3)
     p.plank(-9, -2, 176, 5, old, 2); p.edge().shadow(78, 3, 88, 6)
   }],
-  sb_swing: [50, 14, 6, 10, p => { p.plank(0, -6, 38, 5, TEAL, 4); p.edge() }],
   // Rope walk: a wheel with a crank, trestles with the long strands between them, a sledge at the end.
   sb_wheel: [58, 68, 27, 60, p => {
     p.line(-15, 1, -2, -34, WOOD, 3, 4); p.line(15, 1, 2, -34, WOOD, 2, 4); p.plank(-13, -12, 27, 4, WOOD, 4)

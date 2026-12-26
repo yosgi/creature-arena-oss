@@ -68,6 +68,26 @@ msgid "海和天连成一片，只有栈道还看得见。"
 msgstr "Sea and sky are one. Only the boardwalk still shows."
 
 #: server/world/maps/shipwreck_bay.py
+msgid "泡泡脚"
+msgstr "Soak your feet"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "洗衣池"
+msgstr "Washing pool"
+
+#: server/world/maps/shipwreck_bay.py
+msgid "山上下来的水，凉得脚趾头都缩起来了。"
+msgstr "Water straight from the hills. So cold your toes curl up."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "水里有一整池星星，一动就碎，一停又拼好。"
+msgstr "A whole pool of stars. They break when you move and mend when you stop."
+
+#: server/world/maps/shipwreck_bay.py
+msgid "上面下雨，下面泡脚，哪儿都是湿的。"
+msgstr "Rain above, water below. Wet all over."
+
+#: server/world/maps/shipwreck_bay.py
 msgid "挖一挖"
 msgstr "Dig"
 

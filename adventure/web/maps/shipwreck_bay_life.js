@@ -130,8 +130,8 @@ function handrail(E) {
 }
 function played(E) {
   const { art, t } = E, salt = E.row?.('bay_salt'), clam = E.row?.('bay_clam'), hull = E.row?.('bay_knock'), rope = E.row?.('bay_rope')
-  if (salt?.n && seen(E, U(22), V(8))) {
-    const h = 5 + ((salt.n - 1) % 5) * 3, x = 22 * T + 14, y = 8 * T + 14
+  if (salt?.n && seen(E, U(21), V(8))) {
+    const h = 5 + ((salt.n - 1) % 5) * 3, x = 21 * T + 12, y = 8 * T + 8   // on the ridge, where white shows
     for (let j = 0; j < h; j++) { const w = 15 * (1 - (j / h) ** 1.4); art.rect(x - w, y - j, w * 2, 1, j > h - 3 ? '#ffffff' : '#e3e8e2'); art.rect(x + w * .3, y - j, w * .7, 1, '#c5cec9') }
     if (salt.ago < .6) for (let k = 0; k < 6; k++) art.rect(x - 14 + k * 5, y - h - Math.sin(salt.ago / .6 * Math.PI) * (4 + k % 3 * 3), 2, 2, '#ffffff')
   }
@@ -147,5 +147,14 @@ function played(E) {
   if (hull?.ago > .5 && hull.ago < 1.6) E.objects.push([1e5, () => { const x = U(33) + 2, y = V(30) + 4, q = hull.ago - .5; for (let k = 0; k < 7; k++) art.rect(x - 16 + k * 5, y + q * (10 + k % 3 * 6), 2, 1, '#e6d9b8'); for (const s of [-1, 1]) if (q % .4 < .2) art.line(x + s * 9, y - 6, x + s * 15, y - 10, '#fff3c8', 2) }])
   if (rope?.ago < 1.4 && seen(E, U(50), V(17))) for (let k = 0; k < 14; k++) art.rect(46 * T + 24 + (k * 21 + t * 60) % 270, V(17) - 29 + k % 3 * 3, 5, 1, '#fff0c8')
 }
-export function scene(E) { garden(E); handrail(E); played(E); rebuild(E); table(E); birds(E) }
+// The swing between the ribs: two ropes from the beam and a board, below whoever sits on it.
+function swing(E) {
+  const x = U(47) + 62, y = V(8) - 72, low = V(9) - 38
+  if (!seen(E, x, low)) return
+  E.objects.push([V(9) - 17, () => {
+    for (const u of [x, x + 38]) for (let k = 0; k < low - y; k++) E.art.rect(u, y + k, 2, 1, k % 4 < 2 ? '#d8bf8c' : '#a58a55')
+    E.art.rect(x - 5, low - 1, 50, 7, '#2b2126'); E.art.rect(x - 4, low, 48, 5, '#5c8c8b'); E.art.rect(x - 4, low, 48, 1, '#8fbcb8')
+  }])
+}
+export function scene(E) { swing(E); garden(E); handrail(E); played(E); rebuild(E); table(E); birds(E) }
 export const moving = [['sb_cover', 45, 28, 0], ['sb_timber', 46, 29, 0], ['sb_horse', 52, 29, 0], ['sb_table', 58, 37, 0]]

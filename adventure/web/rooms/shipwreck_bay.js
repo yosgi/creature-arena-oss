@@ -33,7 +33,11 @@ export const ROOMS = {
       range(54, i => { const x = 142 + i, h = 15 + hash3(i >> 2, 1, 5) * 8 - Math.abs(i - 27) * .35; range(Math.max(0, Math.round(h * 2)), j => { const y = Math.round(42 - h + j); p.fill(x, y, 1, 1, y > 45 ? '#3f86a0' : '#bfe0e4', y > 45 ? 3 + (hash3(x >> 2, y, 6) > .8 ? 1 : 0) : 4) }) })
       for (const x of [156, 176]) p.fill(x, 22, 5, 40, DARK, 2)
       // Sand along the seaward side, and what it brought.
-      range(1500, k => { const x = Math.round(150 + (hash3(k, 1, 7) - .5) * 190), y = Math.round(94 + hash3(k, 2, 7) ** 2 * 40); if (on(x, y) && on(x + 1, y)) p.fill(x, y, 2, 1, SAND, 3 + k % 3 - 1) })
+for (let y = 92; y < 142; y++) for (let x = 60; x < 262; x++) {
+        // A low drift under the hole: closed in the middle, thinning out in long tongues between the boards.
+        const d = ((x - 158) / 88) ** 2 + ((y - 94) / 36) ** 2 + (hash3(x >> 4, y >> 2, 7) - .5) * .5 + (y % 8 === 7 ? -.14 : 0)
+        if (on(x, y) && d < 1) p.set(x, y, K(SAND)[d > .86 ? 2 : (y + (x >> 3)) % 9 === 0 ? 4 : hash3(x, y, 9) < .07 ? 2 : 3])
+      }
       // Drag marks: two pale grooves from the empty crate towards the hatch, where a row of crates stood.
       for (const dx of [0, 17]) range(70, k => { const y = 170 + k, x = Math.round(98 + dx + k * .62 + Math.sin(k / 9) * 1.2); if (on(x, y)) { p.fill(x, y, 3, 1, '#b79a76', 4); p.fill(x + 3, y, 1, 1, DARK, 1) } })
       range(3, n => { const x = 124 + n * 27, y = 146; range(20, i => { if (on(x + i, y)) { p.fill(x + i, y, 1, 1, '#a98c6a', 3); p.fill(x + i, y + 13, 1, 1, '#a98c6a', 3) } }); range(14, j => { p.fill(x, y + j, 1, 1, '#a98c6a', 3); p.fill(x + 20, y + j, 1, 1, '#a98c6a', 3) }) })
