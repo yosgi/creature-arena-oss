@@ -115,7 +115,8 @@ class Interactions:
             if z >= OUTDOORS or not (0 <= x < WIDTH and 0 <= y < HEIGHT):
                 return
             kind = MAPS[z]['rows'][y][x]
-            if kind not in 'TR~' or math.dist(p['pos'], center(x, y)) > 530:
+            hidden = any((z, x, y) in ends for _, *ends, _ in PASSAGES)
+            if kind not in 'TR~' and not hidden or math.dist(p['pos'], center(x, y)) > 530:
                 return
             choices = [center(*pt) for pt in neighbours(x, y) if clear(center(*pt), z, walls)]
             if not choices:

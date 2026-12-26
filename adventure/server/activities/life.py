@@ -42,10 +42,11 @@ PEOPLE = [
 PEOPLE = [(name, look, (inside[0], *OWN_ROOMS.get(REGION_IDS[inside[0]], {}).get('post', inside[1:])),
            *rest) for name, look, inside, *rest in PEOPLE]
 # Each discovery permanently opens both directions for this expedition.
+# Each end is a cell one cannot stand on: reeds, a tree, rock. A light shines there until it is found.
 PASSAGES = [
-    ('芦苇隧道', (Z('tide_town'), 49, 21), (Z('starfall_lake'), 35, 35), False),
-    ('穿林风道', (Z('windmill_meadow'), 36, 24), (Z('mist_pines'), 28, 20), False),
-    ('夜光矿道', (Z('moonview_cave'), 37, 24), (Z('shipwreck_bay'), 39, 28), True),
+    ('芦苇隧道', (Z('tide_town'), 49, 21), (Z('starfall_lake'), 34, 33), False),
+    ('穿林风道', (Z('windmill_meadow'), 36, 24), (Z('mist_pines'), 27, 21), False),
+    ('夜光矿道', (Z('moonview_cave'), 37, 24), (Z('shipwreck_bay'), 39, 27), True),
 ]
 # One convenient cast per region. Any accessible shoreline works.
 PIERS = {Z(k): v for k, v in [('mist_pines', (28, 30)), ('evergreen_wood', (27, 29)),

@@ -9,7 +9,6 @@ from creatures.field_data import FORMS, on_land
 from i18n import say
 from stories import people, scenes
 from stories.fog import FAR
-from stories.lake import DRAGON as LAKE_DRAGON
 from stories.registry import hooks
 from world.places import SPOTS, STEPS, TRACKS, heading
 from world.regions import OUTDOORS, cell, center, route
@@ -71,8 +70,7 @@ class Trip:
             return
         if action == 'team':
             self.manage(i, value)
-        elif (action == 'site' and isinstance(value, str)
-              and (value in SPOTS or value == LAKE_DRAGON)):
+        elif action == 'site' and isinstance(value, str):  # also one that has just gone: visit() says so
             self.visit(i, value)
         elif action == 'resolve':
             self.resolve(i, value)
