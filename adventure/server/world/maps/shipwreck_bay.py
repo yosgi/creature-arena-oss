@@ -94,7 +94,7 @@ PROPS = [
     ('sb_rock', 52, 14, 1), ('sb_tuft', 59, 10, 1), ('sb_crates', 53, 4, 1), ('sb_bottles', 57, 7), ('sb_nets', 44, 4, 0),
     # Along the road
     ('sb_rock', 28, 5, 1), ('sb_tuft', 34, 9, 0), ('sb_post', 34, 19), ('sb_post', 28, 23), ('sb_way', 34, 23),
-    ('sb_tuft', 33, 16, 1), ('sb_anchor', 34, 26), ('sb_drift', 23, 21, 0),
+    ('sb_tuft', 33, 16, 1), ('sb_anchor', 26, 30), ('sb_drift', 23, 21, 0),
     # West beach: boats keel up, nets, the shelter
     ('sb_shelter', 22, 28), ('sb_nets', 18, 30, 0), ('sb_boat', 23, 33, 0), ('sb_boat', 16, 35, 1),
     ('sb_drift', 22, 35, 1), ('sb_post', 26, 34), ('sb_rock', 16, 32, 1),
