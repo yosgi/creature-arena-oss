@@ -237,7 +237,13 @@ export function promptNear(x,y) {
     return !!door
   }
   // Walking away is allowed in any scene, so whoever watches still gets the door they stand in.
-  if(watching(state.scene.trip?.eggs?.scene,x,y)) { gates(); enter(); return }
+  if(watching(state.scene.trip?.eggs?.scene,x,y)) {
+    gates()
+    // A button that belongs to the scene itself (stories/scenes.py: OWN).
+    const own=!enter() && (state.scene.trip.spots||[]).find(s=>s.own)
+    if(own) { offer(own.x,own.y,{site:own.id},'spot',own.label||own.name,true,74,{verb:own.verb}); interactPick=offers.find(o=>o.id.site===own.id)||null; interact=interactPick?.id??null }
+    return
+  }
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee&&!s.wonNow&&!gyms.enters(state.scene,s.id))offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:gyms.leaderReach(state.scene,s.id)||near,
     {home:s.home,mark:s.mark,live:livingSpot(s),difficulty:gradeOf(s),battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
   // Whoever watches Snorlax wake up (stories/meadow.py: road_gather) has only their part in that to do.
