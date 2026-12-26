@@ -97,7 +97,8 @@ GUARD_BEAM = .9  # in guard, once the picture has reached the pier
 LEAVE = 1.6  # how long it takes to swim over as a ball of light after agreeing to come along
 RAIN_FALL = 3.2
 # Where the villagers stand while they thank it for the rain: at the foot of the pier, in one picture with it.
-COME = {AUNT: (46, 34), ELDER: (49, 34), MAN: (50, 33)}
+# The first of these places where no trainer stands in front of them.
+COME = {AUNT: ((46, 34), (48, 35), (48, 33), (45, 32)), ELDER: ((49, 34), (50, 33), (52, 33)), MAN: ((52, 31), (50, 31), (54, 31))}
 # Once someone has read a talk, wait at most this long for the other one.
 WAIT = 25
 # Work by hand.

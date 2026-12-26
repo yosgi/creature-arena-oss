@@ -271,7 +271,7 @@ export function pose(b, now, people, t) {
       // Lying in the shallows, panting; then it lifts its head and turns to the village.
       const up = said.line > 0 ? ease((t - said.at) / 1.4) : 0
       if (up > .35) return { ...p, x: px(SHALLOW[0]), y: px(SHALLOW[1]), face: 3, frame: 0, sink: 16, lift: 8 * up, mood: 'spent' }
-      return { ...p, x: px(SHALLOW[0]), y: px(SHALLOW[1]), face: 1, anim: 'Sleep', frame: t * 1.2, sink: 20, lift: Math.sin(t * 2.4) * 2.5, mood: 'spent' }
+      return { ...p, x: px(SHALLOW[0]), y: px(SHALLOW[1]), face: 1, anim: 'Sleep', frame: 0, sink: 46, lift: Math.sin(t * 2.4) * 4, mood: 'spent' }
     }
     if (s?.kind === 'rain') {
       const up = ease((age - .5) / 1)
@@ -381,7 +381,7 @@ function telegraph(art, c, m, now) {
     const q = n / 6, since = burnt - q * m.sweep
     if (since < 0 || since > 5) continue
     const [x, y] = lanePoint(m, q)
-    if (m.house === null) { ripple(c, x, y, 6 + since * 12, .7 - since * .6, 2); continue }
+    if (m.house === null) { splash(art, c, x, y, since, 1.7, n + 2); splash(art, c, x + 5, y, since - .12, 1.2, n + 9); ripple(c, x, y, 6 + since * 12, .7 - since * .6, 2); continue }
     c.globalAlpha = clamp((5 - since) / 2); c.drawImage(A.scorch(), x - 11, y - 5, 22, 10); c.globalAlpha = 1
     if (since < 1.6) flames(c, [[0, 2, 's']], x, y, now, .9 * (1 - since / 1.6), n)
   }

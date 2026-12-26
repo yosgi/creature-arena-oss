@@ -11,7 +11,7 @@ from stories.bay_data import COME, AFTER, AUNT, BAY, ELDER, GYARADOS, HIDE, HOUS
 from stories.bay_ground import cells_of
 from stories.homes_data import HOSTS
 from world.places import SPOTS
-from world.regions import center, route
+from world.regions import TILE, center, route
 from world.sky import RAIN as WET
 
 PACE = 44  # pixels per second
@@ -131,7 +131,7 @@ class BayFolk:
     def bay_folk_goal(self, n, part):
         if n in EVENING:
             if self.bay_phase() == 'rain' and (RAIN in self.flags or (self.bay_scene or {}).get('kind') == 'rain'):
-                return COME[n]
+                return self.bay_come(n)
             at = MEND_AT[self.bay_days()] if part == 'mend' else EVENING[n].get(part)
             if self.bay_phase() in ('before', 'burn'):
                 at = None
@@ -140,6 +140,12 @@ class BayFolk:
             return at or not self.bay_burning() and self.bay_calm() and AFTER.get(n) or (SPOTS[n]['x'], SPOTS[n]['y'])
         return {'': (SPOTS[HOUSES[n]]['x'], SPOTS[HOUSES[n]]['y']), 'mend': WORK[n], 'ash': WORK[n],
                 'supper': SEATS[n]}.get(part, REFUGE[n])
+
+    def bay_come(self, n):
+        """Where one of the three watches the rain, seen by everybody. They keep a place that is still free."""
+        who = self.bay_pair[n]
+        free = [at for at in COME[n] if all(dist(self.players[i]['pos'], center(*at)) > 1.4*TILE for i in self.bay_here())]
+        return who.goal if who.goal in free or not free and who.goal in COME[n] else (free or COME[n])[0]
 
     def bay_folk_settle(self, who):
         who.part = self.bay_folk_part(who.n)

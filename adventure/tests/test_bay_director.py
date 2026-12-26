@@ -84,7 +84,22 @@ class DirectorTest(BayStoryTest):
                 break
         self.assertEqual(RAINED, f.panel[0][0])
         for key in (AUNT, ELDER):
-            self.assertLessEqual(dist(f.bay_pair[key].pos, center(*COME[key])), 2, key)
+            at = f.bay_pair[key].pos
+            self.assertIn(cell(at), COME[key])
+            self.assertTrue(all(dist(at, p['pos']) > 30 for p in f.players), key)
+
+    def test_they_make_room_wherever_the_trainers_stand(self):
+        f = self.burning()
+        f.flags.update({**dict.fromkeys(SITES, 'x'), GYARADOS: 'x', RAIN: 'x', bay_data.DAY: str(f.life.day(f.now))})
+        for a in LAND:
+            if not (44 <= a[0] <= 53 and 30 <= a[1] <= 40):
+                continue
+            self.put(0, *a)
+            self.put(1, a[0], a[1])
+            for key in COME:
+                at = f.bay_come(key)
+                self.assertIn(at, LAND)
+                self.assertGreater(dist(center(*at), center(*a)), 30, (key, a))
 
     def test_one_answer_ends_the_farewell_for_both(self):
         for cmd in ('join', 'later'):
