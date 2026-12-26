@@ -76,7 +76,7 @@ class Pictures(unittest.TestCase):
         return json.loads(done.stdout)
 
     def test_every_hut_in_every_state_and_each_differs(self):
-        states = ['whole', 'burning', 'collapsed', 'charred', 'out', 'mend', 'fixed']
+        states = ['whole', 'burning', 'collapsed', 'charred', 'out', 'saved', 'mend', 'fixed']
         out = self.node(f"""
             import {{ createHash }} from 'crypto'
             const {{ paintHut }} = await import('file://{WEB}/maps/shipwreck_bay_huts.js'), out = {{}}

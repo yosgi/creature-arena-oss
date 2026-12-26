@@ -94,7 +94,7 @@ function rebuild(E) {
   HUTS.forEach(([x, y], n) => {
     const u = U(x), v = V(y)
     if (!seen(E, u, v, 130)) return
-    if (day >= 0 && day <= 1 && bay.houses?.[n] !== 'whole') ash(E, u, v, n, day)
+    if (day >= 0 && day <= 1 && !['whole', 'saved'].includes(bay.houses?.[n])) ash(E, u, v, n, day)
     // From the first morning a ruin is cleared and lies under sailcloth until its turn comes.
     if (day >= 1 && ruined(bay, n)) E.objects.push([v + 1, () => E.sprite('sb_cover', 0, u, v)])
     const [i, j] = YARD[n], a = U(x + i) + 6, b = V(y + j)

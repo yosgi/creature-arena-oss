@@ -147,6 +147,22 @@ function ruin(p, seed, embers) {
   beamAt(p, -46 * s, -3, -8 * s, -45, 5); beamAt(p, 48 * s, 0, 13 * s, -35, 4); beamAt(p, -40 * s, -33, 22 * s, -41, 4); beamAt(p, 26 * s, 1, 42 * s, -29, 4)
   if (embers) for (let k = 0; k < 40; k++) { const x = Math.round((hash3(k, seed, 14) - .5) * 88), y = -Math.round(hash3(k, seed, 15) * 12); if (inkAt(p, x, y)) { p.set(x, y, [255, 150, 60]); p.set(x + 1, y, [255, 206, 110]) } }
 }
+// Put out in time: the whole house stands, dripping, with soot only along the eaves.
+function saved(p, seed) {
+  const marks = []
+  each(p, (x, y, t) => {
+    let k = 0, drip = false
+    if (t === ROOF) for (let d = 1; d < 13; d++) if (inkAt(p, x, y + d) !== ROOF) { k = .8 * (1 - d / 13); drip = d === 1; break }
+    if (t === WALL) for (let d = 1; d < 10; d++) if (inkAt(p, x, y - d) === ROOF) { k = .6 * (1 - d / 10); break }
+    marks.push([x, y, .1 + k * clamp(noise(460 + seed, x / 9 + 30, y / 7 + 40) * 1.9 - .45, 0, 1), drip && (x + 200) % 9 === 0, t])
+  })
+  for (const [x, y, k] of marks) soot(p, x, y, k)
+  // Water runs down the boards and off the roof.
+  for (const [x, y, , drip, t] of marks) {
+    if (drip) { p.set(x, y, [214, 238, 240]); p.set(x, y + 1, [150, 196, 206]) }
+    else if (t !== EXTRA && (x + 200) % 11 === 3 && hash3(x, y >> 3, 470 + seed) < .3) p.set(x, y, [150, 190, 200])
+  }
+}
 // New rafters stand, half of them are boarded over again.
 function mend(p, seed) {
   each(p, (x, y, t) => {
@@ -180,6 +196,7 @@ export function paintHut(n, state) {
   if (state === 'fixed') fixed(p, n)
   door(p, h.door)
   if (state === 'fixed') pots(p, n)
+  if (state === 'saved') saved(p, n)
   if (state === 'burning') burn(p, n, .45)
   if (state === 'charred' || state === 'out') burn(p, n, .8, state === 'out')
   return p.edge().shadow(1, 1, 56, 7)
