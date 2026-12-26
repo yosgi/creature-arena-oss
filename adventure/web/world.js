@@ -702,9 +702,10 @@ export function drawView(c,s,me,w,h,t,cam) {
       })
     }])
   }
+  const ownTrees=MAPS[index.regionIds?.[region]]?.trees
   const add=(i,j,kind)=>{
     const u=i*tile+12,v=j*tile+21
-    const z=region, n=kind.length>1 ? map.gates.find(g=>g.x===i && g.y===j+1)?.to : Math.floor(rnd(i*99+j)*4)
+    const z=region, n=kind.length>1 ? map.gates.find(g=>g.x===i && g.y===j+1)?.to : kind==='T' && ownTrees ? ownTrees.pick(map.rows,i,j) : Math.floor(rnd(i*99+j)*4)
     const own=detail.house(kind), hides=coverOf(R,kind,n)
     if(hides) front(v,hides[0],u+hides[1],v+hides[2],hides[3],hides[4])
     objects.push([v,()=>{
@@ -1097,7 +1098,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   fx.draw(c,view,cam?region:undefined)
   // A room of rooms/ lights itself; everywhere else fx.lighting draws the light of the hour and of
   // windows, lamps and the players' lanterns. life.light only adds the lighthouse and fireflies.
-  const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>R.room?{x:a,y:b-8,r:46,color:'#fff8a3'}:{x:a,y:b-8,r:52,color:'#ffcf94',hand:true})
+  const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>R.room?{x:a,y:b-8,r:46,color:'#fff8a3'}:{x:a,y:b-8,r:look(region).veil?104:52,color:look(region).veil?'#ffe6bf':'#ffcf94',hand:true})
   art.sunlight(0)
   if(R.room) rooms.lighting(c,R.room,[...lamps,...egg.lights(s),...fires])
   else fx.lighting(c,view,{...light,lights:[...lamps,...glows,...fires]})

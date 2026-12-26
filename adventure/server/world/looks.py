@@ -86,6 +86,8 @@ LOOKS = {
                        music=dict(family='cave', variant='sandglass')),
     # Chapter four: the misty harbour, the clock district and the misty woods outside.
     # fog    a thin veil over the whole view, lighter than the ground mist of `mist`
+    # veil   the map brings its own fog; its evening is violet and damp, never golden
+    # dirt   the colour of its roads
     'fog_harbor': dict(land='#8fa89a', water='#3d6f7f', rock='#6f7a7c', boulder='#7c8584',
                        particles='spray', tufts=True,
                        mist=True, fog=True, decor='canals', detail='pebbles',
@@ -96,7 +98,7 @@ LOOKS = {
                            detail='cracks', music=dict(family='town', variant='belfry')),
     'fog_woods': dict(land='#5f8670', water='#35675f', boulder='#6a7064', pine=True,
                       particles='fireflies',
-                      mist=True, fog=True, veil=True, detail='mushroom-purple',
+                      mist=True, fog=True, veil=True, dirt='#a4937c', detail='mushroom-purple',
                       music=dict(family='forest', variant='fogwood'),
                       scenery=[('bridge', 0, 6, 23, 26), ('ditch', 43, 43), ('roots', 32, 27)]),
     # Chapter five: mountains in a thunderstorm, a high wind pass, and the industrial research
