@@ -416,6 +416,20 @@ class Page(unittest.TestCase):
           out([third,res])""")
         self.assertEqual([['chip', 'extra', 'primary'], [True, False, True, False, True]], got)
 
+    def test_an_arena_that_could_not_be_loaded_stops_nothing(self):
+        """The browser's own error page stands in its frame then, and asking that for anything throws. One
+        that becomes ready while both look at the same battle still puts its sound in the middle."""
+        got = page("""
+          const {engine}=await import(url+'game/arena.js'); await import(url+'game/couch_api.js')
+          const list=el('x').classList, api=globalThis.couchApi||window.couchApi; let updates=0; engine.update=()=>{updates++}
+          engine.frame={classList:list,contentWindow:new Proxy({},{get(){throw Error('SecurityError')}})}
+          api.sharedBattleLayout(true); api.mixAudio()
+          const pans=[], arena={arenaPush(){},arenaAudioSettings(){},addEventListener(){},arenaSharedAudio:on=>pans.push(on)}
+          engine.frame={classList:list,contentWindow:arena}
+          engine.ready(arena); api.sharedBattleLayout(false); api.sharedBattleLayout(true)
+          out([updates>0,pans])""")
+        self.assertEqual([True, [True, False, True]], got)
+
     def test_back_in_the_menu_closes_the_menu(self):
         """The bar of one's own invitation lies in the menu: B there closes the menu and keeps the invitation."""
         got = page("""

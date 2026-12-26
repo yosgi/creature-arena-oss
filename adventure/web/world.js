@@ -288,7 +288,7 @@ function drawFocus(c,s,me,pos,t,R,co,target,ground) {
 }
 
 // Before the views of a frame are drawn: how many times more of the world each shows than usual, for a story
-// that both watch from afar. views: as for drawViews in art.js; w, h: the usual size of a view.
+// that both watch from afar. views: as for drawViews of the drawing module; w, h: the usual size of a view.
 export function farther(views,w,h,t) {
   const [a,b]=views, z=a?.s.players[a.me].region, at=[placed[0],placed[1]]
   if(views.length!==2 || !a.cam?.split || !b.cam?.split || index.regionIds?.[z]!=='windmill_meadow' || [0,1].some(i=>!at[i] || placedIn[i]!==z || a.s.players[i]?.region!==z)) { meadow.noPicture(); return 1 }

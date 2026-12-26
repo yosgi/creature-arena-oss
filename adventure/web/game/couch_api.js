@@ -129,7 +129,7 @@ window.couchApi = {
     const value = on ? '1' : ''
     if (document.body.dataset.sharedBattle !== value) {
       document.body.dataset.sharedBattle = value
-      engine.frame?.contentWindow?.arenaSharedAudio?.(on)
+      engine.centreSound(on)
       if (!on && !engine.controlOnly) sharedHand.clear()
       engine.update()
     }

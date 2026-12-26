@@ -1,6 +1,7 @@
 """Three moments of the ranch as they are drawn: the lambs and the bottle (web/maps/ranch_flock.js), the
 partner that flies off with the letter (web/maps/ranch_bird.js), and Xiaomang, who makes room at the lamb
 (web/ranch_people.js)."""
+import math
 import json
 import unittest
 from math import cos, sin
@@ -166,6 +167,30 @@ class Flight(unittest.TestCase):
                 self.assertTrue(all(first == second and first[0] == first[1] for first, second in views))
                 moved = any(first[0] != [950, 440] for first, _ in views[200:])
                 self.assertEqual(far == 24, moved)
+
+    def test_a_long_way_back_takes_longer(self):
+        """The picture glides home after a far look and does not race; a short way back is quick."""
+        for x, most, frames in ((700, 12, 40), (50, 15, 95)):
+            for shared in (False, True):
+                views = node(f'''
+                  const R = await import({page('ranch_people.js')}), out = []
+                  for (let n = 0; n < 300; n++) {{
+                    const t = 5 + n / 50, trip = {{ ranch: {{ t, hour: 10, acts: {{}}, called: n > 20 && n < 120 ? [0, 1] : [] }}, spots: [] }}
+                    out.push([0, 1].map(() => [0, 1].map(k => R.camera(trip, k, {x} - k * 90, 600, [{x} - k * 90, 600], t, {str(shared).lower()}).slice(0, 2))))
+                  }}
+                  console.log(JSON.stringify(out))''')
+                self.assertTrue(all(first == second for first, second in views))
+                for k in (0, 1):
+                    way = [first[k] for first, _ in views]
+                    self.assertEqual([32*24+12, 30*24+12], way[118])
+                    steps = [math.dist(a, b) for a, b in zip(way[118:], way[119:])]
+                    self.assertLess(max(steps), most)
+                    self.assertLess(sum(s > 0 for s in steps), frames)
+                    self.assertEqual([x-k*90, 600], way[-1])
+                if shared:  # both halves are as far on their way at any moment
+                    for first, _ in views:
+                        part = [(first[k][1]-600)/132 for k in (0, 1)]
+                        self.assertAlmostEqual(part[0], part[1])
 
     def test_only_whoever_is_called_looks_away(self):
         """In two halves the friend goes on seeing themselves; in one picture nothing moves for one of them."""

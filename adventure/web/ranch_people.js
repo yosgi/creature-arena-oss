@@ -507,8 +507,14 @@ export function camera(trip, me, cx, cy, pos, t, shared, parted = false) {
   if (shared && !(C.before && other && (other.t === t ? other.before : other.wants))) goal = null
   const dt = clamp(t - C.t, 0, .1)
   C.t = t
-  if (goal) [C.x, C.y] = goal
-  C.k = clamp(C.k + (goal ? dt / .9 : -dt / .7))
+  if (goal) {
+    [C.x, C.y] = goal
+    C.far = hypot(C.x - cx, C.y - cy)
+  }
+  // A long way back takes longer, or the picture would race over the map. Both halves of one picture need
+  // the same time.
+  const far = max(C.far || 0, shared && other?.far || 0)
+  C.k = clamp(C.k + (goal ? dt / .9 : -dt / clamp(far / 450, .7, 1.8)))
   const k = soft(C.k)
   return k ? [mix(cx, C.x, k), mix(cy, C.y, k), k > .5 && !C.call, C.call ? k : 0] : [cx, cy] // true: the story leads the whole view; then: how far one half has left its trainer
 }

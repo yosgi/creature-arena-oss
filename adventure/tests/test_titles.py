@@ -107,9 +107,9 @@ class Cards(Helpers):
         f = self.f
         self.tick()
         f.act(0, 'title', ['hold', 'tide_town'])
-        f.panel[0] = 'tide_opening'
+        f.panel[0] = ('tide_opening', 0)  # opened before the stick was pushed
         f.act(0, 'axis', [1, 0])
-        self.assertEqual('tide_opening', f.panel[0])
+        self.assertEqual(('tide_opening', 0), f.panel[0])
         f.act(0, 'axis', [0, 0])
         f.act(0, 'title', ['seen', 'tide_town'])
         # after the card things are as before: walking away closes the talk
@@ -123,7 +123,7 @@ class Cards(Helpers):
         f.act(0, 'title', ['hold', 'ranch'])  # not on that map, so it does not count
         self.assertLessEqual(f.title_until[0], f.now+titles.CARD_HOLD)
         f.now = f.title_until[0]
-        f.panel[0] = 'tide_opening'
+        f.panel[0] = ('tide_opening', 0)  # opened before the stick was pushed
         f.act(0, 'axis', [1, 0])
         self.assertIsNone(f.panel[0])
 
