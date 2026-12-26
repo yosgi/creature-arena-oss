@@ -238,6 +238,8 @@ export function connect(id) {
     // so the first battle does not wait for the engine (warmup.js). Between battles a warm arena
     // runs 4 frames a second (battle.html). Devices with coarse pointers skip it to save memory and
     // data.
+    // Whoever plays online sees a loading screen until their first place is painted.
+    if (!couchSeat && state.scene.kind === 'field') warm.arrive(() => state?.scene.kind !== 'field' || !field.arriving())
     if (!couchSeat && ['pick', 'field'].includes(state.scene.kind) && matchMedia('(pointer: fine)').matches) warm.begin()
     const next = JSON.stringify([
       state.rev,

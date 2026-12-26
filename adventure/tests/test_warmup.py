@@ -83,6 +83,21 @@ class WarmupTest(unittest.TestCase):
           const w=createWarmup(e,{local:true}),out=[key({code:'KeyF'})];w.begin();out.push(key({code:'KeyF'}),key({code:'KeyR',metaKey:true}));
           e.loaded=()=>true;tick();out.push(w.covered,key({code:'KeyF'}));console.log(JSON.stringify(out))'''))
 
+    def test_online_the_curtain_covers_the_first_arrival_until_the_place_is_seen(self):
+        self.assertEqual({'dark': True, 'early': False, 'engine': ['open'], 'seen': False, 'key': False, 'again': False,
+                          'idle': ['open'], 'then': ['open', 'go']}, self.run_warmup('''
+          let now=0,shown=false;performance.now=()=>now;globalThis.clearInterval=n=>{ticks[n-1]=()=>{}}
+          const w=createWarmup(e,{local:false}),r={};w.arrive(()=>shown);w.begin();e.isHeld=true;now=3000;tick()
+          r.dark=w.covered&&key({code:'KeyF'});r.engine=[...e.log];shown=true;tick();r.seen=w.covered;r.key=key({code:'KeyF'})
+          w.arrive(()=>false);r.again=w.covered;tick();r.idle=[...e.log];now=4600;tick();r.then=[...e.log]
+          const v=createWarmup({...e,fighting:()=>false},{local:true});v.arrive(()=>false);r.early=v.covered
+          console.log(JSON.stringify(r))'''))
+
+    def test_the_curtain_online_never_stays(self):
+        code="import {lifts} from './warmup.js';console.log([{shown:true,since:100},{shown:true,since:400},{shown:false,since:11000},{shown:false,since:12000},{shown:false,since:10,fighting:true}].map(s=>!!lifts(s)).join())"
+        out=subprocess.run(['node','--input-type=module','-e',code],cwd=WEB,capture_output=True,text=True,check=True).stdout.strip()
+        self.assertEqual('false,true,false,true,true',out)
+
     def test_only_this_machine_gets_the_curtain(self):
         code="import {isLocal} from './warmup.js';console.log(['127.0.0.1','localhost','[::1]','192.168.1.5','example.test'].map(isLocal).join())"
         out=subprocess.run(['node','--input-type=module','-e',code],cwd=WEB,capture_output=True,text=True,check=True).stdout.strip()
