@@ -13,9 +13,9 @@ BOX, BELL = 'hold_box', 'hold_bell'
 PANELS = INTRO, ASK, DOWN, RAINED, PARTING, FAREWELL, LAMP, LIZI, HOMECOMING, NORTH = (
     'bay_intro', 'bay_ask', 'bay_down', 'bay_rained', 'bay_parting', 'bay_farewell', 'bay_lamp',
     'bay_lizi', 'bay_homecoming', 'bay_north')
-STORY = {GYARADOS, *SITES, *VILLAGERS, FIRE, CARP, *HOUSES, BOX, BELL, *PANELS}
+STORY = {GYARADOS, *SITES, *VILLAGERS, FIRE, 'bay_patch', CARP, *HOUSES, BOX, BELL, *PANELS}
 # Things only looked at: no journal line, and no "something is nearby".
-QUIET = {FIRE, *HOUSES}
+QUIET = {FIRE, 'bay_patch', *HOUSES}
 # Saved progress (flags).
 MET = 'bay_met'  # saw the arrival scene
 TALK = 'bay_talk'  # heard the aunt
@@ -28,6 +28,10 @@ HOME = 'bay_home'
 # Gyarados joined (one for the whole team); not set for one caught in an old save
 JOINED = 'bay_gyarados'
 DOUSED = 'bay_doused'  # the small fire at the crossroads is out
+BRIGADE = 'bay_brigade'  # a Water partner leads the fire brigade (bay_brigade.py)
+SAVED = 'bay_saved'  # with the number of a house the brigade has saved
+SAVABLE = (1, 3, 4)  # the houses that still stand when the trainers arrive
+PATCH = 'bay_patch'  # the vegetable patch of the aunt
 FED = 'bay_fed'  # fed the little Magikarp
 PHOTO = 'bay_photo'  # the old photo from the wreck, shared by both
 GIVEN = 'bay_photo_given'

@@ -7,11 +7,13 @@ Each talk has at most three lines, and the rest is behind "talk more"; pictures 
 enough to know where to go without reading.
 """
 from i18n import say
+from creatures.field_data import ability
+from stories.bay_brigade import EGGS, BayBrigade
 from stories.bay_data import (AFTER, ASK, AUNT, BAY, BEFORE, BELL, BOX, BYE, CARDS, CARP,
                               CARP_LEVEL, CARP_REACH, COOL, DAMAGE, DAY, DOUSED, DOWN, EAST,
                               ELDER, FAREWELL, FIRE, FREE, GIVEN, GYARADOS, HIDE, HOLD, HOME,
                               HOMECOMING, HOUSES, HOUSE_NAME, INTRO, JOINED, LAMP, LANES, LIZI,
-                              LOOKS, MAN, MAST, MEND_AT, MET, NORTH, PANELS, PARTING, PHOTO, PIER_HEAD,
+                              LOOKS, MAN, MAST, MEND_AT, MET, NORTH, PANELS, PARTING, PATCH, PHOTO, PIER_HEAD,
                               PLACE, QUIET, RAIN, RAINED, REPAIR, SCENES, SITES, STORY, TABLE,
                               TABLE_DAY, TALK,
                               VILLAGERS, WAIT_AT, WATER_REACH, WEST, WON)
@@ -41,6 +43,7 @@ def register(places):
     spot(MAN, BAY, 50, 33, '阿满', 'story')
     spot(ELDER, BAY, 54, 32, '老船工', 'story')
     spot(FIRE, BAY, 46, 32, '路口的小火', transient=True)
+    spot(PATCH, BAY, 50, 24, '菜地', transient=True)
     spot(CARP, BAY, 46, 36, '小鲤鱼王', 'story', 'magikarp', CARP_LEVEL, transient=True)
     for key, name, at in zip(HOUSES, HOUSE_NAME,
                              ((45, 29), (51, 29), (57, 29), (43, 36), (59, 35))):
@@ -51,7 +54,7 @@ def register(places):
     spot(BELL, HOLD, 9, 6, '铜钟')
 
 
-class BayStory(BayScenes, BayTalks, BayFolk):
+class BayStory(BayScenes, BayTalks, BayFolk, BayBrigade):
     def init_bay(self):
         self.bay_scene = None  # scene: dict(kind, at, seats)
         self.bay_beam = None  # the current beam: dict(n, at, lane, charge, sweep, px)
@@ -76,6 +79,7 @@ class BayStory(BayScenes, BayTalks, BayFolk):
         self.bay_empty = False  # everyone has been on another map since the farewell
         self.bay_left = None  # when Gyarados agreed to come along
         self.init_bay_folk()
+        self.bay_watered = None  # the day the patch was watered
 
     def bay_rescued(self):
         return sum(k in self.flags for k in SITES)
@@ -160,9 +164,9 @@ class BayStory(BayScenes, BayTalks, BayFolk):
             return list(BEFORE)
         if self.bay_calm() and (RAIN in self.flags or self.bay_legacy()):
             day = self.bay_days()
-            return ['fixed' if day >= n else 'mend' if day and day >= n-1 else 'out'
-                    for n in REPAIR]
-        return list(DAMAGE[self.bay_rescued()])
+            return ['fixed' if day >= n or self.bay_saved(k) else 'mend' if day and day >= n-1 else 'out'
+                    for k, n in enumerate(REPAIR)]
+        return ['out' if self.bay_saved(k) else state for k, state in enumerate(DAMAGE[self.bay_rescued()])]
 
     def bay_state(self, n):
         if self.bay_houses is None:
@@ -192,6 +196,8 @@ class BayStory(BayScenes, BayTalks, BayFolk):
         if key == FIRE:
             return self.bay_burning() and DOUSED not in self.flags
         if key == CARP:
+            return phase == 'calm'
+        if key == PATCH:
             return phase == 'calm'
         if key in HOUSES:
             # A repaired hut can be entered; its door takes over (stories/homes.py).
@@ -246,7 +252,14 @@ class BayStory(BayScenes, BayTalks, BayFolk):
                 point['verb'] = '喂'
         if k in QUIET:
             point.update(hidden=True, quiet=True)
+        if k in HOUSES and self.bay_can_save(HOUSES.index(k)):
+            point.update(verb='泼水', hidden=False)
+        if k == PATCH and any(self.bay_waters(i) for i in self.bay_here()):
+            point.update(verb='浇水', hidden=False)
         return point
+
+    def bay_waters(self, i):
+        return ability(self.players[i]['lead']) == '渡水' and self.bay_watered != self.life.day(self.now)
 
     def bay_walls(self, z):
         """The pier is closed before all three rescues, and nobody can step into a burning fire. Later
@@ -464,4 +477,4 @@ EPISODE = Episode(
     goal=lambda f, i, home: f.bay_goal_here(home),
     goal_location=goal_location,
     migrate=lambda f: f.migrate_bay(),
-    cards=CARDS)
+    cards=CARDS, eggs=EGGS)

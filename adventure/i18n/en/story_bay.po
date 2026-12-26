@@ -31,6 +31,10 @@ msgstr "Old boatman"
 msgid "路口的小火"
 msgstr "The small fire by the crossroads"
 
+#: server/stories/bay.py server/stories/bay_talks.py
+msgid "菜地"
+msgstr "Vegetable patch"
+
 #: server/stories/bay.py server/stories/bay_data.py server/stories/bay_talks.py
 msgid "小鲤鱼王"
 msgstr "Little Magikarp"
@@ -46,6 +50,14 @@ msgstr "Pat it"
 #: server/stories/bay.py
 msgid "喂"
 msgstr "Feed it"
+
+#: server/stories/bay.py
+msgid "泼水"
+msgstr "Splash"
+
+#: server/stories/bay.py server/stories/bay_brigade.py
+msgid "浇水"
+msgstr "Water"
 
 #: server/stories/bay.py
 msgid "黑衣人守着舱口，不让人进去。"
@@ -74,6 +86,46 @@ msgstr "Free the little Magikarp"
 #: server/stories/bay.py
 msgid "让暴鲤龙冷静下来"
 msgstr "Calm Gyarados down"
+
+#: server/stories/bay_brigade.py
+msgid "消防队"
+msgstr "The Fire Brigade"
+
+#: server/stories/bay_brigade.py
+msgid "路口的火"
+msgstr "Fire at the crossroads"
+
+#: server/stories/bay_brigade.py
+msgid "好孩子！那边，那边还有！"
+msgstr "Good job! Over there! There is more over there!"
+
+#: server/stories/bay_brigade.py
+msgid "海生婶把一只水桶倒扣在它头上，正好当头盔。"
+msgstr "Auntie Pearl pops a bucket on its head, upside down. It makes a fine helmet."
+
+#: server/stories/bay_brigade.py
+msgid "它走路都挺起胸了。走，我们也提水去！"
+msgstr "Look how proud it walks. Come on, we will carry water, too!"
+
+#: server/stories/bay_brigade.py
+msgid "它顶着水桶当头盔，带着大家去救火。"
+msgstr "With a bucket for a helmet, it led everybody to the fires."
+
+#: server/stories/bay_brigade.py
+msgid "扑灭了路口的小火。"
+msgstr "We put out the small fire by the crossroads."
+
+#: server/stories/bay_brigade.py
+msgid "消防队保住了{n}间屋子。"
+msgstr "Houses saved by the fire brigade: {n}."
+
+#: server/stories/bay_brigade.py
+msgid "这间保住了！还有{left}间。"
+msgstr "This one is safe! Still to go: {left}."
+
+#: server/stories/bay_brigade.py
+msgid "能保的都保住了！海生婶在那边朝你们挥手。"
+msgstr "Everything that could be saved is safe! Auntie Pearl is waving at you."
 
 #. said by 旁白
 #: server/stories/bay_data.py
@@ -690,7 +742,7 @@ msgstr "My lamp's still lit. As long as it's lit, the boats know the way home."
 
 #: server/stories/bay_folk.py
 msgid "水桶都给阿满了。我看着这几个，一个也不许回去拿东西。"
-msgstr "Aman has all the buckets. I'm watching this lot. Nobody goes back for their things."
+msgstr "Manny has all the buckets. I'm watching this lot. Nobody goes back for their things."
 
 #: server/stories/bay_folk.py
 msgid "海静下来了。三十年没见它这么闹过。"
@@ -745,12 +797,18 @@ msgid "黑衣人抓走了暴鲤龙的孩子，关在西滩、断桅下和东岸�
 msgstr "The strangers in black took Gyarados's children. They're being held at West Beach, Broken Mast and East Shore."
 
 #: server/stories/bay_talks.py
-msgid "扑灭了路口的小火。"
-msgstr "We put out the small fire by the crossroads."
-
-#: server/stories/bay_talks.py
 msgid "{mon}把路口的小火浇灭了。"
 msgstr "{mon} put out the small fire by the crossroads."
+
+#. said by 旁白
+#: server/stories/bay_talks.py
+msgid "葱叶子一根一根站了起来，水珠往下滚。"
+msgstr "One by one the onion leaves stand up again, and the drops roll off."
+
+#. said by 海生婶
+#: server/stories/bay_talks.py
+msgid "浇得真匀！来，桶给它戴着玩一会儿，走的时候还我就行。"
+msgstr "Nice and even! Here, let it play with the bucket. Just give it back before you go."
 
 #: server/stories/bay_talks.py
 msgid "还剩 {left} 处。"
@@ -814,6 +872,11 @@ msgstr "Give it a snack"
 #: server/stories/bay_talks.py
 msgid "路口的草垛烧着了。让水系的伙伴走在最前面，也许能把它浇灭。"
 msgstr "The haystack by the crossroads is on fire. With a Water-type partner in the lead, you might be able to put it out."
+
+#. said by 旁白
+#: server/stories/bay_talks.py
+msgid "两垄葱，一垄萝卜。海生婶每天都来数一遍。"
+msgstr "Two rows of onions, one of radishes. Auntie Pearl counts them every day."
 
 #. said by 旁白
 #: server/stories/bay_talks.py

@@ -9,7 +9,7 @@ from stories.bay_data import (AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUN
                               DOWN_LINES, EAST, EAST_FIRST, EAST_MORE, ELDER, FAREWELL,
                               FAREWELL_LINES, FED, FIRE, FREE, GIVEN, GYARADOS, HOMECOMING,
                               HOME_LINES, HOUSES, HOUSE_LINES, INTRO, INTRO_LINES, JOINED, LAMP, LEAVE,
-                              LAMP_LINES, LIZI, MAN, MAST, MAST_STRANGER, NORTH, NORTHWARD, NORTH_LINES, PARTING, PARTING_LINES,
+                              LAMP_LINES, LIZI, MAN, MAST, MAST_STRANGER, NORTH, NORTHWARD, NORTH_LINES, PARTING, PARTING_LINES, PATCH,
                               PHOTO, PHOTO_LINES, PHOTO_MORE, PLACE, RAINED, RAINED_LINES,
                               READY_LINES, REPAIR, SITES, SITE_LINES, TALK, TUGS, TUG_REST, WEST,
                               WON, WON_LINES)
@@ -27,6 +27,10 @@ class BayTalks:
         if key in SITES and key+WON in self.flags and key not in self.flags:
             return self.bay_tug(i, key)
         if key == FIRE and ability(self.players[i]['lead']) == '渡水':
+            return self.bay_tug(i, key)
+        if key in HOUSES and self.bay_can_save(HOUSES.index(key)):
+            return self.bay_tug(i, key)
+        if key == PATCH and self.bay_waters(i):
             return self.bay_tug(i, key)
         if key == CARP and self.shared_story_claimed(CARP):
             return self.bay_feed_carp(i)
@@ -51,10 +55,15 @@ class BayTalks:
         if count < TUGS:
             return
         if key == FIRE:
-            self.flags[DOUSED] = '扑灭了路口的小火。'
-            self.stats[i]['rescues'] += 1
-            self.bay_note(self.flags[DOUSED])
+            self.bay_douse(i)
             return self.announce(say('{mon}把路口的小火浇灭了。', mon=FORMS[self.players[i]['lead']]))
+        if key in HOUSES:
+            return self.bay_save_house(i, HOUSES.index(key))
+        if key == PATCH:
+            del self.bay_work[key]
+            self.bay_watered = self.life.day(self.now)
+            return self.tell(i, (('旁白', '葱叶子一根一根站了起来，水珠往下滚。'),
+                                 ('海生婶', '浇得真匀！来，桶给它戴着玩一会儿，走的时候还我就行。')), '菜地')
         _, _, _, text, n = FREE[key]
         self.flags[key] = text
         self.bay_freed[key] = self.now
@@ -127,6 +136,8 @@ class BayTalks:
                     buttons.insert(1, ['feed', '喂它吃点东西'])
         elif key == FIRE:
             rows = (('旁白', '路口的草垛烧着了。让水系的伙伴走在最前面，也许能把它浇灭。'),)
+        elif key == PATCH:
+            rows = (('旁白', '两垄葱，一垄萝卜。海生婶每天都来数一遍。'),)
         elif key in HOUSES:
             rows = (('旁白', HOUSE_LINES[self.bay_state(HOUSES.index(key))]),)
         elif key == BELL:

@@ -8,7 +8,7 @@ from collections import deque
 from math import dist
 
 from field.together import AWAY
-from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DAMAGE, DOWN, FAREWELL,
+from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DOWN, FAREWELL,
                               GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
                               INTRO, INTRO_BEAM, LANES, MET, NORTH, NORTHWARD, PARTING, PIER_HEAD, PUSH_REST,
                               PUSH_TIME, RAIN, RAINED, RAIN_FALL, REST, SAFE, SCENES, SENT, SWEEP,
@@ -152,7 +152,7 @@ class BayScenes:
             self.bay_state(0)
             self.flags[MET] = '暴鲤龙在烧沉船湾的渔村。'
             self.bay_note(self.flags[MET])
-            for n, state in enumerate(DAMAGE[self.bay_rescued()]):
+            for n, state in enumerate(self.bay_target()):
                 self.bay_set_house(n, state)
         if age < SCENES[kind]:
             return
@@ -245,7 +245,7 @@ class BayScenes:
             end = beam['at']+beam['charge']+beam['sweep']
             house = LANES[beam['lane']]['house']
             if house is not None and self.now >= end-beam['sweep']*.2:
-                self.bay_set_house(house, DAMAGE[self.bay_rescued()][house])
+                self.bay_set_house(house, self.bay_target()[house])
             if self.now < end+COOL:
                 return self.bay_strike(here)
             # Near the pier another beam follows; further away it rests as usual.
@@ -258,10 +258,11 @@ class BayScenes:
                     self.bay_guarded[i] = self.now+12
                     self.notice(i, '死光打在栈桥前面，过不去。先把小鲤鱼王救出来吧。')
             return
-        target = DAMAGE[self.bay_rescued()]
+        target = self.bay_target()
         todo = [n for n in range(5) if self.bay_state(n) != target[n]]
         choices = ['house%d' % n for n in todo] or [
-            k for k in LANES if k != 'pier' and not (beam and k == beam['lane'])]
+            k for k in LANES if k != 'pier' and not (beam and k == beam['lane'])
+            and not self.bay_saved(LANES[k]['house'])]
         self.bay_beam_start(choices[self.bay_beams % len(choices)])
 
     def bay_strike(self, here):
