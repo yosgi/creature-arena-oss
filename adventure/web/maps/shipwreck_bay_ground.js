@@ -8,7 +8,8 @@ import { hash3, bayer, K } from './pix.js'
 
 const T = 24, LOOSE = '.,df'
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
-const at = (map, x, y) => { const k = map[y]?.[x] ?? 'K'; return k === 'i' ? '.' : k }
+// Beyond the edge of the map the last cell goes on: open sea has no shore there.
+const at = (map, x, y) => { const row = map[Math.max(0, Math.min(map.length - 1, y))], k = row?.[Math.max(0, Math.min(row.length - 1, x))] ?? 'K'; return k === 'i' ? '.' : k }
 const soft = o => ({ dark: .045, light: .035, shift: 4, ...o })
 const SAND = K('#dcc79c', soft()), PATH = K('#bfa379', soft({ dark: .05 })), WET = K('#b3a284', soft()), MARRAM = K('#a3a765', soft({ dark: .06, light: .05 })), BLADE = K('#8c9a55')
 const BOARD = K('#ab9474'), PILE = K('#75614d'), DECK = K('#a48b69'), PAVE = ['#a3a398', '#969a95', '#aea998', '#8d9291'].map(h => K(h)), MOSS = K('#76915a')
@@ -134,10 +135,10 @@ function survey(map) {
   // A corner closed on three sides counts double as open, or the rounding would fill it.
   const weight = map.map((line, y) => [...line].map((k, x) => k === 'K' ? 1 : [[0, 1], [1, 0], [0, -1], [-1, 0]].filter(([i, j]) => at(map, x + i, y + j) === 'K').length > 2 ? -1.1 : 0))
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) a[y * W + x] = weight[y / T | 0][x / T | 0]
-  // Twice the mean over a square, first along the rows, then down the columns; beyond the map all is rock.
+  // Twice the mean over a square, first along the rows, then down the columns; beyond the map its last cell goes on.
   const blur = (n, m, step, next) => {
-    for (let j = 0; j < m; j++) { let sum = R + 1; const o = j * next; for (let i = 0; i < R; i++) sum += a[o + i * step]
-      for (let i = 0; i < n; i++) { sum += i + R < n ? a[o + (i + R) * step] : 1; b[o + i * step] = sum / (R * 2 + 1); sum -= i - R >= 0 ? a[o + (i - R) * step] : 1 } }
+    for (let j = 0; j < m; j++) { const o = j * next, first = a[o], last = a[o + (n - 1) * step]; let sum = first * (R + 1); for (let i = 0; i < R; i++) sum += a[o + i * step]
+      for (let i = 0; i < n; i++) { sum += i + R < n ? a[o + (i + R) * step] : last; b[o + i * step] = sum / (R * 2 + 1); sum -= i - R >= 0 ? a[o + (i - R) * step] : first } }
     [a, b] = [b, a]
   }
   for (let k = 0; k < 2; k++) { blur(W, H, 1, W); blur(H, W, W, 1) }
