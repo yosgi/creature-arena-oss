@@ -144,7 +144,8 @@ export function layoutActions(s,me,x,y,dist,down,empty,joining) {
   // Name, level and catch rate of the wild creature show only while it holds one of the two keys,
   // above them.
   if(r.primary!=='challenge' && r.primary!=='throw' && !['challenge','throw'].some(act=>[r.chip,r.extra].includes(act))) $('wildFocus').textContent=''
-  const label=r.primary && [region,r.primary,$(ACTION_IDS[r.primary]).dataset.label,r.primary==='interact'?interactPick.kind:''].join(' ')
+  // The next stroke of the same work is the same button.
+  const label=r.primary && [region,r.primary,$(ACTION_IDS[r.primary]).dataset.label,r.primary==='interact'?interactPick.kind:''].join(' ').replace(/[●○]+/,'')
   large=actions.follow(large,label,performance.now(),r.primary==='interact' && (actions.PLAIN.includes(interactPick.kind) || !!interactPick.water))
   pressKept()
 }

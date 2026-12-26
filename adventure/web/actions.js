@@ -146,6 +146,9 @@ export function offerText(detail, extra = {}) {
   const small = extra.detail ?? detail
   return { ...extra, detail: extra.verb && extra.verb === small ? '' : small }
 }
+// Work that takes several presses shows from the start how many: rope ○○○, then ●○○. strokes: [done, all].
+export const withStrokes = (detail, strokes) => !strokes ? detail :
+  [detail, '●'.repeat(Math.min(...strokes)) + '○'.repeat(Math.max(0, strokes[1] - strokes[0]))].filter(Boolean).join(' ')
 // Verb, icon, outline shape and colour by offer kind (see promptNear in field/nearby.js). People and creatures
 // are outlined along their sprite; objects get a thin ring at their base.
 export const OFFER_KINDS = {
