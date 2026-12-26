@@ -49,13 +49,15 @@ STREAM = [(44, 1), (43.4, 5), (41.4, 9), (40, 13), (38.6, 17), (39.4, 21), (40.2
 POOL = (8.5, 36.5, 4.4, 3.1)
 HOLLOW = (30, 17.6, 6.4, 4.1)
 CLEARING = (53.5, 13.4, 6.6, 5.0)
-GLADES = [HOLLOW, CLEARING, (24.4, 9.2, 4.3, 2.9), (15.2, 6.2, 4.7, 2.6), (9, 12.6, 4.6, 3.8),
-          (10, 24, 5.4, 4.2), (32, 27.4, 3.2, 2.4), (27.4, 29.6, 4, 2.4), (8.6, 36.5, 6.6, 5.2),
+GLADES = [HOLLOW, CLEARING, (25.2, 9.4, 5.6, 3.1), (16.4, 6.2, 5.9, 2.9), (9, 12.6, 4.6, 3.8),
+          (10, 24.4, 5.8, 5.2), (32, 27.4, 3.2, 2.4), (27.4, 29.6, 4, 2.4), (8.6, 36.5, 6.6, 5.2),
           (24.4, 34.6, 4.6, 4.2), (29.6, 39.6, 4.4, 2.9), (48.4, 33, 3.7, 5.4), (45, 42.6, 5.6, 2.7),
           (57, 23.6, 4.6, 3.4), (52.4, 28.6, 4, 2.4), (15, 30, 4, 2.4), (36, 28.6, 3, 2)]
 # Cells that stories stand on; these and their neighbours stay open.
 KEEP = [(30, 18), (8, 11), (7, 22), (32, 27), (38, 12), (48, 35), (43, 43), (24, 38), (30, 40), (20, 12),
         (24, 32), (52, 14), (48, 30), (34, 16), (27, 30)]
+# The oldest trees: the middle of their roots. Pines keep one cell away.
+ELDERS = [(27, 13), (33, 13), (5, 11)]
 CROSSINGS = [(12, 36, 43, True), (13, 36, 43, True), (34, 41, 46, False)]  # row, columns, planks
 
 
@@ -99,6 +101,10 @@ def shape(rows, pave):
             rows[y][x] = '+' if 23 <= y <= 25 else '~'
     for x in (6, 7, 8):
         rows[21][x] = '#'  # the railing flares out here
+    for a, b in ELDERS:
+        for x in range(a-1, a+2):
+            rows[b][x] = '.'
+            rows[b+1][x] = '.'
     for a, b in KEEP:
         for y in range(b-1, b+2):
             for x in range(a-1, a+2):
@@ -110,3 +116,89 @@ def quiet(x, y):
     """No wild creatures at the bridge head, in the hollow and at the ditch, where scenes play."""
     return (x <= 14 and 19 <= y <= 28 or 24 <= x <= 36 and 13 <= y <= 22 or 4 <= x <= 13 and 9 <= y <= 14
             or 40 <= x <= 49 and 40 <= y <= 45 or 30 <= x <= 34 and 25 <= y <= 29 or x >= 54 and 20 <= y <= 27)
+
+
+SOLID = {
+    'fw_bellpost': [(0, 0)], 'fw_net': [(0, 0), (1, 0), (2, 0), (3, 0)], 'fw_jars': [(0, 0), (1, 0)],
+    'fw_halt': [(x, 0) for x in range(5)], 'fw_lamp': [(0, 0)], 'fw_elder': [(-1, 0), (0, 0), (1, 0)],
+    'fw_echo': [(0, 0), (1, 0)], 'fw_stump': [(0, 0)], 'fw_logs': [(0, 0), (1, 0), (2, 0)],
+    'fw_nursery': [(x, 0) for x in range(5)], 'fw_gate': [(0, 0)], 'fw_glow': [(0, 0)], 'fw_reeds': [(0, 0)],
+    'fw_boulder': [(0, 0)], 'fw_stake': [(0, 0)], 'fw_bench': [(0, 0), (1, 0)],
+}
+
+PROPS = [
+    # ---- The bell road and its lamps ----
+    ('fw_bellpost', 15, 22), ('fw_bellpost', 23, 24), ('fw_bellpost', 35, 22), ('fw_bellpost', 49, 22),
+    ('fw_lamp', 19, 22), ('fw_lamp', 29, 22), ('fw_lamp', 44, 22), ('fw_lamp', 47, 26), ('fw_lamp', 16, 13),
+    # ---- Bridge head and the old woman's side ----
+    ('fw_bench', 9, 27), ('fw_boulder', 13, 28), ('fw_elder', 5, 11, 1), ('fw_stump', 11, 10), ('fw_fern', 10, 16), ('fw_fern', 7, 14, 1),
+    # ---- Halt of the little train ----
+    ('fw_halt', 16, 5), ('fw_lamp', 12, 7), ('fw_fern', 18, 8),
+    # ---- Fog nets ----
+    ('fw_net', 23, 9), ('fw_net', 22, 12, 1), ('fw_jars', 28, 10),
+    # ---- The hollow ----
+    ('fw_elder', 27, 13), ('fw_elder', 33, 13, 1), ('fw_stump', 25, 15), ('fw_fern', 23, 16, 1), ('fw_fern', 36, 17), ('fw_glow', 35, 19),
+    ('fw_fern', 26, 21), ('fw_fern', 34, 20, 1),
+    # ---- Clearing ----
+    ('fw_logs', 55, 10), ('fw_nursery', 51, 12), ('fw_stump', 50, 10), ('fw_stump', 54, 16), ('fw_stump', 59, 13), ('fw_stump', 50, 15),
+    ('fw_stump', 57, 15),
+    # ---- Stone gate ----
+    ('fw_gate', 58, 21), ('fw_gate', 58, 26, 1), ('fw_boulder', 54, 21, 1), ('fw_boulder', 55, 26),
+    # ---- Lower shore and the ditch ----
+    ('fw_reeds', 46, 30), ('fw_reeds', 47, 31, 1), ('fw_reeds', 46, 33), ('fw_reeds', 46, 36, 1), ('fw_reeds', 39, 26, 1),
+    ('fw_boulder', 51, 33), ('fw_fern', 50, 31), ('fw_stake', 47, 41), ('fw_stump', 49, 44),
+    # ---- Deep wood ----
+    ('fw_glow', 21, 34), ('fw_glow', 28, 35, 1), ('fw_glow', 26, 40), ('fw_glow', 32, 38, 1), ('fw_boulder', 27, 33), ('fw_fern', 25, 34),
+    ('fw_fern', 22, 37, 1), ('fw_fern', 30, 36), ('fw_boulder', 17, 29, 1), ('fw_fern', 25, 29),
+    # ---- Still pool ----
+    ('fw_echo', 14, 35), ('fw_reeds', 4, 38), ('fw_reeds', 13, 39, 1), ('fw_fern', 9, 32, 1), ('fw_stump', 7, 40), ('fw_boulder', 10, 40),
+]
+
+DECALS = [
+    ('fw_floor', 2, 2, 61, 45), ('fw_hollow', 23, 13, 37, 22, HOLLOW), ('fw_sawdust', 47, 8, 60, 18),
+    *(('fw_path', 2, 2, 61, 45, curve(p)[::2]) for p in PATHS), ('fw_platform', 15, 6, 20, 6),
+    ('fw_stones', 48, 21, 61, 26, 59), ('fw_mud', 45, 32, 50, 37), ('fw_mud', 40, 40, 50, 45),
+    ('fw_tracks', 40, 26, 53, 45, [(43, 41.4), (47, 43), (50, 41.6), (49.4, 38), (50, 34), (50, 30), (48.4, 26)]),
+]
+
+
+def bell(n, x, y, turns):
+    """One of the bells along the road; each has its own tone, and the fog opens round it."""
+    return dict(id=f'fw_bell{n}', at=(x, y), wide=(-1, 1), do='try', verb='敲一下', name='雾铃', turns=turns,
+                pair='两声叠在一起，雾一下子退出去好远。')
+
+
+PLAY = [
+    bell(0, 15, 23, ('当——。雾往后退了一圈。', '当——。湖那边慢了半拍，也响了一声。')),
+    bell(1, 23, 25, ('叮——。这一只声音高一点。', '叮——。树上有谁抖了抖翅膀。')),
+    bell(2, 35, 23, ('咚——。低低的，脚底都麻了一下。', '咚——。雾里露出了桥。')),
+    bell(3, 49, 23, ('铛——。往东走的人，听的就是这一声。', '铛——。石门那边嗡嗡地应着。')),
+    dict(id='fw_dew', at=(24, 10), wide=(-1, 2), do='try', verb='弹一下', name='雾网',
+         turns=('哗。一网的水珠全掉进了水槽。', '网上又挂满了。雾在这儿走一趟，就留下一杯水。', '滴答，滴答，滴答。'),
+         turns_rain=('雨和雾挂在同一张网上，分不出谁是谁。', '水槽满了，咕咚咕咚往罐子里跑。'),
+         pair='你们一人弹一头，中间下了一场小雨。'),
+    dict(id='fw_jar', at=(28, 11), wide=(0, 1), do='look', verb='看看', name='露水罐',
+         lines=dict(day='满满一罐。水里有树，还有一张凑过来的脸。', night='罐子里睡着一小片月亮。', rain='罐口的水一圈一圈的，快要溢出来了。')),
+    dict(id='fw_halt_bench', at=(18, 6), do='seat', verb='坐下', name='小站的长椅',
+         seats=[(-12, -29, 'sit', 0, -14), (14, -29, 'sit', 0, -14)],
+         lines=dict(day='站牌上的字被雾泡淡了。坐一会儿，听听铁轨有没有响。', night='只有这盏灯醒着。雾绕着它慢慢地转。',
+                    rain='雨在屋顶上走来走去，一滴也没进来。')),
+    dict(id='fw_shore', at=(9, 28), do='seat', verb='坐下', name='岸边的长椅',
+         seats=[(0, -20, 'sit', 0, -14), (24, -20, 'sit', 0, -14)],
+         lines=dict(day='看不见湖，听得见。水一下一下地拍着桥脚。', night='桥头的灯在雾里化开了，像四颗糖。', rain='雨落在湖上，沙沙的，很远。')),
+    dict(id='fw_listen', at=(25, 16), do='seat', verb='坐下听听', name='老树桩', seats=[(0, -24, 'sit', 0, -14)],
+         lines=dict(day='闭上眼睛。有水，有叶子，还有谁在轻轻地呼气。', night='整片林子都放低了声音。', rain='雨先打在叶子上，过一会儿，才打在你身上。')),
+    dict(id='fw_echo', at=(14, 36), wide=(0, 1), do='try', verb='喊一声', name='回声石',
+         turns=('「喂——」……「喂——」', '「有人吗——」……「有人——」', '「晚饭吃什么——」……石头想了好久。'),
+         pair='你们一起喊。回来的声音，听着像有四个人。'),
+    dict(id='fw_plant', at=(53, 13), wide=(-2, 2), do='build', verb='种一棵', name='小树苗', top=5,
+         steps=('第一棵站住了。土拍实一点。', '第二棵，根上还带着青苔。', '第三棵有点歪，扶一扶。', '第四棵。叶子上已经挂了一颗水珠。',
+                '五棵都种好了。等它们长高，雾就有地方歇了。'),
+         full='五棵小树都站得好好的。明天再来看。', full_rain='小树喝着雨，叶子一点一点的。'),
+    dict(id='fw_logs', at=(56, 11), wide=(-1, 1), do='look', verb='看看', name='木头堆',
+         lines=dict(day='切口还是新的，摸着有点黏。年轮多得数不过来。', night='木头堆黑黑的，闻起来还是一棵树。', rain='雨水顺着年轮，一圈一圈地流。')),
+    dict(id='fw_mushroom', at=(21, 35), wide=(-1, 1), do='try', verb='碰一碰', name='夜光菇',
+         turns=('它亮了一下，像被挠了痒痒。', '亮了。旁边那朵也跟着亮了。', '噗，冒出一小团亮粉。'), pair='你碰一下，他碰一下，两朵蘑菇聊起天来了。'),
+    dict(id='fw_stone', at=(58, 22), wide=(-1, 0), do='look', verb='看看', name='石门',
+         lines=dict(day='石头上刻着一只手，掌心磨得发亮。过路的人都摸过它。', night='石门比天还黑一点，青苔凉凉的。', rain='雨水沿着石缝往下走，走得比人慢。')),
+]
