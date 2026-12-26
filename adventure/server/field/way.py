@@ -42,12 +42,11 @@ class Way:
                 self.on_way[i] = None  # they are there, or stopped
             elif self.hands_free(i) and not self.owes(i) and self.can_read(i):
                 self.on_way[i] = None
-                if self.way_goal(i) == way['goal'] and (step := self.goal_way(i)):  # not when the story now leads elsewhere
-                    self.note_way(i)
-                    self.carry_on(i, *step)
+                if self.way_goal(i) == way['goal'] and self.goal_way(i):  # not when the story now leads elsewhere
+                    self.carry_on(i)
 
-    def carry_on(self, i, action, value):
-        """The same as pressing it, except that nobody pressed anything."""
-        way, pressed = self.on_way[i], self.pressed_at[i]
-        self.act(i, action, value)
-        self.on_way[i], self.pressed_at[i] = way, pressed
+    def carry_on(self, i):
+        """The same as pressing it in the journal, however far it is, except that nobody pressed anything."""
+        pressed = self.pressed_at[i]
+        self.act(i, 'goal', None)
+        self.pressed_at[i] = pressed

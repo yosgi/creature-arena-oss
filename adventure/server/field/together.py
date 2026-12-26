@@ -78,7 +78,7 @@ class Together:
         if self.solo:
             return [0, 1]
         if self.gathers(i):
-            self.notice(i, say('先别走远，等{name}忙完，就一起往下看。', name=self.partner_name(i)))
+            self.stays[i] = self.now  # the line about the talk that waits says so (gather_view)
             return None
         j = self.company(i)
         if j is None:

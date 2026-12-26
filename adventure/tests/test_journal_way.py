@@ -77,6 +77,21 @@ class Rooms(Journal):
                         continue
                     self.assertTrue(self.go(z, goal, start, lambda: f.players[0]['region'] != z))
 
+    def test_out_of_a_room_and_on_to_the_goal(self):
+        """One press in the journal, with nothing patched: out of the door and all the way."""
+        for room, start in (('room.lighthouse', (4, 6)), ('room.bakery', (5, 6)), ('room.tackle_shop', (4, 4))):
+            self.setUp()
+            f = self.f
+            with self.subTest(room):
+                z = Z(room)
+                town = GATES[z][0]['to']
+                goal = dict(id='tide_practice', z=town, x=44, y=9)  # at the other end of the town
+                self.stand(z, *start)
+                f.travel_view = lambda i: dict(goal=dict(goal, **({'via': 0} if f.players[0]['region'] == z else {})))
+                f.act(0, 'goal', None)
+                self.assertTrue(self.walk(lambda: f.players[0]['region'] == town
+                                          and dist(f.players[0]['pos'], center(44, 9)) < 60, 60), f.players[0])
+
     def test_up_to_what_there_is_to_look_at(self):
         for z in range(OUTDOORS, len(MAPS)):
             self.setUp()  # some rooms begin a scene of their own, which goes on in the next one

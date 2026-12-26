@@ -18,6 +18,7 @@ from i18n import say
 
 WAIT = 60  # seconds a talk waits for a friend who is busy
 MENU_SAID = 8  # seconds an open menu counts without being said again; the page does so every 3 (menu_open.js)
+STAY_SAID = 4  # seconds that line also asks them not to go far
 # What would close a page that has only just opened, for a press that was still meant for the map.
 FRESH = .5  # seconds in which this also holds for a tap on the ground; later it means walking out of the talk
 CUTS = {'interact', 'skill', 'site', 'search', 'throw', 'challenge', 'sign', 'use', 'approach'}
@@ -29,6 +30,7 @@ class Both:
     def init_both(self):
         self.gathering = {}  # talk -> since when it waits for both
         self.menus = [None, None]  # when their page last said that a menu is open
+        self.stays = [-99, -99]  # when they wanted to leave the map while a talk waited
         self.reading = [None, None]  # (talk, ticket) of the open page with words said only once
         self.reading_since = [0, 0]
         self.told_now = {}  # ticket: whether that page holds words said only once
@@ -161,6 +163,8 @@ class Both:
             return dict(text=say('{name}在等你。合上菜单，就一起往下看。', name=name))
         if self.life.lines[i]:
             return dict(text=say('{name}在等你。收了竿，就一起往下看。', name=name))
+        if self.now-self.stays[i] < STAY_SAID:
+            return dict(text=say('先别走远，等{name}忙完，就一起往下看。', name=name))
         return dict(text=say('等{name}忙完，就一起往下看。', name=name))
 
     # ---- Who has read it ----

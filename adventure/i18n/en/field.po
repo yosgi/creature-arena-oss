@@ -159,6 +159,10 @@ msgid "{name}在等你。收了竿，就一起往下看。"
 msgstr "{name} is waiting. Reel in and the story goes on for you both."
 
 #: server/field/both.py
+msgid "先别走远，等{name}忙完，就一起往下看。"
+msgstr "Stay close: once {name} is free, the story goes on for you both."
+
+#: server/field/both.py
 msgid "等{name}忙完，就一起往下看。"
 msgstr "Once {name} is free, the story goes on for you both."
 
@@ -793,10 +797,6 @@ msgstr "Stand by an unlocked stone to travel fast."
 #: server/field/signs.py
 msgid "来到了{sign}"
 msgstr "Arrived at {sign}"
-
-#: server/field/together.py
-msgid "先别走远，等{name}忙完，就一起往下看。"
-msgstr "Stay close: once {name} is free, the story goes on for you both."
 
 #: server/field/together.py
 msgid "{name}在钓鱼呢，等收了竿再一起走吧。"
