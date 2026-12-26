@@ -590,12 +590,12 @@ msgid "锤子？不用。这块板子，坐一坐它就服了。"
 msgstr "A hammer? No need. Sit on this plank for a while and it gives in."
 
 #: server/stories/lake_folk.py
-msgid "阿勺又跑去捞星星了。门我不锁，灯也不熄。"
-msgstr "Dipper is off scooping stars again. I leave the door open and the lamp on."
+msgid "篱笆上那盏灯，是我给两个老头挂的。各走各的，总得看得见路。"
+msgstr "I hung that lamp on the fence for the two old men. They may walk apart, but they still have to see the way."
 
 #: server/stories/lake_folk.py
-msgid "晚上湖上那盏小灯，是我给两个老头留的。各走各的，总得看得见路。"
-msgstr "That little lamp on the lake at night is for the two old men. They may walk apart, but they still have to see the way."
+msgid "阿勺又跑去捞星星了。门我不锁，灯也不熄。"
+msgstr "Dipper is off scooping stars again. I leave the door open and the lamp on."
 
 #: server/stories/lake_folk.py
 msgid "下雨好。雨一下，那两个老头就得站一块儿。"
@@ -771,6 +771,51 @@ msgstr "Two people in black came in the night and stepped on so many stars. They
 msgid "回来了！全回来了！你看，这儿，这儿，还有那儿！"
 msgstr "They’re back! All of them! Look, here, and here, and over there!"
 
+#. said by 浮伯
+#: server/stories/lake_folk.py
+msgid "……看见了？"
+msgstr "…Did you see it?"
+
+#. said by 沉叔
+#: server/stories/lake_folk.py
+msgid "看见了。"
+msgstr "I saw it."
+
+#. said by 浮伯
+#: server/stories/lake_folk.py
+msgid "比我说的还大。"
+msgstr "Bigger than I said."
+
+#. said by 沉叔
+#: server/stories/lake_folk.py
+msgid "嗯。比你说的大。"
+msgstr "Mm. Bigger than you said."
+
+#. said by 沉叔
+#: server/stories/lake_folk.py
+msgid "他问我看见没有。"
+msgstr "He asked me whether I saw it."
+
+#. said by A
+#: server/stories/lake_folk.py
+msgid "您回他了？"
+msgstr "Did you answer him?"
+
+#. said by 沉叔
+#: server/stories/lake_folk.py
+msgid "回了。……十一年，就这一句，我想了十一年。"
+msgstr "I did. …Eleven years, and I spent all of them thinking about that one line."
+
+#. said by 苇姨
+#: server/stories/lake_folk.py
+msgid "满月从栈道上头过去了？难怪，那两个老头今天坐得比平时近。"
+msgstr "Full Moon went right over the boardwalk? No wonder those two old men sit closer than usual today."
+
+#. said by 阿勺
+#: server/stories/lake_folk.py
+msgid "我就说嘛！桶里装不下的那个月亮，是条鱼！"
+msgstr "I knew it! The moon that won’t fit into my bucket is a fish!"
+
 #: server/stories/lake_folk.py
 msgid "割苇子，织席子，一个人修整条栈道。"
 msgstr "Cuts reeds, weaves mats and mends the whole boardwalk alone."
@@ -790,6 +835,10 @@ msgstr "Fishes back to back with Old Sinker. They haven’t spoken in eleven yea
 #: server/stories/lake_folk.py
 msgid "看见了水底的大影子，叫我们别告诉沉叔。"
 msgstr "Saw the big shadow in the water and asked us not to tell Old Sinker."
+
+#: server/stories/lake_folk.py
+msgid "满月从栈道上跳过去那天，他回头跟沉叔说了话。"
+msgstr "The day Full Moon jumped over the boardwalk, he turned round and spoke to Old Sinker."
 
 #: server/stories/lake_folk.py
 msgid "他那边不漏就行。"

@@ -8,12 +8,12 @@ The server says what goes on since when, web/maps/starfall_lake_story.js moves t
 """
 from math import dist
 
-from stories.lake_data import (ASIDE, DRAGON_SPOT, EAST, FRONT, LAKE, MEN, NET_CELL, POSTS, REEDS, STAGE, TIES, WATCH, WATER)
+from stories.lake_data import (ASIDE, DRAGON_SPOT, EAST, FRONT, LAKE, MEN, NET_CELL, POSTS, REEDS, STAGE, TIES, TRAIL, WATCH, WATER)
 from stories.scenes import watches
 from world.regions import TILE, cell, center, route
 
 SEEN = 'lake_seen'  # Suicune has come to the boardwalk
-HOME = 'lake_home'  # Ampharos is on its way back to the lighthouse
+HOME = 'lake_home'  # Ampharos has gone back to the lighthouse
 HEARD = 'lake_heard'  # they were told about the noise at the spring
 CAME = 'lake_men'  # the men in black: 'out', 'beaten', 'gone'
 KNOT = ('lake_knot0', 'lake_knot1')
@@ -24,7 +24,7 @@ GIVEN_UP, FREED, RESCUE, WELCOME, WONDER = 'lake_give_up', 'lake_loose', 'lake_r
 
 GAIT = dict(men=52, off=74)  # pixels per second
 TIE = 2.2  # seconds a knot takes
-LENGTH = dict(come=2.4, home=1.6, loose=3.2, swim=2)
+LENGTH = dict(come=5.2, loose=3.2, swim=2)
 NEAR = 11*TILE  # whoever is this near watches
 STEP = 92  # pixels per second to one's place
 LATE = 6  # seconds after which a scene no longer waits for whoever walks to their place
@@ -136,7 +136,7 @@ class LakeStage:
         out = []
         if self.lake_scene:
             s = self.lake_scene
-            out.append((s['kind'], s['at'], dict(come=FRONT, home=DRAGON_SPOT).get(s['kind'], NET_CELL)))
+            out.append((s['kind'], s['at'], FRONT if s['kind'] == 'come' else NET_CELL))
         out += [('tie%d' % n, tie['at'], NET_CELL) for n, tie in enumerate(self.lake_ties) if tie]
         return out
 
@@ -175,10 +175,9 @@ class LakeStage:
         flags = self.flags
         if FIRST not in flags:
             return self.lake_meets()
-        if HOME not in flags:
-            if not self.lake_reads(AFTERMATH) and not any(self.results):
-                self.lake_dragon_leaves()
+        if self.lake_reads(AFTERMATH) or any(self.results) and HEARD not in flags:
             return
+        self.lake_dragon_leaves()
         if NET not in flags:
             if HEARD not in flags:
                 return self.lake_open(HEAR, HEARD, DRAGON_SPOT, far=1e9)
@@ -231,7 +230,7 @@ class LakeStage:
             return
         for i in seats:
             self.lake_walk(i, WATCH[i], 4)
-        self.lake_play('come', seats, LENGTH['come'])
+        self.lake_play('come', seats, LENGTH['come'], path=way(*TRAIL))
 
     def lake_came(self, seats):
         self.flags[SEEN] = '1'
@@ -241,22 +240,15 @@ class LakeStage:
             self.tide_open(i, FIRST)
 
     def lake_dragon_here(self):
-        """Ampharos is at the lake from the battle until it has walked home; meanwhile it is not at the
+        """Ampharos is at the lake from the battle until nobody sees it any more; meanwhile it is not at the
         lighthouse."""
-        return bool(FIRST in self.flags and HOME not in self.flags
-                    or self.lake_scene and self.lake_scene['kind'] == 'home')
+        return FIRST in self.flags and HOME not in self.flags
 
     def lake_dragon_leaves(self):
-        """It turns round and walks back along the boardwalk; they look after it for a moment."""
-        seats = [i for i in self.lake_people() if self.lake_near(i, DRAGON_SPOT)]
-        if seats and not all(self.lake_calm(i) for i in seats if not (self.solo and i)):
-            return
-        self.flags[HOME] = '1'
-        self.want_save = True
-        if seats:
-            self.lake_play('home', seats, LENGTH['home'])
-            for i in seats:
-                self.players[i]['face'] = 2
+        """It stays where it is until both have gone on and it is out of every picture. So nobody sees it vanish."""
+        if HOME not in self.flags and not any(self.lake_near(i, DRAGON_SPOT, 16*TILE) for i in self.lake_people()):
+            self.flags[HOME] = '1'
+            self.want_save = True
 
     # ---- Scene 11 ----
     def lake_men_come(self):
@@ -385,7 +377,7 @@ class LakeStage:
             return None
         s = self.lake_scene
         if s and i in s['seats']:
-            return center(*(WATER if s['kind'] == 'come' else DRAGON_SPOT if s['kind'] == 'home' else NET_CELL))
+            return center(*(WATER if s['kind'] == 'come' else NET_CELL))
         n = next((n for n, tie in enumerate(self.lake_ties) if tie and tie['seat'] == i), None)
         return n is not None and center(*POSTS[n]) or None
 

@@ -42,7 +42,29 @@ def cove(**more):
     return play
 
 
+def comes(s):
+    """Scene 10 from the first step onto the boardwalk."""
+    f = ready(s, 14, 23)
+    f.players[1].update(pos=center(16, 23))
+    f.unseen = [0, 0]
+
+
+def moon(n, hour=10):
+    def play(s):
+        f = ready(s, 41, 22, hour, done={**AFTER, 'lake_moon': f'{n-1}:-1'})
+        f.unseen = [0, 0]
+    return play
+
+
 SCENES = {
+    'lake_come': comes,
+    'lake_moon1': moon(1),
+    'lake_moon2': moon(2),
+    'lake_moon3': moon(3),
+    'lake_come_rain': lambda s: (comes(s), setattr(s.f, 'sky', '小雨')),
+    'lake_men_night': lambda s: (cove(**{CAME: 'out'})(s), s.clock(22)),
+    'lake_men_rain': lambda s: (cove(**{CAME: 'out'})(s), setattr(s.f, 'sky', '小雨')),
+    'lake_sedge_night': people(5, 22, 23),
     'lake_brothers': people(41, 22, 10),
     'lake_brothers_rain': people(33, 23, 14, '小雨'),
     'lake_brothers_evening': people(52, 43, 19),

@@ -351,7 +351,8 @@
 > **搭建情况（第 10、11 场）**：已搭好，规则在 `server/stories/lake.py`、`lake_stage.py`，台词和格子在 `lake_data.py`。
 > 走上西段栈道，水君才出现；读完战后的话，电龙回去，再听见泉眼那边的声音。网边的黑衣人从芦苇里走出来，打赢后往东走掉；
 > 两根木桩各有一个绳结，亲手解开，路才放行。【新加】的两句已放进去。
-> **还没有的动作**：水君踏水走来和走开、电龙沿栈道走回去、拉普拉斯游出去再掉头，现在只有台词和停顿，没有画面。
+> 水君来之前，水圈和光从小岛一路过来，镜头先往湖上抬。电龙站在原地，等两人走远才回灯塔。
+> **没有画面、只有台词**：水君踏水走来和走开、电龙走回去、拉普拉斯游出去再掉头。
 >
 > *English summary: scenes 10 and 11 are playable step by step. The walks of Suicune and Ampharos and the swim of Lapras are told, not shown yet.*
 
@@ -365,8 +366,10 @@
 
 后来它长成了暴鲤龙再回来，会把头低到栈道边，让小鲤鱼王们从它背上跳过去。
 
-> **搭建情况（彩蛋 5）**：还没做。栈道东段 (38–40, 21–23) 和刻痕柱子 (41, 23) 的位置已经留好。
-> *English summary: easter egg 5 is not built yet; its place on the east boardwalk is kept free.*
+> **搭建情况（彩蛋 5）**：上面这段没有做。同一个位置做了一条原创的大鱼「满月」，就是浮伯和沉叔等了十一年的那条
+> （`server/stories/lake_folk.py`）。湖水变清以后，晴天白天走到栈道东段，每天跳一次：第一次板高，第二次到栏杆，第三次越过栈道。
+> 每跳一次，柱子上多一道刻痕。三次以后，两兄弟说了十一年来的第一句话。不看谁走在前面。
+> *English summary: easter egg 5 as written is not built. An original fish, Full Moon, jumps there instead.*
 
 ## 第 12 场 · 走散
 

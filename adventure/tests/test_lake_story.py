@@ -125,12 +125,13 @@ class Starfall(unittest.TestCase):
             f.act(1,'dismiss',None)
             f.players[1].update(region=Z('ranch'))
             f.act(0,'dismiss',None)
-            lake_steps.wait(f,lambda:HOME in f.flags)
-            self.assertFalse(at_home())  # still on its way along the boardwalk
             lake_steps.wait(f,lambda:HEARD in f.flags and f.panel[0])
-            self.assertEqual((True,False),(at_home(),at_lake()))
+            self.assertEqual((False,True),(at_home(),at_lake()))  # nobody sees it vanish
             self.assertIn(FAREWELL[0][1],''.join(line['text'] for line in f.actions(0)['dialogue']))
             f.act(0,'dismiss',None)
+            f.players[0].update(pos=center(40,22))
+            f.tick(.075)
+            self.assertEqual((True,False),(at_home(),at_lake()))
 
     def test_both_trainers_at_the_lake_fight_together(self):
         f=self.f
@@ -271,11 +272,11 @@ class Starfall(unittest.TestCase):
         f=self.f
         woods=Z('fog_woods')
         for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
-        f.flags.update({'ranch_fraud':'done',FIRST:'met'})
+        f.flags.update({'ranch_fraud':'done',FIRST:'met',HOME:'1',HEARD:'1'})
         f.tick(.05)
         self.assertEqual('晴',f.sky)
         self.assertEqual(NET,f.goal(0)['id'])
-        f.flags.update({NET:'free','spring':'clear',LAPRAS:'joined'})
+        f.flags.update({NET:'free','spring':'clear',LAPRAS:'joined',SWUM:'1',ASKED:'1'})
         f.tick(.05)
         self.assertEqual('小雨',f.sky)
         self.assertNotIn(f.goal(0)['id'],(SHORE,LEGEND))

@@ -41,7 +41,7 @@ class LakeStory(LakeStage):
         met = FIRST in self.flags
         rescued = NET in self.flags
         if key == FIRST:
-            return not met and (SEEN in self.flags or bool(self.lake_scene and self.lake_scene['kind'] == 'come'))
+            return not met and SEEN in self.flags
         if key == NET:
             return met and not rescued and self.flags.get(CAME) not in ('beaten', 'gone')
         if key in KNOT:

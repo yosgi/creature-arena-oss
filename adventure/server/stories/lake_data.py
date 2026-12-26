@@ -9,6 +9,8 @@ LAKE = Z('starfall_lake')
 STAGE = (13, 23, 21, 25)
 FRONT = (15, 23)  # where one speaks to it, on the planks
 WATER = (15, 20)  # where it stands, on open water
+# The way the lake stirs from the island to the boardwalk before it is there: rings and light, open water only.
+TRAIL = ((27, 15), (20, 18), WATER)
 # Where the two stand when they see it, so that both are in the picture and nobody before it.
 WATCH = ((14, 23), (16, 23))
 DRAGON_SPOT = (12, 24)  # Ampharos after the battle, behind them
