@@ -103,7 +103,7 @@ class BuiltSite(unittest.TestCase):
         """The people are drawn by files of the game; each file they import must be copied too."""
         checked = 0
         for path in (self.out/'static').rglob('*.js'):
-            for name in re.findall(r'''^(?:import|export)\b[^'"=]*['"](\.\.?/[^'"]+)''', path.read_text(encoding='utf-8'), re.M):
+            for name in re.findall(r'''^(?:import|export)\b[^'"=()]*['"](\.\.?/[^'"]+)''', path.read_text(encoding='utf-8'), re.M):
                 checked += 1
                 self.assertTrue((path.parent/name).is_file(), f'{path.name} imports {name}')
         self.assertGreater(checked, 4)

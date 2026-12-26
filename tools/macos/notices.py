@@ -27,6 +27,7 @@ Game code, data and text / 代码、数据和文字: code-licence.txt
 Font / 字体: font-licence.txt
 Godot Engine: godot.txt
 Python and its packages: python.txt
+OpenSSL and the other libraries inside Python: python-libraries.txt
 """
 
 
@@ -52,13 +53,19 @@ def write(folder, engine_project):
                          ('assets/fonts/OFL.txt', 'font-licence.txt')):
         shutil.copyfile(ROOT / source, folder / name)
     sprites = ASSETS / 'pokemon'
-    # A build with stand-ins has no sprites to credit.
-    if (sprites / 'SPRITECOLLAB_LICENSE.md').is_file():
+    if (sprites / 'pikachu').is_dir():
         shutil.copyfile(sprites / 'SPRITECOLLAB_LICENSE.md', folder / 'sprite-licence.txt')
+    else:  # a build with stand-ins has no sprites to credit
+        (folder / 'sprite-licence.txt').write_text('This build has no SpriteCollab sprites.\n')
     (folder / 'sprite-credits.txt').write_text('\n'.join(
         f'{path.parent.name}\n{path.read_text(encoding="utf-8").strip()}\n'
         for path in sorted(sprites.glob('*/credits.txt'))), encoding='utf-8')
-    python = Path(sys.base_prefix) / 'lib/python{}.{}'.format(*sys.version_info) / 'LICENSE.txt'
+    prefix = Path(sys.base_prefix)
+    python = prefix / 'lib/python{}.{}'.format(*sys.version_info) / 'LICENSE.txt'
+    libraries = prefix / 'Resources/English.lproj/Documentation/_sources/license.rst.txt'
+    if 'Original SSLeay License' not in libraries.read_text(encoding='utf-8'):
+        raise SystemExit(f'{libraries} does not hold the licence of OpenSSL 1.1')
+    shutil.copyfile(libraries, folder / 'python-libraries.txt')
     parts = [('Python', python.read_text(encoding='utf-8')), *package_licences()]
     (folder / 'python.txt').write_text(
         '\n\n'.join(f'==== {name} ====\n\n{text}' for name, text in parts), encoding='utf-8')
