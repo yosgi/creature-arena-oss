@@ -12,7 +12,7 @@ STORM_SPOT = (32, 24)
 CLUE_SPOTS = (
     ('nest', 'evergreen_wood', 38, 21, '嗡嗡作响的蜂巢'), ('spring', 'starfall_lake', 20, 35, '发黑的泉眼'),
     ('reed', 'tide_town', 13, 34, '芦苇中的小包'), ('rock', 'rocky_shore', 30, 24, '松动的岩壁'),
-    ('lamp', 'moonview_cave', 34, 26, '熄灭的矿灯'), ('ford', 'starfall_lake', 33, 27, '漂浮的木桶'))
+    ('lamp', 'moonview_cave', 34, 26, '熄灭的矿灯'), ('ford', 'starfall_lake', 43, 34, '漂浮的木桶'))
 LEGENDS = {
     'raikou': ('雷云下的影子', '雷声刚落，它已经站在了高处。身上的电光把雨丝照得发白。'),
     'entei': ('热浪里的影子', '地面烫得冒烟。炎帝低吼一声，火山灰从它脚边腾了起来。'),

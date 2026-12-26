@@ -39,7 +39,7 @@ LOOKS = {
                             straight=[(41, 12, 41, 13)],  # below the gate of the sluice
                             music=dict(family='meadow')),
     'ranch': dict(land='#93bc61', maple='some', wind=True, music=dict(family='meadow')),
-    'starfall_lake': dict(land='#76b88a', water='#317caf', particles='fireflies', pond='lily',
+    'starfall_lake': dict(land='#76b88a', water='#317caf', particles='fireflies', pond='lily', pine=True,
                           music=dict(family='sea')),
     'rocky_shore': dict(land='#b2a074', particles='spray', detail='pebbles',
                         music=dict(family='sea')),
